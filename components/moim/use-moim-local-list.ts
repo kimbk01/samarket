@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moimApi } from "@/lib/moim/moim-client-api";
+import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import type { MoimCardDto, MoimViewerAreaDto } from "@/lib/moim/moim-api-types";
 
 export type MoimLocalListState = {
@@ -30,14 +31,21 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const seq = useRef(0);
+  const gate = useHubDataRevisitGate();
 
   useEffect(() => {
     if (!enabled) {
+      gate.reset();
       setStatus("idle");
       setItems([]);
       setNextBefore(null);
       return;
     }
+    /** 화면 보관 뒤 다시 보일 때 — 같은 조건으로 60초 안에 받았으면 다시 받지 않는다 (라운지 머리글 5판 · 허브 공통 규칙) */
+    const gateKey = `${q.category ?? ""}|${q.q ?? ""}|${reloadKey}`;
+    if (gate.isFresh(gateKey)) return;
+    /** 새로 받기 시작 = 예전 기록 지움 — 응답 전에 이전 조건으로 돌아와도 「받음」으로 보지 않는다(늦은 응답이 다른 조건 자리에 붙는 것 방지) */
+    gate.reset();
     const my = ++seq.current;
     setStatus("loading");
     void moimApi.listLocal({ category: q.category, q: q.q }).then((r) => {
@@ -52,8 +60,9 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setNextBefore(r.nextBefore);
       setCityLabel((r.cityLabel ?? "").trim() || null);
       setStatus("ready");
+      gate.markLoaded(gateKey);
     });
-  }, [enabled, q.category, q.q, reloadKey]);
+  }, [enabled, q.category, q.q, reloadKey, gate]);
 
   const loadMore = useCallback(() => {
     if (!nextBefore || loadingMore) return;

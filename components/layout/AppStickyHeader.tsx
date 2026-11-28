@@ -122,8 +122,8 @@ export function AppStickyHeader() {
            * (운영 실측 본문 53→143px, Owner 「3건 수정」 2026-11-12). 피드가 붙으면 같은 자리를 그대로 이어받는다.
            */
           <>
-            <DibaySecondaryTabRowSkeleton bordered />
             <CommunityTradeSwitchRow active={communityTradeSwitchHub} />
+            <DibaySecondaryTabRowSkeleton bordered />
           </>
         ) : null)}
       {isTradeMenuSurface ? (
@@ -131,14 +131,14 @@ export function AppStickyHeader() {
           <TradeMarketPullRefreshHost />
           <TradeMarketPullRefreshHint />
           <MarketplaceHomeEntryChrome />
+          {/* 머리글 2단 — LOUNGE 2차 메뉴 정보 공유·마켓·모임 (라운지 머리글 5판 2026-11-28) · 3단 = 아래 판매·둘러보기·지역·카테고리 줄 그대로 */}
+          {communityTradeSwitchHub === "trade" ? <CommunityTradeSwitchRow active="trade" /> : null}
           <TradePrimaryTabs
             embed
             embedInAppHeader
             dividerBelow={communityTradeSwitchHub === "trade"}
             locationInTitle={communityTradeSwitchHub === "trade"}
           />
-          {/* 머리글 3단 — 「정보교환 · 거래」 전환 탭 오른쪽 정렬 (Owner 「A 안」 2026-11-12, 1단에서 옮김) */}
-          {communityTradeSwitchHub === "trade" ? <CommunityTradeSwitchRow active="trade" /> : null}
           {tradeSecondaryTabs}
         </>
       ) : null}

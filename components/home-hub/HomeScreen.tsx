@@ -1,5 +1,6 @@
 "use client";
 
+import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
@@ -53,6 +54,14 @@ import { hasSupabaseAuthTokenCookie } from "@/lib/home/home-banner-audience-hint
  * 홈 칸 폭 600 이상 = 2열 정확히 반반(1행 배너|서비스 · 2행 telRING|정보 띠+내 진행 중), 같은 행 같은 높이.
  * 바뀌는 때 = 당겨서 새로고침·재접속만(`useHomeRotation`). 비로그인: 읽기 가능, 개인 기능 = 기존 로그인 안내, 배달 = S-07.
  */
+
+/** 홈 서비스 칸 → 라운지 메뉴 */
+const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = {
+  philife: "community",
+  trade: "trade",
+  moim: "moim",
+};
+
 export function HomeScreen({
   initialLayout,
   initialCatalog,
@@ -121,11 +130,14 @@ export function HomeScreen({
   const openMenu = useCallback(
     (k: HomeMenuKey) => {
       const m = HOME_MENU_CATALOG[k];
+      /** 라운지 메뉴(정보 공유·마켓·모임) = 그 메뉴의 마지막 3단 탭 — 진입 단일 규칙 (라운지 머리글 5판 2026-11-28) */
+      const lounge = HOME_MENU_LOUNGE_SERVICE[k];
+      const href = lounge ? loungeServiceEntryHref(lounge) : m.href;
       if (!isMember && m.guestAuthAction) {
-        void requireAuthAction(m.guestAuthAction, () => router.push(m.href), { next: m.href });
+        void requireAuthAction(m.guestAuthAction, () => router.push(href), { next: href });
         return;
       }
-      router.push(m.href);
+      router.push(href);
     },
     [isMember, router]
   );

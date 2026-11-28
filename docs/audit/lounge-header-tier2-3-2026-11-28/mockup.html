@@ -1,0 +1,167 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>라운지 시안 5판 — 2차 메뉴 올리기 · 3단은 각 메뉴의 지금 줄 그대로 (2026-11-28)</title>
+<style>
+@font-face{font-family:'Pretendard Variable';font-weight:45 920;src:url(https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/woff2/PretendardVariable.woff2) format('woff2-variations')}
+:root{--pri:#0B421A;--grp:#296044;--hdr:#E4EEE6;--line:#d3ddd5;--fg:#16201a;--sub:#6b756f;--app:#f7f7f4;--page:#eef0ee;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--fg);font:14px/1.5 "Pretendard Variable",system-ui,-apple-system,sans-serif;padding:24px 16px 60px}
+.wrap{max-width:1360px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 6px}h3{font-size:15px;margin:18px 0 6px}
+.lead{color:var(--sub);margin:0}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px;margin-top:20px}
+.row{display:flex;flex-wrap:wrap;gap:26px 30px;padding:6px 2px 8px}
+figure{margin:0}
+figcaption{font-size:13px;font-weight:700;margin-bottom:6px}
+figcaption small{display:block;font-weight:400;color:var(--sub)}
+table{border-collapse:collapse;width:100%;max-width:1200px;margin-top:6px}th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}th{background:#f5f7f6;white-space:nowrap}
+.bad{color:#b42318;font-weight:600}
+.wrong{background:#fdecea;border:1px solid #f3c3bd;border-radius:8px;padding:10px 14px;margin-top:12px}
+.ph{width:360px;height:520px;border:1px solid #cfd6d1;border-radius:22px;overflow:hidden;background:var(--app);position:relative}
+.t1{background:var(--hdr);height:52px;display:flex;align-items:center;padding:0 16px;gap:8px}
+.t1 b{font-size:19px;color:var(--pri)} .t1 .loc{font-size:14px;color:#3d4a42;font-weight:600}
+.t1 .ic{margin-left:auto;display:flex;gap:16px;font-size:18px}
+/* 2단 = telRING 2차 메뉴 버튼 묶음 */
+.g2{background:var(--hdr);height:54px;padding:6px 16px 10px}
+.grp{height:38px;max-width:454px;display:flex;gap:3px;padding:3px;background:#fff;border:1px solid #cfdcef;border-radius:4px}
+.grp span{flex:1 1 0;display:flex;align-items:center;justify-content:center;border-radius:4px;font-size:15px;font-weight:500;color:#4a5560}
+.grp span.on{background:var(--grp);color:#fff;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+/* 3단 = 각 메뉴의 지금 줄, 승인된 2단 밑줄형(S3) 모양 그대로 */
+.r3{background:var(--hdr);height:44px;display:flex;align-items:center;padding:0 0 0 10px;border-top:1px solid #d3ddd5;border-bottom:1px solid #d3ddd5;white-space:nowrap;overflow:hidden}
+.u{font-size:15px;color:#5d6862;padding:0 9px;height:44px;display:flex;align-items:center;position:relative;flex:0 0 auto;font-weight:500}
+.u.on{color:var(--pri);font-weight:700}.u.on:after{content:"";position:absolute;left:5px;right:5px;bottom:0;height:2px;background:var(--pri)}
+.r3 .tail{margin-left:auto;flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:0 14px 0 10px;height:44px;background:var(--hdr);box-shadow:-10px 0 10px var(--hdr)}
+.vbar{width:1px;height:22px;background:#c5cec8}
+.menu{position:absolute;left:12px;top:150px;background:#fff;border:1px solid #d6dcd8;border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,.12);width:150px;overflow:hidden;z-index:2}
+.menu div{padding:10px 14px;font-size:14px}.menu .sel{color:var(--pri);font-weight:700}
+.bd{padding:10px}
+.card{background:#fff;border:1px solid #e3e6e4;border-radius:4px;height:84px;margin-bottom:8px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid .card{height:140px;margin:0}
+.fab{position:absolute;right:14px;bottom:64px;background:var(--pri);color:#fff;border-radius:999px;padding:10px 16px;font-size:14px;font-weight:700}
+.nav{position:absolute;left:0;right:0;bottom:0;height:52px;background:#fff;border-top:1px solid #e3e6e4;display:flex;justify-content:space-around;align-items:center;font-size:10px;color:#777}
+.nav .on{color:var(--pri);font-weight:800}
+/* 지금 */
+.pillrow{background:var(--hdr);height:44px;display:flex;align-items:center;padding:0 10px;border-bottom:1px solid var(--line)}
+.pillbox{margin-left:auto;background:rgba(0,0,0,.06);border-radius:999px;padding:3px;display:flex}
+.pill{height:30px;padding:0 13px;border-radius:999px;display:flex;align-items:center;font-size:14px;color:#6b756f;font-weight:600}
+.pill.on{background:var(--pri);color:#fff}
+.fill{background:var(--pri);color:#fff;border-radius:4px;height:32px;padding:0 12px;display:flex;align-items:center;font-size:13px;font-weight:600;margin-right:6px}
+.r2now{background:var(--hdr);height:44px;display:flex;align-items:center;padding:0 0 0 10px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.mini .ph{height:250px}
+/* tablet */
+.tab{width:980px;height:330px;border:1px solid #cfd6d1;border-radius:18px;overflow:hidden;background:var(--app);display:flex;position:relative}
+.rail{width:72px;background:#fff;border-right:1px solid #e3e6e4;display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:70px;font-size:10px;color:#777}
+.rail .on{color:var(--pri);font-weight:800}
+.tab .main{flex:1;min-width:0}
+.tab .grid{grid-template-columns:repeat(4,1fr)}
+.measure{position:absolute;top:66px;left:560px;font-size:12px;color:#8a6d1c;background:#fff8e1;border:1px dashed #c7a54a;border-radius:6px;padding:4px 8px}
+</style></head><body><div class="wrap">
+<h1>라운지 시안 5판 — 2차 메뉴만 올리고, 3단은 각 메뉴의 지금 줄 그대로</h1>
+<div class="wrong"><b>4판 잘못</b> — 마켓의 「판매 · 둘러보기 · 지역 · 카테고리 | 필터」는 Owner 승인 구조(2026-10-28 「거래 E」 Marketplace 형태 · 2026-11-02 「S3 밑줄형」 · 2026-11-12 「A 안」 왼쪽 정렬)인데, 보고 없이 칩·판매하기 버튼으로 뜯어고쳤다. 정보 공유·모임 3단도 승인된 밑줄 모양 대신 칩으로 바꿨다. 5판에서 되돌림: <b>3단 내용·동작은 지금 그대로, 바꾸는 것은 줄 순서와 2단 모양뿐</b>.</div>
+
+<section>
+<h2>1. 바꾸는 것 / 안 바꾸는 것</h2>
+<table>
+<tr><th>단</th><th>지금</th><th>시안</th></tr>
+<tr><td>1단</td><td>정보 공유 / 마켓 / 모임 + 지역 + 검색·알림</td><td>제목만 <b>LOUNGE</b> (telRING 1단이 「telRING」인 것과 같게 · 2단과 같은 말 반복 방지) — Owner 결정 필요</td></tr>
+<tr><td><b>2단</b></td><td>각 메뉴의 하위 줄</td><td><b>정보 공유 · 마켓 · 모임</b> — telRING 2차 메뉴(대화·친구·통화)와 같은 버튼 묶음 (Owner 2026-11-19 승인 규격)</td></tr>
+<tr><td><b>3단</b></td><td>정보 공유·마켓·모임 알약 전환 (오른쪽)</td><td><b>각 메뉴의 지금 하위 줄을 그대로 내림</b> — 내용·동작·순서 변경 없음</td></tr>
+</table>
+<h3>3단 — 지금 줄 그대로, 모양만 하나로</h3>
+<table>
+<tr><th>메뉴</th><th>3단 (지금 내용 그대로)</th><th>모양 통일 (유일한 변경)</th></tr>
+<tr><td>정보 공유</td><td>최신순⌄(= 전체, 누르면 최신순·인기순) · 자유게시판 · 여행정보 · 일상생활 · 질문있어요 · 뉴스 · 맛집 · 골프 · 유머</td><td>「최신순⌄」만 지금 <b>초록 채운 네모</b> → 다른 칸과 같은 <b>밑줄</b> (⌄ 는 유지)</td></tr>
+<tr><td>마켓</td><td>판매 · 둘러보기 · 지역 · 카테고리 | 필터</td><td>없음 (이미 밑줄형)</td></tr>
+<tr><td>모임</td><td>전체 · 운동 · 등산·아웃도어 · 맛집·카페 · 취미·공예 · …</td><td>없음 (이미 밑줄형)</td></tr>
+</table>
+<p class="lead" style="margin-top:6px">구분: 2단 = 흰 버튼 묶음(선택 칸 초록 채움) · 3단 = 글자 + 밑줄. 한 화면에서 「큰 메뉴」와 「그 안의 탭」이 모양으로 바로 갈린다.</p>
+</section>
+
+<section>
+<h2>2. 지금 (운영)</h2>
+<div class="row mini">
+<figure><figcaption>정보 공유</figcaption><div class="ph"><div class="t1"><b>정보 공유</b><span class="loc">📍 전체 ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="r2now"><span class="fill">최신순 ⌄</span><span class="u">자유게시판</span><span class="u">여행정보</span><span class="u">일상생활</span></div>
+<div class="pillrow"><span class="pillbox"><span class="pill on">정보 공유</span><span class="pill">마켓</span><span class="pill">모임</span></span></div></div></figure>
+<figure><figcaption>마켓</figcaption><div class="ph"><div class="t1"><b>마켓</b><span class="loc">📍 Parañaque City ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="r2now"><span class="u">판매</span><span class="u on">둘러보기</span><span class="u">지역</span><span class="u">카테고리</span><span class="tail" style="margin-left:auto;display:flex;gap:10px;padding:0 14px"><span class="vbar"></span>⚙︎</span></div>
+<div class="pillrow"><span class="pillbox"><span class="pill">정보 공유</span><span class="pill on">마켓</span><span class="pill">모임</span></span></div></div></figure>
+<figure><figcaption>모임</figcaption><div class="ph"><div class="t1"><b>모임</b><span class="ic">🔍 🔔</span></div>
+<div class="r2now"><span class="u on">전체</span><span class="u">운동</span><span class="u">등산·아웃도어</span><span class="u">맛집·카페</span></div>
+<div class="pillrow"><span class="pillbox"><span class="pill">정보 공유</span><span class="pill">마켓</span><span class="pill on">모임</span></span></div></div></figure>
+</div>
+</section>
+
+<section>
+<h2>3. 시안 — 휴대폰</h2>
+<div class="row">
+<figure><figcaption>정보 공유<small>3단 = 지금 주제 줄 그대로 · 「최신순⌄」만 밑줄로</small></figcaption>
+<div class="ph"><div class="t1"><b>LOUNGE</b><span class="loc">📍 전체 ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="g2"><div class="grp"><span class="on">정보 공유</span><span>마켓</span><span>모임</span></div></div>
+<div class="r3"><span class="u on">최신순 ⌄</span><span class="u">자유게시판</span><span class="u">여행정보</span><span class="u">일상생활</span><span class="u">질문있어요</span></div>
+<div class="bd"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+<span class="fab">✎ 글쓰기</span><div class="nav"><span>HOME</span><span class="on">LOUNGE</span><span>DIPICK</span><span>telRING</span><span>MY</span></div></div></figure>
+
+<figure><figcaption>정보 공유 — 최신순⌄ 누름<small>최신순 · 인기순 (지금 그대로)</small></figcaption>
+<div class="ph"><div class="t1"><b>LOUNGE</b><span class="loc">📍 전체 ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="g2"><div class="grp"><span class="on">정보 공유</span><span>마켓</span><span>모임</span></div></div>
+<div class="r3"><span class="u on">최신순 ⌃</span><span class="u">자유게시판</span><span class="u">여행정보</span><span class="u">일상생활</span></div>
+<div class="menu"><div class="sel">최신순</div><div>인기순</div></div>
+<div class="bd"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+<div class="nav"><span>HOME</span><span class="on">LOUNGE</span><span>DIPICK</span><span>telRING</span><span>MY</span></div></div></figure>
+
+<figure><figcaption>마켓<small>3단 = 지금 줄 그대로 (판매 · 둘러보기 · 지역 · 카테고리 | 필터)</small></figcaption>
+<div class="ph"><div class="t1"><b>LOUNGE</b><span class="loc">📍 Parañaque City ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="g2"><div class="grp"><span>정보 공유</span><span class="on">마켓</span><span>모임</span></div></div>
+<div class="r3"><span class="u">판매</span><span class="u on">둘러보기</span><span class="u">지역</span><span class="u">카테고리</span><span class="tail"><span class="vbar"></span>⚙︎</span></div>
+<div class="bd grid"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div>
+<div class="nav"><span>HOME</span><span class="on">LOUNGE</span><span>DIPICK</span><span>telRING</span><span>MY</span></div></div></figure>
+
+<figure><figcaption>모임<small>3단 = 지금 카테고리 줄 그대로</small></figcaption>
+<div class="ph"><div class="t1"><b>LOUNGE</b><span class="ic">🔍 🔔</span></div>
+<div class="g2"><div class="grp"><span>정보 공유</span><span>마켓</span><span class="on">모임</span></div></div>
+<div class="r3"><span class="u on">전체</span><span class="u">운동</span><span class="u">등산·아웃도어</span><span class="u">맛집·카페</span><span class="u">취미·공예</span></div>
+<div class="bd"><div class="card"></div><div class="card"></div></div>
+<span class="fab">＋ 모임 만들기</span><div class="nav"><span>HOME</span><span class="on">LOUNGE</span><span>DIPICK</span><span>telRING</span><span>MY</span></div></div></figure>
+
+<figure><figcaption>비교: telRING (지금 운영 규격)<small>2차 메뉴 같은 부품</small></figcaption>
+<div class="ph"><div class="t1"><b>telRING</b><span class="ic">🔍 ＋ ⚙︎</span></div>
+<div class="g2"><div class="grp"><span class="on">대화</span><span>친구</span><span>통화</span></div></div>
+<div class="bd"><div class="card"></div><div class="card"></div><div class="card"></div></div>
+<div class="nav"><span>HOME</span><span>LOUNGE</span><span>DIPICK</span><span class="on">telRING</span><span>MY</span></div></div></figure>
+</div>
+</section>
+
+<section>
+<h2>4. 시안 — 태블릿 가로 (1194 폭을 줄여 그림)</h2>
+<div class="tab"><div class="rail"><span>HOME</span><span class="on">LOUNGE</span><span>DIPICK</span><span>telRING</span><span>MY</span></div>
+<div class="main"><div class="t1"><b>LOUNGE</b><span class="loc">📍 Parañaque City ⌄</span><span class="ic">🔍 🔔</span></div>
+<div class="g2"><div class="grp"><span>정보 공유</span><span class="on">마켓</span><span>모임</span></div></div>
+<div class="r3"><span class="u">판매</span><span class="u on">둘러보기</span><span class="u">지역</span><span class="u">카테고리</span><span class="tail"><span class="vbar"></span>⚙︎</span></div>
+<div class="bd grid"><div class="card"></div><div class="card"></div><div class="card"></div><div class="card"></div></div></div>
+<span class="measure">2차 메뉴 묶음 최대 454px · 왼쪽 정렬 · 3단은 지금처럼 글자 폭 왼쪽부터</span></div>
+<p class="lead" style="margin-top:8px">폭: 휴대폰 = 화면 폭 − 좌우 16px · 태블릿 세로·가로·컴퓨터 = 최대 454px 왼쪽 정렬 (telRING 태블릿 목록 칸 <code>clamp(360px, 35vw, 470px)</code> 기준). 3단은 지금과 같음.</p>
+</section>
+
+<section>
+<h2>5. 들어오는 방법 · 옆으로 밀기 (세 메뉴 같게)</h2>
+<table>
+<tr><th>항목</th><th>시안</th><th>지금 (실측)</th></tr>
+<tr><td>하단 LOUNGE</td><td>마지막 메뉴 + 그 메뉴의 마지막 3단 탭</td><td class="bad">항상 정보 공유</td></tr>
+<tr><td>2단 누름 · 홈 서비스 칸</td><td>그 메뉴의 마지막 3단 탭</td><td class="bad">모임 기억 없음 · 홈 칸은 셋 다 처음</td></tr>
+<tr><td>들어오는 방향</td><td>오른쪽 메뉴로 = 우→좌 · 왼쪽 메뉴로 = 좌→우</td><td class="bad">정보 공유↔마켓 둘 다 우→좌 · 모임은 움직임 없음</td></tr>
+<tr><td>뒤로가기 · 다시 들어가기</td><td>기록 안 쌓음 · 세 메뉴 모두 화면 보관</td><td class="bad">기록 +1 · 모임 매번 다시 불러옴</td></tr>
+<tr><td>옆으로 밀기</td><td>3단에서 <b>목록을 바꾸는 탭</b>만 순서대로 — 정보 공유: 최신순(전체)·주제들 / 마켓: 둘러보기·지역 / 모임: 전체·카테고리들. 끝에서 다음 메뉴, 모임 끝 멈춤 (판매=화면 이동, 카테고리=시트라 건너뜀)</td><td class="bad">마켓은 머리글에 안 보이는 카테고리 순서로 밀리고 끝에서 DIPICK · 모임 밀기 없음</td></tr>
+</table>
+</section>
+
+<section>
+<h2>6. 마켓 — 발견만 (이번에 바꾸지 않음)</h2>
+<table>
+<tr><th>발견 (운영 직접 확인)</th><th>내용</th></tr>
+<tr><td>카테고리가 두 곳</td><td>「카테고리」 시트(중고거래·중고차·부동산·일자리·렌터카, 하나만 고름) · 필터 시트(같은 5개, 여러 개 체크) — 고르는 방식이 다름</td></tr>
+<tr><td>정렬이 두 곳</td><td>3단 둘러보기(최신순)·지역(가까운순) · 필터 시트 정렬(최신순·가까운순·인기순)</td></tr>
+<tr><td>품목 옵션</td><td>중고거래 없음 · 중고차 삽니다/팝니다·제조사·모델·차종·변속기·연료 · 부동산 거래 유형·부동산 유형 · 일자리 구인/구직·업종·근무 형태·급여 유형 · 렌터카 제조사·모델·변속기·연료</td></tr>
+</table>
+<p class="lead" style="margin-top:6px">승인된 마켓 구조 안의 중복이라 이번 머리글 작업에서는 건드리지 않고 기록만 한다.</p>
+</section>
+</div></body></html>

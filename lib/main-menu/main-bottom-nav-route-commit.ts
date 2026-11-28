@@ -24,7 +24,7 @@ import {
   navPerfSetOptimisticTotalMs,
 } from "@/lib/navigation/nav-perf-browser";
 import { guardedClientNavigate } from "@/lib/navigation/guarded-client-navigation";
-import { resolveCommunityBottomNavEntryHref } from "@/lib/community/community-hub-state";
+import { resolveLoungeBottomNavEntryHref } from "@/lib/lounge/lounge-service-nav";
 import {
   beginBottomNavShowing,
   failBottomNavShowing,
@@ -124,7 +124,7 @@ export function commitMainBottomNavRoute(args: MainBottomNavRouteCommitArgs): Ma
   args.onCloseDomainSwitcher?.();
 
   /** Community hub: restore last topic/local/sort on entry (no bare /philife → All flash). */
-  const href = resolveCommunityBottomNavEntryHref(args.href, { fromPathname: args.pathname });
+  const href = resolveLoungeBottomNavEntryHref(args.href, { fromPathname: args.pathname });
   const commitArgs = href === args.href ? args : { ...args, href };
 
   if (shouldMainBottomNavRouteScrollOnly(commitArgs.pathname, commitArgs.currentSearch, commitArgs.href)) {

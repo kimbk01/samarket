@@ -3,7 +3,7 @@
 import { useMoimNotificationRead } from "@/lib/moim/use-moim-notification-read";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Plus } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayAlert } from "@/components/ui/dibay-overlay";
@@ -21,6 +21,12 @@ import { CommunityTradeSwitchRow } from "@/components/layout/CommunityTradeTitle
 import { DIBAY_SECONDARY_TAB_LABEL_CLASS, dibaySecondaryTabClass } from "@/lib/ui/dibay-secondary-tabs";
 import { useFitSectionTabPadding } from "@/lib/ui/use-fit-section-tab-padding";
 import { triggerInteractionFeedback } from "@/lib/ui/light-tap-feedback";
+import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
+import { useMobileHorizontalSwipePanel } from "@/lib/ui/use-mobile-horizontal-swipe-panel";
+import { useDibayAppShellAuthority } from "@/lib/device/use-dibay-app-shell";
+import { dibayDeviceProfile } from "@/lib/device/dibay-device-profile";
+import { goLoungeService } from "@/lib/lounge/lounge-service-nav";
+import { peekMoimHomeCategory, rememberMoimHomeCategory } from "@/lib/moim/moim-home-category-memory";
 
 /** 동네 모임 제목 — 시/군 이름이 있으면 「{city} 모임」(시안 U1 「Taguig 모임」), 없으면 「우리 동네 모임」 (R3 U1-local-title) */
 export function moimLocalTitle(city: string | null | undefined, t: (k: MessageKey, v?: Record<string, string | number>) => string): string {
@@ -42,8 +48,15 @@ export function MoimTabHome() {
   const [categories, setCategories] = useState<MoimCategoryDto[] | null>(null);
   const [categoriesFailed, setCategoriesFailed] = useState(false);
   const [inviteCount, setInviteCount] = useState(0);
+  /** 마지막으로 보던 카테고리 — 다시 들어오면 그 카테고리 (라운지 머리글 5판 2026-11-28 · 정보 공유 주제·마켓 목록과 같은 규칙) */
   const [category, setCategory] = useState<string | null>(null);
-  const list = useMoimLocalList({ category });
+  /** 기억한 카테고리를 읽은 뒤에만 목록을 받는다 — 「전체」로 한 번 받고 다시 받는 이중 요청 방지 (서버 첫 그림과 같게 null 로 시작) */
+  const [categoryRestored, setCategoryRestored] = useState(false);
+  useEffect(() => {
+    setCategory(peekMoimHomeCategory());
+    setCategoryRestored(true);
+  }, []);
+  const list = useMoimLocalList({ category, enabled: categoryRestored });
   const categoryTrackRef = useRef<HTMLDivElement | null>(null);
   /** 2단 탭 여백 — 정보교환 2단과 같은 규칙(최대 10px, 넘치면 밀어서 봄) */
   useFitSectionTabPadding(categoryTrackRef, [categories, language], { maxPadPx: 10, barInsetPx: 6 });
@@ -51,25 +64,80 @@ export function MoimTabHome() {
     if (next === category) return;
     triggerInteractionFeedback("light");
     setCategory(next);
+    rememberMoimHomeCategory(next);
   };
 
+  /** 저장된 카테고리가 지금 목록에 없으면(삭제·숨김) 「전체」로 */
   useEffect(() => {
+    if (!categories || category === null) return;
+    if (!categories.some((c) => c.id === category)) {
+      setCategory(null);
+      rememberMoimHomeCategory(null);
+    }
+  }, [categories, category]);
+
+  /**
+   * 화면 보관(라운지 머리글 5판) — 보관됐던 화면이 다시 보이면 효과가 다시 돈다.
+   * 다른 허브와 같은 규칙: 같은 화면이 60초 안(같은 세대)에 받았으면 다시 받지 않는다.
+   */
+  const baseGate = useHubDataRevisitGate();
+  useEffect(() => {
+    if (baseGate.isFresh("moim-home-base")) return;
     let alive = true;
+    /** 세 응답이 모두 반영된 뒤에만 「받음」 — 하나라도 받기 전에 숨겨지면 다음에 다시 받는다 */
+    let done = 0;
+    const settle = () => {
+      done += 1;
+      if (alive && done === 3) baseGate.markLoaded("moim-home-base");
+    };
     void moimApi.listMine().then((r) => {
       if (alive) setMine(r.ok ? r.items : []);
+      settle();
     });
     void moimApi.categories().then((r) => {
-      if (!alive) return;
-      if (r.ok) setCategories(r.categories);
-      else setCategoriesFailed(true);
+      if (alive) {
+        if (r.ok) setCategories(r.categories);
+        else setCategoriesFailed(true);
+      }
+      settle();
     });
     void moimApi.receivedInvites().then((r) => {
       if (alive && r.ok) setInviteCount(r.invites.length);
+      settle();
     });
     return () => {
       alive = false;
+      if (done < 3) baseGate.reset();
     };
-  }, []);
+  }, [baseGate]);
+
+  /** 옆으로 밀기 — 카테고리 순서대로, 끝에서 멈춤 · 「전체」에서 이전 = 마켓 (라운지 머리글 5판) */
+  const { deviceClass } = useDibayAppShellAuthority();
+  const swipeOn = dibayDeviceProfile(deviceClass).feedTopicSwipe;
+  const categoryOrder = useMemo<(string | null)[]>(() => [null, ...(categories ?? []).map((c) => c.id)], [categories]);
+  const categoryIndex = Math.max(0, categoryOrder.indexOf(category));
+  const listSwipeRef = useRef<HTMLDivElement | null>(null);
+  const { setSwipeableEl: setListSwipeable } = useMobileHorizontalSwipePanel({
+    enabled: swipeOn,
+    swipeableRef: listSwipeRef,
+    onCommitNext: () => {
+      const next = categoryOrder[categoryIndex + 1];
+      if (next === undefined) return false;
+      pickCategory(next);
+      return true;
+    },
+    onCommitPrev: () => {
+      if (categoryIndex > 0) {
+        pickCategory(categoryOrder[categoryIndex - 1] ?? null);
+        return true;
+      }
+      goLoungeService(router, "moim", "trade");
+      return true;
+    },
+    /** 카테고리 목록이 오기 전에는 지금 위치를 모르므로 밀기 없음 */
+    canGoNext: categories !== null && categoryIndex < categoryOrder.length - 1,
+    canGoPrev: categories !== null,
+  });
 
   const mineView = arrangeMoimMine(mine ?? []);
 
@@ -88,6 +156,8 @@ export function MoimTabHome() {
         hideCtaStrip
         stickyBelow={
           <>
+            {/* 머리글 2단 — LOUNGE 2차 메뉴 (라운지 머리글 5판 2026-11-28) · 3단 = 아래 카테고리 줄 그대로 */}
+            <CommunityTradeSwitchRow active="moim" />
             <DibaySecondaryTabRow
               ref={categoryTrackRef}
               navRole="category"
@@ -120,7 +190,6 @@ export function MoimTabHome() {
                 </button>
               ))}
             </DibaySecondaryTabRow>
-            <CommunityTradeSwitchRow active="moim" />
           </>
         }
       />
@@ -163,7 +232,7 @@ export function MoimTabHome() {
         ) : null}
 
 
-        <section>
+        <section ref={setListSwipeable} className="will-change-transform touch-pan-y min-w-0">
           <div className={moimCls.sectionHead}>
             <h2 className={moimCls.sectionTitle}>{moimLocalTitle(list.cityLabel, t)}</h2>
             <span className={moimCls.sectionLink}>{t("moim_home_sort_recent")}</span>

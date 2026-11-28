@@ -12,11 +12,7 @@ import { moimRoutes } from "@/lib/moim/moim-client-api";
 import { requestOpenCommunityAreaSheet, useCommunityAreaTitle } from "@/lib/community/community-area-title-store";
 import { Tier1NotificationAnchor } from "@/components/notifications/Tier1NotificationAnchor";
 import { MyMypageHeaderActions } from "@/components/my/MyMypageHeaderActions";
-import {
-  BOTTOM_NAV_PHILIFE_TAB_LABEL_KEY,
-  BOTTOM_NAV_TRADE_TAB_LABEL_KEY,
-  NAV_DOT_LABEL_KEYS,
-} from "@/lib/main-menu/bottom-nav-config";
+import { NAV_DOT_LABEL_KEYS } from "@/lib/main-menu/bottom-nav-config";
 import { SectionHeader } from "@/components/layout/sector-header";
 import { samTier1HeaderIconCluster } from "@/lib/ui/tier1-header-icon";
 import {
@@ -77,10 +73,14 @@ function defaultRightSlot(hub: MainHubTier1Id): ReactNode {
 /** 대표 헤더 제목 강조 대상 (시안 1) — MY 제외 */
 const HUB_TITLE_EMPHASIS: ReadonlySet<MainHubTier1Id> = new Set<MainHubTier1Id>(["community", "trade", "moim", "chat"]);
 
+/**
+ * 라운지 3화면(정보 공유·마켓·모임) 1단 제목 = 하단 메뉴 이름 「LOUNGE」 — 2단이 정보 공유·마켓·모임을 보여 주므로
+ * 같은 말을 두 번 쓰지 않는다 (라운지 머리글 5판, Owner 「5판대로 구현」 2026-11-28 · telRING 1단 = 「telRING」 과 같은 규칙).
+ */
+const LOUNGE_TIER1_TITLE_KEY = "nav.community" as const;
+
 function hubTitleKey(hub: MainHubTier1Id) {
-  if (hub === "moim") return "tier1_moim" as const;
-  if (hub === "community") return BOTTOM_NAV_PHILIFE_TAB_LABEL_KEY;
-  if (hub === "trade") return BOTTOM_NAV_TRADE_TAB_LABEL_KEY;
+  if (hub === "moim" || hub === "community" || hub === "trade") return LOUNGE_TIER1_TITLE_KEY;
   if (hub === "chat") return NAV_DOT_LABEL_KEYS.chat;
   return NAV_DOT_LABEL_KEYS.my;
 }
@@ -103,12 +103,12 @@ export function RegionBarMainHubTier1({ pathNoQuery }: { pathNoQuery: string }) 
   /**
    * 정보교환·거래 1단 = 제목 + 「· 동네 ⌄」 (Owner 「3판대로 구현」 2026-11-12, 시안 N3 · 설계 §2-2).
    * 동네 이름이 길어도 들어가게 1단 왼쪽 빈칸(40px)을 없앤다(`sector-header--no-left-slot`, 시·군 1,872개 중 긴 이름 50개 실측).
-   * 「정보교환 · 거래」 전환 탭은 머리글 3단 `CommunityTradeSwitchRow`.
+   * 정보 공유·마켓·모임 2차 메뉴는 머리글 2단 `CommunityTradeSwitchRow` (라운지 머리글 5판 2026-11-28).
    */
   const areaHub = hub === "trade" || hub === "community";
   const baseTitle: ReactNode = areaHub ? (
     <Tier1TitleWithArea
-      title={t(hub === "community" ? "nav_community_switch_info" : "nav_bottom_trade")}
+      title={t(LOUNGE_TIER1_TITLE_KEY)}
       area={hub === "community" ? <CommunityTier1AreaButton /> : <TradeHeaderLocationPinButton placement="title" />}
     />
   ) : hub === "chat" ? (

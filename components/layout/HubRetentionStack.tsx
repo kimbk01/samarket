@@ -10,10 +10,7 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
-import {
-  resolveMainTabKeepAliveHub,
-  type MainTabKeepAliveHubId,
-} from "@/lib/layout/resolve-main-surface";
+import { resolveMainTabKeepAliveHub } from "@/lib/layout/resolve-main-surface";
 import { peekHubDataEpoch } from "@/lib/http/hub-data-epoch";
 import { useBottomNavShowingTarget } from "@/lib/main-menu/use-bottom-nav-controller";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
@@ -28,6 +25,8 @@ import {
   forgetHubRetentionInstance,
   HUB_RETENTION_HUB_IDS,
   nextHubRetentionState,
+  resolveHubRetentionId,
+  type HubRetentionId,
   recordHubRetentionSnapshot,
   resolveHubRetentionViewerKey,
   type HubRetentionState,
@@ -71,7 +70,7 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
   );
   const membership = useClientMembershipState("hub-retention-stack");
   const viewerKey = resolveHubRetentionViewerKey(membership);
-  const hubId = resolveMainTabKeepAliveHub(pathname);
+  const hubId = resolveHubRetentionId(pathname);
 
   const [state, setState] = useState<HubRetentionState<RouterCtx>>(() => ({
     viewerKey,
@@ -87,7 +86,7 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
     .filter((id) => id !== hubId)
     .join(",");
   useEffect(() => {
-    const hidden = hiddenIdsKey ? (hiddenIdsKey.split(",") as MainTabKeepAliveHubId[]) : [];
+    const hidden = hiddenIdsKey ? (hiddenIdsKey.split(",") as HubRetentionId[]) : [];
     recordHubRetentionSnapshot(instanceId, hidden, peekHubDataEpoch());
   }, [instanceId, hiddenIdsKey]);
   useEffect(() => () => forgetHubRetentionInstance(instanceId), [instanceId]);
@@ -133,13 +132,13 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
   });
   if (next !== state) setState(next);
 
-  const currentRetained: MainTabKeepAliveHubId | null =
+  const currentRetained: HubRetentionId | null =
     hubId && HUB_RETENTION_HUB_IDS.has(hubId) ? hubId : null;
 
   const showingActive = showingHub != null && showingHub !== hubId;
   const showingRetained =
     showingActive && HUB_RETENTION_HUB_IDS.has(showingHub) && next.entries.some((e) => e.id === showingHub);
-  const visibleRetained: MainTabKeepAliveHubId | null = showingActive
+  const visibleRetained: HubRetentionId | null = showingActive
     ? showingRetained
       ? showingHub
       : null

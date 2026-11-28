@@ -138,6 +138,7 @@ import type { DibayPtrOutcome } from "@/lib/ui/ptr/dibay-ptr-ssot";
 import { isCommunityHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
 import { getMobileTopTier1RuleSet, resolveCommunityTradeSwitchHub } from "@/lib/layout/mobile-top-tier1-rules";
 import { CommunityTradeSwitchRow } from "@/components/layout/CommunityTradeTitleSwitch";
+import { goLoungeService } from "@/lib/lounge/lounge-service-nav";
 import { useFitSectionTabPadding } from "@/lib/ui/use-fit-section-tab-padding";
 import { triggerInteractionFeedback } from "@/lib/ui/light-tap-feedback";
 import { COMMUNITY_AREA_SHEET_OPEN_EVENT, publishCommunityAreaTitle } from "@/lib/community/community-area-title-store";
@@ -1686,10 +1687,9 @@ export function CommunityFeed({
     if (i < navItems.length - 1) {
       return swipeToNavItem(navItems[i + 1]!);
     }
-    /** 정보교환 마지막 주제 다음 = 같은 커뮤니티 탭 안의 「거래」 (2026-11-09) */
-    const href = "/market";
+    /** 마지막 주제 다음 = LOUNGE 다음 메뉴 「마켓」의 마지막 3단 탭 — 진입 단일 규칙 (라운지 머리글 5판 2026-11-28) */
     if (!guardBeforeNavigate()) return false;
-    void router.push(href, { scroll: false });
+    goLoungeService(router, "community", "trade");
     return true;
   }, [navItems, activeTopicTabIndex, swipeToNavItem, router, guardBeforeNavigate]);
 
@@ -1847,6 +1847,8 @@ export function CommunityFeed({
         stickyBelow={
           <>
             <PhilifePullRefreshHint />
+            {/* 머리글 2단 — LOUNGE 2차 메뉴 정보 공유·마켓·모임 (라운지 머리글 5판 2026-11-28) · 3단 = 아래 주제 줄 그대로 */}
+            {communityTradeSwitchHub === "community" ? <CommunityTradeSwitchRow active="community" /> : null}
             <DibaySecondaryTabRow
               ref={topicTablistRef}
               navRole="category"
@@ -1861,6 +1863,8 @@ export function CommunityFeed({
                   type="button"
                   role="tab"
                   ref={allSortButtonRef}
+                  /** 5판: 「최신순⌄」(= 전체) 칸도 옆 주제 칸과 같은 밑줄 (채운 네모 → 밑줄, ⌄ 유지) */
+                  data-dibay-tab-leading-underline
                   aria-selected={allSortOn}
                   aria-haspopup="listbox"
                   aria-expanded={allSortOpen}
@@ -1930,8 +1934,6 @@ export function CommunityFeed({
                 </span>
               ) : null}
             </DibaySecondaryTabRow>
-            {/* 머리글 3단 — 「정보교환 · 거래」 전환 탭 오른쪽 정렬 (Owner 「A 안」 2026-11-12, 1단에서 옮김) */}
-            {communityTradeSwitchHub === "community" ? <CommunityTradeSwitchRow active="community" /> : null}
             {allSortOpen && allSortMenuPos && typeof document !== "undefined"
               ? createPortal(
                   <ul

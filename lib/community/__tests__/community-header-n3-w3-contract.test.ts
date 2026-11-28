@@ -75,10 +75,11 @@ describe("정보교환·거래 머리글 3판 계약", () => {
 });
 
 describe("모임 3단 (Owner 「3판대로 구현」 2026-11-12, 설계 §2-3)", () => {
-  it("전환 줄 = 정보교환 · 거래 · 모임, 모임 → /moim", () => {
+  it("2차 메뉴 = 정보 공유 · 마켓 · 모임, 모임 → /moim (진입 단일 규칙)", () => {
     const sw = read("components/layout/CommunityTradeTitleSwitch.tsx");
-    expect(sw).toContain('key: "moim" as const');
-    expect(sw).toContain('href: () => "/moim"');
+    expect(sw).toContain('{ key: "moim", labelKey: "moim_tab" }');
+    expect(sw).toContain("goLoungeService(router, active, it.key)");
+    expect(read("lib/lounge/lounge-service-nav.ts")).toContain('return "/moim";');
   });
 
   it("정보교환 2단에 「모임」 탭 없음", () => {
