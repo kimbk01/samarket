@@ -120,7 +120,8 @@ describe("Marketplace UI-1 HOME chrome", () => {
     for (const key of ["sell", "browse", "nearby", "categories"]) {
       expect(tabs).toContain(`data-marketplace-tab="${key}"`);
     }
-    expect(tabs).toContain('next.set("sort", "near")');
+    expect(tabs).toContain("buildTradeSortTabHref(searchParams.toString(), sort)");
+    expect(read("lib/trade/tabs/trade-sort-tab-href.ts")).toContain('next.set("sort", "near")');
   });
 
   it("preserves q when switching category href", () => {

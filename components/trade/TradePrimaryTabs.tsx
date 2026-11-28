@@ -18,6 +18,7 @@ import { Sam } from "@/lib/ui/sam-component-classes";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
 import { menuHrefMatchesIntent, useLatestMenuNavigation } from "@/contexts/LatestMenuNavigationContext";
 import { commitTradePrimaryTabRoute } from "@/lib/trade/tabs/commit-trade-primary-tab-route";
+import { buildTradeSortTabHref, isTradeNearSortSearch, type TradeSortTab } from "@/lib/trade/tabs/trade-sort-tab-href";
 import { parseTradeMarketCategoryFromSearch } from "@/lib/trade/tabs/trade-market-feed-href";
 import { MarketFilterSheet } from "@/components/trade/MarketFilterSheet";
 import { countMarketAppliedConditions } from "@/lib/trade/marketplace/market-applied-conditions";
@@ -104,21 +105,9 @@ function TradePrimaryTabsInner({
     () => displayTabs.findIndex((tab) => tab.isDisplayActive),
     [displayTabs]
   );
-  const nearSortActive = useMemo(() => {
-    const s = (searchParams.get("sort") ?? searchParams.get("fs") ?? "").trim().toLowerCase();
-    return s === "near" || s === "distance";
-  }, [searchParams]);
-  /** 둘러보기·지역 — 지금 조건(주제·옵션·위치·가격·상태·검색어)은 그대로 두고 정렬만 바꾼다 */
-  const sortTabHref = (sort: "latest" | "near") => {
-    const next = new URLSearchParams(searchParams.toString());
-    next.delete("sort");
-    next.delete("fs");
-    next.delete("page");
-    next.delete("cursor");
-    if (sort === "near") next.set("sort", "near");
-    const qs = next.toString();
-    return qs ? `/market?${qs}` : "/market";
-  };
+  const nearSortActive = useMemo(() => isTradeNearSortSearch(searchParams.toString()), [searchParams]);
+  /** 둘러보기·지역 — 지금 조건(주제·옵션·위치·가격·상태·검색어)은 그대로 두고 정렬만 바꾼다 (옆으로 밀기와 같은 함수) */
+  const sortTabHref = (sort: TradeSortTab) => buildTradeSortTabHref(searchParams.toString(), sort);
   const goSortTab = (sort: "latest" | "near") => {
     const href = sortTabHref(sort);
     if (!guardBeforeNavigate(href)) return;
