@@ -22,7 +22,6 @@ import {
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import {
   MOIM_ADMIN_ACTIVITY_FILTERS,
   MOIM_ADMIN_LIST_TABS,
@@ -66,9 +65,14 @@ export function AdminMoimListPage() {
       title={t("admin_moim_list_title")}
       description={t("admin_moim_list_desc")}
       actions={
-        <AdminActionButton variant="secondary" size="sm" onClick={() => window.open(`/api/admin/moim/moims?${csvParams.toString()}`, "_blank")}>
+        <a
+          href={`/api/admin/moim/moims?${csvParams.toString()}`}
+          download
+          data-admin-action="secondary"
+          className="inline-flex min-h-9 items-center rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-1.5 text-[13px] font-semibold text-sam-fg hover:bg-sam-app"
+        >
           {t("admin_moim_csv_export")}
-        </AdminActionButton>
+        </a>
       }
       tabs={
         <CommunityTabs

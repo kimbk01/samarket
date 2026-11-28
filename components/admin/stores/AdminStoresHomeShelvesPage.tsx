@@ -358,6 +358,8 @@ export function AdminStoresHomeShelvesEditor({
     const next = [...editableRows];
     const [moved] = next.splice(fromIdx, 1);
     if (!moved) return;
+    // 2026-08-25 1afcb7d76 에서 빠졌던 다시 넣기 — 없으면 옮긴 선반이 목록에서 사라진 채 번호가 매겨진다(2026-11-28 복구).
+    next.splice(toIdx, 0, moved);
     const restIdx = next.findIndex((row) => row.composerSlot === "slot6RestStores");
     if (restIdx >= 0 && restIdx !== next.length - 1) {
       const [rest] = next.splice(restIdx, 1);
@@ -655,6 +657,39 @@ export function AdminStoresHomeShelvesEditor({
                           <p className="truncate text-[12px] text-sam-muted">{typeLine}</p>
                           <p className="truncate text-[12px] text-sam-muted">{statusLine}</p>
                         </div>
+                        {/* 터치 기기용 순서 바꾸기 — 끌기는 마우스·펜용 (설계 2026-11-28 W3) */}
+                        {!restLocked ? (
+                          <span className="flex shrink-0 flex-col" data-home-shelf-move="1">
+                            <AdminActionButton
+                              variant="quiet"
+                              size="sm"
+                              className="h-8 w-8 px-0 text-[12px]"
+                              aria-label={t("admin_cat_move_up")}
+                              disabled={index === 0}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const prev = editableRows[index - 1];
+                                if (prev) reorder(row.shelfId, prev.shelfId);
+                              }}
+                            >
+                              ▲
+                            </AdminActionButton>
+                            <AdminActionButton
+                              variant="quiet"
+                              size="sm"
+                              className="h-8 w-8 px-0 text-[12px]"
+                              aria-label={t("admin_cat_move_down")}
+                              disabled={!editableRows[index + 1] || isHomeRestShelf(editableRows[index + 1]!)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const nextRow = editableRows[index + 1];
+                                if (nextRow && !isHomeRestShelf(nextRow)) reorder(row.shelfId, nextRow.shelfId);
+                              }}
+                            >
+                              ▼
+                            </AdminActionButton>
+                          </span>
+                        ) : null}
                         <Toggle checked={row.enabled} onChange={(value) => update(row.shelfId, { enabled: value })} />
                         <AdminActionButton
                           variant="quiet"

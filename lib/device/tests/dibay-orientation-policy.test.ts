@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -201,11 +201,14 @@ describe("Admin v4 §2-2 B·C — ADMIN_LANDSCAPE route mode (deliberate contrac
 
   it("JS: native plugin only, no screen.orientation.lock", () => {
     const wrapper = src("lib/device/dibay-app-orientation-native.ts");
-    const hook = src("lib/device/use-dibay-admin-landscape-route-mode.ts");
-    for (const file of [wrapper, hook]) {
-      expect(file).not.toContain("screen.orientation");
-      expect(file).not.toContain("setTimeout");
-    }
-    expect(src("components/admin/shell/AdminLandscapeGuard.tsx")).toContain("useDibayAdminLandscapeRouteMode()");
+    expect(wrapper).not.toContain("screen.orientation");
+    expect(wrapper).not.toContain("setTimeout");
+  });
+
+  it("관리자 웹은 가로 고정을 요청하지 않는다 (2026-11-28 관리자 모든 기기 설계 — 폭 3단, O-4·O-5 폐기)", () => {
+    expect(existsSync(path.join(process.cwd(), "components/admin/shell/AdminLandscapeGuard.tsx"))).toBe(false);
+    expect(existsSync(path.join(process.cwd(), "lib/device/use-dibay-admin-landscape-route-mode.ts"))).toBe(false);
+    expect(src("app/admin/layout.tsx")).not.toContain("Landscape");
+    expect(src("components/admin/shell/AdminPlatformShell.tsx")).not.toContain("setDibayAppRouteOrientationMode");
   });
 });

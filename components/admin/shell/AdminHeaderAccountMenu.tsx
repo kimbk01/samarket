@@ -46,7 +46,7 @@ export function AdminHeaderAccountMenu({
   return (
     <details ref={ref} className="relative shrink-0" data-admin-account-menu="1">
       <summary
-        className="flex h-9 max-w-[200px] cursor-pointer list-none items-center gap-1.5 rounded-ui-rect border border-[var(--admin-console-border)] px-2 text-[13px] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)] [&::-webkit-details-marker]:hidden"
+        className="flex h-9 max-w-[7rem] cursor-pointer min-[600px]:max-w-[200px] list-none items-center gap-1.5 rounded-ui-rect border border-[var(--admin-console-border)] px-2 text-[13px] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)] [&::-webkit-details-marker]:hidden"
         aria-label={t("admin_shell_account_menu")}
         title={[name, loginId, roleLabel].filter(Boolean).join(" · ")}
       >
@@ -54,7 +54,7 @@ export function AdminHeaderAccountMenu({
           {name}
         </span>
         {roleLabel ? (
-          <span className="shrink-0 text-[12px] text-[var(--admin-console-muted)]" data-admin-account-role="1">
+          <span className="shrink-0 text-[12px] text-[var(--admin-console-muted)] max-[599px]:hidden" data-admin-account-role="1">
             {roleLabel}
           </span>
         ) : null}
@@ -64,7 +64,7 @@ export function AdminHeaderAccountMenu({
       </summary>
       <div
         role="menu"
-        className="absolute right-0 z-50 mt-1 w-60 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-2 shadow-lg"
+        className="absolute right-0 z-50 mt-1 w-60 max-w-[calc(100vw-1.5rem)] rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-2 shadow-lg"
       >
         <div className="border-b border-[var(--admin-console-border)] px-1 pb-2">
           <p className="truncate text-[14px] font-semibold text-[var(--admin-console-fg)]">{name}</p>

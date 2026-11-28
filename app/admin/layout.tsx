@@ -1,7 +1,6 @@
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AdminGuard } from "@/components/admin/AdminGuard";
 import { AdminAccessDeniedPanel } from "@/components/admin/AdminAccessDeniedPanel";
-import { AdminLandscapeGuard } from "@/components/admin/shell/AdminLandscapeGuard";
 import { getOptionalAdminUserIdCached } from "@/lib/admin/get-optional-admin-user-id-cached";
 import { isAdminRequireAuthEnabled } from "@/lib/auth/admin-policy";
 
@@ -32,11 +31,14 @@ async function renderAdminTree(children: React.ReactNode) {
   );
 }
 
-/** 가로 전용 가드(설계 v4 §2-2 A층) — 셸·접근 거부·로컬 AdminGuard 경로를 모두 루트에서 덮는다. */
+/**
+ * 관리자 화면은 모든 기기·창 크기에서 연다 — 폭 3단(C·M·E) 배치는 셸·공통 부품이 맡는다
+ * (`lib/admin/layout/admin-window-class.ts` · 설계 docs/audit/admin-owner-viewport-gate-audit-2026-11-28.md).
+ */
 export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <AdminLandscapeGuard>{await renderAdminTree(children)}</AdminLandscapeGuard>;
+  return renderAdminTree(children);
 }

@@ -490,6 +490,31 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
                           >
                             ⋮⋮
                           </span>
+                          {/* 터치 기기용 순서 바꾸기 — 끌기·화살표 키는 PC용 (설계 2026-11-28 W3) */}
+                          {reorderable ? (
+                            <span className="mt-0.5 flex gap-0.5" data-launch-intro-move="1">
+                              <AdminActionButton
+                                variant="quiet"
+                                size="sm"
+                                className="h-8 w-8 px-0 text-[12px]"
+                                aria-label={t("admin_cat_move_up")}
+                                disabled={idx <= 0}
+                                onClick={() => move(idx, idx - 1)}
+                              >
+                                ▲
+                              </AdminActionButton>
+                              <AdminActionButton
+                                variant="quiet"
+                                size="sm"
+                                className="h-8 w-8 px-0 text-[12px]"
+                                aria-label={t("admin_cat_move_down")}
+                                disabled={idx >= rows.length - 1}
+                                onClick={() => move(idx, idx + 1)}
+                              >
+                                ▼
+                              </AdminActionButton>
+                            </span>
+                          ) : null}
                         </td>
                         <td className="px-2 py-2 tabular-nums">{rank ?? "—"}</td>
                         <td className="px-2 py-2">

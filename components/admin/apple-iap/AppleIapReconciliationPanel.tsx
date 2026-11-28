@@ -82,6 +82,7 @@ export function AppleIapReconciliationPanel({ ko }: { ko: boolean }) {
         </AdminActionButton>
         <a
           href={csvHref}
+          download
           className="inline-flex min-h-11 items-center rounded-ui-rect border border-sam-border px-4 sam-text-body font-medium text-sam-fg hover:bg-sam-app"
           data-apple-iap-recon-csv="1"
         >

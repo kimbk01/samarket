@@ -26,6 +26,9 @@ import { AdminHeaderClock } from "@/components/admin/shell/AdminHeaderClock";
 import { AdminHeaderAccountMenu } from "@/components/admin/shell/AdminHeaderAccountMenu";
 import { AdminHeaderQuickSearch } from "@/components/admin/shell/AdminHeaderQuickSearch";
 import { AdminConfirmHost } from "@/components/admin/ui/AdminConfirmHost";
+import { AdminTableCardModeHost } from "@/components/admin/shell/AdminTableCardModeHost";
+import { InAppLinkHost } from "@/components/admin/shell/InAppLinkHost";
+import { TruncatedTitleRevealHost } from "@/components/admin/shell/TruncatedTitleRevealHost";
 import {
   listAdminWorkspaces,
   resolveActiveWorkspace,
@@ -48,6 +51,8 @@ import type { AdminMenuRole } from "@/components/admin/admin-menu";
 import { OverlayScopeProvider } from "@/components/ui/dibay-overlay/overlay-scope";
 import { deliveryScopeAttrs } from "@/lib/ui/delivery-scope";
 import { useHtmlShellFlagsSync } from "@/lib/layout/use-html-shell-flags-sync";
+import { useAdminWindowClass } from "@/lib/admin/layout/admin-window-class";
+import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
 
 /** 관리자 「배달」 워크스페이스(메뉴 SSOT `resolveActiveWorkspace`) 본문·포털 — 배달 상태색·글자 AA 스코프 */
 const ADMIN_DELIVERY_SCOPE = deliveryScopeAttrs("admin");
@@ -100,8 +105,32 @@ function IconHamburger() {
   );
 }
 
+function IconSearch() {
+  return (
+    <svg
+      className="h-5 w-5"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="7" />
+      <line x1="16.5" y1="16.5" x2="21" y2="21" />
+    </svg>
+  );
+}
+
+const SHELL_ICON_BTN_CLASS =
+  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)] min-[600px]:h-9 min-[600px]:w-9";
+
 function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
+  /** 폭 3단 (설계 2026-11-28 §4-1) — C < 600 · M 600~1023 · E ≥ 1024. 방향은 보지 않는다. */
+  const windowClass = useAdminWindowClass();
+  const [searchRowOpen, setSearchRowOpen] = useState(false);
   const { adminMe, adminMeLoading, effectiveNavPath, setPendingNavPath } = useAdminShell();
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -199,6 +228,23 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
   }, [effectiveNavPath]);
 
   const closeDrawer = useCallback(() => setDrawerOpen(false), []);
+  /** E 로 넓어지면 덮개 메뉴·🔍 줄을 닫는다 (E 는 사이드 메뉴·머리글 검색이 항상 보임). */
+  useEffect(() => {
+    if (windowClass === "E") setDrawerOpen(false);
+    if (windowClass !== "C") setSearchRowOpen(false);
+  }, [windowClass]);
+  useEffect(() => {
+    setDrawerOpen(false);
+    setSearchRowOpen(false);
+  }, [effectiveNavPath]);
+  /**
+   * 사이드 메뉴 모양 — E: 사용자가 정한 펼침/접힘 · M: 접힌 막대(☰ 로 펼치면 위에 덮음) · C: 덮개 메뉴(항상 펼친 글자).
+   */
+  /** Android ◁ = 덮개 메뉴·🔍 줄 닫기 (열려 있을 때만 — 닫혀 있으면 기본 뒤로) */
+  useOverlayHardwareBack(drawerOpen && windowClass !== "E", closeDrawer);
+  useOverlayHardwareBack(searchRowOpen && windowClass === "C", () => setSearchRowOpen(false));
+  const sidebarCompact =
+    windowClass === "E" ? !sidebarExpanded : windowClass === "M" ? !drawerOpen : false;
   const handleSidebarExpandedChange = useCallback((expanded: boolean) => {
     setSidebarExpanded(expanded);
   }, []);
@@ -259,9 +305,11 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
           <div className="flex min-h-12 min-w-0 items-center gap-2 px-3 py-1.5 sm:gap-3 sm:px-4">
             <button
               type="button"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)] md:hidden"
-              onClick={() => setDrawerOpen(true)}
-              aria-label={t("admin_shell_sidebar_expand")}
+              className={`${SHELL_ICON_BTN_CLASS} min-[1024px]:hidden`}
+              onClick={() => setDrawerOpen((v) => !v)}
+              aria-expanded={drawerOpen}
+              aria-label={drawerOpen ? t("admin_shell_sidebar_collapse") : t("admin_shell_sidebar_expand")}
+              data-admin-shell-menu-button="1"
             >
               <IconHamburger />
             </button>
@@ -269,17 +317,32 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
             <Link
               href="/admin"
               prefetch={false}
-              className="shrink-0 text-[15px] font-bold leading-5 tracking-wide text-[var(--admin-console-fg)]"
+              className="shrink-0 text-[15px] font-bold leading-5 tracking-wide text-[var(--admin-console-fg)] max-[599px]:hidden"
               onClick={() => setPendingNavPath("/admin")}
             >
               {t("admin_brand")}
             </Link>
 
-            <div className="min-w-0 flex-1">
-              <AdminHeaderQuickSearch canSearchMembers={canSearchMembers} canSearchOrders={canSearchOrders} />
+            <div className="min-w-0 flex-1 max-[599px]:hidden">
+              {windowClass !== "C" ? (
+                <AdminHeaderQuickSearch canSearchMembers={canSearchMembers} canSearchOrders={canSearchOrders} />
+              ) : null}
             </div>
+            <div className="min-w-0 flex-1 min-[600px]:hidden" aria-hidden />
 
-            <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
+            <div className="ml-auto flex shrink-0 items-center justify-end gap-1 min-[600px]:gap-1.5 sm:gap-2">
+              {canSearchMembers || canSearchOrders ? (
+                <button
+                  type="button"
+                  className={`${SHELL_ICON_BTN_CLASS} min-[600px]:hidden`}
+                  onClick={() => setSearchRowOpen((v) => !v)}
+                  aria-expanded={searchRowOpen}
+                  aria-label={t("admin_shell_search_label")}
+                  data-admin-shell-search-button="1"
+                >
+                  <IconSearch />
+                </button>
+              ) : null}
               <AdminHeaderClock />
               <AdminShellToolbar
                 sidebarExpanded={sidebarExpanded}
@@ -299,6 +362,16 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
+          {windowClass === "C" && searchRowOpen ? (
+            <div className="border-t border-[var(--admin-console-border)] px-3 py-2" data-admin-shell-search-row="1">
+              <AdminHeaderQuickSearch
+                canSearchMembers={canSearchMembers}
+                canSearchOrders={canSearchOrders}
+                layout="row"
+              />
+            </div>
+          ) : null}
+
           <div className="flex min-w-0 items-center border-t border-[var(--admin-console-border)] px-3 sm:px-4">
             <AdminWorkspaceNav
               workspaces={workspaces}
@@ -311,23 +384,22 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
         <div className="admin-platform-shell__body relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
           {drawerOpen ? (
             <div
-              className="fixed inset-0 z-[45] bg-black/50 md:hidden"
+              className="fixed inset-0 z-[45] bg-black/50 min-[1024px]:hidden"
               onClick={closeDrawer}
               aria-hidden
+              data-admin-shell-menu-backdrop="1"
             />
           ) : null}
 
           {/* Single sidebar instance — CSS handles desktop flow vs mobile drawer (avoids double active DOM). */}
           <div
-            className={[
-              "admin-platform-shell__sidebar-slot flex h-full min-h-0 shrink-0",
-              sidebarExpanded ? "" : "max-md:hidden",
-            ].join(" ")}
+            className="admin-platform-shell__sidebar-slot flex h-full min-h-0 shrink-0"
+            data-admin-window-class={windowClass}
           >
             <AdminWorkspaceSidebar
               workspace={activeWorkspace}
               currentPath={effectiveNavPath}
-              compact={!sidebarExpanded}
+              compact={sidebarCompact}
               isDrawerOpen={drawerOpen}
               onClose={closeDrawer}
               onNavigate={navigateInActiveWorkspace}
@@ -337,14 +409,14 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
             <div
-              className="admin-platform-shell__page-chrome shrink-0 border-b border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-2"
+              className="admin-platform-shell__page-chrome shrink-0 border-b border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-3 py-2 min-[600px]:px-4"
               data-admin-page-chrome="1"
             >
               <AdminShellBreadcrumb crumbs={crumbs} />
             </div>
             <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <main
-                className="admin-platform-shell__content min-h-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-4"
+                className="admin-platform-shell__content min-h-0 w-full min-w-0 flex-1 overflow-x-auto overflow-y-auto px-3 py-3 min-[600px]:px-4 min-[600px]:py-4 min-[1024px]:overflow-x-hidden"
                 data-admin-main-content="1"
                 data-delivery-scope={isDeliveryWorkspace ? "admin" : undefined}
               >
@@ -363,6 +435,9 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
       </div>
       <GlobalPopupHostLazy />
       <AdminConfirmHost />
+      <AdminTableCardModeHost />
+      <InAppLinkHost scope="[data-admin]" />
+      <TruncatedTitleRevealHost scope="[data-admin]" />
     </AdminStorePointPendingProvider>
   );
 }
