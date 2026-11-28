@@ -134,15 +134,13 @@ describe("구조 확인 — 앱 안 상단·하단 안전 영역 (2026-11-28 Xia
     expect(shell).toMatch(/admin-platform-shell__header[^"]*pt-\[var\(--safe-top\)\]/);
     expect(shell).toContain("pb-[max(0.75rem,var(--safe-bottom))]");
     const drawer = read("components/admin/ui/AdminDetailDrawer.tsx");
-    expect(drawer).toContain("pt-[max(0.75rem,var(--safe-top))]");
+    expect(drawer).toContain("pt-[calc(0.75rem+var(--safe-top))]");
     expect(drawer).toContain("pb-[max(0.75rem,var(--safe-bottom))]");
   });
 
   it("머리글 높이 측정은 머리글이 생긴 뒤 다시 돈다 (첫 그림은 대기 화면)", () => {
     const shell = read("components/admin/shell/AdminPlatformShell.tsx");
-    const at = shell.indexOf('el.style.setProperty("--admin-shell-header-height"');
-    expect(at).toBeGreaterThan(0);
-    expect(shell.slice(at, at + 900)).toContain("}, [hasMenuRole]);");
+    expect(shell).toMatch(/--admin-shell-header-height[\s\S]*?ro\.observe\(el, \{ box: "border-box" \}\)[\s\S]*?\}, \[hasMenuRole\]\);/);
   });
 });
 

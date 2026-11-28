@@ -166,7 +166,8 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
     };
     sync();
     const ro = new ResizeObserver(sync);
-    ro.observe(el);
+    // border-box: 상단 안전 영역은 머리글 padding 이라 content-box 만 보면 통화 바 표시·늦은 안전 영역 주입·회전 때 다시 재지 않는다
+    ro.observe(el, { box: "border-box" });
     return () => ro.disconnect();
   }, [hasMenuRole]);
   const { actor: accessActor } = useAdminAccessActor();
