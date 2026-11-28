@@ -199,7 +199,7 @@ export function MessengerChatsScreen({
           data-dibay-tab-align="start"
           bordered
           autoScrollSelected={false}
-          trackAriaLabel={t("cm_ui_messenger_section_aria")}
+          trackAriaLabel={t("cm_ui_chat_kind_tabs_aria")}
         >
           <button
             type="button"

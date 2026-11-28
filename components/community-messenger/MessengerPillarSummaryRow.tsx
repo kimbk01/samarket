@@ -228,7 +228,8 @@ export function MessengerPillarSummaryRow({ variant, summary, entryOriginQuery =
         {unread > 0 ? (
           <span
             data-cm-pillar-unread-badge=""
-            className="relative z-[1] ml-1.5 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[color:var(--cm-chat-unread-bg)] px-[5px] text-[11px] font-bold leading-none text-white"
+            /** 메신저 행 규칙의 칸 간격(8px)이 있어 글자와 6px — 2단 「대화 3」과 같은 간격 */
+            className="relative z-[1] -ml-0.5 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[color:var(--cm-chat-unread-bg)] px-[5px] text-[11px] font-bold leading-none text-white"
           >
             {unread > 999 ? "999+" : unread}
           </span>
