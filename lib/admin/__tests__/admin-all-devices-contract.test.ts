@@ -128,6 +128,22 @@ describe("구조 확인 G5·G6 — 앱 안 새 창·내려받기 링크와 잘�
   });
 });
 
+describe("구조 확인 — 앱 안 상단·하단 안전 영역 (2026-11-28 Xiaomi 실기 결함)", () => {
+  it("머리글은 상태 표시줄 높이만큼 내려오고, 본문·상세 드로어는 아래 막대만큼 띄운다", () => {
+    const shell = read("components/admin/shell/AdminPlatformShell.tsx");
+    expect(shell).toMatch(/admin-platform-shell__header[^"]*pt-\[var\(--safe-top\)\]/);
+    expect(shell).toContain("pb-[max(0.75rem,var(--safe-bottom))]");
+    const drawer = read("components/admin/ui/AdminDetailDrawer.tsx");
+    expect(drawer).toContain("pt-[calc(0.75rem+var(--safe-top))]");
+    expect(drawer).toContain("pb-[max(0.75rem,var(--safe-bottom))]");
+  });
+
+  it("머리글 높이 측정은 머리글이 생긴 뒤 다시 돈다 (첫 그림은 대기 화면)", () => {
+    const shell = read("components/admin/shell/AdminPlatformShell.tsx");
+    expect(shell).toMatch(/--admin-shell-header-height[\s\S]*?ro\.observe\(el, \{ box: "border-box" \}\)[\s\S]*?\}, \[hasMenuRole\]\);/);
+  });
+});
+
 describe("구조 확인 — 셸 폭 3단", () => {
   it("메뉴 버튼은 1024 미만, 사이드 접기 버튼은 1024 이상, 🔍 줄은 600 미만", () => {
     const shell = read("components/admin/shell/AdminPlatformShell.tsx");
