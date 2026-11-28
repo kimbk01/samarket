@@ -11,6 +11,8 @@ import { useTradeTabs } from "@/lib/trade/tabs/use-trade-tabs";
 import { commitTradeSwipeTabRoute } from "@/lib/trade/tabs/commit-trade-swipe-tab-route";
 import { useLatestMenuNavigation } from "@/contexts/LatestMenuNavigationContext";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
+import { useDibayAppShellAuthority } from "@/lib/device/use-dibay-app-shell";
+import { dibayDeviceProfile } from "@/lib/device/dibay-device-profile";
 import { useMobileHorizontalSwipePanel } from "@/lib/ui/use-mobile-horizontal-swipe-panel";
 import {
   cancelScheduledWhenBrowserIdle,
@@ -73,47 +75,31 @@ export function MarketContent({
   const { tabs, activeIndex } = useTradeTabs(pathname, categoryQueryFromUrl, searchParams.toString());
 
   const feedSwipeableRef = useRef<HTMLDivElement | null>(null);
-  const [feedSwipeOn, setFeedSwipeOn] = useState(false);
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(max-width: 767px)");
-    const go = () => {
-      setFeedSwipeOn(mq.matches);
-    };
-    go();
-    mq.addEventListener("change", go);
-    return () => mq.removeEventListener("change", go);
-  }, []);
+  /** 옆으로 밀기 켜짐 = 기기 프로필 하나 (정보 공유와 같은 규칙 · 라운지 머리글 5판 2026-11-28) */
+  const { deviceClass } = useDibayAppShellAuthority();
+  const feedSwipeOn = dibayDeviceProfile(deviceClass).feedTopicSwipe;
 
-  const canSwipeNext = useMemo(() => {
-    return resolveTradeSwipeTarget(tabs, activeIndex, "next") != null;
-  }, [tabs, activeIndex]);
-
-  const canSwipePrev = useMemo(() => {
-    return resolveTradeSwipeTarget(tabs, activeIndex, "prev") != null;
-  }, [tabs, activeIndex]);
+  /** 마켓은 어느 상태에서나 다음·이전 목적지가 있다 (둘러보기↔지역, 끝은 모임·정보 공유) */
+  const canSwipeNext = true;
+  const canSwipePrev = true;
 
   const swipeToNext = useCallback(() => {
     commitTradeSwipeTabRoute({
-      tabs,
-      activeIndex,
+      search: searchParams.toString(),
       direction: "next",
-      beginMenuNavigation,
       guardBeforeNavigate,
       router,
     });
-  }, [tabs, activeIndex, router, beginMenuNavigation, guardBeforeNavigate]);
+  }, [searchParams, router, guardBeforeNavigate]);
 
   const swipeToPrev = useCallback(() => {
     commitTradeSwipeTabRoute({
-      tabs,
-      activeIndex,
+      search: searchParams.toString(),
       direction: "prev",
-      beginMenuNavigation,
       guardBeforeNavigate,
       router,
     });
-  }, [tabs, activeIndex, router, beginMenuNavigation, guardBeforeNavigate]);
+  }, [searchParams, router, guardBeforeNavigate]);
 
   const { setSwipeableEl: setMarketFeedSwipeable } = useMobileHorizontalSwipePanel({
     enabled: feedSwipeOn,
@@ -134,11 +120,13 @@ export function MarketContent({
     if (isConstrainedNetwork()) return;
     if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
 
-    const next = resolveTradeSwipeTarget(tabs, activeIndex, "next");
-    const prev = resolveTradeSwipeTarget(tabs, activeIndex, "prev");
+    /** 옆으로 밀기 목적지 중 마켓 목록(둘러보기↔지역)만 미리 받는다 (라운지 머리글 5판) */
     const targets = new Set<string>();
-    if (next) targets.add(next);
-    if (prev) targets.add(prev);
+    const search = searchParams.toString();
+    for (const dir of ["next", "prev"] as const) {
+      const target = resolveTradeSwipeTarget(search, dir);
+      if (target.kind === "sort") targets.add(target.href);
+    }
     if (targets.size === 0) return;
 
     const idleId = scheduleWhenBrowserIdle(() => {
@@ -148,7 +136,7 @@ export function MarketContent({
       }
     }, 300);
     return () => cancelScheduledWhenBrowserIdle(idleId);
-  }, [tabs, activeIndex, router]);
+  }, [tabs, activeIndex, router, searchParams]);
 
   useEffect(() => {
     const cancelWarm = warmMainShellData();

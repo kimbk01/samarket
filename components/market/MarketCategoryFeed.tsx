@@ -40,6 +40,8 @@ import { resolveTradeSwipeTarget } from "@/lib/trade/swipe/resolve-trade-swipe-t
 import { commitTradeSwipeTabRoute } from "@/lib/trade/tabs/commit-trade-swipe-tab-route";
 import { useLatestMenuNavigation } from "@/contexts/LatestMenuNavigationContext";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
+import { useDibayAppShellAuthority } from "@/lib/device/use-dibay-app-shell";
+import { dibayDeviceProfile } from "@/lib/device/dibay-device-profile";
 import { useMobileHorizontalSwipePanel } from "@/lib/ui/use-mobile-horizontal-swipe-panel";
 import { capRecordByOldestTimestamps } from "@/lib/http/memory-map-prune";
 
@@ -95,16 +97,9 @@ export function MarketCategoryFeed({
     topicPrefetchAtRef.current = {};
   }, [category.id]);
   const feedSwipeableRef = useRef<HTMLDivElement | null>(null);
-  const [feedSwipeOn, setFeedSwipeOn] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(max-width: 767px)");
-    const sync = () => setFeedSwipeOn(mq.matches);
-    sync();
-    mq.addEventListener("change", sync);
-    return () => mq.removeEventListener("change", sync);
-  }, []);
+  /** 옆으로 밀기 켜짐 = 기기 프로필 하나 (정보 공유와 같은 규칙 · 라운지 머리글 5판 2026-11-28) */
+  const { deviceClass } = useDibayAppShellAuthority();
+  const feedSwipeOn = dibayDeviceProfile(deviceClass).feedTopicSwipe;
 
   useEffect(() => {
     setChildren(initialChildren ?? []);
@@ -187,36 +182,27 @@ export function MarketCategoryFeed({
   const initialTradeFeed =
     bootstrapFeed && feedKey && bootstrapFeed.feedKey === feedKey ? bootstrapFeed : null;
 
-  const canSwipeNext = useMemo(
-    () => resolveTradeSwipeTarget(tabs, activeIndex, "next") != null,
-    [tabs, activeIndex]
-  );
-  const canSwipePrev = useMemo(
-    () => resolveTradeSwipeTarget(tabs, activeIndex, "prev") != null,
-    [tabs, activeIndex]
-  );
+  /** 마켓은 어느 상태에서나 다음·이전 목적지가 있다 (둘러보기↔지역, 끝은 모임·정보 공유) */
+  const canSwipeNext = true;
+  const canSwipePrev = true;
 
   const swipeToNext = useCallback(() => {
     commitTradeSwipeTabRoute({
-      tabs,
-      activeIndex,
+      search: searchParams.toString(),
       direction: "next",
-      beginMenuNavigation,
       guardBeforeNavigate,
       router,
     });
-  }, [tabs, activeIndex, router, beginMenuNavigation, guardBeforeNavigate]);
+  }, [searchParams, router, guardBeforeNavigate]);
 
   const swipeToPrev = useCallback(() => {
     commitTradeSwipeTabRoute({
-      tabs,
-      activeIndex,
+      search: searchParams.toString(),
       direction: "prev",
-      beginMenuNavigation,
       guardBeforeNavigate,
       router,
     });
-  }, [tabs, activeIndex, router, beginMenuNavigation, guardBeforeNavigate]);
+  }, [searchParams, router, guardBeforeNavigate]);
 
   const { setSwipeableEl: setMarketFeedSwipeable } = useMobileHorizontalSwipePanel({
     enabled: feedSwipeOn,
@@ -242,14 +228,12 @@ export function MarketCategoryFeed({
     const tradeParentsWarmedFromHref = new Set<string>();
 
     const targets = new Set<string>();
-    const nextTabHref = tabs[activeIndex + 1]?.href;
-    const prevTabHref = tabs[activeIndex - 1]?.href;
-    if (nextTabHref) targets.add(nextTabHref);
-    if (prevTabHref) targets.add(prevTabHref);
-    const edgeNext = resolveTradeSwipeTarget(tabs, activeIndex, "next");
-    const edgePrev = resolveTradeSwipeTarget(tabs, activeIndex, "prev");
-    if (edgeNext) targets.add(edgeNext);
-    if (edgePrev) targets.add(edgePrev);
+    /** 옆으로 밀기 목적지 중 마켓 목록(둘러보기↔지역)만 미리 받는다 — 라운지 머리글 5판: 이웃 카테고리로 밀지 않는다 */
+    const search = searchParams.toString();
+    for (const dir of ["next", "prev"] as const) {
+      const target = resolveTradeSwipeTarget(search, dir);
+      if (target.kind === "sort") targets.add(target.href);
+    }
 
     const prewarmTradeSurfaceHref = (href: string) => {
       const pathOnly = (href.split("?")[0] ?? "").trim();
@@ -319,7 +303,7 @@ export function MarketCategoryFeed({
       cancelled = true;
       cancelScheduledWhenBrowserIdle(idleId);
     };
-  }, [tabs, activeIndex, router]);
+  }, [tabs, activeIndex, router, searchParams]);
 
   const prefetchTopicFeed = useCallback(
     (topicKey: string) => {

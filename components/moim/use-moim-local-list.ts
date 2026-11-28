@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { moimApi } from "@/lib/moim/moim-client-api";
+import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import type { MoimCardDto, MoimViewerAreaDto } from "@/lib/moim/moim-api-types";
 
 export type MoimLocalListState = {
@@ -30,6 +31,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const seq = useRef(0);
+  const gate = useHubDataRevisitGate();
 
   useEffect(() => {
     if (!enabled) {
@@ -38,6 +40,9 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setNextBefore(null);
       return;
     }
+    /** 화면 보관 뒤 다시 보일 때 — 같은 조건으로 60초 안에 받았으면 다시 받지 않는다 (라운지 머리글 5판 · 허브 공통 규칙) */
+    const gateKey = `${q.category ?? ""}|${q.q ?? ""}|${reloadKey}`;
+    if (gate.isFresh(gateKey)) return;
     const my = ++seq.current;
     setStatus("loading");
     void moimApi.listLocal({ category: q.category, q: q.q }).then((r) => {
@@ -52,8 +57,9 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setNextBefore(r.nextBefore);
       setCityLabel((r.cityLabel ?? "").trim() || null);
       setStatus("ready");
+      gate.markLoaded(gateKey);
     });
-  }, [enabled, q.category, q.q, reloadKey]);
+  }, [enabled, q.category, q.q, reloadKey, gate]);
 
   const loadMore = useCallback(() => {
     if (!nextBefore || loadingMore) return;

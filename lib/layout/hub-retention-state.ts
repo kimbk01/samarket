@@ -1,4 +1,18 @@
-import type { MainTabKeepAliveHubId } from "@/lib/layout/resolve-main-surface";
+import { resolveMainTabKeepAliveHub, type MainTabKeepAliveHubId } from "@/lib/layout/resolve-main-surface";
+
+/**
+ * 보관 칸 id — 하단 탭 허브 + 모임(`/moim`, LOUNGE 2차 메뉴).
+ * 라운지 머리글 5판 (Owner 「5판대로 구현」 2026-11-28): 정보 공유·마켓·모임 세 메뉴 모두 화면 보관.
+ * 모임은 하단 탭 허브가 아니라서 `resolveMainTabKeepAliveHub`(하단 탭·전환 규칙이 쓰는 값)에는 넣지 않고 보관대에서만 쓴다.
+ */
+export type HubRetentionId = MainTabKeepAliveHubId | "moim";
+
+export function resolveHubRetentionId(pathname: string | null | undefined): HubRetentionId | null {
+  const hub = resolveMainTabKeepAliveHub(pathname);
+  if (hub) return hub;
+  const p = ((pathname ?? "").split("?")[0] ?? "").replace(/\/+$/, "");
+  return p === "/moim" ? "moim" : null;
+}
 
 /**
  * D1 허브 화면 보관대 상태 (순수 함수) — `components/layout/HubRetentionStack.tsx` 전용.
@@ -6,16 +20,17 @@ import type { MainTabKeepAliveHubId } from "@/lib/layout/resolve-main-surface";
  */
 
 /** 보관 대상 허브 — 채팅(`chat`)은 숨김 중 실시간·읽음 시험 통과 전까지 제외(설계서 §3-7). */
-export const HUB_RETENTION_HUB_IDS: ReadonlySet<MainTabKeepAliveHubId> = new Set<MainTabKeepAliveHubId>([
+export const HUB_RETENTION_HUB_IDS: ReadonlySet<HubRetentionId> = new Set<HubRetentionId>([
   "home",
   "community",
   "trade",
   "delivery",
   "mypage",
+  "moim",
 ]);
 
 export type HubRetentionEntry<C> = {
-  id: MainTabKeepAliveHubId;
+  id: HubRetentionId;
   /** 이 칸에 공급하는 라우터 정보 — 숨김 중에는 떠나기 직전 값, 보이는 동안에는 현재 값 */
   ctx: C;
   /**
@@ -29,7 +44,7 @@ export type HubRetentionState<C> = {
   /** 마지막으로 확인된 계정 키 — `null` = 아직 확인 중(비교하지 않음) */
   viewerKey: string | null;
   /** 지난 렌더에 보이던 보관 허브 */
-  currentId: MainTabKeepAliveHubId | null;
+  currentId: HubRetentionId | null;
   /** 계정 세대 — 계정이 바뀔 때마다 1 증가. 보관 칸 key 에 넣어 같은 허브라도 새로 마운트한다(이전 계정 화면·기록 재사용 금지) */
   accountGeneration: number;
   entries: ReadonlyArray<HubRetentionEntry<C>>;
@@ -58,10 +73,10 @@ export function resolveHubRetentionViewerKey(m: MembershipLike): string | null {
 export function nextHubRetentionState<C>(
   prev: HubRetentionState<C>,
   input: {
-    hubId: MainTabKeepAliveHubId | null;
+    hubId: HubRetentionId | null;
     viewerKey: string | null;
     liveCtx: C;
-    retainable: ReadonlySet<MainTabKeepAliveHubId>;
+    retainable: ReadonlySet<HubRetentionId>;
     sameAddress: (a: C, b: C) => boolean;
   }
 ): HubRetentionState<C> {
@@ -110,7 +125,7 @@ export function nextHubRetentionState<C>(
  * 보관대 인스턴스마다 따로 기록하고, 인스턴스가 사라지면 그 기록도 지운다.
  */
 type RetainedRecord = { hiddenAt: number; epoch: number };
-const retainedByInstance = new Map<number, Map<MainTabKeepAliveHubId, RetainedRecord>>();
+const retainedByInstance = new Map<number, Map<HubRetentionId, RetainedRecord>>();
 let nextInstanceId = 1;
 
 export function allocateHubRetentionInstanceId(): number {
@@ -119,12 +134,12 @@ export function allocateHubRetentionInstanceId(): number {
 
 export function recordHubRetentionSnapshot(
   instanceId: number,
-  hidden: ReadonlyArray<MainTabKeepAliveHubId>,
+  hidden: ReadonlyArray<HubRetentionId>,
   epoch: number,
   now: number = Date.now()
 ): void {
   const prev = retainedByInstance.get(instanceId);
-  const next = new Map<MainTabKeepAliveHubId, RetainedRecord>();
+  const next = new Map<HubRetentionId, RetainedRecord>();
   for (const id of hidden) {
     next.set(id, prev?.get(id) ?? { hiddenAt: now, epoch });
   }
@@ -137,7 +152,7 @@ export function forgetHubRetentionInstance(instanceId: number): void {
 
 /** 이 허브가 보관 중이고 숨긴 지 `maxAgeMs` 안·같은 데이터 세대면 true */
 export function isHubScreenRetainedFresh(
-  hubId: MainTabKeepAliveHubId,
+  hubId: HubRetentionId,
   epoch: number,
   maxAgeMs: number,
   now: number = Date.now()

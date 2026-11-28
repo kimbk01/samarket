@@ -17,43 +17,52 @@ describe("Marketplace UI-1 HOME chrome", () => {
     expect(isTradeMarketAllRouteActive("/market", "used-car")).toBe(false);
   });
 
-  it("거래·커뮤니티 1단 = 제목 글자, 「정보교환 · 거래」 전환 탭 = 머리글 3단 오른쪽 정렬 (Owner 「A 안」 2026-11-12)", () => {
+  it("라운지 머리글 5판 (Owner 「5판대로 구현」 2026-11-28): 1단 = LOUNGE · 2단 = 정보 공유·마켓·모임 · 3단 = 각 메뉴의 지금 줄", () => {
     expect(tradeMessages.ko.marketplace_home_title).toBe("DIBAY MARKET");
     const header = read("components/layout/RegionBarMainHubTier1.tsx");
     expect(header).not.toContain("CommunityTradeTitleSwitch");
-    expect(header).toContain('"nav_community_switch_info"');
-    expect(header).toContain('"nav_bottom_trade"');
+    /** 1단 제목 = 하단 메뉴 이름 LOUNGE (2단과 같은 말 반복 방지 · telRING 1단 = telRING 과 같은 규칙) */
+    expect(header).toContain('const LOUNGE_TIER1_TITLE_KEY = "nav.community" as const;');
+    expect(header).toContain("title={t(LOUNGE_TIER1_TITLE_KEY)}");
     expect(header).not.toContain('t("marketplace_home_title")');
-    /** 거래 지역 = 1단 제목 뒤 「· 동네 ⌄」 (Owner 「3판대로 구현」 2026-11-12, 시안 N3) — 2단 📍 는 그때 빠진다 */
+    /** 거래 지역 = 1단 제목 뒤 「· 동네 ⌄」 그대로 */
     expect(header).toContain('<TradeHeaderLocationPinButton placement="title" />');
     expect(read("components/trade/TradePrimaryTabs.tsx")).toContain("locationInTitle ? null : <TradeHeaderLocationPinButton");
+    /** 2단(전환 줄)이 3단(각 메뉴 줄) 위 */
     const sticky = read("components/layout/AppStickyHeader.tsx");
     expect(sticky).toContain('<CommunityTradeSwitchRow active="trade" />');
-    expect(sticky.indexOf("<TradePrimaryTabs")).toBeLessThan(sticky.indexOf('<CommunityTradeSwitchRow active="trade" />'));
+    expect(sticky.indexOf('<CommunityTradeSwitchRow active="trade" />')).toBeLessThan(sticky.indexOf("<TradePrimaryTabs"));
     const feed = read("components/community/CommunityFeed.tsx");
     expect(feed).toContain('<CommunityTradeSwitchRow active="community" />');
-    expect(feed.indexOf("</DibaySecondaryTabRow>")).toBeLessThan(feed.indexOf("<CommunityTradeSwitchRow"));
+    expect(feed.indexOf("<CommunityTradeSwitchRow")).toBeLessThan(feed.indexOf("ref={topicTablistRef}"));
+    const moim = read("components/moim/MoimTabHome.tsx");
+    expect(moim.indexOf('<CommunityTradeSwitchRow active="moim" />')).toBeLessThan(moim.indexOf("data-moim-category-tabs"));
+    /** 2단 모양 = telRING 2차 메뉴 버튼 묶음과 같은 값, 태블릿·컴퓨터 최대 454px 왼쪽 정렬 */
     const sw = read("components/layout/CommunityTradeTitleSwitch.tsx");
-    /** 3단 전환 탭 = 오른쪽 정렬, 2단 탭 = 왼쪽 정렬 (Owner 2026-11-12) */
-    /** 오른쪽 정렬은 자식 `ml-auto` — `justify-end` + 가로 스크롤은 넘칠 때 왼쪽이 잘려 못 본다 (Owner 「3건 수정」 2026-11-12) */
-    expect(sw).toContain("ml-auto");
-    expect(sw).not.toMatch(/className="[^"]*justify-(end|start)/);
-    expect(sw).not.toMatch(/truncate|text-ellipsis/);
-    /** 2단 탭 왼쪽 정렬 — 거래(4개 탭)·커뮤니티 모두 균등 분할 해제 */
-    expect(read("components/trade/TradePrimaryTabs.tsx")).toContain('data-dibay-tab-align="start"');
+    expect(sw).toContain("data-dibay-lounge-service-tabs");
+    const css = read("app/dibay-chrome-ssot.css");
+    expect(css).toContain('[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs] {\n  --dibay-secondary-tab-row-h: 54px;');
+    expect(css).toMatch(/\[data-dibay-lounge-service-tabs\] \.dibay-secondary-tabs \{[^}]*max-width: 454px;[^}]*border: 1px solid #cfdcef;/);
+    expect(css).toMatch(/\[data-dibay-lounge-service-tabs\]\[data-dibay-nav\]\[data-dibay-tab-align\] \.dibay-secondary-tabs > \.dibay-secondary-tab\.dibay-secondary-tab:is\(\[aria-selected="true"\], \.dibay-secondary-tab--active\) \{[^}]*background: #296044;/);
+    /** 3단 내용은 지금 그대로 — 마켓 판매·둘러보기·지역·카테고리, 3단 탭 왼쪽 정렬 */
+    const tabs = read("components/trade/TradePrimaryTabs.tsx");
+    expect(tabs).toContain('data-dibay-tab-align="start"');
+    expect(tabs).toContain('data-marketplace-tab="sell"');
+    expect(tabs).toContain('data-marketplace-tab="categories"');
     expect(feed).toContain('data-dibay-tab-align="start"');
+    /** 정보 공유 「최신순⌄」(= 전체) 칸 = 옆 칸과 같은 밑줄 */
+    expect(feed).toContain("data-dibay-tab-leading-underline");
+    expect(css).toContain('[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]::after {');
   });
 
-  it("2단 탭이 늦게 붙어도 3단 전환 줄·본문이 밀려 내려가지 않는다 — 같은 크기 자리 미리 그림 (Owner 「3건 수정」 2026-11-12)", () => {
+  it("2단 탭이 늦게 붙어도 본문이 밀려 내려가지 않는다 — 같은 크기 자리 미리 그림 (Owner 「3건 수정」 2026-11-12 · 5판 순서)", () => {
     const sticky = read("components/layout/AppStickyHeader.tsx");
-    /** 거래: 늦게 불러오는 2단 탭 자리 = 구분선 포함 2단 자리 */
     expect(sticky).toMatch(/loading: \(\) => <DibaySecondaryTabRowSkeleton bordered \/>/);
     expect(sticky).toContain('dividerBelow={communityTradeSwitchHub === "trade"}');
-    /** 커뮤니티: 피드가 2단·3단을 넘기기 전 첫 화면부터 같은 자리 */
-    expect(sticky).toMatch(/stickyBelow \?\?[\s\S]*communityTradeSwitchHub === "community"[\s\S]*<DibaySecondaryTabRowSkeleton bordered \/>[\s\S]*<CommunityTradeSwitchRow active=\{communityTradeSwitchHub\} \/>/);
+    /** 커뮤니티·모임: 피드가 2단·3단을 넘기기 전 첫 화면부터 같은 자리 — 2단 전환 줄 + 3단 자리 */
+    expect(sticky).toMatch(/stickyBelow \?\?[\s\S]*communityTradeSwitchHub === "community"[\s\S]*<CommunityTradeSwitchRow active=\{communityTradeSwitchHub\} \/>[\s\S]*<DibaySecondaryTabRowSkeleton bordered \/>/);
     const tabs = read("components/trade/TradePrimaryTabs.tsx");
     expect(tabs).toContain("<DibaySecondaryTabRowSkeleton bordered={!embedInAppHeader || dividerBelow} />");
-    /** 거래 머리글에만 있던 빈 10px 띠 없음 → 전환 줄이 두 화면에서 같은 높이 */
     const chrome = read("components/trade/MarketplaceHomeEntryChrome.tsx");
     expect(chrome).not.toMatch(/pb-2|pt-0\.5/);
   });

@@ -1,58 +1,29 @@
 import type { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import type {
-  BeginMenuNavigationOptions,
-  MenuNavigationSource,
-} from "@/contexts/LatestMenuNavigationContext";
+import { goLoungeService } from "@/lib/lounge/lounge-service-nav";
+import { setMainAppScrollTop } from "@/lib/layout/main-app-scroll-root";
 import {
   resolveTradeSwipeTarget,
   type TradeSwipeDirection,
 } from "@/lib/trade/swipe/resolve-trade-swipe-target";
-import { commitTradePrimaryTabRoute } from "@/lib/trade/tabs/commit-trade-primary-tab-route";
 
 export type CommitTradeSwipeTabRouteArgs = {
-  tabs: Array<{ href: string }>;
-  activeIndex: number;
+  search: string;
   direction: TradeSwipeDirection;
-  beginMenuNavigation: (
-    href: string,
-    source?: MenuNavigationSource,
-    options?: BeginMenuNavigationOptions
-  ) => void;
   guardBeforeNavigate: (nextHref?: string) => boolean;
-  router: Pick<AppRouterInstance, "push" | "replace">;
+  router: Pick<AppRouterInstance, "replace">;
 };
 
 /**
- * 거래 피드 스와이프 — 탭 배열 내부는 `commitTradePrimaryTabRoute`, 경계(하단 nav)는 `router.push`.
+ * 마켓 목록 옆으로 밀기 커밋 — 정렬 탭 안은 「둘러보기·지역」 탭 누름과 같은 `replace`, 끝은 라운지 메뉴 이동(`goLoungeService`).
  */
 export function commitTradeSwipeTabRoute(args: CommitTradeSwipeTabRouteArgs): boolean {
-  const { tabs, activeIndex, direction } = args;
-  const href = resolveTradeSwipeTarget(tabs, activeIndex, direction);
-  if (!href) return false;
-
-  const withinTabs =
-    direction === "next"
-      ? activeIndex >= 0 && activeIndex < tabs.length - 1
-      : activeIndex > 0;
-
-  if (withinTabs) {
-    const toIdx = direction === "next" ? activeIndex + 1 : activeIndex - 1;
-    const target = tabs[toIdx];
-    if (!target) return false;
-    return (
-      commitTradePrimaryTabRoute({
-        href: target.href,
-        fromTabIndex: activeIndex,
-        toTabIndex: toIdx,
-        beginMenuNavigation: args.beginMenuNavigation,
-        guardBeforeNavigate: args.guardBeforeNavigate,
-        router: args.router,
-        fromPathname: typeof window !== "undefined" ? window.location.pathname : null,
-      }) !== "blocked"
-    );
+  const target = resolveTradeSwipeTarget(args.search, args.direction);
+  if (!args.guardBeforeNavigate(target.href)) return false;
+  if (target.kind === "sort") {
+    setMainAppScrollTop(0);
+    args.router.replace(target.href, { scroll: false });
+    return true;
   }
-
-  if (!args.guardBeforeNavigate(href)) return false;
-  void args.router.push(href, { scroll: false });
+  goLoungeService(args.router, "trade", target.service, target.href);
   return true;
 }

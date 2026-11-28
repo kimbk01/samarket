@@ -406,6 +406,119 @@
   background-color: #296044;
 }
 
+/*
+ * LOUNGE 2차 메뉴 정보 공유 · 마켓 · 모임 — telRING 2차 메뉴(위 절)와 같은 버튼 묶음 값
+ * (라운지 머리글 5판, Owner 「5판대로 구현」 2026-11-28 · docs/audit/lounge-header-tier2-3-2026-11-28).
+ * 줄 54px(위 6 · 묶음 38 · 아래 10) · 흰 묶음 테두리 #CFDCEF · 모서리 4px · 안쪽 3px · 칸 간격 3px · 세 칸 같은 폭.
+ * 선택 = 바탕 #296044 · 흰 글자 15px/700 / 미선택 = #4A5560 15px/500. 머리글은 화면 전체 폭이라
+ * 태블릿·컴퓨터에서 칸이 벌어지지 않게 묶음 최대 454px · 왼쪽 정렬(telRING 태블릿 목록 칸 clamp(360px,35vw,470px) 기준).
+ */
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs] {
+  --dibay-secondary-tab-row-h: 54px;
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs] .dibay-secondary-tabs {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  max-width: 454px;
+  height: 38px;
+  min-height: 38px;
+  max-height: 38px;
+  margin: 6px 8px 10px 6px;
+  padding: 3px;
+  gap: 3px;
+  background: #ffffff;
+  border: 1px solid #cfdcef;
+  border-radius: 4px;
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  justify-content: center;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #4a5560;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab:is([aria-selected="true"], .dibay-secondary-tab--active) {
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  background: #296044;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab::after {
+  content: none;
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab:not(:disabled):active:not([aria-selected="true"]) {
+  background-color: color-mix(in srgb, #296044 8%, transparent);
+}
+
+[data-dibay-tab-tier="section"][data-dibay-lounge-service-tabs][data-dibay-nav][data-dibay-tab-align] .dibay-secondary-tabs > .dibay-secondary-tab.dibay-secondary-tab[aria-selected="true"]:not(:disabled):active {
+  background-color: #296044;
+}
+
+/*
+ * 라운지 3단 — 정보 공유 「최신순⌄」(= 전체) 칸을 옆 주제 칸과 같은 밑줄로 (5판: 지금 초록 채운 네모 → 밑줄, ⌄ 유지).
+ * 이 칸은 밀리지 않는 앞 칸(leading)이라 위 2단 밑줄 규칙(트랙 안 칸)이 닿지 않아 같은 값을 여기서 준다.
+ */
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline] {
+  position: relative;
+  height: var(--dibay-secondary-tab-row-h);
+  min-height: var(--dibay-secondary-tab-row-h);
+  padding: 0 var(--dibay-tab2-bar-inset);
+  border: 0;
+  border-radius: 0;
+  font-size: var(--dibay-tab2-font-size);
+  font-weight: 500;
+  color: var(--dibay-tab2-idle-color);
+  background: transparent;
+  max-width: none;
+  overflow: visible;
+}
+
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]:is([aria-selected="true"], .dibay-secondary-tab--active) {
+  font-weight: 600;
+  color: var(--dibay-tab2-active-color);
+  background: transparent;
+  border-color: transparent;
+}
+
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]::after {
+  content: "";
+  position: absolute;
+  left: var(--dibay-tab2-bar-inset);
+  right: var(--dibay-tab2-bar-inset);
+  bottom: 0;
+  height: var(--dibay-tab2-bar-h);
+  border-radius: 1px;
+  background: var(--dibay-tab2-active-color);
+  transform: scaleX(0);
+  transition: transform var(--dibay-tab2-bar-ms) ease-out;
+}
+
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]:is([aria-selected="true"], .dibay-secondary-tab--active)::after {
+  transform: scaleX(1);
+}
+
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]:not(:disabled):active {
+  background-color: color-mix(in srgb, var(--sam-primary) 8%, transparent);
+}
+
+[data-dibay-tab-tier="section"] .dibay-secondary-tab[data-dibay-tab-leading-underline]:is([aria-selected="true"], .dibay-secondary-tab--active):not(:disabled):active {
+  background-color: transparent;
+}
+
 :is([data-dibay-tab-tier="filter"], [data-dibay-tab-tier="section"]) .dibay-secondary-tab:not(:disabled):active {
   transform: scale(0.97);
   opacity: 1;

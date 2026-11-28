@@ -117,13 +117,22 @@ describe("resolveMainBottomNavTabTapHref community restore", () => {
     sessionStorage.removeItem(COMMUNITY_HUB_STATE_KEY);
   });
 
-  it("community tab from market restores last topic", () => {
+  it("LOUNGE tab from another hub restores last topic (마지막 라운지 메뉴 = 정보 공유)", () => {
+    writeCommunityHubState({ kind: "topic", topicSlug: "philippines", allSort: "latest" });
+    expect(
+      resolveMainBottomNavTabTapHref("community", "/philife", {
+        pathname: "/stores",
+      })
+    ).toBe("/philife?category=philippines");
+  });
+
+  it("LOUNGE tab on 마켓 stays on 마켓 (같은 라운지 메뉴 = 맨 위로만, 라운지 머리글 5판)", () => {
     writeCommunityHubState({ kind: "topic", topicSlug: "philippines", allSort: "latest" });
     expect(
       resolveMainBottomNavTabTapHref("community", "/philife", {
         pathname: "/market",
       })
-    ).toBe("/philife?category=philippines");
+    ).toBe("/market");
   });
 
   it("community tab while on hub root stays bare", () => {
