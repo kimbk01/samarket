@@ -18,7 +18,12 @@ import { Sam } from "@/lib/ui/sam-component-classes";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
 import { menuHrefMatchesIntent, useLatestMenuNavigation } from "@/contexts/LatestMenuNavigationContext";
 import { commitTradePrimaryTabRoute } from "@/lib/trade/tabs/commit-trade-primary-tab-route";
-import { buildTradeSortTabHref, isTradeNearSortSearch, type TradeSortTab } from "@/lib/trade/tabs/trade-sort-tab-href";
+import {
+  buildTradeSortTabHref,
+  isTradeNearSortSearch,
+  isTradePopularSortSearch,
+  type TradeSortTab,
+} from "@/lib/trade/tabs/trade-sort-tab-href";
 import { parseTradeMarketCategoryFromSearch } from "@/lib/trade/tabs/trade-market-feed-href";
 import { MarketFilterSheet } from "@/components/trade/MarketFilterSheet";
 import { countMarketAppliedConditions } from "@/lib/trade/marketplace/market-applied-conditions";
@@ -106,6 +111,9 @@ function TradePrimaryTabsInner({
     [displayTabs]
   );
   const nearSortActive = useMemo(() => isTradeNearSortSearch(searchParams.toString()), [searchParams]);
+  /** 필터 시트 「인기순」이면 둘러보기(최신순)도 아님 — 둘 다 선택 표시 없음 (수정안 3-4 · 표시 불일치 결함) */
+  const popularSortActive = useMemo(() => isTradePopularSortSearch(searchParams.toString()), [searchParams]);
+  const browseSortActive = !nearSortActive && !popularSortActive;
   /** 둘러보기·지역 — 지금 조건(주제·옵션·위치·가격·상태·검색어)은 그대로 두고 정렬만 바꾼다 (옆으로 밀기와 같은 함수) */
   const sortTabHref = (sort: TradeSortTab) => buildTradeSortTabHref(searchParams.toString(), sort);
   const goSortTab = (sort: "latest" | "near") => {
@@ -223,9 +231,9 @@ function TradePrimaryTabsInner({
         <button
           type="button"
           role="tab"
-          aria-selected={!nearSortActive}
+          aria-selected={browseSortActive}
           data-marketplace-tab="browse"
-          className={tradeTopTabClass(!nearSortActive)}
+          className={tradeTopTabClass(browseSortActive)}
           onClick={() => goSortTab("latest")}
         >
           {t("marketplace_tab_browse")}

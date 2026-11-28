@@ -10,6 +10,12 @@ export function isTradeNearSortSearch(search: string): boolean {
   return s === "near" || s === "distance";
 }
 
+/** 필터 시트 「인기순」 — 켜져 있으면 3단 둘러보기·지역 둘 다 선택 표시 없음 */
+export function isTradePopularSortSearch(search: string): boolean {
+  const sp = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  return (sp.get("sort") ?? sp.get("fs") ?? "").trim().toLowerCase() === "popular";
+}
+
 export function buildTradeSortTabHref(search: string, sort: TradeSortTab): string {
   const next = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   next.delete("sort");

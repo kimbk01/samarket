@@ -1,5 +1,5 @@
 import { loungeServiceEntryHref } from "@/lib/lounge/lounge-service-nav";
-import { buildTradeSortTabHref, isTradeNearSortSearch } from "@/lib/trade/tabs/trade-sort-tab-href";
+import { buildTradeSortTabHref, isTradeNearSortSearch, isTradePopularSortSearch } from "@/lib/trade/tabs/trade-sort-tab-href";
 
 export type TradeSwipeDirection = "next" | "prev";
 
@@ -16,6 +16,10 @@ export type TradeSwipeTarget =
  */
 export function resolveTradeSwipeTarget(search: string, direction: TradeSwipeDirection): TradeSwipeTarget {
   const near = isTradeNearSortSearch(search);
+  /** 인기순(필터 시트)이면 둘러보기·지역 사이 — 다음 = 지역, 이전 = 둘러보기 */
+  if (isTradePopularSortSearch(search)) {
+    return { kind: "sort", href: buildTradeSortTabHref(search, direction === "next" ? "near" : "latest") };
+  }
   if (direction === "next") {
     if (!near) return { kind: "sort", href: buildTradeSortTabHref(search, "near") };
     return { kind: "service", service: "moim", href: loungeServiceEntryHref("moim") };

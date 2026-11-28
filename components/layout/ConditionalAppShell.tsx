@@ -1,5 +1,6 @@
 "use client";
 
+import { resolveHubRetentionId } from "@/lib/layout/hub-retention-state";
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { DibayDomainChromeRootSync } from "@/components/layout/DibayDomainChromeRootSync";
@@ -91,7 +92,6 @@ import {
   isCommunityHomeSurfacePath,
   isHomeSurfacePath,
   resolveMainSurface,
-  resolveMainTabKeepAliveHub,
 } from "@/lib/layout/resolve-main-surface";
 import { isServerRenderedBodyPath } from "@/lib/layout/server-rendered-body-paths";
 
@@ -211,7 +211,8 @@ export function ConditionalAppShell({
   useSettleBottomNavOnLocation(routePathname);
   const bottomNavShowing = useBottomNavShowingTarget();
   const bottomNavShowingHubPath =
-    bottomNavShowing && resolveMainTabKeepAliveHub(bottomNavShowing.path) != null ? bottomNavShowing.path : null;
+    /** 보관 칸 판정(하단 탭 허브 + 모임) — 라운지 마지막 메뉴가 모임이어도 손 뗀 프레임에 셸을 모임 기준으로 (2026-11-28) */
+    bottomNavShowing && resolveHubRetentionId(bottomNavShowing.path) != null ? bottomNavShowing.path : null;
   const pathname = bottomNavShowingHubPath ?? routePathname;
   const appShell = useDibayAppShellAuthority();
   const hostShell = useSyncExternalStore(subscribeHostShellNoop, readDibayHostShellAttr, readHostShellServerSnapshot);

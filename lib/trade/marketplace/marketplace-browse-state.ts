@@ -359,21 +359,17 @@ export function serializeMarketFilterDraftToSearchParams(opts: {
     return withLocation;
   }
 
+  /**
+   * 카테고리는 하나만 — `category` 한 값 (3단 「카테고리」 시트와 같은 주소). 예전 여러 개 주소(`categoryIds`·`topicByRoot`)는 지운다.
+   * 남겨 두면 3단에서 다른 카테고리를 고른 뒤에도 목록이 `categoryIds` 를 먼저 읽어 예전 카테고리 글을 보였다
+   * (라운지·telRING 통일 수정안 3-4 · PR #712 독립 감사 결함 1, 2026-11-28).
+   */
   const primaryRootId = opts.draft.rootCategoryId;
-  const nextRootIds = [...new Set(opts.draft.rootCategoryIds)].filter(Boolean);
-
   withLocation.set("category", primaryRootId);
-  withLocation.set("categoryIds", nextRootIds.join(","));
-
+  withLocation.delete("categoryIds");
   withLocation.delete("topicByRoot");
   if (opts.draft.topicKey) withLocation.set("topic", opts.draft.topicKey);
   else withLocation.delete("topic");
-
-  for (const rid of nextRootIds) {
-    const t = opts.draft.topicByRoot?.[rid] ?? null;
-    if (!t) continue;
-    withLocation.append("topicByRoot", `${rid}:${t}`);
-  }
 
   if (opts.rootCategory) {
     const composition = resolveTradeCompositionForCategory(opts.rootCategory);

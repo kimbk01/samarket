@@ -32,8 +32,13 @@ export function buildTradeMarketFeedHref(opts: BuildTradeMarketFeedHrefOpts = {}
   if (base) {
     const raw = base.startsWith("?") ? base.slice(1) : base;
     const incoming = new URLSearchParams(raw);
+    /** 카테고리가 바뀌면 예전 카테고리의 품목 옵션(`filters[…]`)은 새 카테고리에 맞지 않아 버린다 */
+    const categoryChanged = (incoming.get("category") ?? "").trim() !== categoryId;
     for (const [k, v] of incoming.entries()) {
       if (k === "category" || k === "tradeState" || k === "topic") continue;
+      /** 카테고리 한 곳 규칙 — 예전 여러 개 주소는 넘기지 않는다 (수정안 3-4 · PR #712 감사 결함 1) */
+      if (k === "categoryIds" || k === "topicByRoot") continue;
+      if (categoryChanged && /^filters\[[a-z][a-z0-9_]*\]$/i.test(k)) continue;
       /** 전체 = default Marketplace feed — q is search state, not all-feed. */
       if (!categoryId && k === "q") continue;
       sp.append(k, v);

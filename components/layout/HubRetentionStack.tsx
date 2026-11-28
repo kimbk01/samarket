@@ -10,7 +10,6 @@ import {
   SearchParamsContext,
 } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
-import { resolveMainTabKeepAliveHub } from "@/lib/layout/resolve-main-surface";
 import { peekHubDataEpoch } from "@/lib/http/hub-data-epoch";
 import { useBottomNavShowingTarget } from "@/lib/main-menu/use-bottom-nav-controller";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
@@ -97,7 +96,8 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
    * 이전 화면(보관 칸·지금 경로 화면)은 숨긴다. 경로가 확정되면 아래 규칙(현재 경로 기준)으로 그대로 이어진다.
    */
   const showingTarget = useBottomNavShowingTarget();
-  const showingHub = showingTarget ? resolveMainTabKeepAliveHub(showingTarget.path) : null;
+  /** 보관 칸 판정 — 모임(라운지 2차 메뉴)도 하단 LOUNGE 누름에서 즉시 보관 화면·뼈대 (2026-11-28 실기 0.3초 지연 수정) */
+  const showingHub = showingTarget ? resolveHubRetentionId(showingTarget.path) : null;
 
   /**
    * 즉시 교체 때 스크롤 — 보관 화면은 그 탭 마지막 위치(P2), 뼈대는 맨 위. 경로 확정 뒤 `AppScrollMemory` 가 같은 규칙으로
