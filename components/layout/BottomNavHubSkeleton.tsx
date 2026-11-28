@@ -1,6 +1,6 @@
 "use client";
 
-import type { MainTabKeepAliveHubId } from "@/lib/layout/resolve-main-surface";
+import type { HubRetentionId } from "@/lib/layout/hub-retention-state";
 import { CommunityFeedSkeleton } from "@/components/community/CommunityFeedSkeleton";
 import { CommunityUiScope } from "@/components/community/CommunityUiScope";
 
@@ -125,7 +125,7 @@ function MypageSkeleton() {
   );
 }
 
-export function BottomNavHubSkeleton({ hub }: { hub: MainTabKeepAliveHubId }) {
+export function BottomNavHubSkeleton({ hub }: { hub: HubRetentionId }) {
   const body =
     hub === "home" ? (
       <HomeSkeleton />

@@ -93,6 +93,12 @@ function parseSortFromSearch(base: string): SortOption {
   return "latest";
 }
 
+/** 3단 탭 정렬(둘러보기 = 최신순 · 지역 = 가까운 순) — 인기순을 끌 때 돌아갈 값 */
+function tabSortFromSearch(base: string): SortOption {
+  const s = parseSortFromSearch(base);
+  return s === "popular" ? "latest" : s;
+}
+
 function parseTradeStateFromSearch(base: string): TradeStateOption {
   const sp = new URLSearchParams(base);
   const s = (sp.get("tradeState") ?? "").trim().toLowerCase();
@@ -458,20 +464,6 @@ export function MarketFilterSheet({
     router.replace(qs ? `/market?${qs}` : "/market", { scroll: false });
   }
 
-  const sortOptions = [
-    {
-      value: "latest" as SortOption,
-      key: "marketplace_filter_sort_latest" as const,
-    },
-    {
-      value: "near" as SortOption,
-      key: "marketplace_filter_sort_distance" as const,
-    },
-    {
-      value: "popular" as SortOption,
-      key: "marketplace_filter_sort_popular" as const,
-    },
-  ] as const;
 
   const tradeStateOptions = [
     {
@@ -525,7 +517,8 @@ export function MarketFilterSheet({
         priceMin: priceMode === "hidden" ? "" : state.priceMin,
         priceMax: priceMode === "hidden" ? "" : state.priceMax,
         rootCategoryId: state.rootCategoryId,
-        rootCategoryIds: state.rootCategoryIds,
+        /** 카테고리는 하나만 (3단 「카테고리」 시트와 같은 규칙) — 예전 여러 개 주소(`categoryIds`)는 첫 카테고리로 정리 */
+        rootCategoryIds: state.rootCategoryId ? [state.rootCategoryId] : [],
         topicKey: state.topicKey,
         topicByRoot: state.topicByRoot,
         filters: state.filters,
@@ -609,79 +602,7 @@ export function MarketFilterSheet({
           </div>
         ) : null}
 
-        {/* Category */}
-        <FilterSection
-          label={safeT("marketplace_more_categories_title")}
-        >
-          <RadioItem
-            checked={state.rootCategoryIds.length === 0}
-            label={safeT("marketplace_filter_category_all")}
-            onChange={() => {
-              setState((s) => ({
-                ...s,
-                rootCategoryId: null,
-                rootCategoryIds: [],
-                topicKey: null,
-                topicByRoot: {},
-                topicEditRootId: null,
-                filters: {},
-              }));
-            }}
-          />
-          {topics.map((cat) => (
-            <CheckboxItem
-              key={cat.id}
-              checked={state.rootCategoryIds.includes(cat.id)}
-              label={resolveTradeCategoryUILabel(
-                language === "en" ? "en" : "ko",
-                cat.name,
-                cat.name_en,
-                cat.slug,
-                cat.icon_key
-              )}
-              onChange={() => {
-                setState((s) => {
-                  const has = s.rootCategoryIds.includes(cat.id);
-                  if (!has) {
-                    const nextRootIds = [...s.rootCategoryIds, cat.id];
-                    // add non-primary root: keep existing topic/filters on current primary
-                    return {
-                      ...s,
-                      rootCategoryIds: nextRootIds,
-                      rootCategoryId: s.rootCategoryId ?? cat.id,
-                      topicKey: s.rootCategoryId ? s.topicKey : s.topicByRoot[cat.id] ?? null,
-                      topicEditRootId: s.rootCategoryId ? s.topicEditRootId : cat.id,
-                    };
-                  }
-                  const nextRootIds = s.rootCategoryIds.filter((id) => id !== cat.id);
-                  const nextTopicByRoot = { ...s.topicByRoot };
-                  delete nextTopicByRoot[cat.id];
-                  if (s.rootCategoryId === cat.id) {
-                    // removing primary root: reset primary-scoped topic/filters
-                    const nextPrimary = nextRootIds[0] ?? null;
-                    return {
-                      ...s,
-                      rootCategoryIds: nextRootIds,
-                      rootCategoryId: nextPrimary,
-                      topicByRoot: nextTopicByRoot,
-                      topicKey: nextPrimary ? nextTopicByRoot[nextPrimary] ?? null : null,
-                      topicEditRootId: nextPrimary,
-                      filters: {},
-                    };
-                  }
-                  // removing non-primary root: keep primary-scoped topic/filters
-                  return {
-                    ...s,
-                    rootCategoryIds: nextRootIds,
-                    topicByRoot: nextTopicByRoot,
-                    topicEditRootId: s.topicEditRootId === cat.id ? s.rootCategoryId : s.topicEditRootId,
-                  };
-                });
-              }}
-            />
-          ))}
-        </FilterSection>
-
+        {/* 카테고리 칸 없음 — 3단 「카테고리」 시트 한 곳, 여기는 세부·품목 옵션만 (수정안 3-4 · docs/audit/lounge-telring-unify-2026-11-28) */}
         {state.rootCategoryId ? (
           <div className="flex flex-col gap-4">
             {/* Child categories (topic) */}
@@ -779,16 +700,18 @@ export function MarketFilterSheet({
           </div>
         ) : null}
 
-        {/* Sort */}
+        {/* 정렬 = 「인기순」 한 칸 — 최신순·가까운 순은 3단 탭 한 곳, 끄면 3단 정렬로 (수정안 3-4) */}
         <FilterSection label={safeT("marketplace_filter_sort_label")}>
-          {sortOptions.map((opt) => (
-            <RadioItem
-              key={opt.value}
-              checked={state.sort === opt.value}
-              label={safeT(opt.key)}
-              onChange={() => setState((s) => ({ ...s, sort: opt.value }))}
-            />
-          ))}
+          <CheckboxItem
+            checked={state.sort === "popular"}
+            label={safeT("marketplace_filter_sort_popular")}
+            onChange={() =>
+              setState((s) => ({
+                ...s,
+                sort: s.sort === "popular" ? tabSortFromSearch(baseSearch) : "popular",
+              }))
+            }
+          />
         </FilterSection>
 
         {/* Price */}
