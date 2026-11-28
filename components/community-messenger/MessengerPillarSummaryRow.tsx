@@ -17,6 +17,7 @@ import {
   type DomainCommerceHubListPreview,
 } from "@/components/community-messenger/domain-shell-canary/domain-list-canary-hub-prefetch";
 import { subscribeDomainListCanaryPatch } from "@/components/community-messenger/domain-shell-canary/domain-list-canary-realtime-patch";
+import { DIBAY_SECONDARY_TAB_LABEL_CLASS, dibaySecondaryTabClass } from "@/lib/ui/dibay-secondary-tabs";
 
 /**
  * 메신저 받은메시지함 상단의 「거래 채팅」/「배달 채팅」 묶음 행.
@@ -88,11 +89,16 @@ function readDomainPreview(variant: Variant): DomainCommerceHubListPreview | nul
 type Props = {
   variant: Variant;
   summary: MessengerPillarSummary;
+  /**
+   * `tile` = 예전 입구 칸(채팅 시안 4판) · `tab` = 대화 3단 밑줄 탭 칸 (라운지·telRING 통일 수정안 3-2,
+   * Owner 「수정안대로 구현」 2026-11-28). 이동·안 읽은 수 계산은 같다.
+   */
+  layout?: "tile" | "tab";
   /** 인박스 진입 시점에 가지고 있던 출처 — 서브 리스트에 그대로 보존 */
   entryOriginQuery?: string | null;
 };
 
-export function MessengerPillarSummaryRow({ variant, summary, entryOriginQuery = null }: Props) {
+export function MessengerPillarSummaryRow({ variant, summary, entryOriginQuery = null, layout = "tile" }: Props) {
   const router = useRouter();
   const isWide = useIsMessengerSplitViewport();
   const { t } = useI18n();
@@ -188,6 +194,49 @@ export function MessengerPillarSummaryRow({ variant, summary, entryOriginQuery =
       ? "bg-[color:var(--cm-chat-entry-trade-bg)] text-[color:var(--cm-chat-entry-trade-fg)]"
       : "bg-[color:var(--cm-chat-entry-order-bg)] text-[color:var(--cm-chat-entry-order-fg)]";
 
+  const onNavigate = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (shouldSkipMessengerNavTransitionModifiers(e)) return;
+    e.preventDefault();
+    runMessengerViewTransition(() => {
+      if (isWide) {
+        router.replace(href, { scroll: false });
+        return;
+      }
+      router.push(href);
+    }, "pillar-forward");
+  };
+
+  if (layout === "tab") {
+    /** 대화 3단 밑줄 탭 칸 — 라운지 3단과 같은 모양(`dibay-secondary-tab`) · 숫자 = 안 읽은 방 수 */
+    return (
+      <Link
+        href={href}
+        prefetch
+        scroll={false}
+        role="tab"
+        aria-selected={false}
+        data-messenger-chat-row="true"
+        data-messenger-pillar-row={variant}
+        data-messenger-pillar-unread={String(unread)}
+        data-messenger-pillar-latest-room={latestRoomId ?? ""}
+        data-messenger-pillar-preview-source={useDomain ? "domain_list" : "bootstrap"}
+        className={`${dibaySecondaryTabClass(false)} select-none touch-manipulation`}
+        aria-label={t("cm_ui_pillar_open_list_aria", { title: copy.title })}
+        onClick={onNavigate}
+      >
+        <span className={DIBAY_SECONDARY_TAB_LABEL_CLASS}>{copy.title}</span>
+        {unread > 0 ? (
+          <span
+            data-cm-pillar-unread-badge=""
+            className="relative z-[1] ml-1.5 inline-flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-[color:var(--cm-chat-unread-bg)] px-[5px] text-[11px] font-bold leading-none text-white"
+          >
+            {unread > 999 ? "999+" : unread}
+          </span>
+        ) : null}
+      </Link>
+    );
+  }
+
   return (
     <Link
       href={href}
@@ -200,17 +249,7 @@ export function MessengerPillarSummaryRow({ variant, summary, entryOriginQuery =
       data-messenger-pillar-preview-source={useDomain ? "domain_list" : "bootstrap"}
       className={`flex h-12 min-w-0 select-none touch-manipulation items-center gap-2 rounded-[12px] px-3 transition-transform duration-100 ease-out active:scale-[0.97] ${tileToneClass}`}
       aria-label={t("cm_ui_pillar_open_list_aria", { title: copy.title })}
-      onClick={(e) => {
-        if (shouldSkipMessengerNavTransitionModifiers(e)) return;
-        e.preventDefault();
-        runMessengerViewTransition(() => {
-          if (isWide) {
-            router.replace(href, { scroll: false });
-            return;
-          }
-          router.push(href);
-        }, "pillar-forward");
-      }}
+      onClick={onNavigate}
     >
       {variant === "trade" ? <StorefrontIcon className="h-5 w-5 shrink-0" /> : <DeliveryScooterIcon className="h-5 w-5 shrink-0" />}
       {/* 이름은 자르지 않는다 — 한 줄 전체 (채팅 시안 4판: 「거래 채팅」·「주문 채팅」 15px 굵게) */}

@@ -15,6 +15,8 @@ import type {
 import type { MessengerResetTransientUiFn } from "@/lib/community-messenger/messenger-reset-transient-ui";
 import { CommunityMessengerChatList } from "@/components/community-messenger/chat-list/CommunityMessengerChatList";
 import { MessengerPillarSummaryRow } from "@/components/community-messenger/MessengerPillarSummaryRow";
+import { DibaySecondaryTabRow } from "@/components/ui/DibaySecondaryTabRow";
+import { DIBAY_SECONDARY_TAB_LABEL_CLASS, dibaySecondaryTabClass } from "@/lib/ui/dibay-secondary-tabs";
 import { TradeChatListEmptyState } from "@/components/community-messenger/trade-chat-list/TradeChatListEmptyState";
 import { DeliveryChatListEmptyState } from "@/components/community-messenger/delivery-chat-list/DeliveryChatListEmptyState";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -187,22 +189,40 @@ export function MessengerChatsScreen({
       />
 
       {showPillarSummaryRows && pillarSummaries ? (
-        <div
-          /** 채팅 시안 4판: 같은 폭 두 칸 · 여백 8/16/12 · 아래 8px 연회색 띠 */
-          className="grid grid-cols-2 gap-2 border-b-8 border-[color:var(--cm-chat-band)] px-4 pb-3 pt-2"
-          data-cm-commerce-entry-tiles=""
+        /**
+         * 대화 3단 — 라운지 3단과 같은 44px 밑줄 탭 줄 「전체 · 거래 채팅 · 주문 채팅」
+         * (라운지·telRING 통일 수정안 3-2, Owner 「수정안대로 구현」 2026-11-28 · docs/audit/lounge-telring-unify-2026-11-28).
+         * 「전체」 = 지금 목록. 거래·주문 칸은 예전 입구 칸과 같은 목록 화면으로 간다(같은 이동·같은 안 읽은 수).
+         */
+        <DibaySecondaryTabRow
+          data-cm-commerce-entry-tabs=""
+          data-dibay-tab-align="start"
+          bordered
+          autoScrollSelected={false}
+          trackAriaLabel={t("cm_ui_messenger_section_aria")}
         >
+          <button
+            type="button"
+            role="tab"
+            aria-selected
+            data-cm-commerce-entry-all=""
+            className={dibaySecondaryTabClass(true)}
+          >
+            <span className={DIBAY_SECONDARY_TAB_LABEL_CLASS}>{t("cm_ia_chip_all")}</span>
+          </button>
           <MessengerPillarSummaryRow
             variant="trade"
+            layout="tab"
             summary={pillarSummaries.trade}
             entryOriginQuery={entryOriginQuery}
           />
           <MessengerPillarSummaryRow
             variant="delivery"
+            layout="tab"
             summary={pillarSummaries.delivery}
             entryOriginQuery={entryOriginQuery}
           />
-        </div>
+        </DibaySecondaryTabRow>
       ) : null}
 
       {items.length ? (

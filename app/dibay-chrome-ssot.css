@@ -359,6 +359,8 @@
 
 [data-dibay-tab-tier="section"][data-cm-messenger-section-tabs] .dibay-secondary-tabs {
   box-sizing: border-box;
+  /* 라운지 2차 메뉴와 같은 폭 규칙 — 화면 폭 − 좌우 16px, 최대 454px · 왼쪽 정렬 (라운지·telRING 통일 수정안 3-1, 2026-11-28) */
+  max-width: 454px;
   height: 38px;
   min-height: 38px;
   max-height: 38px;

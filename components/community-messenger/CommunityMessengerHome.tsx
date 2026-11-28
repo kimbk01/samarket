@@ -3465,7 +3465,8 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
           : subScreen
           ? /* 채팅 하위 화면 — 머리글 바로 아래부터(시안 여백은 화면이 가진다) */
             "flex min-h-0 min-w-0 flex-1 flex-col space-y-0 overflow-hidden bg-[color:var(--messenger-bg)] px-0 py-0 text-[color:var(--messenger-text)]"
-          : "flex min-h-0 min-w-0 flex-1 flex-col space-y-2 overflow-hidden bg-[color:var(--messenger-bg)] px-0 py-2 text-[color:var(--messenger-text)]"
+          : /* 위 여백 0 — 2단(대화·친구·통화)이 라운지처럼 1단 구분선 바로 아래 (라운지·telRING 통일 수정안 3-1, 2026-11-28 실기 8px 띠) */
+            "flex min-h-0 min-w-0 flex-1 flex-col space-y-2 overflow-hidden bg-[color:var(--messenger-bg)] px-0 pt-0 pb-2 text-[color:var(--messenger-text)]"
       }
     >
       <CommunityMessengerHomeReturnConsume />
