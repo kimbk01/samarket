@@ -41,3 +41,51 @@ describe("3-4 마켓 필터 시트 중복 정리", () => {
     expect(sheet).toContain("<CompositionAttributeFilterSelects");
   });
 });
+
+/** PR #712 독립 감사 결함 재현 */
+import { buildMarketplaceMoreBrowseHref } from "@/lib/trade/tabs/marketplace-more-browse";
+import { buildMarketFilterDraftHref } from "@/lib/trade/marketplace/marketplace-browse-state";
+import { resolveTradeSwipeTarget } from "@/lib/trade/swipe/resolve-trade-swipe-target";
+
+describe("PR #712 감사 — 카테고리 한 곳·정렬 유지", () => {
+  it("결함 1: 필터 적용 뒤 3단에서 다른 카테고리를 고르면 목록도 새 카테고리 (예전 categoryIds·옵션 안 남음)", () => {
+    const afterFilter = buildMarketFilterDraftHref({
+      committedSearch: "category=A",
+      knownCompositionFieldIds: [],
+      rootCategory: null,
+      draft: {
+        sort: "latest",
+        tradeState: "all",
+        priceMin: "",
+        priceMax: "",
+        rootCategoryId: "A",
+        rootCategoryIds: ["A"],
+        topicKey: null,
+        topicByRoot: {},
+        filters: {},
+        location: { regionMode: "all", distanceAll: true, radiusKm: 5, otherCityCanonicalId: null },
+      },
+    });
+    const sp1 = new URLSearchParams(afterFilter.split("?")[1] ?? "");
+    expect(sp1.get("category")).toBe("A");
+    expect(sp1.has("categoryIds")).toBe(false);
+    const toB = buildMarketplaceMoreBrowseHref({
+      categoryId: "B",
+      baseSearch: "category=A&categoryIds=A&topicByRoot=A%3Ax&filters%5Bmake%5D=toyota",
+    });
+    const sp2 = new URLSearchParams(toB.split("?")[1] ?? "");
+    expect(sp2.get("category")).toBe("B");
+    expect(sp2.has("categoryIds")).toBe(false);
+    expect(sp2.has("topicByRoot")).toBe(false);
+    expect(sp2.has("filters[make]")).toBe(false);
+  });
+
+  it("결함 2: 「전체 초기화」는 3단 정렬(지역)을 지우지 않는다", () => {
+    expect(read("components/trade/MarketFilterSheet.tsx")).toContain("sort: tabSortFromSearch(baseSearch),");
+  });
+
+  it("사소: 인기순일 때 밀기 = 둘러보기·지역 사이", () => {
+    expect(resolveTradeSwipeTarget("sort=popular", "next")).toEqual({ kind: "sort", href: "/market?sort=near" });
+    expect(resolveTradeSwipeTarget("sort=popular", "prev")).toEqual({ kind: "sort", href: "/market" });
+  });
+});

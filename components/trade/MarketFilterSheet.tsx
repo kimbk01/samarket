@@ -410,7 +410,8 @@ export function MarketFilterSheet({
     return children.find((c) => (c.slug?.trim() || c.id) === state.topicKey) ?? null;
   }, [children, state.topicKey, state.rootCategoryId, state.topicEditRootId]);
 
-  const topicEditRootIdEffective = state.topicEditRootId ?? state.rootCategoryId;
+  /** 카테고리 하나만 — 세부 분류는 늘 지금 카테고리 기준 (예전 여러 개 주소의 다른 카테고리 편집 칸 없음) */
+  const topicEditRootIdEffective = state.rootCategoryId;
   const editingTopicKey = topicEditRootIdEffective ? state.topicByRoot[topicEditRootIdEffective] ?? null : null;
 
   const composition = useMemo(() => {
@@ -485,7 +486,8 @@ export function MarketFilterSheet({
     const cityMode = committedScope.mode === "city";
     setState((prev) => ({
       ...prev,
-      sort: "latest",
+      /** 인기순만 끈다 — 3단에서 고른 정렬(둘러보기·지역)은 그대로 (PR #712 감사 결함 2) */
+      sort: tabSortFromSearch(baseSearch),
       tradeState: "all",
       priceMin: "",
       priceMax: "",
@@ -611,35 +613,13 @@ export function MarketFilterSheet({
                 <p className={FILTER_LABEL_CLASS}>
                   {safeT("marketplace_more_browse_category_title")}
                 </p>
-                {state.rootCategoryIds.length > 1 ? (
-                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
-                    {state.rootCategoryIds.map((rid) => {
-                      const r = topics.find((t) => t.id === rid) ?? null;
-                      if (!r) return null;
-                      return (
-                        <RadioItem
-                          key={rid}
-                          checked={topicEditRootIdEffective === rid}
-                          label={resolveTradeCategoryUILabel(
-                            language === "en" ? "en" : "ko",
-                            r.name,
-                            r.name_en,
-                            r.slug,
-                            r.icon_key
-                          )}
-                          onChange={() => setState((s) => ({ ...s, topicEditRootId: rid }))}
-                        />
-                      );
-                    })}
-                  </div>
-                ) : null}
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-2">
                   <RadioItem
                     checked={!editingTopicKey}
                     label={safeT("marketplace_more_browse_all_in_topic")}
                     onChange={() =>
                       setState((s) => {
-                        const rid = s.topicEditRootId ?? s.rootCategoryId;
+                        const rid = s.rootCategoryId;
                         if (!rid) return s;
                         return {
                           ...s,
@@ -667,7 +647,7 @@ export function MarketFilterSheet({
                         )}
                         onChange={() =>
                           setState((s) => {
-                            const rid = s.topicEditRootId ?? s.rootCategoryId;
+                            const rid = s.rootCategoryId;
                             if (!rid) return s;
                             const next = child.slug?.trim() || child.id;
                             return {
