@@ -7,7 +7,7 @@
  * 사파리로 넘김 → 로그인 안 된 사파리 · Android 웹뷰에 내려받기 처리기 없음). 화면마다 고치지 않고 여기 한 곳에서 잡는다.
  *
  * 규칙 (앱 안에서만 — 일반 브라우저는 원래 동작 그대로):
- * 1. 같은 사이트 `/api/admin/…` 링크(CSV 등) → 앱 안 브라우저로 `/admin/exports/open?to=…` 를 연다. 그 페이지가 관리자 확인 뒤
+ * 1. 같은 사이트 `/api/admin/…` 링크(CSV 등 — 새 창·내려받기 표시와 상관없이) → 앱 안 브라우저로 `/admin/exports/open?to=…` 를 연다. 그 페이지가 관리자 확인 뒤
  *    원래 주소로 내려받기를 시작한다(권한·감사 기록은 원래 API 그대로). 로그인·세션 경로는 바꾸지 않는다.
  * 2. 같은 사이트 메신저 사진·파일 조회 주소 → 짧은 서명 주소로 바꿔 앱 안 브라우저 (메신저 파일 열기와 같은 방식).
  * 3. 같은 사이트 다른 화면의 「새 창」 링크 → 같은 화면 안에서 이동(뒤로 가기로 돌아옴).
@@ -48,7 +48,8 @@ export function decideInAppLink(input: {
   if (url.protocol !== "http:" && url.protocol !== "https:") return { kind: "none" };
   const sameOrigin = url.origin === input.origin;
   const path = `${url.pathname}${url.search}${url.hash}`;
-  if (sameOrigin && isAdminApiDownloadPath(url.pathname) && (input.targetBlank || input.download)) {
+  // 앱 웹뷰를 관리자 API 응답(CSV·JSON)으로 넘기는 경우는 없다 — 링크 표시와 상관없이 내려받기 페이지로
+  if (sameOrigin && isAdminApiDownloadPath(url.pathname)) {
     return { kind: "export", url: `${input.origin}${adminExportOpenPageHref(`${url.pathname}${url.search}`)}` };
   }
   if (!input.targetBlank) return { kind: "none" };

@@ -61,7 +61,7 @@ describe("구조 확인 G2·G3 — 모든 관리자 표는 폭 < 600 에서 카�
 
   it("카드 줄 CSS: 폭 < 600 · 이름표 · 표 최소 폭 해제 · 격자표 제외", () => {
     const css = read("app/samarket-components.css");
-    const start = css.indexOf("@media (max-width: 599px) {\n  [data-admin] table:not([data-admin-table=\"grid\"])");
+    const start = css.indexOf("@media (max-width: 599.98px) {\n  [data-admin] table:not([data-admin-table=\"grid\"])");
     expect(start).toBeGreaterThan(0);
     const block = css.slice(start, css.indexOf("/* C·M (< 1024)", start));
     expect(block).toContain("content: attr(data-admin-label)");
@@ -138,8 +138,8 @@ describe("구조 확인 — 셸 폭 3단", () => {
 
   it("CSS 사이드 메뉴 3단 (599 / 600~1023)", () => {
     const css = read("app/samarket-components.css");
-    expect(css).toContain("@media (max-width: 599px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
-    expect(css).toContain("@media (min-width: 600px) and (max-width: 1023px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
+    expect(css).toContain("@media (max-width: 599.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
+    expect(css).toContain("@media (min-width: 600px) and (max-width: 1023.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
     expect(css).not.toContain("@media (max-width: 767px) {\n  [data-admin] .admin-sidebar");
   });
 });

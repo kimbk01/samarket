@@ -50,7 +50,7 @@ const SIZE_CLASS: Record<AdminActionSize, string> = {
   sm: "h-8 px-2.5 text-[13px]",
 };
 
-function actionClassName(variant: AdminActionVariant, className = "", size: AdminActionSize = "md") {
+export function actionClassName(variant: AdminActionVariant, className = "", size: AdminActionSize = "md") {
   return [
     "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-ui-rect font-semibold leading-5 transition-colors",
     SIZE_CLASS[size],

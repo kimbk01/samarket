@@ -1499,11 +1499,12 @@
 /*
  * 관리자 폭 3단 사이드 메뉴 (설계 docs/audit/admin-owner-viewport-gate-audit-2026-11-28.md §4-2,
  * 단 기준 `lib/admin/layout/admin-window-class.ts` 와 같은 숫자 — 방향은 보지 않는다).
+ * 경계는 599.98·1023.98 — Tailwind `max-[600px]`·`min-[1024px]`(폭 < N · ≥ N)와 소수점 폭(화면 배율 125% 등)까지 같게.
  * - C (< 600)      : 머리글 아래 덮개 메뉴. ☰ 로 연다. 폭 = 화면 − 3rem (최대 20rem).
  * - M (600~1023)   : 접힌 막대(5rem)가 본문 옆 자리를 지키고, ☰ 로 펼치면 16rem 으로 본문 위에 덮는다.
  * - E (≥ 1024)     : 지금 그대로(사용자가 펼침/접힘).
  */
-@media (max-width: 599px) {
+@media (max-width: 599.98px) {
   [data-admin] .admin-platform-shell__sidebar-slot {
     width: 0;
     min-width: 0;
@@ -1534,7 +1535,7 @@
   }
 }
 
-@media (min-width: 600px) and (max-width: 1023px) {
+@media (min-width: 600px) and (max-width: 1023.98px) {
   [data-admin] .admin-platform-shell__sidebar-slot {
     width: 5rem;
     min-width: 5rem;
@@ -1573,7 +1574,7 @@
  *   첫 칸 = 카드 제목. 머리글 줄은 선택·정렬 같은 조작이 있는 칸만 남긴다. 잘린 글자는 줄바꿈해 전체 값을 보인다.
  * 격자표 `data-admin-table="grid"` 는 카드로 바꾸지 않는다.
  */
-@media (max-width: 599px) {
+@media (max-width: 599.98px) {
   [data-admin] table:not([data-admin-table="grid"]) {
     display: block;
     width: 100% !important;
@@ -1702,7 +1703,7 @@
 }
 
 /* C·M (< 1024): 가로 스크롤 틀 밖에서 넘치는 표 → 표 자체를 가로 스크롤 상자로 (본문 overflow-x: hidden 에 잘리지 않게) */
-@media (max-width: 1023px) {
+@media (max-width: 1023.98px) {
   [data-admin] table[data-admin-table-overflow="1"] {
     display: block;
     max-width: 100%;

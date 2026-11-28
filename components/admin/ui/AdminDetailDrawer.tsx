@@ -214,7 +214,7 @@ export function AdminDetailDrawer({
         </div>
         {hasFooter ? (
           <footer
-            className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-3 max-md:pb-[max(0.75rem,var(--safe-bottom))]"
+            className="flex shrink-0 items-center gap-2 border-t max-md:flex-wrap border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-3 max-md:pb-[max(0.75rem,var(--safe-bottom))]"
             data-admin-detail-drawer-footer="1"
           >
             <div className="flex flex-wrap items-center gap-2" data-admin-detail-drawer-danger="1">

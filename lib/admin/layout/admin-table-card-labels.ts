@@ -16,7 +16,10 @@ export const ADMIN_TABLE_GRID_VALUE = "grid";
 export const ADMIN_CELL_LABEL_ATTR = "data-admin-label";
 export const ADMIN_CELL_COL_ATTR = "data-admin-col";
 
-/** 보이는 글자(innerText) — 머리글이 폭별로 짧은/긴 이름을 숨겨 두는 경우가 있어 textContent 는 쓰지 않는다. */
+/**
+ * 머리글 칸 글자. innerText 를 쓰지만, 카드 모드(폭 < 600)에서는 머리글 칸이 숨겨져 있어 사실상 textContent 와 같다
+ * (2026-11-28 기준 관리자 머리글에 폭별 짧은/긴 이름을 함께 둔 곳은 없음).
+ */
 function cellText(el: Element): string {
   const raw = (el as HTMLElement).innerText ?? el.textContent ?? "";
   return raw.replace(/\s+/g, " ").trim();
@@ -29,7 +32,14 @@ function cellText(el: Element): string {
 const headerCache = new WeakMap<HTMLTableElement, { sig: string; labels: string[] }>();
 
 function cachedHeaderLabels(table: HTMLTableElement): string[] {
-  const sig = table.tHead?.textContent ?? "";
+  // 글자 + 줄마다 칸 수·합친 칸 수 — 글자 없는 칸(선택·작업)이 생기거나 colSpan 이 바뀌어도 다시 읽는다
+  const head = table.tHead;
+  const shape = head
+    ? Array.from(head.rows)
+        .map((r) => Array.from(r.cells).map((c) => c.colSpan || 1).join(","))
+        .join("|")
+    : "";
+  const sig = `${shape}#${head?.textContent ?? ""}`;
   const hit = headerCache.get(table);
   if (hit && hit.sig === sig) return hit.labels;
   const labels = readAdminTableHeaderLabels(table);

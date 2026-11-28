@@ -84,6 +84,10 @@ export function AdminFilterBar({
   useEffect(() => {
     if (windowClass === "C" && sheetOpen) sheetPanelRef.current?.focus();
   }, [windowClass, sheetOpen]);
+  /** 600 이상으로 넓어지면 시트 닫음 — 다시 좁혀도 저절로 열리지 않게 */
+  useEffect(() => {
+    if (windowClass !== "C") setSheetOpen(false);
+  }, [windowClass]);
   /** Android ◁ = 시트 닫기 */
   useOverlayHardwareBack(windowClass === "C" && sheetOpen, () => setSheetOpen(false));
   const periodIncomplete =

@@ -9,7 +9,8 @@
  *
  * 판단은 **현재 창 폭만** 쓴다. 기기 종류·화면 방향(`orientation`)으로 정하지 않는다
  * (Android window size class 지침 · 정적 검사 `scripts/check-admin-responsive-contract.mjs` G1).
- * CSS 는 같은 숫자를 `app/samarket-components.css` 의 `@media (max-width: 599px)` · `(max-width: 1023px)` 로 쓴다.
+ * CSS 는 같은 경계를 `app/samarket-components.css` 의 `@media (max-width: 599.98px)` · `(max-width: 1023.98px)` 로 쓰고,
+ * Tailwind 는 `max-[600px]`(폭 < 600)·`min-[1024px]`(폭 ≥ 1024)를 쓴다 — 소수점 폭에서도 셋이 같은 단을 고른다.
  */
 
 import { useSyncExternalStore } from "react";
@@ -21,8 +22,8 @@ export const ADMIN_WINDOW_M_MIN_PX = 600;
 /** E 시작 폭 (설계 v4 §2-4 관리자 최소 규격 1024×768) */
 export const ADMIN_WINDOW_E_MIN_PX = 1024;
 
-export const ADMIN_WINDOW_C_MEDIA = `(max-width: ${ADMIN_WINDOW_M_MIN_PX - 1}px)`;
-export const ADMIN_WINDOW_BELOW_E_MEDIA = `(max-width: ${ADMIN_WINDOW_E_MIN_PX - 1}px)`;
+export const ADMIN_WINDOW_C_MEDIA = `(max-width: ${ADMIN_WINDOW_M_MIN_PX - 0.02}px)`;
+export const ADMIN_WINDOW_BELOW_E_MEDIA = `(max-width: ${ADMIN_WINDOW_E_MIN_PX - 0.02}px)`;
 
 export function adminWindowClassForWidth(widthCss: number): AdminWindowClass {
   if (!Number.isFinite(widthCss) || widthCss <= 0) return "E";
@@ -31,10 +32,15 @@ export function adminWindowClassForWidth(widthCss: number): AdminWindowClass {
   return "E";
 }
 
-/** 판정은 시험된 순수 함수 하나(`adminWindowClassForWidth`) — matchMedia 는 바뀜 알림에만 쓴다. */
+/**
+ * 판정은 CSS 와 같은 미디어 조건(matchMedia) — innerWidth 는 정수로 반올림돼 소수점 폭(화면 배율)에서 CSS 와 어긋날 수 있다.
+ * 경계 숫자는 시험된 `adminWindowClassForWidth` 와 같다.
+ */
 function readClientWindowClass(): AdminWindowClass {
-  if (typeof window === "undefined") return "E";
-  return adminWindowClassForWidth(window.innerWidth);
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "E";
+  if (window.matchMedia(ADMIN_WINDOW_C_MEDIA).matches) return "C";
+  if (window.matchMedia(ADMIN_WINDOW_BELOW_E_MEDIA).matches) return "M";
+  return "E";
 }
 
 function subscribe(onChange: () => void): () => void {

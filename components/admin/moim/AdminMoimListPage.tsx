@@ -21,6 +21,7 @@ import {
   communityDetailHref,
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
+import { actionClassName } from "@/components/admin/ui/AdminActionButton";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
 import {
   MOIM_ADMIN_ACTIVITY_FILTERS,
@@ -65,11 +66,13 @@ export function AdminMoimListPage() {
       title={t("admin_moim_list_title")}
       description={t("admin_moim_list_desc")}
       actions={
+        // 예전 버튼(secondary sm · 새 창)과 같은 모양·동작 — 링크라서 앱 안에서는 InAppLinkHost 가 내려받기 페이지로 연다
         <a
           href={`/api/admin/moim/moims?${csvParams.toString()}`}
-          download
+          target="_blank"
+          rel="noopener noreferrer"
           data-admin-action="secondary"
-          className="inline-flex min-h-9 items-center rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-1.5 text-[13px] font-semibold text-sam-fg hover:bg-sam-app"
+          className={actionClassName("secondary", "", "sm")}
         >
           {t("admin_moim_csv_export")}
         </a>

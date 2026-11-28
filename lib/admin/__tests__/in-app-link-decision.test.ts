@@ -25,6 +25,12 @@ describe("앱 안 링크 판정 (W1·W2)", () => {
     });
   });
 
+  it("관리자 API 링크는 새 창·내려받기 표시가 없어도 내려받기 페이지로 (Apple 결제 대사 CSV)", () => {
+    expect(
+      decideInAppLink({ href: "/api/admin/apple-iap/reconciliation?format=csv", origin, targetBlank: false, download: false }).kind
+    ).toBe("export");
+  });
+
   it("같은 사이트 화면의 새 창 링크 → 같은 화면 안 이동", () => {
     expect(decideInAppLink({ href: "/philife/abc?x=1", origin, targetBlank: true, download: false })).toEqual({
       kind: "navigate",
