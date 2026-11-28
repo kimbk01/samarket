@@ -552,7 +552,7 @@ function SidePanelView({
       id="action-center"
       data-admin-dashboard-pending="1"
       data-admin-dashboard-side={side}
-      className={`${card} flex min-h-0 flex-col overflow-hidden max-[1023px]:h-[28rem]`}
+      className={`${card} flex min-h-0 flex-col overflow-hidden max-[1024px]:h-[28rem]`}
     >
       <header className="relative shrink-0">
         <AdminTabs
@@ -762,7 +762,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       data-admin-dashboard="v4"
       data-admin-dashboard-tab={tab}
       data-admin-dashboard-period={period}
-      className="flex h-full min-h-0 flex-col max-[1023px]:h-auto"
+      className="flex h-full min-h-0 flex-col max-[1024px]:h-auto"
     >
       <h1 className="sr-only">{t("admin_menu_dashboard")}</h1>
 
@@ -789,7 +789,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
         role="tabpanel"
         aria-labelledby={adminTabButtonId(TABS_ID, tab)}
         data-admin-dashboard-body="1"
-        className="mt-3 min-h-0 flex-1 overflow-y-auto max-[1023px]:flex-none max-[1023px]:overflow-visible"
+        className="mt-3 min-h-0 flex-1 overflow-y-auto max-[1024px]:flex-none max-[1024px]:overflow-visible"
       >
         {data.denied ? (
           <section
@@ -800,7 +800,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
             <p className={`mt-1 text-[13px] ${muted}`}>{t("admin_dash_tab_denied_desc")}</p>
           </section>
         ) : (
-          <div className="grid h-full min-h-[420px] grid-cols-1 gap-4 max-[1023px]:h-auto min-[1024px]:grid-cols-[minmax(0,1fr)_316px] min-[1280px]:grid-cols-[minmax(0,1fr)_344px]">
+          <div className="grid h-full min-h-[420px] grid-cols-1 gap-4 max-[1024px]:h-auto min-[1024px]:grid-cols-[minmax(0,1fr)_316px] min-[1280px]:grid-cols-[minmax(0,1fr)_344px]">
             <div className="flex min-h-0 min-w-0 flex-col gap-3">
               <div className="grid shrink-0 grid-cols-2 gap-2 min-[600px]:grid-cols-3" data-admin-dashboard-metrics="1">
                 {data.metrics.map((m) => (

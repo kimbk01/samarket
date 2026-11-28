@@ -141,7 +141,7 @@ describe("AdminDashboardView markup (설계 v4 §3)", () => {
     expect(html).not.toContain("min-[1200px]");
     // 페이지 스크롤 0: 루트 h-full + 본문만 overflow-y-auto(높이 부족 시), 오른쪽 목록 내부 스크롤
     // ≥1024 은 페이지 높이 고정(본문만 스크롤). 1024 미만(휴대폰·태블릿 세로)은 높이 자동 — 2026-11-28 관리자 모든 기기 설계 §4-4
-    expect(html).toMatch(/data-admin-dashboard="v4"[^>]*class="flex h-full min-h-0 flex-col max-\[1023px\]:h-auto"/);
+    expect(html).toMatch(/data-admin-dashboard="v4"[^>]*class="flex h-full min-h-0 flex-col max-\[1024px\]:h-auto"/);
     expect(html).toContain("grid-cols-2 gap-2 min-[600px]:grid-cols-4 min-[1024px]:h-[72px] min-[1024px]:auto-rows-auto min-[1024px]:grid-cols-8");
     expect(html).toMatch(/data-admin-dashboard-body="1" class="[^"]*min-h-0 flex-1 overflow-y-auto/);
     expect(html).toContain('class="min-h-0 flex-1 overflow-y-auto" data-admin-dashboard-pending-list="1"');

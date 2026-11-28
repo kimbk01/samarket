@@ -11,7 +11,10 @@
  *    원래 주소로 내려받기를 시작한다(권한·감사 기록은 원래 API 그대로). 로그인·세션 경로는 바꾸지 않는다.
  * 2. 같은 사이트 메신저 사진·파일 조회 주소 → 짧은 서명 주소로 바꿔 앱 안 브라우저 (메신저 파일 열기와 같은 방식).
  * 3. 같은 사이트 다른 화면의 「새 창」 링크 → 같은 화면 안에서 이동(뒤로 가기로 돌아옴).
- * 4. 다른 사이트 「새 창」 링크 → 앱 안 브라우저.
+ *    단 `/api/`·`/_next/` 와 파일 확장자가 있는 주소(화면이 아닌 응답)는 건드리지 않는다.
+ * 4. 다른 사이트 https 「새 창」 링크 → 앱 안 브라우저 (http 는 건드리지 않음 — 앱 안 브라우저가 https 만 연다).
+ *
+ * 화면 쪽 onClick 이 먼저 돈 뒤(문서 버블 단계) 판정한다 — 화면이 이미 기본 동작을 막았으면 손대지 않는다.
  */
 
 import { useEffect } from "react";
@@ -50,7 +53,11 @@ export function decideInAppLink(input: {
   }
   if (!input.targetBlank) return { kind: "none" };
   if (sameOrigin && isMessengerMediaRouteUrl(path)) return { kind: "media", url: path };
-  if (sameOrigin) return { kind: "navigate", path };
+  if (sameOrigin) {
+    if (/^\/(api|_next)\//.test(url.pathname) || /\.[a-z0-9]{2,5}$/i.test(url.pathname)) return { kind: "none" };
+    return { kind: "navigate", path };
+  }
+  if (url.protocol !== "https:") return { kind: "none" };
   return { kind: "external", url: url.href };
 }
 
@@ -71,7 +78,6 @@ export function InAppLinkHost({ scope }: { scope: string }) {
       });
       if (decision.kind === "none") return;
       e.preventDefault();
-      e.stopPropagation();
       switch (decision.kind) {
         case "export":
           void openExternalUrl(decision.url);
@@ -89,8 +95,9 @@ export function InAppLinkHost({ scope }: { scope: string }) {
           return;
       }
     };
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    // 버블 단계: React 는 루트 요소에서 처리하므로 document 버블은 화면 onClick 뒤에 온다.
+    document.addEventListener("click", onClick);
+    return () => document.removeEventListener("click", onClick);
   }, [router, scope]);
   return null;
 }

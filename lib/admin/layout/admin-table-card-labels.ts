@@ -16,9 +16,25 @@ export const ADMIN_TABLE_GRID_VALUE = "grid";
 export const ADMIN_CELL_LABEL_ATTR = "data-admin-label";
 export const ADMIN_CELL_COL_ATTR = "data-admin-col";
 
+/** 보이는 글자(innerText) — 머리글이 폭별로 짧은/긴 이름을 숨겨 두는 경우가 있어 textContent 는 쓰지 않는다. */
 function cellText(el: Element): string {
   const raw = (el as HTMLElement).innerText ?? el.textContent ?? "";
   return raw.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * 머리글 이름 캐시 — 머리글 글자(textContent, 화면 배치 계산 없음)가 같으면 innerText 를 다시 읽지 않는다.
+ * 실시간으로 행만 바뀌는 목록에서 관찰자가 자주 불러도 배치 계산이 일어나지 않게.
+ */
+const headerCache = new WeakMap<HTMLTableElement, { sig: string; labels: string[] }>();
+
+function cachedHeaderLabels(table: HTMLTableElement): string[] {
+  const sig = table.tHead?.textContent ?? "";
+  const hit = headerCache.get(table);
+  if (hit && hit.sig === sig) return hit.labels;
+  const labels = readAdminTableHeaderLabels(table);
+  headerCache.set(table, { sig, labels });
+  return labels;
 }
 
 /**
@@ -51,7 +67,7 @@ export function readAdminTableHeaderLabels(table: HTMLTableElement): string[] {
 
 /** 표 본문(머리글 밖) 칸마다 열 이름·열 번호를 붙인다. 이미 같은 값이면 건드리지 않는다(관찰자 반복 방지). */
 export function applyAdminTableCardLabels(table: HTMLTableElement): void {
-  const labels = readAdminTableHeaderLabels(table);
+  const labels = cachedHeaderLabels(table);
   const bodies: HTMLTableSectionElement[] = [...Array.from(table.tBodies)];
   if (table.tFoot) bodies.push(table.tFoot);
   for (const body of bodies) {

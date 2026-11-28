@@ -96,6 +96,15 @@ describe("표 → 카드 줄 이름표", () => {
     expect(tr.cells[0].getAttribute("data-admin-label")).toBe("A");
   });
 
+  it("머리글 글자가 바뀌면(언어 전환 등) 이름표도 바뀐다 — 같으면 캐시", () => {
+    const t = table(`<table><thead><tr><th>회원</th></tr></thead><tbody><tr><td>kim</td></tr></tbody></table>`);
+    applyAdminTableCardLabels(t);
+    expect(t.tBodies[0].rows[0].cells[0].getAttribute("data-admin-label")).toBe("회원");
+    t.tHead!.rows[0].cells[0].textContent = "Member";
+    applyAdminTableCardLabels(t);
+    expect(t.tBodies[0].rows[0].cells[0].getAttribute("data-admin-label")).toBe("Member");
+  });
+
   it("격자표 표시", () => {
     expect(isAdminGridTable(table(`<table data-admin-table="grid"><tbody></tbody></table>`))).toBe(true);
     expect(isAdminGridTable(table(`<table><tbody></tbody></table>`))).toBe(false);

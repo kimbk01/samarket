@@ -659,7 +659,7 @@ export function AdminStoresHomeShelvesEditor({
                         </div>
                         {/* 터치 기기용 순서 바꾸기 — 끌기는 마우스·펜용 (설계 2026-11-28 W3) */}
                         {!restLocked ? (
-                          <span className="flex shrink-0 flex-col" data-home-shelf-move="1">
+                          <span className="flex shrink-0 flex-col pointer-fine:hidden" data-home-shelf-move="1">
                             <AdminActionButton
                               variant="quiet"
                               size="sm"

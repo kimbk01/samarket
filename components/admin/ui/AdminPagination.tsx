@@ -22,7 +22,7 @@ function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>
 }
 
 const BTN =
-  "inline-flex h-9 min-w-9 max-[599px]:h-11 max-[599px]:min-w-11 items-center justify-center rounded-ui-rect border px-2 text-[13px] font-medium leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex h-9 min-w-9 max-[600px]:h-11 max-[600px]:min-w-11 items-center justify-center rounded-ui-rect border px-2 text-[13px] font-medium leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:cursor-not-allowed disabled:opacity-40";
 const BTN_IDLE =
   "border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)]";
 const BTN_CURRENT =
@@ -92,7 +92,7 @@ export function AdminPagination({
             <button
               key={it}
               type="button"
-              className={`${BTN} ${it === current ? BTN_CURRENT : BTN_IDLE} max-[599px]:hidden`}
+              className={`${BTN} ${it === current ? BTN_CURRENT : BTN_IDLE} max-[600px]:hidden`}
               disabled={disabled && it !== current}
               aria-current={it === current ? "page" : undefined}
               aria-label={tx(ko, "admin_ui_page", { page: String(formatAdminCount(it)) })}
@@ -101,7 +101,7 @@ export function AdminPagination({
               {formatAdminCount(it)}
             </button>
           ) : (
-            <span key={it} aria-hidden className="inline-flex h-9 min-w-6 max-[599px]:hidden items-center justify-center text-[13px] text-[var(--admin-console-muted)]">
+            <span key={it} aria-hidden className="inline-flex h-9 min-w-6 max-[600px]:hidden items-center justify-center text-[13px] text-[var(--admin-console-muted)]">
               …
             </span>
           )

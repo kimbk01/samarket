@@ -492,7 +492,7 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
                           </span>
                           {/* 터치 기기용 순서 바꾸기 — 끌기·화살표 키는 PC용 (설계 2026-11-28 W3) */}
                           {reorderable ? (
-                            <span className="mt-0.5 flex gap-0.5" data-launch-intro-move="1">
+                            <span className="mt-0.5 flex gap-0.5 pointer-fine:hidden" data-launch-intro-move="1">
                               <AdminActionButton
                                 variant="quiet"
                                 size="sm"

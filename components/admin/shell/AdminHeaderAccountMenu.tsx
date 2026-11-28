@@ -54,7 +54,7 @@ export function AdminHeaderAccountMenu({
           {name}
         </span>
         {roleLabel ? (
-          <span className="shrink-0 text-[12px] text-[var(--admin-console-muted)] max-[599px]:hidden" data-admin-account-role="1">
+          <span className="shrink-0 text-[12px] text-[var(--admin-console-muted)] max-[600px]:hidden" data-admin-account-role="1">
             {roleLabel}
           </span>
         ) : null}

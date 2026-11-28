@@ -362,7 +362,7 @@ export function AdminDeliveryAdCommercialSettingsView() {
                       {adminDeliveryAdProductHumanLabel(product, lang)}
                     </h3>
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[480px] border-collapse text-[12px]" data-commercial-matrix-table="design-board">
+                      <table className="w-full min-w-[480px] border-collapse text-[12px]" data-commercial-matrix-table="design-board" data-admin-table="grid">
                         <thead>
                           <tr className="bg-sam-surface-muted text-left text-sam-muted">
                             <th className="border border-sam-border p-2 font-semibold">

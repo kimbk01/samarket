@@ -51,7 +51,7 @@ export function AdminTestSwitcher() {
   if (!show) return null;
 
   return (
-    <div className="relative shrink-0 max-[599px]:hidden" ref={ref}>
+    <div className="relative shrink-0 max-[600px]:hidden" ref={ref}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

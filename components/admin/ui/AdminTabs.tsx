@@ -142,7 +142,7 @@ export function AdminTabs({
       aria-orientation="horizontal"
       onKeyDown={onKeyDown}
       data-admin-tabs="1"
-      className={`flex h-10 max-[599px]:h-11 items-stretch gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap border-b border-[var(--admin-console-border)] [scrollbar-width:thin] ${className}`.trim()}
+      className={`flex h-10 max-[600px]:h-11 items-stretch gap-1 overflow-x-auto overflow-y-hidden whitespace-nowrap border-b border-[var(--admin-console-border)] [scrollbar-width:thin] ${className}`.trim()}
     >
       {tabs.map((t) => {
         const isSel = t.id === selected;

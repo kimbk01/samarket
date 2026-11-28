@@ -1540,6 +1540,13 @@
     min-width: 5rem;
   }
 
+  /* 화면 단 판정 전 첫 그림(서버 기준 PC)에서도 접힌 폭 — 펼친 16rem 이 5rem 자리 밖으로 넘치지 않게 */
+  [data-admin] .admin-sidebar.admin-workspace-sidebar:not(.admin-sidebar--open) {
+    width: 5rem;
+    min-width: 5rem;
+    overflow: hidden;
+  }
+
   [data-admin] .admin-sidebar--open {
     position: fixed;
     top: var(--admin-shell-header-height, 3.5rem);
@@ -1650,8 +1657,8 @@
     display: none;
   }
 
-  /* 첫 칸 = 카드 제목 (이름표 없이 굵게) */
-  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th)[data-admin-col="0"] {
+  /* 첫 칸 = 카드 제목 (이름표 없이 굵게). 여러 칸을 합친 칸(빈 상태·펼친 편집 폼·묶음 머리)은 제외 — 원래 정렬 유지 */
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th)[data-admin-col="0"]:not([colspan]) {
     font-size: 15px;
     font-weight: 600;
   }
@@ -1692,11 +1699,6 @@
     width: 100% !important;
   }
 
-  /* 빈 상태 한 칸(colSpan 전체) */
-  [data-admin] table:not([data-admin-table="grid"]) > tbody > tr > td[colspan] {
-    justify-content: center;
-    text-align: center !important;
-  }
 }
 
 /* C·M (< 1024): 가로 스크롤 틀 밖에서 넘치는 표 → 표 자체를 가로 스크롤 상자로 (본문 overflow-x: hidden 에 잘리지 않게) */

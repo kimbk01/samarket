@@ -31,11 +31,10 @@ export function adminWindowClassForWidth(widthCss: number): AdminWindowClass {
   return "E";
 }
 
+/** 판정은 시험된 순수 함수 하나(`adminWindowClassForWidth`) — matchMedia 는 바뀜 알림에만 쓴다. */
 function readClientWindowClass(): AdminWindowClass {
-  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "E";
-  if (window.matchMedia(ADMIN_WINDOW_C_MEDIA).matches) return "C";
-  if (window.matchMedia(ADMIN_WINDOW_BELOW_E_MEDIA).matches) return "M";
-  return "E";
+  if (typeof window === "undefined") return "E";
+  return adminWindowClassForWidth(window.innerWidth);
 }
 
 function subscribe(onChange: () => void): () => void {

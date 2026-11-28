@@ -147,6 +147,8 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
       const h = Math.ceil(el.getBoundingClientRect().height);
       if (h > 0) {
         el.style.setProperty("--admin-shell-header-height", `${h}px`);
+        // 셸 루트가 기본값(3.5rem)을 정하므로 루트에도 실제 높이를 넣어야 덮개 메뉴가 머리글(탭 줄 포함) 아래에서 시작한다
+        el.parentElement?.style.setProperty("--admin-shell-header-height", `${h}px`);
         document.documentElement.style.setProperty("--admin-shell-header-height", `${h}px`);
       }
     };
@@ -289,7 +291,9 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
         className="admin-platform-shell flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-full flex-col overflow-hidden bg-[var(--admin-console-bg)]"
         style={
           {
-            ["--admin-sidebar-width" as string]: sidebarExpanded ? "16rem" : "5rem",
+            /** 본문 왼쪽 메뉴 실제 폭 — 아래 고정 가로 스크롤 막대(AdminTableBottomHorizontalScroll) 위치 기준. C 는 덮개 메뉴라 0 */
+            ["--admin-sidebar-width" as string]:
+              windowClass === "C" ? "0rem" : windowClass === "M" ? "5rem" : sidebarExpanded ? "16rem" : "5rem",
           } as React.CSSProperties
         }
       >
@@ -317,13 +321,13 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
             <Link
               href="/admin"
               prefetch={false}
-              className="shrink-0 text-[15px] font-bold leading-5 tracking-wide text-[var(--admin-console-fg)] max-[599px]:hidden"
+              className="shrink-0 text-[15px] font-bold leading-5 tracking-wide text-[var(--admin-console-fg)] max-[600px]:hidden"
               onClick={() => setPendingNavPath("/admin")}
             >
               {t("admin_brand")}
             </Link>
 
-            <div className="min-w-0 flex-1 max-[599px]:hidden">
+            <div className="min-w-0 flex-1 max-[600px]:hidden">
               {windowClass !== "C" ? (
                 <AdminHeaderQuickSearch canSearchMembers={canSearchMembers} canSearchOrders={canSearchOrders} />
               ) : null}

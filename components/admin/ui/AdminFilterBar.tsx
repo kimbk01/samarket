@@ -15,10 +15,11 @@
  * 600 이상은 지금 한 줄(넘치면 줄바꿈) 그대로.
  */
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useAdminWindowClass } from "@/lib/admin/layout/admin-window-class";
 import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import type { AdminListQueryDraft } from "@/lib/admin/list-query/use-admin-list-query";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 
@@ -78,6 +79,11 @@ export function AdminFilterBar({
 }) {
   const windowClass = useAdminWindowClass();
   const [sheetOpen, setSheetOpen] = useState(false);
+  const sheetPanelRef = useRef<HTMLDivElement | null>(null);
+  /** 시트가 열리면 시트로 포커스 — Esc·화면 읽기 순서가 시트 안에서 시작 */
+  useEffect(() => {
+    if (windowClass === "C" && sheetOpen) sheetPanelRef.current?.focus();
+  }, [windowClass, sheetOpen]);
   /** Android ◁ = 시트 닫기 */
   useOverlayHardwareBack(windowClass === "C" && sheetOpen, () => setSheetOpen(false));
   const periodIncomplete =
@@ -182,131 +188,113 @@ export function AdminFilterBar({
         </AdminActionButton>
   );
 
-  if (compact) {
-    return (
-      <form
-        role="search"
-        onSubmit={handleSubmit}
-        data-admin-filter-bar="1"
-        data-admin-filter-layout="sheet"
-        className={`flex flex-col gap-2 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-3 ${className}`.trim()}
-      >
-        <div className="flex items-end gap-2">
-          {searchNode}
-          <AdminActionButton
-            type="submit"
-            variant="primary"
-            className="h-10 shrink-0"
-            disabled={pending || periodIncomplete}
-            data-admin-filter-submit="1"
-          >
-            {tx(ko, "admin_ui_search_btn")}
-          </AdminActionButton>
-        </div>
-        {hasSheetFilters ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSheetOpen(true)}
-              aria-expanded={sheetOpen}
-              className="inline-flex h-10 shrink-0 items-center rounded-ui-rect border border-[var(--admin-console-border)] px-3 text-[14px] font-semibold text-[var(--admin-console-fg)]"
-              data-admin-filter-open="1"
-            >
-              {activeChips.length > 0
-                ? tx(ko, "admin_ui_filter_open_count", { n: activeChips.length })
-                : tx(ko, "admin_ui_filter_open")}
-            </button>
-            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {activeChips.map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setSheetOpen(true)}
-                  className="inline-flex h-8 shrink-0 items-center rounded-full bg-[var(--admin-console-active-bg)] px-3 text-[13px] font-medium text-[var(--admin-console-accent)]"
-                  data-admin-filter-chip="1"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-            {activeChips.length > 0 ? resetButton : null}
-          </div>
-        ) : null}
-        {periodIncompleteNode}
-        {hasSheetFilters ? (
-          <div
-            className={sheetOpen ? "fixed inset-0 z-[60] flex flex-col justify-end" : "hidden"}
-            data-admin-filter-sheet={sheetOpen ? "open" : "closed"}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setSheetOpen(false);
-            }}
-          >
-            <div className="absolute inset-0 bg-black/40" onClick={() => setSheetOpen(false)} aria-hidden />
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label={tx(ko, "admin_ui_filter_title")}
-              className="relative flex max-h-[85dvh] flex-col rounded-t-[16px] bg-[var(--admin-console-surface)]"
-            >
-              <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--admin-console-border)] px-4">
-                <p className="text-[16px] font-semibold text-[var(--admin-console-fg)]">{tx(ko, "admin_ui_filter_title")}</p>
-                <button
-                  type="button"
-                  onClick={() => setSheetOpen(false)}
-                  className="inline-flex h-10 items-center px-2 text-[14px] text-[var(--admin-console-muted)]"
-                >
-                  {tx(ko, "common_close")}
-                </button>
-              </div>
-              <div className="admin-filter-sheet__body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3">
-                {periodNode}
-                {periodIncompleteNode}
-                {statusNode}
-                {childrenNode}
-              </div>
-              <div className="flex shrink-0 gap-2 border-t border-[var(--admin-console-border)] px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))]">
-                <div className="flex-1 [&>button]:w-full">{resetButton}</div>
-                <AdminActionButton
-                  type="submit"
-                  variant="primary"
-                  className="h-10 flex-1"
-                  disabled={pending || periodIncomplete}
-                  data-admin-filter-apply="1"
-                >
-                  {tx(ko, "admin_ui_filter_apply")}
-                </AdminActionButton>
-              </div>
-            </div>
-          </div>
-        ) : null}
-      </form>
-    );
-  }
+  const submitButton = (
+    <AdminActionButton
+      type="submit"
+      variant="primary"
+      className={compact ? "h-10 shrink-0" : "h-10"}
+      disabled={pending || periodIncomplete}
+      data-admin-filter-submit="1"
+    >
+      {tx(ko, "admin_ui_search_btn")}
+    </AdminActionButton>
+  );
 
+  /*
+   * 한 트리 — 폭이 600 을 넘나들어도 기간·상태·도메인 필터(children)가 같은 자리에 남아 다시 만들어지지 않는다
+   * (children 안 입력 상태·포커스 유지). C 에서는 시트 상자, 그 밖에서는 `contents` 로 상자를 없애 한 줄 배치 그대로.
+   */
   return (
     <form
       role="search"
       onSubmit={handleSubmit}
       data-admin-filter-bar="1"
-      className={`flex flex-wrap items-end gap-2 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-3 ${className}`.trim()}
+      data-admin-filter-layout={compact ? "sheet" : "inline"}
+      className={`${compact ? "flex flex-col gap-2" : "flex flex-wrap items-end gap-2"} rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-3 ${className}`.trim()}
     >
-      {periodNode}
-      {periodIncompleteNode}
-      {statusNode}
-      {childrenNode}
-      {searchNode}
-      <div className="flex items-center gap-1">
-        <AdminActionButton
-          type="submit"
-          variant="primary"
-          className="h-10"
-          disabled={pending || periodIncomplete}
-          data-admin-filter-submit="1"
+      <div
+        className={compact ? (sheetOpen ? "fixed inset-0 z-[60] flex flex-col justify-end" : "hidden") : "contents"}
+        data-admin-filter-sheet={compact ? (sheetOpen ? "open" : "closed") : undefined}
+        onKeyDown={
+          compact
+            ? (e) => {
+                if (e.key === "Escape") setSheetOpen(false);
+              }
+            : undefined
+        }
+      >
+        {compact ? <div className="absolute inset-0 bg-black/40" onClick={() => setSheetOpen(false)} aria-hidden /> : null}
+        <div
+          ref={sheetPanelRef}
+          role={compact ? "dialog" : undefined}
+          aria-modal={compact ? true : undefined}
+          aria-label={compact ? tx(ko, "admin_ui_filter_title") : undefined}
+          tabIndex={compact ? -1 : undefined}
+          className={compact ? "relative flex max-h-[85dvh] flex-col rounded-t-[16px] bg-[var(--admin-console-surface)] outline-none" : "contents"}
         >
-          {tx(ko, "admin_ui_search_btn")}
-        </AdminActionButton>
-        {resetButton}
+          {compact ? (
+            <div className="flex h-12 shrink-0 items-center justify-between border-b border-[var(--admin-console-border)] px-4">
+              <p className="text-[16px] font-semibold text-[var(--admin-console-fg)]">{tx(ko, "admin_ui_filter_title")}</p>
+              <AdminActionButton type="button" variant="quiet" onClick={() => setSheetOpen(false)} className="h-10 px-2">
+                {tx(ko, "common_close")}
+              </AdminActionButton>
+            </div>
+          ) : null}
+          <div className={compact ? "admin-filter-sheet__body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-3" : "contents"}>
+            {periodNode}
+            {periodIncompleteNode}
+            {statusNode}
+            {childrenNode}
+          </div>
+          {compact ? (
+            <div className="flex shrink-0 gap-2 border-t border-[var(--admin-console-border)] px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))]">
+              <div className="flex-1 [&>button]:w-full">{resetButton}</div>
+              <AdminActionButton
+                type="submit"
+                variant="primary"
+                className="h-10 flex-1"
+                disabled={pending || periodIncomplete}
+                data-admin-filter-apply="1"
+              >
+                {tx(ko, "admin_ui_filter_apply")}
+              </AdminActionButton>
+            </div>
+          ) : null}
+        </div>
       </div>
+      <div className={compact ? "flex items-end gap-2" : "contents"}>
+        {searchNode}
+        <div className={compact ? "contents" : "flex items-center gap-1"}>
+          {submitButton}
+          {compact ? null : resetButton}
+        </div>
+      </div>
+      {compact && hasSheetFilters ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <AdminActionButton
+            type="button"
+            variant="secondary"
+            onClick={() => setSheetOpen(true)}
+            aria-expanded={sheetOpen}
+            className="h-10 shrink-0"
+            data-admin-filter-open="1"
+          >
+            {activeChips.length > 0
+              ? tx(ko, "admin_ui_filter_open_count", { n: activeChips.length })
+              : tx(ko, "admin_ui_filter_open")}
+          </AdminActionButton>
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {activeChips.map((chip) => (
+              <AdminChipButton key={chip} selected onClick={() => setSheetOpen(true)} data-admin-filter-chip="1">
+                {chip}
+              </AdminChipButton>
+            ))}
+          </div>
+          {activeChips.length > 0 ? resetButton : null}
+        </div>
+      ) : null}
+      {/* 시트가 닫혀 있을 때만 — 시트 안 안내와 동시에 보이지 않는다 */}
+      {compact && !sheetOpen ? periodIncompleteNode : null}
     </form>
   );
 }

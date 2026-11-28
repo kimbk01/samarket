@@ -69,11 +69,16 @@ describe("구조 확인 G2·G3 — 모든 관리자 표는 폭 < 600 에서 카�
     expect(block).not.toMatch(/display:\s*none;\s*\}\s*\n\s*\[data-admin\] table:not\(\[data-admin-table="grid"\]\) > :is\(tbody/);
   });
 
-  it("격자표 예외는 허용 목록에만", () => {
+  it("격자표 예외는 허용 목록에만 · 지정된 격자표는 3개(광고 기간 가격표 1 · 메신저 시간대 표 2)", () => {
+    expect(read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx").match(/data-admin-table="grid"/g)?.length).toBe(1);
+    expect(read("components/admin/community-messenger/AdminCommunityMessengerPage.tsx").match(/data-admin-table="grid"/g)?.length).toBe(2);
     /** 정의 파일(처리기·이름표 함수)은 설명에 값이 나온다 — 화면 파일만 센다 */
     const ALLOWED: string[] = [
       "components/admin/shell/AdminTableCardModeHost.tsx",
       "lib/admin/layout/admin-table-card-labels.ts",
+      // 격자표(행·열이 함께 의미) — 2026-11-28 화면 전수(머리글이 데이터로 만들어지는 표 16곳 중 기간·시간 열 3개)
+      "components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx",
+      "components/admin/community-messenger/AdminCommunityMessengerPage.tsx",
     ];
     const hits = ADMIN_FILES.filter((f) => /data-admin-table=["{]?["']?grid/.test(read(f)));
     expect(hits.filter((f) => !ALLOWED.includes(f))).toEqual([]);
@@ -128,7 +133,7 @@ describe("구조 확인 — 셸 폭 3단", () => {
     const shell = read("components/admin/shell/AdminPlatformShell.tsx");
     expect(shell).toContain("min-[1024px]:hidden");
     expect(shell).toContain("useAdminWindowClass()");
-    expect(read("components/admin/AdminShellToolbar.tsx")).toContain("max-[1023px]:hidden rounded-sm");
+    expect(read("components/admin/AdminShellToolbar.tsx")).toContain("max-[1024px]:hidden rounded-sm");
   });
 
   it("CSS 사이드 메뉴 3단 (599 / 600~1023)", () => {

@@ -39,6 +39,12 @@ describe("앱 안 링크 판정 (W1·W2)", () => {
     });
   });
 
+  it("같은 사이트라도 화면이 아닌 주소·http 외부 링크는 건드리지 않는다", () => {
+    expect(decideInAppLink({ href: "/api/me/export", origin, targetBlank: true, download: false })).toEqual({ kind: "none" });
+    expect(decideInAppLink({ href: "/docs/guide.pdf", origin, targetBlank: true, download: false })).toEqual({ kind: "none" });
+    expect(decideInAppLink({ href: "http://example.com/x", origin, targetBlank: true, download: false })).toEqual({ kind: "none" });
+  });
+
   it("보통 링크(새 창·내려받기 아님)는 건드리지 않는다", () => {
     expect(decideInAppLink({ href: "/admin/users", origin, targetBlank: false, download: false })).toEqual({ kind: "none" });
     expect(decideInAppLink({ href: "mailto:a@b.c", origin, targetBlank: true, download: false })).toEqual({ kind: "none" });

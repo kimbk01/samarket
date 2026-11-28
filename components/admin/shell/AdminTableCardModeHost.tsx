@@ -17,8 +17,20 @@ import { useAdminWindowClass } from "@/lib/admin/layout/admin-window-class";
 import { applyAdminTableCardLabels, isAdminGridTable } from "@/lib/admin/layout/admin-table-card-labels";
 
 const OVERFLOW_ATTR = "data-admin-table-overflow";
+/** 관찰자 처리 최소 간격 — 실시간 목록이 자주 바뀌어도 초당 4번 이하 */
+const PASS_MIN_INTERVAL_MS = 250;
+/** 조상 가로 스크롤 틀 여부는 표마다 한 번만 계산(조상 구조는 표가 사는 동안 그대로) */
+const scrollAncestorCache = new WeakMap<HTMLElement, boolean>();
 
 function hasHorizontalScrollAncestor(table: HTMLElement): boolean {
+  const cached = scrollAncestorCache.get(table);
+  if (cached !== undefined) return cached;
+  const found = computeHorizontalScrollAncestor(table);
+  scrollAncestorCache.set(table, found);
+  return found;
+}
+
+function computeHorizontalScrollAncestor(table: HTMLElement): boolean {
   let el = table.parentElement;
   while (el && !el.hasAttribute("data-admin-main-content") && el !== document.body) {
     const ox = getComputedStyle(el).overflowX;
@@ -52,8 +64,12 @@ export function AdminTableCardModeHost() {
       return;
     }
     let frame = 0;
+    let timer = 0;
+    let lastPass = 0;
     const pass = () => {
       frame = 0;
+      timer = 0;
+      lastPass = Date.now();
       const tables = document.querySelectorAll<HTMLTableElement>("[data-admin] table");
       tables.forEach((table) => {
         if (windowClass === "C" && !isAdminGridTable(table)) {
@@ -65,17 +81,27 @@ export function AdminTableCardModeHost() {
       });
     };
     const schedule = () => {
-      if (frame) return;
+      if (frame || timer) return;
+      const wait = PASS_MIN_INTERVAL_MS - (Date.now() - lastPass);
+      if (wait > 0) {
+        timer = window.setTimeout(() => {
+          timer = 0;
+          frame = window.requestAnimationFrame(pass);
+        }, wait);
+        return;
+      }
       frame = window.requestAnimationFrame(pass);
     };
     pass();
     const mo = new MutationObserver(schedule);
-    mo.observe(document.body, { childList: true, subtree: true });
+    // characterData: 언어 전환 등 머리글 글자만 바뀌어도 이름표를 다시 붙인다(처리는 간격 제한·글자 비교만이라 가볍다)
+    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
     window.addEventListener("resize", schedule);
     return () => {
       mo.disconnect();
       window.removeEventListener("resize", schedule);
       if (frame) window.cancelAnimationFrame(frame);
+      if (timer) window.clearTimeout(timer);
     };
   }, [windowClass]);
 
