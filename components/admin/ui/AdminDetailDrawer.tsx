@@ -189,7 +189,7 @@ export function AdminDetailDrawer({
         className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] shadow-xl outline-none md:w-[min(720px,50vw)] md:min-w-[480px]"
         data-admin-detail-drawer-panel="1"
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--admin-console-border)] px-4 py-3 max-md:pt-[max(0.75rem,var(--safe-top))]">
+        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--admin-console-border)] px-4 pb-3 pt-[max(0.75rem,var(--safe-top))]">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="truncate text-[16px] font-semibold leading-6 max-md:whitespace-normal max-md:break-words">
               {title}
@@ -214,7 +214,7 @@ export function AdminDetailDrawer({
         </div>
         {hasFooter ? (
           <footer
-            className="flex shrink-0 items-center gap-2 border-t max-md:flex-wrap border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-3 max-md:pb-[max(0.75rem,var(--safe-bottom))]"
+            className="flex shrink-0 items-center gap-2 border-t max-md:flex-wrap border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 pt-3 pb-[max(0.75rem,var(--safe-bottom))]"
             data-admin-detail-drawer-footer="1"
           >
             <div className="flex flex-wrap items-center gap-2" data-admin-detail-drawer-danger="1">

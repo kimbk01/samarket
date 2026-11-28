@@ -140,6 +140,18 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
     setSidebarExpanded(readSidebarExpanded());
   }, []);
 
+  const menuRole = useMemo(
+    () => resolveMenuRole(adminMe?.uiRole, adminMeLoading),
+    [adminMe?.uiRole, adminMeLoading]
+  );
+  const resolvedMenuRole = menuRole ?? "operator";
+  const hasMenuRole = Boolean(menuRole);
+
+  /**
+   * 머리글 실제 높이 → `--admin-shell-header-height` (셸 루트·문서). 덮개 메뉴·드로어 시작 위치 기준.
+   * 첫 그림은 `menuRole` 이 없어 머리글 없는 대기 화면이라 그때 한 번만 돌면 값이 영영 비어 있었다
+   * (2026-11-28 Xiaomi 실기: 변수 "" → 메뉴가 기본값 56px 에서 시작해 머리글을 덮음). 머리글이 생긴 뒤 다시 잰다.
+   */
   useIsomorphicLayoutEffect(() => {
     const el = headerRef.current;
     if (!el) return;
@@ -156,13 +168,7 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
     const ro = new ResizeObserver(sync);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
-
-  const menuRole = useMemo(
-    () => resolveMenuRole(adminMe?.uiRole, adminMeLoading),
-    [adminMe?.uiRole, adminMeLoading]
-  );
-  const resolvedMenuRole = menuRole ?? "operator";
+  }, [hasMenuRole]);
   const { actor: accessActor } = useAdminAccessActor();
 
   /**
@@ -299,7 +305,7 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
       >
         <header
           ref={headerRef}
-          className="admin-platform-shell__header sticky top-0 z-40 flex min-w-0 shrink-0 flex-col border-b border-[var(--admin-console-border)] bg-[var(--admin-console-surface)]"
+          className="admin-platform-shell__header sticky top-0 z-40 flex min-w-0 shrink-0 flex-col border-b border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] pt-[var(--safe-top)]"
         >
           {/*
            * 2단 헤더 (감사 UX-01~03): 1단 = 브랜드·조회·도구·계정, 2단 = 워크스페이스 탭 전용 한 줄.
@@ -420,7 +426,7 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
             </div>
             <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
               <main
-                className="admin-platform-shell__content min-h-0 w-full min-w-0 flex-1 overflow-x-auto overflow-y-auto px-3 py-3 min-[600px]:px-4 min-[600px]:py-4 min-[1024px]:overflow-x-hidden"
+                className="admin-platform-shell__content min-h-0 w-full min-w-0 flex-1 overflow-x-auto overflow-y-auto px-3 pt-3 pb-[max(0.75rem,var(--safe-bottom))] min-[600px]:px-4 min-[600px]:pt-4 min-[600px]:pb-[max(1rem,var(--safe-bottom))] min-[1024px]:overflow-x-hidden"
                 data-admin-main-content="1"
                 data-delivery-scope={isDeliveryWorkspace ? "admin" : undefined}
               >
