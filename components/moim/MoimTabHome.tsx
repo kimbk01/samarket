@@ -43,8 +43,6 @@ export function MoimTabHome() {
   const { t, language } = useI18n();
   const router = useRouter();
   const [mine, setMine] = useState<MoimCardDto[] | null>(null);
-  const mineRef = useRef<MoimCardDto[] | null>(null);
-  mineRef.current = mine;
   /** R2 N-06: 이 화면으로 가는 모임 알림 읽음 (정책 §2) */
   useMoimNotificationRead("/moim", mine !== null);
   const [categories, setCategories] = useState<MoimCategoryDto[] | null>(null);
@@ -86,22 +84,30 @@ export function MoimTabHome() {
   useEffect(() => {
     if (baseGate.isFresh("moim-home-base")) return;
     let alive = true;
+    /** 세 응답이 모두 반영된 뒤에만 「받음」 — 하나라도 받기 전에 숨겨지면 다음에 다시 받는다 */
+    let done = 0;
+    const settle = () => {
+      done += 1;
+      if (alive && done === 3) baseGate.markLoaded("moim-home-base");
+    };
     void moimApi.listMine().then((r) => {
       if (alive) setMine(r.ok ? r.items : []);
+      settle();
     });
     void moimApi.categories().then((r) => {
-      if (!alive) return;
-      if (r.ok) setCategories(r.categories);
-      else setCategoriesFailed(true);
+      if (alive) {
+        if (r.ok) setCategories(r.categories);
+        else setCategoriesFailed(true);
+      }
+      settle();
     });
     void moimApi.receivedInvites().then((r) => {
       if (alive && r.ok) setInviteCount(r.invites.length);
+      settle();
     });
-    baseGate.markLoaded("moim-home-base");
     return () => {
       alive = false;
-      /** 응답 전에 숨겨졌으면 다음에 다시 받는다 */
-      if (mineRef.current === null) baseGate.reset();
+      if (done < 3) baseGate.reset();
     };
   }, [baseGate]);
 
@@ -128,8 +134,9 @@ export function MoimTabHome() {
       goLoungeService(router, "moim", "trade");
       return true;
     },
-    canGoNext: categoryIndex < categoryOrder.length - 1,
-    canGoPrev: true,
+    /** 카테고리 목록이 오기 전에는 지금 위치를 모르므로 밀기 없음 */
+    canGoNext: categories !== null && categoryIndex < categoryOrder.length - 1,
+    canGoPrev: categories !== null,
   });
 
   const mineView = arrangeMoimMine(mine ?? []);
