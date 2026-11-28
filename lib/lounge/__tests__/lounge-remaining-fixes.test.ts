@@ -81,7 +81,10 @@ describe("PR #712 감사 — 카테고리 한 곳·정렬 유지", () => {
   });
 
   it("결함 2: 「전체 초기화」는 3단 정렬(지역)을 지우지 않는다", () => {
-    expect(read("components/trade/MarketFilterSheet.tsx")).toContain("sort: tabSortFromSearch(baseSearch),");
+    const sheet = read("components/trade/MarketFilterSheet.tsx");
+    expect(sheet).toContain("sort: tabSortFromSearch(baseSearch),");
+    /** 카테고리도 3단 값이라 그대로 */
+    expect(sheet.slice(sheet.indexOf("function clearDraft()"), sheet.indexOf("function buildDraftHref()"))).not.toContain("rootCategoryId: null");
   });
 
   it("사소: 인기순일 때 밀기 = 둘러보기·지역 사이", () => {

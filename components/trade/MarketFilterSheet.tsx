@@ -491,11 +491,9 @@ export function MarketFilterSheet({
       tradeState: "all",
       priceMin: "",
       priceMax: "",
-      rootCategoryId: null,
-      rootCategoryIds: [],
+      /** 카테고리는 3단에서만 고르므로 그대로 둔다 — 세부 분류·품목 옵션만 비운다 (PR #712 재감사 참고) */
       topicKey: null,
       topicByRoot: {},
-      topicEditRootId: null,
       filters: {},
       regionMode: cityMode ? "commit" : "all",
       radiusKm:
