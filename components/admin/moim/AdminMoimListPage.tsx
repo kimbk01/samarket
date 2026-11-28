@@ -21,8 +21,8 @@ import {
   communityDetailHref,
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
+import { actionClassName } from "@/components/admin/ui/AdminActionButton";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import {
   MOIM_ADMIN_ACTIVITY_FILTERS,
   MOIM_ADMIN_LIST_TABS,
@@ -66,9 +66,16 @@ export function AdminMoimListPage() {
       title={t("admin_moim_list_title")}
       description={t("admin_moim_list_desc")}
       actions={
-        <AdminActionButton variant="secondary" size="sm" onClick={() => window.open(`/api/admin/moim/moims?${csvParams.toString()}`, "_blank")}>
+        // 예전 버튼(secondary sm · 새 창)과 같은 모양·동작 — 링크라서 앱 안에서는 InAppLinkHost 가 내려받기 페이지로 연다
+        <a
+          href={`/api/admin/moim/moims?${csvParams.toString()}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          data-admin-action="secondary"
+          className={actionClassName("secondary", "", "sm")}
+        >
           {t("admin_moim_csv_export")}
-        </AdminActionButton>
+        </a>
       }
       tabs={
         <CommunityTabs

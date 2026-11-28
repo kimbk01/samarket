@@ -1,11 +1,22 @@
 /**
- * 관리자 셸 공통 기반 (설계 v4 §2 가로 가드 · §6 헤더 시계) — admin.ts 와 별도(타입 직렬화 한계 회피).
+ * 관리자 셸 공통 기반 (설계 v4 §6 헤더 시계 · 계정 메뉴) — admin.ts 와 별도(타입 직렬화 한계 회피).
  */
 export const adminShellFrameMessages = {
   ko: {
-    admin_landscape_guard_desc:
-      "기기를 가로로 돌리거나 브라우저 창을 넓혀 주세요 (가로 1024px 이상). 작성 중인 내용은 그대로 유지됩니다.",
     admin_landscape_guard_logout: "로그아웃",
+    admin_ui_filter_open: "필터",
+    admin_ui_filter_open_count: "필터 {n}",
+    admin_ui_filter_title: "필터",
+    admin_ui_filter_apply: "적용",
+    admin_table_detail_all_fields: "전체 정보",
+    admin_table_row_actions: "작업",
+    admin_table_open_detail: "자세히",
+    admin_table_scroll_hint: "옆으로 밀어서 보기",
+    admin_truncate_show_full: "전체 보기",
+    admin_export_open_title: "파일 내려받기",
+    admin_export_open_desc: "내려받기가 시작됐어요. 시작되지 않으면 아래 버튼을 눌러 주세요. 다 받으면 이 창을 닫으면 돼요.",
+    admin_export_open_again: "다시 내려받기",
+    admin_export_open_invalid: "내려받을 수 없는 주소예요. 관리자 화면에서 다시 눌러 주세요.",
     admin_shell_clock_label: "필리핀 현지 시간 (PHT)",
     admin_shell_account_menu: "관리자 계정",
     admin_shell_account_staff: "관리자 계정 관리",
@@ -21,9 +32,20 @@ export const adminShellFrameMessages = {
     admin_shell_search_failed: "불러오기 실패",
   },
   en: {
-    admin_landscape_guard_desc:
-      "Rotate your device to landscape or widen the browser window (at least 1024px wide). Anything you were editing is kept.",
     admin_landscape_guard_logout: "Sign out",
+    admin_ui_filter_open: "Filters",
+    admin_ui_filter_open_count: "Filters {n}",
+    admin_ui_filter_title: "Filters",
+    admin_ui_filter_apply: "Apply",
+    admin_table_detail_all_fields: "All details",
+    admin_table_row_actions: "Actions",
+    admin_table_open_detail: "Details",
+    admin_table_scroll_hint: "Swipe sideways to see more",
+    admin_truncate_show_full: "Show full text",
+    admin_export_open_title: "Download file",
+    admin_export_open_desc: "Your download has started. If it didn't, tap the button below. Close this window when you're done.",
+    admin_export_open_again: "Download again",
+    admin_export_open_invalid: "This file can't be downloaded. Go back to the admin screen and tap it again.",
     admin_shell_clock_label: "Philippine time (PHT)",
     admin_shell_account_menu: "Admin account",
     admin_shell_account_staff: "Manage admin accounts",

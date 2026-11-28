@@ -1030,7 +1030,7 @@ function ForceEndHeatmapCard({
       <p className="sam-text-body font-medium text-sam-fg">{title}</p>
       <p className="mt-1 sam-text-helper text-sam-muted">{description}</p>
       <div className="mt-4 overflow-x-auto">
-        <table className="min-w-[760px] border-separate border-spacing-1">
+        <table className="min-w-[760px] border-separate border-spacing-1" data-admin-table="grid">
           <thead>
             <tr>
               <th className="px-2 py-1 text-left sam-text-xxs font-medium text-sam-meta">{t("admin_cm_weekday_header")}</th>
@@ -1119,7 +1119,7 @@ function ForceEndReasonHeatmapCard({
         {t("admin_cm_common_recurrence_line", { count: recurrenceCount, percent: recurrencePercent })}
       </p>
       <div className="mt-3 overflow-x-auto">
-        <table className="min-w-[760px] border-separate border-spacing-1">
+        <table className="min-w-[760px] border-separate border-spacing-1" data-admin-table="grid">
           <thead>
             <tr>
               <th className="px-2 py-1 text-left sam-text-xxs font-medium text-sam-meta">{t("admin_cm_weekday_header")}</th>

@@ -552,7 +552,7 @@ function SidePanelView({
       id="action-center"
       data-admin-dashboard-pending="1"
       data-admin-dashboard-side={side}
-      className={`${card} flex min-h-0 flex-col overflow-hidden`}
+      className={`${card} flex min-h-0 flex-col overflow-hidden max-[1024px]:h-[28rem]`}
     >
       <header className="relative shrink-0">
         <AdminTabs
@@ -762,14 +762,14 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       data-admin-dashboard="v4"
       data-admin-dashboard-tab={tab}
       data-admin-dashboard-period={period}
-      className="flex h-full min-h-0 flex-col"
+      className="flex h-full min-h-0 flex-col max-[1024px]:h-auto"
     >
       <h1 className="sr-only">{t("admin_menu_dashboard")}</h1>
 
       <section
         aria-label={t("admin_dash_v4_band_aria")}
         data-admin-dashboard-band="1"
-        className="grid h-[72px] shrink-0 grid-cols-8 gap-2 min-[1280px]:h-20"
+        className="grid shrink-0 auto-rows-[64px] grid-cols-2 gap-2 min-[600px]:grid-cols-4 min-[1024px]:h-[72px] min-[1024px]:auto-rows-auto min-[1024px]:grid-cols-8 min-[1280px]:h-20"
       >
         {band.map((b) => (
           <BandTileView key={b.id} tile={b} ko={ko} period={period} failedLabel={failedLabel} onSelectTab={selectTab} t={t} />
@@ -789,7 +789,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
         role="tabpanel"
         aria-labelledby={adminTabButtonId(TABS_ID, tab)}
         data-admin-dashboard-body="1"
-        className="mt-3 min-h-0 flex-1 overflow-y-auto"
+        className="mt-3 min-h-0 flex-1 overflow-y-auto max-[1024px]:flex-none max-[1024px]:overflow-visible"
       >
         {data.denied ? (
           <section
@@ -800,9 +800,9 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
             <p className={`mt-1 text-[13px] ${muted}`}>{t("admin_dash_tab_denied_desc")}</p>
           </section>
         ) : (
-          <div className="grid h-full min-h-[420px] grid-cols-[minmax(0,1fr)_316px] gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_344px]">
+          <div className="grid h-full min-h-[420px] grid-cols-1 gap-4 max-[1024px]:h-auto min-[1024px]:grid-cols-[minmax(0,1fr)_316px] min-[1280px]:grid-cols-[minmax(0,1fr)_344px]">
             <div className="flex min-h-0 min-w-0 flex-col gap-3">
-              <div className="grid shrink-0 grid-cols-3 gap-2" data-admin-dashboard-metrics="1">
+              <div className="grid shrink-0 grid-cols-2 gap-2 min-[600px]:grid-cols-3" data-admin-dashboard-metrics="1">
                 {data.metrics.map((m) => (
                   <MetricTile key={m.id} m={m} ko={ko} t={t} period={period} failedLabel={failedLabel} />
                 ))}

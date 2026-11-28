@@ -123,7 +123,7 @@ export function AdminShellToolbar({
         onClick={toggleSidebar}
         aria-pressed={sidebarExpanded}
         aria-label={sidebarToggleLabel}
-        className={`${iconBtnClass} hidden md:inline-flex rounded-sm`}
+        className={`${iconBtnClass} max-[1024px]:hidden rounded-sm`}
         title={sidebarToggleLabel}
       >
         {sidebarExpanded ? <IconSidebarClose /> : <IconSidebarOpen />}

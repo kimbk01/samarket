@@ -23,6 +23,7 @@ import { createPortal } from "react-dom";
 import { AdminActionConfirmDialog } from "@/components/admin/ui/AdminActionConfirmDialog";
 import { useOverlayScopeAttrs } from "@/components/ui/dibay-overlay/overlay-scope";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -105,6 +106,9 @@ export function AdminDetailDrawer({
     onClose();
   }, [dirty, onClose, pending]);
 
+  /** Android ◁ = 닫기 (설계 2026-11-28 §4-3 「뒤로 = 닫기」). 처리 중이면 ◁ 를 삼켜 아래 화면이 넘어가지 않게. */
+  useOverlayHardwareBack(open && !confirmOpen, pending ? null : requestClose);
+
   // 열림: 이전 포커스 기억 → 패널 첫 요소 포커스. 닫힘: 복귀.
   useEffect(() => {
     if (!open) return;
@@ -185,9 +189,9 @@ export function AdminDetailDrawer({
         className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] shadow-xl outline-none md:w-[min(720px,50vw)] md:min-w-[480px]"
         data-admin-detail-drawer-panel="1"
       >
-        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--admin-console-border)] px-4 py-3">
+        <header className="flex shrink-0 items-start gap-3 border-b border-[var(--admin-console-border)] px-4 py-3 max-md:pt-[max(0.75rem,var(--safe-top))]">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-[16px] font-semibold leading-6">
+            <h2 id={titleId} className="truncate text-[16px] font-semibold leading-6 max-md:whitespace-normal max-md:break-words">
               {title}
             </h2>
             {subtitle ? (
@@ -200,7 +204,7 @@ export function AdminDetailDrawer({
             disabled={pending}
             aria-label={tx(ko, "common_close")}
             data-admin-detail-drawer-close="1"
-            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-ui-rect text-[20px] text-[var(--admin-console-muted)] hover:bg-[var(--admin-console-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--admin-console-accent)] disabled:opacity-40"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-rect text-[20px] md:h-9 md:w-9 text-[var(--admin-console-muted)] hover:bg-[var(--admin-console-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--admin-console-accent)] disabled:opacity-40"
           >
             <span aria-hidden>×</span>
           </button>
@@ -210,7 +214,7 @@ export function AdminDetailDrawer({
         </div>
         {hasFooter ? (
           <footer
-            className="flex shrink-0 items-center gap-2 border-t border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-3"
+            className="flex shrink-0 items-center gap-2 border-t max-md:flex-wrap border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-4 py-3 max-md:pb-[max(0.75rem,var(--safe-bottom))]"
             data-admin-detail-drawer-footer="1"
           >
             <div className="flex flex-wrap items-center gap-2" data-admin-detail-drawer-danger="1">

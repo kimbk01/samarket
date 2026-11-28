@@ -63,9 +63,15 @@ async function fetchOrders(q: string, signal: AbortSignal): Promise<Section<Orde
 export function AdminHeaderQuickSearch({
   canSearchMembers,
   canSearchOrders,
+  layout = "inline",
 }: {
   canSearchMembers: boolean;
   canSearchOrders: boolean;
+  /**
+   * inline = 머리글 한 줄 안(M·E). row = 폭 < 600(C)에서 🔍 를 누르면 머리글 아래 한 줄 전체 폭으로 연다
+   * (설계 2026-11-28 §4-2). 결과 목록도 같은 폭.
+   */
+  layout?: "inline" | "row";
 }) {
   const { t } = useI18n();
   const pathname = usePathname();
@@ -135,16 +141,25 @@ export function AdminHeaderQuickSearch({
     "flex h-9 items-center gap-2 rounded-ui-rect px-2 text-[13px] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)]";
 
   return (
-    <div ref={rootRef} className="relative shrink-0" data-admin-quick-search="1">
-      <form role="search" onSubmit={onSubmit} className="flex items-center gap-1">
+    <div
+      ref={rootRef}
+      className={layout === "row" ? "relative w-full min-w-0" : "relative shrink-0"}
+      data-admin-quick-search="1"
+      data-admin-quick-search-layout={layout}
+    >
+      <form role="search" onSubmit={onSubmit} className="flex min-w-0 items-center gap-1">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t("admin_shell_search_label")}
           placeholder={t("admin_shell_search_placeholder")}
-          className="h-9 w-40 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-2 text-[13px] text-[var(--admin-console-fg)] placeholder:text-[var(--admin-console-muted)] min-[1280px]:w-56"
+          className={[
+            "h-9 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-2 text-[13px] text-[var(--admin-console-fg)] placeholder:text-[var(--admin-console-muted)]",
+            layout === "row" ? "h-10 min-w-0 flex-1" : "w-40 min-[1280px]:w-56",
+          ].join(" ")}
           maxLength={60}
+          autoFocus={layout === "row"}
         />
         <AdminActionButton type="submit" variant="secondary" size="sm" disabled={!query.trim()}>
           {t("admin_shell_search_submit")}
@@ -152,7 +167,7 @@ export function AdminHeaderQuickSearch({
       </form>
       {open ? (
         <div
-          className="absolute left-0 z-50 mt-1 w-80 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-1 shadow-lg"
+          className={`absolute left-0 z-50 mt-1 ${layout === "row" ? "right-0 max-h-[60dvh] overflow-y-auto" : "w-80"} rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] p-1 shadow-lg`}
           data-admin-quick-search-results="1"
         >
           {loading ? (

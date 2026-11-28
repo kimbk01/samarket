@@ -22,7 +22,7 @@ function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>
 }
 
 const BTN =
-  "inline-flex h-9 min-w-9 items-center justify-center rounded-ui-rect border px-2 text-[13px] font-medium leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex h-9 min-w-9 max-[600px]:h-11 max-[600px]:min-w-11 items-center justify-center rounded-ui-rect border px-2 text-[13px] font-medium leading-5 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:cursor-not-allowed disabled:opacity-40";
 const BTN_IDLE =
   "border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)]";
 const BTN_CURRENT =
@@ -80,12 +80,19 @@ export function AdminPagination({
         >
           {tx(ko, "admin_ui_prev")}
         </button>
+        {/* 폭 < 600 (설계 2026-11-28 §4-4): 번호 대신 「n / 전체」 한 줄 */}
+        <span
+          className="inline-flex h-11 min-w-16 items-center justify-center px-2 text-[14px] font-semibold tabular-nums text-[var(--admin-console-fg)] min-[600px]:hidden"
+          data-admin-pagination-compact="1"
+        >
+          {formatAdminCount(current)} / {formatAdminCount(pageCount)}
+        </span>
         {items.map((it) =>
           typeof it === "number" ? (
             <button
               key={it}
               type="button"
-              className={`${BTN} ${it === current ? BTN_CURRENT : BTN_IDLE}`}
+              className={`${BTN} ${it === current ? BTN_CURRENT : BTN_IDLE} max-[600px]:hidden`}
               disabled={disabled && it !== current}
               aria-current={it === current ? "page" : undefined}
               aria-label={tx(ko, "admin_ui_page", { page: String(formatAdminCount(it)) })}
@@ -94,7 +101,7 @@ export function AdminPagination({
               {formatAdminCount(it)}
             </button>
           ) : (
-            <span key={it} aria-hidden className="inline-flex h-9 min-w-6 items-center justify-center text-[13px] text-[var(--admin-console-muted)]">
+            <span key={it} aria-hidden className="inline-flex h-9 min-w-6 max-[600px]:hidden items-center justify-center text-[13px] text-[var(--admin-console-muted)]">
               …
             </span>
           )

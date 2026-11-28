@@ -1496,8 +1496,20 @@
   }
 }
 
-/* 모바일(<768) 어드민 사이드바 — fixed overlay drawer below header. ≥768은 문서 플로우. */
-@media (max-width: 767px) {
+/*
+ * 관리자 폭 3단 사이드 메뉴 (설계 docs/audit/admin-owner-viewport-gate-audit-2026-11-28.md §4-2,
+ * 단 기준 `lib/admin/layout/admin-window-class.ts` 와 같은 숫자 — 방향은 보지 않는다).
+ * 경계는 599.98·1023.98 — Tailwind `max-[600px]`·`min-[1024px]`(폭 < N · ≥ N)와 소수점 폭(화면 배율 125% 등)까지 같게.
+ * - C (< 600)      : 머리글 아래 덮개 메뉴. ☰ 로 연다. 폭 = 화면 − 3rem (최대 20rem).
+ * - M (600~1023)   : 접힌 막대(5rem)가 본문 옆 자리를 지키고, ☰ 로 펼치면 16rem 으로 본문 위에 덮는다.
+ * - E (≥ 1024)     : 지금 그대로(사용자가 펼침/접힘).
+ */
+@media (max-width: 599.98px) {
+  [data-admin] .admin-platform-shell__sidebar-slot {
+    width: 0;
+    min-width: 0;
+  }
+
   [data-admin] .admin-sidebar {
     position: fixed;
     top: var(--admin-shell-header-height, 3.5rem);
@@ -1506,13 +1518,197 @@
     z-index: 50;
     transform: translateX(-100%);
     transition: transform 200ms ease;
-    width: 16rem;
     max-height: none;
     height: auto;
+    visibility: hidden;
   }
 
   [data-admin] .admin-sidebar--open {
     transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* 펼침 클래스(16rem)보다 뒤·더 구체적으로 — 휴대폰 폭에 맞춘 덮개 폭 */
+  [data-admin] .admin-sidebar.admin-workspace-sidebar {
+    width: min(20rem, calc(100vw - 3rem));
+    min-width: 0;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1023.98px) {
+  [data-admin] .admin-platform-shell__sidebar-slot {
+    width: 5rem;
+    min-width: 5rem;
+  }
+
+  /* 화면 단 판정 전 첫 그림(서버 기준 PC)에서도 접힌 폭 — 펼친 16rem 이 5rem 자리 밖으로 넘치지 않게 */
+  [data-admin] .admin-sidebar.admin-workspace-sidebar:not(.admin-sidebar--open) {
+    width: 5rem;
+    min-width: 5rem;
+    overflow: hidden;
+  }
+
+  [data-admin] .admin-sidebar--open {
+    position: fixed;
+    top: var(--admin-shell-header-height, 3.5rem);
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+    width: 16rem;
+    min-width: 16rem;
+    max-height: none;
+    height: auto;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 0.18);
+  }
+}
+
+/* 폭 < 600 필터 시트 본문 — 입력칸은 시트 폭 전체 (AdminFilterBar) */
+.admin-filter-sheet__body :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  width: 100%;
+}
+
+/*
+ * 관리자 표 폭 대응 (설계 docs/audit/admin-owner-viewport-gate-audit-2026-11-28.md §4-3 ·
+ * 칸 이름표·넘침 표시는 `components/admin/shell/AdminTableCardModeHost.tsx` 가 붙인다).
+ * C (< 600): 행 = 카드, 칸 = 「열 이름: 값」 줄. 열을 숨기지 않는다(레거시 Shopify Table 기본 자리 labeled).
+ *   첫 칸 = 카드 제목. 머리글 줄은 선택·정렬 같은 조작이 있는 칸만 남긴다. 잘린 글자는 줄바꿈해 전체 값을 보인다.
+ * 격자표 `data-admin-table="grid"` 는 카드로 바꾸지 않는다.
+ */
+@media (max-width: 599.98px) {
+  [data-admin] table:not([data-admin-table="grid"]) {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100%;
+    border: 0;
+    table-layout: auto;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(thead, tbody, tfoot) {
+    display: block;
+    width: 100%;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    border: 0;
+    background: transparent;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > thead > tr > th {
+    display: none;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > thead > tr > th:has(input, button, select) {
+    display: block;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 0 0.5rem 0;
+    border: 0;
+    background: transparent;
+    position: static;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr {
+    display: block;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    border: 1px solid var(--admin-console-border, var(--sam-border-default));
+    border-radius: var(--sam-radius-sm, 4px);
+    background: var(--admin-console-surface, var(--sam-bg-surface));
+    padding: 0.5rem 0.75rem;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th) {
+    display: block;
+    position: relative;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    padding: 0.3125rem 0;
+    border: 0;
+    text-align: left !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+    line-height: 1.45;
+    background: transparent;
+  }
+
+  /* 이름표가 있는 칸: 왼쪽 34% = 열 이름, 값은 그 오른쪽에서 보통 글 흐름 */
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th):not([data-admin-label=""]):not([data-admin-col="0"])[data-admin-label] {
+    padding-left: calc(34% + 0.75rem);
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th)::before {
+    content: attr(data-admin-label);
+    position: absolute;
+    left: 0;
+    top: 0.3125rem;
+    width: 34%;
+    color: var(--admin-console-muted, var(--sam-text-muted));
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th):is([data-admin-label=""], :not([data-admin-label]))::before {
+    display: none;
+  }
+
+  /* 첫 칸 = 카드 제목 (이름표 없이 굵게). 여러 칸을 합친 칸(빈 상태·펼친 편집 폼·묶음 머리)은 제외 — 원래 정렬 유지 */
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th)[data-admin-col="0"]:not([colspan]) {
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th)[data-admin-col="0"]::before {
+    display: none;
+  }
+
+  /* 행 안 머리글 칸(키·값 표의 이름) */
+  [data-admin] table:not([data-admin-table="grid"]) > tbody > tr > th {
+    color: var(--admin-console-muted, var(--sam-text-muted));
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  /* 값 안쪽 — 잘림 해제(전체 값 보이기), 줄 안 버튼 묶음은 감싸기 */
+  [data-admin] table:not([data-admin-table="grid"]) > :is(tbody, tfoot) > tr > :is(td, th) > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) :is(td, th) :is(.truncate, [class*="line-clamp-"]) {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    -webkit-line-clamp: unset !important;
+    display: block;
+  }
+
+  [data-admin] table:not([data-admin-table="grid"]) :is(td, th) :is(.whitespace-nowrap, .flex-nowrap) {
+    white-space: normal;
+    flex-wrap: wrap;
+  }
+
+  /* 표를 감싼 고정 폭 틀(min-w-[…px] · w-[…px])이 카드 폭을 밀어내지 않게 */
+  [data-admin] :is([class*="min-w-["], [class^="w-["], [class*=" w-["]):has(> table:not([data-admin-table="grid"])) {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+}
+
+/* C·M (< 1024): 가로 스크롤 틀 밖에서 넘치는 표 → 표 자체를 가로 스크롤 상자로 (본문 overflow-x: hidden 에 잘리지 않게) */
+@media (max-width: 1023.98px) {
+  [data-admin] table[data-admin-table-overflow="1"] {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 }
 
@@ -1584,74 +1780,6 @@
 
 [data-admin] .admin-platform-shell__content {
   background: var(--admin-console-bg);
-}
-
-/*
- * 관리자 가로 전용 가드 (설계 v4 §2-2 A층) — `components/admin/shell/AdminLandscapeGuard.tsx`.
- * 세로 또는 폭 < 1024px: 작업 화면은 마운트 유지 + visibility 로만 가리고, 안내 화면으로 덮는다.
- * 미디어 쿼리는 ADMIN_LANDSCAPE_GUARD_MEDIA_QUERY 와 같아야 한다.
- */
-.admin-landscape-guard {
-  display: none;
-}
-
-@media screen and (orientation: portrait), screen and (max-width: 1023px) {
-  .admin-landscape-root__content {
-    visibility: hidden;
-  }
-
-  .admin-landscape-guard {
-    position: fixed;
-    inset: 0;
-    z-index: 1500;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow-y: auto;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-    background: var(--admin-console-bg);
-    color: var(--admin-console-fg);
-  }
-}
-
-.admin-landscape-guard__panel {
-  display: flex;
-  width: 100%;
-  max-width: 420px;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--admin-console-border);
-  border-radius: var(--sam-radius-sm, 4px);
-  background: var(--admin-console-surface);
-  padding: 24px 20px;
-  text-align: center;
-}
-
-.admin-landscape-guard__icon {
-  width: 48px;
-  height: 48px;
-  color: var(--admin-console-accent);
-}
-
-.admin-landscape-guard__title {
-  margin: 0;
-  font-size: var(--sm-font-page-title, 17px);
-  font-weight: 700;
-  line-height: 1.4;
-  color: var(--admin-console-fg);
-}
-
-.admin-landscape-guard__desc {
-  margin: 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--admin-console-muted);
-}
-
-.admin-landscape-guard__actions {
-  width: 100%;
-  margin-top: 4px;
 }
 
 /* CUT R1 — Ads primary CTAs must stay high-contrast on Admin chrome */

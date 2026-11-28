@@ -49,6 +49,8 @@ import { OwnerToastHost } from "@/components/business/owner/OwnerToastHost";
 import { OwnerMobileBottomNav } from "@/components/stores/owner/OwnerMobileBottomNav";
 import { OwnerChromeHeader } from "@/components/business/owner/OwnerChromeHeader";
 import { OwnerStorePreviewModal } from "@/components/business/owner/OwnerStorePreviewModal";
+import { InAppLinkHost } from "@/components/admin/shell/InAppLinkHost";
+import { TruncatedTitleRevealHost } from "@/components/admin/shell/TruncatedTitleRevealHost";
 import { OwnerRoutes } from "@/lib/business/owner-routes";
 import { buildOwnerStoreIdNormalizedHref } from "@/lib/business/owner-store-id-normalize";
 import { resolveOwnerStoreCommerceStateLabel } from "@/lib/stores/store-commerce-state-label";
@@ -917,6 +919,10 @@ export function BusinessAdminShell({
         slug={storePreviewSlug}
         onClose={closeStorePreview}
       />
+      {/* 앱 안 「새 창」 링크(가게 미리보기 → 손님 화면) — 사파리로 튕기지 않고 같은 화면 이동 (설계 2026-11-28 W1) */}
+      <InAppLinkHost scope='[data-owner-store-preview="1"]' />
+      {/* 터치 기기에서 잘린 글자 전체 보기 (W4) */}
+      <TruncatedTitleRevealHost scope='[data-biz="1"]' />
       <div
         data-biz="1"
         {...ownerStackShellRootProps}
