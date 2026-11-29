@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_ROUTE_SURGE_LIMITS,
   HOT_RESOURCE_ROUTES,
   anomalyDedupeKey,
+  evaluateAdminRouteSurges,
   evaluateHotResources,
   evaluateRealtimeRetryStorms,
   previousHourWindow,
@@ -49,6 +51,63 @@ describe("한 방 몰림", () => {
   });
   it("통화 세션 조회는 감시 대상이 아니다(통화 규정 — 폴링 유지 결정)", () => {
     expect(HOT_RESOURCE_ROUTES.some((r) => r.includes("calls"))).toBe(false);
+  });
+});
+
+const adminRow = (metric: string, requests: number, calls: number) => ({ metric, value_count: requests, event_count: calls });
+
+describe("관리자 화면 반복 — 운영 계수기 실측 재현(11-28 14시~11-29 12시 UTC)", () => {
+  it("11-29 03시 대시보드 급증(요청 75 · 호출 4,325) → 경보", () => {
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.dashboard.overview", 75, 4325)])).toEqual([
+      { kind: "admin_route_surge", metric: "api.admin.dashboard.overview", requests: 75, calls: 4325 },
+    ]);
+  });
+  it("고친 뒤 창 1개 사용(11시 요청 34 · 호출 1,415)·창 1개 1시간 내내(요청 60 · 호출 2,500) → 경보 없음", () => {
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.dashboard.overview", 34, 1415)])).toEqual([]);
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.dashboard.overview", 60, 2500)])).toEqual([]);
+  });
+  it("요청이 적어도 호출이 상한을 넘으면 경보(요청당 비용 회귀)", () => {
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.dashboard.overview", 40, 3200)])).toHaveLength(1);
+  });
+  it("관리자 종 평상시 최대(16시 요청 90 · 호출 365) → 없음, 창 3개 이상 1시간(요청 150 · 호출 600) → 경보", () => {
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.admin-bell", 90, 365)])).toEqual([]);
+    expect(evaluateAdminRouteSurges([adminRow("api.admin.admin-bell", 150, 600)])).toHaveLength(1);
+  });
+  it("경계값 — 상한과 같으면 경보, 1 모자라면 없음(요청·호출 각각)", () => {
+    const d = "api.admin.dashboard.overview";
+    const b = "api.admin.admin-bell";
+    expect(evaluateAdminRouteSurges([adminRow(d, 70, 0)])).toHaveLength(1);
+    expect(evaluateAdminRouteSurges([adminRow(d, 69, 2999)])).toEqual([]);
+    expect(evaluateAdminRouteSurges([adminRow(d, 0, 3000)])).toHaveLength(1);
+    expect(evaluateAdminRouteSurges([adminRow(b, 120, 0)])).toHaveLength(1);
+    expect(evaluateAdminRouteSurges([adminRow(b, 119, 499)])).toEqual([]);
+    expect(evaluateAdminRouteSurges([adminRow(b, 0, 500)])).toHaveLength(1);
+  });
+  it("bigint 문자열 값도 숫자로 더한다 · 객체 기본 이름(toString)은 대상 아님", () => {
+    expect(
+      evaluateAdminRouteSurges([
+        { metric: "api.admin.dashboard.overview", value_count: "75", event_count: "4325" } as never,
+        adminRow("toString", 9999, 99999),
+      ]),
+    ).toEqual([{ kind: "admin_route_surge", metric: "api.admin.dashboard.overview", requests: 75, calls: 4325 }]);
+  });
+  it("같은 라우트 여러 행은 더한다 · 감시 대상 밖 라우트는 무시", () => {
+    expect(
+      evaluateAdminRouteSurges([
+        adminRow("api.admin.admin-bell", 70, 280),
+        adminRow("api.admin.admin-bell", 60, 240),
+        adminRow("api.admin.inbox", 9999, 99999),
+      ]),
+    ).toEqual([{ kind: "admin_route_surge", metric: "api.admin.admin-bell", requests: 130, calls: 520 }]);
+  });
+  it("감시 라우트 키는 계수기 metric 규칙(`/api/a/b` → `api.a.b`)과 같다", () => {
+    expect(Object.keys(ADMIN_ROUTE_SURGE_LIMITS).sort()).toEqual(["api.admin.admin-bell", "api.admin.dashboard.overview"]);
+  });
+  it("라우트별 PHT 날짜당 1건", () => {
+    const a = { kind: "admin_route_surge" as const, metric: "api.admin.dashboard.overview" as const, requests: 80, calls: 4000 };
+    expect(anomalyDedupeKey(a, Date.parse("2026-11-29T03:07:00Z"))).toBe(
+      "hourly_anomaly:admin_route:api.admin.dashboard.overview:2026-11-29",
+    );
   });
 });
 
@@ -109,19 +168,25 @@ describe("Vercel 한 방 조회", () => {
 });
 
 describe("runHourlyAnomalyWatch", () => {
-  function fakeSb(rows: unknown[]) {
+  function fakeSb(rows: unknown[], adminRows: unknown[] = []) {
     const calls: Array<[string, unknown[]]> = [];
-    const chain: Record<string, unknown> = {};
-    for (const m of ["select", "eq"]) {
-      chain[m] = (...a: unknown[]) => {
-        calls.push([m, a]);
-        return chain;
-      };
-    }
-    chain.limit = () => Promise.resolve({ data: rows, error: null });
-    return { sb: { from: (t: string) => (calls.push(["from", [t]]), chain) } as never, calls };
+    const make = () => {
+      const chain: Record<string, unknown> = {};
+      let category = "";
+      for (const m of ["select", "eq", "in"]) {
+        chain[m] = (...a: unknown[]) => {
+          calls.push([m, a]);
+          if (m === "eq" && a[0] === "category") category = String(a[1]);
+          return chain;
+        };
+      }
+      chain.limit = () =>
+        Promise.resolve({ data: category === "server.supabase_route" ? adminRows : rows, error: null });
+      return chain;
+    };
+    return { sb: { from: (t: string) => (calls.push(["from", [t]]), make()) } as never, calls };
   }
-  it("이상 없음 → 읽기 1번, 알림 0", async () => {
+  it("이상 없음 → 읽기 2번(실시간 집계·관리자 라우트 계수기), 알림 0", async () => {
     const { sb, calls } = fakeSb(rt("ios", 50, 40));
     const notify = vi.fn();
     const r = await runHourlyAnomalyWatch(sb, Date.parse("2026-11-26T02:07:00Z"), {
@@ -131,8 +196,13 @@ describe("runHourlyAnomalyWatch", () => {
     expect(r.anomalies).toEqual([]);
     expect(r.hotResourceCheck).toBe("no_token");
     expect(notify).not.toHaveBeenCalled();
-    expect(calls.filter(([m]) => m === "from")).toEqual([["from", ["cm_monitoring_rollup_hourly"]]]);
+    expect(calls.filter(([m]) => m === "from")).toEqual([
+      ["from", ["cm_monitoring_rollup_hourly"]],
+      ["from", ["cm_monitoring_rollup_hourly"]],
+    ]);
     expect(calls).toContainEqual(["eq", ["bucket_hour", "2026-11-26T01:00:00.000Z"]]);
+    expect(calls).toContainEqual(["eq", ["category", "server.supabase_route"]]);
+    expect(calls).toContainEqual(["in", ["metric", ["api.admin.dashboard.overview", "api.admin.admin-bell"]]]);
   });
   it("11-26 재현 → 알림 2건(실시간 폭주 + 한 방 몰림), 각자 다른 dedupe", async () => {
     const { sb } = fakeSb(rt("ios", 681, 0));
@@ -144,6 +214,33 @@ describe("runHourlyAnomalyWatch", () => {
     expect(r.notified).toBe(2);
     const keys = notify.mock.calls.map((c) => (c as unknown as [unknown, { dedupeKey: string }])[1].dedupeKey);
     expect(new Set(keys).size).toBe(2);
+  });
+});
+
+describe("runHourlyAnomalyWatch — 관리자 화면 반복", () => {
+  it("11-29 대시보드 급증 재현 → 알림 1건, 문구에 라우트·요청·호출", async () => {
+    const chain = (rows: unknown[]) => {
+      const c: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "in"]) c[m] = () => c;
+      c.limit = () => Promise.resolve({ data: rows, error: null });
+      return c;
+    };
+    let n = 0;
+    const sb = {
+      from: () => (n++ === 0 ? chain([]) : chain([adminRow("api.admin.dashboard.overview", 75, 4325)])),
+    } as never;
+    const notify = vi.fn(async () => ({ ok: true }));
+    const r = await runHourlyAnomalyWatch(sb, Date.parse("2026-11-29T04:07:00Z"), {
+      loadHot: async () => ({ check: "no_token", rows: [] }),
+      notify: notify as never,
+    });
+    expect(r.notified).toBe(1);
+    const arg = (notify.mock.calls[0] as unknown as [unknown, { title: string; body: string; dedupeKey: string }])[1];
+    expect(arg.dedupeKey).toBe("hourly_anomaly:admin_route:api.admin.dashboard.overview:2026-11-29");
+    expect(arg.title).toBe("관리자 화면 반복 조회 많음");
+    expect(arg.body).toContain("api.admin.dashboard.overview");
+    expect(arg.body).toContain("4325");
+    expect(arg.body).toContain("75");
   });
 });
 

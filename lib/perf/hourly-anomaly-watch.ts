@@ -39,7 +39,56 @@ export type RealtimeRetryStorm = {
 
 export type HotResource = { kind: "hot_resource"; path: string; requests: number };
 
-export type HourlyAnomaly = RealtimeRetryStorm | HotResource;
+/**
+ * 관리자 화면 켜 둔 창 반복(2026-11-29 Owner 「매시간 감시 추가도 진행해라」).
+ * 11-29 11~12시 PHT 대시보드 창 2개가 1분마다 다시 불러 요청 108번에 Supabase 6,444번 — 하루 감시는 요청당 비용만 봐서 못 잡았다.
+ * 출처 = 서버 호출 계수기 `server.supabase_route`(토큰 불필요). 계수기는 인스턴스 정지 때 일부를 잃어 실제보다 적게 센다
+ * (11-29 03시 UTC 대시보드: 계수기 요청 75 · Vercel 103). 기준값은 계수기 값으로 정했다.
+ *
+ * 운영 실측(계수기, 11-28 14시~11-29 12시 UTC):
+ * - 대시보드 급증 03시 UTC 요청 75 · 호출 4,325. 고친 뒤 창 1개 사용 11시 UTC 요청 34 · 호출 1,415(요청당 41.6).
+ *   창 1개를 1시간 내내 보면 요청 60 · 호출 약 2,500 → 이보다 위만 경보.
+ * - 관리자 종 최대 16시 UTC 요청 90 · 호출 365(Vercel 138). 창 1개가 보이는 동안 시간당 48번.
+ */
+export const ADMIN_ROUTE_SURGE_LIMITS = {
+  "api.admin.dashboard.overview": { requests: 70, calls: 3000 },
+  "api.admin.admin-bell": { requests: 120, calls: 500 },
+} as const satisfies Record<string, { requests: number; calls: number }>;
+
+export type AdminRouteMetric = keyof typeof ADMIN_ROUTE_SURGE_LIMITS;
+
+export const ADMIN_ROUTE_METRICS = Object.keys(ADMIN_ROUTE_SURGE_LIMITS) as AdminRouteMetric[];
+
+export type AdminRouteSurge = {
+  kind: "admin_route_surge";
+  metric: AdminRouteMetric;
+  requests: number;
+  calls: number;
+};
+
+export type HourlyAnomaly = RealtimeRetryStorm | HotResource | AdminRouteSurge;
+
+/** 계수기 행(metric·호출 event_count·요청 value_count)을 라우트별로 더해 상한(요청 또는 호출) 넘은 것 */
+export function evaluateAdminRouteSurges(
+  rows: Array<{ metric: string; event_count: number; value_count: number }>,
+): AdminRouteSurge[] {
+  const by = new Map<AdminRouteMetric, { requests: number; calls: number }>();
+  for (const r of rows) {
+    if (!Object.hasOwn(ADMIN_ROUTE_SURGE_LIMITS, r.metric)) continue;
+    const m = r.metric as AdminRouteMetric;
+    const cur = by.get(m) ?? { requests: 0, calls: 0 };
+    cur.calls += Math.max(0, Number(r.event_count) || 0);
+    cur.requests += Math.max(0, Number(r.value_count) || 0);
+    by.set(m, cur);
+  }
+  const out: AdminRouteSurge[] = [];
+  for (const [metric, v] of by) {
+    const lim = ADMIN_ROUTE_SURGE_LIMITS[metric];
+    if (v.requests < lim.requests && v.calls < lim.calls) continue;
+    out.push({ kind: "admin_route_surge", metric, ...v });
+  }
+  return out.sort((a, b) => b.calls - a.calls);
+}
 
 /** `realtime.subscription` 행(metric = `channel_subscribe.<scope>.<status>.<phase>`) → 플랫폼별 재시도·성공 */
 export function evaluateRealtimeRetryStorms(rows: RealtimeSubscriptionRow[]): RealtimeRetryStorm[] {
@@ -71,15 +120,16 @@ export function evaluateHotResources(rows: Array<{ path: string; requests: numbe
 
 export function summarizeAnomaly(a: HourlyAnomaly): string {
   if (a.kind === "realtime_retry_storm") return `rt_retry ${a.platform} ${a.retries}/ok ${a.subscribed}`;
+  if (a.kind === "admin_route_surge") return `admin ${a.metric} ${a.requests}req/${a.calls}calls`;
   return `hot ${a.path} ${a.requests}/h`;
 }
 
 /** 같은 이상은 PHT 날짜·대상별 하루 1번만 알린다(폭주가 몇 시간 이어져도 알림 1건) */
 export function anomalyDedupeKey(a: HourlyAnomaly, nowMs: number): string {
   const day = new Date(nowMs + 8 * 60 * 60_000).toISOString().slice(0, 10);
-  return a.kind === "realtime_retry_storm"
-    ? `hourly_anomaly:rt_retry:${a.platform}:${day}`
-    : `hourly_anomaly:hot:${a.path}:${day}`;
+  if (a.kind === "realtime_retry_storm") return `hourly_anomaly:rt_retry:${a.platform}:${day}`;
+  if (a.kind === "admin_route_surge") return `hourly_anomaly:admin_route:${a.metric}:${day}`;
+  return `hourly_anomaly:hot:${a.path}:${day}`;
 }
 
 /** 직전 완결 1시간(UTC 시 경계) */
