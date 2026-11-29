@@ -88,7 +88,7 @@ function initial(): AdminDashboardInitialState {
 }
 
 describe("AdminDashboardView markup (설계 v4 §3)", () => {
-  it("공통 틀: 요약 띠 8 · 탭 8(?tab=, 채팅 포함) · 본문 · 처리 대기/최근 활동 · 상태 줄(갱신·새로고침·기간)", () => {
+  it("공통 틀: 상단 새로고침 · 요약 띠 8 · 탭 8 · 본문 · 처리 대기/최근 · 상태 줄(갱신·기간)", () => {
     search = "tab=finance";
     const html = renderToStaticMarkup(<AdminDashboardView initial={initial()} />);
     expect(html).toContain('data-admin-dashboard="v4"');
@@ -105,9 +105,10 @@ describe("AdminDashboardView markup (설계 v4 §3)", () => {
     expect(html).toContain("Recent activity");
     expect(html).toContain('data-admin-pending-item="user_charges"');
     expect(html).toMatch(/data-admin-pending-total="1"[^>]*>Total 3</);
+    expect(html).toContain('data-admin-dashboard-toolbar="1"');
+    expect(html).toMatch(/data-admin-dashboard-refresh="1"[^>]*>Refresh</);
     expect(html).toContain('data-admin-dashboard-status="1"');
     expect(html).toContain("17:27 PHT");
-    expect(html).toMatch(/data-admin-dashboard-refresh="1"[^>]*>Refresh</);
     expect(html.match(/data-admin-dashboard-period-option=/g)).toHaveLength(4);
     expect(html).toMatch(/aria-pressed="true"[^>]*data-admin-dashboard-period-option="today"/);
     expect(html.match(/data-admin-dashboard-shortcut=/g)).toHaveLength(2);

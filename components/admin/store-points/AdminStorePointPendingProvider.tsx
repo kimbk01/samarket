@@ -828,16 +828,24 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const bellLastRefreshAtRef = useRef(0);
   const bellLastInputAtRef = useRef(Date.now());
 
-  const refresh = useCallback(async () => {
+  /**
+   * fresh = 실시간 신호·이 창의 처리 직후 — 서버 종 캐시를 건너뛴다.
+   * 주기·다시 보임 조회는 서버 공유 캐시(여러 창이 같은 집계)를 쓴다.
+   */
+  const refresh = useCallback(async (opts?: { fresh?: boolean }) => {
     bellLastRefreshAtRef.current = Date.now();
     try {
       /** 2026-11-22 — 받은 알림 요약은 75초에 1번만 함께(헤더 아이콘이 따로 폴링하지 않음) */
       const withInbox = isAdminInboxSummaryDue();
-      const { resOk, json } = await runSingleFlight(`admin:bell:summary-json${withInbox ? ":inbox" : ""}`, async () => {
-        const res = await adminFetch(withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell", {
+      const fresh = opts?.fresh === true;
+      const flightKey = `admin:bell:summary-json${withInbox ? ":inbox" : ""}${fresh ? ":fresh" : ""}`;
+      const base = withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell";
+      const url = fresh ? `${base}${withInbox ? "&" : "?"}fresh=1` : base;
+      const { resOk, json } = await runSingleFlight(flightKey, async () => {
+        const res = await adminFetch(url, {
           credentials: "include",
           cache: "no-store",
-          dedupeKey: `admin:bell:summary-json${withInbox ? ":inbox" : ""}`,
+          dedupeKey: flightKey,
           cacheTtlMs: 5_000,
         });
         const json = (await res.json().catch(() => ({}))) as {
@@ -1007,15 +1015,15 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         void refresh();
       }
     });
-    const onUpdated = () => void refresh();
+    const onUpdated = () => void refresh({ fresh: true });
     let queueChangedTimer: number | null = null;
     /** Admin mutation in this tab → re-read now, and once more after in-flight reads settle. */
     const onQueueChanged = () => {
-      void refresh();
+      void refresh({ fresh: true });
       if (queueChangedTimer) window.clearTimeout(queueChangedTimer);
       queueChangedTimer = window.setTimeout(() => {
         queueChangedTimer = null;
-        void refresh();
+        void refresh({ fresh: true });
       }, 800);
     };
     window.addEventListener("visibilitychange", onVis);
@@ -1060,7 +1068,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       rtTimeoutRef.current = window.setTimeout(() => {
         rtTimeoutRef.current = null;
-        void runSingleFlight("admin:store-point-charges:realtime", () => refresh());
+        void runSingleFlight("admin:store-point-charges:realtime", () => refresh({ fresh: true }));
       }, 300);
     };
 
