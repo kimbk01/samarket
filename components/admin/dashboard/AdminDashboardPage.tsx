@@ -9,7 +9,8 @@
  * - 수치는 `/api/admin/dashboard/overview` (지표 레지스트리) 에서만 받는다. 지표 값 = 링크로 이동한 화면 값.
  *   실패 = 이전 값 + 「불러오기 실패」(0 금지). 기간을 바꾸면 이전 기간 값은 버린다(다른 기간 값을 남기지 않는다).
  * - 상태 줄: 갱신 시각(모든 부분 성공 시에만 바뀜) · 자동 60초 · 새로고침 · 기간(오늘·어제·7일·30일, PHT).
- *   새로고침·자동 갱신은 요약 띠·지표·추세·처리 대기·최근 활동을 모두 다시 읽는다. 창이 숨겨지면 자동 갱신을 멈춘다.
+ *   수동 새로고침·탭/기간 진입 = ALL_PARTS(띠·지표·추세·처리 대기·최근 활동·공지).
+ *   자동 60초 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만. 창이 숨겨지면 자동 갱신을 멈춘다.
  * - 탭은 주소 `?tab=`, 기간은 `?period=` 에 남는다.
  */
 import Link from "next/link";
@@ -20,6 +21,7 @@ import { AdminTabs, adminTabButtonId, adminTabPanelId, type AdminTabItem } from 
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
+import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import {
   ADMIN_DASHBOARD_DEFAULT_TAB,
   ADMIN_DASHBOARD_TABS,
@@ -858,7 +860,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
           disabled={status === "loading"}
           data-admin-dashboard-refresh="1"
         >
-          {status === "loading" ? t("admin_dash_v4_loading") : t("admin_dash_v4_refresh")}
+          {status === "loading" ? t("admin_dash_v4_loading") : adminCta("refresh", ko)}
         </AdminActionButton>
         {status === "failed" ? <span className="text-sam-warning">{failedLabel}</span> : null}
         {status === "partial" ? <span className="text-sam-warning">{t("admin_dash_v4_partial_failed")}</span> : null}

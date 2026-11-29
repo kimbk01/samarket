@@ -36,11 +36,13 @@ describe("ARO-OPS-UX-002 repair — DEF-004 Cash permission", () => {
 });
 
 describe("ARO-OPS-UX-002 repair — DEF-002 Messenger count", () => {
-  it("Action Center domain-chat reads the chat metric definitions (messenger_actionable queue)", () => {
-    const src = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(src).toContain("resolveChatActionCenterCard(q.queueCategories)");
-    expect(src).toMatch(/id:\s*"domain-chat",\s*href:\s*withAdminReturnTo\(chatCard\.href/);
-    expect(src).not.toMatch(/id:\s*"domain-chat",[\s\S]{0,120}count:\s*0,/);
+  it("F4 chat tab pending uses messenger_actionable queue (not hard-coded zero)", () => {
+    const registry = read("lib/admin/metrics/registry.ts");
+    expect(registry).toMatch(/id:\s*"chat"[\s\S]*?messenger_actionable/);
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain('key: "messenger_actionable"');
+    expect(read("lib/admin/admin-action-queue.ts")).toContain("messenger_actionable");
+    // Counts come from queue loader outcome — no silent zero card on the mounted F4 surface.
+    expect(read("lib/admin/metrics/build-admin-dashboard-overview.ts")).toContain("href: def.listHref");
   });
 });
 

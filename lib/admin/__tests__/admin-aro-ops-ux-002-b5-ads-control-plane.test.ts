@@ -64,8 +64,12 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
 
   it("placement map registry is non-empty and used", () => {
     expect(listAllPlacementMapRows().length).toBeGreaterThan(0);
-    const ac = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ac).toContain("#action-required");
-    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain("/admin/advertising/applications?kind=feed_member&status=pending");
+    // F4 pending deeplink SSOT = action-queue registry (AdminDashboardPage listHref).
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain(
+      "/admin/advertising/applications?kind=feed_member&status=pending"
+    );
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain(
+      "/admin/support?filter=ACTIONABLE#action-required"
+    );
   });
 });

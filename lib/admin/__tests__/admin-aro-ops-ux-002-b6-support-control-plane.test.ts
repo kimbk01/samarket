@@ -94,7 +94,9 @@ describe("ARO-OPS-UX-002-B6 support / notification control plane", () => {
     expect(provider).toContain("markSupportMessageAlert");
     expect(provider).not.toContain("markSupportCaseAlert");
 
-    const ac = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ac).toContain("filter=ACTIONABLE#action-required");
+    // F4 pending / dashboard shortcuts — registry listHref (not unmounted AdminActionCenter).
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain(
+      "/admin/support?filter=ACTIONABLE#action-required"
+    );
   });
 });
