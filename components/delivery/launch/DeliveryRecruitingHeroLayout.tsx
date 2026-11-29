@@ -37,12 +37,61 @@ function useWideLayout(ref: RefObject<HTMLElement | null>): boolean {
   return wide;
 }
 
-function BannerImage({ src, wide }: { src: string; wide: boolean }) {
+/** 폰 사진 최소 높이 — 이보다 작으면 사진이 의미가 없어 그대로 둔다(화면이 아주 작은 기기는 스크롤) */
+const FIT_IMAGE_MIN_PX = 120;
+/** 배너 아래 안내 띠(sticky) 자리 */
+const FIT_RIBBON_RESERVE_PX = 48;
+/** 안내 판이 사진에 겹치는 높이(-mt-6) − 판 아래 여백(mb-2) */
+const FIT_PANEL_OVERLAP_PX = 24 - 8;
+
+/**
+ * 첫 화면 한 페이지 맞춤 — 배너 위치(처음 잰 값)부터 하단 탭 위까지 남은 높이에서 안내 판·안내 띠를 빼고 사진 높이를 정한다.
+ * 사진은 원래 4:3 높이를 넘지 않는다. 스크롤해도 처음 위치 기준이라 크기가 바뀌지 않는다.
+ */
+function useFitViewportImageHeight(
+  rootRef: RefObject<HTMLElement | null>,
+  panelRef: RefObject<HTMLDivElement | null>,
+  enabled: boolean
+): number | null {
+  const [height, setHeight] = useState<number | null>(null);
+  const topRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    if (!enabled) {
+      setHeight(null);
+      return;
+    }
+    const root = rootRef.current;
+    const panel = panelRef.current;
+    if (!root || !panel) return;
+    const apply = () => {
+      if (topRef.current == null) topRef.current = Math.max(0, root.getBoundingClientRect().top);
+      const nav = document.querySelector("[data-app-bottom-nav]");
+      const navTop = nav ? nav.getBoundingClientRect().top : 0;
+      const bottom = navTop > 0 ? navTop : window.innerHeight;
+      const available = bottom - topRef.current - FIT_RIBBON_RESERVE_PX;
+      const natural = root.offsetWidth * 0.75;
+      const fit = available - panel.offsetHeight + FIT_PANEL_OVERLAP_PX;
+      setHeight(Math.round(Math.min(natural, Math.max(FIT_IMAGE_MIN_PX, fit))));
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
+    ro?.observe(panel);
+    return () => {
+      window.removeEventListener("resize", apply);
+      ro?.disconnect();
+    };
+  }, [enabled, rootRef, panelRef]);
+  return height;
+}
+
+function BannerImage({ src, wide, heightPx }: { src: string; wide: boolean; heightPx?: number | null }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   return (
     <div
-      className={`relative w-full overflow-hidden bg-sam-primary ${wide ? "h-full min-h-[180px]" : "aspect-[4/3]"}`}
+      className={`relative w-full overflow-hidden bg-sam-primary ${wide ? "h-full min-h-[180px]" : heightPx ? "" : "aspect-[4/3]"}`}
+      style={!wide && heightPx ? { height: heightPx } : undefined}
       data-delivery-recruiting-image={wide ? "wide" : "mobile"}
     >
       {src && !failed ? (
@@ -68,7 +117,7 @@ function BannerImage({ src, wide }: { src: string; wide: boolean }) {
 
 /** 배너 주 버튼 모양 — 고객 화면(Link)·어드민 미리보기(표시만)가 같은 모양을 쓴다 */
 export const DELIVERY_RECRUITING_PRIMARY_CLASS =
-  "flex w-full items-center justify-center gap-1.5 rounded-ui-rect bg-white px-3 py-3 text-center text-[16px] font-extrabold text-sam-primary active:opacity-80";
+  "flex w-full items-center justify-center gap-1.5 rounded-ui-rect bg-white px-3 py-2.5 text-center text-[16px] font-extrabold text-sam-primary active:opacity-80";
 
 /** 주 버튼 옆 「쿠폰 받기」 칩 — 무료 기간이면 매장 상태와 상관없이 (고객 화면·어드민 미리보기 공용) */
 export function DeliveryRecruitingCouponChip({ label }: { label: string }) {
@@ -87,7 +136,7 @@ function CouponBlock({ c, wide }: { c: DeliveryLaunchCouponTexts; wide: boolean 
   const give = splitDeliveryLaunchCouponGive(c);
   return (
     <div
-      className="flex flex-col items-center gap-2.5"
+      className="flex flex-col items-center gap-2"
       data-delivery-recruiting-coupon
       data-delivery-launch-wide={wide ? "" : undefined}
     >
@@ -98,7 +147,7 @@ function CouponBlock({ c, wide }: { c: DeliveryLaunchCouponTexts; wide: boolean 
         {/* 쿠폰 양옆 반원 홈 — 판 색으로 뚫린 것처럼 */}
         <span aria-hidden className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-sam-primary" />
         <span aria-hidden className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-sam-primary" />
-        <div className="min-w-0 flex-1 py-3 pl-[18px] pr-2 text-left">
+        <div className="min-w-0 flex-1 py-2.5 pl-[18px] pr-2 text-left">
           <span className="block text-[12px] font-extrabold tracking-[0.08em] opacity-75">{c.tag}</span>
           <span
             className="delivery-launch-coupon-name block whitespace-pre-line break-keep font-black leading-[1.15] tracking-[-0.02em]"
@@ -132,16 +181,24 @@ export function DeliveryRecruitingHeroLayout({
   state,
   primaryAction,
   locale,
+  fitViewport = false,
 }: {
   state: DeliveryLaunchPublicState;
   /** 주 버튼 — 호출하는 쪽이 그린다. `DELIVERY_RECRUITING_PRIMARY_CLASS` 사용 */
   primaryAction: ReactNode;
   /** 문구 언어 — 없으면 앱 언어. 어드민 미리보기는 고르고 있는 문구 탭(한국어/English)을 넘긴다 */
   locale?: DeliveryLaunchLocale;
+  /**
+   * 고객 화면(폰): 배너 전체(사진+안내 판)와 아래 안내 띠가 첫 화면 한 페이지 안에 보이게 사진 높이를 줄인다
+   * (Owner 「한페이지 안에서 보이는 형태로」 2026-11-29). 어드민 축소 미리보기는 쓰지 않는다.
+   */
+  fitViewport?: boolean;
 }) {
   const { t, language } = useI18n();
   const rootRef = useRef<HTMLElement | null>(null);
   const wide = useWideLayout(rootRef);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const imageHeight = useFitViewportImageHeight(rootRef, panelRef, fitViewport && !wide);
   const lang = locale ?? language;
   const texts = resolveDeliveryLaunchTexts(state.content, lang);
   const imageSrc = wide ? state.content.wideImageUrl || state.content.mobileImageUrl : state.content.mobileImageUrl;
@@ -152,9 +209,10 @@ export function DeliveryRecruitingHeroLayout({
   const textBlock = (
     <div
       className={`relative flex flex-col gap-2 rounded-ui-rect border-[1.5px] border-[var(--dibay-gold)] text-center text-white outline outline-1 -outline-offset-[6px] outline-[color-mix(in_srgb,var(--dibay-gold)_45%,transparent)] ${
-        wide ? "m-2.5 justify-center px-4 py-5" : "relative z-[1] mx-2 -mt-6 mb-2 px-4 pb-4 pt-[18px] shadow-lg"
+        wide ? "m-2.5 justify-center px-4 py-5" : "relative z-[1] mx-2 -mt-6 mb-2 px-4 pb-3.5 pt-4 shadow-lg"
       }`}
       style={{ background: "radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--sam-primary) 82%, white) 0%, var(--sam-primary) 62%)" }}
+      ref={panelRef}
       data-delivery-recruiting-text-panel
       data-delivery-recruiting-promo={promo ? "coupon" : "none"}
     >
@@ -199,7 +257,7 @@ export function DeliveryRecruitingHeroLayout({
         </div>
       ) : (
         <>
-          <BannerImage src={imageSrc} wide={false} />
+          <BannerImage src={imageSrc} wide={false} heightPx={imageHeight} />
           {textBlock}
         </>
       )}
