@@ -188,6 +188,8 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
       DibayAppOrientationPlugin(),
       // App language → native store (언어 SSOT S8-1 — store only, no behavior change)
       DibayAppLanguagePlugin(),
+      // 가입 완료 광고 측정 신호 (docs/audit/ads-signup-event-design-2026-11-29.md)
+      DibayAdEventsPlugin(),
       // Edge swipe back — on only while a web screen asks (community write composer)
       DibayBackSwipePlugin(),
       // Apple in-app purchase (StoreKit 2 · Point top-up)

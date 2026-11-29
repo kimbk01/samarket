@@ -1,0 +1,137 @@
+"use client";
+
+import { registerPlugin } from "@capacitor/core";
+import {
+  peekRegistrationPendingKnowledge,
+  subscribeRegistrationPending,
+} from "@/lib/auth/registration-pending-state.client";
+import { getSupabaseClient } from "@/lib/supabase/client";
+
+/**
+ * 「가입 완료」 광고 측정 신호 — 앱 안 광고 부품(Meta·Firebase·TikTok)으로 1회 보낸다.
+ * 설계 `docs/audit/ads-signup-event-design-2026-11-29.md` (Owner 「설계대로 구현」 2026-11-29).
+ *
+ * - 가입 완료 판정은 서버 값만 쓴다(`registration-pending-state` 가 `/api/me/signup-status` 등에서 받은 값).
+ * - 계정 생성 7일 안 회원만 — 가입 관문 변경으로 단계를 채우는 예전 회원을 「광고로 온 새 가입」으로 세지 않는다.
+ * - 기기 저장소 기록으로 사용자당 1회. 보낸 것이 확인될 때만 기록한다.
+ * - 네이티브 플러그인(`DibayAdEvents`)이 없는 곳(구 앱·브라우저)에서는 아무것도 하지 않는다.
+ * - 보내는 값 = 가입 방법(google·kakao·apple·email·other)뿐. 이름·연락처·사용자 ID 는 보내지 않는다.
+ * - 운영 Supabase 요청 증가 0 — 이미 있는 세션(`getSession`, 네트워크 없음)만 읽는다.
+ */
+
+export const AD_SIGNUP_EVENT_PLUGIN_ID = "DibayAdEvents";
+export const AD_SIGNUP_NEW_ACCOUNT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const SENT_KEY_PREFIX = "dibay_ad_signup_sent:";
+
+export type AdSignupMethod = "google" | "kakao" | "apple" | "email" | "other";
+
+type DibayAdEventsPlugin = {
+  signupComplete(options: { method: AdSignupMethod }): Promise<{ meta?: boolean; firebase?: boolean; tiktok?: boolean }>;
+};
+
+const DibayAdEvents = registerPlugin<DibayAdEventsPlugin>(AD_SIGNUP_EVENT_PLUGIN_ID);
+
+type CapacitorGlobal = { isNativePlatform?: () => boolean; isPluginAvailable?: (name: string) => boolean };
+
+function pluginAvailable(): boolean {
+  if (typeof window === "undefined") return false;
+  const cap = (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor;
+  return cap?.isNativePlatform?.() === true && cap.isPluginAvailable?.(AD_SIGNUP_EVENT_PLUGIN_ID) === true;
+}
+
+/**
+ * 가입 방법 — 네이티브 가입(Android Google·iOS Apple·Kakao)은 서버가 `app_metadata.dibay_native_provider` 마커를 넣고
+ * `provider` 는 합성 이메일 계정이라 "email" 로 남는다(`lib/auth/native/native-owner-session.server.ts`). 마커를 먼저 본다.
+ * (서버 전용 모듈이라 키 이름만 같은 값으로 쓴다.)
+ */
+export function resolveAdSignupMethod(appMetadata: unknown): AdSignupMethod {
+  const m = appMetadata && typeof appMetadata === "object" ? (appMetadata as Record<string, unknown>) : {};
+  const nativeProvider = m.dibay_native_provider;
+  if (nativeProvider === "google" || nativeProvider === "apple" || nativeProvider === "kakao") return nativeProvider;
+  return normalizeAdSignupMethod(m.provider);
+}
+
+export function normalizeAdSignupMethod(provider: unknown): AdSignupMethod {
+  const p = typeof provider === "string" ? provider.trim().toLowerCase() : "";
+  if (p === "google" || p === "apple" || p === "email") return p;
+  if (p === "kakao" || p.endsWith(":kakao") || p.includes("kakao")) return "kakao";
+  return "other";
+}
+
+/** 계정 생성 시각이 지금부터 7일 안 — 시각을 모르면 false(보내지 않음) */
+export function isNewAccountForAdSignup(createdAt: unknown, nowMs = Date.now()): boolean {
+  if (typeof createdAt !== "string" || !createdAt) return false;
+  const t = Date.parse(createdAt);
+  if (!Number.isFinite(t)) return false;
+  const age = nowMs - t;
+  return age >= 0 && age <= AD_SIGNUP_NEW_ACCOUNT_WINDOW_MS;
+}
+
+function readSent(userId: string): boolean {
+  try {
+    return window.localStorage.getItem(SENT_KEY_PREFIX + userId) === "1";
+  } catch {
+    return true; // 저장소를 못 쓰면 중복을 막을 수 없으므로 보내지 않는다
+  }
+}
+
+/** 기록을 다시 읽어 확인 — 쓰기만 실패하면 같은 사람에게 7일 동안 거듭 보내게 되므로(재감사 #3) 이번 실행 동안 막는다 */
+function markSent(userId: string): void {
+  try {
+    window.localStorage.setItem(SENT_KEY_PREFIX + userId, "1");
+    if (window.localStorage.getItem(SENT_KEY_PREFIX + userId) === "1") return;
+  } catch {
+    /* 아래에서 이번 실행 동안 막는다 */
+  }
+  sentThisRun.add(userId);
+}
+
+/** 기기 기록이 안 될 때의 이번 실행 한정 기록 */
+const sentThisRun = new Set<string>();
+
+let inFlight = false;
+
+/** 조건이 맞으면 1회 보낸다. 보냈으면 true. */
+export async function sendAdSignupEventIfDue(nowMs = Date.now()): Promise<boolean> {
+  if (inFlight) return false;
+  if (peekRegistrationPendingKnowledge(nowMs) !== "complete") return false;
+  if (!pluginAvailable()) return false;
+  const sb = getSupabaseClient();
+  if (!sb) return false;
+  inFlight = true;
+  try {
+    const { data } = await sb.auth.getSession();
+    const user = data.session?.user;
+    if (!user?.id) return false;
+    if (!isNewAccountForAdSignup(user.created_at, nowMs)) return false;
+    if (sentThisRun.has(user.id) || readSent(user.id)) return false;
+    const method = resolveAdSignupMethod(user.app_metadata);
+    const result = await DibayAdEvents.signupComplete({ method });
+    if (result && (result.meta === true || result.firebase === true || result.tiktok === true)) {
+      markSent(user.id);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  } finally {
+    inFlight = false;
+  }
+}
+
+let installed = false;
+
+/** 루트(`AppBootProvider`) 모듈 로드 때 1회 설치 — 가입 판정이 바뀔 때마다 조건을 본다 */
+export function installAdSignupEvent(): void {
+  if (installed || typeof window === "undefined") return;
+  installed = true;
+  subscribeRegistrationPending(() => {
+    void sendAdSignupEventIfDue().catch(() => undefined);
+  });
+}
+
+export function resetAdSignupEventForTests(): void {
+  installed = false;
+  inFlight = false;
+  sentThisRun.clear();
+}
