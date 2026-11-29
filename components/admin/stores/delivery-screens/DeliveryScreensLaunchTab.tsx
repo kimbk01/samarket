@@ -17,6 +17,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import {
+  DeliveryRecruitingCouponChip,
   DeliveryRecruitingHeroLayout,
   DELIVERY_RECRUITING_PRIMARY_CLASS,
 } from "@/components/delivery/launch/DeliveryRecruitingHeroLayout";
@@ -26,6 +27,7 @@ import {
   DELIVERY_LAUNCH_IMAGE_SPECS,
   DELIVERY_LAUNCH_LOCALES,
   isDeliveryFreePromoActive,
+  deliveryLaunchCouponTexts,
   resolveDeliveryLaunchTexts,
   withDesignDefaultTexts,
   type DeliveryLaunchContent,
@@ -160,7 +162,12 @@ function PreviewHero({ state, locale }: { state: DeliveryLaunchPublicState; loca
     <DeliveryRecruitingHeroLayout
       state={state}
       locale={locale}
-      primaryAction={<span className={DELIVERY_RECRUITING_PRIMARY_CLASS}>{texts.applyLabel}</span>}
+      primaryAction={
+        <span className={DELIVERY_RECRUITING_PRIMARY_CLASS}>
+          <span>{texts.applyLabel}</span>
+          {state.freePromoActive ? <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(locale).chip} /> : null}
+        </span>
+      }
     />
   );
 }

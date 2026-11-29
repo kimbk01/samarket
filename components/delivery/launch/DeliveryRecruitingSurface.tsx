@@ -7,11 +7,16 @@ import { SupportContextProvider } from "@/components/support/SupportContextProvi
 import { buildMemberSupportContext, buildOwnerSupportContext, type SupportContext } from "@/lib/support/support-context";
 import { formatStoreApprovalStatusI18n } from "@/lib/stores/store-approval-label-ko";
 import {
+  DeliveryRecruitingCouponChip,
   DeliveryRecruitingHeroLayout,
   DELIVERY_RECRUITING_PRIMARY_CLASS,
 } from "@/components/delivery/launch/DeliveryRecruitingHeroLayout";
 import { useDeliveryStoreOwnerEntry, type DeliveryStoreOwnerEntry } from "@/lib/delivery/launch/use-delivery-store-owner-entry";
-import { resolveDeliveryLaunchTexts, type DeliveryLaunchPublicState } from "@/lib/delivery/launch/delivery-launch-contract";
+import {
+  deliveryLaunchCouponTexts,
+  resolveDeliveryLaunchTexts,
+  type DeliveryLaunchPublicState,
+} from "@/lib/delivery/launch/delivery-launch-contract";
 
 /**
  * 배달 매장 모집 — 큰 배너 + 기존 고객센터 FAB (Owner 2026-11-10 · 설계 v3.2 §3-1·3-2·3-3).
@@ -61,6 +66,10 @@ export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicS
         data-delivery-recruiting-cta={owner.gate.kind}
       >
         <span>{label}</span>
+        {/* 무료 기간이면 매장 상태와 상관없이 표시 — 지금 매장은 모두 시험 매장 (Owner 2026-11-29 「모두 나와야 하는 부분」) */}
+        {state.freePromoActive ? (
+          <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(language).chip} />
+        ) : null}
         {badge ? (
           <span className="rounded-full bg-sam-primary-soft px-2 py-0.5 text-[12px] font-bold text-sam-primary">{badge}</span>
         ) : null}
