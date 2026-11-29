@@ -2,10 +2,13 @@
  * 관리자 종(action-queue counts) 짧은 캐시 — 창을 여러 개 켜도 주기 조회 집계는 같이 쓴다.
  * - 메모리 15초: 같은 서버 동시·연속 요청 합치기
  * - Next 공유 캐시 30초 버킷: 서로 다른 서버·창도 같은 권한 범위면 1몫
- * - `fresh` (실시간 신호·이 창의 처리 직후): 캐시를 비우고 새로 집계해 다시 채운다 — 새 건·처리 결과가 늦게 뜨지 않게.
+ * - `fresh` (실시간 신호·이 창의 처리 직후): 공유 캐시를 건너뛰고 바로 집계해 이 서버 메모리만 새 값으로 덮는다.
+ *   공유 캐시는 만료시키지 않는다 — `revalidateTag` 는 요청 끝에 적용돼 같은 요청에서 새로 쓴 값까지 지우고(Next 16
+ *   `executeRevalidates`), 실시간 신호는 창마다 따로 와서 각 창이 자기 새로 읽기를 하며, 주기 조회는 마지막 조회 75초 뒤라
+ *   30초 공유 칸이 이미 바뀐 뒤다(설계 docs/audit/admin-dashboard-refresh-entry-design-2026-11-29.md 결정 3).
  * - 실패(집계 못 한 칸이 있음)는 공유하지 않는다 — 그 요청에만 쓰고 다음 요청은 다시 집계한다.
  */
-import { revalidateTag, unstable_cache } from "next/cache";
+import { unstable_cache } from "next/cache";
 import type { AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
 import { adminDashboardScopeCacheKey } from "@/lib/admin/metrics/admin-dashboard-source-cache";
 
@@ -35,10 +38,6 @@ export function adminBellCountCacheKey(scope: AdminActionQueuePermissionScope, n
   return `${adminDashboardScopeCacheKey(scope)}|b${bucket(nowMs)}`;
 }
 
-export function adminBellCountCacheTag(key: string): string {
-  return `admin-bell:${key}`;
-}
-
 /** 테스트 전용 */
 export function clearAdminBellCountCache() {
   store.clear();
@@ -46,17 +45,14 @@ export function clearAdminBellCountCache() {
 
 /** 공유 저장소 — 운영은 Next 데이터 캐시, 시험은 가짜 */
 export type AdminBellSharedStore = {
-  read: (key: string, tag: string, load: () => Promise<unknown>) => Promise<unknown>;
-  expire: (tag: string) => void;
+  read: (key: string, load: () => Promise<unknown>) => Promise<unknown>;
 };
 
 const nextSharedStore: AdminBellSharedStore = {
-  read: (key, tag, load) =>
+  read: (key, load) =>
     unstable_cache(load, [SHARED_KEY_VERSION, key], {
       revalidate: ADMIN_BELL_SHARED_REVALIDATE_SEC,
-      tags: [tag],
     })(),
-  expire: (tag) => revalidateTag(tag, { expire: 0 }),
 };
 
 /** 값이 실패를 담고 있어 공유하지 않음 — 집계한 값은 그대로 이 요청에 쓴다 */
@@ -76,7 +72,7 @@ async function readShared<T>(
 ): Promise<{ value: T; shared: boolean }> {
   let computed: { value: T } | null = null;
   try {
-    const v = await shared.read(key, adminBellCountCacheTag(key), async () => {
+    const v = await shared.read(key, async () => {
       let r: T;
       try {
         r = await load();
@@ -115,19 +111,15 @@ export function readThroughAdminBellCountCache<T>(
   const shared = opts.sharedStore ?? nextSharedStore;
   const shareable = opts.shareable ?? (() => true);
 
+  let result: Promise<{ value: T; shared: boolean }>;
   if (opts.fresh) {
-    store.delete(key);
-    try {
-      shared.expire(adminBellCountCacheTag(key));
-    } catch {
-      /* 요청 밖 — 메모리만 비움 */
-    }
+    /** 바로 집계 → 이 서버 메모리만 덮는다 (공유 캐시는 읽지도 만료시키지도 않는다) */
+    result = load().then((v) => ({ value: v, shared: shareable(v) }));
   } else {
     const hit = store.get(key);
     if (hit && now - hit.at < ADMIN_BELL_COUNT_CACHE_TTL_MS) return hit.value as Promise<T>;
+    result = readShared(shared, key, load, shareable);
   }
-
-  const result = readShared(shared, key, load, shareable);
   const value = result.then((r) => r.value);
   store.set(key, { at: now, value });
   result.then(

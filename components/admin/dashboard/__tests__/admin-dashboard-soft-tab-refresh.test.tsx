@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "@/lib/i18n/admin-catalog";
 import { act } from "react";
+import type React from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AdminDashboardView } from "@/components/admin/dashboard/AdminDashboardPage";
@@ -11,13 +12,22 @@ const replace = vi.fn((href: string) => {
   search = q;
 });
 
+/** 이 시험은 조회 동작만 본다 — 링크는 단순 a 로 (응답 모양이 짧아 href 가 빈 링크가 생김) */
+vi.mock("next/link", () => ({
+  default: ({ href, children, ...rest }: { href?: unknown; children?: React.ReactNode } & Record<string, unknown>) => (
+    <a href={typeof href === "string" ? href : "#"} {...(rest as object)}>
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   usePathname: () => "/admin",
   useSearchParams: () => new URLSearchParams(search),
 }));
 
-const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+const defaultFetch = async (url: string, _init?: RequestInit) => {
   const u = new URL(String(url), "http://x");
   const tab = u.searchParams.get("tab") ?? "overview";
   return new Response(
@@ -38,7 +48,8 @@ const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
     }),
     { status: 200 }
   );
-});
+};
+const fetchMock = vi.fn(defaultFetch);
 
 let root: Root;
 let host: HTMLDivElement;
@@ -47,6 +58,7 @@ beforeEach(() => {
   search = "";
   replace.mockClear();
   fetchMock.mockClear();
+  fetchMock.mockImplementation(defaultFetch);
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.stubGlobal("fetch", fetchMock);
   host = document.createElement("div");
@@ -66,61 +78,74 @@ async function flush() {
 const partsOf = (u: string) => new URL(u, "http://x").searchParams.get("parts");
 
 describe("대시보드 soft tab · fresh 1비행", () => {
-  it("서버가 채운 탭은 첫 진입 조회 0회 · 다른 탭 첫 진입 = 전부 · 돌아오면 soft parts 만", async () => {
-    const seeded = {
-      tab: "overview" as const,
-      period: "today" as const,
-      tabData: {
-        overview: {
-          metrics: [{ id: "x", labelKo: "x", labelEn: "x", unit: "count" as const, period: "now" as const, value: 1, href: "/admin" }],
-          shortcuts: [],
-          trend: null,
-          pending: { items: [], total: 0, complete: true },
-          /** 본문 링크 없이 soft 경로만 검증 */
-          denied: true,
-        },
-      },
-      band: [],
-      generatedAt: "2026-10-20T09:27:00.000Z",
-    };
-    const view = () => <AdminDashboardView initial={seeded} />;
-    await act(async () => root.render(view()));
-    await flush();
-    // 첫 화면 이중 조회 금지 — 서버 시드가 있으면 바로 다시 읽지 않는다
-    expect(fetchMock).toHaveBeenCalledTimes(0);
-
-    search = "tab=finance";
+  it("첫 진입 = 전체 1번 · 다른 탭 첫 진입 = 전체 · 받은 탭으로 돌아오면 띠·지표·처리 대기만", async () => {
+    const view = () => <AdminDashboardView />;
     await act(async () => root.render(view()));
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(partsOf(String(fetchMock.mock.calls[0][0]))).toBe("band,metrics,trend,pending,recent,notices");
 
-    search = "";
+    search = "tab=finance";
     await act(async () => root.render(view()));
     await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(partsOf(String(fetchMock.mock.calls[1][0]))).toBe("band,metrics,pending");
-    expect(String(fetchMock.mock.calls[1][0])).not.toContain("fresh=1");
+    expect(partsOf(String(fetchMock.mock.calls[1][0]))).toBe("band,metrics,trend,pending,recent,notices");
+
+    search = "";
+    await act(async () => root.render(view()));
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(partsOf(String(fetchMock.mock.calls[2][0]))).toBe("band,metrics,pending");
+    expect(String(fetchMock.mock.calls[2][0])).not.toContain("fresh=1");
   });
 
-  it("시드 기간과 주소 기간이 다르면 시드를 쓰지 않고 바로 읽는다", async () => {
-    search = "period=7d";
-    await act(async () =>
-      root.render(
-        <AdminDashboardView
-          initial={{
-            tab: "overview",
-            period: "today",
-            tabData: { overview: { metrics: [], shortcuts: [], trend: null, pending: null, denied: true } },
-            band: [],
-            generatedAt: "2026-10-20T09:27:00.000Z",
-          }}
-        />
-      )
-    );
+  it("수동 새로고침 도중 받은 탭으로 옮겨도 새로고침은 취소되지 않고 결과가 들어온다", async () => {
+    // 두 탭을 먼저 받아 둔다
+    await act(async () => root.render(<AdminDashboardView />));
     await flush();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toContain("period=7d");
+    search = "tab=finance";
+    await act(async () => root.render(<AdminDashboardView />));
+    await flush();
+
+    const signals: AbortSignal[] = [];
+    let releaseFresh: (() => void) | null = null;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.signal) signals.push(init.signal);
+      if (String(url).includes("fresh=1")) {
+        await new Promise<void>((r) => {
+          releaseFresh = r;
+        });
+      }
+      const tab = new URL(String(url), "http://x").searchParams.get("tab") ?? "overview";
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          tab,
+          generatedAt: "2026-10-20T10:00:00.000Z",
+          todayPht: "2026-10-20",
+          period: { id: "today", fromDay: "2026-10-20", toDay: "2026-10-20" },
+          band: [],
+          metrics: [],
+        }),
+        { status: 200 }
+      );
+    });
+    fetchMock.mockClear();
+    const btn = host.querySelector<HTMLButtonElement>('[data-admin-dashboard-refresh="1"]');
+    await act(async () => btn!.click());
+    expect(String(fetchMock.mock.calls[0][0])).toContain("fresh=1");
+    // 새로고침 진행 중 받은 탭(overview)으로 이동 → 조용한 일부 조회
+    search = "";
+    await act(async () => root.render(<AdminDashboardView />));
+    await flush();
+    expect(partsOf(String(fetchMock.mock.calls[1][0]))).toBe("band,metrics,pending");
+    expect(signals[0]?.aborted).toBe(false);
+    await act(async () => {
+      releaseFresh?.();
+    });
+    await flush();
+    expect(signals[0]?.aborted).toBe(false);
+    expect(host.querySelector('[data-admin-dashboard-refreshing="0"]')).not.toBeNull();
   });
 
   it("화면을 나가면 진행 중인 조회를 취소한다", async () => {

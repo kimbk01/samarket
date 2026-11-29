@@ -19,7 +19,6 @@ import {
   isLeafMenuActive,
   menuPathMatchScore,
 } from "./admin-sidebar-active-path";
-import { shouldPrefetchAdminMenuPath } from "@/lib/admin/admin-menu-prefetch";
 
 /** 묶음 아래 모든 메뉴 키 (자기 자신 제외) — 접힌 묶음 배지 합계용. */
 function collectDescendantMenuKeys(items: readonly AdminMenuItem[], out: string[] = []): string[] {
@@ -244,7 +243,7 @@ export function AdminSidebarItem({
     <div className="py-0.5">
       <Link
         href={item.path}
-        prefetch={shouldPrefetchAdminMenuPath(item.path) ? null : false}
+        prefetch={false}
         className={`${linkClass} flex items-center justify-between gap-2`}
         data-admin-sidebar-leaf={leafIsActive ? "active" : "idle"}
         aria-current={leafIsActive ? "page" : undefined}

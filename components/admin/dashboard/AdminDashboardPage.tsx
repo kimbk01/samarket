@@ -12,7 +12,7 @@
  *   수동 새로고침·기간 변경·탭 첫 진입 = ALL_PARTS. 이미 받은 탭 = silent SOFT_TAB_PARTS만.
  *   자동 60초 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만. 창이 숨겨지면 자동 갱신을 멈춘다.
  *   입력(마우스·키보드·터치) 없이 10분이면 쉬고 「자동 갱신 쉼 — 화면을 누르면 다시 시작」을 보인다(2026-11-29 설계 C).
- *   좁은 폭(≤1024)만 당겨서 새로고침(동일 refreshAll). 수동 연타 = 1비행 + AbortController.
+ *   좁은 폭(≤1024)만 당겨서 새로고침(동일 refreshAll). 수동 연타 = 1비행. 화면을 나가면 진행 중 조회 취소(새 조회가 앞 조회를 취소하지 않음).
  * - 탭은 주소 `?tab=`, 기간은 `?period=` 에 남는다.
  */
 import Link from "next/link";
@@ -629,11 +629,8 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
   const inFlightLoads = useRef(0);
   /** 수동 fresh 1비행 — 연타해도 overview 를 겹치지 않는다. */
   const freshInFlight = useRef(false);
-  const abortRef = useRef<AbortController | null>(null);
-  /** 서버가 이 탭·기간을 이미 채워 보냈으면 첫 진입 조회를 건너뛴다 (첫 화면 이중 조회 방지). */
-  const seededRef = useRef(
-    Boolean(initial?.generatedAt && initial.tabData?.[tab] && (initial.period ?? period) === period)
-  );
+  /** 진행 중인 조회 — 화면을 나갈 때만 모두 취소한다 (새 조회가 앞 조회를 취소하지 않는다: 수동 새로고침이 사라지지 않게). */
+  const liveControllers = useRef(new Set<AbortController>());
 
   const load = useCallback(
     async (
@@ -646,9 +643,8 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       if (freshInFlight.current) return "skipped";
       freshInFlight.current = true;
     }
-    abortRef.current?.abort();
     const ac = new AbortController();
-    abortRef.current = ac;
+    liveControllers.current.add(ac);
     const seq = ++requestSeq.current;
     inFlightLoads.current += 1;
     // 자동 갱신은 「불러오는 중」 표시를 바꾸지 않는다 (깜빡임 방지) — 값만 조용히 바꾼다.
@@ -717,6 +713,7 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       return "error";
     } finally {
       inFlightLoads.current -= 1;
+      liveControllers.current.delete(ac);
       if (opts.fresh) freshInFlight.current = false;
     }
     },
@@ -735,7 +732,13 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
   }, [load, tab]);
 
   // 화면을 나가면 진행 중인 조회를 취소한다.
-  useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => {
+    const live = liveControllers.current;
+    return () => {
+      for (const c of live) c.abort();
+      live.clear();
+    };
+  }, []);
 
   /** 당겨서 새로고침은 대시보드 본문에서 시작한 손가락만 (열린 사이드 메뉴 위 당김 제외). */
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -757,7 +760,6 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
   // 탭·기간 진입: 기간이 바뀌면 전부. 이미 받은 탭이면 soft silent.
   useEffect(() => {
     if (periodRef.current !== period) {
-      seededRef.current = false;
       periodRef.current = period;
       setBand([]);
       setTabData({});
@@ -766,10 +768,6 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       setGeneratedAt(null);
       tabDataRef.current = {};
       void load(tab, period, ALL_PARTS);
-      return;
-    }
-    if (seededRef.current) {
-      seededRef.current = false;
       return;
     }
     const existing = tabDataRef.current[tab];

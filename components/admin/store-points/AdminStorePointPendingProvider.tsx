@@ -846,7 +846,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           credentials: "include",
           cache: "no-store",
           dedupeKey: flightKey,
-          cacheTtlMs: 5_000,
+          /** 새로 읽기는 클라이언트 5초 응답 캐시도 쓰지 않는다 — 처리 0.8초 뒤 「한 번 더」가 서버까지 가게 */
+          cacheTtlMs: fresh ? 0 : 5_000,
         });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -989,6 +990,9 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     seedPendingInquiryRowsSilent,
     seedPendingReportOpsRowsSilent,
   ]);
+
+  /** 화면(문의 답변 등)이 처리 직후 부르는 다시 읽기 = 새로 읽기 (서버·클라이언트 캐시 건너뜀) */
+  const refreshAfterAction = useCallback(() => refresh({ fresh: true }), [refresh]);
 
   useEffect(() => {
     void refresh();
@@ -1573,7 +1577,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       queueCategories,
       queueTotalComplete,
       queueLoadState,
-      refresh,
+      refresh: refreshAfterAction,
     }),
     [
       adminBellCount,
@@ -1602,7 +1606,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       deliveryAlertsCount,
       messengerActionableCount,
       queueUnavailable,
-      refresh,
+      refreshAfterAction,
     ]
   );
 

@@ -8,23 +8,21 @@ import {
 
 const scope = { isSuperAdmin: true as const, permissions: [] as never[] };
 
-/** 여러 서버가 같이 쓰는 공유 저장소 흉내 (태그 만료 포함) */
-function fakeShared(): AdminBellSharedStore & { data: Map<string, unknown> } {
+/** 여러 서버가 같이 쓰는 공유 저장소 흉내 */
+function fakeShared(): AdminBellSharedStore & { data: Map<string, unknown>; reads: number } {
   const data = new Map<string, unknown>();
-  const tagOf = new Map<string, string>();
-  return {
+  const st = {
     data,
-    async read(key, tag, load) {
+    reads: 0,
+    async read(key: string, load: () => Promise<unknown>) {
+      st.reads += 1;
       if (data.has(key)) return data.get(key);
       const v = await load();
       data.set(key, v);
-      tagOf.set(key, tag);
       return v;
     },
-    expire(tag) {
-      for (const [k, t] of tagOf) if (t === tag) data.delete(k);
-    },
   };
+  return st;
 }
 
 type Counts = { total: number; ok: boolean };
@@ -59,7 +57,7 @@ describe("admin-bell-count-cache", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
-  it("fresh(실시간 신호) = 캐시된 옛 숫자 대신 새 집계 · 다음 주기 조회도 새 숫자", async () => {
+  it("fresh(실시간 신호) = 옛 숫자 대신 새 집계 · 이 서버 다음 주기 조회도 새 숫자 · 공유 캐시는 건드리지 않음", async () => {
     clearAdminBellCountCache();
     const sharedStore = fakeShared();
     let total = 1;
@@ -67,12 +65,27 @@ describe("admin-bell-count-cache", () => {
     expect((await readThroughAdminBellCountCache(scope, load, { nowMs: 1_000, sharedStore, shareable })).total).toBe(1);
     total = 2; // 새 충전 요청이 들어옴
     expect((await readThroughAdminBellCountCache(scope, load, { nowMs: 2_000, sharedStore, shareable })).total).toBe(1);
+    const readsBefore = sharedStore.reads;
     expect(
       (await readThroughAdminBellCountCache(scope, load, { nowMs: 3_000, sharedStore, shareable, fresh: true })).total
     ).toBe(2);
-    // 다른 서버(메모리 비어 있음)도 공유 저장소에서 새 숫자를 받는다
-    clearAdminBellCountCache();
+    // 공유 캐시를 읽지도 지우지도 않는다 (요청 끝 만료로 새 값까지 지워지는 문제 자체가 없음)
+    expect(sharedStore.reads).toBe(readsBefore);
+    expect(sharedStore.data.size).toBe(1);
+    // 같은 서버의 다음 조회는 메모리의 새 숫자
     expect((await readThroughAdminBellCountCache(scope, load, { nowMs: 4_000, sharedStore, shareable })).total).toBe(2);
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  it("fresh 결과에 실패 칸이 있으면 메모리에도 남기지 않는다", async () => {
+    clearAdminBellCountCache();
+    const sharedStore = fakeShared();
+    let ok = false;
+    const load = vi.fn(async () => ({ total: 0, ok }));
+    await readThroughAdminBellCountCache(scope, load, { nowMs: 1_000, sharedStore, shareable, fresh: true });
+    await new Promise((r) => setTimeout(r, 0));
+    ok = true;
+    expect((await readThroughAdminBellCountCache(scope, load, { nowMs: 1_500, sharedStore, shareable })).ok).toBe(true);
     expect(load).toHaveBeenCalledTimes(2);
   });
 
