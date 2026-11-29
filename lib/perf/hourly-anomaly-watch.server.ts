@@ -3,15 +3,18 @@
  * 설계: docs/audit/supabase-request-surge-2026-11-18/structural-analysis-and-design-2026-11-26.md §5 D4
  *
  * 1) 실시간 재시도 폭주 — 앱 감시 집계 `cm_monitoring_rollup_hourly`(category `realtime.subscription`)를 읽는다. 토큰 불필요.
+ * 3) 관리자 화면 반복(대시보드·관리자 종) — 같은 집계의 서버 호출 계수기(category `server.supabase_route`). 토큰 불필요.
  * 2) 한 방 몰림 — Vercel 관측 `request_path` 별 요청 수. `VERCEL_OBSERVABILITY_TOKEN` 이 없으면 건너뛰고 결과에 `hotResourceCheck: "no_token"`.
- * 이상이 있을 때만 관리자 알림(대상별 하루 1건). Supabase 호출: 읽기 1번 + 이상 시 알림 쓰기.
+ * 이상이 있을 때만 관리자 알림(대상별 하루 1건). Supabase 호출: 읽기 2번 + 이상 시 알림 쓰기.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminNotification } from "@/lib/admin/notifications/admin-notification-service";
 import { translateBy } from "@/lib/i18n/translate-by";
 import {
+  ADMIN_ROUTE_METRICS,
   HOT_RESOURCE_ROUTES,
   anomalyDedupeKey,
+  evaluateAdminRouteSurges,
   evaluateHotResources,
   evaluateRealtimeRetryStorms,
   previousHourWindow,
@@ -26,6 +29,7 @@ import {
 } from "@/lib/perf/request-budget-vercel-usage.server";
 
 export const REALTIME_SUBSCRIPTION_CATEGORY = "realtime.subscription";
+export const SUPABASE_ROUTE_CATEGORY = "server.supabase_route";
 
 export type HotResourceCheck = "ok" | "no_token" | "failed";
 
@@ -46,6 +50,21 @@ async function readRealtimeSubscriptionRows(sb: SupabaseClient, startIso: string
     .limit(2000);
   if (error) throw new Error(error.message);
   return (data ?? []) as RealtimeSubscriptionRow[];
+}
+
+async function readAdminRouteRows(
+  sb: SupabaseClient,
+  startIso: string,
+): Promise<Array<{ metric: string; event_count: number; value_count: number }>> {
+  const { data, error } = await sb
+    .from("cm_monitoring_rollup_hourly")
+    .select("metric, event_count, value_count")
+    .eq("category", SUPABASE_ROUTE_CATEGORY)
+    .eq("bucket_hour", startIso)
+    .in("metric", ADMIN_ROUTE_METRICS)
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []) as Array<{ metric: string; event_count: number; value_count: number }>;
 }
 
 function rowPath(row: Record<string, unknown>): string | null {
@@ -108,11 +127,16 @@ export async function runHourlyAnomalyWatch(
 ): Promise<HourlyAnomalyWatchResult> {
   const window = previousHourWindow(nowMs);
   const startIso = new Date(window.start).toISOString();
-  const [rtRows, hot] = await Promise.all([
+  const [rtRows, adminRows, hot] = await Promise.all([
     readRealtimeSubscriptionRows(sb, startIso),
+    readAdminRouteRows(sb, startIso),
     (deps.loadHot ?? loadHotResourceRows)(window),
   ]);
-  const anomalies: HourlyAnomaly[] = [...evaluateRealtimeRetryStorms(rtRows), ...evaluateHotResources(hot.rows)];
+  const anomalies: HourlyAnomaly[] = [
+    ...evaluateRealtimeRetryStorms(rtRows),
+    ...evaluateHotResources(hot.rows),
+    ...evaluateAdminRouteSurges(adminRows),
+  ];
   const result: HourlyAnomalyWatchResult = {
     windowStart: startIso,
     windowEnd: new Date(window.end).toISOString(),
@@ -135,17 +159,30 @@ export async function runHourlyAnomalyWatch(
             subscribed: a.subscribed,
             window: result.windowStart,
           })
-        : translateBy("ko", "admin_hourly_anomaly_hot_body", {
-            path: a.path,
-            requests: a.requests,
-            window: result.windowStart,
-          });
+        : a.kind === "admin_route_surge"
+          ? translateBy("ko", "admin_hourly_anomaly_admin_route_body", {
+              route: a.metric,
+              requests: a.requests,
+              calls: a.calls,
+              window: result.windowStart,
+            })
+          : translateBy("ko", "admin_hourly_anomaly_hot_body", {
+              path: a.path,
+              requests: a.requests,
+              window: result.windowStart,
+            });
+    const titleKey =
+      a.kind === "realtime_retry_storm"
+        ? "admin_hourly_anomaly_rt_title"
+        : a.kind === "admin_route_surge"
+          ? "admin_hourly_anomaly_admin_route_title"
+          : "admin_hourly_anomaly_hot_title";
     const r = await notify(sb, {
       broadcastPermission: null,
       requiredPermission: null,
       kind: "request_budget_alert",
       severity: "warning",
-      title: translateBy("ko", a.kind === "realtime_retry_storm" ? "admin_hourly_anomaly_rt_title" : "admin_hourly_anomaly_hot_title"),
+      title: translateBy("ko", titleKey),
       body,
       dedupeKey: anomalyDedupeKey(a, nowMs),
       push: true,

@@ -164,6 +164,8 @@ export const adminDeployMessages = {
     admin_hourly_anomaly_rt_body: "{window}부터 1시간 {platform} 기기 재시도 {retries}회 · 연결 성공 {subscribed}회. 서버 호출이 늘어날 수 있습니다.",
     admin_hourly_anomaly_hot_title: "한 대화방에 요청 몰림",
     admin_hourly_anomaly_hot_body: "{window}부터 1시간 {path} 요청 {requests}회.",
+    admin_hourly_anomaly_admin_route_title: "관리자 화면 반복 조회 많음",
+    admin_hourly_anomaly_admin_route_body: "{window}부터 1시간 {route} 요청 {requests}회 · 서버 호출 {calls}회. 켜 둔 관리자 창이 많은지 확인하세요.",
   },
   en: {
     admin_deploy_title: "Deploy · Production",
@@ -323,5 +325,7 @@ export const adminDeployMessages = {
     admin_hourly_anomaly_rt_body: "1 hour from {window}: {platform} retries {retries}, connected {subscribed}. Server calls may rise.",
     admin_hourly_anomaly_hot_title: "Requests piling on one chat",
     admin_hourly_anomaly_hot_body: "1 hour from {window}: {path} requested {requests} times.",
+    admin_hourly_anomaly_admin_route_title: "Admin page reloading a lot",
+    admin_hourly_anomaly_admin_route_body: "1 hour from {window}: {route} requested {requests} times, {calls} server calls. Check for open admin windows.",
   },
 } as const;
