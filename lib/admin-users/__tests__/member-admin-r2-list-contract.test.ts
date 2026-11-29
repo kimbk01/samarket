@@ -238,5 +238,10 @@ describe("R2 member list — API / UI wiring", () => {
     expect(list).toContain('data-member-list-state="error"');
     expect(list).toContain('data-member-list-state="loading"');
     expect(list).toContain('data-member-list-state={appliedSearch ? "search_empty" : "empty"}');
+    expect(list).toContain('data-member-list-refresh="1"');
+    expect(list).toContain("data-member-list-refreshing");
+    expect(list).toContain('adminCta("refresh", ko)');
+    expect(list).toContain("handleListRefresh");
+    expect(list).toContain('DibaySpinner size="sm"');
   });
 });
