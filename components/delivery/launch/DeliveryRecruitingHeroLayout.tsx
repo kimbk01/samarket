@@ -43,9 +43,12 @@ const FIT_IMAGE_MIN_PX = 120;
 const FIT_RIBBON_RESERVE_PX = 48;
 /** 안내 판이 사진에 겹치는 높이(-mt-6) − 판 아래 여백(mb-2) */
 const FIT_PANEL_OVERLAP_PX = 24 - 8;
+/** 안내 띠와 고객센터 FAB 사이 여백 */
+const FIT_FAB_GAP_PX = 6;
 
 /**
  * 첫 화면 한 페이지 맞춤 — 배너 위치(처음 잰 값)부터 하단 탭 위까지 남은 높이에서 안내 판·안내 띠를 빼고 사진 높이를 정한다.
+ * 고객센터 FAB 가 떠 있으면 FAB 위까지만 쓴다 — 안내 띠가 FAB 에 가리지 않게 (Owner 2026-11-29 「FAB 와 겹침 개선」).
  * 사진은 원래 4:3 높이를 넘지 않는다. 스크롤해도 처음 위치 기준이라 크기가 바뀌지 않는다.
  */
 function useFitViewportImageHeight(
@@ -67,18 +70,29 @@ function useFitViewportImageHeight(
       if (topRef.current == null) topRef.current = Math.max(0, root.getBoundingClientRect().top);
       const nav = document.querySelector("[data-app-bottom-nav]");
       const navTop = nav ? nav.getBoundingClientRect().top : 0;
-      const bottom = navTop > 0 ? navTop : window.innerHeight;
+      const fab = document.querySelector("[data-support-fab]");
+      const fabTop = fab ? fab.getBoundingClientRect().top - FIT_FAB_GAP_PX : 0;
+      const limits = [navTop, fabTop].filter((v) => v > 0);
+      const bottom = limits.length ? Math.min(...limits) : window.innerHeight;
       const available = bottom - topRef.current - FIT_RIBBON_RESERVE_PX;
       const natural = root.offsetWidth * 0.75;
       const fit = available - panel.offsetHeight + FIT_PANEL_OVERLAP_PX;
       setHeight(Math.round(Math.min(natural, Math.max(FIT_IMAGE_MIN_PX, fit))));
     };
     apply();
+    // 고객센터 FAB 는 배너보다 늦게 붙을 수 있다 — 붙는 순간 다시 잰다
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => {
+      if (document.querySelector("[data-support-fab]")) apply();
+    });
+    mo?.observe(document.body, { childList: true, subtree: true });
+    const stopMo = window.setTimeout(() => mo?.disconnect(), 5000);
     window.addEventListener("resize", apply);
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(apply);
     ro?.observe(panel);
     return () => {
       window.removeEventListener("resize", apply);
+      window.clearTimeout(stopMo);
+      mo?.disconnect();
       ro?.disconnect();
     };
   }, [enabled, rootRef, panelRef]);
