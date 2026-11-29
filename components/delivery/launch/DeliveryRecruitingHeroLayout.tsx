@@ -68,7 +68,7 @@ function BannerImage({ src, wide }: { src: string; wide: boolean }) {
 
 /** 배너 주 버튼 모양 — 고객 화면(Link)·어드민 미리보기(표시만)가 같은 모양을 쓴다 */
 export const DELIVERY_RECRUITING_PRIMARY_CLASS =
-  "flex w-full items-center justify-center gap-1.5 rounded-ui-rect bg-white px-3 py-3 text-center text-[15px] font-extrabold text-sam-primary active:opacity-80";
+  "flex w-full items-center justify-center gap-1.5 rounded-ui-rect bg-white px-3 py-3 text-center text-[16px] font-extrabold text-sam-primary active:opacity-80";
 
 /** 주 버튼 옆 「쿠폰 받기」 칩 — 무료 기간이면 매장 상태와 상관없이 (고객 화면·어드민 미리보기 공용) */
 export function DeliveryRecruitingCouponChip({ label }: { label: string }) {
@@ -86,29 +86,32 @@ export function DeliveryRecruitingCouponChip({ label }: { label: string }) {
 function CouponBlock({ c, wide }: { c: DeliveryLaunchCouponTexts; wide: boolean }) {
   const give = splitDeliveryLaunchCouponGive(c);
   return (
-    <div className="flex flex-col items-center gap-2.5" data-delivery-recruiting-coupon>
-      <p className={`font-extrabold leading-snug ${wide ? "text-[19px]" : "text-[21px]"}`}>{c.lead}</p>
+    <div
+      className="flex flex-col items-center gap-2.5"
+      data-delivery-recruiting-coupon
+      data-delivery-launch-wide={wide ? "" : undefined}
+    >
+      <p className="delivery-launch-coupon-lead font-extrabold leading-snug">{c.lead}</p>
       <div
-        className="relative flex w-full max-w-[300px] items-stretch rounded-[8px] text-sam-primary shadow-lg"
-        style={{ background: "linear-gradient(135deg,#f6dfa8 0%,var(--dibay-gold) 45%,#d9ad5c 100%)" }}
+        className="delivery-launch-coupon-ticket relative flex w-full max-w-[300px] items-stretch text-sam-primary shadow-lg"
       >
         {/* 쿠폰 양옆 반원 홈 — 판 색으로 뚫린 것처럼 */}
         <span aria-hidden className="absolute -left-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-sam-primary" />
         <span aria-hidden className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-sam-primary" />
         <div className="min-w-0 flex-1 py-3 pl-[18px] pr-2 text-left">
-          <span className="block text-[11px] font-extrabold tracking-[0.08em] opacity-75">{c.tag}</span>
+          <span className="block text-[12px] font-extrabold tracking-[0.08em] opacity-75">{c.tag}</span>
           <span
-            className={`block whitespace-pre-line break-keep font-black leading-[1.15] tracking-[-0.02em] ${wide ? "text-[21px]" : "text-[25px]"}`}
+            className="delivery-launch-coupon-name block whitespace-pre-line break-keep font-black leading-[1.15] tracking-[-0.02em]"
           >
             {c.name}
           </span>
         </div>
         <div className="flex w-[84px] shrink-0 flex-col items-center justify-center border-l-2 border-dashed border-sam-primary/45 py-1.5 pl-1.5 pr-2.5">
-          <span className="text-[30px] font-black leading-none">{c.rate}</span>
-          <span className="mt-1 text-[11px] font-extrabold">{c.rateLabel}</span>
+          <span className="delivery-launch-coupon-rate font-black leading-none">{c.rate}</span>
+          <span className="mt-1 text-[12px] font-extrabold">{c.rateLabel}</span>
         </div>
       </div>
-      <p className={`font-extrabold ${wide ? "text-[17px]" : "text-[19px]"}`}>
+      <p className="delivery-launch-coupon-give font-extrabold">
         {give.before}
         {give.em ? <span className="text-[var(--dibay-gold)]">{give.em}</span> : null}
         {give.after}
@@ -174,7 +177,7 @@ export function DeliveryRecruitingHeroLayout({
       ) : (
         <h2 className="text-[20px] font-extrabold leading-snug [text-wrap:balance]">{title}</h2>
       )}
-      {texts.body ? <p className="text-[13px] leading-relaxed opacity-90">{texts.body}</p> : null}
+      {texts.body ? <p className="break-keep text-[13px] leading-relaxed opacity-90">{texts.body}</p> : null}
       {texts.schedule ? (
         <p className="rounded-ui-rect bg-white/10 px-2.5 py-1.5 text-[12px] font-medium">{texts.schedule}</p>
       ) : null}

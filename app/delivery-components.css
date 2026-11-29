@@ -3,6 +3,24 @@
  */
 
 @layer components {
+  /** 배달 매장 모집 배너 — 오픈 기념 수수료 무료 쿠폰 (Owner 「시안대로 구현」 2026-11-29 · docs/audit/dipick-launch-fee-free-coupon-mockup-2026-11-29.html) */
+  .delivery-launch-coupon-lead { font-size: 21px; }
+  .delivery-launch-coupon-give { font-size: 19px; }
+  .delivery-launch-coupon-name { font-size: 25px; }
+  .delivery-launch-coupon-rate { font-size: 30px; }
+  [data-delivery-launch-wide] .delivery-launch-coupon-lead { font-size: 19px; }
+  [data-delivery-launch-wide] .delivery-launch-coupon-give { font-size: 17px; }
+  [data-delivery-launch-wide] .delivery-launch-coupon-name { font-size: 21px; }
+  .delivery-launch-coupon-ticket {
+    border-radius: 8px;
+    background: linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--dibay-gold) 55%, white) 0%,
+      var(--dibay-gold) 45%,
+      color-mix(in srgb, var(--dibay-gold) 82%, var(--dibay-brown)) 100%
+    );
+  }
+
   .delivery-page {
     background: var(--delivery-bg-main);
     color: var(--delivery-text-main);
