@@ -14,24 +14,22 @@ describe("구조 확인 — 종 새로 읽기 연결", () => {
   const route = read("app/api/admin/admin-bell/route.ts");
   const cache = read("lib/admin/admin-bell-count-cache.ts");
 
-  it("실시간 신호·알림 변경 = 간격 제한(창마다 5초 최대 1번 + 끝 1번) 을 거친 fresh", () => {
-    expect(provider).toContain("run: () => refreshRef.current({ fresh: true, realtime: true }),");
-    expect(provider).toContain('opts?.realtime ? ":rt" : ""');
-    expect(provider).toContain("throttle?.resume();");
+  it("새로 읽기는 조정기만 내보낸다 — 실시간·알림 변경 = trigger, 처리 직후·화면 refresh = action", () => {
+    expect(provider).toContain("run: () => refreshRef.current({ fresh: true }),");
     expect(provider).toContain("const onUpdated = () => realtimeThrottleRef.current?.trigger();");
     expect(provider).toContain("realtimeThrottleRef.current?.trigger();\n      }, 300);");
-    expect(provider).toContain("return () => throttle?.dispose();");
-  });
-
-  it("이 창의 처리 직후(바로 + 0.8초 뒤)·화면 refresh = fresh 바로 + 간격 제한에 알림", () => {
-    expect(provider.match(/void refreshAfterLocalAction\(\);/g)?.length ?? 0).toBe(2);
-    expect(provider).toContain("realtimeThrottleRef.current?.noteExternalRead();\n    return refresh({ fresh: true });");
-    expect(provider).toContain("}, [refresh, refreshAfterLocalAction]);");
-  });
-
-  it("화면에 넘기는 refresh(문의 답변 직후 등) = fresh", () => {
-    expect(provider).toContain("const refreshAfterAction = refreshAfterLocalAction;");
+    expect(provider).toContain("() => realtimeThrottleRef.current?.action() ?? Promise.resolve(),");
     expect(provider).toContain("refresh: refreshAfterAction,");
+    expect(provider).toContain("const onQueueChanged = () => {\n      void refreshAfterAction();\n    };");
+    expect(provider).toContain("throttle?.resume();");
+    expect(provider).toContain("return () => throttle?.dispose();");
+    // 조정기 밖에서 새로 읽기를 직접 부르지 않는다
+    expect(provider.match(/refresh\(\{ fresh: true \}\)/g) ?? []).toHaveLength(0);
+  });
+
+  it("늦게 도착한 옛 응답은 버린다 (요청 순번 연결 · 동작은 admin-bell-latest-response.test.ts)", () => {
+    expect(provider).toContain("const seq = bellLatestGateRef.current!.begin();");
+    expect(provider).toContain("if (!bellLatestGateRef.current!.accept(seq)) return;");
   });
 
   it("fresh 요청은 클라이언트 5초 응답 캐시를 쓰지 않는다", () => {
