@@ -215,6 +215,7 @@ vi.mock("@/lib/admin/notification-campaigns/campaign-list-service", async (orig)
     page_size: q.pageSize,
     archive_supported: true,
   })),
+  countAdminNotificationCampaigns: vi.fn(async () => ({ ok: true, total: 2 })),
 }));
 
 import { createAdminDashboardSources } from "@/lib/admin/metrics/load-admin-dashboard-sources";
@@ -626,10 +627,13 @@ describe("광고 6 — 광고 운영 화면 API 모델 + 화면 요약 함수", 
 });
 
 describe("고객지원·알림 3 — 알림 발송 화면 API 와 같은 질의", () => {
-  it("발송 실패·일부 실패·진행 중: listAdminNotificationCampaigns(parseCampaignListQuery(링크)) total", async () => {
+  it("발송 실패·일부 실패·진행 중: 화면 목록과 같은 질의(parseCampaignListQuery(링크))의 건수만 센다", async () => {
     const { range, sources } = setup();
     const map = await phase(() => sources.metrics("notifications"));
-    const dash = argsOf(campaigns.listAdminNotificationCampaigns);
+    /** 2026-11-29 설계 A — 대시보드는 목록 함수를 부르지 않고 같은 질의의 건수 함수만 부른다 */
+    expect(campaigns.listAdminNotificationCampaigns).not.toHaveBeenCalled();
+    const dash = argsOf(campaigns.countAdminNotificationCampaigns);
+    expect(dash).toHaveLength(3);
     const ids = ["notifications.campaigns_failed", "notifications.campaigns_partially_failed", "notifications.campaigns_in_progress"];
     for (const id of ids) {
       const sp = hrefParams(id, range);

@@ -50,7 +50,7 @@ import {
   type AdminDashboardTrendId,
   type AdminMetricSourceKey,
 } from "@/lib/admin/metrics/registry";
-import { listAdminNotificationCampaigns } from "@/lib/admin/notification-campaigns/campaign-list-service";
+import { countAdminNotificationCampaigns } from "@/lib/admin/notification-campaigns/campaign-list-service";
 import { parseCampaignListQuery } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { parseTradePostTab } from "@/lib/admin/trade-admin/trade-post-tabs";
 import {
@@ -460,7 +460,8 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       ]);
     },
     async notifications() {
-      // 알림 발송 화면과 같은 질의(parseCampaignListQuery) — total 만 쓰므로 1행만 읽는다.
+      // 알림 발송 화면과 같은 질의(parseCampaignListQuery)·같은 거르기의 건수만 센다 — 지표 1개 = HEAD 1번
+      // (2026-11-29 설계 A: 목록 함수는 분류·탭 숫자·회차까지 읽어 지표 1개에 10번 넘게 불렀다).
       const svc = notesSb ?? sb;
       const ids = [
         "notifications.campaigns_failed",
@@ -470,8 +471,7 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       const values = await Promise.all(
         ids.map(async (id) => {
           const sp = hrefParams(id);
-          sp.set("page_size", "1");
-          const r = await listAdminNotificationCampaigns(svc, parseCampaignListQuery(sp));
+          const r = await countAdminNotificationCampaigns(svc, parseCampaignListQuery(sp));
           return r.ok ? r.total : null;
         })
       );

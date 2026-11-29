@@ -113,6 +113,13 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/store-owner-hub-badge": 1.0,
   /** 2026-11-26 D (Owner 승인): #562 받은 알림 요약을 종에 합친 뒤 구조 값 — 인증 1 · 처리 대기 1 · 받은 알림 1 · 발송 상태 1. 실측 4.05(Vercel 304/75, 11-25 09~12 UTC) → 4.0 */
   "/api/admin/admin-bell": 4.0,
+  /**
+   * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
+   * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·
+   * 서버 공유 1분 캐시(B — 같은 분 두 번째 창부터 인증만) · 입력 없이 10분이면 쉼(C, 요청 수 자체를 줄임).
+   * 요청당 평균은 공유 캐시 적중률에 달려 미리 정할 수 없다 → 실측값 60.0 으로 등록하고 7일 측정 뒤 내리기만.
+   */
+  "/api/admin/dashboard/overview": 60.0,
   "/api/community-messenger/home-sync": 5.0,
   "/api/cron/notification-campaigns-dispatch-scheduled": 2.0,
   "/api/cron/store-orders-sla-scan": 2.0,
