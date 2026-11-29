@@ -1378,6 +1378,7 @@ public class MainActivity extends BridgeActivity {
     registerPlugin(NotificationSoundBridgePlugin.class);
     registerPlugin(DibayAppIconDeliveryPlugin.class);
     registerPlugin(DibayAppLanguagePlugin.class);
+    registerPlugin(DibayAdEventsPlugin.class);
     registerPlugin(DibayDeviceClassPlugin.class);
     registerPlugin(DibayAppOrientationPlugin.class);
     registerPlugin(DibayPlayInAppUpdatePlugin.class);
