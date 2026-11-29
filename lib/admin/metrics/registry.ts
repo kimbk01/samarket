@@ -80,7 +80,7 @@ export type AdminMetricDomain =
  * points = 포인트 충전 상태별 건수(`countPointChargesByStatus`) ·
  * commission = 수수료 원장(「미납 관리」·기간 요약) · finance_today = 재무 오늘 요약 ·
  * ads = 광고 워크스페이스 요약(`computeAdsWorkspaceSummaryCounts`) ·
- * notifications = 알림 발송 캠페인 목록 건수(`listAdminNotificationCampaigns`, 알림 발송 화면과 같은 질의) ·
+ * notifications = 알림 발송 캠페인 목록 건수(`countAdminNotificationCampaigns` — 알림 발송 화면 `listAdminNotificationCampaigns` 와 같은 질의·거르기의 건수만) ·
  * chat = 채팅 지표 로더(`loadChatMetrics`, 채팅 대시보드 /admin/messenger 와 같은 함수·같은 지표 id).
  */
 export type AdminMetricSourceKey =
@@ -664,7 +664,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     domain: "support",
     source: "notifications",
     sourceDetail:
-      "listAdminNotificationCampaigns(parseCampaignListQuery(tab=completed&status=failed)).total = notification sends \"Completed · failed\" (excluding QA/archived)",
+      "countAdminNotificationCampaigns(parseCampaignListQuery(tab=completed&status=failed)).total (same filters as the list screen, count only) = notification sends \"Completed · failed\" (excluding QA/archived)",
     periodBasis: "pht",
     period: "now",
     unit: "count",
@@ -677,7 +677,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     domain: "support",
     source: "notifications",
     sourceDetail:
-      "listAdminNotificationCampaigns(parseCampaignListQuery(tab=completed&status=partially_failed)).total = notification sends \"Completed · partially failed\"",
+      "countAdminNotificationCampaigns(parseCampaignListQuery(tab=completed&status=partially_failed)).total (same filters as the list screen, count only) = notification sends \"Completed · partially failed\"",
     periodBasis: "pht",
     period: "now",
     unit: "count",
@@ -690,7 +690,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     domain: "support",
     source: "notifications",
     sourceDetail:
-      "listAdminNotificationCampaigns(parseCampaignListQuery(tab=in_progress)).total = notification sends \"In progress\" (scheduled/sending/recurring/paused)",
+      "countAdminNotificationCampaigns(parseCampaignListQuery(tab=in_progress)).total (same filters as the list screen, count only) = notification sends \"In progress\" (scheduled/sending/recurring/paused)",
     periodBasis: "pht",
     period: "now",
     unit: "count",

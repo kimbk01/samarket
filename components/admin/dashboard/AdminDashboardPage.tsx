@@ -11,6 +11,7 @@
  * - 상태 줄: 갱신 시각(모든 부분 성공 시에만 바뀜) · 자동 60초 · 새로고침 · 기간(오늘·어제·7일·30일, PHT).
  *   수동 새로고침·탭/기간 진입 = ALL_PARTS(띠·지표·추세·처리 대기·최근 활동·공지).
  *   자동 60초 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만. 창이 숨겨지면 자동 갱신을 멈춘다.
+ *   입력(마우스·키보드·터치) 없이 10분이면 쉬고 「자동 갱신 쉼 — 화면을 누르면 다시 시작」을 보인다(2026-11-29 설계 C).
  * - 탭은 주소 `?tab=`, 기간은 `?period=` 에 남는다.
  */
 import Link from "next/link";
@@ -54,6 +55,8 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
 
 export const ADMIN_DASHBOARD_REFRESH_MS = 60_000;
+/** 입력(마우스·키보드·터치) 없이 이 시간이 지나면 자동 갱신을 쉰다 — 켜 두고 안 보는 창 (2026-11-29 설계 C) */
+export const ADMIN_DASHBOARD_IDLE_PAUSE_MS = 10 * 60_000;
 const TABS_ID = "admin-dashboard";
 const SIDE_TABS_ID = "admin-dashboard-side";
 const ALL_PARTS = "band,metrics,trend,pending,recent,notices";
@@ -720,7 +723,11 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
     if (inFlightLoads.current > 0) return;
     await load(tab, periodRef.current, AUTO_REFRESH_PARTS, { silent: true });
   }, [load, tab]);
-  useAdminAutoRefresh(autoRefresh, { intervalMs: ADMIN_DASHBOARD_REFRESH_MS });
+  // 입력 없이 10분이면 쉼(상태 줄 「쉼」) — 입력·창 다시 보임이 오면 바로 1번 + 60초 주기 재개
+  const { idle: autoRefreshIdle } = useAdminAutoRefresh(autoRefresh, {
+    intervalMs: ADMIN_DASHBOARD_REFRESH_MS,
+    idlePauseMs: ADMIN_DASHBOARD_IDLE_PAUSE_MS,
+  });
 
   const replaceParam = useCallback(
     (key: string, value: string | null) => {
@@ -852,7 +859,9 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
         <span className="tabular-nums" data-admin-dashboard-updated="1">
           {t("admin_dash_v4_updated", { time: updated })}
         </span>
-        <span>· {t("admin_dash_v4_auto_refresh")}</span>
+        <span data-admin-dashboard-auto-refresh={autoRefreshIdle ? "idle" : "on"}>
+          · {t(autoRefreshIdle ? "admin_dash_v4_auto_refresh_idle" : "admin_dash_v4_auto_refresh")}
+        </span>
         <AdminActionButton
           variant="secondary"
           size="sm"

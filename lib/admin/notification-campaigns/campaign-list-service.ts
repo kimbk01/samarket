@@ -190,6 +190,39 @@ export async function loadMemberStatsByOccurrence(
   return out;
 }
 
+/**
+ * 목록 건수만 (2026-11-29 · 대시보드 자동 갱신 호출 비용 설계 A) — `listAdminNotificationCampaigns(q).total` 과 같은 값.
+ * 같은 거르기(`applyListFilters`)로 건수 요청 1번만 보낸다(목록 행·분류/탭 숫자·회차·받은 사람은 읽지 않는다).
+ * 결과 거르기(`res`)는 회원 단위 계산이라 건수만으로 셀 수 없다 → 받지 않는다.
+ * 보관 열이 없는 예전 DB 는 보관 조건 없이 다시 세고(보관 탭은 0), 표가 없으면 0 — 목록과 같은 처리.
+ */
+export async function countAdminNotificationCampaigns(
+  svc: SupabaseClient,
+  q: CampaignListQuery
+): Promise<{ ok: true; total: number } | { ok: false; error: string }> {
+  if (q.res) return { ok: false, error: "count_only_rejects_result_filter" };
+  /**
+   * HEAD 가 아니라 GET + 0번째 1행(`range(0,0)`) — HEAD 응답은 본문이 없어 오류 코드·메시지를 못 읽는다(postgrest-js:
+   * 빈 본문 → `{message:""}`). 그러면 보관 열 없음(42703) 대체 처리가 안 돼 목록과 숫자가 달라진다(독립 재감사 2026-11-29).
+   * 요청 수는 같은 1번이고 읽는 행은 최대 1개(id 열만)다.
+   */
+  const run = async (withArchive: boolean) => {
+    const base = svc.from("admin_notification_campaigns").select("id", { count: "exact" }) as unknown as Builder;
+    const r = await applyListFilters(base, q, withArchive).range(0, 0);
+    return { count: r.count, error: r.error };
+  };
+  let res = await run(true);
+  if (res.error && isMissingRelationError(res.error) && String(res.error.message ?? "").includes("archived_at")) {
+    if (q.tab === "archived") return { ok: true, total: 0 };
+    res = await run(false);
+  }
+  if (res.error) {
+    if (isMissingRelationError(res.error)) return { ok: true, total: 0 };
+    return { ok: false, error: String(res.error.message || "count_failed") };
+  }
+  return { ok: true, total: res.count ?? 0 };
+}
+
 /** 분류 탭 숫자 — 지금 상태 탭 안에서 분류별 건수(검색어 제외). */
 export async function loadCampaignKindCounts(
   svc: SupabaseClient,

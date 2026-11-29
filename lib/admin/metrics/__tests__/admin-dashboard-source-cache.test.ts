@@ -77,3 +77,122 @@ describe("대시보드 출처 캐시 (자동 갱신 부하 방지)", () => {
     expect(load).toHaveBeenCalledTimes(3);
   });
 });
+
+/**
+ * 2026-11-29 설계 B — 서버 공유 캐시 1분. 가짜 공유 저장소 하나를 서버 여러 대(메모리 캐시를 비운 상태)가 같이 쓴다.
+ * 예전 코드(메모리 20초만)는 서버가 다르면 창마다 다시 집계했다 → 「서버 2대 = 1번」 시험이 실패한다.
+ */
+function fakeSharedStore() {
+  const data = new Map<string, { tag: string; value: string }>();
+  const expired = new Set<string>();
+  const store = {
+    read: vi.fn(async (key: string, tag: string, load: () => Promise<unknown>) => {
+      const hit = data.get(key);
+      if (hit && !expired.has(hit.tag)) return JSON.parse(hit.value);
+      const v = await load();
+      data.set(key, { tag, value: JSON.stringify(v) }); // 운영 저장소처럼 JSON
+      expired.delete(tag);
+      return JSON.parse(JSON.stringify(v));
+    }),
+    expire: vi.fn((tag: string) => {
+      expired.add(tag);
+    }),
+  };
+  return { store, data };
+}
+
+describe("서버 공유 캐시 1분 (설계 B)", () => {
+  const range = resolveAdminDashboardPeriod("today", NOW);
+  const scope = { isSuperAdmin: true, permissions: [] };
+  const T = NOW.getTime();
+  /** 다른 서버 = 메모리 층이 빈 상태 */
+  const otherServer = () => clearAdminDashboardSourceCache();
+
+  it("다른 서버 2대가 같은 분에 요청 → 집계 1번 · 지표 묶음(Map)이 저장·복원 뒤 같은 값", async () => {
+    const src = fakeSources();
+    src.metrics.mockImplementation(async () => new Map([["members.total", { value: 5 }], ["members.x", { value: null, forbidden: true }]]) as never);
+    const { store } = fakeSharedStore();
+    const a = await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("members");
+    otherServer();
+    const b = await withAdminDashboardSourceCache(src, { scope, range, nowMs: T + 30_000, sharedStore: store }).metrics("members");
+    expect(src.metrics).toHaveBeenCalledTimes(1);
+    expect(b).toBeInstanceOf(Map);
+    expect([...b.entries()]).toEqual([...a.entries()]);
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T + 30_000, sharedStore: store }).queue();
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T + 31_000, sharedStore: store }).queue();
+    expect(src.queue).toHaveBeenCalledTimes(1);
+  });
+
+  it("다음 분에는 새로 집계한다", async () => {
+    const src = fakeSources();
+    const { store } = fakeSharedStore();
+    const minuteStart = Math.floor(T / 60_000) * 60_000;
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: minuteStart + 59_000, sharedStore: store }).metrics("ads");
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: minuteStart + 60_000, sharedStore: store }).metrics("ads");
+    expect(src.metrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("권한 범위가 다르면 공유하지 않는다", async () => {
+    const src = fakeSources();
+    const { store } = fakeSharedStore();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads");
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["ads"] }, range, nowMs: T, sharedStore: store }).metrics("ads");
+    expect(src.metrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("값이 하나라도 비면(지표 null·처리 대기 unavailable) 공유하지 않는다 · 이 요청에는 집계 값 그대로", async () => {
+    const src = fakeSources();
+    src.metrics.mockImplementation(async () => new Map([["ads.live", { value: null }]]) as never);
+    src.queue.mockImplementation(async () => [{ key: "reports", count: null, status: "unavailable" }] as never);
+    const { store, data } = fakeSharedStore();
+    const m = await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads");
+    expect(m.get("ads.live")?.value).toBeNull();
+    const q = await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).queue();
+    expect(q[0].status).toBe("unavailable");
+    expect(data.size).toBe(0);
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads");
+    expect(src.metrics).toHaveBeenCalledTimes(2);
+  });
+
+  it("출처 집계 실패는 그대로 실패(공유 안 함) · 공유 저장소가 실패하면 직접 집계", async () => {
+    const src = fakeSources();
+    src.metrics.mockRejectedValueOnce(new Error("db down"));
+    const { store } = fakeSharedStore();
+    await expect(withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads")).rejects.toThrow("db down");
+    otherServer();
+    const broken = { read: vi.fn(async () => { throw new Error("incrementalCache missing"); }), expire: vi.fn() };
+    const m = await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: broken }).metrics("ads");
+    expect(m.get("ads")?.value).toBe(1);
+  });
+
+  it("수동 새로고침(fresh): 그 분 태그 만료 + 새로 집계 → 같은 분 다른 서버의 다음 요청도 새로 집계", async () => {
+    const src = fakeSources();
+    const { store } = fakeSharedStore();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads");
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store, fresh: true }).metrics("ads");
+    expect(store.expire).toHaveBeenCalledTimes(1);
+    expect(src.metrics).toHaveBeenCalledTimes(2);
+    otherServer();
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T, sharedStore: store }).metrics("ads");
+    expect(src.metrics).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("두 층 값 나이 1분 이하 (독립 재감사)", () => {
+  it("같은 서버 메모리라도 분이 바뀌면 새로 집계한다(메모리 20초 안이어도)", async () => {
+    const src = fakeSources();
+    const range = resolveAdminDashboardPeriod("today", NOW);
+    const scope = { isSuperAdmin: true, permissions: [] };
+    const { store } = fakeSharedStore();
+    const minuteStart = Math.floor(NOW.getTime() / 60_000) * 60_000;
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: minuteStart + 59_000, sharedStore: store }).metrics("ads");
+    await withAdminDashboardSourceCache(src, { scope, range, nowMs: minuteStart + 60_500, sharedStore: store }).metrics("ads");
+    expect(src.metrics).toHaveBeenCalledTimes(2);
+  });
+});

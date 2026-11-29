@@ -48,12 +48,28 @@ Q3를 원하면 이 문서가 아니라 **별도 재오픈 설계**가 필요하
   #action-center 처리대기 ← parts=pending
        ← ADMIN_ACTION_QUEUE_REGISTRY (탭 카테고리 필터)
   최근활동 / 공지 / 바로가기
-  상태줄: 갱신시각 · 자동60초 · [새로고침] · 기간(PHT)
+  상태줄: 갱신시각 · 자동60초(쉼이면 「자동 갱신 쉼」) · [새로고침] · 기간(PHT)
 
 [갱신]
   수동 새로고침 → ALL_PARTS = band,metrics,trend,pending,recent,notices
   자동 60초     → AUTO_REFRESH_PARTS = band,metrics,pending 만
+  입력 없음 10분 → 자동 갱신 쉼 · 상태줄 「자동 갱신 쉼 — 화면을 누르면 다시 시작」
+                  입력·창 다시 보임 → 바로 1번 + 60초 주기 재개                  … 규칙 C (2026-11-29)
+
+[서버 집계 캐시 — 지표·처리 대기만]                       … 규칙 B (2026-11-29)
+  ① 서버 메모리 20초 (같은 서버 동시 요청 1번)
+  ② 서버 공유 1분 — 키 = 권한 범위 + 기간 + 출처 + 분(UTC)
+     값 하나라도 빔(지표 null · 처리 대기 unavailable) → 공유 안 함
+     수동 새로고침(fresh=1) → 두 층 건너뜀 + 그 분 태그 만료
+  알림 지표 3개 = 목록 화면과 같은 질의의 건수만(HEAD 1번)   … 규칙 A (2026-11-29)
 ```
+
+**자동 갱신 호출 비용 규칙 (2026-11-29 · Owner 「구현 승인」 · 설계 `docs/audit/supabase-request-surge-2026-11-18/admin-dashboard-autorefresh-cost-design-2026-11-29.md`)**
+
+- A: 알림 지표(`notifications.*`)는 `countAdminNotificationCampaigns` — 알림 발송 화면 목록과 같은 거르기(`applyListFilters`)의 건수만. 목록 함수(분류·탭 숫자·회차까지 읽음)를 대시보드에서 부르지 않는다. 시험 `campaign-count-only.test.ts`.
+- B: `withAdminDashboardSourceCache` 두 층(메모리 20초 + 공유 1분). 권한 범위가 다르면 절대 공유하지 않는다. 시험 `admin-dashboard-source-cache.test.ts`.
+- C: `useAdminAutoRefresh` 의 `idlePauseMs` 는 **켜는 화면만**(기본 꺼짐). 지금은 대시보드만 10분. 시험 `admin-auto-refresh-idle-pause.test.tsx`.
+- 관리자 종(`/api/admin/admin-bell`, Owner 「넣어라」 2026-11-29): `lib/admin/admin-bell-poll-policy.ts` — 보통 75초 · 입력 없이 10분이면 5분마다(**멈추지 않음** — 켜 둔 창의 알림 소리 안전망) · 창 다시 보임은 75초 지났을 때만. 실시간·변경 이벤트 조회는 그대로. 입력 감지는 대시보드와 같은 `lib/admin/admin-user-activity.ts`. 시험 `admin-bell-poll-policy.test.ts`.
 
 **LOCKED (이 설계에서 재오픈하지 않음)**
 
