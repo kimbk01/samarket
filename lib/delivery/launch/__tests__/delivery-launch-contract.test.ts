@@ -211,3 +211,31 @@ describe("Owner 2026-11-10 「어드민에 추가」 — 안내 띠 문구", () 
     expect(resolveDeliveryLaunchTexts(c, "en").ribbon).toBe("한국어 띠");
   });
 });
+
+describe("오픈 기념 수수료 무료 쿠폰 문구 (2026-11-29 시안)", () => {
+  it("한국어·영어 문구가 모두 있고 기간 문구가 없다", async () => {
+    const { deliveryLaunchCouponTexts } = await import("@/lib/delivery/launch/delivery-launch-contract");
+    for (const lang of ["ko", "en"]) {
+      const c = deliveryLaunchCouponTexts(lang);
+      for (const v of Object.values(c)) expect(v.length).toBeGreaterThan(0);
+      expect(c.give).toContain("{em}");
+      expect(`${c.lead}${c.name}${c.give}${c.em}`).not.toMatch(/일주일|기간|week|days?\b/i);
+    }
+    expect(deliveryLaunchCouponTexts("ko").em).toBe("수수료 무료 쿠폰");
+  });
+
+  it("「…을 드립니다」 문장을 강조 앞·강조·뒤로 나눈다", async () => {
+    const { splitDeliveryLaunchCouponGive } = await import("@/lib/delivery/launch/delivery-launch-contract");
+    expect(splitDeliveryLaunchCouponGive({ give: "{em}을 드립니다", em: "수수료 무료 쿠폰" })).toEqual({
+      before: "",
+      em: "수수료 무료 쿠폰",
+      after: "을 드립니다",
+    });
+    expect(splitDeliveryLaunchCouponGive({ give: "and get a {em}", em: "no-fee coupon" })).toEqual({
+      before: "and get a ",
+      em: "no-fee coupon",
+      after: "",
+    });
+    expect(splitDeliveryLaunchCouponGive({ give: "강조 없음", em: "x" })).toEqual({ before: "강조 없음", em: "", after: "" });
+  });
+});

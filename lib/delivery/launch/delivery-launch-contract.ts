@@ -261,5 +261,47 @@ export function resolveDeliveryLaunchTexts(content: DeliveryLaunchContent, lang:
   return out;
 }
 
+/**
+ * 오픈 기념 「수수료 무료 쿠폰」 강조 문구 (Owner 「시안대로 구현」 2026-11-29 · docs/audit/dipick-launch-fee-free-coupon-mockup-2026-11-29.html).
+ * 기간은 문구에 넣지 않는다(Owner 「기간x」). 무료 기간(freePromoActive)일 때만 그린다 — 신청 매장의 실제 무료는
+ * 신청 시점 무료 종료일로 정해지므로, 종료일이 없으면 쿠폰을 광고하지 않는다(Owner 2026-11-10).
+ * `give` 의 `{em}` 자리에 `em` 을 강조해 넣는다.
+ */
+export type DeliveryLaunchCouponTexts = {
+  lead: string;
+  tag: string;
+  name: string;
+  rate: string;
+  rateLabel: string;
+  give: string;
+  em: string;
+  chip: string;
+};
+
+export function deliveryLaunchCouponTexts(lang: string): DeliveryLaunchCouponTexts {
+  const m = lang === "en" ? storeCommerceUiMessages.en : storeCommerceUiMessages.ko;
+  return {
+    lead: m.delivery_recruiting_coupon_lead,
+    tag: m.delivery_recruiting_coupon_tag,
+    name: m.delivery_recruiting_coupon_name,
+    rate: m.delivery_recruiting_coupon_rate,
+    rateLabel: m.delivery_recruiting_coupon_rate_label,
+    give: m.delivery_recruiting_coupon_give,
+    em: m.delivery_recruiting_coupon_give_em,
+    chip: m.delivery_recruiting_coupon_chip,
+  };
+}
+
+/** `give` 문장을 강조 앞·강조·뒤로 나눈다 (`{em}` 이 없으면 강조 없이 문장 전체) */
+export function splitDeliveryLaunchCouponGive(c: Pick<DeliveryLaunchCouponTexts, "give" | "em">): {
+  before: string;
+  em: string;
+  after: string;
+} {
+  const i = c.give.indexOf("{em}");
+  if (i < 0) return { before: c.give, em: "", after: "" };
+  return { before: c.give.slice(0, i), em: c.em, after: c.give.slice(i + 4) };
+}
+
 /** 매장 모집 중 서버 주문 거부 코드 */
 export const DELIVERY_RECRUITING_ORDER_ERROR = "delivery_recruiting" as const;
