@@ -97,7 +97,11 @@ function CouponBlock({ c, wide }: { c: DeliveryLaunchCouponTexts; wide: boolean 
         <span aria-hidden className="absolute -right-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-sam-primary" />
         <div className="min-w-0 flex-1 py-3 pl-[18px] pr-2 text-left">
           <span className="block text-[11px] font-extrabold tracking-[0.08em] opacity-75">{c.tag}</span>
-          <span className="block whitespace-pre-line text-[25px] font-black leading-[1.15] tracking-[-0.02em]">{c.name}</span>
+          <span
+            className={`block whitespace-pre-line break-keep font-black leading-[1.15] tracking-[-0.02em] ${wide ? "text-[21px]" : "text-[25px]"}`}
+          >
+            {c.name}
+          </span>
         </div>
         <div className="flex w-[84px] shrink-0 flex-col items-center justify-center border-l-2 border-dashed border-sam-primary/45 py-1.5 pl-1.5 pr-2.5">
           <span className="text-[30px] font-black leading-none">{c.rate}</span>
