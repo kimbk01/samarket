@@ -72,6 +72,8 @@ export function AdminInboxLink() {
   return (
     <Link
       href="/admin/inbox"
+      /** 헤더 아이콘은 모든 관리자 화면에 늘 보인다 — 기본 미리읽기면 화면마다 서버 요청이 나간다(2026-11-29 운영 실측 4건). 셸 링크와 같게 끈다 */
+      prefetch={false}
       className={`relative ${SAM_TIER1_HEADER_ACTION_BTN_CLASS}`}
       aria-label={failed ? `${label} · !` : `${label} · ${unread}`}
       title={label}

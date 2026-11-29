@@ -1656,6 +1656,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         <div className="fixed bottom-4 right-4 z-[60] flex max-w-sm items-start gap-2 rounded-ui-rect border border-sam-primary/40 bg-sam-surface px-4 py-3 text-sm font-medium text-sam-fg shadow-lg">
         <Link
           href={awarenessToast.href}
+          /** 토스트는 새 건마다 모든 관리자 화면에 뜬다 — 미리읽기 끔(헤더 아이콘·셸 링크와 같게) */
+          prefetch={false}
           onClick={dismissAwarenessToast}
           className="min-w-0 flex-1"
           role="status"
