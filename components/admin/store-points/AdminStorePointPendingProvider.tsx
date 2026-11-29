@@ -76,10 +76,7 @@ import {
   isAdminActionableStoreReport,
 } from "@/lib/admin/admin-ops-actionable-status";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
-import {
-  KASAMA_NOTIFICATIONS_UPDATED,
-  NOTIFICATION_SYNC_POLL_MS,
-} from "@/lib/notifications/notification-events";
+import { KASAMA_NOTIFICATIONS_UPDATED } from "@/lib/notifications/notification-events";
 import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-trace";
 import {
   ingestAdminRowSound,
@@ -101,6 +98,13 @@ import {
 } from "@/components/admin/support/admin-support-realtime";
 import type { AdminActionQueueCategoryResult } from "@/lib/admin/admin-action-queue-registry";
 import { ADMIN_QUEUE_CHANGED_EVENT } from "@/lib/admin/admin-queue-events";
+import {
+  ADMIN_BELL_POLL_CHECK_MS,
+  ADMIN_BELL_POLL_MS,
+  adminBellIsIdle,
+  adminBellPollDue,
+} from "@/lib/admin/admin-bell-poll-policy";
+import { subscribeAdminUserActivity } from "@/lib/admin/admin-user-activity";
 import type { AdminNotificationPreferenceStorageRow } from "@/lib/notifications/policy/notification-preference-storage-normalizer";
 import type { NormalizedNotificationPreferenceSnapshot } from "@/lib/notifications/policy/notification-preference-normalized-snapshot";
 
@@ -820,7 +824,12 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     }
   }, []);
 
+  /** 마지막으로 종을 읽기 시작한 시각(주기·보임·실시간·변경 이벤트 모두) — 주기 조회 차례 판정용 */
+  const bellLastRefreshAtRef = useRef(0);
+  const bellLastInputAtRef = useRef(Date.now());
+
   const refresh = useCallback(async () => {
+    bellLastRefreshAtRef.current = Date.now();
     try {
       /** 2026-11-22 — 받은 알림 요약은 75초에 1번만 함께(헤더 아이콘이 따로 폴링하지 않음) */
       const withInbox = isAdminInboxSummaryDue();
@@ -978,9 +987,26 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   }, [refresh]);
 
   useEffect(() => {
+    /**
+     * 2026-11-29 (Owner 「넣어라」) — `lib/admin/admin-bell-poll-policy.ts`: 다시 보임은 75초 지났을 때만,
+     * 입력 없이 10분이면 주기를 5분으로 늦춘다(멈추지 않음). 실시간·변경 이벤트 조회는 그대로.
+     */
     const onVis = () => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState !== "visible") return;
+      bellLastInputAtRef.current = Date.now();
+      if (adminBellPollDue({ now: Date.now(), lastRefreshAt: bellLastRefreshAtRef.current, lastInputAt: Date.now() })) {
+        void refresh();
+      }
     };
+    const offActivity = subscribeAdminUserActivity(() => {
+      const now = Date.now();
+      const wasIdle = adminBellIsIdle(now, bellLastInputAtRef.current);
+      bellLastInputAtRef.current = now;
+      /** 늦춘 주기에서 깨어남 — 75초가 지났으면 바로 1번 */
+      if (wasIdle && document.visibilityState === "visible" && now - bellLastRefreshAtRef.current >= ADMIN_BELL_POLL_MS) {
+        void refresh();
+      }
+    });
     const onUpdated = () => void refresh();
     let queueChangedTimer: number | null = null;
     /** Admin mutation in this tab → re-read now, and once more after in-flight reads settle. */
@@ -996,10 +1022,21 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     window.addEventListener(KASAMA_NOTIFICATIONS_UPDATED, onUpdated);
     window.addEventListener(ADMIN_QUEUE_CHANGED_EVENT, onQueueChanged);
     const id = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
-    }, NOTIFICATION_SYNC_POLL_MS);
+      if (document.visibilityState !== "visible") return;
+      if (
+        !adminBellPollDue({
+          now: Date.now(),
+          lastRefreshAt: bellLastRefreshAtRef.current,
+          lastInputAt: bellLastInputAtRef.current,
+        })
+      ) {
+        return;
+      }
+      void refresh();
+    }, ADMIN_BELL_POLL_CHECK_MS);
 
     return () => {
+      offActivity();
       window.removeEventListener("visibilitychange", onVis);
       window.removeEventListener(KASAMA_NOTIFICATIONS_UPDATED, onUpdated);
       window.removeEventListener(ADMIN_QUEUE_CHANGED_EVENT, onQueueChanged);

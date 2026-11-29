@@ -1,9 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-
-/** 입력 없음 쉼에서 「입력」으로 보는 이벤트 — 마우스·키보드·터치·휠 */
-export const ADMIN_AUTO_REFRESH_ACTIVITY_EVENTS = ["pointerdown", "mousemove", "keydown", "wheel", "touchstart"] as const;
+import { subscribeAdminUserActivity } from "@/lib/admin/admin-user-activity";
 
 /**
  * 관리자 화면 주기 갱신 공통 규칙 (자동 갱신 부하 방지).
@@ -78,19 +76,7 @@ export function useAdminAutoRefresh(
         void tick();
       }, 0);
     };
-    /**
-     * 마우스가 실제로 움직였을 때만 입력 — 커서를 둔 채 화면 내용이 바뀌면 브라우저가 같은 자리 mousemove 를 보낼 수 있어
-     * (독립 재감사 2026-11-29) 그것까지 세면 쉼이 영영 걸리지 않는다.
-     */
-    let lastPointer: { x: number; y: number } | null = null;
-    const onActivity = (ev: Event) => {
-      if (ev.type === "mousemove") {
-        const m = ev as MouseEvent;
-        const at = { x: m.screenX, y: m.screenY };
-        const same = lastPointer != null && lastPointer.x === at.x && lastPointer.y === at.y;
-        lastPointer = at;
-        if (same) return;
-      }
+    const onActivity = () => {
       lastInputAt.current = Date.now();
       if (idleRef.current) resume();
     };
@@ -106,18 +92,14 @@ export function useAdminAutoRefresh(
       if (Date.now() - lastRunAt.current >= intervalMs) void tick();
     };
     document.addEventListener("visibilitychange", onVisible);
-    if (idlePauseMs > 0) {
-      for (const ev of ADMIN_AUTO_REFRESH_ACTIVITY_EVENTS) window.addEventListener(ev, onActivity, { passive: true, capture: true });
-    }
+    const offActivity = idlePauseMs > 0 ? subscribeAdminUserActivity(onActivity) : null;
     return () => {
       clearInterval(id);
       if (resumeTimer) clearTimeout(resumeTimer);
       /** 자동 갱신을 끄면(enabled false) 쉼 표시도 거둔다 */
       markIdle(false);
       document.removeEventListener("visibilitychange", onVisible);
-      if (idlePauseMs > 0) {
-        for (const ev of ADMIN_AUTO_REFRESH_ACTIVITY_EVENTS) window.removeEventListener(ev, onActivity, { capture: true });
-      }
+      offActivity?.();
     };
   }, [enabled, intervalMs, idlePauseMs]);
 

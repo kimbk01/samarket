@@ -69,6 +69,7 @@ Q3를 원하면 이 문서가 아니라 **별도 재오픈 설계**가 필요하
 - A: 알림 지표(`notifications.*`)는 `countAdminNotificationCampaigns` — 알림 발송 화면 목록과 같은 거르기(`applyListFilters`)의 건수만. 목록 함수(분류·탭 숫자·회차까지 읽음)를 대시보드에서 부르지 않는다. 시험 `campaign-count-only.test.ts`.
 - B: `withAdminDashboardSourceCache` 두 층(메모리 20초 + 공유 1분). 권한 범위가 다르면 절대 공유하지 않는다. 시험 `admin-dashboard-source-cache.test.ts`.
 - C: `useAdminAutoRefresh` 의 `idlePauseMs` 는 **켜는 화면만**(기본 꺼짐). 지금은 대시보드만 10분. 시험 `admin-auto-refresh-idle-pause.test.tsx`.
+- 관리자 종(`/api/admin/admin-bell`, Owner 「넣어라」 2026-11-29): `lib/admin/admin-bell-poll-policy.ts` — 보통 75초 · 입력 없이 10분이면 5분마다(**멈추지 않음** — 켜 둔 창의 알림 소리 안전망) · 창 다시 보임은 75초 지났을 때만. 실시간·변경 이벤트 조회는 그대로. 입력 감지는 대시보드와 같은 `lib/admin/admin-user-activity.ts`. 시험 `admin-bell-poll-policy.test.ts`.
 
 **LOCKED (이 설계에서 재오픈하지 않음)**
 
