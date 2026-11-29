@@ -76,7 +76,7 @@ export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicS
       </Link>
     );
   }
-  return <DeliveryRecruitingHeroLayout state={state} primaryAction={primary} />;
+  return <DeliveryRecruitingHeroLayout state={state} primaryAction={primary} fitViewport />;
 }
 
 /** 안내 띠 모양 — 고객 화면·어드민 미리보기가 같은 모양을 쓴다 */
