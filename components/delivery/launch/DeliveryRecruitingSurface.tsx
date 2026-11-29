@@ -66,7 +66,8 @@ export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicS
         data-delivery-recruiting-cta={owner.gate.kind}
       >
         <span>{label}</span>
-        {owner.gate.kind === "empty" && state.freePromoActive ? (
+        {/* 무료 기간이면 매장 상태와 상관없이 표시 — 지금 매장은 모두 시험 매장 (Owner 2026-11-29 「모두 나와야 하는 부분」) */}
+        {state.freePromoActive ? (
           <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(language).chip} />
         ) : null}
         {badge ? (

@@ -70,7 +70,7 @@ function BannerImage({ src, wide }: { src: string; wide: boolean }) {
 export const DELIVERY_RECRUITING_PRIMARY_CLASS =
   "flex w-full items-center justify-center gap-1.5 rounded-ui-rect bg-white px-3 py-3 text-center text-[15px] font-extrabold text-sam-primary active:opacity-80";
 
-/** 주 버튼 옆 「쿠폰 받기」 칩 — 무료 기간 + 매장 신청 버튼일 때만 (고객 화면·어드민 미리보기 공용) */
+/** 주 버튼 옆 「쿠폰 받기」 칩 — 무료 기간이면 매장 상태와 상관없이 (고객 화면·어드민 미리보기 공용) */
 export function DeliveryRecruitingCouponChip({ label }: { label: string }) {
   return (
     <span
