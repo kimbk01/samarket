@@ -836,13 +836,16 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
    * fresh = 실시간 신호·이 창의 처리 직후 — 서버 종 캐시를 건너뛴다.
    * 주기·다시 보임 조회는 서버 공유 캐시(여러 창이 같은 집계)를 쓴다.
    */
-  const refresh = useCallback(async (opts?: { fresh?: boolean }) => {
+  const refresh = useCallback(async (opts?: { fresh?: boolean; realtime?: boolean }) => {
     bellLastRefreshAtRef.current = Date.now();
     try {
       /** 2026-11-22 — 받은 알림 요약은 75초에 1번만 함께(헤더 아이콘이 따로 폴링하지 않음) */
       const withInbox = isAdminInboxSummaryDue();
       const fresh = opts?.fresh === true;
-      const flightKey = `admin:bell:summary-json${withInbox ? ":inbox" : ""}${fresh ? ":fresh" : ""}`;
+      /** 실시간 읽기는 따로 합친다 — 신호 전에 시작한 처리 직후 읽기에 합쳐져 신호를 놓치지 않게 */
+      const flightKey = `admin:bell:summary-json${withInbox ? ":inbox" : ""}${fresh ? ":fresh" : ""}${
+        opts?.realtime ? ":rt" : ""
+      }`;
       const base = withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell";
       const url = fresh ? `${base}${withInbox ? "&" : "?"}fresh=1` : base;
       const { resOk, json } = await runSingleFlight(flightKey, async () => {
@@ -995,8 +998,6 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     seedPendingReportOpsRowsSilent,
   ]);
 
-  /** 화면(문의 답변 등)이 처리 직후 부르는 다시 읽기 = 새로 읽기 (서버·클라이언트 캐시 건너뜀) */
-  const refreshAfterAction = useCallback(() => refresh({ fresh: true }), [refresh]);
 
   /**
    * 실시간 신호·알림 변경으로 하는 새로 읽기 — 창마다 5초에 최대 1번 + 간격 안 신호는 끝에 1번 더
@@ -1007,13 +1008,25 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const realtimeThrottleRef = useRef<AdminBellRealtimeThrottle | null>(null);
   if (realtimeThrottleRef.current == null) {
     realtimeThrottleRef.current = createAdminBellRealtimeThrottle({
-      run: () => void runSingleFlight("admin:store-point-charges:realtime", () => refreshRef.current({ fresh: true })),
+      run: () => refreshRef.current({ fresh: true, realtime: true }),
     });
   }
   useEffect(() => {
     const throttle = realtimeThrottleRef.current;
+    throttle?.resume();
     return () => throttle?.dispose();
   }, []);
+
+  /**
+   * 이 창의 처리 직후 새로 읽기 — 바로 읽고, 간격 제한에 알린다
+   * (같은 처리로 곧 올 실시간 신호가 같은 변경을 또 읽지 않게).
+   */
+  const refreshAfterLocalAction = useCallback(() => {
+    realtimeThrottleRef.current?.noteExternalRead();
+    return refresh({ fresh: true });
+  }, [refresh]);
+  /** 화면(문의 답변 등)이 처리 직후 부르는 다시 읽기 = 새로 읽기 (서버·클라이언트 캐시 건너뜀) */
+  const refreshAfterAction = refreshAfterLocalAction;
 
   useEffect(() => {
     void refresh();
@@ -1044,11 +1057,11 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     let queueChangedTimer: number | null = null;
     /** Admin mutation in this tab → re-read now, and once more after in-flight reads settle. */
     const onQueueChanged = () => {
-      void refresh({ fresh: true });
+      void refreshAfterLocalAction();
       if (queueChangedTimer) window.clearTimeout(queueChangedTimer);
       queueChangedTimer = window.setTimeout(() => {
         queueChangedTimer = null;
-        void refresh({ fresh: true });
+        void refreshAfterLocalAction();
       }, 800);
     };
     window.addEventListener("visibilitychange", onVis);
@@ -1076,7 +1089,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (queueChangedTimer) window.clearTimeout(queueChangedTimer);
       window.clearInterval(id);
     };
-  }, [refresh]);
+  }, [refresh, refreshAfterLocalAction]);
 
   useEffect(() => {
     const sb = getSupabaseClient();
