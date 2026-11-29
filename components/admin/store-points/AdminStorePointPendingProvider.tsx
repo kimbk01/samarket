@@ -104,6 +104,14 @@ import {
   adminBellIsIdle,
   adminBellPollDue,
 } from "@/lib/admin/admin-bell-poll-policy";
+import {
+  createAdminBellRealtimeThrottle,
+  type AdminBellRealtimeThrottle,
+} from "@/lib/admin/admin-bell-realtime-throttle";
+import {
+  createAdminBellLatestResponseGate,
+  type AdminBellLatestResponseGate,
+} from "@/lib/admin/admin-bell-latest-response";
 import { subscribeAdminUserActivity } from "@/lib/admin/admin-user-activity";
 import type { AdminNotificationPreferenceStorageRow } from "@/lib/notifications/policy/notification-preference-storage-normalizer";
 import type { NormalizedNotificationPreferenceSnapshot } from "@/lib/notifications/policy/notification-preference-normalized-snapshot";
@@ -826,19 +834,36 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
 
   /** 마지막으로 종을 읽기 시작한 시각(주기·보임·실시간·변경 이벤트 모두) — 주기 조회 차례 판정용 */
   const bellLastRefreshAtRef = useRef(0);
+  /** 종 요청 순번 — 늦게 도착한 옛 응답 버리기 (`admin-bell-latest-response.ts`) */
+  const bellLatestGateRef = useRef<AdminBellLatestResponseGate | null>(null);
+  if (bellLatestGateRef.current == null) bellLatestGateRef.current = createAdminBellLatestResponseGate();
   const bellLastInputAtRef = useRef(Date.now());
 
-  const refresh = useCallback(async () => {
+  /**
+   * fresh = 실시간 신호·이 창의 처리 직후 — 서버 종 캐시를 건너뛴다.
+   * 주기·다시 보임 조회는 서버 공유 캐시(여러 창이 같은 집계)를 쓴다.
+   */
+  const refresh = useCallback(async (opts?: { fresh?: boolean }) => {
     bellLastRefreshAtRef.current = Date.now();
+    /** 이 호출 시작 때 반영돼 있던 번호 — 요청이 예외로 끝났을 때 그 사이 더 새 응답이 반영됐으면 오류 표시를 하지 않는다 */
+    const appliedAtCall = bellLatestGateRef.current!.appliedSeq();
     try {
       /** 2026-11-22 — 받은 알림 요약은 75초에 1번만 함께(헤더 아이콘이 따로 폴링하지 않음) */
       const withInbox = isAdminInboxSummaryDue();
-      const { resOk, json } = await runSingleFlight(`admin:bell:summary-json${withInbox ? ":inbox" : ""}`, async () => {
-        const res = await adminFetch(withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell", {
+      const fresh = opts?.fresh === true;
+      /** 새로 읽기는 조정기(`admin-bell-realtime-throttle.ts`)만 내보내 한 번에 1개 — 합쳐질 일이 없다 */
+      const flightKey = `admin:bell:summary-json${withInbox ? ":inbox" : ""}${fresh ? ":fresh" : ""}`;
+      const base = withInbox ? "/api/admin/admin-bell?with_inbox=1" : "/api/admin/admin-bell";
+      const url = fresh ? `${base}${withInbox ? "&" : "?"}fresh=1` : base;
+      const { resOk, json, seq } = await runSingleFlight(flightKey, async () => {
+        /** 요청 순번 — 합류한 호출도 같은 번호(같은 응답) */
+        const seq = bellLatestGateRef.current!.begin();
+        const res = await adminFetch(url, {
           credentials: "include",
           cache: "no-store",
-          dedupeKey: `admin:bell:summary-json${withInbox ? ":inbox" : ""}`,
-          cacheTtlMs: 5_000,
+          dedupeKey: flightKey,
+          /** 새로 읽기는 클라이언트 5초 응답 캐시도 쓰지 않는다 (간격은 조정기가 지킨다) */
+          cacheTtlMs: fresh ? 0 : 5_000,
         });
         const json = (await res.json().catch(() => ({}))) as {
           ok?: boolean;
@@ -872,8 +897,13 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
             messenger_actionable?: number;
           };
         };
-        return { resOk: res.ok, json };
+        return { resOk: res.ok, json, seq };
       });
+      /**
+       * 늦게 도착한 옛 응답은 버린다 — 나중에 시작한 요청의 결과가 이미 화면에 있으면 덮어쓰지 않는다
+       * (예전 「처리 0.8초 뒤 한 번 더 읽기」가 막으려던 것. 그 읽기는 5초 응답 캐시에 막혀 동작하지 않았다).
+       */
+      if (!bellLatestGateRef.current!.accept(seq)) return;
       if (withInbox) publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json.inbox ?? null, resOk && json.ok === true));
       if (!resOk || !json.ok) {
         // Keep last good values but mark them stale — never silently present them as current.
@@ -973,6 +1003,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         prevFeedCountRef.current = feedAds;
       }
     } catch {
+      if (bellLatestGateRef.current!.appliedSeq() !== appliedAtCall) return;
       setQueueLoadState("error");
     }
   }, [
@@ -981,6 +1012,31 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     seedPendingInquiryRowsSilent,
     seedPendingReportOpsRowsSilent,
   ]);
+
+
+  /**
+   * 새로 읽기 조정기 — 실시간 신호·알림 변경·이 창의 처리 직후 새로 읽기를 모두 여기서만 내보낸다
+   * (`admin-bell-realtime-throttle.ts`: 동시 1개 · 실시간은 창마다 5초 최대 1번 · 처리 직후는 바로 · 신호 놓침 없음).
+   */
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const realtimeThrottleRef = useRef<AdminBellRealtimeThrottle | null>(null);
+  if (realtimeThrottleRef.current == null) {
+    realtimeThrottleRef.current = createAdminBellRealtimeThrottle({
+      run: () => refreshRef.current({ fresh: true }),
+    });
+  }
+  useEffect(() => {
+    const throttle = realtimeThrottleRef.current;
+    throttle?.resume();
+    return () => throttle?.dispose();
+  }, []);
+
+  /** 이 창의 처리 직후(문의 답변 등 화면이 부르는 refresh 포함) = 조정기로 바로 새로 읽기 */
+  const refreshAfterAction = useCallback(
+    () => realtimeThrottleRef.current?.action() ?? Promise.resolve(),
+    []
+  );
 
   useEffect(() => {
     void refresh();
@@ -1007,16 +1063,13 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         void refresh();
       }
     });
-    const onUpdated = () => void refresh();
-    let queueChangedTimer: number | null = null;
-    /** Admin mutation in this tab → re-read now, and once more after in-flight reads settle. */
+    const onUpdated = () => realtimeThrottleRef.current?.trigger();
+    /**
+     * Admin mutation in this tab → 조정기로 바로 새로 읽기.
+     * 예전 「0.8초 뒤 한 번 더」(진행 중 옛 응답 덮어쓰기 방지)는 refresh 의 요청 순번 확인이 대신한다.
+     */
     const onQueueChanged = () => {
-      void refresh();
-      if (queueChangedTimer) window.clearTimeout(queueChangedTimer);
-      queueChangedTimer = window.setTimeout(() => {
-        queueChangedTimer = null;
-        void refresh();
-      }, 800);
+      void refreshAfterAction();
     };
     window.addEventListener("visibilitychange", onVis);
     window.addEventListener(KASAMA_NOTIFICATIONS_UPDATED, onUpdated);
@@ -1040,10 +1093,9 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       window.removeEventListener("visibilitychange", onVis);
       window.removeEventListener(KASAMA_NOTIFICATIONS_UPDATED, onUpdated);
       window.removeEventListener(ADMIN_QUEUE_CHANGED_EVENT, onQueueChanged);
-      if (queueChangedTimer) window.clearTimeout(queueChangedTimer);
       window.clearInterval(id);
     };
-  }, [refresh]);
+  }, [refresh, refreshAfterAction]);
 
   useEffect(() => {
     const sb = getSupabaseClient();
@@ -1060,7 +1112,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       rtTimeoutRef.current = window.setTimeout(() => {
         rtTimeoutRef.current = null;
-        void runSingleFlight("admin:store-point-charges:realtime", () => refresh());
+        realtimeThrottleRef.current?.trigger();
       }, 300);
     };
 
@@ -1565,7 +1617,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       queueCategories,
       queueTotalComplete,
       queueLoadState,
-      refresh,
+      refresh: refreshAfterAction,
     }),
     [
       adminBellCount,
@@ -1594,7 +1646,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       deliveryAlertsCount,
       messengerActionableCount,
       queueUnavailable,
-      refresh,
+      refreshAfterAction,
     ]
   );
 

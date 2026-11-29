@@ -8,10 +8,11 @@
  * - 페이지는 스크롤하지 않는다. 오른쪽 목록만 안에서 스크롤, 높이가 모자라면(≈690 미만) 본문만 스크롤.
  * - 수치는 `/api/admin/dashboard/overview` (지표 레지스트리) 에서만 받는다. 지표 값 = 링크로 이동한 화면 값.
  *   실패 = 이전 값 + 「불러오기 실패」(0 금지). 기간을 바꾸면 이전 기간 값은 버린다(다른 기간 값을 남기지 않는다).
- * - 상태 줄: 갱신 시각(모든 부분 성공 시에만 바뀜) · 자동 60초 · 새로고침 · 기간(오늘·어제·7일·30일, PHT).
- *   수동 새로고침·탭/기간 진입 = ALL_PARTS(띠·지표·추세·처리 대기·최근 활동·공지).
+ * - 상단: [새로고침](회원목록과 같이 스피너·pressed). 하단 상태 줄: 갱신 시각 · 자동 60초/쉼 · 기간(PHT).
+ *   수동 새로고침·기간 변경·탭 첫 진입 = ALL_PARTS. 이미 받은 탭 = silent SOFT_TAB_PARTS만.
  *   자동 60초 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만. 창이 숨겨지면 자동 갱신을 멈춘다.
  *   입력(마우스·키보드·터치) 없이 10분이면 쉬고 「자동 갱신 쉼 — 화면을 누르면 다시 시작」을 보인다(2026-11-29 설계 C).
+ *   좁은 폭(≤1024)만 당겨서 새로고침(동일 refreshAll). 수동 연타 = 1비행. 화면을 나가면 진행 중 조회 취소(새 조회가 앞 조회를 취소하지 않음).
  * - 탭은 주소 `?tab=`, 기간은 `?period=` 에 남는다.
  */
 import Link from "next/link";
@@ -22,7 +23,9 @@ import { AdminTabs, adminTabButtonId, adminTabPanelId, type AdminTabItem } from 
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
+import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { usePullToRefreshAtDocumentTop } from "@/lib/ui/use-pull-to-refresh-document-top";
 import {
   ADMIN_DASHBOARD_DEFAULT_TAB,
   ADMIN_DASHBOARD_TABS,
@@ -60,6 +63,8 @@ export const ADMIN_DASHBOARD_IDLE_PAUSE_MS = 10 * 60_000;
 const TABS_ID = "admin-dashboard";
 const SIDE_TABS_ID = "admin-dashboard-side";
 const ALL_PARTS = "band,metrics,trend,pending,recent,notices";
+/** 이미 받은 탭 재진입 = 핵심만 silent (추세·최근·공지는 유지). */
+const SOFT_TAB_PARTS = "band,metrics,pending";
 /** 60초 자동 갱신 = 핵심 지표만 (띠·현재 탭 지표·처리 대기). 추세·최근 활동·공지는 진입·기간 변경·수동 새로고침 때만. */
 const AUTO_REFRESH_PARTS = "band,metrics,pending";
 
@@ -613,12 +618,19 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
   const [side, setSide] = useState<SidePanel>("pending");
   const [generatedAt, setGeneratedAt] = useState<string | null>(initial?.generatedAt ?? null);
   const [status, setStatus] = useState<"idle" | "loading" | "partial" | "failed">("idle");
+  const [ptrEnabled, setPtrEnabled] = useState(false);
   /** 화면에 있는 값의 기간 — 다른 기간 응답·이전 값이 섞이지 않게 한다. */
   const periodRef = useRef<AdminDashboardPeriod>(period);
   const requestSeq = useRef(0);
+  const tabDataRef = useRef(tabData);
+  tabDataRef.current = tabData;
 
   /** 진행 중인 조회 수 — 자동 갱신은 다른 조회가 진행 중이면 건너뛴다 (겹침 방지). */
   const inFlightLoads = useRef(0);
+  /** 수동 fresh 1비행 — 연타해도 overview 를 겹치지 않는다. */
+  const freshInFlight = useRef(false);
+  /** 진행 중인 조회 — 화면을 나갈 때만 모두 취소한다 (새 조회가 앞 조회를 취소하지 않는다: 수동 새로고침이 사라지지 않게). */
+  const liveControllers = useRef(new Set<AbortController>());
 
   const load = useCallback(
     async (
@@ -626,7 +638,13 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       forPeriod: AdminDashboardPeriod,
       parts: string,
       opts: { fresh?: boolean; silent?: boolean } = {}
-    ) => {
+    ): Promise<"ok" | "error" | "skipped"> => {
+    if (opts.fresh) {
+      if (freshInFlight.current) return "skipped";
+      freshInFlight.current = true;
+    }
+    const ac = new AbortController();
+    liveControllers.current.add(ac);
     const seq = ++requestSeq.current;
     inFlightLoads.current += 1;
     // 자동 갱신은 「불러오는 중」 표시를 바꾸지 않는다 (깜빡임 방지) — 값만 조용히 바꾼다.
@@ -636,11 +654,11 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
         `/api/admin/dashboard/overview?tab=${encodeURIComponent(target)}&parts=${parts}&period=${forPeriod}${
           opts.fresh ? "&fresh=1" : ""
         }`,
-        { cache: "no-store", credentials: "same-origin" }
+        { cache: "no-store", credentials: "same-origin", signal: ac.signal }
       );
       const json = (await res.json().catch(() => null)) as AdminDashboardOverviewPayload | null;
       if (!res.ok || !json || json.ok !== true) throw new Error(`http_${res.status}`);
-      if (forPeriod !== periodRef.current) return;
+      if (forPeriod !== periodRef.current) return "skipped";
       if (json.band) setBand((prev) => mergeAdminDashboardBand(prev, json.band ?? []));
       if (json.recent) setRecent(json.recent);
       if (json.notices) {
@@ -666,8 +684,10 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       // 「갱신 시각」은 요청한 모든 부분이 성공했을 때만 바꾼다.
       if (!partial) setGeneratedAt(json.generatedAt);
       if (seq === requestSeq.current) setStatus(partial ? "partial" : "idle");
-    } catch {
-      if (forPeriod !== periodRef.current) return;
+      return partial ? "error" : "ok";
+    } catch (e) {
+      if (ac.signal.aborted || (e instanceof DOMException && e.name === "AbortError")) return "skipped";
+      if (forPeriod !== periodRef.current) return "skipped";
       // 전체 요청 실패 — 이전 값을 그대로 두고 「불러오기 실패」만 표시 (0 으로 바꾸지 않는다)
       if (seq === requestSeq.current) setStatus("failed");
       if (parts.includes("band")) {
@@ -690,32 +710,75 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
           },
         };
       });
+      return "error";
     } finally {
       inFlightLoads.current -= 1;
+      liveControllers.current.delete(ac);
+      if (opts.fresh) freshInFlight.current = false;
     }
     },
     []
   );
 
-  // 기간이 바뀌면 이전 기간 값을 버리고 처음부터 읽는다 (아래 진입 효과보다 먼저 실행).
-  useEffect(() => {
-    if (periodRef.current === period) return;
-    periodRef.current = period;
-    setBand([]);
-    setTabData({});
-    setRecent(null);
-    setNotices(null);
-    setGeneratedAt(null);
-  }, [period]);
-
-  /** 수동 새로고침 — 전부 · 서버 캐시를 건너뛰고 새로 읽는다. */
+  /** 수동 새로고침 — 전부 · 서버 캐시를 건너뛰고 새로 읽는다 · 연타 1비행. */
   const refreshAll = useCallback(() => {
     void load(tab, periodRef.current, ALL_PARTS, { fresh: true });
   }, [load, tab]);
 
-  // 탭·기간 진입: 전부 읽는다.
+  const refreshAllForPtr = useCallback(async () => {
+    if (freshInFlight.current) return "cancelled" as const;
+    const r = await load(tab, periodRef.current, ALL_PARTS, { fresh: true });
+    return r === "error" ? ("error" as const) : r === "skipped" ? ("cancelled" as const) : undefined;
+  }, [load, tab]);
+
+  // 화면을 나가면 진행 중인 조회를 취소한다.
   useEffect(() => {
-    void load(tab, period, ALL_PARTS);
+    const live = liveControllers.current;
+    return () => {
+      for (const c of live) c.abort();
+      live.clear();
+    };
+  }, []);
+
+  /** 당겨서 새로고침은 대시보드 본문에서 시작한 손가락만 (열린 사이드 메뉴 위 당김 제외). */
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(max-width: 1024px)");
+    const sync = () => setPtrEnabled(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  const { pullPx, refreshing: ptrRefreshing, willReleaseRefresh, result: ptrResult } = usePullToRefreshAtDocumentTop(
+    refreshAllForPtr,
+    { enabled: ptrEnabled, startRootRef: rootRef }
+  );
+
+  // 탭·기간 진입: 기간이 바뀌면 전부. 이미 받은 탭이면 soft silent.
+  useEffect(() => {
+    if (periodRef.current !== period) {
+      periodRef.current = period;
+      setBand([]);
+      setTabData({});
+      setRecent(null);
+      setNotices(null);
+      setGeneratedAt(null);
+      tabDataRef.current = {};
+      void load(tab, period, ALL_PARTS);
+      return;
+    }
+    const existing = tabDataRef.current[tab];
+    const hasBody = Boolean(
+      existing && (existing.denied || existing.metrics.length > 0 || existing.pending != null)
+    );
+    if (hasBody) {
+      void load(tab, period, SOFT_TAB_PARTS, { silent: true });
+    } else {
+      void load(tab, period, ALL_PARTS);
+    }
   }, [load, tab, period]);
 
   // 60초 자동 갱신 — 핵심 지표만 · 탭이 숨겨지면 멈춤(다시 보이면 60초 지났을 때만) · 다른 조회 진행 중이면 건너뜀
@@ -766,14 +829,58 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
   const data = tabData[tab] ?? EMPTY_TAB;
   const updated = generatedAt ? `${formatAdminManilaDateTime(generatedAt).slice(11)} PHT` : "—";
 
+  const refreshBusy = status === "loading" || ptrRefreshing;
+
   return (
     <div
+      ref={rootRef}
       data-admin-dashboard="v4"
       data-admin-dashboard-tab={tab}
       data-admin-dashboard-period={period}
       className="flex h-full min-h-0 flex-col max-[1024px]:h-auto"
+      style={pullPx > 0 ? { transform: `translateY(${Math.min(pullPx, 56)}px)` } : undefined}
     >
       <h1 className="sr-only">{t("admin_menu_dashboard")}</h1>
+
+      {(ptrRefreshing || pullPx > 6 || ptrResult === "error") && (
+        <div
+          className={`mb-1 flex h-8 shrink-0 items-center justify-center text-[12px] ${muted}`}
+          data-admin-dashboard-ptr="1"
+          aria-hidden
+        >
+          {ptrRefreshing
+            ? t("admin_dash_v4_loading")
+            : ptrResult === "error"
+              ? failedLabel
+              : willReleaseRefresh
+                ? t("admin_dash_v4_pull_release")
+                : t("admin_dash_v4_pull_hint")}
+        </div>
+      )}
+
+      <div
+        data-admin-dashboard-toolbar="1"
+        className="mb-2 flex shrink-0 flex-wrap items-center justify-end gap-2"
+      >
+        <AdminActionButton
+          variant="secondary"
+          size="sm"
+          onClick={refreshAll}
+          disabled={refreshBusy}
+          aria-busy={refreshBusy || undefined}
+          aria-pressed={refreshBusy || undefined}
+          data-admin-dashboard-refresh="1"
+          data-admin-dashboard-refreshing={refreshBusy ? "1" : "0"}
+          data-cta="refresh"
+        >
+          {refreshBusy ? <DibaySpinner size="sm" tone="current" decorative /> : null}
+          {refreshBusy ? t("admin_dash_v4_loading") : adminCta("refresh", ko)}
+        </AdminActionButton>
+        {status === "failed" ? <span className="text-[12px] text-sam-warning">{failedLabel}</span> : null}
+        {status === "partial" ? (
+          <span className="text-[12px] text-sam-warning">{t("admin_dash_v4_partial_failed")}</span>
+        ) : null}
+      </div>
 
       <section
         aria-label={t("admin_dash_v4_band_aria")}
@@ -862,17 +969,6 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
         <span data-admin-dashboard-auto-refresh={autoRefreshIdle ? "idle" : "on"}>
           · {t(autoRefreshIdle ? "admin_dash_v4_auto_refresh_idle" : "admin_dash_v4_auto_refresh")}
         </span>
-        <AdminActionButton
-          variant="secondary"
-          size="sm"
-          onClick={refreshAll}
-          disabled={status === "loading"}
-          data-admin-dashboard-refresh="1"
-        >
-          {status === "loading" ? t("admin_dash_v4_loading") : adminCta("refresh", ko)}
-        </AdminActionButton>
-        {status === "failed" ? <span className="text-sam-warning">{failedLabel}</span> : null}
-        {status === "partial" ? <span className="text-sam-warning">{t("admin_dash_v4_partial_failed")}</span> : null}
         <span
           className="ml-auto flex flex-wrap items-center gap-1"
           role="group"

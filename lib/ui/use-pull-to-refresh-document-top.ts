@@ -20,9 +20,15 @@ export type DocumentTopPtrResult = "success" | "error" | null;
  */
 export function usePullToRefreshAtDocumentTop(
   onRefresh: () => Promise<DibayPtrHandlerResult>,
-  options?: { enabled?: boolean; thresholdPx?: number }
+  options?: {
+    enabled?: boolean;
+    thresholdPx?: number;
+    /** 주면 이 요소 안에서 시작한 터치만 당김으로 본다 (없으면 화면 전체 — 기존 동작). */
+    startRootRef?: { readonly current: HTMLElement | null };
+  }
 ) {
   const enabled = options?.enabled !== false;
+  const startRootRef = options?.startRootRef;
   const threshold = options?.thresholdPx ?? DEFAULT_THRESHOLD_PX;
   const [pullPx, setPullPx] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
@@ -54,6 +60,10 @@ export function usePullToRefreshAtDocumentTop(
       if (refreshingRef.current) return;
       removeMove();
       if (resolveAppShellScrollTopY() > 2) return;
+      if (startRootRef) {
+        const root = startRootRef.current;
+        if (!root || !(e.target instanceof Node) || !root.contains(e.target)) return;
+      }
       startYRef.current = e.touches[0]?.clientY ?? null;
       startXRef.current = e.touches[0]?.clientX ?? null;
       pullingRef.current = false;
@@ -170,7 +180,7 @@ export function usePullToRefreshAtDocumentTop(
       window.removeEventListener("touchend", onEnd);
       window.removeEventListener("touchcancel", onEnd);
     };
-  }, [enabled, threshold]);
+  }, [enabled, threshold, startRootRef]);
 
   return {
     pullPx,
