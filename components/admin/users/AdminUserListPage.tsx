@@ -21,6 +21,7 @@ import { adminFetch, invalidateAdminFetchCache } from "@/lib/admin/admin-fetch-c
 import { invalidateAdminQueryCache } from "@/lib/admin/admin-query-cache";
 import { ADMIN_QUERY_TTL_MS } from "@/lib/admin/admin-query-ttl";
 import { useAdminQuery } from "@/hooks/useAdminQuery";
+import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { AdminUserFilterBar } from "./AdminUserFilterBar";
 import { AdminUserListSummaryCards } from "./AdminUserListSummaryCards";
 import { AdminUserTable } from "./AdminUserTable";
@@ -84,6 +85,7 @@ export function AdminUserListPage() {
   const [showCreateMember, setShowCreateMember] = useState(false);
   const [membersKey, setMembersKey] = useState(0);
   const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
   const [cleanupResult, setCleanupResult] = useState<
     { ok: true; message: string } | { ok: false; code: string } | null
   >(null);
@@ -286,6 +288,7 @@ export function AdminUserListPage() {
     error: membersErrorCode,
     loading: membersLoading,
     refreshing: membersRefreshing,
+    revalidate: revalidateMembers,
   } = useAdminQuery<AdminUsersListResult>({
     queryKey: membersQueryKey,
     enabled: true,
@@ -500,6 +503,20 @@ export function AdminUserListPage() {
     setMembersKey((k) => k + 1);
   }, []);
 
+  /** 헤더 [새로고침] — 필터·목록 유지 soft 재조회 · 버튼 눌림+스피너로 진행 표시 */
+  const handleListRefresh = useCallback(async () => {
+    if (refreshBusy || membersRefreshing || membersLoading) return;
+    setRefreshBusy(true);
+    try {
+      invalidateAdminFetchCache("admin:users");
+      await revalidateMembers({ force: true });
+    } finally {
+      setRefreshBusy(false);
+    }
+  }, [refreshBusy, membersRefreshing, membersLoading, revalidateMembers]);
+
+  const listRefreshActive = refreshBusy || membersRefreshing;
+
   const handleCleanup = useCallback(async () => {
     if (!adminUserId) return;
     const retype = t("admin_users_cleanup_test_members");
@@ -597,6 +614,20 @@ export function AdminUserListPage() {
           >
             {t(MEMBER_LIST_OPS_HISTORY_KEY)}
           </AdminActionLink>
+          <AdminActionButton
+            variant="secondary"
+            onClick={() => void handleListRefresh()}
+            disabled={listRefreshActive || membersLoading}
+            aria-busy={listRefreshActive || undefined}
+            aria-pressed={listRefreshActive}
+            data-member-list-refresh="1"
+            data-member-list-refreshing={listRefreshActive ? "1" : "0"}
+            data-member-cta-variant="secondary"
+            data-cta="refresh"
+          >
+            {listRefreshActive ? <DibaySpinner size="sm" tone="current" decorative /> : null}
+            {adminCta("refresh", ko)}
+          </AdminActionButton>
           {canManageUsers ? (
             <AdminActionButton
               variant="secondary"
