@@ -37,9 +37,9 @@ describe("ARO-OPS-UX-002-B4 common finance control plane", () => {
     expect(read("components/finance/AdminFinanceHubView.tsx")).toContain("<AdminFinanceControlPlane />");
   });
 
-  it("Action Center + Delivery deep-link to finance control plane", () => {
-    const ac = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ac).toContain('/admin/finance#action-required');
+  it("F4 dashboard + Delivery deep-link to finance control plane", () => {
+    // Runtime SSOT = dashboard tab shortcuts / pending registry — not unmounted AdminActionCenter.
+    expect(read("lib/admin/metrics/registry.ts")).toContain('/admin/finance#action-required');
     const delivery = read("lib/admin/domain-dashboard/load-delivery-domain-dashboard.ts");
     expect(delivery).toContain('/admin/finance#action-required');
     expect(delivery).toContain('id: "store_financial_statement"');

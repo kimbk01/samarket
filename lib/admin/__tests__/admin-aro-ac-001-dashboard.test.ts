@@ -1,5 +1,8 @@
 /**
  * ARO-AC-001 — Dashboard / Action Center contracts.
+ * F4: `/admin` 런타임 처리대기는 `AdminDashboardPage` `#action-center` 목록
+ * (action-queue registry listHref). `AdminActionCenter.tsx` 는 마운트되지 않으며
+ * CUT E 마커 파일로만 남는다 — UI SSOT 로 검사하지 않는다.
  */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
@@ -37,12 +40,23 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     }
   });
 
-  it("Action Center wires Orders / Settlement / Community / Coin / Popup / Partner", () => {
-    const ui = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ui).toContain('data-aro-ac-001="1"');
-    // Action Required cards render from the Action Queue registry (same payload as the Bell).
-    expect(ui).toContain("AdminActionQueueCardGrid");
-    expect(ui).toContain("q.queueCategories");
+  it("F4 /admin mounts tab-scoped pending list from action-queue registry (not AdminActionCenter)", () => {
+    const page = read("app/admin/page.tsx");
+    expect(page).toContain("AdminDashboardPage");
+    expect(page).not.toContain("AdminActionCenter");
+
+    const dash = read("components/admin/dashboard/AdminDashboardPage.tsx");
+    expect(dash).toContain('id="action-center"');
+    expect(dash).toContain("data-admin-dashboard-pending");
+    expect(dash).toContain("data-admin-pending-item");
+    expect(dash).not.toContain("AdminActionCenter");
+
+    const build = read("lib/admin/metrics/build-admin-dashboard-overview.ts");
+    expect(build).toContain("ADMIN_ACTION_QUEUE_REGISTRY");
+    expect(build).toContain("href: def.listHref");
+  });
+
+  it("Orders / Settlement / Community / Coin / Popup / Partner queue listHref = canonical screens", () => {
     for (const key of [
       "orders_attention",
       "settlements_actionable",
@@ -57,11 +71,12 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
       "/admin/store-settlements?state=review_required"
     );
     expect(getAdminActionQueueCategoryDef("community_reports").listHref).toContain("/admin/community/reports");
-    // 감사 2026-11-24: 요약표(40건·처리 버튼 없음) 대신 실제 처리 화면
-    expect(getAdminActionQueueCategoryDef("coin_withdrawals").listHref).toBe("/admin/finance/withdrawals?status=REQUESTED");
-    expect(read("components/admin/action-queue/AdminActionQueueCardGrid.tsx")).toContain(
-      "data-admin-queue-category={c.key}"
+    expect(getAdminActionQueueCategoryDef("coin_withdrawals").listHref).toBe(
+      "/admin/finance/withdrawals?status=REQUESTED"
     );
+    expect(getAdminActionQueueCategoryDef("orders_attention").listHref).toContain("/admin/store-orders");
+    expect(getAdminActionQueueCategoryDef("platform_popup_pending").listHref).toContain("/admin/advertising");
+    expect(getAdminActionQueueCategoryDef("partner_pending").listHref).toContain("PENDING_REVIEW");
   });
 
   it("queue loader counts new ARO-AC-001 sources; exposes unavailable", () => {
@@ -97,27 +112,19 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     );
   });
 
-  it("return context helper preserved for Action Center links", () => {
+  it("returnTo helper preserved for admin ops deep links; F4 pending uses registry listHref", () => {
     const href = withAdminReturnTo("/admin/store-settlements?settlement_status=scheduled", "/admin");
     expect(href).toContain("returnTo=%2Fadmin");
     expect(href.startsWith("/admin/store-settlements")).toBe(true);
-    expect(read("components/admin/dashboard/AdminActionCenter.tsx")).toContain("withAdminReturnTo");
+    expect(read("lib/admin/metrics/build-admin-dashboard-overview.ts")).toContain("href: def.listHref");
   });
 
-  it("no new aggregate DB / mutation authority in Action Center", () => {
+  it("CUT E keeps Action Center module file markers (not mounted on /admin)", () => {
     const ui = read("components/admin/dashboard/AdminActionCenter.tsx");
+    expect(ui).toContain("data-admin-action-center");
+    expect(ui).toContain("data-admin-control-plane");
     expect(ui).not.toContain(".insert(");
     expect(ui).not.toContain(".update(");
     expect(ui).not.toContain(".delete(");
-    expect(ui).toContain("useAdminStorePointPendingCount");
-  });
-
-  it("layers A–D markers present; tablet-friendly grid classes", () => {
-    const ui = read("components/admin/dashboard/AdminActionCenter.tsx");
-    expect(ui).toContain("data-aro-ac-top-summary");
-    expect(ui).toContain("data-aro-ac-action-required");
-    expect(ui).toContain("data-aro-ac-domain-health");
-    expect(ui).toContain("data-aro-ac-common-ops");
-    expect(ui).toContain("sm:grid-cols-2 xl:grid-cols-3");
   });
 });

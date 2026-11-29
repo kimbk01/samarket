@@ -145,6 +145,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/messenger",
   ],
   system: [
+    "/admin",
     "/admin/app/countries",
     "/admin/app/languages",
     "/admin/app/meta",
