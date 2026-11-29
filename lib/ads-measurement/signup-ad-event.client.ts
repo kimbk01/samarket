@@ -39,6 +39,18 @@ function pluginAvailable(): boolean {
   return cap?.isNativePlatform?.() === true && cap.isPluginAvailable?.(AD_SIGNUP_EVENT_PLUGIN_ID) === true;
 }
 
+/**
+ * 가입 방법 — 네이티브 가입(Android Google·iOS Apple·Kakao)은 서버가 `app_metadata.dibay_native_provider` 마커를 넣고
+ * `provider` 는 합성 이메일 계정이라 "email" 로 남는다(`lib/auth/native/native-owner-session.server.ts`). 마커를 먼저 본다.
+ * (서버 전용 모듈이라 키 이름만 같은 값으로 쓴다.)
+ */
+export function resolveAdSignupMethod(appMetadata: unknown): AdSignupMethod {
+  const m = appMetadata && typeof appMetadata === "object" ? (appMetadata as Record<string, unknown>) : {};
+  const nativeProvider = m.dibay_native_provider;
+  if (nativeProvider === "google" || nativeProvider === "apple" || nativeProvider === "kakao") return nativeProvider;
+  return normalizeAdSignupMethod(m.provider);
+}
+
 export function normalizeAdSignupMethod(provider: unknown): AdSignupMethod {
   const p = typeof provider === "string" ? provider.trim().toLowerCase() : "";
   if (p === "google" || p === "apple" || p === "email") return p;
@@ -63,13 +75,19 @@ function readSent(userId: string): boolean {
   }
 }
 
+/** 기록을 다시 읽어 확인 — 쓰기만 실패하면 같은 사람에게 7일 동안 거듭 보내게 되므로(재감사 #3) 이번 실행 동안 막는다 */
 function markSent(userId: string): void {
   try {
     window.localStorage.setItem(SENT_KEY_PREFIX + userId, "1");
+    if (window.localStorage.getItem(SENT_KEY_PREFIX + userId) === "1") return;
   } catch {
-    /* 기록 실패 — 다음 알림 때 readSent 가 다시 판단 */
+    /* 아래에서 이번 실행 동안 막는다 */
   }
+  sentThisRun.add(userId);
 }
+
+/** 기기 기록이 안 될 때의 이번 실행 한정 기록 */
+const sentThisRun = new Set<string>();
 
 let inFlight = false;
 
@@ -86,8 +104,8 @@ export async function sendAdSignupEventIfDue(nowMs = Date.now()): Promise<boolea
     const user = data.session?.user;
     if (!user?.id) return false;
     if (!isNewAccountForAdSignup(user.created_at, nowMs)) return false;
-    if (readSent(user.id)) return false;
-    const method = normalizeAdSignupMethod(user.app_metadata?.provider);
+    if (sentThisRun.has(user.id) || readSent(user.id)) return false;
+    const method = resolveAdSignupMethod(user.app_metadata);
     const result = await DibayAdEvents.signupComplete({ method });
     if (result && (result.meta === true || result.firebase === true || result.tiktok === true)) {
       markSent(user.id);
@@ -115,4 +133,5 @@ export function installAdSignupEvent(): void {
 export function resetAdSignupEventForTests(): void {
   installed = false;
   inFlight = false;
+  sentThisRun.clear();
 }

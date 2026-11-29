@@ -30,6 +30,7 @@ import {
   isNewAccountForAdSignup,
   normalizeAdSignupMethod,
   resetAdSignupEventForTests,
+  resolveAdSignupMethod,
   sendAdSignupEventIfDue,
 } from "@/lib/ads-measurement/signup-ad-event.client";
 
@@ -126,6 +127,60 @@ describe("가입 완료 순간 1회만 보낸다", () => {
     setRegistrationPendingFromServer(null);
     expect(await sendAdSignupEventIfDue(NOW)).toBe(false);
     expect(signupComplete).not.toHaveBeenCalled();
+  });
+});
+
+describe("재감사 보완 — 실패 상황 재현", () => {
+  it("완료 알림이 동시에 두 번 와도 한 번만 보낸다", async () => {
+    let release: (v: Record<string, boolean>) => void = () => undefined;
+    signupComplete.mockImplementationOnce(() => new Promise((r) => (release = r)));
+    setRegistrationPendingFromServer(null);
+    const first = sendAdSignupEventIfDue(NOW);
+    const second = await sendAdSignupEventIfDue(NOW); // 첫 호출이 끝나기 전
+    expect(second).toBe(false);
+    await flush();
+    release({ meta: true, firebase: true, tiktok: true });
+    expect(await first).toBe(true);
+    expect(signupComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it("기기 저장소 쓰기만 실패해도 같은 실행에서 다시 보내지 않는다", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    try {
+      setRegistrationPendingFromServer(null);
+      expect(await sendAdSignupEventIfDue(NOW)).toBe(true);
+      expect(await sendAdSignupEventIfDue(NOW)).toBe(false);
+      expect(signupComplete).toHaveBeenCalledTimes(1);
+    } finally {
+      setItem.mockRestore();
+    }
+  });
+
+  it("기기 저장소 읽기가 실패하면 중복을 막을 수 없으므로 보내지 않는다", async () => {
+    const getItem = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    try {
+      setRegistrationPendingFromServer(null);
+      expect(await sendAdSignupEventIfDue(NOW)).toBe(false);
+      expect(signupComplete).not.toHaveBeenCalled();
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
+  it("네이티브 가입(Android Google·iOS Apple)은 provider 가 email 이어도 마커로 가입 방법을 보낸다", async () => {
+    sessionUser = { id: "u-g", created_at: "2026-11-28T10:00:00Z", app_metadata: { provider: "email", dibay_native_provider: "google" } };
+    setRegistrationPendingFromServer(null);
+    expect(await sendAdSignupEventIfDue(NOW)).toBe(true);
+    expect(signupComplete).toHaveBeenLastCalledWith({ method: "google" });
+    expect(resolveAdSignupMethod({ provider: "email", dibay_native_provider: "apple" })).toBe("apple");
+    expect(resolveAdSignupMethod({ provider: "kakao" })).toBe("kakao");
+    expect(resolveAdSignupMethod({ provider: "email" })).toBe("email");
+    expect(resolveAdSignupMethod({ provider: "email", dibay_native_provider: "evil" })).toBe("email");
+    expect(resolveAdSignupMethod(null)).toBe("other");
   });
 });
 
