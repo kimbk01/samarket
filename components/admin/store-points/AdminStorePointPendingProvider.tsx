@@ -104,6 +104,10 @@ import {
   adminBellIsIdle,
   adminBellPollDue,
 } from "@/lib/admin/admin-bell-poll-policy";
+import {
+  createAdminBellRealtimeThrottle,
+  type AdminBellRealtimeThrottle,
+} from "@/lib/admin/admin-bell-realtime-throttle";
 import { subscribeAdminUserActivity } from "@/lib/admin/admin-user-activity";
 import type { AdminNotificationPreferenceStorageRow } from "@/lib/notifications/policy/notification-preference-storage-normalizer";
 import type { NormalizedNotificationPreferenceSnapshot } from "@/lib/notifications/policy/notification-preference-normalized-snapshot";
@@ -994,6 +998,23 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   /** 화면(문의 답변 등)이 처리 직후 부르는 다시 읽기 = 새로 읽기 (서버·클라이언트 캐시 건너뜀) */
   const refreshAfterAction = useCallback(() => refresh({ fresh: true }), [refresh]);
 
+  /**
+   * 실시간 신호·알림 변경으로 하는 새로 읽기 — 창마다 5초에 최대 1번 + 간격 안 신호는 끝에 1번 더
+   * (`admin-bell-realtime-throttle.ts`: 호출 상한 = main 의 5초 응답 캐시와 같고, 5초 안 두 번째 신호도 놓치지 않음).
+   */
+  const refreshRef = useRef(refresh);
+  refreshRef.current = refresh;
+  const realtimeThrottleRef = useRef<AdminBellRealtimeThrottle | null>(null);
+  if (realtimeThrottleRef.current == null) {
+    realtimeThrottleRef.current = createAdminBellRealtimeThrottle({
+      run: () => void runSingleFlight("admin:store-point-charges:realtime", () => refreshRef.current({ fresh: true })),
+    });
+  }
+  useEffect(() => {
+    const throttle = realtimeThrottleRef.current;
+    return () => throttle?.dispose();
+  }, []);
+
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -1019,7 +1040,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         void refresh();
       }
     });
-    const onUpdated = () => void refresh({ fresh: true });
+    const onUpdated = () => realtimeThrottleRef.current?.trigger();
     let queueChangedTimer: number | null = null;
     /** Admin mutation in this tab → re-read now, and once more after in-flight reads settle. */
     const onQueueChanged = () => {
@@ -1072,7 +1093,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       rtTimeoutRef.current = window.setTimeout(() => {
         rtTimeoutRef.current = null;
-        void runSingleFlight("admin:store-point-charges:realtime", () => refresh({ fresh: true }));
+        realtimeThrottleRef.current?.trigger();
       }, 300);
     };
 

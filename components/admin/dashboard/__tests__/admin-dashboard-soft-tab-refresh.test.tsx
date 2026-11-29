@@ -121,7 +121,8 @@ describe("대시보드 soft tab · fresh 1비행", () => {
         JSON.stringify({
           ok: true,
           tab,
-          generatedAt: "2026-10-20T10:00:00.000Z",
+          /** 새로고침 응답 = 18:00 PHT, 탭 이동 조용한 조회 = 17:00 PHT — 새로고침 결과가 화면에 들어왔는지 값으로 본다 */
+          generatedAt: String(url).includes("fresh=1") ? "2026-10-20T10:00:00.000Z" : "2026-10-20T09:00:00.000Z",
           todayPht: "2026-10-20",
           period: { id: "today", fromDay: "2026-10-20", toDay: "2026-10-20" },
           band: [],
@@ -146,6 +147,7 @@ describe("대시보드 soft tab · fresh 1비행", () => {
     await flush();
     expect(signals[0]?.aborted).toBe(false);
     expect(host.querySelector('[data-admin-dashboard-refreshing="0"]')).not.toBeNull();
+    expect(host.textContent).toContain("18:00 PHT");
   });
 
   it("화면을 나가면 진행 중인 조회를 취소한다", async () => {
