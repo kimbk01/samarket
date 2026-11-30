@@ -13,7 +13,12 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import type { FeedAdDomain, FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
 import { normalizeFeedAdTopicSlug } from "@/lib/ads/feed-ad-placement";
-import { countFeedAdPoolOccupancy, feedAdPoolCapacity, feedAdPoolKey } from "@/lib/ads/feed-ad-pool-capacity";
+import {
+  countFeedAdPoolOccupancy,
+  feedAdPoolCapacity,
+  feedAdPoolKey,
+  type FeedAdPoolCapacitySetting,
+} from "@/lib/ads/feed-ad-pool-capacity";
 import {
   FEED_AD_RECOMMENDED_UPLOAD,
   FEED_AD_UPLOAD_MAX_FILE_BYTES,
@@ -128,6 +133,7 @@ export function AdminFeedAdCreatePage({
   const [uploading, setUploading] = useState<number | null>(null);
   /** 풀별 점유 수 — 키 = 위치 + 대상(업종/주제) · 서버 검사·DB 트리거와 같은 풀 (광고 S-3) */
   const [usedByPool, setUsedByPool] = useState<Record<string, number>>({});
+  const [capacitySettings, setCapacitySettings] = useState<FeedAdPoolCapacitySetting[]>([]);
 
   useEffect(() => {
     if (lockedDomain) setDomain(lockedDomain);
@@ -178,6 +184,10 @@ export function AdminFeedAdCreatePage({
         }))
       );
       setUsedByPool(Object.fromEntries(counts));
+      // 라운지 상한 = 어드민 「라운지 배너 자리」 설정값 (2026-11-30) — 상한만 읽는 가벼운 조회 · 실패하면 코드 기본값
+      const lr = await fetch("/api/admin/feed-ads/lounge-slots?capacityOnly=1", { credentials: "include" }).catch(() => null);
+      const lj = (lr && lr.ok ? await lr.json().catch(() => ({})) : {}) as { settings?: FeedAdPoolCapacitySetting[] };
+      if (Array.isArray(lj.settings)) setCapacitySettings(lj.settings);
     } catch {
       /* capacity is informational */
     }
@@ -195,7 +205,10 @@ export function AdminFeedAdCreatePage({
     return surfaceMode === "home" ? "COMMUNITY_HOME" : "COMMUNITY_TOPIC";
   }, [domain, surfaceMode]);
 
-  const capacity = feedAdPoolCapacity(placement);
+  const capacity = feedAdPoolCapacity(placement, {
+    target: placement === "COMMUNITY_TOPIC" ? normalizeFeedAdTopicSlug(targetTopicSlug) : "",
+    settings: capacitySettings,
+  });
   const used =
     usedByPool[
       feedAdPoolKey(placement, {

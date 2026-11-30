@@ -18,7 +18,11 @@ import {
   isFeedAdCommunityTopicTargetAllowed,
   normalizeFeedAdTopicSlug,
 } from "@/lib/ads/feed-ad-placement";
-import { getFeedAdProductOrThrow, listActiveFeedAdProductsOrThrow } from "@/lib/ads/feed-ad-products";
+import {
+  feedAdProductMatchesPlacement,
+  getFeedAdProductOrThrow,
+  listActiveFeedAdProductsOrThrow,
+} from "@/lib/ads/feed-ad-products";
 import {
   FEED_AD_POTENTIALLY_OPEN_REQUEST_STATUSES,
   findCurrentFeedAdBanner,
@@ -488,6 +492,10 @@ export async function POST(req: NextRequest) {
   }
   if (product.domain === "community" && !placement.startsWith("COMMUNITY_")) {
     return NextResponse.json({ ok: false, error: "placement_domain_mismatch" }, { status: 400 });
+  }
+  // 라운지 상품 구분 (2026-11-30): 전체 배너 상품 = 라운지 전체 · 주제 배너 상품 = 주제
+  if (!feedAdProductMatchesPlacement(product, placement)) {
+    return NextResponse.json({ ok: false, error: "product_scope_mismatch" }, { status: 400 });
   }
   if (placement === "TRADE_CATEGORY" && !String(body.targetCategoryId ?? "").trim()) {
     return NextResponse.json({ ok: false, error: "category_required" }, { status: 400 });

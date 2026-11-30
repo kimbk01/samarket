@@ -11,6 +11,7 @@ import {
   feedAdPoolKey,
   feedAdPoolOccupiesCampaign,
   feedAdPoolTargetKey,
+  type FeedAdPoolCapacitySetting,
 } from "@/lib/ads/feed-ad-pool-capacity";
 import { translate } from "@/lib/i18n/messages";
 import { listFeedAdCampaignsForAdmin } from "@/lib/ads/feed-ad-campaigns-db";
@@ -222,7 +223,9 @@ function feedExposureHint(status: string): string | null {
 export function projectFeedPoolInventories(
   campaigns: readonly FeedAdCampaignView[],
   eventPromoByCampaignId?: ReadonlyMap<string, { eventId: string }>,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  /** 위치별 상한 설정 (DB · 2026-11-30) — 없으면 코드 기본값 */
+  capacitySettings?: readonly FeedAdPoolCapacitySetting[] | null
 ): FeedPoolInventory[] {
   const byPlacement = new Map<FeedAdPlacement, FeedAdCampaignView[]>();
   for (const key of FEED_POOL_PLACEMENTS) byPlacement.set(key, []);
@@ -240,7 +243,6 @@ export function projectFeedPoolInventories(
 
   return FEED_POOL_PLACEMENTS.map((placementKey) => {
     const meta = feedTitles(placementKey);
-    const perTargetCapacity = feedAdPoolCapacity(placementKey);
     const rows = byPlacement.get(placementKey) ?? [];
     const targetKeys = [...new Set(rows.map((c) => feedAdPoolTargetKey(placementKey, c)))].sort();
     if (targetKeys.length === 0) targetKeys.push("");
@@ -250,11 +252,12 @@ export function projectFeedPoolInventories(
         targetTopicSlug: placementKey === "COMMUNITY_TOPIC" ? targetKey : null,
       });
       const tUsed = occupancy.get(poolKey) ?? 0;
-      const tRemaining = Math.max(0, perTargetCapacity - tUsed);
+      const tCapacity = feedAdPoolCapacity(placementKey, { target: targetKey, settings: capacitySettings });
+      const tRemaining = Math.max(0, tCapacity - tUsed);
       return {
         targetKey,
         used: tUsed,
-        capacity: perTargetCapacity,
+        capacity: tCapacity,
         remaining: tRemaining,
         status: tRemaining > 0 ? ("available" as const) : ("full" as const),
         campaignIds: rows.filter((c) => feedAdPoolTargetKey(placementKey, c) === targetKey).map((c) => c.id),
@@ -430,12 +433,19 @@ export function eligiblePopupIdsForSurface(input: {
 export async function loadPlacementInventory(
   sb: SupabaseClient
 ): Promise<PlacementInventoryModel> {
-  const [feedCampaigns, heroSlots, popupCandidates, popupAdmin] = await Promise.all([
+  const [feedCampaigns, heroSlots, popupCandidates, popupAdmin, capacityRes] = await Promise.all([
     listFeedAdCampaignsForAdmin(sb),
     loadHeroPlacementSlots(sb),
     loadPlatformPopupCandidates(sb, {}),
     listPlatformPopupAdminCampaigns(sb, { limit: 200 }),
+    // 위치별 상한 설정 (2026-11-30) — 이 파일은 화면에서도 import 하므로 server-only 모듈 대신 직접 읽는다
+    sb.from("feed_ad_pool_capacity_settings").select("placement, target, capacity"),
   ]);
+  const capacitySettings: FeedAdPoolCapacitySetting[] = (capacityRes.error ? [] : capacityRes.data ?? []).map((r) => ({
+    placement: String((r as { placement?: string }).placement ?? "").toUpperCase(),
+    target: String((r as { target?: string }).target ?? ""),
+    capacity: Math.floor(Number((r as { capacity?: number }).capacity ?? 0)),
+  }));
 
   /** ID-based: Dist channel_ref_id → Event (INLINE Event banners only). */
   const eventPromoByCampaignId = new Map<string, { eventId: string }>();
@@ -499,7 +509,7 @@ export async function loadPlacementInventory(
   const heroGuide = DELIVERY_AD_BANNER_PIXEL_GUIDE.STORES_HOME_HERO;
 
   return {
-    feedPools: projectFeedPoolInventories(feedCampaigns, eventPromoByCampaignId),
+    feedPools: projectFeedPoolInventories(feedCampaigns, eventPromoByCampaignId, Date.now(), capacitySettings),
     hero: {
       capacity: DELIVERY_HERO_CAPACITY,
       placementKey: "STORES_HOME_HERO",
@@ -590,7 +600,10 @@ export const LEDGER_SURFACE_BASE: ReadonlyArray<{ group: LedgerSurfaceGroup; loc
 /** 대상별로 칸을 더 나누는 지면 (업종 상단·업종 목록·카테고리·주제) */
 const LEDGER_SURFACE_SPLIT_BY_TARGET = new Set(["STORES_CATEGORY_TOP", "STORES_CATEGORY_FEED", "TRADE_CATEGORY", "COMMUNITY_TOPIC"]);
 
-export function ledgerSurfaceCapacity(locationKey: string): number | null {
+export function ledgerSurfaceCapacity(
+  locationKey: string,
+  capacitySettings?: readonly FeedAdPoolCapacitySetting[] | null
+): number | null {
   switch (locationKey) {
     case "STORES_HOME_HERO":
       return DELIVERY_HERO_CAPACITY;
@@ -602,7 +615,8 @@ export function ledgerSurfaceCapacity(locationKey: string): number | null {
     case "TRADE_CATEGORY":
     case "COMMUNITY_HOME":
     case "COMMUNITY_TOPIC":
-      return feedAdPoolCapacity(locationKey);
+      // 라운지 상한 = 어드민 「라운지 배너 자리」 설정값 (재감사 6 · 2026-11-30)
+      return feedAdPoolCapacity(locationKey, { settings: capacitySettings });
     case "TRADE_BOOST_TOP":
     case "COMMUNITY_BOOST_TOP":
       return 1;
@@ -630,7 +644,10 @@ type LocationCountRow = {
  * 원장 위치 수 → 지면 칸. 팝업·PTR 은 화면 목록(`COMMUNITY,TRADE`)에 그 화면이 들어 있으면 그 칸에 센다
  * (원장 거름 `?location=POPUP|TRADE` 와 같은 규칙). 전체 화면(GLOBAL) 팝업·PTR 은 「전체 화면」 칸에 따로 센다.
  */
-export function projectLedgerSurfaceMap(rows: readonly LocationCountRow[]): LedgerSurfaceCell[] {
+export function projectLedgerSurfaceMap(
+  rows: readonly LocationCountRow[],
+  capacitySettings?: readonly FeedAdPoolCapacitySetting[] | null
+): LedgerSurfaceCell[] {
   const cells: LedgerSurfaceCell[] = [];
   const add = (group: LedgerSurfaceGroup, key: string, target: string | null, name: string | null) => {
     const matches = rows.filter((r) => {
@@ -644,7 +661,7 @@ export function projectLedgerSurfaceMap(rows: readonly LocationCountRow[]): Ledg
       return String(r.locationTarget ?? "").toLowerCase() === target.toLowerCase();
     });
     const sum = (tab: string) => matches.filter((r) => r.statusTab === tab).reduce((a, r) => a + r.n, 0);
-    const capacity = ledgerSurfaceCapacity(key);
+    const capacity = ledgerSurfaceCapacity(key, capacitySettings);
     const live = sum("live");
     const waiting = sum("waiting");
     const aggregate = target == null && LEDGER_SURFACE_SPLIT_BY_TARGET.has(key);

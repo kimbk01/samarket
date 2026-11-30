@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>라운지 배너 자리 배분 · 주제/전체 계약 · 어드민 관리 설계안 (2026-11-30)</title>
+<style>
+  :root{--fg:#1a1a1a;--muted:#6b7280;--border:#e5e7eb;--app:#f4f5f2;--ok:#067647;--warn:#b54708}
+  body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--fg);line-height:1.6}
+  main{max-width:1000px;margin:0 auto;padding:28px 20px 60px}
+  h1{font-size:23px;margin:0 0 4px} h2{font-size:18px;margin:34px 0 10px;padding-top:14px;border-top:1px solid var(--border)}
+  .sub{color:var(--muted);font-size:14px}
+  table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
+  th,td{border:1px solid var(--border);padding:7px 9px;text-align:left;vertical-align:top} th{background:var(--app)}
+  code{background:var(--app);padding:1px 4px;border-radius:3px;font-size:12.5px}
+  .box{border:1px solid var(--border);border-radius:4px;padding:12px 16px;margin:10px 0}
+  .slot{display:inline-block;border:1px solid #f97316;background:#fff7ed;border-radius:4px;padding:2px 8px;margin:2px}
+  .post{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:2px 8px;margin:2px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>라운지 배너 — 자리 배분 · 주제/전체 계약 · 어드민 관리 설계안</h1>
+<p class="sub">2026-11-30 PHT · Owner 지시: 「1배너 자리에 3개가 슬라이드되고, 더 늘어나면 다른 위치에 배너가 있고, 주제별·전체에 나오는 계약이 필요하다. 계획·설계·어드민 관리」 · <b>승인 전 구현하지 않음</b></p>
+
+<h2>1. 지금 규칙 (코드·운영 DB 확인)</h2>
+<table>
+<tr><th>항목</th><th>지금</th><th>근거</th></tr>
+<tr><td>한 자리</td><td>서로 다른 광고 최대 3개 넘김(4초). 라운지 광고 1개 = 그림 1장(#743)</td><td><code>FEED_AD_SLOT_MAX_CAMPAIGNS</code> · <code>FeedAdBannerCarousel</code></td></tr>
+<tr><td>자리 간격</td><td>글 4~6개마다 1자리, 앱을 열 때마다 위치가 바뀜</td><td><code>lib/ads/feed-ad-slot-policy.ts</code></td></tr>
+<tr><td>자리별 광고 고르기</td><td>자리마다 <b>섞어 뽑기</b>(1시간 단위·세션 단위). 「1번 자리 = 1~3번째, 2번 자리 = 4~6번째」 규칙이 <b>없다</b> — 같은 광고가 여러 자리에 다시 나올 수 있음</td><td><code>rotateFeedAdCampaignsForSlot</code></td></tr>
+<tr><td>등록 상한</td><td>운영 DB 가 위치별 진행 중 광고 <b>3개 고정</b>(전체 3 · 주제마다 3). 어드민에서 바꿀 수 없음</td><td>DB 트리거 <code>feed_ad_campaigns_pool_capacity_guard</code> (<code>v_cap := 3</code>)</td></tr>
+<tr><td>「전체」 탭(최신·인기)</td><td>전체 광고 + <b>모든 주제 광고</b>가 섞여 나옴 (최대 3 + 3×8 = 27)</td><td><code>listEligibleCampaignsForPlacement</code></td></tr>
+<tr><td>주제 탭 (자유게시판 등 8개)</td><td>그 주제 광고만. 전체 광고는 안 나옴</td><td>같은 함수</td></tr>
+<tr><td>「추천」 탭 · 동네 탭</td><td>배너 없음</td><td><code>resolveCommunityFeedSurface</code></td></tr>
+<tr><td>상품·가격</td><td>라운지 배너 상품 1종(3·7·14일), 전체/주제 구분 없음</td><td>운영 <code>feed_ad_products</code></td></tr>
+</table>
+
+<h2>2. 계약안 — 자리 배분: 위치·순서 모두 무작위 (Owner 2026-11-30 「누구는 먼저·누구는 늦게가 아니라 랜덤 규칙으로」)</h2>
+<div class="box">
+<p><b>원칙</b>: 어떤 광고도 정해진 앞자리가 없다. 사람마다·앱을 열 때마다 <b>무작위로</b> 섞되, 아래 규칙으로 <b>모든 광고가 같은 확률·같은 횟수</b>로 나오게 한다.</p>
+<ol>
+<li><b>섞는 시점(한 번의 무작위)</b>: 앱을 열 때와 라운지를 당겨 새로고침할 때 그 화면의 광고 줄을 새로 섞는다. 같은 시점 안에서 스크롤·다음 페이지를 불러와도 순서는 그대로(화면이 흔들리지 않게).</li>
+<li><b>순서 섞기</b>: 그 화면에 나올 광고 전부를 <b>한 번에 고르게 섞는다</b>(피셔-예이츠 방식 — 모든 순서가 같은 확률). 우선순위·등록 순서·결제 금액은 순서에 쓰지 않는다.</li>
+<li><b>자리 배분</b>: 섞은 줄을 앞에서부터 3개씩 묶어 1번 자리 → 2번 자리 … 로 준다. 한 자리 안의 3개도 이미 섞인 순서라 넘김 첫 장도 무작위.</li>
+<li><b>겹치지 않음</b>: 한 바퀴(모든 광고가 한 번씩) 돌기 전에는 같은 광고가 두 번 나오지 않는다. 다 돌면 <b>새로 섞어</b> 다음 바퀴(바로 앞 자리와 같은 광고가 이어 붙지 않게 첫 칸만 바꿈).</li>
+<li><b>위치(어느 글 뒤에 자리가 생기나)</b>: 지금처럼 글 4~6개마다 무작위 간격 — 같은 섞는 시점 안에서는 그대로.</li>
+<li><b>주제 탭</b>: 그 주제 광고와 전체 광고를 <b>한 줄로 함께 섞는다</b>(먼저 나오는 쪽 없음).</li>
+<li><b>공정성 확인</b>: 광고별 노출 수(<code>feed_ad_events</code>)를 하루 단위로 모아, 같은 화면 광고끼리 노출 몫이 평균에서 크게 벗어나면(±30% 이상) 어드민에 경고.</li>
+<li>광고가 0개면 자리를 그리지 않는다 — 글 목록 그대로.</li>
+</ol>
+<p>예) 전체 탭 광고 7개(A~G) — 사람 1: <span class="slot">자리1: E·A·G</span><span class="post">글×5</span><span class="slot">자리2: C·F·B</span><span class="post">글×4</span><span class="slot">자리3: D</span> … / 사람 2: <span class="slot">자리1: B·D·A</span> … / 같은 사람이 앱을 다시 열면 또 새로 섞임.</p>
+<p><b>지금과 다른 점</b>: 지금도 섞기는 하지만 자리마다 따로 뽑아 <b>같은 광고가 여러 자리에 다시 나오고, 안 나오는 광고가 생길 수 있다</b>(1시간 단위 고정). 새 규칙은 한 바퀴 안에서 모두 한 번씩 · 겹침 없음 · 섞는 시점 = 앱 열기·새로고침.</p>
+</div>
+
+<h2>3. 계약안 — 주제별 · 전체</h2>
+<table>
+<tr><th>광고 종류(상품)</th><th>나오는 화면</th><th>줄 안 순서</th><th>등록 상한(기본)</th></tr>
+<tr><td><b>라운지 전체 배너</b> (지금 <code>COMMUNITY_HOME</code>)</td><td>「전체」(최신·인기) · 「추천」 · <b>모든 주제 탭</b></td><td>무작위 (주제 탭에서는 주제 광고와 함께 섞음)</td><td>9개 (= 3자리 분량)</td></tr>
+<tr><td><b>라운지 주제 배너</b> (지금 <code>COMMUNITY_TOPIC</code>)</td><td><b>그 주제 탭에서만</b></td><td>무작위 (전체 광고와 함께 섞음)</td><td>주제마다 6개 (= 2자리 분량)</td></tr>
+<tr><td>동네 탭</td><td colspan="3">배너 없음 (지금 그대로)</td></tr>
+</table>
+<p><b>바뀌는 점</b> ① 「전체」 탭에 주제 광고가 섞이던 것을 뺀다 — 주제 광고는 그 주제를 고른 사람에게만(주제 구매 의미 보장). ② 전체 광고는 주제 탭에도 나온다 — 「전체」를 산 광고주가 라운지 어디서나 보이게. ③ 「추천」 탭에도 전체 배너.</p>
+<p><b>예)</b> 「맛집」 탭 = 맛집 주제 광고(최대 6) + 전체 광고(최대 9)를 한 줄로 섞음 → §2 대로 3개씩 자리.</p>
+
+<h2>4. 어드민 관리 (「라운지 배너 자리」 화면)</h2>
+<table>
+<tr><th>기능</th><th>내용</th></tr>
+<tr><td>화면별 현황</td><td>왼쪽: 전체 · 추천 · 주제 8개 목록(각각 진행 중 개수 / 상한). 오른쪽: 그 화면에 나오는 광고 목록(순서 없음) + <b>무작위 미리보기</b> 3회(「다시 섞기」 버튼 — 매번 다른 배분이 나오는 것을 눈으로 확인)</td></tr>
+<tr><td>공정성</td><td>광고별 어제·오늘 노출 수와 화면 안 몫(예: 7개면 기대 14%) · 크게 벗어나면 경고 표시. <b>순서를 사람이 정하는 기능은 두지 않는다</b></td></tr>
+<tr><td>상한 설정</td><td>전체 배너 상한 · 주제 배너 상한(주제별 따로 가능) — 숫자 입력, 저장 시 DB 트리거가 이 값을 읽는다(지금 3 고정 → 설정값)</td></tr>
+<tr><td>등록 연결</td><td>등록·수정 화면 「나오는 곳」에서 「라운지 전체」/「주제 고르기」 선택 → 자리가 차 있으면 「상한 n개가 찼습니다」</td></tr>
+<tr><td>기기별 미리보기</td><td>지금 만든 15개 기기 미리보기에 「자리 n번째」 표시</td></tr>
+<tr><td>상품·가격</td><td>회원 신청 상품을 「라운지 전체」·「라운지 주제」 2종으로 나눔 (금액은 <b>Owner 결정</b> — 지금 3·7·14일 750/1,500/2,700P 1종)</td></tr>
+</table>
+
+<h2>5. 바뀌는 곳 (승인 후 구현 — 한 PR)</h2>
+<table>
+<tr><th>구분</th><th>변경</th></tr>
+<tr><td>DB (Owner 승인 후 적용)</td><td>위치별 상한 설정 표(또는 기존 설정 표에 칸) · 트리거가 3 대신 설정값 읽기 (순서는 저장하지 않음 — 무작위)</td></tr>
+<tr><td>서버</td><td>화면별 광고 줄 만들기(전체/추천/주제별 규칙 §3) · 공개 응답에 순서 포함</td></tr>
+<tr><td>고객 화면</td><td>앱 열기·새로고침마다 화면 광고 줄을 한 번 고르게 섞고 자리 n = n번째 묶음(§2) · 한 바퀴 겹침 없음 · 「추천」 탭 배너 켜기. 노출 기록은 지금 그대로(자리 번호 함께 기록)</td></tr>
+<tr><td>시험</td><td>같은 광고 7개로 1만 번 섞어 자리1 첫 칸 확률이 각 1/7(±1%) · 한 바퀴 겹침 0 · 같은 시점 스크롤 순서 불변</td></tr>
+<tr><td>어드민</td><td>「라운지 배너 자리」 화면 신설(§4) · 등록·수정 「나오는 곳」 문구 정리</td></tr>
+<tr><td>계약 문서</td><td>피드 배너 잠금 문서의 「전체 = 전체+모든 주제」「주제 = 그 주제만」 줄 교체 · 상한 3 → 설정값</td></tr>
+<tr><td>영향 없음</td><td>마켓(거래) 배너 · 배달 배너 · 팝업</td></tr>
+</table>
+
+<h2>6. Owner 결정 사항 — 권장안</h2>
+<table>
+<tr><th>#</th><th>결정할 것</th><th>권장</th><th>이유</th></tr>
+<tr><td>1</td><td>주제/전체 계약</td><td><b>§3 그대로 승인</b>: 전체 배너 = 전체·추천·모든 주제 탭 / 주제 배너 = 그 주제 탭에서만(그 탭에서 먼저) / 동네 탭 없음</td><td>
+① 주제 광고가 「전체」에 섞이면 주제를 고른 의미가 없어지고 전체 자리를 주제 광고가 차지한다(지금 전체 탭 최대 27개 섞임).<br>
+② 「전체」를 산 광고주는 라운지 어디서나 보여야 값이 맞다.<br>
+③ 「추천」 탭은 지금 배너가 없어 노출 기회를 버리고 있다 — 전체 배너로 채운다.</td></tr>
+<tr><td>2</td><td>기본 상한</td><td><b>전체 9개 · 주제 6개</b>(주제별 따로 바꿀 수 있게)</td><td>
+① 한 자리 3개 넘김 기준으로 전체 = 3자리 분량, 주제 = 2자리 분량.<br>
+② 글 4~6개마다 1자리라 첫 페이지(글 20개)에 자리 3~4개 — 전체 9개면 첫 페이지에서 광고가 한 번씩 다 보인다. 그보다 많으면 뒤 광고는 스크롤을 많이 해야 보여 광고주 불만이 생긴다.<br>
+③ 주제 탭에는 전체 광고도 뒤에 붙으므로 주제 6 + 전체 9 = 최대 15(5자리) — 첫 두 페이지 안.<br>
+④ 지금 3 고정보다 늘어나지만 상한은 어드민에서 바로 줄일 수 있다.</td></tr>
+<tr><td>3</td><td>회원 상품 금액</td><td>
+<b>라운지 주제 배너</b> = 지금 금액 그대로 3일 750P · 7일 1,500P · 14일 2,700P (지금 상품 id 그대로 사용)<br>
+<b>라운지 전체 배너</b> = 2배 3일 1,500P · 7일 3,000P · 14일 5,400P (새 상품 id 3개)</td><td>
+① 지금 라운지 배너 1종은 실제로 「전체」 탭에 나오지만 금액은 거래 배너와 같다(운영 <code>feed_ad_products</code> 확인) — 주제 배너로 옮겨도 기존 신청자·가격표가 그대로 맞는다.<br>
+② 전체 배너는 전체·추천·주제 8개 탭에 모두 나와 노출 범위가 가장 넓다. 탭별 실제 조회 수는 지금 기록이 없어 확인 못 함 → 출시 초기값 2배로 시작하고, 2주 뒤 노출 수(<code>feed_ad_events</code>)로 다시 정한다.<br>
+③ 금액은 어드민 상품 화면에서 바로 바꿀 수 있다(코드 변경 없음).</td></tr>
+</table>
+<p class="sub">위 권장으로 승인하시면 §5 한 PR 로 구현하고, 상한 설정 DB 변경은 같은 승인 범위로 적용합니다. 전당포 광고는 「전체 배너」로 등록하는 것을 권장합니다(라운지 어디서나 노출).</p>
+</main>
+</body>
+</html>

@@ -12,7 +12,7 @@ export const adsImpl1104FeedMessages = {
     /** FA-1 */
     ads_f_feed_name_hint: "거래·커뮤니티 피드 광고 위쪽에 광고주 이름으로 보입니다.",
     /** FA-2 */
-    ads_f_feed_topic_also_all_hint: "커뮤니티 주제 배너는 커뮤니티 전체 피드에도 나옵니다.",
+    ads_f_feed_topic_also_all_hint: "주제 배너는 그 주제 화면에서만 나옵니다. 그 화면에는 라운지 전체 배너도 함께 무작위로 나옵니다.",
     /** FA-4 · CX-16 · 공통 정본: 광고 어드민 날짜 라벨 */
     ads_f_start_pht: "시작 (PHT)",
     ads_f_end_pht: "종료 (PHT)",
@@ -36,7 +36,7 @@ export const adsImpl1104FeedMessages = {
     feed_ad_renew_result_unknown: "We could not confirm the renewal. Tap again to check the same payment.",
     feed_ad_renew_already_processed: "This renewal was already processed. The list has been refreshed.",
     ads_f_feed_name_hint: "Shown above trade and community feed ads as the advertiser name.",
-    ads_f_feed_topic_also_all_hint: "Community topic banners also appear in the all-topics community feed.",
+    ads_f_feed_topic_also_all_hint: "Topic banners show only on that topic. Lounge-wide banners also show there, mixed at random.",
     ads_f_start_pht: "Start (PHT)",
     ads_f_end_pht: "End (PHT)",
     ads_f_status_draft: "Draft",

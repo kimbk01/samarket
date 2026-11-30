@@ -26,7 +26,20 @@ export type FeedAdProduct = {
   active: boolean;
   /** 동시 저장 확인용 (광고 감사 A-1) — 저장할 때 이 값이 바뀌었으면 409 */
   updatedAt: string | null;
+  /** 라운지 상품 구분 (2026-11-30): all = 라운지 전체 배너 · topic = 라운지 주제 배너 · 거래는 null */
+  communityScope: FeedAdCommunityProductScope | null;
 };
+
+export type FeedAdCommunityProductScope = "all" | "topic";
+
+/** 라운지 상품이 이 위치에 맞는지 — 전체 배너 = COMMUNITY_HOME · 주제 배너 = COMMUNITY_TOPIC (예전 행처럼 구분 없으면 둘 다 허용) */
+export function feedAdProductMatchesPlacement(
+  product: Pick<FeedAdProduct, "domain" | "communityScope">,
+  placement: string
+): boolean {
+  if (product.domain !== "community" || !product.communityScope) return true;
+  return product.communityScope === "all" ? placement === "COMMUNITY_HOME" : placement === "COMMUNITY_TOPIC";
+}
 
 /** Deploy seed reference (migration 20261024120000) — tests / docs only. */
 export const FEED_AD_PRODUCT_DEPLOY_SEED = [
@@ -54,6 +67,10 @@ export function mapFeedAdProductRow(row: Record<string, unknown>): FeedAdProduct
     sortOrder: Number.isFinite(Number(row.sort_order)) ? Math.floor(Number(row.sort_order)) : 0,
     active: row.is_active !== false,
     updatedAt: typeof row.updated_at === "string" && row.updated_at ? row.updated_at : null,
+    communityScope:
+      row.community_scope === "all" || row.community_scope === "topic"
+        ? (row.community_scope as FeedAdCommunityProductScope)
+        : null,
   };
 }
 

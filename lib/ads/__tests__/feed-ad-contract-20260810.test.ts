@@ -80,9 +80,12 @@ describe("Community surface SSOT", () => {
     });
   });
 
-  it("TOPIC unset does not fall back to HOME ads", () => {
+  it("TOPIC unset does not fall back to HOME ads · 「추천」 탭 = 라운지 전체 배너 (2026-11-30)", () => {
     expect(resolveCommunityFeedSurface("", "topic").placement).toBeNull();
-    expect(resolveCommunityFeedSurface("recommended", "topic").placement).toBeNull();
+    expect(resolveCommunityFeedSurface("recommended", "topic")).toMatchObject({
+      placement: "COMMUNITY_HOME",
+      surfaceKey: "community:recommend",
+    });
   });
 });
 
@@ -141,30 +144,35 @@ describe("candidate pool + multi-campaign slot", () => {
     }),
   ];
 
-  it("ALL (COMMUNITY_HOME) eligible = HOME + all TOPIC; excludes ended", () => {
+  it("ALL (COMMUNITY_HOME) eligible = 라운지 전체 배너만 (주제 배너 섞지 않음 · 2026-11-30); excludes ended", () => {
     const elig = listEligibleCampaignsForPlacement(pool, {
       domain: "community",
       placement: "COMMUNITY_HOME",
       nowMs,
     });
     const ids = elig.map((c) => c.id).sort();
-    expect(ids).toEqual(["HOME1", "TA", "TB", "TC"]);
+    expect(ids).toEqual(["HOME1"]);
   });
 
-  it("TOPIC food = food only; no HOME; no other topic", () => {
+  it("TOPIC food = food 주제 + 라운지 전체 배너; no other topic (2026-11-30)", () => {
     const elig = listEligibleCampaignsForPlacement(pool, {
       domain: "community",
       placement: "COMMUNITY_TOPIC",
       topicSlug: "food",
       nowMs,
     });
-    expect(elig.map((c) => c.id)).toEqual(["TA"]);
+    expect(elig.map((c) => c.id).sort()).toEqual(["HOME1", "TA"]);
   });
 
   it("selectCampaignsForPlacement returns up to 3 distinct", () => {
-    const picked = selectCampaignsForPlacement(pool, {
+    const picked = selectCampaignsForPlacement([
+      ...pool,
+      camp({ id: "HOME2", placement: "COMMUNITY_HOME" }),
+      camp({ id: "HOME3", placement: "COMMUNITY_HOME" }),
+    ], {
       domain: "community",
-      placement: "COMMUNITY_HOME",
+      placement: "COMMUNITY_TOPIC",
+      topicSlug: "food",
       nowMs,
       feedSessionId: "m3",
       slotOrdinal: 0,

@@ -14,6 +14,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import type { FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
 import { rotateFeedAdCampaignsForSlot } from "@/lib/ads/feed-ad-placement";
+import { feedAdRandomSlotAt } from "@/lib/ads/feed-ad-random-slots";
 import type { FeedAdPublicCampaign, FeedAdPublicSlide } from "@/lib/ads/feed-ad-public-projection";
 import {
   FEED_AD_SLIDE_INTERVAL_MS,
@@ -109,7 +110,11 @@ export function FeedAdBannerCarousel({
 
   const selectedFromPool = useMemo(() => {
     if (!usePool) return null;
-    // PV-3: 풀은 서버가 이미 「지금 노출 가능 · 이 위치」만 보냈다 → 자리별 공정 회전만 한다(기간 재검사 없음)
+    // PV-3: 풀은 서버가 이미 「지금 노출 가능 · 이 위치」만 보냈다 → 자리별 배분만 한다(기간 재검사 없음)
+    if (domain === "community") {
+      // 라운지: 공정한 무작위 자리 배분 (Owner 승인 2026-11-30 · 설계 §2) — 섞는 시점 = 화면 세션(앱 열기·당겨 새로고침)
+      return feedAdRandomSlotAt(campaignPool ?? [], `${surfaceKey ?? placement}|${feedSessionId ?? ""}`, slotOrdinal);
+    }
     return rotateFeedAdCampaignsForSlot(campaignPool ?? [], {
       domain,
       placement: placement as FeedAdPlacement,
@@ -127,6 +132,7 @@ export function FeedAdBannerCarousel({
     topicSlug,
     slotOrdinal,
     feedSessionId,
+    surfaceKey,
   ]);
 
   useEffect(() => {

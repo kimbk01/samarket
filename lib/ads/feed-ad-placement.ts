@@ -5,8 +5,8 @@
  * PRODUCT CONTRACT (2026-08-10 community SSOT connect):
  *   SLOT = FeedAdSlotPolicy gaps ∈ [4,6] (lib/ads/feed-ad-slot-policy.ts)
  *   SELECTION = stable hash + anti-repeat
- *   COMMUNITY ALL (COMMUNITY_HOME surface) pool = HOME + all TOPIC campaigns
- *   COMMUNITY TOPIC pool = matching TOPIC only
+ *   COMMUNITY ALL·추천 (COMMUNITY_HOME surface) pool = 라운지 전체 배너만 (2026-11-30)
+ *   COMMUNITY TOPIC pool = matching TOPIC + 라운지 전체 배너 (2026-11-30) · 라운지 자리 배분 = feed-ad-random-slots
  *   One slot → up to 3 distinct campaigns (selectCampaignsForPlacement)
  * DO NOT use Math.random(). DO NOT day-bucket-only permanent winner.
  */
@@ -154,15 +154,15 @@ export function listEligibleCampaignsForPlacement(
       return c.placement === "TRADE_HOME";
     }
     /**
-     * COMMUNITY_HOME surface (= community 「전체」 latest|popular):
-     * CASE A — HOME campaigns + all active TOPIC campaigns.
+     * 라운지 나오는 곳 계약 (Owner 승인 2026-11-30 · 설계 slot-contract-design.html §3):
+     * - 전체·추천 화면(COMMUNITY_HOME) = 라운지 전체 배너만 (주제 배너는 섞지 않는다)
+     * - 주제 화면(COMMUNITY_TOPIC) = 그 주제 배너 + 라운지 전체 배너 (한 줄로 함께 무작위)
      */
     if (input.placement === "COMMUNITY_HOME") {
-      if (c.placement === "COMMUNITY_HOME") return true;
-      return c.placement === "COMMUNITY_TOPIC";
+      return c.placement === "COMMUNITY_HOME";
     }
-    /** Topic feed: matching COMMUNITY_TOPIC only (no cross-topic, no HOME bleed). */
     if (input.placement === "COMMUNITY_TOPIC") {
+      if (c.placement === "COMMUNITY_HOME") return true;
       if (c.placement !== "COMMUNITY_TOPIC") return false;
       const want = normalizeFeedAdTopicSlug(input.topicSlug ?? "");
       if (!want) return false;

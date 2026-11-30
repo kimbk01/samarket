@@ -17,6 +17,7 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   current_banner_exists: "feed_ad_req_current_exists",
   placement_domain_mismatch: "feed_ad_req_place_mismatch",
   community_creative_pair_required: "ads_lounge_banner_pair_required_member",
+  product_scope_mismatch: "ads_lounge_product_scope_mismatch",
   invalid_placement: "feed_ad_req_place_mismatch",
   category_required: "feed_ad_req_need_category",
   topic_required: "feed_ad_req_need_topic",
