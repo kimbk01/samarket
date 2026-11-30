@@ -5,7 +5,7 @@
  * 단일 정의: `lib/ads/feed-ad-community-card.ts`
  * - 겉: 글 카드와 같은 칸·모서리·테두리·높이(165/173/181)
  * - 그림: 칸을 꽉 채움(잘라 채우기). 칸 비율로 모바일형/와이드형을 고른다.
- * - 왼쪽 위 「광고 · 광고주 이름」, 오른쪽 위 순서 점·신고
+ * - 왼쪽 위 「광고 · 광고주 이름」, 오른쪽 위 순서 점 (신고 버튼 없음 — Owner 「신고 부분은 빼줘」 2026-11-30)
  */
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {

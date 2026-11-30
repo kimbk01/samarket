@@ -76,6 +76,55 @@ afterEach(async () => {
 });
 
 describe("피드 배너 — 서버 공개 투영 그대로 · 커뮤니티 광고주 이름", () => {
+  it("라운지: 한 자리 = 서로 다른 광고 최대 3개 넘김 · 광고 1개 = 그림 1장 · 광고 없으면 안 그림", async () => {
+    const two = { ...pub("c2", "영희네"), slides: [pub("c2", "영희네").slides[0]!, { ...pub("c2", "영희네").slides[0]!, id: "s-c2-2" }] };
+    await act(async () => {
+      root.render(
+        <ul>
+          <FeedAdBannerCarousel domain="community" placement="COMMUNITY_HOME" campaignPool={[two]} />
+        </ul>
+      );
+    });
+    // 광고 1개에 그림 2장이 있어도 1장만 (넘김 점 없음)
+    expect(container.querySelector("li[data-feed-ad-slot]")!.getAttribute("data-feed-ad-slides")).toBe("1");
+    expect(container.querySelector("[data-feed-ad-dot]")).toBeNull();
+    await act(async () => {
+      root.render(
+        <ul>
+          <FeedAdBannerCarousel
+            domain="community"
+            placement="COMMUNITY_HOME"
+            campaignPool={[pub("c1", "철수네 꽃집"), two, pub("c3", "민수네"), pub("c4", "넷째")]}
+          />
+        </ul>
+      );
+    });
+    const li = container.querySelector("li[data-feed-ad-slot]")!;
+    expect(li.getAttribute("data-feed-ad-campaigns")).toBe("3");
+    expect(container.querySelectorAll("[data-feed-ad-dot]").length).toBe(3);
+    await act(async () => {
+      root.render(
+        <ul>
+          <FeedAdBannerCarousel domain="community" placement="COMMUNITY_HOME" campaignPool={[]} />
+        </ul>
+      );
+    });
+    expect(container.querySelector("li")).toBeNull();
+  });
+
+  it("라운지 배너 = 글 카드 1칸(격자 칸) · 신고 버튼 없음 (Owner 「신고 부분은 빼줘」 2026-11-30)", async () => {
+    await act(async () => {
+      root.render(
+        <ul>
+          <FeedAdBannerCarousel domain="community" placement="COMMUNITY_HOME" campaignPool={[pub("c1", "철수네 꽃집")]} />
+        </ul>
+      );
+    });
+    const li = container.querySelector("li[data-feed-ad-slot]")!;
+    expect(li.hasAttribute("data-feed-grid-item")).toBe(true);
+    expect(container.querySelector("[data-feed-ad-report]")).toBeNull();
+  });
+
   it("커뮤니티: 광고주 이름 + 「광고」 (기간·상태 없는 공개 응답도 그린다)", async () => {
     await act(async () => {
       root.render(

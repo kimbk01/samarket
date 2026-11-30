@@ -601,7 +601,8 @@ export function AdminFeedAdCreatePage({
         </dl>
         )}
         <div className={domain === "community" ? "grid gap-3" : "grid gap-3 md:grid-cols-3"}>
-          {slides.map((s, i) => (
+          {/* 라운지 배너 = 한 자리 광고 1개·그림 1장 (Owner 2026-11-30) — 소재 칸 1개만 */}
+          {(domain === "community" ? slides.slice(0, 1) : slides).map((s, i) => (
             <div key={i} className="rounded-ui-rect border border-sam-border-soft p-3">
               <p className="mb-2 font-semibold">
                 {i === 0 ? (t("admin_ads_primary_image")) : `Slide ${i + 1}`}

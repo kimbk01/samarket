@@ -981,7 +981,8 @@ export default function MemberFeedAdRequestPage() {
 
           {imgWarn ? <p className="sam-text-helper text-sam-warning">{imgWarn}</p> : null}
 
-          {creatives.length < 3 && creatives.some((c) => c.imageUrl.trim()) ? (
+          {/* 라운지 배너 = 그림 1장만 (Owner 「1배너당 1개만」 2026-11-30) */}
+          {density === "trade" && creatives.length < 3 && creatives.some((c) => c.imageUrl.trim()) ? (
             <button
               type="button"
               className="w-full rounded-ui-rect border border-dashed border-sam-border px-3 py-2 sam-text-helper text-sam-primary"

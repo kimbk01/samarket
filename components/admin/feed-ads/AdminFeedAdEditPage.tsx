@@ -186,7 +186,7 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
     setSaving(true);
     setSaveError(null);
     try {
-      const body: Record<string, unknown> = { slides };
+      const body: Record<string, unknown> = { slides: campaign?.domain === "community" ? slides.slice(0, 1) : slides };
       if (!campaignLocked) {
         body.name = name;
         body.priority = priority;
@@ -310,7 +310,8 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       </AdminCard>
       <AdminCard title={t("admin_feed_ads_creatives_up_3")}>
         <div className="space-y-4">
-          {slides.map((s) => (
+          {/* 라운지 배너 = 한 자리 광고 1개·그림 1장 (Owner 2026-11-30) — 소재 칸 1개만 */}
+          {(community ? slides.slice(0, 1) : slides).map((s) => (
             <div key={s.sortOrder} className="grid gap-3 border-b border-sam-border pb-4 last:border-b-0 sm:grid-cols-[120px_1fr]">
               {community ? (
                 <div className="sm:col-span-2">

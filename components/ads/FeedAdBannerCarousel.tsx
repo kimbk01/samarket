@@ -31,6 +31,7 @@ import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { recordPromotionContentVisitClient } from "@/lib/platform-promotion-lifecycle/client-record-content-visit";
 import { DestinationLink } from "@/components/destination/DestinationLink";
 import { FeedAdReportButton } from "@/components/ads/FeedAdReportButton";
+import { FEED_AD_COMMUNITY_CREATIVES_PER_AD } from "@/lib/ads/feed-ad-community-card";
 import {
   FeedAdCommunityCardOverlay,
   feedAdCommunityCardShellClass,
@@ -177,6 +178,7 @@ export function FeedAdBannerCarousel({
   }, [usePool, domain, placement, categoryId, topicSlug, slotOrdinal, feedSessionId, surfaceKey, refetchTick]);
 
   const campaigns = usePool ? (selectedFromPool ?? []) : fetchedCampaigns;
+  // 광고가 없으면 아무것도 그리지 않는다 — 글 목록이 그대로 이어진다
   if (campaigns.length === 0) return null;
 
   /**
@@ -202,7 +204,9 @@ export function FeedAdBannerCarousel({
       }
       return out;
     }
-    return (campaigns[0]?.slides.filter((s: { imageUrl: string }) => s.imageUrl.trim()) ?? []).slice();
+    const own = (campaigns[0]?.slides.filter((s: { imageUrl: string }) => s.imageUrl.trim()) ?? []).slice();
+    // 라운지 광고 1개 = 그림 1장 (Owner 2026-11-30) — 한 자리의 넘김은 서로 다른 광고(최대 3개)로만
+    return domain === "community" ? own.slice(0, FEED_AD_COMMUNITY_CREATIVES_PER_AD) : own;
   })();
 
   if (slides.length === 0) return null;
@@ -521,7 +525,6 @@ function FeedAdBannerCarouselView({
                 </span>
               ) : null
             }
-            right={<FeedAdReportButton campaignId={currentCampaignId} overlay />}
           />
         </div>
       </li>

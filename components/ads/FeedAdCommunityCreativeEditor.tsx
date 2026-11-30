@@ -208,7 +208,6 @@ function DevicePreviewRow({
               <FeedAdCommunityCardOverlay
                 adLabel={t("ui_home_feed_ad_label")}
                 advertiserName={advertiserName}
-                right={<span className="px-1.5 py-0.5 text-[12px] text-white">{t("common_report")}</span>}
               />
             </div>
           </div>

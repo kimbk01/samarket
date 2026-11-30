@@ -15,21 +15,8 @@ import { DIBAY_TOAST_MS } from "@/lib/ui/dibay-overlay-contract";
 export const FEED_AD_REPORT_BUTTON_CLASS =
   "-my-3 ml-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-1 sam-text-helper text-sam-muted";
 
-/** 라운지 배너 카드(그림 위 오른쪽 위) — 그림 위에서도 읽히게 흰 글자 · 누르는 영역 44px 유지 */
-export const FEED_AD_REPORT_BUTTON_OVERLAY_CLASS =
-  "-my-3 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center px-1 text-[12px] font-medium text-white";
-
-export function FeedAdReportButton({
-  campaignId,
-  preview = false,
-  overlay = false,
-}: {
-  campaignId: string;
-  preview?: boolean;
-  /** 라운지 배너 카드 그림 위 표시 */
-  overlay?: boolean;
-}) {
-  const buttonClass = overlay ? FEED_AD_REPORT_BUTTON_OVERLAY_CLASS : FEED_AD_REPORT_BUTTON_CLASS;
+export function FeedAdReportButton({ campaignId, preview = false }: { campaignId: string; preview?: boolean }) {
+  const buttonClass = FEED_AD_REPORT_BUTTON_CLASS;
   const { t } = useI18n();
   const requireAction = useRequireAuthAction();
   const [open, setOpen] = useState(false);
