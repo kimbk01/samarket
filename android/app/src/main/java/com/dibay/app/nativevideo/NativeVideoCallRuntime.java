@@ -1310,6 +1310,7 @@ public final class NativeVideoCallRuntime {
             && (session.state == State.ENDING
                 || session.state == State.ENDED);
     CallTerminationPolicy.Phase priorPhase = phaseOf(session);
+    State priorState = session != null ? session.state : null;
     if (session != null && TERMINAL_PATCH_IN_FLIGHT.contains(sid)) {
       NativeVideoCallLog.info("fail_skip_patch_in_flight", sid, "reason=" + safe(reason));
       return;
@@ -1319,7 +1320,10 @@ public final class NativeVideoCallRuntime {
     // ringing / connected (orphan). Canonical terminal writer; terminalPatch + cleanup are idempotent
     // (SESSIONS.remove + DibayCallConsumedStore), so this never double-cancels.
     if (session != null && !alreadyTerminal) {
-      String action = session.initiator ? "end" : "reject";
+      // 수락 뒤(서버 active) 받는 쪽은 reject 가 거부돼 통화가 남는다 — end 로 보낸다 (call-peer-dropped-end-design §2-2).
+      String action =
+          CallTerminationPolicy.failPropagationAction(
+              session.initiator, priorState == State.RINGING || priorState == State.ACCEPTING);
       NativeVideoCallLog.info("fail_terminal_propagate", sid, "action=" + action + " reason=" + safe(reason));
       terminalPatch(context, sid, action, CallTerminationPolicy.Cause.MEDIA_FATAL, priorPhase);
       return;

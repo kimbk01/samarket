@@ -162,6 +162,31 @@ public final class CallTerminationPolicy {
     return state == AGORA_CONNECTION_STATE_FAILED;
   }
 
+  /** Agora onUserOffline reason 값 (공식: 0 QUIT · 1 DROPPED · 2 BECOME_AUDIENCE). */
+  static final int AGORA_USER_OFFLINE_DROPPED = 1;
+
+  /**
+   * 상대가 Agora 에서 끊김(DROPPED) = Agora 가 재연결을 기다린 뒤 「상대가 오지 않는다」고 내린 판정 → 이 통화는 끝낸다.
+   * iOS 는 처음부터 이유와 관계없이 상대 이탈이면 끝낸다(NativeVideoCallAgoraEngine.swift didOfflineOfUid).
+   * 서버는 한쪽 생존 신호만으로는 끝내지 않으므로(09-01 결정) 기기가 끝내지 않으면 무기한 통화 중으로 남는다.
+   * docs/audit/call-peer-dropped-end-design-2026-11-30.md
+   */
+  public static boolean isAgoraRemoteDroppedTerminal(int offlineReason) {
+    return offlineReason == AGORA_USER_OFFLINE_DROPPED;
+  }
+
+  /**
+   * 기기 쪽 실패를 서버에 알릴 때 보낼 action. 서버는 벨 중인 수신만 reject 를 받고, 수락 뒤(active)에는 end 만 받는다
+   * (service.ts reject: status !== "ringing" 이면 거부 → 통화가 active 로 남음).
+   *
+   * @param initiator 이 기기가 건 쪽인지
+   * @param calleeBeforeServerAccept 받는 쪽이 아직 벨(RINGING)·수락 요청 중(ACCEPTING)인지
+   */
+  public static String failPropagationAction(boolean initiator, boolean calleeBeforeServerAccept) {
+    if (initiator) return "end";
+    return calleeBeforeServerAccept ? "reject" : "end";
+  }
+
   private static String normalize(String value) {
     return value != null ? value.trim().toLowerCase(Locale.ROOT) : "";
   }

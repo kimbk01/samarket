@@ -1327,7 +1327,10 @@ public final class NativeVoiceCallRuntime {
     // E-C2-B Phase A: outgoing + pre-CONNECTED + code-proven TRUSTED map only → clientEndedReason;
     // action remains end/reject (no reject-path change; Agora unmapped → legacy end without reason).
     if (session != null && !NativeVoiceCallTerminalOnce.isClaimed(sid)) {
-      String action = session.initiator ? "end" : "reject";
+      // 수락 뒤(서버 active) 받는 쪽은 reject 가 거부돼 통화가 남는다 — end 로 보낸다 (call-peer-dropped-end-design §2-2).
+      String action =
+          CallTerminationPolicy.failPropagationAction(
+              session.initiator, priorState == State.RINGING || priorState == State.ACCEPTING);
       String clientEndedReason = null;
       if (session.initiator && isOutgoingPreConnectedFailState(priorState)) {
         clientEndedReason = NativeVoiceOutgoingFailClientEndedReason.mapIfTrusted(reason);
