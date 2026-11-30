@@ -192,7 +192,11 @@ final class DibayNativeIntro {
 
   func attach(to host: UIView) {
     guard let e = selected else { return }
-    guard let image = Self.downsampled(dir.appendingPathComponent(e.file), maxPixel: Self.screenMaxPixel()) else {
+    // 인트로 남은 일 §4-5 (2026-11-30): 첫 화면 전 그림 읽기 시간 측정(동작 무변경)
+    let decodeStart = CACurrentMediaTime()
+    let decoded = Self.downsampled(dir.appendingPathComponent(e.file), maxPixel: Self.screenMaxPixel())
+    NSLog("[DibayNativeIntro] decode_ms=%.1f id=%@", (CACurrentMediaTime() - decodeStart) * 1000, e.id)
+    guard let image = decoded else {
       NSLog("[DibayNativeIntro] decode_failed id=%@", e.id)
       selected = nil
       return
@@ -236,7 +240,7 @@ final class DibayNativeIntro {
     brand.addArrangedSubview(word)
     root.addSubview(brand)
 
-    let skip = Self.pill(Self.localized(ko: "건너뛰기", en: "Skip"))
+    let skip = Self.pill(Self.text("native_intro_skip"))
     skip.addTarget(self, action: #selector(onSkip), for: .touchUpInside)
     skipButton = skip
     root.addSubview(skip)
@@ -253,7 +257,7 @@ final class DibayNativeIntro {
       skip.trailingAnchor.constraint(equalTo: g.trailingAnchor, constant: -12),
     ]
     if e.showAdLabel {
-      let ad = Self.pill(Self.localized(ko: "광고", en: "Ad"))
+      let ad = Self.pill(Self.text("native_intro_ad_label"))
       ad.isUserInteractionEnabled = false
       root.addSubview(ad)
       cs += [
@@ -379,10 +383,26 @@ final class DibayNativeIntro {
     return b
   }
 
-  private static func localized(ko: String, en: String) -> String {
-    if let stored = DibayAppLanguagePlugin.storedLanguage() { return stored == "ko" ? ko : en }
-    let first = Locale.preferredLanguages.first ?? "en"
-    return first.hasPrefix("ko") ? ko : en
+  /**
+   * 인트로 남은 일 §4-7 (2026-11-30): 문구는 ko·en `Intro.strings`(통화 문구 파일 Localizable 과 분리)(`native_intro_*`)에서 읽는다.
+   * 언어는 언어 SSOT(`docs/i18n-ssot.md`) 그대로 — 앱에서 고른 언어, 없으면 기기 **첫 번째** 언어가 한국어일 때만 ko, 그 외 en
+   * (공용 `DibayNativeCopy` 는 기기 언어 목록 전체를 맞춰 [일본어, 한국어] 기기에서 ko 가 되므로 쓰지 않음 — 재감사).
+   */
+  private static func text(_ key: String) -> String {
+    let lang: String
+    if let stored = DibayAppLanguagePlugin.storedLanguage() {
+      lang = stored == "ko" ? "ko" : "en"
+    } else {
+      lang = (Locale.preferredLanguages.first ?? "en").hasPrefix("ko") ? "ko" : "en"
+    }
+    let missing = "\u{0}missing\u{0}"
+    for l in [lang, "en"] {
+      if let path = Bundle.main.path(forResource: l, ofType: "lproj"), let bundle = Bundle(path: path) {
+        let v = bundle.localizedString(forKey: key, value: missing, table: "Intro")
+        if v != missing { return v }
+      }
+    }
+    return key
   }
 
   private static func appIcon() -> UIImage? {
@@ -464,7 +484,7 @@ final class DibayNativeIntro {
 
   private func showWaiting() {
     if !finished, let b = skipButton {
-      b.setTitle(Self.localized(ko: "잠시만요…", en: "Just a moment…"), for: .normal)
+      b.setTitle(Self.text("native_intro_wait"), for: .normal)
       b.alpha = 0.6
       b.isEnabled = false
     }
