@@ -1,0 +1,4 @@
+/* 네이티브 인트로 문구 (2026-11-30 · Android native_intro_* 와 같은 문구) — 통화 문구 파일(Localizable)과 분리 */
+"native_intro_skip" = "건너뛰기";
+"native_intro_ad_label" = "광고";
+"native_intro_wait" = "잠시만요…";

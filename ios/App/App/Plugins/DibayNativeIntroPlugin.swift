@@ -384,7 +384,7 @@ final class DibayNativeIntro {
   }
 
   /**
-   * 인트로 남은 일 §4-7 (2026-11-30): 문구는 ko·en `Localizable.strings`(`native_intro_*`)에서 읽는다.
+   * 인트로 남은 일 §4-7 (2026-11-30): 문구는 ko·en `Intro.strings`(통화 문구 파일 Localizable 과 분리)(`native_intro_*`)에서 읽는다.
    * 언어는 언어 SSOT(`docs/i18n-ssot.md`) 그대로 — 앱에서 고른 언어, 없으면 기기 **첫 번째** 언어가 한국어일 때만 ko, 그 외 en
    * (공용 `DibayNativeCopy` 는 기기 언어 목록 전체를 맞춰 [일본어, 한국어] 기기에서 ko 가 되므로 쓰지 않음 — 재감사).
    */
@@ -398,7 +398,7 @@ final class DibayNativeIntro {
     let missing = "\u{0}missing\u{0}"
     for l in [lang, "en"] {
       if let path = Bundle.main.path(forResource: l, ofType: "lproj"), let bundle = Bundle(path: path) {
-        let v = bundle.localizedString(forKey: key, value: missing, table: nil)
+        let v = bundle.localizedString(forKey: key, value: missing, table: "Intro")
         if v != missing { return v }
       }
     }
