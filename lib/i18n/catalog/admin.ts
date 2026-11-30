@@ -1883,9 +1883,9 @@ export const adminMessages = {
       "전체 {total} · 업종정책 {biz} · 개별 {store} · 기본 {def} · 오류 {miss} · 예약 {sched}",
     admin_stores_fee_platform_rate: "플랫폼 기본 요율",
     admin_stores_fee_settlement_note:
-      "정산(매장·어드민 동일 원장)은 주문 완료(completed) 시점에 % + 고정 PHP를 스냅샷합니다. 이후 정책 변경은 과거 정산에 반영되지 않습니다.",
+      "수수료는 주문이 조리를 시작할 때 1번 매기고 그때 요율(감면 포함)을 주문에 고정합니다. 이후 정책을 바꿔도 이미 매긴 수수료는 바뀌지 않습니다. 매장·관리자 정산은 같은 수수료 원장입니다.",
     admin_stores_fee_immediate_apply_note:
-      "즉시 적용 = 지금 이후 완료(completed)되는 주문 정산에 반영됩니다. 이미 생성된 정산·매출 차감 원장은 변경되지 않습니다. 매장 정산과 어드민 정산은 동일 store_settlements 원장입니다.",
+      "즉시 적용 = 지금 이후 조리를 시작하는 주문부터 적용됩니다. 이미 매긴 수수료와 캐시 차감은 바뀌지 않습니다. 매장 정산과 관리자 정산은 같은 수수료 원장입니다.",
     admin_stores_fee_stores_bulk_help:
       "매장을 체크한 뒤 일괄 적용하거나, 행에서 개별 적용하세요. 개별 정책이 있으면 업종 정책보다 우선합니다.",
     admin_stores_fee_schedule_start: "시작일",
@@ -1955,7 +1955,7 @@ export const adminMessages = {
     admin_stores_fee_footer_rule:
       "정책 규칙: 매장 귀속 매출(잔여 결제+상품권+플랫폼 부담) 기준 · completed 시 정산 스냅샷 · 이후 정책 변경은 과거 주문 불변",
     admin_stores_fee_footer_formula:
-      "계산식: floor(매장 귀속 매출 × %) + 고정수수료 − 배달비수익(해당 시)",
+      "계산식: floor(기준액 × %) + 고정수수료 · 기준액 = 고객 결제액(배달비 포함) + 상품권 사용액 + 플랫폼 부담 쿠폰",
     admin_stores_fee_manage: "관리",
     admin_stores_fee_open_sample: "샘플로 보기",
     admin_stores_fee_none_dash: "—",
@@ -1964,7 +1964,7 @@ export const adminMessages = {
     admin_stores_fee_history_hint:
       "OFF·보관 정책은 정산에 쓰이지 않습니다. 스냅샷에 남은 ID는 보존합니다.",
     admin_stores_fee_desc:
-      "매장 개별 → 2차 업종 → 1차 업종 → 플랫폼 기본. 주문 완료 시 스냅샷되며 과거 정산은 바뀌지 않습니다.",
+      "매장 개별 → 2차 업종 → 1차 업종 → 플랫폼 기본. 조리 시작 때 요율을 주문에 고정하므로 지난 주문의 수수료는 바뀌지 않습니다.",
     admin_stores_fee_summary_title: "수수료 현황",
     admin_stores_fee_summary_stores: "전체 매장",
     admin_stores_fee_summary_default: "기본정책 적용",
@@ -4151,9 +4151,9 @@ export const adminMessages = {
       "Total {total} · category {biz} · store override {store} · default {def} · errors {miss} · scheduled {sched}",
     admin_stores_fee_platform_rate: "Platform default rate",
     admin_stores_fee_settlement_note:
-      "Store and admin settlements share the same ledger. On order completed, % + fixed PHP are snapshotted. Later policy edits do not change past settlements.",
+      "The fee is charged once when an order starts cooking, and that rate (incl. fee cuts) is fixed on the order. Later policy edits don't change charged fees. Store and admin share the same fee ledger.",
     admin_stores_fee_immediate_apply_note:
-      "Immediate apply affects settlements for orders completed after this change. Existing settlement/deduction ledger rows stay unchanged. Store and admin settlements share store_settlements.",
+      "Immediate apply affects orders that start cooking from now on. Charged fees and Cash deductions stay unchanged. Store and admin share the same fee ledger.",
     admin_stores_fee_stores_bulk_help:
       "Check stores for bulk apply, or apply per row. Store overrides beat category policies.",
     admin_stores_fee_schedule_start: "Start date",
@@ -4223,7 +4223,7 @@ export const adminMessages = {
     admin_stores_fee_footer_rule:
       "Rules: based on store-attributed revenue (remaining payment + gift + platform-funded discount) · snapshotted on completed · later edits do not change past settlements",
     admin_stores_fee_footer_formula:
-      "Formula: floor(store-attributed revenue × %) + fixed − delivery share (when percent mode)",
+      "Formula: floor(base × %) + fixed · base = customer payment (incl. delivery fee) + gift card used + platform coupon",
     admin_stores_fee_manage: "Manage",
     admin_stores_fee_open_sample: "Open in sample",
     admin_stores_fee_none_dash: "—",
@@ -4232,7 +4232,7 @@ export const adminMessages = {
     admin_stores_fee_history_hint:
       "OFF/archived policies are not used in settlement. Snapshot IDs stay for audit.",
     admin_stores_fee_desc:
-      "Applied as store override → secondary topic → primary category → platform default. Snapshotted on order completed; later policy edits do not change past settlements.",
+      "Applied as store override → secondary topic → primary category → platform default. The rate is fixed on the order when it starts cooking, so past orders don't change.",
     admin_stores_fee_summary_title: "Fee overview",
     admin_stores_fee_summary_stores: "All stores",
     admin_stores_fee_summary_default: "On platform default",

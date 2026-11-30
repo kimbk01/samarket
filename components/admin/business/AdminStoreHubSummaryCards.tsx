@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link";
-import { feeReliefCurrentUntil, feeReliefScheduleLines } from "@/lib/stores/fee-relief/fee-relief-owner-display";
+import { feeReliefCurrentUntil, feeReliefHasEffect, feeReliefScheduleLines } from "@/lib/stores/fee-relief/fee-relief-owner-display";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -211,8 +211,12 @@ export function AdminStoreHubSummaryCards({
   /** G — 지금 적용 요율 한 줄 (감면 중이면 「7% → 0% 감면 중 (이름 · ~ 끝−1초 PHT 조리 시작 주문까지)」). */
   const fs = s?.feeSchedule ?? null;
   const pctText = (v: number | null) => (v == null ? "—" : String(v));
+  // 정상 요율·고정액이 0 이면 감면은 아무것도 바꾸지 않는다 → 「0% → 0% 감면 중」 대신 「업종 요율 없음」 (운영 실기 결함 1)
+  const reliefHasEffect = fs ? feeReliefHasEffect(fs) : true;
   const rateNowLine = fs
-    ? fs.current
+    ? !reliefHasEffect
+      ? t("admin_fin_cons_hub_rate_none")
+      : fs.current
       ? t("admin_fin_cons_hub_rate_relief", {
           normal: pctText(fs.normalFeePercent),
           applied: pctText(feeReliefAppliedPercent(fs.current.kind, fs.current.reliefFeePercent, fs.normalFeePercent)),
@@ -225,7 +229,7 @@ export function AdminStoreHubSummaryCards({
         : t("admin_fin_cons_hub_rate_normal", { pct: pctText(fs.normalFeePercent) })
     : null;
   // 사장님 「다음 수수료 일정」과 같은 구간 계산 (feeReliefScheduleLines)
-  const nextStep = fs ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
+  const nextStep = fs && reliefHasEffect ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
   const nextLine = nextStep
     ? nextStep.relief
       ? t("fee_relief_next_relief", {

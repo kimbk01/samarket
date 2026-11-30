@@ -105,7 +105,7 @@ export const adminFeeReliefMessages = {
     admin_fee_relief_whole_title: "합계: 이 감면 전체 (부과된 주문)",
     admin_fee_relief_store_row_hint: "행을 누르면 그 매장 정산 원장이 「감면 내역만」으로 열려요.",
     admin_fee_relief_detail_info:
-      "정상 수수료는 주문마다 부과 당시 요율로 계산해 고정한 값의 합이에요. DB 가 주문마다 정상 = 부과 + 감면액을 검사해요.",
+      "정상 수수료는 주문마다 부과 당시 요율로 계산해 고정한 값의 합이에요. 주문마다 정상 = 부과 + 감면액이 맞는지 자동으로 검사해요.",
     admin_fee_relief_no_orders: "아직 이 감면이 적용된 주문이 없어요",
     admin_fee_relief_logs_title: "변경 기록",
     admin_fee_relief_logs_empty: "변경 기록이 없어요",

@@ -55,9 +55,19 @@ export function feeReliefScheduleLines(schedule: FeeReliefSchedule): FeeReliefSc
   });
 }
 
-/** 정산 화면 맨 위 감면 카드 — 지금 감면 중이거나 예정된 감면이 하나라도 있을 때만 */
+/**
+ * 감면이 실제로 수수료를 줄이는 매장인지 — 정상 요율·고정액이 모두 0 이면(업종 요율 없음) 감면은 아무것도 바꾸지 않는다.
+ * 그때 「감면 중」·「0% → 0%」처럼 보이면 뜻이 틀리므로 감면 카드·띠를 숨긴다 (운영 실기 결함 1, 2026-11-30).
+ * 정상 요율을 모르면(null) 감면 있음으로 본다.
+ */
+export function feeReliefHasEffect(schedule: Pick<FeeReliefSchedule, "normalFeePercent" | "normalFixedFee">): boolean {
+  if (schedule.normalFeePercent == null) return true;
+  return schedule.normalFeePercent > 0 || (schedule.normalFixedFee ?? 0) > 0;
+}
+
+/** 정산 화면 맨 위 감면 카드 — 감면이 실제로 수수료를 줄이고, 지금 감면 중이거나 예정된 감면이 있을 때만 */
 export function feeReliefCardVisible(schedule: FeeReliefSchedule | null | undefined): boolean {
-  if (!schedule) return false;
+  if (!schedule || !feeReliefHasEffect(schedule)) return false;
   return schedule.current != null || schedule.upcoming.some((u) => u.relief != null);
 }
 
@@ -74,7 +84,7 @@ export type FeeReliefBand = {
 
 /** 홈 띠 — 지금 감면 중이면 그것, 아니면 7일 안에 시작하는 첫 감면, 없으면 null */
 export function feeReliefBand(schedule: FeeReliefSchedule | null | undefined, now: Date = new Date()): FeeReliefBand | null {
-  if (!schedule) return null;
+  if (!schedule || !feeReliefHasEffect(schedule)) return null;
   const cur = schedule.current;
   if (cur) {
     return {

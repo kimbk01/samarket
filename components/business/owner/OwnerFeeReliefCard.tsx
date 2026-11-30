@@ -102,7 +102,7 @@ export function OwnerFeeReliefCard({
     <div className="space-y-2" data-owner-fee-relief-card="1">
       {cur ? (
         <div className="rounded-ui-rect bg-sam-primary px-3 py-3 text-sam-on-primary" data-owner-fee-relief-current={cur.id}>
-          <p className="sam-text-helper opacity-90">{feeReliefName(cur, lang)}</p>
+          <p className="sam-text-helper text-sam-on-primary">{feeReliefName(cur, lang)}</p>
           <p className="mt-0.5 text-[24px] font-extrabold leading-tight tabular-nums">
             {cur.kind === "free"
               ? translateBy(lang, "fee_relief_card_free", undefined, "en")
@@ -111,15 +111,15 @@ export function OwnerFeeReliefCard({
               <span className="ml-1.5 text-[14px] font-semibold line-through opacity-80">{`${normal}%`}</span>
             ) : null}
           </p>
-          <p className="mt-0.5 sam-text-helper opacity-90">
+          <p className="mt-0.5 sam-text-helper text-sam-on-primary">
             {translateBy(lang, "fee_relief_card_window", { window: formatReliefWindow(cur.startsAt, until ?? cur.endsAt) }, "en")}
           </p>
-          <div className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-sam-on-primary/25 pt-2 sam-text-helper">
+          <div className="mt-2 grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 border-t border-sam-on-primary/25 pt-2 sam-text-helper text-sam-on-primary">
             <span>{translateBy(lang, "fee_relief_card_saved_month", { from: fromLabel, to: toLabel }, "en")}</span>
             <b className="tabular-nums" data-owner-fee-relief-net={totals.netReliefMinor}>
               {formatCashMinor(totals.netReliefMinor)}
             </b>
-            <span className="opacity-85">
+            <span className="text-sam-on-primary">
               {totals.reliefVoidedCount > 0
                 ? translateBy(
                     lang,
@@ -129,12 +129,12 @@ export function OwnerFeeReliefCard({
                   )
                 : translateBy(lang, "fee_relief_card_counts_plain", { n: totals.count }, "en")}
             </span>
-            <span className="opacity-85">{asOf ? translateBy(lang, "fee_relief_card_asof", { time: asOf }, "en") : null}</span>
+            <span className="text-sam-on-primary">{asOf ? translateBy(lang, "fee_relief_card_asof", { time: asOf }, "en") : null}</span>
           </div>
           {onShowReliefRows && totals.count > 0 ? (
             <button
               type="button"
-              className="mt-2 inline-flex min-h-11 items-center rounded-full border border-sam-on-primary/60 px-3 sam-text-helper font-semibold active:bg-sam-on-primary/10"
+              className="mt-2 inline-flex min-h-11 items-center rounded-full border border-sam-on-primary/60 px-3 sam-text-helper font-semibold text-sam-on-primary active:bg-sam-on-primary/10"
               onClick={onShowReliefRows}
               data-owner-fee-relief-filter="1"
             >

@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { feeReliefSystemReason } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { DibayDialog } from "@/components/ui/dibay-overlay";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
@@ -64,6 +65,11 @@ export function AdminFeeReliefDetail({
   onBack: () => void;
 }) {
   const { t, language } = useI18n();
+  /** 시스템 사유(이관·자동 처리)는 문구로, 관리자가 쓴 사유는 그대로 */
+  const reasonText = (reason: string): string => {
+    const sys = feeReliefSystemReason(reason);
+    return sys ? t(sys.key, sys.vars) : reason;
+  };
   const lang = language === "en" ? "en" : "ko";
   const router = useRouter();
   const [data, setData] = useState<DetailResponse | null>(null);
@@ -216,7 +222,7 @@ export function AdminFeeReliefDetail({
               <p className="sam-text-helper font-semibold text-sam-fg" data-fee-relief-window="1">
                 {t("admin_fee_relief_window_rule", { window: formatReliefWindow(rule.startsAt, rule.endsAt) })}
               </p>
-              {rule.reason ? <p className="sam-text-helper text-sam-muted">{t("admin_fee_relief_reason_line", { reason: rule.reason })}</p> : null}
+              {rule.reason ? <p className="sam-text-helper text-sam-muted">{t("admin_fee_relief_reason_line", { reason: reasonText(rule.reason) })}</p> : null}
             </div>
             {writable && (rule.status === "active" || rule.status === "scheduled") ? (
               <div className="flex flex-wrap gap-2">
@@ -349,7 +355,7 @@ export function AdminFeeReliefDetail({
                       </span>
                     ) : null}
                     {l.actorName ? <span className="text-sam-muted">{l.actorName}</span> : null}
-                    {l.reason ? <span className="text-sam-muted">{l.reason}</span> : null}
+                    {l.reason ? <span className="text-sam-muted">{reasonText(l.reason)}</span> : null}
                   </li>
                 ))}
               </ul>
