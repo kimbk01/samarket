@@ -407,10 +407,17 @@ public class NativeVoiceCallActivity extends Activity
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
-    if (videoPreviewOpen) closeVideoPreview("new_intent");
-    videoUpgradeInFlight = false;
-    videoPreviewSuspendedDuringShare = false;
-    pipCameraEligible = false;
+    // 실기 R4(2026-12-01 00:10:38): 같은 통화의 알림·통화 바로 돌아와도 new intent 가 온다 — 그때는 미리보기·공유 상태를
+    // 유지하고(설계 §17 F4), 다른 통화로 바뀔 때만 정리한다.
+    String nextCallId = intent != null ? intent.getStringExtra(EXTRA_CALL_ID) : null;
+    if (nextCallId != null) nextCallId = nextCallId.trim();
+    boolean sameCall = callId != null && callId.equals(nextCallId);
+    if (!sameCall) {
+      if (videoPreviewOpen) closeVideoPreview("new_intent");
+      videoUpgradeInFlight = false;
+      videoPreviewSuspendedDuringShare = false;
+      pipCameraEligible = false;
+    }
     if (!bindIntent(intent)) return;
     if (preparing) {
       applyPreparingPresentation();
@@ -1205,6 +1212,10 @@ public class NativeVoiceCallActivity extends Activity
     }
     if (!inPipMode && topBar != null) {
       topBar.setVisibility(videoLayoutActive && videoChromeHidden ? View.INVISIBLE : View.VISIBLE);
+    }
+    // 실기 R2(2026-12-01 00:08:40): 탭으로 버튼은 다시 나오는데 이름·시간이 안 나오던 결함 — 이름 칸도 여기서 함께.
+    if (!inPipMode && infoBlock != null) {
+      infoBlock.setVisibility(videoLayoutActive && videoChromeHidden ? View.INVISIBLE : View.VISIBLE);
     }
   }
 
