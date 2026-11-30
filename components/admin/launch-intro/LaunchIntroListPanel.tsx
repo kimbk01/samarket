@@ -10,7 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminCard } from "@/components/admin/AdminCard";
-import { LaunchIntroCreativeEditor, LAUNCH_INTRO_CTA_KEY, LAUNCH_INTRO_KIND_KEY } from "@/components/admin/launch-intro/LaunchIntroCreativeEditor";
+import { LaunchIntroCreativeEditor, LAUNCH_INTRO_CTA_KEY, LAUNCH_INTRO_KIND_KEY, LAUNCH_INTRO_LOCALE_KEY } from "@/components/admin/launch-intro/LaunchIntroCreativeEditor";
 import { fetchLaunchIntroEventOptions } from "@/components/admin/launch-intro/LaunchIntroEventPicker";
 import {
   LAUNCH_INTRO_POOL_API,
@@ -530,6 +530,9 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
                           <div className="truncate font-semibold">{it.name}</div>
                           <span className="mt-0.5 inline-flex rounded-full bg-sam-surface-muted px-2 sam-text-helper text-sam-fg" data-launch-intro-kind-badge={it.kind}>
                             {t(LAUNCH_INTRO_KIND_KEY[it.kind])}
+                          </span>
+                          <span className="ml-1 mt-0.5 inline-flex rounded-full bg-sam-surface-muted px-2 sam-text-helper text-sam-fg" data-launch-intro-locale-badge={it.locale ?? "all"}>
+                            {t(LAUNCH_INTRO_LOCALE_KEY[it.locale ?? "all"])}
                           </span>
                         </td>
                         <td className="px-2 py-2" data-launch-intro-applied={a?.state ?? "unknown"}>

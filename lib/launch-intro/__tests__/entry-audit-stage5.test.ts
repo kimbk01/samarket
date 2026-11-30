@@ -12,6 +12,9 @@ const cap = vi.hoisted(() => ({
   state: { active: true, revision: "" } as { active: boolean; revision: string },
 }));
 
+// 디픽 인트로 결함 1 (2026-11-30): 기기에 넘기는 묶음은 앱 빌드 번호를 본다 — 시험 앱 = 고친 빌드(91)
+vi.mock("@capacitor/app", () => ({ App: { getInfo: async () => ({ build: "91", version: "1.2.8" }) } }));
+
 vi.mock("@capacitor/core", () => ({
   Capacitor: {
     isNativePlatform: () => cap.native,
@@ -152,7 +155,8 @@ describe("네이티브 인트로 연결", () => {
 
   it("묶음 맞추기: 기기 저장 판과 같으면 안 함 · 다르면 함 · 서버 읽기 실패(null)·플러그인 없는 앱은 안 함", async () => {
     const pool = { enabled: true, showOnOsRestore: true, revision: "r1", entries: [] };
-    cap.state = { active: false, revision: "r1" };
+    // 결함 2: 기기 판 = 서버 판 + 앱 언어(시험 기본 en)
+    cap.state = { active: false, revision: "r1:en" };
     await syncNativeIntroPool(pool);
     expect(cap.sync).toHaveBeenCalledTimes(0);
     cap.state = { active: false, revision: "r0" };

@@ -8,8 +8,9 @@
  * 네이티브 플러그인이 없는 앱(구 바이너리·웹)에서는 아무것도 하지 않는다.
  */
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
-import type { LaunchIntroPoolPayload } from "@/lib/launch-intro/pool";
+import { launchIntroPoolForDevice, type LaunchIntroPoolPayload } from "@/lib/launch-intro/pool";
 import { ensureClientInstanceId } from "@/lib/auth/client-instance-id";
+import { getRuntimeAppLanguage, subscribeRuntimeAppLanguage } from "@/lib/i18n/runtime-app-language";
 
 type IntroEvent = {
   type: "impression" | "skip" | "click" | "complete" | "done";
@@ -103,19 +104,50 @@ function hasNativePlugin(): boolean {
   }
 }
 
+let nativeBuildRead: Promise<string | null> | null = null;
+/** 이 앱 바이너리의 빌드 번호(Android versionCode · iOS CFBundleVersion) — 실행마다 1번 읽는다. 못 읽으면 null */
+function readNativeBuild(): Promise<string | null> {
+  nativeBuildRead ??= import("@capacitor/app")
+    .then(({ App }) => App.getInfo())
+    .then((info) => info.build?.trim() || null)
+    .catch(() => null);
+  return nativeBuildRead;
+}
+
+/** 마지막으로 받은 서버 묶음 — 앱 언어가 바뀌면 이것으로 다시 맞춘다(서버 요청 없음) */
+let lastServerPool: LaunchIntroPoolPayload | null = null;
+let stopLanguageWatch: (() => void) | null = null;
+
+function watchLanguageForPool(): void {
+  if (stopLanguageWatch) return;
+  stopLanguageWatch = subscribeRuntimeAppLanguage(() => {
+    if (lastServerPool) void syncNativeIntroPool(lastServerPool);
+  });
+}
+
 /**
  * 발견 응답의 묶음을 네이티브 저장소에 맞춘다(같은 판이면 건너뜀). null = 서버 읽기 실패 → 이전 저장 유지.
  * 반환: true = 맞춤 완료(또는 맞출 것 없음), false = 다음 발견 때 다시 해야 함(서버 묶음 읽기 실패·저장 실패).
  * 발견은 이 값이 false 면 성공 시각을 남기지 않는다 — 다음 다시 열기에 바로 재시도(결함 2 재감사 2026-11-27).
+ *
+ * 디픽 인트로 결함 1·2 (2026-11-30): 기기에는 `launchIntroPoolForDevice` 결과만 넘긴다 —
+ * 고친 빌드 미만 앱은 빈 목록(인트로 안 나옴) · 앱 화면 언어와 맞는 소재만('all' + 현재 언어).
  */
 export async function syncNativeIntroPool(pool: LaunchIntroPoolPayload | null | undefined): Promise<boolean> {
   if (!hasNativePlugin()) return true;
   if (!pool) return false;
+  lastServerPool = pool;
+  watchLanguageForPool();
   try {
+    const device = launchIntroPoolForDevice(pool, {
+      platform: Capacitor.getPlatform(),
+      build: await readNativeBuild(),
+      language: getRuntimeAppLanguage(),
+    });
     // 재감사 L4: 기기 저장소의 판과 비교한다(웹 저장 표시가 아니라) — 네이티브 저장이 지워졌으면 다시 맞춘다
     const state = await plugin().getState();
-    if (state?.revision === pool.revision) return true;
-    await plugin().sync(pool);
+    if (state?.revision === device.revision) return true;
+    await plugin().sync(device);
     return true;
   } catch {
     /* 다음 발견 때 다시 */
@@ -199,4 +231,8 @@ export function __resetNativeIntroClientForTests(): void {
   doneThisDocument = false;
   bridgeStarted = false;
   listeners.clear();
+  nativeBuildRead = null;
+  lastServerPool = null;
+  stopLanguageWatch?.();
+  stopLanguageWatch = null;
 }

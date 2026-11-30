@@ -137,7 +137,7 @@ describe("종류(kind) — 열이 없어도 동작", () => {
       "kind" in r ? { data: null, error: missing } : { data: { id: "x" }, error: null }
     );
     const ad = await writeLaunchIntroPoolWithKindTolerance({ name: "a", kind: "ad" }, write);
-    expect(ad).toEqual({ data: { id: "x" }, error: null, kindMissing: false });
+    expect(ad).toEqual({ data: { id: "x" }, error: null, kindMissing: false, missingColumn: null });
     expect(write).toHaveBeenLastCalledWith({ name: "a" });
 
     write.mockClear();

@@ -33,9 +33,11 @@ import {
   LAUNCH_INTRO_POOL_DURATION_MAX_MS,
   LAUNCH_INTRO_POOL_DURATION_MIN_MS,
   LAUNCH_INTRO_POOL_KINDS,
+  LAUNCH_INTRO_POOL_LOCALES,
   LAUNCH_INTRO_POOL_NAME_MAX,
   validateLaunchIntroPoolInput,
   type LaunchIntroPoolKind,
+  type LaunchIntroPoolLocale,
 } from "@/lib/launch-intro/pool";
 import {
   LAUNCH_INTRO_CTA_TYPES,
@@ -47,6 +49,13 @@ import {
   type LaunchIntroPoolAdminItem,
 } from "@/lib/launch-intro/pool-admin-view";
 import { isoToManilaLocal, manilaLocalToIso } from "@/lib/launch-intro/schedule";
+
+/** 결함 2: 소재 언어 칩·목록 표시 */
+export const LAUNCH_INTRO_LOCALE_KEY: Record<LaunchIntroPoolLocale, MessageKey> = {
+  all: "admin_launch_intro_v3_locale_all",
+  ko: "admin_launch_intro_v3_locale_ko",
+  en: "admin_launch_intro_v3_locale_en",
+};
 
 export const LAUNCH_INTRO_KIND_KEY: Record<LaunchIntroPoolKind, MessageKey> = {
   ad: "admin_launch_intro_v3_kind_ad",
@@ -100,6 +109,7 @@ export function LaunchIntroCreativeEditor({
   const ko = language !== "en";
   const initialCta = parseLaunchIntroCtaHref(item?.cta_href);
   const [kind, setKind] = useState<LaunchIntroPoolKind>(item?.kind ?? "ad");
+  const [locale, setLocale] = useState<LaunchIntroPoolLocale>(item?.locale ?? "all");
   const [name, setName] = useState(item?.name ?? "");
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
@@ -140,6 +150,7 @@ export function LaunchIntroCreativeEditor({
     return {
       name: name.trim(),
       kind,
+      locale,
       backgroundColor: bg.trim().toUpperCase(),
       durationMs,
       ctaHref: buildLaunchIntroCtaHref(ctaType, ctaValues[ctaType]),
@@ -147,7 +158,7 @@ export function LaunchIntroCreativeEditor({
       startAt: startAt === undefined ? "invalid" : startAt,
       endAt: endAt === undefined ? "invalid" : endAt,
     };
-  }, [name, kind, bg, durationMs, ctaType, ctaValues, effectiveAdLabel, startLocal, endLocal]);
+  }, [name, kind, locale, bg, durationMs, ctaType, ctaValues, effectiveAdLabel, startLocal, endLocal]);
 
   const save = async (turnOn: boolean) => {
     setError(null);
@@ -228,7 +239,17 @@ export function LaunchIntroCreativeEditor({
               </div>
             </Field>
 
-            <Field n={2} label={t("admin_launch_intro_v3_f_name")} help={t("admin_launch_intro_v3_f_name_help")}>
+            <Field n={2} label={t("admin_launch_intro_v3_f_locale")} help={t("admin_launch_intro_v3_f_locale_help")}>
+              <div className="flex flex-wrap gap-2">
+                {LAUNCH_INTRO_POOL_LOCALES.map((l) => (
+                  <AdminChipButton key={l} selected={locale === l} disabled={disabled} onClick={() => setLocale(l)} data-launch-intro-locale={l}>
+                    {t(LAUNCH_INTRO_LOCALE_KEY[l])}
+                  </AdminChipButton>
+                ))}
+              </div>
+            </Field>
+
+            <Field n={3} label={t("admin_launch_intro_v3_f_name")} help={t("admin_launch_intro_v3_f_name_help")}>
               <div className="relative">
                 <input
                   className={`${INPUT} pr-16`}
@@ -244,7 +265,7 @@ export function LaunchIntroCreativeEditor({
               </div>
             </Field>
 
-            <Field n={3} label={t("admin_launch_intro_v3_f_image")}>
+            <Field n={4} label={t("admin_launch_intro_v3_f_image")}>
               {item ? (
                 <div className="space-y-2">
                   <div className="flex items-center gap-3 rounded-ui-rect border border-sam-border p-2">
@@ -277,7 +298,7 @@ export function LaunchIntroCreativeEditor({
               )}
             </Field>
 
-            <Field n={4} label={t("admin_launch_intro_v3_f_bg")} help={t("admin_launch_intro_v3_f_bg_help")}>
+            <Field n={5} label={t("admin_launch_intro_v3_f_bg")} help={t("admin_launch_intro_v3_f_bg_help")}>
               <div className="flex items-center gap-2">
                 <span
                   className="h-9 w-9 shrink-0 rounded-ui-rect border border-sam-border"
@@ -300,7 +321,7 @@ export function LaunchIntroCreativeEditor({
               {pickNotice ? <p className="sam-text-helper text-sam-warning">{pickNotice}</p> : null}
             </Field>
 
-            <Field n={5} label={t("admin_launch_intro_v3_f_duration")}>
+            <Field n={6} label={t("admin_launch_intro_v3_f_duration")}>
               <div className="flex flex-wrap items-center gap-2">
                 {DURATIONS.map((ms) => (
                   <AdminChipButton key={ms} selected={durationMs === ms} disabled={disabled} onClick={() => setDurationMs(ms)}>
@@ -311,7 +332,7 @@ export function LaunchIntroCreativeEditor({
               </div>
             </Field>
 
-            <Field n={6} label={t("admin_launch_intro_v3_f_cta")}>
+            <Field n={7} label={t("admin_launch_intro_v3_f_cta")}>
               <div className="flex flex-wrap gap-2">
                 {LAUNCH_INTRO_CTA_TYPES.map((c) => (
                   <AdminChipButton key={c} selected={ctaType === c} disabled={disabled} onClick={() => setCtaType(c)} data-launch-intro-cta={c}>
@@ -353,7 +374,7 @@ export function LaunchIntroCreativeEditor({
               ) : null}
             </Field>
 
-            <Field n={7} label={t("admin_launch_intro_v3_f_ad_label")}>
+            <Field n={8} label={t("admin_launch_intro_v3_f_ad_label")}>
               <div className="flex items-center gap-2">
                 <AdminSwitch
                   checked={effectiveAdLabel}
@@ -368,7 +389,7 @@ export function LaunchIntroCreativeEditor({
               </div>
             </Field>
 
-            <Field n={8} label={t("admin_launch_intro_v3_f_period")} help={t("admin_launch_intro_v3_f_period_help")}>
+            <Field n={9} label={t("admin_launch_intro_v3_f_period")} help={t("admin_launch_intro_v3_f_period_help")}>
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="space-y-1 sam-text-helper text-sam-muted">
                   {t("admin_launch_intro_v3_f_start")} (PHT)

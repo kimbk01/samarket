@@ -33,6 +33,7 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -92,6 +93,19 @@ public final class DibayNativeIntro {
   /** 빌드 전 감사 N4: 홈 준비 전에 소재를 누름 — 준비되는 즉시(또는 상한에) 이동 */
   private static volatile boolean clickPending = false;
   private static volatile long drawnAtMs = 0;
+  /**
+   * 디픽 인트로 결함 1 (2026-11-30 · 계획안 승인): 표시 시간은 「화면에 보인 시간」만 센다 — 화면이 가려진(onPause) 동안은
+   * 멈추고 돌아오면(onResume) 남은 시간만 센다. visibleSinceMs = 지금 보이기 시작한 시각(0 = 가려짐), visibleAccumMs = 앞서 보인 합계.
+   */
+  private static volatile long visibleSinceMs = 0;
+  private static volatile long visibleAccumMs = 0;
+  /** 결함 1: 상한에 홈이 준비 안 됐으면 인트로를 걷는 같은 순간 OS 화면 덮개를 다시 깐다 — 그 화면 */
+  private static WeakReference<Activity> hostRef = new WeakReference<>(null);
+  /**
+   * 결함 1 재감사: 시작 고장 신호가 왔는가 — {@link #onStartupFault} 가 걷기를 예약만 하고 덮개 해제가 먼저 지나가므로,
+   * 그 사이 상한이 덮개를 다시 깔면 오류 화면 위에 남는다. 고장이면 덮개를 깔지 않는다.
+   */
+  private static volatile boolean faultSignaled = false;
   private static View overlay = null;
   private static TextView skipView = null;
   private static ViewTreeObserver.OnDrawListener drawListener = null;
@@ -137,6 +151,9 @@ public final class DibayNativeIntro {
     overlayDrawn = false;
     overlayAttached = false;
     drawnAtMs = 0;
+    visibleSinceMs = 0;
+    visibleAccumMs = 0;
+    faultSignaled = false;
     homeReady = false;
     finished = false;
     skipRequested = false;
@@ -321,11 +338,26 @@ public final class DibayNativeIntro {
     }
     // 시작 화면 유지 조건은 「인트로 화면이 붙었다」로 푼다(붙기 전엔 그대로). 표시 시간은 실제 첫 그림 뒤부터(IN-2).
     overlayAttached = true;
+    hostRef = new WeakReference<>(act);
+    // 결함 1: 보인 시간만 센다 — 이 화면의 onPause·onResume 을 듣는다(MainActivity 는 건드리지 않음)
+    if (act instanceof androidx.lifecycle.LifecycleOwner) {
+      ((androidx.lifecycle.LifecycleOwner) act)
+          .getLifecycle()
+          .addObserver(
+              (androidx.lifecycle.LifecycleEventObserver)
+                  (source, event) -> {
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) onHostPause();
+                    else if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) onHostResume();
+                  });
+    }
     final ViewTreeObserver.OnDrawListener[] holder = new ViewTreeObserver.OnDrawListener[1];
     holder[0] =
         () -> {
           if (finished || drawnAtMs != 0) return;
           drawnAtMs = SystemClock.uptimeMillis();
+          // 재감사: 화면이 가려진 채 첫 그림이 나가면 보인 시간은 onResume 부터 센다
+          visibleSinceMs = isHostResumed() ? drawnAtMs : 0;
+          visibleAccumMs = 0;
           MAIN.post(
               () -> {
                 detachDrawListener();
@@ -415,8 +447,39 @@ public final class DibayNativeIntro {
     MAIN.post(DibayNativeIntro::maybeFinish);
   }
 
+  private static boolean isHostResumed() {
+    Activity a = hostRef.get();
+    if (!(a instanceof androidx.lifecycle.LifecycleOwner)) return true;
+    return ((androidx.lifecycle.LifecycleOwner) a)
+        .getLifecycle()
+        .getCurrentState()
+        .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+  }
+
+  /** 결함 1: 지금까지 화면에 보인 시간(ms) */
+  private static long visibleElapsedMs() {
+    long since = visibleSinceMs;
+    return visibleAccumMs + (since > 0 ? SystemClock.uptimeMillis() - since : 0);
+  }
+
+  /** 결함 1: 화면이 가려짐 — 보인 시간 세기를 멈춘다 */
+  private static void onHostPause() {
+    if (finished || drawnAtMs == 0 || visibleSinceMs == 0) return;
+    visibleAccumMs += SystemClock.uptimeMillis() - visibleSinceMs;
+    visibleSinceMs = 0;
+  }
+
+  /** 결함 1: 화면이 다시 보임 — 남은 시간만 센다 */
+  private static void onHostResume() {
+    Entry e = selected;
+    if (finished || e == null || drawnAtMs == 0 || visibleSinceMs != 0) return;
+    visibleSinceMs = SystemClock.uptimeMillis();
+    MAIN.postDelayed(DibayNativeIntro::maybeFinish, Math.max(0, e.durationMs - visibleAccumMs));
+  }
+
   /** 시작 고장(오류 화면) — 기다리지 않고 걷는다. */
   static void onStartupFault() {
+    faultSignaled = true;
     MAIN.post(() -> finish("fault", null));
   }
 
@@ -430,7 +493,7 @@ public final class DibayNativeIntro {
     }
     if (!overlayDrawn) return;
     // 위: 아직 안 그려졌으면 그린 뒤 타이머가 다시 부른다
-    boolean elapsed = SystemClock.uptimeMillis() - drawnAtMs >= e.durationMs;
+    boolean elapsed = visibleElapsedMs() >= e.durationMs;
     if (homeReady && (elapsed || skipRequested)) finish(skipRequested ? "skip" : "complete", null);
   }
 
@@ -466,9 +529,13 @@ public final class DibayNativeIntro {
   private static void onHardCap() {
     Entry e = selected;
     if (finished || e == null) return;
+    boolean coverNeeded = !homeReady && !faultSignaled;
     if (clickPending) finish("click", e.ctaHref);
     else if (skipRequested) finish("skip", null);
     else finish("timeout", null);
+    // 디픽 인트로 결함 1 (2026-11-30): 홈이 아직 준비 안 됐으면 인트로를 걷은 같은 메시지 안에서 OS 화면 덮개를 다시 깐다
+    // (그 사이 그리기 없음 → 준비 안 된 WebView 가 보이지 않음). 덮개는 기존 해제 경로(웹 화면 커밋 · 고장)에서 걷힌다.
+    if (coverNeeded) DibaySplashCover.coverAfterIntro(hostRef.get());
   }
 
   private static void finish(String reason, String href) {

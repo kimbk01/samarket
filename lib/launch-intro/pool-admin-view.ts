@@ -7,7 +7,7 @@
  */
 import { destinationHref, parseDestinationHref } from "@/lib/destination/destination-contract";
 import { isoToManilaLocal } from "@/lib/launch-intro/schedule";
-import type { LaunchIntroPoolApplied, LaunchIntroPoolKind } from "@/lib/launch-intro/pool";
+import type { LaunchIntroPoolApplied, LaunchIntroPoolKind, LaunchIntroPoolLocale } from "@/lib/launch-intro/pool";
 
 /** 브랜드 줄 「dibaY」 의 Y 색 (네이티브와 같은 값) */
 export const LAUNCH_INTRO_BRAND_ACCENT = "#E0A800";
@@ -179,6 +179,8 @@ export type LaunchIntroPoolAdminItem = {
   id: string;
   name: string;
   kind: LaunchIntroPoolKind;
+  /** 결함 2: 소재 언어(열이 없으면 서버가 'all') */
+  locale: LaunchIntroPoolLocale;
   status: "active" | "paused" | "ended";
   sort_order: number;
   start_at: string | null;
