@@ -892,6 +892,9 @@ public class NativeVoiceCallActivity extends Activity
     NativeVoiceCallLog.info("video_upgrade_tap", callId, "source=" + source);
     if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
         != PackageManager.PERMISSION_GRANTED) {
+      // 권한 창이 뜨면 시스템이 onUserLeaveHint 를 보내 통화 화면이 작은 띠(Dock)로 줄어든다(실기 2026-11-30 21:39:39
+      // Samsung dock_shown source=user_leave). 권한 창은 화면을 떠난 것이 아니므로 그 1회를 건너뛴다.
+      skipUserLeavePipUntilMs = SystemClock.elapsedRealtime() + SKIP_USER_LEAVE_WINDOW_MS;
       ActivityCompat.requestPermissions(
           this, new String[] {Manifest.permission.CAMERA}, REQUEST_CODE_VIDEO_CAMERA);
       return;
