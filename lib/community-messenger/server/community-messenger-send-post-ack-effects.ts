@@ -65,6 +65,11 @@ export type CommunityMessengerSendPostAckEffects = {
    * 미리보기 문구는 `previewText`(사진·동영상 문구), 멘션 없음, 엔진 그림자 없음(예전 경로에 없던 것).
    */
   mediaSend?: { previewText: string } | null;
+  /**
+   * 3c-3 (2026-12-01 · `message-send-stage3c-duplicate-reads-design-2026-12-01.md`): 전송 RPC 가 돌려준 저장 행의
+   * `message_type`·`content`. 있으면 알림 표시가 같은 메시지 행을 다시 읽지 않는다. 없으면 지금처럼 읽는다.
+   */
+  storedMessage?: { messageType: string; content: string | null } | null;
 };
 
 export type CommunityMessengerSendDeferredPostAckWork = {
@@ -201,6 +206,7 @@ export async function runCommunityMessengerSendDurablePreAckEffects(
         hasMention: mediaSend ? false : (effects.hasMention ?? /@\S/.test(content)),
         roomKind,
         mentionUserIds,
+        preloadedMessage: mediaSend ? null : (effects.storedMessage ?? null),
       },
       {
         deferPush: true,

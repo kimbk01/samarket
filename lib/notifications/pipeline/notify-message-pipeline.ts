@@ -43,6 +43,8 @@ export type NotifyMessagePipelineInput = {
   directKey?: string | null;
   hasMention?: boolean;
   mentionUserIds?: string[];
+  /** 3c-3: 전송 RPC 가 돌려준 저장 행(종류·본문). 있으면 표시 로더가 메시지 행을 다시 읽지 않는다. */
+  preloadedMessage?: { messageType: string; content: string | null } | null;
 };
 
 /** T0 Legacy write Decision Snapshot — recipientId → frozen decision. */
@@ -234,6 +236,7 @@ export async function notifyMessagePipeline(
     preview: input.preview,
     roomKind: input.roomKind,
     directKey: input.directKey,
+    preloadedMessage: input.preloadedMessage ?? null,
   });
   setSpan("ND_display_shared_ms", displaySharedT0);
 

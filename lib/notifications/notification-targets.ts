@@ -47,14 +47,18 @@ function isTargetRpcMissing(err: { message?: string } | null): boolean {
 export function invalidateBadgeTargetCaches(
   userId: string,
   storeId?: string | null,
-  opts?: { lazySnapshot?: boolean }
+  opts?: { lazySnapshot?: boolean; source?: "messenger" }
 ): void {
   const uid = userId.trim();
   if (!uid) return;
   invalidateNotificationUnreadCountCache(uid, storeId ?? null);
   invalidateUserChatUnreadCache(uid);
   invalidateCommunityMessengerUnreadTotalCache(uid);
-  invalidateOwnerHubBadgeCache(uid, opts?.lazySnapshot === true ? { lazySnapshot: true } : undefined);
+  const hubOpts = {
+    ...(opts?.lazySnapshot === true ? { lazySnapshot: true } : {}),
+    ...(opts?.source === "messenger" ? { source: "messenger" as const } : {}),
+  };
+  invalidateOwnerHubBadgeCache(uid, Object.keys(hubOpts).length > 0 ? hubOpts : undefined);
 }
 
 export const UPSERT_NOTIFICATION_TARGET_MANY_RPC = "upsert_notification_target_unread_many";
@@ -87,7 +91,12 @@ export async function bumpChatRoomTargetsForRecipientsBatch(
     if (!p || p.ok !== true) return null;
     const changed = Array.isArray(p.changed) ? p.changed.map((x) => String(x)) : [];
     const failed = Array.isArray(p.failed) ? p.failed.map((x) => String(x)) : [];
-    for (const uid of changed) invalidateBadgeTargetCaches(uid, null, { lazySnapshot: true });
+    /**
+     * 3c-1 (2026-12-01 · `message-send-stage3c-duplicate-reads-design-2026-12-01.md`): 이 함수는 메신저 방 보내기에서만 쓴다
+     * (`notification-target-messenger-bridge` 의 거래·배달이 아닌 분기). 메신저 보내기는 거래 표를 쓰지 않으므로
+     * 거래 채팅 목록 사본을 다시 만들지 않는다 — `invalidateOwnerHubBadgeCache` `source:"messenger"` 계약(D2 2-d-2).
+     */
+    for (const uid of changed) invalidateBadgeTargetCaches(uid, null, { lazySnapshot: true, source: "messenger" });
     return { failed };
   } catch {
     return null;

@@ -65,6 +65,17 @@ async function loadMessageRow(
   };
 }
 
+/** 3c-3 — `loadMessageRow` 의 메신저 표 분기와 같은 정리 */
+export function messageRowFromPreloaded(row: { messageType: string; content: string | null }): {
+  messageType: string;
+  textContent: string | null;
+} {
+  return {
+    messageType: trimText(row.messageType) || "text",
+    textContent: trimText(row.content) || null,
+  };
+}
+
 type CmRoomProfileRowForNotify = {
   user_id?: string | null;
   identity_mode?: string | null;
@@ -280,6 +291,11 @@ export async function loadMessageNotificationDisplaySharedContext(
     preview?: string;
     roomKind?: NotificationMessageRoomKind;
     directKey?: string | null;
+    /**
+     * 3c-3 (2026-12-01): 전송 RPC 가 돌려준 같은 메시지 행(종류·본문). 메신저 표(`community_messenger_messages`) 경로에서만 쓰고,
+     * `loadMessageRow` 와 같은 정리(앞뒤 공백·빈 값)를 한다. 없으면 지금처럼 읽는다.
+     */
+    preloadedMessage?: { messageType: string; content: string | null } | null;
   }
 ): Promise<MessageNotificationDisplaySharedContext> {
   /**
@@ -295,7 +311,9 @@ export async function loadMessageNotificationDisplaySharedContext(
         .select(`${MEMBER_IDENTITY_PROFILE_SELECT}`)
         .eq("id", input.senderUserId.trim())
         .maybeSingle(),
-      loadMessageRow(sb, input.messageId, input.roomKind ?? "direct"),
+      input.preloadedMessage
+        ? Promise.resolve(messageRowFromPreloaded(input.preloadedMessage))
+        : loadMessageRow(sb, input.messageId, input.roomKind ?? "direct"),
       loadChatPreviewEnabledByUserIds(sb, input.recipientUserIds),
     ]);
     const bootstrapRoomFast = await roomContextFromRow(sb, input.roomId, roomRow, input.roomKind ?? "direct", "ko");
