@@ -1,3 +1,4 @@
+import CallKit
 import Capacitor
 import CryptoKit
 import Foundation
@@ -93,6 +94,20 @@ final class DibayNativeIntro {
   private var visibleSince: Date?
   private var visibleAccum: TimeInterval = 0
   private var activityObserversInstalled = false
+  /** 앱이 활성(active)인가 — 활성 알림을 받아 갱신(장면 기반 앱은 첫 프레임 무렵 applicationState 가 아직 background/inactive) */
+  private var appActive = false
+  /**
+   * iOS 인트로 결함 (2026-11-30 · Owner 「설계안대로 구현」 · docs/audit/ios-native-intro-never-shows-design-2026-11-30.md):
+   * 고르기(장면 연결 중)와 보이기(장면이 처음 앞으로 나올 때)를 나눈다. foregroundArrived = 첫 앞으로 나옴이 왔는가,
+   * revealDecided = 보일지 판단을 했는가(프로세스당 1번).
+   */
+  private var foregroundArrived = false
+  private var revealDecided = false
+  /**
+   * 재감사: 고른 뒤 처음 앞으로 나오기 전까지 CallKit 통화가 한 번이라도 있었는가 — VoIP 로 백그라운드에서 켜져
+   * 통화가 이미 끝난 뒤 앱을 열어도 인트로를 보이지 않는다(백그라운드에선 웹 홈 준비 신호가 오지 않아 homeReady 로는 못 막음).
+   */
+  private let callWatcher = DibayIntroCallWatcher()
   private var homeReady = false
   private var skipRequested = false
   /** 빌드 전 감사 N4: 홈 준비 전에 소재를 누름 — 준비되는 즉시(또는 상한에) 이동 */
@@ -126,8 +141,10 @@ final class DibayNativeIntro {
       return
     }
     processSelectionDone = true
-    // 재감사: 통화(CallKit·VoIP)로 백그라운드에서 켜진 실행에는 붙이지 않는다
-    if specialLaunch || UIApplication.shared.applicationState == .background {
+    // 알림·링크·액티비티·바로가기 실행은 고르지 않는다.
+    // iOS 인트로 결함 (2026-11-30): 장면 기반 앱은 아이콘 실행도 이 시점 앱 상태가 background(실측 2, 장면 unattached)라
+    // 앱 상태값으로는 통화 백그라운드 실행을 구분할 수 없다 — 통화·백그라운드 판단은 보이기(`revealOnFirstForeground`)에서 한다.
+    if specialLaunch {
       selected = nil
       return
     }
@@ -140,6 +157,7 @@ final class DibayNativeIntro {
     drawnAt = nil
     visibleSince = nil
     visibleAccum = 0
+    revealDecided = false
     guard let m = readManifest(), m["enabled"] as? Bool == true else { return }
     if restoreHint == "restore" && (m["showOnOsRestore"] as? Bool) != true { return }
     let now = Date().timeIntervalSince1970 * 1000
@@ -162,6 +180,8 @@ final class DibayNativeIntro {
     let pick = eligible[idx]
     UserDefaults.standard.set(pick.id, forKey: lastIdKey)
     selected = pick
+    // 고른 때부터 처음 앞으로 나올 때까지 통화를 지켜본다(보이기 판단에서 멈춤)
+    callWatcher.start()
     exposureId = UUID().uuidString.lowercased()
     NSLog("[DibayNativeIntro] selected id=%@ restore_hint=%@ eligible=%d", pick.id, restoreHint, eligible.count)
   }
@@ -243,9 +263,47 @@ final class DibayNativeIntro {
     }
     NSLayoutConstraint.activate(cs)
     root.layer.zPosition = 10_000
+    // iOS 인트로 결함: 붙일 때는 숨긴다(터치도 받지 않음) — 장면이 처음 앞으로 나올 때 보일지 판단한다
+    root.isHidden = true
+    root.isUserInteractionEnabled = false
     host.addSubview(root)
     overlay = root
-    // 재감사 A4: 상한. 빌드 전 감사 N2: 이 노출에만 건다(다음 노출을 일찍 끊지 않음)
+    // 첫 앞으로 나옴이 붙이기보다 먼저 왔으면 지금 판단한다
+    if foregroundArrived { decideReveal() }
+  }
+
+  /**
+   * 보일지 판단 — 순수 함수(조건 표: 설계안 §3-1). 모두 만족해야 보인다:
+   * 특수 실행(알림·링크·액티비티·바로가기) 아님 · CallKit 에 통화 없음 · 홈이 아직 로딩 중(인트로는 로딩 시간을 채우는 것).
+   */
+  static func shouldReveal(specialLaunch: Bool, callActive: Bool, homeReady: Bool) -> Bool {
+    !specialLaunch && !callActive && !homeReady
+  }
+
+  /** SceneDelegate.sceneWillEnterForeground — 장면이 앞으로 나올 때마다 부르지만 판단은 프로세스당 1번 */
+  func revealOnFirstForeground() {
+    foregroundArrived = true
+    decideReveal()
+  }
+
+  private func decideReveal() {
+    guard !revealDecided, selected != nil, !finished, overlay != nil else { return }
+    revealDecided = true
+    let callActive = callWatcher.sawCall || !CXCallObserver().calls.isEmpty
+    callWatcher.stop()
+    guard Self.shouldReveal(specialLaunch: specialLaunch, callActive: callActive, homeReady: homeReady) else {
+      NSLog(
+        "[DibayNativeIntro] reveal_skipped special=%d call=%d home_ready=%d",
+        specialLaunch ? 1 : 0, callActive ? 1 : 0, homeReady ? 1 : 0)
+      finish(reason: "recreate", href: nil)
+      return
+    }
+    guard let root = overlay else { return }
+    installActivityObserversIfNeeded()
+    root.isHidden = false
+    root.isUserInteractionEnabled = true
+    NSLog("[DibayNativeIntro] revealed id=%@", selected?.id ?? "")
+    // 재감사 A4: 상한(보인 때부터). 빌드 전 감사 N2: 이 노출에만 건다(다음 노출을 일찍 끊지 않음)
     let capExposureId = exposureId
     DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(hardCapMs)) { [weak self] in
       guard let self, self.exposureId == capExposureId else { return }
@@ -268,9 +326,9 @@ final class DibayNativeIntro {
   private func markDrawn() {
     guard drawnAt == nil, let e = selected, !finished else { return }
     drawnAt = Date()
-    visibleSince = UIApplication.shared.applicationState == .active ? drawnAt : nil
+    // 활성 알림이 첫 그림보다 먼저 왔을 수 있다 — 관찰자는 보이기 때 이미 붙였고 appActive 가 그 결과
+    visibleSince = (appActive || UIApplication.shared.applicationState == .active) ? drawnAt : nil
     visibleAccum = 0
-    installActivityObserversIfNeeded()
     NSLog("[DibayNativeIntro] drawn id=%@", e.id)
     emit("impression", href: nil)
     DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(e.durationMs)) { [weak self] in
@@ -368,6 +426,7 @@ final class DibayNativeIntro {
   private func installActivityObserversIfNeeded() {
     guard !activityObserversInstalled else { return }
     activityObserversInstalled = true
+    appActive = UIApplication.shared.applicationState == .active
     let nc = NotificationCenter.default
     nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
       self?.onHostInactive()
@@ -379,6 +438,7 @@ final class DibayNativeIntro {
 
   /** 결함 1: 앱이 가려짐 — 보인 시간 세기를 멈춘다 */
   private func onHostInactive() {
+    appActive = false
     guard !finished, drawnAt != nil, let since = visibleSince else { return }
     visibleAccum += Date().timeIntervalSince(since)
     visibleSince = nil
@@ -386,6 +446,7 @@ final class DibayNativeIntro {
 
   /** 결함 1: 앱이 다시 보임 — 남은 시간만 센다 */
   private func onHostActive() {
+    appActive = true
     guard !finished, let e = selected, drawnAt != nil, visibleSince == nil else { return }
     visibleSince = Date()
     let remainingMs = max(0, Double(e.durationMs) - visibleAccum * 1000)
@@ -442,6 +503,7 @@ final class DibayNativeIntro {
   private func finish(reason: String, href: String?) {
     guard !finished else { return }
     finished = true
+    callWatcher.stop()
     overlay?.removeFromSuperview()
     overlay = nil
     skipButton = nil
@@ -632,5 +694,31 @@ private final class TouchTargetButton: UIButton {
     let dx = min(0, (bounds.width - 44) / 2)
     let dy = min(0, (bounds.height - 44) / 2)
     return bounds.insetBy(dx: dx, dy: dy).contains(point)
+  }
+}
+
+/**
+ * 재감사(2026-11-30 iOS 인트로 결함) — 인트로를 고른 때부터 처음 앞으로 나올 때까지 CallKit 통화를 지켜본다(읽기만).
+ * 시작 때 이미 있는 통화와, 그 사이 생기거나 바뀐 통화를 모두 「통화 있었음」으로 센다. 통화 코드는 건드리지 않는다.
+ */
+final class DibayIntroCallWatcher: NSObject, CXCallObserverDelegate {
+  private var observer: CXCallObserver?
+  private(set) var sawCall = false
+
+  func start() {
+    sawCall = false
+    let o = CXCallObserver()
+    o.setDelegate(self, queue: .main)
+    observer = o
+    if !o.calls.isEmpty { sawCall = true }
+  }
+
+  func stop() {
+    observer?.setDelegate(nil, queue: nil)
+    observer = nil
+  }
+
+  func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+    sawCall = true
   }
 }

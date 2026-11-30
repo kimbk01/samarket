@@ -291,10 +291,10 @@ export function computeLaunchIntroPoolApplied<T extends AppliedRow>(
 
 /**
  * 디픽 인트로 결함 1 (2026-11-30 · 계획안 승인) — 10초 상한 때 준비 안 된 화면이 보이는 결함·보인 시간만 세기를 고친
- * 첫 앱 빌드. 이 빌드 미만 앱에는 빈 목록을 넘겨 인트로를 그리지 않는다(구 앱에 결함을 드러내지 않음).
+ * 첫 앱 빌드. iOS 는 72 — 70·71 은 장면 기반 앱에서 인트로를 고르지 못한다(docs/audit/ios-native-intro-never-shows-design-2026-11-30.md). 이 빌드 미만 앱에는 빈 목록을 넘겨 인트로를 그리지 않는다(구 앱에 결함을 드러내지 않음).
  * 빌드 번호를 읽지 못해도 빈 목록(안전 쪽).
  */
-export const LAUNCH_INTRO_NATIVE_FIXED_BUILD = { android: 91, ios: 70 } as const;
+export const LAUNCH_INTRO_NATIVE_FIXED_BUILD = { android: 91, ios: 72 } as const;
 
 export function launchIntroNativeBuildSupported(platform: string, build: string | number | null | undefined): boolean {
   const min = platform === "android" ? LAUNCH_INTRO_NATIVE_FIXED_BUILD.android : platform === "ios" ? LAUNCH_INTRO_NATIVE_FIXED_BUILD.ios : null;

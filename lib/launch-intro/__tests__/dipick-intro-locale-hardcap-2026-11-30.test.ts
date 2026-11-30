@@ -95,11 +95,12 @@ describe("결함 2 — 소재 언어 입력 검사", () => {
 
 describe("기기에 넘길 묶음 (결함 1·2)", () => {
   it("고친 빌드 이상만 소재를 받는다 — 미만·못 읽음·웹은 빈 목록(인트로 꺼짐)", () => {
-    expect(LAUNCH_INTRO_NATIVE_FIXED_BUILD).toEqual({ android: 91, ios: 70 });
+    expect(LAUNCH_INTRO_NATIVE_FIXED_BUILD).toEqual({ android: 91, ios: 72 });
     expect(launchIntroNativeBuildSupported("android", "90")).toBe(false);
     expect(launchIntroNativeBuildSupported("android", "91")).toBe(true);
-    expect(launchIntroNativeBuildSupported("ios", "69")).toBe(false);
-    expect(launchIntroNativeBuildSupported("ios", 70)).toBe(true);
+    // iOS 70·71 은 장면 기반 앱에서 인트로를 고르지 못한다(2026-11-30 iOS 인트로 결함) — 고친 72 부터
+    expect(launchIntroNativeBuildSupported("ios", "71")).toBe(false);
+    expect(launchIntroNativeBuildSupported("ios", 72)).toBe(true);
     expect(launchIntroNativeBuildSupported("android", null)).toBe(false);
     expect(launchIntroNativeBuildSupported("web", "999")).toBe(false);
     const old = launchIntroPoolForDevice(POOL, { platform: "android", build: "90", language: "ko" });
@@ -110,7 +111,7 @@ describe("기기에 넘길 묶음 (결함 1·2)", () => {
     const ko = launchIntroPoolForDevice(POOL, { platform: "android", build: "91", language: "ko" });
     expect(ko.entries.map((e) => e.id)).toEqual(["all", "ko"]);
     expect(ko.revision).toBe("rev1:ko");
-    const en = launchIntroPoolForDevice(POOL, { platform: "ios", build: "70", language: "en" });
+    const en = launchIntroPoolForDevice(POOL, { platform: "ios", build: "72", language: "en" });
     expect(en.entries.map((e) => e.id)).toEqual(["all", "en"]);
     expect(en.revision).toBe("rev1:en");
   });
@@ -258,5 +259,22 @@ describe("구조 확인 — 네이티브 결함 1 (실기 확인은 별도)", ()
     expect(java).toContain("Lifecycle.Event.ON_PAUSE");
     expect(swift).toContain("let elapsed = visibleElapsed() * 1000 >= Double(e.durationMs)");
     expect(swift).toContain("UIApplication.willResignActiveNotification");
+  });
+
+  it("iOS (2026-11-30 iOS 인트로 결함): 고르기에서 앱 상태값을 보지 않고, 장면이 처음 앞으로 나올 때 통화·특수 실행·홈 준비를 보고 보인다", () => {
+    const select = swift.slice(swift.indexOf("func selectForLaunch"), swift.indexOf("var documentStartValue"));
+    expect(select).not.toContain("applicationState == .background");
+    expect(swift).toContain("static func shouldReveal(specialLaunch: Bool, callActive: Bool, homeReady: Bool) -> Bool");
+    expect(swift).toContain("!specialLaunch && !callActive && !homeReady");
+    // 재감사: 고른 뒤 앞으로 나오기 전까지 통화가 한 번이라도 있었으면(이미 끝났어도) 안 보인다
+    expect(swift).toContain("let callActive = callWatcher.sawCall || !CXCallObserver().calls.isEmpty");
+    expect(swift).toContain("func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall)");
+    const attach = swift.slice(swift.indexOf("func attach(to host: UIView)"), swift.indexOf("static func shouldReveal"));
+    expect(attach).toContain("root.isHidden = true");
+    expect(attach).not.toContain("onHardCap()");
+    const scene = readFileSync(resolve(root, "ios/App/App/SceneDelegate.swift"), "utf8");
+    const fg = scene.slice(scene.indexOf("func sceneWillEnterForeground"), scene.indexOf("func sceneDidBecomeActive"));
+    expect(fg.indexOf("DibayNativeIntro.shared.revealOnFirstForeground()")).toBeLessThan(fg.indexOf("AppDelegate.handleWillEnterForeground()"));
+    expect(scene).toContain("connectionOptions.shortcutItem != nil");
   });
 });
