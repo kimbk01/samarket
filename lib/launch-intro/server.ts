@@ -575,3 +575,41 @@ export async function setLaunchIntroLiveState(
   }
   return { ok: true };
 }
+
+/**
+ * 인트로 남은 일 §4-6 (2026-11-30 · Owner 「결정 사항은 일반적인 권장사항으로 진행」): 올리다 멈춘 초안 정리.
+ * 브라우저가 초안을 올린 뒤 마무리·저장 전에 실패하거나 창을 닫으면 서버가 모르는 초안이 `launch-intro-drafts/draft/` 에 남는다.
+ * 24시간이 지났고(작업 중인 관리자 보호 — 채팅 영상 고아 정리와 같은 값) 웹 인트로 초안 문서(`launch_intro_drafts`)가 가리키지 않는
+ * 파일만 고른다. 1회 최대 200개. 목록·문서를 읽지 못하면 빈 목록(지우지 않음).
+ */
+export const LAUNCH_INTRO_DRAFT_ORPHAN_GRACE_MS = 24 * 60 * 60 * 1000;
+export const LAUNCH_INTRO_DRAFT_ORPHAN_BATCH = 200;
+
+export async function collectLaunchIntroOrphanDrafts(sb: Sb, nowMs: number): Promise<{ ok: boolean; paths: string[] }> {
+  const listed = await sb.storage
+    .from(LAUNCH_INTRO_DRAFT_BUCKET)
+    .list("draft", { limit: 1000, sortBy: { column: "created_at", order: "asc" } });
+  if (listed.error) return { ok: false, paths: [] };
+  const drafts = await sb.from("launch_intro_drafts").select("document");
+  if (drafts.error) return { ok: false, paths: [] };
+  const referenced = new Set<string>();
+  for (const row of (drafts.data ?? []) as { document?: unknown }[]) {
+    try {
+      for (const p of launchIntroDraftPaths(row.document as LaunchIntroDocument)) referenced.add(p);
+    } catch {
+      // 문서를 읽지 못하면 그 초안이 무엇을 쓰는지 모른다 — 이번엔 아무것도 지우지 않는다
+      return { ok: false, paths: [] };
+    }
+  }
+  const paths: string[] = [];
+  for (const o of (listed.data ?? []) as { name?: string; created_at?: string | null }[]) {
+    if (!o.name || !o.created_at) continue;
+    const at = Date.parse(o.created_at);
+    if (!Number.isFinite(at) || nowMs - at < LAUNCH_INTRO_DRAFT_ORPHAN_GRACE_MS) continue;
+    const path = `draft/${o.name}`;
+    if (referenced.has(path)) continue;
+    paths.push(path);
+    if (paths.length >= LAUNCH_INTRO_DRAFT_ORPHAN_BATCH) break;
+  }
+  return { ok: true, paths };
+}

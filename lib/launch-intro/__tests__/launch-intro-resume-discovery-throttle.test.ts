@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * 결함 2 — 다시 열기 인트로 발견은 마지막 성공 뒤 30분이 지났을 때만 (Owner 「결함 2 · 30분」 2026-11-27).
- * 새로 켤 때(OS release) 발견은 매번. 실패했으면 다음 다시 열기에 바로 다시 시도.
+ * 새로 켤 때(OS release) 발견은 매번. 2026-11-30 §4-3(Owner 「권장사항으로 진행」): 실패한 시도도 30분 대기 — 실패 회복은 새 실행·30분 뒤 다시 열기.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -107,7 +107,7 @@ describe("다시 열기 발견 간격 (동작)", () => {
     expect(fetchMock.mock.calls[1]?.[1]).toMatchObject({ headers: { "x-dibay-discovery-reason": "resume" } });
   });
 
-  it("새로 켤 때 발견이 실패(5xx)하면 다음 다시 열기에 바로 다시 시도", async () => {
+  it("새로 켤 때 발견이 실패(5xx)해도 30분 안 다시 열기는 재시도하지 않고, 30분 뒤 다시 열기에 재시도", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(new Response("{}", { status: 503 }))
@@ -120,6 +120,11 @@ describe("다시 열기 발견 간격 (동작)", () => {
     setVisibility("hidden");
     setVisibility("visible");
     await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    now += 30 * 60 * 1000;
+    setVisibility("hidden");
+    setVisibility("visible");
+    await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     /** 이번엔 성공 — 이후 30분 안 다시 열기는 안 한다 */
     now += 5_000;
@@ -129,7 +134,7 @@ describe("다시 열기 발견 간격 (동작)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("받아 오기는 됐지만 새 게시본 그림 받기가 실패하면 30분을 기다리지 않고 다음 다시 열기에 재시도", async () => {
+  it("받아 오기는 됐지만 새 게시본 그림 받기가 실패하면 30분 뒤 다시 열기에 재시도(그 전에는 안 함)", async () => {
     acquireResult = false;
     const withNewPublication = {
       ...LIVE_OK,
@@ -150,10 +155,15 @@ describe("다시 열기 발견 간격 (동작)", () => {
     setVisibility("hidden");
     setVisibility("visible");
     await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    now += 30 * 60 * 1000;
+    setVisibility("hidden");
+    setVisibility("visible");
+    await flush();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("소재 묶음 동기화가 실패하면 다음 다시 열기에 재시도", async () => {
+  it("소재 묶음 동기화가 실패하면 30분 뒤 다시 열기에 재시도(그 전에는 안 함)", async () => {
     poolSyncResult = false;
     const fetchMock = vi.fn(async () => new Response(JSON.stringify(LIVE_OK), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
@@ -161,6 +171,11 @@ describe("다시 열기 발견 간격 (동작)", () => {
     m.startLaunchIntroDiscovery();
     await flush();
     now += 5_000;
+    setVisibility("hidden");
+    setVisibility("visible");
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    now += 30 * 60 * 1000;
     setVisibility("hidden");
     setVisibility("visible");
     await flush();
