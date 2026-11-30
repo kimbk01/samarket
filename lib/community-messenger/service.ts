@@ -17869,6 +17869,8 @@ async function trySendCommunityMessengerTextAtomic(
       /** P2: RPC 반환(마이그레이션 적용 뒤) — 방 bump 의 rooms 재조회 제거 재료. 없으면 null → 기존 폴백 */
       domainIdentity: typeof payload.domain_identity === "string" ? payload.domain_identity : null,
       hasMention: /@\S/.test(content),
+      /** 3c-3: 전송 RPC `RETURNING *` 행 — 알림 표시의 메시지 재조회 제거. 열이 없으면 null → 기존 조회 */
+      storedMessage: storedMessageFromRpcRow(msgRow as Record<string, unknown>),
     };
   }
   return { ok: true, message, postAckEffects };
@@ -23677,4 +23679,19 @@ export function buildBootstrapCallsFromPreloadedSnapshot(
     sessionMap,
     participantsBySession
   );
+}
+
+/**
+ * 3c-3 (2026-12-01): 전송 RPC 가 돌려준 메시지 행에서 알림 표시에 쓰는 두 열만.
+ * `message_type` 이 문자열이 아니면 null — 호출부(알림 표시)가 지금처럼 DB 에서 읽는다.
+ */
+export function storedMessageFromRpcRow(
+  row: Record<string, unknown> | null | undefined
+): { messageType: string; content: string | null } | null {
+  if (!row || typeof row.message_type !== "string") return null;
+  const content = row.content;
+  return {
+    messageType: row.message_type,
+    content: typeof content === "string" ? content : null,
+  };
 }

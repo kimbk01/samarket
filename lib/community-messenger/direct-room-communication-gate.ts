@@ -29,6 +29,9 @@ export async function resolveDirectRoomPeerUserId(
   return (await resolveDirectRoomPeer(roomId, viewerUserId, supabase, _t5)).peerUserId;
 }
 
+/** 방 행 조회 결과(`room_type`·`direct_key` 를 포함하는 select) — 같은 요청에서 이미 시작한 조회를 넘겨받을 때 */
+type RoomRowQuery = Promise<{ data: unknown; error?: unknown }>;
+
 /**
  * 상대 id + 지금 참가 중인지(S-1). 참가 행이 없으면 `direct_key` 로 상대를 찾고 `peerParticipating:false`.
  * 같은 2개 조회 결과만 쓴다(추가 조회 없음).
@@ -37,7 +40,12 @@ async function resolveDirectRoomPeer(
   roomId: string,
   viewerUserId: string,
   supabase?: SupabaseClient<any> | null,
-  _t5?: import("@/lib/community-messenger/monitoring/t5-send-stage-trace").T5SendTrace
+  _t5?: import("@/lib/community-messenger/monitoring/t5-send-stage-trace").T5SendTrace,
+  /**
+   * 3c-2 (2026-12-01 · `message-send-stage3c-duplicate-reads-design-2026-12-01.md`): 호출부가 같은 방 행을
+   * (`room_type, chat_domain, direct_key`) 이미 읽고 있으면 그 조회를 그대로 쓴다 — 같은 행을 두 번 읽지 않는다.
+   */
+  preloadedRoom?: RoomRowQuery
 ): Promise<{ peerUserId: string | null; peerParticipating: boolean }> {
   const none = { peerUserId: null, peerParticipating: false };
   const rid = trimText(roomId);
@@ -61,11 +69,13 @@ async function resolveDirectRoomPeer(
   const roomsT0 = performance.now();
   const partsT0 = performance.now();
   const roomPromise = (async () => {
-    const result = await (sb as any)
-      .from("community_messenger_rooms")
-      .select("room_type, direct_key")
-      .eq("id", rid)
-      .maybeSingle();
+    const result = preloadedRoom
+      ? await preloadedRoom
+      : await (sb as any)
+          .from("community_messenger_rooms")
+          .select("room_type, direct_key")
+          .eq("id", rid)
+          .maybeSingle();
     if (_t5 && spanT5) spanT5(_t5, "BG_peer_query_rooms_ms", roomsT0);
     return result;
   })();
@@ -177,16 +187,26 @@ export async function assertDirectRoomCommunicationNotBlocked(input: {
    * P2 (B3): 도메인 증거(3쿼리)와 상대 판정(2쿼리)은 둘 다 roomId 만 필요 → 동시에 시작(1왕복).
    * 소셜 차단 게이트 비대상(거래·주문)이면 상대 판정 결과는 버린다(읽기만 — 결과 동일).
    */
-  const peerPromise = resolveDirectRoomPeer(roomId, viewer, sb, input._t5);
+  /**
+   * 3c-2: 도메인 증거가 없으면 방 행(`room_type, chat_domain, direct_key`)을 **한 번** 읽어 상대 판정과 도메인 증거가 같이 쓴다
+   * (예전: 같은 행을 두 조회가 동시에 따로 읽음). 증거가 있으면 상대 판정이 지금처럼 직접 읽는다.
+   */
+  const sharedRoomQuery: RoomRowQuery | undefined = input.domainEvidence
+    ? undefined
+    : Promise.resolve(
+        (sb as any)
+          .from("community_messenger_rooms")
+          .select("room_type, chat_domain, direct_key")
+          .eq("id", roomId)
+          .maybeSingle()
+      );
+  sharedRoomQuery?.catch(() => undefined);
+  const peerPromise = resolveDirectRoomPeer(roomId, viewer, sb, input._t5, sharedRoomQuery);
   peerPromise.catch(() => undefined);
   let domainEvidence = input.domainEvidence;
   if (!domainEvidence) {
     const [{ data: room }, { data: pc }, { data: so }] = await Promise.all([
-      (sb as any)
-        .from("community_messenger_rooms")
-        .select("room_type, chat_domain, direct_key")
-        .eq("id", roomId)
-        .maybeSingle(),
+      sharedRoomQuery as RoomRowQuery,
       (sb as any)
         .from("product_chats")
         .select("id")
