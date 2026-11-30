@@ -15,6 +15,7 @@ function mapCreative(row: Record<string, unknown>): FeedAdCreativeSlide {
     id: String(row.id ?? ""),
     sortOrder: Number(row.sort_order ?? 1),
     imageUrl: String(row.image_url ?? ""),
+    imageUrlWide: String(row.image_url_wide ?? ""),
     altText: String(row.alt_text ?? ""),
     headline: String(row.headline ?? ""),
     description: String(row.description ?? ""),
@@ -199,9 +200,14 @@ export async function listEligibleFeedAdCampaigns(
       return {
         ...view,
         memberNickname: view.requestId ? (nicknameByRequest.get(view.requestId) ?? null) : null,
-        slides: view.slides.filter((s) =>
-          isProductionReachableFeedAdCreativeUrl(s.imageUrl)
-        ),
+        slides: view.slides
+          .filter((s) => isProductionReachableFeedAdCreativeUrl(s.imageUrl))
+          // 와이드형도 같은 검사 — 통과 못 하면 비워 모바일형으로 그린다
+          .map((s) =>
+            s.imageUrlWide && !isProductionReachableFeedAdCreativeUrl(s.imageUrlWide)
+              ? { ...s, imageUrlWide: "" }
+              : s
+          ),
       };
     })
     .filter((c) => c.slides.length > 0);

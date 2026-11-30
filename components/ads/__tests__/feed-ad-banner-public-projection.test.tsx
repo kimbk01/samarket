@@ -51,6 +51,7 @@ const pub = (id: string, advertiserName: string): FeedAdPublicCampaign => ({
       id: `s-${id}`,
       sortOrder: 1,
       imageUrl: "https://cdn.example.com/a.png",
+      imageUrlWide: "",
       altText: "",
       headline: "",
       description: "",

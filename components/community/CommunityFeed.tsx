@@ -506,19 +506,6 @@ export function CommunityFeed({
     () => getOrCreateFeedAdSessionId(feedAdSurface.surfaceKey),
     [feedAdSurface.surfaceKey]
   );
-  const feedAdPlan = useMemo(
-    () =>
-      feedAdSurface.placement
-        ? planFeedAdSlots(
-            posts.length,
-            feedAdSlotSeed({
-              surfaceKey: feedAdSurface.surfaceKey,
-              feedSessionId: feedAdSessionId,
-            })
-          )
-        : planFeedAdSlots(0, "community-ads-disabled"),
-    [posts.length, feedAdSurface.placement, feedAdSurface.surfaceKey, feedAdSessionId]
-  );
 
   /**
    * Surface SSOT: topic URL slug → canonical surface slug.
@@ -1307,6 +1294,23 @@ export function CommunityFeed({
   const { operatorTopPosts, topAdsBelowOperator, activeAdPostIds, postsForList } = useMemo(
     () => planCommunityFeedAdPlacement({ posts, topAds }),
     [posts, topAds]
+  );
+  /**
+   * 배너 자리 계획 — 그리는 목록(`postsForList`, 위쪽 홍보 글 제외) 길이로 계산한다
+   * (2026-11-30: 전체 글 수로 계산해 홍보 글이 있으면 자리가 밀릴 수 있었다).
+   */
+  const feedAdPlan = useMemo(
+    () =>
+      feedAdSurface.placement
+        ? planFeedAdSlots(
+            postsForList.length,
+            feedAdSlotSeed({
+              surfaceKey: feedAdSurface.surfaceKey,
+              feedSessionId: feedAdSessionId,
+            })
+          )
+        : planFeedAdSlots(0, "community-ads-disabled"),
+    [postsForList.length, feedAdSurface.placement, feedAdSurface.surfaceKey, feedAdSessionId]
   );
   const feedPaintQueryKey = `${category.trim().toLowerCase()}\u001f${neighborOnly ? "1" : "0"}\u001f${feedSort}\u001f${tagFilter || ""}`;
   const searchKeyForNav = searchParams.toString();

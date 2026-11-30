@@ -141,9 +141,14 @@ describe("참조 판정 함수 — 대상 글을 보는 모든 줄에 제외 조
       .sort()
       .filter((f) => readFileSync(`${dir}/${f}`, "utf8").includes("function public.community_post_image_unreferenced_excluding_posts"));
     const latest = readFileSync(`${dir}/${files[files.length - 1]!}`, "utf8");
-    /** 보정 20271120091000 뒤 모임 6-A(20271128150000)가 모임 표 6줄을 더한 정의가 최신 — 글 제외 조건 줄은 그대로여야 한다 */
-    expect(files[files.length - 1]).toBe("20271128150000_moim_photo_gc_refs.sql");
+    /**
+     * 보정 20271120091000 뒤 모임 6-A(20271128150000)가 모임 표 6줄을 더했고,
+     * 라운지 배너 그림 2종(20271201090000)이 와이드형 그림 2줄을 더한 정의가 최신 — 글 제외 조건 줄은 그대로여야 한다
+     */
+    expect(files[files.length - 1]).toBe("20271201090000_feed_ad_creatives_image_url_wide.sql");
     for (const ref of [
+      "select image_url_wide::text as t from public.feed_ad_creatives",
+      "select image_url_wide::text as t from public.feed_ad_request_creatives",
       "from public.moims",
       "from public.moim_posts",
       "from public.moim_schedules",

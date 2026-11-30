@@ -6,6 +6,12 @@ import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { FeedAdFramePreview } from "@/components/ads/FeedAdBannerCarousel";
+import {
+  FeedAdCommunityCreativeFields,
+  FeedAdCommunityDevicePreview,
+} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import type { FeedAdCommunityCreativeKind } from "@/lib/ads/feed-ad-community-card";
+import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -30,6 +36,8 @@ type DetailCreative = {
   id: string;
   sortOrder: number;
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) */
+  imageUrlWide?: string;
   altText: string;
   headline: string;
 };
@@ -367,13 +375,15 @@ export function AdminFeedAdRequestDetail({
     });
   };
 
-  const replaceImage = async (file: File, sortOrder: number) => {
+  const replaceImage = async (file: File, sortOrder: number, kind?: FeedAdCommunityCreativeKind) => {
     if (!writeGuard.guard()) return;
     setUploading(true);
     setErr("");
     try {
       const fd = new FormData();
       fd.set("file", file);
+      // 라운지 배너 2종: 종류별 비율·최소 크기 검사
+      if (kind) fd.set("creativeKind", kind);
       const up = await fetch("/api/admin/feed-ads/upload", { method: "POST", body: fd });
       const uj = (await up.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string; message?: string };
       if (!up.ok || !uj.url) {
@@ -387,7 +397,7 @@ export function AdminFeedAdRequestDetail({
       const res = await fetch(`/api/admin/feed-ad-requests/${requestId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "replace_creative", imageUrl: uj.url, sortOrder }),
+        body: JSON.stringify({ action: "replace_creative", imageUrl: uj.url, sortOrder, creativeKind: kind }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
@@ -647,7 +657,12 @@ export function AdminFeedAdRequestDetail({
       footer={footer}
     >
       {/* 재감사 S-1: 원문 코드 대신 한국어 안내 (수용량 가득 등) */}
-      {err ? <p className="mb-3 sam-text-helper text-sam-warning">{adminOperatorErrorMessage(err, ko)}</p> : null}
+      {err ? (
+        <p className="mb-3 sam-text-helper text-sam-warning">
+          {/* 라운지 배너 2종 누락(승인·교체) — 공용 오류표에 없는 코드라 광고 문구로 */}
+          {err === "community_creative_pair_required" ? t(feedAdAdminErrorKey(err)) : adminOperatorErrorMessage(err, ko)}
+        </p>
+      ) : null}
 
       {successKind ? (
         <section
@@ -716,7 +731,14 @@ export function AdminFeedAdRequestDetail({
         <p className="sam-text-helper text-sam-muted">
           {safeT("admin_feed_req_pixel")}
         </p>
-        {primary?.imageUrl && !previewBroken && !creativeUnreachable ? (
+        {r.domain === "community" ? (
+          // 라운지 배너 = 글 카드 1칸 · 그림 2종 기기별 미리보기 (2026-11-30)
+          <FeedAdCommunityDevicePreview
+            mobileUrl={primary?.imageUrl ?? ""}
+            wideUrl={primary?.imageUrlWide ?? ""}
+            advertiserName={r.memberNickname || ""}
+          />
+        ) : primary?.imageUrl && !previewBroken && !creativeUnreachable ? (
           <FeedAdFramePreview
             density={r.domain === "community" ? "community" : "trade"}
             imageUrl={primary.imageUrl}
@@ -744,7 +766,19 @@ export function AdminFeedAdRequestDetail({
             onLoad={() => setPreviewBroken(false)}
           />
         ) : null}
-        {pending
+        {pending && r.domain === "community"
+          ? data.creatives.map((c) => (
+              <FeedAdCommunityCreativeFields
+                key={c.id || c.sortOrder}
+                idPrefix={`req-${c.sortOrder}`}
+                mobileUrl={c.imageUrl}
+                wideUrl={c.imageUrlWide ?? ""}
+                uploadingKind={null}
+                disabled={uploading || busy}
+                onPick={(kind, f) => void replaceImage(f, c.sortOrder, kind)}
+              />
+            ))
+          : pending
           ? data.creatives.map((c) => (
               <label
                 key={c.id || c.sortOrder}

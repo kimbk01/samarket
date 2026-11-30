@@ -65,7 +65,10 @@ export function shouldInjectFeedAdAfterContentIndex(
 export type FeedAdCreativeSlide = {
   id: string;
   sortOrder: number;
+  /** 거래 = 3:1 한 장 · 라운지 = 모바일형(2:1) */
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 없으면 "" (`lib/ads/feed-ad-community-card.ts`) */
+  imageUrlWide?: string;
   altText: string;
   headline: string;
   description: string;

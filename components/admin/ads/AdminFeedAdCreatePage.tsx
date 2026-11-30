@@ -30,9 +30,19 @@ import { adsCreateConfirmCopy } from "@/lib/admin/ads-exposure/admin-mutation-co
 import { humanPlacementLabel } from "@/lib/admin/ads-exposure/human-placement-label";
 import { adminManilaInputToIso } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import { feedAdAdvertiserDisplayName } from "@/lib/ads/feed-ad-advertiser-name";
+import {
+  FeedAdCommunityCreativeFields,
+  FeedAdCommunityDevicePreview,
+} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import {
+  feedAdCommunitySlidesPairError,
+  type FeedAdCommunityCreativeKind,
+} from "@/lib/ads/feed-ad-community-card";
 
 type SlideDraft = {
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 거래는 쓰지 않음 */
+  imageUrlWide: string;
   altText: string;
   headline: string;
   previewUrl: string;
@@ -44,6 +54,7 @@ type TopicOpt = { id: string; slug: string; name: string; nameEn: string | null 
 
 const EMPTY_SLIDE: SlideDraft = {
   imageUrl: "",
+  imageUrlWide: "",
   altText: "",
   headline: "",
   previewUrl: "",
@@ -200,8 +211,12 @@ export function AdminFeedAdCreatePage({
       ? t("admin_ads_community_banner")
       : t("admin_ads_trade_banner");
 
-  const uploadSlide = async (index: number, file: File) => {
+  /** 라운지 배너 2종 업로드 중인 칸·종류 */
+  const [uploadingKind, setUploadingKind] = useState<FeedAdCommunityCreativeKind | null>(null);
+
+  const uploadSlide = async (index: number, file: File, kind?: FeedAdCommunityCreativeKind) => {
     setUploading(index);
+    setUploadingKind(kind ?? null);
     setErr("");
     if (file.size > FEED_AD_UPLOAD_MAX_FILE_BYTES) {
       setErr(humanUploadError("file_size", ko));
@@ -211,10 +226,22 @@ export function AdminFeedAdCreatePage({
     try {
       const fd = new FormData();
       fd.set("file", file);
+      // 라운지 배너 2종: 서버가 종류별 비율·최소 크기로 검사 (모바일형 2:1 · 와이드형 3.6:1)
+      if (kind) fd.set("creativeKind", kind);
       const res = await fetch("/api/admin/feed-ads/upload", { method: "POST", body: fd });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; url?: string; error?: string; message?: string };
       if (!res.ok || !j.ok || !j.url) {
-        setErr(humanUploadError(j.error ?? "upload_failed", ko));
+        // 종류별 규격 문구는 서버가 표시 언어로 준다 (거래 3:1 문구와 다름)
+        setErr(kind && j.message ? j.message : humanUploadError(j.error ?? "upload_failed", ko));
+        return;
+      }
+      if (kind === "wide") {
+        const wideUrl = j.url;
+        setSlides((prev) => {
+          const next = [...prev] as [SlideDraft, SlideDraft, SlideDraft];
+          next[index] = { ...next[index], imageUrlWide: wideUrl };
+          return next;
+        });
         return;
       }
       const preview = URL.createObjectURL(file);
@@ -238,6 +265,7 @@ export function AdminFeedAdCreatePage({
       });
     } finally {
       setUploading(null);
+      setUploadingKind(null);
     }
   };
 
@@ -267,6 +295,16 @@ export function AdminFeedAdCreatePage({
     }
     if (filledSlides < 1) {
       setErr(safeT("admin_feed_ads_err_slides"));
+      return;
+    }
+    // 라운지 배너 = 그림 2종 모두 필수 (서버도 같은 함수로 막는다)
+    if (feedAdCommunitySlidesPairError(domain, slides)) {
+      setErr(t("admin_feed_err_community_creative_pair_required"));
+      return;
+    }
+    // 바로 진행 등록은 종료 필수 (서버 `end_at_required` 와 같은 규칙)
+    if (status === "active" && !endAt.trim()) {
+      setErr(t("admin_feed_err_end_at_required"));
       return;
     }
     if (placement === "TRADE_CATEGORY" && !targetCategoryId.trim()) {
@@ -308,6 +346,7 @@ export function AdminFeedAdCreatePage({
         .map((s, i) => ({
           sortOrder: i + 1,
           imageUrl: s.imageUrl,
+          imageUrlWide: domain === "community" ? s.imageUrlWide : undefined,
           altText: s.altText,
           headline: s.headline,
         }))
@@ -538,6 +577,11 @@ export function AdminFeedAdCreatePage({
         <h2 className="sam-text-body font-semibold text-sam-fg">
           {t("common_image")}
         </h2>
+        {domain === "community" ? (
+          <p className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-3 text-[13px] text-sam-fg" data-admin-feed-creative-spec="community">
+            {t("ads_lounge_banner_spec_intro")}
+          </p>
+        ) : (
         <dl
           className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-3 text-[13px]"
           data-admin-feed-creative-spec="1"
@@ -555,57 +599,73 @@ export function AdminFeedAdCreatePage({
             {t("admin_ads_feed_banner_placement_3_1")}
           </dd>
         </dl>
-        <div className="grid gap-3 md:grid-cols-3">
+        )}
+        <div className={domain === "community" ? "grid gap-3" : "grid gap-3 md:grid-cols-3"}>
           {slides.map((s, i) => (
             <div key={i} className="rounded-ui-rect border border-sam-border-soft p-3">
               <p className="mb-2 font-semibold">
                 {i === 0 ? (t("admin_ads_primary_image")) : `Slide ${i + 1}`}
               </p>
-              {s.previewUrl || s.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element -- admin preview
-                <img
-                  src={s.previewUrl || s.imageUrl}
-                  alt={s.altText || `slide ${i + 1}`}
-                  className={`mb-2 ${feedAdMediaClass(domain === "community" ? "community" : "trade")} rounded-ui-rect`}
-                />
-              ) : (
-                <div
-                  className={`mb-2 flex ${feedAdMediaHeightClass(domain === "community" ? "community" : "trade")} w-full items-center justify-center rounded-ui-rect bg-sam-app text-sam-muted`}
-                >
-                  {uploading === i
-                    ? t("common_loading")
-                    : t("admin_ads_no_image")}
+              {domain === "community" ? (
+                <div className="mb-2">
+                  <FeedAdCommunityCreativeFields
+                    idPrefix={`slide-${i}`}
+                    mobileUrl={s.previewUrl || s.imageUrl}
+                    wideUrl={s.imageUrlWide}
+                    uploadingKind={uploading === i ? uploadingKind : null}
+                    disabled={uploading != null}
+                    onPick={(kind, f) => void uploadSlide(i, f, kind)}
+                  />
                 </div>
+              ) : (
+                <>
+              {s.previewUrl || s.imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- admin preview
+                  <img
+                    src={s.previewUrl || s.imageUrl}
+                    alt={s.altText || `slide ${i + 1}`}
+                    className={`mb-2 ${feedAdMediaClass("trade")} rounded-ui-rect`}
+                  />
+                ) : (
+                  <div
+                    className={`mb-2 flex ${feedAdMediaHeightClass("trade")} w-full items-center justify-center rounded-ui-rect bg-sam-app text-sam-muted`}
+                  >
+                    {uploading === i
+                      ? t("common_loading")
+                      : t("admin_ads_no_image")}
+                  </div>
+                )}
+                {s.fileName ? (
+                  <p className="mb-2 truncate text-[12px] text-sam-muted">{s.fileName}</p>
+                ) : null}
+                <input
+                  ref={(el) => {
+                    fileRefs.current[i] = el;
+                  }}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="sr-only"
+                  data-admin-feed-file-input={i}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void uploadSlide(i, f);
+                    e.target.value = "";
+                  }}
+                />
+                <AdminActionButton
+                  variant="secondary"
+                  className="mb-2 w-full"
+                  data-admin-feed-image-picker={i}
+                  onClick={() => fileRefs.current[i]?.click()}
+                  disabled={uploading != null}
+                >
+                  <ImageIcon className="h-4 w-4 shrink-0" aria-hidden />
+                  {s.imageUrl
+                    ? t("admin_ads_replace_image")
+                    : t("admin_ads_choose_image_from_pc")}
+                </AdminActionButton>
+                </>
               )}
-              {s.fileName ? (
-                <p className="mb-2 truncate text-[12px] text-sam-muted">{s.fileName}</p>
-              ) : null}
-              <input
-                ref={(el) => {
-                  fileRefs.current[i] = el;
-                }}
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                className="sr-only"
-                data-admin-feed-file-input={i}
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) void uploadSlide(i, f);
-                  e.target.value = "";
-                }}
-              />
-              <AdminActionButton
-                variant="secondary"
-                className="mb-2 w-full"
-                data-admin-feed-image-picker={i}
-                onClick={() => fileRefs.current[i]?.click()}
-                disabled={uploading != null}
-              >
-                <ImageIcon className="h-4 w-4 shrink-0" aria-hidden />
-                {s.imageUrl
-                  ? t("admin_ads_replace_image")
-                  : t("admin_ads_choose_image_from_pc")}
-              </AdminActionButton>
               <input
                 className="mb-2 w-full rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-helper"
                 placeholder="alt"
@@ -753,11 +813,34 @@ export function AdminFeedAdCreatePage({
           {humanPlacementLabel(placement, ko)} · {placement}
           {` · ${filledSlides}/3`}
         </p>
-        <div className="mx-auto w-full max-w-md space-y-2 rounded-ui-rect border border-dashed border-sam-border bg-sam-app p-2">
-          <div className="h-10 rounded-ui-rect border border-sam-border-soft bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
-            {safeT("admin_feed_ads_preview_row")}
-          </div>
-          {(() => {
+        <div
+          className={
+            domain === "community"
+              ? "w-full space-y-2 rounded-ui-rect border border-dashed border-sam-border bg-sam-app p-2"
+              : "mx-auto w-full max-w-md space-y-2 rounded-ui-rect border border-dashed border-sam-border bg-sam-app p-2"
+          }
+        >
+          {domain === "community" ? null : (
+            <div className="h-10 rounded-ui-rect border border-sam-border-soft bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
+              {safeT("admin_feed_ads_preview_row")}
+            </div>
+          )}
+          {domain === "community" ? (
+            (() => {
+              const first = slides.find((s) => s.imageUrl || s.previewUrl || s.imageUrlWide);
+              return first ? (
+                <FeedAdCommunityDevicePreview
+                  mobileUrl={first.previewUrl || first.imageUrl}
+                  wideUrl={first.imageUrlWide}
+                  advertiserName={feedAdAdvertiserDisplayName(name)}
+                />
+              ) : (
+                <p className="py-4 text-center sam-text-helper text-sam-muted">
+                  {t("admin_ads_choose_image_preview_at_live")}
+                </p>
+              );
+            })()
+          ) : (() => {
             const first = slides.find((s) => s.imageUrl || s.previewUrl);
             if (!first) {
               return (
@@ -768,7 +851,7 @@ export function AdminFeedAdCreatePage({
             }
             return (
               <FeedAdFramePreview
-                density={domain === "community" ? "community" : "trade"}
+                density="trade"
                 imageUrl={first.previewUrl || first.imageUrl}
                 headline={first.headline}
                 alt={first.altText}
@@ -776,9 +859,11 @@ export function AdminFeedAdCreatePage({
               />
             );
           })()}
-          <div className="h-10 rounded-ui-rect border border-sam-border-soft bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
-            {safeT("admin_feed_ads_preview_row")}
-          </div>
+          {domain === "community" ? null : (
+            <div className="h-10 rounded-ui-rect border border-sam-border-soft bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
+              {safeT("admin_feed_ads_preview_row")}
+            </div>
+          )}
         </div>
       </section>
 

@@ -16,6 +16,8 @@ export type FeedAdPublicSlide = {
   id: string;
   sortOrder: number;
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 없으면 "" */
+  imageUrlWide: string;
   altText: string;
   headline: string;
   description: string;
@@ -71,6 +73,7 @@ export function projectFeedAdPublicCampaign(c: FeedAdCampaignView): FeedAdPublic
       id: s.id,
       sortOrder: s.sortOrder,
       imageUrl: s.imageUrl,
+      imageUrlWide: s.imageUrlWide ?? "",
       altText: s.altText,
       headline: s.headline,
       description: s.description,

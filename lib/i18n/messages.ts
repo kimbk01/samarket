@@ -74,6 +74,7 @@ import { adsImpl1107PopupMessages } from "./catalog/ads-impl-1107-w2";
 import { adsImpl1107DeliveryMessages } from "./catalog/ads-impl-1107-w3";
 import { memberIdV3Messages } from "./catalog/member-id-v3";
 import { adsImpl1107LedgerMessages } from "./catalog/ads-impl-1107-r1";
+import { adsLoungeCard1130Messages } from "./catalog/ads-lounge-card-1130";
 import { adsImpl1107DeleteMessages } from "./catalog/ads-impl-1107-r2";
 import { chatsMessages } from "./catalog/chats";
 import { ptrMessages } from "./catalog/ptr";
@@ -262,6 +263,7 @@ function buildKoMessages(): LocaleMessageBag {
   ...adsImpl1107DeliveryMessages.ko,
   ...memberIdV3Messages.ko,
   ...adsImpl1107LedgerMessages.ko,
+  ...adsLoungeCard1130Messages.ko,
   ...adsImpl1107DeleteMessages.ko,
   } as LocaleMessageBag;
 }
@@ -389,6 +391,7 @@ function buildEnMessages(): LocaleMessageBag {
   ...adsImpl1107DeliveryMessages.en,
   ...memberIdV3Messages.en,
   ...adsImpl1107LedgerMessages.en,
+  ...adsLoungeCard1130Messages.en,
   ...adsImpl1107DeleteMessages.en,
   } as LocaleMessageBag;
 }

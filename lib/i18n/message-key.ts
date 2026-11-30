@@ -152,6 +152,7 @@ import { adsImpl1107PopupMessages } from "./catalog/ads-impl-1107-w2";
 import { adsImpl1107DeliveryMessages } from "./catalog/ads-impl-1107-w3";
 import { memberIdV3Messages } from "./catalog/member-id-v3";
 import { adsImpl1107LedgerMessages } from "./catalog/ads-impl-1107-r1";
+import { adsLoungeCard1130Messages } from "./catalog/ads-lounge-card-1130";
 import { adsImpl1107DeleteMessages } from "./catalog/ads-impl-1107-r2";
 import { adminConsoleCoreMessages } from "./catalog/admin-console-core";
 import { appShellCoreMessages } from "./catalog/app-shell-core";
@@ -217,6 +218,7 @@ export type MessageKey =
   | KeyOf<typeof adsImpl1107DeliveryMessages.ko>
   | KeyOf<typeof memberIdV3Messages.ko>
   | KeyOf<typeof adsImpl1107LedgerMessages.ko>
+  | KeyOf<typeof adsLoungeCard1130Messages.ko>
   | KeyOf<typeof adsImpl1107DeleteMessages.ko>
   | KeyOf<typeof commonMessages.ko>
   | KeyOf<typeof myMessages.ko>
@@ -520,6 +522,7 @@ type EnMessageKey =
   | KeyOf<typeof adsImpl1107DeliveryMessages.en>
   | KeyOf<typeof memberIdV3Messages.en>
   | KeyOf<typeof adsImpl1107LedgerMessages.en>
+  | KeyOf<typeof adsLoungeCard1130Messages.en>
   | KeyOf<typeof adsImpl1107DeleteMessages.en>
   | KeyOf<typeof adminConsoleCoreMessages.en>
   | KeyOf<typeof copyShellMessages.en>

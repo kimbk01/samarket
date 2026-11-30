@@ -185,6 +185,7 @@ export async function GET(req: NextRequest) {
         return {
           sortOrder: Number(cr.sort_order ?? 1),
           imageUrl: String(cr.image_url ?? ""),
+          imageUrlWide: String(cr.image_url_wide ?? ""),
           altText: String(cr.alt_text ?? ""),
           headline: String(cr.headline ?? ""),
         };

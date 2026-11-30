@@ -5,7 +5,7 @@
  */
 
 import { FEED_AD_RECOMMENDED_UPLOAD } from "@/lib/ads/feed-ad-geometry";
-import { validateFeedAdUploadGeometry } from "@/lib/ads/feed-ad-upload-geometry";
+import { validateFeedAdUploadGeometry, type FeedAdUploadCreativeKind } from "@/lib/ads/feed-ad-upload-geometry";
 
 export type FeedAdImageDimCheck =
   | { ok: true; width: number; height: number; belowStandard: boolean }
@@ -36,7 +36,10 @@ export function readImageNaturalSize(file: File): Promise<{ width: number; heigh
   });
 }
 
-export async function checkFeedAdMemberImageFile(file: File): Promise<FeedAdImageDimCheck> {
+export async function checkFeedAdMemberImageFile(
+  file: File,
+  kind: FeedAdUploadCreativeKind = "standard"
+): Promise<FeedAdImageDimCheck> {
   const mime = (file.type || "").toLowerCase();
   if (!ALLOWED.has(mime)) return { ok: false, error: "invalid_type" };
   if (file.size > FEED_AD_RECOMMENDED_UPLOAD.maxFileBytes) {
@@ -44,7 +47,7 @@ export async function checkFeedAdMemberImageFile(file: File): Promise<FeedAdImag
   }
   try {
     const { width, height } = await readImageNaturalSize(file);
-    const geom = validateFeedAdUploadGeometry({ width, height });
+    const geom = validateFeedAdUploadGeometry({ width, height }, kind);
     if (!geom.ok) {
       if (geom.error === "invalid_dimensions") return { ok: false, error: "read_failed" };
       return { ok: false, error: geom.error, width, height };

@@ -17,6 +17,12 @@ import {
 } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import type { FeedAdCampaignView, FeedAdDestinationType } from "@/lib/ads/feed-ad-placement";
 import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
+import { feedAdAdvertiserDisplayName } from "@/lib/ads/feed-ad-advertiser-name";
+import {
+  FeedAdCommunityCreativeFields,
+  FeedAdCommunityDevicePreview,
+} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import type { FeedAdCommunityCreativeKind } from "@/lib/ads/feed-ad-community-card";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { FeedAdStoreDestinationPicker } from "@/components/admin/feed-ads/FeedAdStoreDestinationPicker";
 
@@ -28,7 +34,14 @@ const DEST_TYPE_LABEL_KEY: Record<FeedAdDestinationType, MessageKey> = {
   external_url: "admin_feed_ads_dest_external_url",
 };
 
-type SlideDraft = { sortOrder: number; imageUrl: string; altText: string; headline: string };
+type SlideDraft = {
+  sortOrder: number;
+  imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) */
+  imageUrlWide: string;
+  altText: string;
+  headline: string;
+};
 
 const INPUT = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-body text-sam-fg disabled:bg-sam-app disabled:text-sam-muted";
 const LABEL = "mb-1 block sam-text-body font-medium text-sam-fg";
@@ -92,7 +105,13 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       setSlides(
         [1, 2, 3].map((n) => {
           const s = c.slides.find((x) => x.sortOrder === n);
-          return { sortOrder: n, imageUrl: s?.imageUrl ?? "", altText: s?.altText ?? "", headline: s?.headline ?? "" };
+          return {
+            sortOrder: n,
+            imageUrl: s?.imageUrl ?? "",
+            imageUrlWide: s?.imageUrlWide ?? "",
+            altText: s?.altText ?? "",
+            headline: s?.headline ?? "",
+          };
         })
       );
     } catch {
@@ -106,13 +125,17 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
     void load();
   }, [load]);
 
-  const uploadSlideImage = async (sortOrder: number, file: File | undefined) => {
+  const [uploadingKind, setUploadingKind] = useState<FeedAdCommunityCreativeKind | null>(null);
+  const uploadSlideImage = async (sortOrder: number, file: File | undefined, kind?: FeedAdCommunityCreativeKind) => {
     if (!file) return;
     setUploading(sortOrder);
+    setUploadingKind(kind ?? null);
     setSaveError(null);
     try {
       const fd = new FormData();
       fd.set("file", file);
+      // 라운지 배너 2종: 종류별 비율·최소 크기 검사
+      if (kind) fd.set("creativeKind", kind);
       const res = await fetch("/api/admin/feed-ads/upload", { method: "POST", body: fd, credentials: "include" });
       const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -125,9 +148,18 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
         setSaveError(j.message ?? t(feedAdAdminErrorKey(j.error ?? "upload_failed")));
         return;
       }
-      setSlides((list) => list.map((s) => (s.sortOrder === sortOrder ? { ...s, imageUrl: j.url as string } : s)));
+      setSlides((list) =>
+        list.map((s) =>
+          s.sortOrder === sortOrder
+            ? kind === "wide"
+              ? { ...s, imageUrlWide: j.url as string }
+              : { ...s, imageUrl: j.url as string }
+            : s
+        )
+      );
     } finally {
       setUploading(null);
+      setUploadingKind(null);
     }
   };
 
@@ -137,6 +169,8 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
   }
 
   const memberRequested = campaign.source === "MEMBER_REQUESTED";
+  /** 라운지 배너 = 그림 2종 (2026-11-30) */
+  const community = campaign.domain === "community";
   const ended = campaign.status === "ended";
   const campaignLocked = memberRequested || ended;
 
@@ -278,37 +312,54 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
         <div className="space-y-4">
           {slides.map((s) => (
             <div key={s.sortOrder} className="grid gap-3 border-b border-sam-border pb-4 last:border-b-0 sm:grid-cols-[120px_1fr]">
-              <div className="aspect-[2/1] w-full overflow-hidden rounded-ui-rect bg-sam-surface-muted">
-                {s.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- admin creative preview
-                  <img src={s.imageUrl} alt={s.altText} className="h-full w-full object-cover" />
-                ) : null}
-              </div>
-              <div className="space-y-2">
-                <input
-                  className={INPUT}
-                  value={s.imageUrl}
-                  disabled={ended}
-                  placeholder={t("admin_feed_ads_image_url_sort_order", { sortOrder: s.sortOrder })}
-                  onChange={(e) =>
-                    setSlides((list) => list.map((x) => (x.sortOrder === s.sortOrder ? { ...x, imageUrl: e.target.value } : x)))
-                  }
-                />
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,image/gif"
-                    className="sr-only"
+              {community ? (
+                <div className="sm:col-span-2">
+                  <FeedAdCommunityCreativeFields
+                    idPrefix={`edit-${s.sortOrder}`}
+                    mobileUrl={s.imageUrl}
+                    wideUrl={s.imageUrlWide}
+                    uploadingKind={uploading === s.sortOrder ? uploadingKind : null}
                     disabled={ended || uploading != null}
-                    onChange={(e) => {
-                      void uploadSlideImage(s.sortOrder, e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
+                    onPick={(kind, f) => void uploadSlideImage(s.sortOrder, f, kind)}
                   />
-                  <span className="inline-flex h-8 items-center rounded-ui-rect border border-[var(--admin-console-border)] px-2.5 text-[13px] font-semibold text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)]">
-                    {uploading === s.sortOrder ? (t("admin_feed_ads_uploading")) : t("admin_feed_ads_upload_image")}
-                  </span>
-                </label>
+                </div>
+              ) : (
+                <div className="aspect-[2/1] w-full overflow-hidden rounded-ui-rect bg-sam-surface-muted">
+                  {s.imageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- admin creative preview
+                    <img src={s.imageUrl} alt={s.altText} className="h-full w-full object-cover" />
+                  ) : null}
+                </div>
+              )}
+              <div className={community ? "space-y-2 sm:col-span-2" : "space-y-2"}>
+                {community ? null : (
+                  <>
+                    <input
+                      className={INPUT}
+                      value={s.imageUrl}
+                      disabled={ended}
+                      placeholder={t("admin_feed_ads_image_url_sort_order", { sortOrder: s.sortOrder })}
+                      onChange={(e) =>
+                        setSlides((list) => list.map((x) => (x.sortOrder === s.sortOrder ? { ...x, imageUrl: e.target.value } : x)))
+                      }
+                    />
+                    <label className="inline-flex cursor-pointer items-center gap-2">
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
+                        className="sr-only"
+                        disabled={ended || uploading != null}
+                        onChange={(e) => {
+                          void uploadSlideImage(s.sortOrder, e.target.files?.[0]);
+                          e.target.value = "";
+                        }}
+                      />
+                      <span className="inline-flex h-8 items-center rounded-ui-rect border border-[var(--admin-console-border)] px-2.5 text-[13px] font-semibold text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)]">
+                        {uploading === s.sortOrder ? (t("admin_feed_ads_uploading")) : t("admin_feed_ads_upload_image")}
+                      </span>
+                    </label>
+                  </>
+                )}
                 <input
                   className={INPUT}
                   value={s.headline}
@@ -330,6 +381,13 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
               </div>
             </div>
           ))}
+          {community ? (
+            <FeedAdCommunityDevicePreview
+              mobileUrl={slides.find((x) => x.imageUrl)?.imageUrl ?? ""}
+              wideUrl={slides.find((x) => x.imageUrl)?.imageUrlWide ?? ""}
+              advertiserName={feedAdAdvertiserDisplayName(name)}
+            />
+          ) : null}
         </div>
       </AdminCard>
       <div className="flex justify-end gap-2">
