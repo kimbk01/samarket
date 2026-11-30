@@ -1,0 +1,9 @@
+/* Voice-to-video switch during a voice call — same copy as Android dibay_video_upgrade_* */
+"video_upgrade_preview_title" = "Video preview";
+"video_upgrade_share" = "Share video";
+"video_upgrade_cancel" = "Cancel";
+"video_upgrade_tap_hint" = "Tap to turn on your camera";
+"video_upgrade_flip" = "Flip camera";
+"video_upgrade_not_allowed" = "Video isn't available in this chat";
+"video_upgrade_failed" = "Couldn't turn on video";
+"video_upgrade_camera_required" = "Allow camera access to share video";

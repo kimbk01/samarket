@@ -59,12 +59,40 @@ enum NativeVoiceCallApi {
   }
 
   static func activeHeartbeatAsync(callId: String, completion: @escaping PatchCallback) {
+    let sid = callId.trimmingCharacters(in: .whitespacesAndNewlines)
     patchAsync(
       callId: callId,
       action: "heartbeat",
-      extraBody: ["heartbeatPurpose": "active"],
+      // 음성→영상 전환(레거시 방식) — 이 앱은 상대 영상을 받을 수 있다(설계 §4-4). 서버가 양쪽 가능 여부를 돌려준다.
+      extraBody: ["heartbeatPurpose": "active", "videoUpgradeCapable": true],
+      onSuccessJson: { json in applyVideoUpgradeHeartbeat(callId: sid, json: json) },
       completion: completion
     )
+  }
+
+  /// heartbeat 성공 응답의 영상 전환 값 반영. 값이 없으면(구 서버) 전환 불가.
+  static func applyVideoUpgradeHeartbeat(callId: String, json: [String: Any]?) {
+    let available = (json?["videoUpgradeAvailable"] as? Bool) ?? false
+    let serverVideo = (json?["callKind"] as? String) == "video"
+    DispatchQueue.main.async {
+      guard let state = NativeVoiceCallVideoUpgrade.live(callId) else { return }
+      let changed = state.available != available || state.serverVideo != serverVideo
+      state.available = available
+      state.serverVideo = serverVideo
+      if changed {
+        DibayCallLog.info(
+          "ios_video_upgrade_availability",
+          sessionId: callId,
+          detail: "available=\(available) serverVideo=\(serverVideo)"
+        )
+        NativeVoiceCallVideoUpgrade.notifyChanged(callId)
+      }
+    }
+  }
+
+  /// 음성→영상 전환 — 서버 통화 종류를 영상으로 기록(설계 §4-2). 영상 통화 금지 방이면 서버가 거절한다.
+  static func upgradeToVideoAsync(callId: String, completion: @escaping PatchCallback) {
+    patchAsync(callId: callId, action: "upgrade_to_video", completion: completion)
   }
 
   private static let mediaConnectedLock = NSLock()
@@ -312,6 +340,16 @@ enum NativeVoiceCallApi {
     extraBody: [String: Any],
     completion: @escaping PatchCallback
   ) {
+    patchAsync(callId: callId, action: action, extraBody: extraBody, onSuccessJson: nil, completion: completion)
+  }
+
+  private static func patchAsync(
+    callId: String,
+    action: String,
+    extraBody: [String: Any],
+    onSuccessJson: (([String: Any]?) -> Void)?,
+    completion: @escaping PatchCallback
+  ) {
     let sid = callId.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !sid.isEmpty else {
       completion(false, 0, "invalid_call_id")
@@ -357,6 +395,10 @@ enum NativeVoiceCallApi {
               if let apiError = json["error"] as? String, !apiError.isEmpty {
                 errMsg = apiError
               }
+            }
+            if ok, let onSuccessJson {
+              let json = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+              onSuccessJson(json)
             }
             once.run { completion(ok, status, errMsg) }
           }

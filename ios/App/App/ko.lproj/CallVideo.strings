@@ -1,0 +1,9 @@
+/* 음성 통화 중 영상 전환(레거시 방식) 문구 — Android dibay_video_upgrade_* 와 같은 문구. 통화 문구 파일(Localizable)과 분리 */
+"video_upgrade_preview_title" = "영상 미리보기";
+"video_upgrade_share" = "영상 공유";
+"video_upgrade_cancel" = "취소";
+"video_upgrade_tap_hint" = "눌러서 카메라 켜기";
+"video_upgrade_flip" = "카메라 전환";
+"video_upgrade_not_allowed" = "이 대화에서는 영상 통화를 쓸 수 없어요";
+"video_upgrade_failed" = "영상으로 바꾸지 못했어요";
+"video_upgrade_camera_required" = "카메라 권한을 켜야 영상을 보낼 수 있어요";
