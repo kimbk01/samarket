@@ -157,6 +157,7 @@ type WorkspaceRpcPayload = {
   total?: unknown;
   rows?: unknown;
   summary_counts?: unknown;
+  sample_excluded?: unknown;
   queue_counts?: { feed_pending?: unknown; trade_pending?: unknown; community_pending?: unknown } | null;
   popup_surfaces?: unknown;
   ledger?: unknown;
@@ -728,6 +729,7 @@ export async function loadAdsControlPlane(
     generatedAt: new Date().toISOString(),
     page: pageMeta,
     summaryCounts,
+    sampleExcluded: Math.max(0, Math.floor(Number(payload.sample_excluded) || 0)),
     popupSurfaces,
     ...(isLedger ? { kindCounts, locationCounts } : {}),
     actionRequired: actionRequired.slice(0, 60),

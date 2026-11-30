@@ -23,7 +23,12 @@ import {
 import type { SecureCanonicalBcFailure } from "@/lib/stores/advertising/canonical-business-cash-writer";
 import { clientSafeErrorDetail } from "@/lib/security/internal-error-response";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
-import { assertHomeFeedSellableByPolicy, STORES_HOME_FEED_INVENTORY_KEY } from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
+import {
+  assertHomeFeedSellableByPolicy,
+  assertHomeHeroSellableByPolicy,
+  STORES_HOME_FEED_INVENTORY_KEY,
+  STORES_HOME_HERO_INVENTORY_KEY,
+} from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
 import { campaignCommercialSnapshotToDbRow } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
 import { resolveStoreSponsoredCapacityMax } from "@/lib/stores/advertising/store-sponsored-capacity";
 
@@ -178,6 +183,13 @@ export async function POST(
       // ADS-02 — 견적은 인벤토리 1개 기준 → 다중 인벤토리 신청은 제출 거부 (DB 제출 함수도 같은 검사).
       if (loaded.row.inventoryKeys.length !== 1) {
         return NextResponse.json({ ok: false, error: "inventory_single_required" }, { status: 400 });
+      }
+      /** D8 (2026-11-30): 모집 모드면 홈 상단 배너를 그리지 않는다 → 제출(요금 기록·차감) 전에 막는다 */
+      if (inventoryKey === STORES_HOME_HERO_INVENTORY_KEY) {
+        const heroGate = await assertHomeHeroSellableByPolicy(sb);
+        if (!heroGate.ok) {
+          return NextResponse.json({ ok: false, error: heroGate.error }, { status: statusForError(heroGate.error) });
+        }
       }
       const commercial = await attachOwnerPaidCommercialSnapshotOnSubmit(sb, {
         campaignId: cid,

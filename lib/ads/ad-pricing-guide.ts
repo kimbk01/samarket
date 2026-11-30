@@ -17,7 +17,10 @@ import { listActiveFeedAdProductsOrThrow } from "@/lib/ads/feed-ad-products";
 import { loadDeliveryAdCommercialCatalog } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
 import { calculateDeliveryAdCommercialQuote } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { isOwnerSellableDeliveryAdPlacement } from "@/lib/stores/advertising/delivery-ad-owner-sellable";
-import { evaluateStoresHomeFeedSellable } from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
+import {
+  evaluateStoresHomeFeedSellable,
+  evaluateStoresHomeHeroSellable,
+} from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
 import { evaluateAnyCategoryFeedSellable } from "@/lib/stores/advertising/delivery-ad-category-policy-sell-gate";
 
 export type AdPricingOption = { days: number; amount: number };
@@ -117,12 +120,14 @@ export async function loadAdPricingGuide(sb: SupabaseClient): Promise<AdPricingG
    * R-22: 매장 쪽(광고 설정 5 · 홈 선반 1)도 오류를 던진다. R-23: 광고 켜진 업종이 없으면 업종 줄을 내리지 않는다(업종 정책 1 · 업종 1).
    * Supabase 10회.
    */
-  const [boosts, banners, catalog, homeFeedSellable, categoryFeedSellable] = await Promise.all([
+  const [boosts, banners, catalog, homeFeedSellable, categoryFeedSellable, homeHeroSellable] = await Promise.all([
     loadMemberPromotionProducts(sb),
     listActiveFeedAdProductsOrThrow(sb),
     loadDeliveryAdCommercialCatalog(sb, { strict: true }),
     evaluateStoresHomeFeedSellable(sb),
     evaluateAnyCategoryFeedSellable(sb),
+    // D8 (2026-11-30): 모집 모드면 홈 상단 배너를 팔지 않는다 — 사장님 판매 목록과 같은 판정
+    evaluateStoresHomeHeroSellable(sb),
   ]);
   const tradeBoost = boosts.filter((p) => p.domain === "trade");
   const communityBoost = boosts.filter((p) => p.domain === "community");
@@ -172,7 +177,7 @@ export async function loadAdPricingGuide(sb: SupabaseClient): Promise<AdPricingG
     if (!product || !product.enabled || !product.acceptingApplications) continue;
     const placement =
       catalog.placements.find((p) => p.productKind === g.productKind && p.inventoryKey === g.inventoryKey) ?? null;
-    if (!placement || !isOwnerSellableDeliveryAdPlacement(placement, g.productKind, { homeFeedSellable, categoryFeedSellable })) continue;
+    if (!placement || !isOwnerSellableDeliveryAdPlacement(placement, g.productKind, { homeFeedSellable, categoryFeedSellable, homeHeroSellable })) continue;
     const options: AdPricingOption[] = [];
     for (const pkg of catalog.packages) {
       if (pkg.productKind !== g.productKind || pkg.inventoryKey !== g.inventoryKey) continue;

@@ -162,6 +162,8 @@ export function AdminPlatformPopupListPage() {
       body: JSON.stringify({
         name: safeT("admin_platform_popup_untitled"),
         surfaces: ["GLOBAL"],
+        // D7 (2026-11-30): 손대지 않은 빈 초안이 있으면 그것을 다시 연다 (빈 초안이 쌓이지 않게)
+        reuseBlankDraft: true,
       }),
     });
     const json = (await res.json().catch(() => ({}))) as {

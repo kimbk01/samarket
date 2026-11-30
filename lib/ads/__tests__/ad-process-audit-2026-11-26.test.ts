@@ -93,7 +93,7 @@ describe("SA-03 홍보 노출 순환", () => {
 
 describe("SA-01·E 사장님 판매 지면 판정 (요금 안내와 같은 함수)", () => {
   const p = (inventoryKey: string, sellable = true) => ({ productKind: "store_sponsored" as const, inventoryKey, sellable });
-  const on = { homeFeedSellable: true, categoryFeedSellable: true };
+  const on = { homeFeedSellable: true, categoryFeedSellable: true, homeHeroSellable: true };
   it("홈 홍보는 노출 자리가 꺼지면 판매 안 함 · 검색 상단은 늘 제외", () => {
     expect(isOwnerSellableDeliveryAdPlacement(p("STORES_HOME_FEED"), "store_sponsored", { ...on, homeFeedSellable: false })).toBe(false);
     expect(isOwnerSellableDeliveryAdPlacement(p("STORES_HOME_FEED"), "store_sponsored", on)).toBe(true);

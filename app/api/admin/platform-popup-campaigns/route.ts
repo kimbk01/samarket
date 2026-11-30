@@ -6,7 +6,11 @@ import {
   listPlatformPopupAdminCampaigns,
 } from "@/lib/platform-popup/admin-campaign-loader";
 import { parsePlatformAdminListPage } from "@/lib/admin/platform-list/admin-platform-list-page";
-import { createPlatformPopupAdminCampaign } from "@/lib/platform-popup/admin-campaign-writer";
+import {
+  createPlatformPopupAdminCampaign,
+  findReusableBlankPopupDraft,
+} from "@/lib/platform-popup/admin-campaign-writer";
+import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
@@ -80,7 +84,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     priority?: number;
     timezone?: string;
     presentationType?: string;
+    /** D7 (2026-11-30): 목록 「새 팝업」 — 같은 관리자의 빈 초안이 있으면 그 id (빈 초안이 쌓이지 않게) */
+    reuseBlankDraft?: boolean;
   };
+
+  if (body.reuseBlankDraft === true && String(body.presentationType ?? "").trim().toLowerCase() !== "ptr_reveal") {
+    const untitled = catalogPair("admin_platform_popup_untitled");
+    const reuseId = await findReusableBlankPopupDraft(sb, admin.userId, [untitled.ko, untitled.en]);
+    if (reuseId) return NextResponse.json({ ok: true, id: reuseId, reused: true });
+  }
 
   const result = await createPlatformPopupAdminCampaign(sb, {
     adminUserId: admin.userId,

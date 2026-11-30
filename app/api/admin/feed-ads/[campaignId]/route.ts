@@ -9,7 +9,6 @@ import {
   planFeedAdCampaignPatch,
   type FeedAdCampaignPatchInput,
 } from "@/lib/ads/update-feed-ad-campaign";
-import { feedAdErrorMessageKo } from "@/lib/ads/feed-ad-error-copy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,7 +48,8 @@ export async function PATCH(
   const plan = planFeedAdCampaignPatch(before, body);
   if (!plan.ok) {
     return NextResponse.json(
-      { ok: false, error: plan.error, message: feedAdErrorMessageKo(plan.error) },
+      // D9 (2026-11-30): 코드만 — 문구는 화면이 표시 언어로 (`feedAdAdminErrorKey`)
+      { ok: false, error: plan.error },
       { status: plan.status }
     );
   }
@@ -58,7 +58,7 @@ export async function PATCH(
   if (!applied.ok) {
     // FB-A10: 자리 없음(트리거) = 409 + 「자리가 없어 처리하지 못했습니다」
     return NextResponse.json(
-      { ok: false, error: applied.error, message: applied.message ?? feedAdErrorMessageKo(applied.error) },
+      { ok: false, error: applied.error },
       { status: applied.status }
     );
   }

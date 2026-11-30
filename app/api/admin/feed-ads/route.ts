@@ -14,7 +14,6 @@ import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capaci
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { normalizeFeedAdCampaignNameInput } from "@/lib/ads/feed-ad-advertiser-name";
 import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
-import { feedAdErrorMessageKo } from "@/lib/ads/feed-ad-error-copy";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -91,7 +90,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     destinationUrl: body.destinationUrl,
   });
   if (!dest.ok) {
-    return NextResponse.json({ ok: false, error: dest.error, message: feedAdErrorMessageKo(dest.error) }, { status: 400 });
+    // D9 (2026-11-30): 코드만 — 문구는 화면이 표시 언어로 (`feedAdAdminErrorKey`)
+    return NextResponse.json({ ok: false, error: dest.error }, { status: 400 });
   }
   // DS-2: 매장 목적지는 slug 로 저장 (uuid → slug · 없는 매장 거부)
   const storeDest = await withFeedAdStoreSlug(sb, {
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   });
   if (!storeDest.ok) {
     return NextResponse.json(
-      { ok: false, error: storeDest.error, message: feedAdErrorMessageKo(storeDest.error) },
+      { ok: false, error: storeDest.error },
       { status: 400 }
     );
   }
@@ -142,7 +142,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   if (isFeedAdPoolCapacityDbError(error)) {
     return NextResponse.json(
-      { ok: false, error: "capacity_full", message: feedAdErrorMessageKo("capacity_full") },
+      { ok: false, error: "capacity_full" },
       { status: 409 }
     );
   }

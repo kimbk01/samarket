@@ -7,7 +7,6 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
@@ -24,6 +23,7 @@ import {
 import { FeedAdFramePreview } from "@/components/ads/FeedAdBannerCarousel";
 import { AdminDestinationResolvedHint } from "@/components/admin/destination/AdminDestinationResolvedHint";
 import { feedAdDestinationRef } from "@/lib/ads/feed-ad-destination";
+import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 import { FeedAdStoreDestinationPicker } from "@/components/admin/feed-ads/FeedAdStoreDestinationPicker";
 import { destinationHref, eventDestinationPath } from "@/lib/destination/destination-contract";
 import { adsCreateConfirmCopy } from "@/lib/admin/ads-exposure/admin-mutation-confirm-copy";
@@ -339,8 +339,8 @@ export function AdminFeedAdCreatePage({
         campaignId?: string;
       };
       if (!res.ok || !j.ok) {
-        // FB-A10 · DS-2 · DS-3: 서버가 준 한국어 안내 우선 (영어 코드값을 보이지 않음)
-        setErr(ko && j.message ? j.message : adminOperatorErrorMessage(j.error, ko));
+        // FB-A10 · DS-2 · DS-3 · D9: 서버는 코드만 → 표시 언어 문구 (영어 코드값을 보이지 않음)
+        setErr(t(feedAdAdminErrorKey(j.error)));
         return;
       }
       setSuccessMsg(t("admin_ads_ad_registered"));

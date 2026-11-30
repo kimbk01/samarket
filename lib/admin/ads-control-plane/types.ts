@@ -64,6 +64,8 @@ export type AdsLedgerFields = {
   linkedRequestId: string | null;
   linkedCampaignId: string | null;
   storeId: string | null;
+  /** D1 (2026-11-30) — 샘플 매장 광고. 목록엔 보이고 상태 탭·종류·위치 개수에서는 빠진다 (원장 `is_sample`). */
+  isSample: boolean;
 };
 
 export type AdsBillingCurrency = "CASH" | "POINT" | "UNKNOWN" | "N_A";
@@ -243,6 +245,8 @@ export type AdsControlPlaneModel = {
    * (`computeAdsWorkspaceSummaryCounts`).
    */
   summaryCounts?: Partial<Record<string, Partial<Record<string, number>>>>;
+  /** D1 (2026-11-30) — 이 화면 모드에서 개수에서 뺀 샘플 매장 광고 수 (원장 `sample_excluded`) */
+  sampleExcluded?: number;
   /** R7 — 팝업 위치별 점유 패널 원본. */
   popupSurfaces?: AdsWorkspacePopupSurfaceGroup[];
   /** 원장 — 종류별 행 수 (거름 반영 · 삭제 제외) */
