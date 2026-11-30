@@ -3,6 +3,9 @@
  * 라우트 본문을 그대로 옮긴 것 — 권한(`requireAdminPermission("business")`)·본문 파싱은 호출부 책임.
  * 3-C S-13: 샘플 매장 판매 승인 시 DB 트리거 예외(`sample_store_cannot_sell`)는 409 + 사유.
  */
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadFeeReliefLaunchPromise } from "@/lib/stores/fee-relief/fee-relief.server";
+import { formatReliefEndInclusive, manilaEndDayToExclusiveIso } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { NextResponse } from "next/server";
 import { checkStoreDeliveryMenuBeforeExpose } from "@/lib/stores/delivery-menus/store-delivery-menu-guard.server";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
@@ -29,6 +32,7 @@ import {
   LAUNCH_FREE_POLICY_FAILED_ERROR,
   LAUNCH_FREE_UNTIL_INVALID_ERROR,
   LAUNCH_FREE_UNTIL_PAST_ERROR,
+  LAUNCH_FREE_UNTIL_BEFORE_PROMISE_ERROR,
   PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR,
 } from "@/lib/stores/partner/store-partner-agreement-contract";
 import { manilaTodayYmd, normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
@@ -369,6 +373,21 @@ export async function executeAdminStorePatchAction(input: {
     // 지난 날짜는 정책 종료일에 반영되지 않는다(SQL skipped) — 화면 값과 정책이 어긋나지 않게 거부.
     if (freeUntil < manilaTodayYmd()) {
       return NextResponse.json({ ok: false, error: LAUNCH_FREE_UNTIL_PAST_ERROR }, { status: 400 });
+    }
+    // 오픈 기념 무료(전체 매장)가 더 길면 이 매장도 그때까지 무료다 → 더 이른 날짜는 화면과 실제가 어긋나므로 거부
+    const promise = await loadFeeReliefLaunchPromise(sb as SupabaseClient);
+    if (promise.ok && promise.value) {
+      const target = manilaEndDayToExclusiveIso(freeUntil);
+      if (target && Date.parse(target) < Date.parse(promise.value.endsAt)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: LAUNCH_FREE_UNTIL_BEFORE_PROMISE_ERROR,
+            promise_free_until: formatReliefEndInclusive(promise.value.endsAt).slice(0, 10),
+          },
+          { status: 409 }
+        );
+      }
     }
     const prev = await loadStoreLaunchFreeOverride(sb, id);
     if (!prev.ok) return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });

@@ -7,6 +7,7 @@ export const storeFeeReliefMessages = {
   ko: {
     fee_relief_launch_store_rule_name: "DIPICK 오픈 기념 수수료 무료",
     fee_relief_charged_count_no_fee_suffix: " · 수수료 없음 {k}건 포함",
+    fee_relief_err_free_until_before_promise: "오픈 기념 무료가 모든 매장에 더 길게 적용 중이라 그보다 이른 날짜로 줄일 수 없어요 (수수료 정책 › 감면에서 확인)",
     fee_relief_state_relief: "감면(무료)",
     fee_relief_state_no_fee: "수수료 없음",
     fee_relief_filter_with_relief: "감면 내역만",
@@ -65,6 +66,7 @@ export const storeFeeReliefMessages = {
   en: {
     fee_relief_launch_store_rule_name: "DIPICK opening: no fee",
     fee_relief_charged_count_no_fee_suffix: " · incl. {k} with no fee",
+    fee_relief_err_free_until_before_promise: "The opening no-fee period runs longer for all stores, so this date can't be earlier (see Fee rules › Fee cuts)",
     fee_relief_state_relief: "Fee waived",
     fee_relief_state_no_fee: "No fee",
     fee_relief_filter_with_relief: "Fee cuts only",

@@ -232,6 +232,7 @@ export function adminOperatorErrorMessage(
     launch_free_policy_failed: catalogPair("admin_partner_err_launch_free_failed"),
     launch_free_until_invalid: catalogPair("admin_partner_err_free_until_invalid"),
     launch_free_until_past: catalogPair("admin_partner_err_free_until_past"),
+    launch_free_until_before_promise: catalogPair("fee_relief_err_free_until_before_promise"),
     partner_agreement_not_real_store: catalogPair("admin_partner_err_not_real_store"),
     not_sample_store: catalogPair("admin_only_sample_stores_can_be_processed"),
     preview_changed: catalogPair("admin_data_changed_after_the_preview_run"),

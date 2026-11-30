@@ -171,7 +171,13 @@ export async function ensureStoreLaunchFreeRelief(
   if (Date.parse(target) <= now.getTime()) {
     return { ok: true, result: "skipped", raw: { reason: "free_until_past", free_until: input.freeUntil } };
   }
-  // 1) 이 매장 전용 무료 규칙이 이미 있으면 끝 시각을 목표에 맞춘다 (늘리기·줄이기 모두 — 화면의 「이 매장 무료 종료일」과 같게).
+  // 오픈 기념 약속 규칙(전체 매장 무료)의 끝 — 매장 무료는 실제로 max(목표, 약속 끝)까지다.
+  const promise = await loadFeeReliefLaunchPromise(sb);
+  if (!promise.ok) return { ok: false, error: promise.error };
+  const promiseEndMs = promise.value ? Date.parse(promise.value.endsAt) : NaN;
+  const promiseCovers = Number.isFinite(promiseEndMs) && promiseEndMs >= Date.parse(target);
+
+  // 이 매장 전용 무료 규칙
   const { data: existing, error } = await sb
     .from("store_fee_reliefs")
     .select("*")
@@ -184,6 +190,28 @@ export async function ensureStoreLaunchFreeRelief(
     .limit(1);
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   const cur = normalizeFeeReliefRule((existing ?? [])[0]);
+
+  if (promiseCovers) {
+    // 약속 규칙이 목표 날짜까지 덮는다 → 매장 전용 규칙은 필요 없다. 남아 있으면 지금 끝내 화면·실제를 약속 끝 하나로 맞춘다.
+    if (cur && Date.parse(cur.endsAt) > promiseEndMs) {
+      const stop = await updateFeeReliefRule(sb, {
+        id: cur.id,
+        revision: cur.revision,
+        action: Date.parse(cur.startsAt) > now.getTime() ? "cancel" : "stop",
+        newEndsAt: null,
+        reason: "covered by launch promise until " + (promise.value?.endsAt ?? ""),
+        actorId: input.actorId,
+      });
+      if (!stop.ok) return { ok: false, error: stop.error };
+      return {
+        ok: true,
+        result: "updated",
+        raw: { reason: "covered_by_promise_store_rule_stopped", relief_id: cur.id, ends_at: promise.value?.endsAt ?? null },
+      };
+    }
+    return { ok: true, result: "skipped", raw: { reason: "covered_by_promise", relief_id: promise.value?.id ?? null, ends_at: promise.value?.endsAt ?? null } };
+  }
+
   if (cur) {
     if (Date.parse(cur.endsAt) === Date.parse(target)) {
       return { ok: true, result: "skipped", raw: { reason: "unchanged", relief_id: cur.id } };
@@ -198,12 +226,6 @@ export async function ensureStoreLaunchFreeRelief(
     });
     if (!up.ok) return { ok: false, error: up.error };
     return { ok: true, result: "updated", raw: { relief_id: cur.id, before_ends_at: cur.endsAt, ends_at: target } };
-  }
-  // 2) 없으면 — 오픈 기념 약속 규칙이 그 날짜까지 덮으면 만들지 않는다.
-  const promise = await loadFeeReliefLaunchPromise(sb);
-  if (!promise.ok) return { ok: false, error: promise.error };
-  if (promise.value && Date.parse(promise.value.endsAt) >= Date.parse(target)) {
-    return { ok: true, result: "skipped", raw: { reason: "covered_by_promise", relief_id: promise.value.id, ends_at: promise.value.endsAt } };
   }
   const { data, error: rpcErr } = await sb.rpc(FEE_RELIEF_RPC.create, {
     p: {

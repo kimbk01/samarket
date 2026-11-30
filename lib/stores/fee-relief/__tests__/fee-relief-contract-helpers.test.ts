@@ -44,20 +44,30 @@ describe("fee relief contract helpers", () => {
     reason: "year-end promo",
   };
 
+  // 날짜 고정 — 실제 오늘로 판정하면 시작일이 지나 시험이 저절로 깨진다 (재감사 2회차)
+  const NOW = new Date("2026-11-30T04:00:00Z"); // 2026-11-30 12:00 PHT
+
+  it("validateFeeReliefDraft: start day before today (Manila) is start_in_past; today is allowed", () => {
+    expect(validateFeeReliefDraft({ ...base, startDay: "2026-11-29" }, NOW)).toBe("start_in_past");
+    expect(validateFeeReliefDraft({ ...base, startDay: "2026-11-30" }, NOW)).toBeNull();
+    // 2026-11-30 23:30 UTC = 12-01 07:30 PHT → 11-30 은 이미 지난 날
+    expect(validateFeeReliefDraft({ ...base, startDay: "2026-11-30" }, new Date("2026-11-30T23:30:00Z"))).toBe("start_in_past");
+  });
+
   it("validateFeeReliefDraft: accepts a valid draft and flags each bad field", () => {
-    expect(validateFeeReliefDraft(base)).toBeNull();
-    expect(validateFeeReliefDraft({ ...base, nameEn: " " })).toBe("invalid_input");
-    expect(validateFeeReliefDraft({ ...base, reliefFeePercent: null })).toBe("invalid_rate");
-    expect(validateFeeReliefDraft({ ...base, reliefFeePercent: 100 })).toBe("invalid_rate");
-    expect(validateFeeReliefDraft({ ...base, kind: "free", reliefFeePercent: null })).toBeNull();
-    expect(validateFeeReliefDraft({ ...base, categoryId: null })).toBe("invalid_input");
-    expect(validateFeeReliefDraft({ ...base, scope: "topic", topicId: null })).toBe("invalid_input");
-    expect(validateFeeReliefDraft({ ...base, scope: "store", storeIds: [] })).toBe("store_not_found");
-    expect(validateFeeReliefDraft({ ...base, endDay: "" })).toBe("invalid_window");
-    expect(validateFeeReliefDraft({ ...base, endDay: "2026-12-01" })).toBe("end_before_start");
+    expect(validateFeeReliefDraft(base, NOW)).toBeNull();
+    expect(validateFeeReliefDraft({ ...base, nameEn: " " }, NOW)).toBe("invalid_input");
+    expect(validateFeeReliefDraft({ ...base, reliefFeePercent: null }, NOW)).toBe("invalid_rate");
+    expect(validateFeeReliefDraft({ ...base, reliefFeePercent: 100 }, NOW)).toBe("invalid_rate");
+    expect(validateFeeReliefDraft({ ...base, kind: "free", reliefFeePercent: null }, NOW)).toBeNull();
+    expect(validateFeeReliefDraft({ ...base, categoryId: null }, NOW)).toBe("invalid_input");
+    expect(validateFeeReliefDraft({ ...base, scope: "topic", topicId: null }, NOW)).toBe("invalid_input");
+    expect(validateFeeReliefDraft({ ...base, scope: "store", storeIds: [] }, NOW)).toBe("store_not_found");
+    expect(validateFeeReliefDraft({ ...base, endDay: "" }, NOW)).toBe("invalid_window");
+    expect(validateFeeReliefDraft({ ...base, endDay: "2026-12-01" }, NOW)).toBe("end_before_start");
     // 하루짜리(시작일 = 종료일)는 허용
-    expect(validateFeeReliefDraft({ ...base, endDay: "2026-12-05" })).toBeNull();
-    expect(validateFeeReliefDraft({ ...base, reason: "x" })).toBe("reason_required");
+    expect(validateFeeReliefDraft({ ...base, endDay: "2026-12-05" }, NOW)).toBeNull();
+    expect(validateFeeReliefDraft({ ...base, reason: "x" }, NOW)).toBe("reason_required");
   });
 
   it("feeReliefStatus: scheduled / active / ended / stopped / cancelled", () => {

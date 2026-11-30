@@ -241,7 +241,7 @@ export const adminFeeReliefMessages = {
     admin_fee_relief_whole_title: "Totals: this whole fee cut (charged orders)",
     admin_fee_relief_store_row_hint: "Tap a row to open that store's ledger with fee cuts only.",
     admin_fee_relief_detail_info:
-      "The normal fee is the sum of each order's fee at its charge-time rate. The database checks normal = charged + cut for every order.",
+      "The standard fee is the sum of each order's fee at its charge-time rate. Every order is checked: standard = charged + cut.",
     admin_fee_relief_no_orders: "No orders with this cut yet",
     admin_fee_relief_logs_title: "Change history",
     admin_fee_relief_logs_empty: "No changes yet",

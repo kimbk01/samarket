@@ -13,16 +13,6 @@ export type StoreHubAuditEntry = {
   createdAt: string;
 };
 
-export type StoreHubReliefRef = {
-  id: string;
-  nameKo: string;
-  nameEn: string;
-  kind: "free" | "rate";
-  reliefFeePercent: number | null;
-  startsAt: string;
-  /** 제외 끝 — 화면은 `formatReliefEndInclusive` (끝 − 1초). */
-  endsAt: string;
-};
 
 export type StoreHubSummary = {
   owner: {

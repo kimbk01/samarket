@@ -37,7 +37,6 @@ import {
   formatReliefStart,
   formatReliefWindow,
 } from "@/lib/stores/fee-relief/fee-relief-contract";
-import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 export type StoreHubSummaryState =
@@ -235,8 +234,8 @@ export function AdminStoreHubSummaryCards({
           name: feeReliefName(nextStep.relief, language),
         })
       : fs?.normalFeePercent == null
-        ? t("fee_relief_next_normal_unknown", { from: formatManilaDateTime(nextStep.from) })
-        : t("fee_relief_next_normal", { from: formatManilaDateTime(nextStep.from), pct: pctText(fs.normalFeePercent) })
+        ? t("fee_relief_next_normal_unknown", { from: formatReliefStart(nextStep.from) })
+        : t("fee_relief_next_normal", { from: formatReliefStart(nextStep.from), pct: pctText(fs.normalFeePercent) })
     : null;
   /** 정산 원장을 허브와 같은 기간(이번 달)으로 연다 — 관리자 원장 기본은 전체 기간이라 그냥 열면 숫자가 달라 보인다. */
   const settlementsMonthHref = `${businessCcSettlementsHref(storeId)}&period=this_month`;

@@ -27,6 +27,8 @@ export const PARTNER_TERMS_VERSION_MISMATCH_ERROR = "partner_terms_version_misma
 export const LAUNCH_FREE_POLICY_FAILED_ERROR = "launch_free_policy_failed" as const;
 export const LAUNCH_FREE_UNTIL_INVALID_ERROR = "launch_free_until_invalid" as const;
 export const LAUNCH_FREE_UNTIL_PAST_ERROR = "launch_free_until_past" as const;
+/** 매장 무료 종료일이 오픈 기념 무료(전체 매장) 끝보다 이르다 — 실제로는 약속 끝까지 무료라 화면과 어긋나므로 거부 (2026-11-30) */
+export const LAUNCH_FREE_UNTIL_BEFORE_PROMISE_ERROR = "launch_free_until_before_promise" as const;
 export const PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR = "partner_agreement_not_real_store" as const;
 
 export type StorePartnerFeeScope = "store" | "topic" | "category" | "default";
