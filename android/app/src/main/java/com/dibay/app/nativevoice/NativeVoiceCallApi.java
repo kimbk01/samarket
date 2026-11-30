@@ -436,7 +436,8 @@ public final class NativeVoiceCallApi {
       }
     } catch (Exception ignored) {
     }
-    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.get(sid);
+    // 끝난 통화에 늦게 온 응답이 상태를 다시 만들지 않게 — 살아 있는 세션만(없으면 기존 상태만 갱신).
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallActivity.liveVideoState(sid);
     if (state == null) return;
     boolean changed = state.available != available || state.serverVideo != serverVideo;
     state.available = available;

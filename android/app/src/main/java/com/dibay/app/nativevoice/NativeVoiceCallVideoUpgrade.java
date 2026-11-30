@@ -26,8 +26,6 @@ public final class NativeVoiceCallVideoUpgrade {
     public volatile boolean remoteVideoUnmuted;
     /** 「눌러서 카메라 켜기」 안내는 통화당 1회. */
     public volatile boolean tapToVideoHintShown;
-    /** 상대 영상 받기를 이미 켰는지(엔진 updateChannelMediaOptions 1회). */
-    public volatile boolean remoteSubscribed;
 
     public boolean remoteVideoOn() {
       return remoteCameraEnabled && remoteVideoUnmuted;
@@ -66,6 +64,23 @@ public final class NativeVoiceCallVideoUpgrade {
     if (!connected || state == null) return false;
     if (state.localPublishing) return true;
     return state.available;
+  }
+
+  /**
+   * onUserMuteVideo — 송출 재개(false)는 카메라도 켜진 것으로 본다(이미 영상을 켠 상대에 다시 접속해 enable 신호 없이 이
+   * 신호만 오는 경우). 송출 중단(true)은 꺼짐.
+   */
+  public static void applyRemoteMute(State state, boolean muted) {
+    if (state == null) return;
+    state.remoteVideoUnmuted = !muted;
+    if (!muted) state.remoteCameraEnabled = true;
+  }
+
+  /** 영상 받기를 켠 뒤 onRemoteVideoStateChanged(시작/중지) — 지원 중단 콜백이 안 와도 따라가게. */
+  public static void applyRemoteVideoState(State state, boolean on) {
+    if (state == null) return;
+    state.remoteCameraEnabled = on;
+    state.remoteVideoUnmuted = on;
   }
 
   /** 상대 영상이 처음 켜졌고 내 카메라가 꺼져 있으면 안내 1회. */

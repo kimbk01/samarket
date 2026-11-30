@@ -75,6 +75,7 @@ public class NativeVoiceCallService extends Service {
     if (owner == null || !owner.equals(sid)) return;
     String next = active ? sid : null;
     if (next == null ? cameraCallId == null : next.equals(cameraCallId)) return;
+    String previous = cameraCallId;
     cameraCallId = next;
     NativeVoiceCallLog.info("native_call_service_camera_type", sid, "active=" + active);
     Intent intent = new Intent(context, NativeVoiceCallService.class);
@@ -83,6 +84,8 @@ public class NativeVoiceCallService extends Service {
     try {
       context.startService(intent);
     } catch (RuntimeException error) {
+      // 실패하면 기록을 되돌려 다음 요청(화면 복귀 등)에서 다시 시도한다.
+      cameraCallId = previous;
       NativeVoiceCallLog.warn(
           "native_call_service_camera_type_failed", sid, "err=" + error.getClass().getSimpleName());
     }

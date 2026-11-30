@@ -38,12 +38,19 @@ public final class NativeVoiceCallAgoraEngine {
     void onRemoteVideoMuted(String callId, boolean muted);
 
     void onRemoteFirstFrame(String callId);
+
+    /** 영상 받기를 켠 뒤의 원격 영상 상태(시작·중지) — 지원 중단 콜백이 안 오는 경우 보조. */
+    void onRemoteVideoState(String callId, boolean on);
   }
 
   private static final Handler MAIN = new Handler(Looper.getMainLooper());
   private static volatile VideoListener videoListener;
   /** 이번 통화에서 영상 모듈을 켰는지 — 켠 통화만 끝날 때 카메라·영상을 정리한다(음성만 쓴 통화는 기존 경로 그대로). */
   private static boolean videoUsedThisCall;
+  /** 이번 통화에서 내 카메라 캡처가 켜져 있는지(미리보기·송출). 받기만 하는 쪽은 false → 캡처를 켜지 않는다. */
+  private static boolean localCameraOn;
+  /** 이번 통화에서 상대 영상 받기(enableVideo·autoSubscribeVideo)를 이미 켰는지 — 다시 그릴 때마다 반복하지 않는다. */
+  private static boolean remoteSubscribedThisCall;
   private static SurfaceView localView;
   private static SurfaceView remoteView;
 
@@ -66,6 +73,8 @@ public final class NativeVoiceCallAgoraEngine {
    * across calls; destroy only via {@link #releaseZombieEngine(String)}.
    */
   private static volatile CountDownLatch pendingChannelLeave;
+  /** leave() 가 영상 정리를 leave 스레드에 넘길지(LOCK 아래에서만 읽고 씀). */
+  private static boolean releaseVideoOnLeave;
 
   private NativeVoiceCallAgoraEngine() {}
 
@@ -95,6 +104,8 @@ public final class NativeVoiceCallAgoraEngine {
       remoteUid = 0;
       evidenceContext = context.getApplicationContext();
       videoUsedThisCall = false;
+      localCameraOn = false;
+      remoteSubscribedThisCall = false;
     }
     if (caller) {
       NativeVoiceCallLog.info("caller_agora_native_join_start", sid, "channel=" + token.channelName);
@@ -232,9 +243,9 @@ public final class NativeVoiceCallAgoraEngine {
       }
       currentListener = listener;
       sid = activeCallId;
-      if (videoUsedThisCall && engine != null) {
-        releaseVideoLocked(engine, sid, "leave");
-      }
+      // 영상을 쓴 통화만 — 카메라 정리는 leave 스레드에서(종료 반응을 기다리게 하지 않음).
+      releaseVideoOnLeave = videoUsedThisCall && engine != null;
+      if (releaseVideoOnLeave) detachVideoViewsLocked();
       listener = null;
       activeCallId = null;
       callerJoinActive = false;
@@ -256,7 +267,12 @@ public final class NativeVoiceCallAgoraEngine {
                 + (reason != null ? reason : "")
                 + " destroy=false");
       }
-      scheduleLeaveChannel(engineToLeave, sid, latch);
+      boolean releaseVideo;
+      synchronized (LOCK) {
+        releaseVideo = releaseVideoOnLeave;
+        releaseVideoOnLeave = false;
+      }
+      scheduleLeaveChannel(engineToLeave, sid, latch, releaseVideo);
     }
     if (sid != null) {
       NativeAgoraEngineLifecycle.releaseOwnership(LANE, sid);
@@ -327,10 +343,12 @@ public final class NativeVoiceCallAgoraEngine {
     }
   }
 
-  private static void scheduleLeaveChannel(RtcEngine engineToLeave, String sid, CountDownLatch latch) {
+  private static void scheduleLeaveChannel(
+      RtcEngine engineToLeave, String sid, CountDownLatch latch, boolean releaseVideo) {
     new Thread(
             () -> {
               try {
+                if (releaseVideo) releaseVideoOffThread(engineToLeave, sid, "leave");
                 if (sid != null) {
                   NativeVoiceCallLog.info(
                       "before_agora_leave", sid, "thread=" + Thread.currentThread().getName());
@@ -523,6 +541,14 @@ public final class NativeVoiceCallAgoraEngine {
           if (sid == null) return;
           NativeVoiceCallLog.info(
               "video_upgrade_remote_state", sid, "uid=" + uid + " state=" + state + " reason=" + reason);
+          // Agora 4.x: state 1 STARTING · 2 DECODING = 켜짐, 0 STOPPED 이면서 reason 5 REMOTE_MUTED · 7 REMOTE_OFFLINE = 꺼짐.
+          Boolean on = null;
+          if (state == 1 || state == 2) on = Boolean.TRUE;
+          else if (state == 0 && (reason == 5 || reason == 7)) on = Boolean.FALSE;
+          if (on == null) return;
+          final boolean value = on;
+          VideoListener l = videoListener;
+          if (l != null) MAIN.post(() -> l.onRemoteVideoState(sid, value));
         }
 
         @Override
@@ -641,8 +667,11 @@ public final class NativeVoiceCallAgoraEngine {
       RtcEngine rtc = occupantEngineLocked(callId, "video_upgrade_preview_rejected");
       if (rtc == null) return false;
       videoUsedThisCall = true;
+      // 미리보기 = 상대에게 안 보임. 영상 모듈을 켜기 전에 송출 음소거를 명시(상대에 「영상 켜짐」 신호가 먼저 가지 않게).
+      int muted = rtc.muteLocalVideoStream(true);
       int video = rtc.enableVideo();
       int local = rtc.enableLocalVideo(true);
+      localCameraOn = true;
       if (localView == null) {
         localView = new SurfaceView(context);
         localView.setZOrderMediaOverlay(true);
@@ -653,7 +682,7 @@ public final class NativeVoiceCallAgoraEngine {
       NativeVoiceCallLog.info(
           "video_upgrade_preview_started",
           activeCallId,
-          "enableVideo=" + video + " enableLocal=" + local + " preview=" + preview);
+          "mute=" + muted + " enableVideo=" + video + " enableLocal=" + local + " preview=" + preview);
       return video == 0 && local == 0 && preview == 0;
     }
   }
@@ -692,6 +721,7 @@ public final class NativeVoiceCallAgoraEngine {
       int opt = rtc.updateChannelMediaOptions(options);
       int stop = rtc.stopPreview();
       int local = rtc.enableLocalVideo(false);
+      localCameraOn = false;
       detachView(localView);
       NativeVoiceCallLog.info(
           "video_upgrade_local_stopped",
@@ -707,6 +737,7 @@ public final class NativeVoiceCallAgoraEngine {
       if (rtc == null) return;
       int mute = rtc.muteLocalVideoStream(true);
       int local = rtc.enableLocalVideo(false);
+      localCameraOn = false;
       NativeVoiceCallLog.info("video_upgrade_local_paused", activeCallId, "mute=" + mute + " enableLocal=" + local);
     }
   }
@@ -717,6 +748,7 @@ public final class NativeVoiceCallAgoraEngine {
       RtcEngine rtc = occupantEngineLocked(callId, "video_upgrade_resume_rejected");
       if (rtc == null) return;
       int local = rtc.enableLocalVideo(true);
+      localCameraOn = true;
       int preview = rtc.startPreview();
       ChannelMediaOptions options = new ChannelMediaOptions();
       options.publishCameraTrack = true;
@@ -750,17 +782,27 @@ public final class NativeVoiceCallAgoraEngine {
         return false;
       }
       videoUsedThisCall = true;
-      int video = rtc.enableVideo();
-      ChannelMediaOptions options = new ChannelMediaOptions();
-      options.autoSubscribeVideo = true;
-      int opt = rtc.updateChannelMediaOptions(options);
+      int video = 0;
+      int opt = 0;
+      int local = 0;
+      if (!remoteSubscribedThisCall) {
+        video = rtc.enableVideo();
+        // 받기만 하는 쪽: enableVideo 가 내 카메라 캡처를 켜지 않게(기본값 켜짐) — 내 카메라가 꺼져 있으면 명시적으로 끈다.
+        if (!localCameraOn) local = rtc.enableLocalVideo(false);
+        ChannelMediaOptions options = new ChannelMediaOptions();
+        options.autoSubscribeVideo = true;
+        opt = rtc.updateChannelMediaOptions(options);
+        remoteSubscribedThisCall = video == 0 && opt == 0;
+        NativeVoiceCallLog.info(
+            "video_upgrade_remote_subscribed",
+            activeCallId,
+            "uid=" + remoteUid + " enableVideo=" + video + " enableLocal=" + local + " options=" + opt);
+      }
       if (remoteView == null) {
         remoteView = new SurfaceView(context);
         rtc.setupRemoteVideo(new VideoCanvas(remoteView, VideoCanvas.RENDER_MODE_HIDDEN, remoteUid));
       }
       moveView(remoteView, container);
-      NativeVoiceCallLog.info(
-          "video_upgrade_remote_attached", activeCallId, "uid=" + remoteUid + " enableVideo=" + video + " options=" + opt);
       return video == 0 && opt == 0;
     }
   }
@@ -780,8 +822,24 @@ public final class NativeVoiceCallAgoraEngine {
     }
   }
 
-  /** 통화 종료 — 이번 통화에서 영상을 썼으면 카메라·영상을 반드시 정리(엔진을 다음 통화에 다시 쓰므로). LOCK 보유. */
-  private static void releaseVideoLocked(RtcEngine rtc, String sid, String reason) {
+  /** 통화 종료 — 화면 연결만 즉시 끊는다(LOCK 보유). 카메라·영상 정리는 releaseVideoOffThread(leave 스레드). */
+  private static void detachVideoViewsLocked() {
+    final SurfaceView l = localView;
+    final SurfaceView r = remoteView;
+    localView = null;
+    remoteView = null;
+    videoUsedThisCall = false;
+    localCameraOn = false;
+    remoteSubscribedThisCall = false;
+    MAIN.post(
+        () -> {
+          detachView(l);
+          detachView(r);
+        });
+  }
+
+  /** leave 스레드에서 leaveChannel 직전 — 이번 통화에서 영상을 썼으면 카메라·영상을 반드시 정리(엔진 재사용). */
+  private static void releaseVideoOffThread(RtcEngine rtc, String sid, String reason) {
     try {
       rtc.muteLocalVideoStream(true);
       int stop = rtc.stopPreview();
@@ -795,16 +853,14 @@ public final class NativeVoiceCallAgoraEngine {
       NativeVoiceCallLog.warn(
           "video_upgrade_release_failed", sid != null ? sid : "unknown", "err=" + error.getClass().getSimpleName());
     }
-    final SurfaceView l = localView;
-    final SurfaceView r = remoteView;
-    localView = null;
-    remoteView = null;
-    videoUsedThisCall = false;
-    MAIN.post(
-        () -> {
-          detachView(l);
-          detachView(r);
-        });
+  }
+
+  /** 화면(Activity)이 사라질 때 영상 화면만 뗀다(엔진·통화는 그대로). */
+  public static void detachViewsFromScreen() {
+    synchronized (LOCK) {
+      detachView(localView);
+      detachView(remoteView);
+    }
   }
 
   private static void moveView(SurfaceView view, ViewGroup container) {

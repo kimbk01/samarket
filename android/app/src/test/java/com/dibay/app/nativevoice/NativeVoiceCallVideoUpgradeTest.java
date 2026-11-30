@@ -86,6 +86,7 @@ public class NativeVoiceCallVideoUpgradeTest {
 
   @Test
   public void heartbeatResponseSetsAvailabilityAndServerKind() {
+    NativeVoiceCallVideoUpgrade.get(CALL); // 통화 화면이 만든 상태(연결됨)
     NativeVoiceCallApi.applyVideoUpgradeHeartbeat(
         CALL, "{\"ok\":true,\"callKind\":\"voice\",\"videoUpgradeAvailable\":true}");
     NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(CALL);
@@ -101,10 +102,32 @@ public class NativeVoiceCallVideoUpgradeTest {
 
   @Test
   public void oldServerResponseWithoutFieldsMeansUnavailable() {
+    NativeVoiceCallVideoUpgrade.get(CALL);
     NativeVoiceCallApi.applyVideoUpgradeHeartbeat(CALL, "{\"ok\":true}");
     assertFalse(NativeVoiceCallVideoUpgrade.peek(CALL).available);
     NativeVoiceCallApi.applyVideoUpgradeHeartbeat(CALL, "not json");
     assertFalse(NativeVoiceCallVideoUpgrade.peek(CALL).available);
+  }
+
+  @Test
+  public void lateHeartbeatAfterCallEndDoesNotRecreateState() {
+    // 세션 없음 + 상태 없음(정리 끝) → 늦게 온 응답이 상태를 다시 만들지 않는다
+    NativeVoiceCallApi.applyVideoUpgradeHeartbeat(
+        CALL, "{\"ok\":true,\"videoUpgradeAvailable\":true}");
+    assertNull(NativeVoiceCallVideoUpgrade.peek(CALL));
+  }
+
+  @Test
+  public void remoteMuteFalseAloneTurnsRemoteVideoOn() {
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.get(CALL);
+    NativeVoiceCallVideoUpgrade.applyRemoteMute(state, false);
+    assertTrue(state.remoteVideoOn());
+    NativeVoiceCallVideoUpgrade.applyRemoteMute(state, true);
+    assertFalse(state.remoteVideoOn());
+    NativeVoiceCallVideoUpgrade.applyRemoteVideoState(state, true);
+    assertTrue(state.remoteVideoOn());
+    NativeVoiceCallVideoUpgrade.applyRemoteVideoState(state, false);
+    assertFalse(state.remoteVideoOn());
   }
 
   @Test

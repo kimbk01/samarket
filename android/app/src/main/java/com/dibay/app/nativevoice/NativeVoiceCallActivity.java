@@ -103,6 +103,8 @@ public class NativeVoiceCallActivity extends Activity
   private FrameLayout videoPreviewSurface;
   private TextView videoPreviewShare;
   private boolean videoPreviewOpen;
+  /** 미리보기를 연 통화(화면이 다른 통화로 다시 쓰여도 그 통화의 카메라를 끈다). */
+  private String videoPreviewCallId;
   private boolean videoUpgradeInFlight;
   private boolean videoChromeEnabled;
   private final Runnable hideTapToVideoHint =
@@ -204,7 +206,7 @@ public class NativeVoiceCallActivity extends Activity
       new NativeVoiceCallAgoraEngine.VideoListener() {
         @Override
         public void onRemoteCameraEnabled(String callId, boolean enabled) {
-          NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.get(callId);
+          NativeVoiceCallVideoUpgrade.State state = liveVideoState(callId);
           if (state == null) return;
           state.remoteCameraEnabled = enabled;
           onVideoUpgradeStateChanged(callId);
@@ -212,9 +214,9 @@ public class NativeVoiceCallActivity extends Activity
 
         @Override
         public void onRemoteVideoMuted(String callId, boolean muted) {
-          NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.get(callId);
+          NativeVoiceCallVideoUpgrade.State state = liveVideoState(callId);
           if (state == null) return;
-          state.remoteVideoUnmuted = !muted;
+          NativeVoiceCallVideoUpgrade.applyRemoteMute(state, muted);
           onVideoUpgradeStateChanged(callId);
         }
 
@@ -222,7 +224,26 @@ public class NativeVoiceCallActivity extends Activity
         public void onRemoteFirstFrame(String callId) {
           onVideoUpgradeStateChanged(callId);
         }
+
+        @Override
+        public void onRemoteVideoState(String callId, boolean on) {
+          NativeVoiceCallVideoUpgrade.State state = liveVideoState(callId);
+          if (state == null) return;
+          NativeVoiceCallVideoUpgrade.applyRemoteVideoState(state, on);
+          onVideoUpgradeStateChanged(callId);
+        }
       };
+
+  static {
+    // 통화 화면이 아직 없어도(이 클래스가 처음 불릴 때) 상대 영상 신호를 받는다.
+    NativeVoiceCallAgoraEngine.setVideoListener(ENGINE_VIDEO_LISTENER);
+  }
+
+  /** 끝난 통화의 상태를 늦게 온 신호가 다시 만들지 않게 — 살아 있는 세션만. */
+  static NativeVoiceCallVideoUpgrade.State liveVideoState(String callId) {
+    if (NativeVoiceCallRuntime.getSession(callId) == null) return NativeVoiceCallVideoUpgrade.peek(callId);
+    return NativeVoiceCallVideoUpgrade.get(callId);
+  }
 
   public static void finishIfActive(String callId, String reason) {
     if (callId != null) CONNECTED_AT_BY_CALL.remove(callId.trim());
@@ -356,6 +377,8 @@ public class NativeVoiceCallActivity extends Activity
   protected void onNewIntent(Intent intent) {
     super.onNewIntent(intent);
     setIntent(intent);
+    if (videoPreviewOpen) closeVideoPreview("new_intent");
+    videoUpgradeInFlight = false;
     if (!bindIntent(intent)) return;
     if (preparing) {
       applyPreparingPresentation();
@@ -386,6 +409,9 @@ public class NativeVoiceCallActivity extends Activity
     mainHandler.removeCallbacks(autoPipMissedCheck);
     mainHandler.removeCallbacks(hideTapToVideoHint);
     if (videoPreviewOpen) closeVideoPreview("destroy");
+    NativeVoiceCallAgoraEngine.detachViewsFromScreen();
+    // 화면이 없으면 영상도 안 보인다 — 근접 센서를 음성 규칙으로 되돌린다.
+    com.dibay.app.call.NativeCallProximityOwner.onVideoActiveChanged(getApplicationContext(), callId, false);
     if (isFinishing()) CallRecentsCardPresenter.apply(this, false, null, "voice:destroy");
     stopDurationTimer();
     hideDock("destroy");
@@ -418,6 +444,7 @@ public class NativeVoiceCallActivity extends Activity
     }
     if (waitingBanner != null) waitingBanner.onHostResumed();
     applyCallScreenKeepAwake("resume");
+    resumeVideoAfterBackground("resume");
     // WP-3 NEW-11: user returned from app Settings — resume accept if the mic is now granted and
     // the call is still ringing.
     String parked = pendingSettingsAcceptSource;
@@ -437,7 +464,6 @@ public class NativeVoiceCallActivity extends Activity
   protected void onStart() {
     super.onStart();
     stoppedInPip = false;
-    resumeVideoAfterBackground("start");
   }
 
   @Override
@@ -455,11 +481,8 @@ public class NativeVoiceCallActivity extends Activity
     super.onPictureInPictureModeChanged(isInPictureInPictureMode);
     inPipMode = isInPictureInPictureMode;
     // 4단계(작은 창 영상) 전까지: PiP 에서는 내 카메라를 멈추고 음성 PiP 로 보인다(설계 §5).
-    if (isInPictureInPictureMode) {
-      pauseVideoForBackground("pip");
-    } else {
-      resumeVideoAfterBackground("pip_exit");
-    }
+    // 다시 켜기는 onResume 에서만 — PiP 창을 닫을 때(onStop 직전) 카메라가 잠깐 켜지지 않게.
+    if (isInPictureInPictureMode) pauseVideoForBackground("pip");
     if (waitingBanner != null) waitingBanner.onCallWaitingChanged();
     applyPipUiMode(isInPictureInPictureMode);
     applyCallScreenKeepAwake(isInPictureInPictureMode ? "pip_entered" : "pip_exited");
@@ -516,6 +539,11 @@ public class NativeVoiceCallActivity extends Activity
   }
 
   private void handleNativeVoiceBack(String source) {
+    if (videoPreviewOpen) {
+      // 미리보기 중 뒤로 = 미리보기 취소(통화 화면은 그대로).
+      closeVideoPreview("back");
+      return;
+    }
     if (preparing && attemptId != null && !attemptId.isEmpty()) {
       // A2: 준비 중 뒤로는 발신 취소가 아니다(취소는 종료 버튼만). 화면만 내리고 앱으로 간다.
       NativeVoiceCallLog.info("native_voice_back_minimize_preparing", attemptId, "source=" + source);
@@ -591,8 +619,13 @@ public class NativeVoiceCallActivity extends Activity
         openVideoPreview();
       } else {
         // 거부 = 통화는 음성 그대로(영상 통화 수락 때와 달리 통화를 끝내지 않는다 — 설계 §4-6 과 같은 원칙).
-        NativeVoiceCallLog.info("video_upgrade_camera_permission", callId, "granted=false");
+        boolean permanentlyDenied =
+            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA);
+        NativeVoiceCallLog.info(
+            "video_upgrade_camera_permission", callId, "granted=false permanent=" + permanentlyDenied);
         if (noticeOverlay != null) noticeOverlay.show(NativeCallInAppNoticeOverlay.Event.CAMERA_REQUIRED);
+        // 설계 §3 「거부면 설정 안내」 — 다시 물을 수 없을 때만 앱 설정을 연다(통화는 계속).
+        if (permanentlyDenied) openAcceptAppSettings();
       }
       return;
     }
@@ -863,6 +896,7 @@ public class NativeVoiceCallActivity extends Activity
     NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
     videoPreview.setVisibility(View.VISIBLE);
     videoPreviewOpen = true;
+    videoPreviewCallId = callId;
     if (videoPreviewShare != null) videoPreviewShare.setEnabled(true);
     if (!NativeVoiceCallAgoraEngine.startLocalPreview(getApplicationContext(), callId, videoPreviewSurface)) {
       closeVideoPreview("preview_failed");
@@ -875,13 +909,15 @@ public class NativeVoiceCallActivity extends Activity
   private void closeVideoPreview(String reason) {
     if (!videoPreviewOpen) return;
     videoPreviewOpen = false;
+    String sid = videoPreviewCallId != null ? videoPreviewCallId : callId;
+    videoPreviewCallId = null;
     if (videoPreview != null) videoPreview.setVisibility(View.GONE);
-    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(sid);
     if (state == null || !state.localPublishing) {
-      NativeVoiceCallAgoraEngine.stopLocalVideo(callId, "preview_" + reason);
-      NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, false);
+      NativeVoiceCallAgoraEngine.stopLocalVideo(sid, "preview_" + reason);
+      NativeVoiceCallService.setCameraActive(getApplicationContext(), sid, false);
     }
-    NativeVoiceCallLog.info("video_upgrade_preview_closed", callId, "reason=" + reason);
+    NativeVoiceCallLog.info("video_upgrade_preview_closed", sid, "reason=" + reason);
   }
 
   private void shareVideoFromPreview() {
@@ -897,6 +933,12 @@ public class NativeVoiceCallActivity extends Activity
                 () -> {
                   videoUpgradeInFlight = false;
                   if (isFinishing() || sid == null || !sid.equals(callId)) return;
+                  // 응답을 기다리는 사이 취소·화면 밖·연결 끊김이면 송출하지 않는다(카메라는 이미 꺼짐).
+                  if (!videoPreviewOpen || !sid.equals(videoPreviewCallId) || !isConnectedForVideo()) {
+                    NativeVoiceCallLog.info(
+                        "video_upgrade_share_result_ignored", sid, "ok=" + ok + " previewOpen=" + videoPreviewOpen);
+                    return;
+                  }
                   if (!ok) {
                     NativeVoiceCallLog.warn(
                         "video_upgrade_server_rejected", sid, "status=" + status + " err=" + error);
@@ -934,6 +976,7 @@ public class NativeVoiceCallActivity extends Activity
       speakerEnabled = true;
     }
     videoPreviewOpen = false;
+    videoPreviewCallId = null;
     if (videoPreview != null) videoPreview.setVisibility(View.GONE);
     NativeVoiceCallLog.info("video_upgrade_local_publishing", callId, "headset=" + headset);
     applyVideoUi();

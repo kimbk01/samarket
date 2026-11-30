@@ -91,7 +91,9 @@ public final class NativeCallProximityOwner {
             || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
             || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
             || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
-            || type == AudioDeviceInfo.TYPE_USB_HEADSET) {
+            || type == AudioDeviceInfo.TYPE_USB_HEADSET
+            || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && type == AudioDeviceInfo.TYPE_HEARING_AID)
+            || (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && type == AudioDeviceInfo.TYPE_BLE_HEADSET)) {
           return true;
         }
       }
