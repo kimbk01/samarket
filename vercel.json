@@ -113,6 +113,7 @@
       "path": "/api/cron/messenger-video-orphan-gc",
       "schedule": "10 20 * * *"
     },
+    { "path": "/api/cron/launch-intro-drafts-gc", "schedule": "30 20 * * *" },
     {
       "path": "/api/cron/app-releases-sync",
       "schedule": "0 */6 * * *"

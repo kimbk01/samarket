@@ -43,6 +43,12 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/cron/feed-ad-requests-review-expire": 1.0,
   /** 2026-11-27 최종 설계 단계 1: 인트로 정책 설정 공유 캐시 → 정책 읽기 −1 (코드 계산값, 7일 뒤 Vercel 값으로 내리기만) */
   "/api/launch-intro/live": 2.0,
+  /**
+   * 인트로 남은 일 §4-2 (2026-11-30): 네이티브 인트로 노출·완료·건너뛰기·누름 기록. 코드 계산 최대값 =
+   * 소재 상태 읽기 1 + 기록 넣기 1 + 로그인 토큰 만료 때 인증 서버 1(앱을 오래 쉬었다 새로 켤 때 흔함, 재감사).
+   * 출시 전이라 운영 측정이 없다 — 스토어 출시 뒤 7일 운영 값으로 내린다.
+   */
+  "/api/launch-intro/events": 3.0,
   "/api/me/notification-settings": 3.5,
   "/api/platform-popup/resolve": 2.4,
   "/api/me/settings": 1.9,
@@ -159,6 +165,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/signup-status": 1.9,
   /** 2026-11-24 채팅 영상 고아 정리(하루 1회) — 후보 RPC 1 + 삭제 1 + 감사 1(삭제 있을 때만). 실측 전 계산값 */
   "/api/cron/messenger-video-orphan-gc": 3.0,
+  /** 2026-11-30 인트로 초안 고아 정리(하루 1회) — 저장소 목록 1 + 초안 문서 1 + 삭제 1 + 감사 1(삭제 있을 때만). 실측 전 계산값 */
+  "/api/cron/launch-intro-drafts-gc": 4.0,
   /**
    * 2026-11-28 관심이웃 전체 수정 설계 v2 §5-2 — 관심이웃·차단 관계 조회를 한 요청으로(예전 GET 2개). 실측 전 코드 계산 최대값:
    * 회원 확인 0~1(getClaims 로컬 우선) + 세션 확인(프로필 1 + 세션 등록 0~2) + 관심이웃 1 + 차단 1 = 최대 6. 7일 뒤 Vercel 값으로 내린다.

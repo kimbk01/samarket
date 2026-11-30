@@ -83,3 +83,7 @@
 - `/api/moim/[moimId]/notification-prefs` · `/api/moim/[moimId]/permissions` · `/api/moim/[moimId]/reports`
 
 규칙 「초깃값 = 운영 측정」에 따라 추측값으로 등록하지 않는다. R4 병합 뒤 7일간 Vercel `external_api_request ÷ request.count` 로 잰 다음, 소수 첫째 자리에서 올린 값으로 한 PR 에 등록한다.
+
+## 7. 등록 이력
+
+- 2026-11-30 `/api/launch-intro/events` = 3.0 (네이티브 인트로 기록 · 코드 계산 최대 = 소재 상태 읽기 1 + 기록 넣기 1 + 토큰 만료 때 인증 1 · 스토어 출시 뒤 7일 운영 값으로 내림 · 운영 측정 전 코드 계산값 등록은 `/api/home/my-activity` 선례를 따름 — 출시 전이라 측정할 운영 요청이 없음) — `docs/audit/intro-remaining-all-design-2026-11-30.md` §4-2

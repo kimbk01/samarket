@@ -30,6 +30,12 @@ let inflight = false;
  * (11-26 하루 다시 열기 발견 322요청 · Supabase 979). 새로 켤 때(OS release) 발견은 지금처럼 매번 한다.
  */
 let lastDiscoveryOkAt: number | null = null;
+/**
+ * 인트로 남은 일 §4-3 (2026-11-30 · Owner 「결정 사항은 일반적인 권장사항으로 진행」): 마지막으로 발견을 **시도한** 시각.
+ * 다시 열기 발견의 30분 대기를 성공뿐 아니라 실패한 시도에도 적용한다 — 실패가 이어져도 다시 열 때마다 재요청하지 않는다
+ * (11-27 「실패면 다음 다시 열기에 바로 재시도」를 바꿈). 새로 켤 때(launch) 발견은 지금처럼 매번 — 실패 회복은 새 실행이 맡는다.
+ */
+let lastDiscoveryAttemptAt: number | null = null;
 
 /** 다시 열기 발견 최소 간격 — 인트로는 「완전히 껐다 켬」에만 보이므로 반영 지연은 그 사이 새로 켠 1번뿐 */
 export const LAUNCH_INTRO_RESUME_DISCOVERY_MIN_INTERVAL_MS = 30 * 60 * 1000;
@@ -39,6 +45,41 @@ export function launchIntroResumeDiscoveryDue(lastOkAt: number | null, now: numb
   if (lastOkAt == null) return true;
   if (now < lastOkAt) return true;
   return now - lastOkAt >= LAUNCH_INTRO_RESUME_DISCOVERY_MIN_INTERVAL_MS;
+}
+
+/**
+ * 인트로 남은 일 §4-1 (2026-11-30 · Owner 「1단계 진행」 · docs/audit/intro-remaining-all-design-2026-11-30.md):
+ * 같은 프로세스(같은 실행 ID)에서 화면·문서가 새로 만들어지면 새 문서도 `launch` 발견을 해 목록을 다시 받았다
+ * (11-30 운영 Android 47실행 중 3건). 마지막 성공을 문서 밖(localStorage)에 실행 ID 와 함께 남기고,
+ * 같은 실행 ID 이고 그 뒤 30분 안이면 새 문서의 발견을 건너뛴다(30분 = 다시 열기 규칙 값). 실행 ID 가 다르면 매번 한다.
+ */
+const DISCOVERY_OK_KEY = "dibay:launch-intro:discovery-ok";
+
+/** 순수 판정 — 저장된 마지막 성공({epoch, at})으로 이번 실행의 `launch` 발견을 건너뛸 수 있나 */
+export function launchIntroLaunchDiscoverySkippable(
+  stored: { epoch?: unknown; at?: unknown } | null,
+  epoch: string,
+  now: number
+): boolean {
+  if (!stored || stored.epoch !== epoch || typeof stored.at !== "number") return false;
+  return !launchIntroResumeDiscoveryDue(stored.at, now);
+}
+
+function readDiscoveryOk(): { epoch?: unknown; at?: unknown } | null {
+  try {
+    const raw = window.localStorage.getItem(DISCOVERY_OK_KEY);
+    return raw ? (JSON.parse(raw) as { epoch?: unknown; at?: unknown }) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDiscoveryOk(epoch: string, at: number): void {
+  try {
+    window.localStorage.setItem(DISCOVERY_OK_KEY, JSON.stringify({ epoch, at }));
+  } catch {
+    /* 저장소 없음 — 이 문서만 */
+  }
 }
 
 function platformTag(): string {
@@ -61,7 +102,17 @@ function isPayload(v: unknown): v is LaunchIntroLivePayload {
 export async function runLaunchIntroDiscovery(reason: "launch" | "resume"): Promise<void> {
   const epoch = readLaunchEpoch();
   if (!epoch || inflight) return;
+  if (reason === "launch") {
+    const stored = readDiscoveryOk();
+    if (launchIntroLaunchDiscoverySkippable(stored, epoch, Date.now())) {
+      // 같은 실행에서 이미 받아 맞췄다 — 다시 열기 30분 대기도 그 시각부터
+      lastDiscoveryOkAt = stored!.at as number;
+      lastDiscoveryAttemptAt = lastDiscoveryOkAt;
+      return;
+    }
+  }
   inflight = true;
+  lastDiscoveryAttemptAt = Date.now();
   /** 색인 반영이 끝까지 됐는가 · 소재 묶음 동기화 — 둘 다 성공해야 다시 열기 30분 대기를 시작한다 */
   let indexOk = false;
   let poolSync: Promise<boolean> | null = null;
@@ -164,7 +215,10 @@ export async function runLaunchIntroDiscovery(reason: "launch" | "resume"): Prom
   } finally {
     try {
       const poolOk = poolSync ? await poolSync.catch(() => false) : false;
-      if (indexOk && poolOk) lastDiscoveryOkAt = Date.now();
+      if (indexOk && poolOk) {
+        lastDiscoveryOkAt = Date.now();
+        writeDiscoveryOk(epoch, lastDiscoveryOkAt);
+      }
     } finally {
       inflight = false;
     }
@@ -186,7 +240,7 @@ export function startLaunchIntroDiscovery(): void {
 
 function onForegroundDiscovery(): void {
   if (document.visibilityState !== "visible") return;
-  if (!launchIntroResumeDiscoveryDue(lastDiscoveryOkAt, Date.now())) return;
+  if (!launchIntroResumeDiscoveryDue(lastDiscoveryAttemptAt ?? lastDiscoveryOkAt, Date.now())) return;
   void runLaunchIntroDiscovery("resume");
 }
 
