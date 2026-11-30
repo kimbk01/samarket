@@ -93,7 +93,7 @@ export async function createFeeReliefRule(
   draft: FeeReliefDraft,
   actorId: string
 ): Promise<FeeReliefResult<FeeReliefRule>> {
-  const { data, error } = await sb.rpc(FEE_RELIEF_RPC.create, { p: feeReliefDraftToRpc(draft), p_actor: actorId });
+  const { data, error } = await sb.rpc(FEE_RELIEF_RPC.createV2, { p: feeReliefDraftToRpc(draft), p_actor: actorId });
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   const o = (data ?? {}) as Record<string, unknown>;
   if (o.ok !== true) return { ok: false, error: String(o.error ?? "invalid_input") };

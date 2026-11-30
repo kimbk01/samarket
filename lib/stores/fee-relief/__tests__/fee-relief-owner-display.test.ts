@@ -181,6 +181,23 @@ describe("마무리 감사 수정 (2026-11-30 「한 번에 수정」)", () => {
     expect(feeReliefAppliedFeeLabel({ kind: "free", reliefFeePercent: null }, { normalFeePercent: 0, normalFixedFee: 10 })).toBe("₱0");
   });
 
+  it("배달비 수입(퍼센트 정책)도 같은 표기에 들어가고, 그 매장은 감면 효과가 있다 (DB 판단과 같음)", async () => {
+    const { feeReliefFeeLabel, feeReliefAppliedFeeLabel, feeReliefNormalFeeLabel, feeReliefHasEffect } = await import(
+      "@/lib/stores/fee-relief/fee-relief-owner-display"
+    );
+    const part = (p: number) => `배달비 ${p}%`;
+    expect(feeReliefFeeLabel(7, 10, 5, part)).toBe("7% + ₱10 + 배달비 5%");
+    expect(feeReliefFeeLabel(0, 0, 5, part)).toBe("배달비 5%");
+    const deliveryOnly = { normalFeePercent: 0, normalFixedFee: 0, normalDeliveryFeePercent: 5 };
+    expect(feeReliefHasEffect(deliveryOnly)).toBe(true);
+    expect(feeReliefNormalFeeLabel(deliveryOnly, part)).toBe("배달비 5%");
+    expect(feeReliefAppliedFeeLabel({ kind: "free", reliefFeePercent: null }, deliveryOnly, part)).toBe("0%");
+    // 요율 인하는 배달비 수입을 그대로 둔다 (부과 산식과 같음)
+    expect(feeReliefAppliedFeeLabel({ kind: "rate", reliefFeePercent: 3 }, { normalFeePercent: 7, normalFixedFee: 0, normalDeliveryFeePercent: 5 }, part)).toBe(
+      "3% + 배달비 5%"
+    );
+  });
+
   it("다음 일정·띠는 같은 표기(appliedFee)를 싣는다", () => {
     const fixed = { ...schedule, normalFixedFee: 10 };
     const lines = feeReliefScheduleLines(fixed);
@@ -191,11 +208,11 @@ describe("마무리 감사 수정 (2026-11-30 「한 번에 수정」)", () => {
 
   it("화면은 같은 표기 함수만 쓰고 요율 숫자를 직접 붙이지 않는다", () => {
     const hub = read("components/admin/business/AdminStoreHubSummaryCards.tsx");
-    expect(hub).toContain("feeReliefNormalFeeLabel(fs)");
-    expect(hub).toContain("feeReliefAppliedFeeLabel(fs.current, fs)");
+    expect(hub).toContain("feeReliefNormalFeeLabel(fs, deliveryPart)");
+    expect(hub).toContain("feeReliefAppliedFeeLabel(fs.current, fs, deliveryPart)");
     expect(hub).not.toContain("admin_fin_cons_hub_rate_relief_fixed");
     const card = read("components/business/owner/OwnerFeeReliefCard.tsx");
-    expect(card).toContain("feeReliefAppliedFeeLabel(cur, schedule)");
+    expect(card).toContain("feeReliefAppliedFeeLabel(cur, schedule, deliveryPart)");
     expect(card).toContain('"fee_relief_card_fee"');
     const band = read("components/stores/owner/dashboard/OwnerFeeReliefBand.tsx");
     expect(band).toContain("band.appliedFee");

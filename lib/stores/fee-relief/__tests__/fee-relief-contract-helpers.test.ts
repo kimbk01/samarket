@@ -92,6 +92,14 @@ describe("fee relief contract helpers", () => {
     expect(feeReliefDraftToRpc(base, NOW).is_launch_promise).toBe(false);
   });
 
+  it("admin create goes through the v2 entry (an old DB without it creates nothing instead of dropping the promise flag)", async () => {
+    const { FEE_RELIEF_RPC } = await import("@/lib/stores/fee-relief/fee-relief-contract");
+    expect(FEE_RELIEF_RPC.createV2).toBe("admin_fee_relief_create_v2");
+    const { readFileSync } = await import("node:fs");
+    const server = readFileSync(`${process.cwd()}/lib/stores/fee-relief/fee-relief.server.ts`, "utf8");
+    expect(server).toContain("sb.rpc(FEE_RELIEF_RPC.createV2, { p: feeReliefDraftToRpc(draft)");
+  });
+
   it("new DB error codes map to member-catalog keys", () => {
     expect(feeReliefErrorKey("promise_overlap")).toBe("fee_relief_err_promise_overlap");
     expect(feeReliefErrorKey("promise_must_be_all_free")).toBe("fee_relief_err_promise_must_be_all_free");

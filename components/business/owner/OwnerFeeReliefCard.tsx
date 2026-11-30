@@ -129,11 +129,12 @@ export function OwnerFeeReliefCard({
   if (!feeReliefCardVisible(schedule)) return null;
   const cur = schedule.current;
   const until = feeReliefCurrentUntil(schedule);
-  const lines = feeReliefScheduleLines(schedule);
+  const deliveryPart = (pct: number) => translateBy(lang, "fee_relief_fee_delivery_part", { pct }, "en");
+  const lines = feeReliefScheduleLines(schedule, deliveryPart);
   const totals = summary?.totals ?? null;
   // 관리자 허브·홈 띠와 같은 표기 함수 (요율 + 고정 수수료)
-  const normalFee = feeReliefNormalFeeLabel(schedule);
-  const curFee = cur ? feeReliefAppliedFeeLabel(cur, schedule) : null;
+  const normalFee = feeReliefNormalFeeLabel(schedule, deliveryPart);
+  const curFee = cur ? feeReliefAppliedFeeLabel(cur, schedule, deliveryPart) : null;
   const fromLabel = period.fromIso ? monthDay(formatReliefStart(period.fromIso)) : "—";
   const toLabel = period.toIso ? monthDay(formatReliefEndInclusive(period.toIso)) : "—";
   const asOf = data.asOf ? formatManilaDateTime(data.asOf).slice(11) : "";

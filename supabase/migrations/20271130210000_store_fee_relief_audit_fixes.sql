@@ -9,6 +9,8 @@
 --  P   preview reports how many target stores the draft would not lower (no_effect_count)
 -- Function bodies are ASCII only (production apply tool).
 
+BEGIN;
+
 -- ═══════════════════════════════════════════════════════════════════════════
 -- F2. One launch promise at a time = no two non-cancelled promise windows overlap (an ended promise no longer blocks)
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -106,6 +108,8 @@ BEGIN
     'as_of', v_now,
     'normal_fee_percent', v_policy->'fee_percent',
     'normal_fixed_fee', v_policy->'fixed_fee',
+    'normal_delivery_fee_percent',
+      CASE WHEN v_policy->>'delivery_fee_mode' = 'percent' THEN v_policy->'delivery_fee_percent' ELSE to_jsonb(0) END,
     'normal_scope', v_policy->'scope',
     'current', v_cur_json,
     'upcoming', v_steps
@@ -119,9 +123,42 @@ GRANT EXECUTE ON FUNCTION public.store_fee_relief_schedule(uuid) TO service_role
 -- F4. Signed free period protection, per store
 -- ═══════════════════════════════════════════════════════════════════════════
 -- A launch-related rule = the launch promise (all stores) or a store launch rule (reason 'launch_free_store:<id>').
--- Changing rule p_rule_id to end at p_new_end (NULL = removed) is refused when it makes a store's launch coverage
--- (latest end among its launch-related free rules) drop below that store's signed date where it was not below it
--- already. Returns the latest such signed end (exclusive instant), or NULL when the change is allowed.
+-- Coverage of a store = how far its launch-related free rules cover it WITHOUT A GAP starting from now (a later rule
+-- that starts after a gap does not count - the store would pay fees in the gap).
+-- p_override_id / p_override_end: evaluate as if that rule ended at p_override_end (NULL = rule removed).
+CREATE OR REPLACE FUNCTION public.store_fee_relief_launch_cover(
+  p_store_id uuid, p_override_id uuid, p_override_end timestamptz, p_use_override boolean
+)
+RETURNS timestamptz
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_cover timestamptz := now();
+  v_next timestamptz;
+BEGIN
+  LOOP
+    SELECT max(e) INTO v_next FROM (
+      SELECT CASE WHEN p_use_override AND r.id = p_override_id THEN p_override_end ELSE r.ends_at END AS e, r.starts_at
+        FROM public.store_fee_reliefs r
+       WHERE r.cancelled_at IS NULL AND r.relief_kind = 'free'
+         AND (r.is_launch_promise OR r.reason = 'launch_free_store:' || p_store_id::text)
+    ) z
+     WHERE z.e IS NOT NULL AND z.starts_at <= v_cover AND z.e > v_cover;
+    EXIT WHEN v_next IS NULL;
+    v_cover := v_next;
+  END LOOP;
+  RETURN v_cover;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.store_fee_relief_launch_cover(uuid, uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.store_fee_relief_launch_cover(uuid, uuid, timestamptz, boolean) TO service_role;
+
+-- Changing rule p_rule_id to end at p_new_end (NULL = removed) is refused when a store it covers was covered up to its
+-- signed date before the change and would not be after it. Only stores the rule covers are checked (a store already
+-- short of its signed date does not block other changes). Returns the latest such signed end (exclusive), else NULL.
 CREATE OR REPLACE FUNCTION public.store_fee_relief_signed_violation(p_rule_id uuid, p_new_end timestamptz)
 RETURNS timestamptz
 LANGUAGE sql
@@ -146,17 +183,11 @@ AS $$
   ),
   cov AS (
     SELECT af.store_id, af.s_end,
-           (SELECT max(r.ends_at) FROM public.store_fee_reliefs r
-             WHERE r.cancelled_at IS NULL AND r.relief_kind = 'free'
-               AND (r.is_launch_promise OR r.reason = 'launch_free_store:' || af.store_id::text)) AS c_old,
-           (SELECT max(CASE WHEN r.id = p_rule_id THEN p_new_end ELSE r.ends_at END) FROM public.store_fee_reliefs r
-             WHERE r.cancelled_at IS NULL AND r.relief_kind = 'free'
-               AND (r.is_launch_promise OR r.reason = 'launch_free_store:' || af.store_id::text)) AS c_new
+           public.store_fee_relief_launch_cover(af.store_id, p_rule_id, NULL, false) AS c_old,
+           public.store_fee_relief_launch_cover(af.store_id, p_rule_id, p_new_end, true) AS c_new
       FROM affected af
   )
-  SELECT max(s_end) FROM cov
-   WHERE coalesce(c_new, '-infinity'::timestamptz) < s_end
-     AND coalesce(c_new, '-infinity'::timestamptz) < coalesce(c_old, '-infinity'::timestamptz);
+  SELECT max(s_end) FROM cov WHERE c_old >= s_end AND c_new < s_end;
 $$;
 REVOKE ALL ON FUNCTION public.store_fee_relief_signed_violation(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.store_fee_relief_signed_violation(uuid, timestamptz) TO service_role;
@@ -189,6 +220,12 @@ BEGIN
   END IF;
   IF char_length(btrim(coalesce(p_reason, ''))) < 2 THEN
     RETURN jsonb_build_object('ok', false, 'error', 'reason_required');
+  END IF;
+  -- Launch-related changes (promise / store launch rules) are serialized so two concurrent changes cannot each pass
+  -- the signed check against the other's old value. Other rules are not blocked.
+  IF EXISTS (SELECT 1 FROM public.store_fee_reliefs r
+              WHERE r.id = p_id AND (r.is_launch_promise OR r.reason LIKE 'launch_free_store:%')) THEN
+    PERFORM pg_advisory_xact_lock(hashtext('store_fee_relief_launch_rules'));
   END IF;
   SELECT * INTO v_old FROM public.store_fee_reliefs WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -327,6 +364,19 @@ END;
 $$;
 REVOKE ALL ON FUNCTION public.admin_fee_relief_create(jsonb, uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_fee_relief_create(jsonb, uuid) TO service_role;
+
+-- New web calls this name: on a database without this migration the call fails with "function not found" and
+-- nothing is created (an "opening promise" flag can never be silently dropped by the old create function).
+CREATE OR REPLACE FUNCTION public.admin_fee_relief_create_v2(p jsonb, p_actor uuid)
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.admin_fee_relief_create(p, p_actor);
+$$;
+REVOKE ALL ON FUNCTION public.admin_fee_relief_create_v2(jsonb, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.admin_fee_relief_create_v2(jsonb, uuid) TO service_role;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 -- F5. Relief summary uses the relief index (relief_id IS NOT NULL is the same rows as relief_minor > 0)
@@ -473,3 +523,5 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.admin_fee_relief_preview(jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_fee_relief_preview(jsonb) TO service_role;
+
+COMMIT;

@@ -217,6 +217,7 @@ export function AdminStoreHubSummaryCards({
   const fs = s?.feeSchedule ?? null;
   // 정상 요율·고정액이 0 이면 감면은 아무것도 바꾸지 않는다 → 「0% → 0% 감면 중」 대신 「업종 요율 없음」 (운영 실기 결함 1)
   const reliefHasEffect = fs ? feeReliefHasEffect(fs) : true;
+  const deliveryPart = (pct: number) => t("fee_relief_fee_delivery_part", { pct });
   const rateNowLine = fs
     ? !reliefHasEffect
       ? // 기본 요율로 떨어진 매장만 「업종 요율 없음」, 매장·업종 정책이 0% 면 「이 매장 요율 0%」 (재감사 가)
@@ -224,18 +225,18 @@ export function AdminStoreHubSummaryCards({
       : fs.current
       ? // 사장님 카드·띠와 같은 표기 함수 (요율 + 고정 수수료) — 「7% + ₱10 → 0%」, 「₱10 → ₱0」
         t("admin_fin_cons_hub_rate_relief", {
-          normal: feeReliefNormalFeeLabel(fs) ?? "—",
-          applied: feeReliefAppliedFeeLabel(fs.current, fs) ?? "—",
+          normal: feeReliefNormalFeeLabel(fs, deliveryPart) ?? "—",
+          applied: feeReliefAppliedFeeLabel(fs.current, fs, deliveryPart) ?? "—",
           name: feeReliefName(fs.current, language),
           // 사장님 카드와 같은 끝: 규칙 끝 또는 그 전에 다른 일정으로 바뀌는 첫 경계
           end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
         })
       : fs.normalFeePercent == null
         ? t("fee_relief_rate_normal")
-        : t("admin_fin_cons_hub_rate_normal", { fee: feeReliefNormalFeeLabel(fs) ?? "—" })
+        : t("admin_fin_cons_hub_rate_normal", { fee: feeReliefNormalFeeLabel(fs, deliveryPart) ?? "—" })
     : null;
   // 사장님 「다음 수수료 일정」과 같은 구간 계산 (feeReliefScheduleLines)
-  const nextStep = fs && reliefHasEffect ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
+  const nextStep = fs && reliefHasEffect ? (feeReliefScheduleLines(fs, deliveryPart)[0] ?? null) : null;
   const nextLine = nextStep
     ? nextStep.relief
       ? t("fee_relief_next_relief", {

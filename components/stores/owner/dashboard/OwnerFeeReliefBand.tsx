@@ -15,7 +15,7 @@ export function OwnerFeeReliefBand({ storeId }: { storeId: string }) {
   const { t } = useI18n();
   // 홈 띠는 일정만 쓴다 — 합계 조회 없이 (?part=schedule). 실패하면 띠 없이 둔다(정산 화면 카드가 안내한다)
   const { data } = useOwnerFeeRelief(storeId, "schedule");
-  const band = feeReliefBand(data?.schedule ?? null);
+  const band = feeReliefBand(data?.schedule ?? null, new Date(), (pct) => t("fee_relief_fee_delivery_part", { pct }));
   if (!band) return null;
   const end = formatReliefEndShort(band.until);
   // 「무료」는 요율·고정 수수료가 모두 0 일 때만 (요율 0% 인하라도 고정 수수료가 남으면 무료가 아니다)

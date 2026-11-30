@@ -112,6 +112,8 @@ export type FeeReliefSchedule = {
   asOf: string;
   normalFeePercent: number | null;
   normalFixedFee: number | null;
+  /** 배달비 수입 요율(%) — 정책이 퍼센트 방식일 때만, 아니면 0 (옛 DB 응답엔 없음 → 0) */
+  normalDeliveryFeePercent?: number;
   normalScope: string | null;
   current: FeeReliefRef | null;
   /** 경계마다 바뀌는 감면 — relief null = 그 시각부터 정상 요율 */
@@ -142,6 +144,8 @@ export type FeeReliefPreview = {
 
 export const FEE_RELIEF_RPC = {
   create: "admin_fee_relief_create",
+  /** 관리자 감면 만들기 — 마무리 감사 DB 가 없으면 「함수 없음」으로 아무것도 만들지 않는다 (약속 지정이 조용히 빠지지 않게) */
+  createV2: "admin_fee_relief_create_v2",
   update: "admin_fee_relief_update",
   preview: "admin_fee_relief_preview",
   summary: "store_fee_relief_summary",
@@ -365,6 +369,7 @@ export function normalizeFeeReliefSchedule(v: unknown): FeeReliefSchedule | null
     asOf: str(o.as_of),
     normalFeePercent: num(o.normal_fee_percent),
     normalFixedFee: num(o.normal_fixed_fee),
+    normalDeliveryFeePercent: num(o.normal_delivery_fee_percent) ?? 0,
     normalScope: o.normal_scope ? str(o.normal_scope) : null,
     current: normalizeFeeReliefRef(o.current),
     upcoming: up.map((s) => ({ from: str(s.from), relief: normalizeFeeReliefRef(s.relief) })),

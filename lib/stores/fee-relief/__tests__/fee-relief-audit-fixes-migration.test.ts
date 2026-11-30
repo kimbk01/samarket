@@ -18,7 +18,9 @@ const FUNCS = [
   "store_fee_relief_launch_promise",
   "store_fee_relief_lowers_fee",
   "store_fee_relief_schedule",
+  "store_fee_relief_launch_cover",
   "store_fee_relief_signed_violation",
+  "admin_fee_relief_create_v2",
   "admin_fee_relief_update",
   "admin_fee_relief_create",
   "store_fee_relief_summary",
@@ -57,11 +59,18 @@ describe("fee relief audit-fix migration", () => {
   it("F4: signed free periods are checked per affected store, on stop / change_end / cancel of launch rules", () => {
     const v = body("store_fee_relief_signed_violation");
     expect(v).toContain("x.is_launch_promise OR x.reason = 'launch_free_store:' || sg.store_id::text");
-    expect(v).toContain("coalesce(c_new, '-infinity'::timestamptz) < s_end");
-    expect(v).toContain("coalesce(c_new, '-infinity'::timestamptz) < coalesce(c_old, '-infinity'::timestamptz)");
+    // 막는 것은 「바꾸기 전엔 서명 날짜까지 덮였는데 바꾼 뒤엔 아님」 (이미 짧던 매장은 다른 변경을 막지 않는다)
+    expect(v).toContain("WHERE c_old >= s_end AND c_new < s_end");
+    // 덮임 = 지금부터 빈 기간 없이 이어지는 끝 (뒤에 빈 기간을 두고 시작하는 약속은 세지 않는다)
+    const c = body("store_fee_relief_launch_cover");
+    expect(c).toContain("z.starts_at <= v_cover AND z.e > v_cover");
+    expect(c).toContain("v_cover timestamptz := now();");
     const u = body("admin_fee_relief_update");
     expect(u).toContain("v_old.is_launch_promise OR v_old.reason LIKE 'launch_free_store:%'");
     expect(u).toContain("v_violation := public.store_fee_relief_signed_violation(p_id, v_end);");
+    // 약속·매장 무료 규칙 변경은 한 줄로 세운다 (동시에 바꿔 서로 옛 값을 보고 통과하는 일 없음)
+    expect(u).toContain("PERFORM pg_advisory_xact_lock(hashtext('store_fee_relief_launch_rules'));");
+    expect(u.indexOf("pg_advisory_xact_lock")).toBeLessThan(u.indexOf("FOR UPDATE"));
     expect(u).toContain("'before_signed_promise', 'signed_promise_end', v_violation");
     // 취소도 같은 검사를 지난다 (v_end NULL = 규칙 없어짐)
     expect(u.indexOf("v_end := NULL;")).toBeGreaterThan(0);
@@ -74,5 +83,12 @@ describe("fee relief audit-fix migration", () => {
     const p = body("admin_fee_relief_preview");
     expect(p).toContain("'no_effect_count', (SELECT count(*) FROM st WHERE st.no_effect)");
     expect(p).toContain("CROSS JOIN LATERAL (SELECT public.store_commission_resolve_policy(s.id) AS v) pol");
+  });
+
+  it("deploy safety: one transaction; new web creates through v2 so an old DB creates nothing", () => {
+    expect(SQL).toMatch(/\nBEGIN;\n/);
+    expect(SQL.trimEnd().endsWith("COMMIT;")).toBe(true);
+    expect(body("admin_fee_relief_create_v2")).toContain("SELECT public.admin_fee_relief_create(p, p_actor);");
+    expect(body("store_fee_relief_schedule")).toContain("'normal_delivery_fee_percent'");
   });
 });
