@@ -241,6 +241,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/platform-event-owner-requests", requirement: ANY, action: perm("business") },
   { path: "/admin/advertising/direct/popup", requirement: ANY, action: perm("ads") },
   { path: "/admin/advertising/placements", requirement: ANY, action: perm("business") },
+  // 라운지 배너 자리 (2026-11-30) — 상한 저장 PATCH = ads
+  { path: "/admin/advertising/lounge-slots", requirement: ANY, action: perm("ads") },
   // 재감사 S-2 (H-4): 화면 쓰기 버튼도 서버 가드와 같은 키 — PTR 띠(`platform-popup-campaigns` = ads) · 피드 배너 상품 PATCH(ads) ·
   //   회원 피드 배너 신청 처리 PATCH(ads) · 프로모션 배너 정지(`platform-events/[id]/distribution` PUT = ads)
   { path: "/admin/ptr-reveal-ads", requirement: ANY, action: perm("ads") },

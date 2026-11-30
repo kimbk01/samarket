@@ -45,6 +45,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/advertising/applications",
     "/admin/advertising/operations",
     "/admin/advertising/placements",
+    "/admin/advertising/lounge-slots",
     "/admin/advertising/products",
     "/admin/advertising/history",
     "/admin/delivery-ads",

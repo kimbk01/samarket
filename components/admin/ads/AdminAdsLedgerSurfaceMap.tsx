@@ -13,6 +13,7 @@ import { fetchAdsControlPlane } from "@/lib/admin/ads-control-plane/fetch-ads-co
 import type { AdsLedgerLocationCount } from "@/lib/admin/ads-control-plane/types";
 import { projectLedgerSurfaceMap, type LedgerSurfaceGroup } from "@/lib/admin/ads-exposure/placement-inventory";
 import { adLocationLabel } from "@/lib/admin/ads-ledger/ad-location-label";
+import type { FeedAdPoolCapacitySetting } from "@/lib/ads/feed-ad-pool-capacity";
 
 const GROUP_ORDER: LedgerSurfaceGroup[] = ["delivery", "feed", "boost", "popup", "ptr", "mypage", "intro", "event"];
 
@@ -33,6 +34,21 @@ export function AdminAdsLedgerSurfaceMap({ domain }: { domain?: string | null })
   const ko = language !== "en";
   const [counts, setCounts] = useState<AdsLedgerLocationCount[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [capacitySettings, setCapacitySettings] = useState<FeedAdPoolCapacitySetting[] | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    // 라운지 상한 = 「라운지 배너 자리」 설정값 — 실패하면 코드 기본값(9·6)
+    void fetch("/api/admin/feed-ads/lounge-slots?capacityOnly=1", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { settings?: FeedAdPoolCapacitySetting[] } | null) => {
+        if (alive && Array.isArray(j?.settings)) setCapacitySettings(j.settings);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -51,7 +67,10 @@ export function AdminAdsLedgerSurfaceMap({ domain }: { domain?: string | null })
     };
   }, [domain]);
 
-  const cells = useMemo(() => (counts ? projectLedgerSurfaceMap(counts) : []), [counts]);
+  const cells = useMemo(
+    () => (counts ? projectLedgerSurfaceMap(counts, capacitySettings) : []),
+    [counts, capacitySettings]
+  );
 
   return (
     <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-admin-ads-ledger-surface-map="1">

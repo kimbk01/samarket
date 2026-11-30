@@ -384,9 +384,10 @@ describe("FA-1 · FA-2 · FA-4 · FA-5 피드 배너 만들기 화면", () => {
     expect(container.querySelector("[data-admin-feed-topic-all-hint]")).toBeNull();
     const communityChip = [...container.querySelectorAll("button")].find((b) => b.textContent === "Community")!;
     await act(async () => communityChip.click());
-    const topicChip = [...container.querySelectorAll("button")].find((b) => b.textContent === "커뮤니티 주제 피드")!;
+    const topicChip = [...container.querySelectorAll("button")].find((b) => b.textContent === "라운지 주제 배너 (그 주제 화면만)")!;
     await act(async () => topicChip.click());
-    expect(container.querySelector("[data-admin-feed-topic-all-hint]")?.textContent).toContain("커뮤니티 전체 피드");
+    // 2026-11-30 계약: 주제 배너 = 그 주제 화면에서만 (전체 화면에 섞지 않음)
+    expect(container.querySelector("[data-admin-feed-topic-all-hint]")?.textContent).toContain("그 주제 화면에서만");
   });
 
   it("날짜는 PHT 벽시계로 저장 · 미리보기 머리줄에 광고 이름", async () => {
