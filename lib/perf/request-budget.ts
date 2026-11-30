@@ -69,7 +69,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/stores": 2.4,
   /**
    * 2026-11-30 수수료 감면(Owner 「함께 넣어 진행」) 새 라우트 — 사장님 정산 카드·홈 띠가 화면 열 때 1회(폴링 없음).
-   * 코드 계산: 로그인 1 + 세션 1 + 매장 소유 1 + 일정 함수 1 + 합계 함수 1 = 5. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
+   * 코드 계산: 로그인 1 + 세션 1 + 매장 소유 1 + 일정 함수 1 + 합계 함수 1 = 5 (정산 카드). 홈 띠는 `?part=schedule` 로 합계 없이 4
+   * (마무리 감사). 평균은 두 화면 비율에 달려 4~5 — 최대 경로 5.0 유지, 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
    */
   "/api/me/stores/[storeId]/fee-relief": 5.0,
   "/api/platform-promotion/reconcile-guest": 2.1,
@@ -120,6 +121,15 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/store-owner-hub-badge": 1.0,
   /** 2026-11-26 D (Owner 승인): #562 받은 알림 요약을 종에 합친 뒤 구조 값 — 인증 1 · 처리 대기 1 · 받은 알림 1 · 발송 상태 1. 실측 4.05(Vercel 304/75, 11-25 09~12 UTC) → 4.0 */
   "/api/admin/admin-bell": 4.0,
+  /**
+   * 2026-11-30 수수료 감면 관리자 API (마무리 감사 「예산 미등록」) — 코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만.
+   * 목록 GET: 권한 2(요청당 1번 — 쓰기 버튼 여부도 같은 결과) + 규칙 1 + 중지 기록 1 + 기간 합계 1 = 5 · 만들기 POST: 권한 2 + 만들기 1 + 감사 기록 1 = 4.
+   */
+  "/api/admin/fee-reliefs": 5.0,
+  /** 상세 GET: 권한 2 + 규칙 1 + 변경 기록 1 + 관리자 이름 1 + 합계 1 = 6 · 바꾸기 PATCH: 권한 2 + 규칙 한 줄 1 + 바꾸기 1 + 감사 기록 1 = 5 */
+  "/api/admin/fee-reliefs/[id]": 6.0,
+  /** 미리보기 POST: 권한 2~3 + 미리보기 함수 1 (입력이 멈춘 뒤 400ms 에 1번) */
+  "/api/admin/fee-reliefs/preview": 4.0,
   /**
    * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
    * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·

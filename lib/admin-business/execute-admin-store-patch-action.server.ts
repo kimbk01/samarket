@@ -33,6 +33,7 @@ import {
   LAUNCH_FREE_UNTIL_INVALID_ERROR,
   LAUNCH_FREE_UNTIL_PAST_ERROR,
   LAUNCH_FREE_UNTIL_BEFORE_PROMISE_ERROR,
+  LAUNCH_FREE_UNTIL_BEFORE_SIGNED_ERROR,
   PARTNER_AGREEMENT_NOT_REAL_STORE_ERROR,
 } from "@/lib/stores/partner/store-partner-agreement-contract";
 import { manilaTodayYmd, normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
@@ -428,6 +429,10 @@ export async function executeAdminStorePatchAction(input: {
           : sb.from("store_launch_free_overrides").delete().eq("store_id", id);
         const { error: restoreErr } = await restore;
         if (restoreErr) console.error("[admin/stores PATCH set_launch_free_until] restore failed", restoreErr.message);
+        // 서명 보호 — 이 매장이 입점 서약에서 받은 무료 기간보다 이르게는 못 줄인다 (DB 가 거절, 되돌림 완료)
+        if (policy.error === "before_signed_promise") {
+          return NextResponse.json({ ok: false, error: LAUNCH_FREE_UNTIL_BEFORE_SIGNED_ERROR }, { status: 409 });
+        }
         return NextResponse.json({ ok: false, error: LAUNCH_FREE_POLICY_FAILED_ERROR }, { status: 500 });
       }
     }

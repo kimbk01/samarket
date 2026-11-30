@@ -1,5 +1,5 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
 import { requireAdminApiActor, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
@@ -14,6 +14,7 @@ import {
   feeReliefPublicError,
   parseFeeReliefDraftBody,
 } from "./fee-relief-route-helpers";
+import { DELIVERY_LAUNCH_SERVER_CACHE_TAG } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import {
   createFeeReliefRule,
   listFeeReliefRules,
@@ -34,10 +35,10 @@ export const dynamic = "force-dynamic";
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 (계산 없음).
  */
 export async function GET(req: NextRequest) {
-  // 화면(수수료 정책)과 같은 권한 — 메뉴 leaf·API 가드 계약(R9). 쓰기는 super_admin + 감사 기록.
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  // 화면(수수료 정책)과 같은 권한(관리자 누구나) — 메뉴 leaf·API 가드 계약(R9). 권한 확인은 요청당 1번(쓰기 버튼 여부도 같은 결과).
+  const actorGate = await requireAdminApiActor();
+  if (!actorGate.ok) return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+  const canEdit = actorGate.actor.isSuperAdmin;
   const sb = tryGetSupabaseForStores();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
 
@@ -50,9 +51,6 @@ export async function GET(req: NextRequest) {
   const period: StoreCommissionPeriod = explicit ? parsed.period : "this_month";
   const now = new Date();
   const range = resolveStoreCommissionPeriod(period, parsed.fromDay, parsed.toDay, now);
-
-  const actorGate = await requireAdminApiActor().catch(() => null);
-  const canEdit = Boolean(actorGate && actorGate.ok && actorGate.actor.isSuperAdmin);
 
   const rulesRes = await listFeeReliefRules(sb);
   if (!rulesRes.ok) {
@@ -119,6 +117,9 @@ export async function POST(req: NextRequest) {
     if (!(res.error in FEE_RELIEF_ERROR_KEYS)) console.error("[admin fee-reliefs POST]", res.error);
     return NextResponse.json({ ok: false, error: feeReliefPublicError(res.error) }, { status: feeReliefHttpStatus(res.error) });
   }
+
+  // 오픈 기념 약속 = 배너·입점 신청·서명의 「~까지 무료」 출처 — 저장본(60초)을 바로 비운다
+  if (res.value.isLaunchPromise) revalidateTag(DELIVERY_LAUNCH_SERVER_CACHE_TAG, { expire: 0 });
 
   const rm = getAuditRequestMeta(req);
   await appendAuditLog(sb, {

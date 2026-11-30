@@ -122,6 +122,8 @@ export type FeeReliefPreview = {
   windowStartsAt: string | null;
   windowEndsAt: string | null;
   storeCount: number;
+  /** 대상 매장 중 이 감면으로 수수료가 줄지 않는 매장 수 (수수료 0 매장 · 감면 요율 ≥ 정상 요율) */
+  noEffectCount: number;
   fullyCoveredCount: number;
   partlyCoveredCount: number;
   byCategory: Array<{
@@ -167,6 +169,8 @@ export const FEE_RELIEF_ERROR_KEYS = {
   not_started_use_cancel: "fee_relief_err_not_started_use_cancel",
   end_in_past: "fee_relief_err_end_in_past",
   before_signed_promise: "fee_relief_err_before_signed_promise",
+  promise_overlap: "fee_relief_err_promise_overlap",
+  promise_must_be_all_free: "fee_relief_err_promise_must_be_all_free",
   invalid_action: "fee_relief_err_invalid_input",
   migration_missing: "fee_relief_err_migration_missing",
 } as const;
@@ -376,6 +380,7 @@ export function normalizeFeeReliefPreview(v: unknown): FeeReliefPreview {
     windowStartsAt: w.starts_at ? str(w.starts_at) : null,
     windowEndsAt: w.ends_at ? str(w.ends_at) : null,
     storeCount: int(o.store_count),
+    noEffectCount: int(o.no_effect_count),
     fullyCoveredCount: int(o.fully_covered_count),
     partlyCoveredCount: int(o.partly_covered_count),
     byCategory: cats.map((c) => ({
@@ -414,6 +419,8 @@ export type FeeReliefDraft = {
   /** 필리핀 날짜 (포함) */
   endDay: string;
   reason: string;
+  /** 오픈 기념 약속(배너·입점 신청·서명의 「~까지 무료」) — 전체 매장·무료만 */
+  isLaunchPromise: boolean;
 };
 
 export function validateFeeReliefDraft(d: FeeReliefDraft, now: Date = new Date()): FeeReliefErrorCode | null {
@@ -422,6 +429,7 @@ export function validateFeeReliefDraft(d: FeeReliefDraft, now: Date = new Date()
   if (d.scope === "category" && !d.categoryId) return "invalid_input";
   if (d.scope === "topic" && !d.topicId) return "invalid_input";
   if (d.scope === "store" && d.storeIds.length === 0) return "store_not_found";
+  if (d.isLaunchPromise && (d.scope !== "all" || d.kind !== "free")) return "promise_must_be_all_free";
   const s = manilaDayStartIso(d.startDay);
   const e = manilaEndDayToExclusiveIso(d.endDay);
   if (!s || !e) return "invalid_window";
@@ -449,6 +457,7 @@ export function feeReliefDraftToRpc(d: FeeReliefDraft, now: Date = new Date()): 
     starts_at: startsAt,
     ends_at: manilaEndDayToExclusiveIso(d.endDay),
     reason: d.reason.trim(),
+    is_launch_promise: d.isLaunchPromise && d.scope === "all" && d.kind === "free",
   };
 }
 

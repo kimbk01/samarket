@@ -52,6 +52,7 @@ export function parseFeeReliefDraftBody(body: unknown): FeeReliefDraft | null {
     startDay: str(o.startDay).trim(),
     endDay: str(o.endDay).trim(),
     reason: str(o.reason).slice(0, 1000),
+    isLaunchPromise: o.isLaunchPromise === true,
   };
 }
 

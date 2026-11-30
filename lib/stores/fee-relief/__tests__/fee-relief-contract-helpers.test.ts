@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  feeReliefDraftToRpc,
+  feeReliefErrorKey,
   feeReliefStatus,
   formatReliefEndInclusive,
   formatReliefWindow,
@@ -42,6 +44,7 @@ describe("fee relief contract helpers", () => {
     startDay: "2026-12-05",
     endDay: "2026-12-31",
     reason: "year-end promo",
+    isLaunchPromise: false,
   };
 
   // 날짜 고정 — 실제 오늘로 판정하면 시작일이 지나 시험이 저절로 깨진다 (재감사 2회차)
@@ -80,5 +83,17 @@ describe("fee relief contract helpers", () => {
     expect(feeReliefStatus({ ...r, cancelledAt: "2026-11-29T00:00:00Z" }, false, new Date("2026-12-05T00:00:00Z"))).toBe(
       "cancelled"
     );
+  });
+  it("opening promise: only free for all stores; the RPC flag follows the draft (audit 2026-11-30 F2)", () => {
+    expect(validateFeeReliefDraft({ ...base, isLaunchPromise: true }, NOW)).toBe("promise_must_be_all_free");
+    const ok = { ...base, kind: "free" as const, reliefFeePercent: null, scope: "all" as const, categoryId: null, isLaunchPromise: true };
+    expect(validateFeeReliefDraft(ok, NOW)).toBeNull();
+    expect(feeReliefDraftToRpc(ok, NOW).is_launch_promise).toBe(true);
+    expect(feeReliefDraftToRpc(base, NOW).is_launch_promise).toBe(false);
+  });
+
+  it("new DB error codes map to member-catalog keys", () => {
+    expect(feeReliefErrorKey("promise_overlap")).toBe("fee_relief_err_promise_overlap");
+    expect(feeReliefErrorKey("promise_must_be_all_free")).toBe("fee_relief_err_promise_must_be_all_free");
   });
 });

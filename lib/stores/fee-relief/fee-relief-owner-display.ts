@@ -11,6 +11,33 @@ import {
   type FeeReliefSchedule,
 } from "@/lib/stores/fee-relief/fee-relief-contract";
 
+/**
+ * 수수료 표기 한 곳 (관리자 허브·사장님 카드·홈 띠·다음 일정 공용) — 「7%」, 「7% + ₱10」, 「₱10」.
+ * 고정 수수료가 있으면 늘 함께 적는다 (감면이 고정액까지 없애는지 화면마다 다르게 보이지 않게).
+ */
+export function feeReliefFeeLabel(percent: number | null, fixedFee: number | null): string | null {
+  if (percent == null) return null;
+  const fixed = fixedFee ?? 0;
+  if (fixed > 0) return percent > 0 ? `${percent}% + ₱${fixed}` : `₱${fixed}`;
+  return `${percent}%`;
+}
+
+/** 감면이 적용된 뒤 수수료 표기 — 무료는 요율·고정액 모두 0, 요율 인하는 요율만 바뀌고 고정액은 그대로 */
+export function feeReliefAppliedFeeLabel(
+  relief: Pick<FeeReliefRef, "kind" | "reliefFeePercent">,
+  schedule: Pick<FeeReliefSchedule, "normalFeePercent" | "normalFixedFee">
+): string | null {
+  const fixed = schedule.normalFixedFee ?? 0;
+  if (relief.kind === "free") return schedule.normalFeePercent === 0 && fixed > 0 ? "₱0" : "0%";
+  const applied = feeReliefAppliedPercent(relief.kind, relief.reliefFeePercent, schedule.normalFeePercent);
+  return feeReliefFeeLabel(applied, fixed);
+}
+
+/** 정상 수수료 표기 (감면 전) */
+export function feeReliefNormalFeeLabel(schedule: Pick<FeeReliefSchedule, "normalFeePercent" | "normalFixedFee">): string | null {
+  return feeReliefFeeLabel(schedule.normalFeePercent, schedule.normalFixedFee);
+}
+
 /** 홈 띠는 감면 중이거나 이 기간 안에 시작할 때만 (설계 §4-2 F · 시안 F) */
 export const FEE_RELIEF_BAND_LEAD_MS = 7 * 86_400_000;
 
@@ -32,6 +59,8 @@ export type FeeReliefScheduleLine = {
   relief: FeeReliefRef | null;
   /** 이 구간 적용 요율 (표시용) — 정상 요율을 모르면 null */
   appliedPercent: number | null;
+  /** 이 구간 수수료 표기 (요율 + 고정액 · `feeReliefFeeLabel`) — 정상 요율을 모르면 null */
+  appliedFee: string | null;
 };
 
 /** 「다음 수수료 일정」 줄 — 경계 목록을 구간으로 (relief null = 정상 요율로 돌아감) */
@@ -51,6 +80,7 @@ export function feeReliefScheduleLines(schedule: FeeReliefSchedule): FeeReliefSc
       appliedPercent: u.relief
         ? feeReliefAppliedPercent(u.relief.kind, u.relief.reliefFeePercent, schedule.normalFeePercent)
         : schedule.normalFeePercent,
+      appliedFee: u.relief ? feeReliefAppliedFeeLabel(u.relief, schedule) : feeReliefNormalFeeLabel(schedule),
     };
   });
 }
@@ -80,6 +110,8 @@ export type FeeReliefBand = {
   /** 시작 시각 (soon 일 때 표시) */
   from: string;
   appliedPercent: number | null;
+  /** 감면 후 수수료 표기 (`feeReliefAppliedFeeLabel`) */
+  appliedFee: string | null;
 };
 
 /** 홈 띠 — 지금 감면 중이면 그것, 아니면 7일 안에 시작하는 첫 감면, 없으면 null */
@@ -93,6 +125,7 @@ export function feeReliefBand(schedule: FeeReliefSchedule | null | undefined, no
       until: feeReliefCurrentUntil(schedule) ?? cur.endsAt,
       from: cur.startsAt,
       appliedPercent: feeReliefAppliedPercent(cur.kind, cur.reliefFeePercent, schedule.normalFeePercent),
+      appliedFee: feeReliefAppliedFeeLabel(cur, schedule),
     };
   }
   const lines = feeReliefScheduleLines(schedule);
@@ -106,5 +139,6 @@ export function feeReliefBand(schedule: FeeReliefSchedule | null | undefined, no
     until: first.until ?? first.relief.endsAt,
     from: first.from,
     appliedPercent: first.appliedPercent,
+    appliedFee: first.appliedFee,
   };
 }

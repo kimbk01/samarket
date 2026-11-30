@@ -125,21 +125,21 @@ export function ReliefKpiGrid({
   const cards: Array<{ key: string; label: MessageKey; value: string; strong?: boolean }> = [
     {
       key: "standard",
-      label: whole ? "admin_fee_relief_kpi_standard_whole" : "admin_fee_relief_kpi_standard",
+      label: whole ? "fee_relief_standard_fee" : "admin_fee_relief_kpi_standard",
       value: totals ? reliefMoney(totals.standardFeeMinor) : "—",
     },
     {
       key: "charged",
-      label: whole ? "admin_fee_relief_kpi_charged_whole" : "admin_fee_relief_kpi_charged",
+      label: whole ? "fee_relief_charged_fee" : "admin_fee_relief_kpi_charged",
       value: totals ? reliefMoney(totals.feeChargedMinor) : "—",
     },
-    { key: "relief", label: "admin_fee_relief_kpi_relief", value: totals ? reliefMoney(totals.reliefMinor) : "—" },
+    { key: "relief", label: "fee_relief_amount", value: totals ? reliefMoney(totals.reliefMinor) : "—" },
     {
       key: "voided",
-      label: "admin_fee_relief_kpi_voided",
+      label: "fee_relief_voided",
       value: totals ? reliefMinusMoney(totals.reliefVoidedMinor) : "—",
     },
-    { key: "net", label: "admin_fee_relief_kpi_net", value: totals ? reliefMoney(totals.netReliefMinor) : "—", strong: true },
+    { key: "net", label: "fee_relief_net", value: totals ? reliefMoney(totals.netReliefMinor) : "—", strong: true },
   ];
   return (
     <div className="space-y-2">

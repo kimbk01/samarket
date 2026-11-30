@@ -16,10 +16,11 @@ export const dynamic = "force-dynamic";
 
 /**
  * 매장 오너: 지금 수수료·다음 일정 + 이번 달(부과일 기준) 감면 합계.
+ * `?part=schedule` = 일정만 (홈 띠 — 합계 DB 호출 없음).
  * 합계 기간은 사장님 정산 원장 기본 기간과 같은 `resolveStoreCommissionPeriod(this_month)` — 카드 숫자 = 원장 합계.
  * 소유 검증은 commission-ledger 경로와 같다. 금액은 DB 값 그대로.
  */
-export async function GET(_req: Request, context: { params: Promise<{ storeId: string }> }) {
+export async function GET(req: Request, context: { params: Promise<{ storeId: string }> }) {
   const userId = await getRouteUserId();
   if (!userId) return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   const session = await validateActiveSession(userId);
@@ -37,21 +38,27 @@ export async function GET(_req: Request, context: { params: Promise<{ storeId: s
 
   const now = new Date();
   const period = resolveStoreCommissionPeriod(OWNER_MONEY_DEFAULT_PERIOD, null, null, now);
+  const scheduleOnly = new URL(req.url).searchParams.get("part") === "schedule";
   try {
     const [schedule, summary] = await Promise.all([
       loadFeeReliefSchedule(sb, sid),
-      loadFeeReliefSummary(sb, { reliefId: null, storeIds: [sid], fromIso: period.fromIso, toIso: period.toIso }),
+      scheduleOnly
+        ? Promise.resolve(null)
+        : loadFeeReliefSummary(sb, { reliefId: null, storeIds: [sid], fromIso: period.fromIso, toIso: period.toIso }),
     ]);
-    if ((!schedule.ok && schedule.error === "migration_missing") || (!summary.ok && summary.error === "migration_missing")) {
+    if (
+      (!schedule.ok && schedule.error === "migration_missing") ||
+      (summary && !summary.ok && summary.error === "migration_missing")
+    ) {
       return NextResponse.json({ ok: true, available: false });
     }
     if (!schedule.ok) throw new Error(schedule.error);
-    if (!summary.ok) throw new Error(summary.error);
+    if (summary && !summary.ok) throw new Error(summary.error);
     return NextResponse.json({
       ok: true,
       available: true,
       schedule: schedule.value,
-      summary: summary.value,
+      summary: summary ? summary.value : null,
       period: { period: OWNER_MONEY_DEFAULT_PERIOD, fromIso: period.fromIso, toIso: period.toIso, timezone: STORE_COMMISSION_TIMEZONE },
       asOf: now.toISOString(),
     });

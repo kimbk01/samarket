@@ -13,6 +13,7 @@ import { DibayDialog } from "@/components/ui/dibay-overlay";
 import {
   feeReliefErrorKey,
   feeReliefName,
+  formatReliefEndInclusive,
   formatReliefStart,
   formatReliefWindow,
   manilaDayStartIso,
@@ -70,6 +71,7 @@ export function AdminFeeReliefCreateSheet({
   const [startDay, setStartDay] = useState(today);
   const [endDay, setEndDay] = useState("");
   const [reason, setReason] = useState("");
+  const [launchPromise, setLaunchPromise] = useState(false);
 
   const [storeQuery, setStoreQuery] = useState("");
   const [storeHits, setStoreHits] = useState<StoreHit[] | null>(null);
@@ -98,8 +100,10 @@ export function AdminFeeReliefCreateSheet({
       startDay,
       endDay,
       reason,
+      // 오픈 기념 약속은 전체 매장·무료일 때만 고를 수 있다 (다른 조합으로 바꾸면 자동으로 꺼진다)
+      isLaunchPromise: launchPromise && scope === "all" && kind === "free",
     }),
-    [categoryId, endDay, kind, nameEn, nameKo, rate, reason, scope, startDay, stores, topicId]
+    [categoryId, endDay, kind, launchPromise, nameEn, nameKo, rate, reason, scope, startDay, stores, topicId]
   );
   const draftError = validateFeeReliefDraft(draft);
   const startBeforeToday = Boolean(startDay) && startDay < today;
@@ -201,9 +205,19 @@ export function AdminFeeReliefCreateSheet({
   const errText = (code: string) => t(feeReliefErrorKey(code === "super_admin_only" ? "forbidden" : code));
   const startIso = manilaDayStartIso(startDay);
   const endIso = manilaEndDayToExclusiveIso(endDay);
-  // 오늘 시작이면 DB 가 「지금」으로 맞춘다 — 표기는 입력 날짜 00:00:00 (시안 그대로)
-  const windowText = startIso && endIso ? formatReliefWindow(startIso, endIso) : "—";
+  // 오늘 시작이면 DB 가 「지금」으로 맞춘다 — 표기도 「지금 ~ 끝」 (00:00:00 으로 보이면 지난 시간까지 감면되는 것처럼 읽힌다)
+  const startsNow = startDay === today;
+  const windowText =
+    startIso && endIso
+      ? startsNow
+        ? t("admin_fee_relief_window_from_now", { end: formatReliefEndInclusive(endIso) })
+        : formatReliefWindow(startIso, endIso)
+      : "—";
   const zeroApplies = preview != null && preview.storeCount > 0 && preview.fullyCoveredCount >= preview.storeCount;
+  // 대상 매장 전부가 이 감면으로 수수료가 줄지 않음 (수수료 0 매장 · 감면 요율 ≥ 정상 요율)
+  const noEffectAll = preview != null && preview.storeCount > 0 && preview.noEffectCount >= preview.storeCount;
+  const noEffectSome = preview != null && preview.noEffectCount > 0 && !noEffectAll;
+  const promiseAllowed = scope === "all" && kind === "free";
   const overlapNames = preview?.overlaps.map((o) => feeReliefName(o, lang)).join(", ") ?? "";
   const scopeText = reliefScopeLabel(
     t,
@@ -363,6 +377,21 @@ export function AdminFeeReliefCreateSheet({
             ) : null}
           </div>
 
+          {promiseAllowed ? (
+            <label className="flex items-start gap-2" data-fee-relief-promise="1">
+              <input
+                type="checkbox"
+                className="mt-0.5 h-4 w-4 accent-[var(--sam-primary)]"
+                checked={launchPromise}
+                onChange={(e) => setLaunchPromise(e.target.checked)}
+              />
+              <span>
+                <span className="block sam-text-helper font-semibold text-sam-fg">{t("admin_fee_relief_f_launch_promise")}</span>
+                <span className="block sam-text-xxs text-sam-muted">{t("admin_fee_relief_f_launch_promise_help")}</span>
+              </span>
+            </label>
+          ) : null}
+
           <div>
             <span className={labelCls}>{t("admin_fee_relief_f_window")}</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -373,7 +402,7 @@ export function AdminFeeReliefCreateSheet({
             </div>
             {startBeforeToday ? <p className="mt-1 sam-text-helper text-sam-danger">{t("fee_relief_err_start_in_past")}</p> : null}
             {startIso && endIso ? (
-              <p className="mt-1 sam-text-xxs text-sam-muted">{t("admin_fee_relief_window_rule", { window: windowText })}</p>
+              <p className="mt-1 sam-text-xxs text-sam-muted">{t("fee_relief_card_window", { window: windowText })}</p>
             ) : null}
           </div>
 
@@ -446,6 +475,15 @@ export function AdminFeeReliefCreateSheet({
               {t("admin_fee_relief_zero_warn")}
             </p>
           ) : null}
+          {noEffectAll ? (
+            <p className="rounded-ui-rect bg-sam-warning-soft px-3 py-2 sam-text-helper font-semibold text-sam-fg" role="alert" data-fee-relief-no-effect="1">
+              {t("admin_fee_relief_no_effect_all")}
+            </p>
+          ) : noEffectSome ? (
+            <p className="rounded-ui-rect bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg" data-fee-relief-no-effect="1">
+              {t("admin_fee_relief_no_effect_some", { n: preview?.noEffectCount ?? 0 })}
+            </p>
+          ) : null}
           {submitError ? (
             <p className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger" role="alert">
               {errText(submitError)}
@@ -470,11 +508,14 @@ export function AdminFeeReliefCreateSheet({
           <li>
             <b>{lang === "en" ? nameEn : nameKo}</b> · {scopeText} · {kindText}
           </li>
-          <li>{t("admin_fee_relief_window_rule", { window: windowText })}</li>
+          <li>{t("fee_relief_card_window", { window: windowText })}</li>
           {preview ? (
             <li>{t("admin_fee_relief_confirm_expected", { n: preview.storeCount, full: preview.fullyCoveredCount })}</li>
           ) : null}
           {zeroApplies ? <li className="font-semibold text-sam-warning">{t("admin_fee_relief_zero_warn")}</li> : null}
+          {noEffectAll ? <li className="font-semibold text-sam-warning">{t("admin_fee_relief_no_effect_all")}</li> : null}
+          {noEffectSome ? <li>{t("admin_fee_relief_no_effect_some", { n: preview?.noEffectCount ?? 0 })}</li> : null}
+          {draft.isLaunchPromise ? <li className="font-semibold">{t("admin_fee_relief_f_launch_promise_help")}</li> : null}
           <li>{t("admin_fee_relief_confirm_locked")}</li>
           <li>{t("admin_fee_relief_confirm_no_retro")}</li>
         </ul>

@@ -216,7 +216,7 @@ export function AdminFeeReliefTab({
                 <th className="px-3 py-2">{t("admin_fee_relief_th_status")}</th>
                 <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_stores")}</th>
                 <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_orders")}</th>
-                <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_net")}</th>
+                <th className="px-3 py-2 text-right">{t("fee_relief_net")}</th>
               </tr>
             </thead>
             <tbody>
@@ -248,7 +248,7 @@ export function AdminFeeReliefTab({
                     </td>
                     <td className="px-3 py-2">{reliefKindLabel(t, r)}</td>
                     <td className="px-3 py-2">{reliefScopeLabel(t, r, categories, topics)}</td>
-                    <td className="px-3 py-2 tabular-nums" title={t("admin_fee_relief_window_rule", { window: formatReliefWindow(r.startsAt, r.endsAt) })}>
+                    <td className="px-3 py-2 tabular-nums" title={t("fee_relief_card_window", { window: formatReliefWindow(r.startsAt, r.endsAt) })}>
                       {formatReliefWindow(r.startsAt, r.endsAt)}
                     </td>
                     <td className="px-3 py-2">

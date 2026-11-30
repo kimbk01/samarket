@@ -1,5 +1,5 @@
+import { revalidateTag } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
 import { requireAdminApiActor, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
@@ -10,8 +10,10 @@ import {
   feeReliefStatus,
   manilaEndDayToExclusiveIso,
 } from "@/lib/stores/fee-relief/fee-relief-contract";
+import { DELIVERY_LAUNCH_SERVER_CACHE_TAG } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import {
   getFeeReliefRule,
+  getFeeReliefRuleRow,
   loadFeeReliefSummary,
   updateFeeReliefRule,
 } from "@/lib/stores/fee-relief/fee-relief.server";
@@ -24,10 +26,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** 감면 상세 — 규칙 · 변경 기록(관리자 이름) · 이 감면 전체 합계(기간 없음) + 매장별 */
 export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
-  // 화면(수수료 정책)과 같은 권한 — 메뉴 leaf·API 가드 계약(R9). 쓰기는 super_admin + 감사 기록.
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  // 화면(수수료 정책)과 같은 권한(관리자 누구나) — 메뉴 leaf·API 가드 계약(R9). 권한 확인은 요청당 1번.
+  const actorGate = await requireAdminApiActor();
+  if (!actorGate.ok) return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   const sb = tryGetSupabaseForStores();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   const { id } = await context.params;
@@ -41,16 +42,15 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
   }
   const { rule, logs, stoppedAt } = res.value;
 
-  const [names, sumRes, actorGate] = await Promise.all([
+  const [names, sumRes] = await Promise.all([
     loadAdminActorNames(sb, logs.map((l) => l.actorId)),
     loadFeeReliefSummary(sb, { reliefId: id, storeIds: null, fromIso: null, toIso: null }),
-    requireAdminApiActor().catch(() => null),
   ]);
   if (!sumRes.ok) console.error("[admin fee-reliefs/[id] GET] summary", sumRes.error);
 
   return NextResponse.json({
     ok: true,
-    viewer: { canEdit: Boolean(actorGate && actorGate.ok && actorGate.actor.isSuperAdmin) },
+    viewer: { canEdit: actorGate.actor.isSuperAdmin },
     asOf: now.toISOString(),
     rule: { ...rule, stoppedAt, status: feeReliefStatus(rule, stoppedAt != null, now) },
     logs: logs.map((l) => ({ ...l, actorName: adminActorLabel(names, l.actorId) })),
@@ -82,7 +82,8 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     if (!newEndsAt) return NextResponse.json({ ok: false, error: "invalid_window" }, { status: 400 });
   }
 
-  const before = await getFeeReliefRule(sb, id);
+  // 감사 기록의 이전 값 — 규칙 한 줄만 (변경 기록은 읽지 않는다)
+  const before = await getFeeReliefRuleRow(sb, id);
   if (!before.ok) {
     return NextResponse.json({ ok: false, error: feeReliefPublicError(before.error) }, { status: feeReliefHttpStatus(before.error) });
   }
@@ -103,6 +104,9 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     );
   }
 
+  // 오픈 기념 약속 = 배너·입점 신청·서명의 「~까지 무료」 출처 — 저장본(60초)을 바로 비운다
+  if (before.value.isLaunchPromise) revalidateTag(DELIVERY_LAUNCH_SERVER_CACHE_TAG, { expire: 0 });
+
   const rm = getAuditRequestMeta(req);
   await appendAuditLog(sb, {
     actor_type: "admin",
@@ -110,7 +114,7 @@ export async function PATCH(req: NextRequest, context: { params: Promise<{ id: s
     target_type: "store_fee_relief",
     target_id: id,
     action: `store_fee_relief.${input.action}`,
-    before_json: before.value.rule as unknown as Record<string, unknown>,
+    before_json: before.value as unknown as Record<string, unknown>,
     after_json: { ...res.value, reason: input.reason },
     ip: rm.ip ?? null,
     user_agent: rm.userAgent ?? null,

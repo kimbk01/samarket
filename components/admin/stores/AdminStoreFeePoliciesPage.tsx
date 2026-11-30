@@ -63,6 +63,7 @@ type OverviewStore = {
 type OverviewCategory = {
   category_id: string;
   name: string;
+  name_en?: string | null;
   store_count: number;
   override_store_count: number;
   topic_wins_store_count: number;
@@ -80,6 +81,7 @@ type OverviewTopic = {
   topic_id: string;
   category_id: string;
   name: string;
+  name_en?: string | null;
   store_count: number;
   override_store_count: number;
   would_apply_store_count: number;
@@ -393,6 +395,9 @@ function AdminStoreFeePoliciesPageInner() {
   const searchParams = useSearchParams();
   // 「감면」 탭 바로가기 (배달 화면 › 오픈 무료 기간 링크) — `?tab=relief`
   const [tab, setTab] = useState<TabId>(() => (searchParams.get("tab") === "relief" ? "relief" : "industry"));
+  const [reliefTabOpened, setReliefTabOpened] = useState(tab === "relief");
+  // 렌더 중 갱신(이전 값과 다를 때 1번) — 감면 탭을 처음 연 순간부터 계속 살려 둔다
+  if (tab === "relief" && !reliefTabOpened) setReliefTabOpened(true);
 
   const [industryLevel, setIndustryLevel] = useState<IndustryLevel>("category");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -1033,12 +1038,22 @@ function AdminStoreFeePoliciesPageInner() {
             />
           ) : null}
 
-          {tab === "relief" ? (
-            <AdminFeeReliefTab
-              canEdit={canEdit}
-              categories={overview.categories.map((c) => ({ id: c.category_id, name: c.name }))}
-              topics={overview.topics.map((tp) => ({ id: tp.topic_id, categoryId: tp.category_id, name: tp.name }))}
-            />
+          {/* 감면 탭은 한 번 연 뒤에는 숨김만 — 탭을 오갈 때마다 목록·합계를 다시 받지 않는다 */}
+          {tab === "relief" || reliefTabOpened ? (
+            <div hidden={tab !== "relief"}>
+              <AdminFeeReliefTab
+                canEdit={canEdit}
+                categories={overview.categories.map((c) => ({
+                  id: c.category_id,
+                  name: language === "en" ? c.name_en || c.name : c.name,
+                }))}
+                topics={overview.topics.map((tp) => ({
+                  id: tp.topic_id,
+                  categoryId: tp.category_id,
+                  name: language === "en" ? tp.name_en || tp.name : tp.name,
+                }))}
+              />
+            </div>
           ) : null}
 
           {tab === "verify" ? (
