@@ -95,6 +95,7 @@ export async function PATCH(
       reconnecting?: boolean;
       nativePresenceCapable?: boolean;
       heartbeatPurpose?: "active" | "native_lease";
+      videoUpgradeCapable?: boolean;
       deviceId?: string;
       answeredDeviceId?: string;
       evidence?: string;
@@ -134,6 +135,7 @@ export async function PATCH(
         sessionId,
         reconnecting: body.reconnecting === true,
         nativePresenceCapable: body.nativePresenceCapable === true,
+        videoUpgradeCapable: body.videoUpgradeCapable === true,
         heartbeatPurpose:
           body.heartbeatPurpose === "active" || body.heartbeatPurpose === "native_lease"
             ? body.heartbeatPurpose
