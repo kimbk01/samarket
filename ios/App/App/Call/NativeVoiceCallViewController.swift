@@ -51,6 +51,23 @@ final class NativeVoiceCallViewController: UIViewController {
   private var lastMicChromeEnabled = false
   private var surfaceVisible = false
   private weak var infoStackView: UIStackView?
+  // 설계 §17 (Owner 「승인, 구현」 2026-11-30) — 영상이 켜진 화면을 Telegram·DIBAY 영상 통화와 같게.
+  /// F3 — 영상이 하나라도 보이면 DIBAY 영상 통화와 같은 오른쪽 아래 세로 버튼(카메라 전환·카메라·마이크·종료, 아이콘만).
+  private let videoActions = UIStackView()
+  private let videoFlipButton = UIButton(type: .system)
+  private let videoCameraButton = UIButton(type: .system)
+  private let videoMicButton = UIButton(type: .system)
+  private let videoEndButton = UIButton(type: .system)
+  /// F1 — 작은 칸 탭으로 큰·작은 칸 자리 바꿈(양쪽 영상일 때만).
+  private var videoSwapped = false
+  /// F3·F2 — 지금 영상 버튼 모양인지, 버튼·이름을 숨겼는지.
+  private var videoLayoutActive = false
+  private var videoChromeHidden = false
+  private var videoChromeHideWork: DispatchWorkItem?
+  /// F2 — 자동 숨김 5초(Telegram iOS `PrivateCallScreen.swift:493-501` · DIBAY 영상 통화 Owner 설계값 5초).
+  private static let videoChromeHideSeconds: TimeInterval = 5
+  /// applyModel 이 정한 음성 버튼 줄 표시 여부 — 영상 버튼 모양이 끝나면 이 값으로 되돌린다.
+  private var mediaActionsWanted = false
   /// 4단계 — 상대 영상이 켜져 있을 때만 쓰는 시스템 PiP(iOS 15+). 설계 §15.
   private var videoPip: AnyObject?
 
@@ -122,6 +139,7 @@ final class NativeVoiceCallViewController: UIViewController {
     peerNameLabel.text = model.peerName
     statusLabel.text = model.statusText
     avatarInitialLabel.text = model.avatarInitial
+    mediaActionsWanted = model.showMediaActions
     mediaActions.isHidden = !model.showMediaActions
     minimizeButton.isHidden = !model.showDuration
 
@@ -318,8 +336,18 @@ final class NativeVoiceCallViewController: UIViewController {
     previewFlipButton.addTarget(self, action: #selector(onFlipTapped), for: .touchUpInside)
     previewCancelButton.addTarget(self, action: #selector(onPreviewCancelTapped), for: .touchUpInside)
     previewShareButton.addTarget(self, action: #selector(onPreviewShareTapped), for: .touchUpInside)
-    let flipTap = UITapGestureRecognizer(target: self, action: #selector(onFlipTapped))
-    videoSmall.addGestureRecognizer(flipTap)
+    // F1 — 작은 칸 탭 = 자리 바꾸기(Telegram). 카메라 전환은 오른쪽 아래 버튼으로만.
+    let swapTap = UITapGestureRecognizer(target: self, action: #selector(onSmallVideoTapped))
+    videoSmall.addGestureRecognizer(swapTap)
+    // F2 — 큰 칸(빈 곳) 탭 = 버튼·이름 숨김/보임. 버튼·작은 칸 위의 탭은 받지 않는다.
+    let chromeTap = UITapGestureRecognizer(target: self, action: #selector(onBigVideoTapped))
+    chromeTap.delegate = self
+    chromeTap.cancelsTouchesInView = false
+    contentRoot.addGestureRecognizer(chromeTap)
+    videoFlipButton.addTarget(self, action: #selector(onVideoActionsFlipTapped), for: .touchUpInside)
+    videoCameraButton.addTarget(self, action: #selector(onVideoActionsCameraTapped), for: .touchUpInside)
+    videoMicButton.addTarget(self, action: #selector(onVideoActionsMicTapped), for: .touchUpInside)
+    videoEndButton.addTarget(self, action: #selector(onEndTapped), for: .touchUpInside)
   }
 
   // MARK: - 음성→영상 전환 (레거시 앱 방식)
@@ -336,7 +364,20 @@ final class NativeVoiceCallViewController: UIViewController {
     videoSmall.layer.cornerRadius = 8
     videoSmall.clipsToBounds = true
     videoSmall.isUserInteractionEnabled = true
-    videoSmall.accessibilityLabel = DibayNativeCopy.callVideoText("video_upgrade_flip")
+    videoSmall.accessibilityLabel = DibayNativeCopy.callVideoText("video_upgrade_swap")
+
+    // F3 — 오른쪽 아래 세로 버튼(NativeVideoCallViewController connectedControls 와 같은 크기·간격·자리).
+    configureVideoActionButton(videoFlipButton, symbol: "camera.rotate.fill", label: DibayNativeCopy.text("call_camera_flip"), danger: false)
+    configureVideoActionButton(videoCameraButton, symbol: "video.fill", label: DibayNativeCopy.text("call_camera_off"), danger: false)
+    configureVideoActionButton(videoMicButton, symbol: "mic.fill", label: DibayNativeCopy.text("call_control_mute"), danger: false)
+    configureVideoActionButton(videoEndButton, symbol: "phone.down.fill", label: DibayNativeCopy.text("call_end"), danger: true)
+    videoFlipButton.isHidden = !DibayCallPlatformCapability.supportsCameraFacingSwitch
+    for b in [videoFlipButton, videoCameraButton, videoMicButton, videoEndButton] { videoActions.addArrangedSubview(b) }
+    videoActions.axis = .vertical
+    videoActions.spacing = 12
+    videoActions.translatesAutoresizingMaskIntoConstraints = false
+    videoActions.isHidden = true
+    contentRoot.addSubview(videoActions)
 
     tapHintButton.setTitle(DibayNativeCopy.callVideoText("video_upgrade_tap_hint"), for: .normal)
     tapHintButton.setTitleColor(.white, for: .normal)
@@ -391,8 +432,11 @@ final class NativeVoiceCallViewController: UIViewController {
       videoFull.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       videoFull.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       videoFull.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      videoSmall.bottomAnchor.constraint(equalTo: mediaActions.topAnchor, constant: -16),
+      // 오른쪽 아래는 영상 버튼 자리 — 작은 칸은 오른쪽 위(Android 와 같은 자리).
+      videoSmall.topAnchor.constraint(equalTo: contentRoot.safeAreaLayoutGuide.topAnchor, constant: 56),
       videoSmall.trailingAnchor.constraint(equalTo: contentRoot.trailingAnchor, constant: -16),
+      videoActions.trailingAnchor.constraint(equalTo: contentRoot.safeAreaLayoutGuide.trailingAnchor, constant: -20),
+      videoActions.bottomAnchor.constraint(equalTo: contentRoot.safeAreaLayoutGuide.bottomAnchor, constant: -32),
       videoSmall.widthAnchor.constraint(equalToConstant: 112),
       videoSmall.heightAnchor.constraint(equalToConstant: 160),
       tapHintButton.centerXAnchor.constraint(equalTo: contentRoot.centerXAnchor),
@@ -627,9 +671,13 @@ final class NativeVoiceCallViewController: UIViewController {
     let remoteOn = state?.remoteVideoOn ?? false
     let localOn = (state?.localPublishing ?? false) && !(state?.localPausedForBackground ?? false)
     let engine = NativeVoiceCallAgoraEngine.shared
+    let bothVideo = remoteOn && localOn
+    if !bothVideo { videoSwapped = false }
+    // F1 — 자리 바꾸기: 작은 칸 = 상대, 큰 칸 = 나.
+    let swap = videoSwapped && bothVideo
     if visible && remoteOn {
-      engine.showRemoteVideo(callId: boundCallId, in: videoFull)
-      if localOn { engine.attachLocalView(in: videoSmall) }
+      engine.showRemoteVideo(callId: boundCallId, in: swap ? videoSmall : videoFull)
+      if localOn { engine.attachLocalView(in: swap ? videoFull : videoSmall) }
       if let state, !state.remoteSpeakerApplied {
         state.remoteSpeakerApplied = true
         routeToSpeakerIfNeeded(reason: "remote_video")
@@ -645,6 +693,18 @@ final class NativeVoiceCallViewController: UIViewController {
     avatarInitialLabel.isHidden = anyVideo
     infoCenterConstraint?.isActive = !anyVideo
     infoTopConstraint?.isActive = anyVideo
+    // F3 — 영상이 하나라도 보이면 오른쪽 아래 세로 버튼, 둘 다 꺼지면 아래 음성 버튼 줄.
+    if anyVideo != videoLayoutActive {
+      videoLayoutActive = anyVideo
+      videoChromeHidden = false
+      scheduleVideoChromeHide()
+      DibayCallLog.info("ios_video_upgrade_layout", sessionId: boundCallId, detail: "video=\(anyVideo)")
+    }
+    if previewOpen, videoChromeHidden {
+      videoChromeHidden = false
+      videoChromeHideWork?.cancel()
+    }
+    applyVideoChromeVisibility()
     if visible, NativeVoiceCallVideoUpgrade.shouldShowTapToVideoHint(state) {
       state?.tapToVideoHintShown = true
       tapHintButton.isHidden = false
@@ -653,7 +713,100 @@ final class NativeVoiceCallViewController: UIViewController {
       tapHintButton.isHidden = true
     }
     updateControlChrome(micChromeEnabled: lastMicChromeEnabled)
+    updateVideoActionsChrome(localOn: localOn)
     syncVideoPip(connected: connected, remoteOn: remoteOn)
+  }
+
+  // MARK: 설계 §17 F1·F2·F3
+
+  private func configureVideoActionButton(_ button: UIButton, symbol: String, label: String, danger: Bool) {
+    button.setTitle(nil, for: .normal)
+    button.setImage(UIImage(systemName: symbol), for: .normal)
+    button.accessibilityLabel = label
+    button.backgroundColor = danger ? UIColor(red: 0.86, green: 0.2, blue: 0.24, alpha: 1) : UIColor(white: 0.22, alpha: 0.85)
+    button.tintColor = .white
+    button.translatesAutoresizingMaskIntoConstraints = false
+    NSLayoutConstraint.activate([
+      button.widthAnchor.constraint(equalToConstant: 56),
+      button.heightAnchor.constraint(equalToConstant: 56),
+    ])
+    button.layer.cornerRadius = 28
+    button.clipsToBounds = true
+  }
+
+  /// F3 — NativeVideoCallViewController.updateConnectedControlChrome 과 같은 아이콘·흐림.
+  private func updateVideoActionsChrome(localOn: Bool) {
+    videoCameraButton.setImage(UIImage(systemName: localOn ? "video.fill" : "video.slash.fill"), for: .normal)
+    videoCameraButton.accessibilityLabel = localOn ? DibayNativeCopy.text("call_camera_off") : DibayNativeCopy.text("call_camera_on")
+    videoCameraButton.isEnabled = videoChromeEnabled
+    videoCameraButton.alpha = videoChromeEnabled ? 1 : 0.4
+    videoFlipButton.isEnabled = localOn
+    videoFlipButton.alpha = localOn ? 1 : 0.4
+    let muted = micMutedChrome
+    videoMicButton.setImage(UIImage(systemName: muted ? "mic.slash.fill" : "mic.fill"), for: .normal)
+    videoMicButton.accessibilityLabel = muted ? DibayNativeCopy.text("call_control_unmute") : DibayNativeCopy.text("call_control_mute")
+    videoMicButton.isEnabled = lastMicChromeEnabled
+  }
+
+  /// F3·F2 — 음성 버튼 줄 / 오른쪽 아래 세로 버튼 / 숨김 상태.
+  private func applyVideoChromeVisibility() {
+    mediaActions.isHidden = videoLayoutActive || !mediaActionsWanted
+    videoActions.isHidden = !videoLayoutActive || videoChromeHidden
+    let hideTop = videoLayoutActive && videoChromeHidden
+    minimizeButton.alpha = hideTop ? 0 : 1
+    minimizeButton.isUserInteractionEnabled = !hideTop
+    infoStackView?.alpha = hideTop ? 0 : 1
+  }
+
+  private func scheduleVideoChromeHide() {
+    videoChromeHideWork?.cancel()
+    videoChromeHideWork = nil
+    guard videoLayoutActive, !videoChromeHidden else { return }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, self.videoLayoutActive, !self.previewOpen else { return }
+      self.setVideoChromeHidden(true, reason: "timeout")
+    }
+    videoChromeHideWork = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + Self.videoChromeHideSeconds, execute: work)
+  }
+
+  private func setVideoChromeHidden(_ hidden: Bool, reason: String) {
+    let next = hidden && videoLayoutActive && !previewOpen
+    videoChromeHidden = next
+    if next { videoChromeHideWork?.cancel() } else { scheduleVideoChromeHide() }
+    DibayCallLog.info("ios_video_upgrade_chrome", sessionId: boundCallId, detail: "hidden=\(next) reason=\(reason)")
+    UIView.animate(withDuration: 0.2) { self.applyVideoChromeVisibility() }
+  }
+
+  /// F1 — 양쪽 영상이 다 보일 때만 자리 바꾸기(Telegram `PrivateCallScreen.swift:1108-1114`).
+  @objc private func onSmallVideoTapped() {
+    guard let state = NativeVoiceCallVideoUpgrade.peek(boundCallId),
+          state.remoteVideoOn, state.localPublishing, !state.localPausedForBackground else { return }
+    videoSwapped.toggle()
+    DibayCallLog.info("ios_video_upgrade_swap", sessionId: boundCallId, detail: "swapped=\(videoSwapped)")
+    scheduleVideoChromeHide()
+    applyVideoUi()
+  }
+
+  /// F2 — 큰 칸 탭 = 버튼·이름 숨김/보임(Telegram `PrivateCallScreen.swift:473-509`).
+  @objc private func onBigVideoTapped() {
+    guard videoLayoutActive, !previewOpen else { return }
+    setVideoChromeHidden(!videoChromeHidden, reason: "tap")
+  }
+
+  @objc private func onVideoActionsFlipTapped() {
+    onFlipTapped()
+    scheduleVideoChromeHide()
+  }
+
+  @objc private func onVideoActionsCameraTapped() {
+    onVideoTapped()
+    scheduleVideoChromeHide()
+  }
+
+  @objc private func onVideoActionsMicTapped() {
+    onMuteTapped()
+    scheduleVideoChromeHide()
   }
 
   private var videoPipRunning: Bool {
@@ -877,5 +1030,19 @@ final class NativeVoiceCallVideoPip: NSObject, AVPictureInPictureControllerDeleg
     restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
   ) {
     completionHandler(true)
+  }
+}
+
+// MARK: - 설계 §17 F2 — 큰 칸 탭은 버튼·작은 칸 위에서는 받지 않는다.
+extension NativeVoiceCallViewController: UIGestureRecognizerDelegate {
+  func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+    var v: UIView? = touch.view
+    while let current = v, current !== contentRoot {
+      if current is UIControl || current === videoSmall || current === videoActions || current === mediaActions {
+        return false
+      }
+      v = current.superview
+    }
+    return true
   }
 }
