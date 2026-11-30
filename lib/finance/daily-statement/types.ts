@@ -6,7 +6,16 @@ export type DailyStatementRow = {
   currency: "PHP";
   orders: number;
   gross: number;
+  /** 순수수료 (부과 − 환급 − 미납 취소) — breakdown `net_commission_minor`. */
   feeDue: number;
+  /** 부과 수수료 (원래) — breakdown `fee_charged_minor`. */
+  feeCharged: number;
+  /** 정상 수수료 — breakdown `standard_fee_minor`. */
+  standardFee: number;
+  /** 감면액 — breakdown `relief_minor`. */
+  relief: number;
+  /** 순감면액 — breakdown `net_relief_minor`. */
+  netRelief: number;
   feePaid: number;
   outstandingCreated: number;
   outstandingCollected: number;

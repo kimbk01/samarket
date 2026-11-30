@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpcCalls: Array<{ name: string; args: Record<string, unknown> | undefined }> = [];
-const breakdown = vi.fn(async (..._a: unknown[]) => [{ netCommissionMinor: 1200 }]);
+const breakdown = vi.fn(async (..._a: unknown[]) => [{ netCommissionMinor: 1200, netReliefMinor: 300 }]);
 const payable = vi.fn(async (..._a: unknown[]) => ({ summary: { payablePhp: 7 } }));
 let realStoreIds: string[] | null = ["r1", "r2"];
 
@@ -54,6 +54,8 @@ describe("DB-2 관리자 배달 통계 매장 유형 범위", () => {
     expect((payable.mock.calls[0]![1] as { storeIds: unknown }).storeIds).toEqual(["r1", "r2"]);
     expect(body.query.include_test).toBe(false);
     expect(body.kpis.platform_revenue_today).toBe(12);
+    // 감면 작업 I — 같은 breakdown 행의 순감면액 (같은 오늘·같은 매장 범위)
+    expect(body.kpis.platform_relief_net_today).toBe(3);
   });
 
   it("테스트 포함 보기: p_include_test=true, SSOT 조회는 전 매장(null) — 기존 집계", async () => {

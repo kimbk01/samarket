@@ -194,7 +194,7 @@ export function AdminFinanceStoresIndexView() {
                 <th className="px-3 py-2">{t("admin_finance_last_activity")}</th>
                 <th className="px-3 py-2">{t("admin_finance_recent_kinds")}</th>
                 <th className="px-3 py-2 text-right">{t("admin_finance_gross")}</th>
-                <th className="px-3 py-2 text-right">{t("finance_fee")}</th>
+                <th className="px-3 py-2 text-right">{t("stores_net_commission_2")}</th>
                 <th className="px-3 py-2 text-right">Coin</th>
                 <th className="px-3 py-2 text-right">Cash</th>
               </tr>
@@ -464,8 +464,26 @@ export function AdminFinanceStoreDetailView() {
               <dt className="text-sam-muted">{t("admin_finance_gross")}</dt>
               <dd>{formatAdminPhp(statement.sales.gross)}</dd>
             </div>
+            {/* S2·H (감면 작업 2026-11-30) — 부과 = 원래 매긴 수수료, 환급·미납 취소 뒤 = 순수수료. 같은 breakdown 행. */}
             <div>
-              <dt className="text-sam-muted">{t("admin_finance_fee_due_2")}</dt>
+              <dt className="text-sam-muted">{t("fee_relief_standard_fee")}</dt>
+              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.standardFee })}</dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("fee_relief_amount")}</dt>
+              <dd>
+                {formatFinanceAmount({ wallet: "CASH", amount: statement.sales.relief })}
+                <span className="block sam-text-helper text-sam-muted">
+                  {t("fee_relief_net")} {formatFinanceAmount({ wallet: "CASH", amount: statement.sales.netRelief })}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("fee_relief_charged_fee")}</dt>
+              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.feeCharged })}</dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("stores_net_commission_2")}</dt>
               <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.settlementFee })}</dd>
             </div>
             <div>
@@ -479,8 +497,12 @@ export function AdminFinanceStoreDetailView() {
               </dd>
             </div>
             <div>
-              <dt className="text-sam-muted">{t("finance_outstanding")}</dt>
-              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.outstanding })}</dd>
+              <dt className="text-sam-muted">{t("admin_fin_cons_outstanding_now")}</dt>
+              <dd>
+                {statement.sales.outstanding == null
+                  ? "—"
+                  : formatFinanceAmount({ wallet: "CASH", amount: statement.sales.outstanding })}
+              </dd>
             </div>
             <div>
               <dt className="text-sam-muted">{t("admin_finance_outstanding_collected")}</dt>
@@ -569,13 +591,16 @@ export function AdminFinanceStoreDetailView() {
           </div>
           {daily.length > 0 ? (
             <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
-              <table className="w-full min-w-[48rem] text-left sam-text-body-secondary">
+              <table className="w-full min-w-[64rem] text-left sam-text-body-secondary">
                 <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
                   <tr>
                     <th className="px-3 py-2">{t("admin_finance_date_2")}</th>
                     <th className="px-3 py-2">{t("admin_biz_ops_nav_orders")}</th>
                     <th className="px-3 py-2">{t("admin_finance_gross")}</th>
-                    <th className="px-3 py-2">{t("finance_fee")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_standard_fee")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_amount")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_charged_fee")}</th>
+                    <th className="px-3 py-2">{t("stores_net_commission_2")}</th>
                     <th className="px-3 py-2">Coin</th>
                     <th className="px-3 py-2">{t("admin_finance_ads")}</th>
                   </tr>
@@ -593,6 +618,15 @@ export function AdminFinanceStoreDetailView() {
                       </td>
                       <td className="px-3 py-2">{d.orders}</td>
                       <td className="px-3 py-2 tabular-nums">{formatAdminPhp(d.gross)}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.standardFee })}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.relief })}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.feeCharged })}
+                      </td>
                       <td className="px-3 py-2 tabular-nums">
                         {formatFinanceAmount({ wallet: "CASH", amount: d.feeDue })}
                       </td>

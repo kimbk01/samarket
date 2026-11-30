@@ -643,6 +643,10 @@ export function AdminStoreCommissionLedgerPage() {
         </div>
       ) : null}
 
+      {/* S9 (2026-11-30) — 위 카드는 의도적으로 전체 기간(아래 목록 기간과 무관) — 표기해 기간 합계와 헷갈리지 않게 */}
+      <p className="sam-text-helper text-sam-muted" data-admin-ledger-headline-all-time="1">
+        {translateBy(lang, "admin_fin_cons_all_time", undefined, "en")}
+      </p>
       <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={translateBy(lang, "admin_work_cards", undefined, "en")}>
         <WorkCard
           title={translateBy(lang, "admin_auto_commission", undefined, "en")}

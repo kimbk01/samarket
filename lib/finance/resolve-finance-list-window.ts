@@ -12,7 +12,8 @@ export function resolveFinanceListWindow(input: {
   const date = String(input.date ?? "").trim().toLowerCase();
   if (date === "today") {
     const p = resolveStoreFinancialPeriod({ period: "today" });
-    return { fromIso: p.fromIso, toIso: p.toIso, day: p.fromDay };
+    // S7 (2026-11-30) — DB 함수 끝 포함(`<= p_to`): 배타 끝(내일 0시) 그대로 넘기면 내일 0시 정각 행이 들어온다 → −1ms.
+    return { fromIso: p.fromIso, toIso: new Date(Date.parse(p.toIso) - 1).toISOString(), day: p.fromDay };
   }
   // 기간 입력 검사는 API 앞단(`invalidPeriodResponse` · D-12·D-16)이 한다 — 여기 오는 날짜는 둘 다 있거나 둘 다 없다.
   // 이전: 「시작일만」 = 그날 하루(정산·신청 화면은 그날 이후) · ISO 원문 통과 → 해석이 화면마다 달랐다.

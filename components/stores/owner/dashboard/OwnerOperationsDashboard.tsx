@@ -19,6 +19,7 @@ import { OwnerSalesSummaryCard } from "./OwnerSalesSummaryCard";
 import { OwnerCustomerCareCard } from "./OwnerCustomerCareCard";
 import { OwnerInventoryIssueCard } from "./OwnerInventoryIssueCard";
 import { OwnerFinanceHomeCards } from "./OwnerFinanceHomeCards";
+import { OwnerFeeReliefBand } from "./OwnerFeeReliefBand";
 
 /**
  * Owner Home — real operating command center.
@@ -69,6 +70,8 @@ export function OwnerOperationsDashboard({
           <>
             {/* STORE OS hierarchy: status → urgent orders → problems → today → customer → finance */}
             {/* 배달 오픈 4단계 — 운영 공지 최신 1건(없으면 안 보임) */}
+            {/* 수수료 감면 중·7일 안 시작일 때만 한 줄 띠 → 정산 (시안 F) */}
+            <OwnerFeeReliefBand storeId={row.id} />
             <OwnerAnnouncementLatestCard storeId={row.id} />
             <OwnerHomeStoreStatusCard row={row} />
             <OwnerUrgentOrdersCard

@@ -173,7 +173,7 @@ vi.mock("@/lib/stores/commission/load-store-commission-ledger", async (orig) => 
     ],
     storeNames: {},
   })),
-  loadStoreCommissionLedgerPage: vi.fn(async () => ({ rows: [], totalRows: 3, summary: { netCommissionMinor: 4200 } })),
+  loadStoreCommissionLedgerPage: vi.fn(async () => ({ rows: [], totalRows: 3, summary: { netCommissionMinor: 4200, netReliefMinor: 900 } })),
   loadStoreCommissionBreakdown: vi.fn(async () => []),
   loadStorePlatformPayable: vi.fn(async () => ({ rows: [], totalRows: 0, summary: {} })),
 }));
@@ -598,7 +598,10 @@ describe("결제·정산 5", () => {
       };
       expect(strip(dash[0])).toEqual(strip(screen[0]));
       expect((dash[0][0] as { fromIso: string }).fromIso).toBe(range.fromIso);
-      expect((await json(res)).summary.netCommissionMinor).toBe(map?.get("finance.commission_net")?.value);
+      const ledgerBody = await json(res);
+      expect(ledgerBody.summary.netCommissionMinor).toBe(map?.get("finance.commission_net")?.value);
+      // 감면 작업 I — 같은 원장 summary(같은 기간)의 순감면액이 보조 줄
+      expect(ledgerBody.summary.netReliefMinor).toBe(map?.get("finance.commission_net")?.detail?.value);
       cover("finance.commission_net");
     });
   }

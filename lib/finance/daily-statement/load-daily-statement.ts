@@ -6,7 +6,9 @@
  * store-collected money, not a payable):
  * - orders / gross = completed orders (`store_platform_payable_page`, view `all`): direct + platform-held,
  *   bucketed by Asia/Manila order day (same axis as the payable page).
- * - feeDue = net commission per Asia/Manila day (`store_commission_breakdown`, group `day`).
+ * - feeDue = net commission per Asia/Manila day (`store_commission_breakdown`, group `day`);
+ *   feeCharged·standardFee·relief·netRelief = 같은 breakdown 행 (감면 작업 H · 2026-11-30).
+ * - 원장 기간 끝은 배타(`< toIso`) — 정산 원장과 같은 규칙 (S7).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { classifyCoinLedgerAmount } from "@/lib/stores/owner-finance-recent-window";
@@ -75,6 +77,10 @@ export async function loadDailyStatements(
         orders: 0,
         gross: 0,
         feeDue: 0,
+        feeCharged: 0,
+        standardFee: 0,
+        relief: 0,
+        netRelief: 0,
         feePaid: 0,
         outstandingCreated: 0,
         outstandingCollected: 0,
@@ -119,7 +125,12 @@ export async function loadDailyStatements(
   if (feeRes.status === "fulfilled") {
     for (const b of feeRes.value) {
       if (!b.bucket) continue;
-      ensure(b.bucket).feeDue += b.netCommissionMinor / 100;
+      const row = ensure(b.bucket);
+      row.feeDue += b.netCommissionMinor / 100;
+      row.feeCharged += b.feeChargedMinor / 100;
+      row.standardFee += b.standardFeeMinor / 100;
+      row.relief += b.reliefMinor / 100;
+      row.netRelief += b.netReliefMinor / 100;
     }
   } else {
     console.error("[loadDailyStatements] commission_breakdown", feeRes.reason);
@@ -131,21 +142,21 @@ export async function loadDailyStatements(
       .select("entry_kind, amount, created_at")
       .eq("store_id", storeId)
       .gte("created_at", input.fromIso)
-      .lte("created_at", input.toIso)
+      .lt("created_at", input.toIso)
       .limit(3000),
     sb
       .from(BUSINESS_CASH_LEDGER_TABLE)
       .select("entry_kind, direction, amount_minor, created_at")
       .eq("store_id", storeId)
       .gte("created_at", input.fromIso)
-      .lte("created_at", input.toIso)
+      .lt("created_at", input.toIso)
       .limit(3000),
     sb
       .from("store_sale_fee_obligations")
       .select("fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at, settled_at")
       .eq("store_id", storeId)
       .gte("created_at", input.fromIso)
-      .lte("created_at", input.toIso)
+      .lt("created_at", input.toIso)
       .limit(1000),
   ]);
 

@@ -21,6 +21,7 @@ import {
   type AdminStoreOrdersPaymentStatus,
 } from "@/lib/admin/store-orders/admin-store-orders-contract";
 import { resolveStoreCommissionPeriod } from "@/lib/stores/commission/store-commission-ledger-query";
+import { manilaDateKey } from "@/lib/admin/metrics/manila-period";
 import type { StoreCommissionRowState } from "@/lib/stores/commission/store-commission-contract";
 import { STORE_ORDER_STATUS_LIST, type StoreOrderStatus } from "@/lib/stores/order-status-transitions";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
@@ -178,6 +179,36 @@ export function resolveAdminOrderOpsPeriod(
   }
   // 「전체 기간」 (`all`) = no bounds: every order since the service started, however many years.
   return resolveStoreCommissionPeriod(period, fromDay, toDay, now);
+}
+
+/**
+ * S10 (감면 작업 2026-11-30) — 주문 운영 「수수료」 카드 → 정산 원장을 **같은 기간**(같은 PHT 날짜)으로 연다.
+ * 카드는 주문 시각 기준, 원장은 부과 시각 기준이라 숫자는 다를 수 있다(카드에 「주문 시각 기준」 표기).
+ * 원장이 모르는 기간(최근 7·30일·올해)은 PHT 날짜 범위(custom)로 바꾼다. 「전체」면 기간 없이.
+ */
+export function adminOrderOpsSettlementsHref(
+  q: Pick<AdminOrderOpsQuery, "period" | "fromDay" | "toDay" | "storeId">,
+  now: Date = new Date()
+): string {
+  const p = new URLSearchParams();
+  if (q.storeId) p.set("store_id", q.storeId);
+  if (q.period !== "all") {
+    const range = resolveAdminOrderOpsPeriod(q.period, q.fromDay, q.toDay, now);
+    const fromMs = Date.parse(String(range.fromIso ?? ""));
+    const toMs = Date.parse(String(range.toIso ?? ""));
+    if (Number.isFinite(fromMs) && Number.isFinite(toMs)) {
+      // [from, to) → 포함 PHT 날짜 (끝 − 1ms 의 날짜) — 관리자 정규 PHT 헬퍼
+      const fromDay = manilaDateKey(new Date(fromMs).toISOString());
+      const toDay = manilaDateKey(new Date(toMs - 1).toISOString());
+      if (fromDay && toDay) {
+        p.set("period", "custom");
+        p.set("from", fromDay);
+        p.set("to", toDay);
+      }
+    }
+  }
+  const qs = p.toString();
+  return qs ? `/admin/store-settlements?${qs}` : "/admin/store-settlements";
 }
 
 export const ADMIN_ORDER_OPS_PAYMENT_METHODS = ["cod", "gcash", "bank_transfer", "cash", "other", "none"] as const;

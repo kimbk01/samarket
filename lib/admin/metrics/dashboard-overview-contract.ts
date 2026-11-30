@@ -40,6 +40,11 @@ export type AdminDashboardMetricValue = {
   href: string;
   /** 화면 병합: 이번 응답이 실패해 이전 값을 유지 중 */
   stale?: boolean;
+  /**
+   * 같은 출처·같은 기간의 보조 숫자 한 줄 (단위 = 지표 단위). 예: 순수수료 칸의 순감면액 (감면 작업 I · 2026-11-30).
+   * `labelKey` = 문구 키.
+   */
+  detail?: { labelKey: "fee_relief_net"; value: number };
 };
 
 export type AdminDashboardBandTile = {

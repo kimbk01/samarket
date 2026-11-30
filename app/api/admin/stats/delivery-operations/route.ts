@@ -108,7 +108,7 @@ export async function GET(req: Request) {
     const storeIds = includeTest ? null : realStoreIds;
     if (!includeTest && storeIds === null) throw new Error("real_store_ids_unavailable");
     if (storeIds && storeIds.length === 0) {
-      ssotKpis = { platform_revenue_today: 0, settlement_pending_amount_today: 0 };
+      ssotKpis = { platform_revenue_today: 0, platform_relief_net_today: 0, settlement_pending_amount_today: 0 };
     } else {
       const [bd, pay] = await Promise.all([
         loadStoreCommissionBreakdown(sb, { storeIds, fromIso: today.fromIso, toIso: today.toIso, group: "day" }),
@@ -116,12 +116,14 @@ export async function GET(req: Request) {
       ]);
       ssotKpis = {
         platform_revenue_today: bd.reduce((sum, r) => sum + r.netCommissionMinor, 0) / 100,
+        // 감면 작업 I — 같은 breakdown 행(같은 오늘·같은 매장 범위)의 순감면액
+        platform_relief_net_today: bd.reduce((sum, r) => sum + r.netReliefMinor, 0) / 100,
         settlement_pending_amount_today: pay.summary.payablePhp,
       };
     }
   } catch {
     // SSOT RPC not deployed yet → show unavailable rather than the misleading legacy figure.
-    ssotKpis = { platform_revenue_today: null, settlement_pending_amount_today: null };
+    ssotKpis = { platform_revenue_today: null, platform_relief_net_today: null, settlement_pending_amount_today: null };
   }
   const base = data != null && typeof data === "object" ? (data as Record<string, unknown>) : {};
   const baseKpis = base.kpis != null && typeof base.kpis === "object" ? (base.kpis as Record<string, unknown>) : null;

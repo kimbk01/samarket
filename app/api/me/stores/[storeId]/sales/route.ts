@@ -14,6 +14,7 @@ import {
   type StoreSalesGrain,
 } from "@/lib/stores/sales/store-sales-period";
 import { loadStoreSalesPeriodSummary } from "@/lib/stores/sales/load-store-sales-period.server";
+import { mergeSalesWithCommission } from "@/lib/stores/sales/merge-sales-commission";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
 
@@ -22,7 +23,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * 사장님 매출 — `grain=day` (기간: today|yesterday|this_week|this_month|last_month|custom, 없음·all → this_month, 최대 92일)
- * · `grain=month` (최근 12개월). 줄마다 같은 날/달 순수수료(부과 시각 기준, 정산 화면과 같은 함수)를 붙인다.
+ * · `grain=month` (최근 12개월). 줄마다 같은 날/달 순수수료·순감면액(부과 시각 기준, 정산 화면과 같은 함수)을 붙인다.
+ * S6 (2026-11-30): 매출 줄이 없는 날의 수수료 버킷도 줄로 넣어 줄 합 = 합계.
  */
 export async function GET(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
   const userId = await getRouteUserId();
@@ -62,16 +64,13 @@ export async function GET(req: NextRequest, context: { params: Promise<{ storeId
       loadStoreSalesPeriodSummary(sb, { storeIds: [sid], fromIso, toIso, grain }),
       loadStoreCommissionBreakdown(sb, { storeIds: [sid], fromIso, toIso, group: grain }),
     ]);
-    const feeByBucket = new Map(commission.map((c) => [c.bucket, c.netCommissionMinor]));
+    const merged = mergeSalesWithCommission(sales, commission);
     return NextResponse.json({
       ok: true,
       grain,
       period: { period, fromIso, toIso, timezone: STORE_COMMISSION_TIMEZONE },
-      totals: {
-        ...sales.totals,
-        netCommissionMinor: commission.reduce((s, c) => s + c.netCommissionMinor, 0),
-      },
-      rows: sales.rows.map((r) => ({ ...r, netCommissionMinor: feeByBucket.get(r.bucket) ?? 0 })),
+      totals: merged.totals,
+      rows: merged.rows,
     });
   } catch (e) {
     return internalErrorResponse("load_failed", "[/api/me/stores/[storeId]/sales GET]", e, 500);

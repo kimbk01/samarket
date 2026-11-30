@@ -24,6 +24,7 @@ import {
   loadStorePlatformPayable,
   type StorePlatformPayablePage,
 } from "@/lib/stores/commission/load-store-commission-ledger";
+import { outstandingSumsFromRpc } from "@/lib/finance/admin-finance-period-sums";
 
 const PAYABLE_QUEUE_HREF = "/admin/store-settlements?tab=payable";
 
@@ -81,6 +82,7 @@ export async function loadFinanceControlPlane(
     coinLedgerRes,
     cashLedgerRes,
     todaySummary,
+    outstandingSumsRes,
   ] = await Promise.all([
     sb
       .from("point_charge_requests")
@@ -128,6 +130,8 @@ export async function loadFinanceControlPlane(
       .order("created_at", { ascending: false })
       .limit(40),
     loadFinanceTodaySummary(sb),
+    /** S3 — 미납 합계는 SQL 하나 (`admin_finance_outstanding_sums` · 미납 전체, 행 상한 없음). 위 40행은 목록 전용. */
+    sb.rpc("admin_finance_outstanding_sums", { p_store_id: null }),
   ]);
 
   if (pointRes.error && !isMissing(pointRes.error, /point_charge_requests|schema cache|does not exist/i)) {
@@ -593,9 +597,9 @@ export async function loadFinanceControlPlane(
     });
   }
 
-  const outstandingMinor = oblUnavailable
-    ? null
-    : [...oblByStore.values()].reduce((s, v) => s + v.outstanding, 0);
+  /** S3 — 합계는 SQL(`admin_finance_outstanding_sums`)만. 실패하면 null (40행 목록 합으로 대신하지 않는다). */
+  const outstandingSums = outstandingSumsRes.error ? null : outstandingSumsFromRpc(outstandingSumsRes.data);
+  const outstandingMinor = outstandingSums ? outstandingSums.outstandingMinor : null;
 
   const recent: FinanceSectionRow[] = [
     ...pointPendingRows.map((r) => ({ ...r, type: `POINT/${r.type}` })),

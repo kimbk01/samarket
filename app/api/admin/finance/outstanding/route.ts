@@ -12,6 +12,8 @@ export const dynamic = "force-dynamic";
  * 호출자: `AdminFinanceOutstandingView` 하나.
  * C-1 — `sums`: 같은 조건(매장 지정 = 그 매장 전 상태 · 없으면 미납 전체) 전체의 Fee Due · Cash Paid · Remaining 합계
  *   (DB `admin_finance_outstanding_sums` · 20271104150000). 실패하면 null — 목록은 그대로, 합계 줄만 숨김.
+ * S1 (감면 작업 2026-11-30) — 「부과」 = `original_fee_due_minor`(원래 부과) 하나. `fee_due_minor`(Fee Due)는 환급·미납 취소
+ *   뒤 금액 = 순수수료. 행마다 둘 다 내려 화면이 구분해 보인다 (합계 함수는 Fee Due 만 낸다 — SQL 변경 없음).
  */
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
@@ -24,7 +26,7 @@ export async function GET(req: NextRequest) {
   let q = gate.sb
     .from("store_sale_fee_obligations")
     .select(
-      "id, store_id, order_id, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at",
+      "id, store_id, order_id, original_fee_due_minor, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at",
       { count: "exact" }
     )
     .order("created_at", { ascending: false })
@@ -45,6 +47,9 @@ export async function GET(req: NextRequest) {
     id: string;
     store_id: string;
     order_id: string;
+    /** 부과 수수료 (원래 매긴 금액 · 환급·취소 전). */
+    original_fee_due_minor: number | null;
+    /** Fee Due = 순수수료 (부과 − 환급 − 미납 취소). */
     fee_due_minor: number;
     fee_paid_minor: number;
     fee_outstanding_minor: number;

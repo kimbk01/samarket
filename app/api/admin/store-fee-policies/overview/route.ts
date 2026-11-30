@@ -496,7 +496,47 @@ export async function GET(req: Request) {
       deliveryFeePercent: Number(policy.delivery_fee_percent) || 0,
     });
     const calculatedTotal = calc.totalPlatformFeeAmount + calc.deliveryIncomeAmount;
+    // 감면 주문 (설계 delivery-fee-relief §3-7 K): 정상 정책 재계산 = 스냅샷 정상 수수료(standard_fee_php),
+    // 부과 = 스냅샷 `applied`(실제 요율·금액) 와 비교한다 — 감면 차이를 「불일치」로 보지 않는다. 금액은 스냅샷 값 그대로.
+    const applied =
+      snap.applied && typeof snap.applied === "object" ? (snap.applied as Record<string, unknown>) : null;
+    const reliefPhp = int(snap.relief_php);
+    const hasRelief = applied != null && reliefPhp > 0;
     const st = storeById.get(String(s.store_id ?? ""));
+    const policyPercentOk = policyPercent == null || !Number.isFinite(policyPercent) || policyPercent === chargedPercent;
+    if (hasRelief && applied) {
+      const appliedPercent = Number(applied.fee_percent) || 0;
+      const appliedPercentFee = int(applied.platform_fee_php);
+      const appliedFixed = int(applied.fixed_fee_php);
+      const appliedDeliveryIncome = int(applied.delivery_income_php);
+      const appliedDue = int(applied.fee_due_php);
+      return {
+        settlement_id: String(s.id),
+        settlement_id_short: String(s.id).slice(0, 8),
+        order_id: String(s.order_id ?? ""),
+        order_id_short: String(s.order_id ?? "").slice(0, 8),
+        store_id: String(s.store_id ?? ""),
+        store_name: st ? String(st.store_name ?? "") : String(s.store_id ?? "").slice(0, 8),
+        gross_amount: gross,
+        policy_fee_percent: policyPercent != null && Number.isFinite(policyPercent) ? policyPercent : chargedPercent,
+        policy_fixed_fee: policyFixed,
+        settlement_fee_percent: appliedPercent,
+        settlement_fixed_fee: appliedFixed,
+        settlement_delivery_income: appliedDeliveryIncome,
+        calculated_fee_amount: calculatedTotal,
+        settlement_fee_amount: chargedTotal,
+        relief_amount: reliefPhp,
+        matched:
+          calculatedTotal === int(snap.standard_fee_php) &&
+          chargedTotal === appliedDue &&
+          appliedPercentFee + appliedFixed + appliedDeliveryIncome === chargedTotal &&
+          policyPercentOk,
+        settlement_status: String(s.status ?? ""),
+        created_at: s.created_at,
+        applied_fee_policy_id: snap.policy_id != null ? String(snap.policy_id) : null,
+        source: "store_sale_fee_obligations.fee_snapshot",
+      };
+    }
     return {
       settlement_id: String(s.id),
       settlement_id_short: String(s.id).slice(0, 8),
@@ -512,10 +552,11 @@ export async function GET(req: Request) {
       settlement_delivery_income: chargedDeliveryIncome,
       calculated_fee_amount: calculatedTotal,
       settlement_fee_amount: chargedTotal,
+      relief_amount: 0,
       matched:
         chargedTotal === calculatedTotal &&
         chargedPercentFee + chargedFixed + chargedDeliveryIncome === chargedTotal &&
-        (policyPercent == null || !Number.isFinite(policyPercent) || policyPercent === chargedPercent),
+        policyPercentOk,
       settlement_status: String(s.status ?? ""),
       created_at: s.created_at,
       applied_fee_policy_id: snap.policy_id != null ? String(snap.policy_id) : null,

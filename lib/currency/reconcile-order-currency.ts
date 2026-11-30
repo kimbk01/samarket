@@ -145,7 +145,8 @@ async function nonWaivedObligationOrderIds(sb: SupabaseClient, orderIds: string[
       .from(SALE_FEE_OBLIGATIONS)
       .select("order_id, status")
       .in("order_id", part)
-      .neq("status", "waived")
+      // waived = 환급 결정 완료 · relief/no_fee = 부과 0원(수수료 감면·0% 업종, 2026-11-30) → 환불 대기 수수료 없음
+      .not("status", "in", "(waived,relief,no_fee)")
       .eq("adjustment_status", "none");
     if (error) throw new Error(`obligation_lookup_failed:${error.message}`);
     for (const r of (data ?? []) as Array<{ order_id?: string }>) {

@@ -39,6 +39,8 @@ function makeSb() {
           return b;
         },
         neq: () => b,
+        is: () => b,
+        gt: () => b,
         order: () => b,
         limit: () => b,
         update: (p: Row) => {
@@ -154,6 +156,12 @@ beforeEach(() => {
   tables = {};
   rpcResult = {
     admin_upsert_store_launch_free_policy: { data: { ok: true, result: "created", policy_id: "p1" }, error: null },
+    // 수수료 감면(2026-11-30): 오픈 기념 약속 규칙 없음 → 매장 전용 무료 감면 규칙을 만든다
+    store_fee_relief_launch_promise: { data: null, error: null },
+    admin_fee_relief_create: {
+      data: { ok: true, relief: { id: "r1", relief_kind: "free", scope: "store", starts_at: "x", ends_at: "y", revision: 1 } },
+      error: null,
+    },
   };
   storeRow = { id: "s1", owner_user_id: "owner-1", approval_status: "pending", slug: "s-one", store_name: "S" };
 });
@@ -246,20 +254,54 @@ describe("입점 승인 게이트 runApproveStorePartnerGate", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("무료 종료일이 남았으면 SQL 함수 호출 (어드민 수정값 우선) · 실패하면 500 launch_free_policy_failed", async () => {
+  it("무료 종료일이 남았으면 매장 전용 무료 감면 규칙 생성 (어드민 수정값 우선 · 0% 정책 RPC 안 씀) · 실패하면 500 launch_free_policy_failed", async () => {
     tables.app_legal_documents = [{ id: "doc-1", kind: "store_partner_terms", status: "published" }];
     tables.store_partner_agreements = [agreementRow()];
     tables.store_launch_free_overrides = [{ store_id: "s1", free_until: "2027-01-15", reason: "연장", updated_at: "x" }];
     const ok = await runApproveStorePartnerGate(makeSb() as never, { storeId: "s1", storeKind: "real", actorId: "adm", now: NOW });
     expect(ok.ok && ok.meta.launch_free_source).toBe("override");
-    const rpc = calls.find((c) => c.op === "rpc");
-    expect(rpc?.table).toBe("admin_upsert_store_launch_free_policy");
-    expect(rpc?.payload).toEqual({ p_store_id: "s1", p_free_until: "2027-01-15", p_actor: "adm" });
+    const rpcs = calls.filter((c) => c.op === "rpc").map((c) => c.table);
+    expect(rpcs).toEqual(["store_fee_relief_launch_promise", "admin_fee_relief_create"]);
+    const create = calls.find((c) => c.table === "admin_fee_relief_create");
+    const p = (create?.payload as { p: Row; p_actor: string }).p;
+    expect((create?.payload as { p_actor: string }).p_actor).toBe("adm");
+    expect(p.kind).toBe("free");
+    expect(p.scope).toBe("store");
+    expect(p.store_ids).toEqual(["s1"]);
+    // 2027-01-15 (필리핀) 포함 → 끝 = 2027-01-16 00:00 PHT
+    expect(p.ends_at).toBe("2027-01-15T16:00:00.000Z");
+    expect(p.reason).toBe("launch_free_store:s1");
 
     calls = [];
-    rpcResult.admin_upsert_store_launch_free_policy = { data: null, error: { message: "boom" } };
+    rpcResult.admin_fee_relief_create = { data: { ok: false, error: "forbidden" }, error: null };
     const bad = await runApproveStorePartnerGate(makeSb() as never, { storeId: "s1", storeKind: "real", actorId: "adm", now: NOW });
     expect(bad).toEqual({ ok: false, status: 500, error: "launch_free_policy_failed" });
+  });
+
+  it("오픈 기념 약속 규칙이 그 날짜까지 덮으면 아무것도 만들지 않음 (skipped)", async () => {
+    tables.app_legal_documents = [{ id: "doc-1", kind: "store_partner_terms", status: "published" }];
+    tables.store_partner_agreements = [agreementRow({ free_until: "2027-01-15" })];
+    rpcResult.store_fee_relief_launch_promise = {
+      data: { id: "promise", kind: "free", scope: "all", starts_at: "2026-11-30T00:00:00Z", ends_at: "2027-02-28T16:00:00Z", is_launch_promise: true },
+      error: null,
+    };
+    const r = await runApproveStorePartnerGate(makeSb() as never, { storeId: "s1", storeKind: "real", actorId: "adm", now: NOW });
+    expect(r.ok && r.meta.launch_free_policy).toMatchObject({ ok: true, result: "skipped" });
+    expect(calls.some((c) => c.table === "admin_fee_relief_create")).toBe(false);
+    expect(calls.some((c) => c.table === "admin_upsert_store_launch_free_policy")).toBe(false);
+  });
+
+  it("감면 기능이 운영 DB 에 없으면(적용 전) 예전 0% 정책 RPC 로 대신", async () => {
+    tables.app_legal_documents = [{ id: "doc-1", kind: "store_partner_terms", status: "published" }];
+    tables.store_partner_agreements = [agreementRow({ free_until: "2027-01-15" })];
+    rpcResult.store_fee_relief_launch_promise = {
+      data: null,
+      error: { message: "Could not find the function public.store_fee_relief_launch_promise in the schema cache" },
+    };
+    const r = await runApproveStorePartnerGate(makeSb() as never, { storeId: "s1", storeKind: "real", actorId: "adm", now: NOW });
+    expect(r.ok).toBe(true);
+    const legacy = calls.find((c) => c.table === "admin_upsert_store_launch_free_policy");
+    expect(legacy?.payload).toEqual({ p_store_id: "s1", p_free_until: "2027-01-15", p_actor: "adm" });
   });
 
   it("무료 종료일이 지났으면 정책을 만들지 않고 승인 진행", async () => {
@@ -308,7 +350,7 @@ describe("approve_store 실행 — 무료 정책이 승인 상태 변경보다 �
   it("무료 정책 실패 → 500 launch_free_policy_failed, stores UPDATE 없음", async () => {
     tables.app_legal_documents = [{ id: "doc-1", kind: "store_partner_terms", status: "published" }];
     tables.store_partner_agreements = [agreementRow({ free_until: "2099-12-31" })];
-    rpcResult.admin_upsert_store_launch_free_policy = { data: { ok: false, error: "forbidden" }, error: null };
+    rpcResult.admin_fee_relief_create = { data: { ok: false, error: "forbidden" }, error: null };
     const res = await run({ action: "approve_store", reason: "승인합니다" });
     expect(res.status).toBe(500);
     expect(((await res.json()) as { error?: string }).error).toBe("launch_free_policy_failed");

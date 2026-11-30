@@ -41,6 +41,8 @@ import { homeHubAdminMessages } from "./catalog/home-hub-admin";
 import { adminMemberIdV3Messages } from "./catalog/admin-member-id-v3";
 import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partner-agreements";
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
+import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminFinanceConsistencyMessages } from "./catalog/admin-finance-consistency";
 import { adminMessengerContactsMessages } from "./catalog/admin-messenger-contacts";
 import { adminActionQueueMessages } from "./catalog/admin-action-queue";
 import { adminMoimMessages } from "./catalog/admin-moim";
@@ -100,6 +102,8 @@ const ADMIN_KO = {
   ...adminMemberIdV3Messages.ko,
   ...adminStorePartnerAgreementsMessages.ko,
   ...adminDeliveryLaunchMessages.ko,
+  ...adminFeeReliefMessages.ko,
+  ...adminFinanceConsistencyMessages.ko,
   ...adminMessengerContactsMessages.ko,
   ...adminActionQueueMessages.ko,
   ...adminMoimMessages.ko,
@@ -159,6 +163,8 @@ const ADMIN_EN = {
   ...adminMemberIdV3Messages.en,
   ...adminStorePartnerAgreementsMessages.en,
   ...adminDeliveryLaunchMessages.en,
+  ...adminFeeReliefMessages.en,
+  ...adminFinanceConsistencyMessages.en,
   ...adminMessengerContactsMessages.en,
   ...adminActionQueueMessages.en,
   ...adminMoimMessages.en,

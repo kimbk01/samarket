@@ -4,9 +4,14 @@
  * FIN-07: sales = completed orders (`store_platform_payable_page` summary: direct + platform-held),
  * settlementFee = net commission (`store_commission_breakdown`) — the same SQL as the Admin/Owner
  * settlement screens. Legacy `store_settlements` snapshots are never a numeric source here.
+ * 감면 작업 S2·S4·S7 (2026-11-30): 부과(원래)·정상·감면·순감면도 같은 breakdown 행에서, 미납은 SQL
+ * `store_cash_position` 하나, 원장 기간 끝은 배타(`< toIso`) — 정산 원장과 같은 규칙.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { sumCoinLedgerContributions } from "@/lib/stores/owner-finance-recent-window";
+import {
+  loadOpenSaleFeeTotalsFromCashPosition,
+  sumCoinLedgerContributions,
+} from "@/lib/stores/owner-finance-recent-window";
 import type { StoreStatement } from "@/lib/finance/store-statement/types";
 import {
   BUSINESS_CASH_LEDGER_TABLE,
@@ -43,6 +48,10 @@ export async function loadStoreStatement(
   let salesOrders = 0;
   let salesGross = 0;
   let netCommissionMinor = 0;
+  let feeChargedMinor = 0;
+  let standardFeeMinor = 0;
+  let reliefMinor = 0;
+  let netReliefMinor = 0;
   try {
     const [payable, fee] = await Promise.all([
       loadStorePlatformPayable(sb, {
@@ -62,21 +71,20 @@ export async function loadStoreStatement(
     ]);
     salesOrders = payable.summary.orders;
     salesGross = payable.summary.directCollectedPhp + payable.summary.platformHeldPhp;
+    // group 'store' + 한 매장 = SQL 이 낸 행 1개 (여러 행 합산 아님)
     netCommissionMinor = fee.reduce((n, b) => n + b.netCommissionMinor, 0);
+    feeChargedMinor = fee.reduce((n, b) => n + b.feeChargedMinor, 0);
+    standardFeeMinor = fee.reduce((n, b) => n + b.standardFeeMinor, 0);
+    reliefMinor = fee.reduce((n, b) => n + b.reliefMinor, 0);
+    netReliefMinor = fee.reduce((n, b) => n + b.netReliefMinor, 0);
   } catch (e) {
     console.error("[loadStoreStatement] commission_ssot", e);
     return null;
   }
 
-  const { data: obligations } = await sb
-    .from("store_sale_fee_obligations")
-    .select("fee_outstanding_minor, status")
-    .eq("store_id", storeId)
-    .eq("status", "open");
-  const outstandingMinor = ((obligations ?? []) as Array<{ fee_outstanding_minor?: number }>).reduce(
-    (s, r) => s + Math.trunc(Number(r.fee_outstanding_minor) || 0),
-    0
-  );
+  // S4 — 미납 합계는 SQL 하나 (`store_cash_position`: status='open' 전체). 실패하면 null (0 으로 위장하지 않음).
+  const openTotals = await loadOpenSaleFeeTotalsFromCashPosition(sb, storeId);
+  const outstandingMinor = openTotals.ok ? openTotals.outstandingMinor : null;
 
   // 기간 안에 원장 행이 없을 때 시작·종료 잔액 = 기간 이전 마지막 기록 잔액 (0 으로 두지 않음 — 실기 FAIL 2026-11-03:
   // 30일 기간에 거래가 없던 매장이 Coin 10,931 인데 「Coin 잔액 0」 으로 표시됨).
@@ -109,7 +117,7 @@ export async function loadStoreStatement(
       .select("entry_kind, amount, balance_after, created_at")
       .eq("store_id", storeId)
       .gte("created_at", input.fromIso)
-      .lte("created_at", input.toIso)
+      .lt("created_at", input.toIso)
       .order("created_at", { ascending: true })
       .limit(2000),
     sb
@@ -117,7 +125,7 @@ export async function loadStoreStatement(
       .select("entry_kind, direction, amount_minor, balance_after_minor, created_at")
       .eq("store_id", storeId)
       .gte("created_at", input.fromIso)
-      .lte("created_at", input.toIso)
+      .lt("created_at", input.toIso)
       .order("created_at", { ascending: true })
       .limit(2000),
   ]);
@@ -216,7 +224,11 @@ export async function loadStoreStatement(
       orders: salesOrders,
       gross: salesGross,
       settlementFee: netCommissionMinor / 100,
-      outstanding: outstandingMinor / 100,
+      feeCharged: feeChargedMinor / 100,
+      standardFee: standardFeeMinor / 100,
+      relief: reliefMinor / 100,
+      netRelief: netReliefMinor / 100,
+      outstanding: outstandingMinor == null ? null : outstandingMinor / 100,
     },
     coin: {
       opening: coinOpening,

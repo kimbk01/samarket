@@ -12,6 +12,17 @@ export type StoreHubAuditEntry = {
   createdAt: string;
 };
 
+export type StoreHubReliefRef = {
+  id: string;
+  nameKo: string;
+  nameEn: string;
+  kind: "free" | "rate";
+  reliefFeePercent: number | null;
+  startsAt: string;
+  /** 제외 끝 — 화면은 `formatReliefEndInclusive` (끝 − 1초). */
+  endsAt: string;
+};
+
 export type StoreHubSummary = {
   owner: {
     status: string | null;
@@ -21,11 +32,28 @@ export type StoreHubSummary = {
   ads: { active: number; pending: number } | null;
   cash: { balanceMinor: number | null; pendingCharges: number | null } | null;
   coin: { balance: number | null } | null;
+  /**
+   * 이번 달(부과일 기준, PHT) 수수료 — 정산 원장과 같은 SQL(`store_commission_breakdown`, group store) 한 행.
+   * 부과 = 원래 부과(`fee_charged_minor`), 순수수료 = 부과 − 환급 − 미납 취소. 미납 = SQL `store_cash_position`.
+   */
   commission: {
-    monthFeeDueMinor: number;
+    /** 기간 [fromIso, toIso) — `resolveStoreCommissionPeriod("this_month")` (정산 화면 기본과 같음). */
+    monthFromIso: string;
+    monthToIso: string;
+    monthChargedMinor: number;
+    monthNetMinor: number;
+    monthStandardFeeMinor: number;
+    monthReliefMinor: number;
+    monthNetReliefMinor: number;
     outstandingMinor: number;
     outstandingCount: number;
     reviewRequired: number;
+  } | null;
+  /** 지금 적용 요율·다음 일정 (`store_fee_relief_schedule`). 읽기 실패 = null. */
+  feeSchedule: {
+    normalFeePercent: number | null;
+    current: StoreHubReliefRef | null;
+    upcoming: Array<{ from: string; relief: StoreHubReliefRef | null }>;
   } | null;
   inquiries: { open: number; total: number } | null;
   recentAudit: StoreHubAuditEntry[] | null;

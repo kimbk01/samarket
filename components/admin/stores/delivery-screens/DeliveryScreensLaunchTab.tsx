@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import {
@@ -58,6 +58,8 @@ type LoadResponse = {
   error?: string;
   settings?: DeliveryLaunchSettings;
   migrationApplied?: boolean;
+  /** relief = 「~까지 무료」는 수수료 정책 › 감면(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용 */
+  freeUntilSource?: "relief" | "settings";
   logs?: LogRow[];
   reviewers?: Reviewer[];
   reviewerEvents?: ReviewerEvent[];
@@ -201,6 +203,8 @@ export function DeliveryScreensLaunchTab() {
   const [reviewerBusy, setReviewerBusy] = useState(false);
   const [reviewerNote, setReviewerNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
 
+  const reliefOwnsFreeUntil = loaded?.freeUntilSource === "relief";
+
   const errText = useCallback(
     (code: string | undefined) => {
       const key = ERROR_KEY[code ?? ""];
@@ -286,7 +290,8 @@ export function DeliveryScreensLaunchTab() {
         body: JSON.stringify({
           expectedRevision: revision,
           mode: draft.mode,
-          freeUntil: draft.freeUntil || null,
+          // 감면 규칙이 무료 날짜의 출처면 보내지 않는다 (서버도 무시)
+          ...(reliefOwnsFreeUntil ? {} : { freeUntil: draft.freeUntil || null }),
           fabEnabled: draft.fabEnabled,
           content: draft.content,
         }),
@@ -527,17 +532,33 @@ export function DeliveryScreensLaunchTab() {
 
         <section className={card}>
           <h3 className="text-[14px] font-bold">{t("admin_dl_free_title")}</h3>
-          <label className="grid gap-1 text-[12px] text-sam-muted">
-            {t("admin_dl_free_label")}
-            <input
-              id="delivery-launch-free-until"
-              type="date"
-              value={draft.freeUntil}
-              onChange={(e) => setDraft({ ...draft, freeUntil: e.target.value })}
-              className={`w-fit ${inputCls}`}
-            />
-          </label>
-          <p className="text-[12px] text-sam-muted">{t("admin_dl_free_note")}</p>
+          {reliefOwnsFreeUntil ? (
+            <div className="grid gap-2" data-delivery-launch-free-source="relief">
+              <p id="delivery-launch-free-until" className="text-[13px] font-semibold text-sam-fg">
+                {draft.freeUntil
+                  ? t("admin_fee_relief_launch_free_value", { date: draft.freeUntil })
+                  : t("admin_fee_relief_launch_free_none")}
+              </p>
+              <p className="text-[12px] text-sam-muted">{t("admin_fee_relief_launch_free_managed")}</p>
+              <AdminActionLink href="/admin/store-fee-policies?tab=relief" variant="secondary" size="sm" className="w-fit">
+                {t("admin_fee_relief_launch_open_tab")}
+              </AdminActionLink>
+            </div>
+          ) : (
+            <>
+              <label className="grid gap-1 text-[12px] text-sam-muted">
+                {t("admin_dl_free_label")}
+                <input
+                  id="delivery-launch-free-until"
+                  type="date"
+                  value={draft.freeUntil}
+                  onChange={(e) => setDraft({ ...draft, freeUntil: e.target.value })}
+                  className={`w-fit ${inputCls}`}
+                />
+              </label>
+              <p className="text-[12px] text-sam-muted">{t("admin_dl_free_note")}</p>
+            </>
+          )}
         </section>
 
         {message ? (

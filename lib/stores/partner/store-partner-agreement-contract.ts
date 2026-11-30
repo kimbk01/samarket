@@ -6,7 +6,8 @@
  * - 동의 기록 = store_partner_agreements (추가만). 서명 당시 무료 종료일·업종·무료 후 요율·본문 해시를 서버가 다시 계산해 남긴다.
  * - 무료 후 요율 = SQL `store_partner_fee_percent_for_taxonomy` (수수료 해석 규칙과 같은 함수) — TS 는 계산하지 않는다.
  * - 입점 승인: 게시된 약관이 있으면 동의 기록 필수 → 무료 종료일(어드민 수정값 우선, 없으면 최신 동의)이 오늘 이후면
- *   승인 상태 변경보다 먼저 `admin_upsert_store_launch_free_policy` 로 0% 매장 정책을 만든다.
+ *   승인 상태 변경보다 먼저 무료를 보장한다 — 2026-11-30 부터 감면 규칙(`ensureStoreLaunchFreeRelief`)이 단일 출처
+ *   (오픈 기념 약속 규칙이 이미 덮으면 아무것도 만들지 않음). 감면 미적용 DB 에서만 예전 0% 매장 정책 RPC.
  *
  * 클라이언트·서버 공용 (서버 전용 모듈 import 금지).
  */

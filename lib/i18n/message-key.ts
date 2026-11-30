@@ -89,6 +89,9 @@ import { storeCommerceUiMessages } from "./catalog/store-commerce-ui";
 import { storePartnerAgreementMessages } from "./catalog/store-partner-agreement";
 import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partner-agreements";
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
+import { storeFeeReliefMessages } from "./catalog/store-fee-relief";
+import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminFinanceConsistencyMessages } from "./catalog/admin-finance-consistency";
 import { adminMessengerContactsMessages } from "./catalog/admin-messenger-contacts";
 import { communityMessengerContactsMessages } from "./catalog/community-messenger-contacts";
 import { cmMonitoringSloMessages } from "./catalog/cm-monitoring-slo";
@@ -290,6 +293,9 @@ export type MessageKey =
   | KeyOf<typeof storePartnerAgreementMessages.ko>
   | KeyOf<typeof adminStorePartnerAgreementsMessages.ko>
   | KeyOf<typeof adminDeliveryLaunchMessages.ko>
+  | KeyOf<typeof storeFeeReliefMessages.ko>
+  | KeyOf<typeof adminFeeReliefMessages.ko>
+  | KeyOf<typeof adminFinanceConsistencyMessages.ko>
   | KeyOf<typeof adminMessengerContactsMessages.ko>
   | KeyOf<typeof communityMessengerContactsMessages.ko>
   | KeyOf<typeof cmMonitoringSloMessages.ko>
@@ -441,6 +447,9 @@ type EnMessageKey =
   | KeyOf<typeof storePartnerAgreementMessages.en>
   | KeyOf<typeof adminStorePartnerAgreementsMessages.en>
   | KeyOf<typeof adminDeliveryLaunchMessages.en>
+  | KeyOf<typeof storeFeeReliefMessages.en>
+  | KeyOf<typeof adminFeeReliefMessages.en>
+  | KeyOf<typeof adminFinanceConsistencyMessages.en>
   | KeyOf<typeof adminMessengerContactsMessages.en>
   | KeyOf<typeof communityMessengerContactsMessages.en>
   | KeyOf<typeof cmMonitoringSloMessages.en>

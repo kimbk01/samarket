@@ -14,6 +14,7 @@ import {
   loadStoreBusinessCashBalance,
   loadStoreEconomicPointsBalance,
 } from "@/lib/stores/advertising/canonical-business-cash-writer";
+import { loadOpenSaleFeeTotalsFromCashPosition } from "@/lib/stores/owner-finance-recent-window";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,7 +29,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "missing_store_id" }, { status: 400 });
   }
 
-  const [store, coin, cash, coinLedger, cashLedger, topUps, obligations, cashChain] =
+  const [store, coin, cash, coinLedger, cashLedger, topUps, obligations, cashChain, openTotals] =
     await Promise.all([
       gate.sb.from("stores").select("id, store_name").eq("id", storeId).maybeSingle(),
       loadStoreEconomicPointsBalance(gate.sb, storeId),
@@ -56,6 +57,8 @@ export async function GET(req: NextRequest) {
         .order("created_at", { ascending: true })
         .order("id", { ascending: true })
         .limit(CASH_INTEGRITY_MAX_ROWS + 1),
+      /** S4 — 미납 합계·건수는 SQL `store_cash_position` (미납 전체). 위 20행은 목록 전용. */
+      loadOpenSaleFeeTotalsFromCashPosition(gate.sb, storeId),
     ]);
 
   if (store.error || !store.data) {
@@ -94,10 +97,9 @@ export async function GET(req: NextRequest) {
       ledger: cashLedger,
       topUps: topUps.error ? [] : topUps.data ?? [],
       obligations: {
-        outstandingMinor: obligationRows.reduce(
-          (sum, row) => sum + Math.trunc(Number(row.fee_outstanding_minor) || 0),
-          0
-        ),
+        /** SQL 합계 — 실패하면 null (20행 목록 합으로 대신하지 않는다). */
+        outstandingMinor: openTotals.ok ? openTotals.outstandingMinor : null,
+        openCount: openTotals.ok ? openTotals.openCount : null,
         rows: obligationRows,
       },
     },

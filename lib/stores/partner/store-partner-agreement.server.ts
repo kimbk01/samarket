@@ -10,6 +10,7 @@ import {
 import { legalBodySha256 } from "@/lib/legal/app-legal-document-edit-policy";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
+import { ensureStoreLaunchFreeRelief } from "@/lib/stores/fee-relief/fee-relief.server";
 import {
   activeFreeUntilOrNull,
   LAUNCH_FREE_POLICY_FAILED_ERROR,
@@ -361,6 +362,14 @@ export async function upsertStoreLaunchFreePolicy(
   sb: AnySb,
   input: { storeId: string; freeUntil: string; actorId: string }
 ): Promise<LaunchFreePolicyRpcResult> {
+  // 수수료 감면(2026-11-30): 오픈 기념 무료 = 감면 규칙(단일 출처). 0% 매장 정책은 더 만들지 않는다.
+  // 감면 기능이 운영 DB 에 아직 없을 때만(적용 전 호환) 예전 0% 정책 RPC 를 쓴다.
+  const relief = await ensureStoreLaunchFreeRelief(sb as SupabaseClient, input);
+  if (relief.ok) return relief;
+  if (relief.error !== "migration_missing") {
+    console.error("[store-partner] launch free relief failed", relief.error);
+    return { ok: false, error: relief.error };
+  }
   const { data, error } = await sb.rpc("admin_upsert_store_launch_free_policy", {
     p_store_id: input.storeId,
     p_free_until: input.freeUntil,

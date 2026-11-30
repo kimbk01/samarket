@@ -1,0 +1,129 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import type { FeeReliefRef, FeeReliefSchedule } from "@/lib/stores/fee-relief/fee-relief-contract";
+import {
+  feeReliefBand,
+  feeReliefCardVisible,
+  feeReliefCurrentUntil,
+  feeReliefScheduleLines,
+} from "@/lib/stores/fee-relief/fee-relief-owner-display";
+import { STORE_COMMISSION_FILTER_LABEL, STORE_COMMISSION_FILTER_STATES } from "@/lib/stores/commission/store-commission-contract";
+import { storeFeeReliefMessages } from "@/lib/i18n/catalog/store-fee-relief";
+
+const root = process.cwd();
+const read = (p: string) => readFileSync(join(root, p), "utf8");
+
+function ref(p: Partial<FeeReliefRef> & { id: string; startsAt: string; endsAt: string }): FeeReliefRef {
+  return { nameKo: "감면", nameEn: "Cut", kind: "free", reliefFeePercent: null, scope: "all", isLaunchPromise: false, ...p };
+}
+
+// 시안 E·F: 2026-12-03 14:05 PHT 기준 — 오픈 무료(~2027-03-01 00:00 제외) → 2% (~06-01) → 정상 7%
+const launch = ref({ id: "launch", startsAt: "2026-11-30T16:00:00.000Z", endsAt: "2027-02-28T16:00:00.000Z" });
+const support = ref({ id: "support", kind: "rate", reliefFeePercent: 2, scope: "store", startsAt: "2027-02-28T16:00:00.000Z", endsAt: "2027-05-31T16:00:00.000Z" });
+const schedule: FeeReliefSchedule = {
+  storeId: "s1",
+  asOf: "2026-12-03T06:05:00.000Z",
+  normalFeePercent: 7,
+  normalFixedFee: 0,
+  normalScope: "category",
+  current: launch,
+  upcoming: [
+    { from: "2027-02-28T16:00:00.000Z", relief: support },
+    { from: "2027-05-31T16:00:00.000Z", relief: null },
+  ],
+};
+
+describe("fee relief owner display (시안 E·F)", () => {
+  it("current relief runs to its own end when the next boundary is that end", () => {
+    expect(feeReliefCurrentUntil(schedule)).toBe(launch.endsAt);
+  });
+
+  it("current relief ends early when another schedule starts before its end", () => {
+    const s = { ...schedule, upcoming: [{ from: "2027-01-15T16:00:00.000Z", relief: support }] };
+    expect(feeReliefCurrentUntil(s)).toBe("2027-01-15T16:00:00.000Z");
+  });
+
+  it("schedule lines: relief window then back to normal rate", () => {
+    const lines = feeReliefScheduleLines(schedule);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatchObject({ from: support.startsAt, until: support.endsAt, appliedPercent: 2 });
+    expect(lines[0].relief?.id).toBe("support");
+    expect(lines[1]).toMatchObject({ from: "2027-05-31T16:00:00.000Z", until: null, relief: null, appliedPercent: 7 });
+  });
+
+  it("rate relief never shows above the normal rate", () => {
+    const high = ref({ id: "h", kind: "rate", reliefFeePercent: 9, startsAt: support.startsAt, endsAt: support.endsAt });
+    const lines = feeReliefScheduleLines({ ...schedule, upcoming: [{ from: high.startsAt, relief: high }] });
+    expect(lines[0].appliedPercent).toBe(7);
+  });
+
+  it("card hidden without current or upcoming relief", () => {
+    expect(feeReliefCardVisible(null)).toBe(false);
+    expect(feeReliefCardVisible({ ...schedule, current: null, upcoming: [{ from: "2027-01-01T00:00:00Z", relief: null }] })).toBe(false);
+    expect(feeReliefCardVisible({ ...schedule, current: null })).toBe(true);
+    expect(feeReliefCardVisible(schedule)).toBe(true);
+  });
+
+  it("band: current relief → free until its end", () => {
+    const b = feeReliefBand(schedule, new Date(schedule.asOf));
+    expect(b).toMatchObject({ phase: "current", until: launch.endsAt, appliedPercent: 0 });
+  });
+
+  it("band: upcoming relief shows only within 7 days of its start", () => {
+    const s = { ...schedule, current: null };
+    expect(feeReliefBand(s, new Date("2027-02-20T00:00:00Z"))).toBeNull();
+    const soon = feeReliefBand(s, new Date("2027-02-23T00:00:00Z"));
+    expect(soon).toMatchObject({ phase: "soon", from: support.startsAt, until: support.endsAt, appliedPercent: 2 });
+  });
+
+  it("band: nothing when no relief", () => {
+    expect(feeReliefBand({ ...schedule, current: null, upcoming: [] })).toBeNull();
+  });
+});
+
+describe("fee relief ledger UI wiring (공용 관리자·사장님 부품)", () => {
+  it("relief filter states are in the contract and labelled", () => {
+    for (const s of ["with_relief", "relief", "no_fee"] as const) {
+      expect(STORE_COMMISSION_FILTER_STATES).toContain(s);
+      expect(STORE_COMMISSION_FILTER_LABEL[s].ko).toBeTruthy();
+      expect(STORE_COMMISSION_FILTER_LABEL[s].en).toBeTruthy();
+    }
+  });
+
+  it("shared chips, table, detail and breakdown show relief numbers from the server only", () => {
+    const parts = read("components/stores/commission/StoreCommissionLedgerParts.tsx");
+    for (const s of ['"with_relief"', '"relief"', '"no_fee"']) expect(parts).toContain(s);
+    expect(parts).toContain("CommissionReliefSummary");
+    expect(parts).toContain("summary.netReliefMinor");
+    expect(parts).toContain("fee_relief_charged_count_with_free");
+    expect(parts).toContain("r.netReliefMinor");
+    const table = read("components/stores/commission/StoreCommissionLedgerTable.tsx");
+    expect(table).toContain("CommissionReliefBadge");
+    expect(table).toContain("r.orderCreatedAt");
+    expect(table).toContain("row.standardFeeMinor");
+    expect(table).toContain("fee_relief_rate_applied");
+    expect(table).toContain("fee_relief_name");
+  });
+
+  it("owner settlements card, home band, finance tile and owner API use the same sources", () => {
+    expect(read("components/business/owner/OwnerStoreSettlementsView.tsx")).toContain("OwnerFeeReliefCard");
+    expect(read("components/business/owner/OwnerStoreSettlementsView.tsx")).toContain('setLedgerState("with_relief")');
+    expect(read("components/stores/owner/dashboard/OwnerOperationsDashboard.tsx")).toContain("OwnerFeeReliefBand");
+    expect(read("components/business/owner/OwnerStoreFinanceView.tsx")).toContain("summary.netReliefMinor");
+    const route = read("app/api/me/stores/[storeId]/fee-relief/route.ts");
+    expect(route).toContain("getStoreIfOwner");
+    expect(route).toContain("resolveStoreCommissionPeriod(OWNER_MONEY_DEFAULT_PERIOD");
+    expect(route).toContain("migration_missing");
+    expect(route).toContain("available: false");
+  });
+
+  it("wording says the relief covers orders that start cooking (charge instant), ko+en keys match", () => {
+    const ko = storeFeeReliefMessages.ko as Record<string, string>;
+    const en = storeFeeReliefMessages.en as Record<string, string>;
+    expect(Object.keys(ko).sort()).toEqual(Object.keys(en).sort());
+    expect(ko.fee_relief_card_window).toContain("조리를 시작한 주문");
+    expect(en.fee_relief_card_window).toContain("start cooking");
+    expect(ko.fee_relief_band_free).toContain("조리 시작 주문까지");
+  });
+});

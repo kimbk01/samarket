@@ -593,7 +593,17 @@ export function AdminBusinessCcKpiPanel({
                 <li key={s.id} className="flex flex-wrap justify-between gap-2 sam-text-helper">
                   <AdminTechId id={s.orderId} />
                   <span className="text-sam-muted">{s.adjustmentStatus === "review_required" ? t("admin_biz_ops_settle_needs_check") : s.feeOutstandingMinor > 0 ? t("admin_biz_ops_settle_held") : t("admin_biz_ops_settle_ok")}</span>
-                  <span className="text-sam-fg">{formatFinanceAmount({ wallet: "CASH", amount: s.feeDueMinor, isMinor: true })}</span>
+                  {/* S1 — 부과 = 원래 부과, 환급·미납 취소 뒤 = 순수수료 (다를 때만 함께 표시) */}
+                  <span className="text-sam-fg">
+                    {t("fee_relief_charged_fee")}{" "}
+                    {formatFinanceAmount({ wallet: "CASH", amount: s.feeChargedMinor ?? s.feeDueMinor, isMinor: true })}
+                    {s.feeChargedMinor != null && s.feeChargedMinor !== s.feeDueMinor ? (
+                      <span className="ml-1 text-sam-muted">
+                        · {t("stores_net_commission_2")}{" "}
+                        {formatFinanceAmount({ wallet: "CASH", amount: s.feeDueMinor, isMinor: true })}
+                      </span>
+                    ) : null}
+                  </span>
                 </li>
               ))}
             </ul>
