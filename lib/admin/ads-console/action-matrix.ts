@@ -233,6 +233,22 @@ const REASON_ACTIONS: ReadonlySet<AdsConsoleAction> = new Set([
   "delete",
   "undelete",
 ]);
+/**
+ * Cash 결제 확보 후에만 승인되는 종류 (매장 광고) — 원장 결제 상태 `unpaid` = 결제 확보 전.
+ * 처리 함수가 거부한다: 배달 광고 `funding_required`(20270604140000 MODEL B) · 매장 팝업 신청 `payment_not_funded`
+ * (lib/platform-popup/owner-request-approve.ts). 버튼을 흐리게 두고 같은 이유를 보인다.
+ */
+const FUNDED_APPROVAL_KINDS: ReadonlySet<AdsConsoleKind> = new Set(["delivery_banner", "delivery_sponsored", "popup_owner"]);
+
+/** 결제 확보 전이라 승인할 수 없는 행 (운영 광고는 결제가 없어 해당 없음) */
+export function adsConsoleApprovalFundingMissing(input: Pick<AdsConsoleMatrixInput, "kind" | "advertiserClass" | "payStatus">): boolean {
+  return (
+    FUNDED_APPROVAL_KINDS.has(input.kind) &&
+    input.advertiserClass !== "operator" &&
+    String(input.payStatus ?? "").toLowerCase() === "unpaid"
+  );
+}
+
 const DANGER_ACTIONS: ReadonlySet<AdsConsoleAction> = new Set(["reject", "end", "sanction_end", "delete"]);
 const PRIMARY_ACTIONS: ReadonlySet<AdsConsoleAction> = new Set(["approve", "start", "resume"]);
 
@@ -293,6 +309,8 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
     case "approve":
     case "reject":
       if (!caps.approval) return null;
+      if (action === "approve" && adsConsoleApprovalFundingMissing(input))
+        return btn("approve", false, "ads_console_reason_funding_not_secured");
       return btn(action, true, null);
     case "request_changes":
       if (!caps.approval) return null;

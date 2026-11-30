@@ -181,11 +181,12 @@ small{color:#6b7280}
 <table><tr><th>상품</th><th>도메인</th><th>일수 · 금액 (운영 현재 값)</th><th>결제 시점</th><th>연장 최대</th><th>판매</th><th></th></tr>
 <tr><td>상위노출</td><td>마켓</td><td>3일 250P · 7일 500P · 14일 900P</td><td>즉시 차감</td><td>—</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
 <tr><td>상위노출</td><td>정보공유</td><td>3일 250P · 7일 500P · 14일 900P</td><td>즉시 차감</td><td>—</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
-<tr><td>피드 배너</td><td>마켓</td><td>3일 750P · 7일 1,500P · 14일 2,700P</td><td>승인 때 차감</td><td>30일</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
-<tr><td>피드 배너 · 주제</td><td>정보공유</td><td>3일 750P · 7일 1,500P · 14일 2,700P</td><td>승인 때 차감</td><td>30일</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
-<tr><td>피드 배너 · 전체</td><td>정보공유</td><td><span class="bad">Owner 가 정함</span> (지금 제가 넣은 1,500/3,000/5,400P)</td><td>승인 때 차감</td><td>30일</td><td>판매 중지로 바꿈</td><td><span class="btn">수정</span></td></tr>
+<tr><td>피드 배너</td><td>마켓</td><td>3일 750P · 7일 1,500P · 14일 2,700P</td><td>승인 때 차감</td><td>90일</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
+<tr><td>피드 배너 · 주제</td><td>정보공유</td><td>3일 750P · 7일 1,500P · 14일 2,700P</td><td>승인 때 차감</td><td>90일</td><td>판매 중</td><td><span class="btn">수정</span></td></tr>
+<tr><td>피드 배너 · 전체</td><td>정보공유</td><td><span class="bad">Owner 가 정함</span> (지금 제가 넣은 1,500/3,000/5,400P)</td><td>승인 때 차감</td><td>90일</td><td>판매 중지로 바꿈</td><td><span class="btn">수정</span></td></tr>
 </table>
-<small>Cash 상품 탭: DIPICK 배너·매장 홍보 7·15·30일, Partner 월정액, 매장 팝업 7일 — 같은 표 형식.</small></div></div>
+<small>Cash 상품 탭: DIPICK 배너·매장 홍보 7·15·30일, Partner 월정액, 매장 팝업 7일 — 같은 표 형식.</small>
+<small>피드 배너 「연장 최대」: 처음 시안의 30일은 근거 없는 값이었습니다 — 코드 상한 90일(<code>lib/admin/ads-console/extend-limits.ts</code> <code>FEED_AD_FREE_EXTEND_MAX_DAYS</code>)로 고침 (작업자 오기 정정 2026-12-01).</small></div></div>
 
 <h2>9. 구현·배포 계획 (AGENTS.md 「개발 프로세스」 그대로)</h2>
 <table>

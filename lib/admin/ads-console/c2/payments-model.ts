@@ -7,7 +7,8 @@
  * - `point_ledger` (20260409103000): id, user_id, entry_type, amount, balance_after, related_type, related_id, description, created_at
  *   광고 entry_type: ad_hold · ad_hold_release · ad_purchase · ad_refund · ad_charge · promotion_extend (lib/types/point.ts)
  *   옛 상위노출 결제 = spend/refund + related_type promotion_order (20270522120400)
- *   related_id 규칙: hold:<id> · capture:<id> · release:<보류 원장 id> · compensate:<보류 원장 id> · hold_insert_fail_release:<신청 id>
+ *   related_id 규칙: hold:<id> · capture:<id> · release:<보류 표 id> · compensate:<보류 표 id> · hold_insert_fail_release:<신청 id>
+ *   (보류 표 id = feed_ad_point_holds.id(20271127110000 · 20271105100000) · promotion_point_holds.id(20270522120400) — 포인트 원장 id 아님)
  *   · renew:<캠페인 id>:<키> · renew-refund:<캠페인 id>:<키> · feed-ad-end-refund:<캠페인 id> (20271105100000) · 주문 id
  * - `business_cash_ledger` (20261201300000 · 20261202125000): id, store_id, entry_kind, direction, amount_minor,
  *   related_type, related_id, idempotency_key, meta, created_at
@@ -115,7 +116,8 @@ export type PointAdRef =
   | { by: "promotion_order"; orderId: string }
   | { by: "feed_request"; requestId: string }
   | { by: "feed_campaign"; campaignId: string }
-  | { by: "hold_ledger"; holdLedgerId: string; relatedType: string }
+  /** release:/compensate:<보류 표 id> — 보류 표(feed_ad_point_holds · promotion_point_holds)에서 신청·주문 id 를 읽어 푼다 */
+  | { by: "hold"; holdId: string; relatedType: string }
   | null;
 
 export function pointAdRef(r: { related_type: string; related_id: string }): PointAdRef {
@@ -125,7 +127,7 @@ export function pointAdRef(r: { related_type: string; related_id: string }): Poi
   const after = (p: string) => rid.slice(p.length).split(":")[0] ?? "";
   if (rid.startsWith("release:") || rid.startsWith("compensate:")) {
     const id = rid.startsWith("release:") ? after("release:") : after("compensate:");
-    return id ? { by: "hold_ledger", holdLedgerId: id, relatedType: rt } : null;
+    return id ? { by: "hold", holdId: id, relatedType: rt } : null;
   }
   if (rt === "promotion_order") {
     for (const p of ["hold:", "capture:"]) if (rid.startsWith(p)) return after(p) ? { by: "promotion_order", orderId: after(p) } : null;
@@ -216,4 +218,19 @@ export function mergeAdPaymentRows(a: readonly AdPaymentRow[], b: readonly AdPay
 export function adPaymentSubjectHref(row: Pick<AdPaymentRow, "subjectType" | "subjectId">): string {
   const id = encodeURIComponent(row.subjectId);
   return row.subjectType === "member" ? `/admin/points/ledger?q=${id}` : `/admin/finance/transactions?wallet=CASH&storeId=${id}`;
+}
+
+/** 보류 표 → 광고 연결 (보류 표 행 하나 · 피드 배너 = request_id · 상위노출 = promotion_order_id) */
+export function pointAdRefOfHold(
+  ref: { holdId: string; relatedType: string },
+  feedHoldRequest: ReadonlyMap<string, string>,
+  promotionHoldOrder: ReadonlyMap<string, string>
+): PointAdRef {
+  const feedReq = feedHoldRequest.get(ref.holdId);
+  const order = promotionHoldOrder.get(ref.holdId);
+  if (ref.relatedType === "feed_ad_request") return feedReq ? { by: "feed_request", requestId: feedReq } : null;
+  if (ref.relatedType === "promotion_order") return order ? { by: "promotion_order", orderId: order } : null;
+  if (feedReq) return { by: "feed_request", requestId: feedReq };
+  if (order) return { by: "promotion_order", orderId: order };
+  return null;
 }

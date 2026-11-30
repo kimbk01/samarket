@@ -75,9 +75,17 @@ export async function loadActiveAdsConsoleRows(
   return { ...loaded, rows: applyPopupReviewPending(loaded.rows, reviewIds) };
 }
 
-/** 승인 대기 행 + 판 */
+/**
+ * 승인 대기 행 + 판 — 진행 중 전체(상한 1,000건)를 읽고 거르는 대신 승인 종류의 승인 대기 후보 행만 읽는다
+ * (`loadAdsConsoleRows` approvalQueue · 원장 승인 대기 탭 + 운영 팝업·당겨서 새로고침 초안) → 진행 중 광고가 많아도 잘리지 않는다.
+ * 그래도 상한을 넘으면 `truncated` 를 그대로 넘겨 화면이 공통 안내를 보인다.
+ */
 export async function loadApprovalQueue(sb: SupabaseClient, language: "ko" | "en") {
-  const loaded = await loadActiveAdsConsoleRows(sb, { sinceIso: new Date().toISOString(), language });
+  const [loadedRaw, reviewIds] = await Promise.all([
+    loadAdsConsoleRows(sb, {}, { language, approvalQueue: true }),
+    loadPopupReviewIds(sb),
+  ]);
+  const loaded = { ...loadedRaw, rows: applyPopupReviewPending(loadedRaw.rows, reviewIds) };
   const pending = loaded.rows.filter((r) => isAdsConsoleAwaitingApproval(r));
   const versions = await loadDeliveryVersions(sb, pending);
   return { rows: pending, versions, truncated: loaded.truncated };

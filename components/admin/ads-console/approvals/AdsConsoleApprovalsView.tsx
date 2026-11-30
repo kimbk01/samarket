@@ -4,10 +4,10 @@
  * 광고·배너 › 승인 대기 (설계 plan.html v3 §4 · §5-1 「승인 대기」 줄 · 시안 8-3).
  * 승인이 필요한 광고 전부를 한 목록에: 피드 배너 회원 신청 · DIPICK 배너·매장 홍보 · 매장 팝업 · 검토 요청된 팝업/당겨서 새로고침.
  * 버튼·흐린 이유 = 판정 표(광고 상세와 같은 `action-matrix.ts`) · 돈 = `money-preview.ts`(상세와 같은 함수).
- * 거름 = 주소 `?group=`·`?domain=` (광고 현황·도메인 메뉴 링크가 그대로 연다).
+ * 거름 = 주소 `?group=`·`?domain=`·`?class=`(회원 광고/매장 광고/운영 광고 — 광고 현황 「승인 대기」 칸이 고른 구분을 넘긴다).
  * 읽기 = `GET /api/admin/ads-console/approvals` (광고 현황 「승인 대기」 숫자와 같은 판정) · 조치 = `POST /api/admin/ads-console/action`.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -26,6 +26,8 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import {
   approvalActionBody,
   approvalReasonRequired,
+  filterApprovalRows,
+  parseApprovalFilterParams,
   type ApprovalAction,
   type ApprovalRow,
 } from "@/lib/admin/ads-console/c2/approval-rows";
@@ -45,10 +47,9 @@ import {
 } from "@/lib/admin/ads-console/display";
 import { parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
 import {
+  ADS_CONSOLE_ADVERTISER_CLASSES,
   ADS_CONSOLE_DOMAINS,
   ADS_CONSOLE_KIND_GROUPS,
-  isAdsConsoleKind,
-  isAdsConsoleKindGroup,
   type AdsConsoleKindGroup,
 } from "@/lib/admin/ads-console/types";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -75,13 +76,11 @@ export function AdsConsoleApprovalsView() {
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   const { sp, setParams } = useAdsConsoleUrlParams();
-  const groupParam = sp.get("group");
-  const group = isAdsConsoleKindGroup(groupParam) ? groupParam : null;
+  /** `?kind=` = 옛 주소(`/admin/advertising/applications?kind=`)가 넘겨 준 종류 */
+  const { group, kind, advertiserClass } = parseApprovalFilterParams((key) => sp.get(key));
   const domain = parseAdsConsoleDomainParam(sp.get("domain"));
-  /** 옛 주소(`/admin/advertising/applications?kind=`)가 넘겨 준 종류 */
-  const kindParam = sp.get("kind");
-  const kind = isAdsConsoleKind(kindParam) ? kindParam : null;
   const [items, setItems] = useState<ApprovalRow[] | null>(null);
+  const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -89,22 +88,43 @@ export function AdsConsoleApprovalsView() {
   /** 쓰기 권한 = 광고 상세와 같은 키 (배달 광고·매장 팝업은 business 키를 처리기가 판정) */
   const adsGuard = useAdminWriteGuard("/admin/advertising/ads");
 
+  /** 다시 읽기가 겹치면 앞 요청을 끊고, 늦게 온 옛 응답이 새 결과를 덮지 않게 한다 (전체 광고 목록과 같은 방식) */
+  const inflightRef = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    inflightRef.current?.abort();
+    const ctrl = new AbortController();
+    inflightRef.current = ctrl;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/admin/ads-console/approvals?lang=${lang}`, { credentials: "include", cache: "no-store" });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; rows?: ApprovalRow[] };
+      const res = await fetch(`/api/admin/ads-console/approvals?lang=${lang}`, {
+        credentials: "include",
+        cache: "no-store",
+        signal: ctrl.signal,
+      });
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        rows?: ApprovalRow[];
+        truncated?: boolean;
+      };
+      if (ctrl.signal.aborted) return;
       if (!res.ok || j.ok === false) {
         setError({ code: j.error ?? null, httpStatus: res.status });
         setItems(null);
+        setTruncated(false);
         return;
       }
       setItems(j.rows ?? []);
+      setTruncated(j.truncated === true);
     } catch {
+      if (ctrl.signal.aborted) return;
       setError({ code: "network_error" });
     } finally {
-      setLoading(false);
+      if (inflightRef.current === ctrl) {
+        inflightRef.current = null;
+        setLoading(false);
+      }
     }
   }, [lang]);
 
@@ -112,11 +132,11 @@ export function AdsConsoleApprovalsView() {
     void load();
   }, [load]);
 
+  useEffect(() => () => inflightRef.current?.abort(), []);
+
   const rows = useMemo(
-    () => (items ?? []).filter(
-        (r) => (!group || r.group === group) && (!domain || r.domain === domain) && (!kind || r.kind === kind)
-      ),
-    [items, group, domain, kind]
+    () => filterApprovalRows(items ?? [], { group, domain, kind, advertiserClass }),
+    [items, group, domain, kind, advertiserClass]
   );
 
   /** 확인 엔진 하나(`confirmAdminAction`) — 다른 어드민 화면과 같은 확인 단계·사유 규칙 · 누르기 전 돈 움직임 */
@@ -187,7 +207,19 @@ export function AdsConsoleApprovalsView() {
           optionKey={adsConsoleDomainKey}
           onChange={(v) => setParams({ domain: v })}
         />
+        <AdsConsoleFilterRow
+          labelKey="ads_console_filter_advertiser"
+          value={advertiserClass}
+          options={ADS_CONSOLE_ADVERTISER_CLASSES}
+          optionKey={adsConsoleClassKey}
+          onChange={(v) => setParams({ class: v })}
+        />
       </AdsConsoleFilterPanel>
+      {truncated ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-approvals-truncated="1">
+          {t("ads_console_truncated")}
+        </p>
+      ) : null}
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {loading && !items ? (
         <AdminLoadingState ko={ko} />

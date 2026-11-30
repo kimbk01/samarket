@@ -34,6 +34,7 @@ import {
   formatAdsConsoleMoney,
   formatAdsConsolePeriod,
   adsConsoleHistoryActionKey,
+  adsConsoleActionFailureOf,
 } from "@/lib/admin/ads-console/display";
 import { approvalMoneyLine, approvalMoneyPreview } from "@/lib/admin/ads-console/money-preview";
 import { FEED_AD_FREE_EXTEND_MAX_DAYS } from "@/lib/admin/ads-console/extend-limits";
@@ -149,7 +150,7 @@ export function AdsConsoleDetailPage({
   const [pending, setPending] = useState(false);
   const [previewRefund, setPreviewRefund] = useState<number | null | undefined>(undefined);
   const [extendLimit, setExtendLimit] = useState<AdsConsoleExtendLimit>(undefined);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string; message?: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -267,7 +268,14 @@ export function AdsConsoleDetailPage({
           reportId: action === "sanction_end" && reportId ? reportId : undefined,
         });
         if (!r.ok) {
-          setResult({ ok: false, code: String(r.body.error ?? r.body.reasonKey ?? `http_${r.status}`) });
+          // 409 action_not_allowed = 판정 표가 막은 조치 → 이유 문구를 보이고 최신 상태로 다시 읽는다
+          const fail = adsConsoleActionFailureOf(r.status, r.body);
+          setResult(
+            fail.reasonKey
+              ? { ok: false, code: fail.code, message: t(fail.reasonKey) }
+              : { ok: false, code: fail.code }
+          );
+          if (fail.reload) await load();
         } else {
           setResult({ ok: true, message: t(k("ads_console_result_done")) });
           setChoiceAction(null);

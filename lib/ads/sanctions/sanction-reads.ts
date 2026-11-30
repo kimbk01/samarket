@@ -1,10 +1,12 @@
 /**
  * 제재 화면 읽기 — 신고된 피드 배너(reports target_type feed_ad → feed_ad_campaigns) · 제재 종료 기록(ad_sanction_events).
  * 서버 전용 · service_role. 신고 대상 id = feed_ad_campaigns.id (마이그레이션 20271106100000).
- * 광고 상세 링크 kind·id 는 통합 원장과 같다: 회원 신청 배너 = feed_member + 신청 id · 이벤트 연결 = feed_event · 그 밖 = feed_admin.
+ * 광고 상세 링크 kind·id·광고주 구분은 통합 원장과 같은 함수(`adsConsoleFeedCampaignIdentity` · kinds.ts)로 정한다:
+ * 신청 기록 있는 회원 배너 = feed_member + 신청 id · 이벤트 연결 = feed_event · 신청 기록 없는 회원 캠페인 = feed_member + 캠페인 id · 그 밖 = feed_admin.
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { adsConsoleFeedCampaignIdentity } from "@/lib/admin/ads-console/kinds";
 import {
   isAdSanctionReasonCode,
   type AdSanctionEventRow,
@@ -60,7 +62,7 @@ export async function listReportedFeedAds(
   if (!ids.length) return { ok: true, rows: [] };
 
   const [campRes, distRes] = await Promise.all([
-    sb.from("feed_ad_campaigns").select("id, name, request_id").in("id", ids),
+    sb.from("feed_ad_campaigns").select("id, name, request_id, source").in("id", ids),
     sb
       .from("platform_promotion_distributions")
       .select("channel_ref_id")
@@ -68,15 +70,21 @@ export async function listReportedFeedAds(
       .in("channel_ref_id", ids),
   ]);
   const camps = new Map(
-    ((campRes.data ?? []) as { id: string; name?: string | null; request_id?: string | null }[]).map((c) => [c.id, c])
+    ((campRes.data ?? []) as { id: string; name?: string | null; request_id?: string | null; source?: string | null }[]).map((c) => [
+      c.id,
+      c,
+    ])
   );
   const eventIds = new Set(((distRes.data ?? []) as { channel_ref_id: string }[]).map((d) => d.channel_ref_id));
 
   const requestIds = [...camps.values()].map((c) => c.request_id).filter((v): v is string => Boolean(v));
   const owners = new Map<string, string>();
+  /** 실제 있는 신청 id (원장도 신청 행이 있을 때만 회원 신청 행으로 본다) */
+  const existingRequests = new Set<string>();
   if (requestIds.length) {
     const { data: reqs } = await sb.from("feed_ad_requests").select("id, user_id").in("id", requestIds);
     const userByReq = new Map(((reqs ?? []) as { id: string; user_id: string }[]).map((r) => [r.id, r.user_id]));
+    for (const id of userByReq.keys()) existingRequests.add(id);
     const userIds = [...new Set(userByReq.values())];
     if (userIds.length) {
       const { data: profs } = await sb.from("profiles").select("id, nickname").in("id", userIds);
@@ -91,15 +99,20 @@ export async function listReportedFeedAds(
   const rows: ReportedFeedAdRow[] = ids.map((cid) => {
     const g = groups.get(cid)!;
     const c = camps.get(cid);
-    const requestId = c?.request_id ?? null;
-    const adKind: ReportedFeedAdRow["adKind"] = requestId ? "feed_member" : eventIds.has(cid) ? "feed_event" : "feed_admin";
+    const requestId = c?.request_id && existingRequests.has(c.request_id) ? c.request_id : null;
+    const identity = adsConsoleFeedCampaignIdentity({
+      campaignId: cid,
+      existingRequestId: requestId,
+      eventLinked: eventIds.has(cid),
+      source: c?.source ?? null,
+    });
     return {
       campaignId: cid,
-      adKind,
-      adId: requestId ?? cid,
+      adKind: identity.kind,
+      adId: identity.adId,
       name: c?.name ?? null,
       advertiserName: requestId ? owners.get(requestId) ?? null : null,
-      advertiserClass: requestId ? "member" : "operator",
+      advertiserClass: identity.advertiserClass,
       reportCount: g.reportCount,
       openCount: g.openCount,
       lastReportedAt: g.lastReportedAt,

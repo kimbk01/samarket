@@ -66,6 +66,33 @@ export function adsConsoleAdvertiserClassOf(advertiserType: string | null | unde
   return "operator";
 }
 
+/**
+ * 피드 배너 캠페인 → 원장 종류·상세 id·광고주 형 (원장 SQL `admin_ads_ledger_rows`/`admin_ads_ledger_row` 의 feed_request·feed_campaign 칸과 같은 순서).
+ * 1) 신청 기록이 있는 캠페인 = 회원 신청 행(feed_member · 신청 id · member)
+ * 2) 이벤트 배포에 연결 = feed_event (event → 운영 광고)
+ * 3) source MEMBER_REQUESTED(신청 기록 없음) = feed_member · 캠페인 id · unknown(→ 회원 광고)
+ * 4) 그 밖 = feed_admin (운영 광고)
+ * 제재 화면·광고 상세가 같은 종류·구분을 보이게 한다.
+ */
+export function adsConsoleFeedCampaignIdentity(input: {
+  campaignId: string;
+  /** 캠페인 request_id 이면서 feed_ad_requests 에 실제 있는 신청 id (없으면 null) */
+  existingRequestId: string | null;
+  eventLinked: boolean;
+  source: string | null | undefined;
+}): { kind: "feed_member" | "feed_event" | "feed_admin"; adId: string; advertiserClass: AdsConsoleAdvertiserClass } {
+  if (input.existingRequestId) {
+    return { kind: "feed_member", adId: input.existingRequestId, advertiserClass: adsConsoleAdvertiserClassOf("member") };
+  }
+  if (input.eventLinked) {
+    return { kind: "feed_event", adId: input.campaignId, advertiserClass: adsConsoleAdvertiserClassOf("event") };
+  }
+  if (String(input.source ?? "").trim().toUpperCase() === "MEMBER_REQUESTED") {
+    return { kind: "feed_member", adId: input.campaignId, advertiserClass: adsConsoleAdvertiserClassOf("unknown") };
+  }
+  return { kind: "feed_admin", adId: input.campaignId, advertiserClass: adsConsoleAdvertiserClassOf("operator") };
+}
+
 /** 원장 결제 통화(POINT·BUSINESS_CASH·NONE) → 결제 단위 */
 export function adsConsoleCurrencyOf(payCurrency: string | null | undefined): AdsConsoleCurrency {
   const c = String(payCurrency ?? "").trim().toUpperCase();

@@ -95,8 +95,13 @@ describe("돈 표시 · 승인 돈 미리보기 (목록·상세 같은 함수)",
     const m = approvalMoneyPreview({ currency: "cash", payAmount: 50000, payStatus: "paid" });
     expect(m).toMatchObject({ approve: "already_paid", reject: "cash_refund_full" });
   });
-  it("Cash 미결제 = 승인 때 차감 · 운영 광고 = 없음 · 금액 모르면 「확인 못 함」", () => {
-    expect(approvalMoneyPreview({ currency: "cash", payAmount: 1, payStatus: "unpaid" }).approve).toBe("cash_capture");
+  it("Cash 미결제 = 결제 확보 전 · 승인할 수 없음(승인 때 차감 경로 없음) · 운영 광고 = 없음 · 금액 모르면 「확인 못 함」", () => {
+    const unpaid = approvalMoneyPreview({ currency: "cash", payAmount: 50000, payStatus: "unpaid" });
+    expect(unpaid).toMatchObject({ approve: "funding_required", reject: "none" });
+    const tk = (k: string, v?: Record<string, string | number>) => translate("ko", k as never, v);
+    expect(approvalMoneyLine(unpaid, "approve", tk, "ko")).toBe("결제 확보 전 — 승인할 수 없습니다 (돈 움직임 없음)");
+    expect(approvalMoneyLine(unpaid, "approve", tk, "ko")).not.toContain("차감");
+    expect(approvalMoneyLine(unpaid, "reject", tk, "ko")).toBe("돈 움직임 없음");
     expect(approvalMoneyPreview({ currency: "free", payAmount: null, payStatus: "none" })).toMatchObject({
       approve: "none",
       reject: "none",
@@ -226,7 +231,7 @@ describe("결제·환불 내역 — 분류", () => {
     expect(pointAdRef({ related_type: "promotion_order", related_id: "o2" })).toEqual({ by: "promotion_order", orderId: "o2" });
     expect(pointAdRef({ related_type: "feed_ad_request", related_id: "capture:r1" })).toEqual({ by: "feed_request", requestId: "r1" });
     expect(pointAdRef({ related_type: "feed_ad_request", related_id: "renew:c1:key" })).toEqual({ by: "feed_campaign", campaignId: "c1" });
-    expect(pointAdRef({ related_type: "feed_ad_request", related_id: "release:h1" })).toMatchObject({ by: "hold_ledger", holdLedgerId: "h1" });
+    expect(pointAdRef({ related_type: "feed_ad_request", related_id: "release:h1" })).toMatchObject({ by: "hold", holdId: "h1" });
     expect(pointAdRef({ related_type: "trade_post_ad", related_id: "x" })).toBeNull();
     const app = "11111111-2222-3333-4444-555555555555";
     expect(cashAdRef({ entry_kind: "AD_SPEND", related_type: "banner", related_id: app })).toEqual({ productKind: "banner", applicationId: app });

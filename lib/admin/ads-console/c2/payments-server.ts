@@ -18,6 +18,7 @@ import {
   mergeAdPaymentRows,
   phtDayStartIso,
   pointAdRef,
+  pointAdRefOfHold,
   pointTypeOrFilter,
   type AdPaymentCurrencyFilter,
   type AdPaymentRow,
@@ -108,14 +109,27 @@ const uniq = (xs: Array<string | null | undefined>) => [...new Set(xs.filter((x)
 /** 페이지 행만 광고 연결·이름을 푼다 (원장 한 번씩 더 읽기 · 읽기 전용) */
 async function hydrate(sb: SupabaseClient, points: PointRow[], cashes: CashRow[]): Promise<AdPaymentRow[]> {
   const pRefs = points.map((r) => pointAdRef(r));
-  // release:/compensate:<보류 원장 id> → 보류 원장의 related_id 로
-  const holdIds = uniq(pRefs.map((x) => (x?.by === "hold_ledger" ? x.holdLedgerId : null)));
-  const holdById = new Map<string, { related_type: string; related_id: string }>();
-  if (holdIds.length) {
-    const { data } = await sb.from("point_ledger").select("id, related_type, related_id").in("id", holdIds);
-    for (const h of (data ?? []) as Array<{ id: string; related_type: string; related_id: string }>) holdById.set(h.id, h);
+  // release:/compensate:<보류 표 id> → 보류 표(feed_ad_point_holds.request_id · promotion_point_holds.promotion_order_id)로
+  // (광고 상세 `loadAdsConsolePointMoney` 와 같은 표 · 같은 열)
+  const feedHoldIds = uniq(pRefs.map((x) => (x?.by === "hold" && x.relatedType !== "promotion_order" ? x.holdId : null)));
+  const promoHoldIds = uniq(pRefs.map((x) => (x?.by === "hold" && x.relatedType !== "feed_ad_request" ? x.holdId : null)));
+  const [feedHolds, promoHolds] = await Promise.all([
+    feedHoldIds.length
+      ? sb.from("feed_ad_point_holds").select("id, request_id").in("id", feedHoldIds)
+      : Promise.resolve({ data: [] }),
+    promoHoldIds.length
+      ? sb.from("promotion_point_holds").select("id, promotion_order_id").in("id", promoHoldIds)
+      : Promise.resolve({ data: [] }),
+  ]);
+  const feedHoldRequest = new Map<string, string>();
+  for (const h of (feedHolds.data ?? []) as Array<{ id: string; request_id: string | null }>) {
+    if (h.request_id) feedHoldRequest.set(String(h.id), String(h.request_id));
   }
-  const resolved = pRefs.map((x) => (x?.by === "hold_ledger" ? (holdById.has(x.holdLedgerId) ? pointAdRef(holdById.get(x.holdLedgerId)!) : null) : x));
+  const promotionHoldOrder = new Map<string, string>();
+  for (const h of (promoHolds.data ?? []) as Array<{ id: string; promotion_order_id: string | null }>) {
+    if (h.promotion_order_id) promotionHoldOrder.set(String(h.id), String(h.promotion_order_id));
+  }
+  const resolved = pRefs.map((x) => (x?.by === "hold" ? pointAdRefOfHold(x, feedHoldRequest, promotionHoldOrder) : x));
 
   const orderIds = uniq(resolved.map((x) => (x?.by === "promotion_order" ? x.orderId : null)));
   const campaignIds = uniq(resolved.map((x) => (x?.by === "feed_campaign" ? x.campaignId : null)));

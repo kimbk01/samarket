@@ -5,7 +5,16 @@
  * 버튼·흐린 이유 = 판정 표(`action-matrix.ts`) 그대로 · 돈 = `money-preview.ts` 그대로 (상세와 같은 함수).
  */
 import type { AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
-import type { AdsConsoleButton, AdsConsoleKind } from "@/lib/admin/ads-console/types";
+import {
+  isAdsConsoleKind,
+  isAdsConsoleKindGroup,
+  type AdsConsoleAdvertiserClass,
+  type AdsConsoleButton,
+  type AdsConsoleDomain,
+  type AdsConsoleKind,
+  type AdsConsoleKindGroup,
+} from "@/lib/admin/ads-console/types";
+import { isAdsConsoleAdvertiserClass } from "@/lib/admin/ads-console/list-model";
 import { isAdsConsoleAwaitingApproval, resolveAdsConsoleButtons } from "@/lib/admin/ads-console/action-matrix";
 import { adsConsoleCopyHref, adsConsoleDetailHref, adsConsoleEditHref } from "@/lib/admin/ads-console/kinds";
 import { approvalMoneyPreview, type ApprovalMoneyPreview } from "@/lib/admin/ads-console/money-preview";
@@ -90,4 +99,42 @@ export function approvalActionBody(
 /** 반려·수정 요청은 사유 필수 (설계 5-1) */
 export function approvalReasonRequired(action: ApprovalAction): boolean {
   return action !== "approve";
+}
+
+/** 승인 대기 화면 주소 — 광고 현황에서 고른 광고주 구분을 `?class=` 로 넘긴다 */
+export const ADS_CONSOLE_APPROVALS_PATH = "/admin/advertising/approvals";
+export function adsConsoleApprovalsHref(advertiserClass: AdsConsoleAdvertiserClass | null | undefined): string {
+  return advertiserClass ? `${ADS_CONSOLE_APPROVALS_PATH}?class=${advertiserClass}` : ADS_CONSOLE_APPROVALS_PATH;
+}
+
+export type ApprovalFilter = {
+  group: AdsConsoleKindGroup | null;
+  domain: AdsConsoleDomain | null;
+  kind: AdsConsoleKind | null;
+  advertiserClass: AdsConsoleAdvertiserClass | null;
+};
+
+/** 주소 → 승인 대기 거름 (`?group=` · `?kind=`(옛 주소) · `?class=` 회원 광고/매장 광고/운영 광고). 도메인은 화면이 따로 읽는다. */
+export function parseApprovalFilterParams(get: (key: string) => string | null): Omit<ApprovalFilter, "domain"> {
+  const group = get("group");
+  const kind = get("kind");
+  const cls = get("class");
+  return {
+    group: isAdsConsoleKindGroup(group) ? group : null,
+    kind: isAdsConsoleKind(kind) ? kind : null,
+    advertiserClass: isAdsConsoleAdvertiserClass(cls) ? cls : null,
+  };
+}
+
+export function filterApprovalRows<T extends Pick<ApprovalRow, "group" | "domain" | "kind" | "advertiserClass">>(
+  rows: readonly T[],
+  f: ApprovalFilter
+): T[] {
+  return rows.filter(
+    (r) =>
+      (!f.group || r.group === f.group) &&
+      (!f.domain || r.domain === f.domain) &&
+      (!f.kind || r.kind === f.kind) &&
+      (!f.advertiserClass || r.advertiserClass === f.advertiserClass)
+  );
 }

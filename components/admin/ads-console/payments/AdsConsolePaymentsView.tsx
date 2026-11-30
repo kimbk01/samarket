@@ -7,7 +7,7 @@
  * 거름 = 주소 쿼리 `?currency=`·`?type=`·`?from=`·`?to=`·`?page=`·`?size=` (광고 현황 수입 카드가 같은 거름으로 연다).
  * 읽기 = `GET /api/admin/ads-console/payments` (서버 페이지·서버 건수 · 읽기 전용).
  */
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -63,7 +63,12 @@ export function AdsConsolePaymentsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
 
+  /** 거름·쪽을 빠르게 바꾸면 앞 요청을 끊고, 늦게 온 옛 응답이 새 결과를 덮지 않게 한다 (전체 광고 목록과 같은 방식) */
+  const inflightRef = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    inflightRef.current?.abort();
+    const ctrl = new AbortController();
+    inflightRef.current = ctrl;
     setLoading(true);
     setError(null);
     const qs = new URLSearchParams({ currency: currency ?? "all", limit: String(size), offset: String((page - 1) * size) });
@@ -71,23 +76,34 @@ export function AdsConsolePaymentsView() {
     if (from) qs.set("from", from);
     if (to) qs.set("to", to);
     try {
-      const res = await fetch(`/api/admin/ads-console/payments?${qs.toString()}`, { credentials: "include", cache: "no-store" });
+      const res = await fetch(`/api/admin/ads-console/payments?${qs.toString()}`, {
+        credentials: "include",
+        cache: "no-store",
+        signal: ctrl.signal,
+      });
       const j = (await res.json().catch(() => ({}))) as Partial<PageData> & { ok?: boolean; error?: string };
+      if (ctrl.signal.aborted) return;
       if (!res.ok || !j.ok) {
         setError({ code: j.error ?? null, httpStatus: res.status });
         return;
       }
       setData({ rows: j.rows ?? [], total: j.total ?? 0, pointTotal: j.pointTotal ?? 0, cashTotal: j.cashTotal ?? 0 });
     } catch {
+      if (ctrl.signal.aborted) return;
       setError({ code: "network_error" });
     } finally {
-      setLoading(false);
+      if (inflightRef.current === ctrl) {
+        inflightRef.current = null;
+        setLoading(false);
+      }
     }
   }, [currency, type, from, to, page, size]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => () => inflightRef.current?.abort(), []);
 
   // 주소가 바뀌면(뒤로 가기·링크) 날짜 칸도 따라간다
   useEffect(() => {

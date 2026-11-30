@@ -158,7 +158,8 @@ export type ReportedFeedAdRow = {
   adId: string;
   name: string | null;
   advertiserName: string | null;
-  advertiserClass: "member" | "operator";
+  /** 광고 상세와 같은 구분 (`adsConsoleAdvertiserClassOf`) */
+  advertiserClass: "member" | "store" | "operator";
   reportCount: number;
   openCount: number;
   lastReportedAt: string;

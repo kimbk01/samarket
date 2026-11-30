@@ -29,6 +29,7 @@ import {
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
+import { adsConsoleApprovalsHref } from "@/lib/admin/ads-console/c2/approval-rows";
 
 const k = (s: string) => s as MessageKey;
 
@@ -160,7 +161,7 @@ export function AdsConsoleOverviewPage() {
             <StatCard
               label={t(k("ads_console_card_pending"))}
               value={formatAdminNumber(s.pending)}
-              href="/admin/advertising/approvals"
+              href={adsConsoleApprovalsHref(cls)}
             />
             <StatCard
               label={t(k("ads_console_card_live"))}
