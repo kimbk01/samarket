@@ -109,7 +109,9 @@ describe("call-session heartbeat purpose → DB patch isolation", () => {
     expect(patch).not.toHaveProperty("caller_last_heartbeat_at");
   });
 
-  it("F8-1: 성공 응답은 { ok: true } 만 — 통화 정보 재조립(조회) 없음", async () => {
+  // 영상 전환 1단계(docs/audit/call-voice-to-video-legacy-design-2026-11-30.md §4-4): 이미 읽은 행에서 계산한
+  // callKind·videoUpgradeAvailable 두 값만 덧붙는다. F8-1 의 뜻(통화 정보 재조립·추가 조회 없음)은 그대로.
+  it("F8-1: 성공 응답은 ok + 같은 조회로 계산한 영상 전환 값만 — 통화 정보 재조립(조회) 없음", async () => {
     const { heartbeatCommunityMessengerCallSession } = await import(
       "@/lib/community-messenger/call-session-heartbeat"
     );
@@ -119,7 +121,8 @@ describe("call-session heartbeat purpose → DB patch isolation", () => {
       sessionId: "sess-1",
       heartbeatPurpose: "active",
     });
-    expect(result).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true, callKind: undefined, videoUpgradeAvailable: false });
+    expect(Object.keys(result).sort()).toEqual(["callKind", "ok", "videoUpgradeAvailable"]);
     expect(mockGetSessionById).not.toHaveBeenCalled();
     expect(updatePayloads).toHaveLength(1);
   });
