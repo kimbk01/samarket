@@ -53,6 +53,11 @@ public final class NativeVoiceCallAgoraEngine {
   private static boolean remoteSubscribedThisCall;
   private static SurfaceView localView;
   private static SurfaceView remoteView;
+  /**
+   * 설계 §17 F1 — 작은 칸에 들어간 쪽이 위 겹(media overlay)이어야 보인다. 기본 = 내 영상이 작은 칸.
+   * SurfaceView 겹 순서는 창에 붙기 전에만 바뀌므로, 바꿀 때 두 화면을 떼고 화면 쪽이 새 칸에 다시 붙인다.
+   */
+  private static boolean localOnTop = true;
 
   private static final Object LOCK = new Object();
   private static final String LANE = "voice";
@@ -668,7 +673,7 @@ public final class NativeVoiceCallAgoraEngine {
       localCameraOn = true;
       if (localView == null) {
         localView = new SurfaceView(context);
-        localView.setZOrderMediaOverlay(true);
+        localView.setZOrderMediaOverlay(localOnTop);
         rtc.setupLocalVideo(new VideoCanvas(localView, VideoCanvas.RENDER_MODE_HIDDEN, 0));
       }
       moveView(localView, container);
@@ -798,10 +803,30 @@ public final class NativeVoiceCallAgoraEngine {
       }
       if (remoteView == null) {
         remoteView = new SurfaceView(context);
+        remoteView.setZOrderMediaOverlay(!localOnTop);
         rtc.setupRemoteVideo(new VideoCanvas(remoteView, VideoCanvas.RENDER_MODE_HIDDEN, remoteUid));
       }
       moveView(remoteView, container);
       return video == 0 && opt == 0;
+    }
+  }
+
+  /**
+   * 설계 §17 F1 자리 바꾸기 — 작은 칸에 들어갈 쪽을 위 겹으로. 바뀌면 두 화면을 떼어 두고, 화면(applyVideoUi)이 곧바로
+   * 새 칸에 다시 붙인다(송출·받기·엔진 상태는 그대로). 메인 스레드에서 부른다.
+   */
+  public static void setLocalOnTop(boolean onTop) {
+    synchronized (LOCK) {
+      if (localOnTop == onTop) return;
+      localOnTop = onTop;
+      if (localView != null) {
+        detachView(localView);
+        localView.setZOrderMediaOverlay(onTop);
+      }
+      if (remoteView != null) {
+        detachView(remoteView);
+        remoteView.setZOrderMediaOverlay(!onTop);
+      }
     }
   }
 
@@ -826,6 +851,7 @@ public final class NativeVoiceCallAgoraEngine {
     final SurfaceView r = remoteView;
     localView = null;
     remoteView = null;
+    localOnTop = true;
     videoUsedThisCall = false;
     localCameraOn = false;
     remoteSubscribedThisCall = false;

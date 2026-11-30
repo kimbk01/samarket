@@ -18,9 +18,11 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import androidx.core.app.ActivityCompat;
@@ -105,6 +107,30 @@ public class NativeVoiceCallActivity extends Activity
   private boolean videoPreviewOpen;
   /** PiP 에 들어갈 때 내 카메라를 쓰던 통화(켜짐·잠시 멈춤) — PiP 카메라 버튼 표시 조건(Telegram CallPipActions). */
   private boolean pipCameraEligible;
+  // 설계 §17 (Owner 「승인, 구현」 2026-11-30) — 영상이 켜진 화면을 Telegram·DIBAY 영상 통화와 같게.
+  /** F3 — 영상이 하나라도 보이면 DIBAY 영상 통화와 같은 오른쪽 아래 세로 버튼(카메라 전환·카메라·마이크·종료). */
+  private LinearLayout videoActions;
+  private ImageButton videoFlipButton;
+  private ImageButton videoCameraButton;
+  private ImageButton videoMicButton;
+  private ImageButton videoEndButton;
+  /** F7 — 작은 창 왼쪽 위 내 마이크 상태. */
+  private ImageView pipMicView;
+  /** F1 — 작은 칸 탭으로 큰·작은 칸 자리 바꿈(양쪽 영상일 때만). */
+  private boolean videoSwapped;
+  /** F3·F2 — 지금 영상 버튼 모양인지, 버튼·이름을 숨겼는지. */
+  private boolean videoLayoutActive;
+  private boolean videoChromeHidden;
+  /** F2 — DIBAY 영상 통화와 같은 5초 자동 숨김(Owner 2026-11-12 설계값, NativeVideoCallActivity). */
+  private static final long VIDEO_CHROME_HIDE_MS = 5_000L;
+  private final Runnable hideVideoChrome = () -> setVideoChromeHidden(true, "timeout");
+  /** F4 — 화면 밖으로 나가 잠시 내려 둔 미리보기(돌아오면 다시 보인다, 공유는 「영상 공유」로만). */
+  private boolean videoPreviewSuspended;
+  /** F4 공유 결과를 기다리는 사이 미리보기가 내려갔다 — 결과가 와도 송출하지 않는다. */
+  private boolean videoPreviewSuspendedDuringShare;
+  private FrameLayout.LayoutParams videoSmallNormalParams;
+  /** applyState 가 정한 음성 버튼 줄 표시 여부 — 영상 버튼 모양이 끝나면 이 값으로 되돌린다. */
+  private boolean mediaActionsWanted;
   /** onResume~onPause 사이(PiP 해제 콜백 순서가 기기마다 달라 직접 기록). */
   private boolean hostResumed;
   /** 미리보기를 연 통화(화면이 다른 통화로 다시 쓰여도 그 통화의 카메라를 끈다). */
@@ -413,6 +439,7 @@ public class NativeVoiceCallActivity extends Activity
     }
     mainHandler.removeCallbacks(autoPipMissedCheck);
     mainHandler.removeCallbacks(hideTapToVideoHint);
+    mainHandler.removeCallbacks(hideVideoChrome);
     if (videoPreviewOpen) closeVideoPreview("destroy");
     NativeVoiceCallActivity currentScreen = activeRef.get();
     if (currentScreen == null || currentScreen == this) {
@@ -496,7 +523,8 @@ public class NativeVoiceCallActivity extends Activity
     // 4단계(Telegram 시스템 PiP): PiP 에서는 영상을 계속 보이고 카메라도 켜 둔다. 화면 꺼짐·PiP 닫기는 onStop 에서 멈춤.
     // PiP 창을 닫을 때(onStop 직전) 카메라가 잠깐 켜지지 않게: 펼쳐서 화면이 이미 보이는 중(onResume 뒤)일 때만 재개.
     if (isInPictureInPictureMode) {
-      if (videoPreviewOpen) closeVideoPreview("pip");
+      // F4 — 미리보기는 닫지 않고 내려 둔다(Telegram Android 는 앱 밖으로 가도 미리보기를 그대로 둔다).
+      if (videoPreviewOpen) suspendVideoPreview("pip");
       NativeVoiceCallVideoUpgrade.State pipState = NativeVoiceCallVideoUpgrade.peek(callId);
       pipCameraEligible = pipState != null && pipState.localPublishing;
     } else {
@@ -850,6 +878,21 @@ public class NativeVoiceCallActivity extends Activity
     videoPreview = findViewById(R.id.native_voice_call_video_preview);
     videoPreviewSurface = findViewById(R.id.native_voice_call_video_preview_surface);
     videoPreviewShare = findViewById(R.id.native_voice_call_video_preview_share);
+    videoActions = findViewById(R.id.native_voice_call_video_actions);
+    videoFlipButton = findViewById(R.id.native_voice_call_video_flip);
+    videoCameraButton = findViewById(R.id.native_voice_call_video_camera);
+    videoMicButton = findViewById(R.id.native_voice_call_video_mic);
+    videoEndButton = findViewById(R.id.native_voice_call_video_end);
+    pipMicView = findViewById(R.id.native_voice_call_pip_mic);
+    // 영상 통화 화면과 같은 간격 — 아래 시스템 막대 + 12dp(NativeVideoCallActivity CONNECTED_CONTROLS_DESIGN_MARGIN_DP).
+    IncomingCallUiInsets.applyBottomSafeArea(videoActions, 12);
+    View root = findViewById(R.id.native_voice_call_root);
+    if (root != null) {
+      root.addOnLayoutChangeListener(
+          (v, l, t, r, b, ol, ot, or, ob) -> {
+            if (inPipMode && (r - l != or - ol || b - t != ob - ot)) layoutSmallVideo();
+          });
+    }
     IncomingCallUiInsets.applyBottomSafeArea(findViewById(R.id.native_voice_call_video_preview_actions), 32);
     IncomingCallUiInsets.applyTopSafeArea(topBar, 4);
     attachDockView();
@@ -870,7 +913,32 @@ public class NativeVoiceCallActivity extends Activity
     // 음성→영상 전환(레거시 방식) — 설계 §3. 양쪽 앱이 전환 가능할 때만 누를 수 있다(그 외 회색).
     if (videoButton != null) videoButton.setOnClickListener(v -> onVideoTapped("button"));
     if (tapToVideoHint != null) tapToVideoHint.setOnClickListener(v -> onVideoTapped("hint"));
-    if (videoSmall != null) videoSmall.setOnClickListener(v -> NativeVoiceCallAgoraEngine.switchCamera(callId));
+    // F1 — 작은 칸 탭 = 자리 바꾸기(Telegram). 카메라 전환은 오른쪽 아래 버튼으로만.
+    if (videoSmall != null) videoSmall.setOnClickListener(v -> onSmallVideoTapped());
+    // F2 — 큰 칸 탭 = 버튼·이름 숨김/보임.
+    if (videoFull != null) videoFull.setOnClickListener(v -> onBigVideoTapped());
+    if (videoFlipButton != null) {
+      videoFlipButton.setOnClickListener(
+          v -> {
+            NativeVoiceCallAgoraEngine.switchCamera(callId);
+            restartVideoChromeTimer();
+          });
+    }
+    if (videoCameraButton != null) {
+      videoCameraButton.setOnClickListener(
+          v -> {
+            onVideoTapped("video_actions");
+            restartVideoChromeTimer();
+          });
+    }
+    if (videoMicButton != null) {
+      videoMicButton.setOnClickListener(
+          v -> {
+            onMicTapped("video_actions");
+            restartVideoChromeTimer();
+          });
+    }
+    if (videoEndButton != null) videoEndButton.setOnClickListener(v -> onEndTapped());
     View previewFlip = findViewById(R.id.native_voice_call_video_preview_flip);
     if (previewFlip != null) previewFlip.setOnClickListener(v -> NativeVoiceCallAgoraEngine.switchCamera(callId));
     View previewCancel = findViewById(R.id.native_voice_call_video_preview_cancel);
@@ -930,6 +998,7 @@ public class NativeVoiceCallActivity extends Activity
   private void closeVideoPreview(String reason) {
     if (!videoPreviewOpen) return;
     videoPreviewOpen = false;
+    videoPreviewSuspended = false;
     String sid = videoPreviewCallId != null ? videoPreviewCallId : callId;
     videoPreviewCallId = null;
     if (videoPreview != null) videoPreview.setVisibility(View.GONE);
@@ -955,7 +1024,16 @@ public class NativeVoiceCallActivity extends Activity
                   videoUpgradeInFlight = false;
                   if (isFinishing() || sid == null || !sid.equals(callId)) return;
                   // 응답을 기다리는 사이 취소·화면 밖·연결 끊김이면 송출하지 않는다(카메라는 이미 꺼짐).
-                  if (!videoPreviewOpen || !sid.equals(videoPreviewCallId) || !isConnectedForVideo()) {
+                  boolean suspendedMeanwhile = videoPreviewSuspendedDuringShare || videoPreviewSuspended;
+                  videoPreviewSuspendedDuringShare = false;
+                  if (suspendedMeanwhile && videoPreviewOpen && videoPreviewShare != null) {
+                    // F4 — 기다리는 사이 화면 밖으로 나갔다: 송출하지 않고 미리보기를 남긴다(돌아와 다시 「영상 공유」).
+                    videoPreviewShare.setEnabled(true);
+                  }
+                  if (suspendedMeanwhile
+                      || !videoPreviewOpen
+                      || !sid.equals(videoPreviewCallId)
+                      || !isConnectedForVideo()) {
                     NativeVoiceCallLog.info(
                         "video_upgrade_share_result_ignored", sid, "ok=" + ok + " previewOpen=" + videoPreviewOpen);
                     return;
@@ -1015,7 +1093,7 @@ public class NativeVoiceCallActivity extends Activity
 
   /** 화면이 안 보일 때(onStop: 홈·뒤로·화면 꺼짐·PiP 닫기) 내 카메라를 잠시 멈춘다. 미리보기 중이면 닫는다. PiP 는 멈추지 않는다(4단계). */
   private void pauseVideoForBackground(String reason) {
-    if (videoPreviewOpen) closeVideoPreview("background_" + reason);
+    if (videoPreviewOpen) suspendVideoPreview("background_" + reason);
     NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
     if (state != null && state.localPublishing && !state.localPausedForBackground) {
       NativeVoiceCallAgoraEngine.pauseLocalCamera(callId);
@@ -1026,6 +1104,7 @@ public class NativeVoiceCallActivity extends Activity
   }
 
   private void resumeVideoAfterBackground(String reason) {
+    resumeVideoPreviewIfSuspended(reason);
     NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
     if (state == null || !state.localPausedForBackground) {
       applyVideoUi();
@@ -1037,6 +1116,148 @@ public class NativeVoiceCallActivity extends Activity
     state.localPausedForBackground = false;
     NativeVoiceCallLog.info("video_upgrade_resumed_foreground", callId, "reason=" + reason);
     applyVideoUi();
+  }
+
+  /**
+   * F4 — 화면 밖(PiP·홈·화면 꺼짐)에서는 미리보기를 내려 두고 미리보기 카메라만 멈춘다. 상대에게는 원래 안 나가던
+   * 화면이라 아무것도 바뀌지 않는다. Telegram 이 이때 카메라를 계속 켜 두는지는 코드로 확인 못 함 → 멈추는 쪽(설계 §17 F4).
+   */
+  private void suspendVideoPreview(String reason) {
+    if (!videoPreviewOpen || videoPreviewSuspended) return;
+    videoPreviewSuspended = true;
+    if (videoUpgradeInFlight) videoPreviewSuspendedDuringShare = true;
+    if (videoPreview != null) videoPreview.setVisibility(View.GONE);
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
+    if (state == null || !state.localPublishing) NativeVoiceCallAgoraEngine.pauseLocalCamera(callId);
+    NativeVoiceCallLog.info("video_upgrade_preview_suspended", callId, "reason=" + reason);
+  }
+
+  /** F4 — 화면으로 돌아오면 내려 둔 미리보기를 다시 보이고 미리보기 카메라를 켠다(공유는 하지 않는다). */
+  private void resumeVideoPreviewIfSuspended(String reason) {
+    if (!videoPreviewOpen || !videoPreviewSuspended) return;
+    if (isInPictureInPictureMode() || !isConnectedForVideo()) return;
+    videoPreviewSuspended = false;
+    if (videoPreview != null) videoPreview.setVisibility(View.VISIBLE);
+    NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
+    if (!NativeVoiceCallAgoraEngine.startLocalPreview(getApplicationContext(), callId, videoPreviewSurface)) {
+      closeVideoPreview("preview_resume_failed");
+      return;
+    }
+    NativeVoiceCallLog.info("video_upgrade_preview_resumed", callId, "reason=" + reason);
+  }
+
+  /** F1 — 양쪽 영상이 다 보일 때만 큰·작은 칸 자리를 바꾼다(Telegram VoIPFragment 863-874 · PrivateCallScreen 1108-1114). */
+  private void onSmallVideoTapped() {
+    if (inPipMode) return;
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
+    boolean both =
+        state != null && state.remoteVideoOn() && state.localPublishing && !state.localPausedForBackground;
+    if (!both) return;
+    videoSwapped = !videoSwapped;
+    NativeVoiceCallLog.info("video_upgrade_swap", callId, "swapped=" + videoSwapped);
+    restartVideoChromeTimer();
+    applyVideoUi();
+  }
+
+  /** F2 — 큰 칸 탭 = 버튼·이름 숨김/보임(Telegram VoIPFragment 780-796 · PrivateCallScreen 473-509). */
+  private void onBigVideoTapped() {
+    if (!videoLayoutActive || inPipMode || videoPreviewOpen) return;
+    setVideoChromeHidden(!videoChromeHidden, "tap");
+  }
+
+  private void setVideoChromeHidden(boolean hidden, String reason) {
+    mainHandler.removeCallbacks(hideVideoChrome);
+    if (hidden && (!videoLayoutActive || videoPreviewOpen || inPipMode)) hidden = false;
+    videoChromeHidden = hidden;
+    if (!hidden && videoLayoutActive) mainHandler.postDelayed(hideVideoChrome, VIDEO_CHROME_HIDE_MS);
+    NativeVoiceCallLog.info("video_upgrade_chrome", callId, "hidden=" + hidden + " reason=" + reason);
+    applyVideoChromeVisibility();
+  }
+
+  /** 버튼을 누르면 자동 숨김을 다시 5초로(영상 통화 화면과 같음). */
+  private void restartVideoChromeTimer() {
+    if (!videoLayoutActive || videoChromeHidden) return;
+    mainHandler.removeCallbacks(hideVideoChrome);
+    mainHandler.postDelayed(hideVideoChrome, VIDEO_CHROME_HIDE_MS);
+  }
+
+  /** F3·F2 — 음성 버튼 줄 / 영상 버튼(오른쪽 아래 세로) / 숨김 상태를 화면에 반영. */
+  private void applyVideoChromeVisibility() {
+    if (!dockMode && mediaActions != null) {
+      mediaActions.setVisibility(
+          !videoLayoutActive && !inPipMode && mediaActionsWanted ? View.VISIBLE : View.GONE);
+    }
+    if (videoActions != null) {
+      videoActions.setVisibility(videoLayoutActive && !videoChromeHidden ? View.VISIBLE : View.GONE);
+    }
+    if (!inPipMode && topBar != null) {
+      topBar.setVisibility(videoLayoutActive && videoChromeHidden ? View.INVISIBLE : View.VISIBLE);
+    }
+  }
+
+  /** F3 — 오른쪽 아래 세로 버튼 모양: NativeVideoCallActivity.updateConnectedControlChrome 과 같은 아이콘·바탕·흐림. */
+  private void updateVideoActionsChrome() {
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
+    boolean cameraOn = state != null && state.localPublishing && !state.localPausedForBackground;
+    if (videoCameraButton != null) {
+      videoCameraButton.setImageResource(cameraOn ? R.drawable.ic_call_video : R.drawable.ic_call_video_off);
+      videoCameraButton.setContentDescription(
+          getString(cameraOn ? R.string.dibay_video_camera_on : R.string.dibay_video_camera_off));
+      videoCameraButton.setColorFilter(Color.WHITE);
+      videoCameraButton.setEnabled(videoChromeEnabled);
+      videoCameraButton.setAlpha(videoChromeEnabled ? 1f : 0.4f);
+    }
+    if (videoMicButton != null) {
+      videoMicButton.setImageResource(micMutedChrome ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic_on);
+      videoMicButton.setContentDescription(
+          getString(micMutedChrome ? R.string.dibay_call_control_unmute : R.string.dibay_call_control_mute));
+      videoMicButton.setColorFilter(Color.WHITE);
+      videoMicButton.setEnabled(micChromeEnabled);
+    }
+    if (videoFlipButton != null) {
+      videoFlipButton.setColorFilter(Color.WHITE);
+      videoFlipButton.setEnabled(cameraOn);
+      videoFlipButton.setAlpha(cameraOn ? 1f : 0.4f);
+    }
+    if (videoEndButton != null) videoEndButton.setColorFilter(Color.WHITE);
+    if (pipMicView != null && pipMicView.getVisibility() == View.VISIBLE) {
+      pipMicView.setImageResource(micMutedChrome ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic_on);
+    }
+  }
+
+  /** F7 — 작은 창에서는 내 화면을 오른쪽 위에 작게(창 넓이의 약 10%, Telegram CallPipSelfView AREA_FRACTION 0.1). */
+  private void layoutSmallVideo() {
+    if (videoSmall == null) return;
+    ViewGroup.LayoutParams raw = videoSmall.getLayoutParams();
+    if (!(raw instanceof FrameLayout.LayoutParams)) return;
+    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) raw;
+    if (videoSmallNormalParams == null) videoSmallNormalParams = new FrameLayout.LayoutParams(lp);
+    int width;
+    int height;
+    int top;
+    int end;
+    if (inPipMode) {
+      View root = findViewById(R.id.native_voice_call_root);
+      int rootWidth = root != null ? root.getWidth() : 0;
+      if (rootWidth <= 0) return;
+      // 3:4 내 화면이 창 넓이의 10% → 폭 ≈ 창 폭 × 0.365(9:16 창 기준), Telegram 상한 0.42 이내.
+      width = Math.round(rootWidth * 0.365f);
+      height = Math.round(width * 4f / 3f);
+      top = dp(6);
+      end = dp(6);
+    } else {
+      width = videoSmallNormalParams.width;
+      height = videoSmallNormalParams.height;
+      top = videoSmallNormalParams.topMargin;
+      end = videoSmallNormalParams.getMarginEnd();
+    }
+    if (lp.width == width && lp.height == height && lp.topMargin == top && lp.getMarginEnd() == end) return;
+    lp.width = width;
+    lp.height = height;
+    lp.topMargin = top;
+    lp.setMarginEnd(end);
+    lp.gravity = Gravity.TOP | Gravity.END;
+    videoSmall.setLayoutParams(lp);
   }
 
   /** 영상 화면 모양 — 하나라도 켜지면 영상(큰 화면 = 상대, 상대가 안 켰으면 나), 둘 다 끄면 음성 화면 모양. */
@@ -1052,23 +1273,59 @@ public class NativeVoiceCallActivity extends Activity
     boolean localOn = state != null && state.localPublishing && !state.localPausedForBackground;
     videoActiveChrome = state != null && state.localPublishing;
 
+    boolean bothVideo = remoteOn && localOn;
+    if (!bothVideo) videoSwapped = false;
+    // F1 — 바꾼 배치는 전체 화면에서만. 작은 창은 Telegram 처럼 큰 칸 = 상대 영상.
+    boolean swap = videoSwapped && bothVideo && !inPipMode;
+    NativeVoiceCallAgoraEngine.setLocalOnTop(!swap);
     if (visibleSurface && remoteOn) {
-      NativeVoiceCallAgoraEngine.showRemoteVideo(getApplicationContext(), callId, videoFull);
-      if (localOn) NativeVoiceCallAgoraEngine.attachLocalView(videoSmall);
+      NativeVoiceCallAgoraEngine.showRemoteVideo(getApplicationContext(), callId, swap ? videoSmall : videoFull);
+      if (localOn) NativeVoiceCallAgoraEngine.attachLocalView(swap ? videoFull : videoSmall);
     } else {
       NativeVoiceCallAgoraEngine.hideRemoteVideo();
-      if (visibleSurface && localOn) NativeVoiceCallAgoraEngine.attachLocalView(videoFull);
+      // F7 — 작은 창에서 상대 영상이 없으면 큰 칸은 상대 이름(음성 작은 창 모양), 내 영상은 오른쪽 위 작은 칸.
+      if (visibleSurface && localOn) NativeVoiceCallAgoraEngine.attachLocalView(inPipMode ? videoSmall : videoFull);
     }
     boolean anyVideo = visibleSurface && (remoteOn || localOn);
-    videoFull.setVisibility(anyVideo ? View.VISIBLE : View.GONE);
-    // PiP 는 영상 1개만(상대 영상, 없으면 내 영상) — 앱의 영상 통화 PiP(localContainer 숨김)와 같은 모양. 카메라 송출은 계속.
-    videoSmall.setVisibility(visibleSurface && remoteOn && localOn && !inPipMode ? View.VISIBLE : View.GONE);
+    boolean fullShown = visibleSurface && (remoteOn || (localOn && !inPipMode));
+    boolean smallShown = visibleSurface && localOn && (inPipMode || remoteOn);
+    videoFull.setVisibility(fullShown ? View.VISIBLE : View.GONE);
+    videoSmall.setVisibility(smallShown ? View.VISIBLE : View.GONE);
+    layoutSmallVideo();
+
+    // F3 — 영상이 하나라도 보이면 오른쪽 아래 세로 버튼, 둘 다 꺼지면 아래 음성 버튼 줄.
+    boolean layoutNow = anyVideo && !inPipMode;
+    if (layoutNow != videoLayoutActive) {
+      videoLayoutActive = layoutNow;
+      videoChromeHidden = false;
+      mainHandler.removeCallbacks(hideVideoChrome);
+      if (layoutNow) mainHandler.postDelayed(hideVideoChrome, VIDEO_CHROME_HIDE_MS);
+      NativeVoiceCallLog.info("video_upgrade_layout", callId, "video=" + layoutNow);
+    }
+    if (videoPreviewOpen && videoChromeHidden) {
+      videoChromeHidden = false;
+      mainHandler.removeCallbacks(hideVideoChrome);
+    }
+    applyVideoChromeVisibility();
+
     if (avatarFrameView != null && !inPipMode) avatarFrameView.setVisibility(anyVideo ? View.GONE : View.VISIBLE);
     if (infoBlock != null) {
-      infoBlock.setGravity(anyVideo ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER);
-      infoBlock.setPadding(0, anyVideo ? dp(56) : 0, 0, 0);
-      // PiP 창에는 영상만(이름·시간 글자는 영상 통화 PiP 처럼 숨김). 음성 PiP(영상 없음)는 기존대로 이름·상태·시간.
-      infoBlock.setVisibility(inPipMode && anyVideo ? View.INVISIBLE : View.VISIBLE);
+      infoBlock.setGravity(fullShown && !inPipMode ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER);
+      infoBlock.setPadding(0, fullShown && !inPipMode ? dp(56) : 0, 0, 0);
+      int infoVisibility;
+      if (inPipMode) {
+        // F7 — 작은 창: 상대 영상이 보이면 영상만, 없으면 이름·상태·시간(지금 음성 작은 창과 같음).
+        infoVisibility = visibleSurface && remoteOn ? View.INVISIBLE : View.VISIBLE;
+      } else {
+        infoVisibility = videoLayoutActive && videoChromeHidden ? View.INVISIBLE : View.VISIBLE;
+      }
+      infoBlock.setVisibility(infoVisibility);
+    }
+    if (pipMicView != null) {
+      // F7 — 영상으로 바꾼 통화의 작은 창만 왼쪽 위 마이크 상태(영상 없는 음성 작은 창은 지금 그대로).
+      boolean showMic = inPipMode && anyVideo;
+      pipMicView.setVisibility(showMic ? View.VISIBLE : View.GONE);
+      if (showMic) pipMicView.setImageResource(micMutedChrome ? R.drawable.ic_call_mic_off : R.drawable.ic_call_mic_on);
     }
     if (inPipMode && tapToVideoHint != null) tapToVideoHint.setVisibility(View.GONE);
     if (visibleSurface && !inPipMode && NativeVoiceCallVideoUpgrade.shouldShowTapToVideoHint(state)) {
@@ -1254,7 +1511,8 @@ public class NativeVoiceCallActivity extends Activity
     NativeVoiceCallVideoUpgrade.State s = NativeVoiceCallVideoUpgrade.peek(callId);
     if (s == null) return out;
     out.cameraOn = s.localPublishing && !s.localPausedForBackground;
-    out.videoVisible = s.remoteVideoOn() || out.cameraOn;
+    // F7 — 작은 창 큰 칸 = 상대 영상(없으면 상대 이름) → 9:16 은 상대 영상이 있을 때만.
+    out.videoVisible = s.remoteVideoOn();
     out.cameraEligible = inPipMode ? pipCameraEligible : s.localPublishing;
     return out;
   }
@@ -1309,6 +1567,7 @@ public class NativeVoiceCallActivity extends Activity
     statusView.setText(getString(R.string.dibay_voice_call_dialing));
     avatarInitialView.setText(IncomingCallUiCopy.peerInitial(peer));
     incomingActions.setVisibility(View.GONE);
+    mediaActionsWanted = true;
     mediaActions.setVisibility(View.VISIBLE);
     micChromeEnabled = false;
     stopDurationTimer();
@@ -1347,6 +1606,7 @@ public class NativeVoiceCallActivity extends Activity
     statusView.setText(model.statusText);
     avatarInitialView.setText(model.avatarInitial);
     incomingActions.setVisibility(model.showIncomingActions ? View.VISIBLE : View.GONE);
+    mediaActionsWanted = model.showMediaActions;
     mediaActions.setVisibility(model.showMediaActions ? View.VISIBLE : View.GONE);
     if (model.showDuration) {
       ensureConnectedAt();
@@ -1416,6 +1676,7 @@ public class NativeVoiceCallActivity extends Activity
   }
 
   private void updateControlChrome() {
+    updateVideoActionsChrome();
     if (speakerButton == null || videoButton == null || muteButton == null || endButton == null) return;
     applyMediaDisk(speakerButton, speakerEnabled, false, false);
     speakerButton.setImageResource(

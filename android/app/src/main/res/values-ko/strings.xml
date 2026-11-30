@@ -46,6 +46,7 @@
     <string name="dibay_video_camera_flip">카메라 전환</string>
     <string name="dibay_video_camera_on">카메라 켬</string>
     <string name="dibay_video_camera_off">카메라 끔</string>
+    <string name="dibay_video_upgrade_swap">화면 바꾸기</string>
     <string name="dibay_video_upgrade_preview_title">영상 미리보기</string>
     <string name="dibay_video_upgrade_share">영상 공유</string>
     <string name="dibay_video_upgrade_cancel">취소</string>
