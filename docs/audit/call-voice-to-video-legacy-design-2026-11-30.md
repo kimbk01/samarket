@@ -375,7 +375,7 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 |---|---|---|---|
 | F1 | **작은 화면 탭 = 큰·작은 자리 바꾸기.** 양쪽 영상이 다 있을 때만. 다시 누르면 원래대로. 한쪽 영상이 꺼지면 원래 배치로 | iOS `PrivateCallScreen.swift:1108-1114`·`VideoContainerView.swift:417-430` / Android `VoIPFragment.java:863-874`·`891-901` | Android `NativeVoiceCallActivity` 873줄(지금 카메라 전환) → 자리 바꾸기, `applyVideoUi` 에 바뀐 배치 / iPhone `NativeVoiceCallViewController` 321-322줄(지금 카메라 전환) → 자리 바꾸기, `applyVideoUi` |
 | F2 | **큰 화면 탭 = 버튼 숨김/보임.** 연결됨 + 어느 쪽이든 영상이 있을 때만 | Android `VoIPFragment.java:780-796`·`2043` — 보이면 3초 뒤 자동 숨김(`2048-2050`) / iOS `PrivateCallScreen.swift:473-509` — 탭으로 보이면 5초 뒤 자동 숨김 | 두 화면에 큰 화면 탭 처리 추가(이름·시간·버튼 줄 숨김). 숨김 시간은 플랫폼별 원본 값(Android 3초·iPhone 5초) |
-| F3 | **카메라 전환 = 버튼 줄의 별도 버튼.** Android: 어느 쪽이든 영상이면 스피커 자리가 카메라 전환(내 카메라 꺼져 있으면 비활성), 스피커는 위쪽 작은 아이콘 / iPhone: 내 카메라가 켜지면 스피커 자리가 카메라 전환 | Android `VoIPFragment.java:2650-2660`·`2798-2830`·스피커 아이콘 `1167-1184` / iOS `PrivateCallScreen.swift:865-880` | 두 화면 버튼 줄. CTA SSOT §3 「음성 S1: 스피커·영상·마이크·종료」를 「영상이 있으면 첫 자리 = 카메라 전환」으로 개정 + 검사 스크립트 |
+| F3 | **영상이 켜지면 버튼을 DIBAY 영상 통화 모양으로.** 음성 = 화면 아래 버튼 줄(스피커·영상·마이크·종료, 글자 있음) 그대로 / 영상이 하나라도 켜지면 = 영상 통화와 같은 **오른쪽 아래 세로 버튼**(카메라 전환·카메라·마이크·통화 종료, 아이콘만). 둘 다 꺼지면 다시 아래 버튼 줄 | DIBAY CTA SSOT §3 영상 S1 순서(51줄)·아이콘만(53줄, Owner 2026-11-14 「안드로이드 우측 하단 fab」) — 앱의 기존 영상 통화 화면과 같게. Telegram 도 영상이면 카메라 전환이 별도 버튼(`PrivateCallScreen.swift:865-880`·`VoIPFragment.java:2650-2660`) | 두 화면: 영상 모양일 때 아래 버튼 줄을 숨기고 오른쪽 아래 세로 버튼을 보임(`NativeVideoCall*` 화면의 버튼 배치·아이콘 재사용). 작은 화면 탭은 F1(자리 바꾸기)로 바뀌므로 카메라 전환은 이 버튼으로만. CTA SSOT 는 개정 불필요(기존 영상 S1 규칙을 따름) |
 | F4 | **Android 미리보기 중 앱 밖으로 가도 미리보기 유지.** 돌아오면 미리보기 그대로(공유는 「영상 공유」를 눌러야만) | `VoIPFragment.java:2994-3033` 에 미리보기 처리 없음, `1988-1990` 미리보기 중 화면 갱신 안 함 | `pauseVideoForBackground`(1017-1018)·PiP 진입(499)에서 미리보기 닫기 제거. 화면이 안 보이는 동안 미리보기 카메라만 멈추고 돌아오면 다시 켬 ← **Telegram 실제 카메라 상태는 코드로 확인 못 함**, 그래서 카메라는 보수적으로 멈춤(작업자 결정, 승인 필요) |
 | F7 | **Android 작은 창 모양.** 큰 칸 = 상대 영상(없으면 상대 사진·이름), 내 카메라가 켜져 있으면 오른쪽 위 작은 내 화면(창 넓이의 약 10%), 왼쪽 위 마이크 상태, 재연결 중 안내 | `CallSystemPipView.java` 머리말·`update()`(Telegram master `5fc363df`), `CallPipSelfView.java`(AREA_FRACTION 0.1) | 4단계의 「영상 1개(상대, 없으면 나)」 → 위 모양. `NativeVoiceCallActivity.applyVideoUi` PiP 분기·레이아웃 |
 
@@ -387,7 +387,7 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 | F6 | iPhone 작은 창에 「상대 영상 없으면 내 영상」 | 내 카메라가 앱 밖에서 멈추는 한(F5) 내 영상 작은 창은 멈춘 화면이 된다. F5 확인 뒤 함께 |
 | — | Android 뒤로 키로 자리 바꾸기 되돌리기(`VoIPFragment.java:455-461`) | DIBAY 뒤로 = 작은 창(CTA SSOT §4 HARD LOCK). 잠금과 충돌 — Owner 결정 전 바꾸지 않음 |
 | — | 작은 창 비율을 영상 크기에 맞춤(`SystemHost.java:197-212`) | 지금 9:16/3:4 유지. 차이 작음, 별도 결정 |
-| — | iPhone 내 카메라 켜짐 중 스피커 버튼 | Telegram iOS 통화 화면에는 내 카메라가 켜지면 스피커 버튼이 없다(`PrivateCallScreen.swift:865-880`). 다른 곳에서 바꾸는지는 확인 못 함 → F3 iPhone 은 「스피커 자리 = 카메라 전환」만 하고 스피커를 따로 옮기지 않음 |
+| — | 영상 모양일 때 스피커 버튼 | DIBAY 영상 통화 S1 에는 스피커 버튼이 없다(SSOT §3 51줄). F3 은 그 모양을 그대로 따른다 — 영상으로 바뀐 뒤 스피커 전환은 지금 영상 통화와 같다 |
 
 ### 17-3. 영향받는 경로·회귀 위험
 
@@ -395,7 +395,7 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 - **Agora**: F1 은 이미 있는 로컬·상대 화면 붙이기 함수를 칸만 바꿔 부름(엔진 상태·송출 변화 없음). F4 는 미리보기 카메라 멈춤/재개(이미 있는 `pauseLocalCamera`·`resumeLocalCamera` 계열 재사용 가능 여부 구현 때 확인).
 - **영상 통화(처음부터 영상)**: 별도 화면(`NativeVideoCall*`) — 이번 범위 밖, 손대지 않음.
 - **서버·DB·웹**: 변경 없음. 구 바이너리 영향 없음(새 빌드에서만).
-- **CTA SSOT**: §3 음성 S1 버튼 순서, §3 S2(작은 창 내용) 개정 + `verify:call-surface-cta-ssot` 갱신.
+- **CTA SSOT**: 버튼은 기존 영상 S1 규칙을 따르므로 §3 S1 개정 없음. §3 S2(작은 창 내용, F7) 개정 + `verify:call-surface-cta-ssot` 갱신.
 - 롤백: 이 커밋들 되돌림 + 앞 빌드 재설치.
 
 ### 17-4. 반영 방식
@@ -410,7 +410,7 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 |---|---|---|
 | R1 | 양쪽 영상에서 작은 화면 탭 → 자리 바뀜, 다시 탭 → 원래대로, 카메라 전환 안 일어남 | Android·iPhone |
 | R2 | 큰 화면 탭 → 버튼 숨김/보임, 자동 숨김(Android 3초·iPhone 5초) | Android·iPhone |
-| R3 | 영상 켜지면 첫 버튼이 카메라 전환, 누르면 앞뒤 전환 / Android 스피커는 위쪽 아이콘 | Android·iPhone |
+| R3 | 음성일 때 아래 버튼 줄 → 영상이 켜지면 오른쪽 아래 세로 버튼(카메라 전환·카메라·마이크·종료, 아이콘만, 영상 통화 화면과 같음) → 둘 다 끄면 아래 버튼 줄로 | Android·iPhone |
 | R4 | Android 미리보기 중 홈 → 돌아오면 미리보기 그대로, 상대에게 영상 안 나감 | Android |
 | R5 | Android 작은 창: 상대 영상 + 오른쪽 위 내 화면 + 마이크 상태 / 상대 영상 없으면 상대 이름 | Android |
 | R6 | 영상 안 켠 음성 통화 회귀: 버튼 줄·탭·작은 창 지금과 같음 | Android·iPhone |
