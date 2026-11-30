@@ -346,7 +346,8 @@ export async function createLaunchIntroPoolCreative(
   if (error || !data) {
     await removeUnreferencedLaunchIntroImage(sb, path, sha256);
     if (missingColumn) return rejectWithDraftCleanup(`${missingColumn}_column_missing`, 409);
-    return { ok: false, error: "save_failed", status: 500 };
+    // 인트로 최종 점검 결함 1 (2026-11-30 · docs/audit/intro-final-defects-fix-design-2026-11-30.md): 저장 실패에도 초안을 지운다
+    return rejectWithDraftCleanup("save_failed", 500);
   }
   await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).remove([draftPath as string]);
   return { ok: true, row: normalizeLaunchIntroPoolRow(data) };
