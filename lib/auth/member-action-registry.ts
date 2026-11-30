@@ -156,6 +156,7 @@ export const MEMBER_WRITE_REGISTRY: readonly MemberWriteEntry[] = [
   W("POST", "/api/me/gift-certificates/transfers/[transferId]/accept", "new"),
   W("POST", "/api/me/gift-certificates/transfers/offer", "new"),
   W("POST", "/api/me/gift-certificates/transfers/presentation", "manage"),
+  W("POST", "/api/me/install-source", "manage"), // 2026-11-30 가입자 설치 출처(측정) — 가입 완료 뒤에만 앱이 부름, 새 행동 아님
   W("POST", "/api/me/platform-popup-requests", "new"),
   W("PATCH", "/api/me/platform-popup-requests/[requestId]", "manage"),
   W("POST", "/api/me/platform-popup-requests/[requestId]/creative", "new"),
