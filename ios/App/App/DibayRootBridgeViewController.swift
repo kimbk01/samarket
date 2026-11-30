@@ -482,6 +482,8 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   private var startupFaultDocVisibleMs = 0
   private var startupFaultJsVisibleMs = -1
   private var startupFaultAutoReloads = 0
+  /// 통화 화면 등 덮은 화면 때문에 판정을 보류 중인지 (기록 1회용, 설계 call-ios-startup-fault-during-call-design-2026-11-30 §2)
+  private var startupFaultHeldByPresented = false
   private var startupErrorView: UIView?
   /// 검토 D5: 앱이 비활성일 때 멈춘 관찰(문서 주소)과 재개 관찰자 — 1초마다 깨우지 않는다.
   private var startupFaultPausedDocURL: String??
@@ -548,6 +550,7 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
     startupFaultDocVisibleMs = 0
     startupFaultJsVisibleMs = -1
     startupFaultPausedDocURL = nil
+    startupFaultHeldByPresented = false
     if let token = startupFaultResumeObserver {
       NotificationCenter.default.removeObserver(token)
       startupFaultResumeObserver = nil
@@ -650,6 +653,20 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
       pauseStartupFaultProbe(docURL: docURL)
       return
     }
+    // 승인 설계(app-entry-resume-stabilization-plan-2026-11-08 :97) 「메인 비가시 동안 판정 보류 → 표시 시 판정」:
+    // 네이티브 통화 화면 등이 웹을 덮고 있으면 웹은 해제 신호를 보낼 수 없다(숨김 → 그림 프레임 없음) — 이 1초는 세지 않는다.
+    // docs/audit/call-ios-startup-fault-during-call-design-2026-11-30.md §2-1
+    if presentedViewController != nil {
+      if !startupFaultHeldByPresented {
+        startupFaultHeldByPresented = true
+        NSLog("[DibayRootBridge] startup_fault_probe_held reason=presented")
+      }
+      return
+    }
+    if startupFaultHeldByPresented {
+      startupFaultHeldByPresented = false
+      NSLog("[DibayRootBridge] startup_fault_probe_resumed reason=presented_gone")
+    }
     startupFaultDocVisibleMs += Self.startupFaultTickMs
     if startupFaultJsVisibleMs >= 0 { startupFaultJsVisibleMs += Self.startupFaultTickMs }
     guard let wv = webView else {
@@ -668,6 +685,11 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
     let noJs = startupFaultJsVisibleMs < 0 && startupFaultDocVisibleMs >= Self.startupFaultJsTimeoutMs
     let notReleased = startupFaultJsVisibleMs >= Self.startupFaultReleaseTimeoutMs
     guard noJs || notReleased else { return }
+    // 발동 순간 재확인 — JS 확인 응답을 기다리는 사이 통화 화면이 떴으면 재로드·오류 화면 없이 계속 보류 (설계 §2-2).
+    guard presentedViewController == nil else {
+      NSLog("[DibayRootBridge] startup_fault_deferred reason=presented")
+      return
+    }
     let reason = noJs ? "WEB_NOT_READY" : "WEB_NOT_RELEASED"
     stopStartupFaultProbe()
     let callRoute = Self.startupFaultIsCallRoute(docURL.flatMap { URL(string: $0) })

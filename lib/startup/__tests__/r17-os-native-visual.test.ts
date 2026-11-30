@@ -135,6 +135,33 @@ describe("R17-OS iOS LaunchScreen + same-visual continuation", () => {
     expect(vc).toContain("pauseStartupFaultProbe(docURL: docURL)");
   });
 
+  it("iOS fault judgment is held while a presented screen (native call) covers the web — 2026-11-30 call design §2", () => {
+    const vc = src("ios/App/App/DibayRootBridgeViewController.swift");
+    const tick = vc.slice(vc.indexOf("private func tickStartupFaultProbe"), vc.indexOf("private func decideStartupFault"));
+    const active = tick.indexOf("guard UIApplication.shared.applicationState == .active else {");
+    const held = tick.indexOf("if presentedViewController != nil {");
+    const count = tick.indexOf("startupFaultDocVisibleMs += Self.startupFaultTickMs");
+    const jsProbe = tick.indexOf("evaluateJavaScript(Self.startupJsRunningProbe)");
+    // 활성 확인 → 덮은 화면 보류 → 시간 누적·JS 확인 순서 (덮인 동안은 세지도, 판정하지도 않는다)
+    expect(active).toBeGreaterThan(-1);
+    expect(held).toBeGreaterThan(active);
+    expect(count).toBeGreaterThan(held);
+    expect(jsProbe).toBeGreaterThan(count);
+    const heldBlock = tick.slice(held, count);
+    expect(heldBlock).toContain("return\n    }");
+    expect(heldBlock).not.toMatch(/decideStartupFault|reload|showStartupErrorView|stopStartupFaultProbe/);
+
+    const decide = vc.slice(vc.indexOf("private func decideStartupFault"), vc.indexOf("func startupFaultLoadFailed"));
+    const recheck = decide.indexOf("guard presentedViewController == nil else {");
+    expect(recheck).toBeGreaterThan(decide.indexOf("guard noJs || notReleased else { return }"));
+    expect(recheck).toBeLessThan(decide.indexOf("stopStartupFaultProbe()"));
+    expect(recheck).toBeLessThan(decide.indexOf("wv.reload()"));
+    expect(recheck).toBeLessThan(decide.indexOf("showStartupErrorView(kind: .web"));
+    // 판정 값·재로드 상한은 그대로
+    expect(vc).toContain("static let startupFaultReleaseTimeoutMs = 15_000");
+    expect(decide).toContain("startupFaultAutoReloads < 1");
+  });
+
   it("iOS T_doc (Owner 2026-11-08): first-document wait cap = Android load timeout, call routes skipped, late document recovers", () => {
     const vc = src("ios/App/App/DibayRootBridgeViewController.swift");
     const main = src("android/app/src/main/java/com/dibay/app/MainActivity.java");
