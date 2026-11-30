@@ -72,7 +72,7 @@ final class NativeVoiceCallViewController: UIViewController {
     NotificationCenter.default.addObserver(
       self, selector: #selector(onAppDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
     NotificationCenter.default.addObserver(
-      self, selector: #selector(onAppWillEnterForeground), name: UIApplication.willEnterForegroundNotification, object: nil)
+      self, selector: #selector(onAppDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
     let snap = NativeVoiceCallRuntime.shared.snapshot()
     if snap.session?.sessionId == boundCallId {
       applySnapshot(snap)
@@ -382,12 +382,13 @@ final class NativeVoiceCallViewController: UIViewController {
       videoFull.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       videoFull.trailingAnchor.constraint(equalTo: view.trailingAnchor),
       videoFull.bottomAnchor.constraint(equalTo: view.bottomAnchor),
-      videoSmall.topAnchor.constraint(equalTo: contentRoot.safeAreaLayoutGuide.topAnchor, constant: 56),
+      videoSmall.bottomAnchor.constraint(equalTo: mediaActions.topAnchor, constant: -16),
       videoSmall.trailingAnchor.constraint(equalTo: contentRoot.trailingAnchor, constant: -16),
       videoSmall.widthAnchor.constraint(equalToConstant: 112),
       videoSmall.heightAnchor.constraint(equalToConstant: 160),
       tapHintButton.centerXAnchor.constraint(equalTo: contentRoot.centerXAnchor),
       tapHintButton.bottomAnchor.constraint(equalTo: mediaActions.topAnchor, constant: -20),
+      tapHintButton.trailingAnchor.constraint(lessThanOrEqualTo: videoSmall.leadingAnchor, constant: -8),
       previewOverlay.topAnchor.constraint(equalTo: view.topAnchor),
       previewOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
       previewOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
@@ -529,7 +530,6 @@ final class NativeVoiceCallViewController: UIViewController {
     previewOpen = false
     previewOverlay.isHidden = true
     routeToSpeakerIfNeeded(reason: "local_start")
-    markActiveSessionVideo()
     DibayCallLog.info("ios_video_upgrade_local_publishing", sessionId: boundCallId)
     applyVideoUi()
   }
@@ -546,26 +546,34 @@ final class NativeVoiceCallViewController: UIViewController {
   private func routeToSpeakerIfNeeded(reason: String) {
     guard !NativeVoiceCallAgoraEngine.shared.isSpeakerOn(callId: boundCallId) else { return }
     let headset = NativeVoiceCallVideoUpgrade.hasHeadsetOrBluetoothOutput()
-    DibayCallLog.info("ios_video_upgrade_speaker", sessionId: boundCallId, detail: "reason=\(reason) headset=\(headset)")
+    // 실기 대조용: 오디오 모드·출력이 전환 전후 그대로인지(설계 §4-6 「오디오 모드 유지」).
+    let audio = AVAudioSession.sharedInstance()
+    let outputs = audio.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")
+    DibayCallLog.info(
+      "ios_video_upgrade_speaker",
+      sessionId: boundCallId,
+      detail: "reason=\(reason) headset=\(headset) mode=\(audio.mode.rawValue) category=\(audio.category.rawValue) outputs=\(outputs)"
+    )
     guard !headset else { return }
     NativeVoiceCallAgoraEngine.shared.setSpeakerEnabled(true)
   }
 
-  /// 인터럽션(전화 옴 등) 뒤 복구가 영상 통화 기준으로 되게 통화 종류를 갱신(설계 §4-6).
-  private func markActiveSessionVideo() {
-    let manager = DibayActiveCallSessionManager.shared
-    guard manager.callId == boundCallId, manager.mediaType != "video" else { return }
-    manager.bindActiveCall(callId: boundCallId, mediaType: "video", phase: manager.phase)
-  }
+  // 설계 §4-6 「통화 종류 갱신」은 하지 않는다: 갱신하면 인터럽션 복구가 videoChat·defaultToSpeaker 로 오디오 모드를 바꾸고
+  // (같은 절 「오디오 모드 유지」와 충돌), bindActiveCall 이 connected 값을 다시 계산해 웹이 통화 종료로 볼 수 있다(재감사).
+  // 오디오 모드·CallKit 은 음성 통화 그대로 — Owner 보고(설계 충돌).
 
   @objc private func onAppDidEnterBackground() {
     pauseVideoForBackground(reason: "app_background")
   }
 
-  @objc private func onAppWillEnterForeground() {
+  /// willEnterForeground 시점엔 상태가 아직 .background — 재개는 active 가 된 뒤(기존 영상 통화 화면과 같은 기준).
+  @objc private func onAppDidBecomeActive() {
     guard surfaceVisible else { return }
-    resumeVideoAfterBackground(reason: "app_foreground")
+    resumeVideoAfterBackground(reason: "app_active")
   }
+
+  /// 앱이 뒤에 있으면 영상을 받거나 스피커로 바꾸지 않는다(권한 창 등 inactive 는 화면이 보이는 상태로 본다).
+  private var appInForeground: Bool { UIApplication.shared.applicationState != .background }
 
   /// 화면 밖 — 미리보기는 닫고, 보내던 카메라는 잠시 멈춘다(4단계 PiP 전).
   private func pauseVideoForBackground(reason: String) {
@@ -596,7 +604,7 @@ final class NativeVoiceCallViewController: UIViewController {
     let connected = isConnectedForVideo
     let state = connected ? NativeVoiceCallVideoUpgrade.live(boundCallId) : NativeVoiceCallVideoUpgrade.peek(boundCallId)
     videoChromeEnabled = NativeVoiceCallVideoUpgrade.canTapVideo(connected: connected, state: state)
-    let visible = connected && surfaceVisible
+    let visible = connected && surfaceVisible && appInForeground
     let remoteOn = state?.remoteVideoOn ?? false
     let localOn = (state?.localPublishing ?? false) && !(state?.localPausedForBackground ?? false)
     let engine = NativeVoiceCallAgoraEngine.shared
@@ -606,7 +614,6 @@ final class NativeVoiceCallViewController: UIViewController {
       if let state, !state.remoteSpeakerApplied {
         state.remoteSpeakerApplied = true
         routeToSpeakerIfNeeded(reason: "remote_video")
-        markActiveSessionVideo()
       }
     } else {
       engine.hideRemoteVideo()

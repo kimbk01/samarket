@@ -453,12 +453,16 @@ final class NativeVoiceCallAgoraEngine: NSObject {
   @discardableResult
   func startLocalPreview(callId: String, in container: UIView) -> Bool {
     guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_preview_rejected") else { return false }
-    let muted = rtc.muteLocalVideoStream(true)
-    let video = rtc.enableVideo()
-    let local = rtc.enableLocalVideo(true)
+    // 종료(leave)가 겹쳐도 카메라가 남지 않게 — Agora 호출 전에 「영상 씀」을 먼저 기록.
     lock.lock()
     videoUsedThisCall = true
     localCameraOn = true
+    lock.unlock()
+    let muted = rtc.muteLocalVideoStream(true)
+    let video = rtc.enableVideo()
+    let local = rtc.enableLocalVideo(true)
+    guard stillOccupant(sid, rtc: rtc) else { return false }
+    lock.lock()
     let existing = localRenderView
     lock.unlock()
     let view = existing ?? UIView()
@@ -574,6 +578,9 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     }
     var ok = true
     if !subscribed {
+      lock.lock()
+      videoUsedThisCall = true
+      lock.unlock()
       if !cameraOn {
         rtc.muteLocalVideoStream(true)
         rtc.enableLocalVideo(false)
@@ -585,8 +592,8 @@ final class NativeVoiceCallAgoraEngine: NSObject {
       options.autoSubscribeVideo = true
       let opt = rtc.updateChannel(with: options)
       ok = video == 0 && opt == 0
+      guard stillOccupant(sid, rtc: rtc) else { return false }
       lock.lock()
-      videoUsedThisCall = true
       remoteSubscribedThisCall = ok
       lock.unlock()
       DibayCallLog.info(
@@ -624,6 +631,21 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     lock.unlock()
     l?.removeFromSuperview()
     r?.removeFromSuperview()
+  }
+
+  /// Agora 호출 사이에 통화가 끝났으면(leave 가 먼저 정리) 방금 켠 카메라·영상을 끄고 false.
+  private func stillOccupant(_ sid: String, rtc: AgoraRtcEngineKit) -> Bool {
+    lock.lock()
+    let current = activeCallId
+    lock.unlock()
+    guard current == sid else {
+      rtc.muteLocalVideoStream(true)
+      rtc.stopPreview()
+      rtc.enableLocalVideo(false)
+      DibayCallLog.info("ios_video_upgrade_raced_with_leave", sessionId: sid)
+      return false
+    }
+    return true
   }
 
   private func currentRemoteSid(_ uid: UInt) -> String? {
