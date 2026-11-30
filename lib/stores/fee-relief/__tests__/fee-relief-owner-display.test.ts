@@ -127,3 +127,38 @@ describe("fee relief ledger UI wiring (공용 관리자·사장님 부품)", () 
     expect(ko.fee_relief_band_free).toContain("조리 시작 주문까지");
   });
 });
+
+describe("운영 실기 결함 1·3 (2026-11-30)", () => {
+  it("정상 요율·고정액이 0 인 매장(업종 요율 없음)은 감면 카드·홈 띠를 숨긴다 — 「0% → 0% 감면 중」 금지", async () => {
+    const { feeReliefBand, feeReliefCardVisible, feeReliefHasEffect } = await import("@/lib/stores/fee-relief/fee-relief-owner-display");
+    const base = {
+      storeId: "s",
+      asOf: "2026-11-30T09:00:00Z",
+      normalScope: "default",
+      current: { id: "p", nameKo: "n", nameEn: "n", kind: "free" as const, reliefFeePercent: null, scope: "all" as const, startsAt: "2026-11-30T08:53:37Z", endsAt: "2027-02-28T16:00:00Z", isLaunchPromise: true },
+      upcoming: [{ from: "2027-02-28T16:00:00Z", relief: null }],
+    };
+    const zero = { ...base, normalFeePercent: 0, normalFixedFee: 0 };
+    expect(feeReliefHasEffect(zero)).toBe(false);
+    expect(feeReliefCardVisible(zero)).toBe(false);
+    expect(feeReliefBand(zero, new Date("2026-11-30T09:00:00Z"))).toBeNull();
+    const seven = { ...base, normalFeePercent: 7, normalFixedFee: 0 };
+    expect(feeReliefHasEffect(seven)).toBe(true);
+    expect(feeReliefCardVisible(seven)).toBe(true);
+    expect(feeReliefBand(seven, new Date("2026-11-30T09:00:00Z"))?.phase).toBe("current");
+    // 정상 요율을 모르면 감면 있음으로 본다
+    expect(feeReliefHasEffect({ normalFeePercent: null, normalFixedFee: null })).toBe(true);
+  });
+
+  it("시스템 사유는 문구 키로, 관리자 사유는 그대로", async () => {
+    const { feeReliefSystemReason } = await import("@/lib/stores/fee-relief/fee-relief-contract");
+    expect(feeReliefSystemReason("migrated from delivery_launch_settings.free_until")).toEqual({ key: "fee_relief_reason_migrated" });
+    expect(feeReliefSystemReason("launch_free_store:abc")).toEqual({ key: "fee_relief_reason_store_launch" });
+    expect(feeReliefSystemReason("store free until 2027-03-15")).toEqual({ key: "fee_relief_reason_store_until", vars: { date: "2027-03-15" } });
+    expect(feeReliefSystemReason("covered by launch promise until 2027-02-28T16:00:00Z")).toEqual({
+      key: "fee_relief_reason_covered_by_promise",
+      vars: { date: "2027-02-28" },
+    });
+    expect(feeReliefSystemReason("카페 연말 프로모션")).toBeNull();
+  });
+});

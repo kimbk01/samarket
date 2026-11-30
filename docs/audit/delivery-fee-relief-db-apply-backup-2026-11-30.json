@@ -1,0 +1,44 @@
+{
+  "purpose": "운영 DB 적용 전 백업 — 20271130120000_store_fee_reliefs.sql (Owner 「적용」 2026-11-30). 운영 읽기 전용 조회 결과 그대로.",
+  "taken_at": "2026-11-30T08:47:12.584048+00:00",
+  "ledger_summary_all": { "count": 15, "reconciles": true, "review_count": 0, "fee_paid_minor": 71900, "fee_charged_minor": 101400, "cash_refunded_minor": 15000, "commission_base_php": 16050, "net_commission_minor": 75700, "fee_outstanding_minor": 3800, "outstanding_cancelled_minor": 10700 },
+  "function_md5_before": {
+    "store_orders_enforce_cash_order_gate()": "d550eb1e57472eefcc48484b9be386f3",
+    "store_commission_enqueue_exception_notifications()": "9a509886ed564a9c8fcabbafc5545de0",
+    "store_commission_integrity_report(uuid[])": "e8fd8c1f9771f8c532e1334dde692638",
+    "store_commission_charge_order_internal(uuid,text)": "725433cd1d67818de7e220dd96ca07e1",
+    "store_commission_row_state(text,bigint,text)": "f057588a73748de245aa4c39e2e847b4",
+    "store_commission_breakdown(uuid[],timestamptz,timestamptz,text)": "ab2631b5330a7bddc130adab6578e34b",
+    "store_commission_ledger_page(uuid[],timestamptz,timestamptz,text,text,int,int)": "0a32b7d2760362d893e64fd6ad0a1859",
+    "store_commission_debit_internal(uuid,uuid,uuid,bigint,bigint,text,text,jsonb)": "73085225e7af9f14f861996c444cb120"
+  },
+  "delivery_launch_settings": [{ "id": 1, "mode": "recruiting", "revision": 12, "free_until": "2027-02-28", "updated_at": "2026-11-29T04:31:14.430593+00:00", "updated_by": "11111111-1111-1111-1111-111111111111", "content_md5": "ca1e5245b05760082ce7e196a478f0e6", "fab_enabled": true, "popup_enabled": true }],
+  "store_fee_policies_fin_ssot_before": [
+    { "id": "f9b1925c-3894-4f2c-8081-62805fbba02c", "policy_name": "fin-ssot-qa-7284169f", "store_id": "7284169f-c2bd-4096-84ad-a9314ee5260c", "fee_percent": 6, "priority": 1, "memo": "delivery_financial_ssot_runtime", "is_active": false, "is_archived": false, "archived_at": null, "archive_reason": null },
+    { "id": "895b00bc-0a4a-4c8b-ad28-e8aaf6515733", "policy_name": "fin-ssot-topic-7284169f", "store_id": null, "fee_percent": 9, "priority": 50, "memo": "delivery_financial_ssot_topic_like_default", "is_active": false, "is_archived": false, "archived_at": null, "archive_reason": null },
+    { "id": "4fcb1852-aada-41b1-b75a-1c981fd9d9ce", "policy_name": "fin-ssot-qa-7284169f", "store_id": "7284169f-c2bd-4096-84ad-a9314ee5260c", "fee_percent": 6, "priority": 1, "memo": "delivery_financial_ssot_runtime", "is_active": false, "is_archived": false, "archived_at": null, "archive_reason": null },
+    { "id": "82ead6bf-e089-4f91-b445-bc2152ddb915", "policy_name": "fin-ssot-topic-7284169f", "store_id": null, "fee_percent": 9, "priority": 50, "memo": "delivery_financial_ssot_topic_like_default", "is_active": false, "is_archived": false, "archived_at": null, "archive_reason": null },
+    { "id": "c2e7a08f-4243-42d9-a8f3-31d4608c426d", "policy_name": "fin-ssot-qa-7284169f", "store_id": "7284169f-c2bd-4096-84ad-a9314ee5260c", "fee_percent": 6, "priority": 1, "memo": "delivery_financial_ssot_runtime", "is_active": false, "is_archived": false, "archived_at": null, "archive_reason": null }
+  ],
+  "store_sale_fee_obligations_before": {
+    "note": "15행 전부 구 시험 매장(legacy_test). 금액 칸만 기록 — fee_snapshot 은 md5.",
+    "rows": [
+      ["baf5bdac-e87b-4efd-acfb-f4c5b827f6da", "settled", 4500, 4500, 0, 4500, "none"],
+      ["909d71a2-f1bf-434e-9eb7-89da42ffff54", "settled", 4500, 4500, 0, 4500, "none"],
+      ["3c3b7020-38d3-4f4b-984a-1f1b5142287a", "settled", 14000, 14000, 0, 14000, "none"],
+      ["5343511a-29f0-4dd5-ab01-2e44ac98eb3b", "settled", 14000, 14000, 0, 14000, "none"],
+      ["d274fa4b-b9fa-498f-ae06-ca7b5b177da0", "settled", 7300, 7300, 0, 7300, "none"],
+      ["a2a1f022-fbcf-4181-acc2-25c25b2df54b", "settled", 7300, 7300, 0, 7300, "none"],
+      ["c7f1429a-d1c9-45b3-b16d-93480f1c41de", "settled", 7300, 7300, 0, 7300, "none"],
+      ["13a6a98e-8d4e-42d4-b74d-248c77985b72", "waived", 0, 0, 0, 4500, "refunded"],
+      ["8367992f-113f-4902-b663-007de1d15652", "waived", 0, 0, 0, 4500, "refunded"],
+      ["dfc169f6-9b28-49b7-9a3e-5bab471753ac", "waived", 0, 0, 0, 6300, "refunded"],
+      ["77ffba14-2f5c-48cd-89d1-6e5b47270c54", "waived", 0, 0, 0, 4500, "refunded"],
+      ["78843b8c-ce18-4819-865a-ac25d75340a4", "waived", 0, 0, 0, 4500, "refunded"],
+      ["63b5999b-f791-46ba-8b10-8e9fa4262c38", "open", 13300, 9500, 3800, 13300, "none"],
+      ["52403a76-5d62-4081-a857-6a3be9f2adbb", "waived", 0, 0, 0, 1400, "refunded"],
+      ["d9f2e19e-2e11-4d6d-92b1-dd1741624ab8", "settled", 3500, 3500, 0, 3500, "none"]
+    ],
+    "columns": ["id", "status", "fee_due_minor", "fee_paid_minor", "fee_outstanding_minor", "original_fee_due_minor", "adjustment_status"]
+  }
+}

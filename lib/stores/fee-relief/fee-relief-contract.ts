@@ -454,3 +454,21 @@ export function feeReliefDraftToRpc(d: FeeReliefDraft, now: Date = new Date()): 
 
 /** 표시 PHT 「YYYY-MM-DD HH:mm」 (원장·카드 공용 — 기존 원장 포맷 그대로) */
 export const formatReliefInstant = formatManilaDateTime;
+
+/**
+ * 시스템이 남긴 사유(이관·매장 무료 종료일 자동 처리)는 개발 문구 그대로 보이지 않게 문구 키로 바꾼다 (운영 실기 결함 3).
+ * 관리자가 직접 쓴 사유는 null → 그대로 표시.
+ */
+export function feeReliefSystemReason(
+  reason: string | null | undefined
+): { key: "fee_relief_reason_migrated" | "fee_relief_reason_store_launch" | "fee_relief_reason_store_until" | "fee_relief_reason_covered_by_promise"; vars?: Record<string, string> } | null {
+  const r = String(reason ?? "").trim();
+  if (!r) return null;
+  if (r === "migrated from delivery_launch_settings.free_until") return { key: "fee_relief_reason_migrated" };
+  if (r.startsWith("launch_free_store:")) return { key: "fee_relief_reason_store_launch" };
+  const until = /^store free until (\d{4}-\d{2}-\d{2})$/.exec(r);
+  if (until) return { key: "fee_relief_reason_store_until", vars: { date: until[1] } };
+  const covered = /^covered by launch promise until (.+)$/.exec(r);
+  if (covered) return { key: "fee_relief_reason_covered_by_promise", vars: { date: formatReliefEndInclusive(covered[1]).slice(0, 10) } };
+  return null;
+}
