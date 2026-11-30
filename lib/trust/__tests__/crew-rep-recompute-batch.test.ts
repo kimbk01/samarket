@@ -293,4 +293,11 @@ describe("CREW REP 묶음 재계산", () => {
     expect(r.deferred).toBeGreaterThan(0);
     expect(r.failed + r.rows.length + r.deferred).toBe(3);
   });
+
+  it("같은 회원이 목록에 두 번 와도 한 번만 계산·저장한다", async () => {
+    const db = fakeDb(seed());
+    const r = await recomputeCrewRepBatch(db.sb, ["m1", "m2", "m1"], { asOf: ASOF, cause: "daily_recompute" });
+    expect(r.rows.map((x) => x.memberId)).toEqual(["m1", "m2"]);
+    expect(db.tables.member_trust_snapshots!.filter((x) => x.member_id === "m1").length).toBe(1);
+  });
 });

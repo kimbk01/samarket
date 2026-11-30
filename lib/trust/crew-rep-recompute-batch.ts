@@ -211,7 +211,8 @@ export async function recomputeCrewRepBatch(
   opts: { asOf: Date; cause: CrewRepRecomputeCause; dryRun?: boolean; deadlineMs?: number; batchSize?: number }
 ): Promise<CrewRepBatchResult> {
   const size = Math.max(1, opts.batchSize ?? CREW_REP_BATCH_MEMBERS);
-  const parts = chunk([...memberIds], size);
+  /** 같은 회원이 두 번 오면 묶음 upsert 가 같은 행을 두 번 바꾸려다 실패한다 — 중복 제거 */
+  const parts = chunk([...new Set(memberIds)], size);
   const rows: CrewRepBatchRow[] = [];
   let failed = 0;
   let deferred = 0;

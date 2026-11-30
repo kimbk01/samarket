@@ -79,7 +79,8 @@ export async function listCrewRepTargetMemberIds(
     for (const r of rows) if (r.member_id && !known.has(r.member_id)) orphans.add(r.member_id);
     if (rows.length < PAGE) break;
   }
-  return [...[...orphans].sort(), ...snaps.map((r) => r.member_id)];
+  /** 페이지를 읽는 사이 새 스냅샷이 끼면 같은 회원이 두 번 올 수 있다 — 한 번만 */
+  return [...new Set([...[...orphans].sort(), ...snaps.map((r) => r.member_id)])];
 }
 
 export async function recomputeAllCrewRep(
