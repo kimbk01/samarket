@@ -383,6 +383,7 @@ public class NativeVoiceCallActivity extends Activity
     setIntent(intent);
     if (videoPreviewOpen) closeVideoPreview("new_intent");
     videoUpgradeInFlight = false;
+    pipCameraEligible = false;
     if (!bindIntent(intent)) return;
     if (preparing) {
       applyPreparingPresentation();
@@ -1098,7 +1099,9 @@ public class NativeVoiceCallActivity extends Activity
       turnOffLocalVideo("pip");
       return;
     }
+    // 켜기는 서버가 이미 영상으로 기록한 통화만(새 통화로 화면이 다시 쓰인 틈에 남은 값으로 켜지지 않게 — 감사 4-2).
     if (!pipCameraEligible
+        || !state.serverVideo
         || ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
             != PackageManager.PERMISSION_GRANTED) {
       return;

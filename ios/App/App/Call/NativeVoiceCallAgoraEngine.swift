@@ -265,6 +265,8 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     }
     if videoUsedThisCall, let rtc = engine {
       // 이번 통화에서 영상을 썼을 때만 — 카메라·영상 정리(엔진을 다음 통화에 다시 쓸 수 있으므로).
+      // 4단계 PiP 프레임 공급도 함께 해제(공유 엔진을 영상 통화가 이어 쓸 때 남지 않게).
+      rtc.setVideoFrameDelegate(nil)
       rtc.muteLocalVideoStream(true)
       let stop = rtc.stopPreview()
       let local = rtc.enableLocalVideo(false)
@@ -631,6 +633,46 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     lock.unlock()
     l?.removeFromSuperview()
     r?.removeFromSuperview()
+  }
+
+  /// 4단계 PiP — 상대 영상 프레임을 PiP 창(AVSampleBufferDisplayLayer)에도 공급. 영상 통화 PiP 와 같은 읽기 전용 브리지.
+  /// 이 통화가 엔진을 쓰는 중이고 상대 영상을 받는 중일 때만 등록한다. 반환 = 프레임을 걸러 낼 상대 uid.
+  func startPipFrameTap(callId: String, _ delegate: AgoraVideoFrameDelegate) -> Bool {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_pip_tap_rejected") else { return false }
+    lock.lock()
+    let subscribed = remoteSubscribedThisCall
+    lock.unlock()
+    guard subscribed else { return false }
+    let r = rtc.setVideoFrameDelegate(delegate)
+    // 등록 사이에 통화가 끝났으면(leave 가 먼저 해제) 공유 엔진에 남지 않게 바로 푼다(감사 4-3).
+    lock.lock()
+    let still = activeCallId == sid
+    lock.unlock()
+    guard still else {
+      _ = rtc.setVideoFrameDelegate(nil)
+      DibayCallLog.info("ios_video_upgrade_pip_tap", sessionId: sid, detail: "on=0 reason=raced_with_leave")
+      return false
+    }
+    DibayCallLog.info("ios_video_upgrade_pip_tap", sessionId: sid, detail: "on=1 ok=\(r)")
+    return r
+  }
+
+  func stopPipFrameTap(callId: String) {
+    lock.lock()
+    let rtc = engine
+    let current = activeCallId
+    lock.unlock()
+    guard let rtc, current == callId.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+    _ = rtc.setVideoFrameDelegate(nil)
+    DibayCallLog.info("ios_video_upgrade_pip_tap", sessionId: callId, detail: "on=0")
+  }
+
+  /// PiP 프레임 필터용 상대 uid(없으면 nil).
+  func currentRemoteUid(callId: String) -> UInt? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard activeCallId == callId.trimmingCharacters(in: .whitespacesAndNewlines), remoteUid != 0 else { return nil }
+    return remoteUid
   }
 
   /// Agora 호출 사이에 통화가 끝났으면(leave 가 먼저 정리) 방금 켠 카메라·영상을 끄고 false.

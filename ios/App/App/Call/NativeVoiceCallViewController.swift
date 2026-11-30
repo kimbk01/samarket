@@ -1,4 +1,6 @@
 import AVFoundation
+import AVKit
+import AgoraRtcKit
 import UIKit
 
 /** Native-only voice call UI. Render-only over NativeVoiceCallRuntime state (Android Activity parity). */
@@ -49,6 +51,8 @@ final class NativeVoiceCallViewController: UIViewController {
   private var lastMicChromeEnabled = false
   private var surfaceVisible = false
   private weak var infoStackView: UIStackView?
+  /// 4단계 — 상대 영상이 켜져 있을 때만 쓰는 시스템 PiP(iOS 15+). 설계 §15.
+  private var videoPip: AnyObject?
 
   init(callId: String, session: NativeVoiceCallSession) {
     self.boundCallId = callId.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -73,6 +77,8 @@ final class NativeVoiceCallViewController: UIViewController {
       self, selector: #selector(onAppDidEnterBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
     NotificationCenter.default.addObserver(
       self, selector: #selector(onAppDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(onAppWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
     let snap = NativeVoiceCallRuntime.shared.snapshot()
     if snap.session?.sessionId == boundCallId {
       applySnapshot(snap)
@@ -92,13 +98,16 @@ final class NativeVoiceCallViewController: UIViewController {
     // S3·S4 — 음성 통화 화면을 벗어나면(줄이기·종료) 기기 설정대로.
     ScreenAwakeBridge.shared.popSurface(key: screenAwakeSurfaceKey, reason: "voice_view_did_disappear")
     stopDurationTimer()
-    // 통화 화면 줄이기·종료 — 카메라 잠시 멈춤, 영상 화면 분리(4단계 PiP 전).
+    // 통화 화면 줄이기·종료 — 카메라 잠시 멈춤, 영상 화면 분리, 작은 창(PiP) 정리.
     surfaceVisible = false
     pauseVideoForBackground(reason: "view_did_disappear")
   }
 
   deinit {
     NotificationCenter.default.removeObserver(self)
+    if #available(iOS 15.0, *), let pip = videoPip as? NativeVoiceCallVideoPip {
+      pip.teardown(reason: "vc_deinit")
+    }
   }
 
   private var screenAwakeSurfaceKey: String { "voice:\(ObjectIdentifier(self).hashValue)" }
@@ -567,7 +576,17 @@ final class NativeVoiceCallViewController: UIViewController {
   }
 
   /// willEnterForeground 시점엔 상태가 아직 .background — 재개는 active 가 된 뒤(기존 영상 통화 화면과 같은 기준).
+  /// 4단계 — PiP 시작(willStart) 전에 프레임 공급을 미리 건다(영상 통화 PiP 와 같은 순서 — 검은 창 방지, 감사 4-1).
+  @objc private func onAppWillResignActive() {
+    if #available(iOS 15.0, *), let pip = videoPip as? NativeVoiceCallVideoPip { pip.prepareFrames(reason: "will_resign_active") }
+  }
+
   @objc private func onAppDidBecomeActive() {
+    // 4단계 — 앱으로 돌아오면 작은 창을 닫고 통화 화면으로(영상 통화 PiP 와 같음). PiP 없이 미리 건 공급은 푼다.
+    if #available(iOS 15.0, *), let pip = videoPip as? NativeVoiceCallVideoPip {
+      pip.stopIfActive(reason: "app_active")
+      pip.releaseFramesIfNotRunning(reason: "app_active")
+    }
     guard surfaceVisible else { return }
     resumeVideoAfterBackground(reason: "app_active")
   }
@@ -575,7 +594,7 @@ final class NativeVoiceCallViewController: UIViewController {
   /// 앱이 뒤에 있으면 영상을 받거나 스피커로 바꾸지 않는다(권한 창 등 inactive 는 화면이 보이는 상태로 본다).
   private var appInForeground: Bool { UIApplication.shared.applicationState != .background }
 
-  /// 화면 밖 — 미리보기는 닫고, 보내던 카메라는 잠시 멈춘다(4단계 PiP 전).
+  /// 화면 밖 — 미리보기는 닫고, 보내던 카메라는 잠시 멈춘다(앱 뒤에서는 iOS 가 카메라를 막음 — PiP 중에도 같음).
   private func pauseVideoForBackground(reason: String) {
     if previewOpen { closePreview(reason: "background_\(reason)") }
     if let state = NativeVoiceCallVideoUpgrade.peek(boundCallId), state.localPublishing, !state.localPausedForBackground {
@@ -615,12 +634,13 @@ final class NativeVoiceCallViewController: UIViewController {
         state.remoteSpeakerApplied = true
         routeToSpeakerIfNeeded(reason: "remote_video")
       }
-    } else {
+    } else if !videoPipRunning {
       engine.hideRemoteVideo()
       if visible && localOn { engine.attachLocalView(in: videoFull) }
     }
     let anyVideo = visible && (remoteOn || localOn)
-    videoFull.isHidden = !anyVideo
+    // PiP 가 떠 있는 동안(앱 뒤) 원본 화면을 숨기지 않는다 — 돌아올 때 PiP 가 이 자리로 돌아온다.
+    if !videoPipRunning { videoFull.isHidden = !anyVideo }
     videoSmall.isHidden = !(visible && remoteOn && localOn)
     avatarInitialLabel.isHidden = anyVideo
     infoCenterConstraint?.isActive = !anyVideo
@@ -633,6 +653,28 @@ final class NativeVoiceCallViewController: UIViewController {
       tapHintButton.isHidden = true
     }
     updateControlChrome(micChromeEnabled: lastMicChromeEnabled)
+    syncVideoPip(connected: connected, remoteOn: remoteOn)
+  }
+
+  private var videoPipRunning: Bool {
+    if #available(iOS 15.0, *), let pip = videoPip as? NativeVoiceCallVideoPip { return pip.isRunning }
+    return false
+  }
+
+  /// 4단계 — 작은 창은 상대 영상이 켜져 있고 통화 화면이 떠 있을 때만 준비(앱을 나가면 자동으로 뜸).
+  /// 상대 영상이 꺼지거나 통화 화면을 줄이면 닫고 해제한다. iPhone PiP 에는 버튼이 없다(Telegram 과 같음).
+  private func syncVideoPip(connected: Bool, remoteOn: Bool) {
+    guard #available(iOS 15.0, *) else { return }
+    let want = connected && remoteOn && surfaceVisible
+    if want {
+      if videoPip == nil, AVPictureInPictureController.isPictureInPictureSupported() {
+        videoPip = NativeVoiceCallVideoPip(callId: boundCallId, sourceView: videoFull)
+      }
+      (videoPip as? NativeVoiceCallVideoPip)?.arm()
+    } else if let pip = videoPip as? NativeVoiceCallVideoPip {
+      pip.teardown(reason: connected ? (surfaceVisible ? "remote_video_off" : "surface_hidden") : "not_connected")
+      videoPip = nil
+    }
   }
 
   private func showToast(_ text: String) {
@@ -700,5 +742,140 @@ final class NativeVoiceCallViewController: UIViewController {
     let minutes = elapsed / 60
     let seconds = elapsed % 60
     durationLabel.text = String(format: "%02d:%02d", minutes, seconds)
+  }
+}
+
+
+// MARK: - 4단계 작은 창(PiP) — 음성→영상 전환 통화 (설계 docs/audit/call-voice-to-video-legacy-design-2026-11-30.md §15)
+
+/// 상대 영상이 켜진 음성 통화의 시스템 PiP. Telegram iOS 처럼 영상 1개(상대)·버튼 없음.
+/// 영상 통화 PiP(`NativeVideoCallPipOwner`)와 같은 방식: `AVPictureInPictureVideoCallViewController` + 읽기 전용 프레임
+/// 브리지(`NativeVideoCallPipFrameBridge`)를 음성 엔진에 건다. 실패·미지원이어도 통화는 그대로(PiP 만 안 뜸).
+/// 내 카메라는 앱 뒤에서 iOS 가 막으므로 지금처럼 잠시 멈춘다.
+@available(iOS 15.0, *)
+final class NativeVoiceCallVideoPip: NSObject, AVPictureInPictureControllerDelegate {
+  private let callId: String
+  private weak var sourceView: UIView?
+  private let contentViewController = AVPictureInPictureVideoCallViewController()
+  private var controller: AVPictureInPictureController?
+  private var bridge: NativeVideoCallPipFrameBridge?
+  private var tapOn = false
+  private(set) var isRunning = false
+  private var tornDown = false
+
+  init(callId: String, sourceView: UIView) {
+    self.callId = callId
+    self.sourceView = sourceView
+    super.init()
+    contentViewController.preferredContentSize = CGSize(width: 9, height: 16)
+    contentViewController.view.backgroundColor = .black
+  }
+
+  /// 상대 영상이 켜져 있는 동안 반복 호출 — 컨트롤러·프레임 공급을 한 번만 준비한다.
+  func arm() {
+    guard !tornDown, let sourceView else { return }
+    if bridge == nil {
+      guard let uid = NativeVoiceCallAgoraEngine.shared.currentRemoteUid(callId: callId) else { return }
+      let b = NativeVideoCallPipFrameBridge(remoteUid: uid)
+      b.hostView.translatesAutoresizingMaskIntoConstraints = false
+      contentViewController.view.addSubview(b.hostView)
+      NSLayoutConstraint.activate([
+        b.hostView.topAnchor.constraint(equalTo: contentViewController.view.topAnchor),
+        b.hostView.leadingAnchor.constraint(equalTo: contentViewController.view.leadingAnchor),
+        b.hostView.trailingAnchor.constraint(equalTo: contentViewController.view.trailingAnchor),
+        b.hostView.bottomAnchor.constraint(equalTo: contentViewController.view.bottomAnchor),
+      ])
+      bridge = b
+    }
+    if controller == nil {
+      let source = AVPictureInPictureController.ContentSource(
+        activeVideoCallSourceView: sourceView,
+        contentViewController: contentViewController
+      )
+      let c = AVPictureInPictureController(contentSource: source)
+      c.canStartPictureInPictureAutomaticallyFromInline = true
+      c.delegate = self
+      controller = c
+      DibayCallLog.info("ios_video_upgrade_pip_armed", sessionId: callId)
+    }
+  }
+
+  func stopIfActive(reason: String) {
+    guard controller?.isPictureInPictureActive == true else { return }
+    controller?.stopPictureInPicture()
+    DibayCallLog.info("ios_video_upgrade_pip_stop", sessionId: callId, detail: "reason=\(reason)")
+  }
+
+  func teardown(reason: String) {
+    guard !tornDown else { return }
+    tornDown = true
+    if controller?.isPictureInPictureActive == true { controller?.stopPictureInPicture() }
+    controller?.canStartPictureInPictureAutomaticallyFromInline = false
+    controller?.delegate = nil
+    controller = nil
+    stopFrames()
+    bridge = nil
+    isRunning = false
+    DibayCallLog.info("ios_video_upgrade_pip_teardown", sessionId: callId, detail: "reason=\(reason)")
+  }
+
+  /// 앱이 비활성으로 바뀌는 순간 — PiP 가 준비돼 있으면 공급을 미리 건다.
+  func prepareFrames(reason: String) {
+    guard !tornDown, controller != nil else { return }
+    startFrames()
+    DibayCallLog.info("ios_video_upgrade_pip_frames_prepared", sessionId: callId, detail: "reason=\(reason) tap=\(tapOn)")
+  }
+
+  /// 앱으로 돌아왔는데 PiP 가 뜨지 않았으면(권한 창·알림 센터 등 inactive) 미리 건 공급을 푼다.
+  func releaseFramesIfNotRunning(reason: String) {
+    guard !isRunning, tapOn else { return }
+    stopFrames()
+    DibayCallLog.info("ios_video_upgrade_pip_frames_released", sessionId: callId, detail: "reason=\(reason)")
+  }
+
+  /// 프레임 공급은 PiP 직전(willResignActive)·PiP 중에만(영상 통화 PiP 와 같음 — 화면에 있을 때 변환 비용 없음).
+  private func startFrames() {
+    guard let bridge else { return }
+    bridge.activate()
+    if !tapOn { tapOn = NativeVoiceCallAgoraEngine.shared.startPipFrameTap(callId: callId, bridge) }
+  }
+
+  private func stopFrames() {
+    bridge?.deactivate()
+    if tapOn {
+      NativeVoiceCallAgoraEngine.shared.stopPipFrameTap(callId: callId)
+      tapOn = false
+    }
+  }
+
+  // MARK: AVPictureInPictureControllerDelegate
+
+  func pictureInPictureControllerWillStartPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+    isRunning = true
+    startFrames()
+    DibayCallLog.info("ios_video_upgrade_pip_entered", sessionId: callId, detail: "tap=\(tapOn)")
+  }
+
+  func pictureInPictureControllerDidStopPictureInPicture(_ pictureInPictureController: AVPictureInPictureController) {
+    isRunning = false
+    stopFrames()
+    DibayCallLog.info("ios_video_upgrade_pip_exited", sessionId: callId)
+  }
+
+  func pictureInPictureController(
+    _ pictureInPictureController: AVPictureInPictureController,
+    failedToStartPictureInPictureWithError error: Error
+  ) {
+    isRunning = false
+    stopFrames()
+    DibayCallLog.info("ios_video_upgrade_pip_failed", sessionId: callId, detail: "err=\(error.localizedDescription)")
+  }
+
+  /// PiP 의 「앱으로 돌아가기」 — 통화 화면은 그대로 떠 있으므로 바로 완료.
+  func pictureInPictureController(
+    _ pictureInPictureController: AVPictureInPictureController,
+    restoreUserInterfaceForPictureInPictureStopWithCompletionHandler completionHandler: @escaping (Bool) -> Void
+  ) {
+    completionHandler(true)
   }
 }

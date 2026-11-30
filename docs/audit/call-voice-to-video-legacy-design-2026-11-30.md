@@ -298,6 +298,43 @@
 - 기기 상태: iPhonebk 1.3.0 (76) 그대로(빌드 보호 장치가 76 미만 빌드를 막음). Samsung 마이크·카메라 권한 원래대로 끔, 96 그대로.
 - 앱 처음 실행: Samsung 1회(허용 범위) + iPhone 1회(Owner 아이콘).
 
+## 15. 4단계(화면 밖 표면 — 작은 창) 구현 (Owner 「4단계 시작」 2026-11-30)
+
+레거시 원본(Telegram)을 다시 확인해 정한 것 — Owner 「정하는 부분은 권장 부분으로」:
+
+| 항목 | Telegram | DIBAY 4단계 |
+|---|---|---|
+| Android PiP 영상 | 시스템 PiP 에 영상 표시, 화면이 켜져 있는 동안 내 카메라 계속 송출 | 같음. PiP 에서 영상 계속·카메라 유지. 화면 꺼짐·PiP 닫기(onStop)만 잠시 멈춤, PiP 중 화면이 다시 켜지면(onStart) 재개 |
+| Android PiP 모양 | 상대 영상 + 내 작은 화면 | **영상 1개(상대, 없으면 나)** — 앱의 영상 통화 PiP(내 화면 숨김)와 같은 모양으로 맞춤. 비율 9:16. 영상이 없으면 지금 음성 PiP(3:4·이름·시간) |
+| Android PiP 버튼 | 마이크·카메라·종료. 카메라는 PiP 들어갈 때 카메라를 쓰던 통화만, 미리보기 없이 바로 켜고 끔 (`CallPipActions`) | 같음. `CallPipActionPlan.plan(카메라 쓰던 통화, 카메라 켜짐)` — 버튼 수가 모자라면 기존 우선순위 |
+| Android 진행 중 알림 | 전환 뒤에도 그대로 | **그대로(바꾸지 않음)** — §5 표의 「알림 『영상 통화 중』」은 Telegram 원본과 달라 넣지 않음 |
+| iPhone PiP | `AVPictureInPictureVideoCallViewController` + 프레임 공급, 영상이 있을 때만, 버튼 없음 | 같음. **상대 영상이 켜져 있을 때만** 준비(앱을 나가면 자동으로 뜸), 상대 영상이 꺼지거나 통화 화면을 줄이면 닫음. 앱으로 돌아오면 PiP 닫고 통화 화면 |
+| iPhone 내 카메라 | 앱 뒤에서는 iOS 가 막음 | 지금처럼 앱 뒤에서는 잠시 멈춤(PiP 중에도), 돌아오면 재개 |
+
+바뀐 파일:
+- Android `NativeVoiceCallPipPresenter`(영상 비율·카메라 버튼) · `NativeVoiceCallActionReceiver`(`ACTION_PIP_CAMERA`) · `NativeVoiceCallActivity`(PiP 중 카메라 유지·영상 표시·PiP 카메라 버튼·PiP 파라미터 갱신 키에 영상 상태) · 시험 `NativeVoiceCallPipPresenterTest`.
+- iPhone `NativeVoiceCallViewController.swift`(새 `NativeVoiceCallVideoPip` — 영상 통화의 `NativeVideoCallPipFrameBridge` 재사용) · `NativeVoiceCallAgoraEngine.swift`(PiP 프레임 공급 걸기/풀기, 통화 끝날 때 해제). 새 파일 없음.
+- CTA SSOT `docs/dibay-call-minimized-surface-cta-ssot.md` §3(카메라 줄·S2 규칙)·§9(시험) · 검사 `scripts/verify-call-surface-cta-ssot.cjs`(음성 PiP 카메라 버튼).
+
+영향·회귀 위험:
+- 영상을 켜지 않은 일반 음성 통화: Android PiP 는 `plan(false,false)` 그대로(마이크·종료·3:4), iPhone 은 PiP 를 만들지 않음 → 지금과 같음(시험 `plainVoiceCallKeepsMicAndEndAt3x4`).
+- 공유 엔진: iPhone 프레임 공급은 PiP 가 떠 있는 동안만 걸고, 통화가 끝나면(영상을 쓴 통화) 엔진 정리에서 해제 → 다음 영상 통화의 PiP 공급과 겹치지 않음.
+- 구 바이너리: 웹·서버 변경 없음. 이 단계는 새 빌드(Android 97·iOS 77)를 깐 기기에서만 동작.
+- 롤백: 이 PR 되돌림 + 앞 빌드 재설치(서버 영향 없음).
+
+실기 확인 항목(전부 NOT_PROVEN — 실기 전):
+| # | 항목 |
+|---|---|
+| P1 | Android 전환 통화에서 홈 → PiP 에 상대 영상(9:16), 상대에게 내 카메라 계속 보임 |
+| P2 | Android PiP 버튼: 카메라 쓰던 통화 = 마이크·카메라·종료, 상대만 영상 = 마이크·종료 |
+| P3 | Android PiP 카메라 끄기 → 상대 화면에서 내 영상 사라짐 → 다시 켜기 → 돌아옴(미리보기 없음) |
+| P4 | Android PiP 중 화면 끔 → 카메라 멈춤 → 화면 켬 → 재개 |
+| P5 | Android PiP X → 통화 유지·카메라 멈춤 → 앱 통화로 돌아가면 재개 |
+| P6 | iPhone 전환 통화(상대 영상 켜짐)에서 홈 → PiP 에 상대 영상 |
+| P7 | iPhone PiP 탭(앱으로) → 통화 화면·영상 그대로, 내 카메라 재개 |
+| P8 | 영상 꺼진 일반 음성 통화 회귀: Android PiP 마이크·종료, iPhone PiP 안 뜸 |
+| P9 | 종료 → PiP·알림·카메라 2초 안 정리 |
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.
