@@ -13,6 +13,12 @@
 
 export type FeedAdCommunityCreativeKind = "mobile" | "wide";
 
+/**
+ * 라운지 광고 1개 = 그림 1장 (Owner 2026-11-30 「1배너당 1개만」 → 「1배너 자리에 3개가 슬라이드」 정정).
+ * 한 자리는 서로 다른 광고 최대 3개가 넘어간다(계약 그대로). 광고가 없으면 자리를 그리지 않는다(글 목록 그대로).
+ */
+export const FEED_AD_COMMUNITY_CREATIVES_PER_AD = 1;
+
 export type FeedAdCommunityCreativeSpec = {
   kind: FeedAdCommunityCreativeKind;
   /** 비율 W:H (정수) */

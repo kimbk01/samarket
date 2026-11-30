@@ -179,7 +179,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       is_active: Boolean((s.imageUrl ?? "").trim()),
     }))
     .filter((s) => s.image_url)
-    .slice(0, 3);
+    // 라운지 배너 = 그림 1장만 (Owner 2026-11-30) · 거래는 1~3장
+    .slice(0, domain === "community" ? 1 : 3);
 
   if (slides.length > 0) {
     const { error: cErr } = await sb.from("feed_ad_creatives").insert(slides);
