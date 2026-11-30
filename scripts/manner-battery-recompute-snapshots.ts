@@ -34,7 +34,7 @@ async function main() {
     ? await syncTradeRatingTrustEvents(sb as never, { asOf, dryRun })
     : null;
   if (tradeRating) console.error(JSON.stringify({ tradeRating }, null, 2));
-  const result = await recomputeAllCrewRep(sb as never, { cause: "policy_migration", dryRun, asOf });
+  const result = await recomputeAllCrewRep(sb as never, { cause: "policy_migration", dryRun, asOf, orphanLookbackDays: null });
   console.log(
     JSON.stringify(
       {
