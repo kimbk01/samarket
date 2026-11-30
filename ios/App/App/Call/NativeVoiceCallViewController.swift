@@ -160,6 +160,8 @@ final class NativeVoiceCallViewController: UIViewController {
 
   private func updateControlChrome(micChromeEnabled: Bool) {
     lastMicChromeEnabled = micChromeEnabled
+    // 감사 1 — 영상 버튼(오른쪽 아래)도 같은 때 갱신(마이크를 누르면 음성 버튼 줄만 다시 그려지던 결함).
+    updateVideoActionsChrome()
     applyMediaDisk(
       button: speakerButton,
       label: speakerLabel,
@@ -533,6 +535,8 @@ final class NativeVoiceCallViewController: UIViewController {
       NativeVoiceCallAgoraEngine.shared.stopLocalVideo(callId: boundCallId, reason: "preview_\(reason)")
     }
     DibayCallLog.info("ios_video_upgrade_preview_closed", sessionId: boundCallId, detail: "reason=\(reason)")
+    // 감사 4 — 미리보기 동안 끝난 자동 숨김을 다시 건다(공유 뒤에도 5초면 숨는다).
+    scheduleVideoChromeHide()
   }
 
   @objc private func onFlipTapped() {
@@ -713,7 +717,6 @@ final class NativeVoiceCallViewController: UIViewController {
       tapHintButton.isHidden = true
     }
     updateControlChrome(micChromeEnabled: lastMicChromeEnabled)
-    updateVideoActionsChrome(localOn: localOn)
     syncVideoPip(connected: connected, remoteOn: remoteOn)
   }
 
@@ -735,7 +738,9 @@ final class NativeVoiceCallViewController: UIViewController {
   }
 
   /// F3 — NativeVideoCallViewController.updateConnectedControlChrome 과 같은 아이콘·흐림.
-  private func updateVideoActionsChrome(localOn: Bool) {
+  private func updateVideoActionsChrome() {
+    let state = NativeVoiceCallVideoUpgrade.peek(boundCallId)
+    let localOn = (state?.localPublishing ?? false) && !(state?.localPausedForBackground ?? false)
     videoCameraButton.setImage(UIImage(systemName: localOn ? "video.fill" : "video.slash.fill"), for: .normal)
     videoCameraButton.accessibilityLabel = localOn ? DibayNativeCopy.text("call_camera_off") : DibayNativeCopy.text("call_camera_on")
     videoCameraButton.isEnabled = videoChromeEnabled

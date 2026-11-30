@@ -409,6 +409,7 @@ public class NativeVoiceCallActivity extends Activity
     setIntent(intent);
     if (videoPreviewOpen) closeVideoPreview("new_intent");
     videoUpgradeInFlight = false;
+    videoPreviewSuspendedDuringShare = false;
     pipCameraEligible = false;
     if (!bindIntent(intent)) return;
     if (preparing) {
@@ -999,6 +1000,12 @@ public class NativeVoiceCallActivity extends Activity
     if (!videoPreviewOpen) return;
     videoPreviewOpen = false;
     videoPreviewSuspended = false;
+    videoPreviewSuspendedDuringShare = false;
+    // 감사 4 — 미리보기 동안 멈춘 자동 숨김을 다시 건다.
+    if (videoLayoutActive && !videoChromeHidden) {
+      mainHandler.removeCallbacks(hideVideoChrome);
+      mainHandler.postDelayed(hideVideoChrome, VIDEO_CHROME_HIDE_MS);
+    }
     String sid = videoPreviewCallId != null ? videoPreviewCallId : callId;
     videoPreviewCallId = null;
     if (videoPreview != null) videoPreview.setVisibility(View.GONE);
@@ -1136,6 +1143,11 @@ public class NativeVoiceCallActivity extends Activity
   private void resumeVideoPreviewIfSuspended(String reason) {
     if (!videoPreviewOpen || !videoPreviewSuspended) return;
     if (isInPictureInPictureMode() || !isConnectedForVideo()) return;
+    if (dockMode) {
+      // 감사 2 — 작은 띠(Dock) 상태로 돌아오면 전체 화면 미리보기를 띄우지 않는다(이전처럼 닫음).
+      closeVideoPreview("dock");
+      return;
+    }
     videoPreviewSuspended = false;
     if (videoPreview != null) videoPreview.setVisibility(View.VISIBLE);
     NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
@@ -1167,7 +1179,8 @@ public class NativeVoiceCallActivity extends Activity
 
   private void setVideoChromeHidden(boolean hidden, String reason) {
     mainHandler.removeCallbacks(hideVideoChrome);
-    if (hidden && (!videoLayoutActive || videoPreviewOpen || inPipMode)) hidden = false;
+    // 감사 4 — 미리보기·작은 창 중에는 숨기지 않고 시간도 다시 걸지 않는다(미리보기를 닫을 때 다시 건다).
+    if (hidden && (!videoLayoutActive || videoPreviewOpen || inPipMode)) return;
     videoChromeHidden = hidden;
     if (!hidden && videoLayoutActive) mainHandler.postDelayed(hideVideoChrome, VIDEO_CHROME_HIDE_MS);
     NativeVoiceCallLog.info("video_upgrade_chrome", callId, "hidden=" + hidden + " reason=" + reason);
