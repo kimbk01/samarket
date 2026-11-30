@@ -118,15 +118,15 @@ export async function loadAdminStorePartnerAgreementList(
       return { id: String(st.id ?? ""), approved: a === "approved" || a === "suspended" };
     })
   );
+  // 실제 무료 끝 = 예전 0% 정책 행(지난 것 제외, 끝 없음 = 계속)과 감면 규칙 중 더 늦은 쪽 — 상세와 같은 규칙
+  const nowMs = Date.now();
+  for (const [sid, p] of [...policyByStore]) {
+    if (p.endsAt && Date.parse(p.endsAt) <= nowMs) policyByStore.delete(sid);
+  }
   if (coverage.ok) {
-    // 실제 무료 끝 = 예전 0% 정책 행(지난 것 제외)과 감면 규칙 중 더 늦은 쪽 (재감사 2회차)
-    const nowMs = Date.now();
-    for (const [sid, p] of [...policyByStore]) {
-      if (p.endsAt && Date.parse(p.endsAt) <= nowMs) policyByStore.delete(sid);
-    }
     for (const [sid, c] of coverage.byStore) {
       const prev = policyByStore.get(sid);
-      if (!prev || !prev.endsAt || Date.parse(c.endsAt) > Date.parse(prev.endsAt)) {
+      if (!prev || (prev.endsAt != null && Date.parse(c.endsAt) > Date.parse(prev.endsAt))) {
         policyByStore.set(sid, { endsAt: c.endsAt, createdAt: prev?.createdAt ?? "" });
       }
     }

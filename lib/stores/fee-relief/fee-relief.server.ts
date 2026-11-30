@@ -175,7 +175,9 @@ export async function ensureStoreLaunchFreeRelief(
   const promise = await loadFeeReliefLaunchPromise(sb);
   if (!promise.ok) return { ok: false, error: promise.error };
   const promiseEndMs = promise.value ? Date.parse(promise.value.endsAt) : NaN;
-  const promiseCovers = Number.isFinite(promiseEndMs) && promiseEndMs >= Date.parse(target);
+  // 이미 시작한 약속만 「덮는다」 — 시작 전 약속을 믿고 매장 규칙을 끝내면 그 사이 무료 공백이 생긴다 (재감사 3회차)
+  const promiseStarted = promise.value != null && Date.parse(promise.value.startsAt) <= now.getTime();
+  const promiseCovers = promiseStarted && Number.isFinite(promiseEndMs) && promiseEndMs >= Date.parse(target);
 
   // 이 매장 전용 무료 규칙
   const { data: existing, error } = await sb
