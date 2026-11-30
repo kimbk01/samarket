@@ -1,8 +1,8 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { DeliveryAdBanner } from "@/components/stores/advertising/DeliveryAdBanner";
+import { DeliveryAdBannerCarousel } from "@/components/stores/advertising/DeliveryAdBannerCarousel";
+import { BANNER_PLACEMENT_CAPACITY_SSOT } from "@/lib/ads/banner-placement-capacity-ssot";
 import { inventoryViewFromKey } from "@/lib/stores/advertising/delivery-ad-banner-contract";
 import type { PhysicalBannerResolvedSlide } from "@/lib/stores/load-delivery-ad-physical-banners";
 import {
@@ -14,13 +14,17 @@ import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 
 const BEFORE_REST_BANNERS_API = "/api/stores/home-before-rest-banners" as const;
 
+/** 넘김 간격 — 이 자리에 따로 정한 값이 없으면 홈 상단 배너와 같은 간격 */
+const AUTO_MS =
+  BANNER_PLACEMENT_CAPACITY_SSOT.STORES_HOME_INLINE_1.rotationIntervalMs ??
+  BANNER_PLACEMENT_CAPACITY_SSOT.STORES_HOME_HERO.rotationIntervalMs;
+
 /**
  * Stage 2 — HOME Banner before rest_stores.
- * Composition slot `homeBannerBeforeRest` owns enable; single creative (not HERO carousel).
+ * Composition slot `homeBannerBeforeRest` owns enable; 판 최대 3개 넘김 (설계 §6 · 2026-12-01).
  * Does not use native rest_stores insertion planner.
  */
 export function StoresHomeBeforeRestBanner({ refreshKey = 0 }: { refreshKey?: number }) {
-  const { t } = useI18n();
   const [banners, setBanners] = useState<PhysicalBannerResolvedSlide[] | null>(null);
 
   /**
@@ -70,15 +74,8 @@ export function StoresHomeBeforeRestBanner({ refreshKey = 0 }: { refreshKey?: nu
     );
   }
 
-  const slide = banners[0] ?? null;
-  if (!slide) {
-    return (
-      <div
-        className="hidden"
-        data-stores-home-before-rest-banner="empty"
-        aria-hidden
-      />
-    );
+  if (banners.length === 0) {
+    return <div className="hidden" data-stores-home-before-rest-banner="empty" aria-hidden />;
   }
 
   const inventory = inventoryViewFromKey("STORES_HOME_INLINE_1");
@@ -90,24 +87,15 @@ export function StoresHomeBeforeRestBanner({ refreshKey = 0 }: { refreshKey?: nu
       data-stage2-banner-slot="HOME_BEFORE_REST"
       data-stage2-banner-aspect="2/1"
       data-stage2-banner-continuation="fixed_once_per_surface"
+      data-stage2-banner-count={banners.length}
     >
-      <DeliveryAdBanner
-        key={slide.id}
+      {/* 광고 어드민 통합 설계 §6 (2026-12-01): 판 개수(최대 3)만큼 넘김 — 홈 상단 배너와 같은 넘김 */}
+      <DeliveryAdBannerCarousel
+        slides={banners}
         inventory={inventory}
-        creative={{
-          assetUrl: slide.imageUrl,
-          headline: slide.title,
-          subcopy: slide.subtitle,
-          alt: slide.title,
-        }}
-        destination={{ href: slide.ctaHref }}
-        adLabel={slide.isSampleStore ? t("store_insertion_sample_ad") : t("store_insertion_sponsored")}
-        renderContext="customer"
-        campaignId={slide.id}
-        exposureToken={slide.exposureToken}
-        onAssetError={() => {
+        autoMs={AUTO_MS}
+        onAssetError={(failedId) => {
           // ADC-09: 이미지가 깨진 배너는 슬롯에서 제외 (대체 이미지 + 「광고」 라벨 노출 금지)
-          const failedId = slide.id;
           setBanners((prev) => (prev ? prev.filter((b) => b.id !== failedId) : prev));
         }}
       />

@@ -6,7 +6,7 @@ export const productionMigrationLabelsMessages = {
     prod_mig_domain_product: "Product",
     prod_mig_domain_chat: "Chat",
     prod_mig_domain_report: "Report",
-    prod_mig_domain_point: "Point",
+    prod_mig_domain_point: "포인트",
     prod_mig_domain_ad: "Ad",
     prod_mig_domain_ops: "Ops",
     prod_mig_domain_recommendation: "Recommendation",

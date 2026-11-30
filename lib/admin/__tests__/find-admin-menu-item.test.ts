@@ -11,21 +11,14 @@ describe("find-admin-menu-item", () => {
   it("finds ads workspace leaves by key", () => {
     const ads = findAdminMenuByKey(adminMenu, "ads");
     expect(ads?.children?.length).toBeGreaterThan(0);
-    // 재감사: 광고 7개는 「광고 운영」 섹션 안 — 키로 찾기는 그대로
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고·배너 10개 메뉴 — 키로 찾기
     expect(findAdminMenuByKey(ads?.children ?? [], "ads-advertising-workspace")?.path).toBe("/admin/advertising");
-    expect(findAdminMenuByKey(ads?.children ?? [], "ads-authority-boosts")).toBeTruthy();
-    expect(findAdminMenuByKey(ads?.children ?? [], "ads-authority-applications")).toBeTruthy();
-    expect(findAdminMenuByKey(adminMenu, "ads-authority-operations")?.path).toBe(
-      "/admin/advertising/operations"
-    );
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ops")?.path).toBe(
-      "/admin/delivery-ads/manage"
-    );
-    // legacy flat Delivery ops key must stay absent (dual-stack menu leaf is delivery-ads-ops)
+    expect(findAdminMenuByKey(ads?.children ?? [], "ads-console-all")?.path).toBe("/admin/advertising/ads");
+    expect(findAdminMenuByKey(ads?.children ?? [], "ads-console-approvals")?.path).toBe("/admin/advertising/approvals");
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-operations")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ops")).toBeUndefined();
     expect(ads?.children?.some((c) => c.key === "ads-delivery-ops")).toBe(false);
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
+    expect(findAdminMenuByKey(adminMenu, "ads-applications")).toBeUndefined();
   });
 
   it("trade no longer owns ads-applications primary; keeps reports", () => {
@@ -33,7 +26,9 @@ describe("find-admin-menu-item", () => {
     const tradeChildren = findAdminMenuByKey(adminMenu, "trade")?.children ?? [];
     expect(findAdminMenuByKey(tradeChildren, "ads-applications")).toBeUndefined();
     expect(findAdminMenuByKey(tradeChildren, "reports-posts")).toBeTruthy();
-    expect(findAdminMenuByKey(tradeChildren, "trade-promotions")).toBeTruthy();
+    // 광고 어드민 통합 (2026-12-01): 마켓 광고 = 전체 광고 거른 링크 하나
+    expect(findAdminMenuByKey(tradeChildren, "trade-promotions")).toBeUndefined();
+    expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=trade");
   });
 
   it("finds internal tools section under system (J-AMD-5)", () => {

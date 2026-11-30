@@ -8,12 +8,11 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
  * Slice 3 — COMMUNITY vertical relation/presentation (no new writers / correlation / badge).
  */
 describe("Admin Community vertical relation contract", () => {
-  it("Community promotions page is a community-scoped screen (설계 v2 §C-12) with a link to all boosts", () => {
-    // 승인 절차 없음 — 노출 중지/재개/종료만. 거래 포함 전체 상위노출은 링크로 유지.
+  it("Community promotions page → 전체 광고(상위노출 · 정보공유) — 광고 어드민 통합 2026-12-01", () => {
+    // 옛 목록 주소는 새 화면으로 넘긴다(거름 유지). 처리 버튼은 광고 상세의 판정 표 하나.
     const page = read("app/admin/community/promotions/page.tsx");
-    expect(page).not.toContain("redirect(");
-    expect(page).toContain("AdminCommunityPromotionsPage");
-    expect(page).toContain("/admin/advertising/boosts");
+    expect(page).toContain("redirect(");
+    expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
     expect(page).not.toContain("AdminAdApplicationsPage");
     const screen = read("components/admin/community/promotions/AdminCommunityPromotionsPage.tsx");
     expect(screen).toContain("/admin/advertising/boosts");

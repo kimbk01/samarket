@@ -1,0 +1,131 @@
+[
+  {
+    "step": "pause_smile",
+    "data": {
+      "ok": true,
+      "end_at": "2026-12-14T14:46:45.261015+00:00",
+      "status": "paused",
+      "paused_at": "2026-11-30T15:57:19.620045+00:00"
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "d59f2ea3-fbeb-40f6-8d8d-dd6ebc4c1734",
+    "data": {
+      "id": "d59f2ea3-fbeb-40f6-8d8d-dd6ebc4c1734",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "4ab53335-0c1e-40d6-8de3-308eecc50859",
+    "data": {
+      "id": "4ab53335-0c1e-40d6-8de3-308eecc50859",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "3316ead9-ed97-433c-a265-c7b7c9500d57",
+    "data": {
+      "id": "3316ead9-ed97-433c-a265-c7b7c9500d57",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "3a319207-951d-401f-a8f0-0aa061363c3e",
+    "data": {
+      "id": "3a319207-951d-401f-a8f0-0aa061363c3e",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "fcbf7bf0-0404-4b32-b4da-c8f760f9925a",
+    "data": {
+      "id": "fcbf7bf0-0404-4b32-b4da-c8f760f9925a",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "delete_test",
+    "id": "76806c04-9877-498c-a8f5-6cf8e847b4fb",
+    "data": {
+      "id": "76806c04-9877-498c-a8f5-6cf8e847b4fb",
+      "ok": true,
+      "kind": "feed_campaign",
+      "mode": "soft",
+      "preview": false,
+      "needs_fault": false,
+      "paid_amount": 0,
+      "refund_unit": "none",
+      "refund_amount": 0
+    }
+  },
+  {
+    "step": "product_off",
+    "id": "feed_banner_community_all_3",
+    "data": {
+      "id": "feed_banner_community_all_3",
+      "is_active": false,
+      "updated_at": "2026-11-30T15:57:21.194+00:00"
+    },
+    "error": null
+  },
+  {
+    "step": "product_off",
+    "id": "feed_banner_community_all_7",
+    "data": {
+      "id": "feed_banner_community_all_7",
+      "is_active": false,
+      "updated_at": "2026-11-30T15:57:21.72+00:00"
+    },
+    "error": null
+  },
+  {
+    "step": "product_off",
+    "id": "feed_banner_community_all_14",
+    "data": {
+      "id": "feed_banner_community_all_14",
+      "is_active": false,
+      "updated_at": "2026-11-30T15:57:22.055+00:00"
+    },
+    "error": null
+  }
+]

@@ -157,7 +157,7 @@ export const popupSsotWordingMessages = {
     popup_q_use_gift_forfeit: "남은 {amount}이 소멸해도 상품권을 사용할까요?",
     popup_btn_use: "사용",
     popup_q_submit_order: "이 내용으로 주문할까요?",
-    popup_q_buy_gift_amount: "{amount} Point로 상품권을 구매할까요?",
+    popup_q_buy_gift_amount: "{amount} 포인트로 상품권을 구매할까요?",
     popup_btn_buy: "구매",
     popup_q_charge_cash: "Cash를 충전할까요?",
     popup_btn_cash_manage: "Cash 관리",

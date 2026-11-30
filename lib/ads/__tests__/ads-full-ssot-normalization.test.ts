@@ -50,37 +50,21 @@ describe("Ads FULL SSOT normalization", () => {
     );
   });
 
-  it("PHASE5 — ads-legacy kept in menu tree but retired from PUBLIC sidebar", () => {
-    const legacy = findAdminMenuByKey(adminMenu, "ads-legacy");
-    expect(legacy).toBeTruthy();
-    expect(legacy?.sidebarPublic).toBe(false);
-    // Routing tree still includes ads-legacy (deep-link matchPaths).
+  it("PHASE5 — 광고·배너 10개 메뉴 (광고 어드민 통합 2026-12-01 · 설계 v3 §4 · 숨김 legacy 삭제)", () => {
+    expect(findAdminMenuByKey(adminMenu, "ads-legacy")).toBeUndefined();
     const routingAds = filterMenuByRole(adminMenu, "master").find((i) => i.key === "ads");
-    expect(routingAds?.children?.some((c) => c.key === "ads-legacy")).toBe(true);
-    // PUBLIC sidebar retires ads-legacy.
-    const publicAds = filterMenuForPublicSidebar(routingAds?.children ?? []);
-    expect(publicAds.some((c) => c.key === "ads-legacy")).toBe(false);
-    const keys = publicAds.map((c) => c.key);
-    // 재감사 (Owner 승인 2026-10-30): 광고·프로모션 통합 관리 섹션. 원래 7개는 「광고 운영」 안 그대로.
-    expect(keys).toEqual([
-      "ads-section-operations",
-      "ads-section-banners",
-      "ads-section-popups",
-      "ads-section-promotions",
-      "ads-section-startup",
-    ]);
-    expect(
-      (routingAds?.children?.find((c) => c.key === "ads-section-operations")?.children ?? []).map((c) => c.key)
-    ).toEqual([
+    const publicAds = filterMenuForPublicSidebar(routingAds?.children ?? []).map((c) => c.key);
+    expect(publicAds).toEqual([
       "ads-advertising-workspace",
-      "ads-authority-boosts",
-      "ads-authority-applications",
-      "ads-authority-operations",
-      "ads-authority-placements",
+      "ads-console-all",
+      "ads-console-approvals",
+      "ads-console-new",
       "ads-authority-products",
-      "ads-authority-history",
-      // 설계 ads-admin-ssot §5 (2026-11-07): 공통 「충전·문의」
+      "ads-authority-placements",
+      "ads-console-sanctions",
+      "ads-console-payments",
       "ads-authority-charge-inquiry",
+      "ads-authority-history",
     ]);
   });
 

@@ -4,9 +4,9 @@ import { DIBAY_SERVICE_BRAND as B } from "../../brand/dibay-service-brand";
  */
 export const copyAdminL25AdsMessages = {
   ko: {
-    admin_ads_community_point_top_exposure_note: "커뮤니티 내 포인트 상위노출입니다. Feed Ads·배달 광고 집행과는 별도입니다.",
+    admin_ads_community_point_top_exposure_note: "커뮤니티 상위노출입니다. 피드 배너·배달 광고 집행과는 별도입니다.",
     admin_ads_intro_state_live: "게시 중",
-    admin_ads_intro_state_paused: "일시정지",
+    admin_ads_intro_state_paused: "일시중지",
     admin_ads_intro_state_unpublished: "게시 안 함",
     admin_ads_listing_private: "비공개",
     admin_exposure_policy_save_failed: "정책 저장에 실패했습니다.",
@@ -100,7 +100,7 @@ export const copyAdminL25AdsMessages = {
     admin_ptr_approve_go_live: "승인 후 노출 시작",
     admin_ptr_reject: "반려",
     admin_ptr_resume: "다시 노출",
-    admin_ptr_changes_reach_apps_within_5: "반영까지 최대 5분(앱의 광고 캐시). 광고 조회가 실패해도 새로고침은 그대로 동작합니다.",
+    admin_ptr_changes_reach_apps_within_5: "반영까지 최대 5분(앱의 광고 임시 데이터). 광고 조회가 실패해도 새로고침은 그대로 동작합니다.",
     admin_ptr_performance: "성과",
     admin_ptr_impressions: "노출",
     admin_ptr_clicks: "클릭",
@@ -159,7 +159,7 @@ export const copyAdminL25AdsMessages = {
     admin_ptr_approve_go_live_confirm: "승인하고 바로 노출할까요? 실제 앱의 새로고침 화면에 표시됩니다.",
     admin_ptr_reject_confirm: "반려할까요?",
     /** PT-02: 앱 광고 캐시 5분(계약) — 「곧바로」가 아니다 */
-    admin_ptr_stop_confirm: "노출을 중지할까요? 앱에는 최대 5분 안에 반영돼요.",
+    admin_ptr_stop_confirm: "노출을 일시중지할까요? 앱에는 최대 5분 안에 반영돼요.",
     admin_ptr_resume_confirm: "다시 노출할까요?",
     admin_ptr_end_confirm: "종료할까요? 종료한 광고는 다시 켤 수 없고, 앱에는 최대 5분 안에 반영돼요.",
     admin_ptr_band_role_phone: "휴대폰 (폭 {px}px 미만) — 필수",
@@ -216,7 +216,7 @@ export const copyAdminL25AdsMessages = {
     admin_rec_no_behavior_insights: "사용자 행동 인사이트가 없습니다.",
   },
   en: {
-    admin_ads_community_point_top_exposure_note: "Community Point-based top exposure. Separate from Feed Ads and Delivery ad execution.",
+    admin_ads_community_point_top_exposure_note: "Community top exposure. Separate from feed banners and delivery ad execution.",
     admin_ads_intro_state_live: "Live",
     admin_ads_intro_state_paused: "Paused",
     admin_ads_intro_state_unpublished: "Not published",

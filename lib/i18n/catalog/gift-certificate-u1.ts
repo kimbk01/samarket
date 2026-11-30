@@ -63,7 +63,7 @@ export const giftCertificateU1Messages = {
     gift_owner_field_face: "희망 Face Value",
     gift_owner_field_image: "디자인 / 이미지",
     gift_owner_field_notes: "설명·사용 조건·메모",
-    gift_owner_field_price: "희망 판매가 (Point)",
+    gift_owner_field_price: "희망 판매가 (포인트)",
     gift_owner_field_title: "상품권 이름",
     gift_owner_history_title: "신청 내역",
     gift_owner_home_title: "상품권 판매 상태",

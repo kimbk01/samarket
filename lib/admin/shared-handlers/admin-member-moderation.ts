@@ -16,6 +16,10 @@ import { insertModerationEvent, invalidateAllUserSessions } from "@/lib/admin/ad
 import { moderationActionToProfilePatch } from "@/lib/admin-users/moderation-status";
 import { assertMemberModerationTargetAllowed } from "@/lib/admin-users/member-moderation-target";
 import { releaseSupportAssignmentsIfNoSupportPermission } from "@/lib/support/support-assignee-permission-sync";
+import {
+  safePauseAdvertiserRunningAds,
+  type PauseAdvertiserAdsResult,
+} from "@/lib/ads/sanctions/pause-advertiser-ads";
 
 
 const ACTIONS = ["warn", "suspend", "ban", "restore"] as const;
@@ -271,12 +275,15 @@ export async function handleAdminMemberModerationPost(
     });
     // 고객센터 S-7: 차단(로그인 불가)도 정지와 같은 규칙 — 진행 중 담당 해제 + 답 못 받은 고객 글 전원 다시 알림
     await releaseSupportAssignmentsIfNoSupportPermission(sb, { userId, changedBy: actor.userId });
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) 노출 중 → 일시중지
+    const adsPaused = await safePauseAdvertiserRunningAds(sb, { memberId: userId, actorId: actor.userId, reason });
     return NextResponse.json({
       ok: true,
       result: "SUCCESS",
       logId,
       status: toStatus,
       owner_store_sales: { suspended: ownerStoreSales.filter((r) => r.changed) },
+      ads_paused: adsPaused,
     });
   }
 
@@ -423,6 +430,7 @@ export async function handleAdminMemberModerationPost(
   });
 
   let ownerStoreSales: Record<string, unknown> | undefined;
+  let adsPaused: PauseAdvertiserAdsResult | undefined;
   if (action === "suspend") {
     const res = await suspendOwnerStoreSalesOnMemberSanction(sb, {
       userId,
@@ -431,6 +439,8 @@ export async function handleAdminMemberModerationPost(
       reason,
     });
     ownerStoreSales = { suspended: res.filter((r) => r.changed) };
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) 노출 중 → 일시중지
+    adsPaused = await safePauseAdvertiserRunningAds(sb, { memberId: userId, actorId: actor.userId, reason });
   } else if (action === "restore") {
     ownerStoreSales = { still_suspended: await listOwnerStoresSalesSuspendedBySanction(sb, userId) };
   }
@@ -440,5 +450,6 @@ export async function handleAdminMemberModerationPost(
     logId,
     status: toStatus,
     ...(ownerStoreSales ? { owner_store_sales: ownerStoreSales } : {}),
+    ...(adsPaused ? { ads_paused: adsPaused } : {}),
   });
 }

@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { checkStoreDeliveryMenuBeforeExpose } from "@/lib/stores/delivery-menus/store-delivery-menu-guard.server";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { appendStoreApplicationEvent } from "@/lib/stores/store-application-events.server";
+import { safePauseAdvertiserRunningAds } from "@/lib/ads/sanctions/pause-advertiser-ads";
 import { resolveAdminNotificationsForWork } from "@/lib/admin/notifications/admin-notification-service";
 import { isStorePhoneUsedByOtherStore } from "@/lib/stores/store-phone-otp-service";
 import {
@@ -357,6 +358,10 @@ export async function executeAdminStorePatchAction(input: {
       reason,
       adminActorId: actorId,
     });
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 운영 중지된 매장의 노출 중 광고 → 일시중지
+    if (action === "suspend_store") {
+      await safePauseAdvertiserRunningAds(sb as SupabaseClient, { storeIds: [id], actorId, reason });
+    }
     if (partnerGate) {
       return auditOk(before, { ...patch, partner_gate: partnerGate }, { meta: { partner_gate: partnerGate } });
     }
@@ -560,6 +565,10 @@ export async function executeAdminStorePatchAction(input: {
     }
     const visOwnerId = String((store as { owner_user_id?: unknown }).owner_user_id ?? "").trim();
     if (visOwnerId) invalidateMeStoresListServerCache(visOwnerId);
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 관리자가 매장을 비노출로 → 그 매장 노출 중 광고 일시중지
+    if (!visible && store.is_visible === true) {
+      await safePauseAdvertiserRunningAds(sb as SupabaseClient, { storeIds: [id], actorId, reason });
+    }
     return auditOk(before, visPatch);
   }
 

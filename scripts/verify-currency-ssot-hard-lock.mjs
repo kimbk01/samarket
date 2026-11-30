@@ -56,8 +56,8 @@ if (!display.includes("formatCurrencyAmount")) {
 if (!display.includes('coin: { en: "Coin", ko: "Coin" }')) {
   fail("Coin must use the canonical Coin label in all languages");
 }
-if (!display.includes('cash: { en: "Cash", ko: "캐시" }')) {
-  fail("Cash must use the canonical Cash/캐시 label");
+if (!display.includes('cash: { en: "Cash", ko: "Cash" }')) {
+  fail("Cash must use the canonical Cash label in all languages (Owner D1)");
 }
 if (!display.includes('coin: ["convert_to_cash", "withdraw", "history"]')) {
   fail("Coin actions must exclude recharge");

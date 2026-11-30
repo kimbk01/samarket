@@ -29,6 +29,7 @@ import {
   isFeedAdCommunityTopicTargetAllowed,
   normalizeFeedAdTopicSlug,
   selectCampaignForPlacement,
+  selectCampaignsForPlacement,
   type FeedAdCampaignView,
 } from "@/lib/ads/feed-ad-placement";
 import {
@@ -215,7 +216,7 @@ describe("multi-advertiser pool selection", () => {
     };
   }
 
-  it("eligible pool keeps A/B/C; stable seed rotates across sessions/slots", () => {
+  it("eligible pool keeps A/B/C — 세션이 바뀌면 첫 자리 첫 광고가 고르게 바뀐다", () => {
     const pool = [
       camp({ id: "A", priority: 1 }),
       camp({ id: "B", priority: 1 }),
@@ -227,40 +228,26 @@ describe("multi-advertiser pool selection", () => {
       nowMs: 3_600_000 * 100,
     };
     const ids = new Set(
-      [
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s0", slotOrdinal: 0 })?.id,
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s1", slotOrdinal: 0 })?.id,
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s2", slotOrdinal: 0 })?.id,
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s0", slotOrdinal: 1 })?.id,
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s0", slotOrdinal: 2 })?.id,
-        selectCampaignForPlacement(pool, { ...base, feedSessionId: "s3", slotOrdinal: 3 })?.id,
-      ].filter(Boolean)
+      Array.from({ length: 30 }, (_, i) =>
+        selectCampaignForPlacement(pool, { ...base, feedSessionId: `s${i}`, slotOrdinal: 0 })?.id
+      ).filter(Boolean)
     );
-    expect(ids.size).toBe(3);
-    expect(ids.has("A")).toBe(true);
-    expect(ids.has("B")).toBe(true);
-    expect(ids.has("C")).toBe(true);
+    expect([...ids].sort()).toEqual(["A", "B", "C"]);
   });
 
-  it("anti-repeat: adjacent slots differ when eligible.length > 1", () => {
-    const pool = [
-      camp({ id: "A", priority: 1 }),
-      camp({ id: "B", priority: 1 }),
-      camp({ id: "C", priority: 1 }),
-    ];
+  it("같은 광고는 한 화면 한 자리에만 — 광고 7개 = 자리 3곳(3·3·1) · 4번째 자리부터 빈 배열 (설계 §6 2026-12-01)", () => {
+    const pool = ["A", "B", "C", "D", "E", "F", "G"].map((id) => camp({ id, priority: 1 }));
     const base = {
       domain: "community" as const,
       placement: "COMMUNITY_HOME" as const,
       nowMs: 3_600_000 * 42,
       feedSessionId: "anti-repeat-sess",
     };
-    for (let o = 1; o < 12; o += 1) {
-      const prev = selectCampaignForPlacement(pool, { ...base, slotOrdinal: o - 1 });
-      const cur = selectCampaignForPlacement(pool, { ...base, slotOrdinal: o });
-      expect(prev?.id).toBeTruthy();
-      expect(cur?.id).toBeTruthy();
-      expect(cur?.id).not.toBe(prev?.id);
-    }
+    const slots = [0, 1, 2, 3, 4].map((o) => selectCampaignsForPlacement(pool, { ...base, slotOrdinal: o }));
+    expect(slots.map((s) => s.length)).toEqual([3, 3, 1, 0, 0]);
+    const all = slots.flat().map((c) => c.id);
+    expect(new Set(all).size).toBe(all.length);
+    expect([...all].sort()).toEqual(["A", "B", "C", "D", "E", "F", "G"]);
   });
 });
 

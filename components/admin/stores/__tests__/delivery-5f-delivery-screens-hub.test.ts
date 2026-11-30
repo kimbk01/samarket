@@ -47,9 +47,10 @@ describe("5-F 배달 화면 구성 허브", () => {
     expect(read("components/admin/stores/AdminStoresCategoryPolicyPage.tsx")).toContain("router.replace(`${pathname}");
   });
 
-  it("/admin/advertising/direct/delivery → /admin/delivery-ads/first-party/new 리다이렉트", () => {
+  it("/admin/advertising/direct/delivery → 광고 등록 › DIPICK 배너 (광고 어드민 통합 2026-12-01 · 같은 생성 화면)", () => {
     const page = read("app/admin/advertising/direct/delivery/page.tsx");
-    expect(page).toContain("redirect(DELIVERY_AD_ADMIN_ROUTES.firstPartyNew)");
+    expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/advertising/direct/delivery"');
     expect(page).not.toContain("AdminAdsDirectDeliveryCreateView");
+    expect(read("components/admin/ads-console/new/AdsConsoleNewKindView.tsx")).toContain("AdminDeliveryAdFirstPartyCreateView");
   });
 });

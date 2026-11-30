@@ -1,12 +1,12 @@
 /**
- * 라운지 배너 자리 배분 — 공정한 무작위 (Owner 「누구는 먼저·누구는 늦게가 아니라 랜덤 규칙으로」 승인 2026-11-30).
+ * 피드 배너 자리 배분(정보공유·마켓 공통 — 광고 어드민 통합 설계 §6 · 2026-12-01) — 공정한 무작위 (Owner 「누구는 먼저·누구는 늦게가 아니라 랜덤 규칙으로」 승인 2026-11-30).
  * 설계: docs/audit/lounge-pawn-banner-2026-11-30/slot-contract-design.html §2
  *
  * - 한 번 섞는 시점 = 화면 세션 씨앗(`feedSessionId` — 앱을 열 때·당겨 새로고침할 때 새로 만든다).
  *   같은 씨앗 안에서는 스크롤·다음 페이지를 불러와도 같은 결과.
  * - 그 화면 광고 전부를 한 번에 고르게 섞는다(씨앗 고정 피셔-예이츠). 우선순위·등록 순서·금액은 쓰지 않는다.
- * - 섞은 줄을 앞에서부터 한 자리 최대 3개씩 준다. 한 바퀴(모든 광고 한 번씩)를 다 돌기 전에는 같은 광고가 다시 나오지 않는다.
- * - 바퀴가 끝나면 새로 섞는다. 바로 앞 광고와 같은 광고가 이어 붙지 않게, 한 자리 안에서 같은 광고가 두 번 나오지 않게 한다.
+ * - 섞은 줄을 앞에서부터 한 자리 최대 3개씩 나눈다. 자리 수 = 올림(광고 수 ÷ 3) — 광고 3개까지는 배너 자리 1곳,
+ *   4~6개는 2곳 … (Owner 「배너는 자리 중복이 안 된다」 2026-11-30). 같은 광고가 두 자리에 나오지 않고, 남는 자리는 그리지 않는다.
  * Math.random() 금지(같은 씨앗이면 같은 결과여야 화면이 흔들리지 않는다).
  */
 import { feedAdStableHash } from "@/lib/ads/feed-ad-slot-policy";
@@ -48,42 +48,41 @@ export function planFeedAdRandomSlots<T extends { id: string }>(
   perSlot: number = FEED_AD_RANDOM_SLOT_SIZE
 ): T[][] {
   const base = [...new Map(pool.map((c) => [c.id, c])).values()].sort((a, b) => a.id.localeCompare(b.id));
+  if (base.length === 0 || slotCount <= 0) return [];
+  const size = Math.max(1, perSlot);
+  const shuffled = feedAdSeededShuffle(base, feedAdSeededRandom(`${seed}|lounge-random-slots|v2`));
   const slots: T[][] = [];
-  if (base.length === 0 || slotCount <= 0) return slots;
-  const size = Math.max(1, Math.min(perSlot, base.length));
-  const rand = feedAdSeededRandom(`${seed}|lounge-random-slots|v1`);
-  let round: T[] = [];
-  let lastId: string | null = null;
-  const nextRound = () => {
-    const shuffled = feedAdSeededShuffle(base, rand);
-    // 바퀴 이음새: 바로 앞 광고와 같은 광고로 시작하지 않게
-    if (shuffled.length > 1 && shuffled[0]!.id === lastId) {
-      const first = shuffled[0]!;
-      shuffled[0] = shuffled[1]!;
-      shuffled[1] = first;
-    }
-    return shuffled;
-  };
-  for (let s = 0; s < slotCount; s += 1) {
-    const slot: T[] = [];
-    const used = new Set<string>();
-    const deferred: T[] = [];
-    while (slot.length < size) {
-      if (round.length === 0) round = nextRound();
-      const cand = round.shift()!;
-      if (used.has(cand.id)) {
-        // 한 자리 안 중복 — 다음 자리 앞으로 미룬다
-        deferred.push(cand);
-        continue;
-      }
-      slot.push(cand);
-      used.add(cand.id);
-      lastId = cand.id;
-    }
-    if (deferred.length) round = [...deferred, ...round];
-    slots.push(slot);
+  for (let s = 0; s < slotCount && s * size < shuffled.length; s += 1) {
+    slots.push(shuffled.slice(s * size, (s + 1) * size));
   }
   return slots;
+}
+
+/** 이 화면에 그릴 배너 자리 수 = 올림(광고 수 ÷ 3) */
+export function feedAdRandomSlotCount(poolSize: number, perSlot: number = FEED_AD_RANDOM_SLOT_SIZE): number {
+  return poolSize > 0 ? Math.ceil(poolSize / Math.max(1, perSlot)) : 0;
+}
+
+/**
+ * 섞는 씨앗 — 화면 열쇠(없으면 위치·카테고리·주제) + 화면 세션. 정보공유·마켓 화면과 서버 비풀 경로가 같은 값을 쓴다.
+ */
+export function feedAdRandomSlotSeed(input: {
+  surfaceKey?: string | null;
+  placement?: string | null;
+  categoryId?: string | null;
+  topicSlug?: string | null;
+  feedSessionId?: string | null;
+}): string {
+  const surface =
+    String(input.surfaceKey ?? "").trim() ||
+    [
+      String(input.placement ?? "").trim(),
+      String(input.categoryId ?? "").trim(),
+      String(input.topicSlug ?? "").trim().toLowerCase(),
+    ]
+      .filter(Boolean)
+      .join(":");
+  return `${surface}|${String(input.feedSessionId ?? "").trim()}`;
 }
 
 /** 한 자리(slotOrdinal)의 광고 묶음 */

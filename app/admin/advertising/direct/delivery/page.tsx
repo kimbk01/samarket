@@ -1,10 +1,14 @@
 import { redirect } from "next/navigation";
-import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 /**
- * 5-F — 배달 배너 생성 화면은 1개로 (전 배치·업종 대상·용량 검사를 가진 `/admin/delivery-ads/first-party/new`).
- * 기존 링크·북마크는 그 화면으로 보낸다.
+ * 옛 주소 「배달 배너 등록」 → 광고 등록 · DIPICK 배너 (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
  */
-export default function AdminAdsDirectDeliveryPage() {
-  redirect(DELIVERY_AD_ADMIN_ROUTES.firstPartyNew);
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/advertising/direct/delivery", (await searchParams) ?? {}));
 }

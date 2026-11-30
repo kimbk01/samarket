@@ -240,6 +240,14 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   //   운영자 직접 팝업 만들기 = `advertising/direct-popup` (ads) · 배달 홈 상단 배너 순서 = `advertising/reorder-hero-banners` (business)
   { path: "/admin/platform-event-owner-requests", requirement: ANY, action: perm("business") },
   { path: "/admin/advertising/direct/popup", requirement: ANY, action: perm("ads") },
+  // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4) — 광고·배너 10개 메뉴 + 광고 상세.
+  //   광고 현황·전체 광고·상세 조회 = 활성 관리자 전원(`/api/admin/ads-console/list|item` = requireAdminApiUser) ·
+  //   상세 조치 = ads 키(`/api/admin/ads-console/action` · 배달 광고·매장 팝업은 그 처리기가 business 키 — 공통 조치 API 와 같다).
+  //   제재·결제·환불 내역 조회 API = ads 키(`ads-console/sanctions/restrictions` · `ads-console/payments`).
+  //   그 밖(승인 대기·광고 등록·상품·가격·충전 승인·광고 이력)은 위 `/admin/advertising` 접두(전원) — 쓰기는 각 기존 API 가드.
+  { path: "/admin/advertising/ads", requirement: ANY, action: perm("ads") },
+  { path: "/admin/advertising/sanctions", requirement: perm("ads") },
+  { path: "/admin/advertising/payments", requirement: perm("ads") },
   { path: "/admin/advertising/placements", requirement: ANY, action: perm("business") },
   // 라운지 배너 자리 (2026-11-30) — 상한 저장 PATCH = ads
   { path: "/admin/advertising/lounge-slots", requirement: ANY, action: perm("ads") },

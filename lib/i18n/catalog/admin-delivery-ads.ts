@@ -50,8 +50,8 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_save_inventory: "지면 저장",
     admin_delivery_ads_ad_label: "광고",
     admin_delivery_ads_sponsored_badge: "광고",
-    admin_delivery_ads_owner_visible_notes: "Owner 공개 메모",
-    admin_delivery_ads_reason: "사유 (수정요청·반려·중지·강제중단 필수)",
+    admin_delivery_ads_owner_visible_notes: "매장 공개 메모",
+    admin_delivery_ads_reason: "사유 (수정 요청·반려·일시중지·종료 필수)",
     admin_delivery_ads_confirm_again: "다시 눌러 확인",
     admin_delivery_ads_action_start_review: "검토 시작",
     admin_delivery_ads_action_approve: "승인",
@@ -59,8 +59,8 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_action_pause: "일시중지",
     admin_delivery_ads_extension_title: "기간 연장",
     admin_delivery_ads_action_resume: "광고 재개",
-    admin_delivery_ads_action_end: "광고 종료",
-    admin_delivery_ads_action_terminate: "강제 종료",
+    admin_delivery_ads_action_end: "종료",
+    admin_delivery_ads_action_terminate: "종료",
     admin_delivery_ads_action_archive: "보관",
     admin_delivery_ads_action_delete_safe_draft: "초안 삭제",
     admin_delivery_ads_legacy_redirect: "배달 광고 통합 관리로 이동했습니다.",
@@ -78,7 +78,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_commercial_placement_note:
       "판매 여부만 설정합니다. 삽입 간격·최대 개수는 노출 정책에서 관리합니다.",
     admin_delivery_ads_commercial_extension_note:
-      "캠페인별 무료 보상 연장은 운영 workspace에서 처리합니다.",
+      "캠페인별 무료 연장은 운영 workspace에서 처리합니다.",
     admin_delivery_ads_commercial_partner_note:
       "Partner는 월 정액 멤버십입니다. 광고 캠페인·organic ranking과 분리됩니다. 런치 혜택: 광고 패키지 할인.",
     admin_delivery_ads_policy_section: "지면 정책",
@@ -128,7 +128,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_rd_current_status: "현재 상태",
     admin_delivery_ads_rd_section: "지금 해야 할 일",
     admin_delivery_ads_section_decision_actions: "결정 실행",
-    admin_delivery_ads_section_operations: "Owner 소통",
+    admin_delivery_ads_section_operations: "매장 소통",
     admin_delivery_ads_section_performance: "성과",
     admin_delivery_ads_section_facts: "신청·캠페인 정보",
     admin_delivery_ads_section_preview: "고객 노출 미리보기",
@@ -137,7 +137,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_creative_status_ready: "제작 완료",
     admin_delivery_ads_creative_status_needs_production: "제작 필요",
     admin_delivery_ads_creative_placeholder_hint:
-      "Owner 요청만 있습니다. Admin이 최종 배너 이미지를 업로드해야 합니다.",
+      "매장 요청만 있습니다. 운영자가 최종 배너 이미지를 업로드해야 합니다.",
     admin_delivery_ads_creative_upload: "이미지 업로드",
     admin_delivery_ads_creative_replace: "이미지 교체",
     admin_delivery_ads_creative_remove: "이미지 삭제",
@@ -181,9 +181,9 @@ export const adminDeliveryAdsMessages = {
       `${B.DIPICK} 홈 유료 삽입 켜기/끄기는 「더 많은 매장」 선반의 광고 삽입 설정 하나로 정합니다. 코드 기본값은 끄기입니다.`,
     admin_delivery_ads_home_policy_open_shelves: "홈 선반에서 광고 연동 설정",
     admin_delivery_ads_first_party_title: "디바이 광고 만들기",
-    admin_delivery_ads_first_party_desc: "배너 전용 · Owner 없이 DIBAY_FIRST_PARTY 캠페인 생성",
+    admin_delivery_ads_first_party_desc: "DIPICK 배너 전용 · 매장 없이 운영 광고(DIBAY_FIRST_PARTY) 생성",
     admin_delivery_ads_first_party_single_desc:
-      "DIBAY가 직접 운영하는 배너 광고입니다. Owner 결제와 Cash를 사용하지 않습니다.",
+      "DIBAY가 직접 운영하는 DIPICK 배너입니다. 매장 결제와 Cash를 사용하지 않습니다.",
     admin_delivery_ads_first_party_store_promo_blocked: "매장 홍보 first-party는 모델상 불가합니다.",
     admin_delivery_ads_first_party_placement: "노출 위치",
     admin_delivery_ads_first_party_schedule: "일정",
@@ -230,10 +230,10 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_section_nav_aria: "배달 광고 관리 메뉴",
     admin_delivery_ads_inventory_title: "광고 지면 관리",
     admin_ads_search_not_sellable:
-      "검색 상단 배너는 런치에서 판매하지 않습니다. 스키마·런타임만 유지합니다.",
+      "DIPICK 배너 · 검색 상단은 런치에서 판매하지 않습니다. 스키마·런타임만 유지합니다.",
     admin_delivery_ads_cash_charges_title: "Cash 충전 신청",
     admin_delivery_ads_cash_charges_help:
-      "확인 후 적립하면 Cash 원장에만 반영됩니다. Coin·Point와 분리됩니다. 광고비도 Cash만 사용합니다.",
+      "확인 후 적립하면 Cash 원장에만 반영됩니다. Coin·포인트와 분리됩니다. 광고비도 Cash만 사용합니다.",
     admin_delivery_ads_cash_charges_empty: "대기 중인 Cash 충전 신청이 없습니다.",
     admin_delivery_ads_cash_charges_complete: "입금 확인 · 적립",
     admin_delivery_ads_cash_charges_reject: "반려",
@@ -266,10 +266,10 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_unset_price_summary: "확인이 필요한 광고 가격이 {count}개 있습니다.",
     admin_delivery_ads_creative_pc_load: "내 PC에서 이미지 불러오기",
     admin_delivery_ads_creative_req_before: "업로드 전 확인 · JPEG/PNG/WebP",
-    admin_delivery_ads_owner_cash_balance: "Owner Cash 잔액",
+    admin_delivery_ads_owner_cash_balance: "Cash 잔액",
     admin_delivery_ads_cash_credit_title: "광고 결제 = Cash",
     admin_delivery_ads_cash_credit_note:
-      "광고비는 신청 시 Cash에서 확보됩니다. Admin은 금액을 수정할 수 없습니다.",
+      "광고비는 신청 시 Cash에서 확보됩니다. 운영자는 금액을 수정할 수 없습니다.",
     admin_delivery_ads_cash_credit_cta: "Cash 지급 (비활성)",
   },
   en: {
@@ -321,7 +321,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_save_inventory: "Save placement",
     admin_delivery_ads_ad_label: "Ad",
     admin_delivery_ads_sponsored_badge: "Ad",
-    admin_delivery_ads_owner_visible_notes: "Owner-visible notes",
+    admin_delivery_ads_owner_visible_notes: "Store-visible notes",
     admin_delivery_ads_reason: "Reason (required for changes/reject/pause/terminate)",
     admin_delivery_ads_confirm_again: "Tap again to confirm",
     admin_delivery_ads_action_start_review: "Start review",
@@ -331,7 +331,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_extension_title: "Period extension",
     admin_delivery_ads_action_resume: "Resume",
     admin_delivery_ads_action_end: "End",
-    admin_delivery_ads_action_terminate: "Terminate",
+    admin_delivery_ads_action_terminate: "End",
     admin_delivery_ads_action_archive: "Archive",
     admin_delivery_ads_action_delete_safe_draft: "Delete draft",
     admin_delivery_ads_legacy_redirect: "Moved to unified Delivery ads control.",
@@ -400,7 +400,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_rd_current_status: "Current status",
     admin_delivery_ads_rd_section: "What to do now",
     admin_delivery_ads_section_decision_actions: "Decision actions",
-    admin_delivery_ads_section_operations: "Owner communication",
+    admin_delivery_ads_section_operations: "Store communication",
     admin_delivery_ads_section_performance: "Performance",
     admin_delivery_ads_section_facts: "Submission & campaign facts",
     admin_delivery_ads_section_preview: "Customer placement preview",
@@ -454,9 +454,9 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_home_policy_open_shelves: "Configure ad integration on home shelves",
     admin_delivery_ads_first_party_title: "Create DIBAY ad",
     admin_delivery_ads_first_party_desc:
-      "Banner only · create DIBAY_FIRST_PARTY without a fake Owner",
+      "DIPICK banner only · create an operator ad (DIBAY_FIRST_PARTY) without a store",
     admin_delivery_ads_first_party_single_desc:
-      "DIBAY-operated banner. No Owner payment and no Cash.",
+      "DIPICK banner run by DIBAY. No store payment and no Cash.",
     admin_delivery_ads_first_party_store_promo_blocked:
       "Store promotion first-party is model-blocked.",
     admin_delivery_ads_first_party_placement: "Placement",
@@ -504,7 +504,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_section_nav_aria: "Delivery ads admin menu",
     admin_delivery_ads_inventory_title: "Ad placement management",
     admin_ads_search_not_sellable:
-      "Search top banner is not sellable at launch. Schema/runtime only.",
+      "DIPICK banner · search top is not sellable at launch. Schema/runtime only.",
     admin_delivery_ads_cash_charges_title: "Cash top-up requests",
     admin_delivery_ads_cash_charges_help:
       "Confirmation credits the Cash ledger only — separate from Coin and Point. Ads also spend Cash only.",
@@ -539,7 +539,7 @@ export const adminDeliveryAdsMessages = {
     admin_delivery_ads_unset_price_summary: "{count} ad prices need attention.",
     admin_delivery_ads_creative_pc_load: "Load image from PC",
     admin_delivery_ads_creative_req_before: "Before upload · JPEG/PNG/WebP",
-    admin_delivery_ads_owner_cash_balance: "Owner Cash balance",
+    admin_delivery_ads_owner_cash_balance: "Cash balance",
     admin_delivery_ads_cash_credit_title: "Ads payment = Cash",
     admin_delivery_ads_cash_credit_note:
       "Ad fees are secured from Cash at submit. Admins cannot edit the amount.",

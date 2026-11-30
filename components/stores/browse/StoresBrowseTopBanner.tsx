@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { DeliveryAdBanner } from "@/components/stores/advertising/DeliveryAdBanner";
+import { DeliveryAdBannerCarousel } from "@/components/stores/advertising/DeliveryAdBannerCarousel";
+import { BANNER_PLACEMENT_CAPACITY_SSOT } from "@/lib/ads/banner-placement-capacity-ssot";
 import { inventoryViewFromKey } from "@/lib/stores/advertising/delivery-ad-banner-contract";
 import type { PhysicalBannerResolvedSlide } from "@/lib/stores/load-delivery-ad-physical-banners";
 import {
@@ -20,10 +20,15 @@ function resolveBrowseTopBannerSlides(
   return list.filter((b) => String(b.imageUrl ?? "").trim().length > 0);
 }
 
+/** 넘김 간격 — 이 자리에 따로 정한 값이 없으면 홈 상단 배너와 같은 간격 */
+const AUTO_MS =
+  BANNER_PLACEMENT_CAPACITY_SSOT.STORES_CATEGORY_TOP.rotationIntervalMs ??
+  BANNER_PLACEMENT_CAPACITY_SSOT.STORES_HOME_HERO.rotationIntervalMs;
+
 /**
  * Stage 2 — BROWSE top_context Banner (PRIMARY/SECONDARY).
  * Category policy `bannerAds` owns enable (separate from native `adEnabled`).
- * Fixed once per surface — does not repeat on organic continuation.
+ * Fixed once per surface — does not repeat on organic continuation. 판 최대 3개 넘김 (설계 §6 · 2026-12-01).
  */
 export function StoresBrowseTopBanner({
   primarySlug,
@@ -32,7 +37,6 @@ export function StoresBrowseTopBanner({
   primarySlug: string;
   subSlug: string | null;
 }) {
-  const { t } = useI18n();
   const path = buildStoresBrowseTopBannersPath(primarySlug, subSlug);
   /** v4 W3 PERF-14 — TTL 캐시가 있으면 첫 렌더에 바로 그린다 */
   const [banners, setBanners] = useState<PhysicalBannerResolvedSlide[] | null>(() => {
@@ -65,8 +69,7 @@ export function StoresBrowseTopBanner({
     );
   }
 
-  const slide = banners[0] ?? null;
-  if (!slide) {
+  if (banners.length === 0) {
     return <div className="hidden" data-stores-browse-top-banner="empty" aria-hidden />;
   }
 
@@ -79,24 +82,15 @@ export function StoresBrowseTopBanner({
       data-stage2-banner-slot="BROWSE_TOP"
       data-stage2-banner-aspect="2/1"
       data-stage2-banner-continuation="fixed_once_per_surface"
+      data-stage2-banner-count={banners.length}
     >
-      <DeliveryAdBanner
-        key={slide.id}
+      {/* 광고 어드민 통합 설계 §6 (2026-12-01): 판 개수(최대 3)만큼 넘김 — 홈 상단 배너와 같은 넘김 */}
+      <DeliveryAdBannerCarousel
+        slides={banners}
         inventory={inventory}
-        creative={{
-          assetUrl: slide.imageUrl,
-          headline: slide.title,
-          subcopy: slide.subtitle,
-          alt: slide.title,
-        }}
-        destination={{ href: slide.ctaHref }}
-        adLabel={slide.isSampleStore ? t("store_insertion_sample_ad") : t("store_insertion_sponsored")}
-        renderContext="customer"
-        campaignId={slide.id}
-        exposureToken={slide.exposureToken}
-        onAssetError={() => {
+        autoMs={AUTO_MS}
+        onAssetError={(failedId) => {
           // ADC-09: 이미지가 깨진 배너는 슬롯에서 제외 (대체 이미지 + 「광고」 라벨 노출 금지)
-          const failedId = slide.id;
           setBanners((prev) => (prev ? prev.filter((b) => b.id !== failedId) : prev));
         }}
       />

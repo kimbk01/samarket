@@ -72,7 +72,6 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
   const [uploading, setUploading] = useState<number | null>(null);
 
   const [name, setName] = useState("");
-  const [priority, setPriority] = useState(100);
   const [startLocal, setStartLocal] = useState("");
   const [endLocal, setEndLocal] = useState("");
   const [destinationType, setDestinationType] = useState<FeedAdDestinationType>("internal_page");
@@ -96,7 +95,6 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       const c = j.campaign;
       setCampaign(c);
       setName(c.name);
-      setPriority(c.priority);
       setStartLocal(adminIsoToManilaInput(c.startAt));
       setEndLocal(adminIsoToManilaInput(c.endAt));
       setDestinationType(c.destinationType);
@@ -189,7 +187,6 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       const body: Record<string, unknown> = { slides: campaign?.domain === "community" ? slides.slice(0, 1) : slides };
       if (!campaignLocked) {
         body.name = name;
-        body.priority = priority;
         body.startAt = adminManilaInputToIso(startLocal, campaign.startAt) ?? null;
         body.endAt = adminManilaInputToIso(endLocal, campaign.endAt) ?? null;
         body.destinationType = destinationType;
@@ -251,22 +248,6 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
             <label className={LABEL}>{t("admin_feed_ads_col_name")}</label>
             <input className={INPUT} value={name} disabled={campaignLocked} onChange={(e) => setName(e.target.value)} />
           </div>
-          <div>
-            <label className={LABEL}>{t("admin_feed_ads_candidate_priority")}</label>
-            <input
-              type="number"
-              className={INPUT}
-              value={priority}
-              disabled={campaignLocked}
-              onChange={(e) => setPriority(parseInt(e.target.value, 10) || 0)}
-            />
-            {/* 재감사 S-1 (F-2): 실제 동작 그대로 — 노출 순서는 잠금 계약대로 공정 회전(해시·1시간 단위·반복 방지).
-                이 값은 진행 중 후보가 50개를 넘을 때 먼저 남길 순서에만 쓰인다(`listEligibleFeedAdCampaigns`). */}
-            <p className="mt-1 sam-text-helper text-sam-muted">
-              {t("admin_feed_ads_display_order_rotates_fairly_among")}
-            </p>
-          </div>
-          <div />
           <div>
             <label className={LABEL}>{t("admin_ads_start_pht")}</label>
             <input type="datetime-local" className={INPUT} value={startLocal} disabled={campaignLocked} onChange={(e) => setStartLocal(e.target.value)} />

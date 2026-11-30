@@ -85,7 +85,7 @@ describe("Priority 3 Owner Delivery Ads entry / CTA hierarchy", () => {
     expect(src).toContain("owner_ads_product_store_sponsored_desc");
     expect(src).toContain("owner_ads_product_banner_desc");
     expect(ownerDeliveryAdsMessages.ko.owner_ads_product_store_sponsored).toBe("매장 홍보");
-    expect(ownerDeliveryAdsMessages.ko.owner_ads_product_banner).toBe("배너 광고");
+    expect(ownerDeliveryAdsMessages.ko.owner_ads_product_banner).toBe("DIPICK 배너");
   });
 
   it("T7 — /mypage/ads remains a separate non–Delivery Ads domain", () => {

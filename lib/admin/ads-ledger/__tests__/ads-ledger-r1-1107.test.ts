@@ -43,7 +43,7 @@ describe("§1-3 위치 문구 — 설계 예문 그대로 (함수 1개)", () => 
     [{ locationKey: "COMMUNITY_BOOST_TOP" }, "커뮤니티 › 목록 맨 위 1자리"],
     [{ locationKey: "TRADE_HOME" }, "거래 홈 › 피드 배너(글 4~6개마다)"],
     [{ locationKey: "COMMUNITY_TOPIC", locationTarget: "local", locationTargetName: "동네소식" }, "커뮤니티 › 주제 ‘동네소식’ 피드 배너"],
-    [{ locationKey: "STORES_HOME_HERO" }, "DIPICK 홈 › 상단 히어로(최대 5)"],
+    [{ locationKey: "STORES_HOME_HERO" }, "DIPICK 배너 · 홈 상단(최대 5)"],
     [{ locationKey: "STORES_CATEGORY_TOP", locationTarget: "chicken", locationTargetName: "치킨" }, "배달 › 업종 ‘치킨’ 상단"],
     [{ locationKey: "STORES_SEARCH_TOP" }, "배달 › 검색 결과 상단"],
     [{ locationKey: "STORES_HOME_FEED" }, "배달 › 매장 목록(홈) 끼움"],
@@ -90,8 +90,8 @@ describe("§1-3 원장 칸 — 광고주·결제·상태·성과", () => {
   it("AA-14: 기간이 지난 정지 = 「종료(기간 만료)」 · 정지는 누가", () => {
     const l = parseAdsLedgerRow({ ...baseRow, status_tab: "ended", ended_reason: "expired" })!;
     expect(adsLedgerStatusLabel(l.statusTab, l, true)).toBe("종료(기간 만료)");
-    expect(adsLedgerStatusLabel("paused", { endedReason: null, pausedBy: "admin" }, true)).toBe("정지(운영자)");
-    expect(adsLedgerStatusLabel("paused", { endedReason: null, pausedBy: "listing_sold" }, true)).toBe("정지(글 상태)");
+    expect(adsLedgerStatusLabel("paused", { endedReason: null, pausedBy: "admin" }, true)).toBe("일시중지(운영자)");
+    expect(adsLedgerStatusLabel("paused", { endedReason: null, pausedBy: "listing_sold" }, true)).toBe("일시중지(글 상태)");
   });
   it("성과: 기록 없는 종류는 「기록 없음」", () => {
     expect(adsLedgerPerformanceLabel({ impressions: null, clicks: null }, true)).toBe("기록 없음");
@@ -198,10 +198,12 @@ describe("D-03 · retype 제거 · 죽은 코드", () => {
     expect(read("components/admin/ads/AdminAdsLedgerParts.tsx")).toContain("<AdminAdDeleteAction");
     expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toContain("<AdminAdsLedgerDrawerPanel");
   });
-  it("AD2-13: 예전 주소는 모두 같은 원장 + 도메인 거름", () => {
+  it("AD2-13: 예전 주소는 모두 새 화면 + 도메인 거름 (광고 어드민 통합 2026-12-01)", () => {
     const src = read("app/admin/ad-applications/page.tsx");
-    expect(src).toContain("/admin/advertising/boosts?domain=${domain}");
+    expect(src).toContain('adsConsoleLegacyRedirectHref("/admin/ad-applications"');
     expect(src).not.toContain("/admin/community/promotions");
+    const map = read("lib/admin/ads-console/legacy-redirects.ts");
+    expect(map).toContain('build("/admin/advertising/ads", { group: "promotion", domain: d })');
   });
 });
 

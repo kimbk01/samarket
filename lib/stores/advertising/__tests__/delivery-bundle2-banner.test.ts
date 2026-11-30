@@ -91,8 +91,8 @@ describe("B-03·B-05·B-07·B-08·B-10 구조", () => {
   it("샘플 매장 배너는 샘플 광고 라벨", () => {
     for (const f of [
       "components/stores/home/hub/StoresHomeHeroBanner.tsx",
-      "components/stores/home/hub/StoresHomeBeforeRestBanner.tsx",
-      "components/stores/browse/StoresBrowseTopBanner.tsx",
+      // 홈 중간·업종 상단은 공용 넘김 부품으로 그린다 (설계 §6 2026-12-01)
+      "components/stores/advertising/DeliveryAdBannerCarousel.tsx",
     ]) {
       expect(read(f)).toContain('slide.isSampleStore ? t("store_insertion_sample_ad")');
     }

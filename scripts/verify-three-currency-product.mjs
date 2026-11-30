@@ -13,7 +13,7 @@ const display = read("lib/currency/currency-display-contract.ts");
 for (const anchor of [
   'point: { en: "Point", ko: "포인트" }',
   'coin: { en: "Coin", ko: "Coin" }',
-  'cash: { en: "Cash", ko: "캐시" }',
+  'cash: { en: "Cash", ko: "Cash" }',
 ]) {
   if (!display.includes(anchor)) fail(`canonical display label missing: ${anchor}`);
 }

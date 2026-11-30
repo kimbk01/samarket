@@ -112,30 +112,18 @@ describe("platform popup product completion — surface + suppression", () => {
 });
 
 describe("platform popup product completion — Admin IA", () => {
-  it("nav leaf exists under promotion workspace with discoverable path", () => {
-    // CUT 3: Platform Popup lives under promotion workspace (not Paid Ads).
-    const leaf = findAdminMenuByKey(adminMenu, "promotion-popup");
-    expect(leaf?.path).toBe("/admin/platform-popup");
-    const promotion = findAdminMenuByKey(adminMenu, "promotion");
-    // Admin IA R1: promotion › 「프로모션」 섹션 안
-    expect(findAdminMenuByKey(promotion?.children ?? [], "promotion-popup")?.path).toBe("/admin/platform-popup");
+  it("팝업 = 광고 종류 — 광고·배너 › 전체 광고 (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
+    expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "ads-popups-popup")).toBeUndefined();
     const ads = findAdminMenuByKey(adminMenu, "ads");
-    // 재감사: 광고·배너 첫 섹션 「광고 운영」, 팝업은 광고·배너에도 별칭 진입점(같은 화면)
-    expect(ads?.children?.[0]?.key).toBe("ads-section-operations");
-    expect(findAdminMenuByKey(ads?.children ?? [], "ads-popups-popup")?.path).toBe("/admin/platform-popup");
-    expect(findAdminMenuByKey(ads?.children ?? [], "ads-popups-popup")?.entryAlias).toBe(true);
-    expect(ads?.children?.at(-1)?.key).toBe("ads-legacy");
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")?.path).toBe("/admin/delivery-ads");
-    // Legacy ads leaf remains non-public stub (no path) after CUT 3 move.
-    const legacyLeaf = findAdminMenuByKey(adminMenu, "ads-platform-popup");
-    expect(legacyLeaf?.sidebarPublic).toBe(false);
+    expect(ads?.children?.[0]?.key).toBe("ads-advertising-workspace");
+    expect(findAdminMenuByKey(ads?.children ?? [], "ads-console-all")?.matchPaths).toContain("/admin/platform-popup/");
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
   });
 
-  it("hub page uses Platform Promotion popup list (not Paid Ads redirect)", () => {
-    // CUT 3: /admin/platform-popup is the Promotion popup list hub.
+  it("popup list route → 전체 광고(종류 팝업) · 목록 화면 부품은 그대로", () => {
     const page = readRepo("app/admin/platform-popup/page.tsx");
-    expect(page).toContain("AdminPlatformPopupListPage");
-    expect(page).not.toContain("redirect");
+    expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
     expect(page).not.toContain("/admin/advertising/operations");
     const list = readRepo("components/admin/platform-popup/AdminPlatformPopupListPage.tsx");
     expect(list).toContain("use client");

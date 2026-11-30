@@ -1,12 +1,14 @@
-import { Suspense } from "react";
-import { AdminLoadingFallback } from "@/components/admin/AdminLoadingFallback";
-import { AdminPtrRevealListPage } from "@/components/admin/ptr-reveal/AdminPtrRevealListPage";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
-/** Platform Promotion — 당겨서 새로고침 띠 광고 (Platform Popup `ptr_reveal` 캠페인) */
-export default function AdminPtrRevealAdsPage() {
-  return (
-    <Suspense fallback={<AdminLoadingFallback />}>
-      <AdminPtrRevealListPage />
-    </Suspense>
-  );
+/**
+ * 옛 주소 「당겨서 새로고침 광고 목록」 → 전체 광고 · 당겨서 새로고침 광고 (상세 그대로) (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
+ */
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/ptr-reveal-ads", (await searchParams) ?? {}));
 }

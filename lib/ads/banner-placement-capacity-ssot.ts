@@ -18,20 +18,22 @@ export const BANNER_PLACEMENT_CAPACITY_SSOT = {
   STORES_HOME_INLINE_1: {
     min: 1,
     max: 3,
-    defaultCapacity: 1,
+    defaultCapacity: 3,
     visibleAtOnce: 1,
-    rotationMode: "single" as const,
-    rotationIntervalMs: null,
+    /** 판 개수(최대 3)만큼 넘김 — 광고 어드민 통합 2026-12-01 (전에는 첫 1장만 그려 돈 낸 2·3번째가 안 나옴) */
+    rotationMode: "ordered_carousel" as const,
+    rotationIntervalMs: 5000,
     fallback: "COLLAPSE_SLOT" as const,
     houseAdUiAllowed: false,
   },
   STORES_CATEGORY_TOP: {
     min: 1,
     max: 3,
-    defaultCapacity: 1,
+    defaultCapacity: 3,
     visibleAtOnce: 1,
-    rotationMode: "single" as const,
-    rotationIntervalMs: null,
+    /** 판 개수(최대 3)만큼 넘김 — 광고 어드민 통합 2026-12-01 (전에는 첫 1장만 그려 돈 낸 2·3번째가 안 나옴) */
+    rotationMode: "ordered_carousel" as const,
+    rotationIntervalMs: 5000,
     fallback: "ORGANIC_CONTENT" as const,
     houseAdUiAllowed: false,
   },

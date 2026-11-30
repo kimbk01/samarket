@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 const CACHE = { "Cache-Control": "private, max-age=15, stale-while-revalidate=30" };
 
 /**
- * GET /api/feed-ads/active?domain=&placement=&categoryId=&topicSlug=&slotOrdinal=&pool=1
+ * GET /api/feed-ads/active?domain=&placement=&categoryId=&topicSlug=&slotOrdinal=&feedSessionId=&surfaceKey=&pool=1
  * - default: select up to 3 campaigns for slot (also `campaign` = first for compat)
  * - pool=1: return eligible campaign pool for surface (no slot selection) — feed-level fetch
  *
@@ -62,7 +62,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const slotOrdinalRaw = req.nextUrl.searchParams.get("slotOrdinal");
     const slotOrdinal = slotOrdinalRaw != null ? Number(slotOrdinalRaw) : 0;
     const feedSessionId = req.nextUrl.searchParams.get("feedSessionId");
-    const viewerSalt = req.nextUrl.searchParams.get("viewerSalt");
+    const surfaceKey = req.nextUrl.searchParams.get("surfaceKey");
+    // 비풀 경로도 풀 화면과 같은 자리 배분(설계 §6 — 자리 수 = 올림(광고 수 ÷ 3) · 한 자리 최대 3 · 중복 없음 · 남는 자리 빈 배열)
     const picked = selectCampaignsForPlacement(all, {
       domain,
       placement,
@@ -71,7 +72,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       nowMs,
       slotOrdinal: Number.isFinite(slotOrdinal) ? Math.max(0, Math.floor(slotOrdinal)) : 0,
       feedSessionId,
-      viewerSalt,
+      surfaceKey,
     });
     const campaigns = picked.map(projectFeedAdPublicCampaign);
     return NextResponse.json(

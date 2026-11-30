@@ -67,8 +67,9 @@ describe("FB-A15 이벤트 배너 수정 → 피드 소재", () => {
     expect(crs.filter((c) => c.is_active)).toEqual([
       expect.objectContaining({ image_url: "https://cdn.example.com/new.png", headline: "새 제목", sort_order: 2 }),
     ]);
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §6-3): 이벤트 배너는 유료 피드 배너 자리에 나오지 않는다
     const feed = (await listEligibleFeedAdCampaigns(fake.sb, "trade")).map(projectFeedAdPublicCampaign);
-    expect(feed[0]!.slides.map((s) => s.imageUrl)).toEqual(["https://cdn.example.com/new.png"]);
+    expect(feed).toEqual([]);
   });
 
   it("이미지가 같으면 제목만 그 행에서 고친다 (새 행 없음)", async () => {

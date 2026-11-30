@@ -1,0 +1,310 @@
+/**
+ * 광고 통합 조치 — 기존 처리 함수로만 보낸다 (impl-spec §3 · 새 돈 계산 금지).
+ *
+ * 보내는 곳 (종류 × 조치):
+ * - 상위노출·피드 배너·DIPICK 배너/매장 홍보·팝업(신청·캠페인)·당겨서 새로고침의 승인·반려·수정 요청·일시중지·재개·종료·무료/유료 연장
+ *   → 공통 조치 `POST /api/admin/advertising-workspace/action` 처리기 그대로
+ *   (그 안에서 `runTradePromotionAction` · `runCommunityPromotionOrderAction` · `runFeedAdAdminAction` · `adminRejectFeedAdRequest` ·
+ *   `adminTransitionDeliveryAdCampaign` · `adminEndDeliveryAdWithRefund` · `adminExtendDeliveryAdCampaign` ·
+ *   `adminActOnPlatformPopupOwnerRequest` · `transitionPlatformPopupCampaign` — 계열별 권한·사유·감사도 그대로)
+ * - 팝업·당겨서 새로고침 노출 시작·승인 → `POST /api/admin/platform-popup-campaigns/[id]/transition` (`adminApprovePlatformPopupCampaign`)
+ * - 팝업·당겨서 새로고침 복사 → `POST /api/admin/platform-popup-campaigns/[id]/copy`
+ * - 내정보 배너 노출 시작·일시중지·재개·종료 → `PATCH /api/admin/banners/[id]` (`updateAdminBanner` · 변경 기록·감사)
+ * - 인트로 일시중지·재개 → `PATCH /api/admin/launch-intro/pool/[id]` (`updateLaunchIntroPoolCreative` · 판 번호 검사·감사)
+ * - 삭제·되살리기 → `admin_ad_delete` / `admin_ad_undelete` (`handleAdminAdDelete` · `handleAdminAdUndelete`)
+ * - 운영 피드 배너 초안 노출 시작 → `startOperatorFeedAdCampaign` (상태 draft → active/scheduled · 상한 트리거)
+ * - 제재 종료 → `sanctionEndAd` (제재 담당 `lib/ads/sanctions/sanction-end.ts`)
+ */
+import "server-only";
+import { NextRequest, NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { POST as workspaceActionPost } from "@/app/api/admin/advertising-workspace/action/route";
+import { POST as popupTransitionPost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/transition/route";
+import { POST as popupCopyPost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/copy/route";
+import { PATCH as myBannerPatch } from "@/app/api/admin/banners/[id]/route";
+import { PATCH as introCreativePatch } from "@/app/api/admin/launch-intro/pool/[creativeId]/route";
+import { handleAdminAdDelete, handleAdminAdUndelete } from "@/lib/admin/ads-delete/admin-ad-delete-server";
+import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { startOperatorFeedAdCampaign } from "@/lib/admin/ads-console/server/start-operator-feed-ad";
+import { sanctionEndAd } from "@/lib/ads/sanctions/sanction-end";
+import { adminEndOwnerPopupWithRefund } from "@/lib/ads/sanctions/owner-popup-end";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { adsConsoleEndFault, isAdsConsoleEndReason } from "@/lib/admin/ads-console/end-reasons";
+import type { AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
+import type { AdsConsoleApiAction, AdsConsoleSanctionReason } from "@/lib/admin/ads-console/types";
+import { ADS_CONSOLE_SANCTION_REASONS } from "@/lib/admin/ads-console/types";
+
+export type AdsConsoleActionPayload = {
+  reason?: string;
+  internalReason?: string;
+  /** 종료 사유: operator(운영 사유) · advertiser(광고주 사유) */
+  endReason?: string;
+  sanctionReason?: string;
+  memo?: string;
+  days?: number;
+  /** 배달 광고 동시 처리 보호 — 상세에서 본 판 */
+  expectedLifecycle?: string;
+  expectedUpdatedAt?: string;
+  lang?: string;
+  /** 제재 종료가 신고에서 왔을 때 그 신고 id (제재 담당이 처리됨으로 바꾼다) */
+  reportId?: string;
+};
+
+function subRequest(req: NextRequest, path: string, method: "POST" | "PATCH", body: unknown): NextRequest {
+  const headers = new Headers(req.headers);
+  headers.delete("content-length");
+  headers.set("content-type", "application/json");
+  return new NextRequest(new URL(path, req.url), { method, headers, body: JSON.stringify(body) });
+}
+
+const fail = (error: string, status: number) => NextResponse.json({ ok: false, error }, { status });
+
+type WorkspaceFamily =
+  | "boost_trade"
+  | "boost_community"
+  | "feed_banner"
+  | "delivery_banner"
+  | "delivery_sponsored"
+  | "platform_popup_request"
+  | "platform_popup_campaign";
+
+function workspaceFamilyOf(row: AdsConsoleRowWithSource): WorkspaceFamily | null {
+  switch (row.kind) {
+    case "trade_promotion":
+      return "boost_trade";
+    case "community_promotion":
+      return "boost_community";
+    case "feed_member":
+    case "feed_admin":
+    case "feed_event":
+      return "feed_banner";
+    case "delivery_banner":
+      return "delivery_banner";
+    case "delivery_sponsored":
+      return "delivery_sponsored";
+    case "popup_owner":
+      return row.family === "popup_request" ? "platform_popup_request" : "platform_popup_campaign";
+    case "popup_admin":
+    case "ptr":
+      return "platform_popup_campaign";
+    default:
+      return null;
+  }
+}
+
+/** 피드 배너: 회원 신청은 신청 id(공통 처리기가 신청·캠페인 둘 다 받는다), 운영·이벤트는 캠페인 id */
+function workspaceEntityId(row: AdsConsoleRowWithSource): string {
+  if (row.kind === "feed_admin" || row.kind === "feed_event") return row.linkedCampaignId || row.id;
+  return row.id;
+}
+
+export async function dispatchAdsConsoleAction(
+  req: NextRequest,
+  ctx: {
+    sb: SupabaseClient;
+    adminUserId: string;
+    row: AdsConsoleRowWithSource;
+    action: AdsConsoleApiAction;
+    payload: AdsConsoleActionPayload;
+  }
+): Promise<NextResponse> {
+  const { row, action, payload } = ctx;
+  const reason = String(payload.reason ?? "").trim();
+  const family = workspaceFamilyOf(row);
+  const ws = (body: Record<string, unknown>) =>
+    workspaceActionPost(
+      subRequest(req, "/api/admin/advertising-workspace/action", "POST", {
+        family,
+        entityId: workspaceEntityId(row),
+        reason,
+        internalReason: payload.internalReason,
+        expectedLifecycle: payload.expectedLifecycle,
+        expectedUpdatedAt: payload.expectedUpdatedAt,
+        ...body,
+      })
+    );
+
+  // ── 삭제·되살리기 (원장 삭제 종류)
+  if (action === "delete" || action === "undelete") {
+    if (!row.deleteKind) return fail("not_deletable", 400);
+    const sub = subRequest(req, `/api/admin/ads/${action}`, "POST", { kind: row.deleteKind, id: row.id, reason });
+    return action === "delete" ? handleAdminAdDelete(sub) : handleAdminAdUndelete(sub);
+  }
+
+  // ── 제재 종료 (환급 0 · 사유 코드 필수 · 광고주 알림 = 제재 담당 함수)
+  if (action === "sanction_end") {
+    const code = String(payload.sanctionReason ?? "");
+    if (!(ADS_CONSOLE_SANCTION_REASONS as readonly string[]).includes(code)) return fail("sanction_reason_required", 400);
+    const res = await sanctionEndAd({
+      kind: row.kind,
+      id: row.id,
+      adminId: ctx.adminUserId,
+      reasonCode: code as AdsConsoleSanctionReason,
+      memo: String(payload.memo ?? reason).trim() || null,
+      reportId: typeof payload.reportId === "string" && payload.reportId.trim() ? payload.reportId.trim() : null,
+      sb: ctx.sb,
+    });
+    if (!res.ok) return fail(res.error, res.httpStatus);
+    return NextResponse.json(res);
+  }
+
+  // ── 노출 시작 (초안)
+  if (action === "start") {
+    if (row.kind === "feed_admin") {
+      if (!parseAdminReason(reason)) return fail("reason_required", 400);
+      const id = row.linkedCampaignId || row.id;
+      const res = await startOperatorFeedAdCampaign(ctx.sb, id);
+      if (!res.ok) return fail(res.error, res.httpStatus);
+      await appendAdminRouteAudit(ctx.sb, req, {
+        actorId: ctx.adminUserId,
+        targetType: "feed_ad_campaign",
+        targetId: id,
+        action: "feed_ad_campaign.start",
+        before: { status: res.before.status ?? null },
+        after: { status: res.status, reason },
+      });
+      return NextResponse.json({ ok: true, status: res.status });
+    }
+    if (row.kind === "popup_admin" || row.kind === "ptr") {
+      const startMs = Date.parse(row.startAt ?? "");
+      const future = Number.isFinite(startMs) && startMs > Date.now();
+      return popupTransitionPost(
+        subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/transition`, "POST", {
+          action: "approve",
+          activate: !future,
+          schedule: future,
+          reason,
+        }),
+        { params: Promise.resolve({ campaignId: row.id }) }
+      );
+    }
+    if (row.kind === "my_banner") {
+      if (!parseAdminReason(reason)) return fail("reason_required", 400);
+      return myBannerPatch(subRequest(req, `/api/admin/banners/${row.id}`, "PATCH", { status: "active" }), {
+        params: Promise.resolve({ id: row.id }),
+      });
+    }
+    return fail("unsupported_action", 400);
+  }
+
+  // ── 복사 (팝업·당겨서 새로고침 = 기존 복사 API)
+  if (action === "copy") {
+    if (row.kind === "popup_admin" || row.kind === "ptr") {
+      return popupCopyPost(
+        subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/copy`, "POST", { lang: payload.lang }),
+        { params: Promise.resolve({ campaignId: row.id }) }
+      );
+    }
+    return fail("use_register_screen", 400);
+  }
+
+  // ── 내정보 배너 · 인트로 (각 기존 수정 함수)
+  if (row.kind === "my_banner") {
+    if (!parseAdminReason(reason)) return fail("reason_required", 400);
+    const status = action === "pause" ? "paused" : action === "resume" ? "active" : action === "end" ? "expired" : null;
+    if (!status) return fail("unsupported_action", 400);
+    return myBannerPatch(subRequest(req, `/api/admin/banners/${row.id}`, "PATCH", { status }), {
+      params: Promise.resolve({ id: row.id }),
+    });
+  }
+  if (row.kind === "intro") {
+    if (!parseAdminReason(reason)) return fail("reason_required", 400);
+    const status = action === "pause" ? "paused" : action === "resume" ? "active" : null;
+    if (!status) return fail("unsupported_action", 400);
+    return introCreativePatch(
+      subRequest(req, `/api/admin/launch-intro/pool/${row.id}`, "PATCH", {
+        status,
+        expectedUpdatedAt: payload.expectedUpdatedAt ?? row.at,
+      }),
+      { params: Promise.resolve({ creativeId: row.id }) }
+    );
+  }
+
+  if (!family) return fail("unsupported_action", 400);
+
+  // ── 팝업·당겨서 새로고침 승인(검토 → 노출) · 매장 팝업 캠페인 반려
+  if (family === "platform_popup_campaign" && (action === "approve" || action === "reject")) {
+    if (action === "approve") {
+      const startMs = Date.parse(row.startAt ?? "");
+      const future = Number.isFinite(startMs) && startMs > Date.now();
+      return popupTransitionPost(
+        subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/transition`, "POST", {
+          action: "approve",
+          activate: !future,
+          schedule: future,
+          reason,
+        }),
+        { params: Promise.resolve({ campaignId: row.id }) }
+      );
+    }
+    return popupTransitionPost(
+      subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/transition`, "POST", {
+        action: "transition",
+        nextStatus: "rejected",
+        nextApproval: "rejected",
+        reason,
+      }),
+      { params: Promise.resolve({ campaignId: row.id }) }
+    );
+  }
+
+  switch (action) {
+    case "approve":
+    case "reject":
+    case "request_changes":
+    case "pause":
+    case "resume":
+      return ws({ action });
+    case "end":
+    case "preview_end": {
+      const preview = action === "preview_end";
+      if (row.kind === "popup_owner" && family === "platform_popup_campaign") {
+        // 사장님 유료 팝업 중간 종료 — 다른 Cash 광고와 같은 규칙(운영 사유만 남은 기간 Cash 환급 · 제재 담당 RPC). 쓰기 = business 키.
+        const gate = await requireAdminPermission("business");
+        if (!gate.ok) return gate.response;
+        const endReason = preview ? "operator" : payload.endReason;
+        if (!isAdsConsoleEndReason(endReason)) return fail("end_reason_required", 400);
+        if (endReason === "policy") return fail("use_sanction_end", 400);
+        const ended = await adminEndOwnerPopupWithRefund(ctx.sb, {
+          campaignId: row.id,
+          adminUserId: gate.actor.userId,
+          fault: endReason === "operator" ? "operator" : "owner",
+          reason: preview ? reason || "preview" : reason,
+          preview,
+        });
+        if (!ended.ok) return fail(ended.error, ended.httpStatus);
+        return NextResponse.json({
+          ok: true,
+          preview: ended.preview ? { refundAmount: ended.refundAmount, paidAmount: ended.paidAmount } : null,
+          refundAmount: ended.refundAmount,
+          paidAmount: ended.paidAmount,
+        });
+      }
+      if (family === "platform_popup_campaign") {
+        if (preview) return fail("preview_not_supported", 400);
+        return ws({ action: "end" });
+      }
+      const endReason = preview ? "operator" : payload.endReason;
+      if (!preview && row.advertiserClass !== "operator" && !isAdsConsoleEndReason(endReason)) {
+        return fail("end_reason_required", 400);
+      }
+      if (endReason === "policy") return fail("use_sanction_end", 400);
+      const fault = adsConsoleEndFault(isAdsConsoleEndReason(endReason) ? endReason : null, row.advertiserClass);
+      if (!fault) return fail("end_reason_required", 400);
+      return ws({ action: "end", fault, preview });
+    }
+    case "extend_free":
+    case "extend_paid": {
+      const days = Math.trunc(Number(payload.days ?? 0));
+      if (!Number.isFinite(days) || days < 1) return fail("days_required", 400);
+      return ws({
+        action: "extend_compensation",
+        requestedDays: days,
+        extensionKind: action === "extend_paid" ? "PAID" : "ADMIN_FREE_COMPENSATION",
+      });
+    }
+    default:
+      return fail("unsupported_action", 400);
+  }
+}

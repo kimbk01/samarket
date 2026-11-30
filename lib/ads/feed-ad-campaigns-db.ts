@@ -153,25 +153,32 @@ export async function listEligibleFeedAdCampaigns(
     .eq("status", "active")
     .or(`start_at.is.null,start_at.lte.${nowIso}`)
     // ends_at > now (resolver contract) — equal instant is not eligible
-    .or(`end_at.is.null,end_at.gt.${nowIso}`)
-    .order("priority", { ascending: true })
-    .limit(50);
+    .or(`end_at.is.null,end_at.gt.${nowIso}`);
+  // 광고 어드민 통합 설계 §6 (2026-12-01): 우선순위 정렬·50개 자르기 없음 — 지금 노출 가능한 광고 전부(자리 배분은 무작위)
 
   if (error) {
     if (error.message?.includes("feed_ad_campaigns")) return [];
     return [];
   }
 
-  const campaigns = data ?? [];
-  const ids = campaigns.map((c) => String((c as { id?: string }).id ?? "")).filter(Boolean);
-  if (ids.length === 0) return [];
+  const allCampaigns = data ?? [];
+  const allIds = allCampaigns.map((c) => String((c as { id?: string }).id ?? "")).filter(Boolean);
+  if (allIds.length === 0) return [];
 
-  const { data: creatives } = await sb
-    .from("feed_ad_creatives")
-    .select("*")
-    .in("campaign_id", ids)
-    .eq("is_active", true)
-    .order("sort_order", { ascending: true });
+  const [{ data: creatives }, eventCampaignIds] = await Promise.all([
+    sb
+      .from("feed_ad_creatives")
+      .select("*")
+      .in("campaign_id", allIds)
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
+    loadEventDistributedFeedAdCampaignIds(sb, allIds),
+  ]);
+  // 설계 §6: 이벤트 배너(`feed_event` — 이벤트 배포가 연결된 캠페인)는 유료 피드 배너 자리·후보에서 뺀다
+  const campaigns = allCampaigns.filter(
+    (c) => !eventCampaignIds.has(String((c as { id?: string }).id ?? ""))
+  );
+  if (campaigns.length === 0) return [];
 
   const byCampaign = new Map<string, FeedAdCreativeSlide[]>();
   for (const row of creatives ?? []) {
@@ -243,6 +250,35 @@ export async function loadNextFeedAdCampaignStartAt(
     // 재조회 시각은 보조 정보 — 실패해도 지금 노출 목록은 그대로 보낸다
     return null;
   }
+}
+
+/**
+ * 이벤트 배너(원장 kind `feed_event`) 판정 — 원장 SQL `event_refs` 와 같은 기준:
+ * `platform_promotion_distributions` 의 content_type `platform_event` · channel_ref_type `feed_ad_campaign` 이 가리키는 캠페인.
+ * 읽기 실패 시 빈 집합(유료 광고 노출을 막지 않는다).
+ */
+export async function loadEventDistributedFeedAdCampaignIds(
+  sb: SupabaseClient,
+  campaignIds: readonly string[]
+): Promise<Set<string>> {
+  const out = new Set<string>();
+  const ids = [...new Set(campaignIds.map((id) => String(id ?? "").trim()).filter(Boolean))];
+  if (ids.length === 0) return out;
+  try {
+    const { data, error } = await sb
+      .from("platform_promotion_distributions")
+      .select("channel_ref_id")
+      .eq("channel_ref_type", "feed_ad_campaign")
+      .eq("content_type", "platform_event")
+      .in("channel_ref_id", ids);
+    if (error) return out;
+    for (const r of (data ?? []) as { channel_ref_id?: string | null }[]) {
+      if (r.channel_ref_id) out.add(String(r.channel_ref_id));
+    }
+  } catch {
+    return out;
+  }
+  return out;
 }
 
 async function loadMemberNicknamesByRequestId(

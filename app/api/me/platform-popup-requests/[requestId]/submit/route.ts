@@ -5,6 +5,7 @@ import { submitPlatformPopupOwnerRequest } from "@/lib/platform-popup/owner-requ
 import { assertOwnerPlatformPopupNewSalesAllowed } from "@/lib/platform-popup/owner-popup-new-sales-gate";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,6 +34,18 @@ export async function POST(
   if (iosBlocked) return iosBlocked;
 
   const { requestId } = await ctx.params;
+  // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 사장님 회원 또는 신청 매장이 광고 제한 중이면 제출 불가
+  const { data: popupReq } = await sb
+    .from("platform_popup_owner_requests")
+    .select("store_id")
+    .eq("id", String(requestId ?? "").trim())
+    .maybeSingle();
+  const adRestricted = await blockIfAdRestricted(sb, [
+    { type: "member", id: userId },
+    { type: "store", id: (popupReq as { store_id?: string | null } | null)?.store_id ?? null },
+  ]);
+  if (adRestricted) return adRestricted;
+
   const body = (await req.json().catch(() => ({}))) as { idempotencyKey?: string };
   const idempotencyKey = String(body.idempotencyKey ?? "").trim();
 

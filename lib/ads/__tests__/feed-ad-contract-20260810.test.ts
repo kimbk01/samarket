@@ -196,7 +196,7 @@ describe("candidate pool + multi-campaign slot", () => {
     expect(selectCampaignForPlacement([], input)).toBeNull();
   });
 
-  it("eligible=1 may repeat across slots; eligible>1 adjacent single picks differ", () => {
+  it("광고 1개 = 자리 1곳 · 광고 3개 = 자리 1곳 · 같은 광고는 두 자리에 나오지 않음 (설계 §6 2026-12-01)", () => {
     const solo = [camp({ id: "ONLY" })];
     const multi = [camp({ id: "A" }), camp({ id: "B" }), camp({ id: "C" })];
     const base = {
@@ -206,12 +206,8 @@ describe("candidate pool + multi-campaign slot", () => {
       feedSessionId: "ar",
     };
     expect(selectCampaignForPlacement(solo, { ...base, slotOrdinal: 0 })?.id).toBe("ONLY");
-    expect(selectCampaignForPlacement(solo, { ...base, slotOrdinal: 1 })?.id).toBe("ONLY");
-
-    for (let o = 1; o < 8; o += 1) {
-      const prev = selectCampaignForPlacement(multi, { ...base, slotOrdinal: o - 1 })!;
-      const cur = selectCampaignForPlacement(multi, { ...base, slotOrdinal: o })!;
-      expect(cur.id).not.toBe(prev.id);
-    }
+    expect(selectCampaignForPlacement(solo, { ...base, slotOrdinal: 1 })).toBeNull();
+    expect(selectCampaignsForPlacement(multi, { ...base, slotOrdinal: 0 }).map((c) => c.id).sort()).toEqual(["A", "B", "C"]);
+    expect(selectCampaignsForPlacement(multi, { ...base, slotOrdinal: 1 })).toEqual([]);
   });
 });

@@ -315,8 +315,8 @@ export function AdminFeedAdCreatePage({
       setErr(t("admin_feed_err_community_creative_pair_required"));
       return;
     }
-    // 바로 진행 등록은 종료 필수 (서버 `end_at_required` 와 같은 규칙)
-    if (status === "active" && !endAt.trim()) {
+    // 바로 진행 등록은 종료 필수 (서버 `end_at_required` 와 같은 규칙) — 정보공유(라운지)만, 마켓은 예전 동작 (설계 §6)
+    if (domain === "community" && status === "active" && !endAt.trim()) {
       setErr(t("admin_feed_err_end_at_required"));
       return;
     }

@@ -77,15 +77,15 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     expect(missing, missing.join("\n")).toEqual([]);
   });
 
-  it("ads workspace owns promoted-items / feed / delivery-ads; popup moved to promotion", () => {
-    expect(findAdminMenuByKey(adminMenu, "ads-paid")?.path).toBe("/admin/promoted-items");
-    expect(findAdminMenuByKey(adminMenu, "ads-feed")?.path).toBe("/admin/feed-ads");
-    expect(findAdminMenuByKey(adminMenu, "ads-platform-popup")?.path).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "promotion-popup")?.path).toBe("/admin/platform-popup");
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")?.path).toBe(
-      "/admin/delivery-ads"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-placement-map")?.path).toBe(
+  it("ads workspace owns every ad (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
+    const all = findAdminMenuByKey(adminMenu, "ads-console-all");
+    expect(all?.path).toBe("/admin/advertising/ads");
+    for (const p of ["/admin/promoted-items", "/admin/feed-ads/", "/admin/delivery-ads/", "/admin/platform-popup/", "/admin/ptr-reveal-ads/"]) {
+      expect(all?.matchPaths ?? [], p).toContain(p);
+    }
+    expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-placements")?.matchPaths).toContain(
       "/admin/delivery-ads/inventory#placement-map"
     );
     expect(adminMenu.some((w) => w.key === "ads")).toBe(true);
@@ -134,16 +134,12 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     expect(tradeKeys.has("reviews-trade")).toBe(true);
     expect(tradeKeys.has("chat-trade")).toBe(true);
     expect(tradeKeys.has("ads-applications")).toBe(false);
-    expect(tradeKeys.has("trade-promotions")).toBe(true);
-    expect(tradeKeys.has("trade-ad-policies")).toBe(true);
+    // 광고 어드민 통합 (2026-12-01): 마켓 광고 = 전체 광고 거른 링크 하나 (상위노출 가격은 광고·배너 › 상품·가격)
+    expect(tradeKeys.has("trade-promotions")).toBe(false);
+    expect(tradeKeys.has("trade-ad-policies")).toBe(false);
+    expect(tradeKeys.has("trade-ads-ledger")).toBe(true);
     expect(tradeKeys.has("store-settlements-admin")).toBe(false);
-
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-feed-applications")?.path).toBe(
-      "/admin/ad-applications?domain=feed"
-    );
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-products")?.matchPaths).toContain("/admin/trade-ad-policies");
   });
 
   it("Delivery workspace: domain ops without primary delivery-ads ownership", () => {
@@ -174,9 +170,7 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
       collectAdminMenuPathEntries(delivery?.children ?? []).map((e) => e.key)
     );
     expect(opsKeys.has("store-ads-section")).toBe(false);
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")?.path).toBe(
-      "/admin/delivery-ads"
-    );
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
   });
 
   it("Finance / Support / Notifications are top-level common workspaces", () => {

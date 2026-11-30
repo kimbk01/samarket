@@ -1,5 +1,14 @@
-import { AdminAdvertisingWorkspace } from "@/components/admin/ads/AdminAdvertisingWorkspace";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
-export default function AdminAdvertisingBoostsPage() {
-  return <AdminAdvertisingWorkspace mode="boosts" />;
+/**
+ * 옛 주소 「상위노출 관리」 → 전체 광고 · 종류 상위노출 (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
+ */
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/advertising/boosts", (await searchParams) ?? {}));
 }

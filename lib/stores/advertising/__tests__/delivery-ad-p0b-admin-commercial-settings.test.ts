@@ -158,7 +158,7 @@ describe("P0-B Admin delivery ad commercial settings", () => {
       "DIPICK 홈 매장 광고"
     );
     expect(deliveryAdCommercialPlacementLabel("STORES_HOME_HERO", "ko")).toBe(
-      "DIPICK 홈 상단 배너"
+      "DIPICK 배너 · 홈 상단"
     );
     expect(DELIVERY_AD_COMMERCIAL_PLACEMENT_LABELS.STORES_SEARCH_TOP.ko).toContain("검색");
   });

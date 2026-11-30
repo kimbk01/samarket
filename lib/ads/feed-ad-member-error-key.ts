@@ -38,6 +38,8 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   destination_check_failed: "feed_ad_req_check_failed",
   /** R-54: 상품 조회 실패 — 「상품 없음」과 구분 */
   catalog_load_failed: "feed_ad_products_load_failed",
+  /** 광고 제재 (2026-12-01): 광고 제한 중인 회원 — `lib/ads/sanctions/purchase-gate.ts` */
+  ad_restricted: "ads_sanction_err_restricted",
 };
 
 export function feedAdMemberErrorKey(code: string | null | undefined): MessageKey {

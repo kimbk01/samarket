@@ -170,7 +170,7 @@ export const copyAdminL25JsxBMessages = {
     admin_trade_posts_select_all_page: "이 페이지 전체 선택",
     admin_trade_promotions_approve: "승인",
     admin_trade_promotions_reject: "반려",
-    admin_trade_promotions_pause: "일시 중지",
+    admin_trade_promotions_pause: "일시중지",
     admin_trade_promotions_resume: "재개",
     admin_trade_promotions_end: "종료",
     admin_trade_reports_refresh: "새로고침",

@@ -40,8 +40,9 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
     expect(controlPage).toContain("/admin/advertising");
     expect(controlPage).not.toContain("AdminDeliveryAdsControlPlane");
 
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 옛 배달 운영 목록 → 전체 광고(DIPICK) 로 넘김 · 화면 하나
     const managePage = read("app/admin/delivery-ads/manage/page.tsx");
-    expect(managePage).toContain("AdminDeliveryAdsControlPlane");
+    expect(managePage).toContain('adsConsoleLegacyRedirectHref("/admin/delivery-ads/manage"');
     expect(managePage).not.toContain("AdminAdsExposureControlPlane");
 
     const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");

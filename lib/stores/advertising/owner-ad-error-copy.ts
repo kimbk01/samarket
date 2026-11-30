@@ -34,6 +34,8 @@ const ERROR_KEY: Record<string, MessageKey> = {
   period_ended: "owner_ads_error_period_ended",
   INSUFFICIENT_BUSINESS_CASH: "owner_ads_funding_insufficient",
   INSUFFICIENT_STORE_CASH: "owner_ads_funding_insufficient",
+  /** 광고 제재 (2026-12-01): 매장·사장님이 광고 제한 중 — `lib/ads/sanctions/purchase-gate.ts` */
+  ad_restricted: "ads_sanction_err_restricted",
 };
 
 /** R-67: 신청서 저장(결제 전) 경로의 오류 코드 — 확인 실패는 결제 문장이 없는 `sale_check_failed` 로 */

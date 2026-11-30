@@ -10,7 +10,7 @@ export const adsImpl1104FeedMessages = {
     /** FB-M13: 409 idempotency_consumed */
     feed_ad_renew_already_processed: "이미 처리된 연장입니다. 목록을 다시 불러왔습니다.",
     /** FA-1 */
-    ads_f_feed_name_hint: "거래·커뮤니티 피드 광고 위쪽에 광고주 이름으로 보입니다.",
+    ads_f_feed_name_hint: "거래·커뮤니티 피드 배너 위쪽에 광고주 이름으로 보입니다.",
     /** FA-2 */
     ads_f_feed_topic_also_all_hint: "주제 배너는 그 주제 화면에서만 나옵니다. 그 화면에는 라운지 전체 배너도 함께 무작위로 나옵니다.",
     /** FA-4 · CX-16 · 공통 정본: 광고 어드민 날짜 라벨 */
@@ -25,9 +25,9 @@ export const adsImpl1104FeedMessages = {
       "배너 형태가 바뀌어 이미지 비율이 맞지 않을 수 있습니다. 이 형태 규격으로 다시 올려 주세요.",
     /** EV-2 */
     ads_f_event_hero_headline_hint:
-      "히어로 배너의 문구는 화면에 보이지 않고 대체 텍스트(화면 읽기)로 쓰입니다. 비우면 이벤트 제목을 씁니다.",
+      "이벤트 배너(상단)의 문구는 화면에 보이지 않고 대체 텍스트(화면 읽기)로 쓰입니다. 비우면 이벤트 제목을 씁니다.",
     /** DL-1 */
-    ads_f_delivery_hero_headline_hint: "히어로는 글자를 덮지 않고 대체 텍스트로 쓰입니다. (선택)",
+    ads_f_delivery_hero_headline_hint: "DIPICK 배너는 글자를 덮지 않고 대체 텍스트로 쓰입니다. (선택)",
     /** MY-1 */
     ads_f_mypage_banner_image_hint: "앱에서는 48×48 썸네일로 보입니다(정사각형 권장).",
   },
@@ -46,8 +46,8 @@ export const adsImpl1104FeedMessages = {
     ads_f_event_banner_reupload:
       "The banner type changed, so the image ratio may not fit. Upload again for this type.",
     ads_f_event_hero_headline_hint:
-      "Hero banner text is not shown on screen; it is used as alt text. If empty, the event title is used.",
-    ads_f_delivery_hero_headline_hint: "Hero banners do not overlay text; this is used as alt text. (Optional)",
+      "Event banner text is not shown on screen; it is used as alt text. If empty, the event title is used.",
+    ads_f_delivery_hero_headline_hint: "DIPICK banners do not overlay text; this is used as alt text. (Optional)",
     ads_f_mypage_banner_image_hint: "Shown in the app as a 48×48 thumbnail (square recommended).",
   },
 } as const;

@@ -3,6 +3,8 @@
  * CUT 4 — Admin Platform Popup Control Center contracts (targeted).
  */
 import { MESSAGES } from "@/lib/i18n/messages";
+import { adminMenu } from "@/components/admin/admin-menu";
+import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -49,22 +51,18 @@ const validSnap = {
 
 describe("CUT4 Admin routes + preview authority", () => {
   it("admin pages exist under /admin/platform-popup", () => {
-    // CUT 3: hub is Promotion popup list; detail routes KEEP
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 목록은 전체 광고(종류 팝업)로 넘김 · 상세(편집) 주소는 그대로
     const hub = readRepo("app/admin/platform-popup/page.tsx");
-    expect(hub).toContain("AdminPlatformPopupListPage");
-    expect(hub).not.toContain("redirect");
+    expect(hub).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
     expect(hub).not.toContain("/admin/advertising/operations");
     expect(readRepo("app/admin/platform-popup/[campaignId]/page.tsx")).toContain(
       "AdminPlatformPopupDetailWorkspace"
     );
   });
 
-  it("menu leaf is under Platform Promotion workspace, not delivery-ads", () => {
-    const menu = readRepo("components/admin/admin-menu.ts");
-    expect(menu).toContain('path: "/admin/platform-popup"');
-    expect(menu).toContain("promotion-popup");
-    expect(menu).toContain("ads-platform-popup");
-    expect(menu).not.toMatch(/platform-popup[\s\S]{0,40}delivery-ads/);
+  it("팝업 편집 상세는 광고·배너 › 전체 광고가 강조 (광고 어드민 통합 2026-12-01)", () => {
+    expect(findAdminMenuByKey(adminMenu, "ads-console-all")?.matchPaths).toContain("/admin/platform-popup/");
+    expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
   });
 
   it("preview imports exact DibayPopupAd and does not emit analytics", () => {

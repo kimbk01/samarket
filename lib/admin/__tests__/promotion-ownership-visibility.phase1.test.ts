@@ -160,7 +160,7 @@ describe("Phase 1 promotion ownership visibility", () => {
       "ko"
     );
     expect(summary).toContain("팝업");
-    expect(summary).toContain("인라인 배너");
+    expect(summary).toContain("이벤트 배너 (피드 자리)");
     expect(summary).toContain("Push");
     expect(summary).not.toContain("앱 알림함");
   });

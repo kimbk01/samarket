@@ -27,6 +27,9 @@ export function promotionPurchaseErrorKey(payload: { error?: string | null; code
     case "product_not_found":
     case "unsupported_target_type":
       return "promo_err_invalid_product";
+    /** 광고 제재 (2026-12-01): 광고 제한 중인 회원 — `lib/ads/sanctions/purchase-gate.ts` */
+    case "ad_restricted":
+      return "ads_sanction_err_restricted";
     default:
       return "promo_sheet_purchase_failed";
   }

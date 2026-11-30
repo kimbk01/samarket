@@ -13,7 +13,7 @@ export type CurrencyDisplayLabels = {
 export const CURRENCY_DISPLAY_LABELS: Record<CurrencyVisualVariant, CurrencyDisplayLabels> = {
   point: { en: "Point", ko: "포인트" },
   coin: { en: "Coin", ko: "Coin" },
-  cash: { en: "Cash", ko: "캐시" },
+  cash: { en: "Cash", ko: "Cash" },
 };
 
 export const CURRENCY_DISPLAY_DESCRIPTIONS: Record<CurrencyVisualVariant, CurrencyDisplayLabels> = {
@@ -23,8 +23,8 @@ export const CURRENCY_DISPLAY_DESCRIPTIONS: Record<CurrencyVisualVariant, Curren
   },
   // 계약 §2 COIN Inflows: DIBAY 부담 쿠폰 지원금만 적립 (실기 FAIL 2026-11-03: 「상품 판매로 적립된 매장 수익」 표시)
   coin: {
-    en: "Store Coin from DIBAY-funded coupon support",
-    ko: "DIBAY 부담 쿠폰 지원금으로 적립된 매장 Coin",
+    en: "Coin from DIBAY-funded coupon support",
+    ko: "DIBAY 부담 쿠폰 지원금으로 적립된 Coin",
   },
   cash: {
     en: "Operating funds for ads, Partner, and store promotion",

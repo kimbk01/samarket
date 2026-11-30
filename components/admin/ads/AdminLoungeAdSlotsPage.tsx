@@ -19,7 +19,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
-import { planFeedAdRandomSlots } from "@/lib/ads/feed-ad-random-slots";
+import { feedAdRandomSlotCount, planFeedAdRandomSlots } from "@/lib/ads/feed-ad-random-slots";
 import type { LoungeSlotsModel, LoungeSlotSurface } from "@/lib/ads/feed-ad-lounge-slots";
 
 const PREVIEW_COUNT = 3;
@@ -131,7 +131,7 @@ export function AdminLoungeAdSlotsPage() {
     return <AdminErrorState ko={ko} code={loadError ?? "load_failed"} onRetry={() => void load()} />;
   }
 
-  const slotCount = Math.max(1, Math.ceil(selected.ads.length / 3) + 1);
+  const slotCount = feedAdRandomSlotCount(selected.ads.length);
   const INPUT = "w-24 rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-body";
 
   return (

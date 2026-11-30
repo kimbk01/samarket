@@ -88,11 +88,10 @@ describe("CUT F seller promotion unification", () => {
   });
 
   it("admin ad-applications mounts trade and community promotion queues", () => {
-    // Owner Policy LOCK: legacy /admin/ad-applications → boosts / applications authority
+    // 광고 어드민 통합 (2026-12-01): legacy /admin/ad-applications → 승인 대기 · 전체 광고 (거름 유지)
     const route = src("app/admin/ad-applications/page.tsx");
     expect(route).toContain("redirect");
-    expect(route).toContain("/admin/advertising/boosts");
-    expect(route).toContain("/admin/advertising/applications");
+    expect(route).toContain('adsConsoleLegacyRedirectHref("/admin/ad-applications"');
     expect(route).not.toContain('domain="trade"');
     expect(route).not.toContain('domain="community"');
     const api = src("app/api/admin/trade-promotion-orders/[id]/route.ts");

@@ -47,7 +47,8 @@ describe("CUT R6 products / pricing commercial control", () => {
   });
 
   it("Business Cash package formatter does not invent /일 without duration package", () => {
-    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).toContain("Business Cash");
+    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).toContain("Cash");
+    expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).not.toContain("Business Cash");
     expect(formatAdsBusinessCashPackagePrice(12000, 7, true)).toContain("7일");
     expect(formatAdsBusinessCashPackagePrice(null, 7, true)).toMatch(/미설정|not configured/i);
   });

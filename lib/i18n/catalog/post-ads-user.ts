@@ -3,7 +3,7 @@ export const postAdsUserMessages = {
   ko: {
     post_ad_status_draft: "임시저장",
     post_ad_status_pending_payment: "결제대기",
-    post_ad_status_pending_review: "승인대기",
+    post_ad_status_pending_review: "승인 대기",
     post_ad_status_approved: "승인완료",
     post_ad_status_active: "노출중",
     post_ad_status_rejected: "반려",
