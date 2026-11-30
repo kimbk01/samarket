@@ -239,6 +239,17 @@
 
 ---
 
+## 12. 1단계 반영 결과 (2026-11-30)
+
+- 운영 DB 적용 20:47 PHT (Owner 「DB 적용 승인」): 칸 2개 boolean·not null·기본 false, 7,381행 모두 false, 적용 전 진행 중 통화 0건.
+- PR kimbk01/samarket#741 병합 20:55:40 PHT (Owner 「병합」) → 운영 `/api/app/web-version` = **5c6f8f9** 확인 21:00:52 PHT.
+- 실기(구버전 앱, 웹만 바뀐 상태 회귀 확인) — Samsung q테스트1 1.2.9 (95) → iPhonebk 김봉기 1.3.0 (75):
+  - `7697e60a` 21:02:48 부재중 — 푸시 발송 200(sandbox), Owner 「울렸는데 못 받음」 → 수신 정상, 응답 못 함.
+  - `8faaf4bc` 21:04:29 발신 → 21:04:34 수락 → **2분 9초 유지** → 21:06:43 정상 종료(`ended_by_caller`). 통화 중 양쪽 heartbeat 계속 기록(21:06:21·21:06:25 — 조회 시각 21:06:28 기준 3~7초 전), 90초 넘어 끊김 없음. 전환 칸 양쪽 false 그대로(구버전 앱은 값을 안 보냄 — 설계대로).
+  - 같은 시각 다른 통화 `9fcfa983`(BK ↔ 김양수, 영상, 20:57 수락, 작업자 시험 아님)도 21:06:50 까지 heartbeat 정상.
+  - Samsung 마이크 권한 시험 뒤 원래대로 끔. 앱 실행 1회(Owner 허용 파일 2회 중).
+- 판정: 서버 반영 후 구버전 앱 음성 통화 Android→iPhone 수신·유지·종료 **PASS**(위 1건). 영상 통화·iPhone→Android 방향·거절·취소 등 나머지 행렬은 이번에 안 함 — NOT_PROVEN(이번 변경은 연결 뒤 heartbeat 만 바꿈).
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.
