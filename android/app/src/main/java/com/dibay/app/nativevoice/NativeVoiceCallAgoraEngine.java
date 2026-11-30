@@ -73,8 +73,6 @@ public final class NativeVoiceCallAgoraEngine {
    * across calls; destroy only via {@link #releaseZombieEngine(String)}.
    */
   private static volatile CountDownLatch pendingChannelLeave;
-  /** leave() 가 영상 정리를 leave 스레드에 넘길지(LOCK 아래에서만 읽고 씀). */
-  private static boolean releaseVideoOnLeave;
 
   private NativeVoiceCallAgoraEngine() {}
 
@@ -228,6 +226,7 @@ public final class NativeVoiceCallAgoraEngine {
     String sid;
     RtcEngine engineToLeave;
     CountDownLatch latch;
+    boolean releaseVideo;
     synchronized (LOCK) {
       String occupant = activeCallId;
       if (callId != null
@@ -243,9 +242,9 @@ public final class NativeVoiceCallAgoraEngine {
       }
       currentListener = listener;
       sid = activeCallId;
-      // 영상을 쓴 통화만 — 카메라 정리는 leave 스레드에서(종료 반응을 기다리게 하지 않음).
-      releaseVideoOnLeave = videoUsedThisCall && engine != null;
-      if (releaseVideoOnLeave) detachVideoViewsLocked();
+      // 영상을 쓴 통화만 — 카메라 정리는 leave 스레드에서(종료 반응을 기다리게 하지 않음). 같은 잠금 안에서 지역 값으로.
+      releaseVideo = videoUsedThisCall && engine != null;
+      if (releaseVideo) detachVideoViewsLocked();
       listener = null;
       activeCallId = null;
       callerJoinActive = false;
@@ -266,11 +265,6 @@ public final class NativeVoiceCallAgoraEngine {
                 + " reason="
                 + (reason != null ? reason : "")
                 + " destroy=false");
-      }
-      boolean releaseVideo;
-      synchronized (LOCK) {
-        releaseVideo = releaseVideoOnLeave;
-        releaseVideoOnLeave = false;
       }
       scheduleLeaveChannel(engineToLeave, sid, latch, releaseVideo);
     }
@@ -786,8 +780,12 @@ public final class NativeVoiceCallAgoraEngine {
       int opt = 0;
       int local = 0;
       if (!remoteSubscribedThisCall) {
+        // 받기만 하는 쪽: 상대에 「영상 켜짐」 신호가 가지 않게 송출 음소거를 먼저, 캡처도 먼저 끈 뒤 영상 모듈을 켠다.
+        if (!localCameraOn) {
+          rtc.muteLocalVideoStream(true);
+          rtc.enableLocalVideo(false);
+        }
         video = rtc.enableVideo();
-        // 받기만 하는 쪽: enableVideo 가 내 카메라 캡처를 켜지 않게(기본값 켜짐) — 내 카메라가 꺼져 있으면 명시적으로 끈다.
         if (!localCameraOn) local = rtc.enableLocalVideo(false);
         ChannelMediaOptions options = new ChannelMediaOptions();
         options.autoSubscribeVideo = true;

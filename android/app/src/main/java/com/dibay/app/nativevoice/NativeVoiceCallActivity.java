@@ -103,6 +103,8 @@ public class NativeVoiceCallActivity extends Activity
   private FrameLayout videoPreviewSurface;
   private TextView videoPreviewShare;
   private boolean videoPreviewOpen;
+  /** onResume~onPause 사이(PiP 해제 콜백 순서가 기기마다 달라 직접 기록). */
+  private boolean hostResumed;
   /** 미리보기를 연 통화(화면이 다른 통화로 다시 쓰여도 그 통화의 카메라를 끈다). */
   private String videoPreviewCallId;
   private boolean videoUpgradeInFlight;
@@ -409,9 +411,13 @@ public class NativeVoiceCallActivity extends Activity
     mainHandler.removeCallbacks(autoPipMissedCheck);
     mainHandler.removeCallbacks(hideTapToVideoHint);
     if (videoPreviewOpen) closeVideoPreview("destroy");
-    NativeVoiceCallAgoraEngine.detachViewsFromScreen();
-    // 화면이 없으면 영상도 안 보인다 — 근접 센서를 음성 규칙으로 되돌린다.
-    com.dibay.app.call.NativeCallProximityOwner.onVideoActiveChanged(getApplicationContext(), callId, false);
+    NativeVoiceCallActivity currentScreen = activeRef.get();
+    if (currentScreen == null || currentScreen == this) {
+      // 지금 화면일 때만(새 화면이 먼저 뜬 뒤 옛 화면이 없어지는 경우 새 화면 영상을 떼지 않게).
+      NativeVoiceCallAgoraEngine.detachViewsFromScreen();
+      // 화면이 없으면 영상도 안 보인다 — 근접 센서를 음성 규칙으로 되돌린다.
+      com.dibay.app.call.NativeCallProximityOwner.onVideoActiveChanged(getApplicationContext(), callId, false);
+    }
     if (isFinishing()) CallRecentsCardPresenter.apply(this, false, null, "voice:destroy");
     stopDurationTimer();
     hideDock("destroy");
@@ -427,6 +433,7 @@ public class NativeVoiceCallActivity extends Activity
   @Override
   protected void onPause() {
     super.onPause();
+    hostResumed = false;
     if (waitingBanner != null) waitingBanner.onHostPaused();
   }
 
@@ -444,6 +451,7 @@ public class NativeVoiceCallActivity extends Activity
     }
     if (waitingBanner != null) waitingBanner.onHostResumed();
     applyCallScreenKeepAwake("resume");
+    hostResumed = true;
     resumeVideoAfterBackground("resume");
     // WP-3 NEW-11: user returned from app Settings — resume accept if the mic is now granted and
     // the call is still ringing.
@@ -481,8 +489,12 @@ public class NativeVoiceCallActivity extends Activity
     super.onPictureInPictureModeChanged(isInPictureInPictureMode);
     inPipMode = isInPictureInPictureMode;
     // 4단계(작은 창 영상) 전까지: PiP 에서는 내 카메라를 멈추고 음성 PiP 로 보인다(설계 §5).
-    // 다시 켜기는 onResume 에서만 — PiP 창을 닫을 때(onStop 직전) 카메라가 잠깐 켜지지 않게.
-    if (isInPictureInPictureMode) pauseVideoForBackground("pip");
+    // PiP 창을 닫을 때(onStop 직전) 카메라가 잠깐 켜지지 않게: 펼쳐서 화면이 이미 보이는 중(onResume 뒤)일 때만 재개.
+    if (isInPictureInPictureMode) {
+      pauseVideoForBackground("pip");
+    } else if (hostResumed) {
+      resumeVideoAfterBackground("pip_expanded");
+    }
     if (waitingBanner != null) waitingBanner.onCallWaitingChanged();
     applyPipUiMode(isInPictureInPictureMode);
     applyCallScreenKeepAwake(isInPictureInPictureMode ? "pip_entered" : "pip_exited");
@@ -619,13 +631,10 @@ public class NativeVoiceCallActivity extends Activity
         openVideoPreview();
       } else {
         // 거부 = 통화는 음성 그대로(영상 통화 수락 때와 달리 통화를 끝내지 않는다 — 설계 §4-6 과 같은 원칙).
-        boolean permanentlyDenied =
-            !ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA);
-        NativeVoiceCallLog.info(
-            "video_upgrade_camera_permission", callId, "granted=false permanent=" + permanentlyDenied);
+        // 설계 §3 「거부면 설정 안내」 = 안내 문구(설정에서 켜라). 통화 화면을 벗어나는 자동 설정 열기는 하지 않는다
+        // (Android 11+ 권한 창 바깥 탭도 「다시 묻지 않음」과 구분되지 않음).
+        NativeVoiceCallLog.info("video_upgrade_camera_permission", callId, "granted=false");
         if (noticeOverlay != null) noticeOverlay.show(NativeCallInAppNoticeOverlay.Event.CAMERA_REQUIRED);
-        // 설계 §3 「거부면 설정 안내」 — 다시 물을 수 없을 때만 앱 설정을 연다(통화는 계속).
-        if (permanentlyDenied) openAcceptAppSettings();
       }
       return;
     }
@@ -1010,7 +1019,7 @@ public class NativeVoiceCallActivity extends Activity
       applyVideoUi();
       return;
     }
-    if (inPipMode || isInPictureInPictureMode() || !isConnectedForVideo()) return;
+    if (isInPictureInPictureMode() || !isConnectedForVideo()) return;
     NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
     NativeVoiceCallAgoraEngine.resumeLocalCamera(callId);
     state.localPausedForBackground = false;
