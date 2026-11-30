@@ -438,7 +438,11 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 
 - 작업자 실수: Samsung 작은 창을 펼치려다 탭이 늦어 홈 화면의 다른 앱(신협 온뱅크)이 두 번 열림(00:09:45·00:10:17) — 아무것도 누르지 않고 홈으로 나옴. 이후 통화 알림으로 복귀.
 - 앱 처음 실행: 이번 실기 3회(Samsung 2·Xiaomi 1) + iPhone 1회(Owner) — 세션 상한 22회 모두 사용. 예상 운영 Supabase 약 780건.
-- 남은 것: Android 99(위 2건 수정) 재실기 — R2 탭·R4 복귀만 다시 보면 됨.
+- 재실기(Android 1.2.9 (99), 커밋 07ef48a30, 통화 30329cd7 Xiaomi→Samsung 00:25:41~00:27:59, 운영 DB `ended`):
+  - R2 **통과** — 00:26:23 숨김 상태에서 큰 화면 탭 → 이름·상태·시간·줄이기·버튼 함께 보임(캡처).
+  - R4 **통과** — 미리보기 연 채 홈 00:27:23 → `preview_suspended reason=pip` → 통화 알림으로 복귀 00:27:28 `preview_resumed` → 미리보기 화면 그대로(캡처). 그동안 Samsung 송출 없음(`publish` 기록 없음), Xiaomi 첫 화면 기록 없음.
+  - R7 **통과** — 오른쪽 아래 종료 버튼으로 종료 00:27:58, 두 폰 작은 창·통화 알림·카메라 0.
+  - 앱 처음 실행 2회(Samsung·Xiaomi), 예상 운영 Supabase 약 390건. Samsung 권한 원래대로 끔.
 
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
