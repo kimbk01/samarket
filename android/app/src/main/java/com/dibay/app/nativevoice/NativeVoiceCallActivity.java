@@ -103,6 +103,8 @@ public class NativeVoiceCallActivity extends Activity
   private FrameLayout videoPreviewSurface;
   private TextView videoPreviewShare;
   private boolean videoPreviewOpen;
+  /** PiP 에 들어갈 때 내 카메라를 쓰던 통화(켜짐·잠시 멈춤) — PiP 카메라 버튼 표시 조건(Telegram CallPipActions). */
+  private boolean pipCameraEligible;
   /** onResume~onPause 사이(PiP 해제 콜백 순서가 기기마다 달라 직접 기록). */
   private boolean hostResumed;
   /** 미리보기를 연 통화(화면이 다른 통화로 다시 쓰여도 그 통화의 카메라를 끈다). */
@@ -472,6 +474,8 @@ public class NativeVoiceCallActivity extends Activity
   protected void onStart() {
     super.onStart();
     stoppedInPip = false;
+    // 4단계: PiP 중 화면이 다시 켜지면(onStop 으로 멈췄던) 내 카메라를 다시 켠다 — Telegram 처럼 화면 켜짐 동안 PiP 카메라 유지.
+    if (isInPictureInPictureMode()) resumeVideoAfterBackground("pip_start");
   }
 
   @Override
@@ -488,15 +492,19 @@ public class NativeVoiceCallActivity extends Activity
   public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
     super.onPictureInPictureModeChanged(isInPictureInPictureMode);
     inPipMode = isInPictureInPictureMode;
-    // 4단계(작은 창 영상) 전까지: PiP 에서는 내 카메라를 멈추고 음성 PiP 로 보인다(설계 §5).
+    // 4단계(Telegram 시스템 PiP): PiP 에서는 영상을 계속 보이고 카메라도 켜 둔다. 화면 꺼짐·PiP 닫기는 onStop 에서 멈춤.
     // PiP 창을 닫을 때(onStop 직전) 카메라가 잠깐 켜지지 않게: 펼쳐서 화면이 이미 보이는 중(onResume 뒤)일 때만 재개.
     if (isInPictureInPictureMode) {
-      pauseVideoForBackground("pip");
-    } else if (hostResumed) {
-      resumeVideoAfterBackground("pip_expanded");
+      if (videoPreviewOpen) closeVideoPreview("pip");
+      NativeVoiceCallVideoUpgrade.State pipState = NativeVoiceCallVideoUpgrade.peek(callId);
+      pipCameraEligible = pipState != null && pipState.localPublishing;
+    } else {
+      pipCameraEligible = false;
+      if (hostResumed) resumeVideoAfterBackground("pip_expanded");
     }
     if (waitingBanner != null) waitingBanner.onCallWaitingChanged();
     applyPipUiMode(isInPictureInPictureMode);
+    applyVideoUi();
     applyCallScreenKeepAwake(isInPictureInPictureMode ? "pip_entered" : "pip_exited");
     NativeVoiceCallLog.info(
         isInPictureInPictureMode ? "native_voice_pip_entered" : "native_voice_pip_exited", callId);
@@ -1004,7 +1012,7 @@ public class NativeVoiceCallActivity extends Activity
     applyVideoUi();
   }
 
-  /** 홈·뒤로·PiP — 내 카메라를 잠시 멈춘다(4단계 전까지). 미리보기 중이면 미리보기를 닫는다. */
+  /** 화면이 안 보일 때(onStop: 홈·뒤로·화면 꺼짐·PiP 닫기) 내 카메라를 잠시 멈춘다. 미리보기 중이면 닫는다. PiP 는 멈추지 않는다(4단계). */
   private void pauseVideoForBackground(String reason) {
     if (videoPreviewOpen) closeVideoPreview("background_" + reason);
     NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
@@ -1022,7 +1030,7 @@ public class NativeVoiceCallActivity extends Activity
       applyVideoUi();
       return;
     }
-    if (isInPictureInPictureMode() || !isConnectedForVideo()) return;
+    if (!isConnectedForVideo()) return;
     NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
     NativeVoiceCallAgoraEngine.resumeLocalCamera(callId);
     state.localPausedForBackground = false;
@@ -1037,7 +1045,8 @@ public class NativeVoiceCallActivity extends Activity
         isConnectedForVideo() ? NativeVoiceCallVideoUpgrade.get(callId) : NativeVoiceCallVideoUpgrade.peek(callId);
     boolean connected = isConnectedForVideo();
     videoChromeEnabled = NativeVoiceCallVideoUpgrade.canTapVideo(connected, state);
-    boolean visibleSurface = connected && !inPipMode && !dockMode;
+    // 4단계: PiP 에서도 영상을 보인다(Telegram 시스템 PiP). Dock(PiP 불가 기기)은 음성 띠 그대로.
+    boolean visibleSurface = connected && !dockMode;
     boolean remoteOn = state != null && state.remoteVideoOn();
     boolean localOn = state != null && state.localPublishing && !state.localPausedForBackground;
     videoActiveChrome = state != null && state.localPublishing;
@@ -1051,13 +1060,17 @@ public class NativeVoiceCallActivity extends Activity
     }
     boolean anyVideo = visibleSurface && (remoteOn || localOn);
     videoFull.setVisibility(anyVideo ? View.VISIBLE : View.GONE);
-    videoSmall.setVisibility(visibleSurface && remoteOn && localOn ? View.VISIBLE : View.GONE);
+    // PiP 는 영상 1개만(상대 영상, 없으면 내 영상) — 앱의 영상 통화 PiP(localContainer 숨김)와 같은 모양. 카메라 송출은 계속.
+    videoSmall.setVisibility(visibleSurface && remoteOn && localOn && !inPipMode ? View.VISIBLE : View.GONE);
     if (avatarFrameView != null && !inPipMode) avatarFrameView.setVisibility(anyVideo ? View.GONE : View.VISIBLE);
     if (infoBlock != null) {
       infoBlock.setGravity(anyVideo ? (Gravity.TOP | Gravity.CENTER_HORIZONTAL) : Gravity.CENTER);
       infoBlock.setPadding(0, anyVideo ? dp(56) : 0, 0, 0);
+      // PiP 창에는 영상만(이름·시간 글자는 영상 통화 PiP 처럼 숨김). 음성 PiP(영상 없음)는 기존대로 이름·상태·시간.
+      infoBlock.setVisibility(inPipMode && anyVideo ? View.INVISIBLE : View.VISIBLE);
     }
-    if (visibleSurface && NativeVoiceCallVideoUpgrade.shouldShowTapToVideoHint(state)) {
+    if (inPipMode && tapToVideoHint != null) tapToVideoHint.setVisibility(View.GONE);
+    if (visibleSurface && !inPipMode && NativeVoiceCallVideoUpgrade.shouldShowTapToVideoHint(state)) {
       state.tapToVideoHintShown = true;
       if (tapToVideoHint != null) {
         tapToVideoHint.setVisibility(View.VISIBLE);
@@ -1070,6 +1083,42 @@ public class NativeVoiceCallActivity extends Activity
     com.dibay.app.call.NativeCallProximityOwner.onVideoActiveChanged(
         getApplicationContext(), callId, state != null && (state.localPublishing || remoteOn));
     updateControlChrome();
+    refreshPipParams("video");
+  }
+
+  /**
+   * PiP 카메라 버튼 — Telegram CallPipActions 처럼 미리보기 없이 바로 끄고 켠다. PiP 에 들어갈 때 카메라를 쓰던 통화만
+   * 버튼이 보이므로 서버 통화 종류는 이미 영상이다.
+   */
+  private void onPipCameraTapped() {
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.peek(callId);
+    if (state == null || !isConnectedForVideo()) return;
+    if (state.localPublishing && !state.localPausedForBackground) {
+      NativeVoiceCallLog.info("video_upgrade_pip_camera", callId, "next=off");
+      turnOffLocalVideo("pip");
+      return;
+    }
+    if (!pipCameraEligible
+        || ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
+            != PackageManager.PERMISSION_GRANTED) {
+      return;
+    }
+    NativeVoiceCallLog.info("video_upgrade_pip_camera", callId, "next=on");
+    if (state.localPausedForBackground) {
+      resumeVideoAfterBackground("pip_camera");
+      return;
+    }
+    NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, true);
+    FrameLayout target = state.remoteVideoOn() ? videoSmall : videoFull;
+    if (!NativeVoiceCallAgoraEngine.startLocalPreview(getApplicationContext(), callId, target)
+        || !NativeVoiceCallAgoraEngine.setLocalPublishing(callId, true)) {
+      NativeVoiceCallAgoraEngine.stopLocalVideo(callId, "pip_camera_failed");
+      NativeVoiceCallService.setCameraActive(getApplicationContext(), callId, false);
+      return;
+    }
+    state.localPublishing = true;
+    state.localPausedForBackground = false;
+    applyVideoUi();
   }
 
   private boolean canOpenAppForAutoPip() {
@@ -1161,6 +1210,8 @@ public class NativeVoiceCallActivity extends Activity
               }
               if (NativeVoiceCallActionReceiver.ACTION_PIP_MIC.equals(action)) {
                 activity.onMicTapped("pip");
+              } else if (NativeVoiceCallActionReceiver.ACTION_PIP_CAMERA.equals(action)) {
+                activity.onPipCameraTapped();
               }
             });
   }
@@ -1183,7 +1234,26 @@ public class NativeVoiceCallActivity extends Activity
   }
 
   private PictureInPictureParams buildPipParams(boolean autoEnter) {
-    return NativeVoiceCallPipPresenter.buildParams(this, callId, micMutedChrome, autoEnter, maxPipActions());
+    PipVideoState v = pipVideoState();
+    return NativeVoiceCallPipPresenter.buildParams(
+        this, callId, micMutedChrome, autoEnter, maxPipActions(), v.videoVisible, v.cameraEligible, v.cameraOn);
+  }
+
+  /** PiP 영상·카메라 버튼 상태(음성→영상 전환). PiP 밖에서는 지금 카메라를 쓰는지로 카메라 버튼 후보를 정한다. */
+  private static final class PipVideoState {
+    boolean videoVisible;
+    boolean cameraEligible;
+    boolean cameraOn;
+  }
+
+  private PipVideoState pipVideoState() {
+    PipVideoState out = new PipVideoState();
+    NativeVoiceCallVideoUpgrade.State s = NativeVoiceCallVideoUpgrade.peek(callId);
+    if (s == null) return out;
+    out.cameraOn = s.localPublishing && !s.localPausedForBackground;
+    out.videoVisible = s.remoteVideoOn() || out.cameraOn;
+    out.cameraEligible = inPipMode ? pipCameraEligible : s.localPublishing;
+    return out;
   }
 
   /** SSOT §4-1 — CONNECTED 동안만 자동 PiP, 마이크 상태가 바뀌면 PiP 버튼 갱신. 키가 같으면 다시 넘기지 않는다. */
@@ -1193,11 +1263,17 @@ public class NativeVoiceCallActivity extends Activity
     if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return;
     boolean autoEnter = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isAutoPipEligible();
     // callId 포함 — 같은 화면이 새 통화로 다시 쓰여도(onNewIntent) PiP 버튼이 이전 callId 를 들고 있지 않게.
+    PipVideoState v = pipVideoState();
     String key =
         callId
             + "|"
             + CallPipActionPlan.stateKey(
-                CallPipActionPlan.plan(false, false, maxPipActions()), micMutedChrome, false, autoEnter);
+                CallPipActionPlan.plan(v.cameraEligible, v.cameraOn, maxPipActions()),
+                micMutedChrome,
+                v.cameraOn,
+                autoEnter)
+            + "|v="
+            + v.videoVisible;
     if (key.equals(lastPipParamsKey)) return;
     PictureInPictureParams params = buildPipParams(autoEnter);
     if (params == null) return;

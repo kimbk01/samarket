@@ -40,7 +40,7 @@
 | 수신 거절 | **빨간 수화기** `ic_call_end` | 빨강 | 기존 `dibay_incoming_reject` 「거절」 / 「Decline」 | 기존 거절 경로(변경 없음) | S1 수신(음성·영상·`activity_incoming_call`), 구형 통화 FGS 알림 버튼 아이콘 |
 | 수신 수락 | 기존 `ic_call_check` **유지** (X 가 아니고, 레거시 수신 화면은 미측정 — 근거 없이 바꾸지 않음) | 초록 `bg_call_control_accept` | 기존 `dibay_incoming_accept` | 기존 수락 경로 | S1 수신 |
 | 마이크 끄기/켜기 | `ic_call_mic_on` / `ic_call_mic_off` (기존) | 중립 | 기존 `dibay_call_control_mute` 「음소거」 / 기존 `dibay_call_control_unmute` 「음소거 해제」 | 기존 `NativeVideoCallAgoraEngine.setMicMuted(boolean)` · `NativeVoiceCallAgoraEngine.setMicMuted(callId, boolean)` | S1·S2 |
-| 카메라 끄기/켜기 (영상) | `ic_call_video` / `ic_call_video_off` (기존) | 중립 | 기존 `dibay_video_camera_off`·`dibay_video_camera_on` | 기존 `NativeVideoCallAgoraEngine.setCameraEnabled` | S1·S2 |
+| 카메라 끄기/켜기 (영상) | `ic_call_video` / `ic_call_video_off` (기존) | 중립 | 기존 `dibay_video_camera_off`·`dibay_video_camera_on` | 기존 `NativeVideoCallAgoraEngine.setCameraEnabled` · 음성→영상 전환 통화 S2 = `NativeVoiceCallActivity.onPipCameraTapped`(미리보기 없이 바로 켜고 끔) | S1·S2 |
 | 카메라 전환 (영상) | 기존 | 중립 | 기존 `dibay_video_camera_flip` | 기존 | S1 |
 | 스피커 (음성) | 기존 | 중립 | 기존 `dibay_call_control_speaker` | 기존 | S1 |
 | 줄이기 | 기존 `ic_call_minimize` | — | 기존 `dibay_call_minimize` | 기존 `minimizeToApp` | S1 |
@@ -48,7 +48,8 @@
 
 규칙
 - **X 모양은 통화 CTA 에 쓰지 않는다.** X 는 OS PiP 메뉴의 「창 닫기」 전용이다(Telegram T4·T5). 현재 `ic_call_end_x`(통화 화면 종료·거절)와 `android.R.drawable.ic_menu_close_clear_cancel`(PiP 종료) 는 **모두** `ic_call_end` 로 바꾸고 `ic_call_end_x` 리소스는 삭제한다.
-- 버튼 순서(왼→오) 고정 — 영상 S1: 카메라 전환 · 카메라 · 마이크 · 통화 종료 (Telegram 「전환·영상 중단·음소거·통화 종료」, 현재 DIBAY 순서와 같음) / 음성 S1: 스피커 · 영상 · 마이크 · 통화 종료 (현재와 같음) / S2: 마이크 · 카메라(영상만) · 통화 종료.
+- 버튼 순서(왼→오) 고정 — 영상 S1: 카메라 전환 · 카메라 · 마이크 · 통화 종료 (Telegram 「전환·영상 중단·음소거·통화 종료」, 현재 DIBAY 순서와 같음) / 음성 S1: 스피커 · 영상 · 마이크 · 통화 종료 (현재와 같음) / S2: 마이크 · 카메라(영상 통화, 또는 **영상으로 바꾼 음성 통화에서 PiP 에 들어갈 때 내 카메라를 쓰던 경우** — Telegram `CallPipActions`) · 통화 종료.
+- 영상으로 바꾼 음성 통화의 S2(2026-11-30 4단계, 설계 `docs/audit/call-voice-to-video-legacy-design-2026-11-30.md` §15): 영상이 하나라도 보이면 PiP 비율 9:16·영상 1개(상대, 없으면 나 — 영상 통화 PiP 와 같은 모양), 영상이 없으면 기존 음성 PiP(3:4·이름·시간). PiP 중 카메라는 화면이 켜져 있는 동안 계속 송출(화면 꺼짐·PiP 닫기 = 잠시 멈춤, 돌아오면 다시 켬). 진행 중 알림(S3)은 바꾸지 않는다(Telegram 도 전환 뒤 알림 그대로).
 - 영상 S1 버튼은 **아이콘만 — 버튼 아래 글자 이름 없음** (Owner 2026-11-14 「안드로이드 우측 하단 fab … 아이콘 하단에 아이콘 이름을 없애야」. 2026-11-12 의 「글자 라벨 표시」 규칙을 대체). 접근성 설명(contentDescription)은 유지. 음성 S1 은 이 변경 범위 밖(기존 그대로).
 - 종료 CTA 는 확인 창 없이 바로 끝낸다(Telegram 동일). 종료 원인은 모든 표면에서 `USER_END` 하나. 로그 출처만 `source=screen|pip|notification` 로 구분.
 
@@ -140,7 +141,7 @@
 | 검사 | 내용 |
 |---|---|
 | `verify:call-surface-cta-ssot` | ① `nativevideo/`·`nativevoice/`·`call/`·`res/layout/activity_native_*_call.xml`·수신 알림 빌더에 `ic_menu_close_clear_cancel`·`ic_call_end_x` 사용 0건 ② 두 PipPresenter 가 `ic_call_end`·마이크 아이콘을 쓰고 버튼 순서 상수 `[MIC, CAMERA, END]` 를 가짐 ③ 두 Service 의 연결 알림이 `CallStyle.forOngoingCall` 사용, 영상은 `setIsVideo(true)`, 묶음 `dibay.call.ongoing`, 통화 시간 ④ 통화 Service·Notification 에 영어 고정 문자열(`"DIBAY video call"`·`"Native video runtime"`·`"Native voice runtime"` 등) 0건 ⑤ 두 통화 Activity 에 `setAutoEnterEnabled(true)` 와 `setAutoEnterEnabled(false)` 가 함께 있음, 진행 중 알림에 `setGroup("dibay.call.ongoing")` ⑥ 신규 문자열 키가 `values`·`values-ko` 양쪽에 있음 ⑦ `setExcludeFromRecents(false)` 호출이 있으면 같은 파일 또는 Runtime `cleanup` 에 `setExcludeFromRecents(true)` 가 있음 |
-| JVM 단위 테스트 | PiP 버튼: 영상 = 마이크·카메라·종료 3개 / 음성 = 마이크·종료 2개, 마이크 상태에 따라 아이콘·문구 바뀜 |
+| JVM 단위 테스트 | PiP 버튼: 영상 = 마이크·카메라·종료 3개 / 음성 = 마이크·종료 2개, 마이크 상태에 따라 아이콘·문구 바뀜 / 영상으로 바꾼 음성 통화 = 카메라를 쓰던 경우만 마이크·카메라·종료 3개·9:16 (`NativeVoiceCallPipPresenterTest`) |
 | 기존 검사 유지 | `verify:native-video-runtime-contract`·`verify:native-voice-runtime-contract`·`verify:call-authority-contract`·판단표 단위 테스트 — 변경 없음 확인 |
 
 ## 10. 영향·위험·롤백 (통화 규정 3번)

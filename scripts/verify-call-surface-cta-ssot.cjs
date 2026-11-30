@@ -84,6 +84,9 @@ for (const rel of [`${JAVA}/nativevideo/NativeVideoCallPipPresenter.java`, `${JA
   mustInclude(rel, "setAutoEnterEnabled(autoEnter)", "§4-1 자동 PiP");
 }
 mustInclude(`${JAVA}/nativevideo/NativeVideoCallPipPresenter.java`, "ACTION_PIP_CAMERA", "PiP 카메라 버튼");
+// 음성→영상 전환 통화 4단계(설계 call-voice-to-video-legacy-design §15): 카메라를 쓰던 통화만 PiP 카메라 버튼.
+mustInclude(`${JAVA}/nativevoice/NativeVoiceCallPipPresenter.java`, "ACTION_PIP_CAMERA", "영상으로 바꾼 음성 통화 PiP 카메라 버튼");
+mustInclude(`${JAVA}/nativevoice/NativeVoiceCallActionReceiver.java`, "ACTION_PIP_CAMERA", "음성 통화 PiP 카메라 동작");
 
 console.log("③ 자동 PiP 는 CONNECTED 동안만 (§4-1)");
 for (const rel of [`${JAVA}/nativevideo/NativeVideoCallActivity.java`, `${JAVA}/nativevoice/NativeVoiceCallActivity.java`]) {
