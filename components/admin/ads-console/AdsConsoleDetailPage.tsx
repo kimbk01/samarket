@@ -95,6 +95,8 @@ type ItemResponse = {
   history?: Array<{ at: string; action: string; actorId: string | null; actorName?: string | null; reason: string | null }>;
   reportCount?: number | null;
   money?: Array<{ at: string; entryType: string; amount: number; currency: "point" | "cash" }>;
+  /** 피드 배너 소재 — 휴대폰용 2:1 · 넓은 화면용 3.6:1 */
+  creative?: { mobile: string | null; wide: string | null } | null;
 };
 
 function Field({ labelKey, children }: { labelKey: string; children: React.ReactNode }) {
@@ -406,14 +408,22 @@ export function AdsConsoleDetailPage({
               {adsConsoleLocationLabel(row, ko) ? ` · ${adsConsoleLocationLabel(row, ko)}` : ""}
             </Field>
             <Field labelKey="ads_console_sec_creative">
-              {row.imageUrl ? (
+              {row.imageUrl || item?.creative?.mobile || item?.creative?.wide ? (
                 <div className="flex flex-wrap items-end gap-3" data-ads-console-creative="1">
                   {/* 피드 배너 = 휴대폰용 2:1 · 넓은 화면용 3.6:1 (시안 8-3 · 피드 배너 그림 규격) — 그 밖 종류는 기기별 미리보기 */}
                   {(FEED_KINDS.has(row.kind) ? (["mobile", "wide"] as const) : (["phone", "tablet", "pc"] as const)).map((d) => (
                     <figure key={d} className="space-y-1" data-ads-console-creative-frame={d}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={row.imageUrl!}
+                        src={
+                          (d === "wide"
+                            ? (item?.creative?.wide ?? item?.creative?.mobile)
+                            : d === "mobile"
+                              ? (item?.creative?.mobile ?? item?.creative?.wide)
+                              : null) ??
+                          row.imageUrl ??
+                          ""
+                        }
                         alt={row.title ?? ""}
                         className={[
                           "rounded-ui-rect border border-sam-border object-cover",

@@ -86,9 +86,31 @@ export async function GET(req: NextRequest) {
           : Promise.resolve([]),
     ]);
 
+    // 피드 배너 그림 — 원장 행에는 그림이 없다(운영 확인 2026-12-01 「그림 없음」 결함) → 소재 표에서 휴대폰용·넓은 화면용을 따로 읽는다
+    let creative: { mobile: string | null; wide: string | null } | null = null;
+    if (kind === "feed_member" || kind === "feed_admin" || kind === "feed_event") {
+      const campaignId = kind === "feed_member" ? row.linkedCampaignId : id;
+      if (campaignId) {
+        const { data: cr, error: crErr } = await sb
+          .from("feed_ad_creatives")
+          .select("image_url, image_url_wide")
+          .eq("campaign_id", campaignId)
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true })
+          .limit(1)
+          .maybeSingle();
+        if (crErr) console.error("[ads-console item] creative read failed", crErr.message);
+        const c = (cr ?? null) as { image_url?: string | null; image_url_wide?: string | null } | null;
+        if (c && (c.image_url || c.image_url_wide)) {
+          creative = { mobile: c.image_url?.trim() || null, wide: c.image_url_wide?.trim() || null };
+        }
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       row,
+      creative,
       editHref,
       buttons,
       endHasRefundChoice: adsConsoleEndHasRefundChoice(kind) && row.advertiserClass !== "operator",
