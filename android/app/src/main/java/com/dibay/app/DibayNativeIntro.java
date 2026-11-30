@@ -224,7 +224,10 @@ public final class DibayNativeIntro {
     final Entry e = selected;
     // 빌드 전 감사 B1: 끝난 인트로는 다시 붙이지 않는다(화면 다시 만들기·오류 화면 다시 시도)
     if (e == null || finished) return;
+    // 인트로 남은 일 §4-5 (2026-11-30): 첫 화면 전 그림 읽기 시간 측정(동작 무변경)
+    long decodeStart = SystemClock.uptimeMillis();
     Bitmap bmp = decode(act, e);
+    Log.i(TAG, "decode_ms=" + (SystemClock.uptimeMillis() - decodeStart) + " id=" + e.id);
     if (bmp == null) {
       Log.w(TAG, "decode_failed id=" + e.id);
       selected = null;

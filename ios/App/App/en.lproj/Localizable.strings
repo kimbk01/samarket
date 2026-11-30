@@ -37,3 +37,8 @@
 "call_perm_later" = "Not now";
 "call_perm_settings" = "Settings";
 "call_incoming_fallback" = "Incoming call";
+
+/* 네이티브 인트로 (2026-11-30 인트로 남은 일 §4-7 · Android native_intro_* 와 같은 문구) */
+"native_intro_skip" = "Skip";
+"native_intro_ad_label" = "Ad";
+"native_intro_wait" = "Just a moment…";
