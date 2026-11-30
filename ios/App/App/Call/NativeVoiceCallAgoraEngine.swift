@@ -1,5 +1,7 @@
+import AVFoundation
 import Foundation
 import AgoraRtcKit
+import UIKit
 
 protocol NativeVoiceCallAgoraEngineListener: AnyObject {
   func onLocalJoined()
@@ -7,6 +9,91 @@ protocol NativeVoiceCallAgoraEngineListener: AnyObject {
   func onConnected()
   func onDisconnected(reason: String)
   func onError(reason: String)
+}
+
+/**
+ * 음성 통화 중 영상 전환(레거시 앱 방식) — 통화별 상태 SSOT (Android `NativeVoiceCallVideoUpgrade` 와 같은 판정).
+ * 설계 docs/audit/call-voice-to-video-legacy-design-2026-11-30.md §3·§4 (Owner 「설계대로 진행」·「3단계 시작」 2026-11-30).
+ * 상대에게 묻지 않는다: 내가 카메라를 켜면 상대 화면에 바로 보이고, 상대는 원하면 자기 카메라를 켠다.
+ */
+final class NativeVoiceCallVideoUpgradeState {
+  /// 서버 heartbeat: 양쪽 앱 모두 전환 가능 + 서버 긴급 끄기 아님.
+  var available = false
+  var serverVideo = false
+  var localPublishing = false
+  var localPausedForBackground = false
+  var remoteCameraEnabled = false
+  var remoteVideoUnmuted = false
+  var tapToVideoHintShown = false
+  /// 받은 쪽도 스피커로(Telegram iOS) — 통화당 1회만 자동 전환.
+  var remoteSpeakerApplied = false
+
+  var remoteVideoOn: Bool { remoteCameraEnabled && remoteVideoUnmuted }
+  var anyVideoOn: Bool { localPublishing || remoteVideoOn }
+}
+
+enum NativeVoiceCallVideoUpgrade {
+  static let changedNotification = Notification.Name("DibayNativeVoiceCallVideoUpgradeChanged")
+  private static let lock = NSLock()
+  private static var states: [String: NativeVoiceCallVideoUpgradeState] = [:]
+
+  /// 살아 있는 통화(런타임 세션이 이 통화)만 상태를 만든다 — 끝난 통화에 늦게 온 신호가 다시 만들지 않게.
+  static func live(_ callId: String) -> NativeVoiceCallVideoUpgradeState? {
+    let sid = callId.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !sid.isEmpty else { return nil }
+    lock.lock()
+    defer { lock.unlock() }
+    if let existing = states[sid] { return existing }
+    guard NativeVoiceCallRuntime.shared.snapshot().session?.sessionId == sid else { return nil }
+    let created = NativeVoiceCallVideoUpgradeState()
+    states[sid] = created
+    return created
+  }
+
+  static func peek(_ callId: String) -> NativeVoiceCallVideoUpgradeState? {
+    let sid = callId.trimmingCharacters(in: .whitespacesAndNewlines)
+    lock.lock()
+    defer { lock.unlock() }
+    return states[sid]
+  }
+
+  static func clear(_ callId: String?) {
+    guard let sid = callId?.trimmingCharacters(in: .whitespacesAndNewlines), !sid.isEmpty else { return }
+    lock.lock()
+    states.removeValue(forKey: sid)
+    lock.unlock()
+  }
+
+  static func notifyChanged(_ callId: String) {
+    let post = { NotificationCenter.default.post(name: changedNotification, object: nil, userInfo: ["callId": callId]) }
+    if Thread.isMainThread { post() } else { DispatchQueue.main.async(execute: post) }
+  }
+
+  /// 연결된 1:1 음성 통화 + 양쪽 앱 전환 가능일 때만(구버전 상대 = 회색). 이미 켠 카메라는 끌 수 있다.
+  static func canTapVideo(connected: Bool, state: NativeVoiceCallVideoUpgradeState?) -> Bool {
+    guard connected, let state else { return false }
+    if state.localPublishing { return true }
+    return state.available
+  }
+
+  static func shouldShowTapToVideoHint(_ state: NativeVoiceCallVideoUpgradeState?) -> Bool {
+    guard let state else { return false }
+    return state.remoteVideoOn && !state.localPublishing && !state.tapToVideoHintShown
+  }
+
+  /// 서버 거절 코드(lib/trade/enforce-messenger-trade-room-call-policy.ts) → 「이 대화에서는 쓸 수 없음」.
+  static func isNotAllowedError(_ error: String?) -> Bool {
+    guard let error else { return false }
+    return error.contains("store_order_video_calls_disabled") || error.contains("trade_chat_calls_disabled")
+  }
+
+  /// 이어폰·블루투스·USB·카플레이 — 이때는 스피커로 바꾸지 않는다.
+  static func hasHeadsetOrBluetoothOutput() -> Bool {
+    let external: Set<AVAudioSession.Port> = [
+      .headphones, .bluetoothA2DP, .bluetoothHFP, .bluetoothLE, .usbAudio, .carAudio, .airPlay, .HDMI,
+    ]
+    return AVAudioSession.sharedInstance().currentRoute.outputs.contains { external.contains($0.portType) }
+  }
 }
 
 /**
@@ -28,6 +115,13 @@ final class NativeVoiceCallAgoraEngine: NSObject {
   private var micMutedByCall: [String: Bool] = [:]
   /// 스피커 설계 §13 — 통화별 스피커 상태. 값이 없으면 수화기(false).
   private var speakerOnByCall: [String: Bool] = [:]
+  // 음성→영상 전환 — 같은 음성 접속 위에서 영상만 켠다(다시 접속 없음). 영상을 쓴 통화만 종료 때 정리.
+  private var remoteUid: UInt = 0
+  private var videoUsedThisCall = false
+  private var localCameraOn = false
+  private var remoteSubscribedThisCall = false
+  private var localRenderView: UIView?
+  private var remoteRenderView: UIView?
 
   private override init() {
     super.init()
@@ -90,6 +184,10 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     localJoined = false
     connectedEmitted = false
     callerJoinActive = caller
+    remoteUid = 0
+    videoUsedThisCall = false
+    localCameraOn = false
+    remoteSubscribedThisCall = false
     lock.unlock()
 
     if caller {
@@ -165,6 +263,30 @@ final class NativeVoiceCallAgoraEngine: NSObject {
       micMutedByCall.removeValue(forKey: sid)
       speakerOnByCall.removeValue(forKey: sid)
     }
+    if videoUsedThisCall, let rtc = engine {
+      // 이번 통화에서 영상을 썼을 때만 — 카메라·영상 정리(엔진을 다음 통화에 다시 쓸 수 있으므로).
+      rtc.muteLocalVideoStream(true)
+      let stop = rtc.stopPreview()
+      let local = rtc.enableLocalVideo(false)
+      let disable = rtc.disableVideo()
+      DibayCallLog.info(
+        "ios_video_upgrade_released",
+        sessionId: sid ?? "",
+        detail: "reason=\(reason) stopPreview=\(stop) enableLocal=\(local) disableVideo=\(disable)"
+      )
+    }
+    let detachLocal = localRenderView
+    let detachRemote = remoteRenderView
+    localRenderView = nil
+    remoteRenderView = nil
+    videoUsedThisCall = false
+    localCameraOn = false
+    remoteSubscribedThisCall = false
+    remoteUid = 0
+    DispatchQueue.main.async {
+      detachLocal?.removeFromSuperview()
+      detachRemote?.removeFromSuperview()
+    }
     localJoined = false
     connectedEmitted = false
     callerJoinActive = false
@@ -181,6 +303,7 @@ final class NativeVoiceCallAgoraEngine: NSObject {
       engine = nil
     }
     lock.unlock()
+    NativeVoiceCallVideoUpgrade.clear(sid)
     DibayCallLog.info("ios_diag_voice_leave_unlocked", sessionId: sid ?? "")
     if let sid, !sid.isEmpty {
       DibayCallLog.info(
@@ -303,6 +426,213 @@ final class NativeVoiceCallAgoraEngine: NSObject {
     return micMutedByCall[sid] ?? false
   }
 
+  // MARK: - 음성→영상 전환 (레거시 방식) — 화면(View) 작업은 메인 스레드에서 부른다.
+
+  private func occupant(_ callId: String, marker: String) -> (AgoraRtcEngineKit, String)? {
+    let requested = callId.trimmingCharacters(in: .whitespacesAndNewlines)
+    lock.lock()
+    let sid = activeCallId
+    let rtc = engine
+    lock.unlock()
+    guard let rtc, let sid, !sid.isEmpty, sid == requested else {
+      DibayCallLog.info(marker, sessionId: requested, detail: "reason=not_occupant occupant=\(sid ?? "nil")")
+      return nil
+    }
+    return (rtc, sid)
+  }
+
+  private static func place(_ view: UIView, in container: UIView) {
+    guard view.superview !== container else { return }
+    view.removeFromSuperview()
+    view.frame = container.bounds
+    view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    container.addSubview(view)
+  }
+
+  /// 미리보기 — 내 카메라를 화면에만(상대에게는 아직 안 나감). 송출 음소거를 먼저 건다.
+  @discardableResult
+  func startLocalPreview(callId: String, in container: UIView) -> Bool {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_preview_rejected") else { return false }
+    let muted = rtc.muteLocalVideoStream(true)
+    let video = rtc.enableVideo()
+    let local = rtc.enableLocalVideo(true)
+    lock.lock()
+    videoUsedThisCall = true
+    localCameraOn = true
+    let existing = localRenderView
+    lock.unlock()
+    let view = existing ?? UIView()
+    if existing == nil {
+      let canvas = AgoraRtcVideoCanvas()
+      canvas.view = view
+      canvas.renderMode = .hidden
+      canvas.uid = 0
+      rtc.setupLocalVideo(canvas)
+      lock.lock()
+      localRenderView = view
+      lock.unlock()
+    }
+    Self.place(view, in: container)
+    let preview = rtc.startPreview()
+    DibayCallLog.info(
+      "ios_video_upgrade_preview_started",
+      sessionId: sid,
+      detail: "mute=\(muted) enableVideo=\(video) enableLocal=\(local) preview=\(preview)"
+    )
+    return video == 0 && local == 0 && preview == 0
+  }
+
+  func attachLocalView(in container: UIView) {
+    lock.lock()
+    let view = localRenderView
+    lock.unlock()
+    if let view { Self.place(view, in: container) }
+  }
+
+  @discardableResult
+  func setLocalPublishing(callId: String, publish: Bool) -> Bool {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_publish_rejected") else { return false }
+    let options = AgoraRtcChannelMediaOptions()
+    options.publishCameraTrack = publish
+    let opt = rtc.updateChannel(with: options)
+    let mute = rtc.muteLocalVideoStream(!publish)
+    DibayCallLog.info("ios_video_upgrade_publish", sessionId: sid, detail: "publish=\(publish) options=\(opt) mute=\(mute)")
+    return opt == 0 && mute == 0
+  }
+
+  /// 내 카메라 끄기 — 송출 중단 후 캡처 장치 끄기(영상 엔진과 같은 순서).
+  func stopLocalVideo(callId: String, reason: String) {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_stop_rejected") else { return }
+    let mute = rtc.muteLocalVideoStream(true)
+    let options = AgoraRtcChannelMediaOptions()
+    options.publishCameraTrack = false
+    let opt = rtc.updateChannel(with: options)
+    let stop = rtc.stopPreview()
+    let local = rtc.enableLocalVideo(false)
+    lock.lock()
+    localCameraOn = false
+    let view = localRenderView
+    lock.unlock()
+    view?.removeFromSuperview()
+    DibayCallLog.info(
+      "ios_video_upgrade_local_stopped",
+      sessionId: sid,
+      detail: "reason=\(reason) mute=\(mute) options=\(opt) stopPreview=\(stop) enableLocal=\(local)"
+    )
+  }
+
+  /// 앱이 뒤로 가거나 통화 화면을 줄이면 카메라를 잠시 멈춘다 — 상대에게는 「카메라 꺼짐」.
+  func pauseLocalCamera(callId: String) {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_pause_rejected") else { return }
+    let mute = rtc.muteLocalVideoStream(true)
+    let local = rtc.enableLocalVideo(false)
+    lock.lock()
+    localCameraOn = false
+    lock.unlock()
+    DibayCallLog.info("ios_video_upgrade_local_paused", sessionId: sid, detail: "mute=\(mute) enableLocal=\(local)")
+  }
+
+  func resumeLocalCamera(callId: String) {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_resume_rejected") else { return }
+    let local = rtc.enableLocalVideo(true)
+    lock.lock()
+    localCameraOn = true
+    lock.unlock()
+    let preview = rtc.startPreview()
+    let options = AgoraRtcChannelMediaOptions()
+    options.publishCameraTrack = true
+    let opt = rtc.updateChannel(with: options)
+    let mute = rtc.muteLocalVideoStream(false)
+    DibayCallLog.info(
+      "ios_video_upgrade_local_resumed",
+      sessionId: sid,
+      detail: "enableLocal=\(local) preview=\(preview) options=\(opt) mute=\(mute)"
+    )
+  }
+
+  @discardableResult
+  func switchCamera(callId: String) -> Bool {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_flip_rejected") else { return false }
+    let result = rtc.switchCamera()
+    DibayCallLog.info("ios_video_upgrade_camera_flip", sessionId: sid, detail: "result=\(result)")
+    return result == 0
+  }
+
+  /// 상대 영상 받기 — 신호를 받은 순간에만(일반 음성 통화 접속 설정은 그대로). 받기만 하는 쪽은 카메라를 켜지 않는다.
+  @discardableResult
+  func showRemoteVideo(callId: String, in container: UIView) -> Bool {
+    guard let (rtc, sid) = occupant(callId, marker: "ios_video_upgrade_remote_rejected") else { return false }
+    lock.lock()
+    let uid = remoteUid
+    let subscribed = remoteSubscribedThisCall
+    let cameraOn = localCameraOn
+    let existing = remoteRenderView
+    lock.unlock()
+    guard uid != 0 else {
+      DibayCallLog.info("ios_video_upgrade_remote_rejected", sessionId: sid, detail: "reason=no_remote_uid")
+      return false
+    }
+    var ok = true
+    if !subscribed {
+      if !cameraOn {
+        rtc.muteLocalVideoStream(true)
+        rtc.enableLocalVideo(false)
+      }
+      let video = rtc.enableVideo()
+      var local: Int32 = 0
+      if !cameraOn { local = rtc.enableLocalVideo(false) }
+      let options = AgoraRtcChannelMediaOptions()
+      options.autoSubscribeVideo = true
+      let opt = rtc.updateChannel(with: options)
+      ok = video == 0 && opt == 0
+      lock.lock()
+      videoUsedThisCall = true
+      remoteSubscribedThisCall = ok
+      lock.unlock()
+      DibayCallLog.info(
+        "ios_video_upgrade_remote_subscribed",
+        sessionId: sid,
+        detail: "uid=\(uid) enableVideo=\(video) enableLocal=\(local) options=\(opt)"
+      )
+    }
+    let view = existing ?? UIView()
+    if existing == nil {
+      let canvas = AgoraRtcVideoCanvas()
+      canvas.view = view
+      canvas.renderMode = .hidden
+      canvas.uid = uid
+      rtc.setupRemoteVideo(canvas)
+      lock.lock()
+      remoteRenderView = view
+      lock.unlock()
+    }
+    Self.place(view, in: container)
+    return ok
+  }
+
+  func hideRemoteVideo() {
+    lock.lock()
+    let view = remoteRenderView
+    lock.unlock()
+    view?.removeFromSuperview()
+  }
+
+  func detachVideoViewsFromScreen() {
+    lock.lock()
+    let l = localRenderView
+    let r = remoteRenderView
+    lock.unlock()
+    l?.removeFromSuperview()
+    r?.removeFromSuperview()
+  }
+
+  private func currentRemoteSid(_ uid: UInt) -> String? {
+    lock.lock()
+    defer { lock.unlock() }
+    guard let sid = activeCallId, !sid.isEmpty, uid != 0 else { return nil }
+    return sid
+  }
+
   // MARK: - Private
 
   private func ensureEngine(appId: String) throws -> AgoraRtcEngineKit {
@@ -393,6 +723,9 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
     callerJoin = callerJoinActive
     lock.unlock()
     guard let sid, uid != 0 else { return }
+    lock.lock()
+    remoteUid = uid
+    lock.unlock()
     // Server media evidence (both roles) — additive; runtime connected path below unchanged.
     NativeVoiceCallApi.reportMediaConnectedOnce(callId: sid, remoteUid: uid)
     currentListener?.onRemoteJoined()
@@ -453,6 +786,70 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
     let reasonText = "agora_error=\(errorCode.rawValue)"
     DispatchQueue.main.async { [weak self] in
       self?.fail(callId: sid, generation: gen, reason: reasonText)
+    }
+  }
+
+  // MARK: 음성→영상 전환 신호 — 영상 모듈이 꺼진 음성 접속에서도 즉시 온다(0단계 실기 §11).
+
+  func rtcEngine(_ engine: AgoraRtcEngineKit, didVideoEnabled enabled: Bool, byUid uid: UInt) {
+    guard let sid = currentRemoteSid(uid) else { return }
+    DibayCallLog.info("ios_video_upgrade_remote_camera", sessionId: sid, detail: "uid=\(uid) enabled=\(enabled) src=enable_video")
+    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    DispatchQueue.main.async {
+      state.remoteCameraEnabled = enabled
+      NativeVoiceCallVideoUpgrade.notifyChanged(sid)
+    }
+  }
+
+  func rtcEngine(_ engine: AgoraRtcEngineKit, didLocalVideoEnabled enabled: Bool, byUid uid: UInt) {
+    guard let sid = currentRemoteSid(uid) else { return }
+    DibayCallLog.info("ios_video_upgrade_remote_camera", sessionId: sid, detail: "uid=\(uid) enabled=\(enabled) src=enable_local_video")
+    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    DispatchQueue.main.async {
+      state.remoteCameraEnabled = enabled
+      NativeVoiceCallVideoUpgrade.notifyChanged(sid)
+    }
+  }
+
+  func rtcEngine(_ engine: AgoraRtcEngineKit, didVideoMuted muted: Bool, byUid uid: UInt) {
+    guard let sid = currentRemoteSid(uid) else { return }
+    DibayCallLog.info("ios_video_upgrade_remote_mute", sessionId: sid, detail: "uid=\(uid) muted=\(muted)")
+    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    DispatchQueue.main.async {
+      state.remoteVideoUnmuted = !muted
+      // 송출 재개만 와도 카메라 켜짐으로 본다(이미 영상을 켠 상대에 다시 접속한 경우 등) — Android 와 같음.
+      if !muted { state.remoteCameraEnabled = true }
+      NativeVoiceCallVideoUpgrade.notifyChanged(sid)
+    }
+  }
+
+  func rtcEngine(
+    _ engine: AgoraRtcEngineKit,
+    remoteVideoStateChangedOfUid uid: UInt,
+    state: AgoraVideoRemoteState,
+    reason: AgoraVideoRemoteReason,
+    elapsed: Int
+  ) {
+    guard let sid = currentRemoteSid(uid) else { return }
+    DibayCallLog.info(
+      "ios_video_upgrade_remote_state",
+      sessionId: sid,
+      detail: "uid=\(uid) state=\(state.rawValue) reason=\(reason.rawValue)"
+    )
+    // 1 starting · 2 decoding = 켜짐, 0 stopped 이면서 5 remoteMuted · 7 remoteOffline = 꺼짐.
+    let on: Bool?
+    if state.rawValue == 1 || state.rawValue == 2 {
+      on = true
+    } else if state.rawValue == 0 && (reason.rawValue == 5 || reason.rawValue == 7) {
+      on = false
+    } else {
+      on = nil
+    }
+    guard let on, let st = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    DispatchQueue.main.async {
+      st.remoteCameraEnabled = on
+      st.remoteVideoUnmuted = on
+      NativeVoiceCallVideoUpgrade.notifyChanged(sid)
     }
   }
 

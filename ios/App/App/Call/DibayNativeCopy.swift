@@ -20,6 +20,20 @@ enum DibayNativeCopy {
     return preferred.hasPrefix("ko") ? "ko" : "en"
   }
 
+  /// 음성→영상 전환 문구 — 별도 표 `CallVideo.strings`(통화 문구 파일 Localizable 은 S8-3 고정 검사 대상).
+  static func callVideoText(_ key: String) -> String {
+    let primary = language()
+    for lang in [primary, "en", "ko"] {
+      if let path = Bundle.main.path(forResource: lang, ofType: "lproj"),
+        let bundle = Bundle(path: path)
+      {
+        let value = bundle.localizedString(forKey: key, value: missing, table: "CallVideo")
+        if value != missing { return value }
+      }
+    }
+    return key
+  }
+
   static func text(_ key: String) -> String {
     let primary = language()
     for lang in [primary, "en", "ko"] {
