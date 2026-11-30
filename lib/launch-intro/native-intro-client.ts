@@ -116,6 +116,11 @@ function readNativeBuild(): Promise<string | null> {
 
 /** 마지막으로 받은 서버 묶음 — 앱 언어가 바뀌면 이것으로 다시 맞춘다(서버 요청 없음) */
 let lastServerPool: LaunchIntroPoolPayload | null = null;
+/**
+ * 인트로 최종 점검 결함 2 (2026-11-30): 네이티브 인트로가 떠 있는 동안 맞춘 묶음 — 네이티브는 떠 있는 그림을 지우지 않으므로
+ * 인트로가 끝나면(`done`) 같은 묶음을 판 비교 없이 1번 더 보내 목록 밖 그림을 지운다. null = 다시 맞출 것 없음.
+ */
+let resyncAfterIntro: LaunchIntroPoolPayload | null = null;
 let stopLanguageWatch: (() => void) | null = null;
 
 function watchLanguageForPool(): void {
@@ -147,7 +152,13 @@ export async function syncNativeIntroPool(pool: LaunchIntroPoolPayload | null | 
     // 재감사 L4: 기기 저장소의 판과 비교한다(웹 저장 표시가 아니라) — 네이티브 저장이 지워졌으면 다시 맞춘다
     const state = await plugin().getState();
     if (state?.revision === device.revision) return true;
+    // 재감사: 인트로가 떠 있지 않으면 표시를 비운다 — 예전 묶음이 나중 저장을 되돌리지 않게
+    resyncAfterIntro = state?.active === true ? device : null;
     await plugin().sync(device);
+    // 결함 2: 맞추는 사이 인트로가 이미 끝났으면(done 이 먼저 옴) 지금 다시 맞춘다
+    if (resyncAfterIntro && doneThisDocument) resyncPoolAfterIntro();
+    // 설계안 결함 3 철회(2026-11-30 재감사): 네이티브 {ok:false} 는 그림 1개만 실패해도 나오고, 그때 네이티브가 판을 비워
+    // 다음 발견에 다시 맞춘다 — 여기서 실패로 치면 다시 열 때마다 재요청·재다운로드(최대 5MB)가 되어 30분 대기를 잃는다.
     return true;
   } catch {
     /* 다음 발견 때 다시 */
@@ -208,7 +219,10 @@ export function startNativeIntroBridge(openHref: (href: string) => void): void {
     if (!e || typeof e.creativeId !== "string") return;
     postEvent(e);
     if (e.type === "click" && typeof e.href === "string" && e.href) openHref(e.href);
-    if (e.type === "done") markDone();
+    if (e.type === "done") {
+      markDone();
+      resyncPoolAfterIntro();
+    }
   }).catch(() => markDone());
   // 재감사 H2: 네이티브가 그리지 못했거나(그림 오류) 이미 끝났으면 바로 푼다
   void plugin()
@@ -219,6 +233,18 @@ export function startNativeIntroBridge(openHref: (href: string) => void): void {
     .catch(() => markDone());
   // 끝 신호가 끝내 안 와도 팝업을 영원히 막지 않는다
   window.setTimeout(markDone, NATIVE_INTRO_WEB_HOLD_CAP_MS);
+}
+
+/** 결함 2: 인트로가 끝난 뒤 1번만 — 떠 있던 동안 맞춘 묶음을 판 비교 없이 다시 보낸다(서버 요청 없음) */
+function resyncPoolAfterIntro(): void {
+  const pending = resyncAfterIntro;
+  resyncAfterIntro = null;
+  if (!pending || !hasNativePlugin()) return;
+  void plugin()
+    .sync(pending)
+    .catch(() => {
+      /* 다음 발견 때 다시 */
+    });
 }
 
 /** @internal vitest */
@@ -233,6 +259,7 @@ export function __resetNativeIntroClientForTests(): void {
   listeners.clear();
   nativeBuildRead = null;
   lastServerPool = null;
+  resyncAfterIntro = null;
   stopLanguageWatch?.();
   stopLanguageWatch = null;
 }
