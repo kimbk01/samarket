@@ -215,7 +215,16 @@ export function AdminStoreHubSummaryCards({
   const reliefHasEffect = fs ? feeReliefHasEffect(fs) : true;
   const rateNowLine = fs
     ? !reliefHasEffect
-      ? t("admin_fin_cons_hub_rate_none")
+      ? // 기본 요율로 떨어진 매장만 「업종 요율 없음」, 매장·업종 정책이 0% 면 「이 매장 요율 0%」 (재감사 가)
+        t(fs.normalScope === "default" ? "admin_fin_cons_hub_rate_none" : "admin_fin_cons_hub_rate_zero_policy")
+      : fs.current && (fs.normalFeePercent ?? 0) === 0 && (fs.normalFixedFee ?? 0) > 0
+      ? // 요율 0% + 고정 수수료 — 감면 효과는 고정액 면제뿐이라 요율 대신 고정액으로 보여 준다 (재감사 나)
+        t("admin_fin_cons_hub_rate_relief_fixed", {
+          fixed: String(fs.normalFixedFee),
+          applied: fs.current.kind === "free" ? "0" : String(fs.normalFixedFee),
+          name: feeReliefName(fs.current, language),
+          end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
+        })
       : fs.current
       ? t("admin_fin_cons_hub_rate_relief", {
           normal: pctText(fs.normalFeePercent),
