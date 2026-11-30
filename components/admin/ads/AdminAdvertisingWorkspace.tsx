@@ -689,7 +689,7 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
                 : ADS_FEEDBACK.capacityFull.en
               : j.error === "reason_required"
                 ? t("admin_ads_please_enter_reason")
-                : j.error && FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES.has(j.error)
+                : fam === "feed_banner" && j.error && FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES.has(j.error)
                   ? t(feedAdAdminErrorKey(j.error))
                 : j.error
                   ? adminOperatorErrorMessage(res.status === 403 ? "forbidden" : j.error, ko)

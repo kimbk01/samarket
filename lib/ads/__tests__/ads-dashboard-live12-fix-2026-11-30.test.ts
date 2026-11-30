@@ -207,7 +207,8 @@ describe("남은 결함 보완 (2026-11-30)", () => {
       expect(translate("en", feedAdAdminErrorKey(code))).not.toMatch(/[가-힣]/);
     }
     expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toMatch(
-      /FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES\.has\(j\.error\)\n\s+\? t\(feedAdAdminErrorKey\(j\.error\)\)/
+      // 피드 배너일 때만 — 매장 홍보·커뮤니티 홍보는 같은 코드라도 「배너」 문구가 아니다
+      /fam === "feed_banner" && j\.error && FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES\.has\(j\.error\)\n\s+\? t\(feedAdAdminErrorKey\(j\.error\)\)/
     );
   });
   it("승인 중 자리를 놓치면 「신청은 검토 중·포인트 그대로」 안내 (FB-P09 복구 · 구조 확인)", () => {
@@ -236,5 +237,10 @@ describe("남은 결함 보완 (2026-11-30)", () => {
     expect(await gate.evaluateStoresHomeHeroSellable({} as never, { notRecruiting: false })).toBe(false);
     expect(await gate.evaluateStoresHomeFeedSellable({} as never, { notRecruiting: false })).toBe(false);
     expect(read("lib/ads/ad-pricing-guide.ts").match(/evaluateDeliveryHomeNotRecruiting\(sb\)/g)?.length).toBe(1);
+  });
+  it("회원 배너 신청 상세는 오류 코드 원문을 보이지 않는다 (구조 확인)", () => {
+    const src = read("components/admin/ads/AdminFeedAdRequestDetail.tsx");
+    expect(src).not.toMatch(/\{err \|\| "not_found"\}/);
+    expect(src).toMatch(/adminOperatorErrorMessage\(err \|\| "not_found", ko\)/);
   });
 });
