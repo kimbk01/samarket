@@ -12,7 +12,7 @@
 | 기록기 | `recordTrustEvent` / `reverseTrustEvent` (`lib/trust/trust-event-ledger.ts`) · 참여도 동기화기 `lib/trust/crew-rep-participation-sync.ts`(매일, S3) · 매너·제재 동기화기 `lib/trust/crew-rep-manner-sync.ts`(매일, S4) · 허위 신고 판정 `/api/admin/users/:id/false-reports`(어드민, S4) · 거래 평가 동기화기 `lib/trust/crew-rep-trade-rating-sync.ts`(매일, S5) |
 | 투영(읽기 권한) | `member_trust_snapshots` (`manner_battery_percent` = CREW REP 점수, 열 이름은 호환 유지) |
 | 점수 이력 | `member_trust_score_history` (service role 만) |
-| 매일 재계산 | `/api/cron/crew-rep-daily-recompute` 03:00 PHT (`0 19 * * *` UTC) |
+| 매일 재계산 | `/api/cron/crew-rep-daily-recompute` 03:00 PHT (`0 19 * * *` UTC) — 200명 묶음 읽기·쓰기(`lib/trust/crew-rep-recompute-batch.ts`), 계산한 지 오래된 순·4분 상한(남은 회원은 다음 실행 먼저). 스냅샷·이력 행은 `buildTrustSnapshotRow`·`buildTrustHistoryRow` 하나 (2026-12-01) |
 | 화면 표기 | `lib/trust/crew-rep.ts` + `components/trust/CrewRep.tsx` (`82 / 100`, 6단 등급) |
 
 ## 계산식

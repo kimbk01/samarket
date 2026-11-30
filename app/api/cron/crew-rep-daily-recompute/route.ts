@@ -10,6 +10,7 @@ import { syncMannerTrustEvents } from "@/lib/trust/crew-rep-manner-sync";
 import { syncTradeRatingTrustEvents } from "@/lib/trust/crew-rep-trade-rating-sync";
 import { syncParticipationTrustEvents } from "@/lib/trust/crew-rep-participation-sync";
 import { recomputeAllCrewRep } from "@/lib/trust/crew-rep-recompute-all";
+import { CREW_REP_DAILY_DEADLINE_MS } from "@/lib/trust/crew-rep-recompute-batch";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,17 +40,23 @@ async function runCrewRepDailyRecompute(req: Request) {
   }
   const sbAny = sb as import("@supabase/supabase-js").SupabaseClient<any>;
 
+  const startedAt = Date.now();
   try {
     const asOf = new Date();
     const participation = await syncParticipationTrustEvents(sbAny, { asOf });
     const manner = await syncMannerTrustEvents(sbAny, { asOf });
     const revealed = await revealDueTradeRatings(sbAny, asOf);
     const tradeRating = await syncTradeRatingTrustEvents(sbAny, { asOf });
-    const result = await recomputeAllCrewRep(sbAny, { cause: "daily_recompute", asOf });
+    const result = await recomputeAllCrewRep(sbAny, {
+      cause: "daily_recompute",
+      asOf,
+      deadlineMs: startedAt + CREW_REP_DAILY_DEADLINE_MS,
+    });
     const summary = {
       members: result.members,
       changed: result.changed,
       failed: result.failed,
+      deferred: result.deferred,
       participation: {
         inserted: participation.inserted,
         reversed: participation.reversed,
@@ -64,7 +71,7 @@ async function runCrewRepDailyRecompute(req: Request) {
       },
     };
     // 실행 기록은 점수가 바뀌었거나 실패가 있을 때만 남긴다.
-    if (result.changed > 0 || result.failed > 0 || participation.inserted + participation.reversed + participation.reconfirmed > 0 ||
+    if (result.changed > 0 || result.failed > 0 || result.deferred > 0 || participation.inserted + participation.reversed + participation.reconfirmed > 0 ||
       manner.inserted + manner.reversed + manner.reconfirmed > 0 ||
       revealed + tradeRating.inserted + tradeRating.reversed + tradeRating.reconfirmed > 0) {
       const rm = getAuditRequestMeta(req);
