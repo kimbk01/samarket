@@ -1,0 +1,16 @@
+{
+  "purpose": "운영 DB 적용 전 백업 — 20271130210000_store_fee_relief_audit_fixes.sql (Owner 「DB 적용」 2026-11-30). 운영 읽기 전용 조회 결과 그대로.",
+  "taken_at": "2026-11-30T10:35:26.479569+00:00",
+  "function_md5_before": {
+    "admin_fee_relief_create(jsonb,uuid)": "e560e864661ef538a27ae51170fd2413",
+    "admin_fee_relief_preview(jsonb)": "000e5df8413358f989d92138444ba0ee",
+    "admin_fee_relief_update(uuid,bigint,text,timestamp with time zone,text,uuid)": "8a5e0ccf2e9363fe2cc166804fa91773",
+    "store_fee_relief_launch_promise()": "65ccec91f6298db3d7026f676cb4d5eb",
+    "store_fee_relief_schedule(uuid)": "191a25c31cf0c25736a171555701a258",
+    "store_fee_relief_signed_promise_end()": "ca9baaab467681feae21f2af5816e01c",
+    "store_fee_relief_summary(uuid,uuid[],timestamp with time zone,timestamp with time zone)": "665ec7b31c4b5e4ca62a687ba237db3b"
+  },
+  "store_fee_reliefs": [{"id":"9dd09ece-82aa-49dc-aef8-3eeab83662fe","scope":"all","reason":"migrated from delivery_launch_settings.free_until","ends_at":"2027-02-28T16:00:00+00:00","name_en":"DIPICK opening: no fee","name_ko":"DIPICK 오픈 기념 수수료 무료","revision":1,"starts_at":"2026-11-30T08:53:37.49653+00:00","relief_kind":"free","cancelled_at":null,"is_launch_promise":true}],
+  "indexes_before": ["store_fee_reliefs_pkey","idx_store_fee_reliefs_window","idx_store_fee_reliefs_store_ids","store_fee_reliefs_one_promise_uidx"],
+  "rollback_note": "되돌림: 20271130120000 마이그레이션의 해당 함수 정의를 다시 적용 + 제약 store_fee_reliefs_promise_no_overlap 삭제 + 고유 색인 store_fee_reliefs_one_promise_uidx 재생성 + 새 함수 4개(lowers_fee·launch_cover·signed_violation·create_v2) 삭제"
+}
