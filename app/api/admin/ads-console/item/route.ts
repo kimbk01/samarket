@@ -1,7 +1,9 @@
+import { markPopupReviewRow } from "@/lib/admin/ads-console/server/approval-queue";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
+  loadAdsConsoleCashMoney,
   loadAdsConsoleHistory,
   loadAdsConsolePointMoney,
   loadAdsConsoleReportCount,
@@ -38,7 +40,9 @@ export async function GET(req: NextRequest) {
   const language = sp.get("lang") === "en" ? "en" : "ko";
 
   try {
-    const row = await loadAdsConsoleRow(sb, kind, id, language);
+    const loadedRow = await loadAdsConsoleRow(sb, kind, id, language);
+    // 검토 요청된 운영 팝업·당겨서 새로고침 = 승인 대기 (승인 대기 목록·조치 API 와 같은 판정)
+    const row = loadedRow ? await markPopupReviewRow(sb, loadedRow) : null;
     if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 
     let version: { lifecycle: string; updatedAt: string } | null = null;
@@ -75,7 +79,11 @@ export async function GET(req: NextRequest) {
     const [history, reports, money] = await Promise.all([
       kind === "home_banner" ? Promise.resolve([]) : loadAdsConsoleHistory(sb, relatedIds),
       loadAdsConsoleReportCount(sb, feedCampaignId),
-      row.currency === "point" ? loadAdsConsolePointMoney(sb, relatedIds) : Promise.resolve([]),
+      row.currency === "point"
+        ? loadAdsConsolePointMoney(sb, relatedIds, row.advertiserClass === "member" ? row.advertiserId : null)
+        : row.currency === "cash"
+          ? loadAdsConsoleCashMoney(sb, relatedIds, row.storeId ?? (row.advertiserClass === "store" ? row.advertiserId : null))
+          : Promise.resolve([]),
     ]);
 
     return NextResponse.json({

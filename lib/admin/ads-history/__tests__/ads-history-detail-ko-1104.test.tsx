@@ -280,7 +280,7 @@ describe("AD-301 · AD-302 — 한국어 라벨에 영어 코드 0", () => {
     expect(popupOwnerRow().sourceLabelKo).toBe("사장님 신청(이전 방식)");
     expect(popupOwnerRow().placementLabelKo).toBe("사장님 팝업(이전 방식)");
     expect(feedCampaignRow().timeline[0]?.actorLabel).toBe(`운영자 ${ADMIN.slice(0, 8)}`);
-    expect(deliveryRow(false).timeline[0]?.actorLabel).toBe(`사장님 ${ADMIN.slice(0, 8)}`);
+    expect(deliveryRow(false).timeline[0]?.actorLabel).toBe(`매장 ${ADMIN.slice(0, 8)}`);
     expect(feedRequestRow().lifecycleSummaryKo).toContain("포인트");
     expect(boostRow().historicalAmountLabel).toBe("300 포인트");
     // 영어 화면은 영어 유지

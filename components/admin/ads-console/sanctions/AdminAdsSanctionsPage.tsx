@@ -23,13 +23,15 @@ import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
   AD_SANCTION_KIND_LABEL_KEY,
   AD_SANCTION_REASON_LABEL_KEY,
-  adsConsoleItemHref,
   isAdSanctionEndKind,
   type AdRestrictionListRow,
   type AdSanctionEventRow,
   type ReportedFeedAdRow,
 } from "@/lib/ads/sanctions/sanction-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
+import { adsConsoleCurrencyOfKind, formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
+import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdminAdRestrictionRegisterDialog } from "@/components/admin/ads-console/sanctions/AdminAdRestrictionRegisterDialog";
 
 const ROUTE = "/admin/advertising/sanctions";
@@ -79,7 +81,7 @@ export function AdminAdsSanctionsPage() {
   const tab = resolveAdminTabValue(searchParams?.get("tab"), tabs, TAB_IDS[0]) as TabId;
 
   return (
-    <div className="mx-auto max-w-5xl space-y-4" data-admin-ads-sanctions="1">
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-admin-ads-sanctions="1">
       {/* 제목 = 메뉴 라벨 (F6-B 계약 · C1 메뉴 키 ads-console-sanctions) */}
       <AdminPageHeader titleKey="ads_console_menu_sanctions" descriptionKey="ads_sanction_page_desc" />
       <AdminTabs tabs={tabs} ariaLabel={t("ads_console_menu_sanctions")} idBase="ads-sanctions" defaultValue={TAB_IDS[0]} />
@@ -166,7 +168,7 @@ function RestrictionsPanel() {
           {t("ads_sanction_filter_active")}
         </AdminChipButton>
         <AdminChipButton selected={scope === "all"} onClick={() => setScope("all")}>
-          {t("ads_sanction_filter_all")}
+          {t("ads_console_filter_all")}
         </AdminChipButton>
         <div className="ml-auto">
           <AdminActionButton variant="primary" disabled={!action.allowed} onClick={() => setDialogOpen(true)}>
@@ -276,7 +278,7 @@ function ReportedPanel() {
           {t("ads_sanction_report_status_open")}
         </AdminChipButton>
         <AdminChipButton selected={scope === "all"} onClick={() => setScope("all")}>
-          {t("ads_sanction_filter_all")}
+          {t("ads_console_filter_all")}
         </AdminChipButton>
       </div>
       {loadError ? (
@@ -300,17 +302,19 @@ function ReportedPanel() {
             </thead>
             <tbody>
               {rows.map((r) => {
-                const href = `${adsConsoleItemHref(r.adKind, r.adId)}${
+                const href = `${adsConsoleDetailHref(r.adKind, r.adId)}${
                   r.latestOpenReportId ? `?reportId=${encodeURIComponent(r.latestOpenReportId)}` : ""
                 }`;
                 return (
                   <tr key={r.campaignId} className="border-t border-sam-border-soft" data-admin-reported-ad={r.campaignId}>
                     <td className={`${TD} text-sam-fg`}>
                       {r.name || "—"}
-                      <p className="mt-0.5 text-sam-muted">{t("ads_sanction_kind_feed_banner")}</p>
+                      <p className="mt-0.5 text-sam-muted">{t("ads_console_group_feed_banner")}</p>
                     </td>
                     <td className={TD}>
-                      {r.advertiserClass === "member" ? r.advertiserName ?? "—" : t("ads_sanction_advertiser_operator")}
+                      {r.advertiserClass === "member"
+                        ? r.advertiserName || t("ads_console_c2_adv_unnamed")
+                        : t("ads_console_advertiser_operator")}
                     </td>
                     <td className={`${TD} text-right tabular-nums`}>
                       {formatAdminNumber(r.openCount)} / {formatAdminNumber(r.reportCount)}
@@ -385,9 +389,12 @@ function EventsPanel() {
                   <td className={TD}>{t(AD_SANCTION_REASON_LABEL_KEY[r.reasonCode])}</td>
                   <td className={`${TD} text-sam-muted`}>{r.memo ?? "—"}</td>
                   <td className={TD}>{r.adminName ?? "—"}</td>
-                  <td className={`${TD} text-right tabular-nums`}>{formatAdminNumber(r.refundAmount)}</td>
+                  <td className={`${TD} text-right tabular-nums`}>
+                    {formatAdsConsoleMoney(adsConsoleCurrencyOfKind(r.adKind), r.refundAmount ?? 0, ko ? "ko" : "en") ??
+                      t("ads_console_currency_free")}
+                  </td>
                   <td className={`${TD} text-right`}>
-                    <Link href={adsConsoleItemHref(r.adKind, r.adId)} className={actionClassName("secondary", "", "sm")}>
+                    <Link href={adsConsoleDetailHref(r.adKind, r.adId)} className={actionClassName("secondary", "", "sm")}>
                       {t("ads_sanction_open_ad_btn")}
                     </Link>
                   </td>

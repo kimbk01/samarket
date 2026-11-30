@@ -80,3 +80,72 @@ export function adsConsoleStatusTone(s: AdsConsoleStatus): "neutral" | "waiting"
       return "neutral";
   }
 }
+
+/** 이력 줄의 처리 이름 — 감사 기록 코드(`feed_ad_campaign.start` 등) → 사전의 처리 이름 키 (코드를 화면에 그대로 쓰지 않는다) */
+export type AdsConsoleHistoryVerb =
+  | "approve"
+  | "reject"
+  | "request_changes"
+  | "review"
+  | "start"
+  | "pause"
+  | "resume"
+  | "end"
+  | "sanction_end"
+  | "extend"
+  | "delete"
+  | "undelete"
+  | "copy"
+  | "create"
+  | "update"
+  | "submit"
+  | "cancel"
+  | "status_change"
+  | "publish"
+  | "other";
+
+export function adsConsoleHistoryVerb(code: string | null | undefined): AdsConsoleHistoryVerb {
+  const raw = String(code ?? "").trim().toLowerCase();
+  const last = raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
+  if (!last) return "other";
+  if (last.includes("sanction")) return "sanction_end";
+  if (last.includes("undelete") || last.includes("restore")) return "undelete";
+  if (last.includes("approve")) return "approve";
+  if (last.includes("reject")) return "reject";
+  if (last.includes("revision_required") || last.includes("request_changes")) return "request_changes";
+  if (last === "start_review" || last.includes("review")) return "review";
+  if (last.includes("pause")) return "pause";
+  if (last.includes("resume")) return "resume";
+  if (last.includes("extend")) return "extend";
+  if (last === "end" || last.includes("end_") || last.includes("terminate") || last.includes("force_end")) return "end";
+  if (last.includes("delete")) return "delete";
+  if (last.includes("copy")) return "copy";
+  if (last.includes("create")) return "create";
+  if (last.includes("submit")) return "submit";
+  if (last.includes("cancel")) return "cancel";
+  if (last.includes("transition")) return "status_change";
+  if (last.includes("publish")) return "publish";
+  if (last === "start" || last.includes("activate")) return "start";
+  if (last.includes("update") || last.includes("change") || last.includes("replace") || last.includes("reorder") || last.includes("upload"))
+    return "update";
+  return "other";
+}
+
+export const adsConsoleHistoryActionKey = (code: string | null | undefined) =>
+  `ads_console_history_action_${adsConsoleHistoryVerb(code)}` as MessageKey;
+
+/** 종류 → 결제 단위 (제재 기록 환급 칸 등 행 결제 칸이 없는 곳) — 상위노출·피드 배너 = 포인트 · DIPICK·매장 팝업 = Cash · 그 밖 = 무료 */
+export function adsConsoleCurrencyOfKind(kind: string): AdsConsoleCurrency {
+  if (kind === "trade_promotion" || kind === "community_promotion" || kind === "feed_member") return "point";
+  if (kind === "delivery_banner" || kind === "delivery_sponsored" || kind === "popup_owner") return "cash";
+  return "free";
+}
+
+/** 광고주 이름 (운영자 · 이름 없는 회원/매장) — 목록·상세·승인 대기 같은 규칙 */
+export function adsConsoleAdvertiserNameKey(
+  row: Pick<AdsConsoleRow, "advertiserClass" | "advertiserName">
+): { name: string } | { key: MessageKey } {
+  if (row.advertiserName) return { name: row.advertiserName };
+  if (row.advertiserClass === "operator") return { key: "ads_console_advertiser_operator" as MessageKey };
+  return { key: (row.advertiserClass === "store" ? "ads_console_c2_store_unnamed" : "ads_console_c2_adv_unnamed") as MessageKey };
+}

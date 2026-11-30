@@ -28,8 +28,28 @@ import {
 } from "@/lib/admin/ads-console/types";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
+import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 
 const k = (s: string) => s as MessageKey;
+
+/** 빈 자리 (설계 8-1 「빈 자리」) — 자리·순서 화면과 같은 읽기(`/api/admin/advertising/placement-inventory`) */
+type FreeSlots = { feed: number; hero: number; popup: number };
+type InventoryResponse = {
+  ok?: boolean;
+  inventory?: {
+    feedPools?: Array<{ remaining?: number }>;
+    hero?: { capacity?: number; slots?: Array<{ occupied?: boolean }> };
+    popupSurfaces?: Array<{ hasCurrentWinner?: boolean }>;
+  };
+};
+
+export function freeSlotsOf(inv: NonNullable<InventoryResponse["inventory"]>): FreeSlots {
+  const feed = (inv.feedPools ?? []).reduce((n, p) => n + Math.max(0, Number(p.remaining ?? 0) || 0), 0);
+  const heroCap = Number(inv.hero?.capacity ?? 0) || 0;
+  const heroUsed = (inv.hero?.slots ?? []).filter((x) => x.occupied).length;
+  const popup = (inv.popupSurfaces ?? []).filter((x) => !x.hasCurrentWinner).length;
+  return { feed, hero: Math.max(0, heroCap - heroUsed), popup };
+}
 
 function StatCard({ label, value, href, hint }: { label: string; value: string; href: string; hint?: string | null }) {
   return (
@@ -59,6 +79,24 @@ export function AdsConsoleOverviewPage() {
   } | null>(null);
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [loading, setLoading] = useState(true);
+  /** undefined = 읽는 중 · null = 실패 */
+  const [freeSlots, setFreeSlots] = useState<FreeSlots | null | undefined>(undefined);
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/advertising/placement-inventory", { credentials: "include", cache: "no-store" });
+        const j = (await res.json().catch(() => ({}))) as InventoryResponse;
+        if (alive) setFreeSlots(res.ok && j.ok && j.inventory ? freeSlotsOf(j.inventory) : null);
+      } catch {
+        if (alive) setFreeSlots(null);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -94,7 +132,7 @@ export function AdsConsoleOverviewPage() {
   const s = data?.summary;
 
   return (
-    <div className="space-y-4" data-ads-console-overview="1">
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-overview="1">
       <AdminPageHeader titleKey="ads_console_menu_overview" descriptionKey="ads_console_overview_desc" />
 
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t(k("ads_console_filter_advertiser"))}>
@@ -122,7 +160,7 @@ export function AdsConsoleOverviewPage() {
             <StatCard
               label={t(k("ads_console_card_pending"))}
               value={formatAdminNumber(s.pending)}
-              href={adsConsoleListHref({ ...base, status: "pending" })}
+              href="/admin/advertising/approvals"
             />
             <StatCard
               label={t(k("ads_console_card_live"))}
@@ -145,17 +183,33 @@ export function AdsConsoleOverviewPage() {
             />
             <StatCard
               label={t(k("ads_console_card_point_income"))}
-              value={formatAdsConsoleMoney("point", s.monthPointIncome, lang) ?? "0P"}
+              value={formatAdsConsoleMoney("point", s.monthPointIncome ?? 0, lang) ?? "—"}
               href="/admin/advertising/payments?currency=point"
             />
             <StatCard
               label={t(k("ads_console_card_cash_income"))}
-              value={formatAdsConsoleMoney("cash", s.monthCashIncome, lang) ?? "—"}
+              value={formatAdsConsoleMoney("cash", s.monthCashIncome ?? 0, lang) ?? "—"}
               href="/admin/advertising/payments?currency=cash"
               hint={t(k("ads_console_card_refund"), {
-                point: formatAdsConsoleMoney("point", s.monthPointRefund, lang) ?? "0P",
-                cash: formatAdsConsoleMoney("cash", s.monthCashRefund, lang) ?? "—",
+                point: formatAdsConsoleMoney("point", s.monthPointRefund ?? 0, lang) ?? "—",
+                cash: formatAdsConsoleMoney("cash", s.monthCashRefund ?? 0, lang) ?? "—",
               })}
+            />
+            <StatCard
+              label={t(k("ads_console_card_free_slots"))}
+              value={freeSlots ? formatAdminNumber(freeSlots.feed + freeSlots.hero + freeSlots.popup) : "—"}
+              href="/admin/advertising/placements"
+              hint={
+                freeSlots === undefined
+                  ? null
+                  : freeSlots
+                    ? t(k("ads_console_card_free_slots_hint"), {
+                        feed: formatAdminNumber(freeSlots.feed),
+                        hero: formatAdminNumber(freeSlots.hero),
+                        popup: formatAdminNumber(freeSlots.popup),
+                      })
+                    : t(k("ads_console_card_free_slots_unknown"))
+              }
             />
           </div>
           {s.sampleExcluded > 0 ? (

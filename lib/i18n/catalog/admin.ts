@@ -432,11 +432,10 @@ export const adminMessages = {
     admin_feed_ads_err_topic: "커뮤니티 주제를 선택하세요.",
     admin_feed_ads_err_upload: "이미지 업로드가 끝날 때까지 기다려 주세요.",
     admin_comm_promo_empty: "해당 상태의 신청이 없습니다.",
-    admin_comm_promo_hint: "커뮤니티 상위노출 — HOLD 확정/해제",
+    admin_comm_promo_hint: "정보공유 상위노출 — 보류 차감 확정/보류 해제",
     admin_comm_promo_reject_prompt: "반려 사유 (필수)",
     admin_trade_promo_title: "거래 상위노출 신청",
-    admin_trade_promo_hint:
-      "거래 매물 상위노출 — 글 확인 후 HOLD 확정/해제. 승인 시 홈·해당 카테고리 목록에 노출됩니다.",
+    admin_trade_promo_hint: "마켓 상위노출 — 글 확인 후 보류 차감 확정/보류 해제. 승인 시 홈·해당 카테고리 목록에 노출됩니다.",
     admin_trade_promo_open_listing: "매물 상세 확인",
     admin_trade_promo_open_admin_listing: "관리 매물",
     admin_trade_promo_review_snapshot:
@@ -2711,11 +2710,10 @@ export const adminMessages = {
     admin_feed_ads_err_topic: "Select a community topic.",
     admin_feed_ads_err_upload: "Wait for image upload to finish.",
     admin_comm_promo_empty: "No requests in this status.",
-    admin_comm_promo_hint: "Community post boost — HOLD capture / release",
+    admin_comm_promo_hint: "Info sharing top listing — charge or release held points",
     admin_comm_promo_reject_prompt: "Reject reason (required)",
     admin_trade_promo_title: "Trade top exposure requests",
-    admin_trade_promo_hint:
-      "Trade listing boost — review the post, then HOLD capture / release. After approval it appears on Home and that category feed.",
+    admin_trade_promo_hint: "Market top listing — check the post, then charge or release held points. After approval it shows on Home and that category list.",
     admin_trade_promo_open_listing: "Open listing",
     admin_trade_promo_open_admin_listing: "Admin listing",
     admin_trade_promo_review_snapshot:

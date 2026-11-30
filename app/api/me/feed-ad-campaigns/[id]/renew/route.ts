@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticatedUserIdStrict } from "@/lib/auth/api-session";
 import { renewFeedAdCampaign } from "@/lib/ads/renew-feed-ad-campaign";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,22 @@ export async function POST(
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
+  }
+
+  // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 광고 제한 중인 회원은 피드 배너 연장(포인트 차감) 불가 → 403 ad_restricted.
+  // 같은 키 재전송(이미 끝난 연장의 결과 돌려주기)보다 뒤 — DB 함수와 같은 기준(`renew:<캠페인>:<키>` 원장 행)으로 먼저 본다.
+  const renewRelatedId = `renew:${String(id ?? "").trim().toLowerCase()}:${idem}`.slice(0, 200);
+  const { data: replayRow } = await sb
+    .from("point_ledger")
+    .select("id")
+    .eq("user_id", auth.userId)
+    .eq("related_type", "feed_ad_request")
+    .eq("related_id", renewRelatedId)
+    .limit(1)
+    .maybeSingle();
+  if (!replayRow) {
+    const adRestricted = await blockIfAdRestricted(sb, [{ type: "member", id: auth.userId }]);
+    if (adRestricted) return adRestricted;
   }
 
   const result = await renewFeedAdCampaign(sb, {

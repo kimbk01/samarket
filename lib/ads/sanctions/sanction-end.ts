@@ -180,7 +180,8 @@ async function endDelivery(
     p_campaign_id: input.id,
     p_admin_id: input.adminId,
     p_fault: AD_SANCTION_NO_REFUND_FAULT.delivery,
-    p_reason: sanctionPublicReason("ko", input.code),
+    // 사유 문장 = 광고주(사장님) 언어 — 사장님 화면·알림에 그대로 보인다
+    p_reason: sanctionPublicReason(await languageOf(sb, c.owner_user_id), input.code),
     p_preview: false,
   });
   if (error) return fail("rpc_failed", 500);
@@ -256,7 +257,7 @@ async function endOwnerPopup(
     campaignId: target.campaignId,
     adminUserId: input.adminId,
     fault: AD_SANCTION_NO_REFUND_FAULT.popupOwner,
-    reason: sanctionPublicReason("ko", input.code),
+    reason: sanctionPublicReason(await languageOf(sb, target.ownerUserId), input.code),
   });
   if (!res.ok) return fail(res.error, res.httpStatus);
   const notified = await safeNotifyOwnerAdSanctionEnd(sb, {
@@ -292,7 +293,8 @@ async function endOperatorPopup(
     actorUserId: input.adminId,
     actorRole: "admin",
     nextStatus: "ended",
-    reason: sanctionPublicReason("ko", input.code),
+    // 운영 팝업·PTR 은 광고주가 운영자 — 조치한 관리자 언어
+    reason: sanctionPublicReason(await languageOf(sb, input.adminId), input.code),
   });
   if (!res.ok) return fail(res.error, res.httpStatus ?? 400);
   return { ok: true, refundAmount: 0, notified: false };

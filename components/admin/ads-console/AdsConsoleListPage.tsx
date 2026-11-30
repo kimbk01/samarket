@@ -2,12 +2,12 @@
 
 /**
  * 전체 광고 (설계 plan.html v3 §4 · 시안 8-2) — 광고 15종 한 목록.
- * 거름: 광고주 구분 · 도메인 · 종류 · 상태 · 결제 (주소 쿼리와 같다 — 광고 현황 숫자·도메인 메뉴 링크가 그대로 연다).
+ * 거름: 광고주 구분 · 도메인 · 종류 · 상태 · 결제 · 기간(PHT `?from=`·`?to=`) (주소 쿼리와 같다 — 광고 현황 숫자·도메인 메뉴 링크가 그대로 연다).
  * 칸: 광고주 구분 · 광고주 · 광고 · 종류·나오는 곳 · 기간(PHT) · 결제 · 상태 · 상세.
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -26,6 +26,7 @@ import {
 } from "@/lib/admin/ads-console/types";
 import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
 import {
+  adsConsoleAdvertiserNameKey,
   adsConsoleClassKey,
   adsConsoleCurrencyKey,
   adsConsoleDomainKey,
@@ -37,6 +38,13 @@ import {
   formatAdsConsolePeriod,
 } from "@/lib/admin/ads-console/display";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import {
+  ADS_CONSOLE_DATE_FIELD,
+  ADS_CONSOLE_PAGE_CLASS,
+  AdsConsoleFilterField,
+  AdsConsoleFilterPanel,
+  AdsConsoleFilterRow,
+} from "@/components/admin/ads-console/AdsConsoleFilters";
 
 const k = (s: string) => s as MessageKey;
 
@@ -86,29 +94,45 @@ export function AdsConsoleListPage() {
     [pathname, query, router]
   );
 
+  /** 거름을 빠르게 바꾸면 앞 요청을 끊고, 늦게 온 옛 응답이 새 결과를 덮지 않게 한다 */
+  const inflightRef = useRef<AbortController | null>(null);
   const load = useCallback(async () => {
+    inflightRef.current?.abort();
+    const ctrl = new AbortController();
+    inflightRef.current = ctrl;
     setLoading(true);
     setError(null);
     try {
       const q = new URLSearchParams(query);
       q.set("lang", lang);
-      const res = await fetch(`/api/admin/ads-console/list?${q.toString()}`, { credentials: "include", cache: "no-store" });
+      const res = await fetch(`/api/admin/ads-console/list?${q.toString()}`, {
+        credentials: "include",
+        cache: "no-store",
+        signal: ctrl.signal,
+      });
       const j = (await res.json().catch(() => ({}))) as ListResponse;
+      if (ctrl.signal.aborted) return;
       if (!res.ok || !j.ok) {
         setError({ code: j.error ?? "load_failed", status: res.status });
         return;
       }
       setData(j);
     } catch {
+      if (ctrl.signal.aborted) return;
       setError({ code: "network_error" });
     } finally {
-      setLoading(false);
+      if (inflightRef.current === ctrl) {
+        inflightRef.current = null;
+        setLoading(false);
+      }
     }
   }, [query, lang]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => () => inflightRef.current?.abort(), []);
 
   useEffect(() => {
     setQDraft(sp.get("q") ?? "");
@@ -119,7 +143,7 @@ export function AdsConsoleListPage() {
   const page = Math.max(1, Number(sp.get("page")) || 1);
 
   return (
-    <div className="space-y-4" data-ads-console-list="1">
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-list="1">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <AdminPageHeader titleKey="ads_console_menu_all" descriptionKey="ads_console_list_desc" />
         <AdminActionLink href="/admin/advertising/new" variant="primary">
@@ -127,23 +151,38 @@ export function AdsConsoleListPage() {
         </AdminActionLink>
       </div>
 
-      <div className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-surface p-3">
+      <AdsConsoleFilterPanel>
         {FILTERS.map((f) => {
           const current = sp.get(f.param);
+          const values = f.values as readonly string[];
           return (
-            <div key={f.param} className="flex flex-wrap items-center gap-2" role="group" aria-label={t(k(f.labelKey))}>
-              <span className="w-16 shrink-0 text-[13px] text-sam-muted">{t(k(f.labelKey))}</span>
-              <AdminChipButton selected={!current} onClick={() => setParams({ [f.param]: null })}>
-                {t(k("ads_console_filter_all"))}
-              </AdminChipButton>
-              {(f.values as readonly string[]).map((v) => (
-                <AdminChipButton key={v} selected={current === v} onClick={() => setParams({ [f.param]: v })}>
-                  {t((f.key as (x: string) => MessageKey)(v))}
-                </AdminChipButton>
-              ))}
-            </div>
+            <AdsConsoleFilterRow
+              key={f.param}
+              labelKey={k(f.labelKey)}
+              value={current && values.includes(current) ? current : null}
+              options={values}
+              optionKey={f.key as (x: string) => MessageKey}
+              onChange={(v) => setParams({ [f.param]: v })}
+            />
           );
         })}
+        <AdsConsoleFilterField labelKey={k("ads_console_c2_filter_period")}>
+          <input
+            type="date"
+            className={ADS_CONSOLE_DATE_FIELD}
+            value={sp.get("from") ?? ""}
+            onChange={(e) => setParams({ from: e.target.value || null })}
+            aria-label={t(k("ads_console_c2_filter_from"))}
+          />
+          <span className="text-sam-muted">~</span>
+          <input
+            type="date"
+            className={ADS_CONSOLE_DATE_FIELD}
+            value={sp.get("to") ?? ""}
+            onChange={(e) => setParams({ to: e.target.value || null })}
+            aria-label={t(k("ads_console_c2_filter_to"))}
+          />
+        </AdsConsoleFilterField>
         <form
           className="flex flex-wrap items-center gap-2"
           onSubmit={(e) => {
@@ -165,7 +204,7 @@ export function AdsConsoleListPage() {
             {t(k("ads_console_filter_reset"))}
           </AdminActionButton>
         </form>
-      </div>
+      </AdsConsoleFilterPanel>
 
       {data?.truncated ? <p className="text-[13px] text-sam-warning">{t(k("ads_console_truncated"))}</p> : null}
       {data?.homeBannersFailed ? <p className="text-[13px] text-sam-warning">{t(k("ads_console_home_failed"))}</p> : null}
@@ -200,13 +239,14 @@ export function AdsConsoleListPage() {
                     <tr key={`${r.kind}:${r.id}`} className="border-b border-sam-border-soft" data-ads-console-row={r.kind}>
                       <td className="px-3 py-2">{t(adsConsoleClassKey(r.advertiserClass))}</td>
                       <td className="px-3 py-2">
-                        {r.advertiserClass === "operator" && !r.advertiserName
-                          ? t(k("ads_console_advertiser_operator"))
-                          : r.advertiserName || t(k("ads_console_advertiser_unnamed"))}
+                        {(() => {
+                          const n = adsConsoleAdvertiserNameKey(r);
+                          return "name" in n ? n.name : t(n.key);
+                        })()}
                       </td>
                       <td className="max-w-[240px] truncate px-3 py-2 font-medium text-sam-fg">
                         <Link href={href} className="hover:underline">
-                          {r.title || t(k("ads_console_advertiser_unnamed"))}
+                          {r.title || t(k("ads_console_unnamed_ad"))}
                         </Link>
                       </td>
                       <td className="px-3 py-2">
@@ -223,6 +263,11 @@ export function AdsConsoleListPage() {
                         <AdminToneBadge tone={adsConsoleStatusTone(r.status)}>
                           {r.status === "ended" && r.expired ? t(k("ads_console_status_ended_expired")) : t(adsConsoleStatusKey(r.status))}
                         </AdminToneBadge>
+                        {r.endedReason === "event_inline_not_served" ? (
+                          <p className="mt-1 text-[12px] text-sam-muted" data-ads-console-not-served="1">
+                            {t(k("ads_console_reason_event_inline_not_served"))}
+                          </p>
+                        ) : null}
                       </td>
                       <td className="px-3 py-2 text-right">
                         <AdminActionLink href={href} size="sm" variant="ghost">

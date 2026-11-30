@@ -12,6 +12,7 @@ import {
   adsConsoleDomainOfLedger,
   adsConsoleStatusOfLedgerTab,
 } from "@/lib/admin/ads-console/kinds";
+import { isAdsConsoleAwaitingApproval } from "@/lib/admin/ads-console/action-matrix";
 import type {
   AdsConsoleAdvertiserClass,
   AdsConsoleCurrency,
@@ -32,6 +33,9 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
+/** 원장 ended_reason — 이벤트 INLINE 피드 배너는 앱에 나오지 않는다 */
+export const ADS_CONSOLE_EVENT_INLINE_NOT_SERVED = "event_inline_not_served" as const;
+
 /** 원장 행에서 함께 들고 다니는 원천 칸 (조치 판정용) */
 export type AdsConsoleRowWithSource = AdsConsoleRow & { family: string | null };
 
@@ -40,7 +44,10 @@ export function adsConsoleRowFromLedger(r: Record<string, unknown>, nowMs: numbe
   if (!isAdsLedgerKind(r.kind)) return null;
   const kind = r.kind;
   const deleted = r.deleted === true;
-  const status = adsConsoleStatusOfLedgerTab(str(r.status_tab), deleted);
+  // 이벤트 INLINE 피드 배너는 앱 공개 후보에서 빠진다(lib/ads/feed-ad-campaigns-db.ts · 설계 v3 §6-3 이벤트 배너 = HERO 만).
+  // 원장 함수가 「노출 중」으로 줘도 콘솔은 「종료 · 노출 안 함」으로 보인다(허위 노출 표시 금지).
+  const notServed = kind === "feed_event" && !deleted;
+  const status = notServed ? "ended" : adsConsoleStatusOfLedgerTab(str(r.status_tab), deleted);
   const endAt = str(r.end_at);
   const endMs = endAt ? Date.parse(endAt) : NaN;
   const expired =
@@ -75,10 +82,23 @@ export function adsConsoleRowFromLedger(r: Record<string, unknown>, nowMs: numbe
     linkedCampaignId: str(r.linked_campaign_id),
     storeId: str(r.store_id),
     isSample: r.is_sample === true,
-    expired,
-    ops: str(r.ops),
+    expired: notServed ? false : expired,
+    endedReason: notServed ? ADS_CONSOLE_EVENT_INLINE_NOT_SERVED : str(r.ended_reason),
+    ops: notServed ? "ended" : str(r.ops),
     at: str(r.at),
   };
+}
+
+/**
+ * 검토 요청된 운영 팝업·당겨서 새로고침 → 승인 대기 (설계 §4 「승인 대기」 · 5-2 팝업 승인 ○ · 당겨서 새로고침 승인 ○ 검토).
+ * 원장 함수는 운영자가 만든 검토 요청 캠페인을 초안(incomplete)으로 내보낸다(SQL 20271130210000 popup_cls) —
+ * 캠페인 표의 검토 요청 id(`loadPopupReviewIds`)로 그 행만 승인 대기로 바꾼다. 다른 행·값은 그대로.
+ */
+export function applyPopupReviewPending<T extends AdsConsoleRow>(rows: readonly T[], reviewIds: ReadonlySet<string>): T[] {
+  if (!reviewIds.size) return [...rows];
+  return rows.map((r) =>
+    (r.kind === "popup_admin" || r.kind === "ptr") && r.status === "draft" && reviewIds.has(r.id) ? { ...r, status: "pending" } : r
+  );
 }
 
 /** 홈 배너 상태 (DB 값: visible · startsAt · endsAt) — 숨김 = 일시중지 · 시작 전 = 노출 예약 · 끝 지남 = 종료 */
@@ -147,6 +167,30 @@ export function adsConsoleEndingSoon(row: Pick<AdsConsoleRow, "status" | "endAt"
   return Number.isFinite(e) && e > nowMs && e - nowMs <= 3 * DAY_MS;
 }
 
+/** PHT 날짜(YYYY-MM-DD) → 그날 0시 UTC ms (잘못된 값 = NaN) */
+function phtDayStartMs(day: string | null | undefined, addDays = 0): number {
+  const s = String(day ?? "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  const t = Date.parse(`${s}T00:00:00+08:00`);
+  return Number.isFinite(t) ? t + addDays * DAY_MS : NaN;
+}
+
+/** 기간 거름 — 광고 기간 [시작, 끝]이 [from 0시, to 다음 날 0시) 와 겹치면 통과. 기간 값이 없는 쪽은 열린 끝으로 본다. */
+export function adsConsolePeriodOverlaps(
+  row: Pick<AdsConsoleRow, "startAt" | "endAt">,
+  from: string | null | undefined,
+  to: string | null | undefined
+): boolean {
+  const fromMs = phtDayStartMs(from);
+  const toMs = phtDayStartMs(to, 1);
+  if (!Number.isFinite(fromMs) && !Number.isFinite(toMs)) return true;
+  const s = row.startAt ? Date.parse(row.startAt) : NaN;
+  const e = row.endAt ? Date.parse(row.endAt) : NaN;
+  if (Number.isFinite(toMs) && Number.isFinite(s) && s >= toMs) return false;
+  if (Number.isFinite(fromMs) && Number.isFinite(e) && e < fromMs) return false;
+  return true;
+}
+
 /** 거름 (광고주 구분 · 도메인 · 종류/종류 이름 · 상태 · 결제 단위 · 검색어 · 3일 안에 끝남) */
 export function filterAdsConsoleRows<T extends AdsConsoleRow>(rows: readonly T[], f: AdsConsoleListFilter, nowMs: number = Date.now()): T[] {
   const q = String(f.q ?? "").trim().toLowerCase();
@@ -164,6 +208,7 @@ export function filterAdsConsoleRows<T extends AdsConsoleRow>(rows: readonly T[]
     if (f.currency && r.currency !== f.currency) return false;
     if (f.advertiser && r.advertiserId !== f.advertiser && r.storeId !== f.advertiser) return false;
     if (f.endingSoon && !adsConsoleEndingSoon(r, nowMs)) return false;
+    if (!adsConsolePeriodOverlaps(r, f.periodFrom, f.periodTo)) return false;
     if (q) {
       const hay = [r.title, r.advertiserName, r.id, r.locationTargetName, r.destination]
         .map((x) => String(x ?? "").toLowerCase())
@@ -249,7 +294,7 @@ export function summarizeAdsConsole(
       out.sampleExcluded += 1;
       continue;
     }
-    if (r.status === "pending") out.pending += 1;
+    if (isAdsConsoleAwaitingApproval(r)) out.pending += 1;
     if (r.status === "live") {
       out.live += 1;
       out.liveByClass[r.advertiserClass] += 1;

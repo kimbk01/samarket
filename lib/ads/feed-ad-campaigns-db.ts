@@ -141,44 +141,71 @@ export async function listFeedAdCampaignsByIdsForAdmin(
   return uniq.map((id) => byId.get(id)).filter((c): c is FeedAdCampaignView => c != null);
 }
 
+/** 공개 후보 캠페인 칸 — `mapCampaign` 이 읽는 칸만 (예전 `select("*")`: 메모·감사 칸까지 매 요청 전송) */
+const ELIGIBLE_CAMPAIGN_COLUMNS = [
+  "id",
+  "name",
+  "domain",
+  "placement",
+  "target_category_id",
+  "target_topic_slug",
+  "status",
+  "priority",
+  "start_at",
+  "end_at",
+  "destination_type",
+  "destination_id",
+  "destination_url",
+  "source",
+  "request_id",
+].join(", ");
+
+/**
+ * 공개 후보 안전 상한 — 자리 배분은 무작위라 정렬·자르기 계약은 없다(설계 §6). 위치별 자리 상한(트리거) 때문에
+ * 정상 운영에서는 닿지 않는 값이며, 닿으면 오류 로그를 남기고 이 수까지만 쓴다.
+ */
+export const FEED_AD_ELIGIBLE_SAFETY_CAP = 500;
+
 export async function listEligibleFeedAdCampaigns(
   sb: SupabaseClient,
   domain: FeedAdDomain
 ): Promise<FeedAdCampaignView[]> {
   const nowIso = new Date().toISOString();
-  const { data, error } = await sb
-    .from("feed_ad_campaigns")
-    .select("*")
-    .eq("domain", domain)
-    .eq("status", "active")
-    .or(`start_at.is.null,start_at.lte.${nowIso}`)
-    // ends_at > now (resolver contract) — equal instant is not eligible
-    .or(`end_at.is.null,end_at.gt.${nowIso}`);
-  // 광고 어드민 통합 설계 §6 (2026-12-01): 우선순위 정렬·50개 자르기 없음 — 지금 노출 가능한 광고 전부(자리 배분은 무작위)
+  const [{ data, error }, eventCampaignIds] = await Promise.all([
+    sb
+      .from("feed_ad_campaigns")
+      .select(ELIGIBLE_CAMPAIGN_COLUMNS)
+      .eq("domain", domain)
+      .eq("status", "active")
+      .or(`start_at.is.null,start_at.lte.${nowIso}`)
+      // ends_at > now (resolver contract) — equal instant is not eligible
+      .or(`end_at.is.null,end_at.gt.${nowIso}`)
+      .limit(FEED_AD_ELIGIBLE_SAFETY_CAP + 1),
+    // 광고 어드민 통합 설계 §6 (2026-12-01): 우선순위 정렬·50개 자르기 없음 — 지금 노출 가능한 광고 전부(자리 배분은 무작위)
+    loadEventFeedAdCampaignIdsCached(sb),
+  ]);
 
   if (error) {
     if (error.message?.includes("feed_ad_campaigns")) return [];
     return [];
   }
 
-  const allCampaigns = data ?? [];
-  const allIds = allCampaigns.map((c) => String((c as { id?: string }).id ?? "")).filter(Boolean);
-  if (allIds.length === 0) return [];
-
-  const [{ data: creatives }, eventCampaignIds] = await Promise.all([
-    sb
-      .from("feed_ad_creatives")
-      .select("*")
-      .in("campaign_id", allIds)
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
-    loadEventDistributedFeedAdCampaignIds(sb, allIds),
-  ]);
+  let allCampaigns = (data ?? []) as unknown as Record<string, unknown>[];
+  if (allCampaigns.length > FEED_AD_ELIGIBLE_SAFETY_CAP) {
+    console.error("[feed-ads] eligible campaigns over safety cap", domain, FEED_AD_ELIGIBLE_SAFETY_CAP);
+    allCampaigns = allCampaigns.slice(0, FEED_AD_ELIGIBLE_SAFETY_CAP);
+  }
   // 설계 §6: 이벤트 배너(`feed_event` — 이벤트 배포가 연결된 캠페인)는 유료 피드 배너 자리·후보에서 뺀다
-  const campaigns = allCampaigns.filter(
-    (c) => !eventCampaignIds.has(String((c as { id?: string }).id ?? ""))
-  );
-  if (campaigns.length === 0) return [];
+  const campaigns = allCampaigns.filter((c) => !eventCampaignIds.has(String(c.id ?? "")));
+  const ids = campaigns.map((c) => String(c.id ?? "")).filter(Boolean);
+  if (ids.length === 0) return [];
+
+  const { data: creatives } = await sb
+    .from("feed_ad_creatives")
+    .select("*")
+    .in("campaign_id", ids)
+    .eq("is_active", true)
+    .order("sort_order", { ascending: true });
 
   const byCampaign = new Map<string, FeedAdCreativeSlide[]>();
   for (const row of creatives ?? []) {
@@ -250,6 +277,45 @@ export async function loadNextFeedAdCampaignStartAt(
     // 재조회 시각은 보조 정보 — 실패해도 지금 노출 목록은 그대로 보낸다
     return null;
   }
+}
+
+/**
+ * 이벤트 배너 캠페인 id 전부 — 프로세스 안 60초 보관(공개 피드 요청마다 배포 표를 다시 읽지 않는다).
+ * 이벤트 배포 저장(`save-event-distribution.ts`)이 비운다. 다른 서버 인스턴스는 최대 60초 늦게 반영된다.
+ * 이벤트 INLINE 새로 켜기는 막혀 있어(설계 v3 §6-3) 이 집합은 옛 연결만 담는 방어선이다.
+ */
+const EVENT_FEED_IDS_TTL_MS = 60_000;
+const EVENT_FEED_IDS_ROW_CAP = 5000;
+let eventFeedIdsCache: { at: number; ids: Set<string> } | null = null;
+
+export function invalidateEventFeedAdCampaignIdsCache(): void {
+  eventFeedIdsCache = null;
+}
+
+export async function loadEventFeedAdCampaignIdsCached(
+  sb: SupabaseClient,
+  nowMs: number = Date.now()
+): Promise<Set<string>> {
+  if (eventFeedIdsCache && nowMs - eventFeedIdsCache.at < EVENT_FEED_IDS_TTL_MS) return eventFeedIdsCache.ids;
+  const ids = new Set<string>();
+  try {
+    const { data, error } = await sb
+      .from("platform_promotion_distributions")
+      .select("channel_ref_id")
+      .eq("channel_ref_type", "feed_ad_campaign")
+      .eq("content_type", "platform_event")
+      .not("channel_ref_id", "is", null)
+      .limit(EVENT_FEED_IDS_ROW_CAP);
+    // 읽기 실패는 보관하지 않는다(유료 광고 노출을 막지 않고, 다음 요청이 다시 읽는다)
+    if (error) return ids;
+    for (const r of (data ?? []) as { channel_ref_id?: string | null }[]) {
+      if (r.channel_ref_id) ids.add(String(r.channel_ref_id));
+    }
+  } catch {
+    return ids;
+  }
+  eventFeedIdsCache = { at: nowMs, ids };
+  return ids;
 }
 
 /**

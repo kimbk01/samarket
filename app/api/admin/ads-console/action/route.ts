@@ -3,6 +3,7 @@ import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { loadAdsConsoleRow } from "@/lib/admin/ads-console/server/load-ads-console";
+import { markPopupReviewRow } from "@/lib/admin/ads-console/server/approval-queue";
 import {
   dispatchAdsConsoleAction,
   type AdsConsoleActionPayload,
@@ -60,6 +61,8 @@ export async function POST(req: NextRequest) {
   let row;
   try {
     row = await loadAdsConsoleRow(sb, kind, id);
+    // 검토 요청된 운영 팝업·당겨서 새로고침 = 승인 대기 (원장 SQL 은 초안으로 내보냄 — 승인 대기 목록과 같은 판정)
+    if (row) row = await markPopupReviewRow(sb, row);
   } catch (e) {
     console.error("[ads-console action] read", e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: "read_failed" }, { status: 500 });

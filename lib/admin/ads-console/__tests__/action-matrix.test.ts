@@ -6,6 +6,7 @@ import {
   ADS_CONSOLE_KIND_CAPS,
   ADS_CONSOLE_STATUS_ACTIONS,
   adsConsoleActionAllowed,
+  isAdsConsoleAwaitingApproval,
   resolveAdsConsoleButtons,
   type AdsConsoleMatrixInput,
 } from "@/lib/admin/ads-console/action-matrix";
@@ -135,12 +136,20 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
     expect(b.find((x) => x.action === "resume")).toMatchObject({ enabled: false, reasonKey: "ads_console_reason_paused_by_listing" });
   });
 
-  it("피드 배너 운영: 초안 → 노출 시작 · 복사 = 광고 등록 화면 · 연장 없음", () => {
+  it("피드 배너 운영: 초안 → 노출 시작 · 연장 없음 · 복사 = 등록 화면이 원본을 못 채워 흐림 + 이유 (빈 등록 화면 = 가짜 복사)", () => {
     expect(enabledOf(input("feed_admin", "draft"))).toEqual(["edit", "start", "delete"]);
     expect(actionsOf(input("feed_admin", "live"))).toEqual(["edit", "pause", "end", "copy"]);
     const copy = resolveAdsConsoleButtons(input("feed_admin", "ended")).find((x) => x.action === "copy");
-    expect(copy).toMatchObject({ enabled: true, mode: "link" });
-    expect(copy?.href).toContain("/admin/advertising/new/feed_community?copyFrom=");
+    expect(copy).toMatchObject({ enabled: false, mode: "link", reasonKey: "ads_console_reason_copy_unsupported" });
+  });
+
+  it("등록 화면 복사(link)는 모든 종류에서 흐림 — 켜진 복사는 기존 복사 API(팝업·당겨서 새로고침)만", () => {
+    for (const kind of ADS_CONSOLE_KINDS) {
+      for (const status of ADS_CONSOLE_STATUSES) {
+        const copy = resolveAdsConsoleButtons(input(kind, status)).find((x) => x.action === "copy");
+        if (copy?.enabled) expect(copy.mode, `${kind}×${status}`).toBe("api");
+      }
+    }
   });
 
   it("DIPICK 배너 매장: 승인·반려·수정 요청 · 무료/유료 연장 API · 복사 없음(매장) · 운영 DIPICK 배너는 복사 있음", () => {
@@ -161,8 +170,37 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
     }
   });
 
-  it("팝업 매장 신청: 승인·반려 (수정 요청 없음) · 제재 종료 있음 · 종료 = 환급 사유 선택", () => {
-    expect(actionsOf(input("popup_owner", "pending"))).toEqual(["approve", "reject", "end", "delete"]);
+  it("팝업 운영·당겨서 새로고침 검토 요청(승인 대기): 승인·반려 켜짐 · 수정 요청 흐림(이유) · 조치 API 허용 (설계 5-2 승인 ○)", () => {
+    for (const kind of ["popup_admin", "ptr"] as const) {
+      const b = resolveAdsConsoleButtons(input(kind, "pending", { payStatus: "none" }));
+      expect(b.map((x) => [x.action, x.enabled])).toEqual([
+        ["approve", true],
+        ["reject", true],
+        ["request_changes", false],
+        ["end", false],
+        ["delete", false],
+      ]);
+      expect(b.find((x) => x.action === "request_changes")?.reasonKey).toBe("ads_console_reason_request_changes_unsupported");
+      expect(adsConsoleActionAllowed(input(kind, "pending"), "approve").ok).toBe(true);
+      expect(adsConsoleActionAllowed(input(kind, "pending"), "reject").ok).toBe(true);
+      expect(adsConsoleActionAllowed(input(kind, "pending"), "request_changes").ok).toBe(false);
+      expect(isAdsConsoleAwaitingApproval({ kind, status: "pending" })).toBe(true);
+    }
+  });
+
+  it("승인 대기 판정 = 승인 받는 종류 × 승인 대기 상태만", () => {
+    expect(isAdsConsoleAwaitingApproval({ kind: "feed_member", status: "pending" })).toBe(true);
+    expect(isAdsConsoleAwaitingApproval({ kind: "trade_promotion", status: "pending" })).toBe(false);
+    expect(isAdsConsoleAwaitingApproval({ kind: "feed_member", status: "live" })).toBe(false);
+  });
+
+  it("팝업 매장 신청: 승인·반려 · 수정 요청 흐림(숨기지 않음 + 이유) · 제재 종료 있음 · 종료 = 환급 사유 선택", () => {
+    const pending = resolveAdsConsoleButtons(input("popup_owner", "pending"));
+    expect(pending.map((b) => b.action)).toEqual(["approve", "reject", "request_changes", "end", "delete"]);
+    expect(pending.find((b) => b.action === "request_changes")).toMatchObject({
+      enabled: false,
+      reasonKey: "ads_console_reason_request_changes_unsupported",
+    });
     expect(actionsOf(input("popup_owner", "live"))).toContain("sanction_end");
     expect(ADS_CONSOLE_KIND_CAPS.popup_owner.endRefund).toBe(true);
   });
@@ -175,8 +213,11 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
     }
   });
 
-  it("인트로: 일시중지·재개 API · 종료·삭제는 인트로 화면", () => {
-    expect(enabledOf(input("intro", "live"))).toEqual(["edit", "pause", "copy"]);
+  it("인트로: 소재 행 일시중지·재개 API · 게시본 행(삭제 종류 intro)은 인트로 화면 · 종료·삭제는 인트로 화면", () => {
+    expect(enabledOf(input("intro", "live"))).toEqual(["edit", "pause"]);
+    const pub = resolveAdsConsoleButtons(input("intro", "live", { deleteKind: "intro" })).find((x) => x.action === "pause");
+    expect(pub).toMatchObject({ enabled: false, reasonKey: "ads_console_reason_use_editor" });
+    expect(adsConsoleActionAllowed(input("intro", "live", { deleteKind: "intro" }), "pause").ok).toBe(false);
     expect(resolveAdsConsoleButtons(input("intro", "ended")).find((x) => x.action === "delete")?.enabled).toBe(false);
   });
 

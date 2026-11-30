@@ -20,6 +20,11 @@ import {
   type AdsConsoleSanctionReason,
 } from "@/lib/admin/ads-console/types";
 import { adsConsoleActionKey, formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
+import { paidExtendPreviewMinor } from "@/lib/admin/ads-console/money-preview";
+import { AD_SANCTION_REASON_LABEL_KEY } from "@/lib/ads/sanctions/sanction-contract";
+
+/** 연장 상한·하루 금액 — 무료 연장 최대 = 처리 함수 상한 · 유료 연장 = 연장 정책 하루 금액 (undefined = 읽는 중) */
+export type AdsConsoleExtendLimit = { maxDays: number | null; dayPriceMinor: number | null } | undefined;
 
 const k = (s: string) => s as MessageKey;
 
@@ -52,6 +57,7 @@ export function AdsConsoleActionPanel({
   onPreview,
   onCancel,
   onNext,
+  extendLimit,
 }: {
   action: AdsConsoleApiAction;
   row: AdsConsoleRow;
@@ -61,6 +67,7 @@ export function AdsConsoleActionPanel({
   onPreview: () => void;
   onCancel: () => void;
   onNext: (choice: AdsConsoleChoice, summary: string) => void;
+  extendLimit?: AdsConsoleExtendLimit;
 }) {
   const { t, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -78,12 +85,28 @@ export function AdsConsoleActionPanel({
 
   const actionLabel = t(adsConsoleActionKey(action === "preview_end" ? "end" : action));
   const daysNum = Math.trunc(Number(days));
+  const isExtend = action === "extend_free" || action === "extend_paid";
+  const maxDays = extendLimit?.maxDays ?? null;
+  const overMax = isExtend && maxDays != null && daysNum > maxDays;
+  const paidMinor = action === "extend_paid" ? paidExtendPreviewMinor(extendLimit?.dayPriceMinor, daysNum) : null;
+  const paidText =
+    action !== "extend_paid"
+      ? null
+      : extendLimit === undefined
+        ? t(k("ads_console_end_preview_loading"))
+        : paidMinor == null
+          ? t(k("ads_console_extend_paid_preview_unknown"))
+          : t(k("ads_console_extend_paid_preview"), {
+              days: daysNum,
+              price: formatAdsConsoleMoney("cash", extendLimit?.dayPriceMinor ?? null, lang) ?? "—",
+              amount: formatAdsConsoleMoney("cash", paidMinor, lang) ?? "—",
+            });
   const ready =
     action === "end"
       ? endReason != null
       : action === "sanction_end"
         ? sanction != null
-        : daysNum >= 1;
+        : daysNum >= 1 && !overMax;
   const refundText =
     previewRefund === undefined
       ? t(k("ads_console_end_preview_loading"))
@@ -98,11 +121,16 @@ export function AdsConsoleActionPanel({
       }`;
     }
     if (action === "sanction_end" && sanction) {
-      return `${t(k("ads_console_sanction_choose"))}: ${t(k(`ads_console_sanction_${sanction}`))} — ${t(k("ads_console_sanction_desc"))}`;
+      return `${t(k("ads_console_sanction_choose"))}: ${t(AD_SANCTION_REASON_LABEL_KEY[sanction])} — ${t(k("ads_console_sanction_desc"))}`;
     }
-    return `${t(k("ads_console_extend_days"))}: ${daysNum} — ${t(
-      k(action === "extend_paid" ? "ads_console_extend_paid_desc" : "ads_console_extend_free_desc")
-    )}`;
+    return [
+      `${t(k("ads_console_extend_days"))}: ${daysNum} — ${t(
+        k(action === "extend_paid" ? "ads_console_extend_paid_desc" : "ads_console_extend_free_desc")
+      )}`,
+      paidText,
+    ]
+      .filter(Boolean)
+      .join("\n");
   };
 
   return (
@@ -132,27 +160,47 @@ export function AdsConsoleActionPanel({
           <div className="flex flex-wrap gap-2">
             {ADS_CONSOLE_SANCTION_REASONS.map((r) => (
               <AdminChipButton key={r} selected={sanction === r} onClick={() => setSanction(r)}>
-                {t(k(`ads_console_sanction_${r}`))}
+                {t(AD_SANCTION_REASON_LABEL_KEY[r])}
               </AdminChipButton>
             ))}
           </div>
           <p className="text-[12px] text-sam-muted">{t(k("ads_console_sanction_desc"))}</p>
         </div>
       ) : null}
-      {action === "extend_free" || action === "extend_paid" ? (
-        <label className="flex flex-wrap items-center gap-2 text-[13px] text-sam-fg">
-          {t(k("ads_console_extend_days"))}
-          <input
-            type="number"
-            min={1}
-            value={days}
-            onChange={(e) => setDays(e.target.value)}
-            className="h-10 w-24 rounded-ui-rect border border-sam-border bg-sam-surface px-3 text-[14px]"
-          />
-          <span className="text-[12px] text-sam-muted">
+      {isExtend ? (
+        <div className="space-y-1" data-ads-console-extend="1">
+          <label className="flex flex-wrap items-center gap-2 text-[13px] text-sam-fg">
+            {t(k("ads_console_extend_days"))}
+            <input
+              type="number"
+              min={1}
+              max={maxDays ?? undefined}
+              value={days}
+              onChange={(e) => setDays(e.target.value)}
+              className="h-10 w-24 rounded-ui-rect border border-sam-border bg-sam-surface px-3 text-[14px]"
+            />
+            <span className="text-[12px] text-sam-muted" data-ads-console-extend-max="1">
+              {extendLimit === undefined
+                ? t(k("ads_console_end_preview_loading"))
+                : maxDays != null
+                  ? t(k("ads_console_extend_max"), { n: maxDays })
+                  : t(k("ads_console_extend_max_unknown"))}
+            </span>
+          </label>
+          <p className="text-[12px] text-sam-muted">
             {t(k(action === "extend_paid" ? "ads_console_extend_paid_desc" : "ads_console_extend_free_desc"))}
-          </span>
-        </label>
+          </p>
+          {overMax && maxDays != null ? (
+            <p className="text-[12px] text-sam-danger" role="alert">
+              {t(k("ads_console_extend_over_max"), { n: maxDays })}
+            </p>
+          ) : null}
+          {paidText ? (
+            <p className="text-[13px] text-sam-fg" data-ads-console-paid-preview="1">
+              {paidText}
+            </p>
+          ) : null}
+        </div>
       ) : null}
       <div className="flex flex-wrap gap-2">
         <AdminActionButton
@@ -173,7 +221,7 @@ export function AdsConsoleActionPanel({
           {actionLabel}
         </AdminActionButton>
         <AdminActionButton size="sm" variant="secondary" disabled={pending} onClick={onCancel}>
-          {t(k("ads_console_dialog_cancel"))}
+          {t(k("ads_console_c2_btn_cancel"))}
         </AdminActionButton>
       </div>
     </div>

@@ -1,6 +1,9 @@
 /**
  * 광고 어드민 C2 — 결제·환불 내역 서버 읽기 (읽기 전용 · service role).
  * 두 원장(point_ledger · business_cash_ledger)을 서버에서 거르고 세어(count exact) 시각순으로 합쳐 한 페이지를 만든다.
+ * 거름식(POINT_AD_BASE_OR · CASH_AD_ENTRY_KINDS)은 광고 행 부분 색인(20271201130000 `point_ledger_ad_created_id_idx` ·
+ * `business_cash_ledger_ad_created_id_idx`)의 조건과 같은 식이다 — 페이지·건수 모두 광고 행만 훑는다(원장 전체 훑기 아님).
+ * 거름식을 바꾸면 색인 조건도 같은 PR 에서 바꾼다.
  * 쓰기 없음. 표·열 근거는 `payments-model.ts` 머리말.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";

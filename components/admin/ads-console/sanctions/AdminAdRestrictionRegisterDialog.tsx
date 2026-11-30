@@ -2,7 +2,7 @@
 
 /**
  * 광고 제한 등록 창 (시안 8-4): 대상 [회원 / 매장 조회] · 기간 [7일 / 30일 / 영구] · 사유 5개 · 메모 → 제한 등록.
- * 저장 = POST /api/admin/ads-console/sanctions/restrictions (감사 ad_restriction.create).
+ * 저장 = 확인 엔진(`confirmAdminAction`) 뒤 POST /api/admin/ads-console/sanctions/restrictions (감사 ad_restriction.create).
  */
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -11,6 +11,7 @@ import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import {
   AD_RESTRICTION_DURATIONS,
   AD_RESTRICTION_DURATION_LABEL_KEY,
@@ -38,7 +39,7 @@ export function AdminAdRestrictionRegisterDialog({
   onSaved: () => void;
   errorText: (code: string | null | undefined) => string;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [subjectType, setSubjectType] = useState<AdRestrictionSubjectType>("member");
   const [q, setQ] = useState("");
   const [results, setResults] = useState<Subject[] | null>(null);
@@ -86,6 +87,20 @@ export function AdminAdRestrictionRegisterDialog({
       setErr(t("ads_sanction_err_subject_required"));
       return;
     }
+    // 확인 엔진 하나(`confirmAdminAction`) — 누가·얼마 동안·왜 막히는지 보고 확정
+    const confirmed = await confirmAdminAction({
+      ko: language !== "en",
+      action: "save",
+      title: t("ads_sanction_register_confirm_title"),
+      description: t("ads_sanction_register_confirm_desc", {
+        name: subject.name,
+        type: t(subjectType === "member" ? "ads_sanction_subject_member" : "ads_sanction_subject_store"),
+        duration: t(AD_RESTRICTION_DURATION_LABEL_KEY[duration]),
+        reason: t(AD_SANCTION_REASON_LABEL_KEY[reasonCode]),
+      }),
+      confirmLabel: t("ads_sanction_register_btn"),
+    });
+    if (!confirmed.ok) return;
     setBusy(true);
     setErr(null);
     try {
@@ -223,7 +238,7 @@ export function AdminAdRestrictionRegisterDialog({
       </div>
       <div className={`${OverlayUi.actionsRow} mt-4`}>
         <DibayOverlayButton roleTone="secondary" onClick={onClose} disabled={busy}>
-          {t("ads_sanction_cancel_btn")}
+          {t("ads_console_c2_btn_cancel")}
         </DibayOverlayButton>
         <DibayOverlayButton
           roleTone="primary"

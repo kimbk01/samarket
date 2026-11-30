@@ -51,6 +51,11 @@ export type AdsConsoleActionPayload = {
   reportId?: string;
 };
 
+/** 제재 종료 쓰기 권한 키 (종류별 원래 처리기와 같은 키) */
+export function adsConsoleSanctionPermissionKey(kind: AdsConsoleRowWithSource["kind"]): "business" | "ads" {
+  return kind === "delivery_banner" || kind === "delivery_sponsored" || kind === "popup_owner" ? "business" : "ads";
+}
+
 function subRequest(req: NextRequest, path: string, method: "POST" | "PATCH", body: unknown): NextRequest {
   const headers = new Headers(req.headers);
   headers.delete("content-length");
@@ -134,6 +139,9 @@ export async function dispatchAdsConsoleAction(
 
   // ── 제재 종료 (환급 0 · 사유 코드 필수 · 광고주 알림 = 제재 담당 함수)
   if (action === "sanction_end") {
+    // 쓰기 키 = 종류별 원래 처리기와 같다: 배달 광고·매장 팝업 = business · 그 밖 = ads (통합 조치 route 는 이 종류들의 ads 검사를 건너뛴다)
+    const gate = await requireAdminPermission(adsConsoleSanctionPermissionKey(row.kind));
+    if (!gate.ok) return gate.response;
     const code = String(payload.sanctionReason ?? "");
     if (!(ADS_CONSOLE_SANCTION_REASONS as readonly string[]).includes(code)) return fail("sanction_reason_required", 400);
     const res = await sanctionEndAd({

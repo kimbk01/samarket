@@ -321,7 +321,6 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
     key: "promotion-section-campaigns",
     children: [
       "promotion-events",
-      "promotion-banners",
       "promotion-owner-requests",
       // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션 → 플랫폼 운영 (별칭 · 원래 메뉴 배달)
       "ads-promo-coupons",
@@ -669,6 +668,8 @@ export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
   "/admin/delivery-ads/manage",
   "/admin/ad-applications",
   "/admin/delivery-ads",
+  // 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) — 옛 목록 → 전체 광고 · 이벤트 배너(상단)
+  "/admin/platform-promotion/banners",
 ] as const;
 
 /** 광고 어드민 통합 (2026-12-01) — 메뉴에서 빠졌지만 화면은 그대로인 옛 leaf → 이제 그 주소를 강조하는 광고·배너 메뉴 (matchPaths) */

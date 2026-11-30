@@ -8,7 +8,7 @@ export const adsImpl1107DeliveryMessages = {
     /* D-10 — 도메인 상위노출 시트 내부 메모 칸 */
     admin_ads_w3_internal_memo_label: "내부 메모 (운영자만 봄 · 선택)",
     admin_ads_w3_internal_memo_placeholder: "운영자끼리 남길 내용",
-    admin_ads_w3_internal_memo_hint: "회원·사장님에게 보이지 않습니다. 작업 기록에만 남습니다.",
+    admin_ads_w3_internal_memo_hint: "회원·매장에 보이지 않습니다. 작업 기록에만 남습니다.",
     /* D-11 — 상위노출 중인 글 숨김·삭제 귀책 선택 */
     admin_ads_w3_promotion_fault_legend: "상위노출 중입니다 · 귀책 선택 (필수)",
     admin_ads_w3_promotion_fault_note:
@@ -38,7 +38,7 @@ export const adsImpl1107DeliveryMessages = {
   en: {
     admin_ads_w3_internal_memo_label: "Internal memo (operators only · optional)",
     admin_ads_w3_internal_memo_placeholder: "Note for other operators",
-    admin_ads_w3_internal_memo_hint: "Not shown to the member or owner. Kept in the activity log only.",
+    admin_ads_w3_internal_memo_hint: "Not shown to the member or store. Kept in the activity log only.",
     admin_ads_w3_promotion_fault_legend: "Boost running · choose responsibility (required)",
     admin_ads_w3_promotion_fault_note:
       "This post has a running boost. Hiding or deleting it also ends the boost. If either fails, neither changes.",

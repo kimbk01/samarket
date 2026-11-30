@@ -33,6 +33,7 @@ import type {
   PushDistributionConfig,
 } from "@/lib/platform-promotion-distribution/types";
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
+import { invalidateEventFeedAdCampaignIdsCache } from "@/lib/ads/feed-ad-campaigns-db";
 import {
   createPlatformPopupAdminCampaign,
   replacePlatformPopupReadyCreative,
@@ -396,6 +397,8 @@ async function materializeBanner(
   existingRef: string | null,
   eventPubliclyActive: boolean
 ): Promise<ChannelMaterializeStatus> {
+  // 공개 피드의 이벤트 배너 제외 목록(60초 보관)을 비운다 — 이 서버에서는 저장 직후 바로 반영
+  invalidateEventFeedAdCampaignIdsCache();
   const planned = planBannerDistributionAdapter({
     eventId: input.eventId,
     eventTitle: input.eventTitle,
@@ -423,43 +426,14 @@ async function materializeBanner(
     return { ok: true, channelRefId: existingRef, action: paused.locked ? "noop" : "ended" };
   }
 
-  const desiredStatus =
-    eventPubliclyActive && plan.desiredCampaignStatus === "active" ? "active" : "draft";
+  // 설계 v3 §6-3 (Owner 「권장안대로 승인」 2026-12-01): 이벤트 배너 = HERO 1장만. 이벤트 INLINE 피드 배너는
+  // 앱 공개 후보에서 빠지므로(lib/ads/feed-ad-campaigns-db.ts) 새로 켜지 않고, 옛 연결 캠페인도 active 로 두지 않는다
+  // (active 면 피드 배너 자리 상한 트리거가 유료 배너 자리를 차지한 것으로 센다).
+  void eventPubliclyActive;
+  const desiredStatus = "draft" as const;
 
   if (!existingRef) {
-    const { data, error } = await sb
-      .from("feed_ad_campaigns")
-      .insert({
-        name: plan.name,
-        domain: plan.domain,
-        placement: plan.placement,
-        status: desiredStatus,
-        destination_type: "internal_page",
-        destination_id: "",
-        destination_url: plan.destinationUrl,
-        source: "ADMIN_DIRECT",
-        start_at: plan.startAt,
-        end_at: plan.endAt,
-        created_by: input.adminUserId,
-      })
-      .select("id")
-      .single();
-    // 광고 S-3: 피드 배너 풀(위치별 3)이 차면 DB 트리거가 막는다 — 다른 피드 배너와 같은 「자리 없음」
-    if (isFeedAdPoolCapacityDbError(error)) return { ok: false, error: "capacity_full" };
-    if (error) return { ok: false, error: error.message };
-    const ref = String(data.id);
-    if (plan.imageUrl) {
-      const { error: cErr } = await sb.from("feed_ad_creatives").insert({
-        campaign_id: ref,
-        sort_order: 1,
-        image_url: plan.imageUrl,
-        image_url_wide: plan.imageUrlWide || null,
-        headline: plan.headline,
-        is_active: true,
-      });
-      if (cErr) return { ok: false, error: cErr.message, channelRefId: ref };
-    }
-    return { ok: true, channelRefId: ref, action: "created" };
+    return { ok: false, error: EVENT_INLINE_BANNER_DISABLED };
   }
 
   const state = await readFeedCampaignLockState(sb, existingRef);
@@ -494,6 +468,9 @@ async function materializeBanner(
   if (creative.error) return { ok: false, error: creative.error, channelRefId: existingRef };
   return { ok: true, channelRefId: existingRef, action: "updated" };
 }
+
+/** 이벤트 INLINE 피드 배너 새로 켜기 금지 — 화면 문구 키 `admin_event_banner_inline_disabled` */
+export const EVENT_INLINE_BANNER_DISABLED = "event_inline_banner_disabled" as const;
 
 async function materializePush(
   sb: SupabaseClient,

@@ -126,7 +126,6 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   // 플랫폼 운영
   "promotion-home": "components/admin/platform-promotion/AdminPromotionLandingClient.tsx",
   "promotion-events": "components/admin/platform-events/AdminPlatformEventsListClient.tsx",
-  "promotion-banners": "components/admin/platform-promotion/AdminPromotionBannerListClient.tsx",
   "promotion-owner-requests": "components/admin/platform-events/AdminPlatformEventOwnerRequestQueueClient.tsx",
   "menu-main-bottom-nav": "components/admin/menus/AdminMainBottomNavPage.tsx",
   "menu-home-layout": "components/admin/home/AdminHomeLayoutPage.tsx",

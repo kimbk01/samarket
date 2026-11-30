@@ -179,6 +179,8 @@ export type AdsConsoleRow = {
   isSample: boolean;
   /** 기간이 지나 끝남 (원장 ended_reason = expired 또는 종료 시각 지남) */
   expired: boolean;
+  /** 원장 ended_reason (`expired` · `event_inline_not_served` = 이벤트 INLINE 피드 배너, 앱 미노출) — 없으면 null/생략 */
+  endedReason?: string | null;
   /** 원장 ops 원문 (live·waiting 구분 등 화면 보조) */
   ops: string | null;
   at: string | null;
@@ -196,6 +198,9 @@ export type AdsConsoleListFilter = {
   advertiser?: string | null;
   /** 노출 중·예약 중 3일 안에 끝남 */
   endingSoon?: boolean;
+  /** 기간 거름 (PHT 날짜 YYYY-MM-DD) — 광고 기간이 이 범위와 겹치는 행 */
+  periodFrom?: string | null;
+  periodTo?: string | null;
 };
 
 /** 버튼 하나 — 판정 표(`action-matrix.ts`) 결과 */

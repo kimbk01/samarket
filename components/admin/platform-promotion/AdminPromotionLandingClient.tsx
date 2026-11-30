@@ -37,14 +37,6 @@ const ENTRIES = [
     descEn: "Manage the band ad revealed behind the spinner when a list is pulled to refresh.",
   },
   {
-    key: "promotion-banners",
-    href: "/admin/platform-promotion/banners",
-    ko: "배너",
-    en: "Banners",
-    descKo: "커뮤니티·거래 화면 안에 노출되는 이벤트 배너를 관리합니다.",
-    descEn: "Manage event banners shown inside Community and Trade screens.",
-  },
-  {
     key: "promotion-notifications",
     href: "/admin/platform-promotion/notifications",
     ko: "알림",

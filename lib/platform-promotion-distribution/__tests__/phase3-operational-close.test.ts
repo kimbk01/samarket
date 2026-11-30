@@ -237,19 +237,24 @@ describe("Phase 3 operational close — writer materialization", () => {
     expect(r.channels.popup.ok && r.channels.popup.channelRefId).toBe("popup-1");
   });
 
-  it("Banner only creates ADMIN_DIRECT feed_ad; no paid request side effect; no push/bell", async () => {
-    const r = await saveEventDistribution(sb as never, {
+  // 설계 v3 §6-3 (Owner 「권장안대로 승인」 2026-12-01): 이벤트 배너 = HERO 1장만 — INLINE 피드 배너는 새로 켜지 않는다
+  it("Banner INLINE 새로 켜기는 거절 (피드 캠페인 안 만듦) · HERO 는 피드 캠페인 없이 저장 · push/bell 없음", async () => {
+    const inline = await saveEventDistribution(sb as never, {
       ...base,
       toggles: { popup: false, banner: true, push: false, bell: false },
       banner: { placement: "TRADE_HOME", imageUrl: "https://cdn.example/b.png" },
     });
-    expect(r.ok).toBe(true);
+    expect(inline.channels.banner).toMatchObject({ ok: false, error: "event_inline_banner_disabled" });
+    expect(sb._tables.feed_ad_campaigns).toHaveLength(0);
+    const hero = await saveEventDistribution(sb as never, {
+      ...base,
+      toggles: { popup: false, banner: true, push: false, bell: false },
+      banner: { presentation: "HERO_BANNER", placement: "TRADE_HOME", imageUrl: "https://cdn.example/b.png" },
+    });
+    expect(hero.channels.banner).toMatchObject({ ok: true, channelRefId: null });
     expect(createPopup).not.toHaveBeenCalled();
     expect(createNotify).not.toHaveBeenCalled();
-    expect(sb._tables.feed_ad_campaigns).toHaveLength(1);
-    expect(sb._tables.feed_ad_campaigns[0].source).toBe("ADMIN_DIRECT");
-    expect(sb._tables.feed_ad_campaigns[0].destination_url).toBe("/events/evt-a");
-    expect(sb._tables.feed_ad_campaigns[0].placement).toBe("TRADE_HOME");
+    expect(sb._tables.feed_ad_campaigns).toHaveLength(0);
   });
 
   it("Push only creates draft push_only campaign with dispatch 0", async () => {
@@ -315,14 +320,28 @@ describe("Phase 3 operational close — writer materialization", () => {
     expect(sb._tables.platform_popup_campaigns[0].status).toBe("paused");
   });
 
-  it("Banner ON→OFF pauses feed ad; OFF→ON updates same ref without duplicate", async () => {
-    const on1 = await saveEventDistribution(sb as never, {
-      ...base,
-      toggles: { popup: false, banner: true, push: false, bell: false },
-      banner: { placement: "COMMUNITY_HOME", imageUrl: "https://cdn.example/a.png", imageUrlWide: "https://cdn.example/a-wide.png" },
+  it("옛 INLINE 연결(ref) Banner ON→OFF pauses feed ad; OFF→ON updates same ref without duplicate (active 아님)", async () => {
+    // 2026-12-01 전에 만들어진 옛 이벤트 INLINE 캠페인 + 배포 연결
+    sb._tables.feed_ad_campaigns.push({
+      id: "legacy-feed-1",
+      status: "active",
+      paused_by: null,
+      domain: "community",
+      placement: "COMMUNITY_HOME",
+      source: "ADMIN_DIRECT",
     });
-    expect(sb._tables.feed_ad_campaigns).toHaveLength(1);
-    const ref = on1.channels.banner.ok ? on1.channels.banner.channelRefId : null;
+    sb._tables.platform_promotion_distributions.push({
+      id: "dist-legacy-banner",
+      content_type: "platform_event",
+      content_id: "evt-a",
+      channel: "banner",
+      enabled: true,
+      status: "active",
+      channel_ref_type: "feed_ad_campaign",
+      channel_ref_id: "legacy-feed-1",
+      config: { presentation: "INLINE_BANNER", placement: "COMMUNITY_HOME" },
+    });
+    const ref = "legacy-feed-1";
     const off = await saveEventDistribution(sb as never, {
       ...base,
       toggles: { popup: false, banner: false, push: false, bell: false },
@@ -337,6 +356,7 @@ describe("Phase 3 operational close — writer materialization", () => {
     });
     expect(sb._tables.feed_ad_campaigns).toHaveLength(1);
     expect(on2.channels.banner.ok && on2.channels.banner.channelRefId).toBe(ref);
+    expect(sb._tables.feed_ad_campaigns[0].status).toBe("draft");
   });
 
   it("Push ON→OFF before send keeps draft; no dispatch; repeat save idempotent", async () => {
@@ -383,11 +403,11 @@ describe("Phase 3 operational close — writer materialization", () => {
       ...base,
       eventPublication: { status: "draft" },
       toggles: { popup: true, banner: true, push: false, bell: false },
-      banner: { placement: "TRADE_HOME", imageUrl: "https://cdn.example/b.png" },
+      banner: { presentation: "HERO_BANNER", placement: "TRADE_HOME", imageUrl: "https://cdn.example/b.png" },
     });
     expect(r.ok).toBe(true);
     expect(createPopup).toHaveBeenCalled();
-    // Banner created as draft when Event not publicly active.
-    expect(sb._tables.feed_ad_campaigns[0].status).toBe("draft");
+    // HERO = 피드 캠페인 없음 (이벤트 INLINE 은 2026-12-01 부터 만들지 않는다)
+    expect(sb._tables.feed_ad_campaigns).toHaveLength(0);
   });
 });

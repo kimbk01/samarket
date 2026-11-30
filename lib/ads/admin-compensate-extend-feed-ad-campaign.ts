@@ -5,6 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { feedAdPoolCapacityErrorResult } from "@/lib/ads/feed-ad-error-copy";
+import { FEED_AD_FREE_EXTEND_MAX_DAYS } from "@/lib/admin/ads-console/extend-limits";
 
 export type AdminExtendFeedAdResult =
   | {
@@ -30,7 +31,7 @@ export async function adminCompensateExtendFeedAdCampaign(
   const reason = input.reason.trim();
   if (!adminUserId) return { ok: false, error: "missing_admin", httpStatus: 400 };
   if (!reason) return { ok: false, error: "reason_required", httpStatus: 400 };
-  if (!Number.isInteger(input.requestedDays) || input.requestedDays < 1 || input.requestedDays > 90) {
+  if (!Number.isInteger(input.requestedDays) || input.requestedDays < 1 || input.requestedDays > FEED_AD_FREE_EXTEND_MAX_DAYS) {
     return { ok: false, error: "days_out_of_range", httpStatus: 400 };
   }
 

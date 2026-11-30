@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { loadAdsConsoleRows } from "@/lib/admin/ads-console/server/load-ads-console";
+import { loadActiveAdsConsoleRows, loadPopupReviewIds } from "@/lib/admin/ads-console/server/approval-queue";
 import {
+  applyPopupReviewPending,
   filterAdsConsoleRows,
   isAdsConsoleAdvertiserClass,
   isAdsConsoleCurrency,
@@ -50,6 +52,8 @@ export async function GET(req: NextRequest) {
     q: (sp.get("q") ?? "").trim().slice(0, 80) || null,
     advertiser: (sp.get("advertiser") ?? "").trim().slice(0, 80) || null,
     endingSoon: sp.get("endingSoon") === "1",
+    periodFrom: (sp.get("from") ?? "").trim().slice(0, 10) || null,
+    periodTo: (sp.get("to") ?? "").trim().slice(0, 10) || null,
   };
   const language = sp.get("lang") === "en" ? "en" : "ko";
   const now = Date.now();
@@ -61,7 +65,8 @@ export async function GET(req: NextRequest) {
       const monthStartIso = new Date(Date.UTC(pht.getUTCFullYear(), pht.getUTCMonth(), 1) - 8 * 3_600_000).toISOString();
       const nowIso = new Date(now).toISOString();
       const [loaded, restricted] = await Promise.all([
-        loadAdsConsoleRows(sb, { domain: filter.domain }, { activeOrSinceIso: monthStartIso, language }),
+        // 승인 대기 화면과 같은 읽기(검토 요청된 운영 팝업·당겨서 새로고침 포함) — 숫자 출처 하나
+        loadActiveAdsConsoleRows(sb, { sinceIso: monthStartIso, language, domain: filter.domain }),
         // 제재 중 = 지금 효력 있는 광고 제한 수 (머리 행만 · 표가 아직 없으면 null → 화면 「—」)
         sb
           .from("ad_advertiser_restrictions")
@@ -80,8 +85,13 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const loaded = await loadAdsConsoleRows(sb, filter, { language });
-    const rows = sortAdsConsoleRows(filterAdsConsoleRows(loaded.rows, filter, now));
+    // 승인 대기 거름 = 승인 대기 화면과 같은 읽기(진행 중 행 + 검토 요청 표시) · 그 밖 = 거름 그대로 읽고 검토 요청만 표시
+    const [loaded, reviewIds] =
+      filter.status === "pending"
+        ? [await loadActiveAdsConsoleRows(sb, { sinceIso: new Date(now).toISOString(), language, domain: filter.domain }), null]
+        : await Promise.all([loadAdsConsoleRows(sb, filter, { language }), loadPopupReviewIds(sb)]);
+    const marked = reviewIds ? applyPopupReviewPending(loaded.rows, reviewIds) : loaded.rows;
+    const rows = sortAdsConsoleRows(filterAdsConsoleRows(marked, filter, now));
     const size = PAGE_SIZES.has(Number(sp.get("size"))) ? Number(sp.get("size")) : 20;
     const page = Math.max(1, Math.floor(Number(sp.get("page")) || 1));
     const start = (page - 1) * size;

@@ -167,8 +167,8 @@ export function adsConsoleCopyHref(kind: AdsConsoleKind, id: string, domain?: Ad
   return slug ? `/admin/advertising/new/${slug}?copyFrom=${enc(id)}` : "/admin/advertising/new";
 }
 
-/** 광고 상세 주소 */
-export function adsConsoleDetailHref(kind: AdsConsoleKind, id: string): string {
+/** 광고 상세 주소 — 하나뿐인 정의 (전체 광고 · 승인 대기 · 결제·환불 내역 · 제재 화면 공용) */
+export function adsConsoleDetailHref(kind: AdsConsoleKind | string, id: string): string {
   return `/admin/advertising/ads/${enc(kind)}/${enc(id)}`;
 }
 

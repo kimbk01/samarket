@@ -4,13 +4,10 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { approvalMoneyPreview, formatAdMoney } from "@/lib/admin/ads-console/c2/ad-money";
-import {
-  approvalActionBody,
-  approvalReasonRequired,
-  sourceIdFromItemId,
-  toApprovalRows,
-} from "@/lib/admin/ads-console/c2/approval-rows";
+import { approvalMoneyLine, approvalMoneyPreview, paidExtendPreviewMinor } from "@/lib/admin/ads-console/money-preview";
+import { formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
+import { approvalActionBody, approvalReasonRequired, toApprovalRows } from "@/lib/admin/ads-console/c2/approval-rows";
+import { applyPopupReviewPending, type AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
 import {
   AD_PAYMENT_TYPES,
   POINT_AD_BASE_OR,
@@ -37,91 +34,140 @@ import {
 import { ADS_NEW_KINDS, adsNewKindFromLegacyDomain, isAdsNewKind } from "@/lib/admin/ads-console/c2/new-kinds";
 import { loadAdPaymentsPage } from "@/lib/admin/ads-console/c2/payments-server";
 import { translate } from "@/lib/i18n/messages";
-import type { AdsActionItem, AdsLedgerFields } from "@/lib/admin/ads-control-plane/types";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(resolve(ROOT, p), "utf8");
 
-function ledger(over: Partial<AdsLedgerFields>): AdsLedgerFields {
+function row(over: Partial<AdsConsoleRowWithSource>): AdsConsoleRowWithSource {
   return {
     kind: "feed_member",
-    statusTab: "pending",
-    ledgerDomain: "community",
-    locationKey: "COMMUNITY_TOPIC",
-    locationTarget: "travel",
-    locationTargetName: "Travel",
-    advertiserType: "member",
-    advertiserId: "u1",
+    group: "feed_banner",
+    id: "r1",
+    family: "feed_request",
+    status: "pending",
+    advertiserClass: "member",
     advertiserName: "Kim",
-    payCurrency: "POINT",
+    advertiserId: "u1",
+    domain: "community",
+    currency: "point",
     payAmount: 1500,
     payStatus: "held",
     refundAmount: null,
-    impressions: null,
-    clicks: null,
+    title: "T",
+    imageUrl: null,
+    destination: null,
+    locationKey: "COMMUNITY_TOPIC",
+    locationTarget: "travel",
+    locationTargetName: "Travel",
     startAt: null,
     endAt: null,
+    impressions: null,
+    clicks: null,
     pausedBy: null,
-    endedReason: null,
-    deleteKind: null,
-    deleted: false,
+    deleteKind: "feed_member",
     linkedRequestId: null,
     linkedCampaignId: null,
     storeId: null,
     isSample: false,
+    expired: false,
+    ops: null,
+    at: "2026-12-01T02:00:00Z",
     ...over,
   };
 }
-const item = (id: string, at: string, l: AdsLedgerFields): AdsActionItem =>
-  ({ id, at, title: "T", ledger: l }) as unknown as AdsActionItem;
 
-describe("돈 표시 · 승인 돈 미리보기", () => {
-  it("포인트 = 1,500P · Cash = ₱1,500.00 Cash (통화 표시 계약)", () => {
-    expect(formatAdMoney("POINT", 1500)).toBe("1,500P");
-    expect(formatAdMoney("BUSINESS_CASH", 150000)).toBe("₱1,500.00 Cash");
-    expect(formatAdMoney("BUSINESS_CASH", -150000)).toBe("₱1,500.00 Cash");
-    expect(formatAdMoney("NONE", 10)).toBe("—");
-    expect(formatAdMoney("POINT", null)).toBe("—");
+describe("돈 표시 · 승인 돈 미리보기 (목록·상세 같은 함수)", () => {
+  it("포인트 = 1,500P · Cash = ₱1,500.00 Cash (통화 표시 계약 하나)", () => {
+    expect(formatAdsConsoleMoney("point", 1500, "ko")).toBe("1,500P");
+    expect(formatAdsConsoleMoney("cash", 150000, "ko")).toBe("₱1,500.00 Cash");
+    expect(formatAdsConsoleMoney("cash", 150000, "en")).toBe("₱1,500.00 Cash");
+    expect(formatAdsConsoleMoney("free", 10, "ko")).toBeNull();
+    expect(formatAdsConsoleMoney("point", null, "ko")).toBeNull();
   });
   it("포인트 보류 = 승인 차감 확정 / 반려 보류 해제", () => {
-    const m = approvalMoneyPreview({ payCurrency: "POINT", payAmount: 1500, payStatus: "held" });
+    const m = approvalMoneyPreview({ currency: "point", payAmount: 1500, payStatus: "held" });
     expect(m).toMatchObject({ approve: "point_capture", reject: "point_release", amount: 1500 });
+    const t = (k: string, v?: Record<string, string | number>) => translate("ko", k as never, v);
+    expect(approvalMoneyLine(m, "approve", t, "ko")).toBe("승인하면 보류 1,500P 차감");
+    expect(approvalMoneyLine(m, "reject", t, "ko")).toBe("반려하면 1,500P 보류 해제");
   });
   it("Cash 결제됨 = 승인 그대로 / 반려 전액 환불", () => {
-    const m = approvalMoneyPreview({ payCurrency: "BUSINESS_CASH", payAmount: 50000, payStatus: "paid" });
+    const m = approvalMoneyPreview({ currency: "cash", payAmount: 50000, payStatus: "paid" });
     expect(m).toMatchObject({ approve: "already_paid", reject: "cash_refund_full" });
   });
-  it("Cash 미결제 = 승인 때 차감 · 운영 광고 = 없음", () => {
-    expect(approvalMoneyPreview({ payCurrency: "BUSINESS_CASH", payAmount: 1, payStatus: "unpaid" }).approve).toBe("cash_capture");
-    expect(approvalMoneyPreview({ payCurrency: "NONE", payAmount: null, payStatus: "none" })).toMatchObject({
+  it("Cash 미결제 = 승인 때 차감 · 운영 광고 = 없음 · 금액 모르면 「확인 못 함」", () => {
+    expect(approvalMoneyPreview({ currency: "cash", payAmount: 1, payStatus: "unpaid" }).approve).toBe("cash_capture");
+    expect(approvalMoneyPreview({ currency: "free", payAmount: null, payStatus: "none" })).toMatchObject({
       approve: "none",
       reject: "none",
     });
+    const t = (k: string) => k;
+    expect(approvalMoneyLine(approvalMoneyPreview({ currency: "point", payAmount: null, payStatus: "held" }), "approve", t, "ko")).toBe(
+      "ads_console_c2_money_unknown"
+    );
+  });
+  it("유료 연장 미리보기 = 하루 금액 × 일수 (정책 값 없으면 null)", () => {
+    expect(paidExtendPreviewMinor(5000, 3)).toBe(15000);
+    expect(paidExtendPreviewMinor(null, 3)).toBeNull();
+    expect(paidExtendPreviewMinor(5000, 0)).toBeNull();
   });
 });
 
-describe("승인 대기 행", () => {
-  it("원장 item_id → source_id", () => {
-    expect(sourceIdFromItemId("feed:aaaa-bbbb")).toBe("aaaa-bbbb");
-    expect(sourceIdFromItemId("popup_campaign:x")).toBe("x");
-    expect(sourceIdFromItemId("plain")).toBe("plain");
-  });
-  it("승인 필요 종류 · pending 만 · 오래된 순 · 상세 주소", () => {
-    const rows = toApprovalRows([
-      item("feed:r2", "2026-12-01T02:00:00Z", ledger({})),
-      item("delivery:d1", "2026-12-01T01:00:00Z", ledger({ kind: "delivery_banner", advertiserType: "store", payCurrency: "BUSINESS_CASH", payStatus: "paid", ledgerDomain: "delivery" })),
-      item("feed:live", "2026-12-01T00:00:00Z", ledger({ statusTab: "live" })),
-      item("promo:p", "2026-12-01T00:00:00Z", ledger({ kind: "trade_promotion" })),
-      item("feed:del", "2026-12-01T00:00:00Z", ledger({ deleted: true })),
-      { id: "x:noledger", at: "2026-12-01T00:00:00Z" } as unknown as AdsActionItem,
-    ]);
-    expect(rows.map((r) => `${r.kind}:${r.id}`)).toEqual(["delivery_banner:d1", "feed_member:r2"]);
+describe("승인 대기 행 — 판정 표 버튼 · 같은 판정", () => {
+  it("승인 받는 종류 × 승인 대기만 · 오래된 순 · 상세 주소 · 판정 표 버튼만(항상 켜진 버튼 없음)", () => {
+    const rows = toApprovalRows(
+      [
+        row({ id: "r2" }),
+        row({
+          kind: "delivery_banner",
+          group: "dipick_banner",
+          id: "d1",
+          advertiserClass: "store",
+          currency: "cash",
+          payStatus: "paid",
+          domain: "delivery",
+          at: "2026-12-01T01:00:00Z",
+        }),
+        row({ id: "live", status: "live" }),
+        row({ kind: "trade_promotion", group: "promotion", id: "p" }),
+        row({ kind: "popup_owner", group: "popup", id: "po", advertiserClass: "store", currency: "cash", at: "2026-12-01T03:00:00Z" }),
+      ],
+      new Map([["delivery_banner:d1", { lifecycle: "SUBMITTED", updatedAt: "2026-12-01T00:00:00Z" }]])
+    );
+    expect(rows.map((r) => `${r.kind}:${r.id}`)).toEqual(["delivery_banner:d1", "feed_member:r2", "popup_owner:po"]);
     expect(rows[0]!.detailHref).toBe("/admin/advertising/ads/delivery_banner/d1");
-    expect(rows[0]!.advertiserClass).toBe("store");
+    expect(rows[0]!.version).toEqual({ lifecycle: "SUBMITTED", updatedAt: "2026-12-01T00:00:00Z" });
     expect(rows[0]!.money.reject).toBe("cash_refund_full");
     expect(rows[1]!.money.approve).toBe("point_capture");
+    expect(rows[0]!.buttons.map((b) => [b.action, b.enabled])).toEqual([
+      ["approve", true],
+      ["reject", true],
+      ["request_changes", true],
+    ]);
+    // 피드 배너 회원 신청·매장 팝업 = 수정 요청 처리 함수 없음 → 흐림 + 이유 (숨기지 않음)
+    for (const r of rows.slice(1)) {
+      expect(r.buttons.find((b) => b.action === "request_changes")).toMatchObject({
+        enabled: false,
+        reasonKey: "ads_console_reason_request_changes_unsupported",
+      });
+    }
   });
-  it("조치 몸통 = {kind,id,action,payload} · 반려·수정 요청 사유 필수", () => {
+  it("검토 요청된 운영 팝업·당겨서 새로고침 = 승인 대기 (원장 초안 → 검토 id 로만)", () => {
+    const rows = applyPopupReviewPending(
+      [
+        row({ kind: "popup_admin", group: "popup", id: "pa", status: "draft", advertiserClass: "operator", currency: "free" }),
+        row({ kind: "ptr", group: "ptr", id: "pt", status: "draft", advertiserClass: "operator", currency: "free" }),
+        row({ kind: "popup_admin", group: "popup", id: "other", status: "draft", advertiserClass: "operator", currency: "free" }),
+        row({ kind: "feed_admin", group: "feed_banner", id: "pa", status: "draft" }),
+      ],
+      new Set(["pa", "pt"])
+    );
+    expect(rows.map((r) => r.status)).toEqual(["pending", "pending", "draft", "draft"]);
+    const q = toApprovalRows(rows);
+    expect(q.map((r) => r.id)).toEqual(["pa", "pt"]);
+    expect(q[0]!.buttons.filter((b) => b.enabled).map((b) => b.action)).toEqual(["approve", "reject"]);
+  });
+  it("조치 몸통 = {kind,id,action,payload} · 배달 광고 판 포함 · 반려·수정 요청 사유 필수", () => {
     expect(approvalActionBody({ kind: "feed_member", id: "r" }, "reject", " 이미지 불량 ")).toEqual({
       kind: "feed_member",
       id: "r",
@@ -129,6 +175,14 @@ describe("승인 대기 행", () => {
       payload: { reason: "이미지 불량", message: "이미지 불량" },
     });
     expect(approvalActionBody({ kind: "feed_member", id: "r" }, "approve", "")).toMatchObject({ payload: {} });
+    expect(
+      approvalActionBody({ kind: "delivery_banner", id: "d", version: { lifecycle: "SUBMITTED", updatedAt: "u" } }, "approve", "")
+        .payload
+    ).toEqual({ expectedLifecycle: "SUBMITTED", expectedUpdatedAt: "u" });
+    expect(
+      approvalActionBody({ kind: "delivery_banner", id: "d", version: { lifecycle: "SUBMITTED", updatedAt: "u" } }, "reject", "x")
+        .payload
+    ).toEqual({ reason: "x", message: "x", expectedLifecycle: "SUBMITTED", expectedUpdatedAt: "u" });
     expect(approvalReasonRequired("approve")).toBe(false);
     expect(approvalReasonRequired("reject")).toBe(true);
     expect(approvalReasonRequired("request_changes")).toBe(true);
@@ -389,10 +443,21 @@ describe("화면 · 라우트 구조", () => {
     expect(code).not.toMatch(/["'`][^"'`\n]*[가-힣][^"'`\n]*["'`]/);
     expect(code).not.toMatch(/>[^<{]*[가-힣][^<]*</);
   });
-  it("승인 대기 조치는 통합 조치 API 하나만 부른다", () => {
+  it("승인 대기 조치는 통합 조치 API 하나 · 읽기는 승인 대기 API(광고 현황과 같은 판정) · 버튼은 판정 표에서만", () => {
     const src = read("components/admin/ads-console/approvals/AdsConsoleApprovalsView.tsx");
     expect(src).toContain('"/api/admin/ads-console/action"');
-    expect(src).toContain("/api/admin/ads-control-plane?mode=all&status=pending");
+    expect(src).toContain("/api/admin/ads-console/approvals");
+    expect(src).toContain("row.buttons.map");
+    expect(src).not.toMatch(/\(\["approve", "reject", "request_changes"\] as const\)\.map/);
+    const list = read("app/api/admin/ads-console/list/route.ts");
+    expect(list).toContain("loadActiveAdsConsoleRows");
+    expect(read("lib/admin/ads-console/list-model.ts")).toContain("isAdsConsoleAwaitingApproval(r)");
+  });
+  it("광고 상세 주소 함수 하나 (kinds.ts) · 돈 표시 함수 하나 (display.ts) · 광고주 구분 함수 하나 (kinds.ts)", () => {
+    expect(existsSync(resolve(ROOT, "lib/admin/ads-console/c2/ad-money.ts"))).toBe(false);
+    expect(read("lib/admin/ads-console/c2/approval-rows.ts")).not.toMatch(/function adsConsoleDetailHref|function advertiserClassOf/);
+    expect(read("lib/ads/sanctions/sanction-contract.ts")).not.toContain("adsConsoleItemHref");
+    for (const f of clientFiles) expect(read(f)).not.toMatch(/formatAdMoney|c2\/ad-money/);
   });
   it("결제·환불 API 는 읽기 전용 (insert·update·delete·rpc 없음) · 권한 ads", () => {
     const src = read("app/api/admin/ads-console/payments/route.ts") + read("lib/admin/ads-console/c2/payments-server.ts");

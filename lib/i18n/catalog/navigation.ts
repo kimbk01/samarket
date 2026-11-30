@@ -706,7 +706,7 @@ export const navigationMessages = {
     tier1_store_order_subtitle: "Delivery and pickup orders",
     tier1_review_write: "Write a review",
     tier1_review_write_subtitle: "Delivery order review",
-    tier1_point_promotion: "Top exposure",
+    tier1_point_promotion: "Top listing",
     tier1_point_promotion_subtitle: "Promotion",
     tier1_points_expiring: "Expiring Point",
     tier1_points_expiring_subtitle: "Check before expiry",

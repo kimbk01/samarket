@@ -119,9 +119,9 @@ export const ADS_CONSOLE_KIND_CAPS: Readonly<Record<AdsConsoleKind, AdsConsoleKi
     extendPaid: "api",
     copy: "none",
   },
-  // 팝업 운영: 검토 → 노출 시작 · 복사 ○
+  // 팝업 운영: 승인 ○ (검토 요청된 운영 팝업 = 승인 대기 · 설계 5-2) · 초안 → 노출 시작 · 복사 ○
   popup_admin: {
-    approval: false,
+    approval: true,
     requestChanges: false,
     start: "api",
     control: "api",
@@ -143,9 +143,9 @@ export const ADS_CONSOLE_KIND_CAPS: Readonly<Record<AdsConsoleKind, AdsConsoleKi
     extendPaid: "none",
     copy: "none",
   },
-  // 당겨서 새로고침 광고: 검토 → 노출 시작 · 복사 ○
+  // 당겨서 새로고침 광고: 승인 ○ 검토 (설계 5-2) · 초안 → 노출 시작 · 복사 ○
   ptr: {
-    approval: false,
+    approval: true,
     requestChanges: false,
     start: "api",
     control: "api",
@@ -296,7 +296,7 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
       return btn(action, true, null);
     case "request_changes":
       if (!caps.approval) return null;
-      if (input.kind === "popup_owner") return null;
+      // 처리 함수가 없는 종류(팝업·당겨서 새로고침)는 숨기지 않고 흐림 + 이유
       return caps.requestChanges ? btn(action, true, null) : btn(action, false, "ads_console_reason_request_changes_unsupported");
     case "end":
       if (input.status === "pending") {
@@ -313,6 +313,9 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
       if (caps.control === "none") return null;
       if (caps.control === "editor")
         return btn(action, false, editorHref ? "ads_console_reason_use_editor" : "ads_console_reason_no_editor", "link", editorHref);
+      // 인트로 게시본 행(옛 게시 묶음 · 삭제 종류 intro) — 조치 API 는 소재만 바꾼다 → 인트로 화면에서
+      if (input.kind === "intro" && input.deleteKind === "intro")
+        return btn(action, false, "ads_console_reason_use_editor", "link", editorHref);
       if (action === "resume" && String(input.pausedBy ?? "").startsWith("listing_"))
         return btn("resume", false, "ads_console_reason_paused_by_listing");
       return btn(action, true, null);
@@ -335,7 +338,8 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
       if (caps.copy === "none") return null;
       if (input.kind === "delivery_banner" && input.advertiserClass !== "operator") return null;
       if (caps.copy === "api") return btn("copy", true, null);
-      return btn("copy", true, null, "link", input.copyHref ?? null);
+      // 광고 등록 화면이 원본 값(`copyFrom`)을 아직 채우지 못한다 — 켜 두면 빈 등록 화면이 열린다(가짜 복사). 흐림 + 이유.
+      return btn("copy", false, "ads_console_reason_copy_unsupported", "link", input.copyHref ?? null);
     case "delete":
       if (input.status === "pending") {
         if (!caps.approval) return null;
@@ -384,4 +388,12 @@ export function adsConsoleActionAllowed(
 /** 종료 사유를 고르는 종류 (운영 사유 → 환급 · 광고주 사유 → 0) */
 export function adsConsoleEndHasRefundChoice(kind: AdsConsoleKind): boolean {
   return ADS_CONSOLE_KIND_CAPS[kind].endRefund;
+}
+
+/**
+ * 승인 대기 판정 — 하나뿐인 정의 (광고 현황 「승인 대기」 숫자 · 승인 대기 화면 목록이 같은 함수를 쓴다).
+ * 상태 = 승인 대기 ∧ 이 종류가 승인을 받는 종류(5-2 「승인」 칸).
+ */
+export function isAdsConsoleAwaitingApproval(row: { kind: AdsConsoleKind; status: AdsConsoleStatus }): boolean {
+  return row.status === "pending" && ADS_CONSOLE_KIND_CAPS[row.kind].approval;
 }

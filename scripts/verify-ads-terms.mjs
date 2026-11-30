@@ -10,7 +10,15 @@
  * - 광고 상태·버튼·광고주(광고 키만): 일시정지·일시 중지·노출 중지·정지·중지·강제 종료·노출 종료·거절·검토 대기·심사중·
  *   히어로·배달 배너·오너·신청자 금지 → 일시중지·종료·반려·승인 대기·DIPICK 배너·이벤트 배너·회원/매장/운영자.
  *
+ * - (2026-12-01 감사 보완) 영어 값: Business/Store/Owner/Biz Cash 금지(모든 키) · 광고 키의 단독 「PTR」 금지.
+ * - 어드민 광고 키(`ads_console_*`·`ads_sanction_*`·`ads_ledger_*`·`admin_ads_*`): 도메인 이름 거래·커뮤니티·배달(ko) /
+ *   Trade·Community·Delivery(en) 금지 → 정보공유·마켓·DIPICK·앱 공통 / Info sharing·Market·DIPICK·App-wide.
+ *   어드민 광고 키의 「사장님」 금지 → 「매장」(사장님 화면 문구는 고객 앱 관례라 범위 밖 · 설계 3절).
+ *   고객·사장님 화면 키(points-ui·mypage 등)의 도메인 이름은 그 화면 용어(Owner 별도 결정)라 이 검사 범위 밖.
+ * - 광고 키(ko): 보관·숨김·반환·HOLD 금지 (상태 사전: 삭제됨·일시중지 · 돈 사전: 보류·보류 해제·환불·환급).
+ *
  * 의도한 예외는 ALLOW 에 키 단위로 이유와 함께 적는다. 키를 지우거나 이름을 바꾸지 않는다(값만 바꾼다).
+ * ALLOW 에 있는데 더 이상 걸리지 않는 키는 실패한다(예외 목록은 줄기만 한다).
  * 실행: npm run verify:ads-terms
  */
 import { readFileSync, readdirSync } from "node:fs";
@@ -21,7 +29,6 @@ const catalogDir = resolve(root, "lib/i18n/catalog");
 
 /** 의도한 예외 — key: 이유 */
 const ALLOW = {
-  community_top_fix_badge: "고객 배지 「포인트 노출」(D-30 확정) — 정보공유 상위노출 고객 표시",
   admin_cm_slo_unread_home_bootstrap: "메신저 지표 — 「세션 캐시」는 기기 임시 데이터 뜻(돈 아님), 메신저 문구는 범위 밖",
   admin_launch_intro_preview_stop: "인트로 미리보기 재생 멈춤 버튼(■ 정지) — 광고 일시중지가 아님",
   admin_access_need_community_promotion: "운영자 계정 정지 — 광고 상태가 아님",
@@ -32,14 +39,34 @@ const ALLOW = {
   admin_ads_none_no_refund: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
   stores_ad_end_fault_none: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
   admin_trade_promo_fault_none: "종료 귀책 none — 대응 사전 값 없음(새 화면에서 선택지 제거 대상)",
-  // 포인트 원장 설명 = DB 에 저장되는 글자. 옛 행 번역·관리자 화면 호환 계약(lib/points/point-ledger-description.ts,
-  // lib/points/__tests__/reaudit-1127-point-ledger-description.test.ts 「저장 글자 = 예전 코드」) — 값을 바꾸면 옛 행이 번역되지 않는다.
-  point_desc_feed_ad_hold: "포인트 원장 저장 문구(옛 행 호환 계약)",
-  point_desc_feed_ad_hold_rollback: "포인트 원장 저장 문구(옛 행 호환 계약)",
-  point_desc_feed_ad_release: "포인트 원장 저장 문구(옛 행 호환 계약)",
-  point_desc_feed_ad_capture: "포인트 원장 저장 문구(옛 행 호환 계약)",
-  point_desc_feed_ad_comp_refund: "포인트 원장 저장 문구(옛 행 호환 계약)",
-  point_desc_feed_ad_comp_release: "포인트 원장 저장 문구(옛 행 호환 계약)",
+  // 포인트 원장 저장 글자 = DB 에 저장되는 글자(옛 행과 같은 글자 · 되돌리기 짝). 화면 글자는 `point_desc_feed_ad_*`(사전 용어)로
+  // 나눴다 (lib/points/point-ledger-description.ts storedKeyOf/displayKeyOf) — 저장 글자를 바꾸면 옛 행이 되돌려지지 않는다.
+  point_stored_feed_ad_hold: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_hold)",
+  point_stored_feed_ad_hold_rollback: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_hold_rollback)",
+  point_stored_feed_ad_release: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_release)",
+  point_stored_feed_ad_capture: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_capture)",
+  point_stored_feed_ad_comp_refund: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_comp_refund)",
+  point_stored_feed_ad_comp_release: "포인트 원장 저장 글자(옛 행 호환 · 화면은 point_desc_feed_ad_comp_release)",
+  // 보관·숨김 — 광고 상태 이름이 아닌 뜻(글 숨김·회원이 팝업 숨김·DB 보관 상태 값을 그대로 보이는 옛 화면)
+  admin_delivery_ads_action_archive: "DIPICK 광고 옛 운영 화면의 보관(ARCHIVED 전환) 버튼 — 삭제와 다른 DB 동작, 새 콘솔은 삭제·되살리기",
+  admin_delivery_ads_lifecycle_archived: "DIPICK 광고 DB 상태 값 ARCHIVED 표시(옛 운영 화면) — 상태 이름 바꾸면 DB 값과 어긋남",
+  owner_ads_status_archived: "사장님 화면 DB 상태 ARCHIVED 표시(고객 앱 관례·사장님 화면 범위 밖)",
+  delivery_ad_ops_archived: "사장님 알림 — DB 상태 ARCHIVED 안내(사장님 화면 범위 밖)",
+  admin_banners_overview_col_policy: "옛 배너 현황 정책 설명 칸 — 종류별 옛 처리(보관) 설명",
+  admin_banners_overview_policy_mypage: "내정보 배너 옛 정책 설명 — DB 상태 hidden·archived 설명",
+  admin_banners_overview_policy_promotion: "이벤트 보관(이벤트 상태) 설명 — 광고 상태 아님",
+  admin_banners_status_hidden: "내정보 배너 옛 편집 화면의 DB 상태 hidden 표시",
+  admin_banners_changelog_hide: "내정보 배너 옛 변경 기록 — DB 동작 hide",
+  admin_ads_err_dest_unavailable: "연결한 글이 숨김(글 상태) — 광고 상태 아님",
+  admin_trade_promo_review_snapshot: "글 숨김(글 상태) — 광고 상태 아님",
+  admin_trade_promotion_pause_admin_hidden: "관리자가 글을 숨겨(글 상태) 상위노출이 멈춘 이유 — 광고 상태 아님",
+  admin_popup_v3_applied_note: "회원이 팝업을 숨김(오늘 하루 보지 않기) — 광고 상태 아님",
+  admin_popup_applied_reason_suppressed: "회원이 팝업을 숨김 — 광고 상태 아님",
+  admin_platform_popup_suppression_help: "회원 팝업 숨김(닫기) 설명 — 광고 상태 아님",
+  admin_delivery_ads_schedule_no_silent_extend: "「숨김 연장 버튼 없음」 안내 — 광고 상태 아님",
+  promo_err_target_unavailable: "글 숨김(글 상태) — 고객 문구",
+  feed_ad_dest_paused_note: "연결한 글 숨김(글 상태) — 고객 문구",
+  feed_ad_req_dest_unavailable: "글 숨김(글 상태) — 고객 문구",
 };
 
 const MONEY = [
@@ -91,10 +118,24 @@ const AD_SCOPED = [
   /(?:사장님|회원) 사유|해당 없음/,
 ];
 
+/** 영어 돈 표기 (모든 키) — Cash 만 */
+const EN_MONEY = [/(?:Business|Biz|Store|Owner) Cash/];
+
+/** 광고 키 영어: 단독 PTR 금지 → Pull-to-refresh ad */
+const EN_AD_SCOPED = [/(?<![A-Za-z-])PTR(?![A-Za-z-])/];
+
+/** 어드민 광고 키 */
+const ADMIN_AD_KEY = /^(ads_console_|ads_sanction_|ads_ledger_|admin_ads_)/;
+const ADMIN_AD_KO = [/거래|커뮤니티|배달/, /사장님/];
+const ADMIN_AD_EN = [/\b(?:Trade|Community|Delivery)\b/];
+
+/** 광고 키 한국어: 상태·돈 사전 밖 */
+const AD_KO_STATE_MONEY = [/보관|숨김|반환|HOLD/];
+
 const STR = /"((?:[^"\\\n]|\\.)*)"|'((?:[^'\\\n]|\\.)*)'|`((?:[^`\\]|\\.)*)`/y;
 const KEY = /(?:^|[\s{,])["']?([a-z0-9_]+)["']?\s*:\s*/gm;
 
-function koEntries(source) {
+function langEntries(source, want) {
   const blocks = [...source.matchAll(/\b(ko|en)\s*:\s*\{/g)].map((m) => [m.index, m[1]]);
   const out = [];
   for (const m of source.matchAll(KEY)) {
@@ -107,7 +148,7 @@ function koEntries(source) {
       if (pos < m.index) lang = l;
       else break;
     }
-    if (lang !== "ko") continue;
+    if (lang !== want) continue;
     const value = lit[1] ?? lit[2] ?? lit[3] ?? "";
     out.push({ key: m[1], value: value.replace(/\$\{[^}]*\}/g, " ") });
   }
@@ -116,20 +157,37 @@ function koEntries(source) {
 
 const failures = [];
 const usedAllow = new Set();
+function judge(name, lang, key, value, hits) {
+  if (!hits.length) return;
+  if (ALLOW[key]) {
+    usedAllow.add(key);
+    return;
+  }
+  failures.push(`${name} ${lang}.${key} = ${JSON.stringify(value)}  [${hits.join(" | ")}]`);
+}
+
 for (const name of readdirSync(catalogDir).sort()) {
   if (!name.endsWith(".ts")) continue;
   const source = readFileSync(join(catalogDir, name), "utf8");
-  for (const { key, value } of koEntries(source)) {
+  for (const { key, value } of langEntries(source, "ko")) {
     const hits = [];
     for (const re of [...MONEY, ...AD_NAMES]) if (re.test(value)) hits.push(re.source);
-    if (AD_KEY.test(key)) for (const re of AD_SCOPED) if (re.test(value)) hits.push(re.source);
-    if (!hits.length) continue;
-    if (ALLOW[key]) {
-      usedAllow.add(key);
-      continue;
-    }
-    failures.push(`${name} ${key} = ${JSON.stringify(value)}  [${hits.join(" | ")}]`);
+    if (AD_KEY.test(key)) for (const re of [...AD_SCOPED, ...AD_KO_STATE_MONEY]) if (re.test(value)) hits.push(re.source);
+    if (ADMIN_AD_KEY.test(key)) for (const re of ADMIN_AD_KO) if (re.test(value)) hits.push(re.source);
+    judge(name, "ko", key, value, hits);
   }
+  for (const { key, value } of langEntries(source, "en")) {
+    const hits = [];
+    for (const re of EN_MONEY) if (re.test(value)) hits.push(re.source);
+    if (AD_KEY.test(key)) for (const re of EN_AD_SCOPED) if (re.test(value)) hits.push(re.source);
+    if (ADMIN_AD_KEY.test(key)) for (const re of ADMIN_AD_EN) if (re.test(value)) hits.push(re.source);
+    judge(name, "en", key, value, hits);
+  }
+}
+
+// 예외 목록은 줄기만 한다 — 더 이상 걸리지 않는 예외 키는 지운다
+for (const key of Object.keys(ALLOW)) {
+  if (!usedAllow.has(key)) failures.push(`ALLOW ${key} — 더 이상 금지 표기가 없음: 예외 목록에서 지우세요`);
 }
 
 if (failures.length) {

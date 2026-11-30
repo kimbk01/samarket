@@ -275,8 +275,13 @@ export async function handleAdminMemberModerationPost(
     });
     // 고객센터 S-7: 차단(로그인 불가)도 정지와 같은 규칙 — 진행 중 담당 해제 + 답 못 받은 고객 글 전원 다시 알림
     await releaseSupportAssignmentsIfNoSupportPermission(sb, { userId, changedBy: actor.userId });
-    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) 노출 중 → 일시중지
-    const adsPaused = await safePauseAdvertiserRunningAds(sb, { memberId: userId, actorId: actor.userId, reason });
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) + 그 회원 소유 매장 광고(DIPICK 배너·매장 홍보·사장님 팝업) 노출 중 → 일시중지
+    const adsPaused = await safePauseAdvertiserRunningAds(sb, {
+      memberId: userId,
+      includeMemberOwnedStores: true,
+      actorId: actor.userId,
+      reason,
+    });
     return NextResponse.json({
       ok: true,
       result: "SUCCESS",
@@ -439,8 +444,13 @@ export async function handleAdminMemberModerationPost(
       reason,
     });
     ownerStoreSales = { suspended: res.filter((r) => r.changed) };
-    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) 노출 중 → 일시중지
-    adsPaused = await safePauseAdvertiserRunningAds(sb, { memberId: userId, actorId: actor.userId, reason });
+    // 광고 제재 (설계 plan.html v3 §7 「계정 정지와 연동」 2026-12-01): 회원 광고(상위노출·피드 배너) + 그 회원 소유 매장 광고(DIPICK 배너·매장 홍보·사장님 팝업) 노출 중 → 일시중지
+    adsPaused = await safePauseAdvertiserRunningAds(sb, {
+      memberId: userId,
+      includeMemberOwnedStores: true,
+      actorId: actor.userId,
+      reason,
+    });
   } else if (action === "restore") {
     ownerStoreSales = { still_suspended: await listOwnerStoresSalesSuspendedBySanction(sb, userId) };
   }

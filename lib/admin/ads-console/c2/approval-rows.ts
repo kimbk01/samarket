@@ -1,94 +1,89 @@
 /**
- * 광고 어드민 C2 — 승인 대기 목록 행 (설계 plan.html v3 §4 「승인 대기」 · impl-spec §2·§3).
- * 원천 = 기존 원장 읽기(`/api/admin/ads-control-plane?status=pending`) 의 행. 새 조회·새 판정 없음.
- * 승인이 필요한 종류만 남긴다: 피드 배너 회원 신청 · DIPICK 배너·매장 홍보 · 매장 팝업 · 검토 요청된 팝업/당겨서 새로고침.
+ * 광고 어드민 C2 — 승인 대기 목록 행 (설계 plan.html v3 §4 「승인 대기」 · §5-1 「승인 대기」 줄 · impl-spec §2·§3).
+ * 원천 = 광고 상세·전체 광고와 같은 목록 행(`AdsConsoleRow` — 원장 함수 값 + 검토 요청된 운영 팝업/당겨서 새로고침 표시).
+ * 무엇이 승인 대기인지 = `isAdsConsoleAwaitingApproval` 하나 (광고 현황 숫자와 같은 판정).
+ * 버튼·흐린 이유 = 판정 표(`action-matrix.ts`) 그대로 · 돈 = `money-preview.ts` 그대로 (상세와 같은 함수).
  */
-import type { AdsActionItem, AdsLedgerKind } from "@/lib/admin/ads-control-plane/types";
-import { approvalMoneyPreview, type ApprovalMoneyPreview } from "@/lib/admin/ads-console/c2/ad-money";
+import type { AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
+import type { AdsConsoleButton, AdsConsoleKind } from "@/lib/admin/ads-console/types";
+import { isAdsConsoleAwaitingApproval, resolveAdsConsoleButtons } from "@/lib/admin/ads-console/action-matrix";
+import { adsConsoleCopyHref, adsConsoleDetailHref, adsConsoleEditHref } from "@/lib/admin/ads-console/kinds";
+import { approvalMoneyPreview, type ApprovalMoneyPreview } from "@/lib/admin/ads-console/money-preview";
 
-export const APPROVAL_KINDS: readonly AdsLedgerKind[] = [
-  "feed_member",
-  "delivery_banner",
-  "delivery_sponsored",
-  "popup_owner",
-  "popup_admin",
-  "ptr",
-] as const;
+/** 동시 처리 보호 판 — 배달 광고(DIPICK 배너·매장 홍보)는 공통 조치 API 가 필수로 요구한다 */
+export type ApprovalVersion = { lifecycle: string; updatedAt: string };
 
-export type ApprovalAdvertiserClass = "member" | "store" | "operator";
+export type ApprovalAction = "approve" | "reject" | "request_changes";
+const APPROVAL_ACTIONS: readonly ApprovalAction[] = ["approve", "reject", "request_changes"];
 
-export type ApprovalRow = {
-  kind: AdsLedgerKind;
-  /** 원장 source_id (광고 상세 주소 id) */
-  id: string;
-  title: string | null;
-  advertiserClass: ApprovalAdvertiserClass;
-  advertiserName: string | null;
-  ledgerDomain: string;
-  locationKey: string | null;
-  locationTargetName: string | null;
-  startAt: string | null;
-  endAt: string | null;
-  requestedAt: string | null;
+export type ApprovalRow = AdsConsoleRowWithSource & {
+  version: ApprovalVersion | null;
   money: ApprovalMoneyPreview;
+  /** 판정 표의 승인·반려·수정 요청 버튼 (켜짐/흐림 + 이유) */
+  buttons: AdsConsoleButton[];
   detailHref: string;
 };
 
-/** 원장 item_id (`feed:<uuid>`·`delivery:<uuid>` …) → source_id */
-export function sourceIdFromItemId(itemId: string): string {
-  const s = String(itemId ?? "").trim();
-  const i = s.lastIndexOf(":");
-  return i >= 0 ? s.slice(i + 1) : s;
+/** 승인 대기 행의 판정 표 버튼 (상세 화면과 같은 입력) */
+export function approvalButtonsOf(row: AdsConsoleRowWithSource): AdsConsoleButton[] {
+  const editHref = adsConsoleEditHref({
+    kind: row.kind,
+    id: row.id,
+    family: row.family,
+    linkedRequestId: row.linkedRequestId,
+    linkedCampaignId: row.linkedCampaignId,
+    advertiserId: row.advertiserId,
+  });
+  return resolveAdsConsoleButtons({
+    kind: row.kind,
+    status: row.status,
+    advertiserClass: row.advertiserClass,
+    payStatus: row.payStatus,
+    deleteKind: row.deleteKind,
+    pausedBy: row.pausedBy,
+    editHref,
+    copyHref: adsConsoleCopyHref(row.kind, row.id, row.domain),
+    family: row.family,
+  }).filter((b) => (APPROVAL_ACTIONS as readonly string[]).includes(b.action));
 }
 
-export function adsConsoleDetailHref(kind: string, id: string): string {
-  return `/admin/advertising/ads/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
-}
+/** 배달 광고 판 열쇠 (`kind:id`) */
+export const approvalVersionKey = (kind: AdsConsoleKind, id: string) => `${kind}:${id}`;
 
-function advertiserClassOf(t: string): ApprovalAdvertiserClass {
-  if (t === "member") return "member";
-  if (t === "store") return "store";
-  return "operator";
-}
-
-export function toApprovalRows(items: readonly AdsActionItem[]): ApprovalRow[] {
+export function toApprovalRows(
+  rows: readonly AdsConsoleRowWithSource[],
+  versions: ReadonlyMap<string, ApprovalVersion> = new Map()
+): ApprovalRow[] {
   const out: ApprovalRow[] = [];
-  for (const it of items) {
-    const l = it.ledger;
-    if (!l || l.deleted || l.statusTab !== "pending") continue;
-    if (!(APPROVAL_KINDS as readonly string[]).includes(l.kind)) continue;
-    const id = sourceIdFromItemId(it.id);
-    if (!id) continue;
+  for (const r of rows) {
+    if (!isAdsConsoleAwaitingApproval(r)) continue;
     out.push({
-      kind: l.kind,
-      id,
-      title: String(it.title ?? "").trim() || null,
-      advertiserClass: advertiserClassOf(l.advertiserType),
-      advertiserName: l.advertiserName,
-      ledgerDomain: l.ledgerDomain,
-      locationKey: l.locationKey,
-      locationTargetName: l.locationTargetName ?? l.locationTarget,
-      startAt: l.startAt,
-      endAt: l.endAt,
-      requestedAt: it.at || null,
-      money: approvalMoneyPreview({ payCurrency: l.payCurrency, payAmount: l.payAmount, payStatus: l.payStatus }),
-      detailHref: adsConsoleDetailHref(l.kind, id),
+      ...r,
+      version: versions.get(approvalVersionKey(r.kind, r.id)) ?? null,
+      money: approvalMoneyPreview({ currency: r.currency, payAmount: r.payAmount, payStatus: r.payStatus }),
+      buttons: approvalButtonsOf(r),
+      detailHref: adsConsoleDetailHref(r.kind, r.id),
     });
   }
   // 오래 기다린 것부터 (신청 시각 오름차순)
-  return out.sort((a, b) => String(a.requestedAt ?? "").localeCompare(String(b.requestedAt ?? "")));
+  return out.sort((a, b) => String(a.at ?? "").localeCompare(String(b.at ?? "")));
 }
 
-/** 조치 API 몸통 (impl-spec §3 `POST /api/admin/ads-console/action` {kind,id,action,payload}) */
-export type ApprovalAction = "approve" | "reject" | "request_changes";
-
-export function approvalActionBody(row: Pick<ApprovalRow, "kind" | "id">, action: ApprovalAction, reason: string) {
+/** 조치 API 몸통 (impl-spec §3 `POST /api/admin/ads-console/action` {kind,id,action,payload}) — 판이 있으면 함께 보낸다 */
+export function approvalActionBody(
+  row: Pick<ApprovalRow, "kind" | "id"> & { version?: ApprovalVersion | null },
+  action: ApprovalAction,
+  reason: string
+) {
   const r = reason.trim();
+  const version = row.version
+    ? { expectedLifecycle: row.version.lifecycle, expectedUpdatedAt: row.version.updatedAt }
+    : {};
   return {
     kind: row.kind,
     id: row.id,
     action,
-    payload: action === "approve" ? (r ? { reason: r } : {}) : { reason: r, message: r },
+    payload: action === "approve" ? { ...(r ? { reason: r } : {}), ...version } : { reason: r, message: r, ...version },
   };
 }
 

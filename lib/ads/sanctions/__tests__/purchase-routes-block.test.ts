@@ -15,6 +15,7 @@ const CAMPAIGN = "33333333-3333-4333-8333-333333333333";
 const state = vi.hoisted(() => ({
   restricted: new Set<string>(),
   queries: [] as string[],
+  renewReplay: false,
 }));
 
 function fakeSb() {
@@ -23,7 +24,12 @@ function fakeSb() {
       fn === "ad_advertiser_is_restricted"
         ? { data: state.restricted.has(`${args.p_subject_type}:${args.p_subject_id}`), error: null }
         : { data: null, error: { message: "unexpected rpc " + fn } },
-    tables: {},
+    tables: {
+      point_ledger: (q) => ({
+        data: state.renewReplay && q.filters.some(([op, col]) => op === "eq" && col === "related_id") ? { id: "l1" } : null,
+        error: null,
+      }),
+    },
   });
   const origFrom = (f.sb as unknown as { from: (t: string) => unknown }).from;
   (f.sb as unknown as { from: (t: string) => unknown }).from = (t: string) => {
@@ -47,6 +53,15 @@ vi.mock("@/lib/stores/owner-product-gate", () => ({
   getStoreIfOwner: vi.fn(async () => ({ ok: true })),
   getStoreIfOwnerForOperationalWrite: vi.fn(async () => ({ ok: true })),
 }));
+vi.mock("@/lib/ads/renew-feed-ad-campaign", () => ({
+  renewFeedAdCampaign: vi.fn(async () => ({
+    ok: true,
+    campaignId: "33333333-3333-4333-8333-333333333333",
+    endAt: "2099-01-01T00:00:00Z",
+    pointCost: 100,
+    idempotentReplay: true,
+  })),
+}));
 vi.mock("@/lib/apple-iap/ios-digital-purchase-gate.server", () => ({ blockIosAppDigitalPurchase: vi.fn(() => null) }));
 
 function post(url: string, body: unknown) {
@@ -60,6 +75,7 @@ function post(url: string, body: unknown) {
 beforeEach(() => {
   state.restricted.clear();
   state.queries.length = 0;
+  state.renewReplay = false;
 });
 
 describe("회원 구매 진입", () => {
@@ -87,6 +103,28 @@ describe("회원 구매 진입", () => {
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ ok: false, error: "ad_restricted" });
     expect(state.queries).toEqual([]);
+  });
+});
+
+describe("회원 피드 배너 연장 (포인트 차감)", () => {
+  const call = async () => {
+    const { POST } = await import("@/app/api/me/feed-ad-campaigns/[id]/renew/route");
+    return POST(post("http://x", { productId: "p", idempotencyKey: "k1", expectedCost: 100 }), {
+      params: Promise.resolve({ id: CAMPAIGN }),
+    });
+  };
+  it("제한 회원 403 ad_restricted (같은 키 연장 기록 없음)", async () => {
+    state.restricted.add(`member:${MEMBER}`);
+    const res = await call();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ ok: false, error: "ad_restricted" });
+  });
+  it("같은 키 재전송(이미 된 연장)은 제한 중이어도 처음 결과를 돌려준다", async () => {
+    state.restricted.add(`member:${MEMBER}`);
+    state.renewReplay = true;
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, idempotentReplay: true });
   });
 });
 

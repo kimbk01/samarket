@@ -118,11 +118,11 @@ describe("CUT R4 placement / labels / live links", () => {
 
   it("kind labels match R4 domain/product matrix", () => {
     expect(adsShellKindLabel("community_promote", "boost", true)).toBe(
-      "[커뮤니티] 상위노출"
+      "[정보공유] 상위노출"
     );
-    expect(adsShellKindLabel("trade_promote", "boost", true)).toBe("[거래] 상위노출");
-    expect(adsShellKindLabel("popup", "platform_popup", true)).toBe("[전체] 팝업");
-    expect(adsShellKindLabel("feed", "feed_banner_community", true)).toBe("[커뮤니티] 배너");
+    expect(adsShellKindLabel("trade_promote", "boost", true)).toBe("[마켓] 상위노출");
+    expect(adsShellKindLabel("popup", "platform_popup", true)).toBe("[앱 공통] 팝업");
+    expect(adsShellKindLabel("feed", "feed_banner_community", true)).toBe("[정보공유] 배너");
   });
 
   it("boost domains do not claim domain-root as exact live href", () => {

@@ -128,4 +128,58 @@ describe("safePauseAdvertiserRunningAds", () => {
     const none = await safePauseAdvertiserRunningAds(sb, { memberId: MEMBER, actorId: null });
     expect(none).toEqual({ paused: [], failed: [] });
   });
+  it("회원 정지(includeMemberOwnedStores): 그 회원 소유 매장의 DIPICK 광고·사장님 팝업도 일시중지", async () => {
+    const { sb, queries } = createFakeSb({
+      tables: {
+        stores: () => ({ data: [{ id: STORE }], error: null }),
+        store_banner_ad_campaigns: () => ({
+          data: [{ id: "b1", lifecycle_status: "ACTIVE", updated_at: "u1", campaign_source: "OWNER_PAID", deleted_at: null }],
+          error: null,
+        }),
+        platform_popup_campaigns: () => ({ data: [{ id: "p1", status: "active", deleted_at: null }], error: null }),
+      },
+    });
+    const res = await safePauseAdvertiserRunningAds(sb, {
+      memberId: MEMBER,
+      includeMemberOwnedStores: true,
+      actorId: ADMIN,
+      reason: "abuse",
+    });
+    expect(res.paused).toEqual([
+      { kind: "delivery_banner", id: "b1" },
+      { kind: "popup_owner", id: "p1" },
+    ]);
+    const storesQ = queries.find((q) => q.table === "stores");
+    expect(storesQ?.filters).toContainEqual(["eq", "owner_user_id", MEMBER]);
+    const bannerQ = queries.find((q) => q.table === "store_banner_ad_campaigns");
+    expect(bannerQ?.filters).toContainEqual(["in", "store_id", [STORE]]);
+  });
+
+  it("묶음은 동시에 시작한다 (한 묶음이 느려도 다른 묶음 조치가 먼저 나간다)", async () => {
+    let releasePromo: () => void = () => {};
+    vi.mocked(applyBoostLifecycle).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          releasePromo = () => resolve({ ok: true, orderId: "o1", orderStatus: "paused", endAt: null } as never);
+        })
+    );
+    const { sb } = createFakeSb({
+      tables: {
+        point_promotion_orders: () => ({
+          data: [{ id: "o1", domain: "trade", order_status: "active", end_at: null, deleted_at: null }],
+          error: null,
+        }),
+        feed_ad_requests: () => ({ data: [{ id: "r1", campaign_id: "c1" }], error: null }),
+        feed_ad_campaigns: () => ({ data: [{ id: "c1", status: "active", deleted_at: null }], error: null }),
+      },
+    });
+    const pending = safePauseAdvertiserRunningAds(sb, { memberId: MEMBER, actorId: ADMIN, reason: "abuse" });
+    await vi.waitFor(() => expect(adminPauseFeedAd).toHaveBeenCalledTimes(1));
+    releasePromo();
+    const res = await pending;
+    expect(res.paused).toEqual([
+      { kind: "trade_promotion", id: "o1" },
+      { kind: "feed_member", id: "c1" },
+    ]);
+  });
 });

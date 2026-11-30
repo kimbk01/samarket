@@ -24,6 +24,8 @@ import {
 } from "@/lib/ads/sanctions/sanction-contract";
 
 export const AD_ADVERTISER_IS_RESTRICTED_RPC = "ad_advertiser_is_restricted" as const;
+/** 여러 대상 한 번에 (20271201130000) — 없으면(DB 적용 전) 대상마다 위 함수로 되돌아간다 */
+export const AD_ADVERTISER_ANY_RESTRICTED_RPC = "ad_advertiser_any_restricted" as const;
 export const AD_ADVERTISER_RESTRICTIONS_TABLE = "ad_advertiser_restrictions" as const;
 
 export type AdRestrictionSubject = { type: AdRestrictionSubjectType; id: string | null | undefined };
@@ -57,9 +59,27 @@ export async function isAnyAdvertiserRestricted(
   sb: SupabaseClient,
   subjects: readonly AdRestrictionSubject[]
 ): Promise<boolean> {
-  const list = subjects.filter((s) => String(s.id ?? "").trim());
+  const list = subjects.filter((s) => String(s.id ?? "").trim() && isAdRestrictionSubjectType(s.type));
   if (list.length === 0) return false;
-  const results = await Promise.all(list.map((s) => isAdvertiserRestricted(sb, s.type, s.id)));
+  if (list.length === 1) return isAdvertiserRestricted(sb, list[0]!.type, list[0]!.id);
+  // 사장님 = 회원 + 매장 → DB 한 번에 (uuid 아닌 id 는 제한 표에 있을 수 없다)
+  const pairs = list
+    .map((s) => ({ type: s.type, id: String(s.id ?? "").trim() }))
+    .filter((s) => UUID_RE.test(s.id));
+  if (pairs.length === 0) return false;
+  try {
+    const { data, error } = await sb.rpc(AD_ADVERTISER_ANY_RESTRICTED_RPC, {
+      p_subject_types: pairs.map((s) => s.type),
+      p_subject_ids: pairs.map((s) => s.id),
+    });
+    if (!error && typeof data === "boolean") return data;
+    if (error && !(error.code === "PGRST202" || error.code === "42883")) {
+      console.error("[ad-restriction] batch check failed (per-subject fallback)", error.code ?? error.message);
+    }
+  } catch (e) {
+    console.error("[ad-restriction] batch check threw (per-subject fallback)", e instanceof Error ? e.message : e);
+  }
+  const results = await Promise.all(pairs.map((s) => isAdvertiserRestricted(sb, s.type, s.id)));
   return results.some(Boolean);
 }
 

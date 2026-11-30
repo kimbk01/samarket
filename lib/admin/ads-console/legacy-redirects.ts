@@ -29,6 +29,8 @@ export const ADS_CONSOLE_LEGACY_ROUTES = [
   "/admin/my/banners",
   "/admin/delivery-ads/manage",
   "/admin/ad-applications",
+  // 이벤트 배너 메뉴(플랫폼 운영 › 배너)는 없애고 전체 광고 · 이벤트 배너(상단)로 — 편집은 광고 상세 「자세히 편집」(이벤트 화면)
+  "/admin/platform-promotion/banners",
 ] as const;
 
 export type AdsConsoleLegacyRoute = (typeof ADS_CONSOLE_LEGACY_ROUTES)[number];
@@ -110,6 +112,8 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
       return list({ group: "ptr" });
     case "/admin/my/banners":
       return list({ group: "my_banner" });
+    case "/admin/platform-promotion/banners":
+      return list({ kind: "event_hero" });
     case "/admin/delivery-ads/manage":
       return list({ domain: "delivery" });
     case "/admin/ad-applications": {

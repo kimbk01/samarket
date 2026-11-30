@@ -29,12 +29,10 @@ import {
   type MemberPromotionProductApi,
   type PopupPackageRow,
 } from "@/lib/admin/ads-console/c2/products-model";
-import { formatAdMoney } from "@/lib/admin/ads-console/c2/ad-money";
-import {
-  C2_PAY_TIMING_LABEL,
-  C2_PRODUCT_DOMAIN_LABEL,
-  C2_PRODUCT_NAME_LABEL,
-} from "@/lib/admin/ads-console/c2/labels";
+import { adsConsoleDomainKey, formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
+import { C2_PAY_TIMING_LABEL, C2_PRODUCT_NAME_LABEL } from "@/lib/admin/ads-console/c2/labels";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 
 type SourceState<T> = { data: T | null; error: { code: string | null; httpStatus?: number } | null };
 
@@ -70,8 +68,8 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
     SourceState<{ packages: DeliveryPackageApi[]; extensionPolicy: DeliveryExtensionPolicyApi; partnerConfig: DeliveryPartnerConfigApi }>
   >({ data: null, error: null });
   const [loading, setLoading] = useState(true);
-  const [editing, setEditing] = useState<{ key: string; days: string; amount: string; active: boolean; reason: string } | null>(null);
-  const [extEdit, setExtEdit] = useState<{ max: string; enabled: boolean; reason: string } | null>(null);
+  const [editing, setEditing] = useState<{ key: string; days: string; amount: string; active: boolean } | null>(null);
+  const [extEdit, setExtEdit] = useState<{ max: string; enabled: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   /** 쓰기 권한 = 각 상품 원래 화면의 접근표 (서버 가드와 같은 키) — 권한 없으면 수정 열기 전에 이유를 알린다 */
   const feedWrite = useAdminWriteGuard("/admin/feed-ad-products");
@@ -132,15 +130,42 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
   ];
   const tab = resolveAdminTabValue(sp?.get("tab"), tabs, "point");
 
+  const money = (r: Pick<AdProductRow, "tab">, amount: number | null) =>
+    formatAdsConsoleMoney(r.tab === "point" ? "point" : "cash", amount, lang) ?? t("ads_console_c2_amount_unset");
+
+  /** 돈이 움직이는 저장 = 확인 엔진(바뀌는 값 전→후 + 사유) 뒤에만 (설계 5-1 「누르기 전에 금액 미리보기」) */
   const save = async (row: AdProductRow) => {
     if (!editing || busy) return;
+    if (!guardFor(row).guard()) return;
     const days = Number(editing.days);
     const amount = parseProductAmountInput(row.tab, editing.amount);
-    if (!Number.isInteger(days) || days < 1 || amount == null || !editing.reason.trim()) {
+    if (!Number.isInteger(days) || days < 1 || amount == null) {
       setResult({ ok: false, code: "invalid_input" });
       return;
     }
-    const req = productSaveRequest(row, { durationDays: days, amount, active: editing.active, reason: editing.reason });
+    const daysText = (n: number | null) => (n != null ? t("ads_console_c2_days", { n }) : t("ads_console_c2_per_month"));
+    const confirmed = await confirmAdminAction({
+      ko,
+      action: "pointPolicySave",
+      title: t("ads_console_c2_products_confirm_title"),
+      description: t("ads_console_c2_products_confirm_desc", {
+        product: productName(row),
+        daysBefore: daysText(row.durationDays),
+        daysAfter: daysText(days),
+        amountBefore: money(row, row.amount),
+        amountAfter: money(row, amount),
+        selling: t(editing.active ? "ads_console_c2_selling_on" : "ads_console_c2_selling_off"),
+      }),
+      confirmLabel: t("ads_console_c2_btn_save"),
+      reasonPlaceholder: t("ads_console_c2_reason_required_ph"),
+    });
+    if (!confirmed.ok) return;
+    const reason = (confirmed.reason ?? "").trim();
+    if (!reason) {
+      setResult({ ok: false, code: "reason_required" });
+      return;
+    }
+    const req = productSaveRequest(row, { durationDays: days, amount, active: editing.active, reason });
     if (!req) return;
     await send(req);
   };
@@ -148,12 +173,32 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
   const saveExtension = async () => {
     const cur = delivery.data?.extensionPolicy;
     if (!extEdit || !cur || busy) return;
+    if (!cashWrite.guard()) return;
     const max = Number(extEdit.max);
-    if (!Number.isInteger(max) || max < 1 || !extEdit.reason.trim()) {
+    if (!Number.isInteger(max) || max < 1) {
       setResult({ ok: false, code: "invalid_input" });
       return;
     }
-    await send(extensionSaveRequest(cur, { maximumExtensionDays: max, extensionEnabled: extEdit.enabled, reason: extEdit.reason }));
+    const confirmed = await confirmAdminAction({
+      ko,
+      action: "pointPolicySave",
+      title: t("ads_console_c2_products_ext_confirm_title"),
+      description: t("ads_console_c2_products_ext_confirm_desc", {
+        before: cur.maximumExtensionDays,
+        after: max,
+        state: t(extEdit.enabled ? "ads_console_c2_products_extension_on" : "ads_console_c2_products_extension_off"),
+        price: formatAdsConsoleMoney("cash", cur.additionalDayPriceMinor, lang) ?? t("ads_console_c2_amount_unset"),
+      }),
+      confirmLabel: t("ads_console_c2_btn_save"),
+      reasonPlaceholder: t("ads_console_c2_reason_required_ph"),
+    });
+    if (!confirmed.ok) return;
+    const reason = (confirmed.reason ?? "").trim();
+    if (!reason) {
+      setResult({ ok: false, code: "reason_required" });
+      return;
+    }
+    await send(extensionSaveRequest(cur, { maximumExtensionDays: max, extensionEnabled: extEdit.enabled, reason }));
   };
 
   const send = async (req: { url: string; method: "PATCH"; body: Record<string, unknown> }) => {
@@ -167,11 +212,8 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || j.ok === false) {
-        setResult(
-          res.status === 409
-            ? { ok: true, message: t("ads_console_c2_products_conflict") }
-            : { ok: false, code: j.error ?? "save_failed" }
-        );
+        // 409 = 다른 사람이 먼저 저장 → 이번 저장은 반영 안 됨 (오류로 알리고 새 값을 다시 읽는다)
+        setResult(res.status === 409 ? { ok: false, code: "stale_reloaded" } : { ok: false, code: j.error ?? "save_failed" });
         if (res.status === 409) await load();
         return;
       }
@@ -195,7 +237,7 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
   };
 
   return (
-    <div className="space-y-4 p-4" data-ads-console-products="1">
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-products="1">
       <AdminPageHeader titleKey="ads_console_c2_products_title" descriptionKey="ads_console_c2_products_desc" />
       <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_products_title")} defaultValue="point" />
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
@@ -215,7 +257,7 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
             <thead className="bg-sam-app text-[12px] text-sam-muted">
               <tr>
                 <th className="px-3 py-2 font-semibold">{t("ads_console_c2_col_product")}</th>
-                <th className="px-3 py-2 font-semibold">{t("ads_console_c2_col_domain")}</th>
+                <th className="px-3 py-2 font-semibold">{t("ads_console_filter_domain")}</th>
                 <th className="px-3 py-2 font-semibold">{t("ads_console_c2_col_days")}</th>
                 <th className="px-3 py-2 font-semibold">{t("ads_console_c2_col_amount")}</th>
                 <th className="px-3 py-2 font-semibold">{t("ads_console_c2_col_pay_timing")}</th>
@@ -227,11 +269,10 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
             <tbody>
               {rows.map((r) => {
                 const ed = editing?.key === r.key ? editing : null;
-                const cur = r.tab === "point" ? "POINT" : "BUSINESS_CASH";
                 return (
                   <tr key={r.key} className="border-t border-sam-border align-top" data-ads-console-product-row={r.source}>
                     <td className="px-3 py-2 font-semibold text-sam-fg">{productName(r)}</td>
-                    <td className="px-3 py-2">{t(C2_PRODUCT_DOMAIN_LABEL[r.domain])}</td>
+                    <td className="px-3 py-2">{t(adsConsoleDomainKey(r.domain))}</td>
                     <td className="px-3 py-2">
                       {ed ? (
                         <input
@@ -256,10 +297,8 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
                           onChange={(e) => setEditing({ ...ed, amount: e.target.value })}
                           aria-label={t("ads_console_c2_col_amount")}
                         />
-                      ) : r.amount == null ? (
-                        t("ads_console_c2_amount_unset")
                       ) : (
-                        formatAdMoney(cur, r.amount)
+                        money(r, r.amount)
                       )}
                     </td>
                     <td className="px-3 py-2">{t(C2_PAY_TIMING_LABEL[r.payTiming])}</td>
@@ -278,13 +317,7 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
                     </td>
                     <td className="px-3 py-2">
                       {ed ? (
-                        <div className="flex min-w-[14rem] flex-col gap-1">
-                          <input
-                            className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2 py-1 text-[13px] text-sam-fg"
-                            placeholder={t("ads_console_c2_reason_required_ph")}
-                            value={ed.reason}
-                            onChange={(e) => setEditing({ ...ed, reason: e.target.value })}
-                          />
+                        <div className="flex min-w-[10rem] flex-col gap-1">
                           <div className="flex gap-1">
                             <AdminActionButton size="sm" variant="primary" disabled={busy} onClick={() => void save(r)}>
                               {t("ads_console_c2_btn_save")}
@@ -306,12 +339,11 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
                               days: String(r.durationDays ?? ""),
                               amount: productAmountInputValue(r.tab, r.amount),
                               active: r.active,
-                              reason: "",
                             });
                           }}
                           data-ads-console-product-edit={r.key}
                         >
-                          {t("ads_console_c2_btn_edit")}
+                          {t("ads_console_action_edit")}
                         </AdminActionButton>
                       ) : r.source === "partner" ? (
                         <AdminActionLink size="sm" variant="ghost" href="/admin/delivery-ads/commercial-settings">
@@ -341,12 +373,6 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
                 <input type="checkbox" checked={extEdit.enabled} onChange={(e) => setExtEdit({ ...extEdit, enabled: e.target.checked })} />
                 {t("ads_console_c2_products_extension_on")}
               </label>
-              <input
-                className="min-w-[12rem] rounded-ui-rect border border-sam-border bg-sam-surface px-2 py-1 text-[13px] text-sam-fg"
-                placeholder={t("ads_console_c2_reason_required_ph")}
-                value={extEdit.reason}
-                onChange={(e) => setExtEdit({ ...extEdit, reason: e.target.value })}
-              />
               <AdminActionButton size="sm" variant="primary" disabled={busy} onClick={() => void saveExtension()}>
                 {t("ads_console_c2_btn_save")}
               </AdminActionButton>
@@ -360,22 +386,24 @@ function ProductsInner({ popupPackages }: { popupPackages: PopupPackageRow[] | n
                 {delivery.data.extensionPolicy.extensionEnabled
                   ? t("ads_console_c2_products_extension_summary", {
                       max: delivery.data.extensionPolicy.maximumExtensionDays,
-                      price: formatAdMoney("BUSINESS_CASH", delivery.data.extensionPolicy.additionalDayPriceMinor),
+                      price:
+                        formatAdsConsoleMoney("cash", delivery.data.extensionPolicy.additionalDayPriceMinor, lang) ??
+                        t("ads_console_c2_amount_unset"),
                     })
                   : t("ads_console_c2_products_extension_off")}
               </span>
               <AdminActionButton
                 size="sm"
                 variant="ghost"
-                onClick={() =>
+                onClick={() => {
+                  if (!cashWrite.guard()) return;
                   setExtEdit({
                     max: String(delivery.data?.extensionPolicy?.maximumExtensionDays ?? ""),
                     enabled: Boolean(delivery.data?.extensionPolicy?.extensionEnabled),
-                    reason: "",
-                  })
-                }
+                  });
+                }}
               >
-                {t("ads_console_c2_btn_edit")}
+                {t("ads_console_action_edit")}
               </AdminActionButton>
             </div>
           )}

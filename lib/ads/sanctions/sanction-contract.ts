@@ -116,16 +116,17 @@ export function isAdSanctionEndKind(v: unknown): v is AdSanctionEndKind {
   return typeof v === "string" && (AD_SANCTION_END_KINDS as readonly string[]).includes(v);
 }
 
+/** 종류 이름 = 광고 콘솔 용어 사전 키 하나 (`ads_console_group_*`) */
 export const AD_SANCTION_KIND_LABEL_KEY: Record<AdSanctionEndKind, MessageKey> = {
-  trade_promotion: "ads_sanction_kind_trade_promotion",
-  community_promotion: "ads_sanction_kind_community_promotion",
-  feed_member: "ads_sanction_kind_feed_banner",
-  feed_admin: "ads_sanction_kind_feed_banner",
-  delivery_banner: "ads_sanction_kind_delivery_banner",
-  delivery_sponsored: "ads_sanction_kind_delivery_sponsored",
-  popup_owner: "ads_sanction_kind_popup",
-  popup_admin: "ads_sanction_kind_popup",
-  ptr: "ads_sanction_kind_ptr",
+  trade_promotion: "ads_console_group_promotion",
+  community_promotion: "ads_console_group_promotion",
+  feed_member: "ads_console_group_feed_banner",
+  feed_admin: "ads_console_group_feed_banner",
+  delivery_banner: "ads_console_group_dipick_banner",
+  delivery_sponsored: "ads_console_group_dipick_sponsored",
+  popup_owner: "ads_console_group_popup",
+  popup_admin: "ads_console_group_popup",
+  ptr: "ads_console_group_ptr",
 };
 
 /** 제재 종료 = 환급 0 귀책 (기존 종료 함수마다 받는 값) — impl-spec §6 */
@@ -135,11 +136,6 @@ export const AD_SANCTION_NO_REFUND_FAULT = {
   delivery: "owner",
   popupOwner: "owner",
 } as const;
-
-/** 광고 상세 주소 (C1 · impl-spec §2) */
-export function adsConsoleItemHref(kind: string, id: string): string {
-  return `/admin/advertising/ads/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
-}
 
 /** 제재 종료 기록 한 행 */
 export type AdSanctionEventRow = {

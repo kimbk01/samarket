@@ -57,7 +57,6 @@ describe("CUT3 Promotion IA navigation", () => {
       (findAdminMenuByKey(adminMenu, "promotion-section-campaigns")?.children ?? []).map((c) => c.key)
     ).toEqual([
       "promotion-events",
-      "promotion-banners",
       "promotion-owner-requests",
       // 광고 어드민 통합 (2026-12-01): 쿠폰 운영·상품권·기획 프로모션(광고 아님) · 광고 링크 하나(전체 광고 `?domain=common`)
       "ads-promo-coupons",

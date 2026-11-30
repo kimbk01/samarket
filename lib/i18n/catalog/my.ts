@@ -803,7 +803,7 @@ export const myMessages = {
     points_subtitle: "Balance, top-up, history",
     points_charge: "Top-up request",
     points_ledger: "Transaction history",
-    points_promotion: "Top exposure",
+    points_promotion: "Top listing",
     points_expiring: "Expiring soon",
     points_charge_history: "Top-up request history",
     signup_nickname: "Nickname",

@@ -80,7 +80,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "promotion-events": "admin_menu_promotion_events",
   "promotion-popup": "admin_menu_promotion_popup",
   "promotion-ptr-ads": "admin_menu_promotion_ptr_ads",
-  "promotion-banners": "admin_menu_promotion_banners",
   "promotion-notifications": "admin_menu_promotion_notifications",
   "promotion-owner-requests": "admin_menu_promotion_owner_requests",
   support: "admin_menu_support",
@@ -1454,12 +1453,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/platform-events",
             matchPaths: ["/admin/platform-events/", "/admin/platform-events/new"],
-            status: "done",
-          },
-          {
-            key: "promotion-banners",
-            title: "",
-            path: "/admin/platform-promotion/banners",
             status: "done",
           },
           {

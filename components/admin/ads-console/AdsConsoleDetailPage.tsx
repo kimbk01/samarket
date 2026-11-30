@@ -11,7 +11,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type {
@@ -22,6 +22,7 @@ import type {
 } from "@/lib/admin/ads-console/types";
 import {
   adsConsoleActionKey,
+  adsConsoleAdvertiserNameKey,
   adsConsoleClassKey,
   adsConsoleCurrencyKey,
   adsConsoleDomainKey,
@@ -32,7 +33,11 @@ import {
   adsConsoleStatusTone,
   formatAdsConsoleMoney,
   formatAdsConsolePeriod,
+  adsConsoleHistoryActionKey,
 } from "@/lib/admin/ads-console/display";
+import { approvalMoneyLine, approvalMoneyPreview } from "@/lib/admin/ads-console/money-preview";
+import { FEED_AD_FREE_EXTEND_MAX_DAYS } from "@/lib/admin/ads-console/extend-limits";
+import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -43,6 +48,7 @@ import {
   adsConsoleActionNeedsChoice,
   pickPreviewRefund,
   type AdsConsoleChoice,
+  type AdsConsoleExtendLimit,
 } from "./AdsConsoleActionPanel";
 
 /** 조치 → 확인 단계 동작 (`admin-action-levels.ts` — 광고 조치는 사유만, 재입력 없음) */
@@ -84,7 +90,8 @@ type ItemResponse = {
   buttons?: AdsConsoleButton[];
   endHasRefundChoice?: boolean;
   version?: { lifecycle: string; updatedAt: string } | null;
-  history?: Array<{ at: string; action: string; actorId: string | null; reason: string | null }>;
+  /** 처리자 이름(actorName)은 읽기 함수가 채우면 보인다 — 없으면 「처리자 확인 못 함」 */
+  history?: Array<{ at: string; action: string; actorId: string | null; actorName?: string | null; reason: string | null }>;
   reportCount?: number | null;
   money?: Array<{ at: string; entryType: string; amount: number; currency: "point" | "cash" }>;
 };
@@ -99,7 +106,23 @@ function Field({ labelKey, children }: { labelKey: string; children: React.React
   );
 }
 
-export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: string }) {
+/** 결제·환불 칸 · 확인창의 환불/환급 한 줄 (전액 환불 = 반려·취소 · 환급 = 중간 종료 남은 기간) */
+function refundLineKey(payStatus: string): string {
+  return payStatus === "partial_refund" ? "ads_console_money_refund_partial" : "ads_console_money_refund_full";
+}
+
+const FEED_KINDS: ReadonlySet<AdsConsoleKind> = new Set(["feed_member", "feed_admin", "feed_event"]);
+
+export function AdsConsoleDetailPage({
+  kind,
+  id,
+  reportId = null,
+}: {
+  kind: AdsConsoleKind;
+  id: string;
+  /** 제재 › 신고된 광고에서 왔을 때 그 신고 id — 제재 종료 때 함께 보내 신고를 처리됨으로 기록한다 */
+  reportId?: string | null;
+}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
@@ -112,11 +135,20 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
   /** 상위노출은 옛 화면 접근표(같은 ads 키)를 그대로 — 거래 메뉴만 보는 관리자 규칙(TRADE 보기)과 같은 판정 */
   const tradeBoostGuard = useAdminWriteGuard("/admin/trade/promotions");
   const communityBoostGuard = useAdminWriteGuard("/admin/community/promotions");
+  /** 이벤트 배너는 옛 이벤트 배너 화면 접근표(같은 ads 키) — 그 목록 주소는 이 화면으로 넘어온다 */
+  const eventBannerGuard = useAdminWriteGuard("/admin/platform-promotion/banners");
   const writeGuard =
-    kind === "trade_promotion" ? tradeBoostGuard : kind === "community_promotion" ? communityBoostGuard : adsGuard;
+    kind === "trade_promotion"
+      ? tradeBoostGuard
+      : kind === "community_promotion"
+        ? communityBoostGuard
+        : kind === "event_hero" || kind === "feed_event"
+          ? eventBannerGuard
+          : adsGuard;
   const businessKind = kind === "delivery_banner" || kind === "delivery_sponsored" || kind === "popup_owner";
   const [pending, setPending] = useState(false);
   const [previewRefund, setPreviewRefund] = useState<number | null | undefined>(undefined);
+  const [extendLimit, setExtendLimit] = useState<AdsConsoleExtendLimit>(undefined);
   const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -176,6 +208,28 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
     }
   }, [post]);
 
+  /** 연장 상한·하루 금액 — 피드 배너 = 처리 함수 상한 · DIPICK = 연장 정책(상품·가격과 같은 읽기). 연장을 누를 때만 읽는다. */
+  const loadExtendLimit = useCallback(async () => {
+    setExtendLimit(undefined);
+    if (FEED_KINDS.has(kind)) {
+      setExtendLimit({ maxDays: FEED_AD_FREE_EXTEND_MAX_DAYS, dayPriceMinor: null });
+      return;
+    }
+    try {
+      const res = await fetch("/api/admin/delivery-ads/commercial", { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => ({}))) as {
+        catalog?: { extensionPolicy?: { extensionEnabled?: boolean; maximumExtensionDays?: number; additionalDayPriceMinor?: number | null } };
+      };
+      const p = res.ok ? j.catalog?.extensionPolicy : null;
+      setExtendLimit({
+        maxDays: p && Number.isFinite(Number(p.maximumExtensionDays)) ? Number(p.maximumExtensionDays) : null,
+        dayPriceMinor: p?.additionalDayPriceMinor ?? null,
+      });
+    } catch {
+      setExtendLimit({ maxDays: null, dayPriceMinor: null });
+    }
+  }, [kind]);
+
   /** 확인 엔진(사유 입력) → 조치 API. choice = 고르기 칸 값 · summary = 확인창에 보일 고른 내용 */
   const run = useCallback(
     async (action: AdsConsoleApiAction, choice: AdsConsoleChoice, summary: string | null) => {
@@ -183,12 +237,22 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
       if (!row0) return;
       const label = t(adsConsoleActionKey(action === "preview_end" ? "end" : action));
       const danger = action === "reject" || action === "end" || action === "sanction_end" || action === "delete";
+      // 승인·반려 = 승인 대기 목록과 같은 돈 미리보기 (money-preview.ts)
+      const moneyLine =
+        action === "approve" || action === "reject" || action === "request_changes"
+          ? approvalMoneyLine(
+              approvalMoneyPreview({ currency: row0.currency, payAmount: row0.payAmount, payStatus: row0.payStatus }),
+              action,
+              t,
+              lang
+            )
+          : null;
       const confirmed = await confirmAdminAction({
         ko,
         action: CONFIRM_ACTION[action],
         destructive: danger,
-        title: t(k("ads_console_dialog_title"), { action: label, title: row0.title || t(k("ads_console_advertiser_unnamed")) }),
-        description: [summary, DESC_KEY[action] && !summary ? t(k(DESC_KEY[action]!)) : null].filter(Boolean).join("\n"),
+        title: t(k("ads_console_dialog_title"), { action: label, title: row0.title || t(k("ads_console_unnamed_ad")) }),
+        description: [summary, DESC_KEY[action] && !summary ? t(k(DESC_KEY[action]!)) : null, moneyLine].filter(Boolean).join("\n"),
         confirmLabel: label,
         reasonPlaceholder: t(k("ads_console_dialog_reason_placeholder")),
       });
@@ -200,6 +264,7 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
           ...choice,
           reason,
           memo: action === "sanction_end" ? reason : undefined,
+          reportId: action === "sanction_end" && reportId ? reportId : undefined,
         });
         if (!r.ok) {
           setResult({ ok: false, code: String(r.body.error ?? r.body.reasonKey ?? `http_${r.status}`) });
@@ -214,28 +279,42 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
         setPending(false);
       }
     },
-    [item, ko, post, load, t]
+    [item, ko, post, load, t, lang, reportId]
   );
 
   const row = item?.row ?? null;
+  const statusLabel = row
+    ? row.status === "ended" && row.expired
+      ? t(k("ads_console_status_ended_expired"))
+      : t(adsConsoleStatusKey(row.status))
+    : "";
+  const advertiserName = row
+    ? (() => {
+        const n = adsConsoleAdvertiserNameKey(row);
+        return "name" in n ? n.name : t(n.key);
+      })()
+    : "";
+  const pendingMoney =
+    row && row.status === "pending" && row.currency !== "free"
+      ? approvalMoneyPreview({ currency: row.currency, payAmount: row.payAmount, payStatus: row.payStatus })
+      : null;
 
   return (
-    <div className="space-y-4" data-ads-console-detail={kind}>
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-detail={kind}>
       <AdminPageHeader
-        title={
-          row
-            ? `${t(adsConsoleGroupKey(row.group))} · ${
-                row.status === "ended" && row.expired ? t(k("ads_console_status_ended_expired")) : t(adsConsoleStatusKey(row.status))
-              }`
-            : t(k("ads_console_menu_all"))
-        }
+        title={row ? `${t(adsConsoleGroupKey(row.group))} · ${statusLabel}` : t(k("ads_console_menu_all"))}
         backHref="/admin/advertising/ads"
       />
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
+      {row?.endedReason === "event_inline_not_served" ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-not-served="1">
+          {t(k("ads_console_reason_event_inline_not_served"))}
+        </p>
+      ) : null}
       {loading && !item ? <AdminLoadingState ko={ko} /> : null}
       {error ? (
         error.status === 404 ? (
-          <p className="text-[14px] text-sam-muted">{t(k("ads_console_not_found"))}</p>
+          <AdminEmptyState ko={ko} message={t(k("ads_console_not_found"))} />
         ) : (
           <AdminErrorState ko={ko} code={error.code} httpStatus={error.status} onRetry={() => void load()} />
         )
@@ -268,8 +347,10 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
                       if (!b.enabled) return;
                       if (!businessKind && !writeGuard.guard()) return;
                       const a = b.action as AdsConsoleApiAction;
-                      if (adsConsoleActionNeedsChoice(a, item.endHasRefundChoice === true)) setChoiceAction(a);
-                      else void run(a, {}, null);
+                      if (adsConsoleActionNeedsChoice(a, item.endHasRefundChoice === true)) {
+                        setChoiceAction(a);
+                        if (a === "extend_free" || a === "extend_paid") void loadExtendLimit();
+                      } else void run(a, {}, null);
                     }}
                   >
                     {label}
@@ -304,16 +385,13 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
               onPreview={() => void runPreview()}
               onCancel={() => setChoiceAction(null)}
               onNext={(choice, summary) => void run(choiceAction, choice, summary)}
+              extendLimit={extendLimit}
             />
           ) : null}
 
           <AdminCard>
             <Field labelKey="ads_console_sec_advertiser">
-              {t(adsConsoleClassKey(row.advertiserClass))} ·{" "}
-              {row.advertiserClass === "operator" && !row.advertiserName
-                ? t(k("ads_console_advertiser_operator"))
-                : row.advertiserName || t(k("ads_console_advertiser_unnamed"))}{" "}
-              · {t(adsConsoleCurrencyKey(row.currency))}
+              {t(adsConsoleClassKey(row.advertiserClass))} · {advertiserName} · {t(adsConsoleCurrencyKey(row.currency))}
             </Field>
             <Field labelKey="ads_console_sec_location">
               {t(adsConsoleDomainKey(row.domain))}
@@ -322,15 +400,24 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
             <Field labelKey="ads_console_sec_creative">
               {row.imageUrl ? (
                 <div className="flex flex-wrap items-end gap-3" data-ads-console-creative="1">
-                  {(["phone", "tablet", "pc"] as const).map((d) => (
-                    <figure key={d} className="space-y-1">
+                  {/* 피드 배너 = 휴대폰용 2:1 · 넓은 화면용 3.6:1 (시안 8-3 · 피드 배너 그림 규격) — 그 밖 종류는 기기별 미리보기 */}
+                  {(FEED_KINDS.has(row.kind) ? (["mobile", "wide"] as const) : (["phone", "tablet", "pc"] as const)).map((d) => (
+                    <figure key={d} className="space-y-1" data-ads-console-creative-frame={d}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={row.imageUrl!}
                         alt={row.title ?? ""}
                         className={[
                           "rounded-ui-rect border border-sam-border object-cover",
-                          d === "phone" ? "h-20 w-40" : d === "tablet" ? "h-20 w-56" : "h-20 w-72",
+                          d === "mobile"
+                            ? "aspect-[2/1] w-40"
+                            : d === "wide"
+                              ? "aspect-[18/5] w-72"
+                              : d === "phone"
+                                ? "h-20 w-40"
+                                : d === "tablet"
+                                  ? "h-20 w-56"
+                                  : "h-20 w-72",
                         ].join(" ")}
                       />
                       <figcaption className="text-[12px] text-sam-muted">{t(k(`ads_console_creative_${d}`))}</figcaption>
@@ -371,8 +458,14 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
                       amount: formatAdsConsoleMoney(row.currency, row.refundAmount, lang) ?? "—",
                     })}
                   </div>
-                  {row.refundAmount != null ? (
-                    <div>{t(k("ads_console_money_refund"), { amount: formatAdsConsoleMoney(row.currency, row.refundAmount, lang) ?? "—" })}</div>
+                  {row.refundAmount != null && row.payStatus !== "partial_refund" ? (
+                    <div>{t(k(refundLineKey(row.payStatus)), { amount: formatAdsConsoleMoney(row.currency, row.refundAmount, lang) ?? "—" })}</div>
+                  ) : null}
+                  {pendingMoney ? (
+                    <div className="space-y-0.5 text-[13px] text-sam-fg" data-ads-console-approval-money="1">
+                      <p>{approvalMoneyLine(pendingMoney, "approve", t, lang)}</p>
+                      <p>{approvalMoneyLine(pendingMoney, "reject", t, lang)}</p>
+                    </div>
                   ) : null}
                   {(item.money ?? []).length ? (
                     <ul className="text-[13px] text-sam-muted" data-ads-console-money-log="1">
@@ -388,7 +481,7 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
                                   : "ads_console_money_entry_other"
                             )
                           )}{" "}
-                          · {formatAdsConsoleMoney("point", Math.abs(m.amount), lang)}
+                          · {formatAdsConsoleMoney(m.currency, Math.abs(m.amount), lang) ?? "—"}
                         </li>
                       ))}
                     </ul>
@@ -414,7 +507,8 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
                 <ul className="space-y-1 text-[13px]" data-ads-console-history="1">
                   {(item.history ?? []).map((h, i) => (
                     <li key={`${h.at}:${i}`}>
-                      {formatAdminManilaDateTime(h.at)} · {h.action}
+                      {formatAdminManilaDateTime(h.at)} · {t(adsConsoleHistoryActionKey(h.action))} ·{" "}
+                      {h.actorName ? t(k("ads_console_history_by"), { name: h.actorName }) : t(k("ads_console_history_by_unknown"))}
                       {h.reason ? ` · ${h.reason}` : ""}
                     </li>
                   ))}
@@ -426,7 +520,10 @@ export function AdsConsoleDetailPage({ kind, id }: { kind: AdsConsoleKind; id: s
           </AdminCard>
 
           <div className="flex items-center gap-2">
-            <AdminToneBadge tone={adsConsoleStatusTone(row.status)}>{t(adsConsoleStatusKey(row.status))}</AdminToneBadge>
+            <AdminToneBadge tone={adsConsoleStatusTone(row.status)}>{statusLabel}</AdminToneBadge>
+            {row.endedReason === "event_inline_not_served" ? (
+              <span className="text-[12px] text-sam-muted">{t(k("ads_console_reason_event_inline_not_served"))}</span>
+            ) : null}
             <AdminActionLink href="/admin/advertising/ads" size="sm" variant="ghost">
               {t(k("ads_console_back_to_list"))}
             </AdminActionLink>

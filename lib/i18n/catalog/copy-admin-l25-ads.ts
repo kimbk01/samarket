@@ -4,7 +4,7 @@ import { DIBAY_SERVICE_BRAND as B } from "../../brand/dibay-service-brand";
  */
 export const copyAdminL25AdsMessages = {
   ko: {
-    admin_ads_community_point_top_exposure_note: "커뮤니티 상위노출입니다. 피드 배너·배달 광고 집행과는 별도입니다.",
+    admin_ads_community_point_top_exposure_note: "정보공유 상위노출입니다. 피드 배너·DIPICK 광고 집행과는 별도입니다.",
     admin_ads_intro_state_live: "게시 중",
     admin_ads_intro_state_paused: "일시중지",
     admin_ads_intro_state_unpublished: "게시 안 함",
@@ -216,7 +216,7 @@ export const copyAdminL25AdsMessages = {
     admin_rec_no_behavior_insights: "사용자 행동 인사이트가 없습니다.",
   },
   en: {
-    admin_ads_community_point_top_exposure_note: "Community top exposure. Separate from feed banners and delivery ad execution.",
+    admin_ads_community_point_top_exposure_note: "Info sharing top listing. Separate from feed banners and DIPICK ads.",
     admin_ads_intro_state_live: "Live",
     admin_ads_intro_state_paused: "Paused",
     admin_ads_intro_state_unpublished: "Not published",

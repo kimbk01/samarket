@@ -65,6 +65,46 @@ describe("isAdvertiserRestricted", () => {
   });
 });
 
+describe("isAnyAdvertiserRestricted — 여러 대상 한 번에", () => {
+  it("배열 함수 ad_advertiser_any_restricted 가 있으면 DB 를 한 번만 부른다", async () => {
+    const { sb, rpcCalls } = createFakeSb({
+      rpc: (fn) => (fn === "ad_advertiser_any_restricted" ? { data: true, error: null } : { data: false, error: null }),
+    });
+    expect(
+      await isAnyAdvertiserRestricted(sb, [
+        { type: "member", id: MEMBER },
+        { type: "store", id: STORE },
+      ])
+    ).toBe(true);
+    expect(rpcCalls).toEqual([
+      {
+        fn: "ad_advertiser_any_restricted",
+        args: { p_subject_types: ["member", "store"], p_subject_ids: [MEMBER, STORE] },
+      },
+    ]);
+  });
+
+  it("배열 함수가 아직 없으면(PGRST202) 대상마다 예전 함수로", async () => {
+    const { sb, rpcCalls } = createFakeSb({
+      rpc: (fn, args) =>
+        fn === "ad_advertiser_any_restricted"
+          ? { data: null, error: { message: "missing", code: "PGRST202" } }
+          : { data: args.p_subject_type === "store", error: null },
+    });
+    expect(
+      await isAnyAdvertiserRestricted(sb, [
+        { type: "member", id: MEMBER },
+        { type: "store", id: STORE },
+      ])
+    ).toBe(true);
+    expect(rpcCalls.map((c) => c.fn)).toEqual([
+      "ad_advertiser_any_restricted",
+      "ad_advertiser_is_restricted",
+      "ad_advertiser_is_restricted",
+    ]);
+  });
+});
+
 describe("구매 차단 응답", () => {
   it("제한 중이면 403 { ok:false, error:'ad_restricted' }", async () => {
     const { sb } = restrictedSb(new Set([`member:${MEMBER}`]));

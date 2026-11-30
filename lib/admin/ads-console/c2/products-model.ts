@@ -9,6 +9,7 @@
  * - 배달 광고 패키지 · 연장 정책 → PATCH /api/admin/delivery-ads/commercial (op update_package · update_extension)
  * - 매장 팝업 패키지(platform_popup_ad_packages) → 쓰기 함수 없음 = 읽기 전용
  */
+import { FEED_AD_FREE_EXTEND_MAX_DAYS } from "@/lib/admin/ads-console/extend-limits";
 
 export type AdProductSource = "member_promotion" | "feed" | "delivery_package" | "popup_package" | "partner";
 export type AdProductTab = "point" | "cash";
@@ -137,7 +138,8 @@ export function pointProductRows(input: {
     durationDays: p.durationDays,
     amount: p.pointCost,
     payTiming: "on_approval",
-    extendMaxDays: null,
+    // 피드 배너 무료 연장 상한 = 처리 함수 값 (extend-limits.ts · 회원 유료 갱신은 상품 일수만큼 다시 구매)
+    extendMaxDays: FEED_AD_FREE_EXTEND_MAX_DAYS,
     active: p.active,
     editable: true,
     expectedRevision: null,

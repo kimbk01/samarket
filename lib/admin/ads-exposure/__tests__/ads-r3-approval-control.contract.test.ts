@@ -48,7 +48,7 @@ describe("CUT R3 approval queue inclusion", () => {
   it("includes member Community/Trade banner and Delivery products only", () => {
     const community = toAdsShellListRow(item({}), true, "applications");
     expect(isAdsApprovalQueueRow(community)).toBe(true);
-    expect(community.kindLabel).toBe("[커뮤니티] 배너");
+    expect(community.kindLabel).toBe("[정보공유] 배너");
 
     const trade = toAdsShellListRow(
       item({ id: "feed:2", product: "feed_banner_trade" }),
@@ -56,7 +56,7 @@ describe("CUT R3 approval queue inclusion", () => {
       "applications"
     );
     expect(isAdsApprovalQueueRow(trade)).toBe(true);
-    expect(adsShellKindLabel("feed", "feed_banner_trade", true)).toBe("[거래] 배너");
+    expect(adsShellKindLabel("feed", "feed_banner_trade", true)).toBe("[마켓] 배너");
 
     const sponsored = toAdsShellListRow(
       item({

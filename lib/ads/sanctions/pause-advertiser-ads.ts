@@ -36,17 +36,24 @@ function cleanReason(reason: string | null | undefined, fallback: string): strin
   return r.length >= 2 ? r.slice(0, 500) : fallback;
 }
 
-/** 회원 광고(상위노출 · 회원 피드 배너) 일시중지 */
-export async function pauseMemberRunningAds(
-  sb: SupabaseClient,
-  input: { memberId: string; actorId: string; reason?: string | null; now?: Date }
-): Promise<PauseAdvertiserAdsResult> {
-  const out: PauseAdvertiserAdsResult = { paused: [], failed: [] };
-  const memberId = input.memberId.trim();
-  if (!memberId) return out;
-  const reason = cleanReason(input.reason, AD_PAUSE_ON_SUSPENSION_REASON);
-  const nowIso = (input.now ?? new Date()).toISOString();
+const emptyResult = (): PauseAdvertiserAdsResult => ({ paused: [], failed: [] });
 
+function mergePauseResults(parts: readonly PauseAdvertiserAdsResult[]): PauseAdvertiserAdsResult {
+  return {
+    paused: parts.flatMap((p) => p.paused),
+    failed: parts.flatMap((p) => p.failed),
+  };
+}
+
+/** 상위노출 (거래·커뮤니티) 노출 중 → 일시중지 */
+async function pauseMemberPromotions(
+  sb: SupabaseClient,
+  memberId: string,
+  actorId: string,
+  reason: string,
+  nowIso: string
+): Promise<PauseAdvertiserAdsResult> {
+  const out = emptyResult();
   try {
     const { data: orders } = await sb
       .from("point_promotion_orders")
@@ -67,7 +74,7 @@ export async function pauseMemberRunningAds(
         orderId: o.id,
         domain,
         action: "pause",
-        adminUserId: input.actorId,
+        adminUserId: actorId,
         reason,
       });
       if (res.ok) out.paused.push({ kind, id: o.id });
@@ -76,7 +83,17 @@ export async function pauseMemberRunningAds(
   } catch (e) {
     console.error("[pause-advertiser-ads] promotions", e instanceof Error ? e.message : e);
   }
+  return out;
+}
 
+/** 회원 피드 배너 노출 중·예약 → 일시중지 */
+async function pauseMemberFeedAds(
+  sb: SupabaseClient,
+  memberId: string,
+  actorId: string,
+  reason: string
+): Promise<PauseAdvertiserAdsResult> {
+  const out = emptyResult();
   try {
     const { data: reqs } = await sb
       .from("feed_ad_requests")
@@ -96,7 +113,7 @@ export async function pauseMemberRunningAds(
         if (c.deleted_at) continue;
         const res = await adminPauseFeedAd(sb, {
           campaignId: c.id,
-          adminUserId: input.actorId,
+          adminUserId: actorId,
           publicReason: null,
           internalReason: reason,
           screen: "account_suspension",
@@ -108,61 +125,86 @@ export async function pauseMemberRunningAds(
   } catch (e) {
     console.error("[pause-advertiser-ads] feed", e instanceof Error ? e.message : e);
   }
-
   return out;
 }
 
-/** 매장 광고(DIPICK 배너 · 매장 홍보 · 사장님 팝업) 일시중지 */
-export async function pauseStoreRunningAds(
+/**
+ * 회원 광고(상위노출 · 회원 피드 배너) 일시중지.
+ * 종류 묶음은 서로 독립이라 동시에 돌리고, 묶음 안 광고는 하나씩(기존 조치 함수 그대로) — 실패는 광고마다 모은다.
+ */
+export async function pauseMemberRunningAds(
   sb: SupabaseClient,
-  input: { storeIds: readonly string[]; actorId: string; reason?: string | null }
+  input: { memberId: string; actorId: string; reason?: string | null; now?: Date }
 ): Promise<PauseAdvertiserAdsResult> {
-  const out: PauseAdvertiserAdsResult = { paused: [], failed: [] };
-  const storeIds = [...new Set(input.storeIds.map((s) => s.trim()).filter(Boolean))];
-  if (!storeIds.length) return out;
-  const reason = cleanReason(input.reason, AD_PAUSE_ON_STORE_HIDDEN_REASON);
+  const memberId = input.memberId.trim();
+  if (!memberId) return emptyResult();
+  const reason = cleanReason(input.reason, AD_PAUSE_ON_SUSPENSION_REASON);
+  const nowIso = (input.now ?? new Date()).toISOString();
+  return mergePauseResults(
+    await Promise.all([
+      pauseMemberPromotions(sb, memberId, input.actorId, reason, nowIso),
+      pauseMemberFeedAds(sb, memberId, input.actorId, reason),
+    ])
+  );
+}
 
-  for (const [productKind, table, kind] of [
-    ["banner", STORE_BANNER_AD_CAMPAIGN_TABLE, "delivery_banner"],
-    ["store_sponsored", STORE_PAID_AD_CAMPAIGN_TABLE, "delivery_sponsored"],
-  ] as const) {
-    try {
-      const { data } = await sb
-        .from(table)
-        .select("id, lifecycle_status, updated_at, campaign_source, deleted_at")
-        .in("store_id", storeIds)
-        .in("lifecycle_status", ["ACTIVE", "SCHEDULED"]);
-      for (const c of (data ?? []) as {
-        id: string;
-        lifecycle_status: string;
-        updated_at: string;
-        campaign_source?: string | null;
-        deleted_at?: string | null;
-      }[]) {
-        if (c.deleted_at) continue;
-        if (String(c.campaign_source ?? "OWNER_PAID") === "DIBAY_FIRST_PARTY") continue;
-        const from = c.lifecycle_status as DeliveryAdLifecycleStatus;
-        if (!adminActionAllowed("pause", from)) {
-          out.failed.push({ kind, id: c.id, error: "illegal_transition" });
-          continue;
-        }
-        const res = await adminTransitionDeliveryAdCampaign(sb, {
-          adminUserId: input.actorId,
-          productKind,
-          campaignId: c.id,
-          action: "pause",
-          expectedLifecycle: from,
-          expectedUpdatedAt: c.updated_at,
-          reason,
-        });
-        if (res.ok) out.paused.push({ kind, id: c.id });
-        else out.failed.push({ kind, id: c.id, error: String(res.error) });
+/** DIPICK 배너 또는 매장 홍보 (운영 광고 DIBAY_FIRST_PARTY 제외) */
+async function pauseStoreDeliveryAds(
+  sb: SupabaseClient,
+  storeIds: readonly string[],
+  actorId: string,
+  reason: string,
+  productKind: "banner" | "store_sponsored",
+  table: string,
+  kind: "delivery_banner" | "delivery_sponsored"
+): Promise<PauseAdvertiserAdsResult> {
+  const out = emptyResult();
+  try {
+    const { data } = await sb
+      .from(table)
+      .select("id, lifecycle_status, updated_at, campaign_source, deleted_at")
+      .in("store_id", storeIds)
+      .in("lifecycle_status", ["ACTIVE", "SCHEDULED"]);
+    for (const c of (data ?? []) as {
+      id: string;
+      lifecycle_status: string;
+      updated_at: string;
+      campaign_source?: string | null;
+      deleted_at?: string | null;
+    }[]) {
+      if (c.deleted_at) continue;
+      if (String(c.campaign_source ?? "OWNER_PAID") === "DIBAY_FIRST_PARTY") continue;
+      const from = c.lifecycle_status as DeliveryAdLifecycleStatus;
+      if (!adminActionAllowed("pause", from)) {
+        out.failed.push({ kind, id: c.id, error: "illegal_transition" });
+        continue;
       }
-    } catch (e) {
-      console.error("[pause-advertiser-ads] delivery", productKind, e instanceof Error ? e.message : e);
+      const res = await adminTransitionDeliveryAdCampaign(sb, {
+        adminUserId: actorId,
+        productKind,
+        campaignId: c.id,
+        action: "pause",
+        expectedLifecycle: from,
+        expectedUpdatedAt: c.updated_at,
+        reason,
+      });
+      if (res.ok) out.paused.push({ kind, id: c.id });
+      else out.failed.push({ kind, id: c.id, error: String(res.error) });
     }
+  } catch (e) {
+    console.error("[pause-advertiser-ads] delivery", productKind, e instanceof Error ? e.message : e);
   }
+  return out;
+}
 
+/** 사장님 팝업 노출 중·예약 → 일시중지 */
+async function pauseStorePopups(
+  sb: SupabaseClient,
+  storeIds: readonly string[],
+  actorId: string,
+  reason: string
+): Promise<PauseAdvertiserAdsResult> {
+  const out = emptyResult();
   try {
     const { data: pops } = await sb
       .from("platform_popup_campaigns")
@@ -173,7 +215,7 @@ export async function pauseStoreRunningAds(
       if (p.deleted_at) continue;
       const res = await transitionPlatformPopupCampaign(sb, {
         campaignId: p.id,
-        actorUserId: input.actorId,
+        actorUserId: actorId,
         actorRole: "admin",
         nextStatus: "paused",
         reason,
@@ -184,29 +226,78 @@ export async function pauseStoreRunningAds(
   } catch (e) {
     console.error("[pause-advertiser-ads] popup", e instanceof Error ? e.message : e);
   }
-
   return out;
+}
+
+/** 매장 광고(DIPICK 배너 · 매장 홍보 · 사장님 팝업) 일시중지 — 종류 묶음은 동시에 */
+export async function pauseStoreRunningAds(
+  sb: SupabaseClient,
+  input: { storeIds: readonly string[]; actorId: string; reason?: string | null }
+): Promise<PauseAdvertiserAdsResult> {
+  const storeIds = [...new Set(input.storeIds.map((s) => s.trim()).filter(Boolean))];
+  if (!storeIds.length) return emptyResult();
+  const reason = cleanReason(input.reason, AD_PAUSE_ON_STORE_HIDDEN_REASON);
+  return mergePauseResults(
+    await Promise.all([
+      pauseStoreDeliveryAds(sb, storeIds, input.actorId, reason, "banner", STORE_BANNER_AD_CAMPAIGN_TABLE, "delivery_banner"),
+      pauseStoreDeliveryAds(
+        sb,
+        storeIds,
+        input.actorId,
+        reason,
+        "store_sponsored",
+        STORE_PAID_AD_CAMPAIGN_TABLE,
+        "delivery_sponsored"
+      ),
+      pauseStorePopups(sb, storeIds, input.actorId, reason),
+    ])
+  );
+}
+
+/** 회원이 사장님인 매장 id 전부 (회원 정지 → 그 매장의 DIPICK 광고·사장님 팝업도 일시중지) */
+export async function listMemberOwnedStoreIds(sb: SupabaseClient, memberId: string): Promise<string[]> {
+  const id = memberId.trim();
+  if (!id) return [];
+  try {
+    const { data, error } = await sb.from("stores").select("id").eq("owner_user_id", id);
+    if (error) {
+      console.error("[pause-advertiser-ads] owned stores", error.message);
+      return [];
+    }
+    return ((data ?? []) as { id?: string | null }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+  } catch (e) {
+    console.error("[pause-advertiser-ads] owned stores", e instanceof Error ? e.message : e);
+    return [];
+  }
 }
 
 /** 정지 처리 쪽에서 부르는 한 줄 — 절대 throw 하지 않는다 */
 export async function safePauseAdvertiserRunningAds(
   sb: SupabaseClient,
-  input: { memberId?: string | null; storeIds?: readonly string[]; actorId: string | null | undefined; reason?: string | null }
+  input: {
+    memberId?: string | null;
+    storeIds?: readonly string[];
+    /** 회원 정지·차단 — 그 회원이 사장님인 매장의 매장 광고(DIPICK 배너·매장 홍보·사장님 팝업)도 일시중지 */
+    includeMemberOwnedStores?: boolean;
+    actorId: string | null | undefined;
+    reason?: string | null;
+  }
 ): Promise<PauseAdvertiserAdsResult> {
-  const out: PauseAdvertiserAdsResult = { paused: [], failed: [] };
+  let out = emptyResult();
   const actorId = String(input.actorId ?? "").trim();
   if (!actorId) return out;
   try {
-    if (input.memberId?.trim()) {
-      const r = await pauseMemberRunningAds(sb, { memberId: input.memberId, actorId, reason: input.reason });
-      out.paused.push(...r.paused);
-      out.failed.push(...r.failed);
-    }
-    if (input.storeIds?.length) {
-      const r = await pauseStoreRunningAds(sb, { storeIds: input.storeIds, actorId, reason: input.reason });
-      out.paused.push(...r.paused);
-      out.failed.push(...r.failed);
-    }
+    const memberId = input.memberId?.trim() ?? "";
+    const ownedStoreIds =
+      memberId && input.includeMemberOwnedStores ? await listMemberOwnedStoreIds(sb, memberId) : [];
+    const storeIds = [...new Set([...(input.storeIds ?? []), ...ownedStoreIds])];
+    // 회원 광고 · 매장 광고는 서로 독립 — 동시에
+    out = mergePauseResults(
+      await Promise.all([
+        memberId ? pauseMemberRunningAds(sb, { memberId, actorId, reason: input.reason }) : Promise.resolve(emptyResult()),
+        storeIds.length ? pauseStoreRunningAds(sb, { storeIds, actorId, reason: input.reason }) : Promise.resolve(emptyResult()),
+      ])
+    );
   } catch (e) {
     console.error("[pause-advertiser-ads]", e instanceof Error ? e.message : e);
   }

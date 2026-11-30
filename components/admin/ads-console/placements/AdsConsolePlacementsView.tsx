@@ -17,23 +17,25 @@ import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminAdsPlacementManagementView } from "@/components/admin/ads/AdminAdsPlacementManagementView";
 import { AdminLoungeAdSlotsPage } from "@/components/admin/ads/AdminLoungeAdSlotsPage";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 
 const ORDER_CARDS: ReadonlyArray<{ id: string; title: MessageKey; body: MessageKey; href: string }> = [
   {
     id: "ptr",
-    title: "ads_console_c2_kind_ptr",
+    title: "ads_console_group_ptr",
     body: "ads_console_c2_placements_ptr_body",
-    href: "/admin/ptr-reveal-ads",
+    // 옛 목록 주소(/admin/ptr-reveal-ads)는 넘김 페이지 — 우선순위는 광고마다 「자세히 편집」(/admin/ptr-reveal-ads/[id])에서 고친다
+    href: "/admin/advertising/ads?group=ptr",
   },
   {
     id: "intro",
-    title: "ads_console_c2_kind_intro",
+    title: "ads_console_group_intro",
     body: "ads_console_c2_placements_intro_body",
     href: "/admin/platform-promotion/intro",
   },
   {
     id: "home_banner",
-    title: "ads_console_c2_kind_home_banner",
+    title: "ads_console_group_home_banner",
     body: "ads_console_c2_placements_home_banner_body",
     href: "/admin/menus/home-layout",
   },
@@ -57,7 +59,7 @@ function PlacementsInner() {
   ];
   const tab = resolveAdminTabValue(sp?.get("tab"), tabs, "board");
   return (
-    <div className="space-y-4 p-4" data-ads-console-placements="1">
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-placements="1">
       <AdminPageHeader titleKey="ads_console_c2_placements_title" descriptionKey="ads_console_c2_placements_desc" />
       <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_placements_title")} defaultValue="board" resetParams={["page", "domain"]} />
       {tab === "board" ? (

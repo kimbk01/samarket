@@ -7,14 +7,26 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadHomeLayoutFromStore } from "@/lib/home/load-home-layout-server";
 import { DELIVERY_BANNER_CREATIVE_READINESS } from "@/lib/stores/advertising/delivery-ad-banner-creative-readiness";
 import {
+  ADS_CONSOLE_EVENT_INLINE_NOT_SERVED,
   adsConsoleRowFromLedger,
   adsConsoleRowsFromHomeBanners,
   type AdsConsoleRowWithSource,
 } from "@/lib/admin/ads-console/list-model";
 import { adsConsoleKindsOfGroup } from "@/lib/admin/ads-console/kinds";
+import { ADMIN_AD_DELETE_KINDS } from "@/lib/admin/access/admin-ads-authority";
+import { ADS_LEDGER_KINDS } from "@/lib/admin/ads-ledger/ad-ledger-presentation";
+import { ADMIN_DELIVERY_AD_PRODUCTS } from "@/lib/stores/advertising/admin-delivery-ad-contract";
+import {
+  CASH_AD_ENTRY_KINDS,
+  POINT_AD_ENTRY_TYPES,
+  POINT_AD_RELATED_TYPES,
+  cashAdRef,
+} from "@/lib/admin/ads-console/c2/payments-model";
 import type { AdsConsoleKind, AdsConsoleListFilter } from "@/lib/admin/ads-console/types";
 
 export const ADS_CONSOLE_LEDGER_ROWS_RPC = "admin_ads_ledger_rows";
+/** 한 건 원장 행 (20271201130000) — 원천 표마다 id 로 먼저 좁힌다. DB 적용 전이면 위 전체 함수로 되돌아간다. */
+export const ADS_CONSOLE_LEDGER_ROW_RPC = "admin_ads_ledger_row";
 /** 한 번에 읽는 원장 행 상한 (PostgREST 최대 행 수 이하) — 넘으면 `truncated` */
 export const ADS_CONSOLE_ROW_CAP = 1000;
 
@@ -135,6 +147,10 @@ export async function loadAdsConsoleRows(
     truncated = raw.length >= ADS_CONSOLE_ROW_CAP;
     const now = Date.now();
     rows = raw.map((r) => adsConsoleRowFromLedger(r, now)).filter((r): r is AdsConsoleRowWithSource => r != null);
+    // 이벤트 INLINE 피드 배너는 화면에서 「종료 · 노출 안 함」 — 상태 거름이 종료가 아니면 빼서 거름 결과와 맞춘다
+    if (filter.status && filter.status !== "ended") {
+      rows = rows.filter((r) => r.endedReason !== ADS_CONSOLE_EVENT_INLINE_NOT_SERVED);
+    }
   }
 
   let homeBannersFailed = false;
@@ -170,6 +186,23 @@ export async function loadAdsConsoleRow(
     if (layout.source !== "db") return null;
     return adsConsoleRowsFromHomeBanners(layout.config.banners, Date.now(), language).find((r) => r.id === id) ?? null;
   }
+  if (!UUID_RE.test(id)) return null;
+  const single = await sb
+    .rpc(ADS_CONSOLE_LEDGER_ROW_RPC, {
+      p_kind: kind,
+      p_id: id,
+      p_popup_winner_ids: [] as string[],
+      p_pending_asset: DELIVERY_BANNER_CREATIVE_READINESS.pendingAssetPath,
+      p_now: new Date().toISOString(),
+    })
+    .select(LEDGER_SELECT)
+    .limit(1);
+  if (!single.error) {
+    const raw = (Array.isArray(single.data) ? single.data : []) as unknown as Record<string, unknown>[];
+    return raw.length ? adsConsoleRowFromLedger(raw[0]) : null;
+  }
+  if (!isMissingRpcError(single.error)) throw new Error(single.error.message);
+  // 한 건 함수가 아직 운영 DB 에 없음 (배포가 DB 적용보다 먼저) — 예전 경로(전체 원장 → 거름)
   const { data, error } = await sb
     .rpc(ADS_CONSOLE_LEDGER_ROWS_RPC, ledgerArgs())
     .select(LEDGER_SELECT)
@@ -181,10 +214,20 @@ export async function loadAdsConsoleRow(
   return raw.length ? adsConsoleRowFromLedger(raw[0]) : null;
 }
 
+const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+/** PostgREST 함수 없음(PGRST202) · Postgres 함수 없음(42883) */
+export function isMissingRpcError(e: { code?: string | null; message?: string | null } | null | undefined): boolean {
+  if (!e) return false;
+  return e.code === "PGRST202" || e.code === "42883";
+}
+
 export type AdsConsoleHistoryEntry = {
   at: string;
   action: string;
   actorId: string | null;
+  /** 처리자 닉네임 (profiles) — 없으면 null → 화면 「처리자 확인 못 함」 */
+  actorName: string | null;
   reason: string | null;
 };
 
@@ -195,6 +238,41 @@ export type AdsConsoleMoneyEntry = {
   currency: "point" | "cash";
 };
 
+/**
+ * 광고 감사 기록의 target_type 전부 — `audit_logs_target_idx (target_type, target_id, created_at)` 를 타도록
+ * target_id 만이 아니라 target_type 도 함께 건다. 쓰는 곳(코드·마이그레이션 원문):
+ * - `ad:<kind>` — admin_ad_delete/undelete(20271107210001 · 삭제 종류) · admin_ad_sanction_record(20271201120000 · 원장 종류) ·
+ *   admin_platform_popup_owner_end_with_refund(`ad:popup_owner`) · 인트로(`ad:intro`)
+ * - `feed_ad_request` · `feed_ad_campaign` — 피드 배너 수명 함수(20271105100000 · 20271107200002 · 20271127110000) ·
+ *   feed-ad-admin-actions · admin-reject-feed-ad-request · dispatch-ads-console-action
+ * - `community_promotion_order`(20271105100200 · 20271105100300) · `trade_promotion_order`(20270522120400)
+ * - `platform_popup_campaign` · `platform_popup_owner_request` — lib/platform-popup/*
+ * - `advertising:<family>` — persistAdvertisingAdminMemo(workspace-memo-gate) · `delivery_ad_<product>` — 배달 광고 조치 메모
+ */
+const AD_FAMILY_MEMO_TYPES = [
+  "boost_community",
+  "boost_trade",
+  "feed_banner",
+  "delivery_banner",
+  "delivery_sponsored",
+  "platform_popup_request",
+  "platform_popup_campaign",
+] as const;
+export const ADS_CONSOLE_AUDIT_TARGET_TYPES: readonly string[] = [
+  ...new Set([
+    ...ADMIN_AD_DELETE_KINDS.map((k) => `ad:${k}`),
+    ...ADS_LEDGER_KINDS.map((k) => `ad:${k}`),
+    "feed_ad_request",
+    "feed_ad_campaign",
+    "community_promotion_order",
+    "trade_promotion_order",
+    "platform_popup_campaign",
+    "platform_popup_owner_request",
+    ...AD_FAMILY_MEMO_TYPES.map((f) => `advertising:${f}`),
+    ...ADMIN_DELIVERY_AD_PRODUCTS.map((p) => `delivery_ad_${p}`),
+  ]),
+];
+
 /** 이력 (감사 기록 — 이 광고 id · 연결 신청/캠페인 id) */
 export async function loadAdsConsoleHistory(sb: SupabaseClient, ids: string[]): Promise<AdsConsoleHistoryEntry[]> {
   const uniq = [...new Set(ids.filter(Boolean))];
@@ -202,6 +280,7 @@ export async function loadAdsConsoleHistory(sb: SupabaseClient, ids: string[]): 
   const { data, error } = await sb
     .from("audit_logs")
     .select("created_at, action, actor_id, after_json")
+    .in("target_type", [...ADS_CONSOLE_AUDIT_TARGET_TYPES])
     .in("target_id", uniq)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -209,13 +288,26 @@ export async function loadAdsConsoleHistory(sb: SupabaseClient, ids: string[]): 
     console.error("[ads-console] history read failed", error.message);
     return [];
   }
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => {
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  // 처리자 이름 — 이력 30줄의 처리자를 한 번에 (N+1 없음)
+  const actorIds = [...new Set(rows.map((r) => (r.actor_id ? String(r.actor_id) : "")).filter(Boolean))];
+  const names = new Map<string, string>();
+  if (actorIds.length) {
+    const { data: profs, error: pErr } = await sb.from("profiles").select("id, nickname").in("id", actorIds);
+    if (pErr) console.error("[ads-console] history actor names failed", pErr.message);
+    for (const p of (profs ?? []) as Array<{ id?: string; nickname?: string | null }>) {
+      if (p.id && p.nickname) names.set(String(p.id), String(p.nickname));
+    }
+  }
+  return rows.map((r) => {
     const after = (r.after_json ?? null) as Record<string, unknown> | null;
     const reason = after && typeof after.reason === "string" ? after.reason : null;
+    const actorId = r.actor_id ? String(r.actor_id) : null;
     return {
       at: String(r.created_at ?? ""),
       action: String(r.action ?? ""),
-      actorId: r.actor_id ? String(r.actor_id) : null,
+      actorId,
+      actorName: actorId ? (names.get(actorId) ?? null) : null,
       reason,
     };
   });
@@ -236,14 +328,57 @@ export async function loadAdsConsoleReportCount(sb: SupabaseClient, campaignId: 
   return count ?? 0;
 }
 
-/** 결제·환불 기록 (포인트 원장 · 이 광고에 연결된 행) */
-export async function loadAdsConsolePointMoney(sb: SupabaseClient, ids: string[]): Promise<AdsConsoleMoneyEntry[]> {
-  const uniq = [...new Set(ids.filter(Boolean))];
-  if (!uniq.length) return [];
-  const ors = uniq.flatMap((id) => [`related_id.eq.${id}`, `related_id.like.*${id}*`]).join(",");
+/** 포인트 원장에서 광고 id 가 들어가는 related_id 꼴 (마이그레이션 원문 · payments-model 머리말) */
+function pointRelatedIdForms(id: string): { exact: string[]; prefixes: string[] } {
+  return {
+    exact: [id, `hold:${id}`, `capture:${id}`, `hold_insert_fail_release:${id}`, `feed-ad-end-refund:${id}`],
+    prefixes: [`renew:${id}:`, `renew-refund:${id}:`],
+  };
+}
+
+const POINT_LEDGER_MONEY_SELECT = "created_at, entry_type, amount, related_type, related_id";
+
+/**
+ * 결제·환불 기록 (포인트 원장 · 이 광고에 연결된 행).
+ * 광고주 회원(`user_id`)으로 먼저 좁혀 `idx_point_ledger_user_created_at` 를 타고, related_id 는 실제로 쓰는 꼴만 맞춘다
+ * (예전: 앞 와일드카드 LIKE OR → 표 전체 훑기). 보류 해제·보상(`release:`·`compensate:<보류 id>`)은 보류 표 id 로 찾는다.
+ * 광고주 회원을 모르면(신청 기록 없는 회원 캠페인) 읽지 않는다.
+ */
+export async function loadAdsConsolePointMoney(
+  sb: SupabaseClient,
+  ids: string[],
+  advertiserUserId: string | null
+): Promise<AdsConsoleMoneyEntry[]> {
+  const uniq = [...new Set(ids.filter((x) => UUID_RE.test(x)))];
+  if (!uniq.length || !advertiserUserId || !UUID_RE.test(advertiserUserId)) return [];
+  const [feedHolds, promoHolds] = await Promise.all([
+    sb.from("feed_ad_point_holds").select("id").in("request_id", uniq).limit(20),
+    sb.from("promotion_point_holds").select("id").in("promotion_order_id", uniq).limit(20),
+  ]);
+  const holdIds = [
+    ...((feedHolds.data ?? []) as Array<{ id: string }>).map((h) => String(h.id)),
+    ...((promoHolds.data ?? []) as Array<{ id: string }>).map((h) => String(h.id)),
+  ].filter((x) => UUID_RE.test(x));
+  const exact = new Set<string>();
+  const prefixes: string[] = [];
+  for (const id of uniq) {
+    const f = pointRelatedIdForms(id);
+    f.exact.forEach((x) => exact.add(x));
+    prefixes.push(...f.prefixes);
+  }
+  for (const h of holdIds) {
+    exact.add(`release:${h}`);
+    exact.add(`compensate:${h}`);
+  }
+  const quote = (v: string) => `"${v}"`;
+  const ors = [
+    `related_id.in.(${[...exact].map(quote).join(",")})`,
+    ...prefixes.map((p) => `related_id.like.${quote(`${p}*`)}`),
+  ].join(",");
   const { data, error } = await sb
     .from("point_ledger")
-    .select("created_at, entry_type, amount")
+    .select(POINT_LEDGER_MONEY_SELECT)
+    .eq("user_id", advertiserUserId)
     .or(ors)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -251,10 +386,70 @@ export async function loadAdsConsolePointMoney(sb: SupabaseClient, ids: string[]
     console.error("[ads-console] point money read failed", error.message);
     return [];
   }
-  return ((data ?? []) as Array<Record<string, unknown>>).map((r) => ({
-    at: String(r.created_at ?? ""),
-    entryType: String(r.entry_type ?? ""),
-    amount: Number(r.amount ?? 0) || 0,
-    currency: "point" as const,
-  }));
+  return ((data ?? []) as Array<Record<string, unknown>>)
+    .filter((r) => isPointAdLedgerRow(r))
+    .map((r) => ({
+      at: String(r.created_at ?? ""),
+      entryType: String(r.entry_type ?? ""),
+      amount: Number(r.amount ?? 0) || 0,
+      currency: "point" as const,
+    }));
+}
+
+function isPointAdLedgerRow(r: Record<string, unknown>): boolean {
+  const et = String(r.entry_type ?? "");
+  if ((POINT_AD_ENTRY_TYPES as readonly string[]).includes(et)) return true;
+  return (et === "spend" || et === "refund") && (POINT_AD_RELATED_TYPES as readonly string[]).includes(String(r.related_type ?? ""));
+}
+
+/**
+ * 결제·환불 기록 (비즈니스 캐시 원장 · 매장 광고: 배달 배너·매장 홍보·사장님 팝업).
+ * 매장(`store_id`)으로 먼저 좁혀 `business_cash_ledger_store_created_idx` 를 타고, 광고 연결은 결제 화면과 같은 규칙(`cashAdRef`):
+ * 차감 = related_id(신청·캠페인 id) · 환급 = meta.campaign_id 또는 idempotency_key `bc_refund:<종류>:<id>` 또는 펀딩 id.
+ */
+export async function loadAdsConsoleCashMoney(
+  sb: SupabaseClient,
+  ids: string[],
+  storeId: string | null
+): Promise<AdsConsoleMoneyEntry[]> {
+  const uniq = [...new Set(ids.filter((x) => UUID_RE.test(x)))];
+  if (!uniq.length || !storeId || !UUID_RE.test(storeId)) return [];
+  const [ledger, fundings] = await Promise.all([
+    sb
+      .from("business_cash_ledger")
+      .select("created_at, entry_kind, direction, amount_minor, related_type, related_id, idempotency_key, meta")
+      .eq("store_id", storeId)
+      .in("entry_kind", [...CASH_AD_ENTRY_KINDS])
+      .order("created_at", { ascending: false })
+      .limit(300),
+    sb.from("delivery_ad_canonical_bc_fundings").select("id").eq("store_id", storeId).in("application_id", uniq).limit(50),
+  ]);
+  if (ledger.error) {
+    console.error("[ads-console] cash money read failed", ledger.error.message);
+    return [];
+  }
+  const want = new Set(uniq);
+  const fundingIds = new Set(((fundings.data ?? []) as Array<{ id: string }>).map((f) => String(f.id)));
+  const rows = ((ledger.data ?? []) as Array<Record<string, unknown>>).filter((r) => {
+    const ref = cashAdRef({
+      entry_kind: String(r.entry_kind ?? ""),
+      related_type: String(r.related_type ?? ""),
+      related_id: String(r.related_id ?? ""),
+      idempotency_key: r.idempotency_key == null ? null : String(r.idempotency_key),
+      meta: r.meta,
+    });
+    if (!ref) return false;
+    if ("fundingId" in ref) return fundingIds.has(ref.fundingId);
+    return want.has(ref.applicationId);
+  });
+  return rows.slice(0, 30).map((r) => {
+    const amt = Math.abs(Number(r.amount_minor ?? 0) || 0);
+    return {
+      at: String(r.created_at ?? ""),
+      // 화면 문구 키가 포인트 원장 이름(ad_purchase·ad_refund)으로 되어 있어 같은 이름으로 맞춘다
+      entryType: /_SPEND$/.test(String(r.entry_kind ?? "")) ? "ad_purchase" : "ad_refund",
+      amount: r.direction === "debit" ? -amt : amt,
+      currency: "cash" as const,
+    };
+  });
 }

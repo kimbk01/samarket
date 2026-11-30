@@ -182,8 +182,11 @@ export function AdminPlatformEventDistributionPanel({
   const [pushBody, setPushBody] = useState("");
   const [bellTitle, setBellTitle] = useState("");
   const [bellBody, setBellBody] = useState("");
+  // 설계 v3 §6-3 (2026-12-01): 이벤트 배너 = 마켓 홈·정보공유 위 큰 그림(HERO) 1장만 — 피드 사이(INLINE)는 앱 공개 후보에서 빠진다
   const [bannerPresentation, setBannerPresentation] =
-    useState<EventBannerPresentation>("INLINE_BANNER");
+    useState<EventBannerPresentation>("HERO_BANNER");
+  /** 이미 저장된 옛 INLINE 배포 — 고르기는 유지(끄기·HERO 로 바꾸기용), 새로 켜기는 막는다 */
+  const [savedBannerInline, setSavedBannerInline] = useState(false);
   const [bannerPlacement, setBannerPlacement] = useState<EventBannerPlacement>("TRADE_HOME");
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — bannerImageUrl 은 모바일형(2:1) (2026-11-30) */
@@ -394,7 +397,9 @@ export function AdminPlatformEventDistributionPanel({
           nextBellRef = row.channelRefId ? String(row.channelRefId) : null;
         }
         if (row.channel === "banner") {
-          setBannerPresentation(normalizeEventBannerPresentation(String(cfg.presentation ?? "")));
+          const savedPresentation = normalizeEventBannerPresentation(String(cfg.presentation ?? ""));
+          setBannerPresentation(savedPresentation);
+          setSavedBannerInline(savedPresentation === "INLINE_BANNER" && Boolean(row.channelRefId));
           const nextPlacement = String(cfg.placement ?? "TRADE_HOME");
           setBannerPlacement(
             isEventBannerPlacement(nextPlacement) ? nextPlacement : "TRADE_HOME"
@@ -439,6 +444,10 @@ export function AdminPlatformEventDistributionPanel({
       setError(
         safeT("admin_platform_events_popup_benefit_required")
       );
+      return;
+    }
+    if (toggles.banner && bannerPresentation === "INLINE_BANNER" && !savedBannerInline) {
+      setError(t("admin_event_banner_inline_disabled"));
       return;
     }
     if (toggles.banner && !bannerCompatOk) {
@@ -537,7 +546,9 @@ export function AdminPlatformEventDistributionPanel({
           // 라운지 인라인 배너 그림 2종 누락 — 코드값 대신 문구
           json.error === "community_creative_pair_required" || bannerErr === "community_creative_pair_required"
             ? t("admin_feed_err_community_creative_pair_required")
-            : json.error || safeT("admin_platform_events_distribution_partial_fail")
+            : json.error === "event_inline_banner_disabled" || bannerErr === "event_inline_banner_disabled"
+              ? t("admin_event_banner_inline_disabled")
+              : json.error || safeT("admin_platform_events_distribution_partial_fail")
         );
         return;
       }
@@ -557,6 +568,7 @@ export function AdminPlatformEventDistributionPanel({
   }, [
     eventId,
     eventTitle,
+    savedBannerInline,
     toggles,
     bannerPresentation,
     bannerPlacement,
@@ -821,13 +833,19 @@ export function AdminPlatformEventDistributionPanel({
         {toggles.banner ? (
           <div className="ml-6 space-y-3" data-admin-event-banner-editor="1">
             <div className="grid gap-2 sm:grid-cols-2" data-admin-banner-presentation-from-registry="1">
-              {listEventBannerPresentations().map((value) => (
+              {listEventBannerPresentations().map((value) => {
+                const inlineBlocked = value === "INLINE_BANNER" && !savedBannerInline;
+                return (
                 <AdminListItemButton
                   key={value}
                   selected={bannerPresentation === value}
                   className="border border-sam-border px-3 text-sm"
                   data-admin-banner-presentation={value}
+                  data-admin-banner-presentation-disabled={inlineBlocked ? "1" : "0"}
+                  disabled={inlineBlocked}
+                  aria-disabled={inlineBlocked}
                   onClick={() => {
+                    if (inlineBlocked) return;
                     setBannerPresentation(value);
                     const legal = listEventBannerPlacementsForPresentation(value);
                     if (!legal.includes(bannerPlacement) && legal[0]) {
@@ -839,10 +857,11 @@ export function AdminPlatformEventDistributionPanel({
                     {eventBannerPresentationLabel(value, lang)}
                   </div>
                   <div className="mt-0.5 text-xs text-sam-muted">
-                    {eventBannerImageGuidance(value, lang)}
+                    {value === "INLINE_BANNER" ? t("admin_event_banner_inline_disabled") : eventBannerImageGuidance(value, lang)}
                   </div>
                 </AdminListItemButton>
-              ))}
+                );
+              })}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">

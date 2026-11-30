@@ -100,11 +100,11 @@ describe("AL-11 관리자 조치가 이벤트 저장보다 우선", () => {
     expect(fake.tables.feed_ad_creatives).toHaveLength(1);
   });
 
-  it("이벤트가 끈 종료(system)는 다시 켜면 active", async () => {
+  it("이벤트가 끈 종료(system)는 다시 켜도 active 로 두지 않는다 (설계 v3 §6-3 · 이벤트 INLINE 앱 미노출 · 자리 상한 미차지)", async () => {
     const fake = seed({});
     await save(fake.sb, {}, false);
     expect(fake.tables.feed_ad_campaigns![0]).toMatchObject({ status: "ended", paused_by: "system" });
     await save(fake.sb, { imageUrl: "https://cdn.example.com/old.png" });
-    expect(fake.tables.feed_ad_campaigns![0]).toMatchObject({ status: "active", paused_by: null });
+    expect(fake.tables.feed_ad_campaigns![0]).toMatchObject({ status: "draft", paused_by: null });
   });
 });
