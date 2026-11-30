@@ -23,6 +23,7 @@ import {
   LAUNCH_INTRO_POOL_NAME_MAX,
   LAUNCH_INTRO_POOL_POLICY_KEY,
   normalizeLaunchIntroPoolKind,
+  normalizeLaunchIntroPoolLocale,
   normalizeLaunchIntroPoolPolicy,
   selectLiveLaunchIntroPoolRows,
   validateLaunchIntroPoolInput,
@@ -30,6 +31,7 @@ import {
   type LaunchIntroPoolImageMime,
   type LaunchIntroPoolInput,
   type LaunchIntroPoolKind,
+  type LaunchIntroPoolLocale,
   type LaunchIntroPoolPayload,
   type LaunchIntroPoolPolicy,
 } from "@/lib/launch-intro/pool";
@@ -56,6 +58,8 @@ export type LaunchIntroPoolRow = {
   show_ad_label: boolean;
   /** 마이그레이션 20271117140000 전이면 열이 없어 'ad' 로 채운다 */
   kind: LaunchIntroPoolKind;
+  /** 결함 2 — 마이그레이션 20271130100000 전이면 열이 없어 'all' 로 채운다 */
+  locale: LaunchIntroPoolLocale;
   created_at: string;
   updated_at: string;
 };
@@ -70,35 +74,60 @@ export function normalizeLaunchIntroPoolRow(raw: unknown): LaunchIntroPoolRow {
   const r = (raw ?? {}) as Record<string, unknown>;
   const rest = { ...r };
   delete rest.created_by;
-  return { ...(rest as unknown as LaunchIntroPoolRow), kind: normalizeLaunchIntroPoolKind(r.kind) };
+  return {
+    ...(rest as unknown as LaunchIntroPoolRow),
+    kind: normalizeLaunchIntroPoolKind(r.kind),
+    locale: normalizeLaunchIntroPoolLocale(r.locale),
+  };
 }
 
-/** 열 없음 오류(PostgREST 스키마 캐시 PGRST204 · Postgres 42703)가 `kind` 열 때문인가 */
-export function isMissingKindColumnError(
-  error: { code?: string | null; message?: string | null } | null | undefined
+/** 열 없음 오류(PostgREST 스키마 캐시 PGRST204 · Postgres 42703)가 그 열 때문인가 */
+export function isMissingPoolColumnError(
+  error: { code?: string | null; message?: string | null } | null | undefined,
+  column: string
 ): boolean {
   if (!error) return false;
   if (error.code !== "PGRST204" && error.code !== "42703") return false;
-  return /\bkind\b/.test(String(error.message ?? ""));
+  return new RegExp(`\\b${column}\\b`).test(String(error.message ?? ""));
+}
+
+/** 열 없음 오류가 `kind` 열 때문인가 */
+export function isMissingKindColumnError(
+  error: { code?: string | null; message?: string | null } | null | undefined
+): boolean {
+  return isMissingPoolColumnError(error, "kind");
 }
 
 type WriteError = { code?: string; message?: string } | null;
 
+/** 운영 DB 에 아직 없을 수 있는 열과 그 기본값 — 기본값이면 열을 빼고 저장해도 결과가 같다 */
+const OPTIONAL_POOL_COLUMNS = { kind: "ad", locale: "all" } as const;
+type OptionalPoolColumn = keyof typeof OPTIONAL_POOL_COLUMNS;
+
 /**
- * `kind` 를 쓰는 저장 — 열이 없으면: 'ad'(= 열 기본값)는 `kind` 를 빼고 한 번 더, 다른 종류는 `kindMissing`.
+ * 나중에 생긴 열(`kind` · `locale`)을 쓰는 저장 — 열이 없으면: 열 기본값은 그 열을 빼고 한 번 더,
+ * 다른 값은 `missingColumn`(화면은 `${열}_column_missing` 으로 알린다).
  * `write` 는 같은 조건으로 다시 부를 수 있어야 한다(조건부 갱신 · 삽입).
  */
 export async function writeLaunchIntroPoolWithKindTolerance<T>(
   row: Record<string, unknown>,
   write: (row: Record<string, unknown>) => PromiseLike<{ data: T | null; error: WriteError }>
-): Promise<{ data: T | null; error: WriteError; kindMissing: boolean }> {
-  const first = await write(row);
-  if (!("kind" in row) || !isMissingKindColumnError(first.error)) return { ...first, kindMissing: false };
-  if (row.kind !== "ad") return { data: null, error: first.error, kindMissing: true };
-  const withoutKind = { ...row };
-  delete withoutKind.kind;
-  const second = await write(withoutKind);
-  return { ...second, kindMissing: false };
+): Promise<{ data: T | null; error: WriteError; kindMissing: boolean; missingColumn: OptionalPoolColumn | null }> {
+  let cur = row;
+  for (let i = 0; i <= Object.keys(OPTIONAL_POOL_COLUMNS).length; i++) {
+    const res = await write(cur);
+    const col = (Object.keys(OPTIONAL_POOL_COLUMNS) as OptionalPoolColumn[]).find(
+      (c) => c in cur && isMissingPoolColumnError(res.error, c)
+    );
+    if (!col) return { ...res, kindMissing: false, missingColumn: null };
+    if (cur[col] !== OPTIONAL_POOL_COLUMNS[col]) {
+      return { data: null, error: res.error, kindMissing: col === "kind", missingColumn: col };
+    }
+    const next = { ...cur };
+    delete next[col];
+    cur = next;
+  }
+  return { data: null, error: { code: "retry_exhausted" }, kindMissing: false, missingColumn: null };
 }
 
 function interpretLaunchIntroPoolPolicyRead(
@@ -182,6 +211,8 @@ export async function listLaunchIntroPoolRows(sb: Sb): Promise<R<{ rows: LaunchI
 /** 발견 응답이 쓰는 열만 (빌드 전 감사 I2 — `kind` 등 없을 수 있는 열은 넣지 않는다) */
 export const LAUNCH_INTRO_POOL_LIVE_COLS =
   "id, status, sort_order, start_at, end_at, image_path, image_sha256, image_mime, background_color, duration_ms, cta_href, show_ad_label, created_at";
+/** 결함 2: 언어 열을 더한 발견 조회 — 열이 없으면(마이그레이션 전) 위 열로 다시 읽고 모두 'all' */
+export const LAUNCH_INTRO_POOL_LIVE_COLS_WITH_LOCALE = `${LAUNCH_INTRO_POOL_LIVE_COLS}, locale`;
 
 export type LaunchIntroPoolLiveRow = Pick<
   LaunchIntroPoolRow,
@@ -198,20 +229,37 @@ export type LaunchIntroPoolLiveRow = Pick<
   | "cta_href"
   | "show_ad_label"
   | "created_at"
->;
+> & { locale?: LaunchIntroPoolLocale | null };
 
 /**
  * 빌드 전 감사 I2: 앱 시작·복귀마다 부르는 발견 응답 전용 조회 — 켜진(`active`) 행만 · 필요한 열만.
  * 순서·상한은 어드민 목록과 같다. 표가 없으면(마이그레이션 전) 빈 목록.
  */
+/**
+ * 재감사: 언어 열이 없는 DB(마이그레이션 전)면 이 서버 인스턴스에서는 다음부터 바로 예전 열로 읽는다
+ * — 앱 시작마다 조회 2번·Postgres 오류 1건이 쌓이지 않게. 마이그레이션 뒤 새 배포(새 인스턴스)부터 언어 열을 읽는다.
+ */
+let liveLocaleColumnMissing = false;
+
+/** @internal vitest */
+export function __resetLaunchIntroPoolServerForTests(): void {
+  liveLocaleColumnMissing = false;
+}
+
 export async function listLiveLaunchIntroPoolRows(sb: Sb): Promise<R<{ rows: LaunchIntroPoolLiveRow[] }>> {
-  const { data, error } = await sb
-    .from("launch_intro_creatives")
-    .select(LAUNCH_INTRO_POOL_LIVE_COLS)
-    .eq("status", "active")
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false })
-    .limit(200);
+  const read = (cols: string) =>
+    sb
+      .from("launch_intro_creatives")
+      .select(cols)
+      .eq("status", "active")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(200);
+  let { data, error } = await read(liveLocaleColumnMissing ? LAUNCH_INTRO_POOL_LIVE_COLS : LAUNCH_INTRO_POOL_LIVE_COLS_WITH_LOCALE);
+  if (!liveLocaleColumnMissing && isMissingPoolColumnError(error, "locale")) {
+    liveLocaleColumnMissing = true;
+    ({ data, error } = await read(LAUNCH_INTRO_POOL_LIVE_COLS));
+  }
   if (error) {
     return error.code === "42P01" || error.code === "PGRST205"
       ? { ok: true, rows: [] }
@@ -237,6 +285,7 @@ export async function buildLaunchIntroPoolPayload(sb: Sb): Promise<LaunchIntroPo
     startAtMs: r.start_at ? Date.parse(r.start_at) : 0,
     endAtMs: r.end_at ? Date.parse(r.end_at) : 0,
     sortOrder: r.sort_order,
+    locale: normalizeLaunchIntroPoolLocale(r.locale),
   }));
   const revision = createHash("sha256")
     .update(JSON.stringify([policy.policy, entries.map((e) => ({ ...e, url: undefined }))]))
@@ -280,7 +329,7 @@ export async function createLaunchIntroPoolCreative(
     .from(LAUNCH_INTRO_PUBLIC_BUCKET)
     .upload(path, bytes, { contentType: mime, cacheControl: "31536000", upsert: false });
   if (up.error && !/exists|duplicate/i.test(up.error.message)) return rejectWithDraftCleanup("asset_copy_failed", 500);
-  const { data, error, kindMissing } = await writeLaunchIntroPoolWithKindTolerance(
+  const { data, error, missingColumn } = await writeLaunchIntroPoolWithKindTolerance(
     {
       ...v.row,
       status: v.row.status ?? "paused",
@@ -296,7 +345,7 @@ export async function createLaunchIntroPoolCreative(
   );
   if (error || !data) {
     await removeUnreferencedLaunchIntroImage(sb, path, sha256);
-    if (kindMissing) return rejectWithDraftCleanup("kind_column_missing", 409);
+    if (missingColumn) return rejectWithDraftCleanup(`${missingColumn}_column_missing`, 409);
     return { ok: false, error: "save_failed", status: 500 };
   }
   await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).remove([draftPath as string]);
@@ -326,11 +375,11 @@ export async function updateLaunchIntroPoolCreative(
   if (("kind" in v.row || "show_ad_label" in v.row) && next.kind === "ad" && next.show_ad_label === false) {
     return { ok: false, error: "ad_label_required", status: 400 };
   }
-  const { data, error, kindMissing } = await writeLaunchIntroPoolWithKindTolerance<unknown[]>(
+  const { data, error, missingColumn } = await writeLaunchIntroPoolWithKindTolerance<unknown[]>(
     { ...v.row, updated_at: new Date().toISOString() },
     (row) => sb.from("launch_intro_creatives").update(row).eq("id", id).eq("updated_at", before.updated_at).select(COLS)
   );
-  if (kindMissing) return { ok: false, error: "kind_column_missing", status: 409 };
+  if (missingColumn) return { ok: false, error: `${missingColumn}_column_missing`, status: 409 };
   if (error) return { ok: false, error: "save_failed", status: 500 };
   if (!data?.length) return { ok: false, error: "stale_revision", status: 409 };
   return { ok: true, row: normalizeLaunchIntroPoolRow(data[0]), before };
@@ -395,6 +444,7 @@ export async function duplicateLaunchIntroPoolCreative(
   };
   // 열이 있을 때만 종류를 옮긴다(없으면 기본 'ad' — 원본도 'ad' 로 읽힌 상태)
   if ("kind" in raw) row.kind = src.kind;
+  if ("locale" in raw) row.locale = src.locale;
   const { data, error } = await sb.from("launch_intro_creatives").insert(row).select(COLS).single();
   if (error || !data) return { ok: false, error: "save_failed", status: 500 };
   return { ok: true, row: normalizeLaunchIntroPoolRow(data) };

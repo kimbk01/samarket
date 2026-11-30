@@ -38,6 +38,10 @@ export function launchIntroPoolErrorText(code: string, t: T): string {
       return t("admin_launch_intro_pool_err_window");
     case "kind_column_missing":
       return t("admin_launch_intro_v3_err_kind_column_missing");
+    case "locale_column_missing":
+      return t("admin_launch_intro_v3_err_locale_column_missing");
+    case "locale_invalid":
+      return t("admin_launch_intro_v3_err_locale");
     case "ad_label_required":
       return t("admin_launch_intro_v3_err_ad_label_required");
     case "name_invalid":

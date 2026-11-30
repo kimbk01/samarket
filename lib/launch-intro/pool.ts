@@ -49,6 +49,18 @@ export function normalizeLaunchIntroPoolKind(raw: unknown): LaunchIntroPoolKind 
   return (LAUNCH_INTRO_POOL_KINDS as readonly unknown[]).includes(raw) ? (raw as LaunchIntroPoolKind) : "ad";
 }
 
+/**
+ * 디픽 인트로 결함 2 (2026-11-30 · 계획안 승인) — 소재 언어. 'all' = 모든 언어.
+ * DB 열 `locale`(마이그레이션 20271130100000) 이 아직 없으면 모두 'all' 로 읽는다.
+ * 앱에는 웹 발견이 앱 언어(ko·en)와 맞는 소재만 넘긴다(`launchIntroPoolForDevice`).
+ */
+export const LAUNCH_INTRO_POOL_LOCALES = ["all", "ko", "en"] as const;
+export type LaunchIntroPoolLocale = (typeof LAUNCH_INTRO_POOL_LOCALES)[number];
+
+export function normalizeLaunchIntroPoolLocale(raw: unknown): LaunchIntroPoolLocale {
+  return (LAUNCH_INTRO_POOL_LOCALES as readonly unknown[]).includes(raw) ? (raw as LaunchIntroPoolLocale) : "all";
+}
+
 export type LaunchIntroPoolPolicy = { enabled: boolean; showOnOsRestore: boolean };
 /** 기본: 켜짐(소재가 하나도 없으면 아무것도 안 나옴) · OS 종료 후 실행에도 보임(설계 OS-3 「포함한다」) */
 export const DEFAULT_LAUNCH_INTRO_POOL_POLICY: LaunchIntroPoolPolicy = { enabled: true, showOnOsRestore: true };
@@ -86,6 +98,8 @@ export type LaunchIntroPoolEntry = {
   startAtMs: number;
   endAtMs: number;
   sortOrder: number;
+  /** 결함 2: 소재 언어 — 네이티브는 이 칸을 읽지 않는다(웹이 걸러서 넘김) */
+  locale: LaunchIntroPoolLocale;
 };
 
 export type LaunchIntroPoolPayload = {
@@ -107,6 +121,7 @@ export type LaunchIntroPoolInput = {
   ctaHref?: unknown;
   showAdLabel?: unknown;
   kind?: unknown;
+  locale?: unknown;
 };
 
 /** 어드민 입력 → DB 열. 모르는 값은 거절(조용히 바꾸지 않음). `partial` = 수정(온 칸만). */
@@ -186,6 +201,10 @@ export function validateLaunchIntroPoolInput(
   if (has("kind")) {
     if (!(LAUNCH_INTRO_POOL_KINDS as readonly unknown[]).includes(input.kind)) return { ok: false, error: "kind_invalid" };
     row.kind = input.kind;
+  }
+  if (has("locale")) {
+    if (!(LAUNCH_INTRO_POOL_LOCALES as readonly unknown[]).includes(input.locale)) return { ok: false, error: "locale_invalid" };
+    row.locale = input.locale;
   }
   // 종류 「광고」 = 「광고」 표기 필수 (새 소재는 표기 기본값이 켜짐이라 생략 = 켜짐)
   if (row.kind === "ad" && row.show_ad_label === false) return { ok: false, error: "ad_label_required" };
@@ -268,4 +287,41 @@ export function computeLaunchIntroPoolApplied<T extends AppliedRow>(
     }
   }
   return out;
+}
+
+/**
+ * 디픽 인트로 결함 1 (2026-11-30 · 계획안 승인) — 10초 상한 때 준비 안 된 화면이 보이는 결함·보인 시간만 세기를 고친
+ * 첫 앱 빌드. 이 빌드 미만 앱에는 빈 목록을 넘겨 인트로를 그리지 않는다(구 앱에 결함을 드러내지 않음).
+ * 빌드 번호를 읽지 못해도 빈 목록(안전 쪽).
+ */
+export const LAUNCH_INTRO_NATIVE_FIXED_BUILD = { android: 91, ios: 70 } as const;
+
+export function launchIntroNativeBuildSupported(platform: string, build: string | number | null | undefined): boolean {
+  const min = platform === "android" ? LAUNCH_INTRO_NATIVE_FIXED_BUILD.android : platform === "ios" ? LAUNCH_INTRO_NATIVE_FIXED_BUILD.ios : null;
+  if (min == null) return false;
+  const n = typeof build === "number" ? build : Number.parseInt(String(build ?? "").trim(), 10);
+  return Number.isFinite(n) && n >= min;
+}
+
+/**
+ * 기기에 넘길 묶음 — 결함 1(구 앱 = 빈 목록) · 결함 2(앱 언어와 맞는 소재만: 'all' + 현재 언어).
+ * 판(revision) 끝에 언어·구 앱 표시를 붙여, 언어가 바뀌거나 앱이 업데이트되면 기기가 다시 맞춘다.
+ */
+export function launchIntroPoolForDevice(
+  pool: LaunchIntroPoolPayload,
+  device: { platform: string; build: string | number | null | undefined; language: "ko" | "en" }
+): LaunchIntroPoolPayload {
+  if (!launchIntroNativeBuildSupported(device.platform, device.build)) {
+    return { enabled: false, showOnOsRestore: pool.showOnOsRestore, revision: `${pool.revision}:old`, entries: [] };
+  }
+  const entries = pool.entries.filter((e) => {
+    const loc = normalizeLaunchIntroPoolLocale(e.locale);
+    return loc === "all" || loc === device.language;
+  });
+  return {
+    enabled: pool.enabled && entries.length > 0,
+    showOnOsRestore: pool.showOnOsRestore,
+    revision: `${pool.revision}:${device.language}`,
+    entries,
+  };
 }

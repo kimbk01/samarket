@@ -85,6 +85,14 @@ final class DibayNativeIntro {
   private(set) var finished = false
   private var overlay: UIView?
   private var drawnAt: Date?
+  /**
+   * 디픽 인트로 결함 1 (2026-11-30 · 계획안 승인): 표시 시간은 「화면에 보인 시간」만 센다 — 앱이 비활성(잠금·홈·전화 등)인
+   * 동안은 멈추고, 다시 활성이면 남은 시간만 센다. visibleSince = 지금 보이기 시작한 때(nil = 가려짐), visibleAccum = 앞서 보인 합계(초).
+   * 10초 상한은 그대로 — iOS 는 인트로 아래에 시작 화면 이어 보이기가 항상 깔려 있어 상한에 걷혀도 준비 안 된 화면이 보이지 않는다.
+   */
+  private var visibleSince: Date?
+  private var visibleAccum: TimeInterval = 0
+  private var activityObserversInstalled = false
   private var homeReady = false
   private var skipRequested = false
   /** 빌드 전 감사 N4: 홈 준비 전에 소재를 누름 — 준비되는 즉시(또는 상한에) 이동 */
@@ -130,6 +138,8 @@ final class DibayNativeIntro {
     skipRequested = false
     clickPending = false
     drawnAt = nil
+    visibleSince = nil
+    visibleAccum = 0
     guard let m = readManifest(), m["enabled"] as? Bool == true else { return }
     if restoreHint == "restore" && (m["showOnOsRestore"] as? Bool) != true { return }
     let now = Date().timeIntervalSince1970 * 1000
@@ -258,6 +268,9 @@ final class DibayNativeIntro {
   private func markDrawn() {
     guard drawnAt == nil, let e = selected, !finished else { return }
     drawnAt = Date()
+    visibleSince = UIApplication.shared.applicationState == .active ? drawnAt : nil
+    visibleAccum = 0
+    installActivityObserversIfNeeded()
     NSLog("[DibayNativeIntro] drawn id=%@", e.id)
     emit("impression", href: nil)
     DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(e.durationMs)) { [weak self] in
@@ -342,9 +355,43 @@ final class DibayNativeIntro {
       finish(reason: "click", href: e.ctaHref)
       return
     }
-    guard let drawnAt else { return }
-    let elapsed = Date().timeIntervalSince(drawnAt) * 1000 >= Double(e.durationMs)
+    guard drawnAt != nil else { return }
+    let elapsed = visibleElapsed() * 1000 >= Double(e.durationMs)
     if homeReady && (elapsed || skipRequested) { finish(reason: skipRequested ? "skip" : "complete", href: nil) }
+  }
+
+  /** 결함 1: 지금까지 화면에 보인 시간(초) */
+  private func visibleElapsed() -> TimeInterval {
+    visibleAccum + (visibleSince.map { Date().timeIntervalSince($0) } ?? 0)
+  }
+
+  private func installActivityObserversIfNeeded() {
+    guard !activityObserversInstalled else { return }
+    activityObserversInstalled = true
+    let nc = NotificationCenter.default
+    nc.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.onHostInactive()
+    }
+    nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      self?.onHostActive()
+    }
+  }
+
+  /** 결함 1: 앱이 가려짐 — 보인 시간 세기를 멈춘다 */
+  private func onHostInactive() {
+    guard !finished, drawnAt != nil, let since = visibleSince else { return }
+    visibleAccum += Date().timeIntervalSince(since)
+    visibleSince = nil
+  }
+
+  /** 결함 1: 앱이 다시 보임 — 남은 시간만 센다 */
+  private func onHostActive() {
+    guard !finished, let e = selected, drawnAt != nil, visibleSince == nil else { return }
+    visibleSince = Date()
+    let remainingMs = max(0, Double(e.durationMs) - visibleAccum * 1000)
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(remainingMs))) { [weak self] in
+      self?.maybeFinish()
+    }
   }
 
   @objc private func onSkip() {

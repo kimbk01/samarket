@@ -130,7 +130,8 @@ describe("I2 — 발견 응답은 켜진 행 · 필요한 열만", () => {
     const payload = await buildLaunchIntroPoolPayload(sb);
     const q = calls.find((c) => c.table === "launch_intro_creatives")!;
     expect(q.ops).toEqual([
-      ["select", [LAUNCH_INTRO_POOL_LIVE_COLS]],
+      // 결함 2 (2026-11-30): 언어 열을 더해 읽는다(열이 없으면 아래 열로 다시)
+      ["select", [`${LAUNCH_INTRO_POOL_LIVE_COLS}, locale`]],
       ["eq", ["status", "active"]],
       ["order", ["sort_order", { ascending: true }]],
       ["order", ["created_at", { ascending: false }]],

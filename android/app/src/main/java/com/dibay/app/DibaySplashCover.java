@@ -129,6 +129,20 @@ final class DibaySplashCover {
     }
   }
 
+  /**
+   * 디픽 인트로 결함 1 (2026-11-30 · 계획안 승인 · docs/audit/dipick-intro-defects-apply-plan-2026-11-30.md):
+   * 인트로 10초 상한에 홈이 아직 준비 안 됐을 때 — 인트로를 걷은 직후(같은 메인 메시지) 같은 덮개를 깐다. 그렇지 않으면
+   * 준비 안 된 WebView(흰 화면)가 보인다. 걷는 곳은 그대로(웹 화면 커밋 뒤 {@link #hide} · 고장 해제). 메인 스레드에서 부른다.
+   */
+  static void coverAfterIntro(Activity act) {
+    if (showing || act == null || act.isFinishing() || act.isDestroyed()) return;
+    boolean wasPlanned = planned;
+    planned = true;
+    attach(act);
+    planned = wasPlanned;
+    if (showing) Log.i(TAG, "show source=intro_hard_cap");
+  }
+
   /** 웹 해제(화면 커밋 뒤) · 고장 해제 · 화면 없어짐 — 1회. 메인 스레드에서 부른다. */
   static void hide(String source) {
     if (!showing) return;
