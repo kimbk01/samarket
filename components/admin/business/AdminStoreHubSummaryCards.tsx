@@ -7,6 +7,7 @@
  */
 
 import Link from "next/link";
+import { feeReliefCurrentUntil, feeReliefScheduleLines } from "@/lib/stores/fee-relief/fee-relief-owner-display";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -217,18 +218,20 @@ export function AdminStoreHubSummaryCards({
           normal: pctText(fs.normalFeePercent),
           applied: pctText(feeReliefAppliedPercent(fs.current.kind, fs.current.reliefFeePercent, fs.normalFeePercent)),
           name: feeReliefName(fs.current, language),
-          end: formatReliefEndInclusive(fs.current.endsAt),
+          // 사장님 카드와 같은 끝: 규칙 끝 또는 그 전에 다른 일정으로 바뀌는 첫 경계
+          end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
         })
       : fs.normalFeePercent == null
         ? t("fee_relief_rate_normal")
         : t("admin_fin_cons_hub_rate_normal", { pct: pctText(fs.normalFeePercent) })
     : null;
-  const nextStep = fs?.upcoming[0] ?? null;
+  // 사장님 「다음 수수료 일정」과 같은 구간 계산 (feeReliefScheduleLines)
+  const nextStep = fs ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
   const nextLine = nextStep
     ? nextStep.relief
       ? t("fee_relief_next_relief", {
-          window: formatReliefWindow(nextStep.relief.startsAt, nextStep.relief.endsAt),
-          pct: pctText(feeReliefAppliedPercent(nextStep.relief.kind, nextStep.relief.reliefFeePercent, fs?.normalFeePercent ?? null)),
+          window: formatReliefWindow(nextStep.from, nextStep.until ?? nextStep.relief.endsAt),
+          pct: pctText(nextStep.appliedPercent),
           name: feeReliefName(nextStep.relief, language),
         })
       : fs?.normalFeePercent == null

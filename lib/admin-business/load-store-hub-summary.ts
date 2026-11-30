@@ -19,26 +19,9 @@ import { resolveStoreCommissionPeriod } from "@/lib/stores/commission/store-comm
 import { loadOpenSaleFeeTotalsFromCashPosition } from "@/lib/stores/owner-finance-recent-window";
 import { loadFeeReliefSchedule } from "@/lib/stores/fee-relief/fee-relief.server";
 
-import type {
-  StoreHubAuditEntry,
-  StoreHubReliefRef,
-  StoreHubSummary,
-} from "@/lib/admin-business/store-hub-summary-types";
-import type { FeeReliefRef } from "@/lib/stores/fee-relief/fee-relief-contract";
+import type { StoreHubAuditEntry, StoreHubSummary } from "@/lib/admin-business/store-hub-summary-types";
 
 export type { StoreHubAuditEntry, StoreHubSummary };
-
-function toHubRelief(r: FeeReliefRef): StoreHubReliefRef {
-  return {
-    id: r.id,
-    nameKo: r.nameKo,
-    nameEn: r.nameEn,
-    kind: r.kind,
-    reliefFeePercent: r.reliefFeePercent,
-    startsAt: r.startsAt,
-    endsAt: r.endsAt,
-  };
-}
 
 const PENDING_AD_STATUSES = ["SUBMITTED", "UNDER_REVIEW"] as const;
 
@@ -223,16 +206,7 @@ export async function loadStoreHubSummary(
           reviewRequired: n(reviewReqRes.count),
         };
 
-  const feeSchedule: StoreHubSummary["feeSchedule"] = scheduleRes.ok
-    ? {
-        normalFeePercent: scheduleRes.value.normalFeePercent,
-        current: scheduleRes.value.current ? toHubRelief(scheduleRes.value.current) : null,
-        upcoming: scheduleRes.value.upcoming.map((u) => ({
-          from: u.from,
-          relief: u.relief ? toHubRelief(u.relief) : null,
-        })),
-      }
-    : null;
+  const feeSchedule: StoreHubSummary["feeSchedule"] = scheduleRes.ok ? scheduleRes.value : null;
 
   const inquiries =
     inqOpenRes.error || inqTotalRes.error

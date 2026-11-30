@@ -233,7 +233,7 @@ export function CommissionSummaryGrid({
           label={translateBy(lang, "stores_commission_charged", undefined, "en")}
           value={formatCashMinor(summary.feeChargedMinor)}
           hint={
-            (summary.reliefFreeCount ?? 0) > 0
+            ((summary.reliefFreeCount ?? 0) > 0
               ? translateBy(
                   lang,
                   "fee_relief_charged_count_with_free",
@@ -244,7 +244,11 @@ export function CommissionSummaryGrid({
                   lang,
                   `${summary.count}건 · 기준액 ${formatMoneyPhp(summary.commissionBasePhp)}`,
                   `${summary.count} orders · base ${formatMoneyPhp(summary.commissionBasePhp)}`
-                )
+                )) +
+            // 0% 업종 등 수수료 없음(₱0) 행도 부과 건수에 들어간다 → 따로 알린다 (재감사 11)
+            ((summary.noFeeCount ?? 0) > 0
+              ? translateBy(lang, "fee_relief_charged_count_no_fee_suffix", { k: summary.noFeeCount }, "en")
+              : "")
           }
         />
         <Tile label={translateBy(lang, "stores_paid_from_cash", undefined, "en")} value={formatCashMinor(summary.feePaidMinor)} tone="good" />

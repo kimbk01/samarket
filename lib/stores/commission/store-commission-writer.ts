@@ -53,7 +53,9 @@ export async function loadFrozenCommissionPolicyForOrder(
     policyName: String(policy.policy_name ?? ""),
     feePercent: Number((hasApplied ? applied.fee_percent : policy.fee_percent) ?? 0) || 0,
     fixedFee: hasApplied ? money(applied.fixed_fee_php) : money(policy.fixed_fee),
-    deliveryFeeMode: String(policy.delivery_fee_mode ?? "none"),
+    // 감면으로 배달비 수입이 0 이 된 주문은 배달비 % 도 끄고 재현한다 (실제 부과와 같은 금액)
+    deliveryFeeMode:
+      hasApplied && (Number(applied.delivery_income_php) || 0) === 0 ? "none" : String(policy.delivery_fee_mode ?? "none"),
     deliveryFeePercent: Number(policy.delivery_fee_percent ?? 0) || 0,
     scope: (["store", "topic", "category", "default"].includes(scope) ? scope : "default") as EffectiveStoreFeePolicy["scope"],
     snapshot: (policy.raw ?? {}) as Record<string, unknown>,

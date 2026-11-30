@@ -573,6 +573,7 @@ AS $$
            coalesce(sum(relief_minor) FILTER (WHERE relief_voided), 0) AS relief_voided,
            count(*) FILTER (WHERE relief_minor > 0) AS relief_n,
            count(*) FILTER (WHERE status = 'relief') AS relief_free_n,
+           count(*) FILTER (WHERE status = 'no_fee') AS no_fee_n,
            count(*) FILTER (WHERE relief_voided) AS relief_voided_n
       FROM filtered
   )
@@ -597,6 +598,7 @@ AS $$
         'net_relief_minor', relief - relief_voided,
         'relief_count', relief_n,
         'relief_free_count', relief_free_n,
+        'no_fee_count', no_fee_n,
         'relief_voided_count', relief_voided_n,
         'relief_reconciles', standard = charged + relief
       ) FROM sums

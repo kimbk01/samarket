@@ -34,6 +34,7 @@ export const dynamic = "force-dynamic";
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 (계산 없음).
  */
 export async function GET(req: NextRequest) {
+  // 화면(수수료 정책)과 같은 권한 — 메뉴 leaf·API 가드 계약(R9). 쓰기는 super_admin + 감사 기록.
   if (!(await isRouteAdmin())) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }

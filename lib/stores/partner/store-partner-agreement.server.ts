@@ -10,7 +10,7 @@ import {
 import { legalBodySha256 } from "@/lib/legal/app-legal-document-edit-policy";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
-import { ensureStoreLaunchFreeRelief } from "@/lib/stores/fee-relief/fee-relief.server";
+import { ensureStoreLaunchFreeRelief, loadLaunchFreeReliefCoverage } from "@/lib/stores/fee-relief/fee-relief.server";
 import {
   activeFreeUntilOrNull,
   LAUNCH_FREE_POLICY_FAILED_ERROR,
@@ -301,13 +301,22 @@ export async function loadStoreLaunchFreePolicy(
     .eq("is_archived", false)
     .order("created_at", { ascending: false })
     .limit(1);
-  if (error || !Array.isArray(data) || data.length === 0) return null;
-  const r = data[0] as Record<string, unknown>;
-  return {
-    id: String(r.id ?? ""),
-    endsAt: typeof r.ends_at === "string" ? r.ends_at : null,
-    isActive: r.is_active === true,
-  };
+  if (!error && Array.isArray(data) && data.length > 0) {
+    const r = data[0] as Record<string, unknown>;
+    return {
+      id: String(r.id ?? ""),
+      endsAt: typeof r.ends_at === "string" ? r.ends_at : null,
+      isActive: r.is_active === true,
+    };
+  }
+  // 2026-11-30 부터 오픈 기념 무료 = 감면 규칙 (0% 매장 정책 행은 더 만들지 않음)
+  const { data: st } = await sb.from("stores").select("approval_status").eq("id", storeId).maybeSingle();
+  const status = String((st as { approval_status?: unknown } | null)?.approval_status ?? "");
+  const cov = await loadLaunchFreeReliefCoverage(sb as SupabaseClient, [
+    { id: storeId, approved: status === "approved" || status === "suspended" },
+  ]);
+  const hit = cov.ok ? cov.byStore.get(storeId) : undefined;
+  return hit ? { id: hit.id, endsAt: hit.endsAt, isActive: true } : null;
 }
 
 export type RecordStorePartnerAgreementInput = {

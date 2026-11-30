@@ -121,6 +121,8 @@ export type StoreCommissionLedgerSummary = {
   reliefCount: number;
   /** 무료 감면(부과 0) 행 수 — 「부과 n건(무료 감면 m건 포함)」. */
   reliefFreeCount: number;
+  /** 수수료 없음(정상 0 — 0% 업종 등) 행 수 — 부과 건수에 들어가므로 따로 알린다. */
+  noFeeCount: number;
   reliefVoidedCount: number;
   /** 정상 = 부과 + 감면 (computed in SQL). */
   reliefReconciles: boolean;
@@ -265,6 +267,7 @@ function projectSummary(s: Record<string, unknown> | null | undefined): StoreCom
     netReliefMinor: int(v.net_relief_minor),
     reliefCount: int(v.relief_count),
     reliefFreeCount: int(v.relief_free_count),
+    noFeeCount: int(v.no_fee_count),
     reliefVoidedCount: int(v.relief_voided_count),
     reliefReconciles: v.relief_reconciles !== false,
   };

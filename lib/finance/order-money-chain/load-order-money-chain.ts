@@ -63,9 +63,9 @@ export async function loadOrderMoneyChain(
         .eq("order_id", orderId),
       sb
         .from("store_sale_fee_obligations")
-        .select(
-          "id, order_id, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at, settled_at, original_fee_due_minor, standard_fee_minor, relief_minor, relief_id, fee_snapshot"
-        )
+        // `*` — 감면 칸(standard_fee_minor·relief_minor·relief_id)은 마이그레이션 20271130120000 이후에만 있다.
+        // 이름을 적으면 적용 전 DB 에서 조회가 통째로 실패해 수수료가 0 으로 보인다 → 있는 칸만 읽는다(배포 순서 안전).
+        .select("*")
         .eq("order_id", orderId)
         .maybeSingle(),
     ]);

@@ -325,6 +325,9 @@ export function AdminFeeReliefDetail({
                   </tfoot>
                 ) : null}
               </table>
+              <p className="mt-1 sam-text-helper text-sam-muted" data-fee-relief-store-link-note="1">
+                {t("admin_fee_relief_store_link_note")}
+              </p>
             </div>
           )}
           <p className="sam-text-xxs text-sam-muted">{t("admin_fee_relief_store_row_hint")}</p>

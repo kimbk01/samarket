@@ -171,11 +171,7 @@ export async function ensureStoreLaunchFreeRelief(
   if (Date.parse(target) <= now.getTime()) {
     return { ok: true, result: "skipped", raw: { reason: "free_until_past", free_until: input.freeUntil } };
   }
-  const promise = await loadFeeReliefLaunchPromise(sb);
-  if (!promise.ok) return { ok: false, error: promise.error };
-  if (promise.value && Date.parse(promise.value.endsAt) >= Date.parse(target)) {
-    return { ok: true, result: "skipped", raw: { reason: "covered_by_promise", relief_id: promise.value.id, ends_at: promise.value.endsAt } };
-  }
+  // 1) 이 매장 전용 무료 규칙이 이미 있으면 끝 시각을 목표에 맞춘다 (늘리기·줄이기 모두 — 화면의 「이 매장 무료 종료일」과 같게).
   const { data: existing, error } = await sb
     .from("store_fee_reliefs")
     .select("*")
@@ -186,7 +182,7 @@ export async function ensureStoreLaunchFreeRelief(
     .gt("ends_at", now.toISOString())
     .order("created_at", { ascending: false })
     .limit(1);
-  if (error) return { ok: false, error: error.message };
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   const cur = normalizeFeeReliefRule((existing ?? [])[0]);
   if (cur) {
     if (Date.parse(cur.endsAt) === Date.parse(target)) {
@@ -202,6 +198,12 @@ export async function ensureStoreLaunchFreeRelief(
     });
     if (!up.ok) return { ok: false, error: up.error };
     return { ok: true, result: "updated", raw: { relief_id: cur.id, before_ends_at: cur.endsAt, ends_at: target } };
+  }
+  // 2) 없으면 — 오픈 기념 약속 규칙이 그 날짜까지 덮으면 만들지 않는다.
+  const promise = await loadFeeReliefLaunchPromise(sb);
+  if (!promise.ok) return { ok: false, error: promise.error };
+  if (promise.value && Date.parse(promise.value.endsAt) >= Date.parse(target)) {
+    return { ok: true, result: "skipped", raw: { reason: "covered_by_promise", relief_id: promise.value.id, ends_at: promise.value.endsAt } };
   }
   const { data, error: rpcErr } = await sb.rpc(FEE_RELIEF_RPC.create, {
     p: {
@@ -221,4 +223,44 @@ export async function ensureStoreLaunchFreeRelief(
   if (o.ok !== true) return { ok: false, error: String(o.error ?? "invalid_input") };
   const rule = normalizeFeeReliefRule(o.relief);
   return { ok: true, result: "created", raw: { relief_id: rule?.id ?? null, ends_at: target } };
+}
+
+/**
+ * 오픈 기념 무료가 지금 매장들을 어디까지 덮는지 (관리자 입점 계약 목록·상세의 「현재 무료」 칸).
+ * 매장 전용 무료 규칙(`launch_free_store:<id>`)이 있으면 그 끝, 없으면 오픈 기념 약속 규칙의 끝(승인된 매장만).
+ * 감면 기능이 운영 DB 에 없으면 빈 지도 (호출부가 예전 0% 정책 행으로 대신).
+ */
+export async function loadLaunchFreeReliefCoverage(
+  sb: SupabaseClient,
+  stores: ReadonlyArray<{ id: string; approved: boolean }>,
+  now: Date = new Date()
+): Promise<{ ok: true; byStore: Map<string, { id: string; endsAt: string }> } | { ok: false; error: string }> {
+  const byStore = new Map<string, { id: string; endsAt: string }>();
+  if (stores.length === 0) return { ok: true, byStore };
+  const reasons = stores.map((s) => STORE_LAUNCH_FREE_REASON_PREFIX + s.id);
+  const { data, error } = await sb
+    .from("store_fee_reliefs")
+    .select("id, reason, ends_at")
+    .eq("scope", "store")
+    .eq("relief_kind", "free")
+    .in("reason", reasons)
+    .is("cancelled_at", null)
+    .gt("ends_at", now.toISOString());
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  for (const r of (data ?? []) as Array<{ id: string; reason: string; ends_at: string }>) {
+    const sid = String(r.reason).slice(STORE_LAUNCH_FREE_REASON_PREFIX.length);
+    const prev = byStore.get(sid);
+    if (!prev || Date.parse(r.ends_at) > Date.parse(prev.endsAt)) byStore.set(sid, { id: String(r.id), endsAt: String(r.ends_at) });
+  }
+  const promise = await loadFeeReliefLaunchPromise(sb);
+  if (promise.ok && promise.value) {
+    for (const s of stores) {
+      if (!s.approved) continue;
+      const prev = byStore.get(s.id);
+      if (!prev || Date.parse(promise.value.endsAt) > Date.parse(prev.endsAt)) {
+        byStore.set(s.id, { id: promise.value.id, endsAt: promise.value.endsAt });
+      }
+    }
+  }
+  return { ok: true, byStore };
 }

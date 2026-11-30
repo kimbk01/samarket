@@ -6,6 +6,7 @@
 export const storeFeeReliefMessages = {
   ko: {
     fee_relief_launch_store_rule_name: "DIPICK 오픈 기념 수수료 무료",
+    fee_relief_charged_count_no_fee_suffix: " · 수수료 없음 {k}건 포함",
     fee_relief_state_relief: "감면(무료)",
     fee_relief_state_no_fee: "수수료 없음",
     fee_relief_filter_with_relief: "감면 내역만",
@@ -47,7 +48,7 @@ export const storeFeeReliefMessages = {
     fee_relief_card_free: "수수료 0%",
     fee_relief_card_rate: "수수료 {pct}%",
     fee_relief_card_window: "{window} PHT 에 조리를 시작한 주문",
-    fee_relief_card_saved_month: "이번 달 아낀 수수료 (부과일 기준 · {from} ~ {to})",
+    fee_relief_card_saved_month: "이번 달 아낀 수수료(순감면액) · 부과일 기준 {from} ~ {to}",
     fee_relief_card_counts: "감면 주문 {n}건 · 취소 {m}건 {amount} 제외",
     fee_relief_card_counts_plain: "감면 주문 {n}건",
     fee_relief_card_asof: "집계 {time} PHT",
@@ -63,6 +64,7 @@ export const storeFeeReliefMessages = {
   },
   en: {
     fee_relief_launch_store_rule_name: "DIPICK opening: no fee",
+    fee_relief_charged_count_no_fee_suffix: " · incl. {k} with no fee",
     fee_relief_state_relief: "Fee waived",
     fee_relief_state_no_fee: "No fee",
     fee_relief_filter_with_relief: "Fee cuts only",
@@ -104,7 +106,7 @@ export const storeFeeReliefMessages = {
     fee_relief_card_free: "Fee 0%",
     fee_relief_card_rate: "Fee {pct}%",
     fee_relief_card_window: "Orders that start cooking {window} PHT",
-    fee_relief_card_saved_month: "Fees saved this month (by charge date · {from} ~ {to})",
+    fee_relief_card_saved_month: "Fees saved this month (net cut) · by charge date {from} ~ {to}",
     fee_relief_card_counts: "{n} orders with fee cut · {m} canceled ({amount}) not counted",
     fee_relief_card_counts_plain: "{n} orders with fee cut",
     fee_relief_card_asof: "As of {time} PHT",

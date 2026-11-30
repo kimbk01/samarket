@@ -24,6 +24,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** 감면 상세 — 규칙 · 변경 기록(관리자 이름) · 이 감면 전체 합계(기간 없음) + 매장별 */
 export async function GET(_req: NextRequest, context: { params: Promise<{ id: string }> }) {
+  // 화면(수수료 정책)과 같은 권한 — 메뉴 leaf·API 가드 계약(R9). 쓰기는 super_admin + 감사 기록.
   if (!(await isRouteAdmin())) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }

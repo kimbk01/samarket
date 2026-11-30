@@ -416,7 +416,7 @@ export type FeeReliefDraft = {
   reason: string;
 };
 
-export function validateFeeReliefDraft(d: FeeReliefDraft): FeeReliefErrorCode | null {
+export function validateFeeReliefDraft(d: FeeReliefDraft, now: Date = new Date()): FeeReliefErrorCode | null {
   if (!d.nameKo.trim() || !d.nameEn.trim() || d.nameKo.trim().length > 60 || d.nameEn.trim().length > 60) return "invalid_input";
   if (d.kind === "rate" && (d.reliefFeePercent == null || !(d.reliefFeePercent >= 0 && d.reliefFeePercent < 100))) return "invalid_rate";
   if (d.scope === "category" && !d.categoryId) return "invalid_input";
@@ -425,6 +425,9 @@ export function validateFeeReliefDraft(d: FeeReliefDraft): FeeReliefErrorCode | 
   const s = manilaDayStartIso(d.startDay);
   const e = manilaEndDayToExclusiveIso(d.endDay);
   if (!s || !e) return "invalid_window";
+  // 시작은 오늘(필리핀) 이후만 — 오늘이면 「지금부터」(feeReliefDraftToRpc). 지난 날짜는 일부 소급이 되므로 거부.
+  const todayManila = new Date(now.getTime() + MANILA_OFFSET_MS).toISOString().slice(0, 10);
+  if (d.startDay < todayManila) return "start_in_past";
   if (Date.parse(e) <= Date.parse(s)) return "end_before_start";
   if (d.reason.trim().length < 2) return "reason_required";
   return null;

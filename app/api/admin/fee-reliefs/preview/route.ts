@@ -10,6 +10,7 @@ export const dynamic = "force-dynamic";
 
 /** 감면 만들기 미리보기 — 읽기 전용 (겹침 반영한 실제 적용 결과 · DB `admin_fee_relief_preview`) */
 export async function POST(req: NextRequest) {
+  // 화면(수수료 정책)과 같은 권한 — 메뉴 leaf·API 가드 계약(R9). 쓰기는 super_admin + 감사 기록.
   if (!(await isRouteAdmin())) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }

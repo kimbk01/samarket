@@ -118,7 +118,8 @@ export function OrderMoneyChainView({
         <div>
           {/* 수수료·Cash 차감·미납 = Cash(센타보) — 소수점 2자리 (정수 반올림 금지 · 실기 O-2 같은 원인 2026-11-03) */}
           <dt className="sam-text-xxs text-sam-muted">{t("stores_net_commission_2")}</dt>
-          <dd className="font-semibold">{cashMinor(fin.feeDueMinor)}</dd>
+          {/* 의무 행이 없는 옛 주문은 「수수료 없음」이 아니라 기록 없음 → — (재감사 10) */}
+          <dd className="font-semibold">{fin.feeSource === "none" ? "—" : cashMinor(fin.feeDueMinor)}</dd>
         </div>
         <div>
           <dt className="sam-text-xxs text-sam-muted">{t("finance_cash_charged")}</dt>

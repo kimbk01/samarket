@@ -1,5 +1,6 @@
 "use client";
 
+import { formatReliefEndInclusive, formatReliefStart } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminStoreCashIntegritySection } from "@/components/admin/finance/AdminStoreCashIntegritySection";
 import { AdminStoreBalanceCorrectionForm } from "@/components/admin/finance/AdminStoreBalanceCorrectionForm";
@@ -445,6 +446,13 @@ export function AdminFinanceStoreDetailView() {
             <p className="sam-text-helper text-sam-muted font-mono">{statement.storeId}</p>
             <p className="sam-text-helper text-sam-muted" data-admin-finance-store-period="1">
               {t("admin_finance_period_2")}: {formatStoreStatementPeriodLabel(periodDays)}
+            </p>
+            {/* 수수료·감면 칸은 부과(조리 시작) 시각 기준 — 주문·매출과 기준 시각이 다르므로 따로 적는다 (재감사 9) */}
+            <p className="sam-text-helper text-sam-muted" data-admin-finance-store-fee-period="1">
+              {t("fee_relief_period_line", {
+                from: formatReliefStart(statement.fromIso),
+                to: formatReliefEndInclusive(statement.toIso),
+              })}
             </p>
           </header>
           {statement.discrepancies.length > 0 ? (

@@ -2,6 +2,7 @@
 export const adminFeeReliefMessages = {
   ko: {
     admin_fee_relief_tab: "감면",
+    admin_fee_relief_store_link_note: "매장을 누르면 그 매장의 모든 감면 내역(다른 감면 포함)이 정산 원장에 열려요",
     admin_fee_relief_create_cta: "+ 감면 만들기",
     admin_fee_relief_super_admin_only: "감면은 최고 관리자만 만들고 바꿀 수 있어요",
     admin_fee_relief_load_failed: "불러오지 못했어요",
@@ -137,6 +138,7 @@ export const adminFeeReliefMessages = {
   },
   en: {
     admin_fee_relief_tab: "Fee cuts",
+    admin_fee_relief_store_link_note: "Tap a store to open all its fee cuts (other cuts too) in the settlement ledger",
     admin_fee_relief_create_cta: "+ New fee cut",
     admin_fee_relief_super_admin_only: "Only super admins can create or change fee cuts",
     admin_fee_relief_load_failed: "Couldn't load",
@@ -145,9 +147,9 @@ export const adminFeeReliefMessages = {
     admin_fee_relief_period_all: "By charge date · all time",
     admin_fee_relief_period_range: "By charge date {from} ~ {to} PHT",
     admin_fee_relief_as_of: "As of {time} PHT",
-    admin_fee_relief_kpi_standard: "Normal fee on cut orders",
+    admin_fee_relief_kpi_standard: "Standard fee on cut orders",
     admin_fee_relief_kpi_charged: "Fee charged on cut orders",
-    admin_fee_relief_kpi_standard_whole: "Normal fee",
+    admin_fee_relief_kpi_standard_whole: "Standard fee",
     admin_fee_relief_kpi_charged_whole: "Fee charged",
     admin_fee_relief_kpi_relief: "Fee cut",
     admin_fee_relief_kpi_voided: "Cut on canceled or refunded orders",
@@ -163,7 +165,7 @@ export const adminFeeReliefMessages = {
     admin_fee_relief_th_net: "Net cut",
     admin_fee_relief_th_store: "Store",
     admin_fee_relief_th_category: "Category",
-    admin_fee_relief_th_standard: "Normal fee",
+    admin_fee_relief_th_standard: "Standard fee",
     admin_fee_relief_th_charged: "Charged",
     admin_fee_relief_th_relief: "Fee cut",
     admin_fee_relief_th_voided: "Canceled/refunded",

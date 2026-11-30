@@ -112,6 +112,8 @@ type LedgerResponse = {
   payableSummary?: StorePlatformPayableSummary;
   /** B-2: 수수료 조정 결정 권한 (super_admin). */
   viewer?: { can_decide_adjustment?: boolean };
+  /** 서버가 해석한 기간 (부과 시각 · [from, to)) — 사장님 화면과 같은 「부과일 기준」 줄 */
+  period?: { fromIso: string | null; toIso: string | null } | null;
 };
 
 type CashResponse = StoreCashLedgerPage & { ok: boolean; error?: string };
@@ -763,7 +765,7 @@ export function AdminStoreCommissionLedgerPage() {
               {translateBy(lang, "admin_only_orders_cancelled_refunded_after_cooking", undefined, "en")}
             </p>
           ) : null}
-          {data?.summary ? <CommissionSummaryGrid summary={data.summary} lang={lang} /> : null}
+          {data?.summary ? <CommissionSummaryGrid summary={data.summary} lang={lang} period={data.period ?? null} /> : null}
           {tab === "ledger" && data?.breakdown ? (
             <CommissionBreakdownTable
               rows={data.breakdown.rows}

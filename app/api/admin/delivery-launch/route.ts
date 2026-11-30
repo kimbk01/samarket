@@ -136,7 +136,12 @@ export async function PUT(req: NextRequest) {
       targetId: "1",
       action: "delivery_launch.save",
       before: before.ok
-        ? { mode: before.settings.mode, free_until: before.settings.freeUntil, revision: before.settings.revision }
+        ? {
+            mode: before.settings.mode,
+            // 저장하는 값과 같은 출처(표의 원본 칸)로 남긴다 — 감면 규칙 날짜와 섞지 않음 (재감사 13)
+            free_until: reliefOwnsFreeUntil ? before.rawFreeUntil : before.settings.freeUntil,
+            revision: before.settings.revision,
+          }
         : null,
       after: { mode: body.mode, free_until: savedFreeUntil, revision: saved.revision },
     });
