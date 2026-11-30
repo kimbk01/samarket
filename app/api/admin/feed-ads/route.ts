@@ -28,10 +28,9 @@ export async function GET(): Promise<NextResponse> {
     const campaigns = await listFeedAdCampaignsForAdmin(sb);
     return NextResponse.json({ ok: true, campaigns });
   } catch (e) {
-    return NextResponse.json(
-      { ok: false, error: e instanceof Error ? e.message : "failed" },
-      { status: 500 }
-    );
+    // 2026-11-30: DB 원문을 응답에 싣지 않는다 (기록만) — 화면은 코드 → 표시 언어 문구
+    console.warn("[admin/feed-ads GET] list failed", e instanceof Error ? e.message : e);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
   }
 }
 
@@ -147,7 +146,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    console.warn("[admin/feed-ads POST] insert failed", error.message);
+    return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
   }
 
   const campaignId = String((camp as { id?: string }).id ?? "");
@@ -166,7 +166,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (slides.length > 0) {
     const { error: cErr } = await sb.from("feed_ad_creatives").insert(slides);
     if (cErr) {
-      return NextResponse.json({ ok: false, error: cErr.message, campaignId }, { status: 500 });
+      console.warn("[admin/feed-ads POST] creatives failed", cErr.message);
+      return NextResponse.json({ ok: false, error: "save_failed", campaignId }, { status: 500 });
     }
   }
 

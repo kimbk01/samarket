@@ -162,7 +162,12 @@ export async function runFeedAdAdminAction(
       return {
         ok: false,
         httpStatus: status,
-        body: { ok: false, error: adsClientSafeErrorCode(res.error, "save_failed", "[feed-ad-approve]") },
+        body: {
+          ok: false,
+          error: adsClientSafeErrorCode(res.error, "save_failed", "[feed-ad-approve]"),
+          // FB-P09 (2026-11-30 복구): 동시 승인에서 자리를 놓침 — 신청은 검토 중 · 보류 포인트 그대로 (화면이 안내)
+          ...(res.error === "capacity_full" && "holdKept" in res && res.holdKept === true ? { holdKept: true } : {}),
+        },
       };
     }
     const after = await readCampaign(sb, res.campaignId);

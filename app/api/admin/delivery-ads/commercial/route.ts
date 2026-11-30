@@ -36,11 +36,13 @@ export async function GET() {
   }
   const catalog = await loadDeliveryAdCommercialCatalog(sb);
   /** SA-01④: 배달 홈 매장 홍보 노출 자리(「더 많은 매장」 광고 연동) — 꺼져 있으면 가격 화면 그 줄에 「팔리지 않음」. 확인 실패 = null(표시 안 함) */
-  const [homeFeedSellable, homeNotRecruiting] = await Promise.all([
-    evaluateStoresHomeFeedSellable(sb).catch(() => null),
-    // D8 (2026-11-30): 모집 모드면 홈 자리(상단 배너·매장 홍보)를 팔지 않는다 — 가격 화면에 이유 표시. 확인 실패 = null
-    evaluateDeliveryHomeNotRecruiting(sb).catch(() => null),
-  ]);
+  // D8 (2026-11-30): 모집 모드면 홈 자리(상단 배너·매장 홍보)를 팔지 않는다 — 가격 화면에 이유 표시. 확인 실패 = null
+  // 모집 판정은 한 번만 읽어 홈 홍보 판정에 넘긴다
+  const homeNotRecruiting = await evaluateDeliveryHomeNotRecruiting(sb).catch(() => null);
+  const homeFeedSellable =
+    homeNotRecruiting === null
+      ? null
+      : await evaluateStoresHomeFeedSellable(sb, { notRecruiting: homeNotRecruiting }).catch(() => null);
   return NextResponse.json({
     ok: true,
     catalog,

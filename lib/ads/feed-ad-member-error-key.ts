@@ -4,7 +4,7 @@
  * 서버(`POST /api/me/feed-ad-requests`)는 오류 코드만 돌려준다(한국어 문장 없음).
  * 신청 화면은 이 함수 하나로 문구를 고른다 — 예전에는 일부 코드만 구분하고 나머지(꺼진 상품·주제 불가·
  * 목적지 오류 등)는 「신청 실패」 한 줄, 자리 없음은 서버 한국어 문장·화면 안 영어 삼항이었다.
- * (어드민 화면의 `feedAdErrorMessageKo` 는 이 작업 범위 밖 — 그대로 둔다.)
+ * 어드민 화면은 `lib/ads/feed-ad-admin-error-key.ts` (2026-11-30).
  */
 import type { MessageKey } from "@/lib/i18n/messages";
 

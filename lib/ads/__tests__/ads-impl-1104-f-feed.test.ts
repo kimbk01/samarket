@@ -174,12 +174,12 @@ describe("DS-2 매장 목적지 = slug", () => {
   });
 });
 
-describe("FB-A10 자리 없음 트리거 → 409 + 한국어", () => {
+describe("FB-A10 자리 없음 트리거 → 409 + 코드 capacity_full (문구는 화면 · 2026-11-30)", () => {
   const capFail = (t: string, p: Row) => (t === "feed_ad_campaigns" && ("end_at" in p || "status" in p) ? "feed_ad_pool_capacity_full" : null);
   it("보상 연장", async () => {
     const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1", { status: "paused" })] }, { failUpdate: capFail });
     const r = await adminCompensateExtendFeedAdCampaign(fake.sb, { adminUserId: "a1", campaignId: "c1", requestedDays: 3, reason: "보상" });
-    expect(r).toEqual({ ok: false, error: "capacity_full", httpStatus: 409, message: "자리가 없어 처리하지 못했습니다." });
+    expect(r).toEqual({ ok: false, error: "capacity_full", httpStatus: 409 });
   });
   it("수정", async () => {
     const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1")] }, { failUpdate: capFail });
@@ -189,7 +189,6 @@ describe("FB-A10 자리 없음 트리거 → 409 + 한국어", () => {
       ok: false,
       error: "capacity_full",
       status: 409,
-      message: "자리가 없어 처리하지 못했습니다.",
     });
   });
 });
@@ -246,7 +245,7 @@ describe("FB-A11 · D-7 같은 입력에서 세 곳(위치 지도 · 등록 화�
 });
 
 describe("D-5 · D-6 · FB-M11 관리자 정지·재개·종료 lib", () => {
-  it("DB 함수 이름·인자 그대로 · 결과 그대로 · 오류는 한국어", async () => {
+  it("DB 함수 이름·인자 그대로 · 결과 그대로 · 오류는 코드만 (문구는 화면 · 2026-11-30)", async () => {
     const fake = makeFakeSb({}, {
       rpc: (fn) =>
         fn === "admin_feed_ad_pause"
@@ -264,12 +263,12 @@ describe("D-5 · D-6 · FB-M11 관리자 정지·재개·종료 lib", () => {
     });
     expect(await adminResumeFeedAd(fake.sb, { campaignId: "c1", adminUserId: "a1" })).toMatchObject({ ok: true, extended_seconds: 7200 });
     const e = await adminEndFeedAd(fake.sb, { campaignId: "c1", adminUserId: "a1", fault: "operator", preview: true });
-    expect(e).toMatchObject({ ok: false, error: "already_ended", message: "이미 종료된 배너입니다." });
+    expect(e).toMatchObject({ ok: false, error: "already_ended" });
+    expect(e).not.toHaveProperty("message");
     expect(fake.rpcCalls[2]!.args).toMatchObject({ p_fault: "operator", p_preview: true });
     expect(await adminEndFeedAd(fake.sb, { campaignId: "c1", adminUserId: "a1", fault: "" })).toMatchObject({
       ok: false,
       error: "fault_required",
-      message: "귀책(운영·회원·없음)을 골라 주세요.",
     });
     expect(fake.rpcCalls).toHaveLength(3);
     expect(await adminPauseFeedAd(fake.sb, { campaignId: "c1", adminUserId: "a1", publicReason: "가".repeat(121) })).toMatchObject({

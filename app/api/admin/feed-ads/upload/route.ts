@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
       height = meta.height ?? 0;
     } catch {
       return NextResponse.json(
-        { ok: false, error: "image_decode_failed", message: feedAdUploadRejectMessage("image_decode_failed") },
+        { ok: false, error: "image_decode_failed", message: feedAdUploadRejectMessage("image_decode_failed", await adminServerLanguage()) },
         { status: 400 }
       );
     }
@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       const geom = validateFeedAdUploadGeometry({ width, height });
       if (!geom.ok) {
         return NextResponse.json(
-          { ok: false, error: geom.error, message: feedAdUploadRejectMessage(geom.error), width, height },
+          { ok: false, error: geom.error, message: feedAdUploadRejectMessage(geom.error, await adminServerLanguage()), width, height },
           { status: 400 }
         );
       }
@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
       if (!geom.ok) {
         const message =
           geom.error === "invalid_dimensions"
-            ? feedAdUploadRejectMessage("invalid_dimensions")
+            ? feedAdUploadRejectMessage("invalid_dimensions", await adminServerLanguage())
             : bannerGeometryRejectMessage({
                 error: geom.error,
                 guide: geom.guide,
@@ -127,7 +127,9 @@ export async function POST(req: NextRequest) {
     if (/bucket not found/i.test(raw)) {
       return NextResponse.json({ ok: false, error: "storage_bucket_missing" }, { status: 503 });
     }
-    return NextResponse.json({ ok: false, error: upErr.message || "upload_failed" }, { status: 500 });
+    // 2026-11-30: 저장소 원문을 응답에 싣지 않는다 (기록만)
+    console.warn("[admin/feed-ads upload] storage failed", raw);
+    return NextResponse.json({ ok: false, error: "upload_failed" }, { status: 500 });
   }
 
   const {

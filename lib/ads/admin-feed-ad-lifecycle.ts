@@ -8,7 +8,7 @@
  *   {ok, preview, refund_points, paid_points, remaining_seconds} | {ok:false, error:'fault_required'|'already_ended'|'not_found'}
  *   운영 귀책 + 회원 유료 = floor(실제 차감 합 × 남은 초 / 전체 초) 환급 · 원장 id `feed-ad-end-refund:<campaignId>` 고정
  *
- * 결과(jsonb)는 그대로 돌려준다. 오류 코드는 `feedAdLifecycleErrorMessageKo` 로 한국어로 바꿔 화면에 보인다.
+ * 결과(jsonb)는 그대로 돌려준다. 오류는 코드만 — 화면이 표시 언어 문구로 바꾼다(`adminOperatorErrorMessage`).
  * 공개 사유(회원에게 보임 · 120자) ≠ 내부 메모(어드민만). 회원 응답에는 공개 사유만 나간다.
  * 어드민 화면·라우트 연결은 담당 A.
  *
@@ -18,12 +18,11 @@
  */
 import { loadFeedAdRequestOwner, notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { feedAdErrorMessageKo } from "@/lib/ads/feed-ad-error-copy";
 
 export const FEED_AD_PUBLIC_REASON_MAX = 120;
 export type FeedAdEndFault = "operator" | "member" | "none";
 
-export type AdminFeedAdLifecycleResult = { ok: boolean; error?: string; message?: string } & Record<string, unknown>;
+export type AdminFeedAdLifecycleResult = { ok: boolean; error?: string } & Record<string, unknown>;
 
 type ReasonInput = {
   campaignId: string;
@@ -53,7 +52,7 @@ function cleanReasons(input: ReasonInput):
 }
 
 function fail(error: string): AdminFeedAdLifecycleResult {
-  return { ok: false, error, message: feedAdLifecycleErrorMessageKo(error) };
+  return { ok: false, error };
 }
 
 async function callRpc(sb: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<AdminFeedAdLifecycleResult> {
@@ -62,7 +61,7 @@ async function callRpc(sb: SupabaseClient, fn: string, args: Record<string, unkn
   const out = (data ?? {}) as Record<string, unknown>;
   if (out.ok === false) {
     const code = String(out.error ?? "failed");
-    return { ...out, ok: false, error: code, message: feedAdLifecycleErrorMessageKo(code) };
+    return { ...out, ok: false, error: code };
   }
   return { ...out, ok: true };
 }
@@ -131,20 +130,4 @@ export async function adminEndFeedAd(
     }
   }
   return result;
-}
-
-const LIFECYCLE_KO: Record<string, string> = {
-  not_active: "진행 중인 배너가 아니라 멈출 수 없습니다.",
-  not_paused: "멈춘 배너가 아니라 다시 시작할 수 없습니다.",
-  not_found: "배너를 찾지 못했습니다.",
-  fault_required: "귀책(운영·회원·없음)을 골라 주세요.",
-  already_ended: "이미 종료된 배너입니다.",
-  public_reason_too_long: `공개 사유는 ${FEED_AD_PUBLIC_REASON_MAX}자 이하로 써 주세요.`,
-  rpc_failed: "처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
-};
-
-/** 정지·재개·종료 오류 코드 → 한국어 (표에 없으면 피드 배너 공통 문구) */
-export function feedAdLifecycleErrorMessageKo(code: string | null | undefined): string {
-  const c = String(code ?? "").trim();
-  return LIFECYCLE_KO[c] ?? feedAdErrorMessageKo(c);
 }

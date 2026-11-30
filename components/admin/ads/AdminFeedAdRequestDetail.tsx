@@ -414,7 +414,8 @@ export function AdminFeedAdRequestDetail({
   if (!data) {
     return (
       <AdminFormSheet title={title} onClose={close}>
-        <p className="text-sam-warning">{err || "not_found"}</p>
+        {/* 2026-11-30: 오류 코드 원문(not_found 등)을 화면에 보이지 않는다 — 표시 언어 문구 */}
+        <p className="text-sam-warning">{adminOperatorErrorMessage(err || "not_found", ko)}</p>
       </AdminFormSheet>
     );
   }

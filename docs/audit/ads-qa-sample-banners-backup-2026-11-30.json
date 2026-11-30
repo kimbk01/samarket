@@ -1,0 +1,13 @@
+{
+ "taken_at": "2026-11-30 19:05 PHT",
+ "note": "종료된 시험(QA) 샘플 매장 배너 7건 삭제 표시 전 값 (되돌리기: admin_ad_undelete('delivery_banner', id, admin, reason))",
+ "store_banner_ad_campaigns": [
+  {"id":"cc320075-8130-450d-a68f-d13c41c9626d","title":"QA-ADS-1103-S5-home-top-1","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T07:26:14.346639+00:00"},
+  {"id":"a44958c7-ef3b-4d9b-a24a-99372ca095d4","title":"QA-ADS-1103-S5-home-mid-1","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T07:26:15.214079+00:00"},
+  {"id":"836037c7-bdeb-48e4-be11-ef6dcbef8629","title":"QA-ADS-1103-S5-home-mid-2","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T07:26:16.235839+00:00"},
+  {"id":"d879a599-dc76-4450-85fc-23d1d7504244","title":"QA-ADS-1103-S5-cat-top-1","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T07:26:17.313857+00:00"},
+  {"id":"ddfbf8ea-3423-49f4-9c35-190b7ce69af9","title":"QA-ADS-1103-S5b-home-mid-1","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T12:23:11.194399+00:00"},
+  {"id":"b929f604-b3c6-4b2e-a14f-daf20e912d70","title":"QA-ADS-1103-S5b-home-top-1","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T12:23:11.194399+00:00"},
+  {"id":"d9de1fe5-a439-4a57-8a7a-e645b98962d9","title":"QA-ADS-1103-S5b-home-mid-2","lifecycle_status":"ENDED","deleted_at":null,"updated_at":"2026-11-04T12:23:11.194399+00:00"}
+ ]
+}

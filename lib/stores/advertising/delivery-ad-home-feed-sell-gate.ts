@@ -32,9 +32,15 @@ export async function evaluateDeliveryHomeNotRecruiting(sb: SupabaseClient): Pro
   return r.settings.mode !== "recruiting";
 }
 
-/** 홈 상단 배너(STORES_HOME_HERO) 판매 판정 — 모집 모드면 팔지 않음. 조회 오류는 던진다. */
-export async function evaluateStoresHomeHeroSellable(sb: SupabaseClient): Promise<boolean> {
-  return evaluateDeliveryHomeNotRecruiting(sb);
+/**
+ * 홈 상단 배너(STORES_HOME_HERO) 판매 판정 — 모집 모드면 팔지 않음. 조회 오류는 던진다.
+ * `notRecruiting` 을 넘기면 다시 읽지 않는다(한 화면에서 홈 판정 2개가 설정을 한 번만 읽게).
+ */
+export async function evaluateStoresHomeHeroSellable(
+  sb: SupabaseClient,
+  opts?: { notRecruiting?: boolean }
+): Promise<boolean> {
+  return opts?.notRecruiting ?? (await evaluateDeliveryHomeNotRecruiting(sb));
 }
 
 /** 제출 직전 — 홈 상단 배너. 조회 실패 = `capacity_check_failed`, 모집 중 = `home_ads_disabled` (둘 다 팔지 않음) */
@@ -53,9 +59,12 @@ export async function assertHomeHeroSellableByPolicy(
  * R-22: 판정 본체 — 조회 오류는 던진다. 광고 요금 안내는 이것을 써서 「확인 실패」를 「판매 안 함」과 나눈다.
  * 판매·제출 쪽은 아래 `isStoresHomeFeedSellable`(실패 = 팔지 않음)을 쓴다.
  */
-export async function evaluateStoresHomeFeedSellable(sb: SupabaseClient): Promise<boolean> {
-  // D8: 모집 모드면 홈은 흐림·눌리지 않음 → 홈 매장 홍보도 팔지 않는다
-  if (!(await evaluateDeliveryHomeNotRecruiting(sb))) return false;
+export async function evaluateStoresHomeFeedSellable(
+  sb: SupabaseClient,
+  opts?: { notRecruiting?: boolean }
+): Promise<boolean> {
+  // D8: 모집 모드면 홈은 흐림·눌리지 않음 → 홈 매장 홍보도 팔지 않는다 (`notRecruiting` 을 넘기면 다시 읽지 않음)
+  if (!(opts?.notRecruiting ?? (await evaluateDeliveryHomeNotRecruiting(sb)))) return false;
   const rows = await listHomeShelfProductDbRows(sb);
   /**
    * R-14 (2026-11-26): 고객 화면과 같은 선반 해석(`resolveHomeShelfProductCatalog`)으로 본다 —
