@@ -409,6 +409,7 @@ final class NativeVoiceIncomingCallCoordinator: NativeVoiceCallAgoraEngineListen
     if case .connected = snap.phase, reason == "remote_offline=0" {
       log("ios_native_voice_incoming_remote_left", sid, "reason=\(reason)")
       CallKitProvider.shared.reportCallEnded(uuidString: sid, endedReason: .remoteEnded)
+      NativeCallPeerLeftServerEndConfirm.schedule(sessionId: sid, media: .voice)
       return
     }
     failAfterFulfill(sessionId: sid, reason: .mediaFailed, serverAction: "end")

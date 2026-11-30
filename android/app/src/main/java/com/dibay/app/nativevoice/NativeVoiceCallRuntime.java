@@ -743,6 +743,7 @@ public final class NativeVoiceCallRuntime {
                 @Override
                 public void onRemotePeerLeft(String reason) {
                   onRemoteTerminal(app, sid, "ended", reason);
+                  confirmServerEndAfterPeerLeft(app, sid);
                 }
 
                 @Override
@@ -818,6 +819,7 @@ public final class NativeVoiceCallRuntime {
                       @Override
                       public void onRemotePeerLeft(String reason) {
                         onRemoteTerminal(app, sid, "ended", reason);
+                        confirmServerEndAfterPeerLeft(app, sid);
                       }
 
                       @Override
@@ -850,6 +852,26 @@ public final class NativeVoiceCallRuntime {
   }
 
   /** 서버 상태로 확인된 terminal (FCM terminal 푸시·상태 조회·accept PATCH 응답·Agora 상대 퇴장·heartbeat). */
+  /**
+   * 상대 정상 퇴장(QUIT)으로 끝난 통화 — 8초 뒤 서버에 end 를 한 번 보낸다(이미 끝났으면 서버가 idempotent).
+   * 상대 앱이 닫히며 서버 종료를 못 한 경우 서버 「통화 중」이 남지 않게 한다 (call-peer-left-server-end-confirm-design).
+   */
+  private static void confirmServerEndAfterPeerLeft(Context app, String sid) {
+    if (app == null || sid == null || sid.trim().isEmpty()) return;
+    NativeVoiceCallLog.info("peer_left_server_end_confirm_scheduled", sid, "delayMs=" + CallTerminationPolicy.PEER_LEFT_SERVER_END_CONFIRM_DELAY_MS);
+    MAIN.postDelayed(
+        () ->
+            NativeVoiceCallApi.endAsync(
+                app,
+                sid,
+                (ok, status, error) ->
+                    NativeVoiceCallLog.info(
+                        "peer_left_server_end_confirm_done",
+                        sid,
+                        "ok=" + ok + " status=" + status + " error=" + (error != null ? error : ""))),
+        CallTerminationPolicy.PEER_LEFT_SERVER_END_CONFIRM_DELAY_MS);
+  }
+
   public static void onRemoteTerminal(Context context, String callId, String terminalKind, String source) {
     applyNonUserTermination(
         context, callId, CallTerminationPolicy.causeForServerTerminalKind(terminalKind), terminalKind, source);
