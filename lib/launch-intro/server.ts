@@ -597,9 +597,16 @@ export async function collectLaunchIntroOrphanDrafts(sb: Sb, nowMs: number): Pro
     try {
       for (const p of launchIntroDraftPaths(row.document as LaunchIntroDocument)) referenced.add(p);
     } catch {
-      // 문서를 읽지 못하면 그 초안이 무엇을 쓰는지 모른다 — 이번엔 아무것도 지우지 않는다
+      /* 모양이 어긋난 문서(옛 구조 등) — 아래 글자 검사로 보수적으로 지킨다 */
+    }
+    // 재감사: 문서 어디에든 나오는 초안 경로는 「쓰는 중」으로 본다(구조가 달라도 지우지 않음 · 정리를 영원히 막지도 않음)
+    let text = "";
+    try {
+      text = JSON.stringify(row.document ?? null);
+    } catch {
       return { ok: false, paths: [] };
     }
+    for (const m of text.matchAll(/draft\/[0-9a-f-]{36}\.(?:png|jpg|webp|gif|mp4)/g)) referenced.add(m[0]);
   }
   const paths: string[] = [];
   for (const o of (listed.data ?? []) as { name?: string; created_at?: string | null }[]) {

@@ -36,8 +36,10 @@ async function run(req: Request) {
     return NextResponse.json({ ok: false, error: "candidates_failed" }, { status: 500 });
   }
   if (found.paths.length === 0) return NextResponse.json({ ok: true, candidates: 0, removed: 0 });
-  const { error: rmErr } = await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).remove(found.paths);
-  const summary = { candidates: found.paths.length, removed: rmErr ? 0 : found.paths.length, error: rmErr?.message ?? null };
+  const { data: removedRows, error: rmErr } = await sb.storage.from(LAUNCH_INTRO_DRAFT_BUCKET).remove(found.paths);
+  // 재감사: 실제로 지워진 수(저장소 응답) — 후보 수와 다를 수 있다
+  const removed = rmErr ? 0 : Array.isArray(removedRows) ? removedRows.length : 0;
+  const summary = { candidates: found.paths.length, removed, error: rmErr?.message ?? null };
   console.info("[cron launch-intro-drafts-gc]", summary, { paths: found.paths });
   await appendAuditLog(sb, {
     actor_type: "system",

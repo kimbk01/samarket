@@ -54,10 +54,24 @@ describe("collectLaunchIntroOrphanDrafts", () => {
     expect(res).toEqual({ ok: true, paths: ["draft/old-orphan.png"] });
   });
 
-  it("저장소 목록·초안 문서를 못 읽거나 문서가 깨졌으면 아무것도 고르지 않는다", async () => {
+  it("저장소 목록·초안 문서를 못 읽으면 아무것도 고르지 않는다", async () => {
     const objects = [{ name: "old-orphan.png", created_at: OLD }];
     expect(await collectLaunchIntroOrphanDrafts(sb({ objects, listError: true }), NOW)).toEqual({ ok: false, paths: [] });
     expect(await collectLaunchIntroOrphanDrafts(sb({ objects, docsError: true }), NOW)).toEqual({ ok: false, paths: [] });
-    expect(await collectLaunchIntroOrphanDrafts(sb({ objects, docs: [{ scenes: null }] }), NOW)).toEqual({ ok: false, paths: [] });
+  });
+
+  it("모양이 어긋난 문서도 정리를 막지 않고, 그 문서 글자에 나오는 초안 경로는 지킨다", async () => {
+    const used = "draft/11111111-2222-4333-8444-555555555555.png";
+    const res = await collectLaunchIntroOrphanDrafts(
+      sb({
+        objects: [
+          { name: "11111111-2222-4333-8444-555555555555.png", created_at: OLD },
+          { name: "old-orphan.png", created_at: OLD },
+        ],
+        docs: [{ scenes: null, legacy: { file: used } }],
+      }),
+      NOW
+    );
+    expect(res).toEqual({ ok: true, paths: ["draft/old-orphan.png"] });
   });
 });
