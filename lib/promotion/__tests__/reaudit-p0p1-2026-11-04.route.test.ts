@@ -91,7 +91,8 @@ describe("R-04 — 같은 결제 키 재전송은 가격이 바뀌었어도 처�
     expect(res.status).toBe(200);
     const j = (await res.json()) as Record<string, unknown>;
     expect(j).toMatchObject({ ok: true, idempotent: true, extended: false, pointCost: 20000, balanceAfter: 5000 });
-    expect(rpc).not.toHaveBeenCalled();
+    // 결제 RPC 없음 (광고 제한 확인 `ad_advertiser_is_restricted` 는 결제가 아님 — 설계 v3 §7)
+    expect(rpc.mock.calls.filter((c) => c[0] !== "ad_advertiser_is_restricted")).toEqual([]);
     expect(priceMatches).not.toHaveBeenCalled();
   });
 
@@ -104,7 +105,8 @@ describe("R-04 — 같은 결제 키 재전송은 가격이 바뀌었어도 처�
     const res = await purchaseReq("k-2", { targetId: "post-1", productId: "community_promote_7", expectedPointCost: 20000, expectedDurationDays: 7 });
     const j = (await res.json()) as Record<string, unknown>;
     expect(j).toMatchObject({ ok: true, idempotent: true, extended: true, endAt: "2026-11-20T00:00:00Z" });
-    expect(rpc).not.toHaveBeenCalled();
+    // 결제 RPC 없음 (광고 제한 확인 `ad_advertiser_is_restricted` 는 결제가 아님 — 설계 v3 §7)
+    expect(rpc.mock.calls.filter((c) => c[0] !== "ad_advertiser_is_restricted")).toEqual([]);
   });
 
   it("남의 키는 재전송으로 보지 않는다 → 평소처럼 가격 비교(바뀌었으면 409, 결제 없음)", async () => {
@@ -112,7 +114,8 @@ describe("R-04 — 같은 결제 키 재전송은 가격이 바뀌었어도 처�
     priceMatches.mockReturnValue(false);
     const res = await purchaseReq("k-1", { targetId: "post-1", productId: "community_promote_7", expectedPointCost: 20000, expectedDurationDays: 7 });
     expect(res.status).toBe(409);
-    expect(rpc).not.toHaveBeenCalled();
+    // 결제 RPC 없음 (광고 제한 확인 `ad_advertiser_is_restricted` 는 결제가 아님 — 설계 v3 §7)
+    expect(rpc.mock.calls.filter((c) => c[0] !== "ad_advertiser_is_restricted")).toEqual([]);
   });
 });
 
@@ -175,7 +178,8 @@ describe("F-01 — 피드 배너 노출·클릭: 보는 사람은 서버가 정�
       }) as never
     );
     expect(res.status).toBe(400);
-    expect(rpc).not.toHaveBeenCalled();
+    // 결제 RPC 없음 (광고 제한 확인 `ad_advertiser_is_restricted` 는 결제가 아님 — 설계 v3 §7)
+    expect(rpc.mock.calls.filter((c) => c[0] !== "ad_advertiser_is_restricted")).toEqual([]);
   });
 
   it("클릭은 같은 사람의 노출을 먼저 기록한다 (클릭 수 ≤ 노출 수)", async () => {

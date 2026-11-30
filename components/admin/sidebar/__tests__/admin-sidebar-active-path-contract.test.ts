@@ -57,18 +57,19 @@ describe("admin sidebar active path authority", () => {
     expectLeaf: string | null;
     expectCount: number;
   }> = [
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 현황은 정확히 /admin/advertising 만 · 상세는 전체 광고
     {
-      name: "ads control exact (not delivery detail)",
+      name: "ads overview exact (not all-ads list)",
       workspaceKey: "ads",
-      path: "/admin/delivery-ads",
-      expectLeaf: "/admin/delivery-ads",
+      path: "/admin/advertising",
+      expectLeaf: "/admin/advertising",
       expectCount: 1,
     },
     {
-      name: "delivery ads manage hub",
+      name: "ad detail under all ads",
       workspaceKey: "ads",
-      path: "/admin/delivery-ads/manage",
-      expectLeaf: "/admin/delivery-ads/manage",
+      path: "/admin/advertising/ads/feed_admin/abc",
+      expectLeaf: "/admin/advertising/ads",
       expectCount: 1,
     },
     {
@@ -152,15 +153,13 @@ describe("admin sidebar active path authority", () => {
     }
   });
 
-  it("delivery ad detail activates Delivery ops leaf (not Ads control)", () => {
+  it("delivery ad detail (자세히 편집) activates 전체 광고 leaf — 광고 어드민 통합 2026-12-01", () => {
     const scope = workspaceEntries("ads");
     const detail = "/admin/delivery-ads/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
-    const best = bestMatchingMenuPath(detail, scope);
-    expect(best).toBe("/admin/delivery-ads");
-    expect(activeLeaves("ads", detail)).toEqual(["/admin/delivery-ads/manage"]);
-    expect(
-      isLeafMenuActive("/admin/delivery-ads", detail, scope, undefined, { exactPath: true })
-    ).toBe(false);
+    expect(bestMatchingMenuPath(detail, scope)).not.toBeNull();
+    expect(activeLeaves("ads", detail)).toEqual(["/admin/advertising/ads"]);
+    expect(activeLeaves("ads", "/admin/delivery-ads/inventory")).toEqual(["/admin/advertising/placements"]);
+    expect(activeLeaves("ads", "/admin/delivery-ads/cash-charges")).toEqual(["/admin/advertising/charges"]);
   });
 
   it("never activates parent when longer descendant wins", () => {

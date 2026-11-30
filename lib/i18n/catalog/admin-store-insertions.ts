@@ -3,7 +3,7 @@ export const adminStoreInsertionsMessages = {
   ko: {
     admin_store_insertions_title: "매장 홍보 광고",
     admin_store_insertions_desc:
-      "배달 매장 홍보 광고(store_sponsored)를 생성·수정·비활성화합니다. 쿠폰·기획 프로모션·피드 광고와 다릅니다.",
+      "배달 매장 홍보 광고(store_sponsored)를 생성·수정·비활성화합니다. 쿠폰·기획 프로모션·피드 배너와 다릅니다.",
     admin_store_insertions_refresh: "새로고침",
     admin_store_insertions_refresh_paid_ads: "매장 홍보 광고 새로고침",
     admin_store_insertions_refresh_coupons: "쿠폰 새로고침",

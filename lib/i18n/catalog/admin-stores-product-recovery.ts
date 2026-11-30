@@ -176,7 +176,7 @@ export const adminStoresProductRecoveryMessages = {
       "다른 관리자가 변경했습니다. 새로고침 후 다시 시도하세요.",
     admin_stores_composition_legacy_redirect:
       "이전 Composition 정책 화면은 HOME 구성 / BROWSE 노출 정책으로 이동했습니다.",
-    admin_store_banner_ads_title: "배너 광고",
+    admin_store_banner_ads_title: "DIPICK 배너",
     admin_store_banner_ads_desc:
       "HOME Hero(stores_home_hero) 배너만 관리합니다. 매장 홍보 광고·피드 배너·마이페이지 배너·매장 상세 배너와 다릅니다.",
     admin_store_banner_ads_authority: "Authority: store_banner_ad_campaigns",
@@ -381,7 +381,7 @@ export const adminStoresProductRecoveryMessages = {
       "Changed by another admin. Refresh and try again.",
     admin_stores_composition_legacy_redirect:
       "Legacy Composition policy moved to HOME composition / BROWSE exposure policy.",
-    admin_store_banner_ads_title: "Banner ads",
+    admin_store_banner_ads_title: "DIPICK banners",
     admin_store_banner_ads_desc:
       "Manage HOME Hero (stores_home_hero) banners only — not store sponsored ads, feed banners, my-page banners, or store-detail banners.",
     admin_store_banner_ads_authority: "Authority: store_banner_ad_campaigns",

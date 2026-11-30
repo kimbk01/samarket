@@ -9,7 +9,7 @@ describe("feed ad ops presentation SSOT", () => {
   it("maps cancelled ≠ ended labels", () => {
     expect(feedAdOpsStatusLabel("cancelled", "ko")).toBe("취소");
     expect(feedAdOpsStatusLabel("ended", "ko")).toBe("종료");
-    expect(feedAdOpsStatusLabel("pending_review", "ko")).toBe("심사중");
+    expect(feedAdOpsStatusLabel("pending_review", "ko")).toBe("승인 대기");
     expect(feedAdOpsStatusLabel("active", "ko")).toBe("광고중");
     expect(feedAdOpsStatusLabel("rejected", "ko")).toBe("반려");
     expect(feedAdOpsStatusLabel("scheduled", "ko")).toBe("광고 예정");

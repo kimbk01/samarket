@@ -142,11 +142,24 @@ describe("피드 배너 기간 검사 (2026-11-30 결함: 등록은 검사 없�
     expect(feedAdCampaignPeriodError({ endAt: "nope" })).toBe("invalid_period");
   });
 
-  it("수정도 같은 함수 — 진행 중 광고의 종료를 지우면 거부", () => {
-    const before = { status: "active" as const, source: "ADMIN_DIRECT" as const, endAt: "2099-01-01T00:00:00Z" };
+  it("수정도 같은 함수 — 진행 중 라운지 광고의 종료를 지우면 거부 (정보공유만 · 설계 §6 2026-12-01)", () => {
+    const before = {
+      status: "active" as const,
+      source: "ADMIN_DIRECT" as const,
+      endAt: "2099-01-01T00:00:00Z",
+      domain: "community",
+    };
     expect(planFeedAdCampaignPatch(before, { endAt: null })).toMatchObject({ ok: false, error: "end_at_required" });
     // 예전부터 종료 없는 진행 광고는 이름·기간 다른 칸 수정이 막히지 않는다 (검토 지적 2)
-    const noEnd = { status: "active" as const, source: "ADMIN_DIRECT" as const, endAt: null };
+    const noEnd = { status: "active" as const, source: "ADMIN_DIRECT" as const, endAt: null, domain: "community" };
     expect(planFeedAdCampaignPatch(noEnd, { name: "새 이름", startAt: null, endAt: null }).ok).toBe(true);
+  });
+
+  it("마켓 수정은 PR #742 전 동작 — 종료를 지워도 막지 않고, 종료 ≤ 시작만 거부", () => {
+    const trade = { status: "active" as const, source: "ADMIN_DIRECT" as const, endAt: "2099-01-01T00:00:00Z", domain: "trade" };
+    expect(planFeedAdCampaignPatch(trade, { endAt: null }).ok).toBe(true);
+    expect(
+      planFeedAdCampaignPatch(trade, { startAt: "2099-02-01T00:00:00Z", endAt: "2099-01-01T00:00:00Z" })
+    ).toMatchObject({ ok: false, error: "invalid_period" });
   });
 });

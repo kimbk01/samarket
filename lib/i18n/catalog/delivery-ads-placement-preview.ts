@@ -20,7 +20,7 @@ export const deliveryAdsPlacementPreviewMessages = {
     delivery_ads_preview_taxonomy: "적용 업종",
     delivery_ads_preview_store_sponsored_explain:
       "매장 홍보 광고는 기존 매장 카드와 같은 형태로 표시되며 '광고' 표시가 추가됩니다.",
-    delivery_ads_preview_banner_explain: "배너 광고는 선택한 지면의 배너 영역에 표시됩니다.",
+    delivery_ads_preview_banner_explain: "DIPICK 배너는 선택한 지면의 배너 영역에 표시됩니다.",
     delivery_ads_preview_home_rest_explain:
       `${B.DIPICK} 홈의 일반 매장 목록(나머지 매장) 사이에 표시됩니다.`,
     delivery_ads_preview_search_position:
@@ -30,7 +30,7 @@ export const deliveryAdsPlacementPreviewMessages = {
     delivery_ads_preview_search_shell_title: "검색",
     delivery_ads_preview_search_shell_summary: "검색 결과",
     delivery_ads_preview_search_organic_stores: "매장 결과",
-    delivery_ads_preview_home_hero_shell: `${B.DIPICK} 홈 · 상단 배너 영역`,
+    delivery_ads_preview_home_hero_shell: `${B.DIPICK} 배너 · 홈 상단 영역`,
     delivery_ads_preview_ad_here: "광고가 여기에 표시됩니다",
     delivery_ads_preview_cta: "버튼",
     delivery_ads_preview_cta_target: "연결",
@@ -63,7 +63,7 @@ export const deliveryAdsPlacementPreviewMessages = {
     delivery_ads_preview_taxonomy: "Category scope",
     delivery_ads_preview_store_sponsored_explain:
       "Store sponsored ads use the same store card layout with an Ad label.",
-    delivery_ads_preview_banner_explain: "Banner ads appear in the selected banner placement.",
+    delivery_ads_preview_banner_explain: "DIPICK banners appear in the selected banner placement.",
     delivery_ads_preview_home_rest_explain:
       `Shown between organic stores in the ${B.DIPICK} home rest store list.`,
     delivery_ads_preview_search_position:

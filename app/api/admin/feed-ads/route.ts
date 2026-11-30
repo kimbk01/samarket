@@ -82,12 +82,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // 2026-11-30 결함: 등록도 수정과 같은 기간 검사 · 바로 진행 등록은 종료 필수 (종료 비우면 끝나지 않는 광고)
-  const periodError = feedAdCampaignPeriodError({
-    startAt: body.startAt || null,
-    endAt: body.endAt || null,
-    requireEnd: body.status === "active",
-  });
-  if (periodError) return NextResponse.json({ ok: false, error: periodError }, { status: 400 });
+  // 정보공유(라운지)만 — 마켓 등록은 PR #742 전 동작 그대로 (광고 어드민 통합 설계 §6 · 2026-12-01)
+  if (domain === "community") {
+    const periodError = feedAdCampaignPeriodError({
+      startAt: body.startAt || null,
+      endAt: body.endAt || null,
+      requireEnd: body.status === "active",
+    });
+    if (periodError) return NextResponse.json({ ok: false, error: periodError }, { status: 400 });
+  }
 
   // 라운지 배너 = 글 카드 1칸 · 그림 2종(모바일형 2:1 · 와이드형 3.6:1) 모두 필수 (2026-11-30 설계)
   const pairError = feedAdCommunitySlidesPairError(domain, body.slides ?? []);

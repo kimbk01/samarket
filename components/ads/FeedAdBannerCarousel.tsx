@@ -12,9 +12,7 @@ import {
 } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
-import type { FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
-import { rotateFeedAdCampaignsForSlot } from "@/lib/ads/feed-ad-placement";
-import { feedAdRandomSlotAt } from "@/lib/ads/feed-ad-random-slots";
+import { feedAdRandomSlotAt, feedAdRandomSlotSeed } from "@/lib/ads/feed-ad-random-slots";
 import type { FeedAdPublicCampaign, FeedAdPublicSlide } from "@/lib/ads/feed-ad-public-projection";
 import {
   FEED_AD_SLIDE_INTERVAL_MS,
@@ -76,7 +74,7 @@ function primarySlide(c: FeedAdCarouselCampaign): FeedAdCreativeSlide | null {
  * In-feed Advertisement sector.
  *
  * Slot contract (community SSOT connect):
- * - Up to 3 **distinct campaigns** left→right (selectCampaignsForPlacement).
+ * - Up to 3 **distinct campaigns** left→right (feedAdRandomSlotAt — 정보공유·마켓 공통).
  * - Creative 1–3 on a single campaign ≠ multi-campaign slot items.
  * - Single campaign with multiple creatives keeps existing creative carousel.
  * Empty → null (no reserved height).
@@ -111,22 +109,16 @@ export function FeedAdBannerCarousel({
   const selectedFromPool = useMemo(() => {
     if (!usePool) return null;
     // PV-3: 풀은 서버가 이미 「지금 노출 가능 · 이 위치」만 보냈다 → 자리별 배분만 한다(기간 재검사 없음)
-    if (domain === "community") {
-      // 라운지: 공정한 무작위 자리 배분 (Owner 승인 2026-11-30 · 설계 §2) — 섞는 시점 = 화면 세션(앱 열기·당겨 새로고침)
-      return feedAdRandomSlotAt(campaignPool ?? [], `${surfaceKey ?? placement}|${feedSessionId ?? ""}`, slotOrdinal);
-    }
-    return rotateFeedAdCampaignsForSlot(campaignPool ?? [], {
-      domain,
-      placement: placement as FeedAdPlacement,
-      categoryId,
-      topicSlug,
-      slotOrdinal: Math.max(0, Math.floor(slotOrdinal)),
-      feedSessionId,
-    });
+    // 정보공유·마켓 공통 (광고 어드민 통합 설계 §6 · 2026-12-01): 자리 수 = 올림(광고 수 ÷ 3) · 한 자리 최대 3 ·
+    // 같은 광고는 한 화면 세션에서 한 자리에만 · 남는 자리는 그리지 않음 — 섞는 시점 = 화면 세션(앱 열기·당겨 새로고침)
+    return feedAdRandomSlotAt(
+      campaignPool ?? [],
+      feedAdRandomSlotSeed({ surfaceKey, placement, categoryId, topicSlug, feedSessionId }),
+      slotOrdinal
+    );
   }, [
     usePool,
     campaignPool,
-    domain,
     placement,
     categoryId,
     topicSlug,
@@ -204,8 +196,7 @@ export function FeedAdBannerCarousel({
           destinationType: s.destinationType ?? c.destinationType,
           destinationId: s.destinationId || c.destinationId,
           destinationUrl: s.destinationUrl || c.destinationUrl,
-          // 2026-11-30 결함: 문구가 비면 광고주 이름으로 채워 머리줄 이름이 그림 아래 한 번 더 나왔다 → 문구만
-          headline: s.headline,
+          headline: s.headline || (c.advertiserName ?? ""),
         });
       }
       return out;

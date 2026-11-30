@@ -77,7 +77,8 @@ describe("D-15 「홍보」 허용 목록", () => {
   it("한국어 카탈로그(병합 결과)의 「홍보」는 허용 목록 키뿐", () => {
     const ko = (MESSAGES as unknown as Record<string, Record<string, unknown>>).ko;
     const hits = Object.entries(ko)
-      .filter(([, v]) => typeof v === "string" && v.includes("홍보"))
+      /** 광고 어드민 통합 2026-12-01 용어 사전: 광고 종류 이름 「DIPICK 매장 홍보」는 정상 용어 */
+      .filter(([, v]) => typeof v === "string" && v.replaceAll("DIPICK 매장 홍보", "").includes("홍보"))
       .map(([k]) => k)
       .filter((k) => !NORMAL_TERM_KEYS.has(k) && !OUT_OF_SCOPE_KEYS.has(k));
     expect(hits).toEqual([]);
@@ -85,9 +86,9 @@ describe("D-15 「홍보」 허용 목록", () => {
 
   it("D-15 목록 키는 「상위노출」로 보인다", () => {
     const ko = (MESSAGES as unknown as Record<string, Record<string, string>>).ko;
-    expect(ko.admin_menu_ads_promote_group).toBe("게시물 상위노출 신청");
-    expect(ko.admin_menu_ads_community_promote).toBe("정보 공유 게시물 상위노출");
-    expect(ko.admin_comm_promo_title).toBe("게시물 상위노출 신청");
+    expect(ko.admin_menu_ads_promote_group).toBe("상위노출 신청");
+    expect(ko.admin_menu_ads_community_promote).toBe("정보 공유 상위노출");
+    expect(ko.admin_comm_promo_title).toBe("상위노출 신청");
     expect(ko.apple_iap_point_use_note).toContain("광고·상위노출에만");
     expect(ko.gift_u2_detail_apple_only_note).toContain("광고·상위노출에만");
     expect(ko.gift_u2_err_apple_restricted).toContain("광고·상위노출에만");
@@ -132,7 +133,7 @@ describe("D-15 「홍보」 허용 목록", () => {
     const src = read("lib/admin/operator-ux/operator-labels.ts");
     /** 언어 SSOT S6: 표 값은 카탈로그 키 — 키 + 카탈로그 값으로 확인 */
     expect(src).toContain('promotion_order: catalogPair("admin_post_promotion_order")');
-    expect(MESSAGES.ko.admin_post_promotion_order).toBe("게시물 상위노출 주문");
+    expect(MESSAGES.ko.admin_post_promotion_order).toBe("상위노출 주문");
     expect(src.match(/홍보/g)?.length).toBe(1);
     expect(src).toContain("매장 홍보");
   });

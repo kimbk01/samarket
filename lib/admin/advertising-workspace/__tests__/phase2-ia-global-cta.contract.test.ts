@@ -51,14 +51,24 @@ describe("PHASE 2 Admin Ads IA / global CTA normalization", () => {
     }
   });
 
-  it("sidebar still owns the exact 7 PUBLIC ads leaves", () => {
+  it("sidebar owns the 10 PUBLIC ads leaves (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
     const menu = read("components/admin/admin-menu.ts");
-    expect(menu).toContain('path: "/admin/advertising"');
-    expect(menu).toContain('path: "/admin/advertising/boosts"');
-    expect(menu).toContain('path: "/admin/advertising/applications"');
-    expect(menu).toContain('path: "/admin/advertising/operations"');
-    expect(menu).toContain('path: "/admin/advertising/placements"');
-    expect(menu).toContain('path: "/admin/advertising/products"');
-    expect(menu).toContain('path: "/admin/advertising/history"');
+    for (const p of [
+      "/admin/advertising",
+      "/admin/advertising/ads",
+      "/admin/advertising/approvals",
+      "/admin/advertising/new",
+      "/admin/advertising/products",
+      "/admin/advertising/placements",
+      "/admin/advertising/sanctions",
+      "/admin/advertising/payments",
+      "/admin/advertising/charges",
+      "/admin/advertising/history",
+    ]) {
+      expect(menu).toContain(`path: "${p}"`);
+    }
+    for (const p of ["/admin/advertising/boosts", "/admin/advertising/applications", "/admin/advertising/operations"]) {
+      expect(menu).not.toContain(`path: "${p}"`);
+    }
   });
 });

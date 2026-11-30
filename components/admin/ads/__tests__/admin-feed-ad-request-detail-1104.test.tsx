@@ -190,7 +190,7 @@ describe("AdminFeedAdRequestDetail — 2026-11-04", () => {
   it("보완 §7: 감사 이력 블록이 조치 이름·공개 사유를 한국어로 보인다 (코드값 없음)", async () => {
     await mount();
     const block = host.querySelector("[data-admin-feed-audit-history]")!;
-    expect(block.textContent).toContain("운영자 정지");
+    expect(block.textContent).toContain("운영자 일시중지");
     expect(block.textContent).toContain("공개 사유: 신고 확인");
     expect(block.textContent).not.toContain("feed_ad_request");
   });

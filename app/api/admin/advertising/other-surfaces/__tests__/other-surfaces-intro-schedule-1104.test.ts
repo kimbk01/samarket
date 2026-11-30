@@ -82,7 +82,7 @@ describe("IN-N2 — 인트로 카드 기간 반영", () => {
     h.eligibility = { frequency: "every_launch", endAt: iso(Date.now() - HOUR) };
     let intro = await getIntro();
     expect(intro.live).toBe(false);
-    expect(introCardStatusText(intro as never, true)).toBe("일시정지");
+    expect(introCardStatusText(intro as never, true)).toBe("일시중지");
     h.live = { state: "active", publication_id: "pub-1" };
     h.pubError = { message: "boom" };
     intro = await getIntro();

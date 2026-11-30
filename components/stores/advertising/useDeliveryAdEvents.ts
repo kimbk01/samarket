@@ -30,6 +30,35 @@ function postEvent(path: string, body: Record<string, unknown>) {
 }
 
 /**
+ * 노출 1회 = 탭 세션당 (노출 토큰 · 시청 세션) 1번만 보낸다.
+ * 회전 배너는 판이 바뀔 때마다 인스턴스를 새로 만들어(key=slide.id) 인스턴스 ref 만으로는
+ * 같은 토큰을 다시 보냈다 — 모듈 단위 Set 으로 서버 중복 키(토큰·세션)와 같은 기준으로 막는다.
+ * DIPICK 배너 회전·StoresHomeHeroBanner·스폰서 카드 모두 이 훅을 거친다.
+ */
+const sentImpressionKeys = new Set<string>();
+
+function impressionDedupeKey(exposureToken: string, sessionSeed: string): string {
+  return `${exposureToken}|${sessionSeed}`;
+}
+
+/** 이 탭에서 이미 보낸 노출인지 — true 면 이번 호출이 보낼 권리를 얻었다 */
+export function claimDeliveryAdImpression(exposureToken: string, sessionSeed: string): boolean {
+  const key = impressionDedupeKey(exposureToken, sessionSeed);
+  if (sentImpressionKeys.has(key)) return false;
+  sentImpressionKeys.add(key);
+  return true;
+}
+
+export function hasDeliveryAdImpressionBeenSent(exposureToken: string, sessionSeed: string): boolean {
+  return sentImpressionKeys.has(impressionDedupeKey(exposureToken, sessionSeed));
+}
+
+/** 시험 전용 */
+export function resetDeliveryAdImpressionDedupeForTests(): void {
+  sentImpressionKeys.clear();
+}
+
+/**
  * CUT G — customer-only viewability observer.
  * Owner/Admin preview must pass enabled=false.
  */
@@ -48,6 +77,8 @@ export function useDeliveryAdImpressionObserver(
       firedTokenRef.current = props.exposureToken;
       firedRef.current = false;
     }
+    const exposureToken = props.exposureToken;
+    if (hasDeliveryAdImpressionBeenSent(exposureToken, props.sessionSeed)) return;
     const el = elementRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
 
@@ -74,6 +105,7 @@ export function useDeliveryAdImpressionObserver(
           if (firedRef.current) return;
           if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
           firedRef.current = true;
+          if (!claimDeliveryAdImpression(exposureToken, props.sessionSeed)) return;
           const eventId =
             typeof crypto !== "undefined" && "randomUUID" in crypto
               ? crypto.randomUUID()

@@ -95,8 +95,8 @@ describe("resolveShellPlacementKey / toAdsShellListRow", () => {
       }),
       true
     );
-    expect(row.kindLabel).toBe("[배달] 홈 상단 배너");
-    expect(row.placementLabel).toContain("상단 배너");
+    expect(row.kindLabel).toBe("[DIPICK] DIPICK 배너 · 홈 상단");
+    expect(row.placementLabel).toContain("홈 상단");
     expect(row.statusTab).toBe("live");
     expect(row.applicationStatusLabel).toBe("—");
     expect(row.campaignStatusLabel).toBe("노출 중");
@@ -157,10 +157,10 @@ describe("resolveShellPlacementKey / toAdsShellListRow", () => {
 
 describe("adsShellKindLabel + filters", () => {
   it("labels promote / sponsored families", () => {
-    expect(adsShellKindLabel("community_promote", "x", true)).toBe("[커뮤니티] 게시물 상위노출");
-    expect(adsShellKindLabel("delivery", "store_sponsored", true)).toBe("[배달] 매장 상위홍보");
-    expect(adsShellKindLabel("feed", "feed_banner_community", true)).toBe("[커뮤니티] 배너");
-    expect(adsShellKindLabel("feed", "feed_banner_trade", true)).toBe("[거래] 배너");
+    expect(adsShellKindLabel("community_promote", "x", true)).toBe("[정보공유] 상위노출");
+    expect(adsShellKindLabel("delivery", "store_sponsored", true)).toBe("[DIPICK] 매장 홍보");
+    expect(adsShellKindLabel("feed", "feed_banner_community", true)).toBe("[정보공유] 배너");
+    expect(adsShellKindLabel("feed", "feed_banner_trade", true)).toBe("[마켓] 배너");
   });
 
   it("filters by status tab and product family", () => {

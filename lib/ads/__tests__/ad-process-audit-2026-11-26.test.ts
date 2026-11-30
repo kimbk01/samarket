@@ -28,7 +28,7 @@ import type { PtrRevealAd } from "@/lib/platform-popup/ptr-reveal-payload";
 describe("TB-02·FB-07 상품 이름 = 키 + DB 기간", () => {
   it("상위노출·배너 이름이 기간을 따라간다 (ko·en)", () => {
     expect(memberPromotionProductTitle("ko", { domain: "trade", durationDays: 9 })).toBe("거래 상위노출 9일");
-    expect(memberPromotionProductTitle("en", { domain: "community", durationDays: 2 })).toBe("Community top exposure · 2 days");
+    expect(memberPromotionProductTitle("en", { domain: "community", durationDays: 2 })).toBe("Community top listing · 2 days");
     expect(feedAdProductTitle("ko", { domain: "trade", durationDays: 5 })).toBe("거래 배너 5일");
     expect(feedAdProductTitle("ko", { domain: "community", durationDays: 3 })).toBe("커뮤니티 배너 3일");
   });

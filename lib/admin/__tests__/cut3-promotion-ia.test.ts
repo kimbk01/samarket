@@ -45,6 +45,8 @@ describe("CUT3 Promotion IA navigation", () => {
     expect(keys).toEqual([
       "promotion-home",
       "promotion-section-campaigns",
+      // 광고 어드민 통합 (2026-12-01): 앱 진입(한눈에 보기 · OS 시작 화면)은 광고가 아니라 플랫폼 운영
+      "ads-section-startup",
       "settings-startup",
       "growth-rec",
       // 재감사 G-12: 카테고리·분류 중앙 진입 (별칭)
@@ -55,11 +57,11 @@ describe("CUT3 Promotion IA navigation", () => {
       (findAdminMenuByKey(adminMenu, "promotion-section-campaigns")?.children ?? []).map((c) => c.key)
     ).toEqual([
       "promotion-events",
-      "promotion-popup",
-      "promotion-ptr-ads",
-      "promotion-banners",
       "promotion-owner-requests",
-      // 광고 원장 §5 (2026-11-07): 플랫폼 운영 › 광고 = 같은 원장 + `?domain=platform`
+      // 광고 어드민 통합 (2026-12-01): 쿠폰 운영·상품권·기획 프로모션(광고 아님) · 광고 링크 하나(전체 광고 `?domain=common`)
+      "ads-promo-coupons",
+      "ads-promo-gift",
+      "ads-promo-discovery",
       "promotion-ads-ledger",
     ]);
     expect(keys).not.toContain("promotion-intro");
@@ -70,9 +72,7 @@ describe("CUT3 Promotion IA navigation", () => {
       // 앱 진입 어드민 v3 (2026-11-17): OS 시작 화면·인트로·앱 첫 진입 화면 → 광고·배너 › 앱 진입
       "menu-main-bottom-nav",
       "menu-home-layout",
-      "my-banners",
-      // 광고 원장 §5 (2026-11-07): 내정보 › 배너 = 같은 원장 + `?domain=mypage`
-      "my-ads-ledger",
+      // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
       "my-sections",
       "my-services",
     ]);
@@ -87,7 +87,8 @@ describe("CUT3 Promotion IA navigation", () => {
 
   it("routes resolve under promotion (not ads)", () => {
     expect(resolveActiveWorkspace("/admin/platform-events", "master").id).toBe("promotion");
-    expect(resolveActiveWorkspace("/admin/platform-popup", "master").id).toBe("promotion");
+    // 광고 어드민 통합 (2026-12-01): 팝업 = 광고 종류 (편집 상세는 광고·배너)
+    expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/platform-promotion/banners", "master").id).toBe(
       "promotion"
     );
@@ -98,8 +99,8 @@ describe("CUT3 Promotion IA navigation", () => {
     expect(resolveActiveWorkspace("/admin/platform-event-owner-requests", "master").id).toBe(
       "promotion"
     );
-    // 앱 진입 어드민 v3 (2026-11-17): OS 시작 화면은 광고·배너 › 앱 진입
-    expect(resolveActiveWorkspace("/admin/platform-promotion/os-start", "master").id).toBe("ads");
+    // 광고 어드민 통합 (2026-12-01): OS 시작 화면(광고 아님)은 플랫폼 운영 › 앱 진입
+    expect(resolveActiveWorkspace("/admin/platform-promotion/os-start", "master").id).toBe("promotion");
     expect(resolveActiveWorkspace("/admin/advertising", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/advertising/placements", "master").id).toBe("ads");
   });
@@ -191,9 +192,9 @@ describe("CUT3 button contrast contract + no new writer", () => {
     expect(hero).toContain('data-paid-side-effect="0"');
   });
 
-  it("popup hub no longer redirects into Paid Ads operations", () => {
+  it("popup list → 전체 광고(종류 팝업) — 광고 어드민 통합 2026-12-01", () => {
     const page = read("app/admin/platform-popup/page.tsx");
     expect(page).not.toContain("advertising/operations");
-    expect(page).toContain("AdminPlatformPopupListPage");
+    expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
   });
 });

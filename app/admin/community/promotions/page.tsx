@@ -1,14 +1,14 @@
-import { Suspense } from "react";
-import { AdminCommunityPromotionsPage } from "@/components/admin/community/promotions/AdminCommunityPromotionsPage";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 /**
- * 게시글 홍보 — 커뮤니티 범위 화면 (설계 v2 §B-3 · §C-12). 이전에는 `/admin/advertising/boosts` 로 이동했다.
- * 거래 포함 전체 상위노출은 화면 상단 링크 「전체 상위노출(거래 포함) 보기」(/admin/advertising/boosts)로 연결한다.
+ * 옛 주소 「커뮤니티 상위노출 목록」 → 전체 광고 · 상위노출 · 정보공유 (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
  */
-export default function AdminCommunityPromotionsRoute() {
-  return (
-    <Suspense fallback={null}>
-      <AdminCommunityPromotionsPage />
-    </Suspense>
-  );
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/community/promotions", (await searchParams) ?? {}));
 }

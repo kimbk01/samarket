@@ -80,7 +80,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "promotion-events": "admin_menu_promotion_events",
   "promotion-popup": "admin_menu_promotion_popup",
   "promotion-ptr-ads": "admin_menu_promotion_ptr_ads",
-  "promotion-banners": "admin_menu_promotion_banners",
   "promotion-notifications": "admin_menu_promotion_notifications",
   "promotion-owner-requests": "admin_menu_promotion_owner_requests",
   support: "admin_menu_support",
@@ -95,19 +94,21 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   // Admin IA R1 (IA-05): 허브 「재무 관제」와 라벨 중복 해소
   "finance-store-currency": "admin_menu_finance_store_section",
   "ads-delivery-ops": "admin_menu_ads_delivery",
-  "ads-authority-boosts": "admin_menu_ads_authority_boosts",
-  "ads-authority-applications": "admin_menu_ads_authority_applications",
-  "ads-authority-operations": "admin_menu_ads_authority_operations",
-  "ads-authority-placements": "admin_menu_ads_authority_placements_inventory",
-  "ads-authority-products": "admin_menu_ads_authority_products",
+  // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4) — 광고·배너 10개 메뉴 · 도메인 메뉴 광고 링크 하나
+  // 메뉴 라벨 = 각 화면 제목 키 하나 (승인 대기·광고 등록·상품·가격·자리·순서·결제·환불 내역·충전 승인 = C2 화면 키)
+  "ads-console-all": "ads_console_menu_all",
+  "ads-console-approvals": "ads_console_c2_approvals_title",
+  "ads-console-new": "ads_console_c2_new_title",
+  "ads-console-sanctions": "ads_console_menu_sanctions",
+  "ads-console-payments": "ads_console_c2_payments_title",
+  "ads-authority-placements": "ads_console_c2_placements_title",
+  "ads-authority-products": "ads_console_c2_products_title",
   "ads-authority-history": "admin_menu_ads_authority_history",
-  // 광고 원장 (설계 ads-admin-ssot-design-2026-11-07 §5 · 2026-11-07): 공통 「충전·문의」 + 도메인 메뉴 = 같은 원장 + `?domain=`
-  "ads-authority-charge-inquiry": "admin_menu_ads_charge_inquiry",
-  "delivery-ads-ledger": "admin_menu_ads_ledger_domain",
-  "trade-ads-ledger": "admin_menu_ads_ledger_domain",
-  "community-ads-ledger": "admin_menu_ads_ledger_domain",
-  "promotion-ads-ledger": "admin_menu_ads_ledger_domain",
-  "my-ads-ledger": "admin_menu_ads_ledger_domain",
+  "ads-authority-charge-inquiry": "ads_console_c2_charges_title",
+  "delivery-ads-ledger": "ads_console_menu_domain_ads",
+  "trade-ads-ledger": "ads_console_menu_domain_ads",
+  "community-ads-ledger": "ads_console_menu_domain_ads",
+  "promotion-ads-ledger": "ads_console_menu_domain_ads",
   "delivery-ads-cash-queue": "admin_menu_delivery_ads_cash_queue",
   "delivery-ads-cash-charges": "admin_menu_delivery_ads_cash_queue",
   "delivery-ads-ops-entry": "admin_menu_delivery_ads_ops",
@@ -305,7 +306,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "store-insertions-control": "admin_menu_store_insertions_control",
   "store-ads-control": "admin_menu_store_ads_control",
   "delivery-ads-control": "admin_menu_delivery_ads_control",
-  "ads-advertising-workspace": "admin_menu_ads_advertising_workspace",
+  "ads-advertising-workspace": "ads_console_menu_overview",
   "delivery-ads-ops": "admin_menu_delivery_ads_ops",
   "delivery-ads-commercial": "admin_menu_delivery_ads_commercial",
   "store-banner-ads-control": "admin_menu_store_banner_ads_control",
@@ -724,21 +725,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/store-discovery",
             status: "done",
           },
-          // 재감사 G-06 (Owner 승인 2026-10-30): 배달 광고·배너·팝업 — 공통 화면을 `?domain=delivery` 로 걸러 연다 (원장·화면 하나)
-          { key: "delivery-ads-entry", title: "", path: "/admin/advertising/placements?domain=delivery", entryAlias: true, status: "done" },
-          { key: "delivery-banners", title: "", path: "/admin/advertising/banners?domain=delivery", entryAlias: true, status: "done" },
-          { key: "delivery-popups", title: "", path: "/admin/platform-popup?domain=delivery", entryAlias: true, status: "done" },
-          { key: "delivery-ptr-ads", title: "", path: "/admin/ptr-reveal-ads?domain=delivery", entryAlias: true, status: "done" },
           { key: "delivery-events", title: "", path: "/admin/platform-events?domain=delivery", entryAlias: true, status: "done" },
-          // Owner 결정 O-6: 배달 담당이 자기 메뉴에서 매장 홍보·사장님 팝업 신청을 처리 (공통 「광고 승인」 화면, 기본 메뉴는 그대로 1개)
-          { key: "delivery-store-promo-requests", title: "", path: "/admin/advertising/applications?family=sponsored&domain=delivery", entryAlias: true, status: "done" },
-          { key: "delivery-owner-popup-requests", title: "", path: "/admin/advertising?family=popup&domain=delivery", entryAlias: true, status: "done" },
-          // §5 (2026-11-07): 배달 › 광고 = 같은 원장 + 도메인 거름 · 숨김 메뉴(ads-legacy)였던 운영 목록·상품 가격·Cash 충전 대기열을
-          // 보이는 메뉴로 — 원래 화면 소속(CUT J 하드락: 광고 작업 공간)은 그대로 두고 배달 메뉴에서 바로 연다(entryAlias).
-          { key: "delivery-ads-ledger", title: "", path: "/admin/advertising?domain=delivery", entryAlias: true, status: "done" },
-          { key: "delivery-ads-ops-entry", title: "", path: "/admin/delivery-ads/manage", entryAlias: true, status: "done" },
-          { key: "delivery-ads-cash-queue", title: "", path: "/admin/delivery-ads/cash-charges", entryAlias: true, status: "done" },
-          { key: "delivery-ads-products-entry", title: "", path: "/admin/delivery-ads/commercial-settings", entryAlias: true, status: "done" },
+          // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 도메인 메뉴의 광고 = 전체 광고 거른 링크 하나
+          { key: "delivery-ads-ledger", title: "", path: "/admin/advertising/ads?domain=delivery", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -936,24 +925,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          {
-            key: "trade-promotions",
-            title: "",
-            path: "/admin/trade/promotions",
-            matchPaths: ["/admin/trade-post-ads"],
-            status: "done",
-          },
-          { key: "trade-ad-policies", title: "", path: "/admin/trade-ad-policies", status: "done" },
-          // 재감사 G-06: 거래 광고 위치·배너·팝업 (공통 화면 `?domain=trade`)
-          { key: "trade-ad-placements", title: "", path: "/admin/advertising/placements?domain=trade", entryAlias: true, status: "done" },
-          { key: "trade-banners", title: "", path: "/admin/advertising/banners?domain=trade", entryAlias: true, status: "done" },
-          { key: "trade-popups", title: "", path: "/admin/platform-popup?domain=trade", entryAlias: true, status: "done" },
-          { key: "trade-ptr-ads", title: "", path: "/admin/ptr-reveal-ads?domain=trade", entryAlias: true, status: "done" },
           { key: "trade-events", title: "", path: "/admin/platform-events?domain=trade", entryAlias: true, status: "done" },
-          // §5 (2026-11-07): 거래 › 광고 = 같은 원장 + 도메인 거름
-          { key: "trade-ads-ledger", title: "", path: "/admin/advertising?domain=trade", entryAlias: true, status: "done" },
-          // Owner 결정 O-6: 회원 피드 배너 신청 처리 (공통 「광고 승인」 화면 · 배너 종류)
-          { key: "trade-member-banner-requests", title: "", path: "/admin/advertising/applications?family=banner&domain=trade", entryAlias: true, status: "done" },
+          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 마켓 광고 = 전체 광고 거른 링크 하나 (상위노출·가격은 광고·배너 메뉴)
+          { key: "trade-ads-ledger", title: "", path: "/admin/advertising/ads?domain=trade", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -1092,25 +1066,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          {
-            key: "community-promotions",
-            title: "",
-            path: "/admin/community/promotions",
-            status: "done",
-          },
-          // 재감사 G-06: 커뮤니티 광고 위치·배너·팝업 (공통 화면 `?domain=community`)
-          { key: "community-ad-placements", title: "", path: "/admin/advertising/placements?domain=community", entryAlias: true, status: "done" },
-          { key: "community-banners", title: "", path: "/admin/advertising/banners?domain=community", entryAlias: true, status: "done" },
-          // 라운지 배너 자리 (2026-11-30) — 화면별 광고·상한·무작위 미리보기·공정성
-          { key: "community-lounge-ad-slots", title: "", path: "/admin/advertising/lounge-slots", status: "done" },
-          { key: "community-popups", title: "", path: "/admin/platform-popup?domain=community", entryAlias: true, status: "done" },
-          { key: "community-ptr-ads", title: "", path: "/admin/ptr-reveal-ads?domain=community", entryAlias: true, status: "done" },
           { key: "community-events", title: "", path: "/admin/platform-events?domain=community", entryAlias: true, status: "done" },
-          // §5 (2026-11-07): 커뮤니티 › 광고 = 같은 원장 + 도메인 거름
-          { key: "community-ads-ledger", title: "", path: "/admin/advertising?domain=community", entryAlias: true, status: "done" },
-          // Owner 결정 O-6: 회원 피드 배너 신청 처리 · 커뮤니티 상위노출 가격(거래와 같은 가격 화면 — 커뮤니티 행 포함)
-          { key: "community-member-banner-requests", title: "", path: "/admin/advertising/applications?family=banner&domain=community", entryAlias: true, status: "done" },
-          { key: "community-boost-prices", title: "", path: "/admin/trade-ad-policies", entryAlias: true, status: "done" },
+          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 정보공유 광고 = 전체 광고 거른 링크 하나 (배너 자리는 광고·배너 › 자리·순서)
+          { key: "community-ads-ledger", title: "", path: "/admin/advertising/ads?domain=community", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -1383,280 +1341,88 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
     ],
   },
 
-  // ── ADS — Owner Policy LOCK: lifecycle IA only (7 PUBLIC leaves) ──
+  // ── ADS — 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) ──
+  // 광고·배너 = 10개 메뉴 하나 (광고 아닌 쿠폰·상품권·기획 프로모션·OS 시작 화면·이벤트·사장님 이벤트 신청은 플랫폼 운영).
+  // 옛 목록 주소는 새 화면으로 넘기고(redirect), 종류별 편집 상세는 「전체 광고」 소속으로 강조한다(광고 상세 「자세히 편집」).
   {
     key: "ads",
     title: "",
     children: [
-      // 재감사 (Owner 승인 2026-10-30): 광고·배너 = 광고·프로모션 통합 관리. 「광고 운영」 7개는 원래 화면(key·경로 불변).
-      // 아래 섹션의 entryAlias 항목은 다른 워크스페이스에 원래 메뉴가 있는 같은 화면 — 원장·URL 하나, 들어온 워크스페이스 유지.
       {
-        key: "ads-section-operations",
+        key: "ads-advertising-workspace",
         title: "",
+        path: "/admin/advertising",
+        exactPath: true,
         status: "done",
-        children: [
-          {
-            key: "ads-advertising-workspace",
-            title: "",
-            path: "/admin/advertising",
-            status: "done",
-          },
-          {
-            key: "ads-authority-boosts",
-            title: "",
-            path: "/admin/advertising/boosts",
-            status: "done",
-          },
-          {
-            key: "ads-authority-applications",
-            title: "",
-            path: "/admin/advertising/applications",
-            status: "done",
-          },
-          {
-            key: "ads-authority-operations",
-            title: "",
-            path: "/admin/advertising/operations",
-            status: "done",
-          },
-          {
-            key: "ads-authority-placements",
-            title: "",
-            path: "/admin/advertising/placements",
-            matchPaths: ["/admin/delivery-ads/inventory"],
-            status: "done",
-          },
-          {
-            key: "ads-authority-products",
-            title: "",
-            path: "/admin/advertising/products",
-            matchPaths: [
-              "/admin/feed-ad-products",
-              "/admin/delivery-ads/commercial-settings",
-            ],
-            status: "done",
-          },
-          {
-            key: "ads-authority-history",
-            title: "",
-            path: "/admin/advertising/history",
-            matchPaths: ["/admin/promoted-items"],
-            status: "done",
-          },
-          {
-            // §5 공통 「충전·문의」 — 광고주 충전 요청·광고 문의 모음 (처리는 각 화면)
-            key: "ads-authority-charge-inquiry",
-            title: "",
-            path: "/admin/advertising/charges",
-            status: "done",
-          },
-        ],
       },
       {
-        key: "ads-section-banners",
+        key: "ads-console-all",
         title: "",
-        status: "done",
-        children: [
-          {
-            key: "ads-banners-overview",
-            title: "",
-            path: "/admin/advertising/banners",
-            status: "done",
-          },
-          {
-            key: "ads-banners-promotion",
-            title: "",
-            path: "/admin/platform-promotion/banners",
-            entryAlias: true,
-            status: "done",
-          },
-          {
-            key: "ads-banners-mypage",
-            title: "",
-            path: "/admin/my/banners",
-            entryAlias: true,
-            status: "done",
-          },
+        path: "/admin/advertising/ads",
+        matchPaths: [
+          "/admin/feed-ads/",
+          "/admin/delivery-ads/",
+          "/admin/platform-popup/",
+          "/admin/ptr-reveal-ads/",
+          "/admin/my/banners/",
+          "/admin/platform-promotion/intro",
+          "/admin/promoted-items",
         ],
+        status: "done",
       },
       {
-        key: "ads-section-popups",
+        key: "ads-console-approvals",
         title: "",
+        path: "/admin/advertising/approvals",
+        matchPaths: ["/admin/feed-ad-requests/", "/admin/platform-popup/requests", "/admin/ad-applications/"],
         status: "done",
-        children: [
-          {
-            key: "ads-popups-ptr",
-            title: "",
-            path: "/admin/ptr-reveal-ads",
-            entryAlias: true,
-            matchPaths: ["/admin/ptr-reveal-ads/"],
-            status: "done",
-          },
-        ],
       },
       {
-        key: "ads-section-promotions",
+        key: "ads-console-new",
         title: "",
+        path: "/admin/advertising/new",
+        matchPaths: ["/admin/advertising/direct", "/admin/feed-ads/new", "/admin/my/banners/create", "/admin/delivery-ads/first-party/new"],
         status: "done",
-        children: [
-          {
-            key: "ads-promo-events",
-            title: "",
-            path: "/admin/platform-events",
-            entryAlias: true,
-            matchPaths: ["/admin/platform-events/", "/admin/platform-events/new"],
-            status: "done",
-          },
-          {
-            key: "ads-promo-owner-requests",
-            title: "",
-            path: "/admin/platform-event-owner-requests",
-            entryAlias: true,
-            matchPaths: ["/admin/platform-event-owner-requests/"],
-            status: "done",
-          },
-          {
-            key: "ads-promo-coupons",
-            title: "",
-            path: "/admin/store-coupon-control",
-            entryAlias: true,
-            status: "done",
-          },
-          {
-            key: "ads-promo-gift",
-            title: "",
-            path: "/admin/gift-certificates",
-            entryAlias: true,
-            status: "done",
-          },
-          {
-            key: "ads-promo-discovery",
-            title: "",
-            path: "/admin/store-discovery",
-            entryAlias: true,
-            status: "done",
-          },
-        ],
       },
       {
-        // 앱 진입 어드민 v3 §A (Owner 2026-11-17 「v3대로 진행」): 「앱 진입」 한 묶음 — 아이콘 → OS → 첫 화면 → 인트로 → 팝업.
-        // OS 시작 화면·인트로의 원래 메뉴는 여기(「프로모션 › 앱 화면 구성」 중복 leaf 삭제).
-        // 「앱 첫 진입 화면」(/admin/settings/startup-config)은 OS 시작 화면과 한 화면 — 옛 주소는 이 화면으로 이동.
-        // 팝업은 원래 메뉴(플랫폼 운영 › 프로모션 › 팝업)와 같은 목록을 여는 별칭.
-        key: "ads-section-startup",
+        key: "ads-authority-products",
         title: "",
+        path: "/admin/advertising/products",
+        matchPaths: ["/admin/feed-ad-products", "/admin/delivery-ads/commercial-settings", "/admin/trade-ad-policies", "/admin/delivery-ads/partner"],
         status: "done",
-        children: [
-          {
-            key: "ads-entry-overview",
-            title: "",
-            path: "/admin/platform-promotion/entry",
-            status: "done",
-          },
-          {
-            key: "ads-startup-os",
-            title: "",
-            path: "/admin/platform-promotion/os-start",
-            matchPaths: ["/admin/settings/startup-config"],
-            status: "done",
-          },
-          {
-            key: "ads-startup-intro",
-            title: "",
-            path: "/admin/platform-promotion/intro",
-            status: "done",
-          },
-          {
-            key: "ads-popups-popup",
-            title: "",
-            path: "/admin/platform-popup",
-            entryAlias: true,
-            matchPaths: ["/admin/platform-popup/"],
-            status: "done",
-          },
-        ],
       },
-      // 알림 발송 v3 (Owner 승인 2026-10-30): 「홍보 발송」 바로가기 삭제 — 알림 보내기는 알림 › 푸시·알림 발송 한 곳.
-      // Absorb-before-delete: keep keys for redirects/breadcrumb; not primary IA.
       {
-        key: "ads-legacy",
+        key: "ads-authority-placements",
         title: "",
-        status: "partial",
-        /** PUBLIC sidebar RETIRED — deep-links + redirects KEEP */
-        sidebarPublic: false,
-        children: [
-          {
-            key: "delivery-ads-control",
-            title: "",
-            path: "/admin/delivery-ads",
-            exactPath: true,
-            status: "partial",
-          },
-          {
-            key: "delivery-ads-ops",
-            title: "",
-            path: "/admin/delivery-ads/manage",
-            matchPaths: ["/admin/delivery-ads/manage"],
-            matchPathPrefixes: ["/admin/delivery-ads"],
-            status: "partial",
-          },
-          {
-            // §5 (2026-11-07): Cash 충전 대기열 원래 메뉴(광고 작업 공간 · 숨김) — 배달 메뉴 별칭(delivery-ads-cash-queue)의 원래 항목
-            key: "delivery-ads-cash-charges",
-            title: "",
-            path: "/admin/delivery-ads/cash-charges",
-            status: "partial",
-          },
-          {
-            key: "ads-feed-applications",
-            title: "",
-            path: "/admin/ad-applications?domain=feed",
-            status: "partial",
-          },
-          {
-            key: "ads-applications",
-            title: "",
-            path: "/admin/ad-applications?domain=trade",
-            status: "partial",
-          },
-          {
-            key: "ads-community-promote",
-            title: "",
-            path: "/admin/ad-applications?domain=community",
-            status: "partial",
-          },
-          { key: "ads-feed", title: "", path: "/admin/feed-ads", status: "partial" },
-          {
-            key: "delivery-ads-commercial",
-            title: "",
-            path: "/admin/delivery-ads/commercial-settings",
-            status: "partial",
-          },
-          // Platform Promotion leaves moved to `promotion` workspace (CUT 3).
-          // Keys KEEP for findAdminMenuByKey / redirects; paths removed so Ads does not steal IA.
-          { key: "ads-platform-popup", title: "", status: "partial", sidebarPublic: false },
-          { key: "ads-platform-events", title: "", status: "partial", sidebarPublic: false },
-          { key: "ads-event-owner-requests", title: "", status: "partial", sidebarPublic: false },
-          {
-            key: "ads-placement-map",
-            title: "",
-            path: "/admin/delivery-ads/inventory#placement-map",
-            matchPaths: ["/admin/delivery-ads/inventory"],
-            status: "partial",
-          },
-          {
-            key: "ads-feed-products",
-            title: "",
-            path: "/admin/feed-ad-products",
-            status: "partial",
-          },
-          {
-            key: "ads-paid",
-            title: "",
-            path: "/admin/promoted-items",
-            status: "partial",
-          },
-        ],
+        path: "/admin/advertising/placements",
+        matchPaths: ["/admin/delivery-ads/inventory", "/admin/delivery-ads/inventory#placement-map", "/admin/advertising/lounge-slots"],
+        status: "done",
+      },
+      {
+        key: "ads-console-sanctions",
+        title: "",
+        path: "/admin/advertising/sanctions",
+        status: "done",
+      },
+      {
+        key: "ads-console-payments",
+        title: "",
+        path: "/admin/advertising/payments",
+        status: "done",
+      },
+      {
+        // 충전 승인 — 회원 포인트 충전 · 매장 Cash 충전 (이름 통일)
+        key: "ads-authority-charge-inquiry",
+        title: "",
+        path: "/admin/advertising/charges",
+        matchPaths: ["/admin/delivery-ads/cash-charges"],
+        status: "done",
+      },
+      {
+        key: "ads-authority-history",
+        title: "",
+        path: "/admin/advertising/history",
+        status: "done",
       },
     ],
   },
@@ -1690,39 +1456,40 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             status: "done",
           },
           {
-            key: "promotion-popup",
-            title: "",
-            path: "/admin/platform-popup",
-            matchPaths: [
-              "/admin/platform-popup/",
-              "/admin/platform-popup/requests",
-              "/admin/platform-popup/requests/",
-            ],
-            status: "done",
-          },
-          {
-            // 당겨서 새로고침 띠 광고 — Platform Popup 승인·기간·이벤트 재사용, 팝업 목록과 분리(ptr_reveal 만)
-            key: "promotion-ptr-ads",
-            title: "",
-            path: "/admin/ptr-reveal-ads",
-            matchPaths: ["/admin/ptr-reveal-ads/"],
-            status: "done",
-          },
-          {
-            key: "promotion-banners",
-            title: "",
-            path: "/admin/platform-promotion/banners",
-            status: "done",
-          },
-          {
             key: "promotion-owner-requests",
             title: "",
             path: "/admin/platform-event-owner-requests",
             matchPaths: ["/admin/platform-event-owner-requests/"],
             status: "done",
           },
-          // §5 (2026-11-07): 플랫폼 운영 › 광고 = 같은 원장 + 도메인 거름 (운영자 팝업·PTR·인트로·이벤트 배너)
-          { key: "promotion-ads-ledger", title: "", path: "/admin/advertising?domain=platform", entryAlias: true, status: "done" },
+          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 (원래 메뉴는 배달)
+          { key: "ads-promo-coupons", title: "", path: "/admin/store-coupon-control", entryAlias: true, status: "done" },
+          { key: "ads-promo-gift", title: "", path: "/admin/gift-certificates", entryAlias: true, status: "done" },
+          { key: "ads-promo-discovery", title: "", path: "/admin/store-discovery", entryAlias: true, status: "done" },
+          // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (앱 공통: 팝업·당겨서 새로고침·인트로·이벤트·내정보·홈 배너)
+          { key: "promotion-ads-ledger", title: "", path: "/admin/advertising/ads?domain=common", entryAlias: true, status: "done" },
+        ],
+      },
+      {
+        // 앱 진입 어드민 v3 §A (2026-11-17) 「앱 진입」 묶음 — 광고 어드민 통합(2026-12-01)으로 OS 시작 화면(광고 아님)은 플랫폼 운영.
+        // 인트로·팝업은 광고 종류라 광고·배너 › 전체 광고(편집 상세 = 「자세히 편집」)로 옮김.
+        key: "ads-section-startup",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "ads-entry-overview",
+            title: "",
+            path: "/admin/platform-promotion/entry",
+            status: "done",
+          },
+          {
+            key: "ads-startup-os",
+            title: "",
+            path: "/admin/platform-promotion/os-start",
+            matchPaths: ["/admin/settings/startup-config"],
+            status: "done",
+          },
         ],
       },
       {
@@ -1743,9 +1510,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/menus/home-layout",
             status: "done",
           },
-          { key: "my-banners", title: "", path: "/admin/my/banners", status: "done" },
-          // §5 (2026-11-07): 내정보 › 배너 = 같은 원장 + 도메인 거름
-          { key: "my-ads-ledger", title: "", path: "/admin/advertising?domain=mypage", entryAlias: true, status: "done" },
+          // 내정보 배너는 광고 종류 — 광고·배너 › 전체 광고 (광고 어드민 통합 2026-12-01)
           { key: "my-sections", title: "", path: "/admin/my/sections", status: "done" },
           { key: "my-services", title: "", path: "/admin/my/services", status: "done" },
         ],

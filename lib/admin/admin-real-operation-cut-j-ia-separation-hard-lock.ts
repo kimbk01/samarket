@@ -118,20 +118,9 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "store-coupon-control-center",
       "gift-certificates",
       "store-promo-control",
-      "delivery-ads-entry",
-      "delivery-banners",
-      "delivery-popups",
-      "delivery-ptr-ads",
       "delivery-events",
-      // Owner 결정 O-6 (2026-11-03): 배달 메뉴에서 매장 홍보·사장님 팝업 신청 처리 (공통 「광고 승인」 별칭)
-      "delivery-store-promo-requests",
-      "delivery-owner-popup-requests",
-      // 광고 원장 §5 (Owner 「설계안대로 진행」 2026-11-07): 배달 › 광고 = 같은 원장 + `?domain=delivery` ·
-      // 숨김 메뉴였던 운영 목록·Cash 충전 대기열·상품 가격을 별칭으로 노출 (원래 화면 소속 = 광고 작업 공간 그대로)
+      // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): DIPICK 광고 = 전체 광고 거른 링크 하나
       "delivery-ads-ledger",
-      "delivery-ads-ops-entry",
-      "delivery-ads-cash-queue",
-      "delivery-ads-products-entry",
     ],
   },
   {
@@ -332,14 +321,17 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
     key: "promotion-section-campaigns",
     children: [
       "promotion-events",
-      "promotion-popup",
-      "promotion-ptr-ads",
-      "promotion-banners",
       "promotion-owner-requests",
-      // 광고 원장 §5 (2026-11-07): 플랫폼 운영 › 광고 = 같은 원장 + `?domain=platform`
+      // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션 → 플랫폼 운영 (별칭 · 원래 메뉴 배달)
+      "ads-promo-coupons",
+      "ads-promo-gift",
+      "ads-promo-discovery",
+      // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (`?domain=common`) · 팝업·당겨서 새로고침 목록은 광고·배너로
       "promotion-ads-ledger",
     ],
   },
+  // 앱 진입 (한눈에 보기 · OS 시작 화면) — 광고 어드민 통합 (2026-12-01): OS 시작 화면은 광고가 아니라 플랫폼 운영
+  { key: "ads-section-startup", children: ["ads-entry-overview", "ads-startup-os"] },
   {
     key: "settings-startup",
     children: [
@@ -348,9 +340,7 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
       "menu-main-bottom-nav",
       // 앱 홈 「홈 구성」 (Owner 「구현 시작」 2026-11-09 · 홈 설계안 v11 §7)
       "menu-home-layout",
-      "my-banners",
-      // 광고 원장 §5 (2026-11-07): 내정보 › 배너 = 같은 원장 + `?domain=mypage`
-      "my-ads-ledger",
+      // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
       "my-sections",
       "my-services",
     ],
@@ -510,7 +500,6 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
 export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
   // settings-startup-config: 앱 진입 어드민 v3 (2026-11-17) 에서 OS 시작 화면과 한 화면 → CUT_J_APP_ENTRY_V3_MOVED_LEAVES
   "menu-main-bottom-nav",
-  "my-banners",
   "my-sections",
   "my-services",
   "manage-ab",
@@ -531,12 +520,13 @@ export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
  */
 export const CUT_J_APP_ENTRY_V3_SECTION = {
   key: "ads-section-startup",
-  children: ["ads-entry-overview", "ads-startup-os", "ads-startup-intro", "ads-popups-popup"],
+  // 광고 어드민 통합 (2026-12-01): 묶음은 플랫폼 운영으로 · 인트로(광고 종류)는 광고·배너 › 전체 광고 편집 화면 · 팝업 목록은 전체 광고로 넘김
+  children: ["ads-entry-overview", "ads-startup-os"],
 } as const;
 
 export const CUT_J_APP_ENTRY_V3_MOVED_LEAVES = [
   { oldKey: "settings-os-start", newKey: "ads-startup-os", path: "/admin/platform-promotion/os-start" },
-  { oldKey: "settings-intro", newKey: "ads-startup-intro", path: "/admin/platform-promotion/intro" },
+  { oldKey: "settings-intro", newKey: "ads-console-all", path: "/admin/platform-promotion/intro" },
   // OS 시작 화면과 한 화면 — 옛 주소는 page.tsx 서버 이동(redirect) · 메뉴 강조는 matchPaths
   { oldKey: "settings-startup-config", newKey: "ads-startup-os", path: "/admin/settings/startup-config" },
 ] as const;
@@ -574,9 +564,10 @@ export const CUT_J_CONFIG_VS_OPERATION = {
   homeConfigWorkspace: "delivery",
   categoryConfigRoute: "/admin/stores-category-policy",
   categoryConfigWorkspace: "delivery",
-  deliveryAdsOpsRoute: "/admin/delivery-ads/manage",
+  // 광고 어드민 통합 (2026-12-01): 배달 광고 운영 = 전체 광고(DIPICK) · 위치 지도 = 자리·순서
+  deliveryAdsOpsRoute: "/admin/advertising/ads",
   deliveryAdsOpsWorkspace: "ads",
-  placementMapRoute: "/admin/delivery-ads/inventory#placement-map",
+  placementMapRoute: "/admin/delivery-ads/inventory",
   placementMapWorkspace: "ads",
   placementMapIsConfigWriter: false,
 } as const;
@@ -656,3 +647,35 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     jAmd5Ok
   );
 }
+
+/**
+ * 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) —
+ * 메뉴에서 빠진 옛 광고 목록 leaf. 주소는 새 화면으로 넘긴다(`lib/admin/ads-console/legacy-redirects.ts` · 거름 쿼리 유지).
+ */
+export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
+  "/admin/advertising/boosts",
+  "/admin/advertising/applications",
+  "/admin/advertising/operations",
+  "/admin/advertising/banners",
+  "/admin/advertising/lounge-slots",
+  "/admin/feed-ads",
+  "/admin/feed-ad-products",
+  "/admin/trade/promotions",
+  "/admin/community/promotions",
+  "/admin/platform-popup",
+  "/admin/ptr-reveal-ads",
+  "/admin/my/banners",
+  "/admin/delivery-ads/manage",
+  "/admin/ad-applications",
+  "/admin/delivery-ads",
+  // 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) — 옛 목록 → 전체 광고 · 이벤트 배너(상단)
+  "/admin/platform-promotion/banners",
+] as const;
+
+/** 광고 어드민 통합 (2026-12-01) — 메뉴에서 빠졌지만 화면은 그대로인 옛 leaf → 이제 그 주소를 강조하는 광고·배너 메뉴 (matchPaths) */
+export const CUT_J_ADS_CONSOLE_ABSORBED_LEAVES = [
+  { oldKey: "trade-ad-policies", newKey: "ads-authority-products", path: "/admin/trade-ad-policies" },
+  { oldKey: "ads-placement-map", newKey: "ads-authority-placements", path: "/admin/delivery-ads/inventory#placement-map" },
+  { oldKey: "delivery-ads-commercial", newKey: "ads-authority-products", path: "/admin/delivery-ads/commercial-settings" },
+  { oldKey: "ads-paid", newKey: "ads-console-all", path: "/admin/promoted-items" },
+] as const;

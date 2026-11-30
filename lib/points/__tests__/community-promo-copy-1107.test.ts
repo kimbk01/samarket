@@ -42,7 +42,7 @@ describe("D-08 커뮤니티 상위노출 문구", () => {
       expect(ko).toContain("5일");
     }
     expect(memberPromotionProductTitle("ko", { domain: "community", durationDays: 3 })).toBe("커뮤니티 상위노출 3일");
-    expect(memberPromotionProductTitle("en", { domain: "trade", durationDays: 14 })).toBe("Trade top exposure · 14 days");
+    expect(memberPromotionProductTitle("en", { domain: "trade", durationDays: 14 })).toBe("Trade top listing · 14 days");
   });
 
   it.each(KEYS)("%s: 결제 창 문구에 「상단 우선 노출」 약속 없음 (ko·en)", (key) => {

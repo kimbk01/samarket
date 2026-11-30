@@ -71,8 +71,15 @@ export function planFeedAdCampaignPatch(
   }
   if (input.startAt !== undefined) campaign.start_at = input.startAt || null;
   if (input.endAt !== undefined) campaign.end_at = input.endAt || null;
-  // 등록과 같은 기간 검사 함수 (`feed-ad-period.ts`) — 한쪽만 바꿔도 기존 값과 맞춰 본다
-  if (input.startAt !== undefined || input.endAt !== undefined) {
+  // 정보공유(라운지)만: 등록과 같은 기간 검사 함수 (`feed-ad-period.ts`) — 한쪽만 바꿔도 기존 값과 맞춰 본다.
+  // 마켓은 PR #742 전 동작 그대로(바꾸는 두 값이 모두 있을 때 종료 ≤ 시작만 막음) — 광고 어드민 통합 설계 §6 · 2026-12-01.
+  if (before.domain !== "community") {
+    const startMs = typeof campaign.start_at === "string" ? Date.parse(campaign.start_at) : NaN;
+    const endMs = typeof campaign.end_at === "string" ? Date.parse(campaign.end_at) : NaN;
+    if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
+      return { ok: false, error: "invalid_period", status: 400 };
+    }
+  } else if (input.startAt !== undefined || input.endAt !== undefined) {
     const periodError = feedAdCampaignPeriodError({
       startAt: input.startAt !== undefined ? input.startAt || null : (before.startAt ?? null),
       endAt: input.endAt !== undefined ? input.endAt || null : (before.endAt ?? null),

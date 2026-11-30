@@ -96,7 +96,7 @@ describe("adminEndDeliveryAdWithRefund", () => {
     expect(["ACTIVE", "SCHEDULED", "PAUSED_OWNER", "PAUSED_ADMIN"].every(isDeliveryAdLiveEndLifecycle)).toBe(true);
     expect(isDeliveryAdLiveEndLifecycle("DRAFT")).toBe(false);
     expect(deliveryAdEndFaultLabel("operator", true)).toBe("운영 사유 — 남은 기간 비례 환급");
-    expect(deliveryAdEndFaultLabel("member", true)).toBe("사장님 사유 — 환급 없음");
+    expect(deliveryAdEndFaultLabel("member", true)).toBe("광고주 사유 — 환급 없음");
     expect(deliveryAdEndFaultLabel("none", true)).toBe("해당 없음 — 환급 없음");
   });
 });

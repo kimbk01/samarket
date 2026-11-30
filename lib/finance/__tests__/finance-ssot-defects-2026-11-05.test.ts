@@ -288,8 +288,8 @@ describe("화면 정리", () => {
   });
 
   it("A-10 감사 로그 금융 작업 이름", () => {
-    expect(financeAuditActionLabel("approve", "point_charge_request", true)).toBe("Point 입금 확인 · 충전 완료");
-    expect(financeAuditActionLabel("business_cash.admin_adjust", "business_cash_account", false)).toBe("Store Cash adjustment");
+    expect(financeAuditActionLabel("approve", "point_charge_request", true)).toBe("포인트 입금 확인 · 충전 완료");
+    expect(financeAuditActionLabel("business_cash.admin_adjust", "business_cash_account", false)).toBe("Cash adjustment");
     expect(financeAuditActionLabel("approve", "feed_ad_request", true)).toBeNull();
     expect(financeAuditTargetLabel("coin_withdrawal_request", true)).toBe("Coin 출금 신청");
   });

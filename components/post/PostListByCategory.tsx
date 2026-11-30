@@ -79,7 +79,7 @@ import {
   feedAdSlotSeed,
   shouldInjectFeedAdAtContentIndex,
 } from "@/lib/ads/feed-ad-slot-policy";
-import { getOrCreateFeedAdSessionId } from "@/lib/ads/feed-ad-session";
+import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import {
   fetchTradeListingVisibility,
@@ -551,14 +551,22 @@ export function PostListByCategory({
   );
   useTradeMarketSelectedListingReturn(marketScrollRouteKey, !loading && posts.length > 0);
 
+  /**
+   * 피드 배너 새로 섞기 — 당겨 새로고침 = 이 카테고리 화면 세션 id 새로 만들고 다시 읽게 함
+   * (광고 어드민 통합 설계 §6 · 정보공유와 같은 규칙: 앱 열기·당겨 새로고침마다 무작위).
+   */
+  const [tradeCategoryAdShuffleEpoch, setTradeCategoryAdShuffleEpoch] = useState(0);
+
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });
+    renewFeedAdSessionId(`trade:category:${categoryId}`);
+    setTradeCategoryAdShuffleEpoch((n) => n + 1);
     allowRscBootstrapFeedRef.current = false;
     listFeedEpochRef.current += 1;
     favoriteFetchEpochRef.current += 1;
     /* page 1 리셋은 성공 커밋 시 load 내부에서 — 실패 시 기존 페이지 유지 */
     return load(1, { forceFreshRankedWindow: true, background: true });
-  }, [load]);
+  }, [load, categoryId]);
 
   const tradePullRefreshRegister =
     pullRefreshRouteKey != null ? (
@@ -849,7 +857,8 @@ export function PostListByCategory({
   const tradeCategorySurfaceKey = `trade:category:${categoryId}`;
   const tradeCategoryAdSessionId = useMemo(
     () => getOrCreateFeedAdSessionId(tradeCategorySurfaceKey),
-    [tradeCategorySurfaceKey]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- epoch 는 당겨 새로고침 뒤 저장값을 다시 읽는 신호
+    [tradeCategorySurfaceKey, tradeCategoryAdShuffleEpoch]
   );
   /** Feed Banner pool — one fetch per surface (slot selection is local). Community FIX-8 parity. */
   const [feedAdPool, setFeedAdPool] = useState<FeedAdPublicCampaign[] | null>(null);

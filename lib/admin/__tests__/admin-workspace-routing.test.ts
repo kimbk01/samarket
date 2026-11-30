@@ -54,7 +54,8 @@ describe("admin-workspace-routing (CUT J)", () => {
     expect(resolveActiveWorkspace("/admin/point-charges", "master").id).toBe("finance");
     expect(resolveActiveWorkspace("/admin/delivery-ads", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/feed-ads", "master").id).toBe("ads");
-    expect(resolveActiveWorkspace("/admin/platform-popup", "master").id).toBe("promotion");
+    // 광고 어드민 통합 (2026-12-01): 팝업은 광고 종류 — 편집 상세는 광고·배너
+    expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/platform-events", "master").id).toBe("promotion");
     expect(resolveActiveWorkspace("/admin/platform-promotion/banners", "master").id).toBe(
       "promotion"

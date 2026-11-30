@@ -373,7 +373,7 @@ describe("FA-1 · FA-2 · FA-4 · FA-5 피드 배너 만들기 화면", () => {
   it("이름 안내 · 날짜 라벨 PHT · 상태 한국어 · 커뮤니티 주제 안내", async () => {
     await render(<AdminFeedAdCreatePage />);
     expect(container.querySelector("[data-admin-feed-name-hint]")?.textContent).toBe(
-      "거래·커뮤니티 피드 광고 위쪽에 광고주 이름으로 보입니다."
+      "거래·커뮤니티 피드 배너 위쪽에 광고주 이름으로 보입니다."
     );
     expect(container.textContent).toContain("시작 (PHT)");
     expect(container.textContent).toContain("종료 (PHT)");

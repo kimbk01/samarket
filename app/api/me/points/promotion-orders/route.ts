@@ -3,6 +3,7 @@ import { loadPromotionOrderExtensionSummaries } from "@/lib/points/promotion-ord
 import { NextRequest, NextResponse } from "next/server";
 import { findPromotionPurchaseReplay } from "@/lib/promotion/promotion-purchase-replay";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 import { isTradeBoostOrderOngoing } from "@/lib/promotion/trade-boost-order-state";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import type { MemberPromotionDomain } from "@/lib/points/promotion-products";
@@ -177,7 +178,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   if (!sb) {
     return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
   }
-
   const body = (await req.json().catch(() => ({}))) as {
     targetType?: PointPromotionTargetType;
     targetId?: string;
@@ -238,6 +238,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       });
     }
   }
+  // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 광고 제한 중인 회원은 새 상위노출 결제 불가 → 403 ad_restricted.
+  // 같은 키 재전송(이미 끝난 결제의 결과 돌려주기)보다 뒤 — 이미 된 결제의 응답은 그대로 준다.
+  const adRestricted = await blockIfAdRestricted(sb, [{ type: "member", id: auth.userId }]);
+  if (adRestricted) return adRestricted;
   let product: MemberPromotionProductLive | null = null;
   try {
     product = await getMemberPromotionProductLive(sb, body.productId);

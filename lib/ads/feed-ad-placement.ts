@@ -4,7 +4,7 @@
  *
  * PRODUCT CONTRACT (2026-08-10 community SSOT connect):
  *   SLOT = FeedAdSlotPolicy gaps ∈ [4,6] (lib/ads/feed-ad-slot-policy.ts)
- *   SELECTION = stable hash + anti-repeat
+ *   SELECTION = feed-ad-random-slots (정보공유·마켓 공통 · 자리 수 = 올림(광고 수 ÷ 3) · 한 자리 최대 3 · 중복 없음)
  *   COMMUNITY ALL·추천 (COMMUNITY_HOME surface) pool = 라운지 전체 배너만 (2026-11-30)
  *   COMMUNITY TOPIC pool = matching TOPIC + 라운지 전체 배너 (2026-11-30) · 라운지 자리 배분 = feed-ad-random-slots
  *   One slot → up to 3 distinct campaigns (selectCampaignsForPlacement)
@@ -12,7 +12,7 @@
  */
 
 import { isProductionReachableFeedAdCreativeUrl } from "@/lib/ads/feed-ad-creative-url";
-import { feedAdStableHash } from "@/lib/ads/feed-ad-slot-policy";
+import { feedAdRandomSlotAt, feedAdRandomSlotSeed } from "@/lib/ads/feed-ad-random-slots";
 import { isPhilifeNeighborhoodSortSlotSlug } from "@/lib/neighborhood/philife-topic-slug-rules";
 
 export type FeedAdDomain = "trade" | "community";
@@ -174,48 +174,6 @@ export function listEligibleCampaignsForPlacement(
   return eligible;
 }
 
-function pickIndex(eligibleLen: number, seed: string): number {
-  if (eligibleLen <= 0) return 0;
-  return feedAdStableHash(seed) % eligibleLen;
-}
-
-function pickDistinctCampaign<T extends { id: string }>(
-  eligible: readonly T[],
-  seed: string,
-  avoidIds: ReadonlySet<string>,
-  previousId: string | null
-): T | null {
-  if (eligible.length === 0) return null;
-  const idx = pickIndex(eligible.length, seed);
-  let picked = eligible[idx] ?? eligible[0] ?? null;
-  if (!picked) return null;
-
-  const tryAdvance = (from: T): T => {
-    const cur = from;
-    let i = eligible.findIndex((c) => c.id === cur.id);
-    if (i < 0) i = idx;
-    for (let step = 0; step < eligible.length; step += 1) {
-      const cand = eligible[(i + step) % eligible.length]!;
-      if (avoidIds.has(cand.id)) continue;
-      if (previousId && eligible.length > 1 && cand.id === previousId) continue;
-      return cand;
-    }
-    for (let step = 0; step < eligible.length; step += 1) {
-      const cand = eligible[(i + step) % eligible.length]!;
-      if (!avoidIds.has(cand.id)) return cand;
-    }
-    return cur;
-  };
-
-  if (
-    (previousId && eligible.length > 1 && picked.id === previousId) ||
-    avoidIds.has(picked.id)
-  ) {
-    picked = tryAdvance(picked);
-  }
-  return picked;
-}
-
 export type SelectCampaignsInput = {
   domain: FeedAdDomain;
   placement: FeedAdPlacement;
@@ -225,6 +183,8 @@ export type SelectCampaignsInput = {
   /** Slot ordinal on this surface (0-based). Default 0. */
   slotOrdinal?: number;
   feedSessionId?: string | null;
+  /** 화면 열쇠 (`trade:home` 등) — 화면 컴포넌트가 쓰는 씨앗과 같게 하려면 넘긴다 */
+  surfaceKey?: string | null;
   viewerSalt?: string | null;
   /** Max distinct campaigns per slot (default 3). */
   maxCampaigns?: number;
@@ -244,58 +204,32 @@ export function selectCampaignsForPlacement(
 }
 
 /**
- * PV-3 (2026-11-04): 자리별 공정 회전만 (기간·상태·위치 판정 없음).
- * 서버가 이미 「지금 노출 가능한 후보」만 보낸 풀(`/api/feed-ads/active?pool=1`)을 받은 화면은 이것만 쓴다
- * — 클라이언트가 기간을 다시 판정하지 않는다(응답에 기간이 없다). 후보는 id 순으로 정렬해 같은 입력 = 같은 결과.
+ * 자리별 배분만 (기간·상태·위치 판정 없음) — 정보공유·마켓 공통 규칙 (광고 어드민 통합 설계 §6 · 2026-12-01).
+ * 서버가 이미 「지금 노출 가능한 후보」만 보낸 풀(`/api/feed-ads/active?pool=1`)을 받은 화면도 이것과 같은 함수
+ * (`feedAdRandomSlotAt`)를 쓴다.
+ * - 자리 수 = 올림(광고 수 ÷ 3) · 한 자리 최대 3개 · 같은 광고는 한 화면 세션에서 한 자리에만 · 남는 자리는 빈 배열.
+ * - 섞는 씨앗 = 화면 열쇠 + 화면 세션(`feedSessionId` — 앱 열기·당겨 새로고침마다 새로) — 시간 단위로 바뀌지 않는다.
  */
 export function rotateFeedAdCampaignsForSlot<T extends { id: string }>(
   candidates: readonly T[],
   input: Omit<SelectCampaignsInput, "nowMs"> & { nowMs?: number }
 ): T[] {
-  const nowMs = input.nowMs ?? Date.now();
-  const eligible = [...candidates].sort((a, b) => a.id.localeCompare(b.id));
-  if (eligible.length === 0) return [];
-
-  const maxPerSlot = Math.max(
-    1,
-    Math.min(
-      FEED_AD_SLOT_MAX_CAMPAIGNS,
-      Math.floor(input.maxCampaigns ?? FEED_AD_SLOT_MAX_CAMPAIGNS),
-      eligible.length
-    )
+  const picked = feedAdRandomSlotAt(
+    candidates,
+    feedAdRandomSlotSeed({
+      surfaceKey: input.surfaceKey,
+      placement: input.placement,
+      categoryId: input.categoryId,
+      topicSlug: input.topicSlug,
+      feedSessionId: input.feedSessionId,
+    }),
+    Math.max(0, Math.floor(input.slotOrdinal ?? 0))
   );
-  const targetOrd = Math.max(0, Math.floor(input.slotOrdinal ?? 0));
-  const hourBucket = Math.floor(nowMs / 3_600_000);
-  const surfacePart = [
-    input.domain,
-    input.placement,
-    (input.categoryId ?? "").trim(),
-    normalizeFeedAdTopicSlug(input.topicSlug ?? ""),
-    (input.feedSessionId ?? "").trim(),
-    (input.viewerSalt ?? "").trim(),
-    String(hourBucket),
-  ].join("|");
-
-  let previousId: string | null = null;
-  let slotPicks: T[] = [];
-  for (let o = 0; o <= targetOrd; o += 1) {
-    const avoid = new Set<string>();
-    const picked: T[] = [];
-    for (let item = 0; item < maxPerSlot; item += 1) {
-      const cand: T | null = pickDistinctCampaign(
-        eligible,
-        `${surfacePart}|slot|${o}|item|${item}`,
-        avoid,
-        previousId
-      );
-      if (!cand) break;
-      picked.push(cand);
-      avoid.add(cand.id);
-      previousId = cand.id;
-    }
-    slotPicks = picked;
-  }
-  return slotPicks;
+  const max = Math.max(
+    1,
+    Math.min(FEED_AD_SLOT_MAX_CAMPAIGNS, Math.floor(input.maxCampaigns ?? FEED_AD_SLOT_MAX_CAMPAIGNS))
+  );
+  return picked.slice(0, max);
 }
 
 /**

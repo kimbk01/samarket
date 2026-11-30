@@ -107,6 +107,18 @@ async function callActive(qs = "boardKey=plife") {
   return (await res.json()) as { ads: Array<Record<string, unknown>> };
 }
 
+describe("/api/ads/active — 옛 post_ads 합치지 않음 (광고 어드민 통합 설계 §6 · 2026-12-01)", () => {
+  it("옛 게시글 상단 고정(post_ads)은 읽지도 합치지도 않는다 — 전체 주제에서도 상위노출 글만", async () => {
+    fetchCanonical.mockResolvedValue({ ok: true, truncated: false, items: [{ postId: "post-1", startAt: "x" }] });
+    fetchLegacy.mockResolvedValue({ ok: true, ads: [{ postId: "legacy-post" }] });
+    listFeed.mockResolvedValue({ posts: [feedPost], hasMore: false, dbScannedCount: 1, pagingOffsetAdvance: 1 });
+    const j = await callActive("boardKey=plife");
+    expect(fetchLegacy).not.toHaveBeenCalled();
+    expect(j.ads.map((a) => a.postId)).toEqual(["post-1"]);
+    expect(JSON.stringify(j)).not.toContain("legacy-post");
+  });
+});
+
 describe("/api/ads/active — 남은 기간·결제 시각·순위 없음 · 일반 카드 값 (PV-4)", () => {
   it("endAt·startAt·priority 를 싣지 않고, adId = 글 id · 같은 조회 함수로 받은 카드 값을 붙인다 (보는 회원 기준)", async () => {
     fetchCanonical.mockResolvedValue({

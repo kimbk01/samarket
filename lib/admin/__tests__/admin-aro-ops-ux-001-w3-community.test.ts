@@ -118,9 +118,9 @@ describe("ARO-OPS-UX-001-W3 community domain migration", () => {
 
   it("C12–C13 promotion + point policy owners/cross-links preserved", () => {
     expect(ARO_IA_001_OWNERS.promotion).toBe("point_promotion_orders");
-    // Owner Policy LOCK: PUBLIC /admin/community/promotions → boosts (no in-place approval queue)
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): /admin/community/promotions → 전체 광고(상위노출 · 정보공유)
     const promoPage = read("app/admin/community/promotions/page.tsx");
-    expect(promoPage).toContain("/admin/advertising/boosts");
+    expect(promoPage).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
     const point = read("components/admin/community/AdminCommunityPointPoliciesPage.tsx");
     expect(point).toContain("community-point-to-finance");
     expect(point).toContain('data-admin-writer="board_point_policies"');

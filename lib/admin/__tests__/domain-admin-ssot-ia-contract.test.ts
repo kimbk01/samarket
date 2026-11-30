@@ -35,13 +35,11 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
   });
 
   it("splits promo presentation by domain (trade promote under ads; feed under ads)", () => {
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
-    expect(findAdminMenuByKey(adminMenu, "community-promotions")?.path).toBe(
-      "/admin/community/promotions"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-feed")?.path).toBe("/admin/feed-ads");
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고는 광고·배너 하나 · 도메인 메뉴는 전체 광고 거른 링크 하나
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=trade");
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=community");
+    expect(findAdminMenuByKey(adminMenu, "ads-console-all")?.path).toBe("/admin/advertising/ads");
+    expect(findAdminMenuByKey(adminMenu, "community-promotions")).toBeUndefined();
   });
 
   it("Messenger exposes general/group/trade/order/reported ops leaves", () => {
@@ -78,9 +76,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     expect(opsKeys.length).toBeGreaterThan(0);
     expect(opsKeys).not.toContain("store-ads-section");
     expect(opsKeys).not.toContain("delivery-ads-control");
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")?.path).toBe(
-      "/admin/delivery-ads"
-    );
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
+    // 광고 어드민 통합 (2026-12-01): DIPICK 메뉴의 광고 = 전체 광고 거른 별칭 링크 하나
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=delivery");
     expect(adminMenu.find((w) => w.key === "ads")).toBeTruthy();
   });
 });

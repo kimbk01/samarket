@@ -1,5 +1,14 @@
-import { AdminAdsDirectRegisterHub } from "@/components/admin/ads/AdminAdsDirectRegisterHub";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
-export default function AdminAdvertisingDirectPage() {
-  return <AdminAdsDirectRegisterHub />;
+/**
+ * 옛 주소 「등록 허브」 → 광고 등록 (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
+ */
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/advertising/direct", (await searchParams) ?? {}));
 }

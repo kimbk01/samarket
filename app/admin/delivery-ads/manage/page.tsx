@@ -1,16 +1,14 @@
-"use client";
-
-import { Suspense } from "react";
-import { AdminDeliveryAdsControlPlane } from "@/components/admin/stores/AdminDeliveryAdsControlPlane";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 /**
- * Delivery 매장 홍보 + 배달 배너 — sole operator list/execution path.
- * Cross-domain Control Plane is NOT mounted here (dual-stack removal).
+ * 옛 주소 「배달 광고 운영 목록」 → 전체 광고 · DIPICK (캠페인 상세 /admin/delivery-ads/[id] 그대로) (광고 어드민 통합 · Owner 「권장안대로 승인」 2026-12-01 · impl-spec §2).
+ * 거름 쿼리는 새 화면 값으로 유지한다.
  */
-export default function AdminDeliveryAdsManagePage() {
-  return (
-    <Suspense fallback={null}>
-      <AdminDeliveryAdsControlPlane />
-    </Suspense>
-  );
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/delivery-ads/manage", (await searchParams) ?? {}));
 }

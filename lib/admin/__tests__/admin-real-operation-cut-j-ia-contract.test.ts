@@ -40,6 +40,8 @@ import {
   CUT_J_IA_R1_MEMBERS_TREE,
   CUT_J_APP_ENTRY_V3_MOVED_LEAVES,
   CUT_J_APP_ENTRY_V3_SECTION,
+  CUT_J_ADS_CONSOLE_REDIRECTED_PATHS,
+  CUT_J_ADS_CONSOLE_ABSORBED_LEAVES,
   CUT_J_J_AMD_5_ADDED_STAFF_LEAF,
   CUT_J_J_AMD_5_MOVED_INTO_PROMOTION,
   CUT_J_J_AMD_5_PROMOTION_TREE,
@@ -144,13 +146,16 @@ describe("CUT J IA separation hard lock", () => {
     expect(workspaceOf("/admin/feed-ads")).toBe("ads");
   });
 
-  it("J12 /admin/platform-popup → promotion (Platform Promotion IA)", () => {
-    expect(workspaceOf("/admin/platform-popup")).toBe("promotion");
+  it("J12 팝업 = 광고 종류 — 목록은 전체 광고로 넘기고 편집 상세는 광고·배너 (광고 어드민 통합 2026-12-01)", () => {
+    expect(workspaceOf("/admin/platform-popup/abc")).toBe("ads");
+    expect(readFileSync(path.join(ROOT, "app/admin/platform-popup/page.tsx"), "utf8")).toContain(
+      'adsConsoleLegacyRedirectHref("/admin/platform-popup"'
+    );
   });
 
-  it("J13 Placement Map → ads", () => {
+  it("J13 Placement Map → ads (자리·순서)", () => {
     expect(workspaceOf("/admin/delivery-ads/inventory")).toBe("ads");
-    expect(findAdminMenuByKey(adminMenu, "ads-placement-map")?.path).toBe(
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-placements")?.matchPaths).toContain(
       CUT_J_CONFIG_VS_OPERATION.placementMapRoute
     );
   });
@@ -389,10 +394,18 @@ describe("CUT J IA separation hard lock", () => {
     const removedByPath = new Map<string, (typeof CUT_J_J_AMD_5_REMOVED_LEAVES)[number]>(
       CUT_J_J_AMD_5_REMOVED_LEAVES.map((r) => [r.path, r])
     );
+    const redirected = new Set<string>(CUT_J_ADS_CONSOLE_REDIRECTED_PATHS);
     for (const old of ADMIN_MENU_PRE_J_AMD_5_LEAVES) {
       if (old.path == null) {
-        // Path-less legacy keys (ads-platform-*) stay for redirects / findAdminMenuByKey.
+        // Path-less legacy keys (ads-platform-*) — 광고 어드민 통합 (2026-12-01) 으로 숨김 legacy 묶음 삭제
+        if (old.key.startsWith("ads-")) continue;
         expect(findAdminMenuByKey(adminMenu, old.key)?.key, old.key).toBe(old.key);
+        continue;
+      }
+      // 광고 어드민 통합 (2026-12-01): 옛 광고 목록 주소는 새 화면으로 넘긴다 (page.tsx redirect · 거름 유지)
+      const base = old.path.split(/[?#]/)[0];
+      if (redirected.has(base)) {
+        expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), base).toContain("redirect(");
         continue;
       }
       const direct = leaves.find(
@@ -401,7 +414,9 @@ describe("CUT J IA separation hard lock", () => {
       const removed = removedByPath.get(old.path);
       expect(direct != null || removed != null, `uncovered ${old.path}`).toBe(true);
       // 앱 진입 어드민 v3 (2026-11-17): 옮긴 leaf 는 새 key 가 같은 URL 을 맡는다
-      const moved = CUT_J_APP_ENTRY_V3_MOVED_LEAVES.find((m) => m.oldKey === old.key);
+      const moved =
+        CUT_J_APP_ENTRY_V3_MOVED_LEAVES.find((m) => m.oldKey === old.key) ??
+        CUT_J_ADS_CONSOLE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key);
       if (!removed) {
         const expectedKey = moved?.newKey ?? old.key;
         expect(findAdminMenuByKey(adminMenu, expectedKey)?.key, old.key).toBe(expectedKey);
@@ -431,14 +446,19 @@ describe("CUT J IA separation hard lock", () => {
     // 앱 진입 어드민 v3 (Owner 2026-11-17 「v3대로 진행」): 프로모션 › 앱 화면 구성의 OS 시작 화면·인트로·앱 첫 진입 화면 3개 삭제
     //   + 광고·배너 별칭 「앱 첫 진입 화면」 삭제 + 「한눈에 보기」 추가 = 253.
     // + 커뮤니티 「라운지 배너 자리」 `/admin/advertising/lounge-slots` (Owner 승인 2026-11-30) = 254.
-    expect(leaves).toHaveLength(254);
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 광고·배너 = 10개 메뉴(숨김 legacy·섹션 정리) ·
+    //   도메인 메뉴 광고 링크 하나씩 · 팝업·당겨서 새로고침·내정보 배너 목록 leaf 삭제(옛 주소 = 새 화면으로 넘김) = 206.
+    // − 플랫폼 운영 「이벤트 배너」(`/admin/platform-promotion/banners`) 독립 메뉴 삭제 → 전체 광고 `?kind=event_hero` (감사 보완 2026-12-01) = 205.
+    expect(leaves).toHaveLength(205);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
     // + 신규 모임 어드민 6 (M5) = 211
     // 앱 진입 v3: 프로모션 원래 메뉴 3개 삭제 − 3 · 광고·배너 OS 시작 화면·인트로가 원래 메뉴로 + 2 · 한눈에 보기 + 1 = 211
     // + 라운지 배너 자리 = 212
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(212);
+    // 광고 어드민 통합 (2026-12-01): 원래 메뉴 leaf = 191 (광고·배너 10 · 숨김 legacy 삭제 · 옛 목록 leaf 삭제)
+    // − 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) = 190
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(190);
   });
 
   it("앱 진입 어드민 v3 §A — 광고·배너 › 앱 진입 한 묶음 · 중복 leaf 없음 · 옛 주소 이동", () => {
@@ -446,10 +466,12 @@ describe("CUT J IA separation hard lock", () => {
     expect(section?.path).toBeUndefined();
     expect((section?.children ?? []).map((c) => c.key)).toEqual([...CUT_J_APP_ENTRY_V3_SECTION.children]);
     const entries = collectAdminMenuPathEntries(adminMenu);
-    for (const p of ["/admin/platform-promotion/os-start", "/admin/platform-promotion/intro", "/admin/platform-promotion/entry"]) {
+    // 광고 어드민 통합 (2026-12-01): OS 시작 화면·한눈에 보기 = 플랫폼 운영 · 인트로 = 광고 종류(광고·배너 › 전체 광고 강조)
+    for (const p of ["/admin/platform-promotion/os-start", "/admin/platform-promotion/entry"]) {
       expect(entries.filter((e) => e.path === p).map((e) => e.key), p).toHaveLength(1);
-      expect(workspaceOf(p), p).toBe("ads");
+      expect(workspaceOf(p), p).toBe("promotion");
     }
+    expect(workspaceOf("/admin/platform-promotion/intro")).toBe("ads");
     expect(entries.some((e) => e.path === "/admin/settings/startup-config")).toBe(false);
     for (const m of CUT_J_APP_ENTRY_V3_MOVED_LEAVES) {
       expect(findAdminMenuByKey(adminMenu, m.oldKey), m.oldKey).toBeUndefined();
@@ -457,13 +479,12 @@ describe("CUT J IA separation hard lock", () => {
     }
     const legacy = readFileSync(path.join(ROOT, "app/admin/settings/startup-config/page.tsx"), "utf8");
     expect(legacy).toContain('redirect("/admin/platform-promotion/os-start")');
-    // 팝업 = 같은 목록(원래 메뉴는 플랫폼 운영 › 프로모션 › 팝업) — 별칭 · 도메인 별칭(배달·거래·커뮤니티)도 같은 목록 + 영역 거름
-    const popup = findAdminMenuByKey(adminMenu, "ads-popups-popup");
-    expect(popup?.path).toBe("/admin/platform-popup");
-    expect(popup?.entryAlias).toBe(true);
-    expect(findAdminMenuByKey(adminMenu, "promotion-popup")?.entryAlias).toBeUndefined();
+    // 광고 어드민 통합 (2026-12-01): 팝업 목록 메뉴 없음 — 전체 광고(종류 팝업) · 도메인 메뉴는 광고 링크 하나
+    expect(findAdminMenuByKey(adminMenu, "ads-popups-popup")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
     for (const d of ["delivery", "trade", "community"]) {
-      expect(findAdminMenuByKey(adminMenu, `${d}-popups`)?.path).toBe(`/admin/platform-popup?domain=${d}`);
+      expect(findAdminMenuByKey(adminMenu, `${d}-popups`)).toBeUndefined();
+      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)?.path).toBe(`/admin/advertising/ads?domain=${d}`);
     }
   });
 
@@ -471,11 +492,12 @@ describe("CUT J IA separation hard lock", () => {
     const findability: Record<string, { workspace: string; route: string }> = {
       J21_cash: { workspace: "finance", route: "/admin/finance" },
       J22_coin: { workspace: "finance", route: "/admin/finance" },
-      J23_delivery_ad: { workspace: "ads", route: "/admin/delivery-ads/manage" },
-      J24_banner: { workspace: "ads", route: "/admin/delivery-ads/manage" },
-      J25_popup: { workspace: "promotion", route: "/admin/platform-popup" },
+      // 광고 어드민 통합 (2026-12-01): 광고 = 광고·배너 › 전체 광고 (옛 목록 주소는 넘김 · 편집 상세는 광고·배너)
+      J23_delivery_ad: { workspace: "ads", route: "/admin/advertising/ads" },
+      J24_banner: { workspace: "ads", route: "/admin/delivery-ads/abc" },
+      J25_popup: { workspace: "ads", route: "/admin/platform-popup/abc" },
       J25b_events: { workspace: "promotion", route: "/admin/platform-events" },
-      J26_feed: { workspace: "ads", route: "/admin/feed-ads" },
+      J26_feed: { workspace: "ads", route: "/admin/feed-ads/abc/edit" },
       J27_member_support: { workspace: "support", route: "/admin/support" },
       J28_store_support: { workspace: "support", route: "/admin/support" },
       J29_home: { workspace: "delivery", route: "/admin/stores-home-shelves" },

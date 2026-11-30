@@ -87,15 +87,15 @@ export const businessAdminNavMessages = {
 
     biz_nav_settlements: "정산",
 
-    biz_nav_settlements_desc: "수수료 부과·캐시 차감·미납 내역",
+    biz_nav_settlements_desc: "수수료 부과·Cash 차감·미납 내역",
 
     biz_nav_store_points: "이전 매장 운영 내역",
 
     biz_nav_store_points_desc: "과거 기록 읽기 전용",
 
-    biz_nav_finance: "Coin · 캐시",
+    biz_nav_finance: "Coin · Cash",
 
-    biz_nav_finance_desc: "매출 연계 Coin·캐시·충전·전환·출금",
+    biz_nav_finance_desc: "매출 연계 Coin·Cash·충전·전환·출금",
 
     biz_nav_ads: "광고",
 
@@ -117,26 +117,26 @@ export const businessAdminNavMessages = {
     biz_title_inquiries: "매장 문의",
     biz_title_settlements: "정산",
     biz_title_points: "이전 매장 운영 내역",
-    biz_title_finance: "Coin · 캐시",
+    biz_title_finance: "Coin · Cash",
     owner_finance_sale_fee_title: "미납 판매 수수료",
-    owner_finance_sale_fee_body: "캐시 충전 또는 Coin→캐시 전환 시 우선 정산됩니다.",
+    owner_finance_sale_fee_body: "Cash 충전 또는 Coin→Cash 전환 시 우선 정산됩니다.",
     owner_finance_coin_history: "Coin 내역",
     owner_finance_history_empty: "내역이 없습니다.",
     owner_finance_coin_balance: "Coin 잔액",
     owner_finance_cash_topup_title: "Cash 충전",
     owner_finance_cash_topup_pending: "Cash 충전 신청이 접수되었습니다. 입금 확인 후 충전됩니다.",
-    owner_finance_cash_convert_title: "Coin → 캐시",
+    owner_finance_cash_convert_title: "Coin → Cash",
     owner_finance_cash_convert_invalid: "전환할 Coin을 입력해 주세요.",
-    owner_finance_cash_convert_success: "Coin이 캐시로 전환되었습니다.",
+    owner_finance_cash_convert_success: "Coin이 Cash로 전환되었습니다.",
     owner_finance_cash_convert_placeholder: "전환할 Coin",
     owner_finance_coin_held: "보유 Coin",
     owner_finance_cash_convert_amount: "전환할 Coin",
-    owner_finance_cash_expected: "받을 캐시",
+    owner_finance_cash_expected: "받을 Cash",
     owner_finance_cash_rate_changed: "현재 전환율이 변경되었습니다. 새 전환율을 확인해 주세요.",
     owner_finance_convert_vs_withdraw: "Coin→Cash 전환과 Coin 출금(지급)은 다른 기능입니다.",
     owner_finance_convert_confirm_title: "Coin을 Cash로 전환하시겠습니까?",
     owner_finance_convert_confirm_body: "전환 금액과 비율을 확인한 뒤 진행합니다.",
-    owner_finance_convert_do: "Coin → 캐시",
+    owner_finance_convert_do: "Coin → Cash",
     owner_finance_cash_topup_status_pending: "처리 중",
     owner_finance_cash_topup_status_approved: "충전 완료",
     owner_finance_cash_topup_status_rejected: "반려",

@@ -78,14 +78,11 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     expect(findAdminMenuByKey(adminMenu, "ads-delivery-ops")).toBeUndefined();
 
     const adsKids = (findAdminMenuByKey(adminMenu, "ads")?.children ?? []).map((c) => c.key);
-    // 재감사 (Owner 승인 2026-10-30): 광고 7개는 「광고 운영」 섹션 첫 자리, legacy 는 끝
-    expect(adsKids[0]).toBe("ads-section-operations");
-    expect((findAdminMenuByKey(adminMenu, "ads-section-operations")?.children ?? [])[0]?.key).toBe(
-      "ads-advertising-workspace"
-    );
-    expect(adsKids.at(-1)).toBe("ads-legacy");
-    expect(findAdminMenuByKey(adminMenu, "ads-paid")?.path).toBe("/admin/promoted-items");
-    expect(adsKids).not.toContain("ads-paid");
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 광고·배너 = 10개 메뉴 (광고 현황 첫 자리 · 숨김 legacy 없음)
+    expect(adsKids[0]).toBe("ads-advertising-workspace");
+    expect(adsKids).toHaveLength(10);
+    expect(adsKids).not.toContain("ads-legacy");
+    expect(findAdminMenuByKey(adminMenu, "ads-paid")).toBeUndefined();
   });
 
   it("B7-10..13 domain ownership preserved", () => {
@@ -111,15 +108,11 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
   });
 
   it("B7-17/20 ads + notifications semantics; popup under promotion", () => {
-    expect(findAdminMenuByKey(adminMenu, "ads-feed-applications")?.path).toBe(
-      "/admin/ad-applications?domain=feed"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-placement-map")?.path).toBe(
-      "/admin/delivery-ads/inventory#placement-map"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-platform-popup")?.path).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "promotion-popup")?.path).toBe("/admin/platform-popup");
-    expect(resolveActiveWorkspace("/admin/platform-popup", "master").id).toBe("promotion");
+    // 광고 어드민 통합 (2026-12-01): 피드 신청 = 승인 대기 · 위치 지도 = 자리·순서 · 팝업 = 광고 종류(전체 광고 · 상세는 광고·배너)
+    expect(findAdminMenuByKey(adminMenu, "ads-console-approvals")?.path).toBe("/admin/advertising/approvals");
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-placements")?.matchPaths).toContain("/admin/delivery-ads/inventory");
+    expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
+    expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/settings/notifications", "master").id).toBe(
       "notifications"
     );
@@ -145,16 +138,14 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     expect(crumbs.some((c) => c.key === "store-finance-admin")).toBe(true);
 
     const ads = listAdminWorkspaces("master").find((w) => w.id === "ads")!;
-    const adsCrumbs = resolveAdminBreadcrumb("/admin/delivery-ads", ads);
+    const adsCrumbs = resolveAdminBreadcrumb("/admin/advertising/ads", ads);
     expect(adsCrumbs[0]?.key).toBe("ads");
-    expect(adsCrumbs.some((c) => c.key === "delivery-ads-control")).toBe(true);
+    expect(adsCrumbs.some((c) => c.key === "ads-console-all")).toBe(true);
   });
 
   it("B7-26 deeplink query/hash preserved on canonical leaves", () => {
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
-    expect(findAdminMenuByKey(adminMenu, "ads-placement-map")?.path).toContain("#placement-map");
+    // 광고 어드민 통합 (2026-12-01): 도메인 메뉴 광고 링크 = 전체 광고 + 도메인 거름 쿼리
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=trade");
     // 거래 Admin 설계 v2 D-37: 알바 관리 별도 메뉴 제거 — 같은 목록의 유형 탭(`?tab=jobs` 는 리다이렉트로 유지).
     expect(findAdminMenuByKey(adminMenu, "jobs-management")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "posts-management")?.path).toBe("/admin/posts-management");

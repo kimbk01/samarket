@@ -187,6 +187,11 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "포인트 조정 패널의 잔액 확인 — 조정(쓰기) 실행 때만 부름. 쓰기 권한(action=point)과 같다",
   "/admin/order-notifications → /api/admin/community-reports":
     "신고 목록의 피드 신고 출처 — 거래 신고와 합산, 피드 출처 실패 시 거래 신고만 표시(AdminReportListPage)",
+  // 광고 어드민 통합 (2026-12-01): 충전 승인 = 회원 포인트 충전(point) 탭 · 매장 Cash 충전(business) 탭 — 탭마다 기존 화면 그대로
+  "/admin/advertising/charges → /api/admin/point-charges":
+    "충전 승인의 회원 포인트 탭(AdminPointChargeListPage) — point 키 없으면 그 탭만 권한 없음 표시, Cash 탭은 그대로",
+  "/admin/advertising/charges → /api/admin/business-cash-charges":
+    "충전 승인의 매장 Cash 탭(AdminDeliveryAdCashChargeQueuePage) — business 키 없으면 그 탭만 권한 없음 표시, 포인트 탭은 그대로",
   "/admin/order-notifications → /api/admin/point-charges":
     "운영 대기 카드의 포인트 충전 건수 — 실패한 출처는 건너뜀(AdminFinanceOpsQueue)",
   "/admin/customer-platform → /api/admin/community-reports":

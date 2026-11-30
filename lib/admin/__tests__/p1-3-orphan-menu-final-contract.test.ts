@@ -40,14 +40,11 @@ describe("P1-3 Admin orphan / menu finalization", () => {
     expect(findAdminMenuByKey(adminMenu, "chat-group")?.status).toBe("done");
   });
 
-  it("ads-legacy is demoted partial (routes KEEP)", () => {
-    const legacy = findAdminMenuByKey(adminMenu, "ads-legacy");
-    expect(legacy?.status).toBe("partial");
-    // Owner Policy LOCK: Feed hub absorbed under legacy (PUBLIC → advertising workspace)
-    expect(findAdminMenuByKey(adminMenu, "ads-feed")?.status).toBe("partial");
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
+  it("ads-legacy 삭제 — 옛 광고 목록 주소는 새 화면으로 넘김 (광고 어드민 통합 2026-12-01)", () => {
+    expect(findAdminMenuByKey(adminMenu, "ads-legacy")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "ads-feed")).toBeUndefined();
+    expect(read("app/admin/feed-ads/page.tsx")).toContain('adsConsoleLegacyRedirectHref("/admin/feed-ads"');
+    expect(read("app/admin/ad-applications/page.tsx")).toContain('adsConsoleLegacyRedirectHref("/admin/ad-applications"');
   });
 
   it("legacy boards/comments show quarantine banners (not Community SSOT)", () => {
@@ -75,8 +72,6 @@ describe("P1-3 Admin orphan / menu finalization", () => {
     expect(findAdminMenuByKey(tradeChildren, "reports-posts")).toBeTruthy();
     // CUT J: ads-applications moved to ads workspace (ads-trade-promote).
     expect(findAdminMenuByKey(tradeChildren, "ads-applications")).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "ads-applications")?.path).toBe(
-      "/admin/ad-applications?domain=trade"
-    );
+    expect(findAdminMenuByKey(adminMenu, "ads-applications")).toBeUndefined();
   });
 });

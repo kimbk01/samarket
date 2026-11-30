@@ -21,7 +21,7 @@ It does **not** authorize unbounded financial data migration without bounded CUT
 |---|---|---|---|
 | **POINT** | Point | 포인트 | General member |
 | **COIN** | Coin | Coin | Store (`store_id`) |
-| **CASH** | Cash | 캐시 | Store (`store_id`) |
+| **CASH** | Cash | Cash (Owner D1 2026-11-27 — 한국어 화면도 영어 표기) | Store (`store_id`) |
 
 **Invariant:** `POINT ≠ COIN ≠ CASH` — separate balance, ledger, writers, readers, UI variants.
 

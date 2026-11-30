@@ -236,7 +236,7 @@ describe("AL-04 진행 중 종료 = 귀책 + 미리보기 + L3", () => {
     expect(confirmAdminAction).not.toHaveBeenCalled();
     expect(host.querySelector("[data-admin-delivery-ads-end-panel]")).not.toBeNull();
     expect(host.textContent).toContain("운영 사유 — 남은 기간 비례 환급");
-    expect(host.textContent).toContain("사장님 사유 — 환급 없음");
+    expect(host.textContent).toContain("광고주 사유 — 환급 없음");
     expect(host.textContent).toContain("해당 없음 — 환급 없음");
     expect(btn("[data-admin-delivery-ads-end-confirm]")?.disabled).toBe(true);
 
@@ -246,7 +246,7 @@ describe("AL-04 진행 중 종료 = 귀책 + 미리보기 + L3", () => {
     await flush();
     const previewCall = calls.find((c) => c.url.includes("/actions") && c.body?.preview === true);
     expect(previewCall?.body).toMatchObject({ action: "end", fault: "operator", preview: true, expectedLifecycle: "ACTIVE" });
-    expect(host.querySelector("[data-admin-delivery-ads-end-preview]")?.textContent).toContain("환급 예정 비즈니스 캐시");
+    expect(host.querySelector("[data-admin-delivery-ads-end-preview]")?.textContent).toContain("환급 예정 Cash");
 
     await act(async () => {
       btn("[data-admin-delivery-ads-end-confirm]")?.click();

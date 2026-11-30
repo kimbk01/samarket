@@ -37,12 +37,27 @@ const SIMPLE_KEYS: readonly PointLedgerSimpleKey[] = [
   "point_desc_feed_ad_comp_release",
 ];
 
-/** 광고·피드 광고 원장 설명 (저장 정본) */
+/**
+ * 저장 글자 키 — 피드 배너 설명은 저장 글자(`point_stored_feed_ad_*`, 옛 행과 같은 글자)와 화면 글자(`point_desc_feed_ad_*`,
+ * 용어 사전 「피드 배너·차감·환불」)를 나눈다. 저장은 옛 글자 그대로(관리자 원장 화면·옛 행 호환), 화면은 되돌려 사전 글자로 그린다.
+ */
+function storedKeyOf(key: PointLedgerSimpleKey): MessageKey {
+  return (key.startsWith("point_desc_feed_ad_") ? key.replace("point_desc_feed_ad_", "point_stored_feed_ad_") : key) as MessageKey;
+}
+
+/** 저장 글자 키 → 화면 키 */
+function displayKeyOf(key: MessageKey): MessageKey {
+  return (String(key).startsWith("point_stored_feed_ad_")
+    ? String(key).replace("point_stored_feed_ad_", "point_desc_feed_ad_")
+    : key) as MessageKey;
+}
+
+/** 광고·피드 배너 원장 설명 (저장 정본 — 저장 글자 키) */
 export function buildPointLedgerDescription(
   key: PointLedgerSimpleKey,
   vars?: Record<string, string | number>
 ): string {
-  return translate(POINT_LEDGER_STORED_LANGUAGE, key, vars);
+  return translate(POINT_LEDGER_STORED_LANGUAGE, storedKeyOf(key), vars);
 }
 
 /** 커뮤니티 글·댓글 보상 (`apply-community-point.ts`) — 저장 글자는 예전과 같다 */
@@ -95,7 +110,8 @@ const COMMUNITY_ACTION_KEYS: readonly MessageKey[] = [
   "point_fin_community_post",
   "point_fin_community_comment",
 ];
-const matchSimple = createCatalogTemplateMatcher(SIMPLE_KEYS);
+/** 되돌리기 = 저장 글자(옛 행·새 행) + 화면 글자(혹시 저장된 경우) 둘 다 → 화면 키 */
+const matchSimple = createCatalogTemplateMatcher([...SIMPLE_KEYS, ...SIMPLE_KEYS.map(storedKeyOf)]);
 const matchCommunityAction = createCatalogTemplateMatcher(COMMUNITY_ACTION_KEYS);
 const matchRewardBit = createCatalogTemplateMatcher(["point_desc_reward_random", "point_desc_reward_fixed"]);
 const matchBoardFallback = createCatalogTemplateMatcher(["mypage_hub_community_fallback"]);
@@ -155,6 +171,6 @@ export function localizePointLedgerDescription(lang: AppLanguageCode, text: stri
   const s = (text ?? "").trim();
   if (!s) return null;
   const simple = matchSimple(s);
-  if (simple) return translate(lang, simple.key, simple.vars);
+  if (simple) return translate(lang, displayKeyOf(simple.key), simple.vars);
   return localizeCommunity(lang, s) ?? localizeRewardExecution(lang, s);
 }

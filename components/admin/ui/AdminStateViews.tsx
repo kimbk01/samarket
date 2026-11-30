@@ -130,7 +130,8 @@ export function AdminResultBanner({
   onClose,
 }: {
   ko: boolean;
-  result: { ok: true; message: string } | { ok: false; code: string } | null;
+  /** 실패 `message` = 화면이 이미 번역한 이유 문구(있으면 코드 대신 보인다) */
+  result: { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
   onClose?: () => void;
 }) {
   if (!result) return null;
@@ -144,7 +145,7 @@ export function AdminResultBanner({
         ok ? "border-sam-success bg-sam-success-soft text-sam-fg" : "border-sam-danger bg-sam-danger-soft text-sam-fg",
       ].join(" ")}
     >
-      <span>{ok ? result.message : adminOperatorErrorMessage(result.code, ko)}</span>
+      <span>{ok ? result.message : (result.message ?? adminOperatorErrorMessage(result.code, ko))}</span>
       {onClose ? (
         <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={onClose}>
           {adminCta("close", ko)}

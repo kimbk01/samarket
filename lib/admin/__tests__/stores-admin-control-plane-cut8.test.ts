@@ -61,7 +61,9 @@ describe("CUT 8 Admin Control Plane", () => {
   });
 
   it("T6 Paid Ads → Delivery Ads control plane (legacy insertions redirected)", () => {
-    expect(findByKey("delivery-ads-control")?.path).toBe("/admin/delivery-ads");
+    // 광고 어드민 통합 (2026-12-01): 배달 광고 관제 leaf 없음 — 광고·배너 › 전체 광고 (편집 상세 /admin/delivery-ads/[id] 강조)
+    expect(findByKey("delivery-ads-control")).toBeNull();
+    expect(findByKey("ads-console-all")?.matchPaths).toContain("/admin/delivery-ads/");
     expect(findByKey("store-ads-control")).toBeNull();
     expect(STORE_PAID_AD_CAMPAIGN_TABLE).toBe("store_paid_ad_campaigns");
     const api = withCatalogCopy(readFileSync(join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"), "utf8"));
@@ -98,7 +100,9 @@ describe("CUT 8 Admin Control Plane", () => {
   });
 
   it("T8 Banner Ads → Delivery Ads control plane (legacy banner redirected)", () => {
-    expect(findByKey("delivery-ads-control")?.path).toBe("/admin/delivery-ads");
+    // 광고 어드민 통합 (2026-12-01): 배달 광고 관제 leaf 없음 — 광고·배너 › 전체 광고 (편집 상세 /admin/delivery-ads/[id] 강조)
+    expect(findByKey("delivery-ads-control")).toBeNull();
+    expect(findByKey("ads-console-all")?.matchPaths).toContain("/admin/delivery-ads/");
     expect(findByKey("store-banner-ads-control")).toBeNull();
     expect(STORE_BANNER_AD_CAMPAIGN_TABLE).toBe("store_banner_ad_campaigns");
     const api = withCatalogCopy(readFileSync(join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"), "utf8"));
@@ -207,7 +211,9 @@ describe("CUT 8 Admin Control Plane", () => {
     for (const p of paths) counts.set(p, (counts.get(p) ?? 0) + 1);
     const dupes = [...counts.entries()].filter(([, n]) => n > 1);
     expect(dupes).toEqual([]);
-    expect(findByKey("delivery-ads-control")?.path).toBe("/admin/delivery-ads");
+    // 광고 어드민 통합 (2026-12-01): 배달 광고 관제 leaf 없음 — 광고·배너 › 전체 광고 (편집 상세 /admin/delivery-ads/[id] 강조)
+    expect(findByKey("delivery-ads-control")).toBeNull();
+    expect(findByKey("ads-console-all")?.matchPaths).toContain("/admin/delivery-ads/");
     expect(findByKey("store-ads-control")).toBeNull();
     expect(findByKey("store-banner-ads-control")).toBeNull();
   });

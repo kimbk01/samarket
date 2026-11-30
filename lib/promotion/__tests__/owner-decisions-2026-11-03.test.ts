@@ -85,18 +85,14 @@ describe("O-5 · O-6① 어드민", () => {
     }
     expect(read("app/api/admin/advertising/other-surfaces/route.ts")).not.toMatch(/\.(insert|update|delete|upsert)\(/);
   });
-  it("O-6①: 도메인 메뉴 신청 처리 바로가기 (같은 경로 별칭)", () => {
-    const want: Array<[string, string]> = [
-      ["delivery-store-promo-requests", "/admin/advertising/applications?family=sponsored&domain=delivery"],
-      ["delivery-owner-popup-requests", "/admin/advertising?family=popup&domain=delivery"],
-      ["trade-member-banner-requests", "/admin/advertising/applications?family=banner&domain=trade"],
-      ["community-member-banner-requests", "/admin/advertising/applications?family=banner&domain=community"],
-      ["community-boost-prices", "/admin/trade-ad-policies"],
-    ];
-    for (const [key, path] of want) {
-      const node = findAdminMenuByKey(adminMenu, key);
-      expect(node?.path, key).toBe(path);
-      expect(node?.entryAlias, key).toBe(true);
+  it("O-6①: 도메인 메뉴 광고 = 전체 광고 거른 링크 하나 (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
+    for (const key of ["delivery-store-promo-requests", "delivery-owner-popup-requests", "trade-member-banner-requests", "community-member-banner-requests", "community-boost-prices"]) {
+      expect(findAdminMenuByKey(adminMenu, key), key).toBeUndefined();
+    }
+    for (const d of ["delivery", "trade", "community"]) {
+      const node = findAdminMenuByKey(adminMenu, `${d}-ads-ledger`);
+      expect(node?.path, d).toBe(`/admin/advertising/ads?domain=${d}`);
+      expect(node?.entryAlias, d).toBe(true);
     }
   });
 });

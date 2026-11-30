@@ -172,7 +172,7 @@ describe("R3 Admin Delivery Ads operations + creative UX", () => {
 
   it("R3-T11 — human product/placement labels", () => {
     expect(adminDeliveryAdProductHumanLabel("store_sponsored", "ko")).toBe("매장 홍보");
-    expect(adminDeliveryAdProductHumanLabel("banner", "ko")).toBe("배너 광고");
+    expect(adminDeliveryAdProductHumanLabel("banner", "ko")).toBe("DIPICK 배너");
     expect(adminDeliveryAdInventoryHumanLabel("STORES_HOME_FEED", "ko")).toBe(
       "DIPICK 홈 매장 광고"
     );

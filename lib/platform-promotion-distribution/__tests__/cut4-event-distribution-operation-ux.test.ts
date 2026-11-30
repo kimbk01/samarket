@@ -77,7 +77,7 @@ describe("CUT 4 — Event operator status fixtures", () => {
     expect(promotionOperatorStatusLabel("DRAFT", "ko")).toBe("초안");
     expect(promotionOperatorStatusLabel("SCHEDULED", "ko")).toBe("예약");
     expect(promotionOperatorStatusLabel("ACTIVE", "ko")).toBe("노출 중");
-    expect(promotionOperatorStatusLabel("PAUSED", "ko")).toBe("중지");
+    expect(promotionOperatorStatusLabel("PAUSED", "ko")).toBe("일시중지");
     expect(promotionOperatorStatusLabel("ENDED", "ko")).toBe("종료");
   });
 });

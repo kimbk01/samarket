@@ -68,7 +68,8 @@ describe("CUT R7 ads history ledger", () => {
     expect(row.timeline.some((e) => e.kind === "approval" && e.evidence === "event")).toBe(false);
     expect(row.timeline.some((e) => e.labelKo === "승인" && e.evidence === "gap")).toBe(true);
     expect(row.timeline.some((e) => e.kind === "refund" && e.evidence === "event")).toBe(false);
-    expect(row.gapsKo.some((g) => g.includes("환불"))).toBe(true);
+    // 2026-12-01 광고 용어 사전: 중간 종료 돌려주기 = 「환급」
+    expect(row.gapsKo.some((g) => g.includes("환급"))).toBe(true);
   });
 
   it("Admin Direct feed banner has no payment and no approval workflow", () => {

@@ -70,14 +70,15 @@ describe("R17-OS admin contract", () => {
 });
 
 describe("R17-OS admin boundaries", () => {
-  // 앱 진입 어드민 v3 (2026-11-17): OS 시작 화면·인트로는 광고·배너 › 앱 진입 한 묶음(프로모션 쪽 중복 leaf 삭제)
-  it("menu: 앱 진입 group holds OS start screen + separate launch Intro", () => {
+  // 앱 진입 어드민 v3 (2026-11-17) · 광고 어드민 통합 (2026-12-01): 앱 진입 묶음(OS 시작 화면)은 플랫폼 운영 ·
+  // 인트로는 광고 종류 — 메뉴 leaf 없이 광고·배너 › 전체 광고가 편집 화면 주소를 강조(matchPaths)
+  it("menu: 앱 진입 group holds OS start screen; launch Intro is a separate ad editor", () => {
     const menu = src("components/admin/admin-menu.ts");
     expect(menu).toContain('key: "ads-section-startup"');
     expect(menu).toContain('path: "/admin/platform-promotion/os-start"');
     expect(menu).not.toContain('path: "/admin/settings/os-start"');
     expect(menu).not.toContain("/admin/settings/intro");
-    expect(menu).toContain('path: "/admin/platform-promotion/intro"');
+    expect(menu).toContain('"/admin/platform-promotion/intro"');
   });
 
   it("no app runtime code reads OS launch admin values", () => {

@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
-import { fetchActiveTopFixedAdFeedPostsFromDb } from "@/lib/ads/post-ads-supabase";
 import { fetchActiveCommunityPromotedPostIds } from "@/lib/promotion/community-paid-exposure-feed";
 import { PROMOTED_TOP_PINS_MAX } from "@/lib/promotion/promoted-top-pins";
 import type { ActiveAdFeedItem, ActiveAdsResponse } from "@/lib/ads/types";
@@ -50,16 +49,15 @@ async function loadCommunityOperatorTopIds(
  * 응답: 남은 기간(endAt)·결제 시각(startAt)·순위(priority) 없음 · `adId` = 글 id (광고 ② PV-4 2026-11-04).
  * 광고 ② PB-21: 광고 중인 글 **전체**(안전 상한 500) — 위쪽 `PROMOTED_TOP_PINS_MAX`(1)개(앞에 오는 운영 고정 글 포함)만 `feedPost`(일반 목록과 같은 카드 값), 나머지는 id 만.
  * Owner 2026-11-05: 위쪽 카드 값은 모든 탭에서 지역 조건 없음(예전 D-11 동네 한정 폐지).
- * Legacy post_ads active rows merged for read compatibility (deduped by postId, 전체 주제일 때만).
+ * 옛 게시글 상단 고정(`post_ads`, 운영 0건)은 합치지 않는다 — 광고 어드민 통합 설계 §6 · 2026-12-01 (읽기 경로 제거).
+ * `boardKey` 는 예전 화면 호환으로 받기만 한다.
  */
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const sp = req.nextUrl.searchParams;
-  const boardKey = sp.get("boardKey")?.trim() || "plife";
   const topic = sp.get("topic")?.trim() || sp.get("category")?.trim() || "";
   try {
     const sb = getSupabaseServer();
     const canonical = await fetchActiveCommunityPromotedPostIds(sb, { topicFilter: topic });
-    const legacy = await fetchActiveTopFixedAdFeedPostsFromDb(sb, boardKey);
 
     const postIds: string[] = [];
     const seen = new Set<string>();
@@ -70,8 +68,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       postIds.push(pid);
     };
     if (canonical.ok) for (const it of canonical.items) push(it.postId);
-    // Legacy rows lack topic — 전체 주제(COMMUNITY_HOME)에서만 합친다.
-    if (legacy.ok && !topic) for (const ad of legacy.ads) push(String(ad.postId ?? ""));
 
     /**
      * Owner 2026-11-05 「광고 지역 제한 전면 해제」: 위쪽 카드 값은 보는 회원의 동네·지역과 상관없이 고른다.
@@ -121,7 +117,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       ok: true,
       ads,
       meta: {
-        source: canonical.ok ? "point_promotion_orders" : legacy.ok ? "supabase" : "empty",
+        source: canonical.ok ? "point_promotion_orders" : "empty",
       },
     };
     return NextResponse.json(res, {

@@ -126,7 +126,7 @@ export const copyAdminL25JsxAMessages = {
     admin_community_blocks_remove: "블록 빼기",
     admin_community_postrec_view_in_reports: "신고 처리함에서 보기",
     admin_community_promo_view_all: "전체 상위노출(거래 포함) 보기",
-    admin_community_promo_end: "상위노출 종료",
+    admin_community_promo_end: "종료",
     admin_community_rdecision_author_reports: "이 작성자가 받은 신고",
     admin_community_rdecision_reopen: "다시 열기",
     admin_community_rdecision_dismiss: "신고 기각",

@@ -1,3 +1,4 @@
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -151,6 +152,8 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   // 재감사 D-5 (Owner 「D-5 진행」 2026-11-03) — 활성 관리자 전원이 쓸 수 있던 광고 쓰기 3경로
   { page: "/admin/advertising/direct/popup", route: "advertising/direct-popup/route.ts", method: "POST" },
   { page: "/admin/advertising/placements", route: "advertising/reorder-hero-banners/route.ts", method: "POST" },
+  // 광고 어드민 통합 (2026-12-01): 광고 상세 조치 = ads (배달·매장 팝업은 처리기 안 business)
+  { page: "/admin/advertising/ads", route: "ads-console/action/route.ts", method: "POST" },
   // 라운지 배너 자리 상한 저장 (2026-11-30)
   { page: "/admin/advertising/lounge-slots", route: "feed-ads/lounge-slots/route.ts", method: "PATCH" },
   { page: "/admin/platform-event-owner-requests", route: "platform-event-owner-requests/[requestId]/actions/route.ts", method: "POST" },
@@ -242,6 +245,14 @@ describe("admin route access — API 가드 계약", () => {
       }
       return out;
     };
+    /** 이동 대상 page — 정적 경로가 없으면 같은 폴더의 동적 세그먼트(`[kind]`) page (광고 등록 `/new/popup` → `/new/[kind]`) */
+    const redirectTargetPage = (target: string): string => {
+      const direct = path.join(ROOT, "app", target, "page.tsx");
+      if (existsSync(direct)) return direct;
+      const parent = path.join(ROOT, "app", path.dirname(target));
+      const dyn = existsSync(parent) ? readdirSync(parent).find((n) => /^\[[^\]]+\]$/.test(n)) : undefined;
+      return dyn ? path.join(parent, dyn, "page.tsx") : direct;
+    };
     for (const rule of ADMIN_ROUTE_ACCESS_RULES.filter((r) => r.action)) {
       const page = path.join(ROOT, "app", rule.path, "page.tsx");
       const redirectOnly = existsSync(page) && /\bredirect\(/.test(readFileSync(page, "utf8"));
@@ -251,10 +262,18 @@ describe("admin route access — API 가드 계약", () => {
       const redirectTarget = redirectOnly
         ? /\bredirect\(\s*"(\/admin\/[^"?#]+)"/.exec(readFileSync(page, "utf8"))?.[1]
         : undefined;
+      // 광고 어드민 통합 (2026-12-01): 옛 광고 목록 주소는 `adsConsoleLegacyRedirectHref` 로 새 화면에 넘긴다 → 그 대상과 하위 화면(상세)에서 찾는다
+      const consoleTarget =
+        redirectOnly && !redirectTarget && /adsConsoleLegacyRedirectHref\(/.test(readFileSync(page, "utf8"))
+          ? adsConsoleLegacyRedirectHref(rule.path as Parameters<typeof adsConsoleLegacyRedirectHref>[0], {}).split("?")[0]
+          : undefined;
       const stack = redirectOnly
         ? [
             ...descendantPages(path.join(ROOT, "app", rule.path)),
-            ...(redirectTarget ? [path.join(ROOT, "app", redirectTarget, "page.tsx")] : []),
+            ...(redirectTarget ? [redirectTargetPage(redirectTarget)] : []),
+            ...(consoleTarget
+              ? [redirectTargetPage(consoleTarget), ...descendantPages(path.join(ROOT, "app", consoleTarget))]
+              : []),
           ]
         : [page, ...descendantPages(path.join(ROOT, "app", rule.path))];
       let found = false;

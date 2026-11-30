@@ -23,6 +23,7 @@ import {
 import type { SecureCanonicalBcFailure } from "@/lib/stores/advertising/canonical-business-cash-writer";
 import { clientSafeErrorDetail } from "@/lib/security/internal-error-response";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 import {
   assertHomeFeedSellableByPolicy,
   assertHomeHeroSellableByPolicy,
@@ -144,6 +145,12 @@ export async function POST(
   if (isSubmit) {
     const iosBlocked = blockIosAppDigitalPurchase(req);
     if (iosBlocked) return iosBlocked;
+    // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 매장 또는 사장님 회원이 광고 제한 중이면 제출(Cash 차감) 불가
+    const adRestricted = await blockIfAdRestricted(sb, [
+      { type: "store", id: sid },
+      { type: "member", id: userId },
+    ]);
+    if (adRestricted) return adRestricted;
   }
 
   const productKind =

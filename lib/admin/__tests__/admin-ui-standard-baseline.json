@@ -9,7 +9,6 @@
   "app/admin/ptr-reveal-ads/[campaignId]/page.tsx::missingStateViews": 1,
   "components/admin/categories/CategoryFieldCompositionEditor.tsx::mutatingQuietCta": 1,
   "components/admin/community/external-import/ImportSourcesPanel.tsx::mutatingQuietCta": 1,
-  "components/admin/community/promotions/AdminCommunityPromotionsPage.tsx::mutatingQuietCta": 2,
   "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx::literalConfirmLevel": 1,
   "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx::mutatingQuietCta": 1,
   "components/admin/delivery-orders/AdminStoreOrderInterventionPanel.tsx::literalConfirmLevel": 1,

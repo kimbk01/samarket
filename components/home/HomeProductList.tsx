@@ -103,7 +103,7 @@ import {
   feedAdSlotSeed,
   shouldInjectFeedAdAtContentIndex,
 } from "@/lib/ads/feed-ad-slot-policy";
-import { getOrCreateFeedAdSessionId } from "@/lib/ads/feed-ad-session";
+import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
 import {
@@ -489,6 +489,12 @@ export function HomeProductList({
     [pathname, searchParams]
   );
 
+  /**
+   * 피드 배너 새로 섞기 — 당겨 새로고침이 성공해 목록을 바꿀 때 이 화면 세션 id 를 새로 만들고 다시 읽게 한다
+   * (광고 어드민 통합 설계 §6 · 정보공유와 같은 규칙: 앱 열기·당겨 새로고침마다 무작위).
+   */
+  const [tradeHomeAdShuffleEpoch, setTradeHomeAdShuffleEpoch] = useState(0);
+
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });
     allowRscHomeListSeedRef.current = false;
@@ -507,6 +513,8 @@ export function HomeProductList({
           setListPaginationEpoch((n) => n + 1);
           setPendingNewCount(0);
           clearTradeListPresentationSession(browseIdentityKey);
+          renewFeedAdSessionId("trade:home");
+          setTradeHomeAdShuffleEpoch((n) => n + 1);
         },
       });
     } finally {
@@ -861,7 +869,8 @@ export function HomeProductList({
   ]);
   const tradeHomeAdSessionId = useMemo(
     () => getOrCreateFeedAdSessionId("trade:home"),
-    []
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- epoch 는 당겨 새로고침 뒤 저장값을 다시 읽는 신호
+    [tradeHomeAdShuffleEpoch]
   );
   /** F3: 광고 줄은 실제 그리는 순서(남은 샘플·구분 줄·글·끼운 샘플)의 칸 위치로 정한다 — 줄 중간 빈칸 없음 */
   const tradeHomeGridColumnCount = useGridColumnCount(listMeasureRef, TRADE_FEED_MOBILE_COLUMN_COUNT);

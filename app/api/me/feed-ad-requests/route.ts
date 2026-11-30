@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticatedUserIdStrict } from "@/lib/auth/api-session";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 import { normalizeFeedAdDestination } from "@/lib/ads/feed-ad-destination";
 import {
   feedAdCreativeUrlRejectReason,
@@ -336,7 +337,6 @@ export async function POST(req: NextRequest) {
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
-
   let body: {
     productId?: string;
     placement?: string;
@@ -383,6 +383,11 @@ export async function POST(req: NextRequest) {
       });
     }
   }
+
+  // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 광고 제한 중인 회원은 새 피드 배너 신청 불가 → 403 ad_restricted.
+  // 같은 키 재전송(이미 만든 신청 돌려주기)보다 뒤.
+  const adRestricted = await blockIfAdRestricted(sb, [{ type: "member", id: auth.userId }]);
+  if (adRestricted) return adRestricted;
 
   /** R-54: 상품 조회 오류 = 503 「불러오지 못했어요」(「상품 없음」 아님) */
   let product: Awaited<ReturnType<typeof getFeedAdProductOrThrow>>;

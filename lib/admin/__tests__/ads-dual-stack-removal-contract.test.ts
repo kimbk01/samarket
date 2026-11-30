@@ -79,12 +79,13 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
 
   it("T6/T7: Ads nav has one Delivery ops leaf; control is separate 관제", () => {
     const paths = collectMenuPaths(adminMenu);
-    const deliveryOps = paths.filter((p) => p.path === "/admin/delivery-ads/manage");
-    const control = paths.filter((p) => p.path === "/admin/delivery-ads");
-    // 설계 ads-admin-ssot §5 (2026-11-07): 원래 leaf 1개(광고 작업 공간) + 배달 메뉴 별칭 진입점 1개(같은 화면)
-    expect(deliveryOps.map((p) => p.key).sort()).toEqual(["delivery-ads-ops", "delivery-ads-ops-entry"]);
-    expect(control.length).toBe(1);
-    expect(control[0]?.key).toBe("delivery-ads-control");
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 배달 광고 운영 목록·관제 leaf 없음 —
+    // 전체 광고 하나(원래 메뉴) + DIPICK 메뉴 별칭 1개(`?domain=delivery`). 옛 주소는 새 화면으로 넘긴다.
+    expect(paths.filter((p) => p.path === "/admin/delivery-ads/manage")).toEqual([]);
+    expect(paths.filter((p) => p.path === "/admin/delivery-ads")).toEqual([]);
+    expect(paths.filter((p) => (p.path ?? "").startsWith("/admin/advertising/ads")).map((p) => p.key).sort()).toEqual(
+      ["ads-console-all", "community-ads-ledger", "delivery-ads-ledger", "promotion-ads-ledger", "trade-ads-ledger"]
+    );
     const competing = paths.filter(
       (p) =>
         p.path === "/admin/store-insertions" ||

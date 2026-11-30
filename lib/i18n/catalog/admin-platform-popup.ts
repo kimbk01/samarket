@@ -61,7 +61,7 @@ export const adminPlatformPopupMessages = {
     admin_platform_popup_entry_policy_failed: "전체 설정을 저장하지 못했습니다.",
     admin_platform_popup_entry_policy_load_failed: "전체 설정을 불러오지 못했습니다.",
     admin_platform_popup_presentation_help:
-      "배너(인라인/히어로)는 다음 CUT. Event Detail destination은 이후 Event CMS에서 연결합니다. Push는 자동 발송되지 않습니다.",
+      "이벤트 배너는 다음 CUT. Event Detail destination은 이후 Event CMS에서 연결합니다. Push는 자동 발송되지 않습니다.",
     admin_platform_popup_section_creative: "4. 소재",
     admin_platform_popup_section_content: "5. 내용 / CTA",
     admin_platform_popup_field_title: "제목",
@@ -91,7 +91,7 @@ export const adminPlatformPopupMessages = {
     admin_platform_popup_sheet_spec: "하단 노출 · 내용 높이에 맞춤 · 이미지·내용·CTA 구성",
     admin_platform_popup_sheet_spec_safe: "하단 여백은 앱이 자동으로 처리합니다.",
     admin_platform_popup_hub_title: "팝업 광고 운영",
-    admin_platform_popup_hub_desc: "오너 신청 검토 · 노출 관리 · 직접 등록. 신청≠노출.",
+    admin_platform_popup_hub_desc: "매장 신청 검토 · 노출 관리 · 운영 광고 등록. 신청≠노출.",
     admin_platform_popup_upload_hint:
       "원본 JPG/PNG/WebP · 권장 1440×1000(36:25) · 서버에서 자동 최적화. 과도한 원본은 최적화 후 저장됩니다.",
     admin_platform_popup_tab_requests: "신청",

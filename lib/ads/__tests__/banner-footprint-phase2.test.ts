@@ -90,7 +90,9 @@ describe("Phase 2 banner footprint / host-width authority", () => {
     expect(hero).toContain('data-paid-side-effect="0"');
     expect(hero).toContain('sourceChannel: "BANNER"');
     const save = read("lib/platform-promotion-distribution/save-event-distribution.ts");
-    expect(save).toContain('source: "ADMIN_DIRECT"');
+    // 설계 v3 §6-3 (2026-12-01): 이벤트 배너는 피드 캠페인을 새로 만들지 않는다(HERO 만) — 유료 신청 경로도 없다
+    expect(save).toContain("EVENT_INLINE_BANNER_DISABLED");
+    expect(save).not.toContain("MEMBER_REQUESTED");
   });
 
   it("Phase 1 ownership visibility module still present", () => {

@@ -38,10 +38,10 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
 
   it("T2/T4 — Community promotion owner stays point_promotion_orders; Ads hub is not writer", () => {
     // 설계 v2 §B-3 · §C-12 (Owner 승인): 리다이렉트 → 커뮤니티 범위 화면. 전체 상위노출(거래 포함)은 링크로 유지.
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 옛 목록 → 전체 광고(상위노출 · 정보공유) 로 넘김
     const promoPage = read("app/admin/community/promotions/page.tsx");
-    expect(promoPage).not.toContain("redirect(");
-    expect(promoPage).toContain("AdminCommunityPromotionsPage");
-    expect(promoPage).toContain("/admin/advertising/boosts");
+    expect(promoPage).toContain("redirect(");
+    expect(promoPage).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
     const promoScreen = read("components/admin/community/promotions/AdminCommunityPromotionsPage.tsx");
     expect(promoScreen).toContain("/api/admin/community-promotion-orders");
     expect(promoScreen).toContain("/admin/advertising/boosts");
@@ -122,14 +122,15 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
     expect(MESSAGES.en.admin_menu_community_reports).toBe("Report inbox");
     expect(MESSAGES.ko.admin_menu_community_section_promo_point).toBe("포인트·충전");
     // 2026-11-07 (W3→R1): 「홍보」 → 「상위노출」 정본 문구
-    // L25: 문구는 카탈로그 키로 — 화면 문구(한국어)는 그대로 「포인트 상위노출」
-    expect(MESSAGES.ko.admin_ads_community_point_top_exposure_note).toMatch(/포인트 상위노출/);
+    // L25: 문구는 카탈로그 키로 · 2026-12-01 광고 용어 사전: 「포인트 상위노출」 → 「상위노출」
+    expect(MESSAGES.ko.admin_ads_community_point_top_exposure_note).toMatch(/상위노출/);
+    expect(MESSAGES.ko.admin_ads_community_point_top_exposure_note).not.toMatch(/포인트 상위노출/);
   });
 
   it("menu still exposes primary Community leaves (KEEP)", () => {
-    expect(findAdminMenuByKey(adminMenu, "community-promotions")?.path).toBe(
-      ARO_IA_001_COMMUNITY_PROMOTIONS_PATH
-    );
+    // 광고 어드민 통합 (2026-12-01): 정보공유 광고 = 전체 광고 거른 링크 하나 (옛 상위노출 목록 leaf 삭제 · 주소는 넘김)
+    expect(findAdminMenuByKey(adminMenu, "community-promotions")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=community");
     expect(findAdminMenuByKey(adminMenu, "community-point-policies")?.path).toBe(
       ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH
     );

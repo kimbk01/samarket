@@ -95,9 +95,10 @@ describe("① 배달 홈 중간 배너 — 예비 배너", () => {
     expect(json.banners.map((b: { id: string }) => b.id)).toEqual(["b1", "b2"]);
   });
 
-  it("앱은 첫 배너 1개만 그리고, 이미지가 깨지면 다음 배너로 넘어간다", () => {
+  it("앱은 받은 배너(최대 3)를 넘김으로 그리고, 이미지가 깨지면 그 배너만 뺀다 (설계 §6 2026-12-01 · 구조 확인)", () => {
     const src = read("components/stores/home/hub/StoresHomeBeforeRestBanner.tsx");
-    expect(src).toContain("const slide = banners[0] ?? null;");
+    expect(src).not.toContain("const slide = banners[0] ?? null;");
+    expect(src).toContain("<DeliveryAdBannerCarousel");
     expect(src).toContain("prev.filter((b) => b.id !== failedId)");
   });
 

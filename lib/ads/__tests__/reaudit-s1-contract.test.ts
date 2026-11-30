@@ -32,10 +32,13 @@ describe("F-1 피드 광고주 이름 — 내부 코드가 고객에게 보이�
 });
 
 describe("F-2 · F-3 피드 배너 우선순위 안내 · 서버 수용량", () => {
-  it("F-2: 수정 화면 안내가 실제 동작(공정 회전, 후보 50개 초과 때만 사용)과 같다", () => {
+  it("F-2 → 설계 §6 (2026-12-01): 우선순위는 고객 화면 효과가 없어 수정 화면에서 칸을 뺐다 · 후보 50개 자르기 없음 (구조 확인)", () => {
     const edit = read("components/admin/feed-ads/AdminFeedAdEditPage.tsx");
-    expect(edit).not.toContain("우선순위 (작을수록 먼저)");
-    expect(edit).toContain("후보가 50개를 넘을 때 먼저 남길 순서");
+    expect(edit).not.toContain("admin_feed_ads_candidate_priority");
+    expect(edit).not.toContain("body.priority");
+    const db = read("lib/ads/feed-ad-campaigns-db.ts");
+    expect(db).not.toContain(".limit(50)");
+    expect(db).not.toContain('.order("priority"');
   });
   it("F-3: 어드민 진행 중 등록·회원 신청 승인이 서버에서 수용량을 검사한다", () => {
     expect(read("app/api/admin/feed-ads/route.ts")).toMatch(

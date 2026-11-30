@@ -47,7 +47,7 @@ describe("canonical-location-period", () => {
       ko: true,
       inventoryKey: "STORES_HOME_HERO",
     });
-    expect(req).toContain("상단 배너");
+    expect(req).toContain("홈 상단");
     expect(req).not.toMatch(/Slot/i);
   });
 
@@ -63,10 +63,10 @@ describe("canonical-location-period", () => {
 
   it("boost and popup hierarchies", () => {
     expect(formatRequestedPlacement({ kind: "community_boost", ko: true })).toBe(
-      "정보 공유 > 게시물 상위노출"
+      "정보 공유 > 상위노출"
     );
     expect(formatRequestedPlacement({ kind: "trade_boost", ko: true })).toBe(
-      "마켓 > 게시물 상위노출"
+      "마켓 > 상위노출"
     );
     expect(
       formatRequestedPlacement({ kind: "popup", ko: true, popupSurface: "GLOBAL" })

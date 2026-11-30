@@ -342,8 +342,12 @@ describe("Stage 2 — physical inventory authority", () => {
   });
 
   it("S2-T21/S2-T22 sponsored/native + Banner advertising disclosure", () => {
-    expect(beforeRestSrc()).toContain("store_insertion_sponsored");
-    expect(browseTopSrc()).toContain("store_insertion_sponsored");
+    // 설계 §6 (2026-12-01): 홈 중간·업종 상단은 공용 넘김 부품이 「광고」 라벨을 단다
+    expect(beforeRestSrc()).toContain("<DeliveryAdBannerCarousel");
+    expect(browseTopSrc()).toContain("<DeliveryAdBannerCarousel");
+    expect(
+      readFileSync(join(root, "components/stores/advertising/DeliveryAdBannerCarousel.tsx"), "utf8")
+    ).toContain("store_insertion_sponsored");
     expect(STAGE2_BANNER_CONTENT_MODEL.STORES_HOME_INLINE_1).toBe("IMAGE_ONLY");
   });
 

@@ -40,7 +40,8 @@ describe("모든 경로가 같은 검사", () => {
   });
   it("이벤트 배포·어드민 등록·승인: DB 가 막으면 capacity_full", () => {
     const ev = read("lib/platform-promotion-distribution/save-event-distribution.ts");
-    expect(ev.match(/isFeedAdPoolCapacityDbError\(error\)/g)?.length).toBe(2);
+    // 설계 v3 §6-3 (2026-12-01): 이벤트 INLINE 새로 만들기 금지 → 남은 경로 = 옛 연결 캠페인 수정 1곳
+    expect(ev.match(/isFeedAdPoolCapacityDbError\(error\)/g)?.length).toBe(1);
     expect(read("app/api/admin/feed-ads/route.ts")).toContain("isFeedAdPoolCapacityDbError(error)");
     expect(read("lib/ads/approve-feed-ad-request.ts")).toContain("isFeedAdPoolCapacityDbError(actErr)");
     expect(read("components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx")).toContain(
