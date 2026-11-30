@@ -169,6 +169,7 @@ final class NativeVideoOutgoingCallCoordinator: NativeVideoCallAgoraEngineListen
         localJoinedSessions.remove(sid)
       }
       NativeVideoIncomingCallCoordinator.shared.handleRemoteTerminal(sessionId: sid)
+      NativeCallPeerLeftServerEndConfirm.schedule(sessionId: sid, media: .video)
       return
     }
     terminateOutgoing(sessionId: sid, reason: "agora_disconnected:\(reason)")

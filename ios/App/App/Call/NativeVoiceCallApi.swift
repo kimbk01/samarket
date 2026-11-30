@@ -580,3 +580,34 @@ final class NativeOutgoingTerminalWatch {
     callback(status.status)
   }
 }
+
+
+/// 상대가 나가서(Agora 퇴장) 이 기기 통화가 끝난 뒤, 8초 뒤 서버에 end 를 한 번 보낸다.
+/// 상대 앱이 닫히며 서버 종료를 못 한 경우 서버 「통화 중」이 남지 않게 한다(11-30 실기 I2·I4).
+/// 이미 끝났으면 서버가 바꾸지 않고 idempotent 로 답한다. 바로 보내면 상대의 정상 종료보다 먼저 닿아
+/// 「누가 끊었는지」 기록이 바뀔 수 있어 기다린다. Android CallTerminationPolicy.PEER_LEFT_SERVER_END_CONFIRM_DELAY_MS 와 같은 값.
+/// docs/audit/call-peer-left-server-end-confirm-design-2026-11-30.md
+enum NativeCallPeerLeftServerEndConfirm {
+  static let delaySeconds: TimeInterval = 8
+
+  enum Media { case voice, video }
+
+  static func schedule(sessionId: String, media: Media) {
+    let sid = sessionId.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !sid.isEmpty else { return }
+    DibayCallLog.info("peer_left_server_end_confirm_scheduled", sessionId: sid, detail: "media=\(media) delaySec=\(Int(delaySeconds))")
+    DispatchQueue.main.asyncAfter(deadline: .now() + delaySeconds) {
+      let done: (Bool, Int, String?) -> Void = { ok, status, error in
+        DibayCallLog.info(
+          "peer_left_server_end_confirm_done",
+          sessionId: sid,
+          detail: "media=\(media) ok=\(ok) status=\(status) error=\(error ?? "")"
+        )
+      }
+      switch media {
+      case .voice: NativeVoiceCallApi.endAsync(callId: sid, completion: done)
+      case .video: NativeVideoCallApi.endAsync(callId: sid, completion: done)
+      }
+    }
+  }
+}

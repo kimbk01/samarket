@@ -359,6 +359,8 @@ final class NativeVideoIncomingCallCoordinator: NativeVideoCallAgoraEngineListen
     let normalized = reason.lowercased()
     if snap.state == .connected, normalized.contains("remote_offline") {
       handleRemoteTerminal(sessionId: sid)
+      // 11-30 실기 I2: 상대가 사라져(정상 퇴장·끊김 모두) 끝날 때 서버 종료를 안 보내 약 2분 반 「통화 중」이 남았다.
+      NativeCallPeerLeftServerEndConfirm.schedule(sessionId: sid, media: .video)
       return
     }
     failAfterFulfill(

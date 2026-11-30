@@ -162,6 +162,15 @@ public final class CallTerminationPolicy {
     return state == AGORA_CONNECTION_STATE_FAILED;
   }
 
+  /**
+   * 상대 정상 퇴장(Agora QUIT)으로 이 기기 통화가 끝난 뒤 서버에 end 를 한 번 더 보내기까지 기다리는 시간.
+   * 상대 앱이 닫히며 QUIT 만 보내고 서버 종료를 못 한 경우(11-30 실기 I4) 서버가 「통화 중」으로 남는다 —
+   * 남은 쪽이 확인한다. 이미 끝났으면 서버는 바꾸지 않고 idempotent 로 답한다(isIdempotentCallSessionPatch).
+   * 바로 보내면 상대의 정상 종료 요청보다 먼저 닿아 「누가 끊었는지」 기록이 바뀔 수 있어 8초 뒤에 보낸다.
+   * docs/audit/call-peer-left-server-end-confirm-design-2026-11-30.md
+   */
+  public static final long PEER_LEFT_SERVER_END_CONFIRM_DELAY_MS = 8_000L;
+
   /** Agora onUserOffline reason 값 (공식: 0 QUIT · 1 DROPPED · 2 BECOME_AUDIENCE). */
   static final int AGORA_USER_OFFLINE_DROPPED = 1;
 
