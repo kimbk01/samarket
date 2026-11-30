@@ -57,7 +57,7 @@ import {
   type SupportTicketFormState,
 } from "@/lib/support/support-ticket-form";
 import { AdPricingGuideTable, type AdPricingGuideTab } from "@/components/ads/AdPricingGuideTable";
-import type { AdPricingGuide } from "@/lib/ads/ad-pricing-guide";
+import type { AdPricingGuide } from "@/lib/ads/ad-pricing-guide-shared";
 import { OWNER_SUPPORT_TONE_CLASS, supportPrimaryCtaToneClass } from "@/lib/support/support-owner-cta";
 import { SUPPORT_BACK_PRIORITY, useSupportModalBackStep } from "@/components/support/support-modal-back-steps";
 import {

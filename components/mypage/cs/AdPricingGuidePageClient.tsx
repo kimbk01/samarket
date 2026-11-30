@@ -17,7 +17,7 @@ import {
   formatAdGuidePhpMinor,
   type AdPricingGuideTab,
 } from "@/components/ads/AdPricingGuideTable";
-import type { AdPricingGuide, AdPricingMine } from "@/lib/ads/ad-pricing-guide";
+import type { AdPricingGuide, AdPricingMine } from "@/lib/ads/ad-pricing-guide-shared";
 import { appendOwnerSearchParams, OwnerRoutes } from "@/lib/business/owner-routes";
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
 import { buildCustomerCenterBoardListPath } from "@/lib/notices/customer-center-content-paths";
