@@ -9,9 +9,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * 안 보냄: 미완료 · 모름 · 예전 회원 · 두 번째 · 플러그인 없음(구 앱·브라우저) · 광고 부품이 하나도 안 받음.
  */
 const signupComplete = vi.fn(async (_o: { method: string }) => ({ meta: true, firebase: true, tiktok: true }) as Record<string, boolean>);
+const installReferrer = vi.fn(async () => ({ available: true, referrer: "utm_source=meta&utm_campaign=fb_fil", referrerClickTs: 1764400000, installBeginTs: 1764400100 }) as Record<string, unknown>);
 vi.mock("@capacitor/core", () => ({
-  registerPlugin: () => ({ signupComplete: (o: { method: string }) => signupComplete(o) }),
+  registerPlugin: () => ({
+    signupComplete: (o: { method: string }) => signupComplete(o),
+    installReferrer: () => installReferrer(),
+  }),
 }));
+vi.mock("@capacitor/app", () => ({ App: { getInfo: async () => ({ version: "1.2.8", build: "93" }) } }));
 
 const NOW = Date.parse("2026-11-29T03:00:00Z");
 let sessionUser: { id: string; created_at?: string; app_metadata?: Record<string, unknown> } | null = null;
@@ -26,6 +31,7 @@ import {
   setRegistrationPendingFromServer,
 } from "@/lib/auth/registration-pending-state.client";
 import {
+  sendInstallSourceIfDue,
   installAdSignupEvent,
   isNewAccountForAdSignup,
   normalizeAdSignupMethod,
@@ -200,5 +206,50 @@ describe("값 정리", () => {
     expect(isNewAccountForAdSignup("2026-11-30T00:00:00Z", NOW)).toBe(false);
     expect(isNewAccountForAdSignup("not-a-date", NOW)).toBe(false);
     expect(isNewAccountForAdSignup(undefined, NOW)).toBe(false);
+  });
+});
+
+
+describe("설치 출처 1회 기록 (docs/audit/install-attribution-design-2026-11-30.md)", () => {
+  const fetchMock = vi.fn(async (_u: string, _i?: RequestInit) => ({ ok: true }) as Response);
+  beforeEach(() => {
+    installReferrer.mockClear();
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => ({ ok: true }) as Response);
+    (globalThis as unknown as { fetch: unknown }).fetch = fetchMock;
+    (window as unknown as { Capacitor?: Record<string, unknown> }).Capacitor = {
+      isNativePlatform: () => true,
+      isPluginAvailable: (name: string) => name === "DibayAdEvents",
+      getPlatform: () => "android",
+    };
+  });
+
+  it("가입 완료 신호와 함께 리퍼러를 1회 보내고, 두 번째는 보내지 않는다", async () => {
+    setRegistrationPendingFromServer(null);
+    await sendAdSignupEventIfDue();
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/me/install-source");
+    expect(JSON.parse(String(init?.body))).toMatchObject({ platform: "android", available: true, referrer: "utm_source=meta&utm_campaign=fb_fil", app_version: "1.2.8 (93)" });
+    expect(await sendInstallSourceIfDue("u-new")).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("구 앱(메서드 없음)·서버 실패면 기록하지 않고 다음에 다시 시도", async () => {
+    installReferrer.mockImplementationOnce(async () => {
+      throw new Error("not implemented");
+    });
+    expect(await sendInstallSourceIfDue("u-a")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockImplementationOnce(async () => ({ ok: false }) as Response);
+    expect(await sendInstallSourceIfDue("u-b")).toBe(false);
+    expect(await sendInstallSourceIfDue("u-b")).toBe(true);
+  });
+
+  it("앱 밖 브라우저에서는 아무것도 안 함", async () => {
+    (window as unknown as { Capacitor?: unknown }).Capacitor = undefined;
+    expect(await sendInstallSourceIfDue("u-c")).toBe(false);
+    expect(installReferrer).not.toHaveBeenCalled();
   });
 });

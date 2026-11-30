@@ -21,7 +21,13 @@ public class DibayAdEventsPlugin: CAPPlugin, CAPBridgedPlugin {
   public let jsName = "DibayAdEvents"
   public let pluginMethods: [CAPPluginMethod] = [
     CAPPluginMethod(name: "signupComplete", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "installReferrer", returnType: CAPPluginReturnPromise),
   ]
+
+  /** 가입자 설치 출처 — iOS 는 사용자별 설치 경로를 앱이 읽을 수 없다(Apple 정책). 설계 docs/audit/install-attribution-design-2026-11-30.md */
+  @objc func installReferrer(_ call: CAPPluginCall) {
+    call.resolve(["available": false, "reason": "ios"])
+  }
 
   @objc func signupComplete(_ call: CAPPluginCall) {
     let method = Self.normalizeMethod(call.getString("method"))
