@@ -84,6 +84,14 @@ function makeSb(tables: Record<string, Row[]>) {
           filters.push((r) => r[col] !== val);
           return this;
         },
+        // PostgREST `.not(col, "in", "(a,b)")` — 감면·0원 행 제외 (2026-11-30)
+        not(col: string, op: string, val: string) {
+          if (op === "in") {
+            const list = String(val).replace(/^\(|\)$/g, "").split(",").map((x) => x.trim());
+            filters.push((r) => !list.includes(String(r[col])));
+          }
+          return this;
+        },
         in(col: string, vals: unknown[]) {
           filters.push((r) => vals.includes(r[col]));
           return this;

@@ -78,7 +78,8 @@ describe("R7 — 관리자 재무 Cash 2자리 ratchet", () => {
     expect(src).toContain(`t("admin_finance_collected")`);
     expect(MESSAGES.ko.admin_finance_collected).toBe("Outstanding Collected");
     expect(MESSAGES.en.admin_finance_collected).toBe("Collected");
-    expect(src).toMatch(/min-w-\[56rem\]/);
+    // 감면 작업 S1 (2026-11-30) — 「부과 수수료」(원래 부과) 열 1개 추가로 표 최소 폭 56 → 62rem
+    expect(src).toMatch(/min-w-\[62rem\]/);
     // 남은 열의 회계 용어는 유지
     expect(src).toContain(`t("admin_finance_fee_due")`);
     expect(MESSAGES.ko.admin_finance_fee_due).toBe("Fee Due");

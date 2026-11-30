@@ -39,6 +39,7 @@ import {
 } from "@/lib/stores/commission/store-commission-ledger-query";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { formatReliefEndInclusive, formatReliefStart } from "@/lib/stores/fee-relief/fee-relief-contract";
 
 export type CommissionLang = "ko" | "en";
 
@@ -159,18 +160,96 @@ export function StoreCashPositionCard({
   );
 }
 
-export function CommissionSummaryGrid({ summary, lang }: { summary: StoreCommissionLedgerSummary; lang: CommissionLang }) {
+/** 부과 기간 [from, to) → 「부과일 기준 시작 ~ 끝(−1초) PHT」 (감면 판단·정산 월 = 부과 시각) */
+export function commissionChargePeriodLine(
+  lang: CommissionLang,
+  period: { fromIso: string | null; toIso: string | null } | null | undefined
+): string | null {
+  if (!period?.fromIso || !period.toIso) return null;
+  return translateBy(
+    lang,
+    "fee_relief_period_line",
+    { from: formatReliefStart(period.fromIso), to: formatReliefEndInclusive(period.toIso) },
+    "en"
+  );
+}
+
+/** 감면이 있는 기간만 — 정상·부과·감면·취소·환불 주문 감면·순감면 (모두 SQL 합계, 화면은 표시만) */
+export function hasCommissionRelief(summary: StoreCommissionLedgerSummary): boolean {
+  return (summary.reliefMinor ?? 0) > 0 || (summary.reliefCount ?? 0) > 0;
+}
+
+export function CommissionReliefSummary({
+  summary,
+  lang,
+  period,
+}: {
+  summary: StoreCommissionLedgerSummary;
+  lang: CommissionLang;
+  period?: { fromIso: string | null; toIso: string | null } | null;
+}) {
+  if (!hasCommissionRelief(summary)) return null;
+  const line = commissionChargePeriodLine(lang, period);
+  const row = (label: string, value: string, strong?: boolean) => (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className={`sam-text-helper ${strong ? "font-semibold text-sam-fg" : "text-sam-muted"}`}>{label}</dt>
+      <dd className={`tabular-nums ${strong ? "font-semibold text-sam-success" : "text-sam-fg"}`}>{value}</dd>
+    </div>
+  );
+  return (
+    <div className="rounded-ui-rect border border-sam-border-soft bg-sam-app px-3 py-2" data-commission-relief-summary="1">
+      <p className="sam-text-helper font-semibold text-sam-fg">{translateBy(lang, "fee_relief_summary_title", undefined, "en")}</p>
+      <dl className="mt-1 space-y-0.5">
+        {row(translateBy(lang, "fee_relief_standard_fee", undefined, "en"), formatCashMinor(summary.standardFeeMinor))}
+        {row(translateBy(lang, "fee_relief_charged_fee", undefined, "en"), formatCashMinor(summary.feeChargedMinor))}
+        {row(translateBy(lang, "fee_relief_amount", undefined, "en"), formatCashMinor(summary.reliefMinor))}
+        {row(translateBy(lang, "fee_relief_voided", undefined, "en"), formatCashMinor(-summary.reliefVoidedMinor))}
+        {row(translateBy(lang, "fee_relief_net", undefined, "en"), formatCashMinor(summary.netReliefMinor), true)}
+      </dl>
+      {line ? <p className="mt-1 sam-text-xxs text-sam-muted">{line}</p> : null}
+      {summary.reliefReconciles === false ? (
+        <p className="mt-1 sam-text-xxs font-semibold text-sam-danger" role="alert">
+          {translateBy(lang, "fee_relief_summary_mismatch", undefined, "en")}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function CommissionSummaryGrid({
+  summary,
+  lang,
+  period,
+}: {
+  summary: StoreCommissionLedgerSummary;
+  lang: CommissionLang;
+  /** 부과 기간 — 감면 합계 아래 「부과일 기준 …」 줄 (없으면 줄 생략) */
+  period?: { fromIso: string | null; toIso: string | null } | null;
+}) {
   return (
     <div className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         <Tile
           label={translateBy(lang, "stores_commission_charged", undefined, "en")}
           value={formatCashMinor(summary.feeChargedMinor)}
-          hint={pickCommissionCopy(
-            lang,
-            `${summary.count}건 · 기준액 ${formatMoneyPhp(summary.commissionBasePhp)}`,
-            `${summary.count} orders · base ${formatMoneyPhp(summary.commissionBasePhp)}`
-          )}
+          hint={
+            ((summary.reliefFreeCount ?? 0) > 0
+              ? translateBy(
+                  lang,
+                  "fee_relief_charged_count_with_free",
+                  { n: summary.count, m: summary.reliefFreeCount, base: formatMoneyPhp(summary.commissionBasePhp) },
+                  "en"
+                )
+              : pickCommissionCopy(
+                  lang,
+                  `${summary.count}건 · 기준액 ${formatMoneyPhp(summary.commissionBasePhp)}`,
+                  `${summary.count} orders · base ${formatMoneyPhp(summary.commissionBasePhp)}`
+                )) +
+            // 0% 업종 등 수수료 없음(₱0) 행도 부과 건수에 들어간다 → 따로 알린다 (재감사 11)
+            ((summary.noFeeCount ?? 0) > 0
+              ? translateBy(lang, "fee_relief_charged_count_no_fee_suffix", { k: summary.noFeeCount }, "en")
+              : "")
+          }
         />
         <Tile label={translateBy(lang, "stores_paid_from_cash", undefined, "en")} value={formatCashMinor(summary.feePaidMinor)} tone="good" />
         <Tile
@@ -196,6 +275,7 @@ export function CommissionSummaryGrid({ summary, lang }: { summary: StoreCommiss
           ? translateBy(lang, "stores_check_charged_paid_unpaid_refunded_cancelled", undefined, "en")
           : translateBy(lang, "stores_mismatch_includes_legacy_rows_with_unknown", undefined, "en")}
       </p>
+      <CommissionReliefSummary summary={summary} lang={lang} period={period} />
     </div>
   );
 }
@@ -246,7 +326,17 @@ export function CommissionFilterChips({
   lang: CommissionLang;
   reviewCount?: number;
 }) {
-  const states: StoreCommissionLedgerFilterState[] = ["all", "review_required", "outstanding", "charged", "decided"];
+  // 감면 3종(감면 내역만·감면(무료)·수수료 없음)은 계약 STORE_COMMISSION_FILTER_STATES 에 있고 라벨도 계약 맵에서 (설계 §3-7)
+  const states: StoreCommissionLedgerFilterState[] = [
+    "all",
+    "review_required",
+    "outstanding",
+    "charged",
+    "decided",
+    "with_relief",
+    "relief",
+    "no_fee",
+  ];
   return (
     <div className="flex flex-wrap gap-1.5">
       {states.map((s) => (
@@ -556,6 +646,8 @@ export function CommissionBreakdownTable({
   lang: CommissionLang;
 }) {
   // Collapsed by default so the order ledger stays near the top; totals above already cover the period.
+  // 감면 칸은 이 범위에 감면이 있을 때만 (정상 = 부과 + 감면 · 순감면 = 감면 − 취소·환불 주문 감면, 모두 SQL)
+  const showRelief = rows.some((r) => (r.reliefMinor ?? 0) > 0);
   return (
     <details className="group rounded-ui-rect border border-sam-border-soft bg-sam-surface" data-commission-breakdown="1">
       <summary className="cursor-pointer select-none px-3 py-2 sam-text-helper font-medium text-sam-fg">
@@ -577,13 +669,23 @@ export function CommissionBreakdownTable({
         <p className="mt-2 sam-text-body text-sam-muted">{translateBy(lang, "stores_no_charges_in_this_period", undefined, "en")}</p>
       ) : (
         <div className="mt-2 overflow-x-auto">
-          <table className="w-full min-w-[640px] text-left text-sm">
+          <table className={`w-full ${showRelief ? "min-w-[960px]" : "min-w-[640px]"} text-left text-sm`}>
             <thead className="sam-text-xxs text-sam-muted">
               <tr>
                 <th className="py-1.5 pr-3">{BREAKDOWN_GROUP_LABEL[group][lang]}</th>
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_orders", undefined, "en")}</th>
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_commission_base", undefined, "en")}</th>
+                {showRelief ? (
+                  <th className="py-1.5 pr-3 text-right">{translateBy(lang, "fee_relief_standard_fee", undefined, "en")}</th>
+                ) : null}
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_charged", undefined, "en")}</th>
+                {showRelief ? (
+                  <>
+                    <th className="py-1.5 pr-3 text-right">{translateBy(lang, "fee_relief_amount", undefined, "en")}</th>
+                    <th className="py-1.5 pr-3 text-right">{translateBy(lang, "fee_relief_voided", undefined, "en")}</th>
+                    <th className="py-1.5 pr-3 text-right">{translateBy(lang, "fee_relief_net", undefined, "en")}</th>
+                  </>
+                ) : null}
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_paid_from_cash_2", undefined, "en")}</th>
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_outstanding", undefined, "en")}</th>
                 <th className="py-1.5 pr-3 text-right">{translateBy(lang, "stores_refunded_cancelled", undefined, "en")}</th>
@@ -596,7 +698,15 @@ export function CommissionBreakdownTable({
                   <td className="py-1.5 pr-3">{group === "store" ? r.label || r.bucket.slice(0, 8) : r.bucket}</td>
                   <td className="py-1.5 pr-3 text-right">{r.count}</td>
                   <td className="py-1.5 pr-3 text-right">{formatMoneyPhp(r.commissionBasePhp)}</td>
+                  {showRelief ? <td className="py-1.5 pr-3 text-right">{formatCashMinor(r.standardFeeMinor)}</td> : null}
                   <td className="py-1.5 pr-3 text-right">{formatCashMinor(r.feeChargedMinor)}</td>
+                  {showRelief ? (
+                    <>
+                      <td className="py-1.5 pr-3 text-right">{formatCashMinor(r.reliefMinor)}</td>
+                      <td className="py-1.5 pr-3 text-right">{formatCashMinor(-r.reliefVoidedMinor)}</td>
+                      <td className="py-1.5 pr-3 text-right font-semibold text-sam-success">{formatCashMinor(r.netReliefMinor)}</td>
+                    </>
+                  ) : null}
                   <td className="py-1.5 pr-3 text-right">{formatCashMinor(r.feePaidMinor)}</td>
                   <td className="py-1.5 pr-3 text-right text-red-700">{formatCashMinor(r.feeOutstandingMinor)}</td>
                   <td className="py-1.5 pr-3 text-right">{formatCashMinor(r.cashRefundedMinor + r.outstandingCancelledMinor)}</td>

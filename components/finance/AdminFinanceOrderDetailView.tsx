@@ -7,6 +7,7 @@ import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { OrderMoneyChainView } from "@/components/finance/OrderMoneyChainView";
+import { formatFinanceAmount } from "@/lib/finance/presentation";
 import type { OrderMoneyChain } from "@/lib/finance/order-money-chain/types";
 import { parseFinanceFilters } from "@/lib/finance/routes";
 
@@ -60,7 +61,24 @@ export function AdminFinanceOrderDetailView() {
           </AdminActionButton>
         </div>
       ) : null}
-      {chain ? <OrderMoneyChainView ko={ko} chain={chain} filters={filters} /> : null}
+      {chain ? (
+        <OrderMoneyChainView
+          ko={ko}
+          chain={chain}
+          filters={filters}
+          legacyReferenceText={
+            chain.financial.legacyReference
+              ? t("admin_fin_cons_legacy_reference", {
+                  rate:
+                    chain.financial.legacyReference.feeRatePercent != null
+                      ? `${chain.financial.legacyReference.feeRatePercent}%`
+                      : "—",
+                  fee: formatFinanceAmount({ wallet: "CASH", amount: chain.financial.legacyReference.feeMinor, isMinor: true }),
+                })
+              : null
+          }
+        />
+      ) : null}
     </div>
   );
 }

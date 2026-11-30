@@ -20,6 +20,9 @@ export type BusinessCcKpiRecentOrder = {
 export type BusinessCcKpiRecentCommission = {
   id: string;
   orderId: string;
+  /** 부과 수수료 (원래 부과 · `original_fee_due_minor`). 옛 행에 값이 없으면 null. */
+  feeChargedMinor: number | null;
+  /** 순수수료 (환급·미납 취소 뒤 · `fee_due_minor`). */
   feeDueMinor: number;
   feeOutstandingMinor: number;
   adjustmentStatus: string;
@@ -139,12 +142,15 @@ export async function loadBusinessCcKpiSummary(
       .eq("store_id", sid)
       .order("created_at", { ascending: false })
       .limit(5),
-    countWhere(sb, sid, (q) => q.gt("fee_due_minor", 0)),
+    // S1 — 「부과」 건수 = 원래 부과(`original_fee_due_minor`) > 0 (환급 뒤 금액이 아님). 옛 행(null)은 fee_due_minor 로.
+    countWhere(sb, sid, (q) =>
+      q.or("original_fee_due_minor.gt.0,and(original_fee_due_minor.is.null,fee_due_minor.gt.0)")
+    ),
     countWhere(sb, sid, (q) => q.gt("fee_outstanding_minor", 0)),
     countEq(sb, "store_sale_fee_obligations", sid, "adjustment_status", "review_required"),
     sb
       .from("store_sale_fee_obligations")
-      .select("id, order_id, fee_due_minor, fee_outstanding_minor, adjustment_status, created_at")
+      .select("id, order_id, original_fee_due_minor, fee_due_minor, fee_outstanding_minor, adjustment_status, created_at")
       .eq("store_id", sid)
       .order("created_at", { ascending: false })
       .limit(3),
@@ -170,6 +176,7 @@ export async function loadBusinessCcKpiSummary(
     (r: Record<string, unknown>) => ({
       id: String(r.id ?? ""),
       orderId: String(r.order_id ?? ""),
+      feeChargedMinor: r.original_fee_due_minor == null ? null : Math.trunc(Number(r.original_fee_due_minor) || 0),
       feeDueMinor: Math.trunc(Number(r.fee_due_minor) || 0),
       feeOutstandingMinor: Math.trunc(Number(r.fee_outstanding_minor) || 0),
       adjustmentStatus: String(r.adjustment_status ?? "none"),

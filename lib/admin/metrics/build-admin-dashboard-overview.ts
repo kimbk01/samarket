@@ -47,6 +47,8 @@ export type AdminDashboardMetricEntry = {
   value: number | null;
   /** 권한 범위 밖 — 표시하지 않는다 */
   forbidden?: boolean;
+  /** 같은 출처·같은 기간 보조 숫자 (`AdminDashboardMetricValue.detail`) */
+  detail?: AdminDashboardMetricValue["detail"];
 };
 
 export type AdminDashboardMetricMap = ReadonlyMap<string, AdminDashboardMetricEntry>;
@@ -155,7 +157,7 @@ export function createAdminDashboardResolver(input: {
     if (!entry) return { ...base(def, href), value: null, error: `${def.source}:not_provided` };
     if (entry.forbidden) return null;
     if (entry.value === null) return { ...base(def, href), value: null, error: `${def.source}:unavailable` };
-    return { ...base(def, href), value: entry.value };
+    return { ...base(def, href), value: entry.value, ...(entry.detail ? { detail: entry.detail } : {}) };
   }
 
   async function resolvePending(tab: AdminDashboardTabDef): Promise<AdminDashboardPendingPayload> {

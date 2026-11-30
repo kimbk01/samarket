@@ -31,6 +31,7 @@ import { useRegisterOpenOverlay } from "@/lib/ui/use-register-open-overlay";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { useOverlayHardwareBack } from "@/lib/ui/overlay-back-stack";
+import { feeReliefName } from "@/lib/stores/fee-relief/fee-relief-contract";
 
 export type CommissionRowTone = "anomaly" | "review" | "approved" | "rejected" | "normal";
 
@@ -97,6 +98,45 @@ function refundedMinor(r: StoreCommissionLedgerRow): number {
 /** Cash actually taken from the store at charge time (current kept + already refunded). */
 function cashDeductedMinor(r: StoreCommissionLedgerRow): number {
   return r.feePaidMinor + (r.decision?.cashRefundMinor ?? 0);
+}
+
+/** 감면 행 — 부과 순간 DB 가 고정한 감면액이 있을 때 (무료·인하 모두) */
+export function commissionRowHasRelief(r: StoreCommissionLedgerRow): boolean {
+  return (r.reliefMinor ?? 0) > 0;
+}
+
+/** 감면 배지 — 상태 칩과 별개 (인하 감면은 상태가 「차감 완료」 등이어도 감면 표시) */
+export function CommissionReliefBadge({ lang }: { lang: CommissionLang }) {
+  return (
+    <span className="ml-1.5 inline-flex shrink-0 rounded-ui-rect bg-sam-primary-soft px-1.5 py-0.5 sam-text-xxs font-semibold text-sam-primary" data-relief-badge="1">
+      {translateBy(lang, "fee_relief_badge", undefined, "en")}
+    </span>
+  );
+}
+
+/** 적용 요율 + (다르면) 정상 요율 취소선 — 「0% ~~7%~~」 */
+export function CommissionRateCell({ row }: { row: StoreCommissionLedgerRow }) {
+  const applied = row.appliedFeePercent ?? row.feePercent;
+  if (applied == null) return <>—</>;
+  const differs = row.feePercent != null && row.appliedFeePercent != null && row.appliedFeePercent !== row.feePercent;
+  return (
+    <>
+      {`${applied}%`}
+      {differs ? <span className="ml-1 sam-text-xxs text-sam-muted line-through">{`${row.feePercent}%`}</span> : null}
+    </>
+  );
+}
+
+/** 부과 수수료 + (감면이 있으면) 정상 수수료 취소선 */
+export function CommissionChargedCell({ row }: { row: StoreCommissionLedgerRow }) {
+  return (
+    <>
+      {formatCashMinor(row.feeChargedMinor)}
+      {commissionRowHasRelief(row) ? (
+        <span className="block sam-text-xxs text-sam-muted line-through">{formatCashMinor(row.standardFeeMinor)}</span>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -170,7 +210,7 @@ export function CommissionLedgerTable({
   const num = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
   return (
     <HorizontalScrollRegion label={pickCommissionCopy(lang, audience === "owner" ? "수수료 내역 표" : "수수료 원장 표", audience === "owner" ? "Commission history table" : "Commission ledger table")} lang={lang}>
-      <table className="w-full min-w-[960px] border-separate border-spacing-0 text-left text-sm" data-commission-table="1">
+      <table className="w-full min-w-[1120px] border-separate border-spacing-0 text-left text-sm" data-commission-table="1">
         <thead className="sam-text-xxs text-sam-muted">
           <tr>
             <th className={`${th} sticky left-0 z-20 border-b border-sam-border-soft bg-sam-app`}>{translateBy(lang, "stores_order_2", undefined, "en")}</th>
@@ -179,11 +219,13 @@ export function CommissionLedgerTable({
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_base_2", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_rate", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_charged", undefined, "en")}</th>
+            <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "fee_relief_amount", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_cash_taken", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_unpaid", undefined, "en")}</th>
             {/* 캐시 환급과 미납 취소를 한 칸에 합쳐 「환급」으로 보이던 결함 — 위 합계 칸과 같은 두 칸 (실기 T-8 발견 결함 2) */}
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_cash_refunded", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_unpaid_cancelled", undefined, "en")}</th>
+            <th className={`${th} border-b border-sam-border-soft bg-sam-app`}>{translateBy(lang, "fee_relief_order_time_pht", undefined, "en")}</th>
             <th className={`${th} border-b border-sam-border-soft bg-sam-app`}>{translateBy(lang, "stores_charged_pht", undefined, "en")}</th>
             <th className={`${th} sticky right-0 z-20 border-b border-sam-border-soft bg-sam-app text-right`}>{translateBy(lang, "stores_action", undefined, "en")}</th>
           </tr>
@@ -213,7 +255,10 @@ export function CommissionLedgerTable({
                 }}
               >
                 <td className={`${cell} ${TONE_EDGE[tone]} sticky left-0 z-10 px-3 py-2`}>
-                  <span className="block whitespace-nowrap font-mono text-[13px] font-semibold text-sam-fg">{r.orderNo}</span>
+                  <span className="flex items-center whitespace-nowrap font-mono text-[13px] font-semibold text-sam-fg">
+                    {r.orderNo}
+                    {commissionRowHasRelief(r) ? <CommissionReliefBadge lang={lang} /> : null}
+                  </span>
                   <span className="block whitespace-nowrap sam-text-xxs text-sam-muted">
                     {commissionOrderStatusLine(r, lang)}
                   </span>
@@ -230,8 +275,15 @@ export function CommissionLedgerTable({
                   </div>
                 </td>
                 <td className={`${cell} ${num}`}>{formatMoneyPhp(r.commissionBasePhp)}</td>
-                <td className={`${cell} ${num}`}>{r.feePercent != null ? `${r.feePercent}%` : "—"}</td>
-                <td className={`${cell} ${num}`}>{formatCashMinor(r.feeChargedMinor)}</td>
+                <td className={`${cell} ${num}`}>
+                  <CommissionRateCell row={r} />
+                </td>
+                <td className={`${cell} ${num}`}>
+                  <CommissionChargedCell row={r} />
+                </td>
+                <td className={`${cell} ${num} ${commissionRowHasRelief(r) ? "text-sam-success" : ""}`}>
+                  {commissionRowHasRelief(r) ? formatCashMinor(r.reliefMinor) : "—"}
+                </td>
                 <td className={`${cell} ${num}`}>{formatCashMinor(cashDeductedMinor(r))}</td>
                 <td className={`${cell} ${num} ${r.feeOutstandingMinor > 0 ? "font-semibold text-sam-danger" : ""}`}>
                   {formatCashMinor(r.feeOutstandingMinor)}
@@ -242,6 +294,7 @@ export function CommissionLedgerTable({
                 <td className={`${cell} ${num}`}>
                   {(r.decision?.outstandingCancelMinor ?? 0) > 0 ? formatCashMinor(r.decision?.outstandingCancelMinor ?? 0) : "—"}
                 </td>
+                <td className={`${cell} whitespace-nowrap px-3 py-2 sam-text-xxs text-sam-muted`}>{formatManilaDateTime(r.orderCreatedAt)}</td>
                 <td className={`${cell} whitespace-nowrap px-3 py-2 sam-text-xxs text-sam-muted`}>{formatManilaDateTime(r.chargedAt)}</td>
                 <td className={`${cell} sticky right-0 z-10 px-3 py-2 text-right`} onClick={(e) => e.stopPropagation()}>
                   <div className="flex justify-end gap-1.5">
@@ -367,7 +420,15 @@ export function CommissionOrderDetailPanel({
             <div className="mt-1.5 flex flex-wrap gap-1">
               <CommissionToneBadge tone={tone} lang={lang} />
               <CommissionStateChip state={row.state} lang={lang} label={ownerStateLabel(row, audience, lang)} />
+              {commissionRowHasRelief(row) ? <CommissionReliefBadge lang={lang} /> : null}
             </div>
+            <p className="mt-1 sam-text-xxs text-sam-muted" data-commission-detail-times="1">
+              {translateBy(lang, "fee_relief_order_time", undefined, "en")} {row.orderCreatedAt ? `${formatManilaDateTime(row.orderCreatedAt)} PHT` : "—"} ·{" "}
+              {translateBy(lang, "fee_relief_charge_time", undefined, "en")} {`${formatManilaDateTime(row.chargedAt)} PHT`}
+            </p>
+            {row.reliefVoided && commissionRowHasRelief(row) ? (
+              <p className="mt-0.5 sam-text-xxs text-sam-muted">{translateBy(lang, "fee_relief_voided_note", undefined, "en")}</p>
+            ) : null}
             {orderHref ? (
               <Link href={orderHref} className="mt-1.5 inline-block sam-text-helper font-medium text-signature underline-offset-2 hover:underline">
                 {translateBy(lang, "stores_open_order", undefined, "en")}
@@ -383,7 +444,13 @@ export function CommissionOrderDetailPanel({
             <h3 className="sam-text-helper font-semibold text-sam-fg">{translateBy(lang, "stores_amounts", undefined, "en")}</h3>
             <dl className="mt-1 divide-y divide-sam-border-soft">
               <DetailRow label={translateBy(lang, "stores_commission_base_2", undefined, "en")} value={formatMoneyPhp(row.commissionBasePhp)} />
+              {commissionRowHasRelief(row) ? (
+                <DetailRow label={translateBy(lang, "fee_relief_standard_fee", undefined, "en")} value={formatCashMinor(row.standardFeeMinor)} />
+              ) : null}
               <DetailRow label={translateBy(lang, "stores_original_commission", undefined, "en")} value={formatCashMinor(row.feeChargedMinor)} strong />
+              {commissionRowHasRelief(row) ? (
+                <DetailRow label={translateBy(lang, "fee_relief_amount", undefined, "en")} value={formatCashMinor(row.reliefMinor)} tone="good" />
+              ) : null}
               <DetailRow label={translateBy(lang, "stores_cash_actually_taken", undefined, "en")} value={formatCashMinor(cashDeductedMinor(row))} />
               <DetailRow
                 label={translateBy(lang, "stores_unpaid_now", undefined, "en")}
@@ -403,7 +470,19 @@ export function CommissionOrderDetailPanel({
             {b ? (
               <dl className="mt-1 divide-y divide-sam-border-soft">
                 <DetailRow label={translateBy(lang, "stores_policy", undefined, "en")} value={`${b.policyName ?? "—"}${commissionPolicyScopeLabel(b.scope, lang) ? ` (${commissionPolicyScopeLabel(b.scope, lang)})` : ""}`} />
-                <DetailRow label={translateBy(lang, "stores_rate", undefined, "en")} value={row.feePercent != null ? `${row.feePercent}%` : "—"} />
+                {row.relief || (row.appliedFeePercent != null && row.appliedFeePercent !== row.feePercent) ? (
+                  <>
+                    {row.relief ? <DetailRow label={translateBy(lang, "fee_relief_name", undefined, "en")} value={feeReliefName(row.relief, lang)} /> : null}
+                    <DetailRow
+                      label={translateBy(lang, "fee_relief_rate_applied", undefined, "en")}
+                      value={row.appliedFeePercent != null ? `${row.appliedFeePercent}%` : "—"}
+                      strong
+                    />
+                    <DetailRow label={translateBy(lang, "fee_relief_rate_normal", undefined, "en")} value={row.feePercent != null ? `${row.feePercent}%` : "—"} />
+                  </>
+                ) : (
+                  <DetailRow label={translateBy(lang, "stores_rate", undefined, "en")} value={row.feePercent != null ? `${row.feePercent}%` : "—"} />
+                )}
                 <DetailRow label={translateBy(lang, "stores_percent_fee", undefined, "en")} value={formatCashPhp2(b.percentFeePhp)} />
                 <DetailRow label={translateBy(lang, "stores_fixed_fee", undefined, "en")} value={formatCashPhp2(b.fixedFeePhp)} />
                 <DetailRow label={translateBy(lang, "stores_delivery_fee_income", undefined, "en")} value={formatCashPhp2(b.deliveryIncomePhp)} />

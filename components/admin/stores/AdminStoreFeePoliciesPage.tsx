@@ -24,6 +24,8 @@ import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
+import { useSearchParams } from "next/navigation";
+import { AdminFeeReliefTab } from "@/components/admin/stores/fee-relief/AdminFeeReliefTab";
 
 type RateLite = {
   fee_percent: number | null;
@@ -130,6 +132,8 @@ type VerifyRow = {
   settlement_fixed_fee?: number;
   calculated_fee_amount: number;
   settlement_fee_amount: number;
+  /** 감면 주문의 감면액(PHP) — 부과(settlement)는 스냅샷 `applied` 값 (설계 §3-7 K) */
+  relief_amount?: number;
   matched: boolean;
   settlement_status: string;
   created_at: string | null;
@@ -163,7 +167,7 @@ type Overview = {
   verification: VerifyRow[];
 };
 
-type TabId = "industry" | "stores" | "verify" | "history";
+type TabId = "industry" | "stores" | "relief" | "verify" | "history";
 type IndustryLevel = "category" | "topic";
 type Timing = "now" | "schedule";
 
@@ -386,7 +390,9 @@ function AdminStoreFeePoliciesPageInner() {
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [result, setResult] = useState<{ ok: true; message: string } | null>(null);
   const [historyToken, setHistoryToken] = useState(0);
-  const [tab, setTab] = useState<TabId>("industry");
+  const searchParams = useSearchParams();
+  // 「감면」 탭 바로가기 (배달 화면 › 오픈 무료 기간 링크) — `?tab=relief`
+  const [tab, setTab] = useState<TabId>(() => (searchParams.get("tab") === "relief" ? "relief" : "industry"));
 
   const [industryLevel, setIndustryLevel] = useState<IndustryLevel>("category");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -779,6 +785,7 @@ function AdminStoreFeePoliciesPageInner() {
   const tabs: Array<{ id: TabId; label: MessageKey }> = [
     { id: "industry", label: "admin_stores_fee_tab_apply_industry" },
     { id: "stores", label: "admin_stores_fee_tab_apply_stores" },
+    { id: "relief", label: "admin_fee_relief_tab" },
     { id: "verify", label: "admin_stores_fee_tab_verify" },
     { id: "history", label: "admin_stores_fee_tab_history" },
   ];
@@ -1023,6 +1030,14 @@ function AdminStoreFeePoliciesPageInner() {
                 );
               }}
               onClearOverride={(id) => void deactivate(id)}
+            />
+          ) : null}
+
+          {tab === "relief" ? (
+            <AdminFeeReliefTab
+              canEdit={canEdit}
+              categories={overview.categories.map((c) => ({ id: c.category_id, name: c.name }))}
+              topics={overview.topics.map((tp) => ({ id: tp.topic_id, categoryId: tp.category_id, name: tp.name }))}
             />
           ) : null}
 
@@ -1544,6 +1559,11 @@ function VerifyTab({
                   <td className="px-3 py-2 tabular-nums">
                     {fmtRate(r.settlement_fee_percent, r.settlement_fixed_fee ?? 0)}
                     <span className="mt-0.5 block">{fmtMoney(r.settlement_fee_amount)}</span>
+                    {(r.relief_amount ?? 0) > 0 ? (
+                      <span className="mt-0.5 block text-sam-success" data-fee-verify-relief="1">
+                        {t("admin_fee_relief_verify_relief_line", { amount: fmtMoney(r.relief_amount ?? 0) })}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-3 py-2">
                     {r.matched ? (

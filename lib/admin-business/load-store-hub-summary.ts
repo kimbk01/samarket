@@ -1,6 +1,8 @@
 /**
  * 매장 허브 요약 카드 (§3 공통 연결표) — 읽기 전용 집계.
  * 사장님 회원 · 매장 광고 · 캐시·코인 · 수수료 · 문의 · 작업 기록 최근 5건.
+ * 수수료(S5·G · 2026-11-30): 이번 달 = `store_commission_breakdown` 한 행(정산 원장과 같은 SQL·같은 기간),
+ * 미납 = `store_cash_position`, 지금 요율·다음 일정 = `store_fee_relief_schedule`. TS 에서 금액을 더하지 않는다.
  * 쓰기 권위는 각 공통 화면 API — 여기서는 요약만 만든다. 실패한 항목은 null (0 으로 위장하지 않음).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -12,6 +14,10 @@ import {
   STORE_ECONOMIC_POINT_ACCOUNTS_TABLE,
 } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import { STORE_SPONSORED_CAMPAIGN_TABLE } from "@/lib/stores/advertising/delivery-ad-domain";
+import { loadStoreCommissionBreakdown } from "@/lib/stores/commission/load-store-commission-ledger";
+import { resolveStoreCommissionPeriod } from "@/lib/stores/commission/store-commission-ledger-query";
+import { loadOpenSaleFeeTotalsFromCashPosition } from "@/lib/stores/owner-finance-recent-window";
+import { loadFeeReliefSchedule } from "@/lib/stores/fee-relief/fee-relief.server";
 
 import type { StoreHubAuditEntry, StoreHubSummary } from "@/lib/admin-business/store-hub-summary-types";
 
@@ -70,7 +76,10 @@ export async function loadStoreHubSummary(
 ): Promise<StoreHubSummary> {
   const sid = storeId.trim();
   const oid = String(ownerUserId ?? "").trim();
-  const monthStart = manilaMonthStartIso();
+  // S5 — 정산 화면 기본 기간과 같은 「이번 달」 (부과 시각 [from, to) · PHT)
+  const month = resolveStoreCommissionPeriod("this_month", null, null);
+  const monthFromIso = month.fromIso ?? manilaMonthStartIso();
+  const monthToIso = month.toIso ?? new Date().toISOString();
 
   const [
     profRes,
@@ -86,6 +95,7 @@ export async function loadStoreHubSummary(
     inqOpenRes,
     inqTotalRes,
     auditRes,
+    scheduleRes,
   ] = await Promise.all([
     oid
       ? sb.from("profiles").select("status, deleted_at").eq("id", oid).maybeSingle()
@@ -116,18 +126,13 @@ export async function loadStoreHubSummary(
       .eq("store_id", sid)
       .eq("status", "PENDING"),
     sb.from(STORE_ECONOMIC_POINT_ACCOUNTS_TABLE).select("balance").eq("store_id", sid).maybeSingle(),
-    sb
-      .from("store_sale_fee_obligations")
-      .select("fee_due_minor")
-      .eq("store_id", sid)
-      .gte("created_at", monthStart)
-      .limit(5000),
-    sb
-      .from("store_sale_fee_obligations")
-      .select("fee_outstanding_minor")
-      .eq("store_id", sid)
-      .gt("fee_outstanding_minor", 0)
-      .limit(5000),
+    // S5 — 이번 달 수수료 = 정산 원장과 같은 SQL 합계 한 행 (TS 에서 행을 더하지 않는다)
+    loadStoreCommissionBreakdown(sb, { storeIds: [sid], fromIso: monthFromIso, toIso: monthToIso, group: "store" }).then(
+      (rows) => ({ rows, error: null as string | null }),
+      (e: unknown) => ({ rows: [], error: e instanceof Error ? e.message : "breakdown_failed" })
+    ),
+    // S4 — 미납 합계·건수 = SQL `store_cash_position` (미납 전체, 행 상한 없음)
+    loadOpenSaleFeeTotalsFromCashPosition(sb, sid),
     sb
       .from("store_sale_fee_obligations")
       .select("id", { count: "exact", head: true })
@@ -146,6 +151,7 @@ export async function loadStoreHubSummary(
       .eq("target_id", sid)
       .order("created_at", { ascending: false })
       .limit(5),
+    loadFeeReliefSchedule(sb, sid),
   ]);
 
   const owner: StoreHubSummary["owner"] = oid
@@ -182,21 +188,25 @@ export async function loadStoreHubSummary(
     ? null
     : { balance: n((coinRes.data as { balance?: unknown } | null)?.balance) };
 
-  const commission =
-    monthFeeRes.error || outstandingRes.error || reviewReqRes.error
+  const monthRow = monthFeeRes.error ? null : monthFeeRes.rows.find((r) => r.bucket === sid) ?? monthFeeRes.rows[0] ?? null;
+  const commission: StoreHubSummary["commission"] =
+    monthFeeRes.error || !outstandingRes.ok || reviewReqRes.error
       ? null
       : {
-          monthFeeDueMinor: (monthFeeRes.data ?? []).reduce(
-            (sum, r) => sum + n((r as { fee_due_minor?: unknown }).fee_due_minor),
-            0
-          ),
-          outstandingMinor: (outstandingRes.data ?? []).reduce(
-            (sum, r) => sum + n((r as { fee_outstanding_minor?: unknown }).fee_outstanding_minor),
-            0
-          ),
-          outstandingCount: (outstandingRes.data ?? []).length,
+          monthFromIso,
+          monthToIso,
+          // 행이 없으면 그 기간 부과가 없는 것 (SQL 이 0 행) — 0
+          monthChargedMinor: monthRow?.feeChargedMinor ?? 0,
+          monthNetMinor: monthRow?.netCommissionMinor ?? 0,
+          monthStandardFeeMinor: monthRow?.standardFeeMinor ?? 0,
+          monthReliefMinor: monthRow?.reliefMinor ?? 0,
+          monthNetReliefMinor: monthRow?.netReliefMinor ?? 0,
+          outstandingMinor: outstandingRes.outstandingMinor,
+          outstandingCount: outstandingRes.openCount ?? 0,
           reviewRequired: n(reviewReqRes.count),
         };
+
+  const feeSchedule: StoreHubSummary["feeSchedule"] = scheduleRes.ok ? scheduleRes.value : null;
 
   const inquiries =
     inqOpenRes.error || inqTotalRes.error
@@ -220,5 +230,5 @@ export async function loadStoreHubSummary(
     }));
   }
 
-  return { owner, ads, cash, coin, commission, inquiries, recentAudit };
+  return { owner, ads, cash, coin, commission, feeSchedule, inquiries, recentAudit };
 }

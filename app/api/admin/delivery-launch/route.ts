@@ -52,6 +52,8 @@ export async function GET() {
       ok: true,
       settings: r.settings,
       migrationApplied: !r.tableMissing,
+      /** relief = 「~까지 무료」는 감면 탭(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용으로 보여 준다 */
+      freeUntilSource: r.freeUntilSource,
       logs,
       reviewers,
       reviewerEvents,
@@ -102,10 +104,14 @@ export async function PUT(req: NextRequest) {
 
   try {
     const before = await readDeliveryLaunchSettings(sb);
+    // 수수료 감면(2026-11-30): 「~까지 무료」는 오픈 기념 감면 규칙이 단일 출처 → 이 화면은 날짜를 바꾸지 않는다
+    // (표의 free_until 은 원본 그대로 다시 저장). 감면 기능이 운영 DB 에 없을 때만 예전처럼 저장한다.
+    const reliefOwnsFreeUntil = before.ok && before.freeUntilSource === "relief";
+    const savedFreeUntil = reliefOwnsFreeUntil && before.ok ? before.rawFreeUntil : freeUntil;
     const saved = await saveDeliveryLaunchSettingsCas(sb, {
       expectedRevision,
       mode: body.mode,
-      freeUntil,
+      freeUntil: savedFreeUntil,
       fabEnabled: body.fabEnabled !== false,
       content,
       actorId: gate.actor.userId,
@@ -130,9 +136,14 @@ export async function PUT(req: NextRequest) {
       targetId: "1",
       action: "delivery_launch.save",
       before: before.ok
-        ? { mode: before.settings.mode, free_until: before.settings.freeUntil, revision: before.settings.revision }
+        ? {
+            mode: before.settings.mode,
+            // 저장하는 값과 같은 출처(표의 원본 칸)로 남긴다 — 감면 규칙 날짜와 섞지 않음 (재감사 13)
+            free_until: reliefOwnsFreeUntil ? before.rawFreeUntil : before.settings.freeUntil,
+            revision: before.settings.revision,
+          }
         : null,
-      after: { mode: body.mode, free_until: freeUntil, revision: saved.revision },
+      after: { mode: body.mode, free_until: savedFreeUntil, revision: saved.revision },
     });
 
     const after = await readDeliveryLaunchSettings(sb);

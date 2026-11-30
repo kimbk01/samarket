@@ -1,5 +1,6 @@
 "use client";
 
+import { formatReliefEndInclusive, formatReliefStart } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminStoreCashIntegritySection } from "@/components/admin/finance/AdminStoreCashIntegritySection";
 import { AdminStoreBalanceCorrectionForm } from "@/components/admin/finance/AdminStoreBalanceCorrectionForm";
@@ -194,7 +195,7 @@ export function AdminFinanceStoresIndexView() {
                 <th className="px-3 py-2">{t("admin_finance_last_activity")}</th>
                 <th className="px-3 py-2">{t("admin_finance_recent_kinds")}</th>
                 <th className="px-3 py-2 text-right">{t("admin_finance_gross")}</th>
-                <th className="px-3 py-2 text-right">{t("finance_fee")}</th>
+                <th className="px-3 py-2 text-right">{t("stores_net_commission_2")}</th>
                 <th className="px-3 py-2 text-right">Coin</th>
                 <th className="px-3 py-2 text-right">Cash</th>
               </tr>
@@ -446,6 +447,13 @@ export function AdminFinanceStoreDetailView() {
             <p className="sam-text-helper text-sam-muted" data-admin-finance-store-period="1">
               {t("admin_finance_period_2")}: {formatStoreStatementPeriodLabel(periodDays)}
             </p>
+            {/* 수수료·감면 칸은 부과(조리 시작) 시각 기준 — 주문·매출과 기준 시각이 다르므로 따로 적는다 (재감사 9) */}
+            <p className="sam-text-helper text-sam-muted" data-admin-finance-store-fee-period="1">
+              {t("fee_relief_period_line", {
+                from: formatReliefStart(statement.fromIso),
+                to: formatReliefEndInclusive(statement.toIso),
+              })}
+            </p>
           </header>
           {statement.discrepancies.length > 0 ? (
             <p role="alert" className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-2 py-1 text-sam-fg">
@@ -464,8 +472,26 @@ export function AdminFinanceStoreDetailView() {
               <dt className="text-sam-muted">{t("admin_finance_gross")}</dt>
               <dd>{formatAdminPhp(statement.sales.gross)}</dd>
             </div>
+            {/* S2·H (감면 작업 2026-11-30) — 부과 = 원래 매긴 수수료, 환급·미납 취소 뒤 = 순수수료. 같은 breakdown 행. */}
             <div>
-              <dt className="text-sam-muted">{t("admin_finance_fee_due_2")}</dt>
+              <dt className="text-sam-muted">{t("fee_relief_standard_fee")}</dt>
+              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.standardFee })}</dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("fee_relief_amount")}</dt>
+              <dd>
+                {formatFinanceAmount({ wallet: "CASH", amount: statement.sales.relief })}
+                <span className="block sam-text-helper text-sam-muted">
+                  {t("fee_relief_net")} {formatFinanceAmount({ wallet: "CASH", amount: statement.sales.netRelief })}
+                </span>
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("fee_relief_charged_fee")}</dt>
+              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.feeCharged })}</dd>
+            </div>
+            <div>
+              <dt className="text-sam-muted">{t("stores_net_commission_2")}</dt>
               <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.settlementFee })}</dd>
             </div>
             <div>
@@ -479,8 +505,12 @@ export function AdminFinanceStoreDetailView() {
               </dd>
             </div>
             <div>
-              <dt className="text-sam-muted">{t("finance_outstanding")}</dt>
-              <dd>{formatFinanceAmount({ wallet: "CASH", amount: statement.sales.outstanding })}</dd>
+              <dt className="text-sam-muted">{t("admin_fin_cons_outstanding_now")}</dt>
+              <dd>
+                {statement.sales.outstanding == null
+                  ? "—"
+                  : formatFinanceAmount({ wallet: "CASH", amount: statement.sales.outstanding })}
+              </dd>
             </div>
             <div>
               <dt className="text-sam-muted">{t("admin_finance_outstanding_collected")}</dt>
@@ -569,13 +599,16 @@ export function AdminFinanceStoreDetailView() {
           </div>
           {daily.length > 0 ? (
             <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
-              <table className="w-full min-w-[48rem] text-left sam-text-body-secondary">
+              <table className="w-full min-w-[64rem] text-left sam-text-body-secondary">
                 <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
                   <tr>
                     <th className="px-3 py-2">{t("admin_finance_date_2")}</th>
                     <th className="px-3 py-2">{t("admin_biz_ops_nav_orders")}</th>
                     <th className="px-3 py-2">{t("admin_finance_gross")}</th>
-                    <th className="px-3 py-2">{t("finance_fee")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_standard_fee")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_amount")}</th>
+                    <th className="px-3 py-2">{t("fee_relief_charged_fee")}</th>
+                    <th className="px-3 py-2">{t("stores_net_commission_2")}</th>
                     <th className="px-3 py-2">Coin</th>
                     <th className="px-3 py-2">{t("admin_finance_ads")}</th>
                   </tr>
@@ -593,6 +626,15 @@ export function AdminFinanceStoreDetailView() {
                       </td>
                       <td className="px-3 py-2">{d.orders}</td>
                       <td className="px-3 py-2 tabular-nums">{formatAdminPhp(d.gross)}</td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.standardFee })}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.relief })}
+                      </td>
+                      <td className="px-3 py-2 tabular-nums">
+                        {formatFinanceAmount({ wallet: "CASH", amount: d.feeCharged })}
+                      </td>
                       <td className="px-3 py-2 tabular-nums">
                         {formatFinanceAmount({ wallet: "CASH", amount: d.feeDue })}
                       </td>

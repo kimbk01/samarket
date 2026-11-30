@@ -1,6 +1,8 @@
 /**
  * Load OrderMoneyChain from settlement + items + coin/cash ledgers + obligations.
  * No item-level fee/coin invention.
+ * S11 (감면 작업 2026-11-30): 수수료 숫자는 수수료 의무 행(`store_sale_fee_obligations`)만 — 정상·부과·감면·적용 요율은
+ * 부과 순간 고정 스냅샷(`fee_snapshot`). 옛 `store_settlements` 값은 `legacyReference`(참고)로만 내리고 TS 로 수수료를 만들지 않는다.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
@@ -61,9 +63,9 @@ export async function loadOrderMoneyChain(
         .eq("order_id", orderId),
       sb
         .from("store_sale_fee_obligations")
-        .select(
-          "id, order_id, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at, settled_at"
-        )
+        // `*` — 감면 칸(standard_fee_minor·relief_minor·relief_id)은 마이그레이션 20271130120000 이후에만 있다.
+        // 이름을 적으면 적용 전 DB 에서 조회가 통째로 실패해 수수료가 0 으로 보인다 → 있는 칸만 읽는다(배포 순서 안전).
+        .select("*")
         .eq("order_id", orderId)
         .maybeSingle(),
     ]);
@@ -82,22 +84,46 @@ export async function loadOrderMoneyChain(
       })
     : null;
 
-  const feeDueMinor = obligation
-    ? Math.trunc(Number((obligation as { fee_due_minor?: number }).fee_due_minor) || 0)
-    : Math.round(((fact?.commission_amount ?? 0) + (fact?.fixed_fee_amount ?? 0) + (fact?.delivery_income_amount ?? 0)) * 100);
-  const feePaidMinor = obligation
-    ? Math.trunc(Number((obligation as { fee_paid_minor?: number }).fee_paid_minor) || 0)
-    : 0;
-  const outstandingMinor = obligation
-    ? Math.trunc(Number((obligation as { fee_outstanding_minor?: number }).fee_outstanding_minor) || 0)
-    : Math.max(0, feeDueMinor - feePaidMinor);
+  const ob = (obligation ?? null) as Record<string, unknown> | null;
+  const intOrNull = (v: unknown) => (v == null || v === "" ? null : Math.trunc(Number(v) || 0));
+  const numOrNull = (v: unknown) => {
+    if (v == null || v === "") return null;
+    const x = Number(v);
+    return Number.isFinite(x) ? x : null;
+  };
+  const obSnap = (ob?.fee_snapshot ?? null) as Record<string, unknown> | null;
+  const obApplied = (obSnap?.applied ?? null) as Record<string, unknown> | null;
+  const obRelief = (obSnap?.relief ?? null) as Record<string, unknown> | null;
+
+  // 의무 행 = 유일한 수수료 출처. 없으면 0 (옛 정산 스냅샷으로 수수료를 계산하지 않는다 — 참고로만).
+  const feeDueMinor = ob ? Math.trunc(Number(ob.fee_due_minor) || 0) : 0;
+  const feePaidMinor = ob ? Math.trunc(Number(ob.fee_paid_minor) || 0) : 0;
+  const outstandingMinor = ob ? Math.trunc(Number(ob.fee_outstanding_minor) || 0) : 0;
+  const feeChargedMinor = ob ? intOrNull(ob.original_fee_due_minor) : null;
+  const reliefMinor = ob ? Math.trunc(Number(ob.relief_minor) || 0) : 0;
+  const standardFeeMinor = ob ? (intOrNull(ob.standard_fee_minor) ?? feeChargedMinor) : null;
+  const normalFeePercent = numOrNull(obSnap?.fee_percent);
+  const appliedFeePercent = numOrNull(obApplied?.fee_percent) ?? normalFeePercent;
+  const reliefName =
+    obRelief && (obRelief.name_ko || obRelief.name_en)
+      ? { nameKo: String(obRelief.name_ko ?? ""), nameEn: String(obRelief.name_en ?? "") }
+      : null;
 
   const snap = fact?.applied_fee_policy_snapshot;
-  const feeRate =
+  const legacyRate =
     fact?.commission_rate ??
     (snap && typeof (snap as { fee_percent?: unknown }).fee_percent === "number"
       ? Number((snap as { fee_percent: number }).fee_percent)
       : null);
+  const legacyReference = fact
+    ? {
+        feeRatePercent: legacyRate,
+        feeMinor: Math.round(
+          ((fact.commission_amount ?? 0) + (fact.fixed_fee_amount ?? 0) + (fact.delivery_income_amount ?? 0)) * 100
+        ),
+        settlementNet: fact.net_settlement_amount ?? null,
+      }
+    : null;
 
   const [{ data: coinRows }, { data: cashRows }] = await Promise.all([
     sb
@@ -251,7 +277,13 @@ export async function loadOrderMoneyChain(
       currency: "PHP",
       gross: fact?.gross_amount ?? Math.trunc(Number((order as { payment_amount?: number }).payment_amount) || 0),
       settlementNet: fact?.net_settlement_amount ?? null,
-      feeRateSnapshot: feeRate,
+      feeSource: ob ? "obligation" : "none",
+      feeRateSnapshot: appliedFeePercent,
+      normalFeePercent,
+      standardFeeMinor,
+      feeChargedMinor,
+      reliefMinor,
+      relief: reliefName,
       feeDue: phpFromMinor(feeDueMinor),
       feeDueMinor,
       cashFeePaid: phpFromMinor(feePaidMinor),
@@ -263,6 +295,7 @@ export async function loadOrderMoneyChain(
       settlementStatus: fact?.settlement_status ?? null,
       settlementId: fact?.settlement_id ?? (settlement ? String((settlement as { id: string }).id) : null),
       obligationId: obligation ? String((obligation as { id: string }).id) : null,
+      legacyReference,
     },
     timeline,
     adminOrderHref: adminOrderFinanceHref(orderId, storeId),

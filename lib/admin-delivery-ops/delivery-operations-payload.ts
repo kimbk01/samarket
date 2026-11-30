@@ -15,6 +15,8 @@ export type DeliveryOperationsKpis = {
   unassigned_delivery_orders: number;
   /** Net commission charged today (Asia/Manila) — commission SSOT; null = unavailable. */
   platform_revenue_today: number | null;
+  /** 같은 오늘·같은 범위의 순감면액 (commission breakdown `net_relief_minor`) — null = 확인 불가. */
+  platform_relief_net_today: number | null;
   refund_amount_today: number;
   /** Platform payout obligation created today (Asia/Manila) — payable SSOT; null = unavailable. */
   settlement_pending_amount_today: number | null;
@@ -147,6 +149,7 @@ export function parseDeliveryOperationsPayload(v: unknown): DeliveryOperationsPa
     sla_attention_orders: num(k.sla_attention_orders),
     unassigned_delivery_orders: num(k.unassigned_delivery_orders),
     platform_revenue_today: numOrNull(k.platform_revenue_today),
+    platform_relief_net_today: numOrNull(k.platform_relief_net_today),
     refund_amount_today: num(k.refund_amount_today),
     settlement_pending_amount_today: numOrNull(k.settlement_pending_amount_today),
     held_settlements_count: num(k.held_settlements_count),

@@ -207,6 +207,7 @@ const UNAUDITED_ADMIN_MUTATING_ROUTES_ALLOWLIST: readonly string[] = [];
 
 /** 변경 HTTP 메서드지만 DB·스토리지에 쓰지 않는 route (계산·미리보기·퇴역 응답). 근거 = 파일 확인 결과. */
 const NON_MUTATING_ADMIN_ROUTES: Readonly<Record<string, string>> = {
+  "app/api/admin/fee-reliefs/preview/route.ts": "admin_fee_relief_preview 읽기 전용 SQL(STABLE) 조회만 — 감면 초안 미리보기",
   "app/api/admin/notification-campaigns/audience-preview/route.ts": "previewCampaignAudience 집계 조회만",
   "app/api/admin/point-expire/simulate/route.ts": "simulatePointExpireDb 읽기·계산만",
   "app/api/admin/point-policies/simulate/route.ts": "조회 3건 + computePointRewardSimulation 계산만",

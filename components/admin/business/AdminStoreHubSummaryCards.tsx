@@ -7,6 +7,7 @@
  */
 
 import Link from "next/link";
+import { feeReliefCurrentUntil, feeReliefScheduleLines } from "@/lib/stores/fee-relief/fee-relief-owner-display";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -29,6 +30,13 @@ import {
   businessCcSettlementsHref,
 } from "@/lib/admin-business/business-control-center-links";
 import { translateBy } from "@/lib/i18n/translate-by";
+import {
+  feeReliefAppliedPercent,
+  feeReliefName,
+  formatReliefEndInclusive,
+  formatReliefStart,
+  formatReliefWindow,
+} from "@/lib/stores/fee-relief/fee-relief-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 export type StoreHubSummaryState =
@@ -200,13 +208,69 @@ export function AdminStoreHubSummaryCards({
     </Card>
   );
 
+  /** G — 지금 적용 요율 한 줄 (감면 중이면 「7% → 0% 감면 중 (이름 · ~ 끝−1초 PHT 조리 시작 주문까지)」). */
+  const fs = s?.feeSchedule ?? null;
+  const pctText = (v: number | null) => (v == null ? "—" : String(v));
+  const rateNowLine = fs
+    ? fs.current
+      ? t("admin_fin_cons_hub_rate_relief", {
+          normal: pctText(fs.normalFeePercent),
+          applied: pctText(feeReliefAppliedPercent(fs.current.kind, fs.current.reliefFeePercent, fs.normalFeePercent)),
+          name: feeReliefName(fs.current, language),
+          // 사장님 카드와 같은 끝: 규칙 끝 또는 그 전에 다른 일정으로 바뀌는 첫 경계
+          end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
+        })
+      : fs.normalFeePercent == null
+        ? t("fee_relief_rate_normal")
+        : t("admin_fin_cons_hub_rate_normal", { pct: pctText(fs.normalFeePercent) })
+    : null;
+  // 사장님 「다음 수수료 일정」과 같은 구간 계산 (feeReliefScheduleLines)
+  const nextStep = fs ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
+  const nextLine = nextStep
+    ? nextStep.relief
+      ? t("fee_relief_next_relief", {
+          window: formatReliefWindow(nextStep.from, nextStep.until ?? nextStep.relief.endsAt),
+          pct: pctText(nextStep.appliedPercent),
+          name: feeReliefName(nextStep.relief, language),
+        })
+      : fs?.normalFeePercent == null
+        ? t("fee_relief_next_normal_unknown", { from: formatReliefStart(nextStep.from) })
+        : t("fee_relief_next_normal", { from: formatReliefStart(nextStep.from), pct: pctText(fs.normalFeePercent) })
+    : null;
+  /** 정산 원장을 허브와 같은 기간(이번 달)으로 연다 — 관리자 원장 기본은 전체 기간이라 그냥 열면 숫자가 달라 보인다. */
+  const settlementsMonthHref = `${businessCcSettlementsHref(storeId)}&period=this_month`;
+
   const feeCard = (
     <Card key="fee" title={t("admin_r4a_hub_fee_title")}>
+      {rateNowLine ? (
+        <p data-admin-hub-fee-rate-now="1">
+          <span className="text-sam-muted">{t("admin_fin_cons_hub_rate_now")} </span>
+          {rateNowLine}
+        </p>
+      ) : null}
+      {nextLine ? (
+        <p className="text-sam-muted" data-admin-hub-fee-next="1">
+          {t("fee_relief_next_title")}: {nextLine}
+        </p>
+      ) : null}
       {s?.commission ? (
         <>
+          <p className="sam-text-helper text-sam-muted" data-admin-hub-fee-period="1">
+            {t("admin_r4a_hub_fee_month")} ·{" "}
+            {t("fee_relief_period_line", {
+              from: formatReliefStart(s.commission.monthFromIso),
+              to: formatReliefEndInclusive(s.commission.monthToIso),
+            })}
+          </p>
           <p>
-            <span className="text-sam-muted">{t("admin_r4a_hub_fee_month")} </span>
-            {formatDeliveryAdPhpMinor(s.commission.monthFeeDueMinor)}
+            <span className="text-sam-muted">{t("fee_relief_charged_fee")} </span>
+            {formatDeliveryAdPhpMinor(s.commission.monthChargedMinor)}
+            <span className="text-sam-muted"> · {t("stores_net_commission_2")} </span>
+            {formatDeliveryAdPhpMinor(s.commission.monthNetMinor)}
+          </p>
+          <p data-admin-hub-fee-net-relief="1">
+            <span className="text-sam-muted">{t("fee_relief_net")} </span>
+            {formatDeliveryAdPhpMinor(s.commission.monthNetReliefMinor)}
           </p>
           <p className={s.commission.outstandingCount > 0 ? "font-semibold text-sam-danger" : "text-sam-muted"}>
             {t("admin_r4a_hub_fee_outstanding", {
@@ -221,7 +285,7 @@ export function AdminStoreHubSummaryCards({
       ) : (
         <p className="text-sam-muted">{state.status === "loading" ? t("common_loading") : na}</p>
       )}
-      <Links items={[{ href: rt(businessCcSettlementsHref(storeId)), label: t("admin_r4a_hub_fee_open") }]} />
+      <Links items={[{ href: rt(settlementsMonthHref), label: t("admin_r4a_hub_fee_open") }]} />
     </Card>
   );
 

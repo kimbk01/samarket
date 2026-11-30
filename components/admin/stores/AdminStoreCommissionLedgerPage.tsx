@@ -112,6 +112,8 @@ type LedgerResponse = {
   payableSummary?: StorePlatformPayableSummary;
   /** B-2: 수수료 조정 결정 권한 (super_admin). */
   viewer?: { can_decide_adjustment?: boolean };
+  /** 서버가 해석한 기간 (부과 시각 · [from, to)) — 사장님 화면과 같은 「부과일 기준」 줄 */
+  period?: { fromIso: string | null; toIso: string | null } | null;
 };
 
 type CashResponse = StoreCashLedgerPage & { ok: boolean; error?: string };
@@ -643,6 +645,10 @@ export function AdminStoreCommissionLedgerPage() {
         </div>
       ) : null}
 
+      {/* S9 (2026-11-30) — 위 카드는 의도적으로 전체 기간(아래 목록 기간과 무관) — 표기해 기간 합계와 헷갈리지 않게 */}
+      <p className="sam-text-helper text-sam-muted" data-admin-ledger-headline-all-time="1">
+        {translateBy(lang, "admin_fin_cons_all_time", undefined, "en")}
+      </p>
       <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label={translateBy(lang, "admin_work_cards", undefined, "en")}>
         <WorkCard
           title={translateBy(lang, "admin_auto_commission", undefined, "en")}
@@ -759,7 +765,7 @@ export function AdminStoreCommissionLedgerPage() {
               {translateBy(lang, "admin_only_orders_cancelled_refunded_after_cooking", undefined, "en")}
             </p>
           ) : null}
-          {data?.summary ? <CommissionSummaryGrid summary={data.summary} lang={lang} /> : null}
+          {data?.summary ? <CommissionSummaryGrid summary={data.summary} lang={lang} period={data.period ?? null} /> : null}
           {tab === "ledger" && data?.breakdown ? (
             <CommissionBreakdownTable
               rows={data.breakdown.rows}

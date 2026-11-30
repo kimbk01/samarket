@@ -440,7 +440,14 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       const overview = await loadStoreCashOverview(sb, ids);
       return mapFrom([
         ["finance.commission_outstanding", { value: sumStoreCashOutstandingMinor(overview.positions) }],
-        ["finance.commission_net", { value: period.summary.netCommissionMinor }],
+        // 감면 작업 I — 같은 원장 summary(같은 기간)의 순감면액을 순수수료 칸 보조 줄로
+        [
+          "finance.commission_net",
+          {
+            value: period.summary.netCommissionMinor,
+            detail: { labelKey: "fee_relief_net", value: period.summary.netReliefMinor ?? 0 },
+          },
+        ],
       ]);
     },
     async finance_today() {

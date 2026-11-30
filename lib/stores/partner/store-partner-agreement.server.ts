@@ -10,6 +10,7 @@ import {
 import { legalBodySha256 } from "@/lib/legal/app-legal-document-edit-policy";
 import { loadDeliveryLaunchSettingsCached } from "@/lib/delivery/launch/delivery-launch-settings.server";
 import { normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
+import { ensureStoreLaunchFreeRelief, loadLaunchFreeReliefCoverage } from "@/lib/stores/fee-relief/fee-relief.server";
 import {
   activeFreeUntilOrNull,
   LAUNCH_FREE_POLICY_FAILED_ERROR,
@@ -300,13 +301,25 @@ export async function loadStoreLaunchFreePolicy(
     .eq("is_archived", false)
     .order("created_at", { ascending: false })
     .limit(1);
-  if (error || !Array.isArray(data) || data.length === 0) return null;
-  const r = data[0] as Record<string, unknown>;
-  return {
-    id: String(r.id ?? ""),
-    endsAt: typeof r.ends_at === "string" ? r.ends_at : null,
-    isActive: r.is_active === true,
-  };
+  // 예전 0% 정책 행(지난 것 제외)과 감면 규칙 중 더 늦게 끝나는 쪽 = 실제 무료 끝 (2026-11-30 · 재감사 2회차)
+  let legacy: { id: string; endsAt: string | null; isActive: boolean } | null = null;
+  if (!error && Array.isArray(data) && data.length > 0) {
+    const r = data[0] as Record<string, unknown>;
+    const endsAt = typeof r.ends_at === "string" ? r.ends_at : null;
+    if (!endsAt || Date.parse(endsAt) > Date.now()) {
+      legacy = { id: String(r.id ?? ""), endsAt, isActive: r.is_active === true };
+    }
+  }
+  const { data: st } = await sb.from("stores").select("approval_status").eq("id", storeId).maybeSingle();
+  const status = String((st as { approval_status?: unknown } | null)?.approval_status ?? "");
+  const cov = await loadLaunchFreeReliefCoverage(sb as SupabaseClient, [
+    { id: storeId, approved: status === "approved" || status === "suspended" },
+  ]);
+  const hit = cov.ok ? cov.byStore.get(storeId) : undefined;
+  if (hit && (!legacy || (legacy.endsAt && Date.parse(hit.endsAt) > Date.parse(legacy.endsAt)))) {
+    return { id: hit.id, endsAt: hit.endsAt, isActive: true };
+  }
+  return legacy;
 }
 
 export type RecordStorePartnerAgreementInput = {
@@ -359,8 +372,16 @@ export type LaunchFreePolicyRpcResult =
 
 export async function upsertStoreLaunchFreePolicy(
   sb: AnySb,
-  input: { storeId: string; freeUntil: string; actorId: string }
+  input: { storeId: string; freeUntil: string; actorId: string; now?: Date }
 ): Promise<LaunchFreePolicyRpcResult> {
+  // 수수료 감면(2026-11-30): 오픈 기념 무료 = 감면 규칙(단일 출처). 0% 매장 정책은 더 만들지 않는다.
+  // 감면 기능이 운영 DB 에 아직 없을 때만(적용 전 호환) 예전 0% 정책 RPC 를 쓴다.
+  const relief = await ensureStoreLaunchFreeRelief(sb as SupabaseClient, input);
+  if (relief.ok) return relief;
+  if (relief.error !== "migration_missing") {
+    console.error("[store-partner] launch free relief failed", relief.error);
+    return { ok: false, error: relief.error };
+  }
   const { data, error } = await sb.rpc("admin_upsert_store_launch_free_policy", {
     p_store_id: input.storeId,
     p_free_until: input.freeUntil,
@@ -446,6 +467,7 @@ export async function runApproveStorePartnerGate(
       storeId: input.storeId,
       freeUntil,
       actorId: input.actorId,
+      now: input.now,
     });
     meta.launch_free_policy = rpc;
     if (!rpc.ok) return { ok: false, status: 500, error: LAUNCH_FREE_POLICY_FAILED_ERROR };

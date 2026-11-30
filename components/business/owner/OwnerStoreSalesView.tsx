@@ -9,6 +9,7 @@ import { OwnerStoreAdminDashSection } from "@/components/business/owner/OwnerSto
 import { useOwnerAdminUrlSearchParams } from "@/lib/business/use-owner-admin-url-search-params";
 import {
   CommissionPeriodFilter,
+  formatCashMinor,
   pickCommissionCopy,
   type CommissionLang,
 } from "@/components/stores/commission/StoreCommissionLedgerParts";
@@ -31,15 +32,22 @@ import { formatMoneyPhp } from "@/lib/utils/format";
 import { resolveOwnerApiErrorMessage } from "@/lib/business/owner-api-error-text";
 import { translateBy } from "@/lib/i18n/translate-by";
 
-type SalesRow = StoreSalesBucket & { netCommissionMinor: number };
+/** netReliefMinor — 같은 수수료 합계 함수의 순감면액 (응답에 없으면 0 · 감면 없음) */
+type SalesRow = StoreSalesBucket & { netCommissionMinor: number; netReliefMinor?: number };
 type SalesResponse = {
   ok?: boolean;
   error?: string;
   grain?: StoreSalesGrain;
   period?: { fromIso: string; toIso: string };
-  totals?: StoreSalesTotals & { netCommissionMinor: number };
+  totals?: StoreSalesTotals & { netCommissionMinor: number; netReliefMinor?: number };
   rows?: SalesRow[];
 };
+
+/** 응답 값이 없거나 숫자가 아니면 0 — 화면은 계산하지 않고 표시만 */
+function reliefMinorOf(v: { netReliefMinor?: unknown } | null | undefined): number {
+  const n = Number(v?.netReliefMinor ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
 
 const MANILA_OFFSET_MS = 8 * 3_600_000;
 /** 기간 표시 `2026-11-01 ~ 2026-11-03 (PHT)` — 끝은 [from, to) 의 하루 전 */
@@ -216,7 +224,9 @@ export function OwnerStoreSalesView() {
               {tile(
                 translateBy(lang, "business_commission", undefined, "en"),
                 <CurrencyAmount currency="cash" amount={totals.netCommissionMinor} isMinor />,
-                translateBy(lang, "business_same_as_settlements", undefined, "en")
+                reliefMinorOf(totals) > 0
+                  ? `${translateBy(lang, "fee_relief_sales_cut", { amount: formatCashMinor(reliefMinorOf(totals)) }, "en")} · ${translateBy(lang, "business_same_as_settlements", undefined, "en")}`
+                  : translateBy(lang, "business_same_as_settlements", undefined, "en")
               )}
             </div>
           ) : null}
@@ -275,6 +285,11 @@ export function OwnerStoreSalesView() {
                       <td className="px-2 py-2 text-right">{r.cancelledCount}</td>
                       <td className="px-2 py-2 text-right">
                         <CurrencyAmount currency="cash" amount={r.netCommissionMinor} isMinor />
+                        {reliefMinorOf(r) > 0 ? (
+                          <span className="block sam-text-xxs text-sam-success" data-owner-sales-relief={r.bucket}>
+                            {translateBy(lang, "fee_relief_sales_cut", { amount: formatCashMinor(reliefMinorOf(r)) }, "en")}
+                          </span>
+                        ) : null}
                       </td>
                     </tr>
                   ))}

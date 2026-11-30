@@ -30,8 +30,21 @@ export type StoreCommissionLedgerRow = {
   storeName: string;
   chargeStage: StoreCommissionChargeStage;
   chargedAt: string;
+  /** 주문이 들어온 시각 (`store_orders.created_at`) — 표시용. 감면·정산 기준은 부과 시각(chargedAt). */
+  orderCreatedAt: string | null;
   commissionBasePhp: number;
+  /** 정상 요율 (감면 전, 부과 순간의 정책). */
   feePercent: number | null;
+  /** 실제 적용 요율 (감면 후). 감면이 없으면 feePercent 와 같다. 스냅샷 없는 옛 행은 null. */
+  appliedFeePercent: number | null;
+  /** 정상 수수료 (감면 없을 때) — `standard_fee_minor`. 항상 feeChargedMinor + reliefMinor. */
+  standardFeeMinor: number;
+  /** 감면액 — `relief_minor` (0 = 감면 없음). */
+  reliefMinor: number;
+  /** 적용된 감면 규칙 (부과 순간 고정 스냅샷). */
+  relief: null | { id: string; nameKo: string; nameEn: string; kind: "free" | "rate"; reliefFeePercent: number | null };
+  /** 순감면액에서 빠지는 행 (주문 최종 취소·환불 + 매장 순수수료 0) — SQL 계산. */
+  reliefVoided: boolean;
   /** Frozen policy snapshot at charge time (null for legacy rows charged before snapshots). */
   feeBreakdown: {
     policyName: string | null;
@@ -97,6 +110,22 @@ export type StoreCommissionLedgerSummary = {
   reviewFeeMinor: number;
   /** charged = paid + outstanding + refunded + cancelled (computed in SQL). */
   reconciles: boolean;
+  /** 정상 수수료 합 (감면 전). */
+  standardFeeMinor: number;
+  /** 감면액 합. */
+  reliefMinor: number;
+  /** 그중 취소·환불 주문 감면 (순감면에서 뺌). */
+  reliefVoidedMinor: number;
+  /** 순감면액 = 감면액 − 취소·환불 주문 감면. */
+  netReliefMinor: number;
+  reliefCount: number;
+  /** 무료 감면(부과 0) 행 수 — 「부과 n건(무료 감면 m건 포함)」. */
+  reliefFreeCount: number;
+  /** 수수료 없음(정상 0 — 0% 업종 등) 행 수 — 부과 건수에 들어가므로 따로 알린다. */
+  noFeeCount: number;
+  reliefVoidedCount: number;
+  /** 정상 = 부과 + 감면 (computed in SQL). */
+  reliefReconciles: boolean;
 };
 
 export type StoreCommissionLedgerPage = {
@@ -152,6 +181,19 @@ function snapString(v: unknown): string | null {
   return v == null || v === "" ? null : String(v);
 }
 
+function projectRelief(v: unknown): StoreCommissionLedgerRow["relief"] {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  if (!o.id) return null;
+  return {
+    id: String(o.id),
+    nameKo: String(o.name_ko ?? ""),
+    nameEn: String(o.name_en ?? ""),
+    kind: o.kind === "rate" ? "rate" : "free",
+    reliefFeePercent: num(o.relief_fee_percent),
+  };
+}
+
 function projectRow(r: Record<string, unknown>): StoreCommissionLedgerRow {
   const snap = (r.fee_snapshot ?? null) as Record<string, unknown> | null;
   const stage = String(r.charge_stage ?? "completed") as StoreCommissionChargeStage;
@@ -165,8 +207,14 @@ function projectRow(r: Record<string, unknown>): StoreCommissionLedgerRow {
     storeName: String(r.store_name ?? ""),
     chargeStage: stage,
     chargedAt: String(r.created_at ?? ""),
+    orderCreatedAt: r.order_created_at ? String(r.order_created_at) : null,
     commissionBasePhp: int(r.confirmed_revenue_php),
     feePercent: num(snap?.fee_percent),
+    appliedFeePercent: num((snap?.applied as Record<string, unknown> | undefined)?.fee_percent ?? snap?.fee_percent),
+    standardFeeMinor: int(r.standard_fee_minor ?? r.fee_charged),
+    reliefMinor: int(r.relief_minor),
+    relief: projectRelief(snap?.relief),
+    reliefVoided: r.relief_voided === true,
     feeBreakdown: snap
       ? {
           policyName: snapString(snap.policy_name ?? (snap.policy as Record<string, unknown> | undefined)?.policy_name),
@@ -213,6 +261,15 @@ function projectSummary(s: Record<string, unknown> | null | undefined): StoreCom
     reviewCount: int(v.review_count),
     reviewFeeMinor: int(v.review_fee_minor),
     reconciles: v.reconciles !== false,
+    standardFeeMinor: int(v.standard_fee_minor ?? v.fee_charged_minor),
+    reliefMinor: int(v.relief_minor),
+    reliefVoidedMinor: int(v.relief_voided_minor),
+    netReliefMinor: int(v.net_relief_minor),
+    reliefCount: int(v.relief_count),
+    reliefFreeCount: int(v.relief_free_count),
+    noFeeCount: int(v.no_fee_count),
+    reliefVoidedCount: int(v.relief_voided_count),
+    reliefReconciles: v.relief_reconciles !== false,
   };
 }
 
@@ -328,6 +385,12 @@ export type StoreCommissionBreakdownRow = {
   cashRefundedMinor: number;
   outstandingCancelledMinor: number;
   netCommissionMinor: number;
+  /** 감면 (부과 시각 기준 버킷) — 정상 = 부과 + 감면, 순감면 = 감면 − 취소·환불 주문 감면 */
+  standardFeeMinor: number;
+  reliefMinor: number;
+  reliefVoidedMinor: number;
+  netReliefMinor: number;
+  reliefCount: number;
 };
 
 /** Day / month buckets are Asia/Manila calendar dates (computed in SQL). */
@@ -354,6 +417,11 @@ export async function loadStoreCommissionBreakdown(
     cashRefundedMinor: int(r.cash_refunded_minor),
     outstandingCancelledMinor: int(r.outstanding_cancelled_minor),
     netCommissionMinor: int(r.net_commission_minor),
+    standardFeeMinor: int(r.standard_fee_minor ?? r.fee_charged_minor),
+    reliefMinor: int(r.relief_minor),
+    reliefVoidedMinor: int(r.relief_voided_minor),
+    netReliefMinor: int(r.net_relief_minor),
+    reliefCount: int(r.relief_count),
   }));
 }
 

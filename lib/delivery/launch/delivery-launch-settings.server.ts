@@ -9,6 +9,8 @@ import {
   type DeliveryLaunchMode,
   type DeliveryLaunchSettings,
 } from "@/lib/delivery/launch/delivery-launch-contract";
+import { loadFeeReliefLaunchPromise } from "@/lib/stores/fee-relief/fee-relief.server";
+import { formatReliefEndInclusive } from "@/lib/stores/fee-relief/fee-relief-contract";
 
 /** 배달 오픈 관리 — 서버 읽기·저장 (Owner 2026-11-10). 계약: `delivery-launch-contract.ts` */
 
@@ -28,19 +30,34 @@ function isMissingTableError(message: string | undefined): boolean {
  */
 export async function readDeliveryLaunchSettings(
   sb: SupabaseClient
-): Promise<{ ok: true; settings: DeliveryLaunchSettings; tableMissing: boolean } | { ok: false; error: string }> {
+): Promise<
+  | {
+      ok: true;
+      settings: DeliveryLaunchSettings;
+      tableMissing: boolean;
+      /** 표의 free_until 원본 (저장 시 그대로 되돌려 쓴다 — 무료 날짜는 감면 규칙이 단일 출처) */
+      rawFreeUntil: string | null;
+      /** settings.freeUntil 의 출처 — relief = 오픈 기념 감면 규칙(2026-11-30), settings = 감면 미적용 DB 호환 */
+      freeUntilSource: "relief" | "settings";
+    }
+  | { ok: false; error: string }
+> {
   const { data, error } = await sb.from("delivery_launch_settings").select(SELECT).eq("id", 1).maybeSingle();
   if (error) {
     if (isMissingTableError(error.message)) {
-      return { ok: true, settings: DEFAULT_DELIVERY_LAUNCH_SETTINGS, tableMissing: true };
+      return { ok: true, settings: DEFAULT_DELIVERY_LAUNCH_SETTINGS, tableMissing: true, rawFreeUntil: null, freeUntilSource: "settings" };
     }
     return { ok: false, error: error.message };
   }
-  return {
-    ok: true,
-    settings: deliveryLaunchSettingsFromRow((data as Record<string, unknown> | null) ?? null),
-    tableMissing: false,
-  };
+  const settings = deliveryLaunchSettingsFromRow((data as Record<string, unknown> | null) ?? null);
+  const rawFreeUntil = settings.freeUntil;
+  // 「~까지 무료」 = 오픈 기념 감면 규칙의 끝(포함 날짜). 감면 기능이 운영 DB 에 없을 때만 예전 칸을 쓴다.
+  const promise = await loadFeeReliefLaunchPromise(sb);
+  if (promise.ok) {
+    const end = promise.value ? formatReliefEndInclusive(promise.value.endsAt).slice(0, 10) : null;
+    return { ok: true, settings: { ...settings, freeUntil: end }, tableMissing: false, rawFreeUntil, freeUntilSource: "relief" };
+  }
+  return { ok: true, settings, tableMissing: false, rawFreeUntil, freeUntilSource: "settings" };
 }
 
 async function loadForCache(): Promise<DeliveryLaunchSettings> {

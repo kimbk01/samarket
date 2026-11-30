@@ -266,6 +266,12 @@ function MetricTile({
         </span>
       </span>
       <MetricValueText m={m} className={`text-[20px] font-bold leading-7 ${fg}`} failedLabel={failedLabel} ko={ko} />
+      {m.detail && m.value !== null ? (
+        <span className={`block truncate text-[12px] leading-4 tabular-nums ${muted}`} data-admin-metric-detail={m.id}>
+          {t(m.detail.labelKey)} {formatAdminDashboardValue(m.detail.value, m.unit)}
+          {unitSuffix(m.unit, ko)}
+        </span>
+      ) : null}
     </Link>
   );
 }

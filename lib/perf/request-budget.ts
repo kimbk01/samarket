@@ -67,6 +67,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/moim/[moimId]/search": 10.0,
   "/api/favorites/list": 2.9,
   "/api/me/stores": 2.4,
+  /**
+   * 2026-11-30 수수료 감면(Owner 「함께 넣어 진행」) 새 라우트 — 사장님 정산 카드·홈 띠가 화면 열 때 1회(폴링 없음).
+   * 코드 계산: 로그인 1 + 세션 1 + 매장 소유 1 + 일정 함수 1 + 합계 함수 1 = 5. 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/me/stores/[storeId]/fee-relief": 5.0,
   "/api/platform-promotion/reconcile-guest": 2.1,
   "/api/platform-popup/ptr-reveal": 2.1,
   /** 2026-11-26 광고 감사 E 신설 — 코드 계산 10(상위노출 가격 1 · 배너 가격 1 · 매장 광고 설정 5 · 홈 선반 1 · 업종 정책 1 · 업종 1 · R-18·R-23), 운영 측정 전. 열 때 1회(고정 카드·고객센터 「광고 금액 확인」) */

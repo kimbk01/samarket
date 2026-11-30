@@ -312,6 +312,15 @@ export function OwnerStoreFinanceView({ storeId }: { storeId: string }) {
                   : "—"}
               </dd>
             </div>
+            {/* 수수료 감면 — 순감면액(감면액 − 취소·환불 주문 감면), 같은 원장 합계 SQL 값 (설계 §4-2 D) */}
+            {commissionMonth && (commissionMonth.summary.reliefCount ?? 0) > 0 ? (
+              <div className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2" data-owner-finance-net-relief="1">
+                <dt className="text-xs text-sam-muted">{t("fee_relief_net")}</dt>
+                <dd className="font-semibold text-sam-success">
+                  {formatFinanceAmount({ wallet: "CASH", amount: commissionMonth.summary.netReliefMinor ?? 0, isMinor: true })}
+                </dd>
+              </div>
+            ) : null}
             {/* IA-13 — 「지급 의무」는 플랫폼 보유분(선물·플랫폼 쿠폰)만. 주문 대금 지급 개념 없음(SSOT). */}
             {commissionMonth?.payable && commissionMonth.payable.payablePhp > 0 ? (
               <div className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">

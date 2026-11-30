@@ -1,4 +1,5 @@
 import "server-only";
+import { loadLaunchFreeReliefCoverage } from "@/lib/stores/fee-relief/fee-relief.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { normalizeFreeUntil } from "@/lib/delivery/launch/delivery-launch-contract";
@@ -107,6 +108,27 @@ export async function loadAdminStorePartnerAgreementList(
     const prev = policyByStore.get(sid);
     if (!prev || prev.createdAt < createdAt) {
       policyByStore.set(sid, { endsAt: typeof r.ends_at === "string" ? r.ends_at : null, createdAt });
+    }
+  }
+  // 2026-11-30 부터 오픈 기념 무료 = 감면 규칙 — 0% 정책 행이 없는 매장은 감면 규칙이 덮는 끝을 보여 준다
+  const coverage = await loadLaunchFreeReliefCoverage(
+    sb as SupabaseClient,
+    stores.map((st) => {
+      const a = String(st.approval_status ?? "").trim();
+      return { id: String(st.id ?? ""), approved: a === "approved" || a === "suspended" };
+    })
+  );
+  // 실제 무료 끝 = 예전 0% 정책 행(지난 것 제외, 끝 없음 = 계속)과 감면 규칙 중 더 늦은 쪽 — 상세와 같은 규칙
+  const nowMs = Date.now();
+  for (const [sid, p] of [...policyByStore]) {
+    if (p.endsAt && Date.parse(p.endsAt) <= nowMs) policyByStore.delete(sid);
+  }
+  if (coverage.ok) {
+    for (const [sid, c] of coverage.byStore) {
+      const prev = policyByStore.get(sid);
+      if (!prev || (prev.endsAt != null && Date.parse(c.endsAt) > Date.parse(prev.endsAt))) {
+        policyByStore.set(sid, { endsAt: c.endsAt, createdAt: prev?.createdAt ?? "" });
+      }
     }
   }
   const ownerLabel = new Map<string, string>();

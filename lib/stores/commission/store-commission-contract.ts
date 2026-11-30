@@ -41,14 +41,32 @@ export type StoreCommissionDecision = "approve" | "reject";
 
 export type StoreCommissionAdjustmentRecordDecision = StoreCommissionDecision | "legacy_auto";
 
-/** Row state — computed in SQL (`store_commission_ledger_page`), labelled here. */
-export type StoreCommissionRowState = "charged" | "outstanding" | "review_required" | "refunded" | "kept";
+/**
+ * Row state — computed in SQL (`store_commission_row_state`), labelled here.
+ * relief = whole fee waived by a fee relief rule (no Cash moved) · no_fee = normal fee was 0 (e.g. 0% category).
+ * Never mixed with `refunded` (a refund decision) — docs/audit/delivery-fee-relief-design-2026-11-30.md E1.
+ */
+export type StoreCommissionRowState =
+  | "charged"
+  | "outstanding"
+  | "review_required"
+  | "refunded"
+  | "kept"
+  | "relief"
+  | "no_fee";
 
 /**
  * Ledger filter: a row state, every row, rows with a recorded decision, or rows by decision
- * (approved = refund approved incl. legacy auto reversal · rejected = refund rejected).
+ * (approved = refund approved incl. legacy auto reversal · rejected = refund rejected) ·
+ * with_relief = any row with a relief amount (whole or partial).
  */
-export type StoreCommissionLedgerFilterState = StoreCommissionRowState | "all" | "decided" | "approved" | "rejected";
+export type StoreCommissionLedgerFilterState =
+  | StoreCommissionRowState
+  | "all"
+  | "decided"
+  | "approved"
+  | "rejected"
+  | "with_relief";
 
 export const STORE_COMMISSION_FILTER_STATES: readonly StoreCommissionLedgerFilterState[] = [
   "all",
@@ -60,6 +78,9 @@ export const STORE_COMMISSION_FILTER_STATES: readonly StoreCommissionLedgerFilte
   "rejected",
   "refunded",
   "kept",
+  "with_relief",
+  "relief",
+  "no_fee",
 ] as const;
 
 /** admin_settings.key — value_json: { value, reason, by, at } */
@@ -91,6 +112,8 @@ export const STORE_COMMISSION_RPC = {
   integrity: "store_commission_integrity_report",
   breakdown: "store_commission_breakdown",
   payable: "store_platform_payable_page",
+  reliefSummary: "store_fee_relief_summary",
+  reliefSchedule: "store_fee_relief_schedule",
 } as const;
 
 /**
@@ -248,6 +271,8 @@ export const STORE_COMMISSION_ROW_STATE_LABEL: Record<StoreCommissionRowState, {
   review_required: catalogPair("stores_under_review"),
   refunded: catalogPair("stores_fee_refunded"),
   kept: catalogPair("stores_refund_rejected"),
+  relief: catalogPair("fee_relief_state_relief"),
+  no_fee: catalogPair("fee_relief_state_no_fee"),
 };
 
 export const STORE_COMMISSION_FILTER_LABEL: Record<StoreCommissionLedgerFilterState, { ko: string; en: string }> = {
@@ -255,6 +280,7 @@ export const STORE_COMMISSION_FILTER_LABEL: Record<StoreCommissionLedgerFilterSt
   decided: catalogPair("stores_all_decisions"),
   approved: catalogPair("stores_refund_approved"),
   rejected: catalogPair("stores_refund_rejected"),
+  with_relief: catalogPair("fee_relief_filter_with_relief"),
   ...STORE_COMMISSION_ROW_STATE_LABEL,
 };
 
@@ -265,6 +291,8 @@ export const STORE_COMMISSION_ROW_STATE_CHIP: Record<StoreCommissionRowState, st
   review_required: "bg-sam-warning-soft text-sam-warning",
   refunded: "bg-signature/10 text-signature",
   kept: "bg-sam-surface-muted text-sam-muted",
+  relief: "bg-sam-primary-soft text-sam-primary",
+  no_fee: "bg-sam-surface-muted text-sam-muted",
 };
 
 export const STORE_COMMISSION_DECISION_LABEL: Record<StoreCommissionAdjustmentRecordDecision, { ko: string; en: string }> = {

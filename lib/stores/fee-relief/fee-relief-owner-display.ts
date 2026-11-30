@@ -1,0 +1,100 @@
+/**
+ * 사장님 화면 — 감면 카드·홈 띠·다음 수수료 일정의 표시 판단 (금액 계산 없음, 날짜·요율 고르기만).
+ * 출처: `store_fee_relief_schedule` (lib/stores/fee-relief/fee-relief-contract.ts `FeeReliefSchedule`).
+ * 감면 대상 = 그 기간에 조리를 시작한 주문 (부과 시각 · 게시 약관 제4조).
+ *
+ * 클라이언트·서버 공용 (서버 전용 모듈 import 금지).
+ */
+import {
+  feeReliefAppliedPercent,
+  type FeeReliefRef,
+  type FeeReliefSchedule,
+} from "@/lib/stores/fee-relief/fee-relief-contract";
+
+/** 홈 띠는 감면 중이거나 이 기간 안에 시작할 때만 (설계 §4-2 F · 시안 F) */
+export const FEE_RELIEF_BAND_LEAD_MS = 7 * 86_400_000;
+
+/** 지금 감면이 실제로 끝나는 시각 — 규칙 끝, 또는 그 전에 다른 일정으로 바뀌는 첫 경계 (제외 끝) */
+export function feeReliefCurrentUntil(schedule: FeeReliefSchedule): string | null {
+  const cur = schedule.current;
+  if (!cur) return null;
+  const endMs = Date.parse(cur.endsAt);
+  const next = schedule.upcoming.find((u) => Number.isFinite(Date.parse(u.from)) && Date.parse(u.from) > Date.parse(schedule.asOf || "0"));
+  if (next && (!Number.isFinite(endMs) || Date.parse(next.from) < endMs)) return next.from;
+  return cur.endsAt;
+}
+
+export type FeeReliefScheduleLine = {
+  /** 이 구간 시작 (포함) */
+  from: string;
+  /** 이 구간 끝 (제외) — 마지막 「정상 요율로 돌아감」 구간은 null */
+  until: string | null;
+  relief: FeeReliefRef | null;
+  /** 이 구간 적용 요율 (표시용) — 정상 요율을 모르면 null */
+  appliedPercent: number | null;
+};
+
+/** 「다음 수수료 일정」 줄 — 경계 목록을 구간으로 (relief null = 정상 요율로 돌아감) */
+export function feeReliefScheduleLines(schedule: FeeReliefSchedule): FeeReliefScheduleLine[] {
+  const ups = schedule.upcoming.filter((u) => Number.isFinite(Date.parse(u.from)));
+  return ups.map((u, i) => {
+    const nextFrom = ups[i + 1]?.from ?? null;
+    let until: string | null = nextFrom;
+    if (u.relief) {
+      const end = u.relief.endsAt;
+      if (!until || (Number.isFinite(Date.parse(end)) && Date.parse(end) < Date.parse(until))) until = end;
+    }
+    return {
+      from: u.from,
+      until: u.relief ? until : null,
+      relief: u.relief,
+      appliedPercent: u.relief
+        ? feeReliefAppliedPercent(u.relief.kind, u.relief.reliefFeePercent, schedule.normalFeePercent)
+        : schedule.normalFeePercent,
+    };
+  });
+}
+
+/** 정산 화면 맨 위 감면 카드 — 지금 감면 중이거나 예정된 감면이 하나라도 있을 때만 */
+export function feeReliefCardVisible(schedule: FeeReliefSchedule | null | undefined): boolean {
+  if (!schedule) return false;
+  return schedule.current != null || schedule.upcoming.some((u) => u.relief != null);
+}
+
+export type FeeReliefBand = {
+  /** current = 지금 감면 중 · soon = 7일 안에 시작 */
+  phase: "current" | "soon";
+  relief: FeeReliefRef;
+  /** 이 감면이 끝나는 시각 (제외 끝) — 표시는 끝 − 1초 */
+  until: string;
+  /** 시작 시각 (soon 일 때 표시) */
+  from: string;
+  appliedPercent: number | null;
+};
+
+/** 홈 띠 — 지금 감면 중이면 그것, 아니면 7일 안에 시작하는 첫 감면, 없으면 null */
+export function feeReliefBand(schedule: FeeReliefSchedule | null | undefined, now: Date = new Date()): FeeReliefBand | null {
+  if (!schedule) return null;
+  const cur = schedule.current;
+  if (cur) {
+    return {
+      phase: "current",
+      relief: cur,
+      until: feeReliefCurrentUntil(schedule) ?? cur.endsAt,
+      from: cur.startsAt,
+      appliedPercent: feeReliefAppliedPercent(cur.kind, cur.reliefFeePercent, schedule.normalFeePercent),
+    };
+  }
+  const lines = feeReliefScheduleLines(schedule);
+  const first = lines.find((l) => l.relief != null);
+  if (!first || !first.relief) return null;
+  const startMs = Date.parse(first.from);
+  if (!(startMs - now.getTime() <= FEE_RELIEF_BAND_LEAD_MS)) return null;
+  return {
+    phase: "soon",
+    relief: first.relief,
+    until: first.until ?? first.relief.endsAt,
+    from: first.from,
+    appliedPercent: first.appliedPercent,
+  };
+}

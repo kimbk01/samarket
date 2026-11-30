@@ -58,6 +58,7 @@ import {
 } from "@/components/stores/commission/StoreCommissionLedgerParts";
 import { CommissionLedgerTable, CommissionOrderDetailPanel } from "@/components/stores/commission/StoreCommissionLedgerTable";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { OwnerFeeReliefCard, useOwnerFeeRelief } from "@/components/business/owner/OwnerFeeReliefCard";
 
 const PAGE_SIZE = 100;
 /** Same tabs as Admin minus the admin-only financial exceptions view. */
@@ -72,6 +73,8 @@ type LedgerResponse = {
   totalRows?: number;
   summary?: StoreCommissionLedgerSummary;
   breakdown?: { group: CommissionBreakdownGroup; rows: StoreCommissionBreakdownRow[] };
+  /** 부과 기간 [fromIso, toIso) — 감면 합계 「부과일 기준 …」 줄 */
+  period?: { fromIso: string | null; toIso: string | null };
   payableSummary?: StorePlatformPayableSummary;
 };
 
@@ -137,6 +140,8 @@ export function OwnerStoreSettlementsView() {
   const [selected, setSelected] = useState<StoreCommissionLedgerRow | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /** 감면 카드 — 지금 수수료·다음 일정·이번 달 아낀 수수료 (한 번 조회) */
+  const feeRelief = useOwnerFeeRelief(storeId);
 
   /** 늦게 온 이전 응답이 새 기간·쪽·주문번호 결과를 덮지 않게 (재감사 R5-a) */
   const loadSeq = useRef(0);
@@ -271,6 +276,20 @@ export function OwnerStoreSettlementsView() {
 
   return (
     <div className={`mx-auto min-w-0 max-w-6xl ${OWNER_STORE_STACK_Y_CLASS}`} data-commission-owner="1">
+      {/* 감면 카드 — 맨 위 (시안 E) · 감면 중·예정이 없으면 그리지 않는다 */}
+      {feeRelief ? (
+        <OwnerFeeReliefCard
+          data={feeRelief}
+          lang={lang}
+          onShowReliefRows={() => {
+            setOffset(0);
+            setSelected(null);
+            setTab("ledger");
+            setPeriod({ period: OWNER_MONEY_DEFAULT_PERIOD, fromDay: "", toDay: "" });
+            setLedgerState("with_relief");
+          }}
+        />
+      ) : null}
       <OwnerStoreAdminDashSection title={translateBy(lang, "business_commission_cash_history", undefined, "en")}>
         <p className="mb-2 inline-flex rounded-ui-rect border border-sam-border bg-sam-app px-2.5 py-1 text-[11px] font-semibold tracking-wide text-sam-muted">
           {translateBy(lang, "business_read_only", undefined, "en")}
@@ -377,7 +396,7 @@ export function OwnerStoreSettlementsView() {
         <>
           <OwnerStoreAdminDashSection title={translateBy(lang, "business_commission_totals", undefined, "en")}>
             {data?.summary ? (
-              <CommissionSummaryGrid summary={data.summary} lang={lang} />
+              <CommissionSummaryGrid summary={data.summary} lang={lang} period={data.period ?? null} />
             ) : (
               <p className="sam-text-body text-sam-muted">{t("store_owner_settlement_loading")}</p>
             )}

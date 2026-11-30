@@ -11,6 +11,7 @@ import {
   type FinanceWallet,
 } from "@/lib/finance/presentation";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { STORE_COMMISSION_ROW_STATE_LABEL } from "@/lib/stores/commission/store-commission-contract";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 export type AdminFinanceSumCell = {
@@ -214,6 +215,19 @@ export type OutstandingSums = {
   paidMinor: number;
   outstandingMinor: number;
 };
+
+/**
+ * 수수료 의무 상태 이름 — 감면(무료)·수수료 없음(`relief`·`no_fee`, 20271130120000)은 정산 원장과 같은 이름
+ * (`STORE_COMMISSION_ROW_STATE_LABEL`), 나머지는 재무 공용 표. 원시 코드를 화면에 내보내지 않는다.
+ */
+export function obligationStatusLabel(status: string, ko: boolean): string {
+  const key = String(status ?? "").trim();
+  if (key === "relief" || key === "no_fee") {
+    const hit = STORE_COMMISSION_ROW_STATE_LABEL[key];
+    return ko ? hit.ko : hit.en;
+  }
+  return financeStatusLabel(key, ko);
+}
 
 /** [서버 전용 입력] RPC `admin_finance_outstanding_sums`(DB 이름) → 화면용. 화면은 `readOutstandingSums`(실기 A-5 FAIL 2026-11-04). */
 export function outstandingSumsFromRpc(raw: unknown): OutstandingSums | null {

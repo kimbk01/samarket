@@ -6,14 +6,18 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
 import { financeOrderHref, financeStoreHref, parseFinanceFilters } from "@/lib/finance/routes";
-import { financeStatusLabel, formatFinanceAmount } from "@/lib/finance/presentation";
+import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { MemberOpsListBody } from "@/components/admin/member-ops/MemberOpsListBody";
 import { useMemberOpsPagedFetch } from "@/lib/admin/member-ops-list/use-member-ops-paged-fetch";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminFinancePeriodSums } from "@/components/finance/AdminFinancePeriodSums";
-import { outstandingSumCells, readOutstandingSums } from "@/lib/finance/admin-finance-period-sums";
+import {
+  obligationStatusLabel,
+  outstandingSumCells,
+  readOutstandingSums,
+} from "@/lib/finance/admin-finance-period-sums";
 
 const FIELD =
   "h-10 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-2.5 text-[16px] text-[var(--admin-console-fg)]";
@@ -24,6 +28,9 @@ type ObligationRow = {
   store_id: string;
   store_name?: string | null;
   order_id: string;
+  /** 부과 수수료 (원래) — 옛 행은 null 일 수 있다. */
+  original_fee_due_minor?: number | null;
+  /** Fee Due = 순수수료 (환급·미납 취소 뒤). */
   fee_due_minor: number;
   fee_paid_minor: number;
   fee_outstanding_minor: number;
@@ -66,6 +73,9 @@ export function AdminFinanceOutstandingView() {
       <h2 className="text-[16px] font-semibold text-sam-fg">{t("admin_finance_fees_outstanding")}</h2>
       <p className="sam-text-helper text-sam-muted">
         {t("admin_finance_row_opens_ordermoneychain_store_name_comes")}
+      </p>
+      <p className="sam-text-helper text-sam-muted" data-admin-finance-fee-due-is-net="1">
+        {t("admin_fin_cons_fee_due_is_net")}
       </p>
       <AdminFilterBar
         ko={ko}
@@ -115,12 +125,13 @@ export function AdminFinanceOutstandingView() {
         emptyMessage={t("admin_finance_no_outstanding_fees")}
       >
       <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
-        <table className="w-full min-w-[56rem] text-left sam-text-body-secondary">
+        <table className="w-full min-w-[62rem] text-left sam-text-body-secondary">
           <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
             <tr>
               <th className="px-3 py-2">{t("admin_finance_date")}</th>
               <th className="px-3 py-2">{t("admin_biz_ops_th_store")}</th>
               <th className="px-3 py-2">{t("finance_order")}</th>
+              <th className="px-3 py-2 text-right">{t("fee_relief_charged_fee")}</th>
               <th className="px-3 py-2 text-right">{t("admin_finance_fee_due")}</th>
               <th className="px-3 py-2 text-right">{t("admin_finance_cash_paid")}</th>
               <th className="px-3 py-2 text-right">{t("admin_finance_outstanding_created")}</th>
@@ -138,6 +149,8 @@ export function AdminFinanceOutstandingView() {
               // 「Outstanding Collected」(= Cash Paid) 두 열 복원. Created ≈ due (initial obligation).
               // R7-b — Cash(센타보) = 소수점 2자리.
               const due = r.fee_due_minor;
+              // S1 — 부과 = 원래 부과(`original_fee_due_minor`). 없는 옛 행은 「—」 (Fee Due 로 대신하지 않음).
+              const charged = r.original_fee_due_minor ?? null;
               const paid = r.fee_paid_minor;
               const remaining = r.fee_outstanding_minor;
               return (
@@ -180,6 +193,9 @@ export function AdminFinanceOutstandingView() {
                     </Link>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
+                    {charged == null ? "—" : formatFinanceAmount({ wallet: "CASH", amount: charged, isMinor: true })}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">
                     {formatFinanceAmount({ wallet: "CASH", amount: due, isMinor: true })}
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
@@ -194,7 +210,7 @@ export function AdminFinanceOutstandingView() {
                   <td className="px-3 py-2 text-right tabular-nums font-semibold">
                     {formatFinanceAmount({ wallet: "CASH", amount: remaining, isMinor: true })}
                   </td>
-                  <td className="px-3 py-2">{financeStatusLabel(r.status, ko)}</td>
+                  <td className="px-3 py-2">{obligationStatusLabel(r.status, ko)}</td>
                 </tr>
               );
             })}

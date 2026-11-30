@@ -7,6 +7,7 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { financeTransactionDetailHref, type FinanceFilterState } from "@/lib/finance/routes";
 import { formatMoneyPhp } from "@/lib/utils/format";
+import { feeReliefName } from "@/lib/stores/fee-relief/fee-relief-contract";
 
 /**
  * R7-a — 타임라인 줄 금액. Cash(수수료 차감·미납) = 센타보 → 소수점 2자리(정수 반올림 금지).
@@ -26,12 +27,17 @@ export function formatOrderMoneyChainEventAmount(ev: Pick<OrderMoneyChainEvent, 
 export function OrderMoneyChainView({
   chain,
   filters,
+  legacyReferenceText,
 }: {
   ko: boolean;
   chain: OrderMoneyChain;
   filters?: FinanceFilterState | null;
+  /** 옛 정산 기록 참고 줄 — 관리자 화면이 문구를 만들어 넘긴다 (회원 묶음에 어드민 문구를 싣지 않기 위해). */
+  legacyReferenceText?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const fin = chain.financial;
+  const cashMinor = (minor: number) => formatFinanceAmount({ wallet: "CASH", amount: minor, isMinor: true });
   return (
     <div className="space-y-4" data-order-money-chain="1">
       <header>
@@ -74,24 +80,54 @@ export function OrderMoneyChainView({
           <dt className="sam-text-xxs text-sam-muted">Gross</dt>
           <dd className="font-semibold">{formatMoneyPhp(chain.financial.gross)}</dd>
         </div>
+        {/* S11·J (감면 작업 2026-11-30) — 수수료 의무 행의 고정 스냅샷: 적용 요율·정상·부과·감면·순수수료 */}
         <div>
-          <dt className="sam-text-xxs text-sam-muted">{t("finance_fee_rate")}</dt>
+          <dt className="sam-text-xxs text-sam-muted">{t("fee_relief_rate_applied")}</dt>
           <dd className="font-semibold">
-            {chain.financial.feeRateSnapshot != null ? `${chain.financial.feeRateSnapshot}%` : "—"}
+            {fin.feeRateSnapshot != null ? `${fin.feeRateSnapshot}%` : "—"}
+            {fin.normalFeePercent != null && fin.normalFeePercent !== fin.feeRateSnapshot ? (
+              <span className="ml-1 sam-text-xxs font-normal text-sam-muted">
+                ({t("fee_relief_rate_normal")} {fin.normalFeePercent}%)
+              </span>
+            ) : null}
           </dd>
         </div>
+        {fin.standardFeeMinor != null ? (
+          <div>
+            <dt className="sam-text-xxs text-sam-muted">{t("fee_relief_standard_fee")}</dt>
+            <dd className="font-semibold">{cashMinor(fin.standardFeeMinor)}</dd>
+          </div>
+        ) : null}
+        {fin.reliefMinor > 0 ? (
+          <div data-order-money-chain-relief="1">
+            <dt className="sam-text-xxs text-sam-muted">{t("fee_relief_amount")}</dt>
+            <dd className="font-semibold">
+              {cashMinor(fin.reliefMinor)}
+              {fin.relief ? (
+                <span className="block sam-text-xxs font-normal text-sam-muted">{feeReliefName(fin.relief, language)}</span>
+              ) : null}
+            </dd>
+          </div>
+        ) : null}
+        {fin.feeChargedMinor != null ? (
+          <div>
+            <dt className="sam-text-xxs text-sam-muted">{t("fee_relief_charged_fee")}</dt>
+            <dd className="font-semibold">{cashMinor(fin.feeChargedMinor)}</dd>
+          </div>
+        ) : null}
         <div>
           {/* 수수료·Cash 차감·미납 = Cash(센타보) — 소수점 2자리 (정수 반올림 금지 · 실기 O-2 같은 원인 2026-11-03) */}
-          <dt className="sam-text-xxs text-sam-muted">{t("finance_fee")}</dt>
-          <dd className="font-semibold">{formatFinanceAmount({ wallet: "CASH", amount: chain.financial.feeDueMinor, isMinor: true })}</dd>
+          <dt className="sam-text-xxs text-sam-muted">{t("stores_net_commission_2")}</dt>
+          {/* 의무 행이 없는 옛 주문은 「수수료 없음」이 아니라 기록 없음 → — (재감사 10) */}
+          <dd className="font-semibold">{fin.feeSource === "none" ? "—" : cashMinor(fin.feeDueMinor)}</dd>
         </div>
         <div>
           <dt className="sam-text-xxs text-sam-muted">{t("finance_cash_charged")}</dt>
-          <dd className="font-semibold">{formatFinanceAmount({ wallet: "CASH", amount: chain.financial.cashFeePaidMinor, isMinor: true })}</dd>
+          <dd className="font-semibold">{cashMinor(fin.cashFeePaidMinor)}</dd>
         </div>
         <div>
           <dt className="sam-text-xxs text-sam-muted">{t("finance_outstanding")}</dt>
-          <dd className="font-semibold">{formatFinanceAmount({ wallet: "CASH", amount: chain.financial.outstandingFeeMinor, isMinor: true })}</dd>
+          <dd className="font-semibold">{cashMinor(fin.outstandingFeeMinor)}</dd>
         </div>
         <div>
           <dt className="sam-text-xxs text-sam-muted">{t("finance_coin_earned")}</dt>
@@ -100,6 +136,11 @@ export function OrderMoneyChainView({
           </dd>
         </div>
       </dl>
+      {fin.legacyReference && legacyReferenceText ? (
+        <p className="sam-text-xxs text-sam-muted" data-order-money-chain-legacy-reference="1">
+          {legacyReferenceText}
+        </p>
+      ) : null}
 
       <section>
         <h3 className="mb-2 font-semibold">{t("finance_timeline_title")}</h3>

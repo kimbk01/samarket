@@ -313,7 +313,7 @@ export function DeliveryOperationsDashboardPage() {
         ? t("admin_del_ops_verdict_warning")
         : t("admin_del_ops_verdict_ok");
 
-  const kpiCards: { labelKey: MessageKey; value: string | null }[] = [
+  const kpiCards: { labelKey: MessageKey; value: string | null; sub?: string | null }[] = [
     { labelKey: "admin_del_ops_kpi_orders_today", value: kpis ? fmtInt(kpis.orders_today) : null },
     { labelKey: "admin_del_ops_kpi_in_progress", value: kpis ? fmtInt(kpis.orders_in_progress) : null },
     { labelKey: "admin_del_ops_kpi_sla_attention", value: kpis ? fmtInt(kpis.sla_attention_orders) : null },
@@ -321,6 +321,11 @@ export function DeliveryOperationsDashboardPage() {
     {
       labelKey: "admin_del_ops_kpi_revenue_today",
       value: kpis?.platform_revenue_today != null ? formatAdminPhp(kpis.platform_revenue_today) : null,
+      // 감면 작업 I — 순수수료 옆 같은 오늘·같은 범위의 순감면액
+      sub:
+        kpis?.platform_relief_net_today != null
+          ? `${t("fee_relief_net")} ${formatAdminPhp(kpis.platform_relief_net_today)}`
+          : null,
     },
     { labelKey: "admin_del_ops_kpi_refund_today", value: kpis ? formatAdminPhp(kpis.refund_amount_today) : null },
     {
@@ -537,6 +542,11 @@ export function DeliveryOperationsDashboardPage() {
                   (c.value ?? t("admin_r4d_unavailable"))
                 )}
               </p>
+              {c.sub ? (
+                <p className="mt-0.5 sam-text-helper tabular-nums text-sam-muted" data-del-ops-kpi-sub={c.labelKey}>
+                  {c.sub}
+                </p>
+              ) : null}
             </div>
           ))}
         </div>

@@ -9,7 +9,8 @@ describe("finance list window / today boundary", () => {
     const period = resolveStoreFinancialPeriod({ period: "today" });
     expect(win.day).toBe(period.fromDay);
     expect(win.fromIso).toBe(period.fromIso);
-    expect(win.toIso).toBe(period.toIso);
+    // S7 — DB 함수가 끝을 포함(`<= p_to`)하므로 배타 끝(내일 0시) − 1ms (사용자 지정 기간과 같은 규칙)
+    expect(win.toIso).toBe(new Date(Date.parse(period.toIso) - 1).toISOString());
   });
 
   it("하루 = 시작일·종료일을 같게 · 경계는 PHT (D-16 · 이전: 시작일만 = 그날 하루, 정산·신청 화면은 그날 이후로 해석이 달랐다)", () => {
