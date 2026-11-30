@@ -9,9 +9,33 @@ import {
 } from "@/lib/ads/banner-placement-capacity-ssot";
 import type { FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
 
-/** Canonical pool cap (3) for Community/Trade home + topic/category. */
-export function feedAdPoolCapacity(placement: FeedAdPlacement | string): number {
+/**
+ * 라운지 배너 기본 상한 (Owner 승인 2026-11-30 · 설계 slot-contract-design.html §6-2) — 전체 9 · 주제 6.
+ * 운영 값은 DB `feed_ad_pool_capacity_settings`(어드민 「라운지 배너 자리」에서 변경) · DB 트리거가 같은 값으로 막는다.
+ */
+export const FEED_AD_LOUNGE_CAPACITY_DEFAULTS = { COMMUNITY_HOME: 9, COMMUNITY_TOPIC: 6 } as const;
+
+/** DB 상한 설정 한 줄 (target "" = 위치 기본값) */
+export type FeedAdPoolCapacitySetting = { placement: string; target: string; capacity: number };
+
+/** 상한 — 대상별 설정 > 위치 기본 설정 > 라운지 기본값(9·6) > 3 */
+export function feedAdPoolCapacity(
+  placement: FeedAdPlacement | string,
+  opts: { target?: string | null; settings?: readonly FeedAdPoolCapacitySetting[] | null } = {}
+): number {
   const p = String(placement ?? "").toUpperCase();
+  const target = String(opts.target ?? "").trim();
+  const settings = opts.settings ?? [];
+  const exact = target ? settings.find((s) => s.placement === p && s.target === target) : undefined;
+  if (exact && exact.capacity > 0) return exact.capacity;
+  const base = settings.find((s) => s.placement === p && s.target === "");
+  if (base && base.capacity > 0) return base.capacity;
+  if (p === "COMMUNITY_HOME" || p === "COMMUNITY_TOPIC") return FEED_AD_LOUNGE_CAPACITY_DEFAULTS[p];
+  return feedAdPoolCapacityLegacy(p);
+}
+
+/** 거래(마켓) 위치 상한 — 예전 그대로 3 */
+function feedAdPoolCapacityLegacy(p: string): number {
   if (p === "TRADE_HOME" || p === "COMMUNITY_HOME") {
     return bannerPlacementDefaultCapacity(p);
   }
@@ -109,9 +133,13 @@ export function feedAdPoolRemaining(
   placement: string,
   target: { targetCategoryId?: string | null; targetTopicSlug?: string | null },
   nowMs: number = Date.now(),
-  excludeCampaignId?: string | null
+  excludeCampaignId?: string | null,
+  settings?: readonly FeedAdPoolCapacitySetting[] | null
 ): { used: number; capacity: number; remaining: number } {
-  const capacity = feedAdPoolCapacity(placement);
+  const capacity = feedAdPoolCapacity(placement, {
+    target: feedAdPoolTargetKey(placement, target),
+    settings,
+  });
   const used = countFeedAdPoolOccupancy(rows, nowMs, excludeCampaignId).get(feedAdPoolKey(placement, target)) ?? 0;
   return { used, capacity, remaining: Math.max(0, capacity - used) };
 }

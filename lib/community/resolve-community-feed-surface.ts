@@ -3,7 +3,8 @@
  *
  * CONTRACT (2026-08-10 community SSOT connect):
  * - ALL (Latest|Popular global list) → COMMUNITY_HOME (sold + all-topic candidate pool)
- * - TOPIC nav + topic_slug → COMMUNITY_TOPIC (matching topic only)
+ * - TOPIC nav + topic_slug → COMMUNITY_TOPIC (그 주제 배너 + 라운지 전체 배너 · 2026-11-30)
+ * - 「추천」 탭 → COMMUNITY_HOME (라운지 전체 배너 · surfaceKey community:recommend · 2026-11-30)
  * - LOCAL nav → no Feed Banner (no sold Local placement)
  * - Legacy POPULAR kind → absorb as ALL surface (same as all+popular URL)
  * - DO NOT invent COMMUNITY_LOCAL / COMMUNITY_POPULAR placement enums/tables
@@ -45,7 +46,16 @@ export function resolveCommunityFeedSurface(
   }
   if (navKind === "topic") {
     const c = String(feedCategoryKey ?? "").trim().toLowerCase();
-    if (!c || isPhilifeRecommendSortCategory(c)) {
+    // 「추천」 탭 = 라운지 전체 배너 (Owner 승인 2026-11-30 · 설계 §3) — 전체 화면과 따로 섞는다
+    if (c && isPhilifeRecommendSortCategory(c)) {
+      return {
+        placement: "COMMUNITY_HOME",
+        topicSlug: undefined,
+        surfaceKey: "community:recommend",
+        feedCategoryKey: c,
+      };
+    }
+    if (!c) {
       return {
         placement: null,
         topicSlug: undefined,
@@ -64,7 +74,7 @@ export function resolveCommunityFeedSurface(
 
   /**
    * ALL latest|popular (+ legacy home/popular kinds):
-   * COMMUNITY_HOME surface — candidate pool = HOME + all TOPIC (resolver).
+   * COMMUNITY_HOME surface — candidate pool = 라운지 전체 배너만 (2026-11-30 · 주제 배너는 주제 화면에서만).
    * Sort (latest vs popular) does not change placement / pool.
    */
   if (

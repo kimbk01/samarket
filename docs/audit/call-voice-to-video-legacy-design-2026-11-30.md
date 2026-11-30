@@ -274,6 +274,30 @@
 - 기기 상태: 두 폰 **1.2.9 (96) 그대로**(95 로 내리기는 Android 가 막음 — 삭제·재로그인 필요). Samsung 카메라·마이크 권한은 원래대로 끔.
 - 앱 처음 실행: 이 실기 4회(Owner 허용 파일 7) → 예상 운영 Supabase 약 780건.
 
+## 14. 3단계(iPhone) 실기 결과 (2026-11-30 22:10~22:14 PHT)
+
+- 빌드: 브랜치 `feat/call-video-upgrade-ios` iOS 1.3.0 (76) 개발용(`DibayGitSha` 2b3708eb7), 독립 재감사 1회 반영 뒤. 운영 서버 5c6f8f9.
+- 기기: iPhonebk 14 Pro Max(iOS 26.7.3, 김봉기 — Owner 실험폰 승인, iPhone 조작은 Owner) ↔ Samsung SM-M156S(q테스트1, Android 1.2.9 (96)). 로그는 케이블(idevicesyslog)·adb logcat.
+- 통화 `d2208646` Samsung→iPhonebk 음성, 수락 22:11:25 · 종료 22:14:10(`ended_by_caller`), 양쪽 전환 가능 칸 true.
+
+| # | 항목 | 결과 | 근거 |
+|---|---|---|---|
+| 전환 가능 | iPhone·Android 둘 다 버튼 켜짐 | PASS | iPhone `ios_video_upgrade_availability available=true` 22:11:26, Samsung 22:11:37 |
+| 일반 음성 회귀 | 연결 때 잘못된 영상 신호 없음 | PASS | iPhone 연결 직후 `remote_camera enabled=false` 만 |
+| iPhone → Android | iPhone 미리보기 → 공유 → Samsung 묻지 않고 표시 | PASS | iPhone 송출 22:12:05.016 → Samsung 첫 화면 22:12:05.321(약 0.3초), Samsung 캡처(상대 영상 + 「눌러서 카메라 켜기」) |
+| Android → iPhone | Samsung 공유 → iPhone 묻지 않고 받기 | PASS | Samsung 공유 22:12:32 → iPhone `remote_subscribed` 22:12:33.28 · 화면 상태 2(표시) 22:12:33.675. iPhone 화면 모양은 Owner 눈으로 확인(캡처 없음) |
+| 권한 창 | Samsung 카메라 권한 창에서 통화 화면 안 줄어듦(2단계 수정) | PASS | 22:12:21 `user_leave_skipped`, `dock_shown` 0건 |
+| 홈→복귀 | iPhone 앱 밖 → 카메라 멈춤, active 복귀 → 재개 | PASS | 22:13:19 `paused_background` → Samsung `remote_state 0/5` 22:13:19 · 22:13:27 `resumed_foreground reason=app_active` → Samsung 재개 22:13:28 (이후 2회 더 같은 결과) |
+| 양쪽 끔 | 둘 다 끄면 음성 화면 | PASS(로그) | Samsung 22:13:38·iPhone 22:13:49 `local_stopped reason=button`, Samsung 활성 카메라 0 |
+| 종료 정리 | 영상 쓴 통화 종료 → 카메라 정리 | PASS | iPhone `ios_video_upgrade_released reason=remote_terminal` 22:14:09, Samsung `video_upgrade_released` |
+| 오디오 모드 | 전환 때 오디오 모드 그대로 | PASS(전환 직전 값) | `mode=VoiceChat category=PlayAndRecord outputs=Receiver` — 전환 뒤 모드 값은 미기록(NOT_PROVEN) |
+| iPhone 스피커 | 켠 쪽 스피커 전환 | NOT_PROVEN | `speaker_toggle enabled=true result=0` 이지만 `confirmed=false`(직후 조회값) — 실제로 스피커로 들렸는지는 Owner 귀 확인 필요 |
+
+- 설계 충돌(보고): §4-6 「오디오 모드 유지」와 「통화 상태 관리자 통화 종류 갱신」이 부딪힘(재감사) — 갱신하면 인터럽션 뒤 videoChat·스피커 기본으로 바뀌고 웹이 통화 종료로 볼 위험. **구현은 갱신하지 않음(오디오 모드 유지 쪽).** Owner 결정 필요.
+- 확인 못 함(NOT_PROVEN): 통화 화면 줄이기(작은 창) 뒤 재개 · 이어폰·블루투스 · 영상 통화 금지 방 · 긴급 끄기 · iPhone↔iPhone · iPhone 잠금 화면에서 받은 통화.
+- 기기 상태: iPhonebk 1.3.0 (76) 그대로(빌드 보호 장치가 76 미만 빌드를 막음). Samsung 마이크·카메라 권한 원래대로 끔, 96 그대로.
+- 앱 처음 실행: Samsung 1회(허용 범위) + iPhone 1회(Owner 아이콘).
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.

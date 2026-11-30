@@ -151,6 +151,8 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   // 재감사 D-5 (Owner 「D-5 진행」 2026-11-03) — 활성 관리자 전원이 쓸 수 있던 광고 쓰기 3경로
   { page: "/admin/advertising/direct/popup", route: "advertising/direct-popup/route.ts", method: "POST" },
   { page: "/admin/advertising/placements", route: "advertising/reorder-hero-banners/route.ts", method: "POST" },
+  // 라운지 배너 자리 상한 저장 (2026-11-30)
+  { page: "/admin/advertising/lounge-slots", route: "feed-ads/lounge-slots/route.ts", method: "PATCH" },
   { page: "/admin/platform-event-owner-requests", route: "platform-event-owner-requests/[requestId]/actions/route.ts", method: "POST" },
   // 재감사 S-2 (H-4) — 화면 버튼이 권한을 보지 않던 쓰기 4경로
   { page: "/admin/ptr-reveal-ads", route: "platform-popup-campaigns/route.ts", method: "POST" },

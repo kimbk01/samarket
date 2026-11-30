@@ -1,6 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { feedAdPoolRemaining, type FeedAdPoolOccupancyRow } from "@/lib/ads/feed-ad-pool-capacity";
+import {
+  feedAdPoolRemaining,
+  type FeedAdPoolCapacitySetting,
+  type FeedAdPoolOccupancyRow,
+} from "@/lib/ads/feed-ad-pool-capacity";
 
 /**
  * 재감사 S-1 (F-3) · 광고 S-3: 피드 배너 풀 수용량을 **서버도** 지킨다 — 어드민 등록 화면·노출 위치 지도와 같은 규칙
@@ -27,10 +31,13 @@ export async function loadFeedAdPoolRemaining(
   target: { targetCategoryId?: string | null; targetTopicSlug?: string | null; excludeCampaignId?: string | null } = {},
   nowMs: number = Date.now()
 ): Promise<{ ok: true; used: number; capacity: number; remaining: number } | { ok: false }> {
-  const { data, error } = await sb
-    .from("feed_ad_campaigns")
-    .select("id, placement, status, end_at, target_category_id, target_topic_slug")
-    .eq("placement", placement);
+  const [{ data, error }, settings] = await Promise.all([
+    sb
+      .from("feed_ad_campaigns")
+      .select("id, placement, status, end_at, target_category_id, target_topic_slug")
+      .eq("placement", placement),
+    loadFeedAdPoolCapacitySettings(sb),
+  ]);
   if (error) return { ok: false };
   const rows: FeedAdPoolOccupancyRow[] = (data ?? []).map((r) => {
     const row = r as Record<string, unknown>;
@@ -43,5 +50,21 @@ export async function loadFeedAdPoolRemaining(
       targetTopicSlug: (row.target_topic_slug as string | null | undefined) ?? null,
     };
   });
-  return { ok: true, ...feedAdPoolRemaining(rows, placement, target, nowMs, target.excludeCampaignId ?? null) };
+  return { ok: true, ...feedAdPoolRemaining(rows, placement, target, nowMs, target.excludeCampaignId ?? null, settings) };
+}
+
+/**
+ * 위치별 상한 설정 (DB `feed_ad_pool_capacity_settings` · 2026-11-30) — 읽기 실패·표 없음이면 빈 목록(코드 기본값 9·6·3).
+ * 마지막 판정은 DB 트리거가 같은 표로 한다.
+ */
+export async function loadFeedAdPoolCapacitySettings(sb: SupabaseClient): Promise<FeedAdPoolCapacitySetting[]> {
+  const { data, error } = await sb.from("feed_ad_pool_capacity_settings").select("placement, target, capacity");
+  if (error || !Array.isArray(data)) return [];
+  return data
+    .map((r) => ({
+      placement: String((r as { placement?: string }).placement ?? "").toUpperCase(),
+      target: String((r as { target?: string }).target ?? ""),
+      capacity: Math.floor(Number((r as { capacity?: number }).capacity ?? 0)),
+    }))
+    .filter((r) => r.placement && r.capacity > 0);
 }

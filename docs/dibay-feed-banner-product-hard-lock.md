@@ -28,8 +28,8 @@ It does **not** claim Analytics, Notification, Legacy cleanup, or Native Cap cha
 Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items reopen 2026-08-10 SSOT connect**):
 
 - **Community surface:** ALL (latest|popular) → `COMMUNITY_HOME`; TOPIC → `COMMUNITY_TOPIC:<slug>`; LOCAL → no Feed Banner
-- **ALL candidate pool:** `COMMUNITY_HOME` campaigns + all active `COMMUNITY_TOPIC` campaigns → existing rotation
-- **TOPIC candidate pool:** matching `COMMUNITY_TOPIC` only (no cross-topic; no HOME bleed)
+- **ALL candidate pool:** (2026-11-30) 라운지 전체 배너(`COMMUNITY_HOME`)만 → 공정한 무작위 배분
+- **TOPIC candidate pool:** (2026-11-30) matching `COMMUNITY_TOPIC` + 라운지 전체 배너 (no cross-topic)
 - Surface SSOT: `resolveCommunityFeedSurface` shared by chips / URL / posts / banner / `/api/feed-ads/active`
 - Cadence: gaps ∈ **[4,6]** deterministic (`FeedAdSlotPolicy`); rerender/pagination stable; DB pagination has no ad rows
 - Slot items: up to **3 distinct campaigns** per slot (`selectCampaignsForPlacement`); creative 1–3 remains per-campaign metadata
@@ -54,13 +54,13 @@ Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items
 
 | Concern | Decision |
 |---|---|
-| Community surface | **ALL** (latest\|popular) → `COMMUNITY_HOME`. TOPIC → `COMMUNITY_TOPIC:<slug>`. **LOCAL → no Feed Banner**. |
-| ALL candidate pool | HOME + all active TOPIC campaigns → `selectCampaignsForPlacement` |
-| TOPIC candidate pool | Matching TOPIC only |
+| Community surface | **2026-11-30 잠금 재개 (Owner 「권장안대로 승인」)**: 전체(latest\|popular)·**추천** → `COMMUNITY_HOME` = **라운지 전체 배너만**. TOPIC → `COMMUNITY_TOPIC:<slug>` = **그 주제 배너 + 라운지 전체 배너**(한 줄로 함께 무작위). **LOCAL → no Feed Banner**. 설계 `docs/audit/lounge-pawn-banner-2026-11-30/slot-contract-design.html` §3 |
+| ALL candidate pool | 라운지 전체 배너(COMMUNITY_HOME)만 (2026-11-30 — 예전 「HOME + 모든 TOPIC」 대체) |
+| TOPIC candidate pool | 같은 주제 TOPIC + 라운지 전체 배너(COMMUNITY_HOME) (2026-11-30) |
 | Surface authority | `lib/community/resolve-community-feed-surface.ts` |
 | Cadence | Gaps **4–6** content between ad slots — `lib/ads/feed-ad-slot-policy.ts`. No `Math.random()`. **거래 격자(2026-11-04 정정 · D-23 · FB-C07):** 광고는 2칸 전체 한 줄이라 「앞 광고 뒤 글 **4~6개 이후, 줄이 끝나는 첫 자리**」에 넣는다(`lib/trade/marketplace/plan-trade-grid-feed-ads.ts` · 글이 줄을 끝낸 자리만 — 끼운 샘플 카드(1칸)가 홀짝을 바꾸면 광고 사이 글이 gap 보다 많아질 수 있다. 시험 `plan-trade-grid-feed-ads-sample-table.test.ts`). 커뮤니티 1열 피드는 4~6 그대로. |
 | Session seed | `feedSessionId` via `lib/ads/feed-ad-session.ts` (sessionStorage per surfaceKey; not remount-minted) |
-| Selector | Stable hash + hour bucket + anti-repeat — `selectCampaignsForPlacement` (max 3 / slot). **day-bucket-only REOPENED.** Owner 결정 O-9 (2026-11-03): 공정 회전 **유지** — 어드민 「후보 우선순위」는 후보 50개 초과 때만 쓰인다. |
+| Selector | 거래: Stable hash + hour bucket + anti-repeat — `selectCampaignsForPlacement` (max 3 / slot). **라운지 (2026-11-30)**: 공정한 무작위 — 화면 세션 씨앗(앱 열기·당겨 새로고침마다 새로)으로 그 화면 광고 전부를 고르게 섞고 3개씩 자리 1·2·3…에 배분, 한 바퀴 겹침 없음, 순서·우선순위 저장 없음 — `lib/ads/feed-ad-random-slots.ts`. 공정성 = 어드민 「라운지 배너 자리」 노출 몫 ±30% 경고. |
 | Multi-advertiser | Slot may show up to **3 distinct campaigns** L→R |
 | Member limit | One **current** campaign per member — `findCurrentFeedAdBanner` / `isFeedAdDisplayStatusBlockingNewCreate` |
 | Creatives | 1 request → 1 campaign → **1–3** creatives (per-campaign). Slot items ≠ creative slides. |
@@ -123,6 +123,7 @@ Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items
 - Raw `point_ledger` INSERT / balance patch bypassing `adjustUserPoints` / hold writers
 - Put ads into DB pagination rows
 - Topic feed showing other-topic or inventing multi-topic schema
+- 라운지 배너 순서를 사람이 정하거나(우선순위·결제 금액) 자리를 고정하는 것 (2026-11-30: 공정한 무작위)
 
 ---
 

@@ -67,8 +67,10 @@ describe("CUT R5 placement inventory", () => {
   });
 
   it("Feed capacity is N/3 with no fake slots", () => {
-    expect(feedAdPoolCapacity("COMMUNITY_HOME")).toBe(3);
-    expect(feedAdPoolCapacity("COMMUNITY_TOPIC")).toBe(3);
+    // 라운지 상한 = 전체 9 · 주제 6 (Owner 승인 2026-11-30 · 어드민 설정값이 있으면 그 값)
+    expect(feedAdPoolCapacity("COMMUNITY_HOME")).toBe(9);
+    expect(feedAdPoolCapacity("COMMUNITY_TOPIC")).toBe(6);
+    expect(feedAdPoolCapacity("COMMUNITY_TOPIC", { target: "food", settings: [{ placement: "COMMUNITY_TOPIC", target: "food", capacity: 4 }] })).toBe(4);
     expect(feedAdPoolCapacity("TRADE_HOME")).toBe(3);
     expect(feedAdPoolCapacity("TRADE_CATEGORY")).toBe(3);
 
@@ -80,8 +82,8 @@ describe("CUT R5 placement inventory", () => {
     ]);
     const home = pools.find((p) => p.placementKey === "COMMUNITY_HOME")!;
     expect(home.used).toBe(2);
-    expect(home.capacity).toBe(3);
-    expect(home.remaining).toBe(1);
+    expect(home.capacity).toBe(9);
+    expect(home.remaining).toBe(7);
     expect(home.status).toBe("available");
     expect(home.createHref).toBe("/admin/advertising/direct/community");
     expect(home.campaigns).toHaveLength(2);

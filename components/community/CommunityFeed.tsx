@@ -57,7 +57,7 @@ import {
   planFeedAdSlots,
   shouldInjectFeedAdAtContentIndex,
 } from "@/lib/ads/feed-ad-slot-policy";
-import { getOrCreateFeedAdSessionId } from "@/lib/ads/feed-ad-session";
+import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 import { resolveCommunityFeedSurface } from "@/lib/community/resolve-community-feed-surface";
 import { feedAdPoolRefreshDelayMs, type FeedAdPublicCampaign } from "@/lib/ads/feed-ad-public-projection";
 import type { ActiveAdFeedItem } from "@/lib/ads/types";
@@ -502,9 +502,15 @@ export function CommunityFeed({
     () => resolveCommunityFeedSurface(category, navSelection.kind),
     [category, navSelection.kind]
   );
+  /**
+   * 당겨 새로고침 횟수 — 새로고침 처리 함수가 그 화면의 세션 id 를 새로 만든 뒤 올린다(다시 읽게만 함).
+   * 탭을 오가도 저장된 id 를 다시 읽을 뿐 새로 섞지 않는다 (설계 §2 · 2026-11-30 재감사 1).
+   */
+  const [feedAdShuffleEpoch, setFeedAdShuffleEpoch] = useState(0);
   const feedAdSessionId = useMemo(
     () => getOrCreateFeedAdSessionId(feedAdSurface.surfaceKey),
-    [feedAdSurface.surfaceKey]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- epoch 는 새로고침 뒤 저장값을 다시 읽는 신호
+    [feedAdSurface.surfaceKey, feedAdShuffleEpoch]
   );
 
   /**
@@ -1126,6 +1132,9 @@ export function CommunityFeed({
     );
     invalidateNeighborhoodFeedClientShortTtl();
     invalidatePhilifeNeighborhoodTopicOptionsCache();
+    // 라운지 배너: 당겨 새로고침 = 이 화면의 자리·순서 새로 섞기 (세션 id 새로 만들고 다시 읽게 함)
+    renewFeedAdSessionId(feedAdSurface.surfaceKey);
+    setFeedAdShuffleEpoch((n) => n + 1);
     feedSessionRef.current += 1;
     const session = feedSessionRef.current;
     const topicRefresh = fetchPhilifeNeighborhoodTopicOptions()
@@ -1141,7 +1150,7 @@ export function CommunityFeed({
     /* 주제 칩은 부가 갱신 — 결과 판정은 피드 본문 기준 */
     const [feedOutcome] = await Promise.all([fetchPage(0, false, session, false, true), topicRefresh]);
     return feedOutcome;
-  }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage]);
+  }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage, feedAdSurface.surfaceKey]);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {

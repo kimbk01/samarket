@@ -203,6 +203,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "trade-events": "admin_menu_domain_events",
   "community-ad-placements": "admin_menu_domain_ad_placements",
   "community-banners": "admin_menu_domain_banners",
+  "community-lounge-ad-slots": "admin_lounge_slots_title",
   "community-popups": "admin_menu_domain_popups",
   "community-ptr-ads": "admin_menu_domain_ptr_ads",
   "community-events": "admin_menu_domain_events",
@@ -1100,6 +1101,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           // 재감사 G-06: 커뮤니티 광고 위치·배너·팝업 (공통 화면 `?domain=community`)
           { key: "community-ad-placements", title: "", path: "/admin/advertising/placements?domain=community", entryAlias: true, status: "done" },
           { key: "community-banners", title: "", path: "/admin/advertising/banners?domain=community", entryAlias: true, status: "done" },
+          // 라운지 배너 자리 (2026-11-30) — 화면별 광고·상한·무작위 미리보기·공정성
+          { key: "community-lounge-ad-slots", title: "", path: "/admin/advertising/lounge-slots", status: "done" },
           { key: "community-popups", title: "", path: "/admin/platform-popup?domain=community", entryAlias: true, status: "done" },
           { key: "community-ptr-ads", title: "", path: "/admin/ptr-reveal-ads?domain=community", entryAlias: true, status: "done" },
           { key: "community-events", title: "", path: "/admin/platform-events?domain=community", entryAlias: true, status: "done" },

@@ -24,7 +24,7 @@ import {
   feedAdPlacementHumanLabel,
   isFeedAdCommunityTopicTargetAllowed,
 } from "@/lib/ads/feed-ad-placement";
-import type { FeedAdProduct } from "@/lib/ads/feed-ad-products";
+import { feedAdProductMatchesPlacement, type FeedAdProduct } from "@/lib/ads/feed-ad-products";
 import {
   feedAdStandardPixelLabel,
 } from "@/lib/ads/feed-ad-geometry";
@@ -329,13 +329,24 @@ export default function MemberFeedAdRequestPage() {
     if (destMode === "own_content") void loadOwnContent();
   }, [destMode, loadOwnContent]);
 
-  const selected = catalog.find((p) => p.id === productId) ?? null;
+  /** 라운지 상품 구분 (2026-11-30): 전체 배너 상품 = 「라운지 전체」 · 주제 배너 상품 = 「주제」 */
+  const scopedCatalog = useMemo(
+    () => catalog.filter((p) => feedAdProductMatchesPlacement(p, placement)),
+    [catalog, placement]
+  );
+  useEffect(() => {
+    // 나오는 곳을 바꾸면 그 곳에 맞는 상품으로 (지금 고른 상품이 맞지 않을 때만)
+    if (!productId || scopedCatalog.some((p) => p.id === productId)) return;
+    const next = scopedCatalog.find((p) => balance == null || p.pointCost <= balance) ?? scopedCatalog[0];
+    setProductId(next?.id ?? "");
+  }, [scopedCatalog, productId, balance]);
+  const selected = scopedCatalog.find((p) => p.id === productId) ?? null;
   const affordableCatalog = useMemo(() => {
-    if (balance == null) return catalog;
-    return catalog.filter((p) => p.pointCost <= balance);
-  }, [catalog, balance]);
+    if (balance == null) return scopedCatalog;
+    return scopedCatalog.filter((p) => p.pointCost <= balance);
+  }, [scopedCatalog, balance]);
   const allUnaffordable =
-    balance != null && catalog.length > 0 && affordableCatalog.length === 0;
+    balance != null && scopedCatalog.length > 0 && affordableCatalog.length === 0;
 
   /** D-7 ①: 위치·업종/주제가 바뀌면 남은 자리를 다시 묻는다 (`GET /api/me/feed-ad-requests?pool=`) */
   useEffect(() => {
@@ -1176,7 +1187,7 @@ export default function MemberFeedAdRequestPage() {
             {balance == null ? "—" : formatMypagePoint(balance, { lang: language })}
           </p>
           <div className="space-y-2">
-            {catalog.map((p) => {
+            {scopedCatalog.map((p) => {
               const unaffordable = balance != null && p.pointCost > balance;
               const shortfall =
                 balance != null && unaffordable ? p.pointCost - balance : null;
