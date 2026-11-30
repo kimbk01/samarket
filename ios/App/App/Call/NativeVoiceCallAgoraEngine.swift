@@ -794,8 +794,9 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
   func rtcEngine(_ engine: AgoraRtcEngineKit, didVideoEnabled enabled: Bool, byUid uid: UInt) {
     guard let sid = currentRemoteSid(uid) else { return }
     DibayCallLog.info("ios_video_upgrade_remote_camera", sessionId: sid, detail: "uid=\(uid) enabled=\(enabled) src=enable_video")
-    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    // 통화 상태 조회(runtime queue.sync)는 Agora 콜백 스레드에서 하지 않는다(종료 경로와 서로 기다림 방지) — 메인에서.
     DispatchQueue.main.async {
+      guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
       state.remoteCameraEnabled = enabled
       NativeVoiceCallVideoUpgrade.notifyChanged(sid)
     }
@@ -804,8 +805,9 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
   func rtcEngine(_ engine: AgoraRtcEngineKit, didLocalVideoEnabled enabled: Bool, byUid uid: UInt) {
     guard let sid = currentRemoteSid(uid) else { return }
     DibayCallLog.info("ios_video_upgrade_remote_camera", sessionId: sid, detail: "uid=\(uid) enabled=\(enabled) src=enable_local_video")
-    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    // 통화 상태 조회(runtime queue.sync)는 Agora 콜백 스레드에서 하지 않는다(종료 경로와 서로 기다림 방지) — 메인에서.
     DispatchQueue.main.async {
+      guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
       state.remoteCameraEnabled = enabled
       NativeVoiceCallVideoUpgrade.notifyChanged(sid)
     }
@@ -814,8 +816,8 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
   func rtcEngine(_ engine: AgoraRtcEngineKit, didVideoMuted muted: Bool, byUid uid: UInt) {
     guard let sid = currentRemoteSid(uid) else { return }
     DibayCallLog.info("ios_video_upgrade_remote_mute", sessionId: sid, detail: "uid=\(uid) muted=\(muted)")
-    guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
     DispatchQueue.main.async {
+      guard let state = NativeVoiceCallVideoUpgrade.live(sid) else { return }
       state.remoteVideoUnmuted = !muted
       // 송출 재개만 와도 카메라 켜짐으로 본다(이미 영상을 켠 상대에 다시 접속한 경우 등) — Android 와 같음.
       if !muted { state.remoteCameraEnabled = true }
@@ -845,8 +847,9 @@ extension NativeVoiceCallAgoraEngine: AgoraRtcEngineDelegate {
     } else {
       on = nil
     }
-    guard let on, let st = NativeVoiceCallVideoUpgrade.live(sid) else { return }
+    guard let on else { return }
     DispatchQueue.main.async {
+      guard let st = NativeVoiceCallVideoUpgrade.live(sid) else { return }
       st.remoteCameraEnabled = on
       st.remoteVideoUnmuted = on
       NativeVoiceCallVideoUpgrade.notifyChanged(sid)
