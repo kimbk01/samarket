@@ -36,7 +36,13 @@ public final class NativeCallInAppNoticeOverlay {
     RECONNECTING,
     NETWORK_WARNING,
     PERMISSION_REQUIRED,
-    MIC_MUTE_FAILED
+    MIC_MUTE_FAILED,
+    /** 음성→영상 전환: 영상 통화 금지 방(매장 주문·거래 채팅 정책). */
+    VIDEO_NOT_ALLOWED,
+    /** 음성→영상 전환 실패(서버·카메라). 통화는 음성으로 유지. */
+    VIDEO_FAILED,
+    /** 음성→영상 전환: 카메라 권한 거부 — 통화는 음성으로 유지. */
+    CAMERA_REQUIRED
   }
 
   private static final int BANNER_HEIGHT_DP = 72;
@@ -248,6 +254,9 @@ public final class NativeCallInAppNoticeOverlay {
         return DANGER;
       case NETWORK_WARNING:
       case MIC_MUTE_FAILED:
+      case VIDEO_NOT_ALLOWED:
+      case VIDEO_FAILED:
+      case CAMERA_REQUIRED:
         return WARN_BG;
       case PEER_BUSY:
       case PEER_DECLINED:
@@ -310,6 +319,15 @@ public final class NativeCallInAppNoticeOverlay {
         break;
       case PERMISSION_REQUIRED:
         res = R.string.dibay_call_notice_permission_required;
+        break;
+      case VIDEO_NOT_ALLOWED:
+        res = R.string.dibay_call_notice_video_not_allowed;
+        break;
+      case VIDEO_FAILED:
+        res = R.string.dibay_call_notice_video_failed;
+        break;
+      case CAMERA_REQUIRED:
+        res = R.string.dibay_call_notice_camera_required;
         break;
       default:
         res = R.string.dibay_call_notice_call_failed;

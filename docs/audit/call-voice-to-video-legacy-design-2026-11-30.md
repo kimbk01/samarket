@@ -239,6 +239,41 @@
 
 ---
 
+## 12. 1단계 반영 결과 (2026-11-30)
+
+- 운영 DB 적용 20:47 PHT (Owner 「DB 적용 승인」): 칸 2개 boolean·not null·기본 false, 7,381행 모두 false, 적용 전 진행 중 통화 0건.
+- PR kimbk01/samarket#741 병합 20:55:40 PHT (Owner 「병합」) → 운영 `/api/app/web-version` = **5c6f8f9** 확인 21:00:52 PHT.
+- 실기(구버전 앱, 웹만 바뀐 상태 회귀 확인) — Samsung q테스트1 1.2.9 (95) → iPhonebk 김봉기 1.3.0 (75):
+  - `7697e60a` 21:02:48 부재중 — 푸시 발송 200(sandbox), Owner 「울렸는데 못 받음」 → 수신 정상, 응답 못 함.
+  - `8faaf4bc` 21:04:29 발신 → 21:04:34 수락 → **2분 9초 유지** → 21:06:43 정상 종료(`ended_by_caller`). 통화 중 양쪽 heartbeat 계속 기록(21:06:21·21:06:25 — 조회 시각 21:06:28 기준 3~7초 전), 90초 넘어 끊김 없음. 전환 칸 양쪽 false 그대로(구버전 앱은 값을 안 보냄 — 설계대로).
+  - 같은 시각 다른 통화 `9fcfa983`(BK ↔ 김양수, 영상, 20:57 수락, 작업자 시험 아님)도 21:06:50 까지 heartbeat 정상.
+  - Samsung 마이크 권한 시험 뒤 원래대로 끔. 앱 실행 1회(Owner 허용 파일 2회 중).
+- 판정: 서버 반영 후 구버전 앱 음성 통화 Android→iPhone 수신·유지·종료 **PASS**(위 1건). 영상 통화·iPhone→Android 방향·거절·취소 등 나머지 행렬은 이번에 안 함 — NOT_PROVEN(이번 변경은 연결 뒤 heartbeat 만 바꿈).
+
+## 13. 2단계(Android) 실기 결과 (2026-11-30 21:37~21:46 PHT)
+
+- 빌드: 브랜치 `feat/call-video-upgrade-android`(main 5c6f8f9 기준) release 서명 **1.2.9 (96)**. 독립 재감사 2회 반영 뒤 + 실기 결함 1건 수정 뒤 빌드.
+- 기기: Xiaomi 24076RP19G(Android 16) zxzx11 · Samsung SM-M156S(Android 16) q테스트1, 둘 다 96. 운영 서버 5c6f8f9(1단계 반영).
+- 통화 `a2ea055e` 21:38:06 Xiaomi→Samsung 음성 · `4487d239` 21:44:46 재시험.
+
+| # | 항목 | 결과 | 근거(시각 PHT·로그·화면) |
+|---|---|---|---|
+| 전환 가능 | 양쪽 96 → 영상 버튼 켜짐 | PASS | heartbeat `available=true` Xiaomi 21:38:18 · Samsung 21:38:29, 화면 캡처 |
+| 일반 음성 회귀 | 연결 때 잘못된 「상대 영상 켜짐」 신호 없음 | PASS | 연결 직후 `remote_camera enabled=false` 만, `remote_mute muted=false` 없음 |
+| T5 | 미리보기 열기 → 상대는 음성 화면 그대로 → 취소 | PASS | Samsung 캡처 음성 모양, 취소 뒤 활성 카메라 0, 서버 `call_kind` voice |
+| T1 | Xiaomi 영상 공유 → Samsung 묻지 않고 영상 표시 | PASS | 송출 21:39:19.755 → Samsung 첫 화면 21:39:20.983(약 1.2초), 「눌러서 카메라 켜기」 표시, Xiaomi 스피커 켜짐 |
+| T3 | Samsung 도 카메라(권한 창 → 이번만 허용) → 양쪽 영상 | PASS(수정 후) | 송출 21:40:00.888 → Xiaomi 첫 화면 21:40:00.820(기기 시계 차) / 재시험 21:45:37 → 0.6초 |
+| 결함 | 카메라 권한 창이 뜨면 통화 화면이 작은 띠(Dock)로 줄어듦 | FAIL → 수정 → PASS | 21:39:39 `dock_shown source=user_leave` → 4ace2f692 → 재시험 21:45:12 `user_leave_skipped`, 줄어듦 0건 |
+| T10 | 홈 → 작은 창 → 카메라 멈춤, 돌아오면 재개 | PASS | `paused_background reason=pip` 21:40:19 → Samsung `remote_state 0/5` 21:40:20 · 복귀 21:41:52 `resumed_foreground` → Samsung 영상 재개 21:41:53 |
+| T4 | 양쪽 끔 → 음성 화면 모양 복귀 | PASS | 21:42:07·09 `local_stopped`, Samsung 캡처 아바타 화면, 양쪽 활성 카메라 0 |
+| T9 | 영상 중 종료 → 카메라 정리 | PASS | 양쪽 `video_upgrade_released reason=leave`, 활성 카메라 0, 남은 통화 0 |
+| 소리 | 켠 쪽만 스피커, 받은 쪽 그대로 | PASS | Xiaomi·Samsung 각자 켤 때 `speaker_toggle enabled=true headset=false`, 받은 쪽 변화 없음 |
+
+- **설계서 정정(작업자 잘못)**: §3·§6·§8 에 「전환한 통화도 통화 기록은 시작 종류(음성)」라고 적었으나, 운영 DB 통화 기록 `a2ea055e` 은 **video(250초)**, 홈 최근 통화도 「영상 통화」로 표시. 통화 종료 때 세션 종류가 기록에 반영되는 것으로 보임(코드 확인 전). → Owner 결정 §8-1 은 「지금 동작 = 영상으로 남음」 기준으로 다시 묻는다.
+- 확인 못 함(NOT_PROVEN): iPhone 상대(3단계 전 — 상대가 iPhone 이면 버튼 회색이어야 함, 미측정) · 이어폰·블루투스(T11) · 근접 센서(T12) · 영상 통화 금지 방(T7) · 서버 긴급 끄기(T13) · Android 14 미만 기기.
+- 기기 상태: 두 폰 **1.2.9 (96) 그대로**(95 로 내리기는 Android 가 막음 — 삭제·재로그인 필요). Samsung 카메라·마이크 권한은 원래대로 끔.
+- 앱 처음 실행: 이 실기 4회(Owner 허용 파일 7) → 예상 운영 Supabase 약 780건.
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.

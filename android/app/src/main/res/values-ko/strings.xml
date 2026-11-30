@@ -46,6 +46,13 @@
     <string name="dibay_video_camera_flip">카메라 전환</string>
     <string name="dibay_video_camera_on">카메라 켬</string>
     <string name="dibay_video_camera_off">카메라 끔</string>
+    <string name="dibay_video_upgrade_preview_title">영상 미리보기</string>
+    <string name="dibay_video_upgrade_share">영상 공유</string>
+    <string name="dibay_video_upgrade_cancel">취소</string>
+    <string name="dibay_video_upgrade_tap_hint">눌러서 카메라 켜기</string>
+    <string name="dibay_call_notice_video_not_allowed">이 대화에서는 영상 통화를 쓸 수 없어요</string>
+    <string name="dibay_call_notice_video_failed">영상으로 바꾸지 못했어요</string>
+    <string name="dibay_call_notice_camera_required">카메라 권한을 켜야 영상을 보낼 수 있어요</string>
     <string name="dibay_video_peer_camera_off">카메라 꺼짐</string>
     <string name="dibay_video_network_quality_good">좋음</string>
     <string name="dibay_video_network_quality_poor">나쁨</string>

@@ -1056,6 +1056,8 @@ public final class NativeVoiceCallRuntime {
       com.dibay.app.call.NativePresenceLeaseRenewOwner.stop(sid, reason);
       com.dibay.app.call.NativeCallProximityOwner.stop(sid, reason);
       NativeOutgoingRingbackOwner.stop(sid, reason);
+      // 음성→영상 전환 상태 정리(카메라·영상 자체는 엔진 leave 가 정리 — videoUsedThisCall).
+      NativeVoiceCallVideoUpgrade.clear(sid);
       cancelMissed(sid);
       if (!skipAgoraLeaveForTests) {
         NativeVoiceCallLog.info(
