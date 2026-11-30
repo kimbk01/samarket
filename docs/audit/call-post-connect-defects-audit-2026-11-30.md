@@ -59,7 +59,7 @@ Owner 지시(2026-11-30): 「통화가 완료된 시점에 앱으로 안 돌아�
 
 ### 1-2. 실기 재현 1회차 (2026-11-30 14:31~14:33 PHT · Owner 「준비됨, 진행」)
 
-조건: 받는 쪽 iPhonebk (iPhone 14 Pro Max, 계정 BK 631a4438, 1.2.9 (68), 앱 완전 종료 후 잠금) · 거는 쪽 Samsung SM-M156S (q테스트1, 1.2.8 (89)) · 영상 통화 eaf12da3 · Production webSha 22017ee.
+조건: 받는 쪽 **계정 BK 631a4438 의 iPhone (기기 id 7ce3219f, 1.2.9 (68))** — 앱 완전 종료 후 잠금. ※ 정정(15:00 PHT): 처음엔 iPhonebk(14 Pro Max)라고 적었으나 운영 `user_devices` 확인 결과 iPhonebk 는 계정 「김봉기」(기기 id cbb3b394)이고, BK 계정 기기는 다른 iPhone(같은 시각 인트로 세션이 1.2.9 (70) 을 설치한 iPhone 13 mini 로 보임 — 기기 대응은 확인 못 함). 재현 결과(통화 중 재로드·「다시 시도」 Owner 눈 확인)는 그대로 유효 · 거는 쪽 Samsung SM-M156S (q테스트1, 1.2.8 (89)) · 영상 통화 eaf12da3 · Production webSha 22017ee.
 
 | 시각 (PHT) | 서버 (운영 DB) | iPhone 웹 (Vercel `[dibay-entry]`) |
 |---|---|---|

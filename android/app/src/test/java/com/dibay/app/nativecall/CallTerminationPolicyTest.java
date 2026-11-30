@@ -100,4 +100,25 @@ public class CallTerminationPolicyTest {
       assertFalse(CallTerminationPolicy.isAgoraFatalConnectionState(state));
     }
   }
+
+  /** 11-30 결함: 상대 앱이 죽어 Agora DROPPED 가 와도 통화가 끝나지 않아 무기한 통화 중으로 남았다. */
+  @Test
+  public void remoteDropped_endsCall_quitHandledSeparately_audienceIgnored() {
+    // Agora 공식 값과 같은지 — SDK 상수가 바뀌면 여기서 깨진다.
+    assertEquals(1, io.agora.rtc2.Constants.USER_OFFLINE_DROPPED);
+    assertTrue(CallTerminationPolicy.isAgoraRemoteDroppedTerminal(io.agora.rtc2.Constants.USER_OFFLINE_DROPPED));
+    assertFalse(CallTerminationPolicy.isAgoraRemoteDroppedTerminal(io.agora.rtc2.Constants.USER_OFFLINE_QUIT));
+    assertFalse(CallTerminationPolicy.isAgoraRemoteDroppedTerminal(2)); // BECOME_AUDIENCE
+    // 끝내는 경로는 MEDIA_FATAL → 연결 중 통화도 TERMINATE (서버 end 전파)
+    assertEquals(Decision.TERMINATE, CallTerminationPolicy.decide(Cause.MEDIA_FATAL, Phase.CONNECTED));
+  }
+
+  /** 11-30 결함: 수락 뒤 받는 쪽 실패가 reject 로 나가 서버가 거부 → 통화가 active 로 남았다. */
+  @Test
+  public void failPropagation_calleeAfterAcceptSendsEnd() {
+    assertEquals("end", CallTerminationPolicy.failPropagationAction(true, false));
+    assertEquals("end", CallTerminationPolicy.failPropagationAction(true, true));
+    assertEquals("reject", CallTerminationPolicy.failPropagationAction(false, true));
+    assertEquals("end", CallTerminationPolicy.failPropagationAction(false, false));
+  }
 }

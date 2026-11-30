@@ -1002,6 +1002,14 @@ public final class NativeVideoCallAgoraEngine {
             if (currentListener != null) currentListener.onRemotePeerLeft("agora_user_offline_quit");
             return;
           }
+          // 상대 앱이 죽거나 망이 끊겨 Agora 가 재연결을 기다린 뒤 내린 판정(DROPPED) — 통화를 끝낸다(iOS 와 같은 규칙).
+          // 끝내지 않으면 상대는 돌아오지 않고 서버도 한쪽 신호만으로는 끝내지 않아 이 기기는 무기한 통화 중으로 남는다.
+          // docs/audit/call-peer-dropped-end-design-2026-11-30.md
+          if (com.dibay.app.nativecall.CallTerminationPolicy.isAgoraRemoteDroppedTerminal(reason)) {
+            NativeVideoCallLog.warn("agora_remote_user_offline_dropped", sid, "uid=" + uid + " reason=" + reason);
+            if (currentListener != null) currentListener.onError("agora_remote_user_dropped reason=" + reason);
+            return;
+          }
           NativeVideoCallLog.info(
               "agora_remote_user_offline_ignored", sid, "uid=" + uid + " reason=" + reason);
         }
