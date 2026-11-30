@@ -57,7 +57,7 @@ export function parseInstallReferrer(raw: unknown): ParsedInstallReferrer {
   const s = raw.trim().slice(0, INSTALL_REFERRER_MAX);
   if (!s) return { ...EMPTY };
   // 한 번 더 인코딩된 리퍼러(utm_source%3D...)도 받는다
-  const text = !s.includes("=") && s.includes("%3D") ? safeDecode(s) : s;
+  const text = !s.includes("=") && /%3d/i.test(s) ? safeDecode(s) : s;
   const map = new Map<string, string>();
   for (const part of text.split("&")) {
     const i = part.indexOf("=");
@@ -74,6 +74,17 @@ export function parseInstallReferrer(raw: unknown): ParsedInstallReferrer {
     utmContent: clean(map.get("utm_content") ?? null),
     hasGclid: typeof gclid === "string" && gclid.trim().length > 0,
   };
+}
+
+/**
+ * 앱이 보낼지 정하는 기준 — 일시 실패(시간 초과·연결 끊김·서비스 일시 불가 등)는 보내지 않고 다음에 다시 읽는다.
+ * 처음 값을 지키는 표라 일시 실패를 「unavailable」로 굳히면 안 된다(재감사 2026-11-30 #1).
+ * 보내는 실패 = iOS · FEATURE_NOT_SUPPORTED(2) · DEVELOPER_ERROR(3) 처럼 다시 해도 같은 것뿐.
+ */
+export function shouldReportInstallReferrer(result: { available?: unknown; reason?: unknown } | null | undefined): boolean {
+  if (!result) return false;
+  if (result.available === true) return true;
+  return result.reason === "ios" || result.reason === "response_2" || result.reason === "response_3";
 }
 
 /** 플랫폼 + 리퍼러 → 출처 */
@@ -93,8 +104,9 @@ export function classifyInstallSource(input: {
   }
   if (src.includes("tiktok")) return "tiktok";
   if (src === "google" && (med === "cpc" || med === "paid")) return "google_ads";
-  if (src === "google-play" && med === "organic") return "organic";
-  if (!src && !med && !p.utmCampaign && !p.utmContent) return "organic";
+  const unset = (v: string) => !v || v === "(not set)" || v === "(not%20set)";
+  if (src === "google-play" && (med === "organic" || unset(med))) return "organic";
+  if (unset(src) && unset(med) && unset((p.utmCampaign ?? "").toLowerCase()) && !p.utmContent) return "organic";
   return "other";
 }
 

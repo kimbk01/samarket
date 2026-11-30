@@ -247,6 +247,14 @@ describe("설치 출처 1회 기록 (docs/audit/install-attribution-design-2026-
     expect(await sendInstallSourceIfDue("u-b")).toBe(true);
   });
 
+  it("일시 실패(시간 초과)는 보내지 않고, 다음에 정상으로 읽히면 보낸다", async () => {
+    installReferrer.mockImplementationOnce(async () => ({ available: false, reason: "timeout" }));
+    expect(await sendInstallSourceIfDue("u-t")).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await sendInstallSourceIfDue("u-t")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("앱 밖 브라우저에서는 아무것도 안 함", async () => {
     (window as unknown as { Capacitor?: unknown }).Capacitor = undefined;
     expect(await sendInstallSourceIfDue("u-c")).toBe(false);

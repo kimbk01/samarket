@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  shouldReportInstallReferrer,
   classifyInstallSource,
   epochSecondsToIso,
   parseInstallReferrer,
@@ -38,6 +39,11 @@ describe("classifyInstallSource", () => {
   it("Instagram", () => expect(android("utm_source=instagram.com")).toBe("meta"));
   it("우리 링크 표시 utm_source=meta", () => expect(android("utm_source=meta&utm_campaign=fb_fil")).toBe("meta"));
   it("TikTok", () => expect(android("utm_source=tiktok")).toBe("tiktok"));
+  it("Play 「(not set)」 은 자연", () => {
+    expect(android("utm_source=(not%20set)&utm_medium=(not%20set)")).toBe("organic");
+    expect(android("utm_source=google-play&utm_medium=(not%20set)")).toBe("organic");
+  });
+  it("소문자 %3d 로 한 번 더 인코딩된 것도 읽는다", () => expect(android("utm_source%3dtiktok")).toBe("tiktok"));
   it("그 밖", () => expect(android("utm_source=test&utm_campaign=qa")).toBe("other"));
   it("리퍼러를 못 읽음", () => expect(android("utm_source=meta", false)).toBe("unavailable"));
   it("iOS 는 항상 ios_unknown", () =>
@@ -51,5 +57,19 @@ describe("epochSecondsToIso", () => {
     expect(epochSecondsToIso(-5)).toBeNull();
     expect(epochSecondsToIso(1764400000000)).toBeNull();
     expect(epochSecondsToIso("x")).toBeNull();
+  });
+});
+
+describe("shouldReportInstallReferrer", () => {
+  it("읽음·iOS·영구 실패만 보낸다", () => {
+    expect(shouldReportInstallReferrer({ available: true })).toBe(true);
+    expect(shouldReportInstallReferrer({ available: false, reason: "ios" })).toBe(true);
+    expect(shouldReportInstallReferrer({ available: false, reason: "response_2" })).toBe(true);
+  });
+  it("일시 실패는 보내지 않는다(다음에 다시)", () => {
+    for (const reason of ["timeout", "disconnected", "response_1", "response_-1", "connect_failed", "read_failed", "build_failed"]) {
+      expect(shouldReportInstallReferrer({ available: false, reason })).toBe(false);
+    }
+    expect(shouldReportInstallReferrer(null)).toBe(false);
   });
 });

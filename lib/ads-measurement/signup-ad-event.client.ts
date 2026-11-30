@@ -6,6 +6,7 @@ import {
   subscribeRegistrationPending,
 } from "@/lib/auth/registration-pending-state.client";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { shouldReportInstallReferrer } from "@/lib/ads-measurement/install-source";
 
 /**
  * 「가입 완료」 광고 측정 신호 — 앱 안 광고 부품(Meta·Firebase·TikTok)으로 1회 보낸다.
@@ -142,6 +143,10 @@ export async function sendInstallSourceIfDue(userId: string): Promise<boolean> {
     ref = await DibayAdEvents.installReferrer();
   } catch {
     return false; // 구 앱 — 메서드 없음
+  }
+  if (!shouldReportInstallReferrer(ref)) {
+    installSourceThisRun.delete(userId); // 일시 실패 — 다음 판정 알림 때 다시 읽는다
+    return false;
   }
   try {
     const res = await fetch("/api/me/install-source", {
