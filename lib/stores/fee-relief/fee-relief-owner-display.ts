@@ -32,6 +32,8 @@ export function feeReliefFeeLabel(
   if (percent > 0 || (fixed <= 0 && !(deliveryPercent && deliveryPercent > 0))) parts.push(`${percent}%`);
   if (fixed > 0) parts.push(`₱${fixed}`);
   if (deliveryPercent && deliveryPercent > 0 && deliveryPart) parts.push(deliveryPart(deliveryPercent));
+  // 문구 함수 없이 배달비만 있는 경우에도 빈 표기는 내지 않는다
+  if (parts.length === 0) parts.push(`${percent}%`);
   return parts.join(" + ");
 }
 

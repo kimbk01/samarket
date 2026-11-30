@@ -188,6 +188,8 @@ describe("마무리 감사 수정 (2026-11-30 「한 번에 수정」)", () => {
     const part = (p: number) => `배달비 ${p}%`;
     expect(feeReliefFeeLabel(7, 10, 5, part)).toBe("7% + ₱10 + 배달비 5%");
     expect(feeReliefFeeLabel(0, 0, 5, part)).toBe("배달비 5%");
+    // 문구 함수가 없어도 빈 표기는 아니다
+    expect(feeReliefFeeLabel(0, 0, 5)).toBe("0%");
     const deliveryOnly = { normalFeePercent: 0, normalFixedFee: 0, normalDeliveryFeePercent: 5 };
     expect(feeReliefHasEffect(deliveryOnly)).toBe(true);
     expect(feeReliefNormalFeeLabel(deliveryOnly, part)).toBe("배달비 5%");

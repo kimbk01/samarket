@@ -122,7 +122,7 @@ export const storeFeeReliefMessages = {
     fee_relief_voided_note: "Canceled or refunded, so not in net fee cut",
     fee_relief_period_line: "By charge date {from} ~ {to} PHT",
     fee_relief_card_fee: "Fee {fee}",
-    fee_relief_fee_delivery_part: "delivery {pct}%",
+    fee_relief_fee_delivery_part: "Delivery {pct}%",
     fee_relief_card_window: "Orders that start cooking {window} PHT",
     fee_relief_card_saved_month: "Fees saved this month (net cut) · by charge date {from} ~ {to}",
     fee_relief_card_counts: "{n} orders with fee cut · {m} canceled ({amount}) not counted",

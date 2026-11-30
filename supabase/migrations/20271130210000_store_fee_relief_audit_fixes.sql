@@ -156,9 +156,10 @@ $$;
 REVOKE ALL ON FUNCTION public.store_fee_relief_launch_cover(uuid, uuid, timestamptz, boolean) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.store_fee_relief_launch_cover(uuid, uuid, timestamptz, boolean) TO service_role;
 
--- Changing rule p_rule_id to end at p_new_end (NULL = removed) is refused when a store it covers was covered up to its
--- signed date before the change and would not be after it. Only stores the rule covers are checked (a store already
--- short of its signed date does not block other changes). Returns the latest such signed end (exclusive), else NULL.
+-- Changing rule p_rule_id to end at p_new_end (NULL = removed) is refused when it makes a signed store's coverage end
+-- earlier than both its signed date and its coverage before the change. Only stores the rule covers are checked; a store
+-- already short of its signed date blocks only changes that shorten it further. Returns the latest such signed end
+-- (exclusive), else NULL.
 CREATE OR REPLACE FUNCTION public.store_fee_relief_signed_violation(p_rule_id uuid, p_new_end timestamptz)
 RETURNS timestamptz
 LANGUAGE sql
@@ -187,7 +188,7 @@ AS $$
            public.store_fee_relief_launch_cover(af.store_id, p_rule_id, p_new_end, true) AS c_new
       FROM affected af
   )
-  SELECT max(s_end) FROM cov WHERE c_old >= s_end AND c_new < s_end;
+  SELECT max(s_end) FROM cov WHERE c_new < LEAST(c_old, s_end);
 $$;
 REVOKE ALL ON FUNCTION public.store_fee_relief_signed_violation(uuid, timestamptz) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.store_fee_relief_signed_violation(uuid, timestamptz) TO service_role;

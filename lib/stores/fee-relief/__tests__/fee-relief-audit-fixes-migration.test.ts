@@ -59,8 +59,8 @@ describe("fee relief audit-fix migration", () => {
   it("F4: signed free periods are checked per affected store, on stop / change_end / cancel of launch rules", () => {
     const v = body("store_fee_relief_signed_violation");
     expect(v).toContain("x.is_launch_promise OR x.reason = 'launch_free_store:' || sg.store_id::text");
-    // 막는 것은 「바꾸기 전엔 서명 날짜까지 덮였는데 바꾼 뒤엔 아님」 (이미 짧던 매장은 다른 변경을 막지 않는다)
-    expect(v).toContain("WHERE c_old >= s_end AND c_new < s_end");
+    // 막는 것 = 그 매장의 덮임을 서명 날짜보다·바꾸기 전보다 짧게 만드는 변경 (이미 짧던 매장은 더 줄이는 변경만 막는다)
+    expect(v).toContain("WHERE c_new < LEAST(c_old, s_end)");
     // 덮임 = 지금부터 빈 기간 없이 이어지는 끝 (뒤에 빈 기간을 두고 시작하는 약속은 세지 않는다)
     const c = body("store_fee_relief_launch_cover");
     expect(c).toContain("z.starts_at <= v_cover AND z.e > v_cover");
