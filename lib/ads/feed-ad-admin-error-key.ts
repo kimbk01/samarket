@@ -22,6 +22,8 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   campaign_ended: "admin_feed_err_campaign_ended",
   member_requested_creative_only: "admin_feed_err_member_requested_creative_only",
   invalid_period: "admin_feed_err_invalid_period",
+  end_at_required: "admin_feed_err_end_at_required",
+  community_creative_pair_required: "admin_feed_err_community_creative_pair_required",
   invalid_priority: "admin_feed_err_invalid_priority",
   status_changed: "admin_feed_err_status_changed",
   topic_not_targetable: "admin_feed_err_topic_not_targetable",

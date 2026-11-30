@@ -27,16 +27,17 @@ import { holdPointsForFeedAdRequest } from "@/lib/ads/feed-ad-request-point-flow
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type CreativeIn = { imageUrl: string; altText?: string; headline?: string };
+type CreativeIn = { imageUrl: string; imageUrlWide?: string; altText?: string; headline?: string };
 
 function mapRequestRow(
   row: Record<string, unknown>,
   extras?: {
-    creatives?: { sortOrder: number; imageUrl: string; altText: string; headline: string }[];
+    creatives?: { sortOrder: number; imageUrl: string; imageUrlWide: string; altText: string; headline: string }[];
     startAt?: string | null;
     endAt?: string | null;
     campaignStatus?: string | null;
@@ -236,7 +237,7 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
     renewalsByReq.set(rid, cur);
   }
 
-  const byReq = new Map<string, { sortOrder: number; imageUrl: string; altText: string; headline: string }[]>();
+  const byReq = new Map<string, { sortOrder: number; imageUrl: string; imageUrlWide: string; altText: string; headline: string }[]>();
   for (const c of creatives ?? []) {
     const cr = c as Record<string, unknown>;
     const rid = String(cr.request_id ?? "");
@@ -244,6 +245,7 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
     list.push({
       sortOrder: Number(cr.sort_order ?? 1),
       imageUrl: String(cr.image_url ?? ""),
+      imageUrlWide: String(cr.image_url_wide ?? ""),
       altText: String(cr.alt_text ?? ""),
       headline: String(cr.headline ?? ""),
     });
@@ -505,6 +507,7 @@ export async function POST(req: NextRequest) {
   const creativesRaw = (Array.isArray(body.creatives) ? body.creatives : [])
     .map((c) => ({
       imageUrl: String(c.imageUrl ?? "").trim(),
+      imageUrlWide: String((c as CreativeIn).imageUrlWide ?? "").trim(),
       altText: String(c.altText ?? "").trim(),
       headline: String(c.headline ?? "").trim(),
     }))
@@ -518,13 +521,14 @@ export async function POST(req: NextRequest) {
   ).length > 3) {
     return NextResponse.json({ ok: false, error: "creatives_max_three" }, { status: 400 });
   }
+  // 라운지 배너 = 그림 2종(모바일형·와이드형) 모두 필수 (2026-11-30 설계)
+  const pairError = feedAdCommunitySlidesPairError(product.domain, creativesRaw);
+  if (pairError) return NextResponse.json({ ok: false, error: pairError }, { status: 400 });
   for (const c of creativesRaw) {
-    if (!isProductionReachableFeedAdCreativeUrl(c.imageUrl)) {
+    for (const url of [c.imageUrl, ...(product.domain === "community" ? [c.imageUrlWide] : [])]) {
+      if (isProductionReachableFeedAdCreativeUrl(url)) continue;
       return NextResponse.json(
-        {
-          ok: false,
-          error: feedAdCreativeUrlRejectReason(c.imageUrl) ?? "creative_url_invalid",
-        },
+        { ok: false, error: feedAdCreativeUrlRejectReason(url) ?? "creative_url_invalid" },
         { status: 400 }
       );
     }
@@ -639,6 +643,7 @@ export async function POST(req: NextRequest) {
       request_id: requestId,
       sort_order: i + 1,
       image_url: c.imageUrl,
+      ...(product.domain === "community" ? { image_url_wide: c.imageUrlWide || null } : {}),
       alt_text: c.altText,
       headline: c.headline,
     }))

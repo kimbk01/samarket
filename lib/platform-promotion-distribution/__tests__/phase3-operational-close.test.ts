@@ -319,7 +319,7 @@ describe("Phase 3 operational close — writer materialization", () => {
     const on1 = await saveEventDistribution(sb as never, {
       ...base,
       toggles: { popup: false, banner: true, push: false, bell: false },
-      banner: { placement: "COMMUNITY_HOME", imageUrl: "https://cdn.example/a.png" },
+      banner: { placement: "COMMUNITY_HOME", imageUrl: "https://cdn.example/a.png", imageUrlWide: "https://cdn.example/a-wide.png" },
     });
     expect(sb._tables.feed_ad_campaigns).toHaveLength(1);
     const ref = on1.channels.banner.ok ? on1.channels.banner.channelRefId : null;
@@ -333,7 +333,7 @@ describe("Phase 3 operational close — writer materialization", () => {
     const on2 = await saveEventDistribution(sb as never, {
       ...base,
       toggles: { popup: false, banner: true, push: false, bell: false },
-      banner: { placement: "COMMUNITY_HOME", imageUrl: "https://cdn.example/a.png" },
+      banner: { placement: "COMMUNITY_HOME", imageUrl: "https://cdn.example/a.png", imageUrlWide: "https://cdn.example/a-wide.png" },
     });
     expect(sb._tables.feed_ad_campaigns).toHaveLength(1);
     expect(on2.channels.banner.ok && on2.channels.banner.channelRefId).toBe(ref);

@@ -26,6 +26,7 @@ import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capaci
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
+import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
 
 export type ApproveFeedAdRequestResult =
   | { ok: true; status: "active"; campaignId: string }
@@ -153,13 +154,28 @@ export async function approveFeedAdRequest(
     return { ok: false, error: "creatives_missing", httpStatus: 400 };
   }
 
+  // 라운지 배너 = 그림 2종 모두 필수 (2026-11-30 설계) — 없으면 승인 전 어드민이 소재 교체로 채운다
+  const communityRequest = String(row.domain ?? "") === "community";
+  const pairError = feedAdCommunitySlidesPairError(
+    String(row.domain ?? ""),
+    slides.map((c) => ({
+      imageUrl: String((c as { image_url?: string }).image_url ?? ""),
+      imageUrlWide: String((c as { image_url_wide?: string | null }).image_url_wide ?? ""),
+    }))
+  );
+  if (pairError) return { ok: false, error: pairError, httpStatus: 400 };
+
   // Delivery authority: reject before claim/CAPTURE — no false success, no unpaid active.
   for (const c of slides) {
-    const imageUrl = String((c as { image_url?: string }).image_url ?? "");
-    if (!isProductionReachableFeedAdCreativeUrl(imageUrl)) {
+    const urls = [
+      String((c as { image_url?: string }).image_url ?? ""),
+      ...(communityRequest ? [String((c as { image_url_wide?: string | null }).image_url_wide ?? "")] : []),
+    ];
+    const badUrl = urls.find((u) => !isProductionReachableFeedAdCreativeUrl(u));
+    if (badUrl !== undefined) {
       return {
         ok: false,
-        error: feedAdCreativeUrlRejectReason(imageUrl) ?? "creative_url_invalid",
+        error: feedAdCreativeUrlRejectReason(badUrl) ?? "creative_url_invalid",
         httpStatus: 400,
       };
     }
@@ -286,6 +302,7 @@ export async function approveFeedAdRequest(
           campaign_id: campaignId,
           sort_order: i + 1,
           image_url: String(cr.image_url ?? ""),
+          ...(communityRequest ? { image_url_wide: String(cr.image_url_wide ?? "") || null } : {}),
           alt_text: String(cr.alt_text ?? ""),
           headline: String(cr.headline ?? ""),
           is_active: true,

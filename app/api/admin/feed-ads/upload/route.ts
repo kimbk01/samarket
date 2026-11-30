@@ -10,6 +10,7 @@ import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-serv
 import sharp from "sharp";
 import {
   feedAdUploadRejectMessage,
+  parseFeedAdUploadCreativeKind,
   validateFeedAdUploadGeometry,
 } from "@/lib/ads/feed-ad-upload-geometry";
 import {
@@ -93,10 +94,18 @@ export async function POST(req: NextRequest) {
       );
     }
     if (purpose === "feed_ad") {
-      const geom = validateFeedAdUploadGeometry({ width, height });
+      // 라운지 배너 2종(2026-11-30): form `creativeKind` = mobile(2:1) · wide(3.6:1) · 없으면 거래 3:1
+      const creativeKind = parseFeedAdUploadCreativeKind(form.get("creativeKind"));
+      const geom = validateFeedAdUploadGeometry({ width, height }, creativeKind);
       if (!geom.ok) {
         return NextResponse.json(
-          { ok: false, error: geom.error, message: feedAdUploadRejectMessage(geom.error, await adminServerLanguage()), width, height },
+          {
+            ok: false,
+            error: geom.error,
+            message: feedAdUploadRejectMessage(geom.error, await adminServerLanguage(), creativeKind),
+            width,
+            height,
+          },
           { status: 400 }
         );
       }

@@ -83,6 +83,8 @@ export type BannerDistributionConfig = {
   placement?: string;
   domain?: "trade" | "community";
   imageUrl?: string;
+  /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — imageUrl 은 모바일형(2:1) (2026-11-30) */
+  imageUrlWide?: string;
   headline?: string;
   startAt?: string | null;
   endAt?: string | null;

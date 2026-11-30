@@ -11,6 +11,8 @@ import { feedAdCampaignEndedByWindow } from "@/lib/ads/feed-ad-pool-capacity";
 import { normalizeFeedAdCampaignNameInput } from "@/lib/ads/feed-ad-advertiser-name";
 import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
 import { feedAdPoolCapacityErrorResult } from "@/lib/ads/feed-ad-error-copy";
+import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
 
 export type FeedAdCampaignPatchInput = {
   name?: string;
@@ -20,7 +22,7 @@ export type FeedAdCampaignPatchInput = {
   destinationType?: FeedAdDestinationType | "none";
   destinationId?: string;
   destinationUrl?: string;
-  slides?: Array<{ sortOrder: number; imageUrl?: string; altText?: string; headline?: string }>;
+  slides?: Array<{ sortOrder: number; imageUrl?: string; imageUrlWide?: string; altText?: string; headline?: string }>;
 };
 
 export type FeedAdCampaignPatchPlan =
@@ -28,14 +30,26 @@ export type FeedAdCampaignPatchPlan =
   | {
       ok: true;
       campaign: Record<string, unknown>;
-      slides: Array<{ sort_order: number; image_url: string; alt_text: string; headline: string; is_active: boolean }>;
+      slides: Array<{
+        sort_order: number;
+        image_url: string;
+        image_url_wide?: string | null;
+        alt_text: string;
+        headline: string;
+        is_active: boolean;
+      }>;
     };
 
 const CAMPAIGN_FIELDS = ["name", "priority", "startAt", "endAt", "destinationType", "destinationId", "destinationUrl"] as const;
 
 /** 수정 가능 범위·값 검증 (DB 없이) — 테스트 대상 */
 export function planFeedAdCampaignPatch(
-  before: Pick<FeedAdCampaignView, "status" | "source"> & { endAt?: string | null },
+  before: Pick<FeedAdCampaignView, "status" | "source"> & {
+    endAt?: string | null;
+    startAt?: string | null;
+    /** 라운지(community)면 소재 2종 필수 */
+    domain?: string;
+  },
   input: FeedAdCampaignPatchInput,
   nowMs: number = Date.now()
 ): FeedAdCampaignPatchPlan {
@@ -57,10 +71,15 @@ export function planFeedAdCampaignPatch(
   }
   if (input.startAt !== undefined) campaign.start_at = input.startAt || null;
   if (input.endAt !== undefined) campaign.end_at = input.endAt || null;
-  const startMs = typeof campaign.start_at === "string" ? Date.parse(campaign.start_at) : NaN;
-  const endMs = typeof campaign.end_at === "string" ? Date.parse(campaign.end_at) : NaN;
-  if (Number.isFinite(startMs) && Number.isFinite(endMs) && endMs <= startMs) {
-    return { ok: false, error: "invalid_period", status: 400 };
+  // 등록과 같은 기간 검사 함수 (`feed-ad-period.ts`) — 한쪽만 바꿔도 기존 값과 맞춰 본다
+  if (input.startAt !== undefined || input.endAt !== undefined) {
+    const periodError = feedAdCampaignPeriodError({
+      startAt: input.startAt !== undefined ? input.startAt || null : (before.startAt ?? null),
+      endAt: input.endAt !== undefined ? input.endAt || null : (before.endAt ?? null),
+      // 이미 종료 일시가 있는 진행·예정 광고만 — 종료를 지워 무기한으로 만들지 못하게 (예전 종료 없는 광고 수정은 막지 않음)
+      requireEnd: (before.status === "active" || before.status === "scheduled") && Boolean(before.endAt),
+    });
+    if (periodError) return { ok: false, error: periodError, status: 400 };
   }
   if (input.destinationType !== undefined || input.destinationId !== undefined || input.destinationUrl !== undefined) {
     const destEmpty =
@@ -78,15 +97,19 @@ export function planFeedAdCampaignPatch(
     campaign.destination_url = dest.value.destinationUrl;
   }
 
-  const slides = (input.slides ?? [])
-    .filter((s) => Number.isFinite(s.sortOrder) && s.sortOrder >= 1 && s.sortOrder <= 3)
-    .map((s) => ({
-      sort_order: Math.trunc(s.sortOrder),
-      image_url: (s.imageUrl ?? "").trim(),
-      alt_text: (s.altText ?? "").trim(),
-      headline: (s.headline ?? "").trim(),
-      is_active: Boolean((s.imageUrl ?? "").trim()),
-    }));
+  const rawSlides = (input.slides ?? []).filter((s) => Number.isFinite(s.sortOrder) && s.sortOrder >= 1 && s.sortOrder <= 3);
+  // 라운지 배너 = 그림 2종 모두 필수 (2026-11-30 설계)
+  const pairError = feedAdCommunitySlidesPairError(String(before.domain ?? ""), rawSlides);
+  if (pairError) return { ok: false, error: pairError, status: 400 };
+  const community = before.domain === "community";
+  const slides = rawSlides.map((s) => ({
+    sort_order: Math.trunc(s.sortOrder),
+    image_url: (s.imageUrl ?? "").trim(),
+    ...(community ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null } : {}),
+    alt_text: (s.altText ?? "").trim(),
+    headline: (s.headline ?? "").trim(),
+    is_active: Boolean((s.imageUrl ?? "").trim()),
+  }));
   return { ok: true, campaign, slides };
 }
 

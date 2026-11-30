@@ -19,7 +19,13 @@ import { feedAdAdvertiserDisplayName } from "@/lib/ads/feed-ad-advertiser-name";
 import {
   eventBannerUploadErrorMessage,
   eventBannerUploadPurpose,
+  eventBannerUploadCreativeKind,
 } from "@/lib/platform-promotion-distribution/event-banner-upload";
+import {
+  FeedAdCommunityCreativeFields,
+  FeedAdCommunityDevicePreview,
+} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import type { FeedAdCommunityCreativeKind } from "@/lib/ads/feed-ad-community-card";
 import { buildPlatformEventDetailPath } from "@/lib/platform-events/types";
 import {
   eventBannerImageGuidance,
@@ -180,6 +186,9 @@ export function AdminPlatformEventDistributionPanel({
     useState<EventBannerPresentation>("INLINE_BANNER");
   const [bannerPlacement, setBannerPlacement] = useState<EventBannerPlacement>("TRADE_HOME");
   const [bannerImageUrl, setBannerImageUrl] = useState("");
+  /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — bannerImageUrl 은 모바일형(2:1) (2026-11-30) */
+  const [bannerImageUrlWide, setBannerImageUrlWide] = useState("");
+  const [bannerUploadingKind, setBannerUploadingKind] = useState<FeedAdCommunityCreativeKind | null>(null);
   const [bannerHeadline, setBannerHeadline] = useState("");
   /** EV-1: 배너 이미지 업로드 — 위치별 비율 검사(인라인 3:1 · 히어로 39:16)는 서버가 한다 */
   const bannerFileRef = useRef<HTMLInputElement | null>(null);
@@ -210,14 +219,18 @@ export function AdminPlatformEventDistributionPanel({
   > | null>(null);
 
   const uploadBannerImage = useCallback(
-    async (file: File) => {
+    async (file: File, kind?: FeedAdCommunityCreativeKind) => {
       const presentation = bannerPresentation;
       setBannerUploading(true);
+      setBannerUploadingKind(kind ?? null);
       setBannerUploadError(null);
       try {
         const fd = new FormData();
         fd.set("file", file);
         fd.set("purpose", eventBannerUploadPurpose(presentation));
+        // 라운지 인라인 배너는 모바일형·와이드형 2종 (거래 인라인은 3:1 한 장)
+        const creativeKind = eventBannerUploadCreativeKind({ presentation, placement: bannerPlacement, wide: kind === "wide" });
+        if (creativeKind !== "standard") fd.set("creativeKind", creativeKind);
         const res = await fetch("/api/admin/feed-ads/upload", {
           method: "POST",
           body: fd,
@@ -233,15 +246,20 @@ export function AdminPlatformEventDistributionPanel({
           setBannerUploadError(eventBannerUploadErrorMessage({ error: j.error, message: j.message, lang }));
           return;
         }
-        setBannerImageUrl(j.url);
+        if (kind === "wide") {
+          setBannerImageUrlWide(j.url);
+        } else {
+          setBannerImageUrl(j.url);
+        }
         setBannerUploadedFor(presentation);
       } catch {
         setBannerUploadError(eventBannerUploadErrorMessage({ error: "network_error", lang }));
       } finally {
         setBannerUploading(false);
+        setBannerUploadingKind(null);
       }
     },
-    [bannerPresentation, lang]
+    [bannerPresentation, bannerPlacement, lang]
   );
 
   const benefitEligible = Boolean(benefitTitle.trim());
@@ -382,6 +400,7 @@ export function AdminPlatformEventDistributionPanel({
             isEventBannerPlacement(nextPlacement) ? nextPlacement : "TRADE_HOME"
           );
           setBannerImageUrl(String(cfg.imageUrl ?? ""));
+          setBannerImageUrlWide(String(cfg.imageUrlWide ?? ""));
           setBannerHeadline(String(cfg.headline ?? ""));
         }
         if (row.channel === "popup") {
@@ -428,6 +447,17 @@ export function AdminPlatformEventDistributionPanel({
       );
       return;
     }
+    // 라운지 인라인 배너 = 그림 2종 모두 필수 (서버 adapters 와 같은 규칙)
+    if (
+      toggles.banner &&
+      bannerPresentation === "INLINE_BANNER" &&
+      inlineDensity === "community" &&
+      (bannerImageUrl.trim() || bannerImageUrlWide.trim()) &&
+      !(bannerImageUrl.trim() && bannerImageUrlWide.trim())
+    ) {
+      setError(t("admin_feed_err_community_creative_pair_required"));
+      return;
+    }
     if (toggles.push && !pushTitle.trim() && !pushBody.trim()) {
       setError(
         safeT("admin_platform_events_push_copy_required")
@@ -453,6 +483,10 @@ export function AdminPlatformEventDistributionPanel({
               presentation: bannerPresentation,
               placement: bannerPlacement,
               imageUrl: bannerImageUrl || undefined,
+              imageUrlWide:
+                bannerPresentation === "INLINE_BANNER" && inlineDensity === "community"
+                  ? bannerImageUrlWide || undefined
+                  : undefined,
               headline: bannerHeadline || eventTitle,
             },
             push: {
@@ -498,9 +532,12 @@ export function AdminPlatformEventDistributionPanel({
         return;
       }
       if (!res.ok || !json.ok) {
+        const bannerErr = (json.channels?.banner as { error?: string } | undefined)?.error;
         setError(
-          json.error ||
-            safeT("admin_platform_events_distribution_partial_fail")
+          // 라운지 인라인 배너 그림 2종 누락 — 코드값 대신 문구
+          json.error === "community_creative_pair_required" || bannerErr === "community_creative_pair_required"
+            ? t("admin_feed_err_community_creative_pair_required")
+            : json.error || safeT("admin_platform_events_distribution_partial_fail")
         );
         return;
       }
@@ -524,6 +561,8 @@ export function AdminPlatformEventDistributionPanel({
     bannerPresentation,
     bannerPlacement,
     bannerImageUrl,
+    bannerImageUrlWide,
+    inlineDensity,
     bannerHeadline,
     bannerCompatOk,
     pushTitle,
@@ -864,6 +903,17 @@ export function AdminPlatformEventDistributionPanel({
                 </AdminActionButton>
               </div>
             </div>
+            {bannerPresentation === "INLINE_BANNER" && inlineDensity === "community" ? (
+              // 라운지 인라인 배너 = 글 카드 1칸 · 그림 2종 (위 주소 칸 = 모바일형)
+              <FeedAdCommunityCreativeFields
+                idPrefix="event-banner"
+                mobileUrl={bannerImageUrl}
+                wideUrl={bannerImageUrlWide}
+                uploadingKind={bannerUploading ? (bannerUploadingKind ?? "mobile") : null}
+                disabled={bannerUploading || !adminAction.allowed}
+                onPick={(kind, f) => void uploadBannerImage(f, kind)}
+              />
+            ) : null}
             {bannerUploadError ? (
               <p className="whitespace-pre-line text-sm text-sam-danger" role="alert" data-admin-banner-upload-error="1">
                 {bannerUploadError}
@@ -941,7 +991,13 @@ export function AdminPlatformEventDistributionPanel({
                 }}
                 data-admin-banner-preview-frame={bannerPreviewDevice}
               >
-                {bannerPresentation === "INLINE_BANNER" ? (
+                {bannerPresentation === "INLINE_BANNER" && inlineDensity === "community" ? (
+                  <FeedAdCommunityDevicePreview
+                    mobileUrl={bannerImageUrl}
+                    wideUrl={bannerImageUrlWide}
+                    advertiserName={feedAdAdvertiserDisplayName(eventTitle)}
+                  />
+                ) : bannerPresentation === "INLINE_BANNER" ? (
                   bannerImageUrl ? (
                     <div
                       className={

@@ -165,22 +165,31 @@ async function retireFeedAdCampaign(
 async function syncEventFeedCreative(
   sb: SupabaseClient,
   campaignId: string,
-  plan: { imageUrl: string; headline: string }
+  plan: { imageUrl: string; imageUrlWide: string; headline: string }
 ): Promise<{ error: string | null }> {
   if (!plan.imageUrl) return { error: null };
   const { data, error } = await sb
     .from("feed_ad_creatives")
-    .select("id, sort_order, image_url, headline, is_active")
+    .select("id, sort_order, image_url, image_url_wide, headline, is_active")
     .eq("campaign_id", campaignId);
   if (error) return { error: error.message };
-  const rows = (data ?? []) as { id: string; sort_order: number; image_url: string; headline: string; is_active: boolean }[];
+  const rows = (data ?? []) as {
+    id: string;
+    sort_order: number;
+    image_url: string;
+    image_url_wide: string | null;
+    headline: string;
+    is_active: boolean;
+  }[];
   const active = rows.filter((r) => r.is_active).sort((a, b) => a.sort_order - b.sort_order)[0] ?? null;
   const now = new Date().toISOString();
+  const wide = plan.imageUrlWide || null;
   if (active && active.image_url === plan.imageUrl) {
-    if (active.headline === plan.headline) return { error: null };
+    // 라운지 배너 2종: 모바일형이 같으면 같은 소재 — 문구·와이드형만 그 행에서 고친다
+    if (active.headline === plan.headline && (active.image_url_wide ?? null) === wide) return { error: null };
     const { error: uErr } = await sb
       .from("feed_ad_creatives")
-      .update({ headline: plan.headline, updated_at: now })
+      .update({ headline: plan.headline, image_url_wide: wide, updated_at: now })
       .eq("id", active.id);
     return { error: uErr?.message ?? null };
   }
@@ -191,7 +200,7 @@ async function syncEventFeedCreative(
     if (!target) return { error: null };
     const { error: uErr } = await sb
       .from("feed_ad_creatives")
-      .update({ image_url: plan.imageUrl, headline: plan.headline, is_active: true, updated_at: now })
+      .update({ image_url: plan.imageUrl, image_url_wide: wide, headline: plan.headline, is_active: true, updated_at: now })
       .eq("id", target.id);
     return { error: uErr?.message ?? null };
   }
@@ -199,6 +208,7 @@ async function syncEventFeedCreative(
     campaign_id: campaignId,
     sort_order: free,
     image_url: plan.imageUrl,
+    image_url_wide: wide,
     headline: plan.headline,
     is_active: true,
   });
@@ -443,6 +453,7 @@ async function materializeBanner(
         campaign_id: ref,
         sort_order: 1,
         image_url: plan.imageUrl,
+        image_url_wide: plan.imageUrlWide || null,
         headline: plan.headline,
         is_active: true,
       });
@@ -475,7 +486,11 @@ async function materializeBanner(
   if (isFeedAdPoolCapacityDbError(error)) return { ok: false, error: "capacity_full", channelRefId: existingRef };
   if (error) return { ok: false, error: error.message, channelRefId: existingRef };
   // FB-A15: 소재(이미지·제목)도 이벤트를 따른다
-  const creative = await syncEventFeedCreative(sb, existingRef, { imageUrl: plan.imageUrl, headline: plan.headline });
+  const creative = await syncEventFeedCreative(sb, existingRef, {
+    imageUrl: plan.imageUrl,
+    imageUrlWide: plan.imageUrlWide,
+    headline: plan.headline,
+  });
   if (creative.error) return { ok: false, error: creative.error, channelRefId: existingRef };
   return { ok: true, channelRefId: existingRef, action: "updated" };
 }

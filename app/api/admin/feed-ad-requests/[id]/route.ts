@@ -33,6 +33,8 @@ type CreativeOut = {
   id: string;
   sortOrder: number;
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 없으면 "" */
+  imageUrlWide: string;
   altText: string;
   headline: string;
 };
@@ -42,6 +44,7 @@ function mapCreative(row: Record<string, unknown>): CreativeOut {
     id: String(row.id ?? ""),
     sortOrder: Number(row.sort_order ?? 1),
     imageUrl: String(row.image_url ?? ""),
+    imageUrlWide: String(row.image_url_wide ?? ""),
     altText: String(row.alt_text ?? ""),
     headline: String(row.headline ?? ""),
   };
@@ -278,6 +281,8 @@ export async function PATCH(
     durationDays?: number;
     sortOrder?: number;
     imageUrl?: string;
+    /** 라운지 배너 2종 중 바꿀 그림 — mobile(기본) · wide */
+    creativeKind?: string;
     altText?: string;
     headline?: string;
     requestedDays?: number;
@@ -443,7 +448,7 @@ export async function PATCH(
 
     const { data: reqRow, error: fetchErr } = await sb
       .from("feed_ad_requests")
-      .select("id, status, campaign_id")
+      .select("id, status, campaign_id, domain")
       .eq("id", requestId)
       .maybeSingle();
     if (fetchErr || !reqRow) {
@@ -456,11 +461,19 @@ export async function PATCH(
         ? String((reqRow as { campaign_id?: string }).campaign_id)
         : null;
 
-    const creativePatchRequest = {
-      image_url: imageUrl,
-      alt_text: String(body.altText ?? "").trim(),
-      headline: String(body.headline ?? "").trim(),
-    };
+    // 라운지 배너 2종(2026-11-30): wide = 와이드형 그림만 바꾼다 (문구·모바일형은 그대로)
+    const wideOnly = String(body.creativeKind ?? "").trim() === "wide";
+    // 와이드형은 라운지 신청에만 (거래는 3:1 한 장)
+    if (wideOnly && String((reqRow as { domain?: string }).domain ?? "") !== "community") {
+      return NextResponse.json({ ok: false, error: "invalid_creative_kind" }, { status: 400 });
+    }
+    const creativePatchRequest: Record<string, string> = wideOnly
+      ? { image_url_wide: imageUrl }
+      : {
+          image_url: imageUrl,
+          alt_text: String(body.altText ?? "").trim(),
+          headline: String(body.headline ?? "").trim(),
+        };
     const creativePatchCampaign = {
       ...creativePatchRequest,
       updated_at: new Date().toISOString(),
@@ -482,6 +495,10 @@ export async function PATCH(
           return NextResponse.json({ ok: false, error: adsClientSafeErrorCode(upd.message) }, { status: 500 });
         }
       } else {
+        // 와이드형만으로 새 칸을 만들 수 없다 (모바일형 먼저)
+        if (wideOnly) {
+          return NextResponse.json({ ok: false, error: "community_creative_pair_required" }, { status: 400 });
+        }
         const { error: ins } = await sb.from("feed_ad_request_creatives").insert({
           request_id: requestId,
           sort_order: sortOrder,
@@ -522,6 +539,9 @@ export async function PATCH(
         return NextResponse.json({ ok: false, error: adsClientSafeErrorCode(upd.message) }, { status: 500 });
       }
     } else {
+      if (wideOnly) {
+        return NextResponse.json({ ok: false, error: "community_creative_pair_required" }, { status: 400 });
+      }
       const { error: ins } = await sb.from("feed_ad_creatives").insert({
         campaign_id: campaignId,
         sort_order: sortOrder,

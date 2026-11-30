@@ -29,6 +29,14 @@ import {
   feedAdStandardPixelLabel,
 } from "@/lib/ads/feed-ad-geometry";
 import { checkFeedAdMemberImageFile } from "@/lib/ads/feed-ad-member-image-check";
+import {
+  FeedAdCommunityCreativeFields,
+  FeedAdCommunityDevicePreview,
+} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import {
+  feedAdCommunitySlidesPairError,
+  type FeedAdCommunityCreativeKind,
+} from "@/lib/ads/feed-ad-community-card";
 import { feedAdMemberErrorKey } from "@/lib/ads/feed-ad-member-error-key";
 import { feedAdOpsStatusKey } from "@/lib/ads/feed-ad-ops-presentation";
 import { feedAdUploadRejectMessage } from "@/lib/ads/feed-ad-upload-geometry";
@@ -51,6 +59,8 @@ type OwnKind = "community_post" | "trade_listing";
 
 type CreativeState = {
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 거래는 쓰지 않음 */
+  imageUrlWide: string;
   previewUrl: string;
   headline: string;
   width: number | null;
@@ -70,6 +80,7 @@ type OwnTrade = {
 
 const EMPTY_CREATIVE: CreativeState = {
   imageUrl: "",
+  imageUrlWide: "",
   previewUrl: "",
   headline: "",
   width: null,
@@ -103,6 +114,8 @@ export default function MemberFeedAdRequestPage() {
   const [catalog, setCatalog] = useState<FeedAdProduct[]>([]);
   const [balance, setBalance] = useState<number | null>(null);
   const [creatives, setCreatives] = useState<CreativeState[]>([{ ...EMPTY_CREATIVE }]);
+  /** 라운지 배너 2종 업로드 중인 종류 */
+  const [uploadKind, setUploadKind] = useState<FeedAdCommunityCreativeKind | null>(null);
   /** P0-D: 소재 미리보기 URL 주인 = 이 화면 — 교체·삭제·언마운트 시 빠진 URL 해제. */
   const isCreativePreviewOwnerMounted = useReleaseDroppedBlobUrls(creatives.map((c) => c.previewUrl));
   const [uploadSlot, setUploadSlot] = useState(0);
@@ -406,13 +419,15 @@ export default function MemberFeedAdRequestPage() {
   const afterBalance =
     balance != null && selected ? Math.max(0, balance - selected.pointCost) : null;
 
-  const upload = async (file: File, slotIndex: number) => {
+  const upload = async (file: File, slotIndex: number, kind?: FeedAdCommunityCreativeKind) => {
     setUploading(true);
     setUploadSlot(slotIndex);
+    setUploadKind(kind ?? null);
     setErr("");
     setImgWarn("");
     try {
-      const check = await checkFeedAdMemberImageFile(file);
+      // 라운지 배너 2종: 종류별 비율·최소 크기 (서버와 같은 함수)
+      const check = await checkFeedAdMemberImageFile(file, kind ?? "standard");
       if (!check.ok) {
         if (check.error === "file_too_large") {
           setErr(
@@ -424,7 +439,7 @@ export default function MemberFeedAdRequestPage() {
           );
         } else if (check.error === "aspect_mismatch" || check.error === "below_min_pixels") {
           // FA-3: 3:1 · 최소 1200×400 — 서버와 같은 거부 문구
-          setErr(feedAdUploadRejectMessage(check.error, en ? "en" : "ko"));
+          setErr(feedAdUploadRejectMessage(check.error, en ? "en" : "ko", kind ?? "standard"));
         } else {
           setErr(
             safeT("feed_ad_req_upload_failed")
@@ -439,6 +454,7 @@ export default function MemberFeedAdRequestPage() {
       }
       const fd = new FormData();
       fd.set("file", file);
+      if (kind) fd.set("creativeKind", kind);
       const res = await fetch("/api/me/feed-ad-requests/upload", { method: "POST", body: fd });
       const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -454,9 +470,20 @@ export default function MemberFeedAdRequestPage() {
             : null;
         setErr(
           geomCode
-            ? feedAdUploadRejectMessage(geomCode, en ? "en" : "ko")
+            ? feedAdUploadRejectMessage(geomCode, en ? "en" : "ko", kind ?? "standard")
             : safeT("feed_ad_req_upload_failed")
         );
+        return;
+      }
+      if (kind === "wide") {
+        // 와이드형은 미리보기도 올린 주소로 (blob 미리보기를 만들지 않는다)
+        const wideUrl = j.url;
+        setCreatives((prev) => {
+          const next = [...prev];
+          while (next.length <= slotIndex) next.push({ ...EMPTY_CREATIVE });
+          next[slotIndex] = { ...(next[slotIndex] ?? EMPTY_CREATIVE), imageUrlWide: wideUrl };
+          return next.slice(0, 3);
+        });
         return;
       }
       // P0-D: 업로드 응답 전에 화면이 닫혔으면 미리보기 URL 을 만들지 않는다 — 목록에 못 들어가 주인 훅이 해제하지 못한다.
@@ -468,6 +495,7 @@ export default function MemberFeedAdRequestPage() {
         const prevSlot = next[slotIndex] ?? EMPTY_CREATIVE;
         next[slotIndex] = {
           imageUrl: j.url!,
+          imageUrlWide: prevSlot.imageUrlWide,
           previewUrl: preview,
           headline: prevSlot.headline,
           width: check.width,
@@ -479,6 +507,7 @@ export default function MemberFeedAdRequestPage() {
       setShowSample(false);
     } finally {
       setUploading(false);
+      setUploadKind(null);
     }
   };
 
@@ -494,6 +523,11 @@ export default function MemberFeedAdRequestPage() {
       setErr(
         safeT("feed_ad_req_need_image")
       );
+      return;
+    }
+    // 라운지 배너 = 그림 2종 모두 필수 (서버도 같은 함수로 막는다)
+    if (feedAdCommunitySlidesPairError(domain, creatives)) {
+      setErr(t("ads_lounge_banner_pair_required_member"));
       return;
     }
     if (placement === "TRADE_CATEGORY" && !categoryId.trim()) {
@@ -562,6 +596,7 @@ export default function MemberFeedAdRequestPage() {
             .slice(0, 3)
             .map((c) => ({
               imageUrl: c.imageUrl,
+              imageUrlWide: domain === "community" ? c.imageUrlWide : undefined,
               headline: c.headline,
             })),
           idempotencyKey: idem,
@@ -818,6 +853,8 @@ export default function MemberFeedAdRequestPage() {
             JPG · PNG · WebP · {t("mypage_ads_image_limits")}
           </p>
 
+          {/* 견본은 거래 3:1 배너 기준 — 라운지 배너(그림 2종)는 아래 칸의 안전 영역 틀로 안내 */}
+          {density === "trade" ? (
           <div className="space-y-2">
             <p className="sam-text-helper font-medium">
               {safeT("feed_ad_req_sample_title")}
@@ -846,6 +883,7 @@ export default function MemberFeedAdRequestPage() {
               </div>
             ) : null}
           </div>
+          ) : null}
 
           {creatives.map((slot, idx) => (
             <div key={`creative-slot-${idx}`} className="space-y-2 rounded-ui-rect border border-sam-border-soft p-3">
@@ -870,6 +908,28 @@ export default function MemberFeedAdRequestPage() {
                   </button>
                 ) : null}
               </div>
+              {density === "community" ? (
+                <>
+                  <FeedAdCommunityCreativeFields
+                    idPrefix={`member-${idx}`}
+                    mobileUrl={slot.previewUrl || slot.imageUrl}
+                    wideUrl={slot.imageUrlWide}
+                    uploadingKind={uploading && uploadSlot === idx ? (uploadKind ?? "mobile") : null}
+                    disabled={uploading}
+                    onPick={(kind, f) => void upload(f, idx, kind)}
+                  />
+                  <input
+                    className="w-full rounded-ui-rect border border-sam-border px-2 py-1 sam-text-helper"
+                    placeholder={t("mypage_ads_headline_optional")}
+                    value={slot.headline}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setCreatives((prev) => prev.map((c, i) => (i === idx ? { ...c, headline: v } : c)));
+                    }}
+                  />
+                </>
+              ) : (
+                <>
               <label className="block cursor-pointer rounded-ui-rect border border-dashed border-sam-border px-3 py-3 text-center sam-text-helper">
                 {uploading && uploadSlot === idx
                   ? <DibaySpinner size="sm" label={t("common_loading")} />
@@ -914,6 +974,8 @@ export default function MemberFeedAdRequestPage() {
                   />
                 </div>
               ) : null}
+                </>
+              )}
             </div>
           ))}
 
@@ -1208,7 +1270,17 @@ export default function MemberFeedAdRequestPage() {
           <h2 className="sam-text-body font-semibold">
             {safeT("feed_ad_req_preview")}
           </h2>
-          {filledCreatives.length > 0 ? (
+          {filledCreatives.length > 0 && density === "community" ? (
+            // 라운지 배너 = 글 카드 1칸 — 기기별 그림 선택을 대표 기기로 보여 준다
+            <div className="space-y-2" data-testid="feed-ad-final-preview">
+              <FeedAdCommunityDevicePreview
+                mobileUrl={filledCreatives[0]!.previewUrl || filledCreatives[0]!.imageUrl}
+                wideUrl={filledCreatives[0]!.imageUrlWide}
+                advertiserName={myNickname ?? ""}
+                deviceIds={["phone-375", "ipad-mini-portrait-744", "ipad-portrait-820", "windows-1920"]}
+              />
+            </div>
+          ) : filledCreatives.length > 0 ? (
             <div className="space-y-2" data-testid="feed-ad-final-preview">
               {filledCreatives.map((c, i) => (
                 <FeedAdFramePreview
@@ -1225,7 +1297,7 @@ export default function MemberFeedAdRequestPage() {
                 </p>
               ) : null}
             </div>
-          ) : showSample ? (
+          ) : showSample && density === "trade" ? (
             <FeedAdFramePreview
               advertiserName={myNickname}
               density={density}

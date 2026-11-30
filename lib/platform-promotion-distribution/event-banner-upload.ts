@@ -16,6 +16,20 @@ export function eventBannerUploadPurpose(presentation: EventBannerPresentation):
   return presentation === "HERO_BANNER" ? "event_hero_banner" : "feed_ad";
 }
 
+/**
+ * 업로드 그림 종류 (`/api/admin/feed-ads/upload` form `creativeKind`) — 라운지 인라인 배너는 모바일형·와이드형 2종,
+ * 거래 인라인은 3:1 한 장(standard), 히어로는 이 값을 쓰지 않는다 (2026-11-30).
+ */
+export function eventBannerUploadCreativeKind(input: {
+  presentation: EventBannerPresentation;
+  placement: string;
+  wide: boolean;
+}): "standard" | "mobile" | "wide" {
+  if (input.presentation !== "INLINE_BANNER") return "standard";
+  if (!String(input.placement ?? "").toUpperCase().startsWith("COMMUNITY")) return "standard";
+  return input.wide ? "wide" : "mobile";
+}
+
 export function eventBannerUploadErrorMessage(input: {
   error?: string | null;
   message?: string | null;

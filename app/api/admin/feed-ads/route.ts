@@ -14,6 +14,8 @@ import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capaci
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { normalizeFeedAdCampaignNameInput } from "@/lib/ads/feed-ad-advertiser-name";
 import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
+import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +63,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     slides?: Array<{
       sortOrder?: number;
       imageUrl?: string;
+      /** 라운지 배너 와이드형(3.6:1) */
+      imageUrlWide?: string;
       altText?: string;
       headline?: string;
     }>;
@@ -76,6 +80,18 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   ) {
     return NextResponse.json({ ok: false, error: "topic_not_targetable" }, { status: 400 });
   }
+
+  // 2026-11-30 결함: 등록도 수정과 같은 기간 검사 · 바로 진행 등록은 종료 필수 (종료 비우면 끝나지 않는 광고)
+  const periodError = feedAdCampaignPeriodError({
+    startAt: body.startAt || null,
+    endAt: body.endAt || null,
+    requireEnd: body.status === "active",
+  });
+  if (periodError) return NextResponse.json({ ok: false, error: periodError }, { status: 400 });
+
+  // 라운지 배너 = 글 카드 1칸 · 그림 2종(모바일형 2:1 · 와이드형 3.6:1) 모두 필수 (2026-11-30 설계)
+  const pairError = feedAdCommunitySlidesPairError(domain, body.slides ?? []);
+  if (pairError) return NextResponse.json({ ok: false, error: pairError }, { status: 400 });
 
   // EVT-05: destination validated by the shared DestinationRef contract (https only, event ok).
   // DS-3 · C-1 (2026-11-04): 비어 있으면 「없음」으로 보고 `destination_required` 로 거부한다.
@@ -156,6 +172,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       campaign_id: campaignId,
       sort_order: Math.min(3, Math.max(1, Number(s.sortOrder ?? i + 1))),
       image_url: (s.imageUrl ?? "").trim(),
+      // 라운지만 와이드형 칸을 쓴다 (거래 저장은 새 칸을 건드리지 않음)
+      ...(domain === "community" ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null } : {}),
       alt_text: (s.altText ?? "").trim(),
       headline: (s.headline ?? "").trim(),
       is_active: Boolean((s.imageUrl ?? "").trim()),

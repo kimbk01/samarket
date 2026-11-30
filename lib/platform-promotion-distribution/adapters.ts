@@ -45,6 +45,8 @@ export type BannerAdapterPlan = {
   destinationType: "internal_page";
   destinationUrl: string;
   imageUrl: string;
+  /** 라운지 배너 와이드형(3.6:1) — 거래는 "" */
+  imageUrlWide: string;
   headline: string;
   startAt: string | null;
   endAt: string | null;
@@ -131,6 +133,18 @@ export function planBannerDistributionAdapter(input: {
     cfg.domain === "community" || placement.startsWith("COMMUNITY")
       ? "community"
       : "trade";
+  const imageUrl = String(cfg.imageUrl ?? "").trim();
+  const imageUrlWide = domain === "community" ? String(cfg.imageUrlWide ?? "").trim() : "";
+  // 라운지 인라인 배너 = 그림 2종(모바일형·와이드형) 모두 필수 (2026-11-30 설계)
+  if (
+    input.enabled &&
+    presentation === "INLINE_BANNER" &&
+    domain === "community" &&
+    (imageUrl || imageUrlWide) &&
+    !(imageUrl && imageUrlWide)
+  ) {
+    return { ok: false, error: "community_creative_pair_required" };
+  }
   return {
     ok: true,
     value: {
@@ -142,7 +156,8 @@ export function planBannerDistributionAdapter(input: {
       domain,
       destinationType: "internal_page",
       destinationUrl: buildPlatformEventDetailPath(eventId),
-      imageUrl: String(cfg.imageUrl ?? "").trim(),
+      imageUrl,
+      imageUrlWide,
       headline: cfg.headline?.trim() || input.eventTitle,
       startAt: cfg.startAt ?? null,
       endAt: cfg.endAt ?? null,

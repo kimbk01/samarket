@@ -10,6 +10,7 @@ import sharp from "sharp";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import {
   feedAdUploadRejectMessage,
+  parseFeedAdUploadCreativeKind,
   validateFeedAdUploadGeometry,
 } from "@/lib/ads/feed-ad-upload-geometry";
 
@@ -64,10 +65,12 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-  const geom = validateFeedAdUploadGeometry({ width, height });
+  // 라운지 배너 2종(2026-11-30): form `creativeKind` = mobile(2:1) · wide(3.6:1) · 없으면 거래 3:1
+  const creativeKind = parseFeedAdUploadCreativeKind(form.get("creativeKind"));
+  const geom = validateFeedAdUploadGeometry({ width, height }, creativeKind);
   if (!geom.ok) {
     return NextResponse.json(
-      { ok: false, error: geom.error, message: feedAdUploadRejectMessage(geom.error), width, height },
+      { ok: false, error: geom.error, message: feedAdUploadRejectMessage(geom.error, "ko", creativeKind), width, height },
       { status: 400 }
     );
   }

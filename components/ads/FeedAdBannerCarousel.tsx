@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type TouchEvent as ReactTouchEvent,
   type TransitionEvent,
 } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -30,6 +31,12 @@ import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { recordPromotionContentVisitClient } from "@/lib/platform-promotion-lifecycle/client-record-content-visit";
 import { DestinationLink } from "@/components/destination/DestinationLink";
 import { FeedAdReportButton } from "@/components/ads/FeedAdReportButton";
+import {
+  FeedAdCommunityCardOverlay,
+  feedAdCommunityCardShellClass,
+  pickFeedAdCommunityImage,
+  useFeedAdCellSize,
+} from "@/components/ads/FeedAdCommunityCard";
 import { feedAdDestinationRef } from "@/lib/ads/feed-ad-destination";
 import type { DestinationRef } from "@/lib/destination/destination-contract";
 import {
@@ -189,7 +196,8 @@ export function FeedAdBannerCarousel({
           destinationType: s.destinationType ?? c.destinationType,
           destinationId: s.destinationId || c.destinationId,
           destinationUrl: s.destinationUrl || c.destinationUrl,
-          headline: s.headline || (c.advertiserName ?? ""),
+          // 2026-11-30 결함: 문구가 비면 광고주 이름으로 채워 머리줄 이름이 그림 아래 한 번 더 나왔다 → 문구만
+          headline: s.headline,
         });
       }
       return out;
@@ -250,6 +258,8 @@ function FeedAdBannerCarouselView({
   const [pageVisible, setPageVisible] = useState(true);
   const [reduceMotion, setReduceMotion] = useState(false);
   const rootRef = useRef<HTMLLIElement>(null);
+  /** 라운지 배너 칸 실제 크기 → 그림 종류 선택 */
+  const [cellRef, cellSize] = useFeedAdCellSize<HTMLDivElement>();
   const loopingRef = useRef(false);
   /** CX-14: 손으로 넘기기 — 배달 히어로와 같은 방식(가로 40px 이상) */
   const touchStartX = useRef<number | null>(null);
@@ -385,6 +395,139 @@ function FeedAdBannerCarouselView({
   const trackSlides = multi ? [...slides, slides[0]!] : slides;
   const trackCampaigns = multi ? [...campaigns, campaigns[0]!] : campaigns;
 
+  const swipeHandlers = {
+    onTouchStart: (e: ReactTouchEvent) => {
+      touchStartX.current = e.changedTouches[0]?.clientX ?? null;
+    },
+    onTouchEnd: (e: ReactTouchEvent) => onSwipeEnd(e.changedTouches[0]?.clientX),
+    onTouchCancel: () => {
+      touchStartX.current = null;
+    },
+  };
+
+  const renderSlideLink = (s: FeedAdCreativeSlide, i: number, imageSrc: string, roundedClassName: string) => {
+    const camp = trackCampaigns[i] ?? currentCampaign;
+    const destination = resolveDestination(camp, s);
+    const isClone = multi && i === trackSlides.length - 1 && i > 0;
+    return (
+      <DestinationLink
+        key={isClone ? `${s.id}-loop` : s.id || `slide-${i}`}
+        destination={destination}
+        className="relative block h-full min-w-0 shrink-0 grow-0 basis-full"
+        style={{ flex: "0 0 100%" }}
+        tabIndex={i === trackIndex || (isClone && trackIndex === slides.length) ? 0 : -1}
+        onNavigate={(ref) => {
+          // O-4 클릭 1회 — 이동 전에 보낸다 (keepalive)
+          sendFeedAdEvent({
+            eventType: "click",
+            campaignId: camp.id,
+            creativeId: feedAdCreativeIdOfSlide(s.id, camp.id),
+            placement,
+            feedSessionId,
+            slotOrdinal,
+          });
+          // BANNER TAP only — impression alone does not coordinate.
+          if (ref.kind === "event") {
+            recordPromotionContentVisitClient({
+              hrefOrEventId: ref.eventId,
+              sourceChannel: "BANNER",
+            });
+          }
+        }}
+      >
+        <SamarketThumbnail
+          src={imageSrc}
+          fill
+          roundedClassName={roundedClassName}
+          className="!h-full !w-full bg-sam-app"
+          alt={s.altText || (camp.advertiserName ?? "").trim() || altFallback}
+        />
+      </DestinationLink>
+    );
+  };
+
+  const trackStyle = {
+    transform: `translate3d(${translatePct}%, 0, 0)`,
+    transition: transitionOn ? `transform ${FEED_AD_SLIDE_TRANSITION_MS}ms ease-out` : "none",
+    willChange: "transform",
+  } as const;
+
+  const dots = multi
+    ? slides.map((_, i) => (
+        <button
+          key={slides[i]!.id || i}
+          type="button"
+          role="tab"
+          aria-selected={i === logicalIndex}
+          aria-label={t("ui_delivery_banner_slide_aria", { n: i + 1 })}
+          /**
+           * 광고 감사 B-5 → 재감사 E-2: 누르는 영역 = 버튼 자체 24×24(서로 겹치지 않음), 점은 안의 6px.
+           */
+          className="flex h-6 w-6 items-center justify-center"
+          onClick={() => goToLogical(i)}
+          data-feed-ad-dot={i}
+        >
+          <span
+            aria-hidden
+            className={`block h-1.5 w-1.5 rounded-full ${
+              density === "community"
+                ? i === logicalIndex
+                  ? "bg-white"
+                  : "bg-white/50"
+                : i === logicalIndex
+                  ? "bg-sam-primary"
+                  : "bg-sam-border"
+            }`}
+          />
+        </button>
+      ))
+    : null;
+
+  /**
+   * 라운지 배너 = 글 카드 1칸 (Owner 「설계대로 구현」 2026-11-30 · `lib/ads/feed-ad-community-card.ts`).
+   * 글 목록 격자의 한 칸(`data-feed-grid-item`) — 글 4~6개 다음 바로 다음 칸이라 여러 열 화면에서도 빈칸이 없다.
+   * 그림은 칸 크기로 모바일형(2:1)/와이드형(3.6:1)을 골라 꽉 채운다.
+   */
+  if (density === "community") {
+    return (
+      <li
+        ref={rootRef}
+        className="list-none min-w-0 flow-root"
+        data-feed-grid-item=""
+        data-feed-ad-slot=""
+        data-feed-ad-density={density}
+        data-feed-ad-slides={String(slides.length)}
+        data-feed-ad-campaigns={String(new Set(campaigns.map((c) => c.id)).size)}
+        data-feed-ad-image-kind={pickFeedAdCommunityImage(current, cellSize).kind}
+      >
+        <div ref={cellRef} className={feedAdCommunityCardShellClass()} data-feed-ad-card="">
+          <div
+            className="absolute inset-0"
+            data-feed-ad-media=""
+            data-feed-ad-swipe={multi ? "1" : undefined}
+            {...swipeHandlers}
+          >
+            <div className="flex h-full w-full" data-feed-ad-track="" style={trackStyle} onTransitionEnd={onTrackTransitionEnd}>
+              {trackSlides.map((s, i) => renderSlideLink(s, i, pickFeedAdCommunityImage(s, cellSize).url, "rounded-none"))}
+            </div>
+          </div>
+          <FeedAdCommunityCardOverlay
+            adLabel={adLabel}
+            advertiserName={advertiserName}
+            dots={
+              dots ? (
+                <span className="-my-[9px] flex" role="tablist" aria-label={adLabel}>
+                  {dots}
+                </span>
+              ) : null
+            }
+            right={<FeedAdReportButton campaignId={currentCampaignId} overlay />}
+          />
+        </div>
+      </li>
+    );
+  }
+
   return (
     <li
       ref={rootRef}
@@ -397,29 +540,9 @@ function FeedAdBannerCarouselView({
       <div className={feedAdFrameClass(density)}>
         <div className={feedAdChromeBarClass(density)}>
           <FeedAdAdvertiserHeader density={density} advertiserName={advertiserName} adLabel={adLabel} />
-          {multi ? (
+          {dots ? (
             <div className="-my-[9px] flex" role="tablist" aria-label={adLabel}>
-              {slides.map((_, i) => (
-                <button
-                  key={slides[i]!.id || i}
-                  type="button"
-                  role="tab"
-                  aria-selected={i === logicalIndex}
-                  aria-label={t("ui_delivery_banner_slide_aria", { n: i + 1 })}
-                  /**
-                   * 광고 감사 B-5 → 재감사 E-2: 누르는 영역 = 버튼 자체 24×24(서로 겹치지 않음), 점은 안의 6px.
-                   * (이전: 6px 버튼 + 가상 요소 24px 를 10px 간격에 둬 옆 점이 눌렸다.) 줄 높이는 -my 로 그대로.
-                   */
-                  className="flex h-6 w-6 items-center justify-center"
-                  onClick={() => goToLogical(i)}
-                  data-feed-ad-dot={i}
-                >
-                  <span
-                    aria-hidden
-                    className={`block h-1.5 w-1.5 rounded-full ${i === logicalIndex ? "bg-sam-primary" : "bg-sam-border"}`}
-                  />
-                </button>
-              ))}
+              {dots}
             </div>
           ) : null}
           <FeedAdReportButton campaignId={currentCampaignId} />
@@ -429,70 +552,10 @@ function FeedAdBannerCarouselView({
             className={feedAdMediaViewportClass(density)}
             data-feed-ad-media=""
             data-feed-ad-swipe={multi ? "1" : undefined}
-            onTouchStart={(e) => {
-              touchStartX.current = e.changedTouches[0]?.clientX ?? null;
-            }}
-            onTouchEnd={(e) => onSwipeEnd(e.changedTouches[0]?.clientX)}
-            onTouchCancel={() => {
-              touchStartX.current = null;
-            }}
+            {...swipeHandlers}
           >
-            <div
-              className="flex h-full w-full"
-              data-feed-ad-track=""
-              style={{
-                transform: `translate3d(${translatePct}%, 0, 0)`,
-                transition: transitionOn
-                  ? `transform ${FEED_AD_SLIDE_TRANSITION_MS}ms ease-out`
-                  : "none",
-                willChange: "transform",
-              }}
-              onTransitionEnd={onTrackTransitionEnd}
-            >
-              {trackSlides.map((s, i) => {
-                const camp = trackCampaigns[i] ?? currentCampaign;
-                const destination = resolveDestination(camp, s);
-                const isClone = multi && i === trackSlides.length - 1 && i > 0;
-                return (
-                  <DestinationLink
-                    key={isClone ? `${s.id}-loop` : s.id || `slide-${i}`}
-                    destination={destination}
-                    className="relative block h-full min-w-0 shrink-0 grow-0 basis-full"
-                    style={{ flex: "0 0 100%" }}
-                    tabIndex={
-                      i === trackIndex || (isClone && trackIndex === slides.length)
-                        ? 0
-                        : -1
-                    }
-                    onNavigate={(ref) => {
-                      // O-4 클릭 1회 — 이동 전에 보낸다 (keepalive)
-                      sendFeedAdEvent({
-                        eventType: "click",
-                        campaignId: camp.id,
-                        creativeId: feedAdCreativeIdOfSlide(s.id, camp.id),
-                        placement,
-                        feedSessionId,
-                        slotOrdinal,
-                      });
-                      // BANNER TAP only — impression alone does not coordinate.
-                      if (ref.kind === "event") {
-                        recordPromotionContentVisitClient({
-                          hrefOrEventId: ref.eventId,
-                          sourceChannel: "BANNER",
-                        });
-                      }
-                    }}
-                  >
-                    <SamarketThumbnail
-                      src={s.imageUrl}
-                      fill
-                      roundedClassName="rounded-ui-rect"
-                      className="!h-full !w-full bg-sam-app"
-                      alt={s.altText || (camp.advertiserName ?? "").trim() || altFallback}
-                    />
-                  </DestinationLink>
-                );
-              })}
+            <div className="flex h-full w-full" data-feed-ad-track="" style={trackStyle} onTransitionEnd={onTrackTransitionEnd}>
+              {trackSlides.map((s, i) => renderSlideLink(s, i, s.imageUrl, "rounded-ui-rect"))}
             </div>
           </div>
           {current.headline?.trim() ? (
