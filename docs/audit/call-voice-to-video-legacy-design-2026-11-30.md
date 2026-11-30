@@ -417,6 +417,29 @@ Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO
 | R7 | 종료 정리 2초 안 0 | Android·iPhone |
 | — | 통화 변경 규정 5번 기본 행렬(발신·수신·거절·벨 중 취소·busy·무응답·재발신) | Android↔iPhone |
 
+## 18. §17 실기 결과 (2026-12-01 00:07~00:19 PHT)
+
+- 빌드: Android 1.2.9 (98) · iOS 1.3.0 (78) — 커밋 2810bd953. 운영 서버는 그대로(웹 변경 없음).
+- 통화 2f1aab22 Xiaomi(zxzx11) ↔ Samsung(q테스트1) 00:07:37~00:13:01 · 통화 1fd67928 Samsung ↔ iPhonebk(김봉기, Owner 조작) 00:14:32~00:18:51. 둘 다 운영 DB `ended`.
+
+| # | 항목 | Android | iPhone | 근거 |
+|---|---|---|---|---|
+| R6 | 영상 안 켠 음성 화면 그대로 | 통과 | 통과(기록) | Android 캡처, iPhone 영상 켜기 전 layout 기록 없음 |
+| R3 | 영상 켜면 오른쪽 아래 세로 버튼 → 둘 다 끄면 아래 줄 | 통과 | 통과 | Android 00:08:18 캡처·00:12:51 양쪽 아래 줄 캡처 / iPhone `layout video=true` 00:14:54 → `video=false` 00:17:38 |
+| R3 | 카메라 전환 버튼 | 통과 | 통과 | Android `camera_flip result=0` / iPhone 00:17:32 `camera_flip result=0` |
+| R1 | 작은 화면 탭 = 자리 바꾸기 | 통과 | 통과 | Android 00:11:26·00:11:37 캡처 / iPhone 00:15:40~00:16:05 swap 5회, 작은 화면 탭으로 카메라 전환 0회 |
+| R2 | 5초 자동 숨김 | 통과 | 통과 | Android 00:08:19→00:08:24 / iPhone 00:15:53→00:15:58 |
+| R2 | 탭으로 다시 보이기 | **실패 → 수정(99)** | 통과 | Android: 버튼만 나오고 이름·시간 안 나옴(캡처) → `applyVideoChromeVisibility` 에 이름 칸 포함 |
+| R4 | 미리보기 중 홈 → 복귀 (Android) | **실패 → 수정(99)** | — | 작은 창 중 미리보기 내려 둠·송출 없음은 정상, 통화 알림으로 돌아올 때 new intent 가 미리보기를 닫음(00:10:38 `reason=new_intent`) → 같은 통화면 유지 |
+| R5 | 작은 창 모양 (Android) | 통과 | — | 상대 영상 + 오른쪽 위 내 화면 + 왼쪽 위 마이크(캡처 00:11:47), 작은 창 중 내 카메라 계속 |
+| R7 | 종료 정리 | 통과 | 통과 | 두 통화 모두 종료 뒤 작은 창·통화 알림·카메라 0, iPhone `cleanup_done` 00:18:54 |
+| — | iPhone 영상 버튼 마이크 아이콘 | — | Owner 눈 확인(이상 없음 보고) | 아이콘 변화는 기록 없음 |
+| — | 자리 바꿀 때 깜빡임 | 확인 못 함 | 확인 못 함 | 캡처로 판단 불가 |
+
+- 작업자 실수: Samsung 작은 창을 펼치려다 탭이 늦어 홈 화면의 다른 앱(신협 온뱅크)이 두 번 열림(00:09:45·00:10:17) — 아무것도 누르지 않고 홈으로 나옴. 이후 통화 알림으로 복귀.
+- 앱 처음 실행: 이번 실기 3회(Samsung 2·Xiaomi 1) + iPhone 1회(Owner) — 세션 상한 22회 모두 사용. 예상 운영 Supabase 약 780건.
+- 남은 것: Android 99(위 2건 수정) 재실기 — R2 탭·R4 복귀만 다시 보면 됨.
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.
