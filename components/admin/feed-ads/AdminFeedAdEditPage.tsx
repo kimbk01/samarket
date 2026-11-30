@@ -16,7 +16,7 @@ import {
   adminManilaInputToIso,
 } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import type { FeedAdCampaignView, FeedAdDestinationType } from "@/lib/ads/feed-ad-placement";
-import { feedAdErrorMessageKo } from "@/lib/ads/feed-ad-error-copy";
+import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { FeedAdStoreDestinationPicker } from "@/components/admin/feed-ads/FeedAdStoreDestinationPicker";
 
@@ -122,7 +122,7 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       };
       if (!res.ok || !j.ok || !j.url) {
         // FA-3: 비율·최소 크기 거부는 서버의 한국어 문구로 (코드값 노출 없음)
-        setSaveError(j.message ?? (ko ? feedAdErrorMessageKo(j.error ?? "upload_failed") : "Could not upload the image."));
+        setSaveError(j.message ?? t(feedAdAdminErrorKey(j.error ?? "upload_failed")));
         return;
       }
       setSlides((list) => list.map((s) => (s.sortOrder === sortOrder ? { ...s, imageUrl: j.url as string } : s)));
@@ -170,8 +170,8 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
       if (!res.ok || !j.ok) {
-        // FB-A10 · DS-2 · DS-3: 한국어 안내 (영어 코드값을 화면에 보이지 않음)
-        setSaveError(j.message ?? (ko ? feedAdErrorMessageKo(j.error) : "Could not save."));
+        // FB-A10 · DS-2 · DS-3 · D9: 코드 → 표시 언어 문구 (서버는 코드만 · 영어 코드값을 화면에 보이지 않음)
+        setSaveError(t(feedAdAdminErrorKey(j.error)));
         return;
       }
       router.push("/admin/advertising/banners");

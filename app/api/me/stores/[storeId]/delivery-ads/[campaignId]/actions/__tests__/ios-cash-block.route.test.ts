@@ -10,6 +10,10 @@ const attachCommercial = vi.fn();
 vi.mock("@/lib/auth/get-route-user-id", () => ({ getRouteUserId: async () => "owner-1" }));
 vi.mock("@/lib/auth/server-guards", () => ({ validateActiveSession: async () => ({ ok: true }) }));
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => ({}) }));
+/** D8 (2026-11-30): 홈 상단 배너 제출은 배달 모집 모드를 본다 — 이 시험은 영업 중(open) 기준 */
+vi.mock("@/lib/delivery/launch/delivery-launch-settings.server", () => ({
+  readDeliveryLaunchSettings: async () => ({ ok: true, settings: { mode: "open" } }),
+}));
 vi.mock("@/lib/stores/owner-product-gate", () => ({
   getStoreIfOwner: async () => ({ ok: true }),
   getStoreIfOwnerForOperationalWrite: async () => ({ ok: true }),

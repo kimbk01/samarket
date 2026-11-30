@@ -13,6 +13,7 @@ import { useAdminAccessActor } from "@/components/admin/access/use-admin-route-a
 import { actorMeetsAdminRouteRequirement, type AdminRouteRequirement } from "@/lib/admin/access/admin-route-access";
 import { adminAdKindWriteRequirement, isAdminAdDeleteKind } from "@/lib/admin/access/admin-ads-authority";
 import { AdminAdDeleteAction } from "@/components/admin/ads/AdminAdDeleteAction";
+import { feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminIsoToManilaInput, adminManilaInputToIso } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import type { AdsActionItem, AdsLedgerFields } from "@/lib/admin/ads-control-plane/types";
@@ -96,12 +97,21 @@ export function adsLedgerRowTexts(ledger: AdsLedgerFields, ko: boolean) {
 }
 
 export function AdminAdsLedgerRowCells({ item }: { item: AdsActionItem }) {
-  const { language } = useI18n();
+  const { language, t } = useI18n();
   const ko = language !== "en";
   if (!item.ledger) return null;
   const x = adsLedgerRowTexts(item.ledger, ko);
   return (
     <div className="space-y-0.5 text-[12px]" data-admin-ads-ledger-cells={item.ledger.kind}>
+      {item.ledger.isSample ? (
+        /* D1 — 샘플 매장 광고는 개수에서 빠진다 (원장 is_sample) */
+        <span
+          className="inline-block rounded-ui-rect border border-sam-border px-1.5 text-[12px] font-semibold text-sam-muted"
+          data-admin-ads-ledger-sample="1"
+        >
+          {t("store_insertion_sample_ad")}
+        </span>
+      ) : null}
       <div className="text-sam-fg" data-admin-ads-ledger-location="1">{x.location}</div>
       <div className="text-sam-muted" data-admin-ads-ledger-advertiser="1">{x.advertiser}</div>
       <div className="text-sam-muted" data-admin-ads-ledger-payment="1">{x.payment}</div>
@@ -196,8 +206,18 @@ export function AdminAdsLedgerDrawerPanel({
         headers: { "content-type": "application/json" },
         body: JSON.stringify(target.api === "popup" && touched.length ? { ...body, materialTouched: touched } : body),
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string; revertedToReview?: boolean };
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        message?: string;
+        revertedToReview?: boolean;
+      };
       if (!res.ok || !j.ok) {
+        // D9 (2026-11-30): 피드 배너 API 는 코드만 준다 → 표시 언어 문구 (팝업 API 는 기존 문구 그대로)
+        if (target.api === "feed") {
+          setMsg(t(feedAdAdminErrorKey(j.error)));
+          return;
+        }
         setMsg(typeof j.message === "string" && j.message ? j.message : t("ads_ledger_edit_failed"));
         return;
       }

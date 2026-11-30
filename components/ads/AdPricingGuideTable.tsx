@@ -17,7 +17,7 @@ import {
   type AdPricingGroup,
   type AdPricingGuide,
   type AdPricingOption,
-} from "@/lib/ads/ad-pricing-guide";
+} from "@/lib/ads/ad-pricing-guide-shared";
 import { useIosAppDigitalPurchaseBlocked } from "@/lib/apple-iap/use-ios-digital-purchase-blocked";
 
 export type AdPricingGuideTab = "member" | "store";

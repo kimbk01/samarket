@@ -14,7 +14,12 @@ import {
   DELIVERY_AD_COMMERCIAL_PLACEMENT_LABELS,
   formatDeliveryAdPhpMinor,
 } from "@/lib/stores/advertising/delivery-ad-commercial-labels";
-import { evaluateStoresHomeFeedSellable, STORES_HOME_FEED_INVENTORY_KEY } from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
+import {
+  evaluateStoresHomeFeedSellable,
+  evaluateStoresHomeHeroSellable,
+  STORES_HOME_FEED_INVENTORY_KEY,
+  STORES_HOME_HERO_INVENTORY_KEY,
+} from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
 import {
   isOwnerSellableDeliveryAdPlacement,
   STORES_CATEGORY_FEED_INVENTORY_KEY,
@@ -114,6 +119,17 @@ async function homeFeedGateForOwner(
   }
 }
 
+/** D8 (2026-11-30): 홈 상단 배너 판정 — 모집 모드면 팔지 않음 · 조회 실패는 「확인 못 함」 */
+async function homeHeroGateForOwner(
+  sb: NonNullable<ReturnType<typeof tryGetSupabaseForStores>>
+): Promise<OwnerGateState> {
+  try {
+    return (await evaluateStoresHomeHeroSellable(sb)) ? "sellable" : "blocked";
+  } catch {
+    return "check_failed";
+  }
+}
+
 /**
  * D-18 (광고 감사 · 2026-11-27): 가격 목록·견적 응답은 캐시하지 않는다 — 어드민 금액 변경이 다음 열기부터 바로 보이게.
  * 모든 응답(성공·오류)에 `Cache-Control: private, no-store`.
@@ -167,16 +183,19 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
     productKindRaw === "store_sponsored"
       ? await Promise.all([homeFeedGateForOwner(sb), storeCategoryFeedGateForOwner(sb, storeId, browseTarget)])
       : ["sellable", "sellable"];
+  /** D8: 배너는 홈 상단 판정 (모집 모드면 홈 상단을 그리지 않는다) */
+  const heroGate: OwnerGateState = productKindRaw === "banner" ? await homeHeroGateForOwner(sb) : "sellable";
   /** R-40: 판정 조회 실패 = 503 「확인 못 함」 (상품 0개 「판매 준비 중」으로 보이지 않게) */
-  if (homeGate === "check_failed" || categoryGate === "check_failed") {
+  if (homeGate === "check_failed" || categoryGate === "check_failed" || heroGate === "check_failed") {
     return NextResponse.json({ ok: false, error: "capacity_check_failed" }, { status: 503 });
   }
   const homeFeedSellable = homeGate === "sellable";
   const categoryFeedSellable = categoryGate === "sellable";
+  const homeHeroSellable = heroGate === "sellable";
   const placements = catalog.placements
     /** 판정 1곳 — 광고 요금 안내와 같은 함수 */
     .filter((p) =>
-      isOwnerSellableDeliveryAdPlacement(p, productKindRaw, { homeFeedSellable, categoryFeedSellable })
+      isOwnerSellableDeliveryAdPlacement(p, productKindRaw, { homeFeedSellable, categoryFeedSellable, homeHeroSellable })
     )
     .map((p) => ({
       inventoryKey: p.inventoryKey,
@@ -225,8 +244,10 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
   const homeFeedBlocked = inventoryKey === STORES_HOME_FEED_INVENTORY_KEY && !homeFeedSellable;
   /** R-33: 이 매장 업종에 업종 광고가 꺼져 있으면 업종 목록도 기간 상품 0개 (직접 호출해도 견적이 나오지 않게) */
   const categoryFeedBlocked = inventoryKey === STORES_CATEGORY_FEED_INVENTORY_KEY && !categoryFeedSellable;
+  /** D8: 모집 모드면 홈 상단 배너도 기간 상품 0개 (직접 호출해도 견적이 나오지 않게) */
+  const homeHeroBlocked = inventoryKey === STORES_HOME_HERO_INVENTORY_KEY && !homeHeroSellable;
   const sellable = listed
-    .filter((row) => row.quote.ok && !homeFeedBlocked && !categoryFeedBlocked)
+    .filter((row) => row.quote.ok && !homeFeedBlocked && !categoryFeedBlocked && !homeHeroBlocked)
     .map((row) => {
       const q = row.quote;
       if (!q.ok) return null;

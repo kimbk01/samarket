@@ -9,14 +9,17 @@
 import type { DeliveryAdPlacementCommercialRow } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { isLaunchSellableInventoryKey } from "@/lib/stores/advertising/delivery-ad-launch-placement-product";
 import { STORES_SEARCH_TOP_LAUNCH } from "@/lib/stores/advertising/delivery-ad-product-recovery-contract";
-import { STORES_HOME_FEED_INVENTORY_KEY } from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
+import {
+  STORES_HOME_FEED_INVENTORY_KEY,
+  STORES_HOME_HERO_INVENTORY_KEY,
+} from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
 
 export const STORES_CATEGORY_FEED_INVENTORY_KEY = "STORES_CATEGORY_FEED" as const;
 
 export function isOwnerSellableDeliveryAdPlacement(
   placement: Pick<DeliveryAdPlacementCommercialRow, "productKind" | "inventoryKey" | "sellable">,
   productKind: string,
-  gates: { homeFeedSellable: boolean; categoryFeedSellable: boolean }
+  gates: { homeFeedSellable: boolean; categoryFeedSellable: boolean; homeHeroSellable: boolean }
 ): boolean {
   return (
     placement.productKind === productKind &&
@@ -24,6 +27,7 @@ export function isOwnerSellableDeliveryAdPlacement(
     isLaunchSellableInventoryKey(placement.inventoryKey) &&
     placement.inventoryKey !== STORES_SEARCH_TOP_LAUNCH.inventoryKey &&
     (placement.inventoryKey !== STORES_HOME_FEED_INVENTORY_KEY || gates.homeFeedSellable) &&
+    (placement.inventoryKey !== STORES_HOME_HERO_INVENTORY_KEY || gates.homeHeroSellable) &&
     (placement.inventoryKey !== STORES_CATEGORY_FEED_INVENTORY_KEY || gates.categoryFeedSellable)
   );
 }

@@ -173,7 +173,8 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
       "MARKET",
       "DIPICK 주문",
       "결제·정산",
-      "광고",
+      // D3 (2026-11-30): 광고 칸 이름 = 주 지표(노출 중) 이름 — 「광고」만으로는 뜻이 보이지 않았다
+      "노출 중 광고",
       "고객지원·알림",
     ]);
     for (const b of ADMIN_DASHBOARD_BAND) {

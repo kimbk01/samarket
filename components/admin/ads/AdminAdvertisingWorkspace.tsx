@@ -91,6 +91,7 @@ import {
   parseAdLocationFilterValue,
 } from "@/lib/admin/ads-ledger/ad-location-label";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { adsStatusTabKey } from "@/lib/admin/ads-exposure/ads-status-tab-copy";
 
 /**
  * PHASE 2 — header CTA by page responsibility.
@@ -114,54 +115,26 @@ export function advertisingWorkspaceHeaderCtas(mode: AdvertisingWorkspaceMode): 
   }
 }
 
-const STATUS_TABS_ALL: Array<{ id: AdsShellStatusTab; ko: string; en: string }> = [
-  { id: "all", ko: "전체", en: "All" },
-  { id: "pending", ko: "확인중", en: "In review" },
-  { id: "incomplete", ko: "보류", en: "On hold" },
-  { id: "scheduled", ko: "예약", en: "Scheduled" },
-  { id: "live", ko: "현재 노출", en: "Live" },
-  { id: "waiting", ko: "노출 대기", en: "Waiting" },
-  { id: "paused", ko: "일시중지", en: "Paused" },
-  { id: "ended", ko: "종료", en: "Ended" },
-  { id: "rejected", ko: "반려", en: "Rejected" },
+/** D4 (2026-11-30) — 상태 탭 순서만 여기, 이름은 `adsStatusTabKey` (대시보드 지표·요약 카드와 같은 키) */
+const STATUS_TABS_ALL: AdsShellStatusTab[] = [
+  "all",
+  "pending",
+  "incomplete",
+  "scheduled",
+  "live",
+  "waiting",
+  "paused",
+  "ended",
+  "rejected",
 ];
 
-function statusTabsForMode(mode: AdvertisingWorkspaceMode): Array<{ id: AdsShellStatusTab; ko: string; en: string }> {
-  if (mode === "applications") {
-    return [
-      { id: "all", ko: "전체", en: "All" },
-      { id: "pending", ko: "확인중", en: "In review" },
-      { id: "incomplete", ko: "보류", en: "On hold" },
-      { id: "rejected", ko: "반려", en: "Rejected" },
-    ];
-  }
-  if (mode === "boosts") {
-    // 관리자 처리 대기(거래 프로모 심사) 카드가 `?status=pending` 으로 연다 — 탭이 없으면 선택 상태가 안 보였다 (감사 2026-11-24)
-    const pendingTab = STATUS_TABS_ALL.find((t) => t.id === "pending")!;
-    return [
-      { id: "all", ko: "전체", en: "All" },
-      pendingTab,
-      { id: "live", ko: "현재 노출", en: "Live" },
-      { id: "scheduled", ko: "예약", en: "Scheduled" },
-      { id: "paused", ko: "제재 중", en: "Sanctioned" },
-      { id: "ended", ko: "종료", en: "Ended" },
-    ];
-  }
-  if (mode === "operations") {
-    return [
-      { id: "all", ko: "전체", en: "All" },
-      { id: "live", ko: "현재 노출", en: "Live" },
-      { id: "waiting", ko: "노출 대기", en: "Waiting" },
-      { id: "scheduled", ko: "예약", en: "Scheduled" },
-      { id: "paused", ko: "일시중지", en: "Paused" },
-      { id: "incomplete", ko: "비노출", en: "Not exposing" },
-      { id: "ended", ko: "종료", en: "Ended" },
-    ];
-  }
-  if (mode === "history") {
-    // 설계 §5 「이력(삭제됨 포함)」 — 원장 함수가 삭제 표시 행을 `deleted` 탭으로 준다
-    return [...STATUS_TABS_ALL, { id: "deleted" as string as AdsShellStatusTab, ko: "삭제됨", en: "Deleted" }];
-  }
+function statusTabsForMode(mode: AdvertisingWorkspaceMode): AdsShellStatusTab[] {
+  if (mode === "applications") return ["all", "pending", "incomplete", "rejected"];
+  // 관리자 처리 대기(거래 프로모 심사) 카드가 `?status=pending` 으로 연다 — 탭이 없으면 선택 상태가 안 보였다 (감사 2026-11-24)
+  if (mode === "boosts") return ["all", "pending", "live", "scheduled", "paused", "ended"];
+  if (mode === "operations") return ["all", "live", "waiting", "scheduled", "paused", "incomplete", "ended"];
+  // 설계 §5 「이력(삭제됨 포함)」 — 원장 함수가 삭제 표시 행을 `deleted` 탭으로 준다
+  if (mode === "history") return [...STATUS_TABS_ALL, "deleted" as string as AdsShellStatusTab];
   return STATUS_TABS_ALL;
 }
 
@@ -332,7 +305,7 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
    * 요약 카드(승인 대기 등)는 화면 탭 목록 밖 상태도 열 수 있으므로 허용 상태 = 전체 상태 탭.
    */
   const lq = useAdminListQuery<"family">({
-    statuses: [...STATUS_TABS_ALL.map((t) => t.id), "deleted" as string as AdsShellStatusTab],
+    statuses: [...STATUS_TABS_ALL, "deleted" as string as AdsShellStatusTab],
     defaults: { status: defaultStatusTabForMode(mode) },
     extras: ["family"],
     extraDefaults: { family: "all" },
@@ -1142,16 +1115,13 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-shell-summary="1">
         {(
           [
-            ["pending", t("admin_ads_pending"), summary.pending],
-            ["live", t("admin_ads_live"), summary.live],
-            ["waiting", t("admin_ads_waiting_exposure"), summary.waiting],
-            ["incomplete", t("admin_ads_incomplete"), summary.incomplete],
-            ["scheduled", t("admin_ads_scheduled"), summary.scheduled],
-            [
-              "hero",
-              t("admin_ads_hero_value_hero_cap", { value: summary.heroCap - summary.vacant, heroCap: String(summary.heroCap) }),
-              summary.vacant,
-            ],
+            ["pending", t(adsStatusTabKey("pending")), summary.pending],
+            ["live", t(adsStatusTabKey("live")), summary.live],
+            ["waiting", t(adsStatusTabKey("waiting")), summary.waiting],
+            ["incomplete", t(adsStatusTabKey("incomplete")), summary.incomplete],
+            ["scheduled", t(adsStatusTabKey("scheduled")), summary.scheduled],
+            // D5 (2026-11-30): 제목은 「홈 배너 자리」 한 번 · 값 「사용/정원」 · 누르면 광고 위치 관리
+            ["hero", t("admin_ads_hero_slots"), summary.vacant],
           ] as const
         ).map(([key, label, value]) => (
           <AdminActionButton
@@ -1167,6 +1137,8 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
                 key === "scheduled"
               ) {
                 setStatusTab(key);
+              } else if (key === "hero") {
+                router.push("/admin/advertising/placements");
               }
             }}
           >
@@ -1179,6 +1151,11 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
           </AdminActionButton>
         ))}
       </div>
+      {model?.sampleExcluded ? (
+        <p className="text-[12px] text-sam-muted" data-admin-ads-sample-excluded="1">
+          {t("admin_ads_sample_excluded", { count: formatAdminNumber(model.sampleExcluded) })}
+        </p>
+      ) : null}
 
       <div data-shell-status-tabs="1">
         <AdminTabs
@@ -1187,7 +1164,7 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
           syncUrl={false}
           value={statusTab}
           onChange={(id) => setStatusTab(id)}
-          tabs={statusTabsForMode(mode).map((t) => ({ id: t.id, label: ko ? t.ko : t.en }))}
+          tabs={statusTabsForMode(mode).map((id) => ({ id, label: t(adsStatusTabKey(id, mode)) }))}
         />
       </div>
 

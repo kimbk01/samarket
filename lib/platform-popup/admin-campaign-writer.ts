@@ -935,3 +935,46 @@ export async function removePlatformPopupPtrBandVariant(
 
   return { ok: true, revertedToReview, removed };
 }
+
+/**
+ * D7 (Owner 「설계안대로 진행」 2026-11-30 · docs/audit/ads-dashboard-live12-fix-design-2026-11-30.md §2 D7)
+ * 목록 「새 팝업」은 누르는 순간 초안 행을 만든다 → 손대지 않고 나가면 빈 초안이 쌓였다(운영 20건).
+ * 같은 관리자가 만든 「빈 초안」이 있으면 새로 만들지 않고 그 id 를 돌려준다(관리자당 빈 초안 최대 1건).
+ * 빈 초안 = 운영자 직접 · draft · not_submitted · 기간 없음 · 삭제 표시 없음 · 이름이 기본값 · 당김 광고 아님 · 소재 0 · 노출 기록 0.
+ * 이름이 기본값이 아니면(작업 중인 초안) 건드리지 않는다. 조회 실패 = null(새로 만든다 — 기존 동작).
+ */
+export async function findReusableBlankPopupDraft(
+  sb: SupabaseClient,
+  adminUserId: string,
+  defaultNames: readonly string[]
+): Promise<string | null> {
+  const names = defaultNames.map((n) => n.trim()).filter(Boolean);
+  if (!adminUserId || names.length === 0) return null;
+  const { data, error } = await sb
+    .from("platform_popup_campaigns")
+    .select("id")
+    .eq("created_by", adminUserId)
+    .eq("status", "draft")
+    .eq("approval_status", "not_submitted")
+    .is("start_at", null)
+    .is("end_at", null)
+    .is("deleted_at", null)
+    .is("owner_store_id", null)
+    .is("owner_request_id", null)
+    .neq("presentation_type", "ptr_reveal")
+    .in("name", names)
+    .order("created_at", { ascending: false })
+    .limit(5);
+  if (error || !data?.length) return null;
+  const ids = (data as Array<{ id: string }>).map((r) => r.id);
+  const [creatives, events] = await Promise.all([
+    sb.from("platform_popup_creatives").select("campaign_id").in("campaign_id", ids),
+    sb.from("platform_popup_campaign_events").select("campaign_id").in("campaign_id", ids).limit(1000),
+  ]);
+  if (creatives.error || events.error) return null;
+  const used = new Set<string>([
+    ...((creatives.data ?? []) as Array<{ campaign_id: string }>).map((r) => r.campaign_id),
+    ...((events.data ?? []) as Array<{ campaign_id: string }>).map((r) => r.campaign_id),
+  ]);
+  return ids.find((id) => !used.has(id)) ?? null;
+}

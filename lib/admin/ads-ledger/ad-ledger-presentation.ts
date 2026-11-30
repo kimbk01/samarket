@@ -80,6 +80,7 @@ export function parseAdsLedgerRow(r: Record<string, unknown>): AdsLedgerFields |
     linkedRequestId: str(r.linked_request_id),
     linkedCampaignId: str(r.linked_campaign_id),
     storeId: str(r.store_id),
+    isSample: r.is_sample === true,
   };
 }
 

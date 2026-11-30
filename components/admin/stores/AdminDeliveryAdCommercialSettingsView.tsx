@@ -54,6 +54,8 @@ export function AdminDeliveryAdCommercialSettingsView() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   /** SA-01④: 배달 홈 홍보 노출 자리 켜짐 여부 (null = 확인 못 함) */
   const [homeFeedSellable, setHomeFeedSellable] = useState<boolean | null>(null);
+  /** D8 (2026-11-30): 매장 모집 모드 — 홈 상단 배너·홈 매장 홍보는 팔리지 않음 */
+  const [deliveryRecruiting, setDeliveryRecruiting] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export function AdminDeliveryAdCommercialSettingsView() {
       ok?: boolean;
       catalog?: Catalog;
       homeFeedSellable?: boolean | null;
+      deliveryRecruiting?: boolean | null;
       error?: string;
     };
     if (!res.ok || !j.ok || !j.catalog) {
@@ -82,6 +85,7 @@ export function AdminDeliveryAdCommercialSettingsView() {
     }
     setCatalog(j.catalog);
     setHomeFeedSellable(typeof j.homeFeedSellable === "boolean" ? j.homeFeedSellable : null);
+    setDeliveryRecruiting(typeof j.deliveryRecruiting === "boolean" ? j.deliveryRecruiting : null);
   }, []);
 
   useEffect(() => {
@@ -489,7 +493,15 @@ export function AdminDeliveryAdCommercialSettingsView() {
                       <div className="text-[12px] text-sam-muted">
                         {adminDeliveryAdProductHumanLabel(pl.productKind, lang)}
                       </div>
-                      {pl.inventoryKey === "STORES_HOME_FEED" && homeFeedSellable === false ? (
+                      {deliveryRecruiting === true &&
+                      (pl.inventoryKey === "STORES_HOME_FEED" || pl.inventoryKey === "STORES_HOME_HERO") ? (
+                        <div className="mt-1 text-[12px] font-medium text-sam-warning" data-commercial-home-recruiting-off="1">
+                          {t("admin_ads_home_recruiting_off")}{" "}
+                          <Link href="/admin/delivery-screens?tab=launch" className="underline">
+                            {t("admin_ads_home_recruiting_link")}
+                          </Link>
+                        </div>
+                      ) : pl.inventoryKey === "STORES_HOME_FEED" && homeFeedSellable === false ? (
                         <div className="mt-1 text-[12px] font-medium text-sam-warning" data-commercial-home-feed-off="1">
                           {t("admin_ads_home_feed_exposure_off")}{" "}
                           <Link href="/admin/stores-home-shelves" className="underline">
