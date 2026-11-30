@@ -124,6 +124,8 @@ describe("D7 빈 「새 팝업」 초안 다시 쓰기", () => {
     owner_request_id: null,
     presentation_type: "center_modal",
     name: "새 팝업 캠페인",
+    created_at: "2026-11-30T10:00:00.000Z",
+    updated_at: "2026-11-30T10:00:00.000Z",
   };
   it("같은 관리자의 손대지 않은 빈 초안이 있으면 그 id (새로 만들지 않음)", async () => {
     const { sb } = fakeSb({ platform_popup_campaigns: [{ id: "p1", ...base }] });
@@ -137,6 +139,8 @@ describe("D7 빈 「새 팝업」 초안 다시 쓰기", () => {
         { id: "renamed", ...base, name: "여름 이벤트" },
         { id: "other", ...base, created_by: "a2" },
         { id: "ptr", ...base, presentation_type: "ptr_reveal" },
+        // 이름은 그대로 두고 위치·우선순위만 저장한 초안 (updated_at 이 바뀜) — 작업 중이라 다시 쓰지 않는다
+        { id: "savedSettings", ...base, updated_at: "2026-11-30T10:05:00.000Z" },
       ],
       platform_popup_creatives: [{ campaign_id: "withCreative" }],
       platform_popup_campaign_events: [{ campaign_id: "withEvent" }],
@@ -191,5 +195,46 @@ describe("D9 관리자 피드 배너 오류 = 코드 → 표시 언어 문구", 
     for (const p of ["app/api/admin/feed-ads/route.ts", "app/api/admin/feed-ads/[campaignId]/route.ts"]) {
       expect(read(p)).not.toMatch(/feedAdErrorMessageKo/);
     }
+  });
+});
+
+describe("남은 결함 보완 (2026-11-30)", () => {
+  it("피드 배너 정지·재개 실패는 이유를 보인다 (예전: 「처리하지 못했습니다」만)", async () => {
+    const { FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES } = await import("@/lib/ads/feed-ad-admin-error-key");
+    for (const code of ["not_active", "not_paused", "public_reason_too_long", "already_ended"]) {
+      expect(FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES.has(code)).toBe(true);
+      expect(translate("ko", feedAdAdminErrorKey(code))).not.toBe(translate("ko", "admin_feed_err_generic"));
+      expect(translate("en", feedAdAdminErrorKey(code))).not.toMatch(/[가-힣]/);
+    }
+    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toMatch(
+      /FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES\.has\(j\.error\)\n\s+\? t\(feedAdAdminErrorKey\(j\.error\)\)/
+    );
+  });
+  it("승인 중 자리를 놓치면 「신청은 검토 중·포인트 그대로」 안내 (FB-P09 복구 · 구조 확인)", () => {
+    expect(read("lib/admin/advertising-workspace/feed-ad-admin-actions.ts")).toMatch(/holdKept: true \} : \{\}/);
+    expect(read("components/admin/ads/AdminAdvertisingWorkspace.tsx")).toMatch(
+      /j\.error === "capacity_full" && j\.holdKept === true\n\s+\? t\("admin_feed_err_capacity_hold_kept"\)/
+    );
+    expect(translate("en", "admin_feed_err_capacity_hold_kept")).not.toMatch(/[가-힣]/);
+  });
+  it("피드 배너 서버 코드에 한국어 오류 문장이 없다 · 관리자 배너 API 가 DB 원문을 싣지 않는다 (구조 확인)", () => {
+    for (const p of [
+      "lib/ads/feed-ad-error-copy.ts",
+      "lib/ads/admin-feed-ad-lifecycle.ts",
+      "lib/ads/approve-feed-ad-request.ts",
+    ]) {
+      expect(read(p)).not.toMatch(/MESSAGE_KO|ErrorMessageKo|LIFECYCLE_KO/);
+    }
+    const list = read("app/api/admin/feed-ads/route.ts");
+    expect(list).not.toMatch(/error: error\.message|error: cErr\.message|e instanceof Error \? e\.message : "failed"/);
+    expect(read("app/api/admin/feed-ads/upload/route.ts")).not.toMatch(/error: upErr\.message/);
+    expect(read("app/api/admin/feed-ads/upload/route.ts")).not.toMatch(/feedAdUploadRejectMessage\("[a-z_]+"\)|feedAdUploadRejectMessage\(geom\.error\)/);
+  });
+  it("요금 안내는 배달 모집 설정을 한 번만 읽는다", async () => {
+    launch.mode = "open";
+    const gate = await import("@/lib/stores/advertising/delivery-ad-home-feed-sell-gate");
+    expect(await gate.evaluateStoresHomeHeroSellable({} as never, { notRecruiting: false })).toBe(false);
+    expect(await gate.evaluateStoresHomeFeedSellable({} as never, { notRecruiting: false })).toBe(false);
+    expect(read("lib/ads/ad-pricing-guide.ts").match(/evaluateDeliveryHomeNotRecruiting\(sb\)/g)?.length).toBe(1);
   });
 });

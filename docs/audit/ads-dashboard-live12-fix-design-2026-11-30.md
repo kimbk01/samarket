@@ -253,5 +253,20 @@ id 전체 목록은 실행 직전 같은 조회로 다시 뽑는다(그 사이 �
 설계와 다르게 한 것
 - **PR 3개 → 1개**: 같은 지시·같은 광고 작업이라 운영 배포 1번으로 묶었다(작업 단위 병합 규정 · 「한 작업 = 배포 1번」).
 - **D7 당김 광고(PTR)에는 적용 안 함**: 당김 광고는 만들 때 관리자가 이름을 직접 넣어 「손대지 않은 빈 초안」을 이름으로 가를 수 없다. 다시 쓰면 작업 중인 초안을 덮을 위험이 있다. 지금 당김 광고 미완성은 0건.
-- **D9 범위**: 관리자 배너 API 2개(`/api/admin/feed-ads`·`[campaignId]`)와 그 응답을 쓰는 화면 3곳(수정·등록·원장 바로 수정)만. 정지·재개·종료·승인 경로의 한국어 문장(`admin-feed-ad-lifecycle.ts`·`approve-feed-ad-request.ts`)은 그대로 — 남은 결함으로 보고.
+- **D9 범위**: 첫 커밋은 관리자 배너 API 2개와 화면 3곳. 남은 부분은 아래 §6 에서 마저 고침.
 - **D8 제출 차단 위치**: 홈 상단 배너 제출은 배너 가지(요금 기록 직전)에서, 홈 매장 홍보는 기존 판정 함수(`evaluateStoresHomeFeedSellable`)에 모집 조건을 넣어 판매 목록·제출·요금 안내가 함께 따라간다.
+
+## 6. 남은 결함 마저 고침 (Owner 「남은 결함 확인 못함은 없는 부분이다」 2026-11-30)
+
+| # | 결함 (증거) | 수정 |
+|---|---|---|
+| R-1 | 피드 배너 정지·재개·종료 실패 코드(`not_active`·`not_paused`·`public_reason_too_long` 등)가 공용 오류표에 없어 「처리하지 못했습니다」만 보임 (`operator-labels.ts` 끝 일반 문구) | 광고 화면이 이 코드들을 `feedAdAdminErrorKey` 문구로 (`FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES`) |
+| R-2 | 승인 중 자리를 놓치면 「신청은 검토 중·보류 포인트 그대로」 안내(FB-P09)가 응답에서 빠져 안 보임 (`feed-ad-admin-actions.ts` 가 코드만 보냄) | 응답에 `holdKept` · 화면이 `admin_feed_err_capacity_hold_kept` 안내 |
+| R-3 | 서버의 한국어 오류 문장(`LIFECYCLE_KO`·`FEED_AD_*_MESSAGE_KO`·`feedAdErrorMessageKo`) — 응답에 안 실리는 죽은 코드 | 삭제 (코드만 돌려줌) |
+| R-4 | 배너 그림 업로드 거부 문구 2곳이 영어 관리자에게도 한국어 (`upload/route.ts:91,99` 언어 인자 없음) | `adminServerLanguage()` 로 |
+| R-5 | 관리자 배너 API 3곳·업로드 1곳이 DB·저장소 원문 오류를 응답에 실음 | `load_failed`·`save_failed`·`upload_failed` 코드 (원문은 서버 기록만) |
+| R-6 | 빈 팝업 초안 판정이 이름만 보고, 위치·우선순위를 저장한 초안도 다시 열 수 있음 | 한 번도 저장 안 한 초안(`updated_at` = `created_at`)만 |
+| R-7 | 요금 안내가 배달 모집 설정을 두 번 읽음(Supabase 14회) | 한 번 읽어 두 판정에 넘김(12회) · 관리자 가격 화면도 한 번 |
+| R-8 | 시험(QA) 이벤트 13건이 보관 안 됨 — 그중 「QA-PROMOTION-FINAL-4c9d20e2」는 발행 상태 | 관리자 「보관」과 같은 처리(비공개·보관 시각·감사 `platform_event.update` 13행) · 백업 `ads-qa-events-archive-backup-2026-11-30.json` |
+
+결함 아님으로 닫은 것: 당김 광고 빈 초안(만들 때 이름을 직접 넣어 「빈 초안」이 없음 · 운영 미완성 0건).

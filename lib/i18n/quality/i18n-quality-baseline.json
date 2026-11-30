@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-11-28 14:31 PHT",
+ "generatedAtPht": "2026-11-30 18:57 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -149,8 +149,6 @@
    "lib/admin-users/member-sns-account.ts": 8,
    "lib/admin-users/member-store-relation-ssot.ts": 28,
    "lib/admin-users/resolve-admin-user-display.ts": 4,
-   "lib/ads/admin-feed-ad-lifecycle.ts": 7,
-   "lib/ads/feed-ad-error-copy.ts": 32,
    "lib/ads/feed-ad-member-presentation.ts": 5,
    "lib/ads/feed-ad-ops-presentation.ts": 3,
    "lib/ads/feed-ad-placement.ts": 4,

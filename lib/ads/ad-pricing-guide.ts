@@ -18,6 +18,7 @@ import { loadDeliveryAdCommercialCatalog } from "@/lib/stores/advertising/delive
 import { calculateDeliveryAdCommercialQuote } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { isOwnerSellableDeliveryAdPlacement } from "@/lib/stores/advertising/delivery-ad-owner-sellable";
 import {
+  evaluateDeliveryHomeNotRecruiting,
   evaluateStoresHomeFeedSellable,
   evaluateStoresHomeHeroSellable,
 } from "@/lib/stores/advertising/delivery-ad-home-feed-sell-gate";
@@ -87,16 +88,17 @@ export async function loadAdPricingGuide(sb: SupabaseClient): Promise<AdPricingG
    * R-17: 조회 오류는 던진다(→ 화면 「요금을 불러오지 못했어요」) — 빈 목록을 「판매 안 함」으로 안내하지 않는다.
    * R-18: 상위노출·배너 가격표는 한 번씩만 읽고 분야로 나눈다.
    * R-22: 매장 쪽(광고 설정 5 · 홈 선반 1)도 오류를 던진다. R-23: 광고 켜진 업종이 없으면 업종 줄을 내리지 않는다(업종 정책 1 · 업종 1).
-   * D8 (2026-11-30): 배달 모집 판정(설정 1 · 감면 1)을 홈 홍보·홈 상단 배너가 각각 읽는다 → Supabase 14회.
+   * D8 (2026-11-30): 배달 모집 판정(설정 1 · 감면 1)을 한 번 읽어 홈 홍보·홈 상단 배너가 같이 쓴다 → Supabase 12회.
    */
+  // D8 (2026-11-30): 배달 모집 판정은 한 번만 읽어 홈 홍보·홈 상단 배너가 같이 쓴다 (사장님 판매 목록과 같은 판정)
+  const homeNotRecruitingP = evaluateDeliveryHomeNotRecruiting(sb);
   const [boosts, banners, catalog, homeFeedSellable, categoryFeedSellable, homeHeroSellable] = await Promise.all([
     loadMemberPromotionProducts(sb),
     listActiveFeedAdProductsOrThrow(sb),
     loadDeliveryAdCommercialCatalog(sb, { strict: true }),
-    evaluateStoresHomeFeedSellable(sb),
+    homeNotRecruitingP.then((notRecruiting) => evaluateStoresHomeFeedSellable(sb, { notRecruiting })),
     evaluateAnyCategoryFeedSellable(sb),
-    // D8 (2026-11-30): 모집 모드면 홈 상단 배너를 팔지 않는다 — 사장님 판매 목록과 같은 판정
-    evaluateStoresHomeHeroSellable(sb),
+    homeNotRecruitingP.then((notRecruiting) => evaluateStoresHomeHeroSellable(sb, { notRecruiting })),
   ]);
   const tradeBoost = boosts.filter((p) => p.domain === "trade");
   const communityBoost = boosts.filter((p) => p.domain === "community");

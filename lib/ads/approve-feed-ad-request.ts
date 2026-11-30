@@ -20,7 +20,6 @@ import {
   uncaptureFeedAdPointHold,
 } from "@/lib/ads/feed-ad-request-point-flow";
 import { feedAdDestinationRef } from "@/lib/ads/feed-ad-destination";
-import { FEED_AD_APPROVE_LOST_CAPACITY_MESSAGE_KO } from "@/lib/ads/feed-ad-error-copy";
 import { normalizeFeedAdTopicSlug } from "@/lib/ads/feed-ad-placement";
 import { memberFeedAdCampaignName } from "@/lib/ads/feed-ad-advertiser-name";
 import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capacity-server";
@@ -212,7 +211,7 @@ export async function approveFeedAdRequest(
       error: capacity.error,
       httpStatus: capacity.httpStatus,
       ...(capacity.error === "capacity_full"
-        ? { message: FEED_AD_APPROVE_LOST_CAPACITY_MESSAGE_KO, holdKept: true }
+        ? { holdKept: true }
         : {}),
     };
   }
@@ -340,7 +339,6 @@ export async function approveFeedAdRequest(
         ok: false,
         error: "capacity_full",
         httpStatus: 409,
-        message: FEED_AD_APPROVE_LOST_CAPACITY_MESSAGE_KO,
         holdKept: true,
       };
     }

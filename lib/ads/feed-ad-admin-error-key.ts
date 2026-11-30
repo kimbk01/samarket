@@ -37,7 +37,24 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   public_reason_too_long: "admin_feed_err_public_reason_too_long",
   service_unavailable: "admin_feed_err_service_unavailable",
   upload_failed: "admin_feed_err_upload_failed",
+  storage_bucket_missing: "admin_feed_err_upload_failed",
+  load_failed: "admin_feed_err_load_failed",
+  save_failed: "admin_feed_err_save_failed",
 };
+
+/**
+ * 2026-11-30: 피드 배너 정지·재개·종료·연장 실패 코드 — 광고 화면이 공용 오류표(`adminOperatorErrorMessage`) 대신
+ * 이유가 보이는 문구로 바꾼다 (예전: 공용 표에 없어 「처리하지 못했습니다」만).
+ */
+export const FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES: ReadonlySet<string> = new Set([
+  "not_active",
+  "not_paused",
+  "already_ended",
+  "public_reason_too_long",
+  "not_extendable",
+  "invalid_end",
+  "days_out_of_range",
+]);
 
 /** 표에 없는 코드는 일반 문구 (원문 코드를 화면에 보이지 않는다) */
 export function feedAdAdminErrorKey(code: string | null | undefined): MessageKey {

@@ -57,8 +57,10 @@ export async function PATCH(
   const applied = await applyFeedAdCampaignPatch(sb, campaignId, before.status, plan);
   if (!applied.ok) {
     // FB-A10: 자리 없음(트리거) = 409 + 「자리가 없어 처리하지 못했습니다」
+    // 2026-11-30: 5xx 는 DB 원문 대신 save_failed (원문은 기록만)
+    if (applied.status >= 500) console.warn("[admin/feed-ads PATCH] apply failed", applied.error);
     return NextResponse.json(
-      { ok: false, error: applied.error },
+      { ok: false, error: applied.status >= 500 ? "save_failed" : applied.error },
       { status: applied.status }
     );
   }

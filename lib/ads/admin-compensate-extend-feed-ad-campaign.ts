@@ -14,7 +14,7 @@ export type AdminExtendFeedAdResult =
       daysAdded: number;
       extensionKind: "ADMIN_FREE_COMPENSATION";
     }
-  | { ok: false; error: string; httpStatus: number; message?: string };
+  | { ok: false; error: string; httpStatus: number };
 
 export async function adminCompensateExtendFeedAdCampaign(
   sb: SupabaseClient,

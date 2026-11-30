@@ -940,7 +940,8 @@ export async function removePlatformPopupPtrBandVariant(
  * D7 (Owner 「설계안대로 진행」 2026-11-30 · docs/audit/ads-dashboard-live12-fix-design-2026-11-30.md §2 D7)
  * 목록 「새 팝업」은 누르는 순간 초안 행을 만든다 → 손대지 않고 나가면 빈 초안이 쌓였다(운영 20건).
  * 같은 관리자가 만든 「빈 초안」이 있으면 새로 만들지 않고 그 id 를 돌려준다(관리자당 빈 초안 최대 1건).
- * 빈 초안 = 운영자 직접 · draft · not_submitted · 기간 없음 · 삭제 표시 없음 · 이름이 기본값 · 당김 광고 아님 · 소재 0 · 노출 기록 0.
+ * 빈 초안 = 운영자 직접 · draft · not_submitted · 기간 없음 · 삭제 표시 없음 · 이름이 기본값 · 당김 광고 아님 · 소재 0 · 노출 기록 0
+ *   · **한 번도 저장하지 않음**(updated_at = created_at — 저장 PATCH 는 updated_at 을 바꾼다 · 위치·우선순위만 바꾼 초안도 제외).
  * 이름이 기본값이 아니면(작업 중인 초안) 건드리지 않는다. 조회 실패 = null(새로 만든다 — 기존 동작).
  */
 export async function findReusableBlankPopupDraft(
@@ -952,7 +953,7 @@ export async function findReusableBlankPopupDraft(
   if (!adminUserId || names.length === 0) return null;
   const { data, error } = await sb
     .from("platform_popup_campaigns")
-    .select("id")
+    .select("id, created_at, updated_at")
     .eq("created_by", adminUserId)
     .eq("status", "draft")
     .eq("approval_status", "not_submitted")
@@ -966,7 +967,15 @@ export async function findReusableBlankPopupDraft(
     .order("created_at", { ascending: false })
     .limit(5);
   if (error || !data?.length) return null;
-  const ids = (data as Array<{ id: string }>).map((r) => r.id);
+  const neverSaved = (r: { created_at?: string | null; updated_at?: string | null }) => {
+    const c = Date.parse(String(r.created_at ?? ""));
+    const u = Date.parse(String(r.updated_at ?? ""));
+    return Number.isFinite(c) && Number.isFinite(u) && Math.abs(u - c) < 1000;
+  };
+  const ids = (data as Array<{ id: string; created_at?: string | null; updated_at?: string | null }>)
+    .filter(neverSaved)
+    .map((r) => r.id);
+  if (ids.length === 0) return null;
   const [creatives, events] = await Promise.all([
     sb.from("platform_popup_creatives").select("campaign_id").in("campaign_id", ids),
     sb.from("platform_popup_campaign_events").select("campaign_id").in("campaign_id", ids).limit(1000),

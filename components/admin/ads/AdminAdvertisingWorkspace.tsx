@@ -92,6 +92,7 @@ import {
 } from "@/lib/admin/ads-ledger/ad-location-label";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { adsStatusTabKey } from "@/lib/admin/ads-exposure/ads-status-tab-copy";
+import { FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES, feedAdAdminErrorKey } from "@/lib/ads/feed-ad-admin-error-key";
 
 /**
  * PHASE 2 — header CTA by page responsibility.
@@ -673,10 +674,14 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
           refundAmount?: number | null;
           /** AL-07: 팝업 기간 변경 뒤 재검토로 돌아갔는지 */
           revertedToReview?: boolean;
+          /** FB-P09: 승인 중 자리를 놓침 — 신청은 검토 중 · 보류 포인트 그대로 */
+          holdKept?: boolean;
         };
         if (!res.ok || !j.ok) {
           setActionMsg(
-            j.error === "fault_required"
+            j.error === "capacity_full" && j.holdKept === true
+              ? t("admin_feed_err_capacity_hold_kept")
+              : j.error === "fault_required"
               ? t("admin_ads_choose_who_at_fault")
               : j.error === "capacity_full"
               ? ko
@@ -684,6 +689,8 @@ function AdminAdvertisingWorkspaceInner({ mode = "all" }: { mode?: AdvertisingWo
                 : ADS_FEEDBACK.capacityFull.en
               : j.error === "reason_required"
                 ? t("admin_ads_please_enter_reason")
+                : j.error && FEED_AD_ADMIN_LIFECYCLE_ERROR_CODES.has(j.error)
+                  ? t(feedAdAdminErrorKey(j.error))
                 : j.error
                   ? adminOperatorErrorMessage(res.status === 403 ? "forbidden" : j.error, ko)
                   : ko

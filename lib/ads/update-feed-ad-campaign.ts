@@ -96,7 +96,7 @@ export async function applyFeedAdCampaignPatch(
   campaignId: string,
   beforeStatus: string,
   plan: Extract<FeedAdCampaignPatchPlan, { ok: true }>
-): Promise<{ ok: true } | { ok: false; error: string; status: number; message?: string }> {
+): Promise<{ ok: true } | { ok: false; error: string; status: number }> {
   const nowIso = new Date().toISOString();
   // DS-2: 매장 목적지는 slug 로 저장 (uuid → slug · 없는 매장 거부)
   const storeDest = await withFeedAdStoreSlug(sb, plan.campaign);
@@ -109,7 +109,7 @@ export async function applyFeedAdCampaignPatch(
     .select("id");
   // FB-A10: 기간을 바꿔 다시 점유하게 되면 DB 트리거가 자리 없음으로 막는다 → 409 + 한국어
   const capacity = feedAdPoolCapacityErrorResult(error);
-  if (capacity) return { ok: false, error: capacity.error, status: capacity.httpStatus, message: capacity.message };
+  if (capacity) return { ok: false, error: capacity.error, status: capacity.httpStatus };
   if (error) return { ok: false, error: error.message, status: 500 };
   if ((updated ?? []).length === 0) return { ok: false, error: "status_changed", status: 409 };
 

@@ -145,7 +145,8 @@ describe("FB-P09 동시 승인 — 진 쪽 보류 유지 · 재승인 성공 · 
     expect(loser.error).toBe("capacity_full");
     expect(loser.httpStatus).toBe(409);
     expect(loser.holdKept).toBe(true);
-    expect(loser.message).toContain("자리가 차서 승인되지 않았습니다");
+    // 2026-11-30: 문구는 화면(admin_feed_err_capacity_hold_kept) — 서버는 holdKept 만
+    expect(loser).not.toHaveProperty("message");
 
     const loserId = a.ok ? "req-b" : "req-a";
     const winnerId = a.ok ? "req-a" : "req-b";
