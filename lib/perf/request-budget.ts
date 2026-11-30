@@ -75,6 +75,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   /** 2026-11-26 D6 인스턴스 공유 캐시(1시간·관리자 저장 시 만료) — 전: 2.89(11-25 Vercel 260/90). 상한 계산: 하루 비는 횟수 ≤ 24 × 표 3 + 인증 키 ≈ 요청 90 에 1.0 → 1.2 (실측 전) */
   "/api/app/notification-sound-ssot": 1.2,
   "/api/me/devices/register": 1.9,
+  /** 2026-11-30 가입자 설치 출처(docs/audit/install-attribution-design-2026-11-30.md) — 가입자당 평생 1회, 코드 계산 2(인증 1·삽입 1), 운영 측정 전 */
+  "/api/me/install-source": 2.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,

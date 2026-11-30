@@ -6,6 +6,7 @@ import {
   subscribeRegistrationPending,
 } from "@/lib/auth/registration-pending-state.client";
 import { getSupabaseClient } from "@/lib/supabase/client";
+import { shouldReportInstallReferrer } from "@/lib/ads-measurement/install-source";
 
 /**
  * 「가입 완료」 광고 측정 신호 — 앱 안 광고 부품(Meta·Firebase·TikTok)으로 1회 보낸다.
@@ -22,11 +23,22 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 export const AD_SIGNUP_EVENT_PLUGIN_ID = "DibayAdEvents";
 export const AD_SIGNUP_NEW_ACCOUNT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const SENT_KEY_PREFIX = "dibay_ad_signup_sent:";
+const INSTALL_SOURCE_SENT_KEY_PREFIX = "dibay_install_source_sent:";
 
 export type AdSignupMethod = "google" | "kakao" | "apple" | "email" | "other";
 
+export type InstallReferrerResult = {
+  available?: boolean;
+  reason?: string;
+  referrer?: string;
+  referrerClickTs?: number;
+  installBeginTs?: number;
+};
+
 type DibayAdEventsPlugin = {
   signupComplete(options: { method: AdSignupMethod }): Promise<{ meta?: boolean; firebase?: boolean; tiktok?: boolean }>;
+  /** 가입자 설치 출처 — Android 93+ · iOS 다음 빌드부터. 구 앱은 메서드 없음(거절) → 보내지 않는다 */
+  installReferrer(): Promise<InstallReferrerResult>;
 };
 
 const DibayAdEvents = registerPlugin<DibayAdEventsPlugin>(AD_SIGNUP_EVENT_PLUGIN_ID);
@@ -75,6 +87,14 @@ function readSent(userId: string): boolean {
   }
 }
 
+function readFlag(key: string): boolean {
+  try {
+    return window.localStorage.getItem(key) === "1";
+  } catch {
+    return true; // 저장소를 못 쓰면 중복을 막을 수 없으므로 보내지 않는다
+  }
+}
+
 /** 기록을 다시 읽어 확인 — 쓰기만 실패하면 같은 사람에게 7일 동안 거듭 보내게 되므로(재감사 #3) 이번 실행 동안 막는다 */
 function markSent(userId: string): void {
   try {
@@ -88,6 +108,75 @@ function markSent(userId: string): void {
 
 /** 기기 기록이 안 될 때의 이번 실행 한정 기록 */
 const sentThisRun = new Set<string>();
+const installSourceThisRun = new Set<string>();
+
+function nativePlatform(): "android" | "ios" | null {
+  const cap = (window as unknown as { Capacitor?: { getPlatform?: () => string } }).Capacitor;
+  const p = cap?.getPlatform?.();
+  return p === "android" || p === "ios" ? p : null;
+}
+
+async function readAppVersionLabel(): Promise<string | null> {
+  try {
+    const { App } = await import("@capacitor/app");
+    const info = await App.getInfo();
+    const v = info.version?.trim();
+    const b = info.build?.trim();
+    return v ? (b ? `${v} (${b})` : v) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 가입자 설치 출처 1회 기록 — 설계 `docs/audit/install-attribution-design-2026-11-30.md`.
+ * 가입 완료 신호와 같은 조건(서버 판정 완료·계정 7일 안)에서 사용자당 기기 1회. 실패해도 가입·화면에 영향 없음.
+ */
+export async function sendInstallSourceIfDue(userId: string): Promise<boolean> {
+  const platform = nativePlatform();
+  if (!platform) return false;
+  const key = INSTALL_SOURCE_SENT_KEY_PREFIX + userId;
+  if (installSourceThisRun.has(userId) || readFlag(key)) return false;
+  installSourceThisRun.add(userId);
+  let ref: InstallReferrerResult;
+  try {
+    ref = await DibayAdEvents.installReferrer();
+  } catch {
+    return false; // 구 앱 — 메서드 없음
+  }
+  if (!shouldReportInstallReferrer(ref)) {
+    installSourceThisRun.delete(userId); // 일시 실패 — 다음 판정 알림 때 다시 읽는다
+    return false;
+  }
+  try {
+    const res = await fetch("/api/me/install-source", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({
+        platform,
+        available: ref?.available === true,
+        referrer: typeof ref?.referrer === "string" ? ref.referrer : "",
+        referrer_click_ts: ref?.referrerClickTs ?? null,
+        install_begin_ts: ref?.installBeginTs ?? null,
+        app_version: await readAppVersionLabel(),
+      }),
+    });
+    if (!res.ok) {
+      installSourceThisRun.delete(userId);
+      return false;
+    }
+    try {
+      window.localStorage.setItem(key, "1");
+    } catch {
+      /* 이번 실행 동안만 막는다 */
+    }
+    return true;
+  } catch {
+    installSourceThisRun.delete(userId);
+    return false;
+  }
+}
 
 let inFlight = false;
 
@@ -104,6 +193,7 @@ export async function sendAdSignupEventIfDue(nowMs = Date.now()): Promise<boolea
     const user = data.session?.user;
     if (!user?.id) return false;
     if (!isNewAccountForAdSignup(user.created_at, nowMs)) return false;
+    void sendInstallSourceIfDue(user.id).catch(() => undefined);
     if (sentThisRun.has(user.id) || readSent(user.id)) return false;
     const method = resolveAdSignupMethod(user.app_metadata);
     const result = await DibayAdEvents.signupComplete({ method });
@@ -134,4 +224,5 @@ export function resetAdSignupEventForTests(): void {
   installed = false;
   inFlight = false;
   sentThisRun.clear();
+  installSourceThisRun.clear();
 }
