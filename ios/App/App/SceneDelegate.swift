@@ -9,8 +9,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
         guard let windowScene = scene as? UIWindowScene else { return }
         // 진입 감사 재감사: 알림 탭·링크로 켜진 실행은 네이티브 인트로를 붙이지 않는다(바로 목적지)
+        // iOS 인트로 결함 (2026-11-30): 홈 화면 바로가기(shortcutItem) 실행도 같다
         if connectionOptions.notificationResponse != nil || !connectionOptions.urlContexts.isEmpty
-            || !connectionOptions.userActivities.isEmpty {
+            || !connectionOptions.userActivities.isEmpty || connectionOptions.shortcutItem != nil {
             DibayNativeIntro.shared.cancelForSpecialLaunch()
         }
         // S3 — 기기 프로필 표의 창 최소 크기 (Mac 만, 380×550 Mac pt)
@@ -68,6 +69,9 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     func sceneWillEnterForeground(_ scene: UIScene) {
+        // iOS 인트로 결함 (2026-11-30 · docs/audit/ios-native-intro-never-shows-design-2026-11-30.md):
+        // 숨겨 둔 네이티브 인트로를 장면이 처음 앞으로 나올 때 보일지 판단한다(통화 중·특수 실행·홈 준비됨이면 닫음)
+        DibayNativeIntro.shared.revealOnFirstForeground()
         AppDelegate.handleWillEnterForeground()
     }
 
