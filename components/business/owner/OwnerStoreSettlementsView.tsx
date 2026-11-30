@@ -58,7 +58,7 @@ import {
 } from "@/components/stores/commission/StoreCommissionLedgerParts";
 import { CommissionLedgerTable, CommissionOrderDetailPanel } from "@/components/stores/commission/StoreCommissionLedgerTable";
 import { translateBy } from "@/lib/i18n/translate-by";
-import { OwnerFeeReliefCard, useOwnerFeeRelief } from "@/components/business/owner/OwnerFeeReliefCard";
+import { OwnerFeeReliefCard, OwnerFeeReliefLoadFailed, useOwnerFeeRelief } from "@/components/business/owner/OwnerFeeReliefCard";
 
 const PAGE_SIZE = 100;
 /** Same tabs as Admin minus the admin-only financial exceptions view. */
@@ -141,7 +141,8 @@ export function OwnerStoreSettlementsView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   /** 감면 카드 — 지금 수수료·다음 일정·이번 달 아낀 수수료 (한 번 조회) */
-  const feeRelief = useOwnerFeeRelief(storeId);
+  const feeReliefState = useOwnerFeeRelief(storeId);
+  const feeRelief = feeReliefState.data;
 
   /** 늦게 온 이전 응답이 새 기간·쪽·주문번호 결과를 덮지 않게 (재감사 R5-a) */
   const loadSeq = useRef(0);
@@ -289,6 +290,8 @@ export function OwnerStoreSettlementsView() {
             setLedgerState("with_relief");
           }}
         />
+      ) : feeReliefState.failed ? (
+        <OwnerFeeReliefLoadFailed lang={lang} onRetry={feeReliefState.retry} />
       ) : null}
       <OwnerStoreAdminDashSection title={translateBy(lang, "business_commission_cash_history", undefined, "en")}>
         <p className="mb-2 inline-flex rounded-ui-rect border border-sam-border bg-sam-app px-2.5 py-1 text-[11px] font-semibold tracking-wide text-sam-muted">

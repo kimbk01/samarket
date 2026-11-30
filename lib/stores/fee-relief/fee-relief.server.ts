@@ -55,14 +55,21 @@ export async function listFeeReliefRules(
   return { ok: true, value: rules.map((r) => ({ ...r, stoppedAt: stopped.get(r.id) ?? null })) };
 }
 
+/** 규칙 한 줄만 (변경 기록 없음) — 쓰기 전 감사 기록의 이전 값용 */
+export async function getFeeReliefRuleRow(sb: SupabaseClient, id: string): Promise<FeeReliefResult<FeeReliefRule>> {
+  const { data, error } = await sb.from("store_fee_reliefs").select("*").eq("id", id).maybeSingle();
+  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
+  const rule = normalizeFeeReliefRule(data);
+  return rule ? { ok: true, value: rule } : { ok: false, error: "not_found" };
+}
+
 export async function getFeeReliefRule(
   sb: SupabaseClient,
   id: string
 ): Promise<FeeReliefResult<{ rule: FeeReliefRule; logs: FeeReliefLogEntry[]; stoppedAt: string | null }>> {
-  const { data, error } = await sb.from("store_fee_reliefs").select("*").eq("id", id).maybeSingle();
-  if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
-  const rule = normalizeFeeReliefRule(data);
-  if (!rule) return { ok: false, error: "not_found" };
+  const row = await getFeeReliefRuleRow(sb, id);
+  if (!row.ok) return row;
+  const rule = row.value;
   const { data: logs } = await sb
     .from("store_fee_relief_logs")
     .select("id, action, before_json, after_json, reason, actor, created_at")
@@ -86,7 +93,7 @@ export async function createFeeReliefRule(
   draft: FeeReliefDraft,
   actorId: string
 ): Promise<FeeReliefResult<FeeReliefRule>> {
-  const { data, error } = await sb.rpc(FEE_RELIEF_RPC.create, { p: feeReliefDraftToRpc(draft), p_actor: actorId });
+  const { data, error } = await sb.rpc(FEE_RELIEF_RPC.createV2, { p: feeReliefDraftToRpc(draft), p_actor: actorId });
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   const o = (data ?? {}) as Record<string, unknown>;
   if (o.ok !== true) return { ok: false, error: String(o.error ?? "invalid_input") };
@@ -261,18 +268,22 @@ export async function loadLaunchFreeReliefCoverage(
 ): Promise<{ ok: true; byStore: Map<string, { id: string; endsAt: string }> } | { ok: false; error: string }> {
   const byStore = new Map<string, { id: string; endsAt: string }>();
   if (stores.length === 0) return { ok: true, byStore };
-  const reasons = stores.map((s) => STORE_LAUNCH_FREE_REASON_PREFIX + s.id);
+  // 매장 전용 무료 규칙은 진행 중인 것만 (보통 몇 개) — 매장 id 목록을 주소에 싣지 않고 접두어로 한 번에 읽어 고른다
+  // (목록 최대 500곳이면 `.in(reason, …)` 주소가 30KB 가까이 된다 — 마무리 감사)
+  const wanted = new Set(stores.map((s) => s.id));
   const { data, error } = await sb
     .from("store_fee_reliefs")
     .select("id, reason, ends_at")
     .eq("scope", "store")
     .eq("relief_kind", "free")
-    .in("reason", reasons)
+    .like("reason", `${STORE_LAUNCH_FREE_REASON_PREFIX}%`)
     .is("cancelled_at", null)
-    .gt("ends_at", now.toISOString());
+    .gt("ends_at", now.toISOString())
+    .limit(5000);
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   for (const r of (data ?? []) as Array<{ id: string; reason: string; ends_at: string }>) {
     const sid = String(r.reason).slice(STORE_LAUNCH_FREE_REASON_PREFIX.length);
+    if (!wanted.has(sid)) continue;
     const prev = byStore.get(sid);
     if (!prev || Date.parse(r.ends_at) > Date.parse(prev.endsAt)) byStore.set(sid, { id: String(r.id), endsAt: String(r.ends_at) });
   }

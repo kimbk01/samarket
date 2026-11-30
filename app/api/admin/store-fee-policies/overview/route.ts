@@ -270,14 +270,14 @@ export async function GET(req: Request) {
     readAllPages<PolicyLite>((from, to) =>
       sb.from("store_fee_policies").select(POLICY_SELECT).is("store_id", null).order("id").range(from, to)
     ),
-    readAllPages<{ id: string; name: string; slug: string; is_active: boolean }>((from, to) =>
-      sb.from("store_categories").select("id, name, slug, is_active").order("name").order("id").range(from, to)
+    readAllPages<{ id: string; name: string; name_en: string | null; slug: string; is_active: boolean }>((from, to) =>
+      sb.from("store_categories").select("id, name, name_en, slug, is_active").order("name").order("id").range(from, to)
     ),
-    readAllPages<{ id: string; name: string; slug: string; store_category_id: string; is_active: boolean }>(
+    readAllPages<{ id: string; name: string; name_en: string | null; slug: string; store_category_id: string; is_active: boolean }>(
       (from, to) =>
         sb
           .from("store_topics")
-          .select("id, name, slug, store_category_id, is_active")
+          .select("id, name, name_en, slug, store_category_id, is_active")
           .order("name")
           .order("id")
           .range(from, to)
@@ -389,6 +389,7 @@ export async function GET(req: Request) {
     return {
       category_id: c.id,
       name: c.name,
+      name_en: c.name_en ?? null,
       slug: c.slug,
       is_active: Boolean(c.is_active),
       store_count: storeCount,
@@ -421,6 +422,7 @@ export async function GET(req: Request) {
       topic_id: tp.id,
       category_id: tp.store_category_id,
       name: tp.name,
+      name_en: tp.name_en ?? null,
       slug: tp.slug,
       is_active: Boolean(tp.is_active),
       store_count: storeCount,

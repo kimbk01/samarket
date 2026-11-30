@@ -162,3 +162,79 @@ describe("운영 실기 결함 1·3 (2026-11-30)", () => {
     expect(feeReliefSystemReason("카페 연말 프로모션")).toBeNull();
   });
 });
+
+describe("마무리 감사 수정 (2026-11-30 「한 번에 수정」)", () => {
+  it("수수료 표기는 한 함수 — 고정 수수료를 늘 함께 적는다 (관리자 허브·사장님 카드·띠·다음 일정 공용)", async () => {
+    const { feeReliefFeeLabel, feeReliefAppliedFeeLabel, feeReliefNormalFeeLabel } = await import(
+      "@/lib/stores/fee-relief/fee-relief-owner-display"
+    );
+    expect(feeReliefFeeLabel(7, 0)).toBe("7%");
+    expect(feeReliefFeeLabel(7, 10)).toBe("7% + ₱10");
+    expect(feeReliefFeeLabel(0, 10)).toBe("₱10");
+    expect(feeReliefFeeLabel(null, 10)).toBeNull();
+    const withFixed = { normalFeePercent: 7, normalFixedFee: 10 };
+    expect(feeReliefNormalFeeLabel(withFixed)).toBe("7% + ₱10");
+    expect(feeReliefAppliedFeeLabel({ kind: "free", reliefFeePercent: null }, withFixed)).toBe("0%");
+    // 요율 인하는 요율만 바뀌고 고정 수수료는 남는다
+    expect(feeReliefAppliedFeeLabel({ kind: "rate", reliefFeePercent: 3 }, withFixed)).toBe("3% + ₱10");
+    // 요율 0% + 고정 수수료 매장의 무료 = ₱0
+    expect(feeReliefAppliedFeeLabel({ kind: "free", reliefFeePercent: null }, { normalFeePercent: 0, normalFixedFee: 10 })).toBe("₱0");
+  });
+
+  it("배달비 수입(퍼센트 정책)도 같은 표기에 들어가고, 그 매장은 감면 효과가 있다 (DB 판단과 같음)", async () => {
+    const { feeReliefFeeLabel, feeReliefAppliedFeeLabel, feeReliefNormalFeeLabel, feeReliefHasEffect } = await import(
+      "@/lib/stores/fee-relief/fee-relief-owner-display"
+    );
+    const part = (p: number) => `배달비 ${p}%`;
+    expect(feeReliefFeeLabel(7, 10, 5, part)).toBe("7% + ₱10 + 배달비 5%");
+    expect(feeReliefFeeLabel(0, 0, 5, part)).toBe("배달비 5%");
+    // 문구 함수가 없어도 빈 표기는 아니다
+    expect(feeReliefFeeLabel(0, 0, 5)).toBe("0%");
+    const deliveryOnly = { normalFeePercent: 0, normalFixedFee: 0, normalDeliveryFeePercent: 5 };
+    expect(feeReliefHasEffect(deliveryOnly)).toBe(true);
+    expect(feeReliefNormalFeeLabel(deliveryOnly, part)).toBe("배달비 5%");
+    expect(feeReliefAppliedFeeLabel({ kind: "free", reliefFeePercent: null }, deliveryOnly, part)).toBe("0%");
+    // 요율 인하는 배달비 수입을 그대로 둔다 (부과 산식과 같음)
+    expect(feeReliefAppliedFeeLabel({ kind: "rate", reliefFeePercent: 3 }, { normalFeePercent: 7, normalFixedFee: 0, normalDeliveryFeePercent: 5 }, part)).toBe(
+      "3% + 배달비 5%"
+    );
+  });
+
+  it("다음 일정·띠는 같은 표기(appliedFee)를 싣는다", () => {
+    const fixed = { ...schedule, normalFixedFee: 10 };
+    const lines = feeReliefScheduleLines(fixed);
+    expect(lines[0].appliedFee).toBe("2% + ₱10");
+    expect(lines[1].appliedFee).toBe("7% + ₱10");
+    expect(feeReliefBand(fixed, new Date(schedule.asOf))?.appliedFee).toBe("0%");
+  });
+
+  it("화면은 같은 표기 함수만 쓰고 요율 숫자를 직접 붙이지 않는다", () => {
+    const hub = read("components/admin/business/AdminStoreHubSummaryCards.tsx");
+    expect(hub).toContain("feeReliefNormalFeeLabel(fs, deliveryPart)");
+    expect(hub).toContain("feeReliefAppliedFeeLabel(fs.current, fs, deliveryPart)");
+    expect(hub).not.toContain("admin_fin_cons_hub_rate_relief_fixed");
+    const card = read("components/business/owner/OwnerFeeReliefCard.tsx");
+    expect(card).toContain("feeReliefAppliedFeeLabel(cur, schedule, deliveryPart)");
+    expect(card).toContain('"fee_relief_card_fee"');
+    const band = read("components/stores/owner/dashboard/OwnerFeeReliefBand.tsx");
+    expect(band).toContain("band.appliedFee");
+    const ko = storeFeeReliefMessages.ko as Record<string, string>;
+    for (const k of ["fee_relief_card_fee", "fee_relief_next_relief", "fee_relief_next_normal", "fee_relief_band_rate", "fee_relief_band_soon_rate"]) {
+      expect(ko[k], k).toContain("{fee}");
+      expect(ko[k], k).not.toContain("{pct}");
+    }
+  });
+
+  it("홈 띠는 일정만 읽는다(?part=schedule — 합계 DB 호출 없음), 정산 카드는 실패하면 안내와 [다시 시도]", () => {
+    expect(read("components/stores/owner/dashboard/OwnerFeeReliefBand.tsx")).toContain('useOwnerFeeRelief(storeId, "schedule")');
+    const route = read("app/api/me/stores/[storeId]/fee-relief/route.ts");
+    expect(route).toContain('get("part") === "schedule"');
+    expect(route).toMatch(/scheduleOnly\s*\?\s*Promise\.resolve\(null\)/);
+    const card = read("components/business/owner/OwnerFeeReliefCard.tsx");
+    expect(card).toContain("setFailed(true)");
+    expect(card).toContain("OwnerFeeReliefLoadFailed");
+    const view = read("components/business/owner/OwnerStoreSettlementsView.tsx");
+    expect(view).toContain("feeReliefState.failed");
+    expect(view).toContain("feeReliefState.retry");
+  });
+});

@@ -17,6 +17,10 @@ const requireSuperAdmin = vi.fn();
 const isRouteAdmin = vi.fn(async () => true);
 const updateFeeReliefRule = vi.fn();
 const getFeeReliefRule = vi.fn();
+const getFeeReliefRuleRow = vi.fn();
+const revalidateTag = vi.fn();
+vi.mock("next/cache", () => ({ revalidateTag: (...a: unknown[]) => revalidateTag(...a) }));
+vi.mock("@/lib/delivery/launch/delivery-launch-settings.server", () => ({ DELIVERY_LAUNCH_SERVER_CACHE_TAG: "delivery-launch" }));
 const appendAuditLog = vi.fn(async () => undefined);
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireSuperAdmin: () => requireSuperAdmin(),
@@ -33,6 +37,7 @@ vi.mock("@/lib/admin/load-admin-actor-names", () => ({
 vi.mock("@/lib/stores/fee-relief/fee-relief.server", () => ({
   updateFeeReliefRule: (...a: unknown[]) => updateFeeReliefRule(...a),
   getFeeReliefRule: (...a: unknown[]) => getFeeReliefRule(...a),
+  getFeeReliefRuleRow: (...a: unknown[]) => getFeeReliefRuleRow(...a),
   loadFeeReliefSummary: async () => ({ ok: true, value: { totals: {}, byStore: [], byRule: [] } }),
 }));
 
@@ -101,6 +106,7 @@ describe("PATCH /api/admin/fee-reliefs/[id]", () => {
     vi.clearAllMocks();
     requireSuperAdmin.mockResolvedValue({ ok: true, actor: { userId: "u1", isSuperAdmin: true } });
     getFeeReliefRule.mockResolvedValue({ ok: true, value: { rule: RULE, logs: [], stoppedAt: null } });
+    getFeeReliefRuleRow.mockResolvedValue({ ok: true, value: RULE });
   });
 
   it("returns 409 on stale revision, calls the DB once and writes no audit", async () => {
@@ -128,6 +134,29 @@ describe("PATCH /api/admin/fee-reliefs/[id]", () => {
       actorId: "u1",
     });
     expect(appendAuditLog).toHaveBeenCalledTimes(1);
+    // 오픈 기념 약속을 바꾸면 「~까지 무료」 저장본(60초)을 바로 비운다 · 감사 이전 값은 규칙 한 줄만 읽는다(변경 기록 없음)
+    expect(revalidateTag).toHaveBeenCalledWith("delivery-launch", { expire: 0 });
+    expect(getFeeReliefRuleRow).toHaveBeenCalledTimes(1);
+    expect(getFeeReliefRule).not.toHaveBeenCalled();
+  });
+
+  it("a non-promise rule change does not touch the opening cache", async () => {
+    getFeeReliefRuleRow.mockResolvedValue({ ok: true, value: { ...RULE, isLaunchPromise: false } });
+    updateFeeReliefRule.mockResolvedValue({ ok: true, value: { ...RULE, isLaunchPromise: false, revision: 4 } });
+    const { PATCH } = await import("@/app/api/admin/fee-reliefs/[id]/route");
+    const res = await PATCH(patchReq({ revision: 3, action: "stop", reason: "end early" }), { params: Promise.resolve({ id: ID }) });
+    expect(res.status).toBe(200);
+    expect(revalidateTag).not.toHaveBeenCalled();
+  });
+
+  it("before_signed_promise returns the signed end and no write", async () => {
+    updateFeeReliefRule.mockResolvedValue({ ok: false, error: "before_signed_promise", signedPromiseEnd: "2027-03-01T00:00:00+08:00" });
+    const { PATCH } = await import("@/app/api/admin/fee-reliefs/[id]/route");
+    const res = await PATCH(patchReq({ revision: 3, action: "stop", reason: "end early" }), { params: Promise.resolve({ id: ID }) });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ ok: false, error: "before_signed_promise", signedPromiseEnd: "2027-03-01T00:00:00+08:00" });
+    expect(appendAuditLog).not.toHaveBeenCalled();
+    expect(revalidateTag).not.toHaveBeenCalled();
   });
 
   it("writes are super_admin only", async () => {
@@ -141,9 +170,15 @@ describe("PATCH /api/admin/fee-reliefs/[id]", () => {
 
 describe("route gates (structure check)", () => {
   const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
-  it("list/create: GET = isRouteAdmin, POST = requireSuperAdmin + audit; preview is read-only", () => {
+  it("list/create: GET = one admin check (requireAdminApiActor), POST = requireSuperAdmin + audit + cache; preview is read-only", () => {
     const list = read("app/api/admin/fee-reliefs/route.ts");
-    expect(list).toMatch(/export async function GET[\s\S]*isRouteAdmin\(\)/);
+    // 권한 확인은 요청당 1번 — 읽기 문(관리자)과 쓰기 버튼 여부(최고 관리자)를 같은 결과로 (마무리 감사)
+    expect(list).not.toContain("isRouteAdmin");
+    expect(list.match(/requireAdminApiActor\(\)/g)).toHaveLength(1);
+    expect(list).toContain("res.value.isLaunchPromise) revalidateTag(DELIVERY_LAUNCH_SERVER_CACHE_TAG");
+    const detail = read("app/api/admin/fee-reliefs/[id]/route.ts");
+    expect(detail).not.toContain("isRouteAdmin");
+    expect(detail.match(/requireAdminApiActor\(\)/g)).toHaveLength(1);
     expect(list).toMatch(/export async function POST[\s\S]*requireSuperAdmin\(\)[\s\S]*appendAuditLog/);
     expect(list).toContain('"this_month"');
     const preview = read("app/api/admin/fee-reliefs/preview/route.ts");

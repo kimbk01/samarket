@@ -7,7 +7,13 @@
  */
 
 import Link from "next/link";
-import { feeReliefCurrentUntil, feeReliefHasEffect, feeReliefScheduleLines } from "@/lib/stores/fee-relief/fee-relief-owner-display";
+import {
+  feeReliefAppliedFeeLabel,
+  feeReliefCurrentUntil,
+  feeReliefHasEffect,
+  feeReliefNormalFeeLabel,
+  feeReliefScheduleLines,
+} from "@/lib/stores/fee-relief/fee-relief-owner-display";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -31,7 +37,6 @@ import {
 } from "@/lib/admin-business/business-control-center-links";
 import { translateBy } from "@/lib/i18n/translate-by";
 import {
-  feeReliefAppliedPercent,
   feeReliefName,
   formatReliefEndInclusive,
   formatReliefStart,
@@ -210,45 +215,38 @@ export function AdminStoreHubSummaryCards({
 
   /** G — 지금 적용 요율 한 줄 (감면 중이면 「7% → 0% 감면 중 (이름 · ~ 끝−1초 PHT 조리 시작 주문까지)」). */
   const fs = s?.feeSchedule ?? null;
-  const pctText = (v: number | null) => (v == null ? "—" : String(v));
   // 정상 요율·고정액이 0 이면 감면은 아무것도 바꾸지 않는다 → 「0% → 0% 감면 중」 대신 「업종 요율 없음」 (운영 실기 결함 1)
   const reliefHasEffect = fs ? feeReliefHasEffect(fs) : true;
+  const deliveryPart = (pct: number) => t("fee_relief_fee_delivery_part", { pct });
   const rateNowLine = fs
     ? !reliefHasEffect
       ? // 기본 요율로 떨어진 매장만 「업종 요율 없음」, 매장·업종 정책이 0% 면 「이 매장 요율 0%」 (재감사 가)
         t(fs.normalScope === "default" ? "admin_fin_cons_hub_rate_none" : "admin_fin_cons_hub_rate_zero_policy")
-      : fs.current && (fs.normalFeePercent ?? 0) === 0 && (fs.normalFixedFee ?? 0) > 0
-      ? // 요율 0% + 고정 수수료 — 감면 효과는 고정액 면제뿐이라 요율 대신 고정액으로 보여 준다 (재감사 나)
-        t("admin_fin_cons_hub_rate_relief_fixed", {
-          fixed: String(fs.normalFixedFee),
-          applied: fs.current.kind === "free" ? "0" : String(fs.normalFixedFee),
-          name: feeReliefName(fs.current, language),
-          end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
-        })
       : fs.current
-      ? t("admin_fin_cons_hub_rate_relief", {
-          normal: pctText(fs.normalFeePercent),
-          applied: pctText(feeReliefAppliedPercent(fs.current.kind, fs.current.reliefFeePercent, fs.normalFeePercent)),
+      ? // 사장님 카드·띠와 같은 표기 함수 (요율 + 고정 수수료) — 「7% + ₱10 → 0%」, 「₱10 → ₱0」
+        t("admin_fin_cons_hub_rate_relief", {
+          normal: feeReliefNormalFeeLabel(fs, deliveryPart) ?? "—",
+          applied: feeReliefAppliedFeeLabel(fs.current, fs, deliveryPart) ?? "—",
           name: feeReliefName(fs.current, language),
           // 사장님 카드와 같은 끝: 규칙 끝 또는 그 전에 다른 일정으로 바뀌는 첫 경계
           end: formatReliefEndInclusive(feeReliefCurrentUntil(fs) ?? fs.current.endsAt),
         })
       : fs.normalFeePercent == null
         ? t("fee_relief_rate_normal")
-        : t("admin_fin_cons_hub_rate_normal", { pct: pctText(fs.normalFeePercent) })
+        : t("admin_fin_cons_hub_rate_normal", { fee: feeReliefNormalFeeLabel(fs, deliveryPart) ?? "—" })
     : null;
   // 사장님 「다음 수수료 일정」과 같은 구간 계산 (feeReliefScheduleLines)
-  const nextStep = fs && reliefHasEffect ? (feeReliefScheduleLines(fs)[0] ?? null) : null;
+  const nextStep = fs && reliefHasEffect ? (feeReliefScheduleLines(fs, deliveryPart)[0] ?? null) : null;
   const nextLine = nextStep
     ? nextStep.relief
       ? t("fee_relief_next_relief", {
           window: formatReliefWindow(nextStep.from, nextStep.until ?? nextStep.relief.endsAt),
-          pct: pctText(nextStep.appliedPercent),
+          fee: nextStep.appliedFee ?? "—",
           name: feeReliefName(nextStep.relief, language),
         })
-      : fs?.normalFeePercent == null
+      : nextStep.appliedFee == null
         ? t("fee_relief_next_normal_unknown", { from: formatReliefStart(nextStep.from) })
-        : t("fee_relief_next_normal", { from: formatReliefStart(nextStep.from), pct: pctText(fs.normalFeePercent) })
+        : t("fee_relief_next_normal", { from: formatReliefStart(nextStep.from), fee: nextStep.appliedFee })
     : null;
   /** 정산 원장을 허브와 같은 기간(이번 달)으로 연다 — 관리자 원장 기본은 전체 기간이라 그냥 열면 숫자가 달라 보인다. */
   const settlementsMonthHref = `${businessCcSettlementsHref(storeId)}&period=this_month`;

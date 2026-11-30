@@ -112,6 +112,8 @@ export type FeeReliefSchedule = {
   asOf: string;
   normalFeePercent: number | null;
   normalFixedFee: number | null;
+  /** 배달비 수입 요율(%) — 정책이 퍼센트 방식일 때만, 아니면 0 (옛 DB 응답엔 없음 → 0) */
+  normalDeliveryFeePercent?: number;
   normalScope: string | null;
   current: FeeReliefRef | null;
   /** 경계마다 바뀌는 감면 — relief null = 그 시각부터 정상 요율 */
@@ -122,6 +124,8 @@ export type FeeReliefPreview = {
   windowStartsAt: string | null;
   windowEndsAt: string | null;
   storeCount: number;
+  /** 대상 매장 중 이 감면으로 수수료가 줄지 않는 매장 수 (수수료 0 매장 · 감면 요율 ≥ 정상 요율) */
+  noEffectCount: number;
   fullyCoveredCount: number;
   partlyCoveredCount: number;
   byCategory: Array<{
@@ -140,6 +144,8 @@ export type FeeReliefPreview = {
 
 export const FEE_RELIEF_RPC = {
   create: "admin_fee_relief_create",
+  /** 관리자 감면 만들기 — 마무리 감사 DB 가 없으면 「함수 없음」으로 아무것도 만들지 않는다 (약속 지정이 조용히 빠지지 않게) */
+  createV2: "admin_fee_relief_create_v2",
   update: "admin_fee_relief_update",
   preview: "admin_fee_relief_preview",
   summary: "store_fee_relief_summary",
@@ -167,6 +173,8 @@ export const FEE_RELIEF_ERROR_KEYS = {
   not_started_use_cancel: "fee_relief_err_not_started_use_cancel",
   end_in_past: "fee_relief_err_end_in_past",
   before_signed_promise: "fee_relief_err_before_signed_promise",
+  promise_overlap: "fee_relief_err_promise_overlap",
+  promise_must_be_all_free: "fee_relief_err_promise_must_be_all_free",
   invalid_action: "fee_relief_err_invalid_input",
   migration_missing: "fee_relief_err_migration_missing",
 } as const;
@@ -361,6 +369,7 @@ export function normalizeFeeReliefSchedule(v: unknown): FeeReliefSchedule | null
     asOf: str(o.as_of),
     normalFeePercent: num(o.normal_fee_percent),
     normalFixedFee: num(o.normal_fixed_fee),
+    normalDeliveryFeePercent: num(o.normal_delivery_fee_percent) ?? 0,
     normalScope: o.normal_scope ? str(o.normal_scope) : null,
     current: normalizeFeeReliefRef(o.current),
     upcoming: up.map((s) => ({ from: str(s.from), relief: normalizeFeeReliefRef(s.relief) })),
@@ -376,6 +385,7 @@ export function normalizeFeeReliefPreview(v: unknown): FeeReliefPreview {
     windowStartsAt: w.starts_at ? str(w.starts_at) : null,
     windowEndsAt: w.ends_at ? str(w.ends_at) : null,
     storeCount: int(o.store_count),
+    noEffectCount: int(o.no_effect_count),
     fullyCoveredCount: int(o.fully_covered_count),
     partlyCoveredCount: int(o.partly_covered_count),
     byCategory: cats.map((c) => ({
@@ -414,6 +424,8 @@ export type FeeReliefDraft = {
   /** 필리핀 날짜 (포함) */
   endDay: string;
   reason: string;
+  /** 오픈 기념 약속(배너·입점 신청·서명의 「~까지 무료」) — 전체 매장·무료만 */
+  isLaunchPromise: boolean;
 };
 
 export function validateFeeReliefDraft(d: FeeReliefDraft, now: Date = new Date()): FeeReliefErrorCode | null {
@@ -422,6 +434,7 @@ export function validateFeeReliefDraft(d: FeeReliefDraft, now: Date = new Date()
   if (d.scope === "category" && !d.categoryId) return "invalid_input";
   if (d.scope === "topic" && !d.topicId) return "invalid_input";
   if (d.scope === "store" && d.storeIds.length === 0) return "store_not_found";
+  if (d.isLaunchPromise && (d.scope !== "all" || d.kind !== "free")) return "promise_must_be_all_free";
   const s = manilaDayStartIso(d.startDay);
   const e = manilaEndDayToExclusiveIso(d.endDay);
   if (!s || !e) return "invalid_window";
@@ -449,6 +462,7 @@ export function feeReliefDraftToRpc(d: FeeReliefDraft, now: Date = new Date()): 
     starts_at: startsAt,
     ends_at: manilaEndDayToExclusiveIso(d.endDay),
     reason: d.reason.trim(),
+    is_launch_promise: d.isLaunchPromise && d.scope === "all" && d.kind === "free",
   };
 }
 

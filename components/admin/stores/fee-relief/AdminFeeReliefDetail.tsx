@@ -220,7 +220,7 @@ export function AdminFeeReliefDetail({
                 {reliefKindLabel(t, rule)} · {reliefScopeLabel(t, rule, categories, topics)}
               </p>
               <p className="sam-text-helper font-semibold text-sam-fg" data-fee-relief-window="1">
-                {t("admin_fee_relief_window_rule", { window: formatReliefWindow(rule.startsAt, rule.endsAt) })}
+                {t("fee_relief_card_window", { window: formatReliefWindow(rule.startsAt, rule.endsAt) })}
               </p>
               {rule.reason ? <p className="sam-text-helper text-sam-muted">{t("admin_fee_relief_reason_line", { reason: reasonText(rule.reason) })}</p> : null}
             </div>
@@ -269,11 +269,11 @@ export function AdminFeeReliefDetail({
                     <th className="px-3 py-2">{t("admin_fee_relief_th_store")}</th>
                     <th className="px-3 py-2">{t("admin_fee_relief_th_category")}</th>
                     <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_orders")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_standard")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_charged")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_relief")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_voided")}</th>
-                    <th className="px-3 py-2 text-right">{t("admin_fee_relief_th_net")}</th>
+                    <th className="px-3 py-2 text-right">{t("fee_relief_standard_fee")}</th>
+                    <th className="px-3 py-2 text-right">{t("fee_relief_charged_fee")}</th>
+                    <th className="px-3 py-2 text-right">{t("fee_relief_amount")}</th>
+                    <th className="px-3 py-2 text-right">{t("fee_relief_voided")}</th>
+                    <th className="px-3 py-2 text-right">{t("fee_relief_net")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -404,7 +404,7 @@ export function AdminFeeReliefDetail({
         >
           <div className="mt-3 space-y-3" data-fee-relief-action={mode}>
             <p className="sam-text-helper text-sam-muted">
-              {feeReliefName(rule, lang)} · {t("admin_fee_relief_window_rule", { window: formatReliefWindow(rule.startsAt, rule.endsAt) })}
+              {feeReliefName(rule, lang)} · {t("fee_relief_card_window", { window: formatReliefWindow(rule.startsAt, rule.endsAt) })}
             </p>
             {mode === "change_end" ? (
               <label className="block">
@@ -412,7 +412,7 @@ export function AdminFeeReliefDetail({
                 <input className={`${inputCls} w-auto`} type="date" value={newEndDay} onChange={(e) => setNewEndDay(e.target.value)} />
                 {newEndIso ? (
                   <span className="mt-1 block sam-text-xxs text-sam-fg">
-                    {t("admin_fee_relief_window_rule", { window: formatReliefWindow(rule.startsAt, newEndIso) })}
+                    {t("fee_relief_card_window", { window: formatReliefWindow(rule.startsAt, newEndIso) })}
                   </span>
                 ) : null}
               </label>
