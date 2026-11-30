@@ -335,6 +335,36 @@
 | P8 | 영상 꺼진 일반 음성 통화 회귀: Android PiP 마이크·종료, iPhone PiP 안 뜸 |
 | P9 | 종료 → PiP·알림·카메라 2초 안 정리 |
 
+## 16. 4단계 iPhone 실기 실패와 Telegram 원본 대조 (2026-11-30 23:19~23:40 PHT · 수정 없음)
+
+실기(통화 916b5ec9, iPhonebk 77 ↔ Samsung 97, Owner 직접 조작):
+- **실패**: iPhone 작은 창에서 돌아오니 내 작은 화면이 없어짐.
+  - 기록: 23:19:44~54 작은 화면 약 20회 탭 = 카메라 전환 20회(Samsung 쪽 영상 멈춤 23:19:45)
+  - 23:19:55 영상 버튼으로 내 카메라 꺼짐 → 23:19:57 다시 눌러 미리보기만 열림
+  - 23:19:59 홈 → 작은 창 진입, 미리보기 닫힘 → 23:20:01 복귀 → 내 카메라 꺼진 채
+- 작은 창에 상대 영상이 실제로 보였는지: 확인 못 함(Owner 눈 확인 필요).
+
+Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO/Telegram` 5fc363df):
+
+| # | 동작 | Telegram iOS | Telegram Android | DIBAY 지금(77·97) | 판정 |
+|---|---|---|---|---|---|
+| 1 | 작은 화면(내 영상) 탭 | 큰·작은 자리 바꾸기 (`PrivateCallScreen.swift:1108-1114`) | 둘 다 영상일 때 자리 바꾸기 (`VoIPFragment.java:863-874`) | **카메라 앞뒤 전환** | 다름 (2·3단계 제 구현) |
+| 2 | 큰 화면 탭 | 버튼 숨김/보임, 5초 뒤 자동 숨김 (`PrivateCallScreen.swift:473-509`) | 영상 있을 때 화면 요소 숨김/보임 (`VoIPFragment.java:780-796`) | 반응 없음 | 다름 |
+| 3 | 카메라 전환 | 별도 버튼 | 별도 버튼 | 미리보기 안에만 버튼, 통화 중은 작은 화면 탭 | 다름 |
+| 4 | 미리보기 중 앱 밖으로 | 미리보기 닫음, 공유 안 함 (`VoiceChatCameraPreviewController.swift:351-360`) | 미리보기 그대로 둠 (`VoIPFragment.java:2994-3033` 에 처리 없음) | iPhone·Android 모두 닫음 | iPhone 같음 · Android 다름 |
+| 5 | 공유 중 앱 밖으로 | 카메라 안 멈춤 — iOS 16+ 지원 기기는 다른 앱 위 카메라 사용 켬 (`VideoCameraCapturer.mm:845-850`), 내 작은 화면 유지 | 다른 앱 위 권한·PiP 가 없거나 화면 꺼짐일 때만 멈춤, 돌아오면 자동 재개 (`VoIPFragment.java:3012-3031`) | iPhone: 앱 밖이면 멈춤 / Android: 화면 꺼짐·PiP 닫기만 멈춤, 복귀 재개 | iPhone 다름 · Android 같음 |
+| 6 | iPhone 음성 전용 통화 PiP | 없음 — 영상이 없으면 PiP 안 만듦 (`PrivateCallScreen.swift:753-773`) | (해당 없음) | 없음 | 같음 |
+| 7 | iPhone PiP 안 영상 | 상대 영상, 없으면 **내 영상** (`PrivateCallScreen.swift:776`) | (해당 없음) | 상대 영상이 있을 때만 PiP | 다름 |
+| 8 | iPhone 앱 복귀 | PiP 닫기, 작은 화면 원래 자리 (`CallControllerNodeV2.swift:264-291`) | — | PiP 닫기, 카메라는 멈췄다 재개 | 대체로 같음(5번 차이 때문에 재개 과정 있음) |
+
+작업자 잘못(먼저 보고):
+- §15 「iPhone 내 카메라는 앱 뒤에서 iOS 가 막는다」는 **틀림**. Telegram 은 iOS 16+ 지원 기기에서 계속 송출한다. DIBAY 앱에서 같은 설정이 되는지(기기·권한 조건)는 확인 못 함.
+- 1·2·3번(작은 화면 탭 = 카메라 전환)은 2·3단계에서 Telegram 을 확인하지 않고 정했다.
+- 7번(iPhone PiP 는 상대 영상만)은 §15 에서 Telegram 과 다르게 정했다.
+- 4번 Android(미리보기 닫기)는 Telegram 과 다르다.
+
+코드로 확인 못 함: iOS 미리보기 취소 뒤 실제 카메라 장치가 꺼지는지 · iOS 앱 밖 카메라 멈춤이 상대에게 어떻게 보이는지 · Android 미리보기 중 앱 밖 실제 카메라 상태.
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.
