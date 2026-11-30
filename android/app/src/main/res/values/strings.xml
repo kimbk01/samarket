@@ -40,6 +40,7 @@
     <string name="dibay_video_camera_flip">Flip camera</string>
     <string name="dibay_video_camera_on">Camera on</string>
     <string name="dibay_video_camera_off">Camera off</string>
+    <string name="dibay_video_upgrade_swap">Swap videos</string>
     <string name="dibay_video_upgrade_preview_title">Video preview</string>
     <string name="dibay_video_upgrade_share">Share video</string>
     <string name="dibay_video_upgrade_cancel">Cancel</string>

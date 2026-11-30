@@ -281,7 +281,7 @@
             android:visibility="gone" />
     </FrameLayout>
 
-    <!-- 음성→영상 전환: 양쪽 영상일 때 내 영상(작은 창). 누르면 카메라 앞/뒤 전환. -->
+    <!-- 음성→영상 전환: 양쪽 영상일 때 작은 칸(기본 = 내 영상). 누르면 큰 칸과 자리 바꾸기(Telegram — 설계 §17 F1). -->
     <FrameLayout
         android:id="@+id/native_voice_call_video_small"
         android:layout_width="112dp"
@@ -291,9 +291,82 @@
         android:layout_marginEnd="16dp"
         android:background="@android:color/black"
         android:clickable="true"
-        android:contentDescription="@string/dibay_video_camera_flip"
+        android:contentDescription="@string/dibay_video_upgrade_swap"
         android:focusable="true"
         android:translationZ="20dp"
+        android:visibility="gone" />
+
+    <!-- 설계 §17 F3: 영상이 하나라도 켜지면 DIBAY 영상 통화와 같은 오른쪽 아래 세로 버튼(아이콘만 — CTA SSOT §3 영상 S1).
+         순서: 카메라 전환 · 카메라 · 마이크 · 통화 종료. 둘 다 꺼지면 아래 음성 버튼 줄로 돌아간다. -->
+    <LinearLayout
+        android:id="@+id/native_voice_call_video_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingEnd="20dp"
+        android:translationZ="25dp"
+        android:visibility="gone">
+
+        <ImageButton
+            android:id="@+id/native_voice_call_video_flip"
+            android:layout_width="@dimen/dibay_call_btn_size_default"
+            android:layout_height="@dimen/dibay_call_btn_size_default"
+            android:background="@drawable/bg_call_control_neutral"
+            android:contentDescription="@string/dibay_video_camera_flip"
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/ic_menu_rotate" />
+
+        <ImageButton
+            android:id="@+id/native_voice_call_video_camera"
+            android:layout_width="@dimen/dibay_call_btn_size_default"
+            android:layout_height="@dimen/dibay_call_btn_size_default"
+            android:layout_marginTop="@dimen/dibay_call_btn_gap"
+            android:background="@drawable/bg_call_control_neutral"
+            android:contentDescription="@string/dibay_video_camera_off"
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_call_video" />
+
+        <ImageButton
+            android:id="@+id/native_voice_call_video_mic"
+            android:layout_width="@dimen/dibay_call_btn_size_default"
+            android:layout_height="@dimen/dibay_call_btn_size_default"
+            android:layout_marginTop="@dimen/dibay_call_btn_gap"
+            android:background="@drawable/bg_call_control_neutral"
+            android:contentDescription="@string/dibay_call_control_mute"
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_call_mic_on" />
+
+        <ImageButton
+            android:id="@+id/native_voice_call_video_end"
+            android:layout_width="@dimen/dibay_call_btn_size_default"
+            android:layout_height="@dimen/dibay_call_btn_size_default"
+            android:layout_marginTop="@dimen/dibay_call_btn_gap"
+            android:background="@drawable/bg_call_control_danger"
+            android:contentDescription="@string/dibay_call_end_call"
+            android:padding="14dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_call_end" />
+    </LinearLayout>
+
+    <!-- 설계 §17 F7: 영상으로 바꾼 통화의 작은 창(PiP) 왼쪽 위 내 마이크 상태(Telegram CallSystemPipView). -->
+    <ImageView
+        android:id="@+id/native_voice_call_pip_mic"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="6dp"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_call_pip_mic"
+        android:importantForAccessibility="no"
+        android:padding="5dp"
+        android:scaleType="centerInside"
+        android:src="@drawable/ic_call_mic_on"
+        android:translationZ="30dp"
         android:visibility="gone" />
 
     <!-- 상대가 영상을 켰고 내 카메라는 꺼져 있을 때 1회 (Telegram 「Tap here to turn on your camera」) -->

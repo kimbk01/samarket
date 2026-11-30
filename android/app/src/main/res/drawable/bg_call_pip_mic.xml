@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 작은 창 마이크 표시 바탕 — 밝은 영상 위에서도 읽히게(Telegram CallSystemPipView 0x66000000 원). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#66000000" />
+</shape>

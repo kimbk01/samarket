@@ -298,6 +298,152 @@
 - 기기 상태: iPhonebk 1.3.0 (76) 그대로(빌드 보호 장치가 76 미만 빌드를 막음). Samsung 마이크·카메라 권한 원래대로 끔, 96 그대로.
 - 앱 처음 실행: Samsung 1회(허용 범위) + iPhone 1회(Owner 아이콘).
 
+## 15. 4단계(화면 밖 표면 — 작은 창) 구현 (Owner 「4단계 시작」 2026-11-30)
+
+레거시 원본(Telegram)을 다시 확인해 정한 것 — Owner 「정하는 부분은 권장 부분으로」:
+
+| 항목 | Telegram | DIBAY 4단계 |
+|---|---|---|
+| Android PiP 영상 | 시스템 PiP 에 영상 표시, 화면이 켜져 있는 동안 내 카메라 계속 송출 | 같음. PiP 에서 영상 계속·카메라 유지. 화면 꺼짐·PiP 닫기(onStop)만 잠시 멈춤, PiP 중 화면이 다시 켜지면(onStart) 재개 |
+| Android PiP 모양 | 상대 영상 + 내 작은 화면 | **영상 1개(상대, 없으면 나)** — 앱의 영상 통화 PiP(내 화면 숨김)와 같은 모양으로 맞춤. 비율 9:16. 영상이 없으면 지금 음성 PiP(3:4·이름·시간) |
+| Android PiP 버튼 | 마이크·카메라·종료. 카메라는 PiP 들어갈 때 카메라를 쓰던 통화만, 미리보기 없이 바로 켜고 끔 (`CallPipActions`) | 같음. `CallPipActionPlan.plan(카메라 쓰던 통화, 카메라 켜짐)` — 버튼 수가 모자라면 기존 우선순위 |
+| Android 진행 중 알림 | 전환 뒤에도 그대로 | **그대로(바꾸지 않음)** — §5 표의 「알림 『영상 통화 중』」은 Telegram 원본과 달라 넣지 않음 |
+| iPhone PiP | `AVPictureInPictureVideoCallViewController` + 프레임 공급, 영상이 있을 때만, 버튼 없음 | 같음. **상대 영상이 켜져 있을 때만** 준비(앱을 나가면 자동으로 뜸), 상대 영상이 꺼지거나 통화 화면을 줄이면 닫음. 앱으로 돌아오면 PiP 닫고 통화 화면 |
+| iPhone 내 카메라 | 앱 뒤에서는 iOS 가 막음 | 지금처럼 앱 뒤에서는 잠시 멈춤(PiP 중에도), 돌아오면 재개 |
+
+바뀐 파일:
+- Android `NativeVoiceCallPipPresenter`(영상 비율·카메라 버튼) · `NativeVoiceCallActionReceiver`(`ACTION_PIP_CAMERA`) · `NativeVoiceCallActivity`(PiP 중 카메라 유지·영상 표시·PiP 카메라 버튼·PiP 파라미터 갱신 키에 영상 상태) · 시험 `NativeVoiceCallPipPresenterTest`.
+- iPhone `NativeVoiceCallViewController.swift`(새 `NativeVoiceCallVideoPip` — 영상 통화의 `NativeVideoCallPipFrameBridge` 재사용) · `NativeVoiceCallAgoraEngine.swift`(PiP 프레임 공급 걸기/풀기, 통화 끝날 때 해제). 새 파일 없음.
+- CTA SSOT `docs/dibay-call-minimized-surface-cta-ssot.md` §3(카메라 줄·S2 규칙)·§9(시험) · 검사 `scripts/verify-call-surface-cta-ssot.cjs`(음성 PiP 카메라 버튼).
+
+영향·회귀 위험:
+- 영상을 켜지 않은 일반 음성 통화: Android PiP 는 `plan(false,false)` 그대로(마이크·종료·3:4), iPhone 은 PiP 를 만들지 않음 → 지금과 같음(시험 `plainVoiceCallKeepsMicAndEndAt3x4`).
+- 공유 엔진: iPhone 프레임 공급은 PiP 가 떠 있는 동안만 걸고, 통화가 끝나면(영상을 쓴 통화) 엔진 정리에서 해제 → 다음 영상 통화의 PiP 공급과 겹치지 않음.
+- 구 바이너리: 웹·서버 변경 없음. 이 단계는 새 빌드(Android 97·iOS 77)를 깐 기기에서만 동작.
+- 롤백: 이 PR 되돌림 + 앞 빌드 재설치(서버 영향 없음).
+
+실기 확인 항목(전부 NOT_PROVEN — 실기 전):
+| # | 항목 |
+|---|---|
+| P1 | Android 전환 통화에서 홈 → PiP 에 상대 영상(9:16), 상대에게 내 카메라 계속 보임 |
+| P2 | Android PiP 버튼: 카메라 쓰던 통화 = 마이크·카메라·종료, 상대만 영상 = 마이크·종료 |
+| P3 | Android PiP 카메라 끄기 → 상대 화면에서 내 영상 사라짐 → 다시 켜기 → 돌아옴(미리보기 없음) |
+| P4 | Android PiP 중 화면 끔 → 카메라 멈춤 → 화면 켬 → 재개 |
+| P5 | Android PiP X → 통화 유지·카메라 멈춤 → 앱 통화로 돌아가면 재개 |
+| P6 | iPhone 전환 통화(상대 영상 켜짐)에서 홈 → PiP 에 상대 영상 |
+| P7 | iPhone PiP 탭(앱으로) → 통화 화면·영상 그대로, 내 카메라 재개 |
+| P8 | 영상 꺼진 일반 음성 통화 회귀: Android PiP 마이크·종료, iPhone PiP 안 뜸 |
+| P9 | 종료 → PiP·알림·카메라 2초 안 정리 |
+
+## 16. 4단계 iPhone 실기 실패와 Telegram 원본 대조 (2026-11-30 23:19~23:40 PHT · 수정 없음)
+
+실기(통화 916b5ec9, iPhonebk 77 ↔ Samsung 97, Owner 직접 조작):
+- **실패**: iPhone 작은 창에서 돌아오니 내 작은 화면이 없어짐.
+  - 기록: 23:19:44~54 작은 화면 약 20회 탭 = 카메라 전환 20회(Samsung 쪽 영상 멈춤 23:19:45)
+  - 23:19:55 영상 버튼으로 내 카메라 꺼짐 → 23:19:57 다시 눌러 미리보기만 열림
+  - 23:19:59 홈 → 작은 창 진입, 미리보기 닫힘 → 23:20:01 복귀 → 내 카메라 꺼진 채
+- 작은 창에 상대 영상이 실제로 보였는지: 확인 못 함(Owner 눈 확인 필요).
+
+Telegram 원본(iOS `Telegram-iOS` 24638bc6 · tgcalls c1de0882 / Android `DrKLO/Telegram` 5fc363df):
+
+| # | 동작 | Telegram iOS | Telegram Android | DIBAY 지금(77·97) | 판정 |
+|---|---|---|---|---|---|
+| 1 | 작은 화면(내 영상) 탭 | 큰·작은 자리 바꾸기 (`PrivateCallScreen.swift:1108-1114`) | 둘 다 영상일 때 자리 바꾸기 (`VoIPFragment.java:863-874`) | **카메라 앞뒤 전환** | 다름 (2·3단계 제 구현) |
+| 2 | 큰 화면 탭 | 버튼 숨김/보임, 5초 뒤 자동 숨김 (`PrivateCallScreen.swift:473-509`) | 영상 있을 때 화면 요소 숨김/보임 (`VoIPFragment.java:780-796`) | 반응 없음 | 다름 |
+| 3 | 카메라 전환 | 별도 버튼 | 별도 버튼 | 미리보기 안에만 버튼, 통화 중은 작은 화면 탭 | 다름 |
+| 4 | 미리보기 중 앱 밖으로 | 미리보기 닫음, 공유 안 함 (`VoiceChatCameraPreviewController.swift:351-360`) | 미리보기 그대로 둠 (`VoIPFragment.java:2994-3033` 에 처리 없음) | iPhone·Android 모두 닫음 | iPhone 같음 · Android 다름 |
+| 5 | 공유 중 앱 밖으로 | 카메라 안 멈춤 — iOS 16+ 지원 기기는 다른 앱 위 카메라 사용 켬 (`VideoCameraCapturer.mm:845-850`), 내 작은 화면 유지 | 다른 앱 위 권한·PiP 가 없거나 화면 꺼짐일 때만 멈춤, 돌아오면 자동 재개 (`VoIPFragment.java:3012-3031`) | iPhone: 앱 밖이면 멈춤 / Android: 화면 꺼짐·PiP 닫기만 멈춤, 복귀 재개 | iPhone 다름 · Android 같음 |
+| 6 | iPhone 음성 전용 통화 PiP | 없음 — 영상이 없으면 PiP 안 만듦 (`PrivateCallScreen.swift:753-773`) | (해당 없음) | 없음 | 같음 |
+| 7 | iPhone PiP 안 영상 | 상대 영상, 없으면 **내 영상** (`PrivateCallScreen.swift:776`) | (해당 없음) | 상대 영상이 있을 때만 PiP | 다름 |
+| 8 | iPhone 앱 복귀 | PiP 닫기, 작은 화면 원래 자리 (`CallControllerNodeV2.swift:264-291`) | — | PiP 닫기, 카메라는 멈췄다 재개 | 대체로 같음(5번 차이 때문에 재개 과정 있음) |
+
+작업자 잘못(먼저 보고):
+- §15 「iPhone 내 카메라는 앱 뒤에서 iOS 가 막는다」는 **틀림**. Telegram 은 iOS 16+ 지원 기기에서 계속 송출한다. DIBAY 앱에서 같은 설정이 되는지(기기·권한 조건)는 확인 못 함.
+- 1·2·3번(작은 화면 탭 = 카메라 전환)은 2·3단계에서 Telegram 을 확인하지 않고 정했다.
+- 7번(iPhone PiP 는 상대 영상만)은 §15 에서 Telegram 과 다르게 정했다.
+- 4번 Android(미리보기 닫기)는 Telegram 과 다르다.
+
+코드로 확인 못 함: iOS 미리보기 취소 뒤 실제 카메라 장치가 꺼지는지 · iOS 앱 밖 카메라 멈춤이 상대에게 어떻게 보이는지 · Android 미리보기 중 앱 밖 실제 카메라 상태.
+
+## 17. 수정 설계 — §16 차이를 Telegram 과 같게 (Owner 「수정 설계 작성」 2026-11-30 · 구현 전 승인 필요)
+
+근거는 전부 Telegram 원본 코드(§16 의 버전). 코드로 확인 못 한 부분은 「확인 못 함」으로 두고 구현하지 않는다.
+
+### 17-1. 고칠 항목
+
+| # | 바꿀 동작 | Telegram 근거 | DIBAY 바꿀 곳 |
+|---|---|---|---|
+| F1 | **작은 화면 탭 = 큰·작은 자리 바꾸기.** 양쪽 영상이 다 있을 때만. 다시 누르면 원래대로. 한쪽 영상이 꺼지면 원래 배치로 | iOS `PrivateCallScreen.swift:1108-1114`·`VideoContainerView.swift:417-430` / Android `VoIPFragment.java:863-874`·`891-901` | Android `NativeVoiceCallActivity` 873줄(지금 카메라 전환) → 자리 바꾸기, `applyVideoUi` 에 바뀐 배치 / iPhone `NativeVoiceCallViewController` 321-322줄(지금 카메라 전환) → 자리 바꾸기, `applyVideoUi` |
+| F2 | **큰 화면 탭 = 버튼 숨김/보임.** 연결됨 + 어느 쪽이든 영상이 있을 때만 | Android `VoIPFragment.java:780-796`·`2043` — 보이면 3초 뒤 자동 숨김(`2048-2050`) / iOS `PrivateCallScreen.swift:473-509` — 탭으로 보이면 5초 뒤 자동 숨김 | 두 화면에 큰 화면 탭 처리 추가(이름·시간·버튼 줄 숨김). 숨김 시간은 플랫폼별 원본 값(Android 3초·iPhone 5초) |
+| F3 | **영상이 켜지면 버튼을 DIBAY 영상 통화 모양으로.** 음성 = 화면 아래 버튼 줄(스피커·영상·마이크·종료, 글자 있음) 그대로 / 영상이 하나라도 켜지면 = 영상 통화와 같은 **오른쪽 아래 세로 버튼**(카메라 전환·카메라·마이크·통화 종료, 아이콘만). 둘 다 꺼지면 다시 아래 버튼 줄 | DIBAY CTA SSOT §3 영상 S1 순서(51줄)·아이콘만(53줄, Owner 2026-11-14 「안드로이드 우측 하단 fab」) — 앱의 기존 영상 통화 화면과 같게. Telegram 도 영상이면 카메라 전환이 별도 버튼(`PrivateCallScreen.swift:865-880`·`VoIPFragment.java:2650-2660`) | 두 화면: 영상 모양일 때 아래 버튼 줄을 숨기고 오른쪽 아래 세로 버튼을 보임(`NativeVideoCall*` 화면의 버튼 배치·아이콘 재사용). 작은 화면 탭은 F1(자리 바꾸기)로 바뀌므로 카메라 전환은 이 버튼으로만. CTA SSOT 는 개정 불필요(기존 영상 S1 규칙을 따름) |
+| F4 | **Android 미리보기 중 앱 밖으로 가도 미리보기 유지.** 돌아오면 미리보기 그대로(공유는 「영상 공유」를 눌러야만) | `VoIPFragment.java:2994-3033` 에 미리보기 처리 없음, `1988-1990` 미리보기 중 화면 갱신 안 함 | `pauseVideoForBackground`(1017-1018)·PiP 진입(499)에서 미리보기 닫기 제거. 화면이 안 보이는 동안 미리보기 카메라만 멈추고 돌아오면 다시 켬 ← **Telegram 실제 카메라 상태는 코드로 확인 못 함**, 그래서 카메라는 보수적으로 멈춤(작업자 결정, 승인 필요) |
+| F7 | **Android 작은 창 모양.** 큰 칸 = 상대 영상(없으면 상대 사진·이름), 내 카메라가 켜져 있으면 오른쪽 위 작은 내 화면(창 넓이의 약 10%), 왼쪽 위 마이크 상태, 재연결 중 안내 | `CallSystemPipView.java` 머리말·`update()`(Telegram master `5fc363df`), `CallPipSelfView.java`(AREA_FRACTION 0.1) | 4단계의 「영상 1개(상대, 없으면 나)」 → 위 모양. `NativeVoiceCallActivity.applyVideoUi` PiP 분기·레이아웃 |
+
+### 17-2. 이번에 고치지 않는 것 (근거 부족 또는 잠금 충돌 — 보고만)
+
+| # | 내용 | 이유 |
+|---|---|---|
+| F5 | iPhone 공유 중 앱 밖에서 카메라 계속 보내기 | Telegram 은 iOS 16+ 「다른 앱 위 카메라」를 켠다(`VideoCameraCapturer.mm:845-850`). DIBAY 는 ① 그 권한(entitlement) 없음(`App.entitlements` 확인) ② 우리 Agora SDK 공개 함수에 그 설정 없음(헤더 검색). 되는지 **확인 못 함** → 실기 시제품으로 먼저 확인해야 함. 그 전까지 지금처럼 앱 밖이면 멈춤 |
+| F6 | iPhone 작은 창에 「상대 영상 없으면 내 영상」 | 내 카메라가 앱 밖에서 멈추는 한(F5) 내 영상 작은 창은 멈춘 화면이 된다. F5 확인 뒤 함께 |
+| — | Android 뒤로 키로 자리 바꾸기 되돌리기(`VoIPFragment.java:455-461`) | DIBAY 뒤로 = 작은 창(CTA SSOT §4 HARD LOCK). 잠금과 충돌 — Owner 결정 전 바꾸지 않음 |
+| — | 작은 창 비율을 영상 크기에 맞춤(`SystemHost.java:197-212`) | 지금 9:16/3:4 유지. 차이 작음, 별도 결정 |
+| — | 영상 모양일 때 스피커 버튼 | DIBAY 영상 통화 S1 에는 스피커 버튼이 없다(SSOT §3 51줄). F3 은 그 모양을 그대로 따른다 — 영상으로 바뀐 뒤 스피커 전환은 지금 영상 통화와 같다 |
+
+### 17-3. 영향받는 경로·회귀 위험
+
+- **영상 안 켠 음성 통화**: F1·F2·F3 는 영상이 있을 때만 동작 → 버튼 줄·탭 동작 지금과 같음. F7 은 영상이 없으면 지금 음성 작은 창(이름·시간·마이크·종료)과 같은 내용. 회귀 시험 필수.
+- **Agora**: F1 은 이미 있는 로컬·상대 화면 붙이기 함수를 칸만 바꿔 부름(엔진 상태·송출 변화 없음). F4 는 미리보기 카메라 멈춤/재개(이미 있는 `pauseLocalCamera`·`resumeLocalCamera` 계열 재사용 가능 여부 구현 때 확인).
+- **영상 통화(처음부터 영상)**: 별도 화면(`NativeVideoCall*`) — 이번 범위 밖, 손대지 않음.
+- **서버·DB·웹**: 변경 없음. 구 바이너리 영향 없음(새 빌드에서만).
+- **CTA SSOT**: 버튼은 기존 영상 S1 규칙을 따르므로 §3 S1 개정 없음. §3 S2(작은 창 내용, F7) 개정 + `verify:call-surface-cta-ssot` 갱신.
+- 롤백: 이 커밋들 되돌림 + 앞 빌드 재설치.
+
+### 17-4. 반영 방식
+
+- 아직 병합 안 된 4단계 PR #747 에 이어서 커밋(통화만, 다른 기능 없음). 항목마다 커밋을 나눔.
+- 실기 설치용 빌드: Android 98 · iOS 78(마지막에 1회).
+- 독립 감사 1회 → 실기 → 보고 → Owner 「병합」 뒤에만 병합.
+
+### 17-5. 실기 확인 항목
+
+| # | 항목 | 기기 |
+|---|---|---|
+| R1 | 양쪽 영상에서 작은 화면 탭 → 자리 바뀜, 다시 탭 → 원래대로, 카메라 전환 안 일어남 | Android·iPhone |
+| R2 | 큰 화면 탭 → 버튼 숨김/보임, 자동 숨김(Android 3초·iPhone 5초) | Android·iPhone |
+| R3 | 음성일 때 아래 버튼 줄 → 영상이 켜지면 오른쪽 아래 세로 버튼(카메라 전환·카메라·마이크·종료, 아이콘만, 영상 통화 화면과 같음) → 둘 다 끄면 아래 버튼 줄로 | Android·iPhone |
+| R4 | Android 미리보기 중 홈 → 돌아오면 미리보기 그대로, 상대에게 영상 안 나감 | Android |
+| R5 | Android 작은 창: 상대 영상 + 오른쪽 위 내 화면 + 마이크 상태 / 상대 영상 없으면 상대 이름 | Android |
+| R6 | 영상 안 켠 음성 통화 회귀: 버튼 줄·탭·작은 창 지금과 같음 | Android·iPhone |
+| R7 | 종료 정리 2초 안 0 | Android·iPhone |
+| — | 통화 변경 규정 5번 기본 행렬(발신·수신·거절·벨 중 취소·busy·무응답·재발신) | Android↔iPhone |
+
+## 18. §17 실기 결과 (2026-12-01 00:07~00:19 PHT)
+
+- 빌드: Android 1.2.9 (98) · iOS 1.3.0 (78) — 커밋 2810bd953. 운영 서버는 그대로(웹 변경 없음).
+- 통화 2f1aab22 Xiaomi(zxzx11) ↔ Samsung(q테스트1) 00:07:37~00:13:01 · 통화 1fd67928 Samsung ↔ iPhonebk(김봉기, Owner 조작) 00:14:32~00:18:51. 둘 다 운영 DB `ended`.
+
+| # | 항목 | Android | iPhone | 근거 |
+|---|---|---|---|---|
+| R6 | 영상 안 켠 음성 화면 그대로 | 통과 | 통과(기록) | Android 캡처, iPhone 영상 켜기 전 layout 기록 없음 |
+| R3 | 영상 켜면 오른쪽 아래 세로 버튼 → 둘 다 끄면 아래 줄 | 통과 | 통과 | Android 00:08:18 캡처·00:12:51 양쪽 아래 줄 캡처 / iPhone `layout video=true` 00:14:54 → `video=false` 00:17:38 |
+| R3 | 카메라 전환 버튼 | 통과 | 통과 | Android `camera_flip result=0` / iPhone 00:17:32 `camera_flip result=0` |
+| R1 | 작은 화면 탭 = 자리 바꾸기 | 통과 | 통과 | Android 00:11:26·00:11:37 캡처 / iPhone 00:15:40~00:16:05 swap 5회, 작은 화면 탭으로 카메라 전환 0회 |
+| R2 | 5초 자동 숨김 | 통과 | 통과 | Android 00:08:19→00:08:24 / iPhone 00:15:53→00:15:58 |
+| R2 | 탭으로 다시 보이기 | **실패 → 수정(99)** | 통과 | Android: 버튼만 나오고 이름·시간 안 나옴(캡처) → `applyVideoChromeVisibility` 에 이름 칸 포함 |
+| R4 | 미리보기 중 홈 → 복귀 (Android) | **실패 → 수정(99)** | — | 작은 창 중 미리보기 내려 둠·송출 없음은 정상, 통화 알림으로 돌아올 때 new intent 가 미리보기를 닫음(00:10:38 `reason=new_intent`) → 같은 통화면 유지 |
+| R5 | 작은 창 모양 (Android) | 통과 | — | 상대 영상 + 오른쪽 위 내 화면 + 왼쪽 위 마이크(캡처 00:11:47), 작은 창 중 내 카메라 계속 |
+| R7 | 종료 정리 | 통과 | 통과 | 두 통화 모두 종료 뒤 작은 창·통화 알림·카메라 0, iPhone `cleanup_done` 00:18:54 |
+| — | iPhone 영상 버튼 마이크 아이콘 | — | Owner 눈 확인(이상 없음 보고) | 아이콘 변화는 기록 없음 |
+| — | 자리 바꿀 때 깜빡임 | 확인 못 함 | 확인 못 함 | 캡처로 판단 불가 |
+
+- 작업자 실수: Samsung 작은 창을 펼치려다 탭이 늦어 홈 화면의 다른 앱(신협 온뱅크)이 두 번 열림(00:09:45·00:10:17) — 아무것도 누르지 않고 홈으로 나옴. 이후 통화 알림으로 복귀.
+- 앱 처음 실행: 이번 실기 3회(Samsung 2·Xiaomi 1) + iPhone 1회(Owner) — 세션 상한 22회 모두 사용. 예상 운영 Supabase 약 780건.
+- 재실기(Android 1.2.9 (99), 커밋 07ef48a30, 통화 30329cd7 Xiaomi→Samsung 00:25:41~00:27:59, 운영 DB `ended`):
+  - R2 **통과** — 00:26:23 숨김 상태에서 큰 화면 탭 → 이름·상태·시간·줄이기·버튼 함께 보임(캡처).
+  - R4 **통과** — 미리보기 연 채 홈 00:27:23 → `preview_suspended reason=pip` → 통화 알림으로 복귀 00:27:28 `preview_resumed` → 미리보기 화면 그대로(캡처). 그동안 Samsung 송출 없음(`publish` 기록 없음), Xiaomi 첫 화면 기록 없음.
+  - R7 **통과** — 오른쪽 아래 종료 버튼으로 종료 00:27:58, 두 폰 작은 창·통화 알림·카메라 0.
+  - 앱 처음 실행 2회(Samsung·Xiaomi), 예상 운영 Supabase 약 390건. Samsung 권한 원래대로 끔.
+
 ## 10. 이번 조사에서 본 기존 결함 (고치지 않음 · 보고만)
 1. Android `NativeVoiceCallUpgradeBroadcast` 보내기가 상대 비공개 채널에 직접 들어가는 방식 — 서버 권한 정책(보내기는 INSERT)과 맞지 않아 실패할 가능성(실기 확인 안 함). 이 설계에서는 쓰지 않음.
 2. iPhone `CallKitProvider.reportOutgoingCallStarted` 가 영상 여부 표를 채우지 않아, **영상 발신 통화의 CallKit 종료가 음성 쪽 분기로 감**(`Push/CallKitProvider.swift:604-620`, `:884-896`). 실제 증상은 확인 안 함.
