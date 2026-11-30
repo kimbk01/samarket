@@ -156,7 +156,7 @@ public final class NativeVoiceCallApi {
         .start();
   }
 
-  /** Phase V V1 — dead code until Runtime wiring (V4). */
+  /** 음성→영상 전환 — 서버 통화 종류를 영상으로 기록(설계 §4-2). 영상 통화 금지 방이면 서버가 거절한다. */
   public static void upgradeToVideoAsync(Context context, String callId, PatchCallback callback) {
     patchAsync(
         context,
@@ -382,6 +382,8 @@ public final class NativeVoiceCallApi {
                 JSONObject bodyJson = new JSONObject();
                 bodyJson.put("action", "heartbeat");
                 bodyJson.put("heartbeatPurpose", "active");
+                // 음성→영상 전환(레거시 방식) — 이 앱은 상대 영상을 받을 수 있다(설계 §4-4). 서버가 양쪽 가능 여부를 돌려준다.
+                bodyJson.put("videoUpgradeCapable", true);
                 if (deviceId != null && !deviceId.isEmpty()) {
                   bodyJson.put("deviceId", deviceId);
                 }
@@ -410,6 +412,7 @@ public final class NativeVoiceCallApi {
                       "active_heartbeat_patch_failed", sid, "status=" + status + " err=" + error);
                 } else {
                   NativeVoiceCallLog.info("active_heartbeat_patch_done", sid, "status=" + status);
+                  applyVideoUpgradeHeartbeat(sid, responseBody);
                 }
                 finishPatch(callback, ok, status, ok ? null : error);
               } catch (Exception error) {
@@ -419,6 +422,30 @@ public final class NativeVoiceCallApi {
               }
             })
         .start();
+  }
+
+  /** heartbeat 성공 응답의 영상 전환 값 반영(설계 §4-4). 값이 없으면(구 서버) 전환 불가로 둔다. */
+  static void applyVideoUpgradeHeartbeat(String sid, String responseBody) {
+    boolean available = false;
+    boolean serverVideo = false;
+    try {
+      if (responseBody != null && !responseBody.isEmpty()) {
+        JSONObject json = new JSONObject(responseBody);
+        available = json.optBoolean("videoUpgradeAvailable", false);
+        serverVideo = "video".equals(json.optString("callKind", ""));
+      }
+    } catch (Exception ignored) {
+    }
+    NativeVoiceCallVideoUpgrade.State state = NativeVoiceCallVideoUpgrade.get(sid);
+    if (state == null) return;
+    boolean changed = state.available != available || state.serverVideo != serverVideo;
+    state.available = available;
+    state.serverVideo = serverVideo;
+    if (changed) {
+      NativeVoiceCallLog.info(
+          "video_upgrade_availability", sid, "available=" + available + " serverVideo=" + serverVideo);
+      NativeVoiceCallActivity.onVideoUpgradeStateChanged(sid);
+    }
   }
 
   private static void patchAsync(

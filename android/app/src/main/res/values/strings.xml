@@ -40,6 +40,13 @@
     <string name="dibay_video_camera_flip">Flip camera</string>
     <string name="dibay_video_camera_on">Camera on</string>
     <string name="dibay_video_camera_off">Camera off</string>
+    <string name="dibay_video_upgrade_preview_title">Video preview</string>
+    <string name="dibay_video_upgrade_share">Share video</string>
+    <string name="dibay_video_upgrade_cancel">Cancel</string>
+    <string name="dibay_video_upgrade_tap_hint">Tap to turn on your camera</string>
+    <string name="dibay_call_notice_video_not_allowed">Video isn\'t available in this chat</string>
+    <string name="dibay_call_notice_video_failed">Couldn\'t turn on video</string>
+    <string name="dibay_call_notice_camera_required">Allow camera access to share video</string>
     <string name="dibay_video_peer_camera_off">Camera off</string>
     <string name="dibay_video_network_quality_good">Good</string>
     <string name="dibay_video_network_quality_poor">Poor</string>

@@ -25,6 +25,8 @@ public final class NativeCallProximityOwner {
   /** Agora 출력 경로 (io.agora.rtc2.Constants.AUDIO_ROUTE_*). 아직 이벤트가 없으면 null → 기기 출력 장치로 판정. */
   private static Integer agoraRoute;
   private static boolean speakerEnabled;
+  /** 음성→영상 전환 중 영상이 하나라도 켜져 있음 — Telegram 처럼 근접 센서를 쓰지 않는다(설계 §4-5). */
+  private static boolean videoActive;
 
   // io.agora.rtc2.Constants (full-sdk 4.6.3 javap 확인)
   private static final int AUDIO_ROUTE_EARPIECE = 1;
@@ -43,6 +45,7 @@ public final class NativeCallProximityOwner {
       activeCallId = sid;
       agoraRoute = null;
       speakerEnabled = speakerOn;
+      videoActive = false;
       if (wakeLock == null) {
         wakeLock = createWakeLock(context.getApplicationContext());
       }
@@ -62,7 +65,39 @@ public final class NativeCallProximityOwner {
       activeCallId = "";
       agoraRoute = null;
       speakerEnabled = false;
+      videoActive = false;
     }
+  }
+
+  /** 음성 통화 중 영상이 켜지고 꺼질 때(내 카메라 또는 상대 영상). 켜져 있는 동안 귀 근접으로 화면을 끄지 않는다. */
+  public static void onVideoActiveChanged(Context context, String callId, boolean active) {
+    synchronized (LOCK) {
+      if (activeCallId.isEmpty() || callId == null || !activeCallId.equals(callId.trim())) return;
+      if (videoActive == active) return;
+      videoActive = active;
+      updateLocked(context != null ? context.getApplicationContext() : null, "video_" + active);
+    }
+  }
+
+  /** 유선 이어폰·블루투스·USB 헤드셋 연결 여부(스피커 상태와 무관) — 영상 켤 때 스피커로 돌릴지 판단용. */
+  public static boolean hasHeadsetOrBluetoothOutput(Context context) {
+    if (context == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false;
+    try {
+      AudioManager am = (AudioManager) context.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
+      if (am == null) return false;
+      for (AudioDeviceInfo device : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+        int type = device.getType();
+        if (type == AudioDeviceInfo.TYPE_WIRED_HEADSET
+            || type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+            || type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            || type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP
+            || type == AudioDeviceInfo.TYPE_USB_HEADSET) {
+          return true;
+        }
+      }
+    } catch (RuntimeException ignored) {
+    }
+    return false;
   }
 
   /** 스피커 버튼 결과 (Agora 가 받아들였을 때만 호출). */
@@ -102,6 +137,7 @@ public final class NativeCallProximityOwner {
   }
 
   private static boolean isEarpieceRouteLocked(Context app) {
+    if (videoActive) return false;
     if (speakerEnabled) return false;
     if (agoraRoute != null) return agoraRoute == AUDIO_ROUTE_EARPIECE;
     return !hasExternalOrSpeakerOutput(app);

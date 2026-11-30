@@ -38,6 +38,10 @@ public class NativeVoiceCallService extends Service {
   private static final String ACTION_CONNECTING = "com.dibay.app.nativevoice.CONNECTING";
   private static final String ACTION_CONNECTED = "com.dibay.app.nativevoice.CONNECTED";
   private static final String ACTION_STOP = "com.dibay.app.nativevoice.STOP";
+  /** 음성→영상 전환 — 연결된 통화의 FGS 종류만 다시 지정(카메라 추가·제거). 알림·오디오 포커스는 그대로. */
+  private static final String ACTION_CAMERA = "com.dibay.app.nativevoice.CAMERA";
+  /** 카메라를 쓰는 통화(전환 중). null = 카메라 없음 → 기존과 같은 종류(전화·마이크)만. */
+  private static volatile String cameraCallId;
   private static final String EXTRA_CALL_ID = "callId";
   /**
    * 소유권 정리 (call-termination-authority-audit §2-3, A5): FGS·진행 중 알림은 알림 ID 가 하나라서, 지금 이
@@ -58,6 +62,30 @@ public class NativeVoiceCallService extends Service {
 
   public static void startConnected(Context context, String callId) {
     start(context, callId, ACTION_CONNECTED);
+  }
+
+  /**
+   * Android 14+ 는 통화 중 카메라를 쓰려면 FGS 종류에 카메라가 있어야 한다. 화면이 보일 때(전환 버튼·화면 복귀)만 부른다.
+   * 설계 docs/audit/call-voice-to-video-legacy-design-2026-11-30.md §4-5.
+   */
+  public static void setCameraActive(Context context, String callId, boolean active) {
+    if (context == null || callId == null || callId.trim().isEmpty()) return;
+    String sid = callId.trim();
+    String owner = ownerCallId;
+    if (owner == null || !owner.equals(sid)) return;
+    String next = active ? sid : null;
+    if (next == null ? cameraCallId == null : next.equals(cameraCallId)) return;
+    cameraCallId = next;
+    NativeVoiceCallLog.info("native_call_service_camera_type", sid, "active=" + active);
+    Intent intent = new Intent(context, NativeVoiceCallService.class);
+    intent.setAction(ACTION_CAMERA);
+    intent.putExtra(EXTRA_CALL_ID, sid);
+    try {
+      context.startService(intent);
+    } catch (RuntimeException error) {
+      NativeVoiceCallLog.warn(
+          "native_call_service_camera_type_failed", sid, "err=" + error.getClass().getSimpleName());
+    }
   }
 
   public static void stop(Context context, String callId, String reason) {
@@ -143,6 +171,7 @@ public class NativeVoiceCallService extends Service {
     }
     if (ACTION_STOP.equals(action)) {
       CONNECTED_WALL_AT.remove(callId);
+      if (callId.equals(cameraCallId)) cameraCallId = null;
       String owner = ownerCallId;
       if (owner != null && !owner.equals(callId)) {
         // 이전 통화의 STOP 이 새 통화 START 뒤에 도착 — 새 통화 FGS 를 끊지 않는다.
@@ -158,8 +187,43 @@ public class NativeVoiceCallService extends Service {
     if (ACTION_CONNECTED.equals(action) || ACTION_CONNECTING.equals(action)) {
       requestAudioFocus(callId);
     }
-    startForeground(NOTIFICATION_ID, buildNotification(callId, action));
+    if (ACTION_CAMERA.equals(action)) {
+      startForegroundTyped(callId, buildNotification(callId, ACTION_CONNECTED));
+      return START_NOT_STICKY;
+    }
+    startForegroundTyped(callId, buildNotification(callId, action));
     return START_NOT_STICKY;
+  }
+
+  /**
+   * FGS 종류를 명시한다. 카메라가 없을 때는 지금까지와 같은 「전화·마이크」(매니페스트에 카메라를 더해도 기존 음성 통화가
+   * 카메라 조건을 요구받지 않게). 카메라 추가가 거절되면(권한·백그라운드) 카메라 없이 다시 시도 — 통화는 유지.
+   */
+  private void startForegroundTyped(String callId, Notification notification) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      startForeground(NOTIFICATION_ID, notification);
+      return;
+    }
+    int base =
+        android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+            | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE;
+    boolean camera =
+        callId != null
+            && callId.equals(cameraCallId)
+            && androidx.core.content.ContextCompat.checkSelfPermission(
+                    this, android.Manifest.permission.CAMERA)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    if (camera) {
+      try {
+        startForeground(
+            NOTIFICATION_ID, notification, base | android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA);
+        return;
+      } catch (RuntimeException error) {
+        NativeVoiceCallLog.warn(
+            "native_call_service_camera_type_rejected", callId, "err=" + error.getClass().getSimpleName());
+      }
+    }
+    startForeground(NOTIFICATION_ID, notification, base);
   }
 
   @Override
