@@ -47,7 +47,7 @@ const SETTING_LABELS: Record<(typeof SETTINGS_KEYS)[number], { ko: string; en: s
   enable_delivery_realtime_filtering: { ...catalogPair("admin_delivery_realtime_filtering"), descKo: "배달 화면에 필요한 변경만 실시간으로 받도록 거릅니다.", descEn: "Filters realtime updates to what delivery screens need." },
   enable_alert_runner: { ...catalogPair("admin_delivery_alert_runner"), descKo: "배달 지연 기준에 따라 배달 경고를 자동으로 만듭니다.", descEn: "Creates delivery alerts automatically from delay rules." },
   enable_recovery_runner: { ...catalogPair("admin_recovery_runner"), descKo: "멈춘 주문·알림을 주기적으로 자동 복구합니다.", descEn: "Periodically recovers stuck orders and alerts." },
-  enable_auto_actions: { ...catalogPair("admin_r4d_console_auto_card_title"), descKo: "표시 전용 — 어떤 실행기도 이 값을 읽지 않습니다. 실제 켜기/끄기는 「자동 조치」 화면에서 합니다.", descEn: "Display only — no runner reads this value. Turn auto actions on/off on the Auto actions page." },
+  enable_auto_actions: { ...catalogPair("admin_r4d_console_auto_card_title"), descKo: "실제 켜기/끄기는 「자동 조치」 화면에서 합니다.", descEn: "Turn auto actions on or off on the Auto actions page." },
 };
 
 /** 코드 형태(snake_case)만 오류 코드로 사용 — 원문 메시지는 노출하지 않는다. */
