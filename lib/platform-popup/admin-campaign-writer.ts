@@ -36,6 +36,7 @@ import {
   type PtrBandVariant,
 } from "@/lib/platform-popup/ptr-reveal-contract";
 import { platformPopupPatchReviewGroups } from "@/lib/platform-popup/popup-admin-patch";
+import { frequencyModeToDismissSuppressMode } from "@/lib/platform-popup/dismiss-ssot";
 import { platformPopupSurfacesForPresentation } from "@/lib/platform-popup/admin-surface-target-mode";
 import { checkPopupCopyLengths } from "@/lib/platform-popup/creative-size-spec";
 import {
@@ -319,6 +320,8 @@ export async function updatePlatformPopupAdminCampaign(
       return { ok: false, error: "frequency_invalid", httpStatus: 400 };
     }
     patch.frequency_mode = f;
+    // 빈도 = 숨김 정본 — 숨김 모드를 따로 받지 않았으면 빈도에서 만든다(두 어드민 화면 같은 결과 · 광고 감사 2026-12-01 §1)
+    if (input.patch.suppressionMode == null) patch.suppression_mode = frequencyModeToDismissSuppressMode(f);
   }
 
   const isPtrCurrent = isPlatformPopupPtrRevealPresentation(current.presentation_type as string | null);
@@ -404,6 +407,8 @@ export async function updatePlatformPopupAdminCampaign(
   }
 
   let surfacesChanged = false;
+  /** 바꿀 노출 위치 — 아래 DB 함수가 캠페인 갱신과 한 트랜잭션으로 쓴다(광고 감사 2026-12-01 §1) */
+  let surfacesToWrite: string[] | null = null;
   // P3 / RA-5: 바꾼 뒤 형태가 말풍선이면 노출 위치 = 홈 고정(이미 홈이면 아래 「같으면 안 바꿈」으로 그대로)
   const requestedSurfaces = platformPopupSurfacesForPresentation(
     (patch.presentation_type as string | undefined) ?? (current.presentation_type as string | null),
@@ -427,15 +432,7 @@ export async function updatePlatformPopupAdminCampaign(
       curSurfaces.length === surfaces.length &&
       surfaces.every((x) => curSurfaces.includes(x));
     if (!unchanged) {
-      const { error: delErr } = await sb
-        .from("platform_popup_campaign_surfaces")
-        .delete()
-        .eq("campaign_id", campaignId);
-      if (delErr) return { ok: false, error: delErr.message, httpStatus: 500 };
-      const { error: insErr } = await sb.from("platform_popup_campaign_surfaces").insert(
-        surfaces.map((surface) => ({ campaign_id: campaignId, surface }))
-      );
-      if (insErr) return { ok: false, error: insErr.message, httpStatus: 500 };
+      surfacesToWrite = surfaces;
       surfacesChanged = true;
     }
   }
@@ -508,7 +505,15 @@ export async function updatePlatformPopupAdminCampaign(
     revertedToReview = true;
   }
 
-  const { error: updErr } = await sb.from("platform_popup_campaigns").update(patch).eq("id", campaignId);
+  /**
+   * 노출 위치 교체 + 캠페인 갱신(재검토 전환 포함)을 한 트랜잭션으로 — 예전에는 지우기→넣기→갱신이 따로 실행돼,
+   * 넣기가 실패하면 노출 중 팝업의 노출 위치가 0개가 되어 앱에서 사라졌다(광고 감사 2026-12-01 §1 · DB 20271202100000).
+   */
+  const { error: updErr } = await sb.rpc("admin_platform_popup_apply_update", {
+    p_campaign_id: campaignId,
+    p_patch: patch,
+    p_surfaces: surfacesToWrite,
+  });
   if (updErr) return { ok: false, error: updErr.message, httpStatus: 500 };
 
   if (altTextChanged) {

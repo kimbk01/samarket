@@ -1,0 +1,58 @@
+{
+ "taken_at_pht": "2026-12-01 (before suppression_mode cleanup)",
+ "note": "key columns of platform_popup_campaigns before update; full rows read via to_jsonb in session",
+ "rows": [
+  {
+   "id": "7e0962cb-3240-4a65-a398-236594f81f9b",
+   "suppression_mode": "SESSION",
+   "frequency_mode": "once_per_day",
+   "updated_at": "2026-12-01T07:00:03.862009+00:00",
+   "status": "scheduled",
+   "approval_status": "approved",
+   "cta_target": "/market",
+   "start_at": "2026-12-01T06:36:34.850745+00:00",
+   "end_at": "2026-12-31T15:59:00+00:00",
+   "priority": -2,
+   "presentation_type": "artwork_full"
+  },
+  {
+   "id": "a36f80fa-d37c-40f4-9674-c7efbebead80",
+   "suppression_mode": "SESSION",
+   "frequency_mode": "once_per_day",
+   "updated_at": "2026-12-01T07:00:03.862009+00:00",
+   "status": "scheduled",
+   "approval_status": "approved",
+   "cta_target": "/market",
+   "start_at": "2026-12-01T06:36:34.850745+00:00",
+   "end_at": "2026-12-31T15:59:00+00:00",
+   "priority": -1,
+   "presentation_type": "artwork_full"
+  },
+  {
+   "id": "c2e9ee1a-fa36-48b7-8f9c-54265c802bf5",
+   "suppression_mode": "SESSION",
+   "frequency_mode": "once_per_day",
+   "updated_at": "2026-12-01T07:00:03.862009+00:00",
+   "status": "scheduled",
+   "approval_status": "approved",
+   "cta_target": "/market",
+   "start_at": "2026-12-01T06:36:34.850745+00:00",
+   "end_at": "2026-12-31T15:59:00+00:00",
+   "priority": -3,
+   "presentation_type": "artwork_full"
+  },
+  {
+   "id": "c4519489-9c20-4a80-9f37-ab92e775ef31",
+   "suppression_mode": "SESSION",
+   "frequency_mode": "once_per_day",
+   "updated_at": "2026-12-01T07:00:03.862009+00:00",
+   "status": "scheduled",
+   "approval_status": "approved",
+   "cta_target": "/market",
+   "start_at": "2026-12-01T06:36:34.850745+00:00",
+   "end_at": "2026-12-31T15:59:00+00:00",
+   "priority": 0,
+   "presentation_type": "artwork_full"
+  }
+ ]
+}
