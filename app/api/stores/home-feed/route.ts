@@ -1,4 +1,10 @@
 import { NextResponse } from "next/server";
+import { loadHomeFeedCompositionPolicyMetaShared } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
+import {
+  pickStoreHomeExtrasForIds,
+  readStoreHomeExtrasShared,
+  type StoreHomeExtrasForIds,
+} from "@/lib/stores/store-home-extras-shared-cache.server";
 import { storeProductBuyerVisibilityBlocked } from "@/lib/stores/store-product-buyer-sellability";
 import { resolveListDistanceOutOfRange } from "@/lib/delivery/delivery-list-oor-policy";
 import { haversineKm } from "@/lib/geo/haversine-km";
@@ -26,7 +32,6 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { syncStorePublicReadCachesWithSharedGeneration } from "@/lib/stores/store-public-shared-cache-generation";
 import {
   attachHomeFeedCompositionPolicyMeta,
-  loadHomeFeedCompositionPolicyMeta,
   type HomeFeedCompositionPolicyMeta,
 } from "@/lib/stores/composition/stores-composition-home-feed-meta";
 import {
@@ -233,7 +238,8 @@ export async function GET(req: Request) {
     resolveStoreListDeliveryOrigin(supabase, searchParams),
     loadDeliveryRideTimeSource(supabase),
     loadDeliveryServiceabilityRuntimeContext(supabase),
-    loadHomeFeedCompositionPolicyMeta(supabase).catch(() => null),
+    /** 공개 콘텐츠 공유 캐시 3단계 — 구성 정책 행은 서버끼리 나눠 씀(정책 계산은 요청마다) */
+    loadHomeFeedCompositionPolicyMetaShared(supabase).catch(() => null),
     /** DEF-64 — 인스턴스 공통 세대 확인 (무DB, 병렬이라 추가 지연 0) 후 아래 메모리 캐시 조회 */
     syncStorePublicReadCachesWithSharedGeneration(),
   ]);
@@ -516,11 +522,31 @@ export async function GET(req: Request) {
      * v4 PERF-07 — 상품·인기 통계 / 기간 캠페인 / 인기 집계 overlay 는 서로 독립(모두 `ids` 만 필요) → 병렬.
      * (기존: 상품 → 통계 → 캠페인 → overlay 직렬 4단)
      */
+    /**
+     * 공개 콘텐츠 공유 캐시 3단계 — 매장 부가 정보(상품 선반·인기 통계·주문 수·이벤트)는 모든 매장 스냅샷을 서버끼리 나눠 쓰고
+     * 여기서 후보 id 로 고른다. 배달 가능 판정 값은 담지 않는다. 실패(undefined)면 아래 직접 조회 그대로.
+     */
+    const sharedExtrasPromise: Promise<StoreHomeExtrasForIds | undefined> =
+      ids.length === 0
+        ? Promise.resolve(undefined)
+        : commerceSettingsPromise.then(async (commerce) => {
+            const snap = await readStoreHomeExtrasShared({
+              popularMenuWindowDays: commerce.popularMenuWindowDays,
+              popularMenuTopN: commerce.popularMenuTopN,
+              popularityWindows,
+              sinceForStats: (days) => resolvePopularMenuStatsSinceIso(days),
+            });
+            return snap ? pickStoreHomeExtrasForIds(snap, ids, popularityWindows) : undefined;
+          });
+
     const loadProductsAndPopular = async () => {
       if (ids.length === 0) return;
+      const shared = await sharedExtrasPromise;
       const [commerce, { data: prods, error: pErr }] = await Promise.all([
         commerceSettingsPromise,
-        supabase
+        shared
+          ? Promise.resolve({ data: shared.products as unknown[], error: null as { message?: string } | null })
+          : supabase
           .from("store_products")
           .select(
             "id, store_id, title, price, thumbnail_url, is_featured, sort_order, admin_review_status, store_menu_sections ( is_hidden )"
@@ -570,10 +596,12 @@ export async function GET(req: Request) {
       }
 
       const since = resolvePopularMenuStatsSinceIso(commerce.popularMenuWindowDays);
-      const statsLoad = await loadStorePopularProductStatsBatch(supabase, ids, {
-        since,
-        limitPerStore: commerce.popularMenuTopN,
-      });
+      const statsLoad =
+        shared?.popularStats ??
+        (await loadStorePopularProductStatsBatch(supabase, ids, {
+          since,
+          limitPerStore: commerce.popularMenuTopN,
+        }));
       popularProductStatsStatus = statsLoad.status;
 
       if (statsLoad.status === "error") {
@@ -608,7 +636,10 @@ export async function GET(req: Request) {
       }
     >();
     const loadCampaigns = async () => {
-      const campaignLoad = await loadActiveStoreDiscoveryCampaignsForHome(supabase, ids);
+      const shared = await sharedExtrasPromise;
+      const campaignLoad = shared
+        ? { status: "ok" as const, byStoreId: shared.campaignsByStoreId }
+        : await loadActiveStoreDiscoveryCampaignsForHome(supabase, ids);
       discoveryCampaignsStatus = campaignLoad.status;
       for (const [storeId, row] of campaignLoad.byStoreId) {
         discoveryCampaignByStore.set(storeId, mapDiscoveryCampaignHomePayload(row));
@@ -619,11 +650,14 @@ export async function GET(req: Request) {
     const popularityCountsByDays: Record<string, Record<string, number>> = {};
     const loadPopularityOverlay = async () => {
       if (ids.length === 0) return;
+      const shared = await sharedExtrasPromise;
       const overlayLoads = await Promise.all(
         popularityWindows.map(async (days) => {
-          const load = await loadStoreCompletedOrderCount30dMapWithStatus(supabase, ids, {
-            sinceIso: resolveStorePopularitySinceIso(popularityNow, days),
-          });
+          const load =
+            shared?.orderCountsByDays.get(days) ??
+            (await loadStoreCompletedOrderCount30dMapWithStatus(supabase, ids, {
+              sinceIso: resolveStorePopularitySinceIso(popularityNow, days),
+            }));
           return { days, load };
         })
       );

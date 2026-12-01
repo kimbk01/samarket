@@ -1,6 +1,7 @@
 /**
  * C2 — Stores composition policy persistence (overrides + logs).
  */
+import { invalidateStoreHomeCompositionSharedCache } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
@@ -185,6 +186,8 @@ export async function upsertCompositionPolicyOverridesWithCas(
     return { ok: false, error: String(result?.error ?? "save_failed") };
   }
 
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 구성 정책 공유 캐시 지움 */
+  invalidateStoreHomeCompositionSharedCache();
   return { ok: true, revision: Number(result.revision) };
 }
 
@@ -240,6 +243,7 @@ export async function upsertCompositionPolicyOverrides(
       },
     });
   }
+  invalidateStoreHomeCompositionSharedCache();
 }
 
 export async function insertCompositionPolicyLog(

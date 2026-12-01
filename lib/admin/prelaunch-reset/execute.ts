@@ -4,6 +4,8 @@
  * Phases: DB → STORAGE → AUTH (not a cross-system transaction).
  */
 
+import { invalidateStoreHomeExtrasSharedCache } from "@/lib/stores/store-home-extras-shared-cache.server";
+import { invalidateStoreHomeCompositionSharedCache } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { prepareAuthUserPurge } from "@/lib/admin/admin-user-deletion";
@@ -565,6 +567,9 @@ export async function executePrelaunchReset(
     },
   });
 
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 부가 정보·구성 정책 공유 캐시도 비운다 */
+  invalidateStoreHomeExtrasSharedCache();
+  invalidateStoreHomeCompositionSharedCache();
   return {
     ok: overall === "PASS",
     plan,

@@ -136,3 +136,27 @@ export async function loadActiveStoreDiscoveryCampaignsForHome(
     return { status: "error", byStoreId: new Map() };
   }
 }
+
+
+/**
+ * 매장 홈 부가 정보 공유 캐시(공개 콘텐츠 공유 캐시 3단계)용 — **아직 끝나지 않은** 켜진 캠페인 전부(모든 매장).
+ * 시작 전 캠페인도 담는다: 시작·끝 판정은 요청마다 `selectActiveStoreDiscoveryCampaignsForHome(rows, ids, now)` 가 한다.
+ * 오류는 던진다(공유 캐시가 실패를 저장하지 않게).
+ */
+export async function loadNotEndedStoreDiscoveryCampaignRows(
+  sb: SupabaseClient,
+  nowMs: number = Date.now()
+): Promise<StoreDiscoveryCampaignAuthorityRow[]> {
+  const { data, error } = await sb
+    .from(STORE_DISCOVERY_CAMPAIGN_TABLE)
+    .select("id, store_id, campaign_type, title, body_copy, start_at, end_at, is_active")
+    .eq("is_active", true)
+    .gt("end_at", new Date(nowMs).toISOString());
+  if (error) throw new Error(error.message || "store_discovery_campaign_rows_failed");
+  const out: StoreDiscoveryCampaignAuthorityRow[] = [];
+  for (const raw of data ?? []) {
+    const row = parseDbRow(raw as DbRow);
+    if (row) out.push(row);
+  }
+  return out;
+}

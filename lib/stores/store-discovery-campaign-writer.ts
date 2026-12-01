@@ -4,6 +4,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { invalidateStoreHomeExtrasSharedCache } from "@/lib/stores/store-home-extras-shared-cache.server";
 import {
   STORE_DISCOVERY_CAMPAIGN_TABLE,
   type StoreDiscoveryCampaignType,
@@ -137,6 +138,8 @@ export async function createStoreDiscoveryCampaignAdmin(
 
   const mapped = mapDbRow(data as Record<string, unknown>);
   if (!mapped) return { ok: false, error: "db_error" };
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 이벤트 캠페인 공유 캐시 지움 */
+  invalidateStoreHomeExtrasSharedCache();
   return { ok: true, row: mapped };
 }
 
@@ -204,6 +207,8 @@ export async function updateStoreDiscoveryCampaignAdmin(
 
   const mapped = mapDbRow(data as Record<string, unknown>);
   if (!mapped) return { ok: false, error: "db_error" };
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 이벤트 캠페인 공유 캐시 지움 */
+  invalidateStoreHomeExtrasSharedCache();
   return { ok: true, row: mapped };
 }
 
@@ -233,6 +238,8 @@ async function loadCampaignRowForUpdate(
 
   const mapped = mapDbRow(data as Record<string, unknown>);
   if (!mapped) return { ok: false, error: "db_error" };
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 이벤트 캠페인 공유 캐시 지움 */
+  invalidateStoreHomeExtrasSharedCache();
   return { ok: true, row: mapped };
 }
 

@@ -3,6 +3,8 @@
  * Production: DATA_RESET_PRODUCTION_EXECUTE opt-in + per-scope allowlist.
  */
 
+import { invalidateStoreHomeExtrasSharedCache } from "@/lib/stores/store-home-extras-shared-cache.server";
+import { invalidateStoreHomeCompositionSharedCache } from "@/lib/stores/composition/stores-composition-home-feed-meta-shared.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { resolveDataResetEnvGate } from "@/lib/admin/data-reset/environment";
@@ -577,6 +579,9 @@ export async function executeDomainReset(
   });
   phases.push({ phase: "AUDIT", status: "PASS", detail: "audit_logs_appended" });
 
+  /** 공개 콘텐츠 공유 캐시 3단계 — 매장 홈 부가 정보·구성 정책 공유 캐시도 비운다 */
+  invalidateStoreHomeExtrasSharedCache();
+  invalidateStoreHomeCompositionSharedCache();
   return {
     ok: overall === "SUCCESS",
     overall,
