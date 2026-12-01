@@ -5,6 +5,7 @@ import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/commu
 import { notifyCommunityContentModerated } from "@/lib/notifications/notify-community-moderation";
 import { applyCommunityPointReclaimOnModeration } from "@/lib/points/community-point-bridge";
 import { resolveCommunityCommentModerationKind } from "@/lib/community-feed/comment-display";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -148,5 +149,6 @@ export async function PATCH(
     }
   }
 
+  invalidateCommunityPostDetailSharedCache([String(ex.post_id ?? "")]);
   return NextResponse.json({ ok: true, comment: updated, auditOk: audit.ok });
 }

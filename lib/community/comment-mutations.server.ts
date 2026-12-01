@@ -8,6 +8,7 @@ import { isBlockedEitherWay } from "@/lib/community-messenger/social-relations";
 import { getCommunityFeedOps } from "@/lib/community-feed/community-ops-settings";
 import { guardBannedWords } from "@/lib/community-feed/banned-word-guard.server";
 import { resolveCanonicalCommunityPostId } from "@/lib/community-feed/queries";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 type Sb = ReturnType<typeof getSupabaseServer>;
 
@@ -194,6 +195,7 @@ export async function deleteCommentForAuthorServer(
     console.error("[comment-mutations] delete failed", uErr.message);
     return { ok: false, error: "comment_delete_failed" };
   }
+  invalidateCommunityPostDetailSharedCache([pid]);
   if (!changed || (changed as unknown[]).length === 0) return { ok: false, error: "comment_not_deletable" };
   return { ok: true };
 }

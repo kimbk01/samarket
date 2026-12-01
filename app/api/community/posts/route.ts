@@ -1,3 +1,4 @@
+import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 import { NextRequest, NextResponse } from "next/server";
 import { assertCommunityWriteAllowed } from "@/lib/community/community-write-restriction";
 import { requireAuth, validateActiveSession } from "@/lib/auth/server-guards"
@@ -217,5 +218,7 @@ export async function POST(req: NextRequest) {
     topicSlug,
   });
 
+  /** 새 글 — 동네 피드 글 목록 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
+  invalidateCommunityFeedPageSharedCache();
   return jsonOk({ id: newId });
 }

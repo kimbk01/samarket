@@ -1,3 +1,4 @@
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { NextRequest } from "next/server";
 import { assertCommunityWriteAllowed } from "@/lib/community/community-write-restriction";
 import { getOptionalAuthenticatedUserId } from "@/lib/auth/get-optional-authenticated-user-id";
@@ -308,6 +309,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       console.error("[community-comments POST] insert failed", error?.message ?? "no_row");
       return commentError("community_comment_insert_failed", 500);
     }
+    /** 댓글 수가 바뀌었다 — 라운지 상세·동네 피드 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
+    invalidateCommunityPostDetailSharedCache([id]);
     const postAuthorId = String(prow.user_id ?? "").trim();
     const principalId = await loadCommunityImportPrincipalUserId(sb);
     const recipientIsRealMember = Boolean(

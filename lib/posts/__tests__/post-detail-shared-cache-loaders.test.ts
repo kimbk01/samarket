@@ -141,6 +141,8 @@ describe("공유 캐시 읽기·지우기", () => {
     expect(revalidateTag.mock.calls).toEqual([
       [`trade-post-detail:${POST}`, { expire: 0 }],
       [`community-post-detail:${POST}`, { expire: 0 }],
+      /** 2단계: 라운지 글이 바뀌면 동네 피드 글 목록도 함께 */
+      ["community-feed-page:all", { expire: 0 }],
     ]);
   });
 
