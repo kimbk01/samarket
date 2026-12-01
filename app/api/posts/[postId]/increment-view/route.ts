@@ -32,7 +32,7 @@ export async function POST(
 
     const { data: row, error: readErr } = await sbAny
       .from(POSTS_TABLE_WRITE)
-      .select("view_count, user_id")
+      .select("view_count, favorite_count, user_id")
       .eq("id", id)
       .maybeSingle();
 
@@ -40,8 +40,10 @@ export async function POST(
       return new NextResponse(null, { status: 204 });
     }
     const viewerId = await getOptionalAuthenticatedUserId().catch(() => null);
+    const favoriteCount = Number((row as { favorite_count?: number | null }).favorite_count ?? 0) | 0;
+    /** 상세 첫 화면 글 행은 공유 캐시(최대 60초) — 지금 숫자를 응답으로 돌려준다(추가 조회 없음 · 설계 2026-12-01 §6) */
     if (viewerId && String((row as { user_id?: string | null }).user_id ?? "") === viewerId) {
-      return new NextResponse(null, { status: 204 });
+      return NextResponse.json({ view_count: ((row as { view_count?: number | null }).view_count ?? 0) | 0, favorite_count: favoriteCount });
     }
 
     const next = ((row as { view_count?: number | null }).view_count ?? 0) | 0;
@@ -60,7 +62,7 @@ export async function POST(
       return new NextResponse(null, { status: 204 });
     }
 
-    return new NextResponse(null, { status: 204 });
+    return NextResponse.json({ view_count: next + 1, favorite_count: favoriteCount });
   } catch {
     return new NextResponse(null, { status: 204 });
   }

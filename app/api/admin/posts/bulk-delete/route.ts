@@ -24,6 +24,7 @@ import {
   type TradePostHardDeleteBlocker,
 } from "@/lib/admin-posts/trade-post-hard-delete-eligibility";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const MAX_BATCH = 50;
 
@@ -146,6 +147,7 @@ export async function POST(req: NextRequest) {
   void surface;
 
   if (eligibleIds.length === 0) {
+    invalidateTradePostDetailSharedCache(eligibleIds);
     return NextResponse.json({
       ok: true,
       deleted: [],
@@ -210,6 +212,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  invalidateTradePostDetailSharedCache(eligibleIds);
   return NextResponse.json({
     ok: true,
     deleted,

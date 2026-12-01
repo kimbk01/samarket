@@ -14,6 +14,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { assertVerifiedMemberForAction } from "@/lib/auth/member-access";
 import { deriveTradeLifecycleStatus, type TradeLifecycleStatus } from "@/lib/trade/trade-lifecycle-policy";
 import { insertPostTradeStatusLog } from "@/lib/trade/post-trade-status-log";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 type Body = { action?: string };
 
@@ -165,5 +166,6 @@ export async function POST(
     /* ignore */
   }
 
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, tradeLifecycleStatus: nextLifecycle });
 }

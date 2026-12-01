@@ -18,6 +18,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { readAdminSettingShared } from "@/lib/admin-settings/admin-setting-shared-cache.server";
 import { isPromotionLiveForTarget } from "@/lib/promotion/promotion-live-target";
 import { isPostEligibleForPromotionBoost, TRADE_PROMOTION_PROJECTION } from "@/lib/promotion/trade-promotion-overlay";
+import {
+  readTradePromotionLiveShared,
+  readTradeSellerPublicShared,
+} from "@/lib/posts/trade-post-detail-shared.server";
 
 /**
  * 거래 상세 RSC 계약 — 재발 방지
@@ -215,13 +219,20 @@ export async function getItemDetailPageData(
     "";
 
   /** Owner 결정 O-3: 광고 중이면 상세에도 「광고」 — 판매자 프로필과 동시에 읽어 첫 응답 시간을 늘리지 않는다 */
+  /** 판매자 공개 정보·광고 여부는 보는 사람과 상관없다 → 공유 캐시(설계 2026-12-01 §4 1단계), 실패면 지금처럼 직접 */
   const [sellerProfile, promotionLive] = await Promise.all([
-    loadSellerPublicProfile(clients, sellerId),
+    readTradeSellerPublicShared(sellerId, (sb) =>
+      loadSellerPublicProfile({ readSb: sb, serviceSb: sb, favoritesSb: sb }, sellerId)
+    ).then((v) => (v === undefined ? loadSellerPublicProfile(clients, sellerId) : v)),
     isPostEligibleForPromotionBoost(item.status, item.seller_listing_state)
-      ? isPromotionLiveForTarget((clients.serviceSb ?? clients.readSb) as SupabaseClient, {
-          targetType: "product",
-          targetId: itemId,
-        })
+      ? readTradePromotionLiveShared(itemId).then((v) =>
+          v === undefined
+            ? isPromotionLiveForTarget((clients.serviceSb ?? clients.readSb) as SupabaseClient, {
+                targetType: "product",
+                targetId: itemId,
+              })
+            : v
+        )
       : Promise.resolve(false),
   ]);
   const itemWithPromotion: PostWithMeta = promotionLive

@@ -14,6 +14,7 @@ import {
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -175,5 +176,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     reason,
     dedupeId: `edit:${String(res.data.updated_at ?? Date.now())}`,
   });
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, updatedAt: res.data.updated_at ?? null, ...(notified ? {} : { sideEffectWarning: true }) });
 }

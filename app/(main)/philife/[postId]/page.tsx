@@ -7,6 +7,7 @@ import { getNeighborhoodPostDetail } from "@/lib/neighborhood/queries";
 import { isUuidString } from "@/lib/shared/uuid-string";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { isPromotionLiveForTarget } from "@/lib/promotion/promotion-live-target";
+import { readCommunityPromotionLiveShared } from "@/lib/neighborhood/community-post-detail-shared.server";
 import { buildCommunityPostPageMetadata } from "@/lib/community/share/community-post-metadata";
 import { buildUnavailableSharePageMetadata } from "@/lib/share/trade-post-metadata";
 
@@ -58,10 +59,10 @@ async function PhilifeNeighborhoodPostPageBody({ paramsPromise }: { paramsPromis
   }
 
   const promoSb = tryCreateSupabaseServiceClient();
-  /** Owner 결정 O-3: 광고 중이면 상세에도 「광고」 */
-  const promotionLive = promoSb
-    ? await isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg })
-    : false;
+  /** Owner 결정 O-3: 광고 중이면 상세에도 「광고」 — 보는 사람과 상관없어 공유 캐시(설계 2026-12-01 §4 1단계), 실패면 직접 */
+  const promotionLive =
+    (await readCommunityPromotionLiveShared(seg)) ??
+    (promoSb ? await isPromotionLiveForTarget(promoSb, { targetType: "community_post", targetId: seg }) : false);
 
   return (
     <Detail

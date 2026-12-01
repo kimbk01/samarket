@@ -245,9 +245,11 @@ export function CommunityDetail({
       void (async () => {
         try {
           const res = await fetch(philifePostViewUrl(post.id), { method: "POST" });
-          const data = (await res.json()) as { ok?: boolean; view_count?: number };
+          const data = (await res.json()) as { ok?: boolean; view_count?: number; like_count?: number };
           if (data.ok && typeof data.view_count === "number") {
             setViewCount(data.view_count);
+            /** 첫 화면 글 행은 서버 공유 캐시(최대 60초) — 좋아요 수는 이 응답의 실제 값으로 (설계 2026-12-01 §6) */
+            if (typeof data.like_count === "number") setLikeCount(data.like_count);
             try {
               window.sessionStorage.setItem(viewedKey, "1");
             } catch {

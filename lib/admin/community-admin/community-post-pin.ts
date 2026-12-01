@@ -5,6 +5,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type CommunityPinScope = "feed" | "topic";
 
@@ -57,6 +58,7 @@ export async function setCommunityPostPin(
     };
   }
   invalidateCommunityFeedTopCandidatesCache();
+  invalidateCommunityPostDetailSharedCache([input.postId]);
   return { ok: true, limit: Number(r.limit ?? 0), count: Number(r.count ?? 0) };
 }
 

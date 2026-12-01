@@ -42,7 +42,7 @@ async function PhilifeWritePageBody({ searchParams }: PhilifeWritePageProps) {
     if (!viewerId) {
       redirect(buildLoginPath(`${philifeAppPaths.write}?edit=${editId}`));
     }
-    const post = await getNeighborhoodPostDetail(editId, { viewerUserId: viewerId });
+    const post = await getNeighborhoodPostDetail(editId, { viewerUserId: viewerId, fresh: true });
     if (!post) {
       redirect(philifeAppPaths.home);
     }

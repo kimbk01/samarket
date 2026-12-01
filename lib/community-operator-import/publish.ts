@@ -24,6 +24,7 @@ import { assessArticleQuality } from "./quality";
 import { type ImportRule, rulesFor } from "./rules";
 import { loadManagedSource } from "./source-store";
 import type { ContentPolicy, OperatorDraftEdit, OperatorNormalizedArticle } from "./types";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type PublishMode = "create" | "update";
 
@@ -256,6 +257,7 @@ export async function publishImportedArticle(sb: SupabaseClient, input: PublishI
     );
     if (removed.includes(false)) warnings.push(`old_image_cleanup_failed: ${removed.filter((x) => !x).length}`);
   }
+  invalidateCommunityPostDetailSharedCache([postId]);
   return {
     ok: true,
     postId,

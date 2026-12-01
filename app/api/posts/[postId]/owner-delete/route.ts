@@ -12,6 +12,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { allowSoftDelete, deriveTradeLifecycleStatus } from "@/lib/trade/trade-lifecycle-policy";
 import { ownerDeleteLockHintKey } from "@/lib/posts/post-list-owner-menu";
 import { publishTradeListingVisibility } from "@/lib/trade/listing-visibility/listing-visibility-server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 /** 언어 재감사 2026-11-27: 서버 문장 대신 오류 코드만 보낸다 — 화면은 `resolveOwnerPostApiErrorText` */
 function ownerDeleteFail(code: string, status: number, extra?: Record<string, unknown>) {
@@ -111,5 +112,6 @@ export async function POST(
 
   /** 설계 §1-3: 판매자 삭제 = 안 보임 방송 */
   await publishTradeListingVisibility(id, false, "owner_deleted");
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({ ok: true });
 }

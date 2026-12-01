@@ -18,6 +18,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import type { SellerListingState } from "@/lib/products/seller-listing-state";
 import { applySellerListingChangeSideEffectsServer } from "@/lib/trade/insert-seller-listing-change-system-messages";
 import { notifyTradeSoldToEligibleCounterparts } from "@/lib/trade/notify-trade-sold-and-rating.server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 /** Member-facing coarse status via this route — reserved/sold rejected (buyer binding). */
 const ALLOWED = new Set(["active", "hidden"]);
@@ -136,6 +137,7 @@ export async function POST(
   const u = (updated ?? {}) as { status?: string; seller_listing_state?: string };
   /** 설계 §1-3: 판매자 숨김 = 안 보임 · 다시 보이기 = 다시 보임 */
   await publishTradeListingVisibility(postId.trim(), nextStatus !== "hidden", nextStatus === "hidden" ? "owner_hidden" : "restored");
+  invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({
     ok: true,
     status: u.status ?? nextStatus,
@@ -184,6 +186,7 @@ async function applySellerMarkSold(
   }
   /** 이미 판매완료 — 같은 요청 반복은 그대로 성공(시스템 메시지·방송 재발행 없음) */
   if (String(row.status ?? "") === "sold" || String(row.seller_listing_state ?? "") === "completed") {
+    invalidateTradePostDetailSharedCache([postId]);
     return NextResponse.json({ ok: true, status: "sold", sellerListingState: "completed", threadNotices: [] });
   }
 
@@ -222,6 +225,7 @@ async function applySellerMarkSold(
       postTitle: typeof row.title === "string" ? row.title : null,
     }).catch(() => 0)
   );
+  invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({
     ok: true,
     status: u.status ?? postStatus,

@@ -62,6 +62,7 @@ import {
   type UsersPatchMemberTypeInput,
 } from "@/lib/admin/users-patch-privilege";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { invalidateTradeSellerPublicSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -1037,6 +1038,8 @@ export async function PATCH(
       });
       return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
     }
+    /** 이름·사진이 바뀌었을 수 있다 — 뒤 단계가 실패해도 거래 상세 판매자 공개 정보 공유 캐시는 지운다 */
+    invalidateTradeSellerPublicSharedCache([userId]);
   }
   /** 인증 완료로 바꿨을 때만 계정 상태 승격 — 정지·차단·탈퇴 회원은 그대로(전체 감사 B1) */
   const lifecyclePromoted =

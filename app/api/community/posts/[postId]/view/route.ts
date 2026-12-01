@@ -83,13 +83,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     const sb = getSupabaseServer();
     const { data: postRow } = await sb
       .from("community_posts")
-      .select("id, user_id, status, is_deleted, is_hidden")
+      .select("id, user_id, status, is_deleted, is_hidden, like_count")
       .eq("id", id)
       .maybeSingle();
     const post = postRow as Record<string, unknown> | null;
     if (!post?.id || !isCommunityPostPubliclyVisible(post as never)) {
       return NextResponse.json({ ok: false, error: "not_visible" }, { status: 404 });
     }
+    /** 상세 첫 화면 글 행은 공유 캐시(최대 60초) — 좋아요 수는 이 응답으로 맞춘다(추가 조회 없음 · 설계 2026-12-01 §6) */
+    const likeCount = Number((post as { like_count?: number | null }).like_count ?? 0);
 
     if (viewerUserId && post.user_id) {
       const authorId = String(post.user_id);
@@ -99,6 +101,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
           {
             ok: true,
             view_count: Number((row as { view_count?: number } | null)?.view_count ?? 0),
+            like_count: likeCount,
             deduped: true,
             counted: false,
             reason: "author_self",
@@ -125,6 +128,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
         {
           ok: payload.ok !== false,
           view_count: Number(payload.view_count ?? 0),
+          like_count: likeCount,
           deduped: payload.deduped === true,
           counted: payload.counted === true,
         },
@@ -139,7 +143,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
       const { data: row } = await sb.from("community_posts").select("view_count").eq("id", id).maybeSingle();
       const vc = Number((row as { view_count?: number } | null)?.view_count ?? 0);
       return jsonWithOptionalViewerKey(
-        { ok: true, view_count: vc, deduped: true, counted: false, migration_required: true },
+        { ok: true, view_count: vc, like_count: likeCount, deduped: true, counted: false, migration_required: true },
         200,
         viewerKey,
         needNewKey
@@ -148,7 +152,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
 
     const { data: row } = await sb.from("community_posts").select("view_count").eq("id", id).maybeSingle();
     const vc = Number((row as { view_count?: number } | null)?.view_count ?? 0);
-    return jsonWithOptionalViewerKey({ ok: true, view_count: vc, deduped: true, counted: false }, 200, viewerKey, needNewKey);
+    return jsonWithOptionalViewerKey({ ok: true, view_count: vc, like_count: likeCount, deduped: true, counted: false }, 200, viewerKey, needNewKey);
   } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }

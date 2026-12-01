@@ -11,6 +11,7 @@ import {
   callAdminPromotionEnd,
   promotionRpcErrorStatus,
 } from "@/lib/admin/community-admin/community-promotion-admin";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type BoostLifecycleAction = "pause" | "resume" | "end";
 
@@ -131,6 +132,7 @@ async function applyCommunityBoostLifecycleRpc(
   if (input.action === "pause" || input.action === "resume") {
     const fn = input.action === "pause" ? "admin_promotion_pause" : "admin_promotion_resume";
     const { data, error } = await sb.rpc(fn, { p_order_id: input.orderId, p_actor_id: input.adminUserId });
+    invalidatePromotionLiveSharedCache();
     if (error) return { ok: false, error: error.message, httpStatus: 500 };
     const r = (data ?? {}) as Record<string, unknown>;
     if (r.ok !== true) {

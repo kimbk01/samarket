@@ -9,6 +9,7 @@ import {
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { publishTradeListingVisibilityForModeration } from "@/lib/trade/listing-visibility/listing-visibility-server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -70,6 +71,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
         dedupeId: `${action}:${String(res.data.updated_at ?? Date.now())}`,
       })
     : true;
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({
     ok: true,
     ...(notified ? {} : { sideEffectWarning: true }),

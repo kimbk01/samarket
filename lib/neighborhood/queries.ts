@@ -46,6 +46,8 @@ import {
   fetchNeighborFollowTargetIds,
 } from "@/lib/neighborhood/social-filter";
 import { COMMUNITY_POST_FEED_STATUS_ACTIVE } from "@/lib/neighborhood/community-post-contract";
+import { readCommunityPostDetailRowShared } from "@/lib/neighborhood/community-post-detail-shared.server";
+import { PostDetailSharedNotFound, PostDetailSharedReadError } from "@/lib/posts/post-detail-shared-cache.server";
 import { resolvePopularPagingOffsetAdvance } from "@/lib/neighborhood/popular-paging-offset";
 import { resolveNeighborhoodListSort } from "@/lib/neighborhood/philife-neighborhood-feed-sort";
 import { loadFeedViewerExclusions } from "@/lib/neighborhood/feed-viewer-exclusions.server";
@@ -850,6 +852,8 @@ export async function getNeighborhoodPostDetail(
     viewerUserId?: string | null;
     /** 이름 없는 작성자 대체 이름 언어(보는 사람) — 없으면 요청 언어 (재감사 2026-11-27) */
     lang?: AppLanguageCode;
+    /** 글 수정 화면 — 공유 캐시를 건너뛰고 DB 를 직접 읽는다 */
+    fresh?: boolean;
   }
 ): Promise<NeighborhoodFeedPostDTO | null> {
   let sb: ReturnType<typeof getSupabaseServer>;
@@ -890,88 +894,112 @@ export async function getNeighborhoodPostDetail(
   const DETAIL_SELECT_BASE_NO_TOPIC_SLUG_LEGACY =
     "id, user_id, title, content, summary, category, images, location_id, region_label, view_count, like_count, comment_count, created_at, is_deleted, is_hidden, status";
 
-  const fetchDetailRow = async (cols: string) => {
-    let q = sb.from("community_posts").select(cols).eq("id", postId);
-    if (v) {
-      q = q.or(`status.eq.${COMMUNITY_POST_FEED_STATUS_ACTIVE},user_id.eq.${v}`);
-    } else {
-      q = q.eq("status", COMMUNITY_POST_FEED_STATUS_ACTIVE);
-    }
-    return q.maybeSingle();
-  };
+  /** 보는 사람 조건(공개 글 또는 내 글) — 공유 캐시는 조건 없이 읽고 같은 조건을 캐시 뒤에서 건다 */
+  const applyViewerFilter = <Q extends { or: (f: string) => Q; eq: (c: string, v: string) => Q }>(q: Q): Q =>
+    v ? q.or(`status.eq.${COMMUNITY_POST_FEED_STATUS_ACTIVE},user_id.eq.${v}`) : q.eq("status", COMMUNITY_POST_FEED_STATUS_ACTIVE);
 
-  let useTopicSlugDetail = true;
-  let detailHasPublishedAt = true;
-  /**
-   * 순서 7 (§14): 출처·본문 블록·공지/고정 열을 본문 조회와 한 번에 (이전: 같은 행을 `loadPostAttributionAndBlocks` 로 한 번 더).
-   * 열이 없는 옛 DB 면 아래 기존 단계 + 별도 조회 그대로.
-   */
-  let detailExtrasInRow = true;
-  let { data, error } = await fetchDetailRow(DETAIL_SELECT_FULL + POST_DETAIL_EXTRAS_SELECT_TAIL);
-  if (error) {
-    detailExtrasInRow = false;
-    ({ data, error } = await fetchDetailRow(DETAIL_SELECT_FULL));
-  }
-  if (error && isMissingDbColumnError(error, "published_at")) {
-    detailHasPublishedAt = false;
-    ({ data, error } = await fetchDetailRow(DETAIL_SELECT_FULL_LEGACY));
-  }
-  if (error && isMissingDbColumnError(error, "origin_kind")) {
-    ({ data, error } = await fetchDetailRow(
-      detailHasPublishedAt ? DETAIL_SELECT_FULL_NO_ORIGIN : DETAIL_SELECT_FULL_LEGACY
-    ));
-  }
-  if (error && isMissingDbColumnError(error, "display_date")) {
-    ({ data, error } = await fetchDetailRow(
-      String(
-        detailHasPublishedAt
-          ? useTopicSlugDetail
-            ? DETAIL_SELECT_FULL
-            : DETAIL_SELECT_FULL_NO_TOPIC_SLUG
-          : useTopicSlugDetail
-            ? DETAIL_SELECT_FULL_LEGACY
-            : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
-      ).replace(/,\s*display_date/g, "")
-    ));
-  }
-  if (error && isMissingDbColumnError(error, "topic_slug")) {
-    useTopicSlugDetail = false;
-    ({ data, error } = await fetchDetailRow(
-      detailHasPublishedAt ? DETAIL_SELECT_FULL_NO_TOPIC_SLUG : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
-    ));
+  const loadDetailRowTiers = async (filtered: boolean) => {
+    const fetchDetailRow = async (cols: string) => {
+      const q = sb.from("community_posts").select(cols).eq("id", postId);
+      return (filtered ? applyViewerFilter(q) : q).maybeSingle();
+    };
+    let useTopicSlugDetail = true;
+    let detailHasPublishedAt = true;
+    /**
+     * 순서 7 (§14): 출처·본문 블록·공지/고정 열을 본문 조회와 한 번에 (이전: 같은 행을 `loadPostAttributionAndBlocks` 로 한 번 더).
+     * 열이 없는 옛 DB 면 아래 기존 단계 + 별도 조회 그대로.
+     */
+    let detailExtrasInRow = true;
+    let { data, error } = await fetchDetailRow(DETAIL_SELECT_FULL + POST_DETAIL_EXTRAS_SELECT_TAIL);
+    if (error) {
+      detailExtrasInRow = false;
+      ({ data, error } = await fetchDetailRow(DETAIL_SELECT_FULL));
+    }
+    if (error && isMissingDbColumnError(error, "published_at")) {
+      detailHasPublishedAt = false;
+      ({ data, error } = await fetchDetailRow(DETAIL_SELECT_FULL_LEGACY));
+    }
     if (error && isMissingDbColumnError(error, "origin_kind")) {
       ({ data, error } = await fetchDetailRow(
-        detailHasPublishedAt
-          ? DETAIL_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN
-          : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
+        detailHasPublishedAt ? DETAIL_SELECT_FULL_NO_ORIGIN : DETAIL_SELECT_FULL_LEGACY
       ));
     }
-  }
-  if (error && isMissingDbColumnError(error, "is_question")) {
-    ({ data, error } = await fetchDetailRow(
-      detailHasPublishedAt
-        ? useTopicSlugDetail
-          ? DETAIL_SELECT_BASE
-          : DETAIL_SELECT_BASE_NO_TOPIC_SLUG
-        : useTopicSlugDetail
-          ? DETAIL_SELECT_BASE_LEGACY
-          : DETAIL_SELECT_BASE_NO_TOPIC_SLUG_LEGACY
-    ));
-    if (error && isMissingDbColumnError(error, "origin_kind")) {
+    if (error && isMissingDbColumnError(error, "display_date")) {
+      ({ data, error } = await fetchDetailRow(
+        String(
+          detailHasPublishedAt
+            ? useTopicSlugDetail
+              ? DETAIL_SELECT_FULL
+              : DETAIL_SELECT_FULL_NO_TOPIC_SLUG
+            : useTopicSlugDetail
+              ? DETAIL_SELECT_FULL_LEGACY
+              : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
+        ).replace(/,\s*display_date/g, "")
+      ));
+    }
+    if (error && isMissingDbColumnError(error, "topic_slug")) {
+      useTopicSlugDetail = false;
+      ({ data, error } = await fetchDetailRow(
+        detailHasPublishedAt ? DETAIL_SELECT_FULL_NO_TOPIC_SLUG : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
+      ));
+      if (error && isMissingDbColumnError(error, "origin_kind")) {
+        ({ data, error } = await fetchDetailRow(
+          detailHasPublishedAt
+            ? DETAIL_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN
+            : DETAIL_SELECT_FULL_NO_TOPIC_SLUG_LEGACY
+        ));
+      }
+    }
+    if (error && isMissingDbColumnError(error, "is_question")) {
       ({ data, error } = await fetchDetailRow(
         detailHasPublishedAt
           ? useTopicSlugDetail
-            ? DETAIL_SELECT_BASE_NO_ORIGIN
-            : DETAIL_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN
+            ? DETAIL_SELECT_BASE
+            : DETAIL_SELECT_BASE_NO_TOPIC_SLUG
           : useTopicSlugDetail
             ? DETAIL_SELECT_BASE_LEGACY
             : DETAIL_SELECT_BASE_NO_TOPIC_SLUG_LEGACY
       ));
+      if (error && isMissingDbColumnError(error, "origin_kind")) {
+        ({ data, error } = await fetchDetailRow(
+          detailHasPublishedAt
+            ? useTopicSlugDetail
+              ? DETAIL_SELECT_BASE_NO_ORIGIN
+              : DETAIL_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN
+            : useTopicSlugDetail
+              ? DETAIL_SELECT_BASE_LEGACY
+              : DETAIL_SELECT_BASE_NO_TOPIC_SLUG_LEGACY
+        ));
+      }
     }
-  }
 
-  if (error || !data) return null;
-  const row = data as unknown as Record<string, unknown>;
+    return { data, error, detailExtrasInRow };
+  };
+
+  /**
+   * 글 상세 공유 캐시 (설계 2026-12-01 §4 1단계) — 글 행은 보는 사람과 상관없다.
+   * 작성자 이름·차단·내 반응은 아래에서 매번. 글 수정 화면(`fresh`)은 캐시를 건너뛴다.
+   */
+  const shared = options?.fresh ? undefined : await readCommunityPostDetailRowShared(postId, async () => {
+    const r = await loadDetailRowTiers(false);
+    if (r.error) throw new PostDetailSharedReadError(String(r.error.message ?? "community_post_detail_read_failed"));
+    if (!r.data) throw new PostDetailSharedNotFound();
+    return { row: r.data as unknown as Record<string, unknown>, detailExtrasInRow: r.detailExtrasInRow };
+  });
+  let row: Record<string, unknown>;
+  let detailExtrasInRow: boolean;
+  if (shared === null) return null;
+  if (shared) {
+    const st = String(shared.row.status ?? "");
+    if (st !== COMMUNITY_POST_FEED_STATUS_ACTIVE && !(v && String(shared.row.user_id ?? "") === v)) return null;
+    row = shared.row;
+    detailExtrasInRow = shared.detailExtrasInRow;
+  } else {
+    const direct = await loadDetailRowTiers(true);
+    if (direct.error || !direct.data) return null;
+    row = direct.data as unknown as Record<string, unknown>;
+    detailExtrasInRow = direct.detailExtrasInRow;
+  }
   if (!isCommunityPostPubliclyVisible(row as never) && String(row.user_id ?? "") !== v) return null;
   // Missing location_id must not hide a publicly visible post (incl. imported travel info).
   // Feed/Detail identity is community_posts.id — align with like/comment eligibility.

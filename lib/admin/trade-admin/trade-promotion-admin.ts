@@ -7,6 +7,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { tradeRpcErrorStatus } from "@/lib/admin/trade-admin/trade-admin-rpc";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const TRADE_PROMOTION_ACTIONS = ["approve", "reject", "pause", "resume", "end"] as const;
 export type TradePromotionAction = (typeof TRADE_PROMOTION_ACTIONS)[number];
@@ -62,6 +63,7 @@ export async function runTradePromotionAction(
   }
 
   const { data, error } = await sb.rpc(fn, args);
+  invalidatePromotionLiveSharedCache();
   if (error) {
     console.error(`[trade-promotion] ${fn}`, error.message);
     return { ok: false, error: "server_error", httpStatus: 500 };

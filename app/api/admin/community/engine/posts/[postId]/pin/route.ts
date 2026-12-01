@@ -8,6 +8,7 @@ import {
   setCommunityPostPin,
 } from "@/lib/admin/community-admin/community-post-pin";
 import { notifyCommunityPostPinned } from "@/lib/notifications/notify-community-moderation";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest, ctx: Ctx) {
     }
   }
 
+  invalidateCommunityPostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, limit: res.limit, count: res.count, post: after ?? null, auditOk: audit.ok });
 }
 
@@ -116,6 +118,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   const { data: before } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
   if (!before) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const b = before as Record<string, unknown>;
+  invalidateCommunityPostDetailSharedCache([id]);
   if (!b.pinned_at) return NextResponse.json({ ok: true, post: before, unchanged: true });
 
   const { data: after, error } = await sb
@@ -128,6 +131,7 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   if (!after) {
     const { data: fresh } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, post: fresh ?? null, unchanged: true });
   }
 
@@ -148,5 +152,6 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
     after: { ...COMMUNITY_POST_PIN_CLEAR_PATCH },
   });
 
+  invalidateCommunityPostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, post: after, auditOk: audit.ok });
 }

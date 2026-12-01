@@ -22,6 +22,7 @@ import {
   findUnreferencedCommunityImages,
   removeCommunityPostImageOriginals,
 } from "@/lib/community/community-post-image-gc.server";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -182,6 +183,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  invalidateCommunityPostDetailSharedCache(ids);
   return NextResponse.json({
     ok: true,
     deleted,

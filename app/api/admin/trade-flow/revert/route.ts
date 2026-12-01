@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin/trade-flow/trade-flow-admin-action";
 import { getServiceOrAnonClient } from "@/lib/admin/verify-admin-user-server";
 import { requireSupabaseEnv } from "@/lib/env/runtime";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const REVERTABLE = new Set([
   "seller_marked_done",
@@ -196,5 +197,6 @@ export async function POST(req: NextRequest) {
     after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId },
   });
 
+  invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({ ok: true, postId, roomId });
 }

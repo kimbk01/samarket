@@ -13,6 +13,7 @@ import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/c
 import { clearPhilifeDefaultSectionTopicsCache } from "@/lib/neighborhood/philife-neighborhood-topics";
 import { revalidatePath } from "next/cache";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation } from "@/lib/i18n/admin-name-en-contract";
+import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -170,6 +171,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         const audit = await auditPatch(merged as Record<string, unknown>);
         clearPhilifeDefaultSectionTopicsCache();
         revalidatePath("/philife", "page");
+        invalidateAllCommunityPostDetailSharedCache();
         return NextResponse.json({ ok: true, topic: merged, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
       }
       const retry = await sb
@@ -201,6 +203,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     const audit = await auditPatch(data as Record<string, unknown>);
     clearPhilifeDefaultSectionTopicsCache();
     revalidatePath("/philife", "page");
+    invalidateAllCommunityPostDetailSharedCache();
     return NextResponse.json({ ok: true, topic: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
@@ -241,6 +244,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     });
     clearPhilifeDefaultSectionTopicsCache();
     revalidatePath("/philife", "page");
+    invalidateAllCommunityPostDetailSharedCache();
     return NextResponse.json({ ok: true, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });

@@ -15,6 +15,10 @@ import { resolveServiceSupabaseForApi } from "@/lib/supabase/resolve-service-sup
 import { enrichPostsAuthorNicknamesFromProfiles } from "@/lib/posts/enrich-posts-author-nicknames";
 import { hasActiveAdminMembershipOrLegacyRole } from "@/lib/admin/admin-membership";
 import { fetchBlockedPairFromSb } from "@/lib/social/user-block-ssot";
+import {
+  readTradeAuthorLabelShared,
+  readTradePostDetailRowShared,
+} from "@/lib/posts/trade-post-detail-shared.server";
 
 export async function loadPostDetailShared(
   clients: PostsReadClients,
@@ -24,6 +28,36 @@ export async function loadPostDetailShared(
   const id = postId.trim();
   if (!id) return null;
 
+  /**
+   * 글 행은 보는 사람과 상관없다 → 공유 캐시(60초·쓰기 시 즉시 지움). 실패면 아래 직접 읽기.
+   * 보기 자격·차단·구매자 필드 가리기는 캐시 뒤에서 매번 (설계 2026-12-01 §4 1단계).
+   */
+  const shared = await readTradePostDetailRowShared(id);
+  if (shared === null) return null;
+  let row = shared ?? (await loadPostDetailRowDirect(clients, id));
+
+  if (!row) return null;
+  if (!(await canViewTradePostDetailRow(row, viewerUserId))) return null;
+  if (await isPostAuthorBlockedForViewer(row, viewerUserId)) return null;
+
+  row = maskTradeDetailBuyerFields(row, viewerUserId);
+  if (shared === undefined) row = await withModerationStateForHiddenRow(row);
+
+  const post = mapPostDetailRowToPostWithMeta(row);
+  const authorId =
+    (typeof post.author_id === "string" && post.author_id.trim()) ||
+    (typeof post.user_id === "string" && post.user_id.trim()) ||
+    "";
+  const label = authorId ? await readTradeAuthorLabelShared(authorId) : null;
+  if (typeof label === "string") post.author_nickname = label;
+  else if (label === undefined) await enrichPostsAuthorNicknamesFromProfiles(clients.readSb, [post]);
+  return post;
+}
+
+async function loadPostDetailRowDirect(
+  clients: PostsReadClients,
+  id: string
+): Promise<Record<string, unknown> | null> {
   let row =
     (await loadPostRowForDetail(clients.readSb, POSTS_TABLE_READ, id)) ??
     (clients.serviceSb && clients.serviceSb !== clients.readSb
@@ -38,16 +72,7 @@ export async function loadPostDetailShared(
     }
   }
 
-  if (!row) return null;
-  if (!(await canViewTradePostDetailRow(row, viewerUserId))) return null;
-  if (await isPostAuthorBlockedForViewer(row, viewerUserId)) return null;
-
-  row = maskTradeDetailBuyerFields(row, viewerUserId);
-  row = await withModerationStateForHiddenRow(row);
-
-  const post = mapPostDetailRowToPostWithMeta(row);
-  await enrichPostsAuthorNicknamesFromProfiles(clients.readSb, [post]);
-  return post;
+  return row;
 }
 
 /** 목록과 같은 기준 — 양방향 차단 작성자의 글은 「없는 글」로 답한다(커뮤니티 상세 `blocked` 와 동일). */

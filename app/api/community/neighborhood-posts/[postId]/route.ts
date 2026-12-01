@@ -18,6 +18,7 @@ import { applyCommunityPointReclaimOnPostDelete } from "@/lib/points/community-p
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
 import { resolveMemberPostImages } from "@/lib/philife/post-body-images";
 import { resolveMemberRichBody } from "@/lib/community/member-rich-body";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -204,6 +205,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     console.error("[neighborhood-posts PATCH] update failed", upErr.message);
     return postError("post_save_failed", 500);
   }
+  /** 글 행은 이미 바뀌었다 — 사진 줄 저장이 실패해도 상세 공유 캐시는 지운다 (재감사 2026-12-01) */
+  invalidateCommunityPostDetailSharedCache([id]);
 
   if (images.length > 0) {
     await sb.from("community_post_images").delete().eq("post_id", id);
@@ -256,6 +259,7 @@ export async function DELETE(_req: Request, ctx: Ctx) {
       const current = scope.__samarketNeighborhoodDevSampleState?.postStatus?.get(id);
       if (current && scope.__samarketNeighborhoodDevSampleState?.postStatus) {
         scope.__samarketNeighborhoodDevSampleState.postStatus.set(id, { ...current, status: "deleted" });
+        invalidateCommunityPostDetailSharedCache([id]);
         return NextResponse.json({ ok: true, fallback: "dev_samples" });
       }
     }
@@ -300,5 +304,6 @@ export async function DELETE(_req: Request, ctx: Ctx) {
     return postError("post_delete_failed", 500);
   }
   await applyCommunityPointReclaimOnPostDelete({ postId: id });
+  invalidateCommunityPostDetailSharedCache([id]);
   return NextResponse.json({ ok: true });
 }

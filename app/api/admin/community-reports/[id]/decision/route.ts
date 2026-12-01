@@ -13,6 +13,7 @@ import {
   notifyCommunitySanction,
 } from "@/lib/notifications/notify-community-moderation";
 import { applyCommunityPointReclaimFromReportTarget } from "@/lib/points/community-point-bridge";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -131,6 +132,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const targetUserId = r.target_user_id ? String(r.target_user_id) : null;
   const actions = Array.isArray(r.actions) ? r.actions : [];
   const closedIds = (Array.isArray(r.closed_report_ids) ? r.closed_report_ids : []).map(String).filter(Boolean);
+if (targetType === "post" && targetId) invalidateCommunityPostDetailSharedCache([targetId]);
   let sideEffectWarning = false;
 
   // 포인트 회수 — 기존 PATCH(resolved) 와 같은 경로. 원장 unique 로 대상당 1회 (묶어 닫은 신고도 같은 대상)

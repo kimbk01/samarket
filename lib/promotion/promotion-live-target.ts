@@ -10,22 +10,30 @@ export async function isPromotionLiveForTarget(
   sb: SupabaseClient,
   input: { targetType: "product" | "community_post"; targetId: string }
 ): Promise<boolean> {
-  const targetId = input.targetId.trim();
-  if (!targetId) return false;
-  const nowIso = new Date().toISOString();
   try {
-    const { data, error } = await sb
-      .from("point_promotion_orders")
-      .select("id")
-      .eq("target_type", input.targetType)
-      .eq("target_id", targetId)
-      .eq("order_status", "active")
-      .lte("start_at", nowIso)
-      .gte("end_at", nowIso)
-      .limit(1);
-    if (error) return false;
-    return (data ?? []).length > 0;
+    return await queryPromotionLiveForTarget(sb, input);
   } catch {
     return false;
   }
+}
+
+/** 같은 조회 — 조회 실패는 던진다(글 상세 공유 캐시가 실패를 캐시하지 않게) */
+export async function queryPromotionLiveForTarget(
+  sb: SupabaseClient,
+  input: { targetType: "product" | "community_post"; targetId: string }
+): Promise<boolean> {
+  const targetId = input.targetId.trim();
+  if (!targetId) return false;
+  const nowIso = new Date().toISOString();
+  const { data, error } = await sb
+    .from("point_promotion_orders")
+    .select("id")
+    .eq("target_type", input.targetType)
+    .eq("target_id", targetId)
+    .eq("order_status", "active")
+    .lte("start_at", nowIso)
+    .gte("end_at", nowIso)
+    .limit(1);
+  if (error) throw new Error(error.message || "promotion_live_read_failed");
+  return (data ?? []).length > 0;
 }
