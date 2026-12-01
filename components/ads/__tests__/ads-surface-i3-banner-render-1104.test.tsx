@@ -195,6 +195,65 @@ describe("CX-14 피드 배너 손으로 넘기기 (40px)", () => {
   });
 });
 
+describe("피드 배너 끝없이 넘기기 · 광고주 표시 (12-01 실기 결함)", () => {
+  const selected = () =>
+    [...container.querySelectorAll("[data-feed-ad-dot]")].findIndex((b) => b.getAttribute("aria-selected") === "true");
+  const track = () => container.querySelector<HTMLElement>("[data-feed-ad-track]")!;
+
+  it("마지막 장 다음 복사본에서 넘김 끝 신호가 오지 않아도 맨 앞으로 돌아가 계속 넘어간다 (Samsung 10초 멈춤)", async () => {
+    vi.useFakeTimers();
+    await render(
+      <ul>
+        <FeedAdBannerCarousel domain="trade" placement="TRADE_HOME" campaignPool={[pub("a", "A"), pub("b", "B")]} />
+      </ul>
+    );
+    // 4초 → 2번째 · 다시 4초 → 맨 앞 복사본(trackIndex = 2) — transitionend 를 보내지 않는다
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(selected()).toBe(1);
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(track().style.transform).toContain("-200%");
+    // 넘김 시간(400ms)+여유 뒤에는 신호 없이도 맨 앞(0%)으로 되돌아간다
+    await act(async () => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(track().style.transform).toContain("translate3d(0%");
+    // 그 뒤에도 다시 넘어간다
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(selected()).toBe(1);
+  });
+
+  it("「광고 · 광고주」는 그림이 반 넘어간 뒤 바뀐다 — 넘기는 도중 앞 그림 위에 다음 광고 이름이 먼저 뜨지 않는다 (태블릿)", async () => {
+    vi.useFakeTimers();
+    await render(
+      <ul>
+        <FeedAdBannerCarousel domain="trade" placement="TRADE_HOME" campaignPool={[pub("a", "가게A"), pub("b", "가게B")]} />
+      </ul>
+    );
+    // 자리 안 순서는 무작위 — 처음 보이는 광고를 읽어 둔다
+    const first = container.textContent!.includes("가게A") ? "가게A" : "가게B";
+    const next = first === "가게A" ? "가게B" : "가게A";
+    expect(container.textContent).not.toContain(next);
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    // 넘김 시작 직후(점은 이미 2번째)에는 아직 앞 광고 이름
+    expect(selected()).toBe(1);
+    expect(container.textContent).toContain(first);
+    expect(container.textContent).not.toContain(next);
+    await act(async () => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(container.textContent).toContain(next);
+    expect(container.textContent).not.toContain(first);
+  });
+});
+
 describe("CX-12 배달 배너 미리보기 = 고객 화면", () => {
   it("어드민 미리보기에 CTA 칩 없음 · 「광고」 표기 클래스가 고객 화면과 같다", async () => {
     const inventory = inventoryViewFromKey("STORES_SEARCH_TOP");
