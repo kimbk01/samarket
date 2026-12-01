@@ -15,7 +15,6 @@ import { MoimJoinSheet } from "@/components/moim/MoimJoinSheet";
 import { MoimPostRow } from "@/components/moim/MoimPostRow";
 import { MoimScheduleDateBox, formatMoimScheduleCount, formatMoimScheduleShort } from "@/components/moim/moim-schedule-ui";
 import { MoimCover, formatMoimCount, moimCls, moimTopicOrCategoryLabel, useMoimBoardLabel } from "@/components/moim/moim-ui";
-import { MoimStickyFooter } from "@/components/moim/MoimStickyFooter";
 
 /**
  * 모임 머리 — 사진(왼쪽 아래 카테고리·동네 태그) · 이름 · 멤버 수 · 가입 방식 · 소개 (공개 페이지 · 시안 U3).
@@ -163,6 +162,15 @@ export function MoimPublicView({
       <div className={`${moimCls.column} flex-1 pb-6`}>
         <MoimHeadBlock moim={moim} />
         <MoimStateNotice moim={moim} />
+        {/*
+          가입 버튼 = 모임 소개 바로 아래 일반 칸 (Owner 2026-12-01 「소개 아래로 옮김」 — 화면 아래 고정 줄에 떠 있지 않게).
+          스크롤하면 내용과 함께 움직인다. 「로그인하고 가입하기」·「가입하기」·「가입 신청 취소」 모두 같은 자리.
+        */}
+        {cta ? (
+          <div className="px-4 pt-3" data-moim-public-cta="">
+            {cta}
+          </div>
+        ) : null}
 
         {moim.pinnedNotices.length > 0 ? (
           <section>
@@ -229,12 +237,6 @@ export function MoimPublicView({
         ) : null}
         <p className={`${moimCls.hint} px-4 pt-4`}>{t("moim_public_members_only_note")}</p>
       </div>
-
-      {cta ? (
-        <MoimStickyFooter>
-          <div className={moimCls.column}>{cta}</div>
-        </MoimStickyFooter>
-      ) : null}
 
       <MoimJoinSheet
         open={joinOpen}
