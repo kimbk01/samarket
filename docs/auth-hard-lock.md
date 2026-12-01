@@ -480,3 +480,19 @@ OWNER 승인 2026-11-25: 요청 예산 결함 D4 근본 수정 S3 (설계: `docs
 - 캐시를 늘리지 않는다. 빠른 경로는 매 요청 DB 를 새로 읽는다 → 권한·세션 회수 반영은 기존(10~15초)보다 빠르거나 같다.
 - 실행 권한: service_role 만(`member_write_gate_snapshot` 과 같은 방식).
 - 범위: `requireAdminApiUser`(관리자 API 공통 가드)만. 회원 가드(proxy)·RSC `getOptionalAdminUserId`·Session/Destination/Completion/Profile writer 불변.
+
+---
+
+## Amendment 2026-12-01 — 회원 쓰기가 아닌 POST 5개의 쓰기 관문 제외 (Reopen §4 trigger 4: 보안·운영 요구 — 운영 Supabase 요청이 요청 수에 비례 · Owner 「승인」 2026-12-01)
+
+설계: `docs/audit/supabase-request-surge-2026-11-18/write-gate-nonproduct-exempt-design-2026-12-01.md`
+
+First Break / 근거 (PROD 11-30 · CODE): 쓰기 관문 `rpc member_write_gate_snapshot` 하루 3,322건(P0-R3 「항상 DB 다시 읽기」). 그중 513건은 회원 데이터를 만들거나 바꾸지 않는 POST — 광고 기록 2개(비로그인 방문자도 같은 기록), 로그인 회원 성능 기록 1개, 본문을 보내려고 POST 를 쓰는 읽기 2개.
+
+Contract delta:
+- `isNonMemberMutationPath` 에 `POST /api/launch-intro/events` · `POST /api/feed-ads/events` 추가(정확한 경로 · `NON_MEMBER_RECORD_POST_PATHS`). 쓰기·읽기 관문 모두 없음 — 비로그인 방문자와 같은 기록.
+- `POST /api/community-messenger/trade-chat-list-meta` · `POST /api/posts/listing-visibility` · `POST /api/community-messenger/monitoring/events` 는 쓰기 분류 NON_MEMBER(쓰기 관문 없음) + **GET 읽기 관문(P2-6, 클레임 우선)** 적용(`MEMBER_READ_VIA_POST_PATHS`). 차단·탈퇴 회원은 계속 403(성능 기록 가짜 값 포함). 이 3개는 `isNonMemberMutationPath` 에 넣지 않는다 — 그 목록은 읽기 관문에서도 빠진다.
+- 약관 관문: 위 5개는 쓰기 관문을 거치지 않으므로 약관 미동의 회원도 통과한다(예전: 광고 기록 2개·목록 공개 상태는 미동의 403). 회원 데이터를 바꾸지 않는 기록·읽기라 의도한 변화. `member-consent-mutation-policy` 의 성능 기록·거래 채팅 목록 보강 동의 예외 줄은 이제 닿지 않는다(무해).
+- 불변: 다른 모든 쓰기의 P0-R3 DB 재확인 · 다른 모든 쓰기의 약관·가입 관문 · Route Handler 인증 · Session / Destination / Completion / Profile 의미 · EXEMPT 16. 분류 표 NON_MEMBER 17 → 19, DENY 279 → 277 (광고 기록 2개·목록 공개 상태는 원래 표에 행이 없다).
+
+증거: `lib/auth/__tests__/write-gate-nonproduct-exempt-2026-12-01.test.ts`(5개 쓰기 관문 없음 · 읽기 관문 3개 차단·탈퇴 403·정지 통과 · 비슷한 경로는 쓰기 관문 403) · `member-p0-r3-fail-closed.test.ts` 개수 계약.

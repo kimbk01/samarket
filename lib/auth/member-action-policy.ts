@@ -232,6 +232,11 @@ export function isNonMemberMutationPath(pathname: string): boolean {
   if (p.includes("/test-login") || p.includes("/test-logout")) return true;
   // C8 진입 계측 수집 — 회원 행위 아님, DB 미사용 (app/api/telemetry/entry/route.ts).
   if (p.startsWith("/api/telemetry/")) return true;
+  /**
+   * Amendment 2026-12-01 (`write-gate-nonproduct-exempt-design-2026-12-01.md`) — 광고 기록 2개. 회원 데이터를 만들거나
+   * 바꾸지 않는다(비로그인 방문자와 같은 기록). 정확한 경로만.
+   */
+  if (NON_MEMBER_RECORD_POST_PATHS.has(p)) return true;
   if (
     p.startsWith("/api/platform-popup/events") ||
     p.startsWith("/api/platform-popup/suppress") ||
@@ -241,6 +246,27 @@ export function isNonMemberMutationPath(pathname: string): boolean {
     return true;
   }
   return false;
+}
+
+/** Amendment 2026-12-01 — 회원 쓰기가 아닌 기록 POST (정확한 경로) */
+export const NON_MEMBER_RECORD_POST_PATHS: ReadonlySet<string> = new Set([
+  "/api/launch-intro/events",
+  "/api/feed-ads/events",
+]);
+
+/**
+ * Amendment 2026-12-01 — 회원 데이터를 바꾸지 않는 POST(본문을 보내려고 POST 를 쓰는 읽기 2개 + 로그인 회원 성능 기록 1개).
+ * 쓰기 관문(P0-R3, DB 재확인)이 아니라 GET 과 같은 읽기 관문(P2-6, 토큰 클레임 우선 — 차단·탈퇴 403)을 적용한다
+ * (`enforce-api-member-read-policy.ts`). 성능 기록은 로그인이 필요해 차단·탈퇴 회원의 가짜 기록을 막으려고 여기 둔다. 정확한 경로만.
+ */
+export const MEMBER_READ_VIA_POST_PATHS: ReadonlySet<string> = new Set([
+  "/api/community-messenger/trade-chat-list-meta",
+  "/api/posts/listing-visibility",
+  "/api/community-messenger/monitoring/events",
+]);
+
+export function isMemberReadViaPostPath(pathname: string): boolean {
+  return MEMBER_READ_VIA_POST_PATHS.has(normalizeApiPath(pathname));
 }
 
 export function normalizeApiPath(pathname: string): string {
@@ -257,6 +283,11 @@ export function resolveMemberActionClassForApiMutation(pathname: string): Member
   const p = normalizeApiPath(pathname);
   if (!p.startsWith("/api/")) return "NON_MEMBER";
   if (isNonMemberMutationPath(p)) return "NON_MEMBER";
+  /**
+   * Amendment 2026-12-01 — 회원 데이터를 바꾸지 않는 POST 3개(읽기 2·성능 기록 1)는 쓰기가 아니다(쓰기 관문 안 함). 대신 읽기 관문(P2-6)이 GET 과 같이 맡는다.
+   * `isNonMemberMutationPath` 에 넣지 않는다 — 그 목록은 읽기 관문에서도 빠지는 목록이라 차단 회원 읽기가 열린다.
+   */
+  if (isMemberReadViaPostPath(p)) return "NON_MEMBER";
   if (isMemberMutationExemptPath(p)) return "EXEMPT";
   return "PRODUCT_WRITE";
 }
