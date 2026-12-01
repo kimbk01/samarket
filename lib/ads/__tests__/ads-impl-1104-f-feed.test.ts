@@ -353,6 +353,24 @@ describe("회원 API — D-6 공개 사유만 · 내부 메모 0 · D-7 자리 �
     expect(spendUserPoints).not.toHaveBeenCalled();
   });
 
+  it("POST DS-3 예외 (Owner 2026-12-01): 라운지 신청 「연결 없음 (그림만)」 저장 · 마켓은 그대로 거부", async () => {
+    const lounge = { ...product, id: "feed_banner_community_7", domain: "community" };
+    const fake = makeFakeSb({ feed_ad_products: [lounge] });
+    sbRef.current = fake.sb;
+    const res = await post({
+      ...postBody,
+      productId: lounge.id,
+      placement: "COMMUNITY_HOME",
+      destinationType: "none",
+      destinationUrl: "",
+      creatives: [{ imageUrl: "https://cdn.example.com/a.png", imageUrlWide: "https://cdn.example.com/w.png" }],
+    });
+    const j = (await res.json()) as Row;
+    expect(res.status, JSON.stringify(j)).toBe(200);
+    expect(j).toMatchObject({ ok: true, status: "pending_review" });
+    expect(fake.tables.feed_ad_requests?.[0]).toMatchObject({ domain: "community", destination_type: "none", destination_id: "", destination_url: "" });
+  });
+
   it("POST D-8: 관리자가 종료한 광고(신청 행은 active 로 남음) 뒤 새 신청 허용 · 진행 중이면 그대로 막음(FB-M01)", async () => {
     const ended = makeFakeSb({
       feed_ad_products: [product],

@@ -65,7 +65,7 @@ Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items
 | Member limit | One **current** campaign per member — `findCurrentFeedAdBanner` / `isFeedAdDisplayStatusBlockingNewCreate` |
 | Creatives | 1 request → 1 campaign → **1–3** creatives (per-campaign). Slot items ≠ creative slides. |
 | Empty pool | `null` / height 0 |
-| Destination | **목적지 필수**(2026-11-04 계약 변경 C-1 · DS-3): 「목적지 없음」은 저장·승인에서 거부하고, 노출 단계에서도 뺀다. 매장 목적지는 slug 로 저장한다(DS-2). 노출 때 대상(삭제·숨김 글 · 비공개 매장 · 끝난 이벤트)을 확인해 뺀다(DS-4). |
+| Destination | **목적지 필수**(2026-11-04 계약 변경 C-1 · DS-3): 「목적지 없음」은 저장·승인에서 거부하고, 노출 단계에서도 뺀다. 매장 목적지는 slug 로 저장한다(DS-2). 노출 때 대상(삭제·숨김 글 · 비공개 매장 · 끝난 이벤트)을 확인해 뺀다(DS-4). **DS-3 예외: 라운지 피드 배너는 연결 없음 허용 (Owner 2026-12-01)** — 라운지(`domain = community`)만 「연결 없음 (그림만)」(`destination_type = none`, id·주소 빈 값)을 저장·승인·노출한다. 링크·누름 기록 없음 · 「광고」 표시·노출 기록은 그대로. 마켓은 목적지 필수 그대로. DB 검사식 `20271201140000_ads_console_gaps.sql`. |
 | Advertiser name | 「광고」 옆 광고주 이름 = 표시 함수 `feedAdAdvertiserDisplayName` 하나(거래·커뮤니티 같음 · D-24). 이름이 비었거나 「Untitled」면 「광고」만. 회원 광고는 보는 시점의 닉네임(FB-C17). |
 | Geometry | **거래(마켓)**: 3:1 가로 띠, 콘텐츠 열 폭(max 768px), cover (`lib/ads/feed-ad-geometry.ts`) — 2칸 전체 한 줄(v5). **라운지(커뮤니티) — 2026-11-30 잠금 재개(Owner 「설계대로 구현」)**: 배너 = **글 카드 1칸**(같은 격자 칸 · 겉 크기 165/173/181 · 모서리·테두리 같음), 그림 **2종**(모바일형 2:1 1200×600 · 와이드형 3.6:1 2000×556, 최소 1600×444) — 칸 폭÷높이 2.75 초과면 와이드형. 단일 정의 `lib/ads/feed-ad-community-card.ts` · 설계 `docs/audit/lounge-pawn-banner-2026-11-30/report.html`. **라운지 광고 1개 = 그림 1장**(2026-11-30 Owner) · 한 자리 = 서로 다른 광고 최대 3개 넘김(그대로) · 라운지 카드에는 신고 버튼 없음(Owner 「신고 부분은 빼줘」). 옛 「Card-rhythm 72~88/100 고정」은 대체됨. |
 | Financial | HOLD → CAPTURE on approve; RELEASE on reject/cancel; renew = ledger spend |

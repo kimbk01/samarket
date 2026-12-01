@@ -180,4 +180,32 @@ describe("FB-P09 동시 승인 — 진 쪽 보류 유지 · 재승인 성공 · 
     expect(state.campaigns).toHaveLength(0);
     expect(state.requests[0]?.reviewed_by).toBeNull();
   });
+
+  it("DS-3 예외 (Owner 2026-12-01): 라운지 「연결 없음 (그림만)」 신청은 승인 → 광고 행도 none", async () => {
+    const { sb, state } = makeDb();
+    seedRequest(state, "req-c", "user-c");
+    Object.assign(state.requests[0]!, {
+      product_id: "feed_banner_community_3",
+      domain: "community",
+      placement: "COMMUNITY_HOME",
+      destination_type: "none",
+      destination_id: "",
+      destination_url: "",
+    });
+    Object.assign(state.requestCreatives[0]!, { image_url_wide: "https://example.com/w.png" });
+    const r = await approveFeedAdRequest(sb, { requestId: "req-c", adminUserId: "admin-1" });
+    expect(r).toMatchObject({ ok: true });
+    expect(state.campaigns).toHaveLength(1);
+    expect(state.campaigns[0]).toMatchObject({ domain: "community", destination_type: "none", destination_id: "", destination_url: "" });
+  });
+
+  it("DS-3 그대로: 마켓 신청의 none 은 승인하지 않는다(보류 그대로)", async () => {
+    const { sb, state } = makeDb();
+    seedRequest(state, "req-t", "user-t");
+    Object.assign(state.requests[0]!, { destination_type: "none", destination_url: "" });
+    const r = await approveFeedAdRequest(sb, { requestId: "req-t", adminUserId: "admin-1" });
+    expect(r).toMatchObject({ ok: false, error: "destination_required", httpStatus: 400 });
+    expect(state.holds[0]?.status).toBe("held");
+    expect(state.campaigns).toHaveLength(0);
+  });
 });

@@ -560,7 +560,13 @@ export function PostListByCategory({
     () => new URLSearchParams({ domain: "trade", placement: "TRADE_CATEGORY", pool: "1", categoryId }).toString(),
     [categoryId]
   );
-  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery);
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery, null, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId(`trade:category:${categoryId}`);
+      setTradeCategoryAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });

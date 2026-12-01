@@ -54,7 +54,8 @@ import { createPromotionAttemptKeyStore } from "@/lib/points/promotion-attempt-k
 type Cat = { id: string; name: string; nameEn: string | null };
 type Topic = { id: string; slug: string; name: string; nameEn: string | null };
 /** DS-3 · C-1 (2026-11-04): 「연결 없음」 없음 — 목적지 필수 */
-type DestMode = "own_content" | "external_url";
+/** none = 연결 없음 (그림만) — 라운지만 (DS-3 예외 · Owner 2026-12-01) */
+type DestMode = "own_content" | "external_url" | "none";
 type OwnKind = "community_post" | "trade_listing";
 
 type CreativeState = {
@@ -419,6 +420,7 @@ export default function MemberFeedAdRequestPage() {
 
   const destSummary = useMemo(() => {
     if (destMode === "external_url") return destUrl.trim() || t("mypage_ads_external_url");
+    if (destMode === "none") return t("feed_ad_dest_none_image_only");
     if (!ownId) return t("mypage_ads_own_content_select");
     const kindLabel =
       ownKind === "community_post"
@@ -582,6 +584,8 @@ export default function MemberFeedAdRequestPage() {
       } else if (destMode === "own_content") {
         destinationType = ownKind;
         destinationId = ownId.trim();
+      } else if (destMode === "none" && domain === "community") {
+        destinationType = "none";
       }
 
       const res = await fetch("/api/me/feed-ad-requests", {
@@ -726,6 +730,8 @@ export default function MemberFeedAdRequestPage() {
                 onClick={() => {
                   /** R-65: 분야를 바꾸면 이전 분야 상품·선택·실패 표시를 비운다(이전 분야 상품을 「고른 상품」으로 보지 않음) */
                   if (d !== domain) {
+                    // 연결 없음은 라운지만 — 마켓으로 바꾸면 연결 고르기로 되돌린다
+                    if (d !== "community" && destMode === "none") setDestMode("own_content");
                     setCatalog([]);
                     setProductId("");
                     userChoseProductRef.current = false;
@@ -1014,7 +1020,9 @@ export default function MemberFeedAdRequestPage() {
               [
                 ["own_content", t("mypage_ads_dest_my_post_listing")],
                 ["external_url", t("mypage_ads_dest_external_link")],
-              ] as const
+                // DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」
+                ...(domain === "community" ? ([["none", t("feed_ad_dest_none_image_only")]] as const) : []),
+              ] as ReadonlyArray<readonly [DestMode, string]>
             ).map(([mode, label]) => (
               <label
                 key={mode}

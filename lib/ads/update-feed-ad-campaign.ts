@@ -93,11 +93,15 @@ export function planFeedAdCampaignPatch(
       !String(input.destinationId ?? "").trim() &&
       !String(input.destinationUrl ?? "").trim() &&
       (!input.destinationType || input.destinationType === "internal_page" || input.destinationType === "none");
-    const dest = normalizeFeedAdDestination({
-      destinationType: destEmpty ? "none" : (input.destinationType ?? "internal_page"),
-      destinationId: input.destinationId,
-      destinationUrl: input.destinationUrl,
-    });
+    // DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」 — 명시한 "none" 만 (빈 칸은 그대로 연결 필수)
+    const dest = normalizeFeedAdDestination(
+      {
+        destinationType: input.destinationType === "none" ? "none" : destEmpty ? "" : (input.destinationType ?? "internal_page"),
+        destinationId: input.destinationId,
+        destinationUrl: input.destinationUrl,
+      },
+      { domain: String(before.domain ?? "") }
+    );
     if (!dest.ok) return { ok: false, error: dest.error, status: 400 };
     campaign.destination_type = dest.value.destinationType;
     campaign.destination_id = dest.value.destinationId;

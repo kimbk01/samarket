@@ -549,11 +549,15 @@ export async function POST(req: NextRequest) {
   }
   const creatives = creativesRaw;
 
-  const dest = normalizeFeedAdDestination({
-    destinationType: String(body.destinationType ?? "none"),
-    destinationId: body.destinationId,
-    destinationUrl: body.destinationUrl,
-  });
+  // DS-3 예외 (Owner 2026-12-01): 라운지 신청만 「연결 없음 (그림만)」(명시한 "none") 허용 · 마켓은 연결 필수
+  const dest = normalizeFeedAdDestination(
+    {
+      destinationType: String(body.destinationType ?? ""),
+      destinationId: body.destinationId,
+      destinationUrl: body.destinationUrl,
+    },
+    { domain: product.domain }
+  );
   if (!dest.ok) {
     return NextResponse.json({ ok: false, error: dest.error }, { status: 400 });
   }

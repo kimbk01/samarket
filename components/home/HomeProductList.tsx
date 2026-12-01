@@ -497,7 +497,13 @@ export function HomeProductList({
    */
   const [tradeHomeAdShuffleEpoch, setTradeHomeAdShuffleEpoch] = useState(0);
   /** Feed Banner pool — 자리마다 한 번 · 서버 `validUntil` · 당겨서 새로고침 1회 (`useFeedAdPool`) */
-  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(TRADE_HOME_FEED_AD_POOL_QUERY);
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(TRADE_HOME_FEED_AD_POOL_QUERY, null, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId("trade:home");
+      setTradeHomeAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });

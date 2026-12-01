@@ -6,7 +6,20 @@
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useFeedAdPool, type FeedAdPoolGate } from "@/lib/ads/use-feed-ad-pool";
+import type { AppResumeTask } from "@/lib/app-resume/app-resume-coordinator";
+
+const resumeTasks: AppResumeTask[] = [];
+vi.mock("@/lib/app-resume/app-resume-coordinator.client", () => ({
+  registerAppResumeTask: (task: AppResumeTask) => {
+    resumeTasks.push(task);
+    return () => {
+      const i = resumeTasks.indexOf(task);
+      if (i >= 0) resumeTasks.splice(i, 1);
+    };
+  },
+}));
+
+import { FEED_AD_RESHUFFLE_MIN_HIDDEN_MS, useFeedAdPool, type FeedAdPoolGate } from "@/lib/ads/use-feed-ad-pool";
 import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -23,8 +36,8 @@ const resp = (ids: string[]) => ({
 });
 
 const apiRef: { current: { pool: unknown[] | null; refresh: () => void } | null } = { current: null };
-function Harness({ query, gate }: { query: string | null; gate?: FeedAdPoolGate }) {
-  const r = useFeedAdPool(query, gate);
+function Harness({ query, gate, onLongResume }: { query: string | null; gate?: FeedAdPoolGate; onLongResume?: () => void }) {
+  const r = useFeedAdPool(query, gate, onLongResume ? { onLongResume } : undefined);
   useEffect(() => {
     apiRef.current = r;
   });
@@ -86,6 +99,35 @@ describe("useFeedAdPool", () => {
     expect(apiRef.current!.pool).toEqual([{ id: "a" }, { id: "b" }]);
   });
 
+  it("30분 이상 숨겨졌다 돌아오면: 복귀 작업 1개(30분 조건) · 실행 1회 = 다시 섞기 1회 + 풀 요청 1회", async () => {
+    const onLongResume = vi.fn();
+    fetchMock.mockResolvedValueOnce(resp(["a"]));
+    act(() => root.render(<Harness query={QUERY} onLongResume={onLongResume} />));
+    await flush();
+    expect(resumeTasks).toHaveLength(1);
+    expect(resumeTasks[0]).toMatchObject({ lane: "background", auth: "none", minHiddenMs: FEED_AD_RESHUFFLE_MIN_HIDDEN_MS });
+    expect(FEED_AD_RESHUFFLE_MIN_HIDDEN_MS).toBe(30 * 60 * 1000);
+
+    fetchMock.mockResolvedValueOnce(resp(["a", "b"]));
+    await act(async () => {
+      await resumeTasks[0].run({ epoch: 1, hiddenMs: 31 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh" });
+    });
+    await flush();
+    expect(onLongResume).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(apiRef.current!.pool).toEqual([{ id: "a" }, { id: "b" }]);
+    act(() => root.unmount());
+    expect(resumeTasks).toHaveLength(0);
+    root = createRoot(host);
+  });
+
+  it("다시 섞기 콜백이 없으면 복귀 작업을 등록하지 않는다", async () => {
+    fetchMock.mockResolvedValueOnce(resp(["a"]));
+    act(() => root.render(<Harness query={QUERY} />));
+    await flush();
+    expect(resumeTasks).toHaveLength(0);
+  });
+
   it("광고 자리 없음(query null) = 풀 비움 · 요청 없음", async () => {
     act(() => root.render(<Harness query={null} />));
     await flush();
@@ -116,6 +158,7 @@ describe("구조 확인 — 세 화면의 당겨서 새로고침이 같은 풀 �
       const body = src.slice(start, src.indexOf("}, [", start));
       expect(body, file).toContain("renewFeedAdSessionId(");
       expect(body, file).toContain("refreshFeedAdPool()");
+      expect(src, file).toContain("onLongResume: () => {");
     }
   });
 });

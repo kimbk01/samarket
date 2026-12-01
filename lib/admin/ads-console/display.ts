@@ -166,3 +166,22 @@ export function adsConsoleActionFailureOf(
   }
   return { code: error ?? reasonKey ?? `http_${status}`, reasonKey: null, reload: status === 409 };
 }
+
+/**
+ * 광고 상세 그림 틀 — 종류·나오는 곳별 (앱 그림 규격과 같다):
+ * 라운지 피드 배너 = 휴대폰용 2:1 · 넓은 화면용 3.6:1 (`FEED_AD_COMMUNITY_CREATIVE_SPECS`) ·
+ * 마켓 피드 배너 = 3:1 한 장 (`FEED_AD_RECOMMENDED_UPLOAD`) · 그 밖 종류 = 기기별 미리보기.
+ */
+export function adsConsoleCreativeFrames(row: Pick<AdsConsoleRow, "kind" | "domain">): ReadonlyArray<"mobile" | "wide" | "market" | "phone" | "tablet" | "pc"> {
+  if (row.kind === "feed_member" || row.kind === "feed_admin" || row.kind === "feed_event") return row.domain === "trade" ? ["market"] : ["mobile", "wide"];
+  return ["phone", "tablet", "pc"];
+}
+
+/**
+ * 연결 없음 (그림만) — 라운지 피드 배너 `destination_type = 'none'` (DS-3 예외 · Owner 2026-12-01).
+ * 원장 연결 칸은 `type:id` 를 붙여 내보낸다(`none:`) — 그 값과 `none` 둘 다 그림만으로 본다.
+ */
+export function adsConsoleDestinationIsImageOnly(destination: string | null | undefined): boolean {
+  const v = String(destination ?? "").trim().toLowerCase();
+  return v === "none" || v === "none:";
+}

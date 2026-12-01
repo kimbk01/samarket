@@ -102,11 +102,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     !String(body.destinationId ?? "").trim() &&
     !String(body.destinationUrl ?? "").trim() &&
     (!body.destinationType || body.destinationType === "internal_page");
-  const dest = normalizeFeedAdDestination({
-    destinationType: destEmpty ? "none" : (body.destinationType ?? "internal_page"),
-    destinationId: body.destinationId,
-    destinationUrl: body.destinationUrl,
-  });
+  // DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」 — 명시한 "none" 만 (빈 칸은 그대로 연결 필수)
+  const dest = normalizeFeedAdDestination(
+    {
+      destinationType: body.destinationType === "none" ? "none" : destEmpty ? "" : (body.destinationType ?? "internal_page"),
+      destinationId: body.destinationId,
+      destinationUrl: body.destinationUrl,
+    },
+    { domain }
+  );
   if (!dest.ok) {
     // D9 (2026-11-30): 코드만 — 문구는 화면이 표시 언어로 (`feedAdAdminErrorKey`)
     return NextResponse.json({ ok: false, error: dest.error }, { status: 400 });

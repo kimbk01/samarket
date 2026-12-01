@@ -35,7 +35,9 @@ export type FeedAdDestinationType =
   | "community_post"
   | "store"
   | "internal_page"
-  | "external_url";
+  | "external_url"
+  /** 연결 없음 (그림만) — 라운지 피드 배너만 (DS-3 예외 · Owner 2026-12-01) */
+  | "none";
 
 import {
   FEED_AD_SLOT_AFTER_CONTENT_COUNT,

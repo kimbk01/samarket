@@ -637,7 +637,13 @@ export function CommunityFeed({
     if (feedAdSurface.topicSlug) qs.set("topicSlug", feedAdSurface.topicSlug);
     return qs.toString();
   }, [feedAdSurface.placement, feedAdSurface.topicSlug]);
-  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery, feedAdPoolRevisitGate);
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery, feedAdPoolRevisitGate, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId(feedAdSurface.surfaceKey);
+      setFeedAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const fetchPage = useCallback(
     async (

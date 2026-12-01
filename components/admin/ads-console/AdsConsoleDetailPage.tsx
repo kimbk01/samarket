@@ -35,6 +35,8 @@ import {
   formatAdsConsolePeriod,
   adsConsoleHistoryActionKey,
   adsConsoleActionFailureOf,
+  adsConsoleCreativeFrames,
+  adsConsoleDestinationIsImageOnly,
 } from "@/lib/admin/ads-console/display";
 import { approvalMoneyLine, approvalMoneyPreview } from "@/lib/admin/ads-console/money-preview";
 import { FEED_AD_FREE_EXTEND_MAX_DAYS } from "@/lib/admin/ads-console/extend-limits";
@@ -114,6 +116,7 @@ function refundLineKey(payStatus: string): string {
 }
 
 const FEED_KINDS: ReadonlySet<AdsConsoleKind> = new Set(["feed_member", "feed_admin", "feed_event"]);
+
 
 export function AdsConsoleDetailPage({
   kind,
@@ -406,15 +409,15 @@ export function AdsConsoleDetailPage({
             <Field labelKey="ads_console_sec_creative">
               {row.imageUrl || item?.creative?.mobile || item?.creative?.wide ? (
                 <div className="flex flex-wrap items-end gap-3" data-ads-console-creative="1">
-                  {/* 피드 배너 = 휴대폰용 2:1 · 넓은 화면용 3.6:1 (시안 8-3 · 피드 배너 그림 규격) — 그 밖 종류는 기기별 미리보기 */}
-                  {(FEED_KINDS.has(row.kind) ? (["mobile", "wide"] as const) : (["phone", "tablet", "pc"] as const)).map((d) => (
+                  {/* 그림 틀 = 종류별 (`adsConsoleCreativeFrames`): 라운지 피드 배너 2:1·3.6:1 · 마켓 피드 배너 3:1 한 장 · 그 밖 기기별 미리보기 */}
+                  {adsConsoleCreativeFrames(row).map((d) => (
                     <figure key={d} className="space-y-1" data-ads-console-creative-frame={d}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={
                           (d === "wide"
                             ? (item?.creative?.wide ?? item?.creative?.mobile)
-                            : d === "mobile"
+                            : d === "mobile" || d === "market"
                               ? (item?.creative?.mobile ?? item?.creative?.wide)
                               : null) ??
                           row.imageUrl ??
@@ -423,7 +426,9 @@ export function AdsConsoleDetailPage({
                         alt={row.title ?? ""}
                         className={[
                           "rounded-ui-rect border border-sam-border object-cover",
-                          d === "mobile"
+                          d === "market"
+                            ? "aspect-[3/1] w-72"
+                            : d === "mobile"
                             ? "aspect-[2/1] w-40"
                             : d === "wide"
                               ? "aspect-[18/5] w-72"
@@ -443,7 +448,9 @@ export function AdsConsoleDetailPage({
               )}
             </Field>
             <Field labelKey="ads_console_sec_link">
-              {row.destination ? (
+              {adsConsoleDestinationIsImageOnly(row.destination) ? (
+                <span data-ads-console-link-none="1">{t(k("feed_ad_dest_none_image_only"))}</span>
+              ) : row.destination ? (
                 row.destination.startsWith("/") ? (
                   <Link href={row.destination} className="break-all hover:underline">
                     {row.destination}

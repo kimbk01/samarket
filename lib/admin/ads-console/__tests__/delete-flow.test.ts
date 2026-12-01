@@ -187,3 +187,14 @@ describe("목록 행 버튼 = 상세와 같은 판정 표", () => {
     });
   });
 });
+
+describe("광고 상세 그림 틀 (종류·나오는 곳별)", () => {
+  it("마켓 피드 = 3:1 한 장 · 라운지 피드 = 2:1·3.6:1 · 그 밖 = 기기별", async () => {
+    const { adsConsoleCreativeFrames } = await import("@/lib/admin/ads-console/display");
+    expect(adsConsoleCreativeFrames({ kind: "feed_member", domain: "trade" })).toEqual(["market"]);
+    expect(adsConsoleCreativeFrames({ kind: "feed_admin", domain: "trade" })).toEqual(["market"]);
+    expect(adsConsoleCreativeFrames({ kind: "feed_member", domain: "community" })).toEqual(["mobile", "wide"]);
+    expect(adsConsoleCreativeFrames({ kind: "popup_admin", domain: "common" })).toEqual(["phone", "tablet", "pc"]);
+    expect(adsConsole1201Messages.ko.ads_console_creative_market).toBe("마켓 피드 3:1");
+  });
+});

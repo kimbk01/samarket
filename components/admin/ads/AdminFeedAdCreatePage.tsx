@@ -378,9 +378,9 @@ export function AdminFeedAdCreatePage({
           startAt: startAt ? adminManilaInputToIso(startAt) ?? undefined : undefined,
           endAt: endAt ? adminManilaInputToIso(endAt) ?? undefined : undefined,
           status,
-          destinationType,
-          destinationId,
-          destinationUrl,
+          destinationType: destinationType === "none" && domain !== "community" ? "" : destinationType,
+          destinationId: destinationType === "none" ? "" : destinationId,
+          destinationUrl: destinationType === "none" ? "" : destinationUrl,
           slides: payloadSlides,
         }),
       });
@@ -731,11 +731,13 @@ export function AdminFeedAdCreatePage({
             {safeT("admin_feed_ad_destination_type_event")}
           </option>
           <option value="external_url">{t("admin_ads_external_url")}</option>
+          {/* DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」 */}
+          {domain === "community" ? <option value="none">{t("feed_ad_dest_none_image_only")}</option> : null}
         </select>
         <p className="sam-text-helper text-sam-muted">
-          {t("admin_ads_destination_required")}
+          {destinationType === "none" ? t("feed_ad_dest_none_image_only_hint") : t("admin_ads_destination_required")}
         </p>
-        {destinationType === "store" ? (
+        {destinationType === "none" ? null : destinationType === "store" ? (
           /* DS-2: 매장은 선택기로 고르고 slug 로 저장 */
           <FeedAdStoreDestinationPicker value={destinationId} onChange={setDestinationId} />
         ) : destinationType === "external_url" || destinationType === "internal_page" ? (
@@ -753,7 +755,7 @@ export function AdminFeedAdCreatePage({
             onChange={(e) => setDestinationId(e.target.value)}
           />
         )}
-        {destinationUrl.trim() || destinationId.trim() ? (
+        {destinationType !== "none" && (destinationUrl.trim() || destinationId.trim()) ? (
           <AdminDestinationResolvedHint
             href={(() => {
               const ref = feedAdDestinationRef(

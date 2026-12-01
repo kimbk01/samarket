@@ -35,7 +35,14 @@ export function feedAdDestinationCheckKey(d: {
   destinationType: string;
   destinationId: string;
   destinationUrl: string;
-}): { kind: "entity"; key: string } | { kind: "event"; eventId: string } | { kind: "none" } | { kind: "plain" } {
+}):
+  | { kind: "entity"; key: string }
+  | { kind: "event"; eventId: string }
+  | { kind: "none" }
+  | { kind: "plain" }
+  | { kind: "image_only" } {
+  // 라운지 「연결 없음 (그림만)」 — 도메인 판정은 노출 거름(`filterFeedAdCampaignsByDestination`)에서
+  if (d.destinationType.trim() === "none") return { kind: "image_only" };
   const ref = feedAdDestinationRef(d);
   if (!ref) return { kind: "none" };
   const type = d.destinationType.trim();
@@ -79,6 +86,8 @@ export async function filterFeedAdCampaignsByDestination<T extends FeedAdCampaig
     const slides = c.slides.filter((_, si) => {
       const k = checks[ci]![si]!;
       if (k.kind === "none") return false;
+      // DS-3 예외 (Owner 2026-12-01): 그림만 소재는 라운지에서만 노출 — 마켓은 그대로 뺀다
+      if (k.kind === "image_only") return c.domain === "community";
       if (k.kind === "plain") return true;
       if (k.kind === "entity") return lookupOpen(entity.get(k.key));
       return lookupOpen(events.get(k.eventId));
