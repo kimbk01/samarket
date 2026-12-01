@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
-import { loadActiveEventHeroBanners } from "@/lib/platform-promotion-distribution/load-active-event-hero-banners";
+import {
+  eventHeroBannersValidUntil,
+  loadActiveEventHeroBanners,
+} from "@/lib/platform-promotion-distribution/load-active-event-hero-banners";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
@@ -20,6 +23,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({
       ok: true,
       items,
+      // 광고 감사 2026-12-01: 열린 화면이 이 시각에 다시 받아 끝난 이벤트 배너를 걷는다
+      validUntil: eventHeroBannersValidUntil(items),
       presentation: "HERO_BANNER",
       paidSideEffect: 0,
     });

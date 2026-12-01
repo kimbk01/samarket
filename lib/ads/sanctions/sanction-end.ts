@@ -35,6 +35,7 @@ import {
   type AdSanctionEndKind,
   type AdSanctionReasonCode,
 } from "@/lib/ads/sanctions/sanction-contract";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export const ADMIN_AD_SANCTION_RECORD_RPC = "admin_ad_sanction_record" as const;
 
@@ -300,7 +301,7 @@ async function endOperatorPopup(
   return { ok: true, refundAmount: 0, notified: false };
 }
 
-export async function sanctionEndAd(input: SanctionEndAdInput): Promise<SanctionEndAdResult> {
+async function sanctionEndAdWithoutPoolInvalidate(input: SanctionEndAdInput): Promise<SanctionEndAdResult> {
   if (!isAdSanctionEndKind(input.kind)) return fail("sanction_not_supported", 400);
   const id = String(input.id ?? "").trim();
   if (!UUID_RE.test(id)) return fail("not_found", 404);
@@ -379,4 +380,15 @@ export async function sanctionEndAd(input: SanctionEndAdInput): Promise<Sanction
     notified: outcome.notified,
     reportUpdated: rec.report_updated === true,
   };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function sanctionEndAd(
+  ...args: Parameters<typeof sanctionEndAdWithoutPoolInvalidate>
+): ReturnType<typeof sanctionEndAdWithoutPoolInvalidate> {
+  try {
+    return await sanctionEndAdWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

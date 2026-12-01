@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
-import { listEligibleFeedAdCampaigns, loadNextFeedAdCampaignStartAt } from "@/lib/ads/feed-ad-campaigns-db";
+import { loadFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 import {
   listEligibleCampaignsForPlacement,
   selectCampaignsForPlacement,
@@ -32,18 +31,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const topicSlug = req.nextUrl.searchParams.get("topicSlug");
   const wantPool = req.nextUrl.searchParams.get("pool") === "1";
 
-  const sb = tryCreateSupabaseServiceClient();
-  if (!sb) {
-    return NextResponse.json({ ok: true, campaign: null, campaigns: [], validUntil: null });
-  }
-
   try {
     const nowMs = Date.now();
+    // 광고 감사 2026-12-01: 공유 캐시(어드민 저장 시 즉시 만료 · 자연 만료 60초) — 요청마다 운영 DB 를 읽지 않는다.
     // FA-6: 시작 전 캠페인의 가장 빠른 시작 시각도 validUntil 에 넣는다 (시작하면 열린 화면이 다시 부름)
-    const [all, nextStartAt] = await Promise.all([
-      listEligibleFeedAdCampaigns(sb, domain),
-      loadNextFeedAdCampaignStartAt(sb, domain, nowMs),
-    ]);
+    const { all, nextStartAt } = await loadFeedAdPublicPool(domain, nowMs);
     if (wantPool) {
       const pool = listEligibleCampaignsForPlacement(all, {
         domain,

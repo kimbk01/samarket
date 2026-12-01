@@ -24,6 +24,7 @@ import {
   chatDataResetUsesSoftTombstone,
 } from "@/lib/admin/data-reset/chat-reset-policy";
 import { invalidateAllPostDetailSharedCaches } from "@/lib/posts/post-detail-shared-cache.server";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type ExecutePrelaunchResetInput = {
   sb: SupabaseClient;
@@ -216,6 +217,8 @@ export async function executePrelaunchReset(
           .in("id", plan.selector.feedAdCampaignIds);
         if (error) throw new Error(error.message);
         dbDeleted.feed_ad_campaigns = (dbDeleted.feed_ad_campaigns ?? 0) + (count ?? 0);
+        // 광고 감사 2026-12-01: 지운 피드 배너가 공개 풀 공유 캐시에 남지 않게
+        invalidateFeedAdPublicPool();
       }
       if (step.table === "feed_ad_requests") {
         if (step.id === "db_feed_ad_requests" && plan.selector.feedAdRequestIds.length) {

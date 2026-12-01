@@ -533,7 +533,8 @@ export async function POST(req: NextRequest) {
       imageUrlWide: String((c as CreativeIn).imageUrlWide ?? "").trim(),
       wideAnchor: normalizeFeedAdWideAnchor((c as CreativeIn).wideAnchor),
       altText: String(c.altText ?? "").trim(),
-      headline: String(c.headline ?? "").trim(),
+      // 정보공유 배너는 제목을 그리지 않는다(v4 §4 · 광고 감사 2026-12-01) — 저장도 비움
+      headline: product.domain === "community" ? "" : String(c.headline ?? "").trim(),
     }))
     .filter((c) => c.imageUrl.length > 0);
   if (creativesRaw.length < 1) {

@@ -28,6 +28,7 @@ import {
 } from "@/lib/ads/admin-feed-ad-lifecycle";
 import { approveFeedAdRequest } from "@/lib/ads/approve-feed-ad-request";
 import { adminCompensateExtendFeedAdCampaign } from "@/lib/ads/admin-compensate-extend-feed-ad-campaign";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type FeedAdAdminAction = "approve" | "pause" | "resume" | "end" | "extend_compensation";
 export type FeedAdEndFaultInput = "operator" | "member" | "none";
@@ -124,7 +125,7 @@ function num(v: unknown): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-export async function runFeedAdAdminAction(
+async function runFeedAdAdminActionWithoutPoolInvalidate(
   sb: SupabaseClient,
   req: Request,
   input: {
@@ -289,4 +290,15 @@ export async function runFeedAdAdminAction(
       ...(input.action === "resume" ? { extendedSeconds: num(res.extended_seconds) } : {}),
     },
   };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function runFeedAdAdminAction(
+  ...args: Parameters<typeof runFeedAdAdminActionWithoutPoolInvalidate>
+): ReturnType<typeof runFeedAdAdminActionWithoutPoolInvalidate> {
+  try {
+    return await runFeedAdAdminActionWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

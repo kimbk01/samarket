@@ -1232,7 +1232,7 @@ export function HomeProductList({
       ) : null}
       {/* v5 D1: 배너가 없으면 빈 칸(8px)을 남기지 않는다 */}
       <div className={`${PHILIFE_FEED_INSET_X_CLASS} pb-2 empty:hidden`} data-trade-event-hero-host="1">
-        <EventPromotionHeroBanner placement="TRADE_HOME" />
+        <EventPromotionHeroBanner placement="TRADE_HOME" refreshSignal={tradeHomeAdShuffleEpoch} />
       </div>
       <ul
         ref={listMeasureRef}

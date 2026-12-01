@@ -17,6 +17,8 @@ import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
 import { feedAdCommunitySlidesPairError, isFeedAdWideAnchorColumnMissingError } from "@/lib/ads/feed-ad-community-card";
 import { feedAdWideAnchorColumnValue } from "@/lib/ads/update-feed-ad-campaign";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { queryTradeHomeRootCategories } from "@/lib/categories/trade-home-root-query";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -84,6 +86,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "topic_not_targetable" }, { status: 400 });
   }
 
+  /**
+   * 광고 감사 2026-12-01: 마켓 카테고리 광고는 카테고리가 있어야 한다 — 화면은 막았지만 서버가 빈 카테고리를 진행 중으로 저장해,
+   * 어느 카테고리에도 안 나오면서 자리(상한 3)만 차지했다. 카테고리는 등록 화면 목록과 같은 거래 홈 카테고리만.
+   */
+  if (placement === "TRADE_CATEGORY") {
+    const catId = String(body.targetCategoryId ?? "").trim();
+    if (!catId) return NextResponse.json({ ok: false, error: "category_required" }, { status: 400 });
+    const cats = await queryTradeHomeRootCategories(sb);
+    if (!cats.ok) return NextResponse.json({ ok: false, error: "category_check_failed" }, { status: 500 });
+    if (!cats.categories.some((c) => String(c.id) === catId)) {
+      return NextResponse.json({ ok: false, error: "category_not_targetable" }, { status: 400 });
+    }
+  }
+
   // 2026-11-30 결함: 등록도 수정과 같은 기간 검사 · 바로 진행 등록은 종료 필수 (종료 비우면 끝나지 않는 광고)
   // 정보공유(라운지)만 — 마켓 등록은 PR #742 전 동작 그대로 (광고 어드민 통합 설계 §6 · 2026-12-01)
   if (domain === "community") {
@@ -136,7 +152,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       : null;
 
   // 재감사 S-1 (F-3): 바로 진행 중으로 등록하면 풀 수용량(위치별 3)을 서버에서도 검사한다 (초안은 점유 안 함)
-  if (body.status === "active") {
+  const wantsActive = body.status === "active";
+  // 그림 0장으로 바로 진행 금지 — 앱에 안 나오면서 자리만 차지한다(광고 감사 2026-12-01)
+  if (wantsActive && !(body.slides ?? []).some((s) => (s.imageUrl ?? "").trim())) {
+    return NextResponse.json({ ok: false, error: "creative_required" }, { status: 400 });
+  }
+  if (wantsActive) {
     const cap = await assertFeedAdPoolCapacityAvailable(sb, placement, {
       targetCategoryId: body.targetCategoryId?.trim() || null,
       targetTopicSlug: topicSlugNorm,
@@ -152,7 +173,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       placement,
       target_category_id: body.targetCategoryId?.trim() || null,
       target_topic_slug: topicSlugNorm,
-      status: body.status === "active" ? "active" : "draft",
+      /**
+       * 광고 감사 2026-12-01: 그림을 넣기 전에는 늘 초안 — 예전에는 바로 진행(active)으로 넣은 뒤 그림 저장이 실패하면
+       * 그림 없는 「진행 중」 캠페인이 남아 자리 상한(9·6·3)을 차지했다. 그림 저장이 끝난 뒤에 진행으로 바꾼다(아래).
+       */
+      status: "draft",
       priority: Number(body.priority ?? 100),
       start_at: body.startAt || null,
       end_at: body.endAt || null,
@@ -187,7 +212,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null, image_wide_anchor: feedAdWideAnchorColumnValue(s.wideAnchor) }
         : {}),
       alt_text: (s.altText ?? "").trim(),
-      headline: (s.headline ?? "").trim(),
+      // 정보공유 배너는 제목을 그리지 않는다(v4 §4) — 저장도 비움
+      headline: domain === "community" ? "" : (s.headline ?? "").trim(),
       is_active: Boolean((s.imageUrl ?? "").trim()),
     }))
     .filter((s) => s.image_url)
@@ -204,7 +230,26 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
     if (cErr) {
       console.warn("[admin/feed-ads POST] creatives failed", cErr.message);
-      return NextResponse.json({ ok: false, error: "save_failed", campaignId }, { status: 500 });
+      // 그림 없는 초안을 남기지 않는다(소재는 FK ON DELETE CASCADE)
+      await sb.from("feed_ad_campaigns").delete().eq("id", campaignId).eq("status", "draft");
+      return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
+    }
+  }
+
+  if (wantsActive) {
+    // 자리 상한 트리거(feed_ad_campaigns_pool_capacity_guard)는 status 변경에도 걸린다 — 그 사이 자리가 찼으면 초안을 지우고 409
+    const { error: actErr } = await sb
+      .from("feed_ad_campaigns")
+      .update({ status: "active", updated_at: new Date().toISOString() })
+      .eq("id", campaignId)
+      .eq("status", "draft");
+    if (actErr) {
+      await sb.from("feed_ad_campaigns").delete().eq("id", campaignId).eq("status", "draft");
+      if (isFeedAdPoolCapacityDbError(actErr)) {
+        return NextResponse.json({ ok: false, error: "capacity_full" }, { status: 409 });
+      }
+      console.warn("[admin/feed-ads POST] activate failed", actErr.message);
+      return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
     }
   }
 
@@ -222,5 +267,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     },
   });
 
+  // 광고 감사 2026-12-01: 새 배너가 다음 공개 요청부터 나가게 공개 풀 공유 캐시를 만료한다(초안은 공개 풀에 없음)
+  invalidateFeedAdPublicPool();
   return NextResponse.json({ ok: true, campaignId });
 }
+
