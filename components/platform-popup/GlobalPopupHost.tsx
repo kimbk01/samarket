@@ -129,6 +129,12 @@ function validateWinnerHref(href: string): boolean {
  * CUT 2 GlobalPopupHost — ONE mount in ConditionalAppShell (main) and AdminPlatformShell.
  * Same DibayPopupAd renderer. No Admin-only popup UI.
  */
+/** 「후보 없음」이 아니라 잠깐 못 받은 것 — 진입 종료로 기록하지 않고 다음에 다시 조회한다 */
+const PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS: ReadonlySet<string> = new Set([
+  "service_unavailable",
+  "policy_disabled",
+]);
+
 export function GlobalPopupHost() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
@@ -457,7 +463,7 @@ export function GlobalPopupHost() {
       ],
       landscape: runtimeCtx.isLandscape,
     })
-      .then(({ json }) => {
+      .then(({ status, json, fromPrefetch }) => {
         // Hard contract: API must never claim impression
         if (json.impression) return;
         if (typeof (json as { allowLandscape?: unknown }).allowLandscape === "boolean") {
@@ -491,8 +497,16 @@ export function GlobalPopupHost() {
           brokenCreativeCampaignIdsRef.current.has(winnerId)
         ) {
           setWinner(null);
-          // 1회 1팝업(2026-12-01): 이 앱 실행에서 이 화면은 띄울 것이 없다 — 화면을 다녀와도 다시 조회하지 않는다(요청 예산)
-          markPlatformPopupSessionSurfaceEnded(surfaceAtStart);
+          // 1회 1팝업(2026-12-01): 이 앱 실행에서 이 화면은 띄울 것이 없다 — 화면을 다녀와도 다시 조회하지 않는다(요청 예산).
+          // 정상 응답의 「후보 없음」만 — 서버 오류·일시 장애·전체 스위치 꺼짐·인트로 미리 받기 결과는 기록하지 않는다(재감사)
+          if (
+            status === 200 &&
+            (json as { ok?: unknown }).ok === true &&
+            !fromPrefetch &&
+            !PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS.has(String((json as { reason?: unknown }).reason ?? ""))
+          ) {
+            markPlatformPopupSessionSurfaceEnded(surfaceAtStart);
+          }
           setHostState((s) => reducePlatformPopupHostState(s, { type: "RESOLVE_EMPTY" }));
           return;
         }
@@ -790,8 +804,8 @@ export function GlobalPopupHost() {
       addPlatformPopupSessionBlockedCampaign(winner.campaignId);
       // 1회 1팝업(Owner 2026-12-01 「팝업 선택시 … 다음 팝업이 또 뜨는 결함」): 버튼으로 도착한 영역의 진입도 이 팝업으로 끝 —
       // 도착 화면 위에 그 영역 팝업을 바로 띄우지 않는다
-      if (parsed.ref.kind !== "external_url") {
-        markPlatformPopupSessionSurfaceEnded(resolveDibaySurface(href));
+      if (parsed.ref.kind === "internal_route") {
+        markPlatformPopupSessionSurfaceEnded(resolveDibaySurface(parsed.ref.path.split("#")[0]));
       }
       dismissAfterCta();
     }

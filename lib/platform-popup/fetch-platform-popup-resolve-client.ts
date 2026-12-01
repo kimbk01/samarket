@@ -52,7 +52,7 @@ export async function fetchPlatformPopupResolveDeduped(input: {
   signal?: AbortSignal;
   excludeCampaignIds?: readonly string[];
   landscape?: boolean;
-}): Promise<{ status: number; json: PlatformPopupResolveClientJson }> {
+}): Promise<{ status: number; json: PlatformPopupResolveClientJson; fromPrefetch?: boolean }> {
   const pathname = String(input.pathname || "/").trim() || "/";
   const sessionKey = String(input.sessionKey || "").trim();
   const deviceKey = String(input.deviceKey || "").trim();
@@ -71,6 +71,7 @@ export async function fetchPlatformPopupResolveDeduped(input: {
   for (const [k, v] of prefetched) if (Date.now() - v.at >= PREFETCH_TTL_MS) prefetched.delete(k);
   const pre = prefetched.get(key);
   if (pre) prefetched.delete(key);
+  const fromPrefetch = Boolean(pre && Date.now() - pre.at < PREFETCH_TTL_MS);
   const flight =
     pre && Date.now() - pre.at < PREFETCH_TTL_MS
       ? pre.p
@@ -98,7 +99,7 @@ export async function fetchPlatformPopupResolveDeduped(input: {
     err.name = "AbortError";
     throw err;
   }
-  return result;
+  return fromPrefetch ? { ...result, fromPrefetch: true } : result;
 }
 
 /**

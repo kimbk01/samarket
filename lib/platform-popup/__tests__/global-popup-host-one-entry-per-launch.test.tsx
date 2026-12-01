@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   pathname: "/",
   winners: [] as Record<string, unknown>[],
   resolveCalls: 0,
+  failNext: false,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -41,7 +42,11 @@ vi.mock("@/lib/platform-popup/fetch-platform-popup-resolve-client", () => ({
     h.resolveCalls += 1;
     const ex = new Set(opts.excludeCampaignIds ?? []);
     const next = h.winners.find((w) => !ex.has(String(w.campaignId))) ?? null;
-    return { json: { ok: true, winner: next, queue: next ? [next] : [], impression: false } };
+    if (h.failNext) {
+      h.failNext = false;
+      return { status: 500, json: { ok: false, error: "boom", impression: false } };
+    }
+    return { status: 200, json: { ok: true, winner: next, queue: next ? [next] : [], impression: false } };
   }),
   prefetchPlatformPopupResolve: vi.fn(),
 }));
@@ -88,6 +93,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
+  h.failNext = false;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} })) as never;
   window.sessionStorage.clear();
@@ -168,6 +174,16 @@ describe("진입 팝업 — 앱 실행 1회 = 진입 1회", () => {
     expect(afterOther).toBeGreaterThan(calls);
     await go("/");
     expect(h.resolveCalls).toBe(afterOther);
+  });
+
+  it("서버 오류 응답은 진입 종료로 기록하지 않는다 — 화면을 다녀오면 다시 조회해 회복", async () => {
+    h.winners = [winner("p1", home)];
+    h.failNext = true;
+    await go("/");
+    expect(popup()).toBeNull();
+    await go("/philife");
+    await go("/");
+    expect(popup()).not.toBeNull();
   });
 
   it("홈에서 끝난 진입은 다른 화면 팝업을 막지 않는다", async () => {
