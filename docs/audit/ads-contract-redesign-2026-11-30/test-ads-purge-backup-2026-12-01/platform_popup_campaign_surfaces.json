@@ -1,0 +1,254 @@
+[
+ {
+  "id": "1596d090-e6da-4383-8e96-86f64f079b6e",
+  "campaign_id": "29ada2df-bee0-44ad-9414-da51c13702c2",
+  "surface": "TRADE",
+  "created_at": "2026-09-03T11:50:36.428736+00:00"
+ },
+ {
+  "id": "1ad40c04-b447-4dea-ae28-5aec565d47be",
+  "campaign_id": "2a54eb8a-11fb-410f-8c3f-14d4c0790cac",
+  "surface": "TRADE",
+  "created_at": "2026-09-03T12:17:45.704391+00:00"
+ },
+ {
+  "id": "f3fa04af-8394-4c8d-aec1-0c98695bf759",
+  "campaign_id": "72887152-ad7c-445d-b8a5-d162ad86fd24",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-06T08:58:38.566782+00:00"
+ },
+ {
+  "id": "792152e6-33fc-4d8d-83f9-4626d1721966",
+  "campaign_id": "1926ff72-ff51-4d12-bc1e-04bc875bc857",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-06T14:38:19.061088+00:00"
+ },
+ {
+  "id": "7dbdf751-3941-4e6e-8101-711833298afb",
+  "campaign_id": "2a9d81f0-6e0e-487e-9e38-141d1b58de72",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-06T16:27:51.728038+00:00"
+ },
+ {
+  "id": "5fe37bc2-3052-4f07-8f8c-2991ecb9c3b3",
+  "campaign_id": "3b53754f-b048-4b3e-b9e3-e801b1c39700",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-06T17:32:24.48232+00:00"
+ },
+ {
+  "id": "95b14f2b-4084-4398-b6be-d63e97968456",
+  "campaign_id": "98ce3c9d-1128-4455-b361-fea135e28a6e",
+  "surface": "ADMIN",
+  "created_at": "2026-09-20T01:25:32.553156+00:00"
+ },
+ {
+  "id": "c700c4d2-26cc-4745-8b46-fe6889f175d8",
+  "campaign_id": "a1cbe758-3a40-4aa0-80b2-81453b699065",
+  "surface": "ADMIN",
+  "created_at": "2026-09-20T01:25:33.356379+00:00"
+ },
+ {
+  "id": "72f0a062-cd3f-44eb-b823-bc3c7596c55c",
+  "campaign_id": "6d6198c4-6afa-4647-b6e2-e12347646fdc",
+  "surface": "ADMIN",
+  "created_at": "2026-09-20T01:25:34.051653+00:00"
+ },
+ {
+  "id": "1fe7f7b3-66c0-4bcb-b76c-d4f969567719",
+  "campaign_id": "a1e4087a-450d-4bfb-8fe1-7b697ca8cf5e",
+  "surface": "ADMIN",
+  "created_at": "2026-09-20T01:25:34.747595+00:00"
+ },
+ {
+  "id": "a1b7050c-9912-4e10-bbeb-7ba2eb7023aa",
+  "campaign_id": "f75dc6bf-88d3-424f-bee0-ae8fbe4b9c0d",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:36:03.765458+00:00"
+ },
+ {
+  "id": "105ed893-0266-4fe9-9566-4a8cca3f6f98",
+  "campaign_id": "9f2d6799-782e-4dee-a9bd-fe0f552b5ebb",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:36:04.253866+00:00"
+ },
+ {
+  "id": "1a3288fe-8087-46ba-97af-bd5145114591",
+  "campaign_id": "7a580398-78ab-45b4-855c-881782cc7852",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:36:04.722322+00:00"
+ },
+ {
+  "id": "bcb1fcc9-6729-45eb-a193-d854a87ed7e0",
+  "campaign_id": "1df6b51b-b8d8-447f-a758-260384f15a9e",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:36:05.185652+00:00"
+ },
+ {
+  "id": "0e4fcda6-2d51-4a95-9d90-e6f2ed19b3dc",
+  "campaign_id": "0b06fbf5-3bd5-4ae8-8bb3-003f28366804",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:38:24.231351+00:00"
+ },
+ {
+  "id": "9f889c5d-ee0a-4e74-ad95-370a4d97fda9",
+  "campaign_id": "a847ecd8-416f-460b-934e-83d5ad869a39",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:38:26.712524+00:00"
+ },
+ {
+  "id": "b0bab1eb-08cd-4e6e-ab39-d663830178d6",
+  "campaign_id": "48f72756-97f4-4eef-8116-a4702747478a",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:38:29.342789+00:00"
+ },
+ {
+  "id": "20317de6-5f7f-42cf-b3ac-b91412bc3cdb",
+  "campaign_id": "fa2c4037-dd1c-45d8-8c4c-731d5e06e5ae",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:38:31.643297+00:00"
+ },
+ {
+  "id": "627dc0bb-f8f9-4170-95e7-c4d700cdb4b2",
+  "campaign_id": "5a39ca6a-32f0-46ca-b049-df46be857494",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:39:52.085392+00:00"
+ },
+ {
+  "id": "4e61a10f-e6d5-4938-ad8a-41a51a1af0ac",
+  "campaign_id": "535c243f-8cf5-451d-bf5a-5a4745953b46",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:39:54.808564+00:00"
+ },
+ {
+  "id": "73acee03-874a-4f6b-836b-bda988f43b8f",
+  "campaign_id": "2fedd49c-dbf6-425e-b5cf-df4b4e73dfcb",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:39:57.530711+00:00"
+ },
+ {
+  "id": "72511630-ad68-40fd-8187-6bfac5ac213d",
+  "campaign_id": "d992541e-fe53-4724-a8eb-6576dd713be5",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:40:00.894807+00:00"
+ },
+ {
+  "id": "a261083b-5e29-4e89-966a-c5437315e8ea",
+  "campaign_id": "cb101bd8-43fd-49df-bd2a-1b49e5e29e43",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:45:04.116185+00:00"
+ },
+ {
+  "id": "cc8ac803-5225-4bb1-8dc0-df5651a5c12e",
+  "campaign_id": "70b06836-ed3f-4a0e-838c-29ad13af731b",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:45:06.379897+00:00"
+ },
+ {
+  "id": "24a94ad9-3cc8-4f67-9577-a29a4b3e40c5",
+  "campaign_id": "7880044e-d6a3-47c9-8621-742460e55322",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:45:08.880208+00:00"
+ },
+ {
+  "id": "381b8765-e314-492e-be14-796f2d93d0cd",
+  "campaign_id": "e95137b2-13d7-410b-ad62-50de7246e525",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T11:45:11.027652+00:00"
+ },
+ {
+  "id": "0eca3058-b61b-4500-b902-3716a5bd789a",
+  "campaign_id": "2f39421a-6eb5-487e-ba13-9bfbc9a73f4b",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-20T16:00:12.20858+00:00"
+ },
+ {
+  "id": "10889301-42e1-4aba-bd92-25a1db7ce68f",
+  "campaign_id": "2bdb26d2-d4a2-469c-90e3-28170f7a3623",
+  "surface": "GLOBAL",
+  "created_at": "2026-09-21T04:50:08.733566+00:00"
+ },
+ {
+  "id": "47edf87b-aa9b-4cb9-b110-94e47349c936",
+  "campaign_id": "5f811614-b537-4603-908b-972f16591ba6",
+  "surface": "TRADE",
+  "created_at": "2026-10-15T07:14:32.295563+00:00"
+ },
+ {
+  "id": "6d896df9-7dd9-4c79-8f2e-0ca900d0e6ef",
+  "campaign_id": "0c7e299a-57bf-400a-a5e1-848e8e88a4af",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T07:06:00.887737+00:00"
+ },
+ {
+  "id": "6d09f589-b3ad-4ba3-80c6-49a383d5dcd9",
+  "campaign_id": "a8e43eba-c952-432e-93ac-b970775521c3",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T07:08:07.325787+00:00"
+ },
+ {
+  "id": "da14e1aa-254f-468c-b588-f13030ebe864",
+  "campaign_id": "8f0e2390-5099-4a1a-8e36-1cb9833a27c6",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T07:08:44.299154+00:00"
+ },
+ {
+  "id": "16f8de7c-994b-497a-8918-22e9bc797774",
+  "campaign_id": "506a83cd-deb2-4da6-9075-e9d49eeff964",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T07:08:46.28329+00:00"
+ },
+ {
+  "id": "d600697a-cd3e-4d46-b8aa-9973bc13761a",
+  "campaign_id": "3ddb4172-20ef-4973-bc44-24cd9ff12ac2",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T09:54:19.013304+00:00"
+ },
+ {
+  "id": "35700828-2316-4c59-ac33-7aedcb25ff92",
+  "campaign_id": "19ca704e-ec8b-4fcf-9feb-01277014df6e",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T09:54:50.643743+00:00"
+ },
+ {
+  "id": "9989137d-b3dc-407d-b130-5432a041e798",
+  "campaign_id": "303170be-415e-419d-8d9c-a5eb27046013",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T09:56:24.699398+00:00"
+ },
+ {
+  "id": "302b60e8-7150-4608-917f-fde11cf4e488",
+  "campaign_id": "1b56db88-de39-4e65-8c75-06e26acf7a49",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T13:04:00.463894+00:00"
+ },
+ {
+  "id": "39eea23a-7960-4a5e-89a5-b9e6a6bc719a",
+  "campaign_id": "122417ff-e300-4c18-b865-ed77d91a35f6",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T15:06:28.079933+00:00"
+ },
+ {
+  "id": "cdf96b8c-3b31-4c0f-99a6-d436046b17df",
+  "campaign_id": "933720ac-1cad-415a-a4ed-55b330eb46e1",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-04T15:12:57.888655+00:00"
+ },
+ {
+  "id": "92670678-459a-4b60-b2d4-66656992308a",
+  "campaign_id": "6aeb79b0-ce7d-4a22-b101-0f08a0636ac4",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-07T12:16:13.210261+00:00"
+ },
+ {
+  "id": "07092558-8708-40d4-a177-7e4c0ad14831",
+  "campaign_id": "3c9798d5-a02f-4d95-96c2-7f78b7d80d9c",
+  "surface": "MYPAGE",
+  "created_at": "2026-11-07T12:23:15.263159+00:00"
+ },
+ {
+  "id": "97f89fba-beb8-47c5-9e03-2bf5c147a2a3",
+  "campaign_id": "73d7875f-047a-46d3-8e2e-17db44d36bba",
+  "surface": "GLOBAL",
+  "created_at": "2026-11-07T12:27:29.290817+00:00"
+ }
+]

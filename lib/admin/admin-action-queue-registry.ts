@@ -160,8 +160,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "RT_REQUIRED",
     soundEligible: true,
     requiredPermission: "point",
+    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소는 상태 거름을 지켜 넘김)
     listHref: "/admin/point-charges?status=open",
-    sidebarMenuKeys: ["store-finance-admin", "points-charge"],
+    sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
     titleKo: "Point 충전 승인 대기",
     titleEn: "Point top-up pending",
     domainKo: "재무 · Point",

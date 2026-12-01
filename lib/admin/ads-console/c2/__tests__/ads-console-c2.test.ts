@@ -144,18 +144,19 @@ describe("승인 대기 행 — 판정 표 버튼 · 같은 판정", () => {
     expect(rows[0]!.version).toEqual({ lifecycle: "SUBMITTED", updatedAt: "2026-12-01T00:00:00Z" });
     expect(rows[0]!.money.reject).toBe("cash_refund_full");
     expect(rows[1]!.money.approve).toBe("point_capture");
+    // 설계 v4 §5-2 순서: 주 버튼(승인) → 수정 요청 → 반려(위험 · 오른쪽)
     expect(rows[0]!.buttons.map((b) => [b.action, b.enabled])).toEqual([
       ["approve", true],
-      ["reject", true],
       ["request_changes", true],
+      ["reject", true],
     ]);
-    // 피드 배너 회원 신청·매장 팝업 = 수정 요청 처리 함수 없음 → 흐림 + 이유 (숨기지 않음)
-    for (const r of rows.slice(1)) {
-      expect(r.buttons.find((b) => b.action === "request_changes")).toMatchObject({
-        enabled: false,
-        reasonKey: "ads_console_reason_request_changes_unsupported",
-      });
-    }
+    // 피드 배너 회원 신청 = 수정 요청 켜짐(반려 + 사유 앞 「수정 요청:」 · 보류 해제 돈 미리보기 · 2026-12-01) ·
+    // 매장 팝업 신청 = 수정 요청 처리 없음 → 흐림 + 이유 (숨기지 않음)
+    expect(rows[1]!.buttons.find((b) => b.action === "request_changes")).toMatchObject({ enabled: true, money: true });
+    expect(rows[2]!.buttons.find((b) => b.action === "request_changes")).toMatchObject({
+      enabled: false,
+      reasonKey: "ads_console_reason_request_changes_unsupported",
+    });
   });
   it("검토 요청된 운영 팝업·당겨서 새로고침 = 승인 대기 (원장 초안 → 검토 id 로만)", () => {
     const rows = applyPopupReviewPending(
@@ -170,7 +171,8 @@ describe("승인 대기 행 — 판정 표 버튼 · 같은 판정", () => {
     expect(rows.map((r) => r.status)).toEqual(["pending", "pending", "draft", "draft"]);
     const q = toApprovalRows(rows);
     expect(q.map((r) => r.id)).toEqual(["pa", "pt"]);
-    expect(q[0]!.buttons.filter((b) => b.enabled).map((b) => b.action)).toEqual(["approve", "reject"]);
+    // 수정 요청 = 반려 + 사유 앞 「수정 요청:」 (캠페인 승인 상태에 수정 요청 값 없음 · 2026-12-01)
+    expect(q[0]!.buttons.filter((b) => b.enabled).map((b) => b.action)).toEqual(["approve", "request_changes", "reject"]);
   });
   it("조치 몸통 = {kind,id,action,payload} · 배달 광고 판 포함 · 반려·수정 요청 사유 필수", () => {
     expect(approvalActionBody({ kind: "feed_member", id: "r" }, "reject", " 이미지 불량 ")).toEqual({
@@ -338,7 +340,7 @@ describe("상품·가격", () => {
       ["feed_banner_all", "on_approval", 1500, false],
     ]);
   });
-  it("Cash 탭 = DIPICK 패키지(연장 최대 = 연장 정책) + Partner(읽기) + 매장 팝업(updated_at 있으면 수정)", () => {
+  it("Cash 탭 = DIPICK 패키지(연장 최대 = 연장 정책) + Partner(월정액 수정 · 2026-12-01) + 매장 팝업(updated_at 있으면 수정)", () => {
     const rows = cashProductRows({
       packages: [
         { id: "k1", productKind: "banner", inventoryKey: "STORES_HOME_HERO", durationDays: 7, priceAmountMinor: 150000, enabled: true, displayOrder: 1, updatedAt: "x" },
@@ -350,7 +352,7 @@ describe("상품·가격", () => {
     });
     expect(rows.map((r) => [r.source, r.editable, r.extendMaxDays])).toEqual([
       ["delivery_package", true, 30],
-      ["partner", false, null],
+      ["partner", true, null],
       ["popup_package", true, null],
     ]);
   });
@@ -414,7 +416,8 @@ describe("화면 · 라우트 구조", () => {
   const pages: Record<string, string> = {
     "app/admin/advertising/approvals/page.tsx": "AdsConsoleApprovalsView",
     "app/admin/advertising/new/page.tsx": "AdsConsoleNewHub",
-    "app/admin/advertising/new/[kind]/page.tsx": "AdsConsoleNewKindView",
+    // 옛 종류 주소 → 자리 먼저 등록 폼으로 넘김 (설계 v4 §6-5)
+    "app/admin/advertising/new/[kind]/page.tsx": "adsFormSpotFromLegacySlug",
     "app/admin/advertising/products/page.tsx": "AdsConsoleProductsView",
     "app/admin/advertising/placements/page.tsx": "AdsConsolePlacementsView",
     "app/admin/advertising/payments/page.tsx": "AdsConsolePaymentsView",
@@ -428,9 +431,9 @@ describe("화면 · 라우트 구조", () => {
   const clientFiles = [
     "components/admin/ads-console/approvals/AdsConsoleApprovalsView.tsx",
     "components/admin/ads-console/new/AdsConsoleNewHub.tsx",
-    "components/admin/ads-console/new/AdsConsoleNewKindView.tsx",
-    "components/admin/ads-console/new/AdsConsolePtrCreate.tsx",
-    "components/admin/ads-console/new/AdsConsoleNewSteps.tsx",
+    "components/admin/ads-console/form/AdsForm.tsx",
+    "components/admin/ads-console/form/AdsSpotPicker.tsx",
+    "components/admin/ads-console/form/AdsConsoleEditPanel.tsx",
     "components/admin/ads-console/products/AdsConsoleProductsView.tsx",
     "components/admin/ads-console/placements/AdsConsolePlacementsView.tsx",
     "components/admin/ads-console/payments/AdsConsolePaymentsView.tsx",

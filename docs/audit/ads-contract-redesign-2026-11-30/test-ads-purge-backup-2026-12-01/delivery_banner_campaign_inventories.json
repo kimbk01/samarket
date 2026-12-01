@@ -1,0 +1,282 @@
+[
+ {
+  "id": "f9969357-3850-4d5f-9a55-085b3ce6b861",
+  "campaign_id": "03ae51a6-23fc-480e-a2b5-dae4d3cb59de",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:59.755831+00:00"
+ },
+ {
+  "id": "6aa9488f-a8f4-467b-a00b-57a74cff3b51",
+  "campaign_id": "12a0a404-a3aa-4be6-a8eb-10623596cfc9",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T22:06:19.849087+00:00"
+ },
+ {
+  "id": "9ee5e849-d9a8-4701-bfae-bfc0a116d5ba",
+  "campaign_id": "1bea2bef-c390-4f58-a760-abd81cac63c8",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T21:59:31.864771+00:00"
+ },
+ {
+  "id": "99a892a5-fbe6-4541-98b9-ef345ff48d9f",
+  "campaign_id": "2b9fd502-656b-48ef-80bb-a99a3702b360",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T21:56:05.980076+00:00"
+ },
+ {
+  "id": "974623b6-78c5-47bb-9aee-bc34470a9ba6",
+  "campaign_id": "2ec46805-3363-440c-88e4-ba2f4170a771",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T21:56:05.620763+00:00"
+ },
+ {
+  "id": "6be1e423-17a0-4107-93c0-ee6d8b8b8301",
+  "campaign_id": "390b0698-ddc1-481e-b3d4-9dd70a8e2fd0",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T21:53:29.396169+00:00"
+ },
+ {
+  "id": "6e272ff2-f1d1-41e2-b726-5a39215dc3b9",
+  "campaign_id": "3b70cf75-063c-42c0-8ed9-a8f30cb1ae1b",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T21:48:55.436772+00:00"
+ },
+ {
+  "id": "3cef8a94-6aca-4f95-9f95-d8eabb484c4a",
+  "campaign_id": "3f1fa221-fb7c-44c9-8b72-cf860b544172",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T22:09:37.879624+00:00"
+ },
+ {
+  "id": "9a7b97d4-805f-408a-b541-a9e782586694",
+  "campaign_id": "4e8ba68d-f345-4f75-a9f8-0dd80e4b0dbd",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T21:48:55.951944+00:00"
+ },
+ {
+  "id": "ad9200e8-ea8e-4991-9601-325d03122a7c",
+  "campaign_id": "6cf5b875-f240-4a34-9cca-a2dffcc0f2aa",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:57.125306+00:00"
+ },
+ {
+  "id": "dc811ca2-9a04-4474-9550-a302689c83a8",
+  "campaign_id": "7276eb68-fc16-4471-b4c6-8f5048a0d1f2",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T21:53:28.164588+00:00"
+ },
+ {
+  "id": "6784931a-0724-4e51-b1d9-ecd63f496f90",
+  "campaign_id": "80ef9244-4434-4104-a766-8615e6325285",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:24:01.49418+00:00"
+ },
+ {
+  "id": "a40dfb04-aec6-4d0b-a63b-bf11ce4c6c74",
+  "campaign_id": "81256dc4-3cd7-4f40-847f-af6f048c6436",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T22:11:41.82105+00:00"
+ },
+ {
+  "id": "e12673ea-b5f3-4f22-b8fd-924cdcb8aad2",
+  "campaign_id": "836037c7-bdeb-48e4-be11-ef6dcbef8629",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-11-04T07:00:17.255839+00:00"
+ },
+ {
+  "id": "b898aec0-96ea-4aab-8ccb-1ac89a94613b",
+  "campaign_id": "84b22108-2d42-4e2b-b158-abe38d0f82d9",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:52.316614+00:00"
+ },
+ {
+  "id": "f402756a-8262-48a4-9217-40a78a07903d",
+  "campaign_id": "9299b673-171a-4709-9be0-6ce25a5d9639",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:55.430045+00:00"
+ },
+ {
+  "id": "f4cee716-2372-49de-a52b-7b7387bc1946",
+  "campaign_id": "a44958c7-ef3b-4d9b-a24a-99372ca095d4",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-11-04T07:00:16.760463+00:00"
+ },
+ {
+  "id": "ec4219e0-ed18-45a9-907d-788da678567c",
+  "campaign_id": "a56eb50e-fef0-4e13-a151-4117050d9bde",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T21:59:30.237419+00:00"
+ },
+ {
+  "id": "f3490289-1382-4572-ab84-fcc4f5ed1a2c",
+  "campaign_id": "a7aeb335-32d8-4b1e-8cf1-dee46e78967c",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:24:02.824866+00:00"
+ },
+ {
+  "id": "0f65e1af-6f0e-4030-a1bb-519500b3a1f0",
+  "campaign_id": "aa4e9cbf-1ac5-4eca-b7c5-188eab942cee",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T21:56:05.216987+00:00"
+ },
+ {
+  "id": "41a0691e-b4dc-4264-b82a-dfedfe1ff527",
+  "campaign_id": "add85f83-f323-4439-bcfd-d706d012c648",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T22:03:16.620843+00:00"
+ },
+ {
+  "id": "84f759d2-ac11-4b96-9159-cfaba074984a",
+  "campaign_id": "b733b3b5-3e08-4d55-8703-79f9e432f512",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T22:06:20.668688+00:00"
+ },
+ {
+  "id": "1fcfcbad-e9f0-4e89-abcc-5ee310a2eb90",
+  "campaign_id": "b8f203f1-ba4b-4f6c-a6c4-314a5cb0a5ee",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T21:53:28.700384+00:00"
+ },
+ {
+  "id": "8d4d908f-5e93-4197-8005-6f0c760c7941",
+  "campaign_id": "b929f604-b3c6-4b2e-a14f-daf20e912d70",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-11-04T07:25:55.44517+00:00"
+ },
+ {
+  "id": "5b3320ee-d321-4da5-973c-20abaae24fbf",
+  "campaign_id": "c094538f-96c7-442e-9e68-9d25d23eccc8",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T21:48:56.358519+00:00"
+ },
+ {
+  "id": "d83fc62b-100a-4253-9b22-2df7d65e846b",
+  "campaign_id": "c154b12d-d19e-4325-9757-96a704092f1d",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:50.753468+00:00"
+ },
+ {
+  "id": "bb7fbc2a-14a5-439c-acaa-54c850449a38",
+  "campaign_id": "c325401f-0132-4710-b269-1533a8e40305",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:53.734088+00:00"
+ },
+ {
+  "id": "59b83628-2733-45ca-8baa-61b3332c1574",
+  "campaign_id": "cc320075-8130-450d-a68f-d13c41c9626d",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-11-04T07:00:16.193523+00:00"
+ },
+ {
+  "id": "93e964b0-42d7-41f0-b27d-ba7a267dd016",
+  "campaign_id": "ce50e2bc-1d5b-4b91-981e-12932ad19ff5",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T21:59:31.420374+00:00"
+ },
+ {
+  "id": "fe099b5a-a7f6-449b-9bc1-0392582054be",
+  "campaign_id": "d006b2ac-6d54-40de-a019-1b09332f9607",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:49.236603+00:00"
+ },
+ {
+  "id": "3f099ff7-6b4b-4fe5-bd17-144e61a0a43e",
+  "campaign_id": "d237af7a-c697-4026-a8af-70ebe0426b68",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:46.73456+00:00"
+ },
+ {
+  "id": "8351f0e6-0d0c-494c-babb-c43d3a417fa6",
+  "campaign_id": "d2dca4fe-7d17-4de1-8ad2-82f25842befb",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T22:03:16.108179+00:00"
+ },
+ {
+  "id": "b1bf2b70-39e9-4b7a-aefe-6ae6eb8a35eb",
+  "campaign_id": "d6a28a87-8881-4de0-94f7-15f76f99d1e3",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:58.462031+00:00"
+ },
+ {
+  "id": "1a3d15af-3dbf-4ba1-83c0-30f7fd075d74",
+  "campaign_id": "d879a599-dc76-4450-85fc-23d1d7504244",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-11-04T07:00:17.814347+00:00"
+ },
+ {
+  "id": "0b80b832-407a-4a98-b82b-3d2cf77f0db6",
+  "campaign_id": "d9de1fe5-a439-4a57-8a7a-e645b98962d9",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-11-04T07:26:18.491403+00:00"
+ },
+ {
+  "id": "e4de5443-2f10-4e72-ac51-ad1b9d66465b",
+  "campaign_id": "da4b167a-c0d9-484a-9242-3510cfa42251",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-08-31T22:06:20.267782+00:00"
+ },
+ {
+  "id": "8cde92b1-4f64-40e0-8215-0fc7b913b632",
+  "campaign_id": "dde21187-9d7b-4ca4-b54f-b80b048c98b8",
+  "inventory_id": "2a74c444-8ffd-40d4-87b3-f1f263ddca3e",
+  "priority": 0,
+  "created_at": "2026-08-31T22:09:38.25312+00:00"
+ },
+ {
+  "id": "963ed265-7e7e-46e8-8ac8-8b3fa6733a6a",
+  "campaign_id": "ddfbf8ea-3423-49f4-9c35-190b7ce69af9",
+  "inventory_id": "03c0dcca-ce91-4471-8735-c8e9ada8f3e0",
+  "priority": 0,
+  "created_at": "2026-11-04T07:26:18.036104+00:00"
+ },
+ {
+  "id": "eb8fb678-cce4-4216-84e6-ddbbc0cc5be1",
+  "campaign_id": "e2d3a889-bfdc-4f41-b746-1242cc57f800",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-10-28T21:23:44.39833+00:00"
+ },
+ {
+  "id": "8c20b32e-f676-4dd7-a293-6bddee9f6c7f",
+  "campaign_id": "f965c85d-f456-41c3-895b-f779187dac83",
+  "inventory_id": "c3fff9d4-9725-4272-addd-c9cbdb417f9a",
+  "priority": 0,
+  "created_at": "2026-08-31T22:03:15.109985+00:00"
+ }
+]

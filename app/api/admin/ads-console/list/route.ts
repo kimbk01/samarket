@@ -12,10 +12,12 @@ import {
   summarizeAdsConsole,
 } from "@/lib/admin/ads-console/list-model";
 import { parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
+import { attachAdsConsoleThumbnails } from "@/lib/admin/ads-console/server/list-thumbnails";
 import {
   isAdsConsoleKind,
   isAdsConsoleKindGroup,
   isAdsConsoleStatus,
+  isAdsConsoleStatusGroup,
   type AdsConsoleListFilter,
 } from "@/lib/admin/ads-console/types";
 
@@ -27,7 +29,8 @@ const PAGE_SIZES = new Set([20, 50, 100]);
 /**
  * GET /api/admin/ads-console/list — 광고 15종 통합 목록 (impl-spec §3).
  * 원장 행(DB `admin_ads_ledger_rows`) + 홈 배너(home_layout). 조회 = 활성 관리자 전원(옛 원장 화면과 같은 가드).
- * 거름: advertiserClass(member·store·operator) · domain(community·trade·delivery·common) · kind · group · status · currency(point·cash·free) · q · endingSoon=1
+ * 거름: advertiserClass(member·store·operator) · domain(community·trade·delivery·common) · kind · group · status ·
+ *   statusGroup(active = 진행 중 · closed = 종료·반려 · deleted = 삭제됨 · 설계 v4 §6-2) · currency(point·cash·free) · q · endingSoon=1
  * view=dashboard → 광고 현황 집계(진행 중 + 이번 달 시작 행).
  */
 export async function GET(req: NextRequest) {
@@ -42,12 +45,14 @@ export async function GET(req: NextRequest) {
   const kind = sp.get("kind");
   const group = sp.get("group");
   const status = sp.get("status");
+  const statusGroup = sp.get("statusGroup");
   const filter: AdsConsoleListFilter = {
     advertiserClass: isAdsConsoleAdvertiserClass(ac) ? ac : null,
     domain: parseAdsConsoleDomainParam(sp.get("domain")),
     kind: isAdsConsoleKind(kind) ? kind : null,
     group: isAdsConsoleKindGroup(group) ? group : null,
     status: isAdsConsoleStatus(status) ? status : null,
+    statusGroup: isAdsConsoleStatusGroup(statusGroup) ? statusGroup : null,
     currency: isAdsConsoleCurrency(cur) ? cur : null,
     q: (sp.get("q") ?? "").trim().slice(0, 80) || null,
     advertiser: (sp.get("advertiser") ?? "").trim().slice(0, 80) || null,
@@ -100,7 +105,8 @@ export async function GET(req: NextRequest) {
       total: rows.length,
       page,
       size,
-      rows: rows.slice(start, start + size),
+      // 그림 칸 — 원장에 그림이 없는 피드 배너·인트로 소재는 이 쪽 행만 소재 표에서 채운다(쿼리 최대 2개)
+      rows: await attachAdsConsoleThumbnails(sb, rows.slice(start, start + size)),
       truncated: loaded.truncated,
       homeBannersFailed: loaded.homeBannersFailed,
     });

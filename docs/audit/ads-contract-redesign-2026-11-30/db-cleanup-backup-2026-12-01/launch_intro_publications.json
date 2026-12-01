@@ -1,0 +1,2662 @@
+[
+ {
+  "id": "14097408-e3c1-4fbc-9419-b50146a93d1b",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 2,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "path": "/stores",
+      "label": "매장 둘러보기"
+     },
+     "text": {
+      "color": "#FFFFFF",
+      "value": "dibaY 에 오신 것을 환영합니다"
+     },
+     "image": {
+      "mime": "image/png",
+      "bytes": 21625,
+      "width": 720,
+      "height": 480,
+      "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+     },
+     "background": "#075740",
+     "durationMs": 4000
+    }
+   ],
+   "schemaVersion": 1
+  },
+  "assets": [
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T08:43:56.126125+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "606ab974-a6bf-4958-ac4f-a6331b324d58",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 3,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      }
+     },
+     "background": {
+      "color": "#075740"
+     },
+     "durationMs": 3000
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": null,
+     "background": {
+      "color": "#0B6E4F"
+     },
+     "durationMs": 3000
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": null,
+     "background": {
+      "color": "#075740"
+     },
+     "durationMs": 4000
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T10:51:31.121483+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "e20e8070-4e91-4a2f-b1e8-ab82a4410f34",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 4,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      }
+     },
+     "background": {
+      "color": "#075740"
+     },
+     "durationMs": 3000
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": null,
+     "background": {
+      "color": "#0B6E4F"
+     },
+     "durationMs": 3000
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": null,
+     "background": {
+      "color": "#075740"
+     },
+     "durationMs": 4000
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": false
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T10:55:39.516691+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "c383f9b6-0383-444c-8602-73eaa958987f",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 7,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      }
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      }
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      }
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T11:27:11.953866+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "c28b0cff-50f5-40cf-a373-bb779724958c",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 8,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T11:48:00.477036+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "574505a9-3037-4ff4-a801-9b97374af58f",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 9,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "endAt": "2026-10-01T12:28:00.000Z",
+   "startAt": "2026-10-01T12:24:00.000Z",
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T12:18:27.122074+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "fae7e93d-94f0-4754-b69a-322e1b0a8014",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 10,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "endAt": "2026-10-01T12:31:00.000Z",
+   "startAt": "2026-10-01T12:27:00.000Z",
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T12:21:11.441138+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "58d74081-c825-4728-b5f4-1190141eae47",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 11,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "frequency": "once_per_day"
+  },
+  "created_at": "2026-10-01T12:38:48.518475+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "e0c906fd-3f4c-4a5a-9920-4dc71a9bea27",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 12,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "frequency": "once_per_publication"
+  },
+  "created_at": "2026-10-01T12:40:46.942724+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "9ce78f33-5a7b-4c10-9763-8703e0614bdf",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 13,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "target": "tablet",
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T12:52:01.649651+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "5e9d4a28-cbc3-4ff5-a5dd-e6c974db120a",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 14,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 23939,
+       "width": 512,
+       "height": 512,
+       "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560.png",
+    "bytes": 23939,
+    "sha256": "ba508709586c8c01cff43dc777becfb04cba7a929bfd91bde8f5d596c8709560"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "target": "phone",
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T12:53:17.280415+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ },
+ {
+  "id": "20ddc1ad-c292-47dd-ac59-2478bd2348fd",
+  "source_draft_id": "2d1f23aa-6f12-4234-950c-a053ee61a4f7",
+  "source_draft_version": 15,
+  "document": {
+   "scenes": [
+    {
+     "id": "scene-1",
+     "cta": {
+      "label": "다음",
+      "action": {
+       "type": "next"
+      }
+     },
+     "logo": {
+      "asset": {
+       "mime": "image/png",
+       "bytes": 374151,
+       "width": 1024,
+       "height": 1024,
+       "sha256": "6572902e72004906c86bb26408f36af1c6932f47a72ad382ed4c8d5bf3fbf681"
+      }
+     },
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "dibaY 에 오신 것을 환영합니다",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "필리핀 교민 생활, 한 앱에서",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 21625,
+       "width": 720,
+       "height": 480,
+       "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+      },
+      "video": null
+     },
+     "layout": "logo",
+     "motion": {
+      "enter": "none",
+      "float": true
+     },
+     "background": {
+      "color": "#075740",
+      "media": {
+       "fit": "cover",
+       "asset": {
+        "mime": "image/jpeg",
+        "bytes": 6919,
+        "width": 360,
+        "height": 640,
+        "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+       },
+       "video": {
+        "mime": "video/mp4",
+        "bytes": 13605,
+        "width": 360,
+        "height": 640,
+        "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49",
+        "durationMs": 6000
+       }
+      }
+     },
+     "durationMs": 3000,
+     "transition": "none",
+     "decorations": []
+    },
+    {
+     "id": "scene-2",
+     "cta": null,
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "L",
+       "color": "#FFFFFF",
+       "value": "커뮤니티 · 중고거래 · 배달",
+       "weight": "bold"
+      },
+      "supporting": {
+       "size": "M",
+       "color": "#FFFFFF",
+       "value": "친구와 채팅하고, 동네 소식도 한눈에",
+       "weight": "regular"
+      }
+     },
+     "media": {
+      "fit": "contain",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 95135,
+       "width": 512,
+       "height": 512,
+       "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+      },
+      "video": null
+     },
+     "layout": "stack",
+     "motion": {
+      "enter": "slide-up",
+      "float": false
+     },
+     "background": {
+      "color": "#0B6E4F",
+      "media": null
+     },
+     "durationMs": 3000,
+     "transition": "slide",
+     "decorations": [
+      {
+       "size": "M",
+       "slot": "top-left",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 88185,
+        "width": 512,
+        "height": 512,
+        "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "top-right",
+       "asset": {
+        "mime": "image/png",
+        "bytes": 46477,
+        "width": 512,
+        "height": 512,
+        "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+       }
+      },
+      {
+       "size": "M",
+       "slot": "bottom-left",
+       "asset": {
+        "mime": "image/gif",
+        "bytes": 2538,
+        "width": 96,
+        "height": 96,
+        "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+       }
+      }
+     ]
+    },
+    {
+     "id": "scene-3",
+     "cta": {
+      "label": "배달 보기",
+      "action": {
+       "path": "/stores",
+       "type": "route"
+      }
+     },
+     "logo": null,
+     "text": {
+      "align": "center",
+      "headline": {
+       "size": "XL",
+       "color": "#FFFFFF",
+       "value": "지금 시작해요",
+       "weight": "bold"
+      },
+      "supporting": null
+     },
+     "media": {
+      "fit": "cover",
+      "asset": {
+       "mime": "image/png",
+       "bytes": 443576,
+       "width": 900,
+       "height": 1600,
+       "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+      },
+      "video": null
+     },
+     "layout": "fullbleed",
+     "motion": {
+      "enter": "scale",
+      "float": false
+     },
+     "background": {
+      "color": "#075740",
+      "media": null
+     },
+     "durationMs": 4000,
+     "transition": "fade",
+     "decorations": []
+    }
+   ],
+   "settings": {
+    "skip": {
+     "enabled": true
+    }
+   },
+   "schemaVersion": 2
+  },
+  "assets": [
+   {
+    "mime": "image/jpeg",
+    "path": "pub/e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd.jpg",
+    "bytes": 6919,
+    "sha256": "e731e105526b27bbd101693339ee63ddc8ceb51f20a9b207f5d1cce27079b0dd"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a.png",
+    "bytes": 21625,
+    "sha256": "147b09b776b411071c888bc44ac8c5b2d1f5f54aad1f3da73c2e6d36d2221c6a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/6572902e72004906c86bb26408f36af1c6932f47a72ad382ed4c8d5bf3fbf681.png",
+    "bytes": 374151,
+    "sha256": "6572902e72004906c86bb26408f36af1c6932f47a72ad382ed4c8d5bf3fbf681"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5.png",
+    "bytes": 95135,
+    "sha256": "81587128fcb3eb8002796b4e0e119faafc8d40060a6a5c7b8606baf74e494ef5"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a.png",
+    "bytes": 88185,
+    "sha256": "fb6bfecda6e82634ec018b639fb555eeb23692ae35f4765bba6122fa1973ca3a"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7.png",
+    "bytes": 46477,
+    "sha256": "c493821fe1609ed5d827c13dfaf9a8a2af0c1123ea713d84433b1a206b6e70b7"
+   },
+   {
+    "mime": "image/gif",
+    "path": "pub/8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650.gif",
+    "bytes": 2538,
+    "sha256": "8aafb2c9a7a68de626796d8688b355e4b631653494042ef15111fcd12163a650"
+   },
+   {
+    "mime": "image/png",
+    "path": "pub/8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a.png",
+    "bytes": 443576,
+    "sha256": "8d43647473d0a2bc70e83e86331d8e2b66a6716bec8cafae2572fb5ad876194a"
+   },
+   {
+    "mime": "video/mp4",
+    "path": "pub/97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49.mp4",
+    "bytes": 13605,
+    "sha256": "97010866592ce33f890b864c8a6d6ab0c3130ad2e95fdb0034cf8bd6baefeb49"
+   }
+  ],
+  "eligibility": {
+   "frequency": "every_launch"
+  },
+  "created_at": "2026-10-01T17:22:04.60513+00:00",
+  "created_by": "e6e35c51-39a5-41d0-a95a-8294ed0b3da5"
+ }
+]

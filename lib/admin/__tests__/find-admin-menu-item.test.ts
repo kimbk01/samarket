@@ -82,6 +82,8 @@ describe("admin-menu-config module load", () => {
     ]);
     const point = mod.ADMIN_MENU_SECTIONS.find((s) => s.id === "point");
     expect((point?.items ?? []).length).toBeGreaterThan(0);
-    expect(point?.items?.some((i) => i.href === "/admin/point-charges")).toBe(true);
+    // 광고 설계 v4 7-18 (2026-12-01): 회원 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (포인트 묶음에는 원장·정책만)
+    expect(point?.items?.some((i) => i.href === "/admin/point-charges")).toBe(false);
+    expect(mod.ADMIN_MENU_SECTIONS.find((s) => s.id === "ads")?.items?.some((i) => i.href === "/admin/advertising/charges")).toBe(true);
   });
 });

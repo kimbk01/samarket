@@ -11,6 +11,8 @@ export const dynamic = "force-dynamic";
  * POST /api/me/feed-ad-campaigns/[id]/renew
  * Unchanged creative/destination renewal — Point spend + end_at extension.
  * D-01: DB 함수 `member_feed_ad_renew_v2` 한 트랜잭션 · body.expectedCost = 화면이 보여 준 가격 (다르면 409 price_changed).
+ * 연장 최대 일수(상품 `extend_max_days`) = 같은 DB 함수가 결제와 같은 트랜잭션에서 검사 → 409 renew_max_exceeded (차감 없음 ·
+ * 광고 설계 v4 G3 · 20271201180000). 예전 이 라우트의 먼저 읽기 검사는 서로 다른 키 두 요청이 함께 통과해 상한을 넘었다.
  */
 export async function POST(
   req: NextRequest,
@@ -81,6 +83,12 @@ export async function POST(
           pointCost: result.pointCost ?? null,
           durationDays: result.durationDays ?? null,
         },
+        { status: result.httpStatus }
+      );
+    }
+    if (result.error === "renew_max_exceeded") {
+      return NextResponse.json(
+        { ok: false, error: result.error, maxDays: result.maxDays ?? null, renewedDays: result.renewedDays ?? null },
         { status: result.httpStatus }
       );
     }

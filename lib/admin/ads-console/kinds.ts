@@ -129,8 +129,8 @@ export function adsConsoleStatusOfLedgerTab(statusTab: string | null | undefined
 const enc = encodeURIComponent;
 
 /**
- * 「자세히 편집」 — 종류별 기존 편집 화면 (옛 목록 주소는 새 화면으로 넘기지만 편집 상세는 그대로 남긴다).
- * 편집 화면이 없는 종류(상위노출)는 null.
+ * 「수정」 — 모든 종류가 같은 광고 상세 화면의 수정 모드(`?edit=1`)로 연다 (설계 v4 §5-1·§6-3 · 옛 편집 화면 링크 금지).
+ * 수정 폼은 상세 화면이 그린다(작업자 B). 다른 인자는 예전 호출 모양과 맞추려고 받기만 한다.
  */
 export function adsConsoleEditHref(input: {
   kind: AdsConsoleKind;
@@ -139,59 +139,33 @@ export function adsConsoleEditHref(input: {
   linkedRequestId?: string | null;
   linkedCampaignId?: string | null;
   advertiserId?: string | null;
-}): string | null {
-  const id = enc(input.id);
-  switch (input.kind) {
-    case "trade_promotion":
-    case "community_promotion":
-      return null;
-    case "feed_member":
-      return `/admin/feed-ad-requests/${enc(input.linkedRequestId || input.id)}`;
-    case "feed_admin":
-    case "feed_event":
-      return `/admin/feed-ads/${enc(input.linkedCampaignId || input.id)}/edit`;
-    case "delivery_banner":
-    case "delivery_sponsored":
-      return `/admin/delivery-ads/${id}`;
-    case "popup_admin":
-      return `/admin/platform-popup/${id}`;
-    case "popup_owner":
-      return input.family === "popup_request"
-        ? `/admin/platform-popup/requests/${id}`
-        : `/admin/platform-popup/${id}`;
-    case "ptr":
-      return `/admin/ptr-reveal-ads/${id}`;
-    case "event_hero":
-      return input.advertiserId ? `/admin/platform-events/${enc(input.advertiserId)}` : "/admin/platform-events";
-    case "my_banner":
-      return `/admin/my/banners/${id}/edit`;
-    case "intro":
-      return "/admin/platform-promotion/intro";
-    case "home_banner":
-      return "/admin/menus/home-layout";
-    default:
-      return null;
-  }
+}): string {
+  return `${adsConsoleDetailHref(input.kind, input.id)}?edit=1`;
+}
+
+/** 「복사」 주소 값 `copyFrom=<종류>:<id>` (광고 등록 화면이 원본을 읽어 폼을 채우고 초안으로 저장한다 · 설계 v4 §5-1) */
+export function adsConsoleCopyFromValue(kind: AdsConsoleKind, id: string): string {
+  return `${kind}:${id}`;
+}
+
+/** `copyFrom` 값 → 종류·id (모르는 값 = null) */
+export function parseAdsConsoleCopyFrom(raw: string | null | undefined): { kind: AdsConsoleKind; id: string } | null {
+  const s = String(raw ?? "").trim();
+  const at = s.indexOf(":");
+  if (at <= 0) return null;
+  const kind = s.slice(0, at);
+  const id = s.slice(at + 1);
+  if (!id || !/^[0-9A-Za-z_-]{1,80}$/.test(id)) return null;
+  return (Object.keys(ADS_CONSOLE_KIND_GROUP) as string[]).includes(kind) ? { kind: kind as AdsConsoleKind, id } : null;
 }
 
 /**
- * 「복사」 — 광고 등록 화면(C2 `/admin/advertising/new/[종류]`)으로 원본 id 를 넘긴다(`copyFrom`).
- * 팝업·당겨서 새로고침은 기존 복사 API 를 쓴다(조치 API). 등록 종류가 없는 광고는 등록 첫 화면.
+ * 「복사」 — 운영 광고 전 종류: 광고 등록 화면 `/admin/advertising/new?copyFrom=<종류>:<id>` (작업자 B 가 원본 값을 채운다).
+ * 세 번째 인자(도메인)는 예전 호출 모양과 맞추려고 받기만 한다.
  */
 export function adsConsoleCopyHref(kind: AdsConsoleKind, id: string, domain?: AdsConsoleDomain | null): string {
-  const slug =
-    kind === "feed_admin" || kind === "feed_member"
-      ? domain === "trade"
-        ? "feed_trade"
-        : "feed_community"
-      : kind === "feed_event" || kind === "event_hero"
-        ? "event_banner"
-        : kind === "delivery_banner" || kind === "my_banner" || kind === "intro" || kind === "home_banner" || kind === "ptr"
-          ? kind
-          : kind === "popup_admin"
-            ? "popup"
-            : null;
-  return slug ? `/admin/advertising/new/${slug}?copyFrom=${enc(id)}` : "/admin/advertising/new";
+  void domain;
+  return `/admin/advertising/new?copyFrom=${kind}:${enc(id)}`;
 }
 
 /** 광고 상세 주소 — 하나뿐인 정의 (전체 광고 · 승인 대기 · 결제·환불 내역 · 제재 화면 공용) */

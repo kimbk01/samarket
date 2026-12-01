@@ -406,7 +406,14 @@ function FeedAdBannerCarouselView({
     },
   };
 
-  const renderSlideLink = (s: FeedAdCreativeSlide, i: number, imageSrc: string, roundedClassName: string) => {
+  const renderSlideLink = (
+    s: FeedAdCreativeSlide,
+    i: number,
+    imageSrc: string,
+    roundedClassName: string,
+    /** 라운지 넓은 칸 안전 띠 위치 (v4 §4) — 없으면 가운데 */
+    objectPosition?: string
+  ) => {
     const camp = trackCampaigns[i] ?? currentCampaign;
     const destination = resolveDestination(camp, s);
     const isClone = multi && i === trackSlides.length - 1 && i > 0;
@@ -441,6 +448,7 @@ function FeedAdBannerCarouselView({
           fill
           roundedClassName={roundedClassName}
           className="!h-full !w-full bg-sam-app"
+          objectPosition={objectPosition}
           alt={s.altText || (camp.advertiserName ?? "").trim() || altFallback}
         />
       </DestinationLink>
@@ -500,6 +508,7 @@ function FeedAdBannerCarouselView({
         data-feed-ad-slides={String(slides.length)}
         data-feed-ad-campaigns={String(new Set(campaigns.map((c) => c.id)).size)}
         data-feed-ad-image-kind={pickFeedAdCommunityImage(current, cellSize).kind}
+        data-feed-ad-image-source={pickFeedAdCommunityImage(current, cellSize).source}
       >
         <div ref={cellRef} className={feedAdCommunityCardShellClass()} data-feed-ad-card="">
           <div
@@ -509,7 +518,10 @@ function FeedAdBannerCarouselView({
             {...swipeHandlers}
           >
             <div className="flex h-full w-full" data-feed-ad-track="" style={trackStyle} onTransitionEnd={onTrackTransitionEnd}>
-              {trackSlides.map((s, i) => renderSlideLink(s, i, pickFeedAdCommunityImage(s, cellSize).url, "rounded-none"))}
+              {trackSlides.map((s, i) => {
+                const pick = pickFeedAdCommunityImage(s, cellSize);
+                return renderSlideLink(s, i, pick.url, "rounded-none", pick.objectPosition);
+              })}
             </div>
           </div>
           <FeedAdCommunityCardOverlay

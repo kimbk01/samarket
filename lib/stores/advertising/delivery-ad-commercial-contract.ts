@@ -149,6 +149,8 @@ export type DeliveryAdExtensionPolicyRow = {
   minimumExtensionDays: number;
   maximumExtensionDays: number;
   extensionUnitDays: number;
+  /** 어드민 동시 저장 확인용 (`updated_at` · 광고 설계 v4 7-7) */
+  updatedAt?: string | null;
 };
 
 export type DeliveryAdCommercialQuoteInput = {

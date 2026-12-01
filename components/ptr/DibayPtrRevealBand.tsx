@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import {
   computePtrBandLayout,
+  ptrBandAppZonesPx,
   PTR_BAND_CHROME_MIN_PX,
   PTR_BAND_SPECS,
   type PtrBandDeviceVariant,
@@ -11,9 +12,15 @@ import {
 import { DIBAY_PTR_THRESHOLD_PX } from "@/lib/ui/ptr/dibay-ptr-ssot";
 
 
-/** chromeZone 가로 범위 + 실제 보이는 슬롯 높이 전체(세로 중앙 정렬) */
-function chromeBoxStyle(zone: { left: string; width: string }, slotHeightPx: number) {
-  return { left: zone.left, width: zone.width, top: "0px", height: `${slotHeightPx}px` };
+/**
+ * chromeZone 가로 범위 + 실제 보이는 슬롯 높이 전체(세로 중앙 정렬).
+ * 가로는 화면 안으로 자른다 — 휴대폰에서 태블릿 띠를 대신 그릴 때(v4 §3-7) 오른쪽 표시물이 화면 밖으로 나가지 않게.
+ * (기존 휴대폰·태블릿 배치는 chromeZone 이 이미 화면 안이라 값이 바뀌지 않는다.)
+ */
+function chromeBoxStyle(zoneLeftPx: number, zoneWidthPx: number, frameWidthPx: number, slotHeightPx: number) {
+  const left = Math.max(0, zoneLeftPx);
+  const right = Math.min(frameWidthPx, zoneLeftPx + zoneWidthPx);
+  return { left: `${left}px`, width: `${Math.max(0, right - left)}px`, top: "0px", height: `${slotHeightPx}px` };
 }
 
 /**
@@ -33,6 +40,7 @@ export function DibayPtrRevealBand({
   onCta,
   onImageShown,
   showGuides = false,
+  phoneFallback = false,
 }: {
   variant: PtrBandDeviceVariant;
   imageUrl: string;
@@ -49,8 +57,11 @@ export function DibayPtrRevealBand({
   onImageShown?: (imageUrl: string) => void;
   /** 관리자 미리보기 — 안전영역·상태 영역·잘림 표시 */
   showGuides?: boolean;
+  /** 휴대폰 폭에 태블릿 띠를 대신 그림(v4 §3-7) — 문구 안전영역 앞에 맞춰 자르고, 앱 표시물은 휴대폰 띠 자리 */
+  phoneFallback?: boolean;
 }) {
-  const layout = computePtrBandLayout({ variant, frameWidthPx, slotHeightPx });
+  const layout = computePtrBandLayout({ variant, frameWidthPx, slotHeightPx, phoneFallback });
+  const appZones = ptrBandAppZonesPx({ variant, frameWidthPx, slotHeightPx, phoneFallback });
   const imgRef = useRef<HTMLImageElement | null>(null);
   const shownRef = useRef<string | null>(null);
 
@@ -71,6 +82,13 @@ export function DibayPtrRevealBand({
     width: `${(z.x1 - z.x0) * layout.imageWidthPx}px`,
     top: `${layout.offsetTopPx + z.y0 * layout.imageHeightPx}px`,
     height: `${(z.y1 - z.y0) * layout.imageHeightPx}px`,
+  });
+
+  const appZoneStyle = (z: { leftPx: number; widthPx: number; zone: PtrBandZone; layout: { offsetTopPx: number; imageHeightPx: number } }) => ({
+    left: `${z.leftPx}px`,
+    width: `${z.widthPx}px`,
+    top: `${z.layout.offsetTopPx + z.zone.y0 * z.layout.imageHeightPx}px`,
+    height: `${(z.zone.y1 - z.zone.y0) * z.layout.imageHeightPx}px`,
   });
 
   const image = (
@@ -99,7 +117,11 @@ export function DibayPtrRevealBand({
   );
 
   return (
-    <div data-ptr-reveal-band={variant} className="absolute inset-0 overflow-hidden">
+    <div
+      data-ptr-reveal-band={variant}
+      data-ptr-reveal-phone-fallback={phoneFallback ? "1" : undefined}
+      className="absolute inset-0 overflow-hidden"
+    >
       {image}
       {showGuides ?
         <div className="pointer-events-none absolute inset-0" data-ptr-reveal-guides="">
@@ -110,19 +132,25 @@ export function DibayPtrRevealBand({
               style={zoneStyle(z)}
             />
           ))}
-          {spec.statusZone ?
-            <div className="absolute border border-dashed border-rose-400 bg-rose-400/20" style={zoneStyle(spec.statusZone)} />
+          {appZones.status ?
+            <div
+              className="absolute border border-dashed border-rose-400 bg-rose-400/20"
+              style={appZoneStyle(appZones.status)}
+            />
           : null}
-          {spec.chromeZone ?
-            <div className="absolute border border-dashed border-sky-400 bg-sky-400/20" style={zoneStyle(spec.chromeZone)} />
+          {appZones.chrome ?
+            <div
+              className="absolute border border-dashed border-sky-400 bg-sky-400/20"
+              style={appZoneStyle(appZones.chrome)}
+            />
           : null}
         </div>
       : null}
-      {spec.chromeZone && showChrome ?
+      {appZones.chrome && showChrome ?
         // 앱 표시물은 소재의 chromeZone(오른쪽) 안에만 — 핵심 문구 안전영역·상태 영역을 덮지 않는다
         <div
           className="pointer-events-none absolute flex flex-col items-center justify-center gap-1"
-          style={{ ...chromeBoxStyle(zoneStyle(spec.chromeZone), slotHeightPx) }}
+          style={chromeBoxStyle(appZones.chrome.leftPx, appZones.chrome.widthPx, frameWidthPx, slotHeightPx)}
           data-ptr-reveal-chrome=""
         >
           <div className="flex items-center gap-1">

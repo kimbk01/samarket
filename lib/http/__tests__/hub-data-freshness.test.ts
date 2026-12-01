@@ -36,7 +36,10 @@ describe("D1 §4 허브 데이터 60초 규칙", () => {
     expect(gate.isFresh("all")).toBe(false);
     const feed = readFileSync(join(root, "components/community/CommunityFeed.tsx"), "utf8");
     expect(feed).toContain("topAdsRevisitGate.reset()");
-    expect(feed).toContain("feedAdPoolRevisitGate.reset()");
+    // 광고 풀은 공용 훅의 refresh() 가 gate.reset() 후 다시 받는다 (당겨서 새로고침 · 2026-12-01)
+    expect(feed).toContain("refreshFeedAdPool()");
+    const pool = readFileSync(join(root, "lib/ads/use-feed-ad-pool.ts"), "utf8");
+    expect(pool).toContain("gate?.reset()");
   });
 
   it("배달 「내 매장」(GET /api/me/stores)도 60초 규칙 — 성공 시에만 기록 (D1 R3)", () => {

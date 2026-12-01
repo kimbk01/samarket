@@ -154,6 +154,11 @@ export function adsConsoleAdvertiserNameKey(
  * 조치 API 실패 해석 — 409 `action_not_allowed` 는 판정 표의 이유 문구 키(`reasonKey`)를 보이고 다시 읽는다
  * (다른 사람이 먼저 처리했거나 결제 상태가 바뀌어 버튼 판정이 달라진 경우). 그 밖 실패는 오류 코드 그대로.
  */
+const ADS_CONSOLE_ERROR_REASON_KEY: Readonly<Record<string, MessageKey>> = {
+  extend_cap_exceeded: "ads_v4_a_reason_extend_cap_full" as MessageKey,
+  operator_use_edit: "ads_v4_a_reason_extend_operator" as MessageKey,
+};
+
 export function adsConsoleActionFailureOf(
   status: number,
   body: Record<string, unknown>
@@ -164,5 +169,27 @@ export function adsConsoleActionFailureOf(
   if (status === 409 && error === "action_not_allowed") {
     return { code: error, reasonKey, reload: true };
   }
+  // 처리 함수가 돌려준 막힘 코드 → 이유 문구 (광고 설계 v4 G3: 무료 연장 누적 상한 · 운영 광고는 수정에서 기간)
+  const codeReason = error ? ADS_CONSOLE_ERROR_REASON_KEY[error] : undefined;
+  if (codeReason) return { code: error!, reasonKey: codeReason, reload: status === 409 };
   return { code: error ?? reasonKey ?? `http_${status}`, reasonKey: null, reload: status === 409 };
+}
+
+/**
+ * 광고 상세 그림 틀 — 종류·나오는 곳별 (앱 그림 규격과 같다):
+ * 라운지 피드 배너 = 휴대폰용 2:1 · 넓은 화면용 3.6:1 (`FEED_AD_COMMUNITY_CREATIVE_SPECS`) ·
+ * 마켓 피드 배너 = 3:1 한 장 (`FEED_AD_RECOMMENDED_UPLOAD`) · 그 밖 종류 = 기기별 미리보기.
+ */
+export function adsConsoleCreativeFrames(row: Pick<AdsConsoleRow, "kind" | "domain">): ReadonlyArray<"mobile" | "wide" | "market" | "phone" | "tablet" | "pc"> {
+  if (row.kind === "feed_member" || row.kind === "feed_admin" || row.kind === "feed_event") return row.domain === "trade" ? ["market"] : ["mobile", "wide"];
+  return ["phone", "tablet", "pc"];
+}
+
+/**
+ * 연결 없음 (그림만) — 라운지 피드 배너 `destination_type = 'none'` (DS-3 예외 · Owner 2026-12-01).
+ * 원장 연결 칸은 `type:id` 를 붙여 내보낸다(`none:`) — 그 값과 `none` 둘 다 그림만으로 본다.
+ */
+export function adsConsoleDestinationIsImageOnly(destination: string | null | undefined): boolean {
+  const v = String(destination ?? "").trim().toLowerCase();
+  return v === "none" || v === "none:";
 }

@@ -204,10 +204,18 @@ export async function adminUpdateDeliveryAdPartnerConfig(
     advertisingDiscountPercent: number;
     enabled?: boolean;
     acceptingNewMembers?: boolean;
+    /**
+     * 화면이 읽은 `version` (광고 설계 v4 7-7) — 주면 그 값일 때만 저장하고, 그 사이 다른 관리자가 저장했으면
+     * `stale_updated_at`(라우트 409 · 덮어쓰기 없음). 안 주면(옛 화면) 예전처럼 저장한다.
+     */
+    expectedVersion?: number;
     actorUserId: string;
     reason: string;
   }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (input.expectedVersion != null && !Number.isInteger(input.expectedVersion)) {
+    return { ok: false, error: "invalid_expected_version" };
+  }
   if (
     input.monthlyFeeMinor != null &&
     !assertDeliveryAdMoneyMinor(input.monthlyFeeMinor)
@@ -228,6 +236,10 @@ export async function adminUpdateDeliveryAdPartnerConfig(
     .eq("id", "default")
     .maybeSingle();
   if (loadErr) return { ok: false, error: loadErr.message };
+  const beforeVersion = before ? Number((before as { version?: unknown }).version) : NaN;
+  if (input.expectedVersion != null && beforeVersion !== input.expectedVersion) {
+    return { ok: false, error: "stale_updated_at" };
+  }
 
   const patch: Record<string, unknown> = {
     monthly_fee_minor: input.monthlyFeeMinor,
@@ -240,13 +252,12 @@ export async function adminUpdateDeliveryAdPartnerConfig(
     patch.version = Number((before as { version: number }).version) + 1;
   }
 
-  const { data: after, error } = await sb
-    .from(DELIVERY_AD_PARTNER_CONFIG_TABLE)
-    .update(patch)
-    .eq("id", "default")
-    .select("*")
-    .maybeSingle();
+  let partnerUpdate = sb.from(DELIVERY_AD_PARTNER_CONFIG_TABLE).update(patch).eq("id", "default");
+  // 읽고 쓰는 사이 경쟁도 막는다 — 같은 version 행만 바꾼다 (0행 = 다른 관리자가 먼저 저장)
+  if (input.expectedVersion != null) partnerUpdate = partnerUpdate.eq("version", input.expectedVersion);
+  const { data: after, error } = await partnerUpdate.select("*").maybeSingle();
   if (error) return { ok: false, error: error.message };
+  if (input.expectedVersion != null && !after) return { ok: false, error: "stale_updated_at" };
 
   return recordDeliveryAdCommercialOverride(sb, {
     entityType: "partner_config",
@@ -265,10 +276,16 @@ export async function adminUpdateDeliveryAdExtensionPolicy(
     additionalDayPriceMinor: number | null;
     minimumExtensionDays?: number;
     maximumExtensionDays?: number;
+    /**
+     * 화면이 읽은 `updated_at` (광고 설계 v4 7-7) — 주면 그 값일 때만 저장, 다르면 `stale_updated_at`(라우트 409).
+     * 안 주면(옛 화면) 예전처럼 저장한다.
+     */
+    expectedUpdatedAt?: string;
     actorUserId: string;
     reason: string;
   }
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  const expectedUpdatedAt = input.expectedUpdatedAt?.trim() || null;
   if (
     input.additionalDayPriceMinor != null &&
     !assertDeliveryAdMoneyMinor(input.additionalDayPriceMinor)
@@ -280,6 +297,10 @@ export async function adminUpdateDeliveryAdExtensionPolicy(
     .select("*")
     .eq("id", "default")
     .maybeSingle();
+  if (expectedUpdatedAt != null) {
+    const beforeAt = Date.parse(String((before as { updated_at?: unknown } | null)?.updated_at ?? ""));
+    if (!before || beforeAt !== Date.parse(expectedUpdatedAt)) return { ok: false, error: "stale_updated_at" };
+  }
 
   const patch: Record<string, unknown> = {
     extension_enabled: input.extensionEnabled,
@@ -289,13 +310,14 @@ export async function adminUpdateDeliveryAdExtensionPolicy(
   if (input.minimumExtensionDays != null) patch.minimum_extension_days = input.minimumExtensionDays;
   if (input.maximumExtensionDays != null) patch.maximum_extension_days = input.maximumExtensionDays;
 
-  const { data: after, error } = await sb
-    .from(DELIVERY_AD_EXTENSION_POLICY_TABLE)
-    .update(patch)
-    .eq("id", "default")
-    .select("*")
-    .maybeSingle();
+  let extUpdate = sb.from(DELIVERY_AD_EXTENSION_POLICY_TABLE).update(patch).eq("id", "default");
+  // 읽고 쓰는 사이 경쟁도 막는다 — 처음 읽은 updated_at 행만 바꾼다 (0행 = 다른 관리자가 먼저 저장)
+  if (expectedUpdatedAt != null) {
+    extUpdate = extUpdate.eq("updated_at", String((before as { updated_at?: unknown } | null)?.updated_at ?? expectedUpdatedAt));
+  }
+  const { data: after, error } = await extUpdate.select("*").maybeSingle();
   if (error) return { ok: false, error: error.message };
+  if (expectedUpdatedAt != null && !after) return { ok: false, error: "stale_updated_at" };
 
   return recordDeliveryAdCommercialOverride(sb, {
     entityType: "extension_policy",

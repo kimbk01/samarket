@@ -41,10 +41,10 @@ Table: `delivery_ad_inventories`
 | STORES_HOME_HERO | banner | ACTIVE | true | 39:16 | CURRENT_RUNTIME_MEASURED (`min-h-[140]`/`max-h-[180]` @ ~390→160) |
 | STORES_HOME_FEED | store_sponsored | ACTIVE | true | 4:3 | CURRENT_RUNTIME_MEASURED |
 | STORES_CATEGORY_FEED | store_sponsored | ACTIVE | true | 4:3 | CURRENT_RUNTIME_MEASURED |
-| STORES_HOME_INLINE_1 | banner | ACTIVE | true | 2:1 | ACTIVE (2026-11-03 정정: 코드·DB 와 일치, 어드민 직접 등록·운영 노출 중, 한 번에 1개) |
-| STORES_CATEGORY_TOP | banner | ACTIVE | true | 2:1 | ACTIVE (2026-11-03 정정: 코드·DB 와 일치, 어드민 직접 등록, 한 번에 1개·회전 없음, 등록 수용량 3 = 예비 풀) |
+| STORES_HOME_INLINE_1 | banner | ACTIVE | true | 2:1 | ACTIVE — 홈 중간(매장 목록 위) · **최소 800×400 · 권장 1200×600 · 최대 3장 넘김** · 운영 광고 전용(판매 상품 없음) (v4 7-13 · 2026-12-01 — 옛 「686×343 · 한 번에 1개」 대체) |
+| STORES_CATEGORY_TOP | banner | ACTIVE | true | 2:1 | ACTIVE — 업종 상단 · **최소 800×400 · 업종마다 최대 3장 넘김** · 운영 광고 전용 (v4 7-13 · 2026-12-01 — 옛 「한 번에 1개·회전 없음」 대체) |
 | STORES_CATEGORY_INLINE | banner | FUTURE | false | 2:1 | FUTURE |
-| STORES_SEARCH_TOP | banner | ACTIVE | true | 3:1 | PRODUCT_DESIGN_LOCK (CUT J) |
+| STORES_SEARCH_TOP | banner | ACTIVE | true | 3:1 | PRODUCT_DESIGN_LOCK (CUT J) · **판매 안 함**(결정 10-3 · 2026-12-01 — 운영 광고로만, DB 판매 표시 끔은 운영 DB 적용 승인 뒤) |
 | STORE_DETAIL_RECOMMENDATION_BANNER | banner | FUTURE | false | 16:9 | FUTURE — CUT J BLOCKED (no canonical recommendation ad surface) |
 
 **Device principle:** one inventory ratio for iOS / Android APK / mobile web / tablet. Forbidden: `ios_ratio` / `android_ratio` / `tablet_ratio`. Parity proof = CUT E/K.
@@ -158,3 +158,21 @@ Preview SSOT (Owner = Admin = Customer renderer) = CUT E.
 | C–K | Locked roadmap — not started |
 
 Billing/events/analytics/search/detail/device E2E: later CUTs only.
+
+---
+
+## 12. 광고 설계 v4 반영 (2026-12-01 · Owner 「권장안대로 승인」 · `docs/audit/ads-contract-redesign-2026-11-30/plan-v4.html`)
+
+| 자리 | 그림 | 한 번에 · 최대 | 순서 | 누가 |
+|---|---|---|---|---|
+| 홈 상단(히어로) | 39:16 · 최소 1170×480 | 1장씩 5초 넘김 · 5 | 어드민 순서(위가 먼저) | 매장 구매 · 운영 |
+| 홈 중간(매장 목록 위) | 2:1 · 최소 800×400 | 넘김 · 3 | 어드민 순서 | 운영만 |
+| 업종 상단 | 2:1 · 최소 800×400 | 넘김 · 업종당 3 | 어드민 순서 | 운영만 |
+| 검색 상단 | 3:1 · 최소 900×300 | 1 | — | 판매 안 함 (10-3) |
+| 매장 홍보(홈·업종 목록) | 매장 카드 그대로 | 8번째 매장마다 1 · 홈 5 · 업종 기본 5(비면 제한 없음 금지 · 7-20) | 끝나는 날 빠른 것 먼저 | 매장 구매 |
+
+- 순서: 어드민은 「위가 먼저」로 보이고 끌어서 정한다. `sort_order` 는 작은 것 먼저 그대로 — 저장할 때 어드민이 변환한다. 네 자리 모두 광고·배너 › 자리·순서에서 정한다.
+- 어드민 화면: 배달 가격 설정·배달 자리·Cash 충전 옛 화면은 광고·배너(상품·가격 · 자리·순서 · 충전 승인)로 넘긴다(7-19). Partner 가입 관리 화면은 남기고 월정액 가격은 상품·가격.
+
+### 변경 이력
+- 2026-12-01 v4 7-13 · 7-20 · 10-3 — 홈 중간·업종 상단 규격 하나(800×400 · 3장 넘김) · 검색 상단 판매 안 함 · 매장 홍보 업종 기본 5 · 어드민 순서 「위가 먼저」 · 옛 화면 넘김 (작업자 F).

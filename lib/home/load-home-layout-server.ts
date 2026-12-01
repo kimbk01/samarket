@@ -5,6 +5,7 @@ import {
   DEFAULT_HOME_LAYOUT,
   HOME_LAYOUT_SERVER_CACHE_TAG,
   HOME_LAYOUT_SETTINGS_KEY,
+  isHomeBannerDeleted,
   normalizeHomeLayout,
   type HomeLayoutConfig,
 } from "@/lib/home/home-layout-contract";
@@ -56,11 +57,17 @@ const loadHomeLayoutCachedInternal = unstable_cache(
   { revalidate: 3600, tags: [HOME_LAYOUT_SERVER_CACHE_TAG] }
 );
 
+/** 고객에게 주는 구성 — 삭제 표시된 홈 배너는 빼고 준다(어드민 「삭제됨」 목록에만 남는다 · 광고 설계 v4 5-1) */
+export function customerHomeLayout(config: HomeLayoutConfig): HomeLayoutConfig {
+  const c = cloneHomeLayout(config);
+  return { ...c, banners: c.banners.filter((b) => !isHomeBannerDeleted(b)) };
+}
+
 /** 앱 홈 — 서버 캐시(어드민 저장 시 태그 즉시 만료). 읽기 실패는 캐시하지 않고 이번 요청만 기본값 */
 export async function loadHomeLayoutServerCached(): Promise<HomeLayoutServerPayload> {
   try {
     const p = await loadHomeLayoutCachedInternal();
-    return { source: p.source, config: cloneHomeLayout(p.config), revision: p.revision };
+    return { source: p.source, config: customerHomeLayout(p.config), revision: p.revision };
   } catch (e) {
     console.warn("[home-layout] load fallback (not cached):", e instanceof Error ? e.message : e);
     return { source: "default", config: cloneHomeLayout(DEFAULT_HOME_LAYOUT), revision: null };

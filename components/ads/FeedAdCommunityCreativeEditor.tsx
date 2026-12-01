@@ -2,7 +2,7 @@
 
 /**
  * 라운지 배너 소재 2종 입력 + 기기별 미리보기 — 어드민 등록·수정·신청 상세·이벤트 배포·회원 신청 공용 (2026-11-30 설계).
- * - 그림 2칸: 모바일형 2:1(1200×600) · 와이드형 3.6:1(2000×556, 최소 1600×444) — 둘 다 필수
+ * - 그림 2칸: 모바일형 2:1(1200×600, 필수) · 와이드형 3.6:1(2000×556, 최소 1600×444, 선택 — v4 §4)
  * - 올린 그림 위에 안전 영역(점선)·광고 표시 자리(회색)를 겹쳐 보여 준다
  * - 기기별 미리보기: 고객 화면과 같은 칸 크기·그림 선택 함수(`feedAdCommunityPreviewCells`)로 그린다
  */
@@ -74,7 +74,8 @@ export function FeedAdCommunityCreativeFields({
           <div key={kind} className="rounded-ui-rect border border-sam-border-soft p-3" data-feed-ad-creative-kind={kind}>
             <p className="font-semibold text-sam-fg">
               {t(kind === "mobile" ? "ads_lounge_banner_mobile_image" : "ads_lounge_banner_wide_image")}
-              <span className="ml-1 text-sam-danger">*</span>
+              {/* 광고 설계 v4 §4: 필수는 2:1 한 장 — 넓은 화면용은 선택 */}
+              {kind === "mobile" ? <span className="ml-1 text-sam-danger">*</span> : null}
             </p>
             <p className="mb-2 sam-text-helper text-sam-muted">
               {t("ads_lounge_banner_image_spec", {
@@ -151,19 +152,26 @@ function DevicePreviewRow({
   cell,
   mobileUrl,
   wideUrl,
+  wideAnchor,
   advertiserName,
 }: {
   cell: ReturnType<typeof feedAdCommunityPreviewCells>[number];
   mobileUrl: string;
   wideUrl: string;
+  wideAnchor?: string | null;
   advertiserName: string;
 }) {
   const { t } = useI18n();
   const gap = 8;
   const contentWidth = cell.columns > 1 ? cell.cellWidth * 2 + gap : cell.cellWidth;
   const [ref, scale] = useFitScale(contentWidth);
-  const img = feedAdCommunityImageForCell({ imageUrl: mobileUrl, imageUrlWide: wideUrl }, cell.cellWidth, cell.cellHeight);
-  const missing = cell.kind === "wide" ? !wideUrl : !mobileUrl;
+  const img = feedAdCommunityImageForCell(
+    { imageUrl: mobileUrl, imageUrlWide: wideUrl, wideAnchor },
+    cell.cellWidth,
+    cell.cellHeight
+  );
+  // 광고 설계 v4 §4: 넓은 칸은 넓은 그림이 없으면 2:1 그림의 안전 띠를 잘라 쓴다 — 빠진 것 = 필수 2:1 만
+  const missing = !mobileUrl;
   return (
     <div data-feed-ad-device-preview={cell.id}>
       <p className="mb-1 sam-text-helper font-semibold text-sam-fg">
@@ -203,7 +211,12 @@ function DevicePreviewRow({
             >
               {img.url ? (
                 // eslint-disable-next-line @next/next/no-img-element -- preview
-                <img src={img.url} alt="" className="absolute inset-0 object-cover" style={FILL_IMG_STYLE} />
+                <img
+                  src={img.url}
+                  alt=""
+                  className="absolute inset-0 object-cover"
+                  style={{ ...FILL_IMG_STYLE, objectPosition: img.objectPosition }}
+                />
               ) : null}
               <FeedAdCommunityCardOverlay
                 adLabel={t("ui_home_feed_ad_label")}
@@ -221,11 +234,14 @@ function DevicePreviewRow({
 export function FeedAdCommunityDevicePreview({
   mobileUrl,
   wideUrl,
+  wideAnchor,
   advertiserName,
   deviceIds,
 }: {
   mobileUrl: string;
   wideUrl: string;
+  /** 넓은 칸 안전 띠 위치 (v4 §4) — 없으면 가운데 */
+  wideAnchor?: string | null;
   advertiserName: string;
   /** 일부 기기만 (회원 신청 요약 등) — 없으면 전체 */
   deviceIds?: readonly string[];
@@ -241,6 +257,7 @@ export function FeedAdCommunityDevicePreview({
           cell={cell}
           mobileUrl={mobileUrl.trim()}
           wideUrl={wideUrl.trim()}
+          wideAnchor={wideAnchor}
           advertiserName={advertiserName.trim()}
         />
       ))}

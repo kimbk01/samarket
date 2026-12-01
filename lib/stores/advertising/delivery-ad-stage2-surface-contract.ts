@@ -7,6 +7,7 @@
 
 import type { DeliveryAdInventoryKey } from "@/lib/stores/advertising/delivery-ad-inventory";
 import { BANNER_PLACEMENT_CAPACITY_SSOT } from "@/lib/ads/banner-placement-capacity-ssot";
+import { DELIVERY_AD_BANNER_PIXEL_GUIDE } from "@/lib/stores/advertising/delivery-ad-open-event-commercial";
 
 export const DELIVERY_AD_STAGE2_SURFACE_CONTRACT = {
   id: "delivery_ad_stage2_customer_physical_inventory" as const,
@@ -71,41 +72,45 @@ export const STAGE2_HOME_HERO_GEOMETRY: DeliveryAdStage2BannerGeometry = {
   measuredInnerWidths: { ...DELIVERY_AD_STAGE2_CONTENT_COLUMN.widths },
 };
 
+/**
+ * 광고 설계 v4 7-13 (2026-12-01): 홈 중간(매장 목록 위)·업종 상단 규격 하나로 — 최소 800×400 · 권장 1200×600 · 2:1 ·
+ * 최대 3장 넘김. 그림 안내(`DELIVERY_AD_BANNER_PIXEL_GUIDE` · delivery-ad-open-event-commercial.ts)와
+ * 넘김 수(`BANNER_PLACEMENT_CAPACITY_SSOT` · ordered_carousel · max 3)를 그대로 읽는다 — 예전에는 여기만 686×343 · 넘김 없음이었다.
+ */
+const STAGE2_TWO_BY_ONE_SPEC = {
+  aspectW: 2,
+  aspectH: 1,
+  ratioLabel: "2:1",
+  recommendedWidth: DELIVERY_AD_BANNER_PIXEL_GUIDE.STORES_HOME_INLINE_1.recommendedWidth,
+  recommendedHeight: DELIVERY_AD_BANNER_PIXEL_GUIDE.STORES_HOME_INLINE_1.recommendedHeight,
+  minimumWidth: DELIVERY_AD_BANNER_PIXEL_GUIDE.STORES_HOME_INLINE_1.minWidth,
+  minimumHeight: DELIVERY_AD_BANNER_PIXEL_GUIDE.STORES_HOME_INLINE_1.minHeight,
+  maxBytes: 1_500_000,
+  objectFit: "cover" as const,
+  cropPolicy: "cover" as const,
+  textSafeArea: { topPct: 10, rightPct: 8, bottomPct: 14, leftPct: 8 },
+  rotation: "carousel" as const,
+  /** 넘김은 자리 안에서만 — 매장 목록을 따라 다시 나오지 않는다 */
+  continuation: "fixed_once_per_surface" as const,
+};
+
+/** 넘김 최대 장수 — 자리 수용량 SSOT 와 같은 값 */
+export const STAGE2_TWO_BY_ONE_CAROUSEL_MAX = {
+  STORES_HOME_INLINE_1: BANNER_PLACEMENT_CAPACITY_SSOT.STORES_HOME_INLINE_1.max,
+  STORES_CATEGORY_TOP: BANNER_PLACEMENT_CAPACITY_SSOT.STORES_CATEGORY_TOP.max,
+} as const;
+
 /** HOME before-rest banner — 2:1 from content column (FUTURE seed activated). */
 export const STAGE2_HOME_BEFORE_REST_GEOMETRY: DeliveryAdStage2BannerGeometry = {
   inventoryKey: "STORES_HOME_INLINE_1",
-  aspectW: 2,
-  aspectH: 1,
-  ratioLabel: "2:1",
-  recommendedWidth: 1536,
-  recommendedHeight: 768,
-  minimumWidth: 686,
-  minimumHeight: 343,
-  maxBytes: 1_500_000,
-  objectFit: "cover",
-  cropPolicy: "cover",
-  textSafeArea: { topPct: 10, rightPct: 8, bottomPct: 14, leftPct: 8 },
-  rotation: "single",
-  continuation: "fixed_once_per_surface",
+  ...STAGE2_TWO_BY_ONE_SPEC,
   measuredInnerWidths: { ...DELIVERY_AD_STAGE2_CONTENT_COLUMN.widths },
 };
 
-/** PRIMARY/SECONDARY browse top-context banner — same column width; not SEARCH 3:1. */
+/** PRIMARY/SECONDARY browse top-context banner — same column width; not SEARCH 3:1. 홈 중간과 같은 규격 (7-13). */
 export const STAGE2_BROWSE_TOP_GEOMETRY: DeliveryAdStage2BannerGeometry = {
   inventoryKey: "STORES_CATEGORY_TOP",
-  aspectW: 2,
-  aspectH: 1,
-  ratioLabel: "2:1",
-  recommendedWidth: 1536,
-  recommendedHeight: 768,
-  minimumWidth: 686,
-  minimumHeight: 343,
-  maxBytes: 1_500_000,
-  objectFit: "cover",
-  cropPolicy: "cover",
-  textSafeArea: { topPct: 10, rightPct: 8, bottomPct: 14, leftPct: 8 },
-  rotation: "single",
-  continuation: "fixed_once_per_surface",
+  ...STAGE2_TWO_BY_ONE_SPEC,
   measuredInnerWidths: { ...DELIVERY_AD_STAGE2_CONTENT_COLUMN.widths },
 };
 
@@ -206,9 +211,8 @@ export function bannerAdsFromProductConfig(
     enabled: o.enabled === true,
     position: "top_context",
     /**
-     * 광고 감사 B-3: 화면에 보이는 배너 수 = 1 고정(앱은 첫 배너 1개만 그림, 회전 없음).
-     * 등록·승인 수용량(`BANNER_PLACEMENT_CAPACITY_SSOT.STORES_CATEGORY_TOP.max` = 3)은 별개 —
-     * 첫 배너를 볼 수 없는 고객(배달 범위 밖 등)에게 다음 배너가 대신 나오는 예비 풀이다.
+     * 광고 감사 B-3: 한 번에 보이는 배너 수 = 1 (저장값과 무관). 등록 수용량(`BANNER_PLACEMENT_CAPACITY_SSOT.STORES_CATEGORY_TOP.max` = 3)
+     * 만큼 한 장씩 넘긴다 (설계 v4 7-13 · `STAGE2_TWO_BY_ONE_CAROUSEL_MAX`).
      */
     capacity: STAGE2_BROWSE_BANNER_VISIBLE_COUNT,
   };

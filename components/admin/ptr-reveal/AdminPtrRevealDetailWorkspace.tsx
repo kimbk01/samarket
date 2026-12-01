@@ -25,6 +25,7 @@ import { platformPopupCampaignStatusLabel } from "@/lib/platform-popup/popup-pro
 import {
   checkPtrBandSource,
   PTR_BAND_ALLOWED_MIME,
+  PTR_BAND_REQUIRED_VARIANTS,
   PTR_BAND_SOURCE_MAX_BYTES,
   PTR_BAND_SPECS,
   PTR_BAND_TABLET_MIN_VIEWPORT_PX,
@@ -92,7 +93,9 @@ function previewAdFromDetail(c: PlatformPopupAdminDetail | null, form: Form | nu
       : null;
   };
   const phone = band("default");
-  if (!phone) return null;
+  const tablet = band("tablet");
+  // 광고 설계 v4 §3-7: 휴대폰 띠는 선택 — 태블릿 띠만 있어도 미리보기(휴대폰은 가운데 자르기)
+  if (!phone && !tablet) return null;
   return {
     campaignId: c.id,
     surface: "TRADE",
@@ -102,7 +105,7 @@ function previewAdFromDetail(c: PlatformPopupAdminDetail | null, form: Form | nu
     frequencyMode: form.frequencyMode,
     suppressionDurationSeconds: null,
     timezone: c.timezone,
-    bands: { default: phone, tablet: band("tablet"), logo: band("logo") },
+    bands: { default: phone, tablet, logo: band("logo") },
   };
 }
 
@@ -664,11 +667,12 @@ function PtrBandUploadSlot({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "ok" | "warn" | "err"; text: string } | null>(null);
 
-  const required = variant === "default";
+  // 광고 설계 v4 §3-7: 필수 = 태블릿 띠 + 로고 · 휴대폰 띠 선택
+  const required = (PTR_BAND_REQUIRED_VARIANTS as readonly string[]).includes(variant);
   const role =
-    variant === "default" ? t("admin_ptr_band_role_phone", { px: PTR_BAND_TABLET_MIN_VIEWPORT_PX })
-    : variant === "tablet" ? t("admin_ptr_band_role_tablet", { px: PTR_BAND_TABLET_MIN_VIEWPORT_PX })
-    : t("admin_ptr_advertiser_logo_optional_round_next");
+    variant === "default" ? t("ads_v4_d_ptr_role_phone", { px: PTR_BAND_TABLET_MIN_VIEWPORT_PX })
+    : variant === "tablet" ? t("ads_v4_d_ptr_role_tablet", { px: PTR_BAND_TABLET_MIN_VIEWPORT_PX })
+    : t("ads_v4_d_ptr_role_logo");
 
   /** 재감사 S-2 (H-4): 이미지 올리기·지우기 = ads 키 */
   const slotWriteGuard = useAdminWriteGuard("/admin/ptr-reveal-ads");

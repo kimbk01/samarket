@@ -1,11 +1,14 @@
 /**
  * 옛 광고 목록 주소 → 새 화면 (impl-spec §2 · 설계 §4 「옛 주소는 새 화면으로 넘겨 끊긴 링크 0」).
  * 거름 쿼리(도메인·상태·종류·광고주·검색)는 새 화면 값으로 바꿔 유지한다. 순수 함수 (page.tsx · 시험 공용).
- * 종류별 편집 상세(`/admin/feed-ads/[id]/edit` 등)는 넘기지 않는다 — 광고 상세 「자세히 편집」에서 연다.
+ * 광고 설계 v4 7-19 (Owner 「권장안대로 승인」 2026-12-01): 종류별 옛 편집 화면(`/admin/feed-ads/[id]/edit` 등)도
+ * 광고 상세(`/admin/advertising/ads/<kind>/<id>`)로 넘긴다 — 수정은 상세 화면 수정 모드(`?edit=1`) 하나.
+ * 종류·id 판정 = `ADS_CONSOLE_LEGACY_EDIT_ROUTES`(순수) + `legacy-edit-redirect-server.ts`(후보 종류 중 실제 있는 행).
  */
 import { isAdsLedgerKind } from "@/lib/admin/ads-ledger/ad-ledger-presentation";
 import { adsConsoleStatusOfLedgerTab, parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
-import { isAdsConsoleKindGroup, isAdsConsoleStatus } from "@/lib/admin/ads-console/types";
+import { isAdsConsoleKindGroup, isAdsConsoleStatus, type AdsConsoleKind } from "@/lib/admin/ads-console/types";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 export type LegacySearchParams = Record<string, string | string[] | undefined>;
 
@@ -31,6 +34,17 @@ export const ADS_CONSOLE_LEGACY_ROUTES = [
   "/admin/ad-applications",
   // 이벤트 배너 메뉴(플랫폼 운영 › 배너)는 없애고 전체 광고 · 이벤트 배너(상단)로 — 편집은 광고 상세 「자세히 편집」(이벤트 화면)
   "/admin/platform-promotion/banners",
+  // DIPICK 운영 배너 만들기(옛 주소) → 광고 등록 · DIPICK 배너 (같은 만들기 화면 · `?copyFrom=` 유지)
+  "/admin/delivery-ads/first-party/new",
+  // ── 광고 설계 v4 7-18 · 7-19 (2026-12-01): 같은 값을 두 곳에서 고치던 옛 화면 → 새 화면
+  "/admin/trade-ad-policies",
+  "/admin/delivery-ads/commercial-settings",
+  "/admin/delivery-ads/inventory",
+  "/admin/platform-promotion/intro",
+  "/admin/delivery-ads/cash-charges",
+  "/admin/point-charges",
+  "/admin/trade/point-charges",
+  "/admin/community/point-charges",
 ] as const;
 
 export type AdsConsoleLegacyRoute = (typeof ADS_CONSOLE_LEGACY_ROUTES)[number];
@@ -116,6 +130,32 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
       return list({ kind: "event_hero" });
     case "/admin/delivery-ads/manage":
       return list({ domain: "delivery" });
+    case "/admin/delivery-ads/first-party/new":
+      return build("/admin/advertising/new/delivery_banner", { copyFrom: first(sp.copyFrom) || null });
+    case "/admin/trade-ad-policies":
+      return "/admin/advertising/products?tab=point";
+    case "/admin/delivery-ads/commercial-settings":
+      return "/admin/advertising/products?tab=cash";
+    case "/admin/delivery-ads/inventory":
+      return build("/admin/advertising/placements", { domain: "delivery" });
+    case "/admin/platform-promotion/intro":
+      // 인트로 전체 설정(켜기·OS 복귀)은 자리·순서 › 앱 인트로에 있다 (v4 재감사 4 · 2026-12-01)
+      return "/admin/advertising/placements?spot=app_intro";
+    case "/admin/delivery-ads/cash-charges":
+      return build("/admin/advertising/charges", {
+        charge: "cash",
+        requestId: first(sp.requestId) || null,
+        store_id: first(sp.store_id) || first(sp.storeId) || null,
+        status: cashChargeStatusOfLegacy(first(sp.status)),
+      });
+    case "/admin/point-charges":
+    case "/admin/trade/point-charges":
+    case "/admin/community/point-charges":
+      return build("/admin/advertising/charges", {
+        charge: "point",
+        requestId: first(sp.requestId) || null,
+        status: pointChargeStatusOfLegacy(first(sp.status)),
+      });
     case "/admin/ad-applications": {
       const d = first(sp.domain).toLowerCase();
       if (d === "trade" || d === "community") return build("/admin/advertising/ads", { group: "promotion", domain: d });
@@ -137,3 +177,78 @@ export function adsConsoleOverviewLegacyRedirect(sp: LegacySearchParams): string
   if (!legacyKeys.some((k) => first(sp[k]))) return null;
   return build("/admin/advertising/ads", adsConsoleListQueryFromLegacy(sp));
 }
+
+/** 옛 충전 화면 상태 거름 → 충전 승인 거름 (`open`·`approved`·`rejected`·`all` — 모르는 값·대기 = 기본 「처리 대기」) */
+function pointChargeStatusOfLegacy(raw: string): string | null {
+  const v = raw.toLowerCase();
+  return v === "all" || v === "approved" || v === "rejected" ? v : null;
+}
+function cashChargeStatusOfLegacy(raw: string): string | null {
+  const v = raw.toLowerCase();
+  return v === "all" || v === "approved" || v === "rejected" ? v : null;
+}
+
+/**
+ * 종류별 옛 편집 화면 → 광고 상세 후보 종류 (광고 설계 v4 7-19).
+ * 한 주소가 여러 종류일 수 있으면(DIPICK 배너/매장 홍보 · 운영/매장 팝업) 후보를 순서대로 두고, 서버가 실제 있는 행으로 고른다.
+ * 피드 배너 캠페인은 종류와 상세 id 가 함께 바뀔 수 있어(회원 신청 행 = 신청 id) `feed_campaign` 으로 따로 푼다.
+ */
+export const ADS_CONSOLE_LEGACY_EDIT_ROUTES = {
+  "/admin/feed-ads/[campaignId]/edit": "feed_campaign",
+  "/admin/feed-ad-requests/[id]": ["feed_member"],
+  "/admin/delivery-ads/[campaignId]": ["delivery_banner", "delivery_sponsored"],
+  "/admin/platform-popup/[campaignId]": ["popup_admin", "popup_owner"],
+  "/admin/platform-popup/requests/[requestId]": ["popup_owner"],
+  "/admin/ptr-reveal-ads/[campaignId]": ["ptr"],
+  "/admin/my/banners/[id]/edit": ["my_banner"],
+} as const satisfies Record<string, "feed_campaign" | readonly AdsConsoleKind[]>;
+
+export type AdsConsoleLegacyEditRoute = keyof typeof ADS_CONSOLE_LEGACY_EDIT_ROUTES;
+
+const LEGACY_ID_RE = /^[0-9A-Za-z_-]{1,80}$/;
+
+/** 옛 편집 화면 id 가 상세 주소로 쓸 수 있는 값인지 (상세 라우트와 같은 규칙) */
+export function isAdsConsoleLegacyEditId(id: string | null | undefined): id is string {
+  return typeof id === "string" && LEGACY_ID_RE.test(id);
+}
+
+/** 상세 주소 (수정 모드로 열지는 화면이 정한다 — 옛 편집 화면에서 왔으면 `edit=1`) */
+export function adsConsoleLegacyEditTargetHref(kind: AdsConsoleKind, id: string): string {
+  return `/admin/advertising/ads/${encodeURIComponent(kind)}/${encodeURIComponent(id)}?edit=1`;
+}
+
+/** 행을 찾지 못했을 때 — 그 종류의 전체 광고 목록 (끊긴 화면 대신) */
+export function adsConsoleLegacyEditFallbackHref(route: AdsConsoleLegacyEditRoute): string {
+  const c = ADS_CONSOLE_LEGACY_EDIT_ROUTES[route];
+  if (c === "feed_campaign") return "/admin/advertising/ads?group=feed_banner";
+  return build("/admin/advertising/ads", { kind: c[0] });
+}
+
+/**
+ * 넘기지 않고 남긴 옛 화면 — 광고 아닌 설정이 함께 있는 화면. 맨 위에 안내 한 줄 + 새 화면 링크 (`AdsConsoleEditorNotice`).
+ * - Partner 가입: 가입 매장 관리 (월정액 가격은 상품·가격)
+ * - 앱 홈 구성: 칸 순서·서비스 입구 등 광고 아닌 설정 (홈 배너 등록·수정·순서는 광고·배너)
+ * - 이벤트: 이벤트 관리 (이벤트 배너 노출·순서는 광고·배너)
+ */
+export const ADS_CONSOLE_EDITOR_SCREENS = {
+  partner: {
+    path: "/admin/delivery-ads/partner",
+    body: "ads_console_editor_notice_partner",
+    link: "ads_console_editor_notice_link_products",
+    href: "/admin/advertising/products?tab=cash",
+  },
+  home_layout: {
+    path: "/admin/menus/home-layout",
+    body: "ads_v4_f_notice_home_layout",
+    link: "ads_v4_f_notice_link_home_banners",
+    href: "/admin/advertising/placements?spot=app_home_banner",
+  },
+  platform_events: {
+    path: "/admin/platform-events",
+    body: "ads_v4_f_notice_platform_events",
+    link: "ads_v4_f_notice_link_event_banners",
+    href: "/admin/advertising/placements?spot=app_event_banner",
+  },
+} as const satisfies Record<string, { path: string; body: MessageKey; link: MessageKey; href: string }>;
+
+export type AdsConsoleEditorScreen = keyof typeof ADS_CONSOLE_EDITOR_SCREENS;

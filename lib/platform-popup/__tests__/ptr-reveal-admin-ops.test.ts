@@ -67,16 +67,19 @@ function fakeSb(campaign: { status: string; presentation_type: string } | null, 
 }
 
 describe("PTR admin — image variant delete", () => {
-  it("phone band cannot be deleted while live", async () => {
-    const { sb } = fakeSb({ status: "active", presentation_type: "ptr_reveal" });
-    expect(await removePlatformPopupPtrBandVariant(sb, { campaignId: "c1", adminUserId: "a", variant: "default" })).toMatchObject({ ok: false, error: "ptr_default_band_required_live" });
+  // 광고 설계 v4 §3-7 (2026-12-01): 필수 = 태블릿 띠 + 로고 · 휴대폰 띠 선택
+  it("tablet band and logo cannot be deleted while live", async () => {
+    for (const variant of ["tablet", "logo"]) {
+      const { sb } = fakeSb({ status: "active", presentation_type: "ptr_reveal" });
+      expect(await removePlatformPopupPtrBandVariant(sb, { campaignId: "c1", adminUserId: "a", variant })).toMatchObject({ ok: false, error: "ptr_band_required_live" });
+    }
   });
-  it("tablet band delete on a live ad → only that variant rejected, campaign back to review", async () => {
+  it("phone band delete on a live ad → only that variant rejected, campaign back to review", async () => {
     const { sb, calls } = fakeSb({ status: "active", presentation_type: "ptr_reveal" });
-    const r = await removePlatformPopupPtrBandVariant(sb, { campaignId: "c1", adminUserId: "a", variant: "tablet" });
+    const r = await removePlatformPopupPtrBandVariant(sb, { campaignId: "c1", adminUserId: "a", variant: "default" });
     expect(r).toMatchObject({ ok: true, revertedToReview: true, removed: 1 });
     const rm = calls.find((c) => c.table === "platform_popup_creatives" && c.op === "update")!;
-    expect(rm.filters).toMatchObject({ campaign_id: "c1", status: "ready", variant: "tablet" });
+    expect(rm.filters).toMatchObject({ campaign_id: "c1", status: "ready", variant: "default" });
     expect(calls.some((c) => c.table === "platform_popup_campaigns" && c.op === "update" && (c.values as { status?: string }).status === "pending_review")).toBe(true);
   });
   it("draft: phone band delete allowed, no review flip", async () => {

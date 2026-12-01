@@ -127,11 +127,11 @@ describe("Admin Action Queue — count = CTA list (감사 2026-11-24)", () => {
       { key: "cash_charges", count: 2, status: "ok", inTotal: true, nextActor: "admin", listHref: "/b" },
       { key: "reports", count: null, status: "unavailable", inTotal: true, nextActor: "admin", listHref: "/c" },
     ];
-    // user_charges → store-finance-admin + points-charge; cash_charges → store-finance-admin + delivery-ads-cash-queue
-    expect(sumAdminQueueCountsForMenuKeys(["store-finance-admin", "points-charge"], cats)).toBe(5);
-    expect(sumAdminQueueCountsForMenuKeys(["points-charge"], cats)).toBe(3);
+    // 광고 설계 v4 7-18 (2026-12-01): user_charges · cash_charges → store-finance-admin + ads-authority-charge-inquiry (충전 승인 한 곳)
+    expect(sumAdminQueueCountsForMenuKeys(["store-finance-admin", "ads-authority-charge-inquiry"], cats)).toBe(5);
+    expect(sumAdminQueueCountsForMenuKeys(["ads-authority-charge-inquiry"], cats)).toBe(5);
     expect(sumAdminQueueCountsForMenuKeys([], cats)).toBe(0);
     expect(menuKeysHaveUnavailableAdminQueue(["reports-posts"], cats)).toBe(true);
-    expect(menuKeysHaveUnavailableAdminQueue(["points-charge"], cats)).toBe(false);
+    expect(menuKeysHaveUnavailableAdminQueue(["ads-authority-charge-inquiry"], cats)).toBe(false);
   });
 });

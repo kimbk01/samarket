@@ -59,7 +59,7 @@ import {
 } from "@/lib/ads/feed-ad-slot-policy";
 import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 import { resolveCommunityFeedSurface } from "@/lib/community/resolve-community-feed-surface";
-import { feedAdPoolRefreshDelayMs, type FeedAdPublicCampaign } from "@/lib/ads/feed-ad-public-projection";
+import { useFeedAdPool } from "@/lib/ads/use-feed-ad-pool";
 import type { ActiveAdFeedItem } from "@/lib/ads/types";
 import {
   communityFeedBannerAllowedForSearch,
@@ -407,9 +407,6 @@ export function CommunityFeed({
   const firstCardPaintQueryKeyRef = useRef("");
   const [err, setErr] = useState("");
   const [topAds, setTopAds] = useState<ActiveAdFeedItem[]>([]);
-  const [feedAdPool, setFeedAdPool] = useState<FeedAdPublicCampaign[] | null>(null);
-  /** PV-3 — 서버가 정한 `validUntil` 에 다시 부른다(화면은 기간을 판정하지 않는다). */
-  const [feedAdPoolTick, setFeedAdPoolTick] = useState(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef(bootNextOffset);
   /** latest continue — keyset token from last successful page */
@@ -633,7 +630,20 @@ export function CommunityFeed({
   const feedRevisitGate = useHubDataRevisitGate();
   const topAdsRevisitGate = useHubDataRevisitGate();
   const feedAdPoolRevisitGate = useHubDataRevisitGate();
-  const feedAdPoolRefreshAtRef = useRef<number | null>(null);
+  /** Feed Banner pool — 자리마다 한 번 · 서버 `validUntil` · 재진입 60초 · 당겨서 새로고침 1회 (`useFeedAdPool`) */
+  const feedAdPoolQuery = useMemo(() => {
+    if (!feedAdSurface.placement) return null;
+    const qs = new URLSearchParams({ domain: "community", placement: feedAdSurface.placement, pool: "1" });
+    if (feedAdSurface.topicSlug) qs.set("topicSlug", feedAdSurface.topicSlug);
+    return qs.toString();
+  }, [feedAdSurface.placement, feedAdSurface.topicSlug]);
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery, feedAdPoolRevisitGate, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId(feedAdSurface.surfaceKey);
+      setFeedAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const fetchPage = useCallback(
     async (
@@ -1135,6 +1145,8 @@ export function CommunityFeed({
     // 라운지 배너: 당겨 새로고침 = 이 화면의 자리·순서 새로 섞기 (세션 id 새로 만들고 다시 읽게 함)
     renewFeedAdSessionId(feedAdSurface.surfaceKey);
     setFeedAdShuffleEpoch((n) => n + 1);
+    // 광고 풀도 다시 받는다 — 어드민에서 새로 켠·재개한 광고가 열린 앱에 나오게 (풀 재조회 시각 = 광고 끝 시각 · 2026-12-01)
+    refreshFeedAdPool();
     feedSessionRef.current += 1;
     const session = feedSessionRef.current;
     const topicRefresh = fetchPhilifeNeighborhoodTopicOptions()
@@ -1150,7 +1162,7 @@ export function CommunityFeed({
     /* 주제 칩은 부가 갱신 — 결과 판정은 피드 본문 기준 */
     const [feedOutcome] = await Promise.all([fetchPage(0, false, session, false, true), topicRefresh]);
     return feedOutcome;
-  }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage, feedAdSurface.surfaceKey]);
+  }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage, feedAdSurface.surfaceKey, refreshFeedAdPool]);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {
@@ -1222,60 +1234,6 @@ export function CommunityFeed({
     };
   }, [category, feedNeedsRegionButMissing, topAdsRevisitGate]);
 
-  /** Feed Banner pool — one fetch per surface (slot selection is local). */
-  useEffect(() => {
-    if (!feedAdSurface.placement) {
-      setFeedAdPool(null);
-      /** 광고 풀을 비웠으니 기록도 지운다 — 60초 안에 광고 자리가 있는 탭으로 돌아와도 다시 받게 */
-      feedAdPoolRevisitGate.reset();
-      feedAdPoolRefreshAtRef.current = null;
-      return;
-    }
-    let cancelled = false;
-    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const qs = new URLSearchParams({
-      domain: "community",
-      placement: feedAdSurface.placement,
-      pool: "1",
-    });
-    if (feedAdSurface.topicSlug) qs.set("topicSlug", feedAdSurface.topicSlug);
-    const key = `feed-ad-pool:${qs.toString()}`;
-    const gateKey = `${key}:${feedAdPoolTick}`;
-    /** D1 §4 — 다시 보일 때 60초 안이면 다시 받지 않고, 서버가 정한 다음 재조회 시각만 다시 건다 */
-    if (feedAdPoolRevisitGate.isFresh(gateKey)) {
-      const at = feedAdPoolRefreshAtRef.current;
-      if (at != null) {
-        refreshTimer = setTimeout(
-          () => setFeedAdPoolTick((n) => n + 1),
-          Math.max(0, at - Date.now())
-        );
-      }
-      return () => {
-        if (refreshTimer) clearTimeout(refreshTimer);
-      };
-    }
-    void runSingleFlight(key, async () => {
-      const r = await fetch(`/api/feed-ads/active?${qs.toString()}`, {
-        credentials: "include",
-      });
-      return (await r.json()) as { campaigns?: FeedAdPublicCampaign[]; validUntil?: string | null };
-    })
-      .then((j) => {
-        if (cancelled) return;
-        setFeedAdPool(Array.isArray(j.campaigns) ? j.campaigns : []);
-        feedAdPoolRevisitGate.markLoaded(gateKey);
-        const delay = feedAdPoolRefreshDelayMs(j.validUntil);
-        feedAdPoolRefreshAtRef.current = delay != null ? Date.now() + delay : null;
-        if (delay != null) refreshTimer = setTimeout(() => setFeedAdPoolTick((n) => n + 1), delay);
-      })
-      .catch(() => {
-        if (!cancelled) setFeedAdPool([]);
-      });
-    return () => {
-      cancelled = true;
-      if (refreshTimer) clearTimeout(refreshTimer);
-    };
-  }, [feedAdSurface.placement, feedAdSurface.topicSlug, feedAdPoolTick, feedAdPoolRevisitGate]);
 
   useEffect(() => {
     const el = sentinelRef.current;

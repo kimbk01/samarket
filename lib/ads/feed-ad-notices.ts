@@ -13,6 +13,8 @@ import type { MessageKey } from "@/lib/i18n/messages";
 export type FeedAdNoticeKind =
   | "approved"
   | "rejected"
+  /** 광고 상세 「수정 요청」 — 반려(보류 포인트 해제)와 같은 처리, 회원에게 고쳐서 다시 신청하라고 알림 */
+  | "changes_requested"
   | "review_timeout"
   | "admin_ended"
   | "system_failure";
@@ -26,6 +28,10 @@ const KEYS: Record<FeedAdNoticeKind, { title: MessageKey; body: MessageKey }> =
     rejected: {
       title: "feed_ad_notice_rejected_title",
       body: "feed_ad_notice_rejected_body",
+    },
+    changes_requested: {
+      title: "feed_ad_notice_changes_requested_title",
+      body: "feed_ad_notice_changes_requested_body",
     },
     review_timeout: {
       title: "feed_ad_notice_timeout_title",

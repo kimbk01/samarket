@@ -7,6 +7,7 @@ import type { DibayPtrSnapshot } from "@/lib/ui/ptr/create-dibay-ptr-store";
 import {
   computePtrBandLayout,
   PTR_BAND_SPECS,
+  pickPtrBandForDevice,
   resolvePtrBandVariantForViewport,
 } from "@/lib/platform-popup/ptr-reveal-contract";
 import type { PtrRevealAd } from "@/lib/platform-popup/ptr-reveal-payload";
@@ -199,17 +200,22 @@ function PreviewFrame({
   const frameW = landscape ? device.h : device.w;
   const snap = useMemo(() => snapshotFor(state, holdPx), [state, holdPx]);
   const store = useMemo(() => staticStore(snap), [snap]);
-  const variant = resolvePtrBandVariantForViewport(frameW);
+  const deviceVariant = resolvePtrBandVariantForViewport(frameW);
   const effectiveAd = state === "no_ad" ? null : ad;
-  const band = effectiveAd ? (variant === "tablet" ? effectiveAd.bands.tablet : effectiveAd.bands.default) : null;
+  // 광고 설계 v4 §3-7: 휴대폰 띠가 없으면 휴대폰은 태블릿 띠를 태블릿 배치(가운데 잘림)로 — 앱과 같은 판정
+  const picked = effectiveAd ? pickPtrBandForDevice(effectiveAd.bands, deviceVariant) : null;
+  const band = picked?.band ?? null;
+  const variant = picked?.layoutVariant ?? deviceVariant;
+  const phoneFallback = picked?.phoneFallback ?? false;
   const slotH = snap.pullPx;
   // crop% / layout readout 는 pull=106(슬롯 최대) 기준 — 기기 실측과 동일 비교점
   const layoutAtMax = computePtrBandLayout({
     variant,
     frameWidthPx: frameW,
     slotHeightPx: DIBAY_PTR_MAX_PX,
+    phoneFallback,
   });
-  const layout = computePtrBandLayout({ variant, frameWidthPx: frameW, slotHeightPx: slotH });
+  const layout = computePtrBandLayout({ variant, frameWidthPx: frameW, slotHeightPx: slotH, phoneFallback });
   const spec = PTR_BAND_SPECS[variant];
   const cropL = Math.max(0, layoutAtMax.visible.x0);
   const cropR = Math.max(0, 1 - layoutAtMax.visible.x1);
@@ -217,7 +223,7 @@ function PreviewFrame({
   // 미리보기 표시 폭 — 최대 640px 로 축소(레이아웃 폭은 실제 기기 CSS px 유지)
   const scale = Math.min(1, 640 / frameW);
 
-  const missingTablet = Boolean(effectiveAd && variant === "tablet" && !effectiveAd.bands.tablet);
+  const missingTablet = Boolean(effectiveAd && deviceVariant === "tablet" && !effectiveAd.bands.tablet);
 
   return (
     <div className="space-y-1" data-admin-ptr-preview-device={device.id}>

@@ -178,9 +178,11 @@ describe("Admin Action Queue registry contract", () => {
       { key: "settlements_actionable", count: null, status: "unavailable", inTotal: true, nextActor: "admin", listHref: "/c" },
     ] as const;
     expect(sumAdminQueueCountsForMenuKey("store-finance-admin", cats)).toBe(5);
-    expect(sumAdminQueueCountsForMenuKey("points-charge", cats)).toBe(3);
+    // 광고 설계 v4 7-18 (2026-12-01): Cash·Point 충전 승인 = 광고·배너 › 충전 승인 한 메뉴 (옛 「포인트 충전」 메뉴 없음)
+    expect(sumAdminQueueCountsForMenuKey("ads-authority-charge-inquiry", cats)).toBe(5);
+    expect(sumAdminQueueCountsForMenuKey("points-charge", cats)).toBe(0);
     expect(menuKeyHasUnavailableAdminQueue("store-settlements-admin", cats)).toBe(true);
-    expect(menuKeyHasUnavailableAdminQueue("points-charge", cats)).toBe(false);
+    expect(menuKeyHasUnavailableAdminQueue("ads-authority-charge-inquiry", cats)).toBe(false);
   });
 
   it("99+ only when the valid total is ≥ 100", () => {

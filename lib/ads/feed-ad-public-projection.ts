@@ -6,6 +6,7 @@
  * 기간 판정은 서버가 한다(지금 노출 가능한 것만, 순서대로). 화면은 다시 판정하지 않고, 응답의 `validUntil`(다음 재조회 시각)만 본다.
  */
 import { feedAdCampaignAdvertiserName } from "@/lib/ads/feed-ad-advertiser-name";
+import { normalizeFeedAdWideAnchor, type FeedAdWideAnchor } from "@/lib/ads/feed-ad-community-card";
 import type {
   FeedAdCampaignView,
   FeedAdDestinationType,
@@ -18,6 +19,8 @@ export type FeedAdPublicSlide = {
   imageUrl: string;
   /** 라운지 배너 와이드형(3.6:1) — 없으면 "" */
   imageUrlWide: string;
+  /** 라운지 배너 넓은 칸 안전 띠 위치 (v4 §4) — 없으면 가운데 */
+  wideAnchor?: FeedAdWideAnchor;
   altText: string;
   headline: string;
   description: string;
@@ -74,6 +77,7 @@ export function projectFeedAdPublicCampaign(c: FeedAdCampaignView): FeedAdPublic
       sortOrder: s.sortOrder,
       imageUrl: s.imageUrl,
       imageUrlWide: s.imageUrlWide ?? "",
+      wideAnchor: normalizeFeedAdWideAnchor(s.wideAnchor),
       altText: s.altText,
       headline: s.headline,
       description: s.description,

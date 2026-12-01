@@ -35,7 +35,9 @@ export type FeedAdDestinationType =
   | "community_post"
   | "store"
   | "internal_page"
-  | "external_url";
+  | "external_url"
+  /** 연결 없음 (그림만) — 라운지 피드 배너만 (DS-3 예외 · Owner 2026-12-01) */
+  | "none";
 
 import {
   FEED_AD_SLOT_AFTER_CONTENT_COUNT,
@@ -69,6 +71,8 @@ export type FeedAdCreativeSlide = {
   imageUrl: string;
   /** 라운지 배너 와이드형(3.6:1) — 없으면 "" (`lib/ads/feed-ad-community-card.ts`) */
   imageUrlWide?: string;
+  /** 라운지 배너 넓은 칸 안전 띠 위치 top|center|bottom — 없으면 가운데 (광고 설계 v4 §4 · `image_wide_anchor`) */
+  wideAnchor?: string;
   altText: string;
   headline: string;
   description: string;

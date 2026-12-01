@@ -58,7 +58,9 @@ describe("customer-platform menu IA (CUT J)", () => {
   it("member points live under finance workspace (not dissolved common)", () => {
     expect(findAdminMenuByKey(adminMenu, "common")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "finance-member-point")).toBeTruthy();
-    expect(findAdminMenuByKey(adminMenu, "points-charge")?.path).toBe("/admin/point-charges");
+    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (재무 메뉴 중복 제거)
+    expect(findAdminMenuByKey(adminMenu, "points-charge")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "ads-authority-charge-inquiry")?.path).toBe("/admin/advertising/charges");
     expect(adminMenu.some((w) => w.key === "finance")).toBe(true);
   });
 

@@ -105,7 +105,8 @@ describe("R2 · MB-01 거래 회원 계정 정지 = users", () => {
 
 describe("R2 · FN-01 거래 포인트 쓰기 = point", () => {
   it("메뉴 · 화면 작업 · API 같은 키 (조회 GET 은 거래 가드 유지)", () => {
-    expectMatrix((a) => menuVisible("/admin/trade/point-charges", a), [false, true, true], "menu point-charges");
+    // 광고 설계 v4 7-18 (2026-12-01): 마켓 포인트 충전 메뉴는 빠지고 옛 주소는 광고·배너 › 충전 승인으로 넘긴다 (접근표 point 키는 그대로)
+    expectMatrix((a) => canAccessAdminRoute("/admin/trade/point-charges", a), [false, true, true], "route point-charges");
     expectMatrix((a) => menuVisible("/admin/trade/points", a), [true, true, true], "menu trade points (조회)");
     expectMatrix((a) => canActOnAdminRoute("/admin/trade/points", a), [false, true, true], "action adjust");
     expect(resolveAdminRouteActionState({ href: "/admin/trade/points", actor: OPERATOR, actorLoading: false }).reason).toContain(

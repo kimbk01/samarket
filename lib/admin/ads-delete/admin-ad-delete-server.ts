@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/access/admin-ads-authority";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import {
+  ADMIN_AD_DELETE_PREVIEW_REASON,
   adminAdDeleteErrorMessageKey,
   adminAdDeleteErrorStatus,
   parseAdminAdDeletePlan,
@@ -40,7 +41,8 @@ export async function parseAdminAdDeleteBody(req: Request): Promise<ParsedBody |
   if (!isAdminAdDeleteKind(raw.kind)) return adminAdDeleteError("invalid_kind");
   const id = typeof raw.id === "string" ? raw.id.trim() : "";
   if (!UUID_RE.test(id)) return adminAdDeleteError("invalid_id");
-  const reason = parseAdminReason(raw.reason);
+  // 미리보기(쓰기 없음)는 확인창에서 사유를 받기 전에 부른다 — DB 가 사유 2자를 요구하므로 고정 표시값을 넘긴다(감사·기록에 남지 않음).
+  const reason = parseAdminReason(raw.reason) ?? (raw.preview === true ? ADMIN_AD_DELETE_PREVIEW_REASON : null);
   if (!reason) return adminAdDeleteError("reason_required");
   return { kind: raw.kind, id, reason, raw };
 }

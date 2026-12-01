@@ -51,7 +51,9 @@ describe("admin-workspace-routing (CUT J)", () => {
     expect(resolveActiveWorkspace("/admin/reports/log", "master").id).toBe("members");
     expect(resolveActiveWorkspace("/admin/audit-logs", "master").id).toBe("members");
     expect(resolveActiveWorkspace("/admin/finance", "master").id).toBe("finance");
-    expect(resolveActiveWorkspace("/admin/point-charges", "master").id).toBe("finance");
+    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 (옛 주소도 광고·배너에서 열림)
+    expect(resolveActiveWorkspace("/admin/point-charges", "master").id).toBe("ads");
+    expect(resolveActiveWorkspace("/admin/points/ledger", "master").id).toBe("finance");
     expect(resolveActiveWorkspace("/admin/delivery-ads", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/feed-ads", "master").id).toBe("ads");
     // 광고 어드민 통합 (2026-12-01): 팝업은 광고 종류 — 편집 상세는 광고·배너

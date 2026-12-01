@@ -22,7 +22,13 @@ export function mapAdminRejectFeedAdRequestErrorStatus(error: string): number {
 export async function adminRejectFeedAdRequest(
   sb: SupabaseClient,
   req: Request,
-  input: { requestId: string; reason: string; actorId: string }
+  input: {
+    requestId: string;
+    reason: string;
+    actorId: string;
+    /** 회원 알림 종류 — 광고 상세 「수정 요청」(반려 + 사유 앞 「수정 요청:」)이면 changes_requested · 기본 rejected */
+    noticeKind?: "rejected" | "changes_requested";
+  }
 ): Promise<AdminRejectFeedAdRequestResult> {
   const reason = String(input.reason ?? "").trim().slice(0, 500);
   if (!reason) return { ok: false, error: "reason_required", httpStatus: 400 };
@@ -61,7 +67,7 @@ export async function adminRejectFeedAdRequest(
     await notifyFeedAdMember(sb, {
       userId: owner.userId,
       requestId: input.requestId,
-      kind: "rejected",
+      kind: input.noticeKind === "changes_requested" ? "changes_requested" : "rejected",
       domain: owner.domain,
       reason,
     });

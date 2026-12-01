@@ -74,13 +74,12 @@ import { TradeMarketPullRefreshRegister } from "@/components/trade/TradeMarketPu
 import { resolveTradeMarketPullRefreshRouteKey } from "@/lib/trade/trade-market-pull-refresh-surface";
 import { Fragment } from "react";
 import { FeedAdBannerCarousel } from "@/components/ads/FeedAdBannerCarousel";
-import { feedAdPoolRefreshDelayMs, type FeedAdPublicCampaign } from "@/lib/ads/feed-ad-public-projection";
+import { useFeedAdPool } from "@/lib/ads/use-feed-ad-pool";
 import {
   feedAdSlotSeed,
   shouldInjectFeedAdAtContentIndex,
 } from "@/lib/ads/feed-ad-slot-policy";
 import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
-import { runSingleFlight } from "@/lib/http/run-single-flight";
 import {
   fetchTradeListingVisibility,
   mergeFavoriteMapWithServer,
@@ -556,17 +555,31 @@ export function PostListByCategory({
    * (광고 어드민 통합 설계 §6 · 정보공유와 같은 규칙: 앱 열기·당겨 새로고침마다 무작위).
    */
   const [tradeCategoryAdShuffleEpoch, setTradeCategoryAdShuffleEpoch] = useState(0);
+  /** Feed Banner pool — 자리마다 한 번 · 서버 `validUntil` · 당겨서 새로고침 1회 (`useFeedAdPool`) */
+  const feedAdPoolQuery = useMemo(
+    () => new URLSearchParams({ domain: "trade", placement: "TRADE_CATEGORY", pool: "1", categoryId }).toString(),
+    [categoryId]
+  );
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(feedAdPoolQuery, null, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId(`trade:category:${categoryId}`);
+      setTradeCategoryAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });
     renewFeedAdSessionId(`trade:category:${categoryId}`);
     setTradeCategoryAdShuffleEpoch((n) => n + 1);
+    // 광고 풀도 다시 받는다 — 어드민에서 새로 켠·재개한 광고가 열린 앱에 나오게 (2026-12-01)
+    refreshFeedAdPool();
     allowRscBootstrapFeedRef.current = false;
     listFeedEpochRef.current += 1;
     favoriteFetchEpochRef.current += 1;
     /* page 1 리셋은 성공 커밋 시 load 내부에서 — 실패 시 기존 페이지 유지 */
     return load(1, { forceFreshRankedWindow: true, background: true });
-  }, [load, categoryId]);
+  }, [load, categoryId, refreshFeedAdPool]);
 
   const tradePullRefreshRegister =
     pullRefreshRouteKey != null ? (
@@ -860,40 +873,6 @@ export function PostListByCategory({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- epoch 는 당겨 새로고침 뒤 저장값을 다시 읽는 신호
     [tradeCategorySurfaceKey, tradeCategoryAdShuffleEpoch]
   );
-  /** Feed Banner pool — one fetch per surface (slot selection is local). Community FIX-8 parity. */
-  const [feedAdPool, setFeedAdPool] = useState<FeedAdPublicCampaign[] | null>(null);
-  /** PV-3 — 서버가 정한 `validUntil` 에 다시 부른다(화면은 기간을 판정하지 않는다). */
-  const [feedAdPoolTick, setFeedAdPoolTick] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const qs = new URLSearchParams({
-      domain: "trade",
-      placement: "TRADE_CATEGORY",
-      pool: "1",
-      categoryId,
-    });
-    const key = `feed-ad-pool:${qs.toString()}`;
-    void runSingleFlight(key, async () => {
-      const r = await fetch(`/api/feed-ads/active?${qs.toString()}`, {
-        credentials: "include",
-      });
-      return (await r.json()) as { campaigns?: FeedAdPublicCampaign[]; validUntil?: string | null };
-    })
-      .then((j) => {
-        if (cancelled) return;
-        setFeedAdPool(Array.isArray(j.campaigns) ? j.campaigns : []);
-        const delay = feedAdPoolRefreshDelayMs(j.validUntil);
-        if (delay != null) refreshTimer = setTimeout(() => setFeedAdPoolTick((n) => n + 1), delay);
-      })
-      .catch(() => {
-        if (!cancelled) setFeedAdPool([]);
-      });
-    return () => {
-      cancelled = true;
-      if (refreshTimer) clearTimeout(refreshTimer);
-    };
-  }, [categoryId, feedAdPoolTick]);
   const skinKey = category?.icon_key ?? undefined;
   const categorySlug = category?.slug ?? null;
   const fieldComposition = category?.settings?.field_composition ?? null;

@@ -19,14 +19,14 @@ import {
   releaseHeldPointsForFeedAdRequest,
   uncaptureFeedAdPointHold,
 } from "@/lib/ads/feed-ad-request-point-flow";
-import { feedAdDestinationRef } from "@/lib/ads/feed-ad-destination";
+import { feedAdDestinationRef, feedAdDomainAllowsNoDestination } from "@/lib/ads/feed-ad-destination";
 import { normalizeFeedAdTopicSlug } from "@/lib/ads/feed-ad-placement";
 import { memberFeedAdCampaignName } from "@/lib/ads/feed-ad-advertiser-name";
 import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capacity-server";
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
-import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdCommunitySlidesPairError, normalizeFeedAdWideAnchor } from "@/lib/ads/feed-ad-community-card";
 
 export type ApproveFeedAdRequestResult =
   | { ok: true; status: "active"; campaignId: string }
@@ -169,7 +169,10 @@ export async function approveFeedAdRequest(
   for (const c of slides) {
     const urls = [
       String((c as { image_url?: string }).image_url ?? ""),
-      ...(communityRequest ? [String((c as { image_url_wide?: string | null }).image_url_wide ?? "")] : []),
+      // v4 §4: 넓은 화면용 그림은 선택 — 있을 때만 주소 검사
+      ...(communityRequest && String((c as { image_url_wide?: string | null }).image_url_wide ?? "").trim()
+        ? [String((c as { image_url_wide?: string | null }).image_url_wide ?? "")]
+        : []),
     ];
     const badUrl = urls.find((u) => !isProductionReachableFeedAdCreativeUrl(u));
     if (badUrl !== undefined) {
@@ -182,7 +185,11 @@ export async function approveFeedAdRequest(
   }
 
   // DS-3 · C-1: 목적지 없음(또는 깨진 목적지) 신청은 승인하지 않는다 — 누르면 반응 없는 배너 금지
+  // DS-3 예외 (Owner 2026-12-01): 라운지 신청의 「연결 없음 (그림만)」은 승인한다(글 확인 없음)
+  const imageOnly =
+    String(row.destination_type ?? "") === "none" && feedAdDomainAllowsNoDestination(String(row.domain ?? ""));
   if (
+    !imageOnly &&
     !feedAdDestinationRef({
       destinationType: row.destination_type,
       destinationId: row.destination_id,
@@ -196,7 +203,7 @@ export async function approveFeedAdRequest(
    * FB-05 (광고 감사 · 2026-11-27): 승인 시점에도 연결한 글이 **신청자 본인의 공개 글**인지 다시 확인 —
    * 신청 뒤 글을 숨기거나 지우면 돈 받고 누르면 안 열리는 배너가 된다. 신청 POST 와 같은 함수(보류 포인트는 그대로).
    */
-  {
+  if (!imageOnly) {
     const destCheck = await checkMemberFeedAdDestination(sb, String(row.user_id ?? ""), {
       destinationType: String(row.destination_type ?? ""),
       destinationId: String(row.destination_id ?? ""),
@@ -303,6 +310,10 @@ export async function approveFeedAdRequest(
           sort_order: i + 1,
           image_url: String(cr.image_url ?? ""),
           ...(communityRequest ? { image_url_wide: String(cr.image_url_wide ?? "") || null } : {}),
+          // 광고 설계 v4 §4: 넓은 칸 안전 띠 위치 — 신청 행에 칸이 있을 때만(마이그레이션 전엔 없음 → 가운데)
+          ...(communityRequest && cr.image_wide_anchor != null
+            ? { image_wide_anchor: normalizeFeedAdWideAnchor(cr.image_wide_anchor) }
+            : {}),
           alt_text: String(cr.alt_text ?? ""),
           headline: String(cr.headline ?? ""),
           is_active: true,

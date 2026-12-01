@@ -1,11 +1,11 @@
-import { Suspense } from "react";
-import { AdminCommunityPointChargesPage } from "@/components/admin/community/charges/AdminCommunityPointChargesPage";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 
-/** 포인트 충전 신청 — 거래 Admin 범위 (커뮤니티와 같은 화면·같은 처리) */
-export default function AdminTradePointChargesRoute() {
-  return (
-    <Suspense fallback={null}>
-      <AdminCommunityPointChargesPage scope="trade" />
-    </Suspense>
-  );
+/** 옛 주소 — 마켓 포인트 충전 → 광고·배너 › 충전 승인. 광고 설계 v4 7-18·7-19 (2026-12-01): 같은 값을 두 곳에서 고치지 않게 넘긴다. */
+export default async function LegacyAdsRedirectPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  redirect(adsConsoleLegacyRedirectHref("/admin/trade/point-charges", (await searchParams) ?? {}));
 }

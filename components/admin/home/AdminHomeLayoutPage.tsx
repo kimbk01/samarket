@@ -1,13 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
-import { HomeHeroBannerPreview } from "@/components/home-hub/HomeHeroBannerCard";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -16,26 +15,15 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/message-key";
 import {
   cloneHomeLayout,
-  emptyHomeText,
-  HOME_AUDIENCES,
-  HOME_BANNER_CTA_MAX,
-  HOME_BANNER_HERO_RATIO,
-  HOME_BANNER_IMAGE_PX,
-  HOME_BANNER_RATIO_CSS,
-  HOME_BANNER_TITLE_MAX,
-  HOME_BANNERS_MAX,
   HOME_MENU_CATALOG,
-  HOME_MENU_KEYS,
   HOME_POST_SORTS,
   HOME_POSTS_MAX,
   HOME_POSTS_MIN,
   HOME_SECTION_DEFAULT_TITLE_KEYS,
   HOME_SERVICE_TILE_ORDER,
-  stripHomeBannerMarks,
   HOME_SECTION_LABEL_KEYS,
   HOME_SECTION_TITLE_MAX,
   HOME_SECTIONS_MEMBER_ONLY,
-  HOME_SERVICE_IMAGE_PX,
   HOME_SERVICE_TITLE_MAX,
   HOME_STORE_AUTO_FILTERS,
   HOME_STORE_MANUAL_MENUS_MAX,
@@ -49,8 +37,6 @@ import {
   isSafeHomeHref,
   isSafeHomeImageUrl,
   type HomeAudience,
-  type HomeBannerConfig,
-  type HomeBannerRatio,
   type HomeLayoutConfig,
   type HomePostSortKey,
   type HomeSectionKey,
@@ -261,217 +247,6 @@ function Thumb({ src, size = 44, round = false }: { src: string | null; size?: n
   );
 }
 
-/** 이미지 올리기 — 서버가 비율·크기를 검사한다 */
-function ImageUpload({
-  tr,
-  kind,
-  ratio,
-  value,
-  onChange,
-  allowClear,
-}: {
-  tr: Tr;
-  kind: "banner" | "service";
-  ratio: HomeBannerRatio;
-  value: string;
-  onChange: (url: string) => void;
-  allowClear?: boolean;
-}) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const spec = kind === "banner" ? HOME_BANNER_IMAGE_PX[ratio] : HOME_SERVICE_IMAGE_PX;
-  const specText =
-    kind === "banner"
-      ? tr("admin_home_layout_image_spec_banner", { ratio, w: spec.w, h: spec.h, minW: spec.minW, minH: spec.minH })
-      : tr("admin_home_layout_image_spec_service", { w: spec.w, h: spec.h, minW: spec.minW, minH: spec.minH });
-
-  const upload = async (file: File) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const fd = new FormData();
-      fd.set("kind", kind);
-      fd.set("ratio", kind === "banner" ? ratio : "1:1");
-      fd.set("file", file);
-      const res = await fetch("/api/admin/home-layout/upload", { method: "POST", body: fd, credentials: "include" });
-      const data = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        url?: string;
-        error?: string;
-        width?: number;
-        height?: number;
-        minWidth?: number;
-        minHeight?: number;
-      };
-      if (!res.ok || !data.ok || !data.url) {
-        const code = data.error ?? `http_${res.status}`;
-        if (code === "ratio_mismatch") {
-          setErr(tr("admin_home_layout_upload_err_ratio", { width: data.width ?? 0, height: data.height ?? 0 }));
-        } else if (code === "image_too_small") {
-          setErr(
-            tr("admin_home_layout_upload_err_small", {
-              width: data.width ?? 0,
-              height: data.height ?? 0,
-              minW: data.minWidth ?? spec.minW,
-              minH: data.minHeight ?? spec.minH,
-            })
-          );
-        } else if (code === "invalid_type") setErr(tr("admin_home_layout_upload_err_type"));
-        else if (code === "file_too_large") setErr(tr("admin_home_layout_upload_err_size"));
-        else setErr(tr("admin_home_layout_upload_err_other", { reason: code }));
-        return;
-      }
-      onChange(data.url);
-    } catch (e) {
-      setErr(tr("admin_home_layout_upload_err_other", { reason: e instanceof Error ? e.message : "" }));
-    } finally {
-      setBusy(false);
-      if (inputRef.current) inputRef.current.value = "";
-    }
-  };
-
-  return (
-    <div className="rounded-ui-rect border border-dashed border-sam-border p-3">
-      <div className="flex items-center gap-3">
-        <span
-          className="grid shrink-0 place-items-center overflow-hidden rounded-ui-rect bg-sam-surface-muted"
-          style={{ width: 72, aspectRatio: kind === "banner" ? HOME_BANNER_RATIO_CSS[ratio] : "1 / 1" }}
-        >
-          {value ? (
-            // eslint-disable-next-line @next/next/no-img-element -- admin preview
-            <img src={value} alt="" className="h-full w-full object-cover" />
-          ) : null}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap gap-2">
-            <AdminActionButton size="sm" disabled={busy} onClick={() => inputRef.current?.click()}>
-              {busy
-                ? tr("admin_home_layout_image_uploading")
-                : value
-                  ? tr("admin_home_layout_image_replace")
-                  : tr("admin_home_layout_image_upload")}
-            </AdminActionButton>
-            {allowClear && value ? (
-              <AdminActionButton size="sm" disabled={busy} onClick={() => onChange("")}>
-                {tr("admin_home_layout_image_clear")}
-              </AdminActionButton>
-            ) : null}
-          </div>
-          <p className="mt-1 sam-text-helper text-sam-muted">{specText}</p>
-        </div>
-      </div>
-      {err ? <p className="mt-2 sam-text-helper text-sam-danger">{err}</p> : null}
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/png,image/webp,image/jpeg"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void upload(f);
-        }}
-      />
-    </div>
-  );
-}
-
-/** 미리보기 폭 — 휴대폰 · 태블릿 · PC (앱 홈 배너 칸 폭과 같은 기준) */
-const BANNER_PREVIEW_WIDTHS = { phone: 375, tablet: 768, pc: 1100 } as const;
-type BannerPreviewMode = keyof typeof BANNER_PREVIEW_WIDTHS;
-
-/** 앱 홈 배너와 같은 부품(`HomeHeroBannerCard`)으로 그리는 미리보기 */
-function BannerPreview({ banner, index, total, tr }: { banner: HomeBannerConfig; index: number; total: number; tr: Tr }) {
-  const [mode, setMode] = useState<BannerPreviewMode>("phone");
-  return (
-    <div>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="sam-text-body font-semibold">{tr("admin_home_layout_preview")}</span>
-        <Seg
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "phone", label: tr("admin_home_layout_preview_phone") },
-            { value: "tablet", label: tr("admin_home_layout_preview_tablet") },
-            { value: "pc", label: tr("admin_home_layout_preview_pc") },
-          ]}
-        />
-      </div>
-      <div className="overflow-x-auto rounded-ui-rect bg-sam-surface-muted py-3">
-        <HomeHeroBannerPreview banner={banner} index={index} total={total} width={BANNER_PREVIEW_WIDTHS[mode]} />
-      </div>
-      <p className="mt-1 sam-text-helper text-sam-muted">{tr("admin_home_layout_banner_preview_note")}</p>
-    </div>
-  );
-}
-
-/**
- * 누르면 이동 — 메뉴 목록 또는 앱 안 주소.
- * 직접 입력은 친 그대로 저장 값에 들어가고, 잘못된 주소면 저장 전 검사에서 막는다 (감사 E12 — 예전 값 남기기·「/」 자동 대입 없음).
- */
-function HrefPicker({ value, onChange, tr }: { value: string; onChange: (v: string) => void; tr: Tr }) {
-  const matched = HOME_MENU_KEYS.find((k) => HOME_MENU_CATALOG[k].href === value);
-  const [customMode, setCustomMode] = useState(() => Boolean(value) && !matched);
-  const mode = customMode ? "custom" : !value ? "none" : (matched ?? "custom");
-  const invalid = mode === "custom" && Boolean(value.trim()) && !isSafeHomeHref(value);
-  return (
-    <div className="space-y-2">
-      <select
-        className={INPUT_CLS}
-        value={mode}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "none") {
-            setCustomMode(false);
-            onChange("");
-          } else if (v === "custom") {
-            setCustomMode(true);
-            onChange("");
-          } else {
-            setCustomMode(false);
-            onChange(HOME_MENU_CATALOG[v as (typeof HOME_MENU_KEYS)[number]].href);
-          }
-        }}
-      >
-        <option value="none">{tr("admin_home_layout_href_none")}</option>
-        {HOME_MENU_KEYS.map((k) => (
-          <option key={k} value={k}>
-            {tr(HOME_MENU_CATALOG[k].labelKey)} ({HOME_MENU_CATALOG[k].href})
-          </option>
-        ))}
-        <option value="custom">{tr("admin_home_layout_href_custom")}</option>
-      </select>
-      {mode === "custom" ? (
-        <input
-          className={INPUT_CLS}
-          value={value}
-          placeholder={tr("admin_home_layout_href_custom_ph")}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      ) : null}
-      {invalid ? <p className="sam-text-helper text-sam-danger">{tr("admin_home_layout_href_invalid")}</p> : null}
-    </div>
-  );
-}
-
-/* ───────────── 배너 게시 기간 (필리핀 시간 입력 · UTC 저장) ───────────── */
-
-const PHT_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-/** 저장값(UTC ISO) → 입력칸 값(PHT `YYYY-MM-DDTHH:mm`) */
-function isoToPhtInput(iso: string): string {
-  const ms = iso ? Date.parse(iso) : NaN;
-  if (!Number.isFinite(ms)) return "";
-  return new Date(ms + PHT_OFFSET_MS).toISOString().slice(0, 16);
-}
-
-/** 입력칸 값(PHT) → 저장값(UTC ISO) */
-function phtInputToIso(v: string): string {
-  if (!v) return "";
-  const ms = Date.parse(`${v}:00+08:00`);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : "";
-}
-
 /* ───────────── 칸 제목 (제목 줄이 있는 칸) ───────────── */
 
 function SectionTitleField({
@@ -506,195 +281,42 @@ function SectionTitleField({
   );
 }
 
-/* ───────────── 탭: 상단 배너 ───────────── */
+/* ───────────── 탭: 상단 배너 (보기만) ───────────── */
 
-function newBannerId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return `b-${Date.now().toString(36)}`;
-}
+/**
+ * 홈 배너는 광고 종류라 등록·수정·순서·보이기·삭제를 광고·배너 한 곳에서 한다 (광고 설계 v4 3-9 · 7-19 · 2026-12-01).
+ * 이 탭은 지금 저장된 배너를 보기만 하고 「광고 콘솔에서 관리」로 보낸다. 데이터는 홈 구성 그대로(콘솔이 같은 값을 고친다).
+ * 이 화면의 저장은 읽은 판 번호로만 저장되므로 콘솔에서 바뀐 배너를 덮어쓰지 않는다(다른 저장이 먼저면 충돌로 멈춤).
+ */
+export const HOME_BANNERS_CONSOLE_HREF = "/admin/advertising/placements?spot=app_home_banner";
 
-function BannersTab({
-  draft,
-  setDraft,
-  tr,
-  focus,
-}: {
-  draft: HomeLayoutConfig;
-  setDraft: SetDraft;
-  tr: Tr;
-  /** 저장 검사에서 걸린 배너 — 그 배너를 골라 보여 준다 (감사 E9) */
-  focus: { id: string; nonce: number } | null;
-}) {
-  const [selId, setSelId] = useState<string | null>(draft.banners[0]?.id ?? null);
-  useEffect(() => {
-    if (focus) setSelId(focus.id);
-  }, [focus]);
-  const sel = draft.banners.find((b) => b.id === selId) ?? null;
-  const patch = (id: string, p: Partial<HomeBannerConfig>) =>
-    setDraft((d) => ({ ...d, banners: d.banners.map((b) => (b.id === id ? { ...b, ...p } : b)) }));
-
-  const add = () => {
-    const id = newBannerId();
-    const nb: HomeBannerConfig = {
-      id,
-      imageUrl: "",
-      ratio: HOME_BANNER_HERO_RATIO,
-      size: "m",
-      side: "left",
-      titleSize: "m",
-      title: emptyHomeText(),
-      body: emptyHomeText(),
-      href: "",
-      audience: "all",
-      visible: true,
-      adLabel: false,
-      chip: emptyHomeText(),
-      ctaLabel: emptyHomeText(),
-      titleMarked: emptyHomeText(),
-      startsAt: "",
-      endsAt: "",
-    };
-    setDraft((d) => ({ ...d, banners: [...d.banners, nb] }));
-    setSelId(id);
-  };
-
+function BannersTab({ draft, tr }: { draft: HomeLayoutConfig; tr: Tr }) {
+  // 삭제 표시된 배너는 앱에 안 나온다 — 광고 목록 「삭제됨」에서만 본다 (광고 설계 v4 5-1)
+  const banners = draft.banners.filter((b) => !b.deletedAt);
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      <div className={BOX_CLS}>
-        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-          <b className="sam-text-section-title">{tr("admin_home_layout_banner_list")}</b>
-          <span className="sam-text-helper text-sam-muted">{tr("admin_home_layout_banner_list_hint", { max: HOME_BANNERS_MAX })}</span>
-        </div>
-        {draft.banners.length === 0 ? <p className="sam-text-body text-sam-muted">{tr("admin_home_layout_banner_empty")}</p> : null}
-        {draft.banners.map((b, i) => {
-          const on = b.id === selId;
-          return (
-            <div
-              key={b.id}
-              className={`flex items-center gap-3 border-t border-sam-border py-2 first:border-t-0 ${on ? "-mx-4 bg-sam-primary-soft px-4" : ""}`}
-            >
-              <AdminListItemButton
-                selected={b.id === selId}
-                className="flex min-w-0 flex-1 items-center gap-3"
-                onClick={() => setSelId(b.id)}
-              >
-                <Thumb src={b.imageUrl || null} />
-                <span className="min-w-0">
-                  <span className="block truncate sam-text-body font-semibold">{b.title.ko || tr("admin_home_layout_banner_untitled")}</span>
-                  <span className="block truncate sam-text-helper text-sam-muted">
-                    {b.ratio} · {tr(AUDIENCE_LABEL[b.audience])}
-                    {b.adLabel ? ` · ${tr("home_ad")}` : ""}
-                  </span>
-                </span>
-              </AdminListItemButton>
-              <Check checked={b.visible} onChange={(v) => patch(b.id, { visible: v })} label={tr("admin_home_layout_visible")} />
-              <Arrows
-                tr={tr}
-                i={i}
-                n={draft.banners.length}
-                onMove={(dir) => setDraft((d) => ({ ...d, banners: move(d.banners, i, dir) }))}
-              />
-            </div>
-          );
-        })}
-        <div className="mt-3">
-          <AdminActionButton size="sm" disabled={draft.banners.length >= HOME_BANNERS_MAX} onClick={add}>
-            {tr("admin_home_layout_banner_add")}
-          </AdminActionButton>
-        </div>
+    <div className={BOX_CLS} data-home-layout-banners-readonly="1">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <b className="sam-text-section-title">{tr("admin_home_layout_banner_list")}</b>
+        <AdminActionLink href={HOME_BANNERS_CONSOLE_HREF} size="sm" variant="secondary" data-home-layout-banners-console="1">
+          {tr("ads_v4_f_manage_in_console")}
+        </AdminActionLink>
       </div>
-
-      {sel ? (
-        <div className={BOX_CLS}>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <b className="sam-text-section-title">{tr("admin_home_layout_banner_edit")}</b>
-            <AdminActionButton
-              size="sm"
-              onClick={() => {
-                setDraft((d) => ({ ...d, banners: d.banners.filter((b) => b.id !== sel.id) }));
-                setSelId(null);
-              }}
-            >
-              {tr("admin_home_layout_banner_delete")}
-            </AdminActionButton>
-          </div>
-          <Field label={tr("admin_home_layout_image")} hint={tr("admin_home_layout_banner_image_hint")}>
-            <ImageUpload
-              tr={tr}
-              kind="banner"
-              ratio={HOME_BANNER_HERO_RATIO}
-              value={sel.imageUrl}
-              onChange={(url) => patch(sel.id, { imageUrl: url, ratio: HOME_BANNER_HERO_RATIO })}
-            />
-            {sel.imageUrl && sel.ratio !== HOME_BANNER_HERO_RATIO ? (
-              <p className="mt-1 sam-text-helper text-sam-warning">
-                {tr("admin_home_layout_banner_legacy_ratio", { ratio: sel.ratio, hero: HOME_BANNER_HERO_RATIO })}
-              </p>
-            ) : null}
-          </Field>
-          <Field label={tr("admin_home_layout_title")} hint={tr("admin_home_layout_banner_title_hint")}>
-            {/* 강조판(중괄호 포함)을 고치고, 일반 제목은 중괄호를 지운 글로 함께 저장 — 예전 앱 코드는 일반 제목만 읽는다 */}
-            <TextPair
-              tr={tr}
-              value={{ ko: sel.titleMarked.ko || sel.title.ko, en: sel.titleMarked.en || sel.title.en }}
-              max={HOME_BANNER_TITLE_MAX + 10}
-              multiline
-              onChange={(v) =>
-                patch(sel.id, {
-                  titleMarked: { ko: /\{[^{}]+\}/.test(v.ko) ? v.ko : "", en: /\{[^{}]+\}/.test(v.en) ? v.en : "" },
-                  title: { ko: stripHomeBannerMarks(v.ko), en: stripHomeBannerMarks(v.en) },
-                })
-              }
-            />
-          </Field>
-          <Field label={tr("admin_home_layout_banner_cta")} hint={tr("admin_home_layout_banner_cta_hint")}>
-            <TextPair tr={tr} value={sel.ctaLabel} max={HOME_BANNER_CTA_MAX} onChange={(v) => patch(sel.id, { ctaLabel: v })} />
-          </Field>
-          <Field label={tr("admin_home_layout_href")} hint={tr("admin_home_layout_href_guest_hint")}>
-            <HrefPicker key={sel.id} value={sel.href} onChange={(v) => patch(sel.id, { href: v })} tr={tr} />
-          </Field>
-          <Field label={tr("admin_home_layout_audience")}>
-            <Seg
-              value={sel.audience}
-              onChange={(v) => patch(sel.id, { audience: v })}
-              options={HOME_AUDIENCES.map((a) => ({ value: a, label: tr(AUDIENCE_LABEL[a]) }))}
-            />
-          </Field>
-          <Field label={tr("admin_home_layout_banner_period")} hint={tr("admin_home_layout_banner_period_hint")}>
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="datetime-local"
-                className={INPUT_CLS}
-                value={isoToPhtInput(sel.startsAt)}
-                aria-label={tr("admin_home_layout_banner_starts")}
-                onChange={(e) => patch(sel.id, { startsAt: phtInputToIso(e.target.value) })}
-              />
-              <span aria-hidden>~</span>
-              <input
-                type="datetime-local"
-                className={INPUT_CLS}
-                value={isoToPhtInput(sel.endsAt)}
-                aria-label={tr("admin_home_layout_banner_ends")}
-                onChange={(e) => patch(sel.id, { endsAt: phtInputToIso(e.target.value) })}
-              />
-            </div>
-          </Field>
-          <Field label={tr("admin_home_layout_display")}>
-            <div className="flex flex-wrap gap-4">
-              <Check checked={sel.visible} onChange={(v) => patch(sel.id, { visible: v })} label={tr("admin_home_layout_visible")} />
-              <Check checked={sel.adLabel} onChange={(v) => patch(sel.id, { adLabel: v })} label={tr("admin_home_layout_ad_label")} />
-            </div>
-          </Field>
-          <div className="pt-4">
-            <BannerPreview
-              banner={sel}
-              index={Math.max(0, draft.banners.findIndex((b) => b.id === sel.id))}
-              total={draft.banners.length}
-              tr={tr}
-            />
-          </div>
+      <p className="mb-2 sam-text-helper text-sam-muted">{tr("ads_v4_f_home_banners_readonly_note")}</p>
+      {banners.length === 0 ? <p className="sam-text-body text-sam-muted">{tr("admin_home_layout_banner_empty")}</p> : null}
+      {banners.map((b, i) => (
+        <div key={b.id} className="flex items-center gap-3 border-t border-sam-border py-2 first:border-t-0" data-home-layout-banner-row={b.id}>
+          <span className="w-6 shrink-0 text-center sam-text-helper text-sam-muted">{i + 1}</span>
+          <Thumb src={b.imageUrl || null} />
+          <span className="min-w-0">
+            <span className="block truncate sam-text-body font-semibold">{b.title.ko || tr("admin_home_layout_banner_untitled")}</span>
+            <span className="block truncate sam-text-helper text-sam-muted">
+              {b.ratio} · {tr(AUDIENCE_LABEL[b.audience])}
+              {b.adLabel ? ` · ${tr("home_ad")}` : ""}
+              {b.visible ? "" : ` · ${tr("ads_v4_f_home_banner_hidden")}`}
+            </span>
+          </span>
         </div>
-      ) : null}
+      ))}
     </div>
   );
 }
@@ -1448,7 +1070,7 @@ export function AdminHomeLayoutPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [tab, setTab] = useState<TabKey>("banners");
-  const [bannerFocus, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
+  const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
   const setDraft = useCallback<SetDraft>((fn) => {
     setDraftState((d) => (d ? fn(d) : d));
@@ -1476,6 +1098,7 @@ export function AdminHomeLayoutPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
 
   const dirty = useMemo(() => JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
 
@@ -1581,7 +1204,7 @@ export function AdminHomeLayoutPage() {
         tabs={TABS.map((x) => ({
           id: x.key,
           label: tr(x.label),
-          count: x.key === "banners" ? draft.banners.length : null,
+          count: x.key === "banners" ? draft.banners.filter((b) => !b.deletedAt).length : null,
         }))}
         ariaLabel={tr("admin_menu_home_layout")}
         value={tab}
@@ -1590,7 +1213,7 @@ export function AdminHomeLayoutPage() {
       />
 
       {tab === "banners" ? (
-        <BannersTab draft={draft} setDraft={setDraft} tr={tr} focus={bannerFocus} />
+        <BannersTab draft={draft} tr={tr} />
       ) : null}
       {tab === "services" ? <ServicesTab draft={draft} setDraft={setDraft} tr={tr} /> : null}
       {tab === "stores" ? <StoresTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} /> : null}
