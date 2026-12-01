@@ -116,7 +116,6 @@ d: 0~${CREW_REP_DECAY_FULL_DAYS}${t("admin_crew_rep_days")} ×1 · ~${CREW_REP_W
                 <tr key={type}>
                   <td className={cell}>
                     {t(crewRepEventLabelKey(type))}
-                    <span className="block font-mono sam-text-xxs text-sam-muted">{type}</span>
                   </td>
                   <td className={cell}>{t(crewRepAxisKey(r.axis))}</td>
                   <td className={`${cell} tabular-nums`}>{pointsText(type)}</td>

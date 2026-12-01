@@ -74,7 +74,20 @@ export type AdminActionQueueCategoryDef = {
   domainEn: string;
   ctaKo: string;
   ctaEn: string;
+  /** 「전체 처리 대기함」 묶음 (시스템·플랫폼 운영 감사 v2 · Owner 2026-12-01). */
+  group: AdminActionQueueGroup;
 };
+
+/** 「전체 처리 대기함」 묶음 — 화면 순서도 이 배열 순서. */
+export const ADMIN_ACTION_QUEUE_GROUPS = [
+  "finance",
+  "reports",
+  "ads",
+  "stores",
+  "delivery",
+  "support",
+] as const;
+export type AdminActionQueueGroup = (typeof ADMIN_ACTION_QUEUE_GROUPS)[number];
 
 export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[] = [
   {
@@ -92,8 +105,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Delivery ops alerts",
     domainKo: B.DIPICK,
     domainEn: B.DIPICK,
-    ctaKo: "알림 큐",
-    ctaEn: "Alerts queue",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "delivery",
   },
   {
     key: "orders_attention",
@@ -111,8 +125,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Order exceptions (admin action)",
     domainKo: B.DIPICK,
     domainEn: B.DIPICK,
-    ctaKo: "주문 큐 열기",
-    ctaEn: "Open order queue",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "delivery",
   },
   {
     key: "settlements_actionable",
@@ -130,8 +145,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Commission reviews (cancel/refund)",
     domainKo: "재무",
     domainEn: "Finance",
-    ctaKo: "수수료 검토",
-    ctaEn: "Review commissions",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "finance",
   },
   {
     key: "cash_charges",
@@ -144,12 +160,13 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
     sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
-    titleKo: "Cash 충전 승인 대기",
+    titleKo: "캐시 충전 승인",
     titleEn: "Cash top-up pending",
-    domainKo: "재무 · Cash",
+    domainKo: "재무",
     domainEn: "Finance · Cash",
-    ctaKo: "Cash 대기열",
-    ctaEn: "Cash queue",
+    ctaKo: "승인하기",
+    ctaEn: "Approve",
+    group: "finance",
   },
   {
     key: "user_charges",
@@ -163,12 +180,13 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소는 상태 거름을 지켜 넘김)
     listHref: "/admin/point-charges?status=open",
     sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
-    titleKo: "Point 충전 승인 대기",
+    titleKo: "포인트 충전 승인",
     titleEn: "Point top-up pending",
-    domainKo: "재무 · Point",
+    domainKo: "재무",
     domainEn: "Finance · Point",
-    ctaKo: "Point 대기열",
-    ctaEn: "Point queue",
+    ctaKo: "승인하기",
+    ctaEn: "Approve",
+    group: "finance",
   },
   {
     key: "coin_withdrawals",
@@ -181,12 +199,13 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: "/admin/finance/withdrawals?status=REQUESTED",
     sidebarMenuKeys: ["finance-withdrawals"],
-    titleKo: "Coin 출금 요청",
+    titleKo: "코인 출금 승인",
     titleEn: "Coin withdrawals",
-    domainKo: "재무 · Coin",
+    domainKo: "재무",
     domainEn: "Finance · Coin",
-    ctaKo: "Coin 출금 큐",
-    ctaEn: "Coin withdraw queue",
+    ctaKo: "승인하기",
+    ctaEn: "Approve",
+    group: "finance",
   },
   {
     key: "reports",
@@ -203,8 +222,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Trade reports",
     domainKo: B.MARKET,
     domainEn: B.MARKET,
-    ctaKo: "거래 신고 큐",
-    ctaEn: "Trade reports",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "reports",
   },
   {
     key: "community_reports",
@@ -221,8 +241,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Community reports",
     domainKo: B.LOUNGE,
     domainEn: B.LOUNGE,
-    ctaKo: "신고 큐",
-    ctaEn: "Reports queue",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "reports",
   },
   {
     key: "store_reports",
@@ -239,8 +260,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Store reports",
     domainKo: "매장",
     domainEn: "Store",
-    ctaKo: "매장 신고 큐",
-    ctaEn: "Store reports",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "reports",
   },
   {
     key: "messenger_actionable",
@@ -258,8 +280,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Messenger reports",
     domainKo: B.LETARING,
     domainEn: B.LETARING,
-    ctaKo: "메신저 신고 큐",
-    ctaEn: "Messenger reports",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "reports",
   },
   {
     key: "delivery_ad_ops",
@@ -277,8 +300,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Delivery ads waiting",
     domainKo: `광고 · ${B.DIPICK}`,
     domainEn: `Ads · ${B.DIPICK}`,
-    ctaKo: "광고 운영 열기",
-    ctaEn: "Open ads ops",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "ads",
   },
   {
     key: "feed_ad_requests",
@@ -295,8 +319,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Feed ad review",
     domainKo: "광고 · 피드",
     domainEn: "Ads · Feed",
-    ctaKo: "피드 신청 열기",
-    ctaEn: "Open feed requests",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "ads",
   },
   {
     key: "trade_promo_pending",
@@ -313,8 +338,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Trade promo review",
     domainKo: B.MARKET,
     domainEn: B.MARKET,
-    ctaKo: "신청 열기",
-    ctaEn: "Open applications",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "ads",
   },
   {
     key: "platform_popup_pending",
@@ -331,8 +357,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Popup review pending",
     domainKo: "광고 · 팝업",
     domainEn: "Ads · Popup",
-    ctaKo: "팝업 허브",
-    ctaEn: "Popup hub",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "ads",
   },
   {
     key: "partner_pending",
@@ -345,12 +372,13 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: `${DELIVERY_AD_ADMIN_ROUTES.partnerMemberships}?status=PENDING_REVIEW`,
     sidebarMenuKeys: [],
-    titleKo: "Partner 가입 심사",
+    titleKo: "파트너 가입 심사",
     titleEn: "Partner membership review",
-    domainKo: "Partner",
+    domainKo: "파트너",
     domainEn: "Partner",
-    ctaKo: "Partner 관리",
-    ctaEn: "Manage Partner",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "stores",
   },
   {
     key: "support_actionable",
@@ -367,8 +395,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Support waiting on admin",
     domainKo: "고객지원",
     domainEn: "Support",
-    ctaKo: "고객센터 열기",
-    ctaEn: "Open Support",
+    ctaKo: "처리하기",
+    ctaEn: "Handle",
+    group: "support",
   },
   {
     key: "store_applications",
@@ -385,8 +414,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Store applications",
     domainKo: "매장",
     domainEn: "Store",
-    ctaKo: "입점 대기 목록",
-    ctaEn: "Actionable stores",
+    ctaKo: "심사하기",
+    ctaEn: "Review",
+    group: "stores",
   },
   {
     key: "store_inquiry_open",
@@ -404,8 +434,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     titleEn: "Store inquiries (owner to answer)",
     domainKo: "매장",
     domainEn: "Store",
-    ctaKo: "매장 문의 보기",
-    ctaEn: "View store inquiries",
+    ctaKo: "보기",
+    ctaEn: "View",
+    group: "stores",
   },
   {
     key: "store_charges",
@@ -425,6 +456,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     domainEn: "Finance",
     ctaKo: "",
     ctaEn: "",
+    group: "finance",
   },
   {
     key: "member_inquiry_open",
@@ -444,6 +476,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     domainEn: "Support",
     ctaKo: "",
     ctaEn: "",
+    group: "support",
   },
   {
     key: "platform_inquiry_open",
@@ -463,6 +496,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     domainEn: "Support",
     ctaKo: "",
     ctaEn: "",
+    group: "support",
   },
 ];
 

@@ -92,10 +92,9 @@ describe("O-5 · O-6① 어드민", () => {
     for (const key of ["delivery-store-promo-requests", "delivery-owner-popup-requests", "trade-member-banner-requests", "community-member-banner-requests", "community-boost-prices"]) {
       expect(findAdminMenuByKey(adminMenu, key), key).toBeUndefined();
     }
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 메뉴 광고 별칭도 삭제 — 광고는 광고·배너 › 전체 광고 한 곳 (도메인 거름은 그 화면 안에서)
     for (const d of ["delivery", "trade", "community"]) {
-      const node = findAdminMenuByKey(adminMenu, `${d}-ads-ledger`);
-      expect(node?.path, d).toBe(`/admin/advertising/ads?domain=${d}`);
-      expect(node?.entryAlias, d).toBe(true);
+      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`), d).toBeUndefined();
     }
   });
 });

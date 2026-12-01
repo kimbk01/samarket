@@ -104,23 +104,15 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "delivery-riders-ops",
       "delivery-operation-alerts",
       "delivery-auto-actions",
+      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 출시 점검은 배달 전용 → 시스템에서 이동
+      "delivery-release-gate",
     ],
   },
   {
     key: "delivery-section-fees",
     children: ["store-fee-policies-admin", "store-settlements-admin"],
   },
-  {
-    key: "delivery-section-promotions",
-    // Admin IA R1 (2026-10-30 Owner 권장안 승인): 「배달 광고」 진입점 (원장·화면은 광고·배너 그대로)
-    // 재감사 G-06: 배달 광고 위치·배너·팝업·당겨서 새로고침 (공통 화면 ?domain=delivery 별칭)
-    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 한 곳 (DIPICK 중복 제거)
-    children: [
-      "delivery-events",
-      // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): DIPICK 광고 = 전체 광고 거른 링크 하나
-      "delivery-ads-ledger",
-    ],
-  },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「혜택·프로모션」 묶음 삭제 — 이벤트·광고 별칭(원래 메뉴 = 플랫폼 운영 › 이벤트 · 광고·배너 › 전체 광고)만 있었음
   {
     key: "delivery-section-home-layout",
     children: [
@@ -164,18 +156,8 @@ export const CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY = [
     // J-AMD-5: `system-manage` dissolved — now a flat system leaf (master-only).
     parent: "system",
   },
-  {
-    key: "delivery-release-gate",
-    path: "/admin/delivery-release-gate",
-    workspace: "system",
-    parent: "system",
-  },
-  {
-    key: "delivery-order-notifications",
-    path: "/admin/order-notifications",
-    workspace: "support",
-    parent: "support",
-  },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 출시 점검은 다시 배달(현장 운영)로, 「전체 처리 대기함」(/admin/order-notifications)은
+  // 시스템 › 전체 처리 대기함 한 곳으로 합침 (CUT_J_SYSTEM_PLATFORM_V2 참고).
 ] as const;
 
 /** J-AMD-3 — old delivery section nodes removed once empty (i18n keys kept). */
@@ -184,6 +166,8 @@ export const CUT_J_J_AMD_3_REMOVED_SECTIONS = [
   "delivery-section-management",
   "delivery-section-policies",
   "delivery-section-platform",
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」)
+  "delivery-section-promotions",
 ] as const;
 
 export const CUT_J_J_AMD_4_OWNER_APPROVED = true as const;
@@ -290,10 +274,10 @@ export const CUT_J_IA_R1_MEMBERS_TREE = [
     key: "members-section-accounts",
     children: ["users", "users-phone-verification", "users-deletion-requests", "member-benefits"],
   },
-  // 재감사 G-09 (2026-10-30 Owner 승인): 리뷰·후기 중앙 진입 별칭 2개
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 리뷰·후기 별칭 2개 삭제 — 원래 메뉴(배달 › 매장 리뷰 · 거래 › 거래 후기) 한 곳
   {
     key: "members-section-moderation",
-    children: ["global-reports", "reports-logs", "members-reviews-store", "members-reviews-trade"],
+    children: ["global-reports", "reports-logs"],
   },
   { key: "members-section-admins", children: ["audit-logs", "admin-staff"] },
 ] as const;
@@ -324,8 +308,7 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
       "store-coupon-control-center",
       "gift-certificates",
       "store-promo-control",
-      // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (`?domain=common`) · 팝업·당겨서 새로고침 목록은 광고·배너로
-      "promotion-ads-ledger",
+      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「광고」 별칭 삭제 — 원래 메뉴 = 광고·배너 › 전체 광고
     ],
   },
   // 앱 진입 (한눈에 보기 · OS 시작 화면) — 광고 어드민 통합 (2026-12-01): OS 시작 화면은 광고가 아니라 플랫폼 운영
@@ -354,8 +337,7 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
       "manage-reports",
     ],
   },
-  // 재감사 G-12 (2026-10-30 Owner 승인): 카테고리·분류 중앙 진입 별칭 3개
-  { key: "promotion-section-taxonomy", children: ["taxonomy-trade", "taxonomy-community", "taxonomy-delivery"] },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「카테고리·분류」 별칭 3개 삭제 — 원래 메뉴(거래 · 커뮤니티 · 배달) 한 곳
   { key: "cp-content", children: ["cp-notice", "cp-faq", "cp-legal", "cp-business"] },
 ] as const;
 
@@ -400,10 +382,8 @@ export const CUT_J_J_AMD_5_INTERNAL_TOOLS = [
  */
 export const CUT_J_J_AMD_5_SYSTEM_TREE = [
   { key: "cp-dashboard", children: [] },
-  { key: "cp-monitoring", children: [] },
   { key: "system-status", children: [] },
   { key: "runtime-health", children: [] },
-  { key: "delivery-release-gate", children: [] },
   { key: "settings-general", children: [] },
   { key: "settings-auth", children: [] },
   { key: "system-hotfix", children: [] },
@@ -447,6 +427,7 @@ export const CUT_J_J_AMD_5_SYSTEM_TREE = [
 export const CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES = [
   "system-status",
   "runtime-health",
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 › 현장 운영으로 옮겼지만 최고관리자 전용은 그대로
   "delivery-release-gate",
   "system-hotfix",
   "system-prelaunch-reset",
@@ -457,7 +438,32 @@ export const CUT_J_J_AMD_5_HIDDEN_LEAVES = [
   { key: "cp-faq", path: "/admin/customer-platform/faq" },
   { key: "app-countries", path: "/admin/app/countries" },
   { key: "app-languages", path: "/admin/app/languages" },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 불필요(가짜·미연결·깨짐) — 메뉴 숨김 · 화면 주소는 redirect (코드 보존)
+  { key: "system-status", path: "/admin/system" },
+  { key: "system-hotfix", path: "/admin/feed-emergency" },
+  { key: "ops-docs-board", path: "/admin/docs/board" },
 ] as const;
+
+/**
+ * 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」) — 감사 문서 `docs/audit/admin-system-hub-audit-2026-12-01.md`.
+ * 불필요 묶음(통째 숨김): 내부 도구 24(운영 DB 저장 0건·코드 예시 데이터) · 추천 6(앱 미연결·노출 기록원 없음).
+ * 각 화면 주소는 page.tsx redirect — 대상은 아래 `redirectTo`.
+ */
+export const CUT_J_SYSTEM_PLATFORM_V2 = {
+  hiddenSections: [
+    { key: "platform-system", redirectTo: "/admin/customer-platform" },
+    { key: "growth-rec", redirectTo: "/admin/platform-promotion" },
+  ],
+  redirectedLeaves: [
+    { key: "system-status", path: "/admin/system", redirectTo: "/admin/runtime-health" },
+    { key: "system-hotfix", path: "/admin/feed-emergency", redirectTo: "/admin/customer-platform" },
+    { key: "ops-docs-board", path: "/admin/docs/board", redirectTo: "/admin/docs/chat" },
+  ],
+  /** 별칭(entryAlias) 진입점 0개 — 같은 화면은 원래 메뉴 한 곳에만 */
+  entryAliasCount: 0,
+  /** 「전체 처리 대기함」 한 곳 = cp-dashboard (`/admin/customer-platform`, 종 목적지) */
+  pendingWorkLeaf: { key: "cp-dashboard", path: "/admin/customer-platform", absorbs: "/admin/order-notifications" },
+} as const;
 
 /** 2026-10-30 Owner — 앱 버전·업데이트 설정(`app-meta`)은 O-8 숨김에서 해제해 시스템 사이드바에 노출. */
 export const CUT_J_J_AMD_5_UNHIDDEN_LEAVES = [{ key: "app-meta", path: "/admin/app/meta" }] as const;
@@ -491,6 +497,20 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
     path: "/admin/system/deploy",
     coveredBy: "system-status",
     via: "path-prefix",
+  },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 같은 화면 아래쪽(#monitoring) 메뉴 — 모니터링 칸도 삭제
+  {
+    key: "cp-monitoring",
+    path: "/admin/customer-platform#monitoring",
+    coveredBy: "cp-dashboard",
+    via: "path-prefix",
+  },
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 고객지원 「전체 처리 대기함」 = 시스템 › 전체 처리 대기함과 같은 카드 화면 → 한 곳
+  {
+    key: "delivery-order-notifications",
+    path: "/admin/order-notifications",
+    coveredBy: "cp-dashboard",
+    via: "matchPaths",
   },
 ] as const;
 
@@ -607,8 +627,9 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
   const jAmd3Ok =
     CUT_J_J_AMD_3_OWNER_APPROVED === true &&
     CUT_J_J_AMD_3_DELIVERY_TREE[0].key === "delivery-dashboard" &&
-    CUT_J_J_AMD_3_DELIVERY_TREE.length === 9 && // 5-G 「기록」 그룹 추가 (2026-10-29 Owner 승인)
-    CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY.length === 3;
+    // 5-G 「기록」 그룹 추가 (2026-10-29) = 9 · 감사 v2 (2026-12-01) 혜택·프로모션 별칭 묶음 삭제 = 8
+    CUT_J_J_AMD_3_DELIVERY_TREE.length === 8 &&
+    CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY.length === 1;
 
   const jAmd4Ok =
     CUT_J_J_AMD_4_OWNER_APPROVED === true &&
@@ -625,8 +646,9 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_IA_R1_MEMBERS_TREE.length === 3 &&
     CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles.length === 1 &&
     CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles[0] === "master" &&
-    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 4 &&
-    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 3 && // app-meta 노출 (2026-10-30 Owner)
+    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 6 && // 감사 v2: + cp-monitoring · delivery-order-notifications
+    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 6 && // app-meta 노출 (2026-10-30 Owner) · 감사 v2: + 시스템 상태·긴급 조치·운영 가이드
+    CUT_J_SYSTEM_PLATFORM_V2.entryAliasCount === 0 &&
     CUT_J_J_AMD_5_UNHIDDEN_LEAVES.length === 1 &&
     CUT_J_J_AMD_5_PROMOTION_TREE[0].key === "promotion-home";
 

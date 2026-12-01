@@ -27,7 +27,7 @@ export const ARO_IA_001_COMMUNITY_SECTION_KEYS = [
   "community-section-content",
   "community-section-moim",
   "community-section-members",
-  "community-section-promotion",
+  // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「프로모션」 묶음 삭제 — 이벤트·광고 별칭만 있었음 (원래 메뉴 = 플랫폼 운영 › 이벤트 · 광고·배너 › 전체 광고)
   "community-section-promo-point",
   "community-section-support",
   "community-section-content-ops",

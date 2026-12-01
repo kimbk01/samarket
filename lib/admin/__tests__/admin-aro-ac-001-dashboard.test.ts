@@ -94,9 +94,13 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
 
   it("admin-bell returns unavailable; Finance Point/Coin/Cash stay separate cards", () => {
     expect(read("app/api/admin/admin-bell/route.ts")).toContain("unavailable");
-    expect(getAdminActionQueueCategoryDef("user_charges").domainKo).toBe("재무 · Point");
-    expect(getAdminActionQueueCategoryDef("cash_charges").domainKo).toBe("재무 · Cash");
-    expect(getAdminActionQueueCategoryDef("coin_withdrawals").domainKo).toBe("재무 · Coin");
+    // 감사 v2 (2026-12-01): 묶음 「재무」 아래 줄 이름으로 구분 (캐시·포인트·코인 — 영문 지갑 이름 대신 운영 용어)
+    expect(getAdminActionQueueCategoryDef("user_charges").titleKo).toBe("포인트 충전 승인");
+    expect(getAdminActionQueueCategoryDef("cash_charges").titleKo).toBe("캐시 충전 승인");
+    expect(getAdminActionQueueCategoryDef("coin_withdrawals").titleKo).toBe("코인 출금 승인");
+    for (const key of ["user_charges", "cash_charges", "coin_withdrawals"] as const) {
+      expect(getAdminActionQueueCategoryDef(key).group).toBe("finance");
+    }
     for (const key of ["user_charges", "cash_charges", "coin_withdrawals"] as const) {
       expect(ADMIN_ACTION_QUEUE_CARD_CATEGORIES).toContain(key);
     }
@@ -106,7 +110,7 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     for (const key of ["partner_pending", "delivery_ad_ops", "support_actionable", "community_reports"] as const) {
       expect(ADMIN_ACTION_QUEUE_CARD_CATEGORIES).toContain(key);
     }
-    expect(getAdminActionQueueCategoryDef("partner_pending").domainKo).toBe("Partner");
+    expect(getAdminActionQueueCategoryDef("partner_pending").domainKo).toBe("파트너");
     expect(getAdminActionQueueCategoryDef("support_actionable").domainKo).not.toBe(
       getAdminActionQueueCategoryDef("community_reports").domainKo
     );

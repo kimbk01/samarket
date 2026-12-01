@@ -159,6 +159,22 @@ See `docs/admin/dibay-admin-ia-owner-approved-amendment.md`: M1 labels · M2 dee
 | 알림 | 푸시·알림 발송 (+ `/admin/platform-promotion/notifications`) · 알림 설정 · 푸시 디바이스 |
 | 시스템 | see clause 9 · 내부 도구 (24, master) |
 
+## 시스템·플랫폼 운영 감사 v2 — Owner 결정 (IMPLEMENTED 2026-12-01)
+
+- **Owner 지시:** 「한 메뉴는 정확히 한 곳」. 결정은 「원래 메뉴 한 곳만」이다.
+- **근거 문서:** `docs/audit/admin-system-hub-audit-2026-12-01.md`
+- **별칭(`entryAlias`) 메뉴는 0개다.** 재감사 E-8(진입점 복수 허용), G-12(카테고리 중앙 진입), 광고 v3 §4(도메인 광고 링크)는 이 결정으로 대체된다.
+  - 삭제한 별칭은 12개다: 리뷰 2, 도메인 이벤트 3, 도메인 광고 4, 카테고리 3.
+  - 그 결과 묶음 4개가 비어서 함께 지웠다: `delivery-section-promotions`, `trade-section-promotion`, `community-section-promotion`, `promotion-section-taxonomy`.
+- **중복 메뉴 2개를 뺐다** (`CUT_J_J_AMD_5_REMOVED_LEAVES`).
+  - `cp-monitoring`: 같은 화면의 `#monitoring` 이다.
+  - `delivery-order-notifications`: 「전체 처리 대기함」과 같은 카드 화면이다. 지금은 `cp-dashboard` 의 matchPaths 로 강조된다.
+- **`cp-dashboard` 라벨은 「전체 처리 대기함」이다.** 종(벨)을 누르면 가는 곳 `/admin/customer-platform#action-queue` 는 그대로다.
+- **불필요 화면은 메뉴에서 숨기고 주소는 이동한다** (`CUT_J_SYSTEM_PLATFORM_V2`). 코드는 남겨 둔다.
+  - 내부 도구 24개와 추천 6개는 묶음째 숨긴다.
+  - `system-status`, `system-hotfix`, `ops-docs-board` 는 화면 하나씩 숨긴다.
+- **`delivery-release-gate` 는 시스템에서 배달 › 현장 운영으로 옮겼다.** 최고관리자 전용은 그대로다.
+
 ## Gate
 
 ```bash

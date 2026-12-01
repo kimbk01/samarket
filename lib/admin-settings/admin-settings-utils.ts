@@ -46,8 +46,7 @@ export type SettingsSectionKey =
   | "chat"
   | "report"
   | "trust"
-  | "region"
-  | "categories";
+  | "region";
 
 export const SETTINGS_SECTIONS: { key: SettingsSectionKey; label: string }[] = [
   { key: "general", label: "일반 설정" },
@@ -56,29 +55,20 @@ export const SETTINGS_SECTIONS: { key: SettingsSectionKey; label: string }[] = [
   { key: "report", label: "신고 정책" },
   { key: "trust", label: "CREW REP 정책" },
   { key: "region", label: "지역/노출 정책" },
-  { key: "categories", label: "카테고리 관리" },
 ];
 
-/** 섹션별 설정 키 (저장/초기화 시 사용). categories는 AppSettings에 없음. */
+/**
+ * 섹션별 설정 키 (저장/초기화 시 사용).
+ * 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 앱이 읽지 않는 칸(사이트명·알람 MP3·자동 만료·가격 제안·끌올·끌올 쿨다운·
+ * 대상당 최대 신고 수·홈 반경·여러 동네 선택·최대 저장 동네 수)은 화면에서 뺐다 — 타입·기본값은 옛 저장값 호환으로 남김.
+ * 「카테고리 관리」 탭은 거래 › 마켓 카테고리(/admin/menus/trade)와 같은 화면이라 뺐다 (원래 메뉴 한 곳).
+ */
 export const SECTION_KEYS: Record<SettingsSectionKey, (keyof AppSettings)[]> = {
-  general: ["siteName", "defaultCurrency", "defaultLocale", "alarmSoundDataUrl"],
-  product: [
-    "productAutoExpireDays",
-    "maxProductImages",
-    "allowPriceOffer",
-    "allowProductBoost",
-    "boostCooldownHours",
-  ],
+  general: ["defaultCurrency", "defaultLocale"],
+  product: ["maxProductImages"],
   chat: ["chatEnabled", "allowChatAfterSold", "maxMessageLength"],
-  report: ["reportEnabled", "maxReportsPerTarget"],
+  report: ["reportEnabled"],
   /** CREW REP 정책은 코드 단일 정의 — 저장할 설정 없음 (S7, D10 정리) */
   trust: [],
-  region: [
-    "regionMultiSelectEnabled",
-    "maxSavedRegions",
-    "homeRadiusKm",
-    "tradeRadiusOptionsKm",
-    "tradeDefaultRadiusKm",
-  ],
-  categories: [],
+  region: ["tradeRadiusOptionsKm", "tradeDefaultRadiusKm"],
 };

@@ -15,7 +15,8 @@ describe("customer-platform menu IA (CUT J)", () => {
     const system = requireAdminMenuByKey(adminMenu, "system");
     const systemKids = (system.children ?? []).map((c) => c.key);
     expect(systemKids).toContain("cp-dashboard");
-    expect(systemKids).toContain("cp-monitoring");
+    // 감사 v2 (Owner 2026-12-01): 「모니터링」(같은 화면 #monitoring) 메뉴 삭제 — 「전체 처리 대기함」 한 곳
+    expect(systemKids).not.toContain("cp-monitoring");
     expect(systemKids).not.toContain("cp-content");
     expect(findAdminMenuByKey(adminMenu, "cp-action-queue")).toBeUndefined();
     const promotionKids = topLevelChildrenByKey(adminMenu, "promotion").map((c) => c.key);
