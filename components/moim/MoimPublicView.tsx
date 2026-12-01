@@ -115,6 +115,10 @@ export function MoimPublicView({
     return null;
   };
 
+  /**
+   * 가입 버튼 = 모임 소개 바로 아래 일반 칸 (Owner 2026-12-01 「소개 아래로 옮김」 — 화면 아래 고정 줄에 떠 있지 않게).
+   * 스크롤하면 내용과 함께 움직인다. 「로그인하고 가입하기」·「가입하기」·「가입 신청 취소」 모두 같은 자리.
+   */
   let cta: React.ReactNode;
   if (blocked) {
     cta = null;
@@ -162,10 +166,6 @@ export function MoimPublicView({
       <div className={`${moimCls.column} flex-1 pb-6`}>
         <MoimHeadBlock moim={moim} />
         <MoimStateNotice moim={moim} />
-        {/*
-          가입 버튼 = 모임 소개 바로 아래 일반 칸 (Owner 2026-12-01 「소개 아래로 옮김」 — 화면 아래 고정 줄에 떠 있지 않게).
-          스크롤하면 내용과 함께 움직인다. 「로그인하고 가입하기」·「가입하기」·「가입 신청 취소」 모두 같은 자리.
-        */}
         {cta ? (
           <div className="px-4 pt-3" data-moim-public-cta="">
             {cta}
