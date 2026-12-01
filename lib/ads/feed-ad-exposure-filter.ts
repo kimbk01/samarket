@@ -35,7 +35,14 @@ export function feedAdDestinationCheckKey(d: {
   destinationType: string;
   destinationId: string;
   destinationUrl: string;
-}): { kind: "entity"; key: string } | { kind: "event"; eventId: string } | { kind: "none" } | { kind: "plain" } {
+}):
+  | { kind: "entity"; key: string }
+  | { kind: "event"; eventId: string }
+  | { kind: "none" }
+  | { kind: "plain" }
+  | { kind: "image_only" } {
+  // 라운지 「연결 없음 (그림만)」 — 도메인 판정은 노출 거름(`filterFeedAdCampaignsByDestination`)에서
+  if (d.destinationType.trim() === "none") return { kind: "image_only" };
   const ref = feedAdDestinationRef(d);
   if (!ref) return { kind: "none" };
   const type = d.destinationType.trim();
@@ -52,7 +59,9 @@ function lookupOpen(l: Lookup | undefined): boolean {
 }
 
 /**
- * 노출 가능한 슬라이드만 남긴다. 남은 슬라이드가 없으면 캠페인을 뺀다.
+ * 배너는 연결된 글·매장·이벤트 상태와 상관없이 나온다 (Owner 2026-12-01 「연결된 글과 배너는 상관없다」).
+ * - 연결 대상이 숨김·삭제·비공개·끝남이거나 연결 값이 깨졌으면 → 배너는 그대로 내보내고 연결만 끊는다(그림만 · 누름 없음).
+ * - 슬라이드·캠페인을 빼는 경우는 없다. (글 숨김에 따라 빠지는 것은 「상위노출」 쪽 규칙이다.)
  * 조회는 종류별 1번씩(글·커뮤니티 글·매장 묶음 1회 + 이벤트 1회).
  */
 export async function filterFeedAdCampaignsByDestination<T extends FeedAdCampaignView>(
@@ -74,16 +83,16 @@ export async function filterFeedAdCampaignsByDestination<T extends FeedAdCampaig
     entityKeys.length ? loadPopupEntityDestinationLookups(sb, entityKeys) : Promise.resolve(new Map<string, Lookup>()),
     eventIds.length ? loadPopupEventDestinationLookups(sb, eventIds, nowMs) : Promise.resolve(new Map<string, Lookup>()),
   ]);
-  const out: T[] = [];
-  campaigns.forEach((c, ci) => {
-    const slides = c.slides.filter((_, si) => {
+  return campaigns.map((c, ci) => {
+    const slides = c.slides.map((s, si) => {
       const k = checks[ci]![si]!;
-      if (k.kind === "none") return false;
-      if (k.kind === "plain") return true;
-      if (k.kind === "entity") return lookupOpen(entity.get(k.key));
-      return lookupOpen(events.get(k.eventId));
+      const linkOpen =
+        k.kind === "plain" ||
+        (k.kind === "entity" && lookupOpen(entity.get(k.key))) ||
+        (k.kind === "event" && lookupOpen(events.get(k.eventId)));
+      if (linkOpen || k.kind === "image_only") return s;
+      return { ...s, destinationType: "none", destinationId: "", destinationUrl: "" } as typeof s;
     });
-    if (slides.length > 0) out.push({ ...c, slides });
+    return { ...c, slides };
   });
-  return out;
 }

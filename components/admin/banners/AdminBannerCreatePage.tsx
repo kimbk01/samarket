@@ -12,12 +12,24 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import type { AdminBanner } from "@/lib/types/admin-banner";
+import { myBannerCopyPrefill } from "@/lib/admin/ads-console/copy-prefill";
+import { AdsCopyNotice, fetchAdsCopySource, useAdsCopyFrom } from "@/components/admin/ads-console/new/use-ads-copy-from";
 
 export function AdminBannerCreatePage() {
   const router = useRouter();
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [saving, setSaving] = useState(false);
+  /** 광고 상세 「복사」(`?copyFrom=배너 id`) — 원본(기존 읽기 API)의 제목+「 복사본」·그림·연결 · 기간 비움 · 초안(폼 기본 상태) */
+  const [copyInitial, setCopyInitial] = useState<Partial<AdminBannerFormValues> | null>(null);
+  const copyState = useAdsCopyFrom<AdminBanner>(
+    (id) => fetchAdsCopySource(`/api/admin/banners/${encodeURIComponent(id)}`, (j) => (j.banner as AdminBanner | undefined) ?? null),
+    (b) => {
+      const p = myBannerCopyPrefill(b, (n) => t("ads_console_copy_name_suffix", { name: n }));
+      setCopyInitial({ ...p, placement: b.placement });
+    }
+  );
 
   const handleSubmit = async (values: AdminBannerFormValues) => {
     if (saving) return;
@@ -67,9 +79,11 @@ export function AdminBannerCreatePage() {
   return (
     <div className="space-y-4">
       <AdminPageHeader titleKey="admin_banners_page_create" backHref="/admin/my/banners" />
+      <AdsCopyNotice state={copyState} />
       <AdminCard titleKey="admin_banners_card_info">
         <AdminBannerForm
-          initial={null}
+          key={copyInitial ? "copy" : "new"}
+          initial={copyInitial}
           onSubmit={(v) => void handleSubmit(v)}
           submitLabel={saving ? t("common_loading") : t("admin_banners_submit_register")}
         />

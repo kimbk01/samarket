@@ -76,6 +76,12 @@ import { memberIdV3Messages } from "./catalog/member-id-v3";
 import { adsImpl1107LedgerMessages } from "./catalog/ads-impl-1107-r1";
 import { adsLoungeCard1130Messages } from "./catalog/ads-lounge-card-1130";
 import { adsConsole1201Messages } from "./catalog/ads-console-1201";
+import { adsV4AMessages } from "./catalog/ads-v4-a";
+import { adsV4BMessages } from "./catalog/ads-v4-b";
+import { adsV4CMessages } from "./catalog/ads-v4-c";
+import { adsV4DMessages } from "./catalog/ads-v4-d";
+import { adsV4EMessages } from "./catalog/ads-v4-e";
+import { adsV4FMessages } from "./catalog/ads-v4-f";
 import { adsSanction1201Messages } from "./catalog/ads-sanction-1201";
 import { adsImpl1107DeleteMessages } from "./catalog/ads-impl-1107-r2";
 import { chatsMessages } from "./catalog/chats";
@@ -267,6 +273,12 @@ function buildKoMessages(): LocaleMessageBag {
   ...adsImpl1107LedgerMessages.ko,
   ...adsLoungeCard1130Messages.ko,
   ...adsConsole1201Messages.ko,
+  ...adsV4AMessages.ko,
+  ...adsV4BMessages.ko,
+  ...adsV4CMessages.ko,
+  ...adsV4DMessages.ko,
+  ...adsV4EMessages.ko,
+  ...adsV4FMessages.ko,
   ...adsSanction1201Messages.ko,
   ...adsImpl1107DeleteMessages.ko,
   } as LocaleMessageBag;
@@ -397,6 +409,12 @@ function buildEnMessages(): LocaleMessageBag {
   ...adsImpl1107LedgerMessages.en,
   ...adsLoungeCard1130Messages.en,
   ...adsConsole1201Messages.en,
+  ...adsV4AMessages.en,
+  ...adsV4BMessages.en,
+  ...adsV4CMessages.en,
+  ...adsV4DMessages.en,
+  ...adsV4EMessages.en,
+  ...adsV4FMessages.en,
   ...adsSanction1201Messages.en,
   ...adsImpl1107DeleteMessages.en,
   } as LocaleMessageBag;

@@ -179,9 +179,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-popups-ptr": "admin_menu_promotion_ptr_ads",
   "ads-promo-events": "admin_menu_promotion_events",
   "ads-promo-owner-requests": "admin_menu_promotion_owner_requests",
-  "ads-promo-coupons": "admin_menu_store_coupon_control_center",
-  "ads-promo-gift": "admin_menu_gift_certificates",
-  "ads-promo-discovery": "admin_menu_store_promo_control",
   // 앱 진입 어드민 v3 (Owner 2026-11-17 「v3대로 진행」): 광고·배너 › 앱 진입 = 한눈에 보기 · OS 시작·첫 진입 · 인트로 · 팝업
   "ads-entry-overview": "admin_menu_app_entry_overview",
   "ads-startup-os": "admin_menu_app_entry_os_first_entry",
@@ -707,24 +704,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          {
-            key: "store-coupon-control-center",
-            title: "",
-            path: "/admin/store-coupon-control",
-            status: "done",
-          },
-          {
-            key: "gift-certificates",
-            title: "",
-            path: "/admin/gift-certificates",
-            status: "done",
-          },
-          {
-            key: "store-promo-control",
-            title: "",
-            path: "/admin/store-discovery",
-            status: "done",
-          },
+          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 쿠폰 운영·상품권·기획 프로모션(광고 아님)은 플랫폼 운영 › 프로모션 한 곳에만 (DIPICK 중복 제거)
           { key: "delivery-events", title: "", path: "/admin/platform-events?domain=delivery", entryAlias: true, status: "done" },
           // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 도메인 메뉴의 광고 = 전체 광고 거른 링크 하나
           { key: "delivery-ads-ledger", title: "", path: "/admin/advertising/ads?domain=delivery", entryAlias: true, status: "done" },
@@ -936,7 +916,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
         children: [
           { key: "trade-points", title: "", path: "/admin/trade/points", status: "done" },
-          { key: "trade-point-charges", title: "", path: "/admin/trade/point-charges", status: "done" },
+          // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리는 광고·배너 › 충전 승인 한 곳 (옛 마켓 충전 화면은 넘김)
         ],
       },
       {
@@ -1082,12 +1062,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/community/points",
             status: "done",
           },
-          {
-            key: "community-point-charges",
-            title: "",
-            path: "/admin/community/point-charges",
-            status: "done",
-          },
+          // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리는 광고·배너 › 충전 승인 한 곳 (옛 정보공유 충전 화면은 넘김)
           {
             key: "community-point-policies",
             title: "",
@@ -1266,7 +1241,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "points-charge", title: "", path: "/admin/point-charges", status: "done" },
+          // 광고 설계 v4 7-18 (2026-12-01): 회원 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소 /admin/point-charges 는 넘김)
           { key: "points-ledger", title: "", path: "/admin/points/ledger", status: "done" },
           { key: "points-plans", title: "", path: "/admin/point-plans", status: "done" },
           { key: "points-policy", title: "", path: "/admin/point-policies", status: "done" },
@@ -1415,7 +1390,13 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "ads-authority-charge-inquiry",
         title: "",
         path: "/admin/advertising/charges",
-        matchPaths: ["/admin/delivery-ads/cash-charges"],
+        matchPaths: [
+          "/admin/delivery-ads/cash-charges",
+          "/admin/point-charges",
+          "/admin/point-charges/",
+          "/admin/trade/point-charges",
+          "/admin/community/point-charges",
+        ],
         status: "done",
       },
       {
@@ -1462,10 +1443,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             matchPaths: ["/admin/platform-event-owner-requests/"],
             status: "done",
           },
-          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 (원래 메뉴는 배달)
-          { key: "ads-promo-coupons", title: "", path: "/admin/store-coupon-control", entryAlias: true, status: "done" },
-          { key: "ads-promo-gift", title: "", path: "/admin/gift-certificates", entryAlias: true, status: "done" },
-          { key: "ads-promo-discovery", title: "", path: "/admin/store-discovery", entryAlias: true, status: "done" },
+          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 한 곳 (원래 메뉴 · DIPICK 중복 제거)
+          { key: "store-coupon-control-center", title: "", path: "/admin/store-coupon-control", status: "done" },
+          { key: "gift-certificates", title: "", path: "/admin/gift-certificates", status: "done" },
+          { key: "store-promo-control", title: "", path: "/admin/store-discovery", status: "done" },
           // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (앱 공통: 팝업·당겨서 새로고침·인트로·이벤트·내정보·홈 배너)
           { key: "promotion-ads-ledger", title: "", path: "/admin/advertising/ads?domain=common", entryAlias: true, status: "done" },
         ],

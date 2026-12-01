@@ -92,12 +92,9 @@ describe("CUT2 Admin + App host parity from registry", () => {
     const admin = readRepo(
       "components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx"
     );
-    expect(admin).toContain("listEventBannerPresentations");
-    expect(admin).toContain("listEventBannerPlacementsForPresentation");
-    expect(admin).toContain("data-admin-banner-placement-from-registry");
-    expect(admin).toContain("eventBannerImageGuidance");
-    expect(admin).toContain("tablet_landscape");
-    expect(admin).toContain("가로에서도 노출");
+    // 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너 편집은 광고 콘솔 한 곳 — 이벤트 배포 화면의 배너 칸은 보기 + 콘솔 링크만
+    expect(admin).toContain('data-admin-event-banner-readonly="1"');
+    expect(admin).toContain("eventBannerPlacementLabel(");
     expect(listEventBannerPlacementsForPresentation("HERO_BANNER")).toEqual([
       "TRADE_HOME",
       "COMMUNITY_HOME",

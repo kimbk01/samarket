@@ -58,10 +58,10 @@ describe("CUT3 Promotion IA navigation", () => {
     ).toEqual([
       "promotion-events",
       "promotion-owner-requests",
-      // 광고 어드민 통합 (2026-12-01): 쿠폰 운영·상품권·기획 프로모션(광고 아님) · 광고 링크 하나(전체 광고 `?domain=common`)
-      "ads-promo-coupons",
-      "ads-promo-gift",
-      "ads-promo-discovery",
+      // 광고 어드민 통합 (2026-12-01): 쿠폰 운영·상품권·기획 프로모션(광고 아님 · 원래 메뉴 · DIPICK 중복 제거) · 광고 링크 하나(전체 광고 `?domain=common`)
+      "store-coupon-control-center",
+      "gift-certificates",
+      "store-promo-control",
       "promotion-ads-ledger",
     ]);
     expect(keys).not.toContain("promotion-intro");

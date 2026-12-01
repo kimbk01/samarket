@@ -27,7 +27,8 @@ export type PtrRevealAd = {
   suppressionDurationSeconds: number | null;
   timezone: string;
   bands: {
-    default: PtrRevealBand;
+    /** 휴대폰 띠 4:1 — v4 §3-7 부터 선택(없으면 휴대폰은 태블릿 띠 가운데 자르기 · `pickPtrBandForDevice`) */
+    default: PtrRevealBand | null;
     tablet: PtrRevealBand | null;
     logo: PtrRevealBand | null;
   };
@@ -44,8 +45,9 @@ export type PtrRevealAd = {
 export function ptrRevealCampaignRevision(
   bands: { default?: { id: string } | null; tablet?: { id: string } | null; logo?: { id: string } | null } | null | undefined
 ): string | null {
-  if (!bands?.default?.id) return null;
-  return [bands.default.id, bands.tablet?.id ?? "-", bands.logo?.id ?? "-"].join("+");
+  // v4 §3-7: 휴대폰 띠가 없어도 태블릿 띠가 있으면 버전이 있다 (옛 소재는 값이 그대로)
+  if (!bands?.default?.id && !bands?.tablet?.id) return null;
+  return [bands.default?.id ?? "-", bands.tablet?.id ?? "-", bands.logo?.id ?? "-"].join("+");
 }
 
 /**
@@ -81,7 +83,10 @@ export function buildPtrRevealAdPayload(
 ): PtrRevealAd | null {
   const bands = candidate.ptrBands ?? {};
   const phone = toBand(bands.default, "default", candidate.title);
-  if (!phone) return null;
+  const tablet = toBand(bands.tablet, "tablet", candidate.title);
+  // v4 §3-7: 휴대폰 띠 또는 태블릿 띠 중 하나는 있어야 한다
+  const representative = phone ?? tablet;
+  if (!representative) return null;
   return {
     campaignId: candidate.id,
     surface: resolved.surface,
@@ -96,10 +101,10 @@ export function buildPtrRevealAdPayload(
     timezone: candidate.timezone?.trim() || PLATFORM_POPUP_DEFAULT_TIMEZONE,
     bands: {
       default: phone,
-      tablet: toBand(bands.tablet, "tablet", candidate.title),
+      tablet,
       logo: toBand(bands.logo, "logo", candidate.title),
     },
     // D-2: 서버 후보 revision(띠 3종 + 목적지 해시)을 그대로 — 숨김 기록 때 앱이 이 값을 보낸다
-    revision: candidate.campaignRevision ?? ptrRevealCampaignRevision(bands) ?? phone.creativeId,
+    revision: candidate.campaignRevision ?? ptrRevealCampaignRevision(bands) ?? representative.creativeId,
   };
 }

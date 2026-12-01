@@ -82,10 +82,9 @@ describe("Event Banner presentation SSOT", () => {
       join(ROOT, "components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx"),
       "utf8"
     );
-    expect(src).toContain("FeedAdFramePreview");
-    expect(src).toContain("DeliveryAdBanner");
-    expect(src).toContain("listEventBannerPresentations");
-    expect(src).toContain("listEventBannerPlacementsForPresentation");
+    // 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너 편집은 광고 콘솔 한 곳 — 이벤트 배포 화면의 배너 칸은 보기 + 콘솔 링크만
+    expect(src).toContain('data-admin-event-banner-readonly="1"');
+    expect(src).toContain("/admin/advertising/placements?spot=app_event_banner");
     expect(src).toContain("presentation: bannerPresentation");
   });
 });

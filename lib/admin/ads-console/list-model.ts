@@ -13,6 +13,7 @@ import {
   adsConsoleStatusOfLedgerTab,
 } from "@/lib/admin/ads-console/kinds";
 import { isAdsConsoleAwaitingApproval } from "@/lib/admin/ads-console/action-matrix";
+import { ADS_CONSOLE_STATUS_GROUP_MEMBERS } from "@/lib/admin/ads-console/types";
 import type {
   AdsConsoleAdvertiserClass,
   AdsConsoleCurrency,
@@ -77,7 +78,7 @@ export function adsConsoleRowFromLedger(r: Record<string, unknown>, nowMs: numbe
     impressions: num(r.impressions),
     clicks: num(r.clicks),
     pausedBy: str(r.paused_by),
-    deleteKind: str(r.delete_kind),
+    deleteKind: adsConsoleLedgerDeleteKind(kind, str(r.family), str(r.delete_kind)),
     linkedRequestId: str(r.linked_request_id),
     linkedCampaignId: str(r.linked_campaign_id),
     storeId: str(r.store_id),
@@ -87,6 +88,18 @@ export function adsConsoleRowFromLedger(r: Record<string, unknown>, nowMs: numbe
     ops: notServed ? "ended" : str(r.ops),
     at: str(r.at),
   };
+}
+
+/**
+ * 원장 삭제 종류 + 원장이 비워 둔 행의 삭제 종류 (원장 SQL 은 옛 원장 화면과 같은 값을 두고 여기서만 붙인다):
+ * - 매장 팝업 신청(캠페인 만들기 전 · family popup_request) → `popup_owner_request` (`admin_ad_delete_extra` · 20271201140000)
+ * - 인트로 = 소재 묶음 행만 남는다(옛 게시본 행은 원장에서 뺐다 · 20271201150000) → `intro_creative` (소재 삭제 · server/extra-delete.ts)
+ */
+export function adsConsoleLedgerDeleteKind(kind: string, family: string | null, ledgerDeleteKind: string | null): string | null {
+  if (kind === "intro") return "intro_creative";
+  if (ledgerDeleteKind) return ledgerDeleteKind;
+  if (kind === "popup_owner" && family === "popup_request") return "popup_owner_request";
+  return null;
 }
 
 /**
@@ -101,8 +114,15 @@ export function applyPopupReviewPending<T extends AdsConsoleRow>(rows: readonly 
   );
 }
 
-/** 홈 배너 상태 (DB 값: visible · startsAt · endsAt) — 숨김 = 일시중지 · 시작 전 = 노출 예약 · 끝 지남 = 종료 */
-export function homeBannerStatus(b: Pick<HomeBannerConfig, "visible" | "startsAt" | "endsAt">, nowMs: number): AdsConsoleStatus {
+/**
+ * 홈 배너 상태 (DB 값: deletedAt · visible · startsAt · endsAt) — 삭제 표시 = 삭제됨 · 숨김 = 일시중지 ·
+ * 시작 전 = 노출 예약 · 끝 지남 = 종료
+ */
+export function homeBannerStatus(
+  b: Pick<HomeBannerConfig, "visible" | "startsAt" | "endsAt" | "deletedAt">,
+  nowMs: number
+): AdsConsoleStatus {
+  if (b.deletedAt) return "deleted";
   const s = b.startsAt ? Date.parse(b.startsAt) : NaN;
   const e = b.endsAt ? Date.parse(b.endsAt) : NaN;
   if (Number.isFinite(e) && e <= nowMs) return "ended";
@@ -117,8 +137,11 @@ export function adsConsoleRowsFromHomeBanners(
   nowMs: number = Date.now(),
   language: "ko" | "en" = "ko"
 ): AdsConsoleRowWithSource[] {
-  return banners.map((b, i) => {
+  // 자리 번호(locationTarget) = 앱에 나오는 배너 안에서의 순서 — 삭제 표시 배너는 번호 없음
+  let liveIndex = 0;
+  return banners.map((b) => {
     const status = homeBannerStatus(b, nowMs);
+    const position = status === "deleted" ? null : String(++liveIndex);
     const e = b.endsAt ? Date.parse(b.endsAt) : NaN;
     const title = (language === "en" ? b.title?.en || b.title?.ko : b.title?.ko || b.title?.en) ?? "";
     return {
@@ -139,20 +162,21 @@ export function adsConsoleRowsFromHomeBanners(
       imageUrl: b.imageUrl || null,
       destination: b.href || null,
       locationKey: "HOME_BANNER",
-      locationTarget: String(i + 1),
+      locationTarget: position,
       locationTargetName: null,
       startAt: b.startsAt || null,
       endAt: b.endsAt || null,
       impressions: null,
       clicks: null,
-      pausedBy: b.visible ? null : "admin",
-      deleteKind: null,
+      pausedBy: b.visible || status === "deleted" ? null : "admin",
+      // 홈 배너 삭제 = 홈 구성 저장(판 번호 검사)에서 삭제 표시 → 삭제됨 목록 → 되살리기 / 영구 삭제 (server/extra-delete.ts)
+      deleteKind: "home_banner",
       linkedRequestId: null,
       linkedCampaignId: null,
       storeId: null,
       isSample: false,
       expired: status === "ended" && Number.isFinite(e),
-      ops: status,
+      ops: status === "deleted" ? (b.visible ? "live" : "paused") : status,
       at: b.startsAt || null,
     };
   });
@@ -165,6 +189,14 @@ export function adsConsoleEndingSoon(row: Pick<AdsConsoleRow, "status" | "endAt"
   if (row.status !== "live" && row.status !== "scheduled") return false;
   const e = row.endAt ? Date.parse(row.endAt) : NaN;
   return Number.isFinite(e) && e > nowMs && e - nowMs <= 3 * DAY_MS;
+}
+
+/** 남은 날 (진행 중 행 · 끝 시각이 있을 때만) — 「13일 남음」. 하루 안이면 0. */
+export function adsConsoleDaysLeft(row: Pick<AdsConsoleRow, "status" | "endAt">, nowMs: number): number | null {
+  if (row.status !== "live" && row.status !== "scheduled" && row.status !== "paused") return null;
+  const e = row.endAt ? Date.parse(row.endAt) : NaN;
+  if (!Number.isFinite(e) || e <= nowMs) return null;
+  return Math.floor((e - nowMs) / DAY_MS);
 }
 
 /** PHT 날짜(YYYY-MM-DD) → 그날 0시 UTC ms (잘못된 값 = NaN) */
@@ -201,6 +233,8 @@ export function filterAdsConsoleRows<T extends AdsConsoleRow>(rows: readonly T[]
     if (f.group && r.group !== f.group) return false;
     if (f.status) {
       if (r.status !== f.status) return false;
+    } else if (f.statusGroup) {
+      if (!ADS_CONSOLE_STATUS_GROUP_MEMBERS[f.statusGroup].includes(r.status)) return false;
     } else if (r.status === "deleted") {
       // 삭제됨은 「삭제됨」 거름에서만
       return false;

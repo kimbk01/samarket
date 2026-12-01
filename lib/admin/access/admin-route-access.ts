@@ -39,6 +39,8 @@ export type AdminChatAccessScope =
 export type AdminRouteRequirement =
   | { kind: "any_admin" }
   | { kind: "permission"; key: AdminPermissionKey }
+  /** 여러 키 중 하나 — 한 화면에 표마다 다른 쓰기 권한이 섞일 때(자리·순서). 실제 저장은 서버가 표마다 판정 (광고 설계 v4 · 2026-12-01) */
+  | { kind: "any_permission"; keys: readonly AdminPermissionKey[] }
   | { kind: "super_admin" }
   | { kind: "domain"; guard: "trade" }
   | { kind: "domain"; guard: "community"; area: CommunityAdminArea }
@@ -248,9 +250,11 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/advertising/ads", requirement: ANY, action: perm("ads") },
   { path: "/admin/advertising/sanctions", requirement: perm("ads") },
   { path: "/admin/advertising/payments", requirement: perm("ads") },
-  { path: "/admin/advertising/placements", requirement: ANY, action: perm("business") },
-  // 라운지 배너 자리 (2026-11-30) — 상한 저장 PATCH = ads
-  { path: "/admin/advertising/lounge-slots", requirement: ANY, action: perm("ads") },
+  // 자리·순서 (광고 설계 v4 6-7 · 2026-12-01): DIPICK 순서 = business · 피드 배너·팝업·당김·인트로·이벤트 = ads · 홈 배너(홈 구성) = settings —
+  // 버튼은 셋 중 하나면 켜고, 저장은 서버가 표(자리)마다 판정한다.
+  { path: "/admin/advertising/placements", requirement: ANY, action: { kind: "any_permission", keys: ["business", "ads", "settings"] } },
+  // 옛 「라운지 배너 자리」 — 광고 설계 v4 (2026-12-01): 자리·순서로 넘기는 주소만 (상한 저장 PATCH = ads 는 자리·순서 화면에서)
+  { path: "/admin/advertising/lounge-slots", requirement: ANY },
   // 재감사 S-2 (H-4): 화면 쓰기 버튼도 서버 가드와 같은 키 — PTR 띠(`platform-popup-campaigns` = ads) · 피드 배너 상품 PATCH(ads) ·
   //   회원 피드 배너 신청 처리 PATCH(ads) · 프로모션 배너 정지(`platform-events/[id]/distribution` PUT = ads)
   { path: "/admin/ptr-reveal-ads", requirement: ANY, action: perm("ads") },
@@ -406,6 +410,9 @@ export function actorMeetsAdminRouteRequirement(
       // 정지된 운영자: 서버 `requireAdminApiActor`(AD-07)가 모든 관리자 API 를 막는다 — 권한 키가 있어도 불가 (최고관리자 제외)
       if (!isSuper && actor.accountSuspended === true) return false;
       return isSuper || hasPermission(perms, requirement.key);
+    case "any_permission":
+      if (!isSuper && actor.accountSuspended === true) return false;
+      return isSuper || requirement.keys.some((k) => hasPermission(perms, k));
     case "domain":
       if (isSuper) return true;
       // 정지된 운영자: 거래 Admin·거래 채팅 불가 — 서버 `requireTradeAdmin`·`requireTradeChatAdmin` 과 같은 규칙

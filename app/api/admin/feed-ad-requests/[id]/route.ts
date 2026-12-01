@@ -379,15 +379,19 @@ export async function PATCH(
     const hasDest =
       body.destinationType != null || body.destinationId != null || body.destinationUrl != null;
     if (hasDest) {
-      const dest = normalizeFeedAdDestination({
-        destinationType: String(
-          body.destinationType ?? (reqRow as { destination_type?: string }).destination_type ?? "none"
-        ),
-        destinationId:
-          body.destinationId ?? String((reqRow as { destination_id?: string }).destination_id ?? ""),
-        destinationUrl:
-          body.destinationUrl ?? String((reqRow as { destination_url?: string }).destination_url ?? ""),
-      });
+      const dest = normalizeFeedAdDestination(
+        {
+          destinationType: String(
+            body.destinationType ?? (reqRow as { destination_type?: string }).destination_type ?? "none"
+          ),
+          destinationId:
+            body.destinationId ?? String((reqRow as { destination_id?: string }).destination_id ?? ""),
+          destinationUrl:
+            body.destinationUrl ?? String((reqRow as { destination_url?: string }).destination_url ?? ""),
+        },
+        // DS-3 예외 (Owner 2026-12-01): 라운지 신청만 「연결 없음 (그림만)」
+        { domain: String((reqRow as { domain?: string }).domain ?? "") }
+      );
       if (!dest.ok) {
         return NextResponse.json({ ok: false, error: dest.error }, { status: 400 });
       }

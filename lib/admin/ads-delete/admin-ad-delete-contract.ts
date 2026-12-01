@@ -28,6 +28,9 @@ export type AdminAdDeletedRow = {
   deleteReason: string | null;
 };
 
+/** 삭제 미리보기 요청의 사유 자리 값 — 미리보기는 쓰기·감사가 없다(DB 가 사유 2자를 먼저 검사하므로 채운다). */
+export const ADMIN_AD_DELETE_PREVIEW_REASON = "preview";
+
 const MODES = new Set<string>(["hard", "soft", "end_and_soft"]);
 const UNITS = new Set<string>(["point", "business_cash", "none"]);
 
@@ -64,6 +67,9 @@ export function adminAdDeleteErrorStatus(code: string): number {
     case "intro_draft_use_editor":
     case "end_failed":
     case "stale_state":
+    case "status_not_deletable":
+    case "restore_limit":
+    case "deleted_limit":
       return 409;
     case "reason_required":
     case "fault_required":
@@ -112,6 +118,12 @@ export function adminAdDeleteErrorMessageKey(code: string | null | undefined): M
       return "admin_ad_delete_err_end_failed";
     case "stale_state":
       return "admin_ad_delete_err_stale";
+    case "status_not_deletable":
+      return "admin_ad_delete_err_status_not_deletable";
+    case "restore_limit":
+      return "ads_v4_a_err_restore_limit";
+    case "deleted_limit":
+      return "ads_v4_a_err_deleted_limit";
     default:
       return "admin_ad_delete_err_failed";
   }

@@ -6,6 +6,7 @@
 import { validatePlatformPopupCta } from "@/lib/platform-popup/cta";
 import { isPlatformPopupCreativeAspectValid } from "@/lib/platform-popup/creative-contract";
 import { isPlatformPopupPtrRevealPresentation } from "@/lib/platform-popup/presentation-contract";
+import { ptrBandMissingRequiredVariants } from "@/lib/platform-popup/ptr-reveal-contract";
 import type {
   PlatformPopupApprovalStatus,
   PlatformPopupCampaignStatus,
@@ -35,7 +36,7 @@ export type PlatformPopupAdminCampaignSnapshot = {
   surfaces: readonly PlatformPopupTargetSurface[];
   /** 생략 = 기존 팝업 스냅샷(인터럽트) */
   presentationType?: string | null;
-  /** ptr_reveal 전용 — ready 띠 변형 목록(default 필수, tablet·logo 선택) */
+  /** ptr_reveal 전용 — ready 띠 변형 목록. 광고 설계 v4 §3-7: 태블릿 띠·로고 필수, 휴대폰 띠(default) 선택 */
   ptrBandVariants?: readonly string[];
   creative: {
     id: string;
@@ -90,8 +91,13 @@ export function validatePlatformPopupCampaignForApproval(
     if (!isPlatformPopupTargetSurface(s)) errors.push(`surface_invalid:${s}`);
   }
 
+  const isPtrSnap = isPlatformPopupPtrRevealPresentation(snap.presentationType);
+  // v4 §3-7: 당김 광고는 태블릿 띠 + 로고 필수 (휴대폰 띠는 선택 — 휴대폰은 태블릿 띠 가운데를 잘라 씀)
+  if (isPtrSnap && snap.ptrBandVariants) {
+    for (const v of ptrBandMissingRequiredVariants(snap.ptrBandVariants)) errors.push(`ptr_band_required:${v}`);
+  }
   if (!snap.creative || snap.creative.status !== "ready") {
-    errors.push("creative_required");
+    if (!(isPtrSnap && snap.ptrBandVariants)) errors.push("creative_required");
   } else {
     if (!snap.creative.assetPath.trim() && !String(snap.creative.assetUrl ?? "").trim()) {
       errors.push("creative_asset_missing");

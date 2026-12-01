@@ -35,6 +35,8 @@ import {
 import { bannerGeometryRejectMessage } from "@/lib/stores/advertising/validate-banner-creative-geometry";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { deliveryBannerCopyPrefill, type DeliveryBannerCopySource } from "@/lib/admin/ads-console/copy-prefill";
+import { AdsCopyNotice, fetchAdsCopySource, useAdsCopyFrom } from "@/components/admin/ads-console/new/use-ads-copy-from";
 
 /**
  * Admin DIBAY first-party Banner — single-page workspace (no step wizard).
@@ -66,6 +68,30 @@ export function AdminDeliveryAdFirstPartyCreateView() {
   const [sourceHeight, setSourceHeight] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  /**
+   * 광고 상세 「복사」(`?copyFrom=캠페인 id`) — 원본(기존 상세 읽기 API)의 자리·그림·연결 · 기간 비움.
+   * 이 화면은 이름 칸이 없고 등록 = 기간 안 노출이라(초안 없음) 고객에게 보이는 제목에는 「복사본」을 붙이지 않는다.
+   */
+  const copyState = useAdsCopyFrom<DeliveryBannerCopySource>(
+    (id) =>
+      fetchAdsCopySource(`/api/admin/delivery-ads/${encodeURIComponent(id)}?product=banner`, (j) =>
+        j.campaign ? ({ campaign: j.campaign, creative: j.creative ?? null } as DeliveryBannerCopySource) : null
+      ),
+    (src) => {
+      const p = deliveryBannerCopyPrefill(src);
+      if (p.inventoryKey) setInventoryKey(p.inventoryKey);
+      setAssetPath(p.assetPath);
+      setSourceWidth(p.sourceWidth);
+      setSourceHeight(p.sourceHeight);
+      setHeadline(p.headline);
+      setSubcopy(p.subcopy);
+      setCtaHref(p.ctaHref);
+      setDestinationStore(p.destinationStore);
+      setStartAt("");
+      setEndAt("");
+    }
+  );
 
   useEffect(() => {
     if (inventoryKey !== "STORES_CATEGORY_TOP" || taxonomy.categories.length > 0) return;
@@ -277,6 +303,8 @@ export function AdminDeliveryAdFirstPartyCreateView() {
         </div>
 
         <AdminDeliveryAdsSectionNav />
+
+        <AdsCopyNotice state={copyState} />
 
         {error ? (
           <p className="text-[13px] text-sam-danger" role="alert">

@@ -114,10 +114,8 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
     key: "delivery-section-promotions",
     // Admin IA R1 (2026-10-30 Owner 권장안 승인): 「배달 광고」 진입점 (원장·화면은 광고·배너 그대로)
     // 재감사 G-06: 배달 광고 위치·배너·팝업·당겨서 새로고침 (공통 화면 ?domain=delivery 별칭)
+    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 한 곳 (DIPICK 중복 제거)
     children: [
-      "store-coupon-control-center",
-      "gift-certificates",
-      "store-promo-control",
       "delivery-events",
       // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): DIPICK 광고 = 전체 광고 거른 링크 하나
       "delivery-ads-ledger",
@@ -322,10 +320,10 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
     children: [
       "promotion-events",
       "promotion-owner-requests",
-      // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션 → 플랫폼 운영 (별칭 · 원래 메뉴 배달)
-      "ads-promo-coupons",
-      "ads-promo-gift",
-      "ads-promo-discovery",
+      // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션 → 플랫폼 운영 한 곳 (원래 메뉴 · DIPICK 중복 제거)
+      "store-coupon-control-center",
+      "gift-certificates",
+      "store-promo-control",
       // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (`?domain=common`) · 팝업·당겨서 새로고침 목록은 광고·배너로
       "promotion-ads-ledger",
     ],
@@ -670,6 +668,15 @@ export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
   "/admin/delivery-ads",
   // 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) — 옛 목록 → 전체 광고 · 이벤트 배너(상단)
   "/admin/platform-promotion/banners",
+  // 광고 설계 v4 7-18 · 7-19 (Owner 「권장안대로 승인」 2026-12-01): 충전 승인 하나 · 같은 값을 두 곳에서 고치던 옛 화면
+  "/admin/point-charges",
+  "/admin/trade/point-charges",
+  "/admin/community/point-charges",
+  "/admin/delivery-ads/cash-charges",
+  "/admin/trade-ad-policies",
+  "/admin/delivery-ads/commercial-settings",
+  "/admin/delivery-ads/inventory",
+  "/admin/platform-promotion/intro",
 ] as const;
 
 /** 광고 어드민 통합 (2026-12-01) — 메뉴에서 빠졌지만 화면은 그대로인 옛 leaf → 이제 그 주소를 강조하는 광고·배너 메뉴 (matchPaths) */

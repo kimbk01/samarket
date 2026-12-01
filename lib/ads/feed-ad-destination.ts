@@ -5,6 +5,9 @@
  * ~~NONE = internal_page + empty id/url → member render uses # + preventDefault.~~
  * DS-3 · C-1 (2026-11-04): **목적지 필수** — 「없음」은 저장·승인에서 `destination_required` 로 거부한다.
  *   이미 저장된 「없음」 행은 노출 단계(`feed-ad-exposure-filter.ts`)에서 빠진다.
+ * DS-3 예외: 라운지 피드 배너는 연결 없음 허용 (Owner 2026-12-01) — 라운지(`domain: "community"`)만
+ *   `destinationType: "none"`(그림만 · 링크·누름 기록 없음 · 노출 기록 그대로)으로 저장·승인·노출한다.
+ *   마켓(`trade`)은 그대로 `destination_required`. DB 검사식도 같은 규칙(20271201140000_ads_console_gaps.sql).
  * DS-2 (2026-11-04): 매장(`store`) 목적지는 **slug** 로 저장한다 — `/stores/:slug` 로만 열린다.
  *   uuid 로 들어오면 `resolveFeedAdStoreDestination`(feed-ad-store-destination.ts)이 slug 로 바꾸고, 없는 매장은 거부한다.
  *
@@ -59,15 +62,24 @@ export function feedAdMemberViewHref(input: {
   return "/market";
 }
 
+/** 연결 없음(그림만)을 허용하는 도메인 — 라운지만 (DS-3 예외 · Owner 2026-12-01) */
+export function feedAdDomainAllowsNoDestination(domain: string | null | undefined): boolean {
+  return String(domain ?? "").trim().toLowerCase() === "community";
+}
+
 export function normalizeFeedAdDestination(
-  input: FeedAdDestinationInput
+  input: FeedAdDestinationInput,
+  opts?: { domain?: string | null }
 ): FeedAdDestinationValidation {
   const rawType = String(input.destinationType ?? "").trim().toLowerCase();
   const id = String(input.destinationId ?? "").trim();
   const url = String(input.destinationUrl ?? "").trim();
 
-  // DS-3 · C-1: 목적지 없음 금지 (누르면 반응 없는 배너 금지)
+  // DS-3 · C-1: 목적지 없음 금지 (누르면 반응 없는 배너 금지) — 예외: 라운지는 「연결 없음 (그림만)」 허용
   if (rawType === "none" || (rawType === "" && !id && !url)) {
+    if (rawType === "none" && feedAdDomainAllowsNoDestination(opts?.domain)) {
+      return { ok: true, value: { destinationType: "none", destinationId: "", destinationUrl: "" } };
+    }
     return { ok: false, error: "destination_required" };
   }
   if (rawType === "internal_page" && !id && !url) {
@@ -157,10 +169,11 @@ export function normalizeFeedAdDestination(
   return { ok: false, error: "invalid_destination_type" };
 }
 
-/** True when creative should not navigate (NONE contract). */
+/** True when creative should not navigate (NONE contract · 라운지 「연결 없음」 포함). */
 export function isFeedAdDestinationNone(
   c: Pick<FeedAdDestinationNormalized, "destinationType" | "destinationId" | "destinationUrl">
 ): boolean {
+  if (String(c.destinationType ?? "") === "none") return true;
   return (
     c.destinationType === "internal_page" &&
     !c.destinationId.trim() &&

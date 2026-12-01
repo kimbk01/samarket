@@ -28,7 +28,7 @@ export async function GET() {
 }
 
 /**
- * PATCH /api/admin/feed-ad-products — update duration/price/active/sort/titles.
+ * PATCH /api/admin/feed-ad-products — update duration/price/active/sort/titles/extend max days(`extendMaxDays` 1~365).
  * 광고 감사 A-1: `ads` 권한 · 사유 필수 · `expectedUpdatedAt` 이 다르면 409 (덮어쓰기 없음).
  */
 export async function PATCH(req: NextRequest) {
@@ -67,6 +67,7 @@ export async function PATCH(req: NextRequest) {
     titleEn: body.titleEn,
     isActive: body.isActive,
     sortOrder: body.sortOrder,
+    extendMaxDays: body.extendMaxDays,
   }, String(body.expectedUpdatedAt ?? ""));
   if (!result.ok) {
     const status =

@@ -195,12 +195,19 @@ export function projectLoungeSlots(input: {
   };
 }
 
-export async function loadLoungeSlots(sb: SupabaseClient, nowMs: number = Date.now()): Promise<LoungeSlotsModel> {
+/**
+ * @param preloaded 같은 요청에서 이미 읽은 캠페인·상한 (광고 설계 v4 자리·순서 화면 — 피드 캠페인 표를 두 번 읽지 않는다)
+ */
+export async function loadLoungeSlots(
+  sb: SupabaseClient,
+  nowMs: number = Date.now(),
+  preloaded?: { campaigns?: FeedAdCampaignView[]; settings?: FeedAdPoolCapacitySetting[] }
+): Promise<LoungeSlotsModel> {
   const yesterdayStart = phtDayStartIso(-1, nowMs);
   const todayStart = phtDayStartIso(0, nowMs);
   const [campaigns, settings, topicsRes, countsRes] = await Promise.all([
-    listFeedAdCampaignsForAdmin(sb),
-    loadFeedAdPoolCapacitySettings(sb),
+    preloaded?.campaigns ?? listFeedAdCampaignsForAdmin(sb),
+    preloaded?.settings ?? loadFeedAdPoolCapacitySettings(sb),
     sb.from("community_topics").select("slug, name, name_en, sort_order").eq("is_active", true).eq("is_visible", true),
     // 재감사 4: 행을 받아 세지 않고 DB 에서 캠페인·위치별로 센다 (행 수 상한에 잘리지 않음)
     sb.rpc("feed_ad_lounge_impression_counts", { p_since: yesterdayStart, p_today: todayStart }),

@@ -8,10 +8,15 @@
  *   `adminTransitionDeliveryAdCampaign` · `adminEndDeliveryAdWithRefund` · `adminExtendDeliveryAdCampaign` ·
  *   `adminActOnPlatformPopupOwnerRequest` · `transitionPlatformPopupCampaign` — 계열별 권한·사유·감사도 그대로)
  * - 팝업·당겨서 새로고침 노출 시작·승인 → `POST /api/admin/platform-popup-campaigns/[id]/transition` (`adminApprovePlatformPopupCampaign`)
- * - 팝업·당겨서 새로고침 복사 → `POST /api/admin/platform-popup-campaigns/[id]/copy`
+ * - 복사 → 광고 등록 화면 링크(조치 API 아님 · 설계 v4 §5-1)
  * - 내정보 배너 노출 시작·일시중지·재개·종료 → `PATCH /api/admin/banners/[id]` (`updateAdminBanner` · 변경 기록·감사)
- * - 인트로 일시중지·재개 → `PATCH /api/admin/launch-intro/pool/[id]` (`updateLaunchIntroPoolCreative` · 판 번호 검사·감사)
- * - 삭제·되살리기 → `admin_ad_delete` / `admin_ad_undelete` (`handleAdminAdDelete` · `handleAdminAdUndelete`)
+ * - 인트로 일시중지·재개·종료 → `PATCH /api/admin/launch-intro/pool/[id]` (`updateLaunchIntroPoolCreative` · 판 번호 검사·감사)
+ * - 홈 배너·이벤트 배너(상단) 일시중지·재개·종료 → 홈 구성 저장 · 이벤트 배포 저장 (server/operator-banner-actions.ts)
+ * - 수정 요청(피드 배너 회원 신청·팝업·당겨서 새로고침) → 저장 표에 수정 요청 상태가 없어 반려 + 사유 앞 「수정 요청:」
+ *   (피드 배너 = `adminRejectFeedAdRequest` 보류 포인트 해제 + 회원 「수정 요청」 알림 · 팝업 = 캠페인 반려 전환)
+ * - 삭제·되살리기 → `admin_ad_delete` / `admin_ad_undelete` (`handleAdminAdDelete` · `handleAdminAdUndelete`) ·
+ *   그 밖 삭제 종류(매장 팝업 신청 · 홈 배너 · 인트로 소재) → `handleAdsConsoleExtraDelete` (server/extra-delete.ts)
+ * - 상위노출 무료 연장·기간 수정 → `admin_promotion_extend_free` / `admin_promotion_set_end` (20271201140000 · 돈 움직임 없음 · 감사 1행)
  * - 운영 피드 배너 초안 노출 시작 → `startOperatorFeedAdCampaign` (상태 draft → active/scheduled · 상한 트리거)
  * - 제재 종료 → `sanctionEndAd` (제재 담당 `lib/ads/sanctions/sanction-end.ts`)
  */
@@ -20,16 +25,20 @@ import { NextRequest, NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { POST as workspaceActionPost } from "@/app/api/admin/advertising-workspace/action/route";
 import { POST as popupTransitionPost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/transition/route";
-import { POST as popupCopyPost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/copy/route";
 import { PATCH as myBannerPatch } from "@/app/api/admin/banners/[id]/route";
 import { PATCH as introCreativePatch } from "@/app/api/admin/launch-intro/pool/[creativeId]/route";
 import { handleAdminAdDelete, handleAdminAdUndelete } from "@/lib/admin/ads-delete/admin-ad-delete-server";
+import { eventHeroControl, homeBannerControl } from "@/lib/admin/ads-console/server/operator-banner-actions";
+import { adsConsoleRequestChangesReason, isOperatorBannerControl } from "@/lib/admin/ads-console/operator-banner-plan";
+import { handleAdsConsoleExtraDelete } from "@/lib/admin/ads-console/server/extra-delete";
+import { adsConsoleRequestChangesIsReject, isAdsConsoleExtraDeleteKind } from "@/lib/admin/ads-console/action-matrix";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { startOperatorFeedAdCampaign } from "@/lib/admin/ads-console/server/start-operator-feed-ad";
 import { sanctionEndAd } from "@/lib/ads/sanctions/sanction-end";
 import { adminEndOwnerPopupWithRefund } from "@/lib/ads/sanctions/owner-popup-end";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { adsConsoleEndFault, isAdsConsoleEndReason } from "@/lib/admin/ads-console/end-reasons";
 import type { AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
 import type { AdsConsoleApiAction, AdsConsoleSanctionReason } from "@/lib/admin/ads-console/types";
@@ -49,7 +58,24 @@ export type AdsConsoleActionPayload = {
   lang?: string;
   /** 제재 종료가 신고에서 왔을 때 그 신고 id (제재 담당이 처리됨으로 바꾼다) */
   reportId?: string;
+  /** 삭제 미리보기 — 쓰기 없이 방식(완전 삭제·삭제 표시·종료하고 삭제)·환급 예정만 (`admin_ad_delete` p_preview) */
+  preview?: boolean;
+  /** 삭제(종료하고 삭제) 귀책: operator(운영 사유) · advertiser(광고주 사유) — 결제한 광고만 DB 가 요구한다 */
+  fault?: string;
+  /** 상위노출 기간 수정 — 새 종료 시각(ISO) · 지금 종료보다 뒤만 */
+  endAt?: string;
+  /** 삭제됨 행의 영구 삭제 (홈 배너 · 인트로 소재만 · 설계 v4 5-1) */
+  purge?: boolean;
 };
+
+/** 상위노출 무료 연장·기간 수정 DB 오류 → HTTP 상태 */
+export function promotionPeriodErrorStatus(code: string): number {
+  if (code === "forbidden") return 403;
+  if (code === "not_found") return 404;
+  if (code === "not_running" || code === "extend_cap_exceeded") return 409;
+  if (code === "reason_required" || code === "days_out_of_range" || code === "end_required" || code === "end_not_later") return 400;
+  return 500;
+}
 
 /** 제재 종료 쓰기 권한 키 (종류별 원래 처리기와 같은 키) */
 export function adsConsoleSanctionPermissionKey(kind: AdsConsoleRowWithSource["kind"]): "business" | "ads" {
@@ -133,7 +159,33 @@ export async function dispatchAdsConsoleAction(
   // ── 삭제·되살리기 (원장 삭제 종류)
   if (action === "delete" || action === "undelete") {
     if (!row.deleteKind) return fail("not_deletable", 400);
-    const sub = subRequest(req, `/api/admin/ads/${action}`, "POST", { kind: row.deleteKind, id: row.id, reason });
+    if (isAdsConsoleExtraDeleteKind(row.deleteKind)) {
+      return handleAdsConsoleExtraDelete(req, {
+        sb: ctx.sb,
+        adminUserId: ctx.adminUserId,
+        kind: row.deleteKind,
+        id: row.id,
+        reason,
+        preview: action === "delete" && payload.preview === true,
+        undelete: action === "undelete",
+        // 삭제됨 행의 「영구 삭제」 — 화면이 삭제됨 행에서 보낸 요청만 (delete-flow.ts `purge`)
+        purge: action === "delete" && payload.purge === true,
+      });
+    }
+    const sub = subRequest(
+      req,
+      `/api/admin/ads/${action}`,
+      "POST",
+      action === "delete"
+        ? {
+            kind: row.deleteKind,
+            id: row.id,
+            reason,
+            ...(payload.preview === true ? { preview: true } : {}),
+            ...(payload.fault != null ? { fault: payload.fault } : {}),
+          }
+        : { kind: row.deleteKind, id: row.id, reason }
+    );
     return action === "delete" ? handleAdminAdDelete(sub) : handleAdminAdUndelete(sub);
   }
 
@@ -196,16 +248,8 @@ export async function dispatchAdsConsoleAction(
     return fail("unsupported_action", 400);
   }
 
-  // ── 복사 (팝업·당겨서 새로고침 = 기존 복사 API)
-  if (action === "copy") {
-    if (row.kind === "popup_admin" || row.kind === "ptr") {
-      return popupCopyPost(
-        subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/copy`, "POST", { lang: payload.lang }),
-        { params: Promise.resolve({ campaignId: row.id }) }
-      );
-    }
-    return fail("use_register_screen", 400);
-  }
+  // ── 복사 = 광고 등록 화면(`/admin/advertising/new?copyFrom=<종류>:<id>` · 판정 표가 링크로 낸다 · 설계 v4 §5-1)
+  if (action === "copy") return fail("use_register_screen", 400);
 
   // ── 내정보 배너 · 인트로 (각 기존 수정 함수)
   if (row.kind === "my_banner") {
@@ -218,7 +262,7 @@ export async function dispatchAdsConsoleAction(
   }
   if (row.kind === "intro") {
     if (!parseAdminReason(reason)) return fail("reason_required", 400);
-    const status = action === "pause" ? "paused" : action === "resume" ? "active" : null;
+    const status = action === "pause" ? "paused" : action === "resume" ? "active" : action === "end" ? "ended" : null;
     if (!status) return fail("unsupported_action", 400);
     return introCreativePatch(
       subRequest(req, `/api/admin/launch-intro/pool/${row.id}`, "PATCH", {
@@ -226,6 +270,70 @@ export async function dispatchAdsConsoleAction(
         expectedUpdatedAt: payload.expectedUpdatedAt ?? row.at,
       }),
       { params: Promise.resolve({ creativeId: row.id }) }
+    );
+  }
+
+  // ── 상위노출 무료 연장·기간 수정 (돈 움직임 없음 · DB 함수가 감사 1행)
+  if ((row.kind === "trade_promotion" || row.kind === "community_promotion") && (action === "extend_free" || action === "edit_period")) {
+    if (!parseAdminReason(reason)) return fail("reason_required", 400);
+    let rpc: { data: unknown; error: { message: string } | null };
+    if (action === "extend_free") {
+      const days = Math.trunc(Number(payload.days ?? 0));
+      if (!Number.isFinite(days) || days < 1) return fail("days_required", 400);
+      rpc = await ctx.sb.rpc("admin_promotion_extend_free", {
+        p_order_id: row.id,
+        p_admin: ctx.adminUserId,
+        p_days: days,
+        p_reason: reason,
+      });
+    } else {
+      const endMs = Date.parse(String(payload.endAt ?? ""));
+      if (!Number.isFinite(endMs)) return fail("end_required", 400);
+      rpc = await ctx.sb.rpc("admin_promotion_set_end", {
+        p_order_id: row.id,
+        p_admin: ctx.adminUserId,
+        p_end_at: new Date(endMs).toISOString(),
+        p_reason: reason,
+      });
+    }
+    /** 광고 기간이 바뀌었을 수 있다 — 글 상세의 광고 여부 공유 캐시 지움 (공개 콘텐츠 공유 캐시 1단계) */
+    invalidatePromotionLiveSharedCache();
+    if (rpc.error) {
+      console.error("[ads-console action] promotion period", rpc.error.message);
+      return fail("period_update_failed", 500);
+    }
+    const out = (rpc.data ?? {}) as Record<string, unknown>;
+    if (out.ok !== true) {
+      const code = typeof out.error === "string" ? out.error : "period_update_failed";
+      return NextResponse.json(
+        { ok: false, error: code, maxDays: out.max_days ?? null, capEndAt: out.cap_end_at ?? null },
+        { status: promotionPeriodErrorStatus(code) }
+      );
+    }
+    return NextResponse.json({ ok: true, endAt: out.end_at ?? null, previousEndAt: out.previous_end_at ?? null, money: "none" });
+  }
+  if (action === "edit_period") return fail("unsupported_action", 400);
+
+  // ── 홈 배너 · 이벤트 배너(상단) 일시중지·재개·종료 (기존 저장 경로 · 홈 구성은 읽은 판 번호로만)
+  if ((row.kind === "home_banner" || row.kind === "event_hero") && isOperatorBannerControl(action)) {
+    if (!parseAdminReason(reason)) return fail("reason_required", 400);
+    if (row.kind === "home_banner") return homeBannerControl(req, { bannerId: row.id, action });
+    return eventHeroControl(req, { sb: ctx.sb, adminUserId: ctx.adminUserId, distributionId: row.id, action, reason });
+  }
+
+  // ── 수정 요청 = 반려 + 사유 앞 「수정 요청:」 (저장 표에 수정 요청 상태 없음 · `adsConsoleRequestChangesIsReject`)
+  if (action === "request_changes" && adsConsoleRequestChangesIsReject(row.kind)) {
+    if (!parseAdminReason(reason)) return fail("reason_required", 400);
+    const prefixed = adsConsoleRequestChangesReason(reason, payload.lang);
+    if (row.kind === "feed_member") return ws({ action: "reject", reason: prefixed, noticeKind: "changes_requested" });
+    return popupTransitionPost(
+      subRequest(req, `/api/admin/platform-popup-campaigns/${row.id}/transition`, "POST", {
+        action: "transition",
+        nextStatus: "rejected",
+        nextApproval: "rejected",
+        reason: prefixed,
+      }),
+      { params: Promise.resolve({ campaignId: row.id }) }
     );
   }
 

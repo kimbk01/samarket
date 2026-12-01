@@ -60,6 +60,10 @@ const NORMAL_TERM_KEYS = new Set([
   /** S6 2단계: 어드민 인라인 표에서 옮긴 「매장 홍보」 상품 이름(같은 정상 용어) */
   "admin_store_promotion",
   "admin_allow_native_store_promotion",
+  /** 광고 설계 v4 (2026-12-01): 어드민 광고 자리·상품 카드의 광고 종류 이름 「DIPICK 매장 홍보」(홈·업종) — 같은 정상 용어 */
+  "ads_v4_c_spot_dipick_sponsored",
+  "ads_v4_e_card_dipick_sponsored_home",
+  "ads_v4_e_card_dipick_sponsored_category",
 ]);
 
 /** D-15 목록 밖(보고만) — 상위노출 주문과 다른 뜻일 수 있어 Owner 확인 전 유지 */

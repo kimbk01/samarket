@@ -435,6 +435,8 @@ export default function MyAdsPageClient() {
           setActionErr(
             safeT("feed_ad_renew_capacity_full")
           );
+        } else if (j.error === "renew_max_exceeded") {
+          setActionErr(safeT("feed_ad_renew_max_exceeded"));
         } else if (j.error === "re_review_required") {
           setActionErr(
             safeT("feed_ad_renew_rereview")

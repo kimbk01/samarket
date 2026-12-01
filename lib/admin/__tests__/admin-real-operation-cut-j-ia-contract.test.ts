@@ -132,7 +132,9 @@ describe("CUT J IA separation hard lock", () => {
   });
 
   it("J9 Point / Coin / Cash leaves → finance", () => {
-    expect(workspaceOf("/admin/point-charges")).toBe("finance");
+    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소는 넘김 · 재무는 거른 링크)
+    expect(workspaceOf("/admin/point-charges")).toBe("ads");
+    expect(findAdminMenuByKey(adminMenu, "points-charge")).toBeUndefined();
     expect(workspaceOf("/admin/store-point-ledger")).toBe("finance");
     expect(findAdminMenuByKey(adminMenu, "finance-member-point")).toBeTruthy();
     expect(findAdminMenuByKey(adminMenu, "finance-store-currency")).toBeTruthy();
@@ -449,7 +451,9 @@ describe("CUT J IA separation hard lock", () => {
     // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 광고·배너 = 10개 메뉴(숨김 legacy·섹션 정리) ·
     //   도메인 메뉴 광고 링크 하나씩 · 팝업·당겨서 새로고침·내정보 배너 목록 leaf 삭제(옛 주소 = 새 화면으로 넘김) = 206.
     // − 플랫폼 운영 「이벤트 배너」(`/admin/platform-promotion/banners`) 독립 메뉴 삭제 → 전체 광고 `?kind=event_hero` (감사 보완 2026-12-01) = 205.
-    expect(leaves).toHaveLength(205);
+    // − 쿠폰 운영·상품권·기획 프로모션 별칭 3개 삭제 — 원래 메뉴를 플랫폼 운영 한 곳으로 옮기고 DIPICK 중복 제거 (2026-12-01) = 202.
+    // − 포인트 충전 leaf 3개(재무 · 마켓 · 정보공유) — 충전 승인 = 광고·배너 한 곳, 옛 주소는 넘김 (광고 설계 v4 7-18 · 2026-12-01) = 199.
+    expect(leaves).toHaveLength(199);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -458,7 +462,8 @@ describe("CUT J IA separation hard lock", () => {
     // + 라운지 배너 자리 = 212
     // 광고 어드민 통합 (2026-12-01): 원래 메뉴 leaf = 191 (광고·배너 10 · 숨김 legacy 삭제 · 옛 목록 leaf 삭제)
     // − 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) = 190
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(190);
+    // − 포인트 충전 원래 메뉴 leaf 3개 (광고 설계 v4 7-18) = 187
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(187);
   });
 
   it("앱 진입 어드민 v3 §A — 광고·배너 › 앱 진입 한 묶음 · 중복 leaf 없음 · 옛 주소 이동", () => {

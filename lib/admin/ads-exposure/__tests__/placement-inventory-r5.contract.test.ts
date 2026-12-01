@@ -85,7 +85,7 @@ describe("CUT R5 placement inventory", () => {
     expect(home.capacity).toBe(9);
     expect(home.remaining).toBe(7);
     expect(home.status).toBe("available");
-    expect(home.createHref).toBe("/admin/advertising/direct/community");
+    expect(home.createHref).toBe("/admin/advertising/new/feed_community");
     expect(home.campaigns).toHaveLength(2);
     expect(FEED_POOL_PLACEMENTS).not.toContain("Slot 1" as never);
   });
@@ -130,7 +130,7 @@ describe("CUT R5 placement inventory", () => {
     expect(row.hasCurrentWinner).toBe(true);
     expect(row.currentWinner?.campaignId).toBe("win-1");
     expect(row.waitingCount).toBe(2);
-    expect(row.createHref).toBe("/admin/advertising/direct/popup");
+    expect(row.createHref).toBe("/admin/advertising/new/popup");
   });
 
   it("Creative specs come from canonical SSOT", () => {
@@ -145,10 +145,10 @@ describe("CUT R5 placement inventory", () => {
     const view = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
     const inventory = read("lib/admin/ads-exposure/placement-inventory.ts");
     expect(view).toContain('data-admin-ads-r5="1"');
-    expect(inventory).toContain("/admin/advertising/direct/community");
-    expect(inventory).toContain("/admin/advertising/direct/trade");
-    expect(inventory).toContain("/admin/advertising/direct/delivery");
-    expect(inventory).toContain("/admin/advertising/direct/popup");
+    expect(inventory).toContain("/admin/advertising/new/feed_community");
+    expect(inventory).toContain("/admin/advertising/new/feed_trade");
+    expect(inventory).toContain("/admin/advertising/new/delivery_banner");
+    expect(inventory).toContain("/admin/advertising/new/popup");
     expect(view).toContain("pool.createHref");
     expect(view).toContain("hero.createBaseHref");
     expect(view).toContain("ADS_PLACEMENT_OPS_HREF");
@@ -180,6 +180,6 @@ describe("CUT R5 placement inventory", () => {
     const home = pools.find((p) => p.placementKey === "TRADE_HOME")!;
     expect(home.status).toBe("full");
     expect(home.remaining).toBe(0);
-    expect(home.createHref).toBe("/admin/advertising/direct/trade");
+    expect(home.createHref).toBe("/admin/advertising/new/feed_trade");
   });
 });

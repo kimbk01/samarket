@@ -217,7 +217,10 @@ export function selectLiveLaunchIntroPoolRows<
 >(rows: readonly T[], now: Date = new Date()): T[] {
   const t = now.getTime();
   const order = (a: T, b: T) => a.sort_order - b.sort_order || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-  const live = rows.filter((r) => r.status === "active").filter((r) => !r.end_at || Date.parse(r.end_at) > t);
+  // 광고 설계 v4: 삭제 표시(`deleted_at`)된 소재는 상태와 상관없이 뺀다 (DB 검사가 active 로 두지 않지만 한 번 더)
+  const live = rows
+    .filter((r) => r.status === "active" && !(r as { deleted_at?: string | null }).deleted_at)
+    .filter((r) => !r.end_at || Date.parse(r.end_at) > t);
   // 재감사 L1: 지금 보일 소재가 먼저 — 시작 전 소재가 20개 칸을 차지해 지금 소재가 빠지지 않게
   const startsLater = (r: T) => Boolean(r.start_at && Date.parse(r.start_at) > t);
   return [...live.filter((r) => !startsLater(r)).sort(order), ...live.filter(startsLater).sort(order)].slice(

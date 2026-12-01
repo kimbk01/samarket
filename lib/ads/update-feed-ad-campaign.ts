@@ -11,8 +11,18 @@ import { feedAdCampaignEndedByWindow } from "@/lib/ads/feed-ad-pool-capacity";
 import { normalizeFeedAdCampaignNameInput } from "@/lib/ads/feed-ad-advertiser-name";
 import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
 import { feedAdPoolCapacityErrorResult } from "@/lib/ads/feed-ad-error-copy";
-import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import {
+  feedAdCommunitySlidesPairError,
+  isFeedAdWideAnchorColumnMissingError,
+  normalizeFeedAdWideAnchor,
+} from "@/lib/ads/feed-ad-community-card";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
+
+/** 띠 위치 → 저장 칸 값 (가운데 = null · D 계약 「null·없음 = 가운데」) */
+export function feedAdWideAnchorColumnValue(raw: unknown): "top" | "bottom" | null {
+  const a = normalizeFeedAdWideAnchor(raw);
+  return a === "center" ? null : a;
+}
 
 export type FeedAdCampaignPatchInput = {
   name?: string;
@@ -22,7 +32,15 @@ export type FeedAdCampaignPatchInput = {
   destinationType?: FeedAdDestinationType | "none";
   destinationId?: string;
   destinationUrl?: string;
-  slides?: Array<{ sortOrder: number; imageUrl?: string; imageUrlWide?: string; altText?: string; headline?: string }>;
+  slides?: Array<{
+    sortOrder: number;
+    imageUrl?: string;
+    imageUrlWide?: string;
+    /** 넓은 화면 안전 띠 위치 (v4 §4) — 정보공유만 · 가운데 = null */
+    wideAnchor?: string;
+    altText?: string;
+    headline?: string;
+  }>;
 };
 
 export type FeedAdCampaignPatchPlan =
@@ -34,6 +52,7 @@ export type FeedAdCampaignPatchPlan =
         sort_order: number;
         image_url: string;
         image_url_wide?: string | null;
+        image_wide_anchor?: string | null;
         alt_text: string;
         headline: string;
         is_active: boolean;
@@ -93,11 +112,15 @@ export function planFeedAdCampaignPatch(
       !String(input.destinationId ?? "").trim() &&
       !String(input.destinationUrl ?? "").trim() &&
       (!input.destinationType || input.destinationType === "internal_page" || input.destinationType === "none");
-    const dest = normalizeFeedAdDestination({
-      destinationType: destEmpty ? "none" : (input.destinationType ?? "internal_page"),
-      destinationId: input.destinationId,
-      destinationUrl: input.destinationUrl,
-    });
+    // DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」 — 명시한 "none" 만 (빈 칸은 그대로 연결 필수)
+    const dest = normalizeFeedAdDestination(
+      {
+        destinationType: input.destinationType === "none" ? "none" : destEmpty ? "" : (input.destinationType ?? "internal_page"),
+        destinationId: input.destinationId,
+        destinationUrl: input.destinationUrl,
+      },
+      { domain: String(before.domain ?? "") }
+    );
     if (!dest.ok) return { ok: false, error: dest.error, status: 400 };
     campaign.destination_type = dest.value.destinationType;
     campaign.destination_id = dest.value.destinationId;
@@ -112,7 +135,9 @@ export function planFeedAdCampaignPatch(
   const slides = rawSlides.map((s) => ({
     sort_order: Math.trunc(s.sortOrder),
     image_url: (s.imageUrl ?? "").trim(),
-    ...(community ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null } : {}),
+    ...(community
+      ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null, image_wide_anchor: feedAdWideAnchorColumnValue(s.wideAnchor) }
+      : {}),
     alt_text: (s.altText ?? "").trim(),
     headline: (s.headline ?? "").trim(),
     is_active: Boolean((s.imageUrl ?? "").trim()),
@@ -150,13 +175,25 @@ export async function applyFeedAdCampaignPatch(
     .eq("campaign_id", campaignId);
   if (exErr) return { ok: false, error: exErr.message, status: 500 };
   const bySort = new Map((existing ?? []).map((r) => [Number((r as { sort_order?: number }).sort_order), String((r as { id?: string }).id)]));
+  // 띠 위치 칸이 아직 없는 DB(마이그레이션 전)면 그 칸만 빼고 한 번 더 (D · `isFeedAdWideAnchorColumnMissingError`)
+  const withoutAnchor = <T extends Record<string, unknown>>(row: T) => {
+    const { image_wide_anchor: _drop, ...rest } = row;
+    void _drop;
+    return rest;
+  };
   for (const s of plan.slides) {
     const id = bySort.get(s.sort_order);
     if (id) {
-      const { error: uErr } = await sb.from("feed_ad_creatives").update({ ...s, updated_at: nowIso }).eq("id", id);
+      let { error: uErr } = await sb.from("feed_ad_creatives").update({ ...s, updated_at: nowIso }).eq("id", id);
+      if (isFeedAdWideAnchorColumnMissingError(uErr)) {
+        ({ error: uErr } = await sb.from("feed_ad_creatives").update({ ...withoutAnchor(s), updated_at: nowIso }).eq("id", id));
+      }
       if (uErr) return { ok: false, error: uErr.message, status: 500 };
     } else if (s.image_url) {
-      const { error: iErr } = await sb.from("feed_ad_creatives").insert({ ...s, campaign_id: campaignId });
+      let { error: iErr } = await sb.from("feed_ad_creatives").insert({ ...s, campaign_id: campaignId });
+      if (isFeedAdWideAnchorColumnMissingError(iErr)) {
+        ({ error: iErr } = await sb.from("feed_ad_creatives").insert({ ...withoutAnchor(s), campaign_id: campaignId }));
+      }
       if (iErr) return { ok: false, error: iErr.message, status: 500 };
     }
   }

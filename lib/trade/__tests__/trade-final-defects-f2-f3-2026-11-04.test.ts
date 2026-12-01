@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -117,7 +117,8 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
   it("재발 방지: 글 숨김·삭제를 쓰는 파일은 아래 목록뿐(새로 생기면 실패) · 각 파일 처리 확인", () => {
     const files = execSync("git ls-files app lib components services", { encoding: "utf8" })
       .split("\n")
-      .filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.test\./.test(f));
+      // 작업 트리에서 지웠지만 아직 커밋 전인 파일(git ls-files 에 남음)은 글을 쓸 수 없으므로 건너뛴다
+      .filter((f) => /\.(ts|tsx)$/.test(f) && !/__tests__|\.test\./.test(f) && existsSync(f));
     const writes = [
       /moderation_state\s*[=:]\s*"admin_/,
       /owner_state\s*[=:]\s*"owner_/,

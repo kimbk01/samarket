@@ -137,6 +137,10 @@ export function describeAdminRequirementDenial(
       return translate(language, "admin_access_need_permission", {
         perm: translate(language, PERMISSION_LABEL_KEY[requirement.key]),
       });
+    case "any_permission":
+      return translate(language, "admin_access_need_permission", {
+        perm: requirement.keys.map((k) => translate(language, PERMISSION_LABEL_KEY[k])).join(" · "),
+      });
     case "domain":
       if (requirement.guard === "community" && requirement.area === "promotion") {
         return translate(language, "admin_access_need_community_promotion");

@@ -12,7 +12,7 @@ import {
   FEED_AD_COMMUNITY_CARD_HEIGHT_CLASS,
   FEED_AD_COMMUNITY_CARD_SHELL_CLASS,
   feedAdCommunityImageForCell,
-  type FeedAdCommunityCreativeKind,
+  type FeedAdCommunityCellImage,
 } from "@/lib/ads/feed-ad-community-card";
 
 /** 칸의 실제 크기를 읽는다 (창 크기·열 수가 바뀌면 다시 읽음) */
@@ -39,11 +39,14 @@ export function useFeedAdCellSize<T extends HTMLElement>(): [RefObject<T | null>
   return [ref, size];
 }
 
-/** 칸 크기 → 그림 주소 (크기를 아직 못 읽었으면 모바일형) */
+/**
+ * 칸 크기 → 그림 주소·자르기 위치 (크기를 아직 못 읽었으면 2:1 전체).
+ * v4 §4: 넓은 칸 = 넓은 그림 > 2:1 그림의 안전 띠(위치 = wideAnchor) — `objectPosition` 을 img 에 그대로 쓴다.
+ */
 export function pickFeedAdCommunityImage(
-  slide: { imageUrl: string; imageUrlWide?: string | null },
+  slide: { imageUrl: string; imageUrlWide?: string | null; wideAnchor?: string | null },
   size: { width: number; height: number }
-): { url: string; kind: FeedAdCommunityCreativeKind } {
+): FeedAdCommunityCellImage {
   return feedAdCommunityImageForCell(slide, size.width, size.height);
 }
 

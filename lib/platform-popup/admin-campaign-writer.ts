@@ -30,7 +30,9 @@ import {
 } from "@/lib/platform-popup/presentation-contract";
 import {
   normalizePtrBandVariant,
+  PTR_BAND_REQUIRED_VARIANTS,
   PTR_BAND_SPECS,
+  ptrBandRepresentativeVariant,
   type PtrBandVariant,
 } from "@/lib/platform-popup/ptr-reveal-contract";
 import { platformPopupPatchReviewGroups } from "@/lib/platform-popup/popup-admin-patch";
@@ -704,8 +706,10 @@ export async function loadSnapshotForApproval(
       .eq("status", "ready"),
   ]);
   const readyRows = (readyCreatives ?? []) as Array<Record<string, unknown>>;
+  // 광고 설계 v4 §3-7: 대표 소재 = 휴대폰 띠, 없으면 태블릿 띠 (`ptrBandRepresentativeVariant`)
+  const representative = ptrBandRepresentativeVariant(readyRows.map((r) => r.variant as string | null));
   const creative =
-    readyRows.find((r) => normalizePtrBandVariant(r.variant as string | null) === "default") ?? null;
+    readyRows.find((r) => normalizePtrBandVariant(r.variant as string | null) === (representative ?? "default")) ?? null;
   const isPtr = isPlatformPopupPtrRevealPresentation(
     (row as { presentation_type?: string | null }).presentation_type
   );
@@ -865,7 +869,8 @@ export async function copyPlatformPopupAdminCampaign(
 
 /**
  * PTR 띠 소재 변형 삭제(ready → rejected, 저장 파일은 유지·감사 로그 기록).
- * 휴대폰 띠(default)는 필수 — 노출 중·예약 중에는 삭제 불가(교체만). 노출 중 변경은 재검토로 전환.
+ * 광고 설계 v4 §3-7: 태블릿 띠·로고가 필수 — 노출 중·예약 중에는 삭제 불가(교체만). 휴대폰 띠는 선택(지우면 휴대폰은 태블릿 띠 가운데).
+ * 노출 중 변경은 재검토로 전환.
  */
 export async function removePlatformPopupPtrBandVariant(
   sb: SupabaseClient,
@@ -891,8 +896,8 @@ export async function removePlatformPopupPtrBandVariant(
   const status = String(campaign.status) as import("@/lib/platform-popup/types").PlatformPopupCampaignStatus;
   if (status === "ended") return { ok: false, error: "ended_immutable", httpStatus: 409 };
   const live = platformPopupMaterialEditRequiresReview(status);
-  if (variant === "default" && live) {
-    return { ok: false, error: "ptr_default_band_required_live", httpStatus: 409 };
+  if (live && (PTR_BAND_REQUIRED_VARIANTS as readonly string[]).includes(variant)) {
+    return { ok: false, error: "ptr_band_required_live", httpStatus: 409 };
   }
 
   const { data: removedRows, error: rmErr } = await sb

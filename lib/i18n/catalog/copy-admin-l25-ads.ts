@@ -73,9 +73,9 @@ export const copyAdminL25AdsMessages = {
     admin_ptr_ad_name_internal: "광고 이름 (관리용)",
     admin_ptr_ad_text_screen_reader_alt: "광고 문구 (화면 낭독·대체 텍스트)",
     admin_ptr_button_label_empty_learn_more: "버튼 문구 (비우면 「자세히 보기」)",
-    admin_ptr_priority_higher_first: "우선순위 (높을수록 먼저)",
-    /** PT-03: 실제 정렬(`popup-rotation.ts`) = 영역 지정 → 덜 본 것 → 우선순위 */
-    admin_ptr_order_specific_screens_all_priority: "노출 순서: 영역 지정 > 전체 → 덜 본 것 → 우선순위(높을수록 먼저)",
+    admin_ptr_priority_higher_first: "순서 (위가 먼저)",
+    /** PT-03 · PO-5: 실제 정렬(`popup-rotation.ts`) = 필수 → 화면 지정 → 덜 본 것 → 순서 값 */
+    admin_ptr_order_specific_screens_all_priority: "노출 순서: 필수 → 화면 지정 → 덜 본 것 → 순서(앞이 같을 때만)",
     admin_ptr_after_click: "클릭 후 이동",
     admin_ptr_app_path: "앱 내부 경로",
     admin_ptr_external_link_https: "외부 링크 (HTTPS)",
@@ -285,8 +285,8 @@ export const copyAdminL25AdsMessages = {
     admin_ptr_ad_name_internal: "Ad name (internal)",
     admin_ptr_ad_text_screen_reader_alt: "Ad text (screen reader / alt)",
     admin_ptr_button_label_empty_learn_more: "Button label (empty = “Learn more”)",
-    admin_ptr_priority_higher_first: "Priority (higher first)",
-    admin_ptr_order_specific_screens_all_priority: "Order: specific screens > All → least seen → priority (higher first)",
+    admin_ptr_priority_higher_first: "Order (top first)",
+    admin_ptr_order_specific_screens_all_priority: "Order: required → screen-specific → least seen → order (ties only)",
     admin_ptr_after_click: "After click",
     admin_ptr_app_path: "In-app path",
     admin_ptr_external_link_https: "External link (HTTPS)",

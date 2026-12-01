@@ -247,7 +247,21 @@ export type HomeBannerConfig = {
   /** 게시 시작·끝 (UTC ISO, 비우면 제한 없음) — 기간 밖이면 앱에 안 보임 (슈퍼앱 개편 D3 2026-11-26) */
   startsAt: string;
   endsAt: string;
+  /**
+   * 삭제 표시 (광고 설계 v4 5-1 「삭제 → 삭제됨 목록 → 되살리기 / 영구 삭제」 · 2026-12-01) — UTC ISO.
+   * 있으면 앱 화면·최대 10개 수에서 빠지고, 어드민 광고 목록 「삭제됨」에만 보인다. 삭제할 때 `visible` 도 끈다
+   * (이 칸을 모르는 예전 웹 코드가 떠 있는 앱에서도 안 보이게).
+   */
+  deletedAt?: string;
 };
+
+/** 삭제 표시된 홈 배너인가 */
+export function isHomeBannerDeleted(b: Pick<HomeBannerConfig, "deletedAt">): boolean {
+  return Boolean(b.deletedAt);
+}
+
+/** 삭제 표시된 배너를 몇 개까지 남기나 (삭제됨 목록 · 영구 삭제 전) — 저장값이 끝없이 커지지 않게 */
+export const HOME_BANNERS_DELETED_MAX = 20;
 
 export const HOME_BANNER_TITLE_MAX = 30;
 export const HOME_BANNER_BODY_MAX = 40;
@@ -659,7 +673,14 @@ function normalizeBanner(item: Record<string, unknown>): HomeBannerConfig | null
     ctaLabel: normalizeText(item.ctaLabel, HOME_BANNER_CTA_MAX),
     startsAt: normalizeIsoTime(item.startsAt),
     endsAt: normalizeIsoTime(item.endsAt),
+    ...deletedAtOf(item.deletedAt),
   };
+}
+
+/** 삭제 표시 칸 — 해석되는 시각일 때만 둔다(빈 값·잘못된 값 = 삭제 아님) */
+function deletedAtOf(raw: unknown): { deletedAt?: string } {
+  const v = normalizeIsoTime(raw);
+  return v ? { deletedAt: v } : {};
 }
 
 /** 강조 표시(중괄호) 지우기 — `{동네 맛집}이` → `동네 맛집이` */
@@ -708,19 +729,27 @@ export function isHomeBannerInPeriod(b: Pick<HomeBannerConfig, "startsAt" | "end
   return true;
 }
 
+/**
+ * 배너 목록 정리 — 삭제 표시 안 된 배너 최대 10개(앞) + 삭제 표시 배너 최대 20개(뒤).
+ * 삭제 표시 배너는 10개 수에 넣지 않고 늘 뒤로 보낸다(이 칸을 모르는 예전 코드가 앞 10개만 잘라도 살아 있는 배너가 남게).
+ */
 function normalizeBanners(raw: unknown): HomeBannerConfig[] {
   if (!Array.isArray(raw)) return DEFAULT_HOME_LAYOUT.banners.map(cloneBanner);
-  const out: HomeBannerConfig[] = [];
+  const live: HomeBannerConfig[] = [];
+  const deleted: HomeBannerConfig[] = [];
   const seen = new Set<string>();
   for (const item of raw) {
     if (!isRecord(item)) continue;
     const b = normalizeBanner(item);
     if (!b || seen.has(b.id)) continue;
     seen.add(b.id);
-    out.push(b);
-    if (out.length >= HOME_BANNERS_MAX) break;
+    if (isHomeBannerDeleted(b)) {
+      if (deleted.length < HOME_BANNERS_DELETED_MAX) deleted.push(b);
+    } else if (live.length < HOME_BANNERS_MAX) {
+      live.push(b);
+    }
   }
-  return out;
+  return [...live, ...deleted];
 }
 
 function normalizeServices(raw: unknown): HomeServiceCardConfig[] {
@@ -853,7 +882,10 @@ export function validateHomeLayoutPayload(raw: unknown): HomeLayoutValidation {
   if (!isRecord(raw)) return { ok: false, error: "invalid_body" };
   if (raw.schemaVersion !== HOME_LAYOUT_SCHEMA_VERSION) return { ok: false, error: "invalid_schema_version" };
   if (Array.isArray(raw.banners)) {
-    if (raw.banners.length > HOME_BANNERS_MAX) return { ok: false, error: "too_many_banners" };
+    // 삭제 표시 배너는 최대 10개 수에 넣지 않는다 (따로 최대 20개)
+    const isDel = (b: unknown) => isRecord(b) && normalizeIsoTime(b.deletedAt) !== EMPTY;
+    if (raw.banners.filter((b) => !isDel(b)).length > HOME_BANNERS_MAX) return { ok: false, error: "too_many_banners" };
+    if (raw.banners.filter(isDel).length > HOME_BANNERS_DELETED_MAX) return { ok: false, error: "too_many_banners" };
     for (const b of raw.banners) {
       if (!isRecord(b)) return { ok: false, error: "invalid_banner" };
       const title = isRecord(b.title) ? String(b.title.ko ?? EMPTY).trim() : EMPTY;
@@ -930,7 +962,7 @@ export function resolveVisibleHomeSections(c: HomeLayoutConfig, isGuest: boolean
     .map((s) => s.key);
 }
 
-/** 이 사람에게 보일 배너 (보이기 켬 + 대상 + 게시 기간) */
+/** 이 사람에게 보일 배너 (삭제 아님 + 보이기 켬 + 대상 + 게시 기간) */
 export function resolveAudienceBanners(
   c: HomeLayoutConfig,
   isGuest: boolean,
@@ -938,6 +970,7 @@ export function resolveAudienceBanners(
 ): HomeBannerConfig[] {
   return c.banners.filter(
     (b) =>
+      !isHomeBannerDeleted(b) &&
       b.visible &&
       (b.audience === "all" || (isGuest ? b.audience === "guest" : b.audience === "member")) &&
       isHomeBannerInPeriod(b, now)

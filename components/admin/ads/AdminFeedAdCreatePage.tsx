@@ -43,6 +43,9 @@ import {
   feedAdCommunitySlidesPairError,
   type FeedAdCommunityCreativeKind,
 } from "@/lib/ads/feed-ad-community-card";
+import type { FeedAdCampaignView } from "@/lib/ads/feed-ad-placement";
+import { feedAdCopyPrefill } from "@/lib/admin/ads-console/copy-prefill";
+import { AdsCopyNotice, fetchAdsCopySource, useAdsCopyFrom } from "@/components/admin/ads-console/new/use-ads-copy-from";
 
 type SlideDraft = {
   imageUrl: string;
@@ -138,6 +141,34 @@ export function AdminFeedAdCreatePage({
   useEffect(() => {
     if (lockedDomain) setDomain(lockedDomain);
   }, [lockedDomain]);
+
+  /** 광고 상세 「복사」(`?copyFrom=캠페인 id`) — 원본(기존 읽기 API)의 이름+「 복사본」·그림·연결·나오는 곳 · 기간 비움 · 초안 */
+  const copyState = useAdsCopyFrom<FeedAdCampaignView>(
+    (id) =>
+      fetchAdsCopySource(`/api/admin/feed-ads/${encodeURIComponent(id)}`, (j) => (j.campaign as FeedAdCampaignView | undefined) ?? null),
+    (c) => {
+      const p = feedAdCopyPrefill(c, (n) => t("ads_console_copy_name_suffix", { name: n }));
+      setName(p.name);
+      // 도메인이 고정된 등록 화면(정보공유·마켓)과 원본 도메인이 다르면 나오는 곳은 옮기지 않는다
+      const sameDomain = !lockedDomain || lockedDomain === p.domain;
+      if (!lockedDomain) setDomain(p.domain);
+      if (sameDomain) {
+        setSurfaceMode(p.surfaceMode);
+        setTargetCategoryId(p.targetCategoryId);
+        setTargetTopicSlug(p.targetTopicSlug);
+      }
+      setDestinationType(p.destinationType);
+      setDestinationId(p.destinationId);
+      setDestinationUrl(p.destinationUrl);
+      setSlides([0, 1, 2].map((i) => {
+        const s = p.slides[i];
+        return s ? { ...EMPTY_SLIDE, ...s, previewUrl: s.imageUrl } : { ...EMPTY_SLIDE };
+      }) as [SlideDraft, SlideDraft, SlideDraft]);
+      setStartAt("");
+      setEndAt("");
+      setStatus("draft");
+    }
+  );
 
   const loadTargets = useCallback(async () => {
     setTargetsLoading(true);
@@ -378,9 +409,9 @@ export function AdminFeedAdCreatePage({
           startAt: startAt ? adminManilaInputToIso(startAt) ?? undefined : undefined,
           endAt: endAt ? adminManilaInputToIso(endAt) ?? undefined : undefined,
           status,
-          destinationType,
-          destinationId,
-          destinationUrl,
+          destinationType: destinationType === "none" && domain !== "community" ? "" : destinationType,
+          destinationId: destinationType === "none" ? "" : destinationId,
+          destinationUrl: destinationType === "none" ? "" : destinationUrl,
           slides: payloadSlides,
         }),
       });
@@ -415,6 +446,7 @@ export function AdminFeedAdCreatePage({
       data-admin-ads-direct-entry={entry}
     >
       <AdminPageHeader title={productTitle} backHref={backHref} />
+      <AdsCopyNotice state={copyState} />
 
       {/* 1 기본정보 */}
       <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4">
@@ -731,11 +763,13 @@ export function AdminFeedAdCreatePage({
             {safeT("admin_feed_ad_destination_type_event")}
           </option>
           <option value="external_url">{t("admin_ads_external_url")}</option>
+          {/* DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」 */}
+          {domain === "community" ? <option value="none">{t("feed_ad_dest_none_image_only")}</option> : null}
         </select>
         <p className="sam-text-helper text-sam-muted">
-          {t("admin_ads_destination_required")}
+          {destinationType === "none" ? t("feed_ad_dest_none_image_only_hint") : t("admin_ads_destination_required")}
         </p>
-        {destinationType === "store" ? (
+        {destinationType === "none" ? null : destinationType === "store" ? (
           /* DS-2: 매장은 선택기로 고르고 slug 로 저장 */
           <FeedAdStoreDestinationPicker value={destinationId} onChange={setDestinationId} />
         ) : destinationType === "external_url" || destinationType === "internal_page" ? (
@@ -753,7 +787,7 @@ export function AdminFeedAdCreatePage({
             onChange={(e) => setDestinationId(e.target.value)}
           />
         )}
-        {destinationUrl.trim() || destinationId.trim() ? (
+        {destinationType !== "none" && (destinationUrl.trim() || destinationId.trim()) ? (
           <AdminDestinationResolvedHint
             href={(() => {
               const ref = feedAdDestinationRef(

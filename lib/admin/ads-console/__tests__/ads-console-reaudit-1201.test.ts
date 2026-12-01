@@ -136,6 +136,8 @@ describe("2. 감사 기록 이름 — 조치 API 가 부르는 처리기의 기�
   /** 조치 API(dispatch-ads-console-action.ts)가 부르는 처리기 원문 → 기록 이름(targetType·target_type 글자) */
   const WRITERS = [
     "lib/admin/ads-console/server/dispatch-ads-console-action.ts",
+    // 홈 배너·이벤트 배너(상단) 일시중지·재개·종료 (구현자 Y 2026-12-01)
+    "lib/admin/ads-console/server/operator-banner-actions.ts",
     "app/api/admin/advertising-workspace/action/route.ts",
     "lib/admin/advertising-workspace/feed-ad-admin-actions.ts",
     "lib/admin/community-admin/community-promotion-order-action.ts",

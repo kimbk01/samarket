@@ -191,9 +191,8 @@ describe("CUT 4 — Admin Event editor / Dist UI ownership", () => {
 
   it("Dist panel uses DibayPopupAd preview + banner registry + AdminActionButton", () => {
     expect(dist).toContain("AdminPlatformPopupPreview");
-    expect(dist).toContain("listEventBannerPresentations");
-    expect(dist).toContain("FeedAdFramePreview");
-    expect(dist).toContain("DeliveryAdBanner");
+    // 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너 편집은 광고 콘솔 한 곳 — 이벤트 배포 화면의 배너 칸은 보기 + 콘솔 링크만
+    expect(dist).toContain('data-admin-event-banner-readonly="1"');
     expect(dist).toContain("AdminActionButton");
     expect(dist).toContain("data-admin-popup-presentation-selector");
     expect(dist).toContain("data-admin-popup-benefit-disabled-reason");

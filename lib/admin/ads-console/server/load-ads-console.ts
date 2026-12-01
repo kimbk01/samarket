@@ -89,6 +89,18 @@ export function ledgerStatusOrFilter(status: AdsConsoleListFilter["status"]): st
   return inTabs;
 }
 
+/**
+ * 상태 묶음 거름(설계 v4 §6-2) → PostgREST `or` 조건. 진행 중 = 승인 대기·예약·노출 중·일시중지
+ * (+ 검토 요청된 운영 팝업·당겨서 새로고침 초안 — `applyPopupReviewPending` 이 승인 대기로 바꾼 뒤 화면 모델이 다시 거른다) ·
+ * 종료·반려 = 종료·반려 탭 + 삭제 안 된 이벤트 INLINE 피드 배너 · 삭제됨 = 삭제 탭.
+ */
+export function ledgerStatusGroupOrFilter(group: AdsConsoleListFilter["statusGroup"]): string | null {
+  if (group === "active") return "status_tab.in.(pending,scheduled,live,waiting,paused),and(kind.in.(popup_admin,ptr),status_tab.eq.incomplete)";
+  if (group === "closed") return `status_tab.in.(ended,rejected),and(kind.eq.${ADS_CONSOLE_EVENT_INLINE_KIND},deleted.eq.false)`;
+  if (group === "deleted") return "status_tab.eq.deleted";
+  return null;
+}
+
 /** 승인을 받는 종류 (판정 표 5-2 「승인」 칸) — 승인 대기 화면은 이 종류의 승인 대기 행만 읽는다 */
 export const ADS_CONSOLE_APPROVAL_KINDS: readonly AdsConsoleKind[] = (
   Object.keys(ADS_CONSOLE_KIND_CAPS) as AdsConsoleKind[]
@@ -174,6 +186,10 @@ export async function loadAdsConsoleRows(
     const ors: string[] = [];
     const statusOr = ledgerStatusOrFilter(filter.status);
     if (statusOr) ors.push(statusOr);
+    else {
+      const groupOr = ledgerStatusGroupOrFilter(filter.statusGroup);
+      if (groupOr) ors.push(groupOr);
+    }
     if (opts?.approvalQueue) ors.push(ADS_CONSOLE_APPROVAL_QUEUE_OR);
     if (opts?.activeOrSinceIso) {
       ors.push(`status_tab.in.(pending,scheduled,live,waiting,paused,incomplete),start_at.gte.${opts.activeOrSinceIso}`);
@@ -188,7 +204,7 @@ export async function loadAdsConsoleRows(
     rows = raw.map((r) => adsConsoleRowFromLedger(r, now)).filter((r): r is AdsConsoleRowWithSource => r != null);
     // 이벤트 INLINE 피드 배너는 화면에서 「종료 · 노출 안 함」 — 상태 거름이 종료가 아니면 빼서 거름 결과와 맞춘다
     // (종료 거름은 위 `ledgerStatusOrFilter` 가 원장 탭과 상관없이 넣는다)
-    if (filter.status && filter.status !== "ended") {
+    if ((filter.status && filter.status !== "ended") || (!filter.status && filter.statusGroup && filter.statusGroup !== "closed")) {
       rows = rows.filter((r) => r.endedReason !== ADS_CONSOLE_EVENT_INLINE_NOT_SERVED);
     }
   }
@@ -283,6 +299,7 @@ export type AdsConsoleMoneyEntry = {
  * 광고 감사 기록의 target_type 전부 — `audit_logs_target_idx (target_type, target_id, created_at)` 를 타도록
  * target_id 만이 아니라 target_type 도 함께 건다. 쓰는 곳(코드·마이그레이션 원문):
  * - `ad:<kind>` — admin_ad_delete/undelete(20271107210001 · 삭제 종류) · admin_ad_sanction_record(20271201120000 · 원장 종류) ·
+ *   admin_promotion_extend_free/set_end(`ad:trade_promotion`·`ad:community_promotion`) · admin_ad_delete_extra(`ad:popup_owner_request`) ·
  *   admin_platform_popup_owner_end_with_refund(`ad:popup_owner`) · 인트로(`ad:intro`)
  * - `feed_ad_request` · `feed_ad_campaign` — 피드 배너 수명 함수(20271105100000 · 20271107200002 · 20271127110000) ·
  *   feed-ad-admin-actions · admin-reject-feed-ad-request · dispatch-ads-console-action
@@ -314,6 +331,8 @@ export const ADS_CONSOLE_AUDIT_TARGET_TYPES: readonly string[] = [
     "trade_promotion_order",
     "platform_popup_campaign",
     "platform_popup_owner_request",
+    // 매장 팝업 신청(캠페인 전) 삭제·되살리기 (`admin_ad_delete_extra` · 20271201140000)
+    "ad:popup_owner_request",
     ...AD_FAMILY_MEMO_TYPES.map((f) => `advertising:${f}`),
     ...ADMIN_DELIVERY_AD_PRODUCTS.map((p) => `delivery_ad_${p}`),
     "admin_banner",
