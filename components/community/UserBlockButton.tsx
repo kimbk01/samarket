@@ -103,7 +103,8 @@ export function UserBlockButton({ targetUserId }: { targetUserId: string }) {
       <button
         type="button"
         onClick={() => {
-          void requireAction("community_report", () => runBlock(null));
+          /** 차단 = 차단 문구 (예전: 「신고」 문구, 2026-12-01 정정 · 조건은 신고와 같음) */
+          void requireAction("user_block", () => runBlock(null));
         }}
         className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-1.5 sam-text-helper text-sam-fg"
       >

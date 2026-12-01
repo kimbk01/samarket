@@ -1,5 +1,6 @@
 "use client";
 
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -55,7 +56,6 @@ export function OwnerStoreInquiriesView() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const preferredStoreId = (searchParams.get("storeId") ?? "").trim();
-  const loginHref = "/login";
 
   const [state, setState] = useState<
     | { kind: "loading" }
@@ -205,9 +205,12 @@ export function OwnerStoreInquiriesView() {
     return (
       <div className="rounded-ui-rect bg-sam-surface p-6 text-sm text-sam-muted shadow-sm">
         <p>{t("business_phase7_062")}</p>
-        <Link href={loginHref} className="mt-3 inline-flex rounded-ui-rect bg-signature px-4 py-2 font-semibold text-sam-on-primary">
+        <button
+          type="button" className="mt-3 inline-flex rounded-ui-rect bg-signature px-4 py-2 font-semibold text-sam-on-primary"
+          onClick={() => promptLoginAfterUnauthorized("owner_dashboard", undefined, { reloadAfterLogin: true })}
+        >
           {t("business_phase7_464")}
-        </Link>
+        </button>
       </div>
     );
   }

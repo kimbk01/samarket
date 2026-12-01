@@ -1,5 +1,6 @@
 "use client";
 
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
 import { buyerPaidAmountPhp } from "@/lib/stores/buyer-store-order-money";
 import "@/app/store-order-list-tokens.css";
@@ -969,7 +970,6 @@ export function MyStoreOrdersView({
     },
     [allSorted, isDeliveryHub, tab, hubOrderFilter]
   );
-  const loginHref = "/login";
 
   /** 결제 전 주문 취소 — 확인 시트(danger) 에서 확인한 뒤에만 호출 */
   const runCancelPending = useCallback(
@@ -1070,12 +1070,14 @@ export function MyStoreOrdersView({
             className={`rounded-ui-rect border ${FB_DIVIDER} bg-[color:var(--sol-box-bg)] px-4 py-4 text-center sam-text-body text-[color:var(--sol-warn-fg)]`}
           >
             <p>{t("mypage_comp_orders_list_login_prompt")}</p>
-            <Link
-              href={loginHref}
+            <button
+          type="button"
               className="mt-3 inline-flex rounded-ui-rect bg-signature px-4 py-2.5 sam-text-body font-semibold text-[color:var(--sol-on-accent)]"
-            >
+            
+          onClick={() => promptLoginAfterUnauthorized("order_history", undefined, { reloadAfterLogin: true })}
+        >
               {t("mypage_comp_orders_list_login_cta")}
-            </Link>
+            </button>
           </div>
         ) : null}
 

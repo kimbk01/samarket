@@ -13,6 +13,8 @@ function read(rel: string): string {
 const PRODUCTION_AUTH_ENTRIES = [
   "app/login/LoginPageClient.tsx",
   "components/auth/AuthModal.tsx",
+  /** 로그인 단일화(2026-12-01) — 앱 안 로그인 처리부(로그인 창·내정보 카드 공용) */
+  "components/auth/useAuthLoginController.ts",
   "lib/auth/oauth/use-oauth-login.ts",
   "lib/auth/finish-client-auth-login.client.ts",
   "lib/auth/completion/run-common-auth-client-completion.client.ts",
@@ -118,7 +120,8 @@ describe("Slice 6-6 dead completion quarantine contract", () => {
     const finish = read("lib/auth/finish-client-auth-login.client.ts");
     expect(finish).toMatch(/runCommonAuthClientCompletion/);
     expect(read("app/login/LoginPageClient.tsx")).toMatch(/finishClientAuthLogin/);
-    expect(read("components/auth/AuthModal.tsx")).toMatch(/finishClientAuthLogin/);
+    // 로그인 단일화(2026-12-01): 로그인 창의 OAuth 성공 finish 는 공용 처리부로 옮김(의미 같음)
+    expect(read("components/auth/useAuthLoginController.ts")).toMatch(/finishClientAuthLogin/);
     expect(read("lib/auth/native/start-native-google-login.client.ts")).toMatch(
       /finishClientAuthLogin/,
     );

@@ -110,8 +110,9 @@ describe("Slice 6-7 UI client-sync handoff First Break fix", () => {
     );
   });
 
-  it("AuthModal OAuth success forwards syncFromNativeExchangeCookies", () => {
-    const block = extractOauthFinishCallBlock(read("components/auth/AuthModal.tsx"));
+  it("앱 안 로그인 처리부(로그인 창·내정보 카드) OAuth success forwards syncFromNativeExchangeCookies", () => {
+    // 로그인 단일화(2026-12-01): 예전 AuthModal 의 OAuth 성공 finish 를 공용 처리부로 옮김
+    const block = extractOauthFinishCallBlock(read("components/auth/useAuthLoginController.ts"));
     expect(block).toMatch(
       /syncFromNativeExchangeCookies:\s*input\.syncFromNativeExchangeCookies\s*===\s*true/,
     );
@@ -126,7 +127,7 @@ describe("Slice 6-7 UI client-sync handoff First Break fix", () => {
 
   it("Email / session-restore finish calls do not force native sync flag", () => {
     const login = read("app/login/LoginPageClient.tsx");
-    const modal = read("components/auth/AuthModal.tsx");
+    const modal = read("components/auth/useAuthLoginController.ts");
     // Non-OAuth finish sites must not hardcode syncFromNativeExchangeCookies: true
     // (PC QR 로그인 블록은 서버 Set-Cookie 경로라 별도 테스트로 고정하고 여기서는 제외)
     const loginNonOauth = login

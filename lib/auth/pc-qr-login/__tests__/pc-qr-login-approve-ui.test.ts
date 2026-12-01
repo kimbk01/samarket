@@ -79,7 +79,8 @@ describe("PC QR login — where it shows", () => {
     const qrBranch = login.indexOf("{showPcQrLogin ? (");
     const panelIdx = login.indexOf("<PcQrLoginPanel", qrBranch);
     const noMobileIdx = login.indexOf('t("auth_pc_qr_no_mobile")', qrBranch);
-    const buttonsIdx = login.indexOf("<LoginProviderButtons", qrBranch);
+    // 로그인 단일화(2026-12-01): 기존 버튼 = 공용 로그인 화면 부품 `AuthLoginMethods`(그 안의 LoginProviderButtons)
+    const buttonsIdx = login.indexOf("<AuthLoginMethods", qrBranch);
     expect(qrBranch).toBeGreaterThan(0);
     expect(panelIdx).toBeGreaterThan(qrBranch);
     expect(noMobileIdx).toBeGreaterThan(panelIdx);

@@ -6,7 +6,7 @@ import { AddressKindHeadPin } from "@/components/addresses/AddressKindHeadPin";
 import type { DibayMenuItem } from "@/components/ui/dibay-overlay/DibaySheetParts";
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { buildMypageAddressesHrefFromPath } from "@/lib/addresses/mypage-addresses-return-to";
-import { openLoginRequiredSheet } from "@/lib/auth/require-auth-action";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 
 /**
  * 정보교환 「내 주소 관리」 입구 — 주소록 단일 화면(`/mypage/addresses`)으로 간다.
@@ -34,7 +34,7 @@ export function usePhilifeAddressManageMenuItem({
     onClick: () => {
       onBeforeNavigate?.();
       if (membership.status !== "member") {
-        openLoginRequiredSheet({ actionType: "address_save" });
+        void requireAuthAction("address_save", () => router.push(href), { next: href });
         return;
       }
       router.push(href);

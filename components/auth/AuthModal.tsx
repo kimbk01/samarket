@@ -1,23 +1,13 @@
 "use client";
 
-import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
-
-import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { LoginProviderButtons } from "@/components/auth/LoginProviderButtons";
-import { OAuthInlineLoginHint } from "@/components/auth/OAuthInlineLoginHint";
-import { PasswordLoginForm } from "@/components/auth/PasswordLoginForm";
-import { usePasswordLogin } from "@/components/auth/usePasswordLogin";
-import type { AuthProviderPublic, OAuthProvider } from "@/lib/auth/auth-providers";
-import { runSingleFlight } from "@/lib/http/run-single-flight";
-import { finishClientAuthLogin } from "@/lib/auth/finish-client-auth-login.client";
-import { useOAuthLogin, type OAuthAuthSuccessInput } from "@/lib/auth/oauth/use-oauth-login";
-import type { LoginRequiredDetail } from "@/lib/auth/require-auth-action";
+import { dismissPendingAuthAction, openLoginRequiredSheet, type LoginRequiredDetail } from "@/lib/auth/require-auth-action";
+import { guestActionReasonKey } from "@/lib/auth/guest-access-contract";
 import { AuthGateOverlay } from "@/components/auth/AuthGateOverlay";
 import { AuthProviderEmailConflictHost } from "@/components/auth/AuthProviderEmailConflictHost";
-import { DibayAuthLogoHiddenGate } from "@/components/auth/DibayAuthLogoHiddenGate";
-import { AuthIdLoginEntry } from "@/components/auth/AuthIdLoginEntry";
+import { AuthLoginHeader, AuthLoginMethods } from "@/components/auth/AuthLoginView";
+import { useAuthLoginController } from "@/components/auth/useAuthLoginController";
 
 type Props = {
   open: boolean;
@@ -25,129 +15,62 @@ type Props = {
   onClose: () => void;
 };
 
+/**
+ * 로그인 창 — 앱 안 로그인 입구 하나 (`requireAuthAction` → `LoginRequiredSheet` → 여기).
+ * 화면은 `AuthLoginView`(로그인 전체 화면·내정보 로그인 카드와 같은 부품), 처리부는 `useAuthLoginController`.
+ * 처리부는 창이 닫혀도 남도록 여기(앱 전체 1개, 늘 마운트)에서 부른다 — 창 내용만 열릴 때 그린다.
+ * 「나중에 하기」·✕·바깥 누름 = 보던 화면 그대로.
+ */
 export function AuthModal({ open, detail, onClose }: Props) {
   /** Auth flow chrome via AuthGateOverlay → DibayOverlayRoot (OAuth untouched). */
   const { t } = useI18n();
-  const router = useRouter();
-  const [providers, setProviders] = useState<AuthProviderPublic[]>([]);
-  const [providersLoading, setProvidersLoading] = useState(true);
-  const [passwordEnabled, setPasswordEnabled] = useState(true);
-  const [showEmailLogin, setShowEmailLogin] = useState(false);
-  const [providersLoadFailed, setProvidersLoadFailed] = useState(false);
-  const idLoginPanelId = useId();
 
-  const next = useMemo(() => {
-    if (detail?.next?.trim()) return detail.next.trim();
-    if (typeof window === "undefined") return "/";
-    return `${window.location.pathname}${window.location.search}`;
-  }, [detail?.next]);
+  const next =
+    detail?.next?.trim() ||
+    (typeof window === "undefined" ? "/" : `${window.location.pathname}${window.location.search}`);
 
-  const handleAuthSuccess = useCallback(
-    async (input: OAuthAuthSuccessInput) => {
-      await finishClientAuthLogin({
-        redirectTo: input.redirectTo,
-        pendingToken: detail?.token,
-        next,
-        needsTermsAgreement: input.needsTermsAgreement,
-        consentComplete: input.consentComplete,
-        signupComplete: input.signupComplete,
-        // Slice 6-7: preserve Native Thin Handoff client-sync flag (do not drop).
-        syncFromNativeExchangeCookies: input.syncFromNativeExchangeCookies === true,
-        onCloseModal: onClose,
-        router,
-      });
-    },
-    [detail?.token, next, onClose, router],
-  );
-
-  const {
-    pendingOAuthProvider,
-    authBusy,
-    visiblePendingOAuthProvider,
-    oauthInlineStatus,
-    oauthError,
-    startOAuthProvider,
-    resetOAuthOnClose,
-  } = useOAuthLogin({
+  const login = useAuthLoginController({
+    active: open,
     next,
-    pendingToken: detail?.token,
-    onModalClose: onClose,
-    onAuthSuccess: handleAuthSuccess,
-  });
-
-  /** P1-9: /login 과 동일한 아이디 로그인 핸들러 (약관 게이트 포함) */
-  const passwordLogin = usePasswordLogin({
-    next,
-    router,
     pendingToken: detail?.token,
     onCloseModal: onClose,
   });
-  const { error, loading, reset: resetPasswordLogin } = passwordLogin;
+  const { openInternalLogin } = login;
 
+  /** 계정 충돌 창 「아이디로 로그인」으로 열린 경우 — 아이디 로그인 칸을 펼친 채 */
   useEffect(() => {
-    if (open) return;
-    setShowEmailLogin(false);
-    resetPasswordLogin();
-    resetOAuthOnClose();
-  }, [open, resetOAuthOnClose, resetPasswordLogin]);
+    if (open && detail?.openIdLogin) openInternalLogin();
+  }, [open, detail?.openIdLogin, openInternalLogin]);
 
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    void (async () => {
-      setProvidersLoading(true);
-      try {
-        const [providersRes, settingsRes] = await Promise.all([
-          runSingleFlight("auth-modal:providers", () =>
-            fetch("/api/auth-providers?enabled=true", { credentials: "include", cache: "no-store" }),
-          ),
-          runSingleFlight("auth-modal:settings", () =>
-            fetch("/api/auth/login-settings", { credentials: "include", cache: "no-store" }),
-          ),
-        ]);
-        const providersJson = (await providersRes.json().catch(() => null)) as
-          | { ok?: boolean; providers?: AuthProviderPublic[] }
-          | null;
-        const settingsJson = (await settingsRes.json().catch(() => null)) as
-          | { ok?: boolean; settings?: Array<{ provider?: string; enabled?: boolean }> }
-          | null;
-        if (cancelled) return;
-        const providersOk = providersRes.ok && providersJson?.ok && Array.isArray(providersJson.providers);
-        setProvidersLoadFailed(!providersOk);
-        setProviders(providersOk && providersJson?.providers ? providersJson.providers : []);
-        const passwordSetting = settingsJson?.settings?.find((item) => item.provider === "password");
-        setPasswordEnabled(passwordSetting ? passwordSetting.enabled === true : true);
-      } catch {
-        if (!cancelled) {
-          setProviders([]);
-          setProvidersLoadFailed(true);
-        }
-      } finally {
-        if (!cancelled) setProvidersLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [open]);
+  /** 「나중에 하기」 — 누르던 행동은 버리고 보던 화면 그대로 */
+  const handleLater = useCallback(() => {
+    dismissPendingAuthAction(detail?.token);
+    onClose();
+  }, [detail?.token, onClose]);
 
-  const handleOAuthLogin = useCallback(
-    (provider: OAuthProvider) => {
-      void startOAuthProvider(provider);
-    },
-    [startOAuthProvider],
-  );
+  /**
+   * 계정 충돌 창은 앱 전체에서 이 1개만 (로그인 창은 닫혀 있어도 마운트) — 내정보 로그인 카드에서 생긴 충돌도 여기서 뜬다.
+   * 「아이디로 로그인」: 창이 열려 있으면 펼치고, 닫혀 있으면 아이디 로그인을 펼친 로그인 창을 연다
+   * (예전: 닫힌 창의 상태만 바뀌어 화면에 아무것도 안 나옴 — 설계 v3 §2).
+   */
+  const handleConflictInternalLogin = useCallback(() => {
+    if (open) {
+      openInternalLogin();
+      return;
+    }
+    openLoginRequiredSheet({
+      actionType: "sign_in",
+      next: typeof window === "undefined" ? undefined : `${window.location.pathname}${window.location.search}`,
+      openIdLogin: true,
+    });
+  }, [open, openInternalLogin]);
 
-  const handleOpenInternalLogin = useCallback(() => {
-    setShowEmailLogin(true);
-  }, []);
-
-  const displayError = error || oauthError || null;
+  const formError = login.formError;
 
   return (
     <>
       <AuthGateOverlay open={open} onClose={onClose} labelledBy="dibay-auth-modal-title">
-        <div className="relative">
+        <div className="relative" data-auth-login-surface="overlay">
           <button
             type="button"
             onClick={onClose}
@@ -158,74 +81,47 @@ export function AuthModal({ open, detail, onClose }: Props) {
               <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
-          <DibayAuthLogoHiddenGate size={56} enabled={passwordEnabled} onUnlock={handleOpenInternalLogin} />
-          <h2 id="dibay-auth-modal-title" className={`mt-3 ${OverlayUi.title}`}>
-            {t("auth_login_title")}
-          </h2>
-          <p className={`${OverlayUi.body} ${OverlayUi.bodySecondary} !mt-1`}>
-            {t("auth_login_auto_signup_hint")}
-          </p>
-
-          <div className="mt-5 space-y-4">
-            <LoginProviderButtons
-              surface="overlay"
-              providers={providers}
-              disabled={loading}
-              pendingOAuthProvider={pendingOAuthProvider}
-              signingInOAuthProvider={visiblePendingOAuthProvider}
-              emptyText={
-                providersLoadFailed
-                  ? undefined
-                  : providersLoading
-                    ? t("auth_sns_providers_loading")
-                    : t("auth_sns_providers_none")
-              }
-              onSelectProvider={(provider) => void handleOAuthLogin(provider)}
-            />
-            {providersLoadFailed && !providersLoading ? (
-              <p className="sam-text-body-secondary text-center text-sam-danger">
-                {t("auth_sns_providers_load_failed")}
-              </p>
-            ) : null}
-            {passwordEnabled ? (
-              <AuthIdLoginEntry
-                expanded={showEmailLogin}
-                controlsId={idLoginPanelId}
-                disabled={loading}
-                onOpen={handleOpenInternalLogin}
-              />
-            ) : null}
-            <OAuthInlineLoginHint status={oauthInlineStatus} />
-            {!showEmailLogin && displayError ? (
-              <p className="sam-text-body-secondary text-center text-sam-danger" role="alert">{displayError}</p>
-            ) : null}
-            {passwordEnabled && showEmailLogin ? (
-              <div id={idLoginPanelId} data-auth-surface="internal" data-testid="auth-internal-login-panel">
-                <p className="mt-1 sam-text-body-secondary text-center text-sam-muted">
-                  {t("auth_login_internal_hint")}
-                </p>
-                <PasswordLoginForm
-                  surface="overlay"
-                  autoFocusIdentifier
-                  identifier={passwordLogin.identifier}
-                  password={passwordLogin.password}
-                  error={displayError}
-                  disabled={loading || authBusy}
-                  loading={loading}
-                  loadingText={passwordLogin.statusText}
-                  className="mt-2 space-y-4"
-                  onIdentifierChange={passwordLogin.setIdentifier}
-                  onPasswordChange={passwordLogin.setPassword}
-                  onSubmit={passwordLogin.submit}
-                />
-              </div>
-            ) : null}
+          <AuthLoginHeader
+            passwordEnabled={login.passwordEnabled}
+            onUnlock={openInternalLogin}
+            reasonText={detail ? t(guestActionReasonKey(detail.actionType)) : null}
+            headingId="dibay-auth-modal-title"
+          />
+          <AuthLoginMethods
+            surface="overlay"
+            providers={login.providers}
+            providersLoading={login.providersLoading}
+            providersLoadError={login.providersLoadFailed ? t("auth_sns_providers_load_failed") : null}
+            passwordEnabled={login.passwordEnabled}
+            showEmailLogin={login.showEmailLogin}
+            idLoginPanelId={login.idLoginPanelId}
+            onOpenInternalLogin={openInternalLogin}
+            onSelectProvider={login.selectProvider}
+            loading={login.loading}
+            authBusy={login.authBusy}
+            pendingOAuthProvider={login.pendingOAuthProvider}
+            signingInOAuthProvider={login.visiblePendingOAuthProvider}
+            oauthInlineStatus={login.oauthInlineStatus}
+            notice={formError ? { tone: "error", text: formError } : null}
+            formError={formError}
+            passwordLogin={login.passwordLogin}
+            onPasswordSubmit={login.passwordLogin.submit}
+          />
+          <div className="mt-5 text-center">
+            <button
+              type="button"
+              className="sam-text-body-secondary text-sam-muted underline underline-offset-4"
+              data-auth-login-later=""
+              onClick={handleLater}
+            >
+              {t("auth_login_required_later")}
+            </button>
           </div>
         </div>
       </AuthGateOverlay>
       <AuthProviderEmailConflictHost
-        onLoginWithExistingProvider={handleOAuthLogin}
-        onOpenInternalLogin={handleOpenInternalLogin}
+        onLoginWithExistingProvider={login.selectProvider}
+        onOpenInternalLogin={handleConflictInternalLogin}
       />
     </>
   );

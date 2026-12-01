@@ -64,32 +64,42 @@ describe("customer / internal login surface separation", () => {
     expect(password?.sort_order).toBeGreaterThan(google?.sort_order ?? 0);
   });
 
-  it("source: LoginPage / AuthModal / 내정보 로그인 — SNS 아래 상시 「아이디로 로그인」, 폼은 접힌 채 시작, 로고 4회 탭은 보조 (Owner 2026-11-07)", () => {
+  it("source: 로그인 화면 단일 부품 — SNS 아래 상시 「아이디로 로그인」, 폼은 접힌 채 시작, 로고 4회 탭은 보조 (Owner 2026-11-07 · 로그인 단일화 2026-12-01)", () => {
     const login = readFileSync(join(process.cwd(), "app/login/LoginPageClient.tsx"), "utf8");
     const modal = readFileSync(join(process.cwd(), "components/auth/AuthModal.tsx"), "utf8");
     const panel = readFileSync(join(process.cwd(), "components/auth/AuthLoginPanel.tsx"), "utf8");
+    const view = readFileSync(join(process.cwd(), "components/auth/AuthLoginView.tsx"), "utf8");
+    const controller = readFileSync(join(process.cwd(), "components/auth/useAuthLoginController.ts"), "utf8");
+    // 화면 = 부품 하나: SNS 버튼·아이디 로그인 입구·폼은 AuthLoginView 에만
+    expect(view).not.toMatch(/showEmailEntry=/);
+    expect(view).toMatch(/<DibayAuthLogoHiddenGate[^>]*onUnlock=\{onUnlock\}/);
+    expect(view).toMatch(/data-auth-surface="internal"/);
+    const providerAt = view.indexOf("<LoginProviderButtons");
+    const entryAt = view.indexOf("<AuthIdLoginEntry");
+    const formAt = view.indexOf("<PasswordLoginForm");
+    expect(providerAt).toBeGreaterThan(-1);
+    expect(entryAt).toBeGreaterThan(providerAt);
+    expect(formAt).toBeGreaterThan(entryAt);
+    expect(view).toMatch(/\{passwordEnabled \? \(\s*(<div className="mt-3">\s*)?<AuthIdLoginEntry/);
+    expect(view).toMatch(/onOpen=\{onOpenInternalLogin\}/);
+    expect(view).toMatch(/id=\{idLoginPanelId\}/);
     for (const src of [login, modal, panel]) {
+      expect(src).not.toMatch(/<LoginProviderButtons|<AuthIdLoginEntry|<PasswordLoginForm/);
+      expect(src).toMatch(/<AuthLoginHeader/);
+      expect(src).toMatch(/<AuthLoginMethods/);
+    }
+    // 폼은 접힌 채 시작 — 로그인 전체 화면·공용 처리부 둘 다
+    for (const src of [login, controller]) {
       expect(src).toMatch(/const \[showEmailLogin, setShowEmailLogin\] = useState\(false\)/);
-      expect(src).not.toMatch(/showEmailEntry=/);
-      expect(src).toMatch(/<DibayAuthLogoHiddenGate[^>]*onUnlock=\{handleOpenInternalLogin\}/);
-      expect(src).toMatch(/data-auth-surface="internal"/);
-      const providerAt = src.indexOf("<LoginProviderButtons");
-      const entryAt = src.indexOf("<AuthIdLoginEntry");
-      const formAt = src.indexOf("<PasswordLoginForm");
-      expect(providerAt).toBeGreaterThan(-1);
-      expect(entryAt).toBeGreaterThan(providerAt);
-      expect(formAt).toBeGreaterThan(entryAt);
-      expect(src).toMatch(/\{passwordEnabled \? \(\s*(<div className="mt-3">\s*)?<AuthIdLoginEntry/);
-      expect(src).toMatch(/onOpen=\{handleOpenInternalLogin\}/);
-      expect(src).toMatch(/id=\{idLoginPanelId\}/);
     }
     // 운영 북마크 `/login?internal=1` 유지
     expect(login).toMatch(/searchParams\?\.get\("internal"\)/);
-    // Backend auth paths unchanged — P1-9: single password handler shared by LoginPage + AuthModal
+    // Backend auth paths unchanged — P1-9: single password handler shared by LoginPage + 앱 안 처리부
     const hook = readFileSync(join(process.cwd(), "components/auth/usePasswordLogin.ts"), "utf8");
     expect(login).toMatch(/usePasswordLogin\(/);
-    expect(modal).toMatch(/usePasswordLogin\(/);
-    expect(panel).toMatch(/usePasswordLogin\(/);
+    expect(controller).toMatch(/usePasswordLogin\(/);
+    expect(modal).toMatch(/useAuthLoginController\(/);
+    expect(panel).toMatch(/useAuthLoginController\(/);
     expect(hook).toMatch(/signInWithPassword/);
     expect(hook).toMatch(/password-login\/resolve-identifier/);
   });

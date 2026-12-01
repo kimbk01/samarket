@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>비회원 둘러보기 CTA 시안 (2026-12-01)</title>
+<style>
+  :root{--p:#0B421A;--bg:#F7F6F2;--fg:#1d1d1b;--mut:#6b6b66;--bd:#e3e1da;--y:#FEE500}
+  *{box-sizing:border-box} body{margin:0;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#ececea;color:var(--fg)}
+  header{padding:24px 28px 8px} h1{font-size:20px;margin:0 0 6px} header p{margin:0;color:var(--mut);font-size:14px;line-height:1.5}
+  .row{display:flex;flex-wrap:wrap;gap:28px;padding:20px 28px 40px}
+  .cap{width:320px} .cap h2{font-size:15px;margin:0 0 4px} .cap p{font-size:12.5px;color:var(--mut);margin:0 0 10px;line-height:1.45}
+  .phone{width:320px;height:640px;border-radius:28px;background:var(--bg);border:8px solid #222;position:relative;overflow:hidden}
+  .top{height:52px;display:flex;align-items:center;padding:0 14px;gap:8px;border-bottom:1px solid var(--bd);background:#fff;font-weight:700}
+  .pill{font-size:12px;border:1px solid var(--bd);border-radius:999px;padding:4px 10px;font-weight:600}
+  .tabs{position:absolute;bottom:0;left:0;right:0;height:56px;background:#fff;border-top:1px solid var(--bd);display:flex}
+  .tabs div{flex:1;display:flex;align-items:center;justify-content:center;font-size:10.5px;color:var(--mut)}
+  .tabs .on{color:var(--p);font-weight:700}
+  .dim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:20px 20px 0 0;padding:18px 18px 16px;text-align:center}
+  .logo{width:44px;height:44px;border-radius:10px;background:var(--p);color:#fff;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+  .x{position:absolute;right:14px;top:12px;font-size:20px;color:var(--mut)}
+  .reason{margin:10px 0 2px;font-size:15px;font-weight:700}
+  .sub{font-size:12px;color:var(--mut);margin:0 0 12px}
+  .btn{display:block;width:100%;border-radius:4px;padding:11px;font-size:14px;font-weight:600;margin-top:8px;border:1px solid var(--bd);background:#fff}
+  .btn.k{background:var(--y);border-color:var(--y)} .btn.a{background:#000;color:#fff;border-color:#000}
+  .btn.pri{background:var(--p);color:#fff;border-color:var(--p)}
+  .later{margin-top:10px;font-size:13px;color:var(--mut);text-decoration:underline}
+  .card{background:#fff;border:1px solid var(--bd);border-radius:4px;margin:10px 12px;padding:12px}
+  .muted{color:var(--mut);font-size:12px}
+  .intro{text-align:center;padding:48px 22px 0}
+  .ico{width:64px;height:64px;border-radius:50%;background:#e4efe7;display:inline-flex;align-items:center;justify-content:center;font-size:28px}
+  .intro h3{margin:14px 0 6px;font-size:18px} .intro p{margin:0 0 6px;color:var(--mut);font-size:13px;line-height:1.5}
+  .store{display:flex;gap:10px;align-items:center}
+  .thumb{width:56px;height:56px;border-radius:4px;background:#d9d4c7;flex:none}
+  .note{font-size:11.5px;color:var(--p);background:#e9f2ec;border-radius:4px;padding:3px 6px;display:inline-block;margin-top:4px}
+  .banner{margin:10px 12px 0;background:#fff8e1;border:1px solid #f0dfa6;border-radius:4px;padding:9px 10px;font-size:12px;display:flex;justify-content:space-between;align-items:center}
+  .banner b{color:var(--p)}
+  table{border-collapse:collapse;margin:0 28px 40px;background:#fff;font-size:13px}
+  td,th{border:1px solid var(--bd);padding:7px 10px;text-align:left}
+</style>
+</head>
+<body>
+<header>
+  <h1>비회원 둘러보기 · 로그인 유도 CTA 시안</h1>
+  <p>설계: <code>docs/audit/guest-browse-home-first-design-2026-12-01.md</code> v3 §5. 비회원이 탭·메뉴를 눌러 로그인 전체 화면으로 넘어가는 경우를 없앤다. 로그인 내용은 부품 하나(<code>AuthLoginBody</code>)만 그리고, 앱 안 입구는 A(로그인 창) 하나다. B(소개 패널)의 버튼도 A 를 연다.</p>
+</header>
+
+<div class="row">
+  <div class="cap">
+    <h2>A. 로그인 창 — 행동할 때</h2>
+    <p>예: 라운지 글에서 댓글 입력칸을 누름. <b>이유 한 줄</b>과 「나중에 하기」를 새로 넣는다. 닫으면 보던 글 그대로다. 로그인하면 같은 글로 돌아온다.</p>
+    <div class="phone">
+      <div class="top">← <span>필리핀 비자 완전 정리!</span></div>
+      <div class="card"><b>필리핀 비자 완전 정리! 무비자 입국부터…</b><p class="muted">일상생활 · Manila City · 조회 29</p><p class="muted">본문은 비회원도 끝까지 보입니다…</p></div>
+      <div class="card muted">댓글 1 · 「댓글을 입력하세요」</div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <span class="x">✕</span>
+        <span class="logo">D</span>
+        <p class="reason">댓글을 쓰려면 로그인이 필요해요</p>
+        <p class="sub">처음이면 자동으로 가입돼요</p>
+        <span class="btn">G&nbsp; Google로 계속하기</span>
+        <span class="btn k">카카오 로그인</span>
+        <span class="btn a"> Apple로 계속하기</span>
+        <div class="later">나중에 하기</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="cap">
+    <h2>B. 소개 패널 — 계정 자체 화면</h2>
+    <p>예: 하단 telRING 탭. 지금은 이전 화면 위에 이유 없는 로그인 창이 뜬다. 바꾸면 telRING 화면으로 이동하고, 서비스 소개와 시작 버튼(→ A)을 보여 준다. 하단 탭은 그대로다.</p>
+    <div class="phone">
+      <div class="top">telRING</div>
+      <div class="intro">
+        <span class="ico">📞</span>
+        <h3>친구와 무료 통화·채팅</h3>
+        <p>필리핀에서도 한국에서도 데이터만 있으면<br>음성·영상 통화가 무료예요.</p>
+        <p>로그인하면 친구를 찾고 대화를 시작할 수 있어요.</p>
+        <span class="btn pri" style="margin-top:18px">로그인하고 시작하기</span>
+      </div>
+      <div class="tabs"><div>HOME</div><div>LOUNGE</div><div>DIPICK</div><div class="on">telRING</div><div>MY</div></div>
+    </div>
+  </div>
+
+  <div class="cap">
+    <h2>DIPICK 비회원 — 주소 설정 필요 + 로그인 (v3 §5-3)</h2>
+    <p>비회원과 「회원·주소 없음」이 같은 패널을 쓰고 버튼만 다르다. 「로그인하고 주소 설정」은 A 창(이유: 배달 주소를 설정하려면 로그인이 필요해요)을 연다. 새 회원은 가입 3단계 마지막에 주소를 정하고 DIPICK 으로 돌아온다.</p>
+    <div class="phone">
+      <div class="top"><span class="pill">📍 배달 주소 설정 ▾</span></div>
+      <div class="intro" style="padding-top:70px">
+        <span class="ico">📍</span>
+        <h3>배달 주소 설정이 필요합니다</h3>
+        <p>주소를 설정하면 우리 집으로 배달되는<br>매장을 볼 수 있어요.</p>
+        <p>로그인하고 주소를 설정해 주세요.</p>
+        <span class="btn pri" style="margin-top:18px">로그인하고 주소 설정</span>
+        <p class="muted" style="margin-top:14px">회원·주소 없음일 때 버튼: 「주소 설정」</p>
+      </div>
+      <div class="tabs"><div>HOME</div><div>LOUNGE</div><div class="on">DIPICK</div><div>telRING</div><div>MY</div></div>
+    </div>
+  </div>
+</div>
+
+<table>
+  <tr><th>표면</th><th>쓰는 곳</th><th>금지</th></tr>
+  <tr><td>A 로그인 창</td><td>글쓰기·댓글·좋아요·저장·신고·찜·채팅·담기·주문·모임 가입·이벤트 참여·주소 저장</td><td>이유 문구 없는 창</td></tr>
+  <tr><td>B 소개 패널</td><td>telRING·주문 내역·알림·내 글·찜 목록</td><td>하단 탭을 가리는 전체 화면</td></tr>
+  <tr><td>C 로그인 전체 화면 <code>/login</code></td><td>외부 링크·푸시로 회원 전용 주소 직접 진입, 로그아웃 직후, OAuth 복귀 실패 (내용은 A 와 같은 <code>AuthLoginBody</code> + ✕)</td><td>비회원이 메뉴·탭을 눌러 이동하는 경우</td></tr>
+</table>
+</body>
+</html>

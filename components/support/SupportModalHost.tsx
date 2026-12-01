@@ -10,6 +10,7 @@
  * - 비로그인(세션 없음·401) = 로그인/회원가입 안내 — 맥락을 저장해 로그인 후 같은 화면에서 다시 연다.
  */
 
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -469,8 +470,12 @@ export function SupportModalHost() {
     []
   );
 
+  /**
+   * 로그인 안내의 「로그인」·「회원가입」 — 둘 다 앱 안 로그인 입구 하나(로그인 창, 처음이면 자동 가입)로 간다
+   * (비회원 로그인 단일화 2026-12-01). 로그인 뒤 같은 창 복원(맥락·문의 id 표시)은 그대로 — 로그인 신호에서 다시 연다.
+   */
   const goAuth = useCallback(
-    (path: "/login" | "/signup") => {
+    () => {
       // 로그인 안내가 지닌 로그인 전 창(쓰기 맥락 · 맨 위 상세) — 로그인 뒤 같은 창을 다시 연다
       const ret = getSupportModalLoginReturn();
       const ctx = ret?.context ?? getSupportModalState().context;
@@ -483,9 +488,10 @@ export function SupportModalHost() {
       }
       if ((ctx && isSupportContextEnabled(ctx)) || ret?.caseId) stashSupportLoginReturn({ caseId: ret?.caseId ?? null, expectUserId: getCurrentUser()?.id ?? null });
       const next = pathname || "/";
-      closeAndNavigate(`${path}?next=${encodeURIComponent(next)}`);
+      dispatchSupportModalIntent({ type: "close" });
+      void requireAuthAction("support_inquiry", () => undefined, { next });
     },
-    [pathname, closeAndNavigate]
+    [pathname]
   );
 
   /** 이름 표시 = 회원 상태 SSOT 프로필(관심이웃 설계 v2 §6 — main 병합) */
@@ -504,8 +510,8 @@ export function SupportModalHost() {
             titleId={titleId}
             busy={busy}
             onClose={intentClose}
-            onLogin={() => goAuth("/login")}
-            onSignup={() => goAuth("/signup")}
+            onLogin={goAuth}
+            onSignup={goAuth}
           />
         );
       case "submitted":

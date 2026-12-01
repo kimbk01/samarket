@@ -32,7 +32,7 @@ import {
 } from "@/lib/share/app-store-links";
 
 /**
- * 앱 UI(HTML·RSC) — 비회원은 공개 브라우징 allowlist 만 통과, private URL 은 404.
+ * 앱 UI(HTML·RSC) — 비회원은 `guest-access-contract` 의 공개·소개 패널 화면만 통과, 그 밖 회원 전용 URL 은 로그인 화면으로.
  * 행동 버튼 로그인 유도는 `requireAuthAction`·AuthModal 이 담당한다.
  * (탭 전환·뒤로가기·PWA 백그라운드는 로그아웃이 아님; 세션 만료/명시 로그아웃 후에는 여기서 매 요청 재검증)
  * - /api/* mutation: P0-R3 member action-class gate (PRODUCT_WRITE / EXEMPT / NON_MEMBER).
@@ -239,11 +239,8 @@ export async function proxy(request: NextRequest) {
 
   if (!requestHasSupabaseAuthCookies(request)) {
     if (shouldBlockUnauthenticatedHtmlRequest(pathname)) {
-      const blocked = respondGuestBlocked(request, "auth_required");
-      if (/^\/stores\/[^/]+\/cart\/?$/.test(pathname)) {
-        blocked.headers.set("x-samarket-cart-auth-required", "1");
-      }
-      return blocked;
+      /** 회원 전용 주소에 앱 밖에서 직접 들어옴 — 로그인 화면(닫기 = 홈). 앱 안 입구는 `requireAuthAction`(로그인 창) */
+      return respondGuestBlocked(request, "auth_required");
     }
     return preventAuthPageCache(NextResponse.next());
   }

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { getSessionPhase, subscribeSessionPhase } from "@/lib/auth/dibay-session-manager";
 import { isRecoveringPhase, type DibaySessionPhase } from "@/lib/auth/dibay-session-policy";
-import { openLoginRequiredSheet } from "@/lib/auth/require-auth-action";
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 import { runNativePendingAcceptCall } from "@/lib/community-messenger/incoming-call-accept-gateway";
 import { resolveDibayDeepLinkToAppPath } from "@/lib/platform/deep-link-routes";
 import { isCapacitorNativePlatform } from "@/lib/platform/capacitor-native";
@@ -410,7 +410,7 @@ export function PushRouteListener() {
           fallbackReason: sessionPhaseRef.current,
           recipientUserId: holdRecipientUserId,
         });
-        openLoginRequiredSheet({ actionType: "messenger_open", next: path });
+        promptLoginAfterUnauthorized("notifications_open", path);
         return;
       }
 
@@ -743,7 +743,7 @@ export function PushRouteListener() {
                     fallbackReason: decision.reason,
                     recipientUserId: payloadRecipientUserId ?? null,
                   });
-                  openLoginRequiredSheet({ actionType: "messenger_open", next: path });
+                  promptLoginAfterUnauthorized("notifications_open", path);
                   console.info("[push-route] logout_tap_saved_for_login", {
                     path,
                     notificationId: notificationId ?? null,

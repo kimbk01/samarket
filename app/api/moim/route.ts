@@ -24,8 +24,11 @@ export async function GET(req: NextRequest) {
   /** 주소 조회 실패를 「주소 없음」으로 보이지 않게 — 오류 화면(다시 시도) */
   if (area?.dto.status === "unavailable") return AREA_UNAVAILABLE();
   const category = sp.get("category");
+  /** 비회원 = 「전체 지역」 (주소가 없다 — 비회원 둘러보기 계약 2026-12-01). 회원은 지금처럼 대표 주소 시/군 */
+  const allRegions = !g.userId;
   const page = await listLocalMoims(g.sb, g.userId, {
-    lguId: area?.lguId ?? null,
+    lguId: allRegions ? null : (area?.lguId ?? null),
+    allRegions,
     categoryId: category && isUuidString(category) ? category : null,
     q: sp.get("q"),
     before: sp.get("before"),
@@ -34,7 +37,9 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({
     ok: true,
     ...page,
-    hasAddress: area?.dto.status === "ok",
+    hasAddress: allRegions || area?.dto.status === "ok",
+    /** 비회원 「전체 지역」 목록 — 제목 「전체 지역 모임」 */
+    allRegions,
     /** 주소 안내 문구 구분 — 대표 주소 없음 / 시·군 미확정 (로그인 안 함 = no_address) */
     areaStatus: area?.dto.status ?? "no_address",
     /** 이미 계산한 모임 동네 이름 — 「{city} 모임」 제목 (R3 U1-local-title · 조회 추가 없음) */

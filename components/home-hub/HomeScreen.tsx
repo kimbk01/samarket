@@ -16,7 +16,6 @@ import { useRepresentativeAddressLine } from "@/hooks/use-representative-address
 import { useLastRunSnapshot } from "@/hooks/use-last-run-snapshot";
 import { updateLastRunSnapshot } from "@/lib/startup/last-run-snapshot";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
-import { buildLoginHref } from "@/lib/auth/client-access-flow";
 import {
   HOME_MENU_CATALOG,
   resolveAudienceBanners,
@@ -278,7 +277,7 @@ export function HomeScreen({
               <button
                 type="button"
                 className="home-press home-r3-login inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-full bg-sam-primary px-4 text-[13.5px] font-bold text-white"
-                onClick={() => router.push(buildLoginHref("/home"))}
+                onClick={() => void requireAuthAction("sign_in", () => undefined, { next: "/home" })}
                 data-home-login
               >
                 {t("home_sign_in")}

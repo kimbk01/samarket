@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientMembershipState } from "@/hooks/use-client-membership-state";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -43,6 +45,17 @@ export function StoresHomeHeaderChrome() {
   const router = useRouter();
   const pathname = usePathname() ?? "/stores";
   const searchParams = useSearchParams();
+  const deliveryAddressMembership = useClientMembershipState("stores-home-header-address");
+  /** 배달 주소 — 비회원은 주소가 없다: 로그인 창(이유: 배달 주소) → 로그인 뒤 주소 화면 (비회원 둘러보기 계약 2026-12-01) */
+  const openDeliveryAddress = () => {
+    const search = searchParams?.toString() ? `?${searchParams.toString()}` : "";
+    const href = buildDeliveryAddressesHrefFromPath(pathname, search);
+    if (deliveryAddressMembership.status === "guest") {
+      void requireAuthAction("delivery_address", () => router.push(href), { next: `${pathname}${search}` });
+      return;
+    }
+    router.push(href);
+  };
   const isStoresHubRoot = useMainHubPtrDomain() === "stores";
   const collapsed = useStoresHomeHeaderCollapsed(isStoresHubRoot);
   const headerLine = useMemo(
@@ -67,14 +80,7 @@ export function StoresHomeHeaderChrome() {
                 className="inline-flex min-w-0 max-w-full items-center gap-1 text-[length:var(--sector-header-title-size)] font-semibold leading-none text-[color:var(--sector-header-title-color)] active:opacity-70"
                 aria-label={t("layout_neighborhood_address_aria", { line: headerLine })}
                 tabIndex={collapsed ? -1 : 0}
-                onClick={() =>
-                  router.push(
-                    buildDeliveryAddressesHrefFromPath(
-                      pathname,
-                      searchParams?.toString() ? `?${searchParams.toString()}` : "",
-                    ),
-                  )
-                    }
+                onClick={openDeliveryAddress}
                   >
                     <AddressKindHeadPin kind="master" className="h-[18px] w-[18px] shrink-0 [&_svg]:h-full [&_svg]:w-full" />
                     <span className="truncate">{headerLine}</span>

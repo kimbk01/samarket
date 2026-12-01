@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientMembershipState } from "@/hooks/use-client-membership-state";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { Suspense, useMemo } from "react";
 import { StoresBrowseHeaderScrollCollapse } from "@/components/stores/browse/StoresBrowseHeaderScrollCollapse";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -56,6 +58,17 @@ export function StoresBrowseHeaderChrome() {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const deliveryAddressMembership = useClientMembershipState("stores-browse-header-address");
+  /** 배달 주소 — 비회원은 주소가 없다: 로그인 창(이유: 배달 주소) → 로그인 뒤 주소 화면 (비회원 둘러보기 계약 2026-12-01) */
+  const openDeliveryAddress = () => {
+    const search = searchParams?.toString() ? `?${searchParams.toString()}` : "";
+    const href = buildDeliveryAddressesHrefFromPath(pathname, search);
+    if (deliveryAddressMembership.status === "guest") {
+      void requireAuthAction("delivery_address", () => router.push(href), { next: `${pathname}${search}` });
+      return;
+    }
+    router.push(href);
+  };
   const browsePrimarySlug = useMemo(
     () => pathname?.match(/^\/stores\/browse\/([^/?]+)/)?.[1]?.trim().toLowerCase() ?? "",
     [pathname]
@@ -123,14 +136,7 @@ export function StoresBrowseHeaderChrome() {
                 type="button"
                 className={MIRROR_ADDRESS_BUTTON_CLASS}
                 aria-label={t("layout_neighborhood_address_aria", { line: addressLine })}
-                onClick={() =>
-                  router.push(
-                    buildDeliveryAddressesHrefFromPath(
-                      pathname,
-                      searchParams?.toString() ? `?${searchParams.toString()}` : "",
-                    ),
-                  )
-                }
+                onClick={openDeliveryAddress}
               >
                 <AddressKindHeadPin kind="master" className="h-[15px] w-[15px] shrink-0 [&_svg]:h-full [&_svg]:w-full" />
                 <span className="truncate">{addressLine}</span>

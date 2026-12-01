@@ -26,6 +26,15 @@ vi.mock("@/components/support/SupportSheetShell", () => ({
   SupportSheetShell: ({ open, children }: { open: boolean; children: unknown }) =>
     open ? <div data-test-sheet="1">{children as never}</div> : null,
 }));
+/** 로그인 단일화(2026-12-01): 로그인 안내의 「로그인」·「회원가입」 = 앱 안 로그인 창(requireAuthAction) — 호출만 기록 */
+const authAction = vi.hoisted(() => ({ calls: [] as Array<{ type: string; next?: string }> }));
+vi.mock("@/lib/auth/require-auth-action", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/auth/require-auth-action")>()),
+  requireAuthAction: async (type: string, _next: () => void, opts?: { next?: string }) => {
+    authAction.calls.push({ type, next: opts?.next });
+    return false;
+  },
+}));
 const authUser = vi.hoisted(() => ({ id: "u1" as string | null }));
 vi.mock("@/lib/auth/get-current-user", () => ({
   getCurrentUser: () => (authUser.id ? { id: authUser.id, nickname: "Kim" } : null),
@@ -1150,8 +1159,10 @@ describe("재감사 1 — 비로그인 「로그인」 뒤 같은 창", () => {
     // 고치기 전(HEAD): 로그인 화면이 stack 을 통째로 바꿔 맥락이 null → 아무것도 저장하지 않았다
     expect(saved?.audience).toBe("OWNER");
     expect(saved?.storeId).toBe("s1");
+    // 로그인 단일화(2026-12-01): 로그인 전체 화면으로 이동하지 않고 앱 안 로그인 창(이유: 문의) — 보던 화면 그대로
     const target = [...nav.replace.mock.calls, ...nav.push.mock.calls].map((c) => String(c[0]));
-    expect(target.some((h) => h.startsWith("/login?next="))).toBe(true);
+    expect(target.some((h) => h.startsWith("/login"))).toBe(false);
+    expect(authAction.calls.at(-1)?.type).toBe("support_inquiry");
     expect(getSupportModalState().phase).toBe("closed");
 
     // 로그인 화면 → 로그인 완료 → 원래 화면(같은 앱 셸 — 호스트는 다시 마운트되지 않는다)

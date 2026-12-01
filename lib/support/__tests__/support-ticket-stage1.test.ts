@@ -230,6 +230,7 @@ describe("고객센터 FAB — 아이콘 숫자 · 회원/매장 구분", () => 
     expect(host).toContain("SupportTicketLogin");
     expect(host).toContain('setAuth("out")');
     expect(host).toContain("SUPPORT_CONTEXT_SESSION_KEY");
-    expect(host).toContain("?next=${encodeURIComponent(next)}");
+    // 로그인 단일화(2026-12-01): 돌아올 주소(next)는 앱 안 로그인 창에 넘긴다
+    expect(host).toContain('requireAuthAction("support_inquiry", () => undefined, { next })');
   });
 });

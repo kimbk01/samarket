@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { resolveGuestSurface } from "@/lib/auth/guest-access-contract";
 import {
-  isAuthRequiredPrivatePath,
   isGuestPublicBrowsePath,
   shouldAllowUnauthenticatedHtmlRequest,
   shouldBlockUnauthenticatedHtmlRequest,
@@ -30,7 +30,15 @@ describe("guest-browse-access-policy", () => {
     "/mypage/community-posts",
     "/community-messenger",
     "/community-messenger/trade-chats",
+    /** 비회원 둘러보기 계약 2026-12-01 — 모임 목록·소개, 이벤트 */
+    "/moim",
+    "/moim/0b0b0b0b-1111-2222-3333-444444444444",
+    "/events",
+    "/events/evt-1",
   ];
+
+  /** 계정 자체 화면 — 화면은 열리고 소개 패널 (비회원 둘러보기 계약 2026-12-01) */
+  const introPanelPaths = ["/notifications", "/orders/activity"];
 
   const privatePaths = [
     "/community-messenger/rooms/room-1",
@@ -49,6 +57,14 @@ describe("guest-browse-access-policy", () => {
     "/mypage/section/account/profile/edit",
     "/mypage/business",
     "/mypage/business/apply",
+    /** 모임 하위(글·일정·설정·관리·만들기)는 회원 전용 */
+    "/moim/new",
+    "/moim/0b0b0b0b-1111-2222-3333-444444444444/posts/p1",
+    "/moim/0b0b0b0b-1111-2222-3333-444444444444/manage",
+    "/orders",
+    "/orders/store/order-1",
+    "/notifications/n-1",
+    "/write",
   ];
 
   it("allows guest public browse paths", () => {
@@ -59,9 +75,16 @@ describe("guest-browse-access-policy", () => {
     }
   });
 
+  it("intro panel paths open for guests (no member data)", () => {
+    for (const path of introPanelPaths) {
+      expect(resolveGuestSurface(path), path).toBe("intro_panel");
+      expect(shouldAllowUnauthenticatedHtmlRequest(path), path).toBe(true);
+    }
+  });
+
   it("blocks private paths for guests", () => {
     for (const path of privatePaths) {
-      expect(isAuthRequiredPrivatePath(path), path).toBe(true);
+      expect(resolveGuestSurface(path), path).toBe(null);
       expect(isGuestPublicBrowsePath(path), path).toBe(false);
       expect(shouldBlockUnauthenticatedHtmlRequest(path), path).toBe(true);
     }

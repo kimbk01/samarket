@@ -27,7 +27,11 @@ export const AUTH_THIN_HANDOFF_BUILDER = "buildNativeAuthCompletionHandoff" as c
 /** Production modules that may call finishClientAuthLogin. */
 export const AUTH_FINISH_CLIENT_AUTH_LOGIN_CALLERS = [
   "app/login/LoginPageClient.tsx",
-  "components/auth/AuthModal.tsx",
+  /**
+   * 앱 안 로그인 처리부 — 로그인 창(AuthModal)·내정보 로그인 카드 공용 (비회원 로그인 단일화 2026-12-01,
+   * auth-hard-lock.md Amendment 2026-12-01). 예전 `AuthModal.tsx` 의 OAuth 성공 finish 를 그대로 옮김(의미 변화 없음).
+   */
+  "components/auth/useAuthLoginController.ts",
   /** Google recover only — shared Thin Handoff then finish once (Slice 6-4). */
   "lib/auth/native/start-native-google-login.client.ts",
 ] as const;

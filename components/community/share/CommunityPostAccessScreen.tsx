@@ -1,5 +1,6 @@
 "use client";
 
+import { requireLoginAndReload } from "@/lib/auth/require-auth-action";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { CommunityPostAccessReason } from "@/lib/community/share/community-post-access";
@@ -27,19 +28,20 @@ export function CommunityPostAccessScreen({ reason, canonicalPath }: Props) {
   if (reason === "ok") return null;
 
   const key = MESSAGE_KEY[reason];
-  const loginHref = `/login?next=${encodeURIComponent(canonicalPath)}`;
 
   return (
     <div className="flex min-h-[50vh] items-center justify-center px-4 py-12">
       <div className={`mx-auto w-full max-w-md text-center ${CM_CARD_CLASS} ${CM_CARD_PAD_CLASS}`}>
         <p className="text-[16px] font-semibold text-[var(--cm-text)]">{t(key)}</p>
         {reason === "login_required" ? (
-          <Link
-            href={loginHref}
+          <button
+          type="button"
             className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--cm-primary)] px-6 text-[14px] font-semibold text-white"
-          >
+          
+          onClick={() => void requireLoginAndReload("post_view", canonicalPath)}
+        >
             {t("community_share_access_login_cta")}
-          </Link>
+          </button>
         ) : (
           <Link
             href={philifeAppPaths.home}

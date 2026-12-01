@@ -109,6 +109,8 @@ export const moimApi = {
       areaStatus?: MoimViewerAreaDto["status"];
       /** 보는 사람 모임 동네(시/군) 이름 — 「{city} 모임」 제목 (R3 U1-local-title) */
       cityLabel?: string | null;
+      /** 비회원 「전체 지역」 목록 */
+      allRegions?: boolean;
     }>(`/api/moim?${sp}`);
   },
   create: (input: {

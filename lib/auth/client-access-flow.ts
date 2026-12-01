@@ -119,7 +119,8 @@ export function redirectForBlockedAction(
     return true;
   }
   if (isLoginRequiredError(error)) {
-    openLoginRequiredSheet({ actionType: "messenger_open", next: returnNext });
+    /** 사용 중 로그인이 풀림 — 화면과 무관한 공통 문구 (예전: 어느 화면이든 「메신저」 문구, 2026-12-01 정정) */
+    openLoginRequiredSheet({ actionType: "session_expired", next: returnNext });
     return true;
   }
   /** P2-1 (SG-09): 동의 미완 403 은 전화 인증보다 먼저 — 동의 화면으로 복구한다. */
@@ -148,7 +149,8 @@ export function ensureClientAccessOrRedirect(
   next?: string
 ): boolean {
   if (!user?.id) {
-    openLoginRequiredSheet({ actionType: "profile_edit", next: next?.trim() || currentHrefFallback() });
+    /** 호출처 = 거래 글쓰기·수정 화면 — 「프로필 수정」 문구가 아니라 글 등록 문구 (2026-12-01 정정) */
+    openLoginRequiredSheet({ actionType: "trade_create_item", next: next?.trim() || currentHrefFallback() });
     return false;
   }
   if (!isClientSignupComplete(user)) {

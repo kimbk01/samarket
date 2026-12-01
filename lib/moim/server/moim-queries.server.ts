@@ -332,14 +332,21 @@ export function __resetMoimInactiveUnlistDaysCacheForTests() {
 export async function listLocalMoims(
   sb: SupabaseServer,
   viewerId: string | null,
-  opts: { lguId: string | null; categoryId?: string | null; q?: string | null; limit?: number; before?: string | null }
+  opts: {
+    lguId: string | null;
+    /** 비회원 「전체 지역」 — 지역 조건 없이 정상 노출 모임 최근 활동순 (비회원 둘러보기 계약 2026-12-01) */
+    allRegions?: boolean;
+    categoryId?: string | null;
+    q?: string | null;
+    limit?: number;
+    before?: string | null;
+  }
 ): Promise<{ items: MoimCardDto[]; nextBefore: string | null }> {
-  if (!opts.lguId) return { items: [], nextBefore: null };
+  if (!opts.lguId && !opts.allRegions) return { items: [], nextBefore: null };
   const limit = Math.min(Math.max(opts.limit ?? 20, 1), 50);
   let query = sb
     .from("moims")
     .select(MOIM_CARD_COLS)
-    .eq("lgu_id", opts.lguId)
     .eq("status", "active")
     .eq("platform_state", "normal")
     .eq(RECRUITING_EMBED.status, "recruiting")
@@ -348,6 +355,7 @@ export async function listLocalMoims(
     .order("id", { ascending: false })
     .limit(limit + 1)
     .limit(1, { referencedTable: RECRUITING_EMBED.table });
+  if (opts.lguId) query = query.eq("lgu_id", opts.lguId);
   if (opts.categoryId) query = query.eq("category_id", opts.categoryId);
   // 운영 정책 inactive_unlist_days: 마지막 활동이 N일 지난 모임은 동네 목록·검색에서 뺀다 (상태 변경 없음 — 활동이 생기면 바로 다시 보임)
   const inactiveDays = await loadMoimInactiveUnlistDays(sb);
