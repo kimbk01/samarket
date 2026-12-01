@@ -93,6 +93,17 @@ describe("F5·F7·F8·F9·F10·F12 (구조 확인)", () => {
     expect(read(`${MANAGE}/MoimManageMembers.tsx`)).not.toMatch(/>\s*⋯\s*</);
   });
 
+  it("모임 소개 가입 버튼 = 소개 바로 아래 일반 칸 (하단 고정 줄 아님 · Owner 2026-12-01 「소개 아래로 옮김」)", () => {
+    const src = read("components/moim/MoimPublicView.tsx");
+    expect(src).not.toContain("MoimStickyFooter");
+    const head = src.indexOf("<MoimHeadBlock moim={moim} />");
+    const cta = src.indexOf("data-moim-public-cta");
+    const firstSection = src.indexOf("moim.pinnedNotices.length > 0");
+    expect(head).toBeGreaterThan(-1);
+    expect(cta).toBeGreaterThan(head);
+    expect(firstSection).toBeGreaterThan(cta);
+  });
+
   it("F9 운영 화면 6곳 저장 줄 = MoimStickyFooter", () => {
     for (const f of ["Info", "Permissions", "Invite", "Transfer", "HostRequest", "Close"]) {
       expect(read(`${MANAGE}/MoimManage${f}.tsx`), f).toContain("<MoimStickyFooter");
