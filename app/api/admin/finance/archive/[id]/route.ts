@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import {
+  ARCHIVE_CSV_MAX_PAGES,
   ARCHIVE_ROWS_PAGE_MAX,
   archiveRowsToCsv,
   isArchiveBackupId,
@@ -33,7 +34,8 @@ export async function GET(req: NextRequest, ctx: Ctx) {
     let label = "";
     let table = "";
     const rows: Record<string, unknown>[] = [];
-    for (let guard = 0; guard < 2000; guard += 1) {
+    let complete = false;
+    for (let guard = 0; guard < ARCHIVE_CSV_MAX_PAGES; guard += 1) {
       const { data, error } = await gate.sb.rpc("admin_archive_backup_rows", {
         p_id: id,
         p_offset: offset,
@@ -51,7 +53,14 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       }
       rows.push(...page.rows);
       offset += page.rows.length;
-      if (page.rows.length === 0 || offset >= page.row_count) break;
+      if (page.rows.length === 0 || offset >= page.row_count) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete) {
+      /* 잘린 파일을 정상처럼 내보내지 않는다 */
+      return NextResponse.json({ ok: false, error: "too_large" }, { status: 413 });
     }
     const csv = "﻿" + archiveRowsToCsv(columns, rows);
     const fileName = `${label}_${table}.csv`.replace(/[^A-Za-z0-9_.-]/g, "_");

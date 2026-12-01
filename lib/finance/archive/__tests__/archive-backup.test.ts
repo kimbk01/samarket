@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ARCHIVE_ROWS_PAGE_DEFAULT,
+  ARCHIVE_OFFSET_MAX,
   ARCHIVE_ROWS_PAGE_MAX,
   archiveCellText,
   archiveRowsToCsv,
@@ -20,6 +21,7 @@ describe("archive-backup", () => {
     expect(parseArchivePage("-5", "0")).toEqual({ offset: 0, limit: 1 });
     expect(parseArchivePage("100", "99999")).toEqual({ offset: 100, limit: ARCHIVE_ROWS_PAGE_MAX });
     expect(parseArchivePage("abc", "x")).toEqual({ offset: 0, limit: ARCHIVE_ROWS_PAGE_DEFAULT });
+    expect(parseArchivePage("1e12", "10").offset).toBe(ARCHIVE_OFFSET_MAX);
   });
 
   it("renders cells as text (objects as JSON, null as empty)", () => {
@@ -34,5 +36,14 @@ describe("archive-backup", () => {
       { a: "line1\nline2", b: null },
     ]);
     expect(csv).toBe('a,b\n"x,y","say ""hi"""\n"line1\nline2",');
+  });
+
+  it("blocks spreadsheet formulas in text cells but keeps numbers", () => {
+    const csv = archiveRowsToCsv(["t", "n"], [
+      { t: "=HYPERLINK(1)", n: -100 },
+      { t: "@SUM(A1)", n: 5 },
+      { t: "+1", n: 0 },
+    ]);
+    expect(csv).toBe("t,n\n'=HYPERLINK(1),-100\n'@SUM(A1),5\n'+1,0");
   });
 });

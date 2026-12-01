@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -35,6 +35,8 @@ export function AdminFinanceArchiveView() {
   const [offset, setOffset] = useState(0);
   const [rowsErr, setRowsErr] = useState<string | null>(null);
   const [rowsLoading, setRowsLoading] = useState(false);
+  /** 지금 열려 있는 표 — 늦게 온 다른 표의 응답을 버린다 */
+  const currentTableId = useRef<string | null>(null);
 
   const loadList = useCallback(async () => {
     setErr(null);
@@ -57,6 +59,7 @@ export function AdminFinanceArchiveView() {
   }, [loadList]);
 
   const loadRows = useCallback(async (item: ArchiveBackupItem, nextOffset: number) => {
+    currentTableId.current = item.id;
     setRowsLoading(true);
     setRowsErr(null);
     try {
@@ -66,6 +69,7 @@ export function AdminFinanceArchiveView() {
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as ArchiveBackupRowsPage | { ok?: false; error?: string };
+      if (currentTableId.current !== item.id) return;
       if (!res.ok || json.ok !== true) {
         setRowsErr(adminSafeErrorCode((json as { error?: string }).error, "load_failed"));
         setPage(null);
@@ -74,9 +78,9 @@ export function AdminFinanceArchiveView() {
       setPage(json);
       setOffset(nextOffset);
     } catch {
-      setRowsErr("network_error");
+      if (currentTableId.current === item.id) setRowsErr("network_error");
     } finally {
-      setRowsLoading(false);
+      if (currentTableId.current === item.id) setRowsLoading(false);
     }
   }, []);
 
@@ -129,8 +133,11 @@ export function AdminFinanceArchiveView() {
               variant="secondary"
               size="sm"
               onClick={() => {
+                currentTableId.current = null;
                 setTable(null);
                 setPage(null);
+                setRowsErr(null);
+                setOffset(0);
               }}
             >
               {t("admin_finance_archive_back")}
@@ -277,6 +284,8 @@ export function AdminFinanceArchiveView() {
                         onClick={() => {
                           setTable(it);
                           setPage(null);
+                          setRowsErr(null);
+                          setOffset(0);
                           void loadRows(it, 0);
                         }}
                         data-archive-item={it.source_table}
