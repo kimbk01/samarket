@@ -47,6 +47,10 @@ import {
 } from "@/lib/neighborhood/social-filter";
 import { COMMUNITY_POST_FEED_STATUS_ACTIVE } from "@/lib/neighborhood/community-post-contract";
 import { readCommunityPostDetailRowShared } from "@/lib/neighborhood/community-post-detail-shared.server";
+import {
+  CommunityFeedPageSharedReadError,
+  readCommunityFeedPageShared,
+} from "@/lib/neighborhood/community-feed-page-shared.server";
 import { PostDetailSharedNotFound, PostDetailSharedReadError } from "@/lib/posts/post-detail-shared-cache.server";
 import { resolvePopularPagingOffsetAdvance } from "@/lib/neighborhood/popular-paging-offset";
 import { resolveNeighborhoodListSort } from "@/lib/neighborhood/philife-neighborhood-feed-sort";
@@ -458,61 +462,103 @@ export async function listNeighborhoodFeed(options: {
     ? loadCommunityFeedTopCandidatesShared(FEED_SELECT_FULL, COMMUNITY_POST_FEED_STATUS_ACTIVE)
     : Promise.resolve([]);
 
+  /**
+   * 메인 글 목록 조회(열 없는 옛 DB 대비 단계 포함). 보는 사람과 상관없는 조회면 공유 캐시(20초·글 쓰기 시 즉시 지움),
+   * 차단·숨긴 글·작성자 이름은 아래에서 매번 (공개 콘텐츠 공유 캐시 2단계).
+   */
   let useTopicSlug = true;
   let effectiveSelectCols = FEED_SELECT_FULL;
-  let { data, error } = await runMainSelect(FEED_SELECT_FULL, true, rangeForPage);
-  if (error && isMissingDbColumnError(error, "published_at")) {
-    chronologyCol = "created_at";
-    ({ data, error } = await runMainSelect(FEED_SELECT_FULL_LEGACY, true, rangeForPage));
-    effectiveSelectCols = FEED_SELECT_FULL_LEGACY;
-  }
-  if (error && isMissingDbColumnError(error, "origin_kind")) {
-    const noOrigin =
-      chronologyCol === "published_at" ? FEED_SELECT_FULL_NO_ORIGIN : FEED_SELECT_FULL_LEGACY;
-    ({ data, error } = await runMainSelect(noOrigin, true, rangeForPage));
-    effectiveSelectCols = noOrigin;
-  }
-  if (error && isMissingDbColumnError(error, "display_date")) {
-    const noDisplay = String(effectiveSelectCols).replace(/,\s*display_date/g, "");
-    ({ data, error } = await runMainSelect(noDisplay, useTopicSlug, rangeForPage));
-    effectiveSelectCols = noDisplay;
-  }
-  if (error && isMissingDbColumnError(error, "topic_slug")) {
-    useTopicSlug = false;
-    const noTopic =
-      chronologyCol === "published_at" ? FEED_SELECT_FULL_NO_TOPIC_SLUG : FEED_SELECT_FULL_NO_TOPIC_SLUG_LEGACY;
-    ({ data, error } = await runMainSelect(noTopic, false, rangeForPage));
-    effectiveSelectCols = noTopic;
-    if (error && isMissingDbColumnError(error, "origin_kind")) {
-      const noTopicNoOrigin =
-        chronologyCol === "published_at"
-          ? FEED_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN
-          : FEED_SELECT_FULL_NO_TOPIC_SLUG_LEGACY;
-      ({ data, error } = await runMainSelect(noTopicNoOrigin, false, rangeForPage));
-      effectiveSelectCols = noTopicNoOrigin;
+  const runMainSelectTiers = async () => {
+    let { data, error } = await runMainSelect(FEED_SELECT_FULL, true, rangeForPage);
+    if (error && isMissingDbColumnError(error, "published_at")) {
+      chronologyCol = "created_at";
+      ({ data, error } = await runMainSelect(FEED_SELECT_FULL_LEGACY, true, rangeForPage));
+      effectiveSelectCols = FEED_SELECT_FULL_LEGACY;
     }
-  }
-  if (error && isMissingDbColumnError(error, "is_question")) {
-    effectiveSelectCols =
-      chronologyCol === "published_at"
-        ? useTopicSlug
-          ? FEED_SELECT_BASE
-          : FEED_SELECT_BASE_NO_TOPIC_SLUG
-        : useTopicSlug
-          ? FEED_SELECT_BASE_LEGACY
-          : FEED_SELECT_BASE_NO_TOPIC_SLUG_LEGACY;
-    ({ data, error } = await runMainSelect(effectiveSelectCols, useTopicSlug, rangeForPage));
     if (error && isMissingDbColumnError(error, "origin_kind")) {
+      const noOrigin =
+        chronologyCol === "published_at" ? FEED_SELECT_FULL_NO_ORIGIN : FEED_SELECT_FULL_LEGACY;
+      ({ data, error } = await runMainSelect(noOrigin, true, rangeForPage));
+      effectiveSelectCols = noOrigin;
+    }
+    if (error && isMissingDbColumnError(error, "display_date")) {
+      const noDisplay = String(effectiveSelectCols).replace(/,\s*display_date/g, "");
+      ({ data, error } = await runMainSelect(noDisplay, useTopicSlug, rangeForPage));
+      effectiveSelectCols = noDisplay;
+    }
+    if (error && isMissingDbColumnError(error, "topic_slug")) {
+      useTopicSlug = false;
+      const noTopic =
+        chronologyCol === "published_at" ? FEED_SELECT_FULL_NO_TOPIC_SLUG : FEED_SELECT_FULL_NO_TOPIC_SLUG_LEGACY;
+      ({ data, error } = await runMainSelect(noTopic, false, rangeForPage));
+      effectiveSelectCols = noTopic;
+      if (error && isMissingDbColumnError(error, "origin_kind")) {
+        const noTopicNoOrigin =
+          chronologyCol === "published_at"
+            ? FEED_SELECT_FULL_NO_TOPIC_SLUG_NO_ORIGIN
+            : FEED_SELECT_FULL_NO_TOPIC_SLUG_LEGACY;
+        ({ data, error } = await runMainSelect(noTopicNoOrigin, false, rangeForPage));
+        effectiveSelectCols = noTopicNoOrigin;
+      }
+    }
+    if (error && isMissingDbColumnError(error, "is_question")) {
       effectiveSelectCols =
         chronologyCol === "published_at"
           ? useTopicSlug
-            ? FEED_SELECT_BASE_NO_ORIGIN
-            : FEED_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN
+            ? FEED_SELECT_BASE
+            : FEED_SELECT_BASE_NO_TOPIC_SLUG
           : useTopicSlug
             ? FEED_SELECT_BASE_LEGACY
             : FEED_SELECT_BASE_NO_TOPIC_SLUG_LEGACY;
       ({ data, error } = await runMainSelect(effectiveSelectCols, useTopicSlug, rangeForPage));
+      if (error && isMissingDbColumnError(error, "origin_kind")) {
+        effectiveSelectCols =
+          chronologyCol === "published_at"
+            ? useTopicSlug
+              ? FEED_SELECT_BASE_NO_ORIGIN
+              : FEED_SELECT_BASE_NO_TOPIC_SLUG_NO_ORIGIN
+            : useTopicSlug
+              ? FEED_SELECT_BASE_LEGACY
+              : FEED_SELECT_BASE_NO_TOPIC_SLUG_LEGACY;
+        ({ data, error } = await runMainSelect(effectiveSelectCols, useTopicSlug, rangeForPage));
+      }
     }
+
+    return { data, error };
+  };
+  const feedPageShareable = !authorUserId && !hashtag && !keywordQ && !neighborOnlySet && !onlyPostIds;
+  const sharedPage = feedPageShareable
+    ? await readCommunityFeedPageShared(
+        [
+          allLocations ? "all" : [...(lids.length > 0 ? lids : [lid])].sort().join(","),
+          filterCat ?? "",
+          effSort,
+          useKeyset && keysetCursor ? `k:${keysetCursor.publishedAt}|${keysetCursor.id}` : `o:${offset}`,
+          String(fetchCount),
+        ],
+        async () => {
+          const r = await runMainSelectTiers();
+          if (r.error || !Array.isArray(r.data)) {
+            throw new CommunityFeedPageSharedReadError(String(r.error?.message ?? "community_feed_page_read_failed"));
+          }
+          return {
+            rows: r.data as unknown as Record<string, unknown>[],
+            effectiveSelectCols,
+            chronologyCol,
+            useTopicSlug,
+          };
+        }
+      )
+    : undefined;
+  let data: unknown;
+  let error: { message?: string } | null = null;
+  if (sharedPage) {
+    data = sharedPage.rows;
+    effectiveSelectCols = sharedPage.effectiveSelectCols;
+    chronologyCol = sharedPage.chronologyCol;
+    useTopicSlug = sharedPage.useTopicSlug;
+  } else {
+    ({ data, error } = await runMainSelectTiers());
   }
 
   if (error || !Array.isArray(data)) {

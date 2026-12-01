@@ -1,4 +1,5 @@
 import { revalidateTag, unstable_cache } from "next/cache";
+import { COMMUNITY_FEED_PAGE_SHARED_TAG } from "@/lib/neighborhood/community-feed-page-shared.server";
 
 /**
  * 글 상세 공유 캐시 — 거래 글 `/post/[id]` · 라운지 글 `/philife/[postId]` (2026-12-01 · Owner 「1단계 구현 승인」).
@@ -94,17 +95,19 @@ export function invalidateTradeSellerPublicSharedCache(userIds: Iterable<string 
 
 /** 라운지 글을 바꾼 뒤(수정·삭제·숨김·고정·관리자 조치·광고) */
 export function invalidateCommunityPostDetailSharedCache(postIds: Iterable<string | null | undefined>): void {
-  expireTags(cleanIds(postIds).map(communityPostDetailCacheTag));
+  const ids = cleanIds(postIds);
+  /** 동네 피드 글 목록(2단계)도 같은 글 행을 보여 준다 — 함께 지운다 */
+  expireTags([...ids.map(communityPostDetailCacheTag), ...(ids.length > 0 ? [COMMUNITY_FEED_PAGE_SHARED_TAG] : [])]);
 }
 
 /** 데이터 초기화처럼 글을 한꺼번에 지울 때 */
 export function invalidateAllPostDetailSharedCaches(): void {
-  expireTags([TRADE_POST_DETAIL_ALL_TAG, COMMUNITY_POST_DETAIL_ALL_TAG]);
+  expireTags([TRADE_POST_DETAIL_ALL_TAG, COMMUNITY_POST_DETAIL_ALL_TAG, COMMUNITY_FEED_PAGE_SHARED_TAG]);
 }
 
 /** 주제·섹션 이름처럼 라운지 글 여러 개에 한꺼번에 닿는 관리자 변경 */
 export function invalidateAllCommunityPostDetailSharedCache(): void {
-  expireTags([COMMUNITY_POST_DETAIL_ALL_TAG]);
+  expireTags([COMMUNITY_POST_DETAIL_ALL_TAG, COMMUNITY_FEED_PAGE_SHARED_TAG]);
 }
 
 /** 광고 여부 캐시 전체 — 광고 주문이 바뀌는 곳(구매·승인·중지·종료·삭제)이 부른다. 주문 쓰기는 드물어 전체를 지운다 */

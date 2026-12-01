@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { ADMIN_LIST_MAX_OFFSET } from "@/lib/admin/pagination/parse-admin-list-page";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
@@ -241,6 +242,8 @@ export async function POST(req: NextRequest) {
     after: { ...insertRow, pin: pinReq, pin_result: pinResult },
   });
 
+  /** 새 공지 글 — 동네 피드 글 목록 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
+  invalidateCommunityFeedPageSharedCache();
   return NextResponse.json(
     { ok: true, post, ...(pinResult ? { pin: pinResult } : {}), auditOk: audit.ok },
     { status: 201 }

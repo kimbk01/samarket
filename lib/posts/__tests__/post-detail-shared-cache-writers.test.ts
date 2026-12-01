@@ -32,7 +32,9 @@ const TRADE_WRITE = [
 ];
 /** 라운지 글 행을 바꾸는 코드 */
 const COMMUNITY_WRITE = [
-  /from\(\s*("community_posts"|'community_posts')\s*\)\s*\.(update|delete|upsert)\(/,
+  /from\(\s*("community_posts"|'community_posts')\s*\)\s*\.(insert|update|delete|upsert)\(/,
+  /** 댓글 수(동네 피드 카드)가 바뀌는 댓글 쓰기 — 2단계 */
+  /from\(\s*("community_comments"|'community_comments')\s*\)\s*\.(insert|update|delete|upsert)\(/,
   /\.rpc\(\s*"(admin_community_report_decide|admin_set_community_post_pin|community_import_publish)"/,
   /\.rpc\(\s*ADMIN_COMMUNITY_POST_MODERATE_RPC/,
 ];
@@ -64,13 +66,7 @@ const PROMOTION_WRITE_RPCS = [
 
 const TRADE_CLEAR = /invalidateTradePostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(/;
 const COMMUNITY_CLEAR =
-  /invalidateCommunityPostDetailSharedCache\(|invalidateAllCommunityPostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(/;
-
-/** 라운지 글 쓰기가 「방금 만든 글 지우기」 하나뿐인지 */
-function onlyRollbackDeletes(src: string, idVar: string): boolean {
-  const writes = [...src.matchAll(/from\("community_posts"\)\s*\.(update|upsert|delete)\(\)?\s*(\.eq\("id",\s*(\w+)\))?/g)];
-  return writes.length > 0 && writes.every((m) => m[1] === "delete" && m[3] === idVar);
-}
+  /invalidateCommunityPostDetailSharedCache\(|invalidateAllCommunityPostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(|invalidateCommunityFeedPageSharedCache\(/;
 
 /** 상세 첫 화면에 보이지 않는 열만 바꾸는 쓰기 — 이유와 함께, 조건이 깨지면 시험 실패 */
 const TRADE_EXEMPT: Record<string, { why: string; still: (src: string) => boolean }> = {
@@ -84,14 +80,6 @@ const TRADE_EXEMPT: Record<string, { why: string; still: (src: string) => boolea
   },
 };
 const COMMUNITY_EXEMPT: Record<string, { why: string; still: (src: string) => boolean }> = {
-  "app/api/community/neighborhood-posts/route.ts": {
-    why: "새 글 만들기 실패 되돌리기 — 아직 캐시에 없는 새 글",
-    still: (s) => onlyRollbackDeletes(s, "postId"),
-  },
-  "app/api/community/posts/route.ts": {
-    why: "새 글 만들기 실패 되돌리기 — 아직 캐시에 없는 새 글",
-    still: (s) => onlyRollbackDeletes(s, "newId"),
-  },
   "app/api/community/reports/route.ts": {
     why: "신고 수(report_count)만 — 상세에 보이지 않음",
     still: (s) =>
@@ -171,6 +159,16 @@ describe("글 상세 공유 캐시 — 쓰기 지점마다 지우기", () => {
     const patch = edit.slice(edit.indexOf("export async function PATCH"), edit.indexOf("export async function DELETE"));
     expect(patch.indexOf("invalidateCommunityPostDetailSharedCache([id])")).toBeGreaterThan(patch.indexOf('"post_save_failed"'));
     expect(patch.indexOf("invalidateCommunityPostDetailSharedCache([id])")).toBeLessThan(patch.indexOf('"image_save_failed"'));
+  });
+
+  it("라운지 글 상세 지우기는 동네 피드 글 목록도 함께 지운다", () => {
+    const m = readFileSync(join(process.cwd(), "lib/posts/post-detail-shared-cache.server.ts"), "utf8");
+    const fn = m.slice(m.indexOf("export function invalidateCommunityPostDetailSharedCache"));
+    expect(fn.slice(0, fn.indexOf("\n}\n"))).toContain("COMMUNITY_FEED_PAGE_SHARED_TAG");
+    for (const name of ["invalidateAllPostDetailSharedCaches", "invalidateAllCommunityPostDetailSharedCache"]) {
+      const f = m.slice(m.indexOf(`export function ${name}`));
+      expect(f.slice(0, f.indexOf("\n}\n"))).toContain("COMMUNITY_FEED_PAGE_SHARED_TAG");
+    }
   });
 
   it("데이터 초기화는 글 상세 캐시 전체를 지운다", () => {
