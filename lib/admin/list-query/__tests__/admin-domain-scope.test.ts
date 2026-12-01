@@ -70,7 +70,7 @@ describe("도메인 범위 키·매핑", () => {
   it("팝업 노출 위치 매핑 — 도메인 위치 + GLOBAL (런타임 매칭과 같은 의미)", () => {
     expect(platformPopupSurfacesForDomainScope("delivery")).toEqual(["DELIVERY", "DELIVERY_OWNER", "GLOBAL"]);
     expect(platformPopupSurfacesForDomainScope("trade")).toEqual(["TRADE", "GLOBAL"]);
-    expect(platformPopupSurfacesForDomainScope("community")).toEqual(["COMMUNITY", "GLOBAL"]);
+    expect(platformPopupSurfacesForDomainScope("community")).toEqual(["COMMUNITY", "MOIM", "TELRING", "GLOBAL"]);
     // GLOBAL 캠페인은 런타임에서 배달 화면에도 뜬다 → 배달 범위에 포함하는 근거
     expect(platformPopupSurfaceMatches(["GLOBAL"], "DELIVERY")).toBe(true);
     expect(platformPopupSurfaceMatches(["TRADE"], "DELIVERY")).toBe(false);

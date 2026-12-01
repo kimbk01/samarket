@@ -149,6 +149,27 @@ describe("진입 팝업 — 앱 실행 1회 = 진입 1회", () => {
     expect(popup()).toBeNull();
   });
 
+  it("버튼으로 도착한 영역(마켓)의 팝업도 바로 띄우지 않는다 — 팝업 선택 뒤 다음 팝업 금지", async () => {
+    h.winners = [winner("p1", home), winner("t1", trade)];
+    await go("/");
+    await act(async () => {
+      (container.querySelector("[data-cta]") as HTMLButtonElement).click();
+    });
+    await go("/market");
+    expect(popup()).toBeNull();
+  });
+
+  it("띄울 것이 없던 화면은 같은 실행에서 다시 조회하지 않는다 (요청 예산)", async () => {
+    h.winners = [];
+    await go("/");
+    const calls = h.resolveCalls;
+    await go("/philife");
+    const afterOther = h.resolveCalls;
+    expect(afterOther).toBeGreaterThan(calls);
+    await go("/");
+    expect(h.resolveCalls).toBe(afterOther);
+  });
+
   it("홈에서 끝난 진입은 다른 화면 팝업을 막지 않는다", async () => {
     h.winners = [winner("p1", home), winner("t1", trade)];
     await go("/");

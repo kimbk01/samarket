@@ -360,6 +360,10 @@ export function GlobalPopupHost() {
      */
     if (hostStateRef.current === "VISIBLE" && winnerRef.current?.presentationType === "tooltip") {
       addPlatformPopupSessionBlockedCampaign(winnerRef.current.campaignId);
+      // 1회 1팝업(2026-12-01): 노출로 기록된 말풍선이면 이 화면의 진입도 끝 — 다시 조회해 다음 팝업을 띄우지 않는다
+      if (exposureIdRef.current != null && impressionExposureRef.current === exposureIdRef.current) {
+        markPlatformPopupSessionSurfaceEnded(winnerRef.current.surface);
+      }
     }
     setHostState((s) => {
       if (s === "VISIBLE" || s === "READY" || s === "RESOLVING") {
@@ -487,6 +491,8 @@ export function GlobalPopupHost() {
           brokenCreativeCampaignIdsRef.current.has(winnerId)
         ) {
           setWinner(null);
+          // 1회 1팝업(2026-12-01): 이 앱 실행에서 이 화면은 띄울 것이 없다 — 화면을 다녀와도 다시 조회하지 않는다(요청 예산)
+          markPlatformPopupSessionSurfaceEnded(surfaceAtStart);
           setHostState((s) => reducePlatformPopupHostState(s, { type: "RESOLVE_EMPTY" }));
           return;
         }
@@ -782,6 +788,11 @@ export function GlobalPopupHost() {
     );
     if (opened) {
       addPlatformPopupSessionBlockedCampaign(winner.campaignId);
+      // 1회 1팝업(Owner 2026-12-01 「팝업 선택시 … 다음 팝업이 또 뜨는 결함」): 버튼으로 도착한 영역의 진입도 이 팝업으로 끝 —
+      // 도착 화면 위에 그 영역 팝업을 바로 띄우지 않는다
+      if (parsed.ref.kind !== "external_url") {
+        markPlatformPopupSessionSurfaceEnded(resolveDibaySurface(href));
+      }
       dismissAfterCta();
     }
   }, [winner, exposureId, router, suppress, deviceKey]);
@@ -837,6 +848,8 @@ export function GlobalPopupHost() {
        */
       if (exposureId != null && impressionExposureRef.current === exposureId) {
         void persistSuppression(winner, frequencyModeToDismissSuppressMode(winner.frequencyMode));
+        // 1회 1팝업(2026-12-01): 노출된 말풍선의 화면 진입도 끝 — 돌아와도 다음 팝업을 띄우지 않는다
+        markPlatformPopupSessionSurfaceEnded(winner.surface);
       }
       queueRestRef.current = [];
       generationRef.current += 1;

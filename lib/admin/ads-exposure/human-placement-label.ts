@@ -28,6 +28,8 @@ const PLACEMENT_LABELS: Record<string, PlacementLabel> = {
   community_top_pin: catalogPair("admin_community_post_top_exposure"),
   GLOBAL: catalogPair("admin_all_service_popup"),
   COMMUNITY: catalogPair("admin_community_popup"),
+  MOIM: catalogPair("ads_v4_b_surface_MOIM"),
+  TELRING: catalogPair("ads_v4_b_surface_TELRING"),
   TRADE: catalogPair("admin_trade_popup"),
   DELIVERY: catalogPair("admin_delivery_popup"),
   DELIVERY_OWNER: catalogPair("admin_delivery_owner_popup"),
@@ -70,6 +72,8 @@ export function humanPopupSurfaceShortLabel(
   const labels: Record<string, PlacementLabel> = {
     GLOBAL: catalogPair("admin_all_services"),
     COMMUNITY: catalogPair("admin_community"),
+    MOIM: catalogPair("ads_v4_b_surface_MOIM"),
+    TELRING: catalogPair("ads_v4_b_surface_TELRING"),
     TRADE: catalogPair("admin_domain_chip_market"),
     DELIVERY: catalogPair("admin_domain_chip_dipick"),
     DELIVERY_OWNER: catalogPair("admin_delivery_owner"),

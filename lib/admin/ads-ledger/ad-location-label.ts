@@ -16,6 +16,8 @@ export type AdLocationInput = {
 const POPUP_SURFACE_KEY: Record<string, AdsLedgerTextKey> = {
   GLOBAL: "ads_ledger_surface_global",
   COMMUNITY: "ads_ledger_surface_community",
+  MOIM: "ads_ledger_surface_moim",
+  TELRING: "ads_ledger_surface_telring",
   TRADE: "ads_ledger_surface_trade",
   DELIVERY: "ads_ledger_surface_delivery",
   DELIVERY_OWNER: "ads_ledger_surface_delivery_owner",
