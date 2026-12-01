@@ -13,10 +13,13 @@ import { useStoresHomeOverlayDeferUntilInput } from "@/lib/stores/use-stores-hom
 import {
   addPlatformPopupSessionBlockedCampaign,
   clearPlatformPopupSessionBlockedCampaigns,
+  clearPlatformPopupSessionEndedSurfaces,
   decidePlatformPopupIdentity,
   getOrCreatePlatformPopupAppSessionId,
   isPlatformPopupSessionBlockedCampaign,
+  isPlatformPopupSessionSurfaceEnded,
   listPlatformPopupSessionBlockedCampaigns,
+  markPlatformPopupSessionSurfaceEnded,
 } from "@/lib/platform-popup/popup-app-session";
 import {
   notePromotionDeviceStateWrite,
@@ -126,6 +129,12 @@ function validateWinnerHref(href: string): boolean {
  * CUT 2 GlobalPopupHost — ONE mount in ConditionalAppShell (main) and AdminPlatformShell.
  * Same DibayPopupAd renderer. No Admin-only popup UI.
  */
+/** 「후보 없음」이 아니라 잠깐 못 받은 것 — 진입 종료로 기록하지 않고 다음에 다시 조회한다 */
+const PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS: ReadonlySet<string> = new Set([
+  "service_unavailable",
+  "policy_disabled",
+]);
+
 export function GlobalPopupHost() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
@@ -331,6 +340,7 @@ export function GlobalPopupHost() {
       chainLockSurfaceRef.current = null;
       queueRestRef.current = [];
       clearPlatformPopupSessionBlockedCampaigns();
+      clearPlatformPopupSessionEndedSurfaces();
       setWinner(null);
       generationRef.current += 1;
       setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));
@@ -356,6 +366,10 @@ export function GlobalPopupHost() {
      */
     if (hostStateRef.current === "VISIBLE" && winnerRef.current?.presentationType === "tooltip") {
       addPlatformPopupSessionBlockedCampaign(winnerRef.current.campaignId);
+      // 1회 1팝업(2026-12-01): 노출로 기록된 말풍선이면 이 화면의 진입도 끝 — 다시 조회해 다음 팝업을 띄우지 않는다
+      if (exposureIdRef.current != null && impressionExposureRef.current === exposureIdRef.current) {
+        markPlatformPopupSessionSurfaceEnded(winnerRef.current.surface);
+      }
     }
     setHostState((s) => {
       if (s === "VISIBLE" || s === "READY" || s === "RESOLVING") {
@@ -426,6 +440,8 @@ export function GlobalPopupHost() {
     if (hostState === "VISIBLE" || hostState === "READY" || hostState === "RESOLVING") return;
     if (hostState === "DISMISSED" || hostState === "SUPPRESSED" || hostState === "EMPTY") return;
     if (chainLockSurfaceRef.current === runtimeCtx.surface) return;
+    // 계약 PO-2: 이 앱 실행에서 이 화면의 진입 대기열이 이미 끝났다 — 화면을 다녀와도 다시 조회하지 않는다(1회 진입 = N개)
+    if (isPlatformPopupSessionSurfaceEnded(navSurfaceRef.current)) return;
 
     const generation = ++generationRef.current;
     const surfaceAtStart = runtimeCtx.surface;
@@ -447,7 +463,7 @@ export function GlobalPopupHost() {
       ],
       landscape: runtimeCtx.isLandscape,
     })
-      .then(({ json }) => {
+      .then(({ status, json, fromPrefetch }) => {
         // Hard contract: API must never claim impression
         if (json.impression) return;
         if (typeof (json as { allowLandscape?: unknown }).allowLandscape === "boolean") {
@@ -481,6 +497,16 @@ export function GlobalPopupHost() {
           brokenCreativeCampaignIdsRef.current.has(winnerId)
         ) {
           setWinner(null);
+          // 1회 1팝업(2026-12-01): 이 앱 실행에서 이 화면은 띄울 것이 없다 — 화면을 다녀와도 다시 조회하지 않는다(요청 예산).
+          // 정상 응답의 「후보 없음」만 — 서버 오류·일시 장애·전체 스위치 꺼짐·인트로 미리 받기 결과는 기록하지 않는다(재감사)
+          if (
+            status === 200 &&
+            (json as { ok?: unknown }).ok === true &&
+            !fromPrefetch &&
+            !PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS.has(String((json as { reason?: unknown }).reason ?? ""))
+          ) {
+            markPlatformPopupSessionSurfaceEnded(surfaceAtStart);
+          }
           setHostState((s) => reducePlatformPopupHostState(s, { type: "RESOLVE_EMPTY" }));
           return;
         }
@@ -571,6 +597,7 @@ export function GlobalPopupHost() {
     // P6: 노출된 첫 칸이 빠졌을 때도 이 화면 잠금 — 새 대기열을 다시 받아 진입당 개수를 넘기지 않게
     if (midQueue || currentShown) {
       chainLockSurfaceRef.current = navSurfaceRef.current;
+      markPlatformPopupSessionSurfaceEnded(navSurfaceRef.current);
       setHostState((s) => reducePlatformPopupHostState(s, { type: "DISMISS" }));
       return;
     }
@@ -643,6 +670,7 @@ export function GlobalPopupHost() {
       } else {
         queueRestRef.current = [];
         chainLockSurfaceRef.current = surfaceAtDismiss;
+        markPlatformPopupSessionSurfaceEnded(surfaceAtDismiss);
         setWinner(null);
         setExposureId(null);
         setHostState((s) =>
@@ -774,6 +802,11 @@ export function GlobalPopupHost() {
     );
     if (opened) {
       addPlatformPopupSessionBlockedCampaign(winner.campaignId);
+      // 1회 1팝업(Owner 2026-12-01 「팝업 선택시 … 다음 팝업이 또 뜨는 결함」): 버튼으로 도착한 영역의 진입도 이 팝업으로 끝 —
+      // 도착 화면 위에 그 영역 팝업을 바로 띄우지 않는다
+      if (parsed.ref.kind === "internal_route") {
+        markPlatformPopupSessionSurfaceEnded(resolveDibaySurface(parsed.ref.path.split("#")[0]));
+      }
       dismissAfterCta();
     }
   }, [winner, exposureId, router, suppress, deviceKey]);
@@ -829,6 +862,8 @@ export function GlobalPopupHost() {
        */
       if (exposureId != null && impressionExposureRef.current === exposureId) {
         void persistSuppression(winner, frequencyModeToDismissSuppressMode(winner.frequencyMode));
+        // 1회 1팝업(2026-12-01): 노출된 말풍선의 화면 진입도 끝 — 돌아와도 다음 팝업을 띄우지 않는다
+        markPlatformPopupSessionSurfaceEnded(winner.surface);
       }
       queueRestRef.current = [];
       generationRef.current += 1;

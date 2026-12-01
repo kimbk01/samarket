@@ -103,6 +103,8 @@ export function notePtrRevealIdentity(input: {
 /** 광고 대상 표면이 아니면 null (메신저·통화·결제·주문 핵심·관리자 외 미분류) */
 export function ptrRevealSurfaceKey(pathname: string | null | undefined): string | null {
   const surface = resolveDibaySurface(pathname);
+  // telRING 목록은 진입 팝업만(Owner 2026-12-01) — 당겨서 새로고침 띠 광고는 열지 않는다(메신저 요청 0 유지)
+  if (surface === "TELRING") return null;
   return isPlatformPopupAdvertisingSurface(surface) ? surface : null;
 }
 

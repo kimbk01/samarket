@@ -71,6 +71,55 @@ export function isPlatformPopupSessionBlockedCampaign(campaignId: string): boole
   return readSessionBlocked().includes(campaignId.trim());
 }
 
+/**
+ * 계약 PO-2 「진입당 최대 N개」의 진입 = 이 앱 실행(sessionStorage 수명 — 계약 §6 「같은 앱 실행」).
+ * 한 화면(HOME 등)의 진입 대기열이 끝나면(× · CTA 이동 · 마지막 칸) 이 앱 실행 동안 그 화면에서는 다시 조회하지 않는다.
+ * 화면별 기록 — 다른 화면의 팝업은 막지 않는다.
+ * 결함(Owner 2026-12-01 「1회 1팝업」): 홈 → 다른 화면 → 홈 으로 돌아오면 새 진입으로 보고 다음 팝업을 또 띄웠다.
+ */
+const SESSION_ENDED_SURFACES_KEY = "dibay.platform_popup.session_ended_surfaces";
+let sessionEndedSurfacesMemory: string[] = [];
+
+function readSessionEndedSurfaces(): string[] {
+  if (typeof window === "undefined") return sessionEndedSurfacesMemory;
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_ENDED_SURFACES_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return sessionEndedSurfacesMemory;
+  }
+}
+
+export function markPlatformPopupSessionSurfaceEnded(surface: string | null | undefined): void {
+  const s = (surface ?? "").trim();
+  if (!s) return;
+  const next = [...new Set([...readSessionEndedSurfaces(), s])];
+  sessionEndedSurfacesMemory = next;
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(SESSION_ENDED_SURFACES_KEY, JSON.stringify(next));
+  } catch {
+    /* 메모리 값 사용 */
+  }
+}
+
+export function isPlatformPopupSessionSurfaceEnded(surface: string | null | undefined): boolean {
+  const s = (surface ?? "").trim();
+  return s ? readSessionEndedSurfaces().includes(s) : false;
+}
+
+/** 로그인 계정이 바뀌면 이전 계정의 진입 기록을 쓰지 않는다(닫기 기록과 같은 시점) */
+export function clearPlatformPopupSessionEndedSurfaces(): void {
+  sessionEndedSurfacesMemory = [];
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_ENDED_SURFACES_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** 로그인 계정이 바뀌면 이전 계정의 닫기 기록을 쓰지 않는다 */
 export function clearPlatformPopupSessionBlockedCampaigns(): void {
   sessionBlockedMemory = [];

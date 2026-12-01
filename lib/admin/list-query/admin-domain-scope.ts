@@ -39,7 +39,8 @@ export function adminDomainScopeLabel(scope: AdminDomainScope | "", ko: boolean)
 export function platformPopupSurfacesForDomainScope(scope: AdminDomainScope): readonly string[] {
   if (scope === "delivery") return ["DELIVERY", "DELIVERY_OWNER", "GLOBAL"];
   if (scope === "trade") return ["TRADE", "GLOBAL"];
-  return ["COMMUNITY", "GLOBAL"];
+  // 모임·telRING 은 라운지·커뮤니티 쪽 화면(2026-12-01 영역 추가)
+  return ["COMMUNITY", "MOIM", "TELRING", "GLOBAL"];
 }
 
 /** 노출 위치 관리(`/admin/advertising/placements`) 섹션 — 도메인 지정 시 그 도메인 섹션 + 팝업 위치는 그 도메인 것만. */

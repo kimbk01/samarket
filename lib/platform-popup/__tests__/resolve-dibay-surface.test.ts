@@ -45,14 +45,19 @@ describe("resolveDibaySurface — surface SSOT (Admin/Owner selectable)", () => 
   });
 
   it("excludes MESSENGER / ORDER_CRITICAL / CALL", () => {
-    expect(resolveDibaySurface("/community-messenger")).toBe("MESSENGER");
+    // Owner 2026-12-01: telRING 목록은 광고 자리(TELRING), 대화방·하위 화면은 계속 MESSENGER
+    expect(resolveDibaySurface("/community-messenger")).toBe("TELRING");
+    expect(resolveDibaySurface("/community-messenger/rooms/abc")).toBe("MESSENGER");
+    expect(resolveDibaySurface("/moim")).toBe("MOIM");
+    expect(resolveDibaySurface("/moim/abc")).toBe("MOIM");
+    expect(resolveDibaySurface("/philife")).toBe("COMMUNITY");
     expect(resolveDibaySurface("/stores/cart")).toBe("ORDER_CRITICAL");
     expect(resolveDibaySurface("/market", { callIncoming: true })).toBe("CALL");
     expect(isPlatformPopupAdvertisingSurface("MESSENGER")).toBe(false);
   });
 
   it("G-3: GLOBAL expands to the contract consumer surfaces — 홈 추가 2026-11-09 (Owner/Admin by explicit selection only)", () => {
-    expect([...expandPlatformPopupGlobalSurfaces()]).toEqual(["HOME", "COMMUNITY", "TRADE", "DELIVERY", "MYPAGE"]);
+    expect([...expandPlatformPopupGlobalSurfaces()]).toEqual(["HOME", "COMMUNITY", "MOIM", "TRADE", "DELIVERY", "MYPAGE"]);
   });
 
   it("Admin/Owner placement exposes GLOBAL + seven multi-select domains (HOME 2026-11-09)", () => {
@@ -60,8 +65,10 @@ describe("resolveDibaySurface — surface SSOT (Admin/Owner selectable)", () => 
       "GLOBAL",
       "HOME",
       "COMMUNITY",
+      "MOIM",
       "TRADE",
       "DELIVERY",
+      "TELRING",
       "DELIVERY_OWNER",
       "ADMIN",
       "MYPAGE",

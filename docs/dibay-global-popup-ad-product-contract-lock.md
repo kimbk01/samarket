@@ -150,10 +150,13 @@ Canonical surface values:
 
 - GLOBAL
 - HOME (2026-11-09 — 앱 홈 `/`·`/home`)
-- COMMUNITY
-- TRADE
-- DELIVERY
+- COMMUNITY (어드민 이름 「정보 공유」 `/philife`·`/community`)
+- MOIM (2026-12-01 — 모임 `/moim`, 정보 공유와 따로 고름)
+- TRADE (어드민 이름 「마켓」)
+- DELIVERY (어드민 이름 「DIPICK」)
+- TELRING (2026-12-01 — telRING 목록 `/community-messenger` 만. 대화방·통화 화면은 MESSENGER·CALL 로 계속 제외)
 - MYPAGE
+- DELIVERY_OWNER (어드민 이름 「매장 어드민」) · ADMIN — 직접 골랐을 때만
 
 ### GLOBAL semantic
 
@@ -161,9 +164,18 @@ GLOBAL expands to the default consumer surfaces:
 
 - HOME (2026-11-09)
 - COMMUNITY
+- MOIM (2026-12-01 — 예전에 COMMUNITY 로 판정되던 경로라 같은 동작 유지)
 - TRADE
 - DELIVERY
 - MYPAGE
+
+TELRING 은 GLOBAL 에 넣지 않는다(직접 골랐을 때만).
+
+### 진입 (2026-12-01 Owner 「1회 1팝업」·「각각의 도메인 진입 시 해당 팝업」)
+
+- 진입 = **이 앱 실행에서 그 영역에 처음 들어감**. 영역마다 진입당 최대 N개(어드민 진입 정책, 지금 1).
+- 그 영역의 대기열이 끝나면(× · 버튼 이동 · 마지막 칸) 같은 앱 실행 동안 그 영역은 다시 조회하지 않는다. 다른 영역 첫 진입은 그 영역 팝업을 띄운다.
+- × 뒤 다시 안 뜨는 기간 = 팝업별 노출 빈도(이번 실행 · 하루 · 한 번만).
 
 Admin may also target non-GLOBAL combinations through explicit multi-select surfaces.
 
@@ -171,7 +183,7 @@ Admin may also target non-GLOBAL combinations through explicit multi-select surf
 
 The following are not advertising surfaces unless a future Owner-approved contract explicitly reopens them:
 
-- MESSENGER
+- MESSENGER (대화방·채팅 — telRING 목록은 2026-12-01 TELRING 으로 열림)
 - CALL
 - ADMIN
 - OWNER_OPS
