@@ -5,6 +5,7 @@ import {
   writeCommunityHubState,
 } from "@/lib/community/community-hub-state";
 import { resolveMainBottomNavTabTapHref } from "@/lib/main-menu/main-bottom-nav-tab-emphasis";
+import { rememberLoungeService } from "@/lib/lounge/lounge-service-nav";
 
 function createSessionStorageMock(): Storage {
   const store = new Map<string, string>();
@@ -119,6 +120,8 @@ describe("resolveMainBottomNavTabTapHref community restore", () => {
 
   it("LOUNGE tab from another hub restores last topic (마지막 라운지 메뉴 = 정보 공유)", () => {
     writeCommunityHubState({ kind: "topic", topicSlug: "philippines", allSort: "latest" });
+    // 이번 실행에서 정보 공유를 본 경우 — 처음 누름(본 메뉴 없음)은 마켓 (Owner 지시 2026-12-01)
+    rememberLoungeService("community");
     expect(
       resolveMainBottomNavTabTapHref("community", "/philife", {
         pathname: "/stores",

@@ -114,6 +114,8 @@ describe("7-18 · 7-19 옛 주소 넘김 — 거름 값 유지", () => {
 describe("7-19 종류별 옛 편집 화면 → 광고 상세", () => {
   it("모든 옛 편집 page 가 같은 도우미로 넘긴다", () => {
     for (const route of Object.keys(ADS_CONSOLE_LEGACY_EDIT_ROUTES)) {
+      // 운영 팝업 상세는 넘기지 않고 옛 편집 화면 그대로 (형태 선택·그림 전체형 · 설계 v3 · 2026-12-01)
+      if (route === "/admin/platform-popup/[campaignId]") continue;
       const file = `app${route}/page.tsx`;
       expect(existsSync(path.join(ROOT, file)), file).toBe(true);
       expect(read(file), file).toContain(`adsConsoleLegacyEditRedirectHref("${route}"`);
