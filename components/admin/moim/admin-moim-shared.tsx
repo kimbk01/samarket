@@ -21,8 +21,7 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { activeMoimReportReasons, moimReportReasonLabel, parseMoimReportReasons, type MoimPolicyLabelItem, type MoimReportReasonItem } from "@/lib/moim/moim-report-reasons";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import {
-  adminHrefWithReturn,
-  useCurrentAdminHref,
+  useAdminReturnLink,
   type CommunitySheetResult,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 
@@ -197,13 +196,13 @@ export function useMoimReasonLabel() {
 /** 실제 계정 (닉네임 · DIBAY ID) → 정보 공유 회원 상세 (작업 공간 안에서 끝냄 · 정보 공유 단독 운영 1단계 2026-12-01) */
 export function MoimAdminPersonCell({ person, moimNickname }: { person: MoimAdminPerson | null | undefined; moimNickname?: string | null }) {
   const { t } = useI18n();
-  const selfHref = useCurrentAdminHref();
+  const returnLink = useAdminReturnLink();
   if (!person) return <span className="text-sam-muted">—</span>;
   return (
     <span className="flex flex-col">
       {moimNickname ? <span className="font-medium text-sam-fg">{moimNickname}</span> : null}
       <Link
-        href={adminHrefWithReturn(`/admin/community/members/${encodeURIComponent(person.userId)}`, selfHref)}
+        {...returnLink(`/admin/community/members/${encodeURIComponent(person.userId)}`)}
         className="text-[12px] text-sam-primary hover:underline"
       >
         {person.nickname?.trim() || t("admin_moim_no_name")}

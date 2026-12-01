@@ -16,7 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -383,6 +383,26 @@ export function adminHrefWithReturn(href: string, returnTo: string): string {
   return returnTo ? withAdminReturnTo(href, returnTo) : href;
 }
 
+/**
+ * 「돌아오기」가 붙은 링크 props — 보통 클릭 때 그 순간 주소로 returnTo 를 만들어 이동한다
+ * (필터를 바꾼 직후 같은 행이 남아 있어도 새 필터로 돌아옴 · 재감사 낮음 1). 새 탭·가운데 클릭은 그릴 때 주소 href 를 쓴다.
+ */
+export function useAdminReturnLink(): (href: string) => { href: string; onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => void } {
+  const router = useRouter();
+  const selfHref = useCurrentAdminHref();
+  return useCallback(
+    (href: string) => ({
+      href: adminHrefWithReturn(href, selfHref),
+      onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        router.push(withAdminReturnTo(href, `${window.location.pathname}${window.location.search}`));
+      },
+    }),
+    [router, selfHref]
+  );
+}
+
 /* ───────── 목록 화면 틀 ───────── */
 
 export function CommunityListShell({
@@ -598,7 +618,7 @@ export function CommunityAuthorCell({
   sourceName?: string | null;
 }) {
   const { t } = useI18n();
-  const selfHref = useCurrentAdminHref();
+  const returnLink = useAdminReturnLink();
   if (origin === "imported") {
     return (
       <span className="flex flex-col">
@@ -614,7 +634,7 @@ export function CommunityAuthorCell({
   return (
     <span className="flex flex-col">
       <Link
-        href={adminHrefWithReturn(`/admin/community/members/${encodeURIComponent(userId)}`, selfHref)}
+        {...returnLink(`/admin/community/members/${encodeURIComponent(userId)}`)}
         className="font-medium text-sam-primary hover:underline"
       >
         {nickname?.trim() || t("admin_community_kit_no_name")}

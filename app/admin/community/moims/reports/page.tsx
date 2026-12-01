@@ -15,7 +15,13 @@ export default async function Page() {
   const scopeCounts = await loadReportInboxScopeCounts(adminPageRouteActor(access.actor));
   return (
     <Suspense fallback={null}>
-      <AdminMoimReportsPage scopeTabs={<ReportInboxScopeTabs active="moim" counts={scopeCounts} />} />
+      <AdminMoimReportsPage
+        scopeTabs={
+          scopeCounts.community.allowed && scopeCounts.moim.allowed ? (
+            <ReportInboxScopeTabs active="moim" counts={scopeCounts} />
+          ) : null
+        }
+      />
     </Suspense>
   );
 }
