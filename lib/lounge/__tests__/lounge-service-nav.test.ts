@@ -5,6 +5,7 @@ import {
   loungeServiceAxis,
   loungeServiceEntryHref,
   peekLastLoungeService,
+  LOUNGE_SERVICE_ORDER,
   rememberLoungeService,
   resolveLoungeBottomNavEntryHref,
   resolveLoungeServiceForPath,
@@ -39,6 +40,10 @@ describe("LOUNGE 2차 메뉴 진입 규칙", () => {
 
   it("하단 LOUNGE = 마지막 라운지 메뉴", () => {
     expect(peekLastLoungeService()).toBeNull();
+    // 이번 실행에 본 라운지 메뉴가 없으면 마켓 먼저 (메뉴 순서는 그대로 · Owner 지시 2026-12-01)
+    expect(resolveLoungeBottomNavEntryHref("/philife", { fromPathname: "/stores" })).toBe(loungeServiceEntryHref("trade"));
+    expect(LOUNGE_SERVICE_ORDER).toEqual(["community", "trade", "moim"]);
+    rememberLoungeService("community");
     expect(resolveLoungeBottomNavEntryHref("/philife", { fromPathname: "/stores" })).toBe("/philife");
     rememberLoungeService("moim");
     expect(sessionStorage.getItem(LOUNGE_LAST_SERVICE_KEY)).toBe("moim");

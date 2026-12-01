@@ -96,8 +96,11 @@ describe("버튼 판정 표 — 전 종류 × 전 상태 불변식 (v4)", () => 
           } else expect(b.reasonKey).toBeNull();
           if (b.enabled && b.mode === "link") expect(b.href).toBeTruthy();
           if (b.labelKey) expect(hasKey(b.labelKey), b.labelKey).toBe(true);
-          // 옛 편집 화면 링크 금지 — 링크는 같은 상세 `?edit=1` 또는 광고 등록 `?copyFrom=`
-          if (b.href) expect(b.href.startsWith("/admin/advertising/"), `${kind}/${status}/${b.action} ${b.href}`).toBe(true);
+          // 링크는 같은 상세 `?edit=1` 또는 광고 등록 `?copyFrom=` — 단 운영 팝업 수정은 옛 팝업 상세(#755 전 그대로 · 설계 v3)
+          if (b.href) {
+            const popupDetail = kind === "popup_admin" && b.action === "edit" && b.href === `/admin/platform-popup/${ID}`;
+            expect(b.href.startsWith("/admin/advertising/") || popupDetail, `${kind}/${status}/${b.action} ${b.href}`).toBe(true);
+          }
         }
         // 삭제됨 = 되살리기 + (영구 삭제 처리 함수가 있는 홈 배너·인트로 소재만) 영구 삭제 — 설계 v4 5-1
         if (status === "deleted")
@@ -136,7 +139,7 @@ describe("수정 · 복사 = 새 화면 링크 (설계 v4 §5-1 · 7-3 · 7-4)",
         expect(btnOf(input(kind, status), "edit"), `${kind}/${status}`).toMatchObject({
           enabled: true,
           mode: "link",
-          href: `/admin/advertising/ads/${kind}/${ID}?edit=1`,
+          href: kind === "popup_admin" ? `/admin/platform-popup/${ID}` : `/admin/advertising/ads/${kind}/${ID}?edit=1`,
         });
       }
       for (const status of ["ended", "rejected"] as const) {

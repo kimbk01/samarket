@@ -55,10 +55,10 @@ describe("CUT4 Admin routes + preview authority", () => {
     const hub = readRepo("app/admin/platform-popup/page.tsx");
     expect(hub).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
     expect(hub).not.toContain("/admin/advertising/operations");
-    // 광고 설계 v4 7-19 (2026-12-01): 편집 상세도 광고 상세(수정 모드)로 넘긴다 — 운영/매장 팝업은 원장에서 골라 연다
-    expect(readRepo("app/admin/platform-popup/[campaignId]/page.tsx")).toContain(
-      'adsConsoleLegacyEditRedirectHref("/admin/platform-popup/[campaignId]"'
-    );
+    // 설계 v3 (2026-12-01): 팝업 상세는 옛 편집 화면 그대로(형태 선택·그림 전체형 — #755 에서 막은 것을 되돌림)
+    const detail = readRepo("app/admin/platform-popup/[campaignId]/page.tsx");
+    expect(detail).toContain("AdminPlatformPopupDetailWorkspace");
+    expect(detail).not.toContain("redirect(");
   });
 
   it("팝업 편집 상세는 광고·배너 › 전체 광고가 강조 (광고 어드민 통합 2026-12-01)", () => {

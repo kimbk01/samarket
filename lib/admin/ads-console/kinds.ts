@@ -129,7 +129,8 @@ export function adsConsoleStatusOfLedgerTab(statusTab: string | null | undefined
 const enc = encodeURIComponent;
 
 /**
- * 「수정」 — 모든 종류가 같은 광고 상세 화면의 수정 모드(`?edit=1`)로 연다 (설계 v4 §5-1·§6-3 · 옛 편집 화면 링크 금지).
+ * 「수정」 — 광고 상세 화면의 수정 모드(`?edit=1`)로 연다 (설계 v4 §5-1·§6-3).
+ * 예외: 운영 팝업(popup_admin) = 옛 팝업 상세 화면(형태 선택·그림 전체형 — #755 전 그대로 · 설계 v3 2026-12-01).
  * 수정 폼은 상세 화면이 그린다(작업자 B). 다른 인자는 예전 호출 모양과 맞추려고 받기만 한다.
  */
 export function adsConsoleEditHref(input: {
@@ -140,6 +141,8 @@ export function adsConsoleEditHref(input: {
   linkedCampaignId?: string | null;
   advertiserId?: string | null;
 }): string {
+  // 운영 팝업 수정 = 옛 팝업 상세 화면(형태 선택·그림 전체형·투명 그림) — #755 전 그대로 되돌림 (설계 v3 · Owner 「v3대로 진행」 2026-12-01)
+  if (input.kind === "popup_admin") return `/admin/platform-popup/${enc(input.id)}`;
   return `${adsConsoleDetailHref(input.kind, input.id)}?edit=1`;
 }
 

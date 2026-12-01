@@ -9,7 +9,7 @@ import type { MainShellRoutePushAxis } from "@/components/route-transition/route
  * `docs/audit/lounge-header-tier2-3-2026-11-28/audit.md` §3-00·§5).
  * 들어오는 길 4가지(하단 LOUNGE · 2차 메뉴 · 홈 서비스 칸 · 옆으로 밀기)가 모두 이 모듈만 쓴다.
  * - 각 메뉴 = 그 메뉴의 마지막 3단 탭으로 (정보 공유 = 주제·정렬, 마켓 = 목록 주소, 모임 = 카테고리(화면이 기억))
- * - 하단 LOUNGE = 마지막으로 보던 라운지 메뉴
+ * - 하단 LOUNGE = 마지막으로 보던 라운지 메뉴 (이번 실행에 본 메뉴가 없으면 마켓 · 2026-12-01)
  * - 화면 들어오는 방향 = 메뉴 순서 (오른쪽 메뉴로 = 우→좌 · 왼쪽 메뉴로 = 좌→우)
  * - 메뉴를 바꿔도 방문 기록을 쌓지 않는다(replace)
  */
@@ -105,5 +105,7 @@ export function resolveLoungeBottomNavEntryHref(
   if (current === "community") return resolveCommunityBottomNavEntryHref(href, options);
   const last = peekLastLoungeService();
   if (last === "trade" || last === "moim") return loungeServiceEntryHref(last);
-  return resolveCommunityBottomNavEntryHref(href, options);
+  if (last === "community") return resolveCommunityBottomNavEntryHref(href, options);
+  // 이번 실행에 본 라운지 메뉴가 없으면 마켓 먼저 (메뉴 순서는 그대로 · Owner 지시 2026-12-01 · 설계 v3 §1)
+  return loungeServiceEntryHref("trade");
 }
