@@ -117,12 +117,15 @@ DECLARE
 BEGIN
   -- App API writes (PostgREST, any role) carry JWT claims and write their own audit rows.
   IF v_claims IS NOT NULL THEN
-    RETURN coalesce(NEW, OLD);
+    RETURN NULL;
   END IF;
-  IF TG_TABLE_NAME = 'platform_popup_campaign_surfaces' THEN
-    v_target := coalesce(NEW.campaign_id, OLD.campaign_id)::text;
+  -- NEW is NULL on DELETE and OLD is NULL on INSERT: read only the row that exists.
+  IF TG_OP = 'DELETE' THEN
+    v_target := CASE WHEN TG_TABLE_NAME = 'platform_popup_campaign_surfaces'
+      THEN (to_jsonb(OLD) ->> 'campaign_id') ELSE (to_jsonb(OLD) ->> 'id') END;
   ELSE
-    v_target := coalesce(NEW.id, OLD.id)::text;
+    v_target := CASE WHEN TG_TABLE_NAME = 'platform_popup_campaign_surfaces'
+      THEN (to_jsonb(NEW) ->> 'campaign_id') ELSE (to_jsonb(NEW) ->> 'id') END;
   END IF;
   INSERT INTO public.audit_logs (actor_type, actor_id, target_type, target_id, action, before_json, after_json)
   VALUES (
@@ -134,7 +137,7 @@ BEGIN
     CASE WHEN TG_OP IN ('UPDATE', 'DELETE') THEN to_jsonb(OLD) END,
     CASE WHEN TG_OP IN ('UPDATE', 'INSERT') THEN to_jsonb(NEW) END
   );
-  RETURN coalesce(NEW, OLD);
+  RETURN NULL;
 END;
 $function$;
 
