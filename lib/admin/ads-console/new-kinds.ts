@@ -9,6 +9,9 @@
  */
 import type { AdsConsoleAdvertiserClass, AdsConsoleKind } from "@/lib/admin/ads-console/types";
 import { LAUNCH_INTRO_DEFAULT_TEXT_COLOR } from "@/lib/admin/platform/platform-launch-default-colors";
+import { normalizePlatformPopupCta } from "@/lib/platform-popup/cta";
+import { checkPopupCopyLengths } from "@/lib/platform-popup/creative-size-spec";
+import { normalizeAudienceUserIds } from "@/lib/platform-popup/ptr-reveal-audience";
 
 /* ───────── 폼 종류 ───────── */
 
@@ -411,6 +414,12 @@ export type AdsFormProblem =
   | "image_required"
   | "logo_required"
   | "link_required"
+  /** 팝업·당김 버튼 연결이 팝업 연결 규칙(`normalizePlatformPopupCta`)에 맞지 않음 — 예: 메신저·어드민 경로 */
+  | "link_invalid"
+  /** 팝업 제목·본문·버튼 글이 서버 한도(60·160·24자)를 넘음 */
+  | "text_too_long"
+  /** 지정 회원 칸에 회원 ID 형식이 아닌 값 */
+  | "audience_invalid"
   | "end_required"
   | "start_required"
   | "period_order"
@@ -441,6 +450,24 @@ export function adsFormProblems(
   if (has("logo") && !v.logo.mainUrl) out.push("logo_required");
   if (has("link") && v.link.type !== "none" && !v.link.value.trim()) out.push("link_required");
   if (has("link") && v.link.type === "none" && !adsFormLinkTypesFor(kind).includes("none")) out.push("link_required");
+  // 결함(2026-12-01): 팝업 버튼 연결이 규칙에 안 맞으면 만들기가 캠페인 행만 만든 뒤 내용 저장에서 거절돼
+  // 그림·기간 없는 초안이 남았다 → 만들기 전에 같은 규칙으로 먼저 검사한다
+  if (has("link") && (kind === "popup" || kind === "ptr") && v.link.type !== "none" && v.link.value.trim()) {
+    const value = v.link.value.trim();
+    const cta = normalizePlatformPopupCta(
+      v.link.type === "external_url"
+        ? { ctaType: "external_url", ctaTarget: value, externalUrl: value }
+        : { ctaType: v.link.type, ctaTarget: value, externalUrl: null }
+    );
+    if (!cta.ok) out.push("link_invalid");
+  }
+  // 같은 결함: 서버 문구 한도·지정 회원 형식도 만들기 전에 같은 규칙으로 막는다(만든 뒤 거절 = 빈 초안)
+  if (has("popupText") && !checkPopupCopyLengths({ title: v.title, body: v.body, ctaLabel: v.ctaLabel }).ok) {
+    out.push("text_too_long");
+  }
+  if (has("audience") && v.audienceMode === "allowlist" && !normalizeAudienceUserIds(adsFormAudienceIds(v.audienceUserIds)).ok) {
+    out.push("audience_invalid");
+  }
   if (has("topic") && !v.targetTopicSlug.trim()) out.push("topic_required");
   if (has("category") && !v.targetCategoryId.trim()) out.push("category_required");
   if (has("event") && !v.eventId.trim()) out.push("event_required");
