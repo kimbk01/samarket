@@ -1,0 +1,303 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
+import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
+import {
+  ARCHIVE_ROWS_PAGE_DEFAULT,
+  archiveCellText,
+  type ArchiveBackupItem,
+  type ArchiveBackupRowsPage,
+} from "@/lib/finance/archive/archive-backup";
+
+type Group = { label: string; items: ArchiveBackupItem[]; rows: number; stored: number; raw: number };
+
+function kb(n: number): string {
+  return formatAdminNumber(Math.round(n / 1024));
+}
+
+/**
+ * 결제·정산 › 보관 기록 — 압축본 목록 → 묶음 → 표 → 전체 행(쪽 넘김) · CSV.
+ * 최고관리자만(API 403 이면 안내). 단일 정의: docs/data-backup-retention-ssot.md
+ */
+export function AdminFinanceArchiveView() {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const [items, setItems] = useState<ArchiveBackupItem[] | null>(null);
+  const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
+  const [label, setLabel] = useState<string | null>(null);
+  const [table, setTable] = useState<ArchiveBackupItem | null>(null);
+  const [page, setPage] = useState<ArchiveBackupRowsPage | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [rowsErr, setRowsErr] = useState<string | null>(null);
+  const [rowsLoading, setRowsLoading] = useState(false);
+
+  const loadList = useCallback(async () => {
+    setErr(null);
+    setItems(null);
+    try {
+      const res = await fetch("/api/admin/finance/archive", { credentials: "include", cache: "no-store" });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; items?: ArchiveBackupItem[]; error?: string };
+      if (!res.ok || !json.ok) {
+        setErr({ code: adminSafeErrorCode(json.error, "load_failed"), httpStatus: res.status });
+        return;
+      }
+      setItems(json.items ?? []);
+    } catch {
+      setErr({ code: "network_error" });
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadList();
+  }, [loadList]);
+
+  const loadRows = useCallback(async (item: ArchiveBackupItem, nextOffset: number) => {
+    setRowsLoading(true);
+    setRowsErr(null);
+    try {
+      const qs = new URLSearchParams({ offset: String(nextOffset), limit: String(ARCHIVE_ROWS_PAGE_DEFAULT) });
+      const res = await fetch(`/api/admin/finance/archive/${encodeURIComponent(item.id)}?${qs}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as ArchiveBackupRowsPage | { ok?: false; error?: string };
+      if (!res.ok || json.ok !== true) {
+        setRowsErr(adminSafeErrorCode((json as { error?: string }).error, "load_failed"));
+        setPage(null);
+        return;
+      }
+      setPage(json);
+      setOffset(nextOffset);
+    } catch {
+      setRowsErr("network_error");
+    } finally {
+      setRowsLoading(false);
+    }
+  }, []);
+
+  const groups = useMemo<Group[]>(() => {
+    const map = new Map<string, Group>();
+    for (const it of items ?? []) {
+      const g = map.get(it.label) ?? { label: it.label, items: [], rows: 0, stored: 0, raw: 0 };
+      g.items.push(it);
+      g.rows += it.row_count;
+      g.stored += it.stored_bytes;
+      g.raw += it.raw_bytes;
+      map.set(it.label, g);
+    }
+    return [...map.values()];
+  }, [items]);
+
+  const totalRows = groups.reduce((a, g) => a + g.rows, 0);
+  const openGroup = groups.find((g) => g.label === label) ?? null;
+
+  if (err) {
+    if (err.httpStatus === 403) {
+      return (
+        <div className="space-y-4">
+          <FinanceAdminNav ko={ko} />
+          <AdminEmptyState ko={ko} message={t("admin_finance_archive_super_only")} />
+        </div>
+      );
+    }
+    return (
+      <div className="space-y-4">
+        <FinanceAdminNav ko={ko} />
+        <AdminErrorState ko={ko} code={err.code} httpStatus={err.httpStatus} onRetry={() => void loadList()} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4" data-admin-finance-archive="1">
+      <FinanceAdminNav ko={ko} />
+      <p className="sam-text-helper text-sam-muted">{t("admin_finance_archive_lead")}</p>
+
+      {items == null ? (
+        <AdminLoadingState ko={ko} />
+      ) : groups.length === 0 ? (
+        <AdminEmptyState ko={ko} message={t("admin_finance_archive_empty")} />
+      ) : table ? (
+        <section className="space-y-2" data-archive-table={table.source_table}>
+          <div className="flex flex-wrap items-center gap-2">
+            <AdminActionButton
+              variant="secondary"
+              size="sm"
+              onClick={() => {
+                setTable(null);
+                setPage(null);
+              }}
+            >
+              {t("admin_finance_archive_back")}
+            </AdminActionButton>
+            <h2 className="text-base font-semibold text-sam-fg">
+              {table.label} · {table.source_table}
+            </h2>
+            <a
+              className="ml-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-1.5 text-sm font-medium text-sam-fg"
+              href={`/api/admin/finance/archive/${encodeURIComponent(table.id)}?format=csv`}
+              data-archive-csv="1"
+            >
+              {t("admin_finance_archive_csv")}
+            </a>
+          </div>
+          <p className="sam-text-helper text-sam-muted">
+            {t("admin_finance_archive_col_rows")} {formatAdminNumber(table.row_count)} · {t("admin_finance_archive_col_keep_original")}{" "}
+            {table.keep_original_until} · {t("admin_finance_archive_col_keep_archive")} {table.keep_archive_until} · {table.reason}
+          </p>
+          {rowsErr ? (
+            <AdminErrorState ko={ko} code={rowsErr} onRetry={() => void loadRows(table, offset)} />
+          ) : rowsLoading && !page ? (
+            <AdminLoadingState ko={ko} />
+          ) : page && page.rows.length === 0 ? (
+            <AdminEmptyState ko={ko} message={t("admin_finance_archive_table_empty")} />
+          ) : page ? (
+            <>
+              <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+                <table className="w-full border-collapse text-xs">
+                  <thead>
+                    <tr>
+                      {page.columns.map((c) => (
+                        <th key={c} className="whitespace-nowrap border-b border-sam-border bg-sam-app px-2 py-1.5 text-left font-semibold">
+                          {c}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {page.rows.map((r, i) => (
+                      <tr key={i}>
+                        {page.columns.map((c) => (
+                          <td key={c} className="max-w-[320px] truncate whitespace-nowrap border-b border-sam-border px-2 py-1.5" title={archiveCellText(r[c])}>
+                            {archiveCellText(r[c])}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 sam-text-helper text-sam-muted">
+                <span>
+                  {t("admin_finance_archive_rows_range", {
+                    total: formatAdminNumber(page.row_count),
+                    from: formatAdminNumber(offset + 1),
+                    to: formatAdminNumber(Math.min(page.row_count, offset + page.rows.length)),
+                  })}
+                </span>
+                <span className="flex gap-2">
+                  <AdminActionButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={offset === 0 || rowsLoading}
+                    onClick={() => void loadRows(table, Math.max(0, offset - ARCHIVE_ROWS_PAGE_DEFAULT))}
+                  >
+                    {t("admin_finance_archive_prev")}
+                  </AdminActionButton>
+                  <AdminActionButton
+                    variant="secondary"
+                    size="sm"
+                    disabled={offset + page.rows.length >= page.row_count || rowsLoading}
+                    onClick={() => void loadRows(table, offset + ARCHIVE_ROWS_PAGE_DEFAULT)}
+                  >
+                    {t("admin_finance_archive_next")}
+                  </AdminActionButton>
+                </span>
+              </div>
+            </>
+          ) : null}
+        </section>
+      ) : (
+        <>
+          <p className="sam-text-helper text-sam-muted">
+            {t("admin_finance_archive_total", {
+              groups: String(groups.length),
+              tables: String(items.length),
+              rows: formatAdminNumber(totalRows),
+            })}
+          </p>
+          <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+            <table className="w-full border-collapse text-sm">
+              <thead>
+                <tr className="bg-sam-app text-left">
+                  <th className="px-3 py-2">{t("admin_finance_archive_col_label")}</th>
+                  <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_tables")}</th>
+                  <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_rows")}</th>
+                  <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_stored_kb")}</th>
+                  <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_raw_kb")}</th>
+                  <th className="px-3 py-2">{t("admin_finance_archive_col_keep_original")}</th>
+                  <th className="px-3 py-2">{t("admin_finance_archive_col_keep_archive")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {groups.map((g) => (
+                  <tr
+                    key={g.label}
+                    className={`cursor-pointer border-t border-sam-border hover:bg-sam-app ${label === g.label ? "bg-sam-app" : ""}`}
+                    onClick={() => setLabel(label === g.label ? null : g.label)}
+                    data-archive-group={g.label}
+                  >
+                    <td className="px-3 py-2 font-medium">{g.label} ›</td>
+                    <td className="px-3 py-2 text-right">{g.items.length}</td>
+                    <td className="px-3 py-2 text-right">{formatAdminNumber(g.rows)}</td>
+                    <td className="px-3 py-2 text-right">{kb(g.stored)}</td>
+                    <td className="px-3 py-2 text-right">{kb(g.raw)}</td>
+                    <td className="px-3 py-2">{g.items[0]?.keep_original_until}</td>
+                    <td className="px-3 py-2">{g.items[0]?.keep_archive_until}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {openGroup ? (
+            <section className="space-y-2">
+              <h2 className="text-base font-semibold text-sam-fg">{openGroup.label}</h2>
+              <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr className="bg-sam-app text-left">
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_table")}</th>
+                      <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_rows")}</th>
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_original")}</th>
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_keep_original")}</th>
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_keep_archive")}</th>
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_reason")}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {openGroup.items.map((it) => (
+                      <tr
+                        key={it.id}
+                        className="cursor-pointer border-t border-sam-border hover:bg-sam-app"
+                        onClick={() => {
+                          setTable(it);
+                          setPage(null);
+                          void loadRows(it, 0);
+                        }}
+                        data-archive-item={it.source_table}
+                      >
+                        <td className="px-3 py-2 font-medium">{it.source_table} ›</td>
+                        <td className="px-3 py-2 text-right">{formatAdminNumber(it.row_count)}</td>
+                        <td className="px-3 py-2">
+                          {it.original_dropped_at ? t("admin_finance_archive_original_dropped") : t("admin_finance_archive_original_kept")}
+                        </td>
+                        <td className="px-3 py-2">{it.keep_original_until}</td>
+                        <td className="px-3 py-2">{it.keep_archive_until}</td>
+                        <td className="px-3 py-2">{it.reason}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ) : null}
+        </>
+      )}
+    </div>
+  );
+}

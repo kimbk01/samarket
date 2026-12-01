@@ -13,6 +13,7 @@
 import { adminMessages } from "./catalog/admin";
 import { adminOsLaunchMessages } from "./catalog/admin-os-launch";
 import { adminFinanceSsot19Messages } from "./catalog/admin-finance-ssot19";
+import { adminFinanceArchiveMessages } from "./catalog/admin-finance-archive";
 import { adminLaunchIntroMessages } from "./catalog/admin-launch-intro";
 import { adminPlatformPromotionNotificationsMessages } from "./catalog/admin-platform-promotion-notifications";
 import { adminDeployMessages } from "./catalog/admin-deploy";
@@ -74,6 +75,7 @@ const ADMIN_KO = {
   ...adminMessages.ko,
   ...adminOsLaunchMessages.ko,
   ...adminFinanceSsot19Messages.ko,
+  ...adminFinanceArchiveMessages.ko,
   ...adminLaunchIntroMessages.ko,
   ...adminPlatformPromotionNotificationsMessages.ko,
   ...adminDeployMessages.ko,
@@ -135,6 +137,7 @@ const ADMIN_EN = {
   ...adminMessages.en,
   ...adminOsLaunchMessages.en,
   ...adminFinanceSsot19Messages.en,
+  ...adminFinanceArchiveMessages.en,
   ...adminLaunchIntroMessages.en,
   ...adminPlatformPromotionNotificationsMessages.en,
   ...adminDeployMessages.en,

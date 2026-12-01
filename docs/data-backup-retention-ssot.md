@@ -52,6 +52,10 @@ select * from jsonb_populate_recordset(null::<schema>.<table>,
 
 압축 효과: 원문 약 4.5 MB → 저장 약 1.0 MB.
 
-## 6. 남은 일
+## 6. 보는 곳
+- 어드민 **결제·정산 › 보관 기록** (`/admin/finance/archive`, 최고관리자만): 묶음 → 표 → 전체 행 쪽 넘김 · CSV 내려받기.
+- 읽기 전용 DB 함수 `admin_archive_backup_list()` · `admin_archive_backup_rows(id, offset, limit)` (service_role 전용, `supabase/migrations/20271202130000_archive_backup_viewer_rpcs.sql`, 운영 적용 2026-12-02).
+
+## 7. 남은 일
 - 기한이 돼도 자동으로 지우지 않는다. 기한이 된 항목은 작업자가 목록에서 찾아 Owner 승인을 받고 지운다(자동 정리는 별도 승인 필요).
 - Supabase 자체 자동 백업(일일·시점 복구)의 보관 일수는 대시보드에서 확인해야 한다(미확인).
