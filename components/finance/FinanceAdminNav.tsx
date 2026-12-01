@@ -49,7 +49,7 @@ export function FinanceAdminNav({ ko }: { ko: boolean }) {
             }`}
             data-finance-nav={item.key}
           >
-            {"labelKey" in item ? t(item.labelKey) : ko ? item.labelKo : item.labelEn}
+            {"labelKo" in item ? (ko ? item.labelKo : item.labelEn) : t("admin_finance_archive_nav")}
           </Link>
         );
       })}

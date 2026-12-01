@@ -4,7 +4,6 @@
 export const adminFinanceArchiveMessages = {
   ko: {
     admin_finance_archive_title: "보관 기록",
-    admin_finance_archive_nav: "보관 기록",
     admin_finance_archive_lead: "운영 데이터를 지우거나 고치기 전에 남긴 백업의 압축본입니다. 기한은 이 목록이 기준입니다.",
     admin_finance_archive_col_label: "보관 묶음",
     admin_finance_archive_col_tables: "표",
@@ -31,7 +30,6 @@ export const adminFinanceArchiveMessages = {
   },
   en: {
     admin_finance_archive_title: "Archive",
-    admin_finance_archive_nav: "Archive",
     admin_finance_archive_lead: "Compressed copies of backups taken before production data was deleted or changed. Dates in this list are the rule.",
     admin_finance_archive_col_label: "Backup set",
     admin_finance_archive_col_tables: "Tables",
