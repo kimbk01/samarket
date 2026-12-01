@@ -144,4 +144,22 @@ describe("이벤트 배너 다시 받기", () => {
     expect((fetchMock.mock.calls[1]?.[1] as RequestInit).cache).toBe("reload");
     expect(shown()).toBe("b");
   });
+
+  it("앱 복귀 작업과 당김·섞기 차례가 한꺼번에 와도 요청은 1번(재감사)", async () => {
+    fetchMock.mockResolvedValueOnce({ json: async () => items(["a"]) });
+    act(() => root.render(<EventPromotionHeroBanner placement="TRADE_HOME" refreshSignal={0} />));
+    await flush();
+    let release: (v: unknown) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((r) => (release = r)));
+    await act(async () => {
+      h.resumeTasks[0]!.run();
+      root.render(<EventPromotionHeroBanner placement="TRADE_HOME" refreshSignal={1} />);
+    });
+    await act(async () => {
+      release({ json: async () => items(["b"]) });
+    });
+    await flush();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(shown()).toBe("b");
+  });
 });

@@ -140,7 +140,8 @@ export function planFeedAdCampaignPatch(
       ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null, image_wide_anchor: feedAdWideAnchorColumnValue(s.wideAnchor) }
       : {}),
     alt_text: (s.altText ?? "").trim(),
-    headline: (s.headline ?? "").trim(),
+    // 정보공유 배너는 제목을 그리지 않는다(v4 §4 · 광고 감사 2026-12-01) — 저장도 비움
+    headline: community ? "" : (s.headline ?? "").trim(),
     is_active: Boolean((s.imageUrl ?? "").trim()),
   }));
   return { ok: true, campaign, slides };

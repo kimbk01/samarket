@@ -38,6 +38,7 @@ vi.mock("@/lib/ads/feed-ad-store-destination", () => ({
 }));
 
 import { POST as adminPOST } from "@/app/api/admin/feed-ads/route";
+import { listEligibleFeedAdCampaigns } from "@/lib/ads/feed-ad-campaigns-db";
 import {
   FEED_AD_PUBLIC_POOL_CACHE_TAG,
   feedAdPoolNextStartAt,
@@ -160,5 +161,43 @@ describe("쓰기 경로 — 성공·실패와 상관없이 공개 풀을 만료�
       const src = readFileSync(f, "utf8");
       expect(src, f).toMatch(/finally \{\s*invalidateFeedAdPublicPool\(\);/);
     }
+  });
+});
+
+describe("공유 캐시용 읽기 — 실패를 빈 목록으로 저장하지 않는다(재감사)", () => {
+  const camp = {
+    id: "c1",
+    name: "n",
+    domain: "trade",
+    placement: "TRADE_HOME",
+    status: "active",
+    priority: 100,
+    start_at: null,
+    end_at: null,
+    destination_type: "external_url",
+    destination_id: "",
+    destination_url: "https://example.com",
+    source: "ADMIN_DIRECT",
+    request_id: null,
+  };
+  function sbWithCreativesError() {
+    const fake = makeFakeSb({ feed_ad_campaigns: [camp], platform_promotion_distributions: [] });
+    const origFrom = (fake.sb as unknown as { from: (t: string) => Record<string, unknown> }).from;
+    (fake.sb as unknown as { from: (t: string) => unknown }).from = (t: string) => {
+      const q = origFrom(t);
+      if (t !== "feed_ad_creatives") return q;
+      const err = { data: null, error: { message: "boom" } };
+      const chain: Record<string, unknown> = {};
+      for (const k of ["select", "in", "eq", "order"]) chain[k] = () => chain;
+      (chain as { then: unknown }).then = (res: (v: unknown) => unknown) => Promise.resolve(err).then(res);
+      return chain;
+    };
+    return fake.sb;
+  }
+  it("그림 읽기 실패: 공유 캐시용(throwOnError)은 던지고, 예전 호출은 빈 목록", async () => {
+    await expect(
+      listEligibleFeedAdCampaigns(sbWithCreativesError() as never, "trade", { includeUpcoming: true, throwOnError: true })
+    ).rejects.toThrow(/feed_ad_creatives_read_failed/);
+    await expect(listEligibleFeedAdCampaigns(sbWithCreativesError() as never, "trade")).resolves.toEqual([]);
   });
 });

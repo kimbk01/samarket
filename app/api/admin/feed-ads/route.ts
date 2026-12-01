@@ -94,7 +94,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const catId = String(body.targetCategoryId ?? "").trim();
     if (!catId) return NextResponse.json({ ok: false, error: "category_required" }, { status: 400 });
     const cats = await queryTradeHomeRootCategories(sb);
-    if (!cats.ok) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+    if (!cats.ok) return NextResponse.json({ ok: false, error: "category_check_failed" }, { status: 500 });
     if (!cats.categories.some((c) => String(c.id) === catId)) {
       return NextResponse.json({ ok: false, error: "category_not_targetable" }, { status: 400 });
     }

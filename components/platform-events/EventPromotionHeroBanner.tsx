@@ -14,6 +14,7 @@ import { FEED_AD_SWIPE_THRESHOLD_PX } from "@/components/ads/FeedAdBannerCarouse
 import { feedAdPoolRefreshDelayMs } from "@/lib/ads/feed-ad-public-projection";
 import { FEED_AD_POOL_RESUME_MIN_HIDDEN_MS } from "@/lib/ads/use-feed-ad-pool";
 import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
+import { runSingleFlight } from "@/lib/http/run-single-flight";
 
 type Props = {
   placement: "TRADE_HOME" | "COMMUNITY_HOME";
@@ -67,15 +68,21 @@ export function EventPromotionHeroBanner({ placement, refreshSignal = 0 }: Props
     let timer: ReturnType<typeof setTimeout> | null = null;
     void (async () => {
       try {
-        const res = await fetch(
-          `/api/platform-events/hero-banners?placement=${encodeURIComponent(placement)}`,
-          { credentials: "same-origin", ...(force ? { cache: "reload" as RequestCache } : {}) }
+        // 같은 위치 요청이 겹치면(앱 복귀 작업 + 당김·섞기 차례가 한꺼번에 올 때) 하나만 나간다(재감사)
+        const json = await runSingleFlight(
+          `event-hero-banners:${placement}${force ? ":reload" : ""}`,
+          async () => {
+            const res = await fetch(`/api/platform-events/hero-banners?placement=${encodeURIComponent(placement)}`, {
+              credentials: "same-origin",
+              ...(force ? { cache: "reload" as RequestCache } : {}),
+            });
+            return (await res.json().catch(() => ({}))) as {
+              ok?: boolean;
+              items?: EventHeroBannerRuntimeItem[];
+              validUntil?: string | null;
+            };
+          }
         );
-        const json = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          items?: EventHeroBannerRuntimeItem[];
-          validUntil?: string | null;
-        };
         if (!cancelled && json.ok) {
           setItems(json.items ?? []);
           revisitGate.markLoaded(placement);

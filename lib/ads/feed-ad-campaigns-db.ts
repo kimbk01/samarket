@@ -195,7 +195,7 @@ export async function listEligibleFeedAdCampaigns(
       .or(`end_at.is.null,end_at.gt.${nowIso}`)
       .limit(FEED_AD_ELIGIBLE_SAFETY_CAP + 1),
     // 광고 어드민 통합 설계 §6 (2026-12-01): 우선순위 정렬·50개 자르기 없음 — 지금 노출 가능한 광고 전부(자리 배분은 무작위)
-    loadEventFeedAdCampaignIdsCached(sb),
+    loadEventFeedAdCampaignIdsCached(sb, Date.now(), { throwOnError: opts?.throwOnError }),
   ]);
 
   if (error) {
@@ -213,12 +213,14 @@ export async function listEligibleFeedAdCampaigns(
   const ids = campaigns.map((c) => String(c.id ?? "")).filter(Boolean);
   if (ids.length === 0) return [];
 
-  const { data: creatives } = await sb
+  const { data: creatives, error: creativesError } = await sb
     .from("feed_ad_creatives")
     .select("*")
     .in("campaign_id", ids)
     .eq("is_active", true)
     .order("sort_order", { ascending: true });
+  // 공유 캐시용: 그림 읽기 실패를 「그림 0장 → 전부 빠짐」 빈 목록으로 저장하지 않는다(재감사)
+  if (creativesError && opts?.throwOnError) throw new Error(`feed_ad_creatives_read_failed: ${creativesError.message}`);
 
   const byCampaign = new Map<string, FeedAdCreativeSlide[]>();
   for (const row of creatives ?? []) {
@@ -232,6 +234,7 @@ export async function listEligibleFeedAdCampaigns(
   // FB-C17 ③: 회원 신청 광고의 광고주 이름 = 보는 시점의 신청 회원 닉네임 (신청 id → 회원 id → 닉네임, 묶음 조회 2번)
   const nicknameByRequest = await loadMemberNicknamesByRequestId(
     sb,
+    Boolean(opts?.throwOnError),
     campaigns
       .filter((c) => String((c as { source?: string }).source ?? "") === "MEMBER_REQUESTED")
       .map((c) => String((c as { request_id?: string | null }).request_id ?? ""))
@@ -307,7 +310,9 @@ export function invalidateEventFeedAdCampaignIdsCache(): void {
 
 export async function loadEventFeedAdCampaignIdsCached(
   sb: SupabaseClient,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  /** 공유 캐시용 — 실패를 빈 집합(이벤트 배너가 유료 자리 후보에 섞임)으로 삼키지 않는다 */
+  opts?: { throwOnError?: boolean }
 ): Promise<Set<string>> {
   if (eventFeedIdsCache && nowMs - eventFeedIdsCache.at < EVENT_FEED_IDS_TTL_MS) return eventFeedIdsCache.ids;
   const ids = new Set<string>();
@@ -320,11 +325,15 @@ export async function loadEventFeedAdCampaignIdsCached(
       .not("channel_ref_id", "is", null)
       .limit(EVENT_FEED_IDS_ROW_CAP);
     // 읽기 실패는 보관하지 않는다(유료 광고 노출을 막지 않고, 다음 요청이 다시 읽는다)
-    if (error) return ids;
+    if (error) {
+      if (opts?.throwOnError) throw new Error(`event_feed_ids_read_failed: ${error.message}`);
+      return ids;
+    }
     for (const r of (data ?? []) as { channel_ref_id?: string | null }[]) {
       if (r.channel_ref_id) ids.add(String(r.channel_ref_id));
     }
-  } catch {
+  } catch (e) {
+    if (opts?.throwOnError) throw e;
     return ids;
   }
   eventFeedIdsCache = { at: nowMs, ids };
@@ -362,20 +371,26 @@ export async function loadEventDistributedFeedAdCampaignIds(
 
 async function loadMemberNicknamesByRequestId(
   sb: SupabaseClient,
+  /** 공유 캐시용 — 실패를 광고주 이름 없음으로 저장하지 않는다 */
+  throwOnError: boolean,
   requestIds: readonly string[]
 ): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const ids = [...new Set(requestIds)];
   if (ids.length === 0) return out;
   const { data: reqs, error } = await sb.from("feed_ad_requests").select("id, user_id").in("id", ids);
-  if (error) return out;
+  if (error) {
+    if (throwOnError) throw new Error(`feed_ad_requests_read_failed: ${error.message}`);
+    return out;
+  }
   const userByRequest = new Map<string, string>();
   for (const r of (reqs ?? []) as { id?: string; user_id?: string }[]) {
     if (r.id && r.user_id) userByRequest.set(String(r.id), String(r.user_id));
   }
   const userIds = [...new Set(userByRequest.values())];
   if (userIds.length === 0) return out;
-  const { data: profiles } = await sb.from("profiles").select("id, nickname").in("id", userIds);
+  const { data: profiles, error: profilesError } = await sb.from("profiles").select("id, nickname").in("id", userIds);
+  if (profilesError && throwOnError) throw new Error(`profiles_read_failed: ${profilesError.message}`);
   const nickByUser = new Map<string, string>();
   for (const p of (profiles ?? []) as { id?: string; nickname?: string | null }[]) {
     if (p.id) nickByUser.set(String(p.id), String(p.nickname ?? ""));

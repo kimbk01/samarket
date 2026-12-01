@@ -161,6 +161,27 @@ describe("useFeedAdPool", () => {
     expect(apiRef.current!.pool).toEqual([{ id: "all" }]);
   });
 
+  it("광고 끝 시각 다시 받기도 브라우저 HTTP 캐시를 건너뛴다(재감사)", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ campaigns: [{ id: "a" }], validUntil: new Date(Date.now() + 60_000).toISOString() }),
+      });
+      act(() => root.render(<Harness query={QUERY} />));
+      await flush();
+      fetchMock.mockResolvedValueOnce(resp([]));
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      await flush();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.cache).toBe("reload");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("당겨서 새로고침은 브라우저 HTTP 캐시를 건너뛴다", async () => {
     fetchMock.mockResolvedValueOnce(resp(["a"]));
     act(() => root.render(<Harness query={QUERY} />));

@@ -64,7 +64,11 @@ export function useFeedAdPool(
     const gateKey = `${key}:${tick}`;
     if (gate?.isFresh(gateKey)) {
       const at = refreshAtRef.current;
-      if (at != null) refreshTimer = setTimeout(() => setTick((n) => n + 1), Math.max(0, at - Date.now()));
+      if (at != null)
+        refreshTimer = setTimeout(() => {
+          bypassHttpCacheRef.current = true;
+          setTick((n) => n + 1);
+        }, Math.max(0, at - Date.now()));
       return () => {
         if (refreshTimer) clearTimeout(refreshTimer);
       };
@@ -84,7 +88,12 @@ export function useFeedAdPool(
         gate?.markLoaded(gateKey);
         const delay = feedAdPoolRefreshDelayMs(j.validUntil);
         refreshAtRef.current = delay != null ? Date.now() + delay : null;
-        if (delay != null) refreshTimer = setTimeout(() => setTick((n) => n + 1), delay);
+        // 광고 끝·시작 시각 다시 받기도 브라우저 HTTP 캐시(15초)를 건너뛴다 — 끝난 광고가 옛 응답으로 한 번 더 나오지 않게
+        if (delay != null)
+          refreshTimer = setTimeout(() => {
+            bypassHttpCacheRef.current = true;
+            setTick((n) => n + 1);
+          }, delay);
       })
       .catch(() => {
         if (!cancelled) setLoaded({ query, campaigns: [] });
