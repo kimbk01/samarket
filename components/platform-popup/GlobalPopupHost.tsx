@@ -135,9 +135,6 @@ const PLATFORM_POPUP_RESOLVE_RETRYABLE_EMPTY_REASONS: ReadonlySet<string> = new 
   "policy_disabled",
 ]);
 
-/** 가려진 팝업을 같은 노출로 다시 보이는 최대 시간 — 넘으면 진입 종료(새 조회 없음) */
-const PLATFORM_POPUP_HELD_RESUME_MAX_MS = 60_000;
-
 export function GlobalPopupHost() {
   const pathname = usePathname() ?? "/";
   const router = useRouter();
@@ -299,7 +296,9 @@ export function GlobalPopupHost() {
    * 노출로 기록된 팝업이 잠깐 막힘(권한 확인·광고 아닌 시트·앱 뒤로)으로 가려지면 지우지 않고 이 노출을 들고 있다가,
    * 조건이 돌아오면 **같은 팝업·같은 노출 id** 로 다시 보인다. 예전에는 지우고 다시 조회해 서버 「덜 본 것 먼저」로 다른 팝업이 떴다.
    */
-  const heldRef = useRef<{ winner: ResolveWinner; exposureId: string; navSurface: string; heldAt: number } | null>(null);
+  const heldRef = useRef<{ winner: ResolveWinner; exposureId: string } | null>(null);
+  /** 자동 닫힘 남은 시간(노출 id 별) — 가려졌다 다시 보여도 처음부터 다시 세지 않는다(보인 시간만 센다) */
+  const autoDismissRemainRef = useRef<{ exposureId: string; remainMs: number } | null>(null);
   /**
    * 연속 노출 잠금은 **경로 기준 화면**으로만 푼다. 확인창·통화 등으로 surface 가 잠깐
    * ORDER_CRITICAL/CALL 로 바뀌었다 돌아와도 잠금이 풀리지 않게 한다 (G-8 과 함께 정정).
@@ -375,17 +374,17 @@ export function GlobalPopupHost() {
       hostStateRef.current === "VISIBLE" &&
       shownWinner &&
       shownWinner.presentationType !== "tooltip" &&
-      shownExposure != null &&
-      impressionExposureRef.current === shownExposure
+      shownExposure != null
     ) {
-      heldRef.current = {
-        winner: shownWinner,
-        exposureId: shownExposure,
-        navSurface: navSurfaceRef.current,
-        heldAt: Date.now(),
-      };
-      setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));
-      return;
+      // 팝업 영역(winner.surface) 기준 — 가려지는 순간의 경로 영역이 아니다(재감사: 알림 탭·대화방 이동과 같은 렌더에 가려지는 경우)
+      if (navSurfaceRef.current === shownWinner.surface) {
+        heldRef.current = { winner: shownWinner, exposureId: shownExposure };
+        setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));
+        return;
+      }
+      // 팝업이 떠 있는 채 다른 영역으로 옮겨졌다 — 팝업 영역의 진입은 이 팝업으로 끝(돌아와도 다른 팝업을 띄우지 않는다)
+      addPlatformPopupSessionBlockedCampaign(shownWinner.campaignId);
+      markPlatformPopupSessionSurfaceEnded(shownWinner.surface);
     }
     queueRestRef.current = [];
     /**
@@ -414,11 +413,11 @@ export function GlobalPopupHost() {
   useEffect(() => {
     // 가려진 동안 다른 영역으로 갔다 — 그 영역 진입은 이 노출로 끝(노출만으로는 빈도 숨김을 저장하지 않는다 · 마스터 §4-1)
     const held = heldRef.current;
-    if (held && held.navSurface !== navSurface) {
+    if (held && held.winner.surface !== navSurface) {
       heldRef.current = null;
       queueRestRef.current = [];
       addPlatformPopupSessionBlockedCampaign(held.winner.campaignId);
-      markPlatformPopupSessionSurfaceEnded(held.navSurface);
+      markPlatformPopupSessionSurfaceEnded(held.winner.surface);
       setWinner(null);
       setExposureId(null);
     }
@@ -481,17 +480,9 @@ export function GlobalPopupHost() {
     // 계약 PO-2: 이 앱 실행에서 이 화면의 진입 대기열이 이미 끝났다 — 화면을 다녀와도 다시 조회하지 않는다(1회 진입 = N개)
     if (isPlatformPopupSessionSurfaceEnded(navSurfaceRef.current)) return;
     const held = heldRef.current;
-    if (held && held.navSurface === navSurfaceRef.current) {
+    if (held && held.winner.surface === navSurfaceRef.current) {
+      // 화면에 떠 있던 것과 같은 상태로 되돌린다 — 계약 §5 「사용자가 닫거나 버튼을 누를 때까지 남는다」
       heldRef.current = null;
-      // 오래 가려졌으면(그사이 정지·종료됐을 수 있음) 다시 보이지 않고 이 진입을 끝낸다 — 다른 팝업을 새로 조회하지 않는다
-      if (Date.now() - held.heldAt > PLATFORM_POPUP_HELD_RESUME_MAX_MS) {
-        addPlatformPopupSessionBlockedCampaign(held.winner.campaignId);
-        markPlatformPopupSessionSurfaceEnded(held.navSurface);
-        queueRestRef.current = [];
-        setWinner(null);
-        setExposureId(null);
-        return;
-      }
       setWinner(held.winner);
       setExposureId(held.exposureId);
       setHostState((s) => reducePlatformPopupHostState(s, { type: "RESUME_HELD" }));
@@ -779,11 +770,18 @@ export function GlobalPopupHost() {
     if (!sec || sec <= 0) return;
     const campaignId = winner.campaignId;
     const mode = frequencyModeToDismissSuppressMode(winner.frequencyMode);
+    const saved = autoDismissRemainRef.current;
+    const remainMs = saved && saved.exposureId === exposureId ? saved.remainMs : sec * 1000;
+    const startedAt = Date.now();
     const t = window.setTimeout(() => {
+      autoDismissRemainRef.current = null;
       addPlatformPopupSessionBlockedCampaign(campaignId);
       void suppress(mode, { persist: true, recordAnalytics: true, advanceQueue: true, autoDismissed: true });
-    }, sec * 1000);
-    return () => window.clearTimeout(t);
+    }, remainMs);
+    return () => {
+      window.clearTimeout(t);
+      autoDismissRemainRef.current = { exposureId, remainMs: Math.max(0, remainMs - (Date.now() - startedAt)) };
+    };
   }, [hostState, winner, exposureId, suppress]);
 
   const handleSuppress = useCallback(

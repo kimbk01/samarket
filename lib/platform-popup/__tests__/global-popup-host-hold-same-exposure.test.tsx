@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   resolveCalls: 0,
   impressions: [] as { campaignId: string; exposureId: string; meta: Record<string, unknown> | null }[],
   mounts: [] as string[],
+  skipImpressionOnce: false,
 }));
 
 vi.mock("next/navigation", () => ({
@@ -83,7 +84,9 @@ vi.mock("@/components/platform-popup/DibayPopupAd", async () => {
       const { onImpression } = p;
       React.useEffect(() => {
         h.mounts.push(p.campaignId);
-        onImpression();
+        // 이미지 준비 + 2프레임 전에 가려지는 경우를 흉내 — 첫 마운트는 노출 신호 없이
+        if (h.skipImpressionOnce) h.skipImpressionOnce = false;
+        else onImpression();
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
       return (
@@ -136,6 +139,7 @@ beforeEach(() => {
   h.resolveCalls = 0;
   h.impressions = [];
   h.mounts = [];
+  h.skipImpressionOnce = false;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -206,19 +210,49 @@ describe("1회 1팝업 — 노출된 팝업이 잠깐 막혀도 다른 팝업으
     });
   }
 
-  it("가려진 뒤 60초가 넘으면 다시 보이지 않고, 다른 팝업도 조회하지 않는다", async () => {
+  it("오래(1시간) 앱 뒤에 있다 돌아와도 같은 팝업 — 다른 팝업 조회 없음", async () => {
     h.winners = [winner("A", home), winner("B", home)];
     await go("/");
-    await blockAndRelease("permission", () => {
-      now += 61_000;
+    await blockAndRelease("background", () => {
+      now += 60 * 60 * 1000;
     });
-    expect(shown()).toBeNull();
+    expect(shown()).toBe("A");
     expect(h.resolveCalls).toBe(1);
-    await go("/philife");
-    const calls = h.resolveCalls;
+    expect(h.impressions).toHaveLength(1);
+  });
+
+  it("노출 기록 전에 가려져도 같은 팝업으로 다시 보이고 노출은 그때 1건", async () => {
+    h.winners = [winner("A", home), winner("B", home)];
+    h.skipImpressionOnce = true;
+    await go("/");
+    expect(shown()).toBe("A");
+    expect(h.impressions).toHaveLength(0);
+    await blockAndRelease("permission");
+    expect(shown()).toBe("A");
+    expect(h.resolveCalls).toBe(1);
+    expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
+  });
+
+  it("팝업이 떠 있는 채 마켓으로 옮겨진 뒤 가려졌다 풀려도 홈 팝업을 마켓 위에 다시 띄우지 않는다", async () => {
+    h.winners = [winner("A", home), winner("B", home)];
+    await go("/");
+    await go("/market");
+    expect(shown()).toBe("A"); // 떠 있는 팝업은 경로가 바뀌어도 남는다(원래 동작)
+    await blockAndRelease("sheet");
+    expect(shown()).not.toBe("A");
     await go("/");
     expect(shown()).toBeNull();
-    expect(h.resolveCalls).toBe(calls);
+    expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
+  });
+
+  it("팝업이 떠 있는 채 대화방(광고 제외)으로 옮겨졌다 홈으로 돌아와도 다른 팝업이 뜨지 않는다", async () => {
+    h.winners = [winner("A", home), winner("B", home)];
+    await go("/");
+    await go("/community-messenger/rooms/room-1");
+    expect(shown()).toBeNull();
+    await go("/");
+    expect(shown()).toBeNull();
+    expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
   });
 
   it("가려진 동안 다른 영역으로 갔다 돌아와도 홈 팝업을 다시 띄우지 않는다(이 진입은 끝)", async () => {
@@ -251,6 +285,28 @@ describe("1회 1팝업 — 노출된 팝업이 잠깐 막혀도 다른 팝업으
     await settle();
     expect(shown()).toBeNull();
     expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
+  });
+
+  it("자동 닫힘은 보인 시간만 센다 — 가려졌다 다시 보여도 처음부터 다시 세지 않는다", async () => {
+    const timers: { fn: () => void; ms: number; id: number }[] = [];
+    let nextId = 1;
+    vi.spyOn(window, "setTimeout").mockImplementation(((fn: () => void, ms?: number) => {
+      const id = nextId++;
+      timers.push({ fn, ms: ms ?? 0, id });
+      return id;
+    }) as never);
+    vi.spyOn(window, "clearTimeout").mockImplementation(((id: number) => {
+      const i = timers.findIndex((t) => t.id === id);
+      if (i >= 0) timers.splice(i, 1);
+    }) as never);
+    h.winners = [{ ...winner("A", home), autoDismissSeconds: 10 }];
+    await go("/");
+    expect(shown()).toBe("A");
+    expect(timers.at(-1)?.ms).toBe(10_000);
+    now += 6_000;
+    await blockAndRelease("sheet");
+    expect(shown()).toBe("A");
+    expect(timers.at(-1)?.ms).toBe(4_000);
   });
 
   it("노출 기록에 앱 실행 키를 싣는다(같은 실행 재노출 vs 재실행 판정용)", async () => {
