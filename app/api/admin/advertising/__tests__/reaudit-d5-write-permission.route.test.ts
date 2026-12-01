@@ -71,7 +71,11 @@ describe("D-5 광고 쓰기 API 권한", () => {
     expect(canActOnAdminRoute("/admin/advertising/direct/popup", ads)).toBe(true);
     expect(canActOnAdminRoute("/admin/advertising/direct/popup", business)).toBe(false);
     expect(canActOnAdminRoute("/admin/advertising/placements", business)).toBe(true);
-    expect(canActOnAdminRoute("/admin/advertising/placements", ads)).toBe(false);
+    // 광고 설계 v4 6-7 (2026-12-01): 자리·순서 = 표마다 키가 달라(DIPICK business · 피드·팝업·당김·인트로·이벤트 ads · 홈 배너 settings)
+    // 버튼은 셋 중 하나면 켜고 저장은 서버가 표마다 판정한다
+    expect(canActOnAdminRoute("/admin/advertising/placements", ads)).toBe(true);
+    expect(canActOnAdminRoute("/admin/advertising/placements", { role: "admin" as const, permissions: ["settings"] })).toBe(true);
+    expect(canActOnAdminRoute("/admin/advertising/placements", { role: "admin" as const, permissions: ["users"] })).toBe(false);
     expect(canActOnAdminRoute("/admin/platform-event-owner-requests/r1", business)).toBe(true);
     expect(canActOnAdminRoute("/admin/platform-event-owner-requests/r1", ads)).toBe(false);
   });

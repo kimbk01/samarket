@@ -32,6 +32,7 @@ const DEST_TYPE_LABEL_KEY: Record<FeedAdDestinationType, MessageKey> = {
   community_post: "admin_feed_ads_dest_community_post",
   store: "admin_feed_ads_dest_store",
   external_url: "admin_feed_ads_dest_external_url",
+  none: "feed_ad_dest_none_image_only",
 };
 
 type SlideDraft = {
@@ -45,7 +46,7 @@ type SlideDraft = {
 
 const INPUT = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-body text-sam-fg disabled:bg-sam-app disabled:text-sam-muted";
 const LABEL = "mb-1 block sam-text-body font-medium text-sam-fg";
-/** DS-3 · C-1: 「없음」 선택지 없음 — 목적지 필수 */
+/** DS-3 · C-1: 목적지 필수 — 예외: 라운지 배너만 「연결 없음 (그림만)」(Owner 2026-12-01) */
 const DEST_TYPES: FeedAdDestinationType[] = [
   "internal_page",
   "trade_listing",
@@ -53,6 +54,9 @@ const DEST_TYPES: FeedAdDestinationType[] = [
   "store",
   "external_url",
 ];
+function feedAdDestTypesFor(domain: string | null | undefined): FeedAdDestinationType[] {
+  return domain === "community" ? [...DEST_TYPES, "none"] : DEST_TYPES;
+}
 
 /**
  * 피드 배너 수정 (감사 AD-10 · Owner J-8) — `PATCH /api/admin/feed-ads/[campaignId]`.
@@ -264,16 +268,18 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
               disabled={campaignLocked}
               onChange={(e) => setDestinationType(e.target.value as FeedAdDestinationType)}
             >
-              {DEST_TYPES.map((d) => (
+              {feedAdDestTypesFor(campaign?.domain).map((d) => (
                 <option key={d} value={d}>
                   {t(DEST_TYPE_LABEL_KEY[d])}
                 </option>
               ))}
             </select>
             <p className="mt-1 sam-text-helper text-sam-muted">
-              {t("admin_feed_ads_destination_required")}
+              {destinationType === "none" ? t("feed_ad_dest_none_image_only_hint") : t("admin_feed_ads_destination_required")}
             </p>
           </div>
+          {destinationType === "none" ? null : (
+          <>
           <div>
             <label className={LABEL}>{destinationType === "store" ? (t("common_store")) : t("admin_feed_ads_destination_id")}</label>
             {destinationType === "store" ? (
@@ -287,6 +293,8 @@ export function AdminFeedAdEditPage({ campaignId }: { campaignId: string }) {
             <label className={LABEL}>{t("admin_feed_ads_destination_url")}</label>
             <input className={INPUT} value={destinationUrl} disabled={campaignLocked} onChange={(e) => setDestinationUrl(e.target.value)} />
           </div>
+          </>
+          )}
         </div>
       </AdminCard>
       <AdminCard title={t("admin_feed_ads_creatives_up_3")}>

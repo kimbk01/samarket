@@ -13,6 +13,11 @@
  *   · Xiaomi 24076RP19G 실측 CSS≈601 → image 848×106, L/R crop ≈14.6% each (layout 함수).
  * - 소스 픽셀 **1280×320 (phone) / 2560×320 (tablet)** — 측정과 모순 없음 → confirmed (임의 변경 금지).
  * - 태블릿 띠가 없으면 태블릿 폭에서는 광고 미노출(휴대폰 띠 확대 금지 — 화질·세로 잘림).
+ * - 광고 설계 v4 §3-7·§4 (Owner 「권장안대로 승인」 2026-12-01): **필수 = 태블릿 띠(8:1) + 로고**, 휴대폰 띠(4:1)는 선택.
+ *   휴대폰 띠가 없으면 휴대폰 폭에서도 8:1 띠를 태블릿 배치(높이 106 고정)로 그리되, **가운데가 아니라 태블릿 띠의
+ *   문구 안전영역(0.16~0.40) 시작 바로 앞에 맞춰** 잘라 쓴다 — 가운데 자르기(0.27~0.73)는 390px 에서 문구 약 46% 가 잘렸다.
+ *   「광고」 표기·로고·버튼과 새로고침 표시 자리는 휴대폰 띠와 같은 화면 위치(`ptrBandAppZonesPx`).
+ *   (`pickPtrBandForDevice` 단일 판정 — 앱·어드민 미리보기·조회 캐시 공용). 서버 그림 처리 없음.
  * - iPhone/iPad 런타임 대조: 이 세션 미연결 → NOT_PROVEN (USB만으로 PASS 금지).
  */
 
@@ -129,6 +134,50 @@ export function resolvePtrBandVariantForViewport(viewportWidth: number): PtrBand
   return viewportWidth >= PTR_BAND_TABLET_MIN_VIEWPORT_PX ? "tablet" : "default";
 }
 
+/** v4 §3-7: 등록 필수 변형 — 태블릿 띠 + 로고 (휴대폰 띠는 선택) */
+export const PTR_BAND_REQUIRED_VARIANTS: readonly PtrBandVariant[] = ["tablet", "logo"];
+export const PTR_BAND_OPTIONAL_VARIANTS: readonly PtrBandVariant[] = ["default"];
+
+/** 올라와 있는 변형 목록 → 빠진 필수 변형 (빈 배열 = 등록 완료) */
+export function ptrBandMissingRequiredVariants(present: Iterable<string | null | undefined>): PtrBandVariant[] {
+  const have = new Set<string>();
+  for (const v of present) if (v != null) have.add(normalizePtrBandVariant(v));
+  return PTR_BAND_REQUIRED_VARIANTS.filter((v) => !have.has(v));
+}
+
+/**
+ * 노출 자격 판정용 대표 띠 — 휴대폰 띠가 있으면 그것(옛 소재 그대로), 없으면 태블릿 띠.
+ * 둘 다 없으면 null(노출 안 함).
+ */
+export function ptrBandRepresentativeVariant(
+  present: Iterable<string | null | undefined>
+): PtrBandDeviceVariant | null {
+  const have = new Set<string>();
+  for (const v of present) if (v != null) have.add(normalizePtrBandVariant(v));
+  if (have.has("default")) return "default";
+  if (have.has("tablet")) return "tablet";
+  return null;
+}
+
+/**
+ * 기기 → 그릴 띠·배치 (v4 §3-7 단일 판정).
+ * - 태블릿 폭: 태블릿 띠만 (없으면 null — 휴대폰 띠 확대 금지, 기존 그대로)
+ * - 휴대폰 폭: 휴대폰 띠, 없으면 태블릿 띠를 태블릿 배치로(문구 안전영역 앞에 맞춰 잘림) — `phoneFallback: true`
+ *   배치는 `computePtrBandLayout({ …, phoneFallback: true })` 로 그린다.
+ */
+export function pickPtrBandForDevice<T>(
+  bands: { default?: T | null; tablet?: T | null } | null | undefined,
+  deviceVariant: PtrBandDeviceVariant
+): { band: T; layoutVariant: PtrBandDeviceVariant; phoneFallback: boolean } | null {
+  if (!bands) return null;
+  if (deviceVariant === "tablet") {
+    return bands.tablet ? { band: bands.tablet, layoutVariant: "tablet", phoneFallback: false } : null;
+  }
+  if (bands.default) return { band: bands.default, layoutVariant: "default", phoneFallback: false };
+  if (bands.tablet) return { band: bands.tablet, layoutVariant: "tablet", phoneFallback: true };
+  return null;
+}
+
 /** 띠 렌더 박스 높이 (= 슬롯 최대) */
 export const PTR_BAND_RENDER_HEIGHT_PX = DIBAY_PTR_MAX_PX;
 
@@ -214,13 +263,19 @@ export type PtrBandLayout = {
   sideFillPx: number;
 };
 
+/** 휴대폰에서 태블릿 띠를 대신 그릴 때 문구 안전영역 왼쪽에 남기는 여백(px) */
+export const PTR_BAND_PHONE_FALLBACK_LEAD_PX = 8;
+
 /**
  * 프레임 폭·슬롯 높이에서 띠의 실제 배치 — 앱 런타임과 관리자 미리보기가 같은 함수를 쓴다.
+ * `phoneFallback` (휴대폰 폭 + 태블릿 띠): 보이는 창을 왼쪽으로 옮겨 태블릿 문구 안전영역이 처음부터 끝까지 보이게 한다
+ * (창 시작 = 안전영역 시작 − 8px, 띠 안으로 제한). 띠가 화면보다 좁으면 기존 가운데 배치 그대로.
  */
 export function computePtrBandLayout(input: {
   variant: PtrBandDeviceVariant;
   frameWidthPx: number;
   slotHeightPx: number;
+  phoneFallback?: boolean;
 }): PtrBandLayout {
   const spec = PTR_BAND_SPECS[input.variant];
   const ratio = spec.aspectW / spec.aspectH;
@@ -233,16 +288,55 @@ export function computePtrBandLayout(input: {
     imageHeight = imageWidth / ratio;
   }
   const slotH = Math.max(0, Math.min(boxH, input.slotHeightPx));
-  const offsetLeft = (input.frameWidthPx - imageWidth) / 2;
+  let offsetLeft = (input.frameWidthPx - imageWidth) / 2;
+  if (input.phoneFallback && input.variant === "tablet" && imageWidth > input.frameWidthPx) {
+    const safeX0 = Math.min(...spec.safeZones.map((z) => z.x0));
+    const maxShift = imageWidth - input.frameWidthPx;
+    const shift = Math.max(0, Math.min(maxShift, safeX0 * imageWidth - PTR_BAND_PHONE_FALLBACK_LEAD_PX));
+    offsetLeft = -shift;
+  }
   const offsetTop = (slotH - imageHeight) / 2;
   const visX0 = Math.max(0, -offsetLeft) / imageWidth;
+  const visX1 = Math.min(imageWidth, input.frameWidthPx - offsetLeft) / imageWidth;
   const visY0 = Math.max(0, -offsetTop) / imageHeight;
   return {
     imageWidthPx: imageWidth,
     imageHeightPx: imageHeight,
     offsetLeftPx: offsetLeft,
     offsetTopPx: offsetTop,
-    visible: { x0: visX0, x1: 1 - visX0, y0: visY0, y1: 1 - visY0 },
+    visible: { x0: visX0, x1: visX1, y0: visY0, y1: 1 - visY0 },
     sideFillPx: Math.max(0, offsetLeft),
   };
+}
+
+/**
+ * 앱 표시물 자리(화면 px) — 새로고침 표시(statusZone)·「광고」 표기·로고·버튼(chromeZone).
+ * 휴대폰에서 태블릿 띠를 대신 그릴 때는 휴대폰 띠와 같은 화면 위치를 쓴다(태블릿 chromeZone 은 화면 밖으로 밀려남).
+ */
+export function ptrBandAppZonesPx(input: {
+  variant: PtrBandDeviceVariant;
+  frameWidthPx: number;
+  slotHeightPx: number;
+  phoneFallback?: boolean;
+}): {
+  status: { leftPx: number; widthPx: number; zone: PtrBandZone; layout: PtrBandLayout } | null;
+  chrome: { leftPx: number; widthPx: number; zone: PtrBandZone; layout: PtrBandLayout } | null;
+} {
+  const zoneVariant: PtrBandDeviceVariant = input.phoneFallback ? "default" : input.variant;
+  const spec = PTR_BAND_SPECS[zoneVariant];
+  const layout = computePtrBandLayout({
+    variant: zoneVariant,
+    frameWidthPx: input.frameWidthPx,
+    slotHeightPx: input.slotHeightPx,
+  });
+  const map = (z: PtrBandZone | null) =>
+    z
+      ? {
+          leftPx: layout.offsetLeftPx + z.x0 * layout.imageWidthPx,
+          widthPx: (z.x1 - z.x0) * layout.imageWidthPx,
+          zone: z,
+          layout,
+        }
+      : null;
+  return { status: map(spec.statusZone), chrome: map(spec.chromeZone) };
 }

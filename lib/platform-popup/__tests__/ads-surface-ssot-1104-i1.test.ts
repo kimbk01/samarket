@@ -419,7 +419,7 @@ describe("P-3 PTR 낭독 문구 = title 우선 → 띠 대체 텍스트", () => 
       }),
       { href: "/market", surface: "TRADE" }
     );
-    expect(ad?.bands.default.altText).toBe("봄 세일");
+    expect(ad?.bands.default?.altText).toBe("봄 세일");
   });
 });
 

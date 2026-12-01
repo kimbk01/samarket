@@ -18,14 +18,13 @@ const OPERATOR: AdminRouteAccessActor = {
   permissions: ["users", "reports", "chats", "business", "boards", "ads"],
 };
 
+// 광고 설계 v4 7-18 (2026-12-01): points-charge · community-point-charges 는 메뉴에서 빠짐 (충전 승인 = 광고·배너 한 곳)
 const POINT_LEAF_KEYS = [
-  "points-charge",
   "points-ledger",
   "points-plans",
   "points-policy",
   "points-execute",
   "points-expire",
-  "community-point-charges",
   "community-point-policies",
 ];
 

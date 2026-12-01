@@ -51,6 +51,8 @@ describe("5-F 배달 화면 구성 허브", () => {
     const page = read("app/admin/advertising/direct/delivery/page.tsx");
     expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/advertising/direct/delivery"');
     expect(page).not.toContain("AdminAdsDirectDeliveryCreateView");
-    expect(read("components/admin/ads-console/new/AdsConsoleNewKindView.tsx")).toContain("AdminDeliveryAdFirstPartyCreateView");
+    // 설계 v4 §6-5: 광고 등록 = 자리 먼저 폼 하나 — DIPICK 자리는 기존 first-party 만들기 경로로 저장
+    expect(read("lib/admin/ads-console/new-kinds.ts")).toContain('dipick_home_hero: { formKind: "delivery_banner"');
+    expect(read("lib/admin/ads-console/server/update-writers.ts")).toContain("/api/admin/delivery-ads/first-party");
   });
 });

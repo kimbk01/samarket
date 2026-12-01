@@ -29,8 +29,9 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     expect(DELIVERY_AD_ADMIN_ROUTES.commercialSettings).toBe(
       "/admin/delivery-ads/commercial-settings"
     );
+    // 광고 설계 v4 7-19 (2026-12-01): 옛 주소는 광고·배너 › 상품·가격으로 넘긴다
     expect(read("app/admin/delivery-ads/commercial-settings/page.tsx")).toContain(
-      "AdminDeliveryAdCommercialSettingsView"
+      'adsConsoleLegacyRedirectHref("/admin/delivery-ads/commercial-settings"'
     );
     expect(
       read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx")

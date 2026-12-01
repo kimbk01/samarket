@@ -77,6 +77,9 @@ function guardCallsFor(req: AdminRouteRequirement): string[] {
       return req.key === "ads"
         ? [`requireAdminPermission("ads")`, "requireAdsWriteAdmin("]
         : [`requireAdminPermission("${req.key}")`];
+    case "any_permission":
+      // 자리·순서 (광고 설계 v4): 화면 버튼 = 셋 중 하나 · API 는 표(자리)마다 그 키 하나로 막는다
+      return [...req.keys.map((k) => `requireAdminPermission("${k}")`), `requireAnyAdminPermission(`];
     case "domain":
       if (req.guard === "trade") return ["requireTradeAdmin("];
       if (req.guard === "community") return [`requireCommunityAdmin("${req.area}")`];
@@ -155,7 +158,7 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   // 광고 어드민 통합 (2026-12-01): 광고 상세 조치 = ads (배달·매장 팝업은 처리기 안 business)
   { page: "/admin/advertising/ads", route: "ads-console/action/route.ts", method: "POST" },
   // 라운지 배너 자리 상한 저장 (2026-11-30)
-  { page: "/admin/advertising/lounge-slots", route: "feed-ads/lounge-slots/route.ts", method: "PATCH" },
+  // 광고 설계 v4 (2026-12-01): 옛 라운지 배너 자리 주소는 자리·순서로 넘김 — 상한 저장(feed-ads/lounge-slots PATCH = ads)은 자리·순서 화면 작업
   { page: "/admin/platform-event-owner-requests", route: "platform-event-owner-requests/[requestId]/actions/route.ts", method: "POST" },
   // 재감사 S-2 (H-4) — 화면 버튼이 권한을 보지 않던 쓰기 4경로
   { page: "/admin/ptr-reveal-ads", route: "platform-popup-campaigns/route.ts", method: "POST" },
@@ -267,15 +270,26 @@ describe("admin route access — API 가드 계약", () => {
         redirectOnly && !redirectTarget && /adsConsoleLegacyRedirectHref\(/.test(readFileSync(page, "utf8"))
           ? adsConsoleLegacyRedirectHref(rule.path as Parameters<typeof adsConsoleLegacyRedirectHref>[0], {}).split("?")[0]
           : undefined;
+      // 광고 설계 v4 7-19 (2026-12-01): 종류별 옛 편집 화면(하위 page)은 광고 상세로 넘긴다 → 광고 상세 화면 폐포에서도 찾는다
+      const legacyEditToConsole = descendantPages(path.join(ROOT, "app", rule.path)).some((f) =>
+        /adsConsoleLegacyEditRedirectHref\(/.test(readFileSync(f, "utf8"))
+      )
+        ? [path.join(ROOT, "app/admin/advertising/ads/[kind]/[id]/page.tsx")]
+        : [];
+      // 광고 설계 v4 6-5: 옛 등록 주소(`/new/<종류>`)는 한 번 더 넘겨 자리 먼저 등록 폼(`/admin/advertising/new`)으로 간다
+      const consoleNewForm =
+        (redirectTarget ?? "").startsWith("/admin/advertising/new/") ? [path.join(ROOT, "app/admin/advertising/new/page.tsx")] : [];
       const stack = redirectOnly
         ? [
+            ...legacyEditToConsole,
+            ...consoleNewForm,
             ...descendantPages(path.join(ROOT, "app", rule.path)),
             ...(redirectTarget ? [redirectTargetPage(redirectTarget)] : []),
             ...(consoleTarget
               ? [redirectTargetPage(consoleTarget), ...descendantPages(path.join(ROOT, "app", consoleTarget))]
               : []),
           ]
-        : [page, ...descendantPages(path.join(ROOT, "app", rule.path))];
+        : [page, ...descendantPages(path.join(ROOT, "app", rule.path)), ...legacyEditToConsole];
       let found = false;
       while (stack.length && !found) {
         const f = stack.pop()!;
@@ -284,6 +298,14 @@ describe("admin route access — API 가드 계약", () => {
         const src = readFileSync(f, "utf8");
         // 재감사 S-2: 쓰기 함수 앞 권한 확인(`useAdminWriteGuard`)도 같은 접근표 판정이다
         if (new RegExp(`(?:useAdminRouteAction|useAdminWriteGuard)\\(\\s*"${rule.path}"`).test(src)) found = true;
+        // 광고 설계 v4 7-19: 옛 편집 화면이 광고 상세로 넘어간 규칙은 광고 상세의 종류별 쓰기 확인(`useAdsConsoleWriteGuard`)이 같은 일을 한다
+        // 광고 설계 v4 7-19: 옛 광고 화면이 광고·배너 새 화면(상세·등록)으로 넘어간 규칙은 그 화면의 종류별 쓰기 확인
+        // (`useAdsConsoleWriteGuard` — 매장 종류 business 확인은 작업자 A)이 같은 일을 한다
+        const toConsole =
+          legacyEditToConsole.length > 0 ||
+          (redirectTarget ?? "").startsWith("/admin/advertising/") ||
+          (consoleTarget ?? "").startsWith("/admin/advertising/");
+        if (toConsole && /useAdsConsoleWriteGuard\(/.test(src)) found = true;
         for (const m of src.matchAll(/from\s+"(@\/components\/admin\/[^"]+|@\/app\/admin\/[^"]+|\.{1,2}\/[^"]+)"/g)) {
           const spec = m[1];
           const base = spec.startsWith("@/") ? path.join(ROOT, spec.slice(2)) : path.join(path.dirname(f), spec);

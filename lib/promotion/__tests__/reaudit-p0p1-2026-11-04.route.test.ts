@@ -203,11 +203,24 @@ describe("N-02 · N-03 — 거래 상위노출 재개·일시정지는 어느 �
 });
 
 describe("Owner 결정 2 — PTR 「다시 보지 않기」 소재 버전 = 띠 3종", () => {
-  it("태블릿 띠·로고만 바뀌어도 새 버전 · 없으면 null", () => {
+  it("3종 중 하나만 바뀌어도 새 버전 · 옛 소재 값은 그대로", () => {
     const a = ptrRevealCampaignRevision({ default: { id: "p1" }, tablet: { id: "t1" }, logo: null });
     expect(a).toBe("p1+t1+-");
+    expect(ptrRevealCampaignRevision({ default: { id: "p2" }, tablet: { id: "t1" }, logo: null })).not.toBe(a);
     expect(ptrRevealCampaignRevision({ default: { id: "p1" }, tablet: { id: "t2" }, logo: null })).not.toBe(a);
     expect(ptrRevealCampaignRevision({ default: { id: "p1" }, tablet: { id: "t1" }, logo: { id: "l1" } })).not.toBe(a);
-    expect(ptrRevealCampaignRevision({ tablet: { id: "t1" } })).toBeNull();
+  });
+
+  it("v4 §3-7: 휴대폰 띠는 선택 — 필수(태블릿 띠 + 로고)만 있어도 버전이 있고, 휴대폰 띠를 더하면 바뀐다", () => {
+    const required = ptrRevealCampaignRevision({ default: null, tablet: { id: "t1" }, logo: { id: "l1" } });
+    expect(required).toBe("-+t1+l1");
+    expect(ptrRevealCampaignRevision({ default: { id: "p1" }, tablet: { id: "t1" }, logo: { id: "l1" } })).not.toBe(required);
+    expect(ptrRevealCampaignRevision({ tablet: { id: "t1" } })).toBe("-+t1+-");
+  });
+
+  it("null 은 필수 띠(태블릿)도 옛 휴대폰 띠도 없을 때만 — 앱에 그릴 띠가 없는 경우", () => {
+    expect(ptrRevealCampaignRevision({ logo: { id: "l1" } })).toBeNull();
+    expect(ptrRevealCampaignRevision({})).toBeNull();
+    expect(ptrRevealCampaignRevision(null)).toBeNull();
   });
 });

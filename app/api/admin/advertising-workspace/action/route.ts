@@ -83,6 +83,8 @@ export async function POST(req: NextRequest) {
     /** Compensation / paid extend days — required for extend_compensation */
     requestedDays?: number;
     extensionKind?: "PAID" | "ADMIN_FREE_COMPENSATION";
+    /** 피드 배너 반려 알림 종류 — 광고 상세 「수정 요청」(반려 + 사유 앞 「수정 요청:」)이면 changes_requested */
+    noticeKind?: "changes_requested";
   };
 
   const family = body.family;
@@ -208,6 +210,7 @@ export async function POST(req: NextRequest) {
         requestId: entityId,
         reason: publicMsg,
         actorId: admin.userId,
+        ...(body.noticeKind === "changes_requested" ? { noticeKind: "changes_requested" as const } : {}),
       });
       if (!rejected.ok) {
         return NextResponse.json({ ok: false, error: rejected.error }, { status: rejected.httpStatus });

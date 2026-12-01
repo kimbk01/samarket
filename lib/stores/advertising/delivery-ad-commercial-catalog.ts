@@ -113,6 +113,7 @@ function mapExtensionPolicy(raw: Record<string, unknown> | null): DeliveryAdExte
     minimumExtensionDays: Number(raw.minimum_extension_days ?? 1),
     maximumExtensionDays: Number(raw.maximum_extension_days ?? 30),
     extensionUnitDays: Number(raw.extension_unit_days ?? 1),
+    updatedAt: typeof raw.updated_at === "string" && raw.updated_at ? raw.updated_at : null,
   };
 }
 

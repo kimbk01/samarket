@@ -56,7 +56,7 @@ Community prices = existing `ad_products` plife `top_fixed` seed (NOT Trade pric
 | `feed_banner_community_7` | community | 7 | 20000 | plife top_fixed 7d |
 
 **Placement:** TRADE_HOME / TRADE_CATEGORY / COMMUNITY_HOME / COMMUNITY_TOPIC + SSOT selectors.
-**Creatives:** 1..3 required. **Destination:** canonical types only · **목적지 필수**(2026-11-04 C-1 — 「없음」 저장·승인 거부, 노출 제외).
+**Creatives:** 마켓 1..3 · 정보공유 1장(2:1 필수) + 넓은 화면용 1장 선택 (v4 · 2026-12-01). **Destination:** canonical types only · **목적지 필수**(2026-11-04 C-1 — 「없음」 저장·승인 거부, 노출 제외) — **예외: 정보공유는 「연결 없음(그림만)」 허용**(Owner 2026-12-01).
 
 ## 3. Product C — Admin Direct
 
@@ -89,7 +89,7 @@ Dashboard: QuickLinks / revenue strip must show the three primary paths **withou
 
 ~~Slot: `FEED_AD_SLOT_AFTER_CONTENT_COUNT=4` — size ≠ slot; re-evaluate after geometry fix only.~~
 
-**2026-11-04 정정 (FB-X02):** 정본은 HL(`docs/dibay-feed-banner-product-hard-lock.md` §1 Geometry·Cadence) — **3:1** 가로 띠 · 콘텐츠 열 최대 768px · cover(`lib/ads/feed-ad-geometry.ts`). 간격은 4~6(`feed-ad-slot-policy.ts`), 거래 2칸 격자는 「4~6 이후 줄이 끝나는 첫 자리」(D-23).
+**2026-12-01 정정 (v4 7-22):** 아래 3:1 은 **마켓** 기준. 정보공유는 글 카드 1칸(2:1 그림 + 넓은 칸 안전 띠 · 2.75 기준) — HL §6. **2026-11-04 정정 (FB-X02):** 정본은 HL(`docs/dibay-feed-banner-product-hard-lock.md` §1 Geometry·Cadence) — **3:1** 가로 띠 · 콘텐츠 열 최대 768px · cover(`lib/ads/feed-ad-geometry.ts`). 간격은 4~6(`feed-ad-slot-policy.ts`), 거래 2칸 격자는 「4~6 이후 줄이 끝나는 첫 자리」(D-23).
 
 ## 7. Legacy disposition
 
@@ -115,3 +115,13 @@ M Financial → N Runtime → O Cleanup → P Deploy → Q Lock
 
 TRADE/COMMUNITY PAID EXPOSURE · MEMBER FEED AD REQUEST · HOLD/CAPTURE/RELEASE ·
 ADMIN IA DISCOVERABILITY · NATIVE AD · TARGET ISOLATION · FINANCIAL TRACE
+
+---
+
+## 10. 광고 설계 v4 반영 (2026-12-01 · `docs/audit/ads-contract-redesign-2026-11-30/plan-v4.html`)
+
+- 정보공유 피드 배너: 연결 없음 허용 · 그림 1장 필수 + 넓은 화면용 선택 · 섞기는 화면 세션 무작위(시간 단위 없음) — 정본 HL §6.
+- 어드민 IA(§5): 광고·배너 한 묶음(광고 현황 · 전체 광고 · 승인 대기 · 광고 등록 · 상품·가격 · 자리·순서 · 제재 · 결제·환불 내역 · 충전 승인 · 광고 이력). 포인트 충전 처리는 「충전 승인」 한 곳(옛 마켓·정보공유·포인트 충전 화면은 넘김).
+
+### 변경 이력
+- 2026-12-01 v4 7-22 — 정보공유 실제 동작(연결 없음 · 그림 1장 · 무작위 섞기)으로 정정 · 어드민 IA 갱신 (작업자 F).

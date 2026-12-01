@@ -92,6 +92,9 @@ export type StoresBrowseScopePolicyResolved = {
   bannerAds: Stage2BannerAdsPolicy;
 };
 
+/** 업종 매장 홍보 최대 수 기본값 — 정책이 비었을 때 (7-20) */
+export const STORES_BROWSE_DEFAULT_MAX_INSERTION = 5;
+
 export const STORES_BROWSE_PLATFORM_DEFAULT_POLICY: Omit<
   StoresBrowseScopePolicyResolved,
   "scopeKey"
@@ -101,7 +104,11 @@ export const STORES_BROWSE_PLATFORM_DEFAULT_POLICY: Omit<
   displayTitleEn: null,
   adEnabled: false,
   couponEnabled: false,
-  maxInsertion: null,
+  /**
+   * 업종 매장 홍보 최대 수 기본값 (광고 설계 v4 7-20 · 2026-12-01) — 업종 정책이 비면 5 (예전 null = 제한 없음 → 목록이 홍보로 덮일 수 있었다).
+   * 홈 기본 5 와 같은 값 · 판매 상한(`store-sponsored-capacity.ts`)과 같은 값. 정책에 0 을 넣으면 0 그대로.
+   */
+  maxInsertion: STORES_BROWSE_DEFAULT_MAX_INSERTION,
   intervalEveryN: 8,
   presentationMode: "card_benefit_integrated",
   scheduleStart: null,

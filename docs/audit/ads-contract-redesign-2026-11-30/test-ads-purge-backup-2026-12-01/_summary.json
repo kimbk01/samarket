@@ -1,0 +1,23 @@
+{
+ "at": "2026-11-30T23:47:32.520Z",
+ "keep": [
+  "24e41cb6-ab15-44c3-82ae-1fcadb6888b6",
+  "6d93e228-f2ce-46c8-9da0-4981c4983faf"
+ ],
+ "summary": {
+  "feed_ad_campaigns": 56,
+  "feed_ad_creatives": 70,
+  "feed_ad_events": 35,
+  "store_banner_ad_campaigns": 40,
+  "delivery_banner_campaign_inventories": 40,
+  "delivery_ad_operations_cases": 0,
+  "platform_popup_campaigns": 42,
+  "platform_popup_creatives": 63,
+  "platform_popup_campaign_surfaces": 42,
+  "platform_popup_campaign_events": 1346,
+  "platform_popup_user_suppressions": 257,
+  "platform_promotion_distributions": 32,
+  "my_page_banners": 2,
+  "admin_banner_change_logs": 8
+ }
+}

@@ -56,15 +56,23 @@ describe("라운지 배너 = 글 카드 1칸", () => {
     expect(feedAdCommunityCreativeKindForCell(0, 0)).toBe("mobile");
   });
 
-  it("와이드형이 없으면 모바일형(옛 소재)으로 그린다", () => {
-    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "w" }, 712, 173)).toEqual({ url: "w", kind: "wide" });
-    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "" }, 712, 173)).toEqual({ url: "m", kind: "mobile" });
-    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "w" }, 343, 165)).toEqual({ url: "m", kind: "mobile" });
+  it("넓은 그림이 없으면 2:1 그림(안전 띠 자르기)으로 그린다 — v4 §4", () => {
+    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "w" }, 712, 173)).toMatchObject({ url: "w", kind: "wide" });
+    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "" }, 712, 173)).toMatchObject({
+      url: "m",
+      kind: "mobile",
+      source: "main_band",
+    });
+    expect(feedAdCommunityImageForCell({ imageUrl: "m", imageUrlWide: "w" }, 343, 165)).toMatchObject({
+      url: "m",
+      kind: "mobile",
+      source: "main",
+    });
   });
 
-  it("2종 모두 있어야 완성", () => {
+  it("v4 §4: 필수 = 2:1 한 장 (넓은 그림은 선택)", () => {
     expect(feedAdCommunityCreativePairComplete({ imageUrl: "a", imageUrlWide: "b" })).toBe(true);
-    expect(feedAdCommunityCreativePairComplete({ imageUrl: "a", imageUrlWide: " " })).toBe(false);
+    expect(feedAdCommunityCreativePairComplete({ imageUrl: "a", imageUrlWide: " " })).toBe(true);
     expect(feedAdCommunityCreativePairComplete({ imageUrl: "", imageUrlWide: "b" })).toBe(false);
   });
 
@@ -86,9 +94,9 @@ describe("라운지 배너 = 글 카드 1칸", () => {
 
 
 describe("라운지 배너 그림 2종 — 등록·수정·이벤트 공용 검사", () => {
-  it("라운지는 한 칸이라도 한쪽만 있으면 거부 · 거래는 검사 안 함", () => {
+  it("라운지는 넓은 그림만 있고 2:1 이 없으면 거부 · 2:1 만 있으면 통과(v4 §4) · 거래는 검사 안 함", () => {
     expect(feedAdCommunitySlidesPairError("community", [{ imageUrl: "m", imageUrlWide: "w" }])).toBeNull();
-    expect(feedAdCommunitySlidesPairError("community", [{ imageUrl: "m" }])).toBe("community_creative_pair_required");
+    expect(feedAdCommunitySlidesPairError("community", [{ imageUrl: "m" }])).toBeNull();
     expect(feedAdCommunitySlidesPairError("community", [{ imageUrl: "", imageUrlWide: "w" }])).toBe("community_creative_pair_required");
     expect(feedAdCommunitySlidesPairError("community", [{ imageUrl: "", imageUrlWide: "" }])).toBeNull();
     expect(feedAdCommunitySlidesPairError("trade", [{ imageUrl: "m" }])).toBeNull();
@@ -107,12 +115,13 @@ describe("라운지 배너 그림 2종 — 등록·수정·이벤트 공용 검�
     expect(validateFeedAdUploadGeometry({ width: 1200, height: 400 })).toEqual({ ok: true });
   });
 
-  it("수정도 라운지는 2종 필수 · 와이드형 칸 저장", () => {
+  it("수정도 라운지는 2:1 필수(넓은 그림 선택 — v4 §4) · 와이드형 칸 저장", () => {
     const before = { status: "active" as const, source: "ADMIN_DIRECT" as const, domain: "community", endAt: "2099-01-01T00:00:00Z" };
-    expect(planFeedAdCampaignPatch(before, { slides: [{ sortOrder: 1, imageUrl: "m" }] })).toMatchObject({
+    expect(planFeedAdCampaignPatch(before, { slides: [{ sortOrder: 1, imageUrl: "", imageUrlWide: "w" }] })).toMatchObject({
       ok: false,
       error: "community_creative_pair_required",
     });
+    expect(planFeedAdCampaignPatch(before, { slides: [{ sortOrder: 1, imageUrl: "m" }] })).toMatchObject({ ok: true });
     const ok = planFeedAdCampaignPatch(before, { slides: [{ sortOrder: 1, imageUrl: "m", imageUrlWide: "w" }] });
     expect(ok.ok && ok.slides[0]).toMatchObject({ image_url: "m", image_url_wide: "w" });
     const trade = planFeedAdCampaignPatch({ ...before, domain: "trade" }, { slides: [{ sortOrder: 1, imageUrl: "m" }] });

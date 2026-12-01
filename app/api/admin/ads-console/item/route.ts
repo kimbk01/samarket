@@ -9,9 +9,14 @@ import {
   loadAdsConsoleReportCount,
   loadAdsConsoleRow,
 } from "@/lib/admin/ads-console/server/load-ads-console";
-import { resolveAdsConsoleButtons, adsConsoleEndHasRefundChoice } from "@/lib/admin/ads-console/action-matrix";
-import { adsConsoleCopyHref, adsConsoleEditHref } from "@/lib/admin/ads-console/kinds";
+import {
+  ADS_CONSOLE_PERIOD_EDIT_KINDS,
+  adsConsoleEndHasRefundChoice,
+  adsConsoleMatrixInputOf,
+  resolveAdsConsoleButtons,
+} from "@/lib/admin/ads-console/action-matrix";
 import { isAdsConsoleKind } from "@/lib/admin/ads-console/types";
+import { loadAdsConsoleExtendLimit } from "@/lib/admin/ads-console/server/extend-limit-server";
 import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
 import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
 
@@ -53,30 +58,15 @@ export async function GET(req: NextRequest) {
       if (v?.lifecycle_status && v.updated_at) version = { lifecycle: v.lifecycle_status, updatedAt: v.updated_at };
     }
 
-    const editHref = adsConsoleEditHref({
-      kind,
-      id,
-      family: row.family,
-      linkedRequestId: row.linkedRequestId,
-      linkedCampaignId: row.linkedCampaignId,
-      advertiserId: row.advertiserId,
-    });
-    const buttons = resolveAdsConsoleButtons({
-      kind,
-      status: row.status,
-      advertiserClass: row.advertiserClass,
-      payStatus: row.payStatus,
-      deleteKind: row.deleteKind,
-      pausedBy: row.pausedBy,
-      editHref,
-      copyHref: adsConsoleCopyHref(kind, id, row.domain),
-      family: row.family,
-    });
+    // 수정 = 같은 상세 화면 `?edit=1` · 복사 = 광고 등록 `?copyFrom=<종류>:<id>` (설계 v4 · 옛 편집 화면 링크 없음)
+    const matrixInput = adsConsoleMatrixInputOf(row);
+    const editHref = matrixInput.editHref ?? null;
+    const buttons = resolveAdsConsoleButtons(matrixInput);
 
     const relatedIds = [id, row.linkedRequestId ?? "", row.linkedCampaignId ?? ""];
     const feedCampaignId =
       kind === "feed_member" || kind === "feed_admin" || kind === "feed_event" ? row.linkedCampaignId || (kind === "feed_member" ? null : id) : null;
-    const [history, reports, money] = await Promise.all([
+    const [history, reports, money, extendLimit] = await Promise.all([
       kind === "home_banner" ? Promise.resolve([]) : loadAdsConsoleHistory(sb, relatedIds),
       loadAdsConsoleReportCount(sb, feedCampaignId),
       row.currency === "point"
@@ -84,6 +74,12 @@ export async function GET(req: NextRequest) {
         : row.currency === "cash"
           ? loadAdsConsoleCashMoney(sb, relatedIds, row.storeId ?? (row.advertiserClass === "store" ? row.advertiserId : null))
           : Promise.resolve([]),
+      // 무료 연장·기간 수정 입력 상한 (처리 함수와 같은 값 — 상위노출 처음 종료일 + 90일 · 피드 배너 상품 값)
+      buttons.some(
+        (b) => b.enabled && (b.action === "extend_free" || (b.action === "edit" && ADS_CONSOLE_PERIOD_EDIT_KINDS.has(kind)))
+      )
+        ? loadAdsConsoleExtendLimit(sb, row)
+        : Promise.resolve(null),
     ]);
 
     // 피드 배너 그림 — 원장 행에는 그림이 없다(운영 확인 2026-12-01 「그림 없음」 결함) → 소재 표에서 휴대폰용·넓은 화면용을 따로 읽는다
@@ -118,6 +114,7 @@ export async function GET(req: NextRequest) {
       history,
       reportCount: reports,
       money,
+      extendLimit,
     });
   } catch (e) {
     console.error("[ads-console item]", e instanceof Error ? e.message : e);

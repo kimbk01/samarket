@@ -62,6 +62,8 @@ export type LaunchIntroPoolRow = {
   locale: LaunchIntroPoolLocale;
   created_at: string;
   updated_at: string;
+  /** 광고 설계 v4 삭제 표시 (마이그레이션 20271201180000 전이면 열이 없어 undefined) — 있으면 상태는 늘 ended */
+  deleted_at?: string | null;
 };
 
 /**
@@ -205,7 +207,9 @@ export async function listLaunchIntroPoolRows(sb: Sb): Promise<R<{ rows: LaunchI
       ? { ok: true, rows: [] }
       : { ok: false, error: "pool_read_failed", status: 500 };
   }
-  return { ok: true, rows: (data ?? []).map(normalizeLaunchIntroPoolRow) };
+  // 광고 설계 v4: 삭제 표시된 소재는 소재 목록·순서·앱 진입 현황에서 뺀다(광고 목록 「삭제됨」에만 보인다).
+  // `*` 로 읽어 열이 없는 DB(마이그레이션 전)에서도 그대로 동작한다(그때는 삭제 표시된 행이 없다).
+  return { ok: true, rows: (data ?? []).map(normalizeLaunchIntroPoolRow).filter((r) => !r.deleted_at) };
 }
 
 /** 발견 응답이 쓰는 열만 (빌드 전 감사 I2 — `kind` 등 없을 수 있는 열은 넣지 않는다) */
@@ -247,6 +251,9 @@ export function __resetLaunchIntroPoolServerForTests(): void {
 }
 
 export async function listLiveLaunchIntroPoolRows(sb: Sb): Promise<R<{ rows: LaunchIntroPoolLiveRow[] }>> {
+  // 광고 설계 v4: 삭제 표시된 소재는 상태가 늘 ended 다 — DB 검사 `launch_intro_creatives_deleted_not_active_check`
+  // (20271201180000 · deleted_at 이 있으면 status <> 'active')와 삭제 함수(상태 ended + 표시를 한 문장으로)가 보장한다.
+  // 그래서 켜진(active) 행만 읽는 이 조회는 삭제 표시 행을 내보내지 않는다(열이 없는 DB 에서도 같은 조회).
   const read = (cols: string) =>
     sb
       .from("launch_intro_creatives")
@@ -386,17 +393,78 @@ export async function updateLaunchIntroPoolCreative(
   return { ok: true, row: normalizeLaunchIntroPoolRow(data[0]), before };
 }
 
-/** 삭제 — 켜진 소재는 거절(먼저 끄기). 그림은 다른 소재·게시본이 안 쓰면 지운다(저장 누수 방지) */
-export async function deleteLaunchIntroPoolCreative(sb: Sb, id: string): Promise<R<{ before: LaunchIntroPoolRow }>> {
+/**
+ * 삭제 — 켜진 소재는 거절(먼저 끄기). 그림은 다른 소재·게시본이 안 쓰면 지운다(저장 누수 방지).
+ * `onlyDeleted` = 광고 목록 「영구 삭제」: 삭제 표시된 행일 때만 지운다(그 사이 되살렸으면 아무것도 안 지우고 409).
+ */
+export async function deleteLaunchIntroPoolCreative(
+  sb: Sb,
+  id: string,
+  opts?: { onlyDeleted?: boolean }
+): Promise<R<{ before: LaunchIntroPoolRow }>> {
   const cur = await sb.from("launch_intro_creatives").select(COLS).eq("id", id).maybeSingle();
   if (cur.error) return { ok: false, error: "read_failed", status: 500 };
   if (!cur.data) return { ok: false, error: "not_found", status: 404 };
   const row = normalizeLaunchIntroPoolRow(cur.data);
   if (row.status === "active") return { ok: false, error: "active_cannot_delete", status: 409 };
-  const del = await sb.from("launch_intro_creatives").delete().eq("id", id);
+  if (opts?.onlyDeleted && !row.deleted_at) return { ok: false, error: "not_deleted", status: 409 };
+  let q = sb.from("launch_intro_creatives").delete().eq("id", id);
+  if (opts?.onlyDeleted) q = q.not("deleted_at", "is", null);
+  const del = await q.select("id");
   if (del.error) return { ok: false, error: "delete_failed", status: 500 };
+  if (opts?.onlyDeleted && !del.data?.length) return { ok: false, error: "not_deleted", status: 409 };
   await removeUnreferencedLaunchIntroImage(sb, row.image_path, row.image_sha256);
   return { ok: true, before: row };
+}
+
+/**
+ * 광고 목록 삭제(설계 v4 5-1) — 삭제 표시 + 종료(상태 ended). 읽은 판(updated_at)일 때만 한 문장으로 바꾼다(다르면 409).
+ * 그림·기록은 남긴다(되살리기 · 영구 삭제 전). 열이 없는 DB(마이그레이션 전)면 `deleted_column_missing`(아무것도 안 바꿈).
+ */
+export async function softDeleteLaunchIntroPoolCreative(
+  sb: Sb,
+  id: string,
+  expectedUpdatedAt: string
+): Promise<R<{ before: LaunchIntroPoolRow; row: LaunchIntroPoolRow }>> {
+  const cur = await sb.from("launch_intro_creatives").select(COLS).eq("id", id).maybeSingle();
+  if (cur.error) return { ok: false, error: "read_failed", status: 500 };
+  if (!cur.data) return { ok: false, error: "not_found", status: 404 };
+  const before = normalizeLaunchIntroPoolRow(cur.data);
+  if (!("deleted_at" in (cur.data as Record<string, unknown>))) return { ok: false, error: "deleted_column_missing", status: 503 };
+  if (before.deleted_at) return { ok: false, error: "already_deleted", status: 409 };
+  if (!sameRevision(before.updated_at, expectedUpdatedAt)) return { ok: false, error: "stale_revision", status: 409 };
+  const now = new Date().toISOString();
+  const { data, error } = await sb
+    .from("launch_intro_creatives")
+    .update({ status: "ended", deleted_at: now, updated_at: now })
+    .eq("id", id)
+    .eq("updated_at", before.updated_at)
+    .is("deleted_at", null)
+    .select(COLS);
+  if (error) return { ok: false, error: "delete_failed", status: 500 };
+  if (!data?.length) return { ok: false, error: "stale_revision", status: 409 };
+  return { ok: true, before, row: normalizeLaunchIntroPoolRow(data[0]) };
+}
+
+/** 되살리기 — 삭제 표시만 지운다(종료는 그대로 · 다른 광고의 되살리기와 같다). 삭제 표시가 없으면 409 */
+export async function restoreLaunchIntroPoolCreative(
+  sb: Sb,
+  id: string
+): Promise<R<{ before: LaunchIntroPoolRow; row: LaunchIntroPoolRow }>> {
+  const cur = await sb.from("launch_intro_creatives").select(COLS).eq("id", id).maybeSingle();
+  if (cur.error) return { ok: false, error: "read_failed", status: 500 };
+  if (!cur.data) return { ok: false, error: "not_found", status: 404 };
+  const before = normalizeLaunchIntroPoolRow(cur.data);
+  if (!before.deleted_at) return { ok: false, error: "not_deleted", status: 409 };
+  const { data, error } = await sb
+    .from("launch_intro_creatives")
+    .update({ deleted_at: null, updated_at: new Date().toISOString() })
+    .eq("id", id)
+    .not("deleted_at", "is", null)
+    .select(COLS);
+  if (error) return { ok: false, error: "undelete_failed", status: 500 };
+  if (!data?.length) return { ok: false, error: "not_deleted", status: 409 };
+  return { ok: true, before, row: normalizeLaunchIntroPoolRow(data[0]) };
 }
 
 /**
@@ -476,48 +544,45 @@ export function validateLaunchIntroPoolOrder(
 }
 
 /**
- * 순서 저장(한 요청) — 먼저 모든 행의 판(updated_at)을 확인해 하나라도 다르면 아무것도 쓰지 않고 409.
- * 그 다음 바뀐 행만 조건부 갱신(읽은 판일 때만). 확인과 쓰기 사이에 다른 관리자가 저장한 행이 있으면 거기서 멈추고 409
- * (그 앞 행은 순서 값만 바뀐 상태 — 화면은 409 에 다시 불러와 실제 순서를 보여 준다).
+ * 순서 저장(한 요청) — DB 함수 `admin_launch_intro_reorder`(20271201180000) 한 트랜잭션:
+ * 모든 행을 잠그고 판(updated_at · ms 단위)을 먼저 확인해 하나라도 다르면 아무것도 쓰지 않고 409, 같으면 전부 쓴다.
+ * (예전 TS 의 한 줄씩 조건부 갱신은 중간 409 에 앞 행만 바뀐 채 남았다 — 독립 감사 결함.)
+ * 함수가 아직 없는 DB 면 쓰지 않고 503 `order_function_missing` (한 줄씩 쓰는 경로로 돌아가지 않는다).
  */
 export async function reorderLaunchIntroPoolCreatives(
   sb: Sb,
   items: readonly LaunchIntroPoolOrderItem[]
 ): Promise<R<{ before: Record<string, number>; after: Record<string, number> }>> {
-  const cur = await sb
-    .from("launch_intro_creatives")
-    .select("id, sort_order, updated_at")
-    .in(
-      "id",
-      items.map((i) => i.id)
-    );
-  if (cur.error) return { ok: false, error: "read_failed", status: 500 };
-  const byId = new Map(
-    ((cur.data ?? []) as { id: string; sort_order: number; updated_at: string }[]).map((r) => [r.id, r] as const)
-  );
-  for (const it of items) {
-    const row = byId.get(it.id);
-    if (!row) return { ok: false, error: "not_found", status: 404 };
-    if (!sameRevision(row.updated_at, it.expectedUpdatedAt)) return { ok: false, error: "stale_revision", status: 409 };
+  const { data, error } = await sb.rpc("admin_launch_intro_reorder", {
+    p_items: items.map((i) => ({ id: i.id, expected_updated_at: i.expectedUpdatedAt, sort_order: i.sortOrder })),
+  });
+  if (error) {
+    if (isMissingRpcError(error)) return { ok: false, error: "order_function_missing", status: 503 };
+    return { ok: false, error: "save_failed", status: 500 };
   }
-  const before: Record<string, number> = {};
-  const after: Record<string, number> = {};
-  const now = new Date().toISOString();
-  for (const it of items) {
-    const row = byId.get(it.id)!;
-    if (row.sort_order === it.sortOrder) continue;
-    const { data, error } = await sb
-      .from("launch_intro_creatives")
-      .update({ sort_order: it.sortOrder, updated_at: now })
-      .eq("id", it.id)
-      .eq("updated_at", row.updated_at)
-      .select("id");
-    if (error) return { ok: false, error: "save_failed", status: 500 };
-    if (!data?.length) return { ok: false, error: "stale_revision", status: 409 };
-    before[it.id] = row.sort_order;
-    after[it.id] = it.sortOrder;
+  const out = (data ?? {}) as Record<string, unknown>;
+  if (out.ok !== true) {
+    const code = typeof out.error === "string" ? out.error : "save_failed";
+    const status = code === "stale_revision" ? 409 : code === "not_found" ? 404 : code === "forbidden" ? 403 : 400;
+    return { ok: false, error: code, status };
   }
-  return { ok: true, before, after };
+  return { ok: true, before: numberMap(out.before), after: numberMap(out.after) };
+}
+
+/** DB 함수 없음 (PostgREST PGRST202 · Postgres 42883) */
+export function isMissingRpcError(error: { code?: string | null } | null | undefined): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
+function numberMap(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (raw && typeof raw === "object") {
+    for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+      const n = Number(v);
+      if (Number.isFinite(n)) out[k] = n;
+    }
+  }
+  return out;
 }
 
 /** 게시본 `assets` jsonb 포함 검사 값 — PostgREST `cs.[{"sha256":"…"}]` (시험용 export) */

@@ -45,7 +45,8 @@ import {
 } from "@/lib/platform-popup/types";
 import { DELIVERY_AD_BANNER_PIXEL_GUIDE } from "@/lib/stores/advertising/delivery-ad-open-event-commercial";
 
-export const ADS_PLACEMENT_OPS_HREF = "/admin/advertising/operations";
+/** 광고 설계 v4 7-19 (2026-12-01): 옛 노출 관리 주소 대신 전체 광고 */
+export const ADS_PLACEMENT_OPS_HREF = "/admin/advertising/ads";
 
 export const FEED_POOL_PLACEMENTS = [
   "COMMUNITY_HOME",
@@ -268,8 +269,8 @@ export function projectFeedPoolInventories(
     const remaining = targetPools.reduce((n, t) => n + t.remaining, 0);
     const createHref =
       meta.domain === "community"
-        ? "/admin/advertising/direct/community"
-        : "/admin/advertising/direct/trade";
+        ? "/admin/advertising/new/feed_community"
+        : "/admin/advertising/new/feed_trade";
 
     return {
       placementKey,
@@ -380,7 +381,7 @@ export function projectPopupSurfaceInventory(input: {
       waitingCount === 0
         ? translate("en", "admin_ads_placement_none_waiting")
         : translate("en", "admin_ads_placement_n_waiting", { n: waitingCount }),
-    createHref: "/admin/advertising/direct/popup",
+    createHref: "/admin/advertising/new/popup",
     creativeSpec: popupCreativeSpec(),
   };
 }
@@ -516,7 +517,7 @@ export async function loadPlacementInventory(
       humanTitleKo: humanPlacementLabel("STORES_HOME_HERO", true),
       humanTitleEn: humanPlacementLabel("STORES_HOME_HERO", false),
       slots: heroSlots,
-      createBaseHref: "/admin/advertising/direct/delivery",
+      createBaseHref: "/admin/advertising/new/delivery_banner",
       creativeSpec: {
         aspectLabel: heroGuide.ratioLabel,
         pixelLabel: `${heroGuide.recommendedWidth}×${heroGuide.recommendedHeight}`,

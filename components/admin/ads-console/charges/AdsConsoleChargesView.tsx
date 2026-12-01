@@ -1,20 +1,80 @@
 "use client";
 
 /**
- * 광고·배너 › 충전 승인 (설계 plan.html v3 §4 「충전 승인」) — 회원 포인트 충전 · 매장 Cash 충전 승인을 한 화면 두 탭으로.
- * 처리는 기존 화면·API 그대로 (`AdminPointChargeListPage` · `AdminDeliveryAdCashChargeQueuePage`). 제목은 이 화면 하나로 통일 —
- * 안쪽 화면 제목 줄은 숨긴다. 권한은 각 화면·API 가 그대로 막는다 (포인트 = point · Cash = business).
+ * 광고·배너 › 충전 승인 (광고 설계 v4 6-10 · 7-18 · Owner 「권장안대로 승인」 2026-12-01).
+ * 회원 포인트 · 매장 Cash 를 탭 2개, 같은 칸의 표 하나로: 신청 시각 · 신청자 · 금액 · 입금 증빙 · 상태 · 승인/반려(행).
+ * 옛 화면 2개를 끼우던 것을 없애고, 처리는 기존 서버 경로 그대로 —
+ *   포인트: `runPointChargeAction` → `PATCH /api/admin/point-charges/[id]` (승인 = 입금 확인 근거 · 반려 = 사유)
+ *   Cash:   `POST /api/admin/business-cash-charges` { op, requestId, reason } (적립 · 반려 모두 사유)
+ * 옛 주소(`/admin/point-charges`·`/admin/trade/point-charges`·`/admin/community/point-charges`·`/admin/delivery-ads/cash-charges`)는
+ * 이 화면으로 넘긴다(`?charge=`·`?status=`·`?requestId=`·`?store_id=` 유지). 보류는 포인트 신청 상세 화면에서.
  */
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminTabs, resolveAdminTabValue, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
-import { AdminPointChargeListPage } from "@/components/admin/points/AdminPointChargeListPage";
-import { AdminDeliveryAdCashChargeQueuePage } from "@/components/admin/stores/AdminDeliveryAdCashChargeQueuePage";
+import { AdminTabs, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
+import { resolveAdminApiErrorMessage } from "@/lib/admin/admin-api-error-i18n";
+import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { runPointChargeAction } from "@/components/admin/points/point-charge-action-client";
+import { pointPaymentMethodLabel } from "@/components/admin/points/admin-points-notifications-i18n";
+import { ownerCashTopUpMethodLabel } from "@/lib/business/owner-form-request-key";
+import { formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import type { PointChargeRequest, PointPaymentMethod } from "@/lib/types/point";
+import type { MessageKey } from "@/lib/i18n/messages";
+import {
+  ADS_CONSOLE_PAGE_CLASS,
+  AdsConsoleFilterPanel,
+  useAdsConsoleUrlParams,
+} from "@/components/admin/ads-console/AdsConsoleFilters";
+import {
+  CHARGE_STATUS_FILTERS,
+  chargeFocusApiUrl,
+  chargeListApiUrl,
+  chargeRowOfCash,
+  chargeRowOfPoint,
+  parseChargeStatusFilter,
+  parseChargeTab,
+  withFocusRowFirst,
+  type CashChargeApiRow,
+  type ChargeRow,
+  type ChargeState,
+  type ChargeStatusFilter,
+  type ChargeTab,
+} from "@/components/admin/ads-console/charges/charges-model";
 
-/** 탭 쿼리 키 — 안쪽 목록이 쓰는 `status`·`page`·`q` 와 겹치지 않게 */
+/** 탭 쿼리 키 (옛 주소 넘김과 같은 이름) */
 const TAB_PARAM = "charge";
+const PAGE_SIZES: readonly AdminListPageSize[] = [20, 50, 100];
+
+const STATUS_KEY: Record<ChargeStatusFilter, MessageKey> = {
+  open: "ads_v4_f_charge_filter_open",
+  approved: "ads_v4_f_charge_state_approved",
+  rejected: "ads_v4_f_charge_state_rejected",
+  all: "ads_console_filter_all",
+};
+const STATE_KEY: Record<ChargeState, MessageKey> = {
+  open: "ads_v4_f_charge_state_open",
+  approved: "ads_v4_f_charge_state_approved",
+  rejected: "ads_v4_f_charge_state_rejected",
+  cancelled: "ads_v4_f_charge_state_cancelled",
+};
+const STATE_TONE: Record<ChargeState, string> = {
+  open: "text-sam-warning",
+  approved: "text-sam-success",
+  rejected: "text-sam-danger",
+  cancelled: "text-sam-muted",
+};
 
 export function AdsConsoleChargesView() {
   return (
@@ -24,27 +84,344 @@ export function AdsConsoleChargesView() {
   );
 }
 
+type ListState = { rows: ChargeRow[]; total: number };
+
 function ChargesInner() {
-  const { t } = useI18n();
-  const sp = useSearchParams();
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const lang = ko ? "ko" : "en";
+  const { sp, setParams } = useAdsConsoleUrlParams();
+  const tab: ChargeTab = parseChargeTab(sp.get(TAB_PARAM));
+  const status = parseChargeStatusFilter(sp.get("status"));
+  const page = Math.max(1, Number(sp.get("page")) || 1);
+  const sizeParam = Number(sp.get("size")) as AdminListPageSize;
+  const size: AdminListPageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 50;
+  const requestId = (sp.get("requestId") ?? "").trim() || null;
+  const storeId = tab === "cash" ? (sp.get("store_id") ?? "").trim() || null : null;
+
+  // 권한은 옛 화면과 같은 판정 (포인트 = point · Cash = business) — 서버 가드는 각 API 그대로
+  const pointAction = useAdminRouteAction("/admin/point-charges");
+  const cashAction = useAdminRouteAction("/admin/delivery-ads/cash-charges");
+  const action = tab === "cash" ? cashAction : pointAction;
+
+  const [data, setData] = useState<ListState | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [nonce, setNonce] = useState(0);
+
   const tabs: AdminTabItem[] = [
     { id: "point", label: t("ads_console_c2_charges_tab_point") },
     { id: "cash", label: t("ads_console_c2_charges_tab_cash") },
   ];
-  const tab = resolveAdminTabValue(sp?.get(TAB_PARAM), tabs, "point");
+
+  /** 빠르게 바꾸면 앞 요청을 끊고, 늦게 온 옛 응답이 새 결과를 덮지 않게 */
+  const inflightRef = useRef<AbortController | null>(null);
+  const load = useCallback(async () => {
+    inflightRef.current?.abort();
+    const ctrl = new AbortController();
+    inflightRef.current = ctrl;
+    setLoading(true);
+    setError(null);
+    try {
+      const listUrl = chargeListApiUrl({ tab, status, page, size, storeId });
+      const [res, focusRes] = await Promise.all([
+        fetch(listUrl, { credentials: "include", cache: "no-store", signal: ctrl.signal }),
+        requestId
+          ? fetch(chargeFocusApiUrl(tab, requestId), { credentials: "include", cache: "no-store", signal: ctrl.signal })
+          : Promise.resolve(null),
+      ]);
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; total?: number; requests?: unknown[] };
+      if (ctrl.signal.aborted) return;
+      if (!res.ok || j.ok === false) {
+        setError({ code: j.error ?? null, httpStatus: res.status });
+        return;
+      }
+      const toRow = (r: unknown) =>
+        tab === "point" ? chargeRowOfPoint(r as PointChargeRequest) : chargeRowOfCash(r as CashChargeApiRow);
+      let rows = (j.requests ?? []).map(toRow);
+      if (focusRes?.ok) {
+        const fj = (await focusRes.json().catch(() => null)) as { ok?: boolean; requests?: unknown[] } | null;
+        const hit = (fj?.requests ?? []).map(toRow).find((r) => r.id === requestId) ?? null;
+        rows = withFocusRowFirst(rows, hit);
+      }
+      if (ctrl.signal.aborted) return;
+      setData({ rows, total: typeof j.total === "number" ? j.total : rows.length });
+    } catch {
+      if (ctrl.signal.aborted) return;
+      setError({ code: "network_error" });
+    } finally {
+      if (inflightRef.current === ctrl) {
+        inflightRef.current = null;
+        setLoading(false);
+      }
+    }
+  }, [tab, status, page, size, storeId, requestId]);
+
+  useEffect(() => {
+    void load();
+  }, [load, nonce]);
+  useEffect(() => () => inflightRef.current?.abort(), []);
+
+  const money = (r: ChargeRow) => formatAdsConsoleMoney(r.tab === "point" ? "point" : "cash", r.amount, lang) ?? "—";
+  const methodLabel = (r: ChargeRow) =>
+    r.method
+      ? r.tab === "point"
+        ? pointPaymentMethodLabel(t, r.method as PointPaymentMethod)
+        : ownerCashTopUpMethodLabel(r.method, ko)
+      : null;
+  const summaryOf = (r: ChargeRow) =>
+    [r.applicantName ?? t("ads_v4_f_charge_unnamed"), money(r), r.paidPhp != null ? formatAdminPhp(r.paidPhp) : null, r.evidenceText]
+      .filter(Boolean)
+      .join(" · ");
+
+  const act = async (r: ChargeRow, op: "approve" | "reject") => {
+    if (busyId || !action.allowed) return;
+    setActionError(null);
+    setNotice(null);
+    if (r.tab === "point") {
+      setBusyId(r.id);
+      try {
+        const out = await runPointChargeAction({ requestId: r.id, action: op, ko, summary: summaryOf(r) });
+        if (!out.ok) {
+          if (!out.cancelled) setActionError(resolveAdminApiErrorMessage(out.error, t, "admin_points_err_action_failed"));
+          return;
+        }
+        setNotice(t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject"));
+        setNonce((n) => n + 1);
+      } finally {
+        setBusyId(null);
+      }
+      return;
+    }
+    const c = await confirmAdminAction({
+      level: adminActionLevel(op === "approve" ? "moneyApprove" : "reject"),
+      ko,
+      title: t(op === "approve" ? "ads_v4_f_charge_cash_approve_title" : "ads_v4_f_charge_cash_reject_title"),
+      description: summaryOf(r),
+      confirmLabel: t(op === "approve" ? "ads_v4_f_charge_approve" : "ads_v4_f_charge_reject"),
+      destructive: op === "reject",
+      reasonPlaceholder: t(op === "approve" ? "ads_v4_f_charge_cash_approve_reason_ph" : "ads_v4_f_charge_cash_reject_reason_ph"),
+    });
+    if (!c.ok) return;
+    setBusyId(r.id);
+    try {
+      const res = await fetch("/api/admin/business-cash-charges", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op, requestId: r.id, reason: (c.reason ?? "").trim() }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !j.ok) {
+        // 다른 관리자가 먼저 처리했으면 안내하고 다시 읽는다
+        if (j.error === "not_pending" || j.error === "not_found") {
+          setActionError(t("ads_v4_f_charge_already_done"));
+          setNonce((n) => n + 1);
+          return;
+        }
+        setActionError(
+          resolveAdminApiErrorMessage(j.error ?? (res.status === 403 ? "forbidden" : "action_failed"), t, "admin_points_err_action_failed")
+        );
+        return;
+      }
+      emitAdminQueueChanged("cash_charges");
+      setNotice(t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject"));
+      setNonce((n) => n + 1);
+    } catch {
+      setActionError(resolveAdminApiErrorMessage("network_error", t, "admin_points_err_action_failed"));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   return (
-    <div className="space-y-4 p-4" data-ads-console-charges="1">
-      <AdminPageHeader titleKey="ads_console_c2_charges_title" descriptionKey="ads_console_c2_charges_desc" />
+    <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-charges="1">
+      <AdminPageHeader titleKey="ads_console_c2_charges_title" descriptionKey="ads_v4_f_charges_desc" />
       <AdminTabs
         tabs={tabs}
         param={TAB_PARAM}
         ariaLabel={t("ads_console_c2_charges_title")}
         defaultValue="point"
-        resetParams={["page", "status", "q", "storeId", "store_id"]}
+        resetParams={["page", "status", "requestId", "store_id"]}
       />
-      <div className="[&_[data-admin-page-header]]:hidden [&_h1]:hidden" data-ads-console-charges-panel={tab}>
-        {tab === "cash" ? <AdminDeliveryAdCashChargeQueuePage /> : <AdminPointChargeListPage />}
-      </div>
+      <AdsConsoleFilterPanel>
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("ads_v4_f_charge_col_status")}>
+          <span className="w-20 shrink-0 text-[13px] text-sam-muted">{t("ads_v4_f_charge_col_status")}</span>
+          {CHARGE_STATUS_FILTERS.map((v) => (
+            <AdminChipButton key={v} selected={status === v} onClick={() => setParams({ status: v === "open" ? null : v, requestId: null })}>
+              {t(STATUS_KEY[v])}
+            </AdminChipButton>
+          ))}
+        </div>
+        {storeId ? (
+          <div className="flex flex-wrap items-center gap-2 text-[13px]" data-ads-console-charges-store-filter="1">
+            <span className="text-sam-muted">{t("ads_v4_f_charge_store_filter")}</span>
+            <AdminActionButton size="sm" variant="secondary" onClick={() => setParams({ store_id: null })}>
+              {t("ads_v4_f_charge_store_filter_clear")}
+            </AdminActionButton>
+          </div>
+        ) : null}
+      </AdsConsoleFilterPanel>
+
+      {!action.allowed && action.reason ? (
+        <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
+          {t("ads_v4_f_charge_no_permission", { reason: action.reason })}
+        </p>
+      ) : null}
+      {actionError ? (
+        <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
+          {actionError}
+        </p>
+      ) : null}
+      {notice ? (
+        <p role="status" className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[13px] text-sam-fg">
+          {notice}
+        </p>
+      ) : null}
+
+      {error ? (
+        <AdminErrorState ko={ko} code={error.code} httpStatus={error.httpStatus} onRetry={() => setNonce((n) => n + 1)} />
+      ) : loading && !data ? (
+        <AdminLoadingState ko={ko} />
+      ) : !data || data.rows.length === 0 ? (
+        <AdminEmptyState ko={ko} message={t("ads_v4_f_charge_empty")} />
+      ) : (
+        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+          <table className="w-full min-w-[52rem] border-collapse text-left text-[13px]" data-ads-console-charges-table={tab}>
+            <thead className="bg-sam-app text-[12px] text-sam-muted">
+              <tr>
+                <th className="px-3 py-2 font-semibold">{t("ads_v4_f_charge_col_time")}</th>
+                <th className="px-3 py-2 font-semibold">{t("ads_v4_f_charge_col_applicant")}</th>
+                <th className="px-3 py-2 text-right font-semibold">{t("ads_v4_f_charge_col_amount")}</th>
+                <th className="px-3 py-2 font-semibold">{t("ads_v4_f_charge_col_evidence")}</th>
+                <th className="px-3 py-2 font-semibold">{t("ads_v4_f_charge_col_status")}</th>
+                <th className="px-3 py-2 text-right font-semibold">{t("ads_v4_f_charge_col_action")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((r) => {
+                const method = methodLabel(r);
+                const disabled = busyId != null || !action.allowed;
+                return (
+                  <tr
+                    key={r.id}
+                    className={`border-t border-sam-border align-top ${r.id === requestId ? "bg-sam-app" : ""}`}
+                    data-ads-console-charge-row={r.id}
+                    data-ads-console-charge-state={r.state}
+                  >
+                    <td className="whitespace-nowrap px-3 py-2 text-[12px] text-sam-muted">
+                      {r.requestedAt ? `${formatAdminManilaDateTime(r.requestedAt)} PHT` : "—"}
+                    </td>
+                    <td className="px-3 py-2">
+                      <Link href={r.applicantHref} className="text-sam-fg underline">
+                        {r.applicantName ?? t("ads_v4_f_charge_unnamed")}
+                      </Link>
+                      <p className="text-[12px] text-sam-muted">
+                        {t(r.tab === "point" ? "ads_v4_f_charge_who_member" : "ads_v4_f_charge_who_store")}
+                      </p>
+                    </td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right">
+                      <p className="text-[14px] font-semibold tabular-nums text-sam-fg">{money(r)}</p>
+                      {r.paidPhp != null ? (
+                        <p className="text-[12px] tabular-nums text-sam-muted">
+                          {t("ads_v4_f_charge_paid", { amount: formatAdminPhp(r.paidPhp) })}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td
+                      className="max-w-[16rem] break-words px-3 py-2"
+                      data-ads-console-charge-evidence={r.evidenceText || r.evidenceImageUrl ? "1" : "missing"}
+                    >
+                      {method ? <p className="text-[12px] text-sam-muted">{method}</p> : null}
+                      {r.evidenceText ? (
+                        <p className="text-sam-fg">{r.evidenceText}</p>
+                      ) : (
+                        <p className="text-sam-danger">{t("ads_v4_f_charge_no_evidence")}</p>
+                      )}
+                      {r.evidenceImageUrl ? (
+                        <a
+                          href={r.evidenceImageUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[12px] font-semibold text-sam-primary underline"
+                        >
+                          {t("ads_v4_f_charge_receipt")}
+                        </a>
+                      ) : null}
+                      {r.appleTxn ? (
+                        <Link
+                          href={`/admin/apple-iap?txn=${encodeURIComponent(r.appleTxn)}`}
+                          className="block text-[12px] font-semibold text-sam-primary underline"
+                        >
+                          {t("apple_iap_admin_link_apple")}
+                        </Link>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2">
+                      <p className={`font-semibold ${STATE_TONE[r.state]}`}>{t(STATE_KEY[r.state])}</p>
+                      {r.decidedAt ? <p className="text-[12px] text-sam-muted">{formatAdminManilaDateTime(r.decidedAt)} PHT</p> : null}
+                      {r.rejectReason ? (
+                        <p className="max-w-[14rem] break-words text-[12px] text-sam-fg">
+                          {t("ads_v4_f_charge_reject_reason", { reason: r.rejectReason })}
+                        </p>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-2">
+                      {r.canAct ? (
+                        <div className="flex justify-end gap-2">
+                          <AdminActionButton
+                            size="sm"
+                            variant="secondary"
+                            disabled={disabled}
+                            onClick={() => void act(r, "approve")}
+                            data-ads-console-charge-approve={r.id}
+                          >
+                            {t("ads_v4_f_charge_approve")}
+                          </AdminActionButton>
+                          <AdminActionButton
+                            size="sm"
+                            variant="secondary"
+                            className="text-sam-danger"
+                            disabled={disabled}
+                            onClick={() => void act(r, "reject")}
+                            data-ads-console-charge-reject={r.id}
+                          >
+                            {t("ads_v4_f_charge_reject")}
+                          </AdminActionButton>
+                        </div>
+                      ) : (
+                        <p className="text-right text-[12px] text-sam-muted">—</p>
+                      )}
+                      {r.tab === "point" ? (
+                        <Link
+                          href={`/admin/point-charges/${encodeURIComponent(r.id)}`}
+                          className="mt-1 block text-right text-[12px] text-sam-muted underline"
+                        >
+                          {t("ads_v4_f_charge_point_detail")}
+                        </Link>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {data && data.total > 0 ? (
+        <AdminPagination
+          ko={ko}
+          page={page}
+          size={size}
+          total={data.total}
+          onPageChange={(p) => setParams({ page: String(p) })}
+          onSizeChange={(s) => setParams({ size: String(s), page: null })}
+          disabled={loading}
+        />
+      ) : null}
     </div>
   );
 }

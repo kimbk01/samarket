@@ -69,13 +69,14 @@ Interruptive 팝업 resolve(`/api/platform-popup/resolve`)와 **경로·presenta
 
 | Variant | 소스 픽셀 | Aspect | 최소 원본 | 역할 |
 |---|---|---|---|---|
-| `default` | **1280×320** | 4:1 | ≥960×240 | 휴대폰 띠 (**필수**) |
-| `tablet` | **2560×320** | 8:1 | ≥1920×240 | 태블릿 띠 (선택) |
-| `logo` | **256×256** | 1:1 | ≥96×96 | 크롬 로고 (선택) |
+| `default` | **1280×320** | 4:1 | ≥960×240 | 휴대폰 띠 (**선택** · v4 2026-12-01 — 없으면 8:1 띠를 글씨 자리부터 보이게 잘라 씀) |
+| `tablet` | **2560×320** | 8:1 | ≥1920×240 | 태블릿 띠 (**필수** · v4 2026-12-01) |
+| `logo` | **256×256** | 1:1 | ≥96×96 | 크롬 로고 (**필수** · v4 2026-12-01) |
 
 - 슬롯 높이 상한 **106px** (`DIBAY_PTR_MAX_PX`) · 임계 **58px** (`DIBAY_PTR_THRESHOLD_PX`)
 - 기기 판정: 슬롯 폭 **≥ 600px** → tablet, 아니면 default (`PTR_BAND_TABLET_MIN_VIEWPORT_PX`)
 - 태블릿에 tablet 띠 없으면 **미노출** (phone 띠 확대 금지)
+- 휴대폰에 phone 띠가 없으면 tablet 띠를 태블릿 배치(높이 106 고정)로 그리고 글씨 자리(safeZone 시작) 8px 앞부터 보이게 잘라 쓴다(띠 밖으로 나가지 않음) — `pickPtrBandForDevice` (`lib/platform-popup/ptr-reveal-contract.ts`) 단일 판정 (v4 §3-7 · 2026-12-01)
 - 앱·관리자 미리보기는 `computePtrBandLayout` **단일 권위**
 
 ---
@@ -87,7 +88,7 @@ Interruptive 팝업 resolve(`/api/platform-popup/resolve`)와 **경로·presenta
 | Audience `all` | 로그인·비로그인 포함 전원 (명시적 공개) |
 | Audience `allowlist` | UID 목록만 · **빈 목록 = nobody** · anon = nobody (fail-closed) |
 | Surface | 캠페인 surfaces ∩ pathname→`resolveDibaySurface` (광고 표면만) |
-| 광고 표면 | COMMUNITY · TRADE · DELIVERY · DELIVERY_OWNER · ADMIN · MYPAGE |
+| 광고 표면 | **HOME(앱 홈 `/`·`/home`)** · COMMUNITY · TRADE · DELIVERY(DIPICK 홈·업종 목록) · DELIVERY_OWNER · ADMIN · MYPAGE — 고객 화면 6곳 = 앱 홈 · 내정보 · 정보공유 · 마켓 · DIPICK 홈 · 업종 목록 (v4 7-21: 앱 홈 누락 정정, `resolveDibaySurface` 코드 그대로) |
 | 비광고 | MESSENGER · CALL · PAYMENT · ORDER_CRITICAL 등 — PTR 광고 미조회 |
 
 QA 캠페인 `5f811614-b537-4603-908b-972f16591ba6`: **paused + allowlist(aaaa만)** — Owner 승인 없이 `all` 전환 금지.
@@ -205,3 +206,14 @@ QA 캠페인 `5f811614-b537-4603-908b-972f16591ba6`: **paused + allowlist(aaaa�
 - QA 캠페인 **paused + allowlist** 유지
 - Owner 승인 없는 전체 공개(`all`) 금지
 - tip SHA 외 무단 재배포·기능 재설계 금지 (재개는 Owner reopen)
+
+---
+
+## 11. 광고 설계 v4 반영 (2026-12-01 · Owner 「권장안대로 승인」 · `docs/audit/ads-contract-redesign-2026-11-30/plan-v4.html`)
+
+- 화면 목록에 앱 홈 추가(문서 누락 정정 · 코드는 이미 `HOME`) — 7-21.
+- 그림: 8:1 띠 + 로고 필수, 4:1 휴대폰 띠는 선택(없으면 글씨 자리부터 보이게 자동 자르기) — §3.
+- 어드민 순서: 「위가 먼저」로 보이고 끌어서 정한다. 저장할 때 어드민이 큰 숫자 먼저(고객 정렬 그대로)로 변환한다.
+
+### 변경 이력
+- 2026-12-01 v4 7-21 — 화면 목록 앱 홈 · 그림 필수 변형(띠 8:1 + 로고) · 어드민 순서 「위가 먼저」 (작업자 F).

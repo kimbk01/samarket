@@ -13,6 +13,7 @@ import {
   getOrCreatePlatformPopupAppSessionId,
 } from "@/lib/platform-popup/popup-app-session";
 import type { PtrRevealAd } from "@/lib/platform-popup/ptr-reveal-payload";
+import { pickPtrBandForDevice } from "@/lib/platform-popup/ptr-reveal-contract";
 import { notePromotionDeviceStateWrite } from "@/lib/platform-promotion-lifecycle/client-record-content-visit";
 import { frequencyModeToDismissSuppressMode, isFrequencySuppressMode } from "@/lib/platform-popup/dismiss-ssot";
 import {
@@ -221,7 +222,8 @@ export function ensurePtrRevealAd(
         }).finally(() => clearTimeout(timer));
         const json = (await res.json().catch(() => null)) as { ad?: PtrRevealAd | null } | null;
         const ad = res.ok ? (json?.ad ?? null) : null;
-        const band = ad ? (deviceVariant === "tablet" ? ad.bands.tablet : ad.bands.default) : null;
+        // v4 §3-7: 휴대폰 띠가 없으면 태블릿 띠(가운데 자르기) — 앱 렌더와 같은 판정
+        const band = ad ? (pickPtrBandForDevice(ad.bands, deviceVariant)?.band ?? null) : null;
         if (ad && band && (await decodeImage(band.imageUrl))) {
           if (ad.bands.logo) await decodeImage(ad.bands.logo.imageUrl);
           next = { status: "ready", at: Date.now(), ad, variant: deviceVariant };
@@ -279,7 +281,8 @@ export function finishPtrRevealExposure(pathname: string | null | undefined, ad:
         durationSeconds: mode === "DURATION" ? ad.suppressionDurationSeconds : undefined,
         timezone: ad.timezone,
         // CAMPAIGN 숨김 = 본 띠(휴대폰 띠 소재 id) 기준 — 띠를 바꾸면 다시 노출
-        campaignRevision: mode === "CAMPAIGN" ? ad.revision ?? ad.bands.default.creativeId : undefined,
+        campaignRevision:
+          mode === "CAMPAIGN" ? ad.revision ?? (ad.bands.default ?? ad.bands.tablet)?.creativeId : undefined,
       }),
     })
       .then((res) => {

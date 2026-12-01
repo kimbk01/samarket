@@ -77,6 +77,8 @@ type PatchBody = {
   monthlyFeeMinor?: number | null;
   advertisingDiscountPercent?: number;
   acceptingNewMembers?: boolean;
+  /** Partner 동시 저장 확인 — 화면이 읽은 version (광고 설계 v4 7-7) */
+  expectedVersion?: number;
 };
 
 /** PATCH — canonical Admin commercial writes (server authority). */
@@ -182,6 +184,7 @@ export async function PATCH(req: NextRequest) {
         additionalDayPriceMinor: body.additionalDayPriceMinor ?? null,
         minimumExtensionDays: body.minimumExtensionDays,
         maximumExtensionDays: body.maximumExtensionDays,
+        expectedUpdatedAt: typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt : undefined,
         actorUserId,
         reason,
       });
@@ -193,6 +196,7 @@ export async function PATCH(req: NextRequest) {
         advertisingDiscountPercent: Number(body.advertisingDiscountPercent ?? 0),
         enabled: body.enabled,
         acceptingNewMembers: body.acceptingNewMembers,
+        expectedVersion: Number.isInteger(body.expectedVersion) ? Number(body.expectedVersion) : undefined,
         actorUserId,
         reason,
       });

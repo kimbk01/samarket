@@ -98,13 +98,12 @@ import { Fragment } from "react";
 import { FeedAdBannerCarousel } from "@/components/ads/FeedAdBannerCarousel";
 import { EventPromotionHeroBanner } from "@/components/platform-events/EventPromotionHeroBanner";
 import { postHasTradePromotionOverlay } from "@/lib/promotion/trade-promotion-overlay";
-import { feedAdPoolRefreshDelayMs, type FeedAdPublicCampaign } from "@/lib/ads/feed-ad-public-projection";
+import { useFeedAdPool } from "@/lib/ads/use-feed-ad-pool";
 import {
   feedAdSlotSeed,
   shouldInjectFeedAdAtContentIndex,
 } from "@/lib/ads/feed-ad-slot-policy";
 import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
-import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { useTradeListCompositionMap } from "@/lib/trade/category-form/use-trade-list-composition-map";
 import {
   clearTradeListPresentationSession,
@@ -177,6 +176,9 @@ function readClientHomeListBoot(options: GetPostsForHomeOptions): GetPostsForHom
   if (typeof window === "undefined") return null;
   return peekCachedPostsForHome(options);
 }
+
+/** 마켓 홈 피드 배너 풀 요청 (자리 = TRADE_HOME) */
+const TRADE_HOME_FEED_AD_POOL_QUERY = new URLSearchParams({ domain: "trade", placement: "TRADE_HOME", pool: "1" }).toString();
 
 export function HomeProductList({
   initialHomeTradeFeed,
@@ -494,6 +496,14 @@ export function HomeProductList({
    * (광고 어드민 통합 설계 §6 · 정보공유와 같은 규칙: 앱 열기·당겨 새로고침마다 무작위).
    */
   const [tradeHomeAdShuffleEpoch, setTradeHomeAdShuffleEpoch] = useState(0);
+  /** Feed Banner pool — 자리마다 한 번 · 서버 `validUntil` · 당겨서 새로고침 1회 (`useFeedAdPool`) */
+  const { pool: feedAdPool, refresh: refreshFeedAdPool } = useFeedAdPool(TRADE_HOME_FEED_AD_POOL_QUERY, null, {
+    /** 30분 이상 숨겨졌다 돌아오면 자리·순서 다시 섞기 (당겨서 새로고침과 같은 씨앗 새로 만들기) */
+    onLongResume: () => {
+      renewFeedAdSessionId("trade:home");
+      setTradeHomeAdShuffleEpoch((n) => n + 1);
+    },
+  });
 
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
     invalidateHomePostsCache({ notifyListReload: false });
@@ -515,12 +525,14 @@ export function HomeProductList({
           clearTradeListPresentationSession(browseIdentityKey);
           renewFeedAdSessionId("trade:home");
           setTradeHomeAdShuffleEpoch((n) => n + 1);
+          // 광고 풀도 다시 받는다 — 어드민에서 새로 켠·재개한 광고가 열린 앱에 나오게 (2026-12-01)
+          refreshFeedAdPool();
         },
       });
     } finally {
       ptrRefreshInFlightRef.current = false;
     }
-  }, [load, browseIdentityKey]);
+  }, [load, browseIdentityKey, refreshFeedAdPool]);
 
   const tradePullRefreshRegister =
     pullRefreshRouteKey != null ? (
@@ -900,39 +912,6 @@ export function HomeProductList({
       tradeHomeGridColumnCount,
     ]
   );
-  /** Feed Banner pool — one fetch per surface (slot selection is local). Community FIX-8 parity. */
-  const [feedAdPool, setFeedAdPool] = useState<FeedAdPublicCampaign[] | null>(null);
-  /** PV-3 — 서버가 정한 `validUntil` 에 다시 부른다(화면은 기간을 판정하지 않는다). */
-  const [feedAdPoolTick, setFeedAdPoolTick] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-    const qs = new URLSearchParams({
-      domain: "trade",
-      placement: "TRADE_HOME",
-      pool: "1",
-    });
-    const key = `feed-ad-pool:${qs.toString()}`;
-    void runSingleFlight(key, async () => {
-      const r = await fetch(`/api/feed-ads/active?${qs.toString()}`, {
-        credentials: "include",
-      });
-      return (await r.json()) as { campaigns?: FeedAdPublicCampaign[]; validUntil?: string | null };
-    })
-      .then((j) => {
-        if (cancelled) return;
-        setFeedAdPool(Array.isArray(j.campaigns) ? j.campaigns : []);
-        const delay = feedAdPoolRefreshDelayMs(j.validUntil);
-        if (delay != null) refreshTimer = setTimeout(() => setFeedAdPoolTick((n) => n + 1), delay);
-      })
-      .catch(() => {
-        if (!cancelled) setFeedAdPool([]);
-      });
-    return () => {
-      cancelled = true;
-      if (refreshTimer) clearTimeout(refreshTimer);
-    };
-  }, [feedAdPoolTick]);
 
   /**
    * CUT H: silent fetch must not apply incoming order (auto unshift).

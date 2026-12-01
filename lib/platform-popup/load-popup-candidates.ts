@@ -207,8 +207,9 @@ export async function loadPlatformPopupCandidates(
       };
       bands[variant] = asset;
       ptrBandsByCampaign.set(row.campaign_id, bands);
-      // 자격 판정용 대표 소재 = 휴대폰 띠(default)
+      // 자격 판정용 대표 소재 = 휴대폰 띠(default), 없으면 태블릿 띠 (광고 설계 v4 §3-7 — `ptrBandRepresentativeVariant`)
       if (variant === "default") creativeByCampaign.set(row.campaign_id, row);
+      else if (variant === "tablet" && !bands.default) creativeByCampaign.set(row.campaign_id, row);
       continue;
     }
     if (!creativeByCampaign.has(row.campaign_id)) creativeByCampaign.set(row.campaign_id, row);

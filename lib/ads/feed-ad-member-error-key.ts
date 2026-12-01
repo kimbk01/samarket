@@ -24,7 +24,8 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   topic_not_targetable: "feed_ad_req_topic_not_targetable",
   creatives_required: "feed_ad_req_need_image",
   creatives_max_three: "feed_ad_req_need_image",
-  creatives_max_one: "feed_ad_req_need_image",
+  /** 결함 7-12 (광고 설계 v4): 라운지 그림 2장 이상 → 「그림은 1장만 올릴 수 있어요」 */
+  creatives_max_one: "ads_v4_d_one_image_only",
   destination_required: "feed_ad_req_dest_required",
   destination_id_required: "feed_ad_req_need_own",
   external_url_required: "feed_ad_req_need_https",

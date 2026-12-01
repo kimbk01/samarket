@@ -188,7 +188,7 @@ describe("D-05 연장 중 본문 터치·스크롤 즉시 접힘 · 헤더 CTA �
     });
     // 띠 이미지 표시 → 노출 기록 → 저장소에 「광고 띠 보임」
     await act(async () => {
-      ref.reveal?.onImageShown(AD.bands.default.imageUrl);
+      ref.reveal?.onImageShown(AD.bands.default!.imageUrl);
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);

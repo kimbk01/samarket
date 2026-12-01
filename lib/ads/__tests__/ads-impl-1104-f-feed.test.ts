@@ -122,13 +122,19 @@ describe("PV-3 공개 응답 · DS-3 · DS-4 노출 단계 대상 확인", () =>
     });
   }
 
-  it("서버가 기간 안 · 목적지 있음 · 대상 공개인 것만 보낸다 (없음·삭제 글·끝난 이벤트·비공개 매장·기간 끝 제외)", async () => {
+  it("서버는 기간 안인 배너를 모두 보낸다 — 연결 대상이 없음·삭제 글·끝난 이벤트·비공개 매장이면 배너는 나오고 연결만 끊는다 (Owner 2026-12-01 「연결된 글과 배너는 상관없다」) · 기간 끝은 제외", async () => {
     const fake = seed();
     sbRef.current = fake.sb;
     const res = await activeGET(new NextRequest("http://x/api/feed-ads/active?domain=trade&placement=TRADE_HOME&pool=1"));
     const j = (await res.json()) as { campaigns: Row[]; validUntil: string | null };
-    expect(j.campaigns.map((c) => c.id)).toEqual(["c-ok"]);
-    expect(j.campaigns[0]!.advertiserName).toBe("좋은 매장");
+    const ids = j.campaigns.map((c) => c.id as string).sort();
+    expect(ids).toEqual(["c-deleted-post", "c-ended-event", "c-none", "c-ok", "c-private-store"].sort());
+    expect(ids).not.toContain("c-expired");
+    const byId = new Map(j.campaigns.map((c) => [c.id as string, c]));
+    expect(byId.get("c-ok")!.advertiserName).toBe("좋은 매장");
+    const slideType = (id: string) => ((byId.get(id)!.slides as Row[])[0] as Row).destinationType;
+    for (const id of ["c-none", "c-deleted-post", "c-ended-event", "c-private-store"]) expect(slideType(id), id).toBe("none");
+    expect(slideType("c-ok")).not.toBe("none");
     expect(j.validUntil).toBe(future);
   });
 
@@ -177,9 +183,23 @@ describe("DS-2 매장 목적지 = slug", () => {
 describe("FB-A10 자리 없음 트리거 → 409 + 코드 capacity_full (문구는 화면 · 2026-11-30)", () => {
   const capFail = (t: string, p: Row) => (t === "feed_ad_campaigns" && ("end_at" in p || "status" in p) ? "feed_ad_pool_capacity_full" : null);
   it("보상 연장", async () => {
-    const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1", { status: "paused" })] }, { failUpdate: capFail });
+    // 무료 연장은 회원 신청 배너만(누적 상한 · 광고 설계 v4 G3) — 운영 배너는 수정에서 기간을 고친다
+    const fake = makeFakeSb(
+      {
+        feed_ad_campaigns: [camp("c1", { status: "paused", source: "MEMBER_REQUESTED", request_id: "r1" })],
+        feed_ad_requests: [{ id: "r1", product_id: "p7", duration_days: 90 }],
+        feed_ad_products: [{ id: "p7", extend_max_days: 90 }],
+      },
+      { failUpdate: capFail }
+    );
     const r = await adminCompensateExtendFeedAdCampaign(fake.sb, { adminUserId: "a1", campaignId: "c1", requestedDays: 3, reason: "보상" });
     expect(r).toEqual({ ok: false, error: "capacity_full", httpStatus: 409 });
+    const op = makeFakeSb({ feed_ad_campaigns: [camp("c2", { status: "paused" })] }, { failUpdate: capFail });
+    expect(await adminCompensateExtendFeedAdCampaign(op.sb, { adminUserId: "a1", campaignId: "c2", requestedDays: 3, reason: "보상" })).toEqual({
+      ok: false,
+      error: "operator_use_edit",
+      httpStatus: 409,
+    });
   });
   it("수정", async () => {
     const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1")] }, { failUpdate: capFail });
@@ -351,6 +371,24 @@ describe("회원 API — D-6 공개 사유만 · 내부 메모 0 · D-7 자리 �
     expect(res.status).toBe(400);
     expect(await res.json()).toMatchObject({ error: "destination_required" });
     expect(spendUserPoints).not.toHaveBeenCalled();
+  });
+
+  it("POST DS-3 예외 (Owner 2026-12-01): 라운지 신청 「연결 없음 (그림만)」 저장 · 마켓은 그대로 거부", async () => {
+    const lounge = { ...product, id: "feed_banner_community_7", domain: "community" };
+    const fake = makeFakeSb({ feed_ad_products: [lounge] });
+    sbRef.current = fake.sb;
+    const res = await post({
+      ...postBody,
+      productId: lounge.id,
+      placement: "COMMUNITY_HOME",
+      destinationType: "none",
+      destinationUrl: "",
+      creatives: [{ imageUrl: "https://cdn.example.com/a.png", imageUrlWide: "https://cdn.example.com/w.png" }],
+    });
+    const j = (await res.json()) as Row;
+    expect(res.status, JSON.stringify(j)).toBe(200);
+    expect(j).toMatchObject({ ok: true, status: "pending_review" });
+    expect(fake.tables.feed_ad_requests?.[0]).toMatchObject({ domain: "community", destination_type: "none", destination_id: "", destination_url: "" });
   });
 
   it("POST D-8: 관리자가 종료한 광고(신청 행은 active 로 남음) 뒤 새 신청 허용 · 진행 중이면 그대로 막음(FB-M01)", async () => {

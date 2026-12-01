@@ -49,6 +49,7 @@ import {
   type LaunchIntroPoolAdminItem,
 } from "@/lib/launch-intro/pool-admin-view";
 import { isoToManilaLocal, manilaLocalToIso } from "@/lib/launch-intro/schedule";
+import { adsCopyName } from "@/lib/admin/ads-console/copy-prefill";
 
 /** 결함 2: 소재 언어 칩·목록 표시 */
 export const LAUNCH_INTRO_LOCALE_KEY: Record<LaunchIntroPoolLocale, MessageKey> = {
@@ -93,6 +94,7 @@ function Field({ n, label, help, children }: { n: number; label: string; help?: 
 
 export function LaunchIntroCreativeEditor({
   item,
+  copyOf = null,
   nextSortOrder,
   canWrite,
   onDone,
@@ -100,6 +102,11 @@ export function LaunchIntroCreativeEditor({
 }: {
   /** null = 새 인트로 */
   item: LaunchIntroPoolAdminItem | null;
+  /**
+   * 광고 상세 「복사」(`?copyFrom=소재 id`) — 새 인트로의 처음 값 = 원본(이름 + 「 복사본」·그림·배경·표시 시간·누르면 이동·종류·언어) ·
+   * 기간 비움 · 저장은 꺼진 채가 기본. 새 그림을 고르지 않으면 원본 그림을 기존 복제 API(`duplicateOf`)로 쓰고 나머지 칸을 저장한다.
+   */
+  copyOf?: LaunchIntroPoolAdminItem | null;
   nextSortOrder: number;
   canWrite: boolean;
   onDone: (message: string) => void;
@@ -107,15 +114,22 @@ export function LaunchIntroCreativeEditor({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  const initialCta = parseLaunchIntroCtaHref(item?.cta_href);
-  const [kind, setKind] = useState<LaunchIntroPoolKind>(item?.kind ?? "ad");
-  const [locale, setLocale] = useState<LaunchIntroPoolLocale>(item?.locale ?? "all");
-  const [name, setName] = useState(item?.name ?? "");
+  const src = item ?? copyOf;
+  const initialCta = parseLaunchIntroCtaHref(src?.cta_href);
+  const [kind, setKind] = useState<LaunchIntroPoolKind>(src?.kind ?? "ad");
+  const [locale, setLocale] = useState<LaunchIntroPoolLocale>(src?.locale ?? "all");
+  const [name, setName] = useState(() =>
+    item
+      ? item.name
+      : copyOf
+        ? adsCopyName(copyOf.name, (n) => t("ads_console_copy_name_suffix", { name: n }), LAUNCH_INTRO_POOL_NAME_MAX)
+        : ""
+  );
   const [file, setFile] = useState<File | null>(null);
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [fileSize, setFileSize] = useState<{ width: number; height: number } | null>(null);
-  const [bg, setBg] = useState(item?.background_color ?? LAUNCH_INTRO_POOL_DEFAULT_BG);
-  const [durationMs, setDurationMs] = useState(item?.duration_ms ?? LAUNCH_INTRO_POOL_DURATION_DEFAULT_MS);
+  const [bg, setBg] = useState(src?.background_color ?? LAUNCH_INTRO_POOL_DEFAULT_BG);
+  const [durationMs, setDurationMs] = useState(src?.duration_ms ?? LAUNCH_INTRO_POOL_DURATION_DEFAULT_MS);
   const [ctaType, setCtaType] = useState<LaunchIntroCtaType>(initialCta.type);
   const [ctaValues, setCtaValues] = useState<Record<LaunchIntroCtaType, string>>(() => ({
     none: "",
@@ -125,7 +139,7 @@ export function LaunchIntroCreativeEditor({
     external: "",
     [initialCta.type]: initialCta.value,
   }));
-  const [adLabel, setAdLabel] = useState(item?.show_ad_label ?? true);
+  const [adLabel, setAdLabel] = useState(src?.show_ad_label ?? true);
   const [startLocal, setStartLocal] = useState(item?.start_at ? isoToManilaLocal(item.start_at) : "");
   const [endLocal, setEndLocal] = useState(item?.end_at ? isoToManilaLocal(item.end_at) : "");
   const [busy, setBusy] = useState<null | "upload" | "save">(null);
@@ -140,8 +154,8 @@ export function LaunchIntroCreativeEditor({
   );
 
   const effectiveAdLabel = kind === "ad" ? true : adLabel;
-  const imageUrl = fileUrl ?? item?.image_url ?? null;
-  const imageSize = fileSize ?? (item ? { width: item.image_width, height: item.image_height } : null);
+  const imageUrl = fileUrl ?? src?.image_url ?? null;
+  const imageSize = fileSize ?? (src ? { width: src.image_width, height: src.image_height } : null);
   const disabled = !canWrite || busy !== null;
 
   const body = useMemo(() => {
@@ -162,7 +176,7 @@ export function LaunchIntroCreativeEditor({
 
   const save = async (turnOn: boolean) => {
     setError(null);
-    if (!item && !file) return setError(launchIntroPoolErrorText("image_required", t));
+    if (!item && !file && !copyOf) return setError(launchIntroPoolErrorText("image_required", t));
     if (ctaType !== "none" && !body.ctaHref) return setError(launchIntroPoolErrorText("cta_pick_required", t));
     const pre = validateLaunchIntroPoolInput(body, { partial: false });
     if (!pre.ok) return setError(launchIntroPoolErrorText(pre.error, t));
@@ -186,6 +200,22 @@ export function LaunchIntroCreativeEditor({
         status,
         expectedUpdatedAt: item.updated_at,
       });
+    } else if (copyOf && !file) {
+      // 복사 · 원본 그림 그대로 — 기존 복제(`duplicateOf` · 꺼진 채) 다음 이 화면 값으로 저장(판 번호 = 복제 결과)
+      setBusy("save");
+      const dup = await launchIntroPoolRequest(LAUNCH_INTRO_POOL_API, "POST", { duplicateOf: copyOf.id, name: body.name });
+      if (!dup.ok) {
+        res = dup;
+      } else {
+        const created = (dup.json.item ?? {}) as { id?: string; updated_at?: string };
+        res = created.id
+          ? await launchIntroPoolRequest(`${LAUNCH_INTRO_POOL_API}/${created.id}`, "PATCH", {
+              ...body,
+              status,
+              expectedUpdatedAt: created.updated_at,
+            })
+          : { ok: false as const, status: 500, error: "save_failed" };
+      }
     } else {
       setBusy("upload");
       let draftPath: string;
@@ -218,7 +248,7 @@ export function LaunchIntroCreativeEditor({
 
   return (
     <AdminCard>
-      <div className="space-y-4 px-4 py-4 sm:px-5" data-launch-intro-editor={item ? "edit" : "new"}>
+      <div className="space-y-4 px-4 py-4 sm:px-5" data-launch-intro-editor={item ? "edit" : copyOf ? "copy" : "new"}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="sam-text-section-title font-semibold text-sam-fg">
             {item ? t("admin_launch_intro_v3_editor_title_edit") : t("admin_launch_intro_v3_editor_title_new")}
@@ -296,6 +326,11 @@ export function LaunchIntroCreativeEditor({
                   }}
                 />
               )}
+              {!item && copyOf && !file ? (
+                <p className="sam-text-helper text-sam-muted" data-launch-intro-copy-image="">
+                  {t("ads_console_copy_image_kept")}
+                </p>
+              ) : null}
             </Field>
 
             <Field n={5} label={t("admin_launch_intro_v3_f_bg")} help={t("admin_launch_intro_v3_f_bg_help")}>

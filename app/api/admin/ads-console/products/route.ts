@@ -1,0 +1,145 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { createFeedAdProduct, deleteFeedAdProduct } from "@/lib/ads/feed-ad-products";
+import { feedAdProductTitle } from "@/lib/ads/feed-ad-product-title";
+import {
+  createPopupAdPackage,
+  deleteDeliveryAdPackage,
+  deletePopupAdPackage,
+} from "@/lib/admin/ads-console/c2/product-periods-server";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+/**
+ * 광고 상품·가격 카드 — 기간 추가(POST)·빼기(DELETE) (설계 v4 · 6-6 · 7-7).
+ * 권한 = 그 상품의 기존 가격 수정과 같은 키: 피드 배너·매장 팝업 = ads · DIPICK 기간 빼기 = business
+ *   (DIPICK 기간 추가는 기존 `PATCH /api/admin/delivery-ads/commercial` op create_package 를 그대로 쓴다).
+ * 사유 필수 · 감사 1행 · 빼기는 처음 읽은 updated_at 이 다르면 409(덮어쓰지 않음) · 산 기록이 있으면 409 in_use.
+ */
+type Body = {
+  source?: string;
+  id?: string;
+  expectedUpdatedAt?: string;
+  domain?: string;
+  communityScope?: string | null;
+  durationDays?: number;
+  pointCost?: number;
+  priceMinor?: number;
+  isActive?: boolean;
+  extendMaxDays?: number | null;
+  reason?: string;
+};
+
+const statusOf = (code: string) =>
+  code === "stale_updated_at" || code === "in_use" || code === "duplicate_days"
+    ? 409
+    : code === "not_found"
+      ? 404
+      : code === "forbidden"
+        ? 403
+        : 400;
+
+async function readBody(req: NextRequest): Promise<Body | null> {
+  try {
+    return (await req.json()) as Body;
+  } catch {
+    return null;
+  }
+}
+
+export async function POST(req: NextRequest): Promise<NextResponse> {
+  const gate = await requireAdminPermission("ads");
+  if (!gate.ok) return gate.response;
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
+  const body = await readBody(req);
+  if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  const reason = parseAdminReason(body.reason);
+  if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  const source = String(body.source ?? "");
+
+  if (source === "feed") {
+    const domain = body.domain === "trade" ? "trade" : body.domain === "community" ? "community" : null;
+    if (!domain) return NextResponse.json({ ok: false, error: "invalid_domain" }, { status: 400 });
+    const days = Math.floor(Number(body.durationDays));
+    const result = await createFeedAdProduct(sb, {
+      domain,
+      communityScope: body.communityScope === "all" ? "all" : body.communityScope === "topic" ? "topic" : null,
+      durationDays: days,
+      pointCost: Number(body.pointCost),
+      isActive: body.isActive === true,
+      extendMaxDays: body.extendMaxDays ?? null,
+      titleKo: feedAdProductTitle("ko", { domain, durationDays: days }),
+      titleEn: feedAdProductTitle("en", { domain, durationDays: days }),
+    });
+    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: statusOf(result.error) });
+    await appendAdminRouteAudit(sb, req, {
+      actorId: gate.actor.userId,
+      targetType: "feed_ad_product",
+      targetId: result.product.id,
+      action: "feed_ad_product.create",
+      before: null,
+      after: { ...(result.product as unknown as Record<string, unknown>), reason },
+    });
+    return NextResponse.json({ ok: true, product: result.product });
+  }
+
+  if (source === "popup_package") {
+    const result = await createPopupAdPackage(sb, {
+      durationDays: Number(body.durationDays),
+      priceMinor: Number(body.priceMinor),
+      isActive: body.isActive === true,
+    });
+    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: statusOf(result.error) });
+    await appendAdminRouteAudit(sb, req, {
+      actorId: gate.actor.userId,
+      targetType: "platform_popup_ad_package",
+      targetId: String(result.row.id ?? ""),
+      action: "ads_console.popup_package.create",
+      before: null,
+      after: { ...result.row, reason },
+    });
+    return NextResponse.json({ ok: true, row: result.row });
+  }
+
+  return NextResponse.json({ ok: false, error: "invalid_source" }, { status: 400 });
+}
+
+export async function DELETE(req: NextRequest): Promise<NextResponse> {
+  const body = await readBody(req);
+  if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  const source = String(body.source ?? "");
+  if (source !== "feed" && source !== "popup_package" && source !== "delivery_package") {
+    return NextResponse.json({ ok: false, error: "invalid_source" }, { status: 400 });
+  }
+  // 권한 = 그 상품 가격 수정 API 와 같은 키 (피드·팝업 = ads · 배달 상품 = business)
+  const gate = await requireAdminPermission(source === "delivery_package" ? "business" : "ads");
+  if (!gate.ok) return gate.response;
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
+  const reason = parseAdminReason(body.reason);
+  if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  const id = String(body.id ?? "").trim();
+  const expected = String(body.expectedUpdatedAt ?? "");
+
+  const result =
+    source === "feed"
+      ? await deleteFeedAdProduct(sb, id, expected)
+      : source === "popup_package"
+        ? await deletePopupAdPackage(sb, id, expected)
+        : await deleteDeliveryAdPackage(sb, id, expected);
+  if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: statusOf(result.error) });
+  await appendAdminRouteAudit(sb, req, {
+    actorId: gate.actor.userId,
+    targetType: source === "feed" ? "feed_ad_product" : source === "popup_package" ? "platform_popup_ad_package" : "delivery_ad_package",
+    targetId: id,
+    action: `ads_console.product_period.delete.${source}`,
+    before: result.before as unknown as Record<string, unknown>,
+    after: { deleted: true, reason },
+  });
+  return NextResponse.json({ ok: true });
+}

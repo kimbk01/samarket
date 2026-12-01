@@ -29,13 +29,14 @@ import {
   feedAdStandardPixelLabel,
 } from "@/lib/ads/feed-ad-geometry";
 import { checkFeedAdMemberImageFile } from "@/lib/ads/feed-ad-member-image-check";
-import {
-  FeedAdCommunityCreativeFields,
-  FeedAdCommunityDevicePreview,
-} from "@/components/ads/FeedAdCommunityCreativeEditor";
+import { FeedAdCommunityDevicePreview } from "@/components/ads/FeedAdCommunityCreativeEditor";
+import { SingleImageWithSafeBand } from "@/components/ads/creative-upload/SingleImageWithSafeBand";
+import { FEED_AD_SINGLE_IMAGE_SPEC, ratioLabel } from "@/components/ads/creative-upload/single-image-safe-band-model";
 import {
   feedAdCommunitySlidesPairError,
+  feedAdMemberCreativeCountError,
   type FeedAdCommunityCreativeKind,
+  type FeedAdWideAnchor,
 } from "@/lib/ads/feed-ad-community-card";
 import { feedAdMemberErrorKey } from "@/lib/ads/feed-ad-member-error-key";
 import { feedAdOpsStatusKey } from "@/lib/ads/feed-ad-ops-presentation";
@@ -54,13 +55,16 @@ import { createPromotionAttemptKeyStore } from "@/lib/points/promotion-attempt-k
 type Cat = { id: string; name: string; nameEn: string | null };
 type Topic = { id: string; slug: string; name: string; nameEn: string | null };
 /** DS-3 · C-1 (2026-11-04): 「연결 없음」 없음 — 목적지 필수 */
-type DestMode = "own_content" | "external_url";
+/** none = 연결 없음 (그림만) — 라운지만 (DS-3 예외 · Owner 2026-12-01) */
+type DestMode = "own_content" | "external_url" | "none";
 type OwnKind = "community_post" | "trade_listing";
 
 type CreativeState = {
   imageUrl: string;
-  /** 라운지 배너 와이드형(3.6:1) — 거래는 쓰지 않음 */
+  /** 라운지 배너 넓은 화면용(3.6:1, 선택 — v4 §4) — 거래는 쓰지 않음 */
   imageUrlWide: string;
+  /** 라운지 배너 넓은 칸 안전 띠 위치 (v4 §4, 기본 가운데) */
+  wideAnchor: FeedAdWideAnchor;
   previewUrl: string;
   headline: string;
   width: number | null;
@@ -81,6 +85,7 @@ type OwnTrade = {
 const EMPTY_CREATIVE: CreativeState = {
   imageUrl: "",
   imageUrlWide: "",
+  wideAnchor: "center",
   previewUrl: "",
   headline: "",
   width: null,
@@ -114,8 +119,6 @@ export default function MemberFeedAdRequestPage() {
   const [catalog, setCatalog] = useState<FeedAdProduct[]>([]);
   const [balance, setBalance] = useState<number | null>(null);
   const [creatives, setCreatives] = useState<CreativeState[]>([{ ...EMPTY_CREATIVE }]);
-  /** 라운지 배너 2종 업로드 중인 종류 */
-  const [uploadKind, setUploadKind] = useState<FeedAdCommunityCreativeKind | null>(null);
   /** P0-D: 소재 미리보기 URL 주인 = 이 화면 — 교체·삭제·언마운트 시 빠진 URL 해제. */
   const isCreativePreviewOwnerMounted = useReleaseDroppedBlobUrls(creatives.map((c) => c.previewUrl));
   const [uploadSlot, setUploadSlot] = useState(0);
@@ -419,6 +422,7 @@ export default function MemberFeedAdRequestPage() {
 
   const destSummary = useMemo(() => {
     if (destMode === "external_url") return destUrl.trim() || t("mypage_ads_external_url");
+    if (destMode === "none") return t("feed_ad_dest_none_image_only");
     if (!ownId) return t("mypage_ads_own_content_select");
     const kindLabel =
       ownKind === "community_post"
@@ -433,7 +437,6 @@ export default function MemberFeedAdRequestPage() {
   const upload = async (file: File, slotIndex: number, kind?: FeedAdCommunityCreativeKind) => {
     setUploading(true);
     setUploadSlot(slotIndex);
-    setUploadKind(kind ?? null);
     setErr("");
     setImgWarn("");
     try {
@@ -507,6 +510,7 @@ export default function MemberFeedAdRequestPage() {
         next[slotIndex] = {
           imageUrl: j.url!,
           imageUrlWide: prevSlot.imageUrlWide,
+          wideAnchor: prevSlot.wideAnchor,
           previewUrl: preview,
           headline: prevSlot.headline,
           width: check.width,
@@ -518,7 +522,6 @@ export default function MemberFeedAdRequestPage() {
       setShowSample(false);
     } finally {
       setUploading(false);
-      setUploadKind(null);
     }
   };
 
@@ -536,9 +539,14 @@ export default function MemberFeedAdRequestPage() {
       );
       return;
     }
-    // 라운지 배너 = 그림 2종 모두 필수 (서버도 같은 함수로 막는다)
+    // 결함 7-12 (v4): 라운지 = 그림 1장 — 여러 장이면 말없이 버리지 않고 막는다 (서버도 같은 함수)
+    if (feedAdMemberCreativeCountError(domain, creatives.filter((c) => c.imageUrl.trim()).length) === "creatives_max_one") {
+      setErr(t("ads_v4_d_one_image_only"));
+      return;
+    }
+    // v4 §4: 라운지 필수 = 2:1 한 장 · 넓은 화면용은 선택 (서버도 같은 함수로 막는다)
     if (feedAdCommunitySlidesPairError(domain, creatives)) {
-      setErr(t("ads_lounge_banner_pair_required_member"));
+      setErr(t("ads_v4_d_main_first", { ratio: ratioLabel(FEED_AD_SINGLE_IMAGE_SPEC.ratio) }));
       return;
     }
     if (placement === "TRADE_CATEGORY" && !categoryId.trim()) {
@@ -582,6 +590,8 @@ export default function MemberFeedAdRequestPage() {
       } else if (destMode === "own_content") {
         destinationType = ownKind;
         destinationId = ownId.trim();
+      } else if (destMode === "none" && domain === "community") {
+        destinationType = "none";
       }
 
       const res = await fetch("/api/me/feed-ad-requests", {
@@ -608,6 +618,7 @@ export default function MemberFeedAdRequestPage() {
             .map((c) => ({
               imageUrl: c.imageUrl,
               imageUrlWide: domain === "community" ? c.imageUrlWide : undefined,
+              wideAnchor: domain === "community" ? c.wideAnchor : undefined,
               headline: c.headline,
             })),
           idempotencyKey: idem,
@@ -726,6 +737,8 @@ export default function MemberFeedAdRequestPage() {
                 onClick={() => {
                   /** R-65: 분야를 바꾸면 이전 분야 상품·선택·실패 표시를 비운다(이전 분야 상품을 「고른 상품」으로 보지 않음) */
                   if (d !== domain) {
+                    // 연결 없음은 라운지만 — 마켓으로 바꾸면 연결 고르기로 되돌린다
+                    if (d !== "community" && destMode === "none") setDestMode("own_content");
                     setCatalog([]);
                     setProductId("");
                     userChoseProductRef.current = false;
@@ -921,13 +934,31 @@ export default function MemberFeedAdRequestPage() {
               </div>
               {density === "community" ? (
                 <>
-                  <FeedAdCommunityCreativeFields
-                    idPrefix={`member-${idx}`}
-                    mobileUrl={slot.previewUrl || slot.imageUrl}
-                    wideUrl={slot.imageUrlWide}
-                    uploadingKind={uploading && uploadSlot === idx ? (uploadKind ?? "mobile") : null}
-                    disabled={uploading}
-                    onPick={(kind, f) => void upload(f, idx, kind)}
+                  {/* 광고 설계 v4 §4: 그림 1장 필수 + 넓은 화면 안전 띠 · 넓은 화면용은 선택 (어드민 등록과 같은 부품) */}
+                  <SingleImageWithSafeBand
+                    spec={FEED_AD_SINGLE_IMAGE_SPEC}
+                    uploadPath="feed-ad"
+                    uploader="member"
+                    disabled={uploading || busy}
+                    advertiserName={myNickname ?? ""}
+                    value={{ mainUrl: slot.imageUrl || null, wideUrl: slot.imageUrlWide || null, wideAnchor: slot.wideAnchor }}
+                    onChange={(v) => {
+                      setCreatives((prev) =>
+                        prev.map((c, i) =>
+                          i === idx
+                            ? {
+                                ...c,
+                                imageUrl: v.mainUrl ?? "",
+                                // 부품이 올린 주소를 그대로 미리보기에 쓴다 (blob 미리보기 없음)
+                                previewUrl: v.mainUrl && v.mainUrl !== c.imageUrl ? "" : c.previewUrl,
+                                imageUrlWide: v.wideUrl ?? "",
+                                wideAnchor: v.wideAnchor ?? "center",
+                              }
+                            : c
+                        )
+                      );
+                      if (v.mainUrl) setShowSample(false);
+                    }}
                   />
                   <input
                     className="w-full rounded-ui-rect border border-sam-border px-2 py-1 sam-text-helper"
@@ -1014,7 +1045,9 @@ export default function MemberFeedAdRequestPage() {
               [
                 ["own_content", t("mypage_ads_dest_my_post_listing")],
                 ["external_url", t("mypage_ads_dest_external_link")],
-              ] as const
+                // DS-3 예외 (Owner 2026-12-01): 라운지만 「연결 없음 (그림만)」
+                ...(domain === "community" ? ([["none", t("feed_ad_dest_none_image_only")]] as const) : []),
+              ] as ReadonlyArray<readonly [DestMode, string]>
             ).map(([mode, label]) => (
               <label
                 key={mode}
@@ -1288,6 +1321,7 @@ export default function MemberFeedAdRequestPage() {
               <FeedAdCommunityDevicePreview
                 mobileUrl={filledCreatives[0]!.previewUrl || filledCreatives[0]!.imageUrl}
                 wideUrl={filledCreatives[0]!.imageUrlWide}
+                wideAnchor={filledCreatives[0]!.wideAnchor}
                 advertiserName={myNickname ?? ""}
                 deviceIds={["phone-375", "ipad-mini-portrait-744", "ipad-portrait-820", "windows-1920"]}
               />
