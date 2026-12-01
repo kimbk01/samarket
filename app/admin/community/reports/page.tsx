@@ -14,6 +14,8 @@ import {
   communityAdminListPeriodParams,
   parseCommunityAdminPeriod,
 } from "@/lib/admin/community-admin/community-admin-period";
+import { loadReportInboxScopeCounts } from "@/lib/admin/community-admin/report-inbox-scope-counts";
+import { ReportInboxScopeTabs } from "@/components/admin/community/reports/ReportInboxScopeTabs";
 import { normalizeAdminListPage, normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 
 type Sp = Record<string, string | string[] | undefined>;
@@ -52,7 +54,7 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
     periodError: period.ok ? null : period.error,
   };
 
-  const result = await listCommunityReportGroupsForAdmin({
+  const [result, scopeCounts] = await Promise.all([listCommunityReportGroupsForAdmin({
     tab,
     targetType,
     q: filters.q || undefined,
@@ -64,7 +66,7 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
     createdToIso: period.ok ? period.toIso : null,
     limit: pageSize,
     offset: (page - 1) * pageSize,
-  });
+  }), loadReportInboxScopeCounts()]);
 
   return (
     <Suspense fallback={null}>
@@ -72,7 +74,8 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
         result={result}
         filters={filters}
         pageSize={pageSize}
-        highlightId={one(sp, "rid")}
+        highlightId={one(sp, "rid") || one(sp, "reportId")}
+        scopeTabs={<ReportInboxScopeTabs active="community" counts={scopeCounts} />}
       />
     </Suspense>
   );

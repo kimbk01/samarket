@@ -29,6 +29,8 @@ import {
   CommunityStatusBadge,
   CommunitySummaryCard,
   CommunityTimeline,
+  adminHrefWithReturn,
+  useCurrentAdminHref,
   type CommunitySheetSettle,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -101,6 +103,7 @@ export function CommunityReportDecisionPanel({
   /** 처리 후 목록 갱신 등 */
   onMutated?: () => void;
 }) {
+  const selfHref = useCurrentAdminHref();
   const { t: tr, language } = useI18n();
   const ko = language !== "en";
   const { permissions, isSuperAdmin, loading: meLoading } = useAdminMe();
@@ -479,7 +482,7 @@ export function CommunityReportDecisionPanel({
           ) : null}
           {authorId ? (
             canUsers ? (
-              <AdminActionLink variant="danger" href={`/admin/users/${encodeURIComponent(authorId)}`}>
+              <AdminActionLink variant="danger" href={adminHrefWithReturn(`/admin/users/${encodeURIComponent(authorId)}`, selfHref)}>
                 {tr("admin_community_rdecision_go_suspend")}
               </AdminActionLink>
             ) : (
@@ -669,7 +672,7 @@ export function CommunityReportDecisionPanel({
               <p className="text-[12px] text-sam-muted">
                 {tr("admin_community_rdecision_need_full_suspend")}{" "}
                 {canUsers ? (
-                  <Link href={`/admin/users/${encodeURIComponent(authorId)}`} className="text-sam-info underline">
+                  <Link href={adminHrefWithReturn(`/admin/users/${encodeURIComponent(authorId)}`, selfHref)} className="text-sam-info underline">
                     {tr("admin_community_rdecision_go_suspend")}
                   </Link>
                 ) : (

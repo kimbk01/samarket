@@ -189,7 +189,6 @@ describe("R2 · IA-02 / J-6 / FN-03 정책 화면", () => {
     ["/admin/home-feed", "home-feed-policies/route.ts", "PUT", "home-feed-policies/route.ts"],
     ["/admin/personalized-feed", "personalized-feed-policies/route.ts", "PUT", "personalized-feed-policies/route.ts"],
     ["/admin/exposure-policies", "exposure-policies/[id]/route.ts", "PATCH", "exposure-policies/route.ts"],
-    ["/admin/boards", "boards/route.ts", "POST", "boards/route.ts"],
   ])("%s — 조회 전원 · 쓰기 최고관리자 (화면 유지)", (page, route, method, readRoute) => {
     expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], `view ${page}`);
     expectMatrix((a) => canActOnAdminRoute(page, a), [false, false, true], `action ${page}`);

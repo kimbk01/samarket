@@ -9,7 +9,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminMe } from "@/hooks/useAdminMe";
@@ -19,7 +19,7 @@ import type {
   CommunityReportInboxTab,
   CommunityReportTargetFilter,
 } from "@/lib/community-feed/admin-community-reports";
-import { ARO_IA_001_OWNERS, ARO_IA_001_SUPPORT_PATH } from "@/lib/admin/aro-ia-001-community-common-links";
+import { ARO_IA_001_COMMUNITY_SUPPORT_PATH, ARO_IA_001_OWNERS } from "@/lib/admin/aro-ia-001-community-common-links";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { adminCommunityLabel, splitCommunityReportReason } from "@/lib/admin/status-labels/community-status-labels";
 import { AdminManagementSurfaceRoot } from "@/components/admin/management";
@@ -90,12 +90,15 @@ export function AdminCommunityReportsPage({
   result,
   filters,
   highlightId = "",
+  scopeTabs = null,
 }: {
   result: CommunityReportGroupList;
   filters: AdminCommunityReportsFilters;
   /** 서버가 쓴 페이지 크기 (URL size 와 같다 — 표시는 lq 기준) */
   pageSize?: number;
   highlightId?: string;
+  /** 신고함 범위 탭(정보 공유 ↔ 모임) — 서버 page 가 건수와 함께 넘긴다 */
+  scopeTabs?: ReactNode;
 }) {
   const router = useRouter();
   const { t: tr, language } = useI18n();
@@ -104,7 +107,18 @@ export function AdminCommunityReportsPage({
   const lq = useCommunityListQuery({ extras: REPORT_EXTRAS, keepOnReset: { status: true } });
   const { permissions, isSuperAdmin, loading: meLoading } = useAdminMe();
   const canModerate = meLoading || communityAreaAllowed(permissions, "moderation", isSuperAdmin);
-  const [openId, setOpenId] = useState<string>(highlightId.trim());
+  const [openId, setOpenIdState] = useState<string>(highlightId.trim());
+  /** 처리 시트 = 주소 `rid` (새로고침·공유해도 같은 신고가 열림). 서버 재조회 없이 주소만 바꾼다. */
+  const setOpenId = (id: string) => {
+    setOpenIdState(id);
+    if (typeof window === "undefined") return;
+    const next = new URLSearchParams(window.location.search);
+    next.delete("reportId");
+    if (id) next.set("rid", id);
+    else next.delete("rid");
+    const q = next.toString();
+    window.history.replaceState(window.history.state, "", q ? `${window.location.pathname}?${q}` : window.location.pathname);
+  };
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
@@ -151,7 +165,7 @@ export function AdminCommunityReportsPage({
         description={tr("admin_community_reports_desc")}
         actions={
           <>
-            <AdminActionLink href={ARO_IA_001_SUPPORT_PATH} variant="quiet" data-admin-cross-link="community-report-to-support">
+            <AdminActionLink href={ARO_IA_001_COMMUNITY_SUPPORT_PATH} variant="quiet" data-admin-cross-link="community-report-to-support">
               {tr("admin_community_reports_link_support")}
             </AdminActionLink>
             <AdminActionButton variant="secondary" disabled={busyKey !== null} onClick={() => router.refresh()}>
@@ -161,6 +175,7 @@ export function AdminCommunityReportsPage({
         }
         banner={
           <>
+            {scopeTabs}
             <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
             {filters.periodError ? (
               <CommunityBannerView
@@ -338,16 +353,6 @@ export function AdminCommunityReportsPage({
         <CommunityDrawer
           title={tr("admin_community_reports_handle_title")}
           onClose={() => setOpenId("")}
-          footer={
-            <div className="flex justify-end">
-              <Link
-                href={communityDetailHref(`/admin/reports/${encodeURIComponent(openId)}`, qs.selfHref)}
-                className="text-[13px] font-medium text-sam-info hover:underline"
-              >
-                {tr("admin_community_reports_open_full")}
-              </Link>
-            </div>
-          }
         >
           <CommunityReportDecisionPanel key={openId} reportId={openId} onMutated={() => router.refresh()} />
         </CommunityDrawer>

@@ -62,9 +62,9 @@ export type SupportScope = "community" | "trade";
 function referenceHref(scope: SupportScope, type: string | null, id: string | null): string | null {
   if (!type || !id) return null;
   const enc = encodeURIComponent(id);
-  const base = scope === "trade" ? "/admin/trade" : "/admin/community";
-  if (type === "POINT_CHARGE_REQUEST") return `${base}/point-charges?status=all&chargeId=${enc}`;
-  if (type === "POINT_PROMOTION_ORDER") return scope === "trade" ? "/admin/trade/promotions?tab=all" : "/admin/community/promotions?tab=all";
+  // 충전 승인 = 광고·배너 › 충전 승인 한 곳 (광고 설계 v4 7-18) — 옛 주소를 거치지 않고 해당 신청을 바로 연다
+  if (type === "POINT_CHARGE_REQUEST") return `/admin/advertising/charges?charge=point&status=all&requestId=${enc}`;
+  if (type === "POINT_PROMOTION_ORDER") return scope === "trade" ? "/admin/trade/promotions?tab=all" : "/admin/advertising/ads?domain=community&group=promotion";
   if (type === "TRADE_POST") return `/admin/products/${enc}`;
   if (type === "TRADE_SANCTION") return `/admin/trade/restrictions?status=all`;
   if (type === "TRADE_CHAT_ROOM") return `/admin/chats?type=trade&q=${enc}`;

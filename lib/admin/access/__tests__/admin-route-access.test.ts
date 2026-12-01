@@ -171,7 +171,6 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/home-feed", route: "home-feed-policies/route.ts", method: "PUT" },
   { page: "/admin/personalized-feed", route: "personalized-feed-policies/route.ts", method: "PUT" },
   { page: "/admin/exposure-policies", route: "exposure-policies/[id]/route.ts", method: "PATCH" },
-  { page: "/admin/boards", route: "boards/route.ts", method: "POST" },
   { page: "/admin/stores", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/business", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/actions/route.ts", method: "POST" },

@@ -333,7 +333,7 @@ export const adminMoimMessages = {
     admin_moim_host_request_status_cancelled: "취소",
     admin_moim_host_request_status_all: "전체",
     admin_moim_host_request_approve: "승인(지정)",
-    admin_moim_host_request_decline: "거절",
+    admin_moim_host_request_decline: "반려",
     admin_moim_host_request_approve_notice: "후보가 모임장이 되고 지금 모임장은 부모임장이 돼요. 모임장이 최근 7일 안에 접속했다면 승인되지 않아요. 멤버 모두와 요청자에게 알림이 가요",
     admin_moim_host_request_decline_notice: "요청자에게 거절 알림이 가요",
 

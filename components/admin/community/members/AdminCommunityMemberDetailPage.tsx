@@ -310,7 +310,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
           </AdminActionButton>
         ))}
         <span className="ml-auto" />
-        <AdminActionLink href={`/admin/users/${encodeURIComponent(userId)}`} variant="danger">
+        <AdminActionLink href={communityDetailHref(`/admin/users/${encodeURIComponent(userId)}`, q.selfHref)} variant="danger">
           {t("admin_community_mdetail_go_suspend")}
         </AdminActionLink>
       </div>

@@ -18,7 +18,6 @@ import {
   ARO_IA_001_COMMUNITY_SECTION_KEYS,
   ARO_IA_001_FINANCE_POINT_POLICIES_PATH,
   ARO_IA_001_OWNERS,
-  ARO_IA_001_SUPPORT_PATH,
 } from "@/lib/admin/aro-ia-001-community-common-links";
 import { MESSAGES } from "@/lib/i18n/messages";
 
@@ -81,7 +80,7 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
     const reportsUi = read("components/admin/community/AdminCommunityReportsPage.tsx");
     expect(reportsLib).toContain(ARO_IA_001_OWNERS.report);
     expect(reportsUi).toContain("community-report-to-support");
-    expect(reportsUi).toContain("ARO_IA_001_SUPPORT_PATH");
+    expect(reportsUi).toContain("ARO_IA_001_COMMUNITY_SUPPORT_PATH");
     expect(reportsUi).not.toContain("autoCreateSupportCase");
   });
 
@@ -117,10 +116,11 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
      * 뒤 카탈로그가 덮어써 화면에 나오지 않던 값이다 — 라벨 결정은 Owner 결정 대기
      * (`docs/audit/i18n-ssot-backlog-2026-11-08.md` L9).
      */
-    expect(MESSAGES.ko.admin_menu_community_reports).toBe("신고 처리함");
+    expect(MESSAGES.ko.admin_menu_community_reports).toBe("신고함");
     expect(MESSAGES.ko.admin_menu_community_point_policies).toBe("포인트 정책");
-    expect(MESSAGES.en.admin_menu_community_reports).toBe("Report inbox");
-    expect(MESSAGES.ko.admin_menu_community_section_promo_point).toBe("포인트·충전");
+    expect(MESSAGES.en.admin_menu_community_reports).toBe("Reports");
+    // 정보 공유 단독 운영 1단계 (2026-12-01): 충전은 광고 설계 v4 에서 빠짐 → 묶음 이름 「포인트 (공통)」
+    expect(MESSAGES.ko.admin_menu_community_section_promo_point).toBe("포인트 (공통)");
     // 2026-11-07 (W3→R1): 「홍보」 → 「상위노출」 정본 문구
     // L25: 문구는 카탈로그 키로 · 2026-12-01 광고 용어 사전: 「포인트 상위노출」 → 「상위노출」
     expect(MESSAGES.ko.admin_ads_community_point_top_exposure_note).toMatch(/상위노출/);

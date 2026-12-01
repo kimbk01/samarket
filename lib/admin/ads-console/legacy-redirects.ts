@@ -153,7 +153,8 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
     case "/admin/community/point-charges":
       return build("/admin/advertising/charges", {
         charge: "point",
-        requestId: first(sp.requestId) || null,
+        // 옛 정보 공유 문의 참조는 `chargeId` 로 보냈다 — 같은 신청을 열도록 이어받는다 (정보 공유 단독 운영 1단계 · 2026-12-01)
+        requestId: first(sp.requestId) || first(sp.chargeId) || null,
         status: pointChargeStatusOfLegacy(first(sp.status)),
       });
     case "/admin/ad-applications": {

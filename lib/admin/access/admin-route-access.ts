@@ -179,7 +179,6 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/home-feed", requirement: ANY, action: SUPER },
   { path: "/admin/personalized-feed", requirement: ANY, action: SUPER },
   { path: "/admin/exposure-policies", requirement: ANY, action: SUPER },
-  { path: "/admin/boards", requirement: ANY, action: SUPER },
   // IA-01 (J-2b ②): 푸시 캠페인 실제 발송·예약·재개 = manage 키. 초안 작성·본인 테스트 발송은 전원.
   { path: "/admin/notifications", requirement: ANY, action: perm("manage") },
   { path: "/admin/settings/auth", requirement: perm("settings") },

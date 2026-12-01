@@ -20,7 +20,11 @@ import { MOIM_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/moim/moim-admin-contra
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { activeMoimReportReasons, moimReportReasonLabel, parseMoimReportReasons, type MoimPolicyLabelItem, type MoimReportReasonItem } from "@/lib/moim/moim-report-reasons";
 import type { AppLanguageCode } from "@/lib/i18n/config";
-import type { CommunitySheetResult } from "@/components/admin/community/kit/CommunityAdminKit";
+import {
+  adminHrefWithReturn,
+  useCurrentAdminHref,
+  type CommunitySheetResult,
+} from "@/components/admin/community/kit/CommunityAdminKit";
 
 export const MOIM_ADMIN_REASON = { minLength: MOIM_ADMIN_REASON_MIN_LENGTH } as const;
 
@@ -190,14 +194,18 @@ export function useMoimReasonLabel() {
   return { label, reasons, activeReasons: activeMoimReportReasons(reasons) };
 }
 
-/** 실제 계정 (닉네임 · DIBAY ID) → 회원 상세 */
+/** 실제 계정 (닉네임 · DIBAY ID) → 정보 공유 회원 상세 (작업 공간 안에서 끝냄 · 정보 공유 단독 운영 1단계 2026-12-01) */
 export function MoimAdminPersonCell({ person, moimNickname }: { person: MoimAdminPerson | null | undefined; moimNickname?: string | null }) {
   const { t } = useI18n();
+  const selfHref = useCurrentAdminHref();
   if (!person) return <span className="text-sam-muted">—</span>;
   return (
     <span className="flex flex-col">
       {moimNickname ? <span className="font-medium text-sam-fg">{moimNickname}</span> : null}
-      <Link href={`/admin/users/${encodeURIComponent(person.userId)}`} className="text-[12px] text-sam-primary hover:underline">
+      <Link
+        href={adminHrefWithReturn(`/admin/community/members/${encodeURIComponent(person.userId)}`, selfHref)}
+        className="text-[12px] text-sam-primary hover:underline"
+      >
         {person.nickname?.trim() || t("admin_moim_no_name")}
         {person.dibayId ? ` · @${person.dibayId}` : ""}
       </Link>

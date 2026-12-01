@@ -101,6 +101,9 @@ type PostDetail = {
 type Sheet = "hide" | "delete" | "restore" | "save" | "pin" | "unpin" | "image_delete" | null;
 type DetailTab = "edit" | "revisions" | "records";
 
+/** 정보 공유 상위노출 목록 — 광고 설계 v4 원장 화면(정보 공유로 거름). 옛 `/admin/community/promotions` 는 넘김만 해서 직접 연다 (1단계 · 2026-12-01) */
+const COMMUNITY_PROMOTION_LIST_HREF = "/admin/advertising/ads?domain=community&group=promotion";
+
 const FIELD =
   "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg outline-none focus:border-sam-primary disabled:opacity-60";
 
@@ -420,14 +423,14 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
                 {p.endAt ? `~ ${pht(p.endAt)}` : ""}
               </span>
             ))}
-            <Link href="/admin/community/promotions" className="text-sam-info hover:underline">
+            <Link href={COMMUNITY_PROMOTION_LIST_HREF} className="text-sam-info hover:underline">
               {tr("admin_community_post_detail_link_promotions_view")}
             </Link>
           </span>
         ) : (
           <span>
             {tr("admin_community_post_detail_no_active_promotion")} ·{" "}
-            <Link href="/admin/community/promotions" className="text-sam-info hover:underline">
+            <Link href={COMMUNITY_PROMOTION_LIST_HREF} className="text-sam-info hover:underline">
               {tr("admin_community_post_detail_link_promotions")}
             </Link>
           </span>

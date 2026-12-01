@@ -47,11 +47,11 @@ describe("P1-3 Admin orphan / menu finalization", () => {
     expect(read("app/admin/ad-applications/page.tsx")).toContain('adsConsoleLegacyRedirectHref("/admin/ad-applications"');
   });
 
-  it("legacy boards/comments show quarantine banners (not Community SSOT)", () => {
-    const boards = read("components/admin/boards/AdminBoardsPage.tsx");
-    expect(boards).toContain('data-admin-quarantine="boards"');
-    expect(boards).toContain("admin-legacy-boards-quarantine-banner");
-    expect(boards).toContain("/admin/community/topics");
+  it("legacy boards/comments — 옛 화면은 정보 공유 정본 화면으로 넘김만", () => {
+    // 정보 공유 단독 운영 1단계 (2026-12-01): 고아 게시판 화면 삭제 → 「설정 › 주제」
+    const boards = read("app/admin/boards/page.tsx");
+    expect(boards).toContain('redirect("/admin/community/topics")');
+    expect(boards).not.toContain("AdminBoardsPage");
     // C-24: 레거시 댓글 화면(브라우저 직접 삭제)은 커뮤니티 댓글 관리로 이동만 한다.
     const comments = read("app/admin/comments/page.tsx");
     expect(comments).toContain('redirect("/admin/community/comments")');

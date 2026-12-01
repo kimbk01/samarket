@@ -20,7 +20,7 @@ export interface AdminBoardRow {
 }
 
 /**
- * @deprecated 관리자 UI는 `GET /api/admin/boards`(서비스 롤) 사용. 클라이언트 anon·RLS 는 빈 목록을 낼 수 있음.
+ * @deprecated 관리자 게시판 화면·API 는 삭제됨(정보 공유 분류 정본 = 주제). 클라이언트 anon·RLS 는 빈 목록을 낼 수 있음.
  * `docs/community-surfaces-contract.md`
  */
 export async function getBoardsFromDb(): Promise<AdminBoardRow[]> {

@@ -131,11 +131,11 @@ export function communityAuditTargetHref(type: string | null | undefined, id: st
       return "/admin/community/notices";
     case "community_promotion_order":
     case "point_promotion_order":
-      return "/admin/community/promotions?tab=all";
+      return "/admin/advertising/ads?domain=community&group=promotion";
     case "user_points":
       return raw ? `/admin/community/points?userId=${enc}&period=all` : "/admin/community/points";
     case "point_charge_request":
-      return "/admin/community/point-charges?status=all";
+      return raw ? `/admin/advertising/charges?charge=point&status=all&requestId=${enc}` : "/admin/advertising/charges?charge=point&status=all";
     default:
       return t.startsWith("community_import") ? "/admin/community/external-import" : null;
   }

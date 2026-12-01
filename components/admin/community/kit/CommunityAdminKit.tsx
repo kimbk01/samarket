@@ -16,7 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -361,6 +361,24 @@ export function communityDetailHref(href: string, returnTo: string): string {
   return withAdminReturnTo(href, returnTo);
 }
 
+/**
+ * 지금 화면 주소(경로+쿼리) — 다른 화면으로 갈 때 returnTo 로 넘겨 「돌아오기」가 이 화면·필터로 오게 한다.
+ * `useSearchParams` 를 쓰지 않아 Suspense 경계가 없는 곳(시트·공용 패널)에서도 쓸 수 있다. 첫 렌더는 빈 값.
+ * (정보 공유 단독 운영 1단계 · 2026-12-01)
+ */
+export function useCurrentAdminHref(): string {
+  const [href, setHref] = useState("");
+  useEffect(() => {
+    setHref(`${window.location.pathname}${window.location.search}`);
+  }, []);
+  return href;
+}
+
+/** returnTo 가 비어 있으면 원래 주소 그대로 */
+export function adminHrefWithReturn(href: string, returnTo: string): string {
+  return returnTo ? withAdminReturnTo(href, returnTo) : href;
+}
+
 /* ───────── 목록 화면 틀 ───────── */
 
 export function CommunityListShell({
@@ -576,6 +594,7 @@ export function CommunityAuthorCell({
   sourceName?: string | null;
 }) {
   const { t } = useI18n();
+  const selfHref = useCurrentAdminHref();
   if (origin === "imported") {
     return (
       <span className="flex flex-col">
@@ -591,7 +610,7 @@ export function CommunityAuthorCell({
   return (
     <span className="flex flex-col">
       <Link
-        href={`/admin/community/members/${encodeURIComponent(userId)}`}
+        href={adminHrefWithReturn(`/admin/community/members/${encodeURIComponent(userId)}`, selfHref)}
         className="font-medium text-sam-primary hover:underline"
       >
         {nickname?.trim() || t("admin_community_kit_no_name")}

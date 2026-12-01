@@ -6,7 +6,7 @@
  * M6: 모임 채팅방 메신저 신고 보기(설계 P11 — 읽기 전용, 처리는 기존 메신저 신고 화면).
  */
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -72,7 +72,7 @@ function messengerQueueHref(roomId: string): string {
 
 const EXTRAS = ["type", "view", "reportId", "moimId"] as const;
 
-export function AdminMoimReportsPage() {
+export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNode } = {}) {
   const { t, language } = useI18n();
   const { label: reasonLabel } = useMoimReasonLabel();
   const q = useCommunityListQuery({
@@ -92,7 +92,7 @@ export function AdminMoimReportsPage() {
 
   return (
     <CommunityListShell
-      title={t("admin_moim_reports_title")}
+      title={t(scopeTabs ? "admin_community_reports_inbox_title" : "admin_moim_reports_title")}
       description={t("admin_moim_reports_desc")}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -107,6 +107,7 @@ export function AdminMoimReportsPage() {
       }
       banner={
         <div className="space-y-2">
+          {scopeTabs}
           {view === "messenger" ? <MoimAdminNote>{t("admin_moim_reports_messenger_note")}</MoimAdminNote> : null}
           {state.data?.capped ? <MoimAdminNote>{t("admin_moim_reports_capped_note")}</MoimAdminNote> : null}
           {moimFilter ? (

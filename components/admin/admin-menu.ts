@@ -107,7 +107,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-authority-charge-inquiry": "ads_console_c2_charges_title",
   "delivery-ads-ledger": "ads_console_menu_domain_ads",
   "trade-ads-ledger": "ads_console_menu_domain_ads",
-  "community-ads-ledger": "ads_console_menu_domain_ads",
+  "community-ads-ledger": "admin_menu_community_ads_list",
   "promotion-ads-ledger": "ads_console_menu_domain_ads",
   "delivery-ads-cash-queue": "admin_menu_delivery_ads_cash_queue",
   "delivery-ads-cash-charges": "admin_menu_delivery_ads_cash_queue",
@@ -960,8 +960,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
   },
 
   // ── COMMUNITY ──────────────────────────────────
-  // 커뮤니티 Admin 설계 v2 §B-2 (Owner 승인): 9 그룹 · 22 메뉴 — 운영 현황 → 신고·제재 → 게시물·댓글 →
-  // 회원·작성자 → 홍보 → 포인트·충전 → 문의 → 콘텐츠 운영 → 운영 기록·설정. 기존 URL·별칭(/admin/philife/*) 유지.
+  // 정보 공유 단독 운영 설계 v2 §5-2 (Owner 「1단계 시작」 2026-12-01, `docs/audit/info-share-admin-ssot-audit-2026-12-01.md`):
+  // 작업 공간 이름 = 정보 공유. 정보 공유 업무를 이 작업 공간 안에서 끝낸다 — 운영 현황 → 신고·제재 → 콘텐츠 → 모임 → 회원 →
+  // 광고(공통) → 포인트(공통) → 고객지원(공통) → 설정. 「(공통)」 = 공통 작업 공간 원본을 정보 공유로 거른 화면.
+  // 신고함 = 정보 공유 신고 + 모임 신고 두 탭(`ReportInboxScopeTabs`). 기존 URL·별칭(/admin/philife/*) 유지.
   {
     key: "community",
     title: "",
@@ -971,7 +973,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "community-home", title: "", path: "/admin/community", status: "done" },
+          { key: "community-home", title: "", path: "/admin/community", matchPaths: ["/admin/philife"], status: "done" },
+          { key: "community-stats", title: "", path: "/admin/community/stats", status: "done" },
+          { key: "community-audit", title: "", path: "/admin/community/audit", status: "done" },
         ],
       },
       {
@@ -983,19 +987,19 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "community-feed-reports",
             title: "",
             path: "/admin/community/reports",
-            matchPaths: ["/admin/philife/reports"],
-            status: "done",
-          },
-          {
-            key: "community-restrictions",
-            title: "",
-            path: "/admin/community/restrictions",
+            matchPaths: ["/admin/philife/reports", "/admin/community/moims/reports"],
             status: "done",
           },
           {
             key: "community-appeals",
             title: "",
             path: "/admin/community/support?type=appeal",
+            status: "done",
+          },
+          {
+            key: "community-restrictions",
+            title: "",
+            path: "/admin/community/restrictions",
             status: "done",
           },
         ],
@@ -1006,22 +1010,18 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
         children: [
           { key: "community-posts", title: "", path: "/admin/community/posts", status: "done" },
-          {
-            key: "community-comments",
-            title: "",
-            path: "/admin/community/comments",
-            status: "done",
-          },
+          { key: "community-notices", title: "", path: "/admin/community/notices", status: "done" },
+          { key: "community-comments", title: "", path: "/admin/community/comments", status: "done" },
+          { key: "community-external-import", title: "", path: "/admin/community/external-import", status: "done" },
         ],
       },
-      // 모임 (설계 moim §8 · M5 2026-11-12) — 권한 키 `moim`
+      // 모임 (설계 moim §8 · M5 2026-11-12) — 권한 키 `moim`. 모임 신고는 「신고·제재 › 신고함」의 모임 탭.
       {
         key: "community-section-moim",
         title: "",
         status: "done",
         children: [
           { key: "community-moims", title: "", path: "/admin/community/moims", status: "done" },
-          { key: "community-moim-reports", title: "", path: "/admin/community/moims/reports", status: "done" },
           { key: "community-moim-host-requests", title: "", path: "/admin/community/moims/host-requests", status: "done" },
           { key: "community-moim-sanctions", title: "", path: "/admin/community/moims/sanctions", status: "done" },
           { key: "community-moim-categories", title: "", path: "/admin/community/moims/categories", status: "done" },
@@ -1032,60 +1032,36 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "community-section-members",
         title: "",
         status: "done",
-        children: [
-          {
-            key: "community-members",
-            title: "",
-            path: "/admin/community/members",
-            status: "done",
-          },
-        ],
+        children: [{ key: "community-members", title: "", path: "/admin/community/members", status: "done" }],
       },
+      // 광고 (공통) — 광고 설계 v4 원장·화면 그대로, 정보 공유로 거른 진입 (2026-12-01 · 설계 v3 §4)
       {
         key: "community-section-promotion",
         title: "",
         status: "done",
         children: [
-          { key: "community-events", title: "", path: "/admin/platform-events?domain=community", entryAlias: true, status: "done" },
-          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 정보공유 광고 = 전체 광고 거른 링크 하나 (배너 자리는 광고·배너 › 자리·순서)
           { key: "community-ads-ledger", title: "", path: "/admin/advertising/ads?domain=community", entryAlias: true, status: "done" },
+          { key: "community-events", title: "", path: "/admin/platform-events?domain=community", entryAlias: true, status: "done" },
         ],
       },
+      // 포인트 (공통) — 포인트 충전 처리는 광고 설계 v4 7-18 에 따라 광고·배너 › 충전 승인 (정보 공유 범위판은 설계 v2 5단계)
       {
         key: "community-section-promo-point",
         title: "",
         status: "done",
         children: [
-          {
-            key: "community-points",
-            title: "",
-            path: "/admin/community/points",
-            status: "done",
-          },
-          // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리는 광고·배너 › 충전 승인 한 곳 (옛 정보공유 충전 화면은 넘김)
-          {
-            key: "community-point-policies",
-            title: "",
-            path: "/admin/community/point-policies",
-            status: "done",
-          },
+          { key: "community-points", title: "", path: "/admin/community/points", status: "done" },
+          { key: "community-point-policies", title: "", path: "/admin/community/point-policies", status: "done" },
         ],
       },
       {
         key: "community-section-support",
         title: "",
         status: "done",
-        children: [
-          {
-            key: "community-support",
-            title: "",
-            path: "/admin/community/support",
-            status: "done",
-          },
-        ],
+        children: [{ key: "community-support", title: "", path: "/admin/community/support", status: "done" }],
       },
       {
-        key: "community-section-content-ops",
+        key: "community-section-settings",
         title: "",
         status: "done",
         children: [
@@ -1101,37 +1077,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/community/sections",
             matchPaths: ["/admin/philife/sections"],
-            status: "done",
-          },
-          {
-            key: "community-external-import",
-            title: "",
-            path: "/admin/community/external-import",
-            status: "done",
-          },
-          {
-            key: "community-notices",
-            title: "",
-            path: "/admin/community/notices",
-            status: "done",
-          },
-        ],
-      },
-      {
-        key: "community-section-settings",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "community-audit",
-            title: "",
-            path: "/admin/community/audit",
-            status: "done",
-          },
-          {
-            key: "community-stats",
-            title: "",
-            path: "/admin/community/stats",
             status: "done",
           },
           {
