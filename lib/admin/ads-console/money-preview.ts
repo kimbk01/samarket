@@ -80,14 +80,21 @@ const REJECT_EFFECT_KEY: Record<ApprovalMoneyEffect, MessageKey> = {
 
 type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
-/** 승인·반려·수정 요청 한 줄 (확인창 설명 · 목록 돈 칸 · 상세 결제·환불 칸 공용) */
+/**
+ * 승인·반려·수정 요청 한 줄 (확인창 설명 · 목록 돈 칸 · 상세 결제·환불 칸 공용).
+ * `requestChangesAsReject` = 수정 요청을 반려로 처리하는 종류(`adsConsoleRequestChangesIsReject`) — 반려와 같은 돈 움직임을 함께 보인다.
+ */
 export function approvalMoneyLine(
   preview: ApprovalMoneyPreview,
   action: "approve" | "reject" | "request_changes",
   t: Translate,
-  language: "ko" | "en"
+  language: "ko" | "en",
+  opts?: { requestChangesAsReject?: boolean }
 ): string {
-  if (action === "request_changes") return t("ads_console_c2_money_request_changes");
+  if (action === "request_changes") {
+    if (!opts?.requestChangesAsReject) return t("ads_console_c2_money_request_changes");
+    return `${t("ads_console_c2_money_request_changes_as_reject")} ${approvalMoneyLine(preview, "reject", t, language)}`;
+  }
   const effect = action === "approve" ? preview.approve : preview.reject;
   const key = action === "approve" ? APPROVE_EFFECT_KEY[effect] : REJECT_EFFECT_KEY[effect];
   if (key === "ads_console_c2_money_none" || key === "ads_console_c2_money_approve_funding_required") return t(key);

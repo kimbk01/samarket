@@ -15,6 +15,7 @@ import {
   partnerMembershipEffectiveStatusLabel,
 } from "@/lib/stores/advertising/delivery-ad-partner-membership-writer";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
+import { blockIfAdRestricted } from "@/lib/ads/sanctions/purchase-gate";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -135,6 +136,12 @@ export async function POST(req: NextRequest) {
     if (block) return NextResponse.json({ ok: false, error: block.error }, { status: block.status });
     const iosBlocked = blockIosAppDigitalPurchase(req);
     if (iosBlocked) return iosBlocked;
+    // 광고 제재 (설계 plan.html v3 §7 · 2026-12-01): 매장 또는 사장님 회원이 광고 제한 중이면 Partner 월정액 가입(Cash 차감) 불가
+    const adRestricted = await blockIfAdRestricted(sb, [
+      { type: "store", id: storeId },
+      { type: "member", id: userId },
+    ]);
+    if (adRestricted) return adRestricted;
     const result = await ownerApplyPartnerMembership(sb, {
       storeId,
       actorUserId: userId,

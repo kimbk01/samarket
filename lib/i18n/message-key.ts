@@ -154,6 +154,12 @@ import { memberIdV3Messages } from "./catalog/member-id-v3";
 import { adsImpl1107LedgerMessages } from "./catalog/ads-impl-1107-r1";
 import { adsLoungeCard1130Messages } from "./catalog/ads-lounge-card-1130";
 import { adsConsole1201Messages } from "./catalog/ads-console-1201";
+import { adsV4AMessages } from "./catalog/ads-v4-a";
+import { adsV4BMessages } from "./catalog/ads-v4-b";
+import { adsV4CMessages } from "./catalog/ads-v4-c";
+import { adsV4DMessages } from "./catalog/ads-v4-d";
+import { adsV4EMessages } from "./catalog/ads-v4-e";
+import { adsV4FMessages } from "./catalog/ads-v4-f";
 import { adsSanction1201Messages } from "./catalog/ads-sanction-1201";
 import { adsImpl1107DeleteMessages } from "./catalog/ads-impl-1107-r2";
 import { adminConsoleCoreMessages } from "./catalog/admin-console-core";
@@ -222,6 +228,12 @@ export type MessageKey =
   | KeyOf<typeof adsImpl1107LedgerMessages.ko>
   | KeyOf<typeof adsLoungeCard1130Messages.ko>
   | KeyOf<typeof adsConsole1201Messages.ko>
+  | KeyOf<typeof adsV4AMessages.ko>
+  | KeyOf<typeof adsV4BMessages.ko>
+  | KeyOf<typeof adsV4CMessages.ko>
+  | KeyOf<typeof adsV4DMessages.ko>
+  | KeyOf<typeof adsV4EMessages.ko>
+  | KeyOf<typeof adsV4FMessages.ko>
   | KeyOf<typeof adsSanction1201Messages.ko>
   | KeyOf<typeof adsImpl1107DeleteMessages.ko>
   | KeyOf<typeof commonMessages.ko>
@@ -528,6 +540,12 @@ type EnMessageKey =
   | KeyOf<typeof adsImpl1107LedgerMessages.en>
   | KeyOf<typeof adsLoungeCard1130Messages.en>
   | KeyOf<typeof adsConsole1201Messages.en>
+  | KeyOf<typeof adsV4AMessages.en>
+  | KeyOf<typeof adsV4BMessages.en>
+  | KeyOf<typeof adsV4CMessages.en>
+  | KeyOf<typeof adsV4DMessages.en>
+  | KeyOf<typeof adsV4EMessages.en>
+  | KeyOf<typeof adsV4FMessages.en>
   | KeyOf<typeof adsSanction1201Messages.en>
   | KeyOf<typeof adsImpl1107DeleteMessages.en>
   | KeyOf<typeof adminConsoleCoreMessages.en>

@@ -1,29 +1,13 @@
-"use client";
+import { redirect } from "next/navigation";
+import { adsConsoleLegacyEditRedirectHref } from "@/lib/admin/ads-console/legacy-edit-redirect-server";
 
-import { use } from "react";
-import { AdminDeliveryAdDetailWorkspace } from "@/components/admin/stores/AdminDeliveryAdDetailWorkspace";
-import { isAdminDeliveryAdProduct } from "@/lib/stores/advertising/admin-delivery-ad-contract";
+export const dynamic = "force-dynamic";
 
-export default function AdminDeliveryAdDetailPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ campaignId: string }>;
-  searchParams: Promise<{ product?: string | string[]; focus?: string | string[] }>;
-}) {
-  const { campaignId } = use(params);
-  const sp = use(searchParams);
-  const raw = Array.isArray(sp.product) ? sp.product[0] : sp.product;
-  const productHint = isAdminDeliveryAdProduct(raw) ? raw : null;
-  const focusRaw = Array.isArray(sp.focus) ? sp.focus[0] : sp.focus;
-  const focusOperations = focusRaw === "operations";
-  const focusCreative = focusRaw === "creative";
-  return (
-    <AdminDeliveryAdDetailWorkspace
-      campaignId={campaignId}
-      productHint={productHint}
-      focusOperations={focusOperations}
-      focusCreative={focusCreative}
-    />
-  );
+/**
+ * 옛 편집 화면 → 광고 상세 수정 모드 (광고 설계 v4 7-19 · Owner 「권장안대로 승인」 2026-12-01).
+ * 수정은 광고·배너 › 광고 상세 한 곳 — 종류·id 는 원장에서 실제 행으로 고른다.
+ */
+export default async function LegacyAdEditRedirectPage({ params }: { params: Promise<{ campaignId: string }> }) {
+  const { campaignId } = await params;
+  redirect(await adsConsoleLegacyEditRedirectHref("/admin/delivery-ads/[campaignId]", campaignId));
 }

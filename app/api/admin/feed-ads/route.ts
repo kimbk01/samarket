@@ -14,7 +14,8 @@ import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capaci
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { normalizeFeedAdCampaignNameInput } from "@/lib/ads/feed-ad-advertiser-name";
 import { withFeedAdStoreSlug } from "@/lib/ads/feed-ad-store-destination";
-import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdCommunitySlidesPairError, isFeedAdWideAnchorColumnMissingError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdWideAnchorColumnValue } from "@/lib/ads/update-feed-ad-campaign";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
 
 export const runtime = "nodejs";
@@ -65,6 +66,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       imageUrl?: string;
       /** 라운지 배너 와이드형(3.6:1) */
       imageUrlWide?: string;
+      /** 넓은 화면 안전 띠 위치 top|center|bottom (v4 §4 · 정보공유만) */
+      wideAnchor?: string;
       altText?: string;
       headline?: string;
     }>;
@@ -180,7 +183,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       sort_order: Math.min(3, Math.max(1, Number(s.sortOrder ?? i + 1))),
       image_url: (s.imageUrl ?? "").trim(),
       // 라운지만 와이드형 칸을 쓴다 (거래 저장은 새 칸을 건드리지 않음)
-      ...(domain === "community" ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null } : {}),
+      ...(domain === "community"
+        ? { image_url_wide: (s.imageUrlWide ?? "").trim() || null, image_wide_anchor: feedAdWideAnchorColumnValue(s.wideAnchor) }
+        : {}),
       alt_text: (s.altText ?? "").trim(),
       headline: (s.headline ?? "").trim(),
       is_active: Boolean((s.imageUrl ?? "").trim()),
@@ -190,7 +195,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     .slice(0, domain === "community" ? 1 : 3);
 
   if (slides.length > 0) {
-    const { error: cErr } = await sb.from("feed_ad_creatives").insert(slides);
+    let { error: cErr } = await sb.from("feed_ad_creatives").insert(slides);
+    // 띠 위치 칸이 아직 없는 DB(마이그레이션 전)면 그 칸만 빼고 한 번 더
+    if (isFeedAdWideAnchorColumnMissingError(cErr)) {
+      ({ error: cErr } = await sb
+        .from("feed_ad_creatives")
+        .insert(slides.map(({ image_wide_anchor: _a, ...rest }: Record<string, unknown>) => (void _a, rest))));
+    }
     if (cErr) {
       console.warn("[admin/feed-ads POST] creatives failed", cErr.message);
       return NextResponse.json({ ok: false, error: "save_failed", campaignId }, { status: 500 });

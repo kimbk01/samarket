@@ -176,7 +176,7 @@ describe("PTR reveal — payload", () => {
       frequencyMode: "once_per_day",
     });
     const ad = buildPtrRevealAdPayload(c, { href: "/market", surface: "TRADE" });
-    expect(ad?.bands.default.imageUrl).toBe("https://cdn.example/d.webp");
+    expect(ad?.bands.default?.imageUrl).toBe("https://cdn.example/d.webp");
     expect(ad?.bands.tablet).toBeNull();
     expect(ad?.bands.logo).toBeNull();
     expect(ad?.frequencyMode).toBe("once_per_day");

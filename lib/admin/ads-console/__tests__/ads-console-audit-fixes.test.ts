@@ -132,13 +132,20 @@ describe("포인트 원장 — 저장 글자와 화면 글자 분리", () => {
 });
 
 describe("연장 최대 · 메뉴", () => {
-  it("피드 배너 무료 연장 상한 = 처리 함수 값 하나 (상품·가격 표 · 상세 입력 · 서버)", () => {
-    expect(read("lib/ads/admin-compensate-extend-feed-ad-campaign.ts")).toContain("FEED_AD_FREE_EXTEND_MAX_DAYS");
+  it("피드 배너 무료 연장 상한 = 상품 「연장 최대 일수」 하나 (상품·가격 표 · 상세 입력 · 서버 · 값 없으면 기본)", () => {
+    // 무료 연장 = 누적 상한(처음 종료일 + 상품 연장 최대 일수 · 광고 설계 v4 G3) — 정본 읽기는 extend-limits.ts
+    expect(read("lib/ads/admin-compensate-extend-feed-ad-campaign.ts")).toContain("readFeedAdFreeExtendCap");
+    expect(read("lib/admin/ads-console/extend-limits.ts")).toContain("readFeedAdProductExtendMaxDays(sb, String(r.product_id");
     const [row] = pointProductRows({
       memberPromotion: [],
       feed: [{ id: "f", domain: "trade", durationDays: 7, pointCost: 1, sortOrder: 1, active: true, updatedAt: "u", communityScope: null }],
     });
     expect(row!.extendMaxDays).toBe(FEED_AD_FREE_EXTEND_MAX_DAYS);
+    const [row2] = pointProductRows({
+      memberPromotion: [],
+      feed: [{ id: "f", domain: "trade", durationDays: 7, pointCost: 1, sortOrder: 1, active: true, updatedAt: "u", communityScope: null, extendMaxDays: 45 }],
+    });
+    expect(row2!.extendMaxDays).toBe(45);
   });
   it("이벤트 배너 독립 메뉴 없음 · 옛 목록 주소 → 전체 광고 이벤트 배너", () => {
     expect(read("components/admin/admin-menu.ts")).not.toContain('key: "promotion-banners"');

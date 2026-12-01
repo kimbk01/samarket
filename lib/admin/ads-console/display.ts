@@ -154,6 +154,11 @@ export function adsConsoleAdvertiserNameKey(
  * 조치 API 실패 해석 — 409 `action_not_allowed` 는 판정 표의 이유 문구 키(`reasonKey`)를 보이고 다시 읽는다
  * (다른 사람이 먼저 처리했거나 결제 상태가 바뀌어 버튼 판정이 달라진 경우). 그 밖 실패는 오류 코드 그대로.
  */
+const ADS_CONSOLE_ERROR_REASON_KEY: Readonly<Record<string, MessageKey>> = {
+  extend_cap_exceeded: "ads_v4_a_reason_extend_cap_full" as MessageKey,
+  operator_use_edit: "ads_v4_a_reason_extend_operator" as MessageKey,
+};
+
 export function adsConsoleActionFailureOf(
   status: number,
   body: Record<string, unknown>
@@ -164,6 +169,9 @@ export function adsConsoleActionFailureOf(
   if (status === 409 && error === "action_not_allowed") {
     return { code: error, reasonKey, reload: true };
   }
+  // 처리 함수가 돌려준 막힘 코드 → 이유 문구 (광고 설계 v4 G3: 무료 연장 누적 상한 · 운영 광고는 수정에서 기간)
+  const codeReason = error ? ADS_CONSOLE_ERROR_REASON_KEY[error] : undefined;
+  if (codeReason) return { code: error!, reasonKey: codeReason, reload: status === 409 };
   return { code: error ?? reasonKey ?? `http_${status}`, reasonKey: null, reload: status === 409 };
 }
 

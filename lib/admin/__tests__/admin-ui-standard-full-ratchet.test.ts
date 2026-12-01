@@ -37,6 +37,9 @@ const MEMBER_APP_SHARED = [
   /^components\/business\/admin\/StoreOpsOnOffSwitch\.tsx$/,
   /^components\/gift-certificate\/(?:DibayGiftCertificateFace|GiftVisualCard)\.tsx$/,
   /^components\/ads\/FeedAdBannerCarousel\.tsx$/,
+  // 광고 설계 v4 §4 (2026-12-01) — 그림 1장 업로드 부품: 회원 피드 배너 신청 화면(/mypage/ads/feed-request)과 어드민 등록 폼이 같은 부품을 쓴다.
+  // 회원 앱 부품이라 관리자 부품(AdminActionButton 등)을 import 할 수 없다 — 회원 앱 UI 표준 대상.
+  /^components\/ads\/creative-upload\//,
   /^components\/notices\/CustomerCenterSafeMarkdownBody\.tsx$/,
   /^components\/platform-events\/PlatformEventDetailContent\.tsx$/,
   /^components\/platform-popup\/(?:presentations|primitives)\//,

@@ -290,7 +290,8 @@ describe("광고 이력 — 팝업 오너 신청 행 hydrate", () => {
     expect(row.lifecycleSummaryKo).toBe("매장 신청(이전 방식) → 환불 → 반려");
     expect(row.lifecycleSummaryEn).toBe("Legacy owner application → Refunded → rejected");
     expect(row.placementLabelKo).toBe("사장님 팝업(이전 방식)");
-    expect(row.detailHref).toBe(`/admin/platform-popup/requests/${REQ_ID}`);
+    // 광고 설계 v4 7-19 (2026-12-01): 상세는 광고·배너 › 광고 상세 한 곳 (옛 신청 화면은 같은 주소로 넘김)
+    expect(row.detailHref).toBe(`/admin/advertising/ads/popup_owner/${REQ_ID}`);
     const sql = read(MIGRATION);
     expect(sql).toContain("'레거시 오너 신청 → '");
     expect(sql).toContain("'Popup (legacy owner)'::text AS placement_override");

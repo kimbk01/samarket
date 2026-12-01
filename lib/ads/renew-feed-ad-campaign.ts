@@ -30,6 +30,9 @@ export type RenewFeedAdCampaignResult =
       /** price_changed 일 때만 — 지금 가격·기간 */
       pointCost?: number;
       durationDays?: number;
+      /** renew_max_exceeded 일 때만 — 상품 연장 최대 일수 · 지금까지 갱신한 일수 */
+      maxDays?: number;
+      renewedDays?: number;
     };
 
 /** DB 함수 error 코드 → HTTP 상태 (그 밖의 코드·rpc 오류는 500 = 결과 모름 → 같은 키 재시도) */
@@ -40,6 +43,8 @@ const RENEW_ERROR_HTTP: Record<string, number> = {
   not_renewable: 409,
   price_changed: 409,
   capacity_full: 409,
+  /** 광고 설계 v4 G3: 갱신 상한(상품 연장 최대 일수)은 DB 함수가 결제와 같은 트랜잭션에서 검사한다 (20271201180000) */
+  renew_max_exceeded: 409,
   insufficient_balance: 402,
   domain_mismatch: 400,
   product_not_found: 400,
@@ -121,6 +126,9 @@ export async function renewFeedAdCampaign(
         pointCost: toInt(r.point_cost),
         durationDays: toInt(r.duration_days),
       };
+    }
+    if (code === "renew_max_exceeded") {
+      return { ok: false, error: code, httpStatus, maxDays: toInt(r.max_days), renewedDays: toInt(r.renewed_days) };
     }
     return { ok: false, error: httpStatus === 500 ? "renew_failed" : code, httpStatus };
   }

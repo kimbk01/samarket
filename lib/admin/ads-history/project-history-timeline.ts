@@ -15,7 +15,6 @@ import type {
   AdsHistoryTimelineEvent,
 } from "@/lib/admin/ads-history/types";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
-import { adsBoostOrderDeepLinkHref } from "@/lib/admin/ads-exposure/boost-order-deep-link";
 import { adsOpsStatusLabel, mapRawToAdsOpsStatus } from "@/lib/admin/ads-exposure/ops-status";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
@@ -31,14 +30,24 @@ function EN(key: MessageKey, vars?: Record<string, string | number>): string {
 
 /**
  * AD-129 · AD-308: 이력 「상세」= 그 항목 하나를 여는 주소.
- * 피드 회원 신청 → 신청 상세 · 피드 운영자 등록 캠페인 → 캠페인 수정 화면(`[campaignId]` 단독 페이지 없음) ·
- * 운영자 팝업 → 팝업 캠페인 상세 · 사장님 팝업(이전 방식) 신청 → 팝업 신청 상세.
+ * 광고 설계 v4 7-19 (2026-12-01): 광고·배너 › 광고 상세(`/admin/advertising/ads/<kind>/<id>`)로 연다.
+ * 종류가 id 만으로 갈리지 않는 것(피드 캠페인 = 운영/이벤트/회원 · 팝업 캠페인 = 운영/매장)은 옛 편집 주소를 쓰고,
+ * 그 주소가 원장에서 실제 행을 찾아 광고 상세로 넘긴다(`legacy-edit-redirect-server.ts`).
  */
+const consoleDetail = (kind: string, id: string) => `/admin/advertising/ads/${encodeURIComponent(kind)}/${encodeURIComponent(id)}`;
 export const ADS_HISTORY_DETAIL_HREF = {
-  feedRequest: (id: string) => `/admin/feed-ad-requests/${encodeURIComponent(id)}`,
+  feedRequest: (id: string) => consoleDetail("feed_member", id),
   feedCampaign: (id: string) => `/admin/feed-ads/${encodeURIComponent(id)}/edit`,
   popupCampaign: (id: string) => `/admin/platform-popup/${encodeURIComponent(id)}`,
-  popupOwnerRequest: (id: string) => `/admin/platform-popup/requests/${encodeURIComponent(id)}`,
+  popupOwnerRequest: (id: string) => consoleDetail("popup_owner", id),
+  boostOrder: (domain: "community" | "trade", id: string) => consoleDetail(`${domain}_promotion`, id),
+} as const;
+
+/** 목록 주소 — 광고·배너 › 전체 광고 · 승인 대기 (옛 노출 관리·신청 목록 주소 대신) */
+const ADS_HISTORY_LIST_HREF = {
+  all: "/admin/advertising/ads",
+  boosts: "/admin/advertising/ads?group=promotion",
+  approvals: "/admin/advertising/approvals",
 } as const;
 
 /** 행위자 표기 (한국어 화면) — 영어 역할 코드를 보이지 않는다 */
@@ -288,8 +297,8 @@ export function projectBoostHistoryRow(input: {
     legacy: false,
     sellable: true,
     // 재감사 S-1 (H-5): 목록 자체가 아니라 그 주문을 집어 연다
-    detailHref: adsBoostOrderDeepLinkHref(input.id),
-    operationsHref: "/admin/advertising/boosts",
+    detailHref: ADS_HISTORY_DETAIL_HREF.boostOrder(input.domain, input.id),
+    operationsHref: ADS_HISTORY_LIST_HREF.boosts,
     applicationsHref: null,
     timeline: sortTimeline(timeline),
     gapsKo: [K("admin_ads_history_gap_boost_no_approval"), K("admin_ads_history_gap_ops_actor_time"), K("admin_ads_history_gap_impression_table"), K("admin_ads_history_gap_end_refund_no_policy")],
@@ -518,8 +527,8 @@ export function projectFeedBannerHistoryRow(input: {
       input.kind === "request"
         ? ADS_HISTORY_DETAIL_HREF.feedRequest(input.id)
         : ADS_HISTORY_DETAIL_HREF.feedCampaign(input.id),
-    operationsHref: "/admin/advertising/operations",
-    applicationsHref: adminDirect ? null : "/admin/advertising/applications",
+    operationsHref: ADS_HISTORY_LIST_HREF.all,
+    applicationsHref: adminDirect ? null : ADS_HISTORY_LIST_HREF.approvals,
     timeline: sortTimeline(timeline),
     gapsKo: [K("admin_ads_history_gap_impressions"), K("admin_ads_history_gap_ops_actor_campaign"), K("admin_ads_history_gap_end_refund")],
     gapsEn: [EN("admin_ads_history_gap_impressions"), EN("admin_ads_history_gap_ops_actor_campaign"), EN("admin_ads_history_gap_end_refund")],
@@ -785,8 +794,8 @@ export function projectDeliveryHistoryRow(input: {
     sellable: !adminDirect,
     // 재감사 S-1 (H-5): 예전 주소 `/admin/stores/delivery-ads/{id}` 는 없는 경로(404) — 배달 광고 상세
     detailHref: DELIVERY_AD_ADMIN_ROUTES.detail(input.id),
-    operationsHref: "/admin/advertising/operations",
-    applicationsHref: adminDirect ? null : "/admin/advertising/applications",
+    operationsHref: ADS_HISTORY_LIST_HREF.all,
+    applicationsHref: adminDirect ? null : ADS_HISTORY_LIST_HREF.approvals,
     timeline: sortTimeline(timeline),
     gapsKo: [
       ...(input.audits.length ? [] : [K("admin_ads_history_gap_no_ops_audit")]),
@@ -928,7 +937,7 @@ export function projectPopupAdminHistoryRow(input: {
     legacy,
     sellable: false,
     detailHref: ADS_HISTORY_DETAIL_HREF.popupCampaign(input.id),
-    operationsHref: "/admin/advertising/operations",
+    operationsHref: ADS_HISTORY_LIST_HREF.all,
     applicationsHref: null,
     timeline: sortTimeline(timeline),
     gapsKo: [K("admin_ads_history_impressions_separate"), K("admin_ads_history_no_refund_history")],
@@ -1036,7 +1045,7 @@ export function projectPopupOwnerLegacyHistoryRow(input: {
     legacy: true,
     sellable: false,
     detailHref: ADS_HISTORY_DETAIL_HREF.popupOwnerRequest(input.id),
-    operationsHref: "/admin/advertising/operations",
+    operationsHref: ADS_HISTORY_LIST_HREF.all,
     applicationsHref: null,
     timeline: sortTimeline(timeline),
     gapsKo: [K("admin_ads_history_new_sales_disabled"), K("admin_ads_history_ops_details_separate")],

@@ -47,6 +47,8 @@ export type SamarketThumbnailProps = {
   loadingStyle?: "pulse" | "shimmer";
   /** P-4 I7 (거래 화면 전용): 변형본 실패 시 원본으로 한 번 더 시도한 뒤 대체 이미지. 기본 false(기존 동작). */
   retryOriginalOnError?: boolean;
+  /** cover 자르기 위치 (기본 가운데) — 라운지 배너 넓은 칸 안전 띠 위치(광고 설계 v4 §4) */
+  objectPosition?: string;
 };
 
 /**
@@ -72,6 +74,7 @@ export function SamarketThumbnail({
   bootMetricTrack = false,
   loadingStyle = "pulse",
   retryOriginalOnError = false,
+  objectPosition = "center center",
 }: SamarketThumbnailProps) {
   const resolvedSrc = useMemo(() => {
     const raw = src?.trim() || "";
@@ -164,7 +167,7 @@ export function SamarketThumbnail({
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            objectPosition: "center center",
+            objectPosition,
           }}
           onLoad={(ev) => handleImageLoad(ev.currentTarget)}
           onError={() => {

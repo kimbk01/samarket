@@ -85,6 +85,8 @@ const DOMAIN_WORKSPACES = new Set(["dashboard", "delivery", "trade", "community"
 
 /** leaf key → 제목을 그리는 파일. 파일 안에서 메뉴 titleKey 를 제목으로 넘긴다. */
 const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
+  // 플랫폼 운영 › 프로모션 「기획 프로모션」 (배달 메뉴에서 옮김 · 2026-12-01)
+  "store-promo-control": "components/admin/stores/AdminStoreDiscoveryControlPage.tsx",
   // 회원·권한
   users: "components/admin/users/AdminUserListPage.tsx",
   "users-phone-verification": "components/admin/users/AdminPhoneVerificationOpsPage.tsx",
@@ -95,7 +97,7 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "admin-staff": "components/admin/staff/AdminStaffAccountsPage.tsx",
   // 결제·정산
   "store-finance-admin": "app/admin/finance/page.tsx",
-  "points-charge": "components/admin/points/AdminPointChargeListPage.tsx",
+  // points-charge: 광고 설계 v4 7-18 (2026-12-01) — 메뉴에서 빠짐 (충전 승인 = ads-authority-charge-inquiry 한 곳)
   "points-ledger": "components/admin/points/AdminPointLedgerPage.tsx",
   "points-plans": "components/admin/points/AdminPointPlansPage.tsx",
   "points-policy": "components/admin/point-policies/AdminPointPolicyPage.tsx",
@@ -119,7 +121,7 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "ads-console-sanctions": "components/admin/ads-console/sanctions/AdminAdsSanctionsPage.tsx",
   "ads-console-payments": "components/admin/ads-console/payments/AdsConsolePaymentsView.tsx",
   "ads-authority-charge-inquiry": "components/admin/ads-console/charges/AdsConsoleChargesView.tsx",
-  "ads-authority-history": "components/admin/ads/AdminAdsHistoryLedgerView.tsx",
+  "ads-authority-history": "components/admin/ads-console/history/AdsConsoleHistoryView.tsx",
   // 앱 진입 (OS 시작 화면 · 한눈에 보기) — 2026-12-01 플랫폼 운영으로 옮김
   "ads-entry-overview": "components/admin/app-entry/AdminAppEntryOverviewPage.tsx",
   "ads-startup-os": "components/admin/settings/OsLaunchAdminPage.tsx",
@@ -191,6 +193,9 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
 
 /** 제목이 메뉴 라벨과 의도적으로 다르거나 이 계약으로 검사하지 않는 leaf — 사유 필수. */
 const TITLE_EXCEPTIONS: Readonly<Record<string, string>> = {
+  // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 배달 메뉴에 있던 광고 아닌 화면을 플랫폼 운영 한 곳으로 옮김 — 화면 제목은 기존 배달 화면 문구 그대로
+  "store-coupon-control-center": "배달 「쿠폰 운영」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
+  "gift-certificates": "배달 「상품권」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
   "store-point-ledger-admin": "`?wallet=COIN` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "finance-cash": "`?wallet=CASH` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "cp-monitoring": "`#monitoring` 해시 — 「시스템 개요」 화면 안 섹션 (섹션 제목이 메뉴 라벨)",

@@ -10,6 +10,13 @@ import { normalizeEventBannerPresentation } from "@/lib/platform-promotion-distr
 import { mapPromotionDistributionDbRow } from "@/lib/platform-promotion-distribution/map-row";
 
 /**
+ * 광고 설계 v4 결정 10-4 (Owner 「권장안대로 승인」 2026-12-01 · 결함 7-10): 같은 위치에 켜진 이벤트 배너는 최대 3개를
+ * 4초마다 넘긴다 (전에는 여러 개를 켜도 첫 1개만 보여 나머지 노출 0). 순서 = 최근 수정 먼저(아래 EV-3).
+ */
+export const EVENT_HERO_BANNER_MAX = 3;
+export const EVENT_HERO_BANNER_ROTATE_MS = 4000;
+
+/**
  * EV-3 (2026-11-04): 같은 위치에 히어로가 여러 개면 화면은 첫 번째만 보인다 → 순서를 고정한다.
  * 기준 = 최근 수정(updated_at) 먼저 · 같으면 id 오름차순.
  */
@@ -99,7 +106,9 @@ export async function loadActiveEventHeroBanners(
     if (availability === "active") activeEventIds.add(String(ev.id));
     titleByEventId.set(String(ev.id), String(ev.title ?? "").trim());
   }
+  // v4 10-4: 기간 안 이벤트만 거른 뒤 앞에서 최대 3개 (최근 수정 먼저)
   return out
     .filter((item) => activeEventIds.has(item.eventId))
+    .slice(0, EVENT_HERO_BANNER_MAX)
     .map((item) => (item.headline ? item : { ...item, headline: titleByEventId.get(item.eventId) ?? "" }));
 }

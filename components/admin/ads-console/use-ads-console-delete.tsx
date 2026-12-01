@@ -11,16 +11,18 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import type { AdminAdDeleteFault, AdminAdDeletePlan } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
+import type { AdminAdDeleteFault } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
 import {
   ADS_CONSOLE_ACTION_URL,
   ADS_CONSOLE_DELETE_FAULTS,
   adsConsoleDeleteBody,
+  adsConsoleDeleteConfirmKey,
   adsConsoleDeleteFailureKey,
-  adsConsoleDeleteModeKey,
+  adsConsoleDeleteIsPurge,
   adsConsoleDeletePlanOf,
   adsConsoleDeleteSummaryLines,
   adsConsoleUndeleteBody,
+  type AdsConsoleDeletePlan,
   type AdsConsoleDeleteTarget,
 } from "@/lib/admin/ads-console/delete-flow";
 
@@ -32,7 +34,7 @@ type FaultStep = {
   target: AdsConsoleDeleteTarget;
   fault: AdminAdDeleteFault | null;
   /** undefined = 계산 중 · null = 실패 */
-  plan: AdminAdDeletePlan | null | undefined;
+  plan: AdsConsoleDeletePlan | null | undefined;
 };
 
 async function postAction(body: unknown): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
@@ -64,7 +66,8 @@ export function useAdsConsoleDelete({
   const titleOf = useCallback(
     (action: "delete" | "undelete", target: AdsConsoleDeleteTarget) =>
       t(k("ads_console_dialog_title"), {
-        action: t(k(`ads_console_action_${action}`)),
+        // 삭제됨 행의 삭제 = 영구 삭제
+        action: t(k(action === "delete" && adsConsoleDeleteIsPurge(target) ? "ads_v4_a_action_purge" : `ads_console_action_${action}`)),
         title: target.title || t(k("ads_console_unnamed_ad")),
       }),
     [t]
@@ -88,14 +91,14 @@ export function useAdsConsoleDelete({
 
   /** 확인창 → 실행 */
   const confirmAndRun = useCallback(
-    async (target: AdsConsoleDeleteTarget, plan: AdminAdDeletePlan, fault: AdminAdDeleteFault | null) => {
+    async (target: AdsConsoleDeleteTarget, plan: AdsConsoleDeletePlan, fault: AdminAdDeleteFault | null) => {
       const confirmed = await confirmAdminAction({
         ko,
         action: "adDelete",
         destructive: true,
         title: titleOf("delete", target),
         description: adsConsoleDeleteSummaryLines(plan, fault, target.currency, t, lang).join("\n"),
-        confirmLabel: t(adsConsoleDeleteModeKey(plan.mode)),
+        confirmLabel: t(adsConsoleDeleteConfirmKey(plan)),
         reasonPlaceholder: t(k("ads_console_dialog_reason_placeholder")),
       });
       if (!confirmed.ok) return;

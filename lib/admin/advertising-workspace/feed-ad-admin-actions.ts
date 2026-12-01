@@ -204,7 +204,12 @@ export async function runFeedAdAdminAction(
       return {
         ok: false,
         httpStatus: ext.httpStatus,
-        body: { ok: false, error: adsClientSafeErrorCode(ext.error, "save_failed", "[feed-ad-extend]") },
+        body: {
+          ok: false,
+          error: adsClientSafeErrorCode(ext.error, "save_failed", "[feed-ad-extend]"),
+          // 누적 상한(광고 설계 v4 G3) — 남은 날을 함께 돌려준다
+          ...(ext.leftDays != null ? { leftDays: ext.leftDays, maxDays: ext.maxDays ?? null } : {}),
+        },
       };
     }
     const after = await readCampaign(sb, target.campaignId);

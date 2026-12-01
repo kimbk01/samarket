@@ -6,11 +6,15 @@
  * 첫 칸 = 광고주 구분 (설계 2절 — 모든 목록 첫 칸). 행 → 광고 상세 / 회원 포인트 내역 / 매장 Cash 내역.
  * 거름 = 주소 쿼리 `?currency=`·`?type=`·`?from=`·`?to=`·`?page=`·`?size=` (광고 현황 수입 카드가 같은 거름으로 연다).
  * 읽기 = `GET /api/admin/ads-console/payments` (서버 페이지·서버 건수 · 읽기 전용).
+ * 광고 설계 v4 6-9 (2026-12-01): 위에 「이번 달 합계」 줄(`/payments/summary` — 차감·환불/환급·순수입, 포인트·Cash 따로) ·
+ * 「CSV 내려받기」(`/payments/csv` — 지금 거름 그대로, 최대 2,000행).
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { actionClassName } from "@/components/admin/ui/AdminActionButton";
+import type { AdPaymentMonthSummary } from "@/lib/admin/ads-console/c2/payments-month";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -105,6 +109,36 @@ export function AdsConsolePaymentsView() {
 
   useEffect(() => () => inflightRef.current?.abort(), []);
 
+  /** 이번 달 합계 — 화면을 열 때 한 번 (거름과 무관한 그 달 전체) */
+  const [month, setMonth] = useState<AdPaymentMonthSummary | null>(null);
+  const [monthFailed, setMonthFailed] = useState(false);
+  useEffect(() => {
+    const ctrl = new AbortController();
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/ads-console/payments/summary", { credentials: "include", cache: "no-store", signal: ctrl.signal });
+        const j = (await res.json().catch(() => ({}))) as Partial<AdPaymentMonthSummary> & { ok?: boolean };
+        if (ctrl.signal.aborted) return;
+        if (!res.ok || !j.ok || !j.point || !j.cash || !j.month) {
+          setMonthFailed(true);
+          return;
+        }
+        setMonth({ month: j.month, point: j.point, cash: j.cash, truncated: j.truncated === true });
+      } catch {
+        if (!ctrl.signal.aborted) setMonthFailed(true);
+      }
+    })();
+    return () => ctrl.abort();
+  }, []);
+
+  const csvHref = (() => {
+    const qs = new URLSearchParams({ currency: currency ?? "all", lang });
+    if (type) qs.set("type", type);
+    if (from) qs.set("from", from);
+    if (to) qs.set("to", to);
+    return `/api/admin/ads-console/payments/csv?${qs.toString()}`;
+  })();
+
   // 주소가 바뀌면(뒤로 가기·링크) 날짜 칸도 따라간다
   useEffect(() => {
     setFromDraft(from);
@@ -121,7 +155,42 @@ export function AdsConsolePaymentsView() {
 
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-payments="1">
-      <AdminPageHeader titleKey="ads_console_c2_payments_title" descriptionKey="ads_console_c2_payments_desc" />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <AdminPageHeader titleKey="ads_console_c2_payments_title" descriptionKey="ads_console_c2_payments_desc" />
+        </div>
+        {/* 주 버튼 없음 (설계 6-9) — 내려받기는 보조 버튼 */}
+        <a href={csvHref} download className={actionClassName("secondary", "", "md")} data-ads-console-payments-csv="1">
+          {t("ads_v4_f_payments_csv")}
+        </a>
+      </div>
+      <div className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[13px]" data-ads-console-payments-month="1">
+        {month ? (
+          <>
+            <p className="font-semibold text-sam-fg">{t("ads_v4_f_payments_month_title", { month: month.month })}</p>
+            {(["point", "cash"] as const).map((c) => {
+              const m = month[c];
+              const f = (n: number) => formatAdsConsoleMoney(c, n, lang) ?? "0";
+              return (
+                <p key={c} className="tabular-nums text-sam-fg" data-ads-console-payments-month-row={c}>
+                  <span className="text-sam-muted">{t(adsConsoleCurrencyKey(c))}</span>{" "}
+                  {t("ads_v4_f_payments_month_line", {
+                    spent: f(m.spent),
+                    returned: f(m.returned),
+                    net: f(m.net),
+                    holds: m.holdCount,
+                  })}
+                </p>
+              );
+            })}
+            {month.truncated ? <p className="text-[12px] text-sam-warning">{t("ads_v4_f_payments_month_truncated")}</p> : null}
+          </>
+        ) : monthFailed ? (
+          <p className="text-sam-muted">{t("ads_v4_f_payments_month_failed")}</p>
+        ) : (
+          <p className="text-sam-muted">{t("ads_v4_f_payments_month_loading")}</p>
+        )}
+      </div>
       <AdsConsoleFilterPanel>
         <AdsConsoleFilterRow
           labelKey="ads_console_filter_currency"

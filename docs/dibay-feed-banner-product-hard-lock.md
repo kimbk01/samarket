@@ -60,14 +60,14 @@ Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items
 | Surface authority | `lib/community/resolve-community-feed-surface.ts` |
 | Cadence | Gaps **4–6** content between ad slots — `lib/ads/feed-ad-slot-policy.ts`. No `Math.random()`. **거래 격자(2026-11-04 정정 · D-23 · FB-C07):** 광고는 2칸 전체 한 줄이라 「앞 광고 뒤 글 **4~6개 이후, 줄이 끝나는 첫 자리**」에 넣는다(`lib/trade/marketplace/plan-trade-grid-feed-ads.ts` · 글이 줄을 끝낸 자리만 — 끼운 샘플 카드(1칸)가 홀짝을 바꾸면 광고 사이 글이 gap 보다 많아질 수 있다. 시험 `plan-trade-grid-feed-ads-sample-table.test.ts`). 커뮤니티 1열 피드는 4~6 그대로. |
 | Session seed | `feedSessionId` via `lib/ads/feed-ad-session.ts` (sessionStorage per surfaceKey; not remount-minted) |
-| Selector | 거래: Stable hash + hour bucket + anti-repeat — `selectCampaignsForPlacement` (max 3 / slot). **라운지 (2026-11-30)**: 공정한 무작위 — 화면 세션 씨앗(앱 열기·당겨 새로고침마다 새로)으로 그 화면 광고 전부를 고르게 섞고 3개씩 자리 1·2·3…에 배분, 한 바퀴 겹침 없음, 순서·우선순위 저장 없음 — `lib/ads/feed-ad-random-slots.ts`. 공정성 = 어드민 「라운지 배너 자리」 노출 몫 ±30% 경고. |
+| Selector | **정보공유·마켓 공통 (v4 · 2026-12-01 코드 기준)**: 화면 세션 무작위 섞기 `feedAdRandomSlotAt`(`selectCampaignsForPlacement` 비풀 경로도 같은 함수) — **시간 단위(hour bucket) 섞기 없음**. 옛 기록: 거래 Stable hash + hour bucket + anti-repeat (대체됨). **라운지 (2026-11-30)**: 공정한 무작위 — 화면 세션 씨앗(앱 열기·당겨 새로고침마다 새로)으로 그 화면 광고 전부를 고르게 섞고 3개씩 자리 1·2·3…에 배분, 한 바퀴 겹침 없음, 순서·우선순위 저장 없음 — `lib/ads/feed-ad-random-slots.ts`. 공정성 = 어드민 「라운지 배너 자리」 노출 몫 ±30% 경고. |
 | Multi-advertiser | Slot may show up to **3 distinct campaigns** L→R |
 | Member limit | One **current** campaign per member — `findCurrentFeedAdBanner` / `isFeedAdDisplayStatusBlockingNewCreate` |
-| Creatives | 1 request → 1 campaign → **1–3** creatives (per-campaign). Slot items ≠ creative slides. |
+| Creatives | 1 request → 1 campaign. **마켓**: 그림 1~3장(광고가 1개뿐이면 그 광고 그림을 넘김). **정보공유**: 광고 1개 = 그림 1장(2:1 필수) + 넓은 화면용 1장(선택) — 여러 장을 보내면 「1장만」으로 막는다(v4 7-12). Slot items ≠ creative slides. |
 | Empty pool | `null` / height 0 |
 | Destination | **목적지 필수**(2026-11-04 계약 변경 C-1 · DS-3): 「목적지 없음」은 저장·승인에서 거부하고, 노출 단계에서도 뺀다. 매장 목적지는 slug 로 저장한다(DS-2). 노출 때 대상(삭제·숨김 글 · 비공개 매장 · 끝난 이벤트)을 확인해 뺀다(DS-4). **DS-3 예외: 라운지 피드 배너는 연결 없음 허용 (Owner 2026-12-01)** — 라운지(`domain = community`)만 「연결 없음 (그림만)」(`destination_type = none`, id·주소 빈 값)을 저장·승인·노출한다. 링크·누름 기록 없음 · 「광고」 표시·노출 기록은 그대로. 마켓은 목적지 필수 그대로. DB 검사식 `20271201140000_ads_console_gaps.sql`. |
 | Advertiser name | 「광고」 옆 광고주 이름 = 표시 함수 `feedAdAdvertiserDisplayName` 하나(거래·커뮤니티 같음 · D-24). 이름이 비었거나 「Untitled」면 「광고」만. 회원 광고는 보는 시점의 닉네임(FB-C17). |
-| Geometry | **거래(마켓)**: 3:1 가로 띠, 콘텐츠 열 폭(max 768px), cover (`lib/ads/feed-ad-geometry.ts`) — 2칸 전체 한 줄(v5). **라운지(커뮤니티) — 2026-11-30 잠금 재개(Owner 「설계대로 구현」)**: 배너 = **글 카드 1칸**(같은 격자 칸 · 겉 크기 165/173/181 · 모서리·테두리 같음), 그림 **2종**(모바일형 2:1 1200×600 · 와이드형 3.6:1 2000×556, 최소 1600×444) — 칸 폭÷높이 2.75 초과면 와이드형. 단일 정의 `lib/ads/feed-ad-community-card.ts` · 설계 `docs/audit/lounge-pawn-banner-2026-11-30/report.html`. **라운지 광고 1개 = 그림 1장**(2026-11-30 Owner) · 한 자리 = 서로 다른 광고 최대 3개 넘김(그대로) · 라운지 카드에는 신고 버튼 없음(Owner 「신고 부분은 빼줘」). 옛 「Card-rhythm 72~88/100 고정」은 대체됨. |
+| Geometry | **v4 (2026-12-01)**: 정보공유 그림 = **2:1 1장 필수**(1200×600 이상) + 넓은 화면용 3.6:1 **선택**. 넓은 칸(폭÷높이 > 2.75)은 따로 올린 그림이 없으면 2:1 그림의 「넓은 화면 안전 띠」(3.6:1 · 높이 약 55% · 위/가운데/아래, 저장 칸 `image_wide_anchor` · 기본 가운데)를 화면에서 잘라 쓴다(`lib/ads/feed-ad-community-card.ts` `feedAdSafeBandBox`) — 아래 「그림 2종」 문장은 이 줄로 대체. **거래(마켓)**: 3:1 가로 띠, 콘텐츠 열 폭(max 768px), cover (`lib/ads/feed-ad-geometry.ts`) — 2칸 전체 한 줄(v5). **라운지(커뮤니티) — 2026-11-30 잠금 재개(Owner 「설계대로 구현」)**: 배너 = **글 카드 1칸**(같은 격자 칸 · 겉 크기 165/173/181 · 모서리·테두리 같음), 그림 **2종**(모바일형 2:1 1200×600 · 와이드형 3.6:1 2000×556, 최소 1600×444) — 칸 폭÷높이 2.75 초과면 와이드형. 단일 정의 `lib/ads/feed-ad-community-card.ts` · 설계 `docs/audit/lounge-pawn-banner-2026-11-30/report.html`. **라운지 광고 1개 = 그림 1장**(2026-11-30 Owner) · 한 자리 = 서로 다른 광고 최대 3개 넘김(그대로) · 라운지 카드에는 신고 버튼 없음(Owner 「신고 부분은 빼줘」). 옛 「Card-rhythm 72~88/100 고정」은 대체됨. |
 | Financial | HOLD → CAPTURE on approve; RELEASE on reject/cancel; renew = ledger spend |
 | Carousel (2026-11-04 · CX-14) | 자동 넘김 4초(`FEED_AD_SLIDE_INTERVAL_MS`) 유지 + **손으로 넘기기** — 가로 40px 이상 밀면 다음/이전(배달 히어로 `StoresHomeHeroBanner` 와 같은 방식 · `FEED_AD_SWIPE_THRESHOLD_PX`). 자동 넘김은 화면 안(35%)·앱 앞·동작 줄이기 꺼짐일 때만. 노출 기록 규칙(O-4: 지금 슬라이드 50% · 1초)은 그대로. |
 | Refetch (2026-11-04 · FA-6) | 공개 응답 `validUntil` = 지금 노출 중 캠페인의 가장 빠른 종료 시각 **과** 아직 시작 전인 active 캠페인의 가장 빠른 시작 시각 중 이른 것(`feedAdPublicValidUntil` · `loadNextFeedAdCampaignStartAt`, 같은 도메인 기준). 열린 화면은 그 시각에 다시 부른다 — 예약 캠페인이 시작 시각에 바로 나온다. |
@@ -151,3 +151,18 @@ Only with explicit user approval naming this LOCK:
 4. Eligibility cron writer  
 5. Native surface for banner ads  
 6. Merging Product A/C into B or deleting deferred tracks as “same PASS”
+
+---
+
+## 6. 광고 설계 v4 반영 (2026-12-01 · Owner 「권장안대로 승인」 · `docs/audit/ads-contract-redesign-2026-11-30/plan-v4.html`)
+
+| 항목 | 정본 (이 줄이 위 표의 옛 문장보다 우선) |
+|---|---|
+| 연결 | 정보공유 = 「연결 없음(그림만)」 허용 · 마켓 = 연결 필수 (§1 Destination 의 DS-3 예외와 같음) |
+| 그림 | 정보공유 2:1 1장 필수 + 3.6:1 선택(안전 띠 자동 자르기) · 마켓 3:1 1~3장 |
+| 넓은 칸 기준 | 폭÷높이 2.75 초과 (코드 그대로) |
+| 섞기 | 정보공유·마켓 모두 앱 열기·당겨서 새로고침·30분 넘게 나갔다 돌아올 때 새로 섞음 · 시간 단위 섞기 없음 |
+| 어드민 | 순서를 정하지 않는다(무작위 자리) · 자리·순서 화면은 화면 기준 합계(주제 + 전체)와 「다시 섞어 보기」만 |
+
+### 변경 이력
+- 2026-12-01 광고 설계 v4 7-22 — 계약을 코드와 맞춤: 「목적지 필수·3:1·소재 1~3장·시간 단위 섞기」는 마켓 기준이고 정보공유는 위 표대로 (작업자 F).

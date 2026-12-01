@@ -1,0 +1,98 @@
+[
+ {
+  "id": "bf4aaf74-4bed-4820-b2b6-eb93e6954698",
+  "position_code": "D-101",
+  "ad_id": null,
+  "slot_state": "sample",
+  "is_visible": true,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-24T01:51:37.971242+00:00"
+ },
+ {
+  "id": "a4262b74-639e-4877-bb47-4f13c2da8cb8",
+  "position_code": "D-102",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "8fe689a7-028f-405a-a66a-9b612b12e290",
+  "position_code": "D-201",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "92afd3e4-0b5f-4832-968c-3026b06627f2",
+  "position_code": "D-202",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "a44b1cff-ecdf-468d-b838-ddfd30148b16",
+  "position_code": "D-301",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "12899c95-76b6-42e8-abbe-53834665af27",
+  "position_code": "D-401",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "896d834e-497b-4188-8305-ca7117753bc1",
+  "position_code": "D-501",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ },
+ {
+  "id": "d76eda35-a933-4a74-870c-e84e5af2ddc2",
+  "position_code": "D-601",
+  "ad_id": null,
+  "slot_state": "empty",
+  "is_visible": false,
+  "start_at": null,
+  "end_at": null,
+  "display_order": 1,
+  "created_at": "2026-05-23T23:02:45.222023+00:00",
+  "updated_at": "2026-05-23T23:02:45.222023+00:00"
+ }
+]

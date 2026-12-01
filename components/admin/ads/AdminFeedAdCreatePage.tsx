@@ -43,6 +43,9 @@ import {
   feedAdCommunitySlidesPairError,
   type FeedAdCommunityCreativeKind,
 } from "@/lib/ads/feed-ad-community-card";
+import type { FeedAdCampaignView } from "@/lib/ads/feed-ad-placement";
+import { feedAdCopyPrefill } from "@/lib/admin/ads-console/copy-prefill";
+import { AdsCopyNotice, fetchAdsCopySource, useAdsCopyFrom } from "@/components/admin/ads-console/new/use-ads-copy-from";
 
 type SlideDraft = {
   imageUrl: string;
@@ -138,6 +141,34 @@ export function AdminFeedAdCreatePage({
   useEffect(() => {
     if (lockedDomain) setDomain(lockedDomain);
   }, [lockedDomain]);
+
+  /** 광고 상세 「복사」(`?copyFrom=캠페인 id`) — 원본(기존 읽기 API)의 이름+「 복사본」·그림·연결·나오는 곳 · 기간 비움 · 초안 */
+  const copyState = useAdsCopyFrom<FeedAdCampaignView>(
+    (id) =>
+      fetchAdsCopySource(`/api/admin/feed-ads/${encodeURIComponent(id)}`, (j) => (j.campaign as FeedAdCampaignView | undefined) ?? null),
+    (c) => {
+      const p = feedAdCopyPrefill(c, (n) => t("ads_console_copy_name_suffix", { name: n }));
+      setName(p.name);
+      // 도메인이 고정된 등록 화면(정보공유·마켓)과 원본 도메인이 다르면 나오는 곳은 옮기지 않는다
+      const sameDomain = !lockedDomain || lockedDomain === p.domain;
+      if (!lockedDomain) setDomain(p.domain);
+      if (sameDomain) {
+        setSurfaceMode(p.surfaceMode);
+        setTargetCategoryId(p.targetCategoryId);
+        setTargetTopicSlug(p.targetTopicSlug);
+      }
+      setDestinationType(p.destinationType);
+      setDestinationId(p.destinationId);
+      setDestinationUrl(p.destinationUrl);
+      setSlides([0, 1, 2].map((i) => {
+        const s = p.slides[i];
+        return s ? { ...EMPTY_SLIDE, ...s, previewUrl: s.imageUrl } : { ...EMPTY_SLIDE };
+      }) as [SlideDraft, SlideDraft, SlideDraft]);
+      setStartAt("");
+      setEndAt("");
+      setStatus("draft");
+    }
+  );
 
   const loadTargets = useCallback(async () => {
     setTargetsLoading(true);
@@ -415,6 +446,7 @@ export function AdminFeedAdCreatePage({
       data-admin-ads-direct-entry={entry}
     >
       <AdminPageHeader title={productTitle} backHref={backHref} />
+      <AdsCopyNotice state={copyState} />
 
       {/* 1 기본정보 */}
       <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4">

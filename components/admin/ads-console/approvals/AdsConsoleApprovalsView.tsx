@@ -32,6 +32,7 @@ import {
   type ApprovalRow,
 } from "@/lib/admin/ads-console/c2/approval-rows";
 import { approvalMoneyLine } from "@/lib/admin/ads-console/money-preview";
+import { adsConsoleRequestChangesIsReject } from "@/lib/admin/ads-console/action-matrix";
 import {
   adsConsoleActionKey,
   adsConsoleAdvertiserNameKey,
@@ -149,7 +150,9 @@ export function AdsConsoleApprovalsView() {
       action: action === "approve" ? "approve" : "reject",
       destructive: action === "reject",
       title: t(DIALOG_TITLE[action]),
-      description: approvalMoneyLine(row.money, action, t, lang),
+      description: approvalMoneyLine(row.money, action, t, lang, {
+        requestChangesAsReject: adsConsoleRequestChangesIsReject(row.kind),
+      }),
       confirmLabel: t(adsConsoleActionKey(action)),
       reasonPlaceholder:
         action === "request_changes" ? t("ads_console_c2_reason_request_changes") : t("ads_console_c2_reason_reject"),

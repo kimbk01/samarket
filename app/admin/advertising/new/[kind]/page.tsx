@@ -1,10 +1,36 @@
-import { notFound } from "next/navigation";
-import { AdsConsoleNewKindView } from "@/components/admin/ads-console/new/AdsConsoleNewKindView";
-import { isAdsNewKind } from "@/lib/admin/ads-console/c2/new-kinds";
+import { redirect } from "next/navigation";
+import { adsFormSpotFromLegacySlug } from "@/lib/admin/ads-console/new-kinds";
 
-/** 광고·배너 › 광고 등록 › 종류 (설계 plan.html v3 §4) — 기존 만들기 화면을 같은 머리·단계로 */
-export default async function AdminAdvertisingNewKindPage({ params }: { params: Promise<{ kind: string }> }) {
+/**
+ * 옛 등록 주소 `/admin/advertising/new/<종류>` → 자리 먼저 등록 폼 (설계 plan-v4 §6-5 · 옛 화면 끼우기 없음).
+ * 옛 복사 링크 `?copyFrom=<id>` 는 종류를 붙여 `copyFrom=<kind>:<id>` 로 넘긴다 (끊긴 링크 0).
+ */
+const COPY_KIND: Record<string, string> = {
+  feed_community: "feed_admin",
+  feed_trade: "feed_admin",
+  delivery_banner: "delivery_banner",
+  popup: "popup_admin",
+  ptr: "ptr",
+  event_banner: "event_hero",
+  my_banner: "my_banner",
+  intro: "intro",
+  home_banner: "home_banner",
+};
+
+export default async function AdminAdvertisingNewKindPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ kind: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { kind } = await params;
-  if (!isAdsNewKind(kind)) notFound();
-  return <AdsConsoleNewKindView kind={kind} />;
+  const sp = await searchParams;
+  const q = new URLSearchParams();
+  const spot = adsFormSpotFromLegacySlug(kind);
+  if (spot) q.set("spot", spot);
+  const copyFrom = typeof sp.copyFrom === "string" ? sp.copyFrom.trim() : "";
+  if (copyFrom && COPY_KIND[kind]) q.set("copyFrom", copyFrom.includes(":") ? copyFrom : `${COPY_KIND[kind]}:${copyFrom}`);
+  const s = q.toString();
+  redirect(s ? `/admin/advertising/new?${s}` : "/admin/advertising/new");
 }

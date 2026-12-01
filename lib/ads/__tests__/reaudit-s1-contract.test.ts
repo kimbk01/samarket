@@ -2,7 +2,8 @@
  * 재감사 S-1 (Owner 「S-1 진행」 2026-11-03) — P1 결함 묶음.
  * F-1 광고주 이름 · F-2 우선순위 안내 · F-3 서버 수용량 · C-1 커뮤니티 주제 탭 · P-a/P-b 팝업 · I-a 인트로 편집 보호 · H-5 링크.
  */
-import { readFileSync } from "node:fs";
+import "@/lib/i18n/admin-catalog"; // 광고 이력 주소 함수를 불러오며 어드민 문구를 읽는다
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { feedAdAdvertiserDisplayName, memberFeedAdCampaignName } from "@/lib/ads/feed-ad-advertiser-name";
@@ -85,7 +86,16 @@ describe("H-5 막힌 링크", () => {
     const t = read("lib/admin/ads-history/project-history-timeline.ts");
     expect(t).not.toContain("detailHref: `/admin/stores/delivery-ads/");
     expect(t).toContain("detailHref: DELIVERY_AD_ADMIN_ROUTES.detail(input.id)");
-    expect(t).toContain("detailHref: adsBoostOrderDeepLinkHref(input.id)");
+    // 광고 설계 v4 7-19: 상위노출 주문 상세 = 광고 콘솔 상세 하나의 주소 함수(`ADS_HISTORY_DETAIL_HREF.boostOrder`)
+    expect(t).toContain("detailHref: ADS_HISTORY_DETAIL_HREF.boostOrder(input.domain, input.id)");
+  });
+  it("광고 이력: 상위노출 주문 상세 = 광고 콘솔 상세(/admin/advertising/ads/<영역>_promotion/<id>) · 종류는 콘솔이 아는 값", async () => {
+    const { ADS_HISTORY_DETAIL_HREF } = await import("@/lib/admin/ads-history/project-history-timeline");
+    const { ADS_CONSOLE_KIND_GROUP } = await import("@/lib/admin/ads-console/kinds");
+    expect(ADS_HISTORY_DETAIL_HREF.boostOrder("trade", "ord 1")).toBe("/admin/advertising/ads/trade_promotion/ord%201");
+    expect(ADS_HISTORY_DETAIL_HREF.boostOrder("community", "o2")).toBe("/admin/advertising/ads/community_promotion/o2");
+    expect(ADS_CONSOLE_KIND_GROUP).toMatchObject({ trade_promotion: "promotion", community_promotion: "promotion" });
+    expect(existsSync(join(process.cwd(), "app/admin/advertising/ads/[kind]/[id]/page.tsx"))).toBe(true);
   });
   it("공통 화면 행: 피드 캠페인 = 수정 화면, 상위노출 = 주문 집어 열기", () => {
     const rows = read("lib/admin/ads-control-plane/project-family-rows.ts");

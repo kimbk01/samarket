@@ -32,17 +32,22 @@ import { holdPointsForFeedAdRequest } from "@/lib/ads/feed-ad-request-point-flow
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
-import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import {
+  feedAdCommunitySlidesPairError,
+  feedAdMemberCreativeCountError,
+  isFeedAdWideAnchorColumnMissingError,
+  normalizeFeedAdWideAnchor,
+} from "@/lib/ads/feed-ad-community-card";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type CreativeIn = { imageUrl: string; imageUrlWide?: string; altText?: string; headline?: string };
+type CreativeIn = { imageUrl: string; imageUrlWide?: string; wideAnchor?: string; altText?: string; headline?: string };
 
 function mapRequestRow(
   row: Record<string, unknown>,
   extras?: {
-    creatives?: { sortOrder: number; imageUrl: string; imageUrlWide: string; altText: string; headline: string }[];
+    creatives?: { sortOrder: number; imageUrl: string; imageUrlWide: string; wideAnchor: string; altText: string; headline: string }[];
     startAt?: string | null;
     endAt?: string | null;
     campaignStatus?: string | null;
@@ -242,7 +247,10 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
     renewalsByReq.set(rid, cur);
   }
 
-  const byReq = new Map<string, { sortOrder: number; imageUrl: string; imageUrlWide: string; altText: string; headline: string }[]>();
+  const byReq = new Map<
+    string,
+    { sortOrder: number; imageUrl: string; imageUrlWide: string; wideAnchor: string; altText: string; headline: string }[]
+  >();
   for (const c of creatives ?? []) {
     const cr = c as Record<string, unknown>;
     const rid = String(cr.request_id ?? "");
@@ -251,6 +259,8 @@ async function getUncached(req: NextRequest): Promise<NextResponse> {
       sortOrder: Number(cr.sort_order ?? 1),
       imageUrl: String(cr.image_url ?? ""),
       imageUrlWide: String(cr.image_url_wide ?? ""),
+      // 광고 설계 v4 §4 — 칸이 아직 없으면 가운데
+      wideAnchor: normalizeFeedAdWideAnchor(cr.image_wide_anchor),
       altText: String(cr.alt_text ?? ""),
       headline: String(cr.headline ?? ""),
     });
@@ -521,25 +531,23 @@ export async function POST(req: NextRequest) {
     .map((c) => ({
       imageUrl: String(c.imageUrl ?? "").trim(),
       imageUrlWide: String((c as CreativeIn).imageUrlWide ?? "").trim(),
+      wideAnchor: normalizeFeedAdWideAnchor((c as CreativeIn).wideAnchor),
       altText: String(c.altText ?? "").trim(),
       headline: String(c.headline ?? "").trim(),
     }))
-    .filter((c) => c.imageUrl.length > 0)
-    // 라운지 배너 = 그림 1장만 (Owner 「1배너당 1개만」 2026-11-30) · 거래는 1~3장
-    .slice(0, product.domain === "community" ? 1 : 3);
+    .filter((c) => c.imageUrl.length > 0);
   if (creativesRaw.length < 1) {
     return NextResponse.json({ ok: false, error: "creatives_required" }, { status: 400 });
   }
-  if ((Array.isArray(body.creatives) ? body.creatives : []).filter(
-    (c) => String((c as { imageUrl?: string }).imageUrl ?? "").trim().length > 0
-  ).length > 3) {
-    return NextResponse.json({ ok: false, error: "creatives_max_three" }, { status: 400 });
-  }
-  // 라운지 배너 = 그림 2종(모바일형·와이드형) 모두 필수 (2026-11-30 설계)
+  // 결함 7-12 (광고 설계 v4 · Owner 2026-12-01): 라운지 = 그림 1장 · 거래 = 3장까지.
+  // 넘게 보내면 말없이 버리지 않고 막는다(예전: 2~3장을 보내도 1장만 남김). 오류 코드 creatives_max_one · creatives_max_three.
+  const countError = feedAdMemberCreativeCountError(product.domain, creativesRaw.length);
+  if (countError) return NextResponse.json({ ok: false, error: countError }, { status: 400 });
+  // v4 §4: 라운지 배너 필수 = 2:1 한 장 · 넓은 화면용(3.6:1)은 선택 (넓은 그림만 있고 필수 그림이 없으면 막음)
   const pairError = feedAdCommunitySlidesPairError(product.domain, creativesRaw);
   if (pairError) return NextResponse.json({ ok: false, error: pairError }, { status: 400 });
   for (const c of creativesRaw) {
-    for (const url of [c.imageUrl, ...(product.domain === "community" ? [c.imageUrlWide] : [])]) {
+    for (const url of [c.imageUrl, ...(product.domain === "community" && c.imageUrlWide ? [c.imageUrlWide] : [])]) {
       if (isProductionReachableFeedAdCreativeUrl(url)) continue;
       return NextResponse.json(
         { ok: false, error: feedAdCreativeUrlRejectReason(url) ?? "creative_url_invalid" },
@@ -656,16 +664,24 @@ export async function POST(req: NextRequest) {
     return internalErrorResponse("save_failed", "[me/feed-ad-requests POST insert]", insErr);
   }
 
-  const { error: crErr } = await sb.from("feed_ad_request_creatives").insert(
+  const creativeRows = (withAnchor: boolean) =>
     creatives.map((c, i) => ({
       request_id: requestId,
       sort_order: i + 1,
       image_url: c.imageUrl,
       ...(product.domain === "community" ? { image_url_wide: c.imageUrlWide || null } : {}),
+      // v4 §4: 넓은 칸 안전 띠 위치 (가운데 = null 로 둔다)
+      ...(withAnchor && product.domain === "community" && c.wideAnchor !== "center"
+        ? { image_wide_anchor: c.wideAnchor }
+        : {}),
       alt_text: c.altText,
       headline: c.headline,
-    }))
-  );
+    }));
+  let { error: crErr } = await sb.from("feed_ad_request_creatives").insert(creativeRows(true));
+  // 운영 DB 에 위치 칸(20271201170000)이 아직 없으면 위치 없이(= 가운데) 저장한다
+  if (crErr && isFeedAdWideAnchorColumnMissingError(crErr)) {
+    ({ error: crErr } = await sb.from("feed_ad_request_creatives").insert(creativeRows(false)));
+  }
   if (crErr) {
     await sb.from("feed_ad_requests").delete().eq("id", requestId);
     return internalErrorResponse("save_failed", "[me/feed-ad-requests POST creatives]", crErr);

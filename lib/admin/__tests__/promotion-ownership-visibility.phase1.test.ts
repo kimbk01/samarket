@@ -166,7 +166,9 @@ describe("Phase 1 promotion ownership visibility", () => {
   });
 
   it("placement source badges and Event Dist deep-links use IDs", () => {
-    expect(placementSourceBadgeLabel("event_promotion", "ko")).toBe("이벤트 프로모션");
+    // 광고 설계 v4 7-17 (2026-12-01): 어드민 용어 「이벤트 프로모션」 → 「운영 광고 · 이벤트」 (출처 구분은 유지)
+    expect(placementSourceBadgeLabel("event_promotion", "ko")).toBe("운영 광고 · 이벤트");
+    expect(placementSourceBadgeLabel("event_promotion", "ko")).not.toBe(placementSourceBadgeLabel("paid", "ko"));
     expect(placementSourceBadgeLabel("paid", "ko")).toBe("유료 광고");
     expect(eventDistributionHref("abc-123")).toBe(
       "/admin/platform-events/abc-123#distribution"

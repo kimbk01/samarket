@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** 전체 광고 목록 행 삭제·되살리기 (Owner 2026-12-01 「광고 리스트에 삭제 기능이 없다」) */
+/** 전체 광고 목록 (설계 v4 §6-2) — 행 버튼 [수정][일시중지/재개][⋯ 복사·종료·삭제] · 삭제·되살리기 · 여러 개 한 번에 */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -85,8 +85,9 @@ function row(id: string, extra: Partial<AdsConsoleRow> = {}): AdsConsoleRow {
   };
 }
 
+const NOW = Date.now();
 const ROWS = [
-  row("live-1"),
+  row("live-1", { endAt: new Date(NOW + 13 * 86_400_000 + 3_600_000).toISOString(), imageUrl: "https://img.example/a.png" }),
   row("pending-held", { status: "pending", payStatus: "held" }),
   row("deleted-1", { status: "deleted" }),
 ];
@@ -118,29 +119,57 @@ function rowEl(id: string): HTMLTableRowElement {
   return link!.closest("tr")!;
 }
 
-describe("AdsConsoleListPage — 행마다 삭제", () => {
-  it("노출 중 행 = 삭제 켜짐 · 보류 중 승인 대기 = 흐림 + 이유 · 삭제됨 = 되살리기", async () => {
-    fetchMock.mockResolvedValueOnce(listResponse);
-    act(() => root.render(<AdsConsoleListPage />));
-    await flush();
-    const live = rowEl("live-1").querySelector<HTMLButtonElement>('[data-ads-console-row-action="delete"]')!;
-    expect(live.disabled).toBe(false);
-    expect(live.textContent).toBe("ads_console_action_delete");
-    const held = rowEl("pending-held").querySelector<HTMLButtonElement>('[data-ads-console-row-action="delete"]')!;
-    expect(held.disabled).toBe(true);
-    expect(held.title).toBe("ads_console_reason_held_reject_first");
-    expect(rowEl("pending-held").querySelector('[data-ads-console-row-disabled-reason="delete"]')?.textContent).toBe(
-      "ads_console_reason_held_reject_first"
+async function openMenu(id: string): Promise<Element> {
+  await act(async () => {
+    rowEl(id).querySelector<HTMLButtonElement>("[data-ads-console-row-more]")!.click();
+  });
+  return rowEl(id).querySelector("[data-ads-console-row-menu]")!;
+}
+
+const bulkBodies = () =>
+  fetchMock.mock.calls
+    .filter(([url]) => String(url) === "/api/admin/ads-console/action/bulk")
+    .map(([, init]) => JSON.parse(String((init as RequestInit).body)));
+
+async function renderList() {
+  fetchMock.mockResolvedValueOnce(listResponse);
+  act(() => root.render(<AdsConsoleListPage />));
+  await flush();
+}
+
+describe("AdsConsoleListPage — 행 칸·버튼 (v4 §6-2)", () => {
+  it("그림 · 남은 날 · [수정] = 같은 상세 `?edit=1` · [일시중지] · ⋯ 안 복사·종료·삭제", async () => {
+    await renderList();
+    const live = rowEl("live-1");
+    expect(live.querySelector("[data-ads-console-thumb]")?.getAttribute("src")).toBe("https://img.example/a.png");
+    expect(live.querySelector("[data-ads-console-days-left]")?.getAttribute("data-ads-console-days-left")).toBe("13");
+    expect(live.querySelector('[data-ads-console-row-action="edit"]')?.getAttribute("href")).toBe(
+      "/admin/advertising/ads/feed_member/live-1?edit=1"
     );
-    const restore = rowEl("deleted-1").querySelector<HTMLButtonElement>('[data-ads-console-row-action="undelete"]')!;
-    expect(restore.disabled).toBe(false);
-    expect(restore.textContent).toBe("ads_console_action_undelete");
+    expect(live.querySelector<HTMLButtonElement>('[data-ads-console-row-action="pause"]')!.disabled).toBe(false);
+    const menu = await openMenu("live-1");
+    // 회원 광고 = 복사 없음 · 종료·삭제(종료하고 삭제)
+    expect([...menu.querySelectorAll("[data-ads-console-menu-action]")].map((e) => e.getAttribute("data-ads-console-menu-action"))).toEqual([
+      "end",
+      "delete",
+    ]);
+    expect(menu.querySelector('[data-ads-console-menu-action="delete"]')?.textContent).toBe("ads_v4_a_action_end_and_delete");
   });
 
+  it("보류 중 승인 대기 = 삭제 흐림 + 「먼저 반려」 이유 · 삭제됨 = 되살리기", async () => {
+    await renderList();
+    const menu = await openMenu("pending-held");
+    const del = menu.querySelector<HTMLButtonElement>('[data-ads-console-menu-action="delete"]')!;
+    expect(del.disabled).toBe(true);
+    expect(menu.querySelector('[data-ads-console-row-disabled-reason="delete"]')?.textContent).toBe("ads_console_reason_held_reject_first");
+    const restoreMenu = await openMenu("deleted-1");
+    expect(restoreMenu.querySelector<HTMLButtonElement>('[data-ads-console-menu-action="undelete"]')!.disabled).toBe(false);
+  });
+});
+
+describe("AdsConsoleListPage — 삭제", () => {
   it("노출 중 삭제: 미리보기 → 확인창(종료하고 삭제 · 환급) → 실행 → 목록 다시 읽기", async () => {
-    fetchMock.mockResolvedValueOnce(listResponse);
-    act(() => root.render(<AdsConsoleListPage />));
-    await flush();
+    await renderList();
     fetchMock
       .mockResolvedValueOnce(
         jsonRes({ ok: true, preview: true, plan: { mode: "end_and_soft", refundAmount: 0, paidAmount: 0, refundUnit: "none", needsFault: false } })
@@ -148,8 +177,9 @@ describe("AdsConsoleListPage — 행마다 삭제", () => {
       .mockResolvedValueOnce(jsonRes({ ok: true, preview: false, plan: { mode: "end_and_soft" } }))
       .mockResolvedValueOnce(listResponse);
     confirmAdminAction.mockResolvedValueOnce({ ok: true, reason: "운영 정리" });
+    const menu = await openMenu("live-1");
     await act(async () => {
-      rowEl("live-1").querySelector<HTMLButtonElement>('[data-ads-console-row-action="delete"]')!.click();
+      menu.querySelector<HTMLButtonElement>('[data-ads-console-menu-action="delete"]')!.click();
     });
     await flush();
     const bodies = actionBodies();
@@ -165,9 +195,7 @@ describe("AdsConsoleListPage — 행마다 삭제", () => {
   });
 
   it("결제한 광고의 종료하고 삭제: 종료 사유를 고르면 그 사유로 다시 미리보기 → 확인 → 귀책과 함께 실행", async () => {
-    fetchMock.mockResolvedValueOnce(listResponse);
-    act(() => root.render(<AdsConsoleListPage />));
-    await flush();
+    await renderList();
     fetchMock
       .mockResolvedValueOnce(
         jsonRes({ ok: true, preview: true, plan: { mode: "end_and_soft", refundAmount: 0, paidAmount: 1000, refundUnit: "point", needsFault: true } })
@@ -177,13 +205,13 @@ describe("AdsConsoleListPage — 행마다 삭제", () => {
       )
       .mockResolvedValueOnce(jsonRes({ ok: true, preview: false, plan: { mode: "end_and_soft" } }))
       .mockResolvedValueOnce(listResponse);
+    const menu = await openMenu("live-1");
     await act(async () => {
-      rowEl("live-1").querySelector<HTMLButtonElement>('[data-ads-console-row-action="delete"]')!.click();
+      menu.querySelector<HTMLButtonElement>('[data-ads-console-menu-action="delete"]')!.click();
     });
     await flush();
     expect(confirmAdminAction).not.toHaveBeenCalled();
     const panel = host.querySelector("[data-ads-console-delete-fault]")!;
-    expect(panel).not.toBeNull();
     const operatorChip = [...panel.querySelectorAll("button")].find((b) => b.textContent === "ads_console_end_reason_operator")!;
     await act(async () => operatorChip.click());
     await flush();
@@ -199,13 +227,80 @@ describe("AdsConsoleListPage — 행마다 삭제", () => {
 
   it("쓰기 권한이 없으면 미리보기도 보내지 않는다", async () => {
     guardAllowed.value = false;
-    fetchMock.mockResolvedValueOnce(listResponse);
-    act(() => root.render(<AdsConsoleListPage />));
-    await flush();
+    await renderList();
+    const menu = await openMenu("live-1");
     await act(async () => {
-      rowEl("live-1").querySelector<HTMLButtonElement>('[data-ads-console-row-action="delete"]')!.click();
+      menu.querySelector<HTMLButtonElement>('[data-ads-console-menu-action="delete"]')!.click();
     });
     await flush();
     expect(actionBodies()).toHaveLength(0);
+  });
+});
+
+describe("AdsConsoleListPage — 여러 개 한 번에 (v4 §5-1)", () => {
+  it("일시중지: 고른 것 중 할 수 있는 행만 · 확인창에 개수·돈 합계·뺀 개수 → 묶음 API 한 번 → 결과", async () => {
+    await renderList();
+    for (const id of ["live-1", "pending-held"]) {
+      await act(async () => {
+        rowEl(id).querySelector<HTMLInputElement>("[data-ads-console-select]")!.click();
+      });
+    }
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ ok: true, done: 1, failed: 0, results: [{ kind: "feed_member", id: "live-1", ok: true }] }))
+      .mockResolvedValueOnce(listResponse);
+    confirmAdminAction.mockResolvedValueOnce({ ok: true, reason: "점검" });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-ads-console-bulk-action="pause"]')!.click();
+    });
+    await flush();
+    const arg = confirmAdminAction.mock.calls[0][0] as { action: string; description: string; title: string };
+    expect(arg.action).toBe("pause");
+    expect(arg.description).toContain("ads_v4_a_bulk_count_line");
+    expect(arg.description).toContain("ads_v4_a_bulk_skipped_line");
+    expect(arg.description).toContain("ads_v4_a_bulk_money_line");
+    expect(bulkBodies()).toEqual([
+      { action: "pause", items: [{ kind: "feed_member", id: "live-1" }], reason: "점검", fault: null, lang: "ko" },
+    ]);
+    expect(host.querySelector('[data-result="ok"]')?.textContent).toBe("ads_v4_a_bulk_done");
+  });
+
+  it("회원 광고 종료: 귀책을 먼저 고른 뒤 확인창 → 묶음 API 에 귀책", async () => {
+    await renderList();
+    await act(async () => {
+      rowEl("live-1").querySelector<HTMLInputElement>("[data-ads-console-select]")!.click();
+    });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-ads-console-bulk-action="end"]')!.click();
+    });
+    await flush();
+    expect(confirmAdminAction).not.toHaveBeenCalled();
+    const panel = host.querySelector('[data-ads-console-bulk-fault="end"]')!;
+    const chip = [...panel.querySelectorAll("button")].find((b) => b.textContent === "ads_console_end_reason_advertiser")!;
+    await act(async () => chip.click());
+    fetchMock
+      .mockResolvedValueOnce(jsonRes({ ok: true, done: 0, failed: 1, results: [] }))
+      .mockResolvedValueOnce(listResponse);
+    confirmAdminAction.mockResolvedValueOnce({ ok: true, reason: "광고주 요청" });
+    const next = [...host.querySelector('[data-ads-console-bulk-fault="end"]')!.querySelectorAll("button")].find(
+      (b) => b.textContent === "ads_v4_a_bulk_next"
+    )!;
+    await act(async () => next.click());
+    await flush();
+    expect(bulkBodies()[0]).toMatchObject({ action: "end", fault: "advertiser", reason: "광고주 요청" });
+    expect((confirmAdminAction.mock.calls[0][0] as { description: string }).description).toContain("ads_v4_a_bulk_refund_advertiser");
+    expect(host.querySelector('[data-result="fail"]')?.textContent).toBe("ads_v4_a_bulk_partial");
+  });
+
+  it("할 수 있는 행이 없으면 요청하지 않는다", async () => {
+    await renderList();
+    await act(async () => {
+      rowEl("deleted-1").querySelector<HTMLInputElement>("[data-ads-console-select]")!.click();
+    });
+    await act(async () => {
+      host.querySelector<HTMLButtonElement>('[data-ads-console-bulk-action="delete"]')!.click();
+    });
+    await flush();
+    expect(bulkBodies()).toHaveLength(0);
+    expect(host.querySelector('[data-result="fail"]')?.textContent).toBe("ads_v4_a_bulk_none_eligible");
   });
 });

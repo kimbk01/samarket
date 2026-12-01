@@ -2,14 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { loadPopupAdPackages } from "@/lib/admin/ads-console/c2/popup-packages-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
+ * GET — 매장 팝업 상품 목록 (상품·가격 화면이 저장 뒤 다시 읽는다 · 조회 = 활성 관리자 전원, 다른 상품 읽기 API 와 같음).
+ * 조회 실패는 503 (빈 목록과 구분).
+ */
+export async function GET(): Promise<NextResponse> {
+  const admin = await requireAdminApiUser();
+  if (!admin.ok) return admin.response;
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
+  const packages = await loadPopupAdPackages(sb);
+  if (packages == null) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 503 });
+  return NextResponse.json({ ok: true, packages });
+}
+
+/**
  * PATCH /api/admin/ads-console/popup-packages — 매장 팝업 상품 금액·일수·판매 (설계 v3 §4 「상품·가격」)
  * body { id, expectedUpdatedAt, priceMinor, durationDays, isActive, reason }
  * → RPC `admin_update_platform_popup_ad_package` (낙관적 잠금 · 감사 1행). 다른 관리자가 먼저 저장했으면 409.
+ * 권한 = ads (화면 쓰기 확인도 같은 ads 키 — 설계 v4 7-7: 예전 화면은 배달 가격 화면의 business 키로 확인해 서로 달랐다).
  */
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const gate = await requireAdminPermission("ads");

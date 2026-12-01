@@ -130,6 +130,7 @@ describe("이미 신청한 광고에는 적용 안 됨 · 변경 내역 · 덮�
     expect(page).toContain("expectedRevision: p.revision");
     expect(page).toContain("reason: confirmed.reason");
     expect(page).toContain("revision_conflict");
-    expect(read("app/admin/trade-ad-policies/page.tsx")).toContain("AdminMemberPromotionProductsPage");
+    // 광고 설계 v4 7-19 (2026-12-01): 옛 상위노출 가격 주소는 광고·배너 › 상품·가격으로 넘긴다 (같은 값을 두 곳에서 고치지 않게)
+    expect(read("app/admin/trade-ad-policies/page.tsx")).toContain('adsConsoleLegacyRedirectHref("/admin/trade-ad-policies"');
   });
 });

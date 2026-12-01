@@ -72,6 +72,18 @@ export const ADS_CONSOLE_STATUSES: readonly AdsConsoleStatus[] = [
   "deleted",
 ] as const;
 
+/** 목록 상태 묶음 (설계 v4 §6-2) */
+export type AdsConsoleStatusGroup = "active" | "closed" | "deleted";
+export const ADS_CONSOLE_STATUS_GROUPS: readonly AdsConsoleStatusGroup[] = ["active", "closed", "deleted"] as const;
+export const ADS_CONSOLE_STATUS_GROUP_MEMBERS: Readonly<Record<AdsConsoleStatusGroup, readonly AdsConsoleStatus[]>> = {
+  active: ["pending", "scheduled", "live", "paused"],
+  closed: ["ended", "rejected"],
+  deleted: ["deleted"],
+};
+export function isAdsConsoleStatusGroup(v: unknown): v is AdsConsoleStatusGroup {
+  return v === "active" || v === "closed" || v === "deleted";
+}
+
 export function isAdsConsoleStatus(v: unknown): v is AdsConsoleStatus {
   return typeof v === "string" && (ADS_CONSOLE_STATUSES as readonly string[]).includes(v);
 }
@@ -105,8 +117,11 @@ export type AdsConsoleAction =
   | "delete"
   | "undelete";
 
-/** API 가 받는 조치 (`edit` 은 화면 이동이라 제외 · 종료 환급 미리보기 `preview_end` 포함) */
-export type AdsConsoleApiAction = Exclude<AdsConsoleAction, "edit"> | "preview_end";
+/**
+ * API 가 받는 조치 (`edit` 은 화면 이동이라 제외 · 종료 환급 미리보기 `preview_end` 포함 ·
+ * 상위노출 「수정」 = 기간 수정 `edit_period` — 판정 표의 `edit` 버튼이 API 방식일 때만).
+ */
+export type AdsConsoleApiAction = Exclude<AdsConsoleAction, "edit"> | "preview_end" | "edit_period";
 
 export const ADS_CONSOLE_API_ACTIONS: readonly AdsConsoleApiAction[] = [
   "approve",
@@ -123,6 +138,7 @@ export const ADS_CONSOLE_API_ACTIONS: readonly AdsConsoleApiAction[] = [
   "delete",
   "undelete",
   "preview_end",
+  "edit_period",
 ] as const;
 
 export function isAdsConsoleApiAction(v: unknown): v is AdsConsoleApiAction {
@@ -192,6 +208,8 @@ export type AdsConsoleListFilter = {
   kind?: AdsConsoleKind | null;
   group?: AdsConsoleKindGroup | null;
   status?: AdsConsoleStatus | null;
+  /** 상태 묶음 (설계 v4 §6-2 거름): 진행 중(승인 대기·예약·노출 중·일시중지) · 종료·반려 · 삭제됨 */
+  statusGroup?: AdsConsoleStatusGroup | null;
   currency?: AdsConsoleCurrency | null;
   q?: string | null;
   /** 광고주(회원·매장·이벤트 id) — 옛 원장 `?advertiser=`·`?store_id=` 링크 */
@@ -217,4 +235,6 @@ export type AdsConsoleButton = {
   /** 사유 필수 */
   reasonRequired: boolean;
   tone: "primary" | "neutral" | "danger";
+  /** 버튼 글자 키 — 없으면 조치 이름(`ads_console_action_<action>`) · 예: 노출 중 삭제 = 「종료하고 삭제」 */
+  labelKey?: string | null;
 };

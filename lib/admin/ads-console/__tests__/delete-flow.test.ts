@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import {
   adsConsoleDeleteBody,
   adsConsoleDeleteFailureKey,
+  adsConsoleDeleteConfirmKey,
+  adsConsoleDeletePlanEndsFirst,
   adsConsoleDeletePlanOf,
   adsConsoleDeleteSummaryLines,
   adsConsoleRowDeleteButton,
@@ -96,7 +98,18 @@ describe("미리보기 응답 · 확인창 줄", () => {
         preview: true,
         plan: { mode: "end_and_soft", refundAmount: 300, paidAmount: 1000, refundUnit: "point", needsFault: true },
       })
-    ).toEqual({ mode: "end_and_soft", refundAmount: 300, paidAmount: 1000, refundUnit: "point", needsFault: true });
+    ).toEqual({ mode: "end_and_soft", refundAmount: 300, paidAmount: 1000, refundUnit: "point", needsFault: true, endsFirst: false, purge: false });
+    // 완전 삭제 + 노출 중(홈 배너·인트로 소재) = 「종료하고 삭제」 표시
+    const hardLive = adsConsoleDeletePlanOf({
+      ok: true,
+      preview: true,
+      plan: { mode: "hard", refundAmount: 0, paidAmount: 0, refundUnit: "none", needsFault: false, endsFirst: true },
+    });
+    expect(hardLive).toMatchObject({ mode: "hard", endsFirst: true });
+    expect(adsConsoleDeletePlanEndsFirst(hardLive!)).toBe(true);
+    expect(adsConsoleDeleteConfirmKey(hardLive!)).toBe("ads_v4_a_action_end_and_delete");
+    expect(adsConsoleDeleteSummaryLines(hardLive!, null, "free", t, "ko")).toContain("ads_v4_a_delete_hard_live_line");
+    expect(adsConsoleDeleteConfirmKey({ ...hardLive!, endsFirst: false })).toBe("ads_console_delete_mode_hard");
   });
 
   it("종료하고 삭제: 방식 · 설명 · 종료 사유 · 환급 금액(포인트)", () => {
@@ -180,10 +193,17 @@ describe("목록 행 버튼 = 상세와 같은 판정 표", () => {
       reasonKey: "ads_console_reason_held_reject_first",
     });
     expect(adsConsoleRowDeleteButton(row({ status: "deleted" }))).toMatchObject({ action: "undelete", enabled: true });
-    expect(adsConsoleRowDeleteButton(row({ kind: "home_banner", group: "home_banner", deleteKind: null }))).toMatchObject({
+    // 노출 중 삭제 = 「종료하고 삭제」 (v4)
+    expect(adsConsoleRowDeleteButton(row())?.labelKey).toBe("ads_v4_a_action_end_and_delete");
+    // 홈 배너 = 홈 구성에서 빼기(완전 삭제) — 삭제 켜짐 (v4 7-5)
+    expect(adsConsoleRowDeleteButton(row({ kind: "home_banner", group: "home_banner", deleteKind: "home_banner", advertiserClass: "operator" }))).toMatchObject({
+      action: "delete",
+      enabled: true,
+    });
+    expect(adsConsoleRowDeleteButton(row({ deleteKind: null, status: "ended" }))).toMatchObject({
       action: "delete",
       enabled: false,
-      reasonKey: "ads_console_reason_use_editor",
+      reasonKey: "ads_console_reason_no_delete",
     });
   });
 });

@@ -84,6 +84,24 @@ describe("H-2 — 허브 피드 광고 반려 = 도메인과 같은 단일 구�
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("광고 상세 「수정 요청」(noticeKind changes_requested) = 같은 반려 함수 + 회원 수정 요청 알림 종류만 넘김", async () => {
+    adminRejectFeedAdRequest.mockResolvedValue({ ok: true, status: "rejected", previousStatus: "pending_review", releasedPoints: 300 });
+    const res = await call({
+      family: "feed_banner",
+      entityId: "req-1",
+      action: "reject",
+      reason: "수정 요청: 그림 교체",
+      noticeKind: "changes_requested",
+    });
+    expect(res.status).toBe(200);
+    expect(adminRejectFeedAdRequest).toHaveBeenLastCalledWith(expect.anything(), expect.anything(), {
+      requestId: "req-1",
+      reason: "수정 요청: 그림 교체",
+      actorId: "admin-1",
+      noticeKind: "changes_requested",
+    });
+  });
+
   it("maps the shared function's error/status (not_pending → 409) without memo", async () => {
     adminRejectFeedAdRequest.mockResolvedValue({ ok: false, error: "not_pending", httpStatus: 409 });
     const res = await call({ family: "feed_banner", entityId: "req-1", action: "reject", reason: "부적절한 이미지" });

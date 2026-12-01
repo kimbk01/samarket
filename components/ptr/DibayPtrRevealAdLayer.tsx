@@ -16,8 +16,8 @@ import {
   type PtrRevealAd,
 } from "@/lib/platform-popup/ptr-reveal-client";
 import {
-  computePtrBandLayout,
-  PTR_BAND_SPECS,
+  pickPtrBandForDevice,
+  ptrBandAppZonesPx,
   resolvePtrBandVariantForViewport,
 } from "@/lib/platform-popup/ptr-reveal-contract";
 import { newPlatformPopupExposureId } from "@/lib/platform-popup/popup-exposure-id";
@@ -134,7 +134,7 @@ export function useDibayPtrRevealAd(
             // 띠 접힘 = 팝업의 닫힘에 대응 — 노출(impression)·빈도 억제(suppress 행)와 분리된 이벤트로 기록
             void recordPlatformPopupEvent({
               campaignId: cur.ad.campaignId,
-              creativeId: cur.creativeId ?? cur.ad.bands.default.creativeId,
+              creativeId: cur.creativeId ?? (cur.ad.bands.default ?? cur.ad.bands.tablet)?.creativeId ?? "",
               surface: cur.ad.surface,
               eventType: "dismiss",
               source: "dismiss_handler",
@@ -165,12 +165,14 @@ export function useDibayPtrRevealAd(
   }, [snap.phase, pathname, isPreview, previewAd, deviceVariant, signalAdVisible]);
 
   const exposure = exposureRef.current;
-  const band =
+  // v4 §3-7: 휴대폰 띠가 없으면 태블릿 띠를 태블릿 배치(가운데 잘림)로 — 단일 판정 `pickPtrBandForDevice`
+  const picked =
     exposure && (isPreview || exposure.variant === deviceVariant)
-      ? deviceVariant === "tablet"
-        ? exposure.ad.bands.tablet
-        : exposure.ad.bands.default
+      ? pickPtrBandForDevice(exposure.ad.bands, deviceVariant)
       : null;
+  const band = picked?.band ?? null;
+  const layoutVariant = picked?.layoutVariant ?? deviceVariant;
+  const phoneFallback = picked?.phoneFallback ?? false;
 
   const deviceKeyRef = useRef<string | null>(null);
   const deviceKey = () => (deviceKeyRef.current ??= ensureClientInstanceId());
@@ -259,14 +261,12 @@ export function useDibayPtrRevealAd(
   }, [band, pathname, router, isPreview]);
 
   // 상태 표시(스피너·문구) 최대 폭 = 소재의 statusZone 폭 — 광고 표기·CTA 영역 침범 금지
-  const statusZone = PTR_BAND_SPECS[deviceVariant].statusZone;
-  const statusMaxWidthPx =
-    statusZone && frameWidthPx > 0
-      ? Math.floor(
-          (statusZone.x1 - statusZone.x0) *
-            computePtrBandLayout({ variant: deviceVariant, frameWidthPx, slotHeightPx: snap.pullPx }).imageWidthPx
-        )
+  // (휴대폰에서 태블릿 띠를 대신 그릴 때는 휴대폰 띠의 상태 자리 — `ptrBandAppZonesPx`)
+  const statusZonePx =
+    frameWidthPx > 0
+      ? ptrBandAppZonesPx({ variant: layoutVariant, frameWidthPx, slotHeightPx: snap.pullPx, phoneFallback }).status
       : null;
+  const statusMaxWidthPx = statusZonePx ? Math.floor(statusZonePx.widthPx) : null;
 
   return {
     active: Boolean(exposure && band),
@@ -274,6 +274,10 @@ export function useDibayPtrRevealAd(
     exposure,
     band,
     deviceVariant,
+    /** 띠 배치 변형 — 휴대폰에서 태블릿 띠로 대신 그릴 때 "tablet" */
+    layoutVariant,
+    /** 휴대폰 폭에 태블릿 띠를 대신 그림 — 문구 안전영역 앞에 맞춰 자름 */
+    phoneFallback,
     holding,
     showGuides: Boolean(preview?.showGuides),
     onImageShown,
@@ -295,7 +299,7 @@ export function DibayPtrRevealAdLayer({
   if (!exposure || !band || frameWidthPx <= 0) return null;
   return (
     <DibayPtrRevealBand
-      variant={reveal.deviceVariant}
+      variant={reveal.layoutVariant}
       imageUrl={band.imageUrl}
       altText={band.altText}
       logoUrl={exposure.ad.bands.logo?.imageUrl ?? null}
@@ -307,6 +311,7 @@ export function DibayPtrRevealAdLayer({
       onCta={reveal.onCta}
       onImageShown={reveal.onImageShown}
       showGuides={reveal.showGuides}
+      phoneFallback={reveal.phoneFallback}
     />
   );
 }

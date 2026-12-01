@@ -80,6 +80,13 @@ export function formatPlatformPopupAdminError(
   if (lower.includes("creative_required")) {
     return translateBy(lang, "platform_popup_upload_the_phone_band_image_first");
   }
+  // 광고 설계 v4 §3-7: 당김 광고 필수 = 태블릿 띠 + 로고
+  if (lower.startsWith("ptr_band_required:") || lower.includes("ptr_band_required:")) {
+    return translateBy(lang, "ads_v4_d_ptr_required_missing");
+  }
+  if (lower === "ptr_band_required_live") {
+    return translateBy(lang, "ads_v4_d_ptr_required_live");
+  }
   if (lower === "ptr_default_band_required_live") {
     return translateBy(lang, "platform_popup_the_phone_band_is_required_while");
   }

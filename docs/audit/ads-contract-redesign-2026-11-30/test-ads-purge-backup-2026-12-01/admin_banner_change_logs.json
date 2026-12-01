@@ -1,0 +1,74 @@
+[
+ {
+  "id": "c3b0d686-67d2-475d-ad8c-f40f67be24a8",
+  "banner_id": "9f793dac-f7c6-45b7-be75-6c37b2834407",
+  "action_type": "create",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 생성",
+  "created_at": "2026-11-04T06:48:04.23808+00:00"
+ },
+ {
+  "id": "01e53792-973c-4031-85d6-56531e43aaee",
+  "banner_id": "9f793dac-f7c6-45b7-be75-6c37b2834407",
+  "action_type": "update",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 수정",
+  "created_at": "2026-11-04T06:49:06.073446+00:00"
+ },
+ {
+  "id": "1e049715-7bb5-499c-bb79-3fdc06f97a47",
+  "banner_id": "9f793dac-f7c6-45b7-be75-6c37b2834407",
+  "action_type": "activate",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 게시",
+  "created_at": "2026-11-04T06:49:06.101403+00:00"
+ },
+ {
+  "id": "9720d700-4be3-4b8e-a85c-54f504d1dc95",
+  "banner_id": "8e5d737e-04ed-47fe-ab16-2007d9daabcb",
+  "action_type": "create",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 생성",
+  "created_at": "2026-11-04T06:49:47.556182+00:00"
+ },
+ {
+  "id": "6d2d9e79-a324-4c31-a3a8-0380cbbc2774",
+  "banner_id": "8e5d737e-04ed-47fe-ab16-2007d9daabcb",
+  "action_type": "update",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 수정",
+  "created_at": "2026-11-04T06:50:02.79311+00:00"
+ },
+ {
+  "id": "9cb3669b-1522-4efb-bf05-4aa4f4709ff3",
+  "banner_id": "8e5d737e-04ed-47fe-ab16-2007d9daabcb",
+  "action_type": "activate",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자 (@aaaa)",
+  "note": "배너 게시",
+  "created_at": "2026-11-04T06:50:02.819444+00:00"
+ },
+ {
+  "id": "047812e7-dd04-482f-8789-03c5797bb2ca",
+  "banner_id": "9f793dac-f7c6-45b7-be75-6c37b2834407",
+  "action_type": "hide",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자",
+  "note": "QA 실기 샘플 정리 (Owner 승인 2026-11-04 「QA 광고 8건 종료·비노출」)",
+  "created_at": "2026-11-04T12:23:11.194399+00:00"
+ },
+ {
+  "id": "9b64ea38-7d56-448b-b963-71768412d876",
+  "banner_id": "8e5d737e-04ed-47fe-ab16-2007d9daabcb",
+  "action_type": "hide",
+  "admin_id": "11111111-1111-1111-1111-111111111111",
+  "admin_nickname": "메인관리자",
+  "note": "QA 실기 샘플 정리 (Owner 승인 2026-11-04 「QA 광고 8건 종료·비노출」)",
+  "created_at": "2026-11-04T12:23:11.194399+00:00"
+ }
+]

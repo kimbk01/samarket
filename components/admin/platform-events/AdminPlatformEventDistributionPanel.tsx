@@ -1,51 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FeedAdFramePreview } from "@/components/ads/FeedAdBannerCarousel";
 import {
   AdminPlatformPopupPreview,
   type AdminPlatformPopupPreviewSource,
 } from "@/components/admin/platform-popup/AdminPlatformPopupPreview";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
-import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
-import { DeliveryAdBanner } from "@/components/stores/advertising/DeliveryAdBanner";
-import { feedAdAdvertiserDisplayName } from "@/lib/ads/feed-ad-advertiser-name";
-import {
-  eventBannerUploadErrorMessage,
-  eventBannerUploadPurpose,
-  eventBannerUploadCreativeKind,
-} from "@/lib/platform-promotion-distribution/event-banner-upload";
-import {
-  FeedAdCommunityCreativeFields,
-  FeedAdCommunityDevicePreview,
-} from "@/components/ads/FeedAdCommunityCreativeEditor";
-import type { FeedAdCommunityCreativeKind } from "@/lib/ads/feed-ad-community-card";
 import { buildPlatformEventDetailPath } from "@/lib/platform-events/types";
 import {
-  eventBannerImageGuidance,
   eventBannerPlacementLabel,
-  eventBannerPresentationLabel,
   isEventBannerPlacement,
   isEventBannerPlacementPresentationCompatible,
-  listEventBannerPlacementsForPresentation,
-  listEventBannerPresentations,
   normalizeEventBannerPresentation,
   type EventBannerPlacement,
   type EventBannerPresentation,
 } from "@/lib/platform-promotion-distribution/banner-presentation";
 import type { PromotionDistributionToggleDraft } from "@/lib/platform-promotion-distribution/types";
 import { emptyDistributionToggles } from "@/lib/platform-promotion-distribution/types";
-import { inventoryViewFromKey } from "@/lib/stores/advertising/delivery-ad-banner-contract";
-import {
-  adminBannerPreviewDeviceOuterWidthPx,
-  adminTradeInlinePreviewCellWidthPx,
-} from "@/lib/admin/admin-banner-preview-geometry";
 import {
   distributionBellLifecycleNotice,
   distributionPopupLifecycleNotice,
@@ -139,6 +116,9 @@ function choiceFromConfig(cfg: Record<string, unknown>): PopupPresentationChoice
   return "card";
 }
 
+/** 이벤트 배너 관리 = 광고·배너 › 자리·순서 · 이벤트 배너 (광고 설계 v4 7-19) */
+const EVENT_BANNERS_CONSOLE_HREF = "/admin/advertising/placements?spot=app_event_banner";
+
 function channelSummaryLabel(
   enabled: boolean,
   status: string | undefined,
@@ -191,17 +171,7 @@ export function AdminPlatformEventDistributionPanel({
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — bannerImageUrl 은 모바일형(2:1) (2026-11-30) */
   const [bannerImageUrlWide, setBannerImageUrlWide] = useState("");
-  const [bannerUploadingKind, setBannerUploadingKind] = useState<FeedAdCommunityCreativeKind | null>(null);
   const [bannerHeadline, setBannerHeadline] = useState("");
-  /** EV-1: 배너 이미지 업로드 — 위치별 비율 검사(인라인 3:1 · 히어로 39:16)는 서버가 한다 */
-  const bannerFileRef = useRef<HTMLInputElement | null>(null);
-  const [bannerUploading, setBannerUploading] = useState(false);
-  const [bannerUploadError, setBannerUploadError] = useState<string | null>(null);
-  /** 올린 이미지가 어느 형태(인라인/히어로) 규격으로 검사됐는지 — 형태를 바꾸면 다시 올리라고 알린다 */
-  const [bannerUploadedFor, setBannerUploadedFor] = useState<EventBannerPresentation | null>(null);
-  const [bannerPreviewDevice, setBannerPreviewDevice] = useState<
-    "phone" | "tablet_portrait" | "tablet_landscape" | "desktop"
-  >("phone");
   const [popupChoice, setPopupChoice] = useState<PopupPresentationChoice>("card");
   const [popupImageUrl, setPopupImageUrl] = useState("");
   const [popupImagePath, setPopupImagePath] = useState("");
@@ -221,50 +191,6 @@ export function AdminPlatformEventDistributionPanel({
     ChannelSaveResult
   > | null>(null);
 
-  const uploadBannerImage = useCallback(
-    async (file: File, kind?: FeedAdCommunityCreativeKind) => {
-      const presentation = bannerPresentation;
-      setBannerUploading(true);
-      setBannerUploadingKind(kind ?? null);
-      setBannerUploadError(null);
-      try {
-        const fd = new FormData();
-        fd.set("file", file);
-        fd.set("purpose", eventBannerUploadPurpose(presentation));
-        // 라운지 인라인 배너는 모바일형·와이드형 2종 (거래 인라인은 3:1 한 장)
-        const creativeKind = eventBannerUploadCreativeKind({ presentation, placement: bannerPlacement, wide: kind === "wide" });
-        if (creativeKind !== "standard") fd.set("creativeKind", creativeKind);
-        const res = await fetch("/api/admin/feed-ads/upload", {
-          method: "POST",
-          body: fd,
-          credentials: "include",
-        });
-        const j = (await res.json().catch(() => ({}))) as {
-          ok?: boolean;
-          url?: string;
-          error?: string;
-          message?: string;
-        };
-        if (!res.ok || !j.ok || !j.url) {
-          setBannerUploadError(eventBannerUploadErrorMessage({ error: j.error, message: j.message, lang }));
-          return;
-        }
-        if (kind === "wide") {
-          setBannerImageUrlWide(j.url);
-        } else {
-          setBannerImageUrl(j.url);
-        }
-        setBannerUploadedFor(presentation);
-      } catch {
-        setBannerUploadError(eventBannerUploadErrorMessage({ error: "network_error", lang }));
-      } finally {
-        setBannerUploading(false);
-        setBannerUploadingKind(null);
-      }
-    },
-    [bannerPresentation, bannerPlacement, lang]
-  );
-
   const benefitEligible = Boolean(benefitTitle.trim());
   const bannerCompatOk = useMemo(
     () => isEventBannerPlacementPresentationCompatible(bannerPlacement, bannerPresentation),
@@ -272,7 +198,6 @@ export function AdminPlatformEventDistributionPanel({
   );
 
   const bannerHref = useMemo(() => buildPlatformEventDetailPath(eventId), [eventId]);
-  const heroInventory = useMemo(() => inventoryViewFromKey("STORES_HOME_HERO"), []);
   const inlineDensity = bannerPlacement.startsWith("COMMUNITY") ? "community" : "trade";
 
   const activePopupChoice = POPUP_CHOICES.find((c) => c.id === popupChoice) ?? POPUP_CHOICES[1]!;
@@ -819,259 +744,31 @@ export function AdminPlatformEventDistributionPanel({
         )}
       </div>
 
-      {/* BANNER */}
-      <div className="space-y-2">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={toggles.banner}
-            onChange={(e) => setToggles((t) => ({ ...t, banner: e.target.checked }))}
-            data-admin-banner-toggle={toggles.banner ? "on" : "off"}
-          />
-          {safeT("admin_platform_events_channel_banner")}
-        </label>
+      {/* BANNER — 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너(마켓 홈·정보공유 위)는 광고라 등록·수정·순서는 광고·배너 한 곳.
+          여기서는 보기만 — 저장 때는 불러온 배너 값을 그대로 보낸다(바꾸지 않음). */}
+      <div className="space-y-2" data-admin-event-banner-readonly="1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">{safeT("admin_platform_events_channel_banner")}</p>
+          <AdminActionLink href={EVENT_BANNERS_CONSOLE_HREF} size="sm" variant="secondary" data-admin-event-banner-console="1">
+            {safeT("ads_v4_f_manage_in_console")}
+          </AdminActionLink>
+        </div>
         {toggles.banner ? (
-          <div className="ml-6 space-y-3" data-admin-event-banner-editor="1">
-            <div className="grid gap-2 sm:grid-cols-2" data-admin-banner-presentation-from-registry="1">
-              {listEventBannerPresentations().map((value) => {
-                const inlineBlocked = value === "INLINE_BANNER" && !savedBannerInline;
-                return (
-                <AdminListItemButton
-                  key={value}
-                  selected={bannerPresentation === value}
-                  className="border border-sam-border px-3 text-sm"
-                  data-admin-banner-presentation={value}
-                  data-admin-banner-presentation-disabled={inlineBlocked ? "1" : "0"}
-                  disabled={inlineBlocked}
-                  aria-disabled={inlineBlocked}
-                  onClick={() => {
-                    if (inlineBlocked) return;
-                    setBannerPresentation(value);
-                    const legal = listEventBannerPlacementsForPresentation(value);
-                    if (!legal.includes(bannerPlacement) && legal[0]) {
-                      setBannerPlacement(legal[0]);
-                    }
-                  }}
-                >
-                  <div className="font-semibold">
-                    {eventBannerPresentationLabel(value, lang)}
-                  </div>
-                  <div className="mt-0.5 text-xs text-sam-muted">
-                    {value === "INLINE_BANNER" ? t("admin_event_banner_inline_disabled") : eventBannerImageGuidance(value, lang)}
-                  </div>
-                </AdminListItemButton>
-                );
-              })}
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label className="block text-sm">
-                {safeT("admin_platform_events_banner_placement")}
-                <select
-                  className="mt-1 w-full rounded border border-sam-border px-2 py-1.5"
-                  value={bannerPlacement}
-                  data-admin-banner-placement-from-registry="1"
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    if (isEventBannerPlacement(next)) setBannerPlacement(next);
-                  }}
-                >
-                  {listEventBannerPlacementsForPresentation(bannerPresentation).map((p) => (
-                    <option key={p} value={p}>
-                      {eventBannerPlacementLabel(p, lang)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <div className="block text-sm" data-admin-banner-image-field="1">
-                <label className="block">
-                  {safeT("admin_platform_events_banner_image")}
-                  <input
-                    className="mt-1 w-full rounded border border-sam-border px-2 py-1.5"
-                    value={bannerImageUrl}
-                    onChange={(e) => {
-                      setBannerImageUrl(e.target.value);
-                      setBannerUploadedFor(null);
-                    }}
-                  />
-                </label>
-                {/* EV-1: URL 입력과 함께 업로드 — 기존 피드 배너 업로드 API(형태별 비율 검사) 재사용 */}
-                <input
-                  ref={bannerFileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  className="sr-only"
-                  data-admin-banner-file-input="1"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void uploadBannerImage(f);
-                    e.target.value = "";
-                  }}
-                />
-                <AdminActionButton
-                  variant="secondary"
-                  size="sm"
-                  className="mt-2"
-                  data-admin-banner-upload="1"
-                  disabled={bannerUploading || !adminAction.allowed}
-                  onClick={() => bannerFileRef.current?.click()}
-                >
-                  {bannerUploading
-                    ? safeT("ads_f_event_banner_uploading")
-                    : safeT("ads_f_event_banner_upload")}
-                </AdminActionButton>
-              </div>
-            </div>
-            {bannerPresentation === "INLINE_BANNER" && inlineDensity === "community" ? (
-              // 라운지 인라인 배너 = 글 카드 1칸 · 그림 2종 (위 주소 칸 = 모바일형)
-              <FeedAdCommunityCreativeFields
-                idPrefix="event-banner"
-                mobileUrl={bannerImageUrl}
-                wideUrl={bannerImageUrlWide}
-                uploadingKind={bannerUploading ? (bannerUploadingKind ?? "mobile") : null}
-                disabled={bannerUploading || !adminAction.allowed}
-                onPick={(kind, f) => void uploadBannerImage(f, kind)}
-              />
+          <div className="ml-6 flex items-center gap-3" data-admin-event-banner-summary="1">
+            {bannerImageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- 어드민 미리보기 썸네일 (원본 주소 그대로)
+              <img src={bannerImageUrl} alt="" className="h-12 w-[117px] rounded-ui-rect border border-sam-border object-cover" />
             ) : null}
-            {bannerUploadError ? (
-              <p className="whitespace-pre-line text-sm text-sam-danger" role="alert" data-admin-banner-upload-error="1">
-                {bannerUploadError}
-              </p>
-            ) : null}
-            {bannerUploadedFor && bannerUploadedFor !== bannerPresentation ? (
-              <p className="text-sm text-sam-danger" data-admin-banner-upload-stale="1">
-                {safeT("ads_f_event_banner_reupload")}
-              </p>
-            ) : null}
-            <p className="text-xs text-sam-muted" data-admin-banner-image-guidance="1">
-              {eventBannerImageGuidance(bannerPresentation, lang)}
+            <p className="text-[13px] text-sam-fg">
+              {eventBannerPlacementLabel(bannerPlacement, lang)} · {channelSummaryLabel(true, channelStatuses.banner, lang)}
             </p>
-            <label className="block text-sm">
-              {safeT("admin_platform_events_banner_headline")}
-              <input
-                className="mt-1 w-full rounded border border-sam-border px-2 py-1.5"
-                value={bannerHeadline}
-                onChange={(e) => setBannerHeadline(e.target.value)}
-              />
-            </label>
-            {bannerPresentation === "HERO_BANNER" ? (
-              /* D-19: 같은 위치 히어로 순서 = 실제 정렬(`compareEventHeroBannerRows` · 최근 수정 먼저) */
-              <p className="text-xs text-sam-muted" data-admin-banner-hero-order-hint="1">
-                {t("ads3_w2_event_hero_order_hint")}
-              </p>
-            ) : null}
-            {bannerPresentation === "HERO_BANNER" ? (
-              /* EV-2: 히어로는 그림 위에 글자를 쓰지 않는다 — 제목은 대체 텍스트로만 쓰인다 */
-              <p className="text-xs text-sam-muted" data-admin-banner-hero-headline-hint="1">
-                {safeT("ads_f_event_hero_headline_hint")}
-              </p>
-            ) : null}
-            {!bannerCompatOk ? (
-              <p className="text-sm text-sam-danger" data-admin-banner-compat-fail="1">
-                {safeT("admin_platform_events_banner_compat_fail")}
-              </p>
-            ) : null}
-
-            <div
-              className="rounded-ui-rect border border-sam-border bg-sam-app/40 p-3"
-              data-admin-banner-preview={bannerPresentation}
-            >
-              <div className="mb-2 flex flex-wrap gap-2">
-                {(
-                  [
-                    ["phone", "admin_platform_events_preview_phone"],
-                    ["tablet_portrait", "admin_platform_events_preview_tablet_portrait"],
-                    ["tablet_landscape", "admin_platform_events_preview_tablet_landscape"],
-                    ["desktop", "admin_platform_events_preview_desktop"],
-                  ] as const
-                ).map(([mode, labelKey]) => (
-                  <AdminChipButton
-                    key={mode}
-                    selected={bannerPreviewDevice === mode}
-                    data-admin-banner-preview-device={mode}
-                    onClick={() => setBannerPreviewDevice(mode)}
-                  >
-                    {t(labelKey)}
-                  </AdminChipButton>
-                ))}
-              </div>
-              <p className="mb-2 text-xs font-medium text-sam-muted">
-                {eventBannerPresentationLabel(bannerPresentation, lang)} ·{" "}
-                {eventBannerPlacementLabel(bannerPlacement, lang)} · preview
-                {bannerPreviewDevice === "tablet_landscape"
-                  ? translateBy(lang, "admin_landscape_allowed")
-                  : ""}
-              </p>
-              <div
-                className="mx-auto overflow-hidden rounded-ui-rect border border-sam-border bg-sam-surface-muted p-2"
-                style={{
-                  width: adminBannerPreviewDeviceOuterWidthPx(bannerPreviewDevice),
-                  maxWidth: "100%",
-                }}
-                data-admin-banner-preview-frame={bannerPreviewDevice}
-              >
-                {bannerPresentation === "INLINE_BANNER" && inlineDensity === "community" ? (
-                  <FeedAdCommunityDevicePreview
-                    mobileUrl={bannerImageUrl}
-                    wideUrl={bannerImageUrlWide}
-                    advertiserName={feedAdAdvertiserDisplayName(eventTitle)}
-                  />
-                ) : bannerPresentation === "INLINE_BANNER" ? (
-                  bannerImageUrl ? (
-                    <div
-                      className={
-                        inlineDensity === "trade" ? "mx-auto w-full" : "w-full"
-                      }
-                      style={
-                        inlineDensity === "trade"
-                          ? {
-                              width: adminTradeInlinePreviewCellWidthPx(
-                                bannerPreviewDevice
-                              ),
-                              maxWidth: "100%",
-                            }
-                          : undefined
-                      }
-                      data-admin-banner-preview-host={
-                        inlineDensity === "trade" ? "trade-grid-cell" : "feed-column"
-                      }
-                    >
-                      <FeedAdFramePreview
-                        density={inlineDensity}
-                        imageUrl={bannerImageUrl}
-                        headline={bannerHeadline || eventTitle}
-                        alt={bannerHeadline || eventTitle}
-                        advertiserName={feedAdAdvertiserDisplayName(eventTitle)}
-                      />
-                    </div>
-                  ) : (
-                    <p className="text-xs text-sam-muted">—</p>
-                  )
-                ) : bannerImageUrl ? (
-                  <DeliveryAdBanner
-                    inventory={heroInventory}
-                    creative={{
-                      assetUrl: bannerImageUrl,
-                      headline: bannerHeadline || eventTitle,
-                      alt: bannerHeadline || eventTitle,
-                    }}
-                    destination={{ href: bannerHref, ctaLabel: null }}
-                    adLabel="dibaY"
-                    renderContext="admin_preview"
-                    campaignId={`event-dist-preview-${eventId}`}
-                    exposureToken={null}
-                  />
-                ) : (
-                  <p className="text-xs text-sam-muted">—</p>
-                )}
-              </div>
-            </div>
           </div>
         ) : (
           <p className="ml-6 text-xs text-sam-muted" data-admin-banner-off="1">
             {safeT("admin_platform_events_banner_off")}
           </p>
         )}
+        <p className="ml-6 text-[12px] text-sam-muted">{safeT("ads_v4_f_event_banner_readonly_note")}</p>
       </div>
 
       {/* PUSH */}

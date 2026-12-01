@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminCard } from "@/components/admin/AdminCard";
+import { parseAdsCopyFrom } from "@/lib/admin/ads-console/copy-prefill";
 import { LaunchIntroCreativeEditor, LAUNCH_INTRO_CTA_KEY, LAUNCH_INTRO_KIND_KEY, LAUNCH_INTRO_LOCALE_KEY } from "@/components/admin/launch-intro/LaunchIntroCreativeEditor";
 import { fetchLaunchIntroEventOptions } from "@/components/admin/launch-intro/LaunchIntroEventPicker";
 import {
@@ -57,7 +58,12 @@ const STATE_FILTERS: { id: LaunchIntroListFilter["state"]; key: MessageKey }[] =
 ];
 
 type Notice = { tone: "ok" | "error"; text: string } | null;
-type Editing = null | { mode: "new" } | { mode: "edit"; item: LaunchIntroPoolAdminItem };
+type Editing =
+  | null
+  | { mode: "new" }
+  | { mode: "edit"; item: LaunchIntroPoolAdminItem }
+  /** 광고 상세 「복사」(`?copyFrom=소재 id`) — 원본 값으로 채운 새 인트로 */
+  | { mode: "copy"; item: LaunchIntroPoolAdminItem };
 
 export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
   const { t, language } = useI18n();
@@ -102,6 +108,18 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 광고 상세 「복사」 — 목록(기존 읽기 API)을 받은 뒤 원본 소재가 있으면 한 번만 복사 편집을 연다
+  const copyHandled = useRef(false);
+  useEffect(() => {
+    if (copyHandled.current || items == null) return;
+    copyHandled.current = true;
+    const copyFrom = parseAdsCopyFrom(window.location.search);
+    if (!copyFrom) return;
+    const src = items.find((it) => it.id === copyFrom);
+    if (src) setEditing({ mode: "copy", item: src });
+    else setNotice({ tone: "error", text: t("ads_console_copy_not_found") });
+  }, [items, t]);
 
   // 「누르면」 칸의 이벤트 이름 — 이벤트로 가는 인트로가 있을 때만 이벤트 목록을 한 번 받는다
   const hasEventCta = (items ?? []).some((it) => parseLaunchIntroCtaHref(it.cta_href).type === "event");
@@ -246,8 +264,9 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
   if (editing) {
     return (
       <LaunchIntroCreativeEditor
-        key={editing.mode === "edit" ? editing.item.id : "new"}
+        key={editing.mode === "new" ? "new" : `${editing.mode}:${editing.item.id}`}
         item={editing.mode === "edit" ? editing.item : null}
+        copyOf={editing.mode === "copy" ? editing.item : null}
         nextSortOrder={Math.min(100000, maxSort + 10)}
         canWrite={canWrite}
         onCancel={() => setEditing(null)}

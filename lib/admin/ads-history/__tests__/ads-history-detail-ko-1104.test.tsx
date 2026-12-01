@@ -196,8 +196,9 @@ function koTexts(row: AdsHistoryLedgerRow): string[] {
 const FORBIDDEN_KO = /Admin|Popup|mutation|Point|NOT_PROVEN|오너|legacy|audit|_minor|point_cost|feed_ad_requests|delivery_ad_/;
 
 describe("AD-129 · AD-308 — 이력 상세 = 그 항목 하나", () => {
-  it("피드 회원 신청 → 신청 상세", () => {
-    expect(feedRequestRow().detailHref).toBe(`/admin/feed-ad-requests/${ID}`);
+  // 광고 설계 v4 7-19 (2026-12-01): 상세 = 광고·배너 › 광고 상세 (종류가 id 로 정해지면 바로, 아니면 옛 편집 주소가 원장에서 풀어 넘김)
+  it("피드 회원 신청 → 광고 상세 (회원 신청 종류)", () => {
+    expect(feedRequestRow().detailHref).toBe(`/admin/advertising/ads/feed_member/${ID}`);
   });
   it("피드 운영자 등록 캠페인 → 캠페인 수정 화면 (단독 [campaignId] 페이지 없음)", () => {
     expect(feedCampaignRow().detailHref).toBe(`/admin/feed-ads/${ID}/edit`);
@@ -206,9 +207,9 @@ describe("AD-129 · AD-308 — 이력 상세 = 그 항목 하나", () => {
     expect(popupAdminRow().detailHref).toBe(`/admin/platform-popup/${ID}`);
     expect(popupAdminRow("req-1").detailHref).toBe(`/admin/platform-popup/${ID}`);
   });
-  it("사장님 팝업(이전 방식) 신청 → 신청 상세 페이지", () => {
-    expect(popupOwnerRow().detailHref).toBe(`/admin/platform-popup/requests/${ID}`);
-    expect(ADS_HISTORY_DETAIL_HREF.popupOwnerRequest(ID)).toBe(`/admin/platform-popup/requests/${ID}`);
+  it("사장님 팝업(이전 방식) 신청 → 광고 상세 (매장 팝업 종류)", () => {
+    expect(popupOwnerRow().detailHref).toBe(`/admin/advertising/ads/popup_owner/${ID}`);
+    expect(ADS_HISTORY_DETAIL_HREF.popupOwnerRequest(ID)).toBe(`/admin/advertising/ads/popup_owner/${ID}`);
   });
   it("목록 주소(노출 관리·신청 목록)로 보내지 않는다", () => {
     for (const row of [feedRequestRow(), feedCampaignRow(), popupAdminRow(), popupOwnerRow()]) {
@@ -235,7 +236,7 @@ describe("AD-129 — 권한이 없으면 상세 링크 숨김 (화면 렌더)", 
     const row = feedRequestRow();
     act(() => root.render(<RowDetail row={row} ko actor={{ role: "admin", permissions: [] }} />));
     const link = host.querySelector('[data-ads-history-detail-link="1"]');
-    expect(link?.getAttribute("href")).toBe(`/admin/feed-ad-requests/${ID}`);
+    expect(link?.getAttribute("href")).toBe(`/admin/advertising/ads/feed_member/${ID}`);
   });
 
   it("관리자 권한이 없는 계정이면 상세 링크가 없다", () => {

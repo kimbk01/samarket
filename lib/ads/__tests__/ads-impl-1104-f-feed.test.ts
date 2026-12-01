@@ -177,9 +177,23 @@ describe("DS-2 매장 목적지 = slug", () => {
 describe("FB-A10 자리 없음 트리거 → 409 + 코드 capacity_full (문구는 화면 · 2026-11-30)", () => {
   const capFail = (t: string, p: Row) => (t === "feed_ad_campaigns" && ("end_at" in p || "status" in p) ? "feed_ad_pool_capacity_full" : null);
   it("보상 연장", async () => {
-    const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1", { status: "paused" })] }, { failUpdate: capFail });
+    // 무료 연장은 회원 신청 배너만(누적 상한 · 광고 설계 v4 G3) — 운영 배너는 수정에서 기간을 고친다
+    const fake = makeFakeSb(
+      {
+        feed_ad_campaigns: [camp("c1", { status: "paused", source: "MEMBER_REQUESTED", request_id: "r1" })],
+        feed_ad_requests: [{ id: "r1", product_id: "p7", duration_days: 90 }],
+        feed_ad_products: [{ id: "p7", extend_max_days: 90 }],
+      },
+      { failUpdate: capFail }
+    );
     const r = await adminCompensateExtendFeedAdCampaign(fake.sb, { adminUserId: "a1", campaignId: "c1", requestedDays: 3, reason: "보상" });
     expect(r).toEqual({ ok: false, error: "capacity_full", httpStatus: 409 });
+    const op = makeFakeSb({ feed_ad_campaigns: [camp("c2", { status: "paused" })] }, { failUpdate: capFail });
+    expect(await adminCompensateExtendFeedAdCampaign(op.sb, { adminUserId: "a1", campaignId: "c2", requestedDays: 3, reason: "보상" })).toEqual({
+      ok: false,
+      error: "operator_use_edit",
+      httpStatus: 409,
+    });
   });
   it("수정", async () => {
     const fake = makeFakeSb({ feed_ad_campaigns: [camp("c1")] }, { failUpdate: capFail });

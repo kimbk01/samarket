@@ -55,8 +55,9 @@ describe("CUT4 Admin routes + preview authority", () => {
     const hub = readRepo("app/admin/platform-popup/page.tsx");
     expect(hub).toContain('adsConsoleLegacyRedirectHref("/admin/platform-popup"');
     expect(hub).not.toContain("/admin/advertising/operations");
+    // 광고 설계 v4 7-19 (2026-12-01): 편집 상세도 광고 상세(수정 모드)로 넘긴다 — 운영/매장 팝업은 원장에서 골라 연다
     expect(readRepo("app/admin/platform-popup/[campaignId]/page.tsx")).toContain(
-      "AdminPlatformPopupDetailWorkspace"
+      'adsConsoleLegacyEditRedirectHref("/admin/platform-popup/[campaignId]"'
     );
   });
 

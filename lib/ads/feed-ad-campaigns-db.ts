@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isProductionReachableFeedAdCreativeUrl } from "@/lib/ads/feed-ad-creative-url";
 import { filterFeedAdCampaignsByDestination } from "@/lib/ads/feed-ad-exposure-filter";
+import { normalizeFeedAdWideAnchor } from "@/lib/ads/feed-ad-community-card";
 import type {
   FeedAdCampaignView,
   FeedAdCreativeSlide,
@@ -16,6 +17,8 @@ function mapCreative(row: Record<string, unknown>): FeedAdCreativeSlide {
     sortOrder: Number(row.sort_order ?? 1),
     imageUrl: String(row.image_url ?? ""),
     imageUrlWide: String(row.image_url_wide ?? ""),
+    // v4 §4: 칸이 아직 없으면(마이그레이션 전) undefined → 가운데
+    wideAnchor: normalizeFeedAdWideAnchor(row.image_wide_anchor),
     altText: String(row.alt_text ?? ""),
     headline: String(row.headline ?? ""),
     description: String(row.description ?? ""),

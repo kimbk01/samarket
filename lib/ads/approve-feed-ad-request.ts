@@ -26,7 +26,7 @@ import { assertFeedAdPoolCapacityAvailable } from "@/lib/ads/feed-ad-pool-capaci
 import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
-import { feedAdCommunitySlidesPairError } from "@/lib/ads/feed-ad-community-card";
+import { feedAdCommunitySlidesPairError, normalizeFeedAdWideAnchor } from "@/lib/ads/feed-ad-community-card";
 
 export type ApproveFeedAdRequestResult =
   | { ok: true; status: "active"; campaignId: string }
@@ -169,7 +169,10 @@ export async function approveFeedAdRequest(
   for (const c of slides) {
     const urls = [
       String((c as { image_url?: string }).image_url ?? ""),
-      ...(communityRequest ? [String((c as { image_url_wide?: string | null }).image_url_wide ?? "")] : []),
+      // v4 §4: 넓은 화면용 그림은 선택 — 있을 때만 주소 검사
+      ...(communityRequest && String((c as { image_url_wide?: string | null }).image_url_wide ?? "").trim()
+        ? [String((c as { image_url_wide?: string | null }).image_url_wide ?? "")]
+        : []),
     ];
     const badUrl = urls.find((u) => !isProductionReachableFeedAdCreativeUrl(u));
     if (badUrl !== undefined) {
@@ -307,6 +310,10 @@ export async function approveFeedAdRequest(
           sort_order: i + 1,
           image_url: String(cr.image_url ?? ""),
           ...(communityRequest ? { image_url_wide: String(cr.image_url_wide ?? "") || null } : {}),
+          // 광고 설계 v4 §4: 넓은 칸 안전 띠 위치 — 신청 행에 칸이 있을 때만(마이그레이션 전엔 없음 → 가운데)
+          ...(communityRequest && cr.image_wide_anchor != null
+            ? { image_wide_anchor: normalizeFeedAdWideAnchor(cr.image_wide_anchor) }
+            : {}),
           alt_text: String(cr.alt_text ?? ""),
           headline: String(cr.headline ?? ""),
           is_active: true,
