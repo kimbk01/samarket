@@ -638,12 +638,14 @@ export function GlobalPopupHost() {
       return;
     }
     const midQueue = queueIndexRef.current > 0;
+    const skippedSurface = winnerRef.current?.surface ?? navSurfaceRef.current;
     queueRestRef.current = [];
     setWinner(null);
     // P6: 노출된 첫 칸이 빠졌을 때도 이 화면 잠금 — 새 대기열을 다시 받아 진입당 개수를 넘기지 않게
     if (midQueue || currentShown) {
       chainLockSurfaceRef.current = navSurfaceRef.current;
-      markPlatformPopupSessionSurfaceEnded(navSurfaceRef.current);
+      // 진입 끝은 팝업 영역 기준(× 와 같은 규칙) — 팝업이 다른 영역으로 옮겨진 뒤 그림이 깨져도 원래 영역 진입을 끝낸다
+      markPlatformPopupSessionSurfaceEnded(skippedSurface);
       setHostState((s) => reducePlatformPopupHostState(s, { type: "DISMISS" }));
       return;
     }

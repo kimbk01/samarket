@@ -80,6 +80,7 @@ vi.mock("@/components/platform-popup/DibayPopupAd", async () => {
       exposureId: string;
       onImpression: () => void;
       onClose: () => void;
+      onImageError: () => void;
     }) {
       const { onImpression } = p;
       React.useEffect(() => {
@@ -92,6 +93,7 @@ vi.mock("@/components/platform-popup/DibayPopupAd", async () => {
       return (
         <div data-test-popup="" data-campaign={p.campaignId}>
           <button data-close="" onClick={p.onClose} />
+          <button data-image-error="" onClick={p.onImageError} />
         </div>
       );
     },
@@ -327,6 +329,20 @@ describe("1회 1팝업 — 노출된 팝업이 잠깐 막혀도 다른 팝업으
     h.winners = [winner("T", telring)];
     await go("/community-messenger");
     expect(shown()).toBe("T");
+  });
+
+  it("팝업이 다른 영역으로 옮겨진 뒤 그림이 깨져도 원래 영역 진입을 끝낸다(× 와 같은 규칙)", async () => {
+    h.winners = [winner("A", home), winner("B", home)];
+    await go("/");
+    await go("/community-messenger");
+    expect(shown()).toBe("A");
+    await act(async () => {
+      (container.querySelector("[data-image-error]") as HTMLButtonElement).click();
+    });
+    await settle();
+    await go("/");
+    expect(shown()).toBeNull();
+    expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
   });
 
   it("노출 기록에 앱 실행 키를 싣는다(같은 실행 재노출 vs 재실행 판정용)", async () => {

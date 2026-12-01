@@ -15,9 +15,12 @@ import { runNotificationGuideFlow } from "@/lib/permissions/permission-manager/n
 import { runPostLoginFullScreenIntentCheck } from "@/lib/permissions/permission-manager/post-login-full-screen-intent-check";
 import { requestPostLoginCallMediaOsPermissions } from "@/lib/permissions/post-login-call-media-os-request";
 import {
+  canRequestOsNotificationPrompt,
   getCachedNotificationReceiveSnapshot,
+  shouldShowNotificationGuide,
   syncNotificationState,
 } from "@/lib/permissions/permission-manager/notification-permission-manager";
+import { checkNativeCallOsPermissions } from "@/lib/call/native/native-call-permissions";
 import { isCapacitorNativePlatform, resolveCapacitorShellPlatform } from "@/lib/platform/capacitor-native";
 import { subscribeDibayAuthStateChange } from "@/lib/auth/dibay-session-manager";
 import { useStoresHomeOverlayDeferUntilInput } from "@/lib/stores/use-stores-home-overlay-defer-until-input";
@@ -74,17 +77,39 @@ export function DiBaYDevicePermissionOnboardingGate() {
   const runPostLoginNotificationFlow = useCallback(async () => {
     if (runningRef.current) return;
     runningRef.current = true;
-    patchPlatformPopupCriticalRuntimeFlags({ permissionGate: true });
+    /**
+     * 광고 감사 2026-12-01 §1 ②: 팝업 광고 보류(permissionGate)는 **OS 권한 창이 실제로 뜰 수 있을 때만** 켠다.
+     * 예전에는 권한이 이미 정해진 기기에서도 확인하는 동안 켰다 꺼서, 보이던 팝업이 깜박였다.
+     * 권한 흐름(순서·요청·푸시 등록)은 그대로 — 바뀌는 것은 팝업 보류 표시뿐이다.
+     * Android 전체 화면 알림은 OS 설정 화면으로 나가 앱이 뒤로 가므로(화면 숨김 = 팝업 보류) 따로 켜지 않는다.
+     */
     try {
-      await syncNotificationState();
+      const snapshot = await syncNotificationState();
       if (isCapacitorNativePlatform()) {
-        await runNotificationGuideFlow("first_login");
+        const notificationPromptPossible =
+          shouldShowNotificationGuide(snapshot) && canRequestOsNotificationPrompt(snapshot);
+        if (notificationPromptPossible) patchPlatformPopupCriticalRuntimeFlags({ permissionGate: true });
+        try {
+          await runNotificationGuideFlow("first_login");
+        } finally {
+          if (notificationPromptPossible) patchPlatformPopupCriticalRuntimeFlags({ permissionGate: false });
+        }
         // iOS: 알림 OS 창 다음 마이크 → 카메라 OS 창 (앱 화면 없음 · 아직 안 물은 것만) — Owner 2026-11-08
         if (resolveCapacitorShellPlatform() === "ios") {
+          let mediaPromptPossible = true;
+          try {
+            const media = await checkNativeCallOsPermissions();
+            mediaPromptPossible = media.microphone === "prompt_available" || media.camera === "prompt_available";
+          } catch {
+            /* 확인 실패면 예전처럼 보류(창이 뜰 수 있음) */
+          }
+          if (mediaPromptPossible) patchPlatformPopupCriticalRuntimeFlags({ permissionGate: true });
           try {
             await requestPostLoginCallMediaOsPermissions();
           } catch {
             /* 권한 요청 실패가 로그인 흐름을 막지 않는다 */
+          } finally {
+            if (mediaPromptPossible) patchPlatformPopupCriticalRuntimeFlags({ permissionGate: false });
           }
         }
         // B5: FSI (lock-screen tier) only when notifications are actually allowed — never send a
