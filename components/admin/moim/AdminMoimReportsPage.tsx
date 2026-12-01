@@ -6,6 +6,7 @@
  * M6: 모임 채팅방 메신저 신고 보기(설계 P11 — 읽기 전용, 처리는 기존 메신저 신고 화면).
  */
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -73,6 +74,7 @@ function messengerQueueHref(roomId: string): string {
 const EXTRAS = ["type", "view", "reportId", "moimId"] as const;
 
 export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNode } = {}) {
+  const router = useRouter();
   const { t, language } = useI18n();
   const { label: reasonLabel } = useMoimReasonLabel();
   const q = useCommunityListQuery({
@@ -236,7 +238,18 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
           </CommunityTable>
         )}
       </CommunityListBody>
-      {reportId ? <ReportDrawer key={reportId} reportId={reportId} onClose={() => q.setExtra("reportId", "")} onChanged={reload} /> : null}
+      {reportId ? (
+        <ReportDrawer
+          key={reportId}
+          reportId={reportId}
+          onClose={() => q.setExtra("reportId", "")}
+          onChanged={() => {
+            reload();
+            // 신고함 범위 탭 건수(서버에서 셈)도 처리 결과에 맞춘다
+            if (scopeTabs) router.refresh();
+          }}
+        />
+      ) : null}
     </CommunityListShell>
   );
 }

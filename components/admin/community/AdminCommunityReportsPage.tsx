@@ -117,7 +117,9 @@ export function AdminCommunityReportsPage({
     if (id) next.set("rid", id);
     else next.delete("rid");
     const q = next.toString();
-    window.history.replaceState(window.history.state, "", q ? `${window.location.pathname}?${q}` : window.location.pathname);
+    // 첫 인자 null — Next 가 내부 상태를 복사하고 useSearchParams·라우터 주소를 함께 맞춘다(서버 재조회 없음).
+    // 현재 state(`__NA`)를 넘기면 라우터 동기화를 건너뛰어 다음 refresh 때 옛 주소로 되돌아간다.
+    window.history.replaceState(null, "", q ? `${window.location.pathname}?${q}` : window.location.pathname);
   };
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<CommunityBanner>(null);

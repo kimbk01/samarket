@@ -16,7 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -361,17 +361,21 @@ export function communityDetailHref(href: string, returnTo: string): string {
   return withAdminReturnTo(href, returnTo);
 }
 
+function subscribeAdminLocation(onChange: () => void): () => void {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+const readAdminLocation = () => `${window.location.pathname}${window.location.search}`;
+const readAdminLocationOnServer = () => "";
+
 /**
  * 지금 화면 주소(경로+쿼리) — 다른 화면으로 갈 때 returnTo 로 넘겨 「돌아오기」가 이 화면·필터로 오게 한다.
- * `useSearchParams` 를 쓰지 않아 Suspense 경계가 없는 곳(시트·공용 패널)에서도 쓸 수 있다. 첫 렌더는 빈 값.
+ * `useSearchParams` 를 쓰지 않아 Suspense 경계가 없는 곳(시트·공용 패널)에서도 쓸 수 있다.
+ * 그릴 때마다 지금 주소를 읽는다(필터를 바꿔 목록이 다시 그려지면 새 주소) · 서버·hydration 첫 값은 빈 값.
  * (정보 공유 단독 운영 1단계 · 2026-12-01)
  */
 export function useCurrentAdminHref(): string {
-  const [href, setHref] = useState("");
-  useEffect(() => {
-    setHref(`${window.location.pathname}${window.location.search}`);
-  }, []);
-  return href;
+  return useSyncExternalStore(subscribeAdminLocation, readAdminLocation, readAdminLocationOnServer);
 }
 
 /** returnTo 가 비어 있으면 원래 주소 그대로 */

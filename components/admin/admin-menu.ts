@@ -32,6 +32,11 @@ export interface AdminMenuItem {
   /** active 판정용 추가 path (별도 메뉴 노드 아님) */
   matchPaths?: string[];
   /**
+   * `path` 를 열 권한이 없을 때 대신 보일 주소(앞에서부터 처음 열 수 있는 것). 한 메뉴가 권한이 다른 두 화면을 탭으로 묶을 때
+   * (예: 신고함 = 정보 공유 신고[reports] + 모임 신고[moim]) 한쪽 권한만 있는 관리자도 메뉴가 보이게 한다.
+   */
+  fallbackPaths?: string[];
+  /**
    * If true, `path` matches only the exact pathname (no `/child` prefix match).
    * Used so Ads 관제 (`/admin/delivery-ads`) does not steal active state from
    * Delivery ops detail (`/admin/delivery-ads/[id]`).
@@ -263,14 +268,12 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "community-section-members": "admin_menu_community_section_members",
   "community-section-promotion": "admin_menu_community_section_promotion",
   "community-section-support": "admin_menu_community_section_support",
-  "community-section-content-ops": "admin_menu_community_section_content_ops",
   "community-restrictions": "admin_menu_community_restrictions",
   "community-appeals": "admin_menu_community_appeals",
   "community-members": "admin_menu_community_members",
   // 모임 어드민 (설계 moim §8 · M5)
   "community-section-moim": "admin_menu_community_section_moim",
   "community-moims": "admin_menu_community_moims",
-  "community-moim-reports": "admin_menu_community_moim_reports",
   "community-moim-host-requests": "admin_menu_community_moim_host_requests",
   "community-moim-sanctions": "admin_menu_community_moim_sanctions",
   "community-moim-categories": "admin_menu_community_moim_categories",
@@ -988,6 +991,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/community/reports",
             matchPaths: ["/admin/philife/reports", "/admin/community/moims/reports"],
+            fallbackPaths: ["/admin/community/moims/reports"],
             status: "done",
           },
           {

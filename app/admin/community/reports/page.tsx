@@ -1,5 +1,5 @@
 import { AdminAccessDeniedPanel } from "@/components/admin/AdminAccessDeniedPanel";
-import { requireAdminPageAccess } from "@/lib/admin/access/require-admin-page-access";
+import { adminPageRouteActor, requireAdminPageAccess } from "@/lib/admin/access/require-admin-page-access";
 import { Suspense } from "react";
 import {
   AdminCommunityReportsPage,
@@ -66,7 +66,7 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
     createdToIso: period.ok ? period.toIso : null,
     limit: pageSize,
     offset: (page - 1) * pageSize,
-  }), loadReportInboxScopeCounts()]);
+  }), loadReportInboxScopeCounts(adminPageRouteActor(access.actor))]);
 
   return (
     <Suspense fallback={null}>
