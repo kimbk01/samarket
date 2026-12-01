@@ -45,14 +45,10 @@ describe("들어온 워크스페이스 기억 · 별칭 진입점", () => {
     }
   });
 
-  it("도메인 진입점(?domain=)은 그 도메인 워크스페이스 — 상세로 가도 유지 (G-06)", () => {
-    // 광고 어드민 통합 (2026-12-01): 도메인 메뉴 광고 링크 하나 = 전체 광고 + `?domain=`
-    expect(ws("/admin/advertising/ads?domain=delivery")).toBe("delivery");
-    expect(ws("/admin/advertising/ads?domain=trade")).toBe("trade");
-    expect(ws("/admin/advertising/ads?domain=community")).toBe("community");
-    expect(ws("/admin/advertising/ads/delivery_banner/abc", "delivery")).toBe("delivery");
-    expect(ws("/admin/advertising/ads?domain=delivery&page=2", "delivery")).toBe("delivery");
-    // 필터 없이 열면 원래 메뉴
+  it("도메인 거름(?domain=)도 원래 메뉴 워크스페이스 — 도메인 광고 별칭 삭제 (감사 v2 · Owner 2026-12-01 「원래 메뉴 한 곳만」)", () => {
+    expect(ws("/admin/advertising/ads?domain=delivery")).toBe("ads");
+    expect(ws("/admin/advertising/ads?domain=trade")).toBe("ads");
+    expect(ws("/admin/advertising/ads?domain=community")).toBe("ads");
     expect(ws("/admin/advertising/ads")).toBe("ads");
   });
 
@@ -61,16 +57,9 @@ describe("들어온 워크스페이스 기억 · 별칭 진입점", () => {
     expect(ws("/admin/community/posts", "ads")).toBe("community");
   });
 
-  it("별칭 항목은 원래 메뉴와 같은 경로를 가리킨다 (화면·원장 하나)", () => {
+  it("별칭 진입점 0개 — 같은 화면은 원래 메뉴 한 곳 (감사 v2 · Owner 2026-12-01)", () => {
     const all = leaves(adminMenu);
-    const aliases = all.filter((l) => l.entryAlias);
-    expect(aliases.length).toBeGreaterThan(0);
-    for (const a of aliases) {
-      const base = a.path!.split("?")[0];
-      const canonical = all.filter((l) => !l.entryAlias && l.path && l.path.split("?")[0] === base);
-      expect(canonical.length, `${a.key} ${a.path}`).toBeGreaterThan(0);
-      expect(a.path).not.toMatch(/[?&]from=/);
-    }
+    expect(all.filter((l) => l.entryAlias).map((l) => l.key)).toEqual([]);
   });
 
   it("사이드바 강조는 워크스페이스 전체에서 1개만 (매장 알림 설정 ≠ 입점 심사)", () => {

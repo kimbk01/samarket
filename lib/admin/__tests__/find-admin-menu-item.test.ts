@@ -28,7 +28,8 @@ describe("find-admin-menu-item", () => {
     expect(findAdminMenuByKey(tradeChildren, "reports-posts")).toBeTruthy();
     // 광고 어드민 통합 (2026-12-01): 마켓 광고 = 전체 광고 거른 링크 하나
     expect(findAdminMenuByKey(tradeChildren, "trade-promotions")).toBeUndefined();
-    expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=trade");
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 마켓 광고 별칭 삭제 — 광고·배너 › 전체 광고 한 곳
+    expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")).toBeUndefined();
   });
 
   it("finds internal tools section under system (J-AMD-5)", () => {

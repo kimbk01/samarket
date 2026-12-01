@@ -84,7 +84,8 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     expect(paths.filter((p) => p.path === "/admin/delivery-ads/manage")).toEqual([]);
     expect(paths.filter((p) => p.path === "/admin/delivery-ads")).toEqual([]);
     expect(paths.filter((p) => (p.path ?? "").startsWith("/admin/advertising/ads")).map((p) => p.key).sort()).toEqual(
-      ["ads-console-all", "community-ads-ledger", "delivery-ads-ledger", "promotion-ads-ledger", "trade-ads-ledger"]
+      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 4개 삭제 — 전체 광고 하나
+      ["ads-console-all"]
     );
     const competing = paths.filter(
       (p) =>

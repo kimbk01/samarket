@@ -130,7 +130,8 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
   it("menu still exposes primary Community leaves (KEEP)", () => {
     // 광고 어드민 통합 (2026-12-01): 정보공유 광고 = 전체 광고 거른 링크 하나 (옛 상위노출 목록 leaf 삭제 · 주소는 넘김)
     expect(findAdminMenuByKey(adminMenu, "community-promotions")).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=community");
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 정보공유 광고 별칭 삭제
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "community-point-policies")?.path).toBe(
       ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH
     );

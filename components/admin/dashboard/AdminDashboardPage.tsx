@@ -448,6 +448,17 @@ function PendingList({
           );
         })
       )}
+      {/* 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 이 목록은 같은 원장의 요약 — 묶음별 전체는 「전체 처리 대기함」 한 곳 */}
+      <li>
+        <Link
+          href="/admin/customer-platform"
+          prefetch={false}
+          data-admin-pending-all-link="1"
+          className={`flex h-10 items-center justify-end px-3 text-[12px] font-semibold text-sam-primary hover:bg-[var(--admin-console-hover)]`}
+        >
+          {t("admin_dash_pending_view_all")}
+        </Link>
+      </li>
     </ul>
   );
 }

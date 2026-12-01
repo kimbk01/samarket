@@ -18,7 +18,6 @@ const TAB_LABEL_KEYS: Record<SettingsSectionKey, MessageKey> = {
   report: "admin_settings_tab_report",
   trust: "admin_settings_tab_trust",
   region: "admin_settings_tab_region",
-  categories: "admin_settings_tab_categories",
 };
 
 export function AdminSettingsTabs({ active, onChange }: AdminSettingsTabsProps) {

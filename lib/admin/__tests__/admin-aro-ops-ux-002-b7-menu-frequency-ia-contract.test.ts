@@ -145,7 +145,8 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
 
   it("B7-26 deeplink query/hash preserved on canonical leaves", () => {
     // 광고 어드민 통합 (2026-12-01): 도메인 메뉴 광고 링크 = 전체 광고 + 도메인 거름 쿼리
-    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/advertising/ads?domain=trade");
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제 — 전체 광고 한 곳
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")).toBeUndefined();
     // 거래 Admin 설계 v2 D-37: 알바 관리 별도 메뉴 제거 — 같은 목록의 유형 탭(`?tab=jobs` 는 리다이렉트로 유지).
     expect(findAdminMenuByKey(adminMenu, "jobs-management")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "posts-management")?.path).toBe("/admin/posts-management");

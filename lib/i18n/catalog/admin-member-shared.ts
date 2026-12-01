@@ -874,7 +874,7 @@ export const adminMemberSharedMessages = {
     admin_menu_docs_chat: "채팅 가이드",
     admin_menu_memo: "운영 메모",
     admin_menu_customer_platform: "시스템 허브",
-    admin_menu_cp_dashboard: "시스템 개요",
+    admin_menu_cp_dashboard: "전체 처리 대기함",
     admin_menu_cp_action_queue: "Action Queue",
     admin_menu_cp_monitoring: "모니터링",
     admin_menu_cp_content: "공통 콘텐츠",
@@ -975,7 +975,7 @@ export const adminMemberSharedMessages = {
     admin_menu_promotion_owner_requests: "사장님 이벤트 신청",
     admin_menu_ads_authority_placements_inventory: "광고 노출 위치 현황",
     admin_promotion_landing_desc:
-      "이벤트 콘텐츠와 팝업·배너·Push·앱 알림 노출을 관리합니다.",
+      "고객이 보는 이벤트·쿠폰·상품권·기획전, 앱 진입 화면, 앱 화면 구성, 공지·약관을 관리합니다.",
     admin_promotion_banner_list_desc:
       "커뮤니티·거래 화면에 노출되는 이벤트 배너를 관리합니다. 수정은 이벤트 노출 설정에서 합니다.",
     admin_promotion_banner_inline_placement_note:
@@ -1129,8 +1129,8 @@ export const adminMemberSharedMessages = {
     admin_menu_dev_audit: "관리자 작업 기록",
     admin_menu_dibay_notification_campaigns: "푸시·알림 발송",
     admin_menu_delivery_riders_ops: "라이더",
-    admin_menu_runtime_health: "런타임 상태",
-    admin_menu_delivery_release_gate: "릴리즈 게이트",
+    admin_menu_runtime_health: "시스템 상태",
+    admin_menu_delivery_release_gate: "배달 출시 점검",
     admin_menu_store_fee_policies_admin: "수수료 정책",
     admin_menu_platform_inquiries: "플랫폼 문의",
     admin_menu_store_finance: "재무 관제",
@@ -3018,7 +3018,7 @@ export const adminMemberSharedMessages = {
     admin_menu_docs_chat: "Chat guide",
     admin_menu_memo: "Ops memo",
     admin_menu_customer_platform: "System hub",
-    admin_menu_cp_dashboard: "System overview",
+    admin_menu_cp_dashboard: "All pending work",
     admin_menu_cp_action_queue: "Action Queue",
     admin_menu_cp_monitoring: "Monitoring",
     admin_menu_cp_content: "Shared content",
@@ -3119,7 +3119,7 @@ export const adminMemberSharedMessages = {
     admin_menu_promotion_owner_requests: "Owner event requests",
     admin_menu_ads_authority_placements_inventory: "Ad placement inventory",
     admin_promotion_landing_desc:
-      "Manage event content and popup, banner, push, and in-app notification exposure.",
+      "Manage events, coupons, gift cards, campaigns, app entry screens, app layout, and notices and terms customers see.",
     admin_promotion_banner_list_desc:
       "Event banners shown inside Community and Trade screens. Edit exposure on the Event page.",
     admin_promotion_banner_inline_placement_note:
@@ -3272,8 +3272,8 @@ export const adminMemberSharedMessages = {
     admin_menu_dev_audit: "Admin activity log",
     admin_menu_dibay_notification_campaigns: "Push & notification send",
     admin_menu_delivery_riders_ops: "Riders",
-    admin_menu_runtime_health: "Runtime health",
-    admin_menu_delivery_release_gate: "Release gate",
+    admin_menu_runtime_health: "System status",
+    admin_menu_delivery_release_gate: "Delivery release check",
     admin_menu_store_fee_policies_admin: "Fee policies",
     admin_menu_platform_inquiries: "Platform inquiries",
     admin_menu_store_finance: "Finance control",

@@ -137,7 +137,8 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     // 광고 어드민 통합 (2026-12-01): 마켓 광고 = 전체 광고 거른 링크 하나 (상위노출 가격은 광고·배너 › 상품·가격)
     expect(tradeKeys.has("trade-promotions")).toBe(false);
     expect(tradeKeys.has("trade-ad-policies")).toBe(false);
-    expect(tradeKeys.has("trade-ads-ledger")).toBe(true);
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 마켓 광고 별칭 삭제
+    expect(tradeKeys.has("trade-ads-ledger")).toBe(false);
     expect(tradeKeys.has("store-settlements-admin")).toBe(false);
     expect(findAdminMenuByKey(adminMenu, "ads-authority-products")?.matchPaths).toContain("/admin/trade-ad-policies");
   });
@@ -152,7 +153,7 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
       "delivery-orders",
       "delivery-section-field",
       "delivery-section-fees",
-      "delivery-section-promotions",
+      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「혜택·프로모션」(이벤트·광고 별칭만) 묶음 삭제
       "delivery-section-home-layout",
       "delivery-section-records",
       "delivery-section-settings",

@@ -1,20 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import {
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
-import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
 type RuntimeHealthPayload = {
@@ -49,7 +45,7 @@ const SETTING_LABELS: Record<(typeof SETTINGS_KEYS)[number], { ko: string; en: s
   enable_pg_cron: { ...catalogPair("admin_scheduled_jobs"), descKo: "DB 예약 작업(주기 스캔 등)을 서버에서 자동 실행합니다.", descEn: "Runs periodic database jobs (scans, etc.) automatically." },
   enable_realtime_optimization: { ...catalogPair("admin_realtime_optimization"), descKo: "실시간 알림 전송량을 줄이는 최적화를 사용합니다.", descEn: "Uses optimizations that reduce realtime traffic." },
   enable_delivery_realtime_filtering: { ...catalogPair("admin_delivery_realtime_filtering"), descKo: "배달 화면에 필요한 변경만 실시간으로 받도록 거릅니다.", descEn: "Filters realtime updates to what delivery screens need." },
-  enable_alert_runner: { ...catalogPair("admin_delivery_alert_runner"), descKo: "SLA 규칙에 따라 배달 경고를 자동으로 만듭니다.", descEn: "Creates delivery alerts automatically from SLA rules." },
+  enable_alert_runner: { ...catalogPair("admin_delivery_alert_runner"), descKo: "배달 지연 기준에 따라 배달 경고를 자동으로 만듭니다.", descEn: "Creates delivery alerts automatically from delay rules." },
   enable_recovery_runner: { ...catalogPair("admin_recovery_runner"), descKo: "멈춘 주문·알림을 주기적으로 자동 복구합니다.", descEn: "Periodically recovers stuck orders and alerts." },
   enable_auto_actions: { ...catalogPair("admin_r4d_console_auto_card_title"), descKo: "표시 전용 — 어떤 실행기도 이 값을 읽지 않습니다. 실제 켜기/끄기는 「자동 조치」 화면에서 합니다.", descEn: "Display only — no runner reads this value. Turn auto actions on/off on the Auto actions page." },
 };
@@ -69,13 +65,9 @@ function toBool(v: unknown): boolean {
 export function AdminRuntimeHealthPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  /** 쓰기(런타임 설정 켜기·끄기) — 접근표 action SUPER. 서버 가드는 그대로. */
-  const action = useAdminRouteAction("/admin/runtime-health");
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
   const [data, setData] = useState<RuntimeHealthPayload | null>(null);
 
   const load = useCallback(async (force?: boolean) => {
@@ -109,57 +101,11 @@ export function AdminRuntimeHealthPage() {
   }, [load]);
 
   const caps = data?.capabilities ?? null;
-  const settings = (data?.settings ?? {}) as Record<string, unknown>;
-  const effective = (data?.effective ?? {}) as Record<string, unknown>;
-
+  const settingsRaw = data?.settings;
   const rows = useMemo(() => {
-    return SETTINGS_KEYS.map((k) => {
-      const desired = toBool(settings[k]);
-      const eff = toBool(effective[k]);
-      const mismatch = desired && !eff;
-      return { key: k, desired, effective: eff, mismatch };
-    });
-  }, [settings, effective]);
-
-  const patchSetting = async (key: (typeof SETTINGS_KEYS)[number], next: boolean) => {
-    if (busy || !action.allowed) return;
-    const label = ko ? SETTING_LABELS[key].ko : SETTING_LABELS[key].en;
-    const c = await confirmAdminAction({
-      level: adminActionLevel("runtimeSettingChange"),
-      ko,
-      title: next ? t("admin_system_setting_turn_on_confirm", { label }) : t("admin_system_setting_turn_off_confirm", { label }),
-      description: t("admin_system_setting_applies_immediately", {
-        desc: ko ? SETTING_LABELS[key].descKo : SETTING_LABELS[key].descEn,
-      }),
-      confirmLabel: next ? t("admin_system_turn_on") : t("admin_system_turn_off"),
-      destructive: !next,
-    });
-    if (!c.ok) return;
-    setBusy(true);
-    setResult(null);
-    try {
-      const r = await fetch("/api/admin/runtime-health", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ [key]: next, reason: c.reason }),
-      });
-      const j = (await r.json().catch(() => null)) as RuntimeHealthPayload | null;
-      if (!r.ok || !j?.ok) {
-        setResult({ ok: false, code: errCode(r.status, j, "update_failed") });
-        return;
-      }
-      // merge server truth
-      setData((prev) => ({ ...(prev ?? {}), ...j, ok: true }));
-      setResult({
-        ok: true,
-        message: next ? t("admin_system_setting_saved_on", { label }) : t("admin_system_setting_saved_off", { label }),
-      });
-    } catch {
-      setResult({ ok: false, code: "network_error" });
-    } finally {
-      setBusy(false);
-    }
-  };
+    const settings = (settingsRaw ?? {}) as Record<string, unknown>;
+    return SETTINGS_KEYS.map((k) => ({ key: k, desired: toBool(settings[k]) }));
+  }, [settingsRaw]);
 
   const pgLine = caps?.pg_version
     ? `${caps.pg_version}${caps.pg_version_num ? ` (${caps.pg_version_num})` : ""}`
@@ -174,15 +120,10 @@ export function AdminRuntimeHealthPage() {
           <h1 className="text-xl font-semibold text-sam-fg">{t("admin_menu_runtime_health")}</h1>
           <p className="mt-1 text-sm text-sam-muted">{t("admin_runtime_health_subtitle")}</p>
         </div>
-        <AdminActionButton variant="secondary" disabled={busy || loading} onClick={() => void load(true)}>
+        <AdminActionButton variant="secondary" disabled={loading} onClick={() => void load(true)}>
           {adminCta("refresh", ko)}
         </AdminActionButton>
       </div>
-      {!action.allowed && action.reason ? (
-        <p className="mt-2 sam-text-helper text-sam-muted" data-admin-action-denied="1">
-          {t("admin_system_actions_disabled", { reason: action.reason })}
-        </p>
-      ) : null}
 
       <div className={`mt-6 ${Sam.card.base} ${Sam.card.pad}`}>
         <div className="text-sm text-sam-muted">{t("admin_system_database_version")}</div>
@@ -193,12 +134,6 @@ export function AdminRuntimeHealthPage() {
           </div>
         ) : null}
       </div>
-
-      {result ? (
-        <div className="mt-6">
-          <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
-        </div>
-      ) : null}
 
       {loading ? (
         <div className="mt-6">
@@ -256,7 +191,7 @@ export function AdminRuntimeHealthPage() {
       </div>
 
       <div className={`mt-6 ${Sam.card.base} ${Sam.card.pad}`}>
-        <div className="font-medium text-sam-fg">{t("admin_system_runtime_settings_desired_effective")}</div>
+        <div className="font-medium text-sam-fg">{t("admin_runtime_settings_stored_title")}</div>
         <div className="mt-3 space-y-2">
           {rows.map((r) => (
             <div key={r.key} className="flex items-center justify-between gap-3">
@@ -266,8 +201,12 @@ export function AdminRuntimeHealthPage() {
                 </div>
                 <div className="text-xs text-sam-muted">{ko ? SETTING_LABELS[r.key].descKo : SETTING_LABELS[r.key].descEn}</div>
                 <div className="text-xs text-sam-muted">
-                  {t("admin_system_desired")}: {onOff(r.desired)} · {t("admin_system_effective")}: {onOff(r.effective)}
-                  {r.mismatch ? t("admin_system_fallback_unsupported") : ""}
+                  {t("admin_system_desired")}: {onOff(r.desired)}
+                </div>
+                {/* 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 이 값을 읽는 실행기가 없다
+                    (platform_runtime_settings 를 읽는 곳 = 이 화면·운영 콘솔 요약뿐). 「실제 적용: 켜짐」·켜기/끄기는 사실이 아니라 뺐다. */}
+                <div className="text-xs font-medium text-sam-warning" data-admin-runtime-setting-unread="1">
+                  {t("admin_runtime_setting_no_reader")}
                 </div>
                 <AdminTechDetails ko={ko}>{r.key}</AdminTechDetails>
               </div>
@@ -281,31 +220,9 @@ export function AdminRuntimeHealthPage() {
                 >
                   {t("admin_r4c_auto_actions_authority_link")}
                 </a>
-              ) : (
-              <div className="flex items-center gap-2 shrink-0">
-                <AdminActionButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy || !r.desired || !action.allowed}
-                  onClick={() => void patchSetting(r.key, false)}
-                >
-                  {t("admin_system_off_2")}
-                </AdminActionButton>
-                <AdminActionButton
-                  variant="secondary"
-                  size="sm"
-                  disabled={busy || r.desired || !action.allowed}
-                  onClick={() => void patchSetting(r.key, true)}
-                >
-                  {t("admin_system_on_2")}
-                </AdminActionButton>
-              </div>
-              )}
+              ) : null}
             </div>
           ))}
-        </div>
-        <div className="mt-4 text-xs text-sam-muted">
-          {t("admin_runtime_health_effective_hint")}
         </div>
       </div>
     </div>

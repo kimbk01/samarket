@@ -48,9 +48,8 @@ describe("CUT3 Promotion IA navigation", () => {
       // 광고 어드민 통합 (2026-12-01): 앱 진입(한눈에 보기 · OS 시작 화면)은 광고가 아니라 플랫폼 운영
       "ads-section-startup",
       "settings-startup",
+      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 추천은 메뉴 숨김(sidebarPublic false · 앱 미연결) · 카테고리·분류 별칭 묶음 삭제
       "growth-rec",
-      // 재감사 G-12: 카테고리·분류 중앙 진입 (별칭)
-      "promotion-section-taxonomy",
       "cp-content",
     ]);
     expect(
@@ -62,7 +61,6 @@ describe("CUT3 Promotion IA navigation", () => {
       "store-coupon-control-center",
       "gift-certificates",
       "store-promo-control",
-      "promotion-ads-ledger",
     ]);
     expect(keys).not.toContain("promotion-intro");
     // Startup group: build-time OS start screen + runtime launch Intro (separate systems).

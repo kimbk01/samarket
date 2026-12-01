@@ -29,6 +29,7 @@ export function ChatPolicyForm({ values, onChange }: ChatPolicyFormProps) {
           {t("admin_settings_chat_enabled")}
         </label>
       </div>
+      <p className="-mt-3 sam-text-helper text-sam-muted">{t("admin_settings_scope_chat_button_only")}</p>
       <div className="flex items-center gap-2">
         <input
           type="checkbox"
@@ -54,6 +55,7 @@ export function ChatPolicyForm({ values, onChange }: ChatPolicyFormProps) {
           }
           className="mt-1 w-full max-w-xs rounded border border-sam-border px-3 py-2 sam-text-body text-sam-fg"
         />
+        <p className="mt-1 sam-text-helper text-sam-muted">{t("admin_settings_scope_trade_chat_only")}</p>
       </div>
     </div>
   );

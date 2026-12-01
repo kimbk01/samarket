@@ -4,129 +4,65 @@ import Link from "next/link";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
-import { adminMenu } from "@/components/admin/admin-menu";
-import {
-  ADS_WORKSPACE_HREF,
-  promotionWorkspacePurposeCopy,
-} from "@/lib/admin/promotion-ownership-visibility";
-import { translateBy } from "@/lib/i18n/translate-by";
+import { adminMenu, filterMenuForPublicSidebar, type AdminMenuItem } from "@/components/admin/admin-menu";
 
-const ENTRIES = [
-  {
-    key: "promotion-events",
-    href: "/admin/platform-events",
-    ko: "이벤트",
-    en: "Events",
-    descKo: "고객이 보는 이벤트 콘텐츠와 이벤트 페이지를 관리합니다.",
-    descEn: "Manage event content and the public event page customers see.",
-  },
-  {
-    key: "promotion-popup",
-    href: "/admin/platform-popup",
-    ko: "팝업",
-    en: "Popups",
-    descKo: "앱 화면 위에 표시되는 프로모션 팝업을 관리합니다.",
-    descEn: "Manage promotion popups shown over the app screen.",
-  },
-  {
-    key: "promotion-ptr-ads",
-    href: "/admin/ptr-reveal-ads",
-    ko: "당겨서 새로고침 광고",
-    en: "Pull-to-refresh ads",
-    descKo: "목록을 당겨 새로고침할 때 스피너 뒤에 드러나는 띠 광고를 관리합니다.",
-    descEn: "Manage the band ad revealed behind the spinner when a list is pulled to refresh.",
-  },
-  {
-    key: "promotion-notifications",
-    href: "/admin/platform-promotion/notifications",
-    ko: "알림",
-    en: "Notifications",
-    descKo: "Push 알림과 앱 알림함 전달을 관리합니다.",
-    descEn: "Manage Push delivery and in-app notification inbox.",
-  },
-  {
-    key: "ads-startup-os",
-    href: "/admin/platform-promotion/os-start",
-    ko: "OS 시작 화면",
-    en: "OS start screen",
-    descKo: "앱을 켤 때 OS가 처음 보여주는 배경색과 로고를 설정합니다. 다음 앱 빌드부터 적용됩니다.",
-    descEn: "Set the background color and logo the OS shows first when the app opens. Applies from the next app build.",
-  },
-  {
-    key: "ads-startup-intro",
-    href: "/admin/platform-promotion/intro",
-    ko: "Intro",
-    en: "Intro",
-    descKo: "앱을 새로 켤 때 OS 시작 화면 다음에 한 번 보여주는 화면을 만들고 게시합니다.",
-    descEn: "Create and publish the screen shown once after the OS start screen on app launch.",
-  },
-  {
-    key: "promotion-owner-requests",
-    href: "/admin/platform-event-owner-requests",
-    ko: "오너 요청",
-    en: "Owner requests",
-    descKo: "매장 오너가 신청한 프로모션을 검토합니다.",
-    descEn: "Review promotion requests submitted by store owners.",
-  },
-] as const;
+/**
+ * 플랫폼 운영 홈 — 카드 = 사이드바 「플랫폼 운영」 메뉴 정의 그대로 (시스템·플랫폼 운영 감사 v2 · Owner 2026-12-01).
+ * 손으로 적은 카드 목록을 두지 않는다: 다른 탭 화면으로 가는 카드·사이드바와 다른 이름이 생길 수 없게 메뉴에서 만든다.
+ */
+const PROMOTION_WORKSPACE_KEY = "promotion";
+const PROMOTION_HOME_KEY = "promotion-home";
+
+type HubSection = { key: string; titleKey: AdminMenuItem["titleKey"]; leaves: AdminMenuItem[] };
+
+export function buildPromotionHubSections(menu: AdminMenuItem[] = adminMenu): HubSection[] {
+  const ws = findAdminMenuByKey(filterMenuForPublicSidebar(menu), PROMOTION_WORKSPACE_KEY);
+  const out: HubSection[] = [];
+  for (const node of ws?.children ?? []) {
+    if (node.key === PROMOTION_HOME_KEY) continue;
+    const leaves = node.children?.length ? node.children.filter((c) => c.path) : node.path ? [node] : [];
+    if (leaves.length) out.push({ key: node.key, titleKey: node.titleKey, leaves });
+  }
+  return out;
+}
 
 export function AdminPromotionLandingClient() {
-  const { language, safeT, t } = useI18n();
-  const lang = language === "en" ? "en" : "ko";
+  const { t, safeT } = useI18n();
+  const sections = buildPromotionHubSections();
 
   return (
     <div className="space-y-6 p-4" data-admin-promotion-landing="1">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-[16px] font-semibold">
-            {t("admin_menu_promotion_home")}
-          </h1>
-          <p
-            className="mt-1 max-w-2xl text-sm text-sam-muted"
-            data-admin-promotion-workspace-purpose="1"
-          >
+          <h1 className="text-[16px] font-semibold">{t("admin_menu_promotion_home")}</h1>
+          <p className="mt-1 max-w-2xl text-sm text-sam-muted" data-admin-promotion-workspace-purpose="1">
             {safeT("admin_promotion_landing_desc")}
           </p>
         </div>
-        <AdminActionLink
-          href="/admin/platform-events/new"
-          variant="primary"
-          data-admin-promotion-create-cta="1"
-        >
+        <AdminActionLink href="/admin/platform-events/new" variant="primary" data-admin-promotion-create-cta="1">
           {safeT("admin_platform_events_create")}
         </AdminActionLink>
       </div>
 
-      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {ENTRIES.map((entry) => {
-          const menu = findAdminMenuByKey(adminMenu, entry.key);
-          const href = menu?.path || entry.href;
-          return (
-            <li key={entry.key}>
-              <Link
-                href={href}
-                data-admin-promotion-entry={entry.key}
-                className="block rounded-ui-rect border border-sam-border bg-sam-surface p-4 hover:bg-sam-fg/5"
-              >
-                <div className="font-semibold">{lang === "en" ? entry.en : entry.ko}</div>
-                <p className="mt-1 text-xs text-sam-muted">
-                  {lang === "en" ? entry.descEn : entry.descKo}
-                </p>
-                <p className="mt-2 text-[12px] font-medium text-sam-fg/80">
-                  {translateBy(lang, "admin_go_to_management")}
-                </p>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-
-      <p className="text-xs text-sam-muted" data-admin-promotion-paid-ads-note="1">
-        {safeT("admin_promotion_paid_ads_note")}{" "}
-        <AdminActionLink href={ADS_WORKSPACE_HREF} variant="quiet">
-          {safeT("admin_menu_ads")}
-        </AdminActionLink>
-      </p>
+      {sections.map((section) => (
+        <section key={section.key} className="space-y-2" data-admin-promotion-section={section.key}>
+          <h2 className="text-[13px] font-semibold text-sam-muted">{section.titleKey ? t(section.titleKey) : ""}</h2>
+          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {section.leaves.map((leaf) => (
+              <li key={leaf.key}>
+                <Link
+                  href={leaf.path!}
+                  data-admin-promotion-entry={leaf.key}
+                  className="flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border bg-sam-surface p-4 hover:bg-sam-fg/5"
+                >
+                  <span className="font-semibold text-sam-fg">{leaf.titleKey ? t(leaf.titleKey) : leaf.key}</span>
+                  <span className="text-[12px] font-medium text-sam-fg/80">{safeT("admin_go_to_management")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

@@ -185,8 +185,9 @@ describe("admin sidebar active path authority", () => {
     expect(activeLeaves("system", "/admin/customer-platform#action-queue")).toEqual([
       "/admin/customer-platform",
     ]);
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「모니터링」 메뉴 삭제 — 옛 주소도 전체 처리 대기함 강조
     expect(activeLeaves("system", "/admin/customer-platform#monitoring")).toEqual([
-      "/admin/customer-platform#monitoring",
+      "/admin/customer-platform",
     ]);
   });
 
