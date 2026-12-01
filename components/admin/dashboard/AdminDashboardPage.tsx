@@ -8,9 +8,9 @@
  * - 페이지는 스크롤하지 않는다. 오른쪽 목록만 안에서 스크롤, 높이가 모자라면(≈690 미만) 본문만 스크롤.
  * - 수치는 `/api/admin/dashboard/overview` (지표 레지스트리) 에서만 받는다. 지표 값 = 링크로 이동한 화면 값.
  *   실패 = 이전 값 + 「불러오기 실패」(0 금지). 기간을 바꾸면 이전 기간 값은 버린다(다른 기간 값을 남기지 않는다).
- * - 상단: [새로고침](회원목록과 같이 스피너·pressed). 하단 상태 줄: 갱신 시각 · 자동 60초/쉼 · 기간(PHT).
+ * - 상단: [새로고침](회원목록과 같이 스피너·pressed). 하단 상태 줄: 갱신 시각 · 자동 5분(종 숫자가 바뀌면 바로)/쉼 · 기간(PHT).
  *   수동 새로고침·기간 변경·탭 첫 진입 = ALL_PARTS. 이미 받은 탭 = silent SOFT_TAB_PARTS만.
- *   자동 60초 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만. 창이 숨겨지면 자동 갱신을 멈춘다.
+ *   자동 5분 = AUTO_REFRESH_PARTS(띠·지표·처리 대기)만 · 종 숫자가 바뀌면 바로 1번(최소 30초). 창이 숨겨지면 자동 갱신을 멈춘다.
  *   입력(마우스·키보드·터치) 없이 10분이면 쉬고 「자동 갱신 쉼 — 화면을 누르면 다시 시작」을 보인다(2026-11-29 설계 C).
  *   좁은 폭(≤1024)만 당겨서 새로고침(동일 refreshAll). 수동 연타 = 1비행. 화면을 나가면 진행 중 조회 취소(새 조회가 앞 조회를 취소하지 않음).
  * - 탭은 주소 `?tab=`, 기간은 `?period=` 에 남는다.
@@ -56,8 +56,25 @@ import {
 } from "@/lib/admin/metrics/dashboard-overview-contract";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
+import { useAdminStorePointPendingCount } from "@/components/admin/store-points/admin-store-point-pending-context";
 
-export const ADMIN_DASHBOARD_REFRESH_MS = 60_000;
+/**
+ * 자동 갱신 주기 = 5분 (2026-12-01 · `scaling-audit-2026-12-01.md` 정정 순서 ④ · Owner 「정정 순서로」).
+ * 처리 대기 숫자는 관리자 종(실시간 신호 + 75초 조회)과 같은 출처라, 종 숫자가 바뀌면 그때 바로 다시 읽는다
+ * (`adminDashboardBellFingerprint`). 예전: 켜 둔 창 1개가 1분마다 전체 지표를 다시 집계(11-30 하루 Supabase 13,564건).
+ */
+export const ADMIN_DASHBOARD_REFRESH_MS = 300_000;
+/** 종 숫자 변화로 다시 읽는 최소 간격(처리 대기를 읽은 마지막 조회부터) — 신호가 몰려도 60초에 1번. 막힌 변화는 버리지 않고 간격 끝에 1번 */
+export const ADMIN_DASHBOARD_BELL_TRIGGER_MIN_GAP_MS = 60_000;
+
+/** 종(처리 대기) 결과 지문 — 숫자가 바뀌었을 때만 달라진다. 아직 못 읽었거나 오류면 null(다시 읽기 신호 아님) */
+export function adminDashboardBellFingerprint(input: {
+  queueLoadState: "loading" | "ok" | "error";
+  queueCategories: readonly { key: string; count: number | null; status: string }[];
+}): string | null {
+  if (input.queueLoadState !== "ok") return null;
+  return input.queueCategories.map((c) => `${c.key}:${c.status}:${c.count ?? "-"}`).join("|");
+}
 /** 입력(마우스·키보드·터치) 없이 이 시간이 지나면 자동 갱신을 쉰다 — 켜 두고 안 보는 창 (2026-11-29 설계 C) */
 export const ADMIN_DASHBOARD_IDLE_PAUSE_MS = 10 * 60_000;
 const TABS_ID = "admin-dashboard";
@@ -65,7 +82,7 @@ const SIDE_TABS_ID = "admin-dashboard-side";
 const ALL_PARTS = "band,metrics,trend,pending,recent,notices";
 /** 이미 받은 탭 재진입 = 핵심만 silent (추세·최근·공지는 유지). */
 const SOFT_TAB_PARTS = "band,metrics,pending";
-/** 60초 자동 갱신 = 핵심 지표만 (띠·현재 탭 지표·처리 대기). 추세·최근 활동·공지는 진입·기간 변경·수동 새로고침 때만. */
+/** 자동 갱신(5분·종 변화) = 핵심 지표만 (띠·현재 탭 지표·처리 대기). 추세·최근 활동·공지는 진입·기간 변경·수동 새로고침 때만. */
 const AUTO_REFRESH_PARTS = "band,metrics,pending";
 
 export type AdminDashboardTabData = {
@@ -633,6 +650,10 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
 
   /** 진행 중인 조회 수 — 자동 갱신은 다른 조회가 진행 중이면 건너뛴다 (겹침 방지). */
   const inFlightLoads = useRef(0);
+  /** 종 지문(아래 `useAdminStorePointPendingCount`) — 조회 시작 때 「이 지문까지 반영함」으로 적는다 */
+  const bellFingerprintRef = useRef<string | null>(null);
+  const appliedBellFingerprintRef = useRef<string | null>(null);
+  const lastPendingLoadAtRef = useRef(0);
   /** 수동 fresh 1비행 — 연타해도 overview 를 겹치지 않는다. */
   const freshInFlight = useRef(false);
   /** 진행 중인 조회 — 화면을 나갈 때만 모두 취소한다 (새 조회가 앞 조회를 취소하지 않는다: 수동 새로고침이 사라지지 않게). */
@@ -652,6 +673,10 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
     const ac = new AbortController();
     liveControllers.current.add(ac);
     const seq = ++requestSeq.current;
+    if (parts.includes("pending")) {
+      appliedBellFingerprintRef.current = bellFingerprintRef.current;
+      lastPendingLoadAtRef.current = Date.now();
+    }
     inFlightLoads.current += 1;
     // 자동 갱신은 「불러오는 중」 표시를 바꾸지 않는다 (깜빡임 방지) — 값만 조용히 바꾼다.
     if (!opts.silent) setStatus("loading");
@@ -787,16 +812,65 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
     }
   }, [load, tab, period]);
 
-  // 60초 자동 갱신 — 핵심 지표만 · 탭이 숨겨지면 멈춤(다시 보이면 60초 지났을 때만) · 다른 조회 진행 중이면 건너뜀
+  // 자동 갱신(5분) — 핵심 지표만 · 탭이 숨겨지면 멈춤(다시 보이면 주기가 지났을 때만) · 다른 조회 진행 중이면 건너뜀
   const autoRefresh = useCallback(async () => {
     if (inFlightLoads.current > 0) return;
     await load(tab, periodRef.current, AUTO_REFRESH_PARTS, { silent: true });
   }, [load, tab]);
-  // 입력 없이 10분이면 쉼(상태 줄 「쉼」) — 입력·창 다시 보임이 오면 바로 1번 + 60초 주기 재개
+  // 입력 없이 10분이면 쉼(상태 줄 「쉼」) — 입력·창 다시 보임이 오면 바로 1번 + 5분 주기 재개
   const { idle: autoRefreshIdle } = useAdminAutoRefresh(autoRefresh, {
     intervalMs: ADMIN_DASHBOARD_REFRESH_MS,
     idlePauseMs: ADMIN_DASHBOARD_IDLE_PAUSE_MS,
   });
+
+  /**
+   * 종 숫자가 바뀌면 핵심 지표를 다시 읽는다 — 마지막으로 처리 대기를 읽은 조회 때의 지문과 다르면 「바뀜」.
+   * 막는 조건(창 숨김·쉼·진행 중 조회·60초 간격)에 걸린 바뀜은 버리지 않는다: 간격 끝·창이 다시 보일 때·쉼이 풀린 조회에서 반영.
+   * 종이 진입 조회 뒤에 처음 도착하면 그 지문을 기준으로만 쓴다.
+   */
+  const bell = useAdminStorePointPendingCount();
+  const bellFingerprint = adminDashboardBellFingerprint(bell);
+  bellFingerprintRef.current = bellFingerprint;
+  const autoRefreshIdleRef = useRef(autoRefreshIdle);
+  autoRefreshIdleRef.current = autoRefreshIdle;
+  const bellTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const evaluateBellChange = useCallback(() => {
+    if (bellTimerRef.current) {
+      clearTimeout(bellTimerRef.current);
+      bellTimerRef.current = null;
+    }
+    const fp = bellFingerprintRef.current;
+    if (fp == null) return;
+    if (appliedBellFingerprintRef.current == null) {
+      appliedBellFingerprintRef.current = fp;
+      return;
+    }
+    if (fp === appliedBellFingerprintRef.current) return;
+    if (autoRefreshIdleRef.current) return;
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+    const waitMs = inFlightLoads.current > 0
+      ? 2_000
+      : lastPendingLoadAtRef.current + ADMIN_DASHBOARD_BELL_TRIGGER_MIN_GAP_MS - Date.now();
+    if (waitMs > 0) {
+      bellTimerRef.current = setTimeout(evaluateBellChange, waitMs);
+      return;
+    }
+    void autoRefresh();
+  }, [autoRefresh]);
+  useEffect(() => {
+    evaluateBellChange();
+  }, [bellFingerprint, autoRefreshIdle, evaluateBellChange]);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const onVisible = () => {
+      if (document.visibilityState === "visible") evaluateBellChange();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      if (bellTimerRef.current) clearTimeout(bellTimerRef.current);
+    };
+  }, [evaluateBellChange]);
 
   const replaceParam = useCallback(
     (key: string, value: string | null) => {

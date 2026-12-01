@@ -24,9 +24,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import Link from "next/link";
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -133,76 +131,12 @@ type AwarenessToast = {
   href: string;
 };
 
-type Ctx = {
-  /** @deprecated AST-002 archive count — not Cash. */
-  pendingCount: number;
-  /** Canonical Cash top-up pending (AST-005). */
-  cashChargePendingCount: number;
-  userChargePendingCount: number;
-  feedAdPendingCount: number;
-  /** TRADE_PROMO_PENDING — sidebar Trade ads-applications only */
-  tradePromoPendingCount: number;
-  /** A2-2 Support Center sidebar badge — support_cases OPEN|WAITING_ADMIN */
-  supportActionableCount: number;
-  deliveryAdOpsPendingCount: number;
-  storeApplicationsCount: number;
-  /** @deprecated A2-2 legacy Care — always 0 for ops badge */
-  memberInquiryOpenCount: number;
-  /** @deprecated A2-2 legacy platform — always 0 for ops badge */
-  platformInquiryOpenCount: number;
-  tradeReportsCount: number;
-  storeReportsCount: number;
-  communityReportsCount: number;
-  globalReportsCount: number;
-  /** ARO-AC-001 */
-  ordersAttentionCount: number;
-  settlementsActionableCount: number;
-  coinWithdrawalsCount: number;
-  platformPopupPendingCount: number;
-  partnerPendingCount: number;
-  deliveryAlertsCount: number;
-  /** Messenger reports (community_messenger_reports). Trade chat_room reports are owned by `reports`. */
-  messengerActionableCount: number;
-  queueUnavailable: string[];
-  adminBellCount: number;
-  /** Registry-ordered category results from /api/admin/admin-bell (status-aware). */
-  queueCategories: AdminActionQueueCategoryResult[];
-  /** false → some visible total category could not be counted; Bell must not show a clean digit. */
-  queueTotalComplete: boolean;
-  /** loading (no data yet) · ok · error (last refresh failed; values are from the previous success). */
-  queueLoadState: "loading" | "ok" | "error";
-  refresh: () => Promise<void>;
-};
-
-const AdminStorePointPendingContext = createContext<Ctx>({
-  pendingCount: 0,
-  cashChargePendingCount: 0,
-  userChargePendingCount: 0,
-  feedAdPendingCount: 0,
-  tradePromoPendingCount: 0,
-  supportActionableCount: 0,
-  deliveryAdOpsPendingCount: 0,
-  storeApplicationsCount: 0,
-  memberInquiryOpenCount: 0,
-  platformInquiryOpenCount: 0,
-  tradeReportsCount: 0,
-  storeReportsCount: 0,
-  communityReportsCount: 0,
-  globalReportsCount: 0,
-  ordersAttentionCount: 0,
-  settlementsActionableCount: 0,
-  coinWithdrawalsCount: 0,
-  platformPopupPendingCount: 0,
-  partnerPendingCount: 0,
-  deliveryAlertsCount: 0,
-  messengerActionableCount: 0,
-  queueUnavailable: [],
-  adminBellCount: 0,
-  queueCategories: [],
-  queueTotalComplete: true,
-  queueLoadState: "loading",
-  refresh: async () => {},
-});
+import {
+  AdminStorePointPendingContext,
+  useAdminStorePointPendingCount,
+  useAdminOpsRealtimeBridge,
+} from "@/components/admin/store-points/admin-store-point-pending-context";
+export { useAdminStorePointPendingCount, useAdminOpsRealtimeBridge };
 
 const SOUND_SEEN_KEY = "admin-feed-ad-sound-seen-v1";
 
@@ -224,12 +158,6 @@ function persistSeenIds(ids: Set<string>) {
   }
 }
 
-export function useAdminStorePointPendingCount(): Ctx {
-  return useContext(AdminStorePointPendingContext);
-}
-
-/** Alias — AdminStorePointPendingProvider IS the AdminOpsRealtimeBridge. */
-export const useAdminOpsRealtimeBridge = useAdminStorePointPendingCount;
 
 export function AdminStorePointPendingProvider({ children }: { children: ReactNode }) {
   const { safeT } = useI18n();

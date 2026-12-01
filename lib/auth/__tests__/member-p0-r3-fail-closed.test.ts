@@ -286,11 +286,11 @@ describe("P0-R3 EXEMPT 16 exact rules", () => {
   });
 });
 
-describe("P0-R3 NON_MEMBER 17 classification", () => {
-  it("all 17 inventory NON_MEMBER rows stay NON_MEMBER", () => {
+describe("P0-R3 NON_MEMBER 19 classification (Amendment 2026-12-01: 성능 기록 1 + 거래 채팅 목록 보강 1 = +2)", () => {
+  it("all 19 inventory NON_MEMBER rows stay NON_MEMBER", () => {
     const rows = loadMutationCsv().filter((r) => r.CLASS === "NON_MEMBER");
     // 2026-11-12 죽은 API 정리 D4: 삭제 라우트 제외
-    expect(rows.length).toBe(17);
+    expect(rows.length).toBe(19);
     for (const row of rows) {
       expect(resolveMemberActionClassForApiMutation(row.PATH)).toBe("NON_MEMBER");
       expect(resolveMemberMutationPolicyClass(row.PATH)).toBe("NON_MEMBER");
@@ -330,16 +330,16 @@ describe("P0-R3 proxy matcher DENY coverage", () => {
     expect(proxySrc).toContain('if (pathname.startsWith("/api/"))');
   });
 
-  it("every DENY-classified route is matcher-covered (279/279 — presence EXEMPT 2026-11-01 · 푸시 전용 열람 POST 추가 2026-11-02 · 옛 모임 API 23개 삭제 2026-11-12 · 신규 모임 API 26개 2026-11-12 · 모임 일정·앨범·알림 설정 API 11개 · 미접속 모임장 변경 요청 API 1개(M5) · 죽은 API 11개 삭제 2026-11-12 · 그룹 초대 링크 쓰기 API 5개 삭제 D16 2026-11-13 · 메시지 전달 API 1개 추가 S6 2026-11-14)", () => {
+  it("every DENY-classified route is matcher-covered (279/279 — presence EXEMPT 2026-11-01 · 푸시 전용 열람 POST 추가 2026-11-02 · 옛 모임 API 23개 삭제 2026-11-12 · 신규 모임 API 26개 2026-11-12 · 모임 일정·앨범·알림 설정 API 11개 · 미접속 모임장 변경 요청 API 1개(M5) · 죽은 API 11개 삭제 2026-11-12 · 그룹 초대 링크 쓰기 API 5개 삭제 D16 2026-11-13 · 메시지 전달 API 1개 추가 S6 2026-11-14 · 성능 기록·거래 채팅 목록 보강 2개 NON_MEMBER Amendment 2026-12-01 → 277)", () => {
     const deny = loadMutationCsv().filter((r) => r.CLASS === "DENY");
     // 2026-11-12 죽은 API 정리 D4: 삭제 라우트 제외 · 2026-11-13 D16 그룹 초대 링크 쓰기 API 5개 삭제
-    expect(deny.length).toBe(279);
+    expect(deny.length).toBe(277);
     const { covered, total, uncovered } = countDenyRoutesCoveredByProxyMatcher(
       deny.map((r) => r.PATH)
     );
     expect(uncovered).toEqual([]);
-    expect(covered).toBe(279);
-    expect(total).toBe(279);
+    expect(covered).toBe(277);
+    expect(total).toBe(277);
     expect(isPathCoveredByProxyMatcher("/api/community/posts")).toBe(true);
   });
 });

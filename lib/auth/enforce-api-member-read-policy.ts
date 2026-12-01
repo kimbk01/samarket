@@ -12,7 +12,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { requestHasSupabaseSessionCookie } from "@/lib/auth/api-auth-cookie-presence";
 import { resolveApiIdentity } from "@/lib/auth/enforce-api-member-mutation-policy";
-import { isNonMemberMutationPath, normalizeApiPath } from "@/lib/auth/member-action-policy";
+import {
+  isMemberReadViaPostPath,
+  isNonMemberMutationPath,
+  normalizeApiPath,
+} from "@/lib/auth/member-action-policy";
 import { resolveMemberLifecycleAuthority } from "@/lib/auth/resolve-member-lifecycle-authority";
 import {
   isDibayMemberClaimReadAllowed,
@@ -66,7 +70,9 @@ export const PUBLIC_CONFIG_READ_PATHS: ReadonlySet<string> = new Set([
 export async function enforceApiMemberReadPolicy(
   request: NextRequest
 ): Promise<NextResponse | null> {
-  if (!READ_METHODS.has(request.method.toUpperCase())) return null;
+  const method = request.method.toUpperCase();
+  /** Amendment 2026-12-01 — 회원 데이터를 바꾸지 않는 POST 3개(읽기 2·성능 기록 1)도 GET 과 같은 읽기 관문 (`isMemberReadViaPostPath`) */
+  if (!READ_METHODS.has(method) && !(method === "POST" && isMemberReadViaPostPath(request.nextUrl.pathname))) return null;
   if (isMemberReadExemptPath(request.nextUrl.pathname)) return null;
   // 익명 요청은 추가 비용 0 — 쿠키 이름 스캔만.
   if (!requestHasSupabaseSessionCookie(request)) return null;
