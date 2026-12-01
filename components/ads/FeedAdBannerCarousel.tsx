@@ -270,8 +270,15 @@ function FeedAdBannerCarouselView({
     : Math.min(trackIndex, slides.length - 1);
   const current = slides[logicalIndex]!;
   const currentCampaign = campaigns[logicalIndex] ?? campaign;
+  /**
+   * 「광고 · 광고주」 표시는 그림이 반 이상 넘어간 뒤에 바꾼다 — 넘기는 0.4초 동안 앞 광고 그림 위에
+   * 다음 광고 이름이 먼저 뜨지 않게 (12-01 태블릿 실기). 노출 기록은 그대로 `currentCampaign` 기준.
+   */
+  const [labelIndex, setLabelIndex] = useState(logicalIndex);
   /** PV-3 · FB-C17: 광고주 이름은 서버가 정한 표시 이름만 (빈 값 = 「광고」만) */
-  const advertiserName = (currentCampaign.advertiserName ?? "").trim();
+  const labelCampaign = campaigns[Math.min(labelIndex, campaigns.length - 1)] ?? currentCampaign;
+  const advertiserName = (labelCampaign.advertiserName ?? "").trim();
+  const labelSlide = slides[Math.min(labelIndex, slides.length - 1)] ?? current;
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
@@ -384,6 +391,30 @@ function FeedAdBannerCarouselView({
     },
     [multi, reduceMotion, slides.length, trackIndex]
   );
+
+  useEffect(() => {
+    if (!transitionOn) {
+      setLabelIndex(logicalIndex);
+      return;
+    }
+    const id = window.setTimeout(() => setLabelIndex(logicalIndex), Math.round(FEED_AD_SLIDE_TRANSITION_MS / 2));
+    return () => window.clearTimeout(id);
+  }, [logicalIndex, transitionOn]);
+
+  /**
+   * 마지막 장 다음(맨 앞 복사본)에서 맨 앞으로 되돌리기는 넘김 끝 신호(transitionend)로 한다.
+   * 넘기는 도중 탭 전환·화면 밖·앱 뒤로 가기 등으로 그 신호가 오지 않으면 복사본에 멈춘 채 다시 넘어가지 않았다
+   * (12-01 Samsung 실기 — 최신순 탭 10초 이상 멈춤). 신호가 없어도 넘김 시간 뒤에 반드시 되돌린다.
+   */
+  useEffect(() => {
+    if (!multi || reduceMotion || trackIndex < slides.length) return;
+    const id = window.setTimeout(() => {
+      loopingRef.current = true;
+      setTransitionOn(false);
+      setTrackIndex(0);
+    }, FEED_AD_SLIDE_TRANSITION_MS + 80);
+    return () => window.clearTimeout(id);
+  }, [multi, reduceMotion, slides.length, trackIndex]);
 
   useLayoutEffect(() => {
     if (!loopingRef.current) return;
@@ -557,7 +588,7 @@ function FeedAdBannerCarouselView({
               {dots}
             </div>
           ) : null}
-          <FeedAdReportButton campaignId={currentCampaignId} />
+          <FeedAdReportButton campaignId={labelCampaign.id} />
         </div>
         <div className={feedAdBodyClass(density)}>
           <div
@@ -570,8 +601,8 @@ function FeedAdBannerCarouselView({
               {trackSlides.map((s, i) => renderSlideLink(s, i, s.imageUrl, "rounded-ui-rect"))}
             </div>
           </div>
-          {current.headline?.trim() ? (
-            <p className={feedAdHeadlineClass(density)}>{current.headline.trim()}</p>
+          {labelSlide.headline?.trim() ? (
+            <p className={feedAdHeadlineClass(density)}>{labelSlide.headline.trim()}</p>
           ) : null}
         </div>
       </div>
