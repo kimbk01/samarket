@@ -76,8 +76,11 @@ export async function guardMoimAcceptGate(userId: string): Promise<NextResponse 
 }
 
 /**
- * 읽기 — 로그인 필수 (R5 B6 · G-7: 비로그인에게는 초대 화면만 공개).
- * `allowGuest: true` 는 초대 링크 해석(`/api/moim/invite/[token]`) 하나만 쓴다.
+ * 읽기 — 기본 로그인 필수.
+ * `allowGuest: true` = 비회원 읽기 허용 — 초대 링크 해석(`/api/moim/invite/[token]`) 과, 비회원 둘러보기 계약
+ * (Owner 2026-12-01 「권장안으로 진행」 — 11-14 G-7·R5 B6 「초대 화면만」을 대체)의 GET 6개:
+ * 모임 목록(`/api/moim`, 비회원 = 전체 지역) · 카테고리 · 모임 소개(`/api/moim/[id]`) · 모임 글 목록·글·댓글.
+ * 보이는 범위는 로그인한 비멤버와 같다(공개 글만 · 비멤버 댓글 없음 · 게시판·멤버 정보 없음 — 조회 함수가 판정).
  */
 export async function guardMoimRead(
   req: NextRequest,

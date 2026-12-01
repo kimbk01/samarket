@@ -30,9 +30,10 @@ describe("guest-browse-access-policy", () => {
     "/mypage/community-posts",
     "/community-messenger",
     "/community-messenger/trade-chats",
-    /** 비회원 둘러보기 계약 2026-12-01 — 모임 목록·소개, 이벤트 */
+    /** 비회원 둘러보기 계약 2026-12-01 — 모임 목록·소개·공개 글, 이벤트 */
     "/moim",
     "/moim/0b0b0b0b-1111-2222-3333-444444444444",
+    "/moim/0b0b0b0b-1111-2222-3333-444444444444/posts/1b1b1b1b-1111-2222-3333-444444444444",
     "/events",
     "/events/evt-1",
   ];

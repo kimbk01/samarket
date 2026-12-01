@@ -121,16 +121,18 @@ export function MoimPostDetailScreen({ moimId, postId }: { moimId: string; postI
   /** R5 B19: 게시판 목록을 받지 못한 비멤버도 사용자 게시판 이름을 보인다 */
   const board = post ? moim?.boards.find((b) => b.id === post.boardId) ?? { kind: post.boardKind, name: post.boardName } : null;
 
+  const guestViewer = moim?.viewer.loggedIn === false;
   const rightSlot = useMemo(
     () =>
-      post ? (
+      /** 비회원(로그아웃 방문자)은 메뉴 항목이 없다(수정·고정·신고·삭제 모두 로그인 필요) → ⋮ 를 그리지 않는다 (모임 상세 R4 #15 와 같은 규칙) */
+      post && !guestViewer ? (
         <div className={samTier1HeaderIconCluster}>
           <button type="button" className={SAM_TIER1_HEADER_ACTION_BTN_CLASS} aria-label={t("moim_menu_aria")} onClick={() => setMenuOpen(true)}>
             <MoreVertical className={SAM_TIER1_HEADER_ICON_GLYPH_CLASS} strokeWidth={2} aria-hidden />
           </button>
         </div>
       ) : null,
-    [post, t]
+    [post, guestViewer, t]
   );
   const boardTitle = board ? boardLabel(board) : "";
   const header = useMemo(

@@ -13,7 +13,7 @@ type Ctx = { params: Promise<{ moimId: string }> };
 export async function GET(req: NextRequest, { params }: Ctx) {
   const moimId = requireUuid((await params).moimId);
   if (!moimId) return moimNotFound();
-  const g = await guardMoimRead(req, { rateKey: "detail" });
+  const g = await guardMoimRead(req, { rateKey: "detail" , allowGuest: true });
   if (!g.ok) return g.response;
   const detail = await getMoimDetail(g.sb, moimId, g.userId);
   if (!detail) return moimNotFound();
