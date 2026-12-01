@@ -140,7 +140,7 @@ export const adminDeliveryR4DMessages = {
 
     // 자동 조치 승인 (DEF-42 권위 스위치)
     admin_r4d_auto_authority_note:
-      "이 스위치가 자동 조치 실행의 유일한 기준입니다 (자동 실행·승인·재실행이 모두 이 값을 읽습니다). 런타임 상태 화면의 「자동 조치」 항목은 실행에 영향을 주지 않습니다.",
+      "이 스위치가 자동 조치 실행의 유일한 기준입니다 (자동 실행·승인·재실행이 모두 이 값을 읽습니다). 시스템 상태 화면의 「자동 조치」 항목은 실행에 영향을 주지 않습니다.",
     admin_r4d_auto_bulk_title: "일괄 처리",
     admin_r4d_auto_bulk_hint: "여러 자동 조치에 한 번에 적용됩니다 (L3 확인).",
     admin_r4d_auto_bulk_retry: "실패한 자동 조치 일괄 재실행",
@@ -279,7 +279,7 @@ export const adminDeliveryR4DMessages = {
     admin_r4d_alert_not_ready: "Delivery alerts are not ready yet. Contact a system admin.",
 
     admin_r4d_auto_authority_note:
-      "This switch is the only authority for auto actions (automatic runs, approvals and re-runs all read it). The Runtime health 'Auto actions' item does not affect execution.",
+      "This switch is the only authority for auto actions (automatic runs, approvals and re-runs all read it). The System status 'Auto actions' item does not affect execution.",
     admin_r4d_auto_bulk_title: "Bulk actions",
     admin_r4d_auto_bulk_hint: "Applies to many auto actions at once (L3 confirmation).",
     admin_r4d_auto_bulk_retry: "Re-run all failed auto actions",

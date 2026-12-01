@@ -22,7 +22,7 @@ export const adminSystemUsageMessages = {
     admin_runtime_settings_stored_title: "저장된 운영 스위치",
     admin_runtime_setting_no_reader: "지금 이 값을 읽는 기능이 없습니다. 바꿔도 앱·서버 동작이 달라지지 않습니다.",
     admin_runtime_health_error_title: "오류",
-    admin_runtime_health_warnings_title: "Fallback / 위험 경고",
+    admin_runtime_health_warnings_title: "주의할 점",
     admin_runtime_health_effective_hint:
       "effective는 capability 기반으로 자동 보정됩니다. (지원 안 하면 on으로 저장돼도 runtime에서는 off로 취급)",
     admin_delivery_gate_subtitle:
@@ -65,7 +65,7 @@ export const adminSystemUsageMessages = {
     admin_runtime_settings_stored_title: "Saved ops switches",
     admin_runtime_setting_no_reader: "Nothing reads this value right now. Changing it does not change app or server behavior.",
     admin_runtime_health_error_title: "Error",
-    admin_runtime_health_warnings_title: "Fallback / risk warnings",
+    admin_runtime_health_warnings_title: "Things to note",
     admin_runtime_health_effective_hint:
       "Effective values are auto-corrected by capability. (Unsupported features stay off at runtime even if saved on)",
     admin_delivery_gate_subtitle:
