@@ -107,7 +107,7 @@ export const adsConsole1201Messages = {
     ads_console_truncated: "광고가 많아 최근 1,000건만 읽었습니다",
     ads_console_home_failed: "홈 배너를 읽지 못했습니다",
     ads_console_sample_excluded: "샘플 {n}건 제외",
-    ads_console_list_desc: "광고 15종을 한 목록으로 봅니다. 행을 누르면 광고 상세로 갑니다.",
+    ads_console_list_desc: "모든 광고를 한 목록으로 봅니다. 행을 누르면 광고 상세로 갑니다.",
     ads_console_filter_advertiser: "광고주",
     ads_console_filter_domain: "도메인",
     ads_console_filter_kind: "종류",
