@@ -167,7 +167,8 @@ export function SamarketThumbnail({
             width: "100%",
             height: "100%",
             objectFit: "cover",
-            objectPosition,
+            // 기본은 가운데 고정. 피드 배너 넓은 칸 안전 띠(광고 설계 v4 §4)만 위치를 넘긴다.
+            ...(objectPosition !== "center center" ? { objectPosition } : { objectPosition: "center center" }),
           }}
           onLoad={(ev) => handleImageLoad(ev.currentTarget)}
           onError={() => {
