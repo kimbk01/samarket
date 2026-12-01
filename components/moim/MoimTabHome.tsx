@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientMembershipState } from "@/hooks/use-client-membership-state";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMoimNotificationRead } from "@/lib/moim/use-moim-notification-read";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -42,6 +44,9 @@ export function moimLocalTitle(city: string | null | undefined, t: (k: MessageKe
 export function MoimTabHome() {
   const { t, language } = useI18n();
   const router = useRouter();
+  /** 비회원 — 목록은 「전체 지역」으로 보고, 만들기·내 콘텐츠·받은 초대는 회원만 (비회원 둘러보기 계약 2026-12-01) */
+  const membershipStatus = useClientMembershipState("moim-tab-home").status;
+  const isMember = membershipStatus === "member";
   const [mine, setMine] = useState<MoimCardDto[] | null>(null);
   /** R2 N-06: 이 화면으로 가는 모임 알림 읽음 (정책 §2) */
   useMoimNotificationRead("/moim", mine !== null);
@@ -84,11 +89,11 @@ export function MoimTabHome() {
   useEffect(() => {
     if (baseGate.isFresh("moim-home-base")) return;
     let alive = true;
-    /** 세 응답이 모두 반영된 뒤에만 「받음」 — 하나라도 받기 전에 숨겨지면 다음에 다시 받는다 */
+    /** 두 응답이 모두 반영된 뒤에만 「받음」 — 하나라도 받기 전에 숨겨지면 다음에 다시 받는다 */
     let done = 0;
     const settle = () => {
       done += 1;
-      if (alive && done === 3) baseGate.markLoaded("moim-home-base");
+      if (alive && done === 2) baseGate.markLoaded("moim-home-base");
     };
     void moimApi.listMine().then((r) => {
       if (alive) setMine(r.ok ? r.items : []);
@@ -101,15 +106,36 @@ export function MoimTabHome() {
       }
       settle();
     });
+    return () => {
+      alive = false;
+      if (done < 2) baseGate.reset();
+    };
+  }, [baseGate]);
+
+  /**
+   * 받은 초대 수 — 로그인 필수 API 라 회원으로 확인된 뒤에만 (비회원에게 401 을 만들지 않는다).
+   * 다시 보일 때 60초 안이면 다시 받지 않는다 — 예전 묶음 요청과 같은 재방문 규칙(요청 수 불변).
+   */
+  const invitesGate = useHubDataRevisitGate();
+  useEffect(() => {
+    if (!isMember) {
+      setInviteCount(0);
+      invitesGate.reset();
+      return;
+    }
+    if (invitesGate.isFresh("moim-home-invites")) return;
+    let alive = true;
     void moimApi.receivedInvites().then((r) => {
-      if (alive && r.ok) setInviteCount(r.invites.length);
-      settle();
+      if (!alive) return;
+      if (r.ok) {
+        setInviteCount(r.invites.length);
+        invitesGate.markLoaded("moim-home-invites");
+      }
     });
     return () => {
       alive = false;
-      if (done < 3) baseGate.reset();
     };
-  }, [baseGate]);
+  }, [isMember, invitesGate]);
 
   /** 옆으로 밀기 — 카테고리 순서대로, 끝에서 멈춤 · 「전체」에서 이전 = 마켓 (라운지 머리글 5판) */
   const { deviceClass } = useDibayAppShellAuthority();
@@ -142,6 +168,10 @@ export function MoimTabHome() {
   const mineView = arrangeMoimMine(mine ?? []);
 
   const onCreate = () => {
+    if (!isMember) {
+      void requireAuthAction("moim_create", () => router.push(moimRoutes.create), { next: "/moim" });
+      return;
+    }
     if (categories && categories.length === 0) {
       void dibayAlert({ title: t("moim_home_categories_preparing_title"), description: t("moim_home_categories_preparing_body") });
       return;
@@ -220,7 +250,7 @@ export function MoimTabHome() {
         ) : null}
 
         {/* R5 B1: 나간 모임·종료 모임에 남긴 내 글·댓글·사진을 지우는 길 (모임 페이지를 열 수 없을 때의 유일한 길) */}
-        {mine !== null ? (
+        {mine !== null && isMember ? (
           <Link
             href={moimRoutes.myContent()}
             className="mx-4 mt-3 flex min-h-[length:var(--sam-tap-min)] items-center justify-between gap-2 text-[13px] text-sam-muted"
@@ -234,7 +264,9 @@ export function MoimTabHome() {
 
         <section ref={setListSwipeable} className="will-change-transform touch-pan-y min-w-0">
           <div className={moimCls.sectionHead}>
-            <h2 className={moimCls.sectionTitle}>{moimLocalTitle(list.cityLabel, t)}</h2>
+            <h2 className={moimCls.sectionTitle}>
+              {list.allRegions ? t("moim_home_all_regions_title") : moimLocalTitle(list.cityLabel, t)}
+            </h2>
             <span className={moimCls.sectionLink}>{t("moim_home_sort_recent")}</span>
           </div>
           {categories && categories.length === 0 && !categoriesFailed ? (

@@ -74,7 +74,7 @@ import {
   requireAuthAction,
 } from "@/lib/auth/require-auth-action";
 import { getSessionPhase } from "@/lib/auth/dibay-session-manager";
-import { isRecoveringPhase } from "@/lib/auth/dibay-session-policy";
+import { isRecoveringPhase, isTerminalGuestPhase } from "@/lib/auth/dibay-session-policy";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { isClientSignupComplete } from "@/lib/auth/client-signup-gate";
 import { peekAppBootProfile } from "@/lib/app-boot/app-boot-store";
@@ -837,6 +837,15 @@ export function BottomNav({
         const result = run();
         /** 확인이 끝나면 같은 회원 게이트(가입 동의·프로필 완성)를 실행 — 비회원은 화면 게이트의 로그인 안내 */
         if (result !== "blocked") void enforceAuthGatesAfterDeferredNavigation("messenger_open", { next: commitOpts.href });
+        return;
+      }
+      /**
+       * 비회원 확정 — 로그인 창 대신 telRING 화면으로 이동해 소개 패널(CommunityMessengerGuestGate)을 보인다
+       * (비회원 둘러보기 계약 2026-12-01: 비회원이 탭을 눌러 이전 화면 위에 이유 없는 로그인 창이 뜨지 않게).
+       */
+      if (isTerminalGuestPhase(sessionPhase)) {
+        console.info("[bottom-nav-tap] path=sync", { reason: "guest_intro_panel", href: commitOpts.href });
+        run();
         return;
       }
       console.info("[bottom-nav-tap] path=async", { reason: "auth_gate", phase: sessionPhase, href: commitOpts.href });

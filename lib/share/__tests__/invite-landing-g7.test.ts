@@ -8,11 +8,12 @@ import { inviteMembersKey } from "@/lib/share/invite-members-key";
 const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), "utf8");
 
 describe("초대 랜딩 비회원 공개 (Owner G-7 2026-11-14)", () => {
-  it("초대 랜딩 2종만 공개 — 그 밖 /moim·/group 은 회원 전용 그대로", () => {
+  it("초대 랜딩 공개 — 모임은 목록·소개만 추가 공개(비회원 둘러보기 계약 2026-12-01), 그 밖 /moim·/group 하위는 회원 전용", () => {
     expect(isGuestPublicBrowsePath("/moim/i/" + "a".repeat(64))).toBe(true);
     expect(isGuestPublicBrowsePath("/group/AbC-_123")).toBe(true);
-    expect(isGuestPublicBrowsePath("/moim")).toBe(false);
+    expect(isGuestPublicBrowsePath("/moim")).toBe(true);
     expect(isGuestPublicBrowsePath("/moim/1234")).toBe(false);
+    expect(isGuestPublicBrowsePath("/moim/0b0b0b0b-1111-2222-3333-444444444444/posts")).toBe(false);
     expect(isGuestPublicBrowsePath("/moim/i/x/y")).toBe(false);
     expect(isGuestPublicBrowsePath("/group/x/members")).toBe(false);
     expect(isGuestPublicBrowsePath("/group-chat/room-1")).toBe(false);
@@ -32,10 +33,12 @@ describe("초대 랜딩 비회원 공개 (Owner G-7 2026-11-14)", () => {
     for (const rel of ["app/(main)/moim/i/[token]/page.tsx", "app/(main)/group/[token]/page.tsx"]) {
       const src = read(rel);
       expect(src, rel).toContain("getOptionalAuthenticatedUserId");
-      expect(src, rel).toContain("buildLoginPath(");
+      // 로그인 단일화(2026-12-01): 카드 버튼 = 앱 안 로그인 창, 로그인 뒤 이 초대 주소(loginNext)
+      expect(src, rel).toContain("loginNext=");
       expect(src, rel).not.toMatch(/\/api\/[^"']*join/);
     }
     expect(read("components/share/InviteLandingGuestCard.tsx")).not.toContain("/api/");
+    expect(read("components/share/InviteLandingGuestCard.tsx")).toContain("requireLoginAndReload(");
   });
 
   it("초대 링크 미리보기는 검색 제외", () => {

@@ -496,3 +496,21 @@ Contract delta:
 - 불변: 다른 모든 쓰기의 P0-R3 DB 재확인 · 다른 모든 쓰기의 약관·가입 관문 · Route Handler 인증 · Session / Destination / Completion / Profile 의미 · EXEMPT 16. 분류 표 NON_MEMBER 17 → 19, DENY 279 → 277 (광고 기록 2개·목록 공개 상태는 원래 표에 행이 없다).
 
 증거: `lib/auth/__tests__/write-gate-nonproduct-exempt-2026-12-01.test.ts`(5개 쓰기 관문 없음 · 읽기 관문 3개 차단·탈퇴 403·정지 통과 · 비슷한 경로는 쓰기 관문 403) · `member-p0-r3-fail-closed.test.ts` 개수 계약.
+
+---
+
+## Amendment 2026-12-01 (2) — 로그인 화면 단일화 (Reopen §4 trigger 2: 제품 인증 계약 — 로그인 UI 표시만 · Owner 「승인, 구현 진행」 2026-12-01)
+
+설계: `docs/audit/guest-browse-home-first-design-2026-12-01.md` v3 (Owner 지시: 「정확히 로그인 부분을 통일화 … 로그인이 동일하게 SSOT」).
+
+First Break / 근거 (실기 Xiaomi 1.2.9 (99) 새 설치 · 2026-12-01 15:23 PHT · CODE): 같은 로그인이 3벌(로그인 창 `AuthModal` · 내정보 카드 `AuthLoginPanel` · `/login`)로 따로 만들어져 이유 문구·닫기·하단 탭이 화면마다 다르고, `AuthLoginPanel` 은 `AuthModal` 의 OAuth·아이디 로그인 처리를 복사본으로 가졌다. 비회원이 홈 「모임」을 누르면 닫기 없는 `/login` 이 떴다.
+
+Contract delta (UI 표시·파일 소유만 — 의미 변화 없음):
+- 화면 = `components/auth/AuthLoginView.tsx` 하나(`AuthLoginHeader` · `AuthLoginMethods`). `LoginProviderButtons` 를 그리는 곳은 이 파일뿐(CI `guest-access-contract.test.ts`).
+- 앱 안 처리부 = `components/auth/useAuthLoginController.ts` — 예전 `AuthModal.tsx` 의 OAuth 성공 `finishClientAuthLogin` 호출(Thin Handoff 필드 전달 그대로)과 `usePasswordLogin` 을 **그대로 옮김**. 로그인 창(앱 전체 1개, 닫혀도 마운트)·내정보 카드가 같이 쓴다. `AUTH_FINISH_CLIENT_AUTH_LOGIN_CALLERS` 의 `AuthModal.tsx` → `useAuthLoginController.ts`. 처리부는 닫혀도 남는 곳(AuthModal 본체)에서 부르므로 앱 안 SNS 로그인 도중 창이 닫혀도 완료가 끊기지 않는다(예전과 같음).
+- `/login`(`LoginPageClient`)의 처리(OAuth·아이디·PC QR·세션 자동 복원·URL 안내)는 그대로 두고 화면만 같은 부품으로. 로그인 방법 조회는 `lib/auth/fetch-login-methods.client.ts` 하나(세 곳 공용).
+- 로그인 창: 행동별 이유 한 줄(`guest-access-contract` `GUEST_ACTION_REASON_KEY`) + 「나중에 하기」. `/login`: 닫기(→ 앱 홈).
+- 계정 충돌 창은 앱 전체 1개(로그인 창 쪽). 「아이디로 로그인」을 고르면 닫힌 창 상태만 바꾸던 결함(내정보 카드에서 생긴 충돌 → 화면에 아무것도 안 나옴)을 「아이디 로그인을 펼친 로그인 창 열기」로 고침.
+- 불변: Session / Destination / Completion / Profile writer / Thin Handoff / Provider adapter · `finishClientAuthLogin`·`runCommonAuthClientCompletion` 경로 · NO_MEGA_FSM · PLAN_B4.
+
+증거: `auth-completion-provider-ui-boundary-contract` · `ui-client-sync-handoff-contract` · `dead-completion-quarantine-contract` · `auth-state-boundary-contract`(새 처리부 파일을 검사 목록에 추가 — 검사 약화 없음) · `login-surface-separation-contract` · `lib/auth/__tests__/guest-access-contract.test.ts`.

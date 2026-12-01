@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { InviteLandingGuestCard } from "@/components/share/InviteLandingGuestCard";
 import { getOptionalAuthenticatedUserId } from "@/lib/auth/api-session";
-import { buildLoginPath } from "@/lib/auth/safe-next-path";
 import { buildInviteLandingMetadata } from "@/lib/share/invite-landing-metadata.server";
 import { loadGroupInviteGuestPreview } from "@/lib/share/invite-landing-preview.server";
 import { resolveShareSiteOrigin } from "@/lib/share/share-url";
@@ -38,7 +37,7 @@ export default async function GroupInviteJoinPage({ params }: Props) {
     const { token } = await params;
     const preview = await loadGroupInviteGuestPreview(token);
     return (
-      <InviteLandingGuestCard kind="group" preview={preview} loginHref={buildLoginPath(groupInvitePath(token))} />
+      <InviteLandingGuestCard kind="group" preview={preview} loginNext={groupInvitePath(token)} />
     );
   }
   return <GroupInviteJoinClient params={params} />;

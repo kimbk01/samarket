@@ -2,6 +2,7 @@
 
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
 import type { ReactNode } from "react";
+import { Phone } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { GuestLoginRequiredPanel } from "@/components/auth/GuestLoginRequiredPanel";
 import { MembershipCheckFailedPanel } from "@/components/auth/MembershipCheckFailedPanel";
@@ -16,7 +17,7 @@ function isCommunityMessengerRoomEntryPath(pathname: string | null): boolean {
 }
 
 /**
- * 메신저 도메인 — 비회원은 목록 대신 로그인 안내.
+ * 메신저 도메인 — 비회원은 목록 대신 telRING 소개 패널 + 「로그인하고 시작하기」(비회원 둘러보기 계약 2026-12-01).
  * 회원 열람은 인증 popup 없음. 전화/주소는 전송·통화 등 ACTION 에서만 gate.
  */
 export function CommunityMessengerGuestGate({ children }: { children: ReactNode }) {
@@ -60,7 +61,12 @@ export function CommunityMessengerGuestGate({ children }: { children: ReactNode 
       <>
         {guestGateDebugProbe}
         <div className="flex min-h-0 flex-1 flex-col px-4 py-8">
-          <GuestLoginRequiredPanel actionType="messenger_open" />
+          <GuestLoginRequiredPanel
+            actionType="messenger_open"
+            titleKey="auth_guest_intro_messenger_title"
+            messageKey="auth_guest_intro_messenger_body"
+            icon={<Phone className="h-7 w-7" strokeWidth={2.2} />}
+          />
         </div>
       </>
     );

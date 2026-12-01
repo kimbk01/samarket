@@ -245,7 +245,8 @@ describe("재감사 M9 — 보완 시험", () => {
       await new Promise((r) => setTimeout(r, 20));
     });
     /** 비회원 버튼을 눌렀으므로 로그인 확인은 정확히 1번 — 그 뒤 다시 부르지 않는다(예전: 반복) */
-    expect(requireActionCalls).toEqual(["community_report"]);
+    // 차단 = 「차단」 문구 (예전 「신고」 문구, 비회원 로그인 단일화 2026-12-01 정정 · 조건은 신고와 같음)
+    expect(requireActionCalls).toEqual(["user_block"]);
     const posts = fetchCalls.filter((c) => c.url.includes("block-relations") && c.method === "POST");
     expect(posts).toHaveLength(1);
     expect(posts[0].body).toEqual({ targetUserId: PEER, blocked: true });

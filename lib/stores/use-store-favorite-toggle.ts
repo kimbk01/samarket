@@ -6,7 +6,7 @@ import {
   type StoreFavoriteChangedDetail,
 } from "@/lib/stores/store-favorite-events";
 import { fetchStoreFavoriteMutation } from "@/lib/stores/store-delivery-api-client";
-import { openLoginRequiredSheet } from "@/lib/auth/require-auth-action";
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 
 export type StoreFavoriteToggleSeed = {
   viewerFavorited: boolean;
@@ -67,7 +67,7 @@ export function useStoreFavoriteToggle(slugForRequest: string, seed: StoreFavori
           typeof window !== "undefined"
             ? `${window.location.pathname}${window.location.search}`
             : undefined;
-        openLoginRequiredSheet({ actionType: "trade_favorite", next: handoffNext });
+        promptLoginAfterUnauthorized("store_favorite", handoffNext);
         return;
       }
       const favJ = json as { ok?: boolean; favorited?: boolean; favorite_count?: unknown };

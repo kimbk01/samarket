@@ -6,7 +6,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayConfirm } from "@/components/ui/dibay-overlay";
-import { buildLoginPath } from "@/lib/auth/safe-next-path";
+import { requireLoginAndReload } from "@/lib/auth/require-auth-action";
 import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
 import { moimApi, moimErrorKey, moimRoutes } from "@/lib/moim/moim-client-api";
 import type { MoimDetailDto } from "@/lib/moim/moim-api-types";
@@ -121,9 +121,13 @@ export function MoimPublicView({
     cta = null;
   } else if (!moim.viewer.loggedIn) {
     cta = (
-      <Link href={buildLoginPath(pathname ?? undefined)} className={`${moimCls.btnPrimary} w-full`}>
+      <button
+        type="button"
+        className={`${moimCls.btnPrimary} w-full`}
+        onClick={() => void requireLoginAndReload("moim_join", pathname ?? undefined)}
+      >
         {t("moim_join_login_btn")}
-      </Link>
+      </button>
     );
   } else if (moim.viewer.banned || moim.viewer.status === "banned") {
     cta = (

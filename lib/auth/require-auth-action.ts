@@ -11,34 +11,10 @@ import { toProfileActionType } from "@/lib/profile/profile-requirements";
 import { requireProfileCompletionClient } from "@/lib/profile/require-profile-completion.client";
 import { getSessionPhase, ensureSessionHealthy } from "@/lib/auth/dibay-session-manager";
 import { isRecoveringPhase } from "@/lib/auth/dibay-session-policy";
+import type { GuestActionType } from "@/lib/auth/guest-access-contract";
 
-export type RequireAuthActionType =
-  | "community_write"
-  | "community_comment"
-  | "community_like"
-  | "community_report"
-  | "community_bookmark"
-  | "trade_create_item"
-  | "trade_favorite"
-  | "trade_report"
-  | "trade_buy"
-  | "trade_chat"
-  | "messenger_open"
-  | "messenger_new_chat"
-  | "friend_add"
-  | "friend_chat"
-  | "voice_call"
-  | "video_call"
-  | "delivery_cart_add"
-  | "delivery_order"
-  | "order_chat"
-  | "review_write"
-  | "owner_dashboard"
-  | "profile_edit"
-  | "phone_verify"
-  | "address_save"
-  /** 작성자 숨기기·기기 안 관심 태그 등 본인 화면 정리 — 로그인·동의만 (가입 조건 없음, 재감사 L3) */
-  | "content_hide";
+/** 행동 종류 — 단일 정의 `guest-access-contract.ts` (이유 문구와 함께만 추가) */
+export type RequireAuthActionType = GuestActionType;
 
 export type RequireAuthActionOptions = {
   next?: string;
@@ -52,6 +28,8 @@ export type LoginRequiredDetail = {
   actionType: RequireAuthActionType;
   next?: string;
   token?: string;
+  /** 아이디 로그인 칸을 펼친 채 연다 — 계정 충돌 창 「아이디로 로그인」(로그인 창이 닫혀 있을 때) */
+  openIdLogin?: boolean;
 };
 
 export const DIBAY_LOGIN_REQUIRED_EVENT = "dibay:login-required" as const;
@@ -106,6 +84,50 @@ export function openLoginRequiredSheet(detail: LoginRequiredDetail): void {
   const normalized = { ...detail, next };
   lastLoginRequiredDetail = normalized;
   dispatchLoginRequired(normalized);
+}
+
+/**
+ * 화면 자체가 비회원 기준으로 그려진 곳(서버가 정한 초대·비공개 글 안내, 모임 상세 캐시, 401 로 정한 「로그인」 안내)의 로그인 버튼 —
+ * 로그인 창으로 로그인한 뒤 **같은 주소를 새로 연다**(예전 「/login 갔다 돌아오기」와 같은 결과: 회원 기준으로 다시 그림).
+ * 회원 상태를 구독하는 화면(홈·배달·telRING·알림)은 저절로 바뀌므로 `requireAuthAction` 그대로 쓴다.
+ */
+export function requireLoginAndReload(actionType: RequireAuthActionType, next?: string): Promise<boolean> {
+  const target =
+    next?.trim() || (typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/");
+  return requireAuthAction(
+    actionType,
+    () => {
+      if (typeof window !== "undefined") window.location.replace(target);
+    },
+    { next: target },
+  );
+}
+
+/**
+ * 서버가 「로그인 안 됨」(401)이라고 답했거나 비회원 확정 상태에서 받은 푸시처럼, 클라이언트 프로필 판정 없이 바로
+ * 로그인 창을 열어야 할 때 — 앱 안 입구는 `requireAuthAction` 이고, 이것은 그 예외(서버 판정 우선)다.
+ * 화면 코드는 `openLoginRequiredSheet` 를 직접 부르지 않고 이 함수를 쓴다 (CI 계약).
+ */
+export function promptLoginAfterUnauthorized(
+  actionType: RequireAuthActionType,
+  next?: string,
+  opts: { reloadAfterLogin?: boolean } = {},
+): void {
+  if (!opts.reloadAfterLogin) {
+    openLoginRequiredSheet({ actionType, next });
+    return;
+  }
+  /**
+   * 401 로 「로그인」 안내를 그린 화면(주문·매장 주문·문의·선물권) — 기기에 옛 프로필 캐시가 남아 있어도 로그인 창을 연다
+   * (클라이언트 판정을 거치지 않음). 로그인 뒤 같은 주소를 새로 연다 — 가입 단계가 남았으면 서버(proxy)가 단계 화면으로 보낸다.
+   */
+  const target =
+    next?.trim() || (typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/");
+  const token = createPendingToken();
+  pendingActions.set(token, () => {
+    if (typeof window !== "undefined") window.location.replace(target);
+  });
+  openLoginRequiredSheet({ actionType, next: target, token });
 }
 
 export function dismissLoginRequiredSheet(): void {

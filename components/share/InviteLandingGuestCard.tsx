@@ -3,10 +3,11 @@
 /**
  * 초대 랜딩 — 비회원 화면 (Owner G-7 2026-11-14 · 시안 4절).
  * - 보이는 것 = 초대 종류 · 이름 · 대표 사진 · 인원 · 승인 필요 여부만.
- * - 「로그인하고 참여하기」 → 로그인 후 이 초대 주소로 돌아온다(`next`). 가입은 돌아온 뒤 기존 화면·API 가 인증·권한·승인을 검사한다.
+ * - 「로그인하고 참여하기」 → 앱 안 로그인 창(로그인 단일화 2026-12-01) → 로그인 후 이 초대 주소(`next`). 가입은 돌아온 뒤 기존 화면·API 가 인증·권한·승인을 검사한다.
  * - 무효(없음·만료·철회) = 「초대 링크가 만료되었어요」 + 홈으로.
  */
 import Link from "next/link";
+import { requireLoginAndReload } from "@/lib/auth/require-auth-action";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { Sam } from "@/lib/ui/sam-component-classes";
@@ -20,10 +21,11 @@ export type InviteLandingGuestCardProps = {
     memberCount: number;
     requiresApproval: boolean;
   } | null;
-  loginHref: string;
+  /** 로그인 뒤 돌아올 이 초대 주소 */
+  loginNext: string;
 };
 
-export function InviteLandingGuestCard({ kind, preview, loginHref }: InviteLandingGuestCardProps) {
+export function InviteLandingGuestCard({ kind, preview, loginNext }: InviteLandingGuestCardProps) {
   const { t } = useI18n();
 
   if (!preview) {
@@ -66,9 +68,13 @@ export function InviteLandingGuestCard({ kind, preview, loginHref }: InviteLandi
         <p className="mt-1 sam-text-body-secondary text-sam-muted">{t("share_invite_approval_note")}</p>
       ) : null}
       <div className="mt-8 grid w-full gap-2.5">
-        <Link href={loginHref} className={`${Sam.btn.primaryCombo} ${Sam.btn.block}`}>
+        <button
+          type="button"
+          className={`${Sam.btn.primaryCombo} ${Sam.btn.block}`}
+          onClick={() => void requireLoginAndReload(kind === "moim" ? "moim_join" : "messenger_open", loginNext)}
+        >
           {t("share_invite_login_cta")}
-        </Link>
+        </button>
         <Link href="/" className={`${Sam.btn.secondaryCombo} ${Sam.btn.block}`}>
           {t("app_error_go_home_short")}
         </Link>

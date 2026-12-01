@@ -17,11 +17,12 @@ describe("실기 결함 수정", () => {
     expect(v).not.toContain("grid-cols-[64px_minmax(0,1fr)_auto]");
   });
 
-  it("2 창을 닫고 다른 화면으로 갈 때 back 대신 기록 교체(내 문의·로그인·회원가입·매장 채팅)", () => {
+  it("2 창을 닫고 다른 화면으로 갈 때 back 대신 기록 교체(내 문의·매장 채팅) · 로그인은 앱 안 로그인 창", () => {
     const h = read("components/support/SupportModalHost.tsx");
     expect(h).toContain("if (pushed) routerRef.current.replace(reason.href);");
     expect(h).toContain("closeAndNavigate(supportTicketMineHref(v.info))");
-    expect(h).toContain("closeAndNavigate(`${path}?next=");
+    // 로그인·회원가입은 이동 대신 앱 안 로그인 창 (로그인 단일화 2026-12-01)
+    expect(h).toContain('void requireAuthAction("support_inquiry", () => undefined, { next });');
     expect(h).toContain("onOpenStoreChat={closeAndNavigate}");
     expect(h).not.toMatch(/closeSupportModal\(\);\s*router\.push/);
     expect(h).toContain('dispatchSupportModalIntent({ type: "navigate", href })');

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Phone, PhoneMissed, Video } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SamarketDefaultAvatarFace } from "@/components/profile/SamarketDefaultAvatarFace";
-import { buildLoginHref } from "@/lib/auth/client-access-flow";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
 import { resolveUserAvatarImageSrc } from "@/lib/profile/user-avatar-display";
 import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
@@ -177,7 +177,7 @@ export function HomeTelringRecent({
     body = (
       <div className="home-tel-empty">
         <p>{t("home_telring_guest_body")}</p>
-        <button type="button" className="home-press home-tel-empty-btn" onClick={() => router.push(buildLoginHref("/home"))}>
+        <button type="button" className="home-press home-tel-empty-btn" onClick={() => void requireAuthAction("messenger_open", () => undefined, { next: "/home" })}>
           {t("home_sign_in")}
         </button>
       </div>

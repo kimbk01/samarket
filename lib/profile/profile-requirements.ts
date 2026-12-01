@@ -58,6 +58,8 @@ export function toProfileActionType(actionType: RequireAuthActionType): ProfileA
     case "community_bookmark":
       return actionType;
     case "community_report":
+    /** 차단 — 예전 「신고」 행동과 같은 조건 (문구만 분리, 2026-12-01) */
+    case "user_block":
       return "community_report";
     case "trade_create_item":
       return "trade_create_item";
@@ -82,6 +84,8 @@ export function toProfileActionType(actionType: RequireAuthActionType): ProfileA
     case "owner_dashboard":
       return "owner_store_register";
     case "trade_favorite":
+    /** 매장 찜 — 예전 「거래 찜」 행동과 같은 조건 (문구만 분리, 2026-12-01) */
+    case "store_favorite":
       return "trade_favorite";
     case "trade_report":
       return "trade_report";

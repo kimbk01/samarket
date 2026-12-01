@@ -81,7 +81,8 @@ export type HomeMenuDef = {
   descKey: MessageKey;
   href: string;
   /** 비로그인이 누르면 로그인 안내 — 기존 `requireAuthAction` 동작 이름만 */
-  guestAuthAction: Extract<RequireAuthActionType, "messenger_open" | "delivery_order" | "trade_favorite"> | null;
+  /** 비회원이 누르면 로그인 창(이유 문구) — null = 비회원도 그 화면을 본다 (`guest-access-contract` 계약, CI 시험) */
+  guestAuthAction: RequireAuthActionType | null;
 };
 
 export const HOME_MENU_CATALOG: Readonly<Record<HomeMenuKey, HomeMenuDef>> = {
@@ -108,9 +109,9 @@ export const HOME_MENU_CATALOG: Readonly<Record<HomeMenuKey, HomeMenuDef>> = {
     labelKey: "home_menu_orders",
     descKey: "home_menu_desc_orders",
     href: "/orders",
-    guestAuthAction: "delivery_order",
+    guestAuthAction: "order_history",
   },
-  points: { key: "points", labelKey: "home_menu_points", descKey: "home_menu_desc_points", href: "/mypage/points", guestAuthAction: null },
+  points: { key: "points", labelKey: "home_menu_points", descKey: "home_menu_desc_points", href: "/mypage/points", guestAuthAction: "points_open" },
   favorites: {
     key: "favorites",
     labelKey: "home_menu_favorites",

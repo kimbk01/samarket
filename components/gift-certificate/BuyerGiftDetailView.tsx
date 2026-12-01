@@ -1,5 +1,6 @@
 "use client";
 
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -75,7 +76,6 @@ export function BuyerGiftDetailView({
   });
 
   const chargeHref = `/mypage/points/charge?next=${encodeURIComponent(pathname || mallHref)}`;
-  const loginHref = `/login?next=${encodeURIComponent(pathname || mallHref)}`;
 
   const load = useCallback(async () => {
     const qs = storeId ? `?storeId=${encodeURIComponent(storeId)}` : "";
@@ -239,14 +239,16 @@ export function BuyerGiftDetailView({
       {/* Solid inline fill — sam-btn-primary / delivery-btn-primary can paint transparent here. */}
       <div className="mb-4 flex flex-col gap-2" data-gift-detail-cta-bar="1">
         {!authed ? (
-          <Link
-            href={loginHref}
+          <button
+          type="button"
             className={GIFT_DETAIL_BUY_BTN_CLASS}
             style={GIFT_DETAIL_BUY_BTN_STYLE}
             data-gift-detail-login-cta="1"
-          >
+          
+          onClick={() => promptLoginAfterUnauthorized("sign_in", pathname || mallHref, { reloadAfterLogin: true })}
+        >
             {safeT("gift_u2_detail_login_cta")}
-          </Link>
+          </button>
         ) : (
           <>
             <button

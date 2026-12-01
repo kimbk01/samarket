@@ -8,7 +8,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DibayActionSheet, dibayConfirm, type DibayActionSheetItem } from "@/components/ui/dibay-overlay";
 import { useRegisterMainTier1Header } from "@/lib/layout/use-register-main-tier1-header";
 import { SAM_TIER1_HEADER_ACTION_BTN_CLASS, SAM_TIER1_HEADER_ICON_GLYPH_CLASS, samTier1HeaderIconCluster } from "@/lib/ui/tier1-header-icon";
-import { buildLoginPath } from "@/lib/auth/safe-next-path";
+import { requireLoginAndReload } from "@/lib/auth/require-auth-action";
 import { formatAppDateTime } from "@/lib/i18n/locale-for-app-language";
 import { formatRelativeTimeAgo } from "@/lib/i18n/format-relative-time";
 import { moimApi, moimErrorKey, moimRoutes } from "@/lib/moim/moim-client-api";
@@ -317,9 +317,13 @@ export function MoimPostDetailScreen({ moimId, postId }: { moimId: string; postI
                 {t(moimReadOnlyReason(moim) === "blocked" ? "moim_err_moim_blocked" : "moim_screen_closed_notice")}
               </p>
             ) : gate.footer === "login" ? (
-              <Link href={buildLoginPath(pathname ?? undefined)} className={`${moimCls.btnSecondary} w-full`}>
+              <button
+                type="button"
+                className={`${moimCls.btnSecondary} w-full`}
+                onClick={() => void requireLoginAndReload("community_comment", pathname ?? undefined)}
+              >
                 {t("moim_comment_login_btn")}
-              </Link>
+              </button>
             ) : gate.footer === "banned" ? (
               <p role="status" className="py-1 text-center text-[13px] text-sam-muted">
                 {t("moim_err_moim_join_not_allowed")}

@@ -7,6 +7,8 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { Settings } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { MyNotificationsView } from "@/components/my/MyNotificationsView";
+import { GuestIntroPanelGate } from "@/components/auth/GuestIntroPanelGate";
+import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { MySubpageHeader } from "@/components/my/MySubpageHeader";
 import { SAM_TIER1_HEADER_ACTION_BTN_CLASS } from "@/lib/ui/tier1-header-icon";
 import { APP_MAIN_TAB_SCROLL_BODY_CLASS } from "@/lib/ui/app-content-layout";
@@ -28,6 +30,8 @@ import {
  */
 export default function NotificationsCenterPage() {
   const { t } = useI18n();
+  /** 비회원 확정일 때만 설정 링크를 숨긴다 (회원 확인 중에는 지금처럼 보인다) */
+  const guest = useClientMembershipState("notifications-page-header").status === "guest";
 
   const badgeSnap = useSyncExternalStore(
     subscribeNotificationBadgeCount,
@@ -79,7 +83,7 @@ export default function NotificationsCenterPage() {
         backHref="/"
         hideCtaStrip
         rightSlot={
-          <Link
+          guest ? null : <Link
             href="/mypage/section/settings/notifications"
             className={SAM_TIER1_HEADER_ACTION_BTN_CLASS}
             aria-label={t("notif_tier1_to_settings")}
@@ -95,9 +99,12 @@ export default function NotificationsCenterPage() {
             className="min-w-0 scroll-mt-4"
             aria-label={t("common_notifications")}
           >
-            <Suspense fallback={<DibayPendingSpinner layout="inline" />}>
-              <MyNotificationsView variant="notification_center" onVisibleCountChange={setVisibleCount} />
-            </Suspense>
+            {/* 비회원 — 소개 패널(알림 API 호출 없음, 비회원 둘러보기 계약 2026-12-01) */}
+            <GuestIntroPanelGate surface="notifications" source="notifications-page">
+              <Suspense fallback={<DibayPendingSpinner layout="inline" />}>
+                <MyNotificationsView variant="notification_center" onVisibleCountChange={setVisibleCount} />
+              </Suspense>
+            </GuestIntroPanelGate>
           </section>
         </div>
       </div>

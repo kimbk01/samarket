@@ -23,7 +23,7 @@ describe("redirectForBlockedAction", () => {
     const ok = redirectForBlockedAction(router, "로그인이 필요합니다.", "/community-messenger/rooms/x");
     expect(ok).toBe(true);
     expect(openLoginRequiredSheet).toHaveBeenCalledWith({
-      actionType: "messenger_open",
+      actionType: "session_expired",
       next: "/community-messenger/rooms/x",
     });
     expect(openPhoneVerificationRequiredSheet).not.toHaveBeenCalled();

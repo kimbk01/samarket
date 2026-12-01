@@ -14,6 +14,8 @@ export type MoimLocalListState = {
   nextBefore: string | null;
   /** 보는 사람 모임 동네(시/군) 이름 — 없으면 null (R3 U1-local-title) */
   cityLabel: string | null;
+  /** 비회원 「전체 지역」 목록 (비회원 둘러보기 계약 2026-12-01) */
+  allRegions: boolean;
   loadingMore: boolean;
   reload: () => void;
   loadMore: () => void;
@@ -28,6 +30,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
   const [areaStatus, setAreaStatus] = useState<MoimViewerAreaDto["status"]>("ok");
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [cityLabel, setCityLabel] = useState<string | null>(null);
+  const [allRegions, setAllRegions] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const seq = useRef(0);
@@ -59,6 +62,7 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
       setAreaStatus(r.areaStatus ?? (r.hasAddress ? "ok" : "no_address"));
       setNextBefore(r.nextBefore);
       setCityLabel((r.cityLabel ?? "").trim() || null);
+      setAllRegions(r.allRegions === true);
       setStatus("ready");
       gate.markLoaded(gateKey);
     });
@@ -81,5 +85,5 @@ export function useMoimLocalList(q: { category?: string | null; q?: string | nul
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
 
-  return { status, items, hasAddress, areaStatus, nextBefore, cityLabel, loadingMore, reload, loadMore };
+  return { status, items, hasAddress, areaStatus, nextBefore, cityLabel, allRegions, loadingMore, reload, loadMore };
 }

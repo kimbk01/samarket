@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { MoimInviteLanding } from "@/components/moim/MoimInviteLanding";
 import { InviteLandingGuestCard } from "@/components/share/InviteLandingGuestCard";
 import { getOptionalAuthenticatedUserId } from "@/lib/auth/api-session";
-import { buildLoginPath } from "@/lib/auth/safe-next-path";
 import { buildInviteLandingMetadata } from "@/lib/share/invite-landing-metadata.server";
 import { loadMoimInviteGuestPreview } from "@/lib/share/invite-landing-preview.server";
 import { buildShareUrl } from "@/lib/share/share-url";
@@ -30,7 +29,7 @@ export default async function MoimInviteLandingPage({ params }: Props) {
       <InviteLandingGuestCard
         kind="moim"
         preview={preview}
-        loginHref={buildLoginPath(`/moim/i/${encodeURIComponent(token)}`)}
+        loginNext={`/moim/i/${encodeURIComponent(token)}`}
       />
     );
   }

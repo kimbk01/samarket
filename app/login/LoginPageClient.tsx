@@ -3,11 +3,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { DibayAuthLogo } from "@/components/auth/DibayAuthLogo";
-import { DibayAuthLogoHiddenGate } from "@/components/auth/DibayAuthLogoHiddenGate";
-import { AuthIdLoginEntry } from "@/components/auth/AuthIdLoginEntry";
-import { LoginProviderButtons } from "@/components/auth/LoginProviderButtons";
-import { PasswordLoginForm } from "@/components/auth/PasswordLoginForm";
-import { AuthAccountStatusNoticeBlock, AuthLoginNotice, type AuthLoginNoticeState } from "@/components/auth/AuthLoginNotice";
+import { type AuthLoginNoticeState } from "@/components/auth/AuthLoginNotice";
+import { AuthLoginHeader, AuthLoginMethods } from "@/components/auth/AuthLoginView";
 import { usePasswordLogin } from "@/components/auth/usePasswordLogin";
 import type { AuthProviderPublic, OAuthProvider } from "@/lib/auth/auth-providers";
 import { POST_LOGIN_PATH } from "@/lib/auth/post-login-path";
@@ -23,13 +20,12 @@ import { dispatchOAuthPendingClear, useOAuthLogin } from "@/lib/auth/oauth/use-o
 import { AuthProviderEmailConflictHost } from "@/components/auth/AuthProviderEmailConflictHost";
 import { openProviderEmailConflictFromRedirect } from "@/lib/auth/provider-identity/provider-email-conflict.client";
 import { parseProviderEmailConflictRedirectParams } from "@/components/auth/provider-email-conflict-redirect";
-import { OAuthInlineLoginHint } from "@/components/auth/OAuthInlineLoginHint";
 import { PcQrLoginBootPlaceholder, PcQrLoginPanel, type PcQrLoginApproved } from "@/components/auth/PcQrLoginPanel";
 import { isDibayWindowsShell } from "@/lib/platform/dibay-windows-shell";
 import { AUTH_LOGIN_DELAY_NOTICE_MS } from "@/lib/auth/oauth/auth-login-phase";
 import { NATIVE_LOGIN_INTERRUPTED_REASON } from "@/lib/auth/native/native-login-interrupt-marker.client";
 import { getSupabaseClient } from "@/lib/supabase/client";
-import { runSingleFlight } from "@/lib/http/run-single-flight";
+import { fetchLoginMethods } from "@/lib/auth/fetch-login-methods.client";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { Sam } from "@/lib/ui/css-vars";
 import { mapAuthErrorMessage, resolveAuthAccountStatusNotice } from "@/lib/auth/login-error-i18n";
@@ -229,40 +225,14 @@ function LoginPageContent() {
       let nextProvidersError: string | null = null;
       let nextPasswordEnabled = true;
       try {
-        const [providersRes, settingsRes] = await Promise.all([
-          runSingleFlight("login:auth-providers:enabled:get", () =>
-            fetch("/api/auth-providers?enabled=true", {
-              credentials: "include",
-              cache: "no-store",
-            })
-          ),
-          runSingleFlight("login:auth-login-settings:get", () =>
-            fetch("/api/auth/login-settings", {
-              credentials: "include",
-              cache: "no-store",
-            })
-          ),
-        ]);
-        const providersJson = (await providersRes.clone().json().catch(() => null)) as
-          | { ok?: boolean; providers?: AuthProviderPublic[]; error?: string }
-          | null;
-        if (!providersRes.ok || !providersJson?.ok || !Array.isArray(providersJson.providers)) {
-          if (providersJson?.error) console.warn("[login] providers load failed", { status: providersRes.status });
+        /** 로그인 방법 조회 — 로그인 창·내정보 카드와 같은 단일 정의 (비회원 로그인 단일화 2026-12-01) */
+        const methods = await fetchLoginMethods();
+        if (!methods.providersOk) {
           nextProvidersError = t("auth_sns_providers_load_failed");
         } else {
-          nextProviders = providersJson.providers;
+          nextProviders = methods.providers;
         }
-        const settingsJson = (await settingsRes.clone().json().catch(() => null)) as
-          | { ok?: boolean; settings?: Array<{ provider?: string; enabled?: boolean }> }
-          | null;
-        if (settingsRes.ok && settingsJson?.ok && Array.isArray(settingsJson.settings)) {
-          const passwordSetting = settingsJson.settings.find((item) => item.provider === "password");
-          if (passwordSetting) {
-            nextPasswordEnabled = passwordSetting.enabled === true;
-          }
-        }
-      } catch {
-        nextProvidersError = t("auth_sns_providers_load_failed");
+        nextPasswordEnabled = methods.passwordEnabled;
       } finally {
         if (cancelled) return;
         setProviders((prev) => {
@@ -336,7 +306,6 @@ function LoginPageContent() {
     };
   }, [loginReason, next, postLoginDestination, router]);
 
-  const oauthEnabled = providers.length > 0;
 
   /** 새 로그인 시작 시 이전 안내(로그아웃됨·세션 만료)를 지운다 — 로그인 진행 중 "로그아웃되었습니다" 잔존 방지 */
   const clearEntryNotice = useCallback(() => {
@@ -406,12 +375,23 @@ function LoginPageContent() {
         className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-4 py-10"
         data-keyboard-tap-dismiss="1"
       >
-      <div className="w-full max-w-sm rounded-ui-rect border border-sam-border bg-sam-surface p-6 shadow-sm">
-        <DibayAuthLogoHiddenGate size={56} enabled={passwordEnabled} onUnlock={handleOpenInternalLogin} />
-        <h1 className="mt-3 text-center text-lg font-semibold text-sam-fg">{t("auth_login_title")}</h1>
-        <p className="mt-1 text-center sam-text-body-secondary text-sam-muted" data-testid="auth-login-auto-signup-hint">
-          {t("auth_login_auto_signup_hint")}
-        </p>
+      <div
+        className="relative w-full max-w-sm rounded-ui-rect border border-sam-border bg-sam-surface p-6 shadow-sm"
+        data-auth-login-surface="page"
+      >
+        {/* 닫기 — 로그인 없이 앱 홈으로 (비회원에게 로그인을 강제하지 않는다, Owner 2026-12-01) */}
+        <button
+          type="button"
+          onClick={() => router.replace("/")}
+          className="dibay-overlay-icon-btn absolute right-3 top-3"
+          aria-label={t("auth_login_page_close_aria")}
+          data-auth-login-page-close=""
+        >
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+        <AuthLoginHeader passwordEnabled={passwordEnabled} onUnlock={handleOpenInternalLogin} headingAs="h1" />
         {showPcQrLogin ? (
           <>
             {/* Windows 앱 — 처음에는 QR 만 (Owner 2026-11-08). 「모바일이 없으세요?」 → 기존 로그인 버튼 */}
@@ -436,73 +416,29 @@ function LoginPageContent() {
         {/* B-11: 서버 HTML·하이드레이션 첫 화면에서는 Windows 앱 판정 전 — Windows 앱이면 CSS 가 아래 일반 로그인을 숨기고 QR 자리를 보인다 */}
         {!isWindowsShell ? <PcQrLoginBootPlaceholder /> : null}
         <div data-login-standard-methods="" data-windows-shell-pending={isWindowsShell ? undefined : ""}>
-        <div className="mt-5">
-          <LoginProviderButtons
-            surface="page"
-            providers={providers}
-            disabled={loading}
-            pendingOAuthProvider={pendingOAuthProvider}
-            signingInOAuthProvider={visiblePendingOAuthProvider}
-            emptyText={
-              providersError
-                ? undefined
-                : providersLoading
-                  ? t("auth_sns_providers_loading")
-                  : t("auth_sns_providers_none")
-            }
-            onSelectProvider={(provider) => void handleOAuthLogin(provider)}
-          />
-          {passwordEnabled ? (
-            <div className="mt-3">
-              <AuthIdLoginEntry
-                expanded={showEmailLogin}
-                controlsId={idLoginPanelId}
-                disabled={loading}
-                onOpen={handleOpenInternalLogin}
-              />
-            </div>
-          ) : null}
-          <OAuthInlineLoginHint status={oauthInlineStatus} className="mt-3" />
-        </div>
-        {providersError ? (
-          <p className="mt-4 sam-text-body-secondary text-sam-danger">{providersError}</p>
-        ) : null}
-        {!passwordEnabled && !oauthEnabled && !providersError ? (
-          <p className="mt-4 sam-text-body-secondary text-sam-warning">
-            {t("auth_no_login_methods")}
-          </p>
-        ) : null}
-        {displayNotice?.tone === "account" && displayNotice.accountStatus ? (
-          <AuthAccountStatusNoticeBlock status={displayNotice.accountStatus} text={displayNotice.text} className="mt-4" />
-        ) : null}
-        {passwordEnabled && showEmailLogin ? (
-          <div id={idLoginPanelId} className="mt-4" data-auth-surface="internal" data-testid="auth-internal-login-panel">
-            <p className="sam-text-body-secondary text-sam-muted">
-              {t("auth_login_internal_hint")}
-            </p>
-            {displayNotice && displayNotice.tone === "info" ? (
-              <AuthLoginNotice notice={displayNotice} className="mt-2" />
-            ) : null}
-            <PasswordLoginForm
-              autoFocusIdentifier
-              identifier={passwordLogin.identifier}
-              password={passwordLogin.password}
-              error={formError}
-              loading={loading}
-              loadingText={passwordLogin.statusText}
-              disabled={loading || authBusy}
-              className="mt-2 space-y-4"
-              onIdentifierChange={passwordLogin.setIdentifier}
-              onPasswordChange={passwordLogin.setPassword}
-              onSubmit={(event) => {
-                clearEntryNotice();
-                return passwordLogin.submit(event);
-              }}
-            />
-          </div>
-        ) : displayNotice && displayNotice.tone !== "account" ? (
-          <AuthLoginNotice notice={displayNotice} className="mt-4" />
-        ) : null}
+        <AuthLoginMethods
+          surface="page"
+          providers={providers}
+          providersLoading={providersLoading}
+          providersLoadError={providersError}
+          passwordEnabled={passwordEnabled}
+          showEmailLogin={showEmailLogin}
+          idLoginPanelId={idLoginPanelId}
+          onOpenInternalLogin={handleOpenInternalLogin}
+          onSelectProvider={(provider) => void handleOAuthLogin(provider)}
+          loading={loading}
+          authBusy={authBusy}
+          pendingOAuthProvider={pendingOAuthProvider}
+          signingInOAuthProvider={visiblePendingOAuthProvider}
+          oauthInlineStatus={oauthInlineStatus}
+          notice={displayNotice}
+          formError={formError}
+          passwordLogin={passwordLogin}
+          onPasswordSubmit={(event) => {
+            clearEntryNotice();
+            return passwordLogin.submit(event);
+          }}
+        />
         {isWindowsShell && pcQrLoginAvailable ? (
           <div className="mt-5 text-center">
             <button

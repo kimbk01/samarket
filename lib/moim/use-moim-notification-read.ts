@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { postNotificationThreadRead } from "@/lib/notifications/client/notification-event-read-client";
 import { getNotificationBadgeCountSnapshot } from "@/lib/notifications/notification-badge-count-store";
 import { isMoimNotificationReadTargetPath } from "@/lib/moim/moim-notification-read-target";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
 
 /** 같은 경로를 이 시간 안에 다시 열면 읽음 요청을 생략한다 (요청량 — 설계 R2 §3-4) */
 const REPEAT_SKIP_MS = 60_000;
@@ -18,6 +19,8 @@ export function useMoimNotificationRead(path: string | null | undefined, ready: 
   useEffect(() => {
     const p = (path ?? "").trim();
     if (!ready || !p || !isMoimNotificationReadTargetPath(p)) return;
+    /** 비회원(모임 목록·소개 공개, 2026-12-01)에게는 읽을 알림이 없다 — 로그인 필요한 읽음 요청을 보내지 않는다 */
+    if (!getCurrentUser()?.id) return;
     const snap = getNotificationBadgeCountSnapshot();
     if (snap && (snap.communityActivity ?? 0) <= 0) return;
     const now = Date.now();

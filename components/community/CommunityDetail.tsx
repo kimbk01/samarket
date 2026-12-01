@@ -354,7 +354,8 @@ export function CommunityDetail({
   const onSave = async () => {
     if (!me?.id) {
       const n = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
-      void requireAction("community_like", () => undefined, { next: n });
+      /** 저장 = 저장 문구 (예전: 「좋아요」 문구가 뜸, 2026-12-01 정정) */
+      void requireAction("community_bookmark", () => undefined, { next: n });
       return;
     }
     if (saveBusy) return;

@@ -100,7 +100,7 @@ describe("D1 §4 허브 데이터 60초 규칙", () => {
       "components/community/CommunityFeed.tsx",
       "components/home-hub/HomePostsSection.tsx",
       "components/platform-events/EventPromotionHeroBanner.tsx",
-      "components/auth/AuthLoginPanel.tsx",
+      "components/auth/useAuthLoginController.ts",
       "components/home-hub/HomeStoresSection.tsx",
       "components/home-hub/HomeTradeRow.tsx",
       "components/stores/home/hub/StoresHomeHub.tsx",

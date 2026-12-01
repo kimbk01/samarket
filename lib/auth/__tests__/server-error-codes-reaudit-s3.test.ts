@@ -32,7 +32,7 @@ describe("로그인 필요 응답 — 문장 대신 코드여도 로그인 시�
   it("error=unauthorized → 로그인 시트", () => {
     const router = { push: vi.fn() };
     expect(redirectForBlockedAction(router, "unauthorized", "/mypage")).toBe(true);
-    expect(openLoginRequiredSheet).toHaveBeenCalledWith({ actionType: "messenger_open", next: "/mypage" });
+    expect(openLoginRequiredSheet).toHaveBeenCalledWith({ actionType: "session_expired", next: "/mypage" });
   });
 });
 

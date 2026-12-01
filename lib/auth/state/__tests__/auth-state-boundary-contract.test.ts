@@ -71,6 +71,8 @@ const FINISH = "lib/auth/finish-client-auth-login.client.ts";
 const RUN_COMPLETION = "lib/auth/completion/run-common-auth-client-completion.client.ts";
 const LOGIN_UI = "app/login/LoginPageClient.tsx";
 const AUTH_MODAL = "components/auth/AuthModal.tsx";
+/** 로그인 단일화(2026-12-01) — 로그인 창·내정보 카드 공용 처리부 */
+const AUTH_LOGIN_CONTROLLER = "components/auth/useAuthLoginController.ts";
 const USE_OAUTH = "lib/auth/oauth/use-oauth-login.ts";
 const TYPES = "lib/auth/completion/types.ts";
 
@@ -210,7 +212,7 @@ describe("Slice 8-1 Auth State Boundary Authority Contract", () => {
   });
 
   it("Production guard: Login UI / AuthModal / use-oauth-login do not own session phase", () => {
-    for (const rel of [LOGIN_UI, AUTH_MODAL, USE_OAUTH]) {
+    for (const rel of [LOGIN_UI, AUTH_MODAL, AUTH_LOGIN_CONTROLLER, USE_OAUTH]) {
       if (!existsSync(join(ROOT, rel))) continue;
       const src = readSrc(rel);
       expect(collectImportSpecifiers(src).filter((s) => s.includes("dibay-session-manager")), rel).toEqual(

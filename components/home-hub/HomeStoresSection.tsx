@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import { Plus } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { buildLoginHref } from "@/lib/auth/client-access-flow";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { fetchStoresHomeFeedDeduped, forgetStoresHomeFeedFetchSingleFlight } from "@/lib/stores/store-delivery-api-client";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import type { DeliveryViewerGate } from "@/lib/stores/delivery-viewer-gate";
@@ -207,25 +207,31 @@ export function HomeStoresSection({
           <img src="/images/home-banners/hero-delivery.jpg" alt="" className="home-store-gate-img" />
           <span className="home-store-gate-shade" aria-hidden />
           <span className="home-store-gate-copy">
+            {/* 비회원 = 회원·주소 없음과 같은 「배달 주소 설정이 필요합니다」 + 버튼만 다름 (배달 화면 패널과 같은 문구, Owner 2026-12-01) */}
             <b>
-              {login
-                ? t("home_stores_login_title")
-                : state.gate === "not_service_area"
-                  ? t("store_delivery_not_service_area_title")
-                  : t("home_stores_address_title")}
+              {state.gate === "not_service_area"
+                ? t("store_delivery_not_service_area_title")
+                : t("store_delivery_address_required_title")}
             </b>
-            {state.gate === "not_service_area" ? <span>{t("store_delivery_not_service_area_body")}</span> : null}
-            {login ? <span>{t("home_stores_login_body")}</span> : null}
+            <span>
+              {state.gate === "not_service_area"
+                ? t("store_delivery_not_service_area_body")
+                : t("store_delivery_address_required_body")}
+            </span>
             <button
               type="button"
-              onClick={() => router.push(login ? buildLoginHref("/home") : buildMypageAddressesHref(null, { purpose: "delivery" }))}
+              onClick={() => {
+                if (login) void requireAuthAction("delivery_address", () => undefined, { next: "/home" });
+                else router.push(buildMypageAddressesHref(null, { purpose: "delivery" }));
+              }}
               className="home-store-gate-cta"
+              data-home-store-gate-cta={state.gate}
             >
               {login
-                ? t("home_sign_in")
+                ? t("store_delivery_guest_login_address_cta")
                 : state.gate === "not_service_area"
                   ? t("store_delivery_not_service_area_cta")
-                  : t("home_stores_address_cta")}
+                  : t("store_delivery_address_required_cta")}
             </button>
           </span>
         </div>

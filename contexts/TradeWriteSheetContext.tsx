@@ -1,5 +1,8 @@
 "use client";
 
+import { getSessionPhase } from "@/lib/auth/dibay-session-manager";
+import { isTerminalGuestPhase } from "@/lib/auth/dibay-session-policy";
+import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { markTradeWriteSheetOpenStart } from "@/lib/trade/trade-write-sheet-open-perf";
 import {
   createContext,
@@ -97,7 +100,7 @@ export function TradeWriteSheetProvider({ children }: { children: React.ReactNod
    * `(+)`·플로팅 등 **신규** 는 `open("")` — 카테고리 미선택.
    * 거래 희망 장소 확인 후 복귀는 세션에 넣어 둔 키로 `open(categoryId)` 해 폼을 이어 간다.
    */
-  const open = useCallback((category?: string) => {
+  const openNow = useCallback((category?: string) => {
     markTradeWriteSheetOpenStart();
     openedInDocumentRef.current = true;
     openCountRef.current += 1;
@@ -106,6 +109,22 @@ export function TradeWriteSheetProvider({ children }: { children: React.ReactNod
     setBlockingDraft(false);
     setIsOpen(true);
   }, []);
+
+  const open = useCallback(
+    (category?: string) => {
+      /**
+       * 비회원 확정 — 시트를 열기 전에 로그인 창(이유: 거래 물품 등록). 로그인하면 같은 시트를 연다
+       * (비회원 둘러보기 계약 2026-12-01 · 라운지 글쓰기와 같은 「열기 전」 위치). 회원·확인 중은 지금처럼 바로 연다.
+       */
+      if (isTerminalGuestPhase(getSessionPhase())) {
+        const next = typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : undefined;
+        void requireAuthAction("trade_create_item", () => openNow(category), { next });
+        return;
+      }
+      openNow(category);
+    },
+    [openNow],
+  );
 
   const close = useCallback(() => {
     clearTradeWriteSheetOpenMarker();

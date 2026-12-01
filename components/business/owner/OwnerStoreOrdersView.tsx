@@ -1,5 +1,6 @@
 "use client";
 
+import { promptLoginAfterUnauthorized } from "@/lib/auth/require-auth-action";
 import {
   ownerOrderRowInDateRange,
   type OwnerOrdersDateBasis,
@@ -173,7 +174,6 @@ export function OwnerStoreOrdersView() {
     () => shouldOwnerOrdersForceNetwork(entryParams),
     [entryParams]
   );
-  const loginHref = "/login";
   const ownerNotifAckRef = useRef(false);
   const deepLinkEnrichAttemptsRef = useRef(0);
   const deepLinkChatEnrichAttemptedRef = useRef(false);
@@ -1161,12 +1161,14 @@ export function OwnerStoreOrdersView() {
     body = (
       <div className="mt-4 rounded-ui-rect border border-sam-border bg-sam-surface p-6">
         <p className="text-sm text-sam-muted">{t("store_owner_orders_login_hint")}</p>
-        <Link
-          href={loginHref}
+        <button
+          type="button"
           className="mt-3 inline-flex rounded-ui-rect bg-[var(--biz-primary)] px-4 py-2 font-semibold text-sam-on-primary"
+        
+          onClick={() => promptLoginAfterUnauthorized("owner_dashboard", undefined, { reloadAfterLogin: true })}
         >
           {t("store_owner_chats_login_cta")}
-        </Link>
+        </button>
       </div>
     );
   } else if (state.kind === "config") {

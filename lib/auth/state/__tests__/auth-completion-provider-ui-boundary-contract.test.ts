@@ -97,7 +97,15 @@ describe("Slice 8-4 Completion / Provider / UI Boundary Guard", () => {
   });
 
   it("5–6. UI does not own Profile/Destination/Sync; forwards handoff fields", () => {
-    for (const rel of ["app/login/LoginPageClient.tsx", "components/auth/AuthModal.tsx"]) {
+    // 로그인 단일화(2026-12-01): 로그인 창의 OAuth 성공 처리는 공용 처리부 `useAuthLoginController` 로 옮김(의미 같음)
+    for (const rel of [
+      "components/auth/AuthModal.tsx",
+      "components/auth/AuthLoginPanel.tsx",
+      "components/auth/AuthLoginView.tsx",
+    ]) {
+      expect(readSrc(rel), rel).not.toMatch(/finishClientAuthLogin\s*\(/);
+    }
+    for (const rel of ["app/login/LoginPageClient.tsx", "components/auth/useAuthLoginController.ts"]) {
       const src = readSrc(rel);
       const specs = collectImportSpecifiers(src);
       for (const needle of [
@@ -139,7 +147,7 @@ describe("Slice 8-4 Completion / Provider / UI Boundary Guard", () => {
     expect(countCalls(apple, "finishClientAuthLogin")).toBe(0);
 
     const login = readSrc("app/login/LoginPageClient.tsx");
-    const modal = readSrc("components/auth/AuthModal.tsx");
+    const modal = readSrc("components/auth/useAuthLoginController.ts");
     // LoginPage: OAuth success + email + optional session auto-restore — all via finish only
     expect(countCalls(login, "finishClientAuthLogin")).toBeGreaterThanOrEqual(2);
     expect(countCalls(login, "runCommonAuthClientCompletion")).toBe(0);
