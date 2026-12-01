@@ -44,6 +44,7 @@ import { buildPlatformPopupAdminPatch, type PlatformPopupAdminForm } from "@/lib
 import { frequencyModeToDismissSuppressMode } from "@/lib/platform-popup/dismiss-ssot";
 import { PLATFORM_POPUP_DEFAULT_TIMEZONE } from "@/lib/platform-popup/types";
 import { transitionPlatformPopupCampaign } from "@/lib/platform-popup/admin-transitions";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type SaveEventDistributionInput = {
   eventId: string;
@@ -594,7 +595,7 @@ async function materializeBell(
   };
 }
 
-export async function saveEventDistribution(
+async function saveEventDistributionWithoutPoolInvalidate(
   sb: SupabaseClient,
   input: SaveEventDistributionInput
 ): Promise<SaveEventDistributionResult> {
@@ -716,4 +717,15 @@ export function assertExplicitPushSendAllowed(input: {
     ok: true,
     deeplink: (eventId: string) => buildPlatformEventDetailPath(eventId),
   };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function saveEventDistribution(
+  ...args: Parameters<typeof saveEventDistributionWithoutPoolInvalidate>
+): ReturnType<typeof saveEventDistributionWithoutPoolInvalidate> {
+  try {
+    return await saveEventDistributionWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

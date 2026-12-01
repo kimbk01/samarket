@@ -10,6 +10,8 @@ import { makeFakeSb, type Row } from "@/lib/ads/__tests__/helpers/fake-supabase-
 
 const sbRef = vi.hoisted(() => ({ current: null as unknown }));
 vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => sbRef.current }));
+// 공개 풀 공유 캐시(광고 감사 2026-12-01) — 시험에서는 매번 읽는다
+vi.mock("next/cache", () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown) => fn, revalidateTag: () => {} }));
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermission: async () => ({ ok: true, actor: { userId: "admin-1" } }),
 }));

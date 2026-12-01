@@ -40,7 +40,22 @@ export type EventHeroBannerRuntimeItem = {
   imageUrl: string;
   headline: string;
   href: string;
+  /** 이벤트 종료 시각(없으면 null) — 열린 화면이 이 시각에 다시 받아 끝난 배너를 걷는다(광고 감사 2026-12-01) */
+  endsAt?: string | null;
 };
+
+/** 다음 재조회 시각 = 받은 배너 중 가장 이른 이벤트 종료 시각(없으면 null) */
+export function eventHeroBannersValidUntil(
+  items: ReadonlyArray<Pick<EventHeroBannerRuntimeItem, "endsAt">>,
+  nowMs: number = Date.now()
+): string | null {
+  let min = Number.POSITIVE_INFINITY;
+  for (const it of items) {
+    const t = it.endsAt ? Date.parse(it.endsAt) : NaN;
+    if (Number.isFinite(t) && t > nowMs && t < min) min = t;
+  }
+  return Number.isFinite(min) ? new Date(min).toISOString() : null;
+}
 
 export async function loadActiveEventHeroBanners(
   sb: SupabaseClient,
@@ -91,6 +106,7 @@ export async function loadActiveEventHeroBanners(
   if (eventsError) throw new Error(eventsError.message);
   const activeEventIds = new Set<string>();
   const titleByEventId = new Map<string, string>();
+  const endsAtByEventId = new Map<string, string | null>();
   for (const ev of (events ?? []) as {
     id: string;
     title?: string | null;
@@ -105,10 +121,15 @@ export async function loadActiveEventHeroBanners(
     });
     if (availability === "active") activeEventIds.add(String(ev.id));
     titleByEventId.set(String(ev.id), String(ev.title ?? "").trim());
+    endsAtByEventId.set(String(ev.id), ev.ends_at ?? null);
   }
   // v4 10-4: 기간 안 이벤트만 거른 뒤 앞에서 최대 3개 (최근 수정 먼저)
   return out
     .filter((item) => activeEventIds.has(item.eventId))
     .slice(0, EVENT_HERO_BANNER_MAX)
-    .map((item) => (item.headline ? item : { ...item, headline: titleByEventId.get(item.eventId) ?? "" }));
+    .map((item) => ({
+      ...item,
+      headline: item.headline || (titleByEventId.get(item.eventId) ?? ""),
+      endsAt: endsAtByEventId.get(item.eventId) ?? null,
+    }));
 }

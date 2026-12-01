@@ -8,6 +8,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
 import { feedAdPoolCapacityErrorResult } from "@/lib/ads/feed-ad-error-copy";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type StartOperatorFeedAdResult =
   | { ok: true; status: "active" | "scheduled"; before: Record<string, unknown> }
@@ -33,7 +34,7 @@ export function planOperatorFeedAdStart(
   return { ok: true, next: Number.isFinite(startMs) && startMs > nowMs ? "scheduled" : "active" };
 }
 
-export async function startOperatorFeedAdCampaign(sb: SupabaseClient, campaignId: string): Promise<StartOperatorFeedAdResult> {
+async function startOperatorFeedAdCampaignWithoutPoolInvalidate(sb: SupabaseClient, campaignId: string): Promise<StartOperatorFeedAdResult> {
   const { data: row, error } = await sb
     .from("feed_ad_campaigns")
     .select("id, status, source, start_at, end_at, deleted_at")
@@ -63,4 +64,15 @@ export async function startOperatorFeedAdCampaign(sb: SupabaseClient, campaignId
   }
   if (!updated?.length) return { ok: false, error: "status_changed", httpStatus: 409 };
   return { ok: true, status: plan.next, before: row as Record<string, unknown> };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function startOperatorFeedAdCampaign(
+  ...args: Parameters<typeof startOperatorFeedAdCampaignWithoutPoolInvalidate>
+): ReturnType<typeof startOperatorFeedAdCampaignWithoutPoolInvalidate> {
+  try {
+    return await startOperatorFeedAdCampaignWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

@@ -20,6 +20,7 @@ import type { DeliveryAdLifecycleStatus } from "@/lib/stores/advertising/deliver
 import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
 import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
 import { transitionPlatformPopupCampaign } from "@/lib/platform-popup/admin-transitions";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type PausedAdRef = { kind: string; id: string };
 export type PauseAdvertiserAdsResult = {
@@ -132,7 +133,7 @@ async function pauseMemberFeedAds(
  * 회원 광고(상위노출 · 회원 피드 배너) 일시중지.
  * 종류 묶음은 서로 독립이라 동시에 돌리고, 묶음 안 광고는 하나씩(기존 조치 함수 그대로) — 실패는 광고마다 모은다.
  */
-export async function pauseMemberRunningAds(
+async function pauseMemberRunningAdsWithoutPoolInvalidate(
   sb: SupabaseClient,
   input: { memberId: string; actorId: string; reason?: string | null; now?: Date }
 ): Promise<PauseAdvertiserAdsResult> {
@@ -230,7 +231,7 @@ async function pauseStorePopups(
 }
 
 /** 매장 광고(DIPICK 배너 · 매장 홍보 · 사장님 팝업) 일시중지 — 종류 묶음은 동시에 */
-export async function pauseStoreRunningAds(
+async function pauseStoreRunningAdsWithoutPoolInvalidate(
   sb: SupabaseClient,
   input: { storeIds: readonly string[]; actorId: string; reason?: string | null }
 ): Promise<PauseAdvertiserAdsResult> {
@@ -303,4 +304,26 @@ export async function safePauseAdvertiserRunningAds(
   }
   if (out.failed.length) console.error("[pause-advertiser-ads] failed", JSON.stringify(out.failed).slice(0, 2000));
   return out;
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function pauseMemberRunningAds(
+  ...args: Parameters<typeof pauseMemberRunningAdsWithoutPoolInvalidate>
+): ReturnType<typeof pauseMemberRunningAdsWithoutPoolInvalidate> {
+  try {
+    return await pauseMemberRunningAdsWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function pauseStoreRunningAds(
+  ...args: Parameters<typeof pauseStoreRunningAdsWithoutPoolInvalidate>
+): ReturnType<typeof pauseStoreRunningAdsWithoutPoolInvalidate> {
+  try {
+    return await pauseStoreRunningAdsWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

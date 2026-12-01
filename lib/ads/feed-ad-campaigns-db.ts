@@ -171,16 +171,26 @@ export const FEED_AD_ELIGIBLE_SAFETY_CAP = 500;
 
 export async function listEligibleFeedAdCampaigns(
   sb: SupabaseClient,
-  domain: FeedAdDomain
+  domain: FeedAdDomain,
+  opts?: {
+    /**
+     * 공개 풀 공유 캐시용 — 아직 시작 전인 active 캠페인도 담는다(시작 판정은 요청 때 `isFeedAdCampaignEligibleNow`).
+     * 캐시가 살아 있는 동안 시작 시각이 지나도 빠지지 않고, 다음 시작 시각도 이 목록에서 계산한다.
+     */
+    includeUpcoming?: boolean;
+    /** 읽기 실패를 빈 목록으로 삼키지 않는다 — 캐시에 빈 목록이 저장되지 않게 */
+    throwOnError?: boolean;
+  }
 ): Promise<FeedAdCampaignView[]> {
   const nowIso = new Date().toISOString();
+  let campaignQuery = sb
+    .from("feed_ad_campaigns")
+    .select(ELIGIBLE_CAMPAIGN_COLUMNS)
+    .eq("domain", domain)
+    .eq("status", "active");
+  if (!opts?.includeUpcoming) campaignQuery = campaignQuery.or(`start_at.is.null,start_at.lte.${nowIso}`);
   const [{ data, error }, eventCampaignIds] = await Promise.all([
-    sb
-      .from("feed_ad_campaigns")
-      .select(ELIGIBLE_CAMPAIGN_COLUMNS)
-      .eq("domain", domain)
-      .eq("status", "active")
-      .or(`start_at.is.null,start_at.lte.${nowIso}`)
+    campaignQuery
       // ends_at > now (resolver contract) — equal instant is not eligible
       .or(`end_at.is.null,end_at.gt.${nowIso}`)
       .limit(FEED_AD_ELIGIBLE_SAFETY_CAP + 1),
@@ -189,7 +199,7 @@ export async function listEligibleFeedAdCampaigns(
   ]);
 
   if (error) {
-    if (error.message?.includes("feed_ad_campaigns")) return [];
+    if (opts?.throwOnError) throw new Error(`feed_ad_campaigns_read_failed: ${error.message}`);
     return [];
   }
 

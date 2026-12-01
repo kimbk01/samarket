@@ -24,6 +24,7 @@ import { translate } from "@/lib/i18n/messages";
 import { notifyCommunityPromotionEnded } from "@/lib/notifications/notify-community-moderation";
 import { notifyTradePromotionDecision } from "@/lib/notifications/notify-trade-moderation";
 import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -99,7 +100,7 @@ function faultFromBody(raw: Record<string, unknown>): "operator" | "advertiser" 
   return raw.fault === "operator" || raw.fault === "advertiser" ? raw.fault : null;
 }
 
-export async function handleAdminAdDelete(req: Request): Promise<NextResponse> {
+async function handleAdminAdDeleteWithoutPoolInvalidate(req: Request): Promise<NextResponse> {
   const parsed = await parseAdminAdDeleteBody(req);
   if (parsed instanceof NextResponse) return parsed;
   const gate = await requireAdminAdKindWriter(parsed.kind, parsed.id);
@@ -155,7 +156,7 @@ export async function handleAdminAdDelete(req: Request): Promise<NextResponse> {
   return NextResponse.json({ ok: true, preview, kind: parsed.kind, id: parsed.id, plan });
 }
 
-export async function handleAdminAdUndelete(req: Request): Promise<NextResponse> {
+async function handleAdminAdUndeleteWithoutPoolInvalidate(req: Request): Promise<NextResponse> {
   const parsed = await parseAdminAdDeleteBody(req);
   if (parsed instanceof NextResponse) return parsed;
   const gate = await requireAdminAdKindWriter(parsed.kind, parsed.id);
@@ -174,4 +175,26 @@ export async function handleAdminAdUndelete(req: Request): Promise<NextResponse>
   const out = (data ?? {}) as Record<string, unknown>;
   if (out.ok !== true) return adminAdDeleteError(typeof out.error === "string" ? out.error : "undelete_failed");
   return NextResponse.json({ ok: true, kind: parsed.kind, id: parsed.id });
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function handleAdminAdDelete(
+  ...args: Parameters<typeof handleAdminAdDeleteWithoutPoolInvalidate>
+): ReturnType<typeof handleAdminAdDeleteWithoutPoolInvalidate> {
+  try {
+    return await handleAdminAdDeleteWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function handleAdminAdUndelete(
+  ...args: Parameters<typeof handleAdminAdUndeleteWithoutPoolInvalidate>
+): ReturnType<typeof handleAdminAdUndeleteWithoutPoolInvalidate> {
+  try {
+    return await handleAdminAdUndeleteWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

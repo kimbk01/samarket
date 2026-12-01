@@ -960,15 +960,7 @@ export default function MemberFeedAdRequestPage() {
                       if (v.mainUrl) setShowSample(false);
                     }}
                   />
-                  <input
-                    className="w-full rounded-ui-rect border border-sam-border px-2 py-1 sam-text-helper"
-                    placeholder={t("mypage_ads_headline_optional")}
-                    value={slot.headline}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      setCreatives((prev) => prev.map((c, i) => (i === idx ? { ...c, headline: v } : c)));
-                    }}
-                  />
+                  {/* 광고 감사 2026-12-01: 정보공유 배너는 제목을 그리지 않는다(v4 §4) — 입력칸 없음 */}
                 </>
               ) : (
                 <>

@@ -17,6 +17,7 @@ import {
   normalizeFeedAdWideAnchor,
 } from "@/lib/ads/feed-ad-community-card";
 import { feedAdCampaignPeriodError } from "@/lib/ads/feed-ad-period";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 /** 띠 위치 → 저장 칸 값 (가운데 = null · D 계약 「null·없음 = 가운데」) */
 export function feedAdWideAnchorColumnValue(raw: unknown): "top" | "bottom" | null {
@@ -146,7 +147,7 @@ export function planFeedAdCampaignPatch(
 }
 
 /** 계획 적용 — 캠페인은 상태가 그대로일 때만(동시 종료 방지), 소재는 sort_order 단위로 갱신·추가 (행 삭제 없음) */
-export async function applyFeedAdCampaignPatch(
+async function applyFeedAdCampaignPatchWithoutPoolInvalidate(
   sb: SupabaseClient,
   campaignId: string,
   beforeStatus: string,
@@ -198,4 +199,15 @@ export async function applyFeedAdCampaignPatch(
     }
   }
   return { ok: true };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function applyFeedAdCampaignPatch(
+  ...args: Parameters<typeof applyFeedAdCampaignPatchWithoutPoolInvalidate>
+): ReturnType<typeof applyFeedAdCampaignPatchWithoutPoolInvalidate> {
+  try {
+    return await applyFeedAdCampaignPatchWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }
