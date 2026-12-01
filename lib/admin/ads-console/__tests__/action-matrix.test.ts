@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ADS_CONSOLE_KIND_CAPS,
+  adsConsoleDeleteEndsFirst,
   ADS_CONSOLE_STATUS_ACTIONS,
   adsConsoleActionAllowed,
   isAdsConsoleAwaitingApproval,
@@ -124,6 +125,7 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
       ["sanction_end", true, null],
       ["extend_free", false, "ads_console_reason_extend_unsupported"],
       ["extend_paid", false, "ads_console_reason_extend_paid_by_advertiser"],
+      ["delete", true, null],
     ]);
   });
 
@@ -138,7 +140,7 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
 
   it("피드 배너 운영: 초안 → 노출 시작 · 연장 없음 · 복사 = 등록 화면이 원본을 못 채워 흐림 + 이유 (빈 등록 화면 = 가짜 복사)", () => {
     expect(enabledOf(input("feed_admin", "draft"))).toEqual(["edit", "start", "delete"]);
-    expect(actionsOf(input("feed_admin", "live"))).toEqual(["edit", "pause", "end", "copy"]);
+    expect(actionsOf(input("feed_admin", "live"))).toEqual(["edit", "pause", "end", "copy", "delete"]);
     const copy = resolveAdsConsoleButtons(input("feed_admin", "ended")).find((x) => x.action === "copy");
     expect(copy).toMatchObject({ enabled: false, mode: "link", reasonKey: "ads_console_reason_copy_unsupported" });
   });
@@ -154,8 +156,8 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
 
   it("DIPICK 배너 매장: 승인·반려·수정 요청 · 무료/유료 연장 API · 복사 없음(매장) · 운영 DIPICK 배너는 복사 있음", () => {
     expect(enabledOf(input("delivery_banner", "pending"))).toEqual(["approve", "reject", "request_changes"]);
-    expect(enabledOf(input("delivery_banner", "live"))).toEqual(["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid"]);
-    expect(actionsOf(input("delivery_banner", "live", { advertiserClass: "operator" }))).toEqual(["edit", "pause", "end", "copy"]);
+    expect(enabledOf(input("delivery_banner", "live"))).toEqual(["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid", "delete"]);
+    expect(actionsOf(input("delivery_banner", "live", { advertiserClass: "operator" }))).toEqual(["edit", "pause", "end", "copy", "delete"]);
   });
 
   it("DIPICK 매장 홍보: 복사 없음", () => {
@@ -223,7 +225,7 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
 
   it("내정보 배너: 초안 → 노출 시작 · 일시중지·재개·종료 API", () => {
     expect(enabledOf(input("my_banner", "draft"))).toEqual(["edit", "start", "delete"]);
-    expect(enabledOf(input("my_banner", "paused"))).toEqual(["resume", "edit", "end"]);
+    expect(enabledOf(input("my_banner", "paused"))).toEqual(["resume", "edit", "end", "delete"]);
   });
 
   it("종료·반려 = 복사·삭제 · 보류 중이면 삭제 흐림", () => {
@@ -239,5 +241,49 @@ describe("5-1 상태별 버튼 · 5-2 종류별 칸", () => {
   it("종료 미리보기는 환급 있는 종류만", () => {
     expect(adsConsoleActionAllowed(input("feed_member", "live"), "preview_end").ok).toBe(true);
     expect(adsConsoleActionAllowed(input("feed_admin", "live"), "preview_end").ok).toBe(false);
+  });
+});
+
+describe("노출 중·예약·일시중지 삭제 = 종료하고 삭제 (Owner 2026-12-01 「광고 리스트에 삭제 기능이 없다」)", () => {
+  it("삭제 종류가 있으면 노출 중·예약·일시중지에서 삭제 켜짐 · 조치 API 허용", () => {
+    for (const kind of ["trade_promotion", "feed_member", "delivery_banner", "popup_admin", "my_banner"] as const) {
+      for (const status of ["live", "scheduled", "paused"] as const) {
+        const del = resolveAdsConsoleButtons(input(kind, status)).find((x) => x.action === "delete");
+        expect(del, `${kind}×${status}`).toMatchObject({ enabled: true, mode: "api", tone: "danger", money: true, reasonRequired: true });
+        expect(adsConsoleActionAllowed(input(kind, status), "delete").ok, `${kind}×${status}`).toBe(true);
+      }
+    }
+    expect(adsConsoleDeleteEndsFirst("live")).toBe(true);
+    expect(adsConsoleDeleteEndsFirst("scheduled")).toBe(true);
+    expect(adsConsoleDeleteEndsFirst("paused")).toBe(true);
+    expect(adsConsoleDeleteEndsFirst("ended")).toBe(false);
+    expect(adsConsoleDeleteEndsFirst("draft")).toBe(false);
+  });
+
+  it("결제 보류 중이면 노출 중이어도 삭제 흐림 (먼저 반려) · 조치 API 거부", () => {
+    for (const status of ["live", "scheduled", "paused"] as const) {
+      const i = input("feed_member", status, { payStatus: "held" });
+      expect(resolveAdsConsoleButtons(i).find((x) => x.action === "delete")).toMatchObject({
+        enabled: false,
+        reasonKey: "ads_console_reason_held_reject_first",
+      });
+      expect(adsConsoleActionAllowed(i, "delete")).toEqual({ ok: false, reasonKey: "ads_console_reason_held_reject_first" });
+    }
+  });
+
+  it("승인 대기 규칙 그대로 — 보류 중이면 「먼저 반려」 · 아니면 「반려로 처리」", () => {
+    expect(resolveAdsConsoleButtons(input("feed_member", "pending", { payStatus: "held" })).find((x) => x.action === "delete")?.reasonKey).toBe(
+      "ads_console_reason_held_reject_first"
+    );
+    expect(resolveAdsConsoleButtons(input("feed_member", "pending")).find((x) => x.action === "delete")?.reasonKey).toBe(
+      "ads_console_reason_pending_use_reject"
+    );
+  });
+
+  it("삭제 종류가 없는 행(홈 배너·인트로 소재)은 노출 중에도 편집 화면 이유로 흐림", () => {
+    for (const kind of ["home_banner", "intro"] as const) {
+      const del = resolveAdsConsoleButtons(input(kind, "live")).find((x) => x.action === "delete");
+      expect(del, kind).toMatchObject({ enabled: false, reasonKey: "ads_console_reason_use_editor" });
+    }
   });
 });

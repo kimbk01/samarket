@@ -49,6 +49,10 @@ export type AdsConsoleActionPayload = {
   lang?: string;
   /** 제재 종료가 신고에서 왔을 때 그 신고 id (제재 담당이 처리됨으로 바꾼다) */
   reportId?: string;
+  /** 삭제 미리보기 — 쓰기 없이 방식(완전 삭제·삭제 표시·종료하고 삭제)·환급 예정만 (`admin_ad_delete` p_preview) */
+  preview?: boolean;
+  /** 삭제(종료하고 삭제) 귀책: operator(운영 사유) · advertiser(광고주 사유) — 결제한 광고만 DB 가 요구한다 */
+  fault?: string;
 };
 
 /** 제재 종료 쓰기 권한 키 (종류별 원래 처리기와 같은 키) */
@@ -133,7 +137,20 @@ export async function dispatchAdsConsoleAction(
   // ── 삭제·되살리기 (원장 삭제 종류)
   if (action === "delete" || action === "undelete") {
     if (!row.deleteKind) return fail("not_deletable", 400);
-    const sub = subRequest(req, `/api/admin/ads/${action}`, "POST", { kind: row.deleteKind, id: row.id, reason });
+    const sub = subRequest(
+      req,
+      `/api/admin/ads/${action}`,
+      "POST",
+      action === "delete"
+        ? {
+            kind: row.deleteKind,
+            id: row.id,
+            reason,
+            ...(payload.preview === true ? { preview: true } : {}),
+            ...(payload.fault != null ? { fault: payload.fault } : {}),
+          }
+        : { kind: row.deleteKind, id: row.id, reason }
+    );
     return action === "delete" ? handleAdminAdDelete(sub) : handleAdminAdUndelete(sub);
   }
 

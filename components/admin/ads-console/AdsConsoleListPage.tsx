@@ -3,7 +3,8 @@
 /**
  * 전체 광고 (설계 plan.html v3 §4 · 시안 8-2) — 광고 15종 한 목록.
  * 거름: 광고주 구분 · 도메인 · 종류 · 상태 · 결제 · 기간(PHT `?from=`·`?to=`) (주소 쿼리와 같다 — 광고 현황 숫자·도메인 메뉴 링크가 그대로 연다).
- * 칸: 광고주 구분 · 광고주 · 광고 · 종류·나오는 곳 · 기간(PHT) · 결제 · 상태 · 상세.
+ * 칸: 광고주 구분 · 광고주 · 광고 · 종류·나오는 곳 · 기간(PHT) · 결제 · 상태 · 처리(상세 · 삭제 / 삭제됨이면 되살리기).
+ * 삭제·되살리기 = 상세와 같은 판정 표(`resolveAdsConsoleButtons`)·같은 흐름(`useAdsConsoleDelete`) — 흐리면 이유를 함께 보인다.
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -12,7 +13,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
-import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -25,6 +26,9 @@ import {
   ADS_CONSOLE_STATUSES,
 } from "@/lib/admin/ads-console/types";
 import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
+import { adsConsoleRowDeleteButton } from "@/lib/admin/ads-console/delete-flow";
+import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { useAdsConsoleDelete, type AdsConsoleDeleteResult } from "@/components/admin/ads-console/use-ads-console-delete";
 import {
   adsConsoleAdvertiserNameKey,
   adsConsoleClassKey,
@@ -47,6 +51,7 @@ import {
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 
 const k = (s: string) => s as MessageKey;
+
 
 const FILTERS = [
   { param: "advertiserClass", labelKey: "ads_console_filter_advertiser", values: ADS_CONSOLE_ADVERTISER_CLASSES, key: adsConsoleClassKey },
@@ -79,6 +84,8 @@ export function AdsConsoleListPage() {
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [qDraft, setQDraft] = useState(sp.get("q") ?? "");
+  const [result, setResult] = useState<AdsConsoleDeleteResult | null>(null);
+  const writeGuard = useAdsConsoleWriteGuard();
 
   const setParams = useCallback(
     (patch: Record<string, string | null>) => {
@@ -131,6 +138,9 @@ export function AdsConsoleListPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  /** 삭제·되살리기 = 상세와 같은 흐름 · 성공하면 목록을 다시 읽는다 */
+  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult });
 
   useEffect(() => () => inflightRef.current?.abort(), []);
 
@@ -206,6 +216,9 @@ export function AdsConsoleListPage() {
         </form>
       </AdsConsoleFilterPanel>
 
+      <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
+      {deleteFlow.panel}
+
       {data?.truncated ? <p className="text-[13px] text-sam-warning">{t(k("ads_console_truncated"))}</p> : null}
       {data?.homeBannersFailed ? <p className="text-[13px] text-sam-warning">{t(k("ads_console_home_failed"))}</p> : null}
       {loading && !data ? <AdminLoadingState ko={ko} /> : null}
@@ -226,7 +239,7 @@ export function AdsConsoleListPage() {
                   <th className="px-3 py-2 font-medium">{t(k("ads_console_col_period"))}</th>
                   <th className="px-3 py-2 font-medium">{t(k("ads_console_col_pay"))}</th>
                   <th className="px-3 py-2 font-medium">{t(k("ads_console_col_status"))}</th>
-                  <th className="px-3 py-2" />
+                  <th className="px-3 py-2 text-right font-medium">{t(k("ads_console_col_actions"))}</th>
                 </tr>
               </thead>
               <tbody>
@@ -235,6 +248,8 @@ export function AdsConsoleListPage() {
                   const location = adsConsoleLocationLabel(r, ko);
                   const money = formatAdsConsoleMoney(r.currency, r.payAmount, lang);
                   const href = adsConsoleDetailHref(r.kind, r.id);
+                  const del = adsConsoleRowDeleteButton(r);
+                  const rowKey = `${r.kind}:${r.id}`;
                   return (
                     <tr key={`${r.kind}:${r.id}`} className="border-b border-sam-border-soft" data-ads-console-row={r.kind}>
                       <td className="px-3 py-2">{t(adsConsoleClassKey(r.advertiserClass))}</td>
@@ -270,9 +285,32 @@ export function AdsConsoleListPage() {
                         ) : null}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <AdminActionLink href={href} size="sm" variant="ghost">
-                          {t(k("ads_console_detail"))}
-                        </AdminActionLink>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          <AdminActionLink href={href} size="sm" variant="ghost">
+                            {t(k("ads_console_detail"))}
+                          </AdminActionLink>
+                          {del ? (
+                            <AdminActionButton
+                              size="sm"
+                              variant={del.action === "delete" ? "danger" : "secondary"}
+                              disabled={!del.enabled || deleteFlow.pendingKey != null}
+                              title={del.reasonKey ? t(k(del.reasonKey)) : undefined}
+                              data-ads-console-row-action={del.action}
+                              aria-busy={deleteFlow.pendingKey === rowKey}
+                              onClick={() => {
+                                if (!del.enabled || !writeGuard(r.kind)) return;
+                                void (del.action === "delete" ? deleteFlow.startDelete(r) : deleteFlow.startUndelete(r));
+                              }}
+                            >
+                              {t(k(`ads_console_action_${del.action}`))}
+                            </AdminActionButton>
+                          ) : null}
+                        </div>
+                        {del && !del.enabled && del.reasonKey ? (
+                          <p className="ml-auto mt-1 max-w-[220px] text-right text-[12px] text-sam-muted" data-ads-console-row-disabled-reason={del.action}>
+                            {t(k(del.reasonKey))}
+                          </p>
+                        ) : null}
                       </td>
                     </tr>
                   );

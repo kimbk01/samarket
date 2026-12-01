@@ -42,7 +42,8 @@ import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsol
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-console-write-guard";
+import { useAdsConsoleDelete } from "@/components/admin/ads-console/use-ads-console-delete";
 import type { AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import {
   AdsConsoleActionPanel,
@@ -75,8 +76,6 @@ const DESC_KEY: Partial<Record<AdsConsoleApiAction, string>> = {
   approve: "ads_console_approve_desc",
   reject: "ads_console_reject_desc",
   request_changes: "ads_console_request_changes_desc",
-  delete: "ads_console_delete_desc",
-  undelete: "ads_console_undelete_desc",
   start: "ads_console_start_desc",
   end: "ads_console_end_free_desc",
 };
@@ -133,22 +132,8 @@ export function AdsConsoleDetailPage({
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [choiceAction, setChoiceAction] = useState<AdsConsoleApiAction | null>(null);
-  /** 쓰기 권한 = ads 키 (접근표 `/admin/advertising/ads` action). 배달 광고·매장 팝업은 business 키를 처리기가 판정 */
-  const adsGuard = useAdminWriteGuard("/admin/advertising/ads");
-  /** 상위노출은 옛 화면 접근표(같은 ads 키)를 그대로 — 거래 메뉴만 보는 관리자 규칙(TRADE 보기)과 같은 판정 */
-  const tradeBoostGuard = useAdminWriteGuard("/admin/trade/promotions");
-  const communityBoostGuard = useAdminWriteGuard("/admin/community/promotions");
-  /** 이벤트 배너는 옛 이벤트 배너 화면 접근표(같은 ads 키) — 그 목록 주소는 이 화면으로 넘어온다 */
-  const eventBannerGuard = useAdminWriteGuard("/admin/platform-promotion/banners");
-  const writeGuard =
-    kind === "trade_promotion"
-      ? tradeBoostGuard
-      : kind === "community_promotion"
-        ? communityBoostGuard
-        : kind === "event_hero" || kind === "feed_event"
-          ? eventBannerGuard
-          : adsGuard;
-  const businessKind = kind === "delivery_banner" || kind === "delivery_sponsored" || kind === "popup_owner";
+  /** 쓰기 권한 — 목록과 같은 확인(`useAdsConsoleWriteGuard` · 배달 광고·매장 팝업은 처리기가 business 키 판정) */
+  const writeGuard = useAdsConsoleWriteGuard();
   const [pending, setPending] = useState(false);
   const [previewRefund, setPreviewRefund] = useState<number | null | undefined>(undefined);
   const [extendLimit, setExtendLimit] = useState<AdsConsoleExtendLimit>(undefined);
@@ -200,6 +185,9 @@ export function AdsConsoleDetailPage({
     },
     [kind, id, lang, item]
   );
+
+  /** 삭제·되살리기 = 목록과 같은 흐름 (미리보기 → 종료 사유 → 확인창 → 실행) */
+  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult });
 
   const runPreview = useCallback(async () => {
     setPreviewRefund(undefined);
@@ -350,13 +338,19 @@ export function AdsConsoleDetailPage({
                     key={b.action}
                     size="sm"
                     variant={variant}
-                    disabled={!b.enabled || pending}
+                    disabled={!b.enabled || pending || deleteFlow.pendingKey != null}
                     title={b.reasonKey ? t(k(b.reasonKey)) : undefined}
                     data-ads-console-action={b.action}
                     onClick={() => {
                       if (!b.enabled) return;
-                      if (!businessKind && !writeGuard.guard()) return;
+                      if (!writeGuard(kind)) return;
                       const a = b.action as AdsConsoleApiAction;
+                      if (a === "delete" || a === "undelete") {
+                        setChoiceAction(null);
+                        void (a === "delete" ? deleteFlow.startDelete(row) : deleteFlow.startUndelete(row));
+                        return;
+                      }
+                      deleteFlow.cancel();
                       if (adsConsoleActionNeedsChoice(a, item.endHasRefundChoice === true)) {
                         setChoiceAction(a);
                         if (a === "extend_free" || a === "extend_paid") void loadExtendLimit();
@@ -385,6 +379,8 @@ export function AdsConsoleDetailPage({
               </ul>
             ) : null}
           </div>
+
+          {deleteFlow.panel}
 
           {choiceAction ? (
             <AdsConsoleActionPanel

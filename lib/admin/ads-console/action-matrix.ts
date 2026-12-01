@@ -208,9 +208,10 @@ export const ADS_CONSOLE_KIND_CAPS: Readonly<Record<AdsConsoleKind, AdsConsoleKi
 export const ADS_CONSOLE_STATUS_ACTIONS: Readonly<Record<AdsConsoleStatus, readonly AdsConsoleAction[]>> = {
   draft: ["edit", "start", "delete"],
   pending: ["approve", "reject", "request_changes", "end", "delete"],
-  scheduled: ["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid", "copy"],
-  live: ["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid", "copy"],
-  paused: ["resume", "edit", "end", "sanction_end"],
+  // 노출 중·예약·일시중지 삭제 = 종료하고 삭제 (`admin_ad_delete` end_and_soft — 기존 종료 함수의 귀책·환급 규칙 + 삭제 표시 · Owner 2026-12-01)
+  scheduled: ["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid", "copy", "delete"],
+  live: ["edit", "pause", "end", "sanction_end", "extend_free", "extend_paid", "copy", "delete"],
+  paused: ["resume", "edit", "end", "sanction_end", "delete"],
   ended: ["copy", "delete"],
   rejected: ["copy", "delete"],
   deleted: ["undelete"],
@@ -375,6 +376,11 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
     default:
       return null;
   }
+}
+
+/** 삭제가 「종료하고 삭제」인 상태 (노출 중·예약·일시중지) — 확인창 방식은 DB 미리보기(`plan.mode`)가 정한다 */
+export function adsConsoleDeleteEndsFirst(status: AdsConsoleStatus): boolean {
+  return status === "live" || status === "scheduled" || status === "paused";
 }
 
 /** 상태 × 종류 → 버튼 목록 (5-1 순서). */
