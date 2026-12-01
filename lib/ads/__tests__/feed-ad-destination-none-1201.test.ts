@@ -60,17 +60,42 @@ describe("노출 거름", () => {
       slides: [slide],
     }) as never;
 
-  it("그림만 소재 = 라운지는 노출 · 마켓은 뺀다 (DB 조회 없음)", async () => {
+  it("배너는 연결 상태와 상관없이 나온다 — 그림만 소재는 라운지·마켓 모두 그대로 (DB 조회 없음 · Owner 2026-12-01)", async () => {
     expect(feedAdDestinationCheckKey({ destinationType: "none", destinationId: "", destinationUrl: "" })).toEqual({ kind: "image_only" });
     const sb = {} as SupabaseClient;
     const out = await filterFeedAdCampaignsByDestination(sb, [camp("c-1", "community"), camp("t-1", "trade")]);
-    expect(out.map((c: { id: string }) => c.id)).toEqual(["c-1"]);
+    expect(out.map((c: { id: string }) => c.id)).toEqual(["c-1", "t-1"]);
   });
 
-  it("옛 「없음」(빈 앱 화면)은 라운지여도 그대로 뺀다", async () => {
+  it("깨진 연결(빈 앱 화면)도 배너는 나오고 연결만 끊긴다(그림만)", async () => {
     const legacy = { ...(camp("c-2", "community") as object), destinationType: "internal_page" } as never;
-    const out = await filterFeedAdCampaignsByDestination({} as SupabaseClient, [legacy]);
-    expect(out).toEqual([]);
+    const out = (await filterFeedAdCampaignsByDestination({} as SupabaseClient, [legacy])) as unknown as {
+      id: string;
+      slides: { destinationType: string }[];
+    }[];
+    expect(out.map((c) => c.id)).toEqual(["c-2"]);
+    expect(out[0]!.slides[0]!.destinationType).toBe("none");
+  });
+
+  it("연결된 글이 숨김이어도 배너는 나오고 연결만 끊긴다 (12-01 운영: 소개 글 숨김 → 배너 0개 재발 방지)", async () => {
+    const linked = {
+      ...(camp("c-3", "community") as object),
+      destinationType: "community_post",
+      destinationId: "11111111-1111-4111-8111-111111111111",
+    } as never;
+    const hiddenPostSb = {
+      from: () => ({
+        select: () => ({
+          in: async () => ({ data: [{ id: "11111111-1111-4111-8111-111111111111", status: "hidden", is_hidden: true, is_deleted: false }], error: null }),
+        }),
+      }),
+    } as unknown as SupabaseClient;
+    const out = (await filterFeedAdCampaignsByDestination(hiddenPostSb, [linked])) as unknown as {
+      id: string;
+      slides: { destinationType: string }[];
+    }[];
+    expect(out.map((c) => c.id)).toEqual(["c-3"]);
+    expect(out[0]!.slides[0]!.destinationType).toBe("none");
   });
 });
 

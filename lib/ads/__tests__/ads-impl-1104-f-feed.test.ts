@@ -122,13 +122,19 @@ describe("PV-3 공개 응답 · DS-3 · DS-4 노출 단계 대상 확인", () =>
     });
   }
 
-  it("서버가 기간 안 · 목적지 있음 · 대상 공개인 것만 보낸다 (없음·삭제 글·끝난 이벤트·비공개 매장·기간 끝 제외)", async () => {
+  it("서버는 기간 안인 배너를 모두 보낸다 — 연결 대상이 없음·삭제 글·끝난 이벤트·비공개 매장이면 배너는 나오고 연결만 끊는다 (Owner 2026-12-01 「연결된 글과 배너는 상관없다」) · 기간 끝은 제외", async () => {
     const fake = seed();
     sbRef.current = fake.sb;
     const res = await activeGET(new NextRequest("http://x/api/feed-ads/active?domain=trade&placement=TRADE_HOME&pool=1"));
     const j = (await res.json()) as { campaigns: Row[]; validUntil: string | null };
-    expect(j.campaigns.map((c) => c.id)).toEqual(["c-ok"]);
-    expect(j.campaigns[0]!.advertiserName).toBe("좋은 매장");
+    const ids = j.campaigns.map((c) => c.id as string).sort();
+    expect(ids).toEqual(["c-deleted-post", "c-ended-event", "c-none", "c-ok", "c-private-store"].sort());
+    expect(ids).not.toContain("c-expired");
+    const byId = new Map(j.campaigns.map((c) => [c.id as string, c]));
+    expect(byId.get("c-ok")!.advertiserName).toBe("좋은 매장");
+    const slideType = (id: string) => ((byId.get(id)!.slides as Row[])[0] as Row).destinationType;
+    for (const id of ["c-none", "c-deleted-post", "c-ended-event", "c-private-store"]) expect(slideType(id), id).toBe("none");
+    expect(slideType("c-ok")).not.toBe("none");
     expect(j.validUntil).toBe(future);
   });
 
