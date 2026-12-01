@@ -250,7 +250,9 @@ export function popupSurfaceOperatorLabel(
   const keys: Record<string, MessageKey> = {
     GLOBAL: "admin_ownership_popup_surface_global",
     COMMUNITY: "admin_ownership_popup_surface_community",
+    MOIM: "ads_v4_b_surface_MOIM",
     TRADE: "admin_ownership_popup_surface_trade",
+    TELRING: "ads_v4_b_surface_TELRING",
     DELIVERY: "admin_ownership_popup_surface_delivery",
     DELIVERY_OWNER: "admin_ownership_popup_surface_delivery_owner",
     ADMIN: "admin_ownership_popup_surface_admin",

@@ -58,8 +58,10 @@ export const FEED_POOL_PLACEMENTS = [
 const SURFACE_PATHNAME: Record<PlatformPopupConsumerSurface, string> = {
   HOME: "/home",
   COMMUNITY: "/philife",
+  MOIM: "/moim",
   TRADE: "/market",
   DELIVERY: "/stores",
+  TELRING: "/community-messenger",
   DELIVERY_OWNER: "/stores/owner",
   ADMIN: "/admin",
   MYPAGE: "/mypage",

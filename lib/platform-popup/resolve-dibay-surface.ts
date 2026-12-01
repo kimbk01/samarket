@@ -75,8 +75,10 @@ export function resolveDibaySurface(
 
   if (p === "/admin" || p.startsWith("/admin/")) return "ADMIN";
 
+  // telRING 목록 화면만 광고 자리(Owner 2026-12-01). 대화방·통화 등 하위 경로는 아래 MESSENGER 로 계속 가린다.
+  if (p === "/community-messenger") return "TELRING";
+
   if (
-    p === "/community-messenger" ||
     p.startsWith("/community-messenger/") ||
     p === "/chats" ||
     p.startsWith("/chats/") ||
@@ -109,6 +111,9 @@ export function resolveDibaySurface(
     if (p.includes("/chat")) return "MESSENGER";
     return "ORDER_CRITICAL";
   }
+
+  // 모임은 하단 탭으로는 커뮤니티지만 팝업 영역은 따로 고른다(Owner 2026-12-01)
+  if (p === "/moim" || p.startsWith("/moim/")) return "MOIM";
 
   if (isCommunityMainSurface(p)) {
     return "COMMUNITY";

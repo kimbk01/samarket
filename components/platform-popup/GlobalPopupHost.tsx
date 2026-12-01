@@ -13,10 +13,13 @@ import { useStoresHomeOverlayDeferUntilInput } from "@/lib/stores/use-stores-hom
 import {
   addPlatformPopupSessionBlockedCampaign,
   clearPlatformPopupSessionBlockedCampaigns,
+  clearPlatformPopupSessionEndedSurfaces,
   decidePlatformPopupIdentity,
   getOrCreatePlatformPopupAppSessionId,
   isPlatformPopupSessionBlockedCampaign,
+  isPlatformPopupSessionSurfaceEnded,
   listPlatformPopupSessionBlockedCampaigns,
+  markPlatformPopupSessionSurfaceEnded,
 } from "@/lib/platform-popup/popup-app-session";
 import {
   notePromotionDeviceStateWrite,
@@ -331,6 +334,7 @@ export function GlobalPopupHost() {
       chainLockSurfaceRef.current = null;
       queueRestRef.current = [];
       clearPlatformPopupSessionBlockedCampaigns();
+      clearPlatformPopupSessionEndedSurfaces();
       setWinner(null);
       generationRef.current += 1;
       setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));
@@ -426,6 +430,8 @@ export function GlobalPopupHost() {
     if (hostState === "VISIBLE" || hostState === "READY" || hostState === "RESOLVING") return;
     if (hostState === "DISMISSED" || hostState === "SUPPRESSED" || hostState === "EMPTY") return;
     if (chainLockSurfaceRef.current === runtimeCtx.surface) return;
+    // 계약 PO-2: 이 앱 실행에서 이 화면의 진입 대기열이 이미 끝났다 — 화면을 다녀와도 다시 조회하지 않는다(1회 진입 = N개)
+    if (isPlatformPopupSessionSurfaceEnded(navSurfaceRef.current)) return;
 
     const generation = ++generationRef.current;
     const surfaceAtStart = runtimeCtx.surface;
@@ -571,6 +577,7 @@ export function GlobalPopupHost() {
     // P6: 노출된 첫 칸이 빠졌을 때도 이 화면 잠금 — 새 대기열을 다시 받아 진입당 개수를 넘기지 않게
     if (midQueue || currentShown) {
       chainLockSurfaceRef.current = navSurfaceRef.current;
+      markPlatformPopupSessionSurfaceEnded(navSurfaceRef.current);
       setHostState((s) => reducePlatformPopupHostState(s, { type: "DISMISS" }));
       return;
     }
@@ -643,6 +650,7 @@ export function GlobalPopupHost() {
       } else {
         queueRestRef.current = [];
         chainLockSurfaceRef.current = surfaceAtDismiss;
+        markPlatformPopupSessionSurfaceEnded(surfaceAtDismiss);
         setWinner(null);
         setExposureId(null);
         setHostState((s) =>

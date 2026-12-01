@@ -306,7 +306,7 @@ describe("4. 자리 모델 — 순서·꺼짐·확인 필요", () => {
     expect(hero.used).toBe(2);
   });
 
-  it("팝업은 화면별로 나누고 큰 priority 가 위 · 「전체」 팝업은 5개 화면 모두에", () => {
+  it("팝업은 화면별로 나누고 큰 priority 가 위 · 「전체」 팝업은 6개 화면 모두에(모임 분리 2026-12-01)", () => {
     const model = projectPlacements(
       baseInput({
         ledger: [
@@ -316,7 +316,7 @@ describe("4. 자리 모델 — 순서·꺼짐·확인 필요", () => {
       })
     );
     const popup = model.spots.find((s) => s.key === "app_popup")!;
-    expect(popup.targets.map((t) => t.key)).toEqual(["HOME", "COMMUNITY", "TRADE", "DELIVERY", "MYPAGE"]);
+    expect(popup.targets.map((t) => t.key)).toEqual(["HOME", "COMMUNITY", "MOIM", "TRADE", "DELIVERY", "MYPAGE"]);
     expect(popup.targets.find((t) => t.key === "TRADE")!.items.map((i) => i.id)).toEqual(["t", "g"]);
     expect(popup.targets.find((t) => t.key === "HOME")!.items.map((i) => i.id)).toEqual(["g"]);
     expect(popup.used).toBe(2);

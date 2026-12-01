@@ -76,8 +76,12 @@ export const PLATFORM_POPUP_TARGET_SURFACES = [
   /** 앱 홈 `/`·`/home` (Owner 「구현 시작」 2026-11-09) — DB 허용값 마이그레이션 20271109120100 */
   "HOME",
   "COMMUNITY",
+  /** 모임 `/moim` — 정보 공유와 따로 고른다 (Owner 2026-12-01 · 마이그레이션 20271201200000) */
+  "MOIM",
   "TRADE",
   "DELIVERY",
+  /** telRING 목록 `/community-messenger` — 대화방·통화 화면은 MESSENGER/CALL 로 계속 가림 (Owner 2026-12-01) */
+  "TELRING",
   "DELIVERY_OWNER",
   "ADMIN",
   "MYPAGE",
@@ -91,8 +95,10 @@ export type PlatformPopupTargetSurface = (typeof PLATFORM_POPUP_TARGET_SURFACES)
 export const PLATFORM_POPUP_CONSUMER_SURFACES = [
   "HOME",
   "COMMUNITY",
+  "MOIM",
   "TRADE",
   "DELIVERY",
+  "TELRING",
   "DELIVERY_OWNER",
   "ADMIN",
   "MYPAGE",
@@ -108,6 +114,8 @@ export const PLATFORM_POPUP_GLOBAL_SURFACES = [
   /** 홈이 생기기 전 `/`·`/home` 은 COMMUNITY 로 판정되어 「전체」에 들어 있었다 — 같은 동작 유지 */
   "HOME",
   "COMMUNITY",
+  /** 모임은 예전에 COMMUNITY 로 판정되어 「전체」에 들어 있었다 — 같은 동작 유지. telRING 은 직접 고를 때만 */
+  "MOIM",
   "TRADE",
   "DELIVERY",
   "MYPAGE",
