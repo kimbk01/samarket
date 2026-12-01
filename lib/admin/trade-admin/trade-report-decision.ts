@@ -8,6 +8,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { callTradeAdminRpc, type TradeRpcResult } from "@/lib/admin/trade-admin/trade-admin-rpc";
 import { publishTradeListingVisibility } from "@/lib/trade/listing-visibility/listing-visibility-server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const TRADE_REPORT_DECISIONS = ["reject", "hide", "warn", "restrict"] as const;
 export type TradeReportDecision = (typeof TRADE_REPORT_DECISIONS)[number];
@@ -43,7 +44,7 @@ export async function decideTradeReport(
     userAgent: string | null;
   }
 ): Promise<TradeRpcResult> {
-  return callTradeAdminRpc(sb, "admin_decide_trade_report", {
+  const res = await callTradeAdminRpc(sb, "admin_decide_trade_report", {
     p_report_id: input.reportId,
     p_actor_id: input.actorId,
     p_action: input.decision,
@@ -55,6 +56,17 @@ export async function decideTradeReport(
     p_user_agent: input.userAgent,
     p_target_user_id: input.targetUserId,
   });
+  /** 글을 숨겼으면 글 상세 공유 캐시를 지운다 — DB 함수와 같은 글(`coalesce(product_id, target_id)`) */
+  if (res.ok && res.data.post_hidden === true) {
+    try {
+      const { data } = await sb.from("reports").select("product_id, target_id").eq("id", input.reportId).maybeSingle();
+      const rep = (data ?? {}) as { product_id?: string | null; target_id?: string | null };
+      invalidateTradePostDetailSharedCache([rep.product_id ?? rep.target_id ?? null]);
+    } catch {
+      /* 60초 자연 만료 */
+    }
+  }
+  return res;
 }
 
 /** 기존 통합 신고 화면의 action_type → 거래 신고 처리 */

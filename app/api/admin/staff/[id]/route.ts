@@ -18,6 +18,7 @@ import {
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import type { AdminRole } from "@/lib/admin-menu-config";
 import { isPrivilegedAdminRole } from "@/lib/auth/admin-policy";
+import { invalidateTradeSellerPublicSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -130,6 +131,8 @@ export async function PATCH(
       if (updateErr) {
         return NextResponse.json({ ok: false, error: updateErr.message }, { status: 500 });
       }
+      /** 이름이 바뀌었을 수 있다 — 뒤 단계가 실패해도 거래 상세 판매자 공개 정보 공유 캐시는 지운다 */
+      invalidateTradeSellerPublicSharedCache([staffId]);
     }
 
     if (body.permissions && !isSuperAdminRole(effectiveRole)) {

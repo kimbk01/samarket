@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin/community-admin/community-post-admin-patch";
 import { COMMUNITY_POST_PIN_CLEAR_PATCH } from "@/lib/admin/community-admin/community-post-pin";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -98,6 +99,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
       },
       after: patch,
     });
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, post: after, auditOk: audit.ok });
   }
 

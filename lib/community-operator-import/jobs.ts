@@ -13,6 +13,7 @@ import { publishImportedArticle } from "./publish";
 import { loadRules } from "./rules";
 import { loadManagedSource } from "./source-store";
 import type { ContentPolicy, OperatorDraftEdit, OperatorNormalizedArticle } from "./types";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const JOBS_TABLE = "community_import_jobs";
 export const JOB_ITEMS_TABLE = "community_import_job_items";
@@ -294,6 +295,7 @@ async function processItem(
       .eq("origin_kind", "imported")
       .select("id");
     if (error) return { status: "failed", message: error.message };
+    invalidateCommunityPostDetailSharedCache([postId]);
     return data?.length ? { status: "done", message: null, postId } : { status: "skipped", message: "post_not_imported" };
   }
 

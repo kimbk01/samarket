@@ -32,6 +32,7 @@ import {
 import { applyCommunityPointReclaimOnPostAdminRemove } from "@/lib/points/community-point-bridge";
 import { mergePostBodyImages } from "@/lib/philife/post-body-images";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const COMMUNITY_POST_ADMIN_ROW_SELECT =
   "id, user_id, origin_kind, status, is_reported, title, content, content_blocks, images, thumbnail_url, topic_id, topic_slug, category, " +
@@ -389,6 +390,7 @@ export async function applyCommunityPostAdminPatch(
     }
   }
 
+  invalidateCommunityPostDetailSharedCache([input.postId]);
   return {
     status: 200,
     body: {

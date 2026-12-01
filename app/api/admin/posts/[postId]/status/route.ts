@@ -6,6 +6,7 @@ import { callTradeAdminRpc, tradeAuditMetaArgs } from "@/lib/admin/trade-admin/t
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -133,6 +134,7 @@ export async function POST(
     if (!res.ok) return res.response;
     /** 설계 §1-3: 공개 자격 변경 방송 */
     await publishTradeListingVisibilityForModeration(postId, String(res.data.moderation_state ?? ""));
+    invalidateTradePostDetailSharedCache([postId]);
     return NextResponse.json({ ok: true, status: res.data.status ?? null, moderationState: res.data.moderation_state ?? null });
   }
 
@@ -192,5 +194,6 @@ export async function POST(
     },
   });
 
+  invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({ ok: true, soldBuyerId: resolvedSoldBuyer, ...(audit.ok ? {} : { auditWarning: true }) });
 }

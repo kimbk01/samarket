@@ -8,6 +8,7 @@ import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-serv
 import { resolveTradePostLocationForUser } from "@/lib/trade/location/resolve-trade-post-location.server";
 import { deriveTradeLifecycleStatus, type TradeLifecycleStatus } from "@/lib/trade/trade-lifecycle-policy";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 /** 일괄 변경 대상 = 아직 끝나지 않은 판매 글만 (L1 2026-11-09 — 이전: 판매 완료·숨김·취소 글까지 모두 변경) */
 const BULK_REGION_EXCLUDED: ReadonlySet<TradeLifecycleStatus> = new Set(["completed", "hidden", "cancelled"]);
@@ -67,6 +68,7 @@ export async function POST() {
     updatedCount += Array.isArray(upd.data) ? upd.data.length : 0;
   }
 
+  invalidateTradePostDetailSharedCache(targetIds);
   return NextResponse.json({
     ok: true,
     updatedCount,

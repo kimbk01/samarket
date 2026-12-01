@@ -396,8 +396,27 @@ export function PostDetailView({
   const sellerSheetEditLocked = ownerEditLockedFromPost(ownerMenuPost);
   const sellerSheetDeleteLocked = ownerDeleteLockedFromPost(ownerMenuPost);
 
+  /**
+   * 조회수·관심 수는 조회 기록 응답의 실제 값으로 바꾼다 — 첫 화면 글 행은 서버 공유 캐시(최대 60초)라
+   * 숫자는 캐시 밖에서 맞춘다 (설계 2026-12-01 §6).
+   */
+  const [liveViewCount, setLiveViewCount] = useState<number | null>(null);
+  /** 하트를 누른 뒤에는 조회 기록 응답(더 옛 값)으로 관심 수를 덮지 않는다 (재감사 2026-12-01) */
+  const favoriteTouchedRef = useRef(false);
   useEffect(() => {
-    incrementPostViewCount(post.id);
+    let alive = true;
+    setLiveViewCount(null);
+    favoriteTouchedRef.current = false;
+    void incrementPostViewCount(post.id).then((counts) => {
+      if (!alive || !counts) return;
+      if (typeof counts.view_count === "number") setLiveViewCount(counts.view_count);
+      if (typeof counts.favorite_count === "number" && !favoriteTouchedRef.current) {
+        setFavoriteTotal(Math.max(0, counts.favorite_count));
+      }
+    });
+    return () => {
+      alive = false;
+    };
   }, [post.id]);
 
   useEffect(() => {
@@ -776,6 +795,7 @@ export function PostDetailView({
       const detail = (event as CustomEvent<PostFavoriteChangedDetail>).detail;
       if (detail?.postId !== post.id || typeof detail.isFavorite !== "boolean") return;
       setIsFavorite(detail.isFavorite);
+      favoriteTouchedRef.current = true;
       if (typeof detail.favoriteCount === "number") setFavoriteTotal(detail.favoriteCount);
     };
     window.addEventListener(POST_FAVORITE_CHANGED_EVENT, onFav);
@@ -787,6 +807,7 @@ export function PostDetailView({
   const handleFavorite = useCallback(async () => {
     if (favoriteBusyRef.current) return;
     favoriteBusyRef.current = true;
+    favoriteTouchedRef.current = true;
     try {
       await requireAction("trade_favorite", async () => {
         const uid = (await getCurrentUserIdForDb())?.trim() || null;
@@ -799,6 +820,7 @@ export function PostDetailView({
           setIsFavorite(prevFavorite);
         } else {
           setIsFavorite(res.isFavorite);
+          favoriteTouchedRef.current = true;
           if (typeof res.favoriteCount === "number") setFavoriteTotal(res.favoriteCount);
         }
       });
@@ -1352,7 +1374,7 @@ export function PostDetailView({
   );
 
   const detailFooterMetaParts = [
-    post.view_count != null && tradeDetailViewsLine(t, post.view_count),
+    (liveViewCount ?? post.view_count) != null && tradeDetailViewsLine(t, (liveViewCount ?? post.view_count) as number),
     favoriteTotal > 0 && tradeDetailFavoritesLine(t, favoriteTotal),
   ].filter(Boolean) as string[];
 

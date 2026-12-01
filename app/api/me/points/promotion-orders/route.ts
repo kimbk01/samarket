@@ -31,6 +31,7 @@ import {
 } from "@/lib/points/promotion-order-history";
 import { invalidPeriodResponse } from "@/lib/stores/commission/period-input-response";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -551,13 +552,14 @@ async function purchaseTradePromotion(
       p_user_nickname: input.userNickname,
       p_target_title: input.targetTitle,
     });
+    invalidatePromotionLiveSharedCache();
     const missing =
       v2.error &&
       (v2.error.message?.includes("purchase_member_content_promotion_v2") ||
         v2.error.message?.includes("Could not find the function"));
     if (!missing) return v2;
   }
-  return sb.rpc("purchase_member_content_promotion", {
+  const legacy = await sb.rpc("purchase_member_content_promotion", {
     p_user_id: input.userId,
     p_target_id: input.targetId,
     p_product_id: product.id,
@@ -569,4 +571,6 @@ async function purchaseTradePromotion(
     p_user_nickname: input.userNickname,
     p_target_title: input.targetTitle,
   });
+  invalidatePromotionLiveSharedCache();
+  return legacy;
 }

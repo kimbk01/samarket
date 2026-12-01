@@ -56,7 +56,10 @@ describe("B-D2 (Owner 2026-11-05) — 고정 글이 뒤 페이지 일반 목록�
 describe("O-3 상세 화면 「광고」", () => {
   it("거래 상세: 판매자 프로필과 동시에 광고 중 여부를 읽어 meta 로 표시", () => {
     const svc = read("services/trade/trade-detail.service.ts");
-    expect(svc).toMatch(/Promise\.all\(\[\s*loadSellerPublicProfile\(clients, sellerId\),\s*isPostEligibleForPromotionBoost/);
+    /** 글 상세 공유 캐시(2026-12-01): 판매자 공개 정보·광고 여부는 공유 캐시를 거치되 같은 Promise.all 안에서 동시에 */
+    expect(svc).toMatch(
+      /Promise\.all\(\[\s*readTradeSellerPublicShared\(sellerId,[\s\S]*?loadSellerPublicProfile\(clients, sellerId\)[\s\S]*?isPostEligibleForPromotionBoost\(item\.status, item\.seller_listing_state\)\s*\?\s*readTradePromotionLiveShared\(itemId\)/
+    );
     expect(svc).toContain("promotion_projection: TRADE_PROMOTION_PROJECTION");
     /** F-F (2026-11-04): 광고 표시 + 지금 상위노출 대상(판매완료·숨김 제외)일 때만 */
     expect(read("components/post/PostDetailView.tsx")).toContain(

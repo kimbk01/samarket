@@ -31,6 +31,7 @@ import type { TradeListingThreadNotice } from "@/lib/trade/trade-listing-thread-
 import { publishTradePostListingUpdateFromServer } from "@/lib/trade/trade-post-listing-broadcast-server";
 import { postStatusForSellerListingState } from "@/lib/trade/posts-listing-write-fields";
 import { recordMessengerMonitoringEvent } from "@/lib/community-messenger/monitoring/server-store-record";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const ALLOWED: SellerListingState[] = ["inquiry", "negotiating", "reserved", "completed"];
 
@@ -299,6 +300,7 @@ export async function POST(
           postStatus,
           postTitle: typeof prevRow.title === "string" ? prevRow.title : null,
         });
+        invalidateTradePostDetailSharedCache([postId]);
         return NextResponse.json({
           ok: true,
           sellerListingState: nextState,
@@ -355,6 +357,7 @@ export async function POST(
           postStatus,
           postTitle: typeof prevRow.title === "string" ? prevRow.title : null,
         });
+        invalidateTradePostDetailSharedCache([postId]);
         return NextResponse.json({
           ok: true,
           sellerListingState: nextState,
@@ -404,6 +407,7 @@ export async function POST(
     syncSummaries: (input) => syncTradeSummaryStateBestEffort({ sbAny, ...input }),
   });
 
+  invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({
     ok: true,
     sellerListingState: nextState,

@@ -4,6 +4,7 @@ import { clientSafeInternalErrorMessage } from "@/lib/http/api-route";
 import { verifyCronRequestAuthorization } from "@/lib/security/cron-auth";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { rejectCronIfSideEffectsBlocked } from "@/lib/security/cron-side-effect-gate";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ async function runTradePromotionExpire(req: Request) {
   }
   try {
     const { data, error } = await sb.rpc("expire_trade_promotion_orders");
+    invalidatePromotionLiveSharedCache();
     if (error) throw new Error(error.message);
     /**
      * A-DB TB-09: 하루 1회(09:00 PHT 창)만 「내일 끝나요」·「끝났어요」 알림 — 만료 뒤에 돌려 방금 끝난 주문도 포함.

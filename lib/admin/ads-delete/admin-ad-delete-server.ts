@@ -23,6 +23,7 @@ import {
 import { translate } from "@/lib/i18n/messages";
 import { notifyCommunityPromotionEnded } from "@/lib/notifications/notify-community-moderation";
 import { notifyTradePromotionDecision } from "@/lib/notifications/notify-trade-moderation";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -114,6 +115,7 @@ export async function handleAdminAdDelete(req: Request): Promise<NextResponse> {
     p_fault: faultFromBody(parsed.raw),
     p_preview: preview,
   });
+  invalidatePromotionLiveSharedCache();
   if (error) {
     // 종료 단계 실패는 DB 가 예외로 전부 되돌린다(admin_ad_delete_end_failed) — 원문은 로그만.
     console.error("[admin/ads/delete] rpc failed", error.message);
@@ -164,6 +166,7 @@ export async function handleAdminAdUndelete(req: Request): Promise<NextResponse>
     p_admin: gate.actor.userId,
     p_reason: parsed.reason,
   });
+  invalidatePromotionLiveSharedCache();
   if (error) {
     console.error("[admin/ads/undelete] rpc failed", error.message);
     return adminAdDeleteError("undelete_failed");

@@ -28,6 +28,7 @@ import {
 import { POST_IMAGES_BUCKET } from "@/lib/media/post-images-storage-ownership";
 import { storageTargetsHashIdentity } from "@/lib/admin/data-reset/resolve-storage-objects-for-reset";
 import { syncTradeRoomItemStateLabelsForPosts } from "@/lib/trade/listing-visibility/listing-visibility-room-sync";
+import { invalidateAllPostDetailSharedCaches } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type ExecuteDomainResetInput = {
   sb: SupabaseClient;
@@ -577,6 +578,7 @@ export async function executeDomainReset(
   });
   phases.push({ phase: "AUDIT", status: "PASS", detail: "audit_logs_appended" });
 
+  invalidateAllPostDetailSharedCaches();
   return {
     ok: overall === "SUCCESS",
     overall,

@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -75,6 +76,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       before: beforeRow ? Object.fromEntries(Object.keys(patch).map((k) => [k, beforeRow[k] ?? null])) : null,
       after: Object.fromEntries(Object.keys(patch).map((k) => [k, afterRow[k] ?? null])),
     });
+    invalidateAllCommunityPostDetailSharedCache();
     return NextResponse.json({ ok: true, section: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
@@ -120,6 +122,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       before: (beforeDel ?? null) as Record<string, unknown> | null,
       after: null,
     });
+    invalidateAllCommunityPostDetailSharedCache();
     return NextResponse.json({ ok: true, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });

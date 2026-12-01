@@ -5,6 +5,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type CommunityPromotionFault = "operator" | "member";
 
@@ -90,6 +91,7 @@ export async function callAdminPromotionEnd(
     p_reason: input.reason,
     p_preview: input.preview === true,
   });
+  invalidatePromotionLiveSharedCache();
   if (error) return { ok: false, error: error.message, httpStatus: 500 };
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok !== true) {

@@ -38,7 +38,9 @@ describe("increment-view T3 1단계", () => {
 
   it("조회수만 +1, updated_at 은 쓰지 않음", async () => {
     const res = await call();
-    expect(res.status).toBe(204);
+    /** 공유 캐시 1단계(2026-12-01): 지금 조회수·관심 수를 응답으로 돌려준다 */
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ view_count: 12, favorite_count: 0 });
     expect(update).toHaveBeenCalledTimes(1);
     expect(update).toHaveBeenCalledWith({ view_count: 12 });
     expect(Object.keys(update.mock.calls[0][0] as object)).not.toContain("updated_at");

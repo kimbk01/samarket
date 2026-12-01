@@ -36,6 +36,7 @@ import type { TradeJobColumnPayload } from "@/lib/posts/trade-job-db-fields";
 import { tradeJobColumnsForInsert } from "@/lib/posts/trade-job-db-fields";
 import { assertActiveTradeNationalLgu } from "@/lib/trade/location/national/assert-active-trade-national-lgu";
 import { resolveTradePostLocationForUser } from "@/lib/trade/location/resolve-trade-post-location.server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 type PatchBody = {
   categoryId?: string;
@@ -323,6 +324,7 @@ export async function PATCH(
     return ownerTradeUpdateFail("save_failed", 500);
   }
 
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({
     ok: true,
     tradeLifecycleStatus: lifecycle,

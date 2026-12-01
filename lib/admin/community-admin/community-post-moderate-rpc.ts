@@ -12,6 +12,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import type { RunningCommunityPromotion } from "@/lib/admin/community-admin/community-promotion-admin";
 import { notifyCommunityPromotionEnded } from "@/lib/notifications/notify-community-moderation";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const ADMIN_COMMUNITY_POST_MODERATE_RPC = "admin_community_post_moderate" as const;
 
@@ -121,6 +122,7 @@ export async function moderateCommunityPostWithPromotions(
     };
   }
   const postRaw = payload.post && typeof payload.post === "object" ? (payload.post as Record<string, unknown>) : null;
+  invalidateCommunityPostDetailSharedCache([input.postId]);
   return {
     ok: true,
     endedOrders: parseEndedOrders(payload.ended_orders),

@@ -14,6 +14,7 @@ import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { publishTradeListingVisibility } from "@/lib/trade/listing-visibility/listing-visibility-server";
+import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -108,6 +109,7 @@ export async function POST(
       before: before as Record<string, unknown>,
       after: { seller_listing_state: "inquiry", moderation_state: patch.moderation_state ?? (before as { moderation_state?: string }).moderation_state },
     });
+    invalidateTradePostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, ...(audit.ok ? {} : { auditWarning: true }) });
   }
 
@@ -207,5 +209,6 @@ export async function POST(
     after: { seller_listing_state: "completed", sold_buyer_id: soldBuyerId },
   });
 
+  invalidateTradePostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, soldBuyerId, ...(audit.ok ? {} : { auditWarning: true }) });
 }

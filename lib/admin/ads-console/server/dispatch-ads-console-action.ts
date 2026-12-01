@@ -38,6 +38,7 @@ import { startOperatorFeedAdCampaign } from "@/lib/admin/ads-console/server/star
 import { sanctionEndAd } from "@/lib/ads/sanctions/sanction-end";
 import { adminEndOwnerPopupWithRefund } from "@/lib/ads/sanctions/owner-popup-end";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { adsConsoleEndFault, isAdsConsoleEndReason } from "@/lib/admin/ads-console/end-reasons";
 import type { AdsConsoleRowWithSource } from "@/lib/admin/ads-console/list-model";
 import type { AdsConsoleApiAction, AdsConsoleSanctionReason } from "@/lib/admin/ads-console/types";
@@ -295,6 +296,8 @@ export async function dispatchAdsConsoleAction(
         p_reason: reason,
       });
     }
+    /** 광고 기간이 바뀌었을 수 있다 — 글 상세의 광고 여부 공유 캐시 지움 (공개 콘텐츠 공유 캐시 1단계) */
+    invalidatePromotionLiveSharedCache();
     if (rpc.error) {
       console.error("[ads-console action] promotion period", rpc.error.message);
       return fail("period_update_failed", 500);

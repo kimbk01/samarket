@@ -23,6 +23,7 @@ import {
   chatDataResetIsDetachOnly,
   chatDataResetUsesSoftTombstone,
 } from "@/lib/admin/data-reset/chat-reset-policy";
+import { invalidateAllPostDetailSharedCaches } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type ExecutePrelaunchResetInput = {
   sb: SupabaseClient;
@@ -565,6 +566,7 @@ export async function executePrelaunchReset(
     },
   });
 
+  invalidateAllPostDetailSharedCaches();
   return {
     ok: overall === "PASS",
     plan,

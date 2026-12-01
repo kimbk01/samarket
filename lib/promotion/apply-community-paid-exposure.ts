@@ -18,6 +18,7 @@ import {
   holdPointsForPromotionOrder,
   releaseHeldPointsForPromotionOrder,
 } from "@/lib/promotion/promotion-point-hold-flow";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export type ApplyCommunityPromotionResult =
   | {
@@ -137,6 +138,7 @@ export async function applyCommunityPaidExposurePending(
     domain: "community",
     idempotency_key: key,
   });
+  invalidatePromotionLiveSharedCache();
   if (insErr) {
     return { ok: false, error: insErr.message || "insert_failed" };
   }
@@ -149,6 +151,7 @@ export async function applyCommunityPaidExposurePending(
   });
   if (!hold.ok) {
     await sb.from("point_promotion_orders").delete().eq("id", orderId);
+    invalidatePromotionLiveSharedCache();
     return { ok: false, error: hold.error };
   }
 
@@ -207,6 +210,7 @@ export async function applyCommunityPaidExposureImmediate(
       p_target_title: title,
     }
   );
+  invalidatePromotionLiveSharedCache();
 
   if (rpcErr) {
     if (
@@ -298,6 +302,7 @@ export async function approveCommunityPaidExposure(
     .eq("order_status", "pending_review")
     .select("id")
     .maybeSingle();
+  invalidatePromotionLiveSharedCache();
   if (upd) return { ok: false, error: upd.message };
   if (!updated?.id) {
     const { data: again } = await sb
@@ -354,6 +359,7 @@ export async function rejectCommunityPaidExposure(
     .eq("order_status", "pending_review")
     .select("id")
     .maybeSingle();
+  invalidatePromotionLiveSharedCache();
   if (upd) return { ok: false, error: upd.message };
   if (!updated?.id) return { ok: false, error: "reject_race" };
 
@@ -395,6 +401,7 @@ export async function cancelCommunityPaidExposure(
     .eq("user_id", input.userId)
     .select("id")
     .maybeSingle();
+  invalidatePromotionLiveSharedCache();
   if (upd) return { ok: false, error: upd.message };
   if (!updated?.id) return { ok: false, error: "cancel_race" };
 

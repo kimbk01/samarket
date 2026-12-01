@@ -27,6 +27,7 @@ import {
 import { normalizeToObjectPublicUrl } from "@/lib/media/canonical-image-path";
 import { notifyCommunityContentModerated } from "@/lib/notifications/notify-community-moderation";
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const POST_SELECT =
   "id, user_id, origin_kind, status, title, content, content_blocks, images, thumbnail_url, " +
@@ -289,5 +290,6 @@ export async function deleteCommunityPostImageAsAdmin(
     }
   }
 
+  invalidateCommunityPostDetailSharedCache([postId]);
   return { status: 200, body: { ok: true, post: after, imageId, storage, auditOk: audit.ok } };
 }

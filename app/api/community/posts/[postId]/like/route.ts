@@ -14,6 +14,7 @@ import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-err
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
 import { requireRegistrationForAction } from "@/lib/auth/require-registration-for-action.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -126,6 +127,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
     const { data: postAfter } = await sb.from("community_posts").select("like_count").eq("id", id).maybeSingle();
     const likeCount = Number((postAfter as { like_count?: number } | null)?.like_count ?? 0);
 
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, liked, like_count: likeCount });
   } catch (e) {
     return internalErrorResponse("like_failed", "[community/posts/like]", e);
@@ -156,6 +158,7 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ postId:
     if (delErr) {
       return NextResponse.json({ ok: false, error: "unlike_failed" }, { status: 500 });
     }
+    invalidateCommunityPostDetailSharedCache([id]);
     return NextResponse.json({ ok: true, liked: false });
   } catch {
     return NextResponse.json({ ok: false, error: "unlike_failed" }, { status: 500 });

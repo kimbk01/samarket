@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getMemberPromotionProduct, type MemberPromotionProduct } from "@/lib/points/promotion-products";
 import { assertPromotionTargetOwned } from "@/lib/points/point-promotion-orders-db";
 import { isPostEligibleForPromotionBoost } from "@/lib/promotion/trade-promotion-overlay";
+import { invalidatePromotionLiveSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export function computeTradePromotionActiveWindow(
   nowMs: number,
@@ -104,6 +105,7 @@ export async function applyTradePaidExposurePending(
     p_idempotency_key: key,
     p_hold_label: `거래 상위노출 신청 (${product.durationDays}일)`,
   });
+  invalidatePromotionLiveSharedCache();
   if (error) return { ok: false, error: error.message || "rpc_failed" };
   const r = (data ?? {}) as Record<string, unknown>;
   if (r.ok !== true) return { ok: false, error: String(r.error ?? "apply_failed") };
