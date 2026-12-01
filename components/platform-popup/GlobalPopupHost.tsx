@@ -716,7 +716,9 @@ export function GlobalPopupHost() {
       } else {
         queueRestRef.current = [];
         chainLockSurfaceRef.current = surfaceAtDismiss;
-        markPlatformPopupSessionSurfaceEnded(surfaceAtDismiss);
+        // 진입 끝은 팝업 영역 기준 — 팝업이 떠 있는 채 다른 영역(알림 탭 등)으로 옮겨진 뒤 닫아도 원래 영역에 돌아가 다른 팝업이 뜨지 않게.
+        // 지금 영역은 연속 잠금만(바로 이어 띄우기 금지 · 계약 §6) — 그 영역의 첫 진입 팝업은 다음 진입 때 그대로.
+        markPlatformPopupSessionSurfaceEnded(winner.surface);
         setWinner(null);
         setExposureId(null);
         setHostState((s) =>

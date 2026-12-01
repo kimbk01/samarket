@@ -309,6 +309,26 @@ describe("1회 1팝업 — 노출된 팝업이 잠깐 막혀도 다른 팝업으
     expect(timers.at(-1)?.ms).toBe(4_000);
   });
 
+  it("팝업이 떠 있는 채 다른 영역으로 옮겨진 뒤 × 로 닫아도, 원래 영역에 돌아가면 다른 팝업이 뜨지 않는다", async () => {
+    const telring = resolveDibaySurface("/community-messenger");
+    h.winners = [winner("A", home), winner("B", home)];
+    await go("/");
+    await go("/community-messenger");
+    expect(shown()).toBe("A");
+    await act(async () => {
+      (container.querySelector("[data-close]") as HTMLButtonElement).click();
+    });
+    await settle();
+    expect(shown()).toBeNull();
+    await go("/");
+    expect(shown()).toBeNull();
+    expect(h.impressions.map((i) => i.campaignId)).toEqual(["A"]);
+    // telRING 영역 첫 진입 팝업은 막지 않는다(다음 진입 때)
+    h.winners = [winner("T", telring)];
+    await go("/community-messenger");
+    expect(shown()).toBe("T");
+  });
+
   it("노출 기록에 앱 실행 키를 싣는다(같은 실행 재노출 vs 재실행 판정용)", async () => {
     h.winners = [winner("A", home)];
     await go("/");
