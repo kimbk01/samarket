@@ -68,11 +68,26 @@ describe("비회원 둘러보기 계약 — 앱 안 메뉴·탭이 로그인 화
     }
   });
 
+  it("모임 탭 비회원 = 전체 지역 목록 · 만들기·받은 초대·내 콘텐츠는 회원만 (실기 2026-12-01 「불러오지 못했어요」 결함)", () => {
+    const src = code("components/moim/MoimTabHome.tsx");
+    expect(src).toContain('requireAuthAction("moim_create"');
+    expect(src).toMatch(/if \(!isMember\) \{\s*setInviteCount\(0\)/);
+    expect(src).toContain("mine !== null && isMember");
+    const api = code("app/api/moim/route.ts");
+    expect(api).toContain("allowGuest: true");
+    expect(api).toContain("const allRegions = !g.userId;");
+  });
+
   it("앱 안 입구 화면(알림·주문 내역)은 소개 패널, 회원 전용 하위는 로그인 화면(앱 밖 직접 진입)", () => {
     expect(resolveGuestSurface("/notifications")).toBe("intro_panel");
     expect(resolveGuestSurface("/orders/activity")).toBe("intro_panel");
+    // 모임 — 목록·소개·공개 글 비회원 공개 (Owner 2026-12-01 「권장안으로 진행」, G-7 정정)
     expect(resolveGuestSurface("/moim")).toBe("public");
     expect(resolveGuestSurface("/moim/0b0b0b0b-1111-2222-3333-444444444444")).toBe("public");
+    expect(resolveGuestSurface("/moim/0b0b0b0b-1111-2222-3333-444444444444/posts/1b1b1b1b-1111-2222-3333-444444444444")).toBe("public");
+    expect(resolveGuestSurface("/moim/search")).toBe("public");
+    expect(resolveGuestSurface("/moim/0b0b0b0b-1111-2222-3333-444444444444/posts/new")).toBe(null);
+    expect(resolveGuestSurface("/moim/0b0b0b0b-1111-2222-3333-444444444444/schedules")).toBe(null);
     expect(resolveGuestSurface("/moim/new")).toBe(null);
     expect(resolveGuestSurface("/events")).toBe("public");
     expect(resolveGuestSurface("/community-messenger/rooms/r1")).toBe(null);

@@ -12,7 +12,7 @@ const AREA_UNAVAILABLE = () => NextResponse.json({ ok: false, error: "moim_unkno
 
 /** 모임 목록 — scope=mine(내 모임, 로그인) | local(우리 동네, 대표 주소 시/군) */
 export async function GET(req: NextRequest) {
-  const g = await guardMoimRead(req, { rateKey: "list" });
+  const g = await guardMoimRead(req, { rateKey: "list" , allowGuest: true });
   if (!g.ok) return g.response;
   const sp = req.nextUrl.searchParams;
   const scope = sp.get("scope") === "mine" ? "mine" : "local";

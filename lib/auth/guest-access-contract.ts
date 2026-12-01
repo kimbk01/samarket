@@ -152,11 +152,15 @@ export function resolveGuestSurface(pathname: string): GuestSurfaceView | null {
   /** QR 친구 추가 웹 페이지 — 휴대폰 카메라로 찍은 사람이 로그인 전에도 연다 (설계안 v3 §3.6 · 시안 I). 사진·이름만 보임 */
   if (pathname.startsWith("/f/")) return "public";
   /**
-   * 모임 — 목록(`/moim`)과 모임 소개(`/moim/[id]`) 두 경로만 비회원 공개 (Owner 2026-12-01).
-   * 모임 소개는 비회원용 화면(`MoimPublicView`)이 이미 있다. 글·일정·설정·관리·만들기 하위 경로는 회원 전용.
+   * 모임 — 목록(`/moim`, 비회원 = 전체 지역) · 모임 소개(`/moim/[id]`) · 공개 글(`/moim/[id]/posts/[postId]`) 비회원 공개
+   * (Owner 2026-12-01 「권장안으로 진행」 — 11-14 G-7·R5 B6 「초대 화면만」 정정). 보이는 범위 = 로그인한 비멤버와 같음
+   * (공개 글만·댓글 없음, 읽기 API 6개 `allowGuest`). 가입·만들기·글쓰기·일정·앨범·멤버·설정·관리는 회원 전용.
    */
   if (stripTrailingSlash(pathname) === "/moim") return "public";
+  /** 모임 찾기 — 목록 API(`/api/moim?q=`)만 쓴다(비회원 = 전체 지역) */
+  if (stripTrailingSlash(pathname) === "/moim/search") return "public";
   if (/^\/moim\/[0-9a-f-]{36}\/?$/i.test(pathname)) return "public";
+  if (/^\/moim\/[0-9a-f-]{36}\/posts\/[0-9a-f-]{36}\/?$/i.test(pathname)) return "public";
   /**
    * 초대 랜딩만 비회원 공개 (Owner G-7 2026-11-14 「초대 랜딩만 최소 정보 공개. 가입은 기존 인증·권한 검사」).
    */

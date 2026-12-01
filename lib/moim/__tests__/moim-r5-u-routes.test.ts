@@ -332,14 +332,38 @@ describe("B21 채팅 알림 상태 · C2 초대 확인 · B1 내 글", () => {
   });
 });
 
-describe("B6 비로그인 — 초대 해석만 손님 허용 (구조 확인)", () => {
-  it("구조 확인: guardMoimRead 의 allowGuest 는 app/api/moim/invite/[token] 하나만 · requireLogin 인자는 없다", () => {
-    const token = readFileSync(join(process.cwd(), "app/api/moim/invite/[token]/route.ts"), "utf8");
-    expect(token).toContain("allowGuest: true");
-    for (const f of ["app/api/moim/route.ts", "app/api/moim/[moimId]/route.ts", "app/api/moim/posts/[postId]/route.ts", "app/api/moim/categories/route.ts"]) {
+describe("비회원 읽기 — 초대 해석 + 둘러보기 계약 GET 6개만 손님 허용 (구조 확인 · Owner 2026-12-01 G-7 정정)", () => {
+  const GUEST_READ = [
+    "app/api/moim/invite/[token]/route.ts",
+    "app/api/moim/route.ts",
+    "app/api/moim/categories/route.ts",
+    "app/api/moim/[moimId]/route.ts",
+    "app/api/moim/[moimId]/posts/route.ts",
+    "app/api/moim/posts/[postId]/route.ts",
+    "app/api/moim/posts/[postId]/comments/route.ts",
+  ];
+  it("구조 확인: allowGuest 는 위 7개 파일의 읽기(guardMoimRead)에만 · requireLogin 인자는 없다", () => {
+    for (const f of GUEST_READ) {
       const src = readFileSync(join(process.cwd(), f), "utf8");
-      expect(src).not.toContain("allowGuest");
-      expect(src).not.toContain("requireLogin");
+      expect(src, f).toMatch(/guardMoimRead\(req, \{[^}]*allowGuest: true \}\)/);
+      expect(src, f).not.toContain("requireLogin");
+      // 쓰기는 그대로 로그인 필수
+      expect(src, f).not.toMatch(/guardMoimWrite\([^)]*allowGuest/);
+    }
+  });
+  it("구조 확인: 그 밖 모임 읽기 API 는 손님 허용 없음", () => {
+    const others = [
+      "app/api/moim/invites/route.ts",
+      "app/api/moim/my-content/route.ts",
+      "app/api/moim/[moimId]/members/route.ts",
+      "app/api/moim/[moimId]/schedules/route.ts",
+      "app/api/moim/[moimId]/album/route.ts",
+      "app/api/moim/[moimId]/join-requests/route.ts",
+      "app/api/moim/[moimId]/search/route.ts",
+      "app/api/moim/schedules/[scheduleId]/route.ts",
+    ];
+    for (const f of others) {
+      expect(readFileSync(join(process.cwd(), f), "utf8"), f).not.toContain("allowGuest");
     }
   });
 });

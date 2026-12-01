@@ -208,7 +208,7 @@ export const authUiMessages = {
     auth_login_required_later: "나중에 하기",
     auth_login_required_body_community_write: "글을 작성하려면 로그인이 필요합니다.",
     auth_login_required_body_community_comment: "댓글을 작성하려면 로그인이 필요합니다.",
-    auth_login_required_body_community_like: "좋아요를 누르려면 로그인이 필요합니다.",
+    auth_login_required_body_community_like: "공감하려면 로그인이 필요합니다.",
     auth_login_required_body_community_report: "신고하려면 로그인이 필요합니다.",
     auth_login_required_body_community_bookmark: "글을 저장하려면 로그인이 필요합니다.",
     auth_login_required_body_trade_create_item: "거래 물품을 등록하려면 로그인이 필요합니다.",

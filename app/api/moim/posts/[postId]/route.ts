@@ -12,7 +12,7 @@ type Ctx = { params: Promise<{ postId: string }> };
 export async function GET(req: NextRequest, { params }: Ctx) {
   const postId = requireUuid((await params).postId);
   if (!postId) return moimNotFound();
-  const g = await guardMoimRead(req, { rateKey: "post" });
+  const g = await guardMoimRead(req, { rateKey: "post" , allowGuest: true });
   if (!g.ok) return g.response;
   const found = await getMoimPost(g.sb, postId, g.userId);
   if (!found) return moimNotFound();
