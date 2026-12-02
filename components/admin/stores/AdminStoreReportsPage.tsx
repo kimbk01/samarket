@@ -211,7 +211,9 @@ export function AdminStoreReportsPage() {
       const json = await res.json().catch(() => null);
       if (!json?.ok) {
         const code =
-          res.status === 409 || json?.error === "not_open_or_missing"
+          json?.error === "product_deleted"
+            ? "product_deleted"
+            : res.status === 409 || json?.error === "not_open_or_missing"
             ? "status_changed"
             : res.status === 403
               ? typeof json?.error === "string" && json.error.startsWith("forbidden")

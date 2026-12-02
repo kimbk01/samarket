@@ -203,6 +203,7 @@ export function adminOperatorErrorMessage(
     legacy_setting_retired: catalogPair("admin_this_setting_is_retired_fees_are"),
     auto_action_type_retired: catalogPair("admin_this_auto_action_is_retired_legacy"),
     status_changed: catalogPair("admin_another_admin_changed_the_status_first"),
+    product_deleted: catalogPair("admin_dipick_v2_product_deleted"),
     expected_status_required: catalogPair("admin_this_screen_is_out_of_date"),
     stale_lifecycle: catalogPair("admin_another_admin_acted_first_refresh_and"),
     stale_updated_at: catalogPair("admin_another_admin_edited_this_first_refresh"),
