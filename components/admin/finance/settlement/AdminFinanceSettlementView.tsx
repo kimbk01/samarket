@@ -34,7 +34,13 @@ import {
   type SettlementUnit,
   type StoreLedgerPage,
 } from "@/lib/finance/settlement/settlement-contract";
-import { SettlementCard, SettlementTiles, periodText, useSettlementFetch } from "@/components/admin/finance/settlement/SettlementShared";
+import {
+  SettlementCard,
+  SettlementSourceContext,
+  SettlementTiles,
+  periodText,
+  useSettlementFetch,
+} from "@/components/admin/finance/settlement/SettlementShared";
 import { SettlementMemberPanel } from "@/components/admin/finance/settlement/SettlementMemberPanel";
 import { SettlementStorePanel } from "@/components/admin/finance/settlement/SettlementStorePanel";
 import { SettlementQueuePanel } from "@/components/admin/finance/settlement/SettlementQueuePanel";
@@ -49,13 +55,13 @@ const TABS_ID_BASE = "admin-finance-settlement";
 /** 예전 처리 대기 링크(`/admin/finance#action-required` 등)는 처리 대기 탭으로 연다 */
 const QUEUE_HASHES = new Set(["#action-required", "#coin-withdrawals", "#obligations"]);
 
-type SummaryRoot = { member: MemberLedgerPage; store: StoreLedgerPage; queue: SettlementQueueCounts };
+type SummaryRoot = { member: MemberLedgerPage; store: StoreLedgerPage; queue: SettlementQueueCounts; can_archive?: boolean };
 
 /**
  * 결제·정산 한 화면 (/admin/finance) — 시안 docs/audit/admin-finance-settlement-mockup-2026-12-01.html
  * 위: [운영 현재 | 삭제 전 보관 기록] · 기간(필리핀 날짜) · [이번 달 | 지난달 | 전체] · [실제 | 시험 포함] ·
  *     요약 띠(회원 | 매장) · 탭 [회원] [매장] [처리 대기] [관리자 조치] [보관 기록].
- * 「삭제 전 보관 기록」·「보관 기록」 탭 = 압축 보관함 화면(/admin/finance/archive).
+ * 「삭제 전 보관 기록」 = 같은 화면을 보관 기록 압축본으로 다시 계산(주소 src=archive, 최고관리자만). 「보관 기록」 탭 = 압축 보관함 화면(/admin/finance/archive).
  * 주소: tab · from · to · unit(기본 월) · test · member · store (뒤로 가기로 목록 복귀).
  */
 export function AdminFinanceSettlementView() {
@@ -97,10 +103,13 @@ export function AdminFinanceSettlementView() {
   const summaryQuery = settlementQuery({ view: "summary", from, to, test: includeTest });
   const summary = useSettlementFetch<SummaryRoot>(summaryQuery, "root");
   const actions = useSettlementFetch<SettlementActionPage>(settlementQuery({ view: "actions", limit: 1 }));
+  // 보관 기록은 최고관리자만 — 요약 응답의 can_archive 로 판단(보관 목록을 매번 읽어 403 을 받지 않는다)
+  const canArchive = summary.data?.can_archive === true;
   const [archiveCount, setArchiveCount] = useState<number | null>(null);
   useEffect(() => {
+    if (!canArchive) return;
     let alive = true;
-    // 보관 기록 표 수 — 최고관리자만 읽을 수 있다(그 외는 숫자 없이 탭만)
+    // 보관 기록 표 수 — 최고관리자에게만 읽는다
     void fetch("/api/admin/finance/archive", { credentials: "include", cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { ok?: boolean; items?: ArchiveBackupItem[] } | null) => {
@@ -110,7 +119,7 @@ export function AdminFinanceSettlementView() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [canArchive]);
 
   const setPreset = (p: SettlementPreset) => {
     const r = settlementPresetRange(p);
@@ -118,8 +127,15 @@ export function AdminFinanceSettlementView() {
   };
   const setUnit = (u: SettlementUnit) => patch({ unit: u === SETTLEMENT_DEFAULT_UNIT ? null : u });
   const setIncludeTest = (v: boolean) => patch({ test: v ? "1" : null });
-  const setSource = (archive: boolean) => patch({ src: archive ? "archive" : null, member: null, store: null });
+  const setSource = useCallback(
+    (archive: boolean) => patch({ src: archive ? "archive" : null, member: null, store: null }),
+    [patch]
+  );
   const goArchive = () => router.push(financeArchiveHref());
+  // 시작일이 종료일보다 뒤가 되면 다른 쪽을 같은 날로 맞춘다 (API 400 으로 모든 칸이 오류가 되지 않게)
+  const setFrom = (v: string | null) => patch(v && to && v > to ? { from: v, to: v } : { from: v });
+  const setTo = (v: string | null) => patch(v && from && v < from ? { from: v, to: v } : { to: v });
+  const sourceState = useMemo(() => ({ archive: archiveSrc, canArchive, setArchive: setSource }), [archiveSrc, canArchive, setSource]);
   const goTab = (id: TabId) => patch({ tab: id === "member" ? null : id, member: null, store: null }, "push");
 
   const m = summary.data?.member;
@@ -145,6 +161,7 @@ export function AdminFinanceSettlementView() {
   const period = periodText(from, to, t("admin_fin_settle_period_all"));
 
   return (
+    <SettlementSourceContext.Provider value={sourceState}>
     <div className="min-w-0 space-y-4" data-admin-finance-settlement="1">
       <FinanceAdminNav ko={ko} />
 
@@ -153,9 +170,11 @@ export function AdminFinanceSettlementView() {
           <AdminChipButton selected={!archiveSrc} onClick={() => setSource(false)}>
             {t("admin_fin_settle_src_live")}
           </AdminChipButton>
-          <AdminChipButton selected={archiveSrc} onClick={() => setSource(true)} data-settlement-source-archive="1">
-            {t("admin_fin_settle_src_archive")}
-          </AdminChipButton>
+          {canArchive || archiveSrc ? (
+            <AdminChipButton selected={archiveSrc} onClick={() => setSource(true)} data-settlement-source-archive="1">
+              {t("admin_fin_settle_src_archive")}
+            </AdminChipButton>
+          ) : null}
         </span>
         <input
           type="date"
@@ -163,7 +182,7 @@ export function AdminFinanceSettlementView() {
           className="h-9 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-[13px]"
           value={from ?? ""}
           max={to ?? undefined}
-          onChange={(e) => patch({ from: parseSettlementDay(e.target.value) })}
+          onChange={(e) => setFrom(parseSettlementDay(e.target.value))}
         />
         <span className="text-sam-muted">~</span>
         <input
@@ -172,7 +191,7 @@ export function AdminFinanceSettlementView() {
           className="h-9 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-[13px]"
           value={to ?? ""}
           min={from ?? undefined}
-          onChange={(e) => patch({ to: parseSettlementDay(e.target.value) })}
+          onChange={(e) => setTo(parseSettlementDay(e.target.value))}
         />
         <span className="inline-flex flex-wrap gap-1">
           {(
@@ -209,6 +228,17 @@ export function AdminFinanceSettlementView() {
           </AdminChipButton>
           <AdminChipButton selected={false} onClick={goArchive}>
             {t("admin_fin_settle_src_archive_list")}
+          </AdminChipButton>
+        </div>
+      ) : canArchive ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[13px]"
+          data-settlement-live-bar="1"
+        >
+          <span className="font-bold">{t("admin_fin_settle_src_live")}</span>
+          <span className="text-sam-muted">{t("admin_fin_settle_src_live_bar")}</span>
+          <AdminChipButton selected={false} onClick={() => setSource(true)}>
+            {t("admin_fin_settle_src_archive_view")}
           </AdminChipButton>
         </div>
       ) : null}
@@ -334,6 +364,7 @@ export function AdminFinanceSettlementView() {
             onUnit={setUnit}
             memberId={memberId}
             onOpenMember={(id) => patch({ member: id }, "push")}
+            onAdjusted={() => void summary.reload()}
           />
         ) : tab === "store" ? (
           <SettlementStorePanel
@@ -348,6 +379,8 @@ export function AdminFinanceSettlementView() {
         ) : tab === "queue" ? (
           summary.error ? (
             <AdminErrorState ko={ko} code={summary.error} httpStatus={summary.status} onRetry={() => void summary.reload()} />
+          ) : !queue ? (
+            <AdminLoadingState ko={ko} />
           ) : (
             <SettlementQueuePanel counts={queue} />
           )
@@ -356,5 +389,6 @@ export function AdminFinanceSettlementView() {
         )}
       </div>
     </div>
+    </SettlementSourceContext.Provider>
   );
 }

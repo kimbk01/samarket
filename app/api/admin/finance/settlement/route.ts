@@ -95,7 +95,7 @@ export async function GET(req: NextRequest) {
       console.error("[finance-settlement] summary", m.error?.message ?? "", s.error?.message ?? "", qc.error?.message ?? "");
       return fail();
     }
-    return NextResponse.json({ ok: true, member: m.data, store: s.data, queue: qc.data });
+    return NextResponse.json({ ok: true, member: m.data, store: s.data, queue: qc.data, can_archive: gate.actor.isSuperAdmin });
   }
 
   let rpc: { name: string; args: Record<string, unknown> };

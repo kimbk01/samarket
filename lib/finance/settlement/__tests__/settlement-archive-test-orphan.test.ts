@@ -41,3 +41,27 @@ describe("결제·정산 — 삭제 전 보관 기록 · 시험 지급 · 근거
     expect(SQL).not.toMatch(/\b(insert|update|delete)\s+(into\s+)?(public|archive)\./i);
   });
 });
+
+describe("결제·정산 — 12-02 재감사 결함 수정 (DB 20271202170000)", () => {
+  const FIX = readFileSync("supabase/migrations/20271202170000_admin_finance_settlement_reaudit_fixes.sql", "utf8");
+
+  it("보관 기록 읽기는 jsonb 전체 distinct 없이 recordset 한 번 (병목 1.38초 → 0.025초)", () => {
+    expect(FIX).toContain("jsonb_populate_recordset(p_row, d.payload)");
+    expect(FIX).not.toMatch(/select distinct e\.value/);
+  });
+
+  it("근거 끊김은 uuid 로 비교(색인) · 보관 기록 화면은 보관된 신청 원본도 본다", () => {
+    expect(FIX).toContain("::uuid as id");
+    expect(FIX).not.toMatch(/f\.id::text\s*=/);
+    expect(FIX).toContain("admin_finance_arch(null::public.feed_ad_requests, 'feed_ad_requests')");
+  });
+
+  it("쿠폰 금액은 되돌리지 않은 것만 · 상품권 지급 가능액은 매장별 한 번에 · 정산서 주문 계산 1번", () => {
+    expect(FIX).toContain("filter (where cr.reversed_at is null)");
+    expect(FIX).toContain("admin_finance_gift_available_set(p_archive)");
+    expect(FIX).not.toMatch(/admin_finance_gift_available\(sc\.id/);
+    const settle = FIX.slice(FIX.indexOf("create or replace function public.admin_finance_store_order_settlement("));
+    const body = settle.slice(0, settle.indexOf("$$;"));
+    expect(body.match(/admin_finance_store_order_facts\(/g)?.length).toBe(1);
+  });
+});

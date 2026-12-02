@@ -42,6 +42,8 @@ import {
 } from "@/lib/finance/settlement/settlement-contract";
 import {
   FlagBadge,
+  SettlementEmptyRow,
+  useSettlementSource,
   SettlementCard,
   SettlementPager,
   SettlementTableBox,
@@ -190,11 +192,7 @@ function StoreLedgerTable({
           <StoreCells r={data.totals} />
         </tr>
         {data.rows.length === 0 ? (
-          <tr>
-            <td colSpan={STORE_COLS} className="px-3 py-6 text-center text-sam-muted">
-              {t("admin_fin_settle_store_ledger_empty")}
-            </td>
-          </tr>
+          <SettlementEmptyRow colSpan={STORE_COLS}>{t("admin_fin_settle_store_ledger_empty")}</SettlementEmptyRow>
         ) : (
           data.rows.map((r) => {
             const b = String(r.b ?? "");
@@ -336,6 +334,8 @@ function OrderFlowDrawer({
   onOpenStore: (id: string) => void;
 }) {
   const { t, language } = useI18n();
+  // 보관 기록(지운 주문)은 배달 주문 상세 화면이 없다 → 링크를 숨긴다
+  const src = useSettlementSource();
   const ko = language !== "en";
   const o = order;
   const final = o ? orderStoreFinalPhp(o) : null;
@@ -355,9 +355,11 @@ function OrderFlowDrawer({
             <AdminActionButton variant="secondary" size="sm" onClick={() => onOpenStore(o.store_id)}>
               {t("admin_fin_settle_open_store_settlement")}
             </AdminActionButton>
-            <AdminActionLink variant="primary" size="sm" href={`/admin/stores/orders/${encodeURIComponent(o.order_id)}`}>
-              {t("admin_fin_settle_open_delivery_order")}
-            </AdminActionLink>
+            {src.archive ? null : (
+              <AdminActionLink variant="primary" size="sm" href={`/admin/stores/orders/${encodeURIComponent(o.order_id)}`}>
+                {t("admin_fin_settle_open_delivery_order")}
+              </AdminActionLink>
+            )}
           </span>
         ) : undefined
       }
@@ -474,8 +476,18 @@ function StoreDetail({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  // 아래 장부 첫 쪽과 같은 주소 → 요청 1건으로 함께 받는다 (합계·상품권·Cash·Coin 은 장부 응답에 들어 있다)
   const totals = useSettlementFetch<StoreLedgerPage>(
-    settlementQuery({ view: "store_ledger", from, to, store_id: storeId, test: includeTest, limit: 1 })
+    settlementQuery({
+      view: "store_ledger",
+      from,
+      to,
+      unit,
+      store_id: storeId,
+      test: includeTest,
+      limit: SETTLEMENT_LEDGER_PAGE_SIZE,
+      offset: 0,
+    })
   );
   const [offset, setOffset] = useState(0);
   const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${storeId}`);
@@ -739,8 +751,17 @@ function OwnerViewDrawer({
   const totals = useSettlementFetch<StoreLedgerPage>(
     storeId ? settlementQuery({ view: "store_ledger", from, to, store_id: storeId, limit: 1 }) : null
   );
+  const [ownerOffset, setOwnerOffset] = useState(0);
+  const ownerKey = `${from}|${to}|${storeId}`;
+  const [prevOwnerKey, setPrevOwnerKey] = useState(ownerKey);
+  if (prevOwnerKey !== ownerKey) {
+    setPrevOwnerKey(ownerKey);
+    setOwnerOffset(0);
+  }
   const orders = useSettlementFetch<StoreOrderSettlementPage>(
-    storeId ? settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: 200 }) : null
+    storeId
+      ? settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: SETTLEMENT_ORDER_PAGE_SIZE, offset: ownerOffset })
+      : null
   );
   const d = totals.data;
   const r = d?.totals;
@@ -789,6 +810,17 @@ function OwnerViewDrawer({
               ))
             )}
           </div>
+          {num(orders.data.total) > SETTLEMENT_ORDER_PAGE_SIZE ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-sam-muted">
+              <SettlementPager
+                total={num(orders.data.total)}
+                offset={ownerOffset}
+                pageSize={SETTLEMENT_ORDER_PAGE_SIZE}
+                onOffset={setOwnerOffset}
+                disabled={orders.loading}
+              />
+            </div>
+          ) : null}
           <p className="text-[12px] text-sam-muted">
             {t("admin_fin_settle_owner_view_note", { period: periodText(from, to, t("admin_fin_settle_period_all")) })}
           </p>
@@ -896,8 +928,25 @@ function StoreStatementDrawer({
   const totals = useSettlementFetch<StoreLedgerPage>(
     range ? settlementQuery({ view: "store_ledger", from: range.from, to: range.to, test: includeTest, limit: 1 }) : null
   );
+  const [listOffset, setListOffset] = useState(0);
+  const rangeKey = range ? `${range.from}|${range.to}` : "";
+  const [prevRangeKey, setPrevRangeKey] = useState(rangeKey);
+  if (prevRangeKey !== rangeKey) {
+    setPrevRangeKey(rangeKey);
+    setListOffset(0);
+  }
   const list = useSettlementFetch<StoreListPage>(
-    range ? settlementQuery({ view: "store_list", from: range.from, to: range.to, test: includeTest, active: true, limit: 200 }) : null
+    range
+      ? settlementQuery({
+          view: "store_list",
+          from: range.from,
+          to: range.to,
+          test: includeTest,
+          active: true,
+          limit: SETTLEMENT_LIST_PAGE_SIZE,
+          offset: listOffset,
+        })
+      : null
   );
   const isDay = range != null && range.from === range.to;
   const r = totals.data?.totals;
@@ -962,7 +1011,20 @@ function StoreStatementDrawer({
                 ]}
               />
             </SettlementCard>
-            <SettlementTableBox footer={<span>{t("admin_fin_settle_list_sorted_sales", { n: formatSettlementInt(list.data.total) })}</span>}>
+            <SettlementTableBox
+              footer={
+                <>
+                  <span>{t("admin_fin_settle_list_sorted_sales", { n: formatSettlementInt(list.data.total) })}</span>
+                  <SettlementPager
+                    total={num(list.data.total)}
+                    offset={listOffset}
+                    pageSize={SETTLEMENT_LIST_PAGE_SIZE}
+                    onOffset={setListOffset}
+                    disabled={list.loading}
+                  />
+                </>
+              }
+            >
               <thead>
                 <tr className={SIDE_TH_CLASS.store}>
                   <th className={TH}>{t("admin_fin_settle_store_col")}</th>
