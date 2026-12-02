@@ -78,7 +78,7 @@ export function useCommunityAdminAccess() {
 }
 
 /** 결과 배너 상태 (AdminResultBanner) */
-export type CommunityBannerState = { ok: true; message: string } | { ok: false; code: string } | null;
+export type CommunityBannerState = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
 
 /** 한국어 문장(기존 호출부 호환). 화면에서는 키 `admin_community_post_stale`·`admin_community_list_gone` 을 `t()` 로 쓴다. */
 export const COMMUNITY_STALE_MESSAGE = translate("ko", "admin_community_post_stale");

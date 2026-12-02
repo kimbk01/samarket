@@ -21,6 +21,8 @@ import type { BoardPointPolicy, PointRewardType } from "@/lib/types/point-policy
 import { BOARD_OPTIONS } from "@/lib/point-policies/point-policy-utils";
 
 interface BoardPointPolicyFormProps {
+  /** 저장 버튼 문구 — 정보 공유 화면은 CTA 표준 「정책 저장」 (정보 공유 단독 운영 2단계) */
+  submitLabel?: string;
   initial?: BoardPointPolicy | null;
   onSubmit: (values: Partial<BoardPointPolicy>) => void;
   onCancel?: () => void;
@@ -54,6 +56,7 @@ export function BoardPointPolicyForm({
   onSubmit,
   onCancel,
   disabled = false,
+  submitLabel,
 }: BoardPointPolicyFormProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -398,7 +401,7 @@ export function BoardPointPolicyForm({
           </AdminActionButton>
         )}
         <AdminActionButton type="submit" variant="primary" disabled={disabled}>
-          {adminCta("save", ko)}
+          {submitLabel ?? adminCta("save", ko)}
         </AdminActionButton>
       </div>
     </form>

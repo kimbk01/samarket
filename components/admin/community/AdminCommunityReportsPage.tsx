@@ -106,7 +106,7 @@ export function AdminCommunityReportsPage({
   const qs = useCommunityQueryState();
   const lq = useCommunityListQuery({ extras: REPORT_EXTRAS, keepOnReset: { status: true } });
   const { permissions, isSuperAdmin, loading: meLoading } = useAdminMe();
-  const canModerate = meLoading || communityAreaAllowed(permissions, "moderation", isSuperAdmin);
+  const canModerate = !meLoading && communityAreaAllowed(permissions, "moderation", isSuperAdmin);
   const [openId, setOpenIdState] = useState<string>(highlightId.trim());
   /** 처리 시트 = 주소 `rid` (새로고침·공유해도 같은 신고가 열림). 서버 재조회 없이 주소만 바꾼다. */
   const setOpenId = (id: string) => {

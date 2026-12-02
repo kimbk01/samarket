@@ -224,6 +224,7 @@ export function AdminCommunityPointPoliciesPage() {
                 key={`global:${globalPolicy.id ?? ""}`}
                 initial={globalPolicy}
                 disabled={saving}
+                submitLabel={t("admin_community_point_policy_save_title")}
                 onSubmit={(values) =>
                   void savePolicy(
                     {
@@ -248,6 +249,7 @@ export function AdminCommunityPointPoliciesPage() {
                 key={`qna:${qnaPolicy.id ?? ""}`}
                 initial={qnaPolicy}
                 disabled={saving}
+                submitLabel={t("admin_community_point_policy_save_title")}
                 onSubmit={(values) =>
                   void savePolicy(
                     {
@@ -409,6 +411,7 @@ function TopicOverrideEditor(props: {
           initial={{ ...initial, boardKey: props.slug, boardName: props.name }}
           onCancel={props.onClose}
           disabled={props.saving}
+          submitLabel={t("admin_community_point_policy_save_title")}
           onSubmit={(values) => void props.onSave(values, false)}
         />
       ) : (

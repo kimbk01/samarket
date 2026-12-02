@@ -137,6 +137,14 @@ export function AdminCommunitySectionsPage({
   const onCreate = (e: React.FormEvent) => {
     e.preventDefault();
     void run(async () => {
+      // CTA 표준 §C-0-2: 섹션 추가 = L1 확인 (정보 공유 단독 운영 2단계)
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("save"),
+        ko: true,
+        title: t("admin_community_section_add_confirm_title", { name: name.trim() }),
+        confirmLabel: t("admin_community_section_add_confirm_btn"),
+      });
+      if (!confirmed.ok) return false;
       const res = await fetch("/api/admin/community/sections", {
         method: "POST",
         credentials: "include",
@@ -176,6 +184,14 @@ export function AdminCommunitySectionsPage({
   const saveEdit = () => {
     if (!edit) return;
     void run(async () => {
+      // CTA 표준 §C-0-2: 섹션 수정 저장 = L1 확인 (정보 공유 단독 운영 2단계)
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("save"),
+        ko: true,
+        title: t("admin_community_section_save_confirm_title", { name: edit.name }),
+        confirmLabel: t("admin_community_post_detail_edit_save"),
+      });
+      if (!confirmed.ok) return false;
       const ok = await patchSection(edit, t("admin_community_sections_saved"));
       if (ok) setEdit(null);
       return ok;
@@ -383,7 +399,7 @@ export function AdminCommunitySectionsPage({
                           <AdminActionButton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit({ ...s })}>
                             {t("admin_community_sections_row_edit")}
                           </AdminActionButton>
-                          <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={() => toggleActive(s)}>
+                          <AdminActionButton variant={s.is_active ? "warning" : "secondary"} size="sm" disabled={busy} onClick={() => toggleActive(s)}>
                             {s.is_active ? t("admin_community_topics_disable_btn") : t("admin_community_topics_enable_btn")}
                           </AdminActionButton>
                         </span>

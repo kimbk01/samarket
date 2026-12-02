@@ -122,7 +122,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
   const sp = useSearchParams();
   const backHref = readAdminReturnToFromSearch(sp) ?? COMMUNITY_POSTS_LIST_PATH;
   const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
-  const canContent = meLoading || communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
   const noPermTitle = canContent ? undefined : tr("admin_community_comments_no_perm");
   const { topics } = useCommunityTopicOptions();
   const topicNameOf = useTopicNameOf(topics);
@@ -450,21 +450,15 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
 
   const actionButtons = (
     <div className="flex flex-wrap items-center gap-2" data-community-post-actions="1">
-      {status === "active" ? (
-        <AdminActionButton
-          variant="secondary"
-          className="border-sam-warning text-sam-fg"
-          disabled={!canContent || !!sheet}
-          title={noPermTitle}
-          onClick={() => openSheet("hide")}
-        >
-          {tr("admin_community_post_detail_act_hide")}
-        </AdminActionButton>
-      ) : (
-        <AdminActionButton variant="secondary" disabled={!canContent || !!sheet} title={noPermTitle} onClick={() => openSheet("restore")}>
-          {status === "deleted" ? tr("admin_community_postd_restore_btn") : tr("admin_community_comments_action_restore")}
-        </AdminActionButton>
-      )}
+      {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 이동 링크 → 오른쪽 보조 → 경고 → 위험 (정보 공유 단독 운영 2단계) */}
+      <a
+        href={`/philife/${encodeURIComponent(id)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="mr-auto text-[13px] font-medium text-sam-info hover:underline"
+      >
+        {tr("admin_community_view_on_site")}
+      </a>
       {status === "active" ? (
         pinned ? (
           <AdminActionButton variant="secondary" disabled={!canContent || !!sheet} title={noPermTitle} onClick={() => openSheet("unpin")}>
@@ -476,19 +470,20 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
           </AdminActionButton>
         )
       ) : null}
+      {status === "active" ? (
+        <AdminActionButton variant="warning" disabled={!canContent || !!sheet} title={noPermTitle} onClick={() => openSheet("hide")}>
+          {tr("admin_community_post_detail_act_hide")}
+        </AdminActionButton>
+      ) : (
+        <AdminActionButton variant="secondary" disabled={!canContent || !!sheet} title={noPermTitle} onClick={() => openSheet("restore")}>
+          {status === "deleted" ? tr("admin_community_postd_restore_btn") : tr("admin_community_comments_action_restore")}
+        </AdminActionButton>
+      )}
       {status !== "deleted" ? (
         <AdminActionButton variant="danger" disabled={!canContent || !!sheet} title={noPermTitle} onClick={() => openSheet("delete")}>
           {tr("admin_community_post_detail_act_delete")}
         </AdminActionButton>
       ) : null}
-      <a
-        href={`/philife/${encodeURIComponent(id)}`}
-        target="_blank"
-        rel="noreferrer"
-        className="ml-auto text-[13px] font-medium text-sam-info hover:underline"
-      >
-        {tr("admin_community_view_on_site")}
-      </a>
     </div>
   );
 

@@ -322,7 +322,7 @@ export function AdminMoimPoliciesPage() {
               {t("admin_moim_cancel_edit")}
             </AdminActionButton>
             <AdminActionButton variant="primary" disabled={!changed.length || !allOk} onClick={() => setConfirming(true)}>
-              {t("admin_moim_save")}
+              {t("admin_community_settings_save_btn")}
             </AdminActionButton>
           </div>
         </div>
@@ -338,7 +338,7 @@ export function AdminMoimPoliciesPage() {
           ]}
           notice={t("admin_moim_policies_notice")}
           reason={MOIM_ADMIN_REASON}
-          confirmLabel={t("admin_moim_save")}
+          confirmLabel={t("admin_community_settings_save_btn")}
           onSubmit={(reason) => moimAdminSend("/api/admin/moim/policies", { patch, expectedUpdatedAt: p.updated_at, reason }, t, "PUT")}
           onClose={() => setConfirming(false)}
           onSettled={(k) => {

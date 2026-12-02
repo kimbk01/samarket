@@ -264,6 +264,17 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
 
   const jobAction = async (action: "retry_failed" | "cancel" | "run") => {
     if (!job) return;
+    if (action === "cancel") {
+      // CTA 표준 §C-0-2: 남은 게시 취소 = L1 확인 (정보 공유 단독 운영 2단계)
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("disable"),
+        ko: true,
+        title: tr("admin_community_import_cancel_remaining_confirm_title"),
+        confirmLabel: tr("admin_community_import_inbox_cancel_remaining"),
+        destructive: true,
+      });
+      if (!confirmed.ok) return;
+    }
     setJobBusy(true);
     try {
       const r = await call<{ job: JobSummary | null }>("/jobs", { body: { action, jobId: job.id } });
@@ -276,6 +287,16 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
   };
 
   const setStatus = async (status: "hidden" | "skipped" | "new") => {
+    if (status === "skipped") {
+      // CTA 표준 §C-0-2: 수집함에서 제외 = L1 확인 (정보 공유 단독 운영 2단계)
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("disable"),
+        ko: true,
+        title: tr("admin_community_import_exclude_confirm_title", { n: selList.length }),
+        confirmLabel: tr("admin_community_import_inbox_skip"),
+      });
+      if (!confirmed.ok) return;
+    }
     const keys = selList.map((r) => ({ sourceSite: r.sourceSite, sourceBoard: r.sourceBoard, sourceArticleKey: r.sourceArticleKey }));
     try {
       await call("/inbox", { body: { action: "status", keys, status } });

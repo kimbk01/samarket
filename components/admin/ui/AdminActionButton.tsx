@@ -3,7 +3,9 @@
  * Semantic hierarchy only; no new mutation owner.
  *
  * 수정 계획 2-2 (CTA 표준): 화면의 모든 버튼은 이 컴포넌트(또는 AdminChipButton·AdminTabs 등 ui 부품)로 그린다.
- * - 변형: primary(화면·Drawer 당 1개) · secondary · ghost(표 행 안, 행당 2개 이하) · danger(되돌릴 수 없는 동작만)
+ * - 변형: primary(화면·Drawer 당 1개) · secondary · warning(되돌릴 수 있지만 회원에게 보이는 변화 — 숨기기·사용 중지·종료·경고) ·
+ *   ghost(표 행 안, 행당 2개 이하) · danger(삭제·제한 등 위험 동작)
+ *   (warning = 커뮤니티 CTA 표준 §C-0-2 「경고」 색 · 정보 공유 단독 운영 2단계 2026-12-02)
  *   (neutral·quiet 은 기존 호환 — neutral = 외곽선 보조, quiet = 아이콘·닫기 등 약한 동작)
  * - 크기: md = 높이 40 (기본) · sm = 높이 32 (표 행 안·칩 옆)
  * - 문구: `adminCta()` 어휘만 (lib/admin/ui-standard/admin-cta.ts)
@@ -25,6 +27,7 @@ export type AdminActionVariant =
   | "secondary"
   | "neutral"
   | "danger"
+  | "warning"
   | "ghost"
   | "quiet";
 
@@ -37,6 +40,8 @@ const VARIANT_CLASS: Record<AdminActionVariant, string> = {
     "border border-[var(--admin-console-border)] bg-transparent text-[var(--admin-console-fg)] hover:bg-[var(--admin-console-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:opacity-50",
   danger:
     "border border-sam-danger bg-sam-danger text-white hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sam-danger disabled:opacity-50",
+  warning:
+    "border border-sam-warning bg-sam-warning-soft text-sam-warning hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sam-warning disabled:opacity-50",
   ghost:
     "bg-transparent text-[var(--admin-console-accent)] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-console-accent)] disabled:opacity-50",
   quiet:

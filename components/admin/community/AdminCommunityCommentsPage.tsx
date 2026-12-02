@@ -45,6 +45,9 @@ import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import {
   communityAdminListPeriodParams,
@@ -130,7 +133,7 @@ export function AdminCommunityCommentsPage() {
   const page = lq.query.page;
   const pageSize = lq.query.size;
   const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
-  const canContent = meLoading || communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
   const noPermTitle = canContent ? undefined : tr("admin_community_comments_no_perm");
   const policy = COMMUNITY_COMMENT_ENTITY_ACTION_POLICY;
   const { topics } = useCommunityTopicOptions();
@@ -158,6 +161,8 @@ export function AdminCommunityCommentsPage() {
 
   const [rows, setRows] = useState<CommunityCommentRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
+  /** 탭별 건수 — 첫 쪽을 불러올 때 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
+  const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [topicFilterTruncated, setTopicFilterTruncated] = useState(false);
@@ -183,6 +188,7 @@ export function AdminCommunityCommentsPage() {
     if (userId) q.set("userId", userId);
     if (tab === "reported") q.set("reported", "only");
     else if (tab !== "all") q.set("status", tab);
+    if (page === 1 && !commentId) q.set("tabCounts", "1");
     if (typeFilter === "comment" || typeFilter === "reply") q.set("type", typeFilter);
     // 기간: 마닐라 날짜 경계를 공용 파서로 UTC 로 바꿔 넘긴다 (브라우저 시간대·new Date("YYYY-MM-DD") 사용 안 함)
     const periodParams = communityAdminListPeriodParams({ period, from, to });
@@ -204,6 +210,7 @@ export function AdminCommunityCommentsPage() {
         comments?: CommunityCommentRow[];
         total?: number | null;
         topicFilterTruncated?: boolean;
+        tabCounts?: Record<string, number | null>;
       }>(
         `/api/admin/community/engine/comments?${apiQuery}`
       );
@@ -216,6 +223,7 @@ export function AdminCommunityCommentsPage() {
         setLoadErr(null);
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
+        if (r.json.tabCounts) setTabCounts(r.json.tabCounts);
         setTopicFilterTruncated(r.json.topicFilterTruncated === true);
       }
       setLoading(false);
@@ -326,7 +334,7 @@ export function AdminCommunityCommentsPage() {
       <span className="flex flex-wrap gap-1">
         {status === "active" ? (
           <AdminActionButton
-            variant="secondary"
+            variant="warning"
             size="sm"
             disabled={!canContent}
             title={noPermTitle}
@@ -345,13 +353,13 @@ export function AdminCommunityCommentsPage() {
             title={noPermTitle}
             onClick={() => setAction({ kind: "restore", ids: [r.id] })}
           >
-            {tr("admin_community_comments_row_restore")}
+            {tr(status === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_comments_row_restore")}
           </AdminActionButton>
         )}
         {status !== "deleted" ? (
-          // 삭제 = 상태 변경(복구 가능) — danger 아님
+          // 삭제 = 상태 변경(「복구」로 되돌릴 수 있음) · CTA 표준 §C-0-2 위험 색 (정보 공유 단독 운영 2단계)
           <AdminActionButton
-            variant="secondary"
+            variant="danger"
             size="sm"
             disabled={!canContent}
             title={noPermTitle}
@@ -495,20 +503,70 @@ export function AdminCommunityCommentsPage() {
     </CommunityListBody>
   );
 
+  /** CSV 내보내기 — 지금 탭·필터 그대로 끝까지 (정보 공유 단독 운영 2단계) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const ko = language !== "en";
+    const all = await fetchAllAdminPages<CommunityCommentRow>(async (offset, limit) => {
+      const sp = new URLSearchParams(apiQuery);
+      sp.delete("tabCounts");
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const r = await communityJsonFetch<{ comments?: CommunityCommentRow[]; total?: number | null }>(
+        `/api/admin/community/engine/comments?${sp.toString()}`
+      );
+      if (!r.ok) return null;
+      return { rows: r.json.comments ?? [], total: typeof r.json.total === "number" ? r.json.total : null };
+    }, 200);
+    if (!all) return null;
+    return {
+      filename: `info-share-comments-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        tr("admin_community_csv_col_id"),
+        tr("admin_community_csv_col_kind"),
+        tr("admin_community_csv_col_content"),
+        tr("admin_community_csv_col_post"),
+        tr("admin_community_csv_col_topic"),
+        tr("admin_community_csv_col_author"),
+        tr("admin_community_csv_col_author_id"),
+        tr("admin_community_csv_col_status"),
+        tr("admin_community_csv_col_reports"),
+        tr("admin_community_csv_col_created"),
+      ],
+      rows: all.rows.map((r) => [
+        r.id,
+        r.kind === "reply" ? tr("admin_community_target_type_reply") : tr("admin_community_target_type_comment"),
+        r.content ?? "",
+        r.post_title ?? "",
+        r.topic_slug ? topicNameOf(r.topic_slug) : "",
+        r.author_label ?? r.author_nickname ?? "",
+        r.user_id ?? "",
+        adminCommunityLabel("content_status", r.status ?? "", ko).label,
+        r.report_count ?? 0,
+        r.created_at ? formatAdminManilaDateTime(r.created_at) : "",
+      ]),
+    };
+  };
+
   const bulkBar =
     n > 0 ? (
       <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2">
         <span className="text-[13px] font-semibold text-sam-fg">{tr("admin_community_comments_selected_n", { n })}</span>
+        {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 선택 해제 → 오른쪽 보조 → 경고 → 위험 (정보 공유 단독 운영 2단계) */}
+        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
+          {tr("admin_community_comments_bulk_clear_selection")}
+        </AdminActionButton>
+        <span className="flex-1" aria-hidden />
         <AdminActionButton
           variant="secondary"
           disabled={!canContent}
           title={noPermTitle}
           onClick={() => setAction({ kind: "restore", ids: [...selection.selected] })}
         >
-          {tr("admin_community_comments_bulk_restore")}
+          {tr(tab === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_comments_bulk_restore")}
         </AdminActionButton>
         <AdminActionButton
-          variant="secondary"
+          variant="warning"
           disabled={!canContent}
           title={noPermTitle}
           onClick={() => setAction({ kind: "hide", ids: [...selection.selected] })}
@@ -517,7 +575,7 @@ export function AdminCommunityCommentsPage() {
         </AdminActionButton>
         {isBulkActionAllowed(policy, "soft_delete") ? (
           <AdminActionButton
-            variant="secondary"
+            variant="danger"
             disabled={!canContent}
             title={noPermTitle}
             onClick={() => setAction({ kind: "delete", ids: [...selection.selected] })}
@@ -525,9 +583,6 @@ export function AdminCommunityCommentsPage() {
             {tr("admin_community_comments_bulk_delete")}
           </AdminActionButton>
         ) : null}
-        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
-          {tr("admin_community_comments_bulk_clear_selection")}
-        </AdminActionButton>
       </div>
     ) : null;
 
@@ -559,9 +614,12 @@ export function AdminCommunityCommentsPage() {
         title={tr("admin_community_comments_page_title")}
         description={tr("admin_community_comments_desc")}
         actions={
-          <AdminActionButton variant="neutral" onClick={reload} disabled={loading}>
-            {tr("admin_community_comments_reload")}
-          </AdminActionButton>
+          <>
+            <AdminActionButton variant="neutral" onClick={reload} disabled={loading}>
+              {tr("admin_community_comments_reload")}
+            </AdminActionButton>
+            <CommunityCsvExportButton build={buildCsv} disabled={Boolean(commentId)} />
+          </>
         }
         banner={
           <>
@@ -575,7 +633,15 @@ export function AdminCommunityCommentsPage() {
         }
         tabs={
           <CommunityTabs
-            tabs={TABS.map((t) => ({ value: t.value, label: tr(t.labelKey), count: t.value === tab && !commentId && !loading && !loadErr ? total : null }))}
+            tabs={TABS.map((t) => ({
+              value: t.value,
+              label: tr(t.labelKey),
+              count: commentId
+                ? null
+                : t.value === tab && !loading && !loadErr
+                  ? total
+                  : (tabCounts?.[t.value] ?? null),
+            }))}
             value={tab}
             onChange={(v) => set({ tab: v, status: null, reported: null })}
           />

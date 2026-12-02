@@ -269,7 +269,7 @@ export const adminMessages = {
     admin_community_open_member: "회원 상세에서 관리",
     admin_community_report_status_pending: "처리 대기",
     admin_community_report_filter_all: "전체",
-    admin_community_topic_filter_truncated: "카테고리 필터 결과가 일부만 표시될 수 있습니다.",
+    admin_community_topic_filter_truncated: "주제 필터 결과가 일부만 표시될 수 있습니다.",
     admin_community_feed_settings_section_content: "콘텐츠 제한",
     admin_community_feed_settings_section_write: "작성 제한",
     admin_community_point_board_qna: "Q&A",

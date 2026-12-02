@@ -129,7 +129,7 @@ export function AdminCommunityNoticesPage() {
   const ko = language !== "en";
   const { get, set, selfHref, page, size } = useCommunityQueryState();
   const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
-  const canContent = meLoading || communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
   const noPermTitle = canContent ? undefined : t("admin_community_notices_no_perm_content");
   const { topics } = useCommunityTopicOptions();
   const topicNameOf = useTopicNameOf(topics);
@@ -340,7 +340,7 @@ export function AdminCommunityNoticesPage() {
                   </AdminActionButton>
                   {tab !== "ended" ? (
                     <AdminActionButton
-                      variant="secondary"
+                      variant="warning"
                       size="sm"
                       disabled={!canContent}
                       title={noPermTitle}

@@ -176,6 +176,15 @@ export function AdminCommunityTopicsPage({
 
   async function saveEdit() {
     if (!edit) return;
+    // CTA 표준 §C-0-2: 주제 수정 저장 = L1 확인 (앱 피드·글쓰기에 바로 반영 · 정보 공유 단독 운영 2단계)
+    const confirmed = await confirmAdminAction({
+      level: adminActionLevel("save"),
+      ko: language !== "en",
+      title: tr("admin_community_topic_save_confirm_title", { name: edit.name }),
+      description: tr("admin_community_topic_save_confirm_desc"),
+      confirmLabel: tr("admin_community_post_detail_edit_save"),
+    });
+    if (!confirmed.ok) return;
     setBusy(true);
     try {
       const res = await fetch(`/api/admin/community/topics/${edit.id}`, {
@@ -619,7 +628,7 @@ export function AdminCommunityTopicsPage({
                           <AdminActionButton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit({ ...topic })}>
                             {tr("admin_topics_btn_edit")}
                           </AdminActionButton>
-                          <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={() => void toggleActive(topic)}>
+                          <AdminActionButton variant={topic.is_active ? "warning" : "secondary"} size="sm" disabled={busy} onClick={() => void toggleActive(topic)}>
                             {topic.is_active ? tr("admin_community_topics_disable_btn") : tr("admin_community_topics_enable_btn")}
                           </AdminActionButton>
                         </span>

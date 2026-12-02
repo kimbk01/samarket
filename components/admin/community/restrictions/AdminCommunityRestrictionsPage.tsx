@@ -14,6 +14,9 @@ import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-a
 import { COMMUNITY_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/community-admin/community-admin-reason";
 import { COMMUNITY_RESTRICTION_DAY_OPTIONS } from "@/lib/admin/community-admin/community-sanction-input";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime as csvTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import {
   COMMUNITY_TD,
@@ -139,6 +142,45 @@ export function AdminCommunityRestrictionsPage() {
     [q, userId]
   );
 
+  /** CSV 내보내기 — 지금 탭·검색 그대로 끝까지 (정보 공유 단독 운영 2단계) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<RestrictionRow>(async (offset, limit) => {
+      const res = await fetch(buildQuery(tabDef, limit, offset), { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; rows?: RestrictionRow[]; total?: number } | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.rows ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-restrictions-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_community_csv_col_nickname"),
+        t("admin_community_csv_col_dibay_id"),
+        t("admin_community_csv_col_member_id"),
+        t("admin_community_csv_col_kind"),
+        t("admin_community_csv_col_restriction"),
+        t("admin_community_csv_col_status"),
+        t("admin_community_csv_col_period"),
+        t("admin_community_csv_col_reason"),
+        t("admin_community_csv_col_actor"),
+        t("admin_community_csv_col_created"),
+      ],
+      rows: all.rows.map((r) => [
+        r.user_nickname ?? r.user_label,
+        r.user_dibay_id ?? "",
+        r.user_id,
+        adminCommunityLabel("sanction_kind", r.kind, ko).label,
+        r.restriction ? adminCommunityLabel("restriction_scope", r.restriction, ko).label : "",
+        r.status,
+        `${r.start_at ? csvTime(r.start_at) : ""} ~ ${r.end_at ? csvTime(r.end_at) : ""}`,
+        r.reason ?? "",
+        r.created_by_label ?? "",
+        r.created_at ? csvTime(r.created_at) : "",
+      ]),
+    };
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -215,6 +257,7 @@ export function AdminCommunityRestrictionsPage() {
           >
             {t("admin_community_restrict_add")}
           </AdminActionButton>
+          <CommunityCsvExportButton build={buildCsv} />
         </>
       }
       banner={
@@ -320,7 +363,7 @@ export function AdminCommunityRestrictionsPage() {
               <td className={COMMUNITY_TD}>
                 {r.kind === "community_restriction" && r.status === "active" ? (
                   <AdminActionButton
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     disabled={!canModerate}
                     title={canModerate ? undefined : (action.reason ?? undefined)}

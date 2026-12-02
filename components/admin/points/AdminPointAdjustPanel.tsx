@@ -254,7 +254,7 @@ export function AdminPointAdjustPanel({
           {t("admin_points_credit_point_2")}
         </AdminActionButton>
         <AdminActionButton
-          variant="secondary"
+          variant="danger"
           disabled={busy || !actionAllowed}
           onClick={() => void openConfirm("debit")}
           data-finance-cta="point-reclaim"

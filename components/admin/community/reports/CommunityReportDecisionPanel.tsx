@@ -147,7 +147,7 @@ export function CommunityReportDecisionPanel({
     if (!initialRow || !initialRow.same_target_reports) void load();
   }, [initialRow, load]);
 
-  const canModerate = meLoading || communityAreaAllowed(permissions, "moderation", isSuperAdmin);
+  const canModerate = !meLoading && communityAreaAllowed(permissions, "moderation", isSuperAdmin);
   const canUsers = isSuperAdmin || permissions.includes("users");
 
   if (!row) {

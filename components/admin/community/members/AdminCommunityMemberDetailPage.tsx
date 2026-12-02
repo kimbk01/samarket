@@ -144,8 +144,9 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
     setSheet(null);
     reload();
     if (kind === "done") setBanner({ ok: true, message: okMessage });
-    else if (kind === "stale") setBanner({ ok: true, message: t("admin_community_post_stale") });
-    else setBanner({ ok: true, message: t("admin_community_list_gone") });
+    // 다른 관리자가 먼저 바꿈·대상 없음 = 처리 안 됨 → 성공(초록) 아닌 경고(노랑) (재감사 E4 · 2단계)
+    else if (kind === "stale") setBanner({ ok: true, tone: "warning", message: t("admin_community_post_stale") });
+    else setBanner({ ok: true, tone: "warning", message: t("admin_community_list_gone") });
   };
 
   const header = (
@@ -283,7 +284,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
       {/* ③ 조치 */}
       <div className="flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface p-3">
         <AdminActionButton
-          variant="secondary"
+          variant="warning"
           disabled={!canModerate || d.isImportPrincipal}
           title={access.deniedTitle("moderation")}
           onClick={() => setSheet({ kind: "warning" })}
@@ -301,7 +302,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
         {(active ?? []).map((a) => (
           <AdminActionButton
             key={a.id}
-            variant="neutral"
+            variant="secondary"
             disabled={!canModerate}
             title={access.deniedTitle("moderation")}
             onClick={() => setSheet({ kind: "revoke", sanction: a })}

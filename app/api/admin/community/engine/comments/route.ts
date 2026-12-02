@@ -25,7 +25,8 @@ export const dynamic = "force-dynamic";
  * Supports commentId locator, type (comment|reply), reported filter.
  * q: 댓글 내용 ilike · 작성자 닉네임 · UUID 면 댓글 id/post_id/user_id 정확 일치.
  * status=active|hidden|deleted · limit(기본 50, 최대 200) · offset
- * → { ok, comments, total, limit, offset, topicFilterTruncated }
+ * tabCounts=1 — 상태 탭(공개·숨김·삭제·신고 있음·전체)별 건수를 같은 필터(상태·신고 제외)로 함께 준다 (정보 공유 단독 운영 2단계)
+ * → { ok, comments, total, limit, offset, topicFilterTruncated, tabCounts? }
  * R7: 목록 필터(글·주제·작성자·상태·기간·종류·신고 대기·검색)·정렬(created_at DESC, id DESC)·페이지·total 은
  *     DB RPC `admin_community_comments_page` 한 번 — 예전 주제 글 id 500·신고 댓글 id 500·닉네임 후보 200 상한 없음.
  *     `topicFilterTruncated` 는 응답 모양 호환용(항상 false).
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
 
   let rows: Array<Record<string, unknown>>;
   let total: number | null;
+  let tabCounts: Record<"active" | "hidden" | "deleted" | "reported" | "all", number | null> | undefined;
   if (commentId) {
     const { data, error, count } = await sb
       .from("community_comments")
@@ -98,6 +100,36 @@ export async function GET(req: NextRequest) {
     });
     if (pageErr) {
       return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
+    }
+    if (sp.get("tabCounts") === "1") {
+      // 같은 목록 함수로 탭마다 건수만(첫 1개) — 목록과 같은 필터·같은 판정
+      const totalOf = async (st: string | null, reported: boolean): Promise<number | null> => {
+        const { data: d, error: e } = await sb.rpc(COMMENTS_PAGE_RPC, {
+          p_post_id: postId || null,
+          p_topic_slug: topicSlug || null,
+          p_user_id: userId || null,
+          p_status: st,
+          p_from: createdFrom || null,
+          p_to: createdTo || null,
+          p_kind: typeFilter === "comment" || typeFilter === "reply" ? typeFilter : null,
+          p_reported_only: reported,
+          p_q_pattern: search.pattern,
+          p_q_uuid: search.uuid,
+          p_limit: 1,
+          p_offset: 0,
+        });
+        if (e) return null;
+        const n = Number((d as { total?: number } | null)?.total);
+        return Number.isFinite(n) ? n : null;
+      };
+      const [active, hidden, deleted, reported, all] = await Promise.all([
+        totalOf("active", false),
+        totalOf("hidden", false),
+        totalOf("deleted", false),
+        totalOf(null, true),
+        totalOf(null, false),
+      ]);
+      tabCounts = { active, hidden, deleted, reported, all };
     }
     const res = (page ?? {}) as { total?: number; ids?: string[] };
     const ids = Array.isArray(res.ids) ? res.ids.map(String) : [];
@@ -221,5 +253,6 @@ export async function GET(req: NextRequest) {
     limit,
     offset,
     topicFilterTruncated: false,
+    ...(tabCounts ? { tabCounts } : {}),
   });
 }

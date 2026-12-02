@@ -33,6 +33,8 @@ import {
   communityAuditTargetHref,
   communityAuditTargetLabel,
 } from "@/components/admin/community/audit/community-audit-labels";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
 
 const AUDIT_EXTRAS = ["targetType", "targetId", "actor", "action"] as const;
 
@@ -114,10 +116,45 @@ export function AdminCommunityAuditPage() {
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
   const actorName = actor ? rows.find((r) => r.actorId === actor)?.actorNickname : null;
 
+  /** CSV 내보내기 — 지금 필터 그대로 끝까지 (정보 공유 단독 운영 2단계) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<AuditRow>(async (offset, limit) => {
+      const sp = q.apiParams();
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const res = await fetch(`/api/admin/community/audit?${sp.toString()}`, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as AuditResponse | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.rows ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-audit-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_community_csv_col_created"),
+        t("admin_community_csv_col_actor"),
+        t("admin_community_csv_col_action"),
+        t("admin_community_csv_col_target"),
+        t("admin_community_csv_col_id"),
+        t("admin_community_csv_col_reason"),
+      ],
+      rows: all.rows.map((r) => [
+        formatAdminManilaDateTime(r.createdAt),
+        r.actorNickname ?? r.actorId ?? "",
+        communityAuditActionLabel(r.action, t),
+        communityAuditTargetLabel(r.targetType, t),
+        r.targetId ?? "",
+        r.reason ?? "",
+      ]),
+    };
+  };
+
   return (
     <CommunityListShell
       title={t("admin_community_audit_title")}
       description={t("admin_community_audit_desc")}
+      actions={<CommunityCsvExportButton build={buildCsv} />}
       filterBar={
         <CommunityFilterBar lq={q} showSearch={false} pending={state.status === "loading"}>
           <CommunityFilterField label={t("admin_community_audit_filter_target_type")}>

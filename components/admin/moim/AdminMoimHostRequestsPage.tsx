@@ -136,7 +136,7 @@ export function AdminMoimHostRequestsPage() {
                       <AdminActionButton size="sm" variant="primary" onClick={() => setDecide({ row: r, approve: true })}>
                         {t("admin_moim_host_request_approve")}
                       </AdminActionButton>
-                      <AdminActionButton size="sm" variant="secondary" onClick={() => setDecide({ row: r, approve: false })}>
+                      <AdminActionButton size="sm" variant="danger" onClick={() => setDecide({ row: r, approve: false })}>
                         {t("admin_moim_host_request_decline")}
                       </AdminActionButton>
                     </div>

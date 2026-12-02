@@ -27,6 +27,9 @@ import {
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatCommunityPoints, useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime as csvTime } from "@/lib/admin/metrics/manila-period";
 
 type MemberRow = {
   user_id: string;
@@ -90,10 +93,57 @@ export function AdminCommunityMembersPage() {
   const rows = state.data?.rows ?? [];
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
 
+  /** CSV 내보내기 — 지금 탭·필터·정렬 그대로 끝까지 (정보 공유 단독 운영 2단계) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<MemberRow>(async (offset, limit) => {
+      const sp = q.apiParams();
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const res = await fetch(`/api/admin/community/members?${sp.toString()}`, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as MembersResponse | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.rows ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-members-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_community_csv_col_nickname"),
+        t("admin_community_csv_col_dibay_id"),
+        t("admin_community_csv_col_member_id"),
+        t("admin_community_csv_col_posts"),
+        t("admin_community_csv_col_comments"),
+        t("admin_community_csv_col_last_activity"),
+        t("admin_community_csv_col_account"),
+        t("admin_community_csv_col_warnings"),
+        t("admin_community_csv_col_reports_received"),
+        t("admin_community_csv_col_reports_made"),
+        t("admin_community_csv_col_points"),
+        t("admin_community_csv_col_joined"),
+      ],
+      rows: all.rows.map((r) => [
+        r.nickname ?? r.username ?? "",
+        r.dibay_id ?? "",
+        r.user_id,
+        r.post_count ?? 0,
+        r.comment_count ?? 0,
+        r.last_activity_at ? csvTime(r.last_activity_at) : "",
+        r.account_status ?? "",
+        r.warning_count ?? 0,
+        r.reports_received ?? 0,
+        r.reports_made ?? 0,
+        r.points ?? "",
+        r.joined_at ? csvTime(r.joined_at) : "",
+      ]),
+    };
+  };
+
   return (
     <CommunityListShell
       title={t("admin_community_members_title")}
       description={t("admin_community_members_desc")}
+      actions={<CommunityCsvExportButton build={buildCsv} />}
       tabs={
         <CommunityTabs
           value={tab}

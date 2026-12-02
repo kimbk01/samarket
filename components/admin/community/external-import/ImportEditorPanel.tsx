@@ -297,7 +297,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
               {tr("admin_community_import_editor_post_admin")}
             </AdminActionLink>
             {post.status === "active" ? (
-              <AdminActionButton variant="neutral" disabled={!!busy} onClick={() => void setPostStatus("hidden")}>
+              <AdminActionButton variant="warning" disabled={!!busy} onClick={() => void setPostStatus("hidden")}>
                 {tr("admin_community_import_editor_hide")}
               </AdminActionButton>
             ) : (
@@ -306,8 +306,8 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
               </AdminActionButton>
             )}
             {post.status !== "deleted" ? (
-              // 삭제 = 상태 변경(「다시 공개」로 복구 가능) — danger 아님
-              <AdminActionButton variant="neutral" disabled={!!busy} onClick={() => void setPostStatus("deleted")}>
+              // 삭제 = 상태 변경(「다시 공개」로 복구 가능) · CTA 표준 §C-0-2 위험 색 (정보 공유 단독 운영 2단계)
+              <AdminActionButton variant="danger" disabled={!!busy} onClick={() => void setPostStatus("deleted")}>
                 {tr("admin_community_import_editor_delete")}
               </AdminActionButton>
             ) : null}
