@@ -162,6 +162,7 @@ function renderFoodRail(
           badgeMode: shelf.productConfig.badgeMode,
           benefitLineMode: shelf.productConfig.benefitLineMode,
           maps: benefitMaps,
+          isSampleStore: sampleStoreIds?.has(entry.storeId) === true,
           labels: benefitLabels,
         });
         return renderFoodEntryCard(
@@ -210,6 +211,7 @@ export function StoresHomeCompositionSlotSection({
   const benefitLabels = useMemo(
     () => ({
       sponsored: t("store_insertion_sponsored"),
+      sampleSponsored: t("store_insertion_sample_ad"),
       coupon: t("store_badge_coupon"),
       couponDiscount: (discount: string) => t("store_insertion_coupon_discount", { discount }),
       couponMinOrder: (amount: string) => t("store_insertion_coupon_min_order", { amount }),
@@ -337,6 +339,7 @@ export function StoresHomeCompositionSlotSection({
                   badgeMode: shelf.productConfig.badgeMode,
                   benefitLineMode: shelf.productConfig.benefitLineMode,
                   maps: benefitMaps,
+                  isSampleStore: sampleStoreIds.has(entry.storeId),
                   labels: benefitLabels,
                 });
                 return (
@@ -391,6 +394,7 @@ export function StoresHomeCompositionSlotSection({
                   adIntegration: isSponsored ? "sponsored_badge" : "off",
                   badgeMode: isSponsored ? "sponsored" : shelf.productConfig.badgeMode,
                   benefitLineMode: shelf.productConfig.benefitLineMode,
+                  isSampleStore: store.isSampleStore === true,
                   maps: isSponsored
                     ? {
                         ...benefitMaps,
@@ -417,7 +421,8 @@ export function StoresHomeCompositionSlotSection({
                     ? { ...benefitBase, sponsored: true }
                     : isSponsored
                       ? {
-                          imageBadgeLabel: benefitLabels.sponsored,
+                          imageBadgeLabel:
+                            store.isSampleStore === true ? benefitLabels.sampleSponsored : benefitLabels.sponsored,
                           imageBadgeClassName: "bg-amber-500/90 text-white",
                           benefitLine: null,
                           sponsored: true,

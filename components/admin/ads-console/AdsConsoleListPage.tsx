@@ -619,6 +619,11 @@ export function AdsConsoleListPage() {
                               {t(k("ads_console_reason_event_inline_not_served"))}
                             </p>
                           ) : null}
+                          {r.servingBlock ? (
+                            <p className="mt-1 text-[12px] text-sam-warning" data-ads-console-serving-block={r.servingBlock}>
+                              {t(k(`ads_console_serving_block_${r.servingBlock}`))}
+                            </p>
+                          ) : null}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
                           {r.impressions != null ? formatAdminNumber(r.impressions) : "—"} · {r.clicks != null ? formatAdminNumber(r.clicks) : "—"}

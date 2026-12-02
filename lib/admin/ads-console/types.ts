@@ -160,12 +160,19 @@ export const ADS_CONSOLE_SANCTION_REASONS: readonly AdsConsoleSanctionReason[] =
 ];
 
 /** 목록 한 행 */
+export type AdsConsoleServingBlock = "store_not_eligible" | "event_unavailable";
+
 export type AdsConsoleRow = {
   /**
    * DIPICK 배너·매장 홍보 판(목록 API 가 붙임) — 목록·묶음 조치가 「본 판」으로 보내 동시 처리 보호를 켠다
    * (광고 감사 2026-12-01 · 예전: 서버가 DB 현재값으로 채워 보호가 꺼졌다)
    */
   version?: { lifecycle: string; updatedAt: string } | null;
+  /**
+   * DIPICK 노출 막힘 이유(목록·상세 API 가 붙임 · 광고 감사 2026-12-01) — 상태는 노출 중·예약인데 앱이 내보내지 않는 이유.
+   * store_not_eligible = 매장 비공개·승인 아님 · event_unavailable = 연결 이벤트 끝남·비공개·없음
+   */
+  servingBlock?: AdsConsoleServingBlock | null;
   kind: AdsConsoleKind;
   group: AdsConsoleKindGroup;
   /** 원천 id (원장 source_id · 홈 배너 id) */

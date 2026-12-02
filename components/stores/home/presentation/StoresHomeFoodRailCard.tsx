@@ -5,6 +5,7 @@
  */
 
 import Link from "next/link";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import { memo, useLayoutEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -166,7 +167,7 @@ function StoresHomeFoodRailCardInner({
           </p>
         : null}
         {benefit?.sponsored ?
-          <DeliveryAdCustomerAdTag label={t("store_insertion_sponsored")} />
+          <DeliveryAdCustomerAdTag label={t(deliveryAdTagLabelKey(isSample))} />
         : null}
       </div>
     </Link>

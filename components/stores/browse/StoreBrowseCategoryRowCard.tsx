@@ -7,6 +7,7 @@
  */
 
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import { StoreSampleStoreBadge } from "@/components/stores/StoreSampleStoreBadge";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AppLanguageCode } from "@/lib/i18n/config";
@@ -435,7 +436,7 @@ function StoreBrowseCategoryRowCardInner({
             {/* WP5 — 「광고」 표시는 매장명 줄 오른쪽 끝 */}
             {campaignBenefit?.sponsored ?
               <span className="ml-auto shrink-0">
-                <DeliveryAdCustomerAdTag label={t("store_insertion_sponsored")} />
+                <DeliveryAdCustomerAdTag label={t(deliveryAdTagLabelKey(data.isSampleStore))} />
               </span>
             : null}
           </div>
