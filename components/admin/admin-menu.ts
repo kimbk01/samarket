@@ -767,6 +767,11 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "delivery-bottom-nav",
             title: "",
+            /**
+             * DIPICK 감사 v2 연동-1 (Owner 「권장안대로 진행」 2026-12-02): 고객 앱 배달 하단은 플랫폼 운영 › 메뉴 관리의
+             * 하단 메뉴를 쓴다(이 표를 읽는 고객 화면 0). 효과 없는 메뉴라 사이드바에서 숨기고 주소는 메뉴 관리로 이동. 코드·표 보존.
+             */
+            sidebarPublic: false,
             path: "/admin/stores/bottom-nav",
             matchPaths: ["/admin/delivery/bottom-nav"],
             status: "done",

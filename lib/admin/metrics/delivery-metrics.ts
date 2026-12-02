@@ -189,7 +189,7 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     source: { kind: "direct", description: "business_ops_kpi.operational.totalStores" },
     period: "now",
     permission: null,
-    href: "/admin/business",
+    href: "/admin/business?scope=operational",
     showWhenZero: true,
   },
   {
@@ -200,7 +200,7 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     source: { kind: "direct", description: "business_ops_kpi.operational.openNow" },
     period: "now",
     permission: null,
-    href: "/admin/business?open=open",
+    href: "/admin/business?scope=operational&open=open",
     showWhenZero: true,
   },
   {
@@ -211,7 +211,7 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     source: { kind: "direct", description: "business_ops_kpi.operational.closedNow" },
     period: "now",
     permission: null,
-    href: "/admin/business?open=closed",
+    href: "/admin/business?scope=operational&open=closed",
     showWhenZero: true,
   },
   {
@@ -222,7 +222,7 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     source: { kind: "direct", description: "business_ops_kpi.operational.restricted" },
     period: "now",
     permission: null,
-    href: "/admin/business?restriction=yes",
+    href: "/admin/business?scope=operational&restriction=yes",
     showWhenZero: true,
   },
   // 매장-1: 실매장 집계에서 뺀 매장 — 숫자와 여는 목록이 같도록 둘로 나눔 (노출 중 샘플 / 숨긴 매장)

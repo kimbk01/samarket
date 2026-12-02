@@ -1,6 +1,9 @@
 /** 어드민 — DIPICK 어드민 감사 v2 남은 결함 (stores) · Owner 「남은 결함 진행」 2026-12-02 */
 export const adminDipickV2StoresMessages = {
   ko: {
+    admin_dipick_v2_biz_scope_label: "집계 범위",
+    admin_dipick_v2_biz_scope_all: "전체 매장",
+    admin_dipick_v2_biz_scope_operational: "실매장만 (샘플·숨김 제외)",
     admin_dipick_v2_metric_stores_live: "실매장",
     admin_dipick_v2_metric_stores_excluded_sample: "샘플 매장 (집계 제외)",
     admin_dipick_v2_metric_stores_excluded_hidden: "숨긴 매장 (집계 제외)",
@@ -54,6 +57,9 @@ export const adminDipickV2StoresMessages = {
     admin_dipick_v2_notice_archive_failed: "보관하지 못했습니다. ({code})",
   },
   en: {
+    admin_dipick_v2_biz_scope_label: "Count scope",
+    admin_dipick_v2_biz_scope_all: "All stores",
+    admin_dipick_v2_biz_scope_operational: "Real stores only (no sample/hidden)",
     admin_dipick_v2_metric_stores_live: "Live stores",
     admin_dipick_v2_metric_stores_excluded_sample: "Sample stores (not counted)",
     admin_dipick_v2_metric_stores_excluded_hidden: "Hidden stores (not counted)",

@@ -52,6 +52,10 @@ export async function executeAdminStoreProductOp(input: {
   if (findErr || !row) {
     return { ok: false, status: 404, error: "not_found" };
   }
+  // 사장님이 지운 상품(`deleted`)은 보기만 — 어떤 조치로도 상태를 바꾸지 않는다 (DIPICK 감사 v2 재감사: 신고 「상품 차단」 포함)
+  if (String((row as { product_status?: unknown }).product_status ?? "") === "deleted") {
+    return { ok: false, status: 409, error: "product_deleted" };
+  }
 
   const built = buildAdminStoreProductPatch({
     action: actionRaw,

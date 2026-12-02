@@ -55,7 +55,7 @@ const EXPECTED_PERMISSION: Partial<Record<AdminActionQueueCategory, string | nul
   user_charges: "point",
   coin_withdrawals: "business",
   reports: "reports",
-  store_reports: "reports", // app/api/admin/store-reports
+  store_reports: "business", // app/api/admin/store-reports (DIPICK 감사 v2 매장-10)
   messenger_actionable: "chats", // requireChatAdmin
   support_actionable: "support", // app/api/admin/support/cases
 };

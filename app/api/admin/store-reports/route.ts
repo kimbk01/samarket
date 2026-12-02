@@ -49,11 +49,14 @@ export async function GET(req: NextRequest) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(focusId)) {
       return NextResponse.json({ ok: true, position: null });
     }
-    const { data: target, error: tErr } = await sb
-      .from("store_reports")
-      .select("id, created_at, store_id, status")
-      .eq("id", focusId)
-      .maybeSingle();
+    // 목록과 같은 거름(사유·기간·검색)을 그대로 적용 — 거름 밖 신고면 위치 없음 (DIPICK 감사 v2 재감사)
+    const searchOr = f.q ? adminStoreModerationSearchOr(f.q, ["message"], await adminStoreIdsMatchingName(sb, f.q)) : null;
+    let tq = sb.from("store_reports").select("id, created_at, store_id, status").eq("id", focusId);
+    if (f.extra) tq = tq.eq("reason_type", f.extra);
+    if (f.fromIso) tq = tq.gte("created_at", f.fromIso);
+    if (f.toIso) tq = tq.lt("created_at", f.toIso);
+    if (searchOr) tq = tq.or(searchOr);
+    const { data: target, error: tErr } = await tq.maybeSingle();
     if (tErr) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
     if (
       !target ||
@@ -69,7 +72,10 @@ export async function GET(req: NextRequest) {
       .or(`created_at.gt.${at},and(created_at.eq.${at},id.gt.${focusId})`);
     if (storeIdFilter) pq = pq.eq("store_id", storeIdFilter);
     if (statusFilter) pq = pq.eq("status", statusFilter);
-    const { count, error: pErr } = await pq;
+    if (f.extra) pq = pq.eq("reason_type", f.extra);
+    if (f.fromIso) pq = pq.gte("created_at", f.fromIso);
+    if (f.toIso) pq = pq.lt("created_at", f.toIso);
+    const { count, error: pErr } = await (searchOr ? pq.or(searchOr) : pq);
     if (pErr) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
     return NextResponse.json({ ok: true, position: count ?? 0 });
   }

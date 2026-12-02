@@ -185,3 +185,12 @@
 | 감면-6 | 탭 이름 「감면」 / 영어 "Fee cuts" — 무료 이벤트인지 알기 어려움 | 용어 | `lib/i18n/catalog/admin-fee-relief.ts:4,134` | 안 됨(용어) | 메뉴·제목 「수수료 무료·감면」 / "Fee waivers & discounts" |
 
 영향: 메뉴 1개 추가(DIPICK 32 → 33), 새 페이지 1개(기존 컴포넌트), 링크 4곳. DB·사장님 앱·고객 앱 변경 없음(감면 계산은 DB 함수 그대로). 웹만.
+
+## 10. 구현 결과 (2026-12-02)
+
+- #787(감면 메뉴·영어 용어) 운영 1064f1c46 — 14:49 PHT 메인관리자 확인: 옛 주소 이동·메뉴·대시보드 「진행 중 수수료 무료·감면 (~2027-02-28 23:59:59 PHT) 1」.
+- 남은 결함(§3) 수정 PR(fix/dipick-admin-v2-defects). **v2 문서 오류 정정:** 연동-1 「고객 앱 배달 하단 = 고정 5칸」은 틀림 — 고객 앱은 모든 화면에서 플랫폼 운영 › 메뉴 관리의 하단 메뉴를 쓴다(`components/layout/BottomNav.tsx:755` `composeMainBottomNavDisplayTabs`, 배달 고정 5칸 함수는 호출 0).
+- Owner 「권장안대로 진행, DB 적용 승인」(2026-12-02):
+  - 하단 메뉴: DIPICK 메뉴에서 숨김, `/admin/stores/bottom-nav`·`/admin/delivery/bottom-nav` → `/admin/menus/main-bottom-nav` 이동, 코드·표 보존. DB 02(하단 메뉴 정정)는 읽는 곳이 없어 적용하지 않음.
+  - 금액 표기(충돌-1): DIPICK 수수료 원장은 사장님 화면과 같은 부품(SSOT §7)이라 통화 계약 「₱」 표기 유지. 「단위는 칸 제목에만」은 결제·정산(`/admin/finance`) 화면 규칙으로 유지.
+  - DB 적용 16:00 PHT: ① `admin_store_order_buyers_page` 함수(service_role 전용, 실행 확인) ② `held_settlement_overdue` 규칙 끔 ③ 시험 수수료 정책 7개 삭제(백업 `dipick_audit_backup_20261202.store_fee_policies_qa` 7행, 남은 정책 8개 그대로). 되돌리기: `supabase/rollback/20271202230000_*`, `db/01-*.rollback.sql`, `db/03-*.rollback.sql`.

@@ -25,6 +25,8 @@ export type AdminBusinessOpsFilters = {
   kind: string;
   /** 5-A AB-02 — 노출 (yes · no · 빈 값 = 전체) */
   visible: string;
+  /** DIPICK 감사 v2 매장-1 — `operational` = 실매장만(샘플·숨김 제외) */
+  scope: string;
 };
 
 export const DEFAULT_OPS_FILTERS: AdminBusinessOpsFilters = {
@@ -41,6 +43,7 @@ export const DEFAULT_OPS_FILTERS: AdminBusinessOpsFilters = {
   sort: "last_order",
   kind: "",
   visible: "",
+  scope: "",
 };
 
 type FilterOptions = {
@@ -233,6 +236,7 @@ export function AdminBusinessOpsFilterBar({
                     sort: filters.sort,
                     kind: filters.kind,
                     visible: filters.visible,
+                    scope: filters.scope,
                     ...def.apply,
                   })
                 }
@@ -309,6 +313,16 @@ export function AdminBusinessOpsFilterBar({
                 <option value="">{t("admin_biz_visibility_all")}</option>
                 <option value="yes">{t("admin_biz_visible")}</option>
                 <option value="no">{t("common_hidden")}</option>
+              </select>
+              <select
+                className={selectClass}
+                value={filters.scope}
+                onChange={(e) => onChange({ ...filters, scope: e.target.value })}
+                aria-label={t("admin_dipick_v2_biz_scope_label")}
+                data-admin-biz-filter-scope="1"
+              >
+                <option value="">{t("admin_dipick_v2_biz_scope_all")}</option>
+                <option value="operational">{t("admin_dipick_v2_biz_scope_operational")}</option>
               </select>
               <select
                 className={selectClass}
