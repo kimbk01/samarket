@@ -111,7 +111,7 @@ function scopeOfLegacyTargetType(targetType: string): TradeReportScope | null {
  */
 const QUEUE_STATUS_OF_TAB: Record<TabKey, string> = { open: "open", sanctioned: "resolved", rejected: "dismissed", all: "all" };
 const TAB_OF_QUEUE_STATUS: Record<string, TabKey> = { open: "open", received: "open", reviewing: "open", resolved: "sanctioned", dismissed: "rejected", all: "all" };
-const CHAT_QUEUE_PARAMS = ["status", "type", "sort", "domain", "target", "q", "cursor", "size"] as const;
+const CHAT_QUEUE_PARAMS = ["status", "type", "source", "sort", "domain", "target", "room", "q", "cursor", "size"] as const;
 const EMPTY_TEXT: Record<TabKey, MessageKey> = {
   open: "admin_trade_reports_empty_open",
   sanctioned: "admin_trade_reports_empty_done",
@@ -249,7 +249,8 @@ export function TradeReportsPage() {
   // 거래 채팅 탭에 있을 때는 큐 목록과 같은 거름(종류·대상 방·검색어)을 건수에도 건다 (재검토 4-1)
   const chatCountQs = new URLSearchParams({ domain: "trade", status: queueStatus, limit: "20", offset: "0" });
   if (chatScope) {
-    for (const k of ["type", "target", "q"] as const) {
+    // 큐 파서(parseChatReportQueueQuery)가 읽는 이름·옛 별칭을 그대로 넘긴다 — 우선순위도 API 가 같은 함수로 정한다
+    for (const k of ["type", "source", "target", "targetId", "room", "q"] as const) {
       const v = qs.get(k);
       if (v) chatCountQs.set(k, v);
     }
@@ -273,13 +274,9 @@ export function TradeReportsPage() {
       scope: v === "post" ? null : v,
       targetType: null,
       reportId: null,
-      // 탭마다 거름 뜻이 다르다(거래글 id·신고자·판매자·접수일 ↔ 큐의 방 번호·종류·검색어) — 탭을 바꾸면 거름을 모두 비운다 (재검토 4-2)
-      targetId: null,
-      reporterId: null,
-      sellerId: null,
-      from: null,
-      to: null,
-      period: null,
+      // 거래 채팅 탭으로 들어가거나 나올 때만 거름을 비운다 — 거래글 id·신고자·판매자·접수일 ↔ 큐의 방 번호·종류·검색어는 뜻이 다르다.
+      // 거래글 ↔ 회원 사이에서는 같은 뜻이라 그대로 둔다 (재검토 4-2 · 5)
+      ...(v === "chat" || chatScope ? { targetId: null, reporterId: null, sellerId: null, from: null, to: null, period: null } : {}),
       ...Object.fromEntries(CHAT_QUEUE_PARAMS.map((k) => [k, null])),
       // 거래 채팅 탭으로 갈 때 = 지금 상태 탭과 같은 큐 상태로 연다 · 돌아올 때 = 큐 상태에 맞는 상태 탭
       ...(v === "chat" ? { status: QUEUE_STATUS_OF_TAB[tab] } : chatScope ? { tab: TAB_OF_QUEUE_STATUS[queueStatus] ?? "open" } : {}),
