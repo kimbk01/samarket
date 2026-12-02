@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
@@ -9,6 +10,7 @@ import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
+  parseSettlementSource,
   formatSettlementInt,
   settlementOrderStatusKind,
   type SettlementPermission,
@@ -82,7 +84,10 @@ type FetchState<T> = { query: string | null; data: T | null; error: string | nul
  * 결제·정산 API 1회 읽기 — 주소(query)가 바뀌면 다시 읽고, 늦게 온 이전 응답은 버린다. query null = 읽지 않음.
  * 다른 주소로 받은 결과(예: 닫았다 다시 연 정산서의 이전 기간)는 새 주소 결과가 올 때까지 보이지 않는다.
  */
-export function useSettlementFetch<T>(query: string | null, pick: "data" | "root" = "data") {
+export function useSettlementFetch<T>(rawQuery: string | null, pick: "data" | "root" = "data") {
+  // 「삭제 전 보관 기록」(주소 src=archive)이면 모든 조회에 같은 값을 붙인다 — 처리 대기·관리자 조치는 API 가 운영 현재만 읽는다
+  const archive = parseSettlementSource(useSearchParams()?.get("src")) === "archive";
+  const query = rawQuery == null ? null : archive ? `${rawQuery}${rawQuery ? "&" : ""}src=archive` : rawQuery;
   const [state, setState] = useState<FetchState<T>>({ query: null, data: null, error: null, loading: query != null });
   const seq = useRef(0);
 

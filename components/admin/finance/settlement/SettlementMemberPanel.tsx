@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { resolveAdminApiErrorMessage } from "@/lib/admin/admin-api-error-i18n";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -9,12 +10,13 @@ import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
-  MEMBER_POINT_CATEGORIES,
   SETTLEMENT_LEDGER_PAGE_SIZE,
   SETTLEMENT_LIST_PAGE_SIZE,
   formatSettlementInt,
   formatSettlementPhp,
   memberCategoryValue,
+  memberPointColumns,
+  parseSettlementIncludeTest,
   settlementBucketLabel,
   settlementBucketRange,
   settlementQuery,
@@ -57,18 +59,19 @@ const CAT_KEYS: Record<MemberPointCategory, MessageKey> = {
   promotion: "admin_fin_settle_cat_promotion",
   gift: "admin_fin_settle_cat_gift",
   other: "admin_fin_settle_cat_other",
+  test: "admin_fin_settle_cat_test",
 };
 
-const MEMBER_COLS = 2 + MEMBER_POINT_CATEGORIES.length + 2;
+const memberColCount = (includeTest: boolean) => 2 + memberPointColumns(includeTest).length + 2;
 
-function MemberHead({ first }: { first: string }) {
+function MemberHead({ first, includeTest }: { first: string; includeTest: boolean }) {
   const { t } = useI18n();
   return (
     <thead>
       <tr className={SIDE_TH_CLASS.member}>
         <th className={TH}>{first}</th>
         <th className={TH}>{t("admin_fin_settle_charge_php")}</th>
-        {MEMBER_POINT_CATEGORIES.map((c) => (
+        {memberPointColumns(includeTest).map((c) => (
           <th key={c} className={TH}>
             {t(CAT_KEYS[c])}
           </th>
@@ -80,12 +83,12 @@ function MemberHead({ first }: { first: string }) {
   );
 }
 
-function MemberCells({ r, members }: { r: Partial<MemberLedgerAgg>; members?: number | null }) {
+function MemberCells({ r, members, includeTest }: { r: Partial<MemberLedgerAgg>; members?: number | null; includeTest: boolean }) {
   const net = num(r.net);
   return (
     <>
       <td className={TD}>{formatSettlementPhp(r.charge_php)}</td>
-      {MEMBER_POINT_CATEGORIES.map((c) => {
+      {memberPointColumns(includeTest).map((c) => {
         const v = memberCategoryValue(r, c);
         return (
           <td key={c} className={`${TD} ${negClass(v)}`}>
@@ -152,15 +155,25 @@ export function MemberLedgerTable({
         />
       }
     >
-      <MemberHead first={t(unitLabelKey(unit))} />
+      <MemberHead first={t(unitLabelKey(unit))} includeTest={includeTest} />
       <tbody>
         <tr className={TR_TOTAL} data-settlement-total="member">
-          <td className={TD}>{t("admin_fin_settle_period_total")}</td>
-          <MemberCells r={data.totals} members={num(data.totals?.members)} />
+          <td className={TD}>
+            {t("admin_fin_settle_period_total")}
+            {num(data.totals?.orphan_count) > 0 ? (
+              <>
+                {" "}
+                <FlagBadge tone="danger">
+                  {t("admin_fin_settle_badge_orphan_n", { n: formatSettlementInt(data.totals?.orphan_count) })}
+                </FlagBadge>
+              </>
+            ) : null}
+          </td>
+          <MemberCells r={data.totals} members={num(data.totals?.members)} includeTest={includeTest} />
         </tr>
         {data.rows.length === 0 ? (
           <tr>
-            <td colSpan={MEMBER_COLS} className="px-3 py-6 text-center text-sam-muted">
+            <td colSpan={memberColCount(includeTest)} className="px-3 py-6 text-center text-sam-muted">
               {t("admin_fin_settle_member_ledger_empty")}
             </td>
           </tr>
@@ -170,7 +183,7 @@ export function MemberLedgerTable({
             return (
               <tr key={b} {...rowGoProps(() => onOpenStatement(settlementBucketRange(b, unit)))} data-settlement-bucket={b}>
                 <td className={TD}>{settlementBucketLabel(b, unit, weekdays)} ›</td>
-                <MemberCells r={r} members={num(r.members)} />
+                <MemberCells r={r} members={num(r.members)} includeTest={includeTest} />
               </tr>
             );
           })
@@ -270,6 +283,8 @@ function MemberList({
                   <td className={`${TD} ${negClass(num(r.net))}`}>{formatSettlementInt(r.net, { signed: true })}</td>
                   <td className={`${TD_LEFT} space-x-1`}>
                     {num(r.balance) < 0 ? <FlagBadge tone="danger">{t("admin_fin_settle_badge_negative")}</FlagBadge> : null}
+                    {num(r.orphan_count) > 0 ? <FlagBadge tone="danger">{t("admin_fin_settle_badge_orphan")}</FlagBadge> : null}
+                    {num(r.test_count) > 0 ? <FlagBadge tone="neutral">{t("admin_fin_settle_badge_test_credit")}</FlagBadge> : null}
                     {num(r.sandbox_php) > 0 ? <FlagBadge tone="neutral">{t("admin_fin_settle_badge_sandbox")}</FlagBadge> : null}
                   </td>
                 </tr>
@@ -381,6 +396,7 @@ const MV_CAT_KEYS: Record<MemberPointCategory, MessageKey> = {
   promotion: "admin_fin_settle_mv_cat_promotion",
   gift: "admin_fin_settle_mv_cat_gift",
   other: "admin_fin_settle_mv_cat_other",
+  test: "admin_fin_settle_mv_cat_test",
 };
 
 const MV_PAGE_SIZE = 50;
@@ -389,6 +405,8 @@ const MV_PAGE_SIZE = 50;
 function MemberPointViewDrawer({ userId, onClose }: { userId: string | null; onClose: () => void }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  // 「실제」면 시험 지급 줄을 빼고 보인다 (장부와 같은 기준 · 주소 test=1)
+  const includeTestFromUrl = parseSettlementIncludeTest(useSearchParams()?.get("test"));
   const [offset, setOffset] = useState(0);
   const [prevUser, setPrevUser] = useState(userId);
   if (prevUser !== userId) {
@@ -396,7 +414,9 @@ function MemberPointViewDrawer({ userId, onClose }: { userId: string | null; onC
     setOffset(0);
   }
   const { data, error, status, loading, reload } = useSettlementFetch<MemberPointLinesPage>(
-    userId ? settlementQuery({ view: "member_points", user_id: userId, limit: MV_PAGE_SIZE, offset }) : null
+    userId
+      ? settlementQuery({ view: "member_points", user_id: userId, test: includeTestFromUrl, limit: MV_PAGE_SIZE, offset })
+      : null
   );
   const name = data?.member?.name || t("admin_fin_settle_unknown_name");
   return (
@@ -426,6 +446,12 @@ function MemberPointViewDrawer({ userId, onClose }: { userId: string | null; onC
                   <span>
                     {String(r.d).slice(5)} · {t(MV_CAT_KEYS[r.cat] ?? "admin_fin_settle_mv_cat_other")} ·{" "}
                     {t("admin_fin_settle_count_n", { n: formatSettlementInt(r.n) })}
+                    {num(r.orphan_n) > 0 ? (
+                      <>
+                        {" "}
+                        <FlagBadge tone="danger">{t("admin_fin_settle_badge_orphan")}</FlagBadge>
+                      </>
+                    ) : null}
                   </span>
                   <span className={`tabular-nums ${negClass(num(r.amount))}`}>{formatSettlementInt(r.amount, { signed: true })}</span>
                 </div>
@@ -704,11 +730,11 @@ function MemberStatementDrawer({
               />
             </SettlementCard>
             <SettlementTableBox footer={<span>{t("admin_fin_settle_member_count", { n: formatSettlementInt(list.data.total) })}</span>}>
-              <MemberHead first={t("admin_fin_settle_member_col")} />
+              <MemberHead first={t("admin_fin_settle_member_col")} includeTest={includeTest} />
               <tbody>
                 {list.data.rows.length === 0 ? (
                   <tr>
-                    <td colSpan={MEMBER_COLS} className="px-3 py-6 text-center text-sam-muted">
+                    <td colSpan={memberColCount(includeTest)} className="px-3 py-6 text-center text-sam-muted">
                       {t("admin_fin_settle_no_change")}
                     </td>
                   </tr>
@@ -718,7 +744,7 @@ function MemberStatementDrawer({
                       <td className={TD}>
                         <SideBadge side="member">{t("admin_fin_settle_member")}</SideBadge> {r.name || t("admin_fin_settle_unknown_name")} ›
                       </td>
-                      <MemberCells r={r} members={null} />
+                      <MemberCells r={r} members={null} includeTest={includeTest} />
                     </tr>
                   ))
                 )}

@@ -19,6 +19,7 @@ import {
   num,
   parseSettlementDay,
   parseSettlementIncludeTest,
+  parseSettlementSource,
   parseSettlementUnit,
   presetOfRange,
   queueItemAmount,
@@ -68,6 +69,7 @@ export function AdminFinanceSettlementView() {
   const to = parseSettlementDay(sp.get("to"));
   const unit = parseSettlementUnit(sp.get("unit"));
   const includeTest = parseSettlementIncludeTest(sp.get("test"));
+  const archiveSrc = parseSettlementSource(sp.get("src")) === "archive";
   const tabRaw = sp.get("tab") ?? "";
   const tab: TabId = (TAB_IDS as readonly string[]).includes(tabRaw) ? (tabRaw as TabId) : "member";
   const memberId = isSettlementUuid(sp.get("member")) ? String(sp.get("member")).trim() : null;
@@ -116,6 +118,7 @@ export function AdminFinanceSettlementView() {
   };
   const setUnit = (u: SettlementUnit) => patch({ unit: u === SETTLEMENT_DEFAULT_UNIT ? null : u });
   const setIncludeTest = (v: boolean) => patch({ test: v ? "1" : null });
+  const setSource = (archive: boolean) => patch({ src: archive ? "archive" : null, member: null, store: null });
   const goArchive = () => router.push(financeArchiveHref());
   const goTab = (id: TabId) => patch({ tab: id === "member" ? null : id, member: null, store: null }, "push");
 
@@ -146,11 +149,11 @@ export function AdminFinanceSettlementView() {
       <FinanceAdminNav ko={ko} />
 
       <div className="flex flex-wrap items-center gap-2" data-settlement-filter="1">
-        <span className="inline-flex flex-wrap gap-1" data-settlement-source="live">
-          <AdminChipButton selected onClick={() => undefined}>
+        <span className="inline-flex flex-wrap gap-1" data-settlement-source={archiveSrc ? "archive" : "live"}>
+          <AdminChipButton selected={!archiveSrc} onClick={() => setSource(false)}>
             {t("admin_fin_settle_src_live")}
           </AdminChipButton>
-          <AdminChipButton selected={false} onClick={goArchive} data-settlement-source-archive="1">
+          <AdminChipButton selected={archiveSrc} onClick={() => setSource(true)} data-settlement-source-archive="1">
             {t("admin_fin_settle_src_archive")}
           </AdminChipButton>
         </span>
@@ -193,6 +196,22 @@ export function AdminFinanceSettlementView() {
           </AdminChipButton>
         </span>
       </div>
+
+      {archiveSrc ? (
+        <div
+          className="flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface-muted px-3 py-2 text-[13px]"
+          data-settlement-archive-bar="1"
+        >
+          <span className="font-bold">{t("admin_fin_settle_src_archive")}</span>
+          <span className="text-sam-muted">{t("admin_fin_settle_src_archive_bar")}</span>
+          <AdminChipButton selected={false} onClick={() => setSource(false)}>
+            {t("admin_fin_settle_src_back_live")}
+          </AdminChipButton>
+          <AdminChipButton selected={false} onClick={goArchive}>
+            {t("admin_fin_settle_src_archive_list")}
+          </AdminChipButton>
+        </div>
+      ) : null}
 
       {summary.error ? (
         <AdminErrorState ko={ko} code={summary.error} httpStatus={summary.status} onRetry={() => void summary.reload()} />
