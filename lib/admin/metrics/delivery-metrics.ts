@@ -265,8 +265,9 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
   // ── 주문 상태 ────────────────────────────────────────────────────────────
   {
     id: "delivery.orders_new_today",
-    labelKo: "오늘 신규 주문 (마닐라)",
-    labelEn: "New orders today (Manila)",
+    // 감사 N-3·N-4 — 주문 숫자는 전 매장(샘플 포함) — 매장 수(실매장)와 범위가 달라 이름에 표기
+    labelKo: translate("ko", "admin_dipick_final_c_metric_orders_new_today_all_stores"),
+    labelEn: translate("en", "admin_dipick_final_c_metric_orders_new_today_all_stores"),
     section: "health",
     source: { kind: "direct", description: "store_orders.created_at ∈ Manila today" },
     period: "today_manila",
@@ -276,8 +277,8 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
   },
   {
     id: "delivery.orders_in_progress",
-    labelKo: "진행 중 주문 (최근 7일)",
-    labelEn: "In-progress orders (last 7 days)",
+    labelKo: translate("ko", "admin_dipick_final_c_metric_orders_in_progress_scope"),
+    labelEn: translate("en", "admin_dipick_final_c_metric_orders_in_progress_scope"),
     section: "health",
     source: { kind: "direct", description: "store_orders.order_status ∈ in_progress" },
     period: "active_window",
@@ -287,8 +288,8 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
   },
   {
     id: "delivery.orders_delivering",
-    labelKo: "배달 중 (최근 7일)",
-    labelEn: "Delivering (last 7 days)",
+    labelKo: translate("ko", "admin_dipick_final_c_metric_orders_delivering_all_stores"),
+    labelEn: translate("en", "admin_dipick_final_c_metric_orders_delivering_all_stores"),
     section: "health",
     source: { kind: "direct", description: "store_orders.order_status=delivering" },
     period: "active_window",

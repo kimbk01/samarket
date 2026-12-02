@@ -19,7 +19,11 @@ const ERROR_STATUS: Record<string, number> = {
   not_in_review: 409,
   order_not_closed: 409,
   rpc_missing: 503,
+  decide_failed: 500,
 };
+
+/** 최종 감사 T-17: DB 함수가 돌려준 값이 알려진 코드가 아니면(예: 예외 원문) 화면에 보내지 않는다. */
+const KNOWN_ERRORS = new Set([...Object.keys(ERROR_STATUS)]);
 
 /**
  * 관리자: 취소·환불 주문 수수료 처리 — 환급 승인(전액/부분) 또는 환급 반려.
@@ -61,10 +65,9 @@ export async function POST(req: NextRequest) {
     idempotencyKey,
   });
   if (!res.ok) {
-    return NextResponse.json(
-      { ok: false, error: res.error, maxMinor: res.maxMinor },
-      { status: ERROR_STATUS[res.error] ?? 500 }
-    );
+    const code = KNOWN_ERRORS.has(res.error) ? res.error : "decide_failed";
+    if (code !== res.error) console.error("[admin store-commission adjustments]", res.error);
+    return NextResponse.json({ ok: false, error: code, maxMinor: res.maxMinor }, { status: ERROR_STATUS[code] ?? 500 });
   }
 
   // 감사 2026-11-24 S2: 결정이 끝난 주문의 「수수료 검토」 알림은 모든 수신 관리자에게서 읽음으로 (예전에는 계속 미읽음).

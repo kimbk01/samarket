@@ -21,12 +21,25 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { deliveryRiderOpsMode, deliveryRiderOpsModeNotice } from "@/lib/stores/delivery-rider-ops-mode";
 
-type ResultState = { ok: true; message: string } | { ok: false; code: string } | null;
+type ResultState = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
+
+/** 라이더 처리 오류 코드 → 운영자 문구 (감사 T-16). 모르는 코드는 공통 배너 일반 문구. */
+const RIDER_ERROR_KEYS: Record<string, MessageKey> = {
+  suspend_resume_conflict: "admin_dipick_final_c_rider_err_suspend_resume_conflict",
+  invalid_admin_status: "admin_dipick_final_c_rider_err_invalid_admin_status",
+};
+
+function riderFailure(code: string, t: (k: MessageKey) => string): { ok: false; code: string; message?: string } {
+  const key = RIDER_ERROR_KEYS[code];
+  return key ? { ok: false, code, message: t(key) } : { ok: false, code };
+}
 
 type RiderSnap = {
   id: string;
@@ -121,6 +134,8 @@ export function AdminDeliveryRidersPage() {
 
 function AdminDeliveryRidersPageInner() {
   const { t, language } = useI18n();
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business) */
+  const canWrite = useAdminRouteAction("/admin/delivery-riders").allowed;
   const ko = language !== "en";
   const dash = t("admin_del_common_dash");
   const deliveryStatusText = useCallback(
@@ -298,7 +313,7 @@ function AdminDeliveryRidersPageInner() {
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {
-          setResult({ ok: false, code: errCode(r.status, j, "update_failed") });
+          setResult(riderFailure(errCode(r.status, j, "update_failed"), t));
           return;
         }
         setResult({ ok: true, message: successMsg ?? t("admin_r4d_done") });
@@ -325,7 +340,7 @@ function AdminDeliveryRidersPageInner() {
         });
         const j = await r.json().catch(() => null);
         if (!r.ok) {
-          setResult({ ok: false, code: errCode(r.status, j, "update_failed") });
+          setResult(riderFailure(errCode(r.status, j, "update_failed"), t));
           // 다른 관리자가 먼저 바꿈 (409) → 최신 값을 다시 불러온다
           if (r.status === 409) load();
           return false;
@@ -365,7 +380,7 @@ function AdminDeliveryRidersPageInner() {
         });
         const j = await r.json().catch(() => null);
         if (!r.ok || j?.ok === false) {
-          setResult({ ok: false, code: errCode(r.status, j, "update_failed") });
+          setResult(riderFailure(errCode(r.status, j, "update_failed"), t));
           return;
         }
         setResult({ ok: true, message: t("admin_r4d_attention_done") });
@@ -581,7 +596,7 @@ function AdminDeliveryRidersPageInner() {
                     </select>
                     <AdminActionButton
                       type="button"
-                      disabled={busyOrder === u.order_id || !(assignMap[u.order_id] ?? "").trim()}
+                      disabled={!canWrite || busyOrder === u.order_id || !(assignMap[u.order_id] ?? "").trim()}
                       variant="ghost" size="sm" className="ml-1 mt-1"
                       onClick={async () => {
                         if (busyOrder) return;
@@ -804,7 +819,7 @@ function AdminDeliveryRidersPageInner() {
               <AdminActionButton
                 type="button"
                 variant="secondary" size="sm"
-                disabled={!detailOrderId || busyOrder === detailOrderId || !reassignPick.trim()}
+                disabled={!canWrite || !detailOrderId || busyOrder === detailOrderId || !reassignPick.trim()}
                 onClick={async () => {
                   if (busyOrder) return;
                   const c = await confirmAdminAction({
@@ -835,7 +850,7 @@ function AdminDeliveryRidersPageInner() {
               <AdminActionButton
                 type="button"
                 variant="secondary" size="sm"
-                disabled={!detailOrderId || busyOrder === detailOrderId}
+                disabled={!canWrite || !detailOrderId || busyOrder === detailOrderId}
                 onClick={async () => {
                   if (busyOrder) return;
                   const c = await confirmAdminAction({
@@ -855,7 +870,7 @@ function AdminDeliveryRidersPageInner() {
               <AdminActionButton
                 type="button"
                 variant="secondary" size="sm"
-                disabled={!detailOrderId || busyOrder === detailOrderId}
+                disabled={!canWrite || !detailOrderId || busyOrder === detailOrderId}
                 onClick={async () => {
                   if (busyOrder) return;
                   // L2 — 사유 필수, 사유가 실패 사유로 기록된다
@@ -881,7 +896,7 @@ function AdminDeliveryRidersPageInner() {
               <AdminActionButton
                 type="button"
                 variant="secondary" size="sm"
-                disabled={!detailOrderId || busyOrder === detailOrderId}
+                disabled={!canWrite || !detailOrderId || busyOrder === detailOrderId}
                 onClick={() => void markAttention(detailOrderId)}
               >
                 {t("admin_del_btn_mark_attention")}
@@ -928,7 +943,7 @@ function AdminDeliveryRidersPageInner() {
                     <div className="flex flex-wrap gap-2">
                       <AdminActionButton
                         type="button"
-                        disabled={busyRider === r.id}
+                        disabled={!canWrite || busyRider === r.id}
                         variant="secondary" size="sm"
                         onClick={async () => {
                           if (busyRider) return;
@@ -949,7 +964,7 @@ function AdminDeliveryRidersPageInner() {
                       </AdminActionButton>
                       <AdminActionButton
                         type="button"
-                        disabled={busyRider === r.id}
+                        disabled={!canWrite || busyRider === r.id}
                         variant="secondary" size="sm"
                         onClick={async () => {
                           if (busyRider) return;
@@ -981,13 +996,14 @@ function AdminDeliveryRidersPageInner() {
                       <textarea
                         className="sam-input mt-1 h-16 w-full text-[12px]"
                         value={memoDraft[r.id] ?? r.admin_note ?? ""}
-                        disabled={busyRider === r.id}
+                        disabled={!canWrite || busyRider === r.id}
                         onChange={(e) => setMemoDraft((m) => ({ ...m, [r.id]: e.target.value }))}
                       />
                       <AdminActionButton
                         type="button"
                         variant="secondary" size="sm" className="mt-1"
                         disabled={
+                          !canWrite ||
                           busyRider === r.id ||
                           memoDraft[r.id] === undefined ||
                           (memoDraft[r.id] ?? "").trim() === (r.admin_note ?? "").trim()

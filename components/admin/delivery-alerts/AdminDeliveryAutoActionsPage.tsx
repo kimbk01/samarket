@@ -24,6 +24,7 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import type { DeliveryOperationRecoveryAction } from "@/lib/admin/delivery-operation-recovery-actions";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 
 type ResultState = { ok: true; message: string } | { ok: false; code: string } | null;
@@ -119,6 +120,8 @@ export function AdminDeliveryAutoActionsPage() {
 
 function AdminDeliveryAutoActionsPageInner() {
   const { t, language } = useI18n();
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business) */
+  const canWrite = useAdminRouteAction("/admin/delivery-auto-actions").allowed;
   const ko = language !== "en";
   const dash = t("admin_del_common_dash");
   const [killOn, setKillOn] = useState(false);
@@ -296,7 +299,7 @@ function AdminDeliveryAutoActionsPageInner() {
       if (busyId) return;
       const actionId = a.id;
       const target = a.order_no || a.rule_name || (t("admin_delivery_alerts_this_auto_action"));
-      const typeLabel = a.action_type ? t(AUTO_ACTION_TYPE_KEYS[a.action_type] ?? "admin_del_alert_auto_off") : "";
+      const typeLabel = a.action_type ? t(AUTO_ACTION_TYPE_KEYS[a.action_type] ?? "admin_dipick_final_c_auto_action_unknown") : "";
       const c = await confirmAdminAction(
         path === "approve"
           ? {
@@ -557,7 +560,7 @@ function AdminDeliveryAutoActionsPageInner() {
           <AdminActionButton
             variant="secondary"
             size="sm"
-            disabled={!settingsLoaded || killBusy}
+            disabled={!canWrite || !settingsLoaded || killBusy}
             onClick={() => void toggleKill(!killOn)}
           >
             {killOn
@@ -592,7 +595,7 @@ function AdminDeliveryAutoActionsPageInner() {
               key={b.action}
               type="button"
               variant="secondary" size="sm"
-              disabled={bulkBusy || busyId !== null}
+              disabled={!canWrite || bulkBusy || busyId !== null}
               onClick={() => void runBulk(b.action, t(b.labelKey))}
             >
               {t(b.labelKey)}
@@ -715,7 +718,7 @@ function AdminDeliveryAutoActionsPageInner() {
                         <AdminActionButton
                           type="button"
                           variant="secondary"size="sm"
-                          disabled={busyId !== null}
+                          disabled={!canWrite || busyId !== null}
                           onClick={() => void postAction(a, "approve")}
                         >
                           {t("admin_del_alert_btn_approve")}
@@ -723,7 +726,7 @@ function AdminDeliveryAutoActionsPageInner() {
                         <AdminActionButton
                           type="button"
                           variant="ghost" size="sm"
-                          disabled={busyId !== null}
+                          disabled={!canWrite || busyId !== null}
                           onClick={() => void postAction(a, "reject")}
                         >
                           {t("admin_del_alert_btn_reject")}
@@ -734,7 +737,7 @@ function AdminDeliveryAutoActionsPageInner() {
                     <AdminActionButton
                       type="button"
                       variant="ghost" size="sm"
-                      disabled={busyId !== null || (a.retry_count ?? 0) >= (a.max_retries ?? 3)}
+                      disabled={!canWrite || busyId !== null || (a.retry_count ?? 0) >= (a.max_retries ?? 3)}
                       onClick={() => void postAction(a, "retry")}
                     >
                       {t("admin_delivery_alerts_re_run_auto_action_2")}

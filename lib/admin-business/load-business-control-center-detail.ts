@@ -35,6 +35,7 @@ import {
 } from "@/lib/stores/advertising/canonical-business-cash-contract";
 
 import { auditReasonFromAfterJson, loadActorLabels } from "@/lib/admin-business/load-store-hub-summary";
+import { manilaDateKey, manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
 
 export type { BusinessCcKpiSummary };
 
@@ -153,18 +154,62 @@ export type BusinessCcAuditLog = {
   createdAt: string;
 };
 
+/** E-6: 조회 실패 = null (호출부가 「확인 못 함」 표시 목록에 넣는다 — 0 으로 숨기지 않음). */
 async function countRows(
   sb: SupabaseClient,
   table: string,
   storeId: string
-): Promise<number> {
+): Promise<number | null> {
   const { count, error } = await sb
     .from(table)
     .select("id", { count: "exact", head: true })
     .eq("store_id", storeId);
-  if (error) return 0;
+  if (error) {
+    console.error("[business-cc detail] count", table, error.message);
+    return null;
+  }
   return typeof count === "number" && Number.isFinite(count) ? count : 0;
 }
+
+/** M-4: 7일 추세 행 — 5,000건에서 말없이 자르지 않고 끝까지 읽는다(쪽 1,000건). 상한을 넘거나 실패하면 null. */
+const TREND_PAGE = 1000;
+const TREND_MAX_PAGES = 50;
+async function loadTrendOrderRows(
+  sb: SupabaseClient,
+  storeId: string,
+  fromIso: string
+): Promise<Record<string, unknown>[] | null> {
+  const out: Record<string, unknown>[] = [];
+  for (let page = 0; page < TREND_MAX_PAGES; page += 1) {
+    const from = page * TREND_PAGE;
+    const { data, error } = await sb
+      .from("store_orders")
+      .select(`id, created_at, ${CONFIRMED_SALE_REVENUE_ORDER_SELECT}`)
+      .eq("store_id", storeId)
+      .gte("created_at", fromIso)
+      .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + TREND_PAGE - 1);
+    if (error) {
+      console.error("[business-cc detail] trend orders", error.message);
+      return null;
+    }
+    const batch = (data ?? []) as unknown as Record<string, unknown>[];
+    out.push(...batch);
+    if (batch.length < TREND_PAGE) return out;
+  }
+  console.error("[business-cc detail] trend orders over cap", storeId);
+  return null;
+}
+
+/** 화면이 「확인 못 함」 으로 보일 구역 (조회 실패) */
+export type BusinessCcUnavailableSection =
+  | "product_count"
+  | "review_count"
+  | "report_count"
+  | "today_orders"
+  | "trend"
+  | "activity";
 
 function asFiniteNumber(v: unknown): number | null {
   if (typeof v === "number" && Number.isFinite(v)) return v;
@@ -190,6 +235,8 @@ export async function loadBusinessControlCenterDetail(
       delivery: BusinessCcDeliverySnapshot;
       ops: BusinessCcOpsOverview;
       logs: BusinessCcAuditLog[];
+      /** E-6: 조회에 실패한 구역 — 그 숫자·기록은 「확인 못 함」 */
+      unavailable: BusinessCcUnavailableSection[];
     }
   | { ok: false; error: "store_not_found" | "load_failed"; message?: string }
 > {
@@ -210,11 +257,9 @@ export async function loadBusinessControlCenterDetail(
   const row = store as Record<string, unknown>;
   const ownerUserId = String(row.owner_user_id ?? "").trim();
 
-  const dayStart = (() => {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    return d.toISOString();
-  })();
+  // M-4: 오늘·7일 = 필리핀(마닐라) 자정 기준 — 서버 시간대(`setHours(0,0,0,0)`)와 무관
+  const manilaRange = manilaLastNDaysRangeUtc(7);
+  const dayStart = manilaRange.todayStartIso;
 
   const [
     profRes,
@@ -225,7 +270,6 @@ export async function loadBusinessControlCenterDetail(
     storeFeeOverrideRes,
     svcCtx,
     auditRes,
-    todayOrdersRes,
     productActiveRes,
     productSoldOutRes,
     productInactiveRes,
@@ -277,11 +321,6 @@ export async function loadBusinessControlCenterDetail(
         .order("created_at", { ascending: false })
         .limit(50),
       sb
-        .from("store_orders")
-        .select(`id, created_at, ${CONFIRMED_SALE_REVENUE_ORDER_SELECT}`)
-        .eq("store_id", id)
-        .gte("created_at", dayStart),
-      sb
         .from("store_products")
         .select("id", { count: "exact", head: true })
         .eq("store_id", id)
@@ -314,20 +353,8 @@ export async function loadBusinessControlCenterDetail(
         .eq("store_id", id)
         .or("fee_outstanding_minor.gt.0,adjustment_status.eq.review_required")
         .limit(20),
-      sb
-        .from("store_orders")
-        .select(`created_at, ${CONFIRMED_SALE_REVENUE_ORDER_SELECT}`)
-        .eq("store_id", id)
-        .gte(
-          "created_at",
-          (() => {
-            const d = new Date();
-            d.setHours(0, 0, 0, 0);
-            d.setDate(d.getDate() - 6);
-            return d.toISOString();
-          })()
-        )
-        .limit(5000),
+      // 오늘 주문은 이 7일 행에서 오늘(마닐라) 것만 센다 — 같은 주문을 두 번 읽지 않는다.
+      loadTrendOrderRows(sb, id, manilaRange.rangeStartIso),
     ]);
 
   const ownerIdentity = resolveBusinessOpsOwnerIdentity({
@@ -474,7 +501,9 @@ export async function loadBusinessControlCenterDetail(
     storeOverrideMaxKm: override?.maxKm ?? null,
   };
 
-  const auditRows = (auditRes.data ?? []) as Array<Record<string, unknown>>;
+  // E-6: 활동 기록 조회 실패를 「활동 없음」 으로 숨기지 않는다
+  if (auditRes.error) console.error("[business-cc detail] audit logs", auditRes.error.message);
+  const auditRows = (auditRes.error ? [] : auditRes.data ?? []) as Array<Record<string, unknown>>;
   const actorLabels = await loadActorLabels(
     sb,
     auditRows.map((r) => String(r.actor_id ?? ""))
@@ -490,7 +519,13 @@ export async function loadBusinessControlCenterDetail(
     createdAt: String(r.created_at ?? ""),
   }));
 
-  const stats: BusinessCcStats = { productCount, reviewCount };
+  const unavailable: BusinessCcUnavailableSection[] = [];
+  if (productCount == null) unavailable.push("product_count");
+  if (reviewCount == null) unavailable.push("review_count");
+  if (reportTotalRes == null) unavailable.push("report_count");
+  if (trendOrdersRes == null) unavailable.push("today_orders", "trend");
+  if (auditRes.error) unavailable.push("activity");
+  const stats: BusinessCcStats = { productCount: productCount ?? 0, reviewCount: reviewCount ?? 0 };
   const kpi = await loadBusinessCcKpiSummary(sb, id, stats);
 
   let recentPointCredit: number | null = null;
@@ -509,7 +544,9 @@ export async function loadBusinessControlCenterDetail(
   );
   const openKind = presentStoreOpenKind(row.business_hours_json, dbIsOpen).kind;
 
-  const todayOrderRows = todayOrdersRes.data ?? [];
+  const todayOrderRows = (trendOrdersRes ?? []).filter(
+    (r) => String(r.created_at ?? "") >= dayStart && String(r.created_at ?? "") < manilaRange.todayEndExIso
+  );
   const todayOrderCount = todayOrderRows.length;
   let todaySalesAmount = 0;
   for (const r of todayOrderRows) {
@@ -517,17 +554,15 @@ export async function loadBusinessControlCenterDetail(
   }
 
   const trendMap = new Map<string, { orderCount: number; salesAmount: number }>();
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date();
-    d.setHours(0, 0, 0, 0);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
-    trendMap.set(key, { orderCount: 0, salesAmount: 0 });
+  for (let i = 0; i < 7; i++) {
+    const key = manilaDateKey(new Date(Date.parse(manilaRange.rangeStartIso) + i * 86_400_000).toISOString());
+    if (key) trendMap.set(key, { orderCount: 0, salesAmount: 0 });
   }
-  for (const r of trendOrdersRes.data ?? []) {
+  for (const r of trendOrdersRes ?? []) {
     const at = String((r as { created_at?: unknown }).created_at ?? "");
     if (!at) continue;
-    const key = new Date(at).toISOString().slice(0, 10);
+    const key = manilaDateKey(at);
+    if (!key) continue;
     const bucket = trendMap.get(key);
     if (!bucket) continue;
     bucket.orderCount += 1;
@@ -556,7 +591,7 @@ export async function loadBusinessControlCenterDetail(
         typeof row.formatted_address === "string" ? row.formatted_address : null,
     }),
     ratingAvg: asFiniteNumber(row.rating_avg),
-    reviewCountFromStore: Math.max(0, Math.floor(Number(row.review_count) || reviewCount)),
+    reviewCountFromStore: Math.max(0, Math.floor(Number(row.review_count) || (reviewCount ?? 0))),
     pointBalance: coinBalRes.error
       ? null
       : Math.trunc(Number((coinBalRes.data as { balance?: number } | null)?.balance) || 0),
@@ -568,7 +603,7 @@ export async function loadBusinessControlCenterDetail(
     productActiveCount: Math.max(0, Math.floor(Number(productActiveRes.count) || 0)),
     productSoldOutCount: Math.max(0, Math.floor(Number(productSoldOutRes.count) || 0)),
     productInactiveCount: Math.max(0, Math.floor(Number(productInactiveRes.count) || 0)),
-    reportTotalCount: reportTotalRes,
+    reportTotalCount: reportTotalRes ?? 0,
     trend7d,
   };
 
@@ -589,5 +624,6 @@ export async function loadBusinessControlCenterDetail(
     delivery,
     ops,
     logs,
+    unavailable,
   };
 }

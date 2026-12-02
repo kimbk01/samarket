@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   AUTO_ACTION_TYPE_KEYS,
   DELIVERY_ALERT_LOG_ACTION_KEYS,
 } from "@/components/admin/i18n/admin-delivery-alerts-label-keys";
+import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
 import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
 
@@ -30,14 +31,20 @@ export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
+  /** 감사 C-13 — 닫힌 뒤·다른 경고로 바뀐 뒤 늦게 온 응답은 버린다 */
+  const abortRef = useRef<AbortController | null>(null);
   const load = useCallback(() => {
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
     setState("loading");
     void fetch(
       `/api/admin/delivery-operation-alerts/events/${encodeURIComponent(eventId)}/logs?order=asc&limit=100`,
-      { cache: "no-store", credentials: "include" }
+      { cache: "no-store", credentials: "include", signal: ac.signal }
     )
       .then(async (res) => {
         const j = await res.json().catch(() => null);
+        if (ac.signal.aborted) return;
         if (!res.ok) {
           setState("error");
           setLogs([]);
@@ -48,6 +55,7 @@ export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
         setState("ready");
       })
       .catch(() => {
+        if (ac.signal.aborted) return;
         setState("error");
         setLogs([]);
       });
@@ -55,6 +63,9 @@ export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
 
   useEffect(() => {
     load();
+    return () => {
+      abortRef.current?.abort();
+    };
   }, [load]);
 
   if (state === "loading" || state === "idle") {
@@ -107,9 +118,9 @@ export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
           </div>
           {log.note ? <p className="mt-1 whitespace-pre-wrap text-sam-fg">{log.note}</p> : null}
           {log.metadata && Object.keys(log.metadata).length > 0 ? (
-            <pre className="mt-1 max-h-24 overflow-auto rounded bg-sam-surface-muted/50 p-2 font-mono text-[12px] text-sam-muted">
-              {JSON.stringify(log.metadata)}
-            </pre>
+            <AdminTechDetails ko={ko}>
+              <pre className="max-h-24 overflow-auto whitespace-pre-wrap">{JSON.stringify(log.metadata)}</pre>
+            </AdminTechDetails>
           ) : null}
         </li>
       ))}

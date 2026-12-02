@@ -15,6 +15,8 @@ type ApplicationAux = {
   nameDuplicates: { id: string; store_name: string; approval_status: string }[];
   memberPhone: string | null;
   memberPhoneVerified: boolean;
+  /** P-3: business 권한이 없어 서버가 회원 전화를 뺐다 */
+  memberPhoneRestricted?: boolean;
 };
 
 const EVENT_ACTION_KEY: Record<string, MessageKey> = {
@@ -74,6 +76,8 @@ export function AdminStoreApplicationBlocks({
   }, [store.id, store.approval_status, store.updated_at]);
 
   const phone = (store.phone ?? "").trim();
+  /** P-3: business 권한이 없으면 목록 API 가 사장님 전화를 빼고 이 표시를 붙인다 */
+  const contactRestricted = (store as { owner_contact_restricted?: boolean }).owner_contact_restricted === true;
   const loc = (store.formatted_address ?? "").trim();
   const hasCoords = typeof store.lat === "number" && typeof store.lng === "number";
   const mapsHref = hasCoords ? `https://www.google.com/maps/search/?api=1&query=${store.lat},${store.lng}` : null;
@@ -87,7 +91,9 @@ export function AdminStoreApplicationBlocks({
         <ReviewRow
           label={t("admin_store_app_member_phone")}
           value={
-            aux?.memberPhone ? (
+            aux?.memberPhoneRestricted ? (
+              <span className="text-sam-muted">{t("admin_dfb_owner_contact_permission_needed")}</span>
+            ) : aux?.memberPhone ? (
               <span className="tabular-nums">
                 {formatPhMobileDisplayPlus63(aux.memberPhone) || aux.memberPhone}{" "}
                 <span className="text-[12px] text-sam-muted">{t("admin_store_app_member_phone_hint")}</span>
@@ -136,7 +142,9 @@ export function AdminStoreApplicationBlocks({
         <ReviewRow
           label={t("admin_store_app_store_phone")}
           value={
-            phone ? (
+            contactRestricted ? (
+              <span className="text-sam-muted">{t("admin_dfb_owner_contact_permission_needed")}</span>
+            ) : phone ? (
               <span className="flex flex-wrap items-center gap-1.5">
                 <span className="tabular-nums">{formatPhMobileDisplayPlus63(phone) || phone}</span>
                 {store.phone_verified_at ? (

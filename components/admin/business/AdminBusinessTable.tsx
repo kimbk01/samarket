@@ -251,8 +251,10 @@ export const AdminBusinessTable = forwardRef<
                 <div className="min-w-0">
                   <div className="text-sam-muted">{t("admin_biz_ops_th_today")}</div>
                   <div className="truncate font-medium tabular-nums">
-                    {t("admin_biz_ops_today_n", { n: String(r.todayOrderCount) })}
-                    {r.todaySalesAmount > 0 ? (
+                    {r.todayOrderCount == null
+                      ? t("admin_dfb_unknown")
+                      : t("admin_biz_ops_today_n", { n: String(r.todayOrderCount) })}
+                    {r.todaySalesAmount != null && r.todaySalesAmount > 0 ? (
                       <span className="text-sam-muted"> · {formatAdminPhp(r.todaySalesAmount)}</span>
                     ) : null}
                   </div>
@@ -378,10 +380,12 @@ export const AdminBusinessTable = forwardRef<
                 </td>
                 <td className={`${TD} tabular-nums`}>
                   <div className="font-semibold">
-                    {t("admin_biz_ops_today_n", { n: String(r.todayOrderCount) })}
+                    {r.todayOrderCount == null
+                      ? t("admin_dfb_unknown")
+                      : t("admin_biz_ops_today_n", { n: String(r.todayOrderCount) })}
                   </div>
                   <div className="text-[12px] text-sam-muted">
-                    {r.todaySalesAmount > 0 ? formatAdminPhp(r.todaySalesAmount) : "—"}
+                    {r.todaySalesAmount != null && r.todaySalesAmount > 0 ? formatAdminPhp(r.todaySalesAmount) : "—"}
                   </div>
                 </td>
                 <td className={`${TD} font-semibold tabular-nums`}>

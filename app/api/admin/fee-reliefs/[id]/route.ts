@@ -47,6 +47,8 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
     loadFeeReliefSummary(sb, { reliefId: id, storeIds: null, fromIso: null, toIso: null }),
   ]);
   if (!sumRes.ok) console.error("[admin fee-reliefs/[id] GET] summary", sumRes.error);
+  // 최종 감사 E-5: 합계 조회 실패를 「감면 주문 없음」 으로 보이지 않게 표시를 함께 보낸다.
+  const summaryError = !sumRes.ok && sumRes.error !== "migration_missing" ? "summary_failed" : null;
 
   return NextResponse.json({
     ok: true,
@@ -55,6 +57,7 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ id: st
     rule: { ...rule, stoppedAt, status: feeReliefStatus(rule, stoppedAt != null, now) },
     logs: logs.map((l) => ({ ...l, actorName: adminActorLabel(names, l.actorId) })),
     summary: sumRes.ok ? sumRes.value : null,
+    summaryError,
   });
 }
 

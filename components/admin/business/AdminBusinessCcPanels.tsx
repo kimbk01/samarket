@@ -90,6 +90,27 @@ const AXIS_TITLE_KEYS: Record<StoreStatusAxisRow["id"], MessageKey> = {
   sanction: "admin_biz_status_axis_sanction",
 };
 
+
+/** T-9 (DIPICK 최종 감사): 고객 배달비 방식 이름표 — 모르는 값은 「알 수 없음」 (영어 원문 금지). */
+const CUSTOMER_FEE_MODE_LABEL_KEYS: Record<string, MessageKey> = {
+  self: "admin_dfb_customer_fee_mode_self",
+  self_free_promo: "admin_dfb_customer_fee_mode_self_free_promo",
+  courier: "admin_dfb_customer_fee_mode_courier",
+};
+
+/** T-9: 수수료 적용 범위 이름표 (store·topic·category·default·missing_policy) — 모르는 값은 「알 수 없음」. */
+const FEE_SCOPE_LABEL_KEYS: Record<string, MessageKey> = {
+  store: "admin_dfb_fee_scope_store",
+  topic: "admin_dfb_fee_scope_topic",
+  category: "admin_dfb_fee_scope_category",
+  default: "admin_dfb_fee_scope_default",
+  missing_policy: "admin_dfb_fee_scope_missing",
+};
+
+function feeScopeLabelKey(scope: unknown): MessageKey {
+  return FEE_SCOPE_LABEL_KEYS[String(scope ?? "")] ?? "admin_dfb_value_unknown";
+}
+
 export function AdminBusinessCcStatusPanel({
   store,
   sales,
@@ -362,7 +383,11 @@ export function AdminBusinessCcDeliveryCard({
         <dl className="mt-2 grid gap-2 sam-text-body sm:grid-cols-2">
           <div>
             <dt className="text-sam-muted">{t("admin_biz_label_customer_fee_mode")}</dt>
-            <dd>{delivery.customerDeliveryFeeMode ?? "—"}</dd>
+            <dd>
+              {delivery.customerDeliveryFeeMode
+                ? t(CUSTOMER_FEE_MODE_LABEL_KEYS[delivery.customerDeliveryFeeMode] ?? "admin_dfb_value_unknown")
+                : "—"}
+            </dd>
           </div>
           <div>
             <dt className="text-sam-muted">{t("admin_biz_label_customer_fee_php")}</dt>
@@ -416,11 +441,11 @@ export function AdminBusinessCcFeeCard({ fee }: { fee: BusinessCcFeeSnapshot }) 
       <p className="sam-text-helper text-sam-muted">{t("admin_biz_platform_fee_hint")}</p>
       <dl className="grid gap-2 sam-text-body sm:grid-cols-2">
         <div className="sm:col-span-2 sam-text-helper text-sam-muted">
-          {t("admin_biz_fee_precedence", { scope: fee.scope })}
+          {t("admin_dfb_fee_precedence", { scope: t(feeScopeLabelKey(fee.scope)) })}
         </div>
         <div>
           <dt className="text-sam-muted">{t("admin_biz_label_fee_scope")}</dt>
-          <dd className="font-medium">{fee.scope}</dd>
+          <dd className="font-medium">{t(feeScopeLabelKey(fee.scope))}</dd>
         </div>
         <div>
           <dt className="text-sam-muted">{t("admin_biz_label_fee_inheritance")}</dt>
@@ -433,7 +458,7 @@ export function AdminBusinessCcFeeCard({ fee }: { fee: BusinessCcFeeSnapshot }) 
                   ? t("admin_biz_fee_source_category")
                   : fee.scope === "default"
                     ? t("admin_biz_fee_source_default")
-                    : fee.scope}
+                    : t(feeScopeLabelKey(fee.scope))}
           </dd>
         </div>
         <div>

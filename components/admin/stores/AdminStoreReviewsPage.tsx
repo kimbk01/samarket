@@ -1,5 +1,7 @@
 "use client";
 
+import { adminServerErrorCode } from "@/lib/admin/operator-ux/admin-server-error-code";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useCallback, useEffect, useState } from "react";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -53,6 +55,8 @@ const LIST_CONFIG = {
 export function AdminStoreReviewsPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** P-2: 숨김·복구 = 서버 `business` 권한 */
+  const canWrite = useAdminRouteAction("/admin/store-reviews").allowed;
   const lq = useAdminListQuery(LIST_CONFIG);
   const storeIdFilter = lq.query.extras.store_id.trim();
   const apiQs = lq.apiQueryString;
@@ -73,7 +77,8 @@ export function AdminStoreReviewsPage() {
       const json = await res.json().catch(() => null);
       if (!json?.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (§8-5).
-        setLoadError({ code: res.status === 403 ? "forbidden" : "load_failed", status: res.status });
+        // E-11: 서버 원인 코드 유지 (table_missing·supabase_unconfigured·forbidden…)
+        setLoadError({ code: adminServerErrorCode(json, res.status), status: res.status });
         return;
       }
       setRows(json.reviews ?? []);
@@ -277,11 +282,11 @@ export function AdminStoreReviewsPage() {
                     <td className="py-2 pr-2">
                       {/* 변경 CTA — 텍스트 링크형이 아닌 표준 버튼 + confirmAdminAction (숨김 L2 · 복구 L1) */}
                       {r.status === "visible" ? (
-                        <AdminActionButton variant="secondary" size="sm" disabled={busyId !== null} onClick={() => void setStatus(r.id, "hidden")}>
+                        <AdminActionButton variant="secondary" size="sm" disabled={busyId !== null || !canWrite} onClick={() => void setStatus(r.id, "hidden")}>
                           {t("admin_stores_hide")}
                         </AdminActionButton>
                       ) : (
-                        <AdminActionButton variant="secondary" size="sm" disabled={busyId !== null} onClick={() => void setStatus(r.id, "visible")}>
+                        <AdminActionButton variant="secondary" size="sm" disabled={busyId !== null || !canWrite} onClick={() => void setStatus(r.id, "visible")}>
                           {t("admin_stores_fee_restore")}
                         </AdminActionButton>
                       )}

@@ -6,6 +6,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ADMIN_ORDER_OPS_PAGE_RPC,
   ADMIN_ORDER_OPS_SCREEN,
+  ADMIN_ORDER_OPS_SUMMARY_ALL_RPC,
   ADMIN_ORDER_OPS_SUMMARY_RPC,
   adminOrderOpsRpcArgs,
   resolveAdminOrderOpsPeriod,
@@ -25,7 +26,8 @@ const num = (v: unknown): number => {
   return Number.isFinite(n) ? Math.round(n) : 0;
 };
 
-function isRpcMissing(message: string, rpc: string): boolean {
+function isRpcMissing(message: string, rpc: string, code?: string | null): boolean {
+  if (code === "42883" || code === "PGRST202") return true;
   const m = message.toLowerCase();
   return m.includes(rpc) && (m.includes("could not find the function") || m.includes("does not exist"));
 }
@@ -119,4 +121,47 @@ export async function loadAdminOrderOpsSummary(
     return { ok: false, error: isRpcMissing(message, ADMIN_ORDER_OPS_SUMMARY_RPC) ? "rpc_missing" : "query_failed", message };
   }
   return { ok: true, result: (data ?? {}) as Record<string, unknown> };
+}
+
+export type AdminOrderOpsSummaryAll = {
+  orders: Record<string, unknown>;
+  cancel: Record<string, unknown>;
+  refund: Record<string, unknown>;
+};
+
+/**
+ * 최종 감사 C-5: 주문 목록 화면 요약 3종을 DB 요청 1번으로 (`admin_store_order_ops_summary_all`).
+ * 함수가 아직 운영 DB 에 없으면(웹이 먼저 배포된 경우) 예전처럼 3번 호출한다.
+ */
+export async function loadAdminOrderOpsSummaryAll(
+  sb: SupabaseClient,
+  input: { period: AdminOrderOpsPeriod; fromDay: string | null; toDay: string | null; storeId: string | null }
+): Promise<AdminOrderOpsOutcome<AdminOrderOpsSummaryAll>> {
+  const range = resolveAdminOrderOpsPeriod(input.period, input.fromDay, input.toDay);
+  const { data, error } = await sb.rpc(ADMIN_ORDER_OPS_SUMMARY_ALL_RPC, {
+    p_from: range.fromIso,
+    p_to: range.toIso,
+    p_store_id: input.storeId,
+  });
+  if (!error) {
+    const o = (data ?? {}) as Record<string, unknown>;
+    const part = (v: unknown) => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
+    return { ok: true, result: { orders: part(o.orders), cancel: part(o.cancel), refund: part(o.refund) } };
+  }
+  const message = error.message ?? "query_failed";
+  if (!isRpcMissing(message, ADMIN_ORDER_OPS_SUMMARY_ALL_RPC, (error as { code?: string | null }).code ?? null)) {
+    return { ok: false, error: "query_failed", message };
+  }
+  const [orders, cancel, refund] = await Promise.all(
+    (["orders", "cancel", "refund"] as const).map((scope) => loadAdminOrderOpsSummary(sb, { ...input, scope }))
+  );
+  for (const r of [orders, cancel, refund]) if (!r.ok) return r;
+  return {
+    ok: true,
+    result: {
+      orders: (orders as { ok: true; result: Record<string, unknown> }).result,
+      cancel: (cancel as { ok: true; result: Record<string, unknown> }).result,
+      refund: (refund as { ok: true; result: Record<string, unknown> }).result,
+    },
+  };
 }

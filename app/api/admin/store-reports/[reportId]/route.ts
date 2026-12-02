@@ -6,7 +6,13 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { executeAdminStoreProductOp } from "@/lib/admin-business/admin-store-product-op.server";
 import { executeAdminStorePatchAction } from "@/lib/admin-business/execute-admin-store-patch-action.server";
-import { isAdminStoreReportActionType } from "@/lib/admin-business/admin-store-moderation-list";
+import {
+  adminStoreReportActionAllowed,
+  isAdminStoreReportActionType,
+  type AdminStoreReportActionType,
+} from "@/lib/admin-business/admin-store-moderation-list";
+import { setAdminStoreReviewStatus } from "@/lib/admin-business/admin-store-review-status.server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,10 +25,11 @@ type PatchBody = {
 
 /**
  * 관리자: 신고 검토 완료(기각/조치) — L2 (사유 필수), 매장·배달 권한, 상태 조건부(open 만), 감사 기록.
- * DIPICK 어드민 감사 v2 매장-9: 「조치」(actioned) 는 조치 종류를 받아 실제 동작을 먼저 실행한 뒤 신고를 종결한다.
- *   - `block_product` = 신고 대상 상품 차단 (상품 조치 공용 쓰기 `executeAdminStoreProductOp` · 감사 store_product.block)
- *   - `suspend_store` = 매장 운영 중지 (매장 PATCH 공용 쓰기 `executeAdminStorePatchAction` suspend_store · 감사 store.suspend_store)
- *   동작이 실패하면 신고는 그대로 처리 대기(open)로 남는다.
+ * DIPICK 어드민 감사 v2 매장-9 · 최종 감사 T-10/E-9: 「조치」(actioned) 는 대상에 맞는 조치만 받는다.
+ *   - `block_product` = 상품 신고 → 상품 차단 (상품 조치 공용 쓰기 `executeAdminStoreProductOp` · 감사 store_product.block)
+ *   - `suspend_store` = 매장 신고 → 매장 운영 중지 (매장 PATCH 공용 쓰기 `executeAdminStorePatchAction` · 감사 store.suspend_store)
+ *   - `hide_review` = 리뷰 신고 → 리뷰 숨김 (리뷰 화면과 같은 `setAdminStoreReviewStatus` · 감사 store_review.status)
+ *   신고를 먼저 잡고 조치 → 조치 실패 시 신고를 open 으로 되돌림. 되돌리기도 실패하면 `action_failed_report_closed`.
  */
 export async function PATCH(
   req: NextRequest,
@@ -71,60 +78,37 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "invalid_action_type" }, { status: 400 });
   }
 
-  const { data: prev } = await sb
+  const { data: prev, error: prevErr } = await sb
     .from("store_reports")
     .select("status, target_type, target_id, store_id")
     .eq("id", rid)
     .maybeSingle();
+  if (prevErr) {
+    console.error("[PATCH admin/store-reports] load", prevErr.message);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+  }
   if (!prev || prev.status !== "open") {
     return NextResponse.json({ ok: false, error: "not_open_or_missing" }, { status: 409 });
   }
 
-  if (status === "actioned") {
-    const auditExtra = { source: "store_report", report_id: rid };
-    if (actionType === "block_product") {
-      const productId = prev.target_type === "product" ? String(prev.target_id ?? "").trim() : "";
-      if (!productId) {
-        return NextResponse.json({ ok: false, error: "report_target_not_product" }, { status: 400 });
-      }
-      const done = await executeAdminStoreProductOp({
-        sb,
-        req,
-        actorId: gate.actor.userId,
-        productId,
-        action: "block",
-        memo: actionMemo,
-        reason: actionMemo,
-        auditExtra,
-      });
-      if (!done.ok) {
-        return NextResponse.json({ ok: false, error: done.error }, { status: done.status });
-      }
-    } else {
-      const storeId = String(prev.store_id ?? "").trim();
-      if (!storeId) {
-        return NextResponse.json({ ok: false, error: "store_not_found" }, { status: 404 });
-      }
-      const res = await executeAdminStorePatchAction({
-        id: storeId,
-        body: { action: "suspend_store", reason: actionMemo ?? "" },
-        actorId: gate.actor.userId,
-        requestMeta: getAuditRequestMeta(req),
-      });
-      if (!res.ok) {
-        const j = (await res.json().catch(() => null)) as { error?: string } | null;
-        return NextResponse.json({ ok: false, error: j?.error ?? "store_action_failed" }, { status: res.status });
-      }
-    }
+  // T-10: 대상과 맞지 않는 조치는 막는다 (리뷰 신고로 매장 전체를 정지하지 않게).
+  if (status === "actioned" && !adminStoreReportActionAllowed(actionType as AdminStoreReportActionType, prev.target_type)) {
+    return NextResponse.json({ ok: false, error: "report_action_target_mismatch" }, { status: 400 });
   }
 
-  const { data: updated, error } = await sb
+  /*
+   * E-9 순서: 신고를 먼저 「처리됨」 으로 잡고(open 조건부 = 두 관리자 동시 처리 막음) → 조치 실행 → 조치가 실패하면
+   * 신고를 open 으로 되돌린다. 예전(조치 먼저 → 신고 갱신)은 신고 갱신이 실패하면 매장은 정지됐는데 화면은 「실패」,
+   * 다른 관리자가 같은 신고로 한 번 더 조치할 수 있었다. 되돌리기까지 실패하면 그 사실을 그대로 알린다.
+   */
+  const reviewedAt = new Date().toISOString();
+  const { data: claimed, error } = await sb
     .from("store_reports")
     .update({
       status,
       action_type: actionType,
       action_memo: actionMemo,
-      reviewed_at: new Date().toISOString(),
+      reviewed_at: reviewedAt,
     })
     .eq("id", rid)
     .eq("status", "open")
@@ -138,9 +122,38 @@ export async function PATCH(
     console.error("[PATCH admin/store-reports]", error);
     return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
   }
-
-  if (!updated) {
+  if (!claimed) {
     return NextResponse.json({ ok: false, error: "not_open_or_missing" }, { status: 409 });
+  }
+
+  if (status === "actioned") {
+    const action = await runReportAction({
+      sb,
+      req,
+      actorId: gate.actor.userId,
+      reportId: rid,
+      actionType: actionType as AdminStoreReportActionType,
+      target: prev,
+      memo: actionMemo,
+    });
+    if (!action.ok) {
+      const { data: reverted, error: revertErr } = await sb
+        .from("store_reports")
+        .update({ status: "open", action_type: null, action_memo: null, reviewed_at: null })
+        .eq("id", rid)
+        .eq("status", status)
+        .eq("reviewed_at", reviewedAt)
+        .select("id")
+        .maybeSingle();
+      if (revertErr || !reverted) {
+        console.error("[PATCH admin/store-reports] revert after action failure", revertErr?.message ?? "no_row");
+        return NextResponse.json(
+          { ok: false, error: "action_failed_report_closed", action_error: action.error },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json({ ok: false, error: action.error }, { status: action.status });
+    }
   }
 
   await appendAdminRouteAudit(sb, req, {
@@ -157,4 +170,58 @@ export async function PATCH(
   });
 
   return NextResponse.json({ ok: true, status });
+}
+
+type ReportActionResult = { ok: true } | { ok: false; status: number; error: string };
+
+async function runReportAction(input: {
+  sb: SupabaseClient;
+  req: NextRequest;
+  actorId: string;
+  reportId: string;
+  actionType: AdminStoreReportActionType;
+  target: { target_type?: unknown; target_id?: unknown; store_id?: unknown };
+  memo: string | null;
+}): Promise<ReportActionResult> {
+  const { sb, req, actorId, memo } = input;
+  const auditExtra = { source: "store_report", report_id: input.reportId };
+  const targetId = String(input.target.target_id ?? "").trim();
+  if (input.actionType === "block_product") {
+    if (!targetId) return { ok: false, status: 400, error: "report_target_not_product" };
+    const done = await executeAdminStoreProductOp({
+      sb,
+      req,
+      actorId,
+      productId: targetId,
+      action: "block",
+      memo,
+      reason: memo,
+      auditExtra,
+    });
+    return done.ok ? { ok: true } : { ok: false, status: done.status, error: done.error };
+  }
+  if (input.actionType === "hide_review") {
+    if (!targetId) return { ok: false, status: 400, error: "report_target_not_review" };
+    const done = await setAdminStoreReviewStatus({
+      sb,
+      req,
+      actorId,
+      reviewId: targetId,
+      status: "hidden",
+      reason: memo,
+      auditExtra,
+    });
+    return done.ok ? { ok: true } : { ok: false, status: done.status, error: done.error };
+  }
+  const storeId = String(input.target.store_id ?? "").trim();
+  if (!storeId) return { ok: false, status: 404, error: "store_not_found" };
+  const res = await executeAdminStorePatchAction({
+    id: storeId,
+    body: { action: "suspend_store", reason: memo ?? "" },
+    actorId,
+    requestMeta: getAuditRequestMeta(req),
+  });
+  if (res.ok) return { ok: true };
+  const j = (await res.json().catch(() => null)) as { error?: string } | null;
+  return { ok: false, status: res.status, error: j?.error ?? "store_action_failed" };
 }

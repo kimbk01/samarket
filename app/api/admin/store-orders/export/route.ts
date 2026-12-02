@@ -15,11 +15,14 @@ import {
   ADMIN_ORDER_OPS_MAX_PAGE_SIZE,
   ADMIN_ORDER_OPS_SCREENS,
   parseAdminOrderOpsQuery,
+  type AdminOrderOpsRow,
   type AdminOrderOpsScreen,
 } from "@/lib/admin/store-orders/admin-store-order-ops-contract";
 import { loadAdminOrderOpsPage } from "@/lib/admin/store-orders/load-admin-store-order-ops";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { storeOrderRejectReasonForDisplay } from "@/lib/stores/store-order-reject-reason-text";
+import { translate } from "@/lib/i18n/messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,15 +36,22 @@ function csvEscape(s: string) {
 /** Hard cap for one CSV download (rows). */
 const LIST_EXPORT_MAX_ROWS = 20_000;
 
-function csvResponse(lines: string[]) {
+function csvResponse(lines: string[], truncated = false) {
   return new NextResponse("\uFEFF" + lines.join("\n"), {
     status: 200,
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="store-orders-${new Date().toISOString().slice(0, 10)}.csv"`,
       "Cache-Control": "no-store",
+      ...(truncated ? { "X-Export-Truncated": "1" } : {}),
     },
   });
+}
+
+/** 최종 감사 M-2: 줄 상한에서 잘리면 말없이 끝내지 않고 마지막에 안내 줄을 붙인다. */
+function truncationLine(sp: URLSearchParams): string {
+  const lang = sp.get("lang") === "en" ? "en" : "ko";
+  return csvEscape(translate(lang, "admin_dfa_export_truncated", { n: LIST_EXPORT_MAX_ROWS.toLocaleString("en-US") }));
 }
 
 async function exportListView(
@@ -66,6 +76,9 @@ async function exportListView(
   ];
   const lines = [header.join(",")];
   let asOf: string | null = base.asOf;
+  // 잘림 판정 = 조건에 맞는 전체 수(같은 as_of)가 내보낸 줄보다 많을 때.
+  let total = 0;
+  let exported = 0;
   for (let page = 1; (page - 1) * ADMIN_STORE_ORDERS_MAX_PAGE_SIZE < LIST_EXPORT_MAX_ROWS; page += 1) {
     const out = await loadAdminStoreOrdersPage(sb, {
       ...base,
@@ -80,6 +93,8 @@ async function exportListView(
       );
     }
     asOf = out.result.asOf;
+    total = out.result.total;
+    exported += out.result.rows.length;
     for (const r of out.result.rows) {
       lines.push(
         [
@@ -103,7 +118,26 @@ async function exportListView(
     }
     if (out.result.rows.length < ADMIN_STORE_ORDERS_MAX_PAGE_SIZE) break;
   }
-  return csvResponse(lines);
+  const truncated = total > exported;
+  if (truncated) lines.push(truncationLine(sp));
+  return csvResponse(lines, truncated);
+}
+
+/** Same fields the cancellations / refunds list shows (requester · reason · requested · decider · result · reject reason · gift). */
+function opsRequestCells(r: AdminOrderOpsRow, isCancel: boolean): string[] {
+  const pending = r.order_status === (isCancel ? "cancel_requested" : "refund_requested");
+  const result = pending ? "pending" : isCancel ? (r.cancel_request_status ?? "direct_cancel") : r.order_status;
+  const closedAt = pending ? null : isCancel ? (r.cancel_decided_at ?? r.cancelled_at) : r.refunded_at;
+  return [
+    (isCancel ? r.cancel_requested_role : r.refund_requested_role) ?? "",
+    (isCancel ? r.cancel_reason : r.refund_reason) ?? "",
+    (isCancel ? r.cancel_requested_at : r.refund_requested_at) ?? "",
+    pending ? "store" : (r.decided_role ?? ""),
+    result,
+    closedAt ?? "",
+    isCancel ? (storeOrderRejectReasonForDisplay(r.cancel_rejected_reason) ?? "") : "",
+    r.gift_amount > 0 ? (r.gift_reversed ? "1" : "0") : "",
+  ];
 }
 
 async function exportOpsView(sb: NonNullable<ReturnType<typeof tryGetSupabaseForStores>>, sp: URLSearchParams) {
@@ -112,6 +146,12 @@ async function exportOpsView(sb: NonNullable<ReturnType<typeof tryGetSupabaseFor
     return NextResponse.json({ ok: false, error: "invalid_screen" }, { status: 400 });
   }
   const base = parseAdminOrderOpsQuery(screen, sp);
+  // 최종 감사 M-1: 취소·환불 요청 화면은 목록에 보이는 요청 정보도 함께 내보낸다.
+  const requestScreen = screen === "cancellations" || screen === "refunds";
+  const isCancel = screen === "cancellations";
+  const requestHeader = requestScreen
+    ? ["requested_by", "request_reason", "requested_at", "decided_by", "request_result", "closed_at", "reject_reason", "gift_reversed"]
+    : [];
   const header = [
     "order_no",
     "store_name",
@@ -130,15 +170,21 @@ async function exportOpsView(sb: NonNullable<ReturnType<typeof tryGetSupabaseFor
     "created_at",
     "basis_at",
     "completed_at",
+    ...requestHeader,
   ];
   const lines = [header.join(",")];
   let asOf: string | null = base.asOf;
+  // 잘림 판정 = 조건에 맞는 전체 수(같은 as_of)가 내보낸 줄보다 많을 때.
+  let total = 0;
+  let exported = 0;
   for (let page = 1; (page - 1) * ADMIN_ORDER_OPS_MAX_PAGE_SIZE < LIST_EXPORT_MAX_ROWS; page += 1) {
     const out = await loadAdminOrderOpsPage(sb, { ...base, page, pageSize: ADMIN_ORDER_OPS_MAX_PAGE_SIZE, asOf });
     if (!out.ok) {
       return NextResponse.json({ ok: false, error: out.error }, { status: out.error === "rpc_missing" ? 503 : 500 });
     }
     asOf = out.result.asOf;
+    total = out.result.total;
+    exported += out.result.rows.length;
     for (const r of out.result.rows) {
       lines.push(
         [
@@ -159,6 +205,7 @@ async function exportOpsView(sb: NonNullable<ReturnType<typeof tryGetSupabaseFor
           r.created_at,
           r.basis_at,
           r.completed_at ?? "",
+          ...(requestScreen ? opsRequestCells(r, isCancel) : []),
         ]
           .map(csvEscape)
           .join(",")
@@ -166,7 +213,9 @@ async function exportOpsView(sb: NonNullable<ReturnType<typeof tryGetSupabaseFor
     }
     if (out.result.rows.length < ADMIN_ORDER_OPS_MAX_PAGE_SIZE) break;
   }
-  return csvResponse(lines);
+  const truncated = total > exported;
+  if (truncated) lines.push(truncationLine(sp));
+  return csvResponse(lines, truncated);
 }
 
 export async function GET(req: NextRequest) {

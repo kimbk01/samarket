@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
+import { readThroughAdminShortSharedCache } from "@/lib/admin/ops-console/admin-short-shared-cache";
+import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +17,14 @@ function withoutLegacyHeldSettlements(dash: Record<string, unknown>): Record<str
   if (!kpis || typeof kpis !== "object") return dash;
   const { held_settlements_count: _held, ...rest } = kpis as Record<string, unknown>;
   return { ...dash, kpis: rest };
+}
+
+/** 대시보드·점검 RPC 공용 캐시 — 메모리 10초 · 서버 간 15초 (감사 C-1) */
+const OPS_SUMMARY_RPC_CACHE_TTL_MS = 10_000;
+const OPS_SUMMARY_RPC_SHARED_REVALIDATE_SEC = 15;
+
+function isMissingFunctionMessage(msg: string): boolean {
+  return /function .* does not exist|Could not find the function/i.test(msg);
 }
 
 export async function GET(req: NextRequest) {
@@ -36,72 +46,92 @@ export async function GET(req: NextRequest) {
   // 일 경계는 Asia/Manila 자정 — RPC 일별 버킷(AT TIME ZONE 'Asia/Manila')과 동일 달력.
   const { todayStartIso, todayEndExIso, rangeStartIso } = manilaLastNDaysRangeUtc(days);
 
-  // 1) Delivery ops dashboard + health (single roundtrip each)
-  const [dashRes, healthRes] = await Promise.all([
-    sbAny.rpc("admin_delivery_operations_dashboard", {
-      p_today_start: todayStartIso,
-      p_today_end_ex: todayEndExIso,
-      p_range_start: rangeStartIso,
-      p_range_end_ex: todayEndExIso,
-      // S-12 / DB-2 — 실시간 상황판은 처리 큐 화면: 기존과 같이 전 매장 집계 (통계 화면만 실매장 기본).
-      p_include_test: true,
+  // 1) 대시보드 + 점검 RPC 와 자동 조치 숫자 2개를 한 번에 (감사 C-1).
+  //    대시보드·점검은 관리자 개인 값이 없어 짧은 공용 캐시(15초)로 창·서버끼리 나눠 쓴다. 실패는 공유하지 않는다.
+  type RpcPlain = { data: unknown; errorMessage: string | null };
+  const toPlain = (r: { data?: unknown; error?: { message?: string } | null }): RpcPlain => ({
+    data: r?.data ?? null,
+    errorMessage: r?.error ? String(r.error.message ?? "rpc_error") : null,
+  });
+  const loadRpcs = async (): Promise<{ dash: RpcPlain; health: RpcPlain }> => {
+    const [dashRes, healthRes] = await Promise.all([
+      sbAny.rpc("admin_delivery_operations_dashboard", {
+        p_today_start: todayStartIso,
+        p_today_end_ex: todayEndExIso,
+        p_range_start: rangeStartIso,
+        p_range_end_ex: todayEndExIso,
+        // S-12 / DB-2 — 실시간 상황판은 처리 큐 화면: 기존과 같이 전 매장 집계 (통계 화면만 실매장 기본).
+        p_include_test: true,
+      }),
+      sbAny.rpc("admin_delivery_operations_health"),
+    ]);
+    return { dash: toPlain(dashRes), health: toPlain(healthRes) };
+  };
+  const countByStatus = (status: string) =>
+    sbAny
+      .from("delivery_operation_alert_actions")
+      .select("id", { head: true, count: "exact" })
+      .eq("action_status", status);
+
+  const [rpcs, failedRes, pendingRes] = await Promise.all([
+    readThroughAdminShortSharedCache(`ops-console-summary-rpcs|d${days}`, loadRpcs, {
+      ttlMs: OPS_SUMMARY_RPC_CACHE_TTL_MS,
+      revalidateSec: OPS_SUMMARY_RPC_SHARED_REVALIDATE_SEC,
+      shareable: (v) => v.dash.errorMessage == null && v.health.errorMessage == null,
     }),
-    sbAny.rpc("admin_delivery_operations_health"),
+    countByStatus("failed"),
+    countByStatus("pending_approval"),
   ]);
 
-  const dashErr = dashRes.error as { message?: string } | null;
-  if (dashErr) {
-    const msg = String(dashErr.message ?? "");
-    if (/function .* does not exist|Could not find the function/i.test(msg)) {
+  const dashErrMsg = rpcs.dash.errorMessage;
+  if (dashErrMsg != null) {
+    if (isMissingFunctionMessage(dashErrMsg)) {
       return NextResponse.json(
         { ok: false, error: "rpc_missing_admin_delivery_operations_dashboard", hint: "Apply migration admin_delivery_operations_dashboard" },
         { status: 503 }
       );
     }
-    return NextResponse.json({ ok: false, error: "rpc_failed_dashboard", message: msg.slice(0, 240) }, { status: 500 });
+    // T-17 — DB 원문은 서버 기록에만
+    return internalErrorResponse("rpc_failed_dashboard", "[admin ops-console summary]", dashErrMsg);
   }
 
   let healthPatch: Record<string, unknown> = {};
-  const he = healthRes.error as { message?: string } | null;
-  if (!he && healthRes.data != null) {
-    healthPatch = { health: healthRes.data };
-  } else if (he) {
-    const hm = String(he.message ?? "");
-    if (/function .* does not exist|Could not find the function/i.test(hm)) {
+  const hm = rpcs.health.errorMessage;
+  if (hm == null && rpcs.health.data != null) {
+    healthPatch = { health: rpcs.health.data };
+  } else if (hm != null) {
+    if (isMissingFunctionMessage(hm)) {
       healthPatch = {
         health: null,
         health_rpc_missing: true,
         health_rpc_hint: "Apply migration 20260516120000_delivery_operations_recovery_center",
       };
     } else {
-      healthPatch = {
-        health: null,
-        health_rpc_error: hm.slice(0, 200),
-      };
+      console.error("[admin ops-console summary] health", hm.slice(0, 240));
+      healthPatch = { health: null, health_rpc_error: "health_rpc_failed" };
     }
   } else {
     healthPatch = { health: null };
   }
 
+  const dashData = rpcs.dash.data;
   const deliveryOps =
-    dashRes.data != null && typeof dashRes.data === "object"
-      ? { ...withoutLegacyHeldSettlements(dashRes.data as Record<string, unknown>), ...healthPatch, query: { days } }
+    dashData != null && typeof dashData === "object"
+      ? { ...withoutLegacyHeldSettlements(dashData as Record<string, unknown>), ...healthPatch, query: { days } }
       : { ...healthPatch, query: { days } };
 
   // 1.5) 큐 행(주문 단위 합치기·ID 보강·우선순위·페이지)은 GET /api/admin/ops-console/queue 가 DB 에서 한 번에 만든다 (R7).
-  //      여기서는 KPI·차트·health 만 돌려준다 — 이전의 600건 상한 보강 조회는 없앴다.
 
-  // 2) Auto actions counts (fast KPI)
-  const [{ count: failedAutoActions }, { count: pendingApprovals }] = await Promise.all([
-    sbAny
-      .from("delivery_operation_alert_actions")
-      .select("id", { head: true, count: "exact" })
-      .eq("action_status", "failed"),
-    sbAny
-      .from("delivery_operation_alert_actions")
-      .select("id", { head: true, count: "exact" })
-      .eq("action_status", "pending_approval"),
-  ]);
+  // 2) 자동 조치 숫자 — 조회 실패는 null(화면 「—」), 0 으로 바꾸지 않는다 (감사 E-2).
+  const countOrNull = (r: { count?: number | null; error?: { message?: string } | null }, tag: string) => {
+    if (r?.error) {
+      console.error("[admin ops-console summary]", tag, String(r.error.message ?? "").slice(0, 240));
+      return null;
+    }
+    return typeof r?.count === "number" && Number.isFinite(r.count) ? r.count : null;
+  };
+  const failedAutoActions = countOrNull(failedRes, "failed_count");
+  const pendingApprovals = countOrNull(pendingRes, "pending_count");
 
   // 운영 스위치(platform_runtime_settings)는 읽는 실행기가 없어 요약·경고에서 뺐다 (감사 v3 6-2). 표는 이력으로 남는다.
   return NextResponse.json({
@@ -110,8 +140,8 @@ export async function GET(req: NextRequest) {
     generated_at: new Date().toISOString(),
     deliveryOps,
     kpi: {
-      failed_auto_actions: Number.isFinite(failedAutoActions) ? failedAutoActions : 0,
-      pending_approvals: Number.isFinite(pendingApprovals) ? pendingApprovals : 0,
+      failed_auto_actions: failedAutoActions,
+      pending_approvals: pendingApprovals,
     },
   });
 }

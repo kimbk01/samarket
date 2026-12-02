@@ -132,7 +132,7 @@ describe("Phase 3A A1 — admin awareness source", () => {
     // Toast must not use the admin detail GET (it marks the case read).
     const alert = provider.slice(
       provider.indexOf("const markSupportMessageAlert"),
-      provider.indexOf("const seedPendingChargeRowsSilent")
+      provider.indexOf("DIPICK 최종 감사 C-2")
     );
     expect(alert).not.toContain("/api/admin/support/cases");
     expect(alert).toContain("supportAudienceLabel");

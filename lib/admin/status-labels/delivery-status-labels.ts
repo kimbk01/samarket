@@ -105,7 +105,8 @@ function storeOrderStatusRegistry<T extends string>(tones: Record<keyof typeof O
   return out;
 }
 
-const STORE_ORDER: Registry = storeOrderStatusRegistry({
+/** 매장 주문 상태 이름·색 — 단일 정의 (최종 감사 N-5). `r5-delivery-status-labels` 도 이 값을 쓴다. */
+export const ADMIN_STORE_ORDER_STATUS_LABELS: Readonly<Registry> = storeOrderStatusRegistry({
   pending: "waiting",
   accepted: "progress",
   preparing: "progress",
@@ -181,7 +182,7 @@ const REGISTRIES = {
   product_review: PRODUCT_REVIEW,
   coupon: COUPON,
   rider_delivery: RIDER_DELIVERY,
-  store_order: STORE_ORDER,
+  store_order: ADMIN_STORE_ORDER_STATUS_LABELS,
   alert_event: ALERT_EVENT,
   alert_severity: ALERT_SEVERITY,
   auto_action: AUTO_ACTION,

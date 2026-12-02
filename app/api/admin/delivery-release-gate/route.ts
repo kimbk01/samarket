@@ -102,7 +102,36 @@ export async function GET() {
   let supportsPubCols = false;
   let capsCheckedAt: string | null = null;
 
-  const capRes = await sbAny.rpc("detect_platform_runtime_capabilities", { p_force: false });
+  // 감사 C-14 — 서로 기다릴 필요 없는 조회 8개를 한 번에 시작한다 (예전: 순서대로 8번 대기)
+  const [capRes, bucketRes, healthRes, killRes, failedCount, pendingCount, unresolvedCount, manual] = await Promise.all([
+    sbAny.rpc("detect_platform_runtime_capabilities", { p_force: false }),
+    sb.storage.getBucket("delivery-proofs"),
+    sbAny.rpc("admin_delivery_operations_health"),
+    sbAny
+      .from("delivery_auto_actions_runtime_settings")
+      .select("delivery_auto_actions_enabled, updated_at")
+      .eq("singleton", 1)
+      .maybeSingle(),
+    tryCount(
+      sbAny,
+      sbAny.from("delivery_operation_alert_actions").select("id", { head: true, count: "exact" }).eq("action_status", "failed")
+    ),
+    tryCount(
+      sbAny,
+      sbAny
+        .from("delivery_operation_alert_actions")
+        .select("id", { head: true, count: "exact" })
+        .eq("action_status", "pending_approval")
+    ),
+    tryCount(
+      sbAny,
+      sbAny
+        .from("delivery_operation_alert_events")
+        .select("id", { head: true, count: "exact" })
+        .in("event_status", ["open", "acknowledged"])
+    ),
+    loadManual(sbAny),
+  ]);
   if (!capRes.error && capRes.data) {
     const c = capRes.data as Record<string, unknown>;
     pgVersionNum = typeof c.pg_version_num === "number" ? c.pg_version_num : Number(c.pg_version_num ?? NaN);
@@ -147,13 +176,15 @@ export async function GET() {
   // 2) delivery-proofs private
   {
     // 감사 v2 (2026-12-01): `from("storage.buckets")` 는 public 스키마로 조회돼 늘 실패(「확인 불가」 고정)했다 → Storage API 로 조회.
-    const { data, error } = await sb.storage.getBucket("delivery-proofs");
+    const { data, error } = bucketRes;
     if (error || !data) {
+      // 감사 T-17 — 원문은 서버 기록에만
+      if (error) console.error("[admin delivery-release-gate] bucket", String(error.message ?? "").slice(0, 240));
       items.push({
         key: "delivery_proofs_bucket_private",
         status: "warn",
         title: tx("admin_api_delivery_gate_bucket_title"),
-        description: tx("admin_api_delivery_gate_bucket_lookup_failed", { message: String(error?.message ?? "not_found").slice(0, 120) }),
+        description: tx("admin_dipick_final_c_gate_bucket_lookup_failed"),
         howTo: tx("admin_api_delivery_gate_bucket_how"),
         links: [{ label: tx("admin_api_delivery_gate_orders_link"), href: "/admin/stores/orders" }],
       });
@@ -173,7 +204,8 @@ export async function GET() {
 
   // 3) Required RPC existence (lightweight): rely on endpoints’ 503 hints via minimal function calls
   {
-    const { data, error } = await sbAny.rpc("admin_delivery_operations_health");
+    const { error } = healthRes;
+    if (error) console.error("[admin delivery-release-gate] ops health", String(error.message ?? "").slice(0, 240));
     items.push({
       key: "rpc_admin_delivery_operations_health",
       status: error ? "fail" : "pass",
@@ -183,7 +215,7 @@ export async function GET() {
       tech: [
         "rpc admin_delivery_operations_health",
         "migration 20260516120000_delivery_operations_recovery_center",
-        error ? `error ${String(error.message ?? "").slice(0, 160)}` : null,
+        error ? "error rpc_failed" : null,
       ]
         .filter(Boolean)
         .join(" · "),
@@ -193,18 +225,15 @@ export async function GET() {
 
   // 4) Auto actions kill switch status (existing table)
   {
-    const { data, error } = await sbAny
-      .from("delivery_auto_actions_runtime_settings")
-      .select("delivery_auto_actions_enabled, updated_at")
-      .eq("singleton", 1)
-      .maybeSingle();
+    const { data, error } = killRes;
 
     if (error) {
+      console.error("[admin delivery-release-gate] kill switch", String(error.message ?? "").slice(0, 240));
       items.push({
         key: "auto_actions_kill_switch",
         status: "warn",
         title: tx("admin_api_delivery_gate_kill_switch_title"),
-        description: tx("admin_api_delivery_gate_settings_lookup_failed", { message: String(error.message ?? "").slice(0, 140) }),
+        description: tx("admin_dipick_final_c_gate_settings_lookup_failed"),
         howTo: tx("admin_api_delivery_gate_kill_switch_migrate_how"),
         links: [{ label: tx("admin_api_delivery_gate_link_auto_actions"), href: "/admin/delivery-auto-actions" }],
       });
@@ -224,17 +253,8 @@ export async function GET() {
 
   // 5) Backlogs (counts only)
   {
-    const failed = await tryCount(
-      sbAny,
-      sbAny.from("delivery_operation_alert_actions").select("id", { head: true, count: "exact" }).eq("action_status", "failed")
-    );
-    const pending = await tryCount(
-      sbAny,
-      sbAny
-        .from("delivery_operation_alert_actions")
-        .select("id", { head: true, count: "exact" })
-        .eq("action_status", "pending_approval")
-    );
+    const failed = failedCount;
+    const pending = pendingCount;
     items.push({
       key: "auto_action_backlog",
       status: failed != null && failed > 0 ? "warn" : "pass",
@@ -247,13 +267,7 @@ export async function GET() {
   }
 
   {
-    const unresolved = await tryCount(
-      sbAny,
-      sbAny
-        .from("delivery_operation_alert_events")
-        .select("id", { head: true, count: "exact" })
-        .in("event_status", ["open", "acknowledged"])
-    );
+    const unresolved = unresolvedCount;
     items.push({
       key: "unresolved_alerts",
       status: unresolved != null && unresolved > 0 ? "warn" : "pass",
@@ -276,7 +290,7 @@ export async function GET() {
   });
 
   // ─── Manual checks ─────────────────────────────────────────────────────────
-  const manual = await loadManual(sbAny);
+  // manual = 위 Promise.all 에서 함께 읽음
   const manualItems: GateItem[] =
     manual?.map((m) => ({
       key: `manual:${m.key}`,

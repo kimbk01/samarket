@@ -166,6 +166,9 @@ type Overview = {
   scheduled_changes: ScheduledChange[];
   policy_history: PolicyHistoryRow[];
   verification: VerifyRow[];
+  /** 최종 감사 E-3: 조회 실패 표시 — 빈 목록·「불일치 0」 으로 보이지 않게 */
+  settlements_error?: string | null;
+  scheduled_error?: string | null;
 };
 
 type TabId = "industry" | "stores" | "verify" | "history";
@@ -205,6 +208,16 @@ function previewFee(gross: number, pct: number, fixed: number) {
   return Math.min(gross, percentFee + fixed);
 }
 
+const FEE_POLICY_PASSTHROUGH_CODES = new Set([
+  "topic_missing_category",
+  "topic_not_found",
+  "supersede_requires_starts_at",
+  "not_archived",
+  "not_found",
+  "no_fields",
+  "invalid_scope",
+]);
+
 function feePolicyApiErrorCode(error: unknown, httpStatus: number): string {
   const e = String(error ?? "").trim();
   if (httpStatus === 403) return e === "super_admin_only" ? e : "forbidden";
@@ -228,6 +241,8 @@ function feePolicyApiErrorCode(error: unknown, httpStatus: number): string {
   if (e === "topic_column_missing") return e;
   if (e === "invalid_window") return e;
   if (e === "policy_name_required") return e;
+  // 최종 감사 T-16: 서버가 보내는 사유 코드 — 일반 문구로 뭉개지 않는다.
+  if (FEE_POLICY_PASSTHROUGH_CODES.has(e)) return e;
   if (httpStatus >= 500) return "server_error";
   return e || "unknown_error";
 }
@@ -256,6 +271,14 @@ function feePolicyErrorMessage(
     supersede_window_invalid: "admin_r4c_fee_err_supersede_window",
     supersede_policy_not_found: "admin_r4c_fee_err_supersede_missing",
     reason_required: "admin_r4c_fee_err_reason_required",
+    // 최종 감사 T-16 · E-12
+    topic_missing_category: "admin_dfa_fee_err_topic_missing_category",
+    topic_not_found: "admin_dfa_fee_err_topic_not_found",
+    supersede_requires_starts_at: "admin_dfa_fee_err_supersede_requires_starts_at",
+    not_archived: "admin_dfa_fee_err_not_archived",
+    not_found: "admin_dfa_fee_err_not_found",
+    no_fields: "admin_dfa_fee_err_no_fields",
+    invalid_scope: "admin_dfa_fee_err_invalid_scope",
   };
   const key = map[code];
   if (key) return t(key);
@@ -391,6 +414,8 @@ function AdminStoreFeePoliciesPageInner() {
   /** 화면 불러오기 실패 (작업 실패 `error` 와 분리) — 직전 화면은 지우지 않는다 (§8-5). */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [result, setResult] = useState<{ ok: true; message: string } | null>(null);
+  /** 최종 감사 E-12: 여러 매장 일괄 적용 중 일부 실패 — 적용·실패 개수와 첫 실패 사유 */
+  const [partialApply, setPartialApply] = useState<{ applied: number; failed: number; code: string } | null>(null);
   const [historyToken, setHistoryToken] = useState(0);
   const searchParams = useSearchParams();
   // 탭은 주소 `?tab=` 에 보존 (새로고침·뒤로가기 유지). 감면은 단독 메뉴 `/admin/store-fee-reliefs` (감사 v2 §9) — 옛 `?tab=relief` 는 페이지가 이동시킨다.
@@ -460,6 +485,8 @@ function AdminStoreFeePoliciesPageInner() {
         policy_history: oJson.policy_history ?? [],
         viewer: oJson.viewer,
         verification: oJson.verification ?? [],
+        settlements_error: oJson.settlements_error ?? null,
+        scheduled_error: oJson.scheduled_error ?? null,
       });
     } catch {
       setLoadError({ code: "network_error" });
@@ -595,6 +622,7 @@ function AdminStoreFeePoliciesPageInner() {
     setBusy(true);
     setError(null);
     setResult(null);
+    setPartialApply(null);
     try {
       const targets: Array<{
         kind: "default" | "category" | "topic" | "store";
@@ -636,6 +664,9 @@ function AdminStoreFeePoliciesPageInner() {
                       },
             ];
 
+      let appliedCount = 0;
+      let failedCount = 0;
+      let firstFailCode: string | null = null;
       for (const item of targets) {
         const body: Record<string, unknown> = {
           policy_name: item.name.slice(0, 80),
@@ -662,12 +693,25 @@ function AdminStoreFeePoliciesPageInner() {
           expectedUpdatedAt: item.policyId ? policyUpdatedAt.get(item.policyId) ?? null : null,
         });
         if (!res.ok) {
-          setError(res.error);
-          // 일부 매장만 반영됐을 수 있으므로 현재 상태를 다시 불러온다.
-          await load();
-          setHistoryToken((n) => n + 1);
-          return;
+          if (targets.length === 1) {
+            setError(res.error);
+            await load();
+            setHistoryToken((n) => n + 1);
+            return;
+          }
+          // 여러 매장: 멈추지 않고 나머지도 적용한 뒤 적용·실패 개수를 알린다.
+          failedCount += 1;
+          firstFailCode = firstFailCode ?? res.error;
+          continue;
         }
+        appliedCount += 1;
+      }
+      if (failedCount > 0) {
+        setPartialApply({ applied: appliedCount, failed: failedCount, code: firstFailCode ?? "server_error" });
+        // 일부 매장만 반영됐으므로 현재 상태를 다시 불러온다.
+        await load();
+        setHistoryToken((n) => n + 1);
+        return;
       }
       setApplyTarget(null);
       setConfirmOpen(false);
@@ -821,6 +865,17 @@ function AdminStoreFeePoliciesPageInner() {
       ) : null}
 
       <AdminResultBanner ko={language !== "en"} result={result} onClose={() => setResult(null)} />
+
+      {partialApply ? (
+        <p
+          role="alert"
+          data-fee-partial-apply="1"
+          className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-warning"
+        >
+          {t("admin_dfa_fee_partial_apply", { applied: partialApply.applied, failed: partialApply.failed })}{" "}
+          {feePolicyErrorMessage(t, partialApply.code)}
+        </p>
+      ) : null}
 
       {error ? (
         <p
@@ -1044,6 +1099,7 @@ function AdminStoreFeePoliciesPageInner() {
               storeQuery={verifyStoreQuery}
               mismatchCount={overview.summary.verification_mismatch}
               sampleN={overview.verification.length}
+              loadFailed={Boolean(overview.settlements_error)}
               onMismatchOnly={setVerifyMismatchOnly}
               onStoreQuery={setVerifyStoreQuery}
             />
@@ -1484,6 +1540,7 @@ function VerifyTab({
   storeQuery,
   mismatchCount,
   sampleN,
+  loadFailed,
   onMismatchOnly,
   onStoreQuery,
 }: {
@@ -1493,6 +1550,7 @@ function VerifyTab({
   storeQuery: string;
   mismatchCount: number;
   sampleN: number;
+  loadFailed: boolean;
   onMismatchOnly: (v: boolean) => void;
   onStoreQuery: (v: string) => void;
 }) {
@@ -1501,12 +1559,18 @@ function VerifyTab({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-sam-fg">{t("admin_stores_fee_verify_title")}</h2>
-          <p className="mt-1 sam-text-helper text-sam-muted">
-            {t("admin_stores_fee_verify_sample_n", { n: sampleN })}
-            {mismatchCount > 0
-              ? ` · ${t("admin_stores_fee_verify_mismatch_count", { count: mismatchCount })}`
-              : ""}
-          </p>
+          {loadFailed ? (
+            <p className="mt-1 sam-text-helper text-sam-danger" role="alert" data-fee-verify-load-failed="1">
+              {t("admin_dfa_fee_verify_load_failed")}
+            </p>
+          ) : (
+            <p className="mt-1 sam-text-helper text-sam-muted">
+              {t("admin_stores_fee_verify_sample_n", { n: sampleN })}
+              {mismatchCount > 0
+                ? ` · ${t("admin_stores_fee_verify_mismatch_count", { count: mismatchCount })}`
+                : ""}
+            </p>
+          )}
           <p className="mt-1 sam-text-xxs text-sam-muted">{t("admin_stores_fee_settlement_note")}</p>
         </div>
         <label className="flex items-center gap-2 text-sm">
@@ -1524,7 +1588,7 @@ function VerifyTab({
         value={storeQuery}
         onChange={(e) => onStoreQuery(e.target.value)}
       />
-      {rows.length === 0 ? (
+      {loadFailed ? null : rows.length === 0 ? (
         <p className="mt-3 text-sm text-sam-muted">{t("admin_stores_fee_verify_empty")}</p>
       ) : (
         <div className="mt-3 overflow-x-auto">
@@ -1590,7 +1654,11 @@ function HistoryTab({
     <div className="grid gap-4 lg:grid-cols-2">
       <section className={panelClass()}>
         <h2 className="text-sm font-semibold text-sam-fg">{t("admin_stores_fee_section_scheduled")}</h2>
-        {overview.scheduled_changes.length === 0 ? (
+        {overview.scheduled_error ? (
+          <p className="mt-3 text-sm text-sam-danger" role="alert" data-fee-schedule-load-failed="1">
+            {t("admin_dfa_fee_schedule_load_failed")}
+          </p>
+        ) : overview.scheduled_changes.length === 0 ? (
           <p className="mt-3 text-sm text-sam-muted">{t("admin_stores_fee_schedule_empty")}</p>
         ) : (
           <ul className="mt-3 max-h-96 space-y-2 overflow-y-auto">

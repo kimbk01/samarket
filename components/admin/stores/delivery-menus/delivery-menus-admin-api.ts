@@ -154,6 +154,8 @@ export function deliveryMenuAdminErrorText(code: string, ko: boolean): string {
     name_required: "admin_stores_delivery_menus_err_name_required",
     forbidden: "admin_stores_delivery_menus_err_forbidden",
     network_error: "admin_stores_delivery_menus_err_network_error",
+    /** 감사 T-16 — 메뉴 단계가 너무 깊음 (DB delivery_menu_depth_exceeded) */
+    depth_exceeded: "admin_dipick_final_c_menu_err_depth_exceeded",
   };
   const hit = map[code];
   if (hit) return translateBy(ko ? "ko" : "en", hit);

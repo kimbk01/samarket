@@ -23,6 +23,7 @@ import {
 } from "@/components/delivery/launch/DeliveryRecruitingHeroLayout";
 import { DeliveryRecruitingRibbonPill } from "@/components/delivery/launch/DeliveryRecruitingSurface";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import {
   DELIVERY_LAUNCH_IMAGE_SPECS,
   DELIVERY_LAUNCH_LOCALES,
@@ -115,6 +116,25 @@ const ERROR_KEY: Record<string, MessageKey> = {
   invalid_type: "admin_dl_err_file_type",
   not_found: "admin_dl_err_not_found",
   ambiguous: "admin_dl_err_ambiguous",
+  // T-12 (DIPICK 최종 감사): 서버가 보내는 나머지 코드 — 영어 「failed (코드)」 대신 운영자 문구
+  invalid_expected_revision: "admin_dl_err_stale_revision",
+  image_decode_failed: "admin_dl_err_decode",
+  forbidden: "admin_dfb_dl_err_forbidden",
+  forbidden_permission: "admin_dfb_dl_err_forbidden",
+  admin_only: "admin_dfb_dl_err_forbidden",
+  upload_failed: "admin_dfb_dl_err_upload_failed",
+  storage_bucket_missing: "admin_dfb_dl_err_storage_missing",
+  file_required: "admin_dfb_dl_err_file_required",
+  invalid_kind: "admin_dfb_dl_err_invalid_request",
+  invalid_form: "admin_dfb_dl_err_invalid_request",
+  invalid_json: "admin_dfb_dl_err_invalid_request",
+  invalid_mode: "admin_dfb_dl_err_invalid_request",
+  invalid_query: "admin_dfb_dl_err_invalid_request",
+  invalid_user_id: "admin_dfb_dl_err_invalid_request",
+  db_error: "admin_dfb_dl_err_server",
+  supabase_unconfigured: "admin_dfb_dl_err_server",
+  server_misconfigured: "admin_dfb_dl_err_server",
+  network: "admin_dfb_dl_err_network",
 };
 
 function localeLabelKey(l: DeliveryLaunchLocale): MessageKey {
@@ -186,7 +206,7 @@ function PreviewRibbon({ state, locale }: { state: DeliveryLaunchPublicState; lo
 }
 
 export function DeliveryScreensLaunchTab() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const [loaded, setLoaded] = useState<LoadResponse | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [revision, setRevision] = useState(0);
@@ -207,10 +227,15 @@ export function DeliveryScreensLaunchTab() {
 
   const errText = useCallback(
     (code: string | undefined) => {
-      const key = ERROR_KEY[code ?? ""];
-      return key ? t(key) : `${t("admin_dl_failed")}${code ? ` (${code})` : ""}`;
+      const c = code ?? "";
+      const key = ERROR_KEY[c];
+      if (key) return t(key);
+      const http = /^http_(\d{3})$/.exec(c);
+      if (http) return t("admin_dfb_dl_err_http", { status: http[1] });
+      // 모르는 코드 = 일반 문구 (코드 원문을 보이지 않음)
+      return adminOperatorErrorMessage(c, language !== "en");
     },
-    [t]
+    [t, language]
   );
 
   const load = useCallback(async () => {

@@ -74,6 +74,19 @@ export function AdminOrderBuyersScreen() {
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [reload, setReload] = useState(0);
 
+  // 최종 감사 N-6: 고객별 주문 화면도 같은 기간으로 연다(목록 주문 수 = 다음 화면 주문 수).
+  const buyerOrdersHref = useCallback(
+    (buyerUserId: string) => {
+      const p = new URLSearchParams({ period: applied.period });
+      if (applied.period === "custom") {
+        if (applied.fromDay) p.set("from", applied.fromDay);
+        if (applied.toDay) p.set("to", applied.toDay);
+      }
+      return `${memberOrdersByBuyerHref(buyerUserId)}?${p.toString()}`;
+    },
+    [applied.fromDay, applied.period, applied.toDay]
+  );
+
   // 같은 조건에서 페이지만 넘길 때는 첫 조회 시각(as_of)을 유지한다 — 조건이 바뀌면 새 시각.
   const asOfRef = useRef<{ key: string; asOf: string } | null>(null);
   const conditionKey = adminOrderBuyersQueryToParams({ ...applied, page: 1, pageSize: ADMIN_ORDER_BUYERS_PAGE_SIZE }).toString();
@@ -201,7 +214,7 @@ export function AdminOrderBuyersScreen() {
               </thead>
               <tbody>
                 {rows.map((r) => {
-                  const ordersHref = memberOrdersByBuyerHref(r.buyer_user_id);
+                  const ordersHref = buyerOrdersHref(r.buyer_user_id);
                   return (
                     <tr
                       key={r.buyer_user_id}

@@ -1,5 +1,6 @@
 "use client";
 
+import { adminServerErrorCode } from "@/lib/admin/operator-ux/admin-server-error-code";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -97,7 +98,8 @@ function AdminStoreInquiriesPageInner() {
       const json = await res.json().catch(() => null);
       if (!json?.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (§8-5). 잘못된 매장 ID(400)는 오류 맵 문구로.
-        setLoadError({ code: res.status === 403 ? "forbidden" : json?.error === "invalid_store_id" ? "invalid_store_id" : "load_failed", status: res.status });
+        // E-11: 서버 원인 코드 유지 (table_missing·supabase_unconfigured·forbidden…)
+        setLoadError({ code: adminServerErrorCode(json, res.status), status: res.status });
         return;
       }
       setRows(json.inquiries ?? []);

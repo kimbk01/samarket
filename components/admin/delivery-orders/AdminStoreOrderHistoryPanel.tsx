@@ -20,6 +20,7 @@ import type { StoreCommissionLedgerRow } from "@/lib/stores/commission/load-stor
 import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
 import type { StoreOrderDeliveryStatus } from "@/lib/stores/store-order-delivery-status";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { ADMIN_STORE_ORDERS_PAYMENT_LABEL, type AdminStoreOrdersPaymentStatus } from "@/lib/admin/store-orders/admin-store-orders-contract";
 
 type EventRow = {
   id: string;
@@ -51,6 +52,7 @@ const ACTOR_LABEL: Record<string, { ko: string; en: string }> = {
   owner: catalogPair("admin_store_3"),
   admin: catalogPair("admin_admin"),
   system: catalogPair("admin_system"),
+  rider: catalogPair("admin_dfa_actor_rider"),
 };
 
 const EVENT_LABEL: Record<string, { ko: string; en: string }> = {
@@ -58,7 +60,15 @@ const EVENT_LABEL: Record<string, { ko: string; en: string }> = {
   cancel_rejected: catalogPair("admin_cancel_request_rejected"),
   delivery_status_changed: catalogPair("admin_delivery_status_changed"),
   order_payment_failed_buyer: catalogPair("admin_do_ps_failed"),
+  // 최종 감사 T-5: 이름 없던 기록 종류
+  system_note: catalogPair("admin_dfa_event_system_note"),
+  refund_approved: catalogPair("admin_dfa_event_refund_approved"),
+  refund_rejected: catalogPair("admin_dfa_event_refund_rejected"),
+  cancel_completed: catalogPair("admin_dfa_event_cancel_completed"),
 };
+
+/** 결제 기록 — from/to 는 결제 상태(pending → paid)라 주문 상태 이름으로 읽지 않는다. 구매자·매장 알림용 2줄은 1줄로. */
+const PAYMENT_EVENTS = new Set(["order_payment_completed_buyer", "order_payment_completed_owner"]);
 
 const DELIVERY_LABEL: Record<StoreOrderDeliveryStatus, { ko: string; en: string }> = {
   waiting_rider: catalogPair("admin_waiting_for_rider"),
@@ -118,14 +128,34 @@ export function AdminStoreOrderHistoryPanel({
     void load();
   }, [load, reloadKey]);
 
+  const paymentLabel = (v: string | null) =>
+    v
+      ? ADMIN_STORE_ORDERS_PAYMENT_LABEL[v as AdminStoreOrdersPaymentStatus]?.[lang] ?? t("admin_delivery_orders_unknown_status")
+      : null;
+
   const eventText = (e: EventRow) => {
+    if (PAYMENT_EVENTS.has(e.event_type)) {
+      const to = paymentLabel(e.to_status ?? "paid");
+      const from = paymentLabel(e.from_status);
+      return t("admin_dfa_event_payment_change", { change: from ? `${from} → ${to}` : String(to) });
+    }
     const known = EVENT_LABEL[e.event_type];
     if (known) return known[lang];
     if (e.to_status) return `${e.from_status ? `${statusLabel(e.from_status)} → ` : ""}${statusLabel(e.to_status)}`;
     return adminOperatorLabel(e.event_type, ko);
   };
 
-  const ledgerHref = `/admin/store-settlements?order_no=${encodeURIComponent(orderNo)}&open=1`;
+  // 최종 감사 N-7: 장부는 `open=<정산 줄 번호>` 로 줄 상세를 연다(`open=1` 은 아무 줄도 못 찾음).
+  const obligationId = data?.commission?.obligationId ?? null;
+  const ledgerHref = `/admin/store-settlements?order_no=${encodeURIComponent(orderNo)}${
+    obligationId ? `&open=${encodeURIComponent(obligationId)}` : ""
+  }`;
+
+  const events = (() => {
+    const all = data?.events ?? [];
+    const hasBuyerPaid = all.some((e) => e.event_type === "order_payment_completed_buyer");
+    return hasBuyerPaid ? all.filter((e) => e.event_type !== "order_payment_completed_owner") : all;
+  })();
 
   return (
     <>
@@ -163,7 +193,7 @@ export function AdminStoreOrderHistoryPanel({
             <div>
               <dt className="text-sam-muted">{t("admin_delivery_orders_status")}</dt>
               <dd className="text-sam-fg">
-                {DELIVERY_LABEL[data.delivery.delivery_status as StoreOrderDeliveryStatus]?.[lang] ?? data.delivery.delivery_status}
+                {DELIVERY_LABEL[data.delivery.delivery_status as StoreOrderDeliveryStatus]?.[lang] ?? t("admin_delivery_orders_unknown_status")}
               </dd>
             </div>
             {(
@@ -192,17 +222,17 @@ export function AdminStoreOrderHistoryPanel({
               {t("admin_delivery_orders_refresh_history")}
             </AdminActionButton>
           </div>
-          {data && data.events.length === 0 ? (
+          {data && events.length === 0 ? (
             <p className="sam-text-helper text-sam-muted">{t("admin_delivery_orders_no_history_recorded")}</p>
           ) : (
             <ol className="space-y-1.5">
-              {(data?.events ?? []).map((e) => (
+              {events.map((e) => (
                 <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 border-b border-sam-border-soft pb-1.5 sam-text-helper last:border-b-0">
                   <span className="tabular-nums text-sam-muted">{formatManilaDateTime(e.created_at)}</span>
                   <span className="font-medium text-sam-fg">{eventText(e)}</span>
                   {e.actor_role ? (
                     <span className="rounded-full bg-sam-surface-muted px-2 py-0.5 sam-text-xxs text-sam-muted">
-                      {ACTOR_LABEL[e.actor_role]?.[lang] ?? e.actor_role}
+                      {ACTOR_LABEL[e.actor_role]?.[lang] ?? t("admin_dfa_actor_other")}
                     </span>
                   ) : null}
                   {e.message ? <span className="w-full text-sam-muted">{e.message}</span> : null}

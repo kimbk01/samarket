@@ -7,6 +7,7 @@
  * 업종·수수료·매장 신청은 바꾸지 않는다. 노출 매장은 메뉴 1개 이상 (마지막 메뉴 빼기·매장 남은 메뉴 삭제 거부).
  */
 
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -78,6 +79,8 @@ export function AdminDeliveryMenusPage() {
   const [data, setData] = useState<DeliveryMenusAdminPayload | null>(null);
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business). 권한 없으면 편집 칸·버튼 잠금 */
+  const canWrite = useAdminRouteAction("/admin/delivery-menus").allowed;
   const [screen, setScreen] = useState<DeliveryMenuPreviewScreen>({ kind: "home", rootId: null });
   const [pick, setPick] = useState<Pick | null>(null);
 
@@ -303,7 +306,7 @@ export function AdminDeliveryMenusPage() {
             </div>
           : null}
           {pick?.kind === "add-root" ?
-            <AddMenuEditor ko={ko} busy={busy} title={t("admin_stores_add_top_tab")} onCreate={(nameKo, nameEn) =>
+            <AddMenuEditor ko={ko} busy={busy || !canWrite} title={t("admin_stores_add_top_tab")} onCreate={(nameKo, nameEn) =>
               run(async () => {
                 const r = await createDeliveryMenu({ parent_id: null, name_ko: nameKo, name_en: nameEn });
                 if (r.ok && r.value) {
@@ -317,7 +320,7 @@ export function AdminDeliveryMenusPage() {
           {pick?.kind === "add-menu" ?
             <AddMenuEditor
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               title={translateBy(ko ? "ko" : "en", "admin_stores_delivery_menu_add_title", {
                 name: (() => {
                   const root = menus.find((m) => m.id === pick.rootId);
@@ -337,7 +340,7 @@ export function AdminDeliveryMenusPage() {
             <RootEditor
               key={pickedMenu.id}
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               root={pickedMenu}
               roots={roots}
               allMenus={menus}
@@ -373,7 +376,7 @@ export function AdminDeliveryMenusPage() {
                   <FeatureEditor
                     key={root.id}
                     ko={ko}
-                    busy={busy}
+                    busy={busy || !canWrite}
                     root={root}
                     onSave={(patch) => run(() => updateDeliveryMenu(root.id, patch))}
                     onUpload={(file) => run(() => uploadDeliveryMenuImage("menu_feature", root.id, file))}
@@ -386,7 +389,7 @@ export function AdminDeliveryMenusPage() {
             <MenuEditor
               key={pickedMenu.id}
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               menu={pickedMenu}
               roots={roots}
               siblings={childrenOf(pickedMenu.parent_id ?? "")}
@@ -416,7 +419,7 @@ export function AdminDeliveryMenusPage() {
             <StoresEditor
               key={pickedMenu.id}
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               menu={pickedMenu}
               stores={stores}
               categories={data.categories}
@@ -445,7 +448,7 @@ export function AdminDeliveryMenusPage() {
             <ShortcutsEditor
               key={pick.rootId}
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               rootName={(() => {
                 const root = menus.find((m) => m.id === pick.rootId);
                 return (ko ? root?.name_ko : root?.name_en || root?.name_ko) ?? "";
@@ -461,7 +464,7 @@ export function AdminDeliveryMenusPage() {
           {pick?.kind === "defaults" ?
             <DefaultsEditor
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               categories={data.categories}
               topics={data.topics}
               defaults={data.defaults}
@@ -472,7 +475,7 @@ export function AdminDeliveryMenusPage() {
           {pick?.kind === "unassigned" ?
             <UnassignedEditor
               ko={ko}
-              busy={busy}
+              busy={busy || !canWrite}
               stores={unassigned}
               menus={menus}
               onAssign={(menuId, storeId) => {

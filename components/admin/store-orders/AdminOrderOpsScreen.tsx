@@ -38,7 +38,6 @@ import {
 import {
   elapsedSince,
   OPS_INPUT,
-  OPS_SECONDARY_BTN,
   OpsPeriodFilter,
   OpsSummaryPanel,
   type OpsSummaryCard,
@@ -231,9 +230,19 @@ export function AdminOrderOpsScreen({
     [ko, t]
   );
 
+  // 최종 감사 C-13: 늦게 온 요약 응답이 새 조건의 요약을 덮지 않게 — 앞 요청 취소 + 순서 번호.
+  const summaryAbortRef = useRef<AbortController | null>(null);
+  const summarySeqRef = useRef(0);
+  useEffect(() => () => summaryAbortRef.current?.abort(), []);
+
   const loadSummary = useCallback(
     async (q: AdminOrderOpsQuery) => {
       if (!cfg.summaryScope) return;
+      summaryAbortRef.current?.abort();
+      const ac = new AbortController();
+      summaryAbortRef.current = ac;
+      const seq = ++summarySeqRef.current;
+      const current = () => seq === summarySeqRef.current && !ac.signal.aborted;
       setSummaryLoading(true);
       setSummaryError(null);
       const p = new URLSearchParams({ scope: cfg.summaryScope });
@@ -245,7 +254,11 @@ export function AdminOrderOpsScreen({
       if (q.storeId) p.set("store_id", q.storeId);
       const fetchScope = async (scope: string) => {
         p.set("scope", scope);
-        const res = await fetch(`/api/admin/store-orders/ops/summary?${p.toString()}`, { credentials: "include", cache: "no-store" });
+        const res = await fetch(`/api/admin/store-orders/ops/summary?${p.toString()}`, {
+          credentials: "include",
+          cache: "no-store",
+          signal: ac.signal,
+        });
         const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; summary?: Record<string, unknown> };
         if (res.status === 401 || res.status === 403) throw new Error("forbidden");
         if (!res.ok || j.ok !== true) throw new Error(typeof j.error === "string" ? j.error : "load_failed");
@@ -253,17 +266,22 @@ export function AdminOrderOpsScreen({
       };
       try {
         if (cfg.summaryScope === "orders") {
-          const [orders, cancel, refund] = await Promise.all([fetchScope("orders"), fetchScope("cancel"), fetchScope("refund")]);
-          setSummary(orders);
-          setProcSummary({ cancel, refund });
+          // 최종 감사 C-5: 요약 3종을 요청 1번으로 (서버가 DB 함수 없으면 3번 호출로 돌아간다).
+          const all = (await fetchScope("all")) as { orders?: Record<string, unknown>; cancel?: Record<string, unknown>; refund?: Record<string, unknown> } | null;
+          if (!current()) return;
+          setSummary(all?.orders ?? null);
+          setProcSummary({ cancel: all?.cancel ?? null, refund: all?.refund ?? null });
         } else {
-          setSummary(await fetchScope(cfg.summaryScope));
+          const one = await fetchScope(cfg.summaryScope);
+          if (!current()) return;
+          setSummary(one);
         }
       } catch (e) {
+        if (!current()) return;
         const msg = e instanceof Error ? e.message : "network_error";
         setSummaryError(errorText(msg === "Failed to fetch" ? "network_error" : msg));
       } finally {
-        setSummaryLoading(false);
+        if (current()) setSummaryLoading(false);
       }
     },
     [cfg.summaryScope, errorText]
@@ -428,8 +446,42 @@ export function AdminOrderOpsScreen({
     p.set("view", "ops");
     p.set("screen", screen);
     if (applied.asOf) p.set("as_of", applied.asOf);
+    p.set("lang", lang);
     return `/api/admin/store-orders/export?${p.toString()}`;
-  }, [applied, screen]);
+  }, [applied, screen, lang]);
+
+  // 최종 감사 M-2: 먼저 받아 성공을 확인한 뒤 저장 — 오류 응답을 .csv 로 저장하지 않는다.
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const onExport = useCallback(async () => {
+    setExportBusy(true);
+    setExportError(null);
+    try {
+      const res = await fetch(exportHref, { credentials: "include", cache: "no-store" });
+      if (!res.ok) {
+        const j = (await res.json().catch(() => ({}))) as { error?: string };
+        const code = res.status === 401 || res.status === 403 ? "forbidden" : typeof j.error === "string" ? j.error : "load_failed";
+        setExportError(errorText(code));
+        return;
+      }
+      const blob = await res.blob();
+      const cd = res.headers.get("Content-Disposition") ?? "";
+      const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "store-orders.csv";
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      if (res.headers.get("X-Export-Truncated") === "1") setExportError(t("admin_dfa_export_truncated_notice"));
+    } catch {
+      setExportError(errorText("network_error"));
+    } finally {
+      setExportBusy(false);
+    }
+  }, [errorText, exportHref, t]);
 
   const cards = useMemo<OpsSummaryCard[]>(() => {
     const s = summary as Record<string, Record<string, number | string | null> | number | string> | null;
@@ -808,15 +860,21 @@ export function AdminOrderOpsScreen({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {screen !== "exceptions" ? (
-            <a href={exportHref} className={OPS_SECONDARY_BTN} download data-cta="csv">
+            <AdminActionButton variant="secondary" onClick={() => void onExport()} disabled={exportBusy} data-cta="csv">
               {adminCta("exportCsv", ko)}
-            </a>
+            </AdminActionButton>
           ) : null}
           <AdminActionButton variant="secondary" onClick={onRefresh} disabled={loadingAny || !result} data-cta="refresh">
             {adminCta("refresh", ko)}
           </AdminActionButton>
         </div>
       </header>
+
+      {exportError ? (
+        <p className="rounded-ui-rect border border-sam-border-soft bg-sam-app px-3 py-2 sam-text-helper text-sam-danger" role="alert" data-export-error="1">
+          {exportError}
+        </p>
+      ) : null}
 
       {screen === "exceptions" ? (
         <p className="rounded-ui-rect border border-sam-border-soft bg-sam-app px-3 py-2 sam-text-helper text-sam-muted">

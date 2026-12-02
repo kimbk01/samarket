@@ -5,7 +5,9 @@
 import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { loadAdminActionQueueCounts } from "@/lib/admin/admin-action-queue";
+import { loadAdminActionQueueCounts, type AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
+import { readThroughAdminBellCountCache } from "@/lib/admin/admin-bell-count-cache";
+import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
 import { loadAdminBusinessListOps } from "@/lib/admin-business/load-admin-business-list";
 import { adminDomainCountExact } from "@/lib/admin/domain-dashboard/count-exact";
 import { manilaTodayRangeUtc } from "@/lib/admin/metrics/manila-period";
@@ -28,6 +30,30 @@ export type DeliveryMetricsSnapshot = {
   feeReliefActiveNearestEndIso: string | null;
 };
 
+/** 권한 거름 없음 = 전체 범주 — 종 숫자 캐시의 최고관리자 칸과 같은 값 (감사 C-7) */
+const FULL_QUEUE_SCOPE: AdminActionQueuePermissionScope = { isSuperAdmin: true, permissions: [] };
+
+const DIRECT_COUNT_KEYS = [
+  "orders_today",
+  "in_progress",
+  "delivering",
+  "cancel_requested",
+  "refund_requested",
+  "auto_failed",
+  "auto_pending",
+  "attention_recent",
+  "stale_in_progress",
+  "stale_attention",
+  "stale_cancel_requested",
+  "stale_refund_requested",
+] as const;
+
+function rpcCount(v: unknown): number | null {
+  if (v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
 export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Date()): Promise<DeliveryMetricsSnapshot> {
   const sectionErrors: string[] = [];
   const sbAny = sb as any;
@@ -43,17 +69,32 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       .eq("needs_admin_attention", true)
       .not("order_status", "in", `(${STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES.join(",")})`);
 
-  const nowIso = now.toISOString();
-  const [listRes, queueRes, direct, reliefRes] = await Promise.all([
-    loadAdminBusinessListOps(sb, { page: 1, pageSize: 1 }).catch((e: unknown) => ({
-      ok: false as const,
-      error: e instanceof Error ? e.message : "error",
-    })),
-    loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny }).catch((e: unknown) => {
-      sectionErrors.push(`action_queue:${e instanceof Error ? e.message : "error"}`);
-      return null;
-    }),
-    Promise.all([
+  /**
+   * 감사 C-7 — 주문·자동 조치 숫자 12개를 DB 함수 1번으로 (`admin_delivery_order_metric_counts`, 같은 조건).
+   * 함수가 아직 없으면(42883·PGRST202) 예전 count 12번으로 대체한다. 그 밖의 실패 = 전부 null(「확인 불가」).
+   */
+  const loadDirectCounts = async (): Promise<(number | null)[]> => {
+    const rpc = await sbAny
+      .rpc("admin_delivery_order_metric_counts", {
+        p_today_start: today.fromIso,
+        p_today_end_ex: today.toIso,
+        p_active_from: activeFrom,
+        p_in_progress: IN_PROGRESS,
+        p_attention_excluded: [...STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES],
+      })
+      .then(
+        (r: { data: unknown; error: { message?: string; code?: string } | null }) => r,
+        (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : "error" } })
+      );
+    if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+      const d = rpc.data as Record<string, unknown>;
+      return DIRECT_COUNT_KEYS.map((k) => rpcCount(d[k]));
+    }
+    if (rpc.error && !isMissingRpcError(rpc.error)) {
+      sectionErrors.push(`order_counts:${rpc.error.message ?? "error"}`);
+      return DIRECT_COUNT_KEYS.map(() => null);
+    }
+    return Promise.all([
       count((q) => q.gte("created_at", today.fromIso).lt("created_at", today.toIso)),
       count((q) => q.in("order_status", IN_PROGRESS).gte("created_at", activeFrom)),
       count((q) => q.eq("order_status", "delivering").gte("created_at", activeFrom)),
@@ -77,7 +118,25 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       count((q) => attentionOpen(q).lt("created_at", activeFrom)),
       count((q) => q.eq("order_status", "cancel_requested").lt("created_at", activeFrom)),
       count((q) => q.eq("order_status", "refund_requested").lt("created_at", activeFrom)),
-    ]),
+    ]);
+  };
+
+  const nowIso = now.toISOString();
+  const [listRes, queueRes, direct, reliefRes] = await Promise.all([
+    loadAdminBusinessListOps(sb, { page: 1, pageSize: 1 }).catch((e: unknown) => ({
+      ok: false as const,
+      error: e instanceof Error ? e.message : "error",
+    })),
+    // 감사 C-7 — 종 숫자 캐시(메모리 15초·공유 30초) 재사용, 집계 못 한 칸이 있으면 공유하지 않는다
+    readThroughAdminBellCountCache(
+      FULL_QUEUE_SCOPE,
+      () => loadAdminActionQueueCounts({ storesSb: sbAny, notesSb: sbAny, permissionScope: FULL_QUEUE_SCOPE }),
+      { shareable: (c) => c.total_complete && c.unavailable.length === 0 }
+    ).catch((e: unknown) => {
+      sectionErrors.push(`action_queue:${e instanceof Error ? e.message : "error"}`);
+      return null;
+    }),
+    loadDirectCounts(),
     sbAny
       .from("store_fee_reliefs")
       .select("ends_at", { count: "exact" })

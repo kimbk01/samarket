@@ -114,26 +114,35 @@ export async function GET(req: NextRequest) {
 
   const list = rows ?? [];
   const storeIds = [...new Set(list.map((r) => r.store_id as string))];
+  const idsOfTarget = (type: string) =>
+    [...new Set(list.filter((r) => r.target_type === type).map((r) => r.target_id as string))];
+  const productIds = idsOfTarget("product");
+  const reviewIds = idsOfTarget("review");
+
+  // C-14: 서로 독립인 이름 조회는 동시에 (매장 이름·상품 이름·리뷰 내용·신고자 이름)
+  const empty = Promise.resolve({ data: [] as Array<Record<string, unknown>>, error: null });
+  const [storesRes, prodsRes, reviewsRes, reporterLabels] = await Promise.all([
+    storeIds.length ? sb.from("stores").select("id, store_name").in("id", storeIds) : empty,
+    productIds.length ? sb.from("store_products").select("id, title").in("id", productIds) : empty,
+    reviewIds.length ? sb.from("store_reviews").select("id, content, status").in("id", reviewIds) : empty,
+    // 신고자 이름 (UUID 는 기술 정보에서만)
+    loadActorLabels(
+      sb,
+      list.map((r) => String(r.reporter_user_id ?? ""))
+    ),
+  ]);
   const names: Record<string, string> = {};
-  if (storeIds.length) {
-    const { data: stores } = await sb.from("stores").select("id, store_name").in("id", storeIds);
-    for (const s of stores ?? []) names[s.id as string] = (s.store_name as string) ?? "";
-  }
-
-  const productIds = list
-    .filter((r) => r.target_type === "product")
-    .map((r) => r.target_id as string);
+  for (const s of storesRes.data ?? []) names[s.id as string] = (s.store_name as string) ?? "";
   const productTitles: Record<string, string> = {};
-  if (productIds.length) {
-    const { data: prods } = await sb.from("store_products").select("id, title").in("id", productIds);
-    for (const p of prods ?? []) productTitles[p.id as string] = (p.title as string) ?? "";
+  for (const p of prodsRes.data ?? []) productTitles[p.id as string] = (p.title as string) ?? "";
+  /** T-10: 리뷰 신고 — 리뷰 내용 앞부분·지금 상태 (숨김 여부) */
+  const reviews: Record<string, { content: string; status: string }> = {};
+  for (const rv of reviewsRes.data ?? []) {
+    reviews[rv.id as string] = {
+      content: String(rv.content ?? "").slice(0, 200),
+      status: String(rv.status ?? ""),
+    };
   }
-
-  // 신고자 이름 (UUID 는 기술 정보에서만)
-  const reporterLabels = await loadActorLabels(
-    sb,
-    list.map((r) => String(r.reporter_user_id ?? ""))
-  );
 
   return NextResponse.json({
     ok: true,
@@ -145,6 +154,8 @@ export async function GET(req: NextRequest) {
       store_name: names[r.store_id as string] ?? "",
       product_title:
         r.target_type === "product" ? productTitles[r.target_id as string] ?? "" : null,
+      review_excerpt: r.target_type === "review" ? reviews[r.target_id as string]?.content ?? null : null,
+      review_status: r.target_type === "review" ? reviews[r.target_id as string]?.status ?? null : null,
     })),
   });
 }

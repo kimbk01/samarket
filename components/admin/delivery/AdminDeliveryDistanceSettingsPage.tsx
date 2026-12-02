@@ -20,6 +20,7 @@ import {
 } from "@/lib/delivery/store-delivery-radius";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -64,7 +65,8 @@ const DEFAULT_POLICY: DeliveryDistancePolicy = {
 };
 
 /**
- * 매장 목록 = 서버 페이지 (`/api/admin/stores?page=&page_size=`) — 조건은 주소 (`q`·`page`·`size` 20/50/100, 기본 50).
+ * 매장 목록 = 서버 페이지 (`/api/admin/delivery/distance-stores?page=&page_size=`) — 조건은 주소 (`q`·`page`·`size` 20/50/100, 기본 50).
+ * T-15 · C-3 (DIPICK 최종 감사): 입점 심사용 무거운 `/api/admin/stores` 대신 이 화면 칸만 주는 가벼운 기능.
  */
 const STORE_LIST_CONFIG = { defaults: { size: 50 as const } };
 
@@ -103,6 +105,18 @@ function normalizeOverrides(raw: unknown): DeliveryStoreDistanceOverrides {
   return { stores };
 }
 
+/** T-15: 설정 칸 이름표 — 안내 문구에 필드 이름(`defaultMaxKm` 등)을 그대로 보이지 않는다. 모르는 칸은 「기타 설정」. */
+const POLICY_FIELD_LABEL_KEYS: Record<string, MessageKey> = {
+  enabled: "admin_dfb_distance_field_enabled",
+  source: "admin_dfb_distance_field_source",
+  overDistanceBehavior: "admin_dfb_distance_field_over_behavior",
+  defaultMaxKm: "admin_dfb_distance_field_default_max_km",
+};
+
+function policyFieldLabels(t: (key: MessageKey) => string, fields: readonly string[]): string {
+  return fields.map((f) => t(POLICY_FIELD_LABEL_KEYS[f] ?? "admin_dfb_distance_field_other")).join(", ");
+}
+
 function distanceModeLabel(t: (key: MessageKey) => string, mode: DeliveryStoreDistanceMode): string {
   if (mode === "enabled") return t("admin_delivery_allowed");
   if (mode === "disabled") return t("admin_delivery_blocked");
@@ -134,6 +148,8 @@ export function AdminDeliveryDistanceSettingsPage() {
 
 function AdminDeliveryDistanceSettingsPageInner() {
   const { t, language } = useI18n();
+  /** P-2: 배달 거리 저장 = 서버 `business` 권한 */
+  const canWrite = useAdminRouteAction("/admin/delivery-distance").allowed;
   const ko = language !== "en";
   const [policySaved, setPolicySaved] = useState<DeliveryDistancePolicy>(DEFAULT_POLICY);
   /** LOC-011 — stored raw policy fields that differ from the applied (normalized) values. */
@@ -177,9 +193,12 @@ function AdminDeliveryDistanceSettingsPageInner() {
     setStoresLoading(true);
     setLoadErr(null);
     try {
-      const qs = new URLSearchParams({ status: "approved", page: String(page), page_size: String(pageSize) });
+      const qs = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
       if (appliedQuery.trim()) qs.set("q", appliedQuery.trim());
-      const storesRes = await fetch(`/api/admin/stores?${qs.toString()}`, { credentials: "include", cache: "no-store" });
+      const storesRes = await fetch(`/api/admin/delivery/distance-stores?${qs.toString()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       const storesJson = (await storesRes.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
@@ -472,7 +491,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
             <p className="mt-1 sam-text-helper text-sam-muted">{t("admin_delivery_distance_global_desc")}</p>
           </div>
           {/* 화면 primary 는 매장 목록 필터 바 [조회] 1개 — 전역 저장은 secondary (처리 중·미변경 시 비활성) */}
-          <AdminActionButton variant="secondary" disabled={loading || saving || !dirty} onClick={() => void save()}>
+          <AdminActionButton variant="secondary" disabled={loading || saving || !dirty || !canWrite} onClick={() => void save()}>
             {t("admin_delivery_distance_save")}
           </AdminActionButton>
         </div>
@@ -518,13 +537,13 @@ function AdminDeliveryDistanceSettingsPageInner() {
         {policyRawDiff.normalizedOnSave.length > 0 ? (
           <p className="mt-1 sam-text-helper text-sam-warning" data-testid="delivery-distance-raw-normalized">
             {t("admin_delivery_distance_raw_normalized_note", {
-              fields: policyRawDiff.normalizedOnSave.join(", "),
+              fields: policyFieldLabels(t, policyRawDiff.normalizedOnSave),
             })}
           </p>
         ) : null}
         {policyRawDiff.ignored.length > 0 ? (
           <p className="mt-1 sam-text-helper text-sam-muted">
-            {t("admin_delivery_distance_raw_ignored_note", { fields: policyRawDiff.ignored.join(", ") })}
+            {t("admin_delivery_distance_raw_ignored_note", { fields: policyFieldLabels(t, policyRawDiff.ignored) })}
           </p>
         ) : null}
       </section>
@@ -630,7 +649,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
                         <AdminActionButton
                           variant="ghost"
                           size="sm"
-                          disabled={radiusSavingId !== null || !rowDirty}
+                          disabled={radiusSavingId !== null || !rowDirty || !canWrite}
                           onClick={() => void saveStoreRow(store)}
                         >
                           {adminCta("save", ko)}

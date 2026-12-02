@@ -604,7 +604,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "delivery-orders-action-queue",
             title: "",
-            path: "/admin/store-orders",
+            // 감사 N-1 — 사이드바 숫자(최근 7일)와 같은 기간으로 연다 = 대기열 레지스트리 listHref 와 같은 주소
+            path: "/admin/store-orders?queue=admin_attention&period=last_7_days",
+            // 기간·대기열을 바꾼 주소(쿼리 없음 포함)도 같은 메뉴로 강조
+            matchPaths: ["/admin/store-orders"],
             status: "partial",
           },
           {

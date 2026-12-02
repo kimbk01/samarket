@@ -18,6 +18,25 @@ type CachedEntry = {
 };
 
 const responseCache = new Map<string, CachedEntry>();
+/** 감사 C-11 — 오래 켜 둔 창에서 캐시가 끝없이 늘지 않게 상한 */
+export const ADMIN_FETCH_CACHE_MAX_ENTRIES = 200;
+
+/** 저장할 때 만료된 항목을 지우고, 그래도 넘치면 가장 오래 넣은 것부터 지운다 (감사 C-11) */
+function setCachedResponse(key: string, entry: CachedEntry, now: number): void {
+  for (const [k, e] of responseCache) if (e.expiresAt <= now) responseCache.delete(k);
+  responseCache.delete(key);
+  responseCache.set(key, entry);
+  while (responseCache.size > ADMIN_FETCH_CACHE_MAX_ENTRIES) {
+    const oldest = responseCache.keys().next().value;
+    if (oldest === undefined) break;
+    responseCache.delete(oldest);
+  }
+}
+
+/** 테스트 전용 — 캐시 항목 수 */
+export function adminFetchCacheSizeForTests(): number {
+  return responseCache.size;
+}
 
 function buildDedupeKey(url: string, init?: AdminFetchInit): string {
   if (init?.dedupeKey?.trim()) return init.dedupeKey.trim();
@@ -58,6 +77,7 @@ export async function adminFetch(url: string, init?: AdminFetchInit): Promise<Re
       logAdminApiCall(dedupeKey, { duplicate: true });
       return hit.response.clone();
     }
+    if (hit) responseCache.delete(dedupeKey);
   }
 
   // Single-flight shares one Promise across waiters. Each waiter must receive its own
@@ -68,10 +88,7 @@ export async function adminFetch(url: string, init?: AdminFetchInit): Promise<Re
     const res = method === "GET" && !init?.signal ? await fetchBufferedGet(url, init) : await fetch(url, init);
     if (method === "GET" && cacheTtlMs > 0 && res.ok) {
       const cachedAt = Date.now();
-      responseCache.set(dedupeKey, {
-        expiresAt: cachedAt + cacheTtlMs,
-        response: cloneForCache(res),
-      });
+      setCachedResponse(dedupeKey, { expiresAt: cachedAt + cacheTtlMs, response: cloneForCache(res) }, cachedAt);
     }
     return res;
   });

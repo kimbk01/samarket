@@ -34,6 +34,8 @@ function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>
 
 export const ADMIN_ORDER_OPS_PAGE_RPC = "admin_store_order_ops_page" as const;
 export const ADMIN_ORDER_OPS_SUMMARY_RPC = "admin_store_order_ops_summary" as const;
+/** 최종 감사 C-5: 요약 3종(주문·취소·환불) 한 번에 — 없으면(배포 전) 3번 호출로 돌아간다. */
+export const ADMIN_ORDER_OPS_SUMMARY_ALL_RPC = "admin_store_order_ops_summary_all" as const;
 
 export const ADMIN_ORDER_OPS_PAGE_SIZE = 50;
 export const ADMIN_ORDER_OPS_MAX_PAGE_SIZE = 200;
@@ -339,7 +341,10 @@ export function adminOrderOpsRpcArgs(q: AdminOrderOpsQuery, now: Date = new Date
   const cfg = ADMIN_ORDER_OPS_SCREEN[q.screen];
   const tab = adminOrderOpsTab(q);
   const range = resolveAdminOrderOpsPeriod(q.period, q.fromDay, q.toDay, now);
-  const groups = Object.fromEntries(cfg.tabs.filter((t) => t.statuses.length > 0).map((t) => [t.key, t.statuses]));
+  // 최종 감사 0-4: 숨김 탭(`open`)은 고른 경우에만 센다 — 다른 탭 숫자는 그대로.
+  const groups = Object.fromEntries(
+    cfg.tabs.filter((t) => t.statuses.length > 0 && (!t.hidden || t.key === tab.key)).map((t) => [t.key, t.statuses])
+  );
   return {
     p_as_of: q.asOf,
     p_from: range.fromIso,
@@ -419,10 +424,22 @@ export type AdminOrderOpsPageResult = {
   rows: AdminOrderOpsRow[];
 };
 
+/** 최종 감사 T-4: 처리 기한 경고 사유 코드 → 운영자 문구. 모르는 코드는 뜻을 짐작하지 않고 일반 문구. */
+const SLA_REASON_KEY: Record<string, MessageKey> = {
+  eta_overdue: "admin_dfa_sla_eta_overdue",
+  unassigned_over_10m: "admin_dfa_sla_unassigned_over_10m",
+  delivery_over_60m: "admin_dfa_sla_delivery_over_60m",
+};
+
+export function adminOrderSlaReasonLabel(reason: string | null | undefined, ko: boolean): string {
+  const key = reason ? SLA_REASON_KEY[reason] : undefined;
+  return tx(ko, key ?? "admin_dfa_sla_other");
+}
+
 /** 주문 액션 예외 사유 (D9) — only from existing records; no new criteria. */
 export function adminOrderExceptionReason(r: AdminOrderOpsRow, ko: boolean): string {
   if (r.rider_failure_reported_at) return tx(ko, "admin_store_orders_rider_failure_report");
-  if (r.sla_warning_reason) return tx(ko, "admin_store_orders_sla_warning", { reason: String(r.sla_warning_reason) });
+  if (r.sla_warning_reason) return tx(ko, "admin_store_orders_sla_warning", { reason: adminOrderSlaReasonLabel(r.sla_warning_reason, ko) });
   if (r.needs_admin_attention) return tx(ko, "admin_store_orders_flagged_by_auto_action_recovery");
   return tx(ko, "admin_store_orders_no_recorded_reason");
 }

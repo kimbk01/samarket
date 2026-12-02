@@ -338,6 +338,9 @@ export async function GET(req: Request) {
   const policies = polRes.data;
   const categories = catRes.data;
   const topics = topicRes.data;
+  // 최종 감사 E-3: 예약·이력 조회 실패를 빈 목록(「불일치 0」)으로 숨기지 않고 표시를 함께 보낸다.
+  if (schedRes.error) console.error("[admin store-fee-policies/overview] scheduled", schedRes.error.message);
+  if (histRes.error) console.error("[admin store-fee-policies/overview] history", histRes.error.message);
   const scheduledRows = schedRes.error ? [] : schedRes.data;
   const historyRows = (histRes.error ? [] : (histRes.data ?? [])) as PolicyLite[];
   if (setRes.error) console.error("[admin store-fee-policies/overview] settlements", setRes.error.message);
@@ -615,6 +618,8 @@ export async function GET(req: Request) {
     verification,
     /** v4 API-12 — 원문은 서버 로그만, 응답은 고정 코드. */
     settlements_error: setRes.error ? "load_failed" : null,
+    scheduled_error: schedRes.error ? "load_failed" : null,
+    history_error: histRes.error ? "load_failed" : null,
     verification_source: "store_sale_fee_obligations.fee_snapshot",
   });
 }

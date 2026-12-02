@@ -68,18 +68,10 @@ import {
   ADMIN_OPS_SOUND_PREFERENCE_CHANGED,
   fetchAdminNotificationPreferencesRow,
 } from "@/lib/notifications/fetch-admin-notification-preferences-client";
-import {
-  isAdminActionableCommunityReport,
-  isAdminActionableStoreApproval,
-  isAdminActionableStoreReport,
-} from "@/lib/admin/admin-ops-actionable-status";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { KASAMA_NOTIFICATIONS_UPDATED } from "@/lib/notifications/notification-events";
 import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-trace";
-import {
-  ingestAdminRowSound,
-  seedCanonicalSoundConsumed,
-} from "@/lib/notifications/notification-sound-decision";
+import { ingestAdminRowSound } from "@/lib/notifications/notification-sound-decision";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ADMIN_ME_SNAPSHOT_READY_EVENT, fetchAdminMeSnapshot } from "@/lib/admin-auth/admin-me-context";
 import {
@@ -159,6 +151,17 @@ function persistSeenIds(ids: Set<string>) {
 }
 
 
+/** 실시간 지연 여유 — 소리 엔진의 세션 시작 기준(HORIZON_GRACE_MS)과 같은 15초 */
+const SHELL_MOUNT_GRACE_MS = 15_000;
+
+/** 감사 C-2 — 행 created_at 이 공통 틀이 열리기(여유 15초) 전이면 이미 있던 행 → 소리 없음. 시각이 없으면 막지 않는다(INSERT = 새 행). */
+export function isBeforeShellMount(createdAt: string | null | undefined, mountedAtMs: number): boolean {
+  if (typeof createdAt !== "string" || !createdAt.trim()) return false;
+  const ms = Date.parse(createdAt);
+  if (!Number.isFinite(ms)) return false;
+  return ms < mountedAtMs - SHELL_MOUNT_GRACE_MS;
+}
+
 export function AdminStorePointPendingProvider({ children }: { children: ReactNode }) {
   const { safeT } = useI18n();
   const [pendingCount, setPendingCount] = useState(0);
@@ -196,10 +199,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const supportInboxRefreshRef = useRef<ReturnType<typeof createAdminInboxRefreshScheduler> | null>(null);
   const seenFeedIdsRef = useRef<Set<string> | null>(null);
   const prevFeedCountRef = useRef(0);
-  const feedSoundHydratedRef = useRef(false);
-  const chargeSoundHydratedRef = useRef(false);
-  const inquirySoundHydratedRef = useRef(false);
-  const reportOpsSoundHydratedRef = useRef(false);
+  /** 감사 C-2 — 이 틀이 열린 시각. 그 전에 만들어진 행의 실시간 이벤트는 소리를 내지 않는다(예전 채우기 요청 대신). */
+  const shellMountedAtRef = useRef(Date.now());
   const [adminOpsPrefRow, setAdminOpsPrefRow] =
     useState<AdminNotificationPreferenceStorageRow | null>(null);
 
@@ -237,6 +238,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     }) => {
       // Eligible event already selected by caller; preference only suppresses sound.
       if (!allowAdminOpsSoundAfterPreference(true, adminOpsPreferences)) return;
+      if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
       ingestAdminRowSound(input);
     },
     [adminOpsPreferences]
@@ -260,6 +262,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (!allowAdminOpsSoundAfterPreference(semanticEligible, adminOpsPreferences)) {
         return;
       }
+      if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
       ingestAdminRowSound({
         sourceTable: input.sourceTable,
         rowId: input.rowId,
@@ -526,239 +529,11 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     [safeT, showAwarenessToast, ingestAdminOpsSoundIfPrefAllowed]
   );
 
-  const seedPendingChargeRowsSilent = useCallback(async () => {
-    try {
-      const [memberRes, storeRes] = await Promise.all([
-        // 처리 대기 행만 시드 — 목록 API 는 페이지 단위(최대 200)라 오래된 종결 행으로 상한을 채우지 않는다.
-        adminFetch("/api/admin/point-charges?status=open&limit=200", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:point-charges:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }),
-        adminFetch("/api/admin/store-point-charges", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:store-point-charges:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }),
-      ]);
-      const memberJson = (await memberRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        requests?: { id?: string }[];
-      };
-      const storeJson = (await storeRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        requests?: { id?: string }[];
-      };
-      let seeded = 0;
-      if (memberRes.ok && memberJson.ok && Array.isArray(memberJson.requests)) {
-        for (const r of memberJson.requests) {
-          const id = String(r.id ?? "").trim();
-          if (!id) continue;
-          seedCanonicalSoundConsumed({
-            identityKind: "admin_row",
-            canonicalEventId: id,
-          });
-          seeded += 1;
-        }
-      }
-      if (storeRes.ok && storeJson.ok && Array.isArray(storeJson.requests)) {
-        for (const r of storeJson.requests) {
-          const id = String(r.id ?? "").trim();
-          if (!id) continue;
-          seedCanonicalSoundConsumed({
-            identityKind: "admin_row",
-            canonicalEventId: id,
-          });
-          seeded += 1;
-        }
-      }
-      traceAdminSound("HYDRATE_SEED", {
-        table: "point_charge_requests+store_point_charge_requests",
-        count: seeded,
-      });
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const seedPendingInquiryRowsSilent = useCallback(async () => {
-    try {
-      const [careRes, platformRes] = await Promise.all([
-        adminFetch("/api/admin/member-notes?kind=inquiry", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:member-notes:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }),
-        adminFetch("/api/admin/platform-inquiries", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:platform-inquiries:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }),
-      ]);
-      const careJson = (await careRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        threads?: { id?: string; status?: string }[];
-      };
-      const platformJson = (await platformRes.json().catch(() => ({}))) as {
-        ok?: boolean;
-        inquiries?: { id?: string; status?: string }[];
-      };
-      let seeded = 0;
-      if (careRes.ok && careJson.ok && Array.isArray(careJson.threads)) {
-        for (const t of careJson.threads) {
-          const id = String(t.id ?? "").trim();
-          if (!id) continue;
-          if (String(t.status ?? "") !== "open") continue;
-          seedCanonicalSoundConsumed({
-            identityKind: "admin_row",
-            canonicalEventId: id,
-          });
-          seeded += 1;
-        }
-      }
-      if (platformRes.ok && platformJson.ok !== false && Array.isArray(platformJson.inquiries)) {
-        for (const r of platformJson.inquiries) {
-          const id = String(r.id ?? "").trim();
-          if (!id) continue;
-          if (String(r.status ?? "") !== "open") continue;
-          seedCanonicalSoundConsumed({
-            identityKind: "admin_row",
-            canonicalEventId: id,
-          });
-          seeded += 1;
-        }
-      }
-      traceAdminSound("HYDRATE_SEED", {
-        table: "member_admin_note_threads+platform_admin_inquiries",
-        count: seeded,
-      });
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const seedPendingReportOpsRowsSilent = useCallback(async () => {
-    try {
-      let seeded = 0;
-      const sb = getSupabaseClient();
-      if (sb) {
-        const { data: tradeRows } = await sb
-          .from("reports")
-          .select("id, status")
-          .in("status", ["pending", "reviewing"])
-          .limit(200);
-        if (Array.isArray(tradeRows)) {
-          for (const r of tradeRows) {
-            const id = String((r as { id?: string }).id ?? "").trim();
-            if (!id) continue;
-            seedCanonicalSoundConsumed({ identityKind: "admin_row", canonicalEventId: id });
-            seeded += 1;
-          }
-        }
-      }
-      const [storeRepRes, communityRes, storesRes] = await Promise.all([
-        adminFetch("/api/admin/store-reports", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:store-reports:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }).catch(() => null),
-        adminFetch("/api/admin/community-reports", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:community-reports:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }).catch(() => null),
-        adminFetch("/api/admin/stores", {
-          credentials: "include",
-          cache: "no-store",
-          dedupeKey: "admin:stores:hydrate-seed",
-          cacheTtlMs: 3_000,
-        }).catch(() => null),
-      ]);
-      if (storeRepRes?.ok) {
-        const json = (await storeRepRes.json().catch(() => ({}))) as {
-          ok?: boolean;
-          reports?: { id?: string; status?: string }[];
-        };
-        if (json.ok && Array.isArray(json.reports)) {
-          for (const r of json.reports) {
-            const id = String(r.id ?? "").trim();
-            if (!id || !isAdminActionableStoreReport(String(r.status ?? ""))) continue;
-            seedCanonicalSoundConsumed({ identityKind: "admin_row", canonicalEventId: id });
-            seeded += 1;
-          }
-        }
-      }
-      if (communityRes?.ok) {
-        const json = (await communityRes.json().catch(() => ({}))) as {
-          ok?: boolean;
-          reports?: { id?: string; status?: string }[];
-        };
-        if (json.ok && Array.isArray(json.reports)) {
-          for (const r of json.reports) {
-            const id = String(r.id ?? "").trim();
-            if (!id || !isAdminActionableCommunityReport(String(r.status ?? ""))) continue;
-            seedCanonicalSoundConsumed({ identityKind: "admin_row", canonicalEventId: id });
-            seeded += 1;
-          }
-        }
-      }
-      if (storesRes?.ok) {
-        const json = (await storesRes.json().catch(() => ({}))) as {
-          ok?: boolean;
-          stores?: { id?: string; approval_status?: string }[];
-        };
-        if (json.ok && Array.isArray(json.stores)) {
-          for (const s of json.stores) {
-            const id = String(s.id ?? "").trim();
-            if (!id || !isAdminActionableStoreApproval(String(s.approval_status ?? ""))) continue;
-            seedCanonicalSoundConsumed({ identityKind: "admin_row", canonicalEventId: id });
-            seeded += 1;
-          }
-        }
-      }
-      traceAdminSound("HYDRATE_SEED", {
-        table: "reports+store_reports+community_reports+stores",
-        count: seeded,
-      });
-    } catch {
-      /* ignore */
-    }
-  }, []);
-
-  const detectNewFeedAds = useCallback(async () => {
-    try {
-      const res = await adminFetch("/api/admin/feed-ad-requests?status=pending_review", {
-        credentials: "include",
-        cache: "no-store",
-        dedupeKey: "admin:feed-ad-pending:list",
-        cacheTtlMs: 3_000,
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        requests?: { id?: string; domain?: string; placement?: string; pointCost?: number }[];
-      };
-      if (!res.ok || !json.ok || !Array.isArray(json.requests)) return;
-      if (!seenFeedIdsRef.current) seenFeedIdsRef.current = loadSeenIds();
-      for (const r of json.requests) {
-        const id = String(r.id ?? "");
-        if (!id) continue;
-        seenFeedIdsRef.current.add(id);
-        seedCanonicalSoundConsumed({
-          identityKind: "admin_row",
-          canonicalEventId: id,
-        });
-      }
-      persistSeenIds(seenFeedIdsRef.current);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  /**
+   * DIPICK 최종 감사 C-2 (2026-12-02): 예전에는 공통 틀을 열 때마다 「이미 있는 처리 대기 행」 을 소리 소비로 채우려고
+   * 목록 요청 9개(포인트 충전 2·문의 2·신고 4·피드 광고 1)를 보냈다. 소리는 실시간 INSERT 에서만 나고,
+   * 아래 `isBeforeShellMount` 가 이 틀이 열리기 전에 만들어진 행(created_at)을 걸러 같은 결과를 낸다 → 채우기 요청 없음.
+   */
 
   /** 마지막으로 종을 읽기 시작한 시각(주기·보임·실시간·변경 이벤트 모두) — 주기 조회 차례 판정용 */
   const bellLastRefreshAtRef = useRef(0);
@@ -912,34 +687,13 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
           Math.max(0, Math.floor(Number(json.by_category?.messenger_actionable) || 0))
         );
         setQueueUnavailable(Array.isArray(json.unavailable) ? json.unavailable.map(String) : []);
-        if (!feedSoundHydratedRef.current) {
-          feedSoundHydratedRef.current = true;
-          void detectNewFeedAds();
-        }
-        if (!chargeSoundHydratedRef.current) {
-          chargeSoundHydratedRef.current = true;
-          void seedPendingChargeRowsSilent();
-        }
-        if (!inquirySoundHydratedRef.current) {
-          inquirySoundHydratedRef.current = true;
-          void seedPendingInquiryRowsSilent();
-        }
-        if (!reportOpsSoundHydratedRef.current) {
-          reportOpsSoundHydratedRef.current = true;
-          void seedPendingReportOpsRowsSilent();
-        }
         prevFeedCountRef.current = feedAds;
       }
     } catch {
       if (bellLatestGateRef.current!.appliedSeq() !== appliedAtCall) return;
       setQueueLoadState("error");
     }
-  }, [
-    detectNewFeedAds,
-    seedPendingChargeRowsSilent,
-    seedPendingInquiryRowsSilent,
-    seedPendingReportOpsRowsSilent,
-  ]);
+  }, []);
 
 
   /**
@@ -1025,12 +779,43 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     };
   }, [refresh, refreshAfterAction]);
 
+  /** 감사 C-12 — 실시간 구독이 부르는 처리 함수 (매 렌더 최신으로 바꿔 끼움) */
+  const rtHandlers = {
+    markFeedAdAlert,
+    markMemberPointChargeAlert,
+    markStorePointChargeAlert,
+    markMemberCareInquiryAlert,
+    markPlatformInquiryAlert,
+    markTradeReportAlert,
+    markCommunityReportAlert,
+    markStoreReportAlert,
+    markStoreApplicationAlert,
+    markSupportMessageAlert,
+    maybeIngestAdminOpsSound,
+    ingestAdminOpsSoundIfPrefAllowed,
+  };
+  const rtHandlersRef = useRef(rtHandlers);
+  rtHandlersRef.current = rtHandlers;
+
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) {
       traceAdminSound("RT_CLIENT", { ok: false, reason: "no_supabase_client" });
       return;
     }
+    type RtHandlers = typeof rtHandlersRef.current;
+    const markFeedAdAlert = (...a: Parameters<RtHandlers["markFeedAdAlert"]>) => rtHandlersRef.current.markFeedAdAlert(...a);
+    const markMemberPointChargeAlert = (...a: Parameters<RtHandlers["markMemberPointChargeAlert"]>) => rtHandlersRef.current.markMemberPointChargeAlert(...a);
+    const markStorePointChargeAlert = (...a: Parameters<RtHandlers["markStorePointChargeAlert"]>) => rtHandlersRef.current.markStorePointChargeAlert(...a);
+    const markMemberCareInquiryAlert = (...a: Parameters<RtHandlers["markMemberCareInquiryAlert"]>) => rtHandlersRef.current.markMemberCareInquiryAlert(...a);
+    const markPlatformInquiryAlert = (...a: Parameters<RtHandlers["markPlatformInquiryAlert"]>) => rtHandlersRef.current.markPlatformInquiryAlert(...a);
+    const markTradeReportAlert = (...a: Parameters<RtHandlers["markTradeReportAlert"]>) => rtHandlersRef.current.markTradeReportAlert(...a);
+    const markCommunityReportAlert = (...a: Parameters<RtHandlers["markCommunityReportAlert"]>) => rtHandlersRef.current.markCommunityReportAlert(...a);
+    const markStoreReportAlert = (...a: Parameters<RtHandlers["markStoreReportAlert"]>) => rtHandlersRef.current.markStoreReportAlert(...a);
+    const markStoreApplicationAlert = (...a: Parameters<RtHandlers["markStoreApplicationAlert"]>) => rtHandlersRef.current.markStoreApplicationAlert(...a);
+    const markSupportMessageAlert = (...a: Parameters<RtHandlers["markSupportMessageAlert"]>) => rtHandlersRef.current.markSupportMessageAlert(...a);
+    const maybeIngestAdminOpsSound = (...a: Parameters<RtHandlers["maybeIngestAdminOpsSound"]>) => rtHandlersRef.current.maybeIngestAdminOpsSound(...a);
+    const ingestAdminOpsSoundIfPrefAllowed = (...a: Parameters<RtHandlers["ingestAdminOpsSoundIfPrefAllowed"]>) => rtHandlersRef.current.ingestAdminOpsSoundIfPrefAllowed(...a);
 
     let cancelled = false;
     let channel: ReturnType<typeof sb.channel> | null = null;
@@ -1500,22 +1285,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       // 받은 알림 다시 읽기 예약은 취소하지 않는다 — 구독을 다시 붙이는 사이 온 고객 글 알림 신호를 잃지 않게(창 이벤트 1번뿐)
       if (channel) void sb.removeChannel(channel);
     };
-  }, [
-    refresh,
-    markFeedAdAlert,
-    markMemberPointChargeAlert,
-    markStorePointChargeAlert,
-    markMemberCareInquiryAlert,
-    markPlatformInquiryAlert,
-    markTradeReportAlert,
-    markCommunityReportAlert,
-    markStoreReportAlert,
-    markStoreApplicationAlert,
-    markSupportMessageAlert,
-    maybeIngestAdminOpsSound,
-    ingestAdminOpsSoundIfPrefAllowed,
-    realtimeMeRetryTick,
-  ]);
+    // 감사 C-12 — 처리 함수는 ref 로 읽어 언어 전환·설정 변경에 구독을 다시 맺지 않는다 (refresh 는 고정 함수)
+  }, [refresh, realtimeMeRetryTick]);
 
   const value = useMemo(
     () => ({

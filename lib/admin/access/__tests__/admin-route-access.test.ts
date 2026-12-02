@@ -202,6 +202,19 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/platform-popup/requests", route: "platform-popup-requests/[requestId]/actions/route.ts", method: "POST" },
   { page: "/admin/platform-events", route: "platform-events/route.ts", method: "POST" },
   { page: "/admin/my/banners", route: "banners/route.ts", method: "POST" },
+  // DIPICK 최종 감사 P-2 (2026-12-02) — 처리 버튼 = business (보기는 활성 관리자)
+  { page: "/admin/delivery-alerts", route: "delivery-operation-alerts/events/[eventId]/route.ts", method: "PATCH" },
+  { page: "/admin/delivery-alerts", route: "delivery-operation-alerts/sync/route.ts", method: "POST" },
+  { page: "/admin/delivery-riders", route: "delivery-riders/[riderId]/route.ts", method: "PATCH" },
+  { page: "/admin/delivery-auto-actions", route: "delivery-auto-actions/[actionId]/approve/route.ts", method: "POST" },
+  { page: "/admin/ops-console", route: "delivery-operations/recovery/route.ts", method: "POST" },
+  { page: "/admin/ops-console", route: "store-orders/[orderId]/delivery/route.ts", method: "PATCH" },
+  { page: "/admin/delivery-distance", route: "delivery/settings/route.ts", method: "PUT" },
+  { page: "/admin/delivery-menus", route: "stores/delivery-menus/route.ts", method: "POST" },
+  { page: "/admin/store-products", route: "store-products/[productId]/route.ts", method: "PATCH" },
+  { page: "/admin/store-reviews", route: "store-reviews/[reviewId]/route.ts", method: "PATCH" },
+  { page: "/admin/stores-home-shelves", route: "stores-home-shelves/route.ts", method: "PUT" },
+  { page: "/admin/stores-category-policy", route: "stores-category-policy/route.ts", method: "PUT" },
 ];
 
 /**

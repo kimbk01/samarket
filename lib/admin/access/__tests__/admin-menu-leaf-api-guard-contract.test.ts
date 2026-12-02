@@ -184,6 +184,11 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
   // v4 W1 API-07 — 주문 상세·이력(구매자 PII) = business 키. 아래 화면에서는 선택 동작에서만 부르고 403 을 처리한다.
   "/admin/ops-console → /api/admin/store-orders/:dyn/detail":
     "주문 조치 모달의 이전 메모 확인 — 조치(쓰기 PATCH = business)를 열 때만 부름, 실패 시 이전 메모만 미표시",
+  // DIPICK 최종 감사 P-1 (2026-12-02): 배달 상세 GET 도 business — 아래 두 화면은 선택 동작에서만 부르고 실패를 처리한다
+  "/admin/ops-console → /api/admin/store-orders/:dyn/delivery":
+    "라이더 재배정 모달의 현재 배정 확인 — 조치(쓰기 PATCH = business)를 열 때만 부름, 실패 시 확인 불가 표시",
+  "/admin/delivery-riders → /api/admin/store-orders/:dyn/delivery":
+    "주문을 눌러 여는 배달 상세 시트(선택 동작) — 실패 시 시트에 배달 정보 없음 안내, 라이더·주문 목록은 그대로",
   "/admin/order-chats → /api/admin/store-orders/:dyn/detail":
     "주문 상세 모달(선택 동작) — chats 전용 직원은 모달에 권한 없음(forbidden) 표시, 채팅 목록·열람은 그대로",
   "/admin/order-chats → /api/admin/store-orders/:dyn/history":
@@ -201,14 +206,8 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
   // 정보 공유 › 충전 신청 범위판 (설계 v2 §5-2 · 2026-12-02): 같은 충전 승인 부품을 회원 포인트(point)로 고정
   "/admin/community/point-charges → /api/admin/business-cash-charges":
     "범위판은 Cash 탭을 숨기고 page.tsx 가 charge=point 로 고정 — Cash 목록 API 는 charge=cash 일 때만 부르므로 이 주소에서는 부르지 않음",
-  "/admin/customer-platform → /api/admin/community-reports":
-    "신고 목록의 피드 신고 출처 — 거래 신고와 합산, 피드 출처 실패 시 거래 신고만 표시(AdminReportListPage)",
-  "/admin/customer-platform → /api/admin/point-charges":
-    "운영 대기 카드의 포인트 충전 건수 — 실패한 출처는 건너뜀(AdminFinanceOpsQueue)",
   // 감사 v2 (2026-12-01): /admin/order-notifications 메뉴 삭제(전체 처리 대기함 한 곳) — 그 화면 예외 3건 정리
-  // RS-04: 매장 신고 목록 = reports 키. 셸 공용 알림음 시드(AdminStorePointPendingProvider)가 부르는 보조 조회.
-  "/admin/customer-platform → /api/admin/store-reports":
-    "알림음 중복 방지 시드(AdminStorePointPendingProvider hydrate) — 응답이 ok 가 아니면 건너뜀, 화면 목록과 무관",
+  // DIPICK 최종 감사 C-2 (2026-12-02): 셸 공용 알림음 시드 요청(커뮤니티·매장 신고 목록) 삭제 → 예외 2건 정리
   // G-15 (Owner 승인 2026-10-30): 거래 회원 조회 = users 키. 아래 거래 화면은 쓰기 흐름 안의 「회원 검색」 선택기에서만 부른다.
   "/admin/trade/reports → /api/admin/trade/members":
     "제재 등록의 회원 검색(TradeRestrictionsPage runSearch, 검색 버튼 동작) — 403 이면 검색 오류 문구만, 신고 목록·처리는 그대로",

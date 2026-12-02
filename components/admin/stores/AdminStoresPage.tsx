@@ -37,7 +37,6 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { messengerPrivateBroadcastChannelOptions } from "@/lib/community-messenger/realtime/private-broadcast-client";
-import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { fetchAdminStoresReviewList } from "@/lib/admin/fetch-admin-list-entry-client";
 import {
   AdminStoreReviewPanel,
@@ -64,6 +63,8 @@ type AdminStoreRow = AdminStoreReviewRow & {
   review_decided_at?: string | null;
   review_decided_action?: string | null;
   review_decided_by?: string | null;
+  /** P-3: 사장님 개인 연락처를 볼 권한(business)이 없어 서버가 전화를 뺐다 */
+  owner_contact_restricted?: boolean;
 };
 
 /** 목록 조건 = 주소 (`status`·`q`·`sort`·`page`·`size`) — 대시보드 딥링크 `?status=` 그대로 호환. 기본 = 승인 대기. */
@@ -76,7 +77,9 @@ const LIST_CONFIG = {
 
 type AdminStoreCounts = Partial<Record<(typeof ADMIN_STORE_STATUS_FILTER)[number]["value"], number>>;
 
-function countValue(counts: AdminStoreCounts, key: string): number {
+/** E-6: 숫자를 못 셌으면(null) 칩 숫자를 비운다 — 0 으로 보이지 않게. */
+function countValue(counts: AdminStoreCounts | null, key: string): number | null {
+  if (!counts) return null;
   const n = Number(counts[key as keyof AdminStoreCounts]);
   return Number.isFinite(n) ? n : 0;
 }
@@ -122,7 +125,9 @@ export function AdminStoresPage() {
   const filter = lq.query.status || "all";
   const sort = lq.query.sort || "created_desc";
   const [rows, setRows] = useState<AdminStoreRow[]>([]);
-  const [counts, setCounts] = useState<AdminStoreCounts>({});
+  const [counts, setCounts] = useState<AdminStoreCounts | null>({});
+  /** 0-5: `?open=` 매장을 이 목록에서 못 찾음 (거름 밖·없는 매장) */
+  const [openNotFound, setOpenNotFound] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | undefined>(undefined);
@@ -136,6 +141,8 @@ export function AdminStoresPage() {
   const search = lq.query.q;
   const [total, setTotal] = useState(0);
   const rtRefreshTimeoutRef = useRef<number | null>(null);
+  /** C-13: 늦게 온 응답이 새 응답을 덮지 않게 — 마지막 요청 번호만 반영 */
+  const loadSeqRef = useRef(0);
   const openStoreIdRef = useRef<string | null>(searchParams?.get("open")?.trim() || null);
 
   /** 화면 URL (뒤로가기·상세 복귀용) — useAdminListQuery 가 주소에 쓴 조건 그대로. */
@@ -151,11 +158,14 @@ export function AdminStoresPage() {
   }, [filter, search, page, pageSize, sort]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    const stale = () => seq !== loadSeqRef.current;
     setLoading(true);
     setError(null);
     setErrorStatus(undefined);
     try {
       const res = await fetchAdminStoresReviewList(apiQs);
+      if (stale()) return;
       const json = res.json as {
         ok?: boolean;
         error?: string;
@@ -167,7 +177,7 @@ export function AdminStoresPage() {
         setError("forbidden");
         setErrorStatus(403);
         setRows([]);
-        setCounts({});
+        setCounts(null);
         return;
       }
       if (!json?.ok) {
@@ -178,7 +188,8 @@ export function AdminStoresPage() {
       }
       const nextRows = (json.stores ?? []) as AdminStoreRow[];
       setRows(nextRows);
-      setCounts(typeof json.counts === "object" && json.counts ? (json.counts as AdminStoreCounts) : {});
+      // E-6: 서버가 숫자를 못 셌으면 counts = null → 「확인 못 함」
+      setCounts(typeof json.counts === "object" && json.counts ? (json.counts as AdminStoreCounts) : null);
       setTotal(typeof json.total === "number" ? json.total : nextRows.length);
       // 처리 후 현재 필터에서 빠진 신청은 드로어를 닫는다 (오래된 상태로 재처리 방지)
       setSheetStore((prev) => (prev ? nextRows.find((r) => r.id === prev.id) ?? null : null));
@@ -189,6 +200,8 @@ export function AdminStoresPage() {
         openStoreIdRef.current = null;
         const target = nextRows.find((r) => r.id === openId);
         if (target) setSheetStore(target);
+        // 0-5: 못 찾으면 말없이 지우지 않고 안내한다 (지금 거름·쪽에 없거나 없는 매장)
+        setOpenNotFound(!target);
         if (typeof window !== "undefined") {
           const u = new URL(window.location.href);
           if (u.searchParams.has("open")) {
@@ -198,9 +211,10 @@ export function AdminStoresPage() {
         }
       }
     } catch {
+      if (stale()) return;
       setError("network_error");
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [apiQs]);
 
@@ -208,6 +222,19 @@ export function AdminStoresPage() {
     void load();
   }, [load]);
 
+  /*
+   * C-4: 예전 구독은 매장 표의 모든 변경(포인트 잔액 등)마다 목록 전체를 다시 읽고, 거름을 바꿀 때마다 다시 맺었다.
+   * 이제 구독은 화면 열린 동안 1번만 맺고(load·행은 ref), 새 신청(INSERT)이나 승인 상태가 바뀐 변경만 다시 읽는다.
+   * (실시간 UPDATE 의 old 행에는 기본 키만 오므로, 지금 보이는 행의 승인 상태와 새 값을 비교한다.)
+   */
+  const loadRef = useRef(load);
+  const rowStatusRef = useRef<Map<string, string>>(new Map());
+  useEffect(() => {
+    loadRef.current = load;
+  }, [load]);
+  useEffect(() => {
+    rowStatusRef.current = new Map(rows.map((r) => [r.id, String(r.approval_status ?? "")]));
+  }, [rows]);
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
@@ -216,20 +243,34 @@ export function AdminStoresPage() {
       if (rtRefreshTimeoutRef.current) window.clearTimeout(rtRefreshTimeoutRef.current);
       rtRefreshTimeoutRef.current = window.setTimeout(() => {
         rtRefreshTimeoutRef.current = null;
-        void runSingleFlight("admin:stores:realtime-refresh", () => load());
+        void loadRef.current();
       }, 250);
+    };
+    const onChange = (payload: { eventType?: string; new?: unknown }) => {
+      if (payload.eventType === "INSERT") {
+        scheduleRefresh();
+        return;
+      }
+      const row = (payload.new ?? null) as { id?: unknown; approval_status?: unknown } | null;
+      const id = String(row?.id ?? "");
+      const next = String(row?.approval_status ?? "");
+      if (!id || !next) return;
+      const shown = rowStatusRef.current.get(id);
+      // 보이는 행의 승인 상태가 바뀜 → 다시 읽기. 안 보이는 행은 승인됨이 아닌 상태로 바뀐 때만(새 심사 대기 등).
+      if (shown !== undefined ? shown !== next : next !== "approved") scheduleRefresh();
     };
 
     const channel = sb
       .channel("admin-stores-list-freshness", messengerPrivateBroadcastChannelOptions())
-      .on("postgres_changes", { event: "*", schema: "public", table: "stores" }, scheduleRefresh)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "stores" }, onChange)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "stores" }, onChange)
       .subscribe();
 
     return () => {
       if (rtRefreshTimeoutRef.current) window.clearTimeout(rtRefreshTimeoutRef.current);
       void sb.removeChannel(channel);
     };
-  }, [load]);
+  }, []);
 
   const runAction = async (storeId: string, body: Record<string, unknown>): Promise<boolean> => {
     setBusyId(storeId);
@@ -329,6 +370,18 @@ export function AdminStoresPage() {
           })}
         </div>
 
+        {counts === null && !loading && error !== "forbidden" ? (
+          <p className="text-[13px] text-sam-muted" data-admin-stores-counts-unknown="1">
+            {t("admin_dfb_counts_unavailable")}
+          </p>
+        ) : null}
+        {openNotFound ? (
+          <AdminResultBanner
+            ko={ko}
+            result={{ ok: true, tone: "warning", message: t("admin_dfb_stores_open_not_found") }}
+            onClose={() => setOpenNotFound(false)}
+          />
+        ) : null}
         <AdminResultBanner ko={ko} result={actionResult} onClose={() => setActionResult(null)} />
         {writeBlocked && writeAction.reason ? (
           <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
@@ -438,7 +491,13 @@ export function AdminStoresPage() {
                           <div className="sam-text-helper text-sam-muted">{handle || "—"}</div>
                         </td>
                         <td className={`${TD} tabular-nums`}>
-                          {displayAdminPhone(r.phone)}
+                          {r.owner_contact_restricted ? (
+                            <span className="text-sam-muted" data-admin-owner-contact-restricted="1">
+                              {t("admin_dfb_owner_contact_permission_needed")}
+                            </span>
+                          ) : (
+                            displayAdminPhone(r.phone)
+                          )}
                           {r.phone ? (
                             <div className={`sam-text-helper ${r.phone_verified_at ? "text-sam-success" : "text-sam-muted"}`}>
                               {r.phone_verified_at ? t("admin_store_app_phone_verified_short") : t("admin_store_app_phone_no_record")}

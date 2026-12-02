@@ -252,6 +252,56 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * 기본 화면(검색어 없음)은 그대로라 값은 그대로 둔다 — 7일 운영 평균으로 확인(검색이 잦아 넘으면 보고).
    */
   "/api/admin/moim/reports": 12.0,
+  /*
+   * 2026-12-02 DIPICK 어드민 최종 감사 C-15 — 예산 표에 없던 DIPICK 목록·갱신 라우트 등록.
+   * 값 = 같은 PR 수정 뒤 요청 1회 Supabase 호출 수의 **코드 추정(보수적)** · 권한 확인 2 포함 · 운영 측정 전 → 7일 뒤 Vercel 값으로 내리기만.
+   * 계산 내역은 docs/request-budget-ssot.md §4 「2026-12-02 DIPICK 최종 감사」.
+   */
+  /** 상황판 요약: 권한 2 + 대시보드·점검 RPC 2(15초 공용 캐시 — 적중 시 0) + 자동 조치 숫자 2(동시) = 최대 6 · 화면은 60초마다만 */
+  "/api/admin/ops-console/summary": 6.0,
+  /** 상황판 대기열: 권한 2 + 대기열 RPC 1 = 3 (15초마다 · 10분 무입력 멈춤) */
+  "/api/admin/ops-console/queue": 3.0,
+  /** 배달 경고: 권한 2 + 규칙 1 + 경고 1 + 요약 DB 함수 1(함수 없을 때만 예전 5) + 매장·주문·관리자 이름 3 = 8 */
+  "/api/admin/delivery-operation-alerts": 8.0,
+  /** 배달 통계: 권한 2 + 대시보드 RPC 1 + 점검 RPC 1 = 4 (+ 여유 1) */
+  "/api/admin/stats/delivery-operations": 5.0,
+  /** 주문 목록·처리 필요 주문: 권한 2 + 목록 RPC 1 + 숫자 0~1 = 4 */
+  "/api/admin/store-orders/ops": 4.0,
+  /** 주문 요약: 권한 2 + 요약 RPC 1~3(전체 범위 = 3) = 5 */
+  "/api/admin/store-orders/ops/summary": 5.0,
+  /** 입점 심사 목록: 권한 2 + 매장 1 + 신청자·업종·주제·사진 등 보강 최대 9 = 12 */
+  "/api/admin/stores": 12.0,
+  /** 매장 운영 목록: 권한 2 + 매장 전체 훑기(매장·영업시간·판매 권한·주문 수·정산·신고 등) 최대 12 = 14 */
+  "/api/admin/business/ops-list": 14.0,
+  /** 수수료 장부: 권한 2 + 장부·개요·주문 제한 설정·내역·지급할 금액 동시 최대 10 = 12 */
+  "/api/admin/store-commission-ledger": 12.0,
+  /** 장부 점검: 권한 2 + 점검 함수 1~2 = 4 */
+  "/api/admin/store-commission-ledger/integrity": 4.0,
+  /** 지급할 금액: 권한 2 + 목록 1 + 매장 이름 1 = 4 */
+  "/api/admin/store-commission-ledger/payable": 4.0,
+  /** 메뉴·상품 검수: 권한 2 + 목록 1 + 매장·옵션·신고 보강 최대 3 = 6 */
+  "/api/admin/store-products": 6.0,
+  /** 매장 신고: 권한 2 + 신고 1 + 매장·상품·리뷰·신고자 이름 최대 5 = 8 */
+  "/api/admin/store-reports": 8.0,
+  /** 리뷰 관리: 권한 2 + 리뷰 1 + 매장·작성자·주문 보강 최대 3 = 6 */
+  "/api/admin/store-reviews": 6.0,
+  /** 매장 문의: 권한 2 + 문의 1 + 매장·작성자 보강 최대 3 = 6 */
+  "/api/admin/store-inquiries": 6.0,
+  /** 주문 채팅: 권한 2 + 방 목록 1 + 주문·매장·참가자 보강 최대 3 = 6 */
+  "/api/admin/order-chats": 6.0,
+  /** 라이더: 권한 2 + 라이더 1 + 배달 1 + 보강 1 = 5 */
+  "/api/admin/delivery-riders": 5.0,
+  /** 수수료 정책: 권한 2 + 정책·매장·업종·개별 수수료 등 최대 8 = 10 */
+  "/api/admin/store-fee-policies": 10.0,
+  "/api/admin/store-fee-policies/overview": 10.0,
+  /** 출시 점검: 권한 2 + 기능 감지·저장소·점검 RPC·자동 조치 설정·숫자 3·수동 점검 = 8(동시 · 감사 C-14) = 10 */
+  "/api/admin/delivery-release-gate": 10.0,
+  /** 주문 기본값: 권한 2 + 설정 값·DB 키·알림음·행 버전 4묶음(동시 · 감사 C-14, 묶음당 1~2) = 최대 8 */
+  "/api/admin/commerce-settings": 8.0,
+  /** 배달 거리 설정: 권한 2 + 설정 1~2 + 행 버전 1 = 최대 6 (여유 포함) */
+  "/api/admin/delivery/settings": 6.0,
+  /** 배달 거리 화면 매장 목록(가벼운 전용): 권한 2 + 매장 목록·수 1 = 3 (감사 C-3 · T-15) */
+  "/api/admin/delivery/distance-stores": 3.0,
   "/api/cron/stores-discovery-schedule-transitions": 1.8,
   "/api/community-messenger/store-profile-thumbnail": 2.0,
   "/api/community-messenger/relations/privacy-lists": 2.1,

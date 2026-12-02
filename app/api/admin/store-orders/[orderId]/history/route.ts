@@ -31,7 +31,12 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ orderI
     .select("id, store_id, order_no")
     .eq("id", oid)
     .maybeSingle();
-  if (oErr || !order) return NextResponse.json({ ok: false, error: "order_not_found" }, { status: 404, headers: NO_STORE });
+  // 최종 감사 E-8: DB 오류는 「주문 없음」(404)이 아니라 「불러오지 못함」(500).
+  if (oErr) {
+    console.error("[admin store-order history] order", oErr.message);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500, headers: NO_STORE });
+  }
+  if (!order) return NextResponse.json({ ok: false, error: "order_not_found" }, { status: 404, headers: NO_STORE });
 
   const [eventsRes, deliveryRes] = await Promise.all([
     sb
@@ -46,8 +51,8 @@ export async function GET(_req: NextRequest, context: { params: Promise<{ orderI
       .eq("order_id", oid)
       .maybeSingle(),
   ]);
-  if (eventsRes.error) {
-    console.error("[admin store-order history]", eventsRes.error.message);
+  if (eventsRes.error || deliveryRes.error) {
+    console.error("[admin store-order history]", (eventsRes.error ?? deliveryRes.error)?.message);
     return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500, headers: NO_STORE });
   }
 

@@ -41,5 +41,6 @@ export function resolveDeliveryAlertBannerLabel(
   code: string
 ): string {
   const key = DELIVERY_ALERT_BANNER_KEYS[code];
-  return key ? t(key) : code;
+  // 감사 T-16 — 모르는 코드는 영어 원문 대신 일반 문구
+  return t(key ?? "admin_dipick_final_c_alert_banner_unknown");
 }

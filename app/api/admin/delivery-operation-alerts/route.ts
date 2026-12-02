@@ -4,6 +4,7 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { manilaTodayStartUtcIso } from "@/lib/admin/metrics/manila-period";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,102 @@ function dedupeStrings(ids: Iterable<unknown>): string[] {
     if (v) s.add(v);
   }
   return [...s];
+}
+
+/** 요약 숫자 — 조회 실패 = null (화면 「—」), 0 으로 바꾸지 않는다 (감사 E-2). */
+export type DeliveryAlertSummary = {
+  mine_open: number | null;
+  unassigned_open: number | null;
+  escalated_active: number | null;
+  today_resolved_mine: number | null;
+  avg_handle_minutes_today_mine: number | null;
+};
+
+type CountRes = { count?: number | null; error?: { message?: string; code?: string } | null };
+
+function countOrNull(r: CountRes): number | null {
+  if (r?.error) return null;
+  return typeof r?.count === "number" && Number.isFinite(r.count) ? r.count : 0;
+}
+
+function numOrNull(v: unknown): number | null {
+  if (v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * 감사 C-9 — 요약 5개를 DB 함수 1번으로 (`admin_delivery_alert_summary`).
+ * 함수가 아직 없으면(42883·PGRST202) 예전 조회 5번으로 대체한다.
+ */
+async function loadAlertSummary(sbAny: any, uid: string, todayIso: string): Promise<DeliveryAlertSummary> {
+  const rpc = await sbAny.rpc("admin_delivery_alert_summary", { p_admin: uid, p_today_start: todayIso });
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const d = rpc.data as Record<string, unknown>;
+    return {
+      mine_open: numOrNull(d.mine_open),
+      unassigned_open: numOrNull(d.unassigned_open),
+      escalated_active: numOrNull(d.escalated_active),
+      today_resolved_mine: numOrNull(d.today_resolved_mine),
+      avg_handle_minutes_today_mine: numOrNull(d.avg_handle_minutes_today_mine),
+    };
+  }
+  if (rpc.error && !isMissingRpcError(rpc.error)) {
+    console.error("[/api/admin/delivery-operation-alerts GET] summary", String(rpc.error.message ?? "").slice(0, 240));
+    return { mine_open: null, unassigned_open: null, escalated_active: null, today_resolved_mine: null, avg_handle_minutes_today_mine: null };
+  }
+  const [mineOpenRes, unassignedOpenRes, escalatedRes, todayResolvedRes, avgRowsRes] = await Promise.all([
+    sbAny
+      .from("delivery_operation_alert_events")
+      .select("id", { count: "exact", head: true })
+      .eq("assigned_admin_id", uid)
+      .in("event_status", ["open", "acknowledged"]),
+    sbAny
+      .from("delivery_operation_alert_events")
+      .select("id", { count: "exact", head: true })
+      .is("assigned_admin_id", null)
+      .in("event_status", ["open", "acknowledged"]),
+    sbAny
+      .from("delivery_operation_alert_events")
+      .select("id", { count: "exact", head: true })
+      .gt("escalation_count", 0)
+      .in("event_status", ["open", "acknowledged", "muted"]),
+    sbAny
+      .from("delivery_operation_alert_events")
+      .select("id", { count: "exact", head: true })
+      .eq("resolved_by", uid)
+      .eq("event_status", "resolved")
+      .gte("resolved_at", todayIso),
+    sbAny
+      .from("delivery_operation_alert_events")
+      .select("first_triggered_at, resolved_at")
+      .eq("resolved_by", uid)
+      .eq("event_status", "resolved")
+      .gte("resolved_at", todayIso)
+      .limit(400),
+  ]);
+  let avg: number | null = null;
+  if (!avgRowsRes.error) {
+    const avgRows = (avgRowsRes.data ?? []) as { first_triggered_at?: string; resolved_at?: string }[];
+    let sumMin = 0;
+    let n = 0;
+    for (const row of avgRows) {
+      const a = Date.parse(String(row.first_triggered_at ?? ""));
+      const b = Date.parse(String(row.resolved_at ?? ""));
+      if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
+        sumMin += (b - a) / 60000;
+        n += 1;
+      }
+    }
+    avg = n > 0 ? Math.round(sumMin / n) : null;
+  }
+  return {
+    mine_open: countOrNull(mineOpenRes),
+    unassigned_open: countOrNull(unassignedOpenRes),
+    escalated_active: countOrNull(escalatedRes),
+    today_resolved_mine: countOrNull(todayResolvedRes),
+    avg_handle_minutes_today_mine: avg,
+  };
 }
 
 /**
@@ -93,36 +190,7 @@ export async function GET(req: Request) {
     evQ = evQ.is("assigned_admin_id", null);
   }
 
-  const summaryQueries = Promise.all([
-    sbAny
-      .from("delivery_operation_alert_events")
-      .select("id", { count: "exact", head: true })
-      .eq("assigned_admin_id", uid)
-      .in("event_status", ["open", "acknowledged"]),
-    sbAny
-      .from("delivery_operation_alert_events")
-      .select("id", { count: "exact", head: true })
-      .is("assigned_admin_id", null)
-      .in("event_status", ["open", "acknowledged"]),
-    sbAny
-      .from("delivery_operation_alert_events")
-      .select("id", { count: "exact", head: true })
-      .gt("escalation_count", 0)
-      .in("event_status", ["open", "acknowledged", "muted"]),
-    sbAny
-      .from("delivery_operation_alert_events")
-      .select("id", { count: "exact", head: true })
-      .eq("resolved_by", uid)
-      .eq("event_status", "resolved")
-      .gte("resolved_at", todayIso),
-    sbAny
-      .from("delivery_operation_alert_events")
-      .select("first_triggered_at, resolved_at")
-      .eq("resolved_by", uid)
-      .eq("event_status", "resolved")
-      .gte("resolved_at", todayIso)
-      .limit(400),
-  ]);
+  const summaryQueries = loadAlertSummary(sbAny, uid, todayIso);
 
   const [rulesRes, eventsRes, summaryRes] = await Promise.all([rulesSelect, evQ, summaryQueries]);
 
@@ -200,38 +268,10 @@ export async function GET(req: Request) {
     };
   });
 
-  const [mineOpenRes, unassignedOpenRes, escalatedRes, todayResolvedRes, avgRowsRes] = summaryRes;
-  const mine_open = mineOpenRes.count ?? 0;
-  const unassigned_open = unassignedOpenRes.count ?? 0;
-  const escalated_active = escalatedRes.count ?? 0;
-  const today_resolved_mine = todayResolvedRes.count ?? 0;
-
-  const avgRows = (avgRowsRes.data ?? []) as { first_triggered_at?: string; resolved_at?: string }[];
-  let avg_handle_minutes: number | null = null;
-  if (avgRows.length > 0) {
-    let sumMin = 0;
-    let n = 0;
-    for (const row of avgRows) {
-      const a = Date.parse(String(row.first_triggered_at ?? ""));
-      const b = Date.parse(String(row.resolved_at ?? ""));
-      if (Number.isFinite(a) && Number.isFinite(b) && b >= a) {
-        sumMin += (b - a) / 60000;
-        n += 1;
-      }
-    }
-    avg_handle_minutes = n > 0 ? Math.round(sumMin / n) : null;
-  }
-
   return NextResponse.json({
     rules,
     events,
-    summary: {
-      mine_open,
-      unassigned_open,
-      escalated_active,
-      today_resolved_mine,
-      avg_handle_minutes_today_mine: avg_handle_minutes,
-    },
+    summary: summaryRes,
     ...(page ? { events_total: eventsRes.count ?? events.length, limit: page.limit, offset: page.offset } : {}),
     query: { events_limit: limit, event_status: statusFilter, assignment: assignmentFilter },
   });

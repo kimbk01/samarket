@@ -14,7 +14,6 @@ import { DibayDialog } from "@/components/ui/dibay-overlay";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import {
-  feeReliefErrorKey,
   feeReliefName,
   formatReliefEndInclusive,
   formatReliefInstant,
@@ -38,6 +37,7 @@ import {
   type ReliefRuleRow,
   type ReliefTopicOption,
 } from "./fee-relief-ui";
+import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
 
 type DetailResponse = {
   ok: boolean;
@@ -47,6 +47,7 @@ type DetailResponse = {
   rule?: ReliefRuleRow;
   logs?: Array<FeeReliefLogEntry & { actorName?: string | null }>;
   summary?: FeeReliefSummary | null;
+  summaryError?: string | null;
 };
 
 const inputCls = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-sm text-sam-fg";
@@ -150,7 +151,7 @@ export function AdminFeeReliefDetail({
         signedPromiseEnd?: string | null;
       };
       if (!json.ok) {
-        setActionError({ code: json.error ?? "invalid_input", signedPromiseEnd: json.signedPromiseEnd ?? null });
+        setActionError({ code: json.error ?? "server_error", signedPromiseEnd: json.signedPromiseEnd ?? null });
         setStopArmed(false);
         // 409: 다른 관리자가 먼저 바꿈 — 다시 저장하지 않고 최신 상태만 읽는다
         if (res.status === 409) void load();
@@ -161,7 +162,8 @@ export function AdminFeeReliefDetail({
       setNotice(t("admin_fee_relief_saved"));
       await load();
     } catch {
-      setActionError({ code: "invalid_input" });
+      // 최종 감사 T-8: 연결 실패는 「잘못된 입력」 이 아니다.
+      setActionError({ code: "network" });
     } finally {
       busyRef.current = false;
       setSubmitting(false);
@@ -172,7 +174,7 @@ export function AdminFeeReliefDetail({
   const newEndIso = newEndDay ? manilaEndDayToExclusiveIso(newEndDay) : null;
   const submitDisabled = !reasonOk || (mode === "change_end" && !newEndIso);
   const errorText = actionError
-    ? `${t(feeReliefErrorKey(actionError.code === "super_admin_only" ? "forbidden" : actionError.code))}${
+    ? `${t(adminFeeReliefErrorKey(actionError.code === "super_admin_only" ? "forbidden" : actionError.code))}${
         actionError.signedPromiseEnd
           ? ` · ${t("admin_fee_relief_signed_promise", { date: formatReliefEndInclusive(actionError.signedPromiseEnd) })}`
           : ""
@@ -191,9 +193,9 @@ export function AdminFeeReliefDetail({
       {loadError && !rule ? (
         <div className="flex flex-wrap items-center gap-2 rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger" role="alert">
           <span>
-            {loadError === "load_failed" || loadError === "network" || loadError.startsWith("http_")
+            {loadError === "load_failed" || loadError.startsWith("http_")
               ? t("admin_fee_relief_load_failed")
-              : t(feeReliefErrorKey(loadError))}
+              : t(adminFeeReliefErrorKey(loadError))}
           </span>
           <AdminActionButton variant="secondary" size="sm" onClick={() => void load()}>
             {t("admin_fee_relief_retry")}
@@ -259,7 +261,18 @@ export function AdminFeeReliefDetail({
           </p>
           <ReliefKpiGrid t={t} totals={totals} whole />
 
-          {byStore.length === 0 ? (
+          {data?.summaryError ? (
+            <div
+              className="flex flex-wrap items-center gap-2 rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger"
+              role="alert"
+              data-fee-relief-summary-error="1"
+            >
+              <span>{t(adminFeeReliefErrorKey(data.summaryError))}</span>
+              <AdminActionButton variant="secondary" size="sm" onClick={() => void load()}>
+                {t("admin_fee_relief_retry")}
+              </AdminActionButton>
+            </div>
+          ) : byStore.length === 0 ? (
             <p className="py-4 text-center text-sm text-sam-muted">{t("admin_fee_relief_no_orders")}</p>
           ) : (
             <div className="overflow-x-auto">
