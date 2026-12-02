@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/admin/community/restrictions/:id/revoke — 활동 제한 해제 · 경고 철회 (L2, 사유 필수)
- * body: { reason } → { ok, id, user_id, kind } | 409 { error: 'not_active' }
+ * body: { reason } → { ok, id, user_id, kind } | 409 { error: 'not_active' } (이미 해제됨·기간이 끝남 — 만료는 라우트가 먼저 판정)
  * 경고(sanction_type = warning)면 「경고 철회」(C9): 같은 해제 함수 · 감사 `community_sanction.withdraw_warning` · 알림 「경고 철회」.
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -36,6 +36,14 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     .select("id, user_id, sanction_type, restriction, end_at, revoked_at")
     .eq("id", sid)
     .maybeSingle();
+
+  // 이미 끝난 제한(만료)은 해제하지 않는다 — 해제 함수 `admin_revoke_community_sanction` 은 revoked_at 만 보고 end_at 은 보지 않아
+  // (운영 정의 2026-12-02 읽기 전용 확인) 그대로 부르면 만료된 제한도 「해제」되고 회원에게 해제 알림이 간다(재감사 낮음 5).
+  // 그래서 라우트가 먼저 판정하고, 동시에 다른 관리자가 해제한 경쟁은 함수 결과(not_active)로 받는다.
+  const pre = (before ?? null) as { end_at?: string | null; revoked_at?: string | null } | null;
+  if (pre && (pre.revoked_at || (pre.end_at && Date.parse(pre.end_at) <= Date.now()))) {
+    return NextResponse.json({ ok: false, error: "not_active" }, { status: communitySanctionRpcErrorStatus("not_active") });
+  }
 
   const { data, error } = await sb.rpc("admin_revoke_community_sanction", {
     p_sanction_id: sid,

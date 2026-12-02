@@ -29,6 +29,12 @@ export const COMMUNITY_SANCTION_NOTIFY_KEYS = {
   warning_withdrawn: { title: "notify_community_sanction_warning_withdrawn_title", body: "notify_community_sanction_warning_withdrawn_body" },
 } as const;
 
+/** 정보 공유 어드민 4단계 C10 — 이의신청 판정 결과 (인정·기각 모두 회원에게 · 답변 유무와 무관) */
+export const COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS = {
+  accepted: { title: "notify_community_appeal_accepted_title", body: "notify_community_appeal_accepted_body" },
+  rejected: { title: "notify_community_appeal_rejected_title", body: "notify_community_appeal_rejected_body" },
+} as const;
+
 export type CommunityAutoNotificationRow = Readonly<{
   id: string;
   /** 누가 받는지 */
@@ -41,7 +47,7 @@ const AUTHOR = "admin_info_share_auto_notify_to_author" as MessageKey;
 const MEMBER = "admin_info_share_auto_notify_to_member" as MessageKey;
 const REPORTER = "admin_info_share_auto_notify_to_reporter" as MessageKey;
 
-/** 보기 화면 행 (보내는 코드가 쓰는 키 그대로 · 순서 = 작성자 조치 → 회원 제재 → 신고자 → 활동 알림) */
+/** 보기 화면 행 (보내는 코드가 쓰는 키 그대로 · 순서 = 작성자 조치 → 회원 제재 → 이의신청 판정 → 신고자 → 활동 알림) */
 export const COMMUNITY_AUTO_NOTIFICATION_ROWS: readonly CommunityAutoNotificationRow[] = [
   ...(["post", "comment"] as const).flatMap((target) =>
     (["hidden", "deleted", "restored", "edited"] as const).map((kind) => ({
@@ -56,6 +62,12 @@ export const COMMUNITY_AUTO_NOTIFICATION_ROWS: readonly CommunityAutoNotificatio
     audienceKey: MEMBER,
     titleKey: COMMUNITY_SANCTION_NOTIFY_KEYS[kind].title as MessageKey,
     bodyKey: COMMUNITY_SANCTION_NOTIFY_KEYS[kind].body as MessageKey,
+  })),
+  ...(["accepted", "rejected"] as const).map((decision) => ({
+    id: `appeal_${decision}`,
+    audienceKey: MEMBER,
+    titleKey: COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[decision].title as MessageKey,
+    bodyKey: COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[decision].body as MessageKey,
   })),
   { id: "report_processed", audienceKey: REPORTER, titleKey: "notify_community_report_processed_title", bodyKey: "notify_community_report_processed_body" },
   { id: "pinned", audienceKey: AUTHOR, titleKey: "notify_community_pinned_title", bodyKey: "notify_community_pinned_body" },

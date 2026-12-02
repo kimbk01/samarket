@@ -4,14 +4,20 @@ import "server-only";
  * 정보 공유 › 이의신청 판정 서버 공용 (설계 §4-3 C10 · §5-3 S1 · §5-4 「이의신청」).
  * 이의신청 = 고객지원 문의 중 이의신청 분류(`supportAppealOrFilter`) — 같은 support_cases 를 읽는다.
  * 판정 = DB 함수 `admin_decide_community_appeal` 한 번(판정 기록 + 인정이면 제재 해제·숨긴 글/댓글 다시 공개, 마이그레이션 20271202240200).
- * 커밋 뒤 웹: 감사 기록(판정·해제·다시 공개) · 회원 알림(해제·다시 공개) · 공유 캐시 만료 — 다른 정보 공유 조치와 같은 순서.
+ * 판정 함수는 같은 트랜잭션에서 문의를 고객지원 「처리 완료」(support_transition_case admin_resolve)로 닫는다.
+ * 커밋 뒤 웹: 감사 기록(판정·해제·다시 공개) · 회원 알림(판정 결과 + 해제·다시 공개) · 공유 캐시 만료 — 다른 정보 공유 조치와 같은 순서.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { loadAdminMemberIdentityMap } from "@/lib/admin-community/member-identity";
 import { enrichSupportCasesForAdminDisplay } from "@/lib/support/support-case-service";
 import type { SupportCaseRow } from "@/lib/support/support-case-types";
-import { notifyCommunityContentModerated, notifyCommunitySanction } from "@/lib/notifications/notify-community-moderation";
+import { isSupportCaseAppeal } from "@/lib/support/support-community-filter";
+import {
+  notifyCommunityAppealDecided,
+  notifyCommunityContentModerated,
+  notifyCommunitySanction,
+} from "@/lib/notifications/notify-community-moderation";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import type {
@@ -77,16 +83,18 @@ export type CommunityAppealsPageResult =
 
 /**
  * 목록 한 페이지 — DB 함수(탭 건수 + id) 1번 → 문의·판정·제재·신고·글·댓글을 id 로 한 번씩 읽어 합친다.
- * DB 함수가 없으면(마이그레이션 적용 전) `rpc_missing` 503.
+ * 기간(fromIso·toIso) = 접수 시각(created_at) [from, to) — 탭 건수도 같은 기간. DB 함수가 없으면(마이그레이션 적용 전) `rpc_missing` 503.
  */
 export async function loadCommunityAppealsPage(
   sb: SupabaseClient,
-  input: { tab: CommunityAppealTab; limit: number; offset: number; now?: Date }
+  input: { tab: CommunityAppealTab; limit: number; offset: number; fromIso?: string | null; toIso?: string | null; now?: Date }
 ): Promise<CommunityAppealsPageResult> {
   const { data: page, error: pageErr } = await sb.rpc(COMMUNITY_APPEALS_PAGE_RPC, {
     p_tab: input.tab,
     p_limit: input.limit,
     p_offset: input.offset,
+    p_from: input.fromIso ?? null,
+    p_to: input.toIso ?? null,
   });
   if (pageErr) {
     return isMissingRpcError(pageErr)
@@ -103,7 +111,34 @@ export async function loadCommunityAppealsPage(
   };
   const ids = (Array.isArray(p.ids) ? p.ids : []).map(String).filter((id) => UUID_RE.test(id));
   if (ids.length === 0) return { ok: true, total: Number(p.total ?? 0), counts, rows: [] };
+  const hydrated = await hydrateCommunityAppealRows(sb, ids, input.now);
+  if (!hydrated.ok) return hydrated;
+  return { ok: true, total: Number(p.total ?? hydrated.rows.length), counts, rows: hydrated.rows };
+}
 
+/**
+ * 이의신청 1건 — 판정 시트 `?caseId=` 가 지금 쪽(탭·기간·페이지)에 없을 때 단건으로 연다 (재감사 낮음 9).
+ * 이의신청 분류(`isSupportCaseAppeal`)가 아니면 not_found.
+ */
+export async function loadCommunityAppealRow(
+  sb: SupabaseClient,
+  caseId: string,
+  now?: Date
+): Promise<{ ok: true; row: CommunityAppealRow } | { ok: false; error: string; status: number }> {
+  if (!UUID_RE.test(caseId)) return { ok: false, error: "invalid_case_id", status: 400 };
+  const hydrated = await hydrateCommunityAppealRows(sb, [caseId], now);
+  if (!hydrated.ok) return hydrated;
+  const row = hydrated.rows[0];
+  if (!row || !isSupportCaseAppeal(row)) return { ok: false, error: "not_found", status: 404 };
+  return { ok: true, row };
+}
+
+/** 문의 id 목록(순서 유지) → 화면 행 (문의·판정·제재·신고·글·댓글을 id 로 한 번씩) */
+async function hydrateCommunityAppealRows(
+  sb: SupabaseClient,
+  ids: string[],
+  now?: Date
+): Promise<{ ok: true; rows: CommunityAppealRow[] } | { ok: false; error: string; status: number }> {
   const [casesRes, decisionsRes] = await Promise.all([
     sb.from("support_cases").select("*").in("id", ids),
     sb
@@ -168,7 +203,7 @@ export async function loadCommunityAppealsPage(
     statusById.set(String(r.id), r.status ?? null);
   }
 
-  const nowMs = (input.now ?? new Date()).getTime();
+  const nowMs = (now ?? new Date()).getTime();
   const byId = new Map(enriched.map((c) => [c.id, c]));
   const rows: CommunityAppealRow[] = [];
   for (const id of ids) {
@@ -226,7 +261,7 @@ export async function loadCommunityAppealsPage(
       decision,
     });
   }
-  return { ok: true, total: Number(p.total ?? rows.length), counts, rows };
+  return { ok: true, rows };
 }
 
 /** 판정 DB 함수 결과 (성공) */
@@ -246,6 +281,8 @@ export type CommunityAppealDecideRpcOk = {
   comment_id: string | null;
   comment_post_id: string | null;
   comment_restored: boolean;
+  /** 판정과 같은 트랜잭션에서 문의를 「처리 완료」로 닫았는지 (이미 닫혀 있었으면 false) */
+  case_closed?: boolean;
 };
 
 /** 판정 오류 코드 → HTTP 상태 (409 = 이미 판정됨 — 다른 관리자가 먼저 처리) */
@@ -263,7 +300,7 @@ const AUDIT_TARGET_BY_REF: Record<string, string> = {
 };
 
 /**
- * 판정 커밋 뒤 — 감사 기록(판정 1 + 해제·다시 공개 각 1) · 회원 알림(해제·다시 공개) · 공유 캐시 만료.
+ * 판정 커밋 뒤 — 감사 기록(판정 1 + 해제·다시 공개 각 1) · 회원 알림(판정 결과 1 + 해제·다시 공개) · 공유 캐시 만료.
  * 알림·감사 실패는 판정을 되돌리지 않고 경고로 돌려준다.
  */
 export async function afterCommunityAppealDecision(
@@ -362,6 +399,16 @@ export async function afterCommunityAppealDecision(
     }
   }
 
+  // 판정 결과 알림 — 인정·기각 모두 (답변이 없어도·인정인데 해제할 것이 없어도 회원이 결과를 받는다 · 재감사 중간 2)
+  await notify(() =>
+    notifyCommunityAppealDecided(sb, {
+      userId: r.requester_user_id,
+      caseId: input.caseId,
+      decision: r.decision,
+      reason: input.reason,
+    })
+  );
+
   await audit({
     actorId: input.actorId,
     targetType: AUDIT_TARGET_BY_REF[r.reference_type] ?? "community_sanction",
@@ -377,6 +424,7 @@ export async function afterCommunityAppealDecision(
       post_restored: r.post_restored,
       comment_id: r.comment_id,
       comment_restored: r.comment_restored,
+      case_closed: r.case_closed === true,
     },
   });
 

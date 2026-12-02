@@ -13,7 +13,8 @@
  *
  * 메모 = ① 운영자 내부 메모(`community_admin_member_memos` · `/api/admin/community/members/[userId]/memos` 보기·추가)
  *       ② 회원에게 보낸 쪽지 — 공통 회원 화면과 같은 기록(`GET /api/admin/member-notes?memberUserId=`, 보기).
- *       쪽지 새로 쓰기는 공통과 같이 고객지원(`memberNoteComposeHref`) — 쪽지 쓰기 API 는 서버에서 닫혀 있다(410 · A2-2).
+ *       쪽지 새로 쓰기는 정보 공유 고객지원 범위판(`/admin/community/support?q=<회원 id>&status=all` — 검색어가 회원 id 면
+ *       서버가 requester_user_id 로 찾는다)으로 — 공통 고객지원으로 밖으로 나가지 않는다. 쪽지 쓰기 API 는 서버에서 닫혀 있다(410 · A2-2).
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -35,7 +36,11 @@ import { adminActionAllowsRetype, adminActionLevel, type AdminActionKind } from 
 import { ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/operator-ux/admin-reason";
 import { memberDetailDangerActions, resolveMemberDetailActionPolicy } from "@/lib/admin-users/member-detail-presentation";
 import type { MemberAdminActionDecision } from "@/lib/admin-users/member-admin-action-policy";
-import { memberNoteComposeHref } from "@/lib/admin-users/member-deep-links";
+
+/** 메모 시트 「쪽지 쓰기」 — 정보 공유 고객지원 범위판에서 그 회원 문의만 (재감사 낮음 8 · 공통 `/admin/support` 로 나가지 않음) */
+export function communityMemberNoteComposeHref(userId: string): string {
+  return `/admin/community/support?${new URLSearchParams({ q: userId.trim(), status: "all" }).toString()}`;
+}
 
 export type CommunityMemberAccountState = {
   /** 화면 배지 키 (account_status) */
@@ -405,7 +410,7 @@ export function CommunityMemberMemoSheet({
         <section className="space-y-2 border-t border-sam-border-soft pt-3" data-community-member-memo-notes="1">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="flex-1 text-[13px] font-semibold text-sam-fg">{t("admin_info_share_scope_i_memo_notes_title")}</h3>
-            <AdminActionLink href={memberNoteComposeHref(userId)} variant="secondary">
+            <AdminActionLink href={communityMemberNoteComposeHref(userId)} variant="secondary">
               {t("admin_info_share_scope_i_memo_write")}
             </AdminActionLink>
           </div>
@@ -423,7 +428,11 @@ export function CommunityMemberMemoSheet({
                   <span className="min-w-0 flex-1 font-medium text-sam-fg [overflow-wrap:anywhere]">
                     {th.subject || t("admin_community_support_no_subject")}
                   </span>
-                  {th.status ? <AdminToneBadge tone="neutral">{th.status}</AdminToneBadge> : null}
+                  {th.status ? (
+                    <AdminToneBadge tone={th.status === "open" ? "warning" : "neutral"}>
+                      {t(th.status === "open" ? "admin_info_share_scope_i_note_status_open" : th.status === "answered" ? "admin_info_share_scope_i_note_status_answered" : "admin_info_share_scope_i_note_status_other")}
+                    </AdminToneBadge>
+                  ) : null}
                   <CommunityTimeCell iso={th.last_message_at || th.created_at} />
                 </li>
               ))}

@@ -56,7 +56,8 @@ describe("community metric registry ↔ page filter contract (D)", () => {
     expect(getCommunityMetricDefinition("community.reports_pending").href).toBe("/admin/community/reports?tab=pending");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").href).toContain("stale=24h");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").section).toBe("risk");
-    expect(getCommunityMetricDefinition("community.appeals_waiting").href).toContain("type=appeal");
+    // 이의신청 = 대시보드와 같은 「판정 대기」 정의(DB 함수 admin_community_appeals_page)·같은 화면
+    expect(getCommunityMetricDefinition("community.appeals_waiting").href).toBe("/admin/community/appeals");
     expect(getCommunityMetricDefinition("community.point_charges_pending").area).toBe("points");
   });
 

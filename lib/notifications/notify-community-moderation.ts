@@ -8,6 +8,7 @@
 import "server-only";
 import { buildMyReportDetailPath } from "@/lib/reports/my-report-paths";
 import { buildSupportEnterHref } from "@/lib/support/support-enter-href";
+import { buildSupportCaseRoute } from "@/lib/support/support-case-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendUserNotification } from "@/lib/notifications/append-user-notification";
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
@@ -15,6 +16,7 @@ import { loadNotificationUserLanguage } from "@/lib/notifications/notification-u
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
 import {
+  COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS,
   COMMUNITY_CONTENT_MODERATION_TITLE_KEY,
   COMMUNITY_SANCTION_NOTIFY_KEYS,
 } from "@/lib/notifications/community-auto-notification-keys";
@@ -155,6 +157,40 @@ export async function notifyCommunitySanction(
           ...(args.endAt ? {} : { until: "notify_community_restriction_permanent" as const }),
         },
       }),
+    },
+  });
+}
+
+/**
+ * 이의신청 판정 결과 알림 (정보 공유 어드민 4단계 C10 · 재감사 중간 2) — 인정·기각 모두 보낸다.
+ * 관리자 답변(고객지원 답변)을 쓰지 않아도, 인정인데 해제·다시 공개할 것이 없어도 회원은 결과를 받는다.
+ * 링크 = 그 이의신청 문의 화면. 같은 문의에 판정은 1번(DB unique)이라 dedupe = 문의 id.
+ */
+export async function notifyCommunityAppealDecided(
+  sb: SupabaseClient,
+  args: { userId: string; caseId: string; decision: "accepted" | "rejected"; reason?: string | null }
+): Promise<void> {
+  const uid = clip(args.userId, 64);
+  const caseId = clip(args.caseId, 64);
+  if (!uid || !caseId) return;
+  const lang = await loadNotificationUserLanguage(sb, uid);
+  const reason = clip(args.reason) || "-";
+  const keys = COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[args.decision];
+  await appendUserNotification(sb, {
+    user_id: uid,
+    notification_type: "system",
+    push_kind: "community",
+    domain: "community_chat",
+    ref_id: caseId,
+    dedupe_key: `community_appeal_decided:${uid}:${caseId}`,
+    title: notifySafeT(lang, keys.title),
+    body: notifySafeT(lang, keys.body, { vars: { reason } }),
+    link_url: buildSupportCaseRoute(caseId),
+    meta: {
+      kind: "community_sanction",
+      action: `appeal_${args.decision}`,
+      support_case_id: caseId,
+      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: { reason } }),
     },
   });
 }

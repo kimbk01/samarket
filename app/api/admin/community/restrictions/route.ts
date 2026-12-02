@@ -3,6 +3,7 @@ import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-adm
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import {
+  COMMUNITY_SANCTION_BULK_MAX,
   communitySanctionRpcErrorStatus,
   parseCommunitySanctionInput,
 } from "@/lib/admin/community-admin/community-sanction-input";
@@ -207,8 +208,10 @@ async function restrictionListBody(
   };
 }
 
-/** 여러 명 일괄 제재 상한 (C9) — 한 요청에 회원 수 × (함수 1 + 알림 2~3 + 감사 1) */
-const COMMUNITY_SANCTION_BULK_MAX = 50;
+/*
+ * 여러 명 일괄 제재 상한 (C9) = COMMUNITY_SANCTION_BULK_MAX(50) — 한 요청에 회원 수 × (함수 1 + 알림 2~3 + 감사 1).
+ * 정보 공유 일괄 제재의 유일한 경로(제한 목록·회원 목록 둘 다 — 재감사 중간 4에서 `members/bulk-sanction` 폐지).
+ */
 
 type ApplyOneResult =
   | { ok: true; userId: string; id: string; duplicate: boolean; end_at: string | null; auditWarning?: true; sideEffectWarning?: true }
@@ -223,14 +226,22 @@ async function applyOne(
   reason: string,
   bulk: boolean
 ): Promise<ApplyOneResult> {
-  const { data, error } = await sb.rpc("admin_apply_community_sanction", {
-    p_user_id: userId,
-    p_kind: s.kind,
-    p_restriction: s.restriction,
-    p_days: s.days,
-    p_reason: reason,
-    p_actor_id: actorId,
-  });
+  let data: unknown = null;
+  let error: unknown = null;
+  try {
+    ({ data, error } = await sb.rpc("admin_apply_community_sanction", {
+      p_user_id: userId,
+      p_kind: s.kind,
+      p_restriction: s.restriction,
+      p_days: s.days,
+      p_reason: reason,
+      p_actor_id: actorId,
+    }));
+  } catch (e) {
+    // 일괄에서 한 회원의 예외가 나머지를 막지 않게 — 오류 원문은 서버 기록에만 (응답엔 코드만)
+    console.error("[community-restrictions] apply", e instanceof Error ? e.message : e);
+    return { ok: false, userId, error: "apply_failed", status: 500 };
+  }
   if (error) return { ok: false, userId, error: "apply_failed", status: 500 };
   const r = (data ?? {}) as { ok?: boolean; error?: string; id?: string; duplicate?: boolean; end_at?: string | null };
   if (r.ok !== true || !r.id) {

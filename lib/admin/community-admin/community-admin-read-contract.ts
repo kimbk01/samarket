@@ -70,3 +70,13 @@ export const COMMUNITY_SUSPENDED_ACCOUNT_STATUSES = ["suspended", "blocked"] as 
 export function communityAuditActionLabelKey(action: string | null | undefined): string {
   return `admin_community_audit_action.${String(action ?? "").trim() || "unknown"}`;
 }
+
+/**
+ * 조회성 운영 기록 — 운영 통계 「관리자 조치」 수에서 뺀다(운영 기록 화면에는 그대로 보임 · 재감사 낮음 10).
+ * SQL `admin_community_is_view_action` (20271202240100) 과 같은 규칙: action 끝이 `.csv_export`·`.export`·`.view`·`.content_view`.
+ */
+export const COMMUNITY_AUDIT_VIEW_ACTION_RE = /\.(csv_export|export|view|content_view)$/;
+
+export function isCommunityAuditViewAction(action: string | null | undefined): boolean {
+  return COMMUNITY_AUDIT_VIEW_ACTION_RE.test(String(action ?? ""));
+}

@@ -4,6 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createFakeCommunitySupabase, type FakeCall, type FakeResult, type FakeRpcCall } from "./fake-community-supabase";
 
 let handler: (call: FakeCall) => FakeResult = () => ({ data: [], error: null });
@@ -47,7 +49,9 @@ vi.mock("@/lib/admin/community-admin/community-admin-audit", () => ({
 }));
 const notifySanction = vi.fn(async (_sb: unknown, _a: Record<string, unknown>) => undefined);
 const notifyContent = vi.fn(async (_sb: unknown, _a: Record<string, unknown>) => undefined);
+const notifyAppeal = vi.fn(async (_sb: unknown, _a: Record<string, unknown>) => undefined);
 vi.mock("@/lib/notifications/notify-community-moderation", () => ({
+  notifyCommunityAppealDecided: (sb: unknown, a: Record<string, unknown>) => notifyAppeal(sb, a),
   notifyCommunitySanction: (sb: unknown, a: Record<string, unknown>) => notifySanction(sb, a),
   notifyCommunityContentModerated: (sb: unknown, a: Record<string, unknown>) => notifyContent(sb, a),
 }));
@@ -70,6 +74,7 @@ import { POST as periodPOST } from "@/app/api/admin/community/restrictions/[id]/
 import { POST as revokePOST } from "@/app/api/admin/community/restrictions/[id]/revoke/route";
 import { POST as bulkRevokePOST } from "@/app/api/admin/community/restrictions/bulk-revoke/route";
 import { POST as restrictionsPOST } from "@/app/api/admin/community/restrictions/route";
+import { communityAppealsRedirectHref } from "@/components/admin/community/appeals/community-appeal-types";
 
 const CASE = "11111111-1111-4111-8111-111111111111";
 const SANCTION = "22222222-2222-4222-8222-222222222222";
@@ -91,6 +96,7 @@ beforeEach(() => {
   audits.length = 0;
   notifySanction.mockClear();
   notifyContent.mockClear();
+  notifyAppeal.mockClear();
   invalidatePost.mockClear();
   invalidateFeed.mockClear();
   actor.permissions = ["reports", "support"];
@@ -147,16 +153,41 @@ describe("POST /api/admin/community/appeals/:caseId/decide — 판정 함수 1�
     expect(audits.map((a) => a.action)).toEqual(["community_sanction.withdraw_warning", "community_appeal.accepted"]);
   });
 
-  it("이의 기각: 알림 없음 · 판정 감사 1건", async () => {
+  it("이의 기각(답변 없이): 해제·공개 알림은 없고 판정 결과 알림 1건(문의 링크용 caseId) · 문의 닫힘 · 판정 감사 1건", async () => {
     rpcHandler = () => ({
-      data: { ...DECIDED_OK, decision: "rejected", sanction_revoked: false, post_restored: false },
+      data: { ...DECIDED_OK, decision: "rejected", sanction_revoked: false, post_restored: false, case_closed: true },
       error: null,
     });
     const res = await decidePOST(post(`/api/admin/community/appeals/${CASE}/decide`, { decision: "rejected", reason: "광고 맞음" }), ctx("caseId", CASE));
     expect(res.status).toBe(200);
+    expect(await json(res)).toMatchObject({ caseClosed: true });
     expect(notifySanction).not.toHaveBeenCalled();
     expect(notifyContent).not.toHaveBeenCalled();
+    expect(notifyAppeal).toHaveBeenCalledTimes(1);
+    expect(notifyAppeal.mock.calls[0][1]).toEqual({ userId: MEMBER, caseId: CASE, decision: "rejected", reason: "광고 맞음" });
     expect(audits.map((a) => a.action)).toEqual(["community_appeal.rejected"]);
+  });
+
+  it("이의 인정인데 해제·다시 공개할 것이 없어도 판정 결과 알림은 간다", async () => {
+    rpcHandler = () => ({
+      data: { ...DECIDED_OK, sanction_revoked: false, post_restored: false, comment_restored: false },
+      error: null,
+    });
+    await decidePOST(post(`/x`, { decision: "accepted", reason: "이미 만료" }), ctx("caseId", CASE));
+    expect(notifySanction).not.toHaveBeenCalled();
+    expect(notifyAppeal).toHaveBeenCalledTimes(1);
+    expect(notifyAppeal.mock.calls[0][1]).toMatchObject({ decision: "accepted", caseId: CASE });
+  });
+
+  it("판정 DB 함수: 같은 트랜잭션에서 문의를 고객지원 「처리 완료」로 닫는다 · 판정 대기 = 판정 없음 + 문의 안 닫힘", () => {
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202240200_community_appeal_decisions_sanction_period.sql"), "utf8");
+    const decide = sql.slice(sql.indexOf("create or replace function public.admin_decide_community_appeal"), sql.indexOf("-- ───────────────────────────────────────────────── 3)") > 0 ? sql.indexOf("-- ───────────────────────────────────────────────── 3)") : sql.indexOf("admin_community_appeals_page("));
+    expect(decide).toContain("public.support_transition_case(p_case_id, 'admin_resolve', p_actor_id)");
+    expect(decide.indexOf("insert into public.community_appeal_decisions")).toBeLessThan(decide.indexOf("support_transition_case"));
+    const page = sql.slice(sql.indexOf("create or replace function public.admin_community_appeals_page"));
+    expect(page).toContain("c.status in ('RESOLVED', 'ARCHIVED')");
+    expect(page).toContain("'pending', count(*) filter (where decision is null and not closed)");
+    expect(page).toContain("(p_tab = 'pending' and a2.decision is null and not a2.closed)");
   });
 
   it("이미 판정됨 → 409 conflict (알림·감사 없음)", async () => {
@@ -225,7 +256,7 @@ describe("GET /api/admin/community/appeals — 탭 건수·페이지 DB 함수 +
     const res = await appealsGET(get("/api/admin/community/appeals", { tab: "all", limit: "20", offset: "0" }));
     expect(res.status).toBe(200);
     const j = await json(res);
-    expect(fake.rpcCalls).toEqual([{ fn: "admin_community_appeals_page", args: { p_tab: "all", p_limit: 20, p_offset: 0 } }]);
+    expect(fake.rpcCalls).toEqual([{ fn: "admin_community_appeals_page", args: { p_tab: "all", p_limit: 20, p_offset: 0, p_from: null, p_to: null } }]);
     expect(j.counts).toEqual({ pending: 1, accepted: 1, rejected: 0, all: 2 });
     const rows = j.rows as Array<Record<string, any>>;
     expect(rows.map((r) => r.id)).toEqual([CASE, S2]);
@@ -234,6 +265,38 @@ describe("GET /api/admin/community/appeals — 탭 건수·페이지 DB 함수 +
     expect(rows[0].target.content).toMatchObject({ type: "post", id: POST_ID, status: "hidden" });
     expect(rows[0].decision).toBeNull();
     expect(rows[1].decision).toMatchObject({ decision: "accepted", decided_by_nickname: "운영자", post_restored: true });
+  });
+
+  it("기간 줄(PHT from/to) → DB 함수 p_from/p_to (마닐라 자정 경계) · 잘못된 기간 400", async () => {
+    rpcHandler = () => ({ data: { ok: true, counts: { pending: 0, accepted: 0, rejected: 0, all: 0 }, total: 0, ids: [] }, error: null });
+    await appealsGET(get("/api/admin/community/appeals", { tab: "all", from: "2026-12-01", to: "2026-12-02" }));
+    expect(fake.rpcCalls[0].args).toMatchObject({ p_from: "2026-11-30T16:00:00.000Z", p_to: "2026-12-02T16:00:00.000Z" });
+    expect((await appealsGET(get("/api/admin/community/appeals", { from: "2026-13-40" }))).status).toBe(400);
+  });
+
+  it("caseId 단건 — 지금 쪽에 없어도 그 이의신청 1건 · 이의신청이 아니면 404 · 페이지 함수 안 부름", async () => {
+    handler = (c) =>
+      c.table === "support_cases"
+        ? { data: [{ id: CASE, public_case_no: "C-1", status: "RESOLVED", category: "ACCOUNT", subject: "s", created_at: "2026-10-01T00:00:00Z", last_message_at: null, requester_user_id: MEMBER, reference_type: "COMMUNITY_SANCTION", reference_id: SANCTION }], error: null }
+        : { data: [], error: null };
+    const res = await appealsGET(get("/api/admin/community/appeals", { caseId: CASE }));
+    expect(res.status).toBe(200);
+    expect(((await json(res)).row as Record<string, unknown>).id).toBe(CASE);
+    expect(fake.rpcCalls).toHaveLength(0);
+    handler = (c) =>
+      c.table === "support_cases"
+        ? { data: [{ id: CASE, public_case_no: "C-1", status: "OPEN", category: "REPORT", subject: "s", created_at: "2026-10-01T00:00:00Z", last_message_at: null, requester_user_id: MEMBER, reference_type: "COMMUNITY_POST", reference_id: POST_ID }], error: null }
+        : { data: [], error: null };
+    expect((await appealsGET(get("/api/admin/community/appeals", { caseId: CASE }))).status).toBe(404);
+    expect((await appealsGET(get("/api/admin/community/appeals", { caseId: "nope" }))).status).toBe(400);
+  });
+
+  it("옛 주소 넘김 — status·caseId·기간 유지", () => {
+    const href = (q: Record<string, string>) => communityAppealsRedirectHref((k) => q[k] ?? "");
+    expect(href({ type: "appeal" })).toBe("/admin/community/appeals");
+    expect(href({ type: "appeal", status: "waiting", caseId: CASE })).toBe(`/admin/community/appeals?caseId=${CASE}`);
+    expect(href({ type: "appeal", status: "all", from: "2026-12-01", to: "2026-12-02" })).toBe("/admin/community/appeals?tab=all&from=2026-12-01&to=2026-12-02");
+    expect(href({ type: "appeal", status: "resolved" })).toBe("/admin/community/appeals?tab=all");
   });
 
   it("기본 탭 = 판정 대기 · 잘못된 탭 400 · 함수 없음 503 · support 권한 없음 403", async () => {
@@ -269,6 +332,19 @@ describe("활동 제한 기간 변경 · 경고 철회 · 일괄 (C9)", () => {
     expect(audits[0]).toMatchObject({ action: "community_sanction.change_period", before: { end_at: "2026-12-08T00:00:00Z" } });
   });
 
+  it("기간 변경: 운영 종료 시각(마이크로초) 원문 그대로 DB 로 — 밀리초로 자르지 않는다 · DB 비교도 밀리초 절사 양쪽", async () => {
+    const micro = "2026-12-08T03:04:05.123456+00:00";
+    rpcHandler = () => ({ data: { ok: true, id: SANCTION, user_id: MEMBER, restriction: "post", before_end_at: micro, end_at: "2026-12-31T00:00:00Z" }, error: null });
+    const res = await periodPOST(post(`/x`, { days: 30, expectedEndAt: micro, reason: "재발" }), ctx("id", SANCTION));
+    expect(res.status).toBe(200);
+    expect(fake.rpcCalls[0].args.p_expected_end_at).toBe(micro);
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202240200_community_appeal_decisions_sanction_period.sql"), "utf8");
+    expect(sql).toContain("date_trunc('milliseconds', v_row.end_at) is distinct from date_trunc('milliseconds', p_expected_end_at)");
+    expect(sql).not.toMatch(/if v_row\.end_at is distinct from p_expected_end_at/);
+    // 날짜가 아닌 값은 400
+    expect((await periodPOST(post(`/x`, { days: 30, expectedEndAt: "nope", reason: "재발" }), ctx("id", SANCTION))).status).toBe(400);
+  });
+
   it("기간 변경: 영구(null) · 다른 관리자가 먼저 바꿈 409 · 이미 해제 409 · 지난 종료 400 · 허용 밖 일수 400 · 화면 종료 시각 필수", async () => {
     rpcHandler = () => ({ data: { ok: false, error: "conflict" }, error: null });
     const r1 = await periodPOST(post(`/x`, { days: null, expectedEndAt: null, reason: "사유" }), ctx("id", SANCTION));
@@ -300,7 +376,23 @@ describe("활동 제한 기간 변경 · 경고 철회 · 일괄 (C9)", () => {
     expect(audits[1]).toMatchObject({ action: "community_sanction.revoke" });
   });
 
-  it("일괄 제한 해제: 제한마다 해제 함수 · 경고·없는 id·이미 해제는 실패로 집계", async () => {
+  it("단건 해제: 기간이 끝난 제한은 409 not_active — 해제 함수·해제 알림·감사 없음", async () => {
+    handler = (c) =>
+      c.table === "sanctions"
+        ? { data: { id: SANCTION, user_id: MEMBER, sanction_type: "community_restriction", restriction: "all", end_at: "2020-01-01T00:00:00Z", revoked_at: null }, error: null }
+        : { data: [], error: null };
+    rpcHandler = () => ({ data: { ok: true, id: SANCTION, user_id: MEMBER }, error: null });
+    const res = await revokePOST(post(`/x`, { reason: "해제" }), ctx("id", SANCTION));
+    expect(res.status).toBe(409);
+    expect(await json(res)).toMatchObject({ ok: false, error: "not_active" });
+    expect(fake.rpcCalls).toHaveLength(0);
+    expect(notifySanction).not.toHaveBeenCalled();
+    expect(audits).toHaveLength(0);
+  });
+
+  it("일괄 제한 해제: 제한마다 해제 함수 · 경고·없는 id·이미 해제·만료(함수 안 부름)·경쟁(함수 결과)은 실패로 집계", async () => {
+    const EXPIRED = "88888888-8888-4888-8888-888888888888";
+    const RACE = "99999999-9999-4999-8999-999999999999";
     handler = (c) =>
       c.table === "sanctions"
         ? {
@@ -308,23 +400,28 @@ describe("활동 제한 기간 변경 · 경고 철회 · 일괄 (C9)", () => {
               { id: SANCTION, user_id: MEMBER, sanction_type: "community_restriction", restriction: "post", end_at: null, revoked_at: null },
               { id: S2, user_id: MEMBER, sanction_type: "warning", restriction: null, end_at: null, revoked_at: null },
               { id: S3, user_id: MEMBER, sanction_type: "community_restriction", restriction: "all", end_at: null, revoked_at: "2026-12-01T00:00:00Z" },
+              { id: EXPIRED, user_id: MEMBER, sanction_type: "community_restriction", restriction: "all", end_at: "2020-01-01T00:00:00Z", revoked_at: null },
+              { id: RACE, user_id: MEMBER, sanction_type: "community_restriction", restriction: "all", end_at: "2099-01-01T00:00:00Z", revoked_at: null },
             ],
             error: null,
           }
         : { data: [], error: null };
     rpcHandler = (c) =>
-      c.args.p_sanction_id === S3 ? { data: { ok: false, error: "not_active" }, error: null } : { data: { ok: true, id: c.args.p_sanction_id, user_id: MEMBER }, error: null };
+      c.args.p_sanction_id === RACE ? { data: { ok: false, error: "not_active" }, error: null } : { data: { ok: true, id: c.args.p_sanction_id, user_id: MEMBER }, error: null };
     const missing = "77777777-7777-4777-8777-777777777777";
-    const res = await bulkRevokePOST(post(`/x`, { ids: [SANCTION, S2, S3, missing], reason: "일괄 해제" }));
+    const res = await bulkRevokePOST(post(`/x`, { ids: [SANCTION, S2, S3, EXPIRED, RACE, missing], reason: "일괄 해제" }));
     const j = await json(res);
-    expect(j).toMatchObject({ ok: true, revoked: 1, failed: 3 });
+    expect(j).toMatchObject({ ok: true, revoked: 1, failed: 5 });
     expect(j.results).toEqual([
       { id: SANCTION, ok: true, userId: MEMBER },
       { id: S2, ok: false, error: "not_restriction" },
       { id: S3, ok: false, error: "not_active" },
+      { id: EXPIRED, ok: false, error: "not_active" },
+      { id: RACE, ok: false, error: "not_active" },
       { id: missing, ok: false, error: "not_found" },
     ]);
-    expect(fake.rpcCalls.map((c) => c.args.p_sanction_id)).toEqual([SANCTION, S3]);
+    // 만료·이미 해제는 해제 함수를 부르지 않는다(함수는 end_at 을 안 봐서 만료도 해제해 버림) · 경쟁만 함수 결과
+    expect(fake.rpcCalls.map((c) => c.args.p_sanction_id)).toEqual([SANCTION, RACE]);
     expect(notifySanction).toHaveBeenCalledTimes(1);
     expect(audits).toHaveLength(1);
     expect((await bulkRevokePOST(post(`/x`, { ids: Array.from({ length: 51 }, (_, i) => `${String(i).padStart(8, "0")}-1111-4111-8111-111111111111`), reason: "많음" }))).status).toBe(400);

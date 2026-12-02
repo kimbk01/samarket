@@ -106,6 +106,25 @@ async function render(props: Partial<Parameters<typeof CommunityAppealSheet>[0]>
   });
 }
 
+/** L2 확인 시트: 「다음」 → 확인 버튼 */
+async function confirmSheet(confirmKey: string) {
+  const next = [...document.querySelectorAll("button")].find((b) => ["Next", "다음"].includes((b.textContent ?? "").trim()));
+  if (next) {
+    await act(async () => {
+      next.click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+  }
+  const confirm = [...document.querySelectorAll("button")].filter((b) => both(confirmKey).includes((b.textContent ?? "").trim())).at(-1)!;
+  await act(async () => {
+    confirm.click();
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+}
+
 describe("이의신청 판정 시트", () => {
   it("답변만 보내기 → 고객지원 답변 PATCH(action reply) 1번 · 판정 API 호출 없음", async () => {
     await render();
@@ -145,5 +164,44 @@ describe("이의신청 판정 시트", () => {
     });
     expect(button("admin_info_share_appeal_accept")).toBeUndefined();
     expect(button("admin_info_share_appeal_reject")).toBeUndefined();
+  });
+
+  it("답변 칸에 글이 있으면 판정 전에 답변 먼저(판정이 문의를 닫으면 답변이 막힘) · 답변 실패면 판정 안 함", async () => {
+    await render();
+    const ta = document.querySelector("textarea[data-appeal-sheet-draft]") as HTMLTextAreaElement;
+    await act(async () => typeInto(ta, "검토 결과입니다"));
+    await act(async () => {
+      button("admin_info_share_appeal_reject")!.click();
+    });
+    const reasonTa = [...document.querySelectorAll("textarea")].find((el) => !el.hasAttribute("data-appeal-sheet-draft")) as HTMLTextAreaElement;
+    expect(reasonTa).toBeTruthy();
+    await act(async () => typeInto(reasonTa, "광고 글 맞음"));
+    await confirmSheet("admin_info_share_appeal_reject");
+    const writes = calls.filter((c) => c.method !== "GET");
+    expect(writes.map((w) => (w.url.includes("/decide") ? "decide" : "reply"))).toEqual(["reply", "decide"]);
+
+    // 답변 실패 → 판정 API 를 부르지 않는다
+    calls.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        calls.push({ url, method: init?.method ?? "GET", body: init?.body ? JSON.parse(String(init.body)) : null });
+        if (!init?.method) {
+          return new Response(JSON.stringify({ ok: true, case: { status: "OPEN", last_message_at: "2026-12-02T00:00:00Z" }, messages: [] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ ok: false, error: "case_closed" }), { status: 409 });
+      })
+    );
+    await render({ row: { ...ROW, id: "22222222-2222-4222-8222-222222222222" } });
+    const ta2 = document.querySelector("textarea[data-appeal-sheet-draft]") as HTMLTextAreaElement;
+    await act(async () => typeInto(ta2, "답변"));
+    await act(async () => {
+      button("admin_info_share_appeal_accept")!.click();
+    });
+    const r2 = [...document.querySelectorAll("textarea")].find((el) => !el.hasAttribute("data-appeal-sheet-draft")) as HTMLTextAreaElement;
+    await act(async () => typeInto(r2, "오해였음"));
+    await confirmSheet("admin_info_share_appeal_accept");
+    expect(calls.some((c) => c.url.includes("/decide"))).toBe(false);
+    expect(calls.filter((c) => c.method === "PATCH")).toHaveLength(1);
   });
 });

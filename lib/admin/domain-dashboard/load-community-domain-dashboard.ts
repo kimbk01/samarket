@@ -38,13 +38,6 @@ export type CommunityDashboardInput = {
   now?: Date;
 };
 
-const COMMUNITY_APPEALS_METRIC_ID = "community.appeals_waiting";
-const COMMUNITY_APPEALS_PATH = "/admin/community/appeals";
-
-function isMissingRpc(error: { code?: string; message?: string }): boolean {
-  return error.code === "PGRST202" || error.code === "42883" || /could not find the function/i.test(String(error.message ?? ""));
-}
-
 function toAction(v: CommunityMetricValue): AdminDomainActionItem {
   return {
     id: v.id,
@@ -95,24 +88,8 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
     (v): v is CommunityMetricValue => Boolean(v) && !v!.forbidden
   );
 
-  // 정보 공유 어드민 4단계 C10 — 「이의신청」 처리할 일 = 이의신청 화면 「판정 대기」 탭과 같은 수(판정 기록 없는 이의신청 · DB 함수
-  // `admin_community_appeals_page`, 마이그레이션 20271202240200)·같은 주소. 함수가 없으면(적용 전) 지표 레지스트리 값(열린 이의신청 문의 수)을 그대로 둔다.
-  const appeals = values.find((v) => v.id === COMMUNITY_APPEALS_METRIC_ID);
-  if (appeals) {
-    appeals.href = COMMUNITY_APPEALS_PATH;
-    try {
-      const { data, error } = await (
-        sb as unknown as {
-          rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
-        }
-      ).rpc("admin_community_appeals_page", { p_tab: "pending", p_limit: 1, p_offset: 0 });
-      const pending = Number((data as { ok?: boolean; counts?: { pending?: unknown } } | null)?.counts?.pending);
-      if (!error && (data as { ok?: boolean } | null)?.ok === true && Number.isFinite(pending)) appeals.value = pending;
-      else if (error && !isMissingRpc(error)) sectionErrors.push(`community_appeals_pending:${String(error.message ?? "error")}`);
-    } catch (e) {
-      sectionErrors.push(`community_appeals_pending:${e instanceof Error ? e.message : "error"}`);
-    }
-  }
+  // 「이의신청」 처리할 일 = 지표 레지스트리 `community.appeals_waiting`(로더가 DB 함수 `admin_community_appeals_page` pending 으로 채움 ·
+  // 이의신청 화면 「판정 대기」 탭과 같은 정의·같은 주소 `/admin/community/appeals`). 따로 덮어쓰지 않는다.
   const visible = (v: CommunityMetricValue) => v.showWhenZero || v.value === null || v.value > 0;
 
   const actionRequired = values.filter((v) => v.section === "action" && visible(v)).map(toAction);

@@ -11,7 +11,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   COMMUNITY_TD,
   CommunityActionSheet,
@@ -128,14 +128,6 @@ const TABS: { value: string; labelKey: MessageKey }[] = [
   { value: "devices", labelKey: "admin_info_share_scope_i_tab_devices" },
   { value: "notifications", labelKey: "admin_info_share_scope_i_tab_notifications" },
 ];
-
-/**
- * 포인트 지급/회수 패널 — 회원 미리 채움(`initialUserId`·`initialMemberLabel`)은 패널 소유 작업자가 같은 이름으로 추가한다.
- * 그 전까지는 패널이 값을 무시해 빈 칸으로 열린다 (타입만 미리 맞춤).
- */
-const PointAdjustPanel = AdminPointAdjustPanel as ComponentType<
-  ComponentProps<typeof AdminPointAdjustPanel> & { initialUserId?: string; initialMemberLabel?: string }
->;
 
 const DAY_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: "1", labelKey: "admin_community_mdetail_days_1" },
@@ -458,7 +450,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
           subtitle={t("admin_community_ptpage_grant_subtitle")}
           onClose={() => setSheet(null)}
         >
-          <PointAdjustPanel
+          <AdminPointAdjustPanel
             strictConfirm
             initialUserId={userId}
             initialMemberLabel={`${nickname}${handle ? ` (@${handle})` : ""}`}

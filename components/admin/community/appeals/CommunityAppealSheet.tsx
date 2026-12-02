@@ -6,7 +6,8 @@
  * 버튼 줄: 닫기(왼쪽) / 답변만 보내기 · 이의 기각(보조 L2) · 이의 인정(주요 L2).
  *   - 답변 = 기존 고객지원 답변 API·본문 (`PATCH /api/admin/support/cases/:id` · `buildAdminSupportPublicReplyPayload`) — 같은 문의에 기록.
  *   - 인정·기각 = `POST /api/admin/community/appeals/:id/decide` (판정 기록 + 인정이면 제한 해제·다시 공개 + 회원 알림을 서버 한 번).
- *     답변 칸에 글이 있으면 판정 성공 뒤 같은 답변 API 로 보낸다(판정은 저장, 답변 실패는 경고로 알리고 글은 남긴다).
+ *     판정은 같은 트랜잭션에서 문의를 닫으므로(고객지원 「처리 완료」) 답변 칸에 글이 있으면 판정 **전에** 같은 답변 API 로 보낸다
+ *     (답변 실패 = 판정 안 함, 글은 남김). 답변이 없어도 판정 결과 알림(인정·기각)은 회원에게 간다.
  * 확인 시트(L2)를 띄우는 동안 판정 시트는 닫아 두고(겹침 없음), 답변 글은 이 컴포넌트가 들고 있다.
  */
 import Link from "next/link";
@@ -109,7 +110,6 @@ export function CommunityAppealSheet({
   const [deciding, setDeciding] = useState<CommunityAppealDecision | null>(null);
   const replyIntentRef = useRef<AdminSupportReplyIntent | null>(null);
   const lastJson = useRef<Record<string, unknown>>({});
-  const replyFailedRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoadErr(null);
@@ -211,18 +211,26 @@ export function CommunityAppealSheet({
         onClose={() => setDeciding(null)}
         onSubmit={async (reason) => {
           if (!canDecide) return { ok: false, status: 403, code: "forbidden" };
-          replyFailedRef.current = false;
+          // 판정은 같은 트랜잭션에서 문의를 닫는다(고객지원 「처리 완료」) — 닫힌 문의엔 답변이 막히므로 답변을 먼저 보낸다.
+          // 답변이 실패하면 판정하지 않는다(글은 칸에 남는다).
+          if (reply && open) {
+            const sent = await sendReply(reply);
+            if (!sent.ok) {
+              return {
+                ok: false,
+                status: 0,
+                code: sent.code ?? "action_failed",
+                message: t("admin_info_share_appeal_reply_failed_before_decide", { error: adminSupportErrorLabel(safeT, sent.code ?? "action_failed") }),
+              };
+            }
+            setDraft("");
+          }
           const { result, json } = await communityActionFetch(
             `/api/admin/community/appeals/${encodeURIComponent(row.id)}/decide`,
             "POST",
             { decision: deciding, reason }
           );
           lastJson.current = json;
-          if (result.ok && reply && open) {
-            const sent = await sendReply(reply);
-            if (sent.ok) setDraft("");
-            else replyFailedRef.current = true;
-          }
           return withAppealMessage(result, t);
         }}
         onSettled={(kind) => {
@@ -240,7 +248,6 @@ export function CommunityAppealSheet({
           }
           const json = lastJson.current;
           const extra = communityWarningsOf(json, language);
-          if (replyFailedRef.current) extra.push(t("admin_info_share_appeal_reply_failed_after_decide"));
           const effects: string[] = [];
           if (json.sanctionRevoked) effects.push(t("admin_info_share_appeal_effect_sanction_revoked"));
           if (json.postRestored) effects.push(t("admin_info_share_appeal_effect_post_restored"));

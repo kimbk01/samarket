@@ -54,11 +54,15 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     days = n;
   }
   if (!("expectedEndAt" in body)) return NextResponse.json({ ok: false, error: "expected_end_at_required" }, { status: 400 });
+  // 화면이 받은 원문 문자열 그대로 보낸다 — 운영 end_at 은 마이크로초(예 `…:00.123456+00:00`)라 `toISOString()`(밀리초)으로
+  // 자르면 DB 비교가 항상 다르다고 나왔다(재감사 높음). DB 함수도 양쪽을 밀리초로 잘라 비교한다(마이그레이션 20271202240200).
   let expectedEndAt: string | null = null;
   if (body.expectedEndAt != null && body.expectedEndAt !== "") {
-    const ms = Date.parse(String(body.expectedEndAt));
-    if (!Number.isFinite(ms)) return NextResponse.json({ ok: false, error: "invalid_expected_end_at" }, { status: 400 });
-    expectedEndAt = new Date(ms).toISOString();
+    const raw = String(body.expectedEndAt).trim();
+    if (raw.length > 64 || !Number.isFinite(Date.parse(raw))) {
+      return NextResponse.json({ ok: false, error: "invalid_expected_end_at" }, { status: 400 });
+    }
+    expectedEndAt = raw;
   }
 
   const { data, error } = await sb.rpc(CHANGE_SANCTION_PERIOD_RPC, {

@@ -2,7 +2,7 @@
  * 정보 공유 어드민 4단계 — 회원 상세·목록 (설계 §4-1 A6 · §4-3 C11 · §5-4 「회원 목록」「회원 상세」 · 시안 §4-6).
  * 실패 재현:
  * - 계정 조치 = 공통 회원 API 그대로: `users` 권한 없으면 403 · 상태가 안 맞으면 409 · 성공 시 같은 처리. 화면 요청 주소·본문 = 공통과 같다.
- * - 회원 목록 일괄 경고·활동 제한 = 서버 1회 · 회원마다 같은 DB 함수 · 「성공 n · 실패 m」 집계 · 권한 403 · 상한 400.
+ * - 회원 목록 일괄 경고·활동 제한 = 제한 목록과 같은 API(`restrictions` userIds) · 회원마다 같은 DB 함수 · 상한 50 하나 · 중복 종료 시각 · 오류 원문 숨김.
  * - 새 탭 API(모임) = `moim` 권한 403 · 행 정리 · 상세 API 계정 상태(공통 판정).
  */
 import "@/lib/i18n/admin-catalog";
@@ -71,12 +71,14 @@ vi.mock("@/lib/ads/sanctions/pause-advertiser-ads", () => ({
   safePauseAdvertiserRunningAds: async () => ({ paused: 0 }),
 }));
 
-import { POST as bulkSanction } from "@/app/api/admin/community/members/bulk-sanction/route";
+import { POST as bulkSanction } from "@/app/api/admin/community/restrictions/route";
+import { communityBulkSanctionCounts, postCommunityBulkSanction } from "@/components/admin/community/members/AdminCommunityMembersPage";
 import { GET as moimsGet } from "@/app/api/admin/community/members/[userId]/moims/route";
 import { GET as detailGet } from "@/app/api/admin/community/members/[userId]/route";
 import { GET as memosGet, POST as memosPost } from "@/app/api/admin/community/members/[userId]/memos/route";
 import { POST as moderationPost } from "@/app/api/admin/users/[id]/moderation/route";
 import {
+  communityMemberNoteComposeHref,
   communityAccountActionKind,
   communityAccountActionRequest,
   postCommunityAccountAction,
@@ -101,8 +103,8 @@ beforeEach(() => {
   rpcHandler = () => ({ data: null, error: null });
 });
 
-describe("회원 목록 일괄 경고·활동 제한 (bulk-sanction)", () => {
-  const url = "https://x.test/api/admin/community/members/bulk-sanction";
+describe("회원 목록 일괄 경고·활동 제한 = 제한 목록과 같은 API (POST /api/admin/community/restrictions userIds)", () => {
+  const url = "https://x.test/api/admin/community/restrictions";
 
   it("moderation 권한이 없으면 403 — DB 함수를 부르지 않는다", async () => {
     communityGateOk = false;
@@ -111,24 +113,28 @@ describe("회원 목록 일괄 경고·활동 제한 (bulk-sanction)", () => {
     expect(fake.rpcCalls).toHaveLength(0);
   });
 
-  it("상한(100명) 초과·잘못된 id·사유 없음은 400", async () => {
-    const many = Array.from({ length: 101 }, (_, i) => id(i + 1));
-    expect((await bulkSanction(req(url, "POST", { userIds: many, kind: "warning", reason: "사유 입력" }))).status).toBe(400);
+  it("상한 하나(50명) 초과·잘못된 id·사유 없음은 400", async () => {
+    const many = Array.from({ length: 51 }, (_, i) => id(i + 1));
+    const r = await bulkSanction(req(url, "POST", { userIds: many, kind: "warning", reason: "사유 입력" }));
+    expect(r.status).toBe(400);
+    expect(await r.json()).toMatchObject({ error: "too_many_items", params: { max: 50 } });
     expect((await bulkSanction(req(url, "POST", { userIds: ["verify-x"], kind: "warning", reason: "사유 입력" }))).status).toBe(400);
     expect((await bulkSanction(req(url, "POST", { userIds: [id(1)], kind: "warning", reason: "" }))).status).toBe(400);
     expect(fake.rpcCalls).toHaveLength(0);
   });
 
-  it("회원마다 같은 DB 함수 1번 · 성공 n · 실패 m 집계 · 성공(새 제재)만 알림·감사", async () => {
+  it("회원마다 같은 DB 함수 1번 · 중복은 종료 시각 다시 읽기 · 오류 원문 숨김 · 새 제재만 알림·감사", async () => {
     rpcHandler = (c) => {
       const uid = c.args.p_user_id as string;
       if (uid === id(2)) return { data: { ok: false, error: "conflict" }, error: null };
       if (uid === id(3)) return { data: { ok: true, id: "s-3", duplicate: true }, error: null };
+      if (uid === id(4)) return { data: null, error: { message: "relation sanctions secret detail", code: "XX000" } };
       return { data: { ok: true, id: `s-${uid.slice(-1)}`, end_at: null }, error: null };
     };
+    handler = (c) => (c.table === "sanctions" ? { data: { end_at: "2026-12-31T00:00:00Z" }, error: null } : { data: null, error: null });
     const res = await bulkSanction(
       req(url, "POST", {
-        userIds: [id(1), id(2), id(3), id(1)],
+        userIds: [id(1), id(2), id(3), id(4), id(1)],
         kind: "community_restriction",
         restriction: "all",
         days: 7,
@@ -136,20 +142,51 @@ describe("회원 목록 일괄 경고·활동 제한 (bulk-sanction)", () => {
       })
     );
     expect(res.status).toBe(200);
-    const j = (await res.json()) as { successCount: number; failureCount: number; results: { userId: string; ok: boolean; error?: string }[] };
-    expect(j.successCount).toBe(2);
-    expect(j.failureCount).toBe(1);
+    const j = (await res.json()) as Record<string, unknown> & { results: { userId: string; ok: boolean; error?: string }[] };
+    expect(j).toMatchObject({ ok: true, bulk: true, applied: 1, duplicates: 1, failed: 2 });
+    expect(communityBulkSanctionCounts(j as never)).toEqual({ ok: 2, fail: 2 });
     expect(j.results.find((r) => r.userId === id(2))).toMatchObject({ ok: false, error: "conflict" });
+    expect(j.results.find((r) => r.userId === id(4))).toEqual({ userId: id(4), ok: false, error: "apply_failed" });
+    expect(JSON.stringify(j)).not.toContain("secret detail");
     // 중복 id 는 한 번만
-    expect(fake.rpcCalls.map((c) => c.fn)).toEqual([
-      "admin_apply_community_sanction",
-      "admin_apply_community_sanction",
-      "admin_apply_community_sanction",
-    ]);
+    expect(fake.rpcCalls.map((c) => c.args.p_user_id)).toEqual([id(1), id(2), id(3), id(4)]);
     expect(fake.rpcCalls[0].args).toMatchObject({ p_kind: "community_restriction", p_restriction: "all", p_days: 7, p_actor_id: "admin-1" });
-    // 새 제재(id1)만 알림·감사 — 실패(id2)·중복(id3)은 없음
+    // 중복(id3)은 기존 제재 종료 시각을 다시 읽는다
+    expect(fake.calls.some((c) => c.table === "sanctions" && c.filters.some((f) => f[1] === "id" && f[2] === "s-3"))).toBe(true);
+    // 새 제재(id1)만 알림·감사
     expect(notifySanction).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledTimes(1);
+  });
+
+  it("회원 목록 화면 요청 = 제한 목록과 같은 주소 · 51명 이상이면 요청하지 않음", async () => {
+    const calls: Array<{ url: string; body: unknown }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (u: string, init?: RequestInit) => {
+        calls.push({ url: u, body: JSON.parse(String(init?.body ?? "null")) });
+        return new Response(JSON.stringify({ ok: true, bulk: true, applied: 1, duplicates: 0, failed: 0, results: [] }), { status: 200 });
+      })
+    );
+    try {
+      const r = await postCommunityBulkSanction({ userIds: [id(1)], kind: "warning", reason: "사유 입력" });
+      expect(r.result.ok).toBe(true);
+      expect(calls[0]).toEqual({ url: "/api/admin/community/restrictions", body: { userIds: [id(1)], kind: "warning", reason: "사유 입력" } });
+      const over = await postCommunityBulkSanction({ userIds: Array.from({ length: 51 }, (_, i) => id(i + 1)), kind: "warning", reason: "사유" });
+      expect(over.result).toMatchObject({ ok: false, code: "too_many_items" });
+      expect(calls).toHaveLength(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("메모 시트 「쪽지 쓰기」 = 정보 공유 고객지원 범위판", () => {
+  it("공통 /admin/support 로 나가지 않고 /admin/community/support 에서 그 회원(검색어 = 회원 id) 문의 전체", () => {
+    const href = communityMemberNoteComposeHref(id(7));
+    expect(href.startsWith("/admin/community/support?")).toBe(true);
+    const sp = new URL(href, "https://x.test").searchParams;
+    expect(sp.get("q")).toBe(id(7));
+    expect(sp.get("status")).toBe("all");
   });
 });
 

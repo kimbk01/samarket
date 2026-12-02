@@ -99,10 +99,10 @@ export async function notifyUserPointChargeRejected(
 export async function notifyUserPointAdminAdjusted(
   sb: SupabaseClient,
   opts: { userId: string; op: "credit" | "debit"; amount: number; reason: string; balanceAfter: number | null; ledgerId: string }
-): Promise<void> {
+): Promise<boolean> {
   const userId = opts.userId.trim();
   const ledgerId = opts.ledgerId.trim();
-  if (!userId || !ledgerId) return;
+  if (!userId || !ledgerId) return false;
   const language = await loadUserLanguage(sb, userId);
   const kind = opts.op === "credit" ? "user_point_admin_credit" : "user_point_admin_debit";
   const titleKey = opts.op === "credit" ? "notify_user_point_admin_credit_title" : "notify_user_point_admin_debit_title";
@@ -110,7 +110,8 @@ export async function notifyUserPointAdminAdjusted(
   const hasBalance = typeof opts.balanceAfter === "number" && Number.isFinite(opts.balanceAfter);
   const messageKey = hasBalance ? "notify_user_point_admin_adjusted_body" : "notify_user_point_admin_adjusted_reason_body";
   const vars = { points: opts.amount, reason, ...(hasBalance ? { balance: opts.balanceAfter as number } : {}) };
-  await appendUserNotification(sb, {
+  // 반환 = 알림 행이 실제로 들어갔는지(appendUserNotification 결과) — 호출처가 `notified` 를 정확히 보고한다
+  return appendUserNotification(sb, {
     user_id: userId,
     notification_type: "commerce",
     ref_id: ledgerId,

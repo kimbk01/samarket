@@ -20,7 +20,8 @@ const { gates, rpc, notifyClosed, after, appendUserNotification } = vi.hoisted((
   },
   notifyClosed: vi.fn(async () => undefined),
   after: [] as Promise<unknown>[],
-  appendUserNotification: vi.fn(async () => ({ ok: true })),
+  // 실제 appendUserNotification 반환 = boolean (행이 들어갔는지)
+  appendUserNotification: vi.fn(async (): Promise<boolean> => true),
 }));
 
 vi.mock("@/lib/admin/require-admin-permission", () => ({
@@ -50,6 +51,7 @@ import { MOIM_ADMIN_HTTP_409_CODES, MOIM_ADMIN_HTTP_422_CODES, MOIM_EVENT_TYPES 
 import {
   communityAuditTargetOrFilter,
   isCommunityAuditTargetType,
+  isCommunityAuditViewAction,
 } from "@/lib/admin/community-admin/community-admin-read-contract";
 import {
   communityAuditActionLabel,
@@ -248,6 +250,21 @@ describe("C14 운영 기록 — 모임 조치·포인트 정책", () => {
   });
 });
 
+describe("운영 통계 관리자 조치 수 — 조회성 기록 제외 (재감사 낮음 10)", () => {
+  it("moim.csv_export 같은 조회 기록은 통계 함수 audit 에서 빠지고, 실제 조치는 그대로 센다 (SQL·TS 같은 규칙)", () => {
+    expect(isCommunityAuditViewAction("moim.csv_export")).toBe(true);
+    expect(isCommunityAuditViewAction("chat_room.content_view")).toBe(true);
+    expect(isCommunityAuditViewAction("moim.admin_closed")).toBe(false);
+    expect(isCommunityAuditViewAction("community_sanction.revoke")).toBe(false);
+    const sql = readFileSync("supabase/migrations/20271202240100_moim_admin_close_audit_targets.sql", "utf8");
+    expect(sql).toContain("select coalesce(p_action, '') ~ '\\.(csv_export|export|view|content_view)$';");
+    const stats = sql.slice(sql.indexOf("create or replace function public.admin_community_period_stats"));
+    const audit = stats.slice(stats.indexOf("audit as ("), stats.indexOf("ledger as ("));
+    expect(audit).toContain("public.admin_community_is_audit_target(a.target_type)");
+    expect(audit).toContain("and not public.admin_community_is_view_action(a.action)");
+  });
+});
+
 describe("C15 수동 포인트 지급·회수 회원 알림", () => {
   it("알림 함수 — 지급/회수 문구 키 · 공개 사유 · 원장 id 1회(dedupe) · 내 포인트 화면", async () => {
     await notifyUserPointAdminAdjusted({} as never, { userId: "u1", op: "debit", amount: 300, reason: "이벤트 중복 지급 회수", balanceAfter: 700, ledgerId: "L1" });
@@ -296,6 +313,13 @@ describe("C15 수동 포인트 지급·회수 회원 알림", () => {
     const fail = await adjust({ ok: false, error: "insufficient_balance" }, "debit");
     expect(fail.status).toBe(400);
     expect(appendUserNotification).not.toHaveBeenCalled();
+  });
+
+  it("처리기 — 알림 행이 안 들어가면(appendUserNotification false) notified=false (예전: 예외가 없으면 무조건 true)", async () => {
+    appendUserNotification.mockResolvedValueOnce(false);
+    const res = await adjust({ ok: true, ledger_id: "L11", balance_after: 1500 });
+    expect(await res.json()).toMatchObject({ ok: true, notified: false, ledgerId: "L11" });
+    expect(appendUserNotification).toHaveBeenCalledTimes(1);
   });
 
   it("처리기 — 알림이 실패해도 지급 결과는 성공 · notified=false", async () => {

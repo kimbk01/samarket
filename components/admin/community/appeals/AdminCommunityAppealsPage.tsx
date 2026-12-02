@@ -3,7 +3,8 @@
 /**
  * 정보 공유 › 이의신청 `/admin/community/appeals` (설계 §4-3 C10 · §5-3 S1 · §5-4 「이의신청」 · 시안 §4-3).
  * 이의신청 = 고객지원 문의 중 이의신청 분류 — 목록 `GET /api/admin/community/appeals`(탭 건수 함께) · 문의 대화·답변은 고객지원 API 그대로.
- * 머리: 새로고침 · CSV 내보내기 · 탭: 판정 대기 / 인정 / 기각 / 전체(건수) · 행 → 판정 시트(`?caseId=`).
+ * 머리: 새로고침 · CSV 내보내기 · 탭: 판정 대기 / 인정 / 기각 / 전체(건수) · 기간 줄(PHT from/to — 접수 시각, §5-4 공통 줄)
+ * · 행 → 판정 시트(`?caseId=` — 지금 쪽에 없으면 단건 조회로 연다).
  */
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -16,6 +17,7 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import {
   COMMUNITY_TD,
   CommunityAuthorCell,
+  CommunityFilterBar,
   CommunityListBody,
   CommunityListPagination,
   CommunityListShell,
@@ -66,10 +68,19 @@ export function AdminCommunityAppealsPage() {
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
+  /** 기간 줄 = 다른 정보 공유 목록과 같은 `useCommunityListQuery` from/to(PHT) · (호환) period */
+  const periodApi = lq.apiParams();
+  const periodKey = ["period", "from", "to"].map((k) => `${k}=${periodApi.get(k) ?? ""}`).join("&");
   const url = useCallback(
-    (tb: CommunityAppealTab, limit: number, offset: number) =>
-      `/api/admin/community/appeals?${new URLSearchParams({ tab: tb, limit: String(limit), offset: String(offset) }).toString()}`,
-    []
+    (tb: CommunityAppealTab, limit: number, offset: number) => {
+      const sp = new URLSearchParams({ tab: tb, limit: String(limit), offset: String(offset) });
+      for (const part of periodKey.split("&")) {
+        const [k, v] = part.split("=");
+        if (v) sp.set(k, v);
+      }
+      return `/api/admin/community/appeals?${sp.toString()}`;
+    },
+    [periodKey]
   );
 
   const load = useCallback(async () => {
@@ -150,7 +161,30 @@ export function AdminCommunityAppealsPage() {
       ? { status: "loading", data: rows }
       : { status: "ok", data: rows };
 
-  const selected = caseId ? (rows ?? []).find((r) => r.id === caseId) ?? null : null;
+  // `?caseId=` 가 지금 쪽(탭·기간·페이지)에 없으면 단건 조회로 시트를 연다 (알림·다른 화면에서 온 주소)
+  const inPage = caseId ? (rows ?? []).find((r) => r.id === caseId) ?? null : null;
+  const [single, setSingle] = useState<{ id: string; row: CommunityAppealRow | null } | null>(null);
+  const [singleTick, setSingleTick] = useState(0);
+  useEffect(() => {
+    if (!caseId || !rows || inPage) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/admin/community/appeals?${new URLSearchParams({ caseId }).toString()}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; row?: CommunityAppealRow };
+        if (!cancelled) setSingle({ id: caseId, row: res.ok && j.ok && j.row ? j.row : null });
+      } catch {
+        if (!cancelled) setSingle({ id: caseId, row: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId, rows, inPage, singleTick]);
+  const selected = inPage ?? (caseId && single?.id === caseId ? single.row : null);
 
   return (
     <CommunityListShell
@@ -181,6 +215,7 @@ export function AdminCommunityAppealsPage() {
           tabs={COMMUNITY_APPEAL_TABS.map((x) => ({ value: x, label: t(COMMUNITY_APPEAL_TAB_LABEL_KEY[x]), count: counts?.[x] ?? null }))}
         />
       }
+      filterBar={<CommunityFilterBar lq={lq} showSearch={false} pending={loading} />}
       footer={<CommunityListPagination lq={lq} total={rows ? total : null} disabled={loading} />}
     >
       <CommunityListBody
@@ -243,7 +278,10 @@ export function AdminCommunityAppealsPage() {
           memberHref={`/admin/community/members/${encodeURIComponent(selected.requester_user_id)}`}
           onClose={() => qs.set({ caseId: null }, { keepPage: true })}
           onBanner={setBanner}
-          onChanged={() => void load()}
+          onChanged={() => {
+            void load();
+            setSingleTick((n) => n + 1);
+          }}
         />
       ) : null}
     </CommunityListShell>

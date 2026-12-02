@@ -5,6 +5,9 @@
  * 고정 순서: ① 대상 요약 ② 관련 기록(같은 대상 신고 n건 · 이전 조치) ③ 조치 버튼 + 메모 ④ 기술 정보.
  * - 「검토 시작」 L0 → PATCH status=reviewing (expectedStatus)
  * - 「신고 기각」·「신고 인정」 L2 → POST ./decision (신고 CAS · 콘텐츠 조치 · 경고/활동 제한 · 같은 대상 함께 종결 한 요청)
+ *   「신고 인정」에서 「계정 정지도 함께」를 고르면(설계 §5-3 S1 — users 권한 필요, 없으면 비활성) 신고 판정 성공 뒤 같은 흐름에서
+ *   공통 회원 정지 API(`/api/admin/users/[id]/moderation`, 회원 상세 정보 공유 쪽과 같은 요청)를 L3(`communityAccountSuspend` —
+ *   사유 + 회원 이름 재입력)로 부르고 결과를 한 배너에 함께 보인다.
  * - 「다시 열기」 L2 최고 관리자 → PATCH status=open + reason
  * - 메모는 별도 「메모 저장」 (adminMemo 키만 — 상태 변경이 메모를 지우지 않는다)
  * 실패 시 입력·화면 상태 유지 + 배너, 409 → 최신 내용 다시 불러오기.
@@ -18,6 +21,8 @@ import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { COMMUNITY_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/community-admin/community-admin-reason";
 import { COMMUNITY_RESTRICTION_DAY_OPTIONS } from "@/lib/admin/community-admin/community-sanction-input";
+import { adminActionAllowsRetype } from "@/lib/admin/operator-ux/admin-action-levels";
+import { postCommunityAccountAction } from "@/components/admin/community/members/community-member-account-actions";
 import {
   adminCommunityLabel,
   splitCommunityReportReason,
@@ -124,6 +129,9 @@ export function CommunityReportDecisionPanel({
   const [scope, setScope] = useState<Scope>("all");
   const [days, setDays] = useState<string>("7");
   const [closeSameTarget, setCloseSameTarget] = useState(true);
+  /** 신고 인정과 함께 계정 정지 (S1 · L3) — 결과는 신고 판정 배너에 한 줄로 */
+  const [suspendAccount, setSuspendAccount] = useState(false);
+  const suspendResult = useRef<{ ok: true } | { ok: false; code: string } | null>(null);
 
   const load = useCallback(async () => {
     setLoadErr(null);
@@ -252,6 +260,7 @@ export function CommunityReportDecisionPanel({
     setScope("all");
     setDays("7");
     setCloseSameTarget(true);
+    setSuspendAccount(false);
     setSheet("resolve");
   };
   const openDismiss = () => {
@@ -268,6 +277,22 @@ export function CommunityReportDecisionPanel({
     const warn = communityWarningsOf(json, language);
     return { tone: warn.length ? "warning" : "success", text: verb, extra: [...extra, ...warn] };
   };
+
+  /** 신고 인정 배너 = 판정 요약 + 계정 정지 결과(골랐을 때) */
+  const resolveSummary = (): CommunityBanner => {
+    const b = decisionSummary(lastJson.current, tr("admin_community_rdecision_resolved"));
+    const sr = suspendResult.current;
+    if (!b || !sr) return b;
+    if (sr.ok) return { ...b, extra: [...(b.extra ?? []), tr("admin_info_share_report_suspend_done")] };
+    return {
+      ...b,
+      tone: "warning",
+      extra: [...(b.extra ?? []), tr("admin_info_share_report_suspend_failed", { error: communityAdminErrorText(sr.code, ko) })],
+    };
+  };
+  /** 계정 정지 재입력 값 — 회원 상세와 같은 순서(닉네임 → 아이디 → 회원 id) */
+  const suspendRetype = row.author_identity?.nickname?.trim() || row.author_identity?.username?.trim() || authorId;
+  const canSuspend = canUsers && Boolean(authorId);
 
   const sheetRows = [
     { label: tr("admin_community_rdecision_row_report_target"), value: targetTypeLabel },
@@ -569,13 +594,15 @@ export function CommunityReportDecisionPanel({
           moderationReasons
           title={tr("admin_community_rdecision_resolve_title")}
           rows={sheetRows}
-          notice={
+          notice={[
             memberAction === "community_restriction"
               ? tr("admin_community_rdecision_restrict_notice")
-              : tr("admin_community_rdecision_resolve_notice")
-          }
+              : tr("admin_community_rdecision_resolve_notice"),
+            ...(suspendAccount && canSuspend ? [tr("admin_info_share_report_suspend_notice")] : []),
+          ].join(" ")}
           reason={{ minLength: COMMUNITY_ADMIN_REASON_MIN_LENGTH, placeholder: tr("admin_community_rdecision_resolve_reason") }}
-          destructive={targetAction === "delete" || memberAction === "community_restriction"}
+          retypeValue={suspendAccount && canSuspend && adminActionAllowsRetype("communityAccountSuspend") ? suspendRetype : undefined}
+          destructive={targetAction === "delete" || memberAction === "community_restriction" || (suspendAccount && canSuspend)}
           confirmLabel={tr("admin_community_rdecision_resolve_button")}
           onClose={() => setSheet(null)}
           onSubmit={async (reason) => {
@@ -598,9 +625,15 @@ export function CommunityReportDecisionPanel({
               }
             );
             lastJson.current = json;
+            suspendResult.current = null;
+            // 신고 판정이 저장된 뒤에만 계정 정지 — 공통 회원 정지 API(같은 사유) · 실패해도 판정은 그대로, 배너에 함께 알림
+            if (result.ok && suspendAccount && canSuspend) {
+              const s = await postCommunityAccountAction(authorId, "suspend", reason);
+              suspendResult.current = s.result.ok ? { ok: true } : { ok: false, code: s.result.code };
+            }
             return result;
           }}
-          onSettled={(kind) => void settle(kind, () => decisionSummary(lastJson.current, tr("admin_community_rdecision_resolved")))}
+          onSettled={(kind) => void settle(kind, resolveSummary)}
         >
           <fieldset className="space-y-1">
             <legend className="text-[12px] font-semibold text-sam-fg">{tr("admin_community_rdecision_content_action")}</legend>
@@ -682,16 +715,23 @@ export function CommunityReportDecisionPanel({
               </div>
             ) : null}
             {authorId ? (
-              <p className="text-[12px] text-sam-muted">
-                {tr("admin_community_rdecision_need_full_suspend")}{" "}
-                {canUsers ? (
-                  <Link {...returnLink(`/admin/users/${encodeURIComponent(authorId)}`)} className="text-sam-info underline">
-                    {tr("admin_community_rdecision_go_suspend")}
-                  </Link>
-                ) : (
-                  <span title={tr("admin_community_rdecision_perm_users")}>{tr("admin_community_rdecision_go_suspend")} ({tr("admin_community_rdecision_perm_users")})</span>
-                )}
-              </p>
+              <label
+                className="flex items-start gap-2 pt-1 text-[13px] text-sam-fg"
+                title={canUsers ? undefined : tr("admin_community_rdecision_perm_users")}
+                data-report-suspend-option="1"
+              >
+                <input
+                  type="checkbox"
+                  className="mt-0.5"
+                  checked={suspendAccount && canSuspend}
+                  disabled={!canSuspend}
+                  onChange={(e) => setSuspendAccount(e.target.checked)}
+                />
+                <span>
+                  {tr("admin_info_share_report_suspend_option")}
+                  {!canUsers ? <span className="ml-1 text-[12px] text-sam-muted">({tr("admin_community_rdecision_perm_users")})</span> : null}
+                </span>
+              </label>
             ) : (
               <p className="text-[12px] text-sam-muted">{tr("admin_community_rdecision_no_author")}</p>
             )}

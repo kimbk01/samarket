@@ -18,9 +18,11 @@ vi.mock("@/lib/notifications/notification-user-language", () => ({ loadNotificat
 import {
   communityContentAppealHref,
   communitySanctionAppealHref,
+  notifyCommunityAppealDecided,
   notifyCommunityContentModerated,
   notifyCommunitySanction,
 } from "@/lib/notifications/notify-community-moderation";
+import { COMMUNITY_AUTO_NOTIFICATION_ROWS } from "@/lib/notifications/community-auto-notification-keys";
 import { supportContextFromEnterQuery } from "@/lib/support/support-enter-href";
 import { isSupportCaseAppeal } from "@/lib/support/support-community-filter";
 import { SUPPORT_CATEGORY_REGISTRY } from "@/lib/support/support-category-registry";
@@ -91,5 +93,21 @@ describe("B5 이의신청 링크 참조", () => {
     expect(appended[0].link_url).toBe(communityContentAppealHref({ postId: POST_ID }));
     expect(appended[1].link_url).toBe(communityContentAppealHref({ postId: POST_ID, commentId: COMMENT_ID }));
     expect(String(appended[2].link_url)).not.toContain("/support/enter");
+  });
+
+  it("이의신청 판정 결과 알림: 인정·기각 각 문구 · 문의 화면 링크 · 문의마다 1번 · 자동 알림 문구 표에 있음", async () => {
+    const CASE = "66666666-6666-4666-8666-666666666666";
+    await notifyCommunityAppealDecided(sb, { userId: USER, caseId: CASE, decision: "accepted", reason: "오해" });
+    await notifyCommunityAppealDecided(sb, { userId: USER, caseId: CASE, decision: "rejected", reason: null });
+    expect(appended[0]).toMatchObject({
+      link_url: `/support/cases/${CASE}`,
+      dedupe_key: `community_appeal_decided:${USER}:${CASE}`,
+      title: "이의신청이 받아들여졌습니다",
+    });
+    expect(String(appended[0].body)).toContain("오해");
+    expect(appended[1]).toMatchObject({ title: "이의신청 검토 결과를 알려 드립니다" });
+    expect((appended[1].meta as Record<string, unknown>).action).toBe("appeal_rejected");
+    const ids = COMMUNITY_AUTO_NOTIFICATION_ROWS.map((r) => r.id);
+    expect(ids).toEqual(expect.arrayContaining(["appeal_accepted", "appeal_rejected"]));
   });
 });

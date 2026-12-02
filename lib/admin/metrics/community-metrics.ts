@@ -63,6 +63,7 @@ export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Reco
   },
   "/admin/community/point-charges": { status: ["pending", "approved", "rejected", "all"] },
   "/admin/community/support": { status: ["waiting", "all"], type: ["appeal"] },
+  "/admin/community/appeals": { tab: ["pending", "accepted", "rejected", "all"], caseId: null, period: null, from: null, to: null },
   "/admin/community/external-import": { tab: ["jobs", "inbox", "sources", "rules"], status: ["failed"] },
   "/admin/community/posts": {
     tab: ["active", "hidden", "deleted", "reported"],
@@ -178,8 +179,8 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
     "admin_community_metric_appeals_waiting",
     "action",
     "moderation",
-    "/admin/community/support?status=waiting&type=appeal",
-    "support_cases OPEN|WAITING_ADMIN ∩ appeal (support-community-filter)"
+    "/admin/community/appeals",
+    "RPC admin_community_appeals_page counts.pending (no decision AND case not RESOLVED|ARCHIVED — same as appeals page pending tab)"
   ),
   direct(
     "community.import_failures_7d",

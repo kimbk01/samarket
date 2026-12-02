@@ -69,6 +69,9 @@ export const copyAdminInfoShareScopeIMessages = {
     admin_info_share_scope_i_bulk_select_aria: "{name} 선택",
     admin_info_share_scope_i_bulk_result: "{label} — 성공 {ok} · 실패 {fail}",
     admin_info_share_scope_i_bulk_fail_line: "{name}: {code}",
+    admin_info_share_scope_i_note_status_open: "답변 대기",
+    admin_info_share_scope_i_note_status_answered: "답변함",
+    admin_info_share_scope_i_note_status_other: "기타",
   },
   en: {
     admin_info_share_scope_i_placeholder: "FEED",
@@ -135,5 +138,8 @@ export const copyAdminInfoShareScopeIMessages = {
     admin_info_share_scope_i_bulk_select_aria: "Select {name}",
     admin_info_share_scope_i_bulk_result: "{label} — {ok} done · {fail} failed",
     admin_info_share_scope_i_bulk_fail_line: "{name}: {code}",
+    admin_info_share_scope_i_note_status_open: "Awaiting reply",
+    admin_info_share_scope_i_note_status_answered: "Replied",
+    admin_info_share_scope_i_note_status_other: "Other",
   },
 } as const;

@@ -8,9 +8,11 @@
 --
 -- 1) 표 community_appeal_decisions — 문의 1건당 판정 1건(unique). 서비스 역할만(RLS 켬·정책 없음).
 -- 2) admin_decide_community_appeal — 한 트랜잭션: 문의 잠금 → 이미 판정이면 conflict → 연결 제재·글·댓글 확인 →
---    인정이면 유효한 제재 해제(기존 admin_revoke_community_sanction 재사용) + 숨긴 글·댓글 다시 공개(본인 것만) → 판정 기록 → 결과.
---    감사 기록·회원 알림·답변은 커밋 뒤 웹이 한다(다른 정보 공유 조치와 같은 순서).
--- 3) admin_community_appeals_page — 탭(판정 대기·인정·기각·전체) 건수 + 한 페이지 id (화면·대시보드 같은 판정식).
+--    인정이면 유효한 제재 해제(기존 admin_revoke_community_sanction 재사용) + 숨긴 글·댓글 다시 공개(본인 것만) → 판정 기록 →
+--    문의 종료(support_transition_case 'admin_resolve' — 고객지원 「처리 완료」와 같은 값) → 결과.
+--    감사 기록·회원 알림(판정 결과 알림 포함)·답변은 커밋 뒤 웹이 한다(다른 정보 공유 조치와 같은 순서).
+-- 3) admin_community_appeals_page — 탭(판정 대기·인정·기각·전체) 건수 + 한 페이지 id (화면·대시보드·지표의 단일 정의).
+--    판정 대기 = 판정 기록 없음 + 문의가 닫히지 않음(RESOLVED·ARCHIVED 아님). 판정 없이 닫힌 이의신청은 「전체」에만.
 -- 4) admin_change_community_sanction_period — 유효한 활동 제한의 종료 시각 변경(연장·단축). 화면이 본 종료 시각과 다르면 conflict.
 
 -- ─────────────────────────────────────────────── 1) 판정 기록
@@ -69,6 +71,7 @@ declare
   v_comment_restored boolean := false;
   v_id uuid;
   v_reason text;
+  v_close jsonb;
 begin
   if (select auth.role()) is distinct from 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'forbidden');
@@ -84,7 +87,7 @@ begin
     return jsonb_build_object('ok', false, 'error', 'reason_required');
   end if;
 
-  select id, requester_user_id, category, reference_type, reference_id
+  select id, public_case_no, requester_user_id, category, reference_type, reference_id
     into v_case
     from public.support_cases
    where id = p_case_id
@@ -207,9 +210,19 @@ begin
      v_revoked, v_post_restored, v_comment_restored)
   returning id into v_id;
 
+  -- 판정 = 이의신청 문의 종료 (재감사 중간 2) — 고객지원 「처리 완료」와 같은 함수·같은 값
+  -- (status 'RESOLVED' · resolved_at · 세션 닫기 · 상태 사건 · 관리자 할 일 읽음 · 회원 종료 알림 대기열). 같은 트랜잭션.
+  -- 이미 닫힌 문의(RESOLVED·ARCHIVED)는 그대로 둔다(changed=false).
+  v_close := public.support_transition_case(p_case_id, 'admin_resolve', p_actor_id);
+  if not coalesce((v_close ->> 'ok')::boolean, false) then
+    raise exception 'case_close_failed:%', coalesce(v_close ->> 'error', 'unknown') using errcode = 'P0001';
+  end if;
+
   return jsonb_build_object(
     'ok', true,
     'id', v_id,
+    'case_closed', coalesce((v_close ->> 'changed')::boolean, false),
+    'public_case_no', v_case.public_case_no,
     'decision', p_decision,
     'requester_user_id', v_case.requester_user_id,
     'reference_type', v_case.reference_type,
@@ -234,7 +247,9 @@ grant execute on function public.admin_decide_community_appeal(uuid, text, text,
 create or replace function public.admin_community_appeals_page(
   p_tab text,               -- 'pending' | 'accepted' | 'rejected' | 'all'
   p_limit integer,
-  p_offset integer
+  p_offset integer,
+  p_from timestamptz default null,  -- 접수 시각(created_at) >= p_from (PHT 날짜 → UTC, 다른 정보 공유 목록과 같은 기간 줄)
+  p_to timestamptz default null     -- 접수 시각 <  p_to
 ) returns jsonb
 language plpgsql
 stable
@@ -255,14 +270,16 @@ begin
   end if;
 
   with appeals as (
-    select c.id, c.created_at, d.decision
+    select c.id, c.created_at, d.decision, coalesce(c.status in ('RESOLVED', 'ARCHIVED'), false) as closed
       from public.support_cases c
       left join public.community_appeal_decisions d on d.support_case_id = c.id
-     where c.reference_type = 'COMMUNITY_SANCTION'
-        or (c.reference_type in ('COMMUNITY_POST', 'COMMUNITY_COMMENT') and c.category <> 'REPORT')
+     where (c.reference_type = 'COMMUNITY_SANCTION'
+        or (c.reference_type in ('COMMUNITY_POST', 'COMMUNITY_COMMENT') and c.category <> 'REPORT'))
+       and (p_from is null or c.created_at >= p_from)
+       and (p_to is null or c.created_at < p_to)
   )
   select jsonb_build_object(
-           'pending', count(*) filter (where decision is null),
+           'pending', count(*) filter (where decision is null and not closed),
            'accepted', count(*) filter (where decision = 'accepted'),
            'rejected', count(*) filter (where decision = 'rejected'),
            'all', count(*)
@@ -273,7 +290,7 @@ begin
                select a2.id, a2.created_at
                  from appeals a2
                 where p_tab = 'all'
-                   or (p_tab = 'pending' and a2.decision is null)
+                   or (p_tab = 'pending' and a2.decision is null and not a2.closed)
                    or a2.decision = p_tab
                 order by a2.created_at desc, a2.id desc
                 limit v_limit offset v_offset
@@ -286,8 +303,8 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_community_appeals_page(text, integer, integer) from public, anon, authenticated;
-grant execute on function public.admin_community_appeals_page(text, integer, integer) to service_role;
+revoke all on function public.admin_community_appeals_page(text, integer, integer, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.admin_community_appeals_page(text, integer, integer, timestamptz, timestamptz) to service_role;
 
 -- ─────────────────────────────────────────────── 4) 활동 제한 기간 변경
 -- 새 종료 = 시작 시각 + p_days 일 (null = 영구). 새 종료가 지금보다 앞이면 end_in_past (해제는 「제한 해제」로).
@@ -334,7 +351,8 @@ begin
   if v_row.revoked_at is not null or (v_row.end_at is not null and v_row.end_at <= now()) then
     return jsonb_build_object('ok', false, 'error', 'not_active');
   end if;
-  if v_row.end_at is distinct from p_expected_end_at then
+  -- 운영 end_at 은 마이크로초, 화면·JS 는 밀리초까지만 다룬다 — 양쪽을 밀리초로 잘라 비교 (support_transition_case 와 같은 방식)
+  if date_trunc('milliseconds', v_row.end_at) is distinct from date_trunc('milliseconds', p_expected_end_at) then
     return jsonb_build_object('ok', false, 'error', 'conflict', 'end_at', v_row.end_at);
   end if;
 

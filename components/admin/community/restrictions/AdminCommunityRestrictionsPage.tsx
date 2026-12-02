@@ -14,7 +14,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { COMMUNITY_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/community-admin/community-admin-reason";
-import { COMMUNITY_RESTRICTION_DAY_OPTIONS } from "@/lib/admin/community-admin/community-sanction-input";
+import { COMMUNITY_RESTRICTION_DAY_OPTIONS, COMMUNITY_SANCTION_BULK_MAX } from "@/lib/admin/community-admin/community-sanction-input";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
@@ -597,8 +597,8 @@ export function AdminCommunityRestrictionsPage() {
   );
 }
 
-/** 여러 명 일괄 제재 상한 — 서버(`POST ./restrictions` userIds)와 같은 값 */
-const BULK_MEMBER_MAX = 50;
+/** 여러 명 일괄 제재 상한 — 서버(`POST ./restrictions` userIds)·회원 목록과 같은 값 */
+const BULK_MEMBER_MAX = COMMUNITY_SANCTION_BULK_MAX;
 
 /** 「활동 제한 추가」 시트 — 회원 선택(?userId= 미리 선택 또는 닉네임 검색, 여러 명 가능 · C9) · 종류 · 범위 · 기간 · 사유 */
 function AddRestrictionSheet({

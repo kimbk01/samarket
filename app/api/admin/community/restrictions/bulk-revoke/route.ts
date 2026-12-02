@@ -17,7 +17,8 @@ type ItemResult = { id: string; ok: true; userId: string } | { id: string; ok: f
  * POST /api/admin/community/restrictions/bulk-revoke — 활동 제한 일괄 해제 (C9 · 보조 L2, 사유 필수)
  * body: { ids: string[] (1~50), reason } → { ok, revoked, failed, results: [{ id, ok, userId? , error? }] }
  * 제한마다 단건 해제와 같은 함수(`admin_revoke_community_sanction`)·알림(해제)·감사(`community_sanction.revoke`).
- * 활동 제한만 — 경고는 `not_restriction`(경고 철회는 단건 시트). 이미 해제·만료된 제한은 `not_active`.
+ * 활동 제한만 — 경고는 `not_restriction`(경고 철회는 단건 시트). 이미 해제·만료된 제한은 `not_active`
+ * (만료는 라우트가 먼저 판정 — 해제 함수는 end_at 을 보지 않는다 · 해제 경쟁은 함수 결과).
  */
 export async function POST(req: NextRequest) {
   const admin = await requireCommunityAdmin("moderation");
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
   );
 
   const results: ItemResult[] = [];
+  const nowMs = Date.now();
   let auditWarning = false;
   let sideEffectWarning = false;
   for (const sid of ids) {
@@ -64,6 +66,12 @@ export async function POST(req: NextRequest) {
     }
     if (prev.sanction_type !== "community_restriction") {
       results.push({ id: sid, ok: false, error: "not_restriction" });
+      continue;
+    }
+    // 이미 해제·만료된 제한은 함수를 부르지 않는다 — 해제 함수는 end_at 을 보지 않아 만료된 제한도 「해제」하고 알림을 보낸다
+    // (운영 정의 2026-12-02 확인). 읽은 뒤 다른 관리자가 해제한 경쟁은 함수 결과(not_active)로 받는다.
+    if (prev.revoked_at || (prev.end_at && Date.parse(prev.end_at) <= nowMs)) {
+      results.push({ id: sid, ok: false, error: "not_active" });
       continue;
     }
     const { data, error } = await sb.rpc("admin_revoke_community_sanction", {
