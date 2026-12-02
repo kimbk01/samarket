@@ -5,7 +5,7 @@
 export const adminTradeMarketV2FMessages = {
   ko: {
     /* D13 · E7 게시물 탭 — 이름 = 세는 기준 */
-    admin_trade_f_tab_selling_visible: "앱 노출 판매중",
+    admin_trade_f_tab_selling_visible: "판매중 (노출 중)",
     admin_trade_f_tab_sold_all: "거래완료(전체)",
     admin_trade_f_tab_no_topic: "주제 없음",
     /* M1 거래완료 구매자 거름 */
@@ -40,7 +40,7 @@ export const adminTradeMarketV2FMessages = {
     admin_trade_f_err_invalid_price: "가격은 0 이상 숫자로 입력해 주세요.",
   },
   en: {
-    admin_trade_f_tab_selling_visible: "Selling in app",
+    admin_trade_f_tab_selling_visible: "Selling (shown)",
     admin_trade_f_tab_sold_all: "Sold (all)",
     admin_trade_f_tab_no_topic: "No topic",
     admin_trade_f_buyer_dispute: "Dispute",

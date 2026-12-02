@@ -65,7 +65,7 @@ export async function POST(req: NextRequest) {
 
   const { data: pc, error: pcErr } = await sbAny
     .from("product_chats")
-    .select("id, post_id, buyer_id, seller_id, trade_flow_status")
+    .select("id, post_id, buyer_id, seller_id, trade_flow_status, chat_mode, seller_completed_at, buyer_confirmed_at, buyer_confirm_source, review_deadline_at")
     .eq("id", roomId)
     .maybeSingle();
 
@@ -81,6 +81,14 @@ export async function POST(req: NextRequest) {
     trade_flow_status: string | null;
   };
   const flow = String(row.trade_flow_status ?? "chatting");
+  /** 되돌리기 전 값 — 뒤 단계 실패 시 복구용 */
+  const roomBefore = pc as {
+    chat_mode?: string | null;
+    seller_completed_at?: string | null;
+    buyer_confirmed_at?: string | null;
+    buyer_confirm_source?: string | null;
+    review_deadline_at?: string | null;
+  };
   if (flow === "chatting") {
     return NextResponse.json({ ok: false, error: await adminServerText("admin_api_trade_flow_already_selling") }, { status: 409 });
   }
@@ -146,6 +154,51 @@ export async function POST(req: NextRequest) {
   }
   const reviewRows = (roomReviews ?? []) as Array<Record<string, unknown> & { id: string }>;
   const removedReviewIds = reviewRows.map((r) => r.id);
+
+  // D4 + 재감사: 거래 상태를 먼저 조건부로 되돌린다 — 그사이 바뀌었으면(0행) 후기·신뢰 기록을 건드리지 않고 409
+  const now = new Date().toISOString();
+  const { data: pcUpdRows, error: pcUpdErr } = await sbAny
+    .from("product_chats")
+    .update({
+      trade_flow_status: "chatting",
+      chat_mode: "open",
+      seller_completed_at: null,
+      buyer_confirmed_at: null,
+      buyer_confirm_source: null,
+      review_deadline_at: null,
+      updated_at: now,
+    })
+    .eq("id", roomId)
+    .eq("trade_flow_status", flow)
+    .select("id");
+  if (pcUpdErr) {
+    return NextResponse.json({ ok: false, error: "trade_update_failed" }, { status: 500 });
+  }
+  if (!Array.isArray(pcUpdRows) || pcUpdRows.length === 0) {
+    return NextResponse.json({ ok: false, error: "conflict" }, { status: 409 });
+  }
+
+  /** 뒤 단계(후기 기록·삭제)가 실패하면 거래 상태를 원래대로 돌려 놓는다 — 반쯤 되돌린 채 남기지 않는다 */
+  const restoreDeal = async () => {
+    try {
+      await sbAny
+        .from("product_chats")
+        .update({
+          trade_flow_status: flow,
+          chat_mode: roomBefore.chat_mode ?? null,
+          seller_completed_at: roomBefore.seller_completed_at ?? null,
+          buyer_confirmed_at: roomBefore.buyer_confirmed_at ?? null,
+          buyer_confirm_source: roomBefore.buyer_confirm_source ?? null,
+          review_deadline_at: roomBefore.review_deadline_at ?? null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", roomId)
+        .eq("trade_flow_status", "chatting");
+    } catch {
+      /* 복구 실패 — 응답의 오류로 관리자에게 알린다 */
+    }
+  };
+
   if (reviewRows.length) {
     const meta = getAuditRequestMeta(req);
     const { error: snapErr } = await sbAny.from("audit_logs").insert(
@@ -162,6 +215,7 @@ export async function POST(req: NextRequest) {
       }))
     );
     if (snapErr) {
+      await restoreDeal();
       return NextResponse.json({ ok: false, error: "review_snapshot_failed" }, { status: 500 });
     }
   }
@@ -169,6 +223,7 @@ export async function POST(req: NextRequest) {
   if (removedReviewIds.length) {
     const { error: delErr } = await sbAny.from("transaction_reviews").delete().in("id", removedReviewIds);
     if (delErr) {
+      await restoreDeal();
       return NextResponse.json({ ok: false, error: "review_delete_failed" }, { status: 500 });
     }
   }
@@ -210,29 +265,6 @@ export async function POST(req: NextRequest) {
     }
   } catch {
     /* trust_events unavailable — do not fall back to manner_temperature mutation */
-  }
-
-  // D4: 대상 거래만 · 읽은 상태 그대로일 때만 (그사이 바뀌었으면 409)
-  const now = new Date().toISOString();
-  const { data: pcUpdRows, error: pcUpdErr } = await sbAny
-    .from("product_chats")
-    .update({
-      trade_flow_status: "chatting",
-      chat_mode: "open",
-      seller_completed_at: null,
-      buyer_confirmed_at: null,
-      buyer_confirm_source: null,
-      review_deadline_at: null,
-      updated_at: now,
-    })
-    .eq("id", roomId)
-    .eq("trade_flow_status", flow)
-    .select("id");
-  if (pcUpdErr) {
-    return NextResponse.json({ ok: false, error: "trade_update_failed" }, { status: 500 });
-  }
-  if (!Array.isArray(pcUpdRows) || pcUpdRows.length === 0) {
-    return NextResponse.json({ ok: false, error: "conflict" }, { status: 409 });
   }
 
   // D5: 이 구매자에게 판매완료였던 글만 — 판매 단계 단일 경로(DB 함수: status·판매 시각·구매자 칸·운영 기록을 함께)

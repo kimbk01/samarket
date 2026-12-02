@@ -435,15 +435,13 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
         <SummaryCard label={t("admin_trade_v2_d_tab_bought")} value={<MetricText m={sum.bought} />} />
         <SummaryCard label={t("admin_trade_v2_d_card_buyer_chats")} value={<MetricText m={sum.buyerChats} />} />
         <SummaryCard label={t("admin_trade_v2_d_card_reviews_received")} value={<MetricText m={sum.reviewsReceived} />} />
+        <SummaryCard label={t("admin_trade_v2_d_tab_reports_received")} value={reportsTotal(reports.state, reportRows)} />
+        <SummaryCard label={t("admin_trade_v2_d_tab_reports_made")} value={reportsTotal(madeReports.state, madeReportRows)} />
+        {/* 재감사: 채팅 신고 큐는 회원 = 신고자 또는 피신고자로 찾으므로 받은·한 신고로 나눌 수 없다 → 합계 카드 1개 */}
         <SummaryCard
-          label={t("admin_trade_v2_d_tab_reports_received")}
-          value={reportsTotal(reports.state, reportRows)}
-          hint={chatReportTotal !== null ? t("admin_trade_v2_g_member_chat_reports_hint", { total: formatAdminNumber(chatReportTotal) }) : undefined}
-        />
-        <SummaryCard
-          label={t("admin_trade_v2_d_tab_reports_made")}
-          value={reportsTotal(madeReports.state, madeReportRows)}
-          hint={chatReportTotal !== null ? t("admin_trade_v2_g_member_chat_reports_hint", { total: formatAdminNumber(chatReportTotal) }) : undefined}
+          label={t("admin_trade_v2_g_member_chat_reports_card")}
+          value={chatReportTotal === null ? "—" : formatAdminNumber(chatReportTotal)}
+          hint={t("admin_trade_v2_g_member_chat_reports_hint")}
         />
       </div>
 

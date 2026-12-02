@@ -134,6 +134,11 @@ export function tradeAuditTargetHref(
     case "product_chat":
       return id ? `/admin/trade-flow?productChatId=${encodeURIComponent(id)}` : null;
     case "transaction_review":
+      // 거래 되돌리기로 지운 후기는 상세가 없다 — 그 거래(방) 내역으로 (원본은 이 기록의 「자세히」)
+      if (after?.deleted === true) {
+        const roomId = typeof after.room_id === "string" ? after.room_id : null;
+        return roomId ? `/admin/trade-flow?productChatId=${encodeURIComponent(roomId)}` : null;
+      }
       return id ? `/admin/reviews/${encodeURIComponent(id)}` : null;
     default:
       return null;

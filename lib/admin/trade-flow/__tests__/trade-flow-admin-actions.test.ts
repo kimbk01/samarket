@@ -59,7 +59,14 @@ function from(table: string) {
   });
   return b;
 }
-const fakeSb = { from, rpc: async () => ({ data: { ok: true }, error: null }) };
+const rpcCalls: string[] = [];
+const fakeSb = {
+  from,
+  rpc: async (fn: string) => {
+    rpcCalls.push(fn);
+    return { data: { ok: true }, error: null };
+  },
+};
 
 vi.mock("@/lib/admin/trade-admin/trade-admin-guards", () => ({
   requireTradeAdmin: async () => ({ ok: true, userId: "admin-1", actor: { userId: "admin-1" }, sb: fakeSb }),
@@ -109,6 +116,7 @@ const post = (path: string, body: unknown) =>
 
 beforeEach(() => {
   calls.length = 0;
+  rpcCalls.length = 0;
   handler = () => ({ data: null, error: null });
 });
 
@@ -146,20 +154,37 @@ describe("거래 되돌리기 — F-5 후기 원본을 운영 기록에 남긴 �
     expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "update")).toBe(false);
   });
 
-  it("운영 기록 쓰기가 실패하면 후기·거래·글을 하나도 바꾸지 않고 실패", async () => {
+  // 재감사: 거래 상태를 먼저 조건부로 되돌리고, 뒤 단계(후기 기록·삭제)가 실패하면 거래 상태를 원래대로 돌려 놓는다
+  const dealUpdates = () => calls.filter((c) => c.table === "product_chats" && c.op === "update");
+  it("운영 기록 쓰기가 실패하면 후기를 지우지 않고 거래 상태를 원래대로 · 글·신뢰 기록 안 바꿈", async () => {
     handler = (c) => (c.table === "audit_logs" && c.op === "insert" ? { data: null, error: { message: "denied" } } : base(c));
     const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "사유 입력" }));
     expect(res.status).toBe(500);
     expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "delete")).toBe(false);
-    expect(calls.some((c) => c.table === "product_chats" && c.op === "update")).toBe(false);
+    const ups = dealUpdates();
+    expect(ups).toHaveLength(2);
+    expect((ups[1].payload as Record<string, unknown>).trade_flow_status).toBe("dispute");
+    expect(calls.some((c) => c.table === "trust_events")).toBe(false);
     expect(calls.some((c) => c.table === "posts" && c.op === "update")).toBe(false);
   });
 
-  it("후기 삭제가 실패하면 거래·글을 바꾸지 않고 실패", async () => {
+  it("후기 삭제가 실패하면 거래 상태를 원래대로 · 글 안 바꿈", async () => {
     handler = (c) => (c.table === "transaction_reviews" && c.op === "delete" ? { data: null, error: { message: "denied" } } : base(c));
     const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "사유 입력" }));
     expect(res.status).toBe(500);
-    expect(calls.some((c) => c.table === "product_chats" && c.op === "update")).toBe(false);
+    const ups = dealUpdates();
+    expect((ups.at(-1)?.payload as Record<string, unknown>).trade_flow_status).toBe("dispute");
+    expect(calls.some((c) => c.table === "posts" && c.op === "update")).toBe(false);
+  });
+
+  it("그사이 거래 상태가 바뀌었으면(조건부 갱신 0행) 409 · 후기·신뢰 기록·글을 하나도 건드리지 않음", async () => {
+    handler = (c) => (c.table === "product_chats" && c.op === "update" ? { data: [], error: null } : base(c));
+    const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "사유 입력" }));
+    expect(res.status).toBe(409);
+    expect(calls.some((c) => c.table === "audit_logs" && c.op === "insert")).toBe(false);
+    expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "delete")).toBe(false);
+    expect(calls.some((c) => c.table === "trust_events")).toBe(false);
+    expect(rpcCalls).not.toContain("admin_trade_post_set_stage");
     expect(calls.some((c) => c.table === "posts" && c.op === "update")).toBe(false);
   });
 });

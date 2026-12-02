@@ -33,7 +33,10 @@ export function isTradeDealRevertable(flow: string | null | undefined): boolean 
 export const TRADE_DEAL_REVERT_BLOCKING_SIBLING_FLOWS: readonly string[] = [
   "seller_marked_done",
   "buyer_confirmed",
+  "review_pending",
   "review_completed",
+  // 재감사: 판매자 완료 뒤 분쟁 중인 다른 거래도 완료 흐름에 있다
+  "dispute",
 ];
 
 /** 「진행 중」 안의 「구매자 확정 대기」 거름 (최종 감사 M3 — 옛 거래 완료 화면 /admin/chats/trade-complete) */

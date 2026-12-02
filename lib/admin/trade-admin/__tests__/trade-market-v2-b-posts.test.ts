@@ -119,7 +119,7 @@ describe("탭 (시안 「거래 게시물」)", () => {
     expect(TRADE_POST_SCREEN_TABS.map((t) => translate("ko", TRADE_POST_TAB_LABEL_KEYS[t]))).toEqual([
       "전체",
       "앱 노출",
-      "앱 노출 판매중",
+      "판매중 (노출 중)",
       "거래완료(전체)",
       "관리자 숨김",
       "관리자 삭제",

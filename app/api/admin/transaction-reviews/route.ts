@@ -30,7 +30,12 @@ async function listResponse(sbAny: AdminReviewsDb, sp: URLSearchParams) {
   const params = parseAdminTransactionReviewsListParams(sp);
   const listed = await listAdminTransactionReviewRows(sbAny, params);
   if (!listed.ok) return NextResponse.json({ ok: false, error: listed.error }, { status: 500 });
-  const reviews = await enrichAdminTransactionReviews(sbAny, listed.rows);
+  let reviews: Awaited<ReturnType<typeof enrichAdminTransactionReviews>>;
+  try {
+    reviews = await enrichAdminTransactionReviews(sbAny, listed.rows);
+  } catch {
+    return NextResponse.json({ ok: false, error: "members_read_failed" }, { status: 500 });
+  }
   return NextResponse.json({
     ok: true,
     reviews,
@@ -74,10 +79,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ review: null });
     }
     const r = row as TransactionReviewDbRow;
-    const [{ data: post }, members] = await Promise.all([
-      sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).eq("id", r.product_id).maybeSingle(),
-      loadAdminReviewMemberIdentities(sbAny, [r.reviewer_id, r.reviewee_id]),
-    ]);
+    let post: unknown;
+    let members: Awaited<ReturnType<typeof loadAdminReviewMemberIdentities>>;
+    try {
+      const [postRes, m] = await Promise.all([
+        sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).eq("id", r.product_id).maybeSingle(),
+        loadAdminReviewMemberIdentities(sbAny, [r.reviewer_id, r.reviewee_id]),
+      ]);
+      post = postRes.data;
+      members = m;
+    } catch {
+      return NextResponse.json({ error: "members_read_failed" }, { status: 500 });
+    }
     const review = buildAdminReviewView(r, (post as Record<string, unknown> | null) ?? undefined, members);
     // 재감사 v2 V-3: 조치 이력 = 운영 기록(audit_logs, target_type transaction_review)
     const logs = await loadAdminTransactionReviewLogs(sbAny, r.id);

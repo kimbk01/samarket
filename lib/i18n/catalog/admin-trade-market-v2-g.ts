@@ -31,8 +31,9 @@ export const adminTradeMarketV2GMessages = {
     admin_trade_v2_g_stage_all_in_progress: "진행 중 전체",
     admin_trade_v2_g_stage_awaiting_buyer: "구매자 확정 대기",
     admin_trade_v2_g_post_match_capped: "주제·제목이 맞는 글이 많아 최근 150개만 찾았습니다. 더 정확히 입력하세요.",
-    admin_trade_v2_g_member_chat_reports_hint: "거래 채팅 신고 {total}건 별도",
-    admin_trade_v2_g_member_chat_reports_link: "거래 채팅 신고 {total}건",
+    admin_trade_v2_g_member_chat_reports_hint: "이 회원이 신고했거나 신고당한 건의 합계",
+    admin_trade_v2_g_member_chat_reports_card: "거래 채팅 신고",
+    admin_trade_v2_g_member_chat_reports_link: "거래 채팅 신고 {total}건 (신고·피신고 합계) 보기",
   },
   en: {
     admin_trade_v2_g_trust_type_trade_completed: "Trade done",
@@ -61,7 +62,8 @@ export const adminTradeMarketV2GMessages = {
     admin_trade_v2_g_stage_all_in_progress: "All in progress",
     admin_trade_v2_g_stage_awaiting_buyer: "Waiting for buyer",
     admin_trade_v2_g_post_match_capped: "Too many posts match. Only the latest 150 are used. Type more.",
-    admin_trade_v2_g_member_chat_reports_hint: "+ {total} trade chat reports",
-    admin_trade_v2_g_member_chat_reports_link: "Trade chat reports {total}",
+    admin_trade_v2_g_member_chat_reports_hint: "Reports this member filed or received",
+    admin_trade_v2_g_member_chat_reports_card: "Trade chat reports",
+    admin_trade_v2_g_member_chat_reports_link: "View {total} trade chat reports (filed + received)",
   },
 } as const;

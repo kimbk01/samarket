@@ -93,10 +93,12 @@ export async function loadAdminReviewMemberIdentities(sbAny: any, userIds: strin
   const withdrawn = new Set<string>();
   if (!ids.length) return { nicknameById, identityById, withdrawn };
 
-  const { data: profiles } = await sbAny
+  const { data: profiles, error: profilesErr } = await sbAny
     .from("profiles")
     .select("id, display_name, nickname, username, status, deleted_at")
     .in("id", ids);
+  // 재감사: 읽기 실패를 「모두 탈퇴」로 바꾸지 않는다 — 호출한 API 가 500 으로 응답
+  if (profilesErr) throw new Error("admin_review_members_read_failed");
   const seen = new Set<string>();
   (profiles ?? []).forEach((p: Record<string, unknown>) => {
     const id = String(p.id ?? "");
@@ -117,7 +119,8 @@ export async function loadAdminReviewMemberIdentities(sbAny: any, userIds: strin
 
   const missing = ids.filter((id) => !seen.has(id));
   if (missing.length) {
-    const { data: tus } = await sbAny.from("test_users").select("id, display_name, username").in("id", missing);
+    const { data: tus, error: tuErr } = await sbAny.from("test_users").select("id, display_name, username").in("id", missing);
+    if (tuErr) throw new Error("admin_review_members_read_failed");
     const testSeen = new Set<string>();
     (tus ?? []).forEach((t: Record<string, unknown>) => {
       const id = String(t.id ?? "");

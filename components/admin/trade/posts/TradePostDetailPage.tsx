@@ -963,7 +963,11 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           rows={targetRows}
           notice={t("admin_trade_pd_stage_notice")}
           reason={reasonCfg}
-          ready={stage !== stageNow && (!needBuyer || stage !== "sold" || Boolean(buyerId))}
+          // 재감사: 이미 예약중이면 예약 구매자만 바꾸는 정정도 허용
+          ready={
+            (stage !== stageNow || (stage === "reserved" && Boolean(buyerId))) &&
+            (!needBuyer || stage !== "sold" || Boolean(buyerId))
+          }
           confirmLabel={t("admin_trade_pd_fix_btn")}
           onClose={() => setSheet(null)}
           onSubmit={async (reason) => {
@@ -991,8 +995,13 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
                   type="radio"
                   name="trade-stage"
                   checked={stage === v}
-                  disabled={v === stageNow}
-                  onChange={() => setStage(v)}
+                  disabled={v === stageNow && v !== "reserved"}
+                  onChange={() => {
+                    // 재감사: 단계를 바꾸면 앞에서 고른 구매자를 비운다(거래완료 구매자가 예약 구매자로 넘어가지 않게)
+                    setStage(v);
+                    setBuyerId("");
+                    setNeedBuyer(false);
+                  }}
                 />
                 {t(l)}
                 {v === stageNow ? <span className="text-sam-muted">{t("admin_trade_post_detail_current_mark")}</span> : null}

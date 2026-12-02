@@ -292,12 +292,21 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         ...adminTradeClearOnlyMetaKeys(nextComp),
         ...(topicChanged ? adminTradeClearOnlyMetaKeys(currentComp) : []),
       ]);
+      // 재감사: 주제 칸 구성을 못 읽으면 거래 종류·옛 칸 정리를 추측하지 않고 막는다
+      if (topicChanged && (!nextComp || (currentCat && !currentComp))) {
+        return NextResponse.json({ ok: false, error: "composition_read_failed" }, { status: 500 });
+      }
       if (topicChanged) {
         // 최종 감사 D12: 옛 주제에만 있던 칸은 지우고(null), 거래 종류를 새 주제에 맞춘다 — 목록 일괄 변경·상세 저장 공통
         const clientMeta = p.meta && typeof p.meta === "object" && !Array.isArray(p.meta) ? (p.meta as Record<string, unknown>) : {};
         const stale = adminTradeStaleMetaClears(cur.meta, currentComp, nextComp);
         if ("meta" in p || Object.keys(stale).length > 0) p.meta = { ...stale, ...clientMeta };
         p.trade_type = adminTradeTradeTypeForComposition(nextComp);
+        // 일자리 → 물품으로 옮기면 일자리 급여 열도 비운다(meta 와 같은 값을 담는 열 — 화면이 직접 보냈으면 그 값)
+        if (p.trade_type === "product" && currentComp?.profileId === "jobs") {
+          if (!("pay_type" in p)) p.pay_type = null;
+          if (!("pay_amount" in p)) p.pay_amount = null;
+        }
       }
       if ("meta" in p) {
         const metaCheck = checkAdminTradeMetaPatch(p.meta, allowedNext, allowedCurrent, clearOnly);

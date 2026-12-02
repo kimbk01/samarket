@@ -32,7 +32,7 @@ export const adminTradeMarketV2AMessages = {
 
     // 마켓 대시보드 — 거래글 (D-2 · D-6)
     admin_trade_v2_a_dash_posts_section: "거래글 ({n})",
-    admin_trade_v2_a_dash_app_selling: "앱 노출 판매중",
+    admin_trade_v2_a_dash_app_selling: "판매중 (노출 중)",
     admin_trade_v2_a_dash_app_sold: "앱 노출 판매완료",
     admin_trade_v2_a_dash_app_sold_hint: "{days}일 지난 {n}건은 앱 목록 밖",
     admin_trade_v2_a_dash_owner_hidden_deleted: "판매자 숨김 · 삭제",
@@ -88,7 +88,7 @@ export const adminTradeMarketV2AMessages = {
     admin_trade_v2_a_dash_open_appeals: "Appeals awaiting reply",
 
     admin_trade_v2_a_dash_posts_section: "Listings ({n})",
-    admin_trade_v2_a_dash_app_selling: "Selling, shown in app",
+    admin_trade_v2_a_dash_app_selling: "Selling (shown)",
     admin_trade_v2_a_dash_app_sold: "Sold, shown in app",
     admin_trade_v2_a_dash_app_sold_hint: "{n} sold over {days} days ago are not in the app list",
     admin_trade_v2_a_dash_owner_hidden_deleted: "Hidden · deleted by seller",
