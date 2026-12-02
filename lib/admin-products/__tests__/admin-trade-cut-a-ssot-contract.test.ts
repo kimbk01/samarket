@@ -37,13 +37,11 @@ describe("Cut A Trade Admin SSOT (S1–S5)", () => {
     expect(src).not.toMatch(/42703[\s\S]{0,80}select|select[\s\S]{0,80}42703/);
   });
 
-  it("S4: /status active|reserved align seller_listing_state", () => {
+  it("S4: /status active|reserved|sold → 판매 단계 (구조 확인 · 재감사 v2 D-1 DB 함수 1번)", () => {
     const src = read("app/api/admin/posts/[postId]/status/route.ts");
-    expect(src).toContain('status === "active"');
-    expect(src).toContain('seller_listing_state = "inquiry"');
-    expect(src).toContain('status === "reserved"');
-    expect(src).toContain('seller_listing_state = "reserved"');
-    expect(src).toContain('seller_listing_state = "completed"');
+    expect(src).toContain('"admin_trade_post_set_stage"');
+    expect(src).toContain('const stage = status === "sold" ? "completed" : status === "reserved" ? "reserved" : "inquiry";');
+    expect(src).not.toMatch(/\.from\("posts"\)\s*\.update\(/);
   });
 
   it("S5: Admin trade chat merge prefers product_chats", () => {
