@@ -113,6 +113,8 @@ export type ChatReportQueueRow = {
   handledAt: string | null;
   /** 모임 채팅방(owner_domain='moim') 신고면 그 모임 id — 「모임」 배지·모임 어드민 링크 (설계 moim P11 · M6) */
   moimId?: string | null;
+  /** 메신저 신고 방의 chat_domain (general_direct·group·trade·store_order) — 배달 주문 방은 채팅 이용 제한 선택지 숨김 */
+  roomDomain?: string | null;
 };
 
 /** 정렬 — 최신순(createdAt DESC, key DESC) · `asc` = 오래된 순(처리 대기 기본, 먼저 들어온 것부터). */

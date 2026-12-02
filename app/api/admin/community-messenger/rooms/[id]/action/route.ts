@@ -47,6 +47,9 @@ type ActionBody = {
   notice?: string;
   summary?: string;
   targetUserId?: string;
+  /** edit_group: 화면을 연 시점 값 · save_memo: 화면을 연 시점 메모 (동시 수정 검사) */
+  before?: { title?: unknown; notice?: unknown; summary?: unknown } | null;
+  memoBefore?: unknown;
 };
 
 async function respond(result: ManageResult | { ok: true } | { ok: false; error: string; status: number }) {
@@ -86,7 +89,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const rawAction = String(body.action ?? "");
   if (rawAction === "save_memo") {
     return respond(
-      await runAdminRoomMemoSave(admin.sb, req, { roomId, adminUserId: admin.actor.userId, memo: String(body.memo ?? "") })
+      await runAdminRoomMemoSave(admin.sb, req, {
+        roomId,
+        adminUserId: admin.actor.userId,
+        memo: String(body.memo ?? ""),
+        memoBefore: typeof body.memoBefore === "string" ? body.memoBefore : null,
+      })
     );
   }
   const isRoomAction = (ROOM_ACTIONS as readonly string[]).includes(rawAction);
@@ -120,6 +128,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         title: String(body.title ?? ""),
         notice: String(body.notice ?? ""),
         summary: String(body.summary ?? ""),
+        before:
+          body.before && typeof body.before === "object"
+            ? {
+                title: String(body.before.title ?? ""),
+                notice: String(body.before.notice ?? ""),
+                summary: String(body.before.summary ?? ""),
+              }
+            : null,
       })
     );
   }

@@ -22,7 +22,8 @@ import { MOIM_ROOM_MANAGED_BY_MOIM, MOIM_ROOM_MANAGED_BY_MOIM_MESSAGE_KEY } from
 
 export type AdminChatSheetResult = { ok: true } | { ok: false; status: number; code: string; message?: string };
 export type AdminChatSheetSettle = "done" | "stale" | "gone";
-export type AdminChatSheetRow = { label: string; value: ReactNode };
+/** confirmOnly: 1단계에 같은 값을 고르는 입력이 있어 확인 단계에서만 보이는 줄 (최종 감사 A17 — 기간 두 번 표시) */
+export type AdminChatSheetRow = { label: string; value: ReactNode; confirmOnly?: boolean };
 
 export async function adminChatSheetFetch(input: RequestInfo, init?: RequestInit): Promise<AdminChatSheetResult> {
   try {
@@ -130,7 +131,7 @@ export function AdminChatActionSheet({
 
   const summary = (
     <dl className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-app p-3 sam-text-body">
-      {rows.map((row) => (
+      {rows.filter((row) => step === 2 || !row.confirmOnly).map((row) => (
         <div key={row.label} className="grid grid-cols-[7rem_1fr] gap-2">
           <dt className="text-sam-muted">{row.label}</dt>
           <dd className="min-w-0 text-sam-fg [overflow-wrap:anywhere]">{row.value}</dd>

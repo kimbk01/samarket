@@ -57,7 +57,10 @@ export async function applyChatBan(
     })
     .select("id")
     .single();
-  if (error || !data) return { ok: false, error: error?.message ?? "insert_failed", status: 500 };
+  if (error || !data) {
+    console.error("[admin-chat-ban] insert failed", error?.message ?? "no row");
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   const id = String((data as { id: string }).id);
   await appendAdminRouteAudit(sb, req, {
     actorId: input.actorId,
@@ -98,7 +101,10 @@ export async function liftChatBan(
     .eq("id", input.sanctionId)
     .is("revoked_at", null)
     .select("id");
-  if (error) return { ok: false, error: error.message, status: 500 };
+  if (error) {
+    console.error("[admin-chat-ban] lift failed", error.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!Array.isArray(updated) || updated.length === 0) return { ok: false, error: "stale_state", status: 409 };
   await appendAdminRouteAudit(sb, req, {
     actorId: input.actorId,

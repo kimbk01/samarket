@@ -87,7 +87,7 @@ export const adminCommunityMessengerMessages = {
     admin_cm_stat_active_rooms_helper: "정상 운영 중",
     admin_cm_stat_private_groups: "비공개 그룹",
     /** 모임 방 읽기 전용은 모임이 정한다 — 메신저 어드민 조치 거부 안내 (모임 R4 §5(c)) */
-    admin_cm_moim_room_managed_by_moim: "모임 채팅방의 차단·보관·읽기 전용은 모임 상태에 따라 정해져요. 모임 어드민에서 처리해 주세요",
+    admin_cm_moim_room_managed_by_moim: "모임 채팅방의 정지·보관·읽기 전용은 모임 상태에 따라 정해져요. 모임 어드민에서 처리해 주세요",
     admin_cm_moim_room_badge: "모임 방",
     admin_cm_moim_schedule_room_badge: "일정 방",
     admin_cm_moim_room_open_admin: "모임 어드민에서 보기",
@@ -330,7 +330,7 @@ export const adminCommunityMessengerMessages = {
     admin_cm_stat_total_rooms_helper: "Direct + private + open",
     admin_cm_stat_active_rooms_helper: "Operating normally",
     admin_cm_stat_private_groups: "Private groups",
-    admin_cm_moim_room_managed_by_moim: "For group chats, block, archive and read only follow the group. Use Groups admin",
+    admin_cm_moim_room_managed_by_moim: "For group chats, suspend, archive and read only follow the group. Use Groups admin",
     admin_cm_moim_room_badge: "Group chat",
     admin_cm_moim_schedule_room_badge: "Meetup chat",
     admin_cm_moim_room_open_admin: "Open in Groups admin",

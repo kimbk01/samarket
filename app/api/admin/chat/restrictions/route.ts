@@ -6,9 +6,9 @@ import {
   normalizeChatAdminReason,
 } from "@/lib/admin/chat-admin/chat-content-access-policy";
 import { applyChatBan, type ChatBanSourceReport } from "@/lib/admin-community-messenger/admin-chat-ban";
-import { CHAT_BAN_SANCTION_TYPE, isChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { CHAT_BAN_SANCTION_TYPE, chatBanRowState, isChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 import { formatAdminMemberLabel, loadAdminMemberIdentityMap } from "@/lib/admin-community/member-identity";
-import { escapeAdminIlike, parseAdminListPage, sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
+import { adminOrIlikeTerm, parseAdminListPage, sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
 import { isAdminUuid } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
 import { TELRING_ADMIN_ERROR_MESSAGE_KEYS } from "@/lib/admin/chat-admin/telring-admin-error-keys";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       const { data: profiles } = await sb
         .from("profiles")
         .select("id")
-        .or(`nickname.ilike.%${escapeAdminIlike(q)}%,username.ilike.%${escapeAdminIlike(q)}%`)
+        .or(`nickname.ilike.*${adminOrIlikeTerm(q)}*,username.ilike.*${adminOrIlikeTerm(q)}*`)
         .limit(200);
       userFilter = ((profiles ?? []) as Array<{ id: string }>).map((p) => p.id);
       if (userFilter.length === 0) return NextResponse.json({ ok: true, total: 0, limit, offset, rows: [] });
@@ -64,14 +64,28 @@ export async function GET(req: NextRequest) {
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[admin-chat-restrictions] list failed", error.message);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+  }
   const rows = (data ?? []) as Record<string, unknown>[];
   const identities = await loadAdminMemberIdentityMap(
     sb,
     rows.flatMap((r) => [String(r.user_id ?? ""), String(r.created_by ?? ""), String(r.revoked_by ?? "")]).filter(Boolean)
   );
   const label = (uid: unknown) => (uid ? formatAdminMemberLabel(identities.get(String(uid)), "—") : null);
-  const nowMs = Date.now();
+  /** 최종 감사 A14: 「원 신고 보기」 = 그 신고 1건이 있는 방 상세 — 메신저 신고의 방 id 를 한 번에 읽는다 */
+  const messengerReportIds = rows
+    .filter((r) => r.source_report_kind === "messenger" && r.source_report_id)
+    .map((r) => String(r.source_report_id));
+  const reportRoomById = new Map<string, string>();
+  if (messengerReportIds.length) {
+    const { data: reps } = await sb.from("community_messenger_reports").select("id, room_id").in("id", messengerReportIds);
+    for (const rep of (reps ?? []) as Array<{ id: string; room_id?: string | null }>) {
+      if (rep.room_id) reportRoomById.set(rep.id, rep.room_id);
+    }
+  }
+  const now = new Date();
   return NextResponse.json({
     ok: true,
     total: count ?? rows.length,
@@ -90,11 +104,12 @@ export async function GET(req: NextRequest) {
       revokeReason: r.revoke_reason ?? null,
       sourceReportId: r.source_report_id ?? null,
       sourceReportKind: r.source_report_kind ?? null,
-      state: r.revoked_at
-        ? "revoked"
-        : r.end_at && new Date(String(r.end_at)).getTime() <= nowMs
-          ? "ended"
-          : "active",
+      sourceReportRoomId: r.source_report_id ? (reportRoomById.get(String(r.source_report_id)) ?? null) : null,
+      /** 상태 판정 단일 원본 (최종 감사 C1) */
+      state: chatBanRowState(
+        { end_at: (r.end_at as string | null) ?? null, revoked_at: (r.revoked_at as string | null) ?? null },
+        now
+      ),
     })),
   });
 }

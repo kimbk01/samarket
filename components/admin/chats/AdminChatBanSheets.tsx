@@ -33,6 +33,7 @@ export function AdminChatBanSheet({
         {
           label: t("admin_telring_s9_period"),
           value: period === "forever" ? t("admin_telring_s9_period_forever") : t("admin_telring_s9_period_days", { days: period }),
+          confirmOnly: true,
         },
       ]}
       notice={t("admin_telring_s9_notice")}
