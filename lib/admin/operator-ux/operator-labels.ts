@@ -171,6 +171,8 @@ export function adminOperatorErrorMessage(
   const known: Record<string, { ko: string; en: string }> = {
     // 재감사 S-1 (F-3): 피드 배너 풀 수용량(위치별 3)을 서버도 검사
     capacity_full: catalogPair("admin_this_ad_placement_is_full_max"),
+    /** 금액 정수 PHP (센타보 없음 · Owner 2026-12-02) — DB 입구 검사 */
+    amount_not_whole_php: catalogPair("cash_amount_not_whole_php"),
     /** 광고 감사 PP-01: 팝업 원본 크기 검사 (`creative-size-spec.ts`) */
     popup_image_too_small: catalogPair("platform_popup_image_too_small_spec"),
     popup_image_too_many_pixels: catalogPair("platform_popup_image_too_many_pixels"),

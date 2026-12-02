@@ -184,7 +184,8 @@ export function computeBusinessCashFromStorePoints(input: {
   const points = Math.trunc(Number(input.points) || 0);
   const rate = Number(input.ratePesosPerPoint);
   if (points <= 0 || !Number.isFinite(rate) || rate <= 0) return 0;
-  return Math.trunc(points * rate * 100);
+  // 정수 PHP 로 내림 (센타보 없음 · Owner 2026-12-02) — DB convert_store_economic_points_to_business_cash 와 같은 식
+  return Math.trunc(points * rate) * 100;
 }
 
 export function isDefaultConversionRate(ratePesosPerPoint: number): boolean {

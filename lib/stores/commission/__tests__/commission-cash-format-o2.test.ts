@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { formatCashPhp2 } from "@/lib/currency/currency-display-contract";
 import { formatCashMinorSigned } from "@/lib/stores/commission/store-commission-contract";
 
-/** 실기 FAIL O-2 (2026-11-03): 수수료·캐시 내역 Cash 합계 DB ₱23 → 화면 「₱23」 (정수 반올림). */
+/** 실기 FAIL O-2 (2026-11-03): 수수료·캐시 내역 Cash 합계 DB ₱22.50 → 화면 「₱23」 (정수 반올림) — 그때는 FAIL.
+ * 2026-12-02 Owner 「센타보 없음 · 소수점 없이 표시」로 정수 PHP 가 정답이 됨 (설계 cash-whole-php-design-2026-12-02). */
 describe("수수료·캐시 내역 Cash 금액 = 정수 PHP (통화 계약 §3 · Owner 2026-12-02)", () => {
   it("2,250 센타보 → ₱23 · 음수 부호 유지", () => {
     expect(formatCashMinorSigned(2250, formatCashPhp2)).toBe("₱23");

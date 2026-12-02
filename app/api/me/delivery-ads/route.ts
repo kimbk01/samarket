@@ -122,7 +122,7 @@ export async function GET() {
     /** Canonical Cash balance (store-scoped; hub shows owned-store sum). */
     businessCash: {
       balanceMinor,
-      balancePhp: balanceMinor == null ? null : Math.floor(balanceMinor / 100),
+      balancePhp: balanceMinor == null ? null : Math.round(balanceMinor / 100),
       currency: "PHP" as const,
       authority: AST_005_BUSINESS_CASH,
       externalTopUp: true,

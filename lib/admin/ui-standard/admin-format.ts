@@ -14,11 +14,12 @@ export function formatAdminPhp(value: number | string | null | undefined): strin
   return `${n < 0 ? "-" : ""}₱${PHP.format(Math.abs(n))}`;
 }
 
-/** 센타보(minor) → 「₱1,234.5」. */
+/** 센타보(minor) → 「₱1,235」 정수 PHP (센타보 없음 · Owner 2026-12-02, 0.5 는 0 에서 먼 쪽). */
 export function formatAdminPhpMinor(minor: number | string | null | undefined): string {
   const n = typeof minor === "string" ? Number(minor) : minor;
   if (n == null || !Number.isFinite(n)) return "—";
-  return formatAdminPhp(Math.trunc(n) / 100);
+  const r = Math.round(Math.abs(n) / 100);
+  return `${n < 0 && r > 0 ? "-" : ""}₱${COUNT.format(r)}`;
 }
 
 /** 건수·포인트 등 정수 → 「1,234」. 값 없음 = 「—」. */

@@ -214,3 +214,21 @@ describe("정수 PHP 광고 금액 (Owner 2026-12-02 센타보 없음 · docs/au
     expect(assertDeliveryAdMoneyMinor(0)).toBe(true);
   });
 });
+
+import { computeBusinessCashFromStorePoints } from "@/lib/stores/advertising/canonical-business-cash-contract";
+import { readFileSync as readFileSyncWhole } from "node:fs";
+
+describe("정수 PHP — 재감사 결함 수정 (12-02)", () => {
+  it("Coin → Cash 전환은 정수 PHP 로 내림 (0.75 × 1 → 0 · 0.75 × 10 → 7)", () => {
+    expect(computeBusinessCashFromStorePoints({ points: 1, ratePesosPerPoint: 0.75 })).toBe(0);
+    expect(computeBusinessCashFromStorePoints({ points: 10, ratePesosPerPoint: 0.75 })).toBe(700);
+    expect(computeBusinessCashFromStorePoints({ points: 10, ratePesosPerPoint: 1 })).toBe(1000);
+  });
+  it("DB: 광고 환불 2곳·Coin 전환을 정수 PHP 로 내림 · Apple Cash 상품 CHECK", () => {
+    const sql = readFileSyncWhole("supabase/migrations/20271202180000_cash_whole_php_entry_guards.sql", "utf8");
+    expect(sql).toContain("v_refund := (floor((v_paid + v_ext_paid) * v_remaining / v_total / 100)::bigint * 100);");
+    expect(sql).toContain("v_refund := (floor(v_paid * v_remaining / v_total / 100)::bigint * 100);");
+    expect(sql).toContain("v_credit_minor := trunc(p_points * v_policy.rate_pesos_per_point) * 100;");
+    expect(sql).toContain("apple_iap_products_cash_whole_php");
+  });
+});
