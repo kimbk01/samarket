@@ -6,10 +6,12 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
+import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
   formatSettlementInt,
   settlementOrderStatusKind,
+  type SettlementPermission,
   type SettlementUnit,
 } from "@/lib/finance/settlement/settlement-contract";
 
@@ -55,11 +57,33 @@ export function FlagBadge({ tone, children }: { tone: "danger" | "warning" | "ne
   return <span className={`inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ${cls}`}>{children}</span>;
 }
 
-type FetchState<T> = { data: T | null; error: string | null; status?: number; loading: boolean };
+const PERMISSION_KEYS: Record<SettlementPermission, MessageKey> = {
+  point: "admin_perm_point",
+  business: "admin_perm_business",
+  master: "admin_fin_settle_perm_master",
+};
 
-/** 결제·정산 API 1회 읽기 — 주소(query)가 바뀌면 다시 읽고, 늦게 온 이전 응답은 버린다. query null = 읽지 않음. */
+/** 처리 권한 칸 — 권한 이름 + 운영자 기본 권한에 들어 있으면 「운영자 기본」 표식 (감사 A1) */
+export function SettlementPermissionCell({ permission }: { permission: SettlementPermission }) {
+  const { t } = useI18n();
+  const operatorDefault =
+    permission !== "master" && (DEFAULT_PERMISSIONS_BY_ROLE.operator as readonly string[]).includes(permission);
+  return (
+    <span className="inline-flex items-center gap-1" data-settlement-permission={permission}>
+      {t(PERMISSION_KEYS[permission])}
+      {operatorDefault ? <FlagBadge tone="warning">{t("admin_fin_settle_perm_operator_default")}</FlagBadge> : null}
+    </span>
+  );
+}
+
+type FetchState<T> = { query: string | null; data: T | null; error: string | null; status?: number; loading: boolean };
+
+/**
+ * 결제·정산 API 1회 읽기 — 주소(query)가 바뀌면 다시 읽고, 늦게 온 이전 응답은 버린다. query null = 읽지 않음.
+ * 다른 주소로 받은 결과(예: 닫았다 다시 연 정산서의 이전 기간)는 새 주소 결과가 올 때까지 보이지 않는다.
+ */
 export function useSettlementFetch<T>(query: string | null, pick: "data" | "root" = "data") {
-  const [state, setState] = useState<FetchState<T>>({ data: null, error: null, loading: query != null });
+  const [state, setState] = useState<FetchState<T>>({ query: null, data: null, error: null, loading: query != null });
   const seq = useRef(0);
 
   const load = useCallback(async () => {
@@ -71,12 +95,12 @@ export function useSettlementFetch<T>(query: string | null, pick: "data" | "root
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; data?: unknown };
       if (id !== seq.current) return;
       if (!res.ok || !json.ok) {
-        setState({ data: null, error: adminSafeErrorCode(json.error, "load_failed"), status: res.status, loading: false });
+        setState({ query, data: null, error: adminSafeErrorCode(json.error, "load_failed"), status: res.status, loading: false });
         return;
       }
-      setState({ data: (pick === "root" ? json : json.data) as T, error: null, loading: false });
+      setState({ query, data: (pick === "root" ? json : json.data) as T, error: null, loading: false });
     } catch {
-      if (id === seq.current) setState({ data: null, error: "network_error", loading: false });
+      if (id === seq.current) setState({ query, data: null, error: "network_error", loading: false });
     }
   }, [query, pick]);
 
@@ -84,7 +108,14 @@ export function useSettlementFetch<T>(query: string | null, pick: "data" | "root
     void load();
   }, [load]);
 
-  return { ...state, reload: load };
+  const same = state.query === query;
+  return {
+    data: same ? state.data : null,
+    error: same ? state.error : null,
+    status: same ? state.status : undefined,
+    loading: state.loading || !same,
+    reload: load,
+  };
 }
 
 export type SettlementTile = {

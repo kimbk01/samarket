@@ -1,15 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
-import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs, adminTabPanelId, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { financeArchiveHref } from "@/lib/finance/routes";
+import type { ArchiveBackupItem } from "@/lib/finance/archive/archive-backup";
 import {
+  SETTLEMENT_DEFAULT_UNIT,
   SETTLEMENT_QUEUE_ITEMS,
   formatSettlementInt,
   formatSettlementPhp,
@@ -17,6 +18,7 @@ import {
   isSettlementUuid,
   num,
   parseSettlementDay,
+  parseSettlementIncludeTest,
   parseSettlementUnit,
   presetOfRange,
   queueItemAmount,
@@ -39,6 +41,8 @@ import { SettlementActionsPanel } from "@/components/admin/finance/settlement/Se
 
 const TAB_IDS = ["member", "store", "queue", "actions"] as const;
 type TabId = (typeof TAB_IDS)[number];
+/** 보관 기록 탭 = 압축 보관함 화면(/admin/finance/archive)으로 이동 */
+const ARCHIVE_TAB = "archive";
 const TABS_ID_BASE = "admin-finance-settlement";
 
 /** 예전 처리 대기 링크(`/admin/finance#action-required` 등)는 처리 대기 탭으로 연다 */
@@ -48,8 +52,10 @@ type SummaryRoot = { member: MemberLedgerPage; store: StoreLedgerPage; queue: Se
 
 /**
  * 결제·정산 한 화면 (/admin/finance) — 시안 docs/audit/admin-finance-settlement-mockup-2026-12-01.html
- * 위: 기간(필리핀 날짜) · 요약 띠(회원 | 매장) · 탭 [회원] [매장] [처리 대기] [관리자 조치] [보관 기록 →].
- * 주소: tab · from · to · unit · member · store (뒤로 가기로 목록 복귀).
+ * 위: [운영 현재 | 삭제 전 보관 기록] · 기간(필리핀 날짜) · [이번 달 | 지난달 | 전체] · [실제 | 시험 포함] ·
+ *     요약 띠(회원 | 매장) · 탭 [회원] [매장] [처리 대기] [관리자 조치] [보관 기록].
+ * 「삭제 전 보관 기록」·「보관 기록」 탭 = 압축 보관함 화면(/admin/finance/archive).
+ * 주소: tab · from · to · unit(기본 월) · test · member · store (뒤로 가기로 목록 복귀).
  */
 export function AdminFinanceSettlementView() {
   const { t, language } = useI18n();
@@ -61,6 +67,7 @@ export function AdminFinanceSettlementView() {
   const from = parseSettlementDay(sp.get("from"));
   const to = parseSettlementDay(sp.get("to"));
   const unit = parseSettlementUnit(sp.get("unit"));
+  const includeTest = parseSettlementIncludeTest(sp.get("test"));
   const tabRaw = sp.get("tab") ?? "";
   const tab: TabId = (TAB_IDS as readonly string[]).includes(tabRaw) ? (tabRaw as TabId) : "member";
   const memberId = isSettlementUuid(sp.get("member")) ? String(sp.get("member")).trim() : null;
@@ -85,15 +92,31 @@ export function AdminFinanceSettlementView() {
     if (!sp.get("tab") && QUEUE_HASHES.has(window.location.hash)) patch({ tab: "queue" });
   }, [patch, sp]);
 
-  const summaryQuery = settlementQuery({ view: "summary", from, to });
+  const summaryQuery = settlementQuery({ view: "summary", from, to, test: includeTest });
   const summary = useSettlementFetch<SummaryRoot>(summaryQuery, "root");
   const actions = useSettlementFetch<SettlementActionPage>(settlementQuery({ view: "actions", limit: 1 }));
+  const [archiveCount, setArchiveCount] = useState<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    // 보관 기록 표 수 — 최고관리자만 읽을 수 있다(그 외는 숫자 없이 탭만)
+    void fetch("/api/admin/finance/archive", { credentials: "include", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { ok?: boolean; items?: ArchiveBackupItem[] } | null) => {
+        if (alive && j?.ok && Array.isArray(j.items)) setArchiveCount(j.items.length);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   const setPreset = (p: SettlementPreset) => {
     const r = settlementPresetRange(p);
     patch({ from: r.from, to: r.to });
   };
-  const setUnit = (u: SettlementUnit) => patch({ unit: u === "day" ? null : u });
+  const setUnit = (u: SettlementUnit) => patch({ unit: u === SETTLEMENT_DEFAULT_UNIT ? null : u });
+  const setIncludeTest = (v: boolean) => patch({ test: v ? "1" : null });
+  const goArchive = () => router.push(financeArchiveHref());
   const goTab = (id: TabId) => patch({ tab: id === "member" ? null : id, member: null, store: null }, "push");
 
   const m = summary.data?.member;
@@ -113,6 +136,7 @@ export function AdminFinanceSettlementView() {
       label: t("admin_fin_settle_tab_actions"),
       count: actions.data ? actions.data.groups.reduce((a, g) => a + num(g.count), 0) : null,
     },
+    { id: ARCHIVE_TAB, label: t("admin_fin_settle_tab_archive"), count: archiveCount },
   ];
 
   const period = periodText(from, to, t("admin_fin_settle_period_all"));
@@ -122,6 +146,14 @@ export function AdminFinanceSettlementView() {
       <FinanceAdminNav ko={ko} />
 
       <div className="flex flex-wrap items-center gap-2" data-settlement-filter="1">
+        <span className="inline-flex flex-wrap gap-1" data-settlement-source="live">
+          <AdminChipButton selected onClick={() => undefined}>
+            {t("admin_fin_settle_src_live")}
+          </AdminChipButton>
+          <AdminChipButton selected={false} onClick={goArchive} data-settlement-source-archive="1">
+            {t("admin_fin_settle_src_archive")}
+          </AdminChipButton>
+        </span>
         <input
           type="date"
           aria-label={t("admin_fin_settle_from_aria")}
@@ -151,6 +183,14 @@ export function AdminFinanceSettlementView() {
               {t(key)}
             </AdminChipButton>
           ))}
+        </span>
+        <span className="inline-flex flex-wrap gap-1" data-settlement-test={includeTest ? "1" : "0"}>
+          <AdminChipButton selected={!includeTest} onClick={() => setIncludeTest(false)}>
+            {t("admin_fin_settle_mode_real")}
+          </AdminChipButton>
+          <AdminChipButton selected={includeTest} onClick={() => setIncludeTest(true)}>
+            {t("admin_fin_settle_mode_test")}
+          </AdminChipButton>
         </span>
       </div>
 
@@ -182,7 +222,7 @@ export function AdminFinanceSettlementView() {
                   note: (
                     <>
                       {t("admin_fin_settle_count_n", { n: formatSettlementInt(m.totals?.charge_count) })}
-                      {num(m.totals?.sandbox_php) > 0
+                      {!includeTest && num(m.totals?.sandbox_php) > 0
                         ? ` · ${t("admin_fin_settle_sandbox_excluded", { amount: formatSettlementPhp(m.totals?.sandbox_php) })}`
                         : null}
                     </>
@@ -256,22 +296,14 @@ export function AdminFinanceSettlementView() {
         </div>
       )}
 
-      <div className="flex min-w-0 items-end gap-2 border-b border-sam-border">
-        <div className="min-w-0 flex-1">
-          <AdminTabs
-            tabs={tabs}
-            ariaLabel={t("admin_fin_settle_tabs_aria")}
-            value={tab}
-            syncUrl={false}
-            idBase={TABS_ID_BASE}
-            onChange={(id) => goTab(id as TabId)}
-            className="!border-b-0"
-          />
-        </div>
-        <AdminActionLink href={financeArchiveHref()} variant="ghost" size="sm" className="mb-1 shrink-0" data-settlement-archive-link="1">
-          {t("admin_fin_settle_tab_archive")}
-        </AdminActionLink>
-      </div>
+      <AdminTabs
+        tabs={tabs}
+        ariaLabel={t("admin_fin_settle_tabs_aria")}
+        value={tab}
+        syncUrl={false}
+        idBase={TABS_ID_BASE}
+        onChange={(id) => (id === ARCHIVE_TAB ? goArchive() : goTab(id as TabId))}
+      />
 
       <div id={adminTabPanelId(TABS_ID_BASE, tab)} role="tabpanel" className="min-w-0">
         {tab === "member" ? (
@@ -279,6 +311,7 @@ export function AdminFinanceSettlementView() {
             from={from}
             to={to}
             unit={unit}
+            includeTest={includeTest}
             onUnit={setUnit}
             memberId={memberId}
             onOpenMember={(id) => patch({ member: id }, "push")}
@@ -288,6 +321,7 @@ export function AdminFinanceSettlementView() {
             from={from}
             to={to}
             unit={unit}
+            includeTest={includeTest}
             onUnit={setUnit}
             storeId={storeId}
             onOpenStore={(id) => patch({ store: id }, "push")}

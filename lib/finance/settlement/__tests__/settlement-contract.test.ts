@@ -9,17 +9,23 @@ import {
   formatSettlementPhp2,
   isOrderAmountMismatch,
   isSandboxPointCharge,
+  isTestStoreKind,
+  SETTLEMENT_QUEUE_ITEMS,
   orderCheckBadges,
   orderExpectedPayment,
   orderFeeBasePhp,
+  orderFeeStandard7Php,
   orderStoreFinalPhp,
   parseSettlementDay,
+  parseSettlementIncludeTest,
   parseSettlementUnit,
   pointLedgerSettlementCategory,
   presetOfRange,
   queueItemAmount,
   settlementActionAmount,
+  settlementActionPermission,
   settlementActionSide,
+  settlementActionUnit,
   settlementBucketLabel,
   settlementBucketRange,
   settlementPresetRange,
@@ -71,7 +77,12 @@ describe("결제·정산 — 기간·묶음 (필리핀 날짜)", () => {
   it("단위·날짜 파싱", () => {
     expect(parseSettlementUnit("week")).toBe("week");
     expect(parseSettlementUnit("MONTH")).toBe("month");
-    expect(parseSettlementUnit("year")).toBe("day");
+    // 기본 묶음 = 월 (시안 S.unit = "m")
+    expect(parseSettlementUnit("year")).toBe("month");
+    expect(parseSettlementUnit(null)).toBe("month");
+    expect(parseSettlementIncludeTest("1")).toBe(true);
+    expect(parseSettlementIncludeTest("true")).toBe(false);
+    expect(parseSettlementIncludeTest(null)).toBe(false);
     expect(parseSettlementDay("2026-12-01")).toBe("2026-12-01");
     expect(parseSettlementDay("2026-02-30")).toBeNull();
     expect(parseSettlementDay("2026-1-01")).toBeNull();
@@ -164,12 +175,21 @@ describe("결제·정산 — 매장 금액 공식 (계약 계산 사례)", () =>
 
   it("주문 확인 표시 — 금액 불일치 · 쿠폰 기록 없음 · 상품권 되돌림", () => {
     expect(orderCheckBadges(fact())).toEqual([]);
-    expect(orderCheckBadges(fact({ payment: 600, coupon_record: false }))).toEqual(["mismatch", "no_coupon_record"]);
-    expect(orderCheckBadges(fact({ gift_reversed: true, gift_reversed_amount: 300, gift_order: 300 }))).toEqual(["gift_reversed"]);
-    expect(orderCheckBadges(fact({ store_coupon: 0, platform_coupon: 0, payment: 750, coupon_reversed: true }))).toEqual([
-      "coupon_zero_on_order",
-      "coupon_reversed",
+    expect(orderCheckBadges(fact({ payment: 600, coupon_record: false, fee_standard_minor: 6500 }))).toEqual([
+      "mismatch",
+      "no_coupon_record",
     ]);
+    expect(orderCheckBadges(fact({ gift_reversed: true, gift_reversed_amount: 300, gift_order: 300 }))).toEqual(["gift_reversed"]);
+    expect(
+      orderCheckBadges(fact({ store_coupon: 0, platform_coupon: 0, payment: 750, coupon_reversed: true, fee_standard_minor: 7300 }))
+    ).toEqual(["coupon_reversed", "coupon_zero_on_order"]);
+  });
+
+  it("정상 수수료 ≠ 7% 표시 — min(기준액, floor(기준액 × 7%)) 와 다를 때만 (수수료 기록 있는 주문)", () => {
+    expect(orderFeeStandard7Php(fact())).toBe(66);
+    expect(orderFeeStandard7Php(fact({ payment: 999, gift_order: 0, platform_coupon: 0 }))).toBe(69);
+    expect(orderCheckBadges(fact({ fee_standard_minor: 3500 }))).toEqual(["fee_not_standard"]);
+    expect(orderCheckBadges(fact({ fee_standard_minor: 3500, has_fee: false }))).toEqual([]);
   });
 });
 
@@ -210,6 +230,42 @@ describe("결제·정산 — 처리 대기 · 관리자 조치 · 표시", () =>
     expect(settlementActionSide("admin_point_credit", "user_points")).toBe("member");
     expect(settlementActionSide("approve", "point_charge_request")).toBe("member");
     expect(settlementActionSide("business_cash_charge.approve", "business_cash_charge_request")).toBe("store");
+  });
+
+  it("관리자 조치 권한·금액 단위 — 처리 API 의 권한 확인과 같음", () => {
+    expect(settlementActionPermission("admin_point_credit", "user_points")).toBe("point");
+    expect(settlementActionPermission("approve", "point_charge_request")).toBe("point");
+    expect(settlementActionPermission("business_cash.admin_adjust", "store")).toBe("master");
+    expect(settlementActionPermission("store_commission.refund_approve", "store_sale_fee_obligation")).toBe("master");
+    expect(settlementActionPermission("business_cash_charge.approve", "business_cash_charge_request")).toBe("business");
+    expect(settlementActionPermission("coin_withdrawal.reject", "coin_withdrawal_request")).toBe("business");
+    expect(settlementActionUnit("admin_point_debit", "user_points")).toBe("P");
+    expect(settlementActionUnit("store_coin.admin_adjust", "store")).toBe("Coin");
+    expect(settlementActionUnit("business_cash.admin_adjust", "store")).toBe("PHP");
+    const perms = Object.fromEntries(SETTLEMENT_QUEUE_ITEMS.map((i) => [i.key, i.permission]));
+    expect(perms).toEqual({
+      point_charge: "point",
+      cash_charge: "business",
+      coin_withdrawal: "business",
+      gift_payout: "business",
+      fee_review: "master",
+      platform_coupon: "business",
+    });
+  });
+
+  it("시험 매장 = store_kind legacy_test (DB 20271202150000 과 같은 조건)", () => {
+    expect(isTestStoreKind("legacy_test")).toBe(true);
+    expect(isTestStoreKind("sample")).toBe(false);
+    expect(isTestStoreKind("real")).toBe(false);
+    expect(isTestStoreKind(null)).toBe(false);
+    const sql = readFileSync(
+      path.join(process.cwd(), "supabase/migrations/20271202150000_admin_finance_settlement_test_balance.sql"),
+      "utf8"
+    );
+    expect(sql).toContain("s.store_kind <> 'legacy_test'");
+    expect(sql).toContain("public.business_cash_accounts");
+    expect(sql).toContain("public.store_economic_point_accounts");
+    expect(sql).not.toMatch(/\b(insert|update|delete)\s+(into|from)?\s*public\./i);
   });
 
   it("표시에는 ₱ 기호가 없고, 수수료는 소수 2자리 고정", () => {

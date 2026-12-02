@@ -9,6 +9,7 @@ import {
   clampSettlementOffset,
   isSettlementUuid,
   parseSettlementDay,
+  parseSettlementIncludeTest,
   parseSettlementUnit,
   parseSettlementView,
 } from "@/lib/finance/settlement/settlement-contract";
@@ -22,8 +23,10 @@ const ACTION_CODE = /^[a-z_]{2,64}(\.[a-z_]{2,64})?$/;
  * GET /api/admin/finance/settlement?view=… — 결제·정산 한 화면(/admin/finance) 읽기 전용 집계. business 권한.
  * DB 함수(service_role 전용, 읽기 전용): supabase/migrations/20271202140000_admin_finance_settlement_rpcs.sql
  *
- * view: summary · member_ledger · member_list · store_ledger · store_list · store_orders · queue · actions
- * 공통: from·to (YYYY-MM-DD, 필리핀 날짜, 포함) · unit (day|week|month) · limit · offset
+ * DB 보완(시험 포함·Cash·Coin 잔액·환불 건수·회원 포인트 줄·매장 정보): 20271202150000_admin_finance_settlement_test_balance.sql
+ *
+ * view: summary · member_ledger · member_list · store_ledger · store_list · store_orders · queue · actions · member_points · store_info
+ * 공통: from·to (YYYY-MM-DD, 필리핀 날짜, 포함) · unit (day|week|month) · test (1 = 시험 포함) · limit · offset
  */
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
@@ -33,10 +36,15 @@ export async function GET(req: NextRequest) {
   const view = parseSettlementView(sp.get("view"));
   if (!view) return NextResponse.json({ ok: false, error: "invalid_view" }, { status: 400 });
 
-  const from = parseSettlementDay(sp.get("from"));
-  const to = parseSettlementDay(sp.get("to"));
+  const fromRaw = (sp.get("from") ?? "").trim();
+  const toRaw = (sp.get("to") ?? "").trim();
+  const from = parseSettlementDay(fromRaw);
+  const to = parseSettlementDay(toRaw);
+  // 형식이 틀린 날짜를 「전체 기간」으로 바꿔 읽지 않는다
+  if ((fromRaw && !from) || (toRaw && !to)) return NextResponse.json({ ok: false, error: "invalid_date" }, { status: 400 });
   if (from && to && from > to) return NextResponse.json({ ok: false, error: "invalid_range" }, { status: 400 });
   const unit = parseSettlementUnit(sp.get("unit"));
+  const includeTest = parseSettlementIncludeTest(sp.get("test"));
   const offset = clampSettlementOffset(sp.get("offset"));
   const q = (sp.get("q") ?? "").trim().slice(0, 80) || null;
   const activeOnly = sp.get("active") === "1";
@@ -53,9 +61,25 @@ export async function GET(req: NextRequest) {
 
   if (view === "summary") {
     const [m, s, qc] = await Promise.all([
-      sb.rpc("admin_finance_member_ledger", { p_from: from, p_to: to, p_unit: unit, p_user_id: null, p_limit: 0, p_offset: 0 }),
-      sb.rpc("admin_finance_store_ledger", { p_from: from, p_to: to, p_unit: unit, p_store_id: null, p_limit: 0, p_offset: 0 }),
-      sb.rpc("admin_finance_queue_counts"),
+      sb.rpc("admin_finance_member_ledger", {
+        p_from: from,
+        p_to: to,
+        p_unit: unit,
+        p_user_id: null,
+        p_limit: 0,
+        p_offset: 0,
+        p_include_test: includeTest,
+      }),
+      sb.rpc("admin_finance_store_ledger", {
+        p_from: from,
+        p_to: to,
+        p_unit: unit,
+        p_store_id: null,
+        p_limit: 0,
+        p_offset: 0,
+        p_include_test: includeTest,
+      }),
+      sb.rpc("admin_finance_queue_counts", { p_include_test: includeTest }),
     ]);
     if (m.error || s.error || qc.error) {
       console.error("[finance-settlement] summary", m.error?.message ?? "", s.error?.message ?? "", qc.error?.message ?? "");
@@ -76,6 +100,7 @@ export async function GET(req: NextRequest) {
           p_user_id: userId,
           p_limit: clampSettlementLimit(sp.get("limit"), SETTLEMENT_LEDGER_PAGE_SIZE),
           p_offset: offset,
+          p_include_test: includeTest,
         },
       };
       break;
@@ -89,6 +114,7 @@ export async function GET(req: NextRequest) {
           p_active_only: activeOnly,
           p_limit: clampSettlementLimit(sp.get("limit"), SETTLEMENT_LIST_PAGE_SIZE),
           p_offset: offset,
+          p_include_test: includeTest,
         },
       };
       break;
@@ -102,6 +128,7 @@ export async function GET(req: NextRequest) {
           p_store_id: storeId,
           p_limit: clampSettlementLimit(sp.get("limit"), SETTLEMENT_LEDGER_PAGE_SIZE),
           p_offset: offset,
+          p_include_test: includeTest,
         },
       };
       break;
@@ -115,6 +142,7 @@ export async function GET(req: NextRequest) {
           p_active_only: activeOnly,
           p_limit: clampSettlementLimit(sp.get("limit"), SETTLEMENT_LIST_PAGE_SIZE),
           p_offset: offset,
+          p_include_test: includeTest,
         },
       };
       break;
@@ -132,7 +160,18 @@ export async function GET(req: NextRequest) {
       };
       break;
     case "queue":
-      rpc = { name: "admin_finance_queue_counts", args: {} };
+      rpc = { name: "admin_finance_queue_counts", args: { p_include_test: includeTest } };
+      break;
+    case "member_points":
+      if (!userId) return NextResponse.json({ ok: false, error: "user_id_required" }, { status: 400 });
+      rpc = {
+        name: "admin_finance_member_point_lines",
+        args: { p_user_id: userId, p_limit: clampSettlementLimit(sp.get("limit"), SETTLEMENT_ACTION_PAGE_SIZE), p_offset: offset },
+      };
+      break;
+    case "store_info":
+      if (!storeId) return NextResponse.json({ ok: false, error: "store_id_required" }, { status: 400 });
+      rpc = { name: "admin_finance_store_info", args: { p_store_id: storeId } };
       break;
     case "actions": {
       const action = (sp.get("action") ?? "").trim();

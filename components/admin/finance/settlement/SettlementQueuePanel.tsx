@@ -1,7 +1,6 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -13,7 +12,15 @@ import {
   type SettlementQueueCounts,
   type SettlementQueueKey,
 } from "@/lib/finance/settlement/settlement-contract";
-import { SettlementTableBox, SideBadge, TD, TD_LEFT, TH, rowGoProps } from "@/components/admin/finance/settlement/SettlementShared";
+import {
+  SettlementPermissionCell,
+  SettlementTableBox,
+  SideBadge,
+  TD,
+  TD_LEFT,
+  TH,
+  rowGoProps,
+} from "@/components/admin/finance/settlement/SettlementShared";
 
 const TASK_KEYS: Record<SettlementQueueKey, MessageKey> = {
   point_charge: "admin_fin_settle_queue_point_charge",
@@ -24,7 +31,7 @@ const TASK_KEYS: Record<SettlementQueueKey, MessageKey> = {
   platform_coupon: "admin_fin_settle_queue_platform_coupon",
 };
 
-/** 처리 대기 — 건수·금액, 줄을 누르면 기존 처리 화면 */
+/** 처리 대기 — 건수·금액(PHP)·처리 권한, 줄을 누르면 그 처리 화면 (Coin 출금은 할 일 이름에 Coin 단위) */
 export function SettlementQueuePanel({ counts }: { counts: SettlementQueueCounts | null }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -36,9 +43,8 @@ export function SettlementQueuePanel({ counts }: { counts: SettlementQueueCounts
             <th className={TH}>{t("admin_fin_settle_side_col")}</th>
             <th className={`${TH} !text-left`}>{t("admin_fin_settle_task_col")}</th>
             <th className={TH}>{t("admin_fin_settle_waiting_col")}</th>
-            <th className={TH}>{t("admin_fin_settle_amount_col")}</th>
-            <th className={`${TH} !text-left`}>{t("admin_fin_settle_unit_col")}</th>
-            <th className={`${TH} !text-left`}>{t("admin_fin_settle_open_col")}</th>
+            <th className={TH}>{t("admin_fin_settle_amount_php")}</th>
+            <th className={`${TH} !text-left`}>{t("admin_fin_settle_permission_col")}</th>
           </tr>
         </thead>
         <tbody>
@@ -58,11 +64,8 @@ export function SettlementQueuePanel({ counts }: { counts: SettlementQueueCounts
                       ? formatSettlementPhp2(amount)
                       : formatSettlementPhp(amount)}
                 </td>
-                <td className={TD_LEFT}>{item.unit === "coin" ? "Coin" : "PHP"}</td>
                 <td className={TD_LEFT}>
-                  <Link href={item.href} className="font-semibold text-[var(--admin-console-accent)] hover:underline" onClick={(e) => e.stopPropagation()}>
-                    {t("admin_fin_settle_open_link")}
-                  </Link>
+                  <SettlementPermissionCell permission={item.permission} />
                 </td>
               </tr>
             );

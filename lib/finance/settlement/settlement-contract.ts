@@ -26,6 +26,8 @@ export const SETTLEMENT_VIEWS = [
   "store_orders",
   "queue",
   "actions",
+  "member_points",
+  "store_info",
 ] as const;
 export type SettlementView = (typeof SETTLEMENT_VIEWS)[number];
 
@@ -33,9 +35,22 @@ const MANILA_OFFSET_MS = 8 * 3_600_000;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** 기본 묶음 = 월 (시안 S.unit = "m") */
+export const SETTLEMENT_DEFAULT_UNIT: SettlementUnit = "month";
+
 export function parseSettlementUnit(raw: string | null | undefined): SettlementUnit {
   const v = String(raw ?? "").trim().toLowerCase();
-  return (SETTLEMENT_UNITS as readonly string[]).includes(v) ? (v as SettlementUnit) : "day";
+  return (SETTLEMENT_UNITS as readonly string[]).includes(v) ? (v as SettlementUnit) : SETTLEMENT_DEFAULT_UNIT;
+}
+
+/** 「실제 | 시험 포함」 — 주소·API 값 「1」만 시험 포함 (시안: 시험 매장·Apple Sandbox 를 「실제」에서 뺀다) */
+export function parseSettlementIncludeTest(raw: string | null | undefined): boolean {
+  return String(raw ?? "").trim() === "1";
+}
+
+/** 시험 매장 = stores.store_kind 'legacy_test' (DB 20271202150000 과 같은 조건) */
+export function isTestStoreKind(kind: string | null | undefined): boolean {
+  return String(kind ?? "") === "legacy_test";
 }
 
 /** 「YYYY-MM-DD」 실제 달력 날짜만 (2026-02-30 거부). */
@@ -266,7 +281,10 @@ export type StoreMoneyAgg = {
   fee_charged_minor: number;
   fee_refund_minor: number;
   fee_outstanding_minor: number;
+  /** 취소 + 환불 건수 */
   cancel_count: number;
+  /** 그중 환불 건수 */
+  refund_count: number;
   cancel_amount: number;
   mismatch_count: number;
   coin_withdrawal_count: number;
@@ -290,19 +308,26 @@ export function storeNetFeePhp(r: Partial<StoreMoneyAgg>): number {
 
 export type StoreLedgerRow = StoreMoneyAgg & { b?: string; b_to?: string; stores_with_sales?: number };
 
+export type SettlementStoreRef = { id: string; name: string | null; kind?: string | null };
+
 export type StoreLedgerPage = {
   unit: SettlementUnit;
   total_buckets: number;
   totals: StoreLedgerRow;
   store_count: number;
   gift_payable: number;
-  store: { id: string; name: string | null } | null;
+  /** 지금 Cash 잔액(센타보) — business_cash_accounts.balance_minor 합 */
+  cash_minor: number;
+  /** 지금 Coin 잔액 — store_economic_point_accounts.balance 합 */
+  coin_balance: number;
+  store: SettlementStoreRef | null;
   rows: StoreLedgerRow[];
 };
 
 export type StoreListRow = StoreMoneyAgg & {
   store_id: string;
   name: string | null;
+  kind: string | null;
   order_count: number;
   gift_payable: number;
 };
@@ -340,7 +365,7 @@ export type StoreOrderFact = {
 };
 
 export type StoreOrderSettlementPage = {
-  store: { id: string; name: string | null } | null;
+  store: SettlementStoreRef | null;
   total: number;
   rows: StoreOrderFact[];
   recent: StoreOrderFact[];
@@ -384,17 +409,55 @@ export function orderFeeBasePhp(o: Pick<StoreOrderFact, "payment" | "gift_order"
   return num(o.payment) + num(o.gift_order) + num(o.platform_coupon);
 }
 
-export type OrderCheckBadge = "mismatch" | "no_coupon_record" | "gift_reversed" | "coupon_reversed" | "coupon_zero_on_order";
+/** 판매 수수료 표준 요율 (계약 §요율 수수료: 카테고리 7%) */
+export const SETTLEMENT_STANDARD_FEE_PERCENT = 7;
+
+/** 7% 계산값 = min(기준액, floor(기준액 × 7 / 100)) — 계약 「요율 수수료」 원 단위 절사 */
+export function orderFeeStandard7Php(o: Pick<StoreOrderFact, "payment" | "gift_order" | "platform_coupon">): number {
+  const base = orderFeeBasePhp(o);
+  return Math.min(base, Math.floor((base * SETTLEMENT_STANDARD_FEE_PERCENT) / 100));
+}
+
+export type OrderCheckBadge =
+  | "mismatch"
+  | "no_coupon_record"
+  | "gift_reversed"
+  | "coupon_reversed"
+  | "coupon_zero_on_order"
+  | "fee_not_standard";
 
 export function orderCheckBadges(o: StoreOrderFact): OrderCheckBadge[] {
   const out: OrderCheckBadge[] = [];
   if (isOrderAmountMismatch(o)) out.push("mismatch");
-  if (num(o.store_coupon) + num(o.platform_coupon) > 0 && !o.coupon_record) out.push("no_coupon_record");
-  if (o.coupon_record && num(o.store_coupon) + num(o.platform_coupon) === 0) out.push("coupon_zero_on_order");
   if (o.gift_reversed) out.push("gift_reversed");
   if (o.coupon_record && o.coupon_reversed) out.push("coupon_reversed");
+  if (num(o.store_coupon) + num(o.platform_coupon) > 0 && !o.coupon_record) out.push("no_coupon_record");
+  if (o.coupon_record && num(o.store_coupon) + num(o.platform_coupon) === 0) out.push("coupon_zero_on_order");
+  if (o.has_fee && Math.trunc(num(o.fee_standard_minor)) !== Math.round(orderFeeStandard7Php(o) * 100)) out.push("fee_not_standard");
   return out;
 }
+
+// ---------------------------------------------------------------------------------------------
+// 회원 「내 포인트」 줄 · 매장 운영 정보
+// ---------------------------------------------------------------------------------------------
+
+export type MemberPointLine = { d: string; cat: MemberPointCategory; amount: number; n: number };
+export type MemberPointLinesPage = {
+  balance: number;
+  member: { id: string; name: string | null } | null;
+  total: number;
+  rows: MemberPointLine[];
+};
+
+export type StoreInfoWithdrawal = { created_at: string; status: string; amount: number };
+export type StoreInfoPage = {
+  store: SettlementStoreRef | null;
+  order_count: number;
+  first_order_at: string | null;
+  last_order_at: string | null;
+  withdrawal_count: number;
+  withdrawals: StoreInfoWithdrawal[];
+};
 
 // ---------------------------------------------------------------------------------------------
 // 처리 대기 · 관리자 조치
@@ -413,19 +476,49 @@ export type SettlementQueueKey = keyof SettlementQueueCounts;
 export type SettlementAmountUnit = "php" | "php_minor" | "coin";
 
 /** 처리 대기 줄 → 기존 처리 화면 (모두 app/admin 아래 실제 라우트) */
+/**
+ * 처리 권한 — 그 처리 API 가 확인하는 권한 (point·business = 관리자 권한 키, master = 최고관리자만 · requireSuperAdmin).
+ * 근거: point-charges(point) · business-cash-charges·coin-withdrawals·gift promo settle(business) ·
+ * store-commission-ledger/adjustments·store-finance/adjust·apple-iap(requireSuperAdmin)
+ */
+export type SettlementPermission = "point" | "business" | "master";
+
 export const SETTLEMENT_QUEUE_ITEMS: readonly {
   key: SettlementQueueKey;
   side: "member" | "store";
   href: string;
   unit: SettlementAmountUnit;
+  permission: SettlementPermission;
 }[] = [
-  { key: "point_charge", side: "member", href: "/admin/point-charges", unit: "php" },
-  { key: "cash_charge", side: "store", href: "/admin/delivery-ads/cash-charges", unit: "php_minor" },
-  { key: "coin_withdrawal", side: "store", href: financeWithdrawalsHref(), unit: "coin" },
-  { key: "gift_payout", side: "store", href: "/admin/gift-certificates?tab=ledger&ledger=settlement", unit: "php" },
-  { key: "fee_review", side: "store", href: "/admin/store-settlements?tab=review", unit: "php_minor" },
-  { key: "platform_coupon", side: "store", href: "/admin/store-settlements?tab=payable", unit: "php" },
+  { key: "point_charge", side: "member", href: "/admin/point-charges", unit: "php", permission: "point" },
+  { key: "cash_charge", side: "store", href: "/admin/delivery-ads/cash-charges", unit: "php_minor", permission: "business" },
+  { key: "coin_withdrawal", side: "store", href: financeWithdrawalsHref(), unit: "coin", permission: "business" },
+  { key: "gift_payout", side: "store", href: "/admin/gift-certificates?tab=ledger&ledger=settlement", unit: "php", permission: "business" },
+  { key: "fee_review", side: "store", href: "/admin/store-settlements?tab=review", unit: "php_minor", permission: "master" },
+  { key: "platform_coupon", side: "store", href: "/admin/store-settlements?tab=payable", unit: "php", permission: "business" },
 ];
+
+/** 관리자 조치 → 그 조치를 할 수 있는 권한 */
+export function settlementActionPermission(action: string, targetType: string): SettlementPermission {
+  if (action.startsWith("admin_point_")) return "point";
+  if (targetType === "point_charge_request") return "point";
+  if (
+    action.startsWith("apple_iap.") ||
+    action === "business_cash.admin_adjust" ||
+    action === "store_coin.admin_adjust" ||
+    action.startsWith("store_commission.")
+  ) {
+    return "master";
+  }
+  return "business";
+}
+
+/** 관리자 조치 금액 단위 — 포인트 = P, Coin 조치 = Coin, 그 외 = PHP */
+export function settlementActionUnit(action: string, targetType: string): "P" | "Coin" | "PHP" {
+  if (settlementActionSide(action, targetType) === "member") return "P";
+  if (action.startsWith("store_coin.") || action.startsWith("coin_withdrawal.")) return "Coin";
+  return "PHP";
+}
 
 export function queueItemAmount(counts: SettlementQueueCounts | null, key: SettlementQueueKey): { count: number; amount: number } {
   const c = counts?.[key] as { count?: number; amount?: number; amount_minor?: number } | undefined;

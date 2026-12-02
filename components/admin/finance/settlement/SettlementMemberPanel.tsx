@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { resolveAdminApiErrorMessage } from "@/lib/admin/admin-api-error-i18n";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -23,6 +24,7 @@ import {
   type MemberLedgerPage,
   type MemberListPage,
   type MemberPointCategory,
+  type MemberPointLinesPage,
   type SettlementUnit,
 } from "@/lib/finance/settlement/settlement-contract";
 import {
@@ -103,18 +105,20 @@ export function MemberLedgerTable({
   to,
   unit,
   userId,
+  includeTest,
   onOpenStatement,
 }: {
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
   userId: string | null;
+  includeTest: boolean;
   onOpenStatement: (range: { from: string; to: string }) => void;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const weekdays = useWeekdayNames();
-  const key = `${from}|${to}|${unit}|${userId}`;
+  const key = `${from}|${to}|${unit}|${userId}|${includeTest}`;
   const [offset, setOffset] = useState(0);
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
@@ -127,6 +131,7 @@ export function MemberLedgerTable({
     to,
     unit,
     user_id: userId,
+    test: includeTest,
     limit: SETTLEMENT_LEDGER_PAGE_SIZE,
     offset,
   });
@@ -176,15 +181,25 @@ export function MemberLedgerTable({
 }
 
 /** 회원 목록 — 원장·충전 기록이 있는 회원, 검색, 보유 포인트 많은 순 */
-function MemberList({ from, to, onOpenMember }: { from: string | null; to: string | null; onOpenMember: (id: string) => void }) {
+function MemberList({
+  from,
+  to,
+  includeTest,
+  onOpenMember,
+}: {
+  from: string | null;
+  to: string | null;
+  includeTest: boolean;
+  onOpenMember: (id: string) => void;
+}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}`);
-  if (prevPeriod !== `${from}|${to}`) {
-    setPrevPeriod(`${from}|${to}`);
+  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${includeTest}`);
+  if (prevPeriod !== `${from}|${to}|${includeTest}`) {
+    setPrevPeriod(`${from}|${to}|${includeTest}`);
     setOffset(0);
   }
   useEffect(() => {
@@ -194,7 +209,7 @@ function MemberList({ from, to, onOpenMember }: { from: string | null; to: strin
     }, 300);
     return () => window.clearTimeout(id);
   }, [input]);
-  const query = settlementQuery({ view: "member_list", from, to, q, limit: SETTLEMENT_LIST_PAGE_SIZE, offset });
+  const query = settlementQuery({ view: "member_list", from, to, q, test: includeTest, limit: SETTLEMENT_LIST_PAGE_SIZE, offset });
   const { data, error, status, loading, reload } = useSettlementFetch<MemberListPage>(query);
 
   return (
@@ -255,7 +270,7 @@ function MemberList({ from, to, onOpenMember }: { from: string | null; to: strin
                   <td className={`${TD} ${negClass(num(r.net))}`}>{formatSettlementInt(r.net, { signed: true })}</td>
                   <td className={`${TD_LEFT} space-x-1`}>
                     {num(r.balance) < 0 ? <FlagBadge tone="danger">{t("admin_fin_settle_badge_negative")}</FlagBadge> : null}
-                    {num(r.sandbox_php) > 0 ? <FlagBadge tone="warning">{t("admin_fin_settle_badge_sandbox")}</FlagBadge> : null}
+                    {num(r.sandbox_php) > 0 ? <FlagBadge tone="neutral">{t("admin_fin_settle_badge_sandbox")}</FlagBadge> : null}
                   </td>
                 </tr>
               ))
@@ -273,21 +288,27 @@ function MemberDetail({
   from,
   to,
   unit,
+  includeTest,
   onUnit,
   onBack,
   onOpenStatement,
+  onOpenPointView,
+  onOpenAdjust,
 }: {
   userId: string;
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
+  includeTest: boolean;
   onUnit: (u: SettlementUnit) => void;
   onBack: () => void;
   onOpenStatement: (range: { from: string; to: string }) => void;
+  onOpenPointView: () => void;
+  onOpenAdjust: (current: { name: string; balance: number }) => void;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  const query = settlementQuery({ view: "member_ledger", from, to, unit, user_id: userId, limit: 1 });
+  const query = settlementQuery({ view: "member_ledger", from, to, unit, user_id: userId, test: includeTest, limit: 1 });
   const { data, error, status, reload } = useSettlementFetch<MemberLedgerPage>(query);
   const name = data?.member?.name || t("admin_fin_settle_unknown_name");
   const tot = data?.totals;
@@ -303,12 +324,18 @@ function MemberDetail({
           <span className="truncate">{name}</span>
         </h2>
         <span className="ml-auto flex flex-wrap gap-2">
-          <AdminActionLink variant="secondary" size="sm" href={`/admin/users/${encodeURIComponent(userId)}`}>
-            {t("admin_fin_settle_open_member")}
-          </AdminActionLink>
-          <AdminActionLink variant="primary" size="sm" href={`/admin/users/${encodeURIComponent(userId)}?tab=points`}>
+          <AdminActionButton variant="secondary" size="sm" onClick={onOpenPointView} data-settlement-member-view="1">
+            {t("admin_fin_settle_open_member_points")}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="primary"
+            size="sm"
+            disabled={!data}
+            onClick={() => onOpenAdjust({ name, balance: num(data?.balance) })}
+            data-settlement-member-adjust="1"
+          >
             {t("admin_fin_settle_adjust_points")}
-          </AdminActionLink>
+          </AdminActionButton>
         </span>
       </div>
       {error ? (
@@ -340,27 +367,294 @@ function MemberDetail({
         <h3 className="flex-1 text-[16px] font-semibold text-sam-fg">{t("admin_fin_settle_member_ledger")}</h3>
         <UnitChips unit={unit} onUnit={onUnit} />
       </div>
-      <MemberLedgerTable from={from} to={to} unit={unit} userId={userId} onOpenStatement={onOpenStatement} />
+      <MemberLedgerTable from={from} to={to} unit={unit} userId={userId} includeTest={includeTest} onOpenStatement={onOpenStatement} />
     </div>
+  );
+}
+
+const MV_CAT_KEYS: Record<MemberPointCategory, MessageKey> = {
+  charge: "admin_fin_settle_mv_cat_charge",
+  admin: "admin_fin_settle_mv_cat_admin",
+  reward: "admin_fin_settle_mv_cat_reward",
+  reclaim: "admin_fin_settle_mv_cat_reclaim",
+  ad: "admin_fin_settle_mv_cat_ad",
+  promotion: "admin_fin_settle_mv_cat_promotion",
+  gift: "admin_fin_settle_mv_cat_gift",
+  other: "admin_fin_settle_mv_cat_other",
+};
+
+const MV_PAGE_SIZE = 50;
+
+/** 회원 「내 포인트」 화면 — 회원 화면과 같은 원장 합계 · 날짜·분류별 줄 */
+function MemberPointViewDrawer({ userId, onClose }: { userId: string | null; onClose: () => void }) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const [offset, setOffset] = useState(0);
+  const [prevUser, setPrevUser] = useState(userId);
+  if (prevUser !== userId) {
+    setPrevUser(userId);
+    setOffset(0);
+  }
+  const { data, error, status, loading, reload } = useSettlementFetch<MemberPointLinesPage>(
+    userId ? settlementQuery({ view: "member_points", user_id: userId, limit: MV_PAGE_SIZE, offset }) : null
+  );
+  const name = data?.member?.name || t("admin_fin_settle_unknown_name");
+  return (
+    <AdminDetailDrawer
+      open={userId != null}
+      onClose={onClose}
+      ko={ko}
+      title={data ? t("admin_fin_settle_member_view_title", { name }) : t("admin_fin_settle_open_member_points")}
+    >
+      {error ? (
+        <AdminErrorState ko={ko} code={error} httpStatus={status} onRetry={() => void reload()} />
+      ) : !data ? (
+        <AdminLoadingState ko={ko} />
+      ) : (
+        <div className="mx-auto max-w-[390px] space-y-2" data-settlement-member-point-view={userId ?? ""}>
+          <div className="overflow-hidden rounded-ui-rect border border-sam-border bg-sam-surface">
+            <div className={`px-3.5 py-2.5 text-[14px] font-bold ${SIDE_TH_CLASS.member}`}>{t("admin_fin_settle_member_view_head", { name })}</div>
+            <div className="flex items-center justify-between border-b border-sam-border px-3.5 py-2.5">
+              <span className="text-[13px] text-sam-muted">{t("admin_fin_settle_member_view_available_p")}</span>
+              <span className={`text-[20px] font-bold tabular-nums ${negClass(num(data.balance))}`}>{formatSettlementInt(data.balance)}</span>
+            </div>
+            {data.rows.length === 0 ? (
+              <div className="px-3.5 py-2.5 text-[13px] text-sam-muted">{t("admin_fin_settle_member_view_empty")}</div>
+            ) : (
+              data.rows.map((r) => (
+                <div key={`${r.d}|${r.cat}`} className="flex items-center justify-between gap-2 border-b border-sam-border px-3.5 py-2.5 text-[13px]">
+                  <span>
+                    {String(r.d).slice(5)} · {t(MV_CAT_KEYS[r.cat] ?? "admin_fin_settle_mv_cat_other")} ·{" "}
+                    {t("admin_fin_settle_count_n", { n: formatSettlementInt(r.n) })}
+                  </span>
+                  <span className={`tabular-nums ${negClass(num(r.amount))}`}>{formatSettlementInt(r.amount, { signed: true })}</span>
+                </div>
+              ))
+            )}
+          </div>
+          {num(data.total) > MV_PAGE_SIZE ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-sam-muted">
+              <SettlementPager total={num(data.total)} offset={offset} pageSize={MV_PAGE_SIZE} onOffset={setOffset} disabled={loading} />
+            </div>
+          ) : null}
+          <p className="text-[12px] text-sam-muted">{t("admin_fin_settle_member_view_note")}</p>
+        </div>
+      )}
+    </AdminDetailDrawer>
+  );
+}
+
+type AdjustTarget = { userId: string; name: string; balance: number };
+
+/** 포인트 조정 — 입력 → 확인(전 → 후) → 결과. 확인 1회당 멱등 키 1개 (두 번 눌러도 1건) */
+function MemberPointAdjustDrawer({
+  target,
+  onClose,
+  onDone,
+}: {
+  target: AdjustTarget | null;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const [step, setStep] = useState<"form" | "confirm" | "done">("form");
+  const [sign, setSign] = useState<1 | -1>(1);
+  const [amountRaw, setAmountRaw] = useState("");
+  const [publicReason, setPublicReason] = useState("");
+  const [memo, setMemo] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [idemKey, setIdemKey] = useState("");
+  const [after, setAfter] = useState<number | null>(null);
+  const [prevTarget, setPrevTarget] = useState(target);
+  if (prevTarget !== target) {
+    setPrevTarget(target);
+    setStep("form");
+    setSign(1);
+    setAmountRaw("");
+    setPublicReason("");
+    setMemo("");
+    setErr("");
+    setAfter(null);
+  }
+  const amount = Math.trunc(Math.abs(Number(amountRaw) || 0));
+  const reason = publicReason.trim();
+  const expectedAfter = target ? target.balance + sign * amount : 0;
+
+  const next = () => {
+    if (!amount || reason.length < 2) {
+      setErr(t("admin_fin_settle_adjust_required"));
+      return;
+    }
+    setErr("");
+    setIdemKey(`admin_point:${crypto.randomUUID()}`);
+    setStep("confirm");
+  };
+
+  const submitAdjust = async () => {
+    if (!target || busy) return;
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch(`/api/admin/users/${encodeURIComponent(target.userId)}/points`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delta: sign * amount, reason, adminMemo: memo.trim(), idempotencyKey: idemKey }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; balance?: number | null };
+      if (!res.ok || !j.ok) {
+        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        return;
+      }
+      setAfter(j.balance ?? expectedAfter);
+      setStep("done");
+      onDone();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const fieldCls = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-[13px]";
+  const labelCls = "mb-1 mt-2.5 block text-[12px] text-sam-muted";
+
+  return (
+    <AdminDetailDrawer
+      open={target != null}
+      onClose={onClose}
+      ko={ko}
+      title={target ? t("admin_fin_settle_adjust_title", { name: target.name }) : ""}
+      dirty={step === "form" && (amountRaw !== "" || publicReason !== "" || memo !== "")}
+      pending={busy}
+      primaryActions={
+        step === "form" ? (
+          <AdminActionButton variant="primary" size="sm" onClick={next} data-settlement-adjust-next="1">
+            {t("admin_fin_settle_adjust_next")}
+          </AdminActionButton>
+        ) : step === "confirm" ? (
+          <span className="flex gap-2">
+            <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={() => setStep("form")}>
+              {t("admin_fin_settle_adjust_back")}
+            </AdminActionButton>
+            <AdminActionButton
+              variant={sign < 0 ? "danger" : "primary"}
+              size="sm"
+              disabled={busy}
+              onClick={() => void submitAdjust()}
+              data-settlement-adjust-confirm="1"
+            >
+              {t("admin_fin_settle_adjust_confirm")}
+            </AdminActionButton>
+          </span>
+        ) : (
+          <AdminActionButton variant="secondary" size="sm" onClick={onClose}>
+            {t("admin_fin_settle_adjust_to_member")}
+          </AdminActionButton>
+        )
+      }
+    >
+      {target ? (
+        <div className="space-y-2" data-settlement-adjust-step={step}>
+          {step === "form" ? (
+            <div className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">
+              <div className="text-[13px]">
+                <b>{target.name}</b> · {t("admin_fin_settle_adjust_now_p", { n: formatSettlementInt(target.balance) })}
+              </div>
+              <label className={labelCls}>
+                {t("admin_fin_settle_adjust_kind")}
+                <select className={`${fieldCls} mt-1`} value={String(sign)} onChange={(e) => setSign(e.target.value === "-1" ? -1 : 1)}>
+                  <option value="1">{t("admin_fin_settle_adjust_credit")}</option>
+                  <option value="-1">{t("admin_fin_settle_adjust_debit")}</option>
+                </select>
+              </label>
+              <label className={labelCls}>
+                {t("admin_fin_settle_adjust_amount_p")}
+                <input
+                  className={`${fieldCls} mt-1`}
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={amountRaw}
+                  onChange={(e) => setAmountRaw(e.target.value)}
+                />
+              </label>
+              <label className={labelCls}>
+                {t("admin_fin_settle_adjust_public_reason")}
+                <input
+                  className={`${fieldCls} mt-1`}
+                  maxLength={500}
+                  placeholder={t("admin_fin_settle_adjust_reason_placeholder")}
+                  value={publicReason}
+                  onChange={(e) => setPublicReason(e.target.value)}
+                />
+              </label>
+              <label className={labelCls}>
+                {t("admin_fin_settle_adjust_memo")}
+                <textarea className={`${fieldCls} mt-1`} rows={2} maxLength={500} value={memo} onChange={(e) => setMemo(e.target.value)} />
+              </label>
+            </div>
+          ) : (
+            <SettlementCard side="neutral" title={t(step === "confirm" ? "admin_fin_settle_adjust_confirm_head" : "admin_fin_settle_adjust_done_head")}>
+              <dl className="grid grid-cols-[1fr_auto] text-[13px]">
+                {(step === "confirm"
+                  ? [
+                      { k: t("admin_fin_settle_member"), v: target.name },
+                      {
+                        k: t(sign > 0 ? "admin_fin_settle_adjust_credit_p" : "admin_fin_settle_adjust_debit_p"),
+                        v: formatSettlementInt(sign * amount, { signed: true }),
+                        neg: sign < 0,
+                      },
+                      {
+                        k: t("admin_fin_settle_adjust_before_after_p"),
+                        v: `${formatSettlementInt(target.balance)} → ${formatSettlementInt(expectedAfter)}`,
+                      },
+                      { k: t("admin_fin_settle_adjust_public_reason"), v: reason },
+                      { k: t("admin_fin_settle_adjust_memo"), v: memo.trim() || "—" },
+                      { k: t("admin_fin_settle_adjust_record_at"), v: t("admin_fin_settle_adjust_record_at_value") },
+                    ]
+                  : [
+                      { k: t("admin_fin_settle_member"), v: target.name },
+                      { k: t("admin_fin_settle_adjust_result_p"), v: formatSettlementInt(after ?? expectedAfter) },
+                    ]
+                ).map((row) => (
+                  <div key={row.k} className="contents">
+                    <dt className="border-b border-sam-border px-3 py-1.5">{row.k}</dt>
+                    <dd className={`border-b border-sam-border px-3 py-1.5 text-right font-semibold tabular-nums ${"neg" in row && row.neg ? "text-sam-danger" : ""}`}>
+                      {row.v}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </SettlementCard>
+          )}
+          {err ? <p className="text-[12px] font-semibold text-sam-danger">{err}</p> : null}
+        </div>
+      ) : null}
+    </AdminDetailDrawer>
   );
 }
 
 /** 회원 정산서 (기간 하나) — 그 기간 변동이 있는 회원 목록. 하루면 전날·다음날 이동 */
 function MemberStatementDrawer({
   range,
+  includeTest,
   onRange,
   onClose,
   onOpenMember,
 }: {
   range: { from: string; to: string } | null;
+  includeTest: boolean;
   onRange: (r: { from: string; to: string }) => void;
   onClose: () => void;
   onOpenMember: (id: string) => void;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  const totalsQuery = range ? settlementQuery({ view: "member_ledger", from: range.from, to: range.to, limit: 1 }) : null;
-  const listQuery = range ? settlementQuery({ view: "member_list", from: range.from, to: range.to, active: true, limit: 200 }) : null;
+  const totalsQuery = range ? settlementQuery({ view: "member_ledger", from: range.from, to: range.to, test: includeTest, limit: 1 }) : null;
+  const listQuery = range
+    ? settlementQuery({ view: "member_list", from: range.from, to: range.to, test: includeTest, active: true, limit: 200 })
+    : null;
   const totals = useSettlementFetch<MemberLedgerPage>(totalsQuery);
   const list = useSettlementFetch<MemberListPage>(listQuery);
   const isDay = range != null && range.from === range.to;
@@ -441,6 +735,7 @@ export function SettlementMemberPanel({
   from,
   to,
   unit,
+  includeTest,
   onUnit,
   memberId,
   onOpenMember,
@@ -448,6 +743,7 @@ export function SettlementMemberPanel({
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
+  includeTest: boolean;
   onUnit: (u: SettlementUnit) => void;
   memberId: string | null;
   onOpenMember: (id: string | null) => void;
@@ -455,9 +751,14 @@ export function SettlementMemberPanel({
   const { t } = useI18n();
   const [view, setView] = useState<"ledger" | "list">("ledger");
   const [statement, setStatement] = useState<{ from: string; to: string } | null>(null);
+  const [pointView, setPointView] = useState<string | null>(null);
+  const [adjust, setAdjust] = useState<AdjustTarget | null>(null);
+  const [rev, setRev] = useState(0);
   const openMember = useCallback(
     (id: string) => {
       setStatement(null);
+      setPointView(null);
+      setAdjust(null);
       setView("list");
       onOpenMember(id);
     },
@@ -468,10 +769,14 @@ export function SettlementMemberPanel({
     <div className="space-y-3" data-settlement-panel="member">
       {memberId ? (
         <MemberDetail
+          key={`${memberId}:${rev}`}
           userId={memberId}
           from={from}
           to={to}
           unit={unit}
+          includeTest={includeTest}
+          onOpenPointView={() => setPointView(memberId)}
+          onOpenAdjust={(cur) => setAdjust({ userId: memberId, ...cur })}
           onUnit={onUnit}
           onBack={() => {
             setView("list");
@@ -494,13 +799,21 @@ export function SettlementMemberPanel({
             {view === "ledger" ? <UnitChips unit={unit} onUnit={onUnit} /> : null}
           </div>
           {view === "ledger" ? (
-            <MemberLedgerTable from={from} to={to} unit={unit} userId={null} onOpenStatement={setStatement} />
+            <MemberLedgerTable from={from} to={to} unit={unit} userId={null} includeTest={includeTest} onOpenStatement={setStatement} />
           ) : (
-            <MemberList from={from} to={to} onOpenMember={openMember} />
+            <MemberList from={from} to={to} includeTest={includeTest} onOpenMember={openMember} />
           )}
         </>
       )}
-      <MemberStatementDrawer range={statement} onRange={setStatement} onClose={() => setStatement(null)} onOpenMember={openMember} />
+      <MemberStatementDrawer
+        range={statement}
+        includeTest={includeTest}
+        onRange={setStatement}
+        onClose={() => setStatement(null)}
+        onOpenMember={openMember}
+      />
+      <MemberPointViewDrawer userId={pointView} onClose={() => setPointView(null)} />
+      <MemberPointAdjustDrawer target={adjust} onClose={() => setAdjust(null)} onDone={() => setRev((n) => n + 1)} />
     </div>
   );
 }

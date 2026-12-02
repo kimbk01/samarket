@@ -17,6 +17,8 @@ import {
   formatSettlementPhp,
   formatSettlementPhp2,
   isOrderAmountMismatch,
+  isTestStoreKind,
+  manilaDay,
   minorToPhp,
   num,
   orderCheckBadges,
@@ -34,6 +36,7 @@ import {
   type StoreLedgerPage,
   type StoreListPage,
   type StoreMoneyAgg,
+  type StoreInfoPage,
   type StoreOrderFact,
   type StoreOrderSettlementPage,
 } from "@/lib/finance/settlement/settlement-contract";
@@ -67,7 +70,14 @@ const BADGE_KEYS: Record<OrderCheckBadge, MessageKey> = {
   gift_reversed: "admin_fin_settle_badge_gift_reversed",
   coupon_reversed: "admin_fin_settle_badge_coupon_reversed",
   coupon_zero_on_order: "admin_fin_settle_badge_coupon_zero_on_order",
+  fee_not_standard: "admin_fin_settle_badge_fee_not_standard",
 };
+
+function TestStoreBadge({ kind, long }: { kind: string | null | undefined; long?: boolean }) {
+  const { t } = useI18n();
+  if (!isTestStoreKind(kind)) return null;
+  return <FlagBadge tone="neutral">{t(long ? "admin_fin_settle_badge_test_store" : "admin_fin_settle_badge_test")}</FlagBadge>;
+}
 
 function StoreHeadCells() {
   const { t } = useI18n();
@@ -121,18 +131,20 @@ function StoreLedgerTable({
   to,
   unit,
   storeId,
+  includeTest,
   onOpenStatement,
 }: {
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
   storeId: string | null;
+  includeTest: boolean;
   onOpenStatement: (range: { from: string; to: string }) => void;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const weekdays = useWeekdayNames();
-  const key = `${from}|${to}|${unit}|${storeId}`;
+  const key = `${from}|${to}|${unit}|${storeId}|${includeTest}`;
   const [offset, setOffset] = useState(0);
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
@@ -145,6 +157,7 @@ function StoreLedgerTable({
     to,
     unit,
     store_id: storeId,
+    test: includeTest,
     limit: SETTLEMENT_LEDGER_PAGE_SIZE,
     offset,
   });
@@ -199,15 +212,25 @@ function StoreLedgerTable({
 }
 
 /** 매장 목록 — 모든 매장(주문 없는 매장 포함), 20곳씩, 검색, 매출 많은 순 */
-function StoreList({ from, to, onOpenStore }: { from: string | null; to: string | null; onOpenStore: (id: string) => void }) {
+function StoreList({
+  from,
+  to,
+  includeTest,
+  onOpenStore,
+}: {
+  from: string | null;
+  to: string | null;
+  includeTest: boolean;
+  onOpenStore: (id: string) => void;
+}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}`);
-  if (prevPeriod !== `${from}|${to}`) {
-    setPrevPeriod(`${from}|${to}`);
+  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${includeTest}`);
+  if (prevPeriod !== `${from}|${to}|${includeTest}`) {
+    setPrevPeriod(`${from}|${to}|${includeTest}`);
     setOffset(0);
   }
   useEffect(() => {
@@ -217,7 +240,7 @@ function StoreList({ from, to, onOpenStore }: { from: string | null; to: string 
     }, 300);
     return () => window.clearTimeout(id);
   }, [input]);
-  const query = settlementQuery({ view: "store_list", from, to, q, limit: SETTLEMENT_LIST_PAGE_SIZE, offset });
+  const query = settlementQuery({ view: "store_list", from, to, q, test: includeTest, limit: SETTLEMENT_LIST_PAGE_SIZE, offset });
   const { data, error, status, loading, reload } = useSettlementFetch<StoreListPage>(query);
 
   return (
@@ -264,7 +287,7 @@ function StoreList({ from, to, onOpenStore }: { from: string | null; to: string 
               data.rows.map((r) => (
                 <tr key={r.store_id} {...rowGoProps(() => onOpenStore(r.store_id))} data-settlement-store={r.store_id}>
                   <td className={TD}>
-                    <SideBadge side="store">{t("admin_fin_settle_store")}</SideBadge> {r.name || "—"}
+                    <SideBadge side="store">{t("admin_fin_settle_store")}</SideBadge> {r.name || "—"} <TestStoreBadge kind={r.kind} />
                     {num(r.mismatch_count) > 0 ? (
                       <>
                         {" "}
@@ -429,23 +452,31 @@ function StoreDetail({
   from,
   to,
   unit,
+  includeTest,
   onUnit,
   onBack,
   onOpenStatement,
   onOpenOrder,
+  onOpenOwnerView,
+  onOpenInfo,
 }: {
   storeId: string;
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
+  includeTest: boolean;
   onUnit: (u: SettlementUnit) => void;
   onBack: () => void;
   onOpenStatement: (range: { from: string; to: string }) => void;
   onOpenOrder: (o: StoreOrderFact) => void;
+  onOpenOwnerView: () => void;
+  onOpenInfo: () => void;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  const totals = useSettlementFetch<StoreLedgerPage>(settlementQuery({ view: "store_ledger", from, to, store_id: storeId, limit: 1 }));
+  const totals = useSettlementFetch<StoreLedgerPage>(
+    settlementQuery({ view: "store_ledger", from, to, store_id: storeId, test: includeTest, limit: 1 })
+  );
   const [offset, setOffset] = useState(0);
   const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${storeId}`);
   if (prevPeriod !== `${from}|${to}|${storeId}`) {
@@ -458,6 +489,7 @@ function StoreDetail({
   const r = totals.data?.totals;
   const giftPayable = num(totals.data?.gift_payable);
   const name = totals.data?.store?.name || orders.data?.store?.name || "—";
+  const kind = totals.data?.store?.kind ?? orders.data?.store?.kind ?? null;
 
   return (
     <div className="space-y-3" data-settlement-store-detail={storeId}>
@@ -468,11 +500,15 @@ function StoreDetail({
         <h2 className="flex min-w-0 items-center gap-2 text-[16px] font-bold text-sam-fg">
           <SideBadge side="store">{t("admin_fin_settle_store")}</SideBadge>
           <span className="truncate">{name}</span>
+          <TestStoreBadge kind={kind} long />
         </h2>
         <span className="ml-auto flex flex-wrap gap-2">
-          <AdminActionLink variant="secondary" size="sm" href={`/admin/business/${encodeURIComponent(storeId)}`}>
+          <AdminActionButton variant="secondary" size="sm" onClick={onOpenOwnerView} data-settlement-owner-view="1">
+            {t("admin_fin_settle_open_owner_view")}
+          </AdminActionButton>
+          <AdminActionButton variant="secondary" size="sm" onClick={onOpenInfo} data-settlement-store-info="1">
             {t("admin_fin_settle_open_store")}
-          </AdminActionLink>
+          </AdminActionButton>
         </span>
       </div>
       {totals.error ? (
@@ -514,7 +550,7 @@ function StoreDetail({
                 },
                 {
                   label: t("admin_fin_settle_cancel_tile"),
-                  value: formatSettlementInt(r.cancel_count),
+                  value: `${formatSettlementInt(num(r.cancel_count) - num(r.refund_count))} · ${formatSettlementInt(r.refund_count)}`,
                   note: t("admin_fin_settle_cancel_amount", { amount: formatSettlementPhp(r.cancel_amount) }),
                   side: "store",
                 },
@@ -534,10 +570,11 @@ function StoreDetail({
                   side: "store",
                 },
                 {
-                  label: t("admin_fin_settle_coin_wd_coin"),
-                  value: formatSettlementInt(r.coin_withdrawal_paid),
-                  note: t("admin_fin_settle_count_n", { n: formatSettlementInt(r.coin_withdrawal_count) }),
+                  label: t("admin_fin_settle_cash_coin_balance"),
+                  value: `${formatSettlementPhp2(minorToPhp(totals.data.cash_minor))} · ${formatSettlementInt(totals.data.coin_balance)}`,
+                  note: t("admin_fin_settle_coin_wd_n", { n: formatSettlementInt(r.coin_withdrawal_count) }),
                   side: "store",
+                  testId: "cash_coin",
                 },
               ]}
             />
@@ -624,7 +661,7 @@ function StoreDetail({
                       <td className={`${TD_LEFT} space-x-1`}>
                         {orderCheckBadges(o).map((b) => (
                           <FlagBadge key={b} tone={b === "mismatch" || b === "no_coupon_record" || b === "coupon_zero_on_order" ? "danger" : "warning"}>
-                            {t(BADGE_KEYS[b])}
+                            {t(BADGE_KEYS[b], b === "fee_not_standard" ? { std: formatSettlementPhp2(minorToPhp(o.fee_standard_minor)) } : undefined)}
                           </FlagBadge>
                         ))}
                       </td>
@@ -671,19 +708,185 @@ function StoreDetail({
         <h3 className="flex-1 text-[16px] font-semibold text-sam-fg">{t("admin_fin_settle_store_ledger")}</h3>
         <UnitChips unit={unit} onUnit={onUnit} />
       </div>
-      <StoreLedgerTable from={from} to={to} unit={unit} storeId={storeId} onOpenStatement={onOpenStatement} />
+      <StoreLedgerTable from={from} to={to} unit={unit} storeId={storeId} includeTest={includeTest} onOpenStatement={onOpenStatement} />
     </div>
+  );
+}
+
+function PhoneRow({ k, v }: { k: ReactNode; v: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-sam-border px-3.5 py-2.5 text-[13px]">
+      <span>{k}</span>
+      <b className="tabular-nums">{v}</b>
+    </div>
+  );
+}
+
+/** 사장님 「재무·정산」 화면 — 같은 기간 · 같은 계산 (관리자 결정 버튼 없음) */
+function OwnerViewDrawer({
+  storeId,
+  from,
+  to,
+  onClose,
+}: {
+  storeId: string | null;
+  from: string | null;
+  to: string | null;
+  onClose: () => void;
+}) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const totals = useSettlementFetch<StoreLedgerPage>(
+    storeId ? settlementQuery({ view: "store_ledger", from, to, store_id: storeId, limit: 1 }) : null
+  );
+  const orders = useSettlementFetch<StoreOrderSettlementPage>(
+    storeId ? settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: 200 }) : null
+  );
+  const d = totals.data;
+  const r = d?.totals;
+  const feeRows = (orders.data?.rows ?? []).filter((o) => o.has_fee);
+  const name = d?.store?.name || "—";
+  return (
+    <AdminDetailDrawer
+      open={storeId != null}
+      onClose={onClose}
+      ko={ko}
+      title={d ? t("admin_fin_settle_owner_view_title", { name }) : t("admin_fin_settle_open_owner_view")}
+    >
+      {totals.error || orders.error ? (
+        <AdminErrorState
+          ko={ko}
+          code={totals.error ?? orders.error}
+          onRetry={() => {
+            void totals.reload();
+            void orders.reload();
+          }}
+        />
+      ) : !d || !r || !orders.data ? (
+        <AdminLoadingState ko={ko} />
+      ) : (
+        <div className="mx-auto max-w-[390px] space-y-2" data-settlement-owner-view-sheet={storeId ?? ""}>
+          <div className="overflow-hidden rounded-ui-rect border border-sam-border bg-sam-surface">
+            <div className={`px-3.5 py-2.5 text-[14px] font-bold ${SIDE_TH_CLASS.store}`}>{t("admin_fin_settle_owner_view_head", { name })}</div>
+            <PhoneRow k={t("admin_fin_settle_sales_php")} v={formatSettlementPhp(r.sales)} />
+            <PhoneRow k={t("admin_fin_settle_fee_net_php")} v={formatSettlementPhp2(storeNetFeePhp(r))} />
+            <PhoneRow k={t("admin_fin_settle_fee_outstanding_php")} v={formatSettlementPhp2(minorToPhp(r.fee_outstanding_minor))} />
+            <PhoneRow k={t("admin_fin_settle_gift_payable_php")} v={formatSettlementPhp(d.gift_payable)} />
+            <PhoneRow
+              k={t("admin_fin_settle_cash_coin_balance")}
+              v={`${formatSettlementPhp2(minorToPhp(d.cash_minor))} · ${formatSettlementInt(d.coin_balance)}`}
+            />
+            <div className={`px-3.5 py-2 text-[13px] font-bold ${SIDE_TH_CLASS.store}`}>{t("admin_fin_settle_owner_view_fee_list")}</div>
+            {feeRows.length === 0 ? (
+              <div className="px-3.5 py-2.5 text-[13px] text-sam-muted">{t("admin_fin_settle_owner_view_fee_empty")}</div>
+            ) : (
+              feeRows.map((o) => (
+                <PhoneRow
+                  key={o.order_id}
+                  k={`${o.order_no ?? formatAdminShortId(o.order_id)} · ${t(orderStatusKey(o.order_status))}`}
+                  v={formatSettlementPhp2((num(o.fee_charged_minor) - num(o.fee_refund_minor)) / 100)}
+                />
+              ))
+            )}
+          </div>
+          <p className="text-[12px] text-sam-muted">
+            {t("admin_fin_settle_owner_view_note", { period: periodText(from, to, t("admin_fin_settle_period_all")) })}
+          </p>
+        </div>
+      )}
+    </AdminDetailDrawer>
+  );
+}
+
+const WD_STATUS_KEYS: Record<string, MessageKey> = {
+  PAID: "admin_fin_settle_wd_status_paid",
+  REJECTED: "admin_fin_settle_wd_status_rejected",
+  REQUESTED: "admin_fin_settle_wd_status_requested",
+  APPROVED: "admin_fin_settle_wd_status_approved",
+};
+
+/** 매장 운영 정보 — 구분 · 주문 · 첫/최근 주문 · Coin 출금 신청 */
+function StoreInfoDrawer({ storeId, onClose }: { storeId: string | null; onClose: () => void }) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const { data, error, status, reload } = useSettlementFetch<StoreInfoPage>(
+    storeId ? settlementQuery({ view: "store_info", store_id: storeId }) : null
+  );
+  const name = data?.store?.name || "—";
+  const day = (v: string | null) => {
+    const d = v ? new Date(v) : null;
+    return d && Number.isFinite(d.getTime()) ? manilaDay(d) : "—";
+  };
+  return (
+    <AdminDetailDrawer
+      open={storeId != null}
+      onClose={onClose}
+      ko={ko}
+      title={data ? t("admin_fin_settle_store_info_title", { name }) : t("admin_fin_settle_open_store")}
+      primaryActions={
+        storeId ? (
+          <AdminActionLink variant="secondary" size="sm" href={`/admin/business/${encodeURIComponent(storeId)}`}>
+            {t("admin_fin_settle_open_store_manage")}
+          </AdminActionLink>
+        ) : undefined
+      }
+    >
+      {error ? (
+        <AdminErrorState ko={ko} code={error} httpStatus={status} onRetry={() => void reload()} />
+      ) : !data ? (
+        <AdminLoadingState ko={ko} />
+      ) : (
+        <div className="space-y-3" data-settlement-store-info-sheet={storeId ?? ""}>
+          <SettlementCard side="neutral" title={t("admin_fin_settle_store_info_head")}>
+            <Kv
+              rows={[
+                { k: t("admin_fin_settle_store"), v: name },
+                {
+                  k: t("admin_fin_settle_store_info_kind"),
+                  v: t(isTestStoreKind(data.store?.kind) ? "admin_fin_settle_badge_test_store" : "admin_fin_settle_store_info_kind_normal"),
+                },
+                { k: t("admin_fin_settle_store_info_orders"), v: formatSettlementInt(data.order_count) },
+                { k: t("admin_fin_settle_store_info_first_last"), v: `${day(data.first_order_at)} · ${day(data.last_order_at)}` },
+                { k: t("admin_fin_settle_store_info_withdrawals"), v: formatSettlementInt(data.withdrawal_count) },
+              ]}
+            />
+          </SettlementCard>
+          {data.withdrawals.length > 0 ? (
+            <SettlementTableBox>
+              <thead>
+                <tr className="bg-sam-app text-sam-fg">
+                  <th className={TH}>{t("admin_fin_settle_store_info_wd_day")}</th>
+                  <th className={`${TH} !text-left`}>{t("admin_fin_settle_status")}</th>
+                  <th className={TH}>{t("admin_fin_settle_store_info_wd_amount")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.withdrawals.map((w, i) => (
+                  <tr key={`${w.created_at}|${i}`} className="bg-sam-surface">
+                    <td className={TD}>{day(w.created_at)}</td>
+                    <td className={TD_LEFT}>{t(WD_STATUS_KEYS[String(w.status).toUpperCase()] ?? "admin_fin_settle_wd_status_other")}</td>
+                    <td className={TD}>{formatSettlementInt(w.amount)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </SettlementTableBox>
+          ) : null}
+        </div>
+      )}
+    </AdminDetailDrawer>
   );
 }
 
 /** 매장 정산서 (기간 하나) — 그 기간 금액 변동이 있는 매장. 하루면 전날·다음날 */
 function StoreStatementDrawer({
   range,
+  includeTest,
   onRange,
   onClose,
   onOpenStore,
 }: {
   range: { from: string; to: string } | null;
+  includeTest: boolean;
   onRange: (r: { from: string; to: string }) => void;
   onClose: () => void;
   onOpenStore: (id: string) => void;
@@ -691,10 +894,10 @@ function StoreStatementDrawer({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const totals = useSettlementFetch<StoreLedgerPage>(
-    range ? settlementQuery({ view: "store_ledger", from: range.from, to: range.to, limit: 1 }) : null
+    range ? settlementQuery({ view: "store_ledger", from: range.from, to: range.to, test: includeTest, limit: 1 }) : null
   );
   const list = useSettlementFetch<StoreListPage>(
-    range ? settlementQuery({ view: "store_list", from: range.from, to: range.to, active: true, limit: 200 }) : null
+    range ? settlementQuery({ view: "store_list", from: range.from, to: range.to, test: includeTest, active: true, limit: 200 }) : null
   );
   const isDay = range != null && range.from === range.to;
   const r = totals.data?.totals;
@@ -777,7 +980,7 @@ function StoreStatementDrawer({
                   list.data.rows.map((row) => (
                     <tr key={row.store_id} {...rowGoProps(() => onOpenStore(row.store_id))}>
                       <td className={TD}>
-                        <SideBadge side="store">{t("admin_fin_settle_store")}</SideBadge> {row.name || "—"} ›
+                        <SideBadge side="store">{t("admin_fin_settle_store")}</SideBadge> {row.name || "—"} <TestStoreBadge kind={row.kind} /> ›
                       </td>
                       <StoreCells r={row} />
                     </tr>
@@ -796,6 +999,7 @@ export function SettlementStorePanel({
   from,
   to,
   unit,
+  includeTest,
   onUnit,
   storeId,
   onOpenStore,
@@ -803,6 +1007,7 @@ export function SettlementStorePanel({
   from: string | null;
   to: string | null;
   unit: SettlementUnit;
+  includeTest: boolean;
   onUnit: (u: SettlementUnit) => void;
   storeId: string | null;
   onOpenStore: (id: string | null) => void;
@@ -811,10 +1016,14 @@ export function SettlementStorePanel({
   const [view, setView] = useState<"ledger" | "list">("ledger");
   const [statement, setStatement] = useState<{ from: string; to: string } | null>(null);
   const [order, setOrder] = useState<StoreOrderFact | null>(null);
+  const [ownerView, setOwnerView] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const openStore = useCallback(
     (id: string) => {
       setStatement(null);
       setOrder(null);
+      setOwnerView(null);
+      setInfo(null);
       setView("list");
       onOpenStore(id);
     },
@@ -829,6 +1038,9 @@ export function SettlementStorePanel({
           from={from}
           to={to}
           unit={unit}
+          includeTest={includeTest}
+          onOpenOwnerView={() => setOwnerView(storeId)}
+          onOpenInfo={() => setInfo(storeId)}
           onUnit={onUnit}
           onBack={() => {
             setView("list");
@@ -852,13 +1064,21 @@ export function SettlementStorePanel({
             {view === "ledger" ? <UnitChips unit={unit} onUnit={onUnit} /> : null}
           </div>
           {view === "ledger" ? (
-            <StoreLedgerTable from={from} to={to} unit={unit} storeId={null} onOpenStatement={setStatement} />
+            <StoreLedgerTable from={from} to={to} unit={unit} storeId={null} includeTest={includeTest} onOpenStatement={setStatement} />
           ) : (
-            <StoreList from={from} to={to} onOpenStore={openStore} />
+            <StoreList from={from} to={to} includeTest={includeTest} onOpenStore={openStore} />
           )}
         </>
       )}
-      <StoreStatementDrawer range={statement} onRange={setStatement} onClose={() => setStatement(null)} onOpenStore={openStore} />
+      <StoreStatementDrawer
+        range={statement}
+        includeTest={includeTest}
+        onRange={setStatement}
+        onClose={() => setStatement(null)}
+        onOpenStore={openStore}
+      />
+      <OwnerViewDrawer storeId={ownerView} from={from} to={to} onClose={() => setOwnerView(null)} />
+      <StoreInfoDrawer storeId={info} onClose={() => setInfo(null)} />
       <OrderFlowDrawer
         order={order}
         onClose={() => setOrder(null)}

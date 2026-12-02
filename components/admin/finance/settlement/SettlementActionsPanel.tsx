@@ -15,12 +15,15 @@ import {
   formatSettlementPhp2,
   num,
   settlementActionAmount,
+  settlementActionPermission,
   settlementActionSide,
+  settlementActionUnit,
   settlementQuery,
   type SettlementActionGroup,
   type SettlementActionPage,
 } from "@/lib/finance/settlement/settlement-contract";
 import {
+  SettlementPermissionCell,
   SettlementPager,
   SettlementTableBox,
   SideBadge,
@@ -84,7 +87,7 @@ function ActionListDrawer({ group, onClose }: { group: SettlementActionGroup | n
         })
       : null
   );
-  const isPoint = group ? settlementActionSide(group.action, group.target_type) === "member" : false;
+  const amountUnit = group ? settlementActionUnit(group.action, group.target_type) : "PHP";
 
   return (
     <AdminDetailDrawer
@@ -108,15 +111,13 @@ function ActionListDrawer({ group, onClose }: { group: SettlementActionGroup | n
               <th className={TH}>{t("admin_fin_settle_time_col")}</th>
               <th className={`${TH} !text-left`}>{t("admin_fin_settle_actor_col")}</th>
               <th className={`${TH} !text-left`}>{t("admin_fin_settle_target_col")}</th>
-              <th className={TH}>{t("admin_fin_settle_amount_col")}</th>
-              <th className={`${TH} !text-left`}>{t("admin_fin_settle_unit_col")}</th>
+              <th className={TH}>{t("admin_fin_settle_amount_unit_col", { unit: amountUnit })}</th>
               <th className={`${TH} !text-left`}>{t("admin_fin_settle_reason_col")}</th>
             </tr>
           </thead>
           <tbody>
             {data.rows.map((r) => {
               const amt = settlementActionAmount(r);
-              const unit = !amt ? "—" : amt.decimals ? "PHP" : isPoint ? "P" : "—";
               return (
                 <tr key={r.id} className="bg-sam-surface">
                   <td className={TD}>{formatAdminManilaDateTime(r.created_at)}</td>
@@ -127,9 +128,14 @@ function ActionListDrawer({ group, onClose }: { group: SettlementActionGroup | n
                     {financeAuditTargetLabel(r.target_type, ko) ?? r.target_type} · {formatAdminShortId(r.target_id)}
                   </td>
                   <td className={`${TD} ${amt ? negClass(amt.value) : ""}`}>
-                    {!amt ? "—" : amt.decimals ? formatSettlementPhp2(amt.value) : isPoint ? formatSettlementInt(amt.value, { signed: true }) : formatSettlementPhp(amt.value)}
+                    {!amt
+                      ? "—"
+                      : amt.decimals
+                        ? formatSettlementPhp2(amt.value)
+                        : amountUnit === "PHP"
+                          ? formatSettlementPhp(amt.value)
+                          : formatSettlementInt(amt.value, { signed: amountUnit === "P" })}
                   </td>
-                  <td className={TD_LEFT}>{unit}</td>
                   <td className={`${TD_LEFT} max-w-[320px] truncate`} title={r.reason ?? ""}>
                     {r.reason || "—"}
                   </td>
@@ -168,6 +174,7 @@ export function SettlementActionsPanel({ page, error, status, onRetry }: {
             <th className={`${TH} !text-left`}>{t("admin_fin_settle_action_col")}</th>
             <th className={TH}>{t("admin_fin_settle_count_col")}</th>
             <th className={`${TH} !text-left`}>{t("admin_fin_settle_last_col")}</th>
+            <th className={`${TH} !text-left`}>{t("admin_fin_settle_action_permission_col")}</th>
           </tr>
         </thead>
         <tbody>
@@ -181,6 +188,9 @@ export function SettlementActionsPanel({ page, error, status, onRetry }: {
                 <td className={TD_LEFT}>{label(g.action, g.target_type)} ›</td>
                 <td className={TD}>{formatSettlementInt(g.count)}</td>
                 <td className={TD_LEFT}>{formatAdminManilaDateTime(g.last_at)}</td>
+                <td className={TD_LEFT}>
+                  <SettlementPermissionCell permission={settlementActionPermission(g.action, g.target_type)} />
+                </td>
               </tr>
             );
           })}
