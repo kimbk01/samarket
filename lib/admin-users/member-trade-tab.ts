@@ -45,6 +45,10 @@ export type MemberTradeListingRow = {
   moderationState: string;
   /** 판매자 노출 (none · owner_hidden · owner_deleted) */
   ownerState: string;
+  /** 가격 없는 부동산·렌터카·일자리 글의 주제별 가격 표시용 (재감사 v2 U-3) */
+  isFreeShare: boolean;
+  meta: Record<string, unknown> | null;
+  tradeType: string | null;
   createdAt: string;
   updatedAt: string | null;
 };
@@ -215,7 +219,7 @@ export async function loadMemberTradeTab(
     const { data, error } = await sb
       .from("posts")
       .select(
-        "id, title, status, seller_listing_state, moderation_state, owner_state, price, created_at, updated_at, meta_currency:meta->>currency",
+        "id, title, status, seller_listing_state, moderation_state, owner_state, price, is_free_share, trade_type, meta, created_at, updated_at, meta_currency:meta->>currency",
       )
       .eq("user_id", uid)
       .order("created_at", { ascending: false })
@@ -233,6 +237,9 @@ export async function loadMemberTradeTab(
         currency: str(row, "meta_currency") || null,
         moderationState: str(row, "moderation_state") || "visible",
         ownerState: str(row, "owner_state") || "none",
+        isFreeShare: row.is_free_share === true,
+        meta: row.meta && typeof row.meta === "object" && !Array.isArray(row.meta) ? (row.meta as Record<string, unknown>) : null,
+        tradeType: str(row, "trade_type") || null,
         createdAt: str(row, "created_at"),
         updatedAt: str(row, "updated_at") || null,
       })),

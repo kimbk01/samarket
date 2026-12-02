@@ -8,6 +8,10 @@ import { DIBAY_SERVICE_BRAND_KO as BK } from "../brand-display-ko";
 
 export const adminTradeMarketV2AMessages = {
   ko: {
+    admin_trade_v2_a_audit_act_showcase_create: "샘플 상품 추가",
+    admin_trade_v2_a_audit_act_showcase_update: "샘플 상품 수정",
+    admin_trade_v2_a_audit_act_showcase_delete: "샘플 상품 삭제",
+    admin_trade_v2_a_audit_target_showcase: "샘플 상품",
     admin_trade_v2_a_placeholder: "-",
     // §5-2 메뉴 새 묶음 이름은 회원 묶음에도 실려 `admin-member-shared.ts`(admin_menu_trade_section_goods·deals)에 둔다
 
@@ -64,6 +68,10 @@ export const adminTradeMarketV2AMessages = {
     admin_trade_v2_a_common_from_points: `${BK.MARKET} › 포인트`,
   },
   en: {
+    admin_trade_v2_a_audit_act_showcase_create: "Sample item added",
+    admin_trade_v2_a_audit_act_showcase_update: "Sample item edited",
+    admin_trade_v2_a_audit_act_showcase_delete: "Sample item deleted",
+    admin_trade_v2_a_audit_target_showcase: "Sample items",
     admin_trade_v2_a_placeholder: "-",
 
     admin_trade_v2_a_reports_desc: `Only ${B.MARKET} reports (listings, members, trade chats). Other reports are in All reports.`,

@@ -5,6 +5,8 @@
  */
 export const adminTradeMarketV2CMessages = {
   ko: {
+    admin_trade_v2_c_action_restrict_seller: "판매자 제한",
+    admin_trade_v2_c_action_restrict_buyer: "구매자 제한",
     admin_trade_v2_c_placeholder: "-",
     admin_trade_v2_c_deal_title: "거래 내역",
     admin_trade_v2_c_deal_desc: "판매자와 구매자 사이 거래를 한 줄씩 봅니다.",
@@ -65,6 +67,8 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_review_log_trade_revert: "거래 되돌리기로 숨김",
   },
   en: {
+    admin_trade_v2_c_action_restrict_seller: "Limit seller",
+    admin_trade_v2_c_action_restrict_buyer: "Limit buyer",
     admin_trade_v2_c_placeholder: "-",
     admin_trade_v2_c_deal_title: "Trades",
     admin_trade_v2_c_deal_desc: "One row per trade between a seller and a buyer.",

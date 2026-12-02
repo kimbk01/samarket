@@ -97,6 +97,10 @@ export type TradeMarketOverview = {
     withdrawnVisible: number | null;
     /** 답변 대기 이의신청 = 거래 문의 화면 `type=appeal` 처리 대기 탭과 같은 조건 */
     openAppeals: number | null;
+    /** 시안 카드 안내 줄 — 분쟁 거래 글 제목(최대 3) */
+    disputeTitles: string[];
+    /** 시안 카드 안내 줄 — 탈퇴 회원 노출 글 제목(최대 3) */
+    withdrawnVisibleTitles: string[];
   };
   posts: {
     /** 앱 노출 판매완료 = 노출 + 판매완료 + 판매완료 노출 기간 안 (앱 목록 `sold-visible-window` 와 같은 기준) */
@@ -361,11 +365,20 @@ async function loadTradeMarketOverview(
   const s = sb as Q;
   const visible = (q: Q): Q => q.eq("moderation_state", "visible").eq("owner_state", "none");
 
+  const withdrawnTitles: string[] = [];
   const withdrawnVisibleReq = (async (): Promise<number | null> => {
     const ids = await loadTradeWithdrawnSellerIds(sb);
     if (!ids.ok) {
       errors.push(`withdrawn_sellers:${ids.error}`);
       return null;
+    }
+    if (ids.ids.length > 0) {
+      const { data, error } = await visible(s.from("posts").select("title"))
+        .in("user_id", ids.ids.slice(0, WITHDRAWN_CHUNK))
+        .order("created_at", { ascending: false })
+        .limit(3);
+      if (error) errors.push(`withdrawn_titles:${error.message}`);
+      else for (const r of (data ?? []) as { title: string | null }[]) if (r.title) withdrawnTitles.push(String(r.title));
     }
     let sum = 0;
     for (let i = 0; i < ids.ids.length; i += WITHDRAWN_CHUNK) {
@@ -387,6 +400,28 @@ async function loadTradeMarketOverview(
     return { count: await headCount(q, errors, "app_visible_sold"), days: w.soldAtReady ? w.days : null };
   })();
 
+  const disputeTitlesReq = (async (): Promise<string[]> => {
+    const { data, error } = await s
+      .from("product_chats")
+      .select("post_id")
+      .in("trade_flow_status", [...TRADE_DEAL_TAB_FLOW_STATUSES.dispute])
+      .order("updated_at", { ascending: true })
+      .limit(3);
+    if (error) {
+      errors.push(`dispute_titles:${error.message}`);
+      return [];
+    }
+    const postIds = [...new Set(((data ?? []) as { post_id: string | null }[]).map((r) => r.post_id).filter(Boolean) as string[])];
+    if (postIds.length === 0) return [];
+    const { data: posts, error: pErr } = await s.from("posts").select("id, title").in("id", postIds);
+    if (pErr) {
+      errors.push(`dispute_titles:${pErr.message}`);
+      return [];
+    }
+    const byId = new Map(((posts ?? []) as { id: string; title: string | null }[]).map((p) => [p.id, String(p.title ?? "")]));
+    return postIds.map((id) => byId.get(id) ?? "").filter(Boolean);
+  })();
+
   const inactiveCatsReq = (async (): Promise<string[] | null> => {
     const { data, error } = await s.from("categories").select("name").eq("type", "trade").eq("is_active", false);
     if (error) {
@@ -396,7 +431,7 @@ async function loadTradeMarketOverview(
     return ((data ?? []) as { name: string | null }[]).map((r) => String(r.name ?? "").trim()).filter(Boolean);
   })();
 
-  const [disputes, withdrawnVisible, openAppeals, soldVisible, ownerDeletedAlsoAdminDeleted, inactiveCategoryNames, completed, soldNoBuyer, newChats] =
+  const [disputes, withdrawnVisible, openAppeals, soldVisible, ownerDeletedAlsoAdminDeleted, inactiveCategoryNames, completed, soldNoBuyer, newChats, disputeTitles] =
     await Promise.all([
       headCount(head("product_chats").in("trade_flow_status", [...TRADE_DEAL_TAB_FLOW_STATUSES.dispute]), errors, "deal_disputes"),
       withdrawnVisibleReq,
@@ -417,10 +452,11 @@ async function loadTradeMarketOverview(
       headCount(head("product_chats").in("trade_flow_status", [...TRADE_DEAL_TAB_FLOW_STATUSES.completed]), errors, "deal_completed"),
       headCount(head("posts").eq("seller_listing_state", "completed").is("sold_buyer_id", null), errors, "sold_no_buyer"),
       headCount(range(head("product_chats"), "created_at"), errors, "deal_new_chats"),
+      disputeTitlesReq,
     ]);
 
   return {
-    pending: { disputes, withdrawnVisible, openAppeals },
+    pending: { disputes, withdrawnVisible, openAppeals, disputeTitles, withdrawnVisibleTitles: withdrawnTitles },
     posts: {
       appVisibleSold: soldVisible.count,
       soldVisibleDays: soldVisible.days,

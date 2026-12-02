@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -19,8 +21,6 @@ import {
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import {
   OWNER_STORE_ADMIN_FOOTER_ACTIONS_ROW_CLASS,
-  OWNER_STORE_ADMIN_FOOTER_CANCEL_BTN_CLASS,
-  OWNER_STORE_ADMIN_FOOTER_PRIMARY_BTN_CLASS,
 } from "@/lib/business/owner-admin-footer-actions";
 import {
   runTradeSettingsSaveSequence,
@@ -458,12 +458,12 @@ export function AdminTradeSettingsPage() {
           <p className="border-b border-sam-border px-2 py-1.5 text-center text-[12px] text-sam-warning">{t("admin_settings_unsaved")}</p>
         ) : null}
         <div className={OWNER_STORE_ADMIN_FOOTER_ACTIONS_ROW_CLASS}>
-          <button type="button" className={OWNER_STORE_ADMIN_FOOTER_CANCEL_BTN_CLASS} disabled={!dirty || saving} onClick={onCancel}>
+          <AdminActionButton variant="secondary" className="flex-1" disabled={!dirty || saving} onClick={onCancel}>
             {adminCta("cancel", ko)}
-          </button>
-          <button type="submit" form="trade-settings-form" className={OWNER_STORE_ADMIN_FOOTER_PRIMARY_BTN_CLASS} disabled={!dirty || saving}>
+          </AdminActionButton>
+          <AdminActionButton type="submit" form="trade-settings-form" variant="primary" className="flex-1" disabled={!dirty || saving}>
             {adminCta("save", ko)}
-          </button>
+          </AdminActionButton>
         </div>
       </div>
     </div>

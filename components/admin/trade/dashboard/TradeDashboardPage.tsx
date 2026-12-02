@@ -56,7 +56,7 @@ type OverviewResponse = {
   byRegion?: { lguId: string | null; name: string; count: number }[] | null;
   recentActions?: { id: string; at: string; action: string; targetType: string; targetId: string; actorId: string | null }[] | null;
   market?: {
-    pending: { disputes: N; withdrawnVisible: N; openAppeals: N };
+    pending: { disputes: N; withdrawnVisible: N; openAppeals: N; disputeTitles?: string[]; withdrawnVisibleTitles?: string[] };
     posts: { appVisibleSold: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
     deals: { completed: N; soldNoBuyer: N; newChats: N };
   } | null;
@@ -267,12 +267,14 @@ export function TradeDashboardPage() {
                 label={t("admin_trade_v2_a_dash_disputes")}
                 value={n(market?.pending.disputes)}
                 href="/admin/trade-flow?tab=dispute"
+                sub={market?.pending.disputeTitles?.length ? market.pending.disputeTitles.join(" · ") : undefined}
                 danger
               />
               <MetricCard
                 label={t("admin_trade_v2_a_dash_withdrawn_visible")}
                 value={n(market?.pending.withdrawnVisible)}
                 href={postsHref("withdrawn")}
+                sub={market?.pending.withdrawnVisibleTitles?.length ? market.pending.withdrawnVisibleTitles.join(" · ") : undefined}
                 danger
               />
               <MetricCard

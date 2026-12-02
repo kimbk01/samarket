@@ -781,7 +781,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
         ) : tab === "reviews" ? (
           <ReviewsTab reviews={data?.reviews ?? []} selfHref={selfHref} />
         ) : tab === "promotions" ? (
-          <PromotionsTab postId={id} promotions={data?.promotions ?? []} />
+          <PromotionsTab sellerId={post?.user_id ?? null} promotions={data?.promotions ?? []} />
         ) : (
           <CommunityTimeline
             items={(data?.audits ?? []).map((a) => ({
@@ -1160,13 +1160,16 @@ function ReviewsTab({ reviews, selfHref }: { reviews: Review[]; selfHref: string
   );
 }
 
-function PromotionsTab({ postId, promotions }: { postId: string; promotions: Promotion[] }) {
+function PromotionsTab({ sellerId, promotions }: { sellerId: string | null; promotions: Promotion[] }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   return (
     <div className="space-y-2">
       <div className="flex justify-end">
-        <AdminActionLink href={`/admin/trade/promotions?postId=${encodeURIComponent(postId)}`} variant="secondary">
+        <AdminActionLink
+          href={`/admin/advertising/ads?group=promotion&domain=trade${sellerId ? `&advertiser=${encodeURIComponent(sellerId)}` : ""}`}
+          variant="secondary"
+        >
           {t("admin_trade_post_view_in_promotions")}
         </AdminActionLink>
       </div>

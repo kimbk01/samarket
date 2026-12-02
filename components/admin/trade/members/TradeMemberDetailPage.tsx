@@ -42,7 +42,7 @@ import {
   TradeMemberCell,
   TradeVisibilityBadges,
   formatTradePoints,
-  formatTradePrice,
+  formatTradePostPrice,
   tradeDetailHref,
   tradeErrorText,
 } from "@/components/admin/trade/kit/TradeAdminKit";
@@ -134,6 +134,9 @@ type TradeTabResponse = {
     currency?: string | null;
     moderationState?: string;
     ownerState?: string;
+    isFreeShare?: boolean;
+    meta?: Record<string, unknown> | null;
+    tradeType?: string | null;
     createdAt: string;
     updatedAt: string | null;
   }>;
@@ -235,7 +238,7 @@ function SummaryCard({ label, value, hint }: { label: string; value: ReactNode; 
   return (
     <div className="rounded-ui-rect border border-sam-border bg-sam-surface p-3" data-trade-member-card="1">
       <div className="text-[12px] text-sam-muted">{label}</div>
-      <div className="mt-1 text-[18px] font-semibold tabular-nums text-sam-fg">{value}</div>
+      <div className="mt-1 text-[20px] font-semibold tabular-nums text-sam-fg">{value}</div>
       {hint ? <div className="mt-0.5 text-[12px] text-sam-muted">{hint}</div> : null}
     </div>
   );
@@ -596,7 +599,7 @@ function TradeSection({
                             {r.title || t("admin_trade_posts_no_title")}
                           </Link>
                         </td>
-                        <td className={`${COMMUNITY_TD} whitespace-nowrap`}>{formatTradePrice(r.price, undefined, r.currency)}</td>
+                        <td className={`${COMMUNITY_TD} whitespace-nowrap`}>{formatTradePostPrice({ price: r.price, is_free_share: r.isFreeShare, meta: r.meta, trade_type: r.tradeType, title: r.title, meta_currency: r.currency })}</td>
                         <td className={COMMUNITY_TD}>
                           <TradeVisibilityBadges moderationState={r.moderationState} ownerState={r.ownerState} />
                         </td>

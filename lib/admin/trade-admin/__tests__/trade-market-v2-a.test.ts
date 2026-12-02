@@ -184,7 +184,7 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
     for (const c of reports) expect(targetTypesOf(c)).toEqual(["product", "post", "user"]);
 
     expect(o.market).not.toBeNull();
-    expect(o.market!.pending).toEqual({ disputes: 1, withdrawnVisible: 2, openAppeals: 4 });
+    expect(o.market!.pending).toEqual({ disputes: 1, withdrawnVisible: 2, openAppeals: 4, disputeTitles: [], withdrawnVisibleTitles: [] });
     expect(o.market!.deals).toEqual({ completed: 65, soldNoBuyer: 9, newChats: 3 });
     expect(o.market!.posts).toEqual({
       appVisibleSold: 0,

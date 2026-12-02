@@ -13,6 +13,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { resolveAdminHttpErrorMessage } from "@/lib/admin/resolve-admin-http-error";
 import { logAdminMutation } from "@/lib/admin/admin-perf-logger";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -177,7 +178,7 @@ export function AdminTradeFlowPage() {
   const runAction = useCallback(
     async (row: DealRow, kind: "confirm" | "revert") => {
       const confirmed = await confirmAdminAction({
-        level: "L2",
+        level: adminActionLevel(kind === "confirm" ? "approve" : "reject"),
         ko,
         title: t(kind === "confirm" ? "admin_trade_v2_c_confirm_title" : "admin_trade_v2_c_revert_title"),
         description: t(kind === "confirm" ? "admin_trade_v2_c_confirm_desc" : "admin_trade_v2_c_revert_desc", {
@@ -348,10 +349,10 @@ export function AdminTradeFlowPage() {
                   </td>
                   <td className={COMMUNITY_TD}>{r.categoryName ?? "—"}</td>
                   <td className={`${COMMUNITY_TD} max-w-[140px] truncate`}>
-                    {r.seller.withdrawn ? <AdminToneBadge tone="danger">{memberLabel(r.seller)}</AdminToneBadge> : memberLabel(r.seller)}
+                    {r.seller.withdrawn ? <AdminToneBadge tone="danger">{memberLabel(r.seller)}</AdminToneBadge> : r.seller.id ? <Link href={`/admin/trade/members/${encodeURIComponent(r.seller.id)}`} className="text-signature hover:underline">{memberLabel(r.seller)}</Link> : memberLabel(r.seller)}
                   </td>
                   <td className={`${COMMUNITY_TD} max-w-[140px] truncate`}>
-                    {r.buyer.withdrawn ? <AdminToneBadge tone="danger">{memberLabel(r.buyer)}</AdminToneBadge> : memberLabel(r.buyer)}
+                    {r.buyer.withdrawn ? <AdminToneBadge tone="danger">{memberLabel(r.buyer)}</AdminToneBadge> : r.buyer.id ? <Link href={`/admin/trade/members/${encodeURIComponent(r.buyer.id)}`} className="text-signature hover:underline">{memberLabel(r.buyer)}</Link> : memberLabel(r.buyer)}
                   </td>
                   <td className={COMMUNITY_TD}>
                     <AdminToneBadge tone={FLOW_TONE[r.tradeFlowStatus] ?? "neutral"}>{flowLabel(r.tradeFlowStatus)}</AdminToneBadge>
@@ -402,6 +403,16 @@ export function AdminTradeFlowPage() {
                       <AdminActionLink href={adminTradeDealChatHref(r, lq.selfHref)} size="sm" variant="secondary">
                         {t("admin_trade_v2_c_action_chat")}
                       </AdminActionLink>
+                      {r.tradeFlowStatus === "dispute" && r.seller.id && !r.seller.withdrawn ? (
+                        <AdminActionLink href={`/admin/trade/members/${encodeURIComponent(r.seller.id)}`} size="sm" variant="secondary">
+                          {t("admin_trade_v2_c_action_restrict_seller")}
+                        </AdminActionLink>
+                      ) : null}
+                      {r.tradeFlowStatus === "dispute" && r.buyer.id && !r.buyer.withdrawn ? (
+                        <AdminActionLink href={`/admin/trade/members/${encodeURIComponent(r.buyer.id)}`} size="sm" variant="secondary">
+                          {t("admin_trade_v2_c_action_restrict_buyer")}
+                        </AdminActionLink>
+                      ) : null}
                       {r.reportCount > 0 ? (
                         <AdminActionLink href={adminTradeDealReportsHref(r)} size="sm" variant="secondary">
                           {t("admin_trade_v2_c_action_reports")}
