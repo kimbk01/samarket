@@ -9,10 +9,10 @@
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useCommunityQueryState, CommunityTimeCell } from "@/components/admin/community/kit/CommunityAdminKit";
 import { CommunityStatsPeriodPicker } from "@/components/admin/community/dashboard/CommunityStatsPeriodPicker";
-import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
+import type { CommunityAdminLoad } from "@/components/admin/community/members/use-community-admin-data";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminUnavailableChip } from "@/components/admin/ui/AdminToneBadge";
 import { AdminErrorState, AdminLoadingState, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
@@ -226,6 +226,52 @@ function EmptyBox({ text }: { text: string }) {
   );
 }
 
+type OverviewFetchResult =
+  | { kind: "ok"; data: OverviewResponse }
+  | { kind: "error"; code: string; httpStatus: number }
+  | { kind: "aborted" };
+
+/**
+ * 대시보드 요청 1번 — 취소되면(기간을 다시 바꿈) `aborted` 로 끝나고 화면 상태를 바꾸지 않는다 (최종 감사 §6).
+ * 서버(`/api/admin/trade/overview`)는 같은 취소 신호로 사전 조회 뒤 나머지 조회를 시작하지 않는다.
+ */
+export async function fetchTradeOverviewOnce(
+  url: string,
+  signal: AbortSignal,
+  fetchImpl: typeof fetch = fetch
+): Promise<OverviewFetchResult> {
+  try {
+    const res = await fetchImpl(url, { credentials: "include", cache: "no-store", signal });
+    const json = (await res.json().catch(() => ({}))) as OverviewResponse;
+    if (signal.aborted) return { kind: "aborted" };
+    if (!res.ok || json.ok === false) return { kind: "error", code: json.error || `http_${res.status}`, httpStatus: res.status };
+    return { kind: "ok", data: json };
+  } catch {
+    if (signal.aborted) return { kind: "aborted" };
+    return { kind: "error", code: "network_error", httpStatus: 0 };
+  }
+}
+
+/** 기간이 바뀌면 이전 요청을 취소한다 — 마지막 기간의 응답만 화면에 그린다 */
+function useTradeOverview(url: string | null) {
+  const [state, setState] = useState<CommunityAdminLoad<OverviewResponse>>({ status: "loading", data: null });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!url) return;
+    const ctrl = new AbortController();
+    setState((s) => ({ status: "loading", data: s.data }));
+    void fetchTradeOverviewOnce(url, ctrl.signal).then((r) => {
+      if (r.kind === "aborted" || ctrl.signal.aborted) return;
+      // 실패해도 직전 정상 값은 지우지 않는다 (공용 조회 훅과 같은 규칙)
+      if (r.kind === "error") setState((s) => ({ status: "error", data: s.data, code: r.code, httpStatus: r.httpStatus }));
+      else setState({ status: "ok", data: r.data });
+    });
+    return () => ctrl.abort();
+  }, [url, tick]);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
+  return { state, reload };
+}
+
 export function TradeDashboardPage() {
   const { t } = useI18n();
   const q = useCommunityQueryState();
@@ -242,7 +288,7 @@ export function TradeDashboardPage() {
   }
   const periodSuffix = periodQs.toString();
 
-  const { state, reload } = useCommunityAdminJson<OverviewResponse>(
+  const { state, reload } = useTradeOverview(
     customIncomplete ? null : `/api/admin/trade/overview?${periodSuffix}`
   );
   const data = state.data;

@@ -1,6 +1,7 @@
 /**
  * 거래 후기 상세 「조치 이력」 — 재감사 v2 V-3. 운영 기록(`audit_logs`, target_type = transaction_review)에서 읽는다.
- * 기록하는 곳: 후기 조치 API(`transaction_review.<동작>`) · 거래 되돌리기(`transaction_review.hide_by_trade_revert`).
+ * 기록하는 곳: 후기 조치 API(`transaction_review.<동작>`). 거래 되돌리기는 후기를 삭제하므로(원본 = `delete_by_trade_revert` 기록)
+ * 상세 화면이 열리지 않는다 — 예전 숨김 분기(`hide_by_trade_revert`)는 쓰지 않는다(최종 감사 §8).
  * 서버 전용 (서비스 롤 클라이언트를 받는다).
  */
 import { batchNicknamesByUserIds } from "@/lib/admin-reviews/batch-nicknames-server";
@@ -9,7 +10,7 @@ export const ADMIN_REVIEW_LOG_LIMIT = 50;
 
 export type AdminTransactionReviewLog = {
   id: string;
-  /** `transaction_review.` 를 뗀 동작 이름 (hide_review · restore_review · dispute_accept · hide_by_trade_revert …) */
+  /** `transaction_review.` 를 뗀 동작 이름 (hide_review · restore_review · dispute_accept …) */
   action: string;
   adminNickname: string;
   note: string;

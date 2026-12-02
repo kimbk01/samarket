@@ -205,6 +205,16 @@ const TRADE_ERROR_KEYS: Record<string, MessageKey> = {
   fault_required: "admin_trade_err_fault_required",
   insufficient_balance: "admin_trade_err_insufficient_balance",
   category_in_use: "admin_trade_err_category_in_use",
+  // 최종 감사 D17·E5: 구매자·입력 형식 오류
+  invalid_buyer: "admin_trade_f_err_invalid_buyer",
+  invalid_buyer_id: "admin_trade_f_err_buyer_id",
+  invalid_status: "admin_trade_f_err_invalid_status",
+  invalid_expected_updated_at: "admin_trade_f_err_invalid_input",
+  invalid_price: "admin_trade_f_err_invalid_price",
+  invalid_boolean: "admin_trade_f_err_invalid_input",
+  invalid_field: "admin_trade_f_err_invalid_input",
+  invalid_trade_type: "admin_trade_f_err_invalid_input",
+  invalid_id: "admin_trade_f_err_invalid_input",
 };
 export function tradeErrorText(code: string | null | undefined): string {
   const c = String(code ?? "");

@@ -6,6 +6,9 @@
  *    받은 후기 · 받은 신고 · 한 신고 ③ 탭: 판매글 · 구매 완료 · 구매 문의 · 받은 신고 · 한 신고 · 후기 · 거래 제한 · 상위노출 ·
  *    포인트 · 문의 · 계정 조치.
  * 모든 조회·조치는 거래 Admin 경로(/api/admin/trade/...)와 고객지원 목록 API 만 쓴다. 연락처는 표시하지 않는다.
+ * 최종 감사: 요약은 한 번만(summary=only) · 거래 탭·쪽 이동은 요약 없이(summary=0) · 상위노출·포인트·계정 조치·문의는 탭을 열 때만 ·
+ * 머리말·카드에 필요한 거래 제한·신고는 건수 계산 없이(counts=0). 거래 상태·후기 라벨 = trade-deal-flow-labels.ts(D6·U3).
+ * 받은·한 신고에 거래 채팅 신고(채팅 신고 큐 domain=trade · target=회원 · 전체 상태) 건수·링크(D9).
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
@@ -66,6 +69,13 @@ import { adminSupportStatusTone } from "@/components/admin/support/admin-support
 import { supportCategoryLabel } from "@/lib/support/support-display-labels";
 import { supportAdminStatusLabel } from "@/lib/support/support-status-label";
 import { SELLER_STAGE_LABEL_KEYS } from "@/lib/admin/trade-admin/trade-post-tabs";
+import { tradeDealFlowStatusLabelKey, tradeReviewTypeLabelKey } from "@/lib/admin/trade-admin/trade-deal-flow-labels";
+import {
+  tradeMemberChatReportCountUrl,
+  tradeMemberChatReportsHref,
+  tradeMemberSummaryUrl,
+  tradeMemberTradeTabUrl,
+} from "@/lib/admin/trade-flow/trade-member-links";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { readAdminReturnToFromSearch } from "@/lib/admin/admin-operation-return-context";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
@@ -141,7 +151,16 @@ type TradeTabResponse = {
     updatedAt: string | null;
   }>;
   buyer?: Array<{ id: string; postId: string; postTitle: string; tradeFlowStatus: string; roomId: string | null; sellerId: string }>;
-  bought?: Array<{ id: string; title: string; sellerId: string; sellerLabel: string | null; soldAt: string | null; reviewId: string | null }>;
+  bought?: Array<{
+    id: string;
+    postId: string;
+    title: string;
+    sellerId: string;
+    sellerLabel: string | null;
+    soldAt: string | null;
+    tradeFlowStatus?: string;
+    reviewId: string | null;
+  }>;
   reviews?: Array<{
     id: string;
     direction: "received" | "written";
@@ -167,29 +186,14 @@ type SupportCaseRow = {
   last_message_at?: string | null;
 };
 type SupportResponse = { ok?: boolean; error?: string; total?: number; cases?: SupportCaseRow[] };
+type QueueCountResponse = { ok?: boolean; error?: string; total?: number };
+
 
 const MOD_ACTION_LABEL: Record<string, MessageKey> = {
   warn: "admin_trade_member_act_warn",
   suspend: "admin_trade_member_act_suspend",
   ban: "admin_trade_member_act_ban",
   restore: "admin_trade_member_act_restore",
-};
-
-const FLOW_LABEL: Record<string, MessageKey> = {
-  chatting: "admin_trade_flow_status_chatting",
-  inquiry: "admin_trade_member_flow_inquiry",
-  negotiating: "admin_trade_member_flow_negotiating",
-  reserved: "admin_trade_member_flow_reserved",
-  completed: "admin_trade_listing_completed",
-  sold: "admin_trade_listing_completed",
-  cancelled: "admin_trade_flow_status_cancelled",
-  canceled: "admin_trade_flow_status_cancelled",
-};
-
-const REVIEW_TYPE_LABEL: Record<string, MessageKey> = {
-  good: "trade_review_public_good",
-  normal: "trade_review_public_normal",
-  bad: "trade_review_public_bad",
 };
 
 const POINT_RELATED: Record<string, MessageKey> = {
@@ -263,29 +267,43 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
   const [sheet, setSheet] = useState<Sheet>(null);
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
-  const tradeSection: TradeApiSection = TRADE_API_SECTIONS.includes(tab) ? (tab as TradeApiSection) : "listings";
+  const tradeTab = TRADE_API_SECTIONS.includes(tab);
+  // 요약 카드 = 한 번만 읽는다 (탭·쪽 이동마다 12개 건수를 다시 세지 않는다)
+  const summaryLoad = useCommunityAdminJson<TradeTabResponse>(tradeMemberSummaryUrl(userId));
   const trade = useCommunityAdminJson<TradeTabResponse>(
-    `/api/admin/trade/members/${uid}/trade?section=${tradeSection}&page=${TRADE_API_SECTIONS.includes(tab) ? listPage : 1}&pageSize=${LIST_PAGE_SIZE}`
+    tradeTab ? tradeMemberTradeTabUrl(userId, tab, listPage, LIST_PAGE_SIZE) : null
   );
-  const moderation = useCommunityAdminJson<ModerationResponse>(`/api/admin/trade/members/${uid}/moderation`);
+  const moderation = useCommunityAdminJson<ModerationResponse>(
+    tab === "account" ? `/api/admin/trade/members/${uid}/moderation` : null
+  );
+  // 머리말(제한 배지·해제 버튼)에 필요 — 항상
   const restrictions = useCommunityAdminJson<RowsResponse>(
     `/api/admin/trade/restrictions?userId=${uid}&status=all&limit=${SIDE_LIMIT}`
   );
-  // 받은 신고 = 회원 본인 신고 + 이 회원 거래글 신고
-  const reports = useCommunityAdminJson<RowsResponse>(`/api/admin/trade/reports?sellerId=${uid}&tab=all&limit=${SIDE_LIMIT}`);
-  // 한 신고 = 이 회원이 신고한 것 (reporter_id)
-  const madeReports = useCommunityAdminJson<RowsResponse>(`/api/admin/trade/reports?reporterId=${uid}&tab=all&limit=${SIDE_LIMIT}`);
+  // 받은 신고 = 회원 본인 신고 + 이 회원 거래글 신고 · 한 신고 = reporter_id — 카드 숫자에 필요, 탭 건수 계산은 끈다(counts=0)
+  const reports = useCommunityAdminJson<RowsResponse>(
+    `/api/admin/trade/reports?sellerId=${uid}&tab=all&limit=${SIDE_LIMIT}&counts=0`
+  );
+  const madeReports = useCommunityAdminJson<RowsResponse>(
+    `/api/admin/trade/reports?reporterId=${uid}&tab=all&limit=${SIDE_LIMIT}&counts=0`
+  );
+  // D9: 거래 채팅 신고 (신고자·대상 모두) — 채팅 신고 큐 건수
+  const chatReports = useCommunityAdminJson<QueueCountResponse>(tradeMemberChatReportCountUrl(userId));
   // 머리말 — 이름·계정 상태 (공용 회원 정보)
   const member = useCommunityAdminJson<RowsResponse>(`/api/admin/trade/members?userId=${uid}&limit=1`);
   const memberRow = rowsOf(member.state)?.[0] ?? null;
   const promotions = useCommunityAdminJson<RowsResponse>(
-    `/api/admin/trade/promotions?userId=${uid}&tab=all&limit=${SIDE_LIMIT}`
+    tab === "promotions" ? `/api/admin/trade/promotions?userId=${uid}&tab=all&limit=${SIDE_LIMIT}` : null
   );
-  const points = useCommunityAdminJson<RowsResponse>(`/api/admin/trade/points?userId=${uid}&period=all&limit=${SIDE_LIMIT}`);
+  const points = useCommunityAdminJson<RowsResponse>(
+    tab === "points" ? `/api/admin/trade/points?userId=${uid}&period=all&limit=${SIDE_LIMIT}` : null
+  );
   // 문의 = 이 회원이 낸 마켓 문의 (고객지원 목록 API · 마켓 범위) — 탭을 열 때만 읽는다
   const support = useCommunityAdminJson<SupportResponse>(
     tab === "support" ? `/api/admin/support/cases?group=trade&tab=ALL&requester_user_id=${uid}&limit=${SIDE_LIMIT}` : null
   );
+  const chatReportTotal =
+    chatReports.state.status === "ok" && typeof chatReports.state.data.total === "number" ? chatReports.state.data.total : null;
 
   const restrictionRows = rowsOf(restrictions.state);
   const reportRows = rowsOf(reports.state);
@@ -322,14 +340,16 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
   const withdrawn = accountKey === "withdrawn";
 
   const reloadAll = () => {
-    trade.reload();
-    moderation.reload();
+    summaryLoad.reload();
+    if (tradeTab) trade.reload();
+    if (tab === "account") moderation.reload();
+    chatReports.reload();
     member.reload();
     restrictions.reload();
     reports.reload();
     madeReports.reload();
-    promotions.reload();
-    points.reload();
+    if (tab === "promotions") promotions.reload();
+    if (tab === "points") points.reload();
   };
   const afterSheet = (b: CommunityBanner) => {
     setSheet(null);
@@ -337,7 +357,7 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
     reloadAll();
   };
 
-  const sum = trade.state.data?.summary ?? {};
+  const sum = summaryLoad.state.data?.summary ?? {};
   const reportsTotal = (st: CommunityAdminLoad<RowsResponse>, rows: Rec[] | null): ReactNode =>
     rows === null ? <AdminUnavailableChip ko={ko} /> : formatAdminNumber(st.data?.total ?? rows.length);
 
@@ -415,8 +435,16 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
         <SummaryCard label={t("admin_trade_v2_d_tab_bought")} value={<MetricText m={sum.bought} />} />
         <SummaryCard label={t("admin_trade_v2_d_card_buyer_chats")} value={<MetricText m={sum.buyerChats} />} />
         <SummaryCard label={t("admin_trade_v2_d_card_reviews_received")} value={<MetricText m={sum.reviewsReceived} />} />
-        <SummaryCard label={t("admin_trade_v2_d_tab_reports_received")} value={reportsTotal(reports.state, reportRows)} />
-        <SummaryCard label={t("admin_trade_v2_d_tab_reports_made")} value={reportsTotal(madeReports.state, madeReportRows)} />
+        <SummaryCard
+          label={t("admin_trade_v2_d_tab_reports_received")}
+          value={reportsTotal(reports.state, reportRows)}
+          hint={chatReportTotal !== null ? t("admin_trade_v2_g_member_chat_reports_hint", { total: formatAdminNumber(chatReportTotal) }) : undefined}
+        />
+        <SummaryCard
+          label={t("admin_trade_v2_d_tab_reports_made")}
+          value={reportsTotal(madeReports.state, madeReportRows)}
+          hint={chatReportTotal !== null ? t("admin_trade_v2_g_member_chat_reports_hint", { total: formatAdminNumber(chatReportTotal) }) : undefined}
+        />
       </div>
 
       <CommunityTabs tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey) }))} value={tab} onChange={(v) => qs.set({ tab: v === "listings" ? null : v, lp: null })} />
@@ -432,9 +460,15 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
             onPage={(p) => qs.set({ lp: p > 1 ? p : null }, { keepPage: true })}
           />
         ) : tab === "reports" ? (
-          <ReportsSection st={reports.state} reload={reports.reload} userId={userId} selfHref={qs.selfHref} />
+          <ReportsSection st={reports.state} reload={reports.reload} userId={userId} selfHref={qs.selfHref} chatReportTotal={chatReportTotal} />
         ) : tab === "made_reports" ? (
-          <MadeReportsSection st={madeReports.state} reload={madeReports.reload} userId={userId} selfHref={qs.selfHref} />
+          <MadeReportsSection
+            st={madeReports.state}
+            reload={madeReports.reload}
+            userId={userId}
+            selfHref={qs.selfHref}
+            chatReportTotal={chatReportTotal}
+          />
         ) : tab === "restrictions" ? (
           <RestrictionsSection
             st={restrictions.state}
@@ -647,12 +681,16 @@ function TradeSection({
                   {list.map((r) => (
                     <tr key={r.id} className="border-b border-sam-border-soft">
                       <td className={COMMUNITY_TD}>
-                        <Link
-                          href={tradeDetailHref(`/admin/products/${encodeURIComponent(r.id)}`, selfHref)}
-                          className="font-medium text-[var(--admin-console-accent)] hover:underline"
-                        >
-                          {r.title || t("admin_trade_posts_no_title")}
-                        </Link>
+                        {r.postId ? (
+                          <Link
+                            href={tradeDetailHref(`/admin/products/${encodeURIComponent(r.postId)}`, selfHref)}
+                            className="font-medium text-[var(--admin-console-accent)] hover:underline"
+                          >
+                            {r.title || t("admin_trade_posts_no_title")}
+                          </Link>
+                        ) : (
+                          <span className="text-sam-muted">{t("admin_trade_member_deleted_post")}</span>
+                        )}
                       </td>
                       <td className={COMMUNITY_TD}>
                         <TradeMemberCell userId={r.sellerId} label={r.sellerLabel} returnTo={selfHref} />
@@ -674,7 +712,7 @@ function TradeSection({
                       </td>
                       <td className={COMMUNITY_TD}>
                         <Link
-                          href={tradeDetailHref(`/admin/trade-flow?postId=${encodeURIComponent(r.id)}`, selfHref)}
+                          href={tradeDetailHref(`/admin/trade-flow?productChatId=${encodeURIComponent(r.id)}`, selfHref)}
                           className="text-[var(--admin-console-accent)] underline"
                         >
                           {t("admin_trade_v2_d_view_deal")}
@@ -730,7 +768,12 @@ function TradeSection({
                       <td className={COMMUNITY_TD}>
                         <TradeMemberCell userId={r.counterpartId} label={r.counterpartLabel} returnTo={selfHref} />
                       </td>
-                      <td className={COMMUNITY_TD}>{REVIEW_TYPE_LABEL[r.publicReviewType] ? t(REVIEW_TYPE_LABEL[r.publicReviewType]) : "—"}</td>
+                      <td className={COMMUNITY_TD}>
+                        {(() => {
+                          const key = tradeReviewTypeLabelKey(r.publicReviewType);
+                          return key ? t(key) : "—";
+                        })()}
+                      </td>
                       <td className={COMMUNITY_TD}>
                         <span className="flex flex-wrap gap-1">
                           {r.hiddenByAdmin ? (
@@ -758,7 +801,7 @@ function TradeSection({
             {list.length === 0 ? (
               <Empty text={t("admin_trade_member_buyer_empty")} />
             ) : (
-              <CommunityTable head={[t("admin_trade_audit_target_post"), t("admin_trade_member_th_progress")]}>
+              <CommunityTable head={[t("admin_trade_audit_target_post"), t("admin_trade_member_th_progress"), t("admin_trade_v2_d_th_deal")]}>
                 {list.map((r) => (
                   <tr key={r.id} className="border-b border-sam-border-soft">
                     <td className={COMMUNITY_TD}>
@@ -773,7 +816,20 @@ function TradeSection({
                         <span className="text-sam-muted">{t("admin_trade_member_deleted_post")}</span>
                       )}
                     </td>
-                    <td className={COMMUNITY_TD}>{FLOW_LABEL[r.tradeFlowStatus] ? t(FLOW_LABEL[r.tradeFlowStatus]) : r.tradeFlowStatus ? t("admin_trade_audit_target_other") : "—"}</td>
+                    <td className={COMMUNITY_TD}>
+                      {(() => {
+                        const key = tradeDealFlowStatusLabelKey(r.tradeFlowStatus);
+                        return key ? t(key) : t("admin_trade_label_unknown");
+                      })()}
+                    </td>
+                    <td className={COMMUNITY_TD}>
+                      <Link
+                        href={tradeDetailHref(`/admin/trade-flow?productChatId=${encodeURIComponent(r.id)}`, selfHref)}
+                        className="text-[var(--admin-console-accent)] underline"
+                      >
+                        {t("admin_trade_v2_d_view_deal")}
+                      </Link>
+                    </td>
                   </tr>
                 ))}
               </CommunityTable>
@@ -797,11 +853,13 @@ function ReportsSection({
   reload,
   userId,
   selfHref,
+  chatReportTotal,
 }: {
   st: CommunityAdminLoad<RowsResponse>;
   reload: () => void;
   userId: string;
   selfHref: string;
+  chatReportTotal: number | null;
 }) {
   const { t } = useI18n();
   return (
@@ -839,7 +897,7 @@ function ReportsSection({
                 ))}
               </CommunityTable>
             )}
-            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고는 방 기준이라 거래 내역·채팅방에서 연다 */}
+            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고 = 채팅 신고 큐(target=회원, 최종 감사 D9) */}
             <FooterLinks>
               <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
@@ -854,6 +912,11 @@ function ReportsSection({
               >
                 {t("admin_trade_v2_a_reports_scope_user")}
               </Link>
+              <Link href={tradeDetailHref(tradeMemberChatReportsHref(userId), selfHref)} className="text-[var(--admin-console-accent)] underline">
+                {chatReportTotal !== null
+                  ? t("admin_trade_v2_g_member_chat_reports_link", { total: formatAdminNumber(chatReportTotal) })
+                  : t("admin_trade_v2_a_reports_scope_chat")}
+              </Link>
             </FooterLinks>
           </>
         );
@@ -867,11 +930,13 @@ function MadeReportsSection({
   reload,
   userId,
   selfHref,
+  chatReportTotal,
 }: {
   st: CommunityAdminLoad<RowsResponse>;
   reload: () => void;
   userId: string;
   selfHref: string;
+  chatReportTotal: number | null;
 }) {
   const { t } = useI18n();
   return (
@@ -910,7 +975,7 @@ function MadeReportsSection({
                 ))}
               </CommunityTable>
             )}
-            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고는 방 기준이라 거래 내역·채팅방에서 연다 */}
+            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고 = 채팅 신고 큐(target=회원, 최종 감사 D9) */}
             <FooterLinks>
               <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
@@ -924,6 +989,11 @@ function MadeReportsSection({
                 className="text-[var(--admin-console-accent)] underline"
               >
                 {t("admin_trade_v2_a_reports_scope_user")}
+              </Link>
+              <Link href={tradeDetailHref(tradeMemberChatReportsHref(userId), selfHref)} className="text-[var(--admin-console-accent)] underline">
+                {chatReportTotal !== null
+                  ? t("admin_trade_v2_g_member_chat_reports_link", { total: formatAdminNumber(chatReportTotal) })
+                  : t("admin_trade_v2_a_reports_scope_chat")}
               </Link>
             </FooterLinks>
           </>

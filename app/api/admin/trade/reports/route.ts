@@ -37,6 +37,7 @@ const TABLE_SCOPES = Object.keys(TRADE_REPORT_SCOPE_TARGET_TYPES) as TradeReport
  *        period/from/to(접수일) · limit · offset
  * 마켓 범위 = `applyTradeReportScopeFilter` (재감사 v2 R-1 · 대시보드 신고 숫자와 같은 함수). 피드 광고·댓글·채팅 신고는 나오지 않는다.
  * 응답 `scopeCounts` = 위 탭(거래글·회원) 건수 — 지금 상태 탭 + 같은 거름 기준.
+ * `counts=0` = 탭 건수·위 탭 건수를 세지 않는다(둘 다 null) — 회원 상세 옆 칸처럼 목록만 쓰는 화면 (최종 감사 §5 · 호출 7 → 1).
  */
 export async function GET(req: NextRequest) {
   const admin = await requireTradeAdmin();
@@ -68,6 +69,7 @@ export async function GET(req: NextRequest) {
   const period = parseCommunityAdminPeriodFromSearch(sp, { defaultPeriod: "all" });
   if (!period.ok) return NextResponse.json({ ok: false, error: period.error }, { status: 400 });
   const { limit, offset } = parseTradeAdminListPage(sp);
+  const withCounts = (sp.get("counts") ?? "").trim() !== "0";
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
   const base = (tabKey: TradeReportTab, head: boolean, scopeKey: TradeReportTableScope | null = scope): any => {
@@ -104,9 +106,13 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + limit - 1),
-    ...TRADE_REPORT_TABS.map((t) => base(t, true)),
-    // 위 탭 건수 = 지금 상태 탭 기준 (대시보드 「처리할 거래 신고」 거래글·회원 나눔과 같은 숫자 — 재검토 2-10)
-    ...TABLE_SCOPES.map((sc) => base(tab, true, sc)),
+    ...(withCounts
+      ? [
+          ...TRADE_REPORT_TABS.map((t) => base(t, true)),
+          // 위 탭 건수 = 지금 상태 탭 기준 (대시보드 「처리할 거래 신고」 거래글·회원 나눔과 같은 숫자 — 재검토 2-10)
+          ...TABLE_SCOPES.map((sc) => base(tab, true, sc)),
+        ]
+      : []),
   ]);
   const scopeCountRes = counts.slice(TRADE_REPORT_TABS.length);
   if (list.error) return NextResponse.json({ ok: false, error: list.error.message }, { status: 500 });
@@ -140,12 +146,14 @@ export async function GET(req: NextRequest) {
     total: list.count ?? rows.length,
     limit,
     offset,
-    tabCounts: Object.fromEntries(
-      TRADE_REPORT_TABS.map((t, i) => [t, counts[i]?.error ? null : (counts[i]?.count ?? null)])
-    ),
-    scopeCounts: Object.fromEntries(
-      TABLE_SCOPES.map((sc, i) => [sc, scopeCountRes[i]?.error ? null : (scopeCountRes[i]?.count ?? null)])
-    ),
+    tabCounts: withCounts
+      ? Object.fromEntries(TRADE_REPORT_TABS.map((t, i) => [t, counts[i]?.error ? null : (counts[i]?.count ?? null)]))
+      : null,
+    scopeCounts: withCounts
+      ? Object.fromEntries(
+          TABLE_SCOPES.map((sc, i) => [sc, scopeCountRes[i]?.error ? null : (scopeCountRes[i]?.count ?? null)])
+        )
+      : null,
     rows: rows.map((r) => {
       const post = postMap.get(String(r.product_id ?? r.target_id ?? "")) ?? null;
       return {

@@ -56,26 +56,41 @@ describe("재감사 v2 U-1 — 판매글 노출 기준 숫자", () => {
       return { count: 0 };
     });
     const r = await loadMemberTradeTab(sb, UID, { section: "listings", page: 1, pageSize: 20, from: 0, to: 19 });
-    expect(r.summary.listings).toEqual({ ok: true, value: 15 });
-    expect(r.summary.visibleListings).toEqual({ ok: true, value: 0 });
-    expect(r.summary.adminHiddenListings).toEqual({ ok: true, value: 15 });
+    expect(r.summary?.listings).toEqual({ ok: true, value: 15 });
+    expect(r.summary?.visibleListings).toEqual({ ok: true, value: 0 });
+    expect(r.summary?.adminHiddenListings).toEqual({ ok: true, value: 15 });
     expect(r.listings[0]).toMatchObject({ moderationState: "admin_hidden", ownerState: "none", price: null });
   });
 });
 
 describe("재감사 v2 U-2 — 구매 완료 · 후기 구역", () => {
-  it("구매 완료 = posts.sold_buyer_id · 판매자 이름 · 이 회원이 쓴 후기 연결", async () => {
+  it("구매 완료 = 거래(product_chats) 확정·후기 완료 (최종 감사 D7 — 분쟁 제외) · 판매자 이름 · 이 거래에 쓴 후기 연결", async () => {
+    const completed = (c: Call) =>
+      c.filters.some(([k, col, v]) => k === "in" && col === "trade_flow_status" && JSON.stringify(v) === JSON.stringify(["buyer_confirmed", "review_completed"]));
     const { sb, calls } = makeSb((c) => {
-      if (c.table === "posts" && c.head && has(c, "eq", "sold_buyer_id", UID)) return { count: 3 };
-      if (c.table === "posts" && !c.head && has(c, "eq", "sold_buyer_id", UID))
-        return { data: [{ id: "p9", title: "JBL", user_id: "s1", sold_at: "2026-06-08T00:00:00Z" }] };
+      if (c.table === "product_chats" && c.head && has(c, "eq", "buyer_id", UID) && completed(c)) return { count: 3 };
+      if (c.table === "product_chats" && !c.head && has(c, "eq", "buyer_id", UID) && completed(c))
+        return { data: [{ id: "pc9", post_id: "p9", seller_id: "s1", trade_flow_status: "review_completed", buyer_confirmed_at: "2026-06-08T00:00:00Z" }] };
+      if (c.table === "posts" && !c.head) return { data: [{ id: "p9", title: "JBL" }] };
       if (c.table === "profiles") return { data: [{ id: "s1", nickname: "seller", username: null }] };
-      if (c.table === "transaction_reviews" && !c.head) return { data: [{ id: "rv1", product_id: "p9" }] };
+      if (c.table === "transaction_reviews" && !c.head) return { data: [{ id: "rv1", room_id: "pc9" }] };
       return { count: 0 };
     });
     const r = await loadMemberTradeTab(sb, UID, { section: "bought", page: 1, pageSize: 20, from: 0, to: 19 });
     expect(r.total).toEqual({ ok: true, value: 3 });
-    expect(r.bought).toEqual([{ id: "p9", title: "JBL", sellerId: "s1", sellerLabel: "seller", soldAt: "2026-06-08T00:00:00Z", reviewId: "rv1" }]);
+    expect(r.bought).toEqual([
+      {
+        id: "pc9",
+        postId: "p9",
+        title: "JBL",
+        sellerId: "s1",
+        sellerLabel: "seller",
+        soldAt: "2026-06-08T00:00:00Z",
+        tradeFlowStatus: "review_completed",
+        reviewId: "rv1",
+      },
+    ]);
+    expect(calls.some((c) => has(c, "eq", "sold_buyer_id", UID))).toBe(false);
     const rv = calls.find((c) => c.table === "transaction_reviews" && !c.head);
     expect(rv && has(rv, "eq", "reviewer_id", UID)).toBe(true);
   });

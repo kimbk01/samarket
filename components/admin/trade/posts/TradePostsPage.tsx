@@ -3,7 +3,7 @@
 /**
  * 거래 게시물 목록 `/admin/posts-management` (설계 v2 §C-2).
  * 탭·검색·필터·정렬·페이지는 모두 URL 에 둔다 → 상세에서 돌아오면 그대로 복원된다. 자동 새로고침 없음.
- * URL: tab(탭 — 대시보드 딥링크) · q · sellerId · buyerId · buyer(set|none) · categoryId · tradeType · lguId · from/to(PHT) ·
+ * URL: tab(탭 — 대시보드 딥링크) · q · sellerId · buyerId · buyer(set|none|dispute) · categoryId · tradeType · lguId · from/to(PHT) ·
  *      (호환) period · priceMin · priceMax · sort · page · size(20/50/100)
  * 재감사 v2 (docs/audit/admin-trade-market-audit-2026-12-02.md): 칸 = 선택 · 제목·가격 · 판매자 · 주제 · 노출 · 판매 단계 ·
  * 구매자 · 완료 시각 · 채팅·찜 · 조치 (시안 「거래 게시물」). 채팅 = 실제 거래 채팅 수(B-2).
@@ -11,7 +11,7 @@
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   COMMUNITY_TD,
   CommunityFilterBar,
@@ -53,6 +53,7 @@ import {
   type TradePostTab,
 } from "@/lib/admin/trade-admin/trade-post-tabs";
 import { getAdminCategories } from "@/lib/categories/admin/getAdminCategories";
+import { buildTradePostsListApiUrl, tradePostsCountsKey } from "@/lib/admin/trade-admin/trade-posts-list-url";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
@@ -92,6 +93,8 @@ export type TradePostListRow = {
   sold_buyer_id?: string | null;
   sold_buyer_label?: string | null;
   completed_at?: string | null;
+  /** 이 글의 거래 채팅에 분쟁이 있는지 (최종 감사 M1) */
+  has_dispute?: boolean;
 };
 
 type ListResponse = {
@@ -129,6 +132,8 @@ const BUYER_FILTER_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: "", labelKey: "common_all" },
   { value: "set", labelKey: "admin_trade_v2_b_buyer_set" },
   { value: "none", labelKey: "admin_trade_v2_b_no_buyer" },
+  /** 최종 감사 M1: 분쟁 거래가 있는 판매완료 글 */
+  { value: "dispute", labelKey: "admin_trade_f_buyer_dispute" },
 ];
 
 const TRADE_TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
@@ -194,21 +199,38 @@ export function TradePostsPage() {
   const sort = parseTradePostSort(lq.query.sort);
   const { sellerId, buyerId, buyer, shown, categoryId, tradeType, lguId, priceMin, priceMax } = lq.query.extras;
 
+  /**
+   * 탭 건수는 검색·거름이 바뀔 때만 다시 센다 (최종 감사 §5) — 탭·정렬·쪽만 바꾸면 counts=0.
+   * `countsLoadedKey` = 마지막으로 건수를 받은 조건. 조치 뒤에는 비워 다시 받는다(`refreshWithCounts`).
+   */
+  const countsLoadedKey = useRef<string | null>(null);
+  const [countsNonce, setCountsNonce] = useState(0);
   const apiUrl = useMemo(() => {
+    void countsNonce;
     const p = lq.apiParams();
     p.set("tab", tab);
     p.set("sort", sort);
-    return `/api/admin/trade/posts?${p.toString()}`;
-  }, [lq, tab, sort]);
+    return buildTradePostsListApiUrl(p, countsLoadedKey.current);
+  }, [lq, tab, sort, countsNonce]);
 
   const { state, reload } = useCommunityAdminJson<ListResponse>(apiUrl);
+  const refreshWithCounts = () => {
+    countsLoadedKey.current = null;
+    setCountsNonce((n) => n + 1);
+    reload();
+  };
   const data = state.data;
   const loading = state.status === "loading";
   const rows = data?.rows ?? [];
   const total = typeof data?.total === "number" ? data.total : null;
   const [counts, setCounts] = useState<ListResponse["tabCounts"]>(null);
   useEffect(() => {
-    if (state.status === "ok" && state.data.tabCounts) setCounts(state.data.tabCounts);
+    if (state.status === "ok" && state.data.tabCounts) {
+      setCounts(state.data.tabCounts);
+      countsLoadedKey.current = tradePostsCountsKey(new URL(apiUrl, "http://local").searchParams);
+    }
+    // apiUrl 은 이 응답을 요청한 주소 (늦은 응답은 훅이 버린다)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state]);
 
   const categories = useTradeCategoryOptions();
@@ -476,7 +498,10 @@ export function TradePostsPage() {
                 <TradeVisibilityBadges moderationState={r.moderation_state} ownerState={r.owner_state} />
               </td>
               <td className={COMMUNITY_TD}>
-                <TradeStageBadge value={r.seller_listing_state} muted={!shown} />
+                <span className="flex flex-wrap items-center gap-1">
+                  <TradeStageBadge value={r.seller_listing_state} muted={!shown} />
+                  {r.has_dispute ? <AdminToneBadge tone="danger">{t("admin_trade_flow_status_dispute")}</AdminToneBadge> : null}
+                </span>
               </td>
               <td className={`${COMMUNITY_TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
                 {r.sold_buyer_id ? (
@@ -494,12 +519,12 @@ export function TradePostsPage() {
                 {r.chat_count == null ? "—" : formatAdminNumber(r.chat_count)} · {formatAdminNumber(r.favorite_count ?? 0)}
               </td>
               <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
-                {/* 행 버튼: 노출 조치 + 상세. 탈퇴 회원 글의 숨김은 빨간 버튼 (시안) */}
+                {/* 행 버튼: 노출 조치 + 상세. 숨김·삭제 = 위험 조치 빨간 버튼 (설계 §6 · 최종 감사 E8) */}
                 <span className="flex flex-wrap gap-1">
                   {allowedTradePostModerationActions(String(r.moderation_state ?? "")).map((a) => (
                     <AdminActionButton
                       key={a}
-                      variant={r.seller_withdrawn && a === "hide" ? "danger" : "ghost"}
+                      variant={a === "hide" || a === "delete" ? "danger" : "ghost"}
                       size="sm"
                       onClick={() => setSheet({ kind: "moderation", action: a, targets: [r] })}
                     >
@@ -590,7 +615,7 @@ export function TradePostsPage() {
       title={t("admin_trade_posts_title")}
       description={t("admin_trade_posts_desc")}
       actions={
-        <AdminActionButton variant="secondary" onClick={reload} disabled={loading}>
+        <AdminActionButton variant="secondary" onClick={refreshWithCounts} disabled={loading}>
           {loading ? t("common_loading") : t("admin_trade_dash_refresh")}
         </AdminActionButton>
       }
@@ -623,7 +648,7 @@ export function TradePostsPage() {
           ]}
           notice={
             sheet.kind === "topic"
-              ? t("admin_trade_v2_b_topic_notice")
+              ? t("admin_trade_f_topic_notice")
               : sheetDestructive
                 ? t("admin_trade_posts_seller_cannot_undo")
                 : undefined
@@ -634,13 +659,13 @@ export function TradePostsPage() {
           confirmLabel={sheetActionLabel}
           onClose={() => {
             setSheet(null);
-            reload();
+            refreshWithCounts();
           }}
           onSubmit={(reason) => submitSheet(sheet, reason)}
           onSettled={() => {
             setSheet(null);
             setSelected(new Set());
-            reload();
+            refreshWithCounts();
           }}
         >
           {sheet.kind === "topic" ? (

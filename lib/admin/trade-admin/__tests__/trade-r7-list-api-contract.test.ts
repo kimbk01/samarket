@@ -113,7 +113,6 @@ import { GET as promotionsGET } from "@/app/api/admin/trade/promotions/route";
 import { GET as favoriteAuditGET } from "@/app/api/admin/favorite-audit/route";
 import { GET as reviewsGET, POST as reviewsPOST } from "@/app/api/admin/transaction-reviews/route";
 import { POST as tradeFlowPOST } from "@/app/api/admin/trade-flow/route";
-import { POST as tradeCompletionPOST } from "@/app/api/admin/trade-completion/route";
 import { GET as regionsGET } from "@/app/api/admin/trade/regions/route";
 import { GET as membersGET } from "@/app/api/admin/trade/members/route";
 import { GET as reportsGET } from "@/app/api/admin/trade/reports/route";
@@ -316,7 +315,8 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
   it("탭·서버 페이지·탭 건수·신뢰 기록 페이지 · 후기 목록은 읽지 않는다", async () => {
     handler = (c) => {
       if (c.table === "product_chats") return { data: [], error: null, count: c.selectOpts?.head ? headCount(c) : 1 };
-      if (c.table === "reputation_logs") return { data: [], error: null, count: 33 };
+      // 최종 감사 D14: 신뢰 기록 = trust_events (예전 reputation_logs 아님)
+      if (c.table === "trust_events") return { data: [], error: null, count: 33 };
       return { data: [], error: null, count: 9 };
     };
     const j = await json(
@@ -325,10 +325,11 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     const list = listCall("product_chats");
     expect(list.range).toEqual([300, 399]);
     expect(list.filters).toContainEqual(["in", "trade_flow_status", ["dispute"]]);
-    expect(listCall("reputation_logs").range).toEqual([0, 49]);
+    expect(listCall("trust_events").range).toEqual([0, 49]);
+    expect(calls.some((c) => c.table === "reputation_logs")).toBe(false);
     expect(j.sessionsTotal).toBe(1);
     expect(j.counts).toEqual({ in_progress: 341, completed: 65, dispute: 1, archived: 83, all: 490 });
-    expect(j.logsTotal).toBe(33);
+    expect(j.trustEventsTotal).toBe(33);
     expect(j.soldNoBuyerCount).toBe(9);
     expect(calls.some((c) => c.table === "transaction_reviews" && c.range)).toBe(false);
     expect(j.transactionReviews).toBeUndefined();
@@ -443,21 +444,20 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     expect(row.reportCount).toBeNull();
   });
 
-  it("주제·제목 거름 → 거래글 id 로 in · 판매자 이름 → profiles 후보 · 기간 = 판매자 완료 PHT", async () => {
+  it("주제·제목 거름 → 거래글 id 로 in · 판매자 이름 → 이름 검색 DB 함수 · 기간 = 판매자 완료 PHT", async () => {
     handler = (c) => {
       if (c.table === "posts" && !c.selectOpts?.head) return { data: [{ id: "p9" }], error: null };
-      if (c.table === "profiles") return { data: [{ id: "s9" }], error: null };
-      // 추가 감사 F3: 이름 후보 = 판매자로 거래 채팅에 나온 회원 (product_chats.seller_id)
-      if (c.table === "product_chats" && c.selectCols === "seller_id") return { data: [{ seller_id: "s9" }, { seller_id: "s8" }], error: null };
       return { data: [], error: null, count: 0 };
     };
+    // 최종 감사 B4: 이름 후보 = admin_trade_deal_member_search(판매자 역할) 1회 — 거래 채팅 참여자 전체 읽기 없음
+    rpcHandler = (c) => (c.fn === "admin_trade_deal_member_search" ? { data: ["s9"], error: null } : { data: null, error: null });
     await tradeFlowPOST(
       post("/api/admin/trade-flow", { limit: 20, tab: "all", categoryId: "cat1", q: "wagon", seller: "lyn", from: "2026-06-01", to: "2026-06-30" })
     );
-    // 이름 확인은 거래 참여 판매자 안에서만 (전체 회원 상한 100명 없음)
-    const profQ = calls.find((c) => c.table === "profiles" && c.filters.some((f) => f[0] === "in"));
-    expect(profQ?.filters).toContainEqual(["in", "id", ["s9", "s8"]]);
-    expect(profQ?.limit).toBeUndefined();
+    expect(rpcCalls).toEqual([
+      { fn: "admin_trade_deal_member_search", args: { p_text: "lyn", p_role: "seller", p_limit: 150 } },
+    ]);
+    expect(calls.some((c) => c.table === "product_chats" && c.selectCols === "seller_id")).toBe(false);
     const postQ = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "trade_category_id"));
     expect(postQ?.filters).toContainEqual(["eq", "trade_category_id", "cat1"]);
     expect(postQ?.filters).toContainEqual(["ilike", "title", "%wagon%"]);
@@ -473,21 +473,6 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, q: "없는제목" })));
     expect(calls.some((c) => c.table === "product_chats")).toBe(false);
     expect(j.sessionsTotal).toBe(0);
-  });
-});
-
-describe("구매자 확인 /api/admin/trade-completion — 서버 페이지", () => {
-  it("본문 limit=50&offset=50 → range(50, 99) · total = DB count", async () => {
-    handler = (c) => (c.table === "product_chats" ? { data: [], error: null, count: 401 } : { data: [], error: null });
-    const j = await json(await tradeCompletionPOST(post("/api/admin/trade-completion", { limit: 50, offset: 50 })));
-    expect(listCall("product_chats").range).toEqual([50, 99]);
-    expect(j.total).toBe(401);
-  });
-
-  it("본문이 없으면 기존 응답 (최근 400건)", async () => {
-    const j = await json(await tradeCompletionPOST(post("/api/admin/trade-completion", {})));
-    expect(listCall("product_chats").range).toEqual([0, 399]);
-    expect(j.total).toBeUndefined();
   });
 });
 

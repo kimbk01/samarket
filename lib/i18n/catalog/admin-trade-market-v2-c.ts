@@ -48,7 +48,7 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_confirm_desc: "글 {post} · 판매자 {seller} · 구매자 {buyer}\n구매자 확인을 관리자가 대신 처리합니다. 판매자에게 알림이 갑니다.",
     admin_trade_v2_c_revert_title: "거래를 되돌릴까요?",
     admin_trade_v2_c_revert_desc:
-      "글 {post} · 판매자 {seller} · 구매자 {buyer}\n· 이 거래를 대화 중으로 되돌리고 같은 글의 다른 채팅도 다시 엽니다\n· 이 거래의 후기는 지우지 않고 숨깁니다\n· 신뢰 기록을 되돌립니다\n· 이 구매자에게 판매완료였던 글은 판매중으로 바뀝니다",
+      "글 {post} · 판매자 {seller} · 구매자 {buyer}\n· 이 거래만 대화 중으로 되돌립니다 (같은 글의 다른 채팅은 그대로)\n· 이 거래의 후기는 원본을 운영 기록에 남기고 삭제합니다 (화면에서 복구 불가)\n· 신뢰 기록을 되돌립니다\n· 이 구매자에게 판매완료였던 글은 판매중으로 바뀝니다",
     admin_trade_v2_c_reviews_moved: "후기 목록은 「거래 후기」 한 곳에서 봅니다.",
     admin_trade_v2_c_reviews_link: "거래 후기에서 보기 →",
     admin_trade_v2_c_reviews_title: "거래 후기",
@@ -65,7 +65,6 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_review_action_hide: "숨김",
     admin_trade_v2_c_review_action_unhide: "숨김 해제",
     admin_trade_v2_c_review_action_post: "글",
-    admin_trade_v2_c_review_log_trade_revert: "거래 되돌리기로 숨김",
   },
   en: {
     admin_trade_v2_c_period_hint_created: "Dates use the time the trade chat started.",
@@ -111,7 +110,7 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_confirm_desc: "Post {post} · Seller {seller} · Buyer {buyer}\nYou confirm for the buyer. The seller gets a notice.",
     admin_trade_v2_c_revert_title: "Undo this trade?",
     admin_trade_v2_c_revert_desc:
-      "Post {post} · Seller {seller} · Buyer {buyer}\n· The trade goes back to chatting and other chats on the post reopen\n· Reviews for this trade are hidden, not deleted\n· Trust records are undone\n· If the post was sold to this buyer, it goes back on sale",
+      "Post {post} · Seller {seller} · Buyer {buyer}\n· Only this trade goes back to chatting (other chats on the post stay)\n· Reviews for this trade are deleted. The original stays in the audit log (no undo here)\n· Trust records are undone\n· If the post was sold to this buyer, it goes back on sale",
     admin_trade_v2_c_reviews_moved: "See all reviews in Trade reviews.",
     admin_trade_v2_c_reviews_link: "Open Trade reviews →",
     admin_trade_v2_c_reviews_title: "Trade reviews",
@@ -128,6 +127,5 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_review_action_hide: "Hide",
     admin_trade_v2_c_review_action_unhide: "Unhide",
     admin_trade_v2_c_review_action_post: "Post",
-    admin_trade_v2_c_review_log_trade_revert: "Hidden by trade undo",
   },
 } as const;

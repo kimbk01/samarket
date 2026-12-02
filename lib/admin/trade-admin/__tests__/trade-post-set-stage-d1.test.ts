@@ -20,7 +20,7 @@ function from(table: string) {
   const b: Record<string, unknown> = {};
   const self = () => b;
   Object.assign(b, {
-    select: self, eq: self, in: self, limit: self,
+    select: self, eq: self, in: self, limit: self, order: self,
     update: () => {
       writes.push(table);
       return b;
@@ -106,11 +106,13 @@ describe("추가 감사 F1 — 화면을 연 때의 수정 시각으로 막는�
     await statusPOST(post("/api/admin/posts/p1/status", { status: "reserved", reason: "예약 정정", expectedUpdatedAt: SCREEN_AT }), params);
     expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
   });
-  it("/status 숨김(조정 경로)도 화면 시각을 넘긴다", async () => {
-    rpcResult = { ok: true, status: "hidden", moderation_state: "admin_hidden" };
-    await statusPOST(post("/api/admin/posts/p1/status", { status: "hidden", reason: "숨김 사유", expectedUpdatedAt: SCREEN_AT }), params);
-    expect(rpcs[0].fn).toBe("admin_trade_post_moderate");
-    expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
+  it("최종 감사 D2: /status 는 숨김·삭제를 받지 않는다 (400 invalid_status · DB 함수 안 부름 — 노출 조치는 /moderation 하나)", async () => {
+    for (const status of ["hidden", "deleted"]) {
+      const res = await statusPOST(post("/api/admin/posts/p1/status", { status, reason: "숨김 사유", expectedUpdatedAt: SCREEN_AT }), params);
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toBe("invalid_status");
+    }
+    expect(rpcs).toHaveLength(0);
   });
   it("/trade-override 판매 취소·강제 완료도 화면 시각", async () => {
     rpcResult = { ok: true, status: "hidden", hidden_now: false };

@@ -6,7 +6,11 @@ import "server-only";
 import type { SharedAdminHandlerGate } from "@/lib/admin/shared-handlers/shared-admin-handler-gate";
 import { NextRequest, NextResponse } from "next/server";
 import { isAdminMemberUuidSearch } from "@/lib/admin-users/admin-member-list-query";
-import { loadMemberTradeTab, type MemberTradeSection } from "@/lib/admin-users/member-trade-tab";
+import {
+  loadMemberTradeTab,
+  type MemberTradeSection,
+  type MemberTradeSummaryMode,
+} from "@/lib/admin-users/member-trade-tab";
 import { parseAdminMemberDomainPage } from "@/lib/admin-users/member-tab-query";
 
 
@@ -27,6 +31,9 @@ export async function handleAdminMemberTradeGet(
   const sectionRaw = req.nextUrl.searchParams.get("section")?.trim() || "listings";
   const section = SECTIONS.has(sectionRaw as MemberTradeSection) ? (sectionRaw as MemberTradeSection) : "listings";
   const page = parseAdminMemberDomainPage(req.nextUrl.searchParams);
-  const payload = await loadMemberTradeTab(gate.sb, userId, { section, ...page });
+  // summary=0 → 요약 없이 구역만(탭·쪽 이동) · summary=only → 요약만 · 없으면 둘 다(기존 호출자 호환)
+  const summaryRaw = req.nextUrl.searchParams.get("summary")?.trim();
+  const summary: MemberTradeSummaryMode = summaryRaw === "0" ? "skip" : summaryRaw === "only" ? "only" : "full";
+  const payload = await loadMemberTradeTab(gate.sb, userId, { section, ...page, summary });
   return NextResponse.json({ ok: true, ...payload });
 }

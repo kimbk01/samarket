@@ -11,14 +11,14 @@
  */
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { POST_TRADE_RELATION_SELECT } from "@/lib/posts/post-query-select";
-import { batchNicknamesByUserIds, batchUserIdentityByUserIds } from "@/lib/admin-reviews/batch-nicknames-server";
+import { loadAdminReviewMemberIdentities } from "@/lib/admin-reviews/batch-nicknames-server";
 import {
-  mapTransactionReviewRowToAdminReview,
+  buildAdminReviewView,
+  type AdminReviewView,
   type TransactionReviewDbRow,
 } from "@/lib/admin-reviews/map-transaction-review-to-admin";
 import { escapeAdminIlike, sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
 import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-list-page";
-import type { AdminReview } from "@/lib/types/admin-review";
 
 const BASE_FIELDS =
   "id, product_id, room_id, reviewer_id, reviewee_id, role_type, public_review_type, private_manner_score, private_tags, is_anonymous_negative, created_at, positive_tag_keys, negative_tag_keys, review_comment, rating_status, trade_happened, disputed_at, dispute_reason, dispute_note, dispute_decision";
@@ -160,39 +160,26 @@ export async function listAdminTransactionReviewRows(
   };
 }
 
-/** 목록 행 → 화면용 후기 (거래글 제목·닉네임·아이디 보강) — 한 페이지 분만 */
-export async function enrichAdminTransactionReviews(sbAny: any, list: TransactionReviewDbRow[]): Promise<AdminReview[]> {
+/**
+ * 목록 행 → 화면용 후기 (거래글 제목·닉네임·아이디·탈퇴 보강) — 한 페이지 분만.
+ * 최종 감사: 글은 한 번만 읽는다(빠진 글을 한 건씩 다시 읽던 반복 제거 — 같은 조건이라 다시 읽어도 없다) ·
+ * 회원은 profiles 1회(예전 2회) · 탈퇴 회원은 회원 번호 대신 「탈퇴 회원」(E3).
+ */
+export async function enrichAdminTransactionReviews(sbAny: any, list: TransactionReviewDbRow[]): Promise<AdminReviewView[]> {
   const productIds = [...new Set(list.map((x) => x.product_id).filter(Boolean))];
   const userIds = [...new Set(list.flatMap((x) => [x.reviewer_id, x.reviewee_id]).filter(Boolean))];
 
+  const [postsRes, members] = await Promise.all([
+    productIds.length
+      ? sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).in("id", productIds)
+      : Promise.resolve({ data: [] }),
+    loadAdminReviewMemberIdentities(sbAny, userIds),
+  ]);
   const postById = new Map<string, Record<string, unknown>>();
-  if (productIds.length) {
-    const { data: posts } = await sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).in("id", productIds);
-    (posts ?? []).forEach((row: Record<string, unknown>) => {
-      const id = String(row.id ?? "");
-      if (id) postById.set(id, row);
-    });
-    const missing = productIds.filter((id) => !postById.has(id));
-    for (const mid of missing) {
-      const { data: one } = await sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).eq("id", mid).maybeSingle();
-      if (one) postById.set(String(mid), one as Record<string, unknown>);
-    }
-  }
-
-  const nicknameById = await batchNicknamesByUserIds(sbAny, userIds);
-  const identityById = await batchUserIdentityByUserIds(sbAny, userIds);
-  const reviews = list.map((r) => mapTransactionReviewRowToAdminReview(r, postById.get(r.product_id), nicknameById));
-  reviews.forEach((review) => {
-    review.reviewerUsername = identityById[review.reviewerId]?.username ?? null;
-    review.reviewerDisplayName = identityById[review.reviewerId]?.displayName ?? null;
-    review.targetUsername = identityById[review.targetUserId]?.username ?? null;
-    review.targetDisplayName = identityById[review.targetUserId]?.displayName ?? null;
-    const role = review.role;
-    const sellerId = role === "seller_to_buyer" ? review.reviewerId : review.targetUserId;
-    const buyerId = role === "buyer_to_seller" ? review.reviewerId : review.targetUserId;
-    review.sellerUsername = identityById[sellerId]?.username ?? null;
-    review.buyerUsername = identityById[buyerId]?.username ?? null;
+  ((postsRes?.data ?? []) as Record<string, unknown>[]).forEach((row) => {
+    const id = String(row.id ?? "");
+    if (id) postById.set(id, row);
   });
-  return reviews;
+  return list.map((r) => buildAdminReviewView(r, postById.get(r.product_id), members));
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

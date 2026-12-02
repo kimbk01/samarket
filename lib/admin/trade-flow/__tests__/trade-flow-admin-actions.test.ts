@@ -48,6 +48,7 @@ function from(table: string) {
       call.op = "delete";
     }),
     eq: filter("eq"),
+    neq: filter("neq"),
     in: filter("in"),
     is: filter("is"),
     order: chain(() => undefined),
@@ -58,7 +59,7 @@ function from(table: string) {
   });
   return b;
 }
-const fakeSb = { from };
+const fakeSb = { from, rpc: async () => ({ data: { ok: true }, error: null }) };
 
 vi.mock("@/lib/admin/trade-admin/trade-admin-guards", () => ({
   requireTradeAdmin: async () => ({ ok: true, userId: "admin-1", actor: { userId: "admin-1" }, sb: fakeSb }),
@@ -121,6 +122,8 @@ describe("거래 되돌리기 — F-5 후기 원본을 운영 기록에 남긴 �
       return { data: { id: "pc1", post_id: "p1", buyer_id: "b1", seller_id: "s1", trade_flow_status: "dispute" }, error: null };
     if (c.table === "posts" && c.op === "select") return { data: { id: "p1", status: "sold", sold_buyer_id: "b1" }, error: null };
     if (c.table === "transaction_reviews" && c.op === "select" && c.selectCols === "*") return { data: reviewRows, error: null };
+    // 최종 감사 D4: 대상 거래만 · 현재 상태 조건 갱신 — 갱신된 행을 돌려준다
+    if (c.table === "product_chats" && c.op === "update") return { data: [{ id: "pc1" }], error: null };
     return { data: [], error: null };
   };
 
@@ -251,10 +254,10 @@ describe("조치 이력 매핑 · 화면 주소", () => {
     expect(adminReviewChatHref({ transactionId: "pc1" })).toBe("/admin/chats/pc1");
   });
 
-  it("탭: tab 우선 · 옛 panel=complete → 완료 · postId → 전체 · 기본 진행 중", () => {
+  it("탭: tab 우선 · 옛 panel=complete → 진행 중(구매자 확정 대기, 최종 감사 M3) · postId → 전체 · 기본 진행 중", () => {
     const sp = (q: string) => new URLSearchParams(q);
     expect(resolveTradeDealTab(sp("tab=dispute"))).toBe("dispute");
-    expect(resolveTradeDealTab(sp("panel=complete"))).toBe("completed");
+    expect(resolveTradeDealTab(sp("panel=complete"))).toBe("in_progress");
     expect(resolveTradeDealTab(sp("postId=p1"))).toBe("all");
     expect(resolveTradeDealTab(sp(""))).toBe("in_progress");
     expect(resolveTradeDealTab(sp("tab=bogus"))).toBe("in_progress");

@@ -2,11 +2,8 @@ import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
-import { batchNicknamesByUserIds, batchUserIdentityByUserIds } from "@/lib/admin-reviews/batch-nicknames-server";
-import {
-  mapTransactionReviewRowToAdminReview,
-  type TransactionReviewDbRow,
-} from "@/lib/admin-reviews/map-transaction-review-to-admin";
+import { loadAdminReviewMemberIdentities } from "@/lib/admin-reviews/batch-nicknames-server";
+import { buildAdminReviewView, type TransactionReviewDbRow } from "@/lib/admin-reviews/map-transaction-review-to-admin";
 import {
   ADMIN_TRANSACTION_REVIEW_SELECT_FIELDS,
   enrichAdminTransactionReviews,
@@ -71,26 +68,17 @@ export async function POST(req: NextRequest) {
       .eq("id", reviewId)
       .maybeSingle();
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return NextResponse.json({ error: "review_read_failed" }, { status: 500 });
     }
     if (!row) {
       return NextResponse.json({ review: null });
     }
     const r = row as TransactionReviewDbRow;
-    const { data: post } = await sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).eq("id", r.product_id).maybeSingle();
-    const postRow = (post as Record<string, unknown> | null) ?? undefined;
-    const nick = await batchNicknamesByUserIds(sbAny, [r.reviewer_id, r.reviewee_id]);
-    const identityById = await batchUserIdentityByUserIds(sbAny, [r.reviewer_id, r.reviewee_id]);
-    const review = mapTransactionReviewRowToAdminReview(r, postRow, nick);
-    review.reviewerUsername = identityById[r.reviewer_id]?.username ?? null;
-    review.reviewerDisplayName = identityById[r.reviewer_id]?.displayName ?? null;
-    review.targetUsername = identityById[r.reviewee_id]?.username ?? null;
-    review.targetDisplayName = identityById[r.reviewee_id]?.displayName ?? null;
-    const role = review.role;
-    const sellerId = role === "seller_to_buyer" ? r.reviewer_id : r.reviewee_id;
-    const buyerId = role === "buyer_to_seller" ? r.reviewer_id : r.reviewee_id;
-    review.sellerUsername = identityById[sellerId]?.username ?? null;
-    review.buyerUsername = identityById[buyerId]?.username ?? null;
+    const [{ data: post }, members] = await Promise.all([
+      sbAny.from(POSTS_TABLE_READ).select(POST_TRADE_RELATION_SELECT).eq("id", r.product_id).maybeSingle(),
+      loadAdminReviewMemberIdentities(sbAny, [r.reviewer_id, r.reviewee_id]),
+    ]);
+    const review = buildAdminReviewView(r, (post as Record<string, unknown> | null) ?? undefined, members);
     // 재감사 v2 V-3: 조치 이력 = 운영 기록(audit_logs, target_type transaction_review)
     const logs = await loadAdminTransactionReviewLogs(sbAny, r.id);
     if (!logs.ok) return NextResponse.json({ error: logs.error }, { status: 500 });

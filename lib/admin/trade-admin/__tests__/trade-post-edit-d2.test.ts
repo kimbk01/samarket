@@ -18,9 +18,9 @@ import {
 
 type Rpc = { fn: string; args: Record<string, unknown> };
 const rpcs: Rpc[] = [];
-let postRow: Record<string, unknown> | null = { trade_category_id: "cat-re" };
+let postRow: Record<string, unknown> | null = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1" };
 /** 주제 id → 고객 글쓰기 칸 구성 slug */
-const CAT_SLUG: Record<string, string> = { "cat-re": "real-estate", "cat-car": "used-car" };
+const CAT_SLUG: Record<string, string> = { "c0000000-0000-4000-8000-0000000000e1": "real-estate", "c0000000-0000-4000-8000-0000000000c2": "used-car" };
 const loadedCats: Array<string | null | undefined> = [];
 
 function from() {
@@ -72,7 +72,7 @@ const patchReq = (patch: unknown) =>
 beforeEach(() => {
   rpcs.length = 0;
   loadedCats.length = 0;
-  postRow = { trade_category_id: "cat-re" };
+  postRow = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1" };
 });
 
 describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", () => {
@@ -82,7 +82,7 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
     expect(rpcs).toHaveLength(1);
     expect(rpcs[0].fn).toBe("admin_trade_post_edit");
     expect(rpcs[0].args.p_patch).toEqual({ meta: { deposit: "50000", monthly: "12000", has_premium: null } });
-    expect(loadedCats).toEqual(["cat-re"]);
+    expect(loadedCats).toEqual(["c0000000-0000-4000-8000-0000000000e1"]);
   });
 
   it("주제에 없는 키 → 400 invalid_meta_key, DB 함수 안 부름", async () => {
@@ -102,13 +102,13 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
   });
 
   it("같은 패치에서 주제를 바꾸면 새 주제 칸으로 검사, 옛 주제 칸은 지우기(null)만 허용", async () => {
-    const ok = await PATCH(patchReq({ trade_category_id: "cat-car", meta: { mileage: "30000", deposit: null } }), params);
+    const ok = await PATCH(patchReq({ trade_category_id: "c0000000-0000-4000-8000-0000000000c2", meta: { mileage: "30000", deposit: null } }), params);
     expect(ok.status).toBe(200);
     expect(rpcs).toHaveLength(1);
-    expect(loadedCats.sort()).toEqual(["cat-car", "cat-re"]);
+    expect(loadedCats.sort()).toEqual(["c0000000-0000-4000-8000-0000000000c2", "c0000000-0000-4000-8000-0000000000e1"]);
 
     rpcs.length = 0;
-    const bad = await PATCH(patchReq({ trade_category_id: "cat-car", meta: { deposit: "1" } }), params);
+    const bad = await PATCH(patchReq({ trade_category_id: "c0000000-0000-4000-8000-0000000000c2", meta: { deposit: "1" } }), params);
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toBe("invalid_meta_key");
     expect(rpcs).toHaveLength(0);
@@ -141,7 +141,7 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
 
   it("추가 감사 F5: 동네와 시·군이 다르면 400 location_mismatch · DB 함수 안 부름", async () => {
     // 동네만 Makati 로 바꾸고 시·군은 저장된 City of Manila(1380600000) 그대로 → 목록 위치가 동네와 달라짐
-    postRow = { trade_category_id: "cat-re", region: "manila", city: "m3", trade_lgu_id: "1380600000" };
+    postRow = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1", region: "manila", city: "m3", trade_lgu_id: "1380600000" };
     const bad = await PATCH(patchReq({ city: "m2" }), params);
     expect(bad.status).toBe(400);
     expect((await bad.json()).error).toBe("location_mismatch");
@@ -150,7 +150,7 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
     expect((await bad2.json()).error).toBe("location_mismatch");
     expect(rpcs).toHaveLength(0);
     // 지역만 Cebu 로 바꾸고(동네 비움) 시·군은 Makati 그대로 → 막음 (재감사 지적)
-    postRow = { trade_category_id: "cat-re", region: "manila", city: "m2", trade_lgu_id: "1380300000" };
+    postRow = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1", region: "manila", city: "m2", trade_lgu_id: "1380300000" };
     const regionOnly = await PATCH(patchReq({ region: "cebu", city: "" }), params);
     expect((await regionOnly.json()).error).toBe("location_mismatch");
     // 같은 지역 안에서 동네만 비우는 것은 허용
@@ -158,7 +158,7 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
     expect(sameRegion.status).toBe(200);
     rpcs.length = 0;
     // 표에 없는 옛 자유 입력 지역(Metro Manila)은 시·군을 따로 바꿀 수 있다
-    postRow = { trade_category_id: "cat-re", region: "Metro Manila", city: "Quezon City", trade_lgu_id: "1381300000" };
+    postRow = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1", region: "Metro Manila", city: "Quezon City", trade_lgu_id: "1381300000" };
     const legacy = await PATCH(patchReq({ trade_lgu_id: "1380600000" }), params);
     expect(legacy.status).toBe(200);
   });
@@ -177,7 +177,7 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
     const meet = await PATCH(patchReq({ meta: { trade_meet_spot: { display_line: "다른 곳" } } }), params);
     expect((await meet.json()).error).toBe("invalid_meta_value");
     // 일자리가 아닌 주제에서 일자리 조건부 키는 모르는 키
-    postRow = { trade_category_id: "cat-re" };
+    postRow = { trade_category_id: "c0000000-0000-4000-8000-0000000000e1" };
     const other = await PATCH(patchReq({ meta: { hire_gender: null } }), params);
     expect((await other.json()).error).toBe("invalid_meta_key");
     expect(rpcs).toHaveLength(0);

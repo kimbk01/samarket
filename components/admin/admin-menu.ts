@@ -235,16 +235,11 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
 
   // Trade
   "trade-hub": "admin_menu_trade_hub",
-  "trade-products": "admin_menu_trade_products",
   "posts-management": "admin_menu_posts_management",
   "jobs-management": "admin_menu_jobs_management",
   "trade-settings": "admin_menu_trade_settings",
-  "trade-post-ads": "admin_menu_trade_post_ads",
-  "trade-ad-policies": "admin_menu_trade_ad_policies",
   "menu-trade": "admin_menu_menu_trade",
-  "trade-likes": "admin_menu_trade_likes",
   "chat-trade-flow": "admin_menu_chat_flow",
-  "chat-trade-complete": "admin_menu_chat_trade_complete",
 
   // Community
   "community-hub": "admin_menu_community",
