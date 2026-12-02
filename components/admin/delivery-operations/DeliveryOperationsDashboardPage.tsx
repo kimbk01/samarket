@@ -45,7 +45,7 @@ const QUEUE_META_KEYS: { key: string; titleKey: MessageKey }[] = [
   { key: "eta_overdue", titleKey: "admin_del_ops_queue_eta_overdue" },
   { key: "unassigned", titleKey: "admin_del_ops_queue_unassigned" },
   { key: "long_delivering", titleKey: "admin_del_ops_queue_long_delivering" },
-  { key: "held_settlements", titleKey: "admin_del_ops_queue_held_settlements" },
+  // DIPICK 감사 v2 정산-3: 옛 「보류 정산」 대기열 제거 (store_settlements 쓰기 중단 · 운영 0행 · 경고 규칙 꺼짐)
   { key: "refund_requested", titleKey: "admin_del_ops_queue_refund_requested" },
   { key: "urgent_flagged", titleKey: "admin_del_ops_queue_urgent_flagged" },
 ];
@@ -460,13 +460,6 @@ export function DeliveryOperationsDashboardPage() {
             <div>
               <dt className="text-sam-muted">{t("admin_del_ops_stuck_waiting_rider")}</dt>
               <dd className="tabular-nums text-sam-fg">{fmtInt(numMeta(health?.counts?.stuck_waiting_rider_30m))}</dd>
-            </div>
-            <div>
-              <dt className="text-sam-muted">{t("admin_del_ops_held_settlement_counts")}</dt>
-              <dd className="tabular-nums text-sam-fg">
-                {fmtInt(numMeta(health?.counts?.held_settlement_total))} /{" "}
-                {fmtInt(numMeta(health?.counts?.held_settlement_older_than_3d))}
-              </dd>
             </div>
           </dl>
 
