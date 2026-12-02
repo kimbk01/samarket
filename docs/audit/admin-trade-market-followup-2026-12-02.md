@@ -58,7 +58,7 @@ revoke all on function public.admin_trade_post_set_stage(uuid, uuid, text, uuid,
 ### D-2 관리자 수정에 주제별 칸·지역 추가 (설계 PD-3)
 
 - 지금: 운영 `admin_trade_post_edit` 수정 키 = content, images, is_free_share, is_price_offer, price, thumbnail_url, title, trade_category_id (본문 md5 41e69a82…). 부동산 보증금·월세, 차량 정보, 일자리 급여, 지역을 못 고침.
-- 수정안: `p_patch ? 'meta'` 이면 글쓰기 폼 칸 정의(`TradeCategoryWriteForm` 의 주제별 칸)에 있는 키만 `meta || jsonb` 병합, `region`·`city`·`trade_lgu_id` 3칸 추가. 수정 전 값은 기존처럼 `trade_post_revisions` 에 남김. 허용 키 목록은 함수 안 상수(주제 slug 별).
+- 수정안: `p_patch ? 'meta'` 이면 글쓰기 폼 칸 정의(`TradeCategoryWriteForm` 의 주제별 칸)에 있는 키만 `meta || jsonb` 병합, `region`·`city`·`trade_lgu_id` 3칸 추가. 수정 전 값은 기존처럼 `trade_post_revisions` 에 남김. 허용 키는 API 가 그 글 주제의 수정 칸 정의(category_settings.field_composition → resolveTradeComposition)로 거른다 — 주제 칸 구성이 운영 설정에서 바뀌어도 맞도록 DB 함수에 상수로 두지 않는다(구현 때 결정).
 - 같은 PR 웹 변경: 게시물 상세 수정 시트에 주제별 칸·지역(글쓰기 폼과 같은 칸).
 
 ### D-3 채팅 신고 큐 — 통합 신고(reports)도 거래 방만 (설계 C-1)
