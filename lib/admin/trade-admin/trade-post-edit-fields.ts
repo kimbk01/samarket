@@ -155,9 +155,50 @@ export function buildAdminTradeEditColumnPatch(
     const written = writeFieldValueToMeta(f.definition, current[f.id] ?? "", {});
     const v = written[st.metaKey];
     if (st.column === "pay_type") out.pay_type = typeof v === "string" && v ? v : null;
-    else out[st.column] = typeof v === "number" && Number.isFinite(v) ? v : null;
+    else out[st.column] = adminTradeNumberOrNull(v);
   }
   return out;
+}
+
+/** 숫자 칸 값 → 숫자 (「0」·「15,000」 포함), 숫자가 아니면 null */
+export function adminTradeNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/,/g, "").trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 가격 열(posts.price)을 같이 쓰는 주제 칸(렌터카 일일 요금 · 환전 금액 등) — 없으면 null */
+export function adminTradePriceBackedField(fields: readonly AdminTradeEditField[]): AdminTradeEditField | null {
+  return (
+    fields.find((f) => f.definition.storage.kind === "meta_or_column" && f.definition.storage.column === "price") ?? null
+  );
+}
+
+/**
+ * 위쪽 가격 입력과 가격 칸을 하나로 맞춘다 (고객 글쓰기는 두 곳에 같은 값을 넣는다 — 재감사 보완).
+ * · 위쪽 가격만 바꿈 → 그 칸 meta 도 같은 값 · 칸만 바꿈 → 가격 열도 같은 값(열 패치) · 둘 다 다르게 바꿈 → 충돌(저장 막음)
+ */
+export function syncAdminTradePriceBackedPatch(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues,
+  patch: Record<string, unknown>
+): { conflict: boolean } {
+  const pf = adminTradePriceBackedField(fields);
+  if (!pf) return { conflict: false };
+  const fieldChanged = String(current[pf.id] ?? "").trim() !== String(initial[pf.id] ?? "").trim();
+  const mainChanged = "price" in patch;
+  if (fieldChanged && mainChanged) {
+    return { conflict: adminTradeNumberOrNull(current[pf.id]) !== (patch.price as number | null) };
+  }
+  if (mainChanged) {
+    const meta = (patch.meta && typeof patch.meta === "object" ? (patch.meta as Record<string, unknown>) : {}) ?? {};
+    patch.meta = { ...meta, [pf.metaKey]: patch.price ?? null };
+  }
+  return { conflict: false };
 }
 
 export type AdminTradeLocationValues = Record<AdminTradeLocationKey, string>;

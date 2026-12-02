@@ -5,6 +5,7 @@
  */
 export const adminTradeMarketV2DMessages = {
   ko: {
+    admin_trade_v2_d_price_conflict: "위쪽 가격과 주제 칸의 금액이 다릅니다. 한 곳만 바꾸거나 같은 값으로 맞춰 주세요.",
     admin_trade_v2_d_placeholder: "-",
     /* 판매자·구매자 상세 — 요약 카드 */
     admin_trade_v2_d_listings_hint: "앱 노출 {visible} · 관리자 숨김 {hidden}",
@@ -66,6 +67,7 @@ export const adminTradeMarketV2DMessages = {
     admin_trade_v2_d_err_invalid_location: "지역 값을 다시 확인해 주세요.",
   },
   en: {
+    admin_trade_v2_d_price_conflict: "The price and the topic amount differ. Change only one, or make them the same.",
     admin_trade_v2_d_placeholder: "-",
     admin_trade_v2_d_listings_hint: "Shown in app {visible} · Hidden by admin {hidden}",
     admin_trade_v2_d_card_sold: "Sold",

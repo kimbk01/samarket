@@ -70,6 +70,7 @@ import {
   adminTradeEditMetaFields,
   adminTradeMetaKeyLabel,
   buildAdminTradeEditColumnPatch,
+  syncAdminTradePriceBackedPatch,
   buildAdminTradeEditMetaPatch,
   buildAdminTradeLocationPatch,
   readAdminTradeEditValues,
@@ -441,8 +442,8 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   );
   const metaCurrent = useMemo(() => ({ ...metaInitial, ...eMetaEdits }), [metaInitial, eMetaEdits]);
 
-  const patch = useMemo(() => {
-    if (!post) return {};
+  const { patch, priceConflict } = useMemo(() => {
+    if (!post) return { patch: {} as Record<string, unknown>, priceConflict: false };
     const out: Record<string, unknown> = {};
     if (eTitle.trim() !== String(post.title ?? "").trim()) out.title = eTitle.trim();
     if (eContent !== String(post.content ?? "")) out.content = eContent;
@@ -459,10 +460,13 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
       if (!(k in out)) out[k] = v;
     }
     Object.assign(out, buildAdminTradeLocationPatch(locationOf(post), eLoc));
-    return out;
+    // 가격 열을 같이 쓰는 칸(일일 요금·환전 금액)과 위쪽 가격을 하나로 맞춘다 — 둘을 다르게 바꾸면 저장 막음
+    const sync = syncAdminTradePriceBackedPatch(metaFields, metaInitial, metaCurrent, out);
+    return { patch: out, priceConflict: sync.conflict };
   }, [post, eTitle, eContent, ePrice, eFree, eOffer, eCategory, eImages, metaFields, metaInitial, metaCurrent, eLoc]);
   const dirty = Object.keys(patch).length > 0;
-  const editValid = eTitle.trim().length > 0 && (ePrice.trim() === "" || Number.isFinite(Number(ePrice)));
+  const editValid =
+    eTitle.trim().length > 0 && (ePrice.trim() === "" || Number.isFinite(Number(ePrice))) && !priceConflict;
 
   // 구매자 후보 — 거래완료 정정·강제 완료 시트에서만 불러온다
   const buyerSheetOpen = (sheet?.kind === "stage" && stage === "sold") || sheet?.kind === "force_complete";
@@ -834,6 +838,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
               {t("admin_trade_post_edit_save")}
             </AdminActionButton>
           </div>
+          {priceConflict ? <p className="sam-text-helper text-sam-danger">{t("admin_trade_v2_d_price_conflict")}</p> : null}
         </section>
       ) : null}
 

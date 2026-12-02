@@ -290,13 +290,13 @@ as $function$
       FROM public.reports r, params pr
      WHERE 'trade_report' = ANY (pr.sources)
        AND r.target_type IN ('chat_room', 'chat_message')
-       -- 재감사 v2 D-3: domain=trade 이면 거래 방의 신고만 — 방 = room_id(없으면 target_id, 큐 화면 변환과 같은 규칙).
+       -- 재감사 v2 D-3: domain=trade 이면 거래 방의 신고만 — 방 = room_id(없고 채팅방 신고면 target_id, 큐 화면 변환 list-chat-report-queue 와 같은 규칙).
        -- 거래 방 = 거래 채팅(product_chats) · 옛 거래 채팅방(chat_rooms item_trade) · 거래 메신저 방(chat_domain='trade')
        AND (pr.domain IS NULL OR (pr.domain = 'trade' AND (
-             EXISTS (SELECT 1 FROM public.product_chats pc WHERE pc.id = coalesce(r.room_id, r.target_id))
-             OR EXISTS (SELECT 1 FROM public.chat_rooms cr WHERE cr.id = coalesce(r.room_id, r.target_id) AND cr.room_type = 'item_trade')
+             EXISTS (SELECT 1 FROM public.product_chats pc WHERE pc.id = coalesce(r.room_id, CASE WHEN r.target_type = 'chat_room' THEN r.target_id END))
+             OR EXISTS (SELECT 1 FROM public.chat_rooms cr WHERE cr.id = coalesce(r.room_id, CASE WHEN r.target_type = 'chat_room' THEN r.target_id END) AND cr.room_type = 'item_trade')
              OR EXISTS (SELECT 1 FROM public.community_messenger_rooms rm
-                         WHERE rm.id = coalesce(r.room_id, r.target_id) AND rm.chat_domain = 'trade'))))
+                         WHERE rm.id = coalesce(r.room_id, CASE WHEN r.target_type = 'chat_room' THEN r.target_id END) AND rm.chat_domain = 'trade'))))
        AND (pr.st_trade_report IS NULL OR r.status = ANY (pr.st_trade_report))
        AND (p_target IS NULL OR r.room_id = p_target OR r.target_id = p_target OR r.reporter_id = p_target)
        AND (pr.q IS NULL OR EXISTS (SELECT 1 FROM q_users u WHERE u.id = r.reporter_id))

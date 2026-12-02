@@ -214,3 +214,31 @@ describe("급여 열 검사 — checkAdminTradePayColumnsPatch", () => {
     expect(checkAdminTradePayColumnsPatch({ pay_type: "x".repeat(41) })).toEqual({ ok: false, error: "invalid_pay", key: "pay_type" });
   });
 });
+
+describe("가격 칸 맞춤 — syncAdminTradePriceBackedPatch (렌터카 일일 요금 = 가격 열)", () => {
+  it("위쪽 가격만 바꾸면 그 칸 meta 도 같은 값 · 칸만 바꾸면 열 패치 · 둘 다 다르게 바꾸면 충돌", async () => {
+    const m = await import("@/lib/admin/trade-admin/trade-post-edit-fields");
+    const rentFields = m.adminTradeEditMetaFields(resolveTradeComposition({ slug: "rent-car" }));
+    const pf = m.adminTradePriceBackedField(rentFields);
+    expect(pf?.metaKey).toBe("daily_price");
+    const initial = m.readAdminTradeEditValues(rentFields, { daily_price: 2000 }, { price: 2000 });
+
+    const onlyMain: Record<string, unknown> = { price: 2500 };
+    expect(m.syncAdminTradePriceBackedPatch(rentFields, initial, { ...initial }, onlyMain)).toEqual({ conflict: false });
+    expect((onlyMain.meta as Record<string, unknown>).daily_price).toBe(2500);
+
+    const current = { ...initial, [pf!.id]: "3,000" };
+    expect(m.buildAdminTradeEditColumnPatch(rentFields, initial, current)).toEqual({ price: 3000 });
+    expect(m.syncAdminTradePriceBackedPatch(rentFields, initial, current, {})).toEqual({ conflict: false });
+
+    expect(m.syncAdminTradePriceBackedPatch(rentFields, initial, current, { price: 2500 })).toEqual({ conflict: true });
+    expect(m.syncAdminTradePriceBackedPatch(rentFields, initial, current, { price: 3000 })).toEqual({ conflict: false });
+  });
+
+  it("숫자 칸 「0」은 0 (null 아님)", async () => {
+    const m = await import("@/lib/admin/trade-admin/trade-post-edit-fields");
+    expect(m.adminTradeNumberOrNull("0")).toBe(0);
+    expect(m.adminTradeNumberOrNull("15,000")).toBe(15000);
+    expect(m.adminTradeNumberOrNull("abc")).toBeNull();
+  });
+});

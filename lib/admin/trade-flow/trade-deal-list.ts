@@ -380,7 +380,7 @@ async function loadTradeDealChatReportHits(
     readAll((f, t) =>
       db
         .from("reports")
-        .select("id, room_id, target_id")
+        .select("id, room_id, target_id, target_type")
         .in("target_type", ["chat_room", "chat_message"])
         .or(`room_id.in.(${list}),target_id.in.(${list})`)
         .order("id")
@@ -391,9 +391,10 @@ async function loadTradeDealChatReportHits(
     const k = String(r.room_id ?? "");
     if (want.has(k)) out.push({ key: k });
   }
-  // D-3 (큐와 같은 조건): 통합 신고는 그 신고의 방(room_id, 없으면 target_id)이 거래 방일 때만 —
+  // D-3 (큐와 같은 조건): 통합 신고는 그 신고의 방(room_id, 없고 채팅방 신고면 target_id)이 거래 방일 때만 —
   // 거래 채팅(product_chats) · 옛 거래 채팅방(chat_rooms item_trade) · 거래 메신저 방
-  const roomOf = (r: Record<string, unknown>) => String(r.room_id ?? "") || String(r.target_id ?? "");
+  const roomOf = (r: Record<string, unknown>) =>
+    String(r.room_id ?? "") || (r.target_type === "chat_room" ? String(r.target_id ?? "") : "");
   const tradeRoomSet = new Set<string>([...productChatIds, ...tradeRoomIds]);
   const otherRooms = [...new Set(rep.map(roomOf).filter((x) => x && !tradeRoomSet.has(x)))];
   if (otherRooms.length) {

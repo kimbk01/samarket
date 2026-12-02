@@ -12,7 +12,7 @@ const writes: string[] = [];
 let rpcResult: Record<string, unknown> = { ok: true, status: "active", hidden_now: false };
 let postRow: Record<string, unknown> = {
   id: "p1", status: "active", title: "글", sold_buyer_id: null, reserved_buyer_id: null,
-  seller_listing_state: "completed", moderation_state: "visible", owner_state: "none",
+  seller_listing_state: "completed", moderation_state: "visible", owner_state: "none", updated_at: "2026-12-02T08:00:00.123456+00:00",
 };
 let chats: Array<{ buyer_id: string }> = [];
 
@@ -74,6 +74,8 @@ describe("판매 단계 정정 /status", () => {
     expect(rpcs).toHaveLength(1);
     expect(rpcs[0].fn).toBe("admin_trade_post_set_stage");
     expect(rpcs[0].args).toMatchObject({ p_post_id: PID, p_stage: "inquiry", p_buyer_id: null, p_action: null, p_reason: "판매 단계 정정" });
+    // 읽은 행의 수정 시각을 넘겨 그사이 다른 관리자가 바꿨으면 409
+    expect(rpcs[0].args.p_expected_updated_at).toBe("2026-12-02T08:00:00.123456+00:00");
     expect(writes).not.toContain("posts");
   });
 
