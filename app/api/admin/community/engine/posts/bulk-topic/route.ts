@@ -2,11 +2,13 @@
  * POST /api/admin/community/engine/posts/bulk-topic
  * 정보 공유 게시글 일괄 주제 변경 (L1) — 서버 1회 처리 (설계 §5-4 「게시글 목록」 일괄 줄 「주제 변경(L1)」 · 시안 §4-4).
  *
- * body: { topicId: string, topicSlug: string, reason?: string, ids?: string[] | filterQuery?: string }
+ * body: { topicId: string, topicSlug: string, reason?: string, ids?: string[] | (filterQuery?: string + expectedTotal: number) }
+ * - 「검색 결과 전체」는 다시 센 건수가 expectedTotal 과 다르면 409 `stale_selection` (아무것도 안 함).
  * - 주제 확인 = 단건 PATCH 와 같은 함수: 정보 공유 섹션(`getPhilifeNeighborhoodSectionSlugServer`)의 **활성** 주제
  *   (`resolveTopicMeta` — 섹션·is_active 확인), 정렬용 시드(is_feed_sort) 불가, id·slug 일치. 아니면 400 `invalid_topic`.
  * - 대상 상한 `COMMUNITY_POST_BULK_MAX`, 넘으면 400 `too_many`.
  * - 행마다 조건부: 처리 직전에 읽은 주제 그대로일 때만 바꾼다(그 사이 바뀐 글 = 실패 `conflict`). 이미 그 주제 = 실패 `no_updates`.
+ * - **질문 표시 글**을 질문 불허 주제(`allow_question` 꺼짐)로 옮기면 그 글은 실패 `question_not_allowed` — 단건 PATCH 와 같은 규칙.
  * - **주제 범위로 지금 고정 중인 글**(pin_scope=topic) = 실패 `topic_pinned`: 주제 고정 한도(주제당 2)는 고정할 때 DB 함수가
  *   검사하므로, 주제만 옮기면 새 주제의 한도를 넘을 수 있다 — 「공지·고정 관리」에서 고정을 푼 뒤 바꾼다.
  *   공지 여부·피드 범위 고정은 주제와 무관해 그대로 바꾼다.
@@ -30,7 +32,7 @@ import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detai
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export type CommunityPostBulkTopicFailReason = "not_found" | "no_updates" | "topic_pinned" | "conflict" | "update_failed";
+export type CommunityPostBulkTopicFailReason = "not_found" | "no_updates" | "topic_pinned" | "question_not_allowed" | "conflict" | "update_failed";
 
 type Row = {
   id: string;
@@ -38,6 +40,7 @@ type Row = {
   origin_kind: string | null;
   topic_id: string | null;
   topic_slug: string | null;
+  is_question: boolean | null;
   pinned_at: string | null;
   pinned_until: string | null;
   pin_scope: string | null;
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest) {
   const targets = await resolveCommunityPostBulkTargets(sb, body as CommunityPostBulkTargetBody, COMMUNITY_POST_BULK_MAX);
   if (!targets.ok) {
     return NextResponse.json(
-      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max, total: targets.total ?? null } : {}) },
+      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max } : {}), ...(targets.total !== undefined ? { total: targets.total } : {}) },
       { status: targets.status }
     );
   }
@@ -93,7 +96,7 @@ export async function POST(req: NextRequest) {
 
   const { data: postRows, error: preErr } = await sb
     .from("community_posts")
-    .select("id, user_id, origin_kind, topic_id, topic_slug, pinned_at, pinned_until, pin_scope, updated_at")
+    .select("id, user_id, origin_kind, topic_id, topic_slug, is_question, pinned_at, pinned_until, pin_scope, updated_at")
     .in("id", ids);
   if (preErr) return NextResponse.json({ ok: false, error: "preflight_failed" }, { status: 500 });
   const rows = new Map(((postRows ?? []) as Row[]).map((r) => [String(r.id), r]));
@@ -106,6 +109,7 @@ export async function POST(req: NextRequest) {
     if (!row) failures.push({ id, reason: "not_found" });
     else if (row.topic_id === meta.id) failures.push({ id, reason: "no_updates" });
     else if (isTopicPinnedNow(row, nowMs)) failures.push({ id, reason: "topic_pinned" });
+    else if (row.is_question === true && meta.allow_question !== true) failures.push({ id, reason: "question_not_allowed" });
     else {
       const k = row.topic_id ?? NULL_TOPIC;
       byTopic.set(k, [...(byTopic.get(k) ?? []), id]);
@@ -128,6 +132,8 @@ export async function POST(req: NextRequest) {
       const chunk = group.slice(i, i + UPDATE_CHUNK);
       let q = sb.from("community_posts").update(patch).in("id", chunk);
       q = fromTopic === NULL_TOPIC ? q.is("topic_id", null) : q.eq("topic_id", fromTopic);
+      // 질문 불허 주제로 옮길 때는 그 사이 질문으로 바뀐 글도 건드리지 않는다 (= conflict)
+      if (meta.allow_question !== true) q = q.not("is_question", "is", true);
       const { data, error } = await q.select("id");
       if (error) {
         for (const id of chunk) failures.push({ id, reason: "update_failed" });

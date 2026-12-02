@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
@@ -12,11 +11,14 @@ import {
   sameUpdatedAtInstant,
   type CommunityPostAdminPatchBody,
 } from "@/lib/admin/community-admin/community-post-admin-patch";
+import { COMMUNITY_POST_PIN_CLEAR_PATCH } from "@/lib/admin/community-admin/community-post-pin";
 import {
-  COMMUNITY_POST_PIN_CLEAR_PATCH,
-  parseCommunityPinScope,
-  setCommunityPostPin,
-} from "@/lib/admin/community-admin/community-post-pin";
+  applyCommunityPinChange,
+  parseCommunityPinChange,
+  precheckCommunityPinChange,
+  type CommunityPinState,
+} from "@/lib/admin/community-admin/community-post-pin-change";
+import { closeOpenReportsAfterPostRemoval } from "@/lib/admin/community-admin/resolve-target-reports.server";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
@@ -31,8 +33,11 @@ export const dynamic = "force-dynamic";
  *   → 게시 중인 글에 is_notice=true + 노출 기간 (글 내용은 그대로)
  * - 수정: 게시글 PATCH 와 같은 body (expectedUpdatedAt 필수, title/content/topicId+topicSlug/images/status…)
  *   + noticeStartsAt?, noticeEndsAt? (ISO|null). 공지 본문 수정 사유는 선택(L1), 숨김·삭제는 필수.
- *   + pin?: { scope:'feed'|'topic', until?: ISO|null } | null — 고정 범위·마감 변경 / 새로 고정 / 해제 (C8, 고정 DB 함수 그대로 · 순서 유지)
- * → 200 { ok, post, pin? } · 409 { error:'conflict', post } · 400 not_notice …
+ *   + pin?: { scope:'feed'|'topic', until?: ISO|null } | null — 고정 범위·마감 변경 / 새로 고정 / 해제 (C8 · 순서 유지)
+ *     고정 변경은 본문 저장 전에 검증(`precheckCommunityPinChange`) — 실패면 아무것도 저장하지 않는다.
+ *     저장은 `applyCommunityPinChange`(게시글 상세 「고정 수정」과 같은 함수 · 읽은 버전 조건부).
+ *   숨김·삭제가 성공하면 그 글의 열린 신고를 함께 닫는다 (C5 · 「공지 종료 + 글 숨기기」도 같음).
+ * → 200 { ok, post, pin?, closedReportIds?, reportCloseWarning? } · 409 { error:'conflict', post } · 400 not_notice …
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: string }> }) {
   const admin = await requireCommunityAdmin("content");
@@ -108,7 +113,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
       after: patch,
     });
     invalidateCommunityPostDetailSharedCache([id]);
-    return NextResponse.json({ ok: true, post: after, auditOk: audit.ok });
+    // C5 — 「공지 종료 + 글 숨기기」로 글을 숨겼으면 그 글의 열린 신고를 함께 닫는다 (게시글 숨기기와 같은 함수)
+    const reports =
+      patch.status === "hidden"
+        ? await closeOpenReportsAfterPostRemoval(sb, req, { postId: id, action: "hide", actorId: admin.userId, reason })
+        : null;
+    return NextResponse.json({ ok: true, post: after, auditOk: audit.ok, ...(reports ?? {}) });
   }
 
   if (body.action === "start") {
@@ -164,35 +174,41 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
     return NextResponse.json({ ok: true, post: after, auditOk: audit.ok });
   }
 
-  // ── 고정 범위·마감 (C8) — 같은 요청의 본문 수정 뒤에 고정 DB 함수(한도 검사) 그대로
-  let pinReq: { scope: "feed" | "topic"; until: string | null } | null | undefined;
-  if ("pin" in body) {
-    if (body.pin === null) pinReq = null;
-    else if (body.pin && typeof body.pin === "object") {
-      const pin = body.pin as Record<string, unknown>;
-      const scope = parseCommunityPinScope(pin.scope);
-      if (!scope) return NextResponse.json({ ok: false, error: "invalid_scope" }, { status: 400 });
-      let until: string | null = null;
-      if (typeof pin.until === "string" && pin.until.trim()) {
-        const t = Date.parse(pin.until);
-        if (Number.isNaN(t)) return NextResponse.json({ ok: false, error: "invalid_until" }, { status: 400 });
-        until = new Date(t).toISOString();
-      }
-      pinReq = { scope, until };
-    } else return NextResponse.json({ ok: false, error: "invalid_pin" }, { status: 400 });
-  }
-  const EDIT_KEYS = ["title", "content", "contentBlocks", "topicId", "topicSlug", "images", "status", "isReported", "noticeStartsAt", "noticeEndsAt"];
+  // ── 고정 범위·마감 (C8) — 본문 저장 **전에** 같은 요청의 고정 변경을 검증한다(한도·범위·마감·활성·주제).
+  //    실패면 아무것도 저장하지 않는다(반만 저장 방지 · 3단계 재감사 5). 저장은 화면이 읽은 버전 조건부.
+  const pinParsed = parseCommunityPinChange(body.pin, "pin" in body);
+  if (!pinParsed.ok) return NextResponse.json({ ok: false, error: pinParsed.error }, { status: 400 });
+  const pinReq = pinParsed.pin;
+  const EDIT_KEYS = ["title", "content", "contentBlocks", "topicId", "topicSlug", "images", "status", "isReported", "noticeStartsAt", "noticeEndsAt", "locationLguId", "isQuestion"];
   const hasEdit = EDIT_KEYS.some((k) => k in body);
+  const expected = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt.trim() : "";
+  if (!expected) return NextResponse.json({ ok: false, error: "expected_updated_at_required" }, { status: 400 });
+  if (!hasEdit && pinReq === undefined) return NextResponse.json({ ok: false, error: "no_updates" }, { status: 400 });
+
+  const { data: cur } = await sb.from("community_posts").select(COMMUNITY_NOTICE_LIST_SELECT).eq("id", id).maybeSingle();
+  if (!cur) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  const c = cur as unknown as Record<string, unknown>;
+  if (c.is_notice !== true) return NextResponse.json({ ok: false, error: "not_notice" }, { status: 400 });
+  if (!sameUpdatedAtInstant(c.updated_at, expected)) {
+    return NextResponse.json({ ok: false, error: "conflict", post: cur }, { status: 409 });
+  }
+  if (pinReq !== undefined) {
+    const nextStatus = body.status === "active" || body.status === "hidden" || body.status === "deleted" ? body.status : undefined;
+    const nextTopicId = typeof body.topicId === "string" && body.topicId.trim() ? body.topicId.trim() : undefined;
+    const pre = await precheckCommunityPinChange(sb, {
+      postId: id,
+      cur: c as CommunityPinState,
+      pin: pinReq,
+      next: { status: nextStatus, ...(nextTopicId !== undefined ? { topicId: nextTopicId } : {}) },
+    });
+    if (!pre.ok) {
+      return NextResponse.json({ ok: false, error: pre.error, ...(pre.limit != null ? { limit: pre.limit } : {}) }, { status: pre.status });
+    }
+  }
 
   // ── 수정 (게시글 PATCH 와 같은 규칙)
   const extraPatch: Record<string, unknown> = {};
   if ("noticeStartsAt" in body || "noticeEndsAt" in body) {
-    const { data: cur } = await sb
-      .from("community_posts")
-      .select("notice_starts_at, notice_ends_at")
-      .eq("id", id)
-      .maybeSingle();
-    const c = (cur ?? {}) as { notice_starts_at?: string | null; notice_ends_at?: string | null };
     const win = parseNoticeWindow(
       "noticeStartsAt" in body ? body.noticeStartsAt : c.notice_starts_at,
       "noticeEndsAt" in body ? body.noticeEndsAt : c.notice_ends_at
@@ -202,7 +218,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
     if ("noticeEndsAt" in body) extraPatch.notice_ends_at = win.endsAt;
   }
 
-  let resBody: Record<string, unknown>;
+  let resBody: Record<string, unknown> = { ok: true, post: cur };
+  /** 고정 변경이 기대할 글 버전 — 본문을 저장했으면 그 저장이 남긴 버전 */
+  let versionForPin = String(c.updated_at ?? expected);
   if (hasEdit) {
     const res = await applyCommunityPostAdminPatch(sb, req, {
       actorId: admin.userId,
@@ -212,83 +230,36 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
       requireNotice: true,
       editReasonOptional: true,
     });
-    if (res.status !== 200 || pinReq === undefined) return NextResponse.json(res.body, { status: res.status });
+    if (res.status !== 200) return NextResponse.json(res.body, { status: res.status });
     resBody = res.body;
-  } else {
-    if (pinReq === undefined) return NextResponse.json({ ok: false, error: "no_updates" }, { status: 400 });
-    // 고정만 바꿀 때도 화면이 읽은 버전으로 CAS 확인 (다른 관리자 선처리 → 409)
-    const expected = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt.trim() : "";
-    if (!expected) return NextResponse.json({ ok: false, error: "expected_updated_at_required" }, { status: 400 });
-    const { data: cur } = await sb.from("community_posts").select(COMMUNITY_NOTICE_LIST_SELECT).eq("id", id).maybeSingle();
-    if (!cur) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-    const c = cur as unknown as Record<string, unknown>;
-    if (c.is_notice !== true) return NextResponse.json({ ok: false, error: "not_notice" }, { status: 400 });
-    if (!sameUpdatedAtInstant(c.updated_at, expected)) {
-      return NextResponse.json({ ok: false, error: "conflict", post: cur }, { status: 409 });
+    const saved = res.body.post as { updated_at?: string | null } | undefined;
+    if (saved?.updated_at) versionForPin = String(saved.updated_at);
+    // C5 — 공지 화면에서 숨김·삭제해도 그 글의 열린 신고를 함께 닫는다
+    if (body.status === "hidden" || body.status === "deleted") {
+      Object.assign(
+        resBody,
+        await closeOpenReportsAfterPostRemoval(sb, req, {
+          postId: id,
+          action: body.status === "deleted" ? "delete" : "hide",
+          actorId: admin.userId,
+          reason: normalizeCommunityAdminReason(body.reason),
+        })
+      );
     }
-    resBody = { ok: true, post: cur };
+    if (pinReq === undefined) return NextResponse.json(resBody, { status: 200 });
   }
 
-  const pinResult = await applyNoticePinChange(sb, req, { actorId: admin.userId, postId: id, pin: pinReq, reason: normalizeCommunityAdminReason(body.reason) });
+  const pinResult = await applyCommunityPinChange(sb, req, {
+    actorId: admin.userId,
+    postId: id,
+    pin: pinReq ?? null,
+    reason: normalizeCommunityAdminReason(body.reason),
+    expectedUpdatedAt: versionForPin,
+  });
   const { data: fresh } = await sb.from("community_posts").select(COMMUNITY_NOTICE_LIST_SELECT).eq("id", id).maybeSingle();
+  if (!hasEdit && !pinResult.ok) {
+    // 고정만 바꾸는 요청 — 실패면 실패로 (저장된 것 없음)
+    return NextResponse.json({ ok: false, error: pinResult.error, ...(pinResult.limit != null ? { limit: pinResult.limit } : {}), post: fresh ?? null }, { status: pinResult.status });
+  }
   return NextResponse.json({ ...resBody, post: fresh ?? resBody.post ?? null, pin: pinResult });
-}
-
-/** 공지 고정 변경 — 새로 고정·범위/마감 변경은 고정 DB 함수(한도 검사 · 지금 순서 유지), null 은 해제 */
-async function applyNoticePinChange(
-  sb: SupabaseClient,
-  req: NextRequest,
-  input: { actorId: string; postId: string; pin: { scope: "feed" | "topic"; until: string | null } | null; reason: string | null }
-): Promise<Record<string, unknown>> {
-  const { data: cur } = await sb
-    .from("community_posts")
-    .select("pinned_at, pinned_until, pin_scope, pin_rank, pin_reason")
-    .eq("id", input.postId)
-    .maybeSingle();
-  const c = (cur ?? {}) as Record<string, unknown>;
-  if (input.pin === null) {
-    if (!c.pinned_at) return { ok: true, unchanged: true };
-    const { error } = await sb.from("community_posts").update({ ...COMMUNITY_POST_PIN_CLEAR_PATCH }).eq("id", input.postId);
-    if (error) return { ok: false, error: "unpin_failed" };
-    invalidateCommunityFeedTopCandidatesCache();
-    invalidateCommunityPostDetailSharedCache([input.postId]);
-    await appendCommunityAdminAudit(sb, req, {
-      actorId: input.actorId,
-      targetType: "community_post",
-      targetId: input.postId,
-      action: "community_post.unpin",
-      reason: input.reason,
-      before: { pinned_at: c.pinned_at ?? null, pinned_until: c.pinned_until ?? null, pin_scope: c.pin_scope ?? null, pin_rank: c.pin_rank ?? 0 },
-      after: { ...COMMUNITY_POST_PIN_CLEAR_PATCH },
-    });
-    return { ok: true };
-  }
-  const pinnedNow = Boolean(c.pinned_at) && (!c.pinned_until || Date.parse(String(c.pinned_until)) > Date.now());
-  const sameUntil =
-    c.pinned_until == null || input.pin.until == null
-      ? (c.pinned_until ?? null) === input.pin.until
-      : Date.parse(String(c.pinned_until)) === Date.parse(input.pin.until);
-  if (pinnedNow && c.pin_scope === input.pin.scope && sameUntil) {
-    return { ok: true, unchanged: true };
-  }
-  const rank = pinnedNow && c.pin_scope === input.pin.scope ? Number(c.pin_rank ?? 0) || 0 : 0;
-  const r = await setCommunityPostPin(sb, {
-    postId: input.postId,
-    actorId: input.actorId,
-    scope: input.pin.scope,
-    until: input.pin.until,
-    rank,
-    reason: input.reason ?? String(c.pin_reason ?? ""),
-  });
-  if (!r.ok) return { ok: false, error: r.error, ...(r.limit != null ? { limit: r.limit } : {}) };
-  await appendCommunityAdminAudit(sb, req, {
-    actorId: input.actorId,
-    targetType: "community_post",
-    targetId: input.postId,
-    action: "community_post.pin",
-    reason: input.reason,
-    before: { pinned_at: c.pinned_at ?? null, pinned_until: c.pinned_until ?? null, pin_scope: c.pin_scope ?? null, pin_rank: c.pin_rank ?? 0 },
-    after: { scope: input.pin.scope, until: input.pin.until, rank, limit: r.limit, count: r.count },
-  });
-  return { ok: true, limit: r.limit, count: r.count };
 }

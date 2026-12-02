@@ -9,7 +9,7 @@
  */
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { COMMUNITY_POST_BULK_MAX } from "@/lib/admin/community-admin/community-post-list-filter";
+import { COMMUNITY_POST_BULK_MAX, absolutizeCommunityPostFilterQuery } from "@/lib/admin/community-admin/community-post-list-filter";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -110,6 +110,7 @@ const BULK_FAIL_KEY: Record<string, MessageKey> = {
   conflict: "admin_info_share_posts_fail_conflict",
   update_failed: "admin_info_share_posts_fail_update",
   topic_pinned: "admin_info_share_posts_fail_topic_pinned",
+  question_not_allowed: "admin_info_share_e_err_question_not_allowed",
 };
 
 type BulkResultJson = {
@@ -181,6 +182,8 @@ export function AdminPostsPageContent() {
   const [reloadKey, setReloadKey] = useState(0);
   /** 탭별 건수 — 목록을 불러올 때마다 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
   const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
+  /** 목록을 받은 시각 — 「검색 결과 전체」의 상대 기간(오늘·7일·30일)을 그 순간의 절대 날짜로 바꿀 때 쓴다 */
+  const [fetchedAt, setFetchedAt] = useState<number>(() => Date.now());
 
   /** 선택 범위 = 탭·조건 (쪽·쪽 크기는 빼서 쪽을 넘겨도 선택 유지 — C6) */
   const queryScopeKey = [tab, q, topicSlug, origin, userId, postId, period, from, to].join("|");
@@ -216,14 +219,17 @@ export function AdminPostsPageContent() {
     return sp.toString();
   }, [tab, q, topicSlug, origin, userId, postId, period, from, to, page, pageSize]);
 
-  /** 「검색 결과 전체」 일괄 대상 = 목록과 같은 조회 문자열(쪽·건수 요청만 뺌) — 서버가 같은 조건 함수로 다시 계산 */
+  /**
+   * 「검색 결과 전체」 일괄 대상 = 목록과 같은 조회 문자열(쪽·건수 요청만 뺌) — 서버가 같은 조건 함수로 다시 계산.
+   * 상대 기간은 목록을 받은 순간의 절대 날짜로 바꾸고, 화면이 본 건수(expectedTotal)를 함께 보내 — 다르면 서버가 409 stale_selection.
+   */
   const filterQuery = useMemo(() => {
     const sp = new URLSearchParams(apiQuery);
     sp.delete("limit");
     sp.delete("offset");
     sp.delete("tabCounts");
-    return sp.toString();
-  }, [apiQuery]);
+    return absolutizeCommunityPostFilterQuery(sp.toString(), new Date(fetchedAt));
+  }, [apiQuery, fetchedAt]);
 
   useEffect(() => {
     let cancel = false;
@@ -248,6 +254,7 @@ export function AdminPostsPageContent() {
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
         setTabCounts(r.json.tabCounts ?? null);
+        setFetchedAt(Date.now());
         setKnown((prev) => {
           const m = new Map(prev.scope === scopeAtFetch ? prev.rows : []);
           for (const row of list) if (row.id) m.set(row.id, row);
@@ -331,8 +338,8 @@ export function AdminPostsPageContent() {
     setAllResultsScope(null);
     selection.clear();
   }, [selection]);
-  const bulkTarget = (): { ids: string[] } | { filterQuery: string } =>
-    allResults ? { filterQuery } : { ids: [...selection.selected] };
+  const bulkTarget = (): { ids: string[] } | { filterQuery: string; expectedTotal: number } =>
+    allResults ? { filterQuery, expectedTotal: total ?? 0 } : { ids: [...selection.selected] };
   const titleOf = useCallback(
     (id: string) => String(knownRows.get(id)?.title ?? "").trim().slice(0, 20) || t("admin_community_posts_untitled"),
     [knownRows, t]
@@ -342,6 +349,12 @@ export function AdminPostsPageContent() {
   const bulkFail = useCallback(
     (res: { status: number; code: string; json: Record<string, unknown> }) => {
       if (res.status === 403) return { ok: false as const, status: 403, code: res.code };
+      if (res.code === "stale_selection") {
+        // 목록이 바뀌었다 — 아무것도 처리되지 않음. 선택을 풀고 새 목록을 받아 다시 확인하게 한다
+        setAllResultsScope(null);
+        reload();
+        return { ok: false as const, status: 409, code: res.code, message: t("admin_info_share_bulk_stale_selection") };
+      }
       if (res.code === "too_many") {
         return {
           ok: false as const,
@@ -352,7 +365,7 @@ export function AdminPostsPageContent() {
       }
       return { ok: false as const, status: res.status === 409 ? 409 : 400, code: res.code, message: communityPostErrorText(res.code, language) };
     },
-    [bulkCount, language, t]
+    [bulkCount, language, reload, t]
   );
 
   /** 서버 일괄 결과 → 배너 「성공 n · 실패 m」 (+ 열린 신고 n건 함께 처리 · 실패 사유) */
@@ -426,6 +439,7 @@ export function AdminPostsPageContent() {
         blocked?: { id: string; reason: string }[];
       }>("/api/admin/community/engine/posts/bulk-delete", { method: "POST", body: { ...bulkTarget(), reason } });
       if (!res.ok) {
+        if (res.code === "stale_selection") return bulkFail(res);
         if (res.code === "too_many") {
           return {
             ok: false as const,
@@ -459,7 +473,7 @@ export function AdminPostsPageContent() {
       return { ok: true as const };
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allResults, filterQuery, selection.selected, bulkCount, clearSelection, language, reload, t, titleOf]
+    [allResults, filterQuery, selection.selected, bulkCount, bulkFail, clearSelection, language, reload, t, titleOf]
   );
 
   const authorChipLabel = userId

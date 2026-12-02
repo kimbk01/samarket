@@ -6,7 +6,8 @@
  *   action: "hide" | "restore" | "delete",
  *   reason?: string,              // 숨기기·삭제 필수(2자+), 다시 공개/복구는 선택 (단건 PATCH 와 같은 규칙)
  *   ids?: string[]                // 선택한 글 (쪽을 넘겨 고른 것 포함)
- *   filterQuery?: string          // 「검색 결과 전체」 — 목록 GET 과 같은 조회 문자열(tab·q·topicSlug·origin·userId·period…)
+ *   filterQuery?: string          // 「검색 결과 전체」 — 목록 GET 과 같은 조회 문자열(tab·q·topicSlug·origin·userId·절대 기간…)
+ *   expectedTotal?: number        // filterQuery 와 함께 필수 — 화면이 본 건수, 서버가 다시 센 수와 다르면 409 `stale_selection`
  * }
  * 대상이 상한(`COMMUNITY_POST_BULK_MAX`)을 넘으면 400 `too_many` — 일부만 처리하지 않는다.
  *
@@ -82,7 +83,7 @@ export async function POST(req: NextRequest) {
   const targets = await resolveCommunityPostBulkTargets(sb, body as CommunityPostBulkTargetBody, COMMUNITY_POST_BULK_MAX);
   if (!targets.ok) {
     return NextResponse.json(
-      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max, total: targets.total ?? null } : {}) },
+      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max } : {}), ...(targets.total !== undefined ? { total: targets.total } : {}) },
       { status: targets.status }
     );
   }
@@ -194,7 +195,7 @@ export async function POST(req: NextRequest) {
     });
     // C5: 숨김·삭제 성공 글의 열린 신고를 한 번에 종결 (실패해도 글 조치는 그대로 · 배너 경고)
     if (removing) {
-      const resolved = await resolveOpenReportsForTargets(sb, {
+      const resolved = await resolveOpenReportsForTargets(sb, req, {
         targetType: "post",
         targetIds: done,
         action: action === "delete" ? "delete" : "hide",

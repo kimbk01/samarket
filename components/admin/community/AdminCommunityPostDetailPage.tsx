@@ -14,6 +14,7 @@ import { CommunityPromotionFaultPicker } from "@/components/admin/community/kit/
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { isCommunityNoticePinReasonCode } from "@/lib/admin/community-admin/community-notice-admin";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import {
   CommunityActionSheet,
@@ -47,6 +48,7 @@ import {
   COMMUNITY_POSTS_LIST_PATH,
   communityJsonFetch,
   manilaLocalInputToUtcIso,
+  utcIsoToManilaLocalInput,
   toCommunitySheetResult,
   useCommunityTopicOptions,
   useTopicNameOf,
@@ -62,9 +64,11 @@ import { CommunityPostCommentsTab } from "@/components/admin/community/posts/Com
 import { CommunityPostPhotoStrip } from "@/components/admin/community/posts/CommunityPostPhotoStrip";
 import {
   CommunityPostLocationField,
+  isCommunityPostLocationPickChanged,
   type CommunityPostLocationPick,
 } from "@/components/admin/community/posts/CommunityPostLocationField";
 import { CommunityPostRichBodyEditor } from "@/components/admin/community/posts/CommunityPostRichBodyEditor";
+import { lguLocationRowIdClient } from "@/lib/neighborhood/lgu-location-row-id.client";
 
 type RunningPromotion = { id: string; userId?: string | null; orderStatus?: string | null; endAt?: string | null };
 
@@ -123,6 +127,7 @@ type Sheet =
   | "restore"
   | "save"
   | "pin"
+  | "pin_edit"
   | "unpin"
   | "image_delete"
   | "notice_start"
@@ -202,6 +207,18 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
   const [editTopicId, setEditTopicId] = useState("");
   const [editImages, setEditImages] = useState<string[]>([]);
   const [editLocation, setEditLocation] = useState<CommunityPostLocationPick | null>(null);
+  /** 고른 동네의 `locations` 행 id (서버와 같은 결정적 계산) — 같은 이름의 다른 시/군을 구분한다 */
+  const [editLocationRowId, setEditLocationRowId] = useState<{ lguId: string; rowId: string | null } | null>(null);
+  useEffect(() => {
+    if (!editLocation) return;
+    let alive = true;
+    void lguLocationRowIdClient(editLocation.lguId).then((rowId) => {
+      if (alive) setEditLocationRowId({ lguId: editLocation.lguId, rowId });
+    });
+    return () => {
+      alive = false;
+    };
+  }, [editLocation]);
   const [editQuestion, setEditQuestion] = useState(false);
   /** 서식 글(C3) 편집기 — 시드 번호·현재 스냅샷·처음 스냅샷(변경 감지 기준) */
   const [richSeed, setRichSeed] = useState(0);
@@ -217,6 +234,8 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
   const [imageTarget, setImageTarget] = useState<{ id: string; url: string } | null>(null);
   /** 숨기기·삭제 응답의 열린 신고 종결 결과 (C5) — 결과 배너에 붙인다 */
   const reportCloseRef = useRef<{ closed: number; warning: boolean } | null>(null);
+  /** 상세 저장 뒤 사진 표 맞추기 실패 (서버 `imageRowsWarning`) — 결과 배너를 경고(노란색)로 (재감사 8) */
+  const imageRowsWarnRef = useRef(false);
 
   const resetForm = useCallback((p: PostDetail) => {
     setEditTitle(String(p.title ?? ""));
@@ -282,7 +301,17 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
     richMode && richSnap !== null && richBase !== null && JSON.stringify({ c: richSnap.content, b: richSnap.blocks }) !== richBase;
   const topicChanged = editTopicId !== original.topicId;
   const imagesChanged = !isImported && !sameList(editImages, original.images);
-  const locationChanged = editLocation !== null;
+  /**
+   * 같은 동네를 다시 골랐으면 바뀐 것이 아니다 (재감사 9) — 고른 시/군의 `locations` 행 id(서버와 같은 결정적 계산)와
+   * 지금 저장된 location_id 를 비교한다. 행 id 를 아직 못 구했으면 이름으로 비교한다(같은 이름의 다른 시/군도 저장 가능해야 하므로
+   * 행 id 가 나오면 그것이 우선).
+   */
+  const pickRowId = editLocation && editLocationRowId?.lguId === editLocation.lguId ? editLocationRowId.rowId : null;
+  const locationChanged = editLocation
+    ? pickRowId
+      ? pickRowId !== (post?.location_id ?? null)
+      : isCommunityPostLocationPickChanged(editLocation, post?.region_label)
+    : false;
   const questionChanged = editQuestion !== original.question;
   const dirty =
     titleChanged || contentChanged || blocksChanged || richChanged || topicChanged || imagesChanged || locationChanged || questionChanged;
@@ -304,8 +333,12 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       setSheet(null);
       const reports = reportCloseRef.current;
       reportCloseRef.current = null;
+      const imageRowsWarn = imageRowsWarnRef.current;
+      imageRowsWarnRef.current = false;
       if (kind === "done") {
-        if (reports?.warning) {
+        if (imageRowsWarn) {
+          setBanner({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_image_rows_warning")}` });
+        } else if (reports?.warning) {
           setBanner({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_e_reports_close_warning")}` });
         } else {
           setBanner({
@@ -328,7 +361,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
 
   const patchPost = useCallback(
     async (body: Record<string, unknown>) => {
-      const r = await communityJsonFetch<{ closedReportIds?: string[]; reportCloseWarning?: boolean }>(
+      const r = await communityJsonFetch<{ closedReportIds?: string[]; reportCloseWarning?: boolean; imageRowsWarning?: boolean }>(
         `/api/admin/community/engine/posts/${encodeURIComponent(id)}`,
         {
           method: "PATCH",
@@ -338,6 +371,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       if (r.ok) {
         const closed = Array.isArray(r.json.closedReportIds) ? r.json.closedReportIds.length : 0;
         reportCloseRef.current = closed > 0 || r.json.reportCloseWarning ? { closed, warning: r.json.reportCloseWarning === true } : null;
+        imageRowsWarnRef.current = r.json.imageRowsWarning === true;
       }
       if (!r.ok && r.code === "promotion_fault_required") {
         // D-10: 서버가 상위노출 중이라고 알려 오면 이 시트 안에서 귀책을 묻는다 (아래 선택지가 나타남).
@@ -524,7 +558,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
           {post.pinned_until ? `~ ${pht(post.pinned_until)}` : tr("admin_community_postd_no_deadline")}
           <span className="block text-sam-muted">
             {post.pinned_by_label || tr("admin_community_dash_admin_fallback")}
-            {post.pin_reason ? ` · ${tr("admin_community_postd_reason_inline", { reason: post.pin_reason })}` : ""}
+            {post.pin_reason ? ` · ${tr("admin_community_postd_reason_inline", { reason: isCommunityNoticePinReasonCode(post.pin_reason) ? tr("admin_info_share_pin_reason_notice") : post.pin_reason })}` : ""}
           </span>
         </span>
       ) : (
@@ -589,9 +623,25 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       {/* CTA SSOT §5-4 게시글 상세 조치 줄: 상단 고정/해제(L1) · 공지로 올리기/공지 종료(L1) · 숨기기(경고 L2) · 삭제(위험 L2) · 영구 삭제(위험 L3) */}
       {status === "active" ? (
         pinned ? (
-          <AdminActionButton variant="secondary" disabled={actionDisabled} title={noPermTitle} onClick={() => openSheet("unpin")}>
-            {tr("admin_community_post_detail_act_unpin")}
-          </AdminActionButton>
+          <>
+            {/* 「고정 수정」(L1) — 이미 고정된 글의 범위·마감 (공지 편집기와 같은 서버 함수 · S3 · 재감사 13) */}
+            <AdminActionButton
+              variant="secondary"
+              disabled={actionDisabled}
+              title={noPermTitle}
+              data-community-post-action="pin_edit"
+              onClick={() => {
+                openSheet("pin_edit");
+                setPinScope(post.pin_scope === "topic" ? "topic" : "feed");
+                setPinUntil(utcIsoToManilaLocalInput(post.pinned_until ?? null));
+              }}
+            >
+              {tr("admin_info_share_pin_edit_btn")}
+            </AdminActionButton>
+            <AdminActionButton variant="secondary" disabled={actionDisabled} title={noPermTitle} onClick={() => openSheet("unpin")}>
+              {tr("admin_community_post_detail_act_unpin")}
+            </AdminActionButton>
+          </>
         ) : (
           <AdminActionButton variant="secondary" disabled={actionDisabled} title={noPermTitle} onClick={() => openSheet("pin")}>
             {tr("admin_community_post_detail_act_pin")}
@@ -646,7 +696,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       body.topicSlug = selectedTopic.slug;
     }
     if (imagesChanged) body.images = editImages;
-    if (editLocation) body.locationLguId = editLocation.lguId;
+    if (editLocation && locationChanged) body.locationLguId = editLocation.lguId;
     if (questionChanged) body.isQuestion = editQuestion;
     return body;
   };
@@ -852,6 +902,9 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
               content: original.content,
               content_blocks: post.content_blocks,
               topic_slug: slug,
+              images: post.image_urls,
+              region_label: post.region_label ?? null,
+              is_question: post.is_question ?? null,
             }}
             topicNameOf={topicNameOf}
             reloadKey={childReload}
@@ -1001,6 +1054,49 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
               <input
                 type="radio"
                 name="pin-scope"
+                checked={pinScope === "topic"}
+                disabled={!slug}
+                onChange={() => setPinScope("topic")}
+              />
+              {tr("admin_community_post_detail_pin_scope_topic", { topic: topicNameOf(slug) })}
+            </label>
+          </fieldset>
+          <label className="block space-y-1 text-[13px]">
+            <span className="font-semibold text-sam-fg">{tr("admin_community_post_detail_pin_until")}</span>
+            <input type="datetime-local" className={FIELD} value={pinUntil} onChange={(e) => setPinUntil(e.target.value)} />
+          </label>
+        </CommunityActionSheet>
+      ) : null}
+      {sheet === "pin_edit" ? (
+        <CommunityActionSheet
+          title={tr("admin_info_share_pin_edit_title")}
+          rows={sheetRows.slice(0, 2)}
+          notice={tr("admin_info_share_pin_edit_notice")}
+          reason={null}
+          ready={pinScope === "feed" || Boolean(slug)}
+          confirmLabel={tr("admin_info_share_pin_edit_save")}
+          onSubmit={async () => {
+            const until = pinUntil ? manilaLocalInputToUtcIso(pinUntil) : null;
+            const r = await communityJsonFetch(`/api/admin/community/engine/posts/${encodeURIComponent(id)}/pin`, {
+              method: "PATCH",
+              body: { scope: pinScope, until, expectedUpdatedAt: post?.updated_at ?? "" },
+            });
+            if (!r.ok && r.status === 409 && r.code === "stale") return { ok: false as const, status: 409, code: r.code };
+            return toCommunitySheetResult(r, language);
+          }}
+          onClose={() => setSheet(null)}
+          onSettled={(k) => settle(k, tr("admin_info_share_pin_edit_done"), { keepDraft: true })}
+        >
+          <fieldset className="space-y-1 text-[13px]">
+            <legend className="font-semibold text-sam-fg">{tr("admin_community_post_detail_pin_scope")}</legend>
+            <label className="flex items-center gap-2">
+              <input type="radio" name="pin-edit-scope" checked={pinScope === "feed"} onChange={() => setPinScope("feed")} />
+              {tr("admin_community_post_detail_pin_scope_feed")}
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="pin-edit-scope"
                 checked={pinScope === "topic"}
                 disabled={!slug}
                 onChange={() => setPinScope("topic")}

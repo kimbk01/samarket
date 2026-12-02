@@ -43,6 +43,10 @@ vi.mock("@/lib/points/community-point-bridge", () => ({
 }));
 vi.mock("@/lib/admin/community-admin/resolve-target-reports.server", () => ({
   resolveOpenReportsForTargets: (...a: unknown[]) => resolveReports(...a),
+  closeOpenReportsAfterPostRemoval: async (sb: unknown, req: unknown, i: { postId: string; action: string; actorId: string; reason: string | null }) => {
+    const c = (await resolveReports(sb, req, { targetType: "post", targetIds: [i.postId], action: i.action, actorId: i.actorId, reason: i.reason ?? "" })) as { closedIds: string[]; warning: boolean };
+    return { closedReportIds: c.closedIds, reportCloseWarning: c.warning };
+  },
 }));
 vi.mock("@/lib/community-feed/community-feed-top-candidates-cache.server", () => ({
   invalidateCommunityFeedTopCandidatesCache: () => undefined,
@@ -114,7 +118,7 @@ describe("상한 — 넘으면 400 too_many, 일부만 처리하지 않는다", 
       c.table === "community_posts" && c.op === "select"
         ? { data: Array.from({ length: 101 }, (_, i) => ({ id: id(i + 1) })), error: null, count: 150 }
         : { data: null, error: null };
-    const res = await post(bulkStatus as never, "bulk-status", { action: "delete", reason: "스팸 글", filterQuery: "tab=active&userId=u1" });
+    const res = await post(bulkStatus as never, "bulk-status", { action: "delete", reason: "스팸 글", filterQuery: "tab=active&userId=u1", expectedTotal: 150 });
     expect(res.status).toBe(400);
     const j = (await res.json()) as { error: string; total: number };
     expect(j.error).toBe("too_many");
@@ -127,7 +131,7 @@ describe("상한 — 넘으면 400 too_many, 일부만 처리하지 않는다", 
       c.table === "community_posts" && c.op === "select"
         ? { data: Array.from({ length: 51 }, (_, i) => ({ id: id(i + 1) })), error: null, count: 51 }
         : { data: null, error: null };
-    const res = await post(bulkDelete as never, "bulk-delete", { reason: "스팸 글", filterQuery: "tab=deleted" });
+    const res = await post(bulkDelete as never, "bulk-delete", { reason: "스팸 글", filterQuery: "tab=deleted", expectedTotal: 51 });
     expect(res.status).toBe(400);
     expect(((await res.json()) as { error: string }).error).toBe("too_many");
     expect(fake.calls.some((c) => c.op === "delete")).toBe(false);
@@ -191,7 +195,7 @@ describe("bulk-status — 행별 조건부 변경 · 실패 집계 · C5", () =>
     expect(notifyContent.mock.calls[0]![1]).toMatchObject({ postId: id(1), kind: "hidden" });
     // C5: 성공 id 묶음으로 한 번
     expect(resolveReports).toHaveBeenCalledTimes(1);
-    expect(resolveReports.mock.calls[0]![1]).toMatchObject({ targetType: "post", targetIds: [id(1)], action: "hide" });
+    expect(resolveReports.mock.calls[0]![2]).toMatchObject({ targetType: "post", targetIds: [id(1)], action: "hide" });
     expect(j.closedReportIds).toEqual(["rep-1", "rep-2"]);
   });
 
@@ -221,7 +225,7 @@ describe("「검색 결과 전체」 조건 = 목록 GET 조건 (같은 함수)"
     await listGet(new NextRequest(`${URL_BASE}?${query}&limit=50&offset=0`) as never);
     const listCall = fake.calls.find((c) => c.table === "community_posts" && c.op === "select")!;
     fake.calls.length = 0;
-    const res = await post(bulkStatus as never, "bulk-status", { action: "hide", reason: "스팸 글", filterQuery: query });
+    const res = await post(bulkStatus as never, "bulk-status", { action: "hide", reason: "스팸 글", filterQuery: query, expectedTotal: 0 });
     expect(((await res.json()) as { error: string }).error).toBe("no_targets");
     const bulkCall = fake.calls.find((c) => c.table === "community_posts" && c.op === "select")!;
     // 공지·고정 조건의 지금 시각만 다를 수 있다 — 시각을 지우고 비교
@@ -229,6 +233,69 @@ describe("「검색 결과 전체」 조건 = 목록 GET 조건 (같은 함수)"
     expect(norm(bulkCall.filters)).toEqual(norm(listCall.filters));
     expect(listCall.filters.some(([k, c, v]) => k === "eq" && c === "user_id" && v === "u1")).toBe(true);
     expect(listCall.filters.some(([k]) => k === "or")).toBe(true);
+  });
+});
+
+describe("「검색 결과 전체」 — 화면이 본 건수와 다르면 409 stale_selection (재감사 3)", () => {
+  const route = [
+    ["bulk-status", bulkStatus, { action: "hide", reason: "스팸 글" }],
+    ["bulk-topic", bulkTopic, { topicId: "11111111-1111-4111-8111-111111111111", topicSlug: "travel" }],
+    ["bulk-delete", bulkDelete, { reason: "스팸 글" }],
+  ] as const;
+  it.each(route)("%s: 화면 3건 · 지금 4건 → 409, 아무것도 안 바꿈", async (path, r, base) => {
+    handler = (c) =>
+      c.table === "community_posts" && c.op === "select"
+        ? { data: [1, 2, 3, 4].map((n) => ({ id: id(n) })), error: null, count: 4 }
+        : { data: null, error: null };
+    const res = await post(r as never, path, { ...base, filterQuery: "tab=deleted&userId=u1", expectedTotal: 3 });
+    expect(res.status).toBe(409);
+    const j = (await res.json()) as { error: string; total: number };
+    expect(j.error).toBe("stale_selection");
+    expect(j.total).toBe(4);
+    expect(fake.calls.some((c) => c.op === "update" || c.op === "delete")).toBe(false);
+    expect(audit).not.toHaveBeenCalled();
+  });
+  it.each(route)("%s: expectedTotal 없음 → 400", async (path, r, base) => {
+    const res = await post(r as never, path, { ...base, filterQuery: "tab=deleted" });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("expected_total_required");
+  });
+  it.each(route)("%s: 상대 기간(7d) → 400 relative_period", async (path, r, base) => {
+    const res = await post(r as never, path, { ...base, filterQuery: "tab=deleted&period=7d", expectedTotal: 3 });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("relative_period");
+    expect(fake.calls.length).toBe(0);
+  });
+  it("화면은 상대 기간을 그 순간의 절대 날짜로 바꿔 보낸다", async () => {
+    const { absolutizeCommunityPostFilterQuery } = await import("@/lib/admin/community-admin/community-post-list-filter");
+    const q = absolutizeCommunityPostFilterQuery("tab=active&period=7d", new Date("2026-12-02T03:00:00Z"));
+    const sp = new URLSearchParams(q);
+    expect([sp.get("period"), sp.get("from"), sp.get("to"), sp.get("tab")]).toEqual(["custom", "2026-11-26", "2026-12-02", "active"]);
+  });
+});
+
+describe("bulk-topic — 질문 글을 질문 불허 주제로 옮기면 그 글만 실패 (재감사 1)", () => {
+  const T = "11111111-1111-4111-8111-111111111111";
+  it("is_question 글 → question_not_allowed, 나머지는 변경 · 변경 조건에 질문 아님", async () => {
+    handler = (c) => {
+      if (c.table === "community_posts" && c.op === "select")
+        return {
+          data: [
+            { id: id(1), user_id: "u1", origin_kind: "member", topic_id: "old", is_question: false },
+            { id: id(2), user_id: "u1", origin_kind: "member", topic_id: "old", is_question: true },
+          ],
+          error: null,
+        };
+      if (c.table === "community_posts" && c.op === "update") return { data: [{ id: id(1) }], error: null };
+      return { data: null, error: null };
+    };
+    const res = await post(bulkTopic as never, "bulk-topic", { topicId: T, topicSlug: "travel", ids: [id(1), id(2)] });
+    const j = (await res.json()) as { done: number; failures: { id: string; reason: string }[] };
+    expect(j.done).toBe(1);
+    expect(j.failures).toEqual([{ id: id(2), reason: "question_not_allowed" }]);
+    const upd = fake.calls.find((c) => c.op === "update")!;
+    expect(filterValue(upd, "in", "id")).toEqual([id(1)]);
+    expect(filterValue(upd, "not", "is_question")).toEqual(["is", true]);
   });
 });
 

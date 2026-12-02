@@ -49,10 +49,13 @@ describe("community admin operations SSOT contracts", () => {
 
   it("admin comments engine select includes parent_id and operational filters", () => {
     const src = read("app/api/admin/community/engine/comments/route.ts");
+    // 목록 조건은 일괄 「검색 결과 전체」와 같은 함수로 옮김 (정보 공유 3단계 재감사 14)
+    const filterSrc = read("lib/admin/community-admin/community-comment-list-filter.ts");
     expect(src).toContain("parent_id");
     expect(src).toContain('sp.get("commentId")');
-    expect(src).toContain('sp.get("type")');
-    expect(src).toContain('sp.get("reported")');
+    expect(src).toContain("parseCommunityCommentListFilter(sp)");
+    expect(filterSrc).toContain('sp.get("type")');
+    expect(filterSrc).toContain('sp.get("reported")');
     expect(src).toContain("report_count");
     expect(src).toContain('eq("target_type", "comment")');
     expect(src).toContain("resolveCommunityCommentRowKind");

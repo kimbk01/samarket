@@ -29,7 +29,9 @@ import {
   parseAdminPostImages,
   resolveAdminPostLocation,
   syncAdminPostImageRows,
+  validateAdminMergedImages,
 } from "@/lib/admin/community-admin/community-admin-post-fields";
+import { extractImageUrlsFromInterleavedContent } from "@/lib/philife/interleaved-body-markdown";
 import {
   notifyCommunityContentModerated,
   type CommunityContentModerationKind,
@@ -228,6 +230,14 @@ export async function applyCommunityPostAdminPatch(
       previousContent: typeof before.content === "string" ? before.content : "",
       candidates: imageCandidates ?? prevImages,
     });
+    // 본문 `![](url)`·서식 블록에서 들어온 새 사진도 후보와 같은 검사(DIBAY 저장소만) — 이미 글에 있던 주소만 예외 (재감사 7)
+    const grandfathered = [
+      ...prevImages,
+      ...extractImageUrlsFromInterleavedContent(typeof before.content === "string" ? before.content : ""),
+    ];
+    if (!validateAdminMergedImages(nextImages, grandfathered)) {
+      return { status: 400, body: { ok: false, error: "image_not_allowed" } };
+    }
     // 상한 = 회원 글과 같은 30장 — 이미 넘은 예전 글의 글자 수정은 막지 않고, 사진 수를 늘릴 때만 거절
     if (nextImages.length > COMMUNITY_MEMBER_POST_MAX_IMAGES && nextImages.length > prevImages.length) {
       return { status: 400, body: { ok: false, error: "too_many_images", params: { max: COMMUNITY_MEMBER_POST_MAX_IMAGES } } };
@@ -409,8 +419,10 @@ export async function applyCommunityPostAdminPatch(
   /** 2026-11-19 — 공지·고정·상태가 바뀌었을 수 있다 → 동네 피드 상단 후보 공유 캐시 즉시 만료 */
   invalidateCommunityFeedTopCandidatesCache();
 
+  /** 사진 표(`community_post_images`) 맞추기 실패 — 글(images 칸)은 저장됐으니 되돌리지 않고 결과에 경고 (화면 노란 배너 · 재감사 8) */
+  let imageRowsWarning = false;
   if (syncedImages) {
-    await syncAdminPostImageRows(sb, postId, syncedImages);
+    imageRowsWarning = !(await syncAdminPostImageRows(sb, postId, syncedImages));
   }
 
   if (removing) {
@@ -482,6 +494,7 @@ export async function applyCommunityPostAdminPatch(
       ok: true,
       post: after,
       auditOk: audit.ok,
+      ...(imageRowsWarning ? { imageRowsWarning: true } : {}),
       ...(promotionEnd.length ? { promotionEnd } : {}),
     },
   };

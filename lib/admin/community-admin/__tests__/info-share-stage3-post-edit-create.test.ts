@@ -4,6 +4,7 @@
  * 각 API: 권한 없음 403 · 잘못된 입력 400 · 다른 관리자 선처리 409 · 성공.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
 import {
   createFakeCommunitySupabase,
   filterValue,
@@ -47,6 +48,10 @@ vi.mock("@/lib/notifications/notify-community-moderation", () => ({
 }));
 vi.mock("@/lib/admin/community-admin/resolve-target-reports.server", () => ({
   resolveOpenReportsForTargets: (...a: unknown[]) => resolveReports(...a),
+  closeOpenReportsAfterPostRemoval: async (sb: unknown, req: unknown, i: { postId: string; action: string; actorId: string; reason: string | null }) => {
+    const c = (await resolveReports(sb, req, { targetType: "post", targetIds: [i.postId], action: i.action, actorId: i.actorId, reason: i.reason ?? "" })) as { closedIds: string[]; warning: boolean };
+    return { closedReportIds: c.closedIds, reportCloseWarning: c.warning };
+  },
 }));
 vi.mock("@/lib/points/community-point-bridge", () => ({
   applyCommunityPointReclaimOnPostAdminRemove: async () => undefined,
@@ -56,6 +61,10 @@ vi.mock("@/lib/community-feed/philife-neighborhood-section", () => ({
 }));
 vi.mock("@/lib/community-feed/queries", () => ({
   resolveTopicMeta: async () => topicMeta,
+}));
+vi.mock("@/lib/admin-community/member-identity", () => ({
+  loadAdminMemberIdentityMap: async () => new Map(),
+  formatAdminMemberLabel: () => "",
 }));
 vi.mock("@/lib/neighborhood/lgu-location.server", () => ({
   parseLguLocationKey: (key: string) => key.match(/^lgu:(\d{10}):?$/)?.[1] ?? null,
@@ -67,6 +76,9 @@ import { PATCH as postPatch } from "@/app/api/admin/community/engine/posts/[post
 import { POST as createPost } from "@/app/api/admin/community/engine/posts/create/route";
 import { PATCH as noticePatch } from "@/app/api/admin/community/notices/[postId]/route";
 import { POST as pinOrder } from "@/app/api/admin/community/notices/pin-order/route";
+import { POST as noticeCreate } from "@/app/api/admin/community/notices/route";
+import { PATCH as pinEdit } from "@/app/api/admin/community/engine/posts/[postId]/pin/route";
+import { GET as revisionsGet } from "@/app/api/admin/community/engine/posts/[postId]/revisions/route";
 
 const LOADED = "2026-12-01T01:00:00.123456+00:00";
 const IMG = (n: string) => `https://proj.supabase.co/storage/v1/object/public/post-images/admin-1/community/${n}.webp`;
@@ -234,7 +246,7 @@ describe("게시글 상세 숨기기·삭제 → 열린 신고 함께 종결 (C5
     handler = postHandler(memberPost);
     const res = await patchPost({ expectedUpdatedAt: LOADED, status: "hidden", reason: "광고성 글" });
     expect(res.status).toBe(200);
-    expect(resolveReports).toHaveBeenCalledWith(fake.sb, {
+    expect(resolveReports).toHaveBeenCalledWith(fake.sb, expect.anything(), {
       targetType: "post",
       targetIds: ["post-1"],
       action: "hide",
@@ -251,7 +263,7 @@ describe("게시글 상세 숨기기·삭제 → 열린 신고 함께 종결 (C5
     resolveReports.mockResolvedValueOnce({ closedIds: [], warning: true });
     const res = await patchPost({ expectedUpdatedAt: LOADED, status: "deleted", reason: "스팸" });
     expect(res.status).toBe(200);
-    expect(resolveReports).toHaveBeenCalledWith(fake.sb, expect.objectContaining({ action: "delete" }));
+    expect(resolveReports).toHaveBeenCalledWith(fake.sb, expect.anything(), expect.objectContaining({ action: "delete" }));
     expect(((await res.json()) as { reportCloseWarning: boolean }).reportCloseWarning).toBe(true);
   });
 
@@ -418,8 +430,8 @@ describe("공지 PATCH — 공지로 올리기 · 고정 범위/마감 변경 (C
     res = await call({ expectedUpdatedAt: LOADED, pin: { scope: "feed", until: "2026-12-31T00:00:00.000Z" } });
     expect(res.status).toBe(200);
     expect(fake.rpcCalls[0]).toMatchObject({
-      fn: "admin_set_community_post_pin",
-      args: { p_post_id: "post-1", p_scope: "feed", p_until: "2026-12-31T00:00:00.000Z", p_rank: 2 },
+      fn: "admin_set_community_post_pin_checked",
+      args: { p_post_id: "post-1", p_scope: "feed", p_until: "2026-12-31T00:00:00.000Z", p_rank: 2, p_expected_updated_at: LOADED },
     });
     expect(((await res.json()) as { pin: { ok: boolean } }).pin.ok).toBe(true);
   });
@@ -482,5 +494,270 @@ describe("고정 순서 POST /notices/pin-order (C8 · 서버 1회 저장)", () 
     const res = await call({ scope: "feed", ids: ["a"] });
     expect(res.status).toBe(503);
     expect(fake.calls.some((c) => c.op === "update")).toBe(false);
+  });
+});
+
+/* ───────── 3단계 재감사 정정 (실패 재현) ───────── */
+
+const PINNED_NOTICE = {
+  ...memberPost,
+  is_notice: true,
+  pinned_at: "2026-12-01T00:00:00Z",
+  pinned_until: null,
+  pin_scope: "feed",
+  pin_rank: 1,
+};
+/** 고정 한도 세기 = neq(id) 가 걸린 head count 조회 */
+const isPinCount = (c: FakeCall) => c.table === "community_posts" && c.op === "select" && c.filters.some(([k, col]) => k === "neq" && col === "id");
+
+describe("재감사 5 — 공지 PATCH 고정 변경은 본문 저장 전에 검증 (반만 저장 금지) · 해제는 읽은 버전 조건부", () => {
+  function call(body: Record<string, unknown>) {
+    return noticePatch(jsonRequest("https://x.test/api/admin/community/notices/post-1", "PATCH", body) as never, {
+      params: Promise.resolve({ postId: "post-1" }),
+    });
+  }
+
+  it("본문 수정 + 주제 범위 고정(한도 초과) → 409 pin_limit, 본문도 저장하지 않음", async () => {
+    handler = (c) => {
+      if (isPinCount(c)) return { data: null, error: null, count: 2 };
+      if (c.op === "select") return { data: { ...PINNED_NOTICE }, error: null };
+      return { data: { ...PINNED_NOTICE, ...(c.values as object) }, error: null };
+    };
+    const res = await call({ expectedUpdatedAt: LOADED, title: "새 제목", pin: { scope: "topic", until: null } });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("pin_limit");
+    expect(fake.calls.some((c) => c.op === "update")).toBe(false);
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
+
+  it("숨기기 + 고정 → 409 not_active, 아무것도 저장하지 않음", async () => {
+    handler = (c) => (c.op === "select" ? { data: { ...PINNED_NOTICE }, error: null, count: 0 } : { data: null, error: null });
+    const res = await call({ expectedUpdatedAt: LOADED, status: "hidden", reason: "광고", pin: { scope: "topic", until: null } });
+    expect(res.status).toBe(409);
+    expect(fake.calls.some((c) => c.op === "update")).toBe(false);
+  });
+
+  it("지난 마감 → 400 invalid_until, 아무것도 저장하지 않음", async () => {
+    handler = (c) => (c.op === "select" ? { data: { ...PINNED_NOTICE }, error: null } : { data: null, error: null });
+    const res = await call({ expectedUpdatedAt: LOADED, title: "새 제목", pin: { scope: "topic", until: "2020-01-01T00:00:00Z" } });
+    expect(res.status).toBe(400);
+    expect(fake.calls.some((c) => c.op === "update")).toBe(false);
+  });
+
+  it("해제(pin:null) = 읽은 updated_at 조건 UPDATE · 0행이면 409 stale", async () => {
+    handler = (c) => (c.op === "select" ? { data: { ...PINNED_NOTICE }, error: null } : { data: null, error: null });
+    const res = await call({ expectedUpdatedAt: LOADED, pin: null });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("stale");
+    const upd = fake.calls.find((c) => c.op === "update")!;
+    expect(filterValue(upd, "eq", "updated_at")).toBe(LOADED);
+    expect((upd.values as { pinned_at: unknown; updated_at: unknown }).pinned_at).toBeNull();
+    expect(typeof (upd.values as { updated_at: unknown }).updated_at).toBe("string");
+  });
+
+  it("고정 함수가 버전이 다르다고 하면(stale) 200 이 아니라 409 — 고정만 바꾸는 요청", async () => {
+    handler = (c) => (c.op === "select" ? { data: { ...PINNED_NOTICE }, error: null, count: 0 } : { data: null, error: null });
+    rpcHandler = () => ({ data: { ok: false, error: "stale" }, error: null });
+    const res = await call({ expectedUpdatedAt: LOADED, pin: { scope: "topic", until: null } });
+    expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe("stale");
+  });
+
+  it("함수 적용 전(PGRST202) — 버전 확인 뒤 기존 고정 함수로 폴백", async () => {
+    handler = (c) => (c.op === "select" ? { data: { ...PINNED_NOTICE }, error: null, count: 0 } : { data: null, error: null });
+    rpcHandler = (r) =>
+      r.fn === "admin_set_community_post_pin_checked"
+        ? { data: null, error: { code: "PGRST202", message: "Could not find the function" } }
+        : { data: { ok: true, limit: 2, count: 1 }, error: null };
+    const res = await call({ expectedUpdatedAt: LOADED, pin: { scope: "topic", until: null } });
+    expect(res.status).toBe(200);
+    expect(fake.rpcCalls.map((r) => r.fn)).toEqual(["admin_set_community_post_pin_checked", "admin_set_community_post_pin"]);
+  });
+});
+
+describe("재감사 4 — 공지 화면에서 숨김·삭제해도 열린 신고 종결", () => {
+  function call(body: Record<string, unknown>) {
+    return noticePatch(jsonRequest("https://x.test/api/admin/community/notices/post-1", "PATCH", body) as never, {
+      params: Promise.resolve({ postId: "post-1" }),
+    });
+  }
+  it("「공지 종료 + 글 숨기기」 → 신고 종결(hide) · 응답 closedReportIds", async () => {
+    handler = (c) =>
+      c.op === "select"
+        ? { data: { ...PINNED_NOTICE }, error: null }
+        : { data: { ...PINNED_NOTICE, ...(c.values as object) }, error: null };
+    const res = await call({ action: "end", expectedUpdatedAt: LOADED, alsoHide: true, reason: "광고성" });
+    expect(res.status).toBe(200);
+    expect(resolveReports).toHaveBeenCalledWith(fake.sb, expect.anything(), expect.objectContaining({ targetIds: ["post-1"], action: "hide", reason: "광고성" }));
+    expect(((await res.json()) as { closedReportIds: string[] }).closedReportIds).toEqual(["rep-1", "rep-2"]);
+  });
+  it("공지 종료만(숨기지 않음) → 신고 종결 안 함", async () => {
+    handler = (c) =>
+      c.op === "select"
+        ? { data: { ...PINNED_NOTICE }, error: null }
+        : { data: { ...PINNED_NOTICE, ...(c.values as object) }, error: null };
+    await call({ action: "end", expectedUpdatedAt: LOADED });
+    expect(resolveReports).not.toHaveBeenCalled();
+  });
+  it("공지 PATCH status=deleted → 신고 종결(delete)", async () => {
+    handler = postHandler({ ...memberPost, is_notice: true });
+    const res = await call({ expectedUpdatedAt: LOADED, status: "deleted", reason: "스팸" });
+    expect(res.status).toBe(200);
+    expect(resolveReports).toHaveBeenCalledWith(fake.sb, expect.anything(), expect.objectContaining({ action: "delete" }));
+  });
+});
+
+describe("재감사 13 — 게시글 상세 「고정 수정」 PATCH …/pin (공지 편집기와 같은 함수)", () => {
+  function call(body: Record<string, unknown>) {
+    return pinEdit(jsonRequest("https://x.test/api/admin/community/engine/posts/post-1/pin", "PATCH", body) as never, {
+      params: Promise.resolve({ postId: "post-1" }),
+    });
+  }
+  const pinned = { ...memberPost, pinned_at: "2026-12-01T00:00:00Z", pinned_until: null, pin_scope: "feed", pin_rank: 2 };
+
+  it("권한 없음 403", async () => {
+    gateOk = false;
+    expect((await call({ scope: "topic", expectedUpdatedAt: LOADED })).status).toBe(403);
+  });
+  it("화면 버전과 다르면 409 stale — 고정 함수 안 부름", async () => {
+    handler = (c) => (c.op === "select" ? { data: pinned, error: null } : { data: null, error: null });
+    const res = await call({ scope: "topic", expectedUpdatedAt: "2026-11-30T00:00:00Z" });
+    expect(res.status).toBe(409);
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
+  it("고정 안 된 글 400 not_pinned", async () => {
+    handler = (c) => (c.op === "select" ? { data: memberPost, error: null } : { data: null, error: null });
+    const res = await call({ scope: "topic", expectedUpdatedAt: LOADED });
+    expect(((await res.json()) as { error: string }).error).toBe("not_pinned");
+  });
+  it("범위 한도 초과 409 pin_limit (저장 전 검증)", async () => {
+    handler = (c) => (isPinCount(c) ? { data: null, error: null, count: 2 } : c.op === "select" ? { data: pinned, error: null } : { data: null, error: null });
+    const res = await call({ scope: "topic", expectedUpdatedAt: LOADED });
+    expect(res.status).toBe(409);
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
+  it("같은 범위 마감 변경 → 버전 확인 고정 함수 · 순서 유지", async () => {
+    handler = (c) => (isPinCount(c) ? { data: null, error: null, count: 1 } : c.op === "select" ? { data: pinned, error: null } : { data: null, error: null });
+    rpcHandler = () => ({ data: { ok: true, limit: 3, count: 2, updated_at: "2026-12-02T00:00:00Z" }, error: null });
+    const res = await call({ scope: "feed", until: "2026-12-31T00:00:00.000Z", expectedUpdatedAt: LOADED });
+    expect(res.status).toBe(200);
+    expect(fake.rpcCalls[0]).toMatchObject({
+      fn: "admin_set_community_post_pin_checked",
+      args: { p_scope: "feed", p_until: "2026-12-31T00:00:00.000Z", p_rank: 2, p_expected_updated_at: LOADED },
+    });
+    expect(audit).toHaveBeenCalledWith(fake.sb, expect.anything(), expect.objectContaining({ action: "community_post.pin" }));
+  });
+});
+
+describe("재감사 8 — 상세 수정 사진 표 맞추기 실패는 결과 경고", () => {
+  it("community_post_images 쓰기 실패 → 200 + imageRowsWarning", async () => {
+    const base = postHandler(memberPost);
+    handler = (c) => (c.table === "community_post_images" && c.op === "insert" ? { data: null, error: { message: "x" } } : base(c));
+    const res = await patchPost({ expectedUpdatedAt: LOADED, images: [IMG("b"), IMG("a")], reason: "순서" });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { imageRowsWarning?: boolean }).imageRowsWarning).toBe(true);
+  });
+});
+
+describe("재감사 7 — 본문 안 사진도 같은 검사·images 에 합침", () => {
+  const TOPIC = { id: "topic-1", is_feed_sort: false, allow_question: true, feed_list_skin: "default" };
+  const createHandler = (c: FakeCall): FakeResult => {
+    if (c.table === "community_sections") return { data: { id: "sec-1", slug: "philife" }, error: null };
+    if (c.table === "community_posts" && c.op === "insert") return { data: { id: "new-1", ...(c.values as object) }, error: null };
+    return { data: null, error: null };
+  };
+  const create = (body: Record<string, unknown>) =>
+    createPost(jsonRequest("https://x.test/api/admin/community/engine/posts/create", "POST", body) as never);
+
+  it("글 쓰기: 본문 사진이 images 맨 앞에 합쳐지고 사진 행도 같은 순서", async () => {
+    topicMeta = TOPIC;
+    handler = createHandler;
+    const res = await create({ title: "t", content: `첫 줄\n\n![](${IMG("body")})`, topicId: "topic-1", topicSlug: "free", images: [IMG("att")] });
+    expect(res.status).toBe(201);
+    const ins = fake.calls.find((c) => c.table === "community_posts" && c.op === "insert")!;
+    expect((ins.values as { images: string[] }).images).toEqual([IMG("body"), IMG("att")]);
+    const rowsIns = fake.calls.find((c) => c.table === "community_post_images" && c.op === "insert")!;
+    expect((rowsIns.values as Array<{ image_url: string }>).map((r) => r.image_url)).toEqual([IMG("body"), IMG("att")]);
+  });
+
+  it("글 쓰기: 본문의 외부 사진 주소 → 400 image_not_allowed, 저장 안 함", async () => {
+    topicMeta = TOPIC;
+    handler = createHandler;
+    const res = await create({ title: "t", content: "![](https://evil.example/x.png)", topicId: "topic-1", topicSlug: "free" });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("image_not_allowed");
+    expect(fake.calls.some((c) => c.op === "insert")).toBe(false);
+  });
+
+  it("상세 수정: 평문 본문에 외부 사진을 넣으면 400 image_not_allowed", async () => {
+    handler = postHandler(memberPost);
+    const res = await patchPost({ expectedUpdatedAt: LOADED, content: "본문\n\n![](https://evil.example/x.png)", reason: "정정" });
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe("image_not_allowed");
+    expect(fake.calls.some((c) => c.op === "update")).toBe(false);
+  });
+
+  it("호스트 검사: NEXT_PUBLIC_SUPABASE_URL 과 다른 호스트의 post-images 경로도 거절", async () => {
+    const prev = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://proj.supabase.co";
+    try {
+      handler = postHandler(memberPost);
+      const fake2 = "https://evil.example/storage/v1/object/public/post-images/admin-1/community/x.webp";
+      const res = await patchPost({ expectedUpdatedAt: LOADED, images: [IMG("a"), IMG("b"), fake2], reason: "추가" });
+      expect(((await res.json()) as { error: string }).error).toBe("image_not_allowed");
+    } finally {
+      if (prev === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      else process.env.NEXT_PUBLIC_SUPABASE_URL = prev;
+    }
+  });
+});
+
+describe("재감사 11 — 공지 고정 사유 기본값은 언어 무관 코드값", () => {
+  it("사유 없이 공지+고정 작성 → 고정 함수 p_reason = notice_pin", async () => {
+    topicMeta = { id: "topic-1", is_feed_sort: false, allow_question: true };
+    handler = (c) => {
+      if (c.table === "community_sections") return { data: { id: "sec-1", slug: "philife" }, error: null };
+      if (c.table === "community_posts" && c.op === "insert") return { data: { id: "new-1", ...(c.values as object) }, error: null };
+      return { data: null, error: null };
+    };
+    rpcHandler = () => ({ data: { ok: true, limit: 3, count: 1 }, error: null });
+    const res = await noticeCreate(
+      jsonRequest("https://x.test/api/admin/community/notices", "POST", { title: "t", content: "c", topicId: "topic-1", topicSlug: "free", pin: { scope: "feed" } }) as never
+    );
+    expect(res.status).toBe(201);
+    expect(fake.rpcCalls[0]!.args.p_reason).toBe("notice_pin");
+  });
+});
+
+describe("재감사 2 — 수정 이력에 사진·동네·질문 표시 칸 (마이그레이션 전엔 기존 칸으로)", () => {
+  const get = () =>
+    revisionsGet(new NextRequest("https://x.test/api/admin/community/engine/posts/post-1/revisions") as never, {
+      params: Promise.resolve({ postId: "post-1" }),
+    });
+  it("칸이 있으면 images·location_id·region_label·is_question 을 읽고 fieldsReady=true", async () => {
+    handler = (c) =>
+      c.table === "community_post_revisions"
+        ? { data: [{ id: "r1", editor_id: null, images: [IMG("a")], region_label: "Manila", is_question: true }], error: null }
+        : { data: [], error: null };
+    const res = await get();
+    const j = (await res.json()) as { fieldsReady: boolean; revisions: Array<{ images: string[] }> };
+    expect(j.fieldsReady).toBe(true);
+    expect(j.revisions[0]!.images).toEqual([IMG("a")]);
+    const sel = fake.calls.find((c) => c.table === "community_post_revisions")!;
+    expect(sel.selectCols).toContain("images, location_id, region_label, is_question");
+  });
+  it("칸이 없으면(42703) 기존 칸으로 다시 읽고 fieldsReady=false", async () => {
+    let n = 0;
+    handler = (c) => {
+      if (c.table !== "community_post_revisions") return { data: [], error: null };
+      n += 1;
+      return n === 1 ? { data: null, error: { code: "42703", message: "column community_post_revisions.images does not exist" } } : { data: [{ id: "r1" }], error: null };
+    };
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { fieldsReady: boolean }).fieldsReady).toBe(false);
+    const sels = fake.calls.filter((c) => c.table === "community_post_revisions");
+    expect(sels).toHaveLength(2);
+    expect(sels[1]!.selectCols).not.toContain("images");
   });
 });

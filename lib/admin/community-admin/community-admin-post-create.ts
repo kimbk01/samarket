@@ -5,7 +5,8 @@
  * - 작성자 = 기존 공지와 같은 운영 계정 규칙: user_id = 작성한 관리자, origin_kind='admin', display_author_name = `COMMUNITY_NOTICE_AUTHOR_NAME`.
  * - 앱 피드에 바로 보이게 하는 칸은 회원 글쓰기(`/api/community/neighborhood-posts` POST)와 같은 값:
  *   섹션 = `getPhilifeNeighborhoodSectionSlugServer` 의 활성 섹션, 주제 = `resolveTopicMeta`(정렬용 주제 제외), category = `deriveCommunityPostCategoryBucket`,
- *   status='active', is_sample_data=false, 사진 = images + `community_post_images` 행(같은 순서).
+ *   status='active', is_sample_data=false, 사진 = 회원 글쓰기와 같은 `resolveMemberPostImages`(본문 `![](url)` 순서 우선 + 첨부 후보 ·
+ *   본인(작성 관리자) 폴더의 DIBAY post-images 만 · 30장) → images + `community_post_images` 행(같은 순서) · 3단계 재감사 7.
  * - 동네를 고르면 회원 글과 같은 시/군 LGU 저장값, 안 고르면 기존 공지와 같은 공개 지역 기본값.
  * - 질문 표시는 주제 allow_question 일 때만. 공지·상단 고정은 공지 화면과 같은 기간 검증·고정 DB 함수(`admin_set_community_post_pin`).
  * 서버 전용.
@@ -24,7 +25,9 @@ import {
   parseAdminPostImages,
   resolveAdminPostLocation,
   syncAdminPostImageRows,
+  validateAdminMergedImages,
 } from "@/lib/admin/community-admin/community-admin-post-fields";
+import { resolveMemberPostImages } from "@/lib/philife/post-body-images";
 import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 
@@ -85,12 +88,17 @@ export async function createCommunityAdminPost(
   if (!pinParsed.ok) return bad(pinParsed.error);
   const pinReq = pinParsed.pin;
 
-  let images: string[] = [];
+  let candidates: string[] = [];
   if (body.images !== undefined) {
     const parsed = parseAdminPostImages(body.images);
     if (!parsed.ok) return bad(parsed.error, parsed.max ? { params: { max: parsed.max } } : {});
-    images = parsed.images;
+    candidates = parsed.images;
   }
+  // 회원 글쓰기와 같은 images SSOT — 본문 안 사진도 합치고 같은 규칙으로 검사 (작성자 = 이 관리자)
+  const imagesRes = resolveMemberPostImages({ userId: input.actorId, content, candidates });
+  if (!imagesRes.ok) return bad(imagesRes.error, imagesRes.params ? { params: imagesRes.params } : {});
+  if (!validateAdminMergedImages(imagesRes.images, [])) return bad("image_not_allowed");
+  const images = imagesRes.images;
   if (body.isQuestion !== undefined && typeof body.isQuestion !== "boolean") return bad("invalid_is_question");
   const isQuestion = body.isQuestion === true;
 

@@ -3,6 +3,16 @@
  */
 export const COMMUNITY_NOTICE_AUTHOR_NAME = "DIBAY 운영팀";
 
+/**
+ * 공지 작성 때 고정 사유를 안 보냈을 때 DB(pin_reason)에 저장하는 언어 무관 코드값 — 화면은 `communityPinReasonLabelKey` 로 문구 키를 고른다
+ * (코드 안 한국어 금지 · 3단계 재감사 11).
+ */
+export const COMMUNITY_NOTICE_PIN_REASON_CODE = "notice_pin";
+/** 운영 DB pin_reason 값 있는 행 0건(2026-12-02 읽기 조회) — 예전 한국어 기본값 호환 불필요 */
+export function isCommunityNoticePinReasonCode(reason: string | null | undefined): boolean {
+  return String(reason ?? "").trim() === COMMUNITY_NOTICE_PIN_REASON_CODE;
+}
+
 export const COMMUNITY_NOTICE_LIST_SELECT =
   "id, user_id, origin_kind, display_author_name, title, summary, status, topic_id, topic_slug, " +
   "is_notice, notice_starts_at, notice_ends_at, pinned_at, pinned_until, pinned_by, pin_scope, pin_rank, pin_reason, " +

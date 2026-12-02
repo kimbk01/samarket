@@ -176,7 +176,7 @@ export async function changeCommentAdminStatus(
   let reportWarning = false;
   if (removing && changedIds.length > 0) {
     try {
-      const closed = await resolveOpenReportsForTargets(sb, {
+      const closed = await resolveOpenReportsForTargets(sb, req, {
         targetType: "comment",
         targetIds: changedIds,
         action: input.status === "hidden" ? "hide" : "delete",

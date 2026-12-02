@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { ADMIN_LIST_MAX_OFFSET } from "@/lib/admin/pagination/parse-admin-list-page";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
-import { COMMUNITY_NOTICE_LIST_SELECT } from "@/lib/admin/community-admin/community-notice-admin";
+import { COMMUNITY_NOTICE_LIST_SELECT, COMMUNITY_NOTICE_PIN_REASON_CODE } from "@/lib/admin/community-admin/community-notice-admin";
 import { createCommunityAdminPost } from "@/lib/admin/community-admin/community-admin-post-create";
 import {
   formatAdminMemberLabel,
@@ -132,7 +132,7 @@ export async function POST(req: NextRequest) {
     actorId: admin.userId,
     body: { ...body, isNotice: true },
     forceNotice: true,
-    pinReasonFallback: "공지 고정",
+    pinReasonFallback: COMMUNITY_NOTICE_PIN_REASON_CODE,
   });
   return NextResponse.json(res.body, { status: res.status });
 }

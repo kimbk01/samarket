@@ -6,13 +6,24 @@ import {
 } from "@/lib/admin-community/member-identity";
 
 export const runtime = "nodejs";
+
+const REVISION_BASE_COLS = "id, post_id, editor_id, editor_role, title, content, content_blocks, topic_id, topic_slug, reason, created_at";
+/** 마이그레이션 20271202210000 이 더하는 칸 — 사진·동네·질문 표시 변경 이력 */
+const REVISION_FIELD_COLS = "images, location_id, region_label, is_question";
+
+function isMissingRevisionFieldColumn(err: { message?: string; code?: string }): boolean {
+  const m = String(err.message ?? "");
+  return err.code === "42703" || err.code === "PGRST204" || /column .*(images|location_id|region_label|is_question).* does not exist/i.test(m);
+}
 export const dynamic = "force-dynamic";
 
 /**
  * GET /api/admin/community/engine/posts/:postId/revisions?limit=50
  * 게시글 수정 이력 (설계 §E-3) — 각 행은 그 수정 **전** 값. 최신순.
  * → { ok, revisions: [{ id, post_id, editor_id, editor_role, editor_nickname, editor_label,
- *      title, content, content_blocks, topic_id, topic_slug, reason, created_at }] }
+ *      title, content, content_blocks, topic_id, topic_slug, reason, created_at,
+ *      images?, location_id?, region_label?, is_question? }], fieldsReady }
+ * 사진·동네·질문 표시 칸(마이그레이션 20271202210000)이 아직 없으면 기존 칸만 읽고 `fieldsReady: false` (3단계 재감사 2).
  */
 export async function GET(req: NextRequest, ctx: { params: Promise<{ postId: string }> }) {
   const admin = await requireCommunityAdmin("content");
@@ -26,16 +37,23 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ postId: str
   const limitRaw = Number(req.nextUrl.searchParams.get("limit") ?? 50);
   const limit = Math.min(200, Math.max(1, Number.isFinite(limitRaw) ? Math.floor(limitRaw) : 50));
 
-  const { data, error } = await sb
-    .from("community_post_revisions")
-    .select("id, post_id, editor_id, editor_role, title, content, content_blocks, topic_id, topic_slug, reason, created_at")
-    .eq("post_id", id)
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(limit);
+  const run = (cols: string) =>
+    sb
+      .from("community_post_revisions")
+      .select(cols)
+      .eq("post_id", id)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(limit);
+  let fieldsReady = true;
+  let { data, error } = await run(`${REVISION_BASE_COLS}, ${REVISION_FIELD_COLS}`);
+  if (error && isMissingRevisionFieldColumn(error)) {
+    fieldsReady = false;
+    ({ data, error } = await run(REVISION_BASE_COLS));
+  }
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
-  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const rows = (data ?? []) as unknown as Array<Record<string, unknown>>;
   const identityMap = await loadAdminMemberIdentityMap(
     sb,
     rows.map((r) => String(r.editor_id ?? ""))
@@ -53,5 +71,22 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ postId: str
     };
   });
 
-  return NextResponse.json({ ok: true, revisions });
+  // 동네 이름 — 이력의 location_id 를 사람이 읽는 이름으로 (region_label 이 비었을 때만 locations 조회)
+  const missingLoc = [
+    ...new Set(
+      rows
+        .filter((r) => r.location_id && !String(r.region_label ?? "").trim())
+        .map((r) => String(r.location_id))
+    ),
+  ];
+  const locName = new Map<string, string>();
+  if (missingLoc.length) {
+    const { data: locs } = await sb.from("locations").select("id, name").in("id", missingLoc);
+    for (const l of (locs ?? []) as Array<{ id: string; name?: string | null }>) locName.set(String(l.id), String(l.name ?? ""));
+  }
+  const withLoc = revisions.map((r: Record<string, unknown>) =>
+    r.location_id && !String(r.region_label ?? "").trim() ? { ...r, region_label: locName.get(String(r.location_id)) ?? null } : r
+  );
+
+  return NextResponse.json({ ok: true, revisions: withLoc, fieldsReady });
 }

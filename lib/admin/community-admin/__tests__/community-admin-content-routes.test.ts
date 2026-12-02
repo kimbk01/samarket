@@ -39,6 +39,7 @@ vi.mock("@/lib/notifications/notify-community-moderation", () => ({
 // 댓글 숨김·삭제 → 열린 신고 함께 종결(C5) — 이 파일은 상태 변경만 본다 (종결 호출은 info-share-comment-admin-routes.test.ts)
 vi.mock("@/lib/admin/community-admin/resolve-target-reports.server", () => ({
   resolveOpenReportsForTargets: async () => ({ closedIds: [], warning: false }),
+  closeOpenReportsAfterPostRemoval: async () => ({ closedReportIds: [], reportCloseWarning: false }),
 }));
 vi.mock("@/lib/points/community-point-bridge", () => ({
   applyCommunityPointReclaimOnPostAdminRemove: (...a: unknown[]) => reclaim(...a),

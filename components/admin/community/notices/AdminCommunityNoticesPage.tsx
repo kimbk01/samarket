@@ -12,6 +12,7 @@ import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { isCommunityNoticePinReasonCode } from "@/lib/admin/community-admin/community-notice-admin";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import {
@@ -511,7 +512,7 @@ export function AdminCommunityNoticesPage() {
                 <td className={`${COMMUNITY_TD} text-[12px]`}>{phtOrDash(p.pinned_until, t("admin_community_notices_no_deadline"))}</td>
                 <td className={`${COMMUNITY_TD} text-[12px]`}>
                   {p.pinned_by_label || t("admin_community_notices_admin")}
-                  {p.pin_reason ? <span className="block text-sam-muted">{p.pin_reason}</span> : null}
+                  {p.pin_reason ? <span className="block text-sam-muted">{isCommunityNoticePinReasonCode(p.pin_reason) ? t("admin_info_share_pin_reason_notice") : p.pin_reason}</span> : null}
                 </td>
                 <td className={COMMUNITY_TD}>
                   <AdminActionButton variant="secondary" size="sm" disabled={!canContent} title={noPermTitle} onClick={() => setUnpinning(p)}>

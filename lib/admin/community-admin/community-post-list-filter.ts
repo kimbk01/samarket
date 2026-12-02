@@ -171,12 +171,44 @@ export function planCommunityPostTabCounts(currentTab: CommunityPostListTab): {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-/** 일괄 대상: `ids`(선택 글) 또는 `filterQuery`(「검색 결과 전체」 — 목록 GET 과 같은 조회 문자열) */
-export type CommunityPostBulkTargetBody = { ids?: unknown; filterQuery?: unknown };
+/**
+ * 일괄 대상: `ids`(선택 글) 또는 `filterQuery`(「검색 결과 전체」 — 목록 GET 과 같은 조회 문자열) + `expectedTotal`
+ * (화면이 본 건수). 「검색 결과 전체」는 서버가 다시 센 건수가 `expectedTotal` 과 다르면 409 `stale_selection`
+ * (아무것도 처리하지 않는다 — 3단계 재감사). 기간은 절대 날짜(`period=custom&from&to`)만 받는다 — 상대 기간(today·7d·30d)은
+ * 실행 시점에 범위가 바뀌므로 400 `relative_period` (화면은 `absolutizeCommunityPostFilterQuery` 로 바꿔 보낸다).
+ */
+export type CommunityPostBulkTargetBody = { ids?: unknown; filterQuery?: unknown; expectedTotal?: unknown };
 
 export type CommunityPostBulkTargets =
   | { ok: true; ids: string[]; mode: "ids" | "filter" }
   | { ok: false; status: number; error: string; max?: number; total?: number | null };
+
+/** 「검색 결과 전체」 조회 문자열의 상대 기간(today·7d·30d)을 화면이 본 그 순간의 절대 날짜(필리핀)로 바꾼다 */
+export function absolutizeCommunityPostFilterQuery(query: string, now: Date = new Date()): string {
+  const sp = new URLSearchParams(query);
+  const period = (sp.get("period") ?? "").trim().toLowerCase();
+  if (period === "today" || period === "7d" || period === "30d") {
+    const r = parseCommunityAdminPeriod({ period }, { now });
+    if (r.ok && r.fromDate && r.toDate) {
+      sp.set("period", "custom");
+      sp.set("from", r.fromDate);
+      sp.set("to", r.toDate);
+    }
+  }
+  return sp.toString();
+}
+
+/** 상대 기간이 남아 있는가 (일괄 실행 시점에 범위가 달라지는 조회) */
+export function communityPostFilterQueryHasRelativePeriod(query: string): boolean {
+  const period = (new URLSearchParams(query).get("period") ?? "").trim().toLowerCase();
+  return period === "today" || period === "7d" || period === "30d";
+}
+
+/** 화면이 본 건수 — 0 이상 정수만 */
+export function parseCommunityBulkExpectedTotal(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
 
 export function parseCommunityPostBulkIds(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -212,6 +244,9 @@ export async function resolveCommunityPostBulkTargets(
     return { ok: true, ids, mode: "ids" };
   }
   if (typeof body.filterQuery === "string") {
+    const expectedTotal = parseCommunityBulkExpectedTotal(body.expectedTotal);
+    if (expectedTotal == null) return { ok: false, status: 400, error: "expected_total_required" };
+    if (communityPostFilterQueryHasRelativePeriod(body.filterQuery)) return { ok: false, status: 400, error: "relative_period" };
     const parsed = parseCommunityPostListFilter(new URLSearchParams(body.filterQuery));
     if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
     let q = sb.from("community_posts").select("id", { count: "exact" }) as unknown as IdQuery;
@@ -220,6 +255,8 @@ export async function resolveCommunityPostBulkTargets(
     if (res.error) return { ok: false, status: 500, error: "target_query_failed" };
     const rows = Array.isArray(res.data) ? (res.data as Array<{ id?: unknown }>) : [];
     const total = typeof res.count === "number" ? res.count : rows.length;
+    // 화면이 본 건수와 지금 건수가 다르면 목록이 바뀐 것 — 아무것도 하지 않는다
+    if (total !== expectedTotal) return { ok: false, status: 409, error: "stale_selection", total };
     if (total > max || rows.length > max) return { ok: false, status: 400, error: "too_many", max, total };
     const ids = [...new Set(rows.map((r) => String(r.id ?? "")).filter(Boolean))];
     if (ids.length === 0) return { ok: false, status: 400, error: "no_targets" };

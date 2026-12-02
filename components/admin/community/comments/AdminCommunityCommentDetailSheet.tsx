@@ -31,6 +31,7 @@ import {
   type CommunityCommentModerationKind,
 } from "@/lib/community-feed/comment-display";
 import { COMMUNITY_HARD_DELETE_MIN_DAYS } from "@/lib/admin/community-admin/community-admin-reason";
+import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 
 export type CommunityCommentRow = {
   id: string;
@@ -85,7 +86,7 @@ export function commentModerationKindOf(r: CommunityCommentRow): CommunityCommen
 /** L3 대상명 = 댓글 앞부분(공백 정리 12자). 본문이 비면 댓글 id 앞 8자 */
 export function commentHardDeleteRetypeValue(r: Pick<CommunityCommentRow, "id" | "content">): string {
   const head = String(r.content ?? "").replace(/\s+/g, " ").trim().slice(0, 12).trim();
-  return head || r.id.slice(0, 8);
+  return head || formatAdminShortId(r.id);
 }
 
 type SheetAction = "edit" | "hide" | "delete" | "hard_delete";

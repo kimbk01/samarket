@@ -1,6 +1,6 @@
 /**
  * POST /api/admin/community/engine/posts/bulk-delete
- * body: { ids?: string[] | filterQuery?: string, reason: string } — 게시글 행 영구 삭제 (설계 O-2 · C-02).
+ * body: { ids?: string[] | (filterQuery?: string + expectedTotal: number), reason: string } — 게시글 행 영구 삭제 (설계 O-2 · C-02).
  *   `filterQuery` = 「검색 결과 전체」(정보 공유 3단계 C6) — 목록 GET 과 같은 조회 문자열을 서버가 같은 조건 함수로 다시 계산.
  *   대상이 상한(50)을 넘으면 400 `too_many` (일부만 처리하지 않는다).
  *
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   const targets = await resolveCommunityPostBulkTargets(sb, json as CommunityPostBulkTargetBody, MAX_BATCH);
   if (!targets.ok) {
     return NextResponse.json(
-      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max, total: targets.total ?? null } : {}) },
+      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max } : {}), ...(targets.total !== undefined ? { total: targets.total } : {}) },
       { status: targets.status }
     );
   }

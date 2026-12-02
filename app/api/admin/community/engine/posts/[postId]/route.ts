@@ -6,7 +6,7 @@ import {
 } from "@/lib/admin/community-admin/community-post-admin-patch";
 import { listRunningCommunityPromotionsForPost } from "@/lib/admin/community-admin/community-promotion-admin";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
-import { resolveOpenReportsForTargets } from "@/lib/admin/community-admin/resolve-target-reports.server";
+import { closeOpenReportsAfterPostRemoval } from "@/lib/admin/community-admin/resolve-target-reports.server";
 import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
@@ -135,22 +135,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
   const res = await applyCommunityPostAdminPatch(admin.sb, req, { actorId: admin.userId, postId: id, body });
   if (res.status === 200 && (body.status === "hidden" || body.status === "deleted")) {
     // C5 — 콘텐츠 조치로 그 글의 열린 신고(처리 대기·검토 중)를 함께 닫는다. 실패해도 조치는 그대로, 경고만 알린다.
-    let closedReportIds: string[] = [];
-    let reportCloseWarning = false;
-    try {
-      const closed = await resolveOpenReportsForTargets(admin.sb, {
-        targetType: "post",
-        targetIds: [id],
-        action: body.status === "deleted" ? "delete" : "hide",
-        actorId: admin.userId,
-        reason: normalizeCommunityAdminReason(body.reason) ?? "",
-      });
-      closedReportIds = closed.closedIds;
-      reportCloseWarning = closed.warning;
-    } catch (e) {
-      console.error("[admin post patch] resolve open reports", e);
-      reportCloseWarning = true;
-    }
+    const { closedReportIds, reportCloseWarning } = await closeOpenReportsAfterPostRemoval(admin.sb, req, {
+      postId: id,
+      action: body.status === "deleted" ? "delete" : "hide",
+      actorId: admin.userId,
+      reason: normalizeCommunityAdminReason(body.reason),
+    });
     return NextResponse.json({ ...res.body, closedReportIds, reportCloseWarning }, { status: res.status });
   }
   return NextResponse.json(res.body, { status: res.status });
