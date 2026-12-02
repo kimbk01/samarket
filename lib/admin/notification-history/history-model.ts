@@ -142,6 +142,11 @@ export type AppReleaseRecordLite = {
 export type AppReleaseHistoryGroup = {
   platform: string;
   version_code: number | null;
+  /**
+   * 버전 번호가 없는 안내를 묶은 버전 이름 (iOS — App Store 조회는 빌드 번호를 주지 않아 안내가 이름만 갖는다).
+   * 번호로 묶인 줄은 null. 둘 다 없으면 「버전 정보 없음」 한 줄.
+   */
+  version_name: string | null;
   /** 가장 먼저 · 가장 나중 안내의 버전 이름 (버전 번호 없는 옛 기록은 여러 출시가 섞인다) */
   version_first: string;
   version_last: string;
@@ -160,14 +165,28 @@ export type AppReleaseHistoryGroup = {
 
 export type AppReleaseGroupNote = "legacy_no_version" | "no_release_record" | null;
 
-export function appReleaseGroupNote(g: Pick<AppReleaseHistoryGroup, "version_code" | "has_release_record">): AppReleaseGroupNote {
-  if (g.version_code == null) return "legacy_no_version";
+export function appReleaseGroupNote(
+  g: Pick<AppReleaseHistoryGroup, "version_code" | "version_name" | "has_release_record">
+): AppReleaseGroupNote {
+  if (g.version_code == null && !g.version_name) return "legacy_no_version";
   if (!g.has_release_record) return "no_release_record";
   return null;
 }
 
-export const appReleaseGroupKey = (platform: string | null | undefined, code: number | null) =>
-  `${String(platform ?? "")}|${code == null ? "" : String(code)}`;
+/**
+ * 묶음 키 — 버전 번호가 있으면 번호(Android), 없으면 버전 이름(iOS), 둘 다 없으면 플랫폼만.
+ * 발송 쪽 출시 단위(`releaseNotifyIdentity`: Android 번호 · iOS 이름)와 같다 (2단계 · iOS 가 한 줄로 합쳐지던 것).
+ */
+export const appReleaseGroupKey = (
+  platform: string | null | undefined,
+  code: number | null,
+  name?: string | null
+) => {
+  const p = String(platform ?? "");
+  if (code != null) return `${p}|c:${code}`;
+  const n = typeof name === "string" ? name.trim() : "";
+  return n ? `${p}|n:${n}` : `${p}|`;
+};
 
 export function parseVersionCode(raw: string | number | null | undefined): number | null {
   if (raw == null || raw === "") return null;
@@ -180,24 +199,35 @@ export function groupAppReleaseNotices(
   notices: readonly AppReleaseNoticeLite[],
   releases: readonly AppReleaseRecordLite[]
 ): AppReleaseHistoryGroup[] {
-  const recorded = new Map(releases.map((r) => [appReleaseGroupKey(r.platform, r.version_code), r] as const));
+  // 출시 기록 — 번호가 있으면 번호로, 번호 없는 기록(iOS)은 이름으로 찾는다.
+  const recorded = new Map<string, AppReleaseRecordLite>();
+  for (const r of releases) {
+    if (r.version_code != null) recorded.set(appReleaseGroupKey(r.platform, r.version_code), r);
+    if (r.version_name) {
+      const byName = appReleaseGroupKey(r.platform, null, r.version_name);
+      if (!recorded.has(byName)) recorded.set(byName, r);
+    }
+  }
   const groups = new Map<string, AppReleaseHistoryGroup>();
   const sorted = [...notices].sort((a, b) => a.created_at.localeCompare(b.created_at));
   for (const n of sorted) {
     const code = parseVersionCode(n.version_code);
     const platform = String(n.platform ?? "");
-    const k = appReleaseGroupKey(platform, code);
-    const version = String(n.version ?? "");
+    const version = String(n.version ?? "").trim();
+    const name = code == null && version ? version : null;
+    const k = appReleaseGroupKey(platform, code, name);
+    const rec = code != null || name ? recorded.get(k) : undefined;
     const g =
       groups.get(k) ??
       ({
         platform,
         version_code: code,
+        version_name: name,
         version_first: version,
         version_last: version,
-        has_release_record: code != null && recorded.has(k),
-        released_at: code != null ? recorded.get(k)?.released_at ?? null : null,
-        release_source: code != null ? recorded.get(k)?.source ?? null : null,
+        has_release_record: Boolean(rec),
+        released_at: rec?.released_at ?? null,
+        release_source: rec?.source ?? null,
         notified: 0,
         read: 0,
         push_ok: 0,
@@ -226,7 +256,60 @@ export type OwnerNoticeHistoryHead = {
   sent: number;
   failed: number;
   audience: string | null;
+  /**
+   * 실제 알림 행 기준 숫자 (2단계 — 감사 기록 숫자만 보던 것). 받은 회원 = 알림 행이 있는 사장님 수(중복 없이) ·
+   * 읽음 = 읽은 사장님 · 푸시 = `status='sent'` 기록이 1건 이상인 사장님. 알림 행이 없으면 null.
+   */
+  delivered: { received: number; read: number; push_ok: number } | null;
+  /** 감사 기록이 없고 알림 행만 있는 공지 (감사 기록 쓰기가 실패한 발송도 내역에서 빠지지 않게) */
+  audit_missing: boolean;
 };
+
+/** 매장 공지로 나간 알림 행 1건 (`dedupe_key = admin:owner_announcement:<공지>:<사장님>`) */
+export type OwnerNoticeEventLite = {
+  notice_id: string;
+  user_id: string;
+  created_at: string;
+  read_at: string | null;
+  delivery_statuses: readonly string[];
+};
+
+/** 감사 기록 줄 + 실제 알림 행 숫자를 공지별로 합친다. 알림 행만 있는 공지도 줄을 만든다. */
+export function mergeOwnerNoticeDeliveries(
+  heads: readonly OwnerNoticeHistoryHead[],
+  events: readonly OwnerNoticeEventLite[]
+): OwnerNoticeHistoryHead[] {
+  type Acc = { users: Set<string>; read: Set<string>; push: Set<string>; first: string; last: string };
+  const byNotice = new Map<string, Acc>();
+  for (const e of events) {
+    if (!e.notice_id) continue;
+    const a = byNotice.get(e.notice_id) ?? { users: new Set(), read: new Set(), push: new Set(), first: e.created_at, last: e.created_at };
+    a.users.add(e.user_id);
+    if (e.read_at) a.read.add(e.user_id);
+    if (e.delivery_statuses.includes("sent")) a.push.add(e.user_id);
+    if (e.created_at < a.first) a.first = e.created_at;
+    if (e.created_at > a.last) a.last = e.created_at;
+    byNotice.set(e.notice_id, a);
+  }
+  const delivered = (a: Acc | undefined) => (a ? { received: a.users.size, read: a.read.size, push_ok: a.push.size } : null);
+  const out: OwnerNoticeHistoryHead[] = heads.map((h) => ({ ...h, delivered: delivered(byNotice.get(h.notice_id)) }));
+  const seen = new Set(heads.map((h) => h.notice_id));
+  for (const [id, a] of byNotice) {
+    if (seen.has(id)) continue;
+    out.push({
+      notice_id: id,
+      first_at: a.first,
+      last_at: a.last,
+      recipients: a.users.size,
+      sent: a.users.size,
+      failed: 0,
+      audience: null,
+      delivered: delivered(a),
+      audit_missing: true,
+    });
+  }
+  return out;
+}
 
 export type OwnerNotifyAuditLite = { target_id: string; created_at: string; after_json: unknown };
 
@@ -252,6 +335,8 @@ export function groupOwnerNoticeAudits(rows: readonly OwnerNotifyAuditLite[]): O
       sent,
       failed,
       audience: typeof a.audience === "string" ? a.audience : prev?.audience ?? null,
+      delivered: null,
+      audit_missing: false,
     });
   }
   return [...out.values()];
@@ -295,7 +380,7 @@ export function pageHistoryHeads<T extends { source: HistorySource; sort_at: str
 
 export type HistoryResultLink =
   | { kind: "href"; href: string }
-  | { kind: "app_release_recipients"; platform: string; version_code: number | null };
+  | { kind: "app_release_recipients"; platform: string; version_code: number | null; version_name: string | null };
 
 /** 화면 줄 — 문구는 코드 값(화면이 카탈로그로 바꾼다). 숫자 null = 「—」(기록 없음·셀 수 없음). */
 export type HistoryRow = {
@@ -320,6 +405,7 @@ export type HistoryRow = {
   app_release?: {
     platform: string;
     version_code: number | null;
+    version_name: string | null;
     version_first: string;
     version_last: string;
     released_at: string | null;
@@ -328,11 +414,19 @@ export type HistoryRow = {
   link: HistoryResultLink;
 };
 
-export function appReleaseTitle(g: { platform: string; version_code: number | null; version_first: string; version_last: string }): string {
+export function appReleaseTitle(g: {
+  platform: string;
+  version_code: number | null;
+  version_name?: string | null;
+  version_first: string;
+  version_last: string;
+}): string {
   const platform = g.platform === "ios" ? "iOS" : g.platform === "android" ? "Android" : g.platform || "—";
-  const range = g.version_code == null && g.version_first && g.version_last && g.version_first !== g.version_last
-    ? `${g.version_first} ~ ${g.version_last}`
-    : g.version_last || g.version_first;
+  // 번호 줄 = 「1.2.5 (24)」 · 이름 줄(iOS) = 「1.3.1」 · 둘 다 없는 옛 기록만 범위 표시
+  const range =
+    g.version_code == null && !g.version_name && g.version_first && g.version_last && g.version_first !== g.version_last
+      ? `${g.version_first} ~ ${g.version_last}`
+      : g.version_name || g.version_last || g.version_first;
   const code = g.version_code != null ? ` (${g.version_code})` : "";
   return `DIBAY ${range}${code}`.replace(/\s+/g, " ").trim() + ` · ${platform}`;
 }

@@ -12,12 +12,15 @@
  *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
  */
 import type { NotificationSoundDomain } from "@/lib/notifications/notification-sound-types";
+import { NOTIFICATION_ITEMS } from "@/lib/notifications/notification-item-registry";
 
 export const ADMIN_SOUND_TABS = ["member", "owner", "admin", "call"] as const;
 export type AdminSoundTab = (typeof ADMIN_SOUND_TABS)[number];
 
 export type AdminSoundGroup =
   | "notice"
+  | "benefit"
+  | "support"
   | "chat"
   | "trade"
   | "order"
@@ -29,7 +32,29 @@ export type AdminSoundGroup =
   | "call_voice"
   | "call_video";
 
-export type AdminSoundEventLike = { domain: NotificationSoundDomain | string; audience: string };
+export type AdminSoundEventLike = { domain: NotificationSoundDomain | string; audience: string; event_key?: string | null };
+
+/**
+ * 회원 공지성 소리 3묶음 (알림 2단계 · 설계 「회원 공지성 소리는 3개로 나눕니다」).
+ * 소리 키는 항목마다 1개 그대로(11-02 항목표 규칙 「항목마다 자기 소리 키, 공유 금지」) — 화면 묶음만 나눈다.
+ * 묶음은 알림 항목표의 항목 키로 정하고, 소리 키는 그 항목의 soundEventKey 를 따른다(하드코딩한 소리 키 없음).
+ */
+const BENEFIT_ITEM_KEYS: ReadonlySet<string> = new Set(["campaign_marketing"]);
+const SUPPORT_ITEM_KEYS: ReadonlySet<string> = new Set([
+  "support_reply",
+  "support_case_status",
+  "admin_note_reply",
+  "admin_inbox_message",
+  "chat_report_result",
+  "chat_report_sanction",
+]);
+function soundKeysOf(itemKeys: ReadonlySet<string>): ReadonlySet<string> {
+  return new Set(
+    NOTIFICATION_ITEMS.filter((i) => itemKeys.has(i.key) && i.soundEventKey).map((i) => String(i.soundEventKey))
+  );
+}
+const BENEFIT_SOUND_KEYS = soundKeysOf(BENEFIT_ITEM_KEYS);
+const SUPPORT_SOUND_KEYS = soundKeysOf(SUPPORT_ITEM_KEYS);
 
 export function parseAdminSoundTab(raw: string | null | undefined): AdminSoundTab {
   const v = String(raw ?? "").trim().toLowerCase();
@@ -50,8 +75,12 @@ export function adminSoundGroupForEvent(ev: AdminSoundEventLike): AdminSoundGrou
   if (tab === "admin") return "admin_work";
   if (tab === "owner") return ev.domain === "settlement" ? "owner_settlement" : "owner_order";
   switch (ev.domain) {
-    case "admin":
+    case "admin": {
+      const key = String(ev.event_key ?? "");
+      if (BENEFIT_SOUND_KEYS.has(key)) return "benefit";
+      if (SUPPORT_SOUND_KEYS.has(key)) return "support";
       return "notice";
+    }
     case "messenger_direct":
     case "messenger_group":
       return "chat";
@@ -68,7 +97,7 @@ export function adminSoundGroupForEvent(ev: AdminSoundEventLike): AdminSoundGrou
 
 /** 탭 안 묶음 순서 (회원 설정 화면 묶음 순서에 맞춤). */
 export const ADMIN_SOUND_GROUP_ORDER: Readonly<Record<AdminSoundTab, readonly AdminSoundGroup[]>> = {
-  member: ["notice", "chat", "trade", "order", "community", "system"],
+  member: ["notice", "benefit", "support", "chat", "trade", "order", "community", "system"],
   owner: ["owner_order", "owner_settlement"],
   admin: ["admin_work"],
   call: ["call_voice", "call_video"],

@@ -60,6 +60,7 @@ export function AppReleaseHistoryRecipientsModal({
       recipients: "app_release",
       platform: rel.platform,
       ...(rel.version_code != null ? { version_code: String(rel.version_code) } : {}),
+      ...(rel.version_code == null && rel.version_name ? { version: rel.version_name } : {}),
     });
     void fetch(`/api/admin/notification-history?${sp}`, { credentials: "include", cache: "no-store" })
       .then(async (r) => {

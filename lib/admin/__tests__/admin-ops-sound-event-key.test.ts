@@ -85,9 +85,10 @@ describe("Admin Ops per-type sound event_key SSOT", () => {
     expect(playEventNotificationSound).toHaveBeenCalledWith("settlement_charge_requested");
   });
 
-  it("T3 admin notice fallback / notice identity → admin_notice_received", () => {
-    expect(resolveAdminOpsSoundEventKey("feed_ad_requests")).toBe("admin_notice_received");
-    expect(ADMIN_OPS_SOUND_EVENT_FALLBACK).toBe("admin_notice_received");
+  it("T3 업무 알림 대체 키 = 관리자 전용 admin_ops_received (2단계 — 회원 공지 소리와 분리)", () => {
+    expect(resolveAdminOpsSoundEventKey("feed_ad_requests")).toBe("admin_ops_received");
+    expect(ADMIN_OPS_SOUND_EVENT_FALLBACK).toBe("admin_ops_received");
+    expect(ADMIN_OPS_SOUND_EVENT_FALLBACK).not.toBe("admin_notice_received");
     const d = ingestAdminRowSound({
       sourceTable: "feed_ad_requests",
       rowId: "ad-notice-1",
@@ -95,7 +96,7 @@ describe("Admin Ops per-type sound event_key SSOT", () => {
       createdAt: new Date().toISOString(),
     });
     expect(d.action).toBe("PLAY");
-    expect(playEventNotificationSound).toHaveBeenCalledWith("admin_notice_received");
+    expect(playEventNotificationSound).toHaveBeenCalledWith("admin_ops_received");
   });
 
   it("T4 two distinct sources → two distinct event_keys (not both notice)", () => {

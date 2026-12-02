@@ -22,14 +22,17 @@ import {
   type CampaignDeliveryLite,
 } from "@/lib/admin/notification-campaigns/campaign-list-service";
 import {
+  appReleaseGroupKey,
   appReleaseGroupNote,
   buildCampaignHistoryHeads,
   eventHistoryChannels,
   groupAppReleaseNotices,
   groupOwnerNoticeAudits,
+  mergeOwnerNoticeDeliveries,
   historyCounts,
   pageHistoryHeads,
   type AppReleaseNoticeLite,
+  type OwnerNoticeEventLite,
   type HistoryCampaignHead,
   type HistoryQuery,
   type HistoryRow,
@@ -46,6 +49,8 @@ export const HISTORY_READ_CAPS = {
   appReleaseNoticePages: 5,
   occurrencePages: 2,
   deliveryPages: 5,
+  /** 매장 공지 알림 행 — 사장님 수 × 공지 수 (운영 12-03 0행) */
+  ownerNoticeEventPages: 5,
 } as const;
 
 const CAMPAIGN_HEAD_COLUMNS =
@@ -141,6 +146,44 @@ async function readOwnerNotifyAudits(svc: SupabaseClient): Promise<Paged<OwnerNo
   return { rows, truncated: rows.length >= PAGE };
 }
 
+type OwnerEventRaw = {
+  user_id: string;
+  created_at: string;
+  read_at: string | null;
+  notice_id: string | null;
+  notification_deliveries: Array<{ status: string | null }> | null;
+};
+
+/** 매장 공지로 나간 알림 행 (2단계 — 감사 기록 숫자 대신 실제 받은·읽음·푸시). 부분 인덱스 notification_events_owner_announcement_created_idx. */
+async function readOwnerNoticeEvents(svc: SupabaseClient): Promise<Paged<OwnerNoticeEventLite>> {
+  const rows: OwnerNoticeEventLite[] = [];
+  for (let p = 0; p < HISTORY_READ_CAPS.ownerNoticeEventPages; p += 1) {
+    const { data, error } = await svc
+      .from("notification_events")
+      .select(
+        "user_id, created_at, read_at, notice_id:display_payload->legacyMeta->>owner_announcement_id, notification_deliveries(status)"
+      )
+      .like("dedupe_key", "admin:owner_announcement:%")
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(p * PAGE, p * PAGE + PAGE - 1);
+    if (error) throw new Error(`history_owner_notice_events_read_failed:${error.message}`);
+    const chunk = (data ?? []) as unknown as OwnerEventRaw[];
+    for (const r of chunk) {
+      if (!r.notice_id) continue;
+      rows.push({
+        notice_id: String(r.notice_id),
+        user_id: String(r.user_id),
+        created_at: String(r.created_at),
+        read_at: r.read_at,
+        delivery_statuses: (r.notification_deliveries ?? []).map((d) => String(d.status ?? "")),
+      });
+    }
+    if (chunk.length < PAGE) return { rows, truncated: false };
+  }
+  return { rows, truncated: true };
+}
+
 type TestRaw = {
   id: string;
   user_id: string;
@@ -225,11 +268,12 @@ export type NotificationHistoryResult = {
 };
 
 export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQuery): Promise<NotificationHistoryResult> {
-  const [campaigns, notices, releases, audits, tests] = await Promise.all([
+  const [campaigns, notices, releases, audits, ownerEvents, tests] = await Promise.all([
     readCampaignHeads(svc),
     readAppReleaseNotices(svc),
     readAppReleaseRecords(svc),
     readOwnerNotifyAudits(svc),
+    readOwnerNoticeEvents(svc),
     readTestPushes(svc),
   ]);
 
@@ -238,12 +282,12 @@ export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQue
     ...groupAppReleaseNotices(notices.rows, releases).map(
       (g): HistoryRowHead => ({
         source: "app_release",
-        key: `app_release:${g.platform}|${g.version_code ?? ""}`,
+        key: `app_release:${appReleaseGroupKey(g.platform, g.version_code, g.version_name)}`,
         sort_at: g.first_at,
         group: g,
       })
     ),
-    ...groupOwnerNoticeAudits(audits.rows).map(
+    ...mergeOwnerNoticeDeliveries(groupOwnerNoticeAudits(audits.rows), ownerEvents.rows).map(
       (n): HistoryRowHead => ({ source: "owner_notice", key: `owner_notice:${n.notice_id}`, sort_at: n.first_at, notice: n })
     ),
     ...tests.rows.map(
@@ -373,12 +417,13 @@ export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQue
           app_release: {
             platform: g.platform,
             version_code: g.version_code,
+            version_name: g.version_name,
             version_first: g.version_first,
             version_last: g.version_last,
             released_at: g.released_at,
             release_source: g.release_source,
           },
-          link: { kind: "app_release_recipients", platform: g.platform, version_code: g.version_code },
+          link: { kind: "app_release_recipients", platform: g.platform, version_code: g.version_code, version_name: g.version_name },
         };
       }
       case "owner_notice": {
@@ -391,9 +436,10 @@ export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQue
           title: t?.title ?? "",
           sub: { kind: "owner_notice", recipients: n.recipients, failed: n.failed, deleted: !t || t.deleted },
           audience: { kind: "owner_audience", value: n.audience },
-          received: n.sent,
-          read: null,
-          push_ok: null,
+          // 실제 알림 행이 있으면 그 숫자(중복 없이), 없으면 감사 기록 숫자
+          received: n.delivered?.received ?? n.sent,
+          read: n.delivered?.read ?? null,
+          push_ok: n.delivered?.push_ok ?? null,
           link: { kind: "href", href: "/admin/stores/owner-notices" },
         };
       }
@@ -424,6 +470,12 @@ export async function listNotificationHistory(svc: SupabaseClient, q: HistoryQue
     page_size: q.pageSize,
     counts,
     truncated:
-      campaigns.truncated || notices.truncated || audits.truncated || tests.truncated || occ.truncated || deliveries.truncated,
+      campaigns.truncated ||
+      notices.truncated ||
+      audits.truncated ||
+      ownerEvents.truncated ||
+      tests.truncated ||
+      occ.truncated ||
+      deliveries.truncated,
   };
 }
