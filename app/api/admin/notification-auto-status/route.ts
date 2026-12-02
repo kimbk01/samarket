@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 /**
  * GET — 「알림 › 자동 알림 현황」(읽기 전용 · docs/audit/admin-notifications-audit-2026-12-02.md 설계 「자동 알림 현황」).
- * `?days=7|30|90` (기본 30). 권한은 「매장 알림」 결과 라우트(owner-notices)와 같은 관리자 확인.
+ * `?days=7|30|90` (기본 30). 권한은 발송 내역 라우트와 같은 관리자 확인(읽기 전용).
  */
 export async function GET(req: NextRequest) {
   const admin = await requireAdminApiUser();

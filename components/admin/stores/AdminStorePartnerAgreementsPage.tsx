@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { businessCcBackToStoreHref } from "@/lib/admin-business/business-control-center-links";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -92,7 +91,7 @@ export function AdminStorePartnerAgreementsPage() {
 
   return (
     <div className="space-y-4" data-admin-store-partner-agreements="1">
-      <AdminPageHeader titleKey="admin_partner_page_title" descriptionKey="admin_partner_page_desc" />
+      <AdminPageHeader titleKey="admin_menu_store_partner_agreements" descriptionKey="admin_partner_page_desc" />
       <div className="flex flex-wrap items-center gap-2">
         {ADMIN_PARTNER_AGREEMENT_FILTERS.map((f) => (
           <AdminChipButton key={f} selected={filter === f} onClick={() => setFilter(f)}>
@@ -138,7 +137,7 @@ export function AdminStorePartnerAgreementsPage() {
                   <tr key={r.storeId}>
                     <td className={TD}>
                       <Link
-                        href={businessCcBackToStoreHref(r.storeId)}
+                        href={`/admin/stores?status=&q=${encodeURIComponent(r.storeId)}&open=${encodeURIComponent(r.storeId)}`}
                         className="font-medium text-sam-primary underline"
                       >
                         {r.storeName || "—"}

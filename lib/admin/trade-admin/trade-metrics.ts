@@ -26,6 +26,7 @@ import {
 import { applyTradeReportScopeFilter } from "@/lib/admin/trade-admin/trade-report-scope";
 import { TRADE_DEAL_TAB_FLOW_STATUSES } from "@/lib/admin/trade-admin/trade-deal-status";
 import { loadTradeWithdrawnSellerIds } from "@/lib/admin/trade-admin/trade-withdrawn-sellers";
+import { loadTradeChatReportOpenCount, loadTradeChatReportPeriodCounts } from "@/lib/admin/trade-admin/trade-chat-report-counts";
 import { resolveTradeSoldVisibleWindow } from "@/lib/trade/marketplace/sold-visible-window.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
@@ -126,7 +127,16 @@ export type TradeMarketOverview = {
     newChats: number | null;
   };
   /** 거래 신고 숫자의 탭별 나눔 — 카드 링크가 숫자가 있는 탭을 연다 (숫자 = 목록, 재감사 v2 재검토 3) */
-  reportScopes: { openPost: number | null; openUser: number | null; receivedPost: number | null; receivedUser: number | null };
+  /** 거래 신고 화면 3탭(거래글·회원·거래 채팅)과 같은 범위 — 추가 감사 F2 에서 거래 채팅 추가 */
+  reportScopes: {
+    openPost: number | null;
+    openUser: number | null;
+    openChat: number | null;
+    receivedPost: number | null;
+    receivedUser: number | null;
+    receivedChat: number | null;
+    processedChat: number | null;
+  };
 };
 
 async function headCount(q: Q, errors: string[], label: string): Promise<number | null> {
@@ -221,7 +231,7 @@ export async function loadTradeOverview(
     promotionsEnded,
     adminActions,
   ] = await Promise.all([
-    // D-1: 마켓 신고 범위(거래글·회원)만 — 거래 신고 목록과 같은 함수 (`trade-report-scope.ts`)
+    // D-1: 마켓 신고 범위(거래글·회원)만 — 거래 신고 목록과 같은 함수 (`trade-report-scope.ts`). 거래 채팅은 마켓 대시보드 reportScopes (F2)
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open")), errors, "open_reports"),
     headCount(head("point_promotion_orders").eq("domain", "trade").eq("order_status", "pending_review"), errors, "promo_review"),
     promoStatsReq,
@@ -332,7 +342,7 @@ export async function loadTradeOverview(
 
   const market = summaryOnly
     ? null
-    : await loadTradeMarketOverview(sb, { range, head }, errors, ctxRes.ok ? ctxRes.ctx : null);
+    : await loadTradeMarketOverview(sb, { range, head }, errors, ctxRes.ok ? ctxRes.ctx : null, period);
 
   return {
     period,
@@ -368,7 +378,8 @@ async function loadTradeMarketOverview(
   helpers: { range: (q: Q, col: string) => Q; head: (table: string) => Q },
   errors: string[],
   /** 게시물 탭 건수와 같은 사전 조회(탈퇴 회원·활성 주제·판매완료 노출 기간) — 다시 읽지 않는다 */
-  postsCtx: TradePostsContext | null
+  postsCtx: TradePostsContext | null,
+  period: { fromIso: string | null; toIso: string | null }
 ): Promise<TradeMarketOverview> {
   const { range, head } = helpers;
   const s = sb as Q;
@@ -474,6 +485,19 @@ async function loadTradeMarketOverview(
       headCount(range(head("product_chats"), "created_at"), errors, "deal_new_chats"),
       disputeTitlesReq,
     ]);
+  // 추가 감사 F2: 거래 신고 화면 3번째 탭 「거래 채팅」 = 채팅 신고 큐(domain=trade) — 마켓 대시보드만 (메인 대시보드 지표는 목록 계약 그대로)
+  const [openChat, chatPeriod] = await Promise.all([
+    loadTradeChatReportOpenCount(sb).then((v) => {
+      if (v == null) errors.push("open_reports_chat");
+      return v;
+    }),
+    loadTradeChatReportPeriodCounts(sb, period).then((v) => {
+      if (v.received == null) errors.push("reports_period_chat");
+      return v;
+    }),
+  ]);
+  const receivedChat = chatPeriod.received;
+  const processedChat = chatPeriod.processed;
   const [openPost, openUser, receivedPost, receivedUser] = await Promise.all([
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open"), "post"), errors, "open_reports_post"),
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open"), "user"), errors, "open_reports_user"),
@@ -491,7 +515,7 @@ async function loadTradeMarketOverview(
       inactiveCategoryNames,
     },
     deals: { completed, soldNoBuyer, newChats },
-    reportScopes: { openPost, openUser, receivedPost, receivedUser },
+    reportScopes: { openPost, openUser, openChat, receivedPost, receivedUser, receivedChat, processedChat },
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

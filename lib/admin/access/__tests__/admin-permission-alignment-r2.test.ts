@@ -141,8 +141,8 @@ describe("R2 · IA-01 푸시 캠페인 실제 발송 = manage", () => {
     const testSend = handler("notification-campaigns/[campaignId]/test-send/route.ts", "POST");
     expect(testSend).toContain("requireAdminApiUser(");
     // 본인 시험은 기존 가드 그대로, 본인 외 회원에게 보내면 실제 발송과 같은 manage (알림 1단계 재감사 · 작성 창 시험 라우트와 같은 기준)
-    // 정보 공유 5단계 D7: 같은 manage 키의 범위 권한 가드 (정보 공유 알림만 `community` 키도 인정)
-    expect(testSend).toMatch(/if \(userIds\.some\(\(uid\) => uid !== admin\.userId\)\) \{[\s\S]*?const gate = await requireAdminPermission(?:InScope)?\("manage"/);
+    // 알림 1단계 재감사(이미 읽은 관리자로 manage 판정) + 정보 공유 5단계 D7(정보 공유 알림만 `community` 키도 인정)
+    expect(testSend).toMatch(/if \(userIds\.some\(\(uid\) => uid !== admin\.userId\)\) \{[\s\S]*?const byKey = await requireAdminPermissionForApiUser\(admin, "manage"\);[\s\S]*?requireAdminPermissionInScope\("manage"/);
   });
 
   it("발송을 일으키는 작업 판정", () => {

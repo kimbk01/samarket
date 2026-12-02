@@ -42,6 +42,8 @@ export type AdminChatRoomListRow = {
   linked:
     | { kind: "trade"; postId: string; title: string }
     | { kind: "store_order"; orderId: string; orderNo: string; storeName: string; orderStatus: string }
+    /** 배달 주문 방인데 주문 조회가 성공했고 연결된 주문이 없음 (조회 오류면 null) */
+    | { kind: "store_order_missing" }
     /** telRING SSOT: 모임에 딸린 그룹방 (`owner_domain='moim'`) */
     | { kind: "moim" }
     | null;
@@ -191,6 +193,7 @@ async function loadLinkedTargets(
     order_status?: string | null;
     community_messenger_room_id?: string | null;
   };
+  let orderLookupFailed = Boolean((ordersByFk as { error?: unknown }).error);
   const orderRows = [...((ordersByFk.data ?? []) as OrderRow[])];
   const fkRoomIds = new Set(orderRows.map((o) => s(o.community_messenger_room_id)));
   const missingOrderIds = [...orderByRoom.entries()].filter(([roomId]) => !fkRoomIds.has(roomId)).map(([, id]) => id);
@@ -199,6 +202,7 @@ async function loadLinkedTargets(
       .from("store_orders")
       .select("id, order_no, store_id, order_status, community_messenger_room_id")
       .in("id", missingOrderIds);
+    if (more.error) orderLookupFailed = true;
     orderRows.push(...((more.data ?? []) as OrderRow[]));
   }
   const storeIds = [...new Set(orderRows.map((o) => s(o.store_id)).filter(Boolean))];
@@ -218,6 +222,8 @@ async function loadLinkedTargets(
         storeName: storeName.get(s(o.store_id)) ?? "",
         orderStatus: s(o.order_status),
       });
+    } else if (!orderLookupFailed) {
+      out.set(roomId, { kind: "store_order_missing" });
     }
   }
   return out;

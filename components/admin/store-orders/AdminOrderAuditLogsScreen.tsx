@@ -63,7 +63,8 @@ export function AdminOrderAuditLogsScreen() {
   const statusLabel = useCallback(
     (s: string) => {
       const key = ADMIN_STORE_ORDER_STATUS_LABEL_KEYS[s as StoreOrderStatus];
-      return key ? t(key) : s;
+      // 재감사 D-7: 모르는 상태값은 영어 원문 대신 「알 수 없는 상태」
+      return key ? t(key) : s ? t("admin_delivery_orders_unknown_status") : "—";
     },
     [t]
   );

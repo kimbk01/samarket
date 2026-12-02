@@ -349,7 +349,6 @@ export const ADS_WORKSPACE_HREF = "/admin/advertising";
 export const PROMOTION_WORKSPACE_HREF = "/admin/platform-promotion";
 export const NOTIFICATIONS_SEND_HREF = "/admin/notifications";
 export const NOTIFICATIONS_CREATE_HREF = "/admin/notifications/create";
-export const PROMOTION_NOTIFICATIONS_HUB_HREF = "/admin/platform-promotion/notifications";
 
 /** Canonical notification campaign detail (Push send / Bell register owner). */
 export function notificationCampaignManageHref(campaignId: string): string {

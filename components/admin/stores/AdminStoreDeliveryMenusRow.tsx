@@ -13,6 +13,7 @@ import { dibayAlert } from "@/components/ui/dibay-overlay";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { clearStoresTaxonomyClientCache } from "@/lib/stores/store-delivery-api-client";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 type MenuOption = { id: string; name_ko: string; root_name: string };
 
@@ -75,7 +76,8 @@ export function AdminStoreDeliveryMenusRow({ storeId, ko }: { storeId: string; k
           title:
             j.error === "delivery_menu_required"
               ? translateBy(ko ? "ko" : "en", "admin_stores_visible_store_needs_at_least_one")
-              : translateBy(ko ? "ko" : "en", "admin_stores_could_not_save", { status: j.error ?? res.status }),
+              : // 재감사: 영어 오류 코드 대신 운영자 문구
+                adminOperatorErrorMessage(j.error ?? (res.status === 403 ? "forbidden" : "update_failed"), ko),
         });
       }
       clearStoresTaxonomyClientCache();

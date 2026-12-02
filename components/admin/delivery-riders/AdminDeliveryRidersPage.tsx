@@ -148,6 +148,8 @@ function AdminDeliveryRidersPageInner() {
   const [counts, setCounts] = useState({ riders: 0, unassigned: 0, suspended: 0, flagged: 0 });
   const [assignable, setAssignable] = useState<AssignableRider[]>([]);
   const [assignableTotal, setAssignableTotal] = useState(0);
+  /** 재감사 D-5: 배정 후보 조회 실패를 빈 목록처럼 보이지 않게 */
+  const [assignableFailed, setAssignableFailed] = useState(false);
   const [assignQ, setAssignQ] = useState("");
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
 
@@ -244,14 +246,18 @@ function AdminDeliveryRidersPageInner() {
     void fetch(`/api/admin/delivery-riders?${qs.toString()}`, { cache: "no-store" })
       .then(async (r) => {
         const j = await r.json().catch(() => null);
-        if (!r.ok) return;
+        if (!r.ok) {
+          setAssignableFailed(true);
+          return;
+        }
+        setAssignableFailed(false);
         const rows = Array.isArray(j?.rows) ? j.rows : [];
         setAssignable(
           rows.filter((x: unknown): x is AssignableRider => x != null && typeof x === "object" && "id" in (x as object))
         );
         setAssignableTotal(num(j?.total));
       })
-      .catch(() => undefined);
+      .catch(() => setAssignableFailed(true));
   }, []);
 
   useEffect(() => {
@@ -530,6 +536,9 @@ function AdminDeliveryRidersPageInner() {
             placeholder={t("admin_delivery_riders_nickname_username")}
           />
           <span>
+            {assignableFailed ? (
+              <span role="alert" className="mr-2 text-sam-danger">{t("admin_del_assignable_load_failed")}</span>
+            ) : null}
             {assignableTotal > assignable.length
               ? t("admin_delivery_riders_showing_assignable_riders_narrow_name", { shown: assignable.length, assignableTotal })
               : t("admin_delivery_riders_assignable_riders", { assignableTotal })}

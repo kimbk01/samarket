@@ -1,0 +1,37 @@
+delivery-dashboard		DIPICK 대시보드	/admin/delivery	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+stores-commerce	매장	입점 심사	/admin/stores	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-partner-agreements	매장	입점 계약	/admin/stores/partner-agreements	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-owner-notices	매장	매장 공지	/admin/stores/owner-notices	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+business-shops	매장	매장 운영	/admin/business	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-products-admin	매장	메뉴·상품 검수	/admin/store-products	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-inquiries-admin	매장	매장 문의	/admin/store-inquiries	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-reports-admin	매장	매장 신고	/admin/store-reports	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+store-reviews-admin	매장	매장 리뷰	/admin/store-reviews	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-orders-list	주문	주문 목록	/admin/stores/orders	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-orders-action-queue	주문	처리 필요 주문	/admin/store-orders	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-orders-cancel	주문	취소 요청	/admin/stores/orders/cancellations	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-orders-refund	주문	환불 요청	/admin/stores/orders/refunds	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-orders-logs	주문	주문 처리 기록	/admin/stores/orders/logs	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-order-buyers	주문	주문 고객	/admin/stores/orders/buyers	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-order-chats	주문	주문 채팅	/admin/order-chats	route	crumbOK	sideOK	{"kind":"domain","guard":"chat","scope":"store_order"}	shown
+delivery-ops-console	배달 현장	실시간 상황판	/admin/ops-console	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-operations-stats	배달 현장	배달 통계	/admin/delivery-operations	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-riders-ops	배달 현장	라이더	/admin/delivery-riders	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-operation-alerts	배달 현장	배달 경고	/admin/delivery-alerts	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-auto-actions	배달 현장	자동 조치 승인	/admin/delivery-auto-actions	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-release-gate	배달 현장	배달 출시 점검	/admin/delivery-release-gate	route	crumbOK	sideOK	{"kind":"super_admin"}	shown
+store-fee-policies-admin	수수료·정산	수수료 정책	/admin/store-fee-policies	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-fee-reliefs-admin	수수료·정산	수수료 무료·감면	/admin/store-fee-reliefs	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-settlements-admin	수수료·정산	수수료 내역·검토	/admin/store-settlements	route	crumbOK	sideOK	{"kind":"permission","key":"business"}	shown
+delivery-screens	화면 구성	DIPICK 화면 구성	/admin/delivery-screens	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-menus	화면 구성	DIPICK 메뉴	/admin/delivery-menus	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+stores-home-shelves	화면 구성	홈 화면 구성	/admin/stores-home-shelves	route	crumbOK	side:delivery-screens,stores-home-shelves	{"kind":"any_admin"}	hidden
+stores-industry-primary	업종 관리	1차 업종	/admin/stores/application-settings?menu=stores&focus=category	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+stores-industry-secondary	업종 관리	2차 업종	/admin/stores/application-settings?menu=stores&focus=topic	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+stores-browse-policy	화면 구성	매장 목록 노출 정책	/admin/stores-category-policy	route	crumbOK	side:delivery-screens,stores-browse-policy	{"kind":"any_admin"}	hidden
+delivery-bottom-nav	화면 구성	하단 메뉴	/admin/stores/bottom-nav	route	crumbOK	sideOK	{"kind":"any_admin"}	hidden
+store-payment-events-admin	기록	결제 수신 기록	/admin/store-payment-events	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-distance	배달 설정	배달 거리 정책	/admin/delivery-distance	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+delivery-ride-time	배달 설정	배달 시간 기준	/admin/stores/application-settings?menu=ride	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+store-settings-alerts	배달 설정	라이더 위치 기록	/admin/stores/application-settings?menu=alerts	route	crumbOK	sideOK	{"kind":"any_admin"}	shown
+commerce-settings-admin	배달 설정	주문 기본값	/admin/commerce-settings	route	crumbOK	sideOK	{"kind":"any_admin"}	shown

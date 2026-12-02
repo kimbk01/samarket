@@ -17,6 +17,7 @@ import {
 } from "@/lib/admin/notification-campaigns/campaign-occurrence-service";
 import { evaluateOfficialCampaignSendEligibility } from "@/lib/admin/notification-campaigns/campaign-source-authority";
 import { runNotificationCampaignTestSend } from "@/lib/admin/notification-campaigns/run-campaign-send-batch";
+import { adminServerText } from "@/lib/i18n/admin-server-language";
 
 export const TEST_SANDBOX_PAYLOAD_KEY = "test_sandbox";
 
@@ -172,7 +173,10 @@ export async function runAdminCampaignTestSend(
     return { status: 500, body: { ok: false, error: ensured.error } };
   }
 
-  const result = await runNotificationCampaignTestSend(svc, id, ensured.occurrence.id, userIds, { selfUserId: adminUserId });
+  const result = await runNotificationCampaignTestSend(svc, id, ensured.occurrence.id, userIds, {
+    selfUserId: adminUserId,
+    titlePrefix: await adminServerText("admin_notif_s1_test_title_prefix"),
+  });
   if (!result.ok) {
     return { status: 500, body: { ok: false, error: result.error ?? "test_send_failed" } };
   }

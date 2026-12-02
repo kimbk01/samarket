@@ -18,7 +18,8 @@ export const ADMIN_STORE_REVIEW_RATINGS = ["5", "4", "3", "2", "1"] as const;
 export const ADMIN_STORE_REPORT_STATUSES = ["open", "actioned", "dismissed"] as const;
 export const ADMIN_STORE_REPORT_REASONS = ["spam", "fraud", "illegal", "harassment", "misleading", "other"] as const;
 
-export const ADMIN_STORE_INQUIRY_STATUSES = ["open", "answered", "closed"] as const;
+/** 재감사 D-9: DB 허용 상태(`store_inquiries_status_check`)와 같게 — escalated(검토 요청) 포함. */
+export const ADMIN_STORE_INQUIRY_STATUSES = ["open", "answered", "closed", "escalated"] as const;
 export const ADMIN_STORE_INQUIRY_TYPES = ["product", "order", "store", "complaint"] as const;
 
 /** 매장 신고 「조치」 종류 — 조치 = 실제 동작 실행 후 신고 종결 (매장-9). */

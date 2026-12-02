@@ -18,7 +18,7 @@ import {
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { businessCcBackToStoreHref } from "@/lib/admin-business/business-control-center-links";
 import { parseAdminStoreReportFocusRequestId } from "@/lib/admin/admin-ops-deeplink";
-import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
+import { ADMIN_OPS_RETURN_TO_PARAM, withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
@@ -113,9 +113,13 @@ export function AdminStoreReportsPage() {
     null
   );
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
-  const returnToHere = storeIdFilter
-    ? `/admin/store-reports?store_id=${encodeURIComponent(storeIdFilter)}`
-    : "/admin/store-reports";
+  // 재감사 D-2: 매장 상세에서 돌아올 때 지금 화면의 검색·거름·쪽 조건을 그대로 (store_id 만 남기던 결함)
+  const spKey = (() => {
+    const sp = new URLSearchParams(searchParams?.toString() ?? "");
+    sp.delete(ADMIN_OPS_RETURN_TO_PARAM); // 매장 상세를 오갈 때 복귀 주소가 겹겹이 쌓이지 않게
+    return sp.toString();
+  })();
+  const returnToHere = spKey ? `/admin/store-reports?${spKey}` : "/admin/store-reports";
 
   const load = useCallback(async () => {
     setLoading(true);

@@ -120,6 +120,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
       "event_source_unavailable",
       "content_source_missing",
       "content_source_unavailable",
+      // 고른 글의 게시판이 분류와 다름(글 게시판을 나중에 바꿈) → 화면 「글을 다시 고르세요」.
+      "invalid_content_bind",
     ]);
     return NextResponse.json(
       {
@@ -138,7 +140,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
                   ? "Bound notice content was not found."
                   : sourceEligibility.error === "content_source_unavailable"
                     ? "Bound notice content must be published (active, in period, not archived/deleted) before it can be sent."
-                    : "Official notice/system/marketing campaigns require content bind or approved landing. Legacy unbound campaigns cannot be sent.",
+                    : sourceEligibility.error === "invalid_content_bind"
+                      ? "Bound post is on a different board than the campaign category. Select the post again."
+                      : "Official notice/system/marketing campaigns require content bind or approved landing. Legacy unbound campaigns cannot be sent.",
       },
       { status: 400 }
     );

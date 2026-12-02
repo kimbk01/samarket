@@ -284,13 +284,18 @@ async function resolveResultFilteredPage(
   withArchive: boolean
 ): Promise<{ ids: string[]; total: number; error: { code?: string; message?: string } | null }> {
   const all: string[] = [];
+  const meta = new Map<string, { status: string; send_mode: string | null; channel: string | null }>();
   const PAGE = 1000;
   for (let from = 0; from < 50_000; from += PAGE) {
-    const base = svc.from("admin_notification_campaigns").select("id") as unknown as Builder;
+    const base = svc.from("admin_notification_campaigns").select("id, status, send_mode, channel") as unknown as Builder;
     const r = await applyListFilters(base, { ...q, res: null }, withArchive).range(from, from + PAGE - 1);
     if (r.error) return { ids: [], total: 0, error: r.error };
-    const chunk = (r.data ?? []) as Array<{ id: string }>;
-    all.push(...chunk.map((c) => String(c.id)));
+    const chunk = (r.data ?? []) as Array<{ id: string; status?: string | null; send_mode?: string | null; channel?: string | null }>;
+    for (const c of chunk) {
+      const id = String(c.id);
+      all.push(id);
+      meta.set(id, { status: String(c.status ?? ""), send_mode: c.send_mode ?? null, channel: c.channel ?? null });
+    }
     if (chunk.length < PAGE) break;
   }
   const occs = await readCampaignOccurrences(svc, all);
@@ -310,7 +315,8 @@ async function resolveResultFilteredPage(
   const stats = await loadMemberStatsByOccurrence(svc, [...new Set(occOf.values())]);
   const matched = all.filter((id) => {
     const occId = occOf.get(id);
-    return occId ? matchesCampaignResultFilter(q.res!, stats.get(occId) ?? null) : false;
+    const m = meta.get(id);
+    return occId && m ? matchesCampaignResultFilter(q.res!, { ...m, stats: stats.get(occId) ?? null }) : false;
   });
   const { from, to } = campaignListRange(q);
   return { ids: matched.slice(from, to + 1), total: matched.length, error: null };

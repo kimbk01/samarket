@@ -12,6 +12,13 @@ import { metaKeysForCompositionFieldId } from "@/lib/trade/category-form/filter-
 import { compositionFieldsForSurface } from "@/lib/trade/category-form/resolve-composition";
 import { readFieldValueFromBags, writeFieldValueToMeta } from "@/lib/trade/category-form/field-value-bridge";
 import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
+import { JOBS_WRITE_CONDITIONAL_META_KEYS } from "@/lib/trade/category-form/trade-write-owned-meta-keys";
+import { getTradeLguCityDef, resolveTradeLguCityFromInternal } from "@/lib/trade/location/trade-lgu-city-rollup";
+import { REGIONS } from "@/lib/products/regions-data";
+import {
+  resolveCanonicalToLegacyProductAlias,
+  resolveTradeLguUrlTokenToCanonical,
+} from "@/lib/trade/location/national/legacy-product-alias-canonical";
 import type {
   ResolvedTradeComposition,
   TradeFieldDefinition,
@@ -83,6 +90,83 @@ export function adminTradeAllowedMetaKeys(composition: ResolvedTradeComposition 
     for (const k of metaKeysForCompositionFieldId(f.id)) keys.add(k);
   }
   return keys;
+}
+
+/**
+ * 지우기만 가능한 meta 키 — 추가 감사 F4 (2026-12-02).
+ * - 일자리 확장 폼이 조건부로만 넣는 키(`JOBS_WRITE_CONDITIONAL_META_KEYS`): 칸 정의(Field Library)에 없어 값 수정 칸을 만들 수 없다.
+ *   운영 일자리 글이 실제로 가진 키(12-02 조회: hire_* · seek_* · seeker_*). 관리자는 보고 지울 수 있다.
+ * - 거래 희망 장소(`trade_meet_spot`, 지도 값): 관리자 화면에 지도 입력이 없어 지우기만.
+ * 값을 넣는 요청은 거부한다(지우기 = null 만).
+ */
+export function adminTradeClearOnlyMetaKeys(composition: ResolvedTradeComposition | null): Set<string> {
+  const keys = new Set<string>();
+  if (!composition) return keys;
+  if (composition.profileId === "jobs") {
+    for (const k of JOBS_WRITE_CONDITIONAL_META_KEYS) keys.add(k);
+    // 일자리 글도 거래 희망 장소 값을 가진다(구직 「이동 가능 지역」) — 일자리 칸 구성에는 그 칸이 없다
+    keys.add(ADMIN_TRADE_MEET_SPOT_KEY);
+  }
+  for (const f of compositionFieldsForSurface(composition, "edit")) {
+    if (f.definition.widget !== "meet_spot") continue;
+    for (const k of metaKeysForCompositionFieldId(f.id)) keys.add(k);
+  }
+  return keys;
+}
+
+/**
+ * 지우기만 가능한 일자리 조건부 키 → 화면 이름 키 (고객 일자리 상세 `JobsExtendedDetailExtras` 와 같은 문구를 우선 쓴다).
+ * 영어 키 이름을 화면에 내보내지 않는다.
+ */
+export const ADMIN_TRADE_JOBS_CLEAR_ONLY_LABEL_KEYS: Readonly<Record<string, string>> = {
+  seek_time_slots: "ui_jobs_row_available_time",
+  seeker_languages: "ui_jobs_row_languages_available",
+  seeker_visa: "ui_jobs_row_visa_status",
+  seeker_start: "ui_jobs_row_start_availability",
+  seeker_start_date: "admin_trade_v2_e_key_seeker_start_date",
+  hire_time_negotiable: "admin_trade_v2_e_key_hire_time_negotiable",
+  hire_work_time_slots: "ui_jobs_row_work_hours",
+  hire_pay_negotiable: "admin_trade_v2_e_key_hire_pay_negotiable",
+  hire_work_days_discuss: "admin_trade_v2_e_key_hire_work_days_discuss",
+  hire_week_days_pipe: "ui_jobs_row_work_days",
+  hire_gender: "admin_trade_v2_e_key_hire_gender",
+  hire_age_note: "admin_trade_v2_e_key_hire_age_note",
+  hire_meal: "ui_jobs_row_meal",
+  hire_housing: "ui_jobs_row_housing",
+  hire_visa_note: "ui_jobs_row_visa_note",
+  hire_languages: "ui_jobs_row_languages_required",
+  hire_headcount: "ui_jobs_row_headcount",
+};
+
+export const ADMIN_TRADE_MEET_SPOT_KEY = "trade_meet_spot";
+
+/** 화면 이름 키 — 일자리 조건부 키, 일자리 글의 거래 희망 장소(= 고객 상세 「이동 가능 지역」). 그 밖은 null(칸 정의 이름) */
+export function adminTradeMetaLabelKeyFor(key: string, profileId: string | null | undefined): string | null {
+  if (key === ADMIN_TRADE_MEET_SPOT_KEY) return profileId === "jobs" ? "ui_jobs_row_mobility_region" : null;
+  return ADMIN_TRADE_JOBS_CLEAR_ONLY_LABEL_KEYS[key] ?? null;
+}
+
+/** 지우기만 가능한 칸의 지금 값 → 한 줄 글 (예·아니오는 화면 문구 키를 돌려준다) */
+export function adminTradeClearOnlyValueText(
+  value: unknown
+): { kind: "text"; text: string } | { kind: "bool"; value: boolean } | null {
+  if (value == null) return null;
+  if (typeof value === "boolean") return { kind: "bool", value };
+  if (typeof value === "number") return Number.isFinite(value) ? { kind: "text", text: String(value) } : null;
+  if (typeof value === "string") {
+    const t = value.trim();
+    return t ? { kind: "text", text: t.split("|").map((x) => x.trim()).filter(Boolean).join(", ") } : null;
+  }
+  if (Array.isArray(value)) {
+    const parts = value.map((x) => (x == null ? "" : String(x).trim())).filter(Boolean);
+    return parts.length ? { kind: "text", text: parts.join(", ") } : null;
+  }
+  if (typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    const line = [o.display_line, o.displayLine, o.name, o.address].find((x) => typeof x === "string" && x.trim());
+    return { kind: "text", text: typeof line === "string" ? line.trim().replace(/\r?\n/g, " · ") : "—" };
+  }
+  return { kind: "text", text: String(value) };
 }
 
 /** meta 키 → 칸 이름 (Field Library 기준, 모르는 키는 그대로) */
@@ -219,7 +303,7 @@ export function buildAdminTradeLocationPatch(
 
 export type AdminTradeEditPatchCheck =
   | { ok: true }
-  | { ok: false; error: "invalid_location" | "invalid_meta" | "invalid_meta_key" | "invalid_meta_value" | "invalid_pay"; key?: string };
+  | { ok: false; error: "invalid_location" | "invalid_meta" | "invalid_meta_key" | "invalid_meta_value" | "invalid_pay" | "location_mismatch"; key?: string };
 
 /** 지역 칸: 문자열(≤80) 또는 null(비우기) */
 export function checkAdminTradeLocationPatch(patch: Record<string, unknown>): AdminTradeEditPatchCheck {
@@ -229,6 +313,34 @@ export function checkAdminTradeLocationPatch(patch: Record<string, unknown>): Ad
     if (v === null) continue;
     if (typeof v !== "string" || v.length > ADMIN_TRADE_LOCATION_MAX_LENGTH) {
       return { ok: false, error: "invalid_location", key: k };
+    }
+  }
+  return { ok: true };
+}
+
+/**
+ * 지역·동네 → 시·군(LGU) — 앱 목록 지역 계산과 같은 표(`trade-lgu-city-rollup`). 표에 없으면 null.
+ * 추가 감사 F5 (2026-12-02): 운영 거래글 222건 중 표로 계산되는 216건은 모두 저장된 시·군과 같았다(나머지 6건은 옛 자유 입력).
+ */
+export function adminTradeLguForRegionCity(region: string | null | undefined, city: string | null | undefined): string | null {
+  const def = resolveTradeLguCityFromInternal(region, city);
+  return def ? resolveTradeLguUrlTokenToCanonical(def.id) : null;
+}
+
+/** 저장 뒤 값이 서로 맞는지 — 지역·동네가 표로 시·군을 정하면 저장할 시·군과 같아야 한다 */
+export function checkAdminTradeLocationConsistency(final: AdminTradeLocationValues): AdminTradeEditPatchCheck {
+  const lgu = (final.trade_lgu_id ?? "").trim();
+  const expected = adminTradeLguForRegionCity(final.region, final.city);
+  if (expected && expected !== lgu) {
+    return { ok: false, error: "location_mismatch", key: "trade_lgu_id" };
+  }
+  // 동네 없이 지역만 바꾼 경우 — 시·군이 표에 있는데 그 지역 소속이 아니면 막는다 (예: Cebu 로 바꾸고 시·군은 Makati 그대로)
+  const region = (final.region ?? "").trim();
+  if (!expected && region && lgu && REGIONS.some((r) => r.id === region)) {
+    const alias = resolveCanonicalToLegacyProductAlias(lgu);
+    const def = alias ? getTradeLguCityDef(alias) : null;
+    if (def && !def.members.some((m) => m.regionId === region)) {
+      return { ok: false, error: "location_mismatch", key: "trade_lgu_id" };
     }
   }
   return { ok: true };
@@ -256,14 +368,17 @@ export function checkAdminTradePayColumnsPatch(patch: Record<string, unknown>): 
 export function checkAdminTradeMetaPatch(
   meta: unknown,
   allowedNext: ReadonlySet<string>,
-  allowedCurrent: ReadonlySet<string>
+  allowedCurrent: ReadonlySet<string>,
+  /** 지우기(null)만 받는 키 — `adminTradeClearOnlyMetaKeys` (지금 주제 + 바뀌는 주제) */
+  clearOnly: ReadonlySet<string> = new Set()
 ): AdminTradeEditPatchCheck {
   if (!meta || typeof meta !== "object" || Array.isArray(meta)) return { ok: false, error: "invalid_meta" };
   for (const [k, v] of Object.entries(meta as Record<string, unknown>)) {
     if (v === null) {
-      if (!allowedNext.has(k) && !allowedCurrent.has(k)) return { ok: false, error: "invalid_meta_key", key: k };
+      if (!allowedNext.has(k) && !allowedCurrent.has(k) && !clearOnly.has(k)) return { ok: false, error: "invalid_meta_key", key: k };
       continue;
     }
+    if (clearOnly.has(k)) return { ok: false, error: "invalid_meta_value", key: k };
     if (!allowedNext.has(k)) return { ok: false, error: "invalid_meta_key", key: k };
     const def = Object.values(TRADE_FIELD_LIBRARY).find((d) => metaKeysForCompositionFieldId(d.id).includes(k));
     if (def?.widget === "meet_spot") {

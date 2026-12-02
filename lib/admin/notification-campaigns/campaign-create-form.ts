@@ -169,6 +169,6 @@ export function campaignCreateErrorMessage(code: unknown, lang: "ko" | "en"): st
   const c = typeof code === "string" ? code.trim() : "";
   const hit = ERROR_COPY[c];
   if (hit) return hit[lang];
-  const base = translateBy(lang, "admin_request_failed", undefined, "en");
-  return /^[a-z][a-z0-9_]{1,63}$/.test(c) ? `${base} (${c})` : base;
+  // 표에 없는 코드는 일반 실패 문구만 — 개발 코드를 운영자 화면에 보이지 않는다(알림 1단계 재감사 2026-12-02).
+  return translateBy(lang, "admin_request_failed", undefined, "en");
 }

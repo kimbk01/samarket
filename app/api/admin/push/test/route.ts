@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { createNotificationEvent } from "@/lib/notifications/core/notification-event-repository";
 import { getNotificationEventDefinition } from "@/lib/notifications/core/notification-event-registry";
@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "user_id_required" }, { status: 400 });
   }
   if (userId !== perm.userId) {
-    const gate = await requireAdminPermission("manage");
+    const gate = await requireAdminPermissionForApiUser(perm, "manage");
     if (!gate.ok) return gate.response;
   }
 

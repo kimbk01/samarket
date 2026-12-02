@@ -29,12 +29,20 @@ function createServiceClient(): SupabaseClient | null {
   return createClient(env.url, env.serviceKey, { auth: { persistSession: false } });
 }
 
-export async function requireAdminApiActor(): Promise<
-  { ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse }
-> {
+type AdminApiUserOk = Extract<Awaited<ReturnType<typeof requireAdminApiUser>>, { ok: true }>;
+type AdminActorResult = { ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse };
+
+export async function requireAdminApiActor(): Promise<AdminActorResult> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin;
+  return adminActorFromApiUser(admin);
+}
 
+/**
+ * 이미 통과한 `requireAdminApiUser` 결과로 운영자 권한을 만든다 — 같은 요청에서 로그인·운영자 확인을 다시 돌지 않는다
+ * (알림 1단계 재감사 2026-12-02: 시험 푸시·시험 발송이 본인 외 회원일 때 권한 확인을 두 번 하던 것).
+ */
+export async function adminActorFromApiUser(admin: AdminApiUserOk): Promise<AdminActorResult> {
   // 같은 요청에서 requireAdminApiUser 가 읽은 profile·membership 을 그대로 쓴다 (재조회 없음).
   const { profile, membership } = admin;
 
@@ -107,13 +115,19 @@ export async function requireAdminApiActor(): Promise<
   };
 }
 
-export async function requireAdminPermission(
+export async function requireAdminPermission(key: AdminPermissionKey): Promise<AdminActorResult> {
+  return gateAdminPermission(await requireAdminApiActor(), key);
+}
+
+/** `requireAdminApiUser` 를 이미 통과한 요청에서 권한 하나만 더 본다(로그인·운영자 재확인 없음). */
+export async function requireAdminPermissionForApiUser(
+  admin: AdminApiUserOk,
   key: AdminPermissionKey
-): Promise<
-  | { ok: true; actor: AdminApiActor; sb: SupabaseClient }
-  | { ok: false; response: NextResponse }
-> {
-  const base = await requireAdminApiActor();
+): Promise<AdminActorResult> {
+  return gateAdminPermission(await adminActorFromApiUser(admin), key);
+}
+
+function gateAdminPermission(base: AdminActorResult, key: AdminPermissionKey): AdminActorResult {
   if (!base.ok) return base;
 
   if (base.actor.isSuperAdmin) return base;

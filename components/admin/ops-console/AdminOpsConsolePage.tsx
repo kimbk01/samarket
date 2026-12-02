@@ -664,7 +664,7 @@ function AdminOpsConsolePageInner() {
   const alertsHref = getDeliveryMetricDefinition("delivery.alerts_open").href;
 
   const kpiCards: { labelKey: MessageKey; value: string; href?: string }[] = [
-    { labelKey: "admin_ops_console_kpi_orders_in_progress", value: showNum(kpis.orders_in_progress), href: "/admin/stores/orders?tab=in_progress" },
+    { labelKey: "admin_ops_console_kpi_orders_in_progress", value: showNum(kpis.orders_in_progress), href: "/admin/stores/orders?tab=open" },
     { labelKey: "admin_ops_console_kpi_sla_attention", value: showNum(kpis.sla_attention) },
     { labelKey: "admin_ops_console_kpi_unassigned", value: showNum(kpis.unassigned) },
     { labelKey: "admin_ops_console_kpi_long_delivering", value: showNum(kpis.long_delivering) },

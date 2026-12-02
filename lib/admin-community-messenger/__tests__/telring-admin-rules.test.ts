@@ -10,7 +10,12 @@ import {
   isChatBanPeriod,
 } from "@/lib/community-messenger/chat-ban/chat-ban-period";
 import { resolveAdminRoomSendState } from "@/lib/admin-community-messenger/admin-room-send-state";
-import { adminGroupEditable, adminGroupKickable, adminRoomDeletable } from "@/lib/admin-community-messenger/admin-room-manage-rules";
+import {
+  adminGroupEditable,
+  adminGroupKickable,
+  adminRoomDeletable,
+  adminRoomNoDeleteReason,
+} from "@/lib/admin-community-messenger/admin-room-manage-rules";
 import { formatAdminCallDuration } from "@/lib/admin/chat-admin/format-call-duration";
 
 describe("채팅 이용 제한 규칙", () => {
@@ -100,5 +105,19 @@ describe("통화 시간 표시 — 운영 화면의 「533초」「67초」 대�
     expect(formatAdminCallDuration(3720, true)).toBe("1시간 2분");
     expect(formatAdminCallDuration(533, false)).toBe("8m 53s");
     expect(formatAdminCallDuration(null, true)).toBe("—");
+  });
+});
+
+describe("삭제 안 되는 방 안내 이유 (12-02 운영 결함: 1:1 방에 거래·배달 문구)", () => {
+  it("1:1 일반 방 = direct (거래·배달 문구 아님)", () => {
+    expect(adminRoomNoDeleteReason({ roomType: "direct", chatDomain: "general_direct" })).toBe("direct");
+    expect(adminRoomNoDeleteReason({ roomType: "direct", chatDomain: null })).toBe("direct");
+  });
+  it("공개 그룹 = open_group", () => {
+    expect(adminRoomNoDeleteReason({ roomType: "open_group", chatDomain: "group" })).toBe("open_group");
+  });
+  it("거래·배달 주문 방 = trade_order", () => {
+    expect(adminRoomNoDeleteReason({ roomType: "direct", chatDomain: "trade" })).toBe("trade_order");
+    expect(adminRoomNoDeleteReason({ roomType: "direct", chatDomain: "store_order" })).toBe("trade_order");
   });
 });

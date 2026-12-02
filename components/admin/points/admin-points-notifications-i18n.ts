@@ -107,26 +107,10 @@ export const ADMIN_NOTIF_STATUS_KEYS: Record<string, MessageKey> = {
   cancelled: "admin_notif_status_cancelled",
 };
 
-export const ADMIN_NOTIF_CHANNEL_KEYS: Record<string, MessageKey> = {
-  push_only: "admin_notif_channel_push_only",
-  in_app_only: "admin_notif_channel_in_app_only",
-  push_and_in_app: "admin_notif_channel_push_and_in_app",
-  test_only: "admin_notif_channel_test_only",
-};
-
 export const ADMIN_NOTIF_TYPE_KEYS: Record<string, MessageKey> = {
   notice: "admin_notif_type_notice",
   marketing: "admin_notif_type_marketing",
   system: "admin_notif_type_system",
-};
-
-export const ADMIN_NOTIF_TARGET_KEYS: Record<string, MessageKey> = {
-  all: "admin_notif_target_all",
-  marketing_opt_in: "admin_notif_target_marketing_opt_in",
-  active_users: "admin_notif_target_active_users",
-  region: "admin_notif_target_region",
-  selected_users: "admin_notif_target_selected_users",
-  segment: "admin_notif_target_segment",
 };
 
 export function pointBoardLabel(t: TFn, boardKey: string): string {
@@ -170,11 +154,6 @@ export function pointUserTypeLabel(t: TFn, userType: "free" | "premium"): string
   return t(ADMIN_POINTS_USER_TYPE_KEYS[userType]);
 }
 
-export function notifChannelLabel(t: TFn, channel: string): string {
-  const key = ADMIN_NOTIF_CHANNEL_KEYS[channel];
-  return key ? t(key) : channel;
-}
-
 export function notifStatusLabel(t: TFn, status: string): string {
   const key = ADMIN_NOTIF_STATUS_KEYS[status];
   return key ? t(key) : status;
@@ -185,7 +164,3 @@ export function notifTypeLabel(t: TFn, type: string): string {
   return key ? t(key) : type;
 }
 
-export function notifTargetLabel(t: TFn, target: string): string {
-  const key = ADMIN_NOTIF_TARGET_KEYS[target];
-  return key ? t(key) : target;
-}

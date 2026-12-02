@@ -230,7 +230,7 @@ export function AdminHomeShelfTabFields({
               <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12px]">
                 <dt className="text-sam-muted">{t("admin_stores_mode")}</dt>
                 <dd>{t("admin_stores_popularity_rolling")}</dd>
-                <dt className="text-sam-muted">Timezone</dt>
+                <dt className="text-sam-muted">{t("admin_stores_popularity_tz_label")}</dt>
                 <dd>{t("admin_stores_popularity_tz")}</dd>
                 <dt className="text-sam-muted">{t("admin_stores_metric")}</dt>
                 <dd>{t("admin_stores_popularity_metric")}</dd>

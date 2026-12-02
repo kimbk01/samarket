@@ -52,6 +52,7 @@ const STATUS_FILTER_KEYS: Record<(typeof ADMIN_STORE_INQUIRY_STATUSES)[number], 
   open: "admin_unanswered",
   answered: "admin_platform_inquiry_status_answered",
   closed: "admin_stores_inquiries_status_closed",
+  escalated: "admin_escalated",
 };
 
 const TYPE_LABELS: Record<string, MessageKey> = {

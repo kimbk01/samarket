@@ -1,0 +1,13 @@
+diff --git a/lib/admin/admin-workspace-routing.ts b/lib/admin/admin-workspace-routing.ts
+index 7f924727a..a2ca17c4d 100644
+--- a/lib/admin/admin-workspace-routing.ts
++++ b/lib/admin/admin-workspace-routing.ts
+@@ -269,7 +269,7 @@ export function resolveAdminBreadcrumb(
+     },
+   ];
+ 
+-  const current = normalizePath(pathname);
++  const current = normalizeMenuPath(pathname);
+   const children = workspace.item.children ?? [];
+   if (children.length === 0) return crumbs;
+ 

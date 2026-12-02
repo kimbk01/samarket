@@ -7,7 +7,7 @@
  */
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin/notification-history/history-model";
 import { AppReleaseHistoryRecipientsModal } from "@/components/admin/notifications/history/AppReleaseHistoryRecipientsModal";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { CAMPAIGN_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 
 export const HISTORY_SOURCE_LABEL: Record<HistorySource, MessageKey> = {
   direct: "admin_notif_hist_source_direct",
@@ -37,16 +38,8 @@ export const HISTORY_SOURCE_LABEL: Record<HistorySource, MessageKey> = {
 /** 시안 ③ — 탭 건수는 직접 보냄·이벤트·앱 업데이트·매장 공지에만 */
 const COUNTED_SOURCES: ReadonlySet<HistorySource> = new Set(["direct", "event", "app_release", "owner_notice"]);
 
-/** 받는 사람 — 알림 보내기 목록과 같은 이름 키 */
-const TARGET_TYPE_LABEL: Record<string, MessageKey> = {
-  all: "admin_notif_target_all",
-  marketing_opt_in: "admin_opted_in",
-  selected_users: "admin_specific_members",
-  active_users: "admin_active_30d",
-  region: "admin_ops_console_group_region",
-  community_members: "admin_info_share_scope_n_target_members",
-  community_active: "admin_info_share_scope_n_target_active",
-};
+/** 받는 사람 — 알림 보내기 작성 창·목록·상세와 같은 단일 정의 */
+const TARGET_TYPE_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
 
 const OWNER_AUDIENCE_LABEL: Record<string, MessageKey> = {
   store_owners: "admin_app_notice_audience_store_owners",
@@ -87,27 +80,35 @@ export function AdminNotificationHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [recipientsRow, setRecipientsRow] = useState<HistoryRow | null>(null);
 
+  /** 마지막으로 보낸 요청 번호 — 탭·쪽을 빨리 바꿔 앞 응답이 늦게 와도 뒤 화면을 덮지 않게 한다. */
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setErr(null);
     try {
       const sp = new URLSearchParams({ source: query.source, page: String(query.page), pageSize: String(query.pageSize) });
       const res = await fetch(`/api/admin/notification-history?${sp}`, { credentials: "include", cache: "no-store" });
       const j = (await res.json().catch(() => ({}))) as HistoryResponse;
+      if (seq !== loadSeq.current) return;
       if (!res.ok || !j.ok) {
         setErr({ code: j.error ?? "load_failed", httpStatus: res.status });
         return;
       }
       setData(j);
     } catch {
-      setErr({ code: "network_error" });
+      if (seq === loadSeq.current) setErr({ code: "network_error" });
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [query.source, query.page, query.pageSize]);
 
   useEffect(() => {
     void load();
+    return () => {
+      // 화면을 떠나면 늦게 온 응답을 버린다.
+      loadSeq.current += 1;
+    };
   }, [load]);
 
   const goPage = (page: number) => {
@@ -153,7 +154,7 @@ export function AdminNotificationHistoryPage() {
     const a = r.audience;
     switch (a.kind) {
       case "target_type":
-        return TARGET_TYPE_LABEL[a.value] ? t(TARGET_TYPE_LABEL[a.value]) : a.value || "—";
+        return TARGET_TYPE_LABEL[a.value] ? t(TARGET_TYPE_LABEL[a.value]) : "—";
       case "old_version":
         return t("admin_notif_hist_aud_old_version");
       case "owner_audience":
