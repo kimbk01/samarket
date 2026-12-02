@@ -97,7 +97,7 @@ export const DELIVERY_AD_ACTIONABLE_BUCKETS = ["needs_creative", "review"] as co
 
 /** 커뮤니티 신고 목록이 다루는 대상 종류 (admin_community_report_groups_page 기본). */
 export const COMMUNITY_REPORT_LISTED_TARGET_TYPES = ["post", "comment", "user"] as const;
-export const COMMUNITY_REPORT_SCAN_LIMIT = 2000;
+const COMMUNITY_REPORT_SCAN_LIMIT = 2000;
 
 export type AdminActionQueueCounts = {
   /** @deprecated AST-002 archive — not Cash; excluded from Action Center total (CUT E). */

@@ -1,9 +1,6 @@
 import "server-only";
 
-import {
-  COMMUNITY_REPORT_LISTED_TARGET_TYPES,
-  COMMUNITY_REPORT_SCAN_LIMIT,
-} from "@/lib/admin/admin-action-queue";
+import { COMMUNITY_REPORT_LISTED_TARGET_TYPES } from "@/lib/admin/admin-action-queue";
 import { COMMUNITY_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import { canAccessAdminRoute, type AdminRouteAccessActor } from "@/lib/admin/access/admin-route-access";
 import { adminDomainCountExact } from "@/lib/admin/domain-dashboard/count-exact";
@@ -40,6 +37,9 @@ type ScopeClient = {
   };
 };
 
+/** Supabase 행 응답 상한(max_rows 기본 1000) 안 — 이 수에 닿으면 잘린 값일 수 있어 숫자를 숨긴다(null). */
+const SCOPE_SCAN_LIMIT = 1000;
+
 async function countCommunityReportGroups(sb: ScopeClient): Promise<number | null> {
   try {
     const res = await sb
@@ -47,8 +47,8 @@ async function countCommunityReportGroups(sb: ScopeClient): Promise<number | nul
       .select("target_type, target_id")
       .in("status", COMMUNITY_REPORT_ADMIN_ACTIONABLE)
       .in("target_type", COMMUNITY_REPORT_LISTED_TARGET_TYPES)
-      .limit(COMMUNITY_REPORT_SCAN_LIMIT);
-    if (res.error || !Array.isArray(res.data) || res.data.length >= COMMUNITY_REPORT_SCAN_LIMIT) return null;
+      .limit(SCOPE_SCAN_LIMIT);
+    if (res.error || !Array.isArray(res.data) || res.data.length >= SCOPE_SCAN_LIMIT) return null;
     const keys = new Set(
       res.data.map((row) => {
         const r = row as { target_type?: unknown; target_id?: unknown };
