@@ -7,10 +7,10 @@
 
 export const ADMIN_CSV_MAX_ROWS = 5000;
 
-/** CSV 한 칸 — 쉼표·따옴표·줄바꿈이 있으면 따옴표로 감싼다. 수식 첫 글자는 앞에 ' */
+/** CSV 한 칸 — 쉼표·따옴표·줄바꿈이 있으면 따옴표로 감싼다. 수식으로 읽힐 첫 글자(= + - @ 탭 CR)는 앞에 ' */
 export function adminCsvCell(v: string | number | boolean | null | undefined): string {
   let s = v == null ? "" : String(v);
-  if (/^[=+\-@]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

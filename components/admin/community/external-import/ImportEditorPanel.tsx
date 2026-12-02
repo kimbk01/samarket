@@ -302,11 +302,11 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
               </AdminActionButton>
             ) : (
               <AdminActionButton variant="neutral" disabled={!!busy} onClick={() => void setPostStatus("active")}>
-                {tr("admin_community_import_editor_restore")}
+                {tr(post.status === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_import_editor_restore")}
               </AdminActionButton>
             )}
             {post.status !== "deleted" ? (
-              // 삭제 = 상태 변경(「다시 공개」로 복구 가능) · CTA 표준 §C-0-2 위험 색 (정보 공유 단독 운영 2단계)
+              // 삭제 = 상태 변경(「복구」로 되돌릴 수 있음) · CTA 표준 §C-0-2 위험 색 (정보 공유 단독 운영 2단계)
               <AdminActionButton variant="danger" disabled={!!busy} onClick={() => void setPostStatus("deleted")}>
                 {tr("admin_community_import_editor_delete")}
               </AdminActionButton>

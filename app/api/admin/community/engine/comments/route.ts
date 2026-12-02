@@ -56,7 +56,16 @@ export async function GET(req: NextRequest) {
   }
   const { limit, offset } = parseCommunityListPage(sp);
   const empty = () =>
-    NextResponse.json({ ok: true, comments: [], total: 0, limit, offset, topicFilterTruncated: false });
+    NextResponse.json({
+      ok: true,
+      comments: [],
+      total: 0,
+      limit,
+      offset,
+      topicFilterTruncated: false,
+      // 일치하는 댓글이 없는 조건 — 탭 건수도 0 (화면이 이전 필터 숫자를 남기지 않게)
+      ...(sp.get("tabCounts") === "1" ? { tabCounts: { active: 0, hidden: 0, deleted: 0, reported: 0, all: 0 } } : {}),
+    });
 
   let sb: ReturnType<typeof getSupabaseServer>;
   try {
@@ -84,26 +93,9 @@ export async function GET(req: NextRequest) {
     if ((postId && !isCommunityListUuid(postId)) || (userId && !isCommunityListUuid(userId))) return empty();
     const reportedOnly = reportedFilter === "1" || reportedFilter === "true" || reportedFilter === "only";
     // 신고 대기 판정 = community_reports(eq("target_type", "comment") · open/reviewing) — RPC 안에서 EXISTS
-    const { data: page, error: pageErr } = await sb.rpc(COMMENTS_PAGE_RPC, {
-      p_post_id: postId || null,
-      p_topic_slug: topicSlug || null,
-      p_user_id: userId || null,
-      p_status: status || null,
-      p_from: createdFrom || null,
-      p_to: createdTo || null,
-      p_kind: typeFilter === "comment" || typeFilter === "reply" ? typeFilter : null,
-      p_reported_only: reportedOnly,
-      p_q_pattern: search.pattern,
-      p_q_uuid: search.uuid,
-      p_limit: limit,
-      p_offset: offset,
-    });
-    if (pageErr) {
-      return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
-    }
-    if (sp.get("tabCounts") === "1") {
-      // 같은 목록 함수로 탭마다 건수만(첫 1개) — 목록과 같은 필터·같은 판정
-      const totalOf = async (st: string | null, reported: boolean): Promise<number | null> => {
+    // 탭 건수는 목록 함수와 함께(병렬) 센다 — 같은 목록 함수·같은 필터로 탭마다 건수만(첫 1개)
+    const totalOf = async (st: string | null, reported: boolean): Promise<number | null> => {
+      try {
         const { data: d, error: e } = await sb.rpc(COMMENTS_PAGE_RPC, {
           p_post_id: postId || null,
           p_topic_slug: topicSlug || null,
@@ -121,16 +113,38 @@ export async function GET(req: NextRequest) {
         if (e) return null;
         const n = Number((d as { total?: number } | null)?.total);
         return Number.isFinite(n) ? n : null;
-      };
-      const [active, hidden, deleted, reported, all] = await Promise.all([
-        totalOf("active", false),
-        totalOf("hidden", false),
-        totalOf("deleted", false),
-        totalOf(null, true),
-        totalOf(null, false),
-      ]);
-      tabCounts = { active, hidden, deleted, reported, all };
+      } catch {
+        return null;
+      }
+    };
+    const tabCountsPromise =
+      sp.get("tabCounts") === "1"
+        ? Promise.all([
+            totalOf("active", false),
+            totalOf("hidden", false),
+            totalOf("deleted", false),
+            totalOf(null, true),
+            totalOf(null, false),
+          ]).then(([active, hidden, deleted, reported, all]) => ({ active, hidden, deleted, reported, all }))
+        : Promise.resolve(undefined);
+    const { data: page, error: pageErr } = await sb.rpc(COMMENTS_PAGE_RPC, {
+      p_post_id: postId || null,
+      p_topic_slug: topicSlug || null,
+      p_user_id: userId || null,
+      p_status: status || null,
+      p_from: createdFrom || null,
+      p_to: createdTo || null,
+      p_kind: typeFilter === "comment" || typeFilter === "reply" ? typeFilter : null,
+      p_reported_only: reportedOnly,
+      p_q_pattern: search.pattern,
+      p_q_uuid: search.uuid,
+      p_limit: limit,
+      p_offset: offset,
+    });
+    if (pageErr) {
+      return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
     }
+    tabCounts = await tabCountsPromise;
     const res = (page ?? {}) as { total?: number; ids?: string[] };
     const ids = Array.isArray(res.ids) ? res.ids.map(String) : [];
     total = Number(res.total ?? 0);

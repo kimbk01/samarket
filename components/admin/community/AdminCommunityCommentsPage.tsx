@@ -161,7 +161,7 @@ export function AdminCommunityCommentsPage() {
 
   const [rows, setRows] = useState<CommunityCommentRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
-  /** 탭별 건수 — 첫 쪽을 불러올 때 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
+  /** 탭별 건수 — 목록을 불러올 때마다 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
   const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
@@ -188,7 +188,8 @@ export function AdminCommunityCommentsPage() {
     if (userId) q.set("userId", userId);
     if (tab === "reported") q.set("reported", "only");
     else if (tab !== "all") q.set("status", tab);
-    if (page === 1 && !commentId) q.set("tabCounts", "1");
+    // 탭 건수는 조회할 때마다 같은 필터로 함께 받는다(옛 숫자를 남기지 않음)
+    if (!commentId) q.set("tabCounts", "1");
     if (typeFilter === "comment" || typeFilter === "reply") q.set("type", typeFilter);
     // 기간: 마닐라 날짜 경계를 공용 파서로 UTC 로 바꿔 넘긴다 (브라우저 시간대·new Date("YYYY-MM-DD") 사용 안 함)
     const periodParams = communityAdminListPeriodParams({ period, from, to });
@@ -218,12 +219,13 @@ export function AdminCommunityCommentsPage() {
       if (!r.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (지시서 §8-5)
         setLoadErr({ code: r.code, status: r.status });
+        setTabCounts(null);
       } else {
         const list = r.json.comments ?? [];
         setLoadErr(null);
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
-        if (r.json.tabCounts) setTabCounts(r.json.tabCounts);
+        setTabCounts(r.json.tabCounts ?? null);
         setTopicFilterTruncated(r.json.topicFilterTruncated === true);
       }
       setLoading(false);

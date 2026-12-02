@@ -514,6 +514,8 @@ export const copyAdminB4CommunityMessages = {
     admin_community_csv_col_actor: "처리자",
     admin_community_csv_col_action: "조치",
     admin_community_csv_col_target: "대상",
+    admin_community_csv_col_time: "시각(PHT)",
+    admin_community_csv_no_end: "무기한",
   },
   en: {
     admin_community_posts_badge_notice: "Notice",
@@ -1022,5 +1024,7 @@ export const copyAdminB4CommunityMessages = {
     admin_community_csv_col_actor: "Handled by",
     admin_community_csv_col_action: "Action",
     admin_community_csv_col_target: "Target",
+    admin_community_csv_col_time: "Time (PHT)",
+    admin_community_csv_no_end: "No end",
   },
 } as const;

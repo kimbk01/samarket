@@ -152,7 +152,7 @@ export function AdminPostsPageContent() {
   const [banner, setBanner] = useState<CommunityBanner>(null);
   const [sheet, setSheet] = useState<BulkKind | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  /** 탭별 건수 — 첫 쪽을 불러올 때 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
+  /** 탭별 건수 — 목록을 불러올 때마다 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
   const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
 
   const queryScopeKey = [tab, q, topicSlug, origin, userId, postId, period, from, to, page, pageSize].join("|");
@@ -166,7 +166,8 @@ export function AdminPostsPageContent() {
     });
     if (tab === "reported") sp.set("reported", "1");
     else if (tab !== "all") sp.set("status", tab);
-    if (page === 1) sp.set("tabCounts", "1");
+    // 탭 건수는 조회할 때마다 같은 필터로 함께 받는다(쪽 넘김·처리 뒤 다시 불러오기 포함 — 옛 숫자를 남기지 않음)
+    sp.set("tabCounts", "1");
     if (q) sp.set("q", q);
     if (topicSlug) sp.set("topicSlug", topicSlug);
     if (origin) sp.set("origin", origin);
@@ -197,12 +198,13 @@ export function AdminPostsPageContent() {
       if (!r.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (지시서 §8-5)
         setLoadErr({ code: r.code, status: r.status });
+        setTabCounts(null);
       } else {
         const list = r.json.posts ?? [];
         setLoadErr(null);
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
-        if (r.json.tabCounts) setTabCounts(r.json.tabCounts);
+        setTabCounts(r.json.tabCounts ?? null);
       }
       setLoading(false);
     })();

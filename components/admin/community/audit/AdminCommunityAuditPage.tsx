@@ -132,7 +132,7 @@ export function AdminCommunityAuditPage() {
       filename: `info-share-audit-${adminCsvStamp()}.csv`,
       truncated: all.truncated,
       header: [
-        t("admin_community_csv_col_created"),
+        t("admin_community_csv_col_time"),
         t("admin_community_csv_col_actor"),
         t("admin_community_csv_col_action"),
         t("admin_community_csv_col_target"),

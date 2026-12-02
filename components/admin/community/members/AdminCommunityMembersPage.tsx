@@ -27,6 +27,7 @@ import {
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatCommunityPoints, useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
+import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
 import { formatAdminManilaDateTime as csvTime } from "@/lib/admin/metrics/manila-period";
@@ -129,7 +130,7 @@ export function AdminCommunityMembersPage() {
         r.post_count ?? 0,
         r.comment_count ?? 0,
         r.last_activity_at ? csvTime(r.last_activity_at) : "",
-        r.account_status ?? "",
+        r.account_status ? adminCommunityLabel("account_status", r.account_status, language !== "en").label : "",
         r.warning_count ?? 0,
         r.reports_received ?? 0,
         r.reports_made ?? 0,
