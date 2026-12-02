@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/metrics/delivery-metrics";
 import { loadDeliveryMetrics } from "@/lib/admin/metrics/load-delivery-metrics";
 import { translate } from "@/lib/i18n/messages";
+import { formatReliefEndInclusive } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
 import type {
   AdminDomainActionItem,
@@ -73,7 +74,18 @@ function toMetrics(
 
 export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboardModel> {
   const sb = getSupabaseServer();
-  const { values, sectionErrors } = await loadDeliveryMetrics(sb);
+  const { values, sectionErrors, feeReliefActiveNearestEndIso } = await loadDeliveryMetrics(sb);
+  // 감사 v2 §9 감면-5: 진행 중 감면이 있으면 가장 먼저 끝나는 시각(PHT, 그 시각 직전까지)을 이름에 붙인다
+  const reliefEnd = feeReliefActiveNearestEndIso ? formatReliefEndInclusive(feeReliefActiveNearestEndIso) : null;
+  const currentState = toMetrics(sectionDefs("state"), values).map((m) =>
+    m.id === "delivery.fee_reliefs_active" && reliefEnd
+      ? {
+          ...m,
+          labelKo: translate("ko", "admin_delivery_metric_fee_reliefs_active_until", { end: reliefEnd }),
+          labelEn: translate("en", "admin_delivery_metric_fee_reliefs_active_until", { end: reliefEnd }),
+        }
+      : m
+  );
 
   return {
     domain: "delivery",
@@ -81,7 +93,7 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
     titleEn: `${B.DIPICK} dashboard`,
     descriptionKo: translate("ko", "admin_domain_dashboard_delivery_description"),
     descriptionEn: translate("en", "admin_domain_dashboard_delivery_description"),
-    currentState: toMetrics(sectionDefs("state"), values),
+    currentState,
     actionRequired: toActionItems(sectionDefs("action"), values),
     domainHealth: toMetrics(sectionDefs("health"), values),
     issues: toActionItems(sectionDefs("risk"), values),

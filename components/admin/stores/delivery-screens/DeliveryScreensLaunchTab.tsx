@@ -540,7 +540,7 @@ export function DeliveryScreensLaunchTab() {
                   : t("admin_fee_relief_launch_free_none")}
               </p>
               <p className="text-[12px] text-sam-muted">{t("admin_fee_relief_launch_free_managed")}</p>
-              <AdminActionLink href="/admin/store-fee-policies?tab=relief" variant="secondary" size="sm" className="w-fit">
+              <AdminActionLink href="/admin/store-fee-reliefs" variant="secondary" size="sm" className="w-fit">
                 {t("admin_fee_relief_launch_open_tab")}
               </AdminActionLink>
             </div>

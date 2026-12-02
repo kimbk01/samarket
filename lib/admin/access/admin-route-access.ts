@@ -117,6 +117,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/runtime-health", requirement: SUPER },
   { path: "/admin/delivery-release-gate", requirement: SUPER },
   { path: "/admin/store-fee-policies", requirement: ANY, action: SUPER },
+  /** 수수료 무료·감면 — 조회 GET `/api/admin/fee-reliefs` = 활성 관리자, 쓰기 = requireSuperAdmin */
+  { path: "/admin/store-fee-reliefs", requirement: ANY, action: SUPER },
 
   // ── 회원 · 신고 · 설정
   // 휴대폰 인증 운영 — 조회·갱신 API `users/phone-verification/ops*` = requireAdminPermission("settings")

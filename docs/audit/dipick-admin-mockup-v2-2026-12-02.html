@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIPICK 어드민 시트 시안</title>
+<style>
+:root{--pri:#0B421A;--pri-soft:#e7f0ea;--bg:#f4f5f3;--sf:#fff;--fg:#1b1f1c;--mu:#6b726d;--bd:#d5dad6;--hd:#eef1ee;--bad:#b42318;--bad-soft:#fdecea;--warn:#b45309;--warn-soft:#fff4e0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2f3631;--hd:#222824;--bad:#f07167;--bad-soft:#2e1816;--warn:#f0a94b;--warn-soft:#2e2414}}
+:root[data-theme="dark"]{--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2f3631;--hd:#222824;--bad:#f07167;--bad-soft:#2e1816;--warn:#f0a94b;--warn-soft:#2e2414}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:20px 16px}
+.wrap{max-width:1180px;margin:0 auto}h1{font-size:20px;margin:0 0 4px}.sub{color:var(--mu);margin:0 0 16px;font-size:12px}
+h2{font-size:15px;margin:28px 0 6px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}h2 .ref{font-size:11px;font-weight:400;color:var(--mu)}
+.sheet{background:var(--sf);border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--bd);flex-wrap:wrap}.bar b{font-size:14px}
+.sum{display:flex;gap:0;border-bottom:1px solid var(--bd);flex-wrap:wrap}.sum div{padding:6px 12px;border-right:1px solid var(--bd);font-size:12px;color:var(--mu)}.sum div b{display:block;color:var(--fg);font-size:15px}.sum div.on{background:var(--pri-soft)}.sum div.on b{color:var(--pri)}.sum .grey{color:var(--mu);font-size:11.5px;align-self:center}
+.flt{display:flex;gap:6px;padding:6px 10px;border-bottom:1px solid var(--bd);flex-wrap:wrap;align-items:center}
+.in{border:1px solid var(--bd);border-radius:4px;padding:2px 8px;font-size:12px;background:var(--sf);color:var(--mu);white-space:nowrap}
+.chip{border:1px solid var(--bd);border-radius:999px;padding:1px 9px;font-size:12px;white-space:nowrap}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid var(--bd);padding:4px 7px;text-align:left;white-space:nowrap}th{background:var(--hd);color:var(--mu);font-weight:600}td.n,th.n{text-align:right}td.e{color:var(--mu);text-align:center}
+.btn{border:1px solid var(--bd);border-radius:4px;padding:1px 7px;font-size:11.5px;background:var(--sf);color:var(--fg);white-space:nowrap}.btnp{background:var(--pri);border-color:var(--pri);color:#fff}.btnd{color:var(--bad);border-color:var(--bad)}
+a.l{color:var(--pri);text-decoration:underline}
+.tag{display:inline-block;font-size:11px;border-radius:3px;padding:0 5px;background:var(--pri-soft);color:var(--pri)}.tag.b{background:var(--bad-soft);color:var(--bad)}.tag.w{background:var(--warn-soft);color:var(--warn)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:860px){.two{grid-template-columns:1fr}}
+.tabs{display:flex;border-bottom:1px solid var(--bd);flex-wrap:wrap}.tabs span{padding:5px 10px;font-size:12px;color:var(--mu);border-right:1px solid var(--bd)}.tabs span.on{color:var(--pri);font-weight:700;background:var(--pri-soft)}
+.kv td:first-child{color:var(--mu);width:36%}
+.side td{font-size:12px}.side td.sec{background:var(--hd);font-weight:700}
+.new{color:var(--pri);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>DIPICK 어드민 — 시트 시안</h1>
+<p class="sub">설계 <code>dipick-admin-audit-v2-2026-12-02.md</code> · 숫자는 운영 DB 값(2026-12-02 PHT): 실매장 0 · 샘플 105 · 시험 17 · 주문 0 · 상품 1,089. 태그 = 결함 번호. <span class="tag w">충돌</span> = Owner 결정 필요.</p>
+
+<h2>시트 1 · 메뉴 구조 <span class="ref">추가 2 · 이동 0 · 주소 불변</span></h2>
+<div class="sheet scroll"><table class="side">
+<tr><th>구역</th><th>메뉴</th><th>주소</th><th>변경</th></tr>
+<tr><td class="sec">대시보드</td><td>DIPICK 대시보드</td><td>/admin/delivery</td><td>3묶음 시트 <span class="tag">매장-1·2·3</span></td></tr>
+<tr><td class="sec" rowspan="8">매장 관리</td><td>입점 심사</td><td>/admin/stores</td><td>—</td></tr>
+<tr><td>입점 계약</td><td>/admin/stores/partner-agreements</td><td>매장 링크 <span class="tag">매장-4</span></td></tr>
+<tr><td>매장 공지</td><td>/admin/stores/owner-notices</td><td>보관 <span class="tag">매장-12</span></td></tr>
+<tr><td>매장 운영</td><td>/admin/business</td><td>상세 <span class="tag">매장-5·6 정산-4</span></td></tr>
+<tr><td>메뉴·상품 검수</td><td>/admin/store-products</td><td>검수 대기·삭제됨 탭 <span class="tag">매장-7</span></td></tr>
+<tr><td>매장 문의</td><td>/admin/store-inquiries</td><td>거름 <span class="tag">매장-8</span></td></tr>
+<tr><td>매장 신고</td><td>/admin/store-reports</td><td>거름·조치·권한 <span class="tag">매장-8~11</span></td></tr>
+<tr><td>매장 리뷰</td><td>/admin/store-reviews</td><td>거름 <span class="tag">매장-8</span></td></tr>
+<tr><td class="sec" rowspan="7">주문 관리</td><td>주문 목록</td><td>/admin/stores/orders</td><td>—</td></tr>
+<tr><td>처리 필요 주문</td><td>/admin/store-orders</td><td>—</td></tr>
+<tr><td>취소 요청</td><td>/admin/stores/orders/cancellations</td><td>—</td></tr>
+<tr><td>환불 요청</td><td>/admin/stores/orders/refunds</td><td>—</td></tr>
+<tr><td>주문 처리 기록</td><td>/admin/stores/orders/logs</td><td>검색 한도 <span class="tag">주문-5</span></td></tr>
+<tr><td>주문 채팅</td><td>/admin/order-chats</td><td>—</td></tr>
+<tr><td class="new">주문 고객 (새)</td><td>/admin/stores/orders/buyers</td><td>새 화면 <span class="tag">주문-4</span></td></tr>
+<tr><td class="sec" rowspan="2">수수료·정산</td><td>수수료 정책</td><td>/admin/store-fee-policies</td><td>—</td></tr>
+<tr><td>수수료 내역·검토</td><td>/admin/store-settlements</td><td>링크 <span class="tag">정산-1·2</span> 표기 <span class="tag w">충돌-1</span></td></tr>
+<tr><td class="sec">배달 현장</td><td>상황판 · 통계 · 라이더 · 경고 · 자동 조치 · 출시 점검</td><td>(그대로)</td><td>보류 정산 지표 제거 <span class="tag">정산-3</span></td></tr>
+<tr><td class="sec">화면 구성</td><td>DIPICK 화면 구성 · 메뉴 관리 · 하단 메뉴</td><td>(그대로)</td><td>하단 메뉴 앱 연결 <span class="tag">연동-1</span></td></tr>
+<tr><td class="sec">기록</td><td>결제 수신 기록</td><td>/admin/store-payment-events</td><td>—</td></tr>
+<tr><td class="sec" rowspan="4">배달 설정</td><td>배달 거리 정책</td><td>/admin/delivery-distance</td><td>—</td></tr>
+<tr><td class="new">배달 시간 기준 (메뉴 추가)</td><td>/admin/stores/application-settings?menu=stores</td><td>숨은 화면 → 메뉴 <span class="tag">연동-2</span></td></tr>
+<tr><td>매장 알림 설정</td><td>/admin/stores/application-settings?menu=alerts</td><td>글자 <span class="tag">용어</span></td></tr>
+<tr><td>주문 기본값 (이름 변경)</td><td>/admin/commerce-settings</td><td>인기 메뉴 기준 <span class="tag">연동-3</span></td></tr>
+<tr><td class="sec">공통(그대로)</td><td colspan="3">플랫폼 운영: 쿠폰·상품권·기획 프로모션·이벤트·사장님 이벤트 신청 · 결제·정산 · 광고·배너 · 고객지원 · telRING — DIPICK에서 딥링크만 수정</td></tr>
+</table></div>
+
+<h2>시트 2 · DIPICK 대시보드 <span class="ref">매장-1·2·3</span></h2>
+<div class="sheet scroll"><table>
+<tr><th>구역</th><th>항목</th><th class="n">값</th><th>누르면</th></tr>
+<tr><td rowspan="5"><b>매장 관리</b></td><td>실매장</td><td class="n"><a class="l">0</a></td><td>매장 운영 (실매장)</td></tr>
+<tr><td>영업 중 / 영업 종료</td><td class="n"><a class="l">0 / 0</a></td><td>매장 운영 (영업 상태)</td></tr>
+<tr><td>입점 심사 대기</td><td class="n"><a class="l">0</a></td><td>입점 심사</td></tr>
+<tr><td>검수 대기 상품</td><td class="n"><a class="l">0</a></td><td>메뉴·상품 검수 (검수 대기)</td></tr>
+<tr><td>미처리 신고 · 미답변 문의</td><td class="n"><a class="l">0 · 0</a></td><td>매장 신고 · 매장 문의</td></tr>
+<tr><td rowspan="3"><b>주문 관리</b></td><td>오늘 주문</td><td class="n"><a class="l">0</a></td><td>주문 목록 (오늘)</td></tr>
+<tr><td>진행 중 · 처리 필요</td><td class="n"><a class="l">0 · 0</a></td><td>주문 목록 · 처리 필요 주문</td></tr>
+<tr><td>취소 요청 · 환불 요청</td><td class="n"><a class="l">0 · 0</a></td><td>취소 요청 · 환불 요청</td></tr>
+<tr><td rowspan="2"><b>정산</b></td><td>미납 매장</td><td class="n"><a class="l">0</a></td><td>수수료 내역 (미납)</td></tr>
+<tr><td>수수료 결정 대기</td><td class="n"><a class="l">0</a></td><td>수수료 내역 (검토)</td></tr>
+<tr><td><b>배달 현장</b></td><td>배달 경고 · 자동 조치 대기</td><td class="n"><a class="l">0 · 0</a></td><td>배달 경고 · 자동 조치 승인</td></tr>
+<tr><td colspan="4" style="color:var(--mu)">집계 제외: 샘플 105 · 시험 17 &nbsp;|&nbsp; 바로가기: 배달 광고 → /admin/advertising/ads?domain=delivery</td></tr>
+</table>
+<div class="bar"><b style="font-size:13px">최근 활동</b><span class="in">관리자 기록 최근 10건</span></div>
+<table><tr><th>시각 (PHT)</th><th>대상</th><th>내용</th><th>처리자</th></tr><tr><td class="e" colspan="4">기록 없음 — 운영 값 연결 후 표시</td></tr></table>
+</div>
+
+<h2>시트 3 · 매장 운영 → 매장 상세 <span class="ref">매장-5·6 · 정산-1·4 · 용어</span></h2>
+<div class="sheet">
+<div class="bar"><b>소담한식 <span class="tag">샘플</span></b><span><span class="btn">숨김</span> <span class="btn">임시 휴무</span> <span class="btn btnd">정지</span></span></div>
+<div class="scroll"><table class="kv">
+<tr><th colspan="2">상태</th><th colspan="2">수수료·Cash</th></tr>
+<tr><td>심사</td><td>승인 완료</td><td>요율</td><td>7% → 0% 감면 중 (~2027-02-28)</td></tr>
+<tr><td>판매</td><td><span class="tag b">주문 불가 · 판매 승인 대기</span></td><td>미납</td><td>0건</td></tr>
+<tr><td>영업</td><td>영업 중 10:00~22:00</td><td>검토 대기</td><td>0건</td></tr>
+<tr><td>노출</td><td>공개</td><td>Cash · Coin</td><td>0.00 · 0</td></tr>
+<tr><td>사장님 계정</td><td>사장님 계정 없음</td><td>배달비 (PHP)</td><td>49</td></tr>
+</table></div>
+<div class="tabs"><span class="on">바로가기</span><span>기본정보</span><span>영업관리</span><span>메뉴/상품</span><span>주문</span><span>배달</span><span>수수료</span><span>리뷰</span><span>신고</span><span>변경이력</span></div>
+<div class="scroll"><table>
+<tr><th>담당 화면</th><th class="n">이 매장</th><th>여는 주소 (이 매장 거름)</th></tr>
+<tr><td>주문</td><td class="n">0</td><td>/admin/stores/orders/by-store/{id}</td></tr>
+<tr><td>메뉴·상품</td><td class="n">13</td><td>/admin/store-products?store_id=</td></tr>
+<tr><td>리뷰 · 신고 · 문의</td><td class="n">0 · 0 · 0</td><td>각 화면 ?store_id=</td></tr>
+<tr><td><b>쿠폰 (추가)</b></td><td class="n">0</td><td>/admin/store-coupon-control?store_id=</td></tr>
+<tr><td>수수료 내역</td><td class="n">0</td><td>/admin/store-settlements?store_id=</td></tr>
+<tr><td>매장 재무</td><td class="n">—</td><td>/admin/finance?store= <span class="tag">정산-1 storeId → store</span></td></tr>
+<tr><td>광고</td><td class="n">0</td><td>/admin/advertising/ads?domain=delivery&amp;store_id=</td></tr>
+</table></div>
+<div class="bar" style="border:0"><span class="grey" style="color:var(--mu);font-size:11.5px">없애는 카드: 「이전 매장 운영 원장 (비제품) · 보유 0P · 과거 원장 보관함」, 「정산 / 정상」, 「…canonical 화면에서 처리합니다」 문장</span></div>
+</div>
+
+<h2>시트 4 · 메뉴·상품 검수 <span class="ref">매장-7 · 용어</span></h2>
+<div class="sheet">
+<div class="sum"><div class="on">검수 대기<b>0</b></div><div>판매 중<b>1,031</b></div><div>숨김<b>3</b></div><div>품절<b>2</b></div><div>임시<b>1</b></div><div>차단<b>0</b></div><div>삭제됨<b>52</b></div></div>
+<div class="flt"><span class="in">매장 ▾</span><span class="in">상품 이름 검색</span><span style="color:var(--mu);font-size:11.5px">판매 중인 상품만 고객에게 보입니다</span></div>
+<div class="scroll"><table><tr><th>상품</th><th>매장</th><th class="n">가격 (PHP)</th><th>상태</th><th>검수</th><th>처리</th></tr>
+<tr><td class="e" colspan="6">검수 대기 상품 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">줄 처리: <span class="btn btnp">승인</span> <span class="btn">반려</span> <span class="btn">숨김</span> <span class="btn btnd">차단</span> · 「삭제됨」은 사장님이 지운 상품(보기만)</span></div>
+</div>
+
+<h2>시트 5 · 매장 리뷰 · 매장 신고 · 매장 문의 (같은 틀) <span class="ref">매장-8~11</span></h2>
+<div class="two">
+<div class="sheet"><div class="bar"><b>매장 신고</b></div>
+<div class="sum"><div class="on">처리 대기<b>0</b></div><div>조치<b>0</b></div><div>기각<b>0</b></div></div>
+<div class="flt"><span class="in">기간 7일 ▾</span><span class="in">사유 ▾</span><span class="in">매장·내용 검색</span></div>
+<div class="scroll"><table><tr><th>매장</th><th>대상</th><th>사유</th><th>신고자</th><th>일시</th><th>처리</th></tr><tr><td class="e" colspan="6">처리 대기 신고 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">조치: <span class="btn">상품 차단</span> <span class="btn btnd">매장 정지</span> <span class="btn">기각</span> → 실행 후 신고 종결 · 보기·처리 권한 하나</span></div></div>
+<div class="sheet"><div class="bar"><b>매장 문의</b><span style="font-size:11.5px;color:var(--mu)">답변 = 사장님 (계약)</span></div>
+<div class="sum"><div class="on">미답변<b>0</b></div><div>답변됨<b>0</b></div><div>종결<b>0</b></div></div>
+<div class="flt"><span class="in">기간 7일 ▾</span><span class="in">유형 ▾</span><span class="in">매장·고객·내용 검색</span></div>
+<div class="scroll"><table><tr><th>매장</th><th>고객</th><th>유형</th><th>문의</th><th>사장님 답변</th><th>일시</th></tr><tr><td class="e" colspan="6">미답변 문의 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">리뷰: 상태·평점·기간 거름 · 숨김/복구(사유) · 주문·고객 링크</span></div></div>
+</div>
+
+<h2>시트 6 · 매장 공지 · 입점 계약 <span class="ref">매장-4·12</span></h2>
+<div class="two">
+<div class="sheet"><div class="bar"><b>매장 공지</b><span class="btn btnp">작성</span></div>
+<div class="sum"><div class="on">게시<b>0</b></div><div>예약<b>0</b></div><div>종료<b>0</b></div><div>숨김<b>0</b></div><div>보관<b>0</b></div></div>
+<div class="scroll"><table><tr><th>제목</th><th>대상</th><th>기간</th><th class="n">읽음</th><th>처리</th></tr><tr><td class="e" colspan="5">공지 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">줄 처리: <span class="btn">수정</span> <span class="btn">숨김</span> <span class="btn btnd">보관</span></span></div></div>
+<div class="sheet"><div class="bar"><b>입점 계약</b></div>
+<div class="sum"><div class="on">승인 대기<b>0</b></div><div>승인<b>0</b></div><div>재동의 필요<b>0</b></div></div>
+<div class="scroll"><table><tr><th>매장</th><th>사장님</th><th>버전</th><th>동의일</th><th>무료 종료</th><th>이후 요율</th></tr><tr><td class="e" colspan="6">계약 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">매장 이름 → 매장 상세 /admin/business/{id}</span></div></div>
+</div>
+
+<h2>시트 7 · 주문 고객 (새) <span class="ref">주문-4</span></h2>
+<div class="sheet">
+<div class="sum"><div class="on">주문한 고객<b>0</b></div><div>최근 7일 주문<b>0</b></div><div>취소·환불 있음<b>0</b></div></div>
+<div class="flt"><span class="in">기간 30일 ▾</span><span class="in">닉네임·아이디 검색</span></div>
+<div class="scroll"><table><tr><th>고객</th><th>첫 주문</th><th>최근 주문</th><th class="n">주문</th><th class="n">결제 금액 (PHP)</th><th class="n">취소</th><th class="n">환불</th><th class="n">리뷰</th><th>열기</th></tr>
+<tr><td class="e" colspan="9">주문한 고객 없음</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">고객 → 「○○ 님 주문」(고객별 주문, 제목에 이름) · 회원 상세 · 회원 상세 배달 탭 칸 「주문 시각」 <span class="tag">주문-1</span></span></div>
+</div>
+
+<h2>시트 8 · 주문 처리 기록 · 주문별 금액 추적 <span class="ref">주문-2·3·5</span></h2>
+<div class="two">
+<div class="sheet"><div class="bar"><b>주문 처리 기록</b></div>
+<div class="flt"><span class="in">주문번호</span><span class="in">구분 ▾</span><span class="in">기간 ▾</span></div>
+<div class="scroll"><table><tr><th>시각</th><th>주문번호</th><th>처리</th><th>관리자</th><th>사유</th></tr><tr><td class="e" colspan="5">기록 없음</td></tr></table></div></div>
+<div class="sheet"><div class="bar"><b>주문별 금액 추적</b></div>
+<div class="flt"><span class="in">주문번호 또는 주문 ID</span><span class="in">매장 이름 ▾</span><span class="btn btnp">조회</span></div>
+<div class="scroll"><table><tr><th>항목</th><th class="n">금액 (PHP)</th></tr><tr><td>주문 금액</td><td class="n">—</td></tr><tr><td>쿠폰 할인 (매장 / 플랫폼)</td><td class="n">—</td></tr><tr><td>상품권</td><td class="n">—</td></tr><tr><td>고객 결제</td><td class="n">—</td></tr><tr><td>수수료 기준액 / 부과 수수료</td><td class="n">—</td></tr></table></div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">재무 탭 이름 「주문별 금액 추적」 · 주문 상세 ↔ 금액 추적 서로 링크</span></div></div>
+</div>
+
+<h2>시트 9 · 수수료 내역·검토 <span class="ref">정산-1·2·3 · 충돌-1</span></h2>
+<div class="sheet">
+<div class="sum"><div class="on">미납 매장<b>0</b></div><div>결정 대기<b>0</b></div><div>감면 중<b>0</b></div></div>
+<div class="tabs"><span class="on">매장별</span><span>수수료 거래</span><span>취소·환불 검토</span><span>Cash 거래</span><span>예외</span><span>플랫폼 지급 대상</span></div>
+<div class="two" style="gap:0">
+<div class="scroll"><table><tr><th>매장</th><th class="n">Cash (PHP)</th><th class="n">미납 (PHP)</th><th class="n">차감 후 (PHP)</th></tr><tr><td>예시 매장</td><td class="n">0.00</td><td class="n">0.00</td><td class="n">0.00</td></tr></table><div style="padding:4px 8px;font-size:11px"><span class="tag w">충돌-1 A</span> 단위 = 칸 제목</div></div>
+<div class="scroll"><table><tr><th>매장</th><th class="n">Cash</th><th class="n">미납</th><th class="n">차감 후</th></tr><tr><td>예시 매장</td><td class="n">₱0.00</td><td class="n">₱0.00</td><td class="n">₱0.00</td></tr></table><div style="padding:4px 8px;font-size:11px"><span class="tag w">충돌-1 B</span> 통화 계약 (지금)</div></div>
+</div>
+<div class="bar" style="border:0"><span style="font-size:11.5px;color:var(--mu)">줄 → 이 매장 원장 · 매장 재무 ?store= · 고객지원 정산 참조는 그 매장·주문으로 거른 원장으로</span></div>
+</div>
+
+<h2>시트 10 · 배달 설정 <span class="ref">연동-2·3 · 용어</span></h2>
+<div class="sheet scroll"><table class="kv">
+<tr><th>설정</th><th>지금 값 (운영 DB)</th><th>고객 앱이 쓰는 곳</th><th>처리</th></tr>
+<tr><td>배달 거리 기준</td><td>직선 · 켜짐 · 기본 최대 60km</td><td>매장 목록 · 주문</td><td><span class="btn">수정</span></td></tr>
+<tr><td><b>배달 시간 기준 (메뉴 추가)</b></td><td>매장 입력 (저장 행 없음 = 기본)</td><td>주문 예상 시간 · 매장 목록 · 홈</td><td><span class="chip on">매장 입력</span> <span class="chip">Google 길찾기</span></td></tr>
+<tr><td>배달 완료 후 자동 완료</td><td>(현재 값 표시)</td><td>주문 상태</td><td><span class="btn">수정</span></td></tr>
+<tr><td><b>인기 메뉴 기간 (추가)</b></td><td>30일</td><td>매장 메뉴 인기 표시</td><td><span class="btn">수정</span></td></tr>
+<tr><td><b>인기 메뉴 최소 주문 (추가)</b></td><td>1</td><td>〃</td><td><span class="btn">수정</span></td></tr>
+<tr><td><b>인기 메뉴 개수 (추가)</b></td><td>5</td><td>〃</td><td><span class="btn">수정</span></td></tr>
+<tr><td><b>추천 최대 개수 (추가)</b></td><td>10</td><td>〃</td><td><span class="btn">수정</span></td></tr>
+<tr><td>라이더 위치 기록</td><td>(현재 값 표시)</td><td>라이더 미운영</td><td><span class="btn">수정</span></td></tr>
+<tr><td>알림음</td><td colspan="3">알림 › 알림음 설정에서 관리 (링크)</td></tr>
+</table></div>
+
+<h2>시트 11 · 하단 메뉴 <span class="ref">연동-1 · 용어</span></h2>
+<div class="two">
+<div class="sheet"><div class="bar"><b>지금 (운영 화면·DB)</b><span class="tag b">앱 미반영</span></div>
+<div class="scroll"><table><tr><th>순서</th><th>label</th><th>href</th><th>is_center</th></tr>
+<tr><td>0</td><td>내주문</td><td>/my/store-orders</td><td>일반</td></tr>
+<tr><td>1</td><td>장바구니</td><td>/stores/cart</td><td>일반</td></tr>
+<tr><td>2</td><td>홈</td><td><b style="color:var(--bad)">/philife</b></td><td>센터</td></tr>
+<tr><td style="color:var(--bad)">3</td><td style="color:var(--bad)">내매장 (화면에 안 보임)</td><td>/my/business</td><td>일반</td></tr>
+<tr><td>4</td><td>내정보</td><td>/mypage</td><td>일반</td></tr></table></div>
+<div style="padding:4px 8px;font-size:11px;color:var(--mu)">입력칸 이름 「내용을 불러올 수 없습니다.」 · 고객 앱 실제: 주문내역·장바구니·배달홈·주문채팅·내정보 (고정)</div></div>
+<div class="sheet"><div class="bar"><b>바꾼 뒤</b><span class="btn">앱 미리보기</span></div>
+<div class="scroll"><table><tr><th>순서</th><th>메뉴 이름</th><th>이동 주소</th><th>가운데</th><th>보이기</th><th>처리</th></tr>
+<tr><td>1</td><td>주문내역</td><td>앱 현재 값</td><td></td><td>켜짐</td><td><span class="btn">수정</span></td></tr>
+<tr><td>2</td><td>장바구니</td><td>앱 현재 값</td><td></td><td>켜짐</td><td><span class="btn">수정</span></td></tr>
+<tr><td>3</td><td>배달홈</td><td>앱 현재 값</td><td>●</td><td>켜짐</td><td><span class="btn">수정</span></td></tr>
+<tr><td>4</td><td>주문채팅</td><td>앱 현재 값</td><td></td><td>켜짐</td><td><span class="btn">수정</span></td></tr>
+<tr><td>5</td><td>내정보</td><td>앱 현재 값</td><td></td><td>켜짐</td><td><span class="btn">수정</span></td></tr></table></div>
+<div style="padding:4px 8px;font-size:11px;color:var(--mu)">고객 앱이 이 표를 읽음 · 비거나 잘못되면 지금 고정 5칸 · 저장 전 주소 존재 검사 · DB 정정 승인 필요</div></div>
+</div>
+
+<h2>시트 12 · 용어 정리 <span class="ref">충돌-2</span></h2>
+<div class="sheet scroll"><table>
+<tr><th>화면</th><th>지금 글자</th><th>바꿀 글자</th></tr>
+<tr><td>매장 상세</td><td>…각 canonical 화면에서 처리합니다</td><td>각 담당 화면에서 처리합니다</td></tr>
+<tr><td>매장 상세</td><td>이전 매장 운영 원장 (비제품) · 과거 원장 보관함 · 보유 0P</td><td>(카드 제거 → Coin)</td></tr>
+<tr><td>매장 상세</td><td>정산 · 정상</td><td>수수료 · 미납 0</td></tr>
+<tr><td>매장 상세</td><td>사장님 회원 · 확인 불가</td><td>사장님 계정 없음</td></tr>
+<tr><td>하단 메뉴</td><td>label · href · is_center · 「내용을 불러올 수 없습니다.」(칸 이름)</td><td>메뉴 이름 · 이동 주소 · 가운데 · 아이콘</td></tr>
+<tr><td>상품 검수</td><td>차단(blocked)·… 공개 목록은 active 만 노출됩니다 · 열 「액션」</td><td>판매 중인 상품만 고객에게 보입니다 · 열 「처리」</td></tr>
+<tr><td>금액 추적</td><td>매장 ID (선택) · 탭 「주문별 정산」</td><td>매장 이름 · 「주문별 금액 추적」</td></tr>
+<tr><td>커머스 기본값</td><td>DB에 값이 있으면 .env보다… "DB 제거"… 환경변수… 프리셋</td><td>저장한 값이 기본값보다 우선합니다 · 「기본값으로 되돌리기」</td></tr>
+<tr><td>메뉴</td><td>커머스 기본값</td><td>주문 기본값</td></tr>
+<tr><td>매장 알림 설정</td><td>배송 추적 적용 / Rider tracking</td><td>라이더 위치 기록 / Rider location</td></tr>
+</table></div>
+
+
+<h2>시트 13 · 수수료 무료·감면 (메뉴 추가) <span class="ref">감면-1~6</span></h2>
+<div class="two">
+<div class="sheet"><div class="bar"><b>지금</b><span class="tag b">메뉴 없음</span></div>
+<div class="scroll"><table class="side"><tr><td class="sec">수수료·정산</td><td>수수료 정책 · 수수료 내역·검토</td></tr></table></div>
+<div class="tabs"><span>업종 일괄 적용</span><span>매장 적용</span><span class="on">감면</span><span>정산 검증</span><span>예약·이력</span></div>
+<div style="padding:6px 8px;font-size:11.5px;color:var(--mu)">수수료 정책 안 3번째 탭 · 눌러도 주소 안 바뀜 · 들어오는 링크 = 화면 구성 › 배달 오픈 관리 1곳</div></div>
+<div class="sheet"><div class="bar"><b>바꾼 뒤</b></div>
+<div class="scroll"><table class="side"><tr><td class="sec" rowspan="3">수수료·정산</td><td>수수료 정책</td><td>/admin/store-fee-policies</td></tr><tr><td class="new">수수료 무료·감면 (추가)</td><td>/admin/store-fee-reliefs</td></tr><tr><td>수수료 내역·검토</td><td>/admin/store-settlements</td></tr></table></div>
+<div style="padding:6px 8px;font-size:11.5px;color:var(--mu)">들어오는 길: 사이드바 · 대시보드 정산 묶음 · 매장 상세 「감면 중」 · 배달 오픈 관리 · 옛 주소 ?tab=relief</div></div>
+</div>
+<div class="sheet" style="margin-top:10px">
+<div class="bar"><b>수수료 무료·감면</b><span class="btn btnp">+ 감면 만들기</span></div>
+<div class="sum"><div class="on">진행 중<b>1</b></div><div>예정<b>0</b></div><div>끝남<b>0</b></div><div>감면액 (PHP)<b>0</b></div><div>순감면액 (PHP)<b>0</b></div></div>
+<div class="flt"><span class="chip">전체 기간</span><span class="chip">오늘</span><span class="chip">이번 주</span><span class="chip on">이번 달</span><span class="chip">기간 지정</span></div>
+<div class="scroll"><table><tr><th>이름</th><th>방식</th><th>대상</th><th>기간 (조리 시작, PHT)</th><th>상태</th><th class="n">매장</th><th class="n">감면 주문</th><th class="n">순감면액 (PHP)</th><th>처리</th></tr>
+<tr><td>DIPICK 오픈 기념 수수료 무료 <span class="tag">오픈 기념 약속</span></td><td>무료</td><td>전체 매장</td><td>2026-11-30 16:53 ~ 2027-02-28 23:59</td><td><span class="tag">진행 중</span></td><td class="n">0</td><td class="n">0</td><td class="n">0</td><td><span class="btn">상세</span> <span class="btn">끝 시각 변경</span> <span class="btn btnd">중지</span></td></tr></table></div>
+<div style="padding:6px 8px;font-size:11.5px;color:var(--mu)">값 = 운영 DB·운영 화면(13:42 PHT). 화면 내용·동작은 지금 감면 탭 그대로, 위치만 단독 메뉴</div>
+</div>
+
+<p class="sub" style="margin-top:24px">구현은 「구현」, DB 3행은 「DB 적용」, 병합은 「병합」 승인 뒤에만. 충돌-1·2는 Owner 결정 뒤 반영.</p>
+</div>
+</body>
+</html>

@@ -30,6 +30,7 @@ import {
   businessCcAuditHref,
   businessCcCashChargesHref,
   businessCcCashTransactionsHref,
+  businessCcFeeReliefsHref,
   businessCcInquiriesHref,
   businessCcOwnerMemberHref,
   businessCcPointsHref,
@@ -296,7 +297,15 @@ export function AdminStoreHubSummaryCards({
       ) : (
         <p className="text-sam-muted">{state.status === "loading" ? t("common_loading") : na}</p>
       )}
-      <Links items={[{ href: rt(settlementsMonthHref), label: t("admin_r4a_hub_fee_open") }]} />
+      <Links
+        items={[
+          { href: rt(settlementsMonthHref), label: t("admin_r4a_hub_fee_open") },
+          // 감면이 지금 또는 다음 일정에 있으면 그 규칙 화면으로 (감사 v2 §9 감면-3)
+          ...(fs && reliefHasEffect && (fs.current || nextStep?.relief)
+            ? [{ href: rt(businessCcFeeReliefsHref()), label: t("admin_r4a_hub_fee_relief_open") }]
+            : []),
+        ]}
+      />
     </Card>
   );
 

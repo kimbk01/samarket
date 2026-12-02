@@ -354,6 +354,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "delivery-release-gate": "admin_menu_delivery_release_gate",
   "store-settlements-admin": "admin_menu_store_settlements",
   "store-fee-policies-admin": "admin_menu_store_fee_policies_admin",
+  "store-fee-reliefs-admin": "admin_menu_store_fee_reliefs",
   "store-payment-events-admin": "admin_menu_store_payment_events",
   "commerce-settings-admin": "admin_menu_commerce_settings",
   "delivery-dashboard": "admin_menu_delivery_dashboard",
@@ -671,6 +672,13 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "store-fee-policies-admin",
             title: "",
             path: "/admin/store-fee-policies",
+            status: "done",
+          },
+          // DIPICK 어드민 감사 v2 §9 (Owner 「구현 승인」 2026-12-02): 이벤트 기간 수수료 무료·감면 — 수수료 정책 3번째 탭을 단독 메뉴로
+          {
+            key: "store-fee-reliefs-admin",
+            title: "",
+            path: "/admin/store-fee-reliefs",
             status: "done",
           },
           {
