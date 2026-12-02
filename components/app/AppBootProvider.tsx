@@ -36,6 +36,7 @@ import { installSessionFreshnessFetchGate } from "@/lib/auth/session-freshness-f
 import { installRegistrationGuidanceFetchGate } from "@/lib/auth/registration-guidance-fetch-gate.client";
 import { installRegistrationCompleteTokenRefresh } from "@/lib/auth/registration-complete-token-refresh.client";
 import { installAdSignupEvent } from "@/lib/ads-measurement/signup-ad-event.client";
+import { installInstallReferral } from "@/lib/ads-measurement/install-referral.client";
 import { installRscNavigationDeadline } from "@/lib/net/rsc-navigation-deadline.client";
 import { installChunkStallObserver } from "@/lib/net/chunk-stall-observer.client";
 import { installNetworkHealthObserver } from "@/lib/net/network-health.client";
@@ -51,6 +52,8 @@ installRegistrationGuidanceFetchGate();
 installRegistrationCompleteTokenRefresh();
 /** 가입 완료 광고 측정 신호 1회 — 앱 안 광고 부품(Meta·Firebase·TikTok) (설계 docs/audit/ads-signup-event-design-2026-11-29.md) */
 installAdSignupEvent();
+/** 설치 출처 첫 실행 기록·로그인 연결 1회 — 첫 화면 뒤 한가할 때 (설계 docs/audit/install-referral-first-open-design-2026-12-02.md) */
+installInstallReferral();
 /**
  * 화면 이동 멈춤 (설계 `docs/audit/idle-menu-freeze-design-2026-11-22.md` §S1·S2): 이동 요청(RSC) 8초 상한 → Next 문서 이동 ·
  * 조각 받기 멈춤 관찰(동작 무변경). 다른 관문 바깥을 감싼다(RSC 는 `/api` 가 아니라 두 관문 대상과 겹치지 않음).

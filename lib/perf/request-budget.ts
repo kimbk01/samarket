@@ -96,6 +96,10 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/devices/register": 1.9,
   /** 2026-11-30 가입자 설치 출처(docs/audit/install-attribution-design-2026-11-30.md) — 가입자당 평생 1회, 코드 계산 2(인증 1·삽입 1), 운영 측정 전 */
   "/api/me/install-source": 2.0,
+  /** 2026-12-02 설치 출처 첫 실행 기록(docs/audit/install-referral-first-open-design-2026-12-02.md) — 설치당 평생 1회, 코드 계산 1(삽입) + 인스턴스 시간당 1회 정리, 운영 측정 전 */
+  "/api/telemetry/install-referral": 1.1,
+  /** 같은 설계 — 로그인 회원·기기당 평생 1회, 코드 계산 2(인증 1·연결 1), 운영 측정 전 */
+  "/api/telemetry/install-referral/link": 2.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,
