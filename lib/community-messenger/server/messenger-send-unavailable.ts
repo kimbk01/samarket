@@ -24,6 +24,7 @@ export const MESSENGER_SEND_BUSINESS_ERROR_CODES: ReadonlySet<string> = new Set(
   "room_archived",
   "room_readonly",
   "store_order_chat_closed",
+  "chat_restricted",
   "trade_chat_mode_locked",
   "trade_flow_not_chatting",
   "trade_sender_left",

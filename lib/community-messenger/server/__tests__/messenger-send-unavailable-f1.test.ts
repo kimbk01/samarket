@@ -46,7 +46,7 @@ describe("resolveMessengerSendRpcPayloadError", () => {
     expect(isMessengerSendUnavailableError(MESSENGER_SEND_UNAVAILABLE_ERROR)).toBe(true);
   });
 
-  it("업무 거절 코드 목록이 설계 §F1 과 같다(21개)", () => {
+  it("업무 거절 코드 목록이 설계 §F1 + 채팅 이용 제한과 같다(22개)", () => {
     expect([...MESSENGER_SEND_BUSINESS_ERROR_CODES].sort()).toEqual(
       [
         "forbidden",
@@ -70,6 +70,7 @@ describe("resolveMessengerSendRpcPayloadError", () => {
         "identity_mismatch",
         "not_member",
         "participant_left",
+        "chat_restricted",
       ].sort()
     );
   });
