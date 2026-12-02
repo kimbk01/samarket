@@ -15,8 +15,7 @@ import {
 } from "@/lib/admin/ads-console/server/dispatch-ads-console-action";
 import { adsConsoleActionAllowed, adsConsoleMatrixInputOf } from "@/lib/admin/ads-console/action-matrix";
 import type { AdsConsoleApiAction, AdsConsoleKind } from "@/lib/admin/ads-console/types";
-import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
-import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
+import { loadDeliveryAdPaidExtensionEnabled } from "@/lib/stores/advertising/delivery-ad-paid-extension-enabled";
 
 /**
  * 배달 광고·매장 팝업 쓰기 = business 키 — 기존 처리기가 계열별로 강제한다(이중 게이트 금지 · 공통 조치 API 와 같다).
@@ -49,24 +48,22 @@ export async function runAdsConsoleAction(
   }
   if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
 
-  const allowed = adsConsoleActionAllowed(adsConsoleMatrixInputOf(row), action);
+  const allowed = adsConsoleActionAllowed(
+    {
+      ...adsConsoleMatrixInputOf(row),
+      ...(action === "extend_paid" ? { paidExtensionEnabled: await loadDeliveryAdPaidExtensionEnabled(sb) } : {}),
+    },
+    action
+  );
   if (!allowed.ok) {
     return NextResponse.json({ ok: false, error: "action_not_allowed", reasonKey: allowed.reasonKey }, { status: 409 });
   }
 
-  let payload = ctx.payload;
-  if ((kind === "delivery_banner" || kind === "delivery_sponsored") && (!payload.expectedLifecycle || !payload.expectedUpdatedAt)) {
-    const table = kind === "delivery_banner" ? STORE_BANNER_AD_CAMPAIGN_TABLE : STORE_PAID_AD_CAMPAIGN_TABLE;
-    const { data, error } = await sb.from(table).select("lifecycle_status, updated_at").eq("id", id).maybeSingle();
-    if (error) {
-      console.error("[ads-console action] delivery version read", error.message);
-      return NextResponse.json({ ok: false, error: "read_failed" }, { status: 500 });
-    }
-    const v = (data ?? null) as { lifecycle_status?: string; updated_at?: string } | null;
-    if (v?.lifecycle_status && v.updated_at) {
-      payload = { ...payload, expectedLifecycle: v.lifecycle_status, expectedUpdatedAt: v.updated_at };
-    }
-  }
+  /**
+   * 광고 감사 2026-12-01: DIPICK 판(lifecycle·updated_at)은 화면이 본 값만 쓴다 — 예전에는 없으면 방금 DB 에서 읽은 값으로 채워
+   * 「다른 관리자가 그 사이 바꿈」 검사가 꺼졌다(공통 조치 API 의 DEF-6 와 같은 규칙). 없으면 그 API 가 400 expected_version_required.
+   */
+  const payload = ctx.payload;
 
   return dispatchAdsConsoleAction(req, { sb, adminUserId: ctx.adminUserId, row, action, payload });
 }

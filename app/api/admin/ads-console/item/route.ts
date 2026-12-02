@@ -19,6 +19,7 @@ import { isAdsConsoleKind } from "@/lib/admin/ads-console/types";
 import { loadAdsConsoleExtendLimit } from "@/lib/admin/ads-console/server/extend-limit-server";
 import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
 import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
+import { loadDeliveryAdPaidExtensionEnabled } from "@/lib/stores/advertising/delivery-ad-paid-extension-enabled";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,7 +60,13 @@ export async function GET(req: NextRequest) {
     }
 
     // 수정 = 같은 상세 화면 `?edit=1` · 복사 = 광고 등록 `?copyFrom=<종류>:<id>` (설계 v4 · 옛 편집 화면 링크 없음)
-    const matrixInput = adsConsoleMatrixInputOf(row);
+    const matrixInput = {
+      ...adsConsoleMatrixInputOf(row),
+      // 광고 감사 2026-12-01: 유료 연장 정책이 꺼져 있으면 버튼을 흐린다(눌러도 늘 실패하던 결함)
+      ...(kind === "delivery_banner" || kind === "delivery_sponsored"
+        ? { paidExtensionEnabled: await loadDeliveryAdPaidExtensionEnabled(sb) }
+        : {}),
+    };
     const editHref = matrixInput.editHref ?? null;
     const buttons = resolveAdsConsoleButtons(matrixInput);
 

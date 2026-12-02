@@ -27,9 +27,11 @@ export async function loadPopupReviewIds(sb: SupabaseClient): Promise<Set<string
     .is("deleted_at", null)
     .or("status.eq.pending_review,approval_status.eq.pending_review")
     .limit(500);
+  // 광고 감사 2026-12-01: 읽기 실패를 빈 집합으로 삼키면 검토 요청 팝업이 승인 대기·광고 현황 숫자에서 말없이 빠진다 —
+  // 오류를 올려 화면이 공통 오류(다시 시도)를 보이게 한다(호출하는 라우트는 모두 try/catch → read_failed)
   if (error) {
     console.error("[ads-console] popup review read failed", error.message);
-    return new Set();
+    throw new Error("popup_review_read_failed");
   }
   return new Set(((data ?? []) as Array<{ id?: unknown }>).map((r) => String(r.id ?? "")).filter(Boolean));
 }

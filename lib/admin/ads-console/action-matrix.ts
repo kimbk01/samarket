@@ -308,6 +308,11 @@ export type AdsConsoleMatrixInput = {
   copyHref?: string | null;
   /** 팝업 매장 신청 행 원천(popup_request = 캠페인 만들기 전 신청) */
   family?: string | null;
+  /**
+   * DIPICK 유료 연장 정책 켜짐(`delivery_ad_extension_policy.extension_enabled`) — false 면 유료 연장 버튼을 흐리고 이유를 보인다
+   * (광고 감사 2026-12-01: 정책이 꺼진 채 버튼이 켜져 눌러도 늘 실패했다). 모르면(null·undefined) 서버 조치가 다시 판정.
+   */
+  paidExtensionEnabled?: boolean | null;
 };
 
 /** 목록·상세 행 → 판정 입력 (수정·복사 주소 포함) — 목록 · 상세 · 조치 API · 묶음 조치가 같은 함수를 쓴다 */
@@ -453,6 +458,7 @@ function judge(action: AdsConsoleAction, input: AdsConsoleMatrixInput): AdsConso
       if (caps.extendPaid === "unsupported") return btn("extend_paid", false, "ads_console_reason_extend_unsupported");
       if (input.status !== "live" && input.status !== "scheduled")
         return btn("extend_paid", false, input.status === "paused" ? "ads_v4_a_reason_extend_paused" : notRunningReason(input.status));
+      if (input.paidExtensionEnabled === false) return btn("extend_paid", false, "ads_console_reason_extend_paid_policy_off");
       return btn("extend_paid", true, null);
     case "copy": {
       // 운영 광고 전 종류 — 광고 등록 화면이 원본 값을 채우고 초안으로 저장한다 (회원·매장 광고는 복사 없음)

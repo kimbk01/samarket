@@ -28,7 +28,7 @@ import {
   FEED_AD_POTENTIALLY_OPEN_REQUEST_STATUSES,
   findCurrentFeedAdBanner,
 } from "@/lib/ads/feed-ad-member-limit";
-import { holdPointsForFeedAdRequest } from "@/lib/ads/feed-ad-request-point-flow";
+import { buildPointLedgerDescription } from "@/lib/points/point-ledger-description";
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
@@ -634,7 +634,31 @@ export async function POST(req: NextRequest) {
   const { error: insErr } = await sb.from("feed_ad_requests").insert(insertPayload);
 
   if (insErr) {
-    if (insErr.message?.includes("feed_ad_requests")) {
+    /**
+     * 광고 감사 2026-12-01: 회원당 검토 중 신청 1건 — DB 고유 조건(feed_ad_requests_one_pending_per_user_uidx)이
+     * 동시에 들어온 두 번째 신청을 막는다(예전: 확인 뒤 잠금 없이 넣어 신청·보류가 2건씩 생겼다).
+     */
+    if (/feed_ad_requests_one_pending_per_user_uidx/.test(insErr.message ?? "")) {
+      // 같은 신청 키로 다시 보낸 것(앞 요청이 먼저 들어감)이면 그 신청을 돌려준다 — 두 번째 보류 없음
+      if (idempotencyKey) {
+        const { data: same } = await sb
+          .from("feed_ad_requests")
+          .select("id, status")
+          .eq("user_id", auth.userId)
+          .eq("idempotency_key", idempotencyKey)
+          .maybeSingle();
+        if (same?.id) {
+          return NextResponse.json({
+            ok: true,
+            requestId: String(same.id),
+            status: String((same as { status?: string }).status ?? "pending_review"),
+            idempotentReplay: true,
+          });
+        }
+      }
+      return NextResponse.json({ ok: false, error: "current_banner_exists" }, { status: 409 });
+    }
+    if (insErr.message?.includes("feed_ad_requests") && (insErr as { code?: string }).code !== "23505") {
       return NextResponse.json(
         { ok: false, error: "table_missing", hint: "run migration 20261024120000" },
         { status: 503 }
@@ -687,21 +711,27 @@ export async function POST(req: NextRequest) {
     return internalErrorResponse("save_failed", "[me/feed-ad-requests POST creatives]", crErr);
   }
 
-  const hold = await holdPointsForFeedAdRequest(sb, {
-    userId: auth.userId,
-    requestId,
-    pointCost: product.pointCost,
+  /**
+   * 광고 감사 2026-12-01: 포인트 차감 + 보류 행 + 신청 hold_id 를 DB 함수 하나(한 트랜잭션)로 — 예전에는 따로 실행돼
+   * 보류 행 저장이 실패하고 되돌림 적립까지 실패하면 신청은 지워지고 차감만 남았다. 실패 응답은 코드만(DB 원문 없음).
+   */
+  const cost = Math.max(0, Math.floor(Number(product.pointCost) || 0));
+  const { data: holdData, error: holdErr } = await sb.rpc("member_feed_ad_request_hold", {
+    p_user_id: auth.userId,
+    p_request_id: requestId,
+    p_amount: cost,
+    p_description: buildPointLedgerDescription("point_desc_feed_ad_hold"),
   });
-  if (!hold.ok) {
+  const hold = (holdData ?? {}) as { ok?: boolean; error?: string };
+  if (holdErr || hold.ok !== true) {
+    if (holdErr) console.error("[me/feed-ad-requests POST hold]", holdErr.message);
+    // 함수가 실패하면 차감·보류는 함께 되돌려졌다 — 신청(과 소재: FK)만 지운다
     await sb.from("feed_ad_requests").delete().eq("id", requestId);
+    const insufficient = hold.error === "insufficient_balance";
     return NextResponse.json(
-      { ok: false, error: hold.error },
-      { status: hold.error === "insufficient_balance" ? 402 : 500 }
+      { ok: false, error: insufficient ? "insufficient_balance" : "hold_failed" },
+      { status: insufficient ? 402 : 500 }
     );
-  }
-
-  if (hold.holdId) {
-    await sb.from("feed_ad_requests").update({ hold_id: hold.holdId }).eq("id", requestId);
   }
 
   return NextResponse.json({ ok: true, requestId, status: "pending_review" });

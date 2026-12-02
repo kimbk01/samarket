@@ -391,6 +391,52 @@ describe("회원 API — D-6 공개 사유만 · 내부 메모 0 · D-7 자리 �
     expect(fake.tables.feed_ad_requests?.[0]).toMatchObject({ domain: "community", destination_type: "none", destination_id: "", destination_url: "" });
   });
 
+  it("광고 감사 2026-12-01: 동시에 두 번째 신청이 DB 고유 조건(검토 중 1건)에 걸리면 409 current_banner_exists · 보류 0", async () => {
+    const fake = makeFakeSb({ feed_ad_products: [product] });
+    const origFrom = (fake.sb as unknown as { from: (t: string) => Record<string, unknown> }).from;
+    (fake.sb as unknown as { from: (t: string) => unknown }).from = (t: string) => {
+      const q = origFrom(t);
+      if (t !== "feed_ad_requests") return q;
+      return {
+        ...q,
+        insert: () =>
+          Promise.resolve({
+            data: null,
+            error: { code: "23505", message: 'duplicate key value violates unique constraint "feed_ad_requests_one_pending_per_user_uidx"' },
+          }),
+      };
+    };
+    sbRef.current = fake.sb;
+    const res = await post();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ ok: false, error: "current_banner_exists" });
+    expect(fake.rpcCalls.filter((c) => c.fn === "member_feed_ad_request_hold")).toHaveLength(0);
+  });
+
+  it("광고 감사 2026-12-01: 보류는 DB 함수 하나 · 실패하면 신청을 지우고 코드만(DB 원문 없음)", async () => {
+    const ok = makeFakeSb({ feed_ad_products: [product] }, { rpc: () => ({ ok: true, hold_id: "h1" }) });
+    sbRef.current = ok.sb;
+    expect((await post()).status).toBe(200);
+    const hold = ok.rpcCalls.find((c) => c.fn === "member_feed_ad_request_hold");
+    expect(hold?.args).toMatchObject({ p_user_id: "u1", p_amount: 15000 });
+    expect(spendUserPoints).not.toHaveBeenCalled();
+
+    const bad = makeFakeSb({ feed_ad_products: [product] }, { rpc: () => ({ ok: false, error: "relation feed_ad_point_holds violates" }) });
+    sbRef.current = bad.sb;
+    const res = await post();
+    expect(res.status).toBe(500);
+    const j = (await res.json()) as Row;
+    expect(j).toMatchObject({ ok: false, error: "hold_failed" });
+    expect(JSON.stringify(j)).not.toMatch(/violates|relation/);
+    expect(bad.tables.feed_ad_requests ?? []).toHaveLength(0);
+
+    const poor = makeFakeSb({ feed_ad_products: [product] }, { rpc: () => ({ ok: false, error: "insufficient_balance" }) });
+    sbRef.current = poor.sb;
+    const r3 = await post();
+    expect(r3.status).toBe(402);
+    expect(await r3.json()).toMatchObject({ error: "insufficient_balance" });
+  });
+
   it("POST D-8: 관리자가 종료한 광고(신청 행은 active 로 남음) 뒤 새 신청 허용 · 진행 중이면 그대로 막음(FB-M01)", async () => {
     const ended = makeFakeSb({
       feed_ad_products: [product],

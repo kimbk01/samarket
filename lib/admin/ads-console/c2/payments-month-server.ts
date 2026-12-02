@@ -5,7 +5,8 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CASH_AD_ENTRY_KINDS, POINT_AD_BASE_OR } from "@/lib/admin/ads-console/c2/payments-model";
+import { CASH_AD_ENTRY_KINDS, POINT_AD_BASE_OR, withFeedAdCaptureAmount } from "@/lib/admin/ads-console/c2/payments-model";
+import { loadFeedAdCaptureHoldAmounts } from "@/lib/admin/ads-console/c2/payments-capture-holds-server";
 import {
   AD_PAYMENTS_MONTH_ROW_CAP,
   phtMonthRange,
@@ -36,7 +37,10 @@ export async function loadAdPaymentsMonthSummary(sb: SupabaseClient, month: stri
   ]);
   if (p.error) throw new Error(p.error.message || "point_ledger_read_failed");
   if (c.error) throw new Error(c.error.message || "business_cash_ledger_read_failed");
-  const pRows = (p.data ?? []) as Array<{ entry_type: string; amount: number; related_type: string; related_id: string }>;
+  const pRaw = (p.data ?? []) as Array<{ entry_type: string; amount: number; related_type: string; related_id: string }>;
+  // 회원 배너 확정 행(금액 0) = 짝 보류 금액으로 센다(광고 감사 2026-12-01)
+  const holds = await loadFeedAdCaptureHoldAmounts(sb, pRaw);
+  const pRows = pRaw.map((r) => withFeedAdCaptureAmount(r, holds));
   const cRows = (c.data ?? []) as Array<{ entry_kind: string; amount_minor: number; meta?: unknown }>;
   return {
     month: range.month,
