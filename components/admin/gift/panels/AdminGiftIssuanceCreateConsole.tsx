@@ -17,6 +17,7 @@ import { Sam } from "@/lib/ui/css-vars";
 import { useRouter } from "next/navigation";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 
 export type IssuanceStoreHit = {
   storeId: string;
@@ -85,6 +86,9 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
   const [storeQuery, setStoreQuery] = useState("");
   const [storeHits, setStoreHits] = useState<IssuanceStoreHit[]>([]);
   const [storeLoading, setStoreLoading] = useState(false);
+  /** 재감사 2026-12-02: 매장 고르기 = 서버 검색 + 쪽 넘김 (예전 400행 상한) */
+  const [storePage, setStorePage] = useState(1);
+  const [storeTotal, setStoreTotal] = useState(0);
   const [selected, setSelected] = useState<IssuanceStoreHit | null>(null);
   const [review, setReview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,23 +125,26 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
     }
   }, [promoGap, mode, discountFundingParty]);
 
-  const searchStores = useCallback(async (q: string) => {
+  const searchStores = useCallback(async (q: string, page: number) => {
     setStoreLoading(true);
     try {
-      const qs = new URLSearchParams({ purpose: "issuance" });
+      const qs = new URLSearchParams({ purpose: "issuance", page: String(page), size: "20" });
       if (q.trim()) qs.set("q", q.trim());
       const res = await fetch(`/api/admin/gift-certificates/stores?${qs.toString()}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; stores?: IssuanceStoreHit[] };
+      const json = (await res.json()) as { ok?: boolean; stores?: IssuanceStoreHit[]; total?: number };
       if (!res.ok || !json.ok) {
         setStoreHits([]);
+        setStoreTotal(0);
         return;
       }
       setStoreHits(json.stores ?? []);
+      setStoreTotal(typeof json.total === "number" ? json.total : (json.stores ?? []).length);
     } catch {
       setStoreHits([]);
+      setStoreTotal(0);
     } finally {
       setStoreLoading(false);
     }
@@ -145,9 +152,9 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
 
   useEffect(() => {
     if (mode !== "STORE") return;
-    const t = window.setTimeout(() => void searchStores(storeQuery), 250);
+    const t = window.setTimeout(() => void searchStores(storeQuery, storePage), 250);
     return () => window.clearTimeout(t);
-  }, [mode, searchStores, storeQuery]);
+  }, [mode, searchStores, storeQuery, storePage]);
 
   const uploadImage = async (file: File) => {
     setUploading(true);
@@ -477,7 +484,10 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
                 <input
                   className={Sam.input.base}
                   value={storeQuery}
-                  onChange={(e) => setStoreQuery(e.target.value)}
+                  onChange={(e) => {
+                    setStoreQuery(e.target.value);
+                    setStorePage(1);
+                  }}
                   placeholder={safeT("gift_ops_store_search_ph")}
                 />
               </label>
@@ -501,6 +511,14 @@ export function AdminGiftIssuanceCreateConsole({ mode, subTabs, onCreated }: Pro
                   </li>
                 ))}
               </ul>
+              <AdminPagination
+                ko={language !== "en"}
+                page={storePage}
+                size={20}
+                total={storeTotal}
+                onPageChange={setStorePage}
+                disabled={storeLoading}
+              />
               {selected ? (
                 <div className="rounded-ui-rect border border-sam-border bg-sam-app p-3 text-sm">
                   <p className="font-semibold">{selected.storeName}</p>

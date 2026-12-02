@@ -12,7 +12,7 @@ import {
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { loadGiftRailPayoutSummary } from "@/lib/gift-certificate/gift-rail-payout";
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
-import { parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
+import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -187,6 +187,33 @@ async function storeMoneySnapshot(sb: SupabaseClient, storeId: string) {
   };
 }
 
+async function respondIssuance(
+  sb: SupabaseClient,
+  rows: Record<string, unknown>[],
+  total: number,
+  pageReq: { page: number; size: number }
+) {
+  const ownerIds = rows.map((r) => s(r.owner_user_id)).filter(Boolean);
+  const profiles = await loadAdminGiftProfileMap(sb, ownerIds);
+  return NextResponse.json({
+    ok: true,
+    purpose: "issuance",
+    total,
+    page: pageReq.page,
+    size: pageReq.size,
+    stores: rows.map((r) => ({
+      storeId: s(r.id),
+      storeName: s(r.store_name),
+      ownerUserId: s(r.owner_user_id),
+      ownerLabel: adminGiftProfileLabel(profiles.get(s(r.owner_user_id))),
+      approvalStatus: s(r.approval_status),
+      isVisible: r.is_visible === true,
+      businessType: s(r.business_type),
+      categoryName: "",
+    })),
+  });
+}
+
 /** GET /api/admin/gift-certificates/stores — store settlement rollup + optional detail parity.
  *  `purpose=issuance` — Admin Gift create picker: all Admin-eligible stores (not gift-product-derived).
  */
@@ -199,60 +226,31 @@ export async function GET(req: NextRequest) {
   const purpose = s(url.searchParams.get("purpose")).toLowerCase();
   const q = s(url.searchParams.get("q"));
 
-  /** Issuance picker — must NOT reuse settlement list (stores that already have gift products). */
+  /**
+   * Issuance picker — must NOT reuse settlement list (stores that already have gift products).
+   * 재감사 2026-12-02: 예전 400행(이름순) 상한 + 화면 거름 → 서버 검색(`q` = 매장 이름 · 매장 id) + 쪽 넘김(`page`·`size` → `total`).
+   * 고를 수 있는 매장 조건은 그대로: 승인·정지, 검색 중이면 심사 중도.
+   */
   if (purpose === "issuance") {
-    const selectAttempts = [
-      "id, store_name, owner_user_id, approval_status, is_visible, business_type",
-    ] as const;
-    let rows: Record<string, unknown>[] = [];
-    let lastErr: string | null = null;
-    for (const sel of selectAttempts) {
-      const { data, error } = await sb
-        .from("stores")
-        .select(sel)
-        .order("store_name", { ascending: true })
-        .limit(400);
-      if (!error) {
-        rows = ((data ?? []) as unknown as Record<string, unknown>[]);
-        lastErr = null;
-        break;
-      }
-      lastErr = error.message;
-    }
-    if (lastErr) {
-      return NextResponse.json({ ok: false, error: lastErr }, { status: 500 });
-    }
-
-    rows = rows.filter((r) => {
-      const st = s(r.approval_status);
-      return st === "approved" || st === "suspended" || (q.length > 0 && st === "under_review");
-    });
-
+    const pageReq = parseAdminGiftListPage(url.searchParams);
+    const statuses = q ? ["approved", "suspended", "under_review"] : ["approved", "suspended"];
+    let query = sb
+      .from("stores")
+      .select("id, store_name, owner_user_id, approval_status, is_visible, business_type", { count: "exact" })
+      .in("approval_status", statuses);
     if (q) {
-      const ql = q.toLowerCase();
-      rows = rows.filter((r) => {
-        const name = s(r.store_name).toLowerCase();
-        const id = s(r.id).toLowerCase();
-        return name.includes(ql) || id.includes(ql) || id.startsWith(ql);
-      });
+      // 매장 id 는 전체 uuid 일 때만 일치 검사 (uuid 열 부분 검색은 형 변환 오류)
+      const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(q);
+      query = isUuid
+        ? query.or(`store_name.ilike.${adminGiftIlikePattern(q)},id.eq.${q.toLowerCase()}`)
+        : query.ilike("store_name", adminGiftIlikePattern(q));
     }
-
-    const ownerIds = rows.map((r) => s(r.owner_user_id)).filter(Boolean);
-    const profiles = await loadAdminGiftProfileMap(sb, ownerIds);
-    return NextResponse.json({
-      ok: true,
-      purpose: "issuance",
-      stores: rows.slice(0, 50).map((r) => ({
-        storeId: s(r.id),
-        storeName: s(r.store_name),
-        ownerUserId: s(r.owner_user_id),
-        ownerLabel: adminGiftProfileLabel(profiles.get(s(r.owner_user_id))),
-        approvalStatus: s(r.approval_status),
-        isVisible: r.is_visible === true,
-        businessType: s(r.business_type),
-        categoryName: "",
-      })),
-    });
+    const { data, error, count } = await query
+      .order("store_name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(pageReq.from, pageReq.to);
+    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return respondIssuance(sb, (data ?? []) as Record<string, unknown>[], count ?? 0, pageReq);
   }
 
   if (storeId) {

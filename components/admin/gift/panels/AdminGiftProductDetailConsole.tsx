@@ -167,10 +167,10 @@ function formatExpiryPolicyDisplay(
   }
   if (policy === "FIXED_DAYS") {
     const days = validityDays == null ? "—" : String(validityDays);
-    return safeT("gift_ops_expiry_fixed_days_view");
+    return safeT("gift_ops_expiry_fixed_days_value", { vars: { days } });
   }
   const until = fixedUntil?.trim().slice(0, 10) || "—";
-  return safeT("gift_ops_expiry_fixed_date_view");
+  return safeT("gift_ops_expiry_fixed_date_value", { vars: { date: until } });
 }
 
 export function AdminGiftProductDetailConsole({

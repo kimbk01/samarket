@@ -309,8 +309,6 @@ export function AdminGiftIssuancePanel({
     else setChooseType(false);
   }, [create, directScope, productsSubtab]);
 
-  const selectedStoreName = detail?.store_name || "";
-
   const patchStatus = async (action: "under_review" | "rejected", reason?: string) => {
     if (!id || busy) return;
     setBusy(true);
