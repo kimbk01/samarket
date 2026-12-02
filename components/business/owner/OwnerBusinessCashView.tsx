@@ -181,6 +181,7 @@ export function OwnerBusinessCashView({
       case "amount_exceeds_monthly_cap":
         return t("owner_bc_topup_err_monthly_cap");
       case "invalid_amount":
+      case "amount_not_whole_php":
         return t("owner_bc_topup_invalid_amount");
       default:
         return resolveOwnerApiErrorMessage(code, t);
@@ -191,10 +192,10 @@ export function OwnerBusinessCashView({
     setBusy(true);
     setError(null);
     try {
-      // CASH 는 센타보 단위(₱10.50) — 소수점을 버리지 않는다 (실기 2026-11-03: Math.trunc 로 ₱10.50 → ₱10 신청).
-      // 소수점 3자리 이상·숫자 아님은 신청하지 않고 다시 입력받는다.
+      // CASH 충전은 정수 PHP 만 (센타보 없음 · Owner 2026-12-02). 소수점·숫자 아님은 신청하지 않고 다시 입력받는다
+      // (버려서 다른 금액으로 신청하지 않는다 — 11-03 ₱10.50 → ₱10 결함과 같은 원칙).
       const raw = topUpAmountPhp.trim().replace(/,/g, "");
-      const amountMinor = /^\d+(\.\d{1,2})?$/.test(raw) ? Math.round(Number(raw) * 100) : 0;
+      const amountMinor = /^\d+$/.test(raw) ? Number(raw) * 100 : 0;
       if (amountMinor <= 0) {
         setError(
           safeT("owner_bc_topup_invalid_amount")
@@ -356,7 +357,7 @@ export function OwnerBusinessCashView({
         <div className={OWNER_FORM_ACTION_ROW_CLASS}>
           <input
             className={`${Sam.input.base} ${OWNER_FORM_INPUT_GROW_CLASS}`}
-            inputMode="decimal"
+            inputMode="numeric"
             value={topUpAmountPhp}
             onChange={(e) => setTopUpAmountPhp(e.target.value)}
             placeholder={safeT("owner_bc_topup_placeholder")}

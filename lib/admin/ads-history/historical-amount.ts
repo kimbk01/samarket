@@ -37,10 +37,8 @@ export function formatHistoricalBusinessCashMinor(amountMinor: unknown, currency
     return { label: null, proven: false };
   }
   const cur = (currency ?? "PHP").trim().toUpperCase() || "PHP";
-  const major = (n / 100).toLocaleString("en-PH", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 2,
-  });
+  // 정수 PHP (센타보 없음 · Owner 2026-12-02)
+  const major = Math.round(n / 100).toLocaleString("en-PH", { maximumFractionDigits: 0 });
   return { label: `${major} ${cur}`, proven: true };
 }
 

@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
     out.businessCash = {
       // P0-1 — null = 조회 실패 (0 으로 대체하지 않음)
       balanceMinor: one.balanceMinor,
-      balancePhp: one.balanceMinor == null ? null : Math.trunc(one.balanceMinor / 100),
+      balancePhp: one.balanceMinor == null ? null : Math.round(one.balanceMinor / 100),
       currency: one.currency,
       authority: AST_005_BUSINESS_CASH,
       storeId,
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     out.funding = {
       status,
       fundingStatus: status,
-      amountPhp: amountMinor == null ? null : Math.trunc(amountMinor / 100),
+      amountPhp: amountMinor == null ? null : Math.round(amountMinor / 100),
       amountMinor,
       spendLedgerId: funding?.spendLedgerId ?? null,
       refundLedgerId: funding?.refundLedgerId ?? null,

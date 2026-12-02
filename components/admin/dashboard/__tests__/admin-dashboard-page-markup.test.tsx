@@ -188,7 +188,7 @@ describe("AdminDashboardView markup (설계 v4 §3)", () => {
   it("실패: 이전 값 + 「불러오기 실패」, 이전 값 없으면 「—」 (0 아님)", () => {
     search = "tab=finance";
     const html = renderToStaticMarkup(<AdminDashboardView initial={initial()} />);
-    expect(html).toMatch(/data-admin-metric-value="finance.commission_outstanding"[^>]*>₱123.45</);
+    expect(html).toMatch(/data-admin-metric-value="finance.commission_outstanding"[^>]*>₱123</); // 정수 PHP (Owner 2026-12-02)
     expect(html).toMatch(/data-admin-metric-value="finance.commission_net"[^>]*>—</);
     expect(html.match(/data-admin-metric-failed="1"/g)?.length).toBeGreaterThanOrEqual(2);
     expect(html).toContain("Failed to load");

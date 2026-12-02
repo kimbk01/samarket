@@ -1,5 +1,6 @@
 "use client";
 
+import { formatCashPhp2 } from "@/lib/currency/currency-display-contract";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -44,7 +45,8 @@ function formatMetric(
   if (kind === "count") return String(Math.trunc(m.value));
   if (kind === "ratio") return `${(m.value * 100).toFixed(1)}%`;
   if (kind === "roas") return m.value.toFixed(2);
-  return String(Math.trunc(m.value));
+  // 금액 칸(광고 매출·광고비)은 센타보 값 → 정수 PHP 로 (예전: 센타보 숫자를 그대로 보임)
+  return formatCashPhp2(m.value / 100);
 }
 
 export function DeliveryAdPerformancePanel(props: {

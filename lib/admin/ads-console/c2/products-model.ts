@@ -342,20 +342,19 @@ export function extensionSaveRequest(
   };
 }
 
-/** 포인트 입력은 정수 · Cash 입력은 페소(소수 2자리) → minor */
+/** 포인트 입력은 정수 · Cash 입력은 정수 페소(센타보 없음 · Owner 2026-12-02) → minor */
 export function parseProductAmountInput(tab: AdProductTab, raw: string): number | null {
   const t = String(raw ?? "").trim().replace(/,/g, "");
   if (!t) return null;
   if (tab === "point") return /^\d+$/.test(t) ? Number(t) : null;
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
-  const [a, b = ""] = t.split(".");
-  return Number(a) * 100 + Number((b + "00").slice(0, 2));
+  if (!/^\d+$/.test(t)) return null;
+  return Number(t) * 100;
 }
 
 export function productAmountInputValue(tab: AdProductTab, amount: number | null): string {
   if (amount == null) return "";
   if (tab === "point") return String(amount);
-  return (amount / 100).toFixed(2);
+  return String(Math.round(amount / 100));
 }
 
 /* ────────────────────────────────────────────────────────────────────────────

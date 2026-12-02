@@ -3,22 +3,23 @@
  * 화면에서 `toLocaleString`·`Intl` 을 직접 쓰지 않는다 (래칫). 클라이언트 안전.
  */
 
-const PHP = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const COUNT = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
 const DECIMAL = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 2 });
 
-/** 페소 금액(major) → 「₱1,234.5」. 값 없음 = 「—」. */
+/** 페소 금액(major) → 「₱1,235」 정수 PHP (센타보 없음 · Owner 2026-12-02, 0.5 는 0 에서 먼 쪽). 값 없음 = 「—」. */
 export function formatAdminPhp(value: number | string | null | undefined): string {
   const n = typeof value === "string" ? Number(value) : value;
   if (n == null || !Number.isFinite(n)) return "—";
-  return `${n < 0 ? "-" : ""}₱${PHP.format(Math.abs(n))}`;
+  const r = Math.round(Math.abs(n));
+  return `${n < 0 && r > 0 ? "-" : ""}₱${COUNT.format(r)}`;
 }
 
-/** 센타보(minor) → 「₱1,234.5」. */
+/** 센타보(minor) → 「₱1,235」 정수 PHP (센타보 없음 · Owner 2026-12-02, 0.5 는 0 에서 먼 쪽). */
 export function formatAdminPhpMinor(minor: number | string | null | undefined): string {
   const n = typeof minor === "string" ? Number(minor) : minor;
   if (n == null || !Number.isFinite(n)) return "—";
-  return formatAdminPhp(Math.trunc(n) / 100);
+  const r = Math.round(Math.abs(n) / 100);
+  return `${n < 0 && r > 0 ? "-" : ""}₱${COUNT.format(r)}`;
 }
 
 /** 건수·포인트 등 정수 → 「1,234」. 값 없음 = 「—」. */

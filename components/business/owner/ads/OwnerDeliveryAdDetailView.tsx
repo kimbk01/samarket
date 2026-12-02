@@ -797,7 +797,7 @@ export function OwnerDeliveryAdDetailView({ campaignId }: { campaignId: string }
                           : ""}
                         {afterEnd ? formatPhtDisplayDateTime(afterEnd, language === "en" ? "en" : "ko") : "—"}
                         {amountMinor != null && currency
-                          ? ` · ${(amountMinor / 100).toFixed(2)} ${currency}`
+                          ? ` · ${Math.round(amountMinor / 100).toLocaleString("en-PH")} ${currency}`
                           : ""}
                       </div>
                     ) : null}

@@ -149,7 +149,7 @@ Color alone is insufficient. Each currency differs by:
 |---|---|---|---|---|
 | POINT | Blue (`--currency-point-*`) | P | `3,200 Point` or `3,200 P` | — |
 | COIN | Gold/Amber (`--currency-coin-*`) | Coin | `12,500 Coin` | recharge |
-| CASH | DIBAY Green (`--currency-cash-*`) | ₱ | `₱8,400.00` | withdraw |
+| CASH | DIBAY Green (`--currency-cash-*`) | ₱ | `₱8,400` (정수 PHP · 센타보 없음, Owner 2026-12-02 — 11-03 소수 2자리 결정 대체) | withdraw |
 
 **Admin 금액 표·타일 (Owner 결정 2026-12-01, `/admin/finance` 결제·정산):** 단위는 칸·타일 제목에만 쓴다 — 「매출 (PHP)」「보유 포인트 (P)」「Coin 출금 (Coin)」「Cash (PHP) · Coin (Coin)」. 숫자에는 ₱·P·Coin 을 붙이지 않는다(예: Cash 칸 `8,400`). **소수점 없이 정수 PHP** (Owner 2026-12-02 「소수점 없이 표시」 — 판매 수수료·Cash 포함, 저장은 센타보 그대로·화면에서 반올림). 위 표의 `₱8,400.00` 은 회원·사장님 화면 카드 표기다.
 

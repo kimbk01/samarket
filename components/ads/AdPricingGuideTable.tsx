@@ -22,14 +22,10 @@ import { useIosAppDigitalPurchaseBlocked } from "@/lib/apple-iap/use-ios-digital
 
 export type AdPricingGuideTab = "member" | "store";
 
-/** ₱ 표기 — 센타보가 0 이면 정수(₱350), 아니면 소수 2자리 */
+/** ₱ 표기 — 정수 PHP (₱350 · 센타보 없음 Owner 2026-12-02) */
 export function formatAdGuidePhpMinor(minor: number): string {
   const v = Math.max(0, Math.trunc(minor));
-  const whole = v % 100 === 0;
-  return `₱${(v / 100).toLocaleString("en-US", {
-    minimumFractionDigits: whole ? 0 : 2,
-    maximumFractionDigits: whole ? 0 : 2,
-  })}`;
+  return `₱${Math.round(v / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 }
 
 function PriceTable({

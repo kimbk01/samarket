@@ -156,7 +156,7 @@ describe("상품·가격 카드 — 탭별 모양 (6-6)", () => {
     expect(card("popup:popup").rows.map((r) => [r.durationDays, r.amount, r.active])).toEqual([[7, 500_000, false]]);
     expect(card("partner:partner").rows[0].amount).toBe(12_000);
     const d = initialProductsDraft(cards());
-    expect(d.partner).toEqual({ fee: "120.00", discount: "15", active: true });
+    expect(d.partner).toEqual({ fee: "120", discount: "15", active: true });
   });
 });
 
@@ -225,7 +225,7 @@ describe("저장 — 바뀐 칸 → 요청", () => {
       added: [
         { tempId: "n1", cardKey: "trade:feed_trade", days: "14", amount: "2500", active: true },
         { tempId: "n2", cardKey: "dipick:STORES_HOME_HERO", days: "60", amount: "2000", active: true },
-        { tempId: "n3", cardKey: "popup:popup", days: "14", amount: "9000.50", active: false },
+        { tempId: "n3", cardKey: "popup:popup", days: "14", amount: "9000", active: false },
       ],
     }));
     expect(errors).toEqual([]);
@@ -255,7 +255,7 @@ describe("저장 — 바뀐 칸 → 요청", () => {
         enabled: true,
       },
     });
-    expect(reqs[3]).toMatchObject({ method: "POST", body: { source: "popup_package", durationDays: 14, priceMinor: 900_050, isActive: false } });
+    expect(reqs[3]).toMatchObject({ method: "POST", body: { source: "popup_package", durationDays: 14, priceMinor: 900_000, isActive: false } });
   });
 
   it("같은 카드에 같은 기간 · 금액 없는 판매 · 기간 범위 밖은 오류 (저장 안 함)", () => {

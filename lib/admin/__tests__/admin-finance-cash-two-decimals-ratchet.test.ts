@@ -51,15 +51,15 @@ function violations(rel: string): string[] {
   return out;
 }
 
-describe("R7 — 관리자 재무 Cash 2자리 ratchet", () => {
+describe("R7 — 관리자 재무 Cash 공용 표시 ratchet (12-02 정수 PHP)", () => {
   it("Cash·수수료·미납·잔액을 formatAdminPhp*/formatMoneyPhp 로 그리지 않는다", () => {
     const all = CASH_SCREENS.flatMap(violations);
     expect(all).toEqual([]);
   });
 
-  it("주문 돈 흐름 타임라인 줄: Cash = 센타보 2자리, Coin = 정수, 판매 줄 = 페소", () => {
-    expect(formatOrderMoneyChainEventAmount({ wallet: "CASH", amount: 23, amountMinor: 2250 })).toBe("₱22.50");
-    expect(formatOrderMoneyChainEventAmount({ wallet: "CASH", amount: 1234.5, amountMinor: null })).toBe("₱1,234.50");
+  it("주문 돈 흐름 타임라인 줄: Cash = 정수 PHP, Coin = 정수, 판매 줄 = 페소", () => {
+    expect(formatOrderMoneyChainEventAmount({ wallet: "CASH", amount: 23, amountMinor: 2250 })).toBe("₱23");
+    expect(formatOrderMoneyChainEventAmount({ wallet: "CASH", amount: 1234.5, amountMinor: null })).toBe("₱1,235");
     expect(formatOrderMoneyChainEventAmount({ wallet: "CASH", amount: null, amountMinor: null })).toBe("—");
     expect(formatOrderMoneyChainEventAmount({ wallet: "COIN", amount: 120, amountMinor: null })).toContain("120");
     expect(formatOrderMoneyChainEventAmount({ wallet: "COIN", amount: 120, amountMinor: null })).not.toContain(".");

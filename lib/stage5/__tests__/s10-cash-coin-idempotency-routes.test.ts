@@ -178,7 +178,7 @@ describe("S10 L1 — 캐시 충전 신청: 폼 고정 키 재전송 → 같은 �
 
   it("같은 키 + 다른 금액 → DB idempotency_key_reused → 409 (두 번째 행 없음)", async () => {
     await cash(topup);
-    const r = await cash({ ...topup, amountMinor: 999 });
+    const r = await cash({ ...topup, amountMinor: 99_900 });
     expect(r).toMatchObject({ status: 409, json: { error: "idempotency_key_reused" } });
     expect(db.rows.size).toBe(1);
   });

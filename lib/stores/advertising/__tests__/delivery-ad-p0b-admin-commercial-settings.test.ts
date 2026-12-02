@@ -143,8 +143,11 @@ describe("P0-B Admin delivery ad commercial settings", () => {
   it("T12 — invalid price/duration fail helpers", () => {
     expect(parseDeliveryAdPhpMajorToMinor("-1")).toBeNull();
     expect(parseDeliveryAdPhpMajorToMinor("1.234")).toBeNull();
-    expect(parseDeliveryAdPhpMajorToMinor("10.50")).toBe(1050);
-    expect(formatDeliveryAdPhpMinor(1050)).toContain("10.50");
+    // 정수 PHP 만 (Owner 2026-12-02 센타보 없음)
+    expect(parseDeliveryAdPhpMajorToMinor("10.50")).toBeNull();
+    expect(parseDeliveryAdPhpMajorToMinor("1,050")).toBe(105_000);
+    expect(formatDeliveryAdPhpMinor(105_000)).toBe("₱1,050");
+    expect(formatDeliveryAdPhpMinor(1050)).toBe("₱11");
   });
 
   it("T13 — client cannot bypass server commercial validation", () => {
@@ -191,5 +194,56 @@ describe("P0-B Admin delivery ad commercial settings", () => {
     const ui = read("components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx");
     expect(ui).not.toContain("OwnerDeliveryAdsHubView");
     expect(ui).not.toContain("OwnerBannerCreateView");
+  });
+});
+
+import { applyPartnerAdvertisingDiscountMinor } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
+import { assertDeliveryAdMoneyMinor, computeOrderPercentChargeMinor } from "@/lib/stores/advertising/delivery-ad-billing-contract";
+
+describe("정수 PHP 광고 금액 (Owner 2026-12-02 센타보 없음 · docs/audit/cash-whole-php-design-2026-12-02.md 2단계)", () => {
+  it("파트너 할인은 정수 PHP 로 내림 → 결제액도 정수 PHP (333 × 15% → 할인 49 · 결제 284)", () => {
+    expect(applyPartnerAdvertisingDiscountMinor({ basePriceMinor: 33_300, discountPercent: 15 })).toEqual({ ok: true, finalPayableMinor: 28_400 });
+    expect(applyPartnerAdvertisingDiscountMinor({ basePriceMinor: 100_000, discountPercent: 15 })).toEqual({ ok: true, finalPayableMinor: 85_000 });
+  });
+  it("주문 비율 광고 요금은 정수 PHP 로 내림 (155 × 3.5% = 5.425 → 5)", () => {
+    expect(computeOrderPercentChargeMinor({ orderAmountMinor: 15_500, percentageBasisPoints: 350, basisConfigured: true })).toEqual({ ok: true, amountMinor: 500 });
+  });
+  it("광고 금액 공용 검사는 100 의 배수만", () => {
+    expect(assertDeliveryAdMoneyMinor(28_400)).toBe(true);
+    expect(assertDeliveryAdMoneyMinor(28_305)).toBe(false);
+    expect(assertDeliveryAdMoneyMinor(0)).toBe(true);
+  });
+});
+
+import { computeBusinessCashFromStorePoints } from "@/lib/stores/advertising/canonical-business-cash-contract";
+import { readFileSync as readFileSyncWhole } from "node:fs";
+
+describe("정수 PHP — 재감사 결함 수정 (12-02)", () => {
+  it("Coin → Cash 전환은 정수 PHP 로 내림 (0.75 × 1 → 0 · 0.75 × 10 → 7)", () => {
+    expect(computeBusinessCashFromStorePoints({ points: 1, ratePesosPerPoint: 0.75 })).toBe(0);
+    expect(computeBusinessCashFromStorePoints({ points: 10, ratePesosPerPoint: 0.75 })).toBe(700);
+    expect(computeBusinessCashFromStorePoints({ points: 10, ratePesosPerPoint: 1 })).toBe(1000);
+  });
+  it("DB: 광고 환불 2곳·Coin 전환을 정수 PHP 로 내림 · Apple Cash 상품 CHECK", () => {
+    const sql = readFileSyncWhole("supabase/migrations/20271202180000_cash_whole_php_entry_guards.sql", "utf8");
+    expect(sql).toContain("v_refund := (floor((v_paid + v_ext_paid) * v_remaining / v_total / 100)::bigint * 100);");
+    expect(sql).toContain("v_refund := (floor(v_paid * v_remaining / v_total / 100)::bigint * 100);");
+    expect(sql).toContain("v_credit_minor := trunc(p_points * v_policy.rate_pesos_per_point) * 100;");
+    expect(sql).toContain("apple_iap_products_cash_whole_php");
+  });
+});
+
+import { formatAdminPhp, formatAdminPhpMinor } from "@/lib/admin/ui-standard/admin-format";
+
+describe("정수 PHP — 2차 재감사 (12-02)", () => {
+  it("관리자 공용 금액 표시도 정수 PHP", () => {
+    expect(formatAdminPhp(1234.5)).toBe("₱1,235");
+    expect(formatAdminPhp(-0.4)).toBe("₱0");
+    expect(formatAdminPhpMinor(33_333)).toBe("₱333");
+  });
+  it("DB: Coin 전환 미리보기도 실제 전환과 같은 정수 PHP 내림", () => {
+    const sql = readFileSyncWhole("supabase/migrations/20271202190000_cash_whole_php_coin_preview.sql", "utf8");
+    expect(sql).toContain("v_credit := trunc(v_points * v_policy.rate_pesos_per_point) * 100;");
+    expect(sql).toContain("trunc(v_max * v_policy.rate_pesos_per_point) * 100 <= 0");
   });
 });

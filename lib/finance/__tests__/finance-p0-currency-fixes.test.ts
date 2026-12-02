@@ -326,11 +326,11 @@ describe("실기 결함 2026-11-03 — 회귀 방지", () => {
     expect(read("app/samarket-components.css")).toContain('.currency-card--point [data-currency-amount="point"]');
   });
 
-  it("F-8 CASH 표시는 ₱ + 소수점 2자리", async () => {
+  it("F-8 CASH 표시는 ₱ + 정수 PHP (Owner 2026-12-02, 11-03 2자리 결정 대체)", async () => {
     const { formatCurrencyAmount, formatCashPhp2 } = await import("@/lib/currency/currency-display-contract");
-    expect(formatCurrencyAmount({ currency: "cash", amount: 0, isMinor: true })).toBe("₱0.00");
-    expect(formatCurrencyAmount({ currency: "cash", amount: 840000, isMinor: true })).toBe("₱8,400.00");
-    expect(formatCashPhp2(-1.5)).toBe("-₱1.50");
+    expect(formatCurrencyAmount({ currency: "cash", amount: 0, isMinor: true })).toBe("₱0");
+    expect(formatCurrencyAmount({ currency: "cash", amount: 840000, isMinor: true })).toBe("₱8,400");
+    expect(formatCashPhp2(-1.5)).toBe("-₱2");
   });
 
   it("F-9 COIN 설명 = DIBAY 부담 쿠폰 지원금", async () => {
@@ -436,14 +436,14 @@ describe("2차 실기 결함 (2026-11-03 · Production 246334c53/3ad04f6bc)", ()
     expect(read("components/business/owner/OwnerCoinWithdrawalPanel.tsx")).toContain("toast.success(");
   });
 
-  it("K-1 Cash 충전 금액 센타보 유지 (₱10.50 을 ₱10 으로 버리지 않음)", () => {
+  it("K-1 Cash 충전 금액은 정수 PHP 만 — 소수는 버리지 않고 다시 입력받음 (11-03 ₱11→₱10 결함 · Owner 2026-12-02 센타보 없음)", () => {
     const cash = read("components/business/owner/OwnerBusinessCashView.tsx");
     expect(cash).not.toContain("Math.trunc(Number(topUpAmountPhp)");
-    expect(cash).toContain('inputMode="decimal"');
-    expect(cash).toContain("Math.round(Number(raw) * 100)");
+    expect(cash).toContain('inputMode="numeric"');
+    expect(cash).toContain("/^\\d+$/.test(raw) ? Number(raw) * 100 : 0");
   });
 
-  it("C-2 전환 미리보기 — 미납 0 은 「−₱0.00」 아님, 비율 ₱x.xx", () => {
+  it("C-2 전환 미리보기 — 미납 0 은 「−₱0」 아님, 비율 ₱x.xx", () => {
     const conv = read("components/business/owner/OwnerCoinConvertSection.tsx");
     expect(conv).not.toContain("−{formatDeliveryAdPhpMinor(quote.feeSettleMinor");
     expect(conv).toContain("1 Coin = {formatCashPhp2(policy.ratePesosPerPoint)}");

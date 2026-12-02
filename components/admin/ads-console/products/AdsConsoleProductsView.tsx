@@ -525,7 +525,7 @@ function ProductCardView({
         <td className="py-1.5 pr-2">
           <input
             className={`${FIELD} ${isAmountError(err) ? FIELD_BAD : FIELD_OK}`}
-            inputMode="decimal"
+            inputMode="numeric"
             value={input.amount}
             disabled={busy || input.removed}
             onChange={(ev) => input.onAmount(ev.target.value)}
@@ -725,7 +725,7 @@ function PartnerFields({
           {t("ads_v4_e_partner_fee")}
           <input
             className={`${FIELD} w-24 ${err?.code === "invalid_amount" ? FIELD_BAD : FIELD_OK}`}
-            inputMode="decimal"
+            inputMode="numeric"
             value={p.fee}
             disabled={busy}
             onChange={(ev) => setPartner({ fee: ev.target.value })}
