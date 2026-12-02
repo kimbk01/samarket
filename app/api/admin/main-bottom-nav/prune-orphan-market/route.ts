@@ -2,8 +2,11 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
-import { getRouteUserId } from "@/lib/auth/get-route-user-id";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import {
+  adminSettingVersionsFromRows,
+  casWriteAdminSetting,
+} from "@/lib/admin/concurrency/admin-settings-cas";
 import { MAIN_BOTTOM_NAV_SERVER_CACHE_TAG } from "@/lib/main-menu/load-main-bottom-nav-items-server";
 import { MAIN_BOTTOM_NAV_SETTINGS_KEY } from "@/lib/main-menu/main-bottom-nav-key";
 import { pruneOrphanMarketTabsInMainBottomNavValueJson } from "@/lib/main-menu/prune-orphan-market-tabs-main-bottom-nav";
@@ -16,11 +19,12 @@ export const dynamic = "force-dynamic";
 /**
  * 거래 카테고리 삭제 등으로 `/market/…` 하단 탭이 고아가 된 경우 admin_settings 에서 제거.
  * POST — 본문 없음.
+ * 플랫폼 감사 v3 §3-8 (2026-12-02): 쓰기 = settings 키(본 메뉴 관리 API 와 같음) · 감사 기록은 응답 전에 남김 ·
+ * 읽은 값 그대로일 때만 쓴다(사이에 다른 저장이 있으면 409 stale_updated_at).
  */
 export async function POST(req: Request) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false as const, error: "forbidden" }, { status: 403 });
-  }
+  const gate = await requireAdminPermission("settings");
+  if (!gate.ok) return gate.response;
 
   const sb = tryGetSupabaseForStores();
   if (!sb) {
@@ -29,7 +33,7 @@ export async function POST(req: Request) {
 
   const { data: row, error } = await sb
     .from("admin_settings")
-    .select("value_json")
+    .select("key, value_json, updated_at")
     .eq("key", MAIN_BOTTOM_NAV_SETTINGS_KEY)
     .maybeSingle();
 
@@ -38,7 +42,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false as const, error: "table_missing" }, { status: 503 });
     }
     console.error("[POST prune-orphan-market]", error);
-    return NextResponse.json({ ok: false as const, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: false as const, error: "load_failed" }, { status: 500 });
   }
 
   const valueJson = row?.value_json ?? null;
@@ -67,23 +71,25 @@ export async function POST(req: Request) {
     });
   }
 
-  const { error: upsertErr } = await sb.from("admin_settings").upsert(
-    {
-      key: MAIN_BOTTOM_NAV_SETTINGS_KEY,
-      value_json: pruned.payload as unknown as Record<string, unknown>,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "key" }
-  );
-
-  if (upsertErr) {
-    console.error("[POST prune-orphan-market] upsert", upsertErr);
-    return NextResponse.json({ ok: false as const, error: upsertErr.message }, { status: 500 });
+  const prev = adminSettingVersionsFromRows([MAIN_BOTTOM_NAV_SETTINGS_KEY], row ? [row] : [])[
+    MAIN_BOTTOM_NAV_SETTINGS_KEY
+  ];
+  const written = await casWriteAdminSetting(sb, {
+    key: MAIN_BOTTOM_NAV_SETTINGS_KEY,
+    prev,
+    op: { kind: "upsert", valueJson: pruned.payload },
+  });
+  if (!written.ok) {
+    if (written.status === 500) console.error("[POST prune-orphan-market] write", written.error);
+    return NextResponse.json(
+      { ok: false as const, error: written.status === 500 ? "save_failed" : written.error },
+      { status: written.status }
+    );
   }
 
-  const actorId = await getRouteUserId();
+  const actorId = gate.actor.userId;
   const rm = getAuditRequestMeta(req);
-  void appendAuditLog(sb, {
+  await appendAuditLog(sb, {
     actor_type: "admin",
     actor_id: actorId,
     target_type: "main_bottom_nav",

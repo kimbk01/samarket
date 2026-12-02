@@ -1,25 +1,41 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /** GET /api/admin/gift-certificates/recovery */
-export async function GET() {
+export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
   const sb = gate.sb;
+  const sp = new URL(req.url).searchParams;
+  const page = parseAdminGiftListPage(sp);
+  const statusFilter = (sp.get("status") ?? "").trim().toUpperCase();
+  let storeFilterIds: string[] | null = null;
+  if (page.q) {
+    const { data: storeHits } = await sb.from("stores").select("id").ilike("store_name", adminGiftIlikePattern(page.q)).limit(200);
+    storeFilterIds = ((storeHits ?? []) as { id?: string }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+    if (storeFilterIds.length === 0) {
+      return NextResponse.json({ ok: true, obligations: [], total: 0, page: page.page, size: page.size });
+    }
+  }
 
-  const { data, error } = await sb
+  let listQuery = sb
     .from(GIFT_TABLES.storeCashRecoveryObligations)
     .select(
-      "id, store_id, redemption_id, amount_original, amount_remaining, status, created_at, updated_at"
+      "id, store_id, redemption_id, amount_original, amount_remaining, status, created_at, updated_at",
+      { count: "exact" }
     )
     .order("created_at", { ascending: false })
-    .limit(100);
+    .range(page.from, page.to);
+  if (statusFilter) listQuery = listQuery.eq("status", statusFilter);
+  if (storeFilterIds) listQuery = listQuery.in("store_id", storeFilterIds);
+  const { data, error, count } = await listQuery;
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
   }
 
   const rows = data ?? [];
@@ -90,6 +106,9 @@ export async function GET() {
 
   return NextResponse.json({
     ok: true,
+    total: count ?? rows.length,
+    page: page.page,
+    size: page.size,
     obligations: rows.map((raw) => {
       const r = raw as Record<string, unknown>;
       const storeId = String(r.store_id);

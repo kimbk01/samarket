@@ -5,11 +5,22 @@ import {
   isRedemptionRecognizedFromLedger,
 } from "@/lib/gift-certificate/gift-revenue-recognition";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/admin/gift-certificates/ops-summary — STORE / PLATFORM / FINANCIAL KPIs. */
+const OUTSTANDING_STATUSES = ["ACTIVE", "PARTIALLY_REDEEMED", "GIFT_LOCKED"] as const;
+
+function int(v: unknown): number {
+  return Math.trunc(Number(v) || 0);
+}
+
+/**
+ * GET /api/admin/gift-certificates/ops-summary — 매장·DIBAY·재무 현황 숫자.
+ * 플랫폼 감사 v3 §3-4: 건수는 `count: "exact", head: true`(행을 읽지 않음), 금액 합계는 상한 없이 끝까지 읽어 더한다
+ * (예전 5천·2만 행 상한 → 데이터가 늘면 숫자가 조용히 틀림).
+ */
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
@@ -26,164 +37,179 @@ export async function GET(req: NextRequest) {
           : null;
   const sinceIso = sinceMs != null ? new Date(sinceMs).toISOString() : null;
 
-  let productsQ = sb
-    .from(GIFT_TABLES.products)
-    .select("id, active, gift_scope")
-    .eq("active", true)
-    .is("archived_at", null);
-  let instancesQ = sb
-    .from(GIFT_TABLES.instances)
-    .select("id, remaining_balance, status, created_at, gift_scope");
-  let redemptionsQ = sb
-    .from(GIFT_TABLES.redemptions)
-    .select("id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed, created_at, instance_id")
-    .limit(5000);
-  if (sinceIso) {
-    productsQ = productsQ.gte("created_at", sinceIso);
-    instancesQ = instancesQ.gte("created_at", sinceIso);
-    redemptionsQ = redemptionsQ.gte("created_at", sinceIso);
-  }
+  const activeProductCount = (scope: "STORE" | "PLATFORM") => {
+    let q = sb
+      .from(GIFT_TABLES.products)
+      .select("id", { count: "exact", head: true })
+      .eq("active", true)
+      .is("archived_at", null)
+      .eq("gift_scope", scope);
+    if (sinceIso) q = q.gte("created_at", sinceIso);
+    return q;
+  };
+  const instanceCount = (scope: "STORE" | "PLATFORM" | null, status?: string) => {
+    let q = sb.from(GIFT_TABLES.instances).select("id", { count: "exact", head: true });
+    if (scope) q = q.eq("gift_scope", scope);
+    if (status) q = q.eq("status", status);
+    if (sinceIso) q = q.gte("created_at", sinceIso);
+    return q;
+  };
 
   const [
-    { data: products, error: pErr },
-    { data: instances, error: iErr },
-    { data: redemptions, error: rErr },
-    { data: cashOuts },
-    { data: conversions },
-    { data: recovery },
-    { data: ledgerRows, error: lErr },
+    storeProducts,
+    platformProducts,
+    storeInstances,
+    platformInstances,
+    lockedInstances,
+    cashOutsPending,
+    conversionsPending,
+    recoveryOpen,
   ] = await Promise.all([
-    productsQ.limit(5000),
-    instancesQ.limit(5000),
-    redemptionsQ,
+    activeProductCount("STORE"),
+    activeProductCount("PLATFORM"),
+    instanceCount("STORE"),
+    instanceCount("PLATFORM"),
+    instanceCount(null, "GIFT_LOCKED"),
     sb
       .from(GIFT_TABLES.cashOutRequests)
-      .select("id, status")
-      .in("status", ["REQUESTED", "APPROVED"])
-      .limit(500),
+      .select("id", { count: "exact", head: true })
+      .in("status", ["REQUESTED", "APPROVED"]),
     sb
       .from(GIFT_TABLES.conversionRequests)
-      .select("id, status")
-      .eq("status", "REQUESTED")
-      .limit(500),
+      .select("id", { count: "exact", head: true })
+      .eq("status", "REQUESTED"),
     sb
       .from(GIFT_TABLES.storeCashRecoveryObligations)
-      .select("id, amount_remaining, status")
-      .in("status", ["OPEN", "PARTIALLY_CLEARED"])
-      .limit(500),
-    sb
-      .from(GIFT_TABLES.revenueLedger)
-      .select("redemption_id, entry_type, amount")
-      .in("entry_type", ["REVENUE_AVAILABLE", "RECOGNITION_CORRECTION", "REVERSED"])
-      .limit(20000),
+      .select("id", { count: "exact", head: true })
+      .in("status", ["OPEN", "PARTIALLY_CLEARED"]),
   ]);
+  const countErr = [
+    storeProducts,
+    platformProducts,
+    storeInstances,
+    platformInstances,
+    lockedInstances,
+    cashOutsPending,
+    conversionsPending,
+    recoveryOpen,
+  ].find((r) => r.error);
+  if (countErr?.error) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
 
-  if (pErr) return NextResponse.json({ ok: false, error: pErr.message }, { status: 500 });
-  if (iErr) return NextResponse.json({ ok: false, error: iErr.message }, { status: 500 });
-  if (rErr) return NextResponse.json({ ok: false, error: rErr.message }, { status: 500 });
-  if (lErr) return NextResponse.json({ ok: false, error: lErr.message }, { status: 500 });
+  // 미사용 잔액 (부채) — 범위 안 발급분 중 잔액이 남은 상품권 전부
+  const outstandingRows = await adminGiftFetchAllRows<{ id: string; remaining_balance: number | null; gift_scope: string | null }>(
+    (from, to) => {
+      let q = sb
+        .from(GIFT_TABLES.instances)
+        .select("id, remaining_balance, gift_scope")
+        .in("status", [...OUTSTANDING_STATUSES])
+        .order("id", { ascending: true })
+        .range(from, to);
+      if (sinceIso) q = q.gte("created_at", sinceIso);
+      return q;
+    }
+  );
+  if (!outstandingRows.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
 
-  const scopeOf = (raw: unknown): "STORE" | "PLATFORM" =>
-    String(raw ?? "") === "PLATFORM" ? "PLATFORM" : "STORE";
+  // 사용 원장 (범위 안 전부) + 원장 확정 기록 + 상품권 종류
+  const redemptionRows = await adminGiftFetchAllRows<{
+    id: string;
+    instance_id: string | null;
+    reversed: boolean | null;
+    redeemed_amount: number | null;
+    platform_fee_amount: number | null;
+    merchant_net_amount: number | null;
+  }>((from, to) => {
+    let q = sb
+      .from(GIFT_TABLES.redemptions)
+      .select("id, instance_id, reversed, redeemed_amount, platform_fee_amount, merchant_net_amount")
+      .order("id", { ascending: true })
+      .range(from, to);
+    if (sinceIso) q = q.gte("created_at", sinceIso);
+    return q;
+  });
+  if (!redemptionRows.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
 
-  let storeActiveProducts = 0;
-  let platformActiveProducts = 0;
-  for (const raw of products ?? []) {
-    const r = raw as { gift_scope?: string };
-    if (scopeOf(r.gift_scope) === "PLATFORM") platformActiveProducts += 1;
-    else storeActiveProducts += 1;
-  }
+  const redemptionIds = redemptionRows.rows.map((r) => String(r.id));
+  const ledgerRows = await adminGiftFetchByIds<{ redemption_id: string | null; entry_type: string | null; amount: number | null }>(
+    redemptionIds,
+    (batch, from, to) =>
+      sb
+        .from(GIFT_TABLES.revenueLedger)
+        .select("id, redemption_id, entry_type, amount")
+        .in("redemption_id", batch)
+        .in("entry_type", ["REVENUE_AVAILABLE", "RECOGNITION_CORRECTION", "REVERSED"])
+        .order("id", { ascending: true })
+        .range(from, to)
+  );
+  if (!ledgerRows.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
 
-  const instanceScopeById = new Map<string, "STORE" | "PLATFORM">();
-  let storeIssued = 0;
-  let platformIssued = 0;
+  const scopeRows = await adminGiftFetchByIds<{ id: string; gift_scope: string | null }>(
+    redemptionRows.rows.map((r) => String(r.instance_id ?? "")),
+    (batch, from, to) =>
+      sb.from(GIFT_TABLES.instances).select("id, gift_scope").in("id", batch).order("id", { ascending: true }).range(from, to)
+  );
+  if (!scopeRows.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
+
+  const scopeOf = (raw: unknown): "STORE" | "PLATFORM" => (String(raw ?? "") === "PLATFORM" ? "PLATFORM" : "STORE");
+
   let storeOutstanding = 0;
   let platformOutstanding = 0;
-  let giftLocked = 0;
-  let instanceCount = 0;
-  for (const raw of instances ?? []) {
-    const r = raw as { id?: string; remaining_balance?: number; status?: string; gift_scope?: string };
-    const id = String(r.id ?? "");
-    const sc = scopeOf(r.gift_scope);
-    if (id) instanceScopeById.set(id, sc);
-    instanceCount += 1;
-    if (sc === "PLATFORM") platformIssued += 1;
-    else storeIssued += 1;
-    const st = String(r.status ?? "");
-    if (st === "GIFT_LOCKED") giftLocked += 1;
-    if (st === "ACTIVE" || st === "PARTIALLY_REDEEMED" || st === "GIFT_LOCKED") {
-      const bal = Math.max(0, Math.trunc(Number(r.remaining_balance) || 0));
-      if (sc === "PLATFORM") platformOutstanding += bal;
-      else storeOutstanding += bal;
-    }
+  for (const r of outstandingRows.rows) {
+    const bal = Math.max(0, int(r.remaining_balance));
+    if (scopeOf(r.gift_scope) === "PLATFORM") platformOutstanding += bal;
+    else storeOutstanding += bal;
   }
 
   const ledgerByRedemption = new Map<string, Array<{ entry_type: string; amount: number }>>();
-  for (const lr of ledgerRows ?? []) {
-    const rid = String((lr as { redemption_id?: string }).redemption_id ?? "");
+  for (const lr of ledgerRows.rows) {
+    const rid = String(lr.redemption_id ?? "");
     if (!rid) continue;
     const list = ledgerByRedemption.get(rid) ?? [];
-    list.push({
-      entry_type: String((lr as { entry_type?: string }).entry_type ?? ""),
-      amount: Math.trunc(Number((lr as { amount?: number }).amount) || 0),
-    });
+    list.push({ entry_type: String(lr.entry_type ?? ""), amount: int(lr.amount) });
     ledgerByRedemption.set(rid, list);
   }
+  const scopeByInstance = new Map(scopeRows.rows.map((r) => [String(r.id), scopeOf(r.gift_scope)]));
 
   let storeRedeemedGross = 0;
   let platformRedeemedGross = 0;
-  const revRows = (redemptions ?? []).map((row) => {
-    const r = row as {
-      id: string;
-      instance_id?: string;
-      reversed?: boolean;
-      redeemed_amount?: number;
-      platform_fee_amount?: number;
-      merchant_net_amount?: number;
-    };
-    const id = String(r.id);
-    const gross = Math.trunc(Number(r.redeemed_amount) || 0);
-    const sc = instanceScopeById.get(String(r.instance_id ?? "")) ?? "STORE";
+  const revRows = redemptionRows.rows.map((r) => {
+    const gross = int(r.redeemed_amount);
     if (r.reversed !== true) {
-      if (sc === "PLATFORM") platformRedeemedGross += gross;
+      if (scopeByInstance.get(String(r.instance_id ?? "")) === "PLATFORM") platformRedeemedGross += gross;
       else storeRedeemedGross += gross;
     }
     return {
       reversed: r.reversed === true,
-      recognized: isRedemptionRecognizedFromLedger(ledgerByRedemption.get(id) ?? []),
+      recognized: isRedemptionRecognizedFromLedger(ledgerByRedemption.get(String(r.id)) ?? []),
       redeemedAmount: gross,
-      platformFeeAmount: Math.trunc(Number(r.platform_fee_amount) || 0),
-      merchantNetAmount: Math.trunc(Number(r.merchant_net_amount) || 0),
+      platformFeeAmount: int(r.platform_fee_amount),
+      merchantNetAmount: int(r.merchant_net_amount),
     };
   });
   const split = aggregateGiftRevenuePendingRecognized(revRows);
 
-  const outstanding = storeOutstanding + platformOutstanding;
-  const redeemedGross = split.pendingGross + split.recognizedGross;
-  const openRecoveryAmount = (recovery ?? []).reduce(
-    (s, r) =>
-      s + Math.max(0, Math.trunc(Number((r as { amount_remaining?: number }).amount_remaining) || 0)),
-    0
-  );
+  const storeActiveProducts = storeProducts.count ?? 0;
+  const platformActiveProducts = platformProducts.count ?? 0;
+  const storeIssued = storeInstances.count ?? 0;
+  const platformIssued = platformInstances.count ?? 0;
 
   return NextResponse.json({
     ok: true,
     range: range === "today" || range === "7d" || range === "30d" ? range : "all",
     activeProducts: storeActiveProducts + platformActiveProducts,
-    issuedInstances: instanceCount,
-    outstandingGiftValue: outstanding,
-    giftLockedCount: giftLocked,
-    redeemedGross,
+    issuedInstances: storeIssued + platformIssued,
+    outstandingGiftValue: storeOutstanding + platformOutstanding,
+    giftLockedCount: lockedInstances.count ?? 0,
+    redeemedGross: split.pendingGross + split.recognizedGross,
     pendingGross: split.pendingGross,
     pendingPlatformFee: split.pendingPlatformFee,
     pendingMerchantNet: split.pendingMerchantNet,
     recognizedGross: split.recognizedGross,
     recognizedPlatformFee: split.recognizedPlatformFee,
     recognizedMerchantNet: split.recognizedMerchantNet,
-    cashOutPendingCount: (cashOuts ?? []).length,
-    storeCashConversionPendingCount: (conversions ?? []).length,
-    openRecoveryCount: (recovery ?? []).length,
-    openRecoveryAmount,
+    cashOutPendingCount: cashOutsPending.count ?? 0,
+    storeCashConversionPendingCount: conversionsPending.count ?? 0,
+    openRecoveryCount: recoveryOpen.count ?? 0,
     storeGift: {
       activeProducts: storeActiveProducts,
       issuedInstances: storeIssued,

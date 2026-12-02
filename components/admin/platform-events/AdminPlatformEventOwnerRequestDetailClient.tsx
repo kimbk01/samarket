@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { formatPromotionAdminSchedule } from "@/lib/admin/promotion-operation-status";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -16,6 +19,13 @@ import type { PlatformEventOwnerRequestRow } from "@/lib/platform-event-owner-re
 import type { PlatformEventRow } from "@/lib/platform-events/types";
 
 type Props = { requestId: string };
+
+const CHANNEL_KEYS: readonly { key: keyof PlatformEventOwnerRequestRow["requestedChannels"]; label: MessageKey }[] = [
+  { key: "popup", label: "admin_platform_events_channel_popup" },
+  { key: "banner", label: "admin_platform_events_channel_banner" },
+  { key: "push", label: "admin_platform_events_summary_push" },
+  { key: "bell", label: "admin_platform_events_summary_bell" },
+];
 
 function previewFromRequest(req: PlatformEventOwnerRequestRow): PlatformEventRow {
   const now = new Date().toISOString();
@@ -59,6 +69,8 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
   const { safeT, language, t } = useI18n();
   const [request, setRequest] = useState<PlatformEventOwnerRequestRow | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** 처음 불러오기 실패 — 표준 오류 상태 + [새로고침] (조치 오류 `error` 와 분리) */
+  const [loadErr, setLoadErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** 재감사 D-5: 심사 조치 = business 키 (서버 `platform-event-owner-requests/[id]/actions` 와 같음) */
@@ -66,6 +78,7 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
 
   const load = useCallback(async () => {
     setError(null);
+    setLoadErr(null);
     try {
       const res = await fetch(
         `/api/admin/platform-event-owner-requests/${encodeURIComponent(requestId)}`,
@@ -77,12 +90,12 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
         error?: string;
       };
       if (!res.ok || !json.ok || !json.request) {
-        setError(json.error || "load_failed");
+        setLoadErr({ code: json.error || "load_failed", httpStatus: res.status });
         return;
       }
       setRequest(json.request);
     } catch {
-      setError("load_failed");
+      setLoadErr({ code: "network_error" });
     }
   }, [requestId]);
 
@@ -94,6 +107,7 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
     async (action: "approve" | "reject" | "start_review" | "revision_required") => {
       // R2: 승인·반려 = L2 (사유 → API → 감사), 심사 시작 = L1.
       const ko = language !== "en";
+      // 보류(수정 요청)도 서버가 사유를 요구한다 — 반려와 같은 L2
       const kind = action === "approve" ? "approve" : action === "start_review" ? "save" : "reject";
       const confirmed = await confirmAdminAction({
         level: adminActionLevel(kind),
@@ -103,7 +117,9 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
             ? t("admin_platform_events_approve_event_request")
             : action === "start_review"
               ? t("admin_platform_events_start_review")
-              : t("admin_platform_events_reject_event_request"),
+              : action === "revision_required"
+                ? t("admin_pv3_owner_req_hold_title")
+                : t("admin_platform_events_reject_event_request"),
         description:
           action === "approve"
             ? t("admin_platform_events_approval_links_event_draft_distribution")
@@ -111,7 +127,13 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
               ? undefined
               : t("admin_platform_events_reason_sent_store_owner"),
         confirmLabel:
-          action === "approve" ? adminCta("approve", ko) : action === "start_review" ? (t("admin_platform_events_start_review_2")) : adminCta("reject", ko),
+          action === "approve"
+            ? adminCta("approve", ko)
+            : action === "start_review"
+              ? t("admin_platform_events_start_review_2")
+              : action === "revision_required"
+                ? adminCta("hold", ko)
+                : adminCta("reject", ko),
         destructive: action === "reject" || action === "revision_required",
       });
       if (!confirmed.ok) return;
@@ -162,37 +184,96 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
     [requestId, safeT, language, t]
   );
 
-  if (!request) {
-    return <p className="p-4 text-sm text-sam-muted">{error || "…"}</p>;
+  const ko = language !== "en";
+  const backLink = (
+    <Link
+      href="/admin/platform-event-owner-requests"
+      className="inline-block text-[13px] text-sam-muted underline"
+      data-admin-owner-request-back="1"
+    >
+      {t("admin_pv3_owner_req_back")}
+    </Link>
+  );
+
+  if (loadErr) {
+    return (
+      <div className="space-y-3 p-4">
+        {backLink}
+        <AdminErrorState ko={ko} code={loadErr.code} httpStatus={loadErr.httpStatus} onRetry={() => void load()} />
+      </div>
+    );
   }
+  if (!request) {
+    return (
+      <div className="space-y-3 p-4">
+        {backLink}
+        <AdminLoadingState ko={ko} />
+      </div>
+    );
+  }
+
+  const status = request.requestStatus;
+  const channels = CHANNEL_KEYS.filter((c) => request.requestedChannels[c.key]);
+  const actionTitle = reviewAction.reason ?? undefined;
+  const actionDisabled = busy || !reviewAction.allowed;
 
   return (
     <div className="grid gap-6 p-4 lg:grid-cols-2" data-admin-event-owner-request-detail="1">
       <div className="space-y-3">
+        {backLink}
         <h1 className="text-[20px] font-semibold">{request.title}</h1>
-        <p className="text-sm text-sam-muted">
-          {safeT((ownerRequestStatusLabelKey(request.requestStatus) ?? "admin_platform_events_unknown_status") as MessageKey)} · store {request.storeId}
-        </p>
-        {error ? <p className="text-sm text-sam-danger">{adminOperatorErrorMessage(error, language !== "en")}</p> : null}
-        {info ? <p className="text-sm text-sam-muted">{info}</p> : null}
-        <p className="text-sm">
-          {safeT("admin_event_owner_requested_channels")}
-          : popup={String(request.requestedChannels.popup)} banner=
-          {String(request.requestedChannels.banner)} push=
-          {String(request.requestedChannels.push)} bell=
-          {String(request.requestedChannels.bell)}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <AdminActionButton variant="secondary" disabled={busy || !reviewAction.allowed} title={reviewAction.reason ?? undefined} onClick={() => void act("start_review")}>
-            {t("admin_platform_events_start_review_2")}
-          </AdminActionButton>
-          <AdminActionButton variant="primary" disabled={busy || !reviewAction.allowed} title={reviewAction.reason ?? undefined} onClick={() => void act("approve")}>
-            {safeT("admin_event_owner_approve")}
-          </AdminActionButton>
-          <AdminActionButton variant="secondary" disabled={busy || !reviewAction.allowed} title={reviewAction.reason ?? undefined} onClick={() => void act("reject")}>
-            {safeT("admin_event_owner_reject")}
-          </AdminActionButton>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-sam-muted">
+          <AdminToneBadge tone={status === "approved" ? "success" : status === "rejected" || status === "cancelled" ? "danger" : status === "revision_required" ? "warning" : "waiting"}>
+            {safeT((ownerRequestStatusLabelKey(status) ?? "admin_platform_events_unknown_status") as MessageKey)}
+          </AdminToneBadge>
+          <span data-admin-owner-request-store="1">
+            {t("admin_pv3_owner_req_col_store")}:{" "}
+            <Link
+              href={`/admin/stores?q=${encodeURIComponent(request.storeName ?? "")}`}
+              className="font-medium text-sam-fg underline"
+            >
+              {request.storeName || t("admin_pv3_owner_req_store_unknown")}
+            </Link>
+          </span>
         </div>
+        <p className="text-sm text-sam-muted">
+          {t("admin_pv3_owner_req_col_period")}: {formatPromotionAdminSchedule(request.requestedStartsAt, ko ? "ko" : "en")} –{" "}
+          {formatPromotionAdminSchedule(request.requestedEndsAt, ko ? "ko" : "en")}
+        </p>
+        {error ? <p className="text-sm text-sam-danger">{adminOperatorErrorMessage(error, ko)}</p> : null}
+        {info ? <p className="text-sm text-sam-muted">{info}</p> : null}
+        <div className="flex flex-wrap items-center gap-1.5 text-sm" data-admin-owner-request-channels="1">
+          <span>{safeT("admin_event_owner_requested_channels")}:</span>
+          {channels.length > 0 ? (
+            channels.map((c) => (
+              <AdminToneBadge key={c.key} tone="neutral">
+                {t(c.label)}
+              </AdminToneBadge>
+            ))
+          ) : (
+            <span className="text-sam-muted">{t("admin_stores_fee_ladder_unset")}</span>
+          )}
+        </div>
+        {/* 플랫폼 감사 v3 §3-2: 상태별 버튼만 — 제출 → [심사 시작] / 심사 중 → [승인][반려][보류] */}
+        {status === "submitted" ? (
+          <div className="flex flex-wrap gap-2">
+            <AdminActionButton variant="primary" disabled={actionDisabled} title={actionTitle} onClick={() => void act("start_review")}>
+              {t("admin_platform_events_start_review_2")}
+            </AdminActionButton>
+          </div>
+        ) : status === "under_review" ? (
+          <div className="flex flex-wrap gap-2">
+            <AdminActionButton variant="primary" disabled={actionDisabled} title={actionTitle} onClick={() => void act("approve")}>
+              {adminCta("approve", ko)}
+            </AdminActionButton>
+            <AdminActionButton variant="danger" disabled={actionDisabled} title={actionTitle} onClick={() => void act("reject")}>
+              {adminCta("reject", ko)}
+            </AdminActionButton>
+            <AdminActionButton variant="secondary" disabled={actionDisabled} title={actionTitle} onClick={() => void act("revision_required")}>
+              {adminCta("hold", ko)}
+            </AdminActionButton>
+          </div>
+        ) : null}
         {request.platformEventId ? (
           <Link
             href={`/admin/platform-events/${encodeURIComponent(request.platformEventId)}`}

@@ -7,13 +7,13 @@
  * finance · ads · promotion · support · notifications · system
  *
  * J-AMD-5 (design v4 O-1..O-3): group labels renamed via i18n values only; system → 플랫폼 운영
- * sections (앱 화면 구성 · 추천 · 공통 콘텐츠); master-only 「내부 도구」 under system.
+ * sections (앱 화면 구성 · 공통 콘텐츠); master-only 「내부 도구」 under system.
  *
  * Invariants:
  * - path(쿼리·hash 포함) 하나당 visible leaf 하나
  * - redirect-only route는 leaf 금지
  * - section header는 path 없음 (parent === first-child URL 금지)
- * - pendingRoute: 페이지 없는 항목은 FAQ만 허용(기존 CP 계약)
+ * - path 가 있는 leaf 는 모두 실제 페이지가 있어야 한다 (플랫폼 감사 v3 §7 · 2026-12-02: FAQ 정의와 pendingRoute 예외 삭제)
  */
 
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -45,8 +45,6 @@ export interface AdminMenuItem {
   icon?: string;
   roles?: AdminMenuRole[];
   children?: AdminMenuItem[];
-  /** true면 해당 path 페이지 미구현 — UI에서 muted 표시 */
-  pendingRoute?: true;
   /** 연결 상태. 미지정이면 하위 메뉴 기준 자동 계산 */
   status?: AdminMenuStatus;
   /**
@@ -136,7 +134,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "cp-store-assets": "admin_menu_store_points",
   "cp-content": "admin_menu_cp_content",
   "cp-notice": "admin_menu_notices",
-  "cp-faq": "admin_menu_cp_faq",
   "cp-legal": "admin_menu_legal",
   "cp-business": "admin_menu_business",
   "cp-notification-engine": "admin_menu_dibay_notification_campaigns",
@@ -227,7 +224,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "store-reports-admin": "admin_menu_store_reports",
   "store-reviews-admin": "admin_menu_store_reviews",
   "chat-reported": "admin_menu_chat_report_queue",
-  "manage-reports": "admin_menu_manage_reports",
 
   // Trade
   "trade-hub": "admin_menu_trade_hub",
@@ -407,12 +403,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-platform-popup": "admin_menu_ads_platform_popup",
   "ads-platform-events": "admin_menu_ads_platform_events",
   "ads-event-owner-requests": "admin_menu_ads_event_owner_requests",
-  "growth-rec": "admin_menu_growth_recommendation",
-  "manage-ab": "admin_menu_manage_ab",
-  "rec-analytics": "admin_menu_rec_analytics",
-  "rec-monitoring": "admin_menu_rec_monitoring",
-  "rec-deployments": "admin_menu_rec_deployments",
-  "rec-automation": "admin_menu_rec_automation",
 
   // App Config
   "settings-general": "admin_menu_settings_general",
@@ -426,8 +416,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "app-languages": "admin_menu_app_languages",
   "app-meta": "admin_menu_app_meta",
   "my-banners": "admin_menu_my_banners",
-  "my-sections": "admin_menu_my_sections",
-  "my-services": "admin_menu_my_services",
 
   // Platform Ops
   manage: "admin_menu_manage",
@@ -1464,57 +1452,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             status: "done",
           },
           // 내정보 배너는 광고 종류 — 광고·배너 › 전체 광고 (광고 어드민 통합 2026-12-01)
-          { key: "my-sections", title: "", path: "/admin/my/sections", status: "done" },
-          { key: "my-services", title: "", path: "/admin/my/services", status: "done" },
+          // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
         ],
       },
-      {
-        // J-AMD-5 「추천」 (moved from system)
-        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 추천 6개는 앱이 읽는 코드 0곳·노출 기록원 없음·운영 DB 저장 0건 —
-        // 묶음 통째로 메뉴 숨김(코드 보존) · 각 주소는 플랫폼 운영 홈으로 이동.
-        key: "growth-rec",
-        title: "",
-        status: "done",
-        sidebarPublic: false,
-        children: [
-          {
-            key: "manage-ab",
-            title: "",
-            path: "/admin/recommendation-experiments",
-            status: "done",
-          },
-          {
-            key: "rec-analytics",
-            title: "",
-            path: "/admin/recommendation-analytics",
-            status: "done",
-          },
-          {
-            key: "rec-monitoring",
-            title: "",
-            path: "/admin/recommendation-monitoring",
-            status: "done",
-          },
-          {
-            key: "rec-deployments",
-            title: "",
-            path: "/admin/recommendation-deployments",
-            status: "done",
-          },
-          {
-            key: "rec-automation",
-            title: "",
-            path: "/admin/recommendation-automation",
-            status: "done",
-          },
-          {
-            key: "manage-reports",
-            title: "",
-            path: "/admin/recommendation-reports",
-            status: "done",
-          },
-        ],
-      },
+      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): 「추천」 묶음 6개 화면 코드 삭제 (DB 표는 남김)
       {
         // J-AMD-5 「공통 콘텐츠」 (moved from system › 시스템 허브)
         key: "cp-content",
@@ -1522,15 +1463,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "partial",
         children: [
           { key: "cp-notice", title: "", path: "/admin/app/notices", status: "done" },
-          {
-            // O-8: no page yet — hidden from sidebar (code kept).
-            key: "cp-faq",
-            title: "",
-            path: "/admin/customer-platform/faq",
-            pendingRoute: true,
-            status: "todo",
-            sidebarPublic: false,
-          },
+          // 플랫폼 감사 v3 §7 (2026-12-02): FAQ 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」 (화면·표 0)
           { key: "cp-legal", title: "", path: "/admin/app/legal", status: "done" },
           { key: "cp-business", title: "", path: "/admin/app/business", status: "done" },
         ],
@@ -1740,12 +1673,12 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
 export function collectAdminMenuPathEntries(
   items: AdminMenuItem[] = adminMenu,
   opts?: { includeEntryAliases?: boolean }
-): { key: string; path: string; pendingRoute?: true; entryAlias?: true }[] {
-  const out: { key: string; path: string; pendingRoute?: true; entryAlias?: true }[] = [];
+): { key: string; path: string; entryAlias?: true }[] {
+  const out: { key: string; path: string; entryAlias?: true }[] = [];
   function walk(nodes: AdminMenuItem[]) {
     for (const node of nodes) {
       if (node.path && (opts?.includeEntryAliases || !node.entryAlias)) {
-        out.push({ key: node.key, path: node.path, pendingRoute: node.pendingRoute, entryAlias: node.entryAlias });
+        out.push({ key: node.key, path: node.path, entryAlias: node.entryAlias });
       }
       if (node.children?.length) walk(node.children);
     }

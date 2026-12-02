@@ -2,7 +2,7 @@
  * UI/UX/CTA 표준 적용 화면 (수정 계획 3장) — 래칫 테스트가 이 경로의 page.tsx 와 그 화면이 import 하는
  * 화면 전용 컴포넌트(공용 ui·lib 제외) 전부에서 표준 위반 0건을 강제한다.
  * PR-2 = 공통 워크스페이스 6개(회원·고객지원·알림·결제·광고·플랫폼 운영) · PR-3 = 도메인 4개(배달·매장 · 거래 · 커뮤니티 · 채팅) + 시스템.
- * (메뉴의 `/admin/customer-platform/faq` 는 화면 없음·사이드바 숨김이라 제외)
+ * 플랫폼 감사 v3 §7 (2026-12-02): 추천 6개·MY 섹션·MY 서비스 화면은 코드 삭제 · FAQ 메뉴 정의 삭제.
  */
 
 export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[]>> = {
@@ -76,15 +76,8 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/platform-promotion/intro",
     "/admin/platform-promotion/entry",
     "/admin/menus/main-bottom-nav",
+    "/admin/menus/home-layout",
     "/admin/my/banners",
-    "/admin/my/sections",
-    "/admin/my/services",
-    "/admin/recommendation-experiments",
-    "/admin/recommendation-analytics",
-    "/admin/recommendation-monitoring",
-    "/admin/recommendation-deployments",
-    "/admin/recommendation-automation",
-    "/admin/recommendation-reports",
     "/admin/app/notices",
     "/admin/app/legal",
     "/admin/app/business",

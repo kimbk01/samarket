@@ -4,6 +4,7 @@ import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { giftRecognitionStateKey } from "@/lib/gift-certificate/admin-gift-audit-labels";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -153,22 +154,22 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
       {summary ? (
         <>
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-sam-muted">PENDING</h2>
+            <h2 className="text-sm font-semibold text-sam-muted">{safeT("gift_ops_h_pending")}</h2>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {kpi("Pending Gross", summary.pendingGross, "pending-gross")}
-              {kpi("Pending Platform Fee", summary.pendingPlatformFee, "pending-fee")}
-              {kpi("Pending Merchant Net", summary.pendingMerchantNet, "pending-net")}
+              {kpi(safeT("gift_ops_kpi_pending_gross"), summary.pendingGross, "pending-gross")}
+              {kpi(safeT("gift_ops_kpi_pending_fee"), summary.pendingPlatformFee, "pending-fee")}
+              {kpi(safeT("gift_ops_kpi_pending_net"), summary.pendingMerchantNet, "pending-net")}
             </div>
           </section>
           <section className="space-y-2">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-sam-muted">RECOGNIZED</h2>
+            <h2 className="text-sm font-semibold text-sam-muted">{safeT("gift_ops_h_recognized")}</h2>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              {kpi("Recognized Gross", summary.recognizedGross, "rec-gross")}
-              {kpi("Platform Revenue", summary.recognizedPlatformFee, "rec-fee")}
-              {kpi("Merchant Net", summary.recognizedMerchantNet, "rec-net")}
+              {kpi(safeT("gift_ops_kpi_recognized_gross"), summary.recognizedGross, "rec-gross")}
+              {kpi(safeT("gift_ops_kpi_recognized_fee"), summary.recognizedPlatformFee, "rec-fee")}
+              {kpi(safeT("gift_ops_kpi_recognized_net"), summary.recognizedMerchantNet, "rec-net")}
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {kpi("Outstanding Gift Value", summary.outstandingGiftValue, "outstanding")}
+              {kpi(safeT("gift_ops_kpi_outstanding"), summary.outstandingGiftValue, "outstanding")}
             </div>
             <p className="text-xs text-sam-muted">
               {safeT("gift_ops_rev_note")}
@@ -186,22 +187,22 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
                 <table className="w-full min-w-[960px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-sam-border text-xs text-sam-muted">
-                      <th className="px-2 py-2">Type</th>
-                      <th className="px-2 py-2">Store</th>
-                      <th className="px-2 py-2">Gift #</th>
-                      <th className="px-2 py-2">Order</th>
-                      <th className="px-2 py-2">Gross</th>
-                      <th className="px-2 py-2">Fee</th>
-                      <th className="px-2 py-2">Net</th>
-                      <th className="px-2 py-2">State</th>
-                      <th className="px-2 py-2">Recognized At</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_type")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_field_store")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_gift_no")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_order")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_gross")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_fee")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_net")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_revenue_state")}</th>
+                      <th className="px-2 py-2">{safeT("gift_ops_h_recognized_at")}</th>
                     </tr>
                   </thead>
                   <tbody>
                     {(summary.details ?? []).map((r, i) => (
                       <tr key={`${r.orderId}-${i}`} className="border-b border-sam-border/60">
                         <td className="px-2 py-2 text-xs">
-                          {r.giftScope === "PLATFORM" ? "DIBAY" : "STORE"}
+                          {r.giftScope === "PLATFORM" ? "DIBAY" : safeT("gift_ops_scope_store_short")}
                         </td>
                         <td className="px-2 py-2">{r.storeName}</td>
                         <td className="px-2 py-2 font-mono text-xs">{r.publicGiftNumber || "—"}</td>
@@ -209,7 +210,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
                         <td className="px-2 py-2 tabular-nums">{formatAdminPhp(r.gross)}</td>
                         <td className="px-2 py-2 tabular-nums">{formatAdminPhp(r.platformFee)}</td>
                         <td className="px-2 py-2 tabular-nums">{formatAdminPhp(r.merchantNet)}</td>
-                        <td className="px-2 py-2 uppercase">{r.recognitionState}</td>
+                        <td className="px-2 py-2">{safeT(giftRecognitionStateKey(r.recognitionState))}</td>
                         <td className="px-2 py-2 text-xs text-sam-muted">
                           {r.recognizedAt ? formatAdminManilaDateTime(r.recognizedAt) : "—"}
                         </td>
@@ -248,15 +249,15 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
           <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-sam-border text-xs text-sam-muted">
-                <th className="px-2 py-2">Store</th>
-                <th className="px-2 py-2">Owner</th>
-                <th className="px-2 py-2">Gross</th>
-                <th className="px-2 py-2">Pending Net</th>
-                <th className="px-2 py-2">Recognized Net</th>
-                <th className="px-2 py-2">Available</th>
-                <th className="px-2 py-2">Cash-out</th>
-                <th className="px-2 py-2">Historical converted amount</th>
-                <th className="px-2 py-2">Recovery</th>
+                <th className="px-2 py-2">{safeT("gift_ops_field_store")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_owner")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_gross")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_pending_net")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_recognized_net")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_available")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_cash_out")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_converted")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_recovery")}</th>
                 <th className="px-2 py-2" />
               </tr>
             </thead>
@@ -270,17 +271,17 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
                   <td className="px-2 py-2 tabular-nums">{formatAdminPhp(s.recognizedMerchantNet)}</td>
                   <td className="px-2 py-2 tabular-nums">{formatAdminPhp(s.availableRevenue)}</td>
                   <td className="px-2 py-2 text-xs">
-                    req {formatAdminPhp(s.cashOutRequested)} / paid {formatAdminPhp(s.cashOutPaid)}
+                    {formatAdminPhp(s.cashOutRequested)} / {formatAdminPhp(s.cashOutPaid)}
                   </td>
                   <td className="px-2 py-2 text-xs">
-                    pend {formatFinanceAmount({ wallet: "CASH", amount: s.storeCashConversionPending })} / bal{" "}
+                    {formatFinanceAmount({ wallet: "CASH", amount: s.storeCashConversionPending })} /{" "}
                     {formatFinanceAmount({ wallet: "CASH", amount: s.storeCashBalance })}
                   </td>
                   <td className="px-2 py-2 tabular-nums">{formatAdminPhp(s.openRecoveryAmount)}</td>
                   <td className="px-2 py-2">
                     <Link
                       href={buildAdminGiftOpsHref({
-                        tab: "revenue",
+                        tab: "settlement",
                         extra: { storeId: s.storeId },
                       })}
                       className={`${Sam.btn.secondary} inline-flex min-h-[36px] items-center px-3 text-xs`}
@@ -301,7 +302,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
             <h3 className="text-base font-semibold">
               {detail.storeName} · {detail.ownerLabel}
             </h3>
-            <Link href={buildAdminGiftOpsHref({ tab: "revenue" })} className={`${Sam.btn.secondary} min-h-[36px] px-3 text-sm`}>
+            <Link href={buildAdminGiftOpsHref({ tab: "settlement" })} className={`${Sam.btn.secondary} min-h-[36px] px-3 text-sm`}>
               {safeT("gift_ops_close_detail")}
             </Link>
           </div>
@@ -312,7 +313,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
           </p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             <div>
-              <h4 className="text-xs font-semibold uppercase text-sam-muted">ADMIN</h4>
+              <h4 className="text-xs font-semibold text-sam-muted">{safeT("gift_ops_h_admin_view")}</h4>
               <ul className="mt-1 space-y-1 text-sm tabular-nums">
                 {Object.entries(detail.adminValue).map(([k, v]) => (
                   <li key={k}>
@@ -322,7 +323,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
               </ul>
             </div>
             <div>
-              <h4 className="text-xs font-semibold uppercase text-sam-muted">OWNER</h4>
+              <h4 className="text-xs font-semibold text-sam-muted">{safeT("gift_ops_h_owner_view")}</h4>
               <ul className="mt-1 space-y-1 text-sm tabular-nums">
                 {Object.entries(detail.ownerValue).map(([k, v]) => (
                   <li key={k}>

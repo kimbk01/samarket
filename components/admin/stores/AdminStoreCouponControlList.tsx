@@ -11,11 +11,11 @@ import type { CouponControlCampaignView } from "@/lib/stores/admin-coupon-contro
 import {
   adminCouponFundingMessageKey,
   adminCouponLifecycleMessageKey,
-  formatAdminCouponDay,
   humanAdminStoreName,
   looksLikeRawOperatorToken,
 } from "@/lib/stores/admin-coupon-control-view";
 import { formatMoneyPhp } from "@/lib/utils/format";
+import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
 
@@ -59,20 +59,6 @@ export function AdminStoreCouponControlList({
   const { t, safeT, language } = useI18n();
   const ko = language !== "en";
   const visible = campaigns;
-  /** 운영 지표 열 머리 — 행 값(metaValues)과 같은 순서. 사용 수 라벨은 개수 없는 형태로 머리에 쓴다. */
-  const metaLabels: string[] = [
-    t("store_coupon_ops_issued_at"),
-    t("store_coupon_owner_issued_limit"),
-    t("store_coupon_owner_issued_actual"),
-    t("store_coupon_owner_held_active"),
-    t("admin_stores_used"),
-    t("store_coupon_ops_remaining"),
-    t("store_coupon_ops_gmv"),
-    t("store_coupon_ops_discount_total"),
-    t("store_coupon_ops_store_burden"),
-    t("store_coupon_ops_platform_burden"),
-  ];
-
   return (
     <AdminCard titleKey="store_coupon_admin_role_list">
       <div className="flex min-w-0 flex-col gap-3" data-admin-coupon-pane="list">
@@ -80,19 +66,17 @@ export function AdminStoreCouponControlList({
           <AdminEmptyState ko={ko} message={onReset ? undefined : t("store_coupon_admin_list_empty")} onReset={onReset} />
         ) : (
           <>
-            {/* 표준 표 (§2.8 목록) — 열: 쿠폰(매장·발행 주체·재원)·상태·혜택·운영 지표·상세 */}
+            {/* 플랫폼 감사 v3 §3-3 — 7열: 쿠폰(매장·부담)·상태·혜택·발행/한도·사용·총 할인·상세 */}
             <div className="overflow-x-auto" data-admin-coupon-list-scroll="1">
-              <table className="w-full min-w-[80rem] border-collapse text-left sam-text-body-secondary">
+              <table className="w-full min-w-[48rem] border-collapse text-left sam-text-body-secondary">
                 <thead>
                   <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
                     <th className="py-2 pr-2 font-medium">{t("store_coupon_field_title")}</th>
                     <th className="py-2 pr-2 font-medium">{t("admin_stores_home_shelves_col_status")}</th>
                     <th className="py-2 pr-2 font-medium">{t("admin_stores_benefit")}</th>
-                    {metaLabels.map((label) => (
-                      <th key={label} className="py-2 pr-2 font-medium">
-                        {label}
-                      </th>
-                    ))}
+                    <th className="py-2 pr-2 font-medium">{t("store_coupon_admin_col_issued_limit")}</th>
+                    <th className="py-2 pr-2 font-medium">{t("admin_stores_used")}</th>
+                    <th className="py-2 pr-2 font-medium">{t("store_coupon_ops_discount_total")}</th>
                     <th className="py-2 pr-2 font-medium">{adminCta("detail", ko)}</th>
                   </tr>
                 </thead>
@@ -106,27 +90,7 @@ export function AdminStoreCouponControlList({
                       titleRaw && !looksLikeRawOperatorToken(titleRaw)
                         ? titleRaw
                         : t("store_coupon_field_title");
-                    const issued = row.issued_count;
-                    const remaining =
-                      row.remaining_claim_slots != null
-                        ? row.remaining_claim_slots
-                        : row.issue_limit != null
-                          ? Math.max(0, row.issue_limit - row.issued_count)
-                          : null;
-                    const held = row.active_held_count ?? Math.max(0, row.claimed_count - row.redeemed_count);
-                    const issuerLabel = row.issuer ? t(row.issuer.roleKey) : "—";
-                    const metaValues: string[] = [
-                      formatAdminCouponDay(row.created_at) || "—",
-                      row.issue_limit == null ? "—" : String(row.issue_limit),
-                      String(issued),
-                      String(held),
-                      String(row.redeemed_count),
-                      remaining == null ? "—" : String(remaining),
-                      formatMoneyPhp(Number(row.order_sales_php ?? 0)),
-                      formatMoneyPhp(row.realized.customer_discount),
-                      formatMoneyPhp(row.realized.store_funded),
-                      formatMoneyPhp(row.realized.platform_funded),
-                    ];
+                    const issuedLimit = `${formatAdminNumber(row.issued_count)}/${row.issue_limit == null ? "—" : formatAdminNumber(row.issue_limit)}`;
                     const lc = String(row.lifecycle_state ?? "").trim().toLowerCase();
                     const shared = adminStatusLabel("coupon", lc, ko);
                     const statusText =
@@ -143,18 +107,20 @@ export function AdminStoreCouponControlList({
                         <td className="max-w-[16rem] py-2 pr-2">
                           <p className="font-semibold text-sam-fg">{title}</p>
                           <p className="mt-0.5 text-[12px] text-sam-muted">
-                            {storeLabel} · {issuerLabel} · {t(adminCouponFundingMessageKey(row.funding_mode))}
+                            {storeLabel} · {t(adminCouponFundingMessageKey(row.funding_mode))}
                           </p>
                         </td>
                         <td className="whitespace-nowrap py-2 pr-2 font-medium text-sam-fg">{statusText}</td>
                         <td className="whitespace-nowrap py-2 pr-2 font-bold tabular-nums text-signature">
                           {benefitText(row)}
                         </td>
-                        {metaValues.map((value, i) => (
-                          <td key={metaLabels[i]} className="whitespace-nowrap py-2 pr-2 tabular-nums text-sam-fg">
-                            {value}
-                          </td>
-                        ))}
+                        <td className="whitespace-nowrap py-2 pr-2 tabular-nums text-sam-fg">{issuedLimit}</td>
+                        <td className="whitespace-nowrap py-2 pr-2 tabular-nums text-sam-fg">
+                          {formatAdminNumber(row.redeemed_count)}
+                        </td>
+                        <td className="whitespace-nowrap py-2 pr-2 tabular-nums text-sam-fg">
+                          {formatMoneyPhp(row.realized.customer_discount)}
+                        </td>
                         <td className="py-2 pr-2">
                           <AdminActionButton variant="ghost" size="sm" onClick={() => onOpenDetail(row.id)}>
                             {adminCta("detail", ko)}

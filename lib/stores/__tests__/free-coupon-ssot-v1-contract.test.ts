@@ -31,7 +31,8 @@ describe("admin promotion deeplink v1", () => {
       storeSlug: "aa11",
       offerTitle: "QA Offer",
     });
-    expect(href.startsWith("/admin/notifications/campaigns/new?")).toBe(true);
+    expect(href.startsWith("/admin/notifications/create?")).toBe(true);
+    expect(href).toContain("category=marketing");
     expect(href).toContain("deeplink=");
     expect(href).toContain("title=");
   });

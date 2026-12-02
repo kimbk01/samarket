@@ -294,7 +294,7 @@ export const CUT_J_J_AMD_5_ADDED_STAFF_LEAF = {
 /**
  * J-AMD-5 (O-2) — promotion (「플랫폼 운영」) tree, direct children in order.
  * Section nodes are header-only; section keys reused (settings-startup = 앱 화면 구성,
- * growth-rec = 추천, cp-content = 공통 콘텐츠). Leaf keys / paths unchanged.
+ * cp-content = 공통 콘텐츠). Leaf keys / paths unchanged.
  */
 export const CUT_J_J_AMD_5_PROMOTION_TREE = [
   { key: "promotion-home", children: [] },
@@ -322,23 +322,13 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
       // 앱 홈 「홈 구성」 (Owner 「구현 시작」 2026-11-09 · 홈 설계안 v11 §7)
       "menu-home-layout",
       // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
-      "my-sections",
-      "my-services",
+      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
     ],
   },
-  {
-    key: "growth-rec",
-    children: [
-      "manage-ab",
-      "rec-analytics",
-      "rec-monitoring",
-      "rec-deployments",
-      "rec-automation",
-      "manage-reports",
-    ],
-  },
+  // 플랫폼 감사 v3 §7 (2026-12-02): 「추천」 묶음(growth-rec) 6개 화면 코드 삭제
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「카테고리·분류」 별칭 3개 삭제 — 원래 메뉴(거래 · 커뮤니티 · 배달) 한 곳
-  { key: "cp-content", children: ["cp-notice", "cp-faq", "cp-legal", "cp-business"] },
+  // 플랫폼 감사 v3 §7 (2026-12-02): FAQ(cp-faq) 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」
+  { key: "cp-content", children: ["cp-notice", "cp-legal", "cp-business"] },
 ] as const;
 
 /** J-AMD-5 (O-3) — master-only 「내부 도구」 section (reused key `platform-system`). */
@@ -435,7 +425,6 @@ export const CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES = [
 
 /** J-AMD-5 (O-8) — hidden via `sidebarPublic: false` (code / URL / key kept). */
 export const CUT_J_J_AMD_5_HIDDEN_LEAVES = [
-  { key: "cp-faq", path: "/admin/customer-platform/faq" },
   { key: "app-countries", path: "/admin/app/countries" },
   { key: "app-languages", path: "/admin/app/languages" },
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 불필요(가짜·미연결·깨짐) — 메뉴 숨김 · 화면 주소는 redirect (코드 보존)
@@ -446,13 +435,12 @@ export const CUT_J_J_AMD_5_HIDDEN_LEAVES = [
 
 /**
  * 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」) — 감사 문서 `docs/audit/admin-system-hub-audit-2026-12-01.md`.
- * 불필요 묶음(통째 숨김): 내부 도구 24(운영 DB 저장 0건·코드 예시 데이터) · 추천 6(앱 미연결·노출 기록원 없음).
+ * 불필요 묶음(통째 숨김): 내부 도구 24(운영 DB 저장 0건·코드 예시 데이터). 추천 6 은 플랫폼 감사 v3 §7 (2026-12-02) 에서 코드 삭제.
  * 각 화면 주소는 page.tsx redirect — 대상은 아래 `redirectTo`.
  */
 export const CUT_J_SYSTEM_PLATFORM_V2 = {
   hiddenSections: [
     { key: "platform-system", redirectTo: "/admin/customer-platform" },
-    { key: "growth-rec", redirectTo: "/admin/platform-promotion" },
   ],
   redirectedLeaves: [
     { key: "system-status", path: "/admin/system", redirectTo: "/admin/runtime-health" },
@@ -464,6 +452,22 @@ export const CUT_J_SYSTEM_PLATFORM_V2 = {
   /** 「전체 처리 대기함」 한 곳 = cp-dashboard (`/admin/customer-platform`, 종 목적지) */
   pendingWorkLeaf: { key: "cp-dashboard", path: "/admin/customer-platform", absorbs: "/admin/order-notifications" },
 } as const;
+
+/**
+ * 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02 · `docs/audit/admin-platform-system-audit-v3-2026-12-02.md`) —
+ * 메뉴·화면·API 코드를 삭제한 leaf (DB 표는 남김). 옛 주소는 404 (저장 링크 0건 확인 · Owner 수용).
+ */
+export const CUT_J_PLATFORM_V3_DELETED_LEAVES = [
+  { key: "my-sections", path: "/admin/my/sections" },
+  { key: "my-services", path: "/admin/my/services" },
+  { key: "manage-ab", path: "/admin/recommendation-experiments" },
+  { key: "rec-analytics", path: "/admin/recommendation-analytics" },
+  { key: "rec-monitoring", path: "/admin/recommendation-monitoring" },
+  { key: "rec-deployments", path: "/admin/recommendation-deployments" },
+  { key: "rec-automation", path: "/admin/recommendation-automation" },
+  { key: "manage-reports", path: "/admin/recommendation-reports" },
+  { key: "cp-faq", path: "/admin/customer-platform/faq" },
+] as const;
 
 /** 2026-10-30 Owner — 앱 버전·업데이트 설정(`app-meta`)은 O-8 숨김에서 해제해 시스템 사이드바에 노출. */
 export const CUT_J_J_AMD_5_UNHIDDEN_LEAVES = [{ key: "app-meta", path: "/admin/app/meta" }] as const;
@@ -518,16 +522,8 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
 export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
   // settings-startup-config: 앱 진입 어드민 v3 (2026-11-17) 에서 OS 시작 화면과 한 화면 → CUT_J_APP_ENTRY_V3_MOVED_LEAVES
   "menu-main-bottom-nav",
-  "my-sections",
-  "my-services",
-  "manage-ab",
-  "rec-analytics",
-  "rec-monitoring",
-  "rec-deployments",
-  "rec-automation",
-  "manage-reports",
+  // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스·추천 6·FAQ 삭제
   "cp-notice",
-  "cp-faq",
   "cp-legal",
   "cp-business",
 ] as const;
@@ -647,7 +643,7 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles.length === 1 &&
     CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles[0] === "master" &&
     CUT_J_J_AMD_5_REMOVED_LEAVES.length === 6 && // 감사 v2: + cp-monitoring · delivery-order-notifications
-    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 6 && // app-meta 노출 (2026-10-30 Owner) · 감사 v2: + 시스템 상태·긴급 조치·운영 가이드
+    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 5 && // app-meta 노출 (2026-10-30 Owner) · 감사 v2: + 시스템 상태·긴급 조치·운영 가이드 · 플랫폼 감사 v3: − FAQ
     CUT_J_SYSTEM_PLATFORM_V2.entryAliasCount === 0 &&
     CUT_J_J_AMD_5_UNHIDDEN_LEAVES.length === 1 &&
     CUT_J_J_AMD_5_PROMOTION_TREE[0].key === "promotion-home";

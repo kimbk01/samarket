@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   ADMIN_STORE_DISCOVERY_CONTROL_V1,
-  buildAdminStoreDiscoveryDiagnostics,
   classifyAdminStoreDiscoveryCampaignMonitorState,
 } from "@/lib/stores/admin-store-discovery-control";
 import { isNewStoreSignal, NEW_STORE_WINDOW_DAYS } from "@/lib/stores/store-new-store-signal";
@@ -37,18 +36,10 @@ describe("Admin Discovery Control v1", () => {
     expect(ADMIN_STORE_DISCOVERY_CONTROL_V1).toBe("read_mostly_only");
   });
 
-  it("T1 rating policy read projects singleton fields (shape contract)", () => {
+  it("T1 rating policy·diagnostics reads removed (플랫폼 감사 v3 §3-5 — 매장 심사 상세와 중복)", () => {
     const src = read("lib/stores/admin-store-discovery-control.ts");
-    expect(src).toContain('from("store_rating_confidence_policy")');
-    expect(src).toContain(
-      'select("global_mean_rating, prior_weight, rating_count, updated_at")'
-    );
-    expect(src).toContain("global_mean_rating");
-    expect(src).toContain("prior_weight");
-    expect(src).toContain("rating_count");
-    expect(src).toContain("updated_at");
-    expect(src).toContain('status: "active"');
-    expect(src).toContain('status: "fallback_raw"');
+    expect(src).not.toContain('from("store_rating_confidence_policy")');
+    expect(src).not.toContain("buildAdminStoreDiscoveryDiagnostics");
     expect(src).not.toMatch(/\.update\(/);
     expect(src).not.toMatch(/\.insert\(/);
     expect(src).not.toMatch(/\.delete\(/);
@@ -130,7 +121,7 @@ describe("Admin Discovery Control v1", () => {
 
   it("T7 Admin auth required on all discovery control routes", () => {
     const routes = listRouteFiles(join(ROOT, "app/api/admin/store-discovery"));
-    expect(routes.length).toBeGreaterThanOrEqual(4);
+    expect(routes.length).toBeGreaterThanOrEqual(2);
     for (const route of routes) {
       const src = readFileSync(route, "utf8");
       expect(src).toContain("isRouteAdmin");
@@ -171,10 +162,5 @@ describe("Admin Discovery Control v1", () => {
     expect(control).not.toContain("stores-home-composer");
     expect(control).not.toContain("stores-browse-build");
     expect(control).not.toContain("computeBayesianWeightedRating");
-    const diag = buildAdminStoreDiscoveryDiagnostics({});
-    expect(diag.ranking_authority).toBe("new");
-    expect(diag.public_api_meta_keys.browse).toContain("rating_confidence");
-    expect(diag.public_api_meta_keys.home_feed).toContain("discoveryCampaigns.status");
-    expect(diag.note.toLowerCase()).toContain("no per-store rank explain");
   });
 });

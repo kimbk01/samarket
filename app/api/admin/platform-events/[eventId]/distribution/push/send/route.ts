@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { listDistributionsForEvent } from "@/lib/platform-promotion-distribution/repository";
 import { assertExplicitPushSendAllowed } from "@/lib/platform-promotion-distribution/save-event-distribution";
@@ -16,8 +16,10 @@ type Ctx = { params: Promise<{ eventId: string }> };
  * Does not run on Event publish or distribution save.
  */
 export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
-  const admin = await requireAdminApiUser();
-  if (!admin.ok) return admin.response;
+  // 플랫폼 감사 v3 §3-1: 노출 설정 저장(distribution PUT)과 같은 ads 키 — 실제 발송은 알림 캠페인 send 의 manage 가드 그대로
+  const permGate = await requireAdminPermission("ads");
+  if (!permGate.ok) return permGate.response;
+  const admin = { userId: permGate.actor.userId };
   const { eventId } = await ctx.params;
   const id = String(eventId ?? "").trim();
   if (!id) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });

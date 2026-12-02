@@ -189,20 +189,20 @@ describe("CUT 4 — Admin Event editor / Dist UI ownership", () => {
     expect(editor).toContain("promotionAdminActionLabel");
   });
 
-  it("Dist panel uses DibayPopupAd preview + banner registry + AdminActionButton", () => {
-    expect(dist).toContain("AdminPlatformPopupPreview");
+  it("Dist panel: popup + banner are view-only console links · Push/Bell editors + AdminActionButton", () => {
+    // 플랫폼 감사 v3 §3-1 (2026-12-02): 팝업 편집 칸 삭제 → 「광고·배너에서 편집 →」 링크 (팝업 미리보기도 광고·배너 화면)
+    expect(dist).not.toContain("AdminPlatformPopupPreview");
+    expect(dist).toContain('data-admin-event-popup-readonly="1"');
     // 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너 편집은 광고 콘솔 한 곳 — 이벤트 배포 화면의 배너 칸은 보기 + 콘솔 링크만
     expect(dist).toContain('data-admin-event-banner-readonly="1"');
     expect(dist).toContain("AdminActionButton");
-    expect(dist).toContain("data-admin-popup-presentation-selector");
-    expect(dist).toContain("data-admin-popup-benefit-disabled-reason");
     expect(dist).toContain("data-admin-push-send");
     expect(dist).toContain("push_dispatch_on_save_forbidden");
   });
 
-  it("list deep-links preview / distribution via canonical href helpers", () => {
-    expect(list).toContain("eventPreviewHref");
-    expect(list).toContain("eventDistributionHref");
+  it("list opens the event detail via canonical href helper (preview/distribution live in the detail)", () => {
+    // 플랫폼 감사 v3 §3-1: 행 버튼 = [상세] 하나 (미리보기·노출 설정은 상세 화면 안)
+    expect(list).toContain("eventEditHref");
     expect(list).toContain("AdminActionLink");
     expect(eventPreviewHref("evt-cut4")).toBe("/admin/platform-events/evt-cut4#preview");
     expect(eventDistributionHref("evt-cut4")).toBe(

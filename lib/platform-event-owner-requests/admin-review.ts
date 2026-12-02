@@ -20,6 +20,7 @@ import type {
 } from "@/lib/platform-event-owner-requests/types";
 import type { PlatformEventSection } from "@/lib/platform-events/types";
 import { normalizePlatformEventSections } from "@/lib/platform-events/sections";
+import { escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
 
 function buildSectionsFromRequest(row: PlatformEventOwnerRequestRow): PlatformEventSection[] {
   const sections: PlatformEventSection[] = [];
@@ -293,20 +294,71 @@ export async function adminActOnOwnerEventPromoRequest(
  * 관리자 오너 이벤트 요청 목록 — 서버 페이지 (R7: `limit`/`offset` + `total` = count exact).
  * 호출자: `GET /api/admin/platform-event-owner-requests` 하나.
  */
+/**
+ * 「처리 대기」 = 관리자가 손대야 하는 신청 (제출 · 심사 중). 목록 거름 `status=pending`·플랫폼 운영 홈 숫자 칸이 같은 값을 쓴다.
+ */
+export const OWNER_EVENT_PROMO_PENDING_STATUSES = ["submitted", "under_review"] as const;
+
+/** 매장 id → 이름 (`stores.store_name`) — 한 번에 묶어 읽는다 */
+async function loadStoreNames(sb: SupabaseClient, storeIds: string[]): Promise<Map<string, string>> {
+  const ids = [...new Set(storeIds.filter(Boolean))];
+  const out = new Map<string, string>();
+  if (ids.length === 0) return out;
+  const { data } = await sb.from("stores").select("id, store_name").in("id", ids);
+  for (const r of (data ?? []) as Array<{ id: string; store_name: string | null }>) {
+    if (r.store_name) out.set(String(r.id), String(r.store_name));
+  }
+  return out;
+}
+
+function withStoreNames(
+  rows: PlatformEventOwnerRequestDbRow[],
+  names: Map<string, string>
+): PlatformEventOwnerRequestRow[] {
+  return rows.map((r) => mapPlatformEventOwnerRequestDbRow({ ...r, store_name: names.get(String(r.store_id)) ?? null }));
+}
+
 export async function listAdminOwnerEventPromoRequests(
   sb: SupabaseClient,
-  input: { status?: string | null; limit: number; offset: number }
+  input: {
+    status?: string | null;
+    limit: number;
+    offset: number;
+    /** 매장 이름 검색 */
+    storeQuery?: string | null;
+    /** 신청일(submitted_at) 범위 [fromIso, toIso) */
+    submittedFromIso?: string | null;
+    submittedToIso?: string | null;
+  }
 ): Promise<{ items: PlatformEventOwnerRequestRow[]; total: number }> {
+  let storeIds: string[] | null = null;
+  const storeQuery = String(input.storeQuery ?? "").trim();
+  if (storeQuery) {
+    const { data: stores, error: storeErr } = await sb
+      .from("stores")
+      .select("id")
+      .ilike("store_name", `%${escapeAdminIlike(storeQuery)}%`)
+      .limit(200);
+    if (storeErr) throw new Error(storeErr.message);
+    storeIds = ((stores ?? []) as Array<{ id: string }>).map((r) => String(r.id));
+    if (storeIds.length === 0) return { items: [], total: 0 };
+  }
   let q = sb
     .from(PLATFORM_EVENT_OWNER_REQUEST_TABLE)
     .select("*", { count: "exact" })
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
     .range(input.offset, input.offset + input.limit - 1);
-  if (input.status) q = q.eq("request_status", input.status);
+  if (input.status === "pending") q = q.in("request_status", [...OWNER_EVENT_PROMO_PENDING_STATUSES]);
+  else if (input.status) q = q.eq("request_status", input.status);
+  if (storeIds) q = q.in("store_id", storeIds);
+  if (input.submittedFromIso) q = q.gte("submitted_at", input.submittedFromIso);
+  if (input.submittedToIso) q = q.lt("submitted_at", input.submittedToIso);
   const { data, error, count } = await q;
   if (error) throw new Error(error.message);
-  const items = ((data ?? []) as PlatformEventOwnerRequestDbRow[]).map(mapPlatformEventOwnerRequestDbRow);
+  const rows = (data ?? []) as PlatformEventOwnerRequestDbRow[];
+  const names = await loadStoreNames(sb, rows.map((r) => String(r.store_id)));
+  const items = withStoreNames(rows, names);
   return { items, total: count ?? items.length };
 }
 
@@ -321,5 +373,7 @@ export async function getAdminOwnerEventPromoRequest(
     .maybeSingle();
   if (error) throw new Error(error.message);
   if (!data) return null;
-  return mapPlatformEventOwnerRequestDbRow(data as PlatformEventOwnerRequestDbRow);
+  const row = data as PlatformEventOwnerRequestDbRow;
+  const names = await loadStoreNames(sb, [String(row.store_id)]);
+  return withStoreNames([row], names)[0] ?? null;
 }

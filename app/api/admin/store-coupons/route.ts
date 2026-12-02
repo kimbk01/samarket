@@ -50,6 +50,49 @@ export async function GET(req: NextRequest) {
   }
   const sp = new URL(req.url).searchParams;
   const couponNumber = sp.get("couponNumber")?.trim() ?? "";
+  /**
+   * 플랫폼 감사 v3 §3-3: 목록 검색 = 쿠폰번호·제목·매장 이름. 맞는 캠페인 id 를 모아(최대 100) 그 행만 읽는다.
+   */
+  const textQuery = (sp.get("q") ?? "").trim().slice(0, 80);
+  if (!couponNumber && textQuery) {
+    const { loadCouponCampaignOpsBundle } = await import("@/lib/stores/load-coupon-campaign-ops-bundle");
+    const like = `%${textQuery.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const ids: string[] = [];
+    const push = (rows: unknown) => {
+      for (const r of (rows as { id?: string; campaign_id?: string }[] | null) ?? []) {
+        const id = String(r.campaign_id ?? r.id ?? "").trim();
+        if (id && !ids.includes(id)) ids.push(id);
+      }
+    };
+    const [byNumber, byTitle, byStore] = await Promise.all([
+      sb.from("coupon_user_entitlements").select("campaign_id").eq("coupon_number", textQuery).limit(5),
+      sb.from("store_coupon_campaigns").select("id").ilike("title", like).order("created_at", { ascending: false }).limit(100),
+      sb.from("stores").select("id").ilike("store_name", like).limit(50),
+    ]);
+    if (byNumber.error || byTitle.error || byStore.error) {
+      return NextResponse.json({ ok: false, error: "db_error", campaigns: [] }, { status: 500 });
+    }
+    push(byNumber.data);
+    push(byTitle.data);
+    const storeIds = ((byStore.data as { id?: string }[] | null) ?? []).map((r) => String(r.id ?? "")).filter(Boolean);
+    if (storeIds.length > 0) {
+      const byStoreCampaigns = await sb
+        .from("store_coupon_campaigns")
+        .select("id")
+        .in("store_id", storeIds)
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (byStoreCampaigns.error) {
+        return NextResponse.json({ ok: false, error: "db_error", campaigns: [] }, { status: 500 });
+      }
+      push(byStoreCampaigns.data);
+    }
+    const loaded = await loadCouponCampaignOpsBundle(sb, { campaignIds: ids.slice(0, 100) });
+    if (!loaded.ok) {
+      return NextResponse.json({ ok: false, error: loaded.error, campaigns: [] }, { status: 500 });
+    }
+    return NextResponse.json({ ok: true, campaigns: loaded.campaigns, total: loaded.campaigns.length, writer: "admin_http" });
+  }
   const campaignId = sp.get("campaignId")?.trim() ?? "";
   /**
    * R7 서버 페이지 — `limit`(또는 `campaignId`) 이 있을 때만. 상태·재원·매장 필터·정렬·total·KPI 는 DB 함수가 정한다.

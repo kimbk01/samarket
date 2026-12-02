@@ -212,7 +212,7 @@ describe("Phase 1 promotion ownership visibility", () => {
     expect(assertApproveIsNotPublishOrSend()).toBe(true);
     expect(promotionAdminActionLabel("SAVE", "ko")).toBe("저장");
     expect(promotionAdminActionLabel("ACTIVATE", "ko")).toBe("노출 시작");
-    expect(promotionAdminActionLabel("PAUSE_STOP", "ko")).toBe("노출 중지");
+    expect(promotionAdminActionLabel("PAUSE_STOP", "ko")).toBe("일시중지");
     expect(promotionAdminActionLabel("SEND_PUSH", "ko")).toBe("Push 보내기");
     expect(PROMOTION_ADMIN_ACTION_META.ACTIVATE.customerVisible).toBe(true);
     expect(popupApprovalStatusLabel("not_submitted", "ko")).toBe("작성 중");

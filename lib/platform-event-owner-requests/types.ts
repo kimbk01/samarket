@@ -45,6 +45,8 @@ export type PlatformEventOwnerRequestRow = {
   id: string;
   ownerUserId: string;
   storeId: string;
+  /** 매장 이름 (`stores.store_name`) — 어드민 목록·상세가 붙여 읽는다(플랫폼 감사 v3 §3-2). 없으면 null. */
+  storeName?: string | null;
   requestStatus: PlatformEventOwnerRequestStatus;
   title: string;
   subtitle: string | null;

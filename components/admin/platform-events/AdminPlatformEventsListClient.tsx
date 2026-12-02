@@ -17,31 +17,48 @@ import {
   resolveEventOperatorStatus,
 } from "@/lib/admin/promotion-operation-status";
 import { promotionAdminActionLabel } from "@/lib/admin/promotion-operation-actions";
-import {
-  eventDistributionHref,
-  eventEditHref,
-  eventIsContentDestinationCopy,
-  eventPreviewHref,
-} from "@/lib/admin/promotion-ownership-visibility";
+import { eventEditHref } from "@/lib/admin/promotion-ownership-visibility";
+import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { adminOperatorRowClassFromPromotionStatus } from "@/lib/admin/admin-operator-row-presentation";
 import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { AdminDomainScopeSelect } from "@/components/admin/ui/AdminDomainScopeSelect";
 import { ADMIN_DOMAIN_SCOPE_QUERY_KEY } from "@/lib/admin/list-query/admin-domain-scope";
 import { translateBy } from "@/lib/i18n/translate-by";
 
-type ListEventRow = PlatformEventRow & { channelSummary?: string };
+type ListEventRow = PlatformEventRow & { channelSummary?: string; enabledChannels?: string[] };
+
+/** 목록 상태 거름 값 = API `status` (route.ts `EVENT_LIST_STATUSES`) */
+const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "ended", "archived"] as const;
+const EVENT_LIST_STATUS_LABEL: Record<(typeof EVENT_LIST_STATUSES)[number], MessageKey> = {
+  draft: "admin_pv3_event_status_draft",
+  live: "admin_pv3_event_status_live",
+  scheduled: "admin_pv3_event_status_scheduled",
+  ended: "admin_pv3_event_status_ended",
+  archived: "admin_pv3_event_status_archived",
+};
+const CHANNEL_LABEL: Record<string, MessageKey> = {
+  popup: "admin_platform_events_channel_popup",
+  banner: "admin_platform_events_channel_banner",
+  push: "admin_platform_events_summary_push",
+  bell: "admin_platform_events_summary_bell",
+};
 
 /** 표준 관리자 표 셀 (CommunityTable 과 같은 간격) */
 const TH = "whitespace-nowrap px-3 py-2 font-semibold";
 const TD = "px-3 py-2 align-top";
 
-/** 목록 조건 (주소 보존) — 도메인(G-06 `?domain=`, 재감사 B). */
-const EVENTS_LIST_QUERY_CONFIG = { extras: [ADMIN_DOMAIN_SCOPE_QUERY_KEY] as const };
+/** 목록 조건 (주소 보존) — 제목 검색(`q`) · 상태 · 서비스(G-06 `?domain=`). 모두 서버에서 거른다. */
+const EVENTS_LIST_QUERY_CONFIG = {
+  statuses: EVENT_LIST_STATUSES,
+  extras: [ADMIN_DOMAIN_SCOPE_QUERY_KEY] as const,
+};
 
 /**
  * 이벤트 목록 (R7) — 서버 페이지(`limit`/`offset` → `total`) · 쪽·크기는 주소에 보존.
- * 필터 = 도메인만 (`?domain=` — 배포 채널·연결 팝업·매장 출처로 판정, 전체 노출 포함). 불러오기 실패 시 직전 목록은 지우지 않는다.
- * 목록은 표(제목·상태·기간·채널·목적지·수정·관리)로 보여 준다.
+ * 거름 = 제목 검색 · 상태(초안/노출 중/예약/종료/보관) · 서비스 (플랫폼 감사 v3 §3-1). 불러오기 실패 시 직전 목록은 지우지 않는다.
+ * 표 = 제목 · 상태 · 기간 · 노출 채널 배지 · 출처(운영/매장 신청) · 수정일 · [상세]. (모든 행이 같던 「목적지」 열은 뺐다)
  */
 export function AdminPlatformEventsListClient() {
   const { safeT, language, t } = useI18n();
@@ -130,21 +147,43 @@ export function AdminPlatformEventsListClient() {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-3" data-admin-events-domain-filter="1">
-        <AdminDomainScopeSelect
-          ko={ko}
-          value={lq.query.extras.domain}
-          onChange={(v) => lq.setExtra(ADMIN_DOMAIN_SCOPE_QUERY_KEY, v)}
-          includesGlobalNote
-        />
-      </div>
+      <AdminFilterBar
+        ko={ko}
+        draft={lq.draft}
+        onDraftChange={lq.setDraft}
+        onSubmit={lq.submit}
+        onReset={lq.reset}
+        showPeriod={false}
+        searchPlaceholder={t("admin_pv3_event_search_ph")}
+        pending={loading}
+        status={{
+          value: lq.query.status,
+          onChange: lq.setStatus,
+          label: translateBy(lang, "admin_status"),
+          options: [
+            { value: "", label: translateBy(lang, "admin_cm_filter_all_status") },
+            ...EVENT_LIST_STATUSES.map((st) => ({ value: st, label: t(EVENT_LIST_STATUS_LABEL[st]) })),
+          ],
+        }}
+      >
+        <div data-admin-events-domain-filter="1">
+          <AdminDomainScopeSelect
+            ko={ko}
+            value={lq.query.extras.domain}
+            onChange={(v) => lq.setExtra(ADMIN_DOMAIN_SCOPE_QUERY_KEY, v)}
+            includesGlobalNote
+          />
+        </div>
+      </AdminFilterBar>
 
       {error ? (
         <AdminErrorState ko={ko} code={error.code} httpStatus={error.httpStatus} onRetry={lq.refresh} />
       ) : null}
       {loading && !loaded ? (
         <AdminLoadingState ko={ko} />
-      ) : !loaded ? null : events.length === 0 ? (
+      ) : !loaded ? null : events.length === 0 && lq.isFiltered ? (
+        <AdminEmptyState ko={ko} onReset={lq.reset} />
+      ) : events.length === 0 ? (
         <AdminEmptyState
           ko={ko}
           message={safeT("admin_platform_events_empty")}
@@ -159,7 +198,7 @@ export function AdminPlatformEventsListClient() {
                 <th className={TH}>{translateBy(lang, "admin_status")}</th>
                 <th className={TH}>{translateBy(lang, "admin_schedule")}</th>
                 <th className={TH}>{translateBy(lang, "admin_channels")}</th>
-                <th className={TH}>{translateBy(lang, "admin_destination")}</th>
+                <th className={TH}>{t("admin_pv3_event_col_source")}</th>
                 <th className={TH}>{translateBy(lang, "admin_ops_doc_log_update")}</th>
                 <th className={`${TH} text-right`}>{translateBy(lang, "admin_posts_col_manage")}</th>
               </tr>
@@ -230,30 +269,34 @@ export function AdminPlatformEventsListClient() {
                       {formatPromotionAdminSchedule(ev.startsAt, lang)} –{" "}
                       {formatPromotionAdminSchedule(ev.endsAt, lang)}
                     </td>
-                    <td className={`${TD} text-sam-muted`} data-admin-event-channel-summary="1">
-                      {ev.channelSummary ??
-                        (translateBy(lang, "admin_no_channels"))}
+                    <td className={TD} data-admin-event-channel-summary="1">
+                      {ev.enabledChannels && ev.enabledChannels.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {ev.enabledChannels.map((ch) => (
+                            <AdminToneBadge key={ch} tone="progress">
+                              {CHANNEL_LABEL[ch] ? t(CHANNEL_LABEL[ch]) : ch}
+                            </AdminToneBadge>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-sam-muted">{translateBy(lang, "admin_no_channels")}</span>
+                      )}
                     </td>
-                    <td className={`${TD} whitespace-nowrap text-sam-muted`}>
-                      {translateBy(lang, "admin_event_detail")}
+                    <td className={`${TD} whitespace-nowrap text-sam-muted`} data-admin-event-source="1">
+                      {ev.sourceOwnerRequestId ? t("admin_pv3_event_source_store") : t("admin_pv3_event_source_ops")}
                     </td>
                     <td className={`${TD} whitespace-nowrap text-sam-muted`}>
                       {ev.updatedAt ? formatPromotionAdminSchedule(ev.updatedAt, lang) : "—"}
                     </td>
                     <td className={`${TD} text-right`}>
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        <AdminActionLink href={eventPreviewHref(ev.id)} variant="ghost" size="sm">
-                          {promotionAdminActionLabel("PREVIEW", lang)}
-                        </AdminActionLink>
-                        <AdminActionLink
-                          href={eventDistributionHref(ev.id)}
-                          variant="ghost"
-                          size="sm"
-                          data-admin-event-exposure-cta="1"
-                        >
-                          {promotionAdminActionLabel("CONFIGURE_EXPOSURE", lang)}
-                        </AdminActionLink>
-                      </div>
+                      <AdminActionLink
+                        href={eventEditHref(ev.id)}
+                        variant="secondary"
+                        size="sm"
+                        data-admin-event-detail-cta="1"
+                      >
+                        {adminCta("detail", ko)}
+                      </AdminActionLink>
                     </td>
                   </tr>
                 );

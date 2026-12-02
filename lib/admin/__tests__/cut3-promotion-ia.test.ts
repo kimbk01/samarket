@@ -48,8 +48,7 @@ describe("CUT3 Promotion IA navigation", () => {
       // 광고 어드민 통합 (2026-12-01): 앱 진입(한눈에 보기 · OS 시작 화면)은 광고가 아니라 플랫폼 운영
       "ads-section-startup",
       "settings-startup",
-      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 추천은 메뉴 숨김(sidebarPublic false · 앱 미연결) · 카테고리·분류 별칭 묶음 삭제
-      "growth-rec",
+      // 플랫폼 감사 v3 §7 (2026-12-02): 추천 묶음 코드 삭제
       "cp-content",
     ]);
     expect(
@@ -70,9 +69,7 @@ describe("CUT3 Promotion IA navigation", () => {
       // 앱 진입 어드민 v3 (2026-11-17): OS 시작 화면·인트로·앱 첫 진입 화면 → 광고·배너 › 앱 진입
       "menu-main-bottom-nav",
       "menu-home-layout",
-      // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
-      "my-sections",
-      "my-services",
+      // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01) · MY 섹션·MY 서비스는 플랫폼 감사 v3 §7 에서 삭제
     ]);
     const publicAds = filterMenuForPublicSidebar(
       findAdminMenuByKey(adminMenu, "ads")?.children ?? []

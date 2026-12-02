@@ -1,10 +1,12 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
+import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
@@ -15,13 +17,43 @@ import {
   type PlatformEventOwnerRequestRow,
 } from "@/lib/platform-event-owner-requests/types";
 import {
+  formatPromotionAdminSchedule,
   ownerRequestOperatorStatusLabel,
   resolveOwnerRequestOperatorStatus,
 } from "@/lib/admin/promotion-operation-status";
 import { translateBy } from "@/lib/i18n/translate-by";
 
-/** 목록 조건 (주소 보존) — 상태만 (API `status` → `request_status` 일치). 검색어는 API 미지원이라 두지 않는다. */
-const OWNER_REQUEST_LIST_QUERY_CONFIG = { statuses: PLATFORM_EVENT_OWNER_REQUEST_STATUSES };
+/**
+ * 목록 조건 (주소 보존) — 상태(+ `pending` = 제출·심사 중) · 매장 이름 검색(`q`) · 신청일(`from`/`to`). 모두 서버에서 거른다.
+ * 플랫폼 운영 홈 「사장님 이벤트 신청 대기」 숫자 칸 = `?status=pending`.
+ */
+const OWNER_REQUEST_FILTER_STATUSES = ["pending", ...PLATFORM_EVENT_OWNER_REQUEST_STATUSES] as const;
+const OWNER_REQUEST_LIST_QUERY_CONFIG = { statuses: OWNER_REQUEST_FILTER_STATUSES };
+
+/** 상태 배지 색 — 대기(제출·심사 중) · 수정 요청 · 승인 · 반려·취소 · 초안 */
+function ownerRequestTone(status: string): AdminTone {
+  switch (status) {
+    case "submitted":
+    case "under_review":
+      return "waiting";
+    case "revision_required":
+      return "warning";
+    case "approved":
+      return "success";
+    case "rejected":
+    case "cancelled":
+      return "danger";
+    default:
+      return "neutral";
+  }
+}
+
+const CHANNEL_KEYS: readonly { key: keyof PlatformEventOwnerRequestRow["requestedChannels"]; label: MessageKey }[] = [
+  { key: "popup", label: "admin_platform_events_channel_popup" },
+  { key: "banner", label: "admin_platform_events_channel_banner" },
+  { key: "push", label: "admin_platform_events_summary_push" },
+  { key: "bell", label: "admin_platform_events_summary_bell" },
+];
 
 /** 표준 관리자 표 셀 (CommunityTable 과 같은 간격) */
 const TH = "whitespace-nowrap px-3 py-2 font-semibold";
@@ -29,7 +61,7 @@ const TD = "px-3 py-2 align-top";
 
 /**
  * 오너 이벤트 요청 큐 (R7) — 서버 페이지(`limit`/`offset` → `total`) · 쪽·크기·상태 주소 보존.
- * 상태 필터는 서버 적용. 불러오기 실패 시 직전 목록 유지. 목록은 표(제목·요청 채널·상태·관리).
+ * 불러오기 실패 시 직전 목록 유지. 표 = 매장 · 제목 · 희망 기간 · 요청 채널 배지 · 신청일 · 상태 · [상세] (플랫폼 감사 v3 §3-2).
  */
 export function AdminPlatformEventOwnerRequestQueueClient() {
   const { safeT, language, t } = useI18n();
@@ -95,8 +127,7 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
         onDraftChange={lq.setDraft}
         onSubmit={lq.submit}
         onReset={lq.reset}
-        showPeriod={false}
-        showSearch={false}
+        searchPlaceholder={t("admin_pv3_owner_req_search_ph")}
         pending={loading}
         status={{
           value: lq.query.status,
@@ -104,6 +135,7 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
           label: translateBy(lang, "admin_status"),
           options: [
             { value: "", label: translateBy(lang, "admin_cm_filter_all_status") },
+            { value: "pending", label: t("admin_pv3_owner_req_status_pending") },
             ...PLATFORM_EVENT_OWNER_REQUEST_STATUSES.map((s) => ({
               value: s,
               label: ownerRequestOperatorStatusLabel(resolveOwnerRequestOperatorStatus(s), lang),
@@ -129,8 +161,11 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
             <table className="min-w-full border-collapse text-[13px]" data-admin-owner-request-table="1">
               <thead>
                 <tr className="border-b border-sam-border bg-sam-app text-left text-[12px] text-sam-muted">
+                  <th className={TH}>{t("admin_pv3_owner_req_col_store")}</th>
                   <th className={TH}>{translateBy(lang, "admin_meeting_engine_col_title")}</th>
+                  <th className={TH}>{t("admin_pv3_owner_req_col_period")}</th>
                   <th className={TH}>{translateBy(lang, "admin_requested_channels")}</th>
+                  <th className={TH}>{t("admin_pv3_owner_req_col_submitted")}</th>
                   <th className={TH}>{translateBy(lang, "admin_status")}</th>
                   <th className={`${TH} text-right`}>{translateBy(lang, "admin_posts_col_manage")}</th>
                 </tr>
@@ -138,36 +173,45 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
               <tbody>
                 {items.map((item) => {
                   const op = resolveOwnerRequestOperatorStatus(item.requestStatus);
-                  const ch = item.requestedChannels;
-                  const channels = [
-                    ch.popup ? (translateBy(lang, "admin_ad_kind_popup_campaign")) : null,
-                    ch.banner ? (translateBy(lang, "admin_ads_target_banner")) : null,
-                    ch.push ? "Push" : null,
-                    ch.bell ? (translateBy(lang, "admin_bell")) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(", ");
+                  const channels = CHANNEL_KEYS.filter((c) => item.requestedChannels[c.key]);
                   return (
-                    <tr key={item.id} className="border-b border-sam-border last:border-b-0">
+                    <tr key={item.id} className="border-b border-sam-border last:border-b-0" data-admin-owner-request-row={item.id}>
+                      <td className={`${TD} min-w-[140px] text-sam-fg`} data-admin-owner-request-store="1">
+                        {item.storeName || t("admin_pv3_owner_req_store_unknown")}
+                      </td>
                       <td className={`${TD} min-w-[200px] font-medium text-sam-fg`}>{item.title || "—"}</td>
-                      <td className={`${TD} text-[12px] text-sam-muted`}>
-                        {channels || (translateBy(lang, "admin_stores_fee_ladder_unset"))}
-                        <span className="ml-2 text-sam-muted/80">
-                          ({translateBy(lang, "admin_not_active_yet")})
-                        </span>
+                      <td className={`${TD} whitespace-nowrap text-[12px] text-sam-muted`}>
+                        {formatPromotionAdminSchedule(item.requestedStartsAt, lang)} –{" "}
+                        {formatPromotionAdminSchedule(item.requestedEndsAt, lang)}
+                      </td>
+                      <td className={TD}>
+                        {channels.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {channels.map((c) => (
+                              <AdminToneBadge key={c.key} tone="neutral">
+                                {t(c.label)}
+                              </AdminToneBadge>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-[12px] text-sam-muted">{translateBy(lang, "admin_stores_fee_ladder_unset")}</span>
+                        )}
+                      </td>
+                      <td className={`${TD} whitespace-nowrap text-[12px] text-sam-muted`}>
+                        {formatAdminManilaDateTime(item.submittedAt ?? item.createdAt)}
                       </td>
                       <td className={`${TD} whitespace-nowrap`}>
-                        <AdminToneBadge tone="waiting">
+                        <AdminToneBadge tone={ownerRequestTone(item.requestStatus)}>
                           {ownerRequestOperatorStatusLabel(op, lang)}
                         </AdminToneBadge>
                       </td>
                       <td className={`${TD} text-right`}>
                         <AdminActionLink
                           href={`/admin/platform-event-owner-requests/${encodeURIComponent(item.id)}`}
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                         >
-                          {safeT("admin_promotion_action_review")}
+                          {adminCta("detail", ko)}
                         </AdminActionLink>
                       </td>
                     </tr>
@@ -187,9 +231,6 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
           />
         </>
       )}
-      <Link href="/admin/platform-promotion" className="text-xs text-sam-muted underline">
-        {safeT("admin_menu_promotion")}
-      </Link>
     </div>
   );
 }

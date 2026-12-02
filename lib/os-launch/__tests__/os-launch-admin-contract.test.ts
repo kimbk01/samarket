@@ -111,7 +111,11 @@ describe("R17-OS admin boundaries", () => {
 
   it("admin copy never claims live/immediate apply", () => {
     const catalog = src("lib/i18n/catalog/admin-os-launch.ts");
-    expect(catalog).toContain("다음 앱 빌드부터");
+    // 플랫폼 감사 v3 §3-7 (2026-12-02): 「다음 앱 업데이트 때 반영」 · 개발 명령·빌드 스냅샷 문구 없음
+    expect(catalog).toContain("다음 앱 업데이트 때");
+    for (const dev of ["os-launch:pull", "npx cap sync", "빌드 스냅샷", "Admin 값 반영"]) {
+      expect(catalog).not.toContain(dev);
+    }
     for (const banned of ["즉시 적용", "서비스 적용", "Live Apply", "Service Apply"]) {
       expect(catalog).not.toContain(banned);
     }

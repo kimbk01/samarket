@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { giftRecognitionStateKey } from "@/lib/gift-certificate/admin-gift-audit-labels";
+import { processStatusLabel } from "@/lib/stores/store-order-process-model";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -116,7 +118,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
           className="min-w-0 flex-1 rounded-ui-rect border border-sam-border px-3 py-2 text-sm"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Store / Gift # / Customer / Order"
+          placeholder={safeT("gift_ops_usage_search_ph")}
         />
         <AdminActionButton
           type="button"
@@ -124,7 +126,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
           onClick={() =>
             router.push(
               buildAdminGiftOpsHref({
-                tab: "redemptions",
+                tab: "usage",
                 extra: { filter: activeFilter, q: q.trim() || null },
               })
             )
@@ -157,18 +159,18 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
             <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-xs text-sam-muted">
-                  <th className="px-2 py-2">Used</th>
-                  <th className="px-2 py-2">Type</th>
-                  <th className="px-2 py-2">Customer</th>
-                  <th className="px-2 py-2">Store</th>
-                  <th className="px-2 py-2">Gift #</th>
-                  <th className="px-2 py-2">Product</th>
-                  <th className="px-2 py-2">Order</th>
-                  <th className="px-2 py-2">Gross</th>
-                  <th className="px-2 py-2">Fee</th>
-                  <th className="px-2 py-2">Net</th>
-                  <th className="px-2 py-2">Order</th>
-                  <th className="px-2 py-2">Revenue</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_used_at")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_type")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_customer")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_field_store")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_gift_no")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_product")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_order")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_gross")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_fee")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_net")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_order_status")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_revenue_state")}</th>
                   <th className="px-2 py-2" />
                 </tr>
               </thead>
@@ -177,7 +179,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
                   <tr key={r.id} className="border-b border-sam-border/60">
                     <td className="px-2 py-2 text-xs">{dt(r.usedAt)}</td>
                     <td className="px-2 py-2 text-xs">
-                      {r.giftScope === "PLATFORM" ? "DIBAY" : "STORE"}
+                      {r.giftScope === "PLATFORM" ? "DIBAY" : safeT("gift_ops_scope_store_short")}
                     </td>
                     <td className="px-2 py-2">{r.customerLabel || "—"}</td>
                     <td className="px-2 py-2">{r.storeName || "—"}</td>
@@ -189,8 +191,8 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
                       {r.feeRate}% / {formatAdminPhp(r.platformFee)}
                     </td>
                     <td className="px-2 py-2 tabular-nums">{formatAdminPhp(r.merchantNet)}</td>
-                    <td className="px-2 py-2">{r.orderStatus || "—"}</td>
-                    <td className="px-2 py-2 uppercase">{r.recognitionState}</td>
+                    <td className="px-2 py-2">{r.orderStatus ? processStatusLabel(r.orderStatus, "local_delivery", "owner_badge", language) : "—"}</td>
+                    <td className="px-2 py-2">{safeT(giftRecognitionStateKey(r.recognitionState))}</td>
                     <td className="px-2 py-2">
                       <Link
                         href={buildAdminGiftOpsHref({
@@ -218,7 +220,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
                   {r.storeName} · {r.customerLabel} · {formatAdminPhp(r.gross)}
                 </p>
                 <p className="text-xs text-sam-muted">
-                  {r.recognitionState} · {r.orderStatus} · {dt(r.usedAt)}
+                  {safeT(giftRecognitionStateKey(r.recognitionState))} · {dt(r.usedAt)}
                 </p>
                 <Link
                   href={buildAdminGiftOpsHref({
