@@ -332,6 +332,8 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "stores-composition-policy": "admin_menu_stores_composition_policy",
   "store-settings-taxonomy": "admin_menu_store_settings_taxonomy",
   "store-settings-alerts": "admin_menu_store_settings_alerts",
+  "delivery-ride-time": "admin_menu_delivery_ride_time",
+  "delivery-order-buyers": "admin_menu_delivery_order_buyers",
   "delivery-bottom-nav": "admin_menu_delivery_bottom_nav",
   "store-products-admin": "admin_menu_store_products",
   "delivery-orders": "admin_menu_delivery_ops",
@@ -619,6 +621,14 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/stores/orders/logs",
             status: "done",
           },
+          // DIPICK 어드민 감사 v2 주문-4 (Owner 「남은 결함 진행」 2026-12-02): 주문한 고객 목록 → 고객별 주문
+          {
+            key: "delivery-order-buyers",
+            title: "",
+            path: "/admin/stores/orders/buyers",
+            matchPaths: ["/admin/stores/orders/by-buyer"],
+            status: "done",
+          },
           {
             key: "delivery-order-chats",
             title: "",
@@ -782,6 +792,13 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
         children: [
           { key: "delivery-distance", title: "", path: "/admin/delivery-distance", status: "done" },
+          // DIPICK 어드민 감사 v2 연동-2: 예상 배달 시간 기준(매장 입력 / Google) — 숨은 화면에만 있던 설정
+          {
+            key: "delivery-ride-time",
+            title: "",
+            path: "/admin/stores/application-settings?menu=ride",
+            status: "done",
+          },
           {
             key: "store-settings-alerts",
             title: "",

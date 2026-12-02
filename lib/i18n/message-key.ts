@@ -87,6 +87,9 @@ import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partn
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
 import { storeFeeReliefMessages } from "./catalog/store-fee-relief";
 import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
+import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
+import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
 import { adminFinanceConsistencyMessages } from "./catalog/admin-finance-consistency";
 import { adminMessengerContactsMessages } from "./catalog/admin-messenger-contacts";
 import { communityMessengerContactsMessages } from "./catalog/community-messenger-contacts";
@@ -307,6 +310,9 @@ export type MessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.ko>
   | KeyOf<typeof storeFeeReliefMessages.ko>
   | KeyOf<typeof adminFeeReliefMessages.ko>
+  | KeyOf<typeof adminDipickV2StoresMessages.ko>
+  | KeyOf<typeof adminDipickV2OrdersMessages.ko>
+  | KeyOf<typeof adminDipickV2FeesMessages.ko>
   | KeyOf<typeof adminFinanceConsistencyMessages.ko>
   | KeyOf<typeof adminMessengerContactsMessages.ko>
   | KeyOf<typeof communityMessengerContactsMessages.ko>
@@ -461,6 +467,9 @@ type EnMessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.en>
   | KeyOf<typeof storeFeeReliefMessages.en>
   | KeyOf<typeof adminFeeReliefMessages.en>
+  | KeyOf<typeof adminDipickV2StoresMessages.en>
+  | KeyOf<typeof adminDipickV2OrdersMessages.en>
+  | KeyOf<typeof adminDipickV2FeesMessages.en>
   | KeyOf<typeof adminFinanceConsistencyMessages.en>
   | KeyOf<typeof adminMessengerContactsMessages.en>
   | KeyOf<typeof communityMessengerContactsMessages.en>

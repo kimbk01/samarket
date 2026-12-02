@@ -93,6 +93,7 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "delivery-orders-cancel",
       "delivery-orders-refund",
       "delivery-orders-logs",
+      "delivery-order-buyers",
       "delivery-order-chats",
     ],
   },
@@ -134,6 +135,7 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
     key: "delivery-section-settings",
     children: [
       "delivery-distance",
+      "delivery-ride-time",
       "store-settings-alerts",
       "commerce-settings-admin",
     ],
