@@ -204,6 +204,24 @@ describe("POST /api/admin/community/appeals/:caseId/decide — 판정 함수 1�
     expect((await decidePOST(post(`/x`, { decision: "rejected", reason: "사유", reply: 3 }), ctx("caseId", CASE))).status).toBe(400);
   });
 
+  it("닫힌 문의에 답변을 붙이면 400 reply_case_closed(DB 함수가 거부 — 무시하지 않음) · 알림·감사 없음 · 함수는 바꾸기 전에 거부", async () => {
+    rpcHandler = () => ({ data: { ok: false, error: "reply_case_closed" }, error: null });
+    const res = await decidePOST(post(`/x`, { decision: "accepted", reason: "오해", reply: "답변" }), ctx("caseId", CASE));
+    expect(res.status).toBe(400);
+    expect(await json(res)).toMatchObject({ ok: false, error: "reply_case_closed" });
+    expect(notifyAppeal).not.toHaveBeenCalled();
+    expect(audits).toHaveLength(0);
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202240200_community_appeal_decisions_sanction_period.sql"), "utf8");
+    const decide = sql.slice(sql.indexOf("create or replace function public.admin_decide_community_appeal"), sql.indexOf("revoke all on function public.admin_decide_community_appeal"));
+    const code = decide.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    const guard = code.indexOf("if v_reply is not null and v_case.status in ('RESOLVED', 'ARCHIVED') then");
+    expect(guard).toBeGreaterThan(0);
+    expect(code.slice(guard, guard + 200)).toContain("'reply_case_closed'");
+    for (const mutation of ["admin_revoke_community_sanction(", "update public.community_posts", "insert into public.community_appeal_decisions", "insert into public.support_messages"]) {
+      expect(code.indexOf(mutation), mutation).toBeGreaterThan(guard);
+    }
+  });
+
   it("판정 DB 함수: 답변 기록 → 문의 종료(처리 완료와 같은 칸) · 「처리 완료」 대기열 알림 없음 · 이미 판정(409)이면 답변 전에 끝", () => {
     const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202240200_community_appeal_decisions_sanction_period.sql"), "utf8");
     const decide = sql.slice(

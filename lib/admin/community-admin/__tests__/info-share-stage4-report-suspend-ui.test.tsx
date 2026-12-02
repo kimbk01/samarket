@@ -145,7 +145,7 @@ describe("신고 인정 + 계정 정지 (S1)", () => {
 
   it("신고 대상 계정 상태를 정보 공유 회원 상세 API 로 읽고 공통 판정을 거친다 — 이미 정지·최고 관리자·본인이면 비활성 + 이유", async () => {
     const box = await openResolveAndPickSuspend();
-    expect(calls.some((c) => c.url === `/api/admin/community/members/${AUTHOR}?limit=1`)).toBe(true);
+    expect(calls.some((c) => c.url === `/api/admin/community/members/${AUTHOR}?fields=account`)).toBe(true);
     expect(box.disabled).toBe(false);
 
     for (const [label, setup] of [

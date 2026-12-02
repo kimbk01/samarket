@@ -89,6 +89,7 @@ export const copyAdminInfoShareScopeJMessages = {
     admin_info_share_appeal_err_invalid_reference: "이의 대상이 맞지 않습니다.",
     admin_info_share_appeal_err_rpc_missing: "판정 기능이 아직 켜지지 않았습니다. 관리자에게 알려 주세요.",
     admin_info_share_appeal_err_reason_required: "사유를 2자 이상 적어 주세요.",
+    admin_info_share_appeal_err_reply_case_closed: "끝난 문의라 답변은 보낼 수 없습니다. 답변 칸을 비우고 판정해 주세요.",
 
     // ── 활동 제한·경고 (C9)
     admin_info_share_restrict_detail: "상세",
@@ -218,6 +219,7 @@ export const copyAdminInfoShareScopeJMessages = {
     admin_info_share_appeal_err_invalid_reference: "The appeal target doesn't match.",
     admin_info_share_appeal_err_rpc_missing: "Deciding isn't turned on yet. Tell an admin.",
     admin_info_share_appeal_err_reason_required: "Enter a reason (2+ characters).",
+    admin_info_share_appeal_err_reply_case_closed: "This inquiry is closed, so it can't take a reply. Clear the reply and decide.",
 
     admin_info_share_restrict_detail: "Details",
     admin_info_share_restrict_col_select: "Select",

@@ -14,6 +14,7 @@ import { appendUserNotification } from "@/lib/notifications/append-user-notifica
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
+import { translate } from "@/lib/i18n/messages";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
 import {
   COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS,
@@ -179,15 +180,23 @@ const APPEAL_EFFECT_KEYS = {
   replied: "notify_community_appeal_effect_replied",
 } as const;
 
-/** 실제 일어난 일만 순서대로 (제재 → 글 → 댓글 → 답변) */
-export function communityAppealEffectKeys(e: CommunityAppealDecisionEffects): (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS][] {
-  const out: (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS][] = [];
-  if (e.sanctionLifted === "restriction") out.push(APPEAL_EFFECT_KEYS.restriction);
-  if (e.sanctionLifted === "warning") out.push(APPEAL_EFFECT_KEYS.warning);
-  if (e.postRestored) out.push(APPEAL_EFFECT_KEYS.post);
-  if (e.commentRestored) out.push(APPEAL_EFFECT_KEYS.comment);
-  if (e.replied) out.push(APPEAL_EFFECT_KEYS.replied);
-  return out;
+type AppealEffectKey = (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS];
+
+/**
+ * 본문 자리별 효과 키 — 본문 틀 `…{reason}{sanctionEffect}{contentEffect}{replyEffect}` 의 자리마다 키 1개(없으면 자리 비움).
+ * 저장은 meta `varKeys`(자리 → 키) + 빈 자리는 `vars` 의 "" — 다시 그릴 때 보는 사람 언어로 키를 번역한다(`renderNotificationCopyFromMeta`).
+ */
+export function communityAppealEffectSlots(e: CommunityAppealDecisionEffects): {
+  sanctionEffect: AppealEffectKey | null;
+  contentEffect: AppealEffectKey | null;
+  replyEffect: AppealEffectKey | null;
+} {
+  return {
+    sanctionEffect:
+      e.sanctionLifted === "restriction" ? APPEAL_EFFECT_KEYS.restriction : e.sanctionLifted === "warning" ? APPEAL_EFFECT_KEYS.warning : null,
+    contentEffect: e.postRestored ? APPEAL_EFFECT_KEYS.post : e.commentRestored ? APPEAL_EFFECT_KEYS.comment : null,
+    replyEffect: e.replied ? APPEAL_EFFECT_KEYS.replied : null,
+  };
 }
 
 /**
@@ -212,8 +221,20 @@ export async function notifyCommunityAppealDecided(
   const lang = await loadNotificationUserLanguage(sb, uid);
   const reason = clip(args.reason) || "-";
   const keys = COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[args.decision];
-  const effectKeys = communityAppealEffectKeys(args.effects ?? {});
-  const effects = effectKeys.map((k) => ` ${notifySafeT(lang, k)}`).join("");
+  const slots = communityAppealEffectSlots(args.effects ?? {});
+  const slotNames = ["sanctionEffect", "contentEffect", "replyEffect"] as const;
+  /** 발송 문장(받는 사람 언어) — 빈 자리는 "" */
+  const vars: Record<string, string> = { reason };
+  /** 저장 메타 — 빈 자리는 vars "", 있는 자리는 varKeys(키) → 다시 그릴 때 보는 사람 언어로 */
+  const storedVars: Record<string, string> = { reason };
+  const varKeys: Partial<Record<(typeof slotNames)[number], AppealEffectKey>> = {};
+  for (const name of slotNames) {
+    const k = slots[name];
+    // 효과 문장은 앞 공백이 붙은 문장이라 공백을 지우는 notifySafeT 대신 translate(다시 그리기와 같은 함수)
+    vars[name] = k ? translate(lang, k) : "";
+    storedVars[name] = "";
+    if (k) varKeys[name] = k;
+  }
   await appendUserNotification(sb, {
     user_id: uid,
     notification_type: "system",
@@ -222,14 +243,16 @@ export async function notifyCommunityAppealDecided(
     ref_id: caseId,
     dedupe_key: `community_appeal_decided:${uid}:${caseId}`,
     title: notifySafeT(lang, keys.title),
-    body: notifySafeT(lang, keys.body, { vars: { reason, effects } }),
+    body: notifySafeT(lang, keys.body, { vars }),
     link_url: buildSupportCaseRoute(caseId),
     meta: {
       kind: "community_sanction",
       action: `appeal_${args.decision}`,
       support_case_id: caseId,
-      effect_keys: effectKeys,
-      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: { reason, effects } }),
+      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: storedVars }),
+      // varKeys 를 직접 넣는다 — notificationCopyMeta 의 varKeys 는 대체 이름 표시(peerFallback)를 함께 켜서 사유 글이 대체 이름과
+      // 같으면 바뀔 수 있다. 다시 그리기는 peerFallback 없이도 varKeys 를 번역한다(renderNotificationCopyFromMeta).
+      ...(Object.keys(varKeys).length > 0 ? { varKeys } : {}),
     },
   });
 }

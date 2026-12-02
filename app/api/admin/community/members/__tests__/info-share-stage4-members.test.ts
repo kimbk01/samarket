@@ -180,6 +180,26 @@ describe("회원 목록 일괄 경고·활동 제한 = 제한 목록과 같은 A
   });
 });
 
+describe("회원 상세 API ?fields=account — 계정 상태만", () => {
+  it("프로필(상태)·관리자 역할 2건만 읽고 account 만 돌려준다 · 없는 회원 404", async () => {
+    handler = (c) =>
+      c.table === "profiles"
+        ? { data: { id: id(5), status: "suspended", deleted_at: null }, error: null }
+        : c.table === "admin_memberships"
+          ? { data: null, error: null }
+          : { data: [], error: null };
+    const res = await detailGet(req(`https://x.test/api/admin/community/members/${id(5)}?fields=account`), params("userId", id(5)));
+    expect(res.status).toBe(200);
+    const j = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(j).sort()).toEqual(["account", "ok", "userId"]);
+    expect((j.account as Record<string, unknown>).key).toBe("suspended");
+    expect([...new Set(fake.calls.map((c) => c.table))].sort()).toEqual(["admin_memberships", "profiles"]);
+    expect(fake.calls.find((c) => c.table === "profiles")?.selectCols).toBe("id, status, deleted_at");
+    handler = () => ({ data: null, error: null });
+    expect((await detailGet(req(`https://x.test/api/admin/community/members/${id(6)}?fields=account`), params("userId", id(6)))).status).toBe(404);
+  });
+});
+
 describe("메모 시트 「쪽지 쓰기」 = 정보 공유 고객지원 범위판", () => {
   it("공통 /admin/support 로 나가지 않고 /admin/community/support 에서 그 회원(검색어 = 회원 id) 문의 전체", () => {
     const href = communityMemberNoteComposeHref(id(7));

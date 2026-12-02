@@ -1,6 +1,6 @@
 /**
  * GET /api/admin/community/members/{userId} — 작성자 시트 (설계 §C-10). 읽기 전용.
- * query: limit(구역별 최근 행 수, 기본 20 · 최대 50)
+ * query: limit(구역별 최근 행 수, 기본 20 · 최대 50) · fields=account → { ok, userId, account } 만 (프로필 상태 + 관리자 역할 2건)
  * → { ok, userId, profile, account, summary, posts, comments, reportsReceived, reportsMade, sanctions, points, promotions, sectionErrors }
  *   구역 값이 null = 「확인 불가」 (0/빈 목록으로 대체하지 않는다).
  *   account = 계정 상태(공통 회원 상세와 같은 판정 `memberDetailLifecycleFromModeration`) + 대상 관리자 역할 — 화면의 계정 조치(정지·해제·차단·탈퇴)는
@@ -33,6 +33,26 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   const limit = Number.isFinite(limRaw) && limRaw > 0 ? Math.min(limRaw, 50) : 20;
 
   const sb = gate.sb;
+
+  // `?fields=account` — 계정 상태만 (신고 인정 시트의 「계정 정지도 함께」 공통 판정용 · 재감사 낮음 3).
+  // 프로필(상태·탈퇴 시각) + 관리자 역할 2건만 읽고 다른 구역은 조회하지 않는다.
+  if (req.nextUrl.searchParams.get("fields") === "account") {
+    const [p, m] = await Promise.all([
+      sb.from("profiles").select("id, status, deleted_at").eq("id", userId).maybeSingle(),
+      sb.from("admin_memberships").select("role").eq("user_id", userId).eq("status", "active").maybeSingle(),
+    ]);
+    if (p.error) return communityReadError("profile_unavailable", 500);
+    if (!p.data) return communityReadError("not_found", 404);
+    const row = p.data as { status?: string | null; deleted_at?: string | null };
+    const mem = m as Res<{ role?: string | null }>;
+    return NextResponse.json({
+      ok: true,
+      userId,
+      account: communityMemberAccountState(row.status, row.deleted_at, mem.error ? undefined : (mem.data?.role ?? null)),
+      ...(mem.error ? { sectionErrors: [`admin_membership:${mem.error.message ?? "error"}`] } : {}),
+    });
+  }
+
   const sectionErrors: string[] = [];
   const take = <T,>(name: string, r: Res<T>): T | null => {
     if (r.error) {

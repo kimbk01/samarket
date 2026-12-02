@@ -23,6 +23,7 @@ import {
   notifyCommunitySanction,
 } from "@/lib/notifications/notify-community-moderation";
 import { COMMUNITY_AUTO_NOTIFICATION_ROWS } from "@/lib/notifications/community-auto-notification-keys";
+import { renderNotificationCopyFromMeta } from "@/lib/notifications/notification-stored-copy";
 import { supportContextFromEnterQuery } from "@/lib/support/support-enter-href";
 import { isSupportCaseAppeal } from "@/lib/support/support-community-filter";
 import { SUPPORT_CATEGORY_REGISTRY } from "@/lib/support/support-category-registry";
@@ -111,12 +112,23 @@ describe("B5 이의신청 링크 참조", () => {
       title: "이의신청이 받아들여졌습니다",
     });
     expect(appended[0].body).toBe("검토 결과 이의신청을 받아들였습니다. 사유: 오해 활동 제한이 해제됐습니다. 숨긴 글이 다시 공개됐습니다. 답변이 등록됐습니다.");
-    expect((appended[0].meta as Record<string, unknown>).effect_keys).toEqual([
-      "notify_community_appeal_effect_restriction_lifted",
-      "notify_community_appeal_effect_post_restored",
-      "notify_community_appeal_effect_replied",
-    ]);
+    // 효과는 키로 저장 — 다시 그릴 때 보는 사람 언어로 (언어를 바꿔도 섞이지 않음)
+    const meta = appended[0].meta as Record<string, unknown>;
+    expect(meta.varKeys).toEqual({
+      sanctionEffect: "notify_community_appeal_effect_restriction_lifted",
+      contentEffect: "notify_community_appeal_effect_post_restored",
+      replyEffect: "notify_community_appeal_effect_replied",
+    });
+    expect(meta.peerFallback).toBeUndefined();
+    expect(renderNotificationCopyFromMeta("en", meta, "body")).toBe(
+      "We reviewed your appeal and accepted it. Reason: 오해 Your restriction was lifted. Your hidden post is visible again. We replied to your inquiry."
+    );
+    expect(renderNotificationCopyFromMeta("ko", meta, "body")).toBe(appended[0].body);
     expect(appended[1]).toMatchObject({ title: "이의신청 검토 결과를 알려 드립니다", body: "검토 결과 기존 조치를 유지합니다. 사유: -" });
+    // 효과 없는 판정 — 빈 자리는 "" 로 저장돼 다시 그려도 틀 글자({…})가 남지 않는다
+    expect(renderNotificationCopyFromMeta("en", appended[1].meta as Record<string, unknown>, "body")).toBe(
+      "We reviewed your appeal and kept the decision. Reason: -"
+    );
     expect((appended[1].meta as Record<string, unknown>).action).toBe("appeal_rejected");
     const ids = COMMUNITY_AUTO_NOTIFICATION_ROWS.map((r) => r.id);
     expect(ids).toEqual(expect.arrayContaining(["appeal_accepted", "appeal_rejected"]));

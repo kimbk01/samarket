@@ -23,7 +23,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * 한 번(한 트랜잭션) → 커밋 뒤 감사·회원 알림 「판정 결과」 1건(해제·다시 공개·답변 등록을 본문에 합침 · 인정·기각 모두).
  * 판정 없는 「답변만 보내기」는 기존 고객지원 답변 API(`PATCH /api/admin/support/cases/:id` action=reply) 그대로.
  * 권한 = 정보 공유 제재(`moderation` = reports 키 — 해제 API 와 같은 가드) **그리고** 고객지원(`support` — 이 문의를 읽는 원본 가드).
- * → { ok, decision, sanctionRevoked, postRestored, commentRestored } · 409 conflict(이미 판정됨) · 404 · 400 not_appeal
+ * → { ok, decision, sanctionRevoked, postRestored, commentRestored, caseClosed, replied } · 409 conflict(이미 판정됨) · 404 · 400 not_appeal
+ *   · 400 reply_case_closed(닫힌 문의에는 답변을 받지 않음 — 고객지원 규칙과 같다, 판정은 답변 없이 가능)
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ caseId: string }> }) {
   const admin = await requireCommunityAdmin("moderation");

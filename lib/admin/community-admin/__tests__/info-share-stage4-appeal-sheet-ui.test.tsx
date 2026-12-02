@@ -182,7 +182,7 @@ describe("이의신청 판정 시트", () => {
     expect(writes[0].body).toEqual({ decision: "rejected", reason: "광고 글 맞음", reply: "검토 결과입니다" });
   });
 
-  it("판정 없이 닫힌 문의도 답변 칸이 있고 판정과 함께 보낸다", async () => {
+  it("닫힌 문의 = 답변 칸 숨김 + 안내 · 판정은 되고 reply 를 보내지 않는다 (고객지원 규칙)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init?: RequestInit) => {
@@ -194,18 +194,16 @@ describe("이의신청 판정 시트", () => {
       })
     );
     await render({ row: { ...ROW, status: "RESOLVED" } });
-    const ta = document.querySelector("textarea[data-appeal-sheet-draft]") as HTMLTextAreaElement;
-    expect(ta).toBeTruthy();
-    expect(button("admin_info_share_appeal_reply_only")!.disabled).toBe(true);
-    await act(async () => typeInto(ta, "늦었지만 답변"));
+    expect(document.querySelector("textarea[data-appeal-sheet-draft]")).toBeNull();
+    expect(both("admin_info_share_appeal_case_closed").some((txt) => (document.body.textContent ?? "").includes(txt))).toBe(true);
     await act(async () => {
       button("admin_info_share_appeal_accept")!.click();
     });
-    const r2 = [...document.querySelectorAll("textarea")].find((el) => !el.hasAttribute("data-appeal-sheet-draft")) as HTMLTextAreaElement;
+    const r2 = [...document.querySelectorAll("textarea")].at(-1) as HTMLTextAreaElement;
     await act(async () => typeInto(r2, "오해였음"));
     await confirmSheet("admin_info_share_appeal_accept");
     const writes = calls.filter((c) => c.method !== "GET");
     expect(writes.map((w) => w.url)).toEqual([`/api/admin/community/appeals/${CASE}/decide`]);
-    expect(writes[0].body).toMatchObject({ reply: "늦었지만 답변" });
+    expect(writes[0].body).toEqual({ decision: "accepted", reason: "오해였음" });
   });
 });

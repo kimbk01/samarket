@@ -138,7 +138,7 @@ export function CommunityReportDecisionPanel({
   const suspendResult = useRef<{ ok: true } | { ok: false; code: string } | null>(null);
   /**
    * 계정 정지 선택지 = 회원 상세와 같은 공통 판정(`resolveMemberDetailActionPolicy` — 이미 정지·차단·탈퇴·최고 관리자·본인).
-   * 대상 회원 계정 상태 = 정보 공유 회원 상세 API(`/api/admin/community/members/[userId]` 의 account)를 「신고 인정」 시트를 열 때 1번.
+   * 대상 회원 계정 상태 = 정보 공유 회원 상세 API `?fields=account`(계정 상태만 · 프로필 + 관리자 역할 2건)를 「신고 인정」 시트를 열 때 1번.
    */
   const suspendTargetId = String(row?.post_author_id ?? "").trim();
   const [suspendAccountState, setSuspendAccountState] = useState<
@@ -154,7 +154,7 @@ export function CommunityReportDecisionPanel({
     setSuspendAccountState({ userId: suspendTargetId, status: "loading" });
     void (async () => {
       try {
-        const res = await fetch(`/api/admin/community/members/${encodeURIComponent(suspendTargetId)}?limit=1`, {
+        const res = await fetch(`/api/admin/community/members/${encodeURIComponent(suspendTargetId)}?fields=account`, {
           credentials: "include",
           cache: "no-store",
         });

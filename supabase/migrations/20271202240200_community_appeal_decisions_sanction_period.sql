@@ -120,6 +120,12 @@ begin
       'decision', v_dec.decision, 'decided_at', v_dec.decided_at, 'decided_by', v_dec.decided_by);
   end if;
 
+  -- 닫힌 문의(RESOLVED·ARCHIVED)에는 답변을 받지 않는다 — 고객지원 규칙(`support_append_message` 가 닫힌 문의 공개 답변 거부)과 같다.
+  -- 판정은 할 수 있고, 답변을 함께 보내면 무시하지 않고 거부한다(아무것도 바꾸기 전에).
+  if v_reply is not null and v_case.status in ('RESOLVED', 'ARCHIVED') then
+    return jsonb_build_object('ok', false, 'error', 'reply_case_closed');
+  end if;
+
   if coalesce(v_case.reference_id, '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
     return jsonb_build_object('ok', false, 'error', 'invalid_reference');
   end if;
@@ -219,8 +225,8 @@ begin
   v_now := clock_timestamp();
 
   -- 관리자 답변(선택) — 기존 관리자 답변(`support_append_message` ADMIN·PUBLIC)과 같은 표·칸·문의 갱신을 같은 트랜잭션에서.
-  -- 그 함수를 부르지 않고 직접 쓰는 이유: 그 함수는 닫힌 문의(RESOLVED·ARCHIVED)의 공개 답변을 거부하는데, 판정은 판정 없이 이미
-  -- 닫힌 이의신청에도 해야 하고(재감사 낮음 2) 답변은 판정과 함께 남아야 한다. 판정이 conflict(409)면 위에서 이미 끝나 답변도 없다.
+  -- 여기 오는 답변은 열린 문의 것뿐이다(닫힌 문의 답변은 위에서 reply_case_closed). 그 함수 대신 직접 쓰는 이유: 같은 잠금·트랜잭션
+  -- 안에서 판정 기록 뒤에 남기려는 것 — 판정이 conflict(409)면 위에서 이미 끝나 답변도 없다.
   -- 답변 알림(support_admin_replied)은 따로 만들지 않는다 — 회원 알림은 웹이 보내는 「판정 결과」 1건(답변 등록 포함).
   if v_reply is not null then
     insert into public.support_messages (case_id, sender_type, sender_user_id, sender_admin_id, message_type, body, created_at)

@@ -70,6 +70,7 @@ const APPEAL_ERROR_KEY: Record<string, MessageKey> = {
   invalid_reference: "admin_info_share_appeal_err_invalid_reference",
   rpc_missing: "admin_info_share_appeal_err_rpc_missing",
   reason_required: "admin_info_share_appeal_err_reason_required",
+  reply_case_closed: "admin_info_share_appeal_err_reply_case_closed",
 };
 
 function withAppealMessage(result: CommunitySheetResult, t: Translate): CommunitySheetResult {
@@ -143,8 +144,8 @@ export function CommunityAppealSheet({
   const caseStatus = detail?.status ?? row.status;
   const open = caseStatus === "OPEN" || caseStatus === "WAITING_ADMIN" || caseStatus === "WAITING_USER";
   const decided = Boolean(row.decision);
-  /** 답변 칸 — 열린 문의(답변만 보내기·판정과 함께) 또는 판정 전 닫힌 문의(판정과 함께만 — 판정 함수가 기록) */
-  const canAttachReply = open || !decided;
+  /** 답변 칸 — 열린 문의만 (닫힌 문의는 고객지원 규칙대로 답변 없음 · 판정은 가능) */
+  const canAttachReply = open;
 
   /** 답변 1건 보내기 — 고객지원 화면과 같은 본문·같은 재시도 규칙. 성공이면 true */
   const sendReply = async (text: string): Promise<{ ok: boolean; code?: string }> => {
@@ -204,7 +205,7 @@ export function CommunityAppealSheet({
         rows={[
           { label: t("admin_info_share_appeal_col_member"), value: row.requester_display_name?.trim() || t("admin_community_support_no_name") },
           { label: t("admin_info_share_appeal_row_target"), value: communityAppealTargetText(row, t, ko) },
-          ...(reply ? [{ label: t("admin_info_share_appeal_row_reply"), value: reply }] : []),
+          ...(reply && open ? [{ label: t("admin_info_share_appeal_row_reply"), value: reply }] : []),
         ]}
         notice={accepted ? t("admin_info_share_appeal_accept_notice") : t("admin_info_share_appeal_reject_notice")}
         reason={{ minLength: COMMUNITY_ADMIN_REASON_MIN_LENGTH, placeholder: t("admin_info_share_appeal_reason_placeholder") }}
@@ -213,12 +214,12 @@ export function CommunityAppealSheet({
         onClose={() => setDeciding(null)}
         onSubmit={async (reason) => {
           if (!canDecide) return { ok: false, status: 403, code: "forbidden" };
-          // 답변은 판정 DB 함수가 같은 트랜잭션에서 공개 답변으로 기록한다(판정 409 = 답변도 없음 · 닫힌 문의도 가능).
+          // 답변은 판정 DB 함수가 같은 트랜잭션에서 공개 답변으로 기록한다(판정 409 = 답변도 없음 · 닫힌 문의는 답변 없이 판정만).
           // 회원 알림은 「판정 결과」 1건(답변 등록 포함) — 답변 알림을 따로 보내지 않는다.
           const { result, json } = await communityActionFetch(
             `/api/admin/community/appeals/${encodeURIComponent(row.id)}/decide`,
             "POST",
-            { decision: deciding, reason, ...(reply ? { reply } : {}) }
+            { decision: deciding, reason, ...(reply && open ? { reply } : {}) }
           );
           if (result.ok) setDraft("");
           lastJson.current = json;
