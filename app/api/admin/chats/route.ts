@@ -9,6 +9,9 @@ import { requireSupabaseEnv } from "@/lib/env/runtime";
 import { attachTradeMessengerRoomsToLegacyList } from "@/lib/admin-chats/trade-messenger-list";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 
+/** PostgREST 기본 max-rows — 이 이상이면 잘렸을 수 있다 */
+const LEGACY_COUNT_ROW_CAP = 1000;
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -19,7 +22,6 @@ const DB_ROOM_STATUS: Record<string, RoomStatus> = {
   closed: "archived",
 };
 
-const MESSAGE_COUNT_BATCH = 25;
 
 /**
  * 관리자 채팅 목록 (서비스 롤) — 관리자 세션
@@ -60,7 +62,7 @@ export async function POST(req: NextRequest) {
 
   if (roomErr) {
     return NextResponse.json(
-      { error: roomErr.message ?? await adminServerText("admin_api_chat_list_failed") },
+      { error: await adminServerText("admin_api_chat_list_failed") },
       { status: 500 }
     );
   }
@@ -76,17 +78,33 @@ export async function POST(req: NextRequest) {
   );
 
   const roomIds = rooms.map((r: { id: string }) => r.id);
+  /**
+   * 최종 감사 B1: 방마다 count 1회(최대 200회 N+1) → 방 묶음(120개)마다 방 id 만 읽어 서버에서 센다.
+   * 옛 거래 채팅 메시지는 운영 361건(2026-12-02) — 묶음 2회로 끝난다.
+   */
   const countByRoom: Record<string, number> = {};
-  for (const batch of chunkIds(roomIds, MESSAGE_COUNT_BATCH)) {
-    await Promise.all(
-      batch.map(async (rid) => {
-        const { count } = await sb
-          .from("product_chat_messages")
-          .select("id", { count: "exact", head: true })
-          .eq("product_chat_id", rid);
-        countByRoom[rid] = count ?? 0;
-      })
-    );
+  const countChunks = chunkIds(roomIds, CHAT_ROOM_ID_IN_CHUNK_SIZE);
+  const countResults = await Promise.all(
+    countChunks.map((idChunk) => sb.from("product_chat_messages").select("product_chat_id").in("product_chat_id", idChunk))
+  );
+  for (let i = 0; i < countResults.length; i += 1) {
+    const msgRows = (countResults[i].data ?? []) as Array<{ product_chat_id: string | null }>;
+    if (msgRows.length >= LEGACY_COUNT_ROW_CAP) {
+      /** 한 번에 읽는 행 상한(PostgREST max-rows 1000)에 닿으면 그 묶음만 예전처럼 방별 정확한 건수 */
+      await Promise.all(
+        countChunks[i].map(async (rid) => {
+          const { count } = await sb
+            .from("product_chat_messages")
+            .select("id", { count: "exact", head: true })
+            .eq("product_chat_id", rid);
+          countByRoom[rid] = count ?? 0;
+        })
+      );
+      continue;
+    }
+    for (const m of msgRows) {
+      if (m.product_chat_id) countByRoom[m.product_chat_id] = (countByRoom[m.product_chat_id] ?? 0) + 1;
+    }
   }
 
   const reportCountByRoom: Record<string, number> = {};

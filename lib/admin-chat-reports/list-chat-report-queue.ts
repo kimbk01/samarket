@@ -149,7 +149,9 @@ export function chatReportQueueRpcArgs(
 
 export async function listChatReportQueue(
   input: ChatReportQueueQuery,
-  page: { limit: number; offset: number }
+  page: { limit: number; offset: number },
+  /** totalOnly: 건수만 필요할 때(대시보드 유형별 수) — 이름·모임·방 종류 꾸미기 조회를 하지 않는다 (최종 감사 B6) */
+  opts?: { totalOnly?: boolean }
 ): Promise<ChatReportQueuePage> {
   const sb = getSupabaseServer();
   // 검색어가 UUID 면 방·회원 대상(target)과 같은 조건, 아니면 신고자·피신고자 닉네임.
@@ -172,6 +174,9 @@ export async function listChatReportQueue(
     .map(mapChatReportQueueRpcRow)
     .filter((r): r is ChatReportQueueRow => r != null);
   const total = Number(payload.total);
+  if (opts?.totalOnly) {
+    return { ...empty, rows, total: Number.isFinite(total) && total >= 0 ? total : rows.length };
+  }
 
   const userIds = [...new Set(rows.flatMap((r) => [r.reporterId ?? "", r.reportedUserId ?? ""]).filter(Boolean))];
   if (userIds.length) {

@@ -164,8 +164,17 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const [memoSaving, setMemoSaving] = useState(false);
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** 최종 감사 B11: 늦게 온 이전 응답이 최신 화면을 덮지 않게 — 마지막 요청 번호만 반영 */
+  const refreshSeqRef = useRef(0);
+  /** 화면을 여는(조용하지 않은) 요청이 진행 중이면 실시간 조용한 새로 고침은 건너뛴다 — 그 요청이 최신 값을 가져온다 */
+  const loadingInFlightRef = useRef(false);
   const refresh = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (silent && loadingInFlightRef.current) return;
+    const seq = ++refreshSeqRef.current;
+    if (!silent) {
+      loadingInFlightRef.current = true;
+      setLoading(true);
+    }
     try {
       const reason = viewReasonRef.current;
       const qs = reason ? `?${CHAT_ADMIN_REASON_QUERY_PARAM}=${encodeURIComponent(reason)}` : "";
@@ -173,6 +182,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as DetailResponse;
+      if (seq !== refreshSeqRef.current) return;
       if (res.ok && json.ok) {
         setForbiddenCode(null);
         setLoadError(null);
@@ -189,7 +199,11 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
     } catch {
       if (!silent) setLoadError({ code: "network_error" });
     } finally {
-      if (!silent) setLoading(false);
+      /** 조용한 요청은 화면 여는 요청을 앞지를 수 없으므로(위에서 건너뜀), 마지막 화면 여는 요청이 로딩을 끈다 */
+      if (!silent && seq === refreshSeqRef.current) {
+        loadingInFlightRef.current = false;
+        setLoading(false);
+      }
     }
   }, [roomId]);
 
@@ -235,11 +249,16 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
+    /**
+     * 최종 감사 B4: 이벤트마다 상세 전체(~16회 조회)를 다시 받지 않게 — 2초 안의 변경은 1번으로 묶는다
+     * (예전: 300ms 마다 미뤄지는 방식이라 대화 중인 방에서는 메시지마다 다시 받았다).
+     */
     const scheduleRefresh = () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      if (refreshTimeoutRef.current) return;
       refreshTimeoutRef.current = setTimeout(() => {
+        refreshTimeoutRef.current = null;
         void refresh(true);
-      }, 300);
+      }, 2000);
     };
     const channel: RealtimeChannel = sb
       .channel(`admin-community-messenger-room:${roomId}`, messengerPrivateBroadcastChannelOptions())
@@ -257,16 +276,11 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         },
         scheduleRefresh
       )
-      .on(
-        // C-20: audit_logs 전체가 아니라 이 방을 대상으로 한 기록만.
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "audit_logs", filter: `target_id=eq.${roomId}` },
-        scheduleRefresh
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_messenger_reports", filter: `room_id=eq.${roomId}` }, scheduleRefresh)
+      /** audit_logs·reports 는 운영 실시간 전송 표에 없어 이벤트가 오지 않는다(2026-12-02 확인) — 구독하지 않음. 조치 뒤에는 시트가 직접 새로 고침 */
       .subscribe();
     return () => {
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
       void sb.removeChannel(channel);
     };
   }, [refresh, roomId]);

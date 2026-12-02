@@ -1198,7 +1198,9 @@ export async function getAdminCommunityMessengerRoomDetail(
     }
   }
 
-  const [{ data: participantData }, messagePage, { data: callData }, { data: reportData }, { data: sessionData }, { data: sessionParticipantData }, { data: auditData }] = await Promise.all([
+  /** 최종 감사 B3: 역링크(방 행만 필요)는 아래 묶음과 동시에 시작 */
+  const domainRefPromise = resolveAdminCmRoomDomainRef(room);
+  const [{ data: participantData }, messagePage, { data: callData }, { data: reportData }, { data: sessionData }, { data: sessionParticipantData }] = await Promise.all([
     (sb() as any)
       .from("community_messenger_participants")
       .select("id, room_id, user_id, role, unread_count, joined_at, last_read_at, store_order_role, left_at")
@@ -1207,7 +1209,7 @@ export async function getAdminCommunityMessengerRoomDetail(
     // telRING SSOT: 통화 기록 = 통화 세션 (통화 기록·강제 종료 화면과 같은 시간 기준)
     (sb() as any)
       .from("community_messenger_call_sessions")
-      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, ended_reason, created_at, answered_at, ended_at")
+      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, ended_reason, started_at, created_at, answered_at, ended_at")
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(80),
@@ -1217,6 +1219,7 @@ export async function getAdminCommunityMessengerRoomDetail(
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(120),
+    /** 진행 중 통화는 따로 — 오래전에 끝나지 않고 남은 통화(강제 종료 대상)가 최근 80건 밖에 있어도 보이게 */
     (sb() as any)
       .from("community_messenger_call_sessions")
       .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, started_at, answered_at, ended_at, created_at")
@@ -1230,13 +1233,6 @@ export async function getAdminCommunityMessengerRoomDetail(
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(80),
-    (sb() as any)
-      .from("audit_logs")
-      .select("id, actor_type, actor_id, target_type, target_id, action, before_json, after_json, ip, created_at")
-      .eq("target_type", "community_messenger_call_session")
-      .eq("action", "admin.force_end_call_session")
-      .order("created_at", { ascending: false })
-      .limit(80),
   ]);
 
   const participants = (participantData ?? []) as ParticipantRow[];
@@ -1245,11 +1241,20 @@ export async function getAdminCommunityMessengerRoomDetail(
   const reports = (reportData ?? []) as ReportRow[];
   const sessions = (sessionData ?? []) as CallSessionRow[];
   const sessionParticipants = (sessionParticipantData ?? []) as CallSessionParticipantRow[];
-  const auditRows = ((auditData ?? []) as AuditRow[]).filter((row) => {
-    const beforeRoomId = t(row.before_json?.roomId);
-    const afterRoomId = t(row.after_json?.roomId);
-    return beforeRoomId === roomId || afterRoomId === roomId;
-  });
+  /** 강제 종료 감사 = 이 방 통화 세션 id 로 바로 (예전: 플랫폼 전체 80건을 읽고 거름 — 이 방의 오래된 기록이 빠짐) */
+  const sessionIds = [...new Set([...callSessionRows.map((row) => row.id), ...sessions.map((row) => row.id)].filter(Boolean))];
+  const auditRows: AuditRow[] = sessionIds.length
+    ? (((
+        await (sb() as any)
+          .from("audit_logs")
+          .select("id, actor_type, actor_id, target_type, target_id, action, before_json, after_json, ip, created_at")
+          .eq("target_type", "community_messenger_call_session")
+          .in("target_id", sessionIds)
+          .eq("action", "admin.force_end_call_session")
+          .order("created_at", { ascending: false })
+          .limit(80)
+      ).data ?? []) as AuditRow[])
+    : [];
   const profileIds = [
     room.created_by ?? "",
     room.moderated_by ?? "",
@@ -1262,8 +1267,31 @@ export async function getAdminCommunityMessengerRoomDetail(
     ...reports.flatMap((report) => [report.reported_user_id ?? "", report.reporter_user_id, report.assigned_admin_id ?? ""]),
     ...auditRows.map((row) => row.actor_id ?? ""),
   ];
-  const profileMap = await getProfileMap(profileIds);
-  const summary = mapRoomSummary(room, participants, profileMap, await adminServerLanguage());
+  /** 프로필·언어·도메인 문맥은 서로 무관 — 동시에 (최종 감사 B3) */
+  const domainRef = await domainRefPromise;
+  const [profileMap, lang, ctx, actionAudits] = await Promise.all([
+    getProfileMap(profileIds),
+    adminServerLanguage(),
+    loadAdminRoomDomainContext(room, domainRef, participants),
+    /** 운영 열람·조치 기록 (최종 감사 A1) — 주소 길이 상한: 신고 50 · 메시지 60(신고된 메시지 먼저) · 현재 참여자 50 */
+    import("@/lib/admin-community-messenger/admin-room-action-audits")
+      .then(({ listAdminRoomActionAudits }) =>
+        listAdminRoomActionAudits(sb() as never, {
+          roomId,
+          reportIds: reports.slice(0, 50).map((r) => r.id),
+          messageIds: [
+            ...new Set([...reports.map((r) => t(r.message_id)).filter(Boolean), ...messages.map((m) => m.id)]),
+          ].slice(0, 60),
+          memberIds: participants
+            .filter((p) => !p.left_at)
+            .slice(0, 50)
+            .map((p) => p.user_id),
+          limit: 40,
+        })
+      )
+      .catch(() => []),
+  ]);
+  const summary = mapRoomSummary(room, participants, profileMap, lang);
   const roomMap = new Map([[room.id, summary]]);
   const participantsBySession = new Map<string, CallSessionParticipantRow[]>();
   for (const participant of sessionParticipants) {
@@ -1277,8 +1305,6 @@ export async function getAdminCommunityMessengerRoomDetail(
     reportCountByMessageId.set(report.message_id, (reportCountByMessageId.get(report.message_id) ?? 0) + 1);
   }
 
-  const domainRef = await resolveAdminCmRoomDomainRef(room);
-  const ctx = await loadAdminRoomDomainContext(room, domainRef, participants);
   const deletedBy: "admin" | "owner" | null = room.deleted_at
     ? room.deleted_by && (room.deleted_by === room.owner_user_id || room.deleted_by === room.created_by)
       ? "owner"
@@ -1358,25 +1384,7 @@ export async function getAdminCommunityMessengerRoomDetail(
     reports: reports.map((report) => mapReport(report, roomMap, profileMap)),
   };
 
-  // 운영 열람·조치 기록 (admin console only; not user timeline) — audit_logs 1회
-  try {
-    const { listAdminRoomActionAudits } = await import("@/lib/admin-community-messenger/admin-room-action-audits");
-    detail.actionAudits = await listAdminRoomActionAudits(sb() as never, {
-      roomId,
-      /** 주소 길이 상한 — 신고 50 · 메시지 60(신고된 메시지 먼저) · 현재 참여자 50 */
-      reportIds: detail.reports.slice(0, 50).map((r) => r.id),
-      messageIds: [
-        ...new Set([
-          ...detail.reports.map((r) => r.messageId).filter((x): x is string => Boolean(x)),
-          ...detail.messages.map((m) => m.id),
-        ]),
-      ].slice(0, 60),
-      memberIds: detail.participants.filter((p) => !p.leftAt).slice(0, 50).map((p) => p.userId),
-      limit: 40,
-    });
-  } catch {
-    detail.actionAudits = [];
-  }
+  detail.actionAudits = actionAudits;
   return detail;
 }
 

@@ -80,9 +80,9 @@ describe("A4·A5 채팅 이용 제한 선택지", () => {
 describe("재감사 반영", () => {
   it("기록 조회 주소 길이 상한 — 신고 50·메시지 60(신고된 메시지 포함)·현재 참여자 50", () => {
     const svc = read("lib/admin-community-messenger/service.ts");
-    expect(svc).toContain("reportIds: detail.reports.slice(0, 50).map((r) => r.id)");
-    expect(svc).toContain("...detail.reports.map((r) => r.messageId)");
-    expect(svc).toContain("memberIds: detail.participants.filter((p) => !p.leftAt).slice(0, 50).map((p) => p.userId)");
+    expect(svc).toContain("reportIds: reports.slice(0, 50).map((r) => r.id)");
+    expect(svc).toContain("...reports.map((r) => t(r.message_id)).filter(Boolean)");
+    expect(svc).toMatch(/memberIds: participants\s*\.filter\(\(p\) => !p\.left_at\)\s*\.slice\(0, 50\)/);
   });
   it("제한 표시는 가장 긴 제한(영구 먼저) 기준, 친구 요청 거절도 참여자 줄에", () => {
     const svc = read("lib/admin-community-messenger/service.ts");

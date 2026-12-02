@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
+  actorHasChatAdmin,
   chatAdminReasonRequired,
-  requireChatAdmin,
   requireChatRoomAdminForRow,
   requireTradeChatAdmin,
 } from "@/lib/admin/chat-admin/chat-admin-guards";
@@ -123,9 +123,8 @@ export async function POST(req: NextRequest) {
     const admin = await requireChatRoomAdminForRow("community_messenger_reports", id);
     if (!admin.ok) return admin.response;
     // 채팅 이용 제한은 회원 전체(일반·그룹·거래 방)에 걸리므로 방 유형 권한(거래·배달)만으로는 안 된다 — `chats` 권한 필요
-    if (sanctions?.chatBan) {
-      const chatsGate = await requireChatAdmin();
-      if (!chatsGate.ok) return chatsGate.response;
+    if (sanctions?.chatBan && !actorHasChatAdmin(admin.actor)) {
+      return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "chats" }, { status: 403 });
     }
     const result = await runCmReportActionCas(admin.sb, req, {
       reportId: id,
