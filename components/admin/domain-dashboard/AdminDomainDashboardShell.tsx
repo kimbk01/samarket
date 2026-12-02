@@ -98,10 +98,17 @@ function ActionGrid({
           <>
           <div>
             <p className="mt-1 text-[14px] font-semibold text-sam-fg">{ko ? a.labelKo : a.labelEn}</p>
+            {(ko ? a.subKo : a.subEn) ? (
+              <p className="mt-1 sam-text-helper text-sam-muted" data-admin-domain-action-sub>
+                {ko ? a.subKo : a.subEn}
+              </p>
+            ) : null}
           </div>
           <div className="mt-3 flex items-center justify-between gap-2">
             {a.href ? (
-              <span className="text-[13px] font-semibold text-sam-primary">{ctaLabel}</span>
+              <span className="text-[13px] font-semibold text-sam-primary">
+                {(ko ? a.ctaKo : a.ctaEn) || ctaLabel}
+              </span>
             ) : (
               <span className="text-[13px] text-sam-muted">{tx(ko, "admin_domain_dashboard_list_coming_soon")}</span>
             )}
@@ -137,6 +144,64 @@ function ActionGrid({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** telRING SSOT: 현재 상태 표 — 숫자는 같은 조건 목록으로, 0 은 누를 수 없음 (시안 「대시보드」). */
+function StateMatrix({
+  matrix,
+  ko,
+  unavailableLabel,
+}: {
+  matrix: NonNullable<AdminDomainDashboardModel["stateMatrix"]>;
+  ko: boolean;
+  unavailableLabel: string;
+}) {
+  return (
+    <div className="space-y-1" data-admin-domain-state-matrix>
+      {(ko ? matrix.noteKo : matrix.noteEn) ? (
+        <p className="sam-text-helper text-sam-muted">{ko ? matrix.noteKo : matrix.noteEn}</p>
+      ) : null}
+      <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <table className="w-full min-w-[36rem] border-collapse text-left sam-text-body">
+          <thead className="border-b border-sam-border bg-sam-app text-xs font-medium text-sam-muted">
+            <tr>
+              <th className="px-3 py-2" />
+              {matrix.columns.map((c) => (
+                <th key={c.id} className="px-3 py-2">
+                  {ko ? c.labelKo : c.labelEn}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-sam-border-soft">
+            {matrix.rows.map((r) => (
+              <tr key={r.id} data-admin-domain-state-row={r.id}>
+                <th scope="row" className="px-3 py-2 font-medium text-sam-fg">
+                  {ko ? r.labelKo : r.labelEn}
+                </th>
+                {r.cells.map((cell, i) => (
+                  <td key={matrix.columns[i]?.id ?? i} className="px-3 py-2 tabular-nums">
+                    {cell.value == null ? (
+                      <span className="sam-text-helper font-bold text-sam-warning">{unavailableLabel}</span>
+                    ) : cell.href && cell.value > 0 ? (
+                      <Link href={cell.href} prefetch={false} className="font-semibold text-signature underline">
+                        {cell.value}
+                      </Link>
+                    ) : (
+                      <span className="text-sam-fg">{cell.value}</span>
+                    )}
+                    {(ko ? cell.noteKo : cell.noteEn) ? (
+                      <span className="ml-1 sam-text-xxs text-sam-muted">{ko ? cell.noteKo : cell.noteEn}</span>
+                    ) : null}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -229,7 +294,11 @@ export function AdminDomainDashboardShell({
         <h2 className="sam-text-body font-semibold text-sam-fg">
           {t("admin_domain_dashboard_current_state")}
         </h2>
-        <MetricGrid items={model.currentState} ko={ko} unavailableLabel={unavailableLabel} />
+        {model.stateMatrix ? (
+          <StateMatrix matrix={model.stateMatrix} ko={ko} unavailableLabel={unavailableLabel} />
+        ) : (
+          <MetricGrid items={model.currentState} ko={ko} unavailableLabel={unavailableLabel} />
+        )}
       </section>
 
       {model.domainHealth.length > 0 ? (

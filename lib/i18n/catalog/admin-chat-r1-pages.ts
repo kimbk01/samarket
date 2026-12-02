@@ -1,7 +1,6 @@
 /**
  * 채팅 Admin R1 — 메뉴·페이지·신고 큐 문구.
  */
-import { DIBAY_SERVICE_BRAND as B } from "../../brand/dibay-service-brand";
 export const adminChatR1CMessages = {
   ko: {
     // C-12 메신저 성능 — 인스턴스 표본 표기
@@ -50,15 +49,15 @@ export const adminChatR1CMessages = {
     admin_chat_s3_notice_unhide: "관리자 화면의 숨김 표시를 해제합니다.",
     admin_chat_s5_title: "신고 처리",
     admin_chat_s5_member_sanction_link: "회원 제재(정지·이용 제한)는 회원 상세에서 →",
-    admin_chat_report_source_messenger: B.LETARING,
-    admin_chat_report_source_trade_chat: "거래 채팅",
+    admin_chat_report_source_messenger: "앱 채팅방",
+    admin_chat_report_source_trade_chat: "옛 거래 채팅",
     admin_chat_report_source_trade_report: "거래 신고",
     admin_chat_s6_title: "영구 삭제 (레거시 기록)",
     admin_chat_s6_count: "삭제 건수",
     admin_chat_s6_notice:
       "되돌릴 수 없습니다. 신고가 연결된 방(연결된 레거시 방 포함)은 증거 보존을 위해 자동으로 제외됩니다. 사용자 앱에서 열리지 않는 레거시 기록만 대상입니다.",
     admin_chat_s6_done: "삭제를 처리했습니다. 신고가 연결된 방은 증거 보존을 위해 제외되었습니다 (작업 기록 참고).",
-    admin_chat_list_title_trade_legacy: "레거시 거래 기록",
+    admin_chat_list_title_trade_legacy: "옛 채팅 기록",
     admin_trade_flow_status_chatting: "대화 중",
     admin_trade_flow_status_seller_marked_done: "판매자 완료 (구매자 확인 대기)",
     admin_trade_flow_status_buyer_confirmed: "구매자 확인",
@@ -145,7 +144,7 @@ export const adminChatR1CMessages = {
     admin_chat_member_reports_link: "이 회원 관련 채팅 신고",
     // 채팅 신고 큐 (설계 §3-2)
     admin_chat_reports_desc:
-      `${B.LETARING}·거래 채팅(구)·거래 신고(채팅방·메시지)를 한 목록에서 처리합니다. 처리 대기는 먼저 들어온 신고부터 보여 줍니다.`,
+      "일반 1:1·그룹·거래·배달 주문 채팅 신고를 한 목록에서 처리합니다. 처리 대기는 먼저 들어온 신고부터 보여 줍니다.",
     admin_chat_reports_search_placeholder: "신고자·피신고자 닉네임 · 회원 ID · 방 ID",
     admin_chat_reports_filter_status: "처리 상태",
     admin_chat_reports_filter_source: "신고 원천",
@@ -251,15 +250,15 @@ export const adminChatR1CMessages = {
     admin_chat_s3_notice_unhide: "Removes the hidden mark in admin.",
     admin_chat_s5_title: "Handle report",
     admin_chat_s5_member_sanction_link: "Member sanctions (suspend / restrict) are on the member page →",
-    admin_chat_report_source_messenger: B.LETARING,
-    admin_chat_report_source_trade_chat: "Trade chat",
+    admin_chat_report_source_messenger: "App chat room",
+    admin_chat_report_source_trade_chat: "Old trade chat",
     admin_chat_report_source_trade_report: "Trade report",
     admin_chat_s6_title: "Delete permanently (legacy records)",
     admin_chat_s6_count: "Count",
     admin_chat_s6_notice:
       "This cannot be undone. Rooms with linked reports (including linked legacy rooms) are skipped to preserve evidence. Only legacy records that users cannot open are affected.",
     admin_chat_s6_done: "Deletion processed. Rooms with linked reports were skipped to preserve evidence (see audit log).",
-    admin_chat_list_title_trade_legacy: "Legacy trade records",
+    admin_chat_list_title_trade_legacy: "Old chat records",
     admin_trade_flow_status_chatting: "Chatting",
     admin_trade_flow_status_seller_marked_done: "Seller done (awaiting buyer)",
     admin_trade_flow_status_buyer_confirmed: "Buyer confirmed",
@@ -344,7 +343,7 @@ export const adminChatR1CMessages = {
     admin_chat_member_open_room: "Open room",
     admin_chat_member_reports_link: "Chat reports involving this member",
     admin_chat_reports_desc:
-      `${B.LETARING}, legacy trade chat and trade reports (chat rooms · messages) in one queue. Pending reports are shown oldest first.`,
+      "Handle 1:1, group, trade and delivery order chat reports in one list. Pending reports are shown oldest first.",
     admin_chat_reports_search_placeholder: "Reporter / reported nickname · member ID · room ID",
     admin_chat_reports_filter_status: "Status",
     admin_chat_reports_filter_source: "Source",

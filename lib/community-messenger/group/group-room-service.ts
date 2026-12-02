@@ -384,6 +384,47 @@ export async function kickGroupMember(input: {
   return { ok: true };
 }
 
+/**
+ * telRING 어드민 「그룹에서 내보내기」 (Owner 2026-12-02 · 설계 §6-4 S8) — 앱 내보내기(`kickGroupMember`)와 같은 처리
+ * (참여 종료 표시 · 멤버십 캐시 정리 · 방 안내 메시지 · 방 갱신 신호). 관리자는 참여자가 아니므로 역할 검사 대신:
+ * 그룹방만 · 삭제된 방 아님 · 모임 방 아님(모임 어드민에서) · 방장은 대상 아님.
+ */
+export async function adminKickGroupMember(input: {
+  adminUserId: string;
+  roomId: string;
+  targetUserId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const adminUserId = trimText(input.adminUserId);
+  const roomId = trimText(input.roomId);
+  const targetUserId = trimText(input.targetUserId);
+  if (!roomId || !targetUserId || !adminUserId) return { ok: false, error: GROUP_ROOM_ERROR.BAD_TARGET };
+  const sb = resolveGroupRoomSupabase();
+  if (!sb) return { ok: false, error: GROUP_ROOM_ERROR.MESSENGER_MIGRATION_REQUIRED };
+  const room = await fetchPrivateGroupRoom(sb, roomId);
+  if (!room) return { ok: false, error: GROUP_ROOM_ERROR.NOT_GROUP_ROOM };
+  if (roomDeletedError(room)) return { ok: false, error: GROUP_ROOM_ERROR.ROOM_DELETED };
+  const target = await fetchActiveParticipant(sb, roomId, targetUserId);
+  if (!target) return { ok: false, error: GROUP_ROOM_ERROR.TARGET_NOT_FOUND };
+  if (normalizeRole(target.role) === "owner") return { ok: false, error: "cannot_kick_owner" };
+  const left = await markParticipantLeft(sb, roomId, targetUserId);
+  if (!left.ok) return { ok: false, error: left.error ?? GROUP_ROOM_ERROR.KICK_FAILED };
+  try {
+    const { forgetMessengerRoomMembershipCache } = await import(
+      "@/lib/community-messenger/server/messenger-room-membership-cache"
+    );
+    forgetMessengerRoomMembershipCache(targetUserId, roomId);
+  } catch {
+    /* cache best-effort */
+  }
+  const targetMap = await fetchProfileLabels(sb, [targetUserId]);
+  await appendGroupMgmtSystemMessage(sb, {
+    actorUserId: adminUserId,
+    roomId,
+    ...cmMgmtMemberKickMessage(targetMap.get(targetUserId)),
+  });
+  return { ok: true };
+}
+
 export async function leaveGroupRoom(input: {
   userId: string;
   roomId: string;

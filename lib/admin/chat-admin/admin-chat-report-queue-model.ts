@@ -22,7 +22,8 @@ export type ChatReportSource = (typeof CHAT_REPORT_SOURCES)[number];
 export type ChatReportSourceFilter = ChatReportSource | "all";
 
 /** 운영 상태 묶음 — `open` = 처리 대기(접수 + 검토 중, 기본 보기 · 대시보드 「지금 처리할 일」과 동일). */
-export const CHAT_REPORT_STATUS_FILTERS = ["open", "received", "reviewing", "resolved", "dismissed", "all"] as const;
+/** telRING SSOT (2026-12-02): + 「제재 완료」(sanctioned — 처리 완료 중 제재가 있었던 신고) */
+export const CHAT_REPORT_STATUS_FILTERS = ["open", "received", "reviewing", "resolved", "sanctioned", "dismissed", "all"] as const;
 export type ChatReportStatusFilter = (typeof CHAT_REPORT_STATUS_FILTERS)[number];
 export type ChatReportBucket = "received" | "reviewing" | "resolved" | "dismissed";
 
@@ -59,6 +60,13 @@ const RAW_BY_SOURCE: Record<ChatReportSource, Record<ChatReportBucket, readonly 
   },
 };
 
+/** 「제재 완료」 원시 상태 — 앱 채팅방·거래 신고 `sanctioned`, 옛 거래 채팅 `actioned` (조치함). */
+const CHAT_REPORT_SANCTIONED_STATUSES: Record<ChatReportSource, readonly string[]> = {
+  messenger: ["sanctioned"],
+  trade_chat: ["actioned"],
+  trade_report: ["sanctioned"],
+};
+
 /** 서버 필터용 원시 상태 목록. `null` = 상태 조건 없음. */
 export function chatReportRawStatuses(
   source: ChatReportSource,
@@ -68,6 +76,7 @@ export function chatReportRawStatuses(
   const map = RAW_BY_SOURCE[source];
   // 「처리 대기」 = 대시보드 지표와 같은 단일 정의.
   if (filter === "open") return [...CHAT_REPORT_OPEN_STATUSES[source]];
+  if (filter === "sanctioned") return [...CHAT_REPORT_SANCTIONED_STATUSES[source]];
   return [...map[filter]];
 }
 

@@ -101,6 +101,20 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // telRING SSOT (2026-12-02): 판매자·구매자 = 닉네임 (예전: 회원 ID 앞 8자리만 — 옛 채팅 기록 화면 「e7098c15」)
+  const nickById = new Map<string, string>();
+  {
+    const ids = [
+      ...new Set((rooms as Array<{ seller_id?: string | null; buyer_id?: string | null }>).flatMap((r) => [r.seller_id, r.buyer_id]).filter(Boolean)),
+    ] as string[];
+    for (const chunk of chunkIds(ids, CHAT_ROOM_ID_IN_CHUNK_SIZE)) {
+      const { data: profs } = await sb.from("profiles").select("id, nickname, username").in("id", chunk);
+      for (const p of (profs ?? []) as Array<{ id: string; nickname?: string | null; username?: string | null }>) {
+        const label = (p.nickname ?? "").trim() || (p.username ?? "").trim();
+        if (label) nickById.set(p.id, label);
+      }
+    }
+  }
   const untitledPost = await adminServerText("admin_api_untitled_post");
   const list: AdminChatRoom[] = rooms.map(
     (r: {
@@ -120,9 +134,9 @@ export async function POST(req: NextRequest) {
         productTitle: post?.title ?? untitledPost,
         productThumbnail: "",
         buyerId: r.buyer_id,
-        buyerNickname: r.buyer_id.slice(0, 8),
+        buyerNickname: nickById.get(r.buyer_id) ?? r.buyer_id.slice(0, 8),
         sellerId: r.seller_id,
-        sellerNickname: r.seller_id.slice(0, 8),
+        sellerNickname: nickById.get(r.seller_id) ?? r.seller_id.slice(0, 8),
         lastMessage: r.last_message_preview ?? "",
         lastMessageAt: r.last_message_at ?? r.created_at,
         messageCount: countByRoom[r.id] ?? 0,

@@ -129,7 +129,9 @@ const DEFAULT_FILTERS: AdminChatFilters = {
 };
 
 function getInitialFilters(mode: ChatListMode): AdminChatFilters {
-  if (mode === "trade" || mode === "trade_legacy") return { ...DEFAULT_FILTERS, roomType: "item_trade" };
+  if (mode === "trade") return { ...DEFAULT_FILTERS, roomType: "item_trade" };
+  /** telRING SSOT: 옛 채팅 기록 = 거래 + 옛 일반·커뮤니티 채팅 (종류 필터는 `kind`) */
+  if (mode === "trade_legacy") return DEFAULT_FILTERS;
   if (mode === "reported") return { ...DEFAULT_FILTERS, reportedOnly: true };
   if (mode === "business") return DEFAULT_FILTERS;
   if (mode === "community") return { ...DEFAULT_FILTERS, roomType: "community" };
@@ -164,6 +166,8 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
   const urlStatus = (searchParams.get("status") ?? "").trim();
   const urlReported = searchParams.get("reported") === "1";
   const searchQuery = (searchParams.get("q") ?? "").trim();
+  const legacyKindRaw = (searchParams.get("kind") ?? "").trim();
+  const legacyKind: "" | "trade" | "general" = legacyKindRaw === "trade" || legacyKindRaw === "general" ? legacyKindRaw : "";
   const page = Math.max(1, Math.floor(Number(searchParams.get("page")) || 1));
   const filters = useMemo<AdminChatFilters>(() => {
     const base = getInitialFilters(mode);
@@ -227,16 +231,19 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
 
       if (mode === "trade_legacy") {
         // 설계 §3-6: 서버 단일 판정(`/api/admin/chats/trade-legacy`)의 방만 — 안내 줄 건수와 같은 기준.
-        const [a, b, legacy] = await Promise.all([
+        const [a, b, legacy, gen1, gen2] = await Promise.all([
           settleRooms(fetchAdminChatRoomsApi({ legacyOnly: true })),
           settleRooms(fetchAdminChatRoomsListApi({ roomType: "item_trade", legacyOnly: true })),
           fetch("/api/admin/chats/trade-legacy", { cache: "no-store" })
             .then((r) => r.json())
             .catch(() => null) as Promise<{ ok?: boolean; productChatIds?: string[]; chatRoomIds?: string[] } | null>,
+          // telRING SSOT (2026-12-02): 앱 채팅방이 없는 옛 일반·커뮤니티 채팅도 같은 목록에 (예전: 어디서도 안 보임 — 운영 12건)
+          settleRooms(fetchAdminChatRoomsListApi({ roomType: "general_chat", legacyOnly: true })),
+          settleRooms(fetchAdminChatRoomsListApi({ roomType: "community", legacyOnly: true })),
         ]);
         const keep = new Set([...(legacy?.productChatIds ?? []), ...(legacy?.chatRoomIds ?? [])]);
         fromProductChats = a.rows.filter((r) => keep.has(r.id));
-        fromChatRooms = b.rows.filter((r) => keep.has(r.id));
+        fromChatRooms = [...b.rows.filter((r) => keep.has(r.id)), ...gen1.rows, ...gen2.rows];
         anySourceOk = (a.ok || b.ok) && legacy?.ok === true;
       } else if (mode === "trade") {
         const [a, b] = await Promise.all([
@@ -317,10 +324,11 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
     };
   }, [mode, reloadToken, deepLink.postId]);
 
-  const filtered = useMemo(
-    () => filterAndSortChatRooms(rooms, filters, searchQuery),
-    [rooms, filters, searchQuery]
-  );
+  const filtered = useMemo(() => {
+    const list = filterAndSortChatRooms(rooms, filters, searchQuery);
+    if (mode !== "trade_legacy" || !legacyKind) return list;
+    return list.filter((r) => (legacyKind === "trade" ? r.roomType === "item_trade" : r.roomType !== "item_trade"));
+  }, [rooms, filters, searchQuery, mode, legacyKind]);
 
   const deepLinkedFiltered = useMemo(() => {
     if (!deepLinkActive) return filtered;
@@ -380,17 +388,6 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
     },
     [visibleFiltered]
   );
-
-  const hideSelectedFromListOnly = useCallback(() => {
-    if (selectedIds.size === 0) return;
-    setListHiddenIds((prev) => {
-      const next = new Set(prev);
-      selectedIds.forEach((id) => next.add(id));
-      return next;
-    });
-    setSelectedIds(new Set());
-    setActionMessage(t("admin_chat_hidden_list_only"));
-  }, [selectedIds, t]);
 
   /** 레거시 기록 — 영구 삭제는 시트 S6 (super_admin · 사유 10자 · DELETE 재입력, 서버가 증거 연결 방 제외). */
   const [hardDeleteItems, setHardDeleteItems] = useState<
@@ -564,7 +561,10 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
       <AdminPageHeader titleKey={getTitleKey(mode)} />
       {mode === "trade_legacy" && !loading && !loadFailed ? (
         <p className="sam-text-body-secondary text-sam-muted" data-admin-trade-legacy-count={rooms.length}>
-          {t("admin_chat_trade_legacy_count", { count: rooms.length })}
+          {t("admin_telring_legacy_desc", {
+            trade: rooms.filter((r) => r.roomType === "item_trade").length,
+            general: rooms.filter((r) => r.roomType !== "item_trade").length,
+          })}
         </p>
       ) : null}
       {deepLinkActive && deepLink.postId ? (
@@ -615,6 +615,7 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
         searchQuery={searchQuery}
         onFiltersChange={setFilters}
         onSearchChange={setSearchQuery}
+        legacyKind={mode === "trade_legacy" ? { value: legacyKind, onChange: (v) => updateUrl({ kind: v || null }) } : undefined}
       />
       {!loading ? (
         <div className="flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-body-secondary">
@@ -633,14 +634,6 @@ export function AdminChatListPage({ mode = "all" }: AdminChatListPageProps) {
           </AdminActionButton>
           <AdminActionButton disabled={selectedIds.size === 0 || actionBusy} onClick={() => setSelectedIds(new Set())}>
             {t("admin_chat_clear_selection")}
-          </AdminActionButton>
-          <AdminActionButton
-            variant="secondary"
-            disabled={selectedIds.size === 0 || actionBusy}
-            onClick={hideSelectedFromListOnly}
-            data-admin-mgmt-bulk-action="hide_list"
-          >
-            {t("admin_chat_remove_list_only")}
           </AdminActionButton>
           {mode === "trade" ? (
             <AdminActionButton

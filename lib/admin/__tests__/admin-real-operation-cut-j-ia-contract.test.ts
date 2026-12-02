@@ -29,6 +29,7 @@ import {
   CUT_J_J_AMD_4_MESSENGER_TREE,
   CUT_J_J_AMD_4_MOVED_INTO_MESSENGER,
   CUT_J_J_AMD_4_REDIRECTS,
+  CUT_J_TELRING_ROOM_TYPE_REDIRECTS,
   CUT_J_J_AMD_4_REMOVED_SECTIONS,
   CUT_J_J_AMD_4_REPOINTED_LEAVES,
   CUT_J_J_AMD_5_HIDDEN_LEAVES,
@@ -279,6 +280,12 @@ describe("CUT J IA separation hard lock", () => {
         "utf8"
       );
       expect(page).toContain(`redirect("${r.to}")`);
+    }
+    // telRING SSOT (Owner 2026-12-02): 유형별 옛 목록 주소는 딥링크를 유지한 채 채팅방 목록 한 주소로 이동
+    for (const r of CUT_J_TELRING_ROOM_TYPE_REDIRECTS) {
+      expect(leafPaths).not.toContain(r.from);
+      const page = readFileSync(path.join(ROOT, "app", ...r.from.slice(1).split("/"), "page.tsx"), "utf8");
+      expect(page).toContain(`chatRoomTypeListHref("${r.type}"`);
     }
   });
 

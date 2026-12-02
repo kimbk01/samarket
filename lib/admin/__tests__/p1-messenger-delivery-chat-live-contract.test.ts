@@ -14,10 +14,9 @@ function read(rel: string): string {
 }
 
 describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
-  it("general page wires AdminMessengerDomainRoomList general → general_direct", () => {
+  it("general page → 채팅방 목록 한 주소 (telRING SSOT 2026-12-02), list maps general → general_direct", () => {
     const src = read("app/admin/chats/general/page.tsx");
-    expect(src).toContain('mode="general"');
-    expect(src).toContain("AdminMessengerDomainRoomList");
+    expect(src).toContain('chatRoomTypeListHref("general_direct"');
     const list = read("components/admin/chats/AdminMessengerDomainRoomList.tsx");
     expect(list).toMatch(/general:\s*"general_direct"/);
     expect(list).toMatch(/group:\s*"group"/);
@@ -28,10 +27,9 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
     expect(list).not.toContain("data-admin-surface=\"hollow\"");
   });
 
-  it("group page is LIVE CM group (not AdminChatListPage hollow)", () => {
+  it("group page → 채팅방 목록 한 주소 (not AdminChatListPage hollow)", () => {
     const src = read("app/admin/chats/group/page.tsx");
-    expect(src).toContain('mode="group"');
-    expect(src).toContain("AdminMessengerDomainRoomList");
+    expect(src).toContain('chatRoomTypeListHref("group"');
     expect(src).not.toContain("AdminChatListPage");
   });
 
@@ -84,11 +82,11 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
 
   it("menu IA: general + group done; business alias on delivery-order-chats", () => {
     const general = findAdminMenuByKey(adminMenu, "chat-general");
-    expect(general?.path).toBe("/admin/chats/general");
-    expect(general?.matchPaths).toEqual(["/admin/chats/community"]);
+    expect(general?.path).toBe("/admin/chats?type=general_direct");
+    expect(general?.matchPaths).toEqual(["/admin/chats/general", "/admin/chats/community"]);
     expect(general?.status).toBe("done");
     const group = findAdminMenuByKey(adminMenu, "chat-group");
-    expect(group?.path).toBe("/admin/chats/group");
+    expect(group?.path).toBe("/admin/chats?type=group");
     expect(group?.status).toBe("done");
     expect(findAdminMenuByKey(adminMenu, "chat-community")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "chat-business")).toBeUndefined();

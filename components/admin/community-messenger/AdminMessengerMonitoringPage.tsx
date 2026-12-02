@@ -78,6 +78,9 @@ export function AdminMessengerMonitoringPage() {
 
   const apiRows = summary ? Object.entries(summary.apiByRoute) : [];
 
+  /** telRING SSOT (2026-12-02): 24시간 누적 표는 telRING 경로만 (메신저 방·메시지·통화·연락처) — 예전에는 앱 전체 경로가 섞였다. */
+  const telringRows = (durable && durable.ok ? durable.rows : []).filter((r) => /messenger|contacts/i.test(`${r.category}:${r.metric}`));
+
   return (
     <div className="space-y-6">
       <AdminPageHeader
@@ -140,7 +143,8 @@ export function AdminMessengerMonitoringPage() {
       </AdminCard>
 
       {/* 표본 카드는 불러온 뒤에만 — 불러오는 중·실패를 「기록 없음」으로 보이지 않는다. */}
-      {summary ? (
+      {/* telRING SSOT (2026-12-02): 서버 메모리 표본이 비어 있으면(운영 windowEvents 0) 표본 카드는 숨긴다 */}
+      {summary && (summary.windowEvents ?? 0) > 0 ? (
         <>
       <AdminCard titleKey="admin_chat_perf_sample_summary_title">
         {!summary?.sloDigest?.length ? (
@@ -279,11 +283,12 @@ export function AdminMessengerMonitoringPage() {
       {/* U1 (Owner 「U1 승인」 2026-11-08): 인스턴스 메모리가 아닌 DB 집계 — 모든 인스턴스 합계 */}
       <AdminCard titleKey="admin_cm_card_durable_rollup">
         <p className="mb-3 sam-text-helper text-sam-muted">{t("admin_cm_durable_rollup_desc")}</p>
+        <p className="mb-3 sam-text-helper text-sam-muted">{t("admin_telring_perf_scope_note")}</p>
         {!durable || !durable.ok ? (
           <p className="sam-text-body text-sam-muted" data-admin-durable-rollup="unavailable">
             {t("admin_cm_durable_rollup_unavailable")}
           </p>
-        ) : durable.rows.length === 0 ? (
+        ) : telringRows.length === 0 ? (
           <p className="sam-text-body text-sam-muted">{t("admin_cm_durable_rollup_empty")}</p>
         ) : (
           <div className="overflow-x-auto">
@@ -300,7 +305,7 @@ export function AdminMessengerMonitoringPage() {
                 </tr>
               </thead>
               <tbody>
-                {durable.rows.map((r) => (
+                {telringRows.map((r) => (
                   <tr
                     key={`${r.category}:${r.metric}:${r.outcome}:${r.platform}`}
                     className="border-b border-sam-border/60"

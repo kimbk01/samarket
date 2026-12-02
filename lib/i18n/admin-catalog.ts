@@ -30,6 +30,7 @@ import { adminDeliveryOpsUxMessages } from "./catalog/admin-delivery-ops-ux";
 import { adminIaR1Messages } from "./catalog/admin-ia-r1";
 import { adminDashboardChatTabMessages } from "./catalog/admin-dashboard-chat-tab";
 import { adminChatR1CMessages } from "./catalog/admin-chat-r1-pages";
+import { adminTelringSsotMessages } from "./catalog/admin-telring-ssot";
 import { adminChatR1BMessages } from "./catalog/admin-chat-r1-data";
 import { adminChatR1AMessages } from "./catalog/admin-chat-r1-access";
 import { adminDeliveryR4DMessages } from "./catalog/admin-delivery-r4-field-monitoring";
@@ -108,6 +109,7 @@ const ADMIN_KO = {
   ...adminIaR1Messages.ko,
   ...adminDashboardChatTabMessages.ko,
   ...adminChatR1CMessages.ko,
+  ...adminTelringSsotMessages.ko,
   ...adminChatR1BMessages.ko,
   ...adminChatR1AMessages.ko,
   ...adminDeliveryR4DMessages.ko,
@@ -186,6 +188,7 @@ const ADMIN_EN = {
   ...adminIaR1Messages.en,
   ...adminDashboardChatTabMessages.en,
   ...adminChatR1CMessages.en,
+  ...adminTelringSsotMessages.en,
   ...adminChatR1BMessages.en,
   ...adminChatR1AMessages.en,
   ...adminDeliveryR4DMessages.en,

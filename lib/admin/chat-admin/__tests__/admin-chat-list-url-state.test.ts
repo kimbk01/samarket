@@ -20,7 +20,8 @@ describe("채팅방 목록 URL 상태 (C-11)", () => {
       new URLSearchParams(`type=trade&status=blocked&q=hello&user_id=${UID}&reported=1&cursor=x~y`)
     );
     expect(q).toMatchObject({ type: "trade", status: "blocked", q: "hello", userId: UID, reported: true });
-    const bad = parseAdminChatRoomListQuery(new URLSearchParams("type=community&status=deleted&user_id=abc"));
+    // telRING SSOT (2026-12-02): 「삭제됨」은 유효한 상태 필터 — 잘못된 값 예시는 다른 값으로
+    const bad = parseAdminChatRoomListQuery(new URLSearchParams("type=community&status=removed&user_id=abc"));
     expect(bad).toMatchObject({ type: "all", status: "", userId: "" });
   });
 
