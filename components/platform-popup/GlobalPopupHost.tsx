@@ -348,8 +348,11 @@ export function GlobalPopupHost() {
       chainLockSurfaceRef.current = null;
       queueRestRef.current = [];
       heldRef.current = null;
-      clearPlatformPopupSessionBlockedCampaigns();
-      clearPlatformPopupSessionEndedSurfaces();
+      // 손님 → 같은 기기 로그인은 이번 실행에 닫은 기록을 유지(계약 충돌 1 · Owner 「× 하면 하루 안 뜸」)
+      if (decision.resetSessionCloses) {
+        clearPlatformPopupSessionBlockedCampaigns();
+        clearPlatformPopupSessionEndedSurfaces();
+      }
       setWinner(null);
       generationRef.current += 1;
       setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));

@@ -94,6 +94,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const loadedCandidates = await loadPlatformPopupCandidates(sb, {
     userId,
     anonymousDeviceKey: userId ? null : anonymousDeviceKey,
+    // 계약 충돌 1: 회원이면 이 기기의 손님 숨김도 함께 (로그인 직후 복사 전에도 손님 때 닫은 팝업 안 나옴)
+    guestDeviceKey: userId ? anonymousDeviceKey : null,
     sessionKey,
     // 요청 예산(광고 감사 2026-12-01 후속): 캠페인·소재·노출 위치는 서버 공유 캐시
     sharedCatalog: true,

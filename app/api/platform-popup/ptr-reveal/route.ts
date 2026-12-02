@@ -65,6 +65,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     sessionKey,
     presentationScope: "ptr_reveal",
     sharedCatalog: true,
+    // 계약 충돌 1: 회원이면 이 기기의 손님 숨김도 함께 (팝업 조회와 같은 규칙)
+    guestDeviceKey: userId ? anonymousDeviceKey : null,
   });
   const candidates = exclude.size ? loadedCandidates.filter((c) => !exclude.has(c.id)) : loadedCandidates;
   // 요청 예산(광고 감사 2026-12-01 후속): 「본 이벤트」는 이벤트로 가는 띠가 있을 때만 (팝업 resolve 와 같은 판정)
