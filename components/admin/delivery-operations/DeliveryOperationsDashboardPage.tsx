@@ -45,7 +45,7 @@ const QUEUE_META_KEYS: { key: string; titleKey: MessageKey }[] = [
   { key: "eta_overdue", titleKey: "admin_del_ops_queue_eta_overdue" },
   { key: "unassigned", titleKey: "admin_del_ops_queue_unassigned" },
   { key: "long_delivering", titleKey: "admin_del_ops_queue_long_delivering" },
-  { key: "held_settlements", titleKey: "admin_del_ops_queue_held_settlements" },
+  // DIPICK 감사 v2 정산-3: 옛 「보류 정산」 대기열 제거 (store_settlements 쓰기 중단 · 운영 0행 · 경고 규칙 꺼짐)
   { key: "refund_requested", titleKey: "admin_del_ops_queue_refund_requested" },
   { key: "urgent_flagged", titleKey: "admin_del_ops_queue_urgent_flagged" },
 ];
@@ -132,12 +132,10 @@ function MiniBarList(props: {
 }
 
 function QueueRows({
-  qKey,
   rows,
   t,
   ko,
 }: {
-  qKey: string;
   rows: Record<string, unknown>[];
   t: Translate;
   ko: boolean;
@@ -149,18 +147,12 @@ function QueueRows({
     <ul className="max-h-52 space-y-2 overflow-y-auto pr-1 sam-text-body-secondary">
       {rows.map((row, idx) => {
         const orderId = typeof row.order_id === "string" ? row.order_id : "";
-        const settlementId = typeof row.settlement_id === "string" ? row.settlement_id : "";
         const orderNo = typeof row.order_no === "string" ? row.order_no : "";
         const storeName = typeof row.store_name === "string" ? row.store_name : "";
         const primary = orderNo || `#${idx + 1}`;
-        const href =
-          qKey === "held_settlements" && settlementId
-            ? `/admin/store-settlements`
-            : orderId
-              ? `/admin/stores/orders/${encodeURIComponent(orderId)}`
-              : null;
+        const href = orderId ? `/admin/stores/orders/${encodeURIComponent(orderId)}` : null;
         return (
-          <li key={`${orderId || settlementId}-${idx}`} className="rounded-ui-rect border border-sam-border/80 bg-sam-surface-muted/40 px-2 py-1.5">
+          <li key={`${orderId}-${idx}`} className="rounded-ui-rect border border-sam-border/80 bg-sam-surface-muted/40 px-2 py-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-medium text-sam-fg">{primary}</span>
               {href ? (
@@ -461,13 +453,6 @@ export function DeliveryOperationsDashboardPage() {
               <dt className="text-sam-muted">{t("admin_del_ops_stuck_waiting_rider")}</dt>
               <dd className="tabular-nums text-sam-fg">{fmtInt(numMeta(health?.counts?.stuck_waiting_rider_30m))}</dd>
             </div>
-            <div>
-              <dt className="text-sam-muted">{t("admin_del_ops_held_settlement_counts")}</dt>
-              <dd className="tabular-nums text-sam-fg">
-                {fmtInt(numMeta(health?.counts?.held_settlement_total))} /{" "}
-                {fmtInt(numMeta(health?.counts?.held_settlement_older_than_3d))}
-              </dd>
-            </div>
           </dl>
 
         </section>
@@ -568,7 +553,7 @@ export function DeliveryOperationsDashboardPage() {
                 </span>
               </summary>
               <div className="mt-3 border-t border-sam-border pt-3">
-                <QueueRows qKey={key} rows={payload?.queues[key] ?? []} t={t} ko={ko} />
+                <QueueRows rows={payload?.queues[key] ?? []} t={t} ko={ko} />
               </div>
             </details>
           ))}

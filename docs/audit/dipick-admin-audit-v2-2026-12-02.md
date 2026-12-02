@@ -194,3 +194,4 @@
   - 하단 메뉴: DIPICK 메뉴에서 숨김, `/admin/stores/bottom-nav`·`/admin/delivery/bottom-nav` → `/admin/menus/main-bottom-nav` 이동, 코드·표 보존. DB 02(하단 메뉴 정정)는 읽는 곳이 없어 적용하지 않음.
   - 금액 표기(충돌-1): DIPICK 수수료 원장은 사장님 화면과 같은 부품(SSOT §7)이라 통화 계약 「₱」 표기 유지. 「단위는 칸 제목에만」은 결제·정산(`/admin/finance`) 화면 규칙으로 유지.
   - DB 적용 16:00 PHT: ① `admin_store_order_buyers_page` 함수(service_role 전용, 실행 확인) ② `held_settlement_overdue` 규칙 끔 ③ 시험 수수료 정책 7개 삭제(백업 `dipick_audit_backup_20261202.store_fee_policies_qa` 7행, 남은 정책 8개 그대로). 되돌리기: `supabase/rollback/20271202230000_*`, `db/01-*.rollback.sql`, `db/03-*.rollback.sql`.
+- #790 운영 c267305c7 — 16:41~16:50 PHT 메인관리자 확인: 실매장 목록·주문 고객·상품 검수(1,037 = 1,089 − 삭제 52)·신고 거름·배달 시간 기준. 확인 중 결함 2건(신고 화면 설명 「매장 운영 중지는 매장 상세에서」, 배달 시간 기준 「소스·매장 설정/구글 설정」) + 재감사 남은 항목(배달 통계 보류 정산)을 마지막 PR 에서 수정. 인기 메뉴 기준 앱 반영 = 다음 매장 메뉴 열기 때 다시 계산(서버 메모리 최대 60초, `store-menus-public-server-cache.ts`·`store-menus-snapshot.ts:290-301`) — 코드 변경 불필요.
