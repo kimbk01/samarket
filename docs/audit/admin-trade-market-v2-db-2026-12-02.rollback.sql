@@ -1,4 +1,4 @@
--- 되돌리기: 20271202200000_admin_trade_market_v2_db.sql 적용 전 운영 정의 (2026-12-02 pg_get_functiondef 로 읽은 본문과 같은 동작)
+-- 되돌리기: 20271202240000_admin_trade_market_v2_db.sql 적용 전 운영 정의 (2026-12-02 pg_get_functiondef 로 읽은 본문과 같은 동작)
 -- admin_trade_post_edit 적용 전 md5 41e69a82862f2be9d4c81c50ad78fb80 · admin_chat_report_queue_page 적용 전 md5 ae995270c433efdb03489258b9923d22
 -- 주의: 되돌릴 때는 코드도 함께 되돌린다 — 판매 단계 정정·판매 취소·강제 완료 API 가 admin_trade_post_set_stage 를 부른다(DB 를 먼저 적용, 되돌리기는 코드와 함께).
 drop function if exists public.admin_trade_post_set_stage(uuid, uuid, text, uuid, text, text, timestamptz, text, text);
