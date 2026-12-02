@@ -27,6 +27,11 @@ import {
   communityAreaAllowed,
   type CommunityAdminArea,
 } from "@/lib/admin/community-admin/community-admin-permissions";
+import {
+  hasCommunityScopePermission,
+  isCommunityScopeAdminPath,
+  type AdminPermissionScope,
+} from "@/lib/admin/access/admin-permission-scope";
 
 export type AdminChatAccessScope =
   /** 전체·일반·그룹·통화·신고·성능 — `requireChatAdmin` (`chats`) */
@@ -406,12 +411,46 @@ export function actorMeetsAdminRouteRequirement(
   }
 }
 
-/** 화면 열람 가능 여부. */
-export function canAccessAdminRoute(href: string, actor: AdminRouteAccessActor): boolean {
-  return actorMeetsAdminRouteRequirement(resolveAdminRouteAccess(href).requirement, actor);
+/**
+ * 정보 공유 운영 키(`community`, 5단계 D7) — 범위가 정보 공유일 때 요구 권한 대신 인정.
+ * 범위 = 경로가 `/admin/community/**` 이거나(화면 열람·쓰기) 그 화면 안 공통 부품이 넘긴 `scope`.
+ * 최고관리자 전용 요구는 그대로 두고, 정지된 운영자는 서버(`requireAdminApiActor` AD-07)와 같이 막는다.
+ */
+export function communityScopeGrantsRequirement(
+  requirement: AdminRouteRequirement,
+  actor: AdminRouteAccessActor,
+  scope: AdminPermissionScope | null | undefined
+): boolean {
+  if (scope !== "community") return false;
+  if (!isPrivilegedAdminRole(actor.role)) return false;
+  if (requirement.kind === "super_admin") return false;
+  if (actor.accountSuspended === true) return false;
+  return hasCommunityScopePermission(actor.permissions);
 }
 
-/** 화면 안 쓰기 작업 가능 여부 (`action` 이 없으면 열람과 같음). */
-export function canActOnAdminRoute(href: string, actor: AdminRouteAccessActor): boolean {
-  return actorMeetsAdminRouteRequirement(resolveAdminRouteAccess(href).actionRequirement, actor);
+/** 경로의 범위 — 정보 공유 경로면 "community" */
+export function adminRouteScopeOf(href: string): AdminPermissionScope | null {
+  return isCommunityScopeAdminPath(splitHref(href).pathname) ? "community" : null;
+}
+
+/** 화면 열람 가능 여부. */
+export function canAccessAdminRoute(href: string, actor: AdminRouteAccessActor): boolean {
+  const { requirement } = resolveAdminRouteAccess(href);
+  return (
+    actorMeetsAdminRouteRequirement(requirement, actor) ||
+    communityScopeGrantsRequirement(requirement, actor, adminRouteScopeOf(href))
+  );
+}
+
+/** 화면 안 쓰기 작업 가능 여부 (`action` 이 없으면 열람과 같음). `scope` = 정보 공유 화면 안 공통 부품이 원본 주소로 물을 때. */
+export function canActOnAdminRoute(
+  href: string,
+  actor: AdminRouteAccessActor,
+  scope?: AdminPermissionScope | null
+): boolean {
+  const { actionRequirement } = resolveAdminRouteAccess(href);
+  return (
+    actorMeetsAdminRouteRequirement(actionRequirement, actor) ||
+    communityScopeGrantsRequirement(actionRequirement, actor, scope ?? adminRouteScopeOf(href))
+  );
 }

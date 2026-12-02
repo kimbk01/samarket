@@ -11,7 +11,7 @@ import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-
 import { SENT_KIND_LABEL } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import {
   CAMPAIGN_CHANNEL_LABEL_KEYS,
-  CAMPAIGN_TARGET_LABEL_KEYS,
+  CAMPAIGN_ALL_TARGET_LABEL_KEYS,
 } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 import {
   notifStatusLabel,
@@ -693,7 +693,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
               </p>
               <p>
                 <span className="text-sam-muted">{t("admin_notif_label_target")}</span>{" "}
-                {CAMPAIGN_TARGET_LABEL_KEYS[String(camp.target_type ?? "")] ? t(CAMPAIGN_TARGET_LABEL_KEYS[String(camp.target_type ?? "")]) : "—"}
+                {CAMPAIGN_ALL_TARGET_LABEL_KEYS[String(camp.target_type ?? "")] ? t(CAMPAIGN_ALL_TARGET_LABEL_KEYS[String(camp.target_type ?? "")]) : "—"}
                 {String(camp.target_type ?? "") === "selected_users" ? (
                   <span className="text-sam-muted">
                     {" "}

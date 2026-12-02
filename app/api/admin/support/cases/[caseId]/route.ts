@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
@@ -21,6 +21,7 @@ import {
 import { normalizeShownMessageIds } from "@/lib/support/support-notification-ledger";
 import { supportErrorHttpStatus } from "@/lib/support/support-display-labels";
 import type { SupportCasePriority, SupportCaseStatus } from "@/lib/support/support-case-types";
+import { isSupportCaseInCommunityScope, parseSupportCasePatchScope } from "@/lib/support/support-community-filter";
 
 /** DB CHECK `support_cases.priority IN ('NORMAL','HIGH','URGENT')` (20261202170000) — 최종 감사 L4 */
 const SUPPORT_CASE_PRIORITIES: readonly SupportCasePriority[] = ["NORMAL", "HIGH", "URGENT"];
@@ -31,17 +32,21 @@ export const dynamic = "force-dynamic";
 const fail = (error: string) => NextResponse.json({ ok: false, error }, { status: supportErrorHttpStatus(error) });
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ caseId: string }> }
 ) {
   // RS-04: 고객지원 케이스 조회·처리 = `support` 키
-  const adminGate = await requireAdminPermission("support");
+  // 정보 공유 5단계 D7: 범위판(`?scope=community`)이면 `community` 키도 인정 — 그 키로 통과했으면 정보 공유 문의만 연다(아래 검사)
+  const getScope = parseSupportCasePatchScope(req.nextUrl.searchParams.get("scope"));
+  const adminGate = await requireAdminPermissionInScope("support", getScope);
   if (!adminGate.ok) return adminGate.response;
   const { caseId } = await context.params;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return fail("supabase_unconfigured");
   const gate = await getSupportCaseForAdmin(sb, caseId);
   if (!gate.ok) return fail(gate.error);
+  // `support` 키가 있는 관리자는 범위 밖 문의도 읽어 화면이 「범위 밖」 안내를 그린다(기존 동작). `community` 키로만 통과했으면 403.
+  if (adminGate.via === "community_scope" && !isSupportCaseInCommunityScope(gate.case)) return fail("out_of_scope");
   const messages = await listSupportMessages(sb, { caseId, includeInternal: true });
   if (!messages.ok) return fail(messages.error);
   // 전체 수정 계약 §3 (A-1): GET 은 읽기만 — 읽음은 화면이 실제로 보일 때 `PATCH { action: "seen" }`
@@ -65,15 +70,6 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ caseId: string }> }
 ) {
-  // RS-04: 고객지원 케이스 조회·처리 = `support` 키
-  const adminGate = await requireAdminPermission("support");
-  if (!adminGate.ok) return adminGate.response;
-  // 재감사 D15: 권한 확인이 본 관리자 id 를 그대로 쓴다(인증 조회 1번)
-  const auth = { userId: adminGate.actor.userId };
-  const { caseId } = await context.params;
-  const sb = tryCreateSupabaseServiceClient();
-  if (!sb) return fail("supabase_unconfigured");
-
   const body = (await req.json().catch(() => ({}))) as {
     action?: string;
     body?: string;
@@ -89,7 +85,27 @@ export async function PATCH(
     shownMessageIds?: unknown;
     /** 계약 §1: 답변·메모 요청 id */
     requestId?: unknown;
+    /** 정보 공유 5단계 B: 범위판 처리 — 쿼리 `?scope=` 와 같은 뜻 */
+    scope?: unknown;
   };
+
+  // 정보 공유 5단계 B (설계 D4): 범위판(`scope=community`)에서 온 처리는 정보 공유 문의(service_domain = 'community')만.
+  // 주소 caseId 로 거래·배달 문의를 열어 답변·종료·배정·읽음을 보내도 서버가 막는다(쓰기 전).
+  const patchScope = parseSupportCasePatchScope(req.nextUrl.searchParams.get("scope") ?? body.scope);
+  // RS-04: 고객지원 케이스 조회·처리 = `support` 키
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 patchScope 로 바로 아래 범위 검사가 돈다
+  const adminGate = await requireAdminPermissionInScope("support", patchScope);
+  if (!adminGate.ok) return adminGate.response;
+  // 재감사 D15: 권한 확인이 본 관리자 id 를 그대로 쓴다(인증 조회 1번)
+  const auth = { userId: adminGate.actor.userId };
+  const { caseId } = await context.params;
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) return fail("supabase_unconfigured");
+  if (patchScope === "community") {
+    const scoped = await getSupportCaseForAdmin(sb, caseId);
+    if (!scoped.ok) return fail(scoped.error);
+    if (!isSupportCaseInCommunityScope(scoped.case)) return fail("out_of_scope");
+  }
 
   // F3: 성공한 변경만 관리자 감사 로그에 남긴다 (메시지 본문은 기록하지 않음).
   const audit = (action: string, after: Record<string, unknown>) =>

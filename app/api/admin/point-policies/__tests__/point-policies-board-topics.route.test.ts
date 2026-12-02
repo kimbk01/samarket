@@ -11,6 +11,8 @@ const loadAllCommunityTopicsForAdmin = vi.fn();
 
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermission: (...a: unknown[]) => requireAdminPermission(...a),
+  // 정보 공유 5단계 D7: 범위 권한 가드가 원래 키 거부 뒤 `community` 키를 확인할 때 읽는 actor (이 시험 관리자는 `community` 키 없음)
+  requireAdminApiActor: async () => ({ ok: true, actor: { userId: "admin-1", permissions: [], isSuperAdmin: false }, sb: {} }),
 }));
 vi.mock("@/lib/points/point-policy-db", () => ({
   listBoardPointPolicies: (...a: unknown[]) => listBoardPointPolicies(...a),

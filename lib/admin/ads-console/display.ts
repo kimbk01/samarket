@@ -2,6 +2,7 @@
  * 광고 콘솔 화면 표시 — 문구 키 · 돈 표시(`currency-display-contract` 만) · 기간 (클라이언트 안전, 서버 모듈 import 없음).
  */
 import type { MessageKey } from "@/lib/i18n/messages";
+import { ADS_CONSOLE_OUT_OF_SCOPE_ERROR, ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY } from "@/lib/admin/ads-console/action-scope";
 import { CURRENCY_DISPLAY_LABELS, formatCurrencyAmount } from "@/lib/currency/currency-display-contract";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { adLocationLabel } from "@/lib/admin/ads-ledger/ad-location-label";
@@ -157,6 +158,8 @@ export function adsConsoleAdvertiserNameKey(
 const ADS_CONSOLE_ERROR_REASON_KEY: Readonly<Record<string, MessageKey>> = {
   extend_cap_exceeded: "ads_v4_a_reason_extend_cap_full" as MessageKey,
   operator_use_edit: "ads_v4_a_reason_extend_operator" as MessageKey,
+  // 범위판 조치가 범위 밖 광고에 닿음 (정보 공유 5단계 D1 · 403)
+  [ADS_CONSOLE_OUT_OF_SCOPE_ERROR]: ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
 };
 
 export function adsConsoleActionFailureOf(

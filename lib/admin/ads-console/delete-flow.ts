@@ -5,6 +5,7 @@
  *       ③ 확인창(사유 필수) ④ 실행.
  * 요청은 모두 통합 조치 API(`POST /api/admin/ads-console/action` · 판정 표 재검사)로 보낸다. Client-safe 순수 함수.
  */
+import { ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY, isAdsConsoleOutOfScopeError } from "@/lib/admin/ads-console/action-scope";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { AdsConsoleCurrency, AdsConsoleRow } from "@/lib/admin/ads-console/types";
 import {
@@ -143,6 +144,7 @@ export function adsConsoleIsReasonKey(v: unknown): v is string {
 /** 삭제·되살리기 실패 → 문구 키 (409 판정 표 거부는 이유 키 · 그 밖은 삭제 계약 오류 키) */
 export function adsConsoleDeleteFailureKey(body: Record<string, unknown>): MessageKey {
   if (adsConsoleIsReasonKey(body.reasonKey)) return body.reasonKey as MessageKey;
+  if (isAdsConsoleOutOfScopeError(body)) return ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY;
   return adminAdDeleteErrorMessageKey(typeof body.error === "string" ? body.error : null);
 }
 

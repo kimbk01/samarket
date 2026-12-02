@@ -31,7 +31,8 @@ import {
   AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { communityNotifyPostAuthorHref } from "@/lib/admin-community/community-notification-links";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { invalidateCommunityFeedCachesAfterPostModeration } from "@/lib/community/invalidate-community-author-posts-client";
@@ -456,6 +457,17 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
               >
                 {tr("admin_info_share_e_author_action")}
               </Link>
+            ) : null}
+            {post.origin_kind === "member" && post.user_id ? (
+              // S3·S12 「이 글 작성자」에게 알림 — 정보 공유 알림 보내기를 「이 글 작성자」+ 이 글로 연다 (§5-4 작성자 칸)
+              <AdminActionLink
+                href={communityNotifyPostAuthorHref(id)}
+                variant="secondary"
+                size="sm"
+                data-community-post-author-notify="1"
+              >
+                {tr("admin_info_share_scope_n_notify_author")}
+              </AdminActionLink>
             ) : null}
           </span>
           {post.origin_kind !== "member" && post.display_author_name ? (

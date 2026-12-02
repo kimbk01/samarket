@@ -3,7 +3,7 @@
  * GET → { categories, topicRank(직접 입력 주제 많이 쓰인 순) } · POST { id?, slug, labelKo, labelEn, sortOrder, isActive, isRestricted, allowCustomTopic?, expectedUpdatedAt(수정 시), reason(필수) }
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { listAdminMoimCategories, listAdminMoimTopicRank } from "@/lib/admin/moim/moim-admin-queries.server";
 import { moimAdminBad, moimAdminJson, moimAdminReason, moimAdminRpcResponse, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
 import { moimAdminCategorySave } from "@/lib/moim/server/moim-rpc.server";
@@ -12,14 +12,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const [categories, topicRank] = await Promise.all([listAdminMoimCategories(gate.sb), listAdminMoimTopicRank(gate.sb)]);
   return NextResponse.json({ ok: true, categories, topicRank });
 }
 
 export async function POST(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const b = await moimAdminJson<Record<string, unknown>>(req);
   if (!b) return moimAdminBad();

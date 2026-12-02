@@ -24,6 +24,7 @@ export type AdminPermissionKey =
   | "reports"     // 신고/제재관리
   | "support"     // 고객지원 (문의·지원 케이스 조회·처리 — RS-04)
   | "moim"        // 모임(커뮤니티 모임) 조회·수정·제재 — 모임 삭제·복구·콘텐츠 삭제는 최고관리자만 (설계 moim §5.1·§8)
+  | "community"   // 정보 공유 운영 — /admin/community/** 전부(공통 기능 범위판 포함) · 서버가 범위(scope=community)를 확인할 때만 (정보 공유 5단계 D7)
   | "ads"         // 광고/노출
   | "point"       // 포인트 운영
   | "settings"    // 운영 설정
@@ -50,6 +51,7 @@ export const ADMIN_PERMISSION_KEYS = [
   "reports",
   "support",
   "moim",
+  "community",
   "ads",
   "point",
   "settings",

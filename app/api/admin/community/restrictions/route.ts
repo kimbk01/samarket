@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
+import {
+  communityMemberCheckRequired,
+  communityScopeMemberFailures,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import {
@@ -326,8 +330,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: "too_many_items", params: { max: COMMUNITY_SANCTION_BULK_MAX } }, { status: 400 });
     }
     if (ids.some((id) => !UUID_RE.test(id))) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
+    // 재감사 2: `community` 키로만 통과했으면 정보 공유 회원에게만 — 경고로 회원 자격을 만들 수 없게 (그 회원 행만 out_of_scope 실패)
+    const memberCheck = communityMemberCheckRequired({ actor: admin.actor, area: "moderation" });
+    const outOfScope = new Set(memberCheck ? await communityScopeMemberFailures(sb, ids) : []);
     const results: ApplyOneResult[] = [];
-    for (const uid of ids) results.push(await applyOne(sb, req, admin.userId, uid, s, reason, true));
+    for (const uid of ids) {
+      results.push(
+        outOfScope.has(uid)
+          ? { ok: false, userId: uid, error: "out_of_scope", status: 403 }
+          : await applyOne(sb, req, admin.userId, uid, s, reason, true)
+      );
+    }
     const okRows = results.filter((r): r is Extract<ApplyOneResult, { ok: true }> => r.ok);
     return NextResponse.json({
       ok: true,
@@ -345,6 +358,10 @@ export async function POST(req: NextRequest) {
 
   const userId = String(body.userId ?? "").trim();
   if (!UUID_RE.test(userId)) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
+  if (communityMemberCheckRequired({ actor: admin.actor, area: "moderation" })) {
+    const failed = await communityScopeMemberFailures(sb, [userId]);
+    if (failed.length) return NextResponse.json({ ok: false, error: "out_of_scope", failedUserIds: failed }, { status: 403 });
+  }
   const one = await applyOne(sb, req, admin.userId, userId, s, reason, false);
   if (!one.ok) return NextResponse.json({ ok: false, error: one.error }, { status: one.status });
   return NextResponse.json({

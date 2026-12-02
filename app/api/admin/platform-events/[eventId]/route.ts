@@ -1,4 +1,10 @@
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import {
+  guardPlatformEventScope,
+  PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED,
+  platformEventHasScopeSignal,
+  readAdsScopeFromRequest,
+} from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -59,8 +65,13 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
  * Field edits + optional `action: "publish" | "unpublish" | "archive"` (editor confirms first).
  */
 export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  // 범위판(정보 공유 › 이벤트) — 목록 범위판과 같은 판정으로 범위 밖·판정 실패면 403 (5단계 D1)
+  const scopeRead = readAdsScopeFromRequest(req, body);
+  if (!scopeRead.ok) return scopeRead.response;
   // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
-  const gate = await requireAdminPermission("ads");
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 바로 아래 이벤트 범위를 검사한다
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
   const { eventId } = await ctx.params;
@@ -68,8 +79,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
-
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const scopeDenied = await guardPlatformEventScope(sb, String(eventId ?? "").trim(), scopeRead.scope);
+  if (scopeDenied) return scopeDenied;
   const patch: Record<string, unknown> = {
     updated_by: admin.userId,
     updated_at: new Date().toISOString(),
@@ -173,6 +184,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (body.action === "publish" && !adminReason) {
     return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   }
+  // 정보 공유 5단계 D7: `community` 키로 게시(노출 시작)하려면 그 범위 노출 설정(배너 도메인·범위 팝업)이 먼저 저장돼 있어야 한다.
+  // 신호 없는 이벤트는 「전체 노출」이라 범위판 목록에는 보이지만, 게시하면 모든 화면에 뜨기 때문이다.
+  if (
+    gate.via === "community_scope" &&
+    scopeRead.scope &&
+    (patch.status === "published" || body.action === "publish") &&
+    !(await platformEventHasScopeSignal(sb, String(eventId ?? "").trim(), scopeRead.scope))
+  ) {
+    return NextResponse.json({ ok: false, error: PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED }, { status: 403 });
+  }
 
   const board = parsePlatformEventBoardFields(body);
   if (!board.ok) {
@@ -235,7 +256,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
  *   (노출 설정 행·방문 기록은 이벤트 삭제와 함께 DB 가 지운다 — ON DELETE CASCADE)
  */
 export async function DELETE(req: NextRequest, ctx: Ctx) {
-  const gate = await requireAdminPermission("ads");
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const scopeRead = readAdsScopeFromRequest(req, body);
+  if (!scopeRead.ok) return scopeRead.response;
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래 이벤트 범위를 검사한다
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const { eventId } = await ctx.params;
   const id = String(eventId ?? "").trim();
@@ -244,7 +269,8 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const scopeDenied = await guardPlatformEventScope(sb, id, scopeRead.scope);
+  if (scopeDenied) return scopeDenied;
   const adminReason = parseAdminReason(body.reason);
   if (!adminReason) {
     return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });

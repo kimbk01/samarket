@@ -25,6 +25,8 @@ import {
   type AdsConsoleDeletePlan,
   type AdsConsoleDeleteTarget,
 } from "@/lib/admin/ads-console/delete-flow";
+import { withAdsConsoleActionScope } from "@/lib/admin/ads-console/action-scope";
+import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 const k = (s: string) => s as MessageKey;
 
@@ -51,10 +53,13 @@ async function postAction(body: unknown): Promise<{ ok: boolean; status: number;
 export function useAdsConsoleDelete({
   onDone,
   onResult,
+  scope,
 }: {
   /** 성공 뒤 (목록·상세 다시 읽기) */
   onDone: () => void | Promise<void>;
   onResult: (r: AdsConsoleDeleteResult) => void;
+  /** 범위판(정보 공유) — 조치 요청에 범위를 붙여 서버가 범위 밖 광고를 거부하게 한다 (5단계 D1) */
+  scope?: AdsConsoleLockedDomain;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -83,10 +88,10 @@ export function useAdsConsoleDelete({
 
   const preview = useCallback(
     async (target: AdsConsoleDeleteTarget, fault: AdminAdDeleteFault | null) => {
-      const r = await postAction(adsConsoleDeleteBody(target, { preview: true, fault, lang }));
+      const r = await postAction(withAdsConsoleActionScope(adsConsoleDeleteBody(target, { preview: true, fault, lang }), scope));
       return { plan: r.ok ? adsConsoleDeletePlanOf(r.body) : null, r };
     },
-    [lang]
+    [lang, scope]
   );
 
   /** 확인창 → 실행 */
@@ -104,7 +109,7 @@ export function useAdsConsoleDelete({
       if (!confirmed.ok) return;
       setPendingKey(`${target.kind}:${target.id}`);
       try {
-        const r = await postAction(adsConsoleDeleteBody(target, { preview: false, fault, reason: confirmed.reason ?? "", lang }));
+        const r = await postAction(withAdsConsoleActionScope(adsConsoleDeleteBody(target, { preview: false, fault, reason: confirmed.reason ?? "", lang }), scope));
         if (!r.ok) {
           fail(r.body, r.status);
           if (r.status === 409) await onDone();
@@ -119,7 +124,7 @@ export function useAdsConsoleDelete({
         setPendingKey(null);
       }
     },
-    [ko, titleOf, t, lang, fail, onResult, onDone]
+    [ko, titleOf, t, lang, fail, onResult, onDone, scope]
   );
 
   const startDelete = useCallback(
@@ -182,7 +187,7 @@ export function useAdsConsoleDelete({
       if (!confirmed.ok) return;
       setPendingKey(`${target.kind}:${target.id}`);
       try {
-        const r = await postAction(adsConsoleUndeleteBody(target, confirmed.reason ?? "", lang));
+        const r = await postAction(withAdsConsoleActionScope(adsConsoleUndeleteBody(target, confirmed.reason ?? "", lang), scope));
         if (!r.ok) {
           fail(r.body, r.status);
           if (r.status === 409) await onDone();
@@ -196,7 +201,7 @@ export function useAdsConsoleDelete({
         setPendingKey(null);
       }
     },
-    [ko, titleOf, t, lang, fail, onResult, onDone]
+    [ko, titleOf, t, lang, fail, onResult, onDone, scope]
   );
 
   const cancel = useCallback(() => {

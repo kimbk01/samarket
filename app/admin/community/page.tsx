@@ -3,6 +3,8 @@ import { CommunityDashboard } from "@/components/admin/community/dashboard/Commu
 import { loadCommunityDomainDashboard } from "@/lib/admin/domain-dashboard/load-community-domain-dashboard";
 import { AdminAccessDeniedPanel } from "@/components/admin/AdminAccessDeniedPanel";
 import { requireAdminPageAccess } from "@/lib/admin/access/require-admin-page-access";
+import { loadCommunityLiveSurfaces } from "@/lib/admin/domain-dashboard/load-community-live-surfaces";
+import { getSupabaseServer } from "@/lib/chat/supabase-server";
 
 export const dynamic = "force-dynamic";
 
@@ -20,15 +22,26 @@ export default async function AdminCommunityRoute({ searchParams }: { searchPara
   if (!access.ok) return <AdminAccessDeniedPanel backHref="/admin" />;
   // 보는 관리자의 권한 — 권한 밖 지표는 숨긴다 (설계 §D-1).
   const scope = { isSuperAdmin: access.actor.isSuperAdmin, permissions: access.actor.permissions };
-  const model = await loadCommunityDomainDashboard({
-    period: one(sp.period) ?? "7d",
-    from: one(sp.from),
-    to: one(sp.to),
-    scope,
-  });
+  const [model, liveSurfaces] = await Promise.all([
+    loadCommunityDomainDashboard({
+      period: one(sp.period) ?? "7d",
+      from: one(sp.from),
+      to: one(sp.to),
+      scope,
+    }),
+    // 「지금 앱에 떠 있는 것」 (정보 공유 5단계 S14) — 읽기 실패 = null(화면 「확인 불가」)
+    (async () => {
+      try {
+        return await loadCommunityLiveSurfaces(getSupabaseServer(), { scope });
+      } catch (e) {
+        console.error("[community dashboard] live surfaces", e instanceof Error ? e.message : e);
+        return null;
+      }
+    })(),
+  ]);
   return (
     <Suspense fallback={null}>
-      <CommunityDashboard model={model} isSuperAdmin={scope.isSuperAdmin} />
+      <CommunityDashboard model={model} isSuperAdmin={scope.isSuperAdmin} liveSurfaces={liveSurfaces} />
     </Suspense>
   );
 }

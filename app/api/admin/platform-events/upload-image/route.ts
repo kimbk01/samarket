@@ -1,4 +1,5 @@
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -27,7 +28,8 @@ export { PLATFORM_EVENT_MEDIA_BUCKET, PLATFORM_EVENT_MEDIA_MAX_BYTES };
  */
 export async function POST(req: NextRequest) {
   // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
-  const gate = await requireAdminPermission("ads");
+  // 정보 공유 5단계 D7: 범위판(`?scope=community`)이면 `community` 키도 인정 — 사진 올리기만 한다(노출·게시 없음)
+  const gate = await requireAdminPermissionInScope("ads", parseAdminPermissionScope(req.nextUrl.searchParams.get("scope")));
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
 

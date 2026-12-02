@@ -32,7 +32,8 @@ describe("community ads permission policy", () => {
   it("promotion end still requires fault + reason and uses the refund RPC", () => {
     const route = read("app/api/admin/community-promotion-orders/[id]/route.ts");
     // 광고 SSOT §4 (2026-11-07): 상위노출 쓰기 = ads 키 전용 가드(정지 운영자는 requireAdminApiActor 가 막는다)
-    expect(route).toContain("requireAdsWriteAdmin()");
+    // 정보 공유 5단계 D7: 같은 ads 가드의 정보 공유 범위판 (`community` 키도 인정)
+    expect(route).toContain('requireAdsWriteAdmin({ scope: "community" })');
     const gate = read("lib/admin/access/require-ads-write-admin.ts");
     expect(gate).toContain('requireAdminPermission("ads")');
     expect(read("lib/admin/require-admin-permission.ts")).toContain("admin_actor_suspended");

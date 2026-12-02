@@ -1,7 +1,7 @@
 /**
  * GET /api/admin/community/points — 커뮤니티 관련 포인트 원장 (설계 §C-13). 읽기 전용.
  * 유형: community_reward(보상) · community_reclaim(회수) · promotion_order(커뮤니티 홍보 주문에 연결된 행만) ·
- *       admin_manual(관리자 지급·회수 — 도메인 구분 없음)
+ *       admin_manual(관리자 지급·회수 — 정보 공유 화면에서 기록한 줄 `service_domain = 'community'` 만, DB 함수가 거름 · 20271202250200)
  * query: userId · type(위 유형 중 하나) · entryType · period=today|7d|30d|custom|all (+from,to, 마닐라) ·
  *        limit(≤100) · offset
  * → { ok, total, limit, offset, period, sums: { count, amountIn, amountOut } | null, promoOrderIdCapped: false,

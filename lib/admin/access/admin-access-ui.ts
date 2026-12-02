@@ -12,13 +12,16 @@ import type { AdminMenuItem } from "@/components/admin/admin-menu";
 import type { AdminMeSnapshot } from "@/lib/admin-auth/admin-me-context";
 import {
   actorMeetsAdminRouteRequirement,
+  adminRouteScopeOf,
   canAccessAdminRoute,
+  communityScopeGrantsRequirement,
   resolveAdminRouteAccess,
   type AdminRouteAccessActor,
   type AdminRouteRequirement,
 } from "@/lib/admin/access/admin-route-access";
 import type { CommunityAdminArea } from "@/lib/admin/community-admin/community-admin-permissions";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
+import type { AdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 
@@ -85,7 +88,7 @@ export function decideAdminPageGate(input: {
 }): AdminPageGateDecision {
   const { requirement } = resolveAdminRouteAccess(input.href);
   if (input.actor) {
-    return actorMeetsAdminRouteRequirement(requirement, input.actor) ? "allow" : "deny";
+    return canAccessAdminRoute(input.href, input.actor) ? "allow" : "deny";
   }
   if (input.actorLoading && requirement.kind !== "any_admin") return "loading";
   return "allow";
@@ -110,6 +113,7 @@ const PERMISSION_LABEL_KEY: Record<AdminPermissionKey, MessageKey> = {
   reports: "admin_perm_reports",
   support: "admin_perm_support",
   moim: "admin_perm_moim",
+  community: "admin_perm_community",
   ads: "admin_perm_ads",
   point: "admin_perm_point",
   settings: "admin_perm_settings",
@@ -175,10 +179,14 @@ export function resolveAdminRouteActionState(input: {
   href: string;
   actor: AdminRouteAccessActor | null;
   actorLoading: boolean;
+  /** 정보 공유 5단계 D7: 정보 공유 화면(`/admin/community/**`) 안에서 원본 주소로 묻는 공통 부품 — `community` 키 인정 */
+  scope?: AdminPermissionScope | null;
 }): AdminRouteActionState {
   const { actionRequirement } = resolveAdminRouteAccess(input.href);
   if (input.actor) {
-    const allowed = actorMeetsAdminRouteRequirement(actionRequirement, input.actor);
+    const allowed =
+      actorMeetsAdminRouteRequirement(actionRequirement, input.actor) ||
+      communityScopeGrantsRequirement(actionRequirement, input.actor, input.scope ?? adminRouteScopeOf(input.href));
     return { allowed, reason: allowed ? null : describeAdminRequirementDenial(actionRequirement), loading: false };
   }
   if (input.actorLoading && actionRequirement.kind !== "any_admin") {

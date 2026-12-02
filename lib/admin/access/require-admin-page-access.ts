@@ -6,16 +6,12 @@
  * **데이터 조회 전에** 이 함수로 접근표(`admin-route-access.ts`) 요구 권한을 서버에서 직접 강제한다.
  *
  * 판정 = API 가드와 같은 actor(`requireAdminApiActor`: 로그인·활성 세션·활성 admin_memberships·권한 키·정지 운영자 차단)
- * + 접근표 요구 권한(`actorMeetsAdminRouteRequirement`). 실패하면 페이지는 `AdminAccessDeniedPanel` 을 렌더한다.
+ * + 접근표 요구 권한(`canAccessAdminRoute` — 정보 공유 경로는 `community` 키도 인정, 5단계 D7). 실패하면 페이지는 `AdminAccessDeniedPanel` 을 렌더한다.
  */
 import "server-only";
 import { cache } from "react";
 import { requireAdminApiActor, type AdminApiActor } from "@/lib/admin/require-admin-permission";
-import {
-  actorMeetsAdminRouteRequirement,
-  resolveAdminRouteAccess,
-  type AdminRouteAccessActor,
-} from "@/lib/admin/access/admin-route-access";
+import { canAccessAdminRoute, type AdminRouteAccessActor } from "@/lib/admin/access/admin-route-access";
 import { isSuspendedMemberAccount } from "@/lib/auth/member-account-state";
 
 export type AdminPageAccessResult =
@@ -43,8 +39,7 @@ export function adminPageRouteActor(actor: AdminApiActor): AdminRouteAccessActor
 /** 순수 판정 — actor 와 경로(`/admin/...`, 쿼리 포함 가능)로 접근 가능 여부. */
 export function decideAdminPageAccess(actor: AdminApiActor | null, href: string): AdminPageAccessResult {
   if (!actor) return { ok: false, reason: "not_admin" };
-  const { requirement } = resolveAdminRouteAccess(href);
-  if (!actorMeetsAdminRouteRequirement(requirement, adminPageRouteActor(actor))) {
+  if (!canAccessAdminRoute(href, adminPageRouteActor(actor))) {
     return { ok: false, reason: "forbidden" };
   }
   return { ok: true, actor };

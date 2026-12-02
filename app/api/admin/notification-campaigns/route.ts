@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { isCampaignCreateSendCausing } from "@/lib/admin/notification-campaigns/campaign-send-permission";
 import { createAdminNotificationCampaign } from "@/lib/admin/notification-campaigns/campaign-create-service";
 import {
@@ -15,6 +15,7 @@ import {
 import { listAdminNotificationCampaigns } from "@/lib/admin/notification-campaigns/campaign-list-service";
 import { parseCampaignListQuery } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { resolveCommunityPostAuthorTarget } from "@/lib/admin/notification-campaigns/campaign-post-author.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -76,6 +77,18 @@ export async function POST(req: NextRequest) {
   }
   const fields = parsed.fields;
 
+  // 정보 공유 「이 글 작성자」 — 받는 사람을 서버가 글에서 정한다 (회원 지정 1명으로 저장 · 정보 공유 범위만).
+  if (body.author_post_id !== undefined && body.author_post_id !== null) {
+    if (fields.service_domain !== "community" || fields.target_type !== "selected_users") {
+      return NextResponse.json({ ok: false, error: "scope_target_not_allowed" }, { status: 400 });
+    }
+    const author = await resolveCommunityPostAuthorTarget(svc, body.author_post_id);
+    if (!author.ok) {
+      return NextResponse.json({ ok: false, error: author.error }, { status: author.status });
+    }
+    fields.target_user_ids = [author.userId];
+  }
+
   const save_as_draft =
     body.save_as_draft === true ||
     body.status === "draft" ||
@@ -83,7 +96,9 @@ export async function POST(req: NextRequest) {
 
   // IA-01: 예약·반복 모드로 바로 생성하면 실제 발송이 예약된다 → `manage` 키. 초안·즉시(초안 저장 후 발송)는 기존 가드.
   if (isCampaignCreateSendCausing({ saveAsDraft: save_as_draft, sendMode: fields.send_mode })) {
-    const sendGate = await requireAdminPermission("manage");
+    // 정보 공유 5단계 D7: 정보 공유 알림(service_domain = community · 받는 사람은 `parseCampaignWriteInput` 이 범위 종류로 제한)이면
+    // `community`(정보 공유 운영) 키도 인정
+    const sendGate = await requireAdminPermissionInScope("manage", fields.service_domain === "community" ? "community" : null);
     if (!sendGate.ok) return sendGate.response;
   }
 

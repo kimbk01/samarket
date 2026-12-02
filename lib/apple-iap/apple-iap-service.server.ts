@@ -139,6 +139,27 @@ export async function prepareAppleIapAttempt(
   });
 }
 
+/**
+ * 정보 공유 5단계 B (설계 D6) — 상위노출 시트에서 시작한 Apple Point 충전의 서비스 구분을 준비 기록에 남긴다.
+ * 아직 지급 전(point_charge_request_id 없음)이고 비어 있을 때만 쓴다. 지급 때 DB 트리거
+ * `trg_apple_iap_transactions_copy_service_domain` 이 만들어진 충전 신청(point_charge_requests.service_domain)으로 옮긴다.
+ * 결제 흐름을 막지 않는다 — 실패는 false 만 돌려준다(표시용 칸).
+ */
+export async function tagAppleIapAttemptServiceDomain(
+  sb: SupabaseClient,
+  input: { attemptId: string; userId: string; serviceDomain: "community" | "trade" }
+): Promise<boolean> {
+  const { error } = await sb
+    .from("apple_iap_transactions")
+    .update({ service_domain: input.serviceDomain })
+    .eq("id", input.attemptId)
+    .eq("user_id", input.userId)
+    .eq("kind", "point")
+    .is("service_domain", null)
+    .is("point_charge_request_id", null);
+  return !error;
+}
+
 export async function markAppleIapOutcome(
   sb: SupabaseClient,
   input: { attemptId: string; userId: string; outcome: "user_cancelled" | "failed" | "deferred" }

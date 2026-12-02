@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
   addPointPolicyLogDb,
   listBoardPointPolicies,
@@ -19,12 +19,14 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
+ * 정보 공유 5단계 D7: 정보 공유 게시판(주제)별 정책만 다루는 API — 범위 = 정보 공유 고정이라 `community`(정보 공유 운영) 키도 인정.
+ *
  * GET — 게시판별 포인트 정책. `?include=topics` 면 정책을 걸 주제 목록(id·slug·이름·정렬 탭 여부)도 함께.
  * 포인트 정책 화면은 포인트(point) 권한으로 열리므로 주제 목록도 같은 가드로 준다
  * (커뮤니티 게시판 관리 `content` 권한 API 를 부르면 point 전용 관리자에게 403 — R9).
  */
 export async function GET(req: NextRequest): Promise<NextResponse> {
-  const gate = await requireAdminPermission("point");
+  const gate = await requireAdminPermissionInScope("point", "community");
   if (!gate.ok) return gate.response;
   try {
     const policies = await listBoardPointPolicies(gate.sb);
@@ -39,7 +41,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const gate = await requireAdminPermission("point");
+  const gate = await requireAdminPermissionInScope("point", "community");
   if (!gate.ok) return gate.response;
   const raw = (await req.json().catch(() => ({}))) as Partial<BoardPointPolicy> & {
     reason?: unknown;

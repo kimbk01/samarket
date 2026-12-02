@@ -6,7 +6,7 @@
  *        · tabCounts=1 → 탭별 건수를 같은 조건(탭 제외)으로 함께 준다 (정보 공유 단독 운영 2단계 · 탭 건수 표준 E10, 목록과 병렬)
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import {
   MOIM_ADMIN_ACTIVITY_FILTERS,
@@ -69,7 +69,7 @@ function parseFilter(sp: URLSearchParams): MoimAdminListFilter | null {
 }
 
 export async function GET(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const sp = req.nextUrl.searchParams;
   const filter = parseFilter(sp);

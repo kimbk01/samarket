@@ -254,16 +254,18 @@ export function AdsConsoleDetailPage({
               item?.version?.updatedAt ??
               (kind === "intro" ? item?.row?.at : undefined),
           },
+          // 범위판 = 서버가 원장 행 도메인을 다시 확인 (정보 공유 5단계 D1 · 범위 밖 403 out_of_scope)
+          ...(lockedDomain ? { scope: lockedDomain } : {}),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       return { ok: res.ok && j.ok === true, status: res.status, body: j };
     },
-    [kind, id, lang, item]
+    [kind, id, lang, item, lockedDomain]
   );
 
   /** 삭제·되살리기 = 목록과 같은 흐름 (미리보기 → 종료 사유 → 확인창 → 실행) */
-  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult });
+  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult, scope: lockedDomain });
 
   const runPreview = useCallback(async () => {
     setPreviewRefund(undefined);
@@ -506,6 +508,7 @@ export function AdsConsoleDetailPage({
               kind={kind}
               id={id}
               title={row.title || t(k("ads_console_unnamed_ad"))}
+              scope={lockedDomain}
               onCancel={() => router.replace(detailHref)}
               onSaved={() => {
                 setResult({ ok: true, message: t("ads_v4_b_saved") });

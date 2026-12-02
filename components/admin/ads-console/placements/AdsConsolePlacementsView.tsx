@@ -9,7 +9,7 @@
  * 자리 정의 = `lib/admin/ads-console/placements/placement-registry.ts`.
  */
 import Link from "next/link";
-import { Suspense, useMemo, useState } from "react";
+import { Suspense, useContext, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -354,6 +354,8 @@ function OrderTable({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** 범위판(정보 공유) — 서버가 자리 도메인을 다시 확인 (5단계 D1) */
+  const lockedScope = useContext(AdsConsoleLockContext);
   const [order, setOrder] = useState<PlacementItemView[]>(target.items);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -388,6 +390,7 @@ function OrderTable({
           target: target.key,
           revision: spot.key === "app_home_banner" ? homeRevision : null,
           items: order.map((it) => ({ id: it.id, expected: spot.key === "app_intro" ? it.revision : it.orderValue })),
+          ...(lockedScope ? { scope: lockedScope } : {}),
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };

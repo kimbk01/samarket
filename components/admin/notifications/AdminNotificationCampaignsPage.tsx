@@ -50,9 +50,8 @@ import {
 } from "@/components/admin/notifications/AdminNotificationCampaignCreatePage";
 import { AdminFilterSelect } from "@/components/admin/sync-list/AdminFilterSelect";
 import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
-import { catalogPair } from "@/lib/i18n/catalog-pair";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { CAMPAIGN_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
+import { CAMPAIGN_ALL_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 type LatestOccurrence = {
@@ -167,7 +166,7 @@ export function readLinkedPlatformEventId(payload: unknown): string {
 const LIST_TABS: readonly CampaignListTab[] = ["completed", "in_progress", "drafting", "archived"];
 
 /** 받는 사람 이름표 — 작성 창·발송 내역·상세와 같은 단일 정의 */
-const TARGET_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
+const TARGET_LABEL = CAMPAIGN_ALL_TARGET_LABEL_KEYS;
 
 function isArchivable(row: CampaignRow): boolean {
   return (CAMPAIGN_ARCHIVABLE_STATUSES as readonly string[]).includes(row.status) && !row.archived_at;
@@ -286,7 +285,10 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     };
   }, []);
 
-  const apiQueryString = campaignListQueryToSearchParams(query).toString();
+  // 범위판(정보 공유)은 그 범위에서 만든 알림만 — 주소에는 넣지 않고 API 요청에만 붙인다.
+  const apiQueryString = campaignListQueryToSearchParams(
+    scope?.compose.serviceDomain ? { ...query, domain: scope.compose.serviceDomain } : query
+  ).toString();
 
   const load = useCallback(async () => {
     setLoading(true);

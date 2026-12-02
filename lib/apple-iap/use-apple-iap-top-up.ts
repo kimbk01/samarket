@@ -73,9 +73,12 @@ export function useAppleIapTopUp({
   kind,
   storeId,
   onCredited,
+  serviceDomain,
 }: {
   kind: AppleIapKind;
   storeId?: string | null;
+  /** 정보 공유 5단계 B — 상위노출 시트에서 시작한 Point 충전의 서비스 구분 (준비 요청에 실어 보냄, 서버 허용 목록) */
+  serviceDomain?: "community" | "trade" | null;
   onCredited?: (attempt: AppleIapAttemptView | null) => void | Promise<void>;
 }) {
   const [state, setState] = useState<AppleIapTopUpState>({
@@ -218,7 +221,13 @@ export function useAppleIapTopUp({
       try {
         const { json: prep } = await postJson<{ ok?: boolean; error?: string; attemptId?: string | null }>(
           "/api/me/apple-iap/prepare",
-          { kind, productId, storeId: kind === "cash" ? storeId : null, clientKey: newOwnerFormRequestKey("apple_iap") }
+          {
+            kind,
+            productId,
+            storeId: kind === "cash" ? storeId : null,
+            clientKey: newOwnerFormRequestKey("apple_iap"),
+            ...(kind === "point" && serviceDomain ? { serviceDomain } : {}),
+          }
         );
         if (prep.ok !== true || !prep.attemptId) {
           const code = String(prep.error ?? "prepare_failed");
@@ -257,7 +266,7 @@ export function useAppleIapTopUp({
         patch({ busy: false });
       }
     },
-    [applyVerifyResult, kind, patch, refresh, storeId, submitSignedTransaction]
+    [applyVerifyResult, kind, patch, refresh, serviceDomain, storeId, submitSignedTransaction]
   );
 
   const recheck = useCallback(async () => {

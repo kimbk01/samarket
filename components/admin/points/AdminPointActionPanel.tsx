@@ -11,11 +11,14 @@ import { formatAdminNumber, formatAdminPhp } from "@/lib/admin/ui-standard/admin
 interface AdminPointActionPanelProps {
   request: PointChargeRequest;
   onActionSuccess: () => void | Promise<void>;
+  /** 정보 공유 범위판 — 처리 API 에 `scope` (서버가 범위 밖 신청 403) */
+  scope?: "community" | null;
 }
 
 export function AdminPointActionPanel({
   request,
   onActionSuccess,
+  scope = null,
 }: AdminPointActionPanelProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -36,6 +39,7 @@ export function AdminPointActionPanel({
         requestId: request.id,
         action,
         ko,
+        scope,
         summary: `${request.userNickname} · ${formatAdminNumber(request.pointAmount)}P · ${formatAdminPhp(request.paymentAmount)} · ${request.depositorName || "-"}`,
       });
       if (!out.ok) {

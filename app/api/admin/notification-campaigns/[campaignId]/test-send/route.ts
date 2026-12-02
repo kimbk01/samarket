@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { loadCampaignPermissionScope } from "@/lib/admin/notification-campaigns/campaign-scope-permission";
 import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { readAuditRequestIp } from "@/lib/admin/notification-campaigns/campaign-audit-log";
 import { runAdminCampaignTestSend } from "@/lib/admin/notification-campaigns/campaign-test-send-service";
@@ -42,7 +44,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
   }
   // 확정 설계 B-18 · 알림 1단계 재감사 — 본인 외 회원에게 보내면 실제 발송과 같은 `manage` 권한 (작성 창 시험 라우트와 같은 기준).
   if (userIds.some((uid) => uid !== admin.userId)) {
-    const gate = await requireAdminPermissionForApiUser(admin, "manage");
+    // 알림 1단계 재감사: 이미 읽은 관리자 정보로 manage 판정 · 정보 공유 5단계 D7: 실패하면 정보 공유 알림(service_domain = community)에 한해
+    //   `community`(정보 공유 운영) 키도 인정 — 범위 = 캠페인 행 자신
+    const byKey = await requireAdminPermissionForApiUser(admin, "manage");
+    const gate = byKey.ok
+      ? byKey
+      : await requireAdminPermissionInScope("manage", () => loadCampaignPermissionScope(tryCreateSupabaseServiceClient(), id));
     if (!gate.ok) return gate.response;
   }
 

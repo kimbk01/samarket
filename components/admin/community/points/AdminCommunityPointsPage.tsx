@@ -276,7 +276,7 @@ export function AdminCommunityPointsPage() {
           subtitle={t("admin_community_ptpage_grant_subtitle")}
           onClose={() => setAdjustOpen(false)}
         >
-          <AdminPointAdjustPanel onChanged={reload} strictConfirm />
+          <AdminPointAdjustPanel onChanged={reload} strictConfirm serviceDomain="community" />
         </AdminFormSheet>
       ) : null}
     </CommunityListShell>

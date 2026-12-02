@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
+import {
+  communityMemberCheckRequired,
+  communityScopeMemberFailures,
+  resolveCommunityReportTargetUserId,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import {
@@ -103,6 +108,16 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const closeSameTarget = body.closeSameTarget === true;
 
   const sb = admin.sb;
+  // 재감사 2: `community` 키로만 통과해 제재를 함께 걸면, 제재 대상(신고 대상의 작성자 · 회원 신고면 그 회원)이 정보 공유 회원이어야 한다.
+  //   글·댓글 신고의 작성자는 그 글·댓글이 있어 늘 회원 — 회원 신고(target_type user)를 경고로 회원 자격을 만드는 데 쓰지 못하게 막는다.
+  if (sanction && communityMemberCheckRequired({ actor: admin.actor, area: "moderation" })) {
+    const target = await resolveCommunityReportTargetUserId(sb, rid);
+    if (target.error) return NextResponse.json({ ok: false, error: "community_member_check_failed" }, { status: 503 });
+    if (target.userId) {
+      const failed = await communityScopeMemberFailures(sb, [target.userId]);
+      if (failed.length) return NextResponse.json({ ok: false, error: "out_of_scope", failedUserIds: failed }, { status: 403 });
+    }
+  }
   const { data: rpcData, error: rpcErr } = await sb.rpc("admin_community_report_decide", {
     p_report_id: rid,
     p_expected_status: expectedStatus,

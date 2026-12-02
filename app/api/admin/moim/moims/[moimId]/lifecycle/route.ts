@@ -6,7 +6,8 @@
  *  - delete·restore (위험 L3): **최고관리자만** — 소프트 삭제(상태값만), 방은 보관(읽기 전용). 복구 = 종료 기록이 있으면 종료 상태로.
  */
 import type { NextRequest } from "next/server";
-import { requireAdminPermission, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { moimAdminBad, moimAdminJson, moimAdminReason, moimAdminRpcResponse, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
 import { moimAdminClose, moimAdminDelete, moimAdminRestore } from "@/lib/moim/server/moim-rpc.server";
 import { moimPaths, notifyMoimAfterResponse, notifyMoimClosedOrDeleted, notifyMoimMany } from "@/lib/moim/server/moim-notify.server";
@@ -20,7 +21,7 @@ type Body = { action?: unknown; reason?: unknown; expectedUpdatedAt?: unknown };
 export async function POST(req: NextRequest, { params }: Ctx) {
   // 조치마다 권한이 다르다 — 종료 = `moim` 키(L2), 삭제·복구 = 최고관리자(L3). 본문은 권한 확인 전에 읽기만 한다.
   const body = await moimAdminJson<Body>(req);
-  const gate = body?.action === "close" ? await requireAdminPermission("moim") : await requireSuperAdmin();
+  const gate = body?.action === "close" ? await requireAdminPermissionInScope("moim", "community") : await requireSuperAdmin();
   if (!gate.ok) return gate.response;
   const moimId = moimAdminUuid((await params).moimId);
   if (!moimId) return moimAdminBad("moim_not_found", 404);

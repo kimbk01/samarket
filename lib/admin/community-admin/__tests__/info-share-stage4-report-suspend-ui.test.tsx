@@ -119,7 +119,8 @@ describe("신고 인정 + 계정 정지 (S1)", () => {
     await flush();
     const writes = calls.filter((c) => c.method === "POST");
     expect(writes.map((w) => w.url)).toEqual(["/api/admin/community-reports/r1/decision", `/api/admin/users/${AUTHOR}/moderation`]);
-    expect(writes[1].body).toEqual({ action: "suspend", reason: "광고 도배 반복" });
+    // 정보 공유 5단계 D7: 정보 공유 화면 계정 조치는 범위(scope=community)를 붙인다
+    expect(writes[1].body).toEqual({ action: "suspend", reason: "광고 도배 반복", scope: "community" });
   });
 
   it("users 권한이 없으면 계정 정지 선택지 비활성", async () => {

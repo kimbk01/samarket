@@ -12,6 +12,8 @@ import {
   loadEffectiveStaffPermissions,
   permissionKeyAllowed,
 } from "@/lib/admin/admin-user-server";
+import { scopedPermissionVerdict } from "@/lib/admin/access/admin-permission-scope";
+import { currentAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
 
 export type AdminApiActor = {
   userId: string;
@@ -133,12 +135,19 @@ function gateAdminPermission(base: AdminActorResult, key: AdminPermissionKey): A
   const { actor } = base;
   const allowed = permissionKeyAllowed(actor.permissions, key);
   if (!allowed) {
-    return {
-      ok: false,
-      response: NextResponse.json({ ok: false, error: "forbidden_permission", permission: key }, { status: 403 }),
-    };
+    // 정보 공유 5단계 D7: 바깥 route 가 범위(scope=community) 검사를 하고 감싼 문맥(`runWithAdminPermissionScope`) 안이면
+    // `community` 키도 인정 — 광고 조치가 다시 부르는 기존 처리기용. 문맥 밖에서는 `community` 키가 아무것도 열지 않는다.
+    if (scopedPermissionVerdict(actor, key, currentAdminPermissionScope()) === "community_scope") return base;
+    return forbiddenPermission(key);
   }
   return base;
+}
+
+function forbiddenPermission(key: AdminPermissionKey): { ok: false; response: NextResponse } {
+  return {
+    ok: false,
+    response: NextResponse.json({ ok: false, error: "forbidden_permission", permission: key }, { status: 403 }),
+  };
 }
 
 export async function requireSuperAdmin(): Promise<

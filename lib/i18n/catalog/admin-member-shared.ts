@@ -1522,6 +1522,14 @@ export const adminMemberSharedMessages = {
     admin_perm_reports: "신고/제재관리",
     admin_perm_support: "고객지원",
     admin_perm_moim: "모임",
+    // 정보 공유 5단계 D7 — 권한 키 `community` (관리자 권한 화면·권한 없음 안내가 회원 묶음에서도 읽힘)
+    admin_perm_community: "정보 공유 운영",
+    admin_perm_community_desc:
+      "정보 공유 메뉴 안의 모든 화면(광고·포인트·충전·고객지원·알림·이벤트·회원 조치 포함)을 정보 공유 범위에서만 처리합니다",
+    admin_info_share_scope_event_distribution_required: "이 이벤트의 정보 공유 배너나 팝업을 먼저 켜 주세요",
+    // 회원 묶음에서 닿는 공용 판정 파일이 쓰는 범위 밖 안내 (support-display-labels · ads-console/action-scope — 분리 계약)
+    admin_info_share_scope_support_not_in_scope: "정보 공유 문의가 아닙니다. 이 화면에서는 볼 수 없습니다.",
+    admin_info_share_ads_action_out_of_scope: "정보 공유 광고가 아니라 여기서 처리할 수 없어요. 전체 광고 화면에서 처리해 주세요",
     admin_perm_ads: "광고/노출",
     admin_perm_point: "포인트 운영",
     admin_perm_settings: "운영 설정",
@@ -3789,6 +3797,12 @@ export const adminMemberSharedMessages = {
     admin_perm_reports: "Reports & moderation",
     admin_perm_support: "Customer support",
     admin_perm_moim: "Groups",
+    admin_perm_community: "FEED ops",
+    admin_perm_community_desc:
+      "Handles every screen in the FEED menu (ads, points, top-ups, support, notifications, events, member actions), for FEED only",
+    admin_info_share_scope_event_distribution_required: "Turn on a FEED banner or pop-up for this event first",
+    admin_info_share_scope_support_not_in_scope: "This isn't a FEED inquiry, so it can't be shown here.",
+    admin_info_share_ads_action_out_of_scope: "This isn't a FEED ad. Handle it from All ads.",
     admin_perm_ads: "Ads & placement",
     admin_perm_point: "Points",
     admin_perm_settings: "Settings",
