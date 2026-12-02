@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>마켓 어드민 시안</title>
+<style>
+:root{--p:#0B421A;--bg:#f5f6f4;--s:#fff;--fg:#1d211e;--mu:#69706b;--bd:#e2e5e1;--dg:#c62828;--wn:#b26a00;--ok:#1b7f3b;--new:#e8f3ea;--r:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121513;--s:#1b1f1c;--fg:#e9ece9;--mu:#9aa29c;--bd:#2c322e;--new:#173322}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+h1{font-size:18px;margin:0 0 4px}h2{font-size:15px;margin:0 0 8px}p{margin:0}
+.wrap{max-width:1200px;margin:0 auto;padding:16px}
+.note{background:var(--s);border:1px solid var(--bd);border-radius:var(--r);padding:12px;margin-bottom:16px;color:var(--mu)}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{border:1px solid var(--bd);background:var(--s);color:var(--fg);padding:6px 12px;border-radius:var(--r);cursor:pointer;font:inherit}
+.tabs button.on{background:var(--p);color:#fff;border-color:var(--p)}
+.screen{display:none}.screen.on{display:block}
+.app{display:grid;grid-template-columns:220px 1fr;border:1px solid var(--bd);border-radius:var(--r);overflow:hidden;background:var(--s)}
+.side{background:var(--p);color:#e6efe8;padding:12px 8px;font-size:13px}
+.side .g{opacity:.65;margin:10px 8px 4px;font-size:12px}
+.side a{display:block;padding:6px 10px;border-radius:var(--r);color:inherit;text-decoration:none}
+.side a.on{background:rgba(255,255,255,.16);font-weight:600}
+.side .chg{float:right;font-size:11px;background:#d9a400;color:#1d211e;border-radius:var(--r);padding:0 4px}
+.main{padding:16px;min-width:0}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:16px}
+.card{border:1px solid var(--bd);border-radius:var(--r);padding:10px;background:var(--s)}
+.card .l{color:var(--mu);font-size:12px}.card .v{font-size:22px;font-weight:700}
+.card.dg .v{color:var(--dg)}.card.new{background:var(--new)}
+.card .h{font-size:11px;color:var(--mu)}
+.sec{margin-bottom:18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border-bottom:1px solid var(--bd);padding:7px 6px;text-align:left;white-space:nowrap}
+th{color:var(--mu);font-weight:500}
+.tbl{overflow-x:auto;border:1px solid var(--bd);border-radius:var(--r)}
+.b{display:inline-block;border-radius:var(--r);padding:0 6px;font-size:12px;border:1px solid var(--bd)}
+.b.ok{color:var(--ok);border-color:var(--ok)}.b.dg{color:var(--dg);border-color:var(--dg)}.b.wn{color:var(--wn);border-color:var(--wn)}
+.btn{display:inline-block;border:1px solid var(--bd);border-radius:var(--r);padding:5px 10px;background:var(--s);color:var(--fg);font-size:13px;margin:2px 2px 2px 0}
+.btn.p{background:var(--p);color:#fff;border-color:var(--p)}.btn.d{color:var(--dg);border-color:var(--dg)}
+.ext{font-size:11px;color:var(--mu)}
+.filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.filters span{border:1px solid var(--bd);border-radius:var(--r);padding:4px 8px;font-size:12px;color:var(--mu)}
+.st{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin-bottom:10px;flex-wrap:wrap}
+.st span{padding:6px 10px;font-size:13px;color:var(--mu)}.st span.on{color:var(--p);border-bottom:2px solid var(--p);font-weight:600}
+@media (prefers-color-scheme:dark){.st span.on{color:#7fc493;border-color:#7fc493}}
+.tag{font-size:11px;color:#fff;background:var(--wn);border-radius:var(--r);padding:0 5px;margin-left:4px}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:4px 8px;font-size:13px;margin-bottom:12px}.kv div:nth-child(odd){color:var(--mu)}
+@media (max-width:760px){.app{grid-template-columns:1fr}.side{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>마켓 어드민 수정 시안 (2026-12-02)</h1>
+<p class="note">숫자는 운영 DB 읽기 전용 조회값(2026-12-02 13:20~13:40 PHT)이다. 노란 <span class="tag">변경</span>·초록 배경 카드가 지금과 달라지는 곳이다. 설계서는 <b>docs/audit/admin-trade-market-audit-2026-12-02.md</b> 이고, 왼쪽 메뉴는 그 문서 §5 의 메뉴 트리다.</p>
+<div class="tabs" id="tabs">
+<button class="on" data-s="dash">마켓 대시보드</button>
+<button data-s="deal">거래 내역</button>
+<button data-s="rep">거래 신고</button>
+<button data-s="post">게시물 상세</button>
+<button data-s="mem">회원 상세</button>
+<button data-s="rev">거래 후기</button>
+</div>
+
+<!-- 공통 사이드바 템플릿은 각 화면에 복제 -->
+<template id="side"><nav class="side">
+<div class="g">운영 현황</div><a data-k="dash">마켓 대시보드</a>
+<div class="g">거래 <span class="chg">변경</span></div><a>거래 게시물</a><a data-k="deal">거래 내역 <span class="chg">이름</span></a><a data-k="rev">거래 후기</a>
+<div class="g">거래 채팅</div><a>거래 채팅방</a>
+<div class="g">신고·제재</div><a data-k="rep">거래 신고 <span class="chg">탭 3</span></a><a>거래 활동 제한</a><a>이의신청</a>
+<div class="g">회원</div><a data-k="mem">판매자·구매자</a>
+<div class="g">포인트</div><a>마켓 포인트</a>
+<div class="g">문의</div><a>거래 문의</a>
+<div class="g">운영 설정</div><a>주제·카테고리</a><a>거래 설정</a><a>지역 현황</a><a>진열</a>
+<div class="g">기록</div><a>운영 기록</a>
+</nav></template>
+
+<section class="screen on" id="dash"><div class="app"><div data-side="dash"></div><div class="main">
+<h1>마켓 대시보드</h1><p class="ext" style="margin-bottom:12px">처리 대기부터 확인하세요. 기준: 필리핀 시간 · 마지막 갱신 13:13 PHT</p>
+<div class="sec"><h2>처리 대기</h2><div class="cards">
+<div class="card dg"><div class="l">처리할 거래 신고</div><div class="v">0</div><div class="h">마켓 범위만 (광고 신고 제외)</div></div>
+<div class="card dg new"><div class="l">분쟁 거래 <span class="tag">새</span></div><div class="v">1</div><div class="h">2026-08-04 부터 → 거래 내역 분쟁</div></div>
+<div class="card dg"><div class="l">답변 대기 문의</div><div class="v">0</div></div>
+<div class="card new"><div class="l">답변 대기 이의신청 <span class="tag">새</span></div><div class="v">0</div></div>
+<div class="card"><div class="l">진행 중 거래 제한</div><div class="v">0</div><div class="h">경고 제외 · 목록도 같은 기준</div></div>
+</div></div>
+<div class="sec"><h2>현재 상태</h2><div class="cards">
+<div class="card"><div class="l">전체 거래글</div><div class="v">233</div></div>
+<div class="card"><div class="l">앱 노출 중</div><div class="v">7</div></div>
+<div class="card"><div class="l">판매중</div><div class="v">7</div></div>
+<div class="card new"><div class="l">노출 중 판매완료 <span class="tag">이름</span></div><div class="v">2</div></div>
+<div class="card new"><div class="l">완료된 거래 <span class="tag">새</span></div><div class="v">66</div><div class="h">판매자 완료 처리 기준 → 거래 내역 완료</div></div>
+<div class="card"><div class="l">관리자 숨김</div><div class="v">202</div></div>
+<div class="card"><div class="l">관리자 삭제</div><div class="v">9</div></div>
+<div class="card"><div class="l">판매자 삭제</div><div class="v">11</div><div class="h">관리자 삭제와 3건 겹침</div></div>
+<div class="card"><div class="l">분류 확인 필요</div><div class="v">11</div></div>
+</div></div>
+<div class="sec"><h2>공통 관리 — 마켓분 <span class="tag">새</span></h2>
+<p class="ext" style="margin-bottom:8px">DIBAY 공통 메뉴에서 관리한다. 아래 링크는 마켓 거름을 걸고 연다(메뉴는 한 곳만 둔다).</p>
+<div class="tbl"><table><tr><th>항목</th><th>마켓 숫자</th><th>여는 곳</th></tr>
+<tr><td>상위노출 (진행 중 · 승인 대기)</td><td>0 · 0</td><td><a class="btn">열기</a> <span class="ext">광고·배너 › 전체 광고 (마켓)</span></td></tr>
+<tr><td>상위노출 포인트 사용 · 환급 (7일)</td><td>0 P · 0 P</td><td><a class="btn">사용</a><a class="btn">환급</a> <span class="ext">마켓 포인트 (구분 거름)</span></td></tr>
+<tr><td>상위노출 가격</td><td>—</td><td><a class="btn">열기</a> <span class="ext">광고·배너 › 상품·가격</span></td></tr>
+<tr><td>포인트 충전 승인</td><td>공용 지갑</td><td><a class="btn">열기</a> <span class="ext">광고·배너 › 충전 승인</span></td></tr>
+<tr><td>전체 신고함 · 고객센터</td><td>—</td><td><a class="btn">신고함</a><a class="btn">고객센터</a> <span class="ext">회원·권한 / 고객지원</span></td></tr>
+<tr><td>거래 대금 환불</td><td colspan="2"><span class="ext">해당 없음 — 회원끼리 직접 결제. 대금 문제는 「분쟁 거래」로 처리</span></td></tr>
+</table></div></div>
+</div></div></section>
+
+<section class="screen" id="deal"><div class="app"><div data-side="deal"></div><div class="main">
+<h1>거래 내역</h1><p class="ext" style="margin-bottom:10px">누가 누구에게 무엇을 팔았는지 한 줄로 본다. 줄을 누르면 거래 상세가 열린다.</p>
+<div class="st"><span>진행 중</span><span>완료 66</span><span class="on">분쟁 1</span><span>되돌림·종료</span><span>전체 490</span></div>
+<p class="ext" style="margin-bottom:8px">완료 = 판매자 완료 처리 있음(대시보드 「완료된 거래」와 같은 기준). 진행 중·되돌림 숫자는 구현 때 같은 기준 함수로 센다.</p>
+<div class="filters"><span>기간: 완료 시각 ▾</span><span>판매자</span><span>구매자</span><span>카테고리</span><span>검색</span></div>
+<div class="tbl"><table><tr><th>글</th><th>판매자</th><th>구매자</th><th>단계</th><th>완료 시각</th><th>후기 (구매자 → 판매자)</th><th>신고</th><th>조치</th></tr>
+<tr><td>(분쟁 거래 글)</td><td>판매자</td><td>구매자</td><td><span class="b dg">분쟁</span></td><td>—</td><td>— / —</td><td>구매자 문제 1</td><td><a class="btn p">완료 확정</a><a class="btn d">거래 되돌리기</a><a class="btn">신고 보기</a></td></tr>
+</table></div>
+<p class="ext" style="margin-top:8px">「거래 되돌리기」는 사유 필수 + 확인 창. 후기는 지우지 않고 숨긴다(지금은 영구 삭제). 후기 칸은 「거래 후기」로 가는 링크만 둔다.</p>
+</div></div></section>
+
+<section class="screen" id="rep"><div class="app"><div data-side="rep"></div><div class="main">
+<h1>거래 신고</h1><p class="ext" style="margin-bottom:10px">마켓 신고만 보인다: 거래글·거래 회원·거래 채팅. 광고 신고 같은 다른 영역 신고는 전체 신고함에서 본다.</p>
+<div class="st"><span class="on">게시물 7</span><span>회원 2</span><span>거래 채팅 1</span></div>
+<div class="st"><span>대기 0</span><span>처리 0</span><span class="on">반려 7</span><span>전체 7</span></div>
+<div class="tbl"><table><tr><th>접수</th><th>대상 글</th><th>사유</th><th>신고자</th><th>판매자</th><th>상태</th><th>조치</th></tr>
+<tr><td>11-10 14:02</td><td>거래글 제목</td><td>사기 의심</td><td>회원 A</td><td>회원 B</td><td><span class="b">반려</span></td><td><a class="btn">상세</a></td></tr>
+</table></div>
+<p class="ext" style="margin-top:8px">상세 시트 버튼: 반려 · 게시물 숨김 · 경고 · 거래 제한 (거래 채팅 탭은 채팅 신고 큐와 같은 처리 + 채팅방 열기). 「거래 채팅 신고」 메뉴는 이 탭으로 합친다.</p>
+</div></div></section>
+
+<section class="screen" id="post"><div class="app"><div data-side="none"></div><div class="main">
+<h1>게시물 상세</h1>
+<div style="margin-bottom:10px"><span class="b ok">판매중</span> <span class="b">노출</span> &nbsp;<a class="btn">수정</a><a class="btn">숨김</a><a class="btn d">삭제</a><a class="btn">판매 단계 정정</a><a class="btn d">판매 취소</a><a class="btn">강제 완료</a><a class="btn">판매자 제한</a></div>
+<div class="kv"><div>판매자</div><div>회원 B → 판매자·구매자 상세</div><div>예약 · 완료 구매자</div><div>— · —</div><div>가격 · 카테고리 · 지역</div><div>₱ — · 중고거래 · City of Muntinlupa</div></div>
+<div class="st"><span>수정 이력</span><span>신고</span><span class="on">채팅방</span><span>후기 <span class="tag">새</span></span><span>상위노출</span><span>조치 기록</span></div>
+<div class="tbl"><table><tr><th>구매 문의자</th><th>단계</th><th>마지막 메시지</th><th></th></tr>
+<tr><td>회원 C</td><td>대화 중</td><td>12-01 18:20</td><td><a class="btn">채팅방 열기</a> <span class="ext">마켓 › 거래 채팅방</span></td></tr></table></div>
+<p class="ext" style="margin-top:8px">판매 단계 정정·판매 취소·강제 완료는 DB 함수 한 번으로 바꿔 기록이 함께 남게 한다(DB 적용 별도 승인).</p>
+</div></div></section>
+
+<section class="screen" id="mem"><div class="app"><div data-side="mem"></div><div class="main">
+<h1>판매자·구매자 상세</h1>
+<div style="margin-bottom:10px"><span class="b ok">정상</span> &nbsp;<a class="btn">거래 제한</a><a class="btn">경고</a><a class="btn">포인트 지급·회수</a><a class="btn">회원 전체 정보</a></div>
+<div class="cards"><div class="card"><div class="l">판매글</div><div class="v">—</div></div><div class="card new"><div class="l">구매 완료</div><div class="v">—</div></div><div class="card"><div class="l">받은 신고</div><div class="v">—</div></div><div class="card new"><div class="l">한 신고</div><div class="v">—</div></div><div class="card new"><div class="l">받은 후기</div><div class="v">—</div></div></div>
+<div class="st"><span>판매글</span><span class="on">구매 (완료) <span class="tag">새</span></span><span>구매 문의</span><span>받은 신고</span><span>한 신고 <span class="tag">새</span></span><span>후기 <span class="tag">새</span></span><span>제재</span><span>상위노출</span><span>포인트</span><span>문의 <span class="tag">새</span></span></div>
+<div class="tbl"><table><tr><th>글</th><th>판매자</th><th>완료 시각</th><th>후기</th><th></th></tr><tr><td>거래글</td><td>회원 B</td><td>11-20 10:11</td><td>좋음</td><td><a class="btn">거래 내역</a></td></tr></table></div>
+<p class="ext" style="margin-top:8px">「상위노출 전체 보기」는 이 회원 거름을 유지한다(지금은 마켓 전체가 열림). 「구매 채팅 보기」는 마켓 › 거래 채팅방으로 연다.</p>
+</div></div></section>
+
+<section class="screen" id="rev"><div class="app"><div data-side="rev"></div><div class="main">
+<h1>거래 후기</h1>
+<div class="st"><span class="on">전체 30</span><span>노출 30</span><span>관리자 숨김 0</span><span>이의 0</span></div>
+<div class="filters"><span>평가: 좋음 · 보통 · 별로</span><span>방향: 구매자→판매자 · 판매자→구매자</span><span>검색</span></div>
+<div class="tbl"><table><tr><th>작성</th><th>쓴 사람 → 받은 사람</th><th>평가</th><th>후기</th><th>상태</th><th>조치</th></tr>
+<tr><td>11-20</td><td>회원 C → 회원 B</td><td>좋음</td><td>친절해요</td><td><span class="b ok">노출</span></td><td><a class="btn">숨김</a><a class="btn">게시물</a><a class="btn">채팅방</a></td></tr>
+<tr><td>11-18</td><td>회원 D → 회원 E</td><td>별로</td><td>(숨긴 후기)</td><td><span class="b wn">관리자 숨김</span></td><td><a class="btn">숨김 해제</a><a class="btn">게시물</a><a class="btn">채팅방</a></td></tr></table></div>
+<p class="ext" style="margin-top:8px">상태는 운영 DB 의 숨김 칸 값을 그대로 보여 준다(지금은 늘 「노출」). 「채팅방」은 관리자 채팅방 상세로 연다(지금은 사용자 앱이 열림). 상세의 조치 이력은 운영 기록에서 읽는다.</p>
+</div></div></section>
+</div>
+<script>
+const tpl=document.getElementById('side').innerHTML;
+document.querySelectorAll('[data-side]').forEach(el=>{el.outerHTML=tpl.replace(`data-k="${el.dataset.side}"`,`data-k="${el.dataset.side}" class="on"`)});
+document.getElementById('tabs').addEventListener('click',e=>{const s=e.target.dataset.s;if(!s)return;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('on',x.id===s));});
+</script>
+</body>
+</html>
