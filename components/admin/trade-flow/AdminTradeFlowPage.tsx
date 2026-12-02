@@ -1,6 +1,5 @@
 "use client";
 
-
 /**
  * 「거래 내역」 `/admin/trade-flow` — 재감사 v2 F-1~F-7 · B-4 (docs/audit/admin-trade-market-audit-2026-12-02.md §4-4, 시안 「거래 내역」).
  * 한 줄 = 거래 1건(product_chats). 탭 = trade-deal-status.ts(진행 중·완료·분쟁·보관·전체) + 「구매자 없는 판매완료」(게시물 목록으로).

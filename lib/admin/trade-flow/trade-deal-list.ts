@@ -93,7 +93,7 @@ export type TradeDealRow = {
   reviews: TradeDealReviewSummary[];
   /** 신고 링크가 거르는 방 번호 (거래방 또는 메신저 방) */
   reportTargetId: string;
-  /** null = 신고 원천을 읽지 못함(화면 「—」) */
+  /** null = 신고 원천을 읽지 못함(화면 「확인 불가」 표시 · 링크 없음) */
   reportCount: number | null;
 };
 

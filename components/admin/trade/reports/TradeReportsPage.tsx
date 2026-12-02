@@ -246,8 +246,16 @@ export function TradeReportsPage() {
   if (!chatScope) params.set("scope", scope);
   const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/trade/reports?${params.toString()}`);
   // 거래 채팅 탭 건수 = 채팅 신고 큐(거래 방) — 큐 화면과 같은 API · 같은 상태 기준
+  // 거래 채팅 탭에 있을 때는 큐 목록과 같은 거름(종류·대상 방·검색어)을 건수에도 건다 (재검토 4-1)
+  const chatCountQs = new URLSearchParams({ domain: "trade", status: queueStatus, limit: "20", offset: "0" });
+  if (chatScope) {
+    for (const k of ["type", "target", "q"] as const) {
+      const v = qs.get(k);
+      if (v) chatCountQs.set(k, v);
+    }
+  }
   const chatCount = useCommunityAdminJson<{ ok?: boolean; error?: string; total?: number }>(
-    `/api/admin/chat/report-queue?domain=trade&status=${encodeURIComponent(queueStatus)}&limit=20&offset=0`
+    `/api/admin/chat/report-queue?${chatCountQs.toString()}`
   );
   const rows = chatScope ? [] : (state.data?.rows ?? []);
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
@@ -265,6 +273,13 @@ export function TradeReportsPage() {
       scope: v === "post" ? null : v,
       targetType: null,
       reportId: null,
+      // 탭마다 거름 뜻이 다르다(거래글 id·신고자·판매자·접수일 ↔ 큐의 방 번호·종류·검색어) — 탭을 바꾸면 거름을 모두 비운다 (재검토 4-2)
+      targetId: null,
+      reporterId: null,
+      sellerId: null,
+      from: null,
+      to: null,
+      period: null,
       ...Object.fromEntries(CHAT_QUEUE_PARAMS.map((k) => [k, null])),
       // 거래 채팅 탭으로 갈 때 = 지금 상태 탭과 같은 큐 상태로 연다 · 돌아올 때 = 큐 상태에 맞는 상태 탭
       ...(v === "chat" ? { status: QUEUE_STATUS_OF_TAB[tab] } : chatScope ? { tab: TAB_OF_QUEUE_STATUS[queueStatus] ?? "open" } : {}),
