@@ -32,6 +32,8 @@ export const ADS_FORM_FIELD_LABEL: Readonly<Record<AdsFormField, MessageKey>> = 
   required: "ads_v4_b_f_required",
   audience: "ads_v4_b_f_audience",
   introKind: "ads_v4_b_f_intro_kind",
+  locale: "ads_v4_b_f_intro_locale",
+  adLabel: "ads_v4_b_f_intro_ad_label",
   background: "ads_v4_b_f_background",
   seconds: "ads_v4_b_f_seconds",
   ratio: "ads_v4_b_f_ratio",

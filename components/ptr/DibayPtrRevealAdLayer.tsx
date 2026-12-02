@@ -38,7 +38,36 @@ type Exposure = {
   variant: "default" | "tablet";
   /** 실제 노출된 띠 소재 — 접힘(dismiss) 이벤트에 동일 소재 기록 */
   creativeId?: string;
+  /** 노출을 시작한 경로 — 탭 이동 뒤 끝낼 때도 이 화면 기준으로 보류·숨김을 건다(광고 감사 2026-12-01) */
+  pathname: string;
 };
+
+/**
+ * 노출 끝내기 1회 — 띠 접힘 기록 + 빈도 숨김. IDLE 복귀와 화면 정리(언마운트·보관 화면 숨김) 양쪽에서 부른다.
+ * 광고 감사 2026-12-01: 예전에는 IDLE 효과에서만 처리해, 띠가 보이는 3초 안에 다른 탭으로 가면 닫힘·숨김 기록이 빠지거나
+ * 그 탭으로 돌아올 때까지 미뤄졌다(그 사이 다른 화면에서 같은 띠가 또 나옴).
+ */
+function endPtrRevealExposure(cur: Exposure): void {
+  if (cur.finished) return;
+  cur.finished = true;
+  if (!cur.impressed) return;
+  try {
+    // 띠 접힘 = 팝업의 닫힘에 대응 — 노출(impression)·빈도 억제(suppress 행)와 분리된 이벤트로 기록
+    void recordPlatformPopupEvent({
+      campaignId: cur.ad.campaignId,
+      creativeId: cur.creativeId ?? (cur.ad.bands.default ?? cur.ad.bands.tablet)?.creativeId ?? "",
+      surface: cur.ad.surface,
+      eventType: "dismiss",
+      source: "dismiss_handler",
+      exposureId: cur.id,
+      deviceKey: ensureClientInstanceId(),
+      meta: { placement: "ptr_reveal", reason: "band_collapse" },
+    }).catch(() => {});
+    finishPtrRevealExposure(cur.pathname, cur.ad);
+  } catch {
+    /* 광고 실패는 새로고침과 무관 */
+  }
+}
 
 
 function isHrefSafe(href: string): boolean {
@@ -97,6 +126,14 @@ export function useDibayPtrRevealAd(
   );
   // 언마운트 = 띠 끝
   useEffect(() => () => signalAdVisible(false), [signalAdVisible]);
+  // 광고 감사 2026-12-01: 화면 정리(언마운트·보관 화면 숨김) = 노출 끝 — 3초 안에 탭을 옮겨도 닫힘·숨김을 바로 기록
+  useEffect(() => {
+    if (isPreview) return;
+    return () => {
+      const cur = exposureRef.current;
+      if (cur) endPtrRevealExposure(cur);
+    };
+  }, [isPreview]);
   const membership = useClientMembershipState("ptr-reveal-ad");
   const authReady = membership.status !== "checking";
   const userId = membership.status === "member" ? membership.profile.id : null;
@@ -120,34 +157,14 @@ export function useDibayPtrRevealAd(
     if (isPreview) {
       exposureRef.current =
         previewAd && snap.phase !== "IDLE"
-          ? { id: "preview", ad: previewAd, impressed: true, finished: true, variant: deviceVariant }
+          ? { id: "preview", ad: previewAd, impressed: true, finished: true, variant: deviceVariant, pathname }
           : null;
       force((n) => n + 1);
       return;
     }
     if (snap.phase === "IDLE") {
       signalAdVisible(false);
-      if (cur && !cur.finished) {
-        cur.finished = true;
-        if (cur.impressed) {
-          try {
-            // 띠 접힘 = 팝업의 닫힘에 대응 — 노출(impression)·빈도 억제(suppress 행)와 분리된 이벤트로 기록
-            void recordPlatformPopupEvent({
-              campaignId: cur.ad.campaignId,
-              creativeId: cur.creativeId ?? (cur.ad.bands.default ?? cur.ad.bands.tablet)?.creativeId ?? "",
-              surface: cur.ad.surface,
-              eventType: "dismiss",
-              source: "dismiss_handler",
-              exposureId: cur.id,
-              deviceKey: ensureClientInstanceId(),
-              meta: { placement: "ptr_reveal", reason: "band_collapse" },
-            }).catch(() => {});
-            finishPtrRevealExposure(pathname, cur.ad);
-          } catch {
-            /* 광고 실패는 새로고침과 무관 */
-          }
-        }
-      }
+      if (cur) endPtrRevealExposure(cur);
       if (cur) {
         exposureRef.current = null;
         loadedUrlRef.current = null;
@@ -158,7 +175,14 @@ export function useDibayPtrRevealAd(
     if (!cur) {
       const ad = readPtrRevealAd(pathname, deviceVariant);
       if (ad) {
-        exposureRef.current = { id: newPlatformPopupExposureId(), ad, impressed: false, finished: false, variant: deviceVariant };
+        exposureRef.current = {
+          id: newPlatformPopupExposureId(),
+          ad,
+          impressed: false,
+          finished: false,
+          variant: deviceVariant,
+          pathname,
+        };
         force((n) => n + 1);
       }
     }

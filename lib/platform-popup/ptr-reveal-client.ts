@@ -56,6 +56,11 @@ const pendingSuppress = new Map<string, string>(); // surfaceKey → campaignId
  * (이전: 실패해도 보류를 풀어 같은 광고가 바로 다시 나왔다.)
  */
 const suppressFailedHeld = new Set<string>(); // campaignId
+/**
+ * 광고 감사 2026-12-01: 빈도 숨김 기록 중인 캠페인(화면 구분 없음) — 서버 숨김은 캠페인 단위인데 예전 보류·보관본은 화면 단위라,
+ * 한 화면에서 닫은 띠가 미리 받아 둔 다른 화면에서 5분 동안 다시 나왔다.
+ */
+const pendingSuppressCampaigns = new Set<string>(); // campaignId
 let lastSurfaceKey: string | null = null;
 /** PT-01: 마지막으로 본 화면 경로 (앱 전체 호스트가 알려 준다 — PTR 없는 화면 이동도 잡는다) */
 let lastRoutePath: string | null = null;
@@ -95,6 +100,7 @@ export function notePtrRevealIdentity(input: {
   entries.clear();
   closeOnlyHeld.clear();
   pendingSuppress.clear();
+  pendingSuppressCampaigns.clear();
   suppressFailedHeld.clear();
   emit();
   return true;
@@ -141,6 +147,7 @@ export function readPtrRevealAd(
   if (e.variant !== deviceVariant) return null;
   if (closeOnlyHeld.get(key) === e.ad.campaignId) return null;
   if (pendingSuppress.get(key) === e.ad.campaignId) return null;
+  if (pendingSuppressCampaigns.has(e.ad.campaignId)) return null;
   if (suppressFailedHeld.has(e.ad.campaignId)) return null;
   return e.ad;
 }
@@ -151,7 +158,7 @@ export function readPtrRevealAd(
  * (예전: 서버가 보류된 1위를 계속 내려주고 `readPtrRevealAd` 가 버려 다른 띠까지 안 나왔다.)
  */
 export function listPtrRevealHeldCampaignIds(surfaceKey: string): string[] {
-  const ids = [closeOnlyHeld.get(surfaceKey), pendingSuppress.get(surfaceKey), ...suppressFailedHeld]
+  const ids = [closeOnlyHeld.get(surfaceKey), pendingSuppress.get(surfaceKey), ...pendingSuppressCampaigns, ...suppressFailedHeld]
     .map((id) => String(id ?? "").trim())
     .filter(Boolean);
   return [...new Set(ids)].sort().slice(0, 50);
@@ -258,14 +265,20 @@ export function finishPtrRevealExposure(pathname: string | null | undefined, ad:
     return;
   }
   // R-5: 억제 기록이 끝날 때까지 이 캠페인은 보류, 끝난 뒤 캐시를 비워 재조회
-  if (key) {
-    pendingSuppress.set(key, ad.campaignId);
-    emit();
-  }
+  // 광고 감사 2026-12-01: 보류·보관본 정리는 모든 화면에서(같은 캠페인) — 서버 숨김이 캠페인 단위라서
+  const dropCampaignEntries = () => {
+    for (const [k, e] of [...entries]) if (e.status === "ready" && e.ad.campaignId === ad.campaignId) entries.delete(k);
+  };
+  pendingSuppressCampaigns.add(ad.campaignId);
+  dropCampaignEntries();
+  if (key) pendingSuppress.set(key, ad.campaignId);
+  emit();
   const release = () => {
-    if (!key || pendingSuppress.get(key) !== ad.campaignId) return;
-    pendingSuppress.delete(key);
-    entries.delete(key);
+    if (!pendingSuppressCampaigns.has(ad.campaignId)) return;
+    pendingSuppressCampaigns.delete(ad.campaignId);
+    if (key && pendingSuppress.get(key) === ad.campaignId) pendingSuppress.delete(key);
+    if (key) entries.delete(key);
+    dropCampaignEntries();
     emit();
   };
   try {
@@ -305,6 +318,7 @@ export function __resetPtrRevealAdsForTests(): void {
   entries.clear();
   closeOnlyHeld.clear();
   pendingSuppress.clear();
+  pendingSuppressCampaigns.clear();
   suppressFailedHeld.clear();
   lastSurfaceKey = null;
   lastRoutePath = null;

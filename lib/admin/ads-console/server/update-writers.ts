@@ -15,7 +15,10 @@ import { POST as deliveryFirstPartyPost } from "@/app/api/admin/delivery-ads/fir
 import { PATCH as deliveryAdPatch } from "@/app/api/admin/delivery-ads/[campaignId]/route";
 import { GET as popupListGet, POST as popupCreatePost } from "@/app/api/admin/platform-popup-campaigns/route";
 import { PATCH as popupPatch } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/route";
-import { POST as popupCreativePost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/creative/route";
+import {
+  DELETE as popupCreativeDelete,
+  POST as popupCreativePost,
+} from "@/app/api/admin/platform-popup-campaigns/[campaignId]/creative/route";
 import { POST as popupTransitionPost } from "@/app/api/admin/platform-popup-campaigns/[campaignId]/transition/route";
 import { GET as introPoolGet, POST as introPoolPost } from "@/app/api/admin/launch-intro/pool/route";
 import { PATCH as introPoolPatch } from "@/app/api/admin/launch-intro/pool/[creativeId]/route";
@@ -256,7 +259,14 @@ async function uploadPopupCreative(
   );
 }
 
-async function popupCreatives(ctx: AdsFormWriterContext, kind: "popup" | "ptr", id: string, v: AdsFormValues, before: AdsFormValues | null) {
+async function popupCreatives(
+  ctx: AdsFormWriterContext,
+  kind: "popup" | "ptr",
+  id: string,
+  v: AdsFormValues,
+  before: AdsFormValues | null,
+  reason = ""
+) {
   if (kind === "popup") {
     if (v.image.mainUrl && v.image.mainUrl !== before?.image.mainUrl) {
       const r = await uploadPopupCreative(ctx, id, v.image.mainUrl, { creativeMode: "card" }, v.name.trim());
@@ -272,6 +282,18 @@ async function popupCreatives(ctx: AdsFormWriterContext, kind: "popup" | "ptr", 
   // 휴대폰 띠(4:1)는 선택 — 따로 올렸을 때만 (없으면 고객 화면이 태블릿 띠 가운데를 잘라 쓴다)
   if (v.image.wideUrl && v.image.wideUrl !== before?.image.wideUrl) {
     const r = await uploadPopupCreative(ctx, id, v.image.wideUrl, { creativeMode: "ptr_band", variant: "default" }, v.name.trim());
+    if (!r.ok) return r;
+  }
+  // 광고 감사 2026-12-01: 휴대폰 띠를 「삭제」하고 저장하면 서버에서도 지운다 — 예전에는 화면 값만 비워 휴대폰(고객 대부분)에
+  // 지운 그림이 계속 나왔다. 서버 삭제 경로(재검토 규칙·감사 기록 포함)를 그대로 쓴다.
+  if (!v.image.wideUrl && before?.image.wideUrl) {
+    const r = await call(
+      popupCreativeDelete,
+      sub(ctx.req, `/api/admin/platform-popup-campaigns/${encodeURIComponent(id)}/creative?variant=default`, "DELETE", {
+        reason: reason.trim() || v.name.trim(),
+      }),
+      { campaignId: id }
+    );
     if (!r.ok) return r;
   }
   if (v.logo.mainUrl && v.logo.mainUrl !== before?.logo.mainUrl) {
@@ -330,7 +352,7 @@ function popupWriter(ctx: AdsFormWriterContext, kind: "popup" | "ptr") {
         );
         if (!r.ok) return failOf(r);
       }
-      const cr = await popupCreatives(ctx, kind, id, input.values, input.source.values);
+      const cr = await popupCreatives(ctx, kind, id, input.values, input.source.values, input.reason);
       if (cr) return failOf(cr as Called);
       return { ok: true, kind: input.source.consoleKind, id };
     },
