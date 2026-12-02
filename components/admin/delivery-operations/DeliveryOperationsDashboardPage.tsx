@@ -84,6 +84,9 @@ function healthBannerKey(code: string): MessageKey | null {
       return "admin_del_ops_health_stale_pending";
     case "stuck_orders_detected":
       return "admin_del_ops_health_stuck_orders";
+    // 건강 점검 함수가 아직 이 코드를 낸다(3일 넘은 보류 정산 행) — 안내 유지 (재감사 독립 검토 결함 2)
+    case "held_settlement_stale":
+      return "admin_del_ops_health_held_settlement_stale";
     case "auto_actions_disabled":
       return "admin_del_ops_health_auto_actions_disabled";
     default:

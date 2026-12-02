@@ -137,7 +137,7 @@ export function AdminStorePartnerAgreementsPage() {
                   <tr key={r.storeId}>
                     <td className={TD}>
                       <Link
-                        href={`/admin/stores?status=&q=${encodeURIComponent(r.storeName ?? "")}&open=${encodeURIComponent(r.storeId)}`}
+                        href={`/admin/stores?status=&q=${encodeURIComponent(r.storeId)}&open=${encodeURIComponent(r.storeId)}`}
                         className="font-medium text-sam-primary underline"
                       >
                         {r.storeName || "—"}

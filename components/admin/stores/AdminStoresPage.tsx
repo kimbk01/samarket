@@ -185,10 +185,16 @@ export function AdminStoresPage() {
       // 재감사 C-4: `?open=<storeId>` (입점 계약 → 무료 종료일 변경) — 처음 한 번만 그 매장 드로어를 연다.
       const openId = openStoreIdRef.current;
       if (openId) {
+        // 첫 조회 한 번만 시도하고, 주소에서 `open` 을 지워 돌아오기·거름 변경 때 다시 열리지 않게 한다.
+        openStoreIdRef.current = null;
         const target = nextRows.find((r) => r.id === openId);
-        if (target) {
-          openStoreIdRef.current = null;
-          setSheetStore(target);
+        if (target) setSheetStore(target);
+        if (typeof window !== "undefined") {
+          const u = new URL(window.location.href);
+          if (u.searchParams.has("open")) {
+            u.searchParams.delete("open");
+            window.history.replaceState(window.history.state, "", `${u.pathname}${u.search}${u.hash}`);
+          }
         }
       }
     } catch {

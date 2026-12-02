@@ -744,7 +744,7 @@ export function AdminOrderOpsScreen({
                 )}
                 {/* 재감사 D-1: 결정한 쪽(관리자·자동 처리 포함). 아직 결정 전이면 결정할 쪽 = 매장 */}
                 <td className={`whitespace-nowrap text-sam-fg ${td}`}>
-                  {!pending && r.decided_role ? role(r.decided_role) : t("common_store")}
+                  {pending ? t("common_store") : r.decided_role ? role(r.decided_role) : "—"}
                 </td>
                 <td className={td}>
                   <div className="text-sam-fg">{result}</div>

@@ -240,12 +240,10 @@ export function AdminStoreOwnerNoticesPage() {
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-1.5">
-                      {/* 재감사 D-10: 쓰기 권한 있을 때만 「수정」 */}
-                      {writeAction.allowed ? (
-                        <AdminActionLink href={adminOwnerNoticeEditPath(r.id)} variant="ghost" size="sm">
-                          {t("admin_dipick_v2_notice_edit")}
-                        </AdminActionLink>
-                      ) : null}
+                      {/* 재감사 D-10: 쓰기 권한 없으면 같은 화면을 「보기」로 (본문 확인 길 유지) */}
+                      <AdminActionLink href={adminOwnerNoticeEditPath(r.id)} variant="ghost" size="sm">
+                        {writeAction.allowed ? t("admin_dipick_v2_notice_edit") : t("admin_dipick_v2_notice_view")}
+                      </AdminActionLink>
                       {writeAction.allowed && r.publishState !== "archived" ? (
                         <AdminActionButton
                           variant="ghost"
