@@ -153,6 +153,7 @@ describe("재감사 반영 (구조 확인)", () => {
     expect(sql).toContain("select min(previous_end_at), max(new_end_at) into v_first_end, v_last_end");
     expect(sql).toMatch(/if v_now <= v_start then\s+v_refund := v_paid \+ v_ext_paid;/);
     expect(sql).toContain("v_refund := least(v_refund, v_paid + v_ext_paid);");
+    expect(sql).toContain("lag(new_end_at) over (order by created_at, id) as prev_new");
     expect(sql).toMatch(/v_seg\.final_extension_amount_minor \* v_seg_left \/ v_seg_len/);
   });
   it("목록 단건 조치·종료 미리보기도 판을 보낸다", async () => {

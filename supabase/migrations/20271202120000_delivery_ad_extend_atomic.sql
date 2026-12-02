@@ -278,8 +278,20 @@ begin
   select min(previous_end_at), max(new_end_at) into v_first_end, v_last_end
     from public.delivery_ad_extension_snapshots
    where campaign_id = p_campaign_id and product_kind = v_kind;
+  -- consistent = first extension after start, last extension ends at end_at, and the records are contiguous
+  -- (each previous_end_at = the previous record's new_end_at; a schedule edit between extensions breaks this - re-audit x3)
   v_consistent := v_first_end is null
-    or (v_first_end > v_start and date_trunc('milliseconds', v_last_end) = date_trunc('milliseconds', v_end));
+    or (v_first_end > v_start
+        and date_trunc('milliseconds', v_last_end) = date_trunc('milliseconds', v_end)
+        and not exists (
+          select 1 from (
+            select previous_end_at, lag(new_end_at) over (order by created_at, id) as prev_new
+              from public.delivery_ad_extension_snapshots
+             where campaign_id = p_campaign_id and product_kind = v_kind
+          ) x
+          where x.prev_new is not null
+            and date_trunc('milliseconds', x.previous_end_at) <> date_trunc('milliseconds', x.prev_new)
+        ));
   v_first_end := coalesce(v_first_end, v_end);
   if v_source <> 'DIBAY_FIRST_PARTY' then
     select coalesce(sum(final_extension_amount_minor), 0) into v_ext_paid
