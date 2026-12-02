@@ -620,11 +620,14 @@ export function AdsConsoleListPage() {
                               {t(k("ads_console_reason_event_inline_not_served"))}
                             </p>
                           ) : null}
-                          {adsConsoleIntroLocaleNoteKey(r) ? (
-                            <p className="mt-1 text-[12px] text-sam-warning" data-ads-console-intro-locale={r.introLocale ?? ""}>
-                              {t(k(adsConsoleIntroLocaleNoteKey(r)!))}
-                            </p>
-                          ) : null}
+                          {(() => {
+                            const note = adsConsoleIntroLocaleNoteKey(r);
+                            return note ? (
+                              <p className="mt-1 text-[12px] text-sam-warning" data-ads-console-intro-locale={r.introLocale ?? ""}>
+                                {t(note)}
+                              </p>
+                            ) : null;
+                          })()}
                           {r.servingBlock ? (
                             <p className="mt-1 text-[12px] text-sam-warning" data-ads-console-serving-block={r.servingBlock}>
                               {t(k(`ads_console_serving_block_${r.servingBlock}`))}

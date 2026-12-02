@@ -51,6 +51,8 @@ export type PlacementItemView = {
   impressionsToday?: number | null;
   impressionsYesterday?: number | null;
   fairnessWarning?: boolean;
+  /** 인트로 소재 언어 한정(ko·en) — 모든 언어 = null (콘솔 목록·상세와 같은 문구) */
+  introLocale?: "ko" | "en" | null;
 };
 
 /** 무작위 자리의 「이 화면에 나오는 광고」 합계 (7-15) */
@@ -171,6 +173,8 @@ export type PlacementIntroRow = {
   endAt: string | null;
   imageUrl: string | null;
   updatedAt: string;
+  /** 소재 언어 — ko·en 이면 그 언어 사용자에게만 나온다 (광고 감사 2026-12-01) */
+  locale?: "all" | "ko" | "en";
 };
 
 export type PlacementHomeBannerRow = {
@@ -448,6 +452,7 @@ function projectSpot(
           orderValue: r.sortOrder,
           revision: r.updatedAt,
           detailHref: adsConsoleDetailHref("intro", r.id),
+          introLocale: r.locale === "ko" || r.locale === "en" ? r.locale : null,
         }));
       return spotView(spot, [target("", items, spot.max.value)]);
     }

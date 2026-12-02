@@ -6,7 +6,7 @@ import type { AdsConsoleRow } from "@/lib/admin/ads-console/types";
 
 /** 「앱에 나오나」 보조 문구 키 — 노출 중·예약인 언어 한정 인트로만 */
 export function adsConsoleIntroLocaleNoteKey(
-  row: Pick<AdsConsoleRow, "kind" | "status" | "introLocale">
+  row: Pick<AdsConsoleRow, "kind" | "status"> & { introLocale?: "ko" | "en" | null }
 ): "ads_console_intro_locale_only_ko" | "ads_console_intro_locale_only_en" | null {
   if (row.kind !== "intro" || (row.status !== "live" && row.status !== "scheduled")) return null;
   if (row.introLocale === "ko") return "ads_console_intro_locale_only_ko";

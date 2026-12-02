@@ -24,6 +24,8 @@ export async function attachAdsConsoleThumbnails<T extends AdsConsoleRow>(sb: Su
   if (!feedIds.length && !introIds.length) return rows;
   const feedImg = new Map<string, string>();
   const introImg = new Map<string, string>();
+  /** 광고 감사 2026-12-01: 인트로 소재 언어도 같은 조회에서 (콘솔 「한국어 사용자에게만」 문구 · 조회 1번) */
+  const introLocale = new Map<string, "ko" | "en" | null>();
   await Promise.all([
     feedIds.length
       ? sb
@@ -46,14 +48,15 @@ export async function attachAdsConsoleThumbnails<T extends AdsConsoleRow>(sb: Su
     introIds.length
       ? sb
           .from("launch_intro_creatives")
-          .select("id, image_path")
+          .select("id, image_path, locale")
           .in("id", introIds)
           .then(({ data, error }) => {
             if (error) {
               console.error("[ads-console list] intro thumbnails read failed", error.message);
               return;
             }
-            for (const c of (data ?? []) as { id?: string; image_path?: string | null }[]) {
+            for (const c of (data ?? []) as { id?: string; image_path?: string | null; locale?: unknown }[]) {
+              if (c.id) introLocale.set(c.id, c.locale === "ko" || c.locale === "en" ? c.locale : null);
               if (!c.id || !c.image_path) continue;
               introImg.set(c.id, sb.storage.from(LAUNCH_INTRO_PUBLIC_BUCKET).getPublicUrl(c.image_path).data.publicUrl);
             }
@@ -61,9 +64,13 @@ export async function attachAdsConsoleThumbnails<T extends AdsConsoleRow>(sb: Su
       : Promise.resolve(),
   ]);
   return rows.map((r) => {
+    if (r.kind === "intro") {
+      const url = r.imageUrl ? null : introImg.get(r.id);
+      return { ...r, ...(url ? { imageUrl: url } : {}), introLocale: introLocale.get(r.id) ?? null };
+    }
     if (r.imageUrl) return r;
     const fid = adsConsoleFeedCampaignIdOf(r);
-    const url = (fid ? feedImg.get(fid) : undefined) ?? (r.kind === "intro" ? introImg.get(r.id) : undefined);
+    const url = fid ? feedImg.get(fid) : undefined;
     return url ? { ...r, imageUrl: url } : r;
   });
 }

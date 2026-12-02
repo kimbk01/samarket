@@ -14,7 +14,6 @@ import {
 import { parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
 import { attachAdsConsoleThumbnails } from "@/lib/admin/ads-console/server/list-thumbnails";
 import { attachAdsConsoleDeliveryVersions } from "@/lib/admin/ads-console/server/list-delivery-versions";
-import { attachAdsConsoleIntroLocales } from "@/lib/admin/ads-console/server/list-intro-locales";
 import {
   isAdsConsoleKind,
   isAdsConsoleKindGroup,
@@ -108,10 +107,8 @@ export async function GET(req: NextRequest) {
       page,
       size,
       // 그림 칸 — 원장에 그림이 없는 피드 배너·인트로 소재는 이 쪽 행만 소재 표에서 채운다(쿼리 최대 2개)
-      rows: await attachAdsConsoleIntroLocales(
-        sb,
-        await attachAdsConsoleDeliveryVersions(sb, await attachAdsConsoleThumbnails(sb, rows.slice(start, start + size)))
-      ),
+      // 인트로 소재 언어는 그림 칸 조회(attachAdsConsoleThumbnails)가 같은 조회에서 붙인다
+      rows: await attachAdsConsoleDeliveryVersions(sb, await attachAdsConsoleThumbnails(sb, rows.slice(start, start + size))),
       truncated: loaded.truncated,
       homeBannersFailed: loaded.homeBannersFailed,
     });

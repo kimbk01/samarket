@@ -407,6 +407,7 @@ export function AdsConsoleDetailPage({
   );
 
   const row = item?.row ?? null;
+  const introLocaleNote = row ? adsConsoleIntroLocaleNoteKey(row) : null;
   const statusLabel = row
     ? row.status === "ended" && row.expired
       ? t(k("ads_console_status_ended_expired"))
@@ -450,9 +451,9 @@ export function AdsConsoleDetailPage({
           {t(k("ads_console_reason_event_inline_not_served"))}
         </p>
       ) : null}
-      {row && adsConsoleIntroLocaleNoteKey(row) ? (
-        <p className="text-[13px] text-sam-warning" data-ads-console-intro-locale={row.introLocale ?? ""}>
-          {t(k(adsConsoleIntroLocaleNoteKey(row)!))}
+      {introLocaleNote ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-intro-locale={row?.introLocale ?? ""}>
+          {t(introLocaleNote)}
         </p>
       ) : null}
       {row?.servingBlock ? (
