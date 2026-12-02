@@ -105,22 +105,33 @@ const notice = (p: Partial<AppReleaseNoticeLite>): AppReleaseNoticeLite => ({
 });
 
 describe("앱 업데이트 묶음 (C-1~C-3)", () => {
-  it("버전 번호 없는 iOS 옛 기록은 한 줄 + 「옛 기록」 표시 + 버전 범위 이름", () => {
+  it("번호 없는 iOS 안내는 버전 이름마다 한 줄 + 출시 기록은 이름으로 맞춤 (2단계 — 예전엔 전부 한 줄로 합쳐짐)", () => {
     const groups = groupAppReleaseNotices(
       [
         notice({ created_at: "2026-11-17T00:00:00Z", version: "1.2.3" }),
         notice({ created_at: "2026-11-25T00:00:00Z", version: "1.3.0", read_at: "2026-11-25T01:00:00Z" }),
+        notice({ created_at: "2026-11-26T00:00:00Z", version: "1.3.0", delivery_statuses: ["sent"] }),
         notice({ created_at: "2026-12-01T00:00:00Z", version: "1.3.1" }),
       ],
+      [{ platform: "ios", version_name: "1.3.0", version_code: null, released_at: "2026-11-24T00:00:00Z", source: "itunes_lookup" }]
+    );
+    expect(groups).toHaveLength(3);
+    const by = new Map(groups.map((g) => [g.version_name, g]));
+    const g130 = by.get("1.3.0")!;
+    expect(g130).toMatchObject({ notified: 2, read: 1, push_ok: 1, has_release_record: true, released_at: "2026-11-24T00:00:00Z" });
+    expect(appReleaseGroupNote(g130)).toBeNull();
+    expect(appReleaseTitle(g130)).toBe("DIBAY 1.3.0 · iOS");
+    expect(appReleaseGroupNote(by.get("1.3.1")!)).toBe("no_release_record");
+  });
+
+  it("버전 번호·이름이 둘 다 없는 옛 기록만 한 줄 + 「옛 기록」 표시", () => {
+    const groups = groupAppReleaseNotices(
+      [notice({ version: null, created_at: "2026-11-01T00:00:00Z" }), notice({ version: "", created_at: "2026-11-02T00:00:00Z" })],
       []
     );
     expect(groups).toHaveLength(1);
-    const g = groups[0];
-    expect(appReleaseGroupNote(g)).toBe("legacy_no_version");
-    expect(g.notified).toBe(3);
-    expect(g.read).toBe(1);
-    expect(g.first_at).toBe("2026-11-17T00:00:00Z");
-    expect(appReleaseTitle(g)).toBe("DIBAY 1.2.3 ~ 1.3.1 · iOS");
+    expect(appReleaseGroupNote(groups[0])).toBe("legacy_no_version");
+    expect(groups[0].notified).toBe(2);
   });
 
   it("출시 기록에 없는 Android 번호는 「출시 기록 없음」, 있는 번호는 표시 없음", () => {
@@ -185,5 +196,28 @@ describe("매장 공지 · 합치기 · 페이지", () => {
       pageSize: 100,
     });
     expect(parseHistoryQuery(new URLSearchParams("source=app_release&page=3")).source).toBe("app_release");
+  });
+});
+
+describe("매장 공지 — 실제 알림 행 숫자 (2단계)", () => {
+  it("받은 회원은 알림 행의 사장님 수(중복 없이) · 읽음 · 푸시 도착, 감사 기록 없는 공지도 줄을 만든다", async () => {
+    const { mergeOwnerNoticeDeliveries } = await import("@/lib/admin/notification-history/history-model");
+    const heads = [
+      { notice_id: "n1", first_at: "2026-12-01T00:00:00Z", last_at: "2026-12-01T00:00:00Z", recipients: 3, sent: 3, failed: 0, audience: "store_owners", delivered: null, audit_missing: false },
+    ];
+    const ev = (p: Partial<{ notice_id: string; user_id: string; created_at: string; read_at: string | null; delivery_statuses: string[] }>) => ({
+      notice_id: "n1", user_id: "o1", created_at: "2026-12-01T00:00:01Z", read_at: null, delivery_statuses: [] as string[], ...p,
+    });
+    const out = mergeOwnerNoticeDeliveries(heads, [
+      ev({ user_id: "o1", read_at: "2026-12-01T01:00:00Z", delivery_statuses: ["sent"] }),
+      ev({ user_id: "o2", delivery_statuses: ["failed"] }),
+      ev({ user_id: "o2", created_at: "2026-12-01T00:00:05Z" }),
+      ev({ notice_id: "n2", user_id: "o3", created_at: "2026-12-02T00:00:00Z", delivery_statuses: ["sent"] }),
+    ]);
+    const n1 = out.find((h) => h.notice_id === "n1")!;
+    expect(n1.delivered).toEqual({ received: 2, read: 1, push_ok: 1 });
+    expect(n1.audit_missing).toBe(false);
+    const n2 = out.find((h) => h.notice_id === "n2")!;
+    expect(n2).toMatchObject({ audit_missing: true, recipients: 1, delivered: { received: 1, read: 0, push_ok: 1 }, first_at: "2026-12-02T00:00:00Z" });
   });
 });

@@ -547,8 +547,9 @@ export function AdminNotificationCampaignCreatePage({
         in_app_image_url: inAppImage || null,
         target_type: sendTargetType,
         appNoticeId: destination === "post" ? post?.id ?? null : null,
+        noticeCategory: category,
       }),
-    [title, body, type, channel, deeplink, imageUrl, inAppImage, sendTargetType, destination, post]
+    [title, body, type, channel, deeplink, imageUrl, inAppImage, sendTargetType, destination, post, category]
   );
 
   const formState: CampaignCreateFormState = {

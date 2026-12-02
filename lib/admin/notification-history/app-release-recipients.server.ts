@@ -28,34 +28,43 @@ type Raw = {
   created_at: string;
   read_at: string | null;
   version_code: string | null;
+  version: string | null;
   notification_deliveries: Array<{ status: string | null }> | null;
 };
 
 export async function listAppReleaseHistoryRecipients(
   svc: SupabaseClient,
   platform: string,
-  versionCode: number | null
+  versionCode: number | null,
+  /** 번호 없는 줄(iOS)의 버전 이름 — 있으면 이름으로 거른다 */
+  versionName: string | null = null
 ): Promise<{ recipients: AppReleaseHistoryRecipient[]; truncated: boolean }> {
   const base = svc
     .from("notification_events")
     .select(
-      "user_id, created_at, read_at, version_code:display_payload->legacyMeta->>version_code, notification_deliveries(status)"
+      "user_id, created_at, read_at, version_code:display_payload->legacyMeta->>version_code, version:display_payload->legacyMeta->>version, notification_deliveries(status)"
     )
     .eq("display_payload->legacyMeta->>kind", "app_release")
     .eq("display_payload->legacyMeta->>platform", platform);
   // 버전 거르기는 DB 에서 먼저 — 상한(1,000건)을 플랫폼 전체에 걸면 옛 버전 줄의 받은 사람이 빠진다.
+  const name = versionName?.trim() || null;
   const versioned =
     versionCode != null
       ? base.eq("display_payload->legacyMeta->>version_code", String(versionCode))
-      : base.is("display_payload->legacyMeta->>version_code", null);
+      : name
+        ? base.is("display_payload->legacyMeta->>version_code", null).eq("display_payload->legacyMeta->>version", name)
+        : base.is("display_payload->legacyMeta->>version_code", null);
   const { data, error } = await versioned
     .order("created_at", { ascending: false })
     .range(0, APP_RELEASE_RECIPIENT_ROW_CAP - 1);
   if (error) throw new Error(`app_release_recipients_read_failed:${error.message}`);
   const all = (data ?? []) as unknown as Raw[];
   const truncated = all.length >= APP_RELEASE_RECIPIENT_ROW_CAP;
-  const want = appReleaseGroupKey(platform, versionCode);
-  const notices = all.filter((n) => appReleaseGroupKey(platform, parseVersionCode(n.version_code)) === want);
+  const want = appReleaseGroupKey(platform, versionCode, versionCode == null ? name : null);
+  const notices = all.filter((n) => {
+    const code = parseVersionCode(n.version_code);
+    return appReleaseGroupKey(platform, code, code == null ? n.version?.trim() || null : null) === want;
+  });
 
   const ids = [...new Set(notices.map((n) => n.user_id))];
   const names = new Map<string, string | null>();

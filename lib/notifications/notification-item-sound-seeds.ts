@@ -32,7 +32,7 @@ const seed = (
 
 export const NOTIFICATION_ITEM_SOUND_SEEDS: readonly NotificationItemSoundSeed[] = [
   seed("item_campaign_system", "시스템 안내", "System notice", "admin", "user", "admin_notice_received"),
-  seed("item_campaign_marketing", "마케팅·이벤트", "Marketing", "admin", "user", "admin_notice_received"),
+  seed("item_campaign_marketing", "혜택·이벤트", "Deals & events", "admin", "user", "admin_notice_received"),
   seed("item_app_release", "업데이트 안내", "App update notice", "admin", "user", "admin_notice_received"),
   seed("item_admin_notice_legacy", "이전 관리자 공지", "Admin notice (old)", "admin", "user", "admin_notice_received"),
   seed("item_order_payment_member", "결제 실패·환불 결과", "Payment · refund", "delivery_user", "user", "delivery_order_status_changed_user"),

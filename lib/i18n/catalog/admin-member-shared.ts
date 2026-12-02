@@ -870,6 +870,8 @@ export const adminMemberSharedMessages = {
     admin_menu_push_devices: "푸시 기기",
     admin_menu_notifications_history: "발송 내역",
     admin_menu_notifications_auto: "자동 알림 현황",
+    /** 알림음 시드 이름 — 관리자 업무 알림 소리(notification-sound-registry admin_ops_received · DB 시드와 같은 값) */
+    notif_sound_admin_ops_label: "업무 알림",
     admin_menu_delivery_bottom_nav: "하단 메뉴",
     admin_menu_order_chats: "주문 채팅",
     admin_menu_chat_group: "그룹 채팅",
@@ -3147,6 +3149,7 @@ export const adminMemberSharedMessages = {
     admin_menu_push_devices: "Push devices",
     admin_menu_notifications_history: "Sent history",
     admin_menu_notifications_auto: "Automatic notifications",
+    notif_sound_admin_ops_label: "Work alert",
     admin_menu_delivery_bottom_nav: "Bottom navigation",
     admin_menu_order_chats: "Order chats",
     admin_menu_chat_group: "Group chat",

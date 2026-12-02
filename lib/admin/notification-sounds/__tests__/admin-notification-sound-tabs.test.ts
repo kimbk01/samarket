@@ -22,6 +22,12 @@ describe("탭 = 듣는 사람", () => {
   it("관리자 묶음에 섞여 있던 회원 공지 11종은 회원 앱, 신고 접수만 운영 관리자 (2-2)", () => {
     expect(adminSoundTabForEvent({ domain: "admin", audience: "user" })).toBe("member");
     expect(adminSoundGroupForEvent({ domain: "admin", audience: "user" })).toBe("notice");
+    // 2단계 — 회원 공지성 소리 3묶음 (소리 키는 항목마다 그대로)
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user", event_key: "admin_notice_received" })).toBe("notice");
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user", event_key: "item_campaign_system" })).toBe("notice");
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user", event_key: "item_campaign_marketing" })).toBe("benefit");
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user", event_key: "item_support_reply" })).toBe("support");
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user", event_key: "item_chat_report_sanction" })).toBe("support");
     expect(adminSoundTabForEvent({ domain: "admin", audience: "admin" })).toBe("admin");
   });
 

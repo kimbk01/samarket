@@ -91,6 +91,8 @@ const TAB_LABEL_KEYS: Record<AdminSoundTab, MessageKey> = {
 
 const GROUP_LABEL_KEYS: Record<AdminSoundGroup, MessageKey> = {
   notice: "admin_notif_snd_grp_notice",
+  benefit: "admin_notif_snd_grp_benefit",
+  support: "admin_notif_snd_grp_support",
   chat: "admin_notif_snd_grp_chat",
   trade: "admin_notif_snd_grp_trade",
   order: "admin_notif_snd_grp_order",

@@ -15,6 +15,13 @@ import {
   SYSTEM_DEFAULT_EVENT_KEY,
 } from "@/lib/notifications/notification-sound-types";
 import { NOTIFICATION_ITEM_SOUND_SEEDS } from "@/lib/notifications/notification-item-sound-seeds";
+import { translate } from "@/lib/i18n/messages";
+
+/** 관리자 업무 알림 소리 이름 — 카탈로그 키(DB 시드 20271203020000 과 같은 값). */
+const ADMIN_OPS_RECEIVED_LABEL = {
+  ko: translate("ko", "notif_sound_admin_ops_label"),
+  en: translate("en", "notif_sound_admin_ops_label"),
+};
 
 export const NOTIFICATION_SOUND_ASSETS: readonly NotificationSoundAssetRow[] = [
   {
@@ -630,6 +637,21 @@ const BASE_SOUND_EVENTS: readonly NotificationSoundEventRow[] = [
     "Admin notice",
     "admin",
     "user",
+    "inbound",
+    DIBAY_DEFAULT_ASSET_ID,
+    "dibay_admin_notice_v1"
+  ),
+  /**
+   * 관리자 콘솔 업무 알림 소리 (알림 2단계 · 설계 「관리자 운영 소리는 전용 키로 분리 — 회원 공지 소리와 공유하지 않음」).
+   * 예전: 신고·충전 요청 외 업무 알림(입점·광고 신청·문의·주문·고객센터 등)이 회원 공지 키 admin_notice_received 를 같이 썼다.
+   * 운영 DB 행은 마이그레이션이 admin_notice_received 의 현재 음원을 복사해 만든다(바뀌는 소리 없음).
+   */
+  ev(
+    "admin_ops_received",
+    ADMIN_OPS_RECEIVED_LABEL.ko,
+    ADMIN_OPS_RECEIVED_LABEL.en,
+    "admin",
+    "admin",
     "inbound",
     DIBAY_DEFAULT_ASSET_ID,
     "dibay_admin_notice_v1"

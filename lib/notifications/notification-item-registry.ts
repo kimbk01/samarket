@@ -76,7 +76,7 @@ export const NOTIFICATION_ITEMS: readonly NotificationItemDefinition[] = [
   }),
   item({
     key: "campaign_marketing",
-    labelKo: "마케팅·이벤트 (관리자 발송)",
+    labelKo: "혜택·이벤트 (관리자 발송)",
     labelEn: "Marketing (admin campaign)",
     audience: "member",
     match: { eventTypes: ["admin_marketing_banner"], kinds: [""] },

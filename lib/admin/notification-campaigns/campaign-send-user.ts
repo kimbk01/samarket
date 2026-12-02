@@ -7,6 +7,7 @@ import {
 import { recordCampaignDelivery } from "@/lib/admin/notification-campaigns/campaign-delivery-recorder";
 import type { CampaignSkipReason } from "@/lib/admin/notification-campaigns/campaign-skip-reasons";
 import { buildAdminCampaignNotificationPresentation } from "@/lib/admin/notification-campaigns/campaign-notification-presentation";
+import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import {
   campaignNeedsInApp,
   campaignNeedsPush,
@@ -114,6 +115,7 @@ export async function sendCampaignToUser(
       typeof campaign.target_payload?.content_type === "string"
         ? campaign.target_payload.content_type
         : campaign.type,
+    noticeCategory: campaignListKindOf({ type: campaign.type, target_payload: campaign.target_payload }),
   });
   const routeUrl = presentation.routeUrl;
   const inAppImageUrl = presentation.inAppImageUrl;
@@ -302,6 +304,7 @@ export async function sendCampaignToUser(
             typeof campaign.target_payload?.content_type === "string"
               ? campaign.target_payload.content_type
               : campaign.type,
+          noticeCategory: campaignListKindOf({ type: campaign.type, target_payload: campaign.target_payload }),
         },
         {
           userId,

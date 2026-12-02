@@ -14,6 +14,7 @@ import {
   getNotificationEventDefinition,
 } from "@/lib/notifications/core/notification-event-registry";
 import type { NotificationEventType } from "@/lib/notifications/core/notification-event-types";
+import type { CampaignNoticeCategory } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import { resolveNotificationSoundForEvent } from "@/lib/notifications/notification-sound-resolver";
 import { resolveNotificationItem } from "@/lib/notifications/notification-item-registry";
 import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publish-notification-side-effect";
@@ -41,6 +42,11 @@ export type AdminCampaignPresentationInput = {
   /** Content SSOT id (physical app_notices.id). */
   appNoticeId?: string | null;
   contentType?: string | null;
+  /**
+   * 보낼 때 고른 분류(공지사항·시스템 안내·업데이트 내역·혜택·이벤트) — 회원 알림 행 `display_payload.noticeCategory` 에 남긴다
+   * (알림 2단계 · 저장값 campaignType 만으로는 업데이트=시스템, 혜택=마케팅으로 합쳐짐). campaignType 은 호환 위해 그대로.
+   */
+  noticeCategory?: CampaignNoticeCategory | null;
 };
 
 export type AdminCampaignNotificationPresentation = {
@@ -154,6 +160,7 @@ export function buildAdminCampaignNotificationPresentation(
     imageUrl: inAppImageUrl,
     campaignId: campaign.id,
     campaignType: campaign.type,
+    ...(input.noticeCategory ? { noticeCategory: input.noticeCategory } : {}),
     targetType: campaign.target_type,
     previewKind: "admin_campaign",
     deeplinkUrl: campaign.deeplink_url,

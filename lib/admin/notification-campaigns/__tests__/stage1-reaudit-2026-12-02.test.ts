@@ -71,3 +71,22 @@ describe("앱 업데이트 받은 사람 창 — 버전 거르기는 DB 에서 �
     expect(calls).toContainEqual(["is", "display_payload->legacyMeta->>version_code", null]);
   });
 });
+
+describe("2단계 — 분류를 회원 알림 행에 저장", () => {
+  it("display_payload.noticeCategory 에 고른 분류가 남고 campaignType 은 그대로", async () => {
+    const { buildAdminCampaignNotificationPresentation } = await import(
+      "@/lib/admin/notification-campaigns/campaign-notification-presentation"
+    );
+    const p = buildAdminCampaignNotificationPresentation({
+      title: "t",
+      body: "b",
+      type: "system",
+      channel: "push_and_in_app",
+      noticeCategory: "update",
+    });
+    expect(p.displayPayload.noticeCategory).toBe("update");
+    expect(p.displayPayload.campaignType).toBe("system");
+    const none = buildAdminCampaignNotificationPresentation({ title: "t", body: "b", type: "notice", channel: "in_app_only" });
+    expect("noticeCategory" in none.displayPayload).toBe(false);
+  });
+});

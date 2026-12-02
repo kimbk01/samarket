@@ -64,7 +64,13 @@ if (eventKeys.length < 30) {
   fail(`expected >= 30 event keys in registry, got ${eventKeys.length}`);
 }
 
-const migration = read("supabase/migrations/20260930120000_notification_sound_ssot.sql");
+// 첫 시드 마이그레이션 + 뒤에 이벤트를 더한 마이그레이션(예: 20271203020000 admin_ops_received) — 이미 적용된 첫 파일은 고치지 않는다.
+const migration = fs.readdirSync(path.join(ROOT, "supabase/migrations"))
+  .filter((f) => f.endsWith(".sql"))
+  .sort()
+  .map((f) => read(`supabase/migrations/${f}`))
+  .filter((t) => t.includes("notification_sound_events"))
+  .join("\n");
 for (const key of eventKeys) {
   if (!migration.includes(`'${key}'`)) {
     fail(`migration missing event_key seed: ${key}`);
