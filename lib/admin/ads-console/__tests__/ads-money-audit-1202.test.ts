@@ -139,3 +139,23 @@ describe("결함 6·7 — 오류 원문·말없이 줄어드는 숫자", () => {
     expect(readFileSync("app/api/admin/business-cash-charges/route.ts", "utf8")).not.toMatch(/error: error\.message/);
   });
 });
+
+describe("재감사 반영 (구조 확인)", () => {
+  it("연장 함수: 판·종료 시각은 밀리초까지 비교(승인 때 저장된 마이크로초 종료 시각에도 연장 가능)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync("supabase/migrations/20271202120000_delivery_ad_extend_atomic.sql", "utf8");
+    expect(sql).toMatch(/date_trunc\('milliseconds', v_end\) IS DISTINCT FROM date_trunc\('milliseconds', p_previous_end_at\)/);
+    expect(sql).toMatch(/date_trunc\('milliseconds', v_updated\) IS DISTINCT FROM date_trunc\('milliseconds', p_expected_updated_at\)/);
+  });
+  it("종료 환급: 구간별(첫 결제는 원래 기간 · 유료 연장은 그 구간)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const sql = readFileSync("supabase/migrations/20271202120000_delivery_ad_extend_atomic.sql", "utf8");
+    expect(sql).toContain("select min(previous_end_at) into v_first_end");
+    expect(sql).toMatch(/v_seg\.final_extension_amount_minor \* v_seg_left \/ v_seg_len/);
+  });
+  it("목록 단건 조치·종료 미리보기도 판을 보낸다", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync("components/admin/ads-console/AdsConsoleListPage.tsx", "utf8");
+    expect(src.match(/\.\.\.versionPayload\(/g)?.length).toBe(2);
+  });
+});

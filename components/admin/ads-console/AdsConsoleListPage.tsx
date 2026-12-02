@@ -125,6 +125,11 @@ export function adsConsoleListRowButtons(row: Row): {
   const menu = (["copy", "end", "delete", "undelete"] as const).map(find).filter((b): b is AdsConsoleButton => b != null);
   return { edit: find("edit"), toggle, menu };
 }
+/** DIPICK 행의 판 — 목록 API 가 붙인 값(광고 감사 2026-12-01). 없으면 보내지 않고 서버가 판 필요(400)로 멈춘다 */
+function versionPayload(row: { version?: { lifecycle: string; updatedAt: string } | null }): Record<string, string> {
+  return row.version ? { expectedLifecycle: row.version.lifecycle, expectedUpdatedAt: row.version.updatedAt } : {};
+}
+
 
 export function AdsConsoleListPage() {
   const { t, language } = useI18n();
@@ -252,7 +257,13 @@ export function AdsConsoleListPage() {
           kind: row.kind,
           id: row.id,
           action,
-          payload: { reason: confirmed.reason ?? "", lang, ...(extra?.endReason ? { endReason: extra.endReason } : {}) },
+          payload: {
+            reason: confirmed.reason ?? "",
+            lang,
+            ...(extra?.endReason ? { endReason: extra.endReason } : {}),
+            // DIPICK = 목록에서 본 판(광고 감사 2026-12-01 · 서버가 DB 현재값으로 채우지 않는다)
+            ...versionPayload(row),
+          },
         });
         if (!r.ok) setResult(failMessage(r.status, r.body));
         else {
@@ -286,7 +297,12 @@ export function AdsConsoleListPage() {
     if (!target) return;
     let refund: number | null = null;
     try {
-      const r = await postJson(ADS_CONSOLE_ACTION_URL, { kind: target.kind, id: target.id, action: "preview_end", payload: { lang } });
+      const r = await postJson(ADS_CONSOLE_ACTION_URL, {
+        kind: target.kind,
+        id: target.id,
+        action: "preview_end",
+        payload: { lang, ...versionPayload(target) },
+      });
       refund = r.ok ? pickPreviewRefund(r.body) : null;
     } catch {
       refund = null;

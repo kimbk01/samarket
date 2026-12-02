@@ -643,14 +643,16 @@ export async function POST(req: NextRequest) {
       if (idempotencyKey) {
         const { data: same } = await sb
           .from("feed_ad_requests")
-          .select("id, status")
+          .select("id, status, hold_id, point_cost")
           .eq("user_id", auth.userId)
           .eq("idempotency_key", idempotencyKey)
           .maybeSingle();
-        if (same?.id) {
+        // 앞 요청의 보류가 끝난 뒤에만 그 신청을 돌려준다 — 보류 중·보류 실패로 곧 지워질 신청을 성공으로 알리지 않는다(재감사)
+        const sameRow = (same ?? null) as { id?: string; hold_id?: string | null; point_cost?: number | null } | null;
+        if (sameRow?.id && (sameRow.hold_id || Number(sameRow.point_cost ?? 0) <= 0)) {
           return NextResponse.json({
             ok: true,
-            requestId: String(same.id),
+            requestId: String(sameRow.id),
             status: String((same as { status?: string }).status ?? "pending_review"),
             idempotentReplay: true,
           });
@@ -723,8 +725,20 @@ export async function POST(req: NextRequest) {
     p_description: buildPointLedgerDescription("point_desc_feed_ad_hold"),
   });
   const hold = (holdData ?? {}) as { ok?: boolean; error?: string };
+  if (holdErr) {
+    console.error("[me/feed-ad-requests POST hold]", holdErr.message);
+    // 응답이 끊긴 경우 함수는 이미 커밋됐을 수 있다 — 신청의 hold_id 를 다시 읽어 보류가 됐으면 성공으로 둔다(재감사:
+    // 무조건 지우면 보류 행은 FK 로 함께 지워지고 포인트 차감만 남는다)
+    const { data: after, error: afterErr } = await sb.from("feed_ad_requests").select("hold_id").eq("id", requestId).maybeSingle();
+    if (!afterErr && (after as { hold_id?: string | null } | null)?.hold_id) {
+      return NextResponse.json({ ok: true, requestId, status: "pending_review" });
+    }
+    if (afterErr) {
+      // 확인도 못 했으면 지우지 않는다(돈과 신청을 함께 남겨 운영이 확인) — 회원에게는 다시 시도 안내
+      return NextResponse.json({ ok: false, error: "hold_failed" }, { status: 500 });
+    }
+  }
   if (holdErr || hold.ok !== true) {
-    if (holdErr) console.error("[me/feed-ad-requests POST hold]", holdErr.message);
     // 함수가 실패하면 차감·보류는 함께 되돌려졌다 — 신청(과 소재: FK)만 지운다
     await sb.from("feed_ad_requests").delete().eq("id", requestId);
     const insufficient = hold.error === "insufficient_balance";
