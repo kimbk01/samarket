@@ -173,6 +173,8 @@ export type AdsConsoleRow = {
    * store_not_eligible = 매장 비공개·승인 아님 · event_unavailable = 연결 이벤트 끝남·비공개·없음
    */
   servingBlock?: AdsConsoleServingBlock | null;
+  /** 인트로 소재 언어(목록·상세 API 가 붙임) — ko·en 이면 그 언어 사용자에게만 나온다 · 모든 언어 = null (광고 감사 2026-12-01) */
+  introLocale?: "ko" | "en" | null;
   kind: AdsConsoleKind;
   group: AdsConsoleKindGroup;
   /** 원천 id (원장 source_id · 홈 배너 id) */

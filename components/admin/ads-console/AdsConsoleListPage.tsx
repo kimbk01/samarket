@@ -9,6 +9,7 @@
  * 여러 개 한 번에: 체크 → 일시중지 / 종료 / 삭제 — 확인창에 개수·돈 합계, 서버가 단건 조치를 한 건씩 부른다(`/action/bulk`).
  */
 import Link from "next/link";
+import { adsConsoleIntroLocaleNoteKey } from "@/lib/admin/ads-console/intro-locale-note";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -617,6 +618,11 @@ export function AdsConsoleListPage() {
                           {r.endedReason === "event_inline_not_served" ? (
                             <p className="mt-1 text-[12px] text-sam-muted" data-ads-console-not-served="1">
                               {t(k("ads_console_reason_event_inline_not_served"))}
+                            </p>
+                          ) : null}
+                          {adsConsoleIntroLocaleNoteKey(r) ? (
+                            <p className="mt-1 text-[12px] text-sam-warning" data-ads-console-intro-locale={r.introLocale ?? ""}>
+                              {t(k(adsConsoleIntroLocaleNoteKey(r)!))}
                             </p>
                           ) : null}
                           {r.servingBlock ? (
