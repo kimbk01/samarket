@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { auditReasonFromAfterJson, manilaMonthStartIso } from "@/lib/admin-business/load-store-hub-summary";
+import "@/lib/i18n/admin-catalog";
 import { mapAuditAction } from "@/lib/admin-business/store-audit-action-labels";
 
 describe("store hub summary helpers", () => {
@@ -23,5 +24,16 @@ describe("store hub summary helpers", () => {
     expect(mapAuditAction("store.set_store_delivery_distance", false)).toBe(
       "Delivery radius/distance policy changed"
     );
+  });
+
+  it("T-3 — sample/catalog/kind actions get their own names, unknown is 「기타 기록」", () => {
+    expect(mapAuditAction("store.sample.image_upload", true)).toBe("시험 매장 사진 올리기");
+    expect(mapAuditAction("store.admin_sample_catalog.menu_section_reorder", true)).toBe(
+      "시험 매장 메뉴 칸 순서 변경"
+    );
+    expect(mapAuditAction("store.set_store_kind", true)).toBe("매장 종류 변경");
+    expect(mapAuditAction("store.delivery_menus", false)).toBe("Store menu changed");
+    expect(mapAuditAction("store.something_new", true)).toBe("기타 기록");
+    expect(mapAuditAction("store.something_new", true)).not.toBe("매장 정보 변경");
   });
 });

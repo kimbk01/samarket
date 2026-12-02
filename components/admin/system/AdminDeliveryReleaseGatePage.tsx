@@ -6,6 +6,7 @@ import {
 } from "@/lib/admin/delivery-release-gate/manual-check-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import type { MessageKey } from "@/lib/i18n/messages";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import {
   AdminErrorState,
@@ -53,6 +54,14 @@ function errCode(status: number, j: { error?: unknown } | null, fallback: string
   if (status === 403) return "forbidden";
   return fallback;
 }
+
+/** 수동 점검 저장 오류 코드 → 운영자 문구 (감사 T-16). 모르는 코드는 공통 배너 일반 문구. */
+const GATE_SAVE_ERROR_KEYS: Record<string, MessageKey> = {
+  checked_required: "admin_dipick_final_c_gate_err_checked_required",
+  retired_check: "admin_dipick_final_c_gate_err_retired_check",
+  row_missing: "admin_dipick_final_c_gate_err_row_missing",
+  missing_key: "admin_dipick_final_c_gate_err_missing_key",
+};
 
 function fmtTs(v: string | null | undefined): string {
   return formatAdminManilaDateTime(v);
@@ -254,7 +263,15 @@ export function AdminDeliveryReleaseGatePage() {
       ) : null}
       {saveErr ? (
         <div className="mt-6">
-          <AdminResultBanner ko={ko} result={{ ok: false, code: saveErr }} onClose={() => setSaveErr(null)} />
+          <AdminResultBanner
+            ko={ko}
+            result={{
+              ok: false,
+              code: saveErr,
+              message: GATE_SAVE_ERROR_KEYS[saveErr] ? t(GATE_SAVE_ERROR_KEYS[saveErr]) : undefined,
+            }}
+            onClose={() => setSaveErr(null)}
+          />
         </div>
       ) : null}
 

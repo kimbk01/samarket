@@ -57,6 +57,8 @@ export async function GET(
     delivery: detail.delivery,
     ops: detail.ops,
     logs: detail.logs,
+    // E-6 (DIPICK 최종 감사): 조회 실패 구역 — 화면은 「확인 못 함」
+    unavailable: detail.unavailable,
   });
 }
 

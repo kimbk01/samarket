@@ -86,13 +86,7 @@ const ANY_ADMIN_PREFIXES = [
   "/admin/categories",
   "/admin/customer-platform",
   "/admin/delivery",
-  "/admin/delivery-alerts",
-  "/admin/delivery-auto-actions",
-  "/admin/delivery-distance",
   "/admin/delivery-operations",
-  "/admin/delivery-riders",
-  /** 메뉴 관리 — 조회 = GET /api/admin/stores/delivery-menus (isRouteAdmin), 쓰기 = business */
-  "/admin/delivery-menus",
   /** 5-F 배달 화면 구성 허브 — 조회 = 홈 선반·업종 정책·광고 현황 GET (isRouteAdmin·requireAdminApiUser) */
   "/admin/delivery-screens",
   "/admin/docs",
@@ -100,16 +94,11 @@ const ANY_ADMIN_PREFIXES = [
   "/admin/menus",
   "/admin/messenger",
   "/admin/my",
-  "/admin/ops-console",
   "/admin/order-notifications",
   "/admin/platform-promotion",
   "/admin/promoted-items",
   "/admin/store-inquiries",
   "/admin/store-payment-events",
-  "/admin/store-products",
-  "/admin/store-reviews",
-  "/admin/stores-category-policy",
-  "/admin/stores-home-shelves",
 ] as const;
 
 export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
@@ -295,6 +284,22 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/chats/business", requirement: chat("store_order") },
   { path: "/admin/chats", requirement: chat("chats") },
   { path: "/admin/order-chats", requirement: chat("store_order") },
+
+  // ── DIPICK 처리 화면 (최종 감사 P-2 · 2026-12-02): 보기 = 활성 관리자, 처리 버튼 = 서버 쓰기 API 와 같은 business 키
+  //    (경고 PATCH·동기화 POST · 라이더 PATCH · 자동 조치 POST/PATCH · 상황판 → 주문·배달 PATCH·복구 POST ·
+  //     배달 거리 → delivery/settings PUT·stores/[id] PATCH · 메뉴 관리 → stores/delivery-menus · 상품·리뷰 PATCH ·
+  //     홈 선반·목록 노출 정책 PUT — 모두 requireAdminPermission("business"))
+  { path: "/admin/delivery-alerts", requirement: ANY, action: perm("business") },
+  { path: "/admin/delivery-riders", requirement: ANY, action: perm("business") },
+  { path: "/admin/delivery-auto-actions", requirement: ANY, action: perm("business") },
+  { path: "/admin/ops-console", requirement: ANY, action: perm("business") },
+  { path: "/admin/delivery-distance", requirement: ANY, action: perm("business") },
+  /** 메뉴 관리 — 조회 = GET /api/admin/stores/delivery-menus (isRouteAdmin), 쓰기 = business */
+  { path: "/admin/delivery-menus", requirement: ANY, action: perm("business") },
+  { path: "/admin/store-products", requirement: ANY, action: perm("business") },
+  { path: "/admin/store-reviews", requirement: ANY, action: perm("business") },
+  { path: "/admin/stores-home-shelves", requirement: ANY, action: perm("business") },
+  { path: "/admin/stores-category-policy", requirement: ANY, action: perm("business") },
 
   // ── 그 밖의 활성 관리자 전원 화면
   ...ANY_ADMIN_PREFIXES.map((path): AdminRouteAccessRule => ({ path, requirement: ANY })),

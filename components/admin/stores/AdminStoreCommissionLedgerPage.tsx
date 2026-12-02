@@ -153,7 +153,17 @@ const ADJUST_ERROR: Record<string, { ko: string; en: string }> = {
   not_in_review: catalogPair("admin_already_decided_refresh"),
   order_not_closed: catalogPair("admin_order_is_not_cancelled_refunded"),
   admin_required: catalogPair("admin_stores_fee_err_forbidden"),
+  forbidden: catalogPair("admin_stores_fee_err_forbidden"),
+  order_not_found: catalogPair("admin_dfa_adjust_order_not_found"),
   rpc_missing: catalogPair("admin_this_feature_is_not_ready_yet"),
+  // 최종 감사 T-16
+  amount_not_whole_php: catalogPair("admin_dfa_adjust_amount_not_whole_php"),
+  idempotency_key_reused: catalogPair("admin_dfa_adjust_idempotency_key_reused"),
+  obligation_not_found: catalogPair("admin_dfa_adjust_obligation_not_found"),
+  decide_failed: catalogPair("admin_dfa_adjust_decide_failed"),
+  save_failed: catalogPair("admin_dfa_save_failed"),
+  invalid_mode: catalogPair("admin_dfa_invalid_input"),
+  invalid_input: catalogPair("admin_dfa_invalid_input"),
 };
 
 const CHECK_LABEL: Record<string, { ko: string; en: string }> = {
@@ -163,6 +173,8 @@ const CHECK_LABEL: Record<string, { ko: string; en: string }> = {
   closed_orders_reviewed: catalogPair("admin_closed_orders_reviewed"),
   balance_eq_ledger_sum: catalogPair("admin_balance_ledger_sum"),
   sale_coin_le_platform_coupon: catalogPair("admin_sale_coin_per_order_platform_coupon"),
+  // 최종 감사 T-7
+  standard_eq_charged_plus_relief: catalogPair("admin_dfa_check_standard_eq_charged_plus_relief"),
 };
 
 /** Admin console primary CTA — locked contrast (sam-primary is intentionally washed out under data-admin). */
@@ -317,7 +329,7 @@ export function AdminStoreCommissionLedgerPage() {
     setHeadlineStatus({ ledger: "loading", integrity: "loading" });
     try {
       const [ledgerRes, integrityRes, exRes] = await Promise.all([
-        fetch(`/api/admin/store-commission-ledger?${scope}limit=1`, { credentials: "include" }),
+        fetch(`/api/admin/store-commission-ledger?${scope}limit=1&summary_only=1`, { credentials: "include" }),
         fetch(`/api/admin/store-commission-ledger/integrity${storeId ? `?store_id=${encodeURIComponent(storeId)}` : ""}`, {
           credentials: "include",
         }),
@@ -344,9 +356,18 @@ export function AdminStoreCommissionLedgerPage() {
     }
   }, [storeId]);
 
-  const load = useCallback(async () => {
+  /**
+   * 최종 감사 C-6: 늦게 온 응답이 새 조건 결과를 덮지 않게 순서 번호, 그리고 목록 아닌 탭끼리 옮길 때는
+   * 같은 장부 조회(같은 조건)를 다시 보내지 않는다.
+   */
+  const loadSeqRef = useRef(0);
+  const lastLedgerQsRef = useRef<string | null>(null);
+  const load = useCallback(async (opts?: { reuseLedger?: boolean }) => {
+    const seq = ++loadSeqRef.current;
+    const stale = () => seq !== loadSeqRef.current;
     // 「직접」 기간이 덜 골라졌거나 뒤바뀌면 조회하지 않고 안내 (D-12 · 서버도 400 invalid_period)
     if (customPeriodState !== "ok") {
+      lastLedgerQsRef.current = null;
       setData(null);
       setLoading(false);
       setError(null);
@@ -365,7 +386,9 @@ export function AdminStoreCommissionLedgerPage() {
         limit: listTab ? pageSize : 1,
         offset: listTab ? offset : 0,
       });
-      const ledgerReq = fetch(`/api/admin/store-commission-ledger?${ledgerQs}`, { credentials: "include" });
+      // 탭만 바뀐 자동 조회일 때만 재사용 — 새로고침·저장 뒤 조회(`load()`)는 항상 다시 받는다.
+      const reuseLedger = opts?.reuseLedger === true && !listTab && lastLedgerQsRef.current === ledgerQs;
+      const ledgerReq = reuseLedger ? null : fetch(`/api/admin/store-commission-ledger?${ledgerQs}`, { credentials: "include" });
       const pagedQs = buildStoreCommissionLedgerSearch({ ...common, limit: pageSize, offset });
       const cashReq =
         tab === "cash"
@@ -382,41 +405,50 @@ export function AdminStoreCommissionLedgerPage() {
         tab === "exceptions"
           ? fetch(`/api/admin/store-commission-ledger/payable?${pagedQs}&view=exceptions`, { credentials: "include" })
           : null;
-      const res = await ledgerReq;
-      const json = (await res.json()) as LedgerResponse;
-      if (!res.ok || !json.ok) {
-        // 실패해도 직전 목록은 지우지 않는다 (§8-5).
-        setError(json.error ?? "load_failed", res.status);
-        return;
+      if (ledgerReq) {
+        const res = await ledgerReq;
+        const json = (await res.json()) as LedgerResponse;
+        if (stale()) return;
+        if (!res.ok || !json.ok) {
+          // 실패해도 직전 목록은 지우지 않는다 (§8-5).
+          lastLedgerQsRef.current = null;
+          setError(json.error ?? "load_failed", res.status);
+          return;
+        }
+        lastLedgerQsRef.current = ledgerQs;
+        setData(json);
       }
-      setData(json);
       if (cashReq) {
         const c = await cashReq;
         const cj = (await c.json()) as CashResponse;
+        if (stale()) return;
         if (!c.ok || !cj.ok) setError(cj.error ?? "load_failed", c.status);
         else setCash(cj);
       }
       if (payableReq) {
         const pr = await payableReq;
         const pj = (await pr.json()) as PayableResponse;
+        if (stale()) return;
         if (!pr.ok || !pj.ok) setError(pj.error ?? "load_failed", pr.status);
         else setPayable(pj);
       }
       if (exceptionsReq) {
         const er = await exceptionsReq;
         const ej = (await er.json()) as PayableResponse;
+        if (stale()) return;
         if (!er.ok || !ej.ok) setError(ej.error ?? "load_failed", er.status);
         else setExceptionsPage(ej);
       }
     } catch {
+      if (stale()) return;
       setError("network_error");
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [customPeriodState, effectiveState, group, kinds, offset, orderNo, pageSize, payableAll, period, setError, storeId, tab]);
 
   useEffect(() => {
-    void load();
+    void load({ reuseLedger: true });
   }, [load]);
 
   useEffect(() => {
@@ -964,7 +996,10 @@ export function AdminStoreCommissionLedgerPage() {
                     }
                     data-integrity-check={k}
                   >
-                    {c.violations === 0 ? "PASS" : `FAIL ${c.violations}`} · {CHECK_LABEL[k]?.[lang] ?? k}
+                    {c.violations === 0
+                      ? translateBy(lang, "admin_dfa_check_ok", undefined, "en")
+                      : translateBy(lang, "admin_dfa_check_mismatch", { n: c.violations }, "en")}{" "}
+                    · {CHECK_LABEL[k]?.[lang] ?? translateBy(lang, "admin_dfa_check_other", undefined, "en")}
                     {(c.legacyPreserved ?? 0) > 0 ? (
                       <span className="ml-1 sam-text-xxs font-normal" data-integrity-legacy-preserved={c.legacyPreserved}>
                         {translateBy(lang, "admin_store_commission_legacy_preserved", { n: c.legacyPreserved }, "en")}

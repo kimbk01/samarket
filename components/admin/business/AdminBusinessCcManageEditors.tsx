@@ -50,6 +50,9 @@ export function AdminBusinessCcTaxonomyEditor({
   const ko = language !== "en";
   const [cats, setCats] = useState<TaxonomyCat[]>([]);
   const [topics, setTopics] = useState<TaxonomyTopic[]>([]);
+  /** E-7 (DIPICK 최종 감사): 업종 목록 조회 실패를 삼키지 않는다 — 오류 + 다시 시도, 실패 중에는 저장 막음 */
+  const [taxonomyError, setTaxonomyError] = useState<string | null>(null);
+  const [taxonomyReloadKey, setTaxonomyReloadKey] = useState(0);
   const [categoryId, setCategoryId] = useState(store.store_category_id ?? "");
   const [topicId, setTopicId] = useState(store.store_topic_id ?? "");
   const [saving, setSaving] = useState(false);
@@ -61,18 +64,36 @@ export function AdminBusinessCcTaxonomyEditor({
 
   useEffect(() => {
     let cancelled = false;
+    setTaxonomyError(null);
     void fetch("/api/admin/stores/taxonomy", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((j: { ok?: boolean; categories?: TaxonomyCat[]; topics?: TaxonomyTopic[] }) => {
-        if (cancelled || !j.ok) return;
+      .then(async (r) => {
+        const j = (await r.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          categories?: TaxonomyCat[];
+          topics?: TaxonomyTopic[];
+        } | null;
+        if (cancelled) return;
+        if (!j?.ok) {
+          setTaxonomyError(
+            typeof j?.error === "string" && /^[a-z0-9_]+$/.test(j.error)
+              ? j.error
+              : r.status === 403
+                ? "forbidden"
+                : "load_failed"
+          );
+          return;
+        }
         setCats(Array.isArray(j.categories) ? j.categories : []);
         setTopics(Array.isArray(j.topics) ? j.topics : []);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setTaxonomyError("network_error");
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [taxonomyReloadKey]);
 
   const topicOptions = useMemo(
     () => topics.filter((tp) => !categoryId || tp.store_category_id === categoryId),
@@ -116,6 +137,16 @@ export function AdminBusinessCcTaxonomyEditor({
   return (
     <div className="space-y-3 border-t border-sam-border-soft pt-3">
       <p className="sam-text-helper font-medium text-sam-fg">{t("admin_biz_manage_taxonomy")}</p>
+      {taxonomyError ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 sam-text-helper text-sam-danger">
+          <span>
+            {t("admin_dfb_taxonomy_load_failed")} {adminOperatorErrorMessage(taxonomyError, ko)}
+          </span>
+          <AdminActionButton variant="ghost" size="sm" onClick={() => setTaxonomyReloadKey((k) => k + 1)}>
+            {t("admin_dfb_retry")}
+          </AdminActionButton>
+        </div>
+      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block space-y-1">
           <span className="sam-text-helper text-sam-muted">{t("admin_biz_label_category")}</span>
@@ -154,7 +185,7 @@ export function AdminBusinessCcTaxonomyEditor({
         </label>
       </div>
       <AdminActionButton variant="secondary"
-        disabled={busy || saving}
+        disabled={busy || saving || taxonomyError != null}
         onClick={() => void save()}
       >
         {t("admin_biz_save_taxonomy")}
@@ -490,7 +521,8 @@ export function AdminBusinessCcFeeOverrideEditor({
           credentials: "include",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            policy_name: `Store override ${storeId.slice(0, 8)}`,
+            // T-9: 개별 수수료 이름 = 카탈로그 문구 (영어 고정 「Store override …」 대신)
+            policy_name: t("admin_dfb_store_override_policy_name", { id: storeId.slice(0, 8) }),
             store_id: storeId,
             fee_percent: feePercent,
             fixed_fee: 0,

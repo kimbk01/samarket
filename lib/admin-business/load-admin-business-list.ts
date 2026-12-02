@@ -114,9 +114,10 @@ export type AdminBusinessListOpsRow = {
   deliveryAvailable: boolean | null;
   inProgressOrderCount: number;
   deliveringOrderCount: number;
-  todayOrderCount: number;
-  /** Sum of payment_amount for orders created today (PHP). */
-  todaySalesAmount: number;
+  /** E-6: 조회 실패면 null (화면 「확인 못 함」 — 0 으로 숨기지 않음) */
+  todayOrderCount: number | null;
+  /** Sum of payment_amount for orders created today (PHP). 조회 실패면 null. */
+  todaySalesAmount: number | null;
   pointBalance: number | null;
   pointCommerceBlocked: boolean;
   settlementKind: BusinessOpsSettlementKind;
@@ -297,12 +298,12 @@ async function scanAllStores(
   return { ok: true, stores, total, categories };
 }
 
-/** 오늘 주문 (쪽 매장만) — PostgREST 응답 상한과 무관하게 끝까지 읽는다. */
+/** 오늘 주문 (쪽 매장만) — PostgREST 응답 상한과 무관하게 끝까지 읽는다. 조회 실패 = null (E-6: 일부만 센 0 금지). */
 async function loadTodayOrdersForStores(
   sb: SupabaseClient,
   storeIds: string[],
   dayStart: string
-): Promise<Record<string, unknown>[]> {
+): Promise<Record<string, unknown>[] | null> {
   const out: Record<string, unknown>[] = [];
   const step = 1000;
   for (let from = 0; ; from += step) {
@@ -315,7 +316,7 @@ async function loadTodayOrdersForStores(
       .range(from, from + step - 1);
     if (error) {
       console.error("[admin-business-list] today orders", error.message);
-      return out;
+      return null;
     }
     const batch = (data ?? []) as Record<string, unknown>[];
     out.push(...batch);
@@ -671,7 +672,9 @@ async function loadAdminBusinessListOpsCore(
     lastErr = res.error.message;
   }
   if (lastErr) {
-    return { ok: false, error: lastErr };
+    // T-17: DB 오류 원문은 서버 기록에만, 화면에는 코드만
+    console.error("[admin-business-list] stores", lastErr);
+    return { ok: false, error: "load_failed" };
   }
 
   const byId = new Map(storeRows.map((r) => [String(r.id), r]));
@@ -722,10 +725,10 @@ async function loadAdminBusinessListOpsCore(
     return m;
   };
 
-  const todayBy = countBy(todayRows);
+  const todayBy = countBy(todayRows ?? []);
 
   const todaySalesBy = new Map<string, number>();
-  for (const r of todayRows) {
+  for (const r of todayRows ?? []) {
     const sid = String((r as { store_id?: unknown }).store_id ?? "");
     if (!sid) continue;
     const amt = confirmedSaleRevenuePhp(r as ConfirmedSaleRevenueOrderSnapshot);
@@ -789,8 +792,8 @@ async function loadAdminBusinessListOpsCore(
           : lightRow.delivery_available,
       inProgressOrderCount: lightRow.in_progress_order_count,
       deliveringOrderCount: lightRow.delivering_order_count,
-      todayOrderCount: todayBy.get(lightRow.id) ?? 0,
-      todaySalesAmount: todaySalesBy.get(lightRow.id) ?? 0,
+      todayOrderCount: todayRows ? todayBy.get(lightRow.id) ?? 0 : null,
+      todaySalesAmount: todayRows ? todaySalesBy.get(lightRow.id) ?? 0 : null,
       pointBalance,
       pointCommerceBlocked:
         full.point_commerce_blocked === true || lightRow.point_commerce_blocked === true,

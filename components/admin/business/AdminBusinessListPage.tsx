@@ -109,7 +109,9 @@ function AdminBusinessListPageInner() {
   const [debouncedQ, setDebouncedQ] = useState(() => filters.q.trim());
   const [page, setPage] = useState(() => pageFromSearch(new URLSearchParams(searchParams.toString())));
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
-  const skipPageResetRef = useRef(true);
+  /** C-8 · C-13: 늦게 온 응답이 새 응답을 덮지 않게 + 화면을 떠나면 진행 중 요청 취소 */
+  const loadSeqRef = useRef(0);
+  const loadAbortRef = useRef<AbortController | null>(null);
   const [viewMode, setViewMode] = useState<"list" | "grid">("list");
   const [rows, setRows] = useState<AdminBusinessListOpsRow[]>([]);
   const [kpi, setKpi] = useState<AdminBusinessListOpsKpi | null>(null);
@@ -141,35 +143,29 @@ function AdminBusinessListPageInner() {
   const [tableClientWidth, setTableClientWidth] = useState(0);
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
 
+  /*
+   * C-8 (DIPICK 최종 감사): 예전에는 거름이 바뀐 뒤 효과(effect)에서 쪽을 1로 되돌려 2쪽에서 거름을 바꾸면
+   * 요청이 2번(2쪽 → 1쪽) 나갔다. 이제 거름과 쪽을 같은 갱신에서 함께 바꿔 요청은 1번.
+   */
   useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQ(filters.q.trim()), 250);
+    const nextQ = filters.q.trim();
+    if (nextQ === debouncedQ) return;
+    const timer = window.setTimeout(() => {
+      setDebouncedQ(nextQ);
+      setPage(1);
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [filters.q]);
+  }, [filters.q, debouncedQ]);
 
-  useEffect(() => {
-    // 첫 렌더는 URL 의 page 를 유지한다.
-    if (skipPageResetRef.current) {
-      skipPageResetRef.current = false;
-      return;
-    }
-    setPage(1);
-  }, [
-    debouncedQ,
-    filters.approval,
-    filters.open,
-    filters.orderable,
-    filters.delivery,
-    filters.settlement,
-    filters.report,
-    filters.restriction,
-    filters.category_id,
-    filters.region,
-    filters.sort,
-    filters.kind,
-    filters.visible,
-    // 재감사 D-3: 「실매장/전체」 범위를 바꾸면 1쪽부터
-    filters.scope,
-  ]);
+  const changeFilters = useCallback(
+    (next: AdminBusinessOpsFilters) => {
+      const pageResetKeys = URL_FILTER_KEYS.filter((k) => k !== "q");
+      const reset = pageResetKeys.some((k) => filters[k] !== next[k]);
+      setFilters(next);
+      if (reset) setPage(1);
+    },
+    [filters]
+  );
 
   const qs = useMemo(() => {
     const parts = new URLSearchParams();
@@ -222,12 +218,18 @@ function AdminBusinessListPageInner() {
   }, [listUrl, pathname, router, searchParams]);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeqRef.current;
+    loadAbortRef.current?.abort();
+    const ac = new AbortController();
+    loadAbortRef.current = ac;
+    const stale = () => seq !== loadSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const res = await fetch(`/api/admin/business/ops-list${qs}`, {
         cache: "no-store",
         credentials: "include",
+        signal: ac.signal,
       });
       const j = ((await res.json().catch(() => null)) ?? {}) as {
         ok?: boolean;
@@ -241,6 +243,7 @@ function AdminBusinessListPageInner() {
           regions: string[];
         };
       };
+      if (stale()) return;
       if (j.ok) {
         setRows(Array.isArray(j.stores) ? j.stores : []);
         setKpi(j.kpi ?? null);
@@ -254,15 +257,18 @@ function AdminBusinessListPageInner() {
         });
       }
     } catch {
+      if (stale()) return;
       setLoadError({ code: "network_error" });
     } finally {
-      setLoading(false);
+      if (!stale()) setLoading(false);
     }
   }, [qs]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => () => loadAbortRef.current?.abort(), []);
 
   const pageIds = useMemo(() => rows.map((r) => r.id), [rows]);
   const rowsById = useMemo(
@@ -434,7 +440,7 @@ function AdminBusinessListPageInner() {
       <div className="w-full min-w-0 max-w-full">
         <AdminBusinessOpsFilterBar
           filters={filters}
-          onChange={setFilters}
+          onChange={changeFilters}
           kpi={kpi}
           filterOptions={filterOptions}
           resultCount={total}
@@ -505,7 +511,7 @@ function AdminBusinessListPageInner() {
         loadError ? null : <AdminEmptyState
           ko={ko}
           message={t("admin_biz_empty_list")}
-          onReset={() => setFilters({ ...DEFAULT_OPS_FILTERS })}
+          onReset={() => changeFilters({ ...DEFAULT_OPS_FILTERS })}
         />
       ) : (
         <>

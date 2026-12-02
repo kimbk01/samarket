@@ -31,9 +31,26 @@ export async function GET(req: NextRequest) {
   const badPeriod = invalidPeriodResponse(req.nextUrl.searchParams);
   if (badPeriod) return badPeriod;
   const q = parseStoreCommissionLedgerQuery(req.nextUrl.searchParams);
+  // 최종 감사 C-6: 위 카드용 — 합계·매장 캐시 현황만 (분류표·지급 요약·줄·처리자 이름 조회 없음).
+  const summaryOnly = req.nextUrl.searchParams.get("summary_only") === "1";
   try {
     const overviewIds = q.storeId ? [q.storeId] : await loadAdminStoreCashOverviewIds(sb);
     const scope = q.storeId ? [q.storeId] : null;
+    if (summaryOnly) {
+      const [ledger, overview] = await Promise.all([
+        loadStoreCommissionLedgerPage(sb, {
+          storeIds: scope,
+          fromIso: q.fromIso,
+          toIso: q.toIso,
+          state: q.state,
+          orderNo: q.orderNo,
+          limit: 1,
+          offset: 0,
+        }),
+        loadStoreCashOverview(sb, overviewIds),
+      ]);
+      return NextResponse.json({ ok: true, summaryOnly: true, ...overview, ...ledger, rows: [] });
+    }
     const [ledger, overview, gateSetting, breakdown, payable] = await Promise.all([
       loadStoreCommissionLedgerPage(sb, {
         storeIds: scope,

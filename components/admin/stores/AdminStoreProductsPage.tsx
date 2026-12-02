@@ -1,5 +1,7 @@
 "use client";
 
+import { adminServerErrorCode } from "@/lib/admin/operator-ux/admin-server-error-code";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -73,6 +75,8 @@ const LIST_CONFIG = { statuses: PRODUCT_STATUSES, extras: ["store_id"] as const 
 export function AdminStoreProductsPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** P-2: 검수·차단·수정 = 서버 `business` 권한 — 권한 없으면 버튼을 막는다 (서버도 다시 막음). */
+  const canWrite = useAdminRouteAction("/admin/store-products").allowed;
   /** 상품명·가격 수정 — 상세 안 입력 폼 (값 입력 후 「저장」 → 실행 확인은 confirmAdminAction). */
   const [edit, setEdit] = useState<{ id: string; field: "name" | "price"; value: string } | null>(null);
   /** 목록 조건 = 주소 (`status`·`q`·`store_id`·`page`·`size`) — 새로고침·링크 공유·상세 복귀 시 유지. */
@@ -98,7 +102,8 @@ export function AdminStoreProductsPage() {
       const json = await res.json().catch(() => null);
       if (!json?.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (§8-5).
-        setLoadError({ code: res.status === 403 ? "forbidden" : "load_failed", status: res.status });
+        // E-11: 서버 원인 코드 유지 (table_missing·supabase_unconfigured·forbidden…)
+        setLoadError({ code: adminServerErrorCode(json, res.status), status: res.status });
         return;
       }
       setRows(json.products ?? []);
@@ -188,7 +193,7 @@ export function AdminStoreProductsPage() {
   };
 
   const actionButtons = (r: Row) => {
-    const dis = busyId === r.id;
+    const dis = busyId === r.id || !canWrite;
     // 「삭제됨」 = 사장님이 지운 상품 — 어드민은 보기만 (감사 v2 매장-7)
     if (r.product_status === "deleted") return null;
     return (
@@ -335,7 +340,7 @@ export function AdminStoreProductsPage() {
                           <AdminActionButton
                             variant="secondary"
                             size="sm"
-                            disabled={busyId === r.id}
+                            disabled={busyId === r.id || !canWrite}
                             onClick={() => void run(r.id, r.title, "approve_review")}
                           >
                             {t("admin_dipick_v2_product_action_approve")}
@@ -343,7 +348,7 @@ export function AdminStoreProductsPage() {
                           <AdminActionButton
                             variant="secondary"
                             size="sm"
-                            disabled={busyId === r.id}
+                            disabled={busyId === r.id || !canWrite}
                             onClick={() => void run(r.id, r.title, "reject_review")}
                           >
                             {t("admin_dipick_v2_product_action_reject")}

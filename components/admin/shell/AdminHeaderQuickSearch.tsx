@@ -87,7 +87,17 @@ export function AdminHeaderQuickSearch({
   const close = useCallback(() => {
     setOpen(false);
     abortRef.current?.abort();
+    // 취소된 조회는 결과를 쓰지 않으므로 「찾는 중」 도 함께 끈다
+    setLoading(false);
   }, []);
+
+  // 감사 C-13 — 머리글이 사라지면(화면 닫힘) 진행 중 검색을 취소해 닫힌 뒤 상태를 바꾸지 않는다
+  useEffect(
+    () => () => {
+      abortRef.current?.abort();
+    },
+    []
+  );
 
   // 화면 이동·바깥 클릭·Esc → 닫기
   useEffect(() => {

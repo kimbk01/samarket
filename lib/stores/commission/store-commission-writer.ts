@@ -76,7 +76,9 @@ export async function flagStoreCommissionReview(
   });
   if (error) {
     if (isMissingRpc(error.message)) return { ok: false, error: "rpc_missing" };
-    return { ok: false, error: error.message };
+    // 최종 감사 T-17: DB 오류 원문은 서버 기록에만, 화면에는 코드.
+    console.error("[store-commission decide]", error.message);
+    return { ok: false, error: "decide_failed" };
   }
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok === false) return { ok: false, error: String(row.error ?? "flag_failed") };
@@ -118,7 +120,9 @@ export async function decideStoreCommissionAdjustment(
   });
   if (error) {
     if (isMissingRpc(error.message)) return { ok: false, error: "rpc_missing" };
-    return { ok: false, error: error.message };
+    // 최종 감사 T-17: DB 오류 원문은 서버 기록에만, 화면에는 코드.
+    console.error("[store-commission decide]", error.message);
+    return { ok: false, error: "decide_failed" };
   }
   const row = (data ?? {}) as Record<string, unknown>;
   if (row.ok === false) {
@@ -182,7 +186,10 @@ export async function saveStoreCashOrderGateSetting(
     },
     { onConflict: "key" }
   );
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    console.error("[store-commission gate save]", error.message);
+    return { ok: false, error: "save_failed" };
+  }
   return { ok: true };
 }
 

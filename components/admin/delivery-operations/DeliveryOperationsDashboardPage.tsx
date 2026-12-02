@@ -215,7 +215,8 @@ export function DeliveryOperationsDashboardPage() {
         // 수동 새로고침·기간 변경은 30초 GET 캐시를 건너뛰고 서버에서 다시 읽는다.
         invalidateAdminFetchCache(adminDeliveryOperationsStatsCacheKey(days, includeTest));
       }
-      void fetchAdminDeliveryOperationsDeduped(days, includeTest)
+      // 감사 C-10 — 약속을 돌려줘 자동 갱신의 「앞 조회 진행 중이면 건너뜀」 이 동작하게
+      return fetchAdminDeliveryOperationsDeduped(days, includeTest)
         .then(({ status, json }) => {
           const parsed = parseDeliveryOperationsPayload(json);
           if (status === 200 && parsed) {
@@ -250,7 +251,8 @@ export function DeliveryOperationsDashboardPage() {
 
   // 60초 자동 갱신 (대시보드 기본 주기) — 탭이 숨겨지면 멈춤 · 이전 조회가 끝나지 않았으면 건너뜀
   const autoRefresh = useCallback(() => load({ showLoading: false }), [load]);
-  useAdminAutoRefresh(autoRefresh, { intervalMs: 60_000 });
+  // 10분 동안 손대지 않으면 멈춤 (감사 C-10)
+  useAdminAutoRefresh(autoRefresh, { intervalMs: 60_000, idlePauseMs: 10 * 60_000 });
 
   const loading = loadState === "loading";
 
@@ -300,16 +302,26 @@ export function DeliveryOperationsDashboardPage() {
       : null;
   const recentFail = health?.counts?.recent_failed_action_at;
 
+  // 감사 E-1 — 점검 데이터가 없거나 실패면 「정상」이 아니라 「확인 못 함」
   const verdictLabel =
     verdict === "danger"
       ? t("admin_del_ops_verdict_danger")
       : verdict === "warning"
         ? t("admin_del_ops_verdict_warning")
-        : t("admin_del_ops_verdict_ok");
+        : verdict === "ok"
+          ? t("admin_del_ops_verdict_ok")
+          : t("admin_dipick_final_c_health_unknown");
 
   const kpiCards: { labelKey: MessageKey; value: string | null; sub?: string | null }[] = [
     { labelKey: "admin_del_ops_kpi_orders_today", value: kpis ? fmtInt(kpis.orders_today) : null },
-    { labelKey: "admin_del_ops_kpi_in_progress", value: kpis ? fmtInt(kpis.orders_in_progress) : null },
+    // 감사 N-3 — 진행 중 숫자의 범위를 이름에 (기본 실매장 · 테스트 포함 켜면 전 매장)
+    {
+      labelKey:
+        payloadIncludeTest === true
+          ? "admin_dipick_final_c_del_ops_kpi_in_progress_all_stores"
+          : "admin_dipick_final_c_del_ops_kpi_in_progress_live_stores",
+      value: kpis ? fmtInt(kpis.orders_in_progress) : null,
+    },
     { labelKey: "admin_del_ops_kpi_sla_attention", value: kpis ? fmtInt(kpis.sla_attention_orders) : null },
     { labelKey: "admin_del_ops_kpi_unassigned", value: kpis ? fmtInt(kpis.unassigned_delivery_orders) : null },
     {

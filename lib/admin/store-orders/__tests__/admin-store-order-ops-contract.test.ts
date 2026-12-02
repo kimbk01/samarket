@@ -126,7 +126,9 @@ describe("기간별 현황 — 생성일 현황 vs 처리일 실적", () => {
   });
   it("list panel separates the created cohort from request / processing-date results", () => {
     const src = read("components/admin/store-orders/AdminOrderOpsScreen.tsx");
-    expect(src).toContain('fetchScope("cancel"), fetchScope("refund")');
+    // 최종 감사 C-5: 요약 3종 = 요청 1번 (scope=all) — 처리일 실적(cancel·refund)은 생성일 현황(orders)과 따로 담는다.
+    expect(src).toContain('fetchScope("all")');
+    expect(src).toContain("setProcSummary({ cancel: all?.cancel ?? null, refund: all?.refund ?? null })");
     expect(src).toMatch(/key: "cancel_done"[^\n]*basis: "cancelled"[^\n]*cancellations, \{ tab: "done" \}/);
     expect(src).toMatch(/key: "refund_done"[^\n]*basis: "refunded"[^\n]*refunds, \{ tab: "done" \}/);
     expect(src).toMatch(/key: "cancel_pending"[^\n]*basis: "cancel_requested"/);

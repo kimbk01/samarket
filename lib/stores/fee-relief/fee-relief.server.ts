@@ -33,13 +33,17 @@ function isMissingRelation(message: string | undefined): boolean {
 
 /** 규칙 목록 (최근 시작 순) + 각 규칙이 일찍 끝났는지(중지 기록) */
 export async function listFeeReliefRules(
-  sb: SupabaseClient
+  sb: SupabaseClient,
+  opts?: { activeAt?: Date | null }
 ): Promise<FeeReliefResult<Array<FeeReliefRule & { stoppedAt: string | null }>>> {
-  const { data, error } = await sb
-    .from("store_fee_reliefs")
-    .select("*")
-    .order("starts_at", { ascending: false })
-    .limit(200);
+  let query = sb.from("store_fee_reliefs").select("*");
+  // 최종 감사 0-6: 「진행 중」 거름은 DB 에서 (200개 제한 뒤 화면에서 거르면 진행 중 규칙이 빠질 수 있다).
+  // 진행 중 = 취소 안 됨 · 시작 ≤ 지금 < 끝 (`feeReliefStatus` 와 같은 규칙).
+  if (opts?.activeAt) {
+    const nowIso = opts.activeAt.toISOString();
+    query = query.is("cancelled_at", null).lte("starts_at", nowIso).gt("ends_at", nowIso);
+  }
+  const { data, error } = await query.order("starts_at", { ascending: false }).limit(200);
   if (error) return { ok: false, error: isMissingRelation(error.message) ? "migration_missing" : error.message };
   const rules = (data ?? []).map(normalizeFeeReliefRule).filter((r): r is FeeReliefRule => r != null);
   const ids = rules.map((r) => r.id);

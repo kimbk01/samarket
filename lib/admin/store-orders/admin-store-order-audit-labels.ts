@@ -65,6 +65,24 @@ export const STORE_ORDER_AUDIT_ACTION_LABEL: Record<string, Entry> = {
   stock_restore_failed: { ...catalogPair("admin_stock_restore_failed_warning"), category: "system" },
 };
 
+/**
+ * Full `audit_logs.action` values (not `store_order.*`) that are still written with `target_type = store_order`.
+ * 최종 감사 T-1·T-2 (2026-12-02): 수수료 환불 결정·결제 수신 기록이 「기타 기록」 으로 보이고 「관리자」 거름에서 빠졌다.
+ */
+export const STORE_ORDER_TARGET_FULL_ACTION_LABEL: Record<string, Entry> = {
+  "store_commission.refund_approve": { ...catalogPair("admin_dfa_audit_commission_refund_approve"), category: "admin" },
+  "store_commission.refund_reject": { ...catalogPair("admin_dfa_audit_commission_refund_reject"), category: "admin" },
+  "payment.webhook.generic_failed": { ...catalogPair("admin_dfa_audit_payment_webhook_failed"), category: "system" },
+  "payment.webhook.generic_succeeded": { ...catalogPair("admin_dfa_audit_payment_webhook_succeeded"), category: "system" },
+};
+
+function lookupStoreOrderAuditEntry(action: string): Entry | undefined {
+  const full = STORE_ORDER_TARGET_FULL_ACTION_LABEL[action];
+  if (full) return full;
+  const key = action.startsWith("store_order.") ? action.slice("store_order.".length) : action;
+  return STORE_ORDER_AUDIT_ACTION_LABEL[key];
+}
+
 /** QA script records found in production (`fin_ssot_*`, `phase_d_*`) — separated, never deleted. */
 export function isQaAuditAction(action: string): boolean {
   return /^(fin_ssot_|phase_d_)/.test(action);
@@ -100,8 +118,7 @@ export function describeStoreOrderAudit(
   if (isQaAuditAction(action)) {
     return { label: tx(ko, "admin_store_orders_qa_record", { action: String(action) }), category: "qa", known: true, fromStatus, toStatus, reason };
   }
-  const key = action.startsWith("store_order.") ? action.slice("store_order.".length) : action;
-  const entry = STORE_ORDER_AUDIT_ACTION_LABEL[key];
+  const entry = lookupStoreOrderAuditEntry(action);
   if (entry) return { label: ko ? entry.ko : entry.en, category: entry.category, known: true, fromStatus, toStatus, reason };
   // Unmapped actions are always 「기타」 (the actor is not guessed), so the logs page category
   // filter (`storeOrderAuditCategoryActions`) and this label agree.
@@ -110,9 +127,17 @@ export function describeStoreOrderAudit(
 
 /** Full `audit_logs.action` values per category (the logs page filters server-side with these). */
 export function storeOrderAuditCategoryActions(category: Exclude<AdminAuditCategory, "qa" | "other">): string[] {
-  return Object.entries(STORE_ORDER_AUDIT_ACTION_LABEL)
-    .filter(([, e]) => e.category === category)
-    .map(([k]) => `store_order.${k}`);
+  return [
+    ...Object.entries(STORE_ORDER_AUDIT_ACTION_LABEL)
+      .filter(([, e]) => e.category === category)
+      .map(([k]) => `store_order.${k}`),
+    ...Object.entries(STORE_ORDER_TARGET_FULL_ACTION_LABEL)
+      .filter(([, e]) => e.category === category)
+      .map(([k]) => k),
+  ];
 }
 
-export const STORE_ORDER_AUDIT_KNOWN_ACTIONS: readonly string[] = Object.keys(STORE_ORDER_AUDIT_ACTION_LABEL).map((k) => `store_order.${k}`);
+export const STORE_ORDER_AUDIT_KNOWN_ACTIONS: readonly string[] = [
+  ...Object.keys(STORE_ORDER_AUDIT_ACTION_LABEL).map((k) => `store_order.${k}`),
+  ...Object.keys(STORE_ORDER_TARGET_FULL_ACTION_LABEL),
+];

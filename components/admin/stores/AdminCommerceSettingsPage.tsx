@@ -42,6 +42,17 @@ const POPULAR_LABEL_KEY: Record<PopularMenuField, MessageKey> = {
 };
 
 /** 정수·범위 안이면 숫자, 아니면 null (서버와 같은 규칙 — 반올림하지 않는다). */
+/** 저장 검사 오류 코드 → 운영자 문구 (감사 T-16). 모르는 코드는 공통 배너 일반 문구. */
+const COMMERCE_SETTINGS_ERROR_KEYS: Record<string, MessageKey> = {
+  invalid_auto_complete_days: "admin_dipick_final_c_commerce_err_auto_complete_days",
+  invalid_order_match_sound_url: "admin_dipick_final_c_commerce_err_sound_url",
+  order_match_sound_url_too_long: "admin_dipick_final_c_commerce_err_sound_url_too_long",
+  invalid_popular_menu_value: "admin_dipick_final_c_commerce_err_popular_menu_value",
+  legacy_setting_retired: "admin_dipick_final_c_commerce_err_legacy_retired",
+  no_fields: "admin_dipick_final_c_err_nothing_changed",
+  invalid_json: "admin_dipick_final_c_commerce_err_invalid_request",
+};
+
 function parsePopularInput(field: PopularMenuField, raw: string): number | null {
   const s = raw.trim();
   if (!/^\d+$/.test(s)) return null;
@@ -73,7 +84,9 @@ export function AdminCommerceSettingsPage() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const [result, setResult] = useState<
+    { ok: true; message: string } | { ok: false; code: string; message?: string } | null
+  >(null);
 
   const applyResponse = (json: {
     effective?: { store_auto_complete_days?: number } & Partial<Record<PopularMenuField, number>>;
@@ -135,7 +148,8 @@ export function AdminCommerceSettingsPage() {
           setResult({ ok: false, code: adminConflictReloadedCode(code) });
           return;
         }
-        setResult({ ok: false, code });
+        const msgKey = COMMERCE_SETTINGS_ERROR_KEYS[code];
+        setResult(msgKey ? { ok: false, code, message: t(msgKey) } : { ok: false, code });
         return;
       }
       applyResponse(json);

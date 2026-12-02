@@ -17,6 +17,7 @@ import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCm
 import { AdminConfigAuditHistoryPanel } from "@/components/admin/delivery/AdminConfigAuditHistoryPanel";
 import { AdminErrorState, AdminLoadingState, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -337,6 +338,8 @@ export function AdminStoresCategoryPolicyEditor({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business) */
+  const canWrite = useAdminRouteAction("/admin/stores-category-policy").allowed;
   const [err, setErr] = useState<string | null>(null);
   const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
   const [saveMsg, setSaveMsg] = useState<string | null>(null);
@@ -536,6 +539,8 @@ export function AdminStoresCategoryPolicyEditor({
   };
 
   const onSaveAll = async () => {
+    // 감사 P-2 — 저장 = 접근표 action(business). 권한이 없으면 서버 403 전에 멈춘다
+    if (!canWrite) return;
     if (!primaryMeta || !draftPrimary || revision == null) return;
     if (!isBrowseShelfSelectedSourceValid(draftPrimary.discoveryShelf)) {
       setSaveErr("selected_source_empty");
@@ -1434,7 +1439,7 @@ export function AdminStoresCategoryPolicyEditor({
                         <AdminActionButton variant="secondary" onClick={onCancel} disabled={saving}>
                           {adminCta("cancel", ko)}
                         </AdminActionButton>
-                        <AdminActionButton variant="primary" disabled={saving} onClick={() => void onSaveAll()}>
+                        <AdminActionButton variant="primary" disabled={saving || !canWrite} onClick={() => void onSaveAll()}>
                           {saving ? translateBy(ko ? "ko" : "en", "admin_saving") : adminCta("save", ko)}
                         </AdminActionButton>
                       </div>

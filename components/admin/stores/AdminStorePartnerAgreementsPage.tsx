@@ -16,6 +16,11 @@ import {
   type AdminPartnerAgreementListRow,
 } from "@/lib/stores/partner/admin-store-partner-agreements-model";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+
+/** E-10: 쪽 크기 (서버 `ADMIN_PARTNER_PAGE_SIZES` 와 같음) */
+const PARTNER_PAGE_SIZES: readonly AdminListPageSize[] = [20, 50, 100];
 
 const FILTER_LABEL: Record<AdminPartnerAgreementFilter, MessageKey> = {
   pending: "admin_partner_filter_pending",
@@ -44,7 +49,9 @@ export function AdminStorePartnerAgreementsPage() {
   const [filter, setFilter] = useState<AdminPartnerAgreementFilter>("pending");
   const [rows, setRows] = useState<AdminPartnerAgreementListRow[]>([]);
   const [currentVersion, setCurrentVersion] = useState<string | null>(null);
-  const [truncated, setTruncated] = useState(false);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<AdminListPageSize>(50);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | undefined>(undefined);
@@ -57,7 +64,7 @@ export function AdminStorePartnerAgreementsPage() {
     void (async () => {
       try {
         const res = await fetch(
-          `/api/admin/stores/partner-agreements?filter=${filter}&lang=${ko ? "ko" : "en"}`,
+          `/api/admin/stores/partner-agreements?filter=${filter}&lang=${ko ? "ko" : "en"}&page=${page}&size=${size}`,
           { credentials: "include", cache: "no-store" }
         );
         const json = (await res.json().catch(() => null)) as {
@@ -65,7 +72,7 @@ export function AdminStorePartnerAgreementsPage() {
           error?: string;
           rows?: AdminPartnerAgreementListRow[];
           currentVersion?: string | null;
-          truncated?: boolean;
+          total?: number;
         } | null;
         if (cancelled) return;
         if (!res.ok || !json?.ok) {
@@ -75,7 +82,7 @@ export function AdminStorePartnerAgreementsPage() {
         }
         setRows(json.rows ?? []);
         setCurrentVersion(json.currentVersion ?? null);
-        setTruncated(json.truncated === true);
+        setTotal(typeof json.total === "number" ? json.total : (json.rows ?? []).length);
       } catch {
         if (!cancelled) setError("network_error");
       } finally {
@@ -85,7 +92,7 @@ export function AdminStorePartnerAgreementsPage() {
     return () => {
       cancelled = true;
     };
-  }, [filter, ko, reloadKey]);
+  }, [filter, ko, reloadKey, page, size]);
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
 
@@ -94,7 +101,14 @@ export function AdminStorePartnerAgreementsPage() {
       <AdminPageHeader titleKey="admin_menu_store_partner_agreements" descriptionKey="admin_partner_page_desc" />
       <div className="flex flex-wrap items-center gap-2">
         {ADMIN_PARTNER_AGREEMENT_FILTERS.map((f) => (
-          <AdminChipButton key={f} selected={filter === f} onClick={() => setFilter(f)}>
+          <AdminChipButton
+            key={f}
+            selected={filter === f}
+            onClick={() => {
+              setFilter(f);
+              setPage(1);
+            }}
+          >
             {t(FILTER_LABEL[f])}
           </AdminChipButton>
         ))}
@@ -104,9 +118,6 @@ export function AdminStorePartnerAgreementsPage() {
             : t("admin_partner_no_published")}
         </span>
       </div>
-      {truncated ? (
-        <p className="text-[12px] text-sam-muted">{t("admin_partner_truncated", { count: 500 })}</p>
-      ) : null}
       {loading ? (
         <AdminLoadingState ko={ko} label={t("admin_dashboard_loading")} />
       ) : error ? (
@@ -186,6 +197,21 @@ export function AdminStorePartnerAgreementsPage() {
           </table>
         </div>
       )}
+      {!error && total > 0 ? (
+        <AdminPagination
+          ko={ko}
+          page={page}
+          size={size}
+          total={total}
+          sizes={PARTNER_PAGE_SIZES}
+          onPageChange={setPage}
+          onSizeChange={(n) => {
+            setSize(n);
+            setPage(1);
+          }}
+          disabled={loading}
+        />
+      ) : null}
     </div>
   );
 }

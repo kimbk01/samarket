@@ -27,8 +27,10 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 
-type ResultState = { ok: true; message: string } | { ok: false; code: string } | null;
+type ResultState = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
 
 type RuleRow = {
   id: string;
@@ -105,13 +107,49 @@ function apiErr(status: number, j: unknown, fallback: string): string {
   return fallback;
 }
 
+/** 요약 숫자 — null = 조회 실패(「—」), 0 으로 바꾸지 않는다 (감사 E-2). */
+/** 경고·규칙 처리 오류 코드 → 운영자 문구 (감사 T-16). 모르는 코드는 공통 배너가 일반 문구로 바꾼다. */
+const ALERT_ACTION_ERROR_KEYS: Record<string, MessageKey> = {
+  handling_note_required: "admin_dipick_final_c_alert_err_handling_note_required",
+  cannot_assign_resolved: "admin_dipick_final_c_alert_err_cannot_assign_resolved",
+  cannot_unassign_resolved: "admin_dipick_final_c_alert_err_cannot_unassign_resolved",
+  assigned_admin_id_required: "admin_dipick_final_c_alert_err_assignee_required",
+  invalid_auto_action_type: "admin_dipick_final_c_alert_err_invalid_auto_action_type",
+  invalid_auto_action_delay_minutes: "admin_dipick_final_c_alert_err_invalid_auto_action_delay",
+  invalid_auto_action_min_escalation_count: "admin_dipick_final_c_alert_err_invalid_auto_action_min_escalation",
+  empty_patch: "admin_dipick_final_c_err_nothing_changed",
+  rule_not_found: "admin_dipick_final_c_alert_err_rule_not_found",
+};
+
+function alertActionFailure(
+  code: string,
+  t: (k: MessageKey) => string
+): { ok: false; code: string; message?: string } {
+  const key = ALERT_ACTION_ERROR_KEYS[code];
+  return key ? { ok: false, code, message: t(key) } : { ok: false, code };
+}
+
 type Summary = {
-  mine_open: number;
-  unassigned_open: number;
-  escalated_active: number;
-  today_resolved_mine: number;
+  mine_open: number | null;
+  unassigned_open: number | null;
+  escalated_active: number | null;
+  today_resolved_mine: number | null;
   avg_handle_minutes_today_mine: number | null;
 };
+
+const EMPTY_SUMMARY: Summary = {
+  mine_open: null,
+  unassigned_open: null,
+  escalated_active: null,
+  today_resolved_mine: null,
+  avg_handle_minutes_today_mine: null,
+};
+
+function summaryNum(v: unknown): number | null {
+  if (v == null) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
 
 type OperatorRow = { id: string; nickname: string; username: string; role: string };
 
@@ -148,25 +186,16 @@ function parsePayload(json: unknown): { rules: RuleRow[]; events: EventRow[]; ev
   const rules = Array.isArray(o.rules) ? o.rules : [];
   const events = Array.isArray(o.events) ? o.events : [];
   const s = o.summary;
-  const summary: Summary =
-    s != null && typeof s === "object" && !Array.isArray(s)
-      ? {
-          mine_open: Number((s as Record<string, unknown>).mine_open ?? 0),
-          unassigned_open: Number((s as Record<string, unknown>).unassigned_open ?? 0),
-          escalated_active: Number((s as Record<string, unknown>).escalated_active ?? 0),
-          today_resolved_mine: Number((s as Record<string, unknown>).today_resolved_mine ?? 0),
-          avg_handle_minutes_today_mine:
-            (s as Record<string, unknown>).avg_handle_minutes_today_mine == null
-              ? null
-              : Number((s as Record<string, unknown>).avg_handle_minutes_today_mine),
-        }
-      : {
-          mine_open: 0,
-          unassigned_open: 0,
-          escalated_active: 0,
-          today_resolved_mine: 0,
-          avg_handle_minutes_today_mine: null,
-        };
+  const so = s != null && typeof s === "object" && !Array.isArray(s) ? (s as Record<string, unknown>) : null;
+  const summary: Summary = so
+    ? {
+        mine_open: summaryNum(so.mine_open),
+        unassigned_open: summaryNum(so.unassigned_open),
+        escalated_active: summaryNum(so.escalated_active),
+        today_resolved_mine: summaryNum(so.today_resolved_mine),
+        avg_handle_minutes_today_mine: summaryNum(so.avg_handle_minutes_today_mine),
+      }
+    : EMPTY_SUMMARY;
   return {
     rules: rules.filter((x): x is RuleRow => x != null && typeof x === "object"),
     events: events.filter((x): x is EventRow => x != null && typeof x === "object"),
@@ -194,6 +223,8 @@ function AdminDeliveryAlertsPageInner() {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const dash = t("admin_del_common_dash");
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business) */
+  const canWrite = useAdminRouteAction("/admin/delivery-alerts").allowed;
 
   const elapsedLabel = useCallback(
     (fromIso: string): string => {
@@ -213,10 +244,10 @@ function AdminDeliveryAlertsPageInner() {
   const summaryCards = useMemo(
     () =>
       [
-        { key: "admin_del_alert_kpi_mine_open" as const, value: (s: Summary) => s.mine_open },
-        { key: "admin_del_alert_kpi_unassigned_open" as const, value: (s: Summary) => s.unassigned_open },
-        { key: "admin_del_alert_kpi_escalated" as const, value: (s: Summary) => s.escalated_active },
-        { key: "admin_del_alert_kpi_today_resolved" as const, value: (s: Summary) => s.today_resolved_mine },
+        { key: "admin_del_alert_kpi_mine_open" as const, value: (s: Summary) => (s.mine_open == null ? dash : s.mine_open) },
+        { key: "admin_del_alert_kpi_unassigned_open" as const, value: (s: Summary) => (s.unassigned_open == null ? dash : s.unassigned_open) },
+        { key: "admin_del_alert_kpi_escalated" as const, value: (s: Summary) => (s.escalated_active == null ? dash : s.escalated_active) },
+        { key: "admin_del_alert_kpi_today_resolved" as const, value: (s: Summary) => (s.today_resolved_mine == null ? dash : s.today_resolved_mine) },
         {
           key: "admin_del_alert_kpi_avg_handle_min" as const,
           value: (s: Summary) =>
@@ -274,13 +305,7 @@ function AdminDeliveryAlertsPageInner() {
   const [eventsTotal, setEventsTotal] = useState(0);
   /** 경고 처리 Drawer — 행 버튼은 「처리」 하나, 배정·메모·확인·끄기·해결은 Drawer 에서. */
   const [openEventId, setOpenEventId] = useState<string | null>(null);
-  const [summary, setSummary] = useState<Summary>({
-    mine_open: 0,
-    unassigned_open: 0,
-    escalated_active: 0,
-    today_resolved_mine: 0,
-    avg_handle_minutes_today_mine: null,
-  });
+  const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
   const [operators, setOperators] = useState<OperatorRow[]>([]);
   /** 재감사 D-5: 담당자 목록 조회 실패를 빈 목록처럼 보이지 않게 */
   const [operatorsFailed, setOperatorsFailed] = useState(false);
@@ -343,7 +368,8 @@ function AdminDeliveryAlertsPageInner() {
 
   // 60초 자동 갱신 — 탭이 숨겨지면 멈춤 · 이전 조회가 끝나지 않았으면 건너뜀
   const autoRefresh = useCallback(() => load({ silent: true }), [load]);
-  useAdminAutoRefresh(autoRefresh, { intervalMs: 60_000 });
+  // 10분 동안 손대지 않으면 멈춤 (감사 C-9)
+  useAdminAutoRefresh(autoRefresh, { intervalMs: 60_000, idlePauseMs: 10 * 60_000 });
 
   const runSync = useCallback(() => {
     setResult(null);
@@ -373,7 +399,7 @@ function AdminDeliveryAlertsPageInner() {
         });
         if (!res.ok) {
           const j = await res.json().catch(() => null);
-          setResult({ ok: false, code: apiErr(res.status, j, "action_failed") });
+          setResult(alertActionFailure(apiErr(res.status, j, "action_failed"), t));
           load();
           return false;
         }
@@ -389,7 +415,7 @@ function AdminDeliveryAlertsPageInner() {
         setBusyId(null);
       }
     },
-    [load]
+    [load, t]
   );
 
   const draftFor = useCallback((ru: RuleRow): RuleDraft => ruleDrafts[ru.id] ?? ruleToDraft(ru), [ruleDrafts]);
@@ -507,7 +533,7 @@ function AdminDeliveryAlertsPageInner() {
         });
         if (!res.ok) {
           const j = await res.json().catch(() => null);
-          setResult({ ok: false, code: apiErr(res.status, j, "update_failed") });
+          setResult(alertActionFailure(apiErr(res.status, j, "update_failed"), t));
           return;
         }
         resetDraft(ru.id);
@@ -590,7 +616,7 @@ function AdminDeliveryAlertsPageInner() {
           <Link href="/admin/delivery-auto-actions" className="sam-btn sam-btn--outline sam-btn--sm">
             {t("admin_del_alert_link_auto_actions")}
           </Link>
-          <AdminActionButton type="button" variant="secondary" size="sm" onClick={runSync} disabled={loading}>
+          <AdminActionButton type="button" variant="secondary" size="sm" onClick={runSync} disabled={loading || !canWrite}>
             {t("admin_del_alert_btn_sync_now")}
           </AdminActionButton>
           <AdminActionButton type="button" variant="secondary" size="sm" onClick={() => load()} disabled={loading}>
@@ -624,7 +650,8 @@ function AdminDeliveryAlertsPageInner() {
               {rules.map((ru) => {
                 const d = draftFor(ru);
                 const dirty = !!ruleDrafts[ru.id] && !sameDraft(ruleDrafts[ru.id], ruleToDraft(ru));
-                const busy = ruleBusyId === ru.id;
+                // 감사 P-2 — business 권한이 없으면 규칙 칸·저장 잠금 (서버도 403)
+                const busy = ruleBusyId === ru.id || !canWrite;
                 return (
                 <tr key={ru.id} className={`border-b border-sam-border/70 ${dirty ? "bg-sam-warning-soft/20" : ""}`}>
                   <td className="py-2 pr-2 text-sam-fg">
@@ -893,7 +920,7 @@ function AdminDeliveryAlertsPageInner() {
             <AdminActionButton
               type="button"
               variant="primary"
-              disabled={busyId === openEvent.id}
+              disabled={!canWrite || busyId === openEvent.id}
               onClick={async () => {
                 const ev = openEvent;
                 const c = await confirmAdminAction({
@@ -968,7 +995,7 @@ function AdminDeliveryAlertsPageInner() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={busyId === ev.id || !assignPick[ev.id]}
+                      disabled={!canWrite || busyId === ev.id || !assignPick[ev.id]}
                       onClick={() =>
                         void patchEventJson(
                           ev.id,
@@ -987,7 +1014,7 @@ function AdminDeliveryAlertsPageInner() {
                       type="button"
                       variant="secondary"
                       size="sm"
-                      disabled={busyId === ev.id || !ev.assigned_admin_id}
+                      disabled={!canWrite || busyId === ev.id || !ev.assigned_admin_id}
                       onClick={() => void patchEventJson(ev.id, { action: "unassign" }, t("admin_r4d_alert_unassign_done"))}
                     >
                       {t("admin_del_alert_btn_unassign")}
@@ -1013,6 +1040,7 @@ function AdminDeliveryAlertsPageInner() {
                       size="sm"
                       className="shrink-0"
                       disabled={
+                        !canWrite ||
                         busyId === ev.id ||
                         !(handlingDraft[ev.id] ?? "").trim() ||
                         (handlingDraft[ev.id] ?? "").trim() === (ev.handling_note ?? "").trim()
@@ -1044,7 +1072,7 @@ function AdminDeliveryAlertsPageInner() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={busyId === ev.id || ev.event_status !== "open"}
+                    disabled={!canWrite || busyId === ev.id || ev.event_status !== "open"}
                     onClick={() =>
                       void patchEventJson(
                         ev.id,
@@ -1059,7 +1087,7 @@ function AdminDeliveryAlertsPageInner() {
                     type="button"
                     variant="secondary"
                     size="sm"
-                    disabled={busyId === ev.id || (ev.event_status !== "open" && ev.event_status !== "acknowledged")}
+                    disabled={!canWrite || busyId === ev.id || (ev.event_status !== "open" && ev.event_status !== "acknowledged")}
                     onClick={async () => {
                       const c = await confirmAdminAction({
                         level: adminActionLevel("disable"),

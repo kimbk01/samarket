@@ -81,6 +81,8 @@ describe("매장-9 · 신고 조치 = 실제 동작 실행 후 종결", () => {
   });
 
   it("매장 정지 → 매장 PATCH 공용 쓰기(suspend_store) 실행 후 신고 actioned", async () => {
+    // 최종 감사 T-10: 매장 정지는 매장 신고에만
+    h.report = { status: "open", target_type: "store", target_id: "s1", store_id: "s1" };
     h.storePatch.mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
     const res = await patch({ status: "actioned", action_type: "suspend_store", action_memo: "반복 사기" });
     expect(res.status).toBe(200);
@@ -92,10 +94,21 @@ describe("매장-9 · 신고 조치 = 실제 동작 실행 후 종결", () => {
     expect(h.updates[0]).toMatchObject({ status: "actioned" });
   });
 
-  it("동작 실패 → 신고는 그대로(갱신 없음) · 오류 전달", async () => {
+  it("동작 실패 → 신고를 잡았다가 open 으로 되돌림 · 오류 전달 (최종 감사 E-9)", async () => {
+    h.report = { status: "open", target_type: "store", target_id: "s1", store_id: "s1" };
     h.storePatch.mockResolvedValue(new Response(JSON.stringify({ ok: false, error: "invalid_transition" }), { status: 409 }));
     const res = await patch({ status: "actioned", action_type: "suspend_store", action_memo: "반복 사기" });
     expect(res.status).toBe(409);
+    expect(h.updates).toHaveLength(2);
+    expect(h.updates[0]).toMatchObject({ status: "actioned" });
+    expect(h.updates[1]).toMatchObject({ status: "open", action_type: null, reviewed_at: null });
+  });
+
+  it("리뷰 신고에 매장 정지 → 400, 매장 정지 실행 없음 (최종 감사 T-10)", async () => {
+    h.report = { status: "open", target_type: "review", target_id: "rv1", store_id: "s1" };
+    const res = await patch({ status: "actioned", action_type: "suspend_store", action_memo: "반복 사기" });
+    expect(res.status).toBe(400);
+    expect(h.storePatch).not.toHaveBeenCalled();
     expect(h.updates).toHaveLength(0);
   });
 

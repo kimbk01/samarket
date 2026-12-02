@@ -6,13 +6,13 @@
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 — 화면은 계산하지 않는다.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { CommissionPeriodFilter } from "@/components/stores/commission/StoreCommissionLedgerParts";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
-  feeReliefErrorKey,
   feeReliefName,
   formatReliefEndInclusive,
   formatReliefStart,
@@ -35,6 +35,7 @@ import {
   type ReliefRuleRow,
   type ReliefTopicOption,
 } from "./fee-relief-ui";
+import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
 import { AdminFeeReliefCreateSheet } from "./AdminFeeReliefCreateSheet";
 import { AdminFeeReliefDetail } from "./AdminFeeReliefDetail";
 
@@ -47,22 +48,28 @@ type ListResponse = {
   viewer?: { canEdit?: boolean };
   period?: { period: StoreCommissionPeriod; fromDay: string | null; toDay: string | null; fromIso: string | null; toIso: string | null };
   asOf?: string;
+  statusFilter?: "all" | "active";
   rules?: ListRule[];
-  summary?: { totals: FeeReliefTotals; byRule: FeeReliefByRuleRow[] } | null;
+  summary?: {
+    totals: FeeReliefTotals;
+    /** `status=active` 일 때만 — 진행 중 규칙들의 금액 합계 */
+    activeTotals?: Pick<
+      FeeReliefTotals,
+      "count" | "standardFeeMinor" | "feeChargedMinor" | "reliefMinor" | "reliefVoidedMinor" | "netReliefMinor" | "reconciles"
+    > | null;
+    byRule: FeeReliefByRuleRow[];
+  } | null;
 };
 
 export function AdminFeeReliefTab({
   categories,
   topics,
   canEdit,
-  initialStatusFilter = "all",
 }: {
   categories: readonly ReliefCategoryOption[];
   topics: readonly ReliefTopicOption[];
   /** 수수료 정책 화면의 쓰기 권한 (super_admin + 경로 권한) — 서버도 다시 막는다 */
   canEdit: boolean;
-  /** 재감사 B-1: 대시보드 「진행 중」 숫자에서 들어오면 `active` — 표를 같은 범위(진행 중)로 거른다. */
-  initialStatusFilter?: "all" | "active";
 }) {
   const { t, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -77,7 +84,24 @@ export function AdminFeeReliefTab({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [statusFilter, setStatusFilter] = useState<"all" | "active">(initialStatusFilter);
+  /**
+   * 최종 감사 0-2·0-3: 상태 칩 = 주소 `?status=active` (재감사 B-1 대시보드 「진행 중」 링크). 주소가 바뀌면 따라가고
+   * (사이드바로 다시 들어오면 「전체」), 칩을 누르면 주소를 바꾼다. 거름·금액 칸 합계는 서버가 한다.
+   */
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const statusFilter: "all" | "active" = searchParams?.get("status") === "active" ? "active" : "all";
+  const setStatusFilter = useCallback(
+    (next: "all" | "active") => {
+      const sp = new URLSearchParams(searchParams?.toString() ?? "");
+      if (next === "active") sp.set("status", "active");
+      else sp.delete("status");
+      const qs = sp.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    },
+    [pathname, router, searchParams]
+  );
   const reqSeq = useRef(0);
 
   const customState = period.period === "custom" ? customPeriodInputState(period.fromDay, period.toDay) : "ok";
@@ -92,6 +116,7 @@ export function AdminFeeReliefTab({
       sp.set("from", period.fromDay);
       sp.set("to", period.toDay);
     }
+    if (statusFilter === "active") sp.set("status", "active");
     try {
       const res = await fetch(`/api/admin/fee-reliefs?${sp.toString()}`, { cache: "no-store" });
       const json = (await res.json().catch(() => ({ ok: false, error: `http_${res.status}` }))) as ListResponse;
@@ -106,7 +131,7 @@ export function AdminFeeReliefTab({
     } finally {
       if (seq === reqSeq.current) setLoading(false);
     }
-  }, [customState, period.fromDay, period.period, period.toDay]);
+  }, [customState, period.fromDay, period.period, period.toDay, statusFilter]);
 
   useEffect(() => {
     void load();
@@ -130,8 +155,15 @@ export function AdminFeeReliefTab({
   }
 
   const range = data?.period;
-  const allRules = data?.rules ?? [];
-  const rules = statusFilter === "active" ? allRules.filter((r) => r.status === "active") : allRules;
+  // 서버가 `status=active` 로 이미 걸렀다 — 응답이 고른 칩과 같은 범위일 때만 보여 준다(바꾸는 중 이전 응답 숨김).
+  const responseFilter = data?.statusFilter === "active" ? "active" : "all";
+  const rules = responseFilter === statusFilter ? data?.rules ?? [] : [];
+  const totals =
+    responseFilter !== statusFilter
+      ? null
+      : statusFilter === "active"
+        ? data?.summary?.activeTotals ?? null
+        : data?.summary?.totals ?? null;
 
   return (
     <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-fee-relief-tab="list">
@@ -194,9 +226,9 @@ export function AdminFeeReliefTab({
       {loadError ? (
         <div className="flex flex-wrap items-center gap-2 rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger" role="alert">
           <span>
-            {loadError === "load_failed" || loadError === "network" || loadError.startsWith("http_")
+            {loadError === "load_failed" || loadError.startsWith("http_")
               ? t("admin_fee_relief_load_failed")
-              : t(feeReliefErrorKey(loadError === "super_admin_only" ? "forbidden" : loadError))}
+              : t(adminFeeReliefErrorKey(loadError === "super_admin_only" ? "forbidden" : loadError))}
           </span>
           <AdminActionButton variant="secondary" size="sm" onClick={() => void load()}>
             {t("admin_fee_relief_retry")}
@@ -214,7 +246,7 @@ export function AdminFeeReliefTab({
       </div>
 
       <div aria-busy={loading || undefined} className={loading && data ? "opacity-60" : undefined}>
-        <ReliefKpiGrid t={t} totals={data?.summary?.totals ?? null} />
+        <ReliefKpiGrid t={t} totals={totals} />
       </div>
 
       {rules.length === 0 && !loading ? (

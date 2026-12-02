@@ -49,7 +49,12 @@ export async function executeAdminStoreProductOp(input: {
   }
   const { data: row, error: findErr } = found;
 
-  if (findErr || !row) {
+  // E-8 (DIPICK 최종 감사): DB 오류는 「상품 없음」(404)이 아니라 「불러오지 못함」(500)
+  if (findErr) {
+    console.error("[admin store product op] load", findErr.message);
+    return { ok: false, status: 500, error: "load_failed" };
+  }
+  if (!row) {
     return { ok: false, status: 404, error: "not_found" };
   }
   // 사장님이 지운 상품(`deleted`)은 보기만 — 어떤 조치로도 상태를 바꾸지 않는다 (DIPICK 감사 v2 재감사: 신고 「상품 차단」 포함)

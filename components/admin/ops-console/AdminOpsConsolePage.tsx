@@ -8,7 +8,7 @@
 
 import Link from "next/link";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -38,6 +38,7 @@ import { getDeliveryMetricDefinition } from "@/lib/admin/metrics/delivery-metric
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
@@ -65,13 +66,17 @@ type OpsConsoleSummary = {
   generated_at?: string;
   deliveryOps?: unknown;
   kpi?: {
-    failed_auto_actions?: number;
-    pending_approvals?: number;
+    /** null = 조회 실패 (화면 「—」) */
+    failed_auto_actions?: number | null;
+    pending_approvals?: number | null;
   };
   viewer_admin_id?: string;
 };
 
 type ResultState = { ok: true; message: string } | { ok: false; code: string } | null;
+
+/** 요약 조회 간격 (감사 C-1) — 대기열 15초와 분리 */
+const OPS_CONSOLE_SUMMARY_REFRESH_MS = 60_000;
 
 const TABS = [
   { key: "risk", labelKey: "admin_ops_console_tab_risk" },
@@ -310,6 +315,8 @@ export function AdminOpsConsolePage() {
 
 function AdminOpsConsolePageInner() {
   const { t, language } = useI18n();
+  /** 감사 P-2 — 처리 버튼 = 접근표 action(business) */
+  const canWrite = useAdminRouteAction("/admin/ops-console").allowed;
   const ko = language !== "en";
   const lq = useAdminListQuery(LIST_CONFIG);
   const tabRaw = lq.query.extras.tab;
@@ -339,7 +346,10 @@ function AdminOpsConsolePageInner() {
   const [queueErr, setQueueErr] = useState<{ code: string; status?: number } | null>(null);
   const queueApiQuery = lq.apiQueryString;
 
-  const load = useCallback(async () => {
+  /** 요약(KPI·차트·점검)은 60초마다만 — 대기열은 15초 (감사 C-1). 직접 누른 새로고침·처리 직후는 둘 다. */
+  const summaryAtRef = useRef(0);
+  const load = useCallback(async (opts?: { summary?: boolean }) => {
+    const withSummary = opts?.summary !== false;
     const loadQueue = async () => {
       try {
         const r = await fetch(`/api/admin/ops-console/queue?${queueApiQuery}`, { cache: "no-store" });
@@ -360,6 +370,7 @@ function AdminOpsConsolePageInner() {
       }
     };
     const loadSummary = async () => {
+      summaryAtRef.current = Date.now();
       try {
         const r = await fetch("/api/admin/ops-console/summary?days=7", { cache: "no-store" });
         const j = (await r.json().catch(() => null)) as OpsConsoleSummary | null;
@@ -376,8 +387,13 @@ function AdminOpsConsolePageInner() {
         setLoadErr({ code: "network_error" });
       }
     };
-    await Promise.all([loadSummary(), loadQueue()]);
+    await Promise.all([withSummary ? loadSummary() : Promise.resolve(), loadQueue()]);
   }, [queueApiQuery]);
+
+  const autoRefreshTick = useCallback(
+    () => load({ summary: Date.now() - summaryAtRef.current >= OPS_CONSOLE_SUMMARY_REFRESH_MS }),
+    [load]
+  );
 
   useEffect(() => {
     let alive = true;
@@ -393,7 +409,12 @@ function AdminOpsConsolePageInner() {
 
   // 실시간 운영 큐 15초 갱신 — 탭이 숨겨지면 멈춤 · 이전 조회 진행 중이면 건너뜀 ·
   // 모달/액션 중에는 화면이 흔들리지 않게 정지
-  useAdminAutoRefresh(load, { intervalMs: 15_000, paused: Boolean(busy || actionBusyKey || modal) });
+  // 10분 동안 손대지 않으면 멈춤 (감사 C-1)
+  useAdminAutoRefresh(autoRefreshTick, {
+    intervalMs: 15_000,
+    idlePauseMs: 10 * 60_000,
+    paused: Boolean(busy || actionBusyKey || modal),
+  });
 
   /** 재배정 후보 — 서버가 정지·일시정지를 빼고 이름 검색(q)·온라인 우선 정렬, 최대 100명 (전체 수 = riderOptionsTotal). */
   const loadRiderOptions = useCallback(async (q: string) => {
@@ -664,7 +685,7 @@ function AdminOpsConsolePageInner() {
   const alertsHref = getDeliveryMetricDefinition("delivery.alerts_open").href;
 
   const kpiCards: { labelKey: MessageKey; value: string; href?: string }[] = [
-    { labelKey: "admin_ops_console_kpi_orders_in_progress", value: showNum(kpis.orders_in_progress), href: "/admin/stores/orders?tab=open" },
+    { labelKey: "admin_dipick_final_c_ops_kpi_orders_in_progress_all_stores", value: showNum(kpis.orders_in_progress), href: "/admin/stores/orders?tab=open" },
     { labelKey: "admin_ops_console_kpi_sla_attention", value: showNum(kpis.sla_attention) },
     { labelKey: "admin_ops_console_kpi_unassigned", value: showNum(kpis.unassigned) },
     { labelKey: "admin_ops_console_kpi_long_delivering", value: showNum(kpis.long_delivering) },
@@ -749,7 +770,7 @@ function AdminOpsConsolePageInner() {
                 <AdminActionButton
                   key={b.action}
                   variant="secondary"
-                  disabled={busy || !!actionBusyKey || !!modal}
+                  disabled={!canWrite || busy || !!actionBusyKey || !!modal}
                   onClick={() => void runRecovery(b.action, t(b.labelKey))}
                   type="button"
                 >
@@ -938,7 +959,7 @@ function AdminOpsConsolePageInner() {
                                 <AdminActionButton
                                   variant="ghost"
                                   size="sm"
-                                  disabled={!!actionBusyKey || !!modal}
+                                  disabled={!canWrite || !!actionBusyKey || !!modal}
                                   onClick={() =>
                                     setModal({ kind: "order_attention", orderId: oid, adminNote: "", prev: { state: "loading" } })
                                   }
@@ -952,7 +973,7 @@ function AdminOpsConsolePageInner() {
                                   <AdminActionButton
                                     variant="ghost"
                                     size="sm"
-                                    disabled={!!actionBusyKey || !!modal}
+                                    disabled={!canWrite || !!actionBusyKey || !!modal}
                                     onClick={() => setModal({ kind: "rider_release", orderId: oid, failureReason: "" })}
                                     type="button"
                                   >
@@ -961,7 +982,7 @@ function AdminOpsConsolePageInner() {
                                   <AdminActionButton
                                     variant="ghost"
                                     size="sm"
-                                    disabled={!!actionBusyKey || !!modal}
+                                    disabled={!canWrite || !!actionBusyKey || !!modal}
                                     onClick={() =>
                                       setModal({
                                         kind: "rider_reassign",
@@ -1046,7 +1067,7 @@ function AdminOpsConsolePageInner() {
               </AdminActionButton>
               <AdminActionButton
                 variant="primary"
-                disabled={!!actionBusyKey || modal.prev.state !== "ready"}
+                disabled={!canWrite || !!actionBusyKey || modal.prev.state !== "ready"}
                 onClick={() =>
                   void execAction(`attention:${modal.orderId}`, t("admin_r4d_attention_done"), async () => {
                     if (modal.prev.state !== "ready") return { ok: false, code: "load_failed" };
@@ -1080,7 +1101,7 @@ function AdminOpsConsolePageInner() {
               </AdminActionButton>
               <AdminActionButton
                 variant="primary"
-                disabled={!!actionBusyKey}
+                disabled={!canWrite || !!actionBusyKey}
                 onClick={() =>
                   void execAction(`release:${modal.orderId}`, t("admin_r4d_release_done"), () =>
                     sendJson(`/api/admin/store-orders/${encodeURIComponent(modal.orderId)}/delivery`, "PATCH", {
@@ -1167,6 +1188,7 @@ function AdminOpsConsolePageInner() {
               <AdminActionButton
                 variant="primary"
                 disabled={
+                  !canWrite ||
                   !!actionBusyKey ||
                   safeTrim(modal.selectedRiderId).length === 0 ||
                   (modal.currentRiderId != null && modal.selectedRiderId === modal.currentRiderId)

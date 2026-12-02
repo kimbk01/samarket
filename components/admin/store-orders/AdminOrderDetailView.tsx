@@ -44,6 +44,23 @@ import type { StoreOrderStatus } from "@/lib/stores/order-status-transitions";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
+import type { MessageKey } from "@/lib/i18n/messages";
+/** 최종 감사 T-6: 주문 때 배달 가능 판정 사유 코드 → 운영자 문구 (모르는 코드는 일반 문구). */
+const CHECKOUT_REASON_KEY: Record<string, MessageKey> = {
+  policy_off: "admin_dfa_checkout_policy_off",
+  store_override_disabled: "admin_dfa_checkout_store_override_disabled",
+  eligible: "admin_dfa_checkout_eligible",
+  eligible_no_max: "admin_dfa_checkout_eligible_no_max",
+  missing_customer_coords: "admin_dfa_checkout_missing_customer_coords",
+  missing_store_coords: "admin_dfa_checkout_missing_store_coords",
+  out_of_range: "admin_dfa_checkout_out_of_range",
+  selected_lgu: "admin_dfa_checkout_selected_lgu",
+  unselected_lgu: "admin_dfa_checkout_unselected_lgu",
+  missing_lgu_identity: "admin_dfa_checkout_missing_lgu_identity",
+  empty_selected_areas: "admin_dfa_checkout_empty_selected_areas",
+};
+const checkoutReasonKey = (reason: string): MessageKey => CHECKOUT_REASON_KEY[reason] ?? "admin_dfa_checkout_other";
+
 type Props = {
   orderId: string;
   /** Section opened first (entry screen). */
@@ -137,7 +154,8 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
   const statusLabel = useCallback(
     (s: string) => {
       const key = ADMIN_STORE_ORDER_STATUS_LABEL_KEYS[s as StoreOrderStatus];
-      return key ? t(key) : s;
+      // 최종 감사 T-6: 목록과 같이 모르는 값은 「알 수 없는 상태」
+      return key ? t(key) : s ? t("admin_delivery_orders_unknown_status") : "—";
     },
     [t]
   );
@@ -231,14 +249,16 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
 
   const o = detail.order;
   const m = detail.money;
-  const payLabel = ADMIN_STORE_ORDERS_PAYMENT_LABEL[o.paymentStatus as AdminStoreOrdersPaymentStatus]?.[ko ? "ko" : "en"] ?? o.paymentStatus;
+  const unknownOrDash = (v: string | null | undefined) => (v ? t("admin_delivery_orders_unknown_status") : "—");
+  const payLabel =
+    ADMIN_STORE_ORDERS_PAYMENT_LABEL[o.paymentStatus as AdminStoreOrdersPaymentStatus]?.[ko ? "ko" : "en"] ?? unknownOrDash(o.paymentStatus);
   const methodLabel = o.paymentMethod
     ? formatBuyerPaymentDisplay(o.paymentMethod, o.paymentMethodDetail, ko ? "ko" : "en")
     : ko
       ? ADMIN_ORDER_PAYMENT_METHOD_MISSING.ko
       : ADMIN_ORDER_PAYMENT_METHOD_MISSING.en;
   const fulfill =
-    ADMIN_STORE_ORDERS_FULFILLMENT_LABEL[o.fulfillmentType as AdminStoreOrdersFulfillment]?.[ko ? "ko" : "en"] ?? o.fulfillmentType;
+    ADMIN_STORE_ORDERS_FULFILLMENT_LABEL[o.fulfillmentType as AdminStoreOrdersFulfillment]?.[ko ? "ko" : "en"] ?? unknownOrDash(o.fulfillmentType);
   const q = encodeURIComponent(o.orderNo);
   const isCancelFamily = o.orderStatus === "cancel_requested" || o.orderStatus === "cancelled" || detail.cancelRequests.length > 0;
   const isRefundFamily = o.orderStatus === "refund_requested" || o.orderStatus === "refunded";
@@ -460,7 +480,7 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
                 </Row>
               ) : null}
               {detail.checkoutJudgement.reason ? (
-                <Row label={t("admin_store_orders_reason_code")}>{detail.checkoutJudgement.reason}</Row>
+                <Row label={t("admin_store_orders_reason_code")}>{t(checkoutReasonKey(detail.checkoutJudgement.reason))}</Row>
               ) : null}
               {detail.checkoutJudgement.maxKm !== null ? (
                 <Row label={t("admin_store_orders_max_radius")}>{`${detail.checkoutJudgement.maxKm} km`}</Row>
@@ -498,7 +518,7 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
                       <span className="font-medium text-sam-fg">
                         {t("admin_store_orders_cancel_request")} · {ko ? ADMIN_ORDER_REQUESTER_LABEL[r.requester].ko : ADMIN_ORDER_REQUESTER_LABEL[r.requester].en}
                       </span>
-                      <span className="text-sam-muted">{st ? (ko ? st.ko : st.en) : r.status}</span>
+                      <span className="text-sam-muted">{st ? (ko ? st.ko : st.en) : unknownOrDash(r.status)}</span>
                     </div>
                     <div className="sam-text-xxs text-sam-muted">
                       {t("admin_store_orders_requested")} {formatManilaDateTime(r.requestedAt)}

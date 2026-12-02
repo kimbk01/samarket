@@ -200,6 +200,8 @@ type CcPayload = {
   delivery: BusinessCcDeliverySnapshot;
   ops: BusinessCcOpsOverview;
   logs: CcAuditLog[];
+  /** E-6 (DIPICK 최종 감사): 서버가 조회하지 못한 구역 — 숫자 0·「활동 없음」 대신 「확인 못 함」 */
+  unavailable: string[];
   adminMemo: string;
   businessHoursJson: unknown;
   /** 3-C S-11 — stores.store_kind (real / sample / legacy_test) */
@@ -226,6 +228,16 @@ const emptyOps: BusinessCcOpsOverview = {
   productInactiveCount: 0,
   reportTotalCount: 0,
   trend7d: [],
+};
+
+/** E-6: 조회하지 못한 구역 이름 (그 구역 숫자는 믿지 말라는 안내) */
+const DETAIL_UNAVAILABLE_LABEL_KEYS: Record<string, MessageKey> = {
+  product_count: "admin_dfb_section_product_count",
+  review_count: "admin_dfb_section_review_count",
+  report_count: "admin_dfb_section_report_count",
+  today_orders: "admin_dfb_section_today_orders",
+  trend: "admin_dfb_section_trend",
+  activity: "admin_dfb_section_activity",
 };
 
 export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPageProps) {
@@ -289,6 +301,7 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
           delivery?: BusinessCcDeliverySnapshot;
           ops?: BusinessCcOpsOverview;
           logs?: CcAuditLog[];
+          unavailable?: string[];
           };
           if (cancelled) return;
           if (!j.ok || !j.store) {
@@ -384,6 +397,7 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
             },
             ops: j.ops ?? emptyOps,
             logs: j.logs ?? [],
+            unavailable: Array.isArray(j.unavailable) ? j.unavailable.map(String) : [],
             adminMemo: memo,
             businessHoursJson: j.store.business_hours_json ?? null,
           });
@@ -553,6 +567,13 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
   return (
     <div className="space-y-4" key={profileId} data-store-id={profileId}>
       <AdminPageHeader titleKey="admin_biz_page_cc" backHref={backHref} />
+      {payload.unavailable.length > 0 ? (
+        <p className="sam-text-helper text-sam-warning" data-admin-store-detail-unavailable="1">
+          {t("admin_dfb_detail_partial_unavailable", {
+            sections: payload.unavailable.map((k) => t(DETAIL_UNAVAILABLE_LABEL_KEYS[k] ?? "admin_dfb_section_other")).join(", "),
+          })}
+        </p>
+      ) : null}
 
       <AdminResultBanner ko={ko} result={actionResult} onClose={() => setActionResult(null)} />
 
@@ -796,7 +817,11 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
 
       {tab === "history" ? (
         <AdminCard title={t("admin_biz_activity_log")}>
-          {logs.length === 0 ? (
+          {payload.unavailable.includes("activity") ? (
+            <p className="sam-text-body-secondary text-sam-warning" data-admin-store-history-unavailable="1">
+              {t("admin_dfb_activity_unavailable")}
+            </p>
+          ) : logs.length === 0 ? (
             <AdminEmptyState ko={ko} message={t("admin_biz_no_activity_yet")} />
           ) : (
             <ul className="space-y-2" data-admin-store-history="1">

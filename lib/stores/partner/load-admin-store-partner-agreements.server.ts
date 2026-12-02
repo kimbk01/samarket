@@ -12,19 +12,85 @@ import {
 import {
   adminPartnerAgreementRowMatches,
   buildAdminPartnerAgreementRow,
+  PARTNER_APPROVED_STATUSES,
+  PARTNER_PENDING_STATUSES,
   type AdminPartnerAgreementFilter,
   type AdminPartnerAgreementListRow,
 } from "@/lib/stores/partner/admin-store-partner-agreements-model";
 import { loadCurrentStorePartnerTerms } from "@/lib/stores/partner/store-partner-agreement.server";
 
 /**
- * 어드민 「입점 계약」 목록 — 실매장(store_kind='real')만, 최근 신청 순 상한 ADMIN_PARTNER_LIST_MAX 건을 읽어
- * 매장별 동의 기록·어드민 무료 종료일·현재 launch_free 정책을 붙인 뒤 필터한다 (조회 전용).
+ * 어드민 「입점 계약」 목록 — 실매장(store_kind='real')만, 최근 신청 순 · 쪽 나눔 (조회 전용).
+ * E-10 (DIPICK 최종 감사): 예전에는 최신 500개를 자른 뒤 화면에서 상태를 걸러 500개 밖 매장이 사라졌다.
+ *   - 승인 대기·승인·전체 = 상태 거름을 SQL 에서 먼저 → 그 결과를 쪽으로 자름(전체 건수 count)
+ *   - 재동의 필요 = 승인 매장 번호 전부(가벼운 조회) − 현재 버전 동의 매장 → 쪽으로 자름
+ *   - 붙이는 조회(동의·무료 종료일·정책·이름·감면 범위)가 실패하면 「없음」 이 아니라 오류
  */
 
 type AnySb = SupabaseClient<any>;
 
-export const ADMIN_PARTNER_LIST_MAX = 500;
+export const ADMIN_PARTNER_PAGE_SIZES = [20, 50, 100] as const;
+export const ADMIN_PARTNER_DEFAULT_PAGE_SIZE = 50;
+const ID_SCAN_STEP = 1000;
+const ID_SCAN_MAX_PAGES = 50;
+const STORE_COLS =
+  "id, store_name, owner_user_id, approval_status, created_at, store_categories ( name, name_en ), store_topics ( name, name_en )";
+
+export function parseAdminPartnerPaging(sp: { get(name: string): string | null }): { page: number; size: number } {
+  const pageNum = Math.floor(Number(sp.get("page")));
+  const sizeNum = Math.floor(Number(sp.get("size")));
+  return {
+    page: Number.isFinite(pageNum) && pageNum >= 1 ? Math.min(pageNum, 10_000) : 1,
+    size: (ADMIN_PARTNER_PAGE_SIZES as readonly number[]).includes(sizeNum) ? sizeNum : ADMIN_PARTNER_DEFAULT_PAGE_SIZE,
+  };
+}
+
+/** 재동의 필요 — 승인 실매장 번호(최신순) 중 현재 버전에 동의하지 않은 것. 실패·상한 초과 = null. */
+async function loadReconsentStoreIds(sb: AnySb, currentVersion: string): Promise<string[] | null> {
+  const agreed = new Set<string>();
+  for (let i = 0; i < ID_SCAN_MAX_PAGES; i += 1) {
+    const from = i * ID_SCAN_STEP;
+    const { data, error } = await sb
+      .from("store_partner_agreements")
+      .select("store_id")
+      .eq("document_version", currentVersion)
+      .order("id", { ascending: true })
+      .range(from, from + ID_SCAN_STEP - 1);
+    if (error) {
+      const m = String(error.message ?? "");
+      if (m.includes("store_partner_agreements") && /(does not exist|schema cache)/i.test(m)) break;
+      console.error("[admin partner agreements] agreed ids", m);
+      return null;
+    }
+    const batch = (data ?? []) as Array<{ store_id?: unknown }>;
+    for (const r of batch) agreed.add(String(r.store_id ?? ""));
+    if (batch.length < ID_SCAN_STEP) break;
+    if (i === ID_SCAN_MAX_PAGES - 1) return null;
+  }
+  const out: string[] = [];
+  for (let i = 0; i < ID_SCAN_MAX_PAGES; i += 1) {
+    const from = i * ID_SCAN_STEP;
+    const { data, error } = await sb
+      .from("stores")
+      .select("id")
+      .eq("store_kind", "real")
+      .in("approval_status", [...PARTNER_APPROVED_STATUSES])
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + ID_SCAN_STEP - 1);
+    if (error) {
+      console.error("[admin partner agreements] approved ids", error.message);
+      return null;
+    }
+    const batch = (data ?? []) as Array<{ id?: unknown }>;
+    for (const r of batch) {
+      const id = String(r.id ?? "");
+      if (id && !agreed.has(id)) out.push(id);
+    }
+    if (batch.length < ID_SCAN_STEP) return out;
+  }
+  return null;
+}
 
 type TaxRel = { name?: string | null; name_en?: string | null } | { name?: string | null; name_en?: string | null }[] | null;
 
@@ -38,27 +104,54 @@ function relName(v: TaxRel, en: boolean): string {
 
 export async function loadAdminStorePartnerAgreementList(
   sb: AnySb,
-  input: { filter: AdminPartnerAgreementFilter; en: boolean }
+  input: { filter: AdminPartnerAgreementFilter; en: boolean; page: number; size: number }
 ): Promise<
-  | { ok: true; rows: AdminPartnerAgreementListRow[]; currentVersion: string | null; truncated: boolean }
+  | {
+      ok: true;
+      rows: AdminPartnerAgreementListRow[];
+      currentVersion: string | null;
+      total: number;
+      page: number;
+      size: number;
+    }
   | { ok: false; error: string }
 > {
-  const { data: storesRaw, error: storesErr } = await sb
-    .from("stores")
-    .select(
-      "id, store_name, owner_user_id, approval_status, created_at, store_categories ( name, name_en ), store_topics ( name, name_en )"
-    )
-    .eq("store_kind", "real")
-    .order("created_at", { ascending: false })
-    .limit(ADMIN_PARTNER_LIST_MAX);
-  if (storesErr) return { ok: false, error: "stores_load_failed" };
-  const stores = (storesRaw ?? []) as Record<string, unknown>[];
-  const ids = stores.map((s) => String(s.id ?? "")).filter(Boolean);
-  const ownerIds = [...new Set(stores.map((s) => String(s.owner_user_id ?? "")).filter(Boolean))];
-
   const terms = await loadCurrentStorePartnerTerms(sb, "ko");
   if (!terms.ok) return { ok: false, error: terms.error };
   const currentVersion = terms.terms?.version ?? null;
+
+  const from = (input.page - 1) * input.size;
+  const to = from + input.size - 1;
+  let stores: Record<string, unknown>[] = [];
+  let total = 0;
+  if (input.filter === "reconsent") {
+    // 게시본이 없으면 모두 동의한 것으로 본다 (storeHasAgreedToVersion 과 같음)
+    if (currentVersion) {
+      const ids = await loadReconsentStoreIds(sb, currentVersion);
+      if (!ids) return { ok: false, error: "stores_load_failed" };
+      total = ids.length;
+      const pageIds = ids.slice(from, to + 1);
+      if (pageIds.length > 0) {
+        const { data, error } = await sb.from("stores").select(STORE_COLS).in("id", pageIds);
+        if (error) return { ok: false, error: "stores_load_failed" };
+        const byId = new Map(((data ?? []) as Record<string, unknown>[]).map((r) => [String(r.id ?? ""), r]));
+        stores = pageIds.map((id) => byId.get(id)).filter((r): r is Record<string, unknown> => Boolean(r));
+      }
+    }
+  } else {
+    let q = sb.from("stores").select(STORE_COLS, { count: "exact" }).eq("store_kind", "real");
+    if (input.filter === "pending") q = q.in("approval_status", [...PARTNER_PENDING_STATUSES]);
+    if (input.filter === "approved") q = q.in("approval_status", [...PARTNER_APPROVED_STATUSES]);
+    const { data, error, count } = await q
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, to);
+    if (error) return { ok: false, error: "stores_load_failed" };
+    stores = (data ?? []) as Record<string, unknown>[];
+    total = typeof count === "number" ? count : stores.length;
+  }
+  const ids = stores.map((s) => String(s.id ?? "")).filter(Boolean);
+  const ownerIds = [...new Set(stores.map((s) => String(s.owner_user_id ?? "")).filter(Boolean))];
 
   const [agRes, ovRes, polRes, profRes] = await Promise.all([
     ids.length
@@ -85,6 +178,10 @@ export async function loadAdminStorePartnerAgreementList(
       return { ok: false, error: "agreements_load_failed" };
     }
   }
+  // E-10: 무료 종료일·정책·이름 조회 실패를 「없음」 으로 보이지 않는다
+  if (ovRes.error) return { ok: false, error: "overrides_load_failed" };
+  if (polRes.error) return { ok: false, error: "policies_load_failed" };
+  if (profRes.error) return { ok: false, error: "owners_load_failed" };
 
   const agreementsByStore = new Map<string, StorePartnerAgreementRow[]>();
   for (const raw of (agRes.error ? [] : agRes.data) ?? []) {
@@ -123,7 +220,8 @@ export async function loadAdminStorePartnerAgreementList(
   for (const [sid, p] of [...policyByStore]) {
     if (p.endsAt && Date.parse(p.endsAt) <= nowMs) policyByStore.delete(sid);
   }
-  if (coverage.ok) {
+  if (!coverage.ok) return { ok: false, error: "relief_coverage_failed" };
+  {
     for (const [sid, c] of coverage.byStore) {
       const prev = policyByStore.get(sid);
       if (!prev || (prev.endsAt != null && Date.parse(c.endsAt) > Date.parse(prev.endsAt))) {
@@ -156,7 +254,8 @@ export async function loadAdminStorePartnerAgreementList(
         currentVersion,
       });
     })
+    // SQL 거름과 같은 판정으로 한 번 더 (이중 확인 — 사이에 상태가 바뀐 행은 뺀다)
     .filter((r) => adminPartnerAgreementRowMatches(r, input.filter));
 
-  return { ok: true, rows, currentVersion, truncated: stores.length >= ADMIN_PARTNER_LIST_MAX };
+  return { ok: true, rows, currentVersion, total, page: input.page, size: input.size };
 }

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCmsChrome";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -20,6 +21,7 @@ import { translateBy } from "@/lib/i18n/translate-by";
 import { storesApiAcceptLanguageHeader } from "@/lib/i18n/language-preference";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { DibayDialog, DibayOverlayButton } from "@/components/ui/dibay-overlay";
 import { Sam } from "@/lib/ui/sam-component-classes";
@@ -141,6 +143,8 @@ export function AdminStoresHomeShelvesEditor({
 } = {}) {
   const { t, language } = useI18n();
   const ko = language === "ko";
+  /** P-2: 선반 저장 = 서버 `business` 권한 */
+  const canWrite = useAdminRouteAction("/admin/stores-home-shelves").allowed;
   const previewRef = useRef<HTMLDivElement | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -252,7 +256,8 @@ export function AdminStoresHomeShelvesEditor({
         if (cancelled) return;
         if (!json.ok || !Array.isArray(json.stores)) {
           setHomeFeedStatus("error");
-          setHomeFeedError(json.error?.trim() || t("admin_stores_failed_to_load_home_feed"));
+          // T-11: 서버 오류 원문·코드를 그대로 보이지 않는다 — 운영자 문구만
+          setHomeFeedError(t("admin_stores_failed_to_load_home_feed"));
           return;
         }
         setHomeFeedStores(json.stores);
@@ -266,7 +271,9 @@ export function AdminStoresHomeShelvesEditor({
       } catch (e) {
         if (cancelled) return;
         setHomeFeedStatus("error");
-        setHomeFeedError(e instanceof Error ? e.message : t("admin_stores_home_feed_error"));
+        // T-11: 예외 글자(영어) 대신 운영자 문구
+        console.error("[admin home shelves] home feed", e);
+        setHomeFeedError(t("admin_stores_home_feed_error"));
       }
     })();
     return () => {
@@ -581,7 +588,8 @@ export function AdminStoresHomeShelvesEditor({
               ? t("admin_stores_home_shelves_stale_revision")
               : saveErr === "save_fail"
                 ? t("admin_stores_home_shelves_save_fail")
-                : `${t("admin_stores_home_shelves_save_fail")} (${saveErr})`}
+                : // T-11: 저장 오류 코드는 운영자 문구로 (코드 원문을 괄호로 붙이지 않음)
+                  `${t("admin_stores_home_shelves_save_fail")} ${adminOperatorErrorMessage(saveErr, ko)}`}
           </p>
         ) : null}
         {err ? <AdminErrorState ko={ko} code={err} httpStatus={errStatus} onRetry={() => void load()} /> : null}
@@ -613,8 +621,14 @@ export function AdminStoresHomeShelvesEditor({
                     diag.customerVisible ||
                     diag.hiddenReason === "empty_candidate" ||
                     diag.hiddenReason === "empty_allocated";
-                  const statusLine = visibleOnApp
-                    ? `${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} YES · ${
+                  // T-11: 홈 피드를 불러오는 중·실패면 후보 수를 모른다 — 「후보 0」 으로 보이지 않게
+                  const statusLine =
+                    homeFeedStatus === "loading"
+                      ? t("admin_dfb_home_shelf_candidates_loading")
+                      : homeFeedStatus === "error"
+                        ? t("admin_dfb_home_shelf_candidates_unknown")
+                        : visibleOnApp
+                    ? `${t("admin_stores_cand")} ${candidateCount} · ${t("admin_stores_visible_2")} ${t("admin_dfb_home_shelf_visible_yes")} · ${
                         t("admin_stores_shown")
                       } ${renderedCount ?? "-"}${
                         renderedCount === 0 ? t("admin_stores_title_empty_state") : ""
@@ -847,7 +861,7 @@ export function AdminStoresHomeShelvesEditor({
                     <AdminActionButton variant="secondary" onClick={onCancel} disabled={saving}>
                       {adminCta("cancel", ko)}
                     </AdminActionButton>
-                    <AdminActionButton variant="primary" onClick={() => void onSave()} disabled={saving || loading}>
+                    <AdminActionButton variant="primary" onClick={() => void onSave()} disabled={saving || loading || !canWrite}>
                       {t("admin_stores_home_shelves_save")}
                     </AdminActionButton>
                   </div>

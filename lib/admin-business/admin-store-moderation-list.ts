@@ -23,11 +23,25 @@ export const ADMIN_STORE_INQUIRY_STATUSES = ["open", "answered", "closed", "esca
 export const ADMIN_STORE_INQUIRY_TYPES = ["product", "order", "store", "complaint"] as const;
 
 /** 매장 신고 「조치」 종류 — 조치 = 실제 동작 실행 후 신고 종결 (매장-9). */
-export const ADMIN_STORE_REPORT_ACTION_TYPES = ["block_product", "suspend_store"] as const;
+export const ADMIN_STORE_REPORT_ACTION_TYPES = ["block_product", "suspend_store", "hide_review"] as const;
 export type AdminStoreReportActionType = (typeof ADMIN_STORE_REPORT_ACTION_TYPES)[number];
 
 export function isAdminStoreReportActionType(v: unknown): v is AdminStoreReportActionType {
   return typeof v === "string" && (ADMIN_STORE_REPORT_ACTION_TYPES as readonly string[]).includes(v);
+}
+
+/**
+ * DIPICK 최종 감사 T-10 — 신고 대상별 허용 조치 (화면 버튼·서버 검사 같은 표).
+ * 매장 정지는 매장 신고에만, 상품 차단은 상품 신고에만, 리뷰 숨김은 리뷰 신고에만.
+ */
+const REPORT_ACTION_TARGET: Record<AdminStoreReportActionType, string> = {
+  suspend_store: "store",
+  block_product: "product",
+  hide_review: "review",
+};
+
+export function adminStoreReportActionAllowed(action: AdminStoreReportActionType, targetType: unknown): boolean {
+  return REPORT_ACTION_TARGET[action] === String(targetType ?? "");
 }
 
 type ParamSource = { get(name: string): string | null };

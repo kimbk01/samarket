@@ -61,10 +61,17 @@ export async function GET(req: NextRequest) {
       loadOpenSaleFeeTotalsFromCashPosition(gate.sb, storeId),
     ]);
 
-  if (store.error || !store.data) {
+  if (store.error) {
+    console.error("[admin store-finance] store", store.error.message);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+  }
+  if (!store.data) {
     return NextResponse.json({ ok: false, error: "store_not_found" }, { status: 404 });
   }
 
+  // 최종 감사 E-4: 미납·충전 목록 조회 실패를 빈 목록(「없음」)과 구분 — 실패 표시를 함께 보낸다.
+  if (obligations.error) console.error("[admin store-finance] obligations", obligations.error.message);
+  if (topUps.error) console.error("[admin store-finance] topUps", topUps.error.message);
   const obligationRows = obligations.error ? [] : obligations.data ?? [];
   // P0-6 — Cash 원장 연쇄·잔액 대조. 불일치는 FAIL 그대로 관리자에게 보인다 (과거 예외로 숨기지 않음).
   const chainRows = cashChain.error ? null : ((cashChain.data ?? []) as Array<Record<string, unknown>>);
@@ -96,11 +103,13 @@ export async function GET(req: NextRequest) {
       currency: cash.currency,
       ledger: cashLedger,
       topUps: topUps.error ? [] : topUps.data ?? [],
+      topUpsError: topUps.error ? "load_failed" : null,
       obligations: {
         /** SQL 합계 — 실패하면 null (20행 목록 합으로 대신하지 않는다). */
         outstandingMinor: openTotals.ok ? openTotals.outstandingMinor : null,
         openCount: openTotals.ok ? openTotals.openCount : null,
         rows: obligationRows,
+        rowsError: obligations.error ? "load_failed" : null,
       },
     },
   });

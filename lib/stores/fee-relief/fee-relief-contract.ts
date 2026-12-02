@@ -180,9 +180,14 @@ export const FEE_RELIEF_ERROR_KEYS = {
 } as const;
 export type FeeReliefErrorCode = keyof typeof FEE_RELIEF_ERROR_KEYS;
 
-export function feeReliefErrorKey(code: unknown): (typeof FEE_RELIEF_ERROR_KEYS)[FeeReliefErrorCode] {
-  const c = String(code ?? "") as FeeReliefErrorCode;
-  return FEE_RELIEF_ERROR_KEYS[c] ?? FEE_RELIEF_ERROR_KEYS.invalid_input;
+/**
+ * 감면 판정 코드 → 문구 키. 감면 코드가 아니면(서버·연결 오류·모르는 값) `null` — 「잘못된 입력」 으로 바꾸지 않는다
+ * (최종 감사 T-8). 어드민 화면은 `adminFeeReliefErrorKey`(components/admin/stores/fee-relief/admin-fee-relief-error.ts)가
+ * null 을 서버·연결·일반 실패 문구로 바꾼다. 이 파일은 회원 묶음에도 실리므로 어드민 문구 키를 넣지 않는다.
+ */
+export function feeReliefErrorKey(code: unknown): (typeof FEE_RELIEF_ERROR_KEYS)[FeeReliefErrorCode] | null {
+  const c = String(code ?? "");
+  return c in FEE_RELIEF_ERROR_KEYS ? FEE_RELIEF_ERROR_KEYS[c as FeeReliefErrorCode] : null;
 }
 
 const MANILA_OFFSET_MS = 8 * 3_600_000;

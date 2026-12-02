@@ -243,7 +243,10 @@ describe("실시간 상황판 큐 /api/admin/ops-console/queue", () => {
     expect(page).not.toContain(".slice(0, 80)");
     expect(page).toContain("/api/admin/ops-console/queue?");
     expect(page).toContain("<AdminPagination");
-    expect(page).toContain("useAdminAutoRefresh(load, { intervalMs: 15_000");
+    // DIPICK 최종 감사 C-1: 대기열 15초 · 요약 60초(autoRefreshTick) · 10분 무입력 멈춤
+    expect(page).toContain("useAdminAutoRefresh(autoRefreshTick, {");
+    expect(page).toContain("intervalMs: 15_000,");
+    expect(page).toContain("idlePauseMs: 10 * 60_000");
   });
 });
 

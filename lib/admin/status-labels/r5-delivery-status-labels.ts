@@ -6,34 +6,33 @@
 import {
   adminStatusLabelText,
   registerAdminStatusLabels,
+  type AdminStatusTone,
 } from "@/lib/admin/status-labels/admin-status-label-registry";
-import { translate } from "@/lib/i18n/messages";
-import { ORDER_STATUS_NAME_KEYS_WITHOUT_FULFILLMENT } from "@/lib/stores/store-order-process-model";
+import { ADMIN_STORE_ORDER_STATUS_LABELS } from "@/lib/admin/status-labels/delivery-status-labels";
+import type { AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
 /** 매장 주문 상태 — `STORE_ORDER_STATUS_LIST` (lib/stores/order-status-transitions.ts). */
 export const DELIVERY_STORE_ORDER_STATUS_NAMESPACE = "delivery.storeOrder";
 
-/** 이름 = 4단계 정본 키 (사장님·손님·채팅과 같은 말 · 설계안 v2 §3-1) */
-const STORE_ORDER_TONES = {
-  pending: "neutral",
-  accepted: "info",
-  preparing: "info",
-  ready_for_pickup: "info",
-  delivering: "info",
-  arrived: "info",
-  completed: "success",
-  cancel_requested: "warning",
-  cancelled: "neutral",
-  refund_requested: "warning",
-  refunded: "neutral",
-} as const;
+/**
+ * 이름·색 = `delivery-status-labels` 의 `ADMIN_STORE_ORDER_STATUS_LABELS` 하나만 (최종 감사 N-5 — 예전에는 두 곳에 따로 있어 색이 달랐다).
+ * 두 레지스트리의 색 이름만 바꿔 담는다(대기 → 기본, 진행 → 안내).
+ */
+const ADMIN_TONE_TO_STATUS_TONE: Record<AdminTone, AdminStatusTone> = {
+  neutral: "neutral",
+  waiting: "neutral",
+  progress: "info",
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+};
 registerAdminStatusLabels(
   DELIVERY_STORE_ORDER_STATUS_NAMESPACE,
   Object.fromEntries(
-    Object.entries(ORDER_STATUS_NAME_KEYS_WITHOUT_FULFILLMENT).map(([status, key]) => [
+    Object.entries(ADMIN_STORE_ORDER_STATUS_LABELS).map(([status, def]) => [
       status,
-      { ko: translate("ko", key), en: translate("en", key), tone: STORE_ORDER_TONES[status as keyof typeof STORE_ORDER_TONES] },
+      { ko: def.ko, en: def.en, tone: ADMIN_TONE_TO_STATUS_TONE[def.tone] },
     ])
   )
 );

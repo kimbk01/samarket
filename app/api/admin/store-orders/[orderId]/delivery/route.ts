@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 
-import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -60,9 +58,10 @@ type PatchBody = {
 
 export async function GET(_req: Request, context: { params: Promise<{ orderId: string }> }) {
 
-  const admin = await requireAdminApiUser();
+  // 최종 감사 P-1: 받는 사람 이름·사진·위치 = 옆 기능(PATCH·상세)과 같은 `business` 권한.
+  const gate = await requireAdminPermission("business");
 
-  if (!admin.ok) return admin.response;
+  if (!gate.ok) return gate.response;
 
 
 

@@ -11,7 +11,6 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { DibayDialog } from "@/components/ui/dibay-overlay";
 import {
-  feeReliefErrorKey,
   feeReliefName,
   formatReliefEndInclusive,
   formatReliefStart,
@@ -30,6 +29,7 @@ import {
   type ReliefCategoryOption,
   type ReliefTopicOption,
 } from "./fee-relief-ui";
+import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
 
 const inputCls = "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-sm text-sam-fg";
 const labelCls = "mb-1 block sam-text-helper font-semibold text-sam-fg";
@@ -137,13 +137,14 @@ export function AdminFeeReliefCreateSheet({
           if (seq !== previewSeq.current) return;
           if (!json.ok || !json.preview) {
             setPreview(null);
-            setPreviewError(json.error ?? "invalid_input");
+            setPreviewError(json.error ?? "server_error");
           } else {
             setPreview(json.preview);
             setPreviewError(null);
           }
         } catch {
-          if (seq === previewSeq.current) setPreviewError("invalid_input");
+          // 최종 감사 T-8: 연결 실패 = 연결 오류 문구 (「잘못된 입력」 아님)
+          if (seq === previewSeq.current) setPreviewError("network_error");
         } finally {
           if (seq === previewSeq.current) setPreviewLoading(false);
         }
@@ -188,13 +189,13 @@ export function AdminFeeReliefCreateSheet({
       });
       const json = (await res.json().catch(() => ({ ok: false, error: `http_${res.status}` }))) as { ok: boolean; error?: string };
       if (!json.ok) {
-        setSubmitError(json.error ?? "invalid_input");
+        setSubmitError(json.error ?? "server_error");
         setConfirmOpen(false);
         return;
       }
       onCreated();
     } catch {
-      setSubmitError("invalid_input");
+      setSubmitError("network_error");
       setConfirmOpen(false);
     } finally {
       busyRef.current = false;
@@ -202,7 +203,7 @@ export function AdminFeeReliefCreateSheet({
     }
   };
 
-  const errText = (code: string) => t(feeReliefErrorKey(code === "super_admin_only" ? "forbidden" : code));
+  const errText = (code: string) => t(adminFeeReliefErrorKey(code === "super_admin_only" ? "forbidden" : code));
   const startIso = manilaDayStartIso(startDay);
   const endIso = manilaEndDayToExclusiveIso(endDay);
   // 오늘 시작이면 DB 가 「지금」으로 맞춘다 — 표기도 「지금 ~ 끝」 (00:00:00 으로 보이면 지난 시간까지 감면되는 것처럼 읽힌다)
@@ -418,7 +419,7 @@ export function AdminFeeReliefCreateSheet({
             {draftError || startBeforeToday ? (
               <p className="px-3 py-3 sam-text-helper text-sam-muted">
                 {t("admin_fee_relief_preview_need")}
-                {draftError && draftError !== "invalid_input" ? ` · ${t(feeReliefErrorKey(draftError))}` : ""}
+                {draftError && draftError !== "invalid_input" ? ` · ${t(adminFeeReliefErrorKey(draftError))}` : ""}
               </p>
             ) : previewLoading && !preview ? (
               <p className="px-3 py-3 sam-text-helper text-sam-muted">{t("admin_fee_relief_preview_loading")}</p>

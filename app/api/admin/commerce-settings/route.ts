@@ -98,10 +98,13 @@ export async function GET() {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
 
-  const effective = await loadCommerceSettings(sb);
-  const inDb = await listCommerceSettingKeysInDb(sb);
-  const orderMatchSoundUrl = await getOrderMatchAlertSoundUrl(sb);
-  const settingsUpdatedAt = await loadCommerceSettingVersions(sb);
+  // 감사 C-14 — 서로 기다릴 필요 없는 조회 4개를 한 번에
+  const [effective, inDb, orderMatchSoundUrl, settingsUpdatedAt] = await Promise.all([
+    loadCommerceSettings(sb),
+    listCommerceSettingKeysInDb(sb),
+    getOrderMatchAlertSoundUrl(sb),
+    loadCommerceSettingVersions(sb),
+  ]);
 
   return NextResponse.json({
     ok: true,
@@ -250,11 +253,12 @@ export async function PUT(req: NextRequest) {
     }
   }
 
-  const effective = await loadCommerceSettings(sb);
-  const inDb = await listCommerceSettingKeysInDb(sb);
-  const orderMatchSoundUrlAfter = await getOrderMatchAlertSoundUrl(sb);
-
-  const settingsUpdatedAtAfter = await loadCommerceSettingVersions(sb);
+  const [effective, inDb, orderMatchSoundUrlAfter, settingsUpdatedAtAfter] = await Promise.all([
+    loadCommerceSettings(sb),
+    listCommerceSettingKeysInDb(sb),
+    getOrderMatchAlertSoundUrl(sb),
+    loadCommerceSettingVersions(sb),
+  ]);
 
   const payload = {
     ok: true as const,

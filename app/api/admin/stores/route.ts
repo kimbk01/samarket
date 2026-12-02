@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireAdminApiActor } from "@/lib/admin/require-admin-permission";
+import { permissionKeyAllowed } from "@/lib/admin/admin-user-server";
+import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import {
@@ -40,11 +42,25 @@ export const dynamic = "force-dynamic";
 
 let adminStoresSelectAttemptStart = 0;
 
+/**
+ * P-3 (DIPICK 최종 감사 · Owner 권장안 승인): 사장님 개인 전화(`stores.phone`·인증 시각)와
+ * 사장님 기본 주소록 대체(`loadOwnerMasterAddressBookMap`)는 `business` 권한 관리자에게만 내려준다.
+ * 없으면 그 칸을 빼고 `owner_contact_restricted: true` — 화면은 「권한 필요」 로 보인다.
+ */
+const OWNER_CONTACT_FIELDS = ["phone", "phone_verified_at"] as const;
+
+function stripOwnerContact<T extends Record<string, unknown>>(row: T): T {
+  const out: Record<string, unknown> = { ...row, owner_contact_restricted: true };
+  for (const k of OWNER_CONTACT_FIELDS) delete out[k];
+  return out as T;
+}
+
 /** 관리자: 매장 목록 + 판매권한 요약 */
 export async function GET(req: Request) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  const actorGate = await requireAdminApiActor();
+  if (!actorGate.ok) return actorGate.response;
+  const canSeeOwnerContact =
+    actorGate.actor.isSuperAdmin || permissionKeyAllowed(actorGate.actor.permissions, "business");
   const sb = tryGetSupabaseForStores();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
@@ -113,6 +129,7 @@ export async function GET(req: Request) {
       // 5-E — 입점 심사 범위(`scope=review`): 샘플 제외 + 처리자/처리일
       reviewScope: parseAdminStoresReviewScope(searchParams),
       sort: parseAdminStoresSort(searchParams),
+      canSeeOwnerContact,
     });
   }
 
@@ -161,6 +178,11 @@ export async function GET(req: Request) {
           .in("store_id", ids)
       : Promise.resolve({ data: null as Record<string, unknown>[] | null }),
   ]);
+  // E-6: 판매 권한 조회 실패를 「권한 없음」 처럼 숨기지 않는다.
+  if ("error" in permsRes && permsRes.error) {
+    console.error("[admin/stores GET] sales permissions", permsRes.error);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+  }
 
   const nickByOwner = new Map<string, string>();
   const usernameByOwner = new Map<string, string>();
@@ -261,7 +283,7 @@ export async function GET(req: Request) {
 
   return NextResponse.json({
     ok: true,
-    stores: await enrichAdminStoreRows(sb, statusFilteredList, permsRes.data ?? []),
+    stores: await enrichAdminStoreRows(sb, statusFilteredList, permsRes.data ?? [], canSeeOwnerContact),
     counts: statusCounts,
   });
 }
@@ -272,7 +294,8 @@ type AdminStoreListRow = { id: string } & Record<string, unknown>;
 async function enrichAdminStoreRows(
   sb: SupabaseClient,
   rows: AdminStoreListRow[],
-  perms: Record<string, unknown>[]
+  perms: Record<string, unknown>[],
+  canSeeOwnerContact: boolean
 ): Promise<AdminStoreListRow[]> {
   const permByStore: Record<string, Record<string, unknown>> = {};
   for (const p of perms) {
@@ -294,7 +317,8 @@ async function enrichAdminStoreRows(
     ),
   ];
   let ownerBookFallback = new Map<string, AddressBookCardPresentation>();
-  if (ownersNeedingBookFallback.length > 0) {
+  // P-3: 사장님 개인 기본 주소록 대체는 business 권한일 때만 (신청 때 저장한 주소 카드는 그대로)
+  if (canSeeOwnerContact && ownersNeedingBookFallback.length > 0) {
     try {
       ownerBookFallback = await loadOwnerMasterAddressBookMap(sb, ownersNeedingBookFallback);
     } catch (err) {
@@ -309,11 +333,12 @@ async function enrichAdminStoreRows(
     const ownerId = String((s as { owner_user_id?: unknown }).owner_user_id ?? "").trim();
     const application_address_book =
       storedBook ?? (ownerId ? ownerBookFallback.get(ownerId) ?? null : null);
-    return {
+    const row = {
       ...s,
       application_address_book,
       sales_permission: permByStore[s.id] ?? null,
     };
+    return canSeeOwnerContact ? row : stripOwnerContact(row);
   });
 }
 
@@ -351,6 +376,7 @@ async function respondPaged(
     selectAll: boolean;
     reviewScope: boolean;
     sort: AdminStoresSort;
+    canSeeOwnerContact: boolean;
   }
 ): Promise<NextResponse> {
   const { paging, status, qText, extra, reviewScope } = input;
@@ -441,22 +467,25 @@ async function respondPaged(
     return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
   }
 
-  const countResults = await Promise.all(
-    [null, ...ADMIN_STORES_COUNT_STATUSES].map((st) =>
-      runWithSearch((orFilter) => {
-        let q = sb.from("stores").select("id", { count: "exact", head: true }) as Q;
-        if (orFilter) q = q.or(orFilter) as Q;
-        if (st) q = q.eq("approval_status", st) as Q;
-        return applyExtra(q);
-      })
-    )
-  );
-  const [allRes, ...statusRes] = countResults;
-  const byStatus: Partial<Record<(typeof ADMIN_STORES_COUNT_STATUSES)[number], number>> = {};
-  ADMIN_STORES_COUNT_STATUSES.forEach((st, i) => {
-    byStatus[st] = Number(statusRes[i]?.count) || 0;
+  // C-3: 상태 칩 숫자 = DB 함수 1번 (`admin_store_approval_status_counts`), 함수가 없으면 예전 head count 7번.
+  // E-6: 숫자 조회가 실패하면 counts = null → 화면 「확인 못 함」 (0 으로 숨기지 않음).
+  const counts = await loadAdminStoreStatusCounts(sb, {
+    term,
+    ownerIds,
+    extra,
+    reviewScope,
+    legacy: () =>
+      Promise.all(
+        [null, ...ADMIN_STORES_COUNT_STATUSES].map((st) =>
+          runWithSearch((orFilter) => {
+            let q = sb.from("stores").select("id", { count: "exact", head: true }) as Q;
+            if (orFilter) q = q.or(orFilter) as Q;
+            if (st) q = q.eq("approval_status", st) as Q;
+            return applyExtra(q);
+          })
+        )
+      ),
   });
-  const counts = buildAdminStoresStatusCounts(byStatus, Number(allRes?.count) || 0);
 
   const ids = pageRows.map((s) => s.id);
   const pageOwnerIds = [
@@ -475,9 +504,8 @@ async function respondPaged(
           .in("store_id", ids)
       : Promise.resolve({ data: [] as Record<string, unknown>[], error: null }),
     // 3-C L-7 · L-9 — 페이지 행 id 로 1회씩 집계 (메뉴·옵션 수 · 연결 광고 건수)
-    ids.length > 0
-      ? sb.from("store_products").select("store_id, product_status, options_json").in("store_id", ids)
-      : emptyRows,
+    // C-3: 메뉴·옵션 수는 DB 함수가 세어 options_json 전체를 받지 않는다 (함수 없으면 예전 상품 행 조회).
+    loadAdminStoreMenuStats(sb, ids),
     ids.length > 0
       ? sb.from("store_banner_ad_campaigns").select("store_id, lifecycle_status").in("store_id", ids)
       : emptyRows,
@@ -515,8 +543,8 @@ async function respondPaged(
       if (label) deciderLabelById.set(String(p.id), label);
     }
   }
-  if (productsRes.error) console.error("[admin/stores GET paged] menu stats", productsRes.error);
-  const menuStats = summarizeAdminStoreMenuStats((productsRes.data ?? []) as StatRow[]);
+  if (permsRes.error) console.error("[admin/stores GET paged] sales permissions", permsRes.error);
+  const menuStats = productsRes.stats;
   const adLinks = summarizeAdminStoreAdLinks([
     ...((bannerAdsRes.error ? [] : bannerAdsRes.data ?? []) as StatRow[]),
     ...((paidAdsRes.error ? [] : paidAdsRes.data ?? []) as StatRow[]),
@@ -525,8 +553,8 @@ async function respondPaged(
   for (const p of (profsRes.data ?? []) as ProfileLite[]) profById.set(String(p.id), p);
   const withApplicant = pageRows.map((s) => ({
     ...applicantFields(s, profById.get(String(s.owner_user_id ?? "").trim())),
-    menu_count: productsRes.error ? null : menuStats.get(s.id)?.menu_count ?? 0,
-    option_count: productsRes.error ? null : menuStats.get(s.id)?.option_count ?? 0,
+    menu_count: menuStats ? menuStats.get(s.id)?.menu_count ?? 0 : null,
+    option_count: menuStats ? menuStats.get(s.id)?.option_count ?? 0 : null,
     linked_ad_count: adLinks.get(s.id)?.linked_ad_count ?? 0,
     linked_ad_live_count: adLinks.get(s.id)?.linked_ad_live_count ?? 0,
     ...(reviewScope
@@ -541,12 +569,96 @@ async function respondPaged(
       : {}),
   }));
 
+  // E-6: 판매 권한 조회 실패를 「판매 권한 없음」 으로 숨기지 않는다 — 목록 전체를 실패로.
+  if (permsRes.error) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
+
   return NextResponse.json({
     ok: true,
-    stores: await enrichAdminStoreRows(sb, withApplicant, (permsRes.data ?? []) as Record<string, unknown>[]),
+    stores: await enrichAdminStoreRows(
+      sb,
+      withApplicant,
+      (permsRes.data ?? []) as Record<string, unknown>[],
+      input.canSeeOwnerContact
+    ),
     counts,
     total,
     page: paging.page,
     pageSize: paging.pageSize,
   });
+}
+
+type CountRes = { count?: number | null; error: { message: string } | null };
+
+/** C-3 · E-6 — 상태 칩 숫자 1번 조회 (DB 함수) · 함수 없으면 예전 조회 · 실패면 null. */
+async function loadAdminStoreStatusCounts(
+  sb: SupabaseClient,
+  input: {
+    term: string;
+    ownerIds: readonly string[];
+    extra: AdminStoresExtraFilters;
+    reviewScope: boolean;
+    legacy: () => Promise<CountRes[]>;
+  }
+): Promise<Record<string, number> | null> {
+  const owners = input.ownerIds.filter((id) => UUID_RE.test(id)).slice(0, 200);
+  const rpc = await sb.rpc("admin_store_approval_status_counts", {
+    p_term: input.term || null,
+    p_owner_ids: owners.length > 0 ? owners : null,
+    p_kind: input.extra.kind,
+    p_category_id: input.extra.categoryId,
+    p_topic_id: input.extra.topicId,
+    p_exclude_sample: input.reviewScope,
+  });
+  if (!rpc.error && rpc.data && typeof rpc.data === "object") {
+    const d = rpc.data as Record<string, unknown>;
+    const byStatus: Partial<Record<(typeof ADMIN_STORES_COUNT_STATUSES)[number], number>> = {};
+    for (const st of ADMIN_STORES_COUNT_STATUSES) byStatus[st] = Number(d[st]) || 0;
+    return buildAdminStoresStatusCounts(byStatus, Number(d.all) || 0);
+  }
+  if (rpc.error && !isMissingRpcError(rpc.error)) {
+    console.error("[admin/stores GET paged] status counts", rpc.error.message);
+    return null;
+  }
+  const results = await input.legacy();
+  if (results.some((r) => r.error)) {
+    console.error("[admin/stores GET paged] status counts (legacy)", results.find((r) => r.error)?.error?.message);
+    return null;
+  }
+  const [allRes, ...statusRes] = results;
+  const byStatus: Partial<Record<(typeof ADMIN_STORES_COUNT_STATUSES)[number], number>> = {};
+  ADMIN_STORES_COUNT_STATUSES.forEach((st, i) => {
+    byStatus[st] = Number(statusRes[i]?.count) || 0;
+  });
+  return buildAdminStoresStatusCounts(byStatus, Number(allRes?.count) || 0);
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** C-3 — 메뉴·옵션 수 (DB 함수 `admin_store_menu_stats`) · 함수 없으면 예전 상품 행 집계 · 실패면 stats = null. */
+async function loadAdminStoreMenuStats(
+  sb: SupabaseClient,
+  ids: readonly string[]
+): Promise<{ stats: Map<string, { menu_count: number; option_count: number }> | null }> {
+  if (ids.length === 0) return { stats: new Map() };
+  const rpc = await sb.rpc("admin_store_menu_stats", { p_store_ids: [...ids] });
+  if (!rpc.error) {
+    const out = new Map<string, { menu_count: number; option_count: number }>();
+    for (const r of (Array.isArray(rpc.data) ? rpc.data : []) as Array<Record<string, unknown>>) {
+      out.set(String(r.store_id ?? ""), {
+        menu_count: Number(r.menu_count) || 0,
+        option_count: Number(r.option_count) || 0,
+      });
+    }
+    return { stats: out };
+  }
+  if (!isMissingRpcError(rpc.error)) {
+    console.error("[admin/stores GET paged] menu stats", rpc.error.message);
+    return { stats: null };
+  }
+  const legacy = await sb.from("store_products").select("store_id, product_status, options_json").in("store_id", [...ids]);
+  if (legacy.error) {
+    console.error("[admin/stores GET paged] menu stats (legacy)", legacy.error);
+    return { stats: null };
+  }
+  return { stats: summarizeAdminStoreMenuStats((legacy.data ?? []) as Record<string, unknown>[]) };
 }

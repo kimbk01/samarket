@@ -16,6 +16,8 @@ import { ADMIN_STORE_ORDER_STATUS_LABEL_KEYS } from "@/lib/admin/store-orders/ad
 import type { AdminStoreOrderChatListRow } from "@/lib/admin-delivery-orders/list-admin-store-order-chats";
 import type { StoreOrderStatus } from "@/lib/stores/order-status-transitions";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { useAdminAccessActor } from "@/components/admin/access/use-admin-route-access";
+import { canAccessAdminRoute } from "@/lib/admin/access/admin-route-access";
 
 /**
  * P1-1 — Delivery order-chat LIVE (lookup-only).
@@ -40,6 +42,9 @@ export function AdminOrderChatList() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const modal = useAdminOrderDetailParam();
+  // 최종 감사 P-4: 주문 창(`business` 권한)을 볼 수 없는 관리자에게는 주문 링크 대신 번호만.
+  const access = useAdminAccessActor();
+  const canOpenOrder = Boolean(access.actor && canAccessAdminRoute("/admin/stores/orders", access.actor));
   const statusLabel = (s: string) => {
     const key = ADMIN_STORE_ORDER_STATUS_LABEL_KEYS[s as StoreOrderStatus];
     return key ? t(key) : t("admin_delivery_orders_unknown_status");
@@ -107,8 +112,10 @@ export function AdminOrderChatList() {
   }
 
   if (error && rows.length === 0) {
+    // 최종 감사 M-5: 오류 때도 검색창을 남겨 검색어를 고칠 수 있게.
     return (
       <div data-admin-surface="live" data-admin-domain="delivery">
+        {searchBar}
         <AdminErrorState ko={ko} code={error.code} httpStatus={error.status} onRetry={() => void load()} />
       </div>
     );
@@ -185,15 +192,19 @@ export function AdminOrderChatList() {
                   {safeT("admin_do_chat_open_room")}
                 </Link>
                 <div className="mt-1">
-                  <AdminActionButton
-                    variant="ghost"
-                    size="sm"
-                    className="!px-0 font-mono"
-                    onClick={() => modal.openOrder(row.orderId, "basic")}
-                    data-open-order={row.orderNo || row.orderId}
-                  >
-                    {row.orderNo || (translateBy(language, "admin_open_order"))}
-                  </AdminActionButton>
+                  {canOpenOrder ? (
+                    <AdminActionButton
+                      variant="ghost"
+                      size="sm"
+                      className="!px-0 font-mono"
+                      onClick={() => modal.openOrder(row.orderId, "basic")}
+                      data-open-order={row.orderNo || row.orderId}
+                    >
+                      {row.orderNo || (translateBy(language, "admin_open_order"))}
+                    </AdminActionButton>
+                  ) : row.orderNo ? (
+                    <span className="font-mono sam-text-helper text-sam-fg">{row.orderNo}</span>
+                  ) : null}
                   <span className="ml-2 sam-text-xxs text-sam-muted">{statusLabel(row.orderStatus)}</span>
                 </div>
               </td>
@@ -220,7 +231,9 @@ export function AdminOrderChatList() {
           ))}
         </tbody>
       </table>
-      <AdminOrderDetailModal orderId={modal.orderId} section={modal.section} onClose={modal.closeOrder} onChanged={() => void load()} />
+      {canOpenOrder ? (
+        <AdminOrderDetailModal orderId={modal.orderId} section={modal.section} onClose={modal.closeOrder} onChanged={() => void load()} />
+      ) : null}
     </div>
     {total > 0 ? (
       <AdminPagination
