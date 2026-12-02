@@ -26,6 +26,7 @@ import {
 import { applyTradeReportScopeFilter } from "@/lib/admin/trade-admin/trade-report-scope";
 import { TRADE_DEAL_TAB_FLOW_STATUSES } from "@/lib/admin/trade-admin/trade-deal-status";
 import { loadTradeWithdrawnSellerIds } from "@/lib/admin/trade-admin/trade-withdrawn-sellers";
+import { loadTradeChatReportOpenCount, loadTradeChatReportPeriodCounts } from "@/lib/admin/trade-admin/trade-chat-report-counts";
 import { resolveTradeSoldVisibleWindow } from "@/lib/trade/marketplace/sold-visible-window.server";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
@@ -126,7 +127,15 @@ export type TradeMarketOverview = {
     newChats: number | null;
   };
   /** 거래 신고 숫자의 탭별 나눔 — 카드 링크가 숫자가 있는 탭을 연다 (숫자 = 목록, 재감사 v2 재검토 3) */
-  reportScopes: { openPost: number | null; openUser: number | null; receivedPost: number | null; receivedUser: number | null };
+  /** 거래 신고 화면 3탭(거래글·회원·거래 채팅)과 같은 범위 — 추가 감사 F2 에서 거래 채팅 추가 */
+  reportScopes: {
+    openPost: number | null;
+    openUser: number | null;
+    openChat: number | null;
+    receivedPost: number | null;
+    receivedUser: number | null;
+    receivedChat: number | null;
+  };
 };
 
 async function headCount(q: Q, errors: string[], label: string): Promise<number | null> {
@@ -204,8 +213,17 @@ export async function loadTradeOverview(
       )
     : TRADE_POST_TABS.map((t) => [t, null] as const);
 
+  // 추가 감사 F2: 거래 신고 = 거래 신고 화면 3탭(거래글·회원·거래 채팅) 합계 — 거래 채팅은 채팅 신고 큐(domain=trade)
+  const openChatReq = loadTradeChatReportOpenCount(sb).then((v) => {
+    if (v == null) errors.push("open_reports_chat");
+    return v;
+  });
+  const chatPeriodReq = loadTradeChatReportPeriodCounts(sb, period).then((v) => {
+    if (v.received == null) errors.push("reports_period_chat");
+    return v;
+  });
   const [
-    openReports,
+    openReportsPostUser,
     promotionReview,
     promoStats,
     activeRestrictions,
@@ -214,14 +232,14 @@ export async function loadTradeOverview(
     newPosts,
     completed,
     adminCompletedNoTime,
-    reportsReceived,
-    reportsProcessed,
+    reportsReceivedPostUser,
+    reportsProcessedPostUser,
     chatsStarted,
     promotionsStarted,
     promotionsEnded,
     adminActions,
   ] = await Promise.all([
-    // D-1: 마켓 신고 범위(거래글·회원)만 — 거래 신고 목록과 같은 함수 (`trade-report-scope.ts`)
+    // D-1: 마켓 신고 범위(거래글·회원) — 거래 신고 목록과 같은 함수 (`trade-report-scope.ts`). 거래 채팅은 아래에서 더한다.
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open")), errors, "open_reports"),
     headCount(head("point_promotion_orders").eq("domain", "trade").eq("order_status", "pending_review"), errors, "promo_review"),
     promoStatsReq,
@@ -266,6 +284,12 @@ export async function loadTradeOverview(
     headCount(range(head("point_promotion_orders").eq("domain", "trade").not("ended_at", "is", null), "ended_at"), errors, "promo_ended"),
     headCount(range(head("audit_logs").in("target_type", [...TRADE_AUDIT_TARGET_TYPES]), "created_at"), errors, "admin_actions"),
   ]);
+  const [openChat, chatPeriod] = await Promise.all([openChatReq, chatPeriodReq]);
+  const receivedChat = chatPeriod.received;
+  const sumOrNull = (a: number | null, b: number | null): number | null => (a == null || b == null ? null : a + b);
+  const openReports = sumOrNull(openReportsPostUser, openChat);
+  const reportsReceived = sumOrNull(reportsReceivedPostUser, receivedChat);
+  const reportsProcessed = sumOrNull(reportsProcessedPostUser, chatPeriod.processed);
 
   // 거래 문의(처리 대기·기간 접수) · 홍보 포인트 사용·환급 — RPC 한 번 (전체 데이터 기준).
   // 요약 모드는 원장 합계를 생략(p_with_points=false → null). RPC 실패는 null + errors (0 과 구분).
@@ -332,7 +356,10 @@ export async function loadTradeOverview(
 
   const market = summaryOnly
     ? null
-    : await loadTradeMarketOverview(sb, { range, head }, errors, ctxRes.ok ? ctxRes.ctx : null);
+    : await loadTradeMarketOverview(sb, { range, head }, errors, ctxRes.ok ? ctxRes.ctx : null, {
+        openChat,
+        receivedChat,
+      });
 
   return {
     period,
@@ -368,7 +395,9 @@ async function loadTradeMarketOverview(
   helpers: { range: (q: Q, col: string) => Q; head: (table: string) => Q },
   errors: string[],
   /** 게시물 탭 건수와 같은 사전 조회(탈퇴 회원·활성 주제·판매완료 노출 기간) — 다시 읽지 않는다 */
-  postsCtx: TradePostsContext | null
+  postsCtx: TradePostsContext | null,
+  /** 거래 채팅 신고 (처리 대기 · 기간 접수) — loadTradeOverview 가 1번 읽은 값 */
+  chatReports: { openChat: number | null; receivedChat: number | null }
 ): Promise<TradeMarketOverview> {
   const { range, head } = helpers;
   const s = sb as Q;
@@ -474,6 +503,7 @@ async function loadTradeMarketOverview(
       headCount(range(head("product_chats"), "created_at"), errors, "deal_new_chats"),
       disputeTitlesReq,
     ]);
+  const { openChat, receivedChat } = chatReports;
   const [openPost, openUser, receivedPost, receivedUser] = await Promise.all([
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open"), "post"), errors, "open_reports_post"),
     headCount(applyTradeReportScopeFilter(applyTradeReportTabFilter(head("reports"), "open"), "user"), errors, "open_reports_user"),
@@ -491,7 +521,7 @@ async function loadTradeMarketOverview(
       inactiveCategoryNames,
     },
     deals: { completed, soldNoBuyer, newChats },
-    reportScopes: { openPost, openUser, receivedPost, receivedUser },
+    reportScopes: { openPost, openUser, openChat, receivedPost, receivedUser, receivedChat },
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

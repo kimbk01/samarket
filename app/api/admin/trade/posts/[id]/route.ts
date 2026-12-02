@@ -18,6 +18,9 @@ import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-sh
 import { loadResolvedTradeCompositionByCategoryId } from "@/lib/trade/category-form/load-composition-for-filter";
 import {
   adminTradeAllowedMetaKeys,
+  adminTradeClearOnlyMetaKeys,
+  ADMIN_TRADE_LOCATION_KEYS,
+  checkAdminTradeLocationConsistency,
   checkAdminTradeLocationPatch,
   checkAdminTradePayColumnsPatch,
   checkAdminTradeMetaPatch,
@@ -204,6 +207,20 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const p = patch as Record<string, unknown>;
   const loc = checkAdminTradeLocationPatch(p);
   if (!loc.ok) return NextResponse.json({ ok: false, error: loc.error, key: loc.key }, { status: 400 });
+  // 추가 감사 F5: 지역·동네·시·군 중 하나라도 바꾸면 저장 뒤 값이 서로 맞는지 (앱 목록 지역 계산과 같은 표)
+  if (ADMIN_TRADE_LOCATION_KEYS.some((k) => k in p)) {
+    const { data: locRow, error: locErr } = await admin.sb
+      .from("posts")
+      .select("region, city, trade_lgu_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (locErr) return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });
+    if (!locRow) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    const cur = locRow as Record<string, unknown>;
+    const pick = (k: (typeof ADMIN_TRADE_LOCATION_KEYS)[number]) => String((k in p ? p[k] : cur[k]) ?? "");
+    const consistent = checkAdminTradeLocationConsistency({ region: pick("region"), city: pick("city"), trade_lgu_id: pick("trade_lgu_id") });
+    if (!consistent.ok) return NextResponse.json({ ok: false, error: consistent.error, key: consistent.key }, { status: 400 });
+  }
   const pay = checkAdminTradePayColumnsPatch(p);
   if (!pay.ok) return NextResponse.json({ ok: false, error: pay.error, key: pay.key }, { status: 400 });
   if ("meta" in p) {
@@ -223,7 +240,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     ]);
     const allowedNext = adminTradeAllowedMetaKeys(nextComp);
     const allowedCurrent = nextCat === currentCat ? allowedNext : adminTradeAllowedMetaKeys(currentComp);
-    const metaCheck = checkAdminTradeMetaPatch(p.meta, allowedNext, allowedCurrent);
+    // 추가 감사 F4: 일자리 조건부 칸 · 거래 희망 장소는 지우기(null)만
+    const clearOnly = new Set([
+      ...adminTradeClearOnlyMetaKeys(nextComp),
+      ...(nextCat === currentCat ? [] : adminTradeClearOnlyMetaKeys(currentComp)),
+    ]);
+    const metaCheck = checkAdminTradeMetaPatch(p.meta, allowedNext, allowedCurrent, clearOnly);
     if (!metaCheck.ok) {
       return NextResponse.json({ ok: false, error: metaCheck.error, key: metaCheck.key }, { status: 400 });
     }

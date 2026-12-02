@@ -6,7 +6,7 @@
  * 서비스 롤 클라이언트만 받는다(익명 키 대체 없음 — 호출부가 requireTradeAdmin 게이트의 클라이언트를 넘긴다).
  *
  * 판매자·구매자·주제·제목 거름은 DB 함수 없이 후보 id 를 먼저 읽어 `in(...)` 으로 건다
- * (거래글 233건 · 회원 이름 일치 상한 `MEMBER_MATCH_LIMIT`). 회원 이름 일치가 상한을 넘으면 `memberMatchCapped` 로 알린다.
+ * (거래글 233건 · 이름 거름은 그 역할의 거래 참여 회원 안에서 — 일치가 `MEMBER_MATCH_LIMIT` 을 넘으면 `memberMatchCapped` 로 알린다).
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,7 +22,11 @@ import {
   type TradeDealTab,
 } from "@/lib/admin/trade-admin/trade-deal-status";
 
-export const MEMBER_MATCH_LIMIT = 100;
+/** 이름이 맞는 거래 참여 회원 상한 — 거래 채팅 조회 주소(`in` 조건) 길이 한도. 넘으면 화면 안내 (F3) */
+export const MEMBER_MATCH_LIMIT = 150;
+/** 거래 참여 회원 읽기 페이지 · profiles 이름 확인 묶음 크기 */
+const PARTICIPANT_PAGE = 1000;
+const PARTICIPANT_CHUNK = 200;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type TradeDealListParams = {
@@ -128,19 +132,45 @@ export type TradeDealListResult =
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
 type Sb = SupabaseClient;
 
-/** 회원 이름(닉네임·표시명·아이디) 또는 회원 번호 → 회원 id 후보. 빈 문자열이면 null(조건 없음). */
-async function memberIdsOf(sb: Sb, text: string): Promise<{ ids: string[] | null; capped: boolean; error?: string }> {
+/**
+ * 회원 이름(닉네임·표시명·아이디) 또는 회원 번호 → 회원 id 후보. 빈 문자열이면 null(조건 없음).
+ * 추가 감사 F3 (2026-12-02): 전체 회원에서 100명만 찾던 방식 → **이 역할(판매자·구매자)로 거래 채팅에 나온 회원만** 후보로 두고
+ * 그 안에서 이름을 찾는다(운영 12-02: 거래 참여 회원 46명 · 전체 회원 155명). 결과가 주소 길이 한도(`MEMBER_MATCH_LIMIT`)를 넘을 때만 알린다.
+ */
+async function memberIdsOf(
+  sb: Sb,
+  text: string,
+  role: "seller" | "buyer"
+): Promise<{ ids: string[] | null; capped: boolean; error?: string }> {
   if (!text) return { ids: null, capped: false };
   if (UUID_RE.test(text)) return { ids: [text], capped: false };
+  const col = role === "seller" ? "seller_id" : "buyer_id";
+  const participants = new Set<string>();
+  for (let from = 0; ; from += PARTICIPANT_PAGE) {
+    const { data, error } = await (sb as any)
+      .from("product_chats")
+      .select(col)
+      .order("id", { ascending: true })
+      .range(from, from + PARTICIPANT_PAGE - 1);
+    if (error) return { ids: [], capped: false, error: String(error.message ?? error) };
+    const got = (data ?? []) as Record<string, string | null>[];
+    for (const r of got) if (r[col]) participants.add(String(r[col]));
+    if (got.length < PARTICIPANT_PAGE) break;
+  }
+  const all = [...participants];
   const like = `%${escapeAdminIlike(text)}%`;
-  const { data, error } = await (sb as any)
-    .from("profiles")
-    .select("id")
-    .or(`nickname.ilike.${like},display_name.ilike.${like},username.ilike.${like}`)
-    .limit(MEMBER_MATCH_LIMIT);
-  if (error) return { ids: [], capped: false, error: String(error.message ?? error) };
-  const ids = ((data ?? []) as { id: string }[]).map((r) => r.id);
-  return { ids, capped: ids.length >= MEMBER_MATCH_LIMIT };
+  const ids: string[] = [];
+  for (let i = 0; i < all.length; i += PARTICIPANT_CHUNK) {
+    const { data, error } = await (sb as any)
+      .from("profiles")
+      .select("id")
+      .in("id", all.slice(i, i + PARTICIPANT_CHUNK))
+      .or(`nickname.ilike.${like},display_name.ilike.${like},username.ilike.${like}`);
+    if (error) return { ids: [], capped: false, error: String(error.message ?? error) };
+    for (const r of (data ?? []) as { id: string }[]) ids.push(r.id);
+  }
+  if (ids.length > MEMBER_MATCH_LIMIT) return { ids: ids.slice(0, MEMBER_MATCH_LIMIT), capped: true };
+  return { ids, capped: false };
 }
 
 /** 주제·제목 → 거래글 id 후보 (거래글 = community_topic_id is null). 둘 다 없으면 null. */
@@ -178,8 +208,8 @@ const SESSION_COLS =
 
 export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<TradeDealListResult> {
   const [sellerM, buyerM, postM, catsRes, soldNoBuyerRes] = await Promise.all([
-    memberIdsOf(sb, p.seller),
-    memberIdsOf(sb, p.buyer),
+    memberIdsOf(sb, p.seller, "seller"),
+    memberIdsOf(sb, p.buyer, "buyer"),
     postIdsOf(sb, p.categoryId, p.q),
     (sb as any).from("categories").select("id, name").eq("type", "trade").is("parent_id", null).order("sort_order", { ascending: true }),
     // 「구매자 없는 판매완료」 = 글 기준 (trade-deal-status.ts TRADE_POST_BUYER_FILTERS 의 none 과 같은 조건)

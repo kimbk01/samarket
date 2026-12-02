@@ -59,7 +59,7 @@ type OverviewResponse = {
     pending: { disputes: N; withdrawnVisible: N; openAppeals: N; disputeTitles?: string[]; withdrawnVisibleTitles?: string[] };
     posts: { appVisibleSold: N; shownSoldAll?: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
     deals: { completed: N; soldNoBuyer: N; newChats: N };
-    reportScopes?: { openPost: N; openUser: N; receivedPost: N; receivedUser: N };
+    reportScopes?: { openPost: N; openUser: N; openChat?: N; receivedPost: N; receivedUser: N; receivedChat?: N };
   } | null;
   errors?: string[];
 };
@@ -127,6 +127,51 @@ function MetricCard({
     </Link>
   ) : (
     body
+  );
+}
+
+/**
+ * 거래 신고 카드 안내 줄 — 거래 신고 화면 3탭(거래글·회원·거래 채팅)마다 그 탭 목록 링크 (추가 감사 F2).
+ * 거래 채팅 목록(채팅 신고 큐)에는 기간 거름이 없어, 기간 카드에서는 「기간 거름 없음」을 함께 적는다.
+ */
+function ReportScopeLinks({
+  post,
+  user,
+  chat,
+  query,
+  chatQuery,
+  chatNoPeriod,
+}: {
+  post: N;
+  user: N;
+  chat: N;
+  query: string;
+  chatQuery: string;
+  chatNoPeriod?: boolean;
+}) {
+  const { t } = useI18n();
+  const parts: { key: string; label: string; href: string }[] = [
+    { key: "post", label: t("admin_trade_v2_e_dash_scope_post", { n: formatAdminNumber(post ?? 0) }), href: `/admin/trade/reports?${query}&scope=post` },
+    { key: "user", label: t("admin_trade_v2_e_dash_scope_user", { n: formatAdminNumber(user ?? 0) }), href: `/admin/trade/reports?${query}&scope=user` },
+    {
+      key: "chat",
+      label: t(chatNoPeriod ? "admin_trade_v2_e_dash_scope_chat_no_period" : "admin_trade_v2_e_dash_scope_chat", {
+        n: chat == null ? "—" : formatAdminNumber(chat),
+      }),
+      href: `/admin/trade/reports?scope=chat&${chatQuery}`,
+    },
+  ];
+  return (
+    <span className="flex flex-wrap gap-x-2 gap-y-0.5">
+      {parts.map((p, i) => (
+        <span key={p.key} className="inline-flex items-center gap-2">
+          {i > 0 ? <span aria-hidden>·</span> : null}
+          <Link href={p.href} prefetch={false} className="underline hover:text-sam-primary">
+            {p.label}
+          </Link>
+        </span>
+      ))}
+    </span>
   );
 }
 
@@ -280,14 +325,23 @@ export function TradeDashboardPage() {
                 sub={market?.pending.withdrawnVisibleTitles?.length ? market.pending.withdrawnVisibleTitles.join(" · ") : undefined}
                 danger
               />
+              {/* 추가 감사 F2: 숫자 = 거래 신고 화면 3탭 합계 · 탭마다 자기 목록 링크 (카드 전체 링크는 한 탭만 열어 숫자와 달랐다) */}
               <MetricCard
                 label={t("admin_trade_v2_a_dash_open_reports")}
                 value={n(pending?.openReports)}
-                href={`/admin/trade/reports?tab=open&scope=${(market?.reportScopes?.openPost ?? 0) === 0 && (market?.reportScopes?.openUser ?? 0) > 0 ? "user" : "post"}`}
+                href={market?.reportScopes ? undefined : "/admin/trade/reports?tab=open"}
                 sub={
-                  market?.reportScopes
-                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.openPost) ?? 0, user: n(market.reportScopes.openUser) ?? 0 })
-                    : t("admin_trade_v2_a_dash_open_reports_hint")
+                  market?.reportScopes ? (
+                    <ReportScopeLinks
+                      post={n(market.reportScopes.openPost)}
+                      user={n(market.reportScopes.openUser)}
+                      chat={n(market.reportScopes.openChat)}
+                      query="tab=open"
+                      chatQuery="status=open"
+                    />
+                  ) : (
+                    t("admin_trade_v2_a_dash_open_reports_hint")
+                  )
                 }
                 danger
               />
@@ -441,14 +495,21 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_dash_reports_received")}
                 value={n(inPeriod?.reportsReceived)}
-                href={`/admin/trade/reports?tab=all&scope=${(market?.reportScopes?.receivedPost ?? 0) === 0 && (market?.reportScopes?.receivedUser ?? 0) > 0 ? "user" : "post"}&${periodSuffix}`}
+                href={market?.reportScopes ? undefined : `/admin/trade/reports?tab=all&${periodSuffix}`}
                 sub={
-                  market?.reportScopes
-                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.receivedPost) ?? 0, user: n(market.reportScopes.receivedUser) ?? 0 })
-                    : undefined
+                  market?.reportScopes ? (
+                    <ReportScopeLinks
+                      post={n(market.reportScopes.receivedPost)}
+                      user={n(market.reportScopes.receivedUser)}
+                      chat={n(market.reportScopes.receivedChat)}
+                      query={`tab=all&${periodSuffix}`}
+                      chatQuery="status=all"
+                      chatNoPeriod
+                    />
+                  ) : undefined
                 }
               />
-              {/* 처리 시각 기준 — 거래 신고 목록 기간은 접수일이라 링크 없음 (D-5) */}
+              {/* 처리 시각 기준 — 거래 신고 목록 기간은 접수일이라 링크 없음 (D-5). 거래 채팅 신고 포함 (F2) */}
               <MetricCard label={t("admin_trade_dash_reports_processed")} value={n(inPeriod?.reportsProcessed)} />
               {/* 접수일 기준 — 거래 문의 목록에 기간 거름이 없어 링크 없음 (D-5) */}
               <MetricCard label={t("admin_trade_dash_support_received")} value={n(inPeriod?.supportReceived)} />

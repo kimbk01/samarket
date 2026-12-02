@@ -5,6 +5,7 @@ import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { callTradeAdminRpc, tradeAuditMetaArgs } from "@/lib/admin/trade-admin/trade-admin-rpc";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { readExpectedUpdatedAt } from "@/lib/admin/concurrency/admin-expected-updated-at";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
@@ -70,7 +71,7 @@ async function resolveSoldBuyerId(
 
 /**
  * POST /api/admin/posts/[postId]/status — 기존 호출 호환 (설계 v2 §F-1-1).
- * body: { status, reason?, soldBuyerId? }
+ * body: { status, reason?, soldBuyerId?, expectedUpdatedAt? }
  * - hidden / deleted → 관리자 노출 조치 (admin_trade_post_moderate: 상태 + 감사 한 트랜잭션, 사유 필수)
  * - active (관리자 숨김 글) → 숨김 해제. 판매 단계는 보존된 값으로 돌아온다.
  * - active / reserved / sold (노출 중 글) → 판매 단계 정정. sold 는 구매자 확인 필수 (L4).
@@ -89,7 +90,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }
 
-  let body: { status?: string; reason?: string | null; soldBuyerId?: string | null };
+  let body: { status?: string; reason?: string | null; soldBuyerId?: string | null; expectedUpdatedAt?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -100,6 +101,8 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "invalid_status" }, { status: 400 });
   }
   const reason = normalizeCommunityAdminReason(body.reason);
+  /** 화면이 불러온 시점의 수정 시각 (추가 감사 F1 — 화면이 오래된 채 정정하면 409) */
+  const expectedUpdatedAt = readExpectedUpdatedAt(body.expectedUpdatedAt);
   const soldBuyerRequested =
     typeof body.soldBuyerId === "string" && body.soldBuyerId.trim() ? body.soldBuyerId.trim() : null;
 
@@ -127,7 +130,7 @@ export async function POST(
       p_actor_id: admin.userId,
       p_action: moderationAction,
       p_reason: reason,
-      p_expected_updated_at: null,
+      p_expected_updated_at: expectedUpdatedAt,
       ...tradeAuditMetaArgs(req),
     });
     if (!res.ok) return res.response;
@@ -164,8 +167,8 @@ export async function POST(
     p_buyer_id: resolvedSoldBuyer,
     p_reason: reason,
     p_action: null,
-    // 읽은 뒤 다른 관리자가 바꿨으면 409 (예전 seller_listing_state 조건 갱신과 같은 보호)
-    p_expected_updated_at: typeof before.updated_at === "string" ? before.updated_at : null,
+    // 화면을 연 때(없으면 이 요청이 읽은 때)의 수정 시각과 다르면 409 — 추가 감사 F1
+    p_expected_updated_at: expectedUpdatedAt ?? (typeof before.updated_at === "string" ? before.updated_at : null),
     ...tradeAuditMetaArgs(req),
   });
   if (!res.ok) return res.response;

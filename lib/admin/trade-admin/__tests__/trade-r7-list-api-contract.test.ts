@@ -139,7 +139,10 @@ const post = (path: string, body: unknown) =>
   });
 const json = async (res: Response) => (await res.json()) as Record<string, unknown>;
 const listCall = (table: string): Call => {
-  const c = calls.find((x) => x.table === table && x.range && !x.selectOpts?.head);
+  // 이름 후보 읽기(product_chats seller_id·buyer_id 만 — F3)는 목록 조회가 아니다
+  const c = calls.find(
+    (x) => x.table === table && x.range && !x.selectOpts?.head && x.selectCols !== "seller_id" && x.selectCols !== "buyer_id"
+  );
   if (!c) throw new Error(`no paged select on ${table}`);
   return c;
 };
@@ -444,11 +447,17 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     handler = (c) => {
       if (c.table === "posts" && !c.selectOpts?.head) return { data: [{ id: "p9" }], error: null };
       if (c.table === "profiles") return { data: [{ id: "s9" }], error: null };
+      // 추가 감사 F3: 이름 후보 = 판매자로 거래 채팅에 나온 회원 (product_chats.seller_id)
+      if (c.table === "product_chats" && c.selectCols === "seller_id") return { data: [{ seller_id: "s9" }, { seller_id: "s8" }], error: null };
       return { data: [], error: null, count: 0 };
     };
     await tradeFlowPOST(
       post("/api/admin/trade-flow", { limit: 20, tab: "all", categoryId: "cat1", q: "wagon", seller: "lyn", from: "2026-06-01", to: "2026-06-30" })
     );
+    // 이름 확인은 거래 참여 판매자 안에서만 (전체 회원 상한 100명 없음)
+    const profQ = calls.find((c) => c.table === "profiles" && c.filters.some((f) => f[0] === "in"));
+    expect(profQ?.filters).toContainEqual(["in", "id", ["s9", "s8"]]);
+    expect(profQ?.limit).toBeUndefined();
     const postQ = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "trade_category_id"));
     expect(postQ?.filters).toContainEqual(["eq", "trade_category_id", "cat1"]);
     expect(postQ?.filters).toContainEqual(["ilike", "title", "%wagon%"]);
