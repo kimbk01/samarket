@@ -693,7 +693,7 @@ export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
   // 광고 설계 v4 7-18 · 7-19 (Owner 「권장안대로 승인」 2026-12-01): 충전 승인 하나 · 같은 값을 두 곳에서 고치던 옛 화면
   "/admin/point-charges",
   "/admin/trade/point-charges",
-  "/admin/community/point-charges",
+  // 정보 공유 충전 신청 = 정보 공유 › 포인트 (공통) 범위판 (설계 v2 §5-2 · Owner 2026-12-02) — 넘김 없음
   "/admin/delivery-ads/cash-charges",
   "/admin/trade-ad-policies",
   "/admin/delivery-ads/commercial-settings",
@@ -707,4 +707,12 @@ export const CUT_J_ADS_CONSOLE_ABSORBED_LEAVES = [
   { oldKey: "ads-placement-map", newKey: "ads-authority-placements", path: "/admin/delivery-ads/inventory#placement-map" },
   { oldKey: "delivery-ads-commercial", newKey: "ads-authority-products", path: "/admin/delivery-ads/commercial-settings" },
   { oldKey: "ads-paid", newKey: "ads-console-all", path: "/admin/promoted-items" },
+] as const;
+
+/**
+ * 정보 공유 단독 운영 설계 v2 §5-2 (Owner 2026-12-02 「계획안 시안대로」) — 메뉴에서 빠졌지만 화면은 그대로인 옛 leaf → 그 주소를 강조하는 정보 공유 메뉴 (matchPaths).
+ * 공지·고정 = 게시글 안 탭.
+ */
+export const CUT_J_INFO_SHARE_ABSORBED_LEAVES = [
+  { oldKey: "community-notices", newKey: "community-posts", path: "/admin/community/notices" },
 ] as const;

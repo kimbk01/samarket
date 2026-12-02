@@ -2,11 +2,15 @@
 
 /**
  * 커뮤니티 문의 · 이의신청 (설계 §C-16 · §F-4) — 공통 고객지원 케이스(`support_cases`)의 커뮤니티 범위 화면.
- * 답변·담당자 배정·종결·재오픈은 기존 상담 화면(/admin/support/{id})에서 한다 (재구현하지 않는다).
- * URL: type=appeal · status=waiting|waiting_user|resolved|all · q · reference_type/reference_id · page · size
+ * 정보 공유(scope community) 범위판 (설계 v2 §5-3 S6 · §5-4 · 시안 §4-8): 문의 상세·답변 보내기·처리 완료·담당 지정을
+ * 같은 화면의 시트(`CommunitySupportCaseSheet`, 공통 고객지원과 같은 API)에서 한다. 시트 = 주소 `caseId` (새로고침해도 열림).
+ * 탭 건수(같은 범위·같은 조건, 탭별 `total`)·CSV 내보내기(지금 필터 그대로)도 정보 공유 범위에만.
+ * 거래(scope trade)는 지금처럼 상담 화면(/admin/support/{id})으로 연다.
+ * 재오픈·보관·우선순위·내부 메모는 공통 상담 화면에서 한다.
+ * URL: type=appeal · status=waiting|waiting_user|resolved|all · q · reference_type/reference_id · page · size · caseId
  */
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -31,6 +35,10 @@ import { supportCategoryLabel } from "@/lib/support/support-display-labels";
 import { supportAdminStatusLabel } from "@/lib/support/support-status-label";
 import { resolveSupportReferenceAdminHref } from "@/lib/support/support-reference-admin-href";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { CommunitySupportCaseSheet } from "@/components/admin/community/support/CommunitySupportCaseSheet";
 
 /** 주소 값(status=…) → 고객센터 탭 — 탭 이름·상태 색은 고객센터 콘솔과 같은 정의(`admin-support-status`, U-6) */
 const STATUS_TAB: Record<string, AdminSupportTab> = {
@@ -62,9 +70,14 @@ export type SupportScope = "community" | "trade";
 function referenceHref(scope: SupportScope, type: string | null, id: string | null): string | null {
   if (!type || !id) return null;
   const enc = encodeURIComponent(id);
-  // 충전 승인 = 광고·배너 › 충전 승인 한 곳 (광고 설계 v4 7-18) — 옛 주소를 거치지 않고 해당 신청을 바로 연다
-  if (type === "POINT_CHARGE_REQUEST") return `/admin/advertising/charges?charge=point&status=all&requestId=${enc}`;
-  if (type === "POINT_PROMOTION_ORDER") return scope === "trade" ? "/admin/trade/promotions?tab=all" : "/admin/advertising/ads?domain=community&group=promotion";
+  // 충전 신청 — 거래는 원래 주소(옛 `chargeId` 는 충전 승인으로 이어받음), 정보 공유는 범위판(같은 충전 승인 부품 · 설계 v2 §5-2)
+  if (type === "POINT_CHARGE_REQUEST")
+    return scope === "trade"
+      ? `/admin/trade/point-charges?status=all&chargeId=${enc}`
+      : `/admin/community/point-charges?status=all&requestId=${enc}`;
+  // 상위노출 주문(POINT_PROMOTION_ORDER) — 거래는 원래 주소, 정보 공유는 광고 범위판(상위노출 묶음 · 그 주문 id 로 찾기 · 설계 §5-1 「밖으로 나감 0」)
+  if (type === "POINT_PROMOTION_ORDER")
+    return scope === "trade" ? "/admin/trade/promotions?tab=all" : `/admin/community/ads?group=promotion&q=${enc}`;
   if (type === "TRADE_POST") return `/admin/products/${enc}`;
   if (type === "TRADE_SANCTION") return `/admin/trade/restrictions?status=all`;
   if (type === "TRADE_CHAT_ROOM") return `/admin/chats?type=trade&q=${enc}`;
@@ -87,7 +100,16 @@ type CaseRow = {
   created_at: string;
 };
 
-type ListResponse = { ok?: boolean; error?: string; cases?: CaseRow[]; total?: number; limit?: number; offset?: number };
+type ListResponse = {
+  ok?: boolean;
+  error?: string;
+  cases?: CaseRow[];
+  total?: number;
+  limit?: number;
+  offset?: number;
+  /** `tabCounts=1` 일 때 — 같은 범위·같은 조건(탭 제외)의 탭별 건수 (실패한 탭은 null) */
+  tabCounts?: Partial<Record<AdminSupportTab, number | null>> | null;
+};
 
 export function AdminCommunitySupportPage({ scope = "community" }: { scope?: SupportScope } = {}) {
   const { safeT, t } = useI18n();
@@ -106,9 +128,78 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
   params.set("group", scope);
   params.set("tab", STATUS_TAB[status] ?? "ALL");
   if (appeal) params.set("type", "appeal");
-  const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/support/cases?${params.toString()}`);
+  /** 탭 건수는 목록 응답에 함께 (서버가 같은 범위·같은 조건으로 탭마다 센다 · 정보 공유 범위판만) */
+  const listParams = new URLSearchParams(params);
+  if (!trade) listParams.set("tabCounts", "1");
+  const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/support/cases?${listParams.toString()}`);
   const rows = useMemo(() => state.data?.cases ?? [], [state]);
   const total = state.status === "ok" ? state.data.total ?? rows.length : null;
+
+  /** 문의 상세 시트 = 주소 `caseId` (정보 공유 범위판만). 서버 재조회 없이 주소만 바꾼다. */
+  const [caseId, setCaseIdState] = useState(() => (trade ? "" : tabQ.get("caseId").trim()));
+  const setCaseId = (id: string) => {
+    setCaseIdState(id);
+    if (typeof window === "undefined") return;
+    const next = new URLSearchParams(window.location.search);
+    if (id) next.set("caseId", id);
+    else next.delete("caseId");
+    const qs = next.toString();
+    // 첫 인자 null — Next 가 내부 상태를 복사해 useSearchParams·라우터 주소를 함께 맞춘다(현재 state 를 넘기면 동기화를 건너뜀).
+    window.history.replaceState(null, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+  };
+
+  /**
+   * 탭 건수 — 목록 API 가 `tabCounts=1` 로 같은 범위·같은 조건(탭 제외)의 탭별 건수를 함께 돌려준다
+   * (예전: 탭마다 목록 API 를 따로 불러 화면 1회당 호출 약 5배 · 독립 재감사 2026-12-02). 다시 읽는 동안엔 직전 숫자 유지.
+   */
+  const tabCounts = trade ? null : state.data?.tabCounts ?? null;
+  const counts: Record<string, number | null> = Object.fromEntries(
+    STATUS_KEYS.map((key) => [key, tabCounts?.[STATUS_TAB[key]] ?? null])
+  );
+  const onSheetChanged = reload;
+
+  /** CSV 내보내기 — 지금 필터 그대로(같은 목록 API 를 쪽 단위로 끝까지) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<CaseRow>(async (offset, limit) => {
+      const p = new URLSearchParams(params);
+      p.set("offset", String(offset));
+      p.set("limit", String(limit));
+      const res = await fetch(`/api/admin/support/cases?${p.toString()}`, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as ListResponse | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.cases ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-${appeal ? "appeals" : "inquiries"}-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_info_share_scope_support_csv_case_no"),
+        t("admin_info_share_scope_support_csv_subject"),
+        t("admin_community_support_col_member"),
+        t("admin_community_support_col_category"),
+        t("admin_community_support_ref_filter"),
+        t("admin_community_support_col_assignee"),
+        t("admin_community_support_col_status"),
+        t("admin_info_share_scope_support_csv_last"),
+        t("admin_info_share_scope_support_csv_created"),
+      ],
+      rows: all.rows.map((c) => {
+        const refKey = c.reference_type ? REFERENCE_LABEL[c.reference_type] : undefined;
+        return [
+          c.public_case_no,
+          c.subject,
+          c.requester_display_name?.trim() || "",
+          supportCategoryLabel(safeT, c.category),
+          c.reference_type ? (refKey ? t(refKey) : t("admin_community_support_ref_related")) : "",
+          c.assigned_admin_id ? t("admin_community_support_assigned") : t("admin_community_support_unassigned"),
+          supportAdminStatusLabel(c.status, t),
+          c.last_message_at ? formatAdminManilaDateTime(c.last_message_at) : "",
+          c.created_at ? formatAdminManilaDateTime(c.created_at) : "",
+        ];
+      }),
+    };
+  };
 
   return (
     <CommunityListShell
@@ -126,6 +217,7 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
             ? t("admin_community_support_desc_trade")
             : t("admin_community_support_desc_community")
       }
+      actions={trade ? undefined : <CommunityCsvExportButton build={buildCsv} disabled={state.status === "loading"} />}
       tabs={
         <div className="space-y-2">
           <CommunityTabs
@@ -142,7 +234,11 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
           <CommunityTabs
             value={status}
             onChange={(v) => q.setStatus(v === "all" ? "" : v)}
-            tabs={STATUS_KEYS.map((value) => ({ value, label: t(ADMIN_SUPPORT_TAB_LABEL_KEY[STATUS_TAB[value]]) }))}
+            tabs={STATUS_KEYS.map((value) => ({
+              value,
+              label: t(ADMIN_SUPPORT_TAB_LABEL_KEY[STATUS_TAB[value]]),
+              count: trade ? null : counts[value] ?? null,
+            }))}
           />
         </div>
       }
@@ -197,12 +293,24 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
             return (
               <tr key={c.id} className="border-b border-sam-border-soft hover:bg-sam-app">
                 <td className={`${COMMUNITY_TD} max-w-[22rem]`}>
-                  <Link
-                    href={communityDetailHref(`/admin/support/${encodeURIComponent(c.id)}`, q.selfHref)}
-                    className="font-medium text-sam-primary hover:underline"
-                  >
-                    {c.subject || t("admin_community_support_no_subject")}
-                  </Link>
+                  {trade ? (
+                    <Link
+                      href={communityDetailHref(`/admin/support/${encodeURIComponent(c.id)}`, q.selfHref)}
+                      className="font-medium text-sam-primary hover:underline"
+                    >
+                      {c.subject || t("admin_community_support_no_subject")}
+                    </Link>
+                  ) : (
+                    <AdminActionButton
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => setCaseId(c.id)}
+                      className="h-auto px-0 text-left font-medium text-sam-primary hover:underline"
+                      data-community-support-open={c.id}
+                    >
+                      {c.subject || t("admin_community_support_no_subject")}
+                    </AdminActionButton>
+                  )}
                   <div className="text-[12px] text-sam-muted">
                     {c.public_case_no}
                     {c.admin_unread_count > 0 ? t("admin_community_support_new_messages", { n: c.admin_unread_count }) : ""}
@@ -242,6 +350,23 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
           })}
         </CommunityTable>
       </CommunityListBody>
+      {trade ? null : (
+        <CommunitySupportCaseSheet
+          caseId={caseId || null}
+          onClose={() => setCaseId("")}
+          onChanged={onSheetChanged}
+          memberHref={(userId) => communityDetailHref(`/admin/community/members/${encodeURIComponent(userId)}`, q.selfHref)}
+          referenceLink={(c) => {
+            const href = referenceHref(scope, c.reference_type, c.reference_id);
+            if (!href || !c.reference_type) return null;
+            const key = REFERENCE_LABEL[c.reference_type];
+            return {
+              href: communityDetailHref(href, q.selfHref),
+              label: t("admin_community_support_view_ref", { target: key ? t(key) : t("admin_community_support_ref_related") }),
+            };
+          }}
+        />
+      )}
     </CommunityListShell>
   );
 }

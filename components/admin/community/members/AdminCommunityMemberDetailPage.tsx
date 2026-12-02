@@ -209,7 +209,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
         </div>
       </header>
 
-      <AdminResultBanner ko result={banner} onClose={() => setBanner(null)} />
+      <AdminResultBanner ko={language !== "en"} result={banner} onClose={() => setBanner(null)} />
 
       {d.isImportPrincipal ? (
         <p className="rounded-ui-rect border border-[var(--admin-console-accent)] bg-[var(--admin-console-active-bg)] px-3 py-2 text-[13px] text-[var(--admin-console-accent)]">
@@ -332,6 +332,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
 
       {sheet?.kind === "warning" ? (
         <CommunityActionSheet
+          moderationReasons
           title={t("admin_community_mdetail_warn_title")}
           rows={sheetRows}
           notice={t("admin_community_mdetail_notice_warning")}
@@ -352,6 +353,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
 
       {sheet?.kind === "restrict" ? (
         <CommunityActionSheet
+          moderationReasons
           title={t("admin_community_mdetail_restrict_title")}
           rows={sheetRows}
           notice={t("admin_community_mdetail_notice_restrict")}

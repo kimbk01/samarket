@@ -7,13 +7,14 @@
  * 처리 결과(상태·조치·처리자·시각)는 닫힌 신고에 보여 준다. 경고 누적은 표시만 하고 자동 차단하지 않는다(P14).
  * R5: 검토 시작도 사유 필수(D9) · 삭제된 모임은 이용 제한·기각만(D10) · 실패 안내는 문장만(D12) · 이용 제한 대상 이름은 신고 대상 종류별(D27)
  *     · 같은 단계 모임 제재가 이미 진행 중이면 그 행을 근거로 연결했다고 알린다(D3).
+ * 정보 공유 단독 운영 2단계(E8): 「검토 시작」 = CTA 표준 L0(확인창 없이 바로) — 운영기록 사유는 고정 문구를 보낸다(DB 사유 필수 유지).
+ *     권한 로딩 중에는 버튼을 끈다(E3, 권한 키 `moim`).
  */
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
-import { CommunityActionSheet } from "@/components/admin/community/kit/CommunityAdminKit";
 import {
   MOIM_ADMIN_NO_CONTENT_HIDE_TARGETS,
   MOIM_ADMIN_WHO_TARGET_TYPES,
@@ -33,13 +34,11 @@ import {
 } from "@/lib/admin/moim/moim-admin-contract";
 import {
   MOIM_ADMIN_FIELD,
-  MOIM_ADMIN_REASON,
   MoimAdminNote,
   MoimAdminPersonCell,
   MoimAdminTime,
-  moimAdminSend,
   moimAdminSendJson,
-} from "@/components/admin/moim/admin-moim-shared";
+  useMoimAdminCanWrite, MoimAdminBanner } from "@/components/admin/moim/admin-moim-shared";
 import { moimAdminFailureKind } from "@/lib/admin/moim/moim-admin-errors";
 
 export type MoimReportResultAction = {
@@ -84,7 +83,7 @@ const CONTENT_HIDE_LABEL: Partial<Record<MoimAdminReportTargetType, MessageKey>>
   chat_message: "admin_moim_decide_hide_message",
 };
 
-export type MoimReportDecisionBanner = { ok: boolean; message: string } | null;
+export type MoimReportDecisionBanner = { ok: boolean; message: string; tone?: "warning" } | null;
 type Banner = MoimReportDecisionBanner;
 
 /** 안내(banner)는 서랍이 들고 있다 — 처리 후 상세를 다시 불러와도 결과 안내가 남는다 */
@@ -110,14 +109,8 @@ export function MoimReportDecisionPanel({
         ) : null}
       </div>
       {ctx.warnCount != null && ctx.warnCount > 0 ? <MoimAdminNote>{t("admin_moim_decide_warn_note")}</MoimAdminNote> : null}
-      {banner ? (
-        <p
-          role={banner.ok ? "status" : "alert"}
-          className={`rounded-ui-rect border px-3 py-2 text-[13px] text-sam-fg ${banner.ok ? "border-sam-success bg-sam-success-soft" : "border-sam-danger bg-sam-danger-soft"}`}
-        >
-          {banner.message}
-        </p>
-      ) : null}
+      {/* 결과 안내 = 표준 배너 하나 (설계 v2 §5-4 공통 · E4) — 409·404 는 노랑 */}
+      <MoimAdminBanner state={banner} onClose={() => setBanner(null)} />
       {open ? <DecisionForm ctx={ctx} onChanged={onChanged} setBanner={setBanner} /> : <DecisionResult ctx={ctx} />}
     </section>
   );
@@ -203,12 +196,36 @@ function DecisionForm({
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [reviewBusy, setReviewBusy] = useState(false);
+  /** E3: 권한을 불러오는 동안·권한이 없으면 쓰기 버튼을 끈다 */
+  const canWrite = useMoimAdminCanWrite();
 
   const actioned = decision === "actioned";
   const anyAction = (canHide && contentHide) || level !== "" || who !== "";
   const reasonOk = reason.trim().length >= MOIM_ADMIN_REASON_MIN_LENGTH;
-  const ready = reasonOk && (actioned ? anyAction : true) && !busy;
+  const ready = canWrite && reasonOk && (actioned ? anyAction : true) && !busy;
+
+  /** 「검토 시작」 L0 — 접수 → 검토 중 (다른 관리자가 먼저 바꿨으면 409 → 다시 불러옴) */
+  const startReview = async () => {
+    setReviewBusy(true);
+    setBanner(null);
+    const r = await moimAdminSendJson(
+      `/api/admin/moim/reports/${encodeURIComponent(ctx.reportId)}/review`,
+      { reason: t("admin_info_share_moim_review_reason") },
+      t
+    );
+    setReviewBusy(false);
+    if (r.ok) setBanner({ ok: true, message: t("admin_info_share_moim_review_started") });
+    else {
+      const kind = moimAdminFailureKind(r);
+      setBanner(
+        kind === "refused"
+          ? { ok: false, message: r.message }
+          : { ok: true, tone: "warning", message: t(kind === "stale" ? "admin_moim_stale" : "admin_moim_gone") }
+      );
+    }
+    onChanged();
+  };
 
   const submit = async () => {
     setBusy(true);
@@ -240,7 +257,7 @@ function DecisionForm({
     }
     const kind = moimAdminFailureKind(r);
     if (kind !== "refused") {
-      setBanner({ ok: false, message: t(kind === "stale" ? "admin_moim_stale" : "admin_moim_gone") });
+      setBanner({ ok: true, tone: "warning", message: t(kind === "stale" ? "admin_moim_stale" : "admin_moim_gone") });
       onChanged();
       return;
     }
@@ -267,28 +284,11 @@ function DecisionForm({
 
       {ctx.status === "received" ? (
         <div className="flex flex-wrap items-center gap-2">
-          <AdminActionButton size="sm" variant="secondary" disabled={busy} onClick={() => setReviewing(true)}>
-            {t("admin_moim_decide_start_review")}
+          <AdminActionButton size="sm" variant="secondary" disabled={!canWrite || busy || reviewBusy} onClick={() => void startReview()}>
+            {reviewBusy ? t("admin_community_settings_processing") : t("admin_moim_decide_start_review")}
           </AdminActionButton>
           <span className="text-[12px] text-sam-muted">{t("admin_moim_decide_start_review_hint")}</span>
         </div>
-      ) : null}
-      {reviewing ? (
-        /** R5 D9: 검토 시작도 사유 필수 (운영기록에 그 사유) */
-        <CommunityActionSheet
-          title={t("admin_moim_decide_start_review")}
-          rows={[{ label: t("admin_moim_col_status"), value: t("admin_moim_report_status_received") }]}
-          notice={t("admin_moim_review_notice")}
-          reason={MOIM_ADMIN_REASON}
-          confirmLabel={t("admin_moim_decide_start_review")}
-          onSubmit={(reason) => moimAdminSend(`/api/admin/moim/reports/${encodeURIComponent(ctx.reportId)}/review`, { reason }, t)}
-          onClose={() => setReviewing(false)}
-          onSettled={(k) => {
-            setReviewing(false);
-            if (k !== "done") setBanner({ ok: false, message: t(k === "stale" ? "admin_moim_stale" : "admin_moim_gone") });
-            onChanged();
-          }}
-        />
       ) : null}
       {!canMoimAct ? <MoimAdminNote>{t("admin_moim_decide_deleted_note")}</MoimAdminNote> : null}
 
@@ -421,7 +421,7 @@ function DecisionForm({
             <AdminActionButton size="sm" variant="secondary" disabled={busy} onClick={() => setConfirming(false)}>
               {t("admin_moim_decide_back")}
             </AdminActionButton>
-            <AdminActionButton size="sm" variant={actioned ? "danger" : "primary"} disabled={busy} onClick={() => void submit()}>
+            <AdminActionButton size="sm" variant={actioned ? "danger" : "primary"} disabled={busy || !canWrite} onClick={() => void submit()}>
               {t("admin_moim_decide_submit")}
             </AdminActionButton>
           </div>

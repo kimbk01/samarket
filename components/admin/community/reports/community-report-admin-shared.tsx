@@ -8,9 +8,9 @@ import { useCallback, type ReactNode } from "react";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { translateBy } from "@/lib/i18n/translate-by";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
-import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import type { CommunitySheetResult } from "@/components/admin/community/kit/CommunityAdminKit";
 
 /** 한국어 문장(기존 호출부 호환). 화면에서는 키(`admin_community_post_stale` 등)를 `t()` 로 쓴다. */
@@ -56,33 +56,15 @@ export function communityAdminErrorText(code: string | null | undefined, ko = tr
 
 export type CommunityBanner = { tone: "success" | "warning" | "error"; text: string; extra?: string[] } | null;
 
+/** 결과 안내 — 표준 `AdminResultBanner` 하나로 그린다 (설계 v2 §5-4 공통 · E4). 오류는 화면이 만든 문장을 그대로 보인다. */
 export function CommunityBannerView({ banner, onClose }: { banner: CommunityBanner; onClose?: () => void }) {
+  const { language } = useI18n();
   if (!banner) return null;
-  const cls =
-    banner.tone === "success"
-      ? "border-sam-success bg-sam-success-soft text-sam-fg"
-      : banner.tone === "warning"
-        ? "border-sam-warning bg-sam-warning-soft text-sam-fg"
-        : "border-sam-danger bg-sam-danger-soft text-sam-fg";
-  return (
-    <div
-      data-admin-result={banner.tone === "error" ? "error" : banner.tone}
-      role={banner.tone === "success" ? "status" : "alert"}
-      className={`flex items-start justify-between gap-3 rounded-ui-rect border px-3 py-2 text-[13px] ${cls}`}
-    >
-      <div className="min-w-0 space-y-1">
-        <p>{banner.text}</p>
-        {banner.extra?.map((t) => (
-          <p key={t}>{t}</p>
-        ))}
-      </div>
-      {onClose ? (
-        <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={onClose}>
-          {adminCta("close", true)}
-        </AdminActionButton>
-      ) : null}
-    </div>
-  );
+  const result =
+    banner.tone === "error"
+      ? ({ ok: false, code: "error", message: banner.text } as const)
+      : ({ ok: true, message: banner.text, ...(banner.tone === "warning" ? { tone: "warning" as const } : {}) } as const);
+  return <AdminResultBanner ko={language !== "en"} result={result} extra={banner.extra} onClose={onClose} />;
 }
 
 /** 결과에서 경고 문구 모으기 (auditWarning / sideEffectWarning). `lang` 생략 시 한국어. */

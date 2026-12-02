@@ -18,6 +18,7 @@ import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/a
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
 import { formatAdminManilaDateTime as csvTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { communityAdminListPeriodParams } from "@/lib/admin/community-admin/community-admin-period";
 import {
   COMMUNITY_TD,
   CommunityActionSheet,
@@ -120,6 +121,12 @@ export function AdminCommunityRestrictionsPage() {
   const sanctionId = qs.get("sanctionId");
   const page = lq.query.page;
   const pageSize = lq.query.size;
+  /** 기간(PHT 날짜 from/to · 옛 period 프리셋) — 다른 정보 공유 목록과 같은 변환 (E11) */
+  const legacyPeriod = lq.legacyPeriod;
+  const from = lq.query.from;
+  const to = lq.query.to;
+  /** 기간 + 닉네임 검색 때 닉네임 일치 회원 상한에 닿았으면 그 상한 (서버 `qCapped`·`qCap`) */
+  const [qCap, setQCap] = useState<number | null>(null);
 
   const [rows, setRows] = useState<RestrictionRow[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -137,9 +144,13 @@ export function AdminCommunityRestrictionsPage() {
       if (t.kind) p.set("kind", t.kind);
       if (q) p.set("q", q);
       if (userId) p.set("userId", userId);
+      const per = communityAdminListPeriodParams({ period: legacyPeriod, from, to });
+      p.set("period", per.period);
+      if (per.from) p.set("from", per.from);
+      if (per.to) p.set("to", per.to);
       return `/api/admin/community/restrictions?${p.toString()}`;
     },
-    [q, userId]
+    [q, userId, legacyPeriod, from, to]
   );
 
   /** CSV 내보내기 — 지금 탭·검색 그대로 끝까지 (정보 공유 단독 운영 2단계) */
@@ -191,7 +202,7 @@ export function AdminCommunityRestrictionsPage() {
         credentials: "include",
         cache: "no-store",
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; rows?: RestrictionRow[]; total?: number; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; rows?: RestrictionRow[]; total?: number; error?: string; qCapped?: boolean; qCap?: number };
       if (!res.ok || !j.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (지시서 §8-5)
         setLoadErr({ code: j.error ?? `http_${res.status}`, status: res.status });
@@ -200,6 +211,7 @@ export function AdminCommunityRestrictionsPage() {
       setLoadErr(null);
       setRows(j.rows ?? []);
       setTotal(Number(j.total ?? 0));
+      setQCap(j.qCapped === true && typeof j.qCap === "number" ? j.qCap : null);
     } catch {
       setLoadErr({ code: "network_error", status: 0 });
       return;
@@ -271,6 +283,11 @@ export function AdminCommunityRestrictionsPage() {
             </p>
           ) : null}
           <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
+          {qCap != null ? (
+            <p className="sam-text-helper text-sam-warning" data-admin-restrict-q-capped="1">
+              {t("admin_info_share_restrict_q_capped", { n: qCap })}
+            </p>
+          ) : null}
         </>
       }
       tabs={
@@ -281,7 +298,7 @@ export function AdminCommunityRestrictionsPage() {
         />
       }
       filterBar={
-        <CommunityFilterBar lq={lq} showPeriod={false} searchPlaceholder={t("admin_community_restrict_search_placeholder")} pending={loading}>
+        <CommunityFilterBar lq={lq} searchPlaceholder={t("admin_community_restrict_search_placeholder")} pending={loading}>
           {userId ? (
             <span className="inline-flex h-10 items-center gap-1 self-end rounded-full border border-sam-border bg-sam-app px-2 text-[12px] text-sam-fg">
               {t("admin_community_restrict_member_only")}
@@ -529,6 +546,7 @@ function AddRestrictionSheet({
 
   return (
     <CommunityActionSheet
+      moderationReasons
       title={kind === "warning" ? t("admin_community_restrict_send_warning") : t("admin_community_restrict_restrict")}
       rows={[
         {

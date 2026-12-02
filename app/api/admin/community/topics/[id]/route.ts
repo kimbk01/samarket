@@ -7,7 +7,7 @@ import {
   assertAdminTopicSlugNotSortSlot,
 } from "@/lib/community-feed/admin-topic-sort-metadata-contract";
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
-import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-error";
 import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
 import { clearPhilifeDefaultSectionTopicsCache } from "@/lib/neighborhood/philife-neighborhood-topics";
@@ -17,6 +17,17 @@ import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-de
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * 409(다른 관리자 선처리 · 정보 공유 설계 §4-5 E9) — 화면이 읽은 행의 `updated_at` 을 `expectedUpdatedAt` 으로 받으면
+ * 저장·삭제를 `.eq("updated_at", expected)` 조건부로 한 번에 처리하고, 0행이면 409 `stale`.
+ */
+function readExpectedUpdatedAt(body: Record<string, unknown> | null | undefined): string | null {
+  const raw = body?.expectedUpdatedAt ?? body?.expected_updated_at;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+const staleResponse = () => NextResponse.json({ ok: false, error: "stale" }, { status: 409 });
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const gate = await requireCommunityAdmin("content");
@@ -39,12 +50,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     color?: string | null;
     icon?: string | null;
     feed_list_skin?: string;
+    expectedUpdatedAt?: string | null;
   };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
+  const expectedUpdatedAt = readExpectedUpdatedAt(body as Record<string, unknown>);
 
   const patch: Record<string, unknown> = {};
   if (body.section_id != null) {
@@ -104,9 +117,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
    * (2026-11-12 운영 감사 기록 실측: 실제 값 「Life in the Philippines」 → 기록 null, Owner 「감사 기록 영어 이름 결함 수정」).
    */
   const selectWithSkin =
-    "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin";
+    "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin, updated_at";
   const selectNoSkin =
-    "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question";
+    "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, updated_at";
+  /** 버전 칸을 함께 전진시켜야 다음 저장의 조건부 UPDATE 가 의미를 가진다 (트리거에 기대지 않는다). */
+  if (expectedUpdatedAt) patch.updated_at = new Date().toISOString();
 
   try {
     const sb = getSupabaseServer();
@@ -126,8 +141,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     ) {
       return NextResponse.json({ ok: false, error: ADMIN_NAME_EN_REQUIRED_ERROR }, { status: 400 });
     }
+    const auditKeys = Object.keys(patch).filter((k) => k !== "updated_at");
     const beforeAudit = beforeRow
-      ? Object.fromEntries(Object.keys(patch).map((k) => [k, beforeRow[k] ?? null]))
+      ? Object.fromEntries(auditKeys.map((k) => [k, beforeRow[k] ?? null]))
       : null;
     const auditPatch = async (afterRow: Record<string, unknown> | null) =>
       appendCommunityAdminAudit(sb, req, {
@@ -136,14 +152,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         targetId: tid,
         action: "community_topic.update",
         before: beforeAudit,
-        after: afterRow ? Object.fromEntries(Object.keys(patch).map((k) => [k, afterRow[k] ?? null])) : patch,
+        after: afterRow ? Object.fromEntries(auditKeys.map((k) => [k, afterRow[k] ?? null])) : patch,
       });
-    let { data, error } = await sb
-      .from("community_topics")
-      .update(patch)
-      .eq("id", tid)
-      .select(selectWithSkin)
-      .maybeSingle();
+    /** 조건부 UPDATE — 화면 버전이 왔으면 같은 버전일 때만 바꾼다 (읽고 비교만 하지 않는다). */
+    const casUpdate = (values: Record<string, unknown>) => {
+      const q = sb.from("community_topics").update(values).eq("id", tid);
+      return expectedUpdatedAt ? q.eq("updated_at", expectedUpdatedAt) : q;
+    };
+    let { data, error } = await casUpdate(patch).select(selectWithSkin).maybeSingle();
 
     if (error && isMissingDbColumnError(error, "feed_list_skin")) {
       const savedSkin =
@@ -174,12 +190,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
         invalidateAllCommunityPostDetailSharedCache();
         return NextResponse.json({ ok: true, topic: merged, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
       }
-      const retry = await sb
-        .from("community_topics")
-        .update(patchNoSkin)
-        .eq("id", tid)
-        .select(selectNoSkin)
-        .maybeSingle();
+      const retry = await casUpdate(patchNoSkin).select(selectNoSkin).maybeSingle();
       data = retry.data as typeof data;
       error = retry.error;
       if (data && typeof data === "object" && savedSkin !== undefined) {
@@ -193,7 +204,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       }
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
-    if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (!data) {
+      if (expectedUpdatedAt && beforeRow) return staleResponse();
+      return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    }
 
     const oldSlug = (before as { slug?: string } | null)?.slug;
     if (newSlug && oldSlug && newSlug !== oldSlug) {
@@ -216,10 +230,11 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
   const { id } = await ctx.params;
   const tid = id?.trim();
   if (!tid) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
-  // 삭제 = L3(delete) — 확인창 사유를 본문 `reason` 으로 받아 감사 기록에 남긴다.
-  const delBody = (await req.json().catch(() => ({}))) as { reason?: unknown };
+  // 삭제 = L1(communityTaxonomyDelete · CTA 표준 §C-0-2 · 정보 공유 설계 §5-4 E8) — 사유는 선택, 오면 감사 기록에 남긴다.
+  // 글이 있으면 삭제하지 않는다(아래 `topic_has_posts`).
+  const delBody = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const reason = parseAdminReason(delBody.reason);
-  if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  const expectedUpdatedAt = readExpectedUpdatedAt(delBody);
 
   try {
     const sb = getSupabaseServer();
@@ -231,8 +246,23 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       return NextResponse.json({ ok: false, error: "topic_has_posts", count }, { status: 409 });
     }
     const { data: beforeDel } = await sb.from("community_topics").select("*").eq("id", tid).maybeSingle();
-    const { error } = await sb.from("community_topics").delete().eq("id", tid);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (expectedUpdatedAt) {
+      // 조건부 DELETE — 화면이 읽은 버전일 때만 지운다. 0행이면 다른 관리자가 먼저 바꿨거나 지웠다.
+      const { data: deleted, error } = await sb
+        .from("community_topics")
+        .delete()
+        .eq("id", tid)
+        .eq("updated_at", expectedUpdatedAt)
+        .select("id");
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        if (beforeDel) return staleResponse();
+        return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+      }
+    } else {
+      const { error } = await sb.from("community_topics").delete().eq("id", tid);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    }
     const audit = await appendCommunityAdminAudit(sb, req, {
       actorId: gate.userId,
       targetType: "community_topic",

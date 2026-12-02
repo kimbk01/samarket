@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -28,6 +28,8 @@ import { AdminManagementTableViewport } from "@/components/admin/management/Admi
 import { AdminDomainScopeSelect } from "@/components/admin/ui/AdminDomainScopeSelect";
 import { ADMIN_DOMAIN_SCOPE_QUERY_KEY } from "@/lib/admin/list-query/admin-domain-scope";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 type ListEventRow = PlatformEventRow & { channelSummary?: string };
 
@@ -43,7 +45,11 @@ const EVENTS_LIST_QUERY_CONFIG = { extras: [ADMIN_DOMAIN_SCOPE_QUERY_KEY] as con
  * 필터 = 도메인만 (`?domain=` — 배포 채널·연결 팝업·매장 출처로 판정, 전체 노출 포함). 불러오기 실패 시 직전 목록은 지우지 않는다.
  * 목록은 표(제목·상태·기간·채널·목적지·수정·관리)로 보여 준다.
  */
-export function AdminPlatformEventsListClient() {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/events`) — 요청에 항상 `domain=<고정값>`(기존 G-06 거름) · 도메인 고르기 숨김.
+ * 없으면 공통 화면(`/admin/platform-events`) 동작 그대로.
+ */
+export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { safeT, language, t } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const ko = lang !== "en";
@@ -55,7 +61,15 @@ export function AdminPlatformEventsListClient() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const { refreshKey, apiQueryString } = lq;
+  const { refreshKey } = lq;
+  /** 범위판이면 이벤트 수정·미리보기·노출 설정·만들기 링크를 범위판 주소로 */
+  const scoped = (href: string) => adsConsoleScopedHref(href, lockedDomain);
+  const apiQueryString = useMemo(() => {
+    if (!lockedDomain) return lq.apiQueryString;
+    const q = new URLSearchParams(lq.apiQueryString);
+    q.set(ADMIN_DOMAIN_SCOPE_QUERY_KEY, lockedDomain);
+    return q.toString();
+  }, [lq.apiQueryString, lockedDomain]);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,7 +121,7 @@ export function AdminPlatformEventsListClient() {
         </div>
         {adminAction.allowed ? (
           <AdminActionLink
-            href="/admin/platform-events/new"
+            href={scoped("/admin/platform-events/new")}
             variant="primary"
             data-admin-event-create-cta="1"
           >
@@ -130,14 +144,18 @@ export function AdminPlatformEventsListClient() {
         </p>
       ) : null}
 
-      <div className="flex flex-wrap items-end gap-3" data-admin-events-domain-filter="1">
-        <AdminDomainScopeSelect
-          ko={ko}
-          value={lq.query.extras.domain}
-          onChange={(v) => lq.setExtra(ADMIN_DOMAIN_SCOPE_QUERY_KEY, v)}
-          includesGlobalNote
-        />
-      </div>
+      {lockedDomain ? (
+        <AdsConsoleDomainLockNote domain={lockedDomain} />
+      ) : (
+        <div className="flex flex-wrap items-end gap-3" data-admin-events-domain-filter="1">
+          <AdminDomainScopeSelect
+            ko={ko}
+            value={lq.query.extras.domain}
+            onChange={(v) => lq.setExtra(ADMIN_DOMAIN_SCOPE_QUERY_KEY, v)}
+            includesGlobalNote
+          />
+        </div>
+      )}
 
       {error ? (
         <AdminErrorState ko={ko} code={error.code} httpStatus={error.httpStatus} onRetry={lq.refresh} />
@@ -180,7 +198,7 @@ export function AdminPlatformEventsListClient() {
                   >
                     <td className={`${TD} min-w-[220px]`}>
                       <Link
-                        href={eventEditHref(ev.id)}
+                        href={scoped(eventEditHref(ev.id))}
                         className="block text-[14px] font-semibold text-sam-fg hover:underline"
                         data-admin-event-edit-link="1"
                       >
@@ -242,11 +260,11 @@ export function AdminPlatformEventsListClient() {
                     </td>
                     <td className={`${TD} text-right`}>
                       <div className="flex flex-wrap justify-end gap-1.5">
-                        <AdminActionLink href={eventPreviewHref(ev.id)} variant="ghost" size="sm">
+                        <AdminActionLink href={scoped(eventPreviewHref(ev.id))} variant="ghost" size="sm">
                           {promotionAdminActionLabel("PREVIEW", lang)}
                         </AdminActionLink>
                         <AdminActionLink
-                          href={eventDistributionHref(ev.id)}
+                          href={scoped(eventDistributionHref(ev.id))}
                           variant="ghost"
                           size="sm"
                           data-admin-event-exposure-cta="1"

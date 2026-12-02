@@ -14,6 +14,8 @@ import {
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { VerdictBadge } from "./ImportSourcesPanel";
 import {
   call,
@@ -69,7 +71,12 @@ type Props = {
 };
 
 export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpen, refreshToken, onJobDone }: Props) {
-  const { t: tr } = useI18n();
+  const { t: tr, language } = useI18n();
+  const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 버튼 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community` = community("content"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const noPermTitle = canContent ? undefined : tr("admin_info_share_c_no_perm_content");
   const [rows, setRows] = useState<InboxRow[]>([]);
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -166,7 +173,7 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
     const spread = kind === "publish" && scheduleMode === "spread";
     const confirmed = await confirmAdminAction({
       level: adminActionLevel(kind === "reprocess" ? "save" : "bulk"),
-      ko: true,
+      ko,
       title:
         kind === "publish"
           ? tr("admin_community_import_inbox_bulk_publish_title", { n: items.length })
@@ -268,7 +275,7 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
       // CTA 표준 §C-0-2: 남은 게시 취소 = L1 확인 (정보 공유 단독 운영 2단계)
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("disable"),
-        ko: true,
+        ko,
         title: tr("admin_community_import_cancel_remaining_confirm_title"),
         confirmLabel: tr("admin_community_import_inbox_cancel_remaining"),
         destructive: true,
@@ -291,7 +298,7 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
       // CTA 표준 §C-0-2: 수집함에서 제외 = L1 확인 (정보 공유 단독 운영 2단계)
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("disable"),
-        ko: true,
+        ko,
         title: tr("admin_community_import_exclude_confirm_title", { n: selList.length }),
         confirmLabel: tr("admin_community_import_inbox_skip"),
       });
@@ -507,22 +514,22 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
               </label>
               <div className="flex flex-wrap gap-1">
                 {/* 화면 primary 는 필터 바 [조회] 1개 — 일괄 작업은 secondary (L3 확인 단계 유지) */}
-                <AdminActionButton variant="secondary" disabled={jobBusy || !counts.unpublished} onClick={() => void runJob("publish")}>
+                <AdminActionButton variant="secondary" disabled={jobBusy || !canContent || !counts.unpublished} title={noPermTitle} onClick={() => void runJob("publish")}>
                   {tr("admin_community_import_inbox_bulk_publish", { n: counts.unpublished })}
                 </AdminActionButton>
-                <AdminActionButton variant="neutral" disabled={jobBusy || !counts.published} onClick={() => void runJob("update")}>
+                <AdminActionButton variant="neutral" disabled={jobBusy || !canContent || !counts.published} title={noPermTitle} onClick={() => void runJob("update")}>
                   {tr("admin_community_import_inbox_bulk_update", { n: counts.published })}
                 </AdminActionButton>
-                <AdminActionButton variant="neutral" disabled={jobBusy || !counts.published} onClick={() => void runJob("hide")}>
+                <AdminActionButton variant="neutral" disabled={jobBusy || !canContent || !counts.published} title={noPermTitle} onClick={() => void runJob("hide")}>
                   {tr("admin_community_import_inbox_job_hide")}
                 </AdminActionButton>
-                <AdminActionButton variant="neutral" disabled={jobBusy || !counts.published} onClick={() => void runJob("unhide")}>
+                <AdminActionButton variant="neutral" disabled={jobBusy || !canContent || !counts.published} title={noPermTitle} onClick={() => void runJob("unhide")}>
                   {tr("admin_community_import_inbox_job_unhide")}
                 </AdminActionButton>
-                <AdminActionButton variant="neutral" disabled={jobBusy} onClick={() => void runJob("reprocess")}>
+                <AdminActionButton variant="neutral" disabled={jobBusy || !canContent} title={noPermTitle} onClick={() => void runJob("reprocess")}>
                   {tr("admin_community_import_inbox_job_reprocess")}
                 </AdminActionButton>
-                <AdminActionButton variant="neutral" disabled={jobBusy || !counts.unpublished} onClick={() => void setStatus("skipped")}>
+                <AdminActionButton variant="neutral" disabled={jobBusy || !canContent || !counts.unpublished} title={noPermTitle} onClick={() => void setStatus("skipped")}>
                   {tr("admin_community_import_inbox_skip")}
                 </AdminActionButton>
                 <AdminActionButton variant="neutral" disabled={jobBusy} onClick={() => setSelected(new Map())}>
@@ -546,12 +553,12 @@ export function ImportInboxPanel({ sources, topics, filter, lq, activeKey, onOpe
               ) : null}
               <div className="flex flex-wrap gap-1">
                 {job.failed > 0 ? (
-                  <AdminActionButton variant="secondary" disabled={jobBusy} onClick={() => void jobAction("retry_failed")}>
+                  <AdminActionButton variant="secondary" disabled={jobBusy || !canContent} title={noPermTitle} onClick={() => void jobAction("retry_failed")}>
                     {tr("admin_community_import_inbox_retry_failed", { n: job.failed })}
                   </AdminActionButton>
                 ) : null}
                 {job.status === "running" || job.status === "queued" ? (
-                  <AdminActionButton variant="neutral" disabled={jobBusy} onClick={() => void jobAction("cancel")}>
+                  <AdminActionButton variant="neutral" disabled={jobBusy || !canContent} title={noPermTitle} onClick={() => void jobAction("cancel")}>
                     {tr("admin_community_import_inbox_cancel_remaining")}
                   </AdminActionButton>
                 ) : null}

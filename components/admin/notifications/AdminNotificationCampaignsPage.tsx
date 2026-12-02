@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { BOARD_LABEL, parseCustomerCenterContentType } from "@/lib/notices/customer-center-content";
 import { adminOperatorRowClassFromNotificationStatus } from "@/lib/admin/admin-operator-row-presentation";
@@ -47,7 +47,10 @@ import {
   type SentRecurrence,
   type SentRowLite,
 } from "@/components/admin/notifications/AdminSentNotificationPanels";
-import { AdminNotificationCampaignCreatePage } from "@/components/admin/notifications/AdminNotificationCampaignCreatePage";
+import {
+  AdminNotificationCampaignCreatePage,
+  type AdminNotificationComposeScope,
+} from "@/components/admin/notifications/AdminNotificationCampaignCreatePage";
 import { AdminFilterSelect } from "@/components/admin/sync-list/AdminFilterSelect";
 import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
@@ -179,7 +182,22 @@ function isArchivable(row: CampaignRow): boolean {
  * 열: 시각 · 제목 · 누르면 열리는 화면 · 받는 사람 · 결과(알림함·푸시) · 열람 · 상태 · 작업.
  * 「삭제」 = 목록에서 지우기(보관 · archived_at) — 회원 알림함에 이미 간 알림은 남고, 「삭제한 알림」에서 되돌린다.
  */
-export function AdminNotificationCampaignsPage() {
+/**
+ * 범위판(예: 정보 공유 `/admin/community/notifications`) — 같은 목록·같은 API. 거를 칸이 없으면 `notice` 로 그 사실을 알린다.
+ * 없으면(공통 `/admin/notifications`) 지금 동작 그대로.
+ */
+export type AdminNotificationListScope = {
+  /** 제목 아래 안내 한 줄 */
+  notice?: ReactNode;
+  /** 「알림 보내기」 창의 범위 (받는 사람 종류 제한) */
+  compose: AdminNotificationComposeScope;
+  /** 알림 상세 링크 앞부분 (예: `/admin/community/notifications`) — 없으면 `/admin/notifications` */
+  detailHrefBase?: string;
+  /** 이벤트 링크 앞부분 (예: `/admin/community/events`) — 없으면 `/admin/platform-events` */
+  eventHrefBase?: string;
+};
+
+export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotificationListScope } = {}) {
   const { t, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const ko = lang !== "en";
@@ -322,14 +340,17 @@ export function AdminNotificationCampaignsPage() {
   }, [load]);
 
   /** 누르면 열리는 화면 — 글 · 이벤트 · 알림 내용 보기 · 앱 화면 · 이전 방식. */
+  const detailBase = scope?.detailHrefBase ?? "/admin/notifications";
+  const eventHref = (eventId: string) =>
+    scope?.eventHrefBase ? `${scope.eventHrefBase}/${encodeURIComponent(eventId)}` : eventEditHref(eventId);
   const destinationLabel = (row: CampaignRow): { text: string; href?: string; muted?: boolean } => {
     const eventId = readLinkedPlatformEventId(row.target_payload);
     if (eventId) {
       const resolved = eventTitleMap[eventId]?.trim();
       // platform_event_unresolved: 원본 확인 불가 (이전 방식과 다른 문구)
       return resolved
-        ? { text: `${tx("admin_notifications_event")} · ${resolved}`, href: eventEditHref(eventId) }
-        : { text: `${tx("admin_notifications_event")} · ${tx("admin_notifications_source_unavailable")}`, href: eventEditHref(eventId), muted: true };
+        ? { text: `${tx("admin_notifications_event")} · ${resolved}`, href: eventHref(eventId) }
+        : { text: `${tx("admin_notifications_event")} · ${tx("admin_notifications_source_unavailable")}`, href: eventHref(eventId), muted: true };
     }
     const contentId = readLinkedContentId(row.target_payload);
     if (contentId) {
@@ -502,6 +523,11 @@ export function AdminNotificationCampaignsPage() {
           {tx("admin_notifications_send_notification")}
         </AdminActionButton>
       </div>
+      {scope?.notice ? (
+        <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-fg" data-admin-notif-scope-notice="1">
+          {scope.notice}
+        </p>
+      ) : null}
       {!sendAction.allowed && sendAction.reason ? (
         <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
           {t("admin_notifications_self_test_send_only_send_disabled", { reason: String(sendAction.reason) })}
@@ -710,7 +736,7 @@ export function AdminNotificationCampaignsPage() {
                     {/* 1366 실측(2026-11-02 09:5x PHT, b96314162): 표 1045 > 칸 1029 — 제목 칸 160(잘린 제목은 title 로 전체). */}
                     <td className="max-w-[160px] px-2 py-3 2xl:max-w-[320px]">
                       <Link
-                        href={`/admin/notifications/${r.id}`}
+                        href={`${detailBase}/${r.id}`}
                         title={r.title}
                         className="block truncate font-medium text-sam-fg hover:underline"
                       >
@@ -725,7 +751,7 @@ export function AdminNotificationCampaignsPage() {
                       {r.resend_of_at !== undefined && readResendOf(r.target_payload) ? (
                         <p className="text-[12px] text-sam-muted">
                           {tx("admin_notifications_resent")} (
-                          <Link href={`/admin/notifications/${encodeURIComponent(readResendOf(r.target_payload))}`} className="hover:underline">
+                          <Link href={`${detailBase}/${encodeURIComponent(readResendOf(r.target_payload))}`} className="hover:underline">
                             {tx("admin_notifications_original")}: {r.resend_of_at ? formatAdminManilaDateTime(r.resend_of_at) : "—"}
                           </Link>
                           )
@@ -789,7 +815,7 @@ export function AdminNotificationCampaignsPage() {
                         ) : null}
                         {/* 보낸 알림 줄 = 「받은 사람 · 다시 보내기」(시안 v3) — 상세는 제목, 삭제는 앞 칸 선택 후 「선택 삭제」. */}
                         {!(st && !rec) && !sentLike ? (
-                          <Link href={`/admin/notifications/${r.id}`} className="text-[13px] text-signature hover:underline" data-admin-notif-manage="1">
+                          <Link href={`${detailBase}/${r.id}`} className="text-[13px] text-signature hover:underline" data-admin-notif-manage="1">
                             {tx("admin_notifications_details")}
                           </Link>
                         ) : null}
@@ -849,6 +875,7 @@ export function AdminNotificationCampaignsPage() {
       {/* 알림 보내기 — 같은 화면의 창(시안 v3). 폼은 수정 화면과 같은 하나(AdminNotificationCampaignCreatePage). */}
       <Modal open={composeOpen} wide onClose={() => setComposeOpen(false)} title={tx("admin_notifications_send_notification")}>
         <AdminNotificationCampaignCreatePage
+          scope={scope?.compose}
           embedded={{
             onClose: () => setComposeOpen(false),
             onDone: (d) => onModalDone({ message: d.message, id: d.id, tab: d.tab }),

@@ -672,6 +672,7 @@ export function AdminCommunityCommentsPage() {
 
       {action ? (
         <CommunityActionSheet
+          moderationReasons={action.kind !== "restore"}
           title={tr("admin_community_comments_sheet_title", { action: tr(ACTION_LABEL[action.kind]) })}
           rows={actionRows}
           notice={

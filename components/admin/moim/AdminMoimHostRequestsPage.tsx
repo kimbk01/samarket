@@ -3,6 +3,7 @@
 /**
  * 모임장 변경 요청 큐 (설계 moim §6 P8 · §8) — 미접속 위임 요청: 모임장 마지막 접속 · 요청자 · 후보 → 승인(지정) / 거절 (사유 필수).
  * 승인 시 서버가 모임장 최근 7일 접속을 다시 확인한다(접속했으면 거부). 승인 → 전체 멤버 알림 · 요청자에게 결과 알림.
+ * 정보 공유 단독 운영 2단계: 기간(PHT 날짜 from/to, 요청 시각) 필터(E11) · 권한 로딩 중 버튼 끔(E3).
  */
 import Link from "next/link";
 import { useState } from "react";
@@ -11,6 +12,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import {
   COMMUNITY_TD,
   CommunityActionSheet,
+  CommunityFilterBar,
   CommunityListBody,
   CommunityListPagination,
   CommunityListShell,
@@ -27,6 +29,7 @@ import {
   MoimAdminTime,
   moimAdminSend,
   moimRoleKey,
+  useMoimAdminCanWrite,
   useMoimSettleBanner,
 } from "@/components/admin/moim/admin-moim-shared";
 
@@ -58,7 +61,8 @@ export function AdminMoimHostRequestsPage() {
   const { t } = useI18n();
   const q = useCommunityListQuery({ statuses: MOIM_ADMIN_HOST_REQUEST_STATUSES, defaults: { status: "requested" }, keepOnReset: { status: true } });
   const status = q.query.status || "requested";
-  const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/moim/host-requests?${q.apiParams({ period: false }).toString()}`);
+  const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/moim/host-requests?${q.apiParams().toString()}`);
+  const canWrite = useMoimAdminCanWrite();
   const rows = state.data?.rows ?? [];
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
   const [decide, setDecide] = useState<{ row: Row; approve: boolean } | null>(null);
@@ -83,6 +87,7 @@ export function AdminMoimHostRequestsPage() {
           tabs={MOIM_ADMIN_HOST_REQUEST_STATUSES.map((s) => ({ value: s, label: t(`admin_moim_host_request_status_${s}` as MessageKey) }))}
         />
       }
+      filterBar={<CommunityFilterBar lq={q} showSearch={false} pending={state.status === "loading"} />}
       footer={<CommunityListPagination lq={q} total={total} disabled={state.status === "loading"} />}
     >
       <CommunityListBody state={state} empty={rows.length === 0} lq={q} onRetry={reload} emptyMessage={t("admin_moim_host_requests_empty")}>
@@ -133,10 +138,10 @@ export function AdminMoimHostRequestsPage() {
                 <td className={COMMUNITY_TD}>
                   {r.status === "requested" ? (
                     <div className="flex flex-wrap gap-1">
-                      <AdminActionButton size="sm" variant="primary" onClick={() => setDecide({ row: r, approve: true })}>
+                      <AdminActionButton size="sm" variant="primary" disabled={!canWrite} onClick={() => setDecide({ row: r, approve: true })}>
                         {t("admin_moim_host_request_approve")}
                       </AdminActionButton>
-                      <AdminActionButton size="sm" variant="danger" onClick={() => setDecide({ row: r, approve: false })}>
+                      <AdminActionButton size="sm" variant="danger" disabled={!canWrite} onClick={() => setDecide({ row: r, approve: false })}>
                         {t("admin_moim_host_request_decline")}
                       </AdminActionButton>
                     </div>

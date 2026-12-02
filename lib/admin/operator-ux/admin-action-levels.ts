@@ -26,6 +26,11 @@ export const ADMIN_ACTION_LEVELS = {
   resume: "L1",
   /** 배달 광고 「검수 시작」 — 상태만 바뀌고 되돌릴 수 있다 (AL-05). */
   reviewStart: "L1",
+  /**
+   * 정보 공유 주제·섹션 삭제 (CTA 표준 §C-0-2 「카테고리·섹션 삭제 = L1, 글 있으면 불가」 · 정보 공유 설계 §5-4 E8).
+   * 글이 있으면 서버가 막는다(`topic_has_posts`·`section_has_posts`) — 범용 `delete`(L3) 대신 이 동작을 쓴다.
+   */
+  communityTaxonomyDelete: "L1",
   // L2 — 회원 영향·금전
   approve: "L2",
   reject: "L2",
@@ -33,6 +38,8 @@ export const ADMIN_ACTION_LEVELS = {
   liftSanction: "L2",
   exposeStart: "L2",
   payout: "L2",
+  /** 정보 공유 포인트 지급·회수 — 설계 v2 §5-4 「포인트 지급/회수(L3)」(Owner 2026-12-02 「계획안 시안대로」): 확인 + 사유 + 회원 재입력 */
+  communityPayout: "L3",
   moneyApprove: "L2",
   pointPolicySave: "L2",
   /** 서비스 운영 설정 켜기·끄기 (런타임 설정 · 휴대폰 인증 서비스 등) — 회원 전체에 영향 */
@@ -69,6 +76,11 @@ export const ADMIN_ACTION_LEVELS = {
   realPointGrant: "L3",
   /** 매장 Coin·Cash 수동 조정 (super_admin · 사유·증빙 필수) — 금전 생성·차감이라 L3 유지. */
   storeBalanceCorrection: "L3",
+  /**
+   * 정보 공유 포인트 정책 저장 (CTA 표준 §C-0-2 「포인트 정책 저장 = L3」 · 정보 공유 설계 §5-4 E8) — 사유 + 정책 이름 재입력.
+   * 공통 포인트 정책 화면(`pointPolicySave` · L2)은 그대로 둔다.
+   */
+  communityPointPolicySave: "L3",
 } as const satisfies Record<string, AdminConfirmLevel>;
 
 export type AdminActionKind = keyof typeof ADMIN_ACTION_LEVELS;

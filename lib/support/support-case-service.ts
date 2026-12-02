@@ -1183,6 +1183,8 @@ export type AdminSupportListQuery = {
   limit?: number;
   /** Row offset for server-side pagination (default 0). */
   offset?: number;
+  /** 같은 조건(탭 제외)으로 탭별 건수도 센다 — 정보 공유 문의 범위판 (`?tabCounts=1` · 범위가 있을 때만) */
+  tabCounts?: boolean;
 };
 
 /** Strip characters that would break a PostgREST `or()` expression. */
@@ -1194,7 +1196,15 @@ export async function listSupportCasesForAdmin(
   sb: SupabaseClient,
   input: AdminSupportListQuery
 ): Promise<
-  | { ok: true; cases: SupportCaseRow[]; total: number; limit: number; offset: number }
+  | {
+      ok: true;
+      cases: SupportCaseRow[];
+      total: number;
+      limit: number;
+      offset: number;
+      /** `input.tabCounts` 일 때만 — 같은 조건(탭 제외)의 탭별 건수, 실패한 탭은 null */
+      tabCounts?: Record<AdminSupportTab, number | null>;
+    }
   | { ok: false; error: string }
 > {
   const limit = Math.min(Math.max(Math.floor(input.limit ?? 50), 1), 200);
@@ -1205,58 +1215,17 @@ export async function listSupportCasesForAdmin(
   const audienceFilter = input.audience ?? legacy?.audience ?? null;
   const assigneeFilter = input.assignee ?? legacy?.assignee ?? null;
   const actionableOldestFirst = tab === "ACTIONABLE";
-  let query = sb
-    .from("support_cases")
-    .select("*", { count: "exact" })
-    .order("last_message_at", { ascending: actionableOldestFirst })
-    .order("id", { ascending: true })
-    .range(offset, offset + limit - 1);
-  // 탭 상태 = 처리 대기 레지스트리·통합 대시보드 「고객지원 미처리」와 같은 필터 함수
-  query = applySupportCaseTabFilter(query, tab);
 
-  if (audienceFilter === "MEMBER" || audienceFilter === "OWNER") {
-    query = query.eq("audience", audienceFilter);
-  }
-  // `?group=trade|community` 는 도메인 범위(scope)다 — 같은 값을 카테고리 그룹(category = TRADE 만)으로 겹쳐 걸면
-  // 범위에 속한 다른 카테고리 문의(예: AD 카테고리의 거래 홍보 주문 문의)가 빠진다. 범위가 있으면 범위만 쓴다.
-  const group = input.scope ? null : getSupportCategoryGroup(input.group);
-  if (group) query = query.in("category", [...group.categories]);
-  if (assigneeFilter === "UNASSIGNED") {
-    query = query.is("assigned_admin_id", null);
-  } else if (assigneeFilter === "ME" && input.adminUserId) {
-    query = query.eq("assigned_admin_id", input.adminUserId);
-  }
-  if (input.stale) {
-    query = query.lt("last_message_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
-  }
-
-  if (input.referenceType) query = query.eq("reference_type", input.referenceType);
-  if (input.referenceId && isUuid(input.referenceId)) query = query.eq("reference_id", input.referenceId);
-  if (input.ownerStoreId && isUuid(input.ownerStoreId)) query = query.eq("owner_store_id", input.ownerStoreId);
-  if (input.scope === "community" || input.scope === "trade") {
-    // 홍보 주문 참조는 주문 도메인으로 나눈다 (거래 Admin 설계 v2 §G-4) — DB 계산 열로 판정 (주문 수 상한 없음)
-    query = input.scope === "community" ? query.or(supportCommunityScopeOrFilter()) : query.or(supportTradeScopeOrFilter());
-  }
-  if (input.kind === "appeal") {
-    // 거래·커뮤니티 문의 화면은 각 범위의 이의신청 · 중앙 고객지원(범위 없음)은 전 도메인 이의신청 (G-07)
-    query = query.or(
-      input.scope === "trade"
-        ? supportTradeAppealOrFilter()
-        : input.scope === "community"
-          ? supportAppealOrFilter()
-          : supportAllDomainAppealOrFilter()
-    );
-  }
-
+  // 검색어 → `or()` 식 (이름·매장 찾기는 한 번만 — 목록·탭 건수가 같은 식을 쓴다)
   const search = (input.search ?? "").trim();
+  let searchOr: string | null = null;
+  let searchPublicNo: string | null = null;
   if (search) {
     if (isUuid(search)) {
       // CUT D — match case id, business reference, or Owner store context
-      query = query.or(
-        `id.eq.${search},reference_id.eq.${search},owner_store_id.eq.${search},requester_user_id.eq.${search}`
-      );
+      searchOr = `id.eq.${search},reference_id.eq.${search},owner_store_id.eq.${search},requester_user_id.eq.${search}`;
     } else if (/^SC-\d+$/i.test(search)) {
-      query = query.ilike("public_case_no", search);
+      searchPublicNo = search;
     } else {
       // Console redesign — customer name / email / store name / first words.
       const token = sanitizeSearchToken(search);
@@ -1275,19 +1244,98 @@ export async function listSupportCasesForAdmin(
         const ors = [`initial_summary.ilike.${like}`, `subject.ilike.${like}`];
         if (personIds.length) ors.push(`requester_user_id.in.(${personIds.join(",")})`);
         if (storeIds.length) ors.push(`owner_store_id.in.(${storeIds.join(",")})`);
-        query = query.or(ors.join(","));
+        searchOr = ors.join(",");
       }
     }
   }
 
-  const { data, error, count } = await query;
+  /** 탭을 뺀 모든 조건 — 목록과 탭 건수(`tabCounts`)가 같은 함수를 쓴다 (조건이 갈라지지 않게) */
+  // PostgREST 필터 빌더는 select 종류(목록·head count)마다 타입이 달라 제네릭으로 받는다
+  const applyFilters = <Q,>(q: Q): Q => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let query = q as any;
+    if (audienceFilter === "MEMBER" || audienceFilter === "OWNER") {
+      query = query.eq("audience", audienceFilter);
+    }
+    // `?group=trade|community` 는 도메인 범위(scope)다 — 같은 값을 카테고리 그룹(category = TRADE 만)으로 겹쳐 걸면
+    // 범위에 속한 다른 카테고리 문의(예: AD 카테고리의 거래 홍보 주문 문의)가 빠진다. 범위가 있으면 범위만 쓴다.
+    const group = input.scope ? null : getSupportCategoryGroup(input.group);
+    if (group) query = query.in("category", [...group.categories]);
+    if (assigneeFilter === "UNASSIGNED") {
+      query = query.is("assigned_admin_id", null);
+    } else if (assigneeFilter === "ME" && input.adminUserId) {
+      query = query.eq("assigned_admin_id", input.adminUserId);
+    }
+    if (input.stale) {
+      query = query.lt("last_message_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString());
+    }
+
+    if (input.referenceType) query = query.eq("reference_type", input.referenceType);
+    if (input.referenceId && isUuid(input.referenceId)) query = query.eq("reference_id", input.referenceId);
+    if (input.ownerStoreId && isUuid(input.ownerStoreId)) query = query.eq("owner_store_id", input.ownerStoreId);
+    if (input.scope === "community" || input.scope === "trade") {
+      // 홍보 주문 참조는 주문 도메인으로 나눈다 (거래 Admin 설계 v2 §G-4) — DB 계산 열로 판정 (주문 수 상한 없음)
+      query = input.scope === "community" ? query.or(supportCommunityScopeOrFilter()) : query.or(supportTradeScopeOrFilter());
+    }
+    if (input.kind === "appeal") {
+      // 거래·커뮤니티 문의 화면은 각 범위의 이의신청 · 중앙 고객지원(범위 없음)은 전 도메인 이의신청 (G-07)
+      query = query.or(
+        input.scope === "trade"
+          ? supportTradeAppealOrFilter()
+          : input.scope === "community"
+            ? supportAppealOrFilter()
+            : supportAllDomainAppealOrFilter()
+      );
+    }
+    if (searchOr) query = query.or(searchOr);
+    else if (searchPublicNo) query = query.ilike("public_case_no", searchPublicNo);
+    return query as Q;
+  };
+
+  const listQuery = applyFilters(
+    // 탭 상태 = 처리 대기 레지스트리·통합 대시보드 「고객지원 미처리」와 같은 필터 함수
+    applySupportCaseTabFilter(
+      sb
+        .from("support_cases")
+        .select("*", { count: "exact" })
+        .order("last_message_at", { ascending: actionableOldestFirst })
+        .order("id", { ascending: true })
+        .range(offset, offset + limit - 1),
+      tab
+    )
+  );
+
+  // 탭 건수 (정보 공유 범위판 · 독립 재감사 2026-12-02) — 같은 조건으로 탭마다 head count, 목록과 병렬. 실패한 탭은 null.
+  const tabCountsPromise: Promise<Record<AdminSupportTab, number | null> | undefined> = input.tabCounts
+    ? Promise.all(
+        ADMIN_SUPPORT_TABS.map(async (t) => {
+          try {
+            const { count, error } = await applyFilters(
+              applySupportCaseTabFilter(sb.from("support_cases").select("id", { count: "exact", head: true }), t)
+            );
+            return [t, error ? null : (count ?? 0)] as const;
+          } catch {
+            return [t, null] as const;
+          }
+        })
+      ).then((pairs) => Object.fromEntries(pairs) as Record<AdminSupportTab, number | null>)
+    : Promise.resolve(undefined);
+
+  const [{ data, error, count }, tabCounts] = await Promise.all([listQuery, tabCountsPromise]);
   if (error) {
     if (isMissingSupportTable(error.message ?? "")) return { ok: false, error: "missing_table" };
     console.error("[support] admin_cases_fetch_failed", { error: error.message });
     return { ok: false, error: "cases_fetch_failed" };
   }
   const cases = (data ?? []) as SupportCaseRow[];
-  return { ok: true, cases, total: count ?? offset + cases.length, limit, offset };
+  return {
+    ok: true,
+    cases,
+    total: count ?? offset + cases.length,
+    limit,
+    offset,
+    ...(tabCounts ? { tabCounts } : {}),
+  };
 }
 
 /** Console tab badges — global per-status counts (independent of secondary filters). */

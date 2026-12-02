@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 /**
  * 커뮤니티 게시글 목록 (설계 §C-5 · §C-0-1 목록 화면 틀).
  * 탭(공개/관리자 숨김/삭제됨/신고 있음/전체) · 검색(제목·본문) · 카테고리 · 작성 구분 · 작성자 · 기간(PHT) · 페이지(20/50/100) — 모두 URL.
@@ -94,6 +96,10 @@ const TABS = [
   { value: "all", labelKey: "common_all" },
 ] as const satisfies readonly { value: string; labelKey: MessageKey }[];
 
+/** 게시글 탭 중 다른 화면·거름으로 가는 탭 (설계 v2 §5-2) */
+const POSTS_TAB_NOTICES = "__notices";
+const POSTS_TAB_IMPORTED = "__imported";
+
 const ORIGIN_OPTIONS = [
   { value: "", labelKey: "common_all" },
   { value: "member", labelKey: "admin_community_posts_origin_member" },
@@ -124,6 +130,7 @@ export function AdminPostsPageContent() {
   const ko = language !== "en";
   const { get, set } = useCommunityQueryState();
   const lq = useCommunityListQuery({ extras: POST_EXTRAS });
+  const router = useRouter();
   const { selfHref } = lq;
   const page = lq.query.page;
   const pageSize = lq.query.size;
@@ -590,13 +597,29 @@ export function AdminPostsPageContent() {
         banner={<AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />}
         tabs={
           <CommunityTabs
-            tabs={TABS.map((x) => ({
-              value: x.value,
-              label: t(x.labelKey),
-              count: x.value === tab && !loading ? total : (tabCounts?.[x.value] ?? null),
-            }))}
-            value={tab}
-            onChange={(v) => set({ tab: v, status: null, reportedOnly: null, reported: null })}
+            tabs={[
+              ...TABS.map((x) => ({
+                value: x.value,
+                label: t(x.labelKey),
+                // 「가져온 글」 보기에서는 서버 건수가 출처 거름이 걸린 값이라 다른 탭 숫자를 숨긴다(누르면 출처 거름이 풀림)
+                count: origin === "imported" ? null : x.value === tab && !loading ? total : (tabCounts?.[x.value] ?? null),
+              })),
+              { value: POSTS_TAB_NOTICES, label: t("admin_menu_community_notices"), count: null },
+              { value: POSTS_TAB_IMPORTED, label: t("admin_community_posts_origin_imported"), count: origin === "imported" && !loading ? total : null },
+            ]}
+            value={origin === "imported" ? POSTS_TAB_IMPORTED : tab}
+            onChange={(v) => {
+              // 설계 v2 §5-2 「게시글(탭: 게시 중·숨김·삭제·공지·고정·가져온 글·신고된 글)」 — 공지·고정은 같은 메뉴의 공지 화면, 가져온 글은 출처 거름
+              if (v === POSTS_TAB_NOTICES) {
+                router.push("/admin/community/notices");
+                return;
+              }
+              if (v === POSTS_TAB_IMPORTED) {
+                lq.patch({ extras: { origin: "imported" } });
+                return;
+              }
+              set({ tab: v, status: null, reportedOnly: null, reported: null, origin: null });
+            }}
           />
         }
         filterBar={filterBar}
@@ -613,6 +636,7 @@ export function AdminPostsPageContent() {
 
       {sheet === "hide" || sheet === "soft_delete" ? (
         <CommunityActionSheet
+          moderationReasons
           title={sheet === "hide" ? t("admin_community_posts_sheet_hide_title", { n }) : t("admin_community_posts_sheet_delete_title", { n })}
           rows={sheetRows}
           notice={
@@ -649,11 +673,17 @@ export function AdminPostsPageContent() {
       ) : null}
       {sheet === "hard_delete" ? (
         <CommunityActionSheet
+          moderationReasons
           title={t("admin_community_posts_sheet_hard_title", { n })}
           rows={sheetRows}
           notice={t("admin_community_posts_sheet_hard_notice")}
           reason={{ minLength: 2, placeholder: t("admin_community_posts_hard_reason_placeholder") }}
-          retypeValue={t("admin_community_posts_hard_delete_btn")}
+          // L3 재입력 = 대상명 (설계 v2 §5-4 · E2): 1건이면 글 제목, 여러 건이면 건수(숫자)
+          retypeValue={
+            selectedRows.length === 1
+              ? (selectedRows[0]?.title?.trim() || selectedRows[0]?.id || String(n)).slice(0, 40)
+              : String(n)
+          }
           destructive
           confirmLabel={t("admin_community_posts_hard_delete_btn")}
           onSubmit={(reason) => runHardDelete(reason)}

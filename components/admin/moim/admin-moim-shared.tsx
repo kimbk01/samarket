@@ -8,8 +8,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
+import { useAdminMe } from "@/hooks/useAdminMe";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { isSuperAdminFromSnapshot } from "@/lib/admin-auth/admin-me-context";
 import { adminAccessActorFromMe } from "@/lib/admin/access/admin-access-ui";
 import { canAccessAdminRoute } from "@/lib/admin/access/admin-route-access";
@@ -31,6 +32,15 @@ export function useMoimAdminAccess() {
   const snapshot = useAdminShell().adminMe;
   const isSuperAdmin = isSuperAdminFromSnapshot(snapshot);
   return { isSuperAdmin, known: Boolean(snapshot) };
+}
+
+/**
+ * 쓰기 버튼 사용 가능 여부 (정보 공유 단독 운영 2단계 E3) — 다른 정보 공유 화면과 같은 방식(`useAdminMe` · 권한 로딩 중 = 끔).
+ * 권한 키 `moim` (접근표 `/admin/community/moims` · 서버 가드 `requireAdminPermission("moim")` 와 같은 키). 최고관리자는 항상 허용.
+ */
+export function useMoimAdminCanWrite(): boolean {
+  const { loading, hasPermission } = useAdminMe();
+  return !loading && hasPermission("moim");
 }
 
 /**
@@ -245,26 +255,19 @@ export function MoimAdminNote({ children }: { children: ReactNode }) {
   return <p className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[12px] text-sam-muted">{children}</p>;
 }
 
-export type MoimAdminBannerState = { ok: boolean; message: string } | null;
+export type MoimAdminBannerState = { ok: boolean; message: string; tone?: "warning" } | null;
 
-/** 조치 결과 안내 — 완료(초록) · 다른 관리자가 먼저 처리/대상 없음(빨강, 화면은 새로 불러옴) */
+/**
+ * 조치 결과 안내 — 표준 `AdminResultBanner` 하나로 그린다 (정보 공유 설계 v2 §5-4 공통 · E4).
+ * 완료 = 초록 · 다른 관리자가 먼저 처리·대상 없음 = 노랑(화면은 새로 불러옴) · 실패 = 빨강.
+ */
 export function MoimAdminBanner({ state, onClose }: { state: MoimAdminBannerState; onClose: () => void }) {
-  const { t } = useI18n();
+  const { language } = useI18n();
   if (!state) return null;
-  return (
-    <div
-      role={state.ok ? "status" : "alert"}
-      className={[
-        "flex items-start justify-between gap-3 rounded-ui-rect border px-3 py-2 text-[13px] text-sam-fg",
-        state.ok ? "border-sam-success bg-sam-success-soft" : "border-sam-danger bg-sam-danger-soft",
-      ].join(" ")}
-    >
-      <span>{state.message}</span>
-      <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={onClose}>
-        {t("admin_moim_close")}
-      </AdminActionButton>
-    </div>
-  );
+  const result = state.ok
+    ? ({ ok: true, message: state.message, ...(state.tone === "warning" ? { tone: "warning" as const } : {}) } as const)
+    : ({ ok: false, code: "error", message: state.message } as const);
+  return <AdminResultBanner ko={language !== "en"} result={result} onClose={onClose} />;
 }
 
 /** 조치 시트 결과 → 안내 + 다시 불러오기 */
@@ -272,7 +275,12 @@ export function useMoimSettleBanner(reload: () => void) {
   const { t } = useI18n();
   const [banner, setBanner] = useState<MoimAdminBannerState>(null);
   const settle = (kind: "done" | "stale" | "gone") => {
-    setBanner({ ok: kind === "done", message: t(kind === "done" ? "admin_moim_done" : kind === "stale" ? "admin_moim_stale" : "admin_moim_gone") });
+    // 409·404 = 오류가 아니라 「이미 바뀜」 — 노란 안내 (설계 v2 §5-4 공통 409)
+    setBanner(
+      kind === "done"
+        ? { ok: true, message: t("admin_moim_done") }
+        : { ok: true, tone: "warning", message: t(kind === "stale" ? "admin_moim_stale" : "admin_moim_gone") }
+    );
     reload();
   };
   return { banner, setBanner, settle, node: <MoimAdminBanner state={banner} onClose={() => setBanner(null)} /> };

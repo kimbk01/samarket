@@ -37,8 +37,7 @@ export const adminCommunityR4Messages = {
     admin_community_post_image_delete: "Delete image",
     admin_community_post_image_delete_title: "Delete attached image",
     admin_community_post_image_delete_target: "Image",
-    admin_community_post_image_delete_notice:
-      "Removes this image from the post (including inline body images). The file is deleted only if nothing else uses it; images kept in the edit history are retained as evidence. The author is notified of the admin edit.",
+    admin_community_post_image_delete_notice: "Removes this image from the post (including inline body images). The file is deleted only if nothing else uses it; images kept in the edit history are retained as evidence. The author is notified of the admin edit.",
     admin_community_post_image_delete_reason_placeholder: "e.g. photo shows personal information",
     admin_community_post_image_delete_done: "Image deleted.",
     admin_community_post_image_delete_dirty: "Save or cancel the unsaved edit first.",

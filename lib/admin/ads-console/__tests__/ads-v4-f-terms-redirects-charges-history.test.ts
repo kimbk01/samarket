@@ -84,8 +84,9 @@ describe("7-18 · 7-19 옛 주소 넘김 — 거름 값 유지", () => {
       "/admin/advertising/charges?charge=cash"
     );
   });
-  it("포인트 충전 3곳 → 충전 승인 포인트 탭 하나", () => {
-    for (const r of ["/admin/point-charges", "/admin/trade/point-charges", "/admin/community/point-charges"] as const) {
+  // 정보 공유 `/admin/community/point-charges` 는 넘기지 않고 범위판으로 연다 (정보 공유 설계 v2 §5-2 · 2026-12-02)
+  it("포인트 충전 옛 주소 2곳 → 충전 승인 포인트 탭 하나", () => {
+    for (const r of ["/admin/point-charges", "/admin/trade/point-charges"] as const) {
       expect(adsConsoleLegacyRedirectHref(r, {})).toBe("/admin/advertising/charges?charge=point");
     }
     expect(adsConsoleLegacyRedirectHref("/admin/point-charges", { status: "open" })).toBe("/admin/advertising/charges?charge=point");

@@ -78,7 +78,8 @@ describe("ARO-OPS-UX-002-B1 delete semantics", () => {
     expect(posts).toContain("data-admin-mgmt-row-soft-delete");
     expect(posts).toContain("data-admin-mgmt-hard-delete");
     expect(posts).toContain("/api/admin/community/engine/posts/bulk-delete");
-    expect(posts).toContain('retypeValue={t("admin_community_posts_hard_delete_btn")}');
+    // 정보 공유 설계 v2 §5-4 · E2 (Owner 2026-12-02 「계획안대로」): L3 재입력 = 대상명 — 1건이면 글 제목, 여러 건이면 건수
+    expect(posts).toMatch(/retypeValue=\{\s*selectedRows\.length === 1/);
     expect(translate("ko", "admin_community_posts_hard_delete_btn")).toBe("영구 삭제");
     expect(posts).toMatch(/disabled=\{!isSuperAdmin\}/);
     expect(posts).toContain("COMMUNITY_HARD_DELETE_BLOCK_KEY");

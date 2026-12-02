@@ -195,6 +195,9 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "충전 승인의 회원 포인트 탭(AdminPointChargeListPage) — point 키 없으면 그 탭만 권한 없음 표시, Cash 탭은 그대로",
   "/admin/advertising/charges → /api/admin/business-cash-charges":
     "충전 승인의 매장 Cash 탭(AdminDeliveryAdCashChargeQueuePage) — business 키 없으면 그 탭만 권한 없음 표시, 포인트 탭은 그대로",
+  // 정보 공유 › 충전 신청 범위판 (설계 v2 §5-2 · 2026-12-02): 같은 충전 승인 부품을 회원 포인트(point)로 고정
+  "/admin/community/point-charges → /api/admin/business-cash-charges":
+    "범위판은 Cash 탭을 숨기고 page.tsx 가 charge=point 로 고정 — Cash 목록 API 는 charge=cash 일 때만 부르므로 이 주소에서는 부르지 않음",
   "/admin/customer-platform → /api/admin/community-reports":
     "신고 목록의 피드 신고 출처 — 거래 신고와 합산, 피드 출처 실패 시 거래 신고만 표시(AdminReportListPage)",
   "/admin/customer-platform → /api/admin/point-charges":

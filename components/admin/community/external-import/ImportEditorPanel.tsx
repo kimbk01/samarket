@@ -6,6 +6,9 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { allowsFullContent, allowsHiddenAttribution, RIGHTS_LABEL } from "@/lib/community-operator-import/rights";
 import type { OperatorContentBlock, OperatorDraftEdit } from "@/lib/community-operator-import/types";
 import { VerdictBadge } from "./ImportSourcesPanel";
@@ -75,7 +78,14 @@ type Props = {
 };
 
 export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
-  const { t: tr } = useI18n();
+  const { t: tr, language } = useI18n();
+  const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 버튼 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community` = community("content"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const noPermTitle = canContent ? undefined : tr("admin_info_share_c_no_perm_content");
+  /** 409(다른 관리자 선처리 · 정보 공유 설계 §4-5 E9) — 노란 결과 배너 */
+  const [stale, setStale] = useState(false);
   const [data, setData] = useState<DetailPayload | null>(null);
   const [edit, setEdit] = useState<OperatorDraftEdit | null>(null);
   const [preview, setPreview] = useState<PublishContent | null>(null);
@@ -145,6 +155,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
   const save = async (action: "save" | "preview") => {
     setBusy(action);
     setMsg(null);
+    setStale(false);
     try {
       const r = await call<{ preview: PublishContent }>("/drafts", { body: { article: a, edit, action } });
       setPreview(r.preview);
@@ -165,7 +176,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     const policyNow = edit.contentPolicy ?? data.source.contentPolicy;
     const c = await confirmAdminAction({
       level: adminActionLevel("save"),
-      ko: true,
+      ko,
       title: published ? tr("admin_community_import_editor_confirm_update_title") : tr("admin_community_import_editor_confirm_publish_title"),
       description: `${tr("admin_community_import_editor_confirm_desc", {
         topic: topic?.name ?? "-",
@@ -179,6 +190,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     if (!c.ok) return;
     setBusy("publish");
     setMsg(null);
+    setStale(false);
     try {
       const r = await call<{ postId: string; mode: string; imageCount: number; topicSlug: string; warnings: string[] }>("/publish", {
         body: { article: a, edit, mode: published ? "update" : "create", acceptPartial },
@@ -209,7 +221,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     const postLabel = post.title?.trim() || post.id;
     const c = await confirmAdminAction({
       level: adminActionLevel(status === "deleted" ? "delete" : status === "hidden" ? "sanction" : "resume"),
-      ko: true,
+      ko,
       title:
         status === "deleted"
           ? tr("admin_community_import_editor_confirm_delete_title")
@@ -232,14 +244,22 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     if (!c.ok) return;
     setBusy("status");
     setMsg(null);
+    setStale(false);
     try {
+      // 화면이 읽은 글 버전(updated_at)을 함께 보낸다 — 게시글 API 가 조건부 UPDATE 로 처리하고, 다르면 409.
       const res = await fetch(`/api/admin/community/engine/posts/${encodeURIComponent(post.id)}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(c.reason ? { status, reason: c.reason } : { status }),
+        body: JSON.stringify({ status, expectedUpdatedAt: post.updatedAt, ...(c.reason ? { reason: c.reason } : {}) }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.status === 409 && (j.error === "conflict" || j.error === "stale")) {
+        setStale(true);
+        onChanged();
+        setReloadToken((n) => n + 1);
+        return;
+      }
       if (!res.ok || !j.ok) throw new Error(j.error || `HTTP ${res.status}`);
       setMsg({ tone: "ok", text: tr("admin_community_import_editor_status_changed", { status: postStatusLabel(status) }) });
       onChanged();
@@ -297,17 +317,17 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
               {tr("admin_community_import_editor_post_admin")}
             </AdminActionLink>
             {post.status === "active" ? (
-              <AdminActionButton variant="warning" disabled={!!busy} onClick={() => void setPostStatus("hidden")}>
+              <AdminActionButton variant="warning" disabled={!!busy || !canContent} title={noPermTitle} onClick={() => void setPostStatus("hidden")}>
                 {tr("admin_community_import_editor_hide")}
               </AdminActionButton>
             ) : (
-              <AdminActionButton variant="neutral" disabled={!!busy} onClick={() => void setPostStatus("active")}>
+              <AdminActionButton variant="neutral" disabled={!!busy || !canContent} title={noPermTitle} onClick={() => void setPostStatus("active")}>
                 {tr(post.status === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_import_editor_restore")}
               </AdminActionButton>
             )}
             {post.status !== "deleted" ? (
               // 삭제 = 상태 변경(「복구」로 되돌릴 수 있음) · CTA 표준 §C-0-2 위험 색 (정보 공유 단독 운영 2단계)
-              <AdminActionButton variant="danger" disabled={!!busy} onClick={() => void setPostStatus("deleted")}>
+              <AdminActionButton variant="danger" disabled={!!busy || !canContent} title={noPermTitle} onClick={() => void setPostStatus("deleted")}>
                 {tr("admin_community_import_editor_delete")}
               </AdminActionButton>
             ) : null}
@@ -475,6 +495,11 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
       </div>
 
       <div className="shrink-0 border-t border-sam-border px-3 py-2 space-y-1.5 bg-sam-surface">
+        <AdminResultBanner
+          ko={ko}
+          result={stale ? { ok: true, tone: "warning", message: tr("admin_info_share_c_stale_reloaded") } : null}
+          onClose={() => setStale(false)}
+        />
         {msg ? <p className={`text-xs break-words ${msg.tone === "err" ? "text-sam-danger" : "text-sam-success"}`}>{msg.text}</p> : null}
         {q?.verdict === "PARTIAL" ? (
           <label className="flex items-center gap-1 text-[12px] text-sam-muted">
@@ -483,12 +508,13 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
           </label>
         ) : null}
         <div className="flex flex-wrap gap-2">
-          <AdminActionButton variant="secondary" disabled={!!busy} onClick={() => void save("save")}>
+          <AdminActionButton variant="secondary" disabled={!!busy || !canContent} title={noPermTitle} onClick={() => void save("save")}>
             {busy === "save" ? tr("admin_community_import_editor_saving") : tr("admin_community_import_editor_save_draft")}
           </AdminActionButton>
           <AdminActionButton
             variant="primary"
-            disabled={!!busy || !topic || q?.verdict === "FAILED" || (q?.verdict === "PARTIAL" && !acceptPartial)}
+            disabled={!!busy || !canContent || !topic || q?.verdict === "FAILED" || (q?.verdict === "PARTIAL" && !acceptPartial)}
+            title={noPermTitle}
             onClick={() => void publish()}
           >
             {busy === "publish" ? tr("admin_community_import_editor_processing") : published ? tr("admin_community_import_editor_update_post") : tr("admin_community_import_editor_publish_to_dibay")}

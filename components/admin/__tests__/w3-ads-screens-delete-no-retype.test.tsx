@@ -25,7 +25,6 @@ const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
 const SCREENS: Array<[string, string[]]> = [
   ["components/admin/trade/promotions/TradePromotionsPage.tsx", ['kind="trade_promotion"']],
-  ["components/admin/community/promotions/AdminCommunityPromotionsPage.tsx", ['kind="community_promotion"']],
   ["components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx", ['"delivery_banner"', '"delivery_sponsored"']],
   ["components/admin/my/AdminMyBannersPage.tsx", ['kind="my_banner"']],
   ["components/admin/launch-intro/LaunchIntroAdminPage.tsx", ['kind="intro"']],

@@ -102,7 +102,9 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 
 /**
  * DELETE /api/admin/community/engine/posts/:postId/pin
- * body: { reason?: string } → 200 { ok, post, unchanged? }
+ * body: { reason?: string, expectedUpdatedAt?: string } → 200 { ok, post, unchanged? } · 409 { error:'stale', post }
+ * `expectedUpdatedAt`(화면이 읽은 글 버전)이 오면 조건부 UPDATE 로 해제하고 버전을 전진시킨다 — 0행이면 409 `stale`
+ * (정보 공유 설계 §4-5 E9). 안 보내는 화면(게시글 상세)은 기존 동작 그대로.
  */
 export async function DELETE(req: NextRequest, ctx: Ctx) {
   const admin = await requireCommunityAdmin("content");
@@ -114,24 +116,28 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
 
   const body = (await readJson(req)) ?? {};
   const reason = normalizeCommunityAdminReason(body.reason);
+  const expectedUpdatedAt =
+    typeof body.expectedUpdatedAt === "string" && body.expectedUpdatedAt.trim() ? body.expectedUpdatedAt.trim() : null;
 
   const { data: before } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
   if (!before) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
   const b = before as Record<string, unknown>;
   invalidateCommunityPostDetailSharedCache([id]);
-  if (!b.pinned_at) return NextResponse.json({ ok: true, post: before, unchanged: true });
+  if (!b.pinned_at && !expectedUpdatedAt) return NextResponse.json({ ok: true, post: before, unchanged: true });
 
-  const { data: after, error } = await sb
+  // 조건부 UPDATE — 화면 버전이 왔으면 그 버전일 때만 해제하고 버전을 전진시킨다 (community_posts 는 상태 변경 때만 트리거가 갱신).
+  let q = sb
     .from("community_posts")
-    .update({ ...COMMUNITY_POST_PIN_CLEAR_PATCH })
+    .update(expectedUpdatedAt ? { ...COMMUNITY_POST_PIN_CLEAR_PATCH, updated_at: new Date().toISOString() } : { ...COMMUNITY_POST_PIN_CLEAR_PATCH })
     .eq("id", id)
-    .not("pinned_at", "is", null)
-    .select(PIN_ROW_SELECT)
-    .maybeSingle();
+    .not("pinned_at", "is", null);
+  if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
+  const { data: after, error } = await q.select(PIN_ROW_SELECT).maybeSingle();
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   if (!after) {
     const { data: fresh } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
     invalidateCommunityPostDetailSharedCache([id]);
+    if (expectedUpdatedAt) return NextResponse.json({ ok: false, error: "stale", post: fresh ?? null }, { status: 409 });
     return NextResponse.json({ ok: true, post: fresh ?? null, unchanged: true });
   }
 

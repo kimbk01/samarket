@@ -70,6 +70,8 @@ import {
   AdsConsoleFilterPanel,
   AdsConsoleFilterRow,
 } from "@/components/admin/ads-console/AdsConsoleFilters";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleLockedNewHref, adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 const k = (s: string) => s as MessageKey;
 
@@ -131,7 +133,11 @@ function versionPayload(row: { version?: { lifecycle: string; updatedAt: string 
 }
 
 
-export function AdsConsoleListPage() {
+/**
+ * `lockedDomain` = 범위판(정보 공유 작업 공간 `/admin/community/ads`) — 요청에 항상 `domain=<고정값>` · 도메인 거름 줄 숨김 ·
+ * 「광고 등록」은 범위판 등록 화면으로. 없으면 공통 화면(`/admin/advertising/ads`) 동작 그대로.
+ */
+export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
@@ -176,6 +182,7 @@ export function AdsConsoleListPage() {
     try {
       const q = new URLSearchParams(query);
       q.set("lang", lang);
+      if (lockedDomain) q.set("domain", lockedDomain);
       const res = await fetch(`/api/admin/ads-console/list?${q.toString()}`, {
         credentials: "include",
         cache: "no-store",
@@ -199,7 +206,7 @@ export function AdsConsoleListPage() {
         setLoading(false);
       }
     }
-  }, [query, lang]);
+  }, [query, lang, lockedDomain]);
 
   useEffect(() => {
     void load();
@@ -395,13 +402,15 @@ export function AdsConsoleListPage() {
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-list="1">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <AdminPageHeader titleKey="ads_console_menu_all" descriptionKey="ads_console_list_desc" />
-        <AdminActionLink href="/admin/advertising/new" variant="primary">
+        <AdminActionLink href={lockedDomain ? adsConsoleLockedNewHref(lockedDomain) : "/admin/advertising/new"} variant="primary">
           {t(k("ads_console_c2_new_title"))}
         </AdminActionLink>
       </div>
 
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
+
       <AdsConsoleFilterPanel>
-        {FILTERS.map((f) => {
+        {(lockedDomain ? FILTERS.filter((f) => f.param !== "domain") : FILTERS).map((f) => {
           const current = sp.get(f.param);
           const values = f.values as readonly string[];
           return (
@@ -552,7 +561,7 @@ export function AdsConsoleListPage() {
                     const daysLeft = adsConsoleDaysLeft(r, nowMs);
                     const location = adsConsoleLocationLabel(r, ko);
                     const money = formatAdsConsoleMoney(r.currency, r.payAmount, lang);
-                    const href = adsConsoleDetailHref(r.kind, r.id);
+                    const href = adsConsoleScopedHref(adsConsoleDetailHref(r.kind, r.id), lockedDomain);
                     const { edit, toggle, menu } = adsConsoleListRowButtons(r);
                     const advertiser = adsConsoleAdvertiserNameKey(r);
                     const menuOpen = openMenu === key;
@@ -627,7 +636,7 @@ export function AdsConsoleListPage() {
                           <div className="flex items-center justify-end gap-1.5">
                             {edit ? (
                               edit.enabled && edit.href ? (
-                                <AdminActionLink href={edit.href} size="sm" variant="secondary" data-ads-console-row-action="edit">
+                                <AdminActionLink href={adsConsoleScopedHref(edit.href, lockedDomain)} size="sm" variant="secondary" data-ads-console-row-action="edit">
                                   {actionLabel(edit)}
                                 </AdminActionLink>
                               ) : (
@@ -670,7 +679,7 @@ export function AdsConsoleListPage() {
                                 <div key={b.action}>
                                   {b.mode === "link" && b.enabled && b.href ? (
                                     <AdminActionLink
-                                      href={b.href}
+                                      href={adsConsoleScopedHref(b.href, lockedDomain)}
                                       size="sm"
                                       variant="quiet"
                                       className="w-full justify-start"

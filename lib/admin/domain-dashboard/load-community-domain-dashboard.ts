@@ -168,7 +168,7 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
       { id: "support", labelKo: "문의 목록", labelEn: "Inquiries", href: "/admin/community/support?status=waiting", frequency: "FREQUENT" },
     ],
     contextEntries: [
-      { id: "promo", labelKo: "상위노출", labelEn: "Top exposure", href: "/admin/advertising/ads?domain=community&group=promotion", frequency: "OCCASIONAL" },
+      { id: "promo", labelKo: "상위노출", labelEn: "Top exposure", href: "/admin/community/ads?group=promotion", frequency: "OCCASIONAL" },
       { id: "points", labelKo: "포인트 내역", labelEn: "Point ledger", href: "/admin/community/points", frequency: "OCCASIONAL" },
       { id: "point", labelKo: "포인트 정책", labelEn: "Point policies", href: ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH, frequency: "CONFIGURATION" },
       { id: "stats", labelKo: "운영 통계", labelEn: "Statistics", href: "/admin/community/stats", frequency: "OCCASIONAL" },

@@ -101,8 +101,11 @@ type PostDetail = {
 type Sheet = "hide" | "delete" | "restore" | "save" | "pin" | "unpin" | "image_delete" | null;
 type DetailTab = "edit" | "revisions" | "records";
 
-/** 정보 공유 상위노출 목록 — 광고 설계 v4 원장 화면(정보 공유로 거름). 옛 `/admin/community/promotions` 는 넘김만 해서 직접 연다 (1단계 · 2026-12-01) */
-const COMMUNITY_PROMOTION_LIST_HREF = "/admin/advertising/ads?domain=community&group=promotion";
+/** 정보 공유 › 광고 (공통) › 광고 목록 범위판 · 상위노출 (설계 v2 §5-1 · B2) — 진행 중 주문이 있으면 그 주문 id 로 검색해 바로 보인다 */
+const COMMUNITY_PROMOTION_LIST_HREF = "/admin/community/ads?group=promotion";
+function communityPromotionHref(orderId?: string | null): string {
+  return orderId ? `${COMMUNITY_PROMOTION_LIST_HREF}&q=${encodeURIComponent(orderId)}` : COMMUNITY_PROMOTION_LIST_HREF;
+}
 
 const FIELD =
   "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg outline-none focus:border-sam-primary disabled:opacity-60";
@@ -423,7 +426,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
                 {p.endAt ? `~ ${pht(p.endAt)}` : ""}
               </span>
             ))}
-            <Link href={COMMUNITY_PROMOTION_LIST_HREF} className="text-sam-info hover:underline">
+            <Link href={communityPromotionHref(promotions.length === 1 ? promotions[0]?.id : null)} className="text-sam-info hover:underline">
               {tr("admin_community_post_detail_link_promotions_view")}
             </Link>
           </span>
@@ -646,6 +649,7 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
 
       {sheet === "hide" || sheet === "delete" ? (
         <CommunityActionSheet
+          moderationReasons
           title={sheet === "hide" ? tr("admin_community_postd_hide_title") : tr("admin_community_postd_delete_title")}
           rows={sheetRows}
           notice={

@@ -22,8 +22,16 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 
-type Banner = { ok: true; message: string } | { ok: false; code: string } | null;
+/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
+type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
+
+/** 저장·삭제 응답이 409 `stale` 인가 (다른 관리자가 먼저 바꿈) */
+function isStale(res: Response, j: { error?: unknown }): boolean {
+  return res.status === 409 && j.error === "stale";
+}
 
 /** 카테고리 API 오류 → 운영자 문구 (원시 오류 노출 금지) */
 function topicErrorText(code: unknown, tr: (key: MessageKey) => string, ko: boolean): string {
@@ -67,6 +75,11 @@ export function AdminCommunityTopicsPage({
 }) {
   const router = useRouter();
   const { t: tr, language } = useI18n();
+  const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 버튼 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community` = community("content"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const noPermTitle = canContent ? undefined : tr("admin_info_share_c_no_perm_content");
   const [topics, setTopics] = useState(initial);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(
     loadError ? { code: loadError, status: 500 } : null
@@ -76,8 +89,14 @@ export function AdminCommunityTopicsPage({
   const fail = (code: unknown) =>
     setBanner({
       ok: false,
-      code: topicErrorText(code, tr, language !== "en"),
+      code: topicErrorText(code, tr, ko),
     });
+  /** 409 — 노란 배너 + 최신 목록 다시 불러오기 */
+  const stale = async () => {
+    setBanner({ ok: true, tone: "warning", message: tr("admin_info_share_c_stale_reloaded") });
+    setEdit(null);
+    await refresh();
+  };
   const defaultPhilifeSectionId = useMemo(
     () =>
       sections.find((s) => normalizeSectionSlug(s.slug) === normalizeSectionSlug(philifeNeighborhoodSectionSlug))?.id ??
@@ -179,7 +198,7 @@ export function AdminCommunityTopicsPage({
     // CTA 표준 §C-0-2: 주제 수정 저장 = L1 확인 (앱 피드·글쓰기에 바로 반영 · 정보 공유 단독 운영 2단계)
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
-      ko: language !== "en",
+      ko,
       title: tr("admin_community_topic_save_confirm_title", { name: edit.name }),
       description: tr("admin_community_topic_save_confirm_desc"),
       confirmLabel: tr("admin_community_post_detail_edit_save"),
@@ -205,9 +224,14 @@ export function AdminCommunityTopicsPage({
           color: edit.color,
           icon: edit.icon,
           feed_list_skin: edit.feed_list_skin,
+          expectedUpdatedAt: edit.updated_at,
         }),
       });
-      const j = await res.json();
+      const j = await res.json().catch(() => ({}));
+      if (isStale(res, j)) {
+        await stale();
+        return;
+      }
       if (!j.ok) {
         fail(j.error);
         return;
@@ -221,14 +245,14 @@ export function AdminCommunityTopicsPage({
   }
 
   async function removeRow(topic: CommunityTopicAdminRow) {
+    // CTA 표준 §C-0-2: 주제 삭제 = L1 확인 (글이 있으면 서버가 막는다 · 정보 공유 설계 §5-4 E8)
     const confirmed = await confirmAdminAction({
-      level: adminActionLevel("delete"),
-      ko: true,
+      level: adminActionLevel("communityTaxonomyDelete"),
+      ko,
       title: tr("admin_topics_confirm_delete"),
       description: tr("admin_community_topics_delete_desc", { name: topic.name }),
       confirmLabel: tr("admin_community_topics_delete_btn"),
       destructive: true,
-      retypeValue: topic.name,
     });
     if (!confirmed.ok) return;
     setBusy(true);
@@ -237,9 +261,13 @@ export function AdminCommunityTopicsPage({
         method: "DELETE",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: confirmed.reason }),
+        body: JSON.stringify({ expectedUpdatedAt: topic.updated_at }),
       });
-      const j = await res.json();
+      const j = await res.json().catch(() => ({}));
+      if (isStale(res, j)) {
+        await stale();
+        return;
+      }
       if (!j.ok) {
         fail(j.error);
         return;
@@ -275,7 +303,7 @@ export function AdminCommunityTopicsPage({
     if (!next) {
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("disable"),
-        ko: true,
+        ko,
         title: tr("admin_community_topics_disable_title", { name: topic.name }),
         description: tr("admin_community_topics_disable_desc"),
         confirmLabel: tr("admin_community_topics_disable_btn"),
@@ -289,9 +317,13 @@ export function AdminCommunityTopicsPage({
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...fullBody(topic), is_active: next }),
+        body: JSON.stringify({ ...fullBody(topic), is_active: next, expectedUpdatedAt: topic.updated_at }),
       });
       const j = await res.json().catch(() => ({}));
+      if (isStale(res, j)) {
+        await stale();
+        return;
+      }
       if (!j.ok) {
         fail(j.error);
         return;
@@ -331,12 +363,18 @@ export function AdminCommunityTopicsPage({
             color: row.color,
             icon: row.icon,
             feed_list_skin: row.feed_list_skin,
+            expectedUpdatedAt: row.updated_at,
           }),
         });
-        return res.json();
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        return isStale(res, j) ? { ...j, stale: true } : { ...j, stale: false };
       };
       const j1 = await patch(topic, bOrder);
-      const j2 = await patch(swapWith, aOrder);
+      const j2 = j1.ok ? await patch(swapWith, aOrder) : j1;
+      if (j1.stale || j2.stale) {
+        await stale();
+        return;
+      }
       if (!j1.ok || !j2.ok) {
         fail(!j1.ok ? j1.error : j2.error);
         await refresh();
@@ -357,7 +395,7 @@ export function AdminCommunityTopicsPage({
         descriptionClassName="mt-1.5 max-w-3xl font-normal leading-relaxed text-sam-muted sam-text-body-secondary"
       />
 
-      <AdminResultBanner ko result={banner} onClose={() => setBanner(null)} />
+      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
       <AdminCard
         title={tr("admin_topics_form_add_content")}
@@ -429,7 +467,7 @@ export function AdminCommunityTopicsPage({
               <input type="checkbox" checked={isVisible} onChange={(e) => setIsVisible(e.target.checked)} />
               {tr("admin_topics_checkbox_display")}
             </label>
-            <AdminActionButton type="submit" variant="primary" disabled={busy || sections.length === 0} className="self-end">
+            <AdminActionButton type="submit" variant="primary" disabled={busy || !canContent || sections.length === 0} title={noPermTitle} className="self-end">
               {tr("admin_topics_btn_add")}
             </AdminActionButton>
           </div>
@@ -535,8 +573,8 @@ export function AdminCommunityTopicsPage({
                         />
                       </td>
                       <td className="py-2.5">
-                        <AdminActionButton variant="secondary" size="sm" disabled={busy} className="mr-2" onClick={saveEdit}>
-                          {tr("common_save")}
+                        <AdminActionButton variant="secondary" size="sm" disabled={busy || !canContent} title={noPermTitle} className="mr-2" onClick={saveEdit}>
+                          {tr("admin_community_post_detail_edit_save")}
                         </AdminActionButton>
                         <AdminActionButton variant="quiet" size="sm" className="h-auto! px-1!" onClick={() => setEdit(null)}>
                           {tr("admin_topics_btn_cancel")}
@@ -548,7 +586,7 @@ export function AdminCommunityTopicsPage({
                       <td colSpan={8} className="py-2">
                         <span className="flex flex-wrap items-center justify-end gap-2 sam-text-xxs text-sam-muted">
                           {tr("admin_community_topics_delete_hint")}
-                          <AdminActionButton variant="danger" size="sm" disabled={busy} onClick={() => void removeRow(topic)}>
+                          <AdminActionButton variant="danger" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => void removeRow(topic)}>
                             {tr("admin_topics_btn_delete")}
                           </AdminActionButton>
                         </span>
@@ -563,7 +601,8 @@ export function AdminCommunityTopicsPage({
                           <AdminActionButton
                             variant="quiet"
                             size="sm"
-                            disabled={busy || topicIndex === 0}
+                            disabled={busy || !canContent || topicIndex === 0}
+                            title={noPermTitle}
                             aria-label={tr("admin_community_sort_up")}
                             onClick={() => void moveSort(topic, -1)}
                           >
@@ -572,7 +611,8 @@ export function AdminCommunityTopicsPage({
                           <AdminActionButton
                             variant="quiet"
                             size="sm"
-                            disabled={busy || topicIndex >= contentTopics.length - 1}
+                            disabled={busy || !canContent || topicIndex >= contentTopics.length - 1}
+                            title={noPermTitle}
                             aria-label={tr("admin_community_sort_down")}
                             onClick={() => void moveSort(topic, 1)}
                           >
@@ -625,10 +665,10 @@ export function AdminCommunityTopicsPage({
                       </td>
                       <td className="py-2.5">
                         <span className="flex flex-wrap gap-1">
-                          <AdminActionButton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit({ ...topic })}>
+                          <AdminActionButton variant="ghost" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => setEdit({ ...topic })}>
                             {tr("admin_topics_btn_edit")}
                           </AdminActionButton>
-                          <AdminActionButton variant={topic.is_active ? "warning" : "secondary"} size="sm" disabled={busy} onClick={() => void toggleActive(topic)}>
+                          <AdminActionButton variant={topic.is_active ? "warning" : "secondary"} size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => void toggleActive(topic)}>
                             {topic.is_active ? tr("admin_community_topics_disable_btn") : tr("admin_community_topics_enable_btn")}
                           </AdminActionButton>
                         </span>

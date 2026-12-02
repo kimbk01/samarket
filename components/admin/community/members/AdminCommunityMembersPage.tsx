@@ -50,7 +50,14 @@ type MemberRow = {
   reports_made: number | null;
 };
 
-type MembersResponse = { ok?: boolean; error?: string; total?: number; rows?: MemberRow[] };
+type MembersResponse = {
+  ok?: boolean;
+  error?: string;
+  total?: number;
+  rows?: MemberRow[];
+  /** 탭별 건수 (tabCounts=1 · 정보 공유 단독 운영 2단계 E10) — 실패한 탭은 null */
+  tabCounts?: { all?: number | null; restricted?: number | null; suspended?: number | null };
+};
 
 const SORT_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: "recent", labelKey: "admin_community_members_sort_recent" },
@@ -87,12 +94,14 @@ export function AdminCommunityMembersPage() {
   const tab = tabOf(restricted, account);
   const hasPeriod = Boolean(q.query.from || q.query.to || q.legacyPeriod);
 
-  const { state, reload } = useCommunityAdminJson<MembersResponse>(
-    `/api/admin/community/members?${q.apiParams().toString()}`
-  );
+  // 탭 건수는 조회할 때마다 같은 조건(탭 제외: 검색어·기간)으로 함께 받는다
+  const listParams = q.apiParams();
+  listParams.set("tabCounts", "1");
+  const { state, reload } = useCommunityAdminJson<MembersResponse>(`/api/admin/community/members?${listParams.toString()}`);
 
   const rows = state.data?.rows ?? [];
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
+  const tabCounts = state.status === "error" ? null : (state.data?.tabCounts ?? null);
 
   /** CSV 내보내기 — 지금 탭·필터·정렬 그대로 끝까지 (정보 공유 단독 운영 2단계) */
   const buildCsv: CommunityCsvBuild = async () => {
@@ -157,9 +166,9 @@ export function AdminCommunityMembersPage() {
             })
           }
           tabs={[
-            { value: "all", label: t("admin_community_members_tab_all") },
-            { value: "restricted", label: t("admin_community_members_tab_restricted") },
-            { value: "suspended", label: t("admin_community_members_tab_suspended") },
+            { value: "all", label: t("admin_community_members_tab_all"), count: tabCounts?.all ?? null },
+            { value: "restricted", label: t("admin_community_members_tab_restricted"), count: tabCounts?.restricted ?? null },
+            { value: "suspended", label: t("admin_community_members_tab_suspended"), count: tabCounts?.suspended ?? null },
           ]}
         />
       }

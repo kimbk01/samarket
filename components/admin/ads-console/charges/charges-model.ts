@@ -66,6 +66,8 @@ export type ChargeRow = {
   decidedAt: string | null;
   /** 처리 대기 = 승인·반려 버튼을 누를 수 있다 */
   canAct: boolean;
+  /** 포인트 신청이 보류(on_hold) 중 — Cash 는 항상 false (보류 단계 없음) */
+  onHold: boolean;
 };
 
 /** 포인트 신청 상태 → 한 행 상태 (pending·waiting_confirm·on_hold = 처리 대기) */
@@ -109,6 +111,7 @@ export function chargeRowOfPoint(r: PointChargeRequest): ChargeRow {
     rejectReason: state === "rejected" ? nz(r.rejectReason) : null,
     decidedAt: nz(r.processedAt) ?? nz(r.approvedAt),
     canAct: state === "open",
+    onHold: r.requestStatus === "on_hold",
   };
 }
 
@@ -132,13 +135,15 @@ export function chargeRowOfCash(r: CashChargeApiRow): ChargeRow {
     rejectReason: state === "rejected" ? nz(r.reject_reason) ?? nz(r.decided_reason) : null,
     decidedAt: nz(r.decided_at),
     canAct: state === "open",
+    onHold: false,
   };
 }
 
 /** 목록 조회 주소 — 두 API 의 상태 값 형식이 달라 여기서 한 번에 바꾼다 */
 export function chargeListApiUrl(input: {
   tab: ChargeTab;
-  status: ChargeStatusFilter;
+  /** `on_hold` = 포인트 신청 보류만 (범위판 「보류」 탭 · 포인트 API 의 기존 상태 값) */
+  status: ChargeStatusFilter | "on_hold";
   page: number;
   size: number;
   /** 알림·딥링크로 온 신청 한 건 (그 건만 따로 읽어 맨 위에) */

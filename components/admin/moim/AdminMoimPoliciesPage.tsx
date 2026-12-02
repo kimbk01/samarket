@@ -33,6 +33,7 @@ import {
   MoimAdminTime,
   invalidateMoimAdminReportReasons,
   moimAdminSend,
+  useMoimAdminCanWrite,
   useMoimSettleBanner,
 } from "@/components/admin/moim/admin-moim-shared";
 
@@ -227,6 +228,8 @@ export function AdminMoimPoliciesPage() {
   const [baseKey, setBaseKey] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { settle, node } = useMoimSettleBanner(reload);
+  /** E3: 권한(moim)을 불러오는 동안·권한이 없으면 저장 버튼을 끈다 */
+  const canWrite = useMoimAdminCanWrite();
   if (p && baseKey !== p.updated_at) {
     setBaseKey(p.updated_at);
     setDraft(base);
@@ -321,7 +324,7 @@ export function AdminMoimPoliciesPage() {
             <AdminActionButton variant="secondary" disabled={!changed.length} onClick={() => setDraft(base)}>
               {t("admin_moim_cancel_edit")}
             </AdminActionButton>
-            <AdminActionButton variant="primary" disabled={!changed.length || !allOk} onClick={() => setConfirming(true)}>
+            <AdminActionButton variant="primary" disabled={!canWrite || !changed.length || !allOk} onClick={() => setConfirming(true)}>
               {t("admin_community_settings_save_btn")}
             </AdminActionButton>
           </div>

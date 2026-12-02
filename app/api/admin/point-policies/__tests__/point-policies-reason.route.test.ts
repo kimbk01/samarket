@@ -107,6 +107,28 @@ describe("common point policy mutations — admin reason required + audit", () =
     expect(writes()).toBe(0);
   });
 
+  it("board POST: 화면 버전(expectedUpdatedAt)이 다른 관리자 저장으로 어긋나 조건부 UPDATE 0행 → 409 stale, 감사·기록 없음 (정보 공유 설계 §4-5 E9)", async () => {
+    db.saveBoardPointPolicyDb.mockRejectedValueOnce(Object.assign(new Error("stale"), { code: "stale" }));
+    const { POST } = await import("@/app/api/admin/point-policies/board/route");
+    const res = await POST(
+      jsonReq(`${BASE}/board`, "POST", {
+        id: "bp-1",
+        boardKey: "general",
+        reason: "보상 조정",
+        expectedUpdatedAt: "2026-12-01T10:00:00.123456+00:00",
+      })
+    );
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ ok: false, error: "stale" });
+    expect(db.saveBoardPointPolicyDb).toHaveBeenCalledWith(
+      sb,
+      { id: "bp-1", boardKey: "general" },
+      { expectedUpdatedAt: "2026-12-01T10:00:00.123456+00:00" }
+    );
+    expect(appendCommunityAdminAudit).not.toHaveBeenCalled();
+    expect(db.addPointPolicyLogDb).not.toHaveBeenCalled();
+  });
+
   it("board POST success writes audit with before/after + trimmed reason, and the policy log carries the reason", async () => {
     const { POST } = await import("@/app/api/admin/point-policies/board/route");
     const res = await POST(
@@ -116,7 +138,7 @@ describe("common point policy mutations — admin reason required + audit", () =
     const json = await res.json();
     expect(json.ok).toBe(true);
     expect(json.audit_warning).toBeUndefined();
-    expect(db.saveBoardPointPolicyDb).toHaveBeenCalledWith(sb, { id: "bp-1", boardKey: "general" });
+    expect(db.saveBoardPointPolicyDb).toHaveBeenCalledWith(sb, { id: "bp-1", boardKey: "general" }, { expectedUpdatedAt: null });
     expect(appendCommunityAdminAudit).toHaveBeenCalledTimes(1);
     expect(appendCommunityAdminAudit.mock.calls[0][2]).toMatchObject({
       actorId: "admin-1",

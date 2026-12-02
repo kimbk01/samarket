@@ -568,16 +568,19 @@ export function placementOrderNameKey(spot: Pick<PlacementSpot, "orderMode" | "p
   }
 }
 
-/** 자리·순서 화면 주소 (자리 지도 카드·확인 필요 링크) */
-export function placementsHref(spot: PlacementSpotKey, target?: string | null): string {
+/**
+ * 자리·순서 화면 주소 (자리 지도 카드·확인 필요 링크).
+ * `basePath` = 범위판 주소(예: `/admin/community/ads/placements`) — 없으면 공통 화면 주소.
+ */
+export function placementsHref(spot: PlacementSpotKey, target?: string | null, basePath = "/admin/advertising/placements"): string {
   const q = new URLSearchParams({ spot });
   if (target) q.set("target", target);
-  return `/admin/advertising/placements?${q.toString()}`;
+  return `${basePath}?${q.toString()}`;
 }
 
-/** 빈 자리 줄 → 등록 (B 의 등록 화면이 `?spot=` 을 읽는다) */
-export function placementNewAdHref(spot: PlacementSpotKey, target?: string | null): string {
+/** 빈 자리 줄 → 등록 (B 의 등록 화면이 `?spot=` 을 읽는다) · `basePath` = 범위판 등록 주소(없으면 공통) */
+export function placementNewAdHref(spot: PlacementSpotKey, target?: string | null, basePath = "/admin/advertising/new"): string {
   const q = new URLSearchParams({ spot });
   if (target) q.set("target", target);
-  return `/admin/advertising/new?${q.toString()}`;
+  return `${basePath}?${q.toString()}`;
 }

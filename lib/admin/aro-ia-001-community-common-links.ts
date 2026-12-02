@@ -22,15 +22,18 @@ export const ARO_IA_001_OWNERS = {
   report: "community_reports",
 } as const;
 
-/** 정보 공유 단독 운영 설계 v2 §5-2 (Owner 「1단계 시작」 2026-12-01) — 9 묶음 순서. 옛 「콘텐츠 운영」 묶음은 콘텐츠·설정으로 나눔. */
+/** 정보 공유 단독 운영 설계 v2 §5-2 (Owner 「1단계 시작」 2026-12-01) — 10 묶음 순서. 옛 「콘텐츠 운영」 묶음은 콘텐츠·설정으로 나눔. */
 export const ARO_IA_001_COMMUNITY_SECTION_KEYS = [
   "community-section-ops",
   "community-section-moderation",
   "community-section-content",
   "community-section-moim",
   "community-section-members",
-  // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「프로모션」 묶음 삭제 — 이벤트·광고 별칭만 있었음 (원래 메뉴 = 플랫폼 운영 › 이벤트 · 광고·배너 › 전체 광고)
+  // 광고 (공통) — Owner 2026-12-02 「정보 공유에서도 관리」로 유지 (감사 v2 별칭 삭제의 예외)
+  "community-section-promotion",
   "community-section-promo-point",
   "community-section-support",
+  // 알림 (공통) 범위판 (설계 v2 §5-2)
+  "community-section-notifications",
   "community-section-settings",
 ] as const;

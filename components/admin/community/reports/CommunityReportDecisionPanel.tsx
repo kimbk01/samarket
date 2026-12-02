@@ -96,11 +96,14 @@ export function CommunityReportDecisionPanel({
   reportId,
   initialRow = null,
   onMutated,
+  onClose,
 }: {
   reportId: string;
   initialRow?: CommunityReportAdminRow | null;
   /** 처리 후 목록 갱신 등 */
   onMutated?: () => void;
+  /** 시트 안에서 열릴 때 — 하단 버튼 줄 왼쪽 「닫기」 */
+  onClose?: () => void;
 }) {
   const returnLink = useAdminReturnLink();
   const { t: tr, language } = useI18n();
@@ -458,7 +461,17 @@ export function CommunityReportDecisionPanel({
         {allowed.length === 0 && canModerate && (status === "resolved" || status === "dismissed") ? (
           <p className="text-[13px] text-sam-muted">{tr("admin_community_rdecision_closed_note")}</p>
         ) : null}
-        <div className="flex flex-wrap items-center justify-end gap-2" data-admin-report-cta-state={status}>
+        {/* 버튼 줄 = 시트 하단 고정 (설계 v2 §5-4 「시트: 닫기 / 검토 시작 · 신고 기각 · 신고 인정」 · E6) — 왼쪽 닫기 → 보조 → 주요, 위험은 오른쪽 끝 */}
+        <div
+          className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-end gap-2 border-t border-sam-border bg-sam-surface px-1 py-2"
+          data-admin-report-cta-state={status}
+          data-admin-report-cta-sticky="1"
+        >
+          {onClose ? (
+            <AdminActionButton variant="secondary" className="mr-auto" onClick={onClose}>
+              {tr("admin_chat_sheet_close")}
+            </AdminActionButton>
+          ) : null}
           {allowed.includes("reopen") ? (
             <AdminActionButton variant="secondary" onClick={() => setSheet("reopen")}>
               {tr("admin_community_rdecision_reopen")}
@@ -553,6 +566,7 @@ export function CommunityReportDecisionPanel({
 
       {sheet === "resolve" ? (
         <CommunityActionSheet
+          moderationReasons
           title={tr("admin_community_rdecision_resolve_title")}
           rows={sheetRows}
           notice={

@@ -127,9 +127,12 @@ export function AdminForbiddenState({ ko, code }: { ko: boolean; code?: string |
 export function AdminResultBanner({
   ko,
   result,
+  extra,
   onClose,
 }: {
   ko: boolean;
+  /** 결과 아래 덧붙이는 줄(부분 성공 경고 등) — 정보 공유·모임 결과도 이 배너 하나로 (설계 v2 §5-4 공통 「결과는 AdminResultBanner 하나」) */
+  extra?: readonly string[];
   /** 실패 `message` = 화면이 이미 번역한 이유 문구(있으면 코드 대신 보인다) */
   /** 성공 `tone: "warning"` = 처리되지 않았지만 오류도 아닌 경우(다른 관리자가 먼저 바꿈 등) — 노란 배너 */
   result: { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string } | null;
@@ -151,7 +154,12 @@ export function AdminResultBanner({
             : "border-sam-danger bg-sam-danger-soft text-sam-fg",
       ].join(" ")}
     >
-      <span>{ok ? result.message : (result.message ?? adminOperatorErrorMessage(result.code, ko))}</span>
+      <div className="min-w-0 space-y-1">
+        <p>{ok ? result.message : (result.message ?? adminOperatorErrorMessage(result.code, ko))}</p>
+        {extra?.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
       {onClose ? (
         <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={onClose}>
           {adminCta("close", ko)}

@@ -16,7 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ComponentProps, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -40,14 +40,39 @@ import {
 } from "@/lib/admin/status-labels/community-status-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
+import { AdminChatActionSheet } from "@/components/admin/chats/AdminChatActionSheet";
 
 export {
-  AdminChatActionSheet as CommunityActionSheet,
   adminChatSheetFetch as communitySheetFetch,
   type AdminChatSheetResult as CommunitySheetResult,
   type AdminChatSheetSettle as CommunitySheetSettle,
   type AdminChatSheetRow as CommunitySheetRow,
 } from "@/components/admin/chats/AdminChatActionSheet";
+
+/**
+ * 정보 공유 조치 시트 — 채팅 Admin 과 같은 `AdminChatActionSheet`. `moderationReasons` 를 켠 제재 시트(숨기기·삭제·신고 처리·경고·활동 제한)에만
+ * 신고 사유 선택지를 붙인다 (설계 v2 §5-4 「L2 확인창+사유(선택지+자유 입력)」 · E2). 해제·철회·설정 저장 시트와 거래 화면은 그대로(자유 입력).
+ */
+export function CommunityActionSheet({
+  moderationReasons = false,
+  ...props
+}: ComponentProps<typeof AdminChatActionSheet> & { moderationReasons?: boolean }) {
+  const { t } = useI18n();
+  const options = useMemo(() => COMMUNITY_REASON_OPTION_KEYS.map((key) => t(key)), [t]);
+  const reason =
+    props.reason === null || !moderationReasons ? props.reason : { ...props.reason, options: props.reason.options ?? options };
+  return <AdminChatActionSheet {...props} reason={reason} />;
+}
+
+/** 사유 선택지 = 신고 사유와 같은 문구 (스팸·괴롭힘·부적절·개인정보·광고·허위) */
+export const COMMUNITY_REASON_OPTION_KEYS = [
+  "admin_spam",
+  "admin_harassment",
+  "admin_inappropriate",
+  "admin_privacy",
+  "admin_advertising",
+  "admin_false_content",
+] as const;
 
 /* ───────── URL 상태 ───────── */
 

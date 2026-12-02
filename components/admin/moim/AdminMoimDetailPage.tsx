@@ -647,16 +647,19 @@ export function MoimSanctionActionCell({
   view,
   moimId,
   onRevoke,
+  disabled = false,
 }: {
   row: MoimSanctionRow;
   view: MoimAdminSanctionRowView;
   moimId: string;
   onRevoke: () => void;
+  /** 권한 로딩 중·권한 없음 (정보 공유 단독 운영 2단계 E3) */
+  disabled?: boolean;
 }) {
   const { t } = useI18n();
   if (view.revocable) {
     return (
-      <AdminActionButton size="sm" variant="secondary" onClick={onRevoke}>
+      <AdminActionButton size="sm" variant="secondary" disabled={disabled} onClick={onRevoke}>
         {t("admin_moim_sanction_revoke")}
       </AdminActionButton>
     );

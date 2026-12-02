@@ -3,6 +3,7 @@
 /**
  * 모임 목록 (설계 moim §8) — 탭: 전체·정상·추천 제외·경고·차단·종료·삭제 / 필터: 동네·카테고리·개설일·신고 수·마지막 활동 /
  * 검색: 모임 이름·직접 주제·모임장(닉네임·DIBAY ID)·모임 id / CSV 내보내기(감사 기록). 권한 키 `moim`.
+ * 정보 공유 단독 운영 2단계: 탭 서버 건수(E10, 같은 조건 · 실패 시 숨김) · 권한 로딩 중 CSV 버튼 끔(E3).
  */
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -21,7 +22,7 @@ import {
   communityDetailHref,
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
-import { actionClassName } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, actionClassName } from "@/components/admin/ui/AdminActionButton";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
 import {
   MOIM_ADMIN_ACTIVITY_FILTERS,
@@ -30,7 +31,7 @@ import {
   type MoimAdminCategoryRow,
   type MoimAdminListRow,
 } from "@/lib/admin/moim/moim-admin-contract";
-import { MoimAdminPersonCell, MoimPlatformBadge, MoimStatusBadge } from "@/components/admin/moim/admin-moim-shared";
+import { MoimAdminPersonCell, MoimPlatformBadge, MoimStatusBadge, useMoimAdminCanWrite } from "@/components/admin/moim/admin-moim-shared";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
 type ListResponse = {
@@ -39,6 +40,8 @@ type ListResponse = {
   total?: number;
   rows?: MoimAdminListRow[];
   facets?: { lgus: { id: string; label: string }[]; categories: MoimAdminCategoryRow[] } | null;
+  /** 탭별 건수 (tabCounts=1) — 실패한 탭은 null */
+  tabCounts?: Partial<Record<string, number | null>>;
 };
 
 const EXTRAS = ["tab", "lgu", "category", "reports", "activity"] as const;
@@ -49,10 +52,14 @@ export function AdminMoimListPage() {
   const tab = q.query.extras.tab || "all";
   const params = q.apiParams();
   params.set("facets", "1");
+  // 탭 건수는 조회할 때마다 같은 조건(탭 제외)으로 함께 받는다
+  params.set("tabCounts", "1");
   const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/moim/moims?${params.toString()}`);
   const rows = state.data?.rows ?? [];
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
   const facets = state.data?.facets ?? null;
+  const tabCounts = state.status === "error" ? null : (state.data?.tabCounts ?? null);
+  const canWrite = useMoimAdminCanWrite();
 
   const csvParams = q.apiParams();
   csvParams.delete("limit");
@@ -67,6 +74,12 @@ export function AdminMoimListPage() {
       description={t("admin_moim_list_desc")}
       actions={
         // 예전 버튼(secondary sm · 새 창)과 같은 모양·동작 — 링크라서 앱 안에서는 InAppLinkHost 가 내려받기 페이지로 연다
+        // 권한(moim)을 불러오는 동안·권한이 없으면 꺼진 버튼 (E3)
+        !canWrite ? (
+          <AdminActionButton size="sm" variant="secondary" disabled>
+            {t("admin_moim_csv_export")}
+          </AdminActionButton>
+        ) : (
         <a
           href={`/api/admin/moim/moims?${csvParams.toString()}`}
           target="_blank"
@@ -76,12 +89,13 @@ export function AdminMoimListPage() {
         >
           {t("admin_moim_csv_export")}
         </a>
+        )
       }
       tabs={
         <CommunityTabs
           value={tab}
           onChange={(v) => q.setExtra("tab", v === "all" ? "" : v)}
-          tabs={MOIM_ADMIN_LIST_TABS.map((v) => ({ value: v, label: t(`admin_moim_tab_${v}` as MessageKey) }))}
+          tabs={MOIM_ADMIN_LIST_TABS.map((v) => ({ value: v, label: t(`admin_moim_tab_${v}` as MessageKey), count: tabCounts?.[v] ?? null }))}
         />
       }
       filterBar={

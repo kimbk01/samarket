@@ -6,6 +6,7 @@
  * 같은 대상(target_type+target_id)의 신고는 1행 「신고 n건」 — 행을 누르면 오른쪽 처리 시트(공용 처리 패널).
  * 탭·필터·페이지는 URL 에 있다 → 상세 페이지 다녀와도 그대로.
  * 이 원장은 community_reports 만 — 회원·사장님 문의는 고객지원.
+ * 「CSV 내보내기」(정보 공유 단독 운영 2단계 C13) — 지금 탭·필터·기간 그대로 `GET /api/admin/community/reports`(화면과 같은 함수)를 끝까지.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,9 @@ import {
   useCommunityQueryState,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
 import {
   CommunityReportDecisionPanel,
@@ -159,6 +163,61 @@ export function AdminCommunityReportsPage({
 
   const groups = result.groups;
 
+  /** CSV 내보내기 — 지금 탭·유형·상세 필터·검색어·기간 그대로 끝까지 (대상별 묶음 1행) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<CommunityReportGroupRow>(async (offset, limit) => {
+      const sp = lq.apiParams();
+      sp.set("status", filters.tab);
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const res = await fetch(`/api/admin/community/reports?${sp.toString()}`, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; total?: number; groups?: CommunityReportGroupRow[] } | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.groups ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-reports-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        tr("admin_community_csv_col_kind"),
+        tr("admin_community_csv_col_target"),
+        tr("admin_community_csv_col_id"),
+        tr("admin_community_csv_col_author"),
+        tr("admin_community_csv_col_author_id"),
+        tr("admin_community_csv_col_reports"),
+        tr("admin_info_share_csv_col_reporters"),
+        tr("admin_community_csv_col_reason"),
+        tr("admin_info_share_csv_col_latest_report"),
+        tr("admin_community_csv_col_status"),
+      ],
+      rows: all.rows.map((g) => {
+        const tg = g.target;
+        const displayTarget = tg.display_target ?? (tg.target_type === "comment" ? "comment" : "post");
+        const title =
+          tg.target_type === "user"
+            ? tg.author_label ?? ""
+            : displayTarget === "post"
+              ? tg.post_title?.trim() ?? ""
+              : communityPlainExcerpt(tg.target_content_preview, 200);
+        const { code, text } = splitCommunityReportReason(g.latest_reason);
+        const reason = adminCommunityLabel("report_reason", code, ko);
+        return [
+          targetLabel(g),
+          title,
+          tg.target_id,
+          tg.author_label ?? "",
+          tg.post_author_id ?? "",
+          g.report_count,
+          g.reporter_count,
+          [reason.known ? reason.label : tr("admin_community_reports_reason_other"), text].filter(Boolean).join(" · "),
+          g.latest_at ? formatAdminManilaDateTime(g.latest_at) : "",
+          adminCommunityLabel("report_status", g.group_status, ko).label,
+        ];
+      }),
+    };
+  };
+
   return (
     <AdminManagementSurfaceRoot wave="w3" proofSurface="community-reports">
       <span className="sr-only" data-admin-community-reports-owner={ARO_IA_001_OWNERS.report} />
@@ -173,6 +232,7 @@ export function AdminCommunityReportsPage({
             <AdminActionButton variant="secondary" disabled={busyKey !== null} onClick={() => router.refresh()}>
               {tr("admin_community_reports_reload")}
             </AdminActionButton>
+            <CommunityCsvExportButton build={buildCsv} disabled={!result.ok} />
           </>
         }
         banner={
@@ -356,7 +416,7 @@ export function AdminCommunityReportsPage({
           title={tr("admin_community_reports_handle_title")}
           onClose={() => setOpenId("")}
         >
-          <CommunityReportDecisionPanel key={openId} reportId={openId} onMutated={() => router.refresh()} />
+          <CommunityReportDecisionPanel key={openId} reportId={openId} onMutated={() => router.refresh()} onClose={() => setOpenId("")} />
         </CommunityDrawer>
       ) : null}
     </AdminManagementSurfaceRoot>

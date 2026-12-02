@@ -61,6 +61,8 @@ import { useAdsConsoleWriteGuard } from "@/components/admin/ads-console/use-ads-
 import { useAdsConsoleDelete } from "@/components/admin/ads-console/use-ads-console-delete";
 import { AdsConsoleEditPanel } from "@/components/admin/ads-console/form/AdsConsoleEditPanel";
 import { adsConsoleDetailHref } from "@/lib/admin/ads-console/kinds";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import type { AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import {
   AdsConsoleActionPanel,
@@ -162,9 +164,15 @@ export function AdsConsoleDetailPage({
   kind,
   id,
   reportId = null,
+  lockedDomain,
 }: {
   kind: AdsConsoleKind;
   id: string;
+  /**
+   * 범위판(`/admin/community/ads/[kind]/[id]`) — 고정 도메인 밖 광고면 내용·버튼 대신 「정보 공유 광고가 아님」 안내와 목록 링크만,
+   * 화면 안 링크(목록·수정·복사·되돌아오기)는 범위판 주소로. 없으면 공통 화면 동작 그대로.
+   */
+  lockedDomain?: AdsConsoleLockedDomain;
   /** 제재 › 신고된 광고에서 왔을 때 그 신고 id — 제재 종료 때 함께 보내 신고를 처리됨으로 기록한다 */
   reportId?: string | null;
 }) {
@@ -185,9 +193,10 @@ export function AdsConsoleDetailPage({
   const searchParams = useSearchParams();
   const router = useRouter();
   const editing = searchParams?.get("edit") === "1";
-  const detailHref = `${adsConsoleDetailHref(kind, id)}${
+  const detailHref = `${adsConsoleScopedHref(adsConsoleDetailHref(kind, id), lockedDomain)}${
     reportId ? `?reportId=${encodeURIComponent(reportId)}` : ""
   }`;
+  const listHref = adsConsoleScopedHref("/admin/advertising/ads", lockedDomain);
   const [pending, setPending] = useState(false);
   const [previewRefund, setPreviewRefund] = useState<number | null | undefined>(
     undefined
@@ -405,7 +414,10 @@ export function AdsConsoleDetailPage({
     [item, ko, post, load, t, lang, reportId]
   );
 
-  const row = item?.row ?? null;
+  const loadedRow = item?.row ?? null;
+  /** 범위판에서 고정 도메인 밖 광고 = 내용·버튼을 그리지 않는다 */
+  const outOfScope = Boolean(lockedDomain && loadedRow && loadedRow.domain !== lockedDomain);
+  const row = outOfScope ? null : loadedRow;
   const statusLabel = row
     ? row.status === "ended" && row.expired
       ? t(k("ads_console_status_ended_expired"))
@@ -434,8 +446,20 @@ export function AdsConsoleDetailPage({
             ? `${t(adsConsoleGroupKey(row.group))} · ${statusLabel}`
             : t(k("ads_console_menu_all"))
         }
-        backHref="/admin/advertising/ads"
+        backHref={listHref}
       />
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
+      {outOfScope ? (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2"
+          data-ads-console-out-of-scope="1"
+        >
+          <p className="text-[13px] text-sam-fg">{t("admin_info_share_ads_not_in_scope")}</p>
+          <AdminActionLink href={listHref} size="sm" variant="secondary">
+            {t(k("ads_console_back_to_list"))}
+          </AdminActionLink>
+        </div>
+      ) : null}
       <AdminResultBanner
         ko={ko}
         result={result}
@@ -498,7 +522,7 @@ export function AdsConsoleDetailPage({
                     return (
                       <AdminActionLink
                         key={b.action}
-                        href={b.href}
+                        href={adsConsoleScopedHref(b.href, lockedDomain)}
                         variant={variant}
                         size="sm"
                         data-ads-console-action={b.action}
@@ -819,7 +843,7 @@ export function AdsConsoleDetailPage({
               </span>
             ) : null}
             <AdminActionLink
-              href="/admin/advertising/ads"
+              href={listHref}
               size="sm"
               variant="ghost"
             >

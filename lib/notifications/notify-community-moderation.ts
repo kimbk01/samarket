@@ -13,6 +13,10 @@ import { buildCommunityPostNotificationPath } from "@/lib/notifications/communit
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
+import {
+  COMMUNITY_CONTENT_MODERATION_TITLE_KEY,
+  COMMUNITY_SANCTION_NOTIFY_KEYS,
+} from "@/lib/notifications/community-auto-notification-keys";
 
 /** 이의신청·문의 진입 (고객센터) */
 export const COMMUNITY_APPEAL_HREF = "/support/enter";
@@ -23,26 +27,8 @@ function clip(v: unknown, max = 200): string {
 
 export type CommunityContentModerationKind = "hidden" | "deleted" | "restored" | "edited";
 
-const CONTENT_TITLE_KEY = {
-  post: {
-    hidden: "notify_community_mod_post_hidden_title",
-    deleted: "notify_community_mod_post_deleted_title",
-    restored: "notify_community_mod_post_restored_title",
-    edited: "notify_community_mod_post_edited_title",
-  },
-  comment: {
-    hidden: "notify_community_mod_comment_hidden_title",
-    deleted: "notify_community_mod_comment_deleted_title",
-    restored: "notify_community_mod_comment_restored_title",
-    edited: "notify_community_mod_comment_edited_title",
-  },
-} as const;
-
-const SANCTION_KEYS = {
-  warning: { title: "notify_community_sanction_warning_title", body: "notify_community_sanction_warning_body" },
-  restriction: { title: "notify_community_sanction_restriction_title", body: "notify_community_sanction_restriction_body" },
-  revoked: { title: "notify_community_sanction_revoked_title", body: "notify_community_sanction_revoked_body" },
-} as const;
+const CONTENT_TITLE_KEY = COMMUNITY_CONTENT_MODERATION_TITLE_KEY;
+const SANCTION_KEYS = COMMUNITY_SANCTION_NOTIFY_KEYS;
 
 const RESTRICTION_SCOPE_KEY = {
   post: "notify_community_restriction_scope_post",

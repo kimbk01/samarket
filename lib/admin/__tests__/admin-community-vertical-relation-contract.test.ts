@@ -11,19 +11,17 @@ describe("Admin Community vertical relation contract", () => {
   it("Community promotions page → 전체 광고(상위노출 · 정보공유) — 광고 어드민 통합 2026-12-01", () => {
     // 옛 목록 주소는 새 화면으로 넘긴다(거름 유지). 처리 버튼은 광고 상세의 판정 표 하나.
     const page = read("app/admin/community/promotions/page.tsx");
+    // 정보 공유 단독 운영 설계 v2 §5-1 (Owner 2026-12-02): 옛 주소 → 정보 공유 › 광고 (공통) 범위판 · 상위노출. 옛 화면 부품은 삭제(A10)
     expect(page).toContain("redirect(");
-    expect(page).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
+    expect(page).toContain('"/admin/community/ads"');
     expect(page).not.toContain("AdminAdApplicationsPage");
-    const screen = read("components/admin/community/promotions/AdminCommunityPromotionsPage.tsx");
-    expect(screen).toContain("/admin/advertising/boosts");
-    expect(screen).not.toContain('"approve"');
   });
 
   it("Post detail links comments, reports, and promotions", () => {
     const detail = read("components/admin/community/AdminCommunityPostDetailPage.tsx");
     expect(detail).toContain("/admin/community/comments?postId=");
     expect(detail).toContain("/admin/community/reports?targetId=");
-    expect(detail).toContain("/admin/community/promotions");
+    expect(detail).toContain("/admin/community/ads?group=promotion");
   });
 
   it("Report decision panel: decision endpoint for upheld/dismissed, memo separate, no developer jargon", () => {

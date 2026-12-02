@@ -52,6 +52,8 @@ import { formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
 import { C2_PAY_TIMING_LABEL } from "@/lib/admin/ads-console/c2/labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 type SourceState<T> = { data: T | null; error: { code: string | null; httpStatus?: number } | null };
@@ -122,15 +124,31 @@ async function loadDeliveryCatalog(): Promise<SourceState<DeliveryCatalog>> {
     : { data: null, error: { code: d.code, httpStatus: d.httpStatus } };
 }
 
-export function AdsConsoleProductsView({ popupPackages }: { popupPackages: PopupPackageRow[] | null }) {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/ads/products`) — 그 도메인 상품 탭(카드)만 보이고 탭 줄은 숨긴다(주소 `?tab=` 무시).
+ * 저장할 바뀐 값도 그 탭 카드에서만 나온다. 없으면 공통 화면 동작 그대로.
+ */
+export function AdsConsoleProductsView({
+  popupPackages,
+  lockedDomain,
+}: {
+  popupPackages: PopupPackageRow[] | null;
+  lockedDomain?: AdsConsoleLockedDomain;
+}) {
   return (
     <Suspense fallback={null}>
-      <ProductsInner initialPopupPackages={popupPackages} />
+      <ProductsInner initialPopupPackages={popupPackages} lockedDomain={lockedDomain} />
     </Suspense>
   );
 }
 
-function ProductsInner({ initialPopupPackages }: { initialPopupPackages: PopupPackageRow[] | null }) {
+function ProductsInner({
+  initialPopupPackages,
+  lockedDomain,
+}: {
+  initialPopupPackages: PopupPackageRow[] | null;
+  lockedDomain?: AdsConsoleLockedDomain;
+}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
@@ -176,18 +194,18 @@ function ProductsInner({ initialPopupPackages }: { initialPopupPackages: PopupPa
     void load();
   }, [load]);
 
-  const cards = useMemo(
-    () =>
-      buildProductCards({
-        memberPromotion: promo.data ?? [],
-        feed: feed.data ?? [],
-        packages: delivery.data?.packages ?? [],
-        extension: delivery.data?.extensionPolicy ?? null,
-        partner: delivery.data?.partnerConfig ?? null,
-        popupPackages,
-      }),
-    [promo.data, feed.data, delivery.data, popupPackages]
-  );
+  const cards = useMemo(() => {
+    const all = buildProductCards({
+      memberPromotion: promo.data ?? [],
+      feed: feed.data ?? [],
+      packages: delivery.data?.packages ?? [],
+      extension: delivery.data?.extensionPolicy ?? null,
+      partner: delivery.data?.partnerConfig ?? null,
+      popupPackages,
+    });
+    // 범위판 = 그 도메인 탭 카드만 (바뀐 값·저장도 이 카드에서만)
+    return lockedDomain ? all.filter((c) => c.tab === lockedDomain) : all;
+  }, [promo.data, feed.data, delivery.data, popupPackages, lockedDomain]);
 
   // 새로 읽을 때마다 고치는 값을 DB 값으로 되돌린다 (저장 뒤 · 409 뒤 포함)
   useEffect(() => {
@@ -208,7 +226,7 @@ function ProductsInner({ initialPopupPackages }: { initialPopupPackages: PopupPa
     label: t(TAB_KEY[id]),
     count: changes.filter((c) => tabOf(c.cardKey) === id).length || null,
   }));
-  const tab = resolveAdminTabValue(sp?.get("tab"), tabs, "community") as ProductsTabV4;
+  const tab = (lockedDomain ?? resolveAdminTabValue(sp?.get("tab"), tabs, "community")) as ProductsTabV4;
   const tabCards = cards.filter((c) => c.tab === tab);
   const previewCard = tabCards.find((c) => c.key === previewKey) ?? tabCards[0] ?? null;
   const errorsForTab = tab === "dipick" || tab === "partner" ? [delivery.error] : tab === "popup" ? [] : [promo.error, feed.error];
@@ -334,7 +352,11 @@ function ProductsInner({ initialPopupPackages }: { initialPopupPackages: PopupPa
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-products="v4">
       <AdminPageHeader titleKey="ads_console_c2_products_title" descriptionKey="ads_v4_e_desc" />
-      <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_products_title")} defaultValue="community" />
+      {lockedDomain ? (
+        <AdsConsoleDomainLockNote domain={lockedDomain} />
+      ) : (
+        <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_products_title")} defaultValue="community" />
+      )}
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {errorsForTab.map((e, i) =>
         e ? <AdminErrorState key={i} ko={ko} code={e.code} httpStatus={e.httpStatus} onRetry={() => void load()} /> : null

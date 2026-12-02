@@ -123,7 +123,7 @@ export async function loadAllCommunitySectionsForAdmin(): Promise<{
     const sb = getSupabaseServer();
     const { data, error } = await sb
       .from("community_sections")
-      .select("id, name, slug, sort_order, is_active")
+      .select("id, name, slug, sort_order, is_active, updated_at")
       .order("sort_order", { ascending: true });
     if (error) return { rows: [], error: "load_failed" };
     return { rows: (data ?? []) as CommunitySectionAdminRow[], error: null };

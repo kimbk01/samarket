@@ -4,14 +4,17 @@
  * 모임 신고 큐 (설계 moim §8 「모임 신고 처리」) — M5 읽기 + M6 처리.
  * 상태 탭(접수·검토 중·조치·기각) · 대상 유형 필터 · 같은 모임 묶음 보기 · 상세 서랍(대상 미리보기·사유·신고자·같은 대상 이력·처리 폼).
  * M6: 모임 채팅방 메신저 신고 보기(설계 P11 — 읽기 전용, 처리는 기존 메신저 신고 화면).
+ * 정보 공유 단독 운영 2단계: 기간(PHT 날짜 from/to, 접수 시각) 필터(E11) · 상태 탭 서버 건수(E10) ·
+ * 행 전체를 누르면 상세 시트가 바로 열린다(§5-4 「행: 상세」 — 로컬 상태로 먼저 열고 주소는 `history.replaceState(null, …)` 로 맞춤).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
   COMMUNITY_TD,
+  CommunityFilterBar,
   CommunityFilterField,
   CommunityListBody,
   CommunityListPagination,
@@ -64,7 +67,15 @@ type MessengerRow = {
   reporter: MoimAdminPerson | null;
   reported: MoimAdminPerson | null;
 };
-type ListResponse = { ok?: boolean; error?: string; total?: number; capped?: boolean; rows?: (ReportRow | GroupRow | MessengerRow)[] };
+type ListResponse = {
+  ok?: boolean;
+  error?: string;
+  total?: number;
+  capped?: boolean;
+  rows?: (ReportRow | GroupRow | MessengerRow)[];
+  /** 상태 탭별 건수 (tabCounts=1) — 실패한 탭은 null */
+  tabCounts?: Partial<Record<string, number | null>>;
+};
 
 /** 메신저 신고 처리 화면 (기존 메신저 신고 큐 — 방 대상으로 거름) */
 function messengerQueueHref(roomId: string): string {
@@ -85,11 +96,31 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
   });
   const status = q.query.status || "received";
   const view = q.query.extras.view === "group" ? "group" : q.query.extras.view === "messenger" ? "messenger" : "list";
-  const params = q.apiParams({ period: false, omit: ["reportId"] });
+  // 기간(period/from/to) 포함 — 다른 정보 공유 목록과 같은 쿼리 · 탭 건수는 조회할 때마다 같은 조건으로 함께 받는다
+  const params = q.apiParams({ omit: ["reportId"] });
+  params.set("tabCounts", "1");
   const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/moim/reports?${params.toString()}`);
   const rows = state.data?.rows ?? [];
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
-  const reportId = q.query.extras.reportId;
+  const tabCounts = state.status === "error" ? null : (state.data?.tabCounts ?? null);
+  /** 상세 시트 — 로컬 상태가 먼저(즉시 열림), 주소 `reportId` 는 서버 재조회 없이 맞춘다 */
+  const [reportId, setReportIdState] = useState<string>(q.query.extras.reportId);
+  const setReportId = (id: string) => {
+    setReportIdState(id);
+    if (typeof window === "undefined") return;
+    const next = new URLSearchParams(window.location.search);
+    if (id) next.set("reportId", id);
+    else next.delete("reportId");
+    const s = next.toString();
+    // 첫 인자 null — Next 가 내부 상태를 복사하고 useSearchParams·라우터 주소를 함께 맞춘다(서버 재조회 없음).
+    // 현재 state(`__NA`)를 넘기면 라우터 동기화를 건너뛴다 (정보 공유 신고함 `setOpenId` 와 같은 방식).
+    window.history.replaceState(null, "", s ? `${window.location.pathname}?${s}` : window.location.pathname);
+  };
+  /** 행 누름 = 상세 — 행 안의 링크·버튼은 그 링크·버튼으로 동작 */
+  const onRowClick = (id: string) => (e: ReactMouseEvent<HTMLTableRowElement>) => {
+    if ((e.target as HTMLElement | null)?.closest("a,button,input,select,textarea,label")) return;
+    setReportId(id);
+  };
   const moimFilter = q.query.extras.moimId;
 
   return (
@@ -126,19 +157,25 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
         <CommunityTabs
           value={status}
           onChange={q.setStatus}
-          tabs={MOIM_ADMIN_REPORT_STATUSES.map((s) => ({ value: s, label: t(`admin_moim_report_status_${s}` as MessageKey) }))}
+          tabs={MOIM_ADMIN_REPORT_STATUSES.map((s) => ({
+            value: s,
+            label: t(`admin_moim_report_status_${s}` as MessageKey),
+            count: tabCounts?.[s] ?? null,
+          }))}
         />
       }
-      filters={
-        view === "messenger" ? undefined : (
-          <CommunityFilterField label={t("admin_moim_col_target")}>
-            <CommunitySelect
-              value={q.query.extras.type}
-              onChange={(v) => q.setExtra("type", v)}
-              options={[{ value: "", label: t("admin_moim_filter_any") }, ...MOIM_ADMIN_REPORT_TARGET_TYPES.map((v) => ({ value: v, label: t(`admin_moim_target_${v}` as MessageKey) }))]}
-            />
-          </CommunityFilterField>
-        )
+      filterBar={
+        <CommunityFilterBar lq={q} showSearch={false} pending={state.status === "loading"}>
+          {view === "messenger" ? null : (
+            <CommunityFilterField label={t("admin_moim_col_target")}>
+              <CommunitySelect
+                value={q.query.extras.type}
+                onChange={(v) => q.setExtra("type", v)}
+                options={[{ value: "", label: t("admin_moim_filter_any") }, ...MOIM_ADMIN_REPORT_TARGET_TYPES.map((v) => ({ value: v, label: t(`admin_moim_target_${v}` as MessageKey) }))]}
+              />
+            </CommunityFilterField>
+          )}
+        </CommunityFilterBar>
       }
       footer={<CommunityListPagination lq={q} total={total} disabled={state.status === "loading"} />}
     >
@@ -212,9 +249,14 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
         ) : (
           <CommunityTable head={[t("admin_moim_col_target"), t("admin_moim_col_name"), t("admin_moim_col_reason"), t("admin_moim_col_reporter"), t("admin_moim_col_created")]}>
             {(rows as ReportRow[]).map((r) => (
-              <tr key={r.id} className="border-b border-sam-border-soft align-top">
+              <tr
+                key={r.id}
+                onClick={onRowClick(r.id)}
+                data-moim-report-row={r.id}
+                className={`cursor-pointer border-b border-sam-border-soft align-top hover:bg-sam-app ${reportId === r.id ? "bg-sam-warning-soft" : ""}`}
+              >
                 <td className={COMMUNITY_TD}>
-                  <AdminActionButton variant="ghost" size="sm" className="h-auto! px-0!" onClick={() => q.setExtra("reportId", r.id)}>
+                  <AdminActionButton variant="ghost" size="sm" className="h-auto! px-0!" onClick={() => setReportId(r.id)}>
                     {t(`admin_moim_target_${r.target_type}` as MessageKey)}
                   </AdminActionButton>
                 </td>
@@ -242,7 +284,7 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
         <ReportDrawer
           key={reportId}
           reportId={reportId}
-          onClose={() => q.setExtra("reportId", "")}
+          onClose={() => setReportId("")}
           onChanged={() => {
             reload();
             // 신고함 범위 탭 건수(서버에서 셈)도 처리 결과에 맞춘다

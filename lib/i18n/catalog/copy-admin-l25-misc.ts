@@ -646,7 +646,7 @@ export const copyAdminL25MiscMessages = {
     admin_community_posts_super_admin_only: "Super admins only",
     admin_community_posts_clear_selection: "Clear selection",
     admin_community_posts_search_placeholder: "Title or body",
-    admin_community_posts_filter_category: "Category",
+    admin_community_posts_filter_category: "Topic",
     admin_community_posts_topic_inactive: "{name} (inactive)",
     admin_community_posts_filter_origin: "Author type",
     admin_community_posts_author_chip: "Author: {author}",

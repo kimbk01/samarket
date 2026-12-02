@@ -44,7 +44,7 @@ export const ADS_CONSOLE_LEGACY_ROUTES = [
   "/admin/delivery-ads/cash-charges",
   "/admin/point-charges",
   "/admin/trade/point-charges",
-  "/admin/community/point-charges",
+  // `/admin/community/point-charges` 는 넘기지 않고 정보 공유 범위판(같은 충전 승인 부품, 회원 포인트 고정)으로 연다 (정보 공유 설계 v2 §5-2 · 2026-12-02)
 ] as const;
 
 export type AdsConsoleLegacyRoute = (typeof ADS_CONSOLE_LEGACY_ROUTES)[number];
@@ -150,10 +150,9 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
       });
     case "/admin/point-charges":
     case "/admin/trade/point-charges":
-    case "/admin/community/point-charges":
       return build("/admin/advertising/charges", {
         charge: "point",
-        // 옛 정보 공유 문의 참조는 `chargeId` 로 보냈다 — 같은 신청을 열도록 이어받는다 (정보 공유 단독 운영 1단계 · 2026-12-01)
+        // 옛 문의 참조는 `chargeId` 로 보냈다 — 같은 신청을 열도록 이어받는다 (정보 공유 단독 운영 1단계 · 2026-12-01)
         requestId: first(sp.requestId) || first(sp.chargeId) || null,
         status: pointChargeStatusOfLegacy(first(sp.status)),
       });

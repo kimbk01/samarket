@@ -56,7 +56,6 @@
    "components/admin/ads/AdminAdvertisingWorkspace.tsx": 2,
    "components/admin/app/AdminCustomerCenterMarkdownToolbar.tsx": 1,
    "components/admin/community/external-import/ImportSourcesPanel.tsx": 1,
-   "components/admin/community/promotions/AdminCommunityPromotionsPage.tsx": 1,
    "components/admin/feed-emergency/FeedEmergencyPolicyTable.tsx": 1,
    "components/admin/feed-emergency/FeedSectionOverrideTable.tsx": 2,
    "components/admin/home-feed/HomeFeedPreview.tsx": 2,

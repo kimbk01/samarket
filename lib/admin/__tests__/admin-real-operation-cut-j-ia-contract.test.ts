@@ -42,6 +42,7 @@ import {
   CUT_J_APP_ENTRY_V3_SECTION,
   CUT_J_ADS_CONSOLE_REDIRECTED_PATHS,
   CUT_J_ADS_CONSOLE_ABSORBED_LEAVES,
+  CUT_J_INFO_SHARE_ABSORBED_LEAVES,
   CUT_J_J_AMD_5_ADDED_STAFF_LEAF,
   CUT_J_J_AMD_5_MOVED_INTO_PROMOTION,
   CUT_J_J_AMD_5_PROMOTION_TREE,
@@ -418,7 +419,8 @@ describe("CUT J IA separation hard lock", () => {
       // 앱 진입 어드민 v3 (2026-11-17): 옮긴 leaf 는 새 key 가 같은 URL 을 맡는다
       const moved =
         CUT_J_APP_ENTRY_V3_MOVED_LEAVES.find((m) => m.oldKey === old.key) ??
-        CUT_J_ADS_CONSOLE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key);
+        CUT_J_ADS_CONSOLE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key) ??
+        CUT_J_INFO_SHARE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key);
       if (!removed) {
         const expectedKey = moved?.newKey ?? old.key;
         expect(findAdminMenuByKey(adminMenu, expectedKey)?.key, old.key).toBe(expectedKey);
@@ -456,7 +458,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 별칭 12개(리뷰 2 · 도메인 이벤트 3 · 도메인 광고 4 ·
     //   카테고리 3) + 시스템 「모니터링」(같은 화면 #monitoring) + 고객지원 「전체 처리 대기함」(시스템과 같은 화면) = 185.
     // − 정보 공유 「모임 신고」 leaf — 「신고·제재 › 신고함」의 모임 탭으로 합침(주소 유지·matchPaths) (정보 공유 단독 운영 1단계 · 2026-12-01) = 184.
-    expect(leaves).toHaveLength(184);
+    // + 정보 공유 단독 운영 계획안 v2 §5-2 (Owner 2026-12-02 「계획안 시안대로」): 광고 (공통) 범위판 6 · 충전 신청 1 · 알림 (공통) 3, − 공지·고정(게시글 탭) 1 = 193.
+    expect(leaves).toHaveLength(193);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -468,7 +471,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 포인트 충전 원래 메뉴 leaf 3개 (광고 설계 v4 7-18) = 187
     // − 감사 v2 (2026-12-01): 모니터링 · 고객지원 전체 처리 대기함 = 185 (별칭 0 — 전부 원래 메뉴)
     // − 정보 공유 「모임 신고」 원래 메뉴 leaf (신고함 탭으로 합침 · 2026-12-01) = 184
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(184);
+    // + 정보 공유 범위판 10 − 공지·고정 1 = 193 (범위판은 정보 공유 주소 아래 원래 메뉴 — 별칭 아님)
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(193);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 
@@ -495,9 +499,11 @@ describe("CUT J IA separation hard lock", () => {
     expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
     for (const d of ["delivery", "trade", "community"]) {
       expect(findAdminMenuByKey(adminMenu, `${d}-popups`)).toBeUndefined();
-      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제 — 광고는 광고·배너 › 전체 광고 한 곳
-      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)).toBeUndefined();
     }
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제 — 광고는 광고·배너 › 전체 광고 한 곳
+    for (const d of ["delivery", "trade"]) expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)).toBeUndefined();
+    // 예외: 정보 공유 단독 운영 (Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」) — 별칭이 아니라 정보 공유 주소 아래 범위판
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
   });
 
   it("J21–J34 operational findability primary paths", () => {

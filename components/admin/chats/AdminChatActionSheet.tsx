@@ -17,6 +17,7 @@ import { AdminForbiddenState, isAdminForbiddenCode } from "@/components/admin/ui
 import { DibayOverlayButton } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { MOIM_ROOM_MANAGED_BY_MOIM, MOIM_ROOM_MANAGED_BY_MOIM_MESSAGE_KEY } from "@/lib/admin-community-messenger/moim-room-admin-guard";
 
 export type AdminChatSheetResult = { ok: true } | { ok: false; status: number; code: string; message?: string };
@@ -59,8 +60,8 @@ export function AdminChatActionSheet({
   notice?: ReactNode;
   /** 추가 입력 (1단계) */
   children?: ReactNode;
-  /** 사유 입력 — null 이면 사유 없음 (L1) */
-  reason: { minLength: number; placeholder?: string } | null;
+  /** 사유 입력 — null 이면 사유 없음 (L1). `options` = 사유 선택지(누르면 사유 칸을 채움 · 고쳐 쓸 수 있음), 없으면 자유 입력만 */
+  reason: { minLength: number; placeholder?: string; options?: readonly string[] } | null;
   /** L3: 2단계에서 다시 입력해야 하는 값 */
   retypeValue?: string;
   /** 추가 입력 충족 여부 */
@@ -196,9 +197,27 @@ export function AdminChatActionSheet({
             ) : null}
             {children}
             {reason !== null ? (
-              <label className="block">
-                <span className="sam-text-helper font-medium text-sam-fg">{t("admin_chat_sheet_reason_label")}</span>
+              <div className="block">
+                <label htmlFor="admin-chat-sheet-reason" className="block sam-text-helper font-medium text-sam-fg">
+                  {t("admin_chat_sheet_reason_label")}
+                </label>
+                {reason.options && reason.options.length > 0 ? (
+                  <span className="mt-1 flex flex-wrap gap-1" data-admin-chat-sheet-reason-options="1">
+                    {reason.options.map((opt) => (
+                      <AdminActionButton
+                        key={opt}
+                        size="sm"
+                        variant={reasonText === opt ? "primary" : "secondary"}
+                        aria-pressed={reasonText === opt}
+                        onClick={() => setReasonText(opt)}
+                      >
+                        {opt}
+                      </AdminActionButton>
+                    ))}
+                  </span>
+                ) : null}
                 <textarea
+                  id="admin-chat-sheet-reason"
                   value={reasonText}
                   onChange={(e) => setReasonText(e.target.value)}
                   rows={3}
@@ -209,7 +228,7 @@ export function AdminChatActionSheet({
                 <span className={`mt-1 block sam-text-xxs ${reasonOk ? "text-sam-muted" : "text-sam-danger"}`}>
                   {t("admin_chat_sheet_reason_min", { min: reason.minLength, count: trimmed.length })}
                 </span>
-              </label>
+              </div>
             ) : null}
           </>
         ) : null}

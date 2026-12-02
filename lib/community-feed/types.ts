@@ -10,6 +10,8 @@ export type CommunitySectionDTO = {
 /** 관리자 목록용 — 비활성 섹션 포함 */
 export type CommunitySectionAdminRow = CommunitySectionDTO & {
   is_active: boolean;
+  /** 행 버전 — 관리자 저장·삭제의 `expectedUpdatedAt`(409 · 정보 공유 설계 §4-5 E9). 운영 트리거 `community_sections_updated_at` 이 갱신 */
+  updated_at?: string | null;
 };
 
 export type CommunityTopicDTO = {

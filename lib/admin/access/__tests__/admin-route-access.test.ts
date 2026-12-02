@@ -303,6 +303,8 @@ describe("admin route access — API 가드 계약", () => {
         const toConsole =
           legacyEditToConsole.length > 0 ||
           (redirectTarget ?? "").startsWith("/admin/advertising/") ||
+          // 정보 공유 단독 운영 설계 v2 §5-1 (2026-12-02): 정보 공유 › 광고 (공통) 범위판 = 같은 광고 부품(`lockedDomain`) — 같은 종류별 쓰기 확인
+          (redirectTarget ?? "") === "/admin/community/ads" ||
           (consoleTarget ?? "").startsWith("/admin/advertising/");
         if (toConsole && /useAdsConsoleWriteGuard\(/.test(src)) found = true;
         for (const m of src.matchAll(/from\s+"(@\/components\/admin\/[^"]+|@\/app\/admin\/[^"]+|\.{1,2}\/[^"]+)"/g)) {

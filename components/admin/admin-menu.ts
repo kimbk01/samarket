@@ -112,7 +112,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-authority-charge-inquiry": "ads_console_c2_charges_title",
   "delivery-ads-ledger": "ads_console_menu_domain_ads",
   "trade-ads-ledger": "ads_console_menu_domain_ads",
-  "community-ads-ledger": "ads_console_menu_domain_ads",
+  "community-ads-ledger": "admin_menu_community_ads_list",
   "promotion-ads-ledger": "ads_console_menu_domain_ads",
   "delivery-ads-cash-queue": "admin_menu_delivery_ads_cash_queue",
   "delivery-ads-cash-charges": "admin_menu_delivery_ads_cash_queue",
@@ -209,7 +209,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "community-lounge-ad-slots": "admin_lounge_slots_title",
   "community-popups": "admin_menu_domain_popups",
   "community-ptr-ads": "admin_menu_domain_ptr_ads",
-  "community-events": "admin_menu_domain_events",
+  "community-events": "admin_menu_community_events",
   // Owner 결정 O-6 (2026-11-03): 도메인 메뉴에서 신청 처리 — 같은 공통 화면을 종류(`?family=`)로 걸러 연다
   "delivery-store-promo-requests": "admin_menu_domain_store_promo_requests",
   "delivery-owner-popup-requests": "admin_menu_domain_owner_popup_requests",
@@ -267,6 +267,14 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "community-section-settings": "admin_menu_community_section_settings",
   "community-section-members": "admin_menu_community_section_members",
   "community-section-promotion": "admin_menu_community_section_promotion",
+  "community-section-notifications": "admin_menu_community_section_notifications",
+  "community-ads-approvals": "admin_menu_community_ads_approvals",
+  "community-ads-placements": "admin_menu_community_ads_placements",
+  "community-ads-products": "admin_menu_community_ads_products",
+  "community-ads-new": "admin_menu_community_ads_new",
+  "community-notifications-new": "admin_menu_community_notifications_new",
+  "community-notifications-sent": "admin_menu_community_notifications_sent",
+  "community-notifications-templates": "admin_menu_community_notifications_templates",
   "community-section-support": "admin_menu_community_section_support",
   "community-restrictions": "admin_menu_community_restrictions",
   "community-appeals": "admin_menu_community_appeals",
@@ -997,8 +1005,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "community-posts", title: "", path: "/admin/community/posts", status: "done" },
-          { key: "community-notices", title: "", path: "/admin/community/notices", status: "done" },
+          // 공지·고정 = 게시글 안 탭 (설계 v2 §5-2) — 주소 `/admin/community/notices` 는 유지, 메뉴는 게시글에 묶음
+          { key: "community-posts", title: "", path: "/admin/community/posts", matchPaths: ["/admin/community/notices"], status: "done" },
           { key: "community-comments", title: "", path: "/admin/community/comments", status: "done" },
           { key: "community-external-import", title: "", path: "/admin/community/external-import", status: "done" },
         ],
@@ -1022,21 +1030,47 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
         children: [{ key: "community-members", title: "", path: "/admin/community/members", status: "done" }],
       },
-      // 포인트 (공통) — 광고·이벤트 별칭은 Owner 2026-12-01 「원래 메뉴 한 곳만」(시스템·플랫폼 감사 v2)으로 두지 않는다
+      // 광고 (공통) — 범위판: 광고·배너 원본과 같은 부품·API, 정보 공유 고정, 주소는 정보 공유 아래 (설계 v2 §5-1·§5-2 · Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」)
+      {
+        key: "community-section-promotion",
+        title: "",
+        status: "done",
+        children: [
+          { key: "community-ads-ledger", title: "", path: "/admin/community/ads", status: "done" },
+          { key: "community-ads-approvals", title: "", path: "/admin/community/ads/approvals", status: "done" },
+          { key: "community-ads-placements", title: "", path: "/admin/community/ads/placements", status: "done" },
+          { key: "community-ads-products", title: "", path: "/admin/community/ads/products", status: "done" },
+          { key: "community-events", title: "", path: "/admin/community/events", status: "done" },
+          { key: "community-ads-new", title: "", path: "/admin/community/ads/new", status: "done" },
+        ],
+      },
       {
         key: "community-section-promo-point",
         title: "",
         status: "done",
         children: [
           { key: "community-points", title: "", path: "/admin/community/points", status: "done" },
+          { key: "community-point-charges", title: "", path: "/admin/community/point-charges", status: "done" },
           { key: "community-point-policies", title: "", path: "/admin/community/point-policies", status: "done" },
         ],
       },
+      // 고객지원 (공통) — 범위판: 문의 목록 + 상세 시트(답변·처리 완료)
       {
         key: "community-section-support",
         title: "",
         status: "done",
         children: [{ key: "community-support", title: "", path: "/admin/community/support", status: "done" }],
+      },
+      // 알림 (공통) — 범위판 (설계 v2 §5-2 · 시안 §4-9)
+      {
+        key: "community-section-notifications",
+        title: "",
+        status: "done",
+        children: [
+          { key: "community-notifications-new", title: "", path: "/admin/community/notifications/new", status: "done" },
+          { key: "community-notifications-sent", title: "", path: "/admin/community/notifications", status: "done" },
+          { key: "community-notifications-templates", title: "", path: "/admin/community/notifications/templates", status: "done" },
+        ],
       },
       {
         key: "community-section-settings",
@@ -1318,7 +1352,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           "/admin/point-charges",
           "/admin/point-charges/",
           "/admin/trade/point-charges",
-          "/admin/community/point-charges",
         ],
         status: "done",
       },

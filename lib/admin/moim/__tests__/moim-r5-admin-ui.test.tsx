@@ -5,6 +5,20 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translate } from "@/lib/i18n/messages";
 
+/** 권한 스냅샷 (정보 공유 단독 운영 2단계 E3) — 시험마다 로딩·권한을 바꾼다 */
+const adminMeState = { loading: false, moim: true };
+vi.mock("@/hooks/useAdminMe", () => ({
+  useAdminMe: () => ({
+    loading: adminMeState.loading,
+    hasPermission: (k: string) => k === "moim" && adminMeState.moim,
+    isSuperAdmin: false,
+    permissions: adminMeState.moim ? ["moim"] : [],
+    snapshot: null,
+    refresh: async () => null,
+    uiRole: "operator",
+  }),
+}));
+
 /**
  * 모임 R5 어드민 화면 동작 (작업자 A · D-admin.md §2). 고치기 전 화면에서 실패하고 고친 뒤 통과하는 시험.
  */
@@ -23,6 +37,8 @@ const both = (key: string) => [translate("ko", key as never), translate("en", ke
 const shows = (key: string) => both(key).some((s) => document.body.textContent?.includes(s));
 
 beforeEach(() => {
+  adminMeState.loading = false;
+  adminMeState.moim = true;
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -74,19 +90,63 @@ describe("D27 이용 제한 대상 이름 = 신고 대상 종류별", () => {
   });
 });
 
-describe("D9 검토 시작 = 사유 시트", () => {
-  it("버튼을 누르면 바로 요청하지 않고 사유 입력 시트가 열린다 (예전: 사유 없이 바로 POST)", async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+/**
+ * 정보 공유 단독 운영 2단계 E8: 「검토 시작」 = CTA 표준 L0 (확인창 없이 바로) — 예전 R5 D9(사유 시트)를 대체.
+ * 운영기록 사유는 DB 가 필수라 고정 문구를 보낸다.
+ */
+describe("E8 검토 시작 = L0 (확인창 없음)", () => {
+  const reviewBtn = () => [...document.querySelectorAll("button")].find((b) => both("admin_moim_decide_start_review").includes(b.textContent ?? ""))!;
+  it("버튼을 누르면 시트 없이 바로 POST(고정 사유) · 완료 안내 (예전: 사유 시트가 먼저 열림)", async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true }), { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
+    const setBanner = vi.fn();
+    const onChanged = vi.fn();
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, banner: null, setBanner })));
+    const textareasBefore = document.querySelectorAll("textarea").length;
+    await act(async () => {
+      reviewBtn().click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("/api/admin/moim/reports/33333333-3333-4333-8333-333333333333/review");
+    expect(both("admin_info_share_moim_review_reason")).toContain((JSON.parse(String(init?.body)) as { reason: string }).reason);
+    expect(shows("admin_moim_review_notice")).toBe(false);
+    expect(document.querySelectorAll("textarea").length).toBe(textareasBefore);
+    expect(setBanner).toHaveBeenLastCalledWith({ ok: true, message: expect.any(String) });
+    expect(onChanged).toHaveBeenCalled();
+  });
+  it("다른 관리자가 먼저 바꿨으면(409) 안내 + 다시 불러오기", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "moim_conflict" }), { status: 409 })));
+    const setBanner = vi.fn();
+    const onChanged = vi.fn();
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, banner: null, setBanner })));
+    await act(async () => {
+      reviewBtn().click();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    const last = setBanner.mock.calls.at(-1)?.[0] as { ok: boolean; message: string };
+    expect(last.ok).toBe(false);
+    expect(both("admin_moim_stale")).toContain(last.message);
+    expect(onChanged).toHaveBeenCalled();
+  });
+});
+
+describe("E3 권한 로딩 중 버튼 끔", () => {
+  it("권한을 불러오는 동안 「검토 시작」이 꺼져 있다 · 권한이 오면 켜진다", () => {
+    adminMeState.loading = true;
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    const btn = () => [...document.querySelectorAll("button")].find((b) => both("admin_moim_decide_start_review").includes(b.textContent ?? ""))!;
+    expect(btn().disabled).toBe(true);
+    adminMeState.loading = false;
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received", reportId: "44444444-4444-4444-8444-444444444444" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    expect(btn().disabled).toBe(false);
+  });
+  it("moim 권한이 없으면 꺼져 있다", () => {
+    adminMeState.moim = false;
     act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
     const btn = [...document.querySelectorAll("button")].find((b) => both("admin_moim_decide_start_review").includes(b.textContent ?? ""))!;
-    await act(async () => {
-      btn.click();
-      await Promise.resolve();
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-    expect(shows("admin_moim_review_notice")).toBe(true);
-    expect(document.querySelector("textarea")).not.toBeNull();
+    expect(btn.disabled).toBe(true);
   });
 });
 

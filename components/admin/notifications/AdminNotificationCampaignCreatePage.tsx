@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { buildAdminCampaignNotificationPresentation } from "@/lib/admin/notification-campaigns/campaign-notification-presentation";
@@ -162,6 +162,19 @@ const WEEKDAY_KEYS: readonly MessageKey[] = [
 export type CampaignComposeDone = { id: string; tab: "completed" | "in_progress"; message: string };
 
 /**
+ * 범위판(예: 정보 공유 `/admin/community/notifications/new`) — 같은 폼·같은 API, 받는 사람 종류만 좁히고 돌아갈 목록을 바꾼다.
+ * 없으면(공통 `/admin/notifications/create`) 지금 동작 그대로.
+ */
+export type AdminNotificationComposeScope = {
+  /** 고를 수 있는 받는 사람 종류 (`CAMPAIGN_INPUT_TARGETS` 중) — 첫 값이 기본 */
+  allowedTargets: readonly string[];
+  /** 받는 사람 칸 위 안내 한 줄 (없는 대상 등) */
+  targetNotice?: ReactNode;
+  /** 「목록으로」 주소 — 알림 상세 주소 앞부분으로도 쓴다 (`${listHref}/<id>` · 보낸 뒤·수정 뒤 이동) */
+  listHref: string;
+};
+
+/**
  * 관리자 알림 보내기 (시안 v3 · Owner 구현 승인 2026-11-02) — 한 폼을 「알림 보내기」 창과 수정 화면이 같이 쓴다.
  * ⓪ 분류(공지사항·시스템 안내·이벤트·마케팅 — Owner 결정 2026-11-02 「보낼 때 고른 분류」) ① 내용 ② 누르면 열 화면
  * ③ 받는 사람(인원) ④ 시점(지금·예약·반복) · 알림음 → [내 폰으로 테스트] · [보내기].
@@ -169,9 +182,12 @@ export type CampaignComposeDone = { id: string; tab: "completed" | "in_progress"
  */
 export function AdminNotificationCampaignCreatePage({
   embedded,
+  scope,
 }: {
   /** 「푸시·알림 발송」 목록의 「알림 보내기」 창 — 페이지 이동 대신 창을 닫고 목록에 새 줄을 보여 준다. */
   embedded?: { onClose: () => void; onDone: (done: CampaignComposeDone) => void };
+  /** 범위판 — 없으면 공통 화면 동작 그대로 */
+  scope?: AdminNotificationComposeScope;
 } = {}) {
   const { t, safeT, language } = useI18n();
   const router = useRouter();
@@ -197,7 +213,7 @@ export function AdminNotificationCampaignCreatePage({
   const [post, setPost] = useState<PickedPost | null>(null);
   const [event, setEvent] = useState<PickedEvent | null>(null);
   const [appPath, setAppPath] = useState("");
-  const [targetType, setTargetType] = useState<string>("all");
+  const [targetType, setTargetType] = useState<string>(() => scope?.allowedTargets[0] ?? "all");
   const [regionCode, setRegionCode] = useState("");
   const [selectedIds, setSelectedIds] = useState("");
   const [sendMode, setSendMode] = useState<CampaignSendMode>("immediate");
@@ -228,7 +244,11 @@ export function AdminNotificationCampaignCreatePage({
   /** 생성은 됐지만 발송 요청이 실패한 캠페인 — 중복 생성을 막고 상세로 안내한다. */
   const [createdUnsentId, setCreatedUnsentId] = useState<string | null>(null);
   // ADM-04: the create form doubles as the edit form (`?edit=<campaignId>`).
+  // 범위판도 `?edit=` 를 받는다(상세 「수정」·복제 → 범위판 주소 · 독립 재감사 2026-12-02). 고른 대상이 범위판에서
+  // 고를 수 없는 종류면 수정을 막고 안내한다(아래 불러오기).
   const editId = embedded ? "" : searchParams.get("edit")?.trim() ?? "";
+  /** 알림 상세 주소 앞부분 — 범위판이면 범위판 주소 */
+  const detailBase = scope ? scope.listHref : "/admin/notifications";
   const [editStatus, setEditStatus] = useState<string | null>(null);
   const [editBlocked, setEditBlocked] = useState<string | null>(null);
   const [editLoading, setEditLoading] = useState(!embedded && Boolean(searchParams.get("edit")?.trim()));
@@ -323,6 +343,9 @@ export function AdminNotificationCampaignCreatePage({
           setChannel(ch);
         }
         setTargetType(str(c.target_type) || "all");
+        if (scope && !scope.allowedTargets.includes(str(c.target_type) || "all")) {
+          setEditBlocked(t("admin_info_share_scope_notif_edit_target_blocked"));
+        }
         const pushImg = str(c.push_image_url);
         const inAppImg = str(c.in_app_image_url);
         setImageUrl(pushImg || inAppImg);
@@ -587,7 +610,7 @@ export function AdminNotificationCampaignCreatePage({
           }
         }
       }
-      router.push(`/admin/notifications/${editId}`);
+      router.push(`${detailBase}/${editId}`);
       return;
     }
     const createKey = newClientIdempotencyKey();
@@ -620,7 +643,7 @@ export function AdminNotificationCampaignCreatePage({
       });
       return;
     }
-    router.push(`/admin/notifications/${j.id}`);
+    router.push(`${detailBase}/${j.id}`);
   };
 
   /**
@@ -660,7 +683,7 @@ export function AdminNotificationCampaignCreatePage({
     setErr(null);
     setBusy(true);
     try {
-      if (await patchCampaign(editId)) router.push(`/admin/notifications/${editId}`);
+      if (await patchCampaign(editId)) router.push(`${detailBase}/${editId}`);
     } finally {
       setBusy(false);
     }
@@ -783,12 +806,13 @@ export function AdminNotificationCampaignCreatePage({
     { id: "event", ko: "이벤트", en: "Event" },
     { id: "app", ko: "앱 화면", en: "App screen" },
   ];
-  const targetOptions: { value: string; ko: string; en: string }[] = [
+  const allTargetOptions: { value: string; ko: string; en: string }[] = [
     { value: "all", ko: "전체 회원", en: "All members" },
     { value: "selected_users", ko: "회원 지정", en: "Specific members" },
     { value: "active_users", ko: "최근 30일 활동 회원", en: "Active in last 30 days" },
     { value: "region", ko: "지역", en: "Region" },
   ];
+  const targetOptions = scope ? allTargetOptions.filter((o) => scope.allowedTargets.includes(o.value)) : allTargetOptions;
   // 「광고 수신 동의 회원」 대상은 새 작성에서 뺐다 (동의는 푸시 판정에서만 · Owner 2026-11-03). 예전 알림 수정 때만 보인다.
   if (targetType === "marketing_opt_in") {
     targetOptions.push({ value: "marketing_opt_in", ko: "광고 수신 동의 회원", en: "Marketing opt-in members" });
@@ -804,7 +828,7 @@ export function AdminNotificationCampaignCreatePage({
     <div className={embedded ? "space-y-4" : "mx-auto max-w-5xl space-y-4 p-4"}>
       {embedded ? null : (
         <>
-          <Link href="/admin/notifications" className="text-sm text-signature hover:underline">
+          <Link href={scope?.listHref ?? "/admin/notifications"} className="text-sm text-signature hover:underline">
             ← {t("admin_back_to_list")}
           </Link>
           <AdminPageHeader
@@ -1053,6 +1077,11 @@ export function AdminNotificationCampaignCreatePage({
           </div>
 
           {/* ③ 받는 사람 · ④ 시점 */}
+          {scope?.targetNotice ? (
+            <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-xs text-sam-fg" data-admin-notif-scope-notice="1">
+              {scope.targetNotice}
+            </p>
+          ) : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="font-semibold text-sam-fg">{tx("admin_notifications_recipients_3")}</span>
@@ -1288,7 +1317,7 @@ export function AdminNotificationCampaignCreatePage({
               </p>
             ) : null}
             {createdUnsentId ? (
-              <AdminActionLink href={`/admin/notifications/${encodeURIComponent(createdUnsentId)}`} className="w-full">
+              <AdminActionLink href={`${detailBase}/${encodeURIComponent(createdUnsentId)}`} className="w-full">
                 {tx("admin_notifications_open_created_notification")}
               </AdminActionLink>
             ) : null}
@@ -1319,7 +1348,7 @@ export function AdminNotificationCampaignCreatePage({
             ) : null}
             {editId ? (
               <div className="flex justify-between gap-2">
-                <AdminActionLink href={`/admin/notifications/${encodeURIComponent(editId)}`} variant="ghost" size="sm">
+                <AdminActionLink href={`${detailBase}/${encodeURIComponent(editId)}`} variant="ghost" size="sm">
                   {t("admin_notif_btn_cancel")}
                 </AdminActionLink>
                 {editStatus === "draft" ? (

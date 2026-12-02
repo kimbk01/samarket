@@ -18,8 +18,11 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { CommunitySectionAdminRow } from "@/lib/community-feed/types";
 import { normalizeFeedSlug, normalizeSectionSlug } from "@/lib/community-feed/constants";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 
-type Banner = { ok: true; message: string } | { ok: false; code: string } | null;
+/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
+type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
 
 const INPUT = "rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg";
 
@@ -60,7 +63,12 @@ export function AdminCommunitySectionsPage({
   /** 서버 조회 실패 코드 — 「등록된 섹션 없음」과 구분 */
   loadError?: string | null;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 버튼 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community` = community("content"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const noPermTitle = canContent ? undefined : t("admin_info_share_c_no_perm_content");
   const router = useRouter();
   const [sections, setSections] = useState(initial);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(
@@ -79,6 +87,13 @@ export function AdminCommunitySectionsPage({
   const [edit, setEdit] = useState<CommunitySectionAdminRow | null>(null);
 
   const fail = (code: unknown) => setBanner({ ok: false, code: sectionErrorText(code, t) });
+  /** 409 `stale` 이면 노란 배너 + 목록 다시 불러오기(run 이 refresh) — true 를 돌려 run 이 다시 불러오게 한다 */
+  const staleIf = (res: Response, j: { error?: unknown }): boolean => {
+    if (res.status !== 409 || j.error !== "stale") return false;
+    setBanner({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
+    setEdit(null);
+    return true;
+  };
 
   async function refresh() {
     const res = await fetch("/api/admin/community/sections", { credentials: "include", cache: "no-store" });
@@ -112,7 +127,7 @@ export function AdminCommunitySectionsPage({
     void run(async () => {
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("save"),
-        ko: true,
+        ko,
         title: t("admin_community_sections_philife_confirm_title"),
         description: t("admin_community_sections_philife_confirm_desc", { slug: philifeSectionSlug }),
         confirmLabel: t("admin_community_settings_save_btn"),
@@ -140,7 +155,7 @@ export function AdminCommunitySectionsPage({
       // CTA 표준 §C-0-2: 섹션 추가 = L1 확인 (정보 공유 단독 운영 2단계)
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("save"),
-        ko: true,
+        ko,
         title: t("admin_community_section_add_confirm_title", { name: name.trim() }),
         confirmLabel: t("admin_community_section_add_confirm_btn"),
       });
@@ -170,9 +185,16 @@ export function AdminCommunitySectionsPage({
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: row.name, slug: row.slug, sort_order: row.sort_order, is_active: row.is_active }),
+      body: JSON.stringify({
+        name: row.name,
+        slug: row.slug,
+        sort_order: row.sort_order,
+        is_active: row.is_active,
+        expectedUpdatedAt: row.updated_at ?? null,
+      }),
     });
     const j = await jsonOf(res);
+    if (staleIf(res, j)) return true;
     if (!j.ok) {
       fail(j.error);
       return false;
@@ -187,7 +209,7 @@ export function AdminCommunitySectionsPage({
       // CTA 표준 §C-0-2: 섹션 수정 저장 = L1 확인 (정보 공유 단독 운영 2단계)
       const confirmed = await confirmAdminAction({
         level: adminActionLevel("save"),
-        ko: true,
+        ko,
         title: t("admin_community_section_save_confirm_title", { name: edit.name }),
         confirmLabel: t("admin_community_post_detail_edit_save"),
       });
@@ -203,7 +225,7 @@ export function AdminCommunitySectionsPage({
       if (s.is_active) {
         const confirmed = await confirmAdminAction({
           level: adminActionLevel("disable"),
-          ko: true,
+          ko,
           title: t("admin_community_topics_disable_title", { name: s.name }),
           description: t("admin_community_sections_disable_desc"),
           confirmLabel: t("admin_community_topics_disable_btn"),
@@ -219,23 +241,24 @@ export function AdminCommunitySectionsPage({
 
   const removeRow = (s: CommunitySectionAdminRow) =>
     void run(async () => {
+      // CTA 표준 §C-0-2: 섹션 삭제 = L1 확인 (글이 있으면 서버가 막는다 · 정보 공유 설계 §5-4 E8)
       const confirmed = await confirmAdminAction({
-        level: adminActionLevel("delete"),
-        ko: true,
+        level: adminActionLevel("communityTaxonomyDelete"),
+        ko,
         title: t("admin_community_sections_delete_title", { name: s.name }),
         description: t("admin_community_sections_delete_desc"),
         confirmLabel: t("admin_community_topics_delete_btn"),
         destructive: true,
-        retypeValue: s.name,
       });
       if (!confirmed.ok) return false;
       const res = await fetch(`/api/admin/community/sections/${s.id}`, {
         method: "DELETE",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: confirmed.reason }),
+        body: JSON.stringify({ expectedUpdatedAt: s.updated_at ?? null }),
       });
       const j = await jsonOf(res);
+      if (staleIf(res, j)) return true;
       if (!j.ok) {
         fail(j.error);
         return false;
@@ -255,7 +278,7 @@ export function AdminCommunitySectionsPage({
         title={t("admin_community_sections_title")}
         description={t("admin_community_sections_desc")}
       />
-      <AdminResultBanner ko result={banner} onClose={() => setBanner(null)} />
+      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
       <AdminCard title={t("admin_community_sections_philife_card")}>
         <p className="mb-3 text-[13px] text-sam-muted">
@@ -286,7 +309,7 @@ export function AdminCommunitySectionsPage({
                 ))}
             </select>
           </label>
-          <AdminActionButton type="submit" variant="secondary" disabled={busy || !philifeSectionSlug.trim()}>
+          <AdminActionButton type="submit" variant="secondary" disabled={busy || !canContent || !philifeSectionSlug.trim()} title={noPermTitle}>
             {t("admin_community_sections_save_setting")}
           </AdminActionButton>
         </form>
@@ -315,7 +338,7 @@ export function AdminCommunitySectionsPage({
             <input type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} />
             {t("admin_community_sections_field_active")}
           </label>
-          <AdminActionButton type="submit" variant="primary" disabled={busy || !name.trim()}>
+          <AdminActionButton type="submit" variant="primary" disabled={busy || !canContent || !name.trim()} title={noPermTitle}>
             {t("admin_community_sections_add")}
           </AdminActionButton>
         </form>
@@ -368,8 +391,8 @@ export function AdminCommunitySectionsPage({
                           <AdminActionButton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit(null)}>
                             {t("admin_community_sections_edit_cancel")}
                           </AdminActionButton>
-                          <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={saveEdit}>
-                            {t("admin_community_sections_edit_save")}
+                          <AdminActionButton variant="secondary" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={saveEdit}>
+                            {t("admin_community_post_detail_edit_save")}
                           </AdminActionButton>
                         </span>
                       </td>
@@ -379,7 +402,7 @@ export function AdminCommunitySectionsPage({
                       <td colSpan={5} className="py-2">
                         <span className="flex flex-wrap items-center justify-end gap-2 text-[12px] text-sam-muted">
                           {t("admin_community_sections_delete_hint")}
-                          <AdminActionButton variant="danger" size="sm" disabled={busy} onClick={() => removeRow(s)}>
+                          <AdminActionButton variant="danger" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => removeRow(s)}>
                             {t("admin_community_sections_delete_section")}
                           </AdminActionButton>
                         </span>
@@ -396,10 +419,10 @@ export function AdminCommunitySectionsPage({
                       </td>
                       <td className="py-2">
                         <span className="flex flex-wrap gap-1">
-                          <AdminActionButton variant="ghost" size="sm" disabled={busy} onClick={() => setEdit({ ...s })}>
+                          <AdminActionButton variant="ghost" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => setEdit({ ...s })}>
                             {t("admin_community_sections_row_edit")}
                           </AdminActionButton>
-                          <AdminActionButton variant={s.is_active ? "warning" : "secondary"} size="sm" disabled={busy} onClick={() => toggleActive(s)}>
+                          <AdminActionButton variant={s.is_active ? "warning" : "secondary"} size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => toggleActive(s)}>
                             {s.is_active ? t("admin_community_topics_disable_btn") : t("admin_community_topics_enable_btn")}
                           </AdminActionButton>
                         </span>

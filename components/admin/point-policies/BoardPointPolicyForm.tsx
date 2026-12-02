@@ -28,6 +28,8 @@ interface BoardPointPolicyFormProps {
   onCancel?: () => void;
   /** 쓰기 권한 없음·처리 중 — 저장 비활성 */
   disabled?: boolean;
+  /** 저장 버튼이 비활성인 이유 툴팁 (권한 없음 · 정보 공유 설계 §4-5 E3) */
+  submitTitle?: string;
 }
 
 const DEFAULT: Partial<BoardPointPolicy> = {
@@ -57,6 +59,7 @@ export function BoardPointPolicyForm({
   onCancel,
   disabled = false,
   submitLabel,
+  submitTitle,
 }: BoardPointPolicyFormProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -400,7 +403,7 @@ export function BoardPointPolicyForm({
             {adminCta("cancel", ko)}
           </AdminActionButton>
         )}
-        <AdminActionButton type="submit" variant="primary" disabled={disabled}>
+        <AdminActionButton type="submit" variant="primary" disabled={disabled} title={submitTitle}>
           {submitLabel ?? adminCta("save", ko)}
         </AdminActionButton>
       </div>

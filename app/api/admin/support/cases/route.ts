@@ -56,6 +56,10 @@ export async function GET(req: NextRequest) {
 
   // 최종 점검 L6: 권한 확인이 이미 본 관리자 id 를 쓴다(인증 조회 1번)
   const adminUserId: string | null = assignee === "ME" ? gate.actor.userId : null;
+  // 정보 공유 범위판(독립 재감사 2026-12-02): `tabCounts=1` + 범위(`group=community|trade`)일 때만 같은 범위·같은 조건의
+  // 탭별 건수(`tabCounts`)를 목록과 병렬로 센다 — 그때는 전체 기준 `counts`(화면이 쓰지 않음)를 세지 않아 요청 예산이 늘지 않는다.
+  // 범위·`tabCounts` 가 없는 공통 고객지원 화면 응답은 그대로.
+  const wantScopedTabCounts = scope !== null && sp.get("tabCounts") === "1";
 
   const [res, counts] = await Promise.all([
     listSupportCasesForAdmin(sb, {
@@ -74,12 +78,21 @@ export async function GET(req: NextRequest) {
       kind,
       limit: page.limit,
       offset: page.offset,
+      tabCounts: wantScopedTabCounts,
     }),
-    countSupportCasesByTab(sb),
+    wantScopedTabCounts ? Promise.resolve(null) : countSupportCasesByTab(sb),
   ]);
   if (!res.ok) {
     return NextResponse.json({ ok: false, error: res.error }, { status: supportErrorHttpStatus(res.error) });
   }
   const cases = await enrichSupportCasesForAdminDisplay(sb, res.cases);
-  return NextResponse.json({ ok: true, cases, counts, total: res.total, limit: res.limit, offset: res.offset });
+  return NextResponse.json({
+    ok: true,
+    cases,
+    counts,
+    total: res.total,
+    limit: res.limit,
+    offset: res.offset,
+    ...(wantScopedTabCounts ? { tabCounts: res.tabCounts ?? null } : {}),
+  });
 }
