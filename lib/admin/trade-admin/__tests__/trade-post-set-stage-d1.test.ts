@@ -100,6 +100,47 @@ describe("판매 단계 정정 /status", () => {
   });
 });
 
+describe("추가 감사 F1 — 화면을 연 때의 수정 시각으로 막는다", () => {
+  const SCREEN_AT = "2026-12-02T07:00:00.000001+00:00";
+  it("/status: 화면이 보낸 expectedUpdatedAt 를 그대로 DB 함수에 (요청 안에서 읽은 값보다 우선)", async () => {
+    await statusPOST(post("/api/admin/posts/p1/status", { status: "reserved", reason: "예약 정정", expectedUpdatedAt: SCREEN_AT }), params);
+    expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
+  });
+  it("/status 숨김(조정 경로)도 화면 시각을 넘긴다", async () => {
+    rpcResult = { ok: true, status: "hidden", moderation_state: "admin_hidden" };
+    await statusPOST(post("/api/admin/posts/p1/status", { status: "hidden", reason: "숨김 사유", expectedUpdatedAt: SCREEN_AT }), params);
+    expect(rpcs[0].fn).toBe("admin_trade_post_moderate");
+    expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
+  });
+  it("/trade-override 판매 취소·강제 완료도 화면 시각", async () => {
+    rpcResult = { ok: true, status: "hidden", hidden_now: false };
+    await overridePOST(post("/api/admin/posts/p1/trade-override", { action: "cancel_sale", reason: "분쟁 확인", expectedUpdatedAt: SCREEN_AT }), params);
+    expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
+    rpcs.length = 0;
+    rpcResult = { ok: true, status: "sold" };
+    await overridePOST(
+      post("/api/admin/posts/p1/trade-override", {
+        action: "force_complete",
+        reason: "거래 확인",
+        buyerId: "b2b2b2b2-0000-4000-8000-000000000002",
+        expectedUpdatedAt: SCREEN_AT,
+      }),
+      params
+    );
+    expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
+  });
+  it("시각 형식이 틀리면 400 · DB 함수 안 부름", async () => {
+    const res = await statusPOST(post("/api/admin/posts/p1/status", { status: "reserved", reason: "예약 정정", expectedUpdatedAt: "어제" }), params);
+    expect(res.status).toBe(400);
+    expect(rpcs).toHaveLength(0);
+  });
+  it("화면이 오래돼 DB 가 stale_state 면 409 (판매 취소)", async () => {
+    rpcResult = { ok: false, error: "stale_state" };
+    const res = await overridePOST(post("/api/admin/posts/p1/trade-override", { action: "cancel_sale", reason: "분쟁 확인", expectedUpdatedAt: SCREEN_AT }), params);
+    expect(res.status).toBe(409);
+  });
+});
+
 describe("판매 취소 · 강제 완료 /trade-override", () => {
   it("판매 취소: p_action=cancel_sale · 이번에 숨겼을 때만 목록 방송", async () => {
     rpcResult = { ok: true, status: "hidden", hidden_now: true };

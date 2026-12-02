@@ -1,5 +1,6 @@
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { readExpectedUpdatedAt } from "@/lib/admin/concurrency/admin-expected-updated-at";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -32,7 +33,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: await adminServerText("admin_api_post_id_required") }, { status: 400 });
   }
 
-  let body: { action?: string; buyerId?: string; reason?: string | null };
+  let body: { action?: string; buyerId?: string; reason?: string | null; expectedUpdatedAt?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -49,6 +50,11 @@ export async function POST(
   if (!reason) {
     return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
   }
+  /** 화면이 불러온 시점의 수정 시각 (추가 감사 F1) */
+  const expectedUpdatedAt = readExpectedUpdatedAt(body.expectedUpdatedAt);
+  if (expectedUpdatedAt && !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+    return NextResponse.json({ ok: false, error: "invalid_expected_updated_at" }, { status: 400 });
+  }
   const buyerRequested =
     typeof body.buyerId === "string" && body.buyerId.trim() ? body.buyerId.trim() : null;
 
@@ -64,7 +70,7 @@ export async function POST(
       p_buyer_id: null,
       p_reason: reason,
       p_action: "cancel_sale",
-      p_expected_updated_at: null,
+      p_expected_updated_at: expectedUpdatedAt,
       ...tradeAuditMetaArgs(req),
     });
     if (!res.ok) return res.response;
@@ -150,7 +156,7 @@ export async function POST(
     p_buyer_id: soldBuyerId,
     p_reason: reason,
     p_action: "force_complete",
-    p_expected_updated_at: typeof beforeSold?.updated_at === "string" ? beforeSold.updated_at : null,
+    p_expected_updated_at: expectedUpdatedAt ?? (typeof beforeSold?.updated_at === "string" ? beforeSold.updated_at : null),
     ...tradeAuditMetaArgs(req),
   });
   if (!res.ok) return res.response;

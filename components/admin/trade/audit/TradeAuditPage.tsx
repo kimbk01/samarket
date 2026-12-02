@@ -101,6 +101,17 @@ const ACTION_LABEL: Record<string, MessageKey> = {
   "trade_flow.confirm_buyer": "admin_trade_audit_act_flow_confirm_buyer",
   "transaction_review.hide_review": "admin_trade_audit_act_review_hide",
   "transaction_review.restore_review": "admin_trade_audit_act_review_restore",
+  // 추가 감사 F6 (2026-12-02): 운영 기록에 남지만 「기타」로 보이던 조치
+  "transaction_review.delete_by_trade_revert": "admin_trade_v2_e_audit_review_delete_by_revert",
+  "trade_post.sale_stage_inquiry": "admin_trade_v2_e_audit_stage_inquiry",
+  "trade_post.sale_stage_reserved": "admin_trade_v2_e_audit_stage_reserved",
+  "trade_post.sale_stage_completed": "admin_trade_v2_e_audit_stage_completed",
+  // 예전 거래글 API(target_type = post) 기록 — 운영 16건, 모두 거래글
+  "post.hide": "admin_trade_audit_act_post_hide",
+  "post.restore": "admin_trade_audit_act_post_unhide",
+  "post.mark_sold": "admin_trade_v2_e_audit_stage_completed",
+  "post.status.active": "admin_trade_v2_e_audit_stage_inquiry",
+  "post.status.reserved": "admin_trade_v2_e_audit_stage_reserved",
 };
 
 /** 알려진 조치 코드면 문구, 아니면 null (화면은 원래 값을 작게 표시) */
