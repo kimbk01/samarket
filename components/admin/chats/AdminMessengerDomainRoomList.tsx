@@ -441,6 +441,10 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                             </>
                           ) : null}
                         </span>
+                      ) : room.linked?.kind === "store_order_missing" ? (
+                        <span className="text-sam-warning" data-admin-chat-room-order-missing>
+                          {t("admin_telring_order_not_linked")}
+                        </span>
                       ) : (
                         <span className="text-sam-muted">—</span>
                       )}
