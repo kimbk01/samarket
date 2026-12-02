@@ -16,12 +16,20 @@ describe("푸시 기기 — 최근 푸시 알림 이름", () => {
     for (const t of [...PROD_EVENT_TYPES_2026_12_02, "admin_test", ...ADMIN_RECIPIENT_NOTIFICATION_TYPES]) {
       const l = pushDeliveryEventLabel(t);
       expect(l.known, t).toBe(true);
-      const ko = adminNotifS1SoundsMessages.ko[l.key as keyof typeof adminNotifS1SoundsMessages.ko];
-      const en = adminNotifS1SoundsMessages.en[l.key as keyof typeof adminNotifS1SoundsMessages.en];
+      const ko = "item" in l ? l.item.ko : adminNotifS1SoundsMessages.ko[l.key as keyof typeof adminNotifS1SoundsMessages.ko];
+      const en = "item" in l ? l.item.en : adminNotifS1SoundsMessages.en[l.key as keyof typeof adminNotifS1SoundsMessages.en];
       expect(ko, t).toBeTruthy();
       expect(en, t).toBeTruthy();
       expect(ko).not.toContain("_");
     }
+  });
+
+  it("알림 항목표의 한 항목에만 맞는 종류는 자동 알림 현황과 같은 이름 (관리자 수신은 관리자 항목)", () => {
+    expect(pushDeliveryEventLabel("missed_call")).toEqual({ known: true, item: { ko: "부재중 통화", en: expect.any(String) } });
+    const admin = pushDeliveryEventLabel("support_customer_replied");
+    expect("item" in admin && admin.item.ko).toBe("고객센터 고객 답글 (담당 관리자)");
+    // 여러 항목이 같은 푸시 종류 → 표 이름
+    expect(pushDeliveryEventLabel("chat_message")).toEqual({ known: true, key: "admin_notif_snd_push_ev_chat_message" });
   });
 
   it("모르는 값은 「목록에 없는 알림」 + 원문, 빈 값은 원문 없음", () => {

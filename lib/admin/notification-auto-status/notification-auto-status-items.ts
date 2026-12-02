@@ -42,6 +42,8 @@ function memberGroupOfDomain(domain: NotificationPreferenceDomain): Notification
     case "order_chat":
       return "order";
     case "community_chat":
+      // 회원 설정에서 「채팅 알림」 바로 아래(맨 위 묶음)로 옮겨진 칸 — 같은 묶음에 둔다.
+      return "chat";
     case "community_social":
     case "notice":
     case "system_test":

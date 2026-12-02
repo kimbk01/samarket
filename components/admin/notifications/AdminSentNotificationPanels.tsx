@@ -25,17 +25,14 @@ import { adminIsoToManilaInput } from "@/lib/admin/operator-ux/admin-manila-date
 import { displayNotificationSoundAssetLabel } from "@/lib/notifications/notification-sound-display-filename";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { CAMPAIGN_CATEGORY_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 import type { CampaignNoticeCategory } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 
 /** 분류 4개 (알림 감사 2026-12-02 1단계) — 공지사항·시스템 안내·업데이트 내역·혜택·이벤트. */
 export type SentKind = CampaignNoticeCategory;
 
-export const SENT_KIND_LABEL: Record<SentKind, MessageKey> = {
-  notice: "admin_notif_s1_cat_notice",
-  system: "admin_notif_s1_cat_system",
-  update: "admin_notif_s1_cat_update",
-  benefit: "admin_notif_s1_cat_benefit",
-};
+
+export const SENT_KIND_LABEL: Readonly<Record<SentKind, MessageKey>> = CAMPAIGN_CATEGORY_LABEL_KEYS;
 
 /** 분류 → 알림음 키 (알림 항목 SSOT 의 캠페인 항목과 같은 키). 업데이트 내역은 시스템 안내 소리. */
 export function soundEventKeyForKind(kind: SentKind): string {

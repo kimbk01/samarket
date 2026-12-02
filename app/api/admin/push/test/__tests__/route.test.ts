@@ -12,7 +12,7 @@ vi.mock("@/lib/admin/require-admin-api", () => ({
   requireAdminApiUser: (...args: unknown[]) => requireAdminApiUser(...args),
 }));
 vi.mock("@/lib/admin/require-admin-permission", () => ({
-  requireAdminPermission: (...args: unknown[]) => requireAdminPermission(...args),
+  requireAdminPermissionForApiUser: (...args: unknown[]) => requireAdminPermission(...args),
 }));
 vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
   appendAdminRouteAudit: (...args: unknown[]) => appendAdminRouteAudit(...args),
@@ -202,7 +202,7 @@ describe("Admin push test SSOT route", () => {
       }) as never
     );
     expect(response.status).toBe(403);
-    expect(requireAdminPermission).toHaveBeenCalledWith("manage");
+    expect(requireAdminPermission).toHaveBeenCalledWith(expect.objectContaining({ ok: true }), "manage");
     expect(createNotificationEvent).not.toHaveBeenCalled();
     expect(dispatchPushForUser).not.toHaveBeenCalled();
   });

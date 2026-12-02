@@ -6,20 +6,7 @@
 
 export const adminPlatformPromotionNotificationsMessages = {
   ko: {
-    admin_promotion_notifications_save_not_send:
-      "이벤트 저장 · 게시 · 배포 저장 · Push 초안 저장만으로는 Push가 발송되지 않습니다. 발송은 「Push 보내기」만 합니다.",
-    admin_promotion_push_event_optional: "선택 — 이벤트 없이 독립 캠페인도 가능",
-    admin_promotion_push_status_truth:
-      "발송 완료 = 엔진 발송 기록 (기기 전달·열람과 동일하지 않음)",
-    admin_promotion_push_empty:
-      "설정된 Push 알림이 없습니다. 이벤트 노출 설정 또는 Push 초안에서 구성하세요.",
-    admin_promotion_bell_event_optional: "선택 — 이벤트 없이 독립 캠페인도 가능",
-    admin_promotion_bell_dist_truth:
-      "캠페인 초안만 생성 · 회원 알림함 행은 캠페인 등록/발송 시",
-    admin_promotion_bell_action_label: "앱 알림함 등록/관리 (Push 「보내기」와 다름)",
-    admin_promotion_bell_empty:
-      "설정된 앱 알림함 항목이 없습니다. 이벤트 노출 설정에서 켠 뒤 알림 캠페인에서 등록하세요.",
-    admin_campaign_cms_push_in_app_counts: "푸시 {push} · 인앱 {in_app}",
+    admin_campaign_cms_push_in_app_counts: "푸시 {push} · 알림함 {in_app}",
     admin_campaign_cms_linked_type_event: "이벤트",
     admin_campaign_cms_linked_source_unavailable: "원본 확인 불가",
     admin_campaign_cms_archive_needs_migration: "보관 기능은 DB 마이그레이션 적용 후 사용할 수 있습니다.",
@@ -131,20 +118,7 @@ export const adminPlatformPromotionNotificationsMessages = {
     admin_pv3_owner_req_hold_title: "신청 보류 (사장님께 수정 요청)",
   },
   en: {
-    admin_promotion_notifications_save_not_send:
-      "Event save, publish, Dist save, and Push draft save never dispatch Push. Only 「Send push」 does.",
-    admin_promotion_push_event_optional: "Optional — standalone campaigns allowed",
-    admin_promotion_push_status_truth:
-      "Sent = engine dispatch record (not proof of device delivery/open)",
-    admin_promotion_push_empty:
-      "No Push notifications configured. Use Event exposure settings or create a Push draft.",
-    admin_promotion_bell_event_optional: "Optional — standalone campaigns allowed",
-    admin_promotion_bell_dist_truth:
-      "Creates campaign draft only · inbox rows on campaign send/register",
-    admin_promotion_bell_action_label: "Register / manage inbox (not the same as Send push)",
-    admin_promotion_bell_empty:
-      "No inbox items configured. Enable on Event exposure, then register via notification campaigns.",
-    admin_campaign_cms_push_in_app_counts: "Push {push} · In-app {in_app}",
+    admin_campaign_cms_push_in_app_counts: "Push {push} · Inbox {in_app}",
     admin_campaign_cms_linked_type_event: "Event",
     admin_campaign_cms_linked_source_unavailable: "Source unavailable",
     admin_campaign_cms_archive_needs_migration:
@@ -164,7 +138,7 @@ export const adminPlatformPromotionNotificationsMessages = {
     admin_campaign_cms_btn_stop_series: "Stop series",
     admin_campaign_cms_btn_resend: "Resend to failed",
     admin_campaign_cms_btn_duplicate: "Duplicate",
-    admin_campaign_cms_btn_archive: "Archive",
+    admin_campaign_cms_btn_archive: "Delete",
     admin_campaign_cms_btn_unarchive: "Restore",
     admin_campaign_cms_time_immediately_resend: "Immediately",
     admin_campaign_cms_col_note: "Note",

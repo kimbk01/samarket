@@ -77,8 +77,8 @@ export function pickCampaignMetaKeys(
 export const CAMPAIGN_AUDIENCE_FILTERS = ["all", "selected_users", "marketing_opt_in", "active_users", "region"] as const;
 export type CampaignAudienceFilter = (typeof CAMPAIGN_AUDIENCE_FILTERS)[number];
 
-/** 결과 거르기 — 푸시 실패 있음 / 실패 없음 (회원 단위 숫자 기준). */
-export const CAMPAIGN_RESULT_FILTERS = ["fail", "ok"] as const;
+/** 결과 거르기 — 목록 결과 배지와 같은 세 가지: 실패 있음 / 일부 못 받음 / 전부 도착 (재감사 2026-12-02: 「실패 없음」에 일부 못 받음이 섞이던 것). */
+export const CAMPAIGN_RESULT_FILTERS = ["fail", "partial", "ok"] as const;
 export type CampaignResultFilter = (typeof CAMPAIGN_RESULT_FILTERS)[number];
 
 export type CampaignResultMemberStats =
@@ -120,13 +120,19 @@ export function campaignResultBadge(input: {
     const inboxShort = typeof target === "number" && (input.stats.inbox ?? target) < target;
     if (input.channel === "in_app_only") return inboxShort ? "partial" : "ok";
     if (input.stats.push_fail > 0) return "fail";
+    // 푸시만(옛 push_only) — 알림함 기록이 원래 없으므로 알림함 부족을 보지 않는다.
+    if (input.channel === "push_only") return input.stats.push_none > 0 ? "partial" : "ok";
     if (inboxShort || input.stats.push_none > 0) return "partial";
     return "ok";
   }
   return "status";
 }
 
-export function matchesCampaignResultFilter(f: CampaignResultFilter, stats: CampaignResultMemberStats): boolean {
-  if (!stats) return false;
-  return f === "fail" ? stats.push_fail > 0 : stats.push_fail === 0;
+/** 결과 거르기 = 목록 결과 배지 판정(`campaignResultBadge`) 그대로 — 거르기와 배지가 어긋나지 않는다. */
+export function matchesCampaignResultFilter(
+  f: CampaignResultFilter,
+  row: { status: string; send_mode?: string | null; channel?: string | null; stats: CampaignResultMemberStats }
+): boolean {
+  if (!row.stats) return false;
+  return campaignResultBadge({ status: row.status, sendMode: row.send_mode, channel: row.channel, stats: row.stats }) === f;
 }

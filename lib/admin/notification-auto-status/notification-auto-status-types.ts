@@ -20,7 +20,8 @@ export function parseNotificationAutoStatusTab(raw: unknown): NotificationAutoSt
 }
 
 /** 회원 탭 묶음 = 회원 설정 화면의 묶음(NotificationsSettingsContent 순서) + 끄는 곳이 없는 항목. */
-export const NOTIFICATION_AUTO_MEMBER_GROUPS = ["marketing", "trade", "order", "community", "none"] as const;
+/** 회원 설정 화면 순서 — 맨 위 「알림」 묶음의 채팅 알림·telRING 채팅·친구(알림 1단계에서 옮김) → 혜택 → 거래 → 주문 → 커뮤니티. */
+export const NOTIFICATION_AUTO_MEMBER_GROUPS = ["chat", "marketing", "trade", "order", "community", "none"] as const;
 export type NotificationAutoMemberGroup = (typeof NOTIFICATION_AUTO_MEMBER_GROUPS)[number];
 
 /**

@@ -56,6 +56,7 @@ const RECIPIENTS_HEAD: Record<NotificationAutoStatusTab, MessageKey> = {
 
 /** 회원 설정 화면 묶음 이름 — 그 화면 키 그대로 */
 const GROUP_LABEL: Record<NotificationAutoMemberGroup, MessageKey> = {
+  chat: "notifications_chat",
   marketing: "notifications_marketing_group",
   trade: "mypage_s11_group_trade",
   order: "mypage_s11_group_order",
@@ -67,6 +68,34 @@ const GROUP_LABEL: Record<NotificationAutoMemberGroup, MessageKey> = {
 const KIND_SUFFIX: Record<string, MessageKey> = {
   store_order_accept_reminder_30s: "admin_notification_campaigns_kind_suffix_30s",
   store_order_accept_reminder_60s: "admin_notification_campaigns_kind_suffix_60s",
+};
+
+/** 펼친 줄 이름 — 회원이 받는 알림 제목 키(모임). 이름이 없는 형태는 개발 코드 대신 「그 밖의 알림」(재감사 2026-12-02). */
+const KIND_TITLE: Record<string, MessageKey> = {
+  moim_member_joined: "notify_moim_member_joined_title",
+  moim_join_requested: "notify_moim_join_requested_title",
+  moim_join_approved: "notify_moim_join_approved_title",
+  moim_join_rejected: "notify_moim_join_rejected_title",
+  moim_member_removed: "notify_moim_member_removed_title",
+  moim_invited: "notify_moim_invited_title",
+  moim_role_changed: "notify_moim_role_changed_title",
+  moim_host_transfer_requested: "notify_moim_host_transfer_requested_title",
+  moim_host_changed: "notify_moim_host_changed_title",
+  moim_notice_posted: "notify_moim_notice_posted_title",
+  moim_comment: "notify_moim_comment_title",
+  moim_closed: "notify_moim_closed_title",
+  moim_post_new: "notify_moim_post_new_title",
+  moim_schedule_created: "notify_moim_schedule_created_title",
+  moim_schedule_requested: "notify_moim_schedule_requested_title",
+  moim_schedule_decided_ok: "notify_moim_schedule_decided_ok_title",
+  moim_schedule_decided_no: "notify_moim_schedule_decided_no_title",
+  moim_schedule_reminder_24h: "notify_moim_schedule_reminder_24h_title",
+  moim_schedule_reminder_1h: "notify_moim_schedule_reminder_1h_title",
+  moim_schedule_cancelled: "notify_moim_schedule_cancelled_title",
+  moim_schedule_review: "notify_moim_schedule_review_title",
+  moim_admin_info_updated: "notify_moim_admin_info_updated_title",
+  moim_unbanned: "notify_moim_unbanned_title",
+  moim_restored: "notify_moim_restored_title",
 };
 
 const ITEM_COUNTS = listAutoNotificationItemCounts();
@@ -244,11 +273,11 @@ export function AdminNotificationAutoStatusPage() {
                         ? r.kinds.map((k) => (
                             <tr key={`${r.key}:${k.code}`} className="border-b border-sam-border-soft bg-sam-app text-[13px]">
                               <td className="py-1.5 pl-8 pr-3 text-sam-fg">
-                                {KIND_SUFFIX[k.code] ? (
-                                  `${label(r)}${t(KIND_SUFFIX[k.code])}`
-                                ) : (
-                                  <code className="text-[12px] text-sam-muted">{k.code}</code>
-                                )}
+                                {KIND_SUFFIX[k.code]
+                                  ? `${label(r)}${t(KIND_SUFFIX[k.code])}`
+                                  : KIND_TITLE[k.code]
+                                    ? t(KIND_TITLE[k.code])
+                                    : t("admin_notif_auto_kind_other")}
                               </td>
                               <td className="px-3 py-1.5" />
                               <td className={num}>{formatAdminNumber(k.total)}</td>

@@ -643,15 +643,15 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
 }
 
 /**
- * 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) —
- * 메뉴에서 빠진 옛 광고 목록 leaf. 주소는 새 화면으로 넘긴다(`lib/admin/ads-console/legacy-redirects.ts` · 거름 쿼리 유지).
- */
-/**
  * 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 알림음 주소를 알림 아래로 옮김 — 옛 주소는 page.tsx redirect.
  * (옛 /admin/settings/notifications 는 시스템 「설정관리」 접두에 걸려 위쪽 메뉴가 시스템으로 바뀌던 결함 2-1)
  */
 export const CUT_J_NOTIFICATIONS_S1_REDIRECTED_PATHS = ["/admin/settings/notifications"] as const;
 
+/**
+ * 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) —
+ * 메뉴에서 빠진 옛 광고 목록 leaf. 주소는 새 화면으로 넘긴다(`lib/admin/ads-console/legacy-redirects.ts` · 거름 쿼리 유지).
+ */
 export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
   "/admin/advertising/boosts",
   "/admin/advertising/applications",

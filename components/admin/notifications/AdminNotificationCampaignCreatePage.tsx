@@ -53,6 +53,11 @@ import {
 import { useCategorySoundLabel } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
+import {
+  CAMPAIGN_CATEGORY_LABEL_KEYS,
+  CAMPAIGN_CHANNEL_LABEL_KEYS,
+  CAMPAIGN_TARGET_LABEL_KEYS,
+} from "@/lib/admin/notification-campaigns/campaign-display-labels";
 
 type Channel = "push_only" | "in_app_only" | "push_and_in_app" | "test_only";
 type RecurrenceKind = "daily" | "weekly" | "monthly";
@@ -146,35 +151,19 @@ const CATEGORY_NEW_POST_TYPE: Record<CampaignNoticeCategory, "notice" | "system"
   update: "update",
   benefit: "marketing",
 };
-const CATEGORY_LABEL: Record<CampaignNoticeCategory, MessageKey> = {
-  notice: "admin_notif_s1_cat_notice",
-  system: "admin_notif_s1_cat_system",
-  update: "admin_notif_s1_cat_update",
-  benefit: "admin_notif_s1_cat_benefit",
-};
+const CATEGORY_LABEL = CAMPAIGN_CATEGORY_LABEL_KEYS;
+const CHANNEL_LABEL = CAMPAIGN_CHANNEL_LABEL_KEYS;
+const TARGET_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
 const CATEGORY_HINT: Record<CampaignNoticeCategory, MessageKey> = {
   notice: "admin_notif_s1_cat_hint_notice",
   system: "admin_notif_s1_cat_hint_system",
   update: "admin_notif_s1_cat_hint_update",
   benefit: "admin_notif_s1_cat_hint_benefit",
 };
-const CHANNEL_LABEL: Record<Channel, MessageKey> = {
-  push_and_in_app: "admin_notif_s1_channel_push_and_in_app",
-  in_app_only: "admin_notif_s1_channel_in_app_only",
-  push_only: "admin_notif_s1_channel_push_only",
-  test_only: "admin_notif_s1_channel_test_only",
-};
 const DESTINATION_LABEL: Record<"post" | "event" | "app", MessageKey> = {
   post: "admin_notif_s1_dest_post",
   event: "admin_notif_s1_dest_event",
   app: "admin_notif_s1_dest_app",
-};
-const TARGET_LABEL: Record<string, MessageKey> = {
-  all: "admin_notif_s1_target_all",
-  selected_users: "admin_notif_s1_target_selected",
-  active_users: "admin_notif_s1_target_active",
-  region: "admin_notif_s1_target_region",
-  marketing_opt_in: "admin_notif_s1_target_opt_in",
 };
 
 const WEEKDAY_KEYS: readonly MessageKey[] = [
@@ -456,10 +445,7 @@ export function AdminNotificationCampaignCreatePage({
   const postFitsCategory = !post || CATEGORY_BOARDS[category].includes(String(post.content_type ?? ""));
   const newPostType = CATEGORY_NEW_POST_TYPE[category];
   /** 분류를 바꾸면 그 분류에서 고를 수 없는 목적지·글을 비운다(서버가 거부하는 조합을 만들지 않는다). */
-  // 숨김 새 글이 아닌 글로 바꾸거나 목적지를 바꾸면 그 숨김 글은 이 알림과 상관없어진다 — 게시 대상에서 뺀다(숨김 유지).
-  useEffect(() => {
-    if (hiddenNewPostId && (destination !== "post" || post?.id !== hiddenNewPostId)) setHiddenNewPostId(null);
-  }, [hiddenNewPostId, destination, post?.id]);
+  // 숨김 새 글은 다른 글로 바꿔도 기억한다 — 다시 고르면 보낼 때 게시된다. 게시는 「지금 고른 글 = 그 숨김 글」일 때만(dispatch).
 
   const chooseCategory = (next: CampaignNoticeCategory) => {
     setCategory(next);
@@ -667,7 +653,13 @@ export function AdminNotificationCampaignCreatePage({
         setPost((p) => (p ? { ...p, is_active: true } : p));
       } else if (!createdUnsentRef.current) {
         // 알림이 만들어지지 않았을 때만 다시 숨긴다. 이미 만들어졌으면(발송 요청만 실패) 상세에서 다시 보낼 수 있게 게시 상태로 둔다.
-        await setHiddenPostActive(false);
+        if (await setHiddenPostActive(false).catch(() => false)) {
+          setPost((p) => (p ? { ...p, is_active: false } : p));
+        } else {
+          // 다시 숨기기도 실패 — 글이 공개로 남았음을 알린다(조용히 넘기지 않음).
+          setPost((p) => (p ? { ...p, is_active: true } : p));
+          setErr(tx("admin_notif_s1_rehide_failed"));
+        }
       } else {
         setHiddenNewPostId(null);
       }
@@ -1052,7 +1044,8 @@ export function AdminNotificationCampaignCreatePage({
                         notice?: PickedPost;
                       };
                       if (!res.ok || !j.ok || !j.notice) {
-                        setNewPostError(tx("admin_notifications_could_not_create_post") + (j.error ? ` (${j.error})` : ""));
+                        // 오류 코드는 화면에 보이지 않는다(서버 로그로 본다).
+                        setNewPostError(tx("admin_notifications_could_not_create_post"));
                         return;
                       }
                       setPost({

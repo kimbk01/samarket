@@ -153,13 +153,13 @@ describe("자동 알림 현황 — 회원 설정 칸 판정 (getNotificationPref
     expect(pref("call_missed")).toEqual({ group: "none", parts: [{ k: "key", key: "admin_notif_auto_pref_call" }] });
   });
 
-  it("채팅: 1:1·그룹·친구 = 채팅 알림 + 「정보 공유·모임 채팅」 칸, 거래 채팅 = 채팅 알림 + 거래 채팅 알림", () => {
+  it("채팅: 1:1·그룹·친구 = 「채팅 알림」 묶음 · 채팅 알림 + 「telRING 채팅·친구」 칸, 거래 채팅 = 채팅 알림 + 거래 채팅 알림", () => {
     const community = [
       { k: "key", key: "notifications_chat" },
       { k: "key", key: "settings_notif_community_chat" },
     ];
     for (const key of ["chat_direct", "chat_group", "chat_group_invite", "friend_request", "friend_accepted"]) {
-      expect(pref(key)).toEqual({ group: "community", parts: community });
+      expect(pref(key)).toEqual({ group: "chat", parts: community });
     }
     expect(pref("chat_trade")).toEqual({
       group: "trade",

@@ -127,9 +127,12 @@ describe("분류 탭 (알림 감사 2026-12-02 1단계 — 회원 설정·게시
     expect(campaignResultBadge({ status: "sent", stats: { push_fail: 0, push_none: 0, target: 0, inbox: 0 } })).toBe("empty");
     expect(campaignResultBadge({ status: "sent", stats: stats(0, 0) })).toBe("ok");
     expect(campaignResultBadge({ status: "draft", stats: null })).toBe("status");
-    expect(matchesCampaignResultFilter("fail", stats(2, 0))).toBe(true);
-    expect(matchesCampaignResultFilter("ok", stats(0, 9))).toBe(true);
-    expect(matchesCampaignResultFilter("ok", null)).toBe(false);
+    // 거르기 = 배지 판정 그대로 (재감사 2026-12-02: 「실패 없음」에 일부 못 받음이 섞이던 것)
+    expect(matchesCampaignResultFilter("fail", { status: "sent", stats: stats(2, 0) })).toBe(true);
+    expect(matchesCampaignResultFilter("ok", { status: "sent", stats: stats(0, 9) })).toBe(false);
+    expect(matchesCampaignResultFilter("partial", { status: "sent", stats: stats(0, 9) })).toBe(true);
+    expect(matchesCampaignResultFilter("ok", { status: "sent", stats: stats(0, 0) })).toBe(true);
+    expect(matchesCampaignResultFilter("ok", { status: "sent", stats: null })).toBe(false);
   });
 });
 

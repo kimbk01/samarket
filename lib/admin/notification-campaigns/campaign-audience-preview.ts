@@ -10,7 +10,79 @@ import {
   type CampaignChannel,
 } from "@/lib/admin/notification-campaigns/campaign-types";
 import { countCampaignProfileAudience } from "@/lib/admin/notification-campaigns/campaign-target-scan";
-import { loadActivePushTargets } from "@/lib/push/dispatch/load-active-push-targets";
+import {
+  USER_DEVICE_TARGET_SELECT_COLUMNS,
+  WEB_PUSH_TARGET_SELECT_COLUMNS,
+  webPushRowsToTargets,
+  type WebPushRow,
+} from "@/lib/push/dispatch/load-active-push-targets";
+import {
+  filterUserDevicePushTargets,
+  type UserDevicePushRow,
+} from "@/lib/push/dispatch/filter-user-device-push-targets";
+import type { PushTarget } from "@/lib/push/dispatch/push-payload-types";
+
+const PREVIEW_DEVICE_CHUNK = 200;
+
+/**
+ * 미리보기 전용 묶음 기기 읽기 — 발송의 `loadActivePushTargets(production, multi_device_fcm)` 와 같은 조건·같은 거르기를
+ * 회원마다 따로 부르지 않고 200명씩 한 번에 읽는다(재감사 2026-12-02: 회원마다 2번 왕복 → 최대 1,600번, 운영 5~20초).
+ * 발송 경로는 그대로(이 함수는 숫자 미리보기만).
+ */
+async function loadPreviewPushTargetsByUser(
+  svc: SupabaseClient,
+  userIds: readonly string[]
+): Promise<Map<string, PushTarget[]>> {
+  const out = new Map<string, PushTarget[]>();
+  const ids = [...new Set(userIds.map((u) => u.trim()).filter(Boolean))];
+  const chunks: string[][] = [];
+  for (let i = 0; i < ids.length; i += PREVIEW_DEVICE_CHUNK) chunks.push(ids.slice(i, i + PREVIEW_DEVICE_CHUNK));
+  await Promise.all(
+    chunks.map(async (chunk) => {
+      const selectDevices = (columns: string) =>
+        svc
+          .from("user_devices")
+          .select(`user_id, ${columns}`)
+          .in("user_id", chunk)
+          .eq("is_active", true)
+          .eq("environment", "production")
+          .order("last_seen_at", { ascending: false })
+          .order("updated_at", { ascending: false });
+      let { data: deviceRows, error: deviceErr } = await selectDevices(`${USER_DEVICE_TARGET_SELECT_COLUMNS}, apns_environment`);
+      if (deviceErr && /apns_environment/i.test(deviceErr.message ?? "")) {
+        ({ data: deviceRows, error: deviceErr } = await selectDevices(USER_DEVICE_TARGET_SELECT_COLUMNS));
+      }
+      if (deviceErr) throw new Error(`preview_devices_read_failed:${deviceErr.message}`);
+      const { data: webRows, error: webErr } = await svc
+        .from("web_push_subscriptions")
+        .select(`user_id, ${WEB_PUSH_TARGET_SELECT_COLUMNS}`)
+        .in("user_id", chunk);
+      if (webErr) throw new Error(`preview_web_push_read_failed:${webErr.message}`);
+
+      const devicesByUser = new Map<string, UserDevicePushRow[]>();
+      for (const row of (deviceRows ?? []) as unknown as Array<UserDevicePushRow & { user_id: string }>) {
+        const list = devicesByUser.get(row.user_id) ?? [];
+        list.push(row);
+        devicesByUser.set(row.user_id, list);
+      }
+      const webByUser = new Map<string, WebPushRow[]>();
+      for (const row of (webRows ?? []) as unknown as Array<WebPushRow & { user_id: string }>) {
+        const list = webByUser.get(row.user_id) ?? [];
+        list.push(row);
+        webByUser.set(row.user_id, list);
+      }
+      for (const uid of chunk) {
+        const devices = devicesByUser.get(uid);
+        const web = webByUser.get(uid);
+        out.set(uid, [
+          ...(devices?.length ? filterUserDevicePushTargets(devices, { fcmMode: "multi_device_fcm" }) : []),
+          ...(web?.length ? webPushRowsToTargets(web, "production") : []),
+        ]);
+      }
+    })
+  );
+  return out;
+}
 
 export type CampaignAudiencePreviewInput = {
   type: AdminNotificationCampaignRow["type"];
@@ -140,6 +212,28 @@ export async function previewCampaignAudience(
     inAppEligibleUsers = Math.round((consented * eligibleUsers) / deviceSample.length);
   }
 
+  let targetsByUser = new Map<string, PushTarget[]>();
+  if (needsPush) {
+    const allowedIds = deviceSample.filter((userId) => {
+      const snapshot = preferenceSnapshots.get(userId);
+      return Boolean(snapshot && decideCampaignPushFromPreferences(input.type, userId, snapshot, now).allowed);
+    });
+    try {
+      targetsByUser = await loadPreviewPushTargetsByUser(svc, allowedIds);
+    } catch (e) {
+      console.error("[campaign preview] device read failed", e instanceof Error ? e.message : e);
+      return {
+        ...empty,
+        totalUsers: userIds.length,
+        eligibleUsers,
+        inAppEligibleUsers,
+        truncated,
+        excludedInvalidTarget,
+        pushPreviewFailed: true,
+      };
+    }
+  }
+
   for (const userId of needsPush ? deviceSample : []) {
     // 푸시만 회원 동의·설정을 본다 — 발송 `evaluateCampaignPushGate` 와 같은 판정 함수·같은 설정 읽기 결과
     // (재감사 C-2). 방해금지는 미리보기 시각 기준.
@@ -150,9 +244,9 @@ export async function previewCampaignAudience(
     }
 
     // 발송과 같은 기기 거르기 — 운영 환경 · FCM 다기기 · 통화 전용(VoIP) 토큰 제외(캠페인을 받지 않음)
-    const targets = (
-      await loadActivePushTargets(svc, userId, { environment: "production", fcmMode: "multi_device_fcm" })
-    ).filter((t) => String(t.push_provider ?? "").toLowerCase() !== "voip_apns");
+    const targets = (targetsByUser.get(userId) ?? []).filter(
+      (t) => String(t.push_provider ?? "").toLowerCase() !== "voip_apns"
+    );
     if (!targets.length) {
       excludedNoDevice += 1;
       continue;
