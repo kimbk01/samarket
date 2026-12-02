@@ -389,8 +389,40 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     // 채팅 신고 큐와 같은 원천: reports 는 채팅 대상(chat_room·chat_message)만, room_id 또는 target_id 일치
     const rep = calls.find((c) => c.table === "reports");
     expect(rep?.filters).toContainEqual(["in", "target_type", ["chat_room", "chat_message"]]);
-    expect(calls.some((c) => c.table === "community_messenger_reports")).toBe(true);
     expect(calls.some((c) => c.table === "chat_reports")).toBe(true);
+    // 메신저 방 cm1 이 거래 방(chat_domain=trade)인지 먼저 본다 — 이 가짜 DB 에서는 아니므로 메신저 신고는 읽지 않는다
+    expect(calls.find((c) => c.table === "community_messenger_rooms")?.filters).toContainEqual(["eq", "chat_domain", "trade"]);
+    expect(calls.some((c) => c.table === "community_messenger_reports")).toBe(false);
+  });
+
+  const dealRow = {
+    id: "pc1", post_id: "p1", seller_id: "s1", buyer_id: "b1", created_at: "2026-06-08T01:00:00Z", updated_at: "2026-06-08T02:00:00Z",
+    trade_flow_status: "dispute", seller_completed_at: null, buyer_confirmed_at: null, community_messenger_room_id: "cm1",
+  };
+  const dealHandler = (extra: (c: Call) => Result | null) => (c: Call): Result => {
+    const e = extra(c);
+    if (e) return e;
+    if (c.table === "product_chats") return c.selectOpts?.head ? { data: null, error: null, count: 1 } : { data: [dealRow], error: null, count: 1 };
+    return { data: [], error: null, count: 0 };
+  };
+
+  it("신고가 메신저 방(거래 방)에만 있으면 그 방 기준 — 숫자와 링크 target 이 같은 방", async () => {
+    handler = dealHandler((c) => {
+      if (c.table === "community_messenger_rooms") return { data: [{ id: "cm1" }], error: null };
+      if (c.table === "community_messenger_reports") return { data: [{ id: "m1", room_id: "cm1" }, { id: "m2", room_id: "cm1" }], error: null };
+      return null;
+    });
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));
+    const row = (j.sessions as Record<string, unknown>[])[0];
+    expect(row.reportTargetId).toBe("cm1");
+    expect(row.reportCount).toBe(2);
+  });
+
+  it("신고 원천 읽기가 실패하면 0 이 아니라 「확인 불가」(null)", async () => {
+    handler = dealHandler((c) => (c.table === "chat_reports" ? { data: null, error: { message: "denied" } } : null));
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));
+    const row = (j.sessions as Record<string, unknown>[])[0];
+    expect(row.reportCount).toBeNull();
   });
 
   it("주제·제목 거름 → 거래글 id 로 in · 판매자 이름 → profiles 후보 · 기간 = 판매자 완료 PHT", async () => {

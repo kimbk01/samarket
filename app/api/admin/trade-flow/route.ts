@@ -14,6 +14,7 @@ const PARAM_KEYS = [
   "productChatId",
   "from",
   "to",
+  "dateField",
   "seller",
   "buyer",
   "categoryId",

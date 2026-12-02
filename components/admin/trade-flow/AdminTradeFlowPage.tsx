@@ -1,5 +1,6 @@
 "use client";
 
+
 /**
  * 「거래 내역」 `/admin/trade-flow` — 재감사 v2 F-1~F-7 · B-4 (docs/audit/admin-trade-market-audit-2026-12-02.md §4-4, 시안 「거래 내역」).
  * 한 줄 = 거래 1건(product_chats). 탭 = trade-deal-status.ts(진행 중·완료·분쟁·보관·전체) + 「구매자 없는 판매완료」(게시물 목록으로).
@@ -42,7 +43,7 @@ import {
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
+import { AdminToneBadge, AdminUnavailableChip, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 
 type Member = { id: string; label: string; withdrawn: boolean };
@@ -59,7 +60,7 @@ type DealRow = {
   messengerRoomId: string | null;
   reviews: { role: string; type: string; hidden: boolean }[];
   reportTargetId?: string | null;
-  reportCount: number;
+  reportCount: number | null;
 };
 type RepLog = {
   id: string;
@@ -377,9 +378,13 @@ export function AdminTradeFlowPage() {
                     )}
                   </td>
                   <td className={`${COMMUNITY_TD} whitespace-nowrap`}>
-                    {r.reportCount === 0
-                      ? "—"
-                      : t("admin_trade_v2_c_report_count", { total: r.reportCount })}
+                    {r.reportCount === null ? (
+                      <AdminUnavailableChip ko={ko} />
+                    ) : r.reportCount === 0 ? (
+                      "—"
+                    ) : (
+                      t("admin_trade_v2_c_report_count", { total: r.reportCount })
+                    )}
                   </td>
                   <td className={COMMUNITY_TD}>
                     <div className="flex flex-wrap gap-1">
@@ -416,7 +421,7 @@ export function AdminTradeFlowPage() {
                           {t("admin_trade_v2_c_action_restrict_buyer")}
                         </AdminActionLink>
                       ) : null}
-                      {r.reportCount > 0 ? (
+                      {(r.reportCount ?? 0) > 0 ? (
                         <AdminActionLink href={adminTradeDealReportsHref(r)} size="sm" variant="secondary">
                           {t("admin_trade_v2_c_action_reports")}
                         </AdminActionLink>

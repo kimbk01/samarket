@@ -93,7 +93,8 @@ export type TradeDealRow = {
   reviews: TradeDealReviewSummary[];
   /** 신고 링크가 거르는 방 번호 (거래방 또는 메신저 방) */
   reportTargetId: string;
-  reportCount: number;
+  /** null = 신고 원천을 읽지 못함(화면 「—」) */
+  reportCount: number | null;
 };
 
 export type TradeDealRepLog = {
@@ -269,6 +270,7 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
   }
   // 신고 = 링크가 여는 채팅 신고 큐(domain=trade, target=방 번호)와 같은 원천·같은 일치 조건 (재검토 2-2)
   const reportsByRoom = new Map<string, number>();
+  const reportsFailed = Boolean((reportsRes as { failed?: boolean } | undefined)?.failed);
   for (const row of (reportsRes?.data ?? []) as { key: string }[]) {
     reportsByRoom.set(row.key, (reportsByRoom.get(row.key) ?? 0) + 1);
   }
@@ -296,7 +298,7 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
       // 신고 칸 = 링크(거래 신고 › 거래 채팅 탭 target=방 번호)가 여는 목록과 같은 한 방 기준 (재감사 R-2).
       // 거래방 번호(구매자 문제 신고) 우선, 없으면 메신저 방 번호.
       reportTargetId: a > 0 || !cm || b === 0 ? id : cm,
-      reportCount: a > 0 || !cm || b === 0 ? a : b,
+      reportCount: reportsFailed ? null : a > 0 || !cm || b === 0 ? a : b,
     };
   });
 
@@ -339,15 +341,19 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
  * · reports(target_type chat_room·chat_message) 의 room_id 또는 target_id.
  * 방 번호(거래방·메신저 방) 하나당 줄 하나({ key }) 를 돌려준다. 1000행씩 끝까지 읽는다.
  */
-async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<{ data: { key: string }[] }> {
+async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<{ data: { key: string }[]; failed?: boolean }> {
   const want = new Set(ids);
   const out: { key: string }[] = [];
   const PAGE = 1000;
+  let failed = false;
   const readAll = async (build: (from: number, to: number) => any): Promise<Record<string, unknown>[]> => {
     const rows: Record<string, unknown>[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await build(from, from + PAGE - 1);
-      if (error) return rows;
+      if (error) {
+        failed = true; // 일부만 읽은 숫자를 0·적은 값으로 보이지 않게 — 화면은 「—」
+        return rows;
+      }
       const got = (data ?? []) as Record<string, unknown>[];
       rows.push(...got);
       if (got.length < PAGE) break;
@@ -356,8 +362,15 @@ async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<
   };
   const db = sb as any;
   const list = ids.join(",");
+  // 큐(domain=trade)는 메신저 신고를 거래 방(community_messenger_rooms.chat_domain = 'trade')만 보여 준다 — 같은 조건
+  const tradeRooms = await readAll((f, t) =>
+    db.from("community_messenger_rooms").select("id").in("id", ids).eq("chat_domain", "trade").order("id").range(f, t)
+  );
+  const tradeRoomIds = tradeRooms.map((r) => String(r.id ?? "")).filter(Boolean);
   const [cm, legacy, rep] = await Promise.all([
-    readAll((f, t) => db.from("community_messenger_reports").select("id, room_id").in("room_id", ids).order("id").range(f, t)),
+    tradeRoomIds.length
+      ? readAll((f, t) => db.from("community_messenger_reports").select("id, room_id").in("room_id", tradeRoomIds).order("id").range(f, t))
+      : Promise.resolve([] as Record<string, unknown>[]),
     readAll((f, t) => db.from("chat_reports").select("id, room_id").in("room_id", ids).order("id").range(f, t)),
     readAll((f, t) =>
       db
@@ -379,5 +392,5 @@ async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<
     const k = want.has(room) ? room : want.has(target) ? target : "";
     if (k) out.push({ key: k });
   }
-  return { data: out };
+  return failed ? { data: [], failed: true } : { data: out };
 }

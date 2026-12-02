@@ -105,6 +105,12 @@ function scopeOfLegacyTargetType(targetType: string): TradeReportScope | null {
 }
 
 /** 채팅 신고 큐가 쓰는 주소 값 — 위 탭을 바꿀 때 지운다 (거래글·회원 목록과 섞이지 않게) */
+/**
+ * 위 탭 건수의 상태 기준을 하나로 맞춘다 (재검토 3-2): 거래 신고 상태 탭 ↔ 채팅 신고 큐 상태.
+ * 거래글·회원 탭에서는 상태 탭이 기준, 거래 채팅 탭에서는 큐의 상태 값이 기준.
+ */
+const QUEUE_STATUS_OF_TAB: Record<TabKey, string> = { open: "open", sanctioned: "resolved", rejected: "dismissed", all: "all" };
+const TAB_OF_QUEUE_STATUS: Record<string, TabKey> = { open: "open", received: "open", reviewing: "open", resolved: "sanctioned", dismissed: "rejected", all: "all" };
 const CHAT_QUEUE_PARAMS = ["status", "type", "sort", "domain", "target", "q", "cursor", "size"] as const;
 const EMPTY_TEXT: Record<TabKey, MessageKey> = {
   open: "admin_trade_reports_empty_open",
@@ -232,14 +238,16 @@ export function TradeReportsPage() {
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
   // 목록 1번 조회 — 거래글·회원 탭은 그 범위 목록, 거래 채팅 탭은 위 탭 건수(scopeCounts)만 쓴다
+  const queueStatus = chatScope ? (qs.get("status") || "open") : QUEUE_STATUS_OF_TAB[tab];
+  const countTab: TabKey = chatScope ? (TAB_OF_QUEUE_STATUS[queueStatus] ?? "open") : tab;
   const params = lq.apiParams();
   params.delete("targetType");
-  params.set("tab", chatScope ? "all" : tab);
+  params.set("tab", countTab);
   if (!chatScope) params.set("scope", scope);
   const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/trade/reports?${params.toString()}`);
-  // 거래 채팅 탭 건수 = 채팅 신고 큐(거래 방) 전체 건수 — 큐 화면과 같은 API
+  // 거래 채팅 탭 건수 = 채팅 신고 큐(거래 방) — 큐 화면과 같은 API · 같은 상태 기준
   const chatCount = useCommunityAdminJson<{ ok?: boolean; error?: string; total?: number }>(
-    "/api/admin/chat/report-queue?domain=trade&status=all&limit=20&offset=0"
+    `/api/admin/chat/report-queue?domain=trade&status=${encodeURIComponent(queueStatus)}&limit=20&offset=0`
   );
   const rows = chatScope ? [] : (state.data?.rows ?? []);
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
@@ -258,6 +266,8 @@ export function TradeReportsPage() {
       targetType: null,
       reportId: null,
       ...Object.fromEntries(CHAT_QUEUE_PARAMS.map((k) => [k, null])),
+      // 거래 채팅 탭으로 갈 때 = 지금 상태 탭과 같은 큐 상태로 연다 · 돌아올 때 = 큐 상태에 맞는 상태 탭
+      ...(v === "chat" ? { status: QUEUE_STATUS_OF_TAB[tab] } : chatScope ? { tab: TAB_OF_QUEUE_STATUS[queueStatus] ?? "open" } : {}),
     });
 
   const scopeTabs = (
