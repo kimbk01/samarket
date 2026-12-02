@@ -150,7 +150,9 @@ describe("재감사 반영 (구조 확인)", () => {
   it("종료 환급: 구간별(첫 결제는 원래 기간 · 유료 연장은 그 구간)", async () => {
     const { readFileSync } = await import("node:fs");
     const sql = readFileSync("supabase/migrations/20271202120000_delivery_ad_extend_atomic.sql", "utf8");
-    expect(sql).toContain("select min(previous_end_at) into v_first_end");
+    expect(sql).toContain("select min(previous_end_at), max(new_end_at) into v_first_end, v_last_end");
+    expect(sql).toMatch(/if v_now <= v_start then\s+v_refund := v_paid \+ v_ext_paid;/);
+    expect(sql).toContain("v_refund := least(v_refund, v_paid + v_ext_paid);");
     expect(sql).toMatch(/v_seg\.final_extension_amount_minor \* v_seg_left \/ v_seg_len/);
   });
   it("목록 단건 조치·종료 미리보기도 판을 보낸다", async () => {
