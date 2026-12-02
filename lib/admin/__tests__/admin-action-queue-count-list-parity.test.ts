@@ -12,7 +12,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildAdminActionQueueCountsRpcParams,
-  DELIVERY_AD_ACTIONABLE_BUCKETS,
+  ADMIN_QUEUE_LEDGER_DELIVERY_KINDS,
+  ADMIN_QUEUE_LEDGER_POPUP_KIND,
+  EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES,
   DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES,
 } from "@/lib/admin/admin-action-queue";
 import { POINT_CHARGE_OPEN_STATUSES } from "@/lib/points/admin-point-charge-list-query";
@@ -38,6 +40,7 @@ const EXPECTED_LIST_HREF: Partial<Record<AdminActionQueueCategory, string>> = {
   feed_ad_requests: "/admin/advertising/applications?kind=feed_member&status=pending",
   trade_promo_pending: "/admin/advertising/boosts?domain=trade&status=pending",
   platform_popup_pending: "/admin/advertising/approvals?kind=popup_owner",
+  event_owner_requests: "/admin/platform-event-owner-requests?status=pending",
   partner_pending: "/admin/delivery-ads/partner?status=PENDING_REVIEW",
   support_actionable: "/admin/support?filter=ACTIONABLE#action-required",
   store_applications: "/admin/stores?status=actionable",
@@ -96,14 +99,39 @@ describe("Admin Action Queue — count = CTA list (감사 2026-11-24)", () => {
     expect(p.delivery_alert_statuses).toEqual([...DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES]);
     const alertsRoute = readFileSync(join(process.cwd(), "app/api/admin/delivery-operation-alerts/route.ts"), "utf8");
     expect(alertsRoute).toContain('evQ.in("event_status", ["open", "acknowledged", "muted"])');
-    // 허브 view=actionable = list_bucket needs_creative·review (admin_delivery_ad_campaigns_page) — 숫자도 같은 버킷
-    expect([...DELIVERY_AD_ACTIONABLE_BUCKETS]).toEqual(["needs_creative", "review"]);
+    // 감사 v3 6-1 (DB 20271202170000): 배달 광고 운영 · 팝업 승인 대기 = 승인 대기 화면과 같은 원장·같은 거름
+    const href = (k: AdminActionQueueCategory) =>
+      new URL(getAdminActionQueueCategoryDef(k).listHref!, "https://admin.local").searchParams.get("kind");
+    expect(href("delivery_ad_ops")).toBe([...ADMIN_QUEUE_LEDGER_DELIVERY_KINDS].join(","));
+    expect(href("platform_popup_pending")).toBe(ADMIN_QUEUE_LEDGER_POPUP_KIND);
     const migration = readFileSync(
-      join(process.cwd(), "supabase/migrations/20271124120000_admin_action_queue_count_list_parity.sql"),
+      join(process.cwd(), "supabase/migrations/20271202170000_admin_action_queue_counts_ledger_parity.sql"),
       "utf8"
     );
-    expect(migration).toContain("i.list_bucket in ('needs_creative', 'review')");
+    expect(migration).toContain("from public.admin_ads_ledger_rows(");
+    expect(migration).toContain("l.status_tab = 'pending' and coalesce(l.deleted, false) = false");
+    expect(migration).toContain("l.kind in ('delivery_banner', 'delivery_sponsored')");
+    expect(migration).toContain("l.kind = 'popup_owner'");
+    expect(migration).not.toContain("admin_delivery_ad_campaign_index");
+    expect(migration).not.toContain("platform_popup_owner_requests");
+    // 목록 승인 대기 = 원장 status_tab pending (approval-queue.ts) — 같은 함수
+    const approvals = readFileSync(join(process.cwd(), "lib/admin/ads-console/server/load-ads-console.ts"), "utf8");
+    expect(approvals).toContain('ADS_CONSOLE_LEDGER_ROWS_RPC = "admin_ads_ledger_rows"');
     expect(p.delivery_ad_pending_asset).toBe("delivery-ads/pending/admin-production");
+  });
+
+  it("store event requests count the list's ?status=pending set (감사 v3 6-1 누락)", () => {
+    const p = buildAdminActionQueueCountsRpcParams(new Date("2026-12-02T00:00:00Z"));
+    expect(hrefStatus(getAdminActionQueueCategoryDef("event_owner_requests").listHref!)).toBe("pending");
+    expect(p.event_owner_request_statuses).toEqual([...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES]);
+    expect([...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES]).toEqual(["submitted", "under_review"]);
+    const review = readFileSync(join(process.cwd(), "lib/platform-event-owner-requests/admin-review.ts"), "utf8");
+    expect(review).toContain('if (status === "pending") q = q.in("request_status", [...OWNER_EVENT_PROMO_PENDING_STATUSES]);');
+    const migration = readFileSync(
+      join(process.cwd(), "supabase/migrations/20271202170000_admin_action_queue_counts_ledger_parity.sql"),
+      "utf8"
+    );
+    expect(migration).toContain("jsonb_build_object('event_owner_requests', v)");
   });
 
   it("requiredPermission mirrors the list API permission", () => {

@@ -87,7 +87,9 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     expect(q).toContain("orders_attention");
     expect(q).toContain("settlements_actionable");
     expect(q).toContain("coin_withdrawal_requests");
-    expect(q).toContain("platform_popup_owner_requests");
+    // 감사 v3 6-1: 팝업 승인 대기 = 승인 대기 원장(popup_owner) · 사장님 이벤트 신청 칸 추가
+    expect(q).toContain("ADMIN_QUEUE_LEDGER_POPUP_KIND");
+    expect(q).toContain("platform_event_owner_requests");
     expect(q).toContain("PENDING_REVIEW");
     expect(q).toContain("unavailable");
     expect(q).toContain("countOutcome");
