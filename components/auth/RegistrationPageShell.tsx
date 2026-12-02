@@ -37,6 +37,8 @@ type RegistrationPageShellProps = {
   exit?: RegistrationExitKind | null;
   /** 「회원탈퇴」 링크 — 동의 화면만 */
   showLeaveLink?: boolean;
+  /** 하단 「가입 취소」·「로그아웃」 확인 직후 1회 — 흐름 기록용 (약관 이탈 설계 S1). */
+  onExitConfirm?: () => void;
 };
 
 /**
@@ -59,6 +61,7 @@ export function RegistrationPageShell({
   footerNote,
   exit = "signup_cancel",
   showLeaveLink = false,
+  onExitConfirm,
 }: RegistrationPageShellProps) {
   const { t } = useI18n();
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -135,6 +138,7 @@ export function RegistrationPageShell({
               confirmTitle={exit === "signup_cancel" ? t("auth_reg_cancel_confirm_title") : undefined}
               confirmBody={exit === "signup_cancel" ? t("auth_reg_cancel_confirm_body") : undefined}
               testId="registration-exit"
+              onConfirmStart={onExitConfirm}
             />
           ) : null}
           {primaryAction ?? null}
