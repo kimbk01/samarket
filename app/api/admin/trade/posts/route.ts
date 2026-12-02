@@ -4,9 +4,11 @@ import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-lis
 import {
   countTradePosts,
   listTradePosts,
+  loadTradePostChatStats,
   loadTradePostsContext,
   parseTradePostsFilter,
   resolveTradePostLguIds,
+  tradePostCompletedAt,
   TRADE_ADMIN_OPEN_REPORT_STATUSES,
 } from "@/lib/admin/trade-admin/trade-posts-query";
 import {
@@ -25,7 +27,9 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/trade/posts — 거래 게시물 목록 + 탭 건수 (설계 v2 §C-2)
  * query: tab · q · sellerId · categoryId · tradeType(product|job) · lguId · period/from/to(등록일, PHT)
- *        · priceMin · priceMax · sort · limit · offset · counts=0(건수 생략)
+ *        · priceMin · priceMax · buyer(set|none) · buyerId · sort · limit · offset · counts=0(건수 생략)
+ * 행: chat_count = `product_chats` 행 수(재감사 v2 B-2, `posts.chat_count` 아님) · seller_withdrawn(B-1)
+ *     · sold_buyer_label · completed_at(P-1) · has_dispute
  */
 export async function GET(req: NextRequest) {
   const admin = await requireTradeAdmin();
@@ -59,8 +63,11 @@ export async function GET(req: NextRequest) {
   const lguByPost = await resolveTradePostLguIds(sb, rows as { id: unknown }[]);
   const lguIds = [...new Set(lguByPost.values())];
 
-  const [identities, catsRes, lguRes, repRes] = await Promise.all([
-    loadAdminMemberIdentityMap(sb, rows.map((r) => String(r.user_id ?? ""))),
+  const [identities, catsRes, lguRes, repRes, chatStats] = await Promise.all([
+    loadAdminMemberIdentityMap(sb, [
+      ...rows.map((r) => String(r.user_id ?? "")),
+      ...rows.map((r) => String(r.sold_buyer_id ?? "")),
+    ]),
     catIds.length ? sb.from("categories").select("id, name, is_active").in("id", catIds) : Promise.resolve({ data: [] }),
     lguIds.length
       ? sb.from("trade_national_lgu").select("canonical_id, display_name, province_name").in("canonical_id", lguIds)
@@ -72,7 +79,9 @@ export async function GET(req: NextRequest) {
           .in("status", [...TRADE_ADMIN_OPEN_REPORT_STATUSES])
           .or(`product_id.in.(${postIds.join(",")}),target_id.in.(${postIds.join(",")})`)
       : Promise.resolve({ data: [] }),
+    loadTradePostChatStats(sb, postIds),
   ]);
+  const withdrawn = new Set(ctx.withdrawnSellerIds ?? []);
   const catMap = new Map(
     ((catsRes.data ?? []) as { id: string; name: string; is_active: boolean | null }[]).map((c) => [c.id, c])
   );
@@ -98,8 +107,17 @@ export async function GET(req: NextRequest) {
       const ident = identities.get(uid) ?? null;
       const cat = catMap.get(String(r.trade_category_id ?? ""));
       const lgu = lguMap.get(lguByPost.get(String(r.id)) ?? "");
+      const stats = chatStats ? chatStats.get(String(r.id)) : null;
+      const buyerId = r.sold_buyer_id ? String(r.sold_buyer_id) : null;
+      const buyerIdent = buyerId ? identities.get(buyerId) ?? null : null;
       return {
         ...r,
+        /** 실제 거래 채팅 수 — 읽기 실패면 null (화면 「—」) */
+        chat_count: stats ? stats.chatCount : null,
+        has_dispute: stats ? stats.hasDispute : false,
+        seller_withdrawn: withdrawn.has(uid),
+        sold_buyer_label: buyerId ? formatAdminMemberLabel(buyerIdent) : null,
+        completed_at: tradePostCompletedAt(r, stats),
         seller_label: formatAdminMemberLabel(ident),
         seller_nickname: ident?.nickname ?? null,
         seller_dibay_id: ident?.username ?? null,

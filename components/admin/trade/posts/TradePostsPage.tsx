@@ -3,8 +3,10 @@
 /**
  * 거래 게시물 목록 `/admin/posts-management` (설계 v2 §C-2).
  * 탭·검색·필터·정렬·페이지는 모두 URL 에 둔다 → 상세에서 돌아오면 그대로 복원된다. 자동 새로고침 없음.
- * URL: tab(탭 — 대시보드 딥링크) · q · sellerId · categoryId · tradeType · lguId · from/to(PHT) · (호환) period ·
- *      priceMin · priceMax · sort · page · size(20/50/100)
+ * URL: tab(탭 — 대시보드 딥링크) · q · sellerId · buyerId · buyer(set|none) · categoryId · tradeType · lguId · from/to(PHT) ·
+ *      (호환) period · priceMin · priceMax · sort · page · size(20/50/100)
+ * 재감사 v2 (docs/audit/admin-trade-market-audit-2026-12-02.md): 칸 = 선택 · 제목·가격 · 판매자 · 주제 · 노출 · 판매 단계 ·
+ * 구매자 · 완료 시각 · 채팅·찜 · 조치 (시안 「거래 게시물」). 채팅 = 실제 거래 채팅 수(B-2).
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
@@ -20,7 +22,6 @@ import {
   CommunitySelect,
   CommunityTable,
   CommunityTabs,
-  CommunityTimeCell,
   CommunityActionSheet,
   communityDetailHref,
   communitySheetFetch,
@@ -28,21 +29,21 @@ import {
   useCommunityQueryState,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import {
   TradeMemberCell,
-  TradePostThumb,
   TradeStageBadge,
   TradeVisibilityBadges,
-  formatTradePrice,
-  tradeAdminRowCurrency,
+  formatTradePostPrice,
+  isTradePostShown,
+  tradeErrorText,
 } from "@/components/admin/trade/kit/TradeAdminKit";
 import {
   TRADE_POST_SORTS,
   TRADE_POST_SORT_LABEL_KEYS,
-  TRADE_POST_TABS,
+  TRADE_POST_SCREEN_TABS,
   TRADE_POST_TAB_LABEL_KEYS,
   TRADE_POST_MODERATION_ACTION_LABEL_KEYS,
   allowedTradePostModerationActions,
@@ -53,8 +54,9 @@ import {
 } from "@/lib/admin/trade-admin/trade-post-tabs";
 import { getAdminCategories } from "@/lib/categories/admin/getAdminCategories";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
-const LIST_EXTRAS = ["sellerId", "categoryId", "tradeType", "lguId", "priceMin", "priceMax"] as const;
+const LIST_EXTRAS = ["sellerId", "buyerId", "buyer", "categoryId", "tradeType", "lguId", "priceMin", "priceMax"] as const;
 const FIELD =
   "rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg outline-none focus:border-sam-primary";
 
@@ -64,6 +66,7 @@ export type TradePostListRow = {
   title: string | null;
   price: number | null;
   is_free_share: boolean | null;
+  meta?: unknown;
   status: string | null;
   seller_listing_state: string | null;
   moderation_state: string | null;
@@ -79,11 +82,16 @@ export type TradePostListRow = {
   region_label: string | null;
   view_count: number | null;
   favorite_count: number | null;
+  /** 실제 거래 채팅 수 (`product_chats`) — 읽기 실패면 null */
   chat_count: number | null;
   created_at: string | null;
   updated_at: string | null;
   seller_label: string | null;
   open_report_count: number | null;
+  seller_withdrawn?: boolean;
+  sold_buyer_id?: string | null;
+  sold_buyer_label?: string | null;
+  completed_at?: string | null;
 };
 
 type ListResponse = {
@@ -100,13 +108,28 @@ const EMPTY_TEXT: Partial<Record<TradePostTab, MessageKey>> = {
   unclassified: "admin_trade_posts_empty_unclassified",
 };
 
-/** 목록 일괄 조치 (설계 v2 §C-2) — 선택 숨김 · 선택 숨김 해제만. 일괄 삭제는 두지 않는다 (§F-1-4). */
+/**
+ * 목록 일괄 조치 — 숨김 · 숨김 해제 · 삭제 (재감사 v2 시안 「선택 일괄 조치: 숨김 · 삭제 · 주제 변경」).
+ * 같은 노출 조치 API(글마다 사유·감사 기록)를 한 건씩 부른다. 탈퇴 회원 글 탭도 같은 API (B-1).
+ */
 const BULK_ACTIONS = [
-  { action: "hide", from: "visible", labelKey: "admin_trade_posts_bulk_hide" },
-  { action: "unhide", from: "admin_hidden", labelKey: "admin_trade_posts_bulk_unhide" },
+  { action: "hide", from: ["visible"], labelKey: "admin_trade_posts_bulk_hide", danger: true },
+  { action: "unhide", from: ["admin_hidden"], labelKey: "admin_trade_posts_bulk_unhide", danger: false },
+  { action: "delete", from: ["visible", "admin_hidden"], labelKey: "admin_trade_v2_b_bulk_delete", danger: true },
 ] as const;
 
-type PostSheet = { action: TradePostModerationAction; targets: TradePostListRow[] };
+type PostSheet =
+  | { kind: "moderation"; action: TradePostModerationAction; targets: TradePostListRow[] }
+  | { kind: "topic"; targets: TradePostListRow[] };
+
+/** 일괄 처리 결과 한 줄 (P-4: 글마다 결과를 보여 준다) */
+type BulkRowResult = { id: string; title: string; ok: boolean; error?: string };
+
+const BUYER_FILTER_OPTIONS: { value: string; labelKey: MessageKey }[] = [
+  { value: "", labelKey: "common_all" },
+  { value: "set", labelKey: "admin_trade_v2_b_buyer_set" },
+  { value: "none", labelKey: "admin_trade_v2_b_no_buyer" },
+];
 
 const TRADE_TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: "", labelKey: "common_all" },
@@ -169,7 +192,7 @@ export function TradePostsPage() {
 
   const tab = parseTradePostTab(qs.get("tab"));
   const sort = parseTradePostSort(lq.query.sort);
-  const { sellerId, categoryId, tradeType, lguId, priceMin, priceMax } = lq.query.extras;
+  const { sellerId, buyerId, buyer, categoryId, tradeType, lguId, priceMin, priceMax } = lq.query.extras;
 
   const apiUrl = useMemo(() => {
     const p = lq.apiParams();
@@ -193,6 +216,7 @@ export function TradePostsPage() {
   const regionName =
     regions.find((r) => r.id === lguId)?.name ?? rows.find((r) => r.lgu_id === lguId)?.region_label ?? null;
   const sellerLabel = rows.find((r) => r.user_id === sellerId)?.seller_label ?? null;
+  const buyerLabel = rows.find((r) => r.sold_buyer_id === buyerId)?.sold_buyer_label ?? null;
 
   const [minDraft, setMinDraft] = useState(priceMin);
   const [maxDraft, setMaxDraft] = useState(priceMax);
@@ -201,7 +225,7 @@ export function TradePostsPage() {
     setMaxDraft(priceMax);
   }, [priceMin, priceMax]);
 
-  const tabs = TRADE_POST_TABS.map((tab) => ({
+  const tabs = TRADE_POST_SCREEN_TABS.map((tab) => ({
     value: tab,
     label: t(TRADE_POST_TAB_LABEL_KEYS[tab]),
     count: counts ? (counts[tab] ?? null) : null,
@@ -210,6 +234,8 @@ export function TradePostsPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [sheet, setSheet] = useState<PostSheet | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [bulkResults, setBulkResults] = useState<BulkRowResult[] | null>(null);
+  const [topicId, setTopicId] = useState("");
   useEffect(() => {
     setSelected(new Set());
   }, [apiUrl]);
@@ -223,23 +249,46 @@ export function TradePostsPage() {
   const selectedRows = rows.filter((r) => selected.has(r.id));
   const allOnPage = rows.length > 0 && rows.every((r) => selected.has(r.id));
 
-  /** 한 건씩 같은 조치 API(같은 RPC·감사)로 처리. 실패가 있으면 첫 실패를 시트에 돌려주고 성공 건수는 안내한다. */
+  /**
+   * 한 건씩 기존 API 로 처리 (노출 조치 = moderation · 주제 변경 = PATCH 관리자 수정, 글마다 사유·수정 기록).
+   * 실패가 있으면 첫 실패를 시트에 돌려주고, 여러 건이면 글마다 결과를 목록 위에 보여 준다.
+   */
   const submitSheet = async (target: PostSheet, reason: string) => {
     let done = 0;
     let firstFail: Awaited<ReturnType<typeof communitySheetFetch>> | null = null;
+    const results: BulkRowResult[] = [];
     for (const r of target.targets) {
-      const res = await communitySheetFetch(`/api/admin/trade/posts/${encodeURIComponent(r.id)}/moderation`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: target.action, reason, expectedUpdatedAt: r.updated_at }),
-      });
-      if (res.ok) done += 1;
-      else firstFail ??= res;
+      const res =
+        target.kind === "moderation"
+          ? await communitySheetFetch(`/api/admin/trade/posts/${encodeURIComponent(r.id)}/moderation`, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ action: target.action, reason, expectedUpdatedAt: r.updated_at }),
+            })
+          : await communitySheetFetch(`/api/admin/trade/posts/${encodeURIComponent(r.id)}`, {
+              method: "PATCH",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ patch: { trade_category_id: topicId }, reason, expectedUpdatedAt: r.updated_at }),
+            });
+      const title = r.title?.trim() || t("admin_trade_posts_no_title");
+      if (res.ok) {
+        done += 1;
+        results.push({ id: r.id, title, ok: true });
+      } else {
+        firstFail ??= res;
+        results.push({ id: r.id, title, ok: false, error: tradeErrorText(res.code) });
+      }
     }
     if (target.targets.length > 1) {
-      const doneText = t("admin_trade_posts_bulk_done", { action: t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[target.action]), n: done });
+      const actionText =
+        target.kind === "moderation" ? t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[target.action]) : t("admin_trade_v2_b_bulk_topic");
+      const doneText = t("admin_trade_posts_bulk_done", { action: actionText, n: done });
       setNotice(firstFail ? `${doneText} · ${t("admin_trade_posts_bulk_failed", { n: target.targets.length - done })}` : doneText);
+      setBulkResults(results);
+    } else {
+      setBulkResults(null);
     }
     return firstFail ?? { ok: true as const };
   };
@@ -268,7 +317,7 @@ export function TradePostsPage() {
       <CommunityFilterField label={t("admin_trade_points_th_type")}>
         <CommunitySelect value={tradeType} onChange={(v) => lq.setExtra("tradeType", v)} options={TRADE_TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))} />
       </CommunityFilterField>
-      <CommunityFilterField label={t("admin_trade_audit_target_category")}>
+      <CommunityFilterField label={t("admin_trade_v2_b_th_topic")}>
         <CommunitySelect
           value={categoryId}
           onChange={(v) => lq.setExtra("categoryId", v)}
@@ -317,6 +366,23 @@ export function TradePostsPage() {
           options={TRADE_POST_SORTS.map((s) => ({ value: s, label: t(TRADE_POST_SORT_LABEL_KEYS[s]) }))}
         />
       </CommunityFilterField>
+      <CommunityFilterField label={t("admin_trade_v2_b_th_buyer")}>
+        <CommunitySelect
+          value={buyer}
+          onChange={(v) => lq.setExtra("buyer", v)}
+          options={BUYER_FILTER_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
+        />
+      </CommunityFilterField>
+      {buyerId ? (
+        <CommunityFilterField label={t("admin_trade_v2_b_th_buyer")}>
+          <span className="flex h-10 items-center gap-2 text-[13px] text-sam-fg">
+            {buyerLabel ?? t("admin_trade_audit_selected_member")}
+            <AdminActionButton variant="quiet" size="sm" className="h-auto! px-1!" onClick={() => lq.setExtra("buyerId", "")}>
+              {t("admin_trade_filter_clear")}
+            </AdminActionButton>
+          </span>
+        </CommunityFilterField>
+      ) : null}
       {sellerId ? (
         <CommunityFilterField label={t("admin_trade_th_seller")}>
           <span className="flex h-10 items-center gap-2 text-[13px] text-sam-fg">
@@ -341,129 +407,173 @@ export function TradePostsPage() {
       <CommunityTable
         head={[
           t("admin_trade_posts_th_select"),
-          t("admin_trade_posts_th_thumb"),
           t("admin_trade_posts_th_title_price"),
           t("admin_trade_th_seller"),
-          t("common_region"),
-          t("admin_trade_audit_target_category"),
-          t("admin_trade_posts_th_stage"),
+          t("admin_trade_v2_b_th_topic"),
           t("admin_trade_posts_th_visibility"),
-          t("common_report"),
+          t("admin_trade_posts_th_stage"),
+          t("admin_trade_v2_b_th_buyer"),
+          t("admin_trade_v2_b_th_completed_at"),
           t("admin_trade_posts_th_chats_favs"),
-          t("admin_trade_th_created"),
-          t("admin_trade_posts_th_updated"),
           t("admin_trade_posts_th_actions"),
         ]}
       >
-        {rows.map((r) => (
-          <tr
-            key={r.id}
-            onClick={() => router.push(detailHref(r.id))}
-            className="cursor-pointer border-b border-sam-border-soft hover:bg-sam-app"
-          >
-            <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
-              <input
-                type="checkbox"
-                aria-label={t("admin_trade_posts_select_post")}
-                checked={selected.has(r.id)}
-                onChange={() => toggle(r.id)}
-                className="h-4 w-4"
-              />
-            </td>
-            <td className={COMMUNITY_TD}>
-              <TradePostThumb post={r} size={48} />
-            </td>
-            <td className={`${COMMUNITY_TD} max-w-[18rem]`}>
-              <Link
-                href={detailHref(r.id)}
-                onClick={(e) => e.stopPropagation()}
-                className="line-clamp-2 font-medium text-sam-fg hover:underline"
-              >
-                {r.title?.trim() || t("admin_trade_posts_no_title")}
-              </Link>
-              <span className="mt-0.5 flex flex-wrap items-center gap-1 text-sam-muted">
-                {formatTradePrice(r.price, r.is_free_share, tradeAdminRowCurrency(r))}
-                {r.trade_type === "job" ? <AdminToneBadge tone="neutral">{t("admin_trade_posts_job_badge")}</AdminToneBadge> : null}
-              </span>
-            </td>
-            <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
-              <TradeMemberCell userId={r.user_id} label={r.seller_label} returnTo={lq.selfHref} />
-            </td>
-            <td className={`${COMMUNITY_TD} whitespace-nowrap`}>{r.region_label ?? "—"}</td>
-            <td className={COMMUNITY_TD}>
-              <span className="flex flex-wrap items-center gap-1">
-                {r.category_name ?? "—"}
-                {r.category_active === false ? <AdminToneBadge tone="neutral">{t("admin_trade_posts_inactive_badge")}</AdminToneBadge> : null}
-              </span>
-            </td>
-            <td className={COMMUNITY_TD}>
-              <TradeStageBadge value={r.seller_listing_state} />
-            </td>
-            <td className={COMMUNITY_TD}>
-              <TradeVisibilityBadges moderationState={r.moderation_state} ownerState={r.owner_state} />
-            </td>
-            <td className={`${COMMUNITY_TD} whitespace-nowrap`}>
-              {(r.open_report_count ?? 0) > 0 ? (
-                <AdminToneBadge tone="danger">{t("admin_trade_count_items", { n: r.open_report_count ?? 0 })}</AdminToneBadge>
-              ) : (
-                <span className="text-sam-muted">—</span>
-              )}
-            </td>
-            <td className={`${COMMUNITY_TD} whitespace-nowrap text-sam-muted`}>
-              {formatAdminNumber(r.chat_count ?? 0)} · {formatAdminNumber(r.favorite_count ?? 0)}
-            </td>
-            <td className={COMMUNITY_TD}>
-              <CommunityTimeCell iso={r.created_at} />
-            </td>
-            <td className={COMMUNITY_TD}>
-              <CommunityTimeCell iso={r.updated_at} />
-            </td>
-            <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
-              {/* 행 버튼은 조치 2개 이하 (ghost) — 상세는 행·제목 클릭. 숨김·삭제는 복구 가능해 danger 아님 (확인 시트는 그대로) */}
-              <span className="flex flex-wrap gap-1">
-                {allowedTradePostModerationActions(String(r.moderation_state ?? "")).map((a) => (
-                  <AdminActionButton key={a} variant="ghost" size="sm" onClick={() => setSheet({ action: a, targets: [r] })}>
-                    {t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[a])}
-                  </AdminActionButton>
-                ))}
-              </span>
-            </td>
-          </tr>
-        ))}
+        {rows.map((r) => {
+          const shown = isTradePostShown(r);
+          const completed = r.seller_listing_state === "completed";
+          return (
+            <tr
+              key={r.id}
+              onClick={() => router.push(detailHref(r.id))}
+              className="cursor-pointer border-b border-sam-border-soft hover:bg-sam-app"
+            >
+              <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  aria-label={t("admin_trade_posts_select_post")}
+                  checked={selected.has(r.id)}
+                  onChange={() => toggle(r.id)}
+                  className="h-4 w-4"
+                />
+              </td>
+              <td className={`${COMMUNITY_TD} max-w-[20rem]`}>
+                <Link
+                  href={detailHref(r.id)}
+                  onClick={(e) => e.stopPropagation()}
+                  className="line-clamp-2 font-medium text-sam-fg hover:underline"
+                >
+                  {r.title?.trim() || t("admin_trade_posts_no_title")}
+                </Link>
+                <span className="mt-0.5 flex flex-wrap items-center gap-1 text-sam-muted">
+                  {formatTradePostPrice(r)}
+                  {r.trade_type === "job" ? <AdminToneBadge tone="neutral">{t("admin_trade_posts_job_badge")}</AdminToneBadge> : null}
+                </span>
+              </td>
+              <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
+                {r.seller_withdrawn ? (
+                  <AdminToneBadge tone="danger">{t("admin_trade_v2_b_withdrawn_badge")}</AdminToneBadge>
+                ) : (
+                  <TradeMemberCell userId={r.user_id} label={r.seller_label} returnTo={lq.selfHref} />
+                )}
+              </td>
+              <td className={COMMUNITY_TD}>
+                <span className="flex flex-wrap items-center gap-1">
+                  {r.category_name ?? "—"}
+                  {r.category_active === false ? <AdminToneBadge tone="neutral">{t("admin_trade_posts_inactive_badge")}</AdminToneBadge> : null}
+                </span>
+              </td>
+              <td className={COMMUNITY_TD}>
+                <TradeVisibilityBadges moderationState={r.moderation_state} ownerState={r.owner_state} />
+              </td>
+              <td className={COMMUNITY_TD}>
+                <TradeStageBadge value={r.seller_listing_state} muted={!shown} />
+              </td>
+              <td className={`${COMMUNITY_TD} whitespace-nowrap`} onClick={(e) => e.stopPropagation()}>
+                {r.sold_buyer_id ? (
+                  <TradeMemberCell userId={r.sold_buyer_id} label={r.sold_buyer_label} returnTo={lq.selfHref} />
+                ) : completed ? (
+                  <AdminToneBadge tone="warning">{t("admin_trade_v2_b_no_buyer")}</AdminToneBadge>
+                ) : (
+                  <span className="text-sam-muted">—</span>
+                )}
+              </td>
+              <td className={`${COMMUNITY_TD} whitespace-nowrap text-sam-muted`}>
+                {r.completed_at ? formatAdminManilaDateTime(r.completed_at) : "—"}
+              </td>
+              <td className={`${COMMUNITY_TD} whitespace-nowrap text-sam-muted`}>
+                {r.chat_count == null ? "—" : formatAdminNumber(r.chat_count)} · {formatAdminNumber(r.favorite_count ?? 0)}
+              </td>
+              <td className={COMMUNITY_TD} onClick={(e) => e.stopPropagation()}>
+                {/* 행 버튼: 노출 조치 + 상세. 탈퇴 회원 글의 숨김은 빨간 버튼 (시안) */}
+                <span className="flex flex-wrap gap-1">
+                  {allowedTradePostModerationActions(String(r.moderation_state ?? "")).map((a) => (
+                    <AdminActionButton
+                      key={a}
+                      variant={r.seller_withdrawn && a === "hide" ? "danger" : "ghost"}
+                      size="sm"
+                      onClick={() => setSheet({ kind: "moderation", action: a, targets: [r] })}
+                    >
+                      {t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[a])}
+                    </AdminActionButton>
+                  ))}
+                  <AdminActionLink href={detailHref(r.id)} variant="ghost" size="sm">
+                    {t("admin_trade_v2_b_detail")}
+                  </AdminActionLink>
+                </span>
+              </td>
+            </tr>
+          );
+        })}
       </CommunityTable>
     </CommunityListBody>
   );
 
   const bulkBar =
     rows.length > 0 ? (
-      <div className="flex flex-wrap items-center gap-2 border-b border-sam-border-soft px-3 py-2 text-[13px]">
-        <label className="flex items-center gap-1 text-sam-muted">
-          <input
-            type="checkbox"
-            checked={allOnPage}
-            onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))}
-            className="h-4 w-4"
-          />
-          {t("admin_trade_posts_select_all_page")}
-        </label>
-        <span className="text-sam-muted">{t("admin_trade_posts_selected_count", { n: selectedRows.length })}</span>
-        {/* 일괄 조치는 행을 선택했을 때만 */}
-        {(selectedRows.length > 0 ? BULK_ACTIONS : []).map((b) => {
-          const targets = selectedRows.filter((r) => r.moderation_state === b.from);
-          return (
+      <div className="border-b border-sam-border-soft px-3 py-2 text-[13px]">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-1 text-sam-muted">
+            <input
+              type="checkbox"
+              checked={allOnPage}
+              onChange={() => setSelected(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))}
+              className="h-4 w-4"
+            />
+            {t("admin_trade_posts_select_all_page")}
+          </label>
+          <span className="text-sam-muted">{t("admin_trade_posts_selected_count", { n: selectedRows.length })}</span>
+          {/* 일괄 조치는 행을 선택했을 때만 */}
+          {(selectedRows.length > 0 ? BULK_ACTIONS : []).map((b) => {
+            const targets = selectedRows.filter((r) => (b.from as readonly string[]).includes(String(r.moderation_state ?? "")));
+            return (
+              <AdminActionButton
+                key={b.action}
+                variant={b.danger ? "danger" : "secondary"}
+                disabled={targets.length === 0}
+                onClick={() => setSheet({ kind: "moderation", action: b.action, targets })}
+              >
+                {t(b.labelKey)} ({targets.length})
+              </AdminActionButton>
+            );
+          })}
+          {selectedRows.length > 0 ? (
             <AdminActionButton
-              key={b.action}
               variant="secondary"
-              disabled={targets.length === 0}
-              onClick={() => setSheet({ action: b.action, targets })}
+              onClick={() => {
+                setTopicId("");
+                setSheet({ kind: "topic", targets: selectedRows });
+              }}
             >
-              {t(b.labelKey)} ({targets.length})
+              {t("admin_trade_v2_b_bulk_topic")} ({selectedRows.length})
             </AdminActionButton>
-          );
-        })}
-        {notice ? <span role="status" className="text-sam-fg">{notice}</span> : null}
+          ) : null}
+          {notice ? <span role="status" className="text-sam-fg">{notice}</span> : null}
+        </div>
+        {bulkResults && bulkResults.length > 0 ? (
+          <div className="mt-2 rounded-ui-rect border border-sam-border-soft bg-sam-app px-3 py-2">
+            <p className="font-medium text-sam-fg">{t("admin_trade_v2_b_results_title")}</p>
+            <ul className="mt-1 space-y-0.5">
+              {bulkResults.map((x) => (
+                <li key={x.id} className="flex flex-wrap items-center gap-2">
+                  <AdminToneBadge tone={x.ok ? "success" : "danger"}>
+                    {x.ok ? t("admin_trade_v2_b_row_ok") : t("admin_trade_v2_b_row_fail")}
+                  </AdminToneBadge>
+                  <span className="text-sam-fg">{x.title}</span>
+                  {x.error ? <span className="text-sam-muted">{x.error}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     ) : null;
+
+  const sheetActionLabel = sheet
+    ? sheet.kind === "moderation"
+      ? t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[sheet.action])
+      : t("admin_trade_v2_b_bulk_topic")
+    : "";
+  const sheetDestructive = sheet?.kind === "moderation" && (sheet.action === "hide" || sheet.action === "delete");
 
   return (
     <CommunityListShell
@@ -483,9 +593,11 @@ export function TradePostsPage() {
       {sheet ? (
         <CommunityActionSheet
           title={
-            sheet.targets.length > 1
-              ? t("admin_trade_posts_sheet_title_n", { action: t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[sheet.action]), n: sheet.targets.length })
-              : t("admin_trade_posts_sheet_title", { action: t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[sheet.action]) })
+            sheet.kind === "topic"
+              ? t("admin_trade_v2_b_topic_sheet_title", { n: sheet.targets.length })
+              : sheet.targets.length > 1
+                ? t("admin_trade_posts_sheet_title_n", { action: sheetActionLabel, n: sheet.targets.length })
+                : t("admin_trade_posts_sheet_title", { action: sheetActionLabel })
           }
           rows={[
             {
@@ -499,10 +611,17 @@ export function TradePostsPage() {
                     }),
             },
           ]}
-          notice={sheet.action === "hide" || sheet.action === "delete" ? t("admin_trade_posts_seller_cannot_undo") : undefined}
+          notice={
+            sheet.kind === "topic"
+              ? t("admin_trade_v2_b_topic_notice")
+              : sheetDestructive
+                ? t("admin_trade_posts_seller_cannot_undo")
+                : undefined
+          }
+          ready={sheet.kind === "topic" ? Boolean(topicId) : true}
           reason={{ minLength: 2, placeholder: t("admin_trade_posts_reason_ph") }}
-          destructive={sheet.action === "hide" || sheet.action === "delete"}
-          confirmLabel={t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[sheet.action])}
+          destructive={sheetDestructive}
+          confirmLabel={sheetActionLabel}
           onClose={() => {
             setSheet(null);
             reload();
@@ -513,7 +632,21 @@ export function TradePostsPage() {
             setSelected(new Set());
             reload();
           }}
-        />
+        >
+          {sheet.kind === "topic" ? (
+            <label className="block text-[12px] font-medium text-sam-muted">
+              {t("admin_trade_v2_b_topic_field")}
+              <select value={topicId} onChange={(e) => setTopicId(e.target.value)} className={`mt-1 w-full ${FIELD}`}>
+                <option value="">{t("admin_trade_v2_b_topic_pick")}</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.active ? c.name : t("admin_trade_posts_category_inactive", { name: c.name })}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </CommunityActionSheet>
       ) : null}
     </CommunityListShell>
   );

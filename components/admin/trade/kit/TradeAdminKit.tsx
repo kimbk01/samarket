@@ -27,6 +27,7 @@ import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { formatAdminNumber, formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 import { formatPrice } from "@/lib/utils/format";
 import { normalizeTradePriceCurrency } from "@/lib/trade/trade-price-currency";
+import { buildPostListPreviewModel } from "@/lib/posts/post-list-preview-model";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 /**
@@ -74,12 +75,19 @@ const STAGE_TONE: Record<string, AdminTone> = {
   completed: "success",
 };
 
-/** 판매 단계 (판매 상태) */
-export function TradeStageBadge({ value }: { value: string | null | undefined }) {
+/**
+ * 판매 단계 (판매 상태). 재감사 v2 P-3: 앱에 노출되지 않는 글(`muted`)은 회색 — 「판매중」이 파는 중으로 읽히지 않게.
+ */
+export function TradeStageBadge({ value, muted = false }: { value: string | null | undefined; muted?: boolean }) {
   const { t } = useI18n();
   const v = String(value ?? "");
   const stageKey = SELLER_STAGE_LABEL_KEYS[v];
-  return <AdminToneBadge tone={STAGE_TONE[v] ?? "neutral"}>{stageKey ? t(stageKey) : "—"}</AdminToneBadge>;
+  return <AdminToneBadge tone={muted ? "neutral" : (STAGE_TONE[v] ?? "neutral")}>{stageKey ? t(stageKey) : "—"}</AdminToneBadge>;
+}
+
+/** 관리자·판매자 노출이 모두 켜져 있는지 (판매 단계 배지 회색 판정 · P-3) */
+export function isTradePostShown(row: { moderation_state?: unknown; owner_state?: unknown }): boolean {
+  return String(row.moderation_state ?? "visible") === "visible" && String(row.owner_state ?? "none") === "none";
 }
 
 /** 노출 상태 — 관리자 노출과 판매자 노출을 따로 보여 준다 (섞지 않음) */
@@ -132,10 +140,39 @@ export function TradeMemberCell({
  */
 export function formatTradePrice(price: unknown, freeShare?: unknown, currency?: unknown): string {
   if (freeShare === true) return translate(getRuntimeAppLanguage(), "admin_trade_kit_free_share");
+  /** 재감사 v2 P-2: 가격 없음(null·빈 값)은 「—」 — `Number(null) = 0` 으로 ₱0 이 되던 결함 */
+  if (price == null || (typeof price === "string" && price.trim() === "")) return "—";
   const n = typeof price === "number" ? price : Number(price);
   if (!Number.isFinite(n)) return "—";
   if (normalizeTradePriceCurrency(currency) === "KRW") return formatPrice(n, "KRW");
   return formatAdminPhp(n);
+}
+
+const META_PRICE_LIST_KINDS = new Set(["real-estate", "rent-car", "jobs"]);
+
+/**
+ * 거래글 가격 글자 (재감사 v2 P-2 · U-3) — 가격(`price`)이 있으면 `formatTradePrice`.
+ * 가격이 없는 부동산·렌터카·일자리 글은 사용자 앱 목록 카드와 같은 함수(`buildPostListPreviewModel` 의 금액 줄:
+ * 보증금·월세 / 일일요금 / 급여)를 그대로 쓴다. 그 밖·주제별 금액도 없으면 「—」.
+ */
+export function formatTradePostPrice(
+  row: { price?: unknown; is_free_share?: unknown; meta?: unknown; meta_currency?: unknown; [k: string]: unknown },
+  lang: "ko" | "en" = getRuntimeAppLanguage() === "en" ? "en" : "ko"
+): string {
+  const currency = tradeAdminRowCurrency(row);
+  const hasPrice = row.price != null && !(typeof row.price === "string" && row.price.trim() === "");
+  if (row.is_free_share === true || hasPrice) return formatTradePrice(row.price, row.is_free_share, currency);
+  const meta = row.meta && typeof row.meta === "object" && !Array.isArray(row.meta) ? (row.meta as Record<string, unknown>) : null;
+  if (!meta) return "—";
+  const model = buildPostListPreviewModel(row as Record<string, unknown>, {
+    currency: normalizeTradePriceCurrency(currency) === "KRW" ? "KRW" : "PHP",
+    locale: lang === "en" ? "en-US" : "ko-KR",
+    preParsedMeta: meta,
+  });
+  const inquiry = translate(lang, "post_preview_price_inquiry");
+  if (!model || !META_PRICE_LIST_KINDS.has(model.listKind)) return "—";
+  const text = model.feedPriceKind === "jobs_pay" && model.feedJobsPay ? [model.feedJobsPay.label, model.feedJobsPay.amount].filter(Boolean).join(" ") : model.feedPrice;
+  return text && text.trim() && text !== inquiry ? text : "—";
 }
 
 /** 관리자 행 → 가격 통화 값 (meta.currency 또는 meta_currency 별칭) */
