@@ -7,15 +7,18 @@ Member와 Admin은 **동일 User Facts**의 다른 Projection이다.
 ## Trust SSOT (Slice 1)
 
 ```text
-Runtime Authority = profiles.trust_score (+ reputation_logs)
-Member temperature = projection of trust_score (not independent authority)
-Admin detail MUST read/show/adjust the same trust_score
+Runtime Authority = member_trust_snapshots (CREW REP)
+  ledger = trust_events · policy = lib/trust/crew-rep-policy.ts · SSOT = docs/member-trust/dibay-crew-rep-ssot.md
+profiles.trust_score = compatibility copy written on recompute
+  (read only when no snapshot exists · never write it directly)
+Admin adjustments = manual_adjustment events only (sum ±10)
+Member display and Admin detail read the same snapshot
 ```
 
 | Fact | Reader | Writer | Member Projection | Admin Projection | Cache | Runtime Authority |
 |------|--------|--------|-------------------|------------------|-------|-------------------|
 | Profile | profiles APIs | profile update / Admin edit | mypage summary | Admin header + edit | session/home | `profiles` |
-| Trust | hydrate | applyTrustScoreDelta / Admin trust-score API | `/mypage/trust` | detail + history + adjust | session temp | **`profiles.trust_score`** |
+| Trust (CREW REP) | snapshot read (`member_trust_snapshots`) | daily recompute from `trust_events` · Admin `manual_adjustment` event (sum ±10) | `/mypage/trust` | 회원 상세 CREW REP 영역 (show · history · adjust) | session temp | **`member_trust_snapshots`** (`profiles.trust_score` = compatibility copy) |
 | Point | points APIs | charge/ledger | points strip | points section | strip cache | points domain |
 | Badge | badge SSOT | system | nav badges | ops badges | badge store | existing badge |
 | Order | order APIs | checkout/ops | store orders | activity summary | list cache | orders |

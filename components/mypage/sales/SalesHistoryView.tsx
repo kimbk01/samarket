@@ -26,10 +26,11 @@ import {
   SellerHubEmptyActionLink,
   SellerHubEmptyState,
 } from "@/components/mypage/seller/SellerHubEmptyState";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 
 export function SalesHistoryView({ initialTab }: { initialTab?: string } = {}) {
   const { t, safeT } = useI18n();
-  const currency = getAppSettings().defaultCurrency ?? "KRW";
+  const currency = getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency;
   const [items, setItems] = useState<SalesHistoryRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [viewerId, setViewerId] = useState("");

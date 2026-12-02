@@ -81,16 +81,12 @@ const POINT_ITEMS = menuChildrenAsConfigItems("finance-member-point");
 /** J-AMD-5: app config leaves = 플랫폼 운영 › 「앱 화면 구성」 (`settings-startup`). */
 const APP_CONFIG_TOP = requireAdminMenuByKey(adminMenu, "settings-startup");
 const SETTINGS_ITEMS = (APP_CONFIG_TOP.children ?? []).map(cloneMenuItem);
-/** J-AMD-5: former 관리/보고 tools live in system › 「내부 도구」 (`platform-system`, master-only). */
-const MANAGE_TOP = requireAdminMenuByKey(adminMenu, "platform-system");
+/**
+ * 감사 v3 (Owner 2026-12-02): 옛 「내부 도구」(`platform-system`) 묶음은 화면·코드까지 삭제 — 관리 묶음은 비어 있다.
+ */
 const SYSTEM_TOP = requireAdminMenuByKey(adminMenu, "system");
 
-export const MANAGE_MENU_GROUPS: OpsMenuGroup[] = [
-  {
-    groupLabel: MANAGE_TOP.key,
-    items: flattenMenuLinks((MANAGE_TOP.children ?? []).map(cloneMenuItem)),
-  },
-];
+export const MANAGE_MENU_GROUPS: OpsMenuGroup[] = [];
 
 const MANAGE_ITEMS: AdminMenuItem[] = MANAGE_MENU_GROUPS.flatMap((group) =>
   group.items.map((item) => ({ label: item.label, href: item.href }))
@@ -129,6 +125,6 @@ export const ADMIN_MENU_SECTIONS: AdminMenuSection[] = [
   { id: "ads", label: "ads", requiredRole: "operator", items: ADS_ITEMS },
   { id: "point", label: "points", requiredRole: "operator", items: POINT_ITEMS },
   { id: "settings", label: APP_CONFIG_TOP.title, requiredRole: "operator", items: SETTINGS_ITEMS },
-  { id: "manage", label: MANAGE_TOP.key, requiredRole: "manager", items: MANAGE_ITEMS },
+  { id: "manage", label: "platform-system", requiredRole: "manager", items: MANAGE_ITEMS },
   { id: "dev", label: SYSTEM_TOP.key, requiredRole: "master", items: DEV_ITEMS },
 ];

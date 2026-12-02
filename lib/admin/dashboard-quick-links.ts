@@ -46,14 +46,10 @@ export const DASHBOARD_QUICK_LINK_MENU_KEYS = {
     "notifications",
     "system",
   ],
-  manage: ["manage-ops-board", "manage-docs", "manage-kb", "manage-maturity"],
-  /** Former DEV_LINKS — system leaves. */
-  dev: [
-    "system-qa",
-    "system-release-notes",
-    "system-status",
-    "system-backup",
-  ],
+  /** 감사 v3 (2026-12-02): 옛 내부 도구(운영 보드·문서·지식·성숙도) 코드 삭제 → 관리 바로가기 없음 */
+  manage: [],
+  /** Former DEV_LINKS — system leaves. 감사 v3: QA·릴리즈 노트·옛 시스템 상태·백업 삭제 → 시스템 상태(runtime-health) */
+  dev: ["runtime-health"],
 } as const satisfies Record<DashboardQuickLinkSection, readonly string[]>;
 
 const OPS_WORKSPACE_KEYS = new Set<string>(DASHBOARD_QUICK_LINK_MENU_KEYS.ops);

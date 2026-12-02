@@ -334,7 +334,8 @@ describe("DATA RESET SSOT implementation", () => {
   it("UI is list-based not card dashboard", () => {
     const ui = read("components/admin/system/AdminDataResetPage.tsx");
     expect(ui).toContain("<table");
-    expect(ui).toContain("Full Service Reset");
+    // 감사 v3 6-5: 전체 초기화 이름은 카탈로그 키 (개발 표기 「Full Service Reset」 제거)
+    expect(ui).toContain('labelKey: "admin_reset_scope_full_all"');
     expect(ui).toContain("/api/admin/system/data-reset/preview");
     expect(ui).toContain("/api/admin/system/data-reset/execute");
   });

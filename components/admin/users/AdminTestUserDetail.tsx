@@ -570,7 +570,6 @@ export function AdminMemberDetail({
         {hideLedgerSections ? null : (
           <AdminUserTrustSection
             userId={user.id}
-            initialTrustScore={user.trust_score}
             readOnly={isReadOnly}
             onUpdated={onUpdated}
           />

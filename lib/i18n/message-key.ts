@@ -54,17 +54,11 @@ import { pointsLabelsMessages } from "./catalog/points-labels";
 import { postListPreviewMessages } from "./catalog/post-list-preview";
 import { categoryLabelsMessages } from "./catalog/category-labels";
 import { messengerIaMessages } from "./catalog/messenger-ia";
-import { releaseArchiveLabelsMessages } from "./catalog/release-archive-labels";
 import { adApplicationLabelsMessages } from "./catalog/ad-application-labels";
-import { launchWeekLabelsMessages } from "./catalog/launch-week-labels";
 import { adminPermissionsLabelsMessages } from "./catalog/admin-permissions-labels";
-import { launchReadinessLabelsMessages } from "./catalog/launch-readiness-labels";
-import { opsRoutinesLabelsMessages } from "./catalog/ops-routines-labels";
-import { productionMigrationLabelsMessages } from "./catalog/production-migration-labels";
 import { tradePostAdLabelsMessages } from "./catalog/trade-post-ad-labels";
 import { myManagedCtaLabelsMessages } from "./catalog/my-managed-cta-labels";
 import { cmFriendAddCtaLabelsMessages } from "./catalog/cm-friend-add-cta-labels";
-import { feedEmergencyLabelsMessages } from "./catalog/feed-emergency-labels";
 import { storeOrderChatSummaryLabelsMessages } from "./catalog/store-order-chat-summary-labels";
 import { storeOrderStageTermsMessages } from "./catalog/store-order-stage-terms";
 import { navigationMessages } from "./catalog/navigation";
@@ -276,17 +270,11 @@ export type MessageKey =
   | KeyOf<typeof postListPreviewMessages.ko>
   | KeyOf<typeof categoryLabelsMessages.ko>
   | KeyOf<typeof messengerIaMessages.ko>
-  | KeyOf<typeof releaseArchiveLabelsMessages.ko>
   | KeyOf<typeof adApplicationLabelsMessages.ko>
-  | KeyOf<typeof launchWeekLabelsMessages.ko>
   | KeyOf<typeof adminPermissionsLabelsMessages.ko>
-  | KeyOf<typeof launchReadinessLabelsMessages.ko>
-  | KeyOf<typeof opsRoutinesLabelsMessages.ko>
-  | KeyOf<typeof productionMigrationLabelsMessages.ko>
   | KeyOf<typeof tradePostAdLabelsMessages.ko>
   | KeyOf<typeof myManagedCtaLabelsMessages.ko>
   | KeyOf<typeof cmFriendAddCtaLabelsMessages.ko>
-  | KeyOf<typeof feedEmergencyLabelsMessages.ko>
   | KeyOf<typeof storeOrderChatSummaryLabelsMessages.ko>
   | KeyOf<typeof storeOrderStageTermsMessages.ko>
   | KeyOf<typeof navigationMessages.ko>
@@ -432,17 +420,11 @@ type EnMessageKey =
   | KeyOf<typeof postListPreviewMessages.en>
   | KeyOf<typeof categoryLabelsMessages.en>
   | KeyOf<typeof messengerIaMessages.en>
-  | KeyOf<typeof releaseArchiveLabelsMessages.en>
   | KeyOf<typeof adApplicationLabelsMessages.en>
-  | KeyOf<typeof launchWeekLabelsMessages.en>
   | KeyOf<typeof adminPermissionsLabelsMessages.en>
-  | KeyOf<typeof launchReadinessLabelsMessages.en>
-  | KeyOf<typeof opsRoutinesLabelsMessages.en>
-  | KeyOf<typeof productionMigrationLabelsMessages.en>
   | KeyOf<typeof tradePostAdLabelsMessages.en>
   | KeyOf<typeof myManagedCtaLabelsMessages.en>
   | KeyOf<typeof cmFriendAddCtaLabelsMessages.en>
-  | KeyOf<typeof feedEmergencyLabelsMessages.en>
   | KeyOf<typeof storeOrderChatSummaryLabelsMessages.en>
   | KeyOf<typeof storeOrderStageTermsMessages.en>
   | KeyOf<typeof navigationMessages.en>

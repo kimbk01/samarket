@@ -88,6 +88,8 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   users: "components/admin/users/AdminUserListPage.tsx",
   "users-phone-verification": "components/admin/users/AdminPhoneVerificationOpsPage.tsx",
   "users-deletion-requests": "app/admin/users/deletion-requests/page.tsx",
+  // 감사 v3 결정 3 (2026-12-02): CREW REP 정책 — 설정관리 탭에서 옮김
+  "users-crew-rep-policy": "components/admin/users/AdminCrewRepPolicyPage.tsx",
   "global-reports": "components/admin/reports/AdminReportListPage.tsx",
   "reports-logs": "components/admin/reports/AdminSanctionLedgerPage.tsx",
   "audit-logs": "components/admin/AdminAuditLogsPage.tsx",
@@ -142,39 +144,11 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "push-devices": "components/admin/push/AdminPushDevicesPage.tsx",
   // 시스템
   "cp-dashboard": "components/admin/customer-platform/CustomerPlatformDashboardPage.tsx",
-  "system-status": "components/admin/system/AdminSystemPage.tsx",
   "runtime-health": "components/admin/system/AdminRuntimeHealthPage.tsx",
   "settings-general": "components/admin/settings/AdminSettingsPage.tsx",
   "settings-auth": "components/admin/settings/AuthLoginSettingsForm.tsx",
   "system-prelaunch-reset": "components/admin/system/AdminDataResetPage.tsx",
-  "ops-docs-board": "components/admin/docs/AdminBoardGuideClient.tsx",
-  "app-countries": "components/admin/app/AdminAppCountriesPage.tsx",
-  "app-languages": "components/admin/app/AdminAppLanguagesPage.tsx",
   "app-meta": "components/admin/app/AdminAppMetaPage.tsx",
-  // 시스템 · 내부 도구
-  "manage-ops-board": "components/admin/ops-board/AdminOpsBoardPage.tsx",
-  "manage-docs": "components/admin/ops-docs/AdminOpsDocsPage.tsx",
-  "manage-runbooks": "components/admin/ops-runbooks/AdminOpsRunbookPage.tsx",
-  "manage-kb": "components/admin/ops-knowledge/AdminOpsKnowledgePage.tsx",
-  "manage-kg": "components/admin/ops-knowledge-graph/AdminOpsKnowledgeGraphPage.tsx",
-  "manage-learning": "components/admin/ops-learning/AdminOpsLearningPage.tsx",
-  "manage-maturity": "components/admin/ops-maturity/AdminOpsMaturityPage.tsx",
-  "manage-benchmarks": "components/admin/ops-benchmarks/AdminOpsBenchmarksPage.tsx",
-  "system-qa": "components/admin/qa-board/AdminQaBoardPage.tsx",
-  "system-longrun": "components/admin/ops-routines/AdminOpsRoutinesPage.tsx",
-  "system-backlog": "components/admin/product-backlog/AdminProductBacklogPage.tsx",
-  "system-sprint": "components/admin/dev-sprints/AdminDevSprintsPage.tsx",
-  "system-release-notes": "components/admin/release-notes/AdminReleaseNotesPage.tsx",
-  "system-release-archive": "components/admin/release-archive/AdminReleaseArchivePage.tsx",
-  "system-release-migration": "components/admin/production-migration/AdminProductionMigrationPage.tsx",
-  "system-backup": "components/admin/backup/AdminBackupPage.tsx",
-  "system-dr": "components/admin/dr/AdminDrPage.tsx",
-  "system-automation": "components/admin/automation/AdminAutomationPage.tsx",
-  "ops-launch-readiness": "components/admin/launch-readiness/AdminLaunchReadinessPage.tsx",
-  "ops-launch-week": "components/admin/launch-week/AdminLaunchWeekPage.tsx",
-  "system-security": "components/admin/security/AdminSecurityPage.tsx",
-  "system-performance": "components/admin/performance/AdminPerformancePage.tsx",
-  "system-usage": "components/admin/usage/AdminUsagePage.tsx",
 };
 
 /** 제목이 메뉴 라벨과 의도적으로 다르거나 이 계약으로 검사하지 않는 leaf — 사유 필수. */
@@ -184,9 +158,6 @@ const TITLE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "gift-certificates": "배달 「상품권」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
   "store-point-ledger-admin": "`?wallet=COIN` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "finance-cash": "`?wallet=CASH` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
-  "system-hotfix": "feed-emergency 동시 작업 파일 — 병합 후 메뉴 키로 교체",
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 불필요 화면 — 메뉴 숨김 · page.tsx 는 redirect 전용
-  "ops-memo": "운영 메모 — 메뉴 숨김(내부 도구 묶음) · 주소는 전체 처리 대기함으로 이동 (감사 v2)",
   // Admin IA R1 (2026-10-30 Owner 권장안 승인)
   "member-benefits": "메뉴 밖이던 기존 화면을 노출만 함 (J-6) — 화면 제목은 기존 「회원 혜택」 문구 유지",
   "cp-support-appeals": "`?type=appeal` 보기 — 「고객지원 관제」 화면을 공유하며 제목은 기준 leaf(cp-support-center) 라벨",

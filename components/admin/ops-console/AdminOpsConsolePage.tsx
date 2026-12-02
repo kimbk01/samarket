@@ -68,9 +68,6 @@ type OpsConsoleSummary = {
     failed_auto_actions?: number;
     pending_approvals?: number;
   };
-  runtime?: {
-    warnings?: { code: string; message: string }[];
-  };
   viewer_admin_id?: string;
 };
 
@@ -581,7 +578,6 @@ function AdminOpsConsolePageInner() {
 
   const showNum = (v: number | null | undefined) => (typeof v === "number" ? fmtInt(v) : t("admin_r4d_unavailable"));
 
-  const runtimeWarnings = summary?.runtime?.warnings ?? [];
   /** 서버가 정렬·필터·페이지한 행 — 화면은 사유 문구·등급만 같은 규칙(priorityForOpsRow)으로 다시 그린다. */
   const smartRows = useMemo(
     () =>
@@ -725,20 +721,6 @@ function AdminOpsConsolePageInner() {
           <div>
             <AdminErrorState ko={ko} code={loadErr.code} httpStatus={loadErr.status} onRetry={() => void load()} />
             {summary?.hint ? <AdminTechDetails ko={ko}>{summary.hint}</AdminTechDetails> : null}
-          </div>
-        ) : null}
-
-        {runtimeWarnings.length ? (
-          <div className={`${Sam.card.base} ${Sam.card.pad} border border-sam-warning`}>
-            <div className="font-medium text-sam-warning">
-              {t("admin_ops_console_notice_config_mismatch")}
-            </div>
-            <ul className="mt-2 space-y-1 text-sm text-sam-warning">
-              {runtimeWarnings.slice(0, 6).map((w) => (
-                <li key={w.code}>{w.message}</li>
-              ))}
-            </ul>
-            <AdminTechDetails ko={ko}>{runtimeWarnings.slice(0, 6).map((w) => w.code).join(", ")}</AdminTechDetails>
           </div>
         ) : null}
 

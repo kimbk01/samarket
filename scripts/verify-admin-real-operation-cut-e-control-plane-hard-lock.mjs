@@ -39,12 +39,9 @@ if (!/\bcharges\s*[:=]\s*cash_charges\s*\+\s*user_charges\b/.test(queue)) {
   fail("actionable charges must be cash+user, not AST-002 store_charges");
 }
 
-const urgent = read("components/admin/dashboard/DashboardUrgentBlock.tsx");
-if (urgent.includes('countKey: "storeCharges"')) {
-  fail("DashboardUrgentBlock must not use storeCharges for Cash href");
-}
-if (!urgent.includes("cashChargePendingCount")) {
-  fail("DashboardUrgentBlock must use cashChargePendingCount");
+// 감사 v3 (2026-12-02): 연결 0 이던 DashboardUrgentBlock 삭제 — 캐시 충전 대기는 처리 대기 레지스트리(cash_charges) 한 곳
+if (existsSync(resolve(root, "components/admin/dashboard/DashboardUrgentBlock.tsx"))) {
+  fail("DashboardUrgentBlock was deleted (감사 v3) and must not return");
 }
 
 const center = read("components/admin/dashboard/AdminActionCenter.tsx");

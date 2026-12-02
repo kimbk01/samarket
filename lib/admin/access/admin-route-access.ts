@@ -11,7 +11,7 @@
  *   (`accountSuspended` = `/api/admin/me` · 최고관리자 제외). 최종 판정은 서버 가드.
  *
  * R2 정렬(Owner 승인 2026-10-30): 같은 업무 = 모든 진입점에서 같은 서버 권한 키. 예외로 화면이 조회 API 보다 강한 곳
- * (IA-06 최고관리자 메뉴 화면: /admin/system·runtime-health·delivery-release-gate·feed-emergency·memo)은 메뉴 노출과 맞춘다.
+ * (IA-06 최고관리자 메뉴 화면: runtime-health·delivery-release-gate·system/data-reset)은 메뉴 노출과 맞춘다.
  *
  * 규칙은 위에서부터 첫 일치가 이긴다(구체적인 경로를 먼저). 접두사 일치는 경로 조각 경계 기준
  * (`/admin/ops-knowledge` 는 `/admin/ops-knowledge-graph` 와 일치하지 않음). `query` 가 있으면 쿼리 값도 같아야 한다.
@@ -73,35 +73,6 @@ const perm = (key: AdminPermissionKey): AdminRouteRequirement => ({ kind: "permi
 const community = (area: CommunityAdminArea): AdminRouteRequirement => ({ kind: "domain", guard: "community", area });
 const chat = (scope: AdminChatAccessScope): AdminRouteRequirement => ({ kind: "domain", guard: "chat", scope });
 
-/** 내부 운영 도구 (F0: API `requireSuperAdmin` · 세그먼트 `layout.tsx` 의 `SuperAdminOnlyPageGate`). */
-export const ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS = [
-  "/admin/ops-benchmarks",
-  "/admin/ops-board",
-  "/admin/ops-docs",
-  "/admin/ops-knowledge",
-  "/admin/ops-knowledge-graph",
-  "/admin/ops-learning",
-  "/admin/ops-maturity",
-  "/admin/ops-routines",
-  "/admin/ops-runbooks",
-  "/admin/qa-board",
-  "/admin/product-backlog",
-  "/admin/dev-sprints",
-  "/admin/release-notes",
-  "/admin/release-archive",
-  "/admin/production-migration",
-  "/admin/backup",
-  "/admin/dr",
-  "/admin/automation",
-  "/admin/launch-readiness",
-  "/admin/launch-week",
-  "/admin/security",
-  "/admin/performance",
-  "/admin/usage",
-  // IA-06: 「내부 도구」(최고관리자 전용 메뉴) 소속 — 세그먼트 layout 의 SuperAdminOnlyPageGate 로 서버에서도 막는다
-  "/admin/memo",
-] as const;
-
 /** 활성 관리자 전원 — 조회 API 가 `requireAdminApiUser`·`isRouteAdmin`·`requireAdminApiActor` 인 화면. */
 const ANY_ADMIN_PREFIXES = [
   "/admin/advertising",
@@ -139,12 +110,8 @@ const ANY_ADMIN_PREFIXES = [
 export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin", exact: true, requirement: ANY },
 
-  // ── 플랫폼 시스템 · 내부 도구
-  ...ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS.map((path): AdminRouteAccessRule => ({ path, requirement: SUPER })),
+  // ── 플랫폼 시스템 (감사 v3 2026-12-02: 내부 도구 24·옛 시스템 상태·긴급 조치 화면은 코드 삭제)
   { path: "/admin/system/data-reset", requirement: SUPER },
-  // IA-06: 최고관리자 전용 메뉴 화면 — 화면 자체를 최고관리자로 (쓰기 API 는 이미 requireSuperAdmin)
-  { path: "/admin/system", requirement: SUPER },
-  { path: "/admin/feed-emergency", requirement: SUPER },
   /** Apple 인앱 결제 검토 — 지급 재처리·환불 회수 (API = requireSuperAdmin) */
   { path: "/admin/apple-iap", requirement: SUPER },
   { path: "/admin/runtime-health", requirement: SUPER },
@@ -154,6 +121,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // ── 회원 · 신고 · 설정
   // 휴대폰 인증 운영 — 조회·갱신 API `users/phone-verification/ops*` = requireAdminPermission("settings")
   { path: "/admin/users/phone-verification", requirement: perm("settings") },
+  // 감사 v3 결정 3 (2026-12-02): CREW REP 정책 안내 — 읽기 전용 · 모든 관리자 (옛 설정관리 탭과 같은 범위)
+  { path: "/admin/users/crew-rep-policy", requirement: ANY },
   { path: "/admin/users", requirement: perm("users") },
   { path: "/admin/push-devices", requirement: perm("users") },
   // 관리자 계정·권한 (F3) — 조회 `staff/memberships` · 변경 `staff`·`users/[id]/privilege` 모두 requireSuperAdmin

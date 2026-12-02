@@ -34,3 +34,15 @@ export function formatAdminDecimal(value: number | string | null | undefined): s
   if (n == null || !Number.isFinite(n)) return "—";
   return DECIMAL.format(n);
 }
+
+/**
+ * 「숫자 표시 형식」 선택지 이름 — 그 형식(locale)·통화로 그린 예시 가격 (예: ₱1,234.56). 감사 v3 6-3.
+ * 모르는 형식·통화면 en-PH 숫자만.
+ */
+export function formatAdminLocalePriceExample(locale: string, currency: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: "currency", currency: currency || "PHP" }).format(1234.56);
+  } catch {
+    return new Intl.NumberFormat("en-PH").format(1234.56);
+  }
+}

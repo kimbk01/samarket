@@ -1,7 +1,7 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { translate } from "@/lib/i18n/messages";
 import { summarizeAdminSettingsBundleForAudit } from "@/lib/admin/audit/admin-settings-bundle-audit";
 import { maskAuthProviderForAudit } from "@/lib/auth/auth-provider-audit";
@@ -10,141 +10,15 @@ import {
   campaignSendConfirmMatchText,
 } from "@/lib/admin/notification-campaigns/campaign-send-typed-confirm";
 
-const requireSuperAdmin = vi.fn();
-const appendAdminRouteAudit = vi.fn();
-const saveOpsBoardBundleToDb = vi.fn();
-const loadOpsBoardBundleFromDb = vi.fn();
-
-vi.mock("@/lib/admin/require-admin-permission", () => ({
-  requireSuperAdmin: () => requireSuperAdmin(),
-}));
-vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
-  appendAdminRouteAudit: (...args: unknown[]) => appendAdminRouteAudit(...args),
-}));
-vi.mock("@/lib/chat/supabase-server", () => ({ getSupabaseServer: () => ({}) }));
-vi.mock("@/lib/ops-board/ops-board-db", () => ({
-  loadOpsBoardBundleFromDb: (...a: unknown[]) => loadOpsBoardBundleFromDb(...a),
-  saveOpsBoardBundleToDb: (...a: unknown[]) => saveOpsBoardBundleToDb(...a),
-}));
-
 const ROOT = process.cwd();
 const read = (rel: string) => readFileSync(path.join(ROOT, rel), "utf8");
 
-const SUPER_ADMIN_TOOL_APIS = [
-  "ops-board",
-  "ops-docs",
-  "ops-runbooks",
-  "ops-knowledge",
-  "ops-knowledge-graph",
-  "ops-learning",
-  "ops-maturity",
-  "ops-benchmarks",
-  "qa-board",
-  "ops-routines",
-  "product-backlog",
-  "dev-sprints",
-  "release-archive",
-  "production-migration",
-  "backup",
-  "dr",
-  "automation",
-  "launch-readiness",
-  "launch-week",
-  "security-ops",
-  "performance-ops",
-  "usage-ops",
-];
-
-const SUPER_ADMIN_TOOL_PAGES = [
-  "ops-board",
-  "ops-docs",
-  "ops-runbooks",
-  "ops-knowledge",
-  "ops-knowledge-graph",
-  "ops-learning",
-  "ops-maturity",
-  "ops-benchmarks",
-  "qa-board",
-  "ops-routines",
-  "product-backlog",
-  "dev-sprints",
-  "release-notes",
-  "release-archive",
-  "production-migration",
-  "backup",
-  "dr",
-  "automation",
-  "launch-readiness",
-  "launch-week",
-  "security",
-  "performance",
-  "usage",
-];
-
-describe("V3-08 internal tools — super_admin only + PUT audit", () => {
-  it.each(SUPER_ADMIN_TOOL_APIS)("%s API: GET/PUT requireSuperAdmin + bundle audit", (tool) => {
-    const src = read(`app/api/admin/${tool}/route.ts`);
-    expect(src).not.toMatch(/requireAdminApiUser/);
-    expect(src.match(/await requireSuperAdmin\(\)/g)?.length).toBe(2);
-    expect(src).toContain(`tool: "${tool}"`);
-    expect(src).toMatch(/appendAdminSettingsBundleAudit\(admin\.sb, req,/);
-  });
-
-  it.each(SUPER_ADMIN_TOOL_PAGES)("/admin/%s segment layout renders the super-admin page gate", (page) => {
-    expect(read(`app/admin/${page}/layout.tsx`)).toContain("<SuperAdminOnlyPageGate>");
-  });
-
-  describe("ops-board route behaviour", () => {
-    beforeEach(() => {
-      vi.resetModules();
-      requireSuperAdmin.mockReset();
-      appendAdminRouteAudit.mockReset();
-      saveOpsBoardBundleToDb.mockReset();
-      loadOpsBoardBundleFromDb.mockReset();
-    });
-
-    it("non-super-admin is rejected on GET and PUT without touching the bundle", async () => {
-      requireSuperAdmin.mockResolvedValue({
-        ok: false,
-        response: new Response(JSON.stringify({ ok: false, error: "super_admin_only" }), { status: 403 }),
-      });
-      const { GET, PUT } = await import("@/app/api/admin/ops-board/route");
-      expect((await GET()).status).toBe(403);
-      const res = await PUT(
-        new Request("https://x/api/admin/ops-board", {
-          method: "PUT",
-          body: JSON.stringify({ bundle: { version: 1, checklistTemplates: [] } }),
-        }) as never
-      );
-      expect(res.status).toBe(403);
-      expect(loadOpsBoardBundleFromDb).not.toHaveBeenCalled();
-      expect(saveOpsBoardBundleToDb).not.toHaveBeenCalled();
-      expect(appendAdminRouteAudit).not.toHaveBeenCalled();
-    });
-
-    it("super_admin PUT saves and writes a size summary audit (not the blob)", async () => {
-      requireSuperAdmin.mockResolvedValue({ ok: true, actor: { userId: "sa-1" }, sb: { tag: "sb" } });
-      saveOpsBoardBundleToDb.mockResolvedValue({ ok: true });
-      const { PUT } = await import("@/app/api/admin/ops-board/route");
-      const bundle = { version: 1, checklistTemplates: [{ id: "a", secretNote: "x".repeat(50) }] };
-      const res = await PUT(
-        new Request("https://x/api/admin/ops-board", {
-          method: "PUT",
-          body: JSON.stringify({ bundle }),
-        }) as never
-      );
-      expect(res.status).toBe(200);
-      expect(appendAdminRouteAudit).toHaveBeenCalledTimes(1);
-      const [sb, , input] = appendAdminRouteAudit.mock.calls[0] as [unknown, unknown, Record<string, unknown>];
-      expect(sb).toEqual({ tag: "sb" });
-      expect(input).toMatchObject({
-        actorId: "sa-1",
-        targetType: "ops_board_v1",
-        action: "ops-board.update",
-        after: { shape: { version: "1", checklistTemplates: 1 } },
-      });
-      expect(JSON.stringify(input)).not.toContain("secretNote");
-    });
+// 감사 v3 (Owner 2026-12-02): V3-08 내부 도구 24 는 화면·API 코드까지 삭제 — 남은 공용 감사 요약 함수만 고정
+describe("V3-08 admin settings bundle audit summary", () => {
+  it("internal tool pages and APIs stay deleted", () => {
+    for (const rel of ["app/admin/ops-board/page.tsx", "app/api/admin/ops-board/route.ts", "app/api/admin/usage-ops/route.ts"]) {
+      expect(existsSync(path.join(ROOT, rel)), rel).toBe(false);
+    }
   });
 
   it("summarizeAdminSettingsBundleForAudit keeps only size and top-level shape", () => {

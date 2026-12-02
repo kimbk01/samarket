@@ -42,9 +42,8 @@ describe("CUT B Finance SSOT + operation UX", () => {
   it("routes legacy store-point focus to archive; Cash queue is canonical", () => {
     expect(adminStorePointChargeFocusHref("x")).toBe("/admin/store-point-ledger?request=x");
     expect(adminCashTopUpQueueHref()).toBe("/admin/delivery-ads/cash-charges");
-    expect(read("components/admin/dashboard/DashboardUrgentBlock.tsx")).toContain(
-      "/admin/delivery-ads/cash-charges"
-    );
+    // 감사 v3 (2026-12-02): DashboardUrgentBlock 삭제 — 캐시 충전 대기 링크는 처리 대기 레지스트리 한 곳
+    expect(read("lib/admin/admin-action-queue-registry.ts")).toContain("DELIVERY_AD_ADMIN_ROUTES.cashCharges");
   });
 
   it("finance hub 처리 대기 탭 = 포인트 충전·Cash 충전·Coin 출금·상품권·수수료 환급·플랫폼 쿠폰 (2026-12-02 · 옛 Control Plane 대체)", () => {

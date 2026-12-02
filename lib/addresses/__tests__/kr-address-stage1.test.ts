@@ -167,7 +167,8 @@ describe("3단계 — 거래 가격 통화", async () => {
     expect(form).toContain("<TradePriceCurrencyRadio");
     expect(form).toContain("...(writePriceCurrency ? { currency: priceCurrency } : {})");
     const model = readFileSync("lib/posts/post-list-preview-model.ts", "utf8");
-    expect(model).toContain('resolveTradePostCurrency(meta, opts.currency || "KRW")');
+    // 감사 v3 재감사: 글 통화가 없으면 앱 기본 통화(PHP) — KRW 고정 대체값 제거
+    expect(model).toContain("resolveTradePostCurrency(meta, opts.currency || DEFAULT_APP_SETTINGS.defaultCurrency)");
   });
 });
 

@@ -39,16 +39,10 @@ import { pointsLabelsMessages } from "./catalog/points-labels";
 import { postListPreviewMessages } from "./catalog/post-list-preview";
 import { categoryLabelsMessages } from "./catalog/category-labels";
 import { messengerIaMessages } from "./catalog/messenger-ia";
-import { releaseArchiveLabelsMessages } from "./catalog/release-archive-labels";
 import { adApplicationLabelsMessages } from "./catalog/ad-application-labels";
-import { launchWeekLabelsMessages } from "./catalog/launch-week-labels";
-import { launchReadinessLabelsMessages } from "./catalog/launch-readiness-labels";
-import { opsRoutinesLabelsMessages } from "./catalog/ops-routines-labels";
-import { productionMigrationLabelsMessages } from "./catalog/production-migration-labels";
 import { tradePostAdLabelsMessages } from "./catalog/trade-post-ad-labels";
 import { myManagedCtaLabelsMessages } from "./catalog/my-managed-cta-labels";
 import { cmFriendAddCtaLabelsMessages } from "./catalog/cm-friend-add-cta-labels";
-import { feedEmergencyLabelsMessages } from "./catalog/feed-emergency-labels";
 import { storeOrderChatSummaryLabelsMessages } from "./catalog/store-order-chat-summary-labels";
 import { storeOrderStageTermsMessages } from "./catalog/store-order-stage-terms";
 import { navigationMessages } from "./catalog/navigation";
@@ -187,16 +181,10 @@ function buildKoMessages(): LocaleMessageBag {
   ...postListPreviewMessages.ko,
   ...categoryLabelsMessages.ko,
   ...messengerIaMessages.ko,
-  ...releaseArchiveLabelsMessages.ko,
   ...adApplicationLabelsMessages.ko,
-  ...launchWeekLabelsMessages.ko,
-  ...launchReadinessLabelsMessages.ko,
-  ...opsRoutinesLabelsMessages.ko,
-  ...productionMigrationLabelsMessages.ko,
   ...tradePostAdLabelsMessages.ko,
   ...myManagedCtaLabelsMessages.ko,
   ...cmFriendAddCtaLabelsMessages.ko,
-  ...feedEmergencyLabelsMessages.ko,
   ...storeOrderChatSummaryLabelsMessages.ko,
   ...storeOrderStageTermsMessages.ko,
   ...navigationMessages.ko,
@@ -324,16 +312,10 @@ function buildEnMessages(): LocaleMessageBag {
   ...postListPreviewMessages.en,
   ...categoryLabelsMessages.en,
   ...messengerIaMessages.en,
-  ...releaseArchiveLabelsMessages.en,
   ...adApplicationLabelsMessages.en,
-  ...launchWeekLabelsMessages.en,
-  ...launchReadinessLabelsMessages.en,
-  ...opsRoutinesLabelsMessages.en,
-  ...productionMigrationLabelsMessages.en,
   ...tradePostAdLabelsMessages.en,
   ...myManagedCtaLabelsMessages.en,
   ...cmFriendAddCtaLabelsMessages.en,
-  ...feedEmergencyLabelsMessages.en,
   ...storeOrderChatSummaryLabelsMessages.en,
   ...storeOrderStageTermsMessages.en,
   ...navigationMessages.en,

@@ -401,7 +401,6 @@ export function AdminMemberControlCenter({
         <div hidden={tab !== "trust"}>
           <AdminUserTrustSection
             userId={user.id}
-            initialTrustScore={user.trust_score}
             readOnly={user.hasProfile === false}
             onUpdated={onUpdated}
           />

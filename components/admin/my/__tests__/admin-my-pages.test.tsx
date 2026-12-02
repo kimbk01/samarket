@@ -11,8 +11,6 @@ vi.mock("@/components/i18n/AppLanguageProvider", () => ({
       (
         (
           {
-            admin_mock_tool_notice_backup: "모의 화면 — 실제 백업/복구는 수행되지 않습니다",
-            admin_mock_tool_notice_automation: "모의 화면 — 실제 자동 실행은 수행되지 않습니다",
             admin_my_row_visible: "노출",
             admin_my_row_hidden: "숨김",
             admin_my_row_sort_order: "순서 {n}",
@@ -29,7 +27,6 @@ vi.mock("@/components/admin/ads/AdminAdDeleteAction", () => ({
 }));
 
 import { AdminMyBannersView } from "../AdminMyBannersPage";
-import { AdminMockToolNotice } from "@/components/admin/AdminMockToolNotice";
 import type { AdminBanner } from "@/lib/types/admin-banner";
 
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
@@ -86,24 +83,5 @@ describe("V3-11 admin my-page screens", () => {
       expect(src).not.toContain("getSupabaseClient");
       expect(src).toMatch(/fetch\("\/api\/admin\/banners"/);
     }
-  });
-});
-
-describe("모의 화면 표기 (설계 v4 §8)", () => {
-  it("renders the mock notice text", () => {
-    const html = renderToStaticMarkup(<AdminMockToolNotice tool="backup" />);
-    expect(html).toContain("모의 화면 — 실제 백업/복구는 수행되지 않습니다");
-    expect(html).toContain('data-admin-mock-tool-notice="backup"');
-  });
-
-  it.each([
-    ["backup", "backup"],
-    ["dr", "dr"],
-    ["automation", "automation"],
-    ["production-migration", "production_migration"],
-  ])("/admin/%s layout shows the notice inside the super-admin gate", (seg, kind) => {
-    const src = read(`app/admin/${seg}/layout.tsx`);
-    expect(src).toContain("<SuperAdminOnlyPageGate>");
-    expect(src).toContain(`<AdminMockToolNotice tool="${kind}" />`);
   });
 });

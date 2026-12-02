@@ -40,7 +40,8 @@ for (const s of [
   "cutJFullUnlock: true",
   // J-AMD-5 Owner-approved (design v4 O-1..O-3)
   "CUT_J_J_AMD_5_OWNER_APPROVED = true",
-  "CUT_J_J_AMD_5_INTERNAL_TOOLS",
+  // 감사 v3 (2026-12-02): 내부 도구 24 등 숨긴 화면은 코드 삭제 — 삭제 목록이 고정 규칙에 있어야 한다
+  "CUT_J_SYSTEM_V3_DELETED_ROUTES",
   "CUT_J_J_AMD_5_REMOVED_LEAVES",
   "CUT_J_J_AMD_5_ADDED_STAFF_LEAF",
 ]) {
@@ -102,8 +103,12 @@ if (!/key: "audit-logs", title: "", path: "\/admin\/audit-logs", status: "done" 
   fail("J-AMD-5 admin-staff leaf must be the last master-only members leaf after audit-logs");
 }
 if (!existsSync(resolve(root, "app/admin/staff/page.tsx"))) fail("J-AMD-5 /admin/staff page missing");
-if (!/key: "platform-system",\n\s+title: "",\n\s+roles: \["master"\]/.test(m)) {
-  fail("J-AMD-5 internal tools section (platform-system) must stay master-only");
+// 감사 v3 (Owner 2026-12-02): 내부 도구 묶음은 메뉴·코드에서 삭제 — 돌아오면 실패
+if (m.includes('key: "platform-system"')) {
+  fail("감사 v3: internal tools section (platform-system) was deleted and must not return");
+}
+for (const page of ["app/admin/ops-board/page.tsx", "app/admin/system/page.tsx", "app/admin/feed-emergency/page.tsx", "app/admin/docs/board/page.tsx"]) {
+  if (existsSync(resolve(root, page))) fail(`감사 v3: deleted admin page must not return: ${page}`);
 }
 
 if (m.includes('path: "/admin/platform-inquiries"')) {

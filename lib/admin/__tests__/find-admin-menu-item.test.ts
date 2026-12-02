@@ -32,10 +32,10 @@ describe("find-admin-menu-item", () => {
     expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")).toBeUndefined();
   });
 
-  it("finds internal tools section under system (J-AMD-5)", () => {
+  it("system has no internal tools section (감사 v3 2026-12-02: 코드 삭제)", () => {
     const system = findAdminMenuByKey(adminMenu, "system");
-    expect(system?.children?.some((c) => c.key === "platform-system")).toBe(true);
-    expect(findAdminMenuByKey(adminMenu, "platform-system")?.roles).toEqual(["master"]);
+    expect(system?.children?.some((c) => c.key === "platform-system")).toBe(false);
+    expect(findAdminMenuByKey(adminMenu, "platform-system")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "platform-ops")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "manage")).toBeUndefined();
   });

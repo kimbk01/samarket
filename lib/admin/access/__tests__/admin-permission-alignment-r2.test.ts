@@ -15,7 +15,6 @@ import { getPermissionLabel } from "@/lib/admin-users/admin-permissions-label-i1
 import { ADMIN_PERMISSION_KEYS } from "@/lib/types/admin-staff";
 import { adminPermissionsLabelsMessages } from "@/lib/i18n/catalog/admin-permissions-labels";
 import {
-  ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS,
   canAccessAdminRoute,
   canActOnAdminRoute,
   type AdminRouteAccessActor,
@@ -200,7 +199,8 @@ describe("R2 · IA-02 / J-6 / FN-03 정책 화면", () => {
 });
 
 describe("R2 · IA-06 최고관리자 메뉴 화면 = 화면 게이트도 최고관리자", () => {
-  it.each(["/admin/system", "/admin/runtime-health", "/admin/delivery-release-gate", "/admin/feed-emergency", "/admin/memo"])(
+  // 감사 v3 (2026-12-02): /admin/system·feed-emergency·memo 는 코드 삭제
+  it.each(["/admin/runtime-health", "/admin/delivery-release-gate", "/admin/system/data-reset"])(
     "%s",
     (page) => {
       expectMatrix((a) => canAccessAdminRoute(page, a), [false, false, true], page);
@@ -208,10 +208,6 @@ describe("R2 · IA-06 최고관리자 메뉴 화면 = 화면 게이트도 최고
     }
   );
 
-  it("/admin/memo 는 내부 도구 목록 + 세그먼트 SuperAdminOnlyPageGate", () => {
-    expect(ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS).toContain("/admin/memo");
-    expect(readFileSync(path.join(ROOT, "app/admin/memo/layout.tsx"), "utf8")).toContain("SuperAdminOnlyPageGate");
-  });
 });
 
 describe("R2 · IA-07 / AD-06 매장·광고 쓰기 = business", () => {

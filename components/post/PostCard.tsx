@@ -11,6 +11,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { getAppSettings } from "@/lib/app-settings";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
 import { postAuthorUserId } from "@/lib/chats/resolve-author-nickname";
 import { PostFavoriteButton } from "@/components/favorites/PostFavoriteButton";
@@ -193,7 +194,7 @@ export const PostCard = memo(function PostCard({
   const nowMs = useTradeListingNowMs();
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const imageRef = useRef<HTMLImageElement | null>(null);
-  const currency = getAppSettings().defaultCurrency || "KRW";
+  const currency = getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency;
   /** 내 글 판정 = 회원 상태 SSOT 의 회원 id(설계 v2 §6) */
   const viewerId = useClientMemberId("post-card");
   const detailHref = `/post/${post.id}`;
