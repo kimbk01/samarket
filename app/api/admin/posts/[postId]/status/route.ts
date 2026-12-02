@@ -105,7 +105,7 @@ export async function POST(
 
   const { data: beforeRow, error: readErr } = await sb
     .from("posts")
-    .select("id, status, title, sold_buyer_id, reserved_buyer_id, seller_listing_state, moderation_state, owner_state")
+    .select("id, status, title, sold_buyer_id, reserved_buyer_id, seller_listing_state, moderation_state, owner_state, updated_at")
     .eq("id", postId)
     .maybeSingle();
   if (readErr) return NextResponse.json({ ok: false, error: readErr.message }, { status: 500 });
@@ -164,7 +164,8 @@ export async function POST(
     p_buyer_id: resolvedSoldBuyer,
     p_reason: reason,
     p_action: null,
-    p_expected_updated_at: null,
+    // 읽은 뒤 다른 관리자가 바꿨으면 409 (예전 seller_listing_state 조건 갱신과 같은 보호)
+    p_expected_updated_at: typeof before.updated_at === "string" ? before.updated_at : null,
     ...tradeAuditMetaArgs(req),
   });
   if (!res.ok) return res.response;

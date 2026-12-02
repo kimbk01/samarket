@@ -10,7 +10,7 @@
 import { TRADE_FIELD_LIBRARY } from "@/lib/trade/category-form/field-library";
 import { metaKeysForCompositionFieldId } from "@/lib/trade/category-form/filter-persist-meta-by-composition";
 import { compositionFieldsForSurface } from "@/lib/trade/category-form/resolve-composition";
-import { readFieldValueFromBags } from "@/lib/trade/category-form/field-value-bridge";
+import { readFieldValueFromBags, writeFieldValueToMeta } from "@/lib/trade/category-form/field-value-bridge";
 import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
 import type {
   ResolvedTradeComposition,
@@ -117,21 +117,47 @@ export function buildAdminTradeEditMetaPatch(
   current: AdminTradeEditValues
 ): Record<string, unknown> | null {
   const out: Record<string, unknown> = {};
-  for (const f of fields) {
-    const before = initial[f.id];
-    const after = current[f.id];
-    if (f.widget === "boolean") {
-      const a = after === true;
-      if (a === (before === true)) continue;
-      out[f.metaKey] = a;
-      continue;
-    }
-    const a = typeof after === "string" ? after.trim() : "";
-    const b = typeof before === "string" ? before.trim() : "";
-    if (a === b) continue;
-    out[f.metaKey] = a === "" ? null : a;
+  for (const f of changedAdminTradeEditFields(fields, initial, current)) {
+    // 고객 글쓰기와 같은 저장 함수 — 금액 칸은 쉼표를 지우고 숫자로, 체크를 끄면 키 삭제(재감사 D-2 보완)
+    const written = writeFieldValueToMeta(f.definition, current[f.id] ?? "", {});
+    out[f.metaKey] = f.metaKey in written ? written[f.metaKey] : null;
   }
   return Object.keys(out).length > 0 ? out : null;
+}
+
+/** 칸 값이 바뀐 것만 (체크 칸 = true 여부, 글 칸 = 앞뒤 공백 뺀 글자) */
+function changedAdminTradeEditFields(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues
+): AdminTradeEditField[] {
+  return fields.filter((f) => {
+    if (f.widget === "boolean") return (current[f.id] === true) !== (initial[f.id] === true);
+    const a = typeof current[f.id] === "string" ? String(current[f.id]).trim() : "";
+    const b = typeof initial[f.id] === "string" ? String(initial[f.id]).trim() : "";
+    return a !== b;
+  });
+}
+
+/** meta 와 같은 값을 담는 posts 열(급여 종류·급여·가격) — 열을 읽는 목록·상세와 어긋나지 않게 같이 바꾼다 */
+export const ADMIN_TRADE_META_COLUMN_KEYS = ["pay_type", "pay_amount", "price"] as const;
+
+export function buildAdminTradeEditColumnPatch(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of changedAdminTradeEditFields(fields, initial, current)) {
+    const st = f.definition.storage;
+    if (st.kind !== "meta_or_column") continue;
+    if (!(ADMIN_TRADE_META_COLUMN_KEYS as readonly string[]).includes(st.column)) continue;
+    const written = writeFieldValueToMeta(f.definition, current[f.id] ?? "", {});
+    const v = written[st.metaKey];
+    if (st.column === "pay_type") out.pay_type = typeof v === "string" && v ? v : null;
+    else out[st.column] = typeof v === "number" && Number.isFinite(v) ? v : null;
+  }
+  return out;
 }
 
 export type AdminTradeLocationValues = Record<AdminTradeLocationKey, string>;
@@ -163,6 +189,21 @@ export function checkAdminTradeLocationPatch(patch: Record<string, unknown>): Ad
     if (typeof v !== "string" || v.length > ADMIN_TRADE_LOCATION_MAX_LENGTH) {
       return { ok: false, error: "invalid_location", key: k };
     }
+  }
+  return { ok: true };
+}
+
+/** 급여 종류(글 40자 이하)·급여(0 이상 숫자) 열 — 비우기는 null */
+export function checkAdminTradePayColumnsPatch(patch: Record<string, unknown>): AdminTradeEditPatchCheck {
+  if ("pay_type" in patch && patch.pay_type !== null && (typeof patch.pay_type !== "string" || patch.pay_type.length > 40)) {
+    return { ok: false, error: "invalid_pay", key: "pay_type" };
+  }
+  if (
+    "pay_amount" in patch &&
+    patch.pay_amount !== null &&
+    (typeof patch.pay_amount !== "number" || !Number.isFinite(patch.pay_amount) || patch.pay_amount < 0)
+  ) {
+    return { ok: false, error: "invalid_pay", key: "pay_amount" };
   }
   return { ok: true };
 }

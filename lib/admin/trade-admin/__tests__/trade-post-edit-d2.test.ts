@@ -10,6 +10,7 @@ import { resolveTradeComposition } from "@/lib/trade/category-form/resolve-compo
 import {
   adminTradeAllowedMetaKeys,
   adminTradeEditMetaFields,
+  buildAdminTradeEditColumnPatch,
   buildAdminTradeEditMetaPatch,
   buildAdminTradeLocationPatch,
   readAdminTradeEditValues,
@@ -170,7 +171,22 @@ describe("화면 도우미 — 바뀐 칸만 보낸다", () => {
       /** 앞뒤 공백만 다른 값은 안 바뀐 것 */
       [fid("deal_type")]: " 임대 ",
     });
-    expect(patch).toEqual({ deposit: "60000", monthly: null, has_premium: false });
+    // 체크를 끄면 고객 글쓰기와 같이 키 삭제(null) — 재감사 D-2 보완
+    expect(patch).toEqual({ deposit: "60000", monthly: null, has_premium: null });
+  });
+
+  it("일자리 급여 「15,000」 → 고객 저장 함수처럼 숫자 15000 · 같은 값을 담는 열(pay_amount)도 같이", () => {
+    const jobFields = adminTradeEditMetaFields(resolveTradeComposition({ slug: "jobs" }));
+    const pay = jobFields.find((f) => f.metaKey === "pay_amount");
+    expect(pay).toBeTruthy();
+    const initial = readAdminTradeEditValues(jobFields, { pay_amount: 12000 }, {});
+    const current = { ...initial, [pay!.id]: "15,000" };
+    expect(buildAdminTradeEditMetaPatch(jobFields, initial, current)).toEqual({ pay_amount: 15000 });
+    expect(buildAdminTradeEditColumnPatch(jobFields, initial, current)).toEqual({ pay_amount: 15000 });
+    // 비우면 meta 키 삭제 · 열도 null
+    const cleared = { ...initial, [pay!.id]: "" };
+    expect(buildAdminTradeEditMetaPatch(jobFields, initial, cleared)).toEqual({ pay_amount: null });
+    expect(buildAdminTradeEditColumnPatch(jobFields, initial, cleared)).toEqual({ pay_amount: null });
   });
 
   it("중고차 제조사·모델은 car_model 1칸", () => {
@@ -185,5 +201,16 @@ describe("화면 도우미 — 바뀐 칸만 보낸다", () => {
       city: "m3",
       trade_lgu_id: null,
     });
+  });
+});
+
+describe("급여 열 검사 — checkAdminTradePayColumnsPatch", () => {
+  it("숫자 급여·글 급여 종류·null 은 통과, 글자 급여·음수·긴 종류는 400 invalid_pay", async () => {
+    const { checkAdminTradePayColumnsPatch } = await import("@/lib/admin/trade-admin/trade-post-edit-fields");
+    expect(checkAdminTradePayColumnsPatch({ pay_amount: 15000, pay_type: "monthly" })).toEqual({ ok: true });
+    expect(checkAdminTradePayColumnsPatch({ pay_amount: null, pay_type: null })).toEqual({ ok: true });
+    expect(checkAdminTradePayColumnsPatch({ pay_amount: "15,000" })).toEqual({ ok: false, error: "invalid_pay", key: "pay_amount" });
+    expect(checkAdminTradePayColumnsPatch({ pay_amount: -1 })).toEqual({ ok: false, error: "invalid_pay", key: "pay_amount" });
+    expect(checkAdminTradePayColumnsPatch({ pay_type: "x".repeat(41) })).toEqual({ ok: false, error: "invalid_pay", key: "pay_type" });
   });
 });

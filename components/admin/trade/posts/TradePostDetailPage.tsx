@@ -69,6 +69,7 @@ import {
   ADMIN_TRADE_LOCATION_MAX_LENGTH,
   adminTradeEditMetaFields,
   adminTradeMetaKeyLabel,
+  buildAdminTradeEditColumnPatch,
   buildAdminTradeEditMetaPatch,
   buildAdminTradeLocationPatch,
   readAdminTradeEditValues,
@@ -453,6 +454,10 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     if (JSON.stringify(eImages) !== JSON.stringify(imagesOf(post.images))) out.images = eImages;
     const metaPatch = buildAdminTradeEditMetaPatch(metaFields, metaInitial, metaCurrent);
     if (metaPatch) out.meta = metaPatch;
+    // meta 와 같은 값을 담는 열(급여 종류·급여·가격)도 같이 — 가격을 위에서 직접 바꿨으면 그 값을 쓴다
+    for (const [k, v] of Object.entries(buildAdminTradeEditColumnPatch(metaFields, metaInitial, metaCurrent))) {
+      if (!(k in out)) out[k] = v;
+    }
     Object.assign(out, buildAdminTradeLocationPatch(locationOf(post), eLoc));
     return out;
   }, [post, eTitle, eContent, ePrice, eFree, eOffer, eCategory, eImages, metaFields, metaInitial, metaCurrent, eLoc]);

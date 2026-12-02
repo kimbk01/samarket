@@ -4,7 +4,7 @@
 -- D-1 admin_trade_post_set_stage: 판매 단계 정정·판매 취소·강제 완료를 한 트랜잭션으로 (posts + audit_logs).
 --      status·sold_at 은 기존 트리거(trg_posts_visibility_gate · trg_posts_z_sold_at)가 계산 — 여기서는 판매 단계·구매자 칸만 쓴다.
 --      판매중·예약으로 되돌리면 sold_buyer_id 를 지운다 (예전 경로는 남겼다 — 운영 실례 1건).
--- D-2 admin_trade_post_edit: 수정 키에 meta(주제별 칸 병합)·region·city·trade_lgu_id 추가. 나머지 동작·기록은 같다.
+-- D-2 admin_trade_post_edit: 수정 키에 meta(주제별 칸 병합)·region·city·trade_lgu_id·pay_type·pay_amount 추가. 나머지 동작·기록은 같다.
 -- D-3 admin_chat_report_queue_page: 통합 신고(reports) 채팅 신고도 domain=trade 이면 거래 방만
 --      (product_chats 방 또는 community_messenger_rooms.chat_domain = 'trade').
 --
@@ -144,7 +144,7 @@ begin
               where k not in ('title', 'content', 'price', 'trade_category_id', 'images', 'thumbnail_url',
                               'is_price_offer', 'is_free_share',
                               -- 재감사 v2 D-2: 주제별 칸(meta 병합) · 지역
-                              'meta', 'region', 'city', 'trade_lgu_id')) then
+                              'meta', 'region', 'city', 'trade_lgu_id', 'pay_type', 'pay_amount')) then
     return jsonb_build_object('ok', false, 'error', 'invalid_field');
   end if;
 
@@ -172,8 +172,8 @@ begin
     if jsonb_typeof(p_patch->'meta') <> 'object' then
       return jsonb_build_object('ok', false, 'error', 'invalid_meta');
     end if;
-    -- 보낸 키만 바꾼다 (null 값 = 그 키 삭제). 허용 키는 서버(API)가 주제 칸 정의로 거른다.
-    v_meta := coalesce(v_row.meta, '{}'::jsonb) || (p_patch->'meta');
+    -- 보낸 키만 바꾼다 (null 값 = 그 키 삭제 · 원래 null 이던 키도 함께 정리). 허용 키는 서버(API)가 주제 칸 정의로 거른다.
+    v_meta := (case when jsonb_typeof(v_row.meta) = 'object' then v_row.meta else '{}'::jsonb end) || (p_patch->'meta');
     v_meta := (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from jsonb_each(v_meta) where value <> 'null'::jsonb);
   end if;
 
@@ -181,7 +181,8 @@ begin
     'title', v_row.title, 'content', v_row.content, 'price', v_row.price,
     'trade_category_id', v_row.trade_category_id, 'images', to_jsonb(v_row.images),
     'thumbnail_url', v_row.thumbnail_url, 'is_price_offer', v_row.is_price_offer, 'is_free_share', v_row.is_free_share,
-    'meta', v_row.meta, 'region', v_row.region, 'city', v_row.city, 'trade_lgu_id', v_row.trade_lgu_id);
+    'meta', v_row.meta, 'region', v_row.region, 'city', v_row.city, 'trade_lgu_id', v_row.trade_lgu_id,
+    'pay_type', v_row.pay_type, 'pay_amount', v_row.pay_amount);
 
   update public.posts set
     title = case when p_patch ? 'title' then left(trim(p_patch->>'title'), 200) else title end,
@@ -199,6 +200,9 @@ begin
     region = case when p_patch ? 'region' then nullif(trim(p_patch->>'region'), '') else region end,
     city = case when p_patch ? 'city' then nullif(trim(p_patch->>'city'), '') else city end,
     trade_lgu_id = case when p_patch ? 'trade_lgu_id' then nullif(trim(p_patch->>'trade_lgu_id'), '') else trade_lgu_id end,
+    -- meta 와 같은 값을 담는 열(일자리 급여 종류·급여) — 열을 읽는 목록과 어긋나지 않게 (D-2 보완)
+    pay_type = case when p_patch ? 'pay_type' then nullif(trim(p_patch->>'pay_type'), '') else pay_type end,
+    pay_amount = case when p_patch ? 'pay_amount' then nullif(p_patch->>'pay_amount', '')::numeric else pay_amount end,
     updated_at = now()
   where id = p_post_id
   returning updated_at into v_upd;
@@ -206,7 +210,8 @@ begin
   select jsonb_build_object(
     'title', title, 'content', content, 'price', price, 'trade_category_id', trade_category_id,
     'images', to_jsonb(images), 'thumbnail_url', thumbnail_url, 'is_price_offer', is_price_offer,
-    'is_free_share', is_free_share, 'meta', meta, 'region', region, 'city', city, 'trade_lgu_id', trade_lgu_id)
+    'is_free_share', is_free_share, 'meta', meta, 'region', region, 'city', city, 'trade_lgu_id', trade_lgu_id,
+    'pay_type', pay_type, 'pay_amount', pay_amount)
     into v_after from public.posts where id = p_post_id;
 
   insert into public.trade_post_revisions (post_id, editor_id, before_json, after_json, reason)
@@ -285,10 +290,13 @@ as $function$
       FROM public.reports r, params pr
      WHERE 'trade_report' = ANY (pr.sources)
        AND r.target_type IN ('chat_room', 'chat_message')
-       -- 재감사 v2 D-3: domain=trade 이면 거래 방(거래 채팅방 product_chats 또는 거래 메신저 방)의 신고만
+       -- 재감사 v2 D-3: domain=trade 이면 거래 방의 신고만 — 방 = room_id(없으면 target_id, 큐 화면 변환과 같은 규칙).
+       -- 거래 방 = 거래 채팅(product_chats) · 옛 거래 채팅방(chat_rooms item_trade) · 거래 메신저 방(chat_domain='trade')
        AND (pr.domain IS NULL OR (pr.domain = 'trade' AND (
-             EXISTS (SELECT 1 FROM public.product_chats pc WHERE pc.id = r.room_id)
-             OR EXISTS (SELECT 1 FROM public.community_messenger_rooms rm WHERE rm.id = r.room_id AND rm.chat_domain = 'trade'))))
+             EXISTS (SELECT 1 FROM public.product_chats pc WHERE pc.id = coalesce(r.room_id, r.target_id))
+             OR EXISTS (SELECT 1 FROM public.chat_rooms cr WHERE cr.id = coalesce(r.room_id, r.target_id) AND cr.room_type = 'item_trade')
+             OR EXISTS (SELECT 1 FROM public.community_messenger_rooms rm
+                         WHERE rm.id = coalesce(r.room_id, r.target_id) AND rm.chat_domain = 'trade'))))
        AND (pr.st_trade_report IS NULL OR r.status = ANY (pr.st_trade_report))
        AND (p_target IS NULL OR r.room_id = p_target OR r.target_id = p_target OR r.reporter_id = p_target)
        AND (pr.q IS NULL OR EXISTS (SELECT 1 FROM q_users u WHERE u.id = r.reporter_id))

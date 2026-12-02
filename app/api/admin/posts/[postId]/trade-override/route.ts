@@ -87,7 +87,7 @@ export async function POST(
 
   const { data: beforeSold } = await sb
     .from(POSTS_TABLE_READ)
-    .select("status, sold_buyer_id, reserved_buyer_id, title")
+    .select("status, sold_buyer_id, reserved_buyer_id, title, updated_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -150,7 +150,7 @@ export async function POST(
     p_buyer_id: soldBuyerId,
     p_reason: reason,
     p_action: "force_complete",
-    p_expected_updated_at: null,
+    p_expected_updated_at: typeof beforeSold?.updated_at === "string" ? beforeSold.updated_at : null,
     ...tradeAuditMetaArgs(req),
   });
   if (!res.ok) return res.response;

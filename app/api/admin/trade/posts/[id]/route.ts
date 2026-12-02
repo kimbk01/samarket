@@ -19,6 +19,7 @@ import { loadResolvedTradeCompositionByCategoryId } from "@/lib/trade/category-f
 import {
   adminTradeAllowedMetaKeys,
   checkAdminTradeLocationPatch,
+  checkAdminTradePayColumnsPatch,
   checkAdminTradeMetaPatch,
 } from "@/lib/admin/trade-admin/trade-post-edit-fields";
 
@@ -179,7 +180,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 /**
  * PATCH /api/admin/trade/posts/[id] — 관리자 내용 수정 (설계 v2 §F-1-3)
  * body: { patch: { title?, content?, price?, trade_category_id?, images?, thumbnail_url?, is_price_offer?, is_free_share?,
- *                  meta?, region?, city?, trade_lgu_id? },
+ *                  meta?, region?, city?, trade_lgu_id?, pay_type?, pay_amount? },
  *         reason, expectedUpdatedAt }
  * 재감사 v2 D-2: meta 는 그 글 주제(같은 패치의 trade_category_id 가 있으면 새 주제)의 글쓰기 칸 키만 —
  * 고객 글쓰기와 같은 칸 구성(`loadResolvedTradeCompositionByCategoryId`)으로 거른다. 모르는 키 → 400 invalid_meta_key.
@@ -203,6 +204,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const p = patch as Record<string, unknown>;
   const loc = checkAdminTradeLocationPatch(p);
   if (!loc.ok) return NextResponse.json({ ok: false, error: loc.error, key: loc.key }, { status: 400 });
+  const pay = checkAdminTradePayColumnsPatch(p);
+  if (!pay.ok) return NextResponse.json({ ok: false, error: pay.error, key: pay.key }, { status: 400 });
   if ("meta" in p) {
     const { data: row, error: rowErr } = await admin.sb
       .from("posts")
