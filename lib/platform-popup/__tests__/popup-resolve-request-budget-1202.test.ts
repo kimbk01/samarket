@@ -74,8 +74,8 @@ describe("팝업 조회 — 캠페인 목록 공유 캐시", () => {
     serviceSb.current = service;
     const req1 = fakeSb(TABLES);
     const req2 = fakeSb(TABLES);
-    const out1 = await loadPlatformPopupCandidates(req1 as any, { userId: "u1", sharedCatalog: true });
-    const out2 = await loadPlatformPopupCandidates(req2 as any, { userId: "u2", sharedCatalog: true });
+    const out1 = await loadPlatformPopupCandidates(req1 as never, { userId: "u1", sharedCatalog: true });
+    const out2 = await loadPlatformPopupCandidates(req2 as never, { userId: "u2", sharedCatalog: true });
     expect(out1.map((c) => c.id)).toEqual(["a"]);
     expect(out2[0]!.surfaces).toEqual(["HOME"]);
     expect(service.calls.sort()).toEqual(["platform_popup_campaign_surfaces", "platform_popup_campaigns", "platform_popup_creatives"]);
@@ -87,24 +87,24 @@ describe("팝업 조회 — 캠페인 목록 공유 캐시", () => {
   it("어드민 저장 뒤(캐시 비움) 다음 조회는 새로 읽는다", async () => {
     const service = fakeSb(TABLES);
     serviceSb.current = service;
-    await loadPlatformPopupCandidates(fakeSb(TABLES) as any, { userId: "u1", sharedCatalog: true });
+    await loadPlatformPopupCandidates(fakeSb(TABLES) as never, { userId: "u1", sharedCatalog: true });
     invalidatePlatformPopupCatalog();
     expect(revalidateTag).toHaveBeenCalledWith("platform-popup:catalog", { expire: 0 });
-    await loadPlatformPopupCandidates(fakeSb(TABLES) as any, { userId: "u1", sharedCatalog: true });
+    await loadPlatformPopupCandidates(fakeSb(TABLES) as never, { userId: "u1", sharedCatalog: true });
     expect(service.calls.filter((t) => t === "platform_popup_campaigns")).toHaveLength(2);
   });
 
   it("어드민 화면(생략) = 늘 새로 읽는다", async () => {
     serviceSb.current = fakeSb(TABLES);
     const admin = fakeSb(TABLES);
-    await loadPlatformPopupCandidates(admin as any, {});
+    await loadPlatformPopupCandidates(admin as never, {});
     expect(admin.calls).toContain("platform_popup_campaigns");
   });
 
   it("캐시 읽기 실패 = 예전처럼 요청 쪽에서 직접 읽는다", async () => {
     serviceSb.current = null; // 서비스 키 없음 → 캐시 함수가 던짐(캐시 안 됨)
     const req = fakeSb(TABLES);
-    const out = await loadPlatformPopupCandidates(req as any, { userId: "u1", sharedCatalog: true });
+    const out = await loadPlatformPopupCandidates(req as never, { userId: "u1", sharedCatalog: true });
     expect(out.map((c) => c.id)).toEqual(["a"]);
     expect(req.calls).toContain("platform_popup_campaigns");
   });
