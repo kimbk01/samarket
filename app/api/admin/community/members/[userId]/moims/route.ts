@@ -7,7 +7,10 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
-import { guardCommunityScopeMemberTarget } from "@/lib/admin/community-admin/community-scope-member.server";
+import {
+  communityMemberCheckRequired,
+  guardCommunityScopeMemberTarget,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { communityReadError } from "@/lib/admin/community-admin/community-admin-read-server";
 
@@ -32,7 +35,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   const userId = communityAdminUuidOrNull(raw);
   if (!userId) return communityReadError("invalid_user_id", 400);
   // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
-  if (gate.via === "community_scope") {
+  if (communityMemberCheckRequired(gate)) {
     const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
     if (denied) return denied;
   }

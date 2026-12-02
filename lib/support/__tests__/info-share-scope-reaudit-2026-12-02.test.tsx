@@ -269,14 +269,20 @@ describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 
   });
 
   /** 가짜 DB — 이 이벤트의 노출 설정 행 · 이벤트 상태 */
-  function fakeSb(dist: Record<string, unknown>[], event: Record<string, unknown> | null) {
+  function fakeSb(dist: Record<string, unknown>[], event: Record<string, unknown> | null, audit: Record<string, unknown>[]) {
     return {
       from(table: string) {
-        const result = table === "platform_events" ? { data: event, error: null } : { data: dist, error: null };
+        const result =
+          table === "platform_events"
+            ? { data: event, error: null }
+            : table === "audit_logs"
+              ? { data: audit, error: null }
+              : { data: dist, error: null };
         const chain: Record<string, unknown> = {
           select: () => chain,
           eq: () => chain,
           in: () => chain,
+          limit: () => chain,
           maybeSingle: async () => result,
           then: (res: (v: unknown) => unknown) => Promise.resolve(result).then(res),
         };
@@ -288,14 +294,20 @@ describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 
   async function verdictFor(
     eventId: string,
     scoped: unknown,
-    opts: { adminId?: string | null; dist?: Record<string, unknown>[]; event?: Record<string, unknown> | null } = {}
+    opts: {
+      adminId?: string | null;
+      dist?: Record<string, unknown>[];
+      event?: Record<string, unknown> | null;
+      audit?: Record<string, unknown>[];
+    } = {}
   ) {
     vi.resetModules();
     const loader = vi.fn(async () => scoped);
     const adminId = opts.adminId === undefined ? "admin-1" : opts.adminId;
     vi.doMock("@/lib/admin/get-optional-admin-user-id-cached", () => ({ getOptionalAdminUserIdCached: async () => adminId }));
     vi.doMock("@/lib/supabase/try-supabase-server", () => ({
-      tryCreateSupabaseServiceClient: () => fakeSb(opts.dist ?? [], opts.event ?? { status: "draft", published_at: null }),
+      tryCreateSupabaseServiceClient: () =>
+        fakeSb(opts.dist ?? [], opts.event ?? { status: "draft", published_at: null }, opts.audit ?? [{ id: "a1" }]),
     }));
     vi.doMock("@/lib/platform-events/admin-event-domain-scope", () => ({ loadPlatformEventIdsForDomainScope: loader }));
     const { default: Page } = await import("@/app/admin/community/events/[eventId]/page");
@@ -303,7 +315,7 @@ describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 
     return { verdict: el.props.scopeVerdict, loader };
   }
 
-  it("켜진 정보 공유 배너 = in · 다른 도메인 = out · 신호 없는 미게시 초안 = in · 신호 없는 게시 이벤트 = out · 판정 실패 = unknown", async () => {
+  it("켜진 정보 공유 배너 = in · 다른 도메인 = out · 범위판에서 만든 신호 없는 미게시 초안 = in · 신호 없는 게시 이벤트 = out · 판정 실패 = unknown", async () => {
     const out = await verdictFor("ev-delivery", { ok: true, ids: ["ev-global"], matchedIds: [] });
     expect(out.verdict).toBe("out");
     expect(out.loader).toHaveBeenCalledWith(expect.anything(), "community");
@@ -312,6 +324,8 @@ describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 
         .verdict
     ).toBe("in");
     expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] })).verdict).toBe("in");
+    // 범위판에서 만든 표시(만들기 감사 줄)가 없는 초안 = 다른 관리자 초안 → out
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { audit: [] })).verdict).toBe("out");
     expect(
       (await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { event: { status: "published", published_at: "2026-12-01" } }))
         .verdict

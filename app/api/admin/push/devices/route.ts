@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
-import { guardCommunityScopeMemberTarget } from "@/lib/admin/community-admin/community-scope-member.server";
+import {
+  communityMemberCheckRequired,
+  guardCommunityScopeMemberTarget,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
@@ -22,7 +25,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "server_misconfigured" }, { status: 503 });
   }
   // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
-  if (perm.via === "community_scope") {
+  if (communityMemberCheckRequired(perm)) {
     const denied = await guardCommunityScopeMemberTarget(svc, userId);
     if (denied) return denied;
   }

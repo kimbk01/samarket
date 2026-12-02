@@ -37,6 +37,8 @@ function fakeSb() {
       writes.push(`update:${table}`);
       return chain;
     };
+    // D7 재감사: 신호 없는 초안은 범위판에서 만든 것(만들기 감사 줄 표시)만 범위 안 — 이 시험의 초안은 범위판에서 만든 것으로 둔다
+    chain.limit = async () => ({ data: table === "audit_logs" ? [{ id: "audit-1" }] : [], error: null });
     return chain;
   };
   return {

@@ -2,17 +2,22 @@
  * 정보 공유 회원 대상 확인 (정보 공유 5단계 D7 재감사 3) — 서버 전용.
  *
  * `community`(정보 공유 운영) 키로만 통과한 관리자가 회원 계정을 다루는 경로(계정 조치·탈퇴·포인트 지급·회수·잔액·기기·메모·모임)는
- * 대상이 정보 공유 회원일 때만 허용한다. 정보 공유 회원 = 아래 중 하나라도 있는 회원:
+ * 대상이 정보 공유 회원일 때만 허용한다. 정보 공유 회원 = 회원 본인이 만든 흔적이 있는 회원 (관리자가 만들 수 없는 것만):
  * - 정보 공유 글(`community_posts.user_id`) 또는 댓글(`community_comments.user_id`) 1개 이상 (상태 무관)
- * - 정보 공유 제재(`sanctions.scope = 'community'`)
- * - 정보 공유 신고의 신고자(`community_reports.reporter_id`) 또는 회원 신고 대상(`target_type = 'user'` · `target_id`)
+ * - 정보 공유 신고를 1건 이상 낸 회원 (`community_reports.reporter_id`)
+ * 제재·경고(`sanctions`)와 「신고당한 회원」은 넣지 않는다 — 관리자가 경고를 걸어 회원 자격을 만들 수 있기 때문이다
+ * (재감사 2 · 신고당한 글·댓글은 이미 그 회원의 글·댓글). 정보 공유 제재를 거는 경로도 같은 검사를 먼저 한다.
  * 관리자 대상(활성 admin_memberships)은 언제나 거부. 확인 실패 = 503 (거부 · 일반 회원으로 간주하지 않는다).
  */
 import "server-only";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadActiveAdminMembership } from "@/lib/admin/admin-membership";
-import type { AdminPermissionKey } from "@/lib/types/admin-staff";
+import {
+  COMMUNITY_ADMIN_AREA_PERMISSIONS,
+  type CommunityAdminArea,
+} from "@/lib/admin/community-admin/community-admin-permissions";
+import { COMMUNITY_SCOPE_PERMISSION_KEY } from "@/lib/admin/access/admin-permission-scope";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -24,12 +29,7 @@ export async function isCommunityScopeMember(sb: SupabaseClient, userId: string)
   const results = await Promise.all([
     sb.from("community_posts").select("id", head).eq("user_id", uid).limit(1),
     sb.from("community_comments").select("id", head).eq("user_id", uid).limit(1),
-    sb.from("sanctions").select("id", head).eq("scope", "community").eq("user_id", uid).limit(1),
-    sb
-      .from("community_reports")
-      .select("id", head)
-      .or(`reporter_id.eq.${uid},and(target_type.eq.user,target_id.eq.${uid})`)
-      .limit(1),
+    sb.from("community_reports").select("id", head).eq("reporter_id", uid).limit(1),
   ]).catch(() => null);
   if (!results) return null;
   let found = false;
@@ -62,12 +62,63 @@ export async function guardCommunityScopeMemberTarget(
   return member ? null : NextResponse.json({ ok: false, error: "out_of_scope" }, { status: 403 });
 }
 
-/** 영역 판정(`requireCommunityAdmin`)을 원래 키가 아니라 `community` 키로만 통과했는지 */
-export function passedOnlyViaCommunityKey(
-  actor: { isSuperAdmin: boolean; permissions: readonly string[] | null | undefined },
-  originalKeys: readonly AdminPermissionKey[]
+/**
+ * 회원 대상 검사가 필요한지 — 모든 회원 대상 경로가 이 함수 하나로 판정한다.
+ * - 범위 권한 가드(`requireAdminPermissionInScope`) 결과: `via === "community_scope"`
+ * - 영역 가드(`requireCommunityAdmin(area)`) 결과: 그 영역의 원래 키(`COMMUNITY_ADMIN_AREA_PERMISSIONS[area]` 중 `community` 밖)가 없고
+ *   `community` 키로만 통과
+ */
+export function communityMemberCheckRequired(
+  input:
+    | { via: "key" | "community_scope" }
+    | {
+        actor: { isSuperAdmin: boolean; permissions: readonly string[] | null | undefined };
+        area: CommunityAdminArea;
+      }
 ): boolean {
+  if ("via" in input) return input.via === "community_scope";
+  const { actor, area } = input;
   if (actor.isSuperAdmin) return false;
   const perms = actor.permissions ?? [];
-  return perms.includes("community") && !originalKeys.some((k) => perms.includes(k));
+  const originals = COMMUNITY_ADMIN_AREA_PERMISSIONS[area].filter((k) => k !== COMMUNITY_SCOPE_PERMISSION_KEY);
+  return perms.includes(COMMUNITY_SCOPE_PERMISSION_KEY) && !originals.some((k) => perms.includes(k));
+}
+
+/**
+ * 여러 대상 검사 — 통과 못 한 id 목록 (관리자·비회원·확인 실패 모두 실패로 센다).
+ */
+export async function communityScopeMemberFailures(sb: SupabaseClient, userIds: readonly string[]): Promise<string[]> {
+  const failed: string[] = [];
+  for (const id of userIds) {
+    if (await guardCommunityScopeMemberTarget(sb, id)) failed.push(id);
+  }
+  return failed;
+}
+
+/**
+ * 신고의 제재 대상 회원 — 글 신고 = 글 작성자 · 댓글 신고 = 댓글 작성자 · 회원 신고 = 그 회원 (target_type 없음 = 옛 글 신고로 본다).
+ * 대상이 없어졌으면 userId null (제재 함수가 그대로 판정). 읽기 실패 = error.
+ */
+export async function resolveCommunityReportTargetUserId(
+  sb: SupabaseClient,
+  reportId: string
+): Promise<{ userId: string | null; error?: true }> {
+  const { data, error } = await sb
+    .from("community_reports")
+    .select("target_type, target_id")
+    .eq("id", reportId)
+    .maybeSingle();
+  if (error) return { userId: null, error: true };
+  const r = data as { target_type?: string | null; target_id?: string | null } | null;
+  if (!r) return { userId: null };
+  const type = String(r.target_type ?? "").trim() || "post";
+  const targetId = String(r.target_id ?? "").trim();
+  if (!targetId) return { userId: null };
+  if (type === "user") return { userId: targetId };
+  const table = type === "comment" ? "community_comments" : type === "post" ? "community_posts" : null;
+  if (!table) return { userId: null };
+  const { data: row, error: rowErr } = await sb.from(table).select("user_id").eq("id", targetId).maybeSingle();
+  if (rowErr) return { userId: null, error: true };
+  const uid = String((row as { user_id?: string | null } | null)?.user_id ?? "").trim();
+  return { userId: uid || null };
 }

@@ -278,7 +278,8 @@ export async function POST(req: NextRequest) {
     targetType: "platform_event",
     targetId: created.id,
     action: "platform_event.create",
-    after: { title, status, startsAt, endsAt, reason: adminReason },
+    // 정보 공유 5단계 D7 재감사 2: 범위판에서 만든 이벤트 표시 — 신호 없는 미게시 초안을 범위판이 다룰 수 있는 조건(이 표시가 있는 초안만)
+    after: { title, status, startsAt, endsAt, reason: adminReason, ...(scopeRead.scope ? { created_scope: scopeRead.scope } : {}) },
   });
   return NextResponse.json({
     ok: true,

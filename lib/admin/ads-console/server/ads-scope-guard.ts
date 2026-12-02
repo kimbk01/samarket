@@ -101,7 +101,7 @@ export async function platformEventStrictScopeSignal(
 /**
  * 이벤트 쓰기 범위 판정 (정보 공유 5단계 D7 재감사 2) — 목록 범위판(신호 없음 = 전체 노출 포함)보다 좁다:
  * - "in": 켜진 정보 공유 노출 신호가 있다 (`platformEventStrictScopeSignal`)
- * - "in": 다른 도메인 신호가 없고 한 번도 게시하지 않은 초안 (범위판에서 막 만든 이벤트 — 어디에도 안 보임) ·
+ * - "in": 다른 도메인 신호가 없고 한 번도 게시하지 않은, 범위판에서 만든 초안 (만들기 감사 표시 — 어디에도 안 보임) ·
  *         단 `strict`(Push 발송)면 이 예외 없음
  * - "out": 그 밖 (다른 범위 신호 · 신호 없는 게시 이벤트 = 모든 화면에 보이는 이벤트) · "unknown": 판정 실패(거부)
  */
@@ -126,7 +126,31 @@ export async function platformEventScopeVerdict(
     .maybeSingle();
   if (error) return "unknown";
   const row = data as { status?: string | null; published_at?: string | null } | null;
-  return row && row.status === "draft" && !row.published_at ? "in" : "out";
+  if (!row || row.status !== "draft" || row.published_at) return "out";
+  // 재감사 2: 다른 관리자가 공통 화면에서 만든 초안은 범위판이 가져가지 못한다 — 범위판에서 만든 초안(만들기 감사 표시)만
+  return (await platformEventCreatedInScope(sb, eventId, scope)) ?? "unknown";
+}
+
+/**
+ * 이벤트가 그 범위판에서 만들어졌는지 — 만들기 감사 줄(`platform_event.create` · after_json.created_scope)로 판정.
+ * 이벤트 표에 표시 칸이 없어(메타 jsonb 없음 · 마이그레이션 확인) 이미 남기는 감사 줄을 쓴다. 감사 쓰기는 실패해도 만들기를 막지 않으므로
+ * 표시가 없으면 범위판 초안 예외를 주지 않는다(거부 쪽). 읽기 실패 = null.
+ */
+export async function platformEventCreatedInScope(
+  sb: SupabaseClient,
+  eventId: string,
+  scope: AdsConsoleLockedDomain
+): Promise<"in" | "out" | null> {
+  const { data, error } = await sb
+    .from("audit_logs")
+    .select("id")
+    .eq("target_type", "platform_event")
+    .eq("target_id", eventId)
+    .eq("action", "platform_event.create")
+    .eq("after_json->>created_scope", scope)
+    .limit(1);
+  if (error) return null;
+  return Array.isArray(data) && data.length > 0 ? "in" : "out";
 }
 
 /** 게시(노출 시작) 판정 — 켜진 정보 공유 노출 신호가 있어야 한다 (판정 실패 = 없음) */

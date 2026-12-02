@@ -16,15 +16,21 @@ const ADMIN_TARGET = "33333333-3333-4333-8333-333333333333";
 const POST_ID = "44444444-4444-4444-8444-444444444444";
 
 const actorState = vi.hoisted(() => ({ permissions: [] as string[], notAdmin: false }));
+const auditState = vi.hoisted(() => ({ scoped: true }));
 
 // ── 가짜 DB — 표마다 행 · 조건(eq/in/or)은 모아 두고 결과는 표 함수가 정한다
 type Q = { table: string; eqs: [string, unknown][]; ins: [string, unknown[]][]; ors: string[]; head: boolean };
 const db = vi.hoisted(() => ({
   handlers: {} as Record<string, (q: Q) => { data?: unknown; count?: number; error?: unknown }>,
   queries: [] as Q[],
+  rpcCalls: [] as string[],
 }));
 function makeSb() {
   return {
+    rpc: async (fn: string) => {
+      db.rpcCalls.push(fn);
+      return { data: { ok: true }, error: null };
+    },
     from(table: string) {
       const q: Q = { table, eqs: [], ins: [], ors: [], head: false };
       db.queries.push(q);
@@ -72,7 +78,12 @@ vi.mock("@/lib/admin/admin-user-server", async (orig) => {
   return { ...real, loadEffectiveStaffPermissions: async () => [...actorState.permissions] };
 });
 vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => makeSb() }));
-vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({ appendAdminRouteAudit: async () => undefined }));
+const routeAudits = vi.hoisted(() => ({ rows: [] as { action: string; after?: Record<string, unknown> | null }[] }));
+vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
+  appendAdminRouteAudit: async (_sb: unknown, _req: unknown, input: { action: string; after?: Record<string, unknown> | null }) => {
+    routeAudits.rows.push(input);
+  },
+}));
 
 // 이벤트 목록 판정(신호 없음 = 전체 노출 포함) — 초안 예외 후보 판정에만 쓰인다
 const listState = vi.hoisted(() => ({ ids: [] as string[] }));
@@ -165,8 +176,9 @@ function baseHandlers() {
     admin_memberships: (q) => ({ data: eqOf(q, "user_id") === ADMIN_TARGET ? [{ id: "m", role: "admin", status: "active" }] : [] }),
     community_posts: (q) => (q.head ? { count: eqOf(q, "user_id") === MEMBER ? 1 : 0 } : { data: [] }),
     community_comments: () => ({ count: 0 }),
-    sanctions: () => ({ count: 0 }),
     community_reports: () => ({ count: 0 }),
+    // 범위판에서 만든 이벤트 표시(만들기 감사 줄) — 기본 있음
+    audit_logs: (q) => ({ data: eqOf(q, "after_json->>created_scope") === "community" && auditState.scoped ? [{ id: "a1" }] : [] }),
   };
 }
 
@@ -174,6 +186,9 @@ beforeEach(() => {
   actorState.permissions = [];
   actorState.notAdmin = false;
   db.queries = [];
+  db.rpcCalls = [];
+  auditState.scoped = true;
+  routeAudits.rows = [];
   baseHandlers();
   listState.ids = [];
   eventWrites.rows = [];
@@ -239,7 +254,39 @@ describe("재감사 2 — 이벤트 쓰기 범위 = 켜진 정보 공유 신호"
     expect(eventWrites.rows).toHaveLength(0);
   });
 
-  it("신호 없는 미게시 초안은 수정 가능 · 게시는 켜진 정보 공유 배너가 있어야", async () => {
+  it("범위판 만들기는 만들기 감사 줄에 created_scope=community 표시를 남긴다 · 공통 만들기는 표시 없음", async () => {
+    actorState.permissions = ["community"];
+    const { POST } = await import("@/app/api/admin/platform-events/route");
+    expect((await POST(json("http://localhost/api/admin/platform-events", { title: "행사", scope: "community" }))).status).toBe(200);
+    actorState.permissions = ["ads"];
+    expect((await POST(json("http://localhost/api/admin/platform-events", { title: "공통 행사" }))).status).toBe(200);
+    const creates = routeAudits.rows.filter((r) => r.action === "platform_event.create");
+    expect(creates[0]?.after).toMatchObject({ created_scope: "community", status: "draft" });
+    expect(creates[1]?.after?.created_scope).toBeUndefined();
+  });
+
+  it("다른 관리자가 공통 화면에서 만든 신호 없는 초안 → 범위판 수정·노출 설정 403 out_of_scope", async () => {
+    actorState.permissions = ["community"];
+    auditState.scoped = false;
+    listState.ids = ["ev-1"];
+    db.handlers.platform_events = () => eventRow("draft", null);
+    db.handlers.platform_promotion_distributions = () => ({ data: [] });
+    const { PATCH } = await import("@/app/api/admin/platform-events/[eventId]/route");
+    const ctx = { params: Promise.resolve({ eventId: "ev-1" }) };
+    const res = await PATCH(json("http://localhost/api/admin/platform-events/ev-1", { title: "가져감", scope: "community" }, "PATCH"), ctx);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "out_of_scope" });
+    const { PUT } = await import("@/app/api/admin/platform-events/[eventId]/distribution/route");
+    const put = await PUT(
+      json("http://localhost/api/admin/platform-events/ev-1/distribution", { onlyChannels: ["push"], toggles: { push: true }, scope: "community" }, "PUT"),
+      ctx
+    );
+    expect(put.status).toBe(403);
+    expect(eventWrites.rows).toHaveLength(0);
+    expect(eventWrites.distSaves).toBe(0);
+  });
+
+  it("범위판에서 만든 신호 없는 미게시 초안은 수정 가능 · 게시는 켜진 정보 공유 배너가 있어야", async () => {
     actorState.permissions = ["community"];
     listState.ids = ["ev-1"];
     db.handlers.platform_events = () => eventRow("draft", null);
@@ -354,14 +401,70 @@ describe("재감사 2 — 이벤트 쓰기 범위 = 켜진 정보 공유 신호"
 });
 
 describe("재감사 3 — community 키 회원 대상 = 정보 공유 회원만", () => {
-  it("판정: 글·댓글·정보 공유 제재·신고(신고자·회원 신고 대상) 중 하나", async () => {
+  it("판정: 글·댓글·신고를 낸 회원만 — 제재·경고·신고당함은 회원 자격이 아니다 (관리자가 만들 수 있어서)", async () => {
     const sb = (await import("@/lib/supabase/try-supabase-server")).tryCreateSupabaseServiceClient() as never;
+    const OTHER = "55555555-5555-4555-8555-555555555555";
     expect(await isCommunityScopeMember(sb, MEMBER)).toBe(true);
-    expect(await isCommunityScopeMember(sb, "55555555-5555-4555-8555-555555555555")).toBe(false);
-    db.handlers.community_reports = (q) => ({ count: q.ors.some((f) => f.includes("target_type.eq.user")) ? 1 : 0 });
-    expect(await isCommunityScopeMember(sb, "55555555-5555-4555-8555-555555555555")).toBe(true);
-    db.handlers.sanctions = () => ({ error: { message: "boom" } });
+    expect(await isCommunityScopeMember(sb, OTHER)).toBe(false);
+    db.handlers.community_reports = (q) => ({ count: eqOf(q, "reporter_id") === OTHER ? 1 : 0 });
+    expect(await isCommunityScopeMember(sb, OTHER)).toBe(true);
+    expect(db.queries.some((q) => q.table === "sanctions")).toBe(false);
+    db.handlers.community_comments = () => ({ error: { message: "boom" } });
     expect(await isCommunityScopeMember(sb, MEMBER)).toBeNull();
+  });
+
+  it("공격 재현: 비회원에게 경고를 걸어 회원 자격을 만들고 탈퇴 → 경고 단계에서 403 out_of_scope · 탈퇴도 403", async () => {
+    actorState.permissions = ["community"];
+    const STRANGER = "55555555-5555-4555-8555-555555555555";
+    const { POST: warn } = await import("@/app/api/admin/community/restrictions/route");
+    const warned = await warn(json("http://localhost/api/admin/community/restrictions", { userId: STRANGER, kind: "warning", reason: "경고 사유" }));
+    expect(warned.status).toBe(403);
+    expect(await warned.json()).toMatchObject({ error: "out_of_scope", failedUserIds: [STRANGER] });
+    expect(db.rpcCalls).toEqual([]);
+
+    const { POST: withdraw } = await import("@/app/api/admin/users/[id]/delete/route");
+    const res = await withdraw(json(`http://localhost/api/admin/users/${STRANGER}/delete`, { mode: "withdraw", reason: "탈퇴 사유", scope: "community" }), {
+      params: Promise.resolve({ id: STRANGER }),
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "out_of_scope" });
+  });
+
+  it("여러 명 제재: 비회원 행만 out_of_scope 실패(기존 묶음 결과 모양) · 제재 함수 호출 없음", async () => {
+    actorState.permissions = ["community"];
+    const A = "55555555-5555-4555-8555-555555555555";
+    const B = "66666666-6666-4666-8666-666666666666";
+    const { POST } = await import("@/app/api/admin/community/restrictions/route");
+    const res = await POST(json("http://localhost/api/admin/community/restrictions", { userIds: [A, B], kind: "warning", reason: "경고 사유" }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      ok: true,
+      bulk: true,
+      applied: 0,
+      failed: 2,
+      results: [
+        { userId: A, ok: false, error: "out_of_scope" },
+        { userId: B, ok: false, error: "out_of_scope" },
+      ],
+    });
+    expect(db.rpcCalls).toEqual([]);
+  });
+
+  it("신고 처리 + 제재 함께: 회원 신고 대상이 비회원이면 403 · reports 키는 검사 없음", async () => {
+    const STRANGER = "55555555-5555-4555-8555-555555555555";
+    db.handlers.community_reports = (q) =>
+      q.head ? { count: 0 } : { data: [{ target_type: "user", target_id: STRANGER }] };
+    const { POST } = await import("@/app/api/admin/community-reports/[id]/decision/route");
+    const body = { expectedStatus: "open", decision: "resolved", reason: "처리 사유", sanction: { kind: "warning" } };
+    actorState.permissions = ["community"];
+    const res = await POST(json("http://localhost/api/admin/community-reports/r1/decision", body), { params: Promise.resolve({ id: "r1" }) });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "out_of_scope", failedUserIds: [STRANGER] });
+    expect(db.rpcCalls).toEqual([]);
+
+    actorState.permissions = ["reports"];
+    await POST(json("http://localhost/api/admin/community-reports/r1/decision", body), { params: Promise.resolve({ id: "r1" }) }).catch(() => null);
+    expect(db.rpcCalls).toContain("admin_community_report_decide");
   });
 
   it("계정 조치: 정보 공유 회원 = 통과 · 아닌 회원 = 403 out_of_scope · 관리자 = 403 · users 키는 검사 없음", async () => {

@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
 import {
   guardCommunityScopeMemberTarget,
-  passedOnlyViaCommunityKey,
+  communityMemberCheckRequired,
 } from "@/lib/admin/community-admin/community-scope-member.server";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
@@ -40,7 +40,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ userId: st
   const userId = communityAdminUuidOrNull(raw);
   if (!userId) return communityReadError("invalid_user_id", 400);
   // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
-  if (passedOnlyViaCommunityKey(gate.actor, ["boards", "reports", "ads", "point"])) {
+  if (communityMemberCheckRequired({ actor: gate.actor, area: "read" })) {
     const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
     if (denied) return denied;
   }
@@ -79,7 +79,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ userId: st
   const { userId: raw } = await ctx.params;
   const userId = communityAdminUuidOrNull(raw);
   if (!userId) return communityReadError("invalid_user_id", 400);
-  if (passedOnlyViaCommunityKey(gate.actor, ["reports"])) {
+  if (communityMemberCheckRequired({ actor: gate.actor, area: "moderation" })) {
     const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
     if (denied) return denied;
   }
