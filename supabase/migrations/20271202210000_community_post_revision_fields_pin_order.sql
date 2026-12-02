@@ -98,7 +98,9 @@ begin
          -- 순서도 글 버전을 올린다 — 열려 있던 고정 수정·공지 편집이 옛 버전으로 순서를 덮어쓰지 못하게 (409)
          updated_at = now()
     from unnest(p_ids) with ordinality as x(id, ord)
-   where c.id = x.id;
+   where c.id = x.id
+     -- 순서가 실제로 바뀐 글만 (그대로인 글의 버전을 올려 다른 관리자의 편집을 막지 않게)
+     and c.pin_rank is distinct from (x.ord - 1)::int;
 
   return jsonb_build_object('ok', true, 'count', cardinality(p_ids));
 end;
