@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import {
   SETTLEMENT_ACTION_PAGE_SIZE,
   SETTLEMENT_LEDGER_PAGE_SIZE,
@@ -49,9 +49,9 @@ export async function GET(req: NextRequest) {
   const unit = parseSettlementUnit(sp.get("unit"));
   const includeTest = parseSettlementIncludeTest(sp.get("test"));
   const archive = parseSettlementSource(sp.get("src")) === "archive";
-  if (archive) {
-    const sup = await requireSuperAdmin();
-    if (!sup.ok) return sup.response;
+  // 보관 기록 = 최고관리자만 (같은 로그인 확인 결과로 판단 — 관리자 확인을 두 번 부르지 않는다)
+  if (archive && !gate.actor.isSuperAdmin) {
+    return NextResponse.json({ ok: false, error: "super_admin_only" }, { status: 403 });
   }
   const offset = clampSettlementOffset(sp.get("offset"));
   const q = (sp.get("q") ?? "").trim().slice(0, 80) || null;
