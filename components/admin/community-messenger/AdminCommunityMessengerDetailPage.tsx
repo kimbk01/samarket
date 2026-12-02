@@ -65,7 +65,12 @@ import {
   adminTradeFlowHref,
   publicTradePostPath,
 } from "@/lib/admin-community-messenger/room-domain-links";
-import { adminGroupEditable, adminGroupKickable, adminRoomDeletable } from "@/lib/admin-community-messenger/admin-room-manage-rules";
+import {
+  adminGroupEditable,
+  adminGroupKickable,
+  adminRoomDeletable,
+  adminRoomNoDeleteReason,
+} from "@/lib/admin-community-messenger/admin-room-manage-rules";
 import { formatAdminCallDuration } from "@/lib/admin/chat-admin/format-call-duration";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 
@@ -94,6 +99,12 @@ type OpenSheet =
   | { kind: "ban_lift"; member: Participant };
 
 const CM_REPORT_OPEN = new Set(["received", "reviewing"]);
+const NO_DELETE_HINT_KEY: Record<ReturnType<typeof adminRoomNoDeleteReason>, MessageKey> = {
+  trade_order: "admin_telring_room_actions_no_delete_hint",
+  open_group: "admin_telring_room_actions_no_delete_hint_open_group",
+  direct: "admin_telring_room_actions_no_delete_hint_direct",
+};
+
 const SEND_REASON_KEY: Record<string, MessageKey> = {
   room_blocked: "admin_telring_send_reason_blocked",
   room_archived: "admin_telring_send_reason_archived",
@@ -306,6 +317,8 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const groupEditable = adminGroupEditable({ roomType: room.roomType, isMoimRoom: isMoim });
   const groupKickable = adminGroupKickable({ roomType: room.roomType, isMoimRoom: isMoim });
   const banAllowed = chatDomain !== "store_order";
+  /** 삭제 안 되는 방의 안내 — 방 종류별 이유 (1:1·공개 그룹·거래/주문). 근거 `admin-room-manage-rules.ts` */
+  const noDeleteHintKey = NO_DELETE_HINT_KEY[adminRoomNoDeleteReason({ roomType: room.roomType, chatDomain })];
   const send = detail.sendState;
 
   const roomActions: AdminChatRoomAction[] = isDeleted
@@ -450,7 +463,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
             </div>
             {isDeleted || !deletable ? (
               <p className="mt-2 sam-text-helper text-sam-muted">
-                {isDeleted ? t("admin_telring_room_actions_deleted_hint") : t("admin_telring_room_actions_no_delete_hint")}
+                {isDeleted ? t("admin_telring_room_actions_deleted_hint") : t(noDeleteHintKey)}
               </p>
             ) : null}
           </>
@@ -938,7 +951,27 @@ function InfoCard({ detail, chatDomain, here }: { detail: Detail; chatDomain: st
     );
   }
 
-  // 일반 1:1 · 그룹 (거래·주문 정보를 읽지 못한 경우도 기본 정보)
+  // 배달 주문 방인데 연결된 주문 기록이 없음(서버 조회 성공 + 0건) — 일반 방처럼 보이지 않게 「연결된 주문 없음」
+  if (info?.kind === "store_order_missing") {
+    return (
+      <AdminCard titleKey="admin_telring_card_order_info">
+        <dl className={DL} data-admin-chat-room-domain="store_order" data-admin-chat-room-order-missing>
+          <dt className="text-sam-muted">{t("admin_telring_order_no")}</dt>
+          <dd>
+            <span className="font-medium text-sam-warning">{t("admin_telring_order_not_linked")}</span>
+            <p className="mt-1 sam-text-helper text-sam-muted">{t("admin_telring_order_not_linked_hint")}</p>
+          </dd>
+          <dt className="text-sam-muted">{t("admin_telring_room_created_at")}</dt>
+          <dd>{room.createdAt ? formatDateTime(room.createdAt) : "—"}</dd>
+          <dt className="text-sam-muted">{t("admin_telring_last_message")}</dt>
+          <dd>{room.lastMessageAt ? formatDateTime(room.lastMessageAt) : "—"}</dd>
+          {roomIdRow}
+        </dl>
+      </AdminCard>
+    );
+  }
+
+  // 일반 1:1 · 그룹 (거래 정보를 읽지 못한 경우도 기본 정보)
   const isGroup = room.roomType === "private_group" || room.roomType === "open_group";
   const kind =
     room.roomType === "private_group"

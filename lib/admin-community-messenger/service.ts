@@ -361,6 +361,8 @@ export type AdminCommunityMessengerRoomDetail = {
         amount: number | null;
         fulfillmentType: string;
       }
+    /** 배달 주문 방인데 주문 조회가 성공했고 연결된 주문이 없음 (조회 오류면 null — 「없음」으로 단정하지 않음) */
+    | { kind: "store_order_missing" }
     | null;
   /** R1-B: 주문·거래 도메인 역링크 (없으면 null 필드) */
   domainRef: AdminCmRoomDomainRef;
@@ -965,6 +967,15 @@ async function loadAdminRoomDomainContext(
 }> {
   const client = sb() as any;
   let domainInfo: AdminCommunityMessengerRoomDetail["domainInfo"] = null;
+  type OrderLookupRow = {
+    id?: string;
+    order_no?: string | null;
+    store_id?: string | null;
+    order_status?: string | null;
+    payment_amount?: number | null;
+    total_amount?: number | null;
+    fulfillment_type?: string | null;
+  };
   let trade: { flow: string; mode: string; sellerLeft: boolean; buyerLeft: boolean } | null = null;
   let sellerId: string | null = null;
   let buyerId: string | null = null;
@@ -1047,15 +1058,22 @@ async function loadAdminRoomDomainContext(
         buyerUserId: buyerId,
       };
     }
-    const order = orderRes.data as {
-      id?: string;
-      order_no?: string | null;
-      store_id?: string | null;
-      order_status?: string | null;
-      payment_amount?: number | null;
-      total_amount?: number | null;
-      fulfillment_type?: string | null;
-    } | null;
+    let orderLookupFailed = Boolean((orderRes as { error?: unknown }).error);
+    let order = orderRes.data as OrderLookupRow | null;
+    /** 키의 주문 id 로 못 찾으면 방 연결 칸으로 한 번 더 — 목록(`list-admin-rooms-paged`)과 같은 찾는 순서 */
+    if (domainRef.domain === "store_order" && !order?.id && !orderLookupFailed && domainRef.storeOrderId) {
+      const byFk = await client
+        .from("store_orders")
+        .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
+        .eq("community_messenger_room_id", room.id)
+        .limit(1)
+        .maybeSingle();
+      if (byFk.error) orderLookupFailed = true;
+      else order = (byFk.data as OrderLookupRow | null) ?? null;
+    }
+    if (domainRef.domain === "store_order" && !order?.id && !orderLookupFailed) {
+      domainInfo = { kind: "store_order_missing" };
+    }
     if (domainRef.domain === "store_order" && order?.id) {
       let storeName = "";
       if (order.store_id) {
