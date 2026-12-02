@@ -6,7 +6,7 @@
  * URL: type · entryType · userId · from/to(PHT) · period(호환 프리셋 · all=전체 기간, 없으면 최근 30일) · page · size(20/50/100)
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   COMMUNITY_TD,
   CommunityFilterBar,
@@ -47,7 +47,9 @@ const TYPE_OPTIONS: { value: string; labelKey: MessageKey }[] = [
   { value: "", labelKey: "admin_trade_points_type_all" },
   { value: "promotion_order", labelKey: "admin_trade_points_type_promo_order" },
   { value: "trade_post_ad", labelKey: "admin_trade_points_type_old_ad" },
-  { value: "admin_manual", labelKey: "admin_trade_points_type_admin_manual" },
+  // 재감사 v2 G-3: 마켓에서 지급·회수한 줄만 · 영역 표시 없는 그 전 기록은 「영역 없음」에서만
+  { value: "admin_manual", labelKey: "admin_trade_v2_d_points_type_admin_trade" },
+  { value: "admin_manual_unscoped", labelKey: "admin_trade_v2_d_points_type_unscoped" },
 ];
 const TYPE_LABEL: Record<string, MessageKey> = {
   promotion_order: "admin_trade_points_type_promo_order",
@@ -229,7 +231,7 @@ export function TradePointsPage() {
       </CommunityListBody>
 
       {adjustOpen ? (
-        <AdjustSheet
+        <TradePointAdjustSheet
           onClose={() => setAdjustOpen(false)}
           onDone={(message) => {
             setAdjustOpen(false);
@@ -244,19 +246,34 @@ export function TradePointsPage() {
 
 /* ───────── 포인트 지급·회수 시트 ───────── */
 
-type Member = { user_id: string; label: string | null };
+export type TradePointAdjustMember = { user_id: string; label: string | null };
+type Member = TradePointAdjustMember;
 
 function newIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
   return `trade-adjust-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 }
 
-function AdjustSheet({ onClose, onDone }: { onClose: () => void; onDone: (message: string) => void }) {
+/**
+ * 포인트 지급·회수 시트 — 마켓 포인트 화면과 판매자·구매자 상세(재감사 v2 U-2 포인트 탭)가 같이 쓴다.
+ * `initialMember` 가 있으면 그 회원으로 시작(잔액을 바로 읽음) · `lockMember` 면 다시 고르기 없음.
+ */
+export function TradePointAdjustSheet({
+  onClose,
+  onDone,
+  initialMember,
+  lockMember = false,
+}: {
+  onClose: () => void;
+  onDone: (message: string) => void;
+  initialMember?: Member | null;
+  lockMember?: boolean;
+}) {
   const { t } = useI18n();
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<Member[] | null>(null);
   const [searching, setSearching] = useState(false);
-  const [member, setMember] = useState<Member | null>(null);
+  const [member, setMember] = useState<Member | null>(initialMember ?? null);
   const [balance, setBalance] = useState<{ value: number } | { error: true } | null>(null);
   const [op, setOp] = useState<"credit" | "debit">("credit");
   const [amountText, setAmountText] = useState("");
@@ -295,10 +312,7 @@ function AdjustSheet({ onClose, onDone }: { onClose: () => void; onDone: (messag
     setSearching(false);
   };
 
-  const pick = async (m: Member) => {
-    setMember(m);
-    setBalance(null);
-    setResults(null);
+  const loadBalance = async (m: Member) => {
     try {
       const res = await fetch(`/api/admin/trade/points/adjust?userId=${encodeURIComponent(m.user_id)}`, {
         credentials: "include",
@@ -311,6 +325,21 @@ function AdjustSheet({ onClose, onDone }: { onClose: () => void; onDone: (messag
       setBalance({ error: true });
     }
   };
+
+  const pick = async (m: Member) => {
+    setMember(m);
+    setBalance(null);
+    setResults(null);
+    await loadBalance(m);
+  };
+
+  // 회원을 정해서 연 경우 — 처음 1회 잔액 조회
+  const initialId = initialMember?.user_id ?? null;
+  useEffect(() => {
+    if (!initialId || !initialMember) return;
+    void loadBalance(initialMember);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 처음 연 회원 1회만
+  }, [initialId]);
 
   const goConfirm = () => {
     if (!canNext) return;
@@ -393,6 +422,7 @@ function AdjustSheet({ onClose, onDone }: { onClose: () => void; onDone: (messag
               {member ? (
                 <div className="mt-1 flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[13px]">
                   <span className="font-medium text-sam-fg">{member.label || t("admin_trade_kit_no_name")}</span>
+                  {lockMember ? null : (
                   <AdminActionButton
                     variant="quiet"
                     size="sm"
@@ -403,6 +433,7 @@ function AdjustSheet({ onClose, onDone }: { onClose: () => void; onDone: (messag
                   >
                     {t("admin_trade_points_reselect")}
                   </AdminActionButton>
+                  )}
                 </div>
               ) : (
                 <>

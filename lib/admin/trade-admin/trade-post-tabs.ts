@@ -22,13 +22,33 @@ export const TRADE_POST_TABS = [
   "owner_deleted",
   "reported",
   "unclassified",
+  /** 재감사 v2 B-1: 판매자 프로필이 없는 글 (`loadTradeWithdrawnSellerIds`) — 대시보드 `?tab=withdrawn` */
+  "withdrawn",
 ] as const;
 export type TradePostTab = (typeof TRADE_POST_TABS)[number];
+
+/**
+ * 게시물 목록 화면 탭 (재감사 v2 시안 「거래 게시물」 순서). `reserved` 는 시안에 없어 화면 탭에서 뺀다
+ * — 예전 주소 `?tab=reserved`·대시보드 지표 호환을 위해 탭 키·조건은 남긴다.
+ */
+export const TRADE_POST_SCREEN_TABS = [
+  "all",
+  "visible",
+  "selling",
+  "sold",
+  "admin_hidden",
+  "admin_deleted",
+  "owner_hidden",
+  "owner_deleted",
+  "reported",
+  "unclassified",
+  "withdrawn",
+] as const satisfies readonly TradePostTab[];
 
 /** 탭 이름 — 카탈로그 키 (화면에서 `t(key)`) */
 export const TRADE_POST_TAB_LABEL_KEYS: Record<TradePostTab, MessageKey> = {
   all: "admin_trade_post_tab_all",
-  visible: "admin_trade_post_tab_visible",
+  visible: "admin_trade_v2_b_tab_visible",
   selling: "admin_trade_post_tab_selling",
   reserved: "admin_trade_post_tab_reserved",
   sold: "admin_trade_post_tab_sold",
@@ -37,7 +57,9 @@ export const TRADE_POST_TAB_LABEL_KEYS: Record<TradePostTab, MessageKey> = {
   owner_hidden: "admin_trade_post_tab_owner_hidden",
   owner_deleted: "admin_trade_post_tab_owner_deleted",
   reported: "admin_trade_post_tab_reported",
-  unclassified: "admin_trade_post_tab_unclassified",
+  /** 재감사 v2: 「분류 확인 필요」 → 「비활성 주제」 (조건 동일) */
+  unclassified: "admin_trade_v2_b_tab_inactive_topic",
+  withdrawn: "admin_trade_v2_b_tab_withdrawn",
 };
 
 /** 탭 이름(한국어) — 기존 호출부 호환 */

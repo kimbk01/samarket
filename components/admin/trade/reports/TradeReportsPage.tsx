@@ -1,17 +1,23 @@
 "use client";
 
 /**
- * 거래 신고 `/admin/trade/reports` (설계 v2 §C-4).
- * 탭: 처리 대기 / 처리 완료 / 반려 / 전체 (건수) · 필터: 대상 유형 · 접수 기간(PHT) · 특정 대상(?targetId=).
+ * 거래 신고 `/admin/trade/reports` (설계 v2 §C-4 · 마켓 재감사 v2 R-1·R-2·R-3).
+ * 위 탭: 거래글 · 회원 · 거래 채팅 (건수) — 마켓 범위 = `trade-report-scope.ts` 하나. 피드 광고·댓글 신고는 전체 신고함에서만.
+ *   거래 채팅 탭 = 채팅 신고 큐(`AdminChatReportQueuePage`)를 거래 방으로 고정해 그대로 쓴다 (같은 처리 시트·같은 API).
+ * 상태 탭: 처리 대기 / 처리 완료 / 반려 / 전체 (건수) · 필터: 접수 기간(PHT) · 특정 대상(?targetId=).
  * 행을 누르면 처리 시트 — 신고 내용·대상 글·대상 회원·같은 게시물 다른 신고·처리 기록·회원의 기존 조치.
  * 처리(반려·게시물 숨김·경고·거래 활동 제한)는 POST /api/admin/trade/reports/:id 한 번 (2단계 확인·사유).
  * 계정 정지·차단은 여기서 하지 않는다 — 판매자·구매자 상세의 계정 조치로 이동.
- * URL: tab(탭 — 대시보드 딥링크) · targetType · targetId · reporterId · sellerId · from/to(PHT) · (호환) period ·
+ * URL: scope(post|user|chat — 없으면 거래글, 예전 targetType 은 scope 로 해석) · tab(탭 — 대시보드 딥링크) · targetId · reporterId ·
+ *      sellerId · from/to(PHT) · (호환) period ·
  *      reportId(시트) · page · size(20/50/100)
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import Link from "next/link";
 import { useRef, useState } from "react";
+import { AdminTabs } from "@/components/admin/ui/AdminTabs";
+import { AdminChatReportQueuePage } from "@/components/admin/chats/AdminChatReportQueuePage";
+import { parseTradeReportScope, type TradeReportScope } from "@/lib/admin/trade-admin/trade-report-scope";
 import {
   COMMUNITY_TD,
   CommunityActionSheet,
@@ -20,7 +26,6 @@ import {
   CommunityListBody,
   CommunityListPagination,
   CommunityListShell,
-  CommunitySelect,
   CommunitySummaryCard,
   CommunityTable,
   CommunityTabs,
@@ -80,22 +85,39 @@ type TabKey = "open" | "sanctioned" | "rejected" | "all";
 const TABS: { value: TabKey; labelKey: MessageKey }[] = [
   { value: "open", labelKey: "admin_trade_reports_st_pending" },
   { value: "sanctioned", labelKey: "admin_trade_reports_st_done" },
-  { value: "rejected", labelKey: "admin_trade_promo_st_rejected" },
+  { value: "rejected", labelKey: "admin_trade_v2_a_reports_st_rejected" },
   { value: "all", labelKey: "common_all" },
 ];
+
+/** 위 탭 (R-1 · R-2) — 이름은 화면 키, 범위는 `trade-report-scope.ts` */
+const SCOPE_TABS: { value: TradeReportScope; labelKey: MessageKey }[] = [
+  { value: "post", labelKey: "admin_trade_v2_a_reports_scope_post" },
+  { value: "user", labelKey: "admin_trade_v2_a_reports_scope_user" },
+  { value: "chat", labelKey: "admin_trade_v2_a_reports_scope_chat" },
+];
+
+/** 예전 딥링크 `targetType` → 위 탭 */
+function scopeOfLegacyTargetType(targetType: string): TradeReportScope | null {
+  if (targetType === "product" || targetType === "post") return "post";
+  if (targetType === "user") return "user";
+  if (targetType === "chat_room" || targetType === "chat" || targetType === "chat_message") return "chat";
+  return null;
+}
+
+/** 채팅 신고 큐가 쓰는 주소 값 — 위 탭을 바꿀 때 지운다 (거래글·회원 목록과 섞이지 않게) */
+/**
+ * 위 탭 건수의 상태 기준을 하나로 맞춘다 (재검토 3-2): 거래 신고 상태 탭 ↔ 채팅 신고 큐 상태.
+ * 거래글·회원 탭에서는 상태 탭이 기준, 거래 채팅 탭에서는 큐의 상태 값이 기준.
+ */
+const QUEUE_STATUS_OF_TAB: Record<TabKey, string> = { open: "open", sanctioned: "resolved", rejected: "dismissed", all: "all" };
+const TAB_OF_QUEUE_STATUS: Record<string, TabKey> = { open: "open", received: "open", reviewing: "open", resolved: "sanctioned", dismissed: "rejected", all: "all" };
+const CHAT_QUEUE_PARAMS = ["status", "type", "source", "sort", "domain", "target", "room", "q", "cursor", "size"] as const;
 const EMPTY_TEXT: Record<TabKey, MessageKey> = {
   open: "admin_trade_reports_empty_open",
   sanctioned: "admin_trade_reports_empty_done",
   rejected: "admin_trade_reports_empty_rejected",
   all: "admin_trade_reports_empty_all",
 };
-
-const TARGET_OPTIONS: { value: string; labelKey: MessageKey }[] = [
-  { value: "", labelKey: "admin_trade_reports_target_all" },
-  { value: "product", labelKey: "admin_trade_audit_target_post" },
-  { value: "user", labelKey: "admin_trade_points_member" },
-  { value: "chat_room", labelKey: "admin_trade_reports_target_chat_room" },
-];
 
 type ReportPost = {
   id: string;
@@ -131,6 +153,7 @@ type ListResponse = {
   error?: string;
   total?: number;
   tabCounts?: Partial<Record<TabKey, number | null>>;
+  scopeCounts?: Partial<Record<Exclude<TradeReportScope, "chat">, number | null>>;
   rows?: ReportRow[];
 };
 
@@ -142,7 +165,7 @@ const STATUS_LABEL: Record<string, { labelKey: MessageKey; tone: AdminTone }> = 
   sanctioned: { labelKey: "admin_trade_reports_st_done", tone: "success" },
   resolved: { labelKey: "admin_trade_reports_st_done", tone: "success" },
   reviewed: { labelKey: "admin_trade_reports_st_done", tone: "success" },
-  rejected: { labelKey: "admin_trade_promo_st_rejected", tone: "neutral" },
+  rejected: { labelKey: "admin_trade_v2_a_reports_st_rejected", tone: "neutral" },
 };
 
 export function TradeReportStatusBadge({ value }: { value: string | null | undefined }) {
@@ -207,41 +230,108 @@ export function TradeReportsPage() {
   const tabRaw = qs.get("tab");
   const tab: TabKey = (TABS.find((t) => t.value === tabRaw)?.value ?? "open") as TabKey;
   const { targetType, targetId, reporterId, sellerId } = lq.query.extras;
+  const scope: TradeReportScope = qs.get("scope")
+    ? parseTradeReportScope(qs.get("scope"))
+    : (scopeOfLegacyTargetType(targetType) ?? "post");
+  const chatScope = scope === "chat";
   const reportId = qs.get("reportId");
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
+  // 목록 1번 조회 — 거래글·회원 탭은 그 범위 목록, 거래 채팅 탭은 위 탭 건수(scopeCounts)만 쓴다
+  const queueStatus = chatScope ? (qs.get("status") || "open") : QUEUE_STATUS_OF_TAB[tab];
+  const countTab: TabKey = chatScope ? (TAB_OF_QUEUE_STATUS[queueStatus] ?? "open") : tab;
   const params = lq.apiParams();
-  params.set("tab", tab);
+  params.delete("targetType");
+  params.set("tab", countTab);
+  if (!chatScope) params.set("scope", scope);
   const { state, reload } = useCommunityAdminJson<ListResponse>(`/api/admin/trade/reports?${params.toString()}`);
-  const rows = state.data?.rows ?? [];
+  // 거래 채팅 탭 건수 = 채팅 신고 큐(거래 방) — 큐 화면과 같은 API · 같은 상태 기준
+  // 거래 채팅 탭에 있을 때는 큐 목록과 같은 거름(종류·대상 방·검색어)을 건수에도 건다 (재검토 4-1)
+  const chatCountQs = new URLSearchParams({ domain: "trade", status: queueStatus, limit: "20", offset: "0" });
+  if (chatScope) {
+    // 큐 파서(parseChatReportQueueQuery)가 읽는 이름·옛 별칭을 그대로 넘긴다 — 우선순위도 API 가 같은 함수로 정한다
+    for (const k of ["type", "source", "target", "targetId", "room", "q"] as const) {
+      const v = qs.get(k);
+      if (v) chatCountQs.set(k, v);
+    }
+  }
+  const chatCount = useCommunityAdminJson<{ ok?: boolean; error?: string; total?: number }>(
+    `/api/admin/chat/report-queue?${chatCountQs.toString()}`
+  );
+  const rows = chatScope ? [] : (state.data?.rows ?? []);
   const total = state.status === "ok" ? Number(state.data.total ?? 0) : null;
   const counts = state.data?.tabCounts ?? {};
+  const scopeCounts: Record<TradeReportScope, number | null> = {
+    post: state.data?.scopeCounts?.post ?? null,
+    user: state.data?.scopeCounts?.user ?? null,
+    chat: chatCount.state.status === "ok" && typeof chatCount.state.data.total === "number" ? chatCount.state.data.total : null,
+  };
 
   const openDetail = (id: string) => qs.set({ reportId: id }, { keepPage: true });
   const closeDetail = () => qs.set({ reportId: null }, { keepPage: true });
+  const changeScope = (v: string) =>
+    qs.set({
+      scope: v === "post" ? null : v,
+      targetType: null,
+      reportId: null,
+      // 거래 채팅 탭으로 들어가거나 나올 때만 거름을 비운다 — 거래글 id·신고자·판매자·접수일 ↔ 큐의 방 번호·종류·검색어는 뜻이 다르다.
+      // 거래글 ↔ 회원 사이에서는 같은 뜻이라 그대로 둔다 (재검토 4-2 · 5)
+      ...(v === "chat" || chatScope ? { targetId: null, reporterId: null, sellerId: null, from: null, to: null, period: null } : {}),
+      ...Object.fromEntries(CHAT_QUEUE_PARAMS.map((k) => [k, null])),
+      // 거래 채팅 탭으로 갈 때 = 지금 상태 탭과 같은 큐 상태로 연다 · 돌아올 때 = 큐 상태에 맞는 상태 탭
+      ...(v === "chat" ? { status: QUEUE_STATUS_OF_TAB[tab] } : chatScope ? { tab: TAB_OF_QUEUE_STATUS[queueStatus] ?? "open" } : {}),
+    });
+
+  const scopeTabs = (
+    <AdminTabs
+      ariaLabel={t("admin_trade_v2_a_reports_scope_aria")}
+      tabs={SCOPE_TABS.map((x) => ({ id: x.value, label: t(x.labelKey), count: scopeCounts[x.value] }))}
+      value={scope}
+      syncUrl={false}
+      onChange={changeScope}
+    />
+  );
+
+  if (chatScope) {
+    return (
+      <CommunityListShell
+        title={t("admin_trade_reports_title")}
+        description={t("admin_trade_v2_a_reports_desc")}
+        tabs={scopeTabs}
+      >
+        <AdminChatReportQueuePage lockedDomain="trade" embedded preserveParams={["scope"]} />
+      </CommunityListShell>
+    );
+  }
 
   return (
     <CommunityListShell
       title={t("admin_trade_reports_title")}
-      description={t("admin_trade_reports_desc")}
+      description={t("admin_trade_v2_a_reports_desc")}
       actions={
-        <AdminActionButton variant="secondary" onClick={reload}>
+        <AdminActionButton
+          variant="secondary"
+          onClick={() => {
+            reload();
+            chatCount.reload();
+          }}
+        >
           {t("admin_trade_reports_refresh")}
         </AdminActionButton>
       }
       banner={<CommunityBannerView banner={banner} onClose={() => setBanner(null)} />}
       tabs={
-        <CommunityTabs
-          value={tab}
-          onChange={(v) => qs.set({ tab: v === "open" ? null : v })}
-          tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey), count: counts[x.value] ?? null }))}
-        />
+        <div className="space-y-2">
+          {scopeTabs}
+          <CommunityTabs
+            value={tab}
+            onChange={(v) => qs.set({ tab: v === "open" ? null : v })}
+            tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey), count: counts[x.value] ?? null }))}
+          />
+        </div>
       }
       filterBar={
         <CommunityFilterBar lq={lq} showSearch={false} pending={state.status === "loading"}>
-          <CommunityFilterField label={t("admin_trade_audit_target_type")}>
-            <CommunitySelect value={targetType} onChange={(v) => lq.setExtra("targetType", v)} options={TARGET_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))} />
-          </CommunityFilterField>
           {targetId ? (
             <CommunityFilterField label={t("admin_trade_audit_target")}>
               <span className="flex h-10 items-center gap-2 text-[13px] text-sam-fg">

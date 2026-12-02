@@ -3,12 +3,13 @@
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
-import type { ReviewModerationLog } from "@/lib/types/admin-review";
+import type { AdminTransactionReviewLog } from "@/lib/admin-reviews/admin-transaction-review-logs";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { REVIEW_MODERATION_ACTION_KEYS } from "@/components/admin/i18n/admin-review-label-keys";
 
 interface AdminReviewModerationLogListProps {
-  logs: ReviewModerationLog[];
+  /** 운영 기록(audit_logs)에서 읽은 조치 이력 — 재감사 v2 V-3 */
+  logs: AdminTransactionReviewLog[];
 }
 
 export function AdminReviewModerationLogList({ logs }: AdminReviewModerationLogListProps) {
@@ -29,7 +30,11 @@ export function AdminReviewModerationLogList({ logs }: AdminReviewModerationLogL
           className="flex flex-wrap items-center gap-2 border-b border-sam-border-soft pb-2 sam-text-body-secondary"
         >
           <span className="font-medium text-sam-fg">
-            {t(REVIEW_MODERATION_ACTION_KEYS[log.actionType] ?? ("admin_review_action_review_only" as MessageKey))}
+            {log.action === "hide_by_trade_revert"
+              ? t("admin_trade_v2_c_review_log_trade_revert")
+              : REVIEW_MODERATION_ACTION_KEYS[log.action]
+                ? t(REVIEW_MODERATION_ACTION_KEYS[log.action] as MessageKey)
+                : t("admin_trade_label_unknown")}
           </span>
           <span className="text-sam-muted">
             {formatAdminManilaDateTime(log.createdAt)}

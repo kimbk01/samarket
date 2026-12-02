@@ -30,7 +30,8 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     const tradeReports = findAdminMenuByKey(adminMenu, "reports-posts");
     // 거래 Admin 설계 v2 §B-2: canonical = /admin/trade/reports (예전 URL 은 matchPaths 로만 강조).
     expect(tradeReports?.path).toBe("/admin/trade/reports");
-    expect(tradeReports?.matchPaths).toEqual(["/admin/reports?domain=trade"]);
+    // 마켓 재감사 v2 (2026-12-02): 옛 「채팅 신고」 메뉴 주소 = 거래 신고 「거래 채팅」 탭
+    expect(tradeReports?.matchPaths).toEqual(["/admin/reports?domain=trade", "/admin/chats/reported?domain=trade"]);
     expect(tradeReports?.matchPaths ?? []).not.toContain("/admin/reports");
   });
 
@@ -47,10 +48,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
   it("Messenger exposes general/group/trade/order/reported ops leaves", () => {
     expect(findAdminMenuByKey(adminMenu, "chat-general")?.path).toBe("/admin/chats/general");
     expect(findAdminMenuByKey(adminMenu, "chat-group")?.path).toBe("/admin/chats/group");
-    // J-AMD-4: trade / order entries are 전체채팅 type filters (no ?from= duplicates).
-    expect(findAdminMenuByKey(adminMenu, "chat-trade-messenger")?.path).toBe(
-      "/admin/chats?type=trade"
-    );
+    // J-AMD-4: order entry is a 전체채팅 type filter (no ?from= duplicates).
+    // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴는 삭제 — 마켓 › 거래 채팅방 한 곳
+    expect(findAdminMenuByKey(adminMenu, "chat-trade-messenger")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")?.path).toBe(
       "/admin/chats?type=store_order"
     );

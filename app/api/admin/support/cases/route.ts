@@ -51,6 +51,8 @@ export async function GET(req: NextRequest) {
     v && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.trim()) ? v.trim() : null;
   const referenceId = uuidOrNull(sp.get("reference_id"));
   const ownerStoreId = uuidOrNull(sp.get("store_id"));
+  // 재감사 v2 U-2: 마켓 회원 상세 「문의」 탭 — 이 회원이 낸 문의만
+  const requesterUserId = uuidOrNull(sp.get("requester_user_id"));
   // Server-side pagination — `total` is the exact count for the active filter set.
   const page = parseAdminListPage(sp);
 
@@ -74,6 +76,7 @@ export async function GET(req: NextRequest) {
       referenceType,
       referenceId,
       ownerStoreId,
+      requesterUserId,
       scope,
       kind,
       limit: page.limit,

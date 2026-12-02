@@ -29,6 +29,7 @@ function overview(over: Partial<TradeOverview> = {}): TradeOverview {
     byCategory: null,
     byRegion: null,
     recentActions: null,
+    market: null,
     errors: ["x:y"],
     ...over,
   };

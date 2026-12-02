@@ -17,7 +17,12 @@ vi.mock("@/lib/admin/trade-admin/trade-posts-query", () => ({
   loadTradePostsContext: async () => ({ ok: false, error: "ctx_off" }),
   parseTradePostsFilter: () => ({ ok: true, filter: {} }),
   countTradePosts: async () => null,
+  buildTradeAppVisibleAndGroups: () => ["status.neq.hidden"],
   resolveTradePostLguIds: async () => new Map(),
+}));
+/** 마켓 v2 판매완료 노출 기간 — 시험에서 실제 설정·DB 를 읽지 않게 고정 */
+vi.mock("@/lib/trade/marketplace/sold-visible-window.server", () => ({
+  resolveTradeSoldVisibleWindow: async () => ({ days: 30, sinceIso: "2026-09-20T00:00:00.000Z", soldAtReady: true }),
 }));
 
 type Call = { table: string; selectCols?: string; filters: Array<[string, string, unknown]>; limit?: number };
@@ -53,6 +58,7 @@ function from(table: string) {
     not: chain((c, op, v) => call.filters.push(["not", String(c), [op, v]])),
     or: chain((v) => call.filters.push(["or", "", v])),
     order: chain(() => undefined),
+    range: chain(() => undefined),
     limit: chain((n) => {
       call.limit = Number(n);
     }),
@@ -117,7 +123,10 @@ describe("거래 개요 — 홍보 주문 id 500건·원장 5,000행 상한 제�
     await load();
     expect(calls.some((c) => c.table === "point_ledger")).toBe(false);
     expect(calls.some((c) => c.table === "promotion_point_holds")).toBe(false);
-    expect(calls.some((c) => c.table === "support_cases")).toBe(false);
+    // 마켓 재감사 v2 D-4: 답변 대기 이의신청 = support_cases head count 1번 (상태 조건 외 in(...) 없음 — or 조건만)
+    const support = calls.filter((c) => c.table === "support_cases");
+    expect(support).toHaveLength(1);
+    expect(support[0].filters.filter((f) => f[0] === "in").map((f) => f[1])).toEqual(["status"]);
     // 홍보 주문 테이블은 head count 만 (id 목록 조회·limit 없음)
     for (const c of calls.filter((x) => x.table === "point_promotion_orders")) {
       expect(c.limit).toBeUndefined();

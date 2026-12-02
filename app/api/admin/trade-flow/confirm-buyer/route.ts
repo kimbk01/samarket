@@ -1,6 +1,7 @@
 /**
  * 관리자: 구매자 거래완료 확인 대체 처리 (seller_marked_done → buyer_confirmed, buyer_confirm_source=admin)
- * POST { roomId }
+ * 분쟁(dispute) 거래도 관리자가 사유와 함께 「완료 확정」할 수 있다 — 재감사 v2 B-4 (거래 내역 분쟁 탭).
+ * POST { roomId, reason }
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
@@ -18,6 +19,10 @@ import { appendUserNotification } from "@/lib/notifications/append-user-notifica
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
+import { TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS } from "@/lib/admin/trade-flow/trade-deal-links";
+
+/** 관리자 「완료 확정」 가능 상태 — 판매자 완료(구매자 확인 대기) · 분쟁 (화면과 같은 값) */
+const ADMIN_CONFIRMABLE_FLOWS = new Set(TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS);
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -47,17 +52,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sb = getServiceOrAnonClient(
-    supabaseEnv.url,
-    supabaseEnv.anonKey,
-    supabaseEnv.serviceKey ?? undefined
-  );
+  // 재감사 v2 (V-6 과 같은 기준): 관리자 쓰기는 서비스 키만 — 익명 키로 대신 쓰지 않는다.
+  if (!supabaseEnv.serviceKey) {
+    return NextResponse.json({ ok: false, error: "service_role_required" }, { status: 500 });
+  }
+  const sb = getServiceOrAnonClient(supabaseEnv.url, supabaseEnv.anonKey, supabaseEnv.serviceKey);
    
   const sbAny = sb as any;
 
   const { data: pc, error: pcErr } = await sbAny
     .from("product_chats")
-    .select("id, trade_flow_status, post_id, buyer_id, seller_id, community_messenger_room_id")
+    .select("id, trade_flow_status, post_id, buyer_id, seller_id, community_messenger_room_id, seller_completed_at")
     .eq("id", roomId)
     .maybeSingle();
 
@@ -66,7 +71,10 @@ export async function POST(req: NextRequest) {
   }
 
   const flow = String((pc as { trade_flow_status?: string }).trade_flow_status ?? "chatting");
-  if (flow !== "seller_marked_done") {
+  // 분쟁은 판매자가 완료를 누른 거래만 확정한다 — 구매자 문제 신고는 대화 중에도 분쟁을 만들 수 있어,
+  // 판매자 완료 없이 확정하면 글 판매완료·구매자 칸과 어긋난다 (재검토 2-4).
+  const sellerCompleted = Boolean((pc as { seller_completed_at?: string | null }).seller_completed_at);
+  if (!ADMIN_CONFIRMABLE_FLOWS.has(flow) || (flow === "dispute" && !sellerCompleted)) {
     return NextResponse.json(
       { ok: false, error: await adminServerText("admin_api_trade_flow_only_seller_done") },
       { status: 409 }
@@ -88,7 +96,7 @@ export async function POST(req: NextRequest) {
       updated_at: now,
     })
     .eq("id", roomId)
-    .eq("trade_flow_status", "seller_marked_done")
+    .eq("trade_flow_status", flow)
     .select("id");
 
   if (updErr) {

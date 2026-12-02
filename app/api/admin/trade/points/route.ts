@@ -2,7 +2,8 @@
  * GET /api/admin/trade/points — 거래 관련 포인트 원장 (거래 Admin 설계 v2 §G-2). 읽기 전용.
  * 공용 원장(point_ledger) 하나를 거래 기준으로 거른다 — 거래 전용 원장은 없다.
  * 유형: promotion_order(거래 홍보 주문 — 차감·보류·확정·해제·환급) · trade_post_ad(이전 거래 광고) ·
- *       admin_manual(관리자 지급·회수 — 도메인 구분 없음)
+ *       admin_manual(마켓에서 지급·회수한 줄 = related_id `trade:` 시작 · 재감사 v2 G-3) ·
+ *       admin_manual_unscoped(영역 표시 없는 관리자 지급 줄 — 그 전 기록·공통 지급. 「전체」에는 넣지 않음)
  * query: userId · type(위 유형 중 하나) · entryType · period=today|7d|30d|custom|all (+from,to, 마닐라) ·
  *        limit(20/50/100, 그 외 50) · offset
  * → { ok, total, limit, offset, period, sums: { count, amountIn, amountOut } | null, rows: [{ id, createdAt, userId,
@@ -22,24 +23,33 @@ import {
   communityReadError,
   loadCommunityProfileBriefs,
 } from "@/lib/admin/community-admin/community-admin-read-server";
+import {
+  TRADE_ADMIN_MANUAL_ID_PREFIX,
+  TRADE_POINT_RPC_TYPES,
+  isTradePointLedgerType,
+  ledgerSums,
+  ledgerSumsByKind,
+  mergeTradeLedgerPage,
+  type TradeLedgerRow,
+} from "@/lib/admin/trade-admin/trade-point-ledger-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const TRADE_POINT_RELATED_TYPES = ["promotion_order", "trade_post_ad", "admin_manual"] as const;
+type LedgerRow = TradeLedgerRow;
 
-type LedgerRow = {
-  id: string;
-  user_id: string | null;
-  entry_type: string | null;
-  amount: number | null;
-  balance_after: number | null;
-  related_type: string | null;
-  related_id: string | null;
-  description: string | null;
-  actor_type: string | null;
-  actor_id?: string | null;
-  created_at: string;
+/** 관리자 지급 줄을 한 번에 읽는 최대 수 — 넘으면 오류(잘린 합계를 보여 주지 않는다) */
+const MANUAL_ROW_CAP = 5000;
+const MANUAL_PAGE = 1000;
+/** 원장 목록 RPC 1회 최대 줄 수 (DB 함수가 100 으로 자른다) */
+const RPC_PAGE_MAX = 100;
+const LEDGER_COLS = "id, user_id, entry_type, amount, balance_after, related_type, related_id, description, actor_type, actor_id, created_at";
+
+type RpcPage = {
+  total?: number;
+  sums?: { count?: number; amount_in?: number; amount_out?: number } | null;
+  sums_by_kind?: unknown;
+  rows?: LedgerRow[];
 };
 
 export async function GET(req: NextRequest) {
@@ -54,10 +64,9 @@ export async function GET(req: NextRequest) {
   const userId = userRaw ? communityAdminUuidOrNull(userRaw) : null;
   if (userRaw && !userId) return communityReadError("invalid_user_id", 400);
   const typeRaw = String(sp.get("type") ?? "").trim();
-  if (typeRaw && !(TRADE_POINT_RELATED_TYPES as readonly string[]).includes(typeRaw)) {
+  if (typeRaw && !isTradePointLedgerType(typeRaw)) {
     return communityReadError("invalid_type", 400);
   }
-  const types: string[] = typeRaw ? [typeRaw] : [...TRADE_POINT_RELATED_TYPES];
   const entryType = String(sp.get("entryType") ?? "").trim().replace(/[^a-z_]/g, "").slice(0, 40) || null;
 
   const sb = gate.sb;
@@ -71,35 +80,99 @@ export async function GET(req: NextRequest) {
 
   // R7: 유형(홍보 주문 = 거래 홍보 주문에 연결된 원장 행 · D-30 보류·확정·해제 포함)·회원·원장 종류·기간 →
   // 정렬·페이지·합계를 DB 한 번에 (커뮤니티 원장과 같은 RPC · p_domain='trade').
-  // 예전: 홍보 주문 id 최근 500건만 in(...) 으로 거르고 합계는 최대 5,000행만 읽었다.
-  const rpcArgs = {
+  // G-3: 관리자 지급 줄(admin_manual)은 RPC 가 영역을 못 가려 여기서 직접 읽는다(마켓 = related_id `trade:` 시작).
+  const rpcBase = {
     p_domain: "trade",
-    p_related_types: types,
     p_user_id: userId,
     p_entry_type: entryType,
     p_from: period.fromIso ?? null,
     p_to: period.toIso ?? null,
   };
-  const { data, error } = await sb.rpc("admin_point_ledger_domain_page", { ...rpcArgs, p_limit: limit, p_offset: offset });
-  if (error) return communityReadError(error.message, 500);
-  const res = (data ?? {}) as {
-    total?: number;
-    sums?: { count?: number; amount_in?: number; amount_out?: number } | null;
-    sums_by_kind?: unknown;
-    rows?: LedgerRow[];
+  const callRpc = async (types: readonly string[], lim: number, off: number) =>
+    sb.rpc("admin_point_ledger_domain_page", { ...rpcBase, p_related_types: [...types], p_limit: lim, p_offset: off });
+
+  const loadManual = async (scope: "trade" | "unscoped"): Promise<{ ok: true; rows: LedgerRow[] } | { ok: false; error: string; status: number }> => {
+    const build = () => {
+      let q = sb
+        .from("point_ledger")
+        .select(LEDGER_COLS, { count: "exact" })
+        .eq("related_type", "admin_manual");
+      q =
+        scope === "trade"
+          ? q.like("related_id", `${TRADE_ADMIN_MANUAL_ID_PREFIX}%`)
+          : q.or(`related_id.is.null,related_id.not.like."${TRADE_ADMIN_MANUAL_ID_PREFIX}*"`);
+      if (userId) q = q.eq("user_id", userId);
+      if (entryType) q = q.eq("entry_type", entryType);
+      if (period.fromIso) q = q.gte("created_at", period.fromIso);
+      if (period.toIso) q = q.lt("created_at", period.toIso);
+      return q.order("created_at", { ascending: false }).order("id", { ascending: false });
+    };
+    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 읽는다 (재검토 2-5). 전체가 상한을 넘으면 잘린 합계를 보여 주지 않고 실패.
+    const rows: LedgerRow[] = [];
+    for (let from = 0; from < MANUAL_ROW_CAP; from += MANUAL_PAGE) {
+      const { data, error, count } = await build().range(from, Math.min(from + MANUAL_PAGE, MANUAL_ROW_CAP) - 1);
+      if (error) return { ok: false, error: error.message, status: 500 };
+      if ((count ?? 0) > MANUAL_ROW_CAP) return { ok: false, error: "ledger_too_large", status: 500 };
+      const got = (data ?? []) as unknown as LedgerRow[];
+      rows.push(...got);
+      if (got.length < MANUAL_PAGE || rows.length >= (count ?? 0)) break;
+    }
+    return { ok: true, rows };
   };
-  const rows = Array.isArray(res.rows) ? res.rows : [];
-  const count = Number(res.total ?? 0);
-  const sums = res.sums
-    ? {
-        count: Number(res.sums.count ?? 0),
-        amountIn: Number(res.sums.amount_in ?? 0),
-        amountOut: Number(res.sums.amount_out ?? 0),
-      }
-    : null;
+
+  let rows: LedgerRow[];
+  let count: number;
+  let sums: { count: number; amountIn: number; amountOut: number } | null;
+  let sumsByKind: unknown;
+
+  if (typeRaw === "admin_manual" || typeRaw === "admin_manual_unscoped") {
+    const manual = await loadManual(typeRaw === "admin_manual" ? "trade" : "unscoped");
+    if (!manual.ok) return communityReadError(manual.error, manual.status);
+    rows = manual.rows.slice(offset, offset + limit);
+    count = manual.rows.length;
+    sums = ledgerSums(manual.rows);
+    sumsByKind = ledgerSumsByKind(manual.rows);
+  } else if (typeRaw) {
+    const { data, error } = await callRpc([typeRaw], limit, offset);
+    if (error) return communityReadError(error.message, 500);
+    const res = (data ?? {}) as RpcPage;
+    rows = Array.isArray(res.rows) ? res.rows : [];
+    count = Number(res.total ?? 0);
+    sums = res.sums
+      ? { count: Number(res.sums.count ?? 0), amountIn: Number(res.sums.amount_in ?? 0), amountOut: Number(res.sums.amount_out ?? 0) }
+      : null;
+    sumsByKind = res.sums_by_kind;
+  } else {
+    // 전체 = 홍보 주문·이전 광고(RPC) + 마켓 관리자 지급 줄 — 병합 순서는 mergeTradeLedgerPage
+    const manual = await loadManual("trade");
+    if (!manual.ok) return communityReadError(manual.error, manual.status);
+    const windowStart = Math.max(0, offset - manual.rows.length);
+    const windowEnd = offset + limit;
+    const window: LedgerRow[] = [];
+    let res: RpcPage = {};
+    for (let off = windowStart; off < windowEnd; off += RPC_PAGE_MAX) {
+      const { data, error } = await callRpc(TRADE_POINT_RPC_TYPES, Math.min(RPC_PAGE_MAX, windowEnd - off), off);
+      if (error) return communityReadError(error.message, 500);
+      res = (data ?? {}) as RpcPage;
+      const part = Array.isArray(res.rows) ? res.rows : [];
+      window.push(...part);
+      if (part.length < Math.min(RPC_PAGE_MAX, windowEnd - off)) break;
+    }
+    rows = mergeTradeLedgerPage({ window, windowStart, manual: manual.rows, offset, limit });
+    const manualSums = ledgerSums(manual.rows);
+    count = Number(res.total ?? 0) + manual.rows.length;
+    sums = res.sums
+      ? {
+          count: Number(res.sums.count ?? 0) + manualSums.count,
+          amountIn: Number(res.sums.amount_in ?? 0) + manualSums.amountIn,
+          amountOut: Number(res.sums.amount_out ?? 0) + manualSums.amountOut,
+        }
+      : null;
+    sumsByKind = Array.isArray(res.sums_by_kind) ? [...res.sums_by_kind, ...ledgerSumsByKind(manual.rows)] : res.sums_by_kind;
+  }
 
   // 조건 합계 칸별(충전·지급·사용·회수·보류 중) — 같은 1회 호출의 sums_by_kind (실기 A-7 FAIL · 20271104140000)
-  const buckets = adminPointBucketsFromSumsByKind(res.sums_by_kind);
+  const buckets = adminPointBucketsFromSumsByKind(sumsByKind);
   const people = await loadCommunityProfileBriefs(sb, [...rows.map((r) => r.user_id), ...rows.map((r) => r.actor_id)]);
   const nick = (id: string | null | undefined) => {
     const p = id ? people.get(id) : undefined;

@@ -464,7 +464,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 정보 공유 「모임 신고」 leaf (신고함 모임 탭으로 합침) − 1 · + 정보 공유 단독 운영 계획안 v2 §5-2 (Owner 2026-12-02 「계획안 시안대로」):
     //   광고 (공통) 범위판 6 · 충전 신청 1 · 알림 (공통) 3 · − 공지·고정(게시글 탭) 1 = 156.
     // + DIPICK 어드민 감사 v2 §9 (Owner 「구현 승인」 2026-12-02): 수수료·정산 › 수수료 무료·감면 1 = 157.
-    expect(leaves).toHaveLength(157);
+    // − 마켓 재감사 v2 §5 (Owner 「구현 승인」 2026-12-02): 마켓 「채팅 신고」(거래 신고 탭으로) · 메신저 「마켓」(거래 채팅방 한 곳) = 155.
+    expect(leaves).toHaveLength(155);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -479,7 +480,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 시스템 감사 v3 (2026-12-02): 시스템 숨김 화면 29 삭제 + CREW REP 정책 1 = 148
     // − 정보 공유 모임 신고 1 + 범위판 10 − 공지·고정 1 = 156 (범위판은 정보 공유 주소 아래 원래 메뉴 — 별칭 아님)
     // + DIPICK 수수료 무료·감면 1 (감사 v2 §9, 2026-12-02) = 157
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(157);
+    // − 마켓 재감사 v2 (2026-12-02): 채팅 신고 · 메신저 마켓 = 155
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(155);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 

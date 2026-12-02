@@ -22,9 +22,18 @@ export const dynamic = "force-dynamic";
 const DETAIL_SELECT =
   "id, user_id, title, content, price, is_free_share, is_price_offer, images, thumbnail_url, status, seller_listing_state, " +
   "moderation_state, owner_state, moderation_reason, moderation_by, moderation_at, owner_state_at, region, city, trade_lgu_id, " +
-  "trade_category_id, trade_type, view_count, favorite_count, chat_count, sold_buyer_id, reserved_buyer_id, meta, created_at, updated_at";
+  "trade_category_id, trade_type, view_count, favorite_count, sold_buyer_id, reserved_buyer_id, sold_at, meta, created_at, updated_at";
 
-/** GET /api/admin/trade/posts/[id] — 게시물 상세 + 관련 이력 (설계 v2 §C-3) */
+/** 거래 채팅 탭 = `product_chats` (재감사 v2 B-3·PD-1 — 옛 `chat_rooms` 아님) */
+const ROOM_SELECT =
+  "id, buyer_id, seller_id, trade_flow_status, seller_completed_at, buyer_confirmed_at, community_messenger_room_id, last_message_at, created_at";
+const ROOM_LIMIT = 200;
+
+/**
+ * GET /api/admin/trade/posts/[id] — 게시물 상세 + 관련 이력 (설계 v2 §C-3)
+ * 재감사 v2: post.chat_count = `product_chats` 행 수(B-2·PD-2) · post.has_dispute(B-3) · post.seller_withdrawn(B-1)
+ *            · rooms = product_chats · reviews = transaction_reviews(product_id = 글, PD-4)
+ */
 export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const admin = await requireTradeAdmin();
   if (!admin.ok) return admin.response;
@@ -38,7 +47,7 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const p = post as unknown as Record<string, unknown>;
 
   const soldBuyer = p.sold_buyer_id ? String(p.sold_buyer_id) : null;
-  const [revs, audits, reps, promos, rooms, completion, cat, lguByPost] = await Promise.all([
+  const [revs, audits, reps, promos, rooms, completion, cat, lguByPost, reviews, sellerProfile] = await Promise.all([
     sb
       .from("trade_post_revisions")
       .select("id, editor_id, before_json, after_json, reason, created_at")
@@ -66,12 +75,11 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       .order("created_at", { ascending: false })
       .limit(20),
     sb
-      .from("chat_rooms")
-      .select("id, buyer_id, seller_id, trade_status, last_message_at, created_at")
-      .eq("room_type", "item_trade")
-      .eq("item_id", id)
+      .from("product_chats")
+      .select(ROOM_SELECT, { count: "exact" })
+      .eq("post_id", id)
       .order("created_at", { ascending: false })
-      .limit(50),
+      .limit(ROOM_LIMIT),
     // 거래 완료 시각 = 판매자 완료 처리 시각 (product_chats.seller_completed_at). 없으면 만들지 않는다.
     soldBuyer
       ? sb
@@ -88,6 +96,16 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       ? sb.from("categories").select("id, name, is_active").eq("id", String(p.trade_category_id)).maybeSingle()
       : Promise.resolve({ data: null }),
     resolveTradePostLguIds(sb, [p as { id: unknown }]),
+    sb
+      .from("transaction_reviews")
+      .select("id, room_id, reviewer_id, reviewee_id, role_type, public_review_type, review_comment, is_hidden_by_admin, created_at")
+      .eq("product_id", id)
+      .order("created_at", { ascending: false })
+      .limit(50),
+    // 탈퇴 회원 = profiles 행 없음 (`trade-withdrawn-sellers` 와 같은 정의)
+    p.user_id
+      ? sb.from("profiles").select("id").eq("id", String(p.user_id)).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
 
   const lguId = lguByPost.get(id) ?? null;
@@ -99,7 +117,10 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
   const revRows = (revs.data ?? []) as Record<string, unknown>[];
   const auditRows = (audits.data ?? []) as Record<string, unknown>[];
   const repRows = (reps.data ?? []) as Record<string, unknown>[];
-  const roomRows = (rooms.data ?? []) as Record<string, unknown>[];
+  const roomRows = rooms.error ? [] : ((rooms.data ?? []) as Record<string, unknown>[]);
+  const reviewRows = reviews.error ? [] : ((reviews.data ?? []) as Record<string, unknown>[]);
+  /** 실제 거래 채팅 수 — 읽기 실패면 null (화면 「—」) */
+  const chatCount = rooms.error ? null : typeof rooms.count === "number" ? rooms.count : roomRows.length;
   const identities = await loadAdminMemberIdentityMap(sb, [
     String(p.user_id ?? ""),
     soldBuyer ?? "",
@@ -109,6 +130,8 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     ...auditRows.map((r) => String(r.actor_id ?? "")),
     ...repRows.map((r) => String(r.reporter_id ?? "")),
     ...roomRows.map((r) => String(r.buyer_id ?? "")),
+    ...reviewRows.map((r) => String(r.reviewer_id ?? "")),
+    ...reviewRows.map((r) => String(r.reviewee_id ?? "")),
   ]);
   const label = (uid: unknown) => (uid ? formatAdminMemberLabel(identities.get(String(uid))) : null);
   const systemLabel = await adminServerText("admin_api_actor_system");
@@ -126,6 +149,9 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
       lgu_id: lguId,
       region_label: (lgu as { display_name?: string } | null)?.display_name ?? null,
       completed_at: comp?.seller_completed_at ?? null,
+      chat_count: chatCount,
+      has_dispute: roomRows.some((r) => r.trade_flow_status === "dispute"),
+      seller_withdrawn: Boolean(p.user_id) && !sellerProfile.error && !sellerProfile.data,
     },
     revisions: revRows.map((r) => ({ ...r, editor_label: label(r.editor_id) })),
     audits: auditRows.map((r) => ({ ...r, actor_label: r.actor_type === "system" ? systemLabel : label(r.actor_id) })),
@@ -136,6 +162,11 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
     })),
     promotions: promos.data ?? [],
     rooms: roomRows.map((r) => ({ ...r, buyer_label: label(r.buyer_id) })),
+    reviews: reviewRows.map((r) => ({
+      ...r,
+      reviewer_label: label(r.reviewer_id),
+      reviewee_label: label(r.reviewee_id),
+    })),
   });
 }
 

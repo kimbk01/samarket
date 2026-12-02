@@ -34,6 +34,8 @@ export const reauditTradeMessages = {
     reaudit_trade_entry_err_sold: "거래완료된 상품입니다.",
     reaudit_trade_entry_err_blocked: "차단 관계에서는 채팅할 수 없습니다.",
     reaudit_trade_entry_err_chat_restricted: "거래 채팅이 제한되어 있습니다. 이의신청은 고객센터에서 할 수 있습니다.",
+    /** 재감사 v2 G-1: 관리자 거래 설정 「거래 채팅 사용」 꺼짐 — 새 채팅 시작 거부 */
+    reaudit_trade_entry_err_chat_disabled: "지금은 거래 채팅을 새로 시작할 수 없습니다.",
     reaudit_trade_listing_err_seller_only: "판매자만 변경할 수 있습니다.",
     reaudit_trade_listing_err_reserved_not_supported: "예약 기능은 제공하지 않습니다. 판매완료만 할 수 있습니다.",
     reaudit_trade_listing_err_complete_via_chat: "거래완료는 채팅의 판매완료로만 처리할 수 있습니다.",
@@ -105,6 +107,7 @@ export const reauditTradeMessages = {
     reaudit_trade_entry_err_sold: "This item is already sold.",
     reaudit_trade_entry_err_blocked: "You can't chat with a blocked person.",
     reaudit_trade_entry_err_chat_restricted: "Your trade chat is restricted. You can appeal in Customer Support.",
+    reaudit_trade_entry_err_chat_disabled: "You can't start a new trade chat right now.",
     reaudit_trade_listing_err_seller_only: "Only the seller can change this.",
     reaudit_trade_listing_err_reserved_not_supported: "Reservations aren't available. You can only mark it sold.",
     reaudit_trade_listing_err_complete_via_chat: "Mark it sold from the chat.",

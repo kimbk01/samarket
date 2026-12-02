@@ -1,8 +1,10 @@
 "use client";
 
 /**
- * 거래 대시보드 (설계 v2 §E) — ① 처리 대기(기간 무관) ② 현재 상태 ③ 기간 통계(선택 기간, 필리핀 시간).
- * 모든 카드는 같은 조건의 목록으로 이동한다. 값을 확인하지 못한 지표는 「확인 불가」 (0 으로 표시하지 않음).
+ * 마켓 대시보드 (설계 v2 §E · 마켓 재감사 v2 §4-8·§5-3 · 시안 「마켓 대시보드」)
+ * ① 처리 대기(기간 무관) ② 거래글 ③ 거래(판매자 ↔ 구매자) ④ 공통 관리 — 마켓분 ⑤ 기간 통계(선택 기간, 필리핀 시간).
+ * 카드 링크는 같은 조건(기간 기준 포함)의 목록으로만 건다 — 그런 목록이 없으면 링크를 걸지 않는다 (D-5).
+ * 값을 확인하지 못한 지표는 「확인 불가」 (0 으로 표시하지 않음).
  * URL: period=today|7d|30d|custom (+from,to)
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -11,12 +13,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useCommunityQueryState, CommunityTimeCell } from "@/components/admin/community/kit/CommunityAdminKit";
 import { CommunityStatsPeriodPicker } from "@/components/admin/community/dashboard/CommunityStatsPeriodPicker";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminUnavailableChip } from "@/components/admin/ui/AdminToneBadge";
 import { AdminErrorState, AdminLoadingState, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { buildAdminPrelaunchResetHref, DOMAIN_RESET_SCOPE_PRESETS } from "@/lib/admin/prelaunch-reset/domain-reset-entry";
-import { TRADE_POST_TAB_LABEL_KEYS, type TradePostTab } from "@/lib/admin/trade-admin/trade-post-tabs";
+import type { TradePostTab } from "@/lib/admin/trade-admin/trade-post-tabs";
 import { formatTradePoints } from "@/components/admin/trade/kit/TradeAdminKit";
 import { tradeAuditActionLabel, tradeAuditTargetLabel } from "@/components/admin/trade/audit/TradeAuditPage";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
@@ -53,31 +55,25 @@ type OverviewResponse = {
   byCategory?: { id: string | null; name: string; count: number }[] | null;
   byRegion?: { lguId: string | null; name: string; count: number }[] | null;
   recentActions?: { id: string; at: string; action: string; targetType: string; targetId: string; actorId: string | null }[] | null;
+  market?: {
+    pending: { disputes: N; withdrawnVisible: N; openAppeals: N; disputeTitles?: string[]; withdrawnVisibleTitles?: string[] };
+    posts: { appVisibleSold: N; shownSoldAll?: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
+    deals: { completed: N; soldNoBuyer: N; newChats: N };
+    reportScopes?: { openPost: N; openUser: N; receivedPost: N; receivedUser: N };
+  } | null;
   errors?: string[];
 };
 
 const PERIODS = ["today", "7d", "30d", "custom"];
 const GRID = "grid gap-2 sm:grid-cols-2 lg:grid-cols-4";
-const POST_TABS: TradePostTab[] = [
-  "all",
-  "visible",
-  "selling",
-  "reserved",
-  "sold",
-  "admin_hidden",
-  "admin_deleted",
-  "owner_hidden",
-  "owner_deleted",
-  "reported",
-  "unclassified",
-];
 
 function n(v: N | undefined): N {
   return typeof v === "number" && Number.isFinite(v) ? v : null;
 }
 
 function MetricValue({ value, points }: { value: N; points?: boolean }) {
-  if (value === null) return <AdminUnavailableChip ko />;
+  const { language } = useI18n();
+  if (value === null) return <AdminUnavailableChip ko={language !== "en"} />;
   return (
     <span className="text-[20px] font-bold leading-7 tabular-nums text-sam-fg">{points ? formatTradePoints(value) : formatAdminNumber(value)}</span>
   );
@@ -134,6 +130,46 @@ function MetricCard({
   );
 }
 
+/** 두 숫자 카드 (판매자 숨김 · 삭제 — D-6) — 숫자마다 자기 목록으로 */
+function MetricPairCard({
+  label,
+  values,
+  sub,
+}: {
+  label: string;
+  values: { value: N; href: string }[];
+  sub?: ReactNode;
+}) {
+  return (
+    <div className="flex h-full flex-col justify-between gap-2 rounded-ui-rect border border-sam-border bg-sam-surface p-3">
+      <span className="text-[13px] font-medium text-sam-muted">{label}</span>
+      <span className="flex items-center gap-2">
+        {values.map((v, i) => (
+          <span key={v.href} className="flex items-center gap-2">
+            {i > 0 ? <span className="text-sam-muted">·</span> : null}
+            <Link href={v.href} prefetch={false} className="rounded-ui-rect hover:underline">
+              <MetricValue value={v.value} />
+            </Link>
+          </span>
+        ))}
+      </span>
+      {sub ? <span className="text-[12px] text-sam-muted">{sub}</span> : null}
+    </div>
+  );
+}
+
+function PairText({ a, b, points }: { a: N; b: N; points?: boolean }) {
+  const { language } = useI18n();
+  const one = (v: N) => (v === null ? <AdminUnavailableChip ko={language !== "en"} /> : <span>{points ? formatTradePoints(v) : formatAdminNumber(v)}</span>);
+  return (
+    <span className="inline-flex items-center gap-1 tabular-nums font-semibold text-sam-fg">
+      {one(a)}
+      <span className="text-sam-muted">·</span>
+      {one(b)}
+    </span>
+  );
+}
+
 function EmptyBox({ text }: { text: string }) {
   return (
     <p className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-4 text-center text-[13px] text-sam-muted">{text}</p>
@@ -173,8 +209,16 @@ export function TradeDashboardPage() {
   const rangeText =
     range?.fromDate && range?.toDate ? (range.fromDate === range.toDate ? range.fromDate : `${range.fromDate} ~ ${range.toDate}`) : "";
 
-  const postsHref = (tab: string) => `/admin/posts-management?tab=${tab}`;
+  const postsHref = (tab: TradePostTab | "withdrawn") => `/admin/posts-management?tab=${tab}`;
   const adminCompletedNoTime = n(inPeriod?.adminCompletedNoTime);
+  const market = data?.market ?? null;
+  const soldAll = n(market?.posts.shownSoldAll);
+  const appVisibleSold = n(market?.posts.appVisibleSold);
+  const soldDays = n(market?.posts.soldVisibleDays);
+  const soldOutside = soldAll !== null && appVisibleSold !== null && soldDays !== null ? Math.max(0, soldAll - appVisibleSold) : null;
+  const overlap = n(market?.posts.ownerDeletedAlsoAdminDeleted);
+  const inactiveNames = market?.posts.inactiveCategoryNames ?? null;
+  const allPosts = n(current?.all);
 
   return (
     <div data-trade-dashboard="1" className="space-y-6">
@@ -222,35 +266,156 @@ export function TradeDashboardPage() {
 
           <Section title={t("admin_trade_dash_pending")} hint={t("admin_trade_dash_pending_hint")}>
             <div className={GRID}>
-              <MetricCard label={t("admin_trade_regions_th_open_reports")} value={n(pending?.openReports)} href="/admin/trade/reports?tab=open" danger />
               <MetricCard
-                label={t("admin_trade_dash_promo_review")}
-                value={n(pending?.promotionReview)}
-                href="/admin/trade/promotions?tab=pending_review"
+                label={t("admin_trade_v2_a_dash_disputes")}
+                value={n(market?.pending.disputes)}
+                href="/admin/trade-flow?tab=dispute"
+                sub={market?.pending.disputeTitles?.length ? market.pending.disputeTitles.join(" · ") : undefined}
+                danger
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_withdrawn_visible")}
+                value={n(market?.pending.withdrawnVisible)}
+                href="/admin/posts-management?tab=withdrawn&shown=1"
+                sub={market?.pending.withdrawnVisibleTitles?.length ? market.pending.withdrawnVisibleTitles.join(" · ") : undefined}
+                danger
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_open_reports")}
+                value={n(pending?.openReports)}
+                href={`/admin/trade/reports?tab=open&scope=${(market?.reportScopes?.openPost ?? 0) === 0 && (market?.reportScopes?.openUser ?? 0) > 0 ? "user" : "post"}`}
+                sub={
+                  market?.reportScopes
+                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.openPost) ?? 0, user: n(market.reportScopes.openUser) ?? 0 })
+                    : t("admin_trade_v2_a_dash_open_reports_hint")
+                }
                 danger
               />
               <MetricCard label={t("admin_trade_dash_open_support")} value={n(pending?.openSupport)} href="/admin/trade/support" danger />
-              <MetricCard label={t("admin_trade_dash_active_restrictions")} value={n(pending?.activeRestrictions)} href="/admin/trade/restrictions" />
               <MetricCard
-                label={t("admin_trade_dash_overdue_promos")}
-                value={n(pending?.overduePromotions)}
-                href="/admin/trade/promotions?tab=active"
-                danger
+                label={t("admin_trade_v2_a_dash_open_appeals")}
+                value={n(market?.pending.openAppeals)}
+                href="/admin/trade/support?type=appeal"
+              />
+              {/* D-3(1차 감사): 숫자 = 거래 제한만 — 목록도 같은 종류 거름 */}
+              <MetricCard
+                label={t("admin_trade_dash_active_restrictions")}
+                value={n(pending?.activeRestrictions)}
+                href="/admin/trade/restrictions?kind=trade_restriction"
               />
             </div>
           </Section>
 
-          <Section title={t("admin_trade_dash_current")}>
+          <Section
+            title={
+              allPosts === null
+                ? t("admin_trade_v2_a_dash_posts_section", { n: "—" })
+                : t("admin_trade_v2_a_dash_posts_section", { n: formatAdminNumber(allPosts) })
+            }
+          >
             <div className={GRID}>
-              {POST_TABS.map((tab) => (
-                <MetricCard
-                  key={tab}
-                  label={tab === "all" ? t("admin_trade_dash_all_posts") : t(TRADE_POST_TAB_LABEL_KEYS[tab])}
-                  value={n(current?.[tab])}
-                  href={postsHref(tab)}
-                />
-              ))}
-              <MetricCard label={t("admin_trade_regions_th_promoted")} value={n(current?.activePromotions)} href="/admin/trade/promotions?tab=active" />
+              <MetricCard label={t("admin_trade_v2_a_dash_app_selling")} value={n(current?.selling)} href={postsHref("selling")} />
+              {/* D-2·D-3: 앱 목록과 같은 판매완료 노출 기간 — 같은 기간 거름이 있는 목록이 없어 링크 없음 (D-5) */}
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_app_sold")}
+                value={appVisibleSold}
+                sub={
+                  soldOutside !== null && soldDays !== null && soldOutside > 0
+                    ? t("admin_trade_v2_a_dash_app_sold_hint", { days: soldDays, n: formatAdminNumber(soldOutside) })
+                    : undefined
+                }
+              />
+              <MetricCard label={t("admin_trade_post_tab_admin_hidden")} value={n(current?.admin_hidden)} href={postsHref("admin_hidden")} />
+              <MetricCard label={t("admin_trade_post_tab_admin_deleted")} value={n(current?.admin_deleted)} href={postsHref("admin_deleted")} />
+              <MetricPairCard
+                label={t("admin_trade_v2_a_dash_owner_hidden_deleted")}
+                values={[
+                  { value: n(current?.owner_hidden), href: postsHref("owner_hidden") },
+                  { value: n(current?.owner_deleted), href: postsHref("owner_deleted") },
+                ]}
+                sub={overlap !== null && overlap > 0 ? t("admin_trade_v2_a_dash_owner_overlap_hint", { n: formatAdminNumber(overlap) }) : undefined}
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_inactive_topic")}
+                value={n(current?.unclassified)}
+                href={postsHref("unclassified")}
+                sub={inactiveNames && inactiveNames.length > 0 ? inactiveNames.join(" · ") : undefined}
+              />
+            </div>
+          </Section>
+
+          <Section title={t("admin_trade_v2_a_dash_deals_section")}>
+            <div className={GRID}>
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_deal_completed")}
+                value={n(market?.deals.completed)}
+                href="/admin/trade-flow?tab=completed"
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_deal_dispute")}
+                value={n(market?.pending.disputes)}
+                href="/admin/trade-flow?tab=dispute"
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_sold_no_buyer")}
+                value={n(market?.deals.soldNoBuyer)}
+                href="/admin/posts-management?tab=sold&buyer=none"
+              />
+              <MetricCard
+                label={t("admin_trade_v2_a_dash_deal_new_chats")}
+                value={n(market?.deals.newChats)}
+                href={
+                  range?.fromDate && range?.toDate
+                    ? `/admin/trade-flow?tab=all&dateField=created&period=custom&from=${range.fromDate}&to=${range.toDate}`
+                    : undefined
+                }
+                sub={rangeText ? t("admin_trade_dash_range_pht", { range: rangeText }) : undefined}
+              />
+            </div>
+          </Section>
+
+          <Section title={t("admin_trade_v2_a_common_title")}>
+            <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+              <table className="w-full min-w-[560px] border-collapse text-[13px]">
+                <thead>
+                  <tr className="border-b border-sam-border bg-sam-app text-left text-sam-muted">
+                    <th className="px-3 py-2 font-medium">{t("admin_trade_v2_a_common_th_item")}</th>
+                    <th className="px-3 py-2 font-medium">{t("admin_trade_v2_a_common_th_count")}</th>
+                    <th className="px-3 py-2 font-medium">{t("admin_trade_v2_a_common_th_open")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <CommonRow label={t("admin_trade_v2_a_common_promo")} count={<PairText a={n(current?.activePromotions)} b={n(pending?.promotionReview)} />}>
+                    <CommonLink href="/admin/advertising/ads?group=promotion&domain=trade">{t("admin_trade_v2_a_common_open")}</CommonLink>
+                    <span className="text-[12px] text-sam-muted">{t("admin_trade_v2_a_common_from_ads")}</span>
+                  </CommonRow>
+                  <CommonRow
+                    label={t("admin_trade_v2_a_common_promo_points")}
+                    count={<PairText a={n(inPeriod?.promotionPointsUsed)} b={n(inPeriod?.promotionPointsRefunded)} points />}
+                  >
+                    {/* 사용 = 상위노출 주문 원장(차감·보류·해제) · 환급 = 환급 행만 — 같은 기간 */}
+                    <CommonLink href={`/admin/trade/points?type=promotion_order&${periodSuffix}`}>{t("admin_trade_v2_a_common_used")}</CommonLink>
+                    <CommonLink href={`/admin/trade/points?type=promotion_order&entryType=refund&${periodSuffix}`}>
+                      {t("admin_trade_v2_a_common_refunded")}
+                    </CommonLink>
+                    <span className="text-[12px] text-sam-muted">{t("admin_trade_v2_a_common_from_points")}</span>
+                  </CommonRow>
+                  <CommonRow label={t("admin_trade_v2_a_common_charges")} count={<span className="text-sam-muted">{t("admin_trade_v2_a_common_charges_shared")}</span>}>
+                    <CommonLink href="/admin/advertising/charges?charge=point">{t("admin_trade_v2_a_common_open")}</CommonLink>
+                    <span className="text-[12px] text-sam-muted">{t("admin_trade_v2_a_common_from_charges")}</span>
+                  </CommonRow>
+                  <CommonRow label={t("admin_trade_v2_a_common_inbox")} count={<span className="text-sam-muted">—</span>}>
+                    <CommonLink href="/admin/reports">{t("admin_trade_v2_a_common_reports")}</CommonLink>
+                    <CommonLink href="/admin/support">{t("admin_trade_v2_a_common_support")}</CommonLink>
+                  </CommonRow>
+                  <tr>
+                    <td className="px-3 py-2 text-sam-fg">{t("admin_trade_v2_a_common_payment")}</td>
+                    <td className="px-3 py-2 text-[12px] text-sam-muted" colSpan={2}>
+                      {t("admin_trade_v2_a_common_payment_note")}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </Section>
 
@@ -261,10 +426,10 @@ export function TradeDashboardPage() {
                 value={n(inPeriod?.newPosts)}
                 href={`/admin/posts-management?tab=all&${periodSuffix}`}
               />
+              {/* 판매자 완료 처리 시각 기준 — 같은 기준으로 거르는 목록이 없어 링크 없음 (D-5) */}
               <MetricCard
                 label={t("admin_trade_listing_completed")}
                 value={n(inPeriod?.completed)}
-                href={postsHref("sold")}
                 sub={
                   adminCompletedNoTime === null
                     ? t("admin_trade_dash_admin_completed_unknown")
@@ -276,37 +441,17 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_dash_reports_received")}
                 value={n(inPeriod?.reportsReceived)}
-                href={`/admin/trade/reports?tab=all&${periodSuffix}`}
+                href={`/admin/trade/reports?tab=all&scope=${(market?.reportScopes?.receivedPost ?? 0) === 0 && (market?.reportScopes?.receivedUser ?? 0) > 0 ? "user" : "post"}&${periodSuffix}`}
+                sub={
+                  market?.reportScopes
+                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.receivedPost) ?? 0, user: n(market.reportScopes.receivedUser) ?? 0 })
+                    : undefined
+                }
               />
-              <MetricCard
-                label={t("admin_trade_dash_reports_processed")}
-                value={n(inPeriod?.reportsProcessed)}
-                href={`/admin/trade/reports?tab=all&${periodSuffix}`}
-              />
-              <MetricCard label={t("admin_trade_dash_chats_started")} value={n(inPeriod?.chatsStarted)} />
-              <MetricCard
-                label={t("admin_trade_dash_promos_started")}
-                value={n(inPeriod?.promotionsStarted)}
-                href={`/admin/trade/promotions?tab=all&${periodSuffix}`}
-              />
-              <MetricCard
-                label={t("admin_trade_dash_promos_ended")}
-                value={n(inPeriod?.promotionsEnded)}
-                href={`/admin/trade/promotions?tab=ended&${periodSuffix}`}
-              />
-              <MetricCard
-                label={t("admin_trade_dash_promo_points_used")}
-                value={n(inPeriod?.promotionPointsUsed)}
-                points
-                href={`/admin/trade/points?type=promotion_order&${periodSuffix}`}
-              />
-              <MetricCard
-                label={t("admin_trade_dash_promo_points_refunded")}
-                value={n(inPeriod?.promotionPointsRefunded)}
-                points
-                href={`/admin/trade/points?type=promotion_order&${periodSuffix}`}
-              />
-              <MetricCard label={t("admin_trade_dash_support_received")} value={n(inPeriod?.supportReceived)} href="/admin/trade/support" />
+              {/* 처리 시각 기준 — 거래 신고 목록 기간은 접수일이라 링크 없음 (D-5) */}
+              <MetricCard label={t("admin_trade_dash_reports_processed")} value={n(inPeriod?.reportsProcessed)} />
+              {/* 접수일 기준 — 거래 문의 목록에 기간 거름이 없어 링크 없음 (D-5) */}
+              <MetricCard label={t("admin_trade_dash_support_received")} value={n(inPeriod?.supportReceived)} />
               <MetricCard
                 label={t("admin_trade_dash_admin_actions")}
                 value={n(inPeriod?.adminActions)}
@@ -411,5 +556,25 @@ function TopList<T>({
         );
       })}
     </ul>
+  );
+}
+
+function CommonRow({ label, count, children }: { label: string; count: ReactNode; children: ReactNode }) {
+  return (
+    <tr className="border-b border-sam-border-soft">
+      <td className="px-3 py-2 text-sam-fg">{label}</td>
+      <td className="px-3 py-2 whitespace-nowrap">{count}</td>
+      <td className="px-3 py-2">
+        <span className="flex flex-wrap items-center gap-2">{children}</span>
+      </td>
+    </tr>
+  );
+}
+
+function CommonLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <AdminActionLink href={href} variant="secondary" size="sm">
+      {children}
+    </AdminActionLink>
   );
 }

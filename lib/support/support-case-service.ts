@@ -1175,6 +1175,8 @@ export type AdminSupportListQuery = {
   referenceId?: string | null;
   /** Owner store context (`owner_store_id`) — deep links from the store hub. */
   ownerStoreId?: string | null;
+  /** 문의한 회원 (`requester_user_id`) — 마켓 판매자·구매자 상세 「문의」 탭 (재감사 v2 U-2). */
+  requesterUserId?: string | null;
   /** 커뮤니티 문의 범위 (`?group=community`) — `support-community-filter` */
   scope?: SupportCaseScope;
   /** 이의신청만 (`?type=appeal`) */
@@ -1273,6 +1275,8 @@ export async function listSupportCasesForAdmin(
     if (input.referenceType) query = query.eq("reference_type", input.referenceType);
     if (input.referenceId && isUuid(input.referenceId)) query = query.eq("reference_id", input.referenceId);
     if (input.ownerStoreId && isUuid(input.ownerStoreId)) query = query.eq("owner_store_id", input.ownerStoreId);
+    // 마켓 재감사 v2 U-2: 판매자·구매자 상세 「문의」 탭 = 이 회원 문의만
+    if (input.requesterUserId && isUuid(input.requesterUserId)) query = query.eq("requester_user_id", input.requesterUserId);
     if (input.scope === "community" || input.scope === "trade") {
       // 홍보 주문 참조는 주문 도메인으로 나눈다 (거래 Admin 설계 v2 §G-4) — DB 계산 열로 판정 (주문 수 상한 없음)
       query = input.scope === "community" ? query.or(supportCommunityScopeOrFilter()) : query.or(supportTradeScopeOrFilter());

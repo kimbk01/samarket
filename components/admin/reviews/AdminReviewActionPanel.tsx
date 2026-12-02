@@ -26,9 +26,9 @@ export function AdminReviewActionPanel({ review, onActionSuccess }: AdminReviewA
   const disputed = review.ratingStatus === "disputed";
   const sheetTitle =
     sheet === "hide_review"
-      ? t("admin_reviews_hide_title")
+      ? t("admin_trade_v2_c_review_action_hide")
       : sheet === "restore_review"
-        ? t("admin_reviews_restore_title")
+        ? t("admin_trade_v2_c_review_action_unhide")
         : sheet === "dispute_accept"
           ? t("admin_reviews_dispute_accept")
           : t("admin_reviews_dispute_reject");
@@ -61,11 +61,11 @@ export function AdminReviewActionPanel({ review, onActionSuccess }: AdminReviewA
         ) : null}
         {!hidden ? (
           <AdminActionButton variant="danger" onClick={() => setSheet("hide_review")}>
-            {t("admin_reviews_action_hide")}
+            {t("admin_trade_v2_c_review_action_hide")}
           </AdminActionButton>
         ) : (
           <AdminActionButton variant="secondary" onClick={() => setSheet("restore_review")}>
-            {t("admin_reviews_action_restore")}
+            {t("admin_trade_v2_c_review_action_unhide")}
           </AdminActionButton>
         )}
         {review.targetUserId ? (
@@ -89,9 +89,9 @@ export function AdminReviewActionPanel({ review, onActionSuccess }: AdminReviewA
           destructive={sheet === "hide_review"}
           confirmLabel={
             sheet === "hide_review"
-              ? t("admin_reviews_hide_btn")
+              ? t("admin_trade_v2_c_review_action_hide")
               : sheet === "restore_review"
-                ? t("admin_reviews_restore_btn")
+                ? t("admin_trade_v2_c_review_action_unhide")
                 : sheetTitle
           }
           onSubmit={(reason) =>

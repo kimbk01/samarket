@@ -33,7 +33,8 @@ describe("감사 결함 8건", () => {
     expect(read("components/community-messenger/room/phase2/ChatRoomMoreMenu.tsx")).toContain('tradeContext.product.currency || "PHP"');
     expect(read("components/home-hub/HomeTradeRow.tsx")).toContain("resolveTradePostCurrency(meta");
     expect(read("components/admin/trade/kit/TradeAdminKit.tsx")).toContain('normalizeTradePriceCurrency(currency) === "KRW"');
-    expect(read("lib/admin/trade-admin/trade-posts-query.ts")).toContain("meta_currency:meta->>currency");
+    // 재감사 v2 P-2: 관리자 목록은 meta 전체를 읽는다(통화 meta.currency + 주제별 가격) — tradeAdminRowCurrency 가 meta.currency 를 먼저 본다
+    expect(read("lib/admin/trade-admin/trade-posts-query.ts")).toContain('created_at, updated_at, meta";');
   });
   it("4 예전 글 수정 — 통화 미선택이면 저장 안 함 · 제한 단계 통화 변경은 핵심 조건 안내", () => {
     const form = read("components/write/trade/TradeWriteForm.tsx");

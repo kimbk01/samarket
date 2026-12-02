@@ -11,15 +11,18 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
  * (no ownership move, no `?from=messenger` duplicate leaves, no developer REFERENCE banners).
  */
 describe("Admin Messenger reference presentation contract (J-AMD-4)", () => {
-  it("Chat Trade/Order leaves point at 전체채팅 type filters; legacy ?from= URLs only match", () => {
-    const trade = findAdminMenuByKey(adminMenu, "chat-trade-messenger");
+  it("Chat Order leaf points at 전체채팅 type filter; trade chats live only under 마켓 › 거래 채팅방 (마켓 v2 M-1)", () => {
     const order = findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger");
-    expect(trade?.path).toBe("/admin/chats?type=trade");
     expect(order?.path).toBe("/admin/chats?type=store_order");
-    expect(trade?.matchPaths).toContain("/admin/chats/trade?from=messenger");
     expect(order?.matchPaths).toContain("/admin/order-chats?from=messenger");
+    // 마켓 재감사 v2 M-1 (2026-12-02): 메신저 「마켓」 중복 메뉴 삭제 — 옛 주소는 마켓 「거래 채팅방」 matchPaths
+    expect(findAdminMenuByKey(adminMenu, "chat-trade-messenger")).toBeUndefined();
+    const trade = findAdminMenuByKey(adminMenu, "chat-trade");
+    expect(trade?.path).toBe("/admin/chats/trade");
+    expect(trade?.matchPaths).toEqual(
+      expect.arrayContaining(["/admin/chats?type=trade", "/admin/chats/trade?from=messenger", "/admin/chats/trade-legacy"])
+    );
     const menu = read("components/admin/admin-menu.ts");
-    expect(menu).toContain('"chat-trade-messenger": "admin_menu_chat_rooms_trade"');
     expect(menu).toContain('"delivery-order-chats-messenger": "admin_menu_chat_rooms_store_order"');
   });
 

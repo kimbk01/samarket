@@ -15,6 +15,11 @@ import {
   TRADE_REPORT_TABS,
   type TradeReportTab,
 } from "@/lib/admin/metrics/admin-metric-filters";
+import {
+  applyTradeReportScopeFilter,
+  TRADE_REPORT_SCOPE_TARGET_TYPES,
+  type TradeReportTableScope,
+} from "@/lib/admin/trade-admin/trade-report-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,11 +27,16 @@ export const dynamic = "force-dynamic";
 /** 거래 신고 + 대상 거래글 작성자 열 (마이그레이션 20270601150100, service_role 전용 조회 뷰) */
 const TRADE_REPORTS_SELLER_VIEW = "admin_trade_reports_v";
 
-const TARGET_TYPES = new Set(["product", "post", "user", "chat_room", "chat", "chat_message", "comment"]);
+/** 마켓 범위 대상만 (재감사 v2 R-1) — 채팅 신고는 거래 채팅 탭(채팅 신고 큐), 피드 광고·댓글은 전체 신고함 */
+const TARGET_TYPES = new Set(["product", "post", "user"]);
+const TABLE_SCOPES = Object.keys(TRADE_REPORT_SCOPE_TARGET_TYPES) as TradeReportTableScope[];
 
 /**
  * GET /api/admin/trade/reports — 거래 신고 목록 (설계 v2 §C-4). 서버 조회·서버 건수 (브라우저 RLS 읽기 없음).
- * query: tab(open|sanctioned|rejected|all) · targetType · targetId · reporterId · sellerId · period/from/to(접수일) · limit · offset
+ * query: scope(post|user — 없으면 거래글+회원) · tab(open|sanctioned|rejected|all) · targetType · targetId · reporterId · sellerId ·
+ *        period/from/to(접수일) · limit · offset
+ * 마켓 범위 = `applyTradeReportScopeFilter` (재감사 v2 R-1 · 대시보드 신고 숫자와 같은 함수). 피드 광고·댓글·채팅 신고는 나오지 않는다.
+ * 응답 `scopeCounts` = 위 탭(거래글·회원) 건수 — 지금 상태 탭 + 같은 거름 기준.
  */
 export async function GET(req: NextRequest) {
   const admin = await requireTradeAdmin();
@@ -34,6 +44,11 @@ export async function GET(req: NextRequest) {
   const sb = admin.sb;
   const sp = req.nextUrl.searchParams;
 
+  const scopeRaw = (sp.get("scope") ?? "").trim();
+  if (scopeRaw && !(TABLE_SCOPES as string[]).includes(scopeRaw)) {
+    return NextResponse.json({ ok: false, error: "invalid_scope" }, { status: 400 });
+  }
+  const scope = (scopeRaw || null) as TradeReportTableScope | null;
   const tab = (sp.get("tab") ?? "open").trim();
   // 탭 상태 = 통합 대시보드 「거래 신고 대기」·거래 대시보드와 같은 필터 함수 (applyTradeReportTabFilter)
   if (!isTradeReportTab(tab)) return NextResponse.json({ ok: false, error: "invalid_tab" }, { status: 400 });
@@ -55,7 +70,7 @@ export async function GET(req: NextRequest) {
   const { limit, offset } = parseTradeAdminListPage(sp);
 
   /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
-  const base = (tabKey: TradeReportTab, head: boolean): any => {
+  const base = (tabKey: TradeReportTab, head: boolean, scopeKey: TradeReportTableScope | null = scope): any => {
     let q: any = sb
       .from(reportsSource)
       .select(
@@ -65,6 +80,7 @@ export async function GET(req: NextRequest) {
         { count: "exact", head }
       );
     q = applyTradeReportTabFilter(q, tabKey);
+    q = applyTradeReportScopeFilter(q, scopeKey ?? undefined);
     if (targetType) q = targetType === "product" ? q.in("target_type", ["product", "post"]) : q.eq("target_type", targetType);
     if (targetId) q = q.or(`target_id.eq.${targetId},product_id.eq.${targetId}`);
     if (reporterId) q = q.eq("reporter_id", reporterId);
@@ -89,7 +105,10 @@ export async function GET(req: NextRequest) {
       .order("id", { ascending: false })
       .range(offset, offset + limit - 1),
     ...TRADE_REPORT_TABS.map((t) => base(t, true)),
+    // 위 탭 건수 = 지금 상태 탭 기준 (대시보드 「처리할 거래 신고」 거래글·회원 나눔과 같은 숫자 — 재검토 2-10)
+    ...TABLE_SCOPES.map((sc) => base(tab, true, sc)),
   ]);
+  const scopeCountRes = counts.slice(TRADE_REPORT_TABS.length);
   if (list.error) return NextResponse.json({ ok: false, error: list.error.message }, { status: 500 });
   const rows = (list.data ?? []) as Record<string, unknown>[];
 
@@ -123,6 +142,9 @@ export async function GET(req: NextRequest) {
     offset,
     tabCounts: Object.fromEntries(
       TRADE_REPORT_TABS.map((t, i) => [t, counts[i]?.error ? null : (counts[i]?.count ?? null)])
+    ),
+    scopeCounts: Object.fromEntries(
+      TABLE_SCOPES.map((sc, i) => [sc, scopeCountRes[i]?.error ? null : (scopeCountRes[i]?.count ?? null)])
     ),
     rows: rows.map((r) => {
       const post = postMap.get(String(r.product_id ?? r.target_id ?? "")) ?? null;

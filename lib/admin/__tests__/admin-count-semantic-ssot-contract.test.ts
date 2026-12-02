@@ -37,10 +37,11 @@ describe("Admin count semantic SSOT contract", () => {
     expect(detail).toContain("/admin/trade/reports?targetId=");
   });
 
-  it("Listing promo drill targets TRADE_PROMO list", () => {
-    // 거래 Admin 설계 v2 §B-2: 거래 홍보 canonical = /admin/trade/promotions
+  it("Listing promo drill targets TRADE_PROMO list (구조 확인)", () => {
+    // 광고 설계 v4 · 마켓 재감사 v2: 거래 상위노출 canonical = 광고·배너 › 전체 광고 마켓 거름 (옛 /admin/trade/promotions 넘김 없이)
     const detail = read("components/admin/trade/posts/TradePostDetailPage.tsx");
-    expect(detail).toContain("/admin/trade/promotions?postId=");
+    expect(detail).toContain("/admin/advertising/ads?group=promotion&domain=trade");
+    expect(detail).not.toContain("/admin/trade/promotions?postId=");
   });
 
   it("does not invent Community promo durable badge consumer", () => {
