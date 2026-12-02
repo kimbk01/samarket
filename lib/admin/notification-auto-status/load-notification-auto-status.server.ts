@@ -3,54 +3,30 @@ import "server-only";
 /**
  * 자동 알림 현황 읽기 (읽기 전용 · service role).
  *
- * 호출(요청 1회): 기간 안 notification_events 쪽 수 + notification_deliveries 쪽 수 + admin_notifications 쪽 수 +
- * admin_notification_push_deliveries 쪽 수. 쪽 = 1,000행. 회원 쪽과 관리자 쪽은 동시에 읽는다.
- * - 푸시 기록은 알림이 만들어진 뒤에 생기므로(created_at ≥ 알림 created_at ≥ 기간 시작) 같은 기간으로 읽으면 빠짐이 없다 —
- *   알림 id 를 200개씩 `in` 으로 나눠 묻는 것보다 호출이 적다(운영 90일: 알림 3,023 · 알림 연결 푸시 2,055행).
- * - 상한: 표마다 최대 MAX_PAGES 쪽. 닿으면 `truncated: true`.
- * - display_payload 는 항목 판정에 쓰는 6칸만 JSON 경로로 읽는다(`notificationItemInputFromEvent` 가 보는 칸).
+ * 호출(요청 1회): DB 함수 `admin_notification_auto_status_groups(p_since)` 1번 — 기간 안 알림을
+ * 회원(관리자) 1명 × 알림 종류(type + 항목 판정에 쓰는 display_payload 7칸)로 DB 에서 묶어 받는다
+ * (마이그레이션 20271202260000 · 알림 1단계 재감사 2026-12-02 · Owner 「DB 적용 진행」).
+ * 예전: 네 표를 1,000행씩 전부 읽어 JS 에서 셈 — 알림이 늘면 호출 수·전송량이 함께 늘었다.
+ * 항목 판정은 TS(`aggregateNotificationAutoStatusGroups` → `resolveNotificationItem`) 그대로.
+ * 상한: 묶음 MAX_GROUP_ROWS 행(운영 30일 237행). 닿으면 `truncated: true`.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
-  aggregateNotificationAutoStatus,
-  type AutoStatusAdminPushRow,
-  type AutoStatusAdminRow,
-  type AutoStatusDeliveryRow,
-  type AutoStatusEventRow,
+  aggregateNotificationAutoStatusGroups,
+  type AutoStatusGroupRow,
 } from "@/lib/admin/notification-auto-status/aggregate-notification-auto-status";
 import type {
   NotificationAutoStatusDays,
   NotificationAutoStatusPayload,
 } from "@/lib/admin/notification-auto-status/notification-auto-status-types";
 
-const PAGE = 1000;
-/** 표마다 최대 쪽 수(30,000행) — 운영 90일 최대 표가 11,756행(푸시 기록 전체)이라 여유 있음. */
-export const NOTIFICATION_AUTO_STATUS_MAX_PAGES = 30;
+/** 묶음 행 상한 — 회원 수 × 알림 종류. 운영 30일 237행 · 90일도 수백 행. */
+export const NOTIFICATION_AUTO_STATUS_MAX_GROUP_ROWS = 20_000;
 
-type PageResult<T> = { rows: T[]; truncated: boolean };
-
-async function readPages<T>(
-  label: string,
-  fetchPage: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>
-): Promise<PageResult<T>> {
-  const rows: T[] = [];
-  for (let page = 0; page < NOTIFICATION_AUTO_STATUS_MAX_PAGES; page += 1) {
-    const from = page * PAGE;
-    const { data, error } = await fetchPage(from, from + PAGE - 1);
-    if (error) throw new Error(`${label}_read_failed: ${error.message}`);
-    const chunk = (Array.isArray(data) ? data : []) as T[];
-    rows.push(...chunk);
-    if (chunk.length < PAGE) return { rows, truncated: false };
-  }
-  return { rows, truncated: true };
-}
-
-type EventSelectRow = {
-  id: string;
-  user_id: string;
+type GroupRpcRow = {
+  source: string;
+  recipient_id: string;
   type: string;
-  unread: boolean | null;
-  created_at: string;
   p_kind: string | null;
   p_role: string | null;
   p_campaign: string | null;
@@ -58,29 +34,39 @@ type EventSelectRow = {
   p_legacy: string | null;
   m_kind: string | null;
   m_role: string | null;
+  total: number | string;
+  read_count: number | string;
+  push_sent: number | string;
+  push_failed: number | string;
+  last_at: string | null;
 };
 
-const EVENT_SELECT =
-  "id, user_id, type, unread, created_at, " +
-  "p_kind:display_payload->>kind, p_role:display_payload->>receiverRole, p_campaign:display_payload->>campaignType, " +
-  "p_preview:display_payload->>previewKind, p_legacy:display_payload->>legacyNotificationType, " +
-  "m_kind:display_payload->legacyMeta->>kind, m_role:display_payload->legacyMeta->>receiverRole";
+function n(v: number | string | null | undefined): number {
+  const x = typeof v === "number" ? v : Number(v ?? 0);
+  return Number.isFinite(x) ? x : 0;
+}
 
-function toEventRow(r: EventSelectRow): AutoStatusEventRow {
+export function toAutoStatusGroupRow(r: GroupRpcRow): AutoStatusGroupRow {
+  const admin = r.source === "admin";
   return {
-    id: r.id,
-    user_id: r.user_id,
+    source: admin ? "admin" : "member",
+    recipient_id: r.recipient_id,
     type: r.type,
-    unread: r.unread,
-    created_at: r.created_at,
-    display_payload: {
-      kind: r.p_kind,
-      receiverRole: r.p_role,
-      campaignType: r.p_campaign,
-      previewKind: r.p_preview,
-      legacyNotificationType: r.p_legacy,
-      legacyMeta: { kind: r.m_kind, receiverRole: r.m_role },
-    },
+    display_payload: admin
+      ? null
+      : {
+          kind: r.p_kind,
+          receiverRole: r.p_role,
+          campaignType: r.p_campaign,
+          previewKind: r.p_preview,
+          legacyNotificationType: r.p_legacy,
+          legacyMeta: { kind: r.m_kind, receiverRole: r.m_role },
+        },
+    total: n(r.total),
+    read: n(r.read_count),
+    push_sent: n(r.push_sent),
+    push_failed: n(r.push_failed),
+    last_at: r.last_at,
   };
 }
 
@@ -89,55 +75,16 @@ export async function loadNotificationAutoStatus(
   opts: { days: NotificationAutoStatusDays; now?: number }
 ): Promise<NotificationAutoStatusPayload> {
   const since = new Date((opts.now ?? Date.now()) - opts.days * 86_400_000).toISOString();
-
-  // 네 표는 서로 상관없다 — 동시에 읽는다(감사 2026-12-02: 알림 → 푸시 순서 대기 제거).
-  const [events, deliveries, adminRows, adminPush] = await Promise.all([
-    readPages<EventSelectRow>("auto_status_events", (from, to) =>
-      svc
-        .from("notification_events")
-        .select(EVENT_SELECT)
-        .gte("created_at", since)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
-    readPages<AutoStatusDeliveryRow>("auto_status_deliveries", (from, to) =>
-      svc
-        .from("notification_deliveries")
-        .select("notification_event_id, status")
-        .gte("created_at", since)
-        .not("notification_event_id", "is", null)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
-    readPages<AutoStatusAdminRow>("auto_status_admin", (from, to) =>
-      svc
-        .from("admin_notifications")
-        .select("id, recipient_admin_id, kind, read_at, created_at")
-        .gte("created_at", since)
-        .order("id", { ascending: true })
-        .range(from, to)
-    ),
-    readPages<AutoStatusAdminPushRow>("auto_status_admin_push", (from, to) =>
-      svc
-        .from("admin_notification_push_deliveries")
-        .select("notification_id, status")
-        .gte("created_at", since)
-        .order("notification_id", { ascending: true })
-        .range(from, to)
-    ),
-  ]);
-  const m = { events, deliveries };
-  const a = { adminRows, adminPush };
-  const { tabs, unmatched } = aggregateNotificationAutoStatus({
-    events: m.events.rows.map(toEventRow),
-    deliveries: m.deliveries.rows,
-    adminRows: a.adminRows.rows,
-    adminPush: a.adminPush.rows,
-  });
+  const { data, error } = await svc
+    .rpc("admin_notification_auto_status_groups", { p_since: since })
+    .range(0, NOTIFICATION_AUTO_STATUS_MAX_GROUP_ROWS - 1);
+  if (error) throw new Error(`auto_status_groups_read_failed: ${error.message}`);
+  const rows = (Array.isArray(data) ? data : []) as GroupRpcRow[];
+  const { tabs, unmatched } = aggregateNotificationAutoStatusGroups({ groups: rows.map(toAutoStatusGroupRow) });
   return {
     days: opts.days,
     since,
-    truncated: m.events.truncated || m.deliveries.truncated || a.adminRows.truncated || a.adminPush.truncated,
+    truncated: rows.length >= NOTIFICATION_AUTO_STATUS_MAX_GROUP_ROWS,
     tabs,
     unmatched,
   };
