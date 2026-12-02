@@ -839,7 +839,7 @@ function ReportsSection({
                 ))}
               </CommunityTable>
             )}
-            {/* 재검토 11: 거래 신고 화면은 탭(거래글·회원·거래 채팅)별 목록 — 탭마다 바로 연다 (숫자 = 목록) */}
+            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고는 방 기준이라 거래 내역·채팅방에서 연다 */}
             <FooterLinks>
               <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
@@ -853,12 +853,6 @@ function ReportsSection({
                 className="text-[var(--admin-console-accent)] underline"
               >
                 {t("admin_trade_v2_a_reports_scope_user")}
-              </Link>
-              <Link
-                href={tradeDetailHref(`/admin/trade/reports?scope=chat&status=all&target=${encodeURIComponent(userId)}`, selfHref)}
-                className="text-[var(--admin-console-accent)] underline"
-              >
-                {t("admin_trade_v2_a_reports_scope_chat")}
               </Link>
             </FooterLinks>
           </>
@@ -916,7 +910,7 @@ function MadeReportsSection({
                 ))}
               </CommunityTable>
             )}
-            {/* 재검토 11: 거래 신고 화면은 탭(거래글·회원·거래 채팅)별 목록 — 탭마다 바로 연다 (숫자 = 목록) */}
+            {/* 재검토 11: 거래 신고 화면은 탭별 목록 — 거래글·회원 탭을 바로 연다 (숫자 = 목록). 거래 채팅 신고는 방 기준이라 거래 내역·채팅방에서 연다 */}
             <FooterLinks>
               <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
@@ -930,12 +924,6 @@ function MadeReportsSection({
                 className="text-[var(--admin-console-accent)] underline"
               >
                 {t("admin_trade_v2_a_reports_scope_user")}
-              </Link>
-              <Link
-                href={tradeDetailHref(`/admin/trade/reports?scope=chat&status=all&target=${encodeURIComponent(userId)}`, selfHref)}
-                className="text-[var(--admin-console-accent)] underline"
-              >
-                {t("admin_trade_v2_a_reports_scope_chat")}
               </Link>
             </FooterLinks>
           </>

@@ -195,7 +195,7 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
     expect(o.market!.posts).toEqual({
       // 게시물 탭 사전 조회(ctx)가 없으면 앱 노출 판매완료는 「확인 불가」(null) — 0 으로 쓰지 않는다
       appVisibleSold: null,
-      shownSoldAll: 0,
+      shownSoldAll: null,
       soldVisibleDays: 30,
       ownerDeletedAlsoAdminDeleted: 3,
       inactiveCategoryNames: ["환전거래"],
@@ -210,17 +210,8 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
         ["in", "user_id", [WITHDRAWN]],
       ])
     );
-    // 노출 자격 판매완료 전체 = 관리자·판매자 노출 + 글 상태 sold (앱 노출 판매완료는 게시물 「앱 노출」 탭과 같은 식 — B 시험에서 확인)
-    const shownSold = calls.find(
-      (c) => c.table === "posts" && c.filters.some((f) => f[1] === "status" && f[2] === "sold")
-    )!;
-    expect(shownSold.filters).toEqual(
-      expect.arrayContaining([
-        ["eq", "moderation_state", "visible"],
-        ["eq", "owner_state", "none"],
-        ["eq", "status", "sold"],
-      ])
-    );
+    // 사전 조회(ctx)가 없으면 판매완료 노출 숫자 둘 다 「확인 불가」 — 주제 조건 없는 숫자로 대신 세지 않는다 (재검토 2-6)
+    expect(calls.some((c) => c.table === "posts" && c.filters.some((f) => f[1] === "status" && f[2] === "sold"))).toBe(false);
     // 이의신청 = 거래 문의 범위 + 이의신청 조건 + 처리 대기 탭
     const appeal = calls.find((c) => c.table === "support_cases")!;
     expect(appeal.filters.filter((f) => f[0] === "or")).toHaveLength(2);

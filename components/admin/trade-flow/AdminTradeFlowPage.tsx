@@ -60,7 +60,6 @@ type DealRow = {
   reviews: { role: string; type: string; hidden: boolean }[];
   reportTargetId?: string | null;
   reportCount: number;
-  openReportCount: number;
 };
 type RepLog = {
   id: string;
@@ -380,11 +379,11 @@ export function AdminTradeFlowPage() {
                   <td className={`${COMMUNITY_TD} whitespace-nowrap`}>
                     {r.reportCount === 0
                       ? "—"
-                      : t("admin_trade_v2_c_report_count", { total: r.reportCount, open: r.openReportCount })}
+                      : t("admin_trade_v2_c_report_count", { total: r.reportCount })}
                   </td>
                   <td className={COMMUNITY_TD}>
                     <div className="flex flex-wrap gap-1">
-                      {CONFIRMABLE.has(r.tradeFlowStatus) ? (
+                      {CONFIRMABLE.has(r.tradeFlowStatus) && (r.tradeFlowStatus !== "dispute" || Boolean(r.sellerCompletedAt)) ? (
                         <AdminActionButton
                           variant="primary"
                           size="sm"

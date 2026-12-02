@@ -364,7 +364,11 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_v2_a_dash_deal_new_chats")}
                 value={n(market?.deals.newChats)}
-                href={`/admin/trade-flow?tab=all&dateField=created&${periodSuffix}`}
+                href={
+                  range?.fromDate && range?.toDate
+                    ? `/admin/trade-flow?tab=all&dateField=created&period=custom&from=${range.fromDate}&to=${range.toDate}`
+                    : undefined
+                }
                 sub={rangeText ? t("admin_trade_dash_range_pht", { range: rangeText }) : undefined}
               />
             </div>

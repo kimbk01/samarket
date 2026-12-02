@@ -405,9 +405,14 @@ async function loadTradeMarketOverview(
   // 「앱 노출 판매완료」 = 게시물 목록 「앱 노출」 탭과 같은 식(사용자 앱 `trade_list_page`) 중 판매완료 글 (재검토 9)
   const soldVisibleReq = (async (): Promise<{ count: number | null; days: number | null; allShown: number | null }> => {
     const w = await resolveTradeSoldVisibleWindow();
-    const allShown = await headCount(visible(head("posts")).eq("status", "sold"), errors, "shown_sold_all");
     // 활성 주제를 모르면 앱 노출 여부도 모른다 — 0 으로 쓰지 않고 「확인 불가」(null)
-    if (!postsCtx) return { count: null, days: w.soldAtReady ? w.days : null, allShown };
+    if (!postsCtx) return { count: null, days: w.soldAtReady ? w.days : null, allShown: null };
+    // 「기간 지나 앱 목록 밖」의 빼기 기준 = 앱 노출 식에서 판매완료 기간만 뺀 것(활성 주제·삭제 아님 포함 — 재검토 2-6)
+    const allGroups = buildTradeAppVisibleAndGroups(postsCtx.activeTradeCategoryIds, "1970-01-01T00:00:00.000Z");
+    let allQ = visible(head("posts")).eq("status", "sold");
+    if (allGroups) applyPostgrestAndGroup(allQ, `(${allGroups.join(",")})`);
+    else allQ = allQ.eq("id", "00000000-0000-0000-0000-000000000000");
+    const allShown = await headCount(allQ, errors, "shown_sold_all");
     const groups = buildTradeAppVisibleAndGroups(postsCtx.activeTradeCategoryIds, w.soldAtReady ? w.sinceIso : null);
     if (!groups) return { count: 0, days: w.soldAtReady ? w.days : null, allShown };
     const q = visible(head("posts")).eq("status", "sold");

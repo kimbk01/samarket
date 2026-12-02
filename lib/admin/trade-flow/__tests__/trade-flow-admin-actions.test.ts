@@ -165,7 +165,7 @@ describe("완료 확정 — B-4 분쟁 거래도 관리자가 확정", () => {
   it("dispute → buyer_confirmed (같은 상태 조건으로 갱신) · 감사 before=dispute", async () => {
     handler = (c) => {
       if (c.table === "product_chats" && c.op === "select")
-        return { data: { id: "pc1", trade_flow_status: "dispute", post_id: "p1", buyer_id: "b1", seller_id: "s1", community_messenger_room_id: "cm1" }, error: null };
+        return { data: { id: "pc1", trade_flow_status: "dispute", post_id: "p1", buyer_id: "b1", seller_id: "s1", community_messenger_room_id: "cm1", seller_completed_at: "2026-06-08T09:56:06Z" }, error: null };
       if (c.table === "product_chats" && c.op === "update") return { data: [{ id: "pc1" }], error: null };
       return { data: [], error: null };
     };
@@ -176,6 +176,16 @@ describe("완료 확정 — B-4 분쟁 거래도 관리자가 확정", () => {
     expect(upd?.filters).toContainEqual(["eq", "trade_flow_status", "dispute"]);
     const audit = calls.find((c) => c.table === "audit_logs" && c.op === "insert")?.payload as Record<string, unknown>;
     expect(audit.before_json).toEqual({ trade_flow_status: "dispute" });
+  });
+
+  it("판매자 완료 없는 분쟁(대화 중 구매자 문제 신고)은 확정 불가 409 · 갱신 없음", async () => {
+    handler = (c) =>
+      c.table === "product_chats" && c.op === "select"
+        ? { data: { id: "pc1", trade_flow_status: "dispute", post_id: "p1", buyer_id: "b1", seller_id: "s1", community_messenger_room_id: "cm1", seller_completed_at: null }, error: null }
+        : { data: [], error: null };
+    const res = await confirmPOST(post("/api/admin/trade-flow/confirm-buyer", { roomId: "pc1", reason: "구매자 수령 확인" }));
+    expect(res.status).toBe(409);
+    expect(calls.some((c) => c.table === "product_chats" && c.op === "update")).toBe(false);
   });
 
   it("대화 중 거래는 확정 불가(409) · 사유 없으면 400", async () => {

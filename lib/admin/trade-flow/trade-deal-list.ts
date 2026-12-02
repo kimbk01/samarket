@@ -15,7 +15,6 @@ import { labelFromDisplayAndUsername } from "@/lib/users/user-label";
 import { manilaDateRangeToUtc } from "@/lib/admin/metrics/manila-period";
 import { escapeAdminIlike, sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
 import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-list-page";
-import { TRADE_ADMIN_OPEN_REPORT_STATUSES } from "@/lib/admin/trade-admin/trade-posts-query";
 import {
   TRADE_DEAL_TABS,
   TRADE_DEAL_TAB_FLOW_STATUSES,
@@ -95,7 +94,6 @@ export type TradeDealRow = {
   /** 신고 링크가 거르는 방 번호 (거래방 또는 메신저 방) */
   reportTargetId: string;
   reportCount: number;
-  openReportCount: number;
 };
 
 export type TradeDealRepLog = {
@@ -248,9 +246,7 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
     roomIds.length
       ? (sb as any).from("transaction_reviews").select("room_id, role_type, public_review_type, is_hidden_by_admin").in("room_id", roomIds)
       : Promise.resolve({ data: [] }),
-    roomIds.length
-      ? (sb as any).from("reports").select("id, room_id, status").in("room_id", [...roomIds, ...cmIds])
-      : Promise.resolve({ data: [] }),
+    roomIds.length ? loadTradeDealChatReportHits(sb, [...roomIds, ...cmIds]) : Promise.resolve({ data: [] }),
     loadTradeDealMembers(sb, sessList.flatMap((r) => [String(r.seller_id ?? ""), String(r.buyer_id ?? "")])),
     (sb as any)
       .from("reputation_logs")
@@ -271,15 +267,10 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
     list.push({ role: String(row.role_type ?? ""), type: String(row.public_review_type ?? ""), hidden: row.is_hidden_by_admin === true });
     reviewsByRoom.set(rid, list);
   }
-  const openStatuses = new Set<string>(TRADE_ADMIN_OPEN_REPORT_STATUSES);
-  const reportsByRoom = new Map<string, { total: number; open: number }>();
-  for (const row of (reportsRes?.data ?? []) as Record<string, unknown>[]) {
-    const rid = String(row.room_id ?? "");
-    if (!rid) continue;
-    const cur = reportsByRoom.get(rid) ?? { total: 0, open: 0 };
-    cur.total += 1;
-    if (openStatuses.has(String(row.status ?? ""))) cur.open += 1;
-    reportsByRoom.set(rid, cur);
+  // 신고 = 링크가 여는 채팅 신고 큐(domain=trade, target=방 번호)와 같은 원천·같은 일치 조건 (재검토 2-2)
+  const reportsByRoom = new Map<string, number>();
+  for (const row of (reportsRes?.data ?? []) as { key: string }[]) {
+    reportsByRoom.set(row.key, (reportsByRoom.get(row.key) ?? 0) + 1);
   }
 
   const member = (id: string): TradeDealMember => members.get(id) ?? { id, label: "", withdrawn: true };
@@ -288,8 +279,8 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
     const postId = String(r.post_id ?? "");
     const post = postById.get(postId);
     const cm = str(r.community_messenger_room_id);
-    const a = reportsByRoom.get(id) ?? { total: 0, open: 0 };
-    const b = cm && cm !== id ? reportsByRoom.get(cm) ?? { total: 0, open: 0 } : { total: 0, open: 0 };
+    const a = reportsByRoom.get(id) ?? 0;
+    const b = cm && cm !== id ? reportsByRoom.get(cm) ?? 0 : 0;
     return {
       id,
       postId,
@@ -304,9 +295,8 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
       reviews: reviewsByRoom.get(id) ?? [],
       // 신고 칸 = 링크(거래 신고 › 거래 채팅 탭 target=방 번호)가 여는 목록과 같은 한 방 기준 (재감사 R-2).
       // 거래방 번호(구매자 문제 신고) 우선, 없으면 메신저 방 번호.
-      reportTargetId: a.total > 0 || !cm || b.total === 0 ? id : cm,
-      reportCount: a.total > 0 || !cm || b.total === 0 ? a.total : b.total,
-      openReportCount: a.total > 0 || !cm || b.total === 0 ? a.open : b.open,
+      reportTargetId: a > 0 || !cm || b === 0 ? id : cm,
+      reportCount: a > 0 || !cm || b === 0 ? a : b,
     };
   });
 
@@ -341,3 +331,53 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
   };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+
+/**
+ * 거래 내역 「신고」 칸 — 채팅 신고 큐 RPC `admin_chat_report_queue_page`(p_target) 와 같은 원천·같은 일치 조건:
+ * · community_messenger_reports.room_id · chat_reports.room_id (예전 거래 채팅 신고)
+ * · reports(target_type chat_room·chat_message) 의 room_id 또는 target_id.
+ * 방 번호(거래방·메신저 방) 하나당 줄 하나({ key }) 를 돌려준다. 1000행씩 끝까지 읽는다.
+ */
+async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<{ data: { key: string }[] }> {
+  const want = new Set(ids);
+  const out: { key: string }[] = [];
+  const PAGE = 1000;
+  const readAll = async (build: (from: number, to: number) => any): Promise<Record<string, unknown>[]> => {
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await build(from, from + PAGE - 1);
+      if (error) return rows;
+      const got = (data ?? []) as Record<string, unknown>[];
+      rows.push(...got);
+      if (got.length < PAGE) break;
+    }
+    return rows;
+  };
+  const db = sb as any;
+  const list = ids.join(",");
+  const [cm, legacy, rep] = await Promise.all([
+    readAll((f, t) => db.from("community_messenger_reports").select("id, room_id").in("room_id", ids).order("id").range(f, t)),
+    readAll((f, t) => db.from("chat_reports").select("id, room_id").in("room_id", ids).order("id").range(f, t)),
+    readAll((f, t) =>
+      db
+        .from("reports")
+        .select("id, room_id, target_id")
+        .in("target_type", ["chat_room", "chat_message"])
+        .or(`room_id.in.(${list}),target_id.in.(${list})`)
+        .order("id")
+        .range(f, t)
+    ),
+  ]);
+  for (const r of [...cm, ...legacy]) {
+    const k = String(r.room_id ?? "");
+    if (want.has(k)) out.push({ key: k });
+  }
+  for (const r of rep) {
+    const room = String(r.room_id ?? "");
+    const target = String(r.target_id ?? "");
+    const k = want.has(room) ? room : want.has(target) ? target : "";
+    if (k) out.push({ key: k });
+  }
+  return { data: out };
+}

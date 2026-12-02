@@ -40,6 +40,7 @@ type LedgerRow = TradeLedgerRow;
 
 /** 관리자 지급 줄을 한 번에 읽는 최대 수 — 넘으면 오류(잘린 합계를 보여 주지 않는다) */
 const MANUAL_ROW_CAP = 5000;
+const MANUAL_PAGE = 1000;
 /** 원장 목록 RPC 1회 최대 줄 수 (DB 함수가 100 으로 자른다) */
 const RPC_PAGE_MAX = 100;
 const LEDGER_COLS = "id, user_id, entry_type, amount, balance_after, related_type, related_id, description, actor_type, actor_id, created_at";
@@ -91,25 +92,32 @@ export async function GET(req: NextRequest) {
     sb.rpc("admin_point_ledger_domain_page", { ...rpcBase, p_related_types: [...types], p_limit: lim, p_offset: off });
 
   const loadManual = async (scope: "trade" | "unscoped"): Promise<{ ok: true; rows: LedgerRow[] } | { ok: false; error: string; status: number }> => {
-    let q = sb
-      .from("point_ledger")
-      .select(LEDGER_COLS, { count: "exact" })
-      .eq("related_type", "admin_manual");
-    q =
-      scope === "trade"
-        ? q.like("related_id", `${TRADE_ADMIN_MANUAL_ID_PREFIX}%`)
-        : q.or(`related_id.is.null,related_id.not.like."${TRADE_ADMIN_MANUAL_ID_PREFIX}*"`);
-    if (userId) q = q.eq("user_id", userId);
-    if (entryType) q = q.eq("entry_type", entryType);
-    if (period.fromIso) q = q.gte("created_at", period.fromIso);
-    if (period.toIso) q = q.lt("created_at", period.toIso);
-    const { data, error, count } = await q
-      .order("created_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(0, MANUAL_ROW_CAP - 1);
-    if (error) return { ok: false, error: error.message, status: 500 };
-    if ((count ?? 0) > MANUAL_ROW_CAP) return { ok: false, error: "ledger_too_large", status: 500 };
-    return { ok: true, rows: (data ?? []) as unknown as LedgerRow[] };
+    const build = () => {
+      let q = sb
+        .from("point_ledger")
+        .select(LEDGER_COLS, { count: "exact" })
+        .eq("related_type", "admin_manual");
+      q =
+        scope === "trade"
+          ? q.like("related_id", `${TRADE_ADMIN_MANUAL_ID_PREFIX}%`)
+          : q.or(`related_id.is.null,related_id.not.like."${TRADE_ADMIN_MANUAL_ID_PREFIX}*"`);
+      if (userId) q = q.eq("user_id", userId);
+      if (entryType) q = q.eq("entry_type", entryType);
+      if (period.fromIso) q = q.gte("created_at", period.fromIso);
+      if (period.toIso) q = q.lt("created_at", period.toIso);
+      return q.order("created_at", { ascending: false }).order("id", { ascending: false });
+    };
+    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 읽는다 (재검토 2-5). 전체가 상한을 넘으면 잘린 합계를 보여 주지 않고 실패.
+    const rows: LedgerRow[] = [];
+    for (let from = 0; from < MANUAL_ROW_CAP; from += MANUAL_PAGE) {
+      const { data, error, count } = await build().range(from, Math.min(from + MANUAL_PAGE, MANUAL_ROW_CAP) - 1);
+      if (error) return { ok: false, error: error.message, status: 500 };
+      if ((count ?? 0) > MANUAL_ROW_CAP) return { ok: false, error: "ledger_too_large", status: 500 };
+      const got = (data ?? []) as unknown as LedgerRow[];
+      rows.push(...got);
+      if (got.length < MANUAL_PAGE || rows.length >= (count ?? 0)) break;
+    }
+    return { ok: true, rows };
   };
 
   let rows: LedgerRow[];

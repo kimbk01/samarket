@@ -36,7 +36,7 @@ const TABLE_SCOPES = Object.keys(TRADE_REPORT_SCOPE_TARGET_TYPES) as TradeReport
  * query: scope(post|user — 없으면 거래글+회원) · tab(open|sanctioned|rejected|all) · targetType · targetId · reporterId · sellerId ·
  *        period/from/to(접수일) · limit · offset
  * 마켓 범위 = `applyTradeReportScopeFilter` (재감사 v2 R-1 · 대시보드 신고 숫자와 같은 함수). 피드 광고·댓글·채팅 신고는 나오지 않는다.
- * 응답 `scopeCounts` = 위 탭(거래글·회원) 건수 — 상태 탭 「전체」 + 같은 거름 기준.
+ * 응답 `scopeCounts` = 위 탭(거래글·회원) 건수 — 지금 상태 탭 + 같은 거름 기준.
  */
 export async function GET(req: NextRequest) {
   const admin = await requireTradeAdmin();
@@ -105,7 +105,8 @@ export async function GET(req: NextRequest) {
       .order("id", { ascending: false })
       .range(offset, offset + limit - 1),
     ...TRADE_REPORT_TABS.map((t) => base(t, true)),
-    ...TABLE_SCOPES.map((sc) => base("all", true, sc)),
+    // 위 탭 건수 = 지금 상태 탭 기준 (대시보드 「처리할 거래 신고」 거래글·회원 나눔과 같은 숫자 — 재검토 2-10)
+    ...TABLE_SCOPES.map((sc) => base(tab, true, sc)),
   ]);
   const scopeCountRes = counts.slice(TRADE_REPORT_TABS.length);
   if (list.error) return NextResponse.json({ ok: false, error: list.error.message }, { status: 500 });

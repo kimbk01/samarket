@@ -385,10 +385,12 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     // 신고 칸 = 링크(거래 채팅 탭 target=한 방)가 여는 목록과 같은 한 방 기준 — 거래방(구매자 문제 신고) 우선 (재검토 2)
     expect(row.reportTargetId).toBe("pc1");
     expect(row.reportCount).toBe(1);
-    expect(row.openReportCount).toBe(0);
     expect(row.messengerRoomId).toBe("cm1");
+    // 채팅 신고 큐와 같은 원천: reports 는 채팅 대상(chat_room·chat_message)만, room_id 또는 target_id 일치
     const rep = calls.find((c) => c.table === "reports");
-    expect(rep?.filters).toContainEqual(["in", "room_id", ["pc1", "cm1"]]);
+    expect(rep?.filters).toContainEqual(["in", "target_type", ["chat_room", "chat_message"]]);
+    expect(calls.some((c) => c.table === "community_messenger_reports")).toBe(true);
+    expect(calls.some((c) => c.table === "chat_reports")).toBe(true);
   });
 
   it("주제·제목 거름 → 거래글 id 로 in · 판매자 이름 → profiles 후보 · 기간 = 판매자 완료 PHT", async () => {
