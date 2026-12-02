@@ -167,6 +167,8 @@ function AdminBusinessListPageInner() {
     filters.sort,
     filters.kind,
     filters.visible,
+    // 재감사 D-3: 「실매장/전체」 범위를 바꾸면 1쪽부터
+    filters.scope,
   ]);
 
   const qs = useMemo(() => {

@@ -4,6 +4,7 @@
  * 결과는 `{ ok, code }` 만 — 문구는 `deliveryMenuAdminErrorText`.
  */
 
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import type {
   DeliveryMenuAdminDefault,
   DeliveryMenuAdminRow,
@@ -156,5 +157,6 @@ export function deliveryMenuAdminErrorText(code: string, ko: boolean): string {
   };
   const hit = map[code];
   if (hit) return translateBy(ko ? "ko" : "en", hit);
-  return translateBy(ko ? "ko" : "en", "admin_stores_could_not_save_2", { code });
+  // 재감사: 모르는 코드는 영어 원문 대신 운영자 문구
+  return adminOperatorErrorMessage(code, ko);
 }

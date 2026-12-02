@@ -16,6 +16,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { APP_NOTICE_AUDIENCE_LABEL_KEY } from "@/lib/notices/app-notice-audience";
 import {
@@ -59,11 +60,12 @@ export function AdminStoreOwnerNoticesPage() {
   /** 작성·수정 화면에서 저장 + 사장님 알림 후 넘어온 결과 (`?notified=대상.성공.실패` · `?notify_error=코드`) */
   const notifyMsg = useMemo(() => {
     const failCode = (searchParams?.get("notify_error") ?? "").trim().slice(0, 60);
-    if (failCode) return t("admin_app_notice_notify_owners_failed", { code: failCode });
+    // 재감사 D-6: 영어 오류 코드 대신 운영자 문구
+    if (failCode) return t("admin_app_notice_notify_owners_failed", { code: adminOperatorErrorMessage(failCode, ko) });
     const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(searchParams?.get("notified") ?? "");
     if (!m) return null;
     return t("admin_app_notice_notify_owners_result", { recipients: m[1], sent: m[2], failed: m[3] });
-  }, [searchParams, t]);
+  }, [searchParams, t, ko]);
 
   useEffect(() => {
     let cancelled = false;
@@ -238,8 +240,9 @@ export function AdminStoreOwnerNoticesPage() {
                   </td>
                   <td className={`${TD} whitespace-nowrap`}>
                     <div className="flex flex-wrap gap-1.5">
+                      {/* 재감사 D-10: 쓰기 권한 없으면 같은 화면을 「보기」로 (본문 확인 길 유지) */}
                       <AdminActionLink href={adminOwnerNoticeEditPath(r.id)} variant="ghost" size="sm">
-                        {t("admin_dipick_v2_notice_edit")}
+                        {writeAction.allowed ? t("admin_dipick_v2_notice_edit") : t("admin_dipick_v2_notice_view")}
                       </AdminActionLink>
                       {writeAction.allowed && r.publishState !== "archived" ? (
                         <AdminActionButton

@@ -84,6 +84,7 @@ function healthBannerKey(code: string): MessageKey | null {
       return "admin_del_ops_health_stale_pending";
     case "stuck_orders_detected":
       return "admin_del_ops_health_stuck_orders";
+    // 건강 점검 함수가 아직 이 코드를 낸다(3일 넘은 보류 정산 행) — 안내 유지 (재감사 독립 검토 결함 2)
     case "held_settlement_stale":
       return "admin_del_ops_health_held_settlement_stale";
     case "auto_actions_disabled":
@@ -95,7 +96,8 @@ function healthBannerKey(code: string): MessageKey | null {
 
 function healthBannerLabel(code: string, t: Translate): string {
   const key = healthBannerKey(code);
-  return key ? t(key) : code;
+  // 재감사 D-8: 모르는 상태 코드는 영어 원문 대신 일반 안내 (운영자 화면에 코드 노출 금지).
+  return key ? t(key) : t("admin_del_ops_health_other");
 }
 
 function MiniBarList(props: {

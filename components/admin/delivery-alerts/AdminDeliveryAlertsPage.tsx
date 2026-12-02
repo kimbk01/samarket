@@ -282,6 +282,8 @@ function AdminDeliveryAlertsPageInner() {
     avg_handle_minutes_today_mine: null,
   });
   const [operators, setOperators] = useState<OperatorRow[]>([]);
+  /** 재감사 D-5: 담당자 목록 조회 실패를 빈 목록처럼 보이지 않게 */
+  const [operatorsFailed, setOperatorsFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status?: number } | null>(null);
   const [result, setResult] = useState<ResultState>(null);
@@ -296,12 +298,20 @@ function AdminDeliveryAlertsPageInner() {
 
   useEffect(() => {
     void fetch("/api/admin/delivery-operation-alerts/operators", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        const list = Array.isArray(d?.operators) ? d.operators : [];
-        setOperators(list.filter((x: unknown): x is OperatorRow => x != null && typeof x === "object"));
+      .then(async (r) => {
+        const d = await r.json().catch(() => null);
+        if (!r.ok || !Array.isArray(d?.operators)) {
+          setOperatorsFailed(true);
+          setOperators([]);
+          return;
+        }
+        setOperatorsFailed(false);
+        setOperators((d.operators as unknown[]).filter((x: unknown): x is OperatorRow => x != null && typeof x === "object"));
       })
-      .catch(() => setOperators([]));
+      .catch(() => {
+        setOperatorsFailed(true);
+        setOperators([]);
+      });
   }, []);
 
   const load = useCallback((opts?: { silent?: boolean }) => {
@@ -932,6 +942,9 @@ function AdminDeliveryAlertsPageInner() {
               {ev.event_status !== "resolved" ? (
                 <section className="space-y-2">
                   <h3 className="sam-text-helper font-semibold text-sam-fg">{t("admin_del_alert_th_assignee")}</h3>
+                  {operatorsFailed ? (
+                    <p role="alert" className="sam-text-helper text-sam-danger">{t("admin_del_alert_operators_load_failed")}</p>
+                  ) : null}
                   <select
                     className="sam-input h-9 w-full"
                     value={assignPick[ev.id] ?? ""}

@@ -11,6 +11,22 @@ export const AUTO_ACTION_TYPE_KEYS: Record<string, MessageKey> = {
   auto_mute: "admin_del_alert_auto_mute",
 };
 
+/** 재감사 D-7: 배달 경고 처리 기록 종류 (`delivery_operation_alert_event_logs.action_type`) — 영어 원문 노출 금지. */
+export const DELIVERY_ALERT_LOG_ACTION_KEYS: Record<string, MessageKey> = {
+  created: "admin_del_alert_log_act_created",
+  acknowledged: "admin_del_alert_log_act_acknowledged",
+  assigned: "admin_del_alert_log_act_assigned",
+  unassigned: "admin_del_alert_log_act_unassigned",
+  escalated: "admin_del_alert_log_act_escalated",
+  muted: "admin_del_alert_log_act_muted",
+  resolved: "admin_del_alert_log_act_resolved",
+  auto_resolved: "admin_del_alert_log_act_auto_resolved",
+  status_changed: "admin_del_alert_log_act_status_changed",
+  note_updated: "admin_del_alert_log_act_note_updated",
+  repeated: "admin_del_alert_log_act_repeated",
+  auto_action: "admin_del_alert_log_act_auto_action",
+};
+
 export const DELIVERY_ALERT_BANNER_KEYS: Record<string, MessageKey> = {
   kill_switch_off: "admin_del_alert_banner_kill_switch_off",
   dangerous_instant_execution_risk: "admin_del_alert_banner_dangerous_instant",

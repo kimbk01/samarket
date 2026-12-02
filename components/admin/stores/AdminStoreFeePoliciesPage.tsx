@@ -798,7 +798,7 @@ function AdminStoreFeePoliciesPageInner() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <AdminPageHeader titleKey="admin_page_store_fee_policies" />
+          <AdminPageHeader titleKey="admin_page_store_fee_policies" descriptionKey="admin_dipick_v2_fee_policies_desc" />
           <p className="mt-1 sam-text-body-secondary text-sam-muted">{t("admin_stores_fee_desc")}</p>
         </div>
         <AdminActionButton variant="secondary" disabled={loading || busy} onClick={() => void load()}>

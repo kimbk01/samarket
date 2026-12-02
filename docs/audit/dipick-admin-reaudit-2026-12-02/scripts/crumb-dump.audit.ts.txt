@@ -1,0 +1,26 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { adminMenu, type AdminMenuItem } from "@/components/admin/admin-menu";
+import { listAdminWorkspaces, resolveActiveWorkspace, resolveAdminBreadcrumb } from "@/lib/admin/admin-workspace-routing";
+
+it("dump", () => {
+  const rows: string[] = [];
+  const ws = listAdminWorkspaces("master" as never, adminMenu);
+  for (const w of ws) {
+    const walk = (nodes: AdminMenuItem[], chain: string[]) => {
+      for (const n of nodes) {
+        const c = [...chain, n.key];
+        if (n.path) {
+          const active = resolveActiveWorkspace(n.path, "master" as never, adminMenu, w.id);
+          const crumbs = resolveAdminBreadcrumb(n.path, active);
+          const last = crumbs[crumbs.length - 1];
+          const ok = last.key === n.key && active.id === w.id;
+          rows.push([ok ? "OK" : "FAIL", w.id, active.id, n.key, n.path, crumbs.map((x) => x.key).join(" > "), (n as {sidebarPublic?: boolean}).sidebarPublic === false ? "hidden" : ""].join("\t"));
+        }
+        if (n.children?.length) walk(n.children, c);
+      }
+    };
+    walk(w.item.children ?? [], [w.key]);
+  }
+  writeFileSync(process.env.OUT!, rows.join("\n"));
+});
