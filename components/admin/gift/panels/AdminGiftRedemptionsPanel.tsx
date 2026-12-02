@@ -13,6 +13,11 @@ import { buildAdminGiftOpsHref } from "@/lib/gift-certificate/admin-gift-ops-tab
 import { Sam } from "@/lib/ui/css-vars";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
+import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type Row = {
   id: string;
@@ -33,12 +38,13 @@ type Row = {
   recognitionState: string;
 };
 
-const FILTERS = [
-  { id: "all", ko: "전체", en: "All" },
-  { id: "pending", ko: "주문 진행 / 확정 대기", en: "Pending recognition" },
-  { id: "recognized", ko: "수익 확정", en: "Recognized" },
-  { id: "reversed", ko: "환불/역분개", en: "Refund / reversal" },
-] as const;
+/** 사용 내역 거름 — 이름은 카탈로그 키 (플랫폼 감사 v3 · 인라인 ko/en 짝 삭제) */
+const FILTERS: readonly { id: string; labelKey: MessageKey }[] = [
+  { id: "all", labelKey: "gift_ops_red_filter_all" },
+  { id: "pending", labelKey: "gift_ops_red_filter_pending" },
+  { id: "recognized", labelKey: "gift_ops_red_filter_recognized" },
+  { id: "reversed", labelKey: "gift_ops_red_filter_reversed" },
+];
 
 function dt(v: string): string {
   try {
@@ -50,23 +56,26 @@ function dt(v: string): string {
 
 export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: string; q: string }) {
   const { safeT, language } = useI18n();
+  const ko = language !== "en";
   const router = useRouter();
   const activeFilter = FILTERS.some((f) => f.id === filter) ? filter : "all";
   const [q, setQ] = useState(initialQ);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<AdminListPageSize>(20);
+  const [total, setTotal] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [state, setState] = useState<"loading" | "error" | "empty" | "data">("loading");
 
   const load = useCallback(async () => {
     setState("loading");
     try {
-      const qs = new URLSearchParams();
-      qs.set("filter", activeFilter);
-      if (q.trim()) qs.set("q", q.trim());
-      const res = await fetch(`/api/admin/gift-certificates/redemptions?${qs.toString()}`, {
+      // 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 300건 상한)
+      const qs = buildAdminGiftListQuery({ page, size, q, extra: { filter: activeFilter } });
+      const res = await fetch(`/api/admin/gift-certificates/redemptions?${qs}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; redemptions?: Row[] };
+      const json = (await res.json()) as { ok?: boolean; redemptions?: Row[]; total?: number };
       if (!res.ok || !json.ok) {
         setRows([]);
         setState("error");
@@ -74,12 +83,13 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
       }
       const list = json.redemptions ?? [];
       setRows(list);
+      setTotal(typeof json.total === "number" ? json.total : list.length);
       setState(list.length === 0 ? "empty" : "data");
     } catch {
       setRows([]);
       setState("error");
     }
-  }, [activeFilter, q]);
+  }, [activeFilter, page, q, size]);
 
   useEffect(() => {
     void load();
@@ -101,40 +111,20 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
             ].join(" ")}
             data-redemption-filter={f.id}
           >
-            {safeT(
-              (
-                {
-                  all: "gift_ops_red_filter_all",
-                  pending: "gift_ops_red_filter_pending",
-                  recognized: "gift_ops_red_filter_recognized",
-                  reversed: "gift_ops_red_filter_reversed",
-                } as const
-              )[f.id])}
+            {safeT(f.labelKey)}
           </Link>
         ))}
       </div>
-      <div className="flex gap-2">
-        <input
-          className="min-w-0 flex-1 rounded-ui-rect border border-sam-border px-3 py-2 text-sm"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={safeT("gift_ops_usage_search_ph")}
-        />
-        <AdminActionButton
-          type="button"
-          variant="primary"
-          onClick={() =>
-            router.push(
-              buildAdminGiftOpsHref({
-                tab: "usage",
-                extra: { filter: activeFilter, q: q.trim() || null },
-              })
-            )
-          }
-        >
-          {adminCta("search", language !== "en")}
-        </AdminActionButton>
-      </div>
+      <AdminGiftListSearch
+        ko={ko}
+        value={q}
+        placeholder={safeT("gift_ops_usage_search_ph")}
+        onSubmit={(next) => {
+          setPage(1);
+          setQ(next);
+          router.replace(buildAdminGiftOpsHref({ tab: "redemptions", extra: { filter: activeFilter, q: next || null } }));
+        }}
+      />
 
       {state === "loading" ? <p className="text-sm text-sam-muted">…</p> : null}
       {state === "error" ? (
@@ -237,6 +227,17 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
               </li>
             ))}
           </ul>
+          <AdminPagination
+            ko={ko}
+            page={page}
+            size={size}
+            total={total}
+            onPageChange={setPage}
+            onSizeChange={(next) => {
+              setSize(next);
+              setPage(1);
+            }}
+          />
         </>
       ) : null}
     </div>

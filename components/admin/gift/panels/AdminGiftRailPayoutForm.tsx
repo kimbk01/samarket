@@ -3,6 +3,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
+import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import {
@@ -57,6 +61,11 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
   const pick = (c: { ko: string; en: string }) => (ko ? c.ko : c.en);
   const [summary, setSummary] = useState<GiftRailPayoutSummary | null>(null);
   const [rows, setRows] = useState<PayoutRow[]>([]);
+  // 지급 기록 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 50건 상한)
+  const [histQ, setHistQ] = useState("");
+  const [histPage, setHistPage] = useState(1);
+  const [histSize, setHistSize] = useState<AdminListPageSize>(20);
+  const [histTotal, setHistTotal] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<GiftRailPayoutMethod>("bank_transfer");
@@ -71,21 +80,23 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const res = await fetch(`/api/admin/gift-certificates/payouts?storeId=${encodeURIComponent(storeId)}`, {
+      const qs = buildAdminGiftListQuery({ page: histPage, size: histSize, q: histQ, extra: { storeId } });
+      const res = await fetch(`/api/admin/gift-certificates/payouts?${qs}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string; summary?: GiftRailPayoutSummary; payouts?: PayoutRow[] };
+      const json = (await res.json()) as { ok?: boolean; error?: string; summary?: GiftRailPayoutSummary; payouts?: PayoutRow[]; total?: number };
       if (!res.ok || !json.ok || !json.summary) {
         setLoadError(json.error ?? "load_failed");
         return;
       }
       setSummary(json.summary);
       setRows(json.payouts ?? []);
+      setHistTotal(typeof json.total === "number" ? json.total : (json.payouts ?? []).length);
     } catch {
       setLoadError("load_failed");
     }
-  }, [storeId]);
+  }, [histPage, histQ, histSize, storeId]);
 
   useEffect(() => {
     void load();
@@ -245,6 +256,17 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
         <p className={`text-xs ${message.tone === "ok" ? "text-sam-success" : "text-sam-danger"}`}>{message.text}</p>
       ) : null}
 
+      {rows.length > 0 || histQ ? (
+        <AdminGiftListSearch
+          ko={ko}
+          value={histQ}
+          placeholder={t("gift_ops_payout_ref_search_ph")}
+          onSubmit={(next) => {
+            setHistPage(1);
+            setHistQ(next);
+          }}
+        />
+      ) : null}
       {rows.length > 0 ? (
         <ul className="space-y-1 text-xs" data-admin-gift-rail-payout-history="1">
           {rows.map((r) => (
@@ -257,6 +279,19 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
             </li>
           ))}
         </ul>
+      ) : null}
+      {rows.length > 0 ? (
+        <AdminPagination
+          ko={ko}
+          page={histPage}
+          size={histSize}
+          total={histTotal}
+          onPageChange={setHistPage}
+          onSizeChange={(next) => {
+            setHistSize(next);
+            setHistPage(1);
+          }}
+        />
       ) : null}
     </div>
   );

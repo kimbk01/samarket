@@ -117,7 +117,10 @@ function AdminStoreCouponControlPageInner() {
     setLoading(true);
     let url: string;
     if (role === "list" && q) {
-      url = `/api/admin/store-coupons?q=${encodeURIComponent(q)}`;
+      // 재감사 2026-12-02: 검색도 서버 쪽 넘김 (limit/offset + q)
+      const params = new URLSearchParams(listApiQuery);
+      params.set("q", q);
+      url = `/api/admin/store-coupons?${params.toString()}`;
     } else if (role === "list") {
       url = `/api/admin/store-coupons?${listApiQuery}`;
     } else {
@@ -429,7 +432,7 @@ function AdminStoreCouponControlPageInner() {
                 campaigns={campaigns}
                 onOpenDetail={goDetail}
                 total={total}
-                page={couponNumberQuery ? 1 : lq.query.page}
+                page={lq.query.page}
                 size={lq.query.size}
                 onPageChange={lq.setPage}
                 onSizeChange={lq.setSize}

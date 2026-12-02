@@ -14,6 +14,8 @@ import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminGiftRailPayoutForm } from "@/components/admin/gift/panels/AdminGiftRailPayoutForm";
+import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
+import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
 import { ADMIN_LIST_QUERY_DEFAULT_SIZE, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 
 type RevenueSummary = {
@@ -82,6 +84,11 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
   const [detailPage, setDetailPage] = useState(1);
   const [detailSize, setDetailSize] = useState<AdminListPageSize>(ADMIN_LIST_QUERY_DEFAULT_SIZE);
   const [detailTotal, setDetailTotal] = useState(0);
+  /** 매장별 금액 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 앞 100곳만) */
+  const [storeQ, setStoreQ] = useState("");
+  const [storePage, setStorePage] = useState(1);
+  const [storeSize, setStoreSize] = useState<AdminListPageSize>(ADMIN_LIST_QUERY_DEFAULT_SIZE);
+  const [storeTotal, setStoreTotal] = useState(0);
 
   const load = useCallback(async () => {
     setState("loading");
@@ -92,7 +99,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
           credentials: "include",
           cache: "no-store",
         }),
-        fetch("/api/admin/gift-certificates/stores", {
+        fetch(`/api/admin/gift-certificates/stores?${buildAdminGiftListQuery({ page: storePage, size: storeSize, q: storeQ })}`, {
           credentials: "include",
           cache: "no-store",
         }),
@@ -104,7 +111,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
           : Promise.resolve(null),
       ]);
       const revJson = (await revRes.json()) as { ok?: boolean; total?: number } & Partial<RevenueSummary>;
-      const storesJson = (await storesRes.json()) as { ok?: boolean; stores?: StoreRow[] };
+      const storesJson = (await storesRes.json()) as { ok?: boolean; stores?: StoreRow[]; total?: number };
       if (!revRes.ok || !revJson.ok || !storesRes.ok || !storesJson.ok) {
         setState("error");
         return;
@@ -121,6 +128,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
       });
       setDetailTotal(Math.max(0, Math.trunc(Number(revJson.total) || 0)));
       setStores(storesJson.stores ?? []);
+      setStoreTotal(typeof storesJson.total === "number" ? storesJson.total : (storesJson.stores ?? []).length);
       if (detailRes) {
         const dJson = (await detailRes.json()) as { ok?: boolean; store?: StoreDetail };
         setDetail(dJson.ok && dJson.store ? dJson.store : null);
@@ -131,7 +139,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
     } catch {
       setState("error");
     }
-  }, [storeId, detailPage, detailSize]);
+  }, [storeId, detailPage, detailSize, storePage, storeSize, storeQ]);
 
   useEffect(() => {
     void load();
@@ -240,6 +248,15 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
         <h2 className="text-base font-semibold">
           {safeT("gift_ops_store_settle")}
         </h2>
+        <AdminGiftListSearch
+          ko={language !== "en"}
+          value={storeQ}
+          placeholder={safeT("gift_ops_history_search_ph")}
+          onSubmit={(next) => {
+            setStorePage(1);
+            setStoreQ(next);
+          }}
+        />
         {state === "empty" ? (
           <p className="text-sm text-sam-muted">
             {safeT("gift_ops_store_empty")}
@@ -294,6 +311,19 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
             </tbody>
           </table>
         </div>
+        {stores.length > 0 ? (
+          <AdminPagination
+            ko={language !== "en"}
+            page={storePage}
+            size={storeSize}
+            total={storeTotal}
+            onPageChange={setStorePage}
+            onSizeChange={(next) => {
+              setStoreSize(next);
+              setStorePage(1);
+            }}
+          />
+        ) : null}
       </section>
 
       {detail ? (

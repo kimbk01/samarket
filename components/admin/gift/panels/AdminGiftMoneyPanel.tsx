@@ -307,29 +307,36 @@ function StoreCashConversions({
   routerPush: (href: string) => void;
 }) {
   const { safeT, language } = useI18n();
+  const ko = language !== "en";
   const [rows, setRows] = useState<ConversionRow[]>([]);
   const [detail, setDetail] = useState<ConversionRow | null>(null);
   const [state, setState] = useState<"loading" | "error" | "empty" | "data">("loading");
+  const [q, setQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<AdminListPageSize>(20);
+  const [total, setTotal] = useState(0);
 
   const loadList = useCallback(async () => {
     setState("loading");
     try {
-      const res = await fetch("/api/admin/gift-certificates/conversions", {
+      // 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 100건 상한)
+      const res = await fetch(`/api/admin/gift-certificates/conversions?${buildAdminGiftListQuery({ page, size, q })}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; conversions?: ConversionRow[] };
+      const json = (await res.json()) as { ok?: boolean; conversions?: ConversionRow[]; total?: number };
       if (!res.ok || !json.ok) {
         setState("error");
         return;
       }
       const list = json.conversions ?? [];
       setRows(list);
+      setTotal(typeof json.total === "number" ? json.total : list.length);
       setState(list.length === 0 ? "empty" : "data");
     } catch {
       setState("error");
     }
-  }, []);
+  }, [page, q, size]);
 
   const loadDetail = useCallback(async (requestId: string) => {
     const res = await fetch(`/api/admin/gift-certificates/conversions/${encodeURIComponent(requestId)}`, {
@@ -351,6 +358,15 @@ function StoreCashConversions({
 
   return (
     <div className="space-y-4" data-admin-gift-conversions-ops="1">
+      <AdminGiftListSearch
+        ko={ko}
+        value={q}
+        placeholder={safeT("gift_ops_history_search_ph")}
+        onSubmit={(next) => {
+          setPage(1);
+          setQ(next);
+        }}
+      />
       {state === "loading" ? <p className="text-sm text-sam-muted">…</p> : null}
       {state === "error" ? (
         <div className="space-y-2">
@@ -408,6 +424,19 @@ function StoreCashConversions({
             </li>
           ))}
         </ul>
+      ) : null}
+      {state === "data" ? (
+        <AdminPagination
+          ko={ko}
+          page={page}
+          size={size}
+          total={total}
+          onPageChange={setPage}
+          onSizeChange={(next) => {
+            setSize(next);
+            setPage(1);
+          }}
+        />
       ) : null}
 
       {id && detail ? (

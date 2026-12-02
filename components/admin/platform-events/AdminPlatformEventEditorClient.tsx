@@ -472,7 +472,8 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
   );
 
   /** 플랫폼 감사 v3 §3-1: 삭제 = 초안(한 번도 게시 안 함)만 · L3 사유 + 제목 재입력 · 서버도 초안만 허용 */
-  const canDeleteDraft = !isNew && draft.status === "draft" && !draft.publishedAt;
+  // 재감사 보완 (2026-12-02): 사장님 신청에서 만든 초안은 지우지 않는다 (서버도 409)
+  const canDeleteDraft = !isNew && draft.status === "draft" && !draft.publishedAt && !draft.sourceOwnerRequestId;
   const requestDelete = useCallback(async () => {
     if (!eventId || isNew) return;
     const ko = lang !== "en";
@@ -502,6 +503,8 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
             ? safeT("admin_pv3_event_delete_draft_only")
             : json.error === "event_delete_has_linked_channels"
               ? safeT("admin_pv3_event_delete_linked")
+              : json.error === "event_delete_owner_request_draft"
+                ? safeT("admin_pv3_event_delete_owner_request")
               : adminOperatorErrorMessage(json.error || "delete_failed", ko)
         );
         return;

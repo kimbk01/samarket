@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
  * 모든 숫자는 head-count(`count: "exact", head: true`) — 행을 읽지 않는다. 각 숫자는 그 칸이 여는 목록의 거름과 같은 조건:
  * - ownerRequestsPending : `platform_event_owner_requests.request_status IN (submitted, under_review)`
  *                          → `/admin/platform-event-owner-requests?status=pending`
- * - couponsPending       : `store_coupon_campaigns.lifecycle_state = 'requested'` (사장님이 신청해 관리자 승인을 기다리는 쿠폰)
+ * - couponsPending       : `store_coupon_campaigns.lifecycle_state in ('requested','draft')` — 쿠폰 목록 「대기」 거름과 같은 조건 (재감사 2026-12-02)
  *                          → `/admin/store-coupon-control?tab=list&status=pending`
  * - giftApplicationsPending : `gift_certificate_applications.status IN (submitted, under_review)`
  *                          → `/admin/gift-certificates?tab=applications&status=pending`
@@ -79,7 +79,7 @@ export async function GET(): Promise<NextResponse> {
         sb
           .from("store_coupon_campaigns")
           .select("id", { count: "exact", head: true })
-          .eq("lifecycle_state", "requested")
+          .in("lifecycle_state", ["requested", "draft"])
       ),
       canGift
         ? headCount(() =>

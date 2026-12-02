@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
@@ -14,6 +15,8 @@ import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import {
   PLATFORM_EVENT_OWNER_REQUEST_STATUSES,
+  isOwnerEventPromoPendingStatus,
+  normalizeOwnerEventPromoStatusFilter,
   type PlatformEventOwnerRequestRow,
 } from "@/lib/platform-event-owner-requests/types";
 import {
@@ -27,7 +30,9 @@ import { translateBy } from "@/lib/i18n/translate-by";
  * 목록 조건 (주소 보존) — 상태(+ `pending` = 제출·심사 중) · 매장 이름 검색(`q`) · 신청일(`from`/`to`). 모두 서버에서 거른다.
  * 플랫폼 운영 홈 「사장님 이벤트 신청 대기」 숫자 칸 = `?status=pending`.
  */
-const OWNER_REQUEST_FILTER_STATUSES = ["pending", ...PLATFORM_EVENT_OWNER_REQUEST_STATUSES] as const;
+/** 대기(제출·심사 중)는 `pending` 하나로만 고른다 — 두 값을 따로 두지 않는다 (재감사 2026-12-02) */
+const OWNER_REQUEST_NON_PENDING_STATUSES = PLATFORM_EVENT_OWNER_REQUEST_STATUSES.filter((s) => !isOwnerEventPromoPendingStatus(s));
+const OWNER_REQUEST_FILTER_STATUSES = ["pending", ...OWNER_REQUEST_NON_PENDING_STATUSES] as const;
 const OWNER_REQUEST_LIST_QUERY_CONFIG = { statuses: OWNER_REQUEST_FILTER_STATUSES };
 
 /** 상태 배지 색 — 대기(제출·심사 중) · 수정 요청 · 승인 · 반려·취소 · 초안 */
@@ -68,6 +73,15 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
   const lang = language === "en" ? "en" : "ko";
   const ko = lang !== "en";
   const lq = useAdminListQuery(OWNER_REQUEST_LIST_QUERY_CONFIG);
+  const searchParams = useSearchParams();
+  const rawStatus = searchParams.get("status");
+  /** 하위 호환: 옛 주소 `status=submitted,under_review`(또는 `submitted`·`under_review` 하나) → `pending` 으로 바꿔 둔다 */
+  useEffect(() => {
+    if (!rawStatus || rawStatus === "pending") return;
+    const normalized = normalizeOwnerEventPromoStatusFilter(rawStatus);
+    if (normalized === "pending" || isOwnerEventPromoPendingStatus(normalized)) lq.setStatus("pending");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 주소 값이 바뀔 때만
+  }, [rawStatus]);
   const [items, setItems] = useState<PlatformEventOwnerRequestRow[]>([]);
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -136,7 +150,7 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
           options: [
             { value: "", label: translateBy(lang, "admin_cm_filter_all_status") },
             { value: "pending", label: t("admin_pv3_owner_req_status_pending") },
-            ...PLATFORM_EVENT_OWNER_REQUEST_STATUSES.map((s) => ({
+            ...OWNER_REQUEST_NON_PENDING_STATUSES.map((s) => ({
               value: s,
               label: ownerRequestOperatorStatusLabel(resolveOwnerRequestOperatorStatus(s), lang),
             })),

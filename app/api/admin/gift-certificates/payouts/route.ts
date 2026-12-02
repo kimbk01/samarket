@@ -6,6 +6,7 @@ import {
   loadGiftRailPayoutSummary,
   payGiftRailToStore,
 } from "@/lib/gift-certificate/gift-rail-payout";
+import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,22 +18,27 @@ function s(v: unknown): string {
 /**
  * GET /api/admin/gift-certificates/payouts?storeId= — gift rail position (available / paid out) + recent payouts.
  * Owner D-2 option A: gift certificate merchant net is paid on the gift rail, never as Coin.
+ * 지급 기록은 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 50건 상한): `page`·`size`·`q`(지급 참조 번호) → `{ payouts, total }`.
  */
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
-  const storeId = s(new URL(req.url).searchParams.get("storeId"));
+  const sp = new URL(req.url).searchParams;
+  const storeId = s(sp.get("storeId"));
   if (!storeId) return NextResponse.json({ ok: false, error: "missing_store_id" }, { status: 400 });
+  const page = parseAdminGiftListPage(sp);
 
-  const [summary, { data: rows, error }] = await Promise.all([
-    loadGiftRailPayoutSummary(gate.sb, storeId),
-    gate.sb
-      .from(GIFT_RAIL_PAYOUTS_TABLE)
-      .select("id, amount, payout_method, payout_reference, payout_note, admin_user_id, available_before, available_after, created_at")
-      .eq("store_id", storeId)
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
+  let listQuery = gate.sb
+    .from(GIFT_RAIL_PAYOUTS_TABLE)
+    .select("id, amount, payout_method, payout_reference, payout_note, admin_user_id, available_before, available_after, created_at", {
+      count: "exact",
+    })
+    .eq("store_id", storeId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .range(page.from, page.to);
+  if (page.q) listQuery = listQuery.ilike("payout_reference", adminGiftIlikePattern(page.q));
+  const [summary, { data: rows, error, count }] = await Promise.all([loadGiftRailPayoutSummary(gate.sb, storeId), listQuery]);
   if (!summary) return NextResponse.json({ ok: false, error: "rpc_missing" }, { status: 503 });
   if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
 
@@ -50,6 +56,9 @@ export async function GET(req: NextRequest) {
       availableAfterPhp: Math.trunc(Number(r.available_after) || 0),
       createdAt: String(r.created_at ?? ""),
     })),
+    total: count ?? (rows ?? []).length,
+    page: page.page,
+    size: page.size,
   });
 }
 

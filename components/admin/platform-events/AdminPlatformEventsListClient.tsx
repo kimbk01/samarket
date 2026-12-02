@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -26,15 +26,19 @@ import { AdminManagementTableViewport } from "@/components/admin/management/Admi
 import { AdminDomainScopeSelect } from "@/components/admin/ui/AdminDomainScopeSelect";
 import { ADMIN_DOMAIN_SCOPE_QUERY_KEY } from "@/lib/admin/list-query/admin-domain-scope";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 
 type ListEventRow = PlatformEventRow & { channelSummary?: string; enabledChannels?: string[] };
 
 /** 목록 상태 거름 값 = API `status` (route.ts `EVENT_LIST_STATUSES`) */
-const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "ended", "archived"] as const;
+const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "paused", "ended", "archived"] as const;
 const EVENT_LIST_STATUS_LABEL: Record<(typeof EVENT_LIST_STATUSES)[number], MessageKey> = {
   draft: "admin_pv3_event_status_draft",
   live: "admin_pv3_event_status_live",
   scheduled: "admin_pv3_event_status_scheduled",
+  paused: "admin_promotion_status_paused",
   ended: "admin_pv3_event_status_ended",
   archived: "admin_pv3_event_status_archived",
 };
@@ -57,7 +61,7 @@ const EVENTS_LIST_QUERY_CONFIG = {
 
 /**
  * 이벤트 목록 (R7) — 서버 페이지(`limit`/`offset` → `total`) · 쪽·크기는 주소에 보존.
- * 거름 = 제목 검색 · 상태(초안/노출 중/예약/종료/보관) · 서비스 (플랫폼 감사 v3 §3-1). 불러오기 실패 시 직전 목록은 지우지 않는다.
+ * 거름 = 제목 검색 · 상태(초안/노출 중/예약/일시중지/종료/보관) · 서비스 (플랫폼 감사 v3 §3-1). 불러오기 실패 시 직전 목록은 지우지 않는다.
  * 표 = 제목 · 상태 · 기간 · 노출 채널 배지 · 출처(운영/매장 신청) · 수정일 · [상세]. (모든 행이 같던 「목적지」 열은 뺐다)
  */
 export function AdminPlatformEventsListClient() {
@@ -73,6 +77,75 @@ export function AdminPlatformEventsListClient() {
   const [error, setError] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const { refreshKey, apiQueryString } = lq;
+  /** 재감사 보완 (2026-12-02): 일괄 보관·노출 중지 — 선택한 행마다 기존 PATCH(`action`)를 부른다 (행마다 감사 기록) */
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkResult, setBulkResult] = useState<
+    { ok: true; message: string } | { ok: false; code: string; message?: string } | null
+  >(null);
+  const toggleRow = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const pageIds = events.filter((ev) => !ev.archivedAt).map((ev) => ev.id);
+  const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const togglePage = () =>
+    setSelected((prev) => {
+      if (allPageSelected) return new Set();
+      return new Set([...prev, ...pageIds]);
+    });
+  const runBulk = useCallback(
+    async (action: "archive" | "unpublish") => {
+      const ids = [...selected];
+      if (ids.length === 0 || !adminAction.allowed) return;
+      const confirmed = await confirmAdminAction({
+        action: "bulk",
+        ko,
+        title: t(action === "archive" ? "admin_pv3_event_bulk_archive_title" : "admin_pv3_event_bulk_stop_title", {
+          n: String(ids.length),
+        }),
+        description: t("admin_pv3_event_bulk_desc"),
+        confirmLabel: action === "archive" ? t("admin_event_editor_btn_archive") : promotionAdminActionLabel("PAUSE_STOP", lang),
+        destructive: action === "archive",
+      });
+      if (!confirmed.ok) return;
+      setBulkBusy(true);
+      setBulkResult(null);
+      let done = 0;
+      let lastError: string | null = null;
+      for (const id of ids) {
+        try {
+          const res = await fetch(`/api/admin/platform-events/${encodeURIComponent(id)}`, {
+            method: "PATCH",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action, reason: confirmed.reason ?? undefined }),
+          });
+          const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+          if (res.ok && json.ok) done += 1;
+          else lastError = res.status === 403 ? "forbidden" : json.error || "update_failed";
+        } catch {
+          lastError = "network_error";
+        }
+      }
+      setBulkBusy(false);
+      setSelected(new Set());
+      setBulkResult(
+        lastError
+          ? {
+              ok: false,
+              code: lastError,
+              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${adminOperatorErrorMessage(lastError, ko)}`,
+            }
+          : { ok: true, message: t("admin_pv3_event_bulk_done", { n: String(done) }) }
+      );
+      lq.refresh();
+    },
+    [selected, adminAction.allowed, ko, t, lang, lq]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -94,6 +167,7 @@ export function AdminPlatformEventsListClient() {
         }
         const rows = json.events ?? [];
         setEvents(rows);
+        setSelected(new Set());
         setTotal(typeof json.total === "number" ? json.total : rows.length);
         setLoaded(true);
       } catch {
@@ -190,10 +264,41 @@ export function AdminPlatformEventsListClient() {
         />
       ) : (
         <>
+        <AdminResultBanner ko={ko} result={bulkResult} onClose={() => setBulkResult(null)} />
+        <div className="flex flex-wrap items-center gap-2 text-[13px]" data-admin-event-bulk-bar="1">
+          <span className="text-sam-muted">{t("admin_pv3_event_bulk_selected", { n: String(selected.size) })}</span>
+          <AdminActionButton
+            variant="secondary"
+            size="sm"
+            disabled={selected.size === 0 || bulkBusy || !adminAction.allowed}
+            onClick={() => void runBulk("unpublish")}
+            data-admin-event-bulk="unpublish"
+          >
+            {promotionAdminActionLabel("PAUSE_STOP", lang)}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="danger"
+            size="sm"
+            disabled={selected.size === 0 || bulkBusy || !adminAction.allowed}
+            onClick={() => void runBulk("archive")}
+            data-admin-event-bulk="archive"
+          >
+            {t("admin_event_editor_btn_archive")}
+          </AdminActionButton>
+        </div>
         <AdminManagementTableViewport>
           <table className="min-w-full border-collapse text-[13px]" data-admin-event-table="1">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app text-left text-[12px] text-sam-muted">
+                <th className={`${TH} w-8`}>
+                  <input
+                    type="checkbox"
+                    aria-label={t("admin_pv3_event_bulk_select_page")}
+                    checked={allPageSelected}
+                    disabled={pageIds.length === 0}
+                    onChange={togglePage}
+                  />
+                </th>
                 <th className={TH}>{translateBy(lang, "admin_event")}</th>
                 <th className={TH}>{translateBy(lang, "admin_status")}</th>
                 <th className={TH}>{translateBy(lang, "admin_schedule")}</th>
@@ -217,6 +322,17 @@ export function AdminPlatformEventsListClient() {
                     data-admin-event-row={ev.id}
                     data-admin-op-status={op}
                   >
+                    <td className={`${TD} w-8`}>
+                      {ev.archivedAt ? null : (
+                        <input
+                          type="checkbox"
+                          aria-label={t("admin_pv3_event_bulk_select_row")}
+                          checked={selected.has(ev.id)}
+                          onChange={() => toggleRow(ev.id)}
+                          data-admin-event-select={ev.id}
+                        />
+                      )}
+                    </td>
                     <td className={`${TD} min-w-[220px]`}>
                       <Link
                         href={eventEditHref(ev.id)}

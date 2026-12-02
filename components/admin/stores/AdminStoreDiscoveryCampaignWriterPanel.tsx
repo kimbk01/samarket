@@ -2,7 +2,7 @@
 
 /**
  * 기획 프로모션 등록·수정 서랍 (플랫폼 감사 v3 §3-5 · 2026-12-02).
- * 매장은 이름으로 찾아 고른다(기존 `/api/admin/stores?q=` 재사용 — UUID 직접 입력 없음).
+ * 매장은 이름으로 찾아 고른다(기존 `/api/admin/stores?page&status=approved&q=` 재사용 — 승인된 매장만 · UUID 직접 입력 없음).
  * 저장 = POST/PATCH `/api/admin/store-discovery/campaigns` (business 키 · 수정은 expected_updated_at CAS).
  */
 
@@ -151,7 +151,9 @@ export function AdminStoreDiscoveryCampaignDrawer({
     if (!q) return;
     setErr(null);
     try {
-      const res = await fetch(`/api/admin/stores?q=${encodeURIComponent(q)}`, {
+      // 재감사 2026-12-02: 승인된 매장만 · 서버 검색(최근 300곳 안에서만 찾던 비페이지 응답을 쓰지 않음)
+      const params = new URLSearchParams({ page: "1", page_size: "20", status: "approved", q });
+      const res = await fetch(`/api/admin/stores?${params.toString()}`, {
         credentials: "include",
         cache: "no-store",
       });

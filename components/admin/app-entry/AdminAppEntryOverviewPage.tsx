@@ -296,7 +296,6 @@ export function AdminAppEntryOverviewPage() {
               <div className="space-y-3">
                 <p className="text-[12px] text-sam-muted">
                   {t("admin_app_entry_ov_installs_note", { days: data.installs.windowDays })}
-                  {data.installs.truncated ? ` · ${t("admin_app_entry_ov_installs_truncated", { limit: formatAdminNumber(data.installs.rowLimit) })}` : ""}
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                   <InstallTable platform="Android" rows={data.installs.android} />

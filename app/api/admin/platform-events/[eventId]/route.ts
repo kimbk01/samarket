@@ -230,6 +230,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
  * DELETE /api/admin/platform-events/[eventId] — 초안만 삭제 (플랫폼 감사 v3 §3-1 · Owner 「권장안대로 진행」 2026-12-02).
  * - 쓰기 키 = ads (PATCH 와 같음) · 처리 사유 필수(확인창 사유) · 감사 기록.
  * - 초안 아닌 글·한 번이라도 게시된 글(`published_at`)은 409 — 보관으로 처리한다.
+ * - 사장님 신청에서 만든 초안(`source_owner_request_id`)은 409 — 신청 기록과 연결돼 있어 보관만 한다.
  * - 노출 채널 캠페인이 연결된 초안은 409 — 연결 캠페인이 주인 없이 남지 않게 먼저 끈다.
  *   (노출 설정 행·방문 기록은 이벤트 삭제와 함께 DB 가 지운다 — ON DELETE CASCADE)
  */
@@ -250,14 +251,24 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
   }
   const { data: row, error: readErr } = await sb
     .from("platform_events")
-    .select("id, title, status, published_at")
+    .select("id, title, status, published_at, source_owner_request_id")
     .eq("id", id)
     .maybeSingle();
   if (readErr) return NextResponse.json({ ok: false, error: readErr.message }, { status: 500 });
   if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-  const ev = row as { id: string; title: string | null; status: string | null; published_at: string | null };
+  const ev = row as {
+    id: string;
+    title: string | null;
+    status: string | null;
+    published_at: string | null;
+    source_owner_request_id: string | null;
+  };
   if (ev.status !== "draft" || ev.published_at) {
     return NextResponse.json({ ok: false, error: "event_delete_draft_only" }, { status: 409 });
+  }
+  // 재감사 보완 (2026-12-02): 사장님 신청에서 만든 초안은 신청 기록과 연결돼 있어 지우지 않는다 (보관만)
+  if (ev.source_owner_request_id) {
+    return NextResponse.json({ ok: false, error: "event_delete_owner_request_draft" }, { status: 409 });
   }
   let distRows: Awaited<ReturnType<typeof listDistributionsForEvent>>;
   try {

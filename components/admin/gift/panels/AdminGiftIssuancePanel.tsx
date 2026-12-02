@@ -920,6 +920,36 @@ export function AdminGiftIssuancePanel({
         </div>
       ) : null}
 
+      {listState === "data" && productsSubtab === "applications" ? (
+        /* 휴대폰 폭 판매 신청 목록 (플랫폼 감사 v3 재감사 — 표가 md 이상에서만 보여 휴대폰에서 비어 보이던 결함) */
+        <ul className="space-y-2 md:hidden" data-admin-gift-applications-mobile="1">
+          {apps.map((r) => (
+            <li key={r.id} className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 truncate text-sm font-semibold">{r.title}</p>
+                <span className="shrink-0 text-xs text-sam-muted">
+                  {r5DeliveryStatusLabel(GIFT_APPLICATION_STATUS_NAMESPACE, r.status, language !== "en")}
+                </span>
+              </div>
+              <p className="mt-1 text-sm">
+                {r.store_name || "—"} · {r.owner_label || shortId(r.owner_user_id)}
+              </p>
+              <p className="text-xs text-sam-muted tabular-nums">
+                {formatAdminPhp(r.requested_face_value)} · {dt(r.created_at)}
+              </p>
+              <AdminActionButton
+                type="button"
+                variant="secondary"
+                className="mt-2 w-full"
+                onClick={() => go({ tab: "applications", extra: { id: r.id } })}
+              >
+                {safeT("gift_admin_cta_review")}
+              </AdminActionButton>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
       {listState === "data" && productsSubtab === "products" ? (
         <div className="hidden overflow-x-auto md:block">
           <table className="w-full min-w-[1100px] border-collapse text-left text-sm">

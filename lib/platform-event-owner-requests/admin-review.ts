@@ -18,6 +18,10 @@ import type {
   PlatformEventOwnerAdminAction,
   PlatformEventOwnerRequestRow,
 } from "@/lib/platform-event-owner-requests/types";
+import {
+  OWNER_EVENT_PROMO_PENDING_STATUSES,
+  normalizeOwnerEventPromoStatusFilter,
+} from "@/lib/platform-event-owner-requests/types";
 import type { PlatformEventSection } from "@/lib/platform-events/types";
 import { normalizePlatformEventSections } from "@/lib/platform-events/sections";
 import { escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
@@ -297,7 +301,7 @@ export async function adminActOnOwnerEventPromoRequest(
 /**
  * 「처리 대기」 = 관리자가 손대야 하는 신청 (제출 · 심사 중). 목록 거름 `status=pending`·플랫폼 운영 홈 숫자 칸이 같은 값을 쓴다.
  */
-export const OWNER_EVENT_PROMO_PENDING_STATUSES = ["submitted", "under_review"] as const;
+export { OWNER_EVENT_PROMO_PENDING_STATUSES } from "./types";
 
 /** 매장 id → 이름 (`stores.store_name`) — 한 번에 묶어 읽는다 */
 async function loadStoreNames(sb: SupabaseClient, storeIds: string[]): Promise<Map<string, string>> {
@@ -349,8 +353,9 @@ export async function listAdminOwnerEventPromoRequests(
     .order("submitted_at", { ascending: false, nullsFirst: false })
     .order("id", { ascending: false })
     .range(input.offset, input.offset + input.limit - 1);
-  if (input.status === "pending") q = q.in("request_status", [...OWNER_EVENT_PROMO_PENDING_STATUSES]);
-  else if (input.status) q = q.eq("request_status", input.status);
+  const status = normalizeOwnerEventPromoStatusFilter(input.status);
+  if (status === "pending") q = q.in("request_status", [...OWNER_EVENT_PROMO_PENDING_STATUSES]);
+  else if (status) q = q.eq("request_status", status);
   if (storeIds) q = q.in("store_id", storeIds);
   if (input.submittedFromIso) q = q.gte("submitted_at", input.submittedFromIso);
   if (input.submittedToIso) q = q.lt("submitted_at", input.submittedToIso);

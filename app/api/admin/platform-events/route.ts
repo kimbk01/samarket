@@ -40,10 +40,11 @@ import { adminServerText } from "@/lib/i18n/admin-server-language";
 
 /**
  * 목록 상태 거름 (플랫폼 감사 v3 §3-1) — 저장 상태(draft|published|unpublished) + 기간 + 보관(archived_at) 으로 판정.
- * - draft = 초안 · live = 노출 중(게시 + 기간 안) · scheduled = 예약(게시 + 시작 전) · ended = 종료(기간 끝 또는 노출 중지)
+ * - draft = 초안 · live = 노출 중(게시 + 기간 안) · scheduled = 예약(게시 + 시작 전) · ended = 종료(게시 + 기간 끝)
+ * - paused = 일시중지(노출 중지 `unpublished`, 보관 아님) — 재감사 보완 (2026-12-02): 「종료」와 나눈다
  * - archived = 보관 · 「전체」(빈 값) = 보관 제외 (보관된 글이 목록에 섞여 쌓이지 않게)
  */
-const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "ended", "archived"] as const;
+const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "paused", "ended", "archived"] as const;
 type EventListStatus = (typeof EVENT_LIST_STATUSES)[number] | "";
 
 function normalizeEventListStatus(raw: string | null): EventListStatus {
@@ -74,8 +75,10 @@ function applyEventListStatusFilter<Q extends { eq: any; is: any; not: any; or: 
           .or(`starts_at.is.null,starts_at.lte.${nowIso}`)
           .or(`ends_at.is.null,ends_at.gt.${nowIso}`) as Q
       );
+    case "paused":
+      return notArchived(base.eq("status", "unpublished") as Q);
     case "ended":
-      return notArchived(base.or(`status.eq.unpublished,and(status.eq.published,ends_at.lt.${nowIso})`) as Q);
+      return notArchived(base.eq("status", "published").lt("ends_at", nowIso) as Q);
     default:
       return notArchived(base);
   }
@@ -90,7 +93,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/platform-events — list
  * - `limit`(20/50/100)·`offset` 이 있으면 서버 페이지 + `total`(count exact) — 이벤트 목록 화면.
- *   이때 `q`(제목 검색)·`status`(draft|live|scheduled|ended|archived)·`domain`(서비스) 를 서버에서 거른다.
+ *   이때 `q`(제목 검색)·`status`(draft|live|scheduled|paused|ended|archived)·`domain`(서비스) 를 서버에서 거른다.
  * - 없으면 기존 응답(최근 수정 200건) — 알림 캠페인 화면의 이벤트 제목 맵 호출자 호환.
  */
 export async function GET(req: NextRequest) {

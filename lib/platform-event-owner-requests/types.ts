@@ -104,3 +104,30 @@ export function ownerRequestStatusLabelKey(
       return "owner_event_promo_status_cancelled";
   }
 }
+
+/**
+ * 「처리 대기」 = 관리자가 손대야 하는 신청 (제출 · 심사 중) — 상수 하나 (재감사 2026-12-02).
+ * 목록 거름 `status=pending` · 플랫폼 운영 홈 숫자 칸이 같은 값을 쓴다.
+ */
+export const OWNER_EVENT_PROMO_PENDING_STATUSES = ["submitted", "under_review"] as const;
+
+/** 대기 상태 두 값 (화면 거름에는 따로 두지 않고 `pending` 하나로 보인다) */
+export function isOwnerEventPromoPendingStatus(v: string): boolean {
+  return (OWNER_EVENT_PROMO_PENDING_STATUSES as readonly string[]).includes(v);
+}
+
+/**
+ * 목록 상태 거름 값 정리 — `pending` 과 하위 호환 쉼표 값 `submitted,under_review`(순서 무관)는 같은 뜻 → `pending`.
+ * 그 밖의 값은 그대로 (빈 값 = 전체).
+ */
+export function normalizeOwnerEventPromoStatusFilter(raw: string | null | undefined): string {
+  const v = String(raw ?? "").trim();
+  if (!v) return "";
+  if (v === "pending") return "pending";
+  if (v.includes(",")) {
+    const parts = [...new Set(v.split(",").map((x) => x.trim()).filter(Boolean))].sort();
+    const want = [...OWNER_EVENT_PROMO_PENDING_STATUSES].sort();
+    if (parts.length === want.length && parts.every((x, i) => x === want[i])) return "pending";
+  }
+  return v;
+}

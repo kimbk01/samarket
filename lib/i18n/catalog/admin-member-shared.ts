@@ -9,6 +9,7 @@ import { DIBAY_SERVICE_BRAND_KO as BK } from "../brand-display-ko";
 export const adminMemberSharedMessages = {
   ko: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
+    admin_menu_trade_bottom_nav_sync_failed: "하단 탭 정리를 하지 못했습니다. 메뉴 관리에서 하단 탭을 확인해 주세요.",
     admin_pv3_event_popup_edit_in_ads: "광고·배너에서 편집 →",
     admin_pv3_event_popup_readonly_note: "팝업은 광고·배너 › 팝업 한 곳에서 만들고 고칩니다. 이 화면에서는 바꾸지 않습니다.",
     admin_pv3_event_push_preview_label: "푸시 미리보기",
@@ -21,6 +22,7 @@ export const adminMemberSharedMessages = {
     admin_pv3_event_delete_title: "초안 이벤트 삭제",
     admin_pv3_event_delete_desc: "초안만 지울 수 있습니다. 지우면 되돌릴 수 없습니다.",
     admin_pv3_event_delete_draft_only: "한 번이라도 게시한 이벤트는 지울 수 없습니다. 보관을 쓰세요.",
+    admin_pv3_event_delete_owner_request: "사장님 신청에서 만든 초안은 지울 수 없습니다. 보관을 쓰세요.",
     admin_pv3_event_delete_linked: "Push·알림함·배너가 연결된 초안입니다. 노출 설정에서 먼저 끈 뒤 지우세요.",
     admin_pv3_action_configure_exposure: "노출 설정",
     admin_pv3_action_schedule: "예약",
@@ -2168,6 +2170,7 @@ export const adminMemberSharedMessages = {
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
+    admin_menu_trade_bottom_nav_sync_failed: "Could not tidy the bottom tabs. Check them in Menu settings.",
     admin_pv3_event_popup_edit_in_ads: "Edit in Ads & banners →",
     admin_pv3_event_popup_readonly_note: "Popups are made and edited only in Ads & banners › Popups. This screen does not change them.",
     admin_pv3_event_push_preview_label: "Push preview",
@@ -2180,6 +2183,7 @@ export const adminMemberSharedMessages = {
     admin_pv3_event_delete_title: "Delete draft event",
     admin_pv3_event_delete_desc: "Only drafts can be deleted. This cannot be undone.",
     admin_pv3_event_delete_draft_only: "Events that were ever published cannot be deleted. Archive them instead.",
+    admin_pv3_event_delete_owner_request: "Drafts made from a store request cannot be deleted. Archive them instead.",
     admin_pv3_event_delete_linked: "This draft has Push, inbox or banner linked. Turn them off first.",
     admin_pv3_action_configure_exposure: "Exposure",
     admin_pv3_action_schedule: "Schedule",

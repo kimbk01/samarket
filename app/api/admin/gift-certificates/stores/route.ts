@@ -11,6 +11,8 @@ import {
 } from "@/lib/gift-certificate/gift-revenue-recognition";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { loadGiftRailPayoutSummary } from "@/lib/gift-certificate/gift-rail-payout";
+import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
+import { parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,57 +25,77 @@ function n(v: unknown): number {
   return Math.trunc(Number(v) || 0);
 }
 
+/**
+ * 매장별 상품권 금액 — 플랫폼 감사 v3 §3-4: 예전에는 사용 2,000행·원장 10,000행·발급 2,000행 등 정해진 개수까지만 읽어
+ * 데이터가 늘면 합계가 조용히 틀렸다. 이제 모든 목록을 1,000행씩 끝까지 읽어 더한다(`adminGiftFetchAllRows`).
+ */
 async function storeMoneySnapshot(sb: SupabaseClient, storeId: string) {
+  const all = async <T,>(read: Promise<{ ok: true; rows: T[] } | { ok: false; error: string }>): Promise<T[]> => {
+    const r = await read;
+    if (!r.ok) throw new Error(r.error);
+    return r.rows;
+  };
   const [
     { data: avail },
     { data: cash },
-    { data: recoveryRows },
-    { data: cashOuts },
-    { data: conversions },
-    { data: redemptions },
-    { data: ledgerRows },
-    { data: products },
-    { data: instances },
+    recoveryRows,
+    cashOuts,
+    conversions,
+    redemptions,
+    ledgerRows,
+    activeProductsHead,
+    instances,
   ] = await Promise.all([
     sb.rpc("gift_certificate_store_revenue_available", { p_store_id: storeId }),
     sb.from(GIFT_TABLES.storeCashAccounts).select("balance").eq("store_id", storeId).maybeSingle(),
-    sb
-      .from(GIFT_TABLES.storeCashRecoveryObligations)
-      .select("amount_remaining, status")
-      .eq("store_id", storeId)
-      .in("status", ["OPEN", "PARTIALLY_CLEARED"])
-      .limit(100),
-    sb
-      .from(GIFT_TABLES.cashOutRequests)
-      .select("amount, status")
-      .eq("store_id", storeId)
-      .limit(200),
-    sb
-      .from(GIFT_TABLES.conversionRequests)
-      .select("amount, status")
-      .eq("store_id", storeId)
-      .limit(200),
-    sb
-      .from(GIFT_TABLES.redemptions)
-      .select("id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed")
-      .eq("store_id", storeId)
-      .limit(2000),
-    sb
-      .from(GIFT_TABLES.revenueLedger)
-      .select("redemption_id, entry_type, amount")
-      .eq("store_id", storeId)
-      .in("entry_type", ["REVENUE_AVAILABLE", "RECOGNITION_CORRECTION", "REVERSED"])
-      .limit(10000),
-    sb
-      .from(GIFT_TABLES.products)
-      .select("id, active")
-      .eq("store_id", storeId)
-      .limit(200),
-    sb
-      .from(GIFT_TABLES.instances)
-      .select("id, remaining_balance, status")
-      .eq("store_id", storeId)
-      .limit(2000),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb
+          .from(GIFT_TABLES.storeCashRecoveryObligations)
+          .select("id, amount_remaining, status")
+          .eq("store_id", storeId)
+          .in("status", ["OPEN", "PARTIALLY_CLEARED"])
+          .order("id")
+          .range(from, to)
+      )
+    ),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb.from(GIFT_TABLES.cashOutRequests).select("id, amount, status").eq("store_id", storeId).order("id").range(from, to)
+      )
+    ),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb.from(GIFT_TABLES.conversionRequests).select("id, amount, status").eq("store_id", storeId).order("id").range(from, to)
+      )
+    ),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb
+          .from(GIFT_TABLES.redemptions)
+          .select("id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed")
+          .eq("store_id", storeId)
+          .order("id")
+          .range(from, to)
+      )
+    ),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb
+          .from(GIFT_TABLES.revenueLedger)
+          .select("id, redemption_id, entry_type, amount")
+          .eq("store_id", storeId)
+          .in("entry_type", ["REVENUE_AVAILABLE", "RECOGNITION_CORRECTION", "REVERSED"])
+          .order("id")
+          .range(from, to)
+      )
+    ),
+    sb.from(GIFT_TABLES.products).select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("active", true),
+    all(
+      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+        sb.from(GIFT_TABLES.instances).select("id, remaining_balance, status").eq("store_id", storeId).order("id").range(from, to)
+      )
+    ),
   ]);
 
   const ledgerByRedemption = new Map<string, Array<{ entry_type: string; amount: number }>>();
@@ -161,8 +183,7 @@ async function storeMoneySnapshot(sb: SupabaseClient, storeId: string) {
     storeCashConverted: conversionConverted,
     outstandingBalance: outstanding,
     issuedInstances: issued,
-    activeProducts: ((products ?? []) as { active?: boolean }[]).filter((p) => p.active === true)
-      .length,
+    activeProducts: activeProductsHead.count ?? 0,
   };
 }
 
@@ -290,34 +311,33 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const { data: productStores, error: pErr } = await sb
-    .from(GIFT_TABLES.products)
-    .select("store_id")
-    .limit(2000);
-  if (pErr) return NextResponse.json({ ok: false, error: pErr.message }, { status: 500 });
-  const storeIds = [
-    ...new Set(
-      ((productStores ?? []) as { store_id?: string }[])
-        .map((r) => s(r.store_id))
-        .filter(Boolean)
-    ),
-  ].slice(0, 100);
+  // 플랫폼 감사 v3 §3-4: 예전에는 상품 2,000행에서 매장을 모아 앞 100곳만 보였다 → 끝까지 읽고 서버 쪽 넘김·검색(매장 이름)
+  const page = parseAdminGiftListPage(url.searchParams);
+  const productStores = await adminGiftFetchAllRows<{ id?: string; store_id?: string }>((from, to) =>
+    sb.from(GIFT_TABLES.products).select("id, store_id").order("id").range(from, to)
+  );
+  if (!productStores.ok) return NextResponse.json({ ok: false, error: productStores.error }, { status: 500 });
+  const allStoreIds = [...new Set(productStores.rows.map((r) => s(r.store_id)).filter(Boolean))];
 
-  if (!storeIds.length) {
-    return NextResponse.json({ ok: true, stores: [] });
+  if (!allStoreIds.length) {
+    return NextResponse.json({ ok: true, stores: [], total: 0, page: page.page, size: page.size });
   }
 
-  const { data: stores } = await sb
-    .from("stores")
-    .select("id, store_name, owner_user_id")
-    .in("id", storeIds);
-  const ownerIds = ((stores ?? []) as Record<string, unknown>[]).map((r) => s(r.owner_user_id));
-  const profiles = await loadAdminGiftProfileMap(sb, ownerIds);
+  const storeRead = await adminGiftFetchByIds<Record<string, unknown>>(allStoreIds, (batch, from, to) =>
+    sb.from("stores").select("id, store_name, owner_user_id").in("id", batch).order("id").range(from, to)
+  );
+  if (!storeRead.ok) return NextResponse.json({ ok: false, error: storeRead.error }, { status: 500 });
   const storeNameById = new Map(
-    ((stores ?? []) as Record<string, unknown>[]).map((r) => [
-      s(r.id),
-      { name: s(r.store_name), owner: s(r.owner_user_id) },
-    ])
+    storeRead.rows.map((r) => [s(r.id), { name: s(r.store_name), owner: s(r.owner_user_id) }])
+  );
+  const ql = page.q.toLowerCase();
+  const matched = allStoreIds
+    .filter((sid) => !ql || (storeNameById.get(sid)?.name ?? "").toLowerCase().includes(ql))
+    .sort((x, y) => (storeNameById.get(x)?.name ?? "").localeCompare(storeNameById.get(y)?.name ?? "") || x.localeCompare(y));
+  const storeIds = matched.slice(page.from, page.to + 1);
+  const profiles = await loadAdminGiftProfileMap(
+    sb,
+    storeIds.map((sid) => storeNameById.get(sid)?.owner ?? "")
   );
 
   const out = [];
@@ -333,5 +353,5 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  return NextResponse.json({ ok: true, stores: out });
+  return NextResponse.json({ ok: true, stores: out, total: matched.length, page: page.page, size: page.size });
 }
