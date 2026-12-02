@@ -105,19 +105,19 @@ export async function GET(req: NextRequest) {
             };
           },
           {
-            ...summary.totals,
             count: 0,
-            storeCount: 0,
-            freeCount: 0,
             standardFeeMinor: 0,
             feeChargedMinor: 0,
             reliefMinor: 0,
             reliefVoidedMinor: 0,
-            reliefVoidedCount: 0,
             netReliefMinor: 0,
           }
         )
-      : summary?.totals ?? null;
+      : null;
+  // 독립 재감사: 규칙별 합계에 없는 숫자(매장 수·무료 수·환원 건수)는 지어내지 않는다 — 진행 중 합계는 금액 칸만.
+  const activeTotals = totals
+    ? { ...totals, reconciles: totals.standardFeeMinor === totals.feeChargedMinor + totals.reliefMinor }
+    : null;
 
   return NextResponse.json({
     ok: true,
@@ -127,7 +127,7 @@ export async function GET(req: NextRequest) {
     asOf: now.toISOString(),
     statusFilter: activeOnly ? "active" : "all",
     rules,
-    summary: summary && totals ? { totals, byRule: summary.byRule } : null,
+    summary: summary ? { totals: summary.totals, activeTotals, byRule: summary.byRule } : null,
   });
 }
 

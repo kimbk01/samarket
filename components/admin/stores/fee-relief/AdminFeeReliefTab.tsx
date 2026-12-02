@@ -50,7 +50,15 @@ type ListResponse = {
   asOf?: string;
   statusFilter?: "all" | "active";
   rules?: ListRule[];
-  summary?: { totals: FeeReliefTotals; byRule: FeeReliefByRuleRow[] } | null;
+  summary?: {
+    totals: FeeReliefTotals;
+    /** `status=active` 일 때만 — 진행 중 규칙들의 금액 합계 */
+    activeTotals?: Pick<
+      FeeReliefTotals,
+      "count" | "standardFeeMinor" | "feeChargedMinor" | "reliefMinor" | "reliefVoidedMinor" | "netReliefMinor" | "reconciles"
+    > | null;
+    byRule: FeeReliefByRuleRow[];
+  } | null;
 };
 
 export function AdminFeeReliefTab({
@@ -150,7 +158,12 @@ export function AdminFeeReliefTab({
   // 서버가 `status=active` 로 이미 걸렀다 — 응답이 고른 칩과 같은 범위일 때만 보여 준다(바꾸는 중 이전 응답 숨김).
   const responseFilter = data?.statusFilter === "active" ? "active" : "all";
   const rules = responseFilter === statusFilter ? data?.rules ?? [] : [];
-  const totals = responseFilter === statusFilter ? data?.summary?.totals ?? null : null;
+  const totals =
+    responseFilter !== statusFilter
+      ? null
+      : statusFilter === "active"
+        ? data?.summary?.activeTotals ?? null
+        : data?.summary?.totals ?? null;
 
   return (
     <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-fee-relief-tab="list">

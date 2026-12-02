@@ -118,7 +118,11 @@ export function ReliefKpiGrid({
   whole,
 }: {
   t: ReliefT;
-  totals: FeeReliefTotals | null;
+  /** 금액 칸·맞음 여부만 쓴다 — 「진행 중」 합계(금액만)도 받는다 */
+  totals: Pick<
+    FeeReliefTotals,
+    "standardFeeMinor" | "feeChargedMinor" | "reliefMinor" | "reliefVoidedMinor" | "netReliefMinor" | "reconciles"
+  > | null;
   /** 상세(규칙 전체) = 「정상 수수료」·「부과 수수료」 짧은 이름 */
   whole?: boolean;
 }) {

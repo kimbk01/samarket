@@ -544,9 +544,13 @@ export async function loadBusinessControlCenterDetail(
   );
   const openKind = presentStoreOpenKind(row.business_hours_json, dbIsOpen).kind;
 
-  const todayOrderRows = (trendOrdersRes ?? []).filter(
-    (r) => String(r.created_at ?? "") >= dayStart && String(r.created_at ?? "") < manilaRange.todayEndExIso
-  );
+  // 시각은 글자 비교가 아니라 시간 값으로 (DB `+00:00` 과 ISO `Z` 표기 차이 — 독립 재감사)
+  const dayStartMs = Date.parse(dayStart);
+  const dayEndMs = Date.parse(manilaRange.todayEndExIso);
+  const todayOrderRows = (trendOrdersRes ?? []).filter((r) => {
+    const t = Date.parse(String(r.created_at ?? ""));
+    return Number.isFinite(t) && t >= dayStartMs && t < dayEndMs;
+  });
   const todayOrderCount = todayOrderRows.length;
   let todaySalesAmount = 0;
   for (const r of todayOrderRows) {

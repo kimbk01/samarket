@@ -153,6 +153,8 @@ const ADJUST_ERROR: Record<string, { ko: string; en: string }> = {
   not_in_review: catalogPair("admin_already_decided_refresh"),
   order_not_closed: catalogPair("admin_order_is_not_cancelled_refunded"),
   admin_required: catalogPair("admin_stores_fee_err_forbidden"),
+  forbidden: catalogPair("admin_stores_fee_err_forbidden"),
+  order_not_found: catalogPair("admin_dfa_adjust_order_not_found"),
   rpc_missing: catalogPair("admin_this_feature_is_not_ready_yet"),
   // 최종 감사 T-16
   amount_not_whole_php: catalogPair("admin_dfa_adjust_amount_not_whole_php"),

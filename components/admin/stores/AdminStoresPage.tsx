@@ -143,6 +143,7 @@ export function AdminStoresPage() {
   const rtRefreshTimeoutRef = useRef<number | null>(null);
   /** C-13: 늦게 온 응답이 새 응답을 덮지 않게 — 마지막 요청 번호만 반영 */
   const loadSeqRef = useRef(0);
+  const offPageApprovedRefreshAtRef = useRef(0);
   const openStoreIdRef = useRef<string | null>(searchParams?.get("open")?.trim() || null);
 
   /** 화면 URL (뒤로가기·상세 복귀용) — useAdminListQuery 가 주소에 쓴 조건 그대로. */
@@ -256,14 +257,28 @@ export function AdminStoresPage() {
       const next = String(row?.approval_status ?? "");
       if (!id || !next) return;
       const shown = rowStatusRef.current.get(id);
-      // 보이는 행의 승인 상태가 바뀜 → 다시 읽기. 안 보이는 행은 승인됨이 아닌 상태로 바뀐 때만(새 심사 대기 등).
-      if (shown !== undefined ? shown !== next : next !== "approved") scheduleRefresh();
+      // 보이는 행의 승인 상태가 바뀜 → 다시 읽기. 안 보이는 행은 승인됨이 아닌 상태로 바뀐 때 바로.
+      if (shown !== undefined ? shown !== next : next !== "approved") {
+        scheduleRefresh();
+        return;
+      }
+      // 안 보이는 행이 승인됨 — 이전 상태를 알 수 없어(복제 식별 기본값) 상태 숫자가 바뀌었을 수 있다.
+      // 승인 매장의 다른 칸(포인트 등) 변경과 구별할 수 없으므로 60초에 한 번만 다시 읽는다 (독립 재감사).
+      if (shown === undefined && next === "approved") {
+        const now = Date.now();
+        if (now - offPageApprovedRefreshAtRef.current >= 60_000) {
+          offPageApprovedRefreshAtRef.current = now;
+          scheduleRefresh();
+        }
+      }
     };
 
     const channel = sb
       .channel("admin-stores-list-freshness", messengerPrivateBroadcastChannelOptions())
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "stores" }, onChange)
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "stores" }, onChange)
+      // 매장 삭제(샘플 정리 등)도 상태 숫자를 바꾼다
+      .on("postgres_changes", { event: "DELETE", schema: "public", table: "stores" }, () => scheduleRefresh())
       .subscribe();
 
     return () => {

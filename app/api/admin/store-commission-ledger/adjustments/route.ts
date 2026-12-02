@@ -19,6 +19,9 @@ const ERROR_STATUS: Record<string, number> = {
   not_in_review: 409,
   order_not_closed: 409,
   rpc_missing: 503,
+  /** DB 함수가 돌려주는 권한·주문 없음 코드는 그대로 (독립 재감사 — 사유를 잃지 않게) */
+  forbidden: 403,
+  order_not_found: 404,
   decide_failed: 500,
 };
 

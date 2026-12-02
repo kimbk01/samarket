@@ -211,6 +211,11 @@ async function runReportAction(input: {
       reason: memo,
       auditExtra,
     });
+    // 독립 재감사: 리뷰 화면에서 이미 숨긴 리뷰면 조치는 이미 된 것 — 신고를 처리됨으로 닫는다.
+    if (!done.ok && done.error === "status_changed") {
+      const { data: cur } = await sb.from("store_reviews").select("status").eq("id", targetId).maybeSingle();
+      if (String((cur as { status?: unknown } | null)?.status ?? "") === "hidden") return { ok: true };
+    }
     return done.ok ? { ok: true } : { ok: false, status: done.status, error: done.error };
   }
   const storeId = String(input.target.store_id ?? "").trim();
