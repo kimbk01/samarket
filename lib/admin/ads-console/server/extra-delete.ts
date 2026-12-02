@@ -37,6 +37,7 @@ import {
 } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
 import { adminAdDeleteError } from "@/lib/admin/ads-delete/admin-ad-delete-server";
 import type { AdsConsoleExtraDeleteKind } from "@/lib/admin/ads-console/action-matrix";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 /** 홈 배너·인트로 소재 삭제 계획 — 삭제 표시(되살리기 가능) · 돈 없음 */
 export const HOME_BANNER_DELETE_PLAN = { mode: "soft", refund_amount: 0, paid_amount: 0, refund_unit: "none", needs_fault: false } as const;
@@ -64,7 +65,7 @@ function subRequest(req: NextRequest, path: string, method: "PUT", body?: unknow
   });
 }
 
-export async function handleAdsConsoleExtraDelete(
+async function handleAdsConsoleExtraDeleteWithoutPoolInvalidate(
   req: NextRequest,
   ctx: {
     sb: SupabaseClient;
@@ -265,4 +266,15 @@ async function introCreativeOp(
     after: { mode: "soft", ended_first: running, status: r.row.status, deleted_at: r.row.deleted_at ?? null, reason },
   });
   return NextResponse.json({ ok: true, preview: false, kind: "intro_creative", id: creativeId, plan: adsConsoleSoftDeletePlan(running) });
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function handleAdsConsoleExtraDelete(
+  ...args: Parameters<typeof handleAdsConsoleExtraDeleteWithoutPoolInvalidate>
+): ReturnType<typeof handleAdsConsoleExtraDeleteWithoutPoolInvalidate> {
+  try {
+    return await handleAdsConsoleExtraDeleteWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

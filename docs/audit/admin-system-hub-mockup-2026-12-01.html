@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시스템 탭 시안</title>
+<style>
+:root{--pri:#0B421A;--pri-soft:#e7f0ea;--bg:#f4f5f3;--sf:#fff;--fg:#1b1f1c;--mu:#6b726d;--bd:#dde1dd;--warn:#b45309;--warn-soft:#fff4e0;--bad:#b42318;--bad-soft:#fdecea;--ok:#1a7f37}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2c322e;--warn:#f0a94b;--warn-soft:#2e2414;--bad:#f07167;--bad-soft:#2e1816}}
+:root[data-theme="dark"]{--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2c322e;--warn:#f0a94b;--warn-soft:#2e2414;--bad:#f07167;--bad-soft:#2e1816}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:24px 16px}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:22px;margin:0 0 4px}
+h2{font-size:17px;margin:36px 0 10px}
+.sub{color:var(--mu);margin:0 0 16px}
+.row{display:grid;gap:16px;grid-template-columns:1fr 1fr}
+@media(max-width:820px){.row{grid-template-columns:1fr}}
+.frame{background:var(--sf);border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+.ftag{font-size:12px;font-weight:700;padding:6px 12px;border-bottom:1px solid var(--bd)}
+.before .ftag{background:var(--bad-soft);color:var(--bad)}
+.after .ftag{background:var(--pri-soft);color:var(--pri)}
+.screen{display:flex;min-height:100%}
+.side{width:170px;flex:none;background:#173d22;color:#dfe9e1;padding:10px 0;font-size:12.5px}
+.side div{padding:5px 14px}
+.side .on{background:rgba(255,255,255,.14);font-weight:700}
+.side .x{color:#f3a59d;text-decoration:line-through}
+.side .sec{color:#9fb8a5;font-size:11px;padding-top:10px}
+.main{flex:1;padding:14px;min-width:0}
+.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.ph b{font-size:16px}
+.mu{color:var(--mu);font-size:12px}
+.btn{border:1px solid var(--bd);background:var(--sf);border-radius:4px;padding:4px 10px;font-size:12px;color:var(--fg)}
+.btnp{background:var(--pri);color:#fff;border-color:var(--pri)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.chip{border:1px solid var(--bd);border-radius:999px;padding:3px 10px;font-size:12px;background:var(--sf)}
+.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.chip b{font-variant-numeric:tabular-nums}
+.grp{border:1px solid var(--bd);border-radius:4px;margin-top:10px}
+.grp h4{margin:0;padding:6px 10px;font-size:12.5px;background:var(--bg);border-bottom:1px solid var(--bd);display:flex;justify-content:space-between}
+.li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--bd)}
+.li:first-of-type{border-top:0}
+.li .n{flex:1;min-width:0}
+.cnt{background:var(--pri);color:#fff;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums}
+.cnt0{color:var(--mu);font-size:12px}
+.cta{color:var(--pri);font-weight:700;font-size:12.5px;white-space:nowrap}
+.old{border:1px dashed var(--mu);color:var(--mu);border-radius:4px;padding:0 6px;font-size:11px}
+.warnbar{background:var(--warn-soft);color:var(--warn);border-radius:4px;padding:6px 10px;font-size:12px;margin-top:10px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.card{border:1px solid var(--bd);border-radius:4px;padding:6px;font-size:11px;min-height:58px}
+.card small{color:var(--mu);display:block}
+.mark{outline:2px solid var(--bad);outline-offset:1px}
+.note{font-size:11.5px;color:var(--bad);margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.kpi{border:1px solid var(--bd);border-radius:4px;padding:8px}
+.kpi b{font-size:18px;display:block}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:10px}
+th,td{border-bottom:1px solid var(--bd);padding:6px;text-align:left;vertical-align:top}
+th{color:var(--mu);font-weight:600}
+.tog{display:inline-flex;border:1px solid var(--bd);border-radius:4px;overflow:hidden}
+.tog span{padding:2px 8px;font-size:11.5px}
+.tog .on{background:var(--pri);color:#fff}
+.diff{color:var(--warn);font-weight:700}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--mu)}
+.box{background:var(--sf);border:1px solid var(--bd);border-radius:4px;padding:12px 14px}
+.box li{margin:3px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>어드민 「시스템」·「플랫폼 운영」 탭 시안 (v2)</h1>
+<p class="sub">2026-12-01 · 운영 화면 실측(Master 로그인, 데스크톱) 기준 · 설계 문서 <code>docs/audit/admin-system-hub-audit-2026-12-01.md</code> · 빨간 테두리 = 결함, 점선 = 이번 단계 제외(계약에 없음)</p>
+
+<h2>분류 기준</h2>
+<div class="box legend" style="display:block"><ul style="margin:0;padding-left:16px">
+<li><b>고유</b> 이 메뉴에서만 하는 일 + 앱·서버가 실제로 씀 · <b>공통</b> 여러 도메인이 함께 쓰는 원장(한 곳 + 요약) · <b>중복</b> 같은 화면·저장소가 두 곳 이상 · <b>불필요</b> 아무도 안 읽음·가짜·깨짐 · <b>누락</b> 있어야 하는데 없음</li>
+<li>중복 → 원래 메뉴 1곳만 · 불필요 → 메뉴에서 빼고 주소는 원래 화면으로 이동(코드·DB 보존, 삭제는 Owner 결정 뒤) · 누락 → 보고만</li>
+</ul></div>
+
+<h2>A. 시스템 사이드바 — 35개 → 6개</h2>
+<div class="row">
+ <div class="frame before"><div class="ftag">지금</div>
+  <div class="screen"><div class="side">
+   <div class="on">시스템 개요</div><div class="x">모니터링 (같은 화면)</div><div class="x">시스템 상태 (가짜 숫자)</div><div>런타임 상태</div><div class="x">릴리즈 게이트 → 디픽</div><div>설정관리</div><div>로그인 설정</div><div class="x">긴급 조치 (앱 미연결)</div><div>데이터 초기화</div><div class="x">운영 가이드 (깨짐)</div><div>앱 버전·업데이트</div>
+   <div class="sec">내부 도구 ▾ (24개 — 전부 코드 기본값)</div>
+   <div class="x">운영보드 · 운영문서 · 런북</div><div class="x">지식베이스 · 지식그래프</div><div class="x">운영학습 · 성숙도 · 벤치마크</div><div class="x">QA보드 · 장기운영 · 백로그</div><div class="x">스프린트 · 릴리즈노트·아카이브</div><div class="x">프로덕션전환 · 백업 · DR</div><div class="x">자동화 · 출시준비 · 출시첫주</div><div class="x">보안 · 성능 · 비용 · 운영메모</div>
+  </div><div class="main"><p class="mu">취소선 = 삭제·이동 대상. 운영 DB <code>admin_settings</code> 에 해당 저장 키 0건 확인.</p></div></div>
+ </div>
+ <div class="frame after"><div class="ftag">시안</div>
+  <div class="screen"><div class="side">
+   <div class="on">전체 처리 대기함</div><div>시스템 상태</div><div>설정 관리</div><div>로그인 설정</div><div>앱 버전·업데이트</div><div>데이터 초기화 <span style="opacity:.7">(Master)</span></div>
+  </div><div class="main">
+   <ul class="mu" style="margin:0;padding-left:16px">
+    <li>전체 처리 대기함 = 상단 종 목적지 그대로, 고객지원 쪽 같은 메뉴는 빠짐(1곳)</li>
+    <li>시스템 상태 = 런타임 상태 + 시스템 상태 합침 (실제 값만)</li>
+    <li>릴리즈 게이트 → 디픽 탭 「배달 출시 점검」</li>
+    <li>없어진 주소는 처리 대기 전체로 이동(북마크 안 깨짐)</li>
+   </ul>
+  </div></div>
+ </div>
+</div>
+
+<h2>A-2. 플랫폼 운영 사이드바 — 29개 → 17개 (+ 별칭은 Owner 결정)</h2>
+<div class="row">
+ <div class="frame before"><div class="ftag">지금 (운영 실측)</div>
+  <div class="screen"><div class="side">
+   <div class="on">플랫폼 운영 홈 <span style="opacity:.7">(카드 8개 ≠ 사이드바)</span></div>
+   <div class="sec">프로모션</div><div>이벤트</div><div>사장님 이벤트 신청</div><div>쿠폰 운영</div><div>상품권 관리</div><div>기획 프로모션</div><div style="color:#f6d38b">광고 (별칭·결정 필요)</div>
+   <div class="sec">앱 진입</div><div>한눈에 보기</div><div>OS 시작 화면·첫 진입 화면</div>
+   <div class="sec">앱 화면 구성</div><div>메뉴 관리 · 홈 구성</div><div>MY 섹션 · MY 서비스</div>
+   <div class="sec">추천 (6개 — 앱 미연결·데이터 0건)</div><div class="x">실험 · 분석 · 모니터링</div><div class="x">배포 · 자동화 · 보고서</div>
+   <div class="sec">카테고리·분류 (별칭·결정 필요)</div><div style="color:#f6d38b">마켓 카테고리 → 거래 탭</div><div style="color:#f6d38b">정보 공유 카테고리 → 커뮤니티</div><div style="color:#f6d38b">DIPICK 업종 → 배달 (주소 동일)</div>
+   <div class="sec">공통 콘텐츠</div><div>공지관리 · 약관·개인정보 · 사업자 정보</div>
+  </div><div class="main"><p class="mu">취소선 = 불필요(메뉴 빼기, 코드 보존) · 노란색 = 승인 규정(E-8·G-12·광고 v3)과 이번 지시가 충돌 → Owner 결정</p></div></div>
+ </div>
+ <div class="frame after"><div class="ftag">시안</div>
+  <div class="screen"><div class="side">
+   <div class="on">홈 (메뉴에서 자동 생성)</div>
+   <div class="sec">프로모션</div><div>이벤트</div><div>사장님 이벤트 신청</div><div>쿠폰 운영</div><div>상품권 관리</div><div>기획 프로모션</div>
+   <div class="sec">앱 진입</div><div>한눈에 보기</div><div>OS 시작 화면·첫 진입 화면</div>
+   <div class="sec">앱 화면 구성</div><div>메뉴 관리</div><div>홈 구성</div><div>MY 섹션</div><div>MY 서비스</div>
+   <div class="sec">공통 콘텐츠</div><div>공지관리</div><div>약관·개인정보</div><div>사업자 정보</div>
+  </div><div class="main"><ul class="mu" style="margin:0;padding-left:16px"><li>탭 전체 통합은 하지 않음: 시스템 = 내부 설정·상태, 플랫폼 운영 = 고객이 보는 내용</li><li>겹치는 것만 1곳: 공지(공지관리), 마켓 카테고리(거래 탭), 팝업·PTR·Intro·알림(원래 탭)</li><li>허브 카드 = 사이드바와 같은 목록(어긋날 수 없음)</li><li>FAQ = 누락(화면 없음) 보고만</li></ul></div></div>
+ </div>
+</div>
+
+<h2>B. 전체 처리 대기함 (<code>/admin/customer-platform</code>)</h2>
+<div class="row">
+ <div class="frame before"><div class="ftag">지금 — 시스템 개요</div>
+  <div class="main">
+   <div class="ph"><b>시스템 개요</b></div>
+   <p class="mu mark">시스템 허브에서 교차 도메인 대기 큐와 알림·공지 현황을 확인합니다…<br>시스템 허브에서 교차 도메인 대기 큐와 알림·공지 현황을 확인합니다… <em>(같은 문장 2번)</em></p>
+   <div class="ph"><b class="mark" style="font-size:14px">Action Queue</b><span class="mu">대기 항목 0</span></div>
+   <p class="mu">벨 숫자 = 관리자가 지금 처리해야 할 업무 건수입니다 (알림 미읽음 수가 아닙니다)…</p>
+   <div class="cards mark">
+    <div class="card"><small>DIPICK</small>배달 운영 알림<br><small>알림 큐 · 0</small></div>
+    <div class="card"><small>DIPICK</small>주문 운영 예외<br><small>주문 큐 열기 · 0</small></div>
+    <div class="card"><small>재무</small>취소·환불 수수료<br><small>수수료 검토 · 0</small></div>
+    <div class="card"><small>재무 · Cash</small>Cash 충전 승인<br><small>Cash 대기열 · 0</small></div>
+    <div class="card"><small>재무 · Point</small>Point 충전 승인<br><small>Point 대기열 · 0</small></div>
+    <div class="card"><small>재무 · Coin</small>Coin 출금 요청<br><small>Coin 출금 큐 · 0</small></div>
+    <div class="card"><small>MARKET</small>거래 신고<br><small>· 0</small></div>
+    <div class="card"><small>LOUNGE</small>커뮤니티 신고<br><small>· 0</small></div>
+    <div class="card"><small>… 10칸 더</small>모두 0<br><small>묶음 없음</small></div>
+   </div>
+   <p class="note">0건 18칸을 같은 크기로 보여 줘 할 일을 찾을 수 없음 · 영어·코드 이름</p>
+   <div class="ph" style="margin-top:10px"><b style="font-size:14px">모니터링</b></div>
+   <div class="cards mark"><div class="card">공지관리<br><b>20</b><small>활성 공지</small></div><div class="card">쪽지 발송<br><b>14</b><small>(실제: 대화 누계)</small></div><div class="card">푸시·알림 발송<br><b>154</b><small>(실제: 캠페인 누계)</small></div></div>
+   <p class="note">운영 홈 공지 띠와 중복 · 이름과 뜻이 다른 누계</p>
+  </div>
+ </div>
+ <div class="frame after"><div class="ftag">시안 — 전체 처리 대기함</div>
+  <div class="main">
+   <div class="ph"><b>전체 처리 대기함</b><span><span class="mu">22:35 PHT 갱신 · 60초 자동</span> <button class="btn">새로고침</button></span></div>
+   <p class="mu" style="margin:4px 0 0">상단 종 숫자와 같습니다. 줄을 누르면 해당 처리 목록으로 갑니다.</p>
+   <div class="chips">
+    <span class="chip on">전체 <b>3</b></span><span class="chip">재무 <b>1</b></span><span class="chip">신고 <b>2</b></span><span class="chip">광고 <b>0</b></span><span class="chip">매장·입점 <b>0</b></span><span class="chip">배달 <b>0</b></span><span class="chip">고객지원 <b>0</b></span>
+   </div>
+   <div class="ph"><span class="tog"><span class="on">처리할 일만</span><span>0건 포함</span></span><span class="mu">예시 숫자 (실측 시각엔 전부 0)</span></div>
+   <div class="grp"><h4>재무 <span>1</span></h4>
+    <div class="li"><span class="n">캐시 충전 승인</span><span class="old">가장 오래된 시각 — 제외</span><span class="cnt">1</span><span class="cta">승인하기 →</span></div>
+   </div>
+   <div class="grp"><h4>신고 <span>2</span></h4>
+    <div class="li"><span class="n">마켓 거래 신고 <span class="mu">상품·회원·채팅방</span></span><span class="cnt">2</span><span class="cta">신고 처리 →</span></div>
+   </div>
+   <div class="warnbar">불러오지 못한 항목 1개: 팝업 심사 — 합계가 불완전합니다 [다시 불러오기]</div>
+   <div class="grp"><h4>사장님이 처리할 일 · 합계 제외 <span></span></h4>
+    <div class="li"><span class="n">매장 문의 답변 대기</span><span class="cnt0">0</span><span class="cta">보기 →</span></div>
+   </div>
+   <p class="mu" style="margin-top:10px">상세 확인·수정·삭제는 각 처리 목록(검색·필터·페이지당 20/50/100)에서. 이 화면은 줄 수 = 항목 종류 수(최대 18)라 자료가 쌓여도 커지지 않음.</p>
+  </div>
+ </div>
+</div>
+
+<h2>C. 운영 홈과의 역할 나눔</h2>
+<div class="row">
+ <div class="box"><b>지금 — 같은 집계를 3곳에서 그림</b>
+  <ul><li>운영 홈 「처리 대기」 (탭별, 0건 숨김)</li><li>시스템 개요 카드 18칸 (0건도 표시)</li><li>고객지원 › 주문 알림 — <b>같은 카드 그리드</b></li><li>공지: 운영 홈 띠 + 시스템 개요 「공지관리 20」</li></ul></div>
+ <div class="box"><b>시안 — 원본 1개, 화면 역할 2개</b>
+  <ul><li><b>운영 홈</b> = 오늘 상황 한눈에. 처리 대기 목록 맨 아래 <span class="cta">전체 보기 → 처리 대기 전체</span> 한 줄만 추가</li><li><b>처리 대기 전체</b> = 종 목적지, 묶음별 전체</li><li>주문 알림 화면의 카드 삭제 → 처리 대기 전체로 이동, 알림 소리 설정 링크만 남김</li><li>공지·쪽지·푸시 누계 칸 삭제 (각 메뉴에 있음)</li></ul></div>
+</div>
+
+<h2>D. 시스템 상태 (런타임 상태 + 시스템 상태 합침)</h2>
+<div class="row">
+ <div class="frame before"><div class="ftag">지금 — 시스템 상태 / 런타임 상태 2화면</div>
+  <div class="main">
+   <b>시스템상태</b>
+   <p class="mu">시스템 통제는 권한·설정·데이터·감사·Danger Zone으로 분리됩니다. 콘텐츠 대시보드가 아닙니다.</p>
+   <div class="kpis mark"><div class="kpi"><span class="mu">가동률</span><b>99.95%</b></div><div class="kpi"><span class="mu">활성 사용자</span><b>1250</b></div><div class="kpi"><span class="mu">에러율</span><b>0.02%</b></div></div>
+   <p class="note">코드 고정값 (lib/system/system-state.ts) — 같은 시각 실제 회원 147명</p>
+   <b style="display:block;margin-top:12px">런타임 상태</b>
+   <p class="mu mark">PostgreSQL capability 감지 + 운영 ON/OFF + fallback 상태 … effective는 capability 기반으로 자동 보정됩니다</p>
+  </div>
+ </div>
+ <div class="frame after"><div class="ftag">시안 — 시스템 상태</div>
+  <div class="main">
+   <div class="ph"><b>시스템 상태</b><span><span class="mu">22:35 PHT 확인</span> <button class="btn">새로고침</button></span></div>
+   <div class="kpis"><div class="kpi"><span class="mu">DB 버전</span><b>17.6</b></div><div class="kpi"><span class="mu">지원 안 되는 기능</span><b>1</b><span class="mu">예약 작업</span></div><div class="kpi"><span class="mu">설정과 실제가 다른 스위치</span><b class="diff">1</b></div></div>
+   <table><tr><th>운영 스위치</th><th>저장값</th><th>이 값을 읽는 기능</th></tr>
+    <tr><td>예약 작업 실행</td><td>켜짐</td><td class="diff">없음</td></tr>
+    <tr><td>실시간 전송 줄이기</td><td>켜짐</td><td class="diff">없음</td></tr>
+    <tr><td>배달 실시간 거르기</td><td>켜짐</td><td class="diff">없음</td></tr>
+    <tr><td>배달 지연 경고 만들기</td><td>켜짐</td><td class="diff">없음</td></tr>
+    <tr><td>자동 복구</td><td>켜짐</td><td class="diff">없음</td></tr>
+   </table>
+   <p class="note">지금 화면은 「실제 적용: 켜짐」 + 켜기/끄기 버튼 — 실행기가 이 값을 읽지 않아 거짓 표시. 버튼을 빼고 사실대로 표시, 실행기 연결은 누락으로 보고</p>
+   <p class="mu">자동 조치 켜기/끄기는 <span class="cta">자동 조치 화면 →</span> (여기선 표시만 하던 줄 삭제)</p>
+  </div>
+ </div>
+</div>
+
+<h2>E. 화면별 용어 정리 (예)</h2>
+<div class="row">
+ <div class="box"><b>앱 버전·업데이트</b><table><tr><th>지금</th><th>시안</th></tr><tr><td>app_version</td><td>표시 버전</td></tr><tr><td>android_min_version_code</td><td>Android 최소 버전 번호</td></tr><tr><td>itunes_lookup · completed</td><td>App Store 확인 · 출시 완료</td></tr><tr><td>device_seen</td><td>설치 기기에서 발견</td></tr></table></div>
+ <div class="box"><b>데이터 초기화 · 배달 출시 점검 · 설정</b><table><tr><th>지금</th><th>시안</th></tr><tr><td>도메인별 SSOT 초기화 · Preview → Execute</td><td>미리보기 후 실행</td></tr><tr><td>Full Service Reset (실측 미증명)</td><td>전체 초기화 (운영에서 실행된 적 없음)</td></tr><tr><td>auto refresh 30s · WS payload</td><td>30초마다 갱신 · 실시간 전송 내용</td></tr><tr><td>ops_trade_policy 테이블이 있어야 저장됩니다</td><td>(삭제)</td></tr></table></div>
+</div>
+
+<h2>E-2. 설정 관리 — 항목별 분류 (운영 DB: 저장된 적 없음 → 모두 코드 기본값으로 동작)</h2>
+<div class="box"><table>
+<tr><th>탭</th><th>남김 (고유·공통)</th><th>빼기 (불필요·중복)</th></tr>
+<tr><td>일반</td><td>가격 표시 통화 · 숫자 표시 형식 · 구매자 거래·평가 · 변경 이력</td><td>사이트명(앱이 안 읽음) · 알람 MP3(안 읽음, 실제 소리는 알림음 설정)</td></tr>
+<tr><td>상품</td><td>최대 이미지 수 <span class="mu">(화면만 적용)</span></td><td>자동 만료 · 가격 제안 · 끌올 · 끌올 쿨다운</td></tr>
+<tr><td>채팅</td><td>채팅 사용 <span class="mu">(버튼만)</span> · 판매완료 후 채팅 · 최대 메시지 길이 <span class="mu">(거래 채팅만)</span></td><td>—</td></tr>
+<tr><td>신고</td><td>신고 기능 사용 <span class="mu">(메뉴만)</span></td><td>대상당 최대 신고 수</td></tr>
+<tr><td>CREW REP</td><td>읽기 전용 안내 — 계약 <code>dibay-crew-rep-ssot.md</code> 와 정책 값 모두 일치, 이름 영문 그대로. 사건 코드만 한국어 이름</td><td>—</td></tr>
+<tr><td>지역</td><td>거래 반경 선택지 · 기본 반경</td><td>홈 반경 · 여러 동네 선택 · 최대 저장 동네 수</td></tr>
+<tr><td>카테고리</td><td>—</td><td>탭 전체 (거래 탭 마켓 카테고리와 같은 화면)</td></tr>
+</table></div>
+
+<h2>F. 버튼(CTA) 규칙</h2>
+<div class="box legend" style="display:block">
+ <ul style="margin:0;padding-left:16px">
+  <li>처리 줄 CTA는 동사 4개만: <b>승인하기 · 처리하기 · 심사하기 · 보기</b> (지금은 「Cash 대기열」「팝업 허브」「알림 큐」 등 18가지)</li>
+  <li>새로고침·저장·삭제는 기존 <code>adminCta</code> 표준 라벨과 <code>AdminActionButton</code> 부품만</li>
+  <li>숫자를 누르면 같은 필터의 처리 목록 — 목록 건수 = 이 화면 건수 (기존 계약 유지)</li>
+  <li>불러오기 실패는 「확인 불가」 — 0으로 숨기지 않음</li>
+ </ul>
+</div>
+</div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 /**
  * Admin Delivery Ad period extension — PAID | ADMIN_FREE_COMPENSATION.
- * Uses existing quote SSOT + business_cash spend + extension_snapshots.
+ * Uses existing quote SSOT + DB function admin_delivery_ad_extend (charge · end_at · snapshot · audit in one transaction).
  * No silent date-only paid exposure.
  */
 
@@ -9,17 +9,14 @@ import {
   BANNER_AD_CAMPAIGN_TABLE,
   STORE_SPONSORED_CAMPAIGN_TABLE,
 } from "@/lib/stores/advertising/delivery-ad-domain";
-import { DELIVERY_AD_AUDIT_LOG_TABLE } from "@/lib/stores/advertising/delivery-ad-audit";
 import {
   calculateDeliveryAdExtensionQuote,
   DELIVERY_AD_EXTENSION_POLICY_TABLE,
-  DELIVERY_AD_EXTENSION_SNAPSHOT_TABLE,
   DELIVERY_AD_PARTNER_DISCOUNT_ELIGIBLE_STATUSES,
   DELIVERY_AD_PARTNER_MEMBERSHIP_TABLE,
   type DeliveryAdExtensionKind,
   type DeliveryAdExtensionPolicyRow,
 } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
-import { debitBusinessCashForDeliveryAd } from "@/lib/stores/advertising/canonical-business-cash-writer";
 import type { AdminDeliveryAdProduct } from "@/lib/stores/advertising/admin-delivery-ad-contract";
 
 export type AdminDeliveryAdExtendKind = Extract<
@@ -171,11 +168,6 @@ export async function adminExtendDeliveryAdCampaign(
     (row as { store_id?: string | null }).store_id != null
       ? String((row as { store_id: string }).store_id)
       : null;
-  const ownerUserId =
-    (row as { owner_user_id?: string | null }).owner_user_id != null
-      ? String((row as { owner_user_id: string }).owner_user_id)
-      : null;
-
   const discount = await partnerDiscountPercent(sb, storeId);
   const quote = calculateDeliveryAdExtensionQuote({
     previousEndAtIso: previousEndAt,
@@ -188,102 +180,52 @@ export async function adminExtendDeliveryAdCampaign(
     return { ok: false, error: quote.error, httpStatus: 422 };
   }
 
-  let spendLedgerId: string | null = null;
-  let paymentStatus: "CHARGED" | "NOT_REQUIRED" | "FIRST_PARTY_NO_CHARGE" = "NOT_REQUIRED";
-
-  if (input.extensionKind === "PAID") {
-    if (!ownerUserId || !storeId) {
-      return { ok: false, error: "missing_owner_store", httpStatus: 409 };
-    }
-    if (quote.finalExtensionAmountMinor <= 0) {
-      return { ok: false, error: "invalid_quote_amount", httpStatus: 422 };
-    }
-    const idem =
-      (input.idempotencyKey ?? "").trim() ||
-      `extend:${input.campaignId}:${quote.newEndAt}:${quote.daysAdded}`;
-    const charged = await debitBusinessCashForDeliveryAd(sb, {
-      ownerUserId,
-      storeId,
-      applicationId: idem,
-      productKind: input.productKind,
-      amountMinor: quote.finalExtensionAmountMinor,
-    });
-    if (!charged.ok) {
-      return {
-        ok: false,
-        error: charged.error,
-        httpStatus: charged.error === "INSUFFICIENT_BUSINESS_CASH" ? 402 : 500,
-        detail: charged.detail,
-      };
-    }
-    spendLedgerId = charged.spendLedgerId || null;
-    paymentStatus = "CHARGED";
-  }
-
-  const now = new Date().toISOString();
-  const { error: updErr } = await sb
-    .from(table)
-    .update({
-      end_at: quote.newEndAt,
-      updated_by_user_id: adminUserId,
-      updated_at: now,
-    })
-    .eq("id", input.campaignId)
-    .eq("updated_at", input.expectedUpdatedAt);
-  if (updErr) {
-    return { ok: false, error: "db_error", httpStatus: 500, detail: updErr.message };
-  }
-
-  const { data: snap, error: snapErr } = await sb
-    .from(DELIVERY_AD_EXTENSION_SNAPSHOT_TABLE)
-    .insert({
-      campaign_id: input.campaignId,
-      product_kind: input.productKind,
-      extension_kind: input.extensionKind,
-      days_added: quote.daysAdded,
-      unit_price_minor_snapshot: quote.unitPriceMinorSnapshot,
-      partner_discount_percent_snapshot: quote.partnerDiscountPercentSnapshot,
-      final_extension_amount_minor: quote.finalExtensionAmountMinor,
-      currency: quote.currency,
-      previous_end_at: quote.previousEndAt,
-      new_end_at: quote.newEndAt,
-      actor_user_id: adminUserId,
-      actor_type: "admin",
-      reason,
-    })
-    .select("id")
-    .maybeSingle();
-  if (snapErr || !snap?.id) {
-    return {
-      ok: false,
-      error: "snapshot_failed",
-      httpStatus: 500,
-      detail: snapErr?.message,
-    };
-  }
-
-  await sb.from(DELIVERY_AD_AUDIT_LOG_TABLE).insert({
-    product_kind: input.productKind,
-    campaign_id: input.campaignId,
-    actor_type: "admin",
-    actor_user_id: adminUserId,
-    action: "extended",
-    reason,
-    before_json: {
-      end_at: quote.previousEndAt,
-      extension_kind: null,
-    },
-    after_json: {
-      end_at: quote.newEndAt,
-      extension_kind: input.extensionKind,
-      days_added: quote.daysAdded,
-      amount_minor: quote.finalExtensionAmountMinor,
-      currency: quote.currency,
-      payment_status: paymentStatus,
-      spend_ledger_id: spendLedgerId,
-      snapshot_id: String(snap.id),
-    },
+  /**
+   * 광고 감사 2026-12-01: 차감 · 기간 갱신 · 연장 기록 · 감사를 DB 함수 하나(한 트랜잭션)로 — 예전에는
+   * ① 연장 키 문자열을 uuid 인자에 넣어 유료 연장이 항상 실패했고(그 함수는 초안 상태만 차감·첫 결제 금액만 씀)
+   * ② 조건부 갱신의 바뀐 행 수를 보지 않아 다른 관리자가 먼저 바꿔도 「연장됨」으로 끝났고 ③ 차감 뒤 갱신이 따로 실행됐다.
+   * 금액·새 종료 시각은 위 견적(calculateDeliveryAdExtensionQuote) 그대로 넘기고, 함수가 정책 켜짐·판·종료 시각을 다시 확인한다.
+   */
+  const { data: rpcData, error: rpcErr } = await sb.rpc("admin_delivery_ad_extend", {
+    p_admin_id: adminUserId,
+    p_product_kind: input.productKind,
+    p_campaign_id: input.campaignId,
+    p_expected_updated_at: input.expectedUpdatedAt,
+    p_extension_kind: input.extensionKind,
+    p_days: quote.daysAdded,
+    p_previous_end_at: quote.previousEndAt,
+    p_new_end_at: quote.newEndAt,
+    p_amount_minor: input.extensionKind === "PAID" ? quote.finalExtensionAmountMinor : 0,
+    p_unit_price_minor: quote.unitPriceMinorSnapshot,
+    p_discount_percent: quote.partnerDiscountPercentSnapshot,
+    p_currency: quote.currency,
+    p_reason: reason,
+    p_idempotency_key: (input.idempotencyKey ?? "").trim() || null,
   });
+  if (rpcErr) return { ok: false, error: "db_error", httpStatus: 500, detail: rpcErr.message };
+  const r = (rpcData ?? {}) as {
+    ok?: boolean;
+    error?: string;
+    payment_status?: "CHARGED" | "NOT_REQUIRED" | "FIRST_PARTY_NO_CHARGE";
+    snapshot_id?: string;
+    spend_ledger_id?: string | null;
+  };
+  if (r.ok !== true) {
+    const code = String(r.error ?? "extend_failed");
+    const httpStatus =
+      code === "INSUFFICIENT_BUSINESS_CASH"
+        ? 402
+        : code === "stale_updated_at" || code === "not_extendable" || code === "already_extended"
+          ? 409
+          : code === "forbidden"
+            ? 403
+            : code === "campaign_not_found"
+              ? 404
+              : code === "extension_disabled" || code === "first_party_use_compensation" || code === "invalid_quote_amount"
+                ? 422
+                : 400;
+    return { ok: false, error: code, httpStatus };
+  }
 
   return {
     ok: true,
@@ -291,10 +233,10 @@ export async function adminExtendDeliveryAdCampaign(
     daysAdded: quote.daysAdded,
     previousEndAt: quote.previousEndAt,
     newEndAt: quote.newEndAt,
-    amountMinor: quote.finalExtensionAmountMinor,
+    amountMinor: input.extensionKind === "PAID" ? quote.finalExtensionAmountMinor : 0,
     currency: quote.currency,
-    paymentStatus,
-    snapshotId: String(snap.id),
-    spendLedgerId,
+    paymentStatus: r.payment_status ?? "NOT_REQUIRED",
+    snapshotId: String(r.snapshot_id ?? ""),
+    spendLedgerId: r.spend_ledger_id ?? null,
   };
 }

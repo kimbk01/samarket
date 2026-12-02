@@ -121,7 +121,9 @@ export async function GET(req: NextRequest) {
       : Promise.resolve(undefined),
   ]);
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    // 광고 감사 2026-12-01: DB 원문을 응답에 싣지 않는다 — 고정 코드 + 서버 로그
+    console.error("[admin/business-cash-charges GET] list read failed", error.message);
+    return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
   }
   const rawRows = (data ?? []) as unknown as ChargeRequestRowWithStore[];
   const actorNames = await loadAdminActorNames(

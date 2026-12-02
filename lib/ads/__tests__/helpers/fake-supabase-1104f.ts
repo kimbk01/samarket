@@ -62,6 +62,26 @@ export function makeFakeSb(seed: Record<string, Row[]> = {}, opts: { rpc?: (fn: 
     from,
     rpc: async (fn: string, args: Row) => {
       rpcCalls.push({ fn, args });
+      // DB 함수 admin_platform_popup_apply_update(20271202100000) — 노출 위치 교체 + 캠페인 갱신을 한 트랜잭션으로
+      if (fn === "admin_platform_popup_apply_update") {
+        const id = String(args.p_campaign_id);
+        const patch = (args.p_patch ?? {}) as Row;
+        const err = opts.failUpdate?.("platform_popup_campaigns", patch);
+        if (err) return { data: null, error: { message: err } };
+        const surfaces = args.p_surfaces as string[] | null;
+        if (surfaces) {
+          calls.push({ table: "platform_popup_campaign_surfaces", mode: "delete" });
+          tables.platform_popup_campaign_surfaces = (tables.platform_popup_campaign_surfaces ?? []).filter(
+            (r) => String(r.campaign_id) !== id
+          );
+          const rows = surfaces.map((surface) => ({ id: `platform_popup_campaign_surfaces-${++seq}`, campaign_id: id, surface }));
+          calls.push({ table: "platform_popup_campaign_surfaces", mode: "insert", payload: rows });
+          tables.platform_popup_campaign_surfaces.push(...rows);
+        }
+        calls.push({ table: "platform_popup_campaigns", mode: "update", payload: patch });
+        for (const r of tables.platform_popup_campaigns ?? []) if (String(r.id) === id) Object.assign(r, patch);
+        return { data: null, error: null };
+      }
       const data = opts.rpc ? opts.rpc(fn, args) : { ok: true };
       return { data, error: null };
     },

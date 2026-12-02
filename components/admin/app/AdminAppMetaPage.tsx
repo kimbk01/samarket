@@ -23,6 +23,13 @@ const KEY_HELP: Record<AppMetaKey, MessageKey> = {
   android_immediate_update: "admin_app_meta_help_android_immediate_update",
 };
 
+/** 시스템·플랫폼 운영 감사 v2 (2026-12-01): 저장 키 이름(app_version 등) 대신 운영 이름을 보여 준다. */
+const KEY_LABEL: Partial<Record<AppMetaKey, MessageKey>> = {
+  app_version: "admin_app_meta_label_app_version",
+  app_build: "admin_app_meta_label_app_build",
+  android_min_version_code: "admin_app_meta_label_android_min_version_code",
+};
+
 /** 앱 메타 관리 (v2.1 B2) — 버전 화면·Android 인앱 업데이트 정책 값. 빈 값 저장 = 기본 동작 */
 export function AdminAppMetaPage() {
   const { t, language } = useI18n();
@@ -131,7 +138,7 @@ export function AdminAppMetaPage() {
                   </div>
                 ) : (
                   <label className="block">
-                    <span className="font-medium text-sam-fg">{it.key}</span>
+                    <span className="font-medium text-sam-fg">{KEY_LABEL[it.key] ? t(KEY_LABEL[it.key]!) : it.key}</span>
                     <span className="mt-0.5 block sam-text-helper text-sam-muted">{t(KEY_HELP[it.key])}</span>
                     <input
                       className="sam-input mt-2 w-full"

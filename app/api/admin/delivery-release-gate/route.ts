@@ -110,11 +110,11 @@ export async function GET() {
     key: "pg_version",
     status: pgVersionNum ? "pass" : "warn",
     title: tx("admin_api_delivery_gate_pg_version_title"),
-    description: pgVersionNum ? `server_version_num=${pgVersionNum}` : tx("admin_api_delivery_gate_no_capability"),
+    description: pgVersionNum ? tx("admin_api_delivery_gate_pg_version_value", { v: String(pgVersionNum) }) : tx("admin_api_delivery_gate_no_capability"),
     howTo: tx("admin_api_delivery_gate_pg_version_how"),
     links: [
-      { label: "Runtime Health", href: "/admin/runtime-health" },
-      { label: "Ops Console", href: "/admin/ops-console" },
+      { label: tx("admin_api_delivery_gate_link_system_status"), href: "/admin/runtime-health" },
+      { label: tx("admin_api_delivery_gate_link_ops_console"), href: "/admin/ops-console" },
     ],
     checked_at: capsCheckedAt,
   });
@@ -122,10 +122,10 @@ export async function GET() {
   items.push({
     key: "pg_cron_status",
     status: supportsPgCron ? "pass" : "warn",
-    title: "pg_cron extension",
-    description: supportsPgCron ? "pg_cron detected" : tx("admin_api_delivery_gate_pg_cron_missing"),
+    title: tx("admin_api_delivery_gate_pg_cron_title"),
+    description: supportsPgCron ? tx("admin_api_delivery_gate_pg_cron_present") : tx("admin_api_delivery_gate_pg_cron_missing"),
     howTo: tx("admin_api_delivery_gate_pg_cron_how"),
-    links: [{ label: "Delivery Operations", href: "/admin/delivery-operations" }],
+    links: [{ label: tx("admin_api_delivery_gate_link_delivery_ops"), href: "/admin/delivery-operations" }],
     checked_at: capsCheckedAt,
   });
 
@@ -133,21 +133,22 @@ export async function GET() {
     key: "publication_column_filter_support",
     status: supportsPubCols ? "pass" : "warn",
     title: tx("admin_api_delivery_gate_pub_cols_title"),
-    description: supportsPubCols ? "supported" : tx("admin_api_delivery_gate_pub_cols_unsupported"),
+    description: supportsPubCols ? tx("admin_api_delivery_gate_supported") : tx("admin_api_delivery_gate_pub_cols_unsupported"),
     howTo: tx("admin_api_delivery_gate_pub_cols_how"),
-    links: [{ label: "Runtime Health", href: "/admin/runtime-health" }],
+    links: [{ label: tx("admin_api_delivery_gate_link_system_status"), href: "/admin/runtime-health" }],
     checked_at: capsCheckedAt,
   });
 
   // 2) delivery-proofs private
   {
-    const { data, error } = await sbAny.from("storage.buckets").select("id, public, updated_at").eq("id", "delivery-proofs").maybeSingle();
-    if (error) {
+    // 감사 v2 (2026-12-01): `from("storage.buckets")` 는 public 스키마로 조회돼 늘 실패(「확인 불가」 고정)했다 → Storage API 로 조회.
+    const { data, error } = await sb.storage.getBucket("delivery-proofs");
+    if (error || !data) {
       items.push({
         key: "delivery_proofs_bucket_private",
         status: "warn",
-        title: "delivery-proofs bucket private",
-        description: tx("admin_api_delivery_gate_bucket_lookup_failed", { message: String(error.message ?? "").slice(0, 120) }),
+        title: tx("admin_api_delivery_gate_bucket_title"),
+        description: tx("admin_api_delivery_gate_bucket_lookup_failed", { message: String(error?.message ?? "not_found").slice(0, 120) }),
         howTo: tx("admin_api_delivery_gate_bucket_how"),
         links: [{ label: tx("admin_api_delivery_gate_orders_link"), href: "/admin/stores/orders" }],
       });
@@ -156,10 +157,10 @@ export async function GET() {
       items.push({
         key: "delivery_proofs_bucket_private",
         status: isPublic ? "fail" : "pass",
-        title: "delivery-proofs bucket private",
-        description: isPublic ? "public=true (BLOCKED)" : "public=false",
+        title: tx("admin_api_delivery_gate_bucket_title"),
+        description: isPublic ? tx("admin_api_delivery_gate_bucket_public") : tx("admin_api_delivery_gate_bucket_private"),
         howTo: tx("admin_api_delivery_gate_bucket_fix_how"),
-        links: [{ label: "Ops Console", href: "/admin/ops-console" }],
+        links: [{ label: tx("admin_api_delivery_gate_link_ops_console"), href: "/admin/ops-console" }],
         checked_at: typeof data?.updated_at === "string" ? data.updated_at : null,
       });
     }
@@ -181,7 +182,7 @@ export async function GET() {
       ]
         .filter(Boolean)
         .join(" · "),
-      links: [{ label: "Delivery Operations", href: "/admin/delivery-operations" }],
+      links: [{ label: tx("admin_api_delivery_gate_link_delivery_ops"), href: "/admin/delivery-operations" }],
     });
   }
 
@@ -200,7 +201,7 @@ export async function GET() {
         title: tx("admin_api_delivery_gate_kill_switch_title"),
         description: tx("admin_api_delivery_gate_settings_lookup_failed", { message: String(error.message ?? "").slice(0, 140) }),
         howTo: tx("admin_api_delivery_gate_kill_switch_migrate_how"),
-        links: [{ label: "Auto Actions", href: "/admin/delivery-auto-actions" }],
+        links: [{ label: tx("admin_api_delivery_gate_link_auto_actions"), href: "/admin/delivery-auto-actions" }],
       });
     } else {
       const enabled = data?.delivery_auto_actions_enabled === true;
@@ -208,9 +209,9 @@ export async function GET() {
         key: "auto_actions_kill_switch",
         status: enabled ? "pass" : "warn",
         title: tx("admin_api_delivery_gate_kill_switch_title"),
-        description: enabled ? "enabled" : tx("admin_api_delivery_gate_kill_switch_disabled"),
+        description: enabled ? tx("admin_api_delivery_gate_enabled") : tx("admin_api_delivery_gate_kill_switch_disabled"),
         howTo: tx("admin_api_delivery_gate_kill_switch_how"),
-        links: [{ label: "Auto Actions", href: "/admin/delivery-auto-actions" }],
+        links: [{ label: tx("admin_api_delivery_gate_link_auto_actions"), href: "/admin/delivery-auto-actions" }],
         checked_at: typeof data?.updated_at === "string" ? data.updated_at : null,
       });
     }
@@ -234,9 +235,9 @@ export async function GET() {
       status: failed != null && failed > 0 ? "warn" : "pass",
       title: tx("admin_api_delivery_gate_backlog_title"),
       description:
-        failed == null || pending == null ? tx("admin_api_delivery_gate_count_failed_check") : `failed=${failed}, pending_approval=${pending}`,
+        failed == null || pending == null ? tx("admin_api_delivery_gate_count_failed_check") : tx("admin_api_delivery_gate_backlog_value", { failed: String(failed), pending: String(pending) }),
       howTo: tx("admin_api_delivery_gate_backlog_how"),
-      links: [{ label: "Auto Actions", href: "/admin/delivery-auto-actions" }],
+      links: [{ label: tx("admin_api_delivery_gate_link_auto_actions"), href: "/admin/delivery-auto-actions" }],
     });
   }
 
@@ -252,9 +253,9 @@ export async function GET() {
       key: "unresolved_alerts",
       status: unresolved != null && unresolved > 0 ? "warn" : "pass",
       title: tx("admin_api_delivery_gate_unresolved_title"),
-      description: unresolved == null ? tx("admin_api_delivery_gate_count_failed") : `unresolved=${unresolved}`,
+      description: unresolved == null ? tx("admin_api_delivery_gate_count_failed") : tx("admin_api_delivery_gate_unresolved_count", { n: String(unresolved) }),
       howTo: tx("admin_api_delivery_gate_unresolved_how"),
-      links: [{ label: "Delivery Alerts", href: "/admin/delivery-alerts" }],
+      links: [{ label: tx("admin_api_delivery_gate_link_alerts"), href: "/admin/delivery-alerts" }],
     });
   }
 
@@ -266,7 +267,7 @@ export async function GET() {
     title: tx("admin_api_delivery_gate_ws_title"),
     description: tx("admin_api_delivery_gate_ws_desc"),
     howTo: tx("admin_api_delivery_gate_ws_how"),
-    links: [{ label: "Ops Console", href: "/admin/ops-console" }],
+    links: [{ label: tx("admin_api_delivery_gate_link_ops_console"), href: "/admin/ops-console" }],
   });
 
   // ─── Manual checks ─────────────────────────────────────────────────────────
@@ -276,9 +277,9 @@ export async function GET() {
       key: `manual:${m.key}`,
       status: m.checked ? "pass" : "needs_check",
       title: m.label,
-      description: m.note ? `note: ${m.note}` : tx("admin_api_delivery_gate_manual_needed"),
+      description: m.note ? tx("admin_api_delivery_gate_manual_note", { note: m.note }) : tx("admin_api_delivery_gate_manual_needed"),
       howTo: tx("admin_api_delivery_gate_manual_how"),
-      links: [{ label: "Ops Console", href: "/admin/ops-console" }],
+      links: [{ label: tx("admin_api_delivery_gate_link_ops_console"), href: "/admin/ops-console" }],
       checked_at: m.checked_at,
     })) ?? [];
 

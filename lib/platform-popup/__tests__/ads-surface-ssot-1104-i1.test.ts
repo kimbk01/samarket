@@ -247,7 +247,10 @@ describe("P-1·P-9 팝업 저장 = 바뀐 묶음만 · 재검토 판정 하나",
     const body = buildPtrRevealAdminPatch(base, { ...base, endLocal: "2026-08-01T00:00" }, "Asia/Manila");
     expect(platformPopupPatchReviewGroups(body, { operatorPopup: true }).size).toBe(0);
     const freq = buildPtrRevealAdminPatch(base, { ...base, frequencyMode: "once_per_day" }, "Asia/Manila");
-    expect(platformPopupPatchWouldRevertToReview(freq, { status: "active", operatorPopup: true })).toBe(true);
+    // 광고 감사 2026-12-01 §1 (Owner 「권장안을 따른다」): 운영자 광고의 빈도는 기간처럼 운영값 — 재검토 없음.
+    // 사장님 신청 광고는 빈도(= 숨김) 변경도 계속 재검토.
+    expect(platformPopupPatchWouldRevertToReview(freq, { status: "active", operatorPopup: true })).toBe(false);
+    expect(platformPopupPatchWouldRevertToReview(freq, { status: "active", operatorPopup: false })).toBe(true);
   });
 });
 
@@ -256,6 +259,21 @@ function fakeSb(tables: Record<string, Record<string, unknown>[]>) {
   const calls: { table: string; op: string; values?: unknown }[] = [];
   return {
     calls,
+    /** DB 함수 admin_platform_popup_apply_update 흉내 — 노출 위치 교체 + 캠페인 갱신을 한 번에 */
+    async rpc(fn: string, args: { p_campaign_id: string; p_patch: Record<string, unknown>; p_surfaces: string[] | null }) {
+      calls.push({ table: fn, op: "rpc", values: args });
+      if (fn !== "admin_platform_popup_apply_update") return { data: null, error: { message: "unknown_fn" } };
+      if (args.p_surfaces) {
+        tables.platform_popup_campaign_surfaces = [
+          ...(tables.platform_popup_campaign_surfaces ?? []).filter((r) => r.campaign_id !== args.p_campaign_id),
+          ...args.p_surfaces.map((surface) => ({ campaign_id: args.p_campaign_id, surface })),
+        ];
+      }
+      for (const r of tables.platform_popup_campaigns ?? []) {
+        if (r.id === args.p_campaign_id) Object.assign(r, args.p_patch);
+      }
+      return { data: null, error: null };
+    },
     from(table: string) {
       const filters: [string, unknown][] = [];
       let op = "select";
@@ -343,6 +361,8 @@ describe("P-1·P-2·P-6 서버 writer", () => {
     });
     expect(r).toMatchObject({ ok: true, revertedToReview: false });
     expect(sb.calls.some((c) => c.table === "platform_popup_campaign_surfaces" && c.op === "delete")).toBe(false);
+    const rpc = sb.calls.find((c) => c.op === "rpc");
+    expect((rpc?.values as { p_surfaces: unknown }).p_surfaces).toBeNull();
   });
 
   it("노출 위치를 실제로 바꾸면 재검토", async () => {
@@ -399,6 +419,41 @@ describe("P-1·P-2·P-6 서버 writer", () => {
     const msg = formatPlatformPopupAdminError("timezone_invalid", "ko");
     expect(msg).toContain("시간대");
     expect(msg).not.toContain("timezone_invalid");
+  });
+});
+
+describe("광고 감사 2026-12-01 §1 — 빈도 수정은 두 어드민 화면 같은 결과", () => {
+  it("운영자 팝업: 노출 중 빈도만 바꾸면 재검토 없이 빈도·숨김 모드가 함께 바뀐다", async () => {
+    const tables = { platform_popup_campaigns: [liveCampaign({ frequency_mode: "once_per_session" })] };
+    const sb = fakeSb(tables);
+    const r = await updatePlatformPopupAdminCampaign(sb as never, {
+      campaignId: "c1",
+      adminUserId: "a",
+      patch: { frequencyMode: "once_per_day" },
+    });
+    expect(r).toMatchObject({ ok: true, revertedToReview: false });
+    expect(tables.platform_popup_campaigns[0]).toMatchObject({ frequency_mode: "once_per_day", suppression_mode: "TODAY" });
+  });
+
+  it("사장님 신청 팝업: 노출 중 빈도를 바꾸면 재검토", async () => {
+    const tables = {
+      platform_popup_campaigns: [liveCampaign({ frequency_mode: "once_per_session", owner_request_id: "req-1" })],
+    };
+    const sb = fakeSb(tables);
+    const r = await updatePlatformPopupAdminCampaign(sb as never, {
+      campaignId: "c1",
+      adminUserId: "a",
+      patch: { frequencyMode: "once_campaign" },
+    });
+    expect(r).toMatchObject({ ok: true, revertedToReview: true });
+    expect(tables.platform_popup_campaigns[0]).toMatchObject({ suppression_mode: "CAMPAIGN" });
+  });
+
+  it("옛 상세 화면 저장 본문은 빈도만 보낸다(숨김 모드는 서버가 만든다)", () => {
+    expect(platformPopupPatchReviewGroups({ frequencyMode: "once_per_day" }, { operatorPopup: true }).size).toBe(0);
+    expect([...platformPopupPatchReviewGroups({ frequencyMode: "once_per_day" }, { operatorPopup: false })]).toEqual([
+      "suppression",
+    ]);
   });
 });
 

@@ -245,12 +245,13 @@ export function popupPatchBody(
       body.ctaBgColor = v.ctaBgColor.trim() || null;
       body.ctaTextColor = v.ctaTextColor.trim() || null;
     }
-    if (has("frequency")) body.frequencyMode = v.frequencyMode;
     if (has("required")) body.queueClass = v.required ? "mandatory" : "optional";
   } else if (has("audience")) {
     body.audienceMode = v.audienceMode;
     body.audienceUserIds = v.audienceMode === "allowlist" ? adsFormAudienceIds(v.audienceUserIds) : [];
   }
+  // 빈도 = 팝업·당겨서 새로고침 공통(광고 감사 2026-12-01 — 예전에는 팝업만 보내 당겨서 새로고침은 늘 「앱 실행당 1회」)
+  if (has("frequency")) body.frequencyMode = v.frequencyMode;
   if (priority != null) body.priority = priority;
   return body;
 }
@@ -275,11 +276,12 @@ export function introBody(
   const has = (f: AdsFormField) => changed === "all" || changed.includes(f);
   const body: Record<string, unknown> = {};
   if (has("name")) body.name = v.name.trim();
-  if (has("introKind")) {
-    body.kind = v.introKind;
-    // 종류 「광고」 = 「광고」 표기 필수 (기존 규칙) · 이벤트·공지는 끔
-    body.showAdLabel = v.introKind === "ad";
-  }
+  if (has("introKind")) body.kind = v.introKind;
+  // 광고 감사 2026-12-01: 「광고」 표기 = 어드민 켬/끔(마스터 SSOT §1, 기본 켬) · 종류 「광고」는 켬 고정(서버 ad_label_required)
+  // 예전: 종류에 묶여 이벤트·공지는 늘 꺼짐 — 운영 쿠폰 소재(이벤트 + 표기 켬)와 같은 값을 콘솔에서 만들 수 없었다
+  if (has("introKind") || has("adLabel")) body.showAdLabel = v.introKind === "ad" ? true : v.showAdLabel;
+  // 광고 감사 2026-12-01: 소재 언어(예전: 칸이 없어 새 등록·복사가 모두 「모든 언어」 → 한국어 그림이 영어 사용자에게)
+  if (has("locale")) body.locale = v.locale;
   if (has("background")) body.backgroundColor = v.backgroundColor.trim().toUpperCase();
   if (has("seconds")) body.durationMs = Math.round(v.durationSec) * 1000;
   if (has("link")) body.ctaHref = linkHref(v.link);

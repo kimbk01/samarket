@@ -64,6 +64,8 @@ const NORMAL_TERM_KEYS = new Set([
   "ads_v4_c_spot_dipick_sponsored",
   "ads_v4_e_card_dipick_sponsored_home",
   "ads_v4_e_card_dipick_sponsored_category",
+  /** 결제·정산 한 화면 (2026-12-02): 회원 장부 칸 이름 「상위노출·홍보 (P)」 — Owner 승인 시안(admin-finance-settlement-mockup-2026-12-01) 그대로 */
+  "admin_fin_settle_cat_promotion",
 ]);
 
 /** D-15 목록 밖(보고만) — 상위노출 주문과 다른 뜻일 수 있어 Owner 확인 전 유지 */

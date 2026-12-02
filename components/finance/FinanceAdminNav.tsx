@@ -28,9 +28,8 @@ export function FinanceAdminNav({ ko }: { ko: boolean }) {
         } else if (item.key === "cash") {
           active = pathname.includes("/transactions") && wallet === "CASH";
         } else if (item.key === "transactions") {
-          active =
-            (pathname === "/admin/finance" || pathname === "/admin/finance/transactions") &&
-            !wallet;
+          // /admin/finance 는 결제·정산 한 화면 — 「전체 거래」 칩은 거래 목록 주소에서만 켠다
+          active = pathname === "/admin/finance/transactions" && !wallet;
         } else if (item.key === "conversions") {
           active =
             pathname.startsWith("/admin/finance/conversions") ||
@@ -49,7 +48,7 @@ export function FinanceAdminNav({ ko }: { ko: boolean }) {
             }`}
             data-finance-nav={item.key}
           >
-            {ko ? item.labelKo : item.labelEn}
+            {"labelKo" in item ? (ko ? item.labelKo : item.labelEn) : t("admin_finance_archive_nav")}
           </Link>
         );
       })}

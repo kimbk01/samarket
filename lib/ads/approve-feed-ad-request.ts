@@ -27,6 +27,7 @@ import { isFeedAdPoolCapacityDbError } from "@/lib/ads/feed-ad-pool-capacity";
 import { notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import { checkMemberFeedAdDestination } from "@/lib/ads/feed-ad-member-destination-check";
 import { feedAdCommunitySlidesPairError, normalizeFeedAdWideAnchor } from "@/lib/ads/feed-ad-community-card";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type ApproveFeedAdRequestResult =
   | { ok: true; status: "active"; campaignId: string }
@@ -117,7 +118,7 @@ async function closeRequestAfterCompensation(
  * Approve pending member feed-ad request.
  * Double-click: claim via reviewed_by CAS while status stays pending_review until activation.
  */
-export async function approveFeedAdRequest(
+async function approveFeedAdRequestWithoutPoolInvalidate(
   sb: SupabaseClient,
   input: { requestId: string; adminUserId: string }
 ): Promise<ApproveFeedAdRequestResult> {
@@ -430,5 +431,16 @@ export async function approveFeedAdRequest(
       error: e instanceof Error ? e.message : "approve_failed",
       httpStatus: 500,
     };
+  }
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function approveFeedAdRequest(
+  ...args: Parameters<typeof approveFeedAdRequestWithoutPoolInvalidate>
+): ReturnType<typeof approveFeedAdRequestWithoutPoolInvalidate> {
+  try {
+    return await approveFeedAdRequestWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
   }
 }

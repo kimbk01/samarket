@@ -42,6 +42,10 @@ const KEY_BY_CODE: Record<string, MessageKey> = {
   storage_bucket_missing: "admin_feed_err_upload_failed",
   load_failed: "admin_feed_err_load_failed",
   save_failed: "admin_feed_err_save_failed",
+  creative_required: "admin_feed_err_creative_required",
+  category_required: "admin_feed_err_category_required",
+  category_not_targetable: "admin_feed_err_category_not_targetable",
+  category_check_failed: "admin_feed_err_category_check_failed",
 };
 
 /**

@@ -292,6 +292,14 @@ export function GlobalPopupHost() {
   /** 빌드 전 감사 P1·P6: 노출 기록(impression)을 보낸 노출 id — 「이미 보였다」 판정 */
   const impressionExposureRef = useRef<string | null>(null);
   /**
+   * 1회 1팝업 (Owner 2026-12-01 「팝업이 깜박이면서 2번 뜸」 · 광고 감사 2026-12-01 §1):
+   * 노출로 기록된 팝업이 잠깐 막힘(권한 확인·광고 아닌 시트·앱 뒤로)으로 가려지면 지우지 않고 이 노출을 들고 있다가,
+   * 조건이 돌아오면 **같은 팝업·같은 노출 id** 로 다시 보인다. 예전에는 지우고 다시 조회해 서버 「덜 본 것 먼저」로 다른 팝업이 떴다.
+   */
+  const heldRef = useRef<{ winner: ResolveWinner; exposureId: string } | null>(null);
+  /** 자동 닫힘 남은 시간(노출 id 별) — 가려졌다 다시 보여도 처음부터 다시 세지 않는다(보인 시간만 센다) */
+  const autoDismissRemainRef = useRef<{ exposureId: string; remainMs: number } | null>(null);
+  /**
    * 연속 노출 잠금은 **경로 기준 화면**으로만 푼다. 확인창·통화 등으로 surface 가 잠깐
    * ORDER_CRITICAL/CALL 로 바뀌었다 돌아와도 잠금이 풀리지 않게 한다 (G-8 과 함께 정정).
    */
@@ -339,6 +347,7 @@ export function GlobalPopupHost() {
       abortRef.current?.abort();
       chainLockSurfaceRef.current = null;
       queueRestRef.current = [];
+      heldRef.current = null;
       clearPlatformPopupSessionBlockedCampaigns();
       clearPlatformPopupSessionEndedSurfaces();
       setWinner(null);
@@ -359,6 +368,24 @@ export function GlobalPopupHost() {
       return;
     }
     abortRef.current?.abort();
+    const shownWinner = winnerRef.current;
+    const shownExposure = exposureIdRef.current;
+    if (
+      hostStateRef.current === "VISIBLE" &&
+      shownWinner &&
+      shownWinner.presentationType !== "tooltip" &&
+      shownExposure != null
+    ) {
+      // 팝업 영역(winner.surface) 기준 — 가려지는 순간의 경로 영역이 아니다(재감사: 알림 탭·대화방 이동과 같은 렌더에 가려지는 경우)
+      if (navSurfaceRef.current === shownWinner.surface) {
+        heldRef.current = { winner: shownWinner, exposureId: shownExposure };
+        setHostState((s) => reducePlatformPopupHostState(s, { type: "INVALIDATE" }));
+        return;
+      }
+      // 팝업이 떠 있는 채 다른 영역으로 옮겨졌다 — 팝업 영역의 진입은 이 팝업으로 끝(돌아와도 다른 팝업을 띄우지 않는다)
+      addPlatformPopupSessionBlockedCampaign(shownWinner.campaignId);
+      markPlatformPopupSessionSurfaceEnded(shownWinner.surface);
+    }
     queueRestRef.current = [];
     /**
      * 빌드 전 감사 P2 (2026-11-17): 보이던 말풍선이 「노출 불가」(당겨서 새로고침 등)로 지워지면 이번 실행 동안 막는다 —
@@ -384,6 +411,16 @@ export function GlobalPopupHost() {
 
   // Clear dismiss chain lock / empty settle only after leaving the surface where exposure ended
   useEffect(() => {
+    // 가려진 동안 다른 영역으로 갔다 — 그 영역 진입은 이 노출로 끝(노출만으로는 빈도 숨김을 저장하지 않는다 · 마스터 §4-1)
+    const held = heldRef.current;
+    if (held && held.winner.surface !== navSurface) {
+      heldRef.current = null;
+      queueRestRef.current = [];
+      addPlatformPopupSessionBlockedCampaign(held.winner.campaignId);
+      markPlatformPopupSessionSurfaceEnded(held.winner.surface);
+      setWinner(null);
+      setExposureId(null);
+    }
     if (
       chainLockSurfaceRef.current != null &&
       chainLockSurfaceRef.current !== navSurface
@@ -442,6 +479,15 @@ export function GlobalPopupHost() {
     if (chainLockSurfaceRef.current === runtimeCtx.surface) return;
     // 계약 PO-2: 이 앱 실행에서 이 화면의 진입 대기열이 이미 끝났다 — 화면을 다녀와도 다시 조회하지 않는다(1회 진입 = N개)
     if (isPlatformPopupSessionSurfaceEnded(navSurfaceRef.current)) return;
+    const held = heldRef.current;
+    if (held && held.winner.surface === navSurfaceRef.current) {
+      // 화면에 떠 있던 것과 같은 상태로 되돌린다 — 계약 §5 「사용자가 닫거나 버튼을 누를 때까지 남는다」
+      heldRef.current = null;
+      setWinner(held.winner);
+      setExposureId(held.exposureId);
+      setHostState((s) => reducePlatformPopupHostState(s, { type: "RESUME_HELD" }));
+      return;
+    }
 
     const generation = ++generationRef.current;
     const surfaceAtStart = runtimeCtx.surface;
@@ -592,12 +638,14 @@ export function GlobalPopupHost() {
       return;
     }
     const midQueue = queueIndexRef.current > 0;
+    const skippedSurface = winnerRef.current?.surface ?? navSurfaceRef.current;
     queueRestRef.current = [];
     setWinner(null);
     // P6: 노출된 첫 칸이 빠졌을 때도 이 화면 잠금 — 새 대기열을 다시 받아 진입당 개수를 넘기지 않게
     if (midQueue || currentShown) {
       chainLockSurfaceRef.current = navSurfaceRef.current;
-      markPlatformPopupSessionSurfaceEnded(navSurfaceRef.current);
+      // 진입 끝은 팝업 영역 기준(× 와 같은 규칙) — 팝업이 다른 영역으로 옮겨진 뒤 그림이 깨져도 원래 영역 진입을 끝낸다
+      markPlatformPopupSessionSurfaceEnded(skippedSurface);
       setHostState((s) => reducePlatformPopupHostState(s, { type: "DISMISS" }));
       return;
     }
@@ -670,7 +718,9 @@ export function GlobalPopupHost() {
       } else {
         queueRestRef.current = [];
         chainLockSurfaceRef.current = surfaceAtDismiss;
-        markPlatformPopupSessionSurfaceEnded(surfaceAtDismiss);
+        // 진입 끝은 팝업 영역 기준 — 팝업이 떠 있는 채 다른 영역(알림 탭 등)으로 옮겨진 뒤 닫아도 원래 영역에 돌아가 다른 팝업이 뜨지 않게.
+        // 지금 영역은 연속 잠금만(바로 이어 띄우기 금지 · 계약 §6) — 그 영역의 첫 진입 팝업은 다음 진입 때 그대로.
+        markPlatformPopupSessionSurfaceEnded(winner.surface);
         setWinner(null);
         setExposureId(null);
         setHostState((s) =>
@@ -724,11 +774,18 @@ export function GlobalPopupHost() {
     if (!sec || sec <= 0) return;
     const campaignId = winner.campaignId;
     const mode = frequencyModeToDismissSuppressMode(winner.frequencyMode);
+    const saved = autoDismissRemainRef.current;
+    const remainMs = saved && saved.exposureId === exposureId ? saved.remainMs : sec * 1000;
+    const startedAt = Date.now();
     const t = window.setTimeout(() => {
+      autoDismissRemainRef.current = null;
       addPlatformPopupSessionBlockedCampaign(campaignId);
       void suppress(mode, { persist: true, recordAnalytics: true, advanceQueue: true, autoDismissed: true });
-    }, sec * 1000);
-    return () => window.clearTimeout(t);
+    }, remainMs);
+    return () => {
+      window.clearTimeout(t);
+      autoDismissRemainRef.current = { exposureId, remainMs: Math.max(0, remainMs - (Date.now() - startedAt)) };
+    };
   }, [hostState, winner, exposureId, suppress]);
 
   const handleSuppress = useCallback(
@@ -814,6 +871,8 @@ export function GlobalPopupHost() {
   /** IMPRESSION only — never frequency suppress. */
   const handleImpression = useCallback(() => {
     if (!winner || !exposureId) return;
+    // 같은 노출을 다시 보일 때(가려졌다 돌아옴) 노출 기록을 또 보내지 않는다
+    if (impressionExposureRef.current === exposureId) return;
     impressionExposureRef.current = exposureId;
     void recordPlatformPopupEvent({
       campaignId: winner.campaignId,
@@ -823,8 +882,10 @@ export function GlobalPopupHost() {
       source: "renderer",
       exposureId,
       deviceKey,
+      // 광고 감사 2026-12-01 §1 ③: 같은 앱 실행인지 운영 기록으로 가릴 수 있게(재실행 뒤 새 진입 vs 같은 실행 안 재노출)
+      meta: { appSessionId },
     });
-  }, [winner, exposureId, deviceKey]);
+  }, [winner, exposureId, deviceKey, appSessionId]);
 
   const handleImageError = useCallback(() => {
     // 재감사 S-1 (P-a): 깨진 소재 캠페인은 이번 실행 동안 제외 → 다음 순위 또는 없음 (같은 요청 반복 방지)

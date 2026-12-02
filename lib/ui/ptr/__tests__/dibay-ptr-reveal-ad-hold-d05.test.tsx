@@ -44,9 +44,10 @@ const AD: PtrRevealAd = {
   timezone: "Asia/Manila",
   bands: { default: { creativeId: "cr-1", imageUrl: "https://x/band.png", altText: "" }, tablet: null, logo: null },
 };
+const finishMock = vi.fn((_path: string, _ad: PtrRevealAd) => {});
 vi.mock("@/lib/platform-popup/ptr-reveal-client", () => ({
   ensurePtrRevealAd: () => {},
-  finishPtrRevealExposure: () => {},
+  finishPtrRevealExposure: (path: string, ad: PtrRevealAd) => finishMock(path, ad),
   getPtrRevealAdsVersion: () => 0,
   notePtrRevealIdentity: () => {},
   readPtrRevealAd: () => AD,
@@ -202,6 +203,17 @@ describe("D-05 연장 중 본문 터치·스크롤 즉시 접힘 · 헤더 CTA �
     expect(store.getSnapshot().phase).toBe("SUCCESS");
     return { store, ref, runP };
   }
+
+  it("광고 감사 2026-12-01: 띠가 보이는 동안 화면이 정리되면(탭 이동·보관 화면 숨김) 바로 닫힘 기록 + 빈도 숨김(노출 시작 경로)", async () => {
+    finishMock.mockClear();
+    await mountWithAd();
+    recordMock.mockClear();
+    act(() => root.unmount());
+    expect(recordMock.mock.calls.map((c) => c[0].eventType)).toEqual(["dismiss"]);
+    expect(finishMock).toHaveBeenCalledTimes(1);
+    expect(finishMock.mock.calls[0]![0]).toBe("/philife");
+    root = createRoot(host);
+  });
 
   it("연장 중 본문 터치 → 즉시 접힘(IDLE)", async () => {
     const { store, runP } = await mountWithAd();

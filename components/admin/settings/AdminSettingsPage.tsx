@@ -27,7 +27,7 @@ import { TrustPolicyForm } from "./TrustPolicyForm";
 import { RegionPolicyForm } from "./RegionPolicyForm";
 import { SettingChangeLogList } from "./SettingChangeLogList";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -172,16 +172,9 @@ export function AdminSettingsPage() {
         {activeSection === "region" && (
           <RegionPolicyForm values={display} onChange={handleChange} />
         )}
-        {activeSection === "categories" && (
-          <div className="rounded-ui-rect border border-sam-border bg-sam-app p-4">
-            <p className="sam-text-body text-sam-fg">{t("admin_settings_categories_desc")}</p>
-            <AdminActionLink href="/admin/categories" variant="primary" className="mt-3">
-              {t("admin_settings_categories_link")}
-            </AdminActionLink>
-          </div>
-        )}
 
-        {activeSection !== "categories" && (
+        {/* 저장할 칸이 없는 탭(CREW REP 읽기 전용 안내)은 저장·초기화를 그리지 않는다 */}
+        {sectionKeys.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-sam-border-soft pt-4">
           {isDirty && (
             <span className="sam-text-body-secondary text-sam-warning">{t("admin_settings_unsaved")}</span>

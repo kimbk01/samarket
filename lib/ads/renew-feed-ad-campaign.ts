@@ -14,6 +14,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getFeedAdProductOrThrow } from "@/lib/ads/feed-ad-products";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export type RenewFeedAdCampaignResult =
   | {
@@ -56,7 +57,7 @@ function toInt(v: unknown): number | undefined {
   return Number.isFinite(n) ? Math.floor(n) : undefined;
 }
 
-export async function renewFeedAdCampaign(
+async function renewFeedAdCampaignWithoutPoolInvalidate(
   sb: SupabaseClient,
   params: {
     userId: string;
@@ -140,4 +141,15 @@ export async function renewFeedAdCampaign(
     pointCost: toInt(r.point_cost) ?? expectedCost ?? 0,
     idempotentReplay: r.idempotent === true,
   };
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function renewFeedAdCampaign(
+  ...args: Parameters<typeof renewFeedAdCampaignWithoutPoolInvalidate>
+): ReturnType<typeof renewFeedAdCampaignWithoutPoolInvalidate> {
+  try {
+    return await renewFeedAdCampaignWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

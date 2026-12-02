@@ -724,18 +724,21 @@ export function AdminFeedAdCreatePage({
                   })
                 }
               />
-              <input
-                className="mb-2 w-full rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-helper"
-                placeholder="headline"
-                value={s.headline}
-                onChange={(e) =>
-                  setSlides((prev) => {
-                    const next = [...prev] as [SlideDraft, SlideDraft, SlideDraft];
-                    next[i] = { ...next[i], headline: e.target.value };
-                    return next;
-                  })
-                }
-              />
+              {/* 광고 감사 2026-12-01: 정보공유 배너는 제목을 그리지 않는다(v4 §4) — 마켓만 제목 칸 */}
+              {domain === "community" ? null : (
+                <input
+                  className="mb-2 w-full rounded-ui-rect border border-sam-border px-2 py-1.5 sam-text-helper"
+                  placeholder="headline"
+                  value={s.headline}
+                  onChange={(e) =>
+                    setSlides((prev) => {
+                      const next = [...prev] as [SlideDraft, SlideDraft, SlideDraft];
+                      next[i] = { ...next[i], headline: e.target.value };
+                      return next;
+                    })
+                  }
+                />
+              )}
               <AdminActionButton variant="danger"size="sm" onClick={() => clearSlide(i)}>
                 {t("common_delete")}
               </AdminActionButton>

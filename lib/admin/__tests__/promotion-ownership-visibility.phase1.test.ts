@@ -69,7 +69,8 @@ function dist(
 describe("Phase 1 promotion ownership visibility", () => {
   it("workspace purpose copies distinguish Ads vs Promotion", () => {
     expect(adsWorkspacePurposeCopy("ko")).toContain("유료 광고");
-    expect(promotionWorkspacePurposeCopy("ko")).toContain("이벤트 콘텐츠");
+    // 감사 v2 (2026-12-01): 설명 = 지금 탭 범위(고객이 보는 이벤트·쿠폰·상품권·기획전 …)
+    expect(promotionWorkspacePurposeCopy("ko")).toContain("고객이 보는 이벤트");
     expect(placementInventoryPurposeCopy("ko")).toContain("인라인 프로모션");
     expect(eventIsContentDestinationCopy("ko")).toContain("노출 채널");
     expect(inlineSharesPlacementCopy("ko")).toContain("노출 위치 현황");

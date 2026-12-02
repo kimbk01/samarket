@@ -18,6 +18,7 @@
  */
 import { loadFeedAdRequestOwner, notifyFeedAdMember } from "@/lib/ads/feed-ad-notices";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export const FEED_AD_PUBLIC_REASON_MAX = 120;
 export type FeedAdEndFault = "operator" | "member" | "none";
@@ -66,7 +67,7 @@ async function callRpc(sb: SupabaseClient, fn: string, args: Record<string, unkn
   return { ...out, ok: true };
 }
 
-export async function adminPauseFeedAd(sb: SupabaseClient, input: ReasonInput): Promise<AdminFeedAdLifecycleResult> {
+async function adminPauseFeedAdWithoutPoolInvalidate(sb: SupabaseClient, input: ReasonInput): Promise<AdminFeedAdLifecycleResult> {
   if (!input.campaignId?.trim() || !input.adminUserId?.trim()) return fail("not_found");
   const r = cleanReasons(input);
   if (!r.ok) return fail(r.error);
@@ -79,7 +80,7 @@ export async function adminPauseFeedAd(sb: SupabaseClient, input: ReasonInput): 
   });
 }
 
-export async function adminResumeFeedAd(sb: SupabaseClient, input: ReasonInput): Promise<AdminFeedAdLifecycleResult> {
+async function adminResumeFeedAdWithoutPoolInvalidate(sb: SupabaseClient, input: ReasonInput): Promise<AdminFeedAdLifecycleResult> {
   if (!input.campaignId?.trim() || !input.adminUserId?.trim()) return fail("not_found");
   const r = cleanReasons(input);
   if (!r.ok) return fail(r.error);
@@ -92,7 +93,7 @@ export async function adminResumeFeedAd(sb: SupabaseClient, input: ReasonInput):
   });
 }
 
-export async function adminEndFeedAd(
+async function adminEndFeedAdWithoutPoolInvalidate(
   sb: SupabaseClient,
   input: ReasonInput & { fault: FeedAdEndFault | string | null | undefined; preview?: boolean }
 ): Promise<AdminFeedAdLifecycleResult> {
@@ -130,4 +131,37 @@ export async function adminEndFeedAd(
     }
   }
   return result;
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function adminPauseFeedAd(
+  ...args: Parameters<typeof adminPauseFeedAdWithoutPoolInvalidate>
+): ReturnType<typeof adminPauseFeedAdWithoutPoolInvalidate> {
+  try {
+    return await adminPauseFeedAdWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function adminResumeFeedAd(
+  ...args: Parameters<typeof adminResumeFeedAdWithoutPoolInvalidate>
+): ReturnType<typeof adminResumeFeedAdWithoutPoolInvalidate> {
+  try {
+    return await adminResumeFeedAdWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
+}
+
+/** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
+export async function adminEndFeedAd(
+  ...args: Parameters<typeof adminEndFeedAdWithoutPoolInvalidate>
+): ReturnType<typeof adminEndFeedAdWithoutPoolInvalidate> {
+  try {
+    return await adminEndFeedAdWithoutPoolInvalidate(...args);
+  } finally {
+    invalidateFeedAdPublicPool();
+  }
 }

@@ -7,6 +7,7 @@
  * 쓰기 없음. 표·열 근거는 `payments-model.ts` 머리말.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadFeedAdCaptureHoldAmounts } from "@/lib/admin/ads-console/c2/payments-capture-holds-server";
 import {
   CASH_AD_ENTRY_KINDS,
   POINT_AD_BASE_OR,
@@ -15,6 +16,7 @@ import {
   cashTypeHasRows,
   classifyCashLedgerRow,
   classifyPointLedgerRow,
+  withFeedAdCaptureAmount,
   mergeAdPaymentRows,
   phtDayStartIso,
   pointAdRef,
@@ -107,7 +109,10 @@ async function readCash(sb: SupabaseClient, q: AdPaymentsQuery, window: number) 
 const uniq = (xs: Array<string | null | undefined>) => [...new Set(xs.filter((x): x is string => Boolean(x && /^[0-9a-fA-F-]{36}$/.test(x))))];
 
 /** 페이지 행만 광고 연결·이름을 푼다 (원장 한 번씩 더 읽기 · 읽기 전용) */
-async function hydrate(sb: SupabaseClient, points: PointRow[], cashes: CashRow[]): Promise<AdPaymentRow[]> {
+async function hydrate(sb: SupabaseClient, pointsRaw: PointRow[], cashes: CashRow[]): Promise<AdPaymentRow[]> {
+  // 회원 배너 확정 행(금액 0) = 짝 보류 금액으로 보인다 — 목록에 「차감 0P」 줄이 생기던 결함(광고 감사 2026-12-01)
+  const captureHolds = await loadFeedAdCaptureHoldAmounts(sb, pointsRaw);
+  const points = pointsRaw.map((r) => withFeedAdCaptureAmount(r, captureHolds));
   const pRefs = points.map((r) => pointAdRef(r));
   // release:/compensate:<보류 표 id> → 보류 표(feed_ad_point_holds.request_id · promotion_point_holds.promotion_order_id)로
   // (광고 상세 `loadAdsConsolePointMoney` 와 같은 표 · 같은 열)

@@ -1,5 +1,7 @@
 "use client";
 
+import type { MessageKey } from "@/lib/i18n/message-key";
+
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -23,6 +25,20 @@ type Row = {
 };
 
 /** 출시 무음 감지 상태 + 수동 동기화·발송 확정 (시안/전체화면 Host 비변경). */
+/** 시스템·플랫폼 운영 감사 v2 (2026-12-01): 출시 기록의 원시값(itunes_lookup·device_seen·completed)을 운영 이름으로. 모르는 값은 그대로. */
+function releaseSourceLabel(source: string | null | undefined, t: (k: MessageKey) => string): string {
+  if (source === "itunes_lookup") return t("admin_app_release_source_app_store");
+  if (source === "device_seen") return t("admin_app_release_source_device_seen");
+  if (source === "play_api") return t("admin_app_release_source_play");
+  return source ?? "—";
+}
+
+function releaseRolloutLabel(status: string | null | undefined, t: (k: MessageKey) => string): string {
+  if (status === "completed") return t("admin_app_release_rollout_completed");
+  if (status === "inProgress" || status === "in_progress") return t("admin_app_release_rollout_in_progress");
+  return status ?? "—";
+}
+
 export function AdminAppReleasesStatus() {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -204,8 +220,8 @@ export function AdminAppReleasesStatus() {
             return (
               <li key={r.id || `${r.platform}-${r.version_name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
                 <span className="font-medium text-sam-fg">{label}</span>
-                <span className="sam-text-helper text-sam-muted">{r.source}</span>
-                <span className="sam-text-helper text-sam-muted">{r.rollout_status ?? "—"}</span>
+                <span className="sam-text-helper text-sam-muted">{releaseSourceLabel(r.source, t)}</span>
+                <span className="sam-text-helper text-sam-muted">{releaseRolloutLabel(r.rollout_status, t)}</span>
                 <span className="sam-text-helper text-sam-muted">{formatAdminManilaDateTime(r.released_at)}</span>
                 <span className="sam-text-helper text-sam-muted">
                   {r.notified_at ? (t("admin_app_notified")) : t("admin_app_pending")}

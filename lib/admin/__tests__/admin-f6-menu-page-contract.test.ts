@@ -147,7 +147,6 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "cp-support-archive": "components/admin/support/AdminSupportArchivePage.tsx",
   "cp-support-categories": "components/admin/support/AdminSupportCategoriesPage.tsx",
   "admin-inbox": "components/admin/inbox/AdminInboxPageClient.tsx",
-  "delivery-order-notifications": "components/admin/order-notifications/AdminOrderNotificationsPageClient.tsx",
   // 알림
   "cp-notification-engine": "components/admin/notifications/AdminNotificationCampaignsPage.tsx",
   "settings-notifications": "components/admin/settings/AdminNotificationDomainsSettings.tsx",
@@ -156,7 +155,6 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "cp-dashboard": "components/admin/customer-platform/CustomerPlatformDashboardPage.tsx",
   "system-status": "components/admin/system/AdminSystemPage.tsx",
   "runtime-health": "components/admin/system/AdminRuntimeHealthPage.tsx",
-  "delivery-release-gate": "components/admin/system/AdminDeliveryReleaseGatePage.tsx",
   "settings-general": "components/admin/settings/AdminSettingsPage.tsx",
   "settings-auth": "components/admin/settings/AuthLoginSettingsForm.tsx",
   "system-prelaunch-reset": "components/admin/system/AdminDataResetPage.tsx",
@@ -188,7 +186,6 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "system-security": "components/admin/security/AdminSecurityPage.tsx",
   "system-performance": "components/admin/performance/AdminPerformancePage.tsx",
   "system-usage": "components/admin/usage/AdminUsagePage.tsx",
-  "ops-memo": "app/admin/memo/page.tsx",
 };
 
 /** 제목이 메뉴 라벨과 의도적으로 다르거나 이 계약으로 검사하지 않는 leaf — 사유 필수. */
@@ -198,9 +195,10 @@ const TITLE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "gift-certificates": "배달 「상품권」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
   "store-point-ledger-admin": "`?wallet=COIN` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "finance-cash": "`?wallet=CASH` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
-  "cp-monitoring": "`#monitoring` 해시 — 「시스템 개요」 화면 안 섹션 (섹션 제목이 메뉴 라벨)",
   "cp-faq": "pendingRoute — 페이지 없음 (사이드바 숨김)",
   "system-hotfix": "feed-emergency 동시 작업 파일 — 병합 후 메뉴 키로 교체",
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 불필요 화면 — 메뉴 숨김 · page.tsx 는 redirect 전용
+  "ops-memo": "운영 메모 — 메뉴 숨김(내부 도구 묶음) · 주소는 전체 처리 대기함으로 이동 (감사 v2)",
   // Admin IA R1 (2026-10-30 Owner 권장안 승인)
   "member-benefits": "메뉴 밖이던 기존 화면을 노출만 함 (J-6) — 화면 제목은 기존 「회원 혜택」 문구 유지",
   "cp-support-appeals": "`?type=appeal` 보기 — 「고객지원 관제」 화면을 공유하며 제목은 기준 leaf(cp-support-center) 라벨",

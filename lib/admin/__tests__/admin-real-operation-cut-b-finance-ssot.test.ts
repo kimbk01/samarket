@@ -47,16 +47,14 @@ describe("CUT B Finance SSOT + operation UX", () => {
     );
   });
 
-  it("mounts Finance Control Plane on finance hub (B4; supersedes count-only ops queue)", () => {
-    // 지금 허브 = AdminFinanceHubView (예전 AdminStoreFinancePanels 는 연결 0 이라 삭제 · 재감사 P-8)
-    expect(read("components/finance/AdminFinanceHubView.tsx")).toContain("AdminFinanceControlPlane");
-    expect(existsSync(join(process.cwd(), "components/admin/finance/AdminFinanceControlPlane.tsx"))).toBe(
-      true
-    );
-    const plane = read("components/admin/finance/AdminFinanceControlPlane.tsx");
-    expect(plane).toContain("/api/admin/finance-control-plane");
-    expect(plane).toContain('data-aro-ops-ux-002-b4="1"');
-    expect(plane).toContain("action-required");
+  it("finance hub 처리 대기 탭 = 포인트 충전·Cash 충전·Coin 출금·상품권·수수료 환급·플랫폼 쿠폰 (2026-12-02 · 옛 Control Plane 대체)", () => {
+    // 지금 허브 = AdminFinanceSettlementView (옛 AdminFinanceHubView·AdminFinanceControlPlane 삭제)
+    expect(existsSync(join(process.cwd(), "components/admin/finance/AdminFinanceControlPlane.tsx"))).toBe(false);
+    const sql = read("supabase/migrations/20271202140000_admin_finance_settlement_rpcs.sql");
+    expect(sql).toContain("point_charge_requests");
+    expect(sql).toContain("business_cash_charge_requests");
+    expect(sql).toContain("coin_withdrawal_requests");
+    expect(sql).toContain("store_platform_payable_page");
     const loader = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
     expect(loader).toContain("point_charge_requests");
     expect(loader).toContain("business_cash_charge_requests");

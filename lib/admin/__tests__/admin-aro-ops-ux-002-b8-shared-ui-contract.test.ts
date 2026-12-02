@@ -37,7 +37,8 @@ describe("ARO-OPS-UX-002-B8 shared UI / geometry", () => {
   it("B8-07 System hub labels clarify purpose without IA route change", () => {
     const catalog = (read("lib/i18n/catalog/admin.ts") + read("lib/i18n/catalog/admin-member-shared.ts"));
     expect(catalog).toContain('admin_menu_customer_platform: "시스템 허브"');
-    expect(catalog).toContain('admin_menu_cp_dashboard: "시스템 개요"');
+    // 감사 v2 (Owner 2026-12-01): 시스템 개요 → 「전체 처리 대기함」 (같은 카드 화면 두 곳을 한 곳으로)
+    expect(catalog).toContain('admin_menu_cp_dashboard: "전체 처리 대기함"');
     expect(catalog).toContain('admin_menu_customer_platform: "System hub"');
     const menu = read("components/admin/admin-menu.ts");
     expect(menu).toContain('path: "/admin/customer-platform"');
@@ -52,16 +53,5 @@ describe("ARO-OPS-UX-002-B8 shared UI / geometry", () => {
     );
   });
 
-  it("B8 Control Planes consume shared chrome (parity wire)", () => {
-    for (const rel of [
-      "components/admin/finance/AdminFinanceControlPlane.tsx",
-      // 설계 ads-admin-ssot §6 (2026-11-07): 광고 관제(AdminAdsExposureControlPlane · import 0)는 삭제 — 원장 화면이 대신한다
-    ]) {
-      const src = read(rel);
-      expect(src).toContain("AdminControlPlaneSection");
-      expect(src).toContain("AdminUnavailableChip");
-      expect(src).toContain("AdminActionButton");
-      expect(src).toContain("sam-text-page-title");
-    }
-  });
+  // 「B8 Control Planes consume shared chrome」: 마지막 대상(AdminFinanceControlPlane)이 결제·정산 한 화면으로 교체·삭제(2026-12-02)되어 시험 제거
 });

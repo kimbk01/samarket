@@ -33,6 +33,8 @@ type LogoutActionTriggerProps = {
   confirmTitle?: string;
   confirmBody?: string;
   testId?: string;
+  /** 확인창에서 「확인」을 누른 순간 1회 (로그아웃 시작 전) — 가입 약관 화면 흐름 기록용 (약관 이탈 설계 S1 · 2026-12-02). */
+  onConfirmStart?: () => void;
 };
 
 export function LogoutActionTrigger({
@@ -44,6 +46,7 @@ export function LogoutActionTrigger({
   confirmTitle,
   confirmBody,
   testId,
+  onConfirmStart,
 }: LogoutActionTriggerProps) {
   const { t } = useI18n();
   const label = labelProp ?? t("auth_logout_submit");
@@ -52,6 +55,11 @@ export function LogoutActionTrigger({
   const [error, setError] = useState<string | null>(null);
 
   const handleLogout = async () => {
+    try {
+      onConfirmStart?.();
+    } catch {
+      /* 기록 실패는 로그아웃을 막지 않는다 */
+    }
     setSubmitting((prev) => (prev ? prev : true));
     setError((prev) => (prev === null ? prev : null));
 

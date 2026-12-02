@@ -51,6 +51,13 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/launch-intro/events": 3.0,
   "/api/me/notification-settings": 3.5,
   "/api/platform-popup/resolve": 2.4,
+  /**
+   * 광고 감사 2026-12-01 피드 배너: 공개 풀을 서버 공유 캐시로 읽는다(어드민 저장 시 즉시 만료 · 자연 만료 60초).
+   * 예전에는 요청마다 6번 안팎(캠페인·소재·닉네임 2·목적지 확인·다음 시작) 읽었다. 코드 계산: 캐시 적중 0 · 캐시가 빈 요청 최대 7
+   * (캠페인 1 + 그림 1 + 닉네임 2 + 목적지 2 + 이벤트 id 1). 트래픽이 적은 시간에는 평균이 높아질 수 있어 최대값으로 두고,
+   * 7일 운영 값으로 내리기만(재감사). 앱 복귀(60초 이상 숨김) 다시 받기로 요청 수는 늘지만 Supabase 호출은 캐시가 받는다.
+   */
+  "/api/feed-ads/active": 7.0,
   "/api/me/settings": 1.9,
   /**
    * 운영 측정값. 2026-11-28 모임 R4 #7·8: 비공개 기준일(inactive_unlist_days)을 5분 캐시로 읽는다 — 줄어드는 양은 인스턴스별 캐시 적중률에
@@ -136,6 +143,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/fee-reliefs/[id]": 6.0,
   /** 미리보기 POST: 권한 2~3 + 미리보기 함수 1 (입력이 멈춘 뒤 400ms 에 1번) */
   "/api/admin/fee-reliefs/preview": 4.0,
+  /**
+   * 2026-12-02 결제·정산 한 화면(/admin/finance) 읽기 전용 집계 — 코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만.
+   * 권한 2 + DB 함수 1(목록·장부·처리 대기·조치) · 요약(view=summary)만 DB 함수 3(회원·매장·처리 대기 동시) = 최대 5.
+   */
+  "/api/admin/finance/settlement": 5.0,
   /**
    * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
    * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·

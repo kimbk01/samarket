@@ -47,6 +47,31 @@ export const CASH_AD_ENTRY_KINDS = ["AD_SPEND", "AD_REFUND", "PARTNER_SPEND", "P
 /** PostgREST or() 문자열 — 광고 포인트 원장 전체 */
 export const POINT_AD_BASE_OR = `entry_type.in.(${POINT_AD_ENTRY_TYPES.join(",")}),and(entry_type.in.(spend,refund),related_type.in.(${POINT_AD_RELATED_TYPES.join(",")}))`;
 
+/**
+ * 광고 감사 2026-12-01: 회원 배너는 신청 때 `ad_hold` 로 돈을 빼고, 승인 때 `ad_purchase` `capture:<신청 id>` 행을 **금액 0**으로 남긴다.
+ * 그 확정 행은 짝이 되는 보류(`hold:<신청 id>`) 금액으로 센다 — 예전에는 0 으로 세어 「이번 달 합계」 나감이 빠졌다(11월 순수입 −7,976P vs 실제 +24P).
+ */
+export function feedAdCaptureRequestIdOf(r: { entry_type: string; related_id: string; amount: number }): string | null {
+  if (String(r.entry_type ?? "") !== "ad_purchase") return null;
+  const rid = String(r.related_id ?? "");
+  if (!rid.startsWith("capture:")) return null;
+  if (Math.abs(Number(r.amount) || 0) !== 0) return null;
+  const id = rid.slice("capture:".length).trim();
+  return id || null;
+}
+
+/** 확정 행 금액 보정 — 짝 보류 금액(차감이라 음수)으로. 짝이 없으면 그대로(0) */
+export function withFeedAdCaptureAmount<T extends { entry_type: string; related_id: string; amount: number }>(
+  r: T,
+  holdAmountByRequest: ReadonlyMap<string, number>
+): T {
+  const id = feedAdCaptureRequestIdOf(r);
+  if (!id) return r;
+  const hold = holdAmountByRequest.get(id);
+  if (hold == null || !Number.isFinite(hold) || hold === 0) return r;
+  return { ...r, amount: -Math.abs(hold) };
+}
+
 /** 포인트 원장 한 행 → 종류 (광고 아님 = null) */
 export function classifyPointLedgerRow(r: { entry_type: string; related_type: string; related_id: string }): AdPaymentType | null {
   const et = String(r.entry_type ?? "");

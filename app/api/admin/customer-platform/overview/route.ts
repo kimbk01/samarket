@@ -12,7 +12,8 @@ export const dynamic = "force-dynamic";
  *
  * Action Queue = same ADMIN ACTION QUEUE SSOT as /api/admin/admin-bell
  * (same permission scope → same total). Cards render from `action_queue.categories`.
- * Monitoring remains informational (not Bell total); failures surface as null.
+ * 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 「모니터링」(공지 수·옛 쪽지 누계·캠페인 누계) 제거 —
+ * 각 원래 메뉴(공지관리·이전 문의 기록·푸시·알림 발송)에 있다.
  */
 export async function GET() {
   const gate = await requireAdminApiActor();
@@ -21,34 +22,11 @@ export async function GET() {
   const storesSb = tryGetSupabaseForStores();
   const notesSb = tryCreateSupabaseServiceClient();
 
-  const [counts, noticesRes, campaignsRes, memberInboxRes] = await Promise.all([
-    loadAdminActionQueueCounts({
-      storesSb,
-      notesSb,
-      permissionScope: { isSuperAdmin: gate.actor.isSuperAdmin, permissions: gate.actor.permissions },
-    }),
-    notesSb
-      ? notesSb
-          .from("app_notices")
-          .select("id", { count: "exact", head: true })
-          .eq("is_active", true)
-          // 회원 공지만 (사장님 공지 제외 · 감사 2026-11-10)
-          .eq("audience", "all")
-      : Promise.resolve({ count: null, error: { message: "supabase_client_unavailable" } }),
-    notesSb
-      ? notesSb.from("admin_notification_campaigns").select("id", { count: "exact", head: true })
-      : Promise.resolve({ count: null, error: { message: "supabase_client_unavailable" } }),
-    notesSb
-      ? notesSb
-          .from("member_admin_note_threads")
-          .select("id", { count: "exact", head: true })
-          .eq("started_by", "admin")
-      : Promise.resolve({ count: null, error: { message: "supabase_client_unavailable" } }),
-  ]);
-
-  /** null = could not load (never disguised as 0). */
-  const safe = (res: { count?: number | null; error?: { message?: string } | null }) =>
-    res.error ? null : res.count ?? 0;
+  const counts = await loadAdminActionQueueCounts({
+    storesSb,
+    notesSb,
+    permissionScope: { isSuperAdmin: gate.actor.isSuperAdmin, permissions: gate.actor.permissions },
+  });
 
   return NextResponse.json({
     ok: true,
@@ -75,11 +53,6 @@ export async function GET() {
       total_complete: counts.total_complete,
       categories: counts.categories,
       unavailable: counts.unavailable,
-    },
-    monitoring: {
-      member_inbox_threads: safe(memberInboxRes),
-      app_notices_active: safe(noticesRes),
-      notification_campaigns: safe(campaignsRes),
     },
   });
 }

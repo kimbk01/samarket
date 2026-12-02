@@ -213,6 +213,7 @@ export function popupValuesOf(c: {
     v.logo = { mainUrl: s(band("logo")?.imageUrl) || null };
     v.audienceMode = s(c.audienceMode) === "allowlist" ? "allowlist" : "all";
     v.audienceUserIds = Array.isArray(c.audienceUserIds) ? c.audienceUserIds.map(s).join("\n") : "";
+    v.frequencyMode = s(c.frequencyMode) || "once_per_session";
   }
   return { formKind, values: v };
 }
@@ -229,11 +230,16 @@ export function introValuesOf(r: {
   cta_href?: unknown;
   start_at?: unknown;
   end_at?: unknown;
+  locale?: unknown;
+  show_ad_label?: unknown;
 }): AdsFormValues {
   const v = initialAdsFormValues("intro");
   v.name = s(r.name);
   const k = s(r.kind);
   v.introKind = k === "event" || k === "notice" ? k : "ad";
+  const loc = s(r.locale);
+  v.locale = loc === "ko" || loc === "en" ? loc : "all";
+  v.showAdLabel = v.introKind === "ad" ? true : r.show_ad_label !== false;
   v.image = { mainUrl: s(r.image_url) || null, width: Number(r.image_width ?? 0) || null, height: Number(r.image_height ?? 0) || null };
   v.backgroundColor = s(r.background_color) || LAUNCH_INTRO_DEFAULT_TEXT_COLOR;
   v.durationSec = Math.max(1, Math.min(5, Math.round(Number(r.duration_ms ?? 2000) / 1000)));

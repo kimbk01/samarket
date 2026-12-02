@@ -112,7 +112,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-authority-charge-inquiry": "ads_console_c2_charges_title",
   "delivery-ads-ledger": "ads_console_menu_domain_ads",
   "trade-ads-ledger": "ads_console_menu_domain_ads",
-  "community-ads-ledger": "admin_menu_community_ads_list",
+  "community-ads-ledger": "ads_console_menu_domain_ads",
   "promotion-ads-ledger": "ads_console_menu_domain_ads",
   "delivery-ads-cash-queue": "admin_menu_delivery_ads_cash_queue",
   "delivery-ads-cash-charges": "admin_menu_delivery_ads_cash_queue",
@@ -545,9 +545,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         children: [
           { key: "global-reports", title: "", path: "/admin/reports", status: "done" },
           { key: "reports-logs", title: "", path: "/admin/reports/log", status: "done" },
-          // 재감사 G-09: 리뷰·후기 중앙 진입 (원래 메뉴: 배달 › 매장 리뷰, 거래 › 거래 후기)
-          { key: "members-reviews-store", title: "", path: "/admin/store-reviews", entryAlias: true, status: "done" },
-          { key: "members-reviews-trade", title: "", path: "/admin/reviews", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -681,6 +678,14 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/delivery-auto-actions",
             status: "done",
           },
+          // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 배달 출시 점검은 배달 전용 → 시스템에서 DIPICK 한 곳으로 이동 (key·경로 불변)
+          {
+            key: "delivery-release-gate",
+            title: "",
+            path: "/admin/delivery-release-gate",
+            roles: ["master"],
+            status: "done",
+          },
         ],
       },
       {
@@ -700,17 +705,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/store-settlements",
             status: "partial",
           },
-        ],
-      },
-      {
-        key: "delivery-section-promotions",
-        title: "",
-        status: "done",
-        children: [
-          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 쿠폰 운영·상품권·기획 프로모션(광고 아님)은 플랫폼 운영 › 프로모션 한 곳에만 (DIPICK 중복 제거)
-          { key: "delivery-events", title: "", path: "/admin/platform-events?domain=delivery", entryAlias: true, status: "done" },
-          // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 도메인 메뉴의 광고 = 전체 광고 거른 링크 하나
-          { key: "delivery-ads-ledger", title: "", path: "/admin/advertising/ads?domain=delivery", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -904,16 +898,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         ],
       },
       {
-        key: "trade-section-promotion",
-        title: "",
-        status: "done",
-        children: [
-          { key: "trade-events", title: "", path: "/admin/platform-events?domain=trade", entryAlias: true, status: "done" },
-          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 마켓 광고 = 전체 광고 거른 링크 하나 (상위노출·가격은 광고·배너 메뉴)
-          { key: "trade-ads-ledger", title: "", path: "/admin/advertising/ads?domain=trade", entryAlias: true, status: "done" },
-        ],
-      },
-      {
         key: "trade-section-points",
         title: "",
         status: "done",
@@ -1038,17 +1022,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
         children: [{ key: "community-members", title: "", path: "/admin/community/members", status: "done" }],
       },
-      // 광고 (공통) — 광고 설계 v4 원장·화면 그대로, 정보 공유로 거른 진입 (2026-12-01 · 설계 v3 §4)
-      {
-        key: "community-section-promotion",
-        title: "",
-        status: "done",
-        children: [
-          { key: "community-ads-ledger", title: "", path: "/admin/advertising/ads?domain=community", entryAlias: true, status: "done" },
-          { key: "community-events", title: "", path: "/admin/platform-events?domain=community", entryAlias: true, status: "done" },
-        ],
-      },
-      // 포인트 (공통) — 포인트 충전 처리는 광고 설계 v4 7-18 에 따라 광고·배너 › 충전 승인 (정보 공유 범위판은 설계 v2 5단계)
+      // 포인트 (공통) — 광고·이벤트 별칭은 Owner 2026-12-01 「원래 메뉴 한 곳만」(시스템·플랫폼 감사 v2)으로 두지 않는다
       {
         key: "community-section-promo-point",
         title: "",
@@ -1396,8 +1370,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           { key: "store-coupon-control-center", title: "", path: "/admin/store-coupon-control", status: "done" },
           { key: "gift-certificates", title: "", path: "/admin/gift-certificates", status: "done" },
           { key: "store-promo-control", title: "", path: "/admin/store-discovery", status: "done" },
-          // 플랫폼 운영 › 광고 = 전체 광고 거른 링크 하나 (앱 공통: 팝업·당겨서 새로고침·인트로·이벤트·내정보·홈 배너)
-          { key: "promotion-ads-ledger", title: "", path: "/admin/advertising/ads?domain=common", entryAlias: true, status: "done" },
         ],
       },
       {
@@ -1447,9 +1419,12 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       },
       {
         // J-AMD-5 「추천」 (moved from system)
+        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 추천 6개는 앱이 읽는 코드 0곳·노출 기록원 없음·운영 DB 저장 0건 —
+        // 묶음 통째로 메뉴 숨김(코드 보존) · 각 주소는 플랫폼 운영 홈으로 이동.
         key: "growth-rec",
         title: "",
         status: "done",
+        sidebarPublic: false,
         children: [
           {
             key: "manage-ab",
@@ -1485,35 +1460,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "manage-reports",
             title: "",
             path: "/admin/recommendation-reports",
-            status: "done",
-          },
-        ],
-      },
-      // 재감사 G-12: 카테고리·주제·업종 중앙 진입 (원장 3종은 분류 체계가 달라 그대로 — 원래 메뉴는 각 도메인)
-      {
-        key: "promotion-section-taxonomy",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "taxonomy-trade",
-            title: "",
-            path: "/admin/menus/trade",
-            entryAlias: true,
-            status: "done",
-          },
-          {
-            key: "taxonomy-community",
-            title: "",
-            path: "/admin/community/topics",
-            entryAlias: true,
-            status: "done",
-          },
-          {
-            key: "taxonomy-delivery",
-            title: "",
-            path: "/admin/stores/application-settings?menu=stores&focus=category",
-            entryAlias: true,
             status: "done",
           },
         ],
@@ -1578,12 +1524,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         path: "/admin/inbox",
         status: "done",
       },
-      {
-        key: "delivery-order-notifications",
-        title: "",
-        path: "/admin/order-notifications",
-        status: "done",
-      },
     ],
   },
 
@@ -1619,19 +1559,23 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
     key: "system",
     title: "",
     children: [
-      { key: "cp-dashboard", title: "", path: "/admin/customer-platform", status: "done" },
+      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「전체 처리 대기함」 한 곳 —
+      // 고객지원 쪽 같은 카드 화면(/admin/order-notifications)은 이 화면으로 이동 · 종 목적지(#action-queue) 그대로.
       {
-        key: "cp-monitoring",
+        key: "cp-dashboard",
         title: "",
-        path: "/admin/customer-platform#monitoring",
+        path: "/admin/customer-platform",
+        matchPaths: ["/admin/order-notifications"],
         status: "done",
       },
       {
+        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 가짜 고정 숫자 화면 — 메뉴 숨김 · 주소는 시스템 상태(/admin/runtime-health)로 이동.
         key: "system-status",
         title: "",
         path: "/admin/system",
         roles: ["master"],
         status: "done",
+        sidebarPublic: false,
       },
       {
         key: "runtime-health",
@@ -1640,21 +1584,16 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         roles: ["master"],
         status: "done",
       },
-      {
-        key: "delivery-release-gate",
-        title: "",
-        path: "/admin/delivery-release-gate",
-        roles: ["master"],
-        status: "done",
-      },
       { key: "settings-general", title: "", path: "/admin/settings", status: "done" },
       { key: "settings-auth", title: "", path: "/admin/settings/auth", status: "done" },
       {
+        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 앱이 읽지 않는 피드 긴급 차단 — 메뉴 숨김(코드 보존) · 주소는 전체 처리 대기함으로 이동.
         key: "system-hotfix",
         title: "",
         path: "/admin/feed-emergency",
         roles: ["master"],
         status: "done",
+        sidebarPublic: false,
       },
       {
         key: "system-prelaunch-reset",
@@ -1664,7 +1603,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         roles: ["master"],
         status: "done",
       },
-      { key: "ops-docs-board", title: "", path: "/admin/docs/board", status: "done" },
+      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 문서 파일이 없어 늘 깨지는 화면 — 메뉴 숨김 · 주소는 채팅 사용 설명서로 이동.
+      { key: "ops-docs-board", title: "", path: "/admin/docs/board", status: "done", sidebarPublic: false },
       // O-8: TODO empty screens — hidden from sidebar (code / URL kept).
       {
         key: "app-countries",
@@ -1684,9 +1624,12 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       { key: "app-meta", title: "", path: "/admin/app/meta", status: "done" },
       {
         // J-AMD-5 「내부 도구」 (section key reused from the former master-only 플랫폼 시스템 group)
+        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 24개 모두 운영 DB 저장 0건 · 코드 예시 데이터만 보임 —
+        // 묶음 통째로 메뉴 숨김(코드 보존) · 각 주소는 전체 처리 대기함으로 이동.
         key: "platform-system",
         title: "",
         roles: ["master"],
+        sidebarPublic: false,
         children: [
           { key: "manage-ops-board", title: "", path: "/admin/ops-board", status: "done" },
           { key: "manage-docs", title: "", path: "/admin/ops-docs", status: "done" },

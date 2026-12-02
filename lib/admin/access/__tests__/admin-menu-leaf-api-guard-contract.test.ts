@@ -176,6 +176,11 @@ type Finding = { leaf: string; api: string; issue: string };
  * (a) 쓰기 흐름 안에서만 부르거나 (b) 여러 출처 중 하나라 실패해도 나머지를 보여 주는 경우만.
  */
 const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
+  // 결제·정산 한 화면(/admin/finance, business) — 시안 admin-finance-settlement-mockup-2026-12-01
+  "/admin/finance → /api/admin/finance/archive":
+    "「보관 기록」 탭 옆 표 수만 읽음 — 최고관리자가 아니면 응답이 ok 가 아니어서 숫자 없이 탭만(누르면 보관 기록 화면 권한 그대로)",
+  "/admin/finance → /api/admin/users/:dyn/points":
+    "회원 정산의 「포인트 조정」 확정(쓰기 PATCH)에서만 부름 — 쓰기 권한(point)과 같고, point 키가 없으면 오류 문구만 표시",
   // v4 W1 API-07 — 주문 상세·이력(구매자 PII) = business 키. 아래 화면에서는 선택 동작에서만 부르고 403 을 처리한다.
   "/admin/ops-console → /api/admin/store-orders/:dyn/detail":
     "주문 조치 모달의 이전 메모 확인 — 조치(쓰기 PATCH = business)를 열 때만 부름, 실패 시 이전 메모만 미표시",
@@ -185,22 +190,17 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "주문 상세 모달의 이력 패널 — 403 이면 패널에 forbidden 표시(AdminStoreOrderHistoryPanel), 채팅 목록은 그대로",
   "/admin/community/points → /api/admin/points/adjust":
     "포인트 조정 패널의 잔액 확인 — 조정(쓰기) 실행 때만 부름. 쓰기 권한(action=point)과 같다",
-  "/admin/order-notifications → /api/admin/community-reports":
-    "신고 목록의 피드 신고 출처 — 거래 신고와 합산, 피드 출처 실패 시 거래 신고만 표시(AdminReportListPage)",
   // 광고 어드민 통합 (2026-12-01): 충전 승인 = 회원 포인트 충전(point) 탭 · 매장 Cash 충전(business) 탭 — 탭마다 기존 화면 그대로
   "/admin/advertising/charges → /api/admin/point-charges":
     "충전 승인의 회원 포인트 탭(AdminPointChargeListPage) — point 키 없으면 그 탭만 권한 없음 표시, Cash 탭은 그대로",
   "/admin/advertising/charges → /api/admin/business-cash-charges":
     "충전 승인의 매장 Cash 탭(AdminDeliveryAdCashChargeQueuePage) — business 키 없으면 그 탭만 권한 없음 표시, 포인트 탭은 그대로",
-  "/admin/order-notifications → /api/admin/point-charges":
-    "운영 대기 카드의 포인트 충전 건수 — 실패한 출처는 건너뜀(AdminFinanceOpsQueue)",
   "/admin/customer-platform → /api/admin/community-reports":
     "신고 목록의 피드 신고 출처 — 거래 신고와 합산, 피드 출처 실패 시 거래 신고만 표시(AdminReportListPage)",
   "/admin/customer-platform → /api/admin/point-charges":
     "운영 대기 카드의 포인트 충전 건수 — 실패한 출처는 건너뜀(AdminFinanceOpsQueue)",
+  // 감사 v2 (2026-12-01): /admin/order-notifications 메뉴 삭제(전체 처리 대기함 한 곳) — 그 화면 예외 3건 정리
   // RS-04: 매장 신고 목록 = reports 키. 셸 공용 알림음 시드(AdminStorePointPendingProvider)가 부르는 보조 조회.
-  "/admin/order-notifications → /api/admin/store-reports":
-    "알림음 중복 방지 시드(AdminStorePointPendingProvider hydrate) — 응답이 ok 가 아니면 건너뜀, 화면 목록과 무관",
   "/admin/customer-platform → /api/admin/store-reports":
     "알림음 중복 방지 시드(AdminStorePointPendingProvider hydrate) — 응답이 ok 가 아니면 건너뜀, 화면 목록과 무관",
   // G-15 (Owner 승인 2026-10-30): 거래 회원 조회 = users 키. 아래 거래 화면은 쓰기 흐름 안의 「회원 검색」 선택기에서만 부른다.

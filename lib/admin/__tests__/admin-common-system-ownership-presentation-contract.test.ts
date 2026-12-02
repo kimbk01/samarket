@@ -80,7 +80,8 @@ describe("Admin COMMON/SYSTEM ownership presentation contract", () => {
   it("Growth dashboard cards use Feed / observation titleKeys (not Trade promo)", () => {
     const dash = read("components/admin/customer-platform/CustomerPlatformDashboardPage.tsx");
     // Cards render from the Action Queue registry; Feed and Trade promo stay separate categories.
-    expect(dash).toContain("AdminActionQueueCardGrid");
+    // 감사 v2 (2026-12-01): 「전체 처리 대기함」 = 레지스트리 묶음 목록 (같은 원장, 카드 → 줄)
+    expect(dash).toContain("AdminActionQueueGroupedList");
     const registry = read("lib/admin/admin-action-queue-registry.ts");
     // 감사 2026-11-24: 리다이렉트 없이 확인중 보기로 직접 (피드 = 신청 원장 · 거래 프로모 = 부스트)
     expect(registry).toMatch(/key: "feed_ad_requests"[\s\S]*?listHref: "\/admin\/advertising\/applications\?kind=feed_member&status=pending"/);

@@ -25,6 +25,7 @@ import {
   type FeedAdPlacement,
 } from "@/lib/ads/feed-ad-placement";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -476,7 +477,9 @@ export async function PATCH(
       : {
           image_url: imageUrl,
           alt_text: String(body.altText ?? "").trim(),
-          headline: String(body.headline ?? "").trim(),
+          // 정보공유 배너는 제목을 그리지 않는다(v4 §4 · 광고 감사 2026-12-01) — 저장도 비움
+          headline:
+            String((reqRow as { domain?: string }).domain ?? "") === "community" ? "" : String(body.headline ?? "").trim(),
         };
     const creativePatchCampaign = {
       ...creativePatchRequest,
@@ -569,6 +572,8 @@ export async function PATCH(
         ...creativePatchRequest,
       },
     });
+    // 광고 감사 2026-12-01: 진행 중 캠페인 그림이 바뀌었으니 공개 풀 공유 캐시를 만료한다
+    invalidateFeedAdPublicPool();
     return NextResponse.json({
       ok: true,
       creativeAuthority: "campaign",

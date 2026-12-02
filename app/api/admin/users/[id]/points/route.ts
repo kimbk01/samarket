@@ -217,7 +217,7 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }
 
-  let body: { delta?: number; reason?: string; idempotencyKey?: string };
+  let body: { delta?: number; reason?: string; idempotencyKey?: string; adminMemo?: string };
   try {
     body = await req.json();
   } catch {
@@ -226,6 +226,8 @@ export async function PATCH(
 
   const delta = Math.trunc(Number(body.delta));
   const reason = String(body.reason ?? "").trim();
+  // 관리자 메모(회원에게 안 보임) — 원장 설명이 아닌 관리자 작업 기록에만 남긴다 (/admin/finance 포인트 조정)
+  const adminMemo = String(body.adminMemo ?? "").trim().slice(0, 500);
   if (!Number.isFinite(delta) || delta === 0) {
     return NextResponse.json({ ok: false, error: "invalid_delta" }, { status: 400 });
   }
@@ -268,6 +270,7 @@ export async function PATCH(
       balance_after: res.balance_after ?? null,
       ledger_id: res.ledger_id ?? null,
       idempotency_key: idempotencyKey,
+      ...(adminMemo ? { admin_memo: adminMemo } : {}),
       duplicate: res.duplicate === true,
     },
   });

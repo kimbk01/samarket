@@ -182,6 +182,11 @@ export function financeSettingsHref(): string {
   return "/admin/finance/settings";
 }
 
+/** 보관 기록(압축본) — docs/data-backup-retention-ssot.md */
+export function financeArchiveHref(): string {
+  return "/admin/finance/archive";
+}
+
 export function financeDailyHref(storeId: string, f?: FinanceFilterState | null): string {
   return `/admin/finance/stores/${encodeURIComponent(storeId.trim())}/daily${financeFiltersToSearchParams(f ?? {})}`;
 }
@@ -246,4 +251,5 @@ export const ADMIN_FINANCE_NAV = [
   { key: "conversions", href: () => financeConversionsHref(), labelKo: "전환", labelEn: "Conversions" },
   { key: "withdrawals", href: () => financeWithdrawalsHref(), labelKo: "출금", labelEn: "Withdrawals" },
   { key: "settings", href: () => financeSettingsHref(), labelKo: "재무 설정", labelEn: "Settings" },
+  { key: "archive", href: () => financeArchiveHref() },
 ] as const;

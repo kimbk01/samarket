@@ -453,8 +453,10 @@ describe("CUT J IA separation hard lock", () => {
     // − 플랫폼 운영 「이벤트 배너」(`/admin/platform-promotion/banners`) 독립 메뉴 삭제 → 전체 광고 `?kind=event_hero` (감사 보완 2026-12-01) = 205.
     // − 쿠폰 운영·상품권·기획 프로모션 별칭 3개 삭제 — 원래 메뉴를 플랫폼 운영 한 곳으로 옮기고 DIPICK 중복 제거 (2026-12-01) = 202.
     // − 포인트 충전 leaf 3개(재무 · 마켓 · 정보공유) — 충전 승인 = 광고·배너 한 곳, 옛 주소는 넘김 (광고 설계 v4 7-18 · 2026-12-01) = 199.
-    // − 정보 공유 「모임 신고」 leaf — 「신고·제재 › 신고함」의 모임 탭으로 합침(주소 유지·matchPaths) (정보 공유 단독 운영 1단계 · 2026-12-01) = 198.
-    expect(leaves).toHaveLength(198);
+    // − 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 별칭 12개(리뷰 2 · 도메인 이벤트 3 · 도메인 광고 4 ·
+    //   카테고리 3) + 시스템 「모니터링」(같은 화면 #monitoring) + 고객지원 「전체 처리 대기함」(시스템과 같은 화면) = 185.
+    // − 정보 공유 「모임 신고」 leaf — 「신고·제재 › 신고함」의 모임 탭으로 합침(주소 유지·matchPaths) (정보 공유 단독 운영 1단계 · 2026-12-01) = 184.
+    expect(leaves).toHaveLength(184);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -464,8 +466,10 @@ describe("CUT J IA separation hard lock", () => {
     // 광고 어드민 통합 (2026-12-01): 원래 메뉴 leaf = 191 (광고·배너 10 · 숨김 legacy 삭제 · 옛 목록 leaf 삭제)
     // − 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) = 190
     // − 포인트 충전 원래 메뉴 leaf 3개 (광고 설계 v4 7-18) = 187
-    // − 정보 공유 「모임 신고」 원래 메뉴 leaf (신고함 탭으로 합침 · 2026-12-01) = 186
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(186);
+    // − 감사 v2 (2026-12-01): 모니터링 · 고객지원 전체 처리 대기함 = 185 (별칭 0 — 전부 원래 메뉴)
+    // − 정보 공유 「모임 신고」 원래 메뉴 leaf (신고함 탭으로 합침 · 2026-12-01) = 184
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(184);
+    expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 
   it("앱 진입 어드민 v3 §A — 광고·배너 › 앱 진입 한 묶음 · 중복 leaf 없음 · 옛 주소 이동", () => {
@@ -491,7 +495,8 @@ describe("CUT J IA separation hard lock", () => {
     expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
     for (const d of ["delivery", "trade", "community"]) {
       expect(findAdminMenuByKey(adminMenu, `${d}-popups`)).toBeUndefined();
-      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)?.path).toBe(`/admin/advertising/ads?domain=${d}`);
+      // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제 — 광고는 광고·배너 › 전체 광고 한 곳
+      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)).toBeUndefined();
     }
   });
 

@@ -1,22 +1,13 @@
 "use client";
 
-import Link from "next/link";
-import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminGuideMarkdown } from "@/components/admin/docs/AdminGuideMarkdown";
 
 export function AdminChatGuideClient({ content }: { content: string }) {
-  const { t: tr } = useI18n();
   return (
     <div className="space-y-4">
       <AdminPageHeader titleKey="admin_docs_chat_title" />
-      <p className="sam-text-body-secondary text-sam-muted">
-        {tr("admin_docs_chat_cross_before")}
-        <Link href="/admin/docs/board" className="font-medium text-signature hover:underline">
-          {tr("admin_docs_board_title")}
-        </Link>
-        {tr("admin_docs_chat_cross_after")}
-      </p>
+      {/* 감사 v2 (2026-12-01): 게시판 사용 설명서(/admin/docs/board)는 문서 파일이 없어 깨진 화면 — 이 화면으로 이동되므로 상호 링크를 뺐다 */}
       <AdminGuideMarkdown content={content} />
     </div>
   );

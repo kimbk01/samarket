@@ -190,6 +190,10 @@ export type AdsFormField =
   | "required"
   | "audience"
   | "introKind"
+  /** 인트로 소재 언어(모든 언어·한국어·영어) — 광고 감사 2026-12-01 */
+  | "locale"
+  /** 인트로 「광고」 표기 켬/끔 — 마스터 SSOT §1 (종류 「광고」는 켬 고정) */
+  | "adLabel"
   | "background"
   | "seconds"
   | "ratio"
@@ -203,8 +207,9 @@ const FIELDS: Readonly<Record<AdsFormKind, readonly AdsFormField[]>> = {
   feed_trade: ["name", "category", "image", "link", "period"],
   delivery_banner: ["name", "dipickCategory", "image", "headline", "link", "period"],
   popup: ["name", "surfaces", "image", "popupText", "link", "frequency", "required", "period", "order"],
-  ptr: ["name", "surfaces", "image", "logo", "link", "audience", "period", "order"],
-  intro: ["name", "introKind", "image", "background", "seconds", "link", "period", "order"],
+  // 광고 감사 2026-12-01: 당겨서 새로고침 빈도 칸(PTR SSOT §2 관리자 기능) · 인트로 언어·「광고」 표기 칸
+  ptr: ["name", "surfaces", "image", "logo", "link", "audience", "frequency", "period", "order"],
+  intro: ["name", "introKind", "locale", "adLabel", "image", "background", "seconds", "link", "period", "order"],
   // 홈 배너는 이름 칸이 없다 (홈 구성 저장값에 이름 없음 — 제목이 이름)
   home_banner: ["ratio", "image", "copy", "link", "period", "order"],
   my_banner: ["name", "image", "copy", "link", "period", "order"],
@@ -312,6 +317,10 @@ export type AdsFormValues = {
   /** 지정 회원 id (줄·쉼표로 나눔) */
   audienceUserIds: string;
   introKind: "ad" | "event" | "notice";
+  /** 인트로 소재 언어 */
+  locale: "all" | "ko" | "en";
+  /** 인트로 「광고」 표기 (종류 「광고」면 늘 켬) */
+  showAdLabel: boolean;
   backgroundColor: string;
   durationSec: number;
   ratio: "1:1" | "4:3" | "3:4" | "16:9";
@@ -343,6 +352,8 @@ export function emptyAdsFormValues(): AdsFormValues {
     audienceMode: "all",
     audienceUserIds: "",
     introKind: "ad",
+    locale: "all",
+    showAdLabel: true,
     // 인트로 배경 기본 = 흰색 (저장 데이터 hex · 기본 색 모듈 값)
     backgroundColor: LAUNCH_INTRO_DEFAULT_TEXT_COLOR,
     durationSec: 2,
@@ -357,6 +368,13 @@ export function initialAdsFormValues(kind: AdsFormKind): AdsFormValues {
   const v = emptyAdsFormValues();
   if (kind === "delivery_banner") v.link = { type: "internal_page", value: "/stores" };
   if (kind === "intro" || kind === "home_banner") v.link = { type: "none", value: "" };
+  // 광고 감사 2026-12-01: 새 당겨서 새로고침 = 허용 목록 + 빈 목록(PTR SSOT §2 · hard-lock §1·§2 「Owner 승인 없이 전체 금지」).
+  // 「전체」는 관리자가 직접 고른다.
+  if (kind === "ptr") {
+    v.audienceMode = "allowlist";
+    // 새 당김 기본 빈도 = 서버 기본(앱 실행당 1번)과 같게 — 빈도 칸이 생기며 팝업 기본(하루 1번)이 따라오지 않게
+    v.frequencyMode = "once_per_session";
+  }
   return v;
 }
 
@@ -530,6 +548,10 @@ export function adsFormFieldText(field: AdsFormField, v: AdsFormValues): string 
       return v.audienceMode === "all" ? "all" : `allowlist:${adsFormAudienceIds(v.audienceUserIds).join(",")}`;
     case "introKind":
       return v.introKind;
+    case "locale":
+      return v.locale;
+    case "adLabel":
+      return v.introKind === "ad" || v.showAdLabel ? "1" : "0";
     case "background":
       return v.backgroundColor.trim().toUpperCase();
     case "seconds":
@@ -685,6 +707,8 @@ export function sanitizeAdsFormValues(raw: unknown): AdsFormValues {
     audienceMode: o.audienceMode === "allowlist" ? "allowlist" : "all",
     audienceUserIds: str(o.audienceUserIds, 20000),
     introKind: introKind === "event" || introKind === "notice" ? introKind : "ad",
+    locale: o.locale === "ko" || o.locale === "en" ? o.locale : "all",
+    showAdLabel: introKind === "event" || introKind === "notice" ? o.showAdLabel !== false : true,
     backgroundColor: str(o.backgroundColor, 9) || d.backgroundColor,
     durationSec: typeof o.durationSec === "number" && Number.isFinite(o.durationSec) ? Math.round(o.durationSec) : d.durationSec,
     ratio: ratio === "1:1" || ratio === "4:3" || ratio === "3:4" ? ratio : "16:9",
@@ -695,7 +719,7 @@ export function sanitizeAdsFormValues(raw: unknown): AdsFormValues {
 
 const ALL_FIELDS: readonly AdsFormField[] = [
   "name", "image", "logo", "link", "period", "order", "topic", "category", "dipickCategory", "headline", "surfaces",
-  "popupText", "frequency", "required", "audience", "introKind", "background", "seconds", "ratio", "copy", "event",
+  "popupText", "frequency", "required", "audience", "introKind", "locale", "adLabel", "background", "seconds", "ratio", "copy", "event",
   "eventPlacement",
 ];
 

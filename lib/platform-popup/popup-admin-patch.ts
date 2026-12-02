@@ -6,7 +6,6 @@
  * - 재검토 묶음 판정(`platformPopupPatchReviewGroups`)은 서버 writer 와 화면 확인창이 **같은 함수**를 쓴다.
  */
 
-import { frequencyModeToDismissSuppressMode } from "@/lib/platform-popup/dismiss-ssot";
 import type { PlatformPopupMaterialField } from "@/lib/platform-popup/admin-campaign-authority";
 
 export type PlatformPopupReviewGroup = PlatformPopupMaterialField;
@@ -26,7 +25,11 @@ export function platformPopupPatchReviewGroups(
   if (Array.isArray(body.surfaces) && body.surfaces.length > 0) out.add("surfaces");
   if (set("audienceMode") || has("audienceUserIds")) out.add("surfaces");
   if (!opts.operatorPopup && (has("startAt") || has("endAt") || set("timezone"))) out.add("schedule");
-  if (set("suppressionMode") || has("suppressionDurationSeconds")) out.add("suppression");
+  // 빈도 = 숨김 정본(FREQUENCY_SSOT) — 빈도만 바꿔도 숨김 묶음. 운영자 팝업은 기간처럼 운영값이라 재검토하지 않는다
+  // (광고 감사 2026-12-01 §1: 두 어드민 화면 결과가 달랐고, 노출 중 팝업이 내려가는 것을 피하려 운영 DB 를 직접 고치는 일이 생겼다)
+  if (!opts.operatorPopup && (set("suppressionMode") || has("suppressionDurationSeconds") || set("frequencyMode"))) {
+    out.add("suppression");
+  }
   if (set("ctaType") || set("ctaTarget") || has("externalUrl") || has("ctaLabel")) out.add("cta");
   if (set("presentationType") || has("title") || has("body") || has("altText")) out.add("creative");
   if (body.creativeMode === "artwork" || body.creativeMode === "card") out.add("creative");
@@ -113,9 +116,8 @@ export function buildPlatformPopupAdminPatch(
   if (next.presentationType !== saved.presentationType) body.presentationType = next.presentationType;
 
   if (next.frequencyMode !== saved.frequencyMode) {
+    // 숨김 모드는 서버가 빈도에서 만든다(`updatePlatformPopupAdminCampaign`) — 새 콘솔과 같은 결과
     body.frequencyMode = next.frequencyMode;
-    // 빈도 SSOT → 억제 모드 (PTR 과 같은 매핑)
-    body.suppressionMode = frequencyModeToDismissSuppressMode(next.frequencyMode);
   }
 
   if (next.creativeMode !== saved.creativeMode) body.creativeMode = next.creativeMode;

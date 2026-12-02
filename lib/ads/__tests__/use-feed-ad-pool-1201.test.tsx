@@ -19,7 +19,8 @@ vi.mock("@/lib/app-resume/app-resume-coordinator.client", () => ({
   },
 }));
 
-import { FEED_AD_RESHUFFLE_MIN_HIDDEN_MS, useFeedAdPool, type FeedAdPoolGate } from "@/lib/ads/use-feed-ad-pool";
+import { FEED_AD_RESHUFFLE_MIN_HIDDEN_MS,
+  FEED_AD_POOL_RESUME_MIN_HIDDEN_MS, useFeedAdPool, type FeedAdPoolGate } from "@/lib/ads/use-feed-ad-pool";
 import { getOrCreateFeedAdSessionId, renewFeedAdSessionId } from "@/lib/ads/feed-ad-session";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -99,14 +100,15 @@ describe("useFeedAdPool", () => {
     expect(apiRef.current!.pool).toEqual([{ id: "a" }, { id: "b" }]);
   });
 
-  it("30분 이상 숨겨졌다 돌아오면: 복귀 작업 1개(30분 조건) · 실행 1회 = 다시 섞기 1회 + 풀 요청 1회", async () => {
+  it("복귀 작업 1개(60초 조건) — 30분 이상 숨김이면 다시 섞기 1회 + 풀 요청 1회(브라우저 캐시 건너뜀)", async () => {
     const onLongResume = vi.fn();
     fetchMock.mockResolvedValueOnce(resp(["a"]));
     act(() => root.render(<Harness query={QUERY} onLongResume={onLongResume} />));
     await flush();
     expect(resumeTasks).toHaveLength(1);
-    expect(resumeTasks[0]).toMatchObject({ lane: "background", auth: "none", minHiddenMs: FEED_AD_RESHUFFLE_MIN_HIDDEN_MS });
+    expect(resumeTasks[0]).toMatchObject({ lane: "background", auth: "none", minHiddenMs: FEED_AD_POOL_RESUME_MIN_HIDDEN_MS });
     expect(FEED_AD_RESHUFFLE_MIN_HIDDEN_MS).toBe(30 * 60 * 1000);
+    expect(FEED_AD_POOL_RESUME_MIN_HIDDEN_MS).toBe(60 * 1000);
 
     fetchMock.mockResolvedValueOnce(resp(["a", "b"]));
     await act(async () => {
@@ -115,17 +117,80 @@ describe("useFeedAdPool", () => {
     await flush();
     expect(onLongResume).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.cache).toBe("reload");
     expect(apiRef.current!.pool).toEqual([{ id: "a" }, { id: "b" }]);
     act(() => root.unmount());
     expect(resumeTasks).toHaveLength(0);
     root = createRoot(host);
   });
 
-  it("다시 섞기 콜백이 없으면 복귀 작업을 등록하지 않는다", async () => {
+  it("광고 감사 2026-12-01: 2분 숨김 뒤 복귀 = 섞지 않고 풀만 다시 받는다(어드민에서 정지한 배너가 빠짐)", async () => {
+    const onLongResume = vi.fn();
+    fetchMock.mockResolvedValueOnce(resp(["a", "stopped"]));
+    act(() => root.render(<Harness query={QUERY} onLongResume={onLongResume} />));
+    await flush();
+    fetchMock.mockResolvedValueOnce(resp(["a"]));
+    await act(async () => {
+      await resumeTasks[0].run({ epoch: 1, hiddenMs: 2 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh" });
+    });
+    await flush();
+    expect(onLongResume).not.toHaveBeenCalled();
+    expect(apiRef.current!.pool).toEqual([{ id: "a" }]);
+  });
+
+  it("다시 섞기 콜백이 없어도 복귀 다시 받기는 등록한다", async () => {
     fetchMock.mockResolvedValueOnce(resp(["a"]));
     act(() => root.render(<Harness query={QUERY} />));
     await flush();
-    expect(resumeTasks).toHaveLength(0);
+    expect(resumeTasks).toHaveLength(1);
+  });
+
+  it("광고 감사 2026-12-01: 조건(탭)을 바꾸면 새 응답 전에는 직전 탭 풀을 주지 않는다", async () => {
+    fetchMock.mockResolvedValueOnce(resp(["topic-only"]));
+    act(() => root.render(<Harness query={QUERY} />));
+    await flush();
+    expect(apiRef.current!.pool).toEqual([{ id: "topic-only" }]);
+    let release: (v: unknown) => void = () => {};
+    fetchMock.mockReturnValueOnce(new Promise((r) => (release = r)));
+    act(() => root.render(<Harness query={`${QUERY}&topicSlug=other`} />));
+    expect(apiRef.current!.pool).toBeNull();
+    await act(async () => {
+      release(resp(["all"]));
+    });
+    await flush();
+    expect(apiRef.current!.pool).toEqual([{ id: "all" }]);
+  });
+
+  it("광고 끝 시각 다시 받기도 브라우저 HTTP 캐시를 건너뛴다(재감사)", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchMock.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ campaigns: [{ id: "a" }], validUntil: new Date(Date.now() + 60_000).toISOString() }),
+      });
+      act(() => root.render(<Harness query={QUERY} />));
+      await flush();
+      fetchMock.mockResolvedValueOnce(resp([]));
+      await act(async () => {
+        vi.advanceTimersByTime(61_000);
+      });
+      await flush();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.cache).toBe("reload");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("당겨서 새로고침은 브라우저 HTTP 캐시를 건너뛴다", async () => {
+    fetchMock.mockResolvedValueOnce(resp(["a"]));
+    act(() => root.render(<Harness query={QUERY} />));
+    await flush();
+    fetchMock.mockResolvedValueOnce(resp(["a", "new"]));
+    act(() => apiRef.current!.refresh());
+    await flush();
+    expect((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.cache).toBe("reload");
+    expect(apiRef.current!.pool).toEqual([{ id: "a" }, { id: "new" }]);
   });
 
   it("광고 자리 없음(query null) = 풀 비움 · 요청 없음", async () => {
