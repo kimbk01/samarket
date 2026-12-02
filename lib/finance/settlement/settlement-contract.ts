@@ -588,8 +588,6 @@ export function settlementActionAmount(row: Pick<SettlementActionRow, "amount" |
 // ---------------------------------------------------------------------------------------------
 
 const INT = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
-const DEC2 = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const UPTO2 = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function num(v: unknown): number {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : Number(v ?? 0);
@@ -604,18 +602,20 @@ export function formatSettlementInt(v: unknown, opts: { signed?: boolean } = {})
   return opts.signed && n > 0 ? `+${s}` : s;
 }
 
-/** PHP 금액 — 소수 있으면 2자리까지 (판매 금액·쿠폰·상품권). 기호 없음. */
+/**
+ * PHP 금액 — 소수점 없이 정수 PHP (Owner 2026-12-02 「소수점 없이 표시」). 0.5 는 0 에서 먼 쪽으로 반올림. 기호 없음.
+ * DB 의 판매 수수료·Cash 는 센타보로 저장되어 있다 → 화면에서만 반올림한다 (계산·저장은 바꾸지 않음).
+ */
 export function formatSettlementPhp(v: unknown): string {
   const n = num(v);
-  const s = UPTO2.format(Math.abs(n));
-  return n < 0 ? `−${s}` : s;
+  const r = Math.round(Math.abs(n));
+  const s = INT.format(r);
+  return n < 0 && r > 0 ? `−${s}` : s;
 }
 
-/** PHP 금액 소수 2자리 고정 (판매 수수료·Cash 성격). 기호 없음. */
+/** 판매 수수료·Cash 성격 금액 — formatSettlementPhp 와 같은 정수 PHP 표시 (예전 소수 2자리 고정을 대체). */
 export function formatSettlementPhp2(v: unknown): string {
-  const n = num(v);
-  const s = DEC2.format(Math.abs(n));
-  return n < 0 ? `−${s}` : s;
+  return formatSettlementPhp(v);
 }
 
 /** API 주소 쿼리 — 값 없는 항목은 뺀다 (`/api/admin/finance/settlement?{이 값}`). */
