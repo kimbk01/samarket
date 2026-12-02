@@ -29,6 +29,9 @@ import { adminTradeMarketV2BMessages } from "./catalog/admin-trade-market-v2-b";
 import { adminTradeMarketV2CMessages } from "./catalog/admin-trade-market-v2-c";
 import { adminTradeMarketV2DMessages } from "./catalog/admin-trade-market-v2-d";
 import { adminTradeMarketV2EMessages } from "./catalog/admin-trade-market-v2-e";
+import { adminTradeMarketV2FMessages } from "./catalog/admin-trade-market-v2-f";
+import { adminTradeMarketV2GMessages } from "./catalog/admin-trade-market-v2-g";
+import { adminTradeMarketV2HMessages } from "./catalog/admin-trade-market-v2-h";
 import { adminLegalConsentMessages } from "./catalog/admin-legal-consent";
 import { adminPermissionsLabelsMessages } from "./catalog/admin-permissions-labels";
 import { adminDeliveryOpsUxMessages } from "./catalog/admin-delivery-ops-ux";
@@ -119,6 +122,9 @@ const ADMIN_KO = {
   ...adminTradeMarketV2CMessages.ko,
   ...adminTradeMarketV2DMessages.ko,
   ...adminTradeMarketV2EMessages.ko,
+  ...adminTradeMarketV2FMessages.ko,
+  ...adminTradeMarketV2GMessages.ko,
+  ...adminTradeMarketV2HMessages.ko,
   ...adminLegalConsentMessages.ko,
   ...adminPermissionsLabelsMessages.ko,
   ...adminDeliveryOpsUxMessages.ko,
@@ -213,6 +219,9 @@ const ADMIN_EN = {
   ...adminTradeMarketV2CMessages.en,
   ...adminTradeMarketV2DMessages.en,
   ...adminTradeMarketV2EMessages.en,
+  ...adminTradeMarketV2FMessages.en,
+  ...adminTradeMarketV2GMessages.en,
+  ...adminTradeMarketV2HMessages.en,
   ...adminLegalConsentMessages.en,
   ...adminPermissionsLabelsMessages.en,
   ...adminDeliveryOpsUxMessages.en,
