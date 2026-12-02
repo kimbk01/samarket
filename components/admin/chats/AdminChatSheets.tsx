@@ -533,7 +533,7 @@ export function AdminChatKickSheet({
 
 /* ───────────── S9 채팅 이용 제한 · 해제 (telRING SSOT) ───────────── */
 
-function ChatBanPeriodSelect({ value, onChange }: { value: ChatBanPeriod; onChange: (v: ChatBanPeriod) => void }) {
+export function ChatBanPeriodSelect({ value, onChange }: { value: ChatBanPeriod; onChange: (v: ChatBanPeriod) => void }) {
   const { t } = useI18n();
   return (
     <select
@@ -549,80 +549,6 @@ function ChatBanPeriodSelect({ value, onChange }: { value: ChatBanPeriod; onChan
       ))}
       <option value="forever">{t("admin_telring_s9_period_forever")}</option>
     </select>
-  );
-}
-
-export function AdminChatBanSheet({
-  member,
-  sourceReport,
-  onClose,
-  onSettled,
-}: SettleProps & {
-  member: { userId: string; label: string };
-  sourceReport?: { id: string; kind: "messenger" | "trade_chat" | "trade_report" } | null;
-}) {
-  const { t } = useI18n();
-  const [period, setPeriod] = useState<ChatBanPeriod>(7);
-  return (
-    <AdminChatActionSheet
-      title={t("admin_telring_s9_title")}
-      rows={[
-        { label: t("admin_telring_s9_target"), value: member.label },
-        {
-          label: t("admin_telring_s9_period"),
-          value: period === "forever" ? t("admin_telring_s9_period_forever") : t("admin_telring_s9_period_days", { days: period }),
-        },
-      ]}
-      notice={t("admin_telring_s9_notice")}
-      reason={{ minLength: CHAT_ADMIN_ACTION_REASON_MIN_LENGTH }}
-      destructive
-      confirmLabel={t("admin_telring_action_chat_ban")}
-      onSubmit={(reason) =>
-        adminChatSheetFetch("/api/admin/chat/restrictions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ userId: member.userId, period, reason, sourceReport: sourceReport ?? null }),
-        })
-      }
-      onClose={onClose}
-      onSettled={onSettled}
-    >
-      <label className="flex items-center gap-2 sam-text-helper font-medium text-sam-fg">
-        {t("admin_telring_s9_period")}
-        <ChatBanPeriodSelect value={period} onChange={setPeriod} />
-      </label>
-    </AdminChatActionSheet>
-  );
-}
-
-export function AdminChatBanLiftSheet({
-  sanctionId,
-  memberLabel,
-  untilLabel,
-  onClose,
-  onSettled,
-}: SettleProps & { sanctionId: string; memberLabel: string; untilLabel: string }) {
-  const { t } = useI18n();
-  return (
-    <AdminChatActionSheet
-      title={t("admin_telring_s9_lift_title")}
-      rows={[
-        { label: t("admin_telring_s9_target"), value: memberLabel },
-        { label: t("admin_telring_restrictions_col_until"), value: untilLabel },
-      ]}
-      notice={t("admin_telring_s9_lift_notice")}
-      reason={{ minLength: CHAT_ADMIN_ACTION_REASON_MIN_LENGTH }}
-      confirmLabel={t("admin_telring_action_chat_ban_lift")}
-      onSubmit={(reason) =>
-        adminChatSheetFetch(`/api/admin/chat/restrictions/${encodeURIComponent(sanctionId)}/lift`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason }),
-        })
-      }
-      onClose={onClose}
-      onSettled={onSettled}
-    />
   );
 }
 

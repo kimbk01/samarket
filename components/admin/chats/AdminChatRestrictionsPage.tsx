@@ -17,7 +17,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
-import { AdminChatBanLiftSheet } from "@/components/admin/chats/AdminChatSheets";
+import { AdminChatBanLiftSheet } from "@/components/admin/chats/AdminChatBanSheets";
 import type { AdminChatSheetSettle } from "@/components/admin/chats/AdminChatActionSheet";
 import { adminUserDetailHref } from "@/lib/admin/chat-admin/admin-chat-links";
 import { ADMIN_LIST_PAGE_SIZES, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";

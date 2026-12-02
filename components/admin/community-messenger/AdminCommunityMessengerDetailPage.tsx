@@ -29,9 +29,8 @@ import {
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { AdminChatSheetSettle } from "@/components/admin/chats/AdminChatActionSheet";
+import { AdminChatBanLiftSheet, AdminChatBanSheet } from "@/components/admin/chats/AdminChatBanSheets";
 import {
-  AdminChatBanLiftSheet,
-  AdminChatBanSheet,
   AdminChatContentUnlockSheet,
   AdminChatForceEndSheet,
   AdminChatGroupEditSheet,

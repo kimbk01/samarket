@@ -295,7 +295,8 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
       { id: "all", ...entryPair("admin_telring_entry_all"), href: "/admin/chats", frequency: "FREQUENT" },
       { id: "general", ...entryPair("admin_menu_chat_rooms_general"), href: CHAT_ROOM_LIST_BASE.general_direct, frequency: "FREQUENT" },
       { id: "group", ...entryPair("admin_menu_chat_rooms_group"), href: CHAT_ROOM_LIST_BASE.group, frequency: "FREQUENT" },
-      { id: "trade", ...entryPair("admin_menu_chat_rooms_trade"), href: CHAT_ROOM_LIST_BASE.trade, frequency: "FREQUENT" },
+      // 거래 채팅방 = 마켓 › 거래 채팅방 한 곳 (마켓 v2 M-1 · Owner 「권장안으로 진행」 2026-12-02)
+      { id: "trade", ...entryPair("admin_menu_chat_trade"), href: "/admin/chats/trade", frequency: "FREQUENT" },
       { id: "order", ...entryPair("admin_menu_chat_rooms_store_order"), href: CHAT_ROOM_LIST_BASE.store_order, frequency: "FREQUENT" },
       { id: "calls", ...entryPair("admin_menu_chat_call_records"), href: CHAT_CALL_LIST_PATH, frequency: "OCCASIONAL" },
       {
