@@ -22,6 +22,7 @@ import { runSingleFlight } from "@/lib/http/run-single-flight";
 import type { PointPlan } from "@/lib/types/point";
 import { MYPAGE_BODY_COLUMN_CLASS } from "@/lib/ui/mypage-responsive-breakpoints";
 import { sanitizeNextPath } from "@/lib/auth/safe-next-path";
+import { parsePointChargeServiceDomain, POINT_CHARGE_DOMAIN_QUERY } from "@/lib/points/point-charge-service-domain";
 
 /** S41 스켈레톤 — 플랜 카드 3 + 안내 박스 */
 function PointChargeSkeleton() {
@@ -82,6 +83,8 @@ function MyPointsChargePageInner() {
   /** 광고하기 창에서 옴: 부족 포인트(추천 상품) · 돌아갈 곳(앱 안 경로만) */
   const needPoints = Math.max(0, Math.floor(Number(searchParams.get("need")) || 0));
   const returnTo = sanitizeNextPath(searchParams.get("returnTo"));
+  /** 상위노출 시트에서 옴: 서비스 구분(정보 공유·거래) — 신청에 그대로 남긴다 (허용 목록 밖이면 없음) */
+  const serviceDomain = parsePointChargeServiceDomain(searchParams.get(POINT_CHARGE_DOMAIN_QUERY));
   const backHref = returnTo
     ? returnTo
     : fromCs
@@ -146,6 +149,7 @@ function MyPointsChargePageInner() {
             layout="screen"
             plans={plans}
             recommendForPoints={needPoints}
+            serviceDomain={serviceDomain}
             onSuccess={() => {
               showMypageToast(t("mypage_oa_charge_request_done"), "success");
               invalidateMypageSummary();

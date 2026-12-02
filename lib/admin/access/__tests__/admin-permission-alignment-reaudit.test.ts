@@ -78,12 +78,13 @@ function handler(route: string, method: string): string {
   return next < 0 ? rest : rest.slice(0, next);
 }
 
-const permCall = (key: string) => `requireAdminPermission("${key}")`;
+/** 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`)도 같은 키 */
+const permRe = (key: string) => new RegExp(`requireAdminPermission(?:InScope)?\\("${key}"`);
 const WEAK_GUARD = /requireAdminApiUser\(|isRouteAdmin\(/;
 
 function expectHandlerKey(route: string, method: string, key: string) {
   const body = handler(route, method);
-  expect(body, `${route} ${method}`).toContain(permCall(key));
+  expect(body, `${route} ${method}`).toMatch(permRe(key));
   expect(WEAK_GUARD.test(body), `${route} ${method} must not keep a weaker guard`).toBe(false);
 }
 
@@ -111,9 +112,9 @@ describe("G-01 (P0) · IA-04 — 광고 워크스페이스 조치 = 계열별 �
   });
 
   it("같은 업무의 다른 진입점과 같은 키", () => {
-    expect(handler("delivery-ads/[campaignId]/actions/route.ts", "POST")).toContain(permCall("business"));
-    expect(handler("delivery-ads/[campaignId]/extend/route.ts", "POST")).toContain(permCall("business"));
-    expect(handler("platform-popup-requests/[requestId]/actions/route.ts", "POST")).toContain(permCall("business"));
+    expect(handler("delivery-ads/[campaignId]/actions/route.ts", "POST")).toMatch(permRe("business"));
+    expect(handler("delivery-ads/[campaignId]/extend/route.ts", "POST")).toMatch(permRe("business"));
+    expect(handler("platform-popup-requests/[requestId]/actions/route.ts", "POST")).toMatch(permRe("business"));
   });
 
   it("거래 홍보 = requireTradeAdmin (O-2) · 커뮤니티 홍보 = requireCommunityAdmin(promotion) 유지", () => {
@@ -210,7 +211,7 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
   // 플랫폼 감사 v3 §3-1 (Owner 「권장안대로 진행」 2026-12-02): 이벤트 Push 넘기기 요청 = 노출 설정 저장과 같은 ads 키.
   // 실제 발송은 여전히 알림 캠페인 send(manage 키)만 한다.
   it("이벤트 Push 넘기기 요청 = ads 키 (노출 설정 저장과 같음)", () => {
-    expect(handler("platform-events/[eventId]/distribution/push/send/route.ts", "POST")).toContain(permCall("ads"));
+    expect(handler("platform-events/[eventId]/distribution/push/send/route.ts", "POST")).toMatch(permRe("ads"));
   });
 });
 
@@ -297,7 +298,7 @@ describe("G-15 — 거래 회원 조회 = 중앙 회원과 같은 users", () => 
     ["users/[id]/moderation/route.ts", "GET"],
   ])("%s %s", (route, method) => {
     const body = handler(route, method);
-    expect(body).toContain(permCall("users"));
+    expect(body).toMatch(permRe("users"));
     expect(body).not.toContain("requireTradeAdmin(");
   });
 

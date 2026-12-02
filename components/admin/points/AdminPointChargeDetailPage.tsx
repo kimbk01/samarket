@@ -1,5 +1,6 @@
 "use client";
 
+import { withPointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { pointPaymentMethodLabel } from "@/components/admin/points/admin-points-notifications-i18n";
 import { useCallback, useEffect, useState } from "react";
@@ -21,7 +22,7 @@ interface AdminPointChargeDetailPageProps {
    * 범위판(정보 공유 `/admin/community/point-charges/[id]`) — 되돌아가기·회원 포인트 내역 링크를 범위판 주소로,
    * 광고·배너 작업 공간으로 나가는 「이 광고주의 광고」 링크는 그리지 않는다. 없으면 공통 화면 그대로.
    */
-  scope?: { backHref: string; ledgerHrefPrefix: string };
+  scope?: { backHref: string; ledgerHrefPrefix: string; serviceScope?: "community" };
 }
 
 export function AdminPointChargeDetailPage({
@@ -30,6 +31,8 @@ export function AdminPointChargeDetailPage({
 }: AdminPointChargeDetailPageProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** 정보 공유 범위판 — 조회·메모·처리 API 에 `scope` (서버가 범위 밖 신청 403) */
+  const serviceScope = scope?.serviceScope ?? null;
 
   const [request, setRequest] = useState<PointChargeRequest | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +46,9 @@ export function AdminPointChargeDetailPage({
     setLoading(true);
     setLoadError(null);
     try {
-      const res = await fetch(`/api/admin/point-charges/${requestId}`, { credentials: "include" });
+      const res = await fetch(withPointChargeAdminScope(`/api/admin/point-charges/${requestId}`, serviceScope), {
+        credentials: "include",
+      });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
@@ -62,7 +67,7 @@ export function AdminPointChargeDetailPage({
     } finally {
       setLoading(false);
     }
-  }, [requestId]);
+  }, [requestId, serviceScope]);
 
   useEffect(() => {
     void load();
@@ -72,7 +77,7 @@ export function AdminPointChargeDetailPage({
     setMemoBusy(true);
     setMemoErr("");
     try {
-      const res = await fetch(`/api/admin/point-charges/${requestId}`, {
+      const res = await fetch(withPointChargeAdminScope(`/api/admin/point-charges/${requestId}`, serviceScope), {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -107,7 +112,7 @@ export function AdminPointChargeDetailPage({
         titleKey="admin_points_charge_page_detail"
         backHref={scope?.backHref ?? "/admin/point-charges"}
       />
-      <AdminPointActionPanel request={request} onActionSuccess={load} />
+      <AdminPointActionPanel request={request} onActionSuccess={load} scope={serviceScope} />
       <AdminCard titleKey="admin_points_charge_card_request_info">
         <dl className="grid gap-2 sam-text-body">
           <div>

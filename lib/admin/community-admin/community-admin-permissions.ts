@@ -1,5 +1,5 @@
 /**
- * 커뮤니티 Admin 권한 매핑 (설계 v2 §E-1-2) — 신규 키 없이 기존 권한 키를 쓴다.
+ * 커뮤니티 Admin 권한 매핑 (설계 v2 §E-1-2) — 기존 권한 키 + 정보 공유 운영 키 `community`(5단계 D7).
  * 클라이언트·서버 공용 (상수만).
  */
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
@@ -19,13 +19,17 @@ export type CommunityAdminArea =
   /** 모임 어드민 (설계 moim §8 · 권한 키 `moim`) — 커뮤니티 대시보드의 모임 지표 표시 판정 */
   | "moim";
 
+/**
+ * 정보 공유 5단계 D7 (설계 §4-4 D7 · §6 「커뮤니티 범위 권한」): `community`(정보 공유 운영) 키는 정보 공유 안 모든 영역을 연다.
+ * 이 영역 판정(`requireCommunityAdmin`)을 쓰는 API 는 전부 정보 공유 대상만 다루므로 범위 검사가 따로 필요 없다.
+ */
 export const COMMUNITY_ADMIN_AREA_PERMISSIONS: Record<CommunityAdminArea, readonly AdminPermissionKey[]> = {
-  content: ["boards"],
-  moderation: ["reports"],
-  promotion: ["ads"],
-  points: ["point"],
-  read: ["boards", "reports", "ads", "point"],
-  moim: ["moim"],
+  content: ["boards", "community"],
+  moderation: ["reports", "community"],
+  promotion: ["ads", "community"],
+  points: ["point", "community"],
+  read: ["boards", "reports", "ads", "point", "community"],
+  moim: ["moim", "community"],
 };
 
 /** 영역 이름 — 카탈로그 키 (화면에서 `t(key)`) */

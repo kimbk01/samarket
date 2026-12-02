@@ -171,6 +171,8 @@ const TARGET_LABEL: Record<string, { ko: string; en: string }> = {
   selected_users: catalogPair("admin_specific_members"),
   active_users: catalogPair("admin_active_30d"),
   region: catalogPair("admin_ops_console_group_region"),
+  community_members: catalogPair("admin_info_share_scope_n_target_members"),
+  community_active: catalogPair("admin_info_share_scope_n_target_active"),
 };
 
 function isArchivable(row: CampaignRow): boolean {
@@ -290,7 +292,10 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     };
   }, []);
 
-  const apiQueryString = campaignListQueryToSearchParams(query).toString();
+  // 범위판(정보 공유)은 그 범위에서 만든 알림만 — 주소에는 넣지 않고 API 요청에만 붙인다.
+  const apiQueryString = campaignListQueryToSearchParams(
+    scope?.compose.serviceDomain ? { ...query, domain: scope.compose.serviceDomain } : query
+  ).toString();
 
   const load = useCallback(async () => {
     setLoading(true);

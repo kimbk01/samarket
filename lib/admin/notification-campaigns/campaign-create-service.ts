@@ -40,6 +40,8 @@ export type CreateCampaignInput = {
   target_user_ids?: string[];
   create_request_id: string | null;
   save_as_draft?: boolean;
+  /** 범위판 구분 — 'community' 만 저장 (null·없음 = 공통, 칸을 쓰지 않음) */
+  service_domain?: "community" | null;
 };
 
 function readCreateRequestId(existing: string | null | undefined): string | null {
@@ -149,6 +151,8 @@ export async function createAdminNotificationCampaign(
     visibility_policy: "default",
     target_payload: targetPayload,
     ...(selectedUserIds.length ? { target_count: selectedUserIds.length } : {}),
+    // 정보 공유 범위판에서 만든 알림만 칸을 쓴다 — 공통 알림 생성은 칸 없는 예전 DB 에서도 그대로 동작
+    ...(input.service_domain ? { service_domain: input.service_domain } : {}),
     updated_at: new Date().toISOString(),
   };
 

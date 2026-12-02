@@ -44,6 +44,8 @@ const TARGET_TYPE_LABEL: Record<string, MessageKey> = {
   selected_users: "admin_specific_members",
   active_users: "admin_active_30d",
   region: "admin_ops_console_group_region",
+  community_members: "admin_info_share_scope_n_target_members",
+  community_active: "admin_info_share_scope_n_target_active",
 };
 
 const OWNER_AUDIENCE_LABEL: Record<string, MessageKey> = {

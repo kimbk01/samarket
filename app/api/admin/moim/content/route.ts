@@ -7,7 +7,7 @@
  */
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
   MOIM_ADMIN_CONTENT_ACTIONS,
   MOIM_ADMIN_CONTENT_TYPES,
@@ -36,7 +36,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const body = await moimAdminJson<{ type?: unknown; id?: unknown; action?: unknown; reason?: unknown }>(req);
   const type = (MOIM_ADMIN_CONTENT_TYPES as readonly unknown[]).includes(body?.type) ? (body?.type as MoimAdminContentType) : null;

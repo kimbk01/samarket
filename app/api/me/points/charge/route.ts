@@ -14,6 +14,7 @@ import {
 import type { PointPaymentMethod } from "@/lib/types/point";
 import { blockIosAppDigitalPurchase } from "@/lib/apple-iap/ios-digital-purchase-gate.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { parsePointChargeServiceDomain } from "@/lib/points/point-charge-service-domain";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ interface ChargeBody {
   userMemo?: string;
   /** P1 — 제출 1회당 1개. 같은 키 재요청은 기존 신청을 그대로 돌려준다 (중복 신청 방지). */
   idempotencyKey?: string;
+  /** 정보 공유 5단계 B — 충전을 시작한 서비스 (상위노출 시트만 보냄). 허용 목록(community·trade) 밖이면 null 로 저장 */
+  serviceDomain?: string;
 }
 
 /**
@@ -55,6 +58,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "invalid_payment_method" }, { status: 400 });
   }
   const idempotencyKey = String(body.idempotencyKey ?? "").trim().slice(0, 120);
+  const serviceDomain = parsePointChargeServiceDomain(body.serviceDomain);
   if (idempotencyKey.length < 8) {
     return NextResponse.json({ ok: false, error: "idempotency_required" }, { status: 400 });
   }
@@ -137,6 +141,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       requested_at: now,
       updated_at: now,
       idempotency_key: idempotencyKey,
+      service_domain: serviceDomain,
     })
     .select(POINT_CHARGE_REQUEST_ROW_SELECT)
     .maybeSingle();

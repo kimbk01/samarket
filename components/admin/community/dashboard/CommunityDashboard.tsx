@@ -27,6 +27,8 @@ import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminA
 import { AdminUnavailableChip } from "@/components/admin/ui/AdminToneBadge";
 import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import type { CommunityLiveSurfaceId, CommunityLiveSurfaceRow } from "@/lib/admin/domain-dashboard/community-live-surfaces-model";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 
 function MetricValue({ value }: { value: number | null }) {
@@ -95,9 +97,12 @@ function periodLabel(range: AdminDomainDashboardModel["periodRange"]): string {
 export function CommunityDashboard({
   model,
   isSuperAdmin,
+  liveSurfaces = null,
 }: {
   model: AdminDomainDashboardModel;
   isSuperAdmin: boolean;
+  /** 「지금 앱에 떠 있는 것」 (5단계 S14) — null = 읽지 못함 */
+  liveSurfaces?: CommunityLiveSurfaceRow[] | null;
 }) {
   const { t, language } = useI18n();
   /** 지표·바로가기 라벨은 서버가 ko·en 을 함께 준다 — 화면 언어로 고른다 (정보 공유 단독 운영 1단계 · 영어 화면 한국어 노출 결함) */
@@ -164,6 +169,8 @@ export function CommunityDashboard({
           </div>
         )}
       </Section>
+
+      <LiveSurfacesSection rows={liveSurfaces} />
 
       <Section title={t("admin_community_dash_status_title")}>
         <div className={GRID}>
@@ -275,6 +282,60 @@ export function CommunityDashboard({
         ) : null}
       </Section>
     </div>
+  );
+}
+
+/** 줄 이름 · 이동 버튼 문구 (5단계 S14 · 시안 §4-1) */
+const LIVE_LABEL: Record<CommunityLiveSurfaceId, { label: MessageKey; link: MessageKey }> = {
+  notices: { label: "admin_info_share_live_row_notices", link: "admin_info_share_live_link_notices" },
+  pinned: { label: "admin_info_share_live_row_pinned", link: "admin_info_share_live_link_notices" },
+  promotion: { label: "admin_info_share_live_row_promotion", link: "admin_info_share_live_link_ads_list" },
+  feed_banner: { label: "admin_info_share_live_row_feed_banner", link: "admin_info_share_live_link_placements" },
+  popup: { label: "admin_info_share_live_row_popup", link: "admin_info_share_live_link_placements" },
+  ptr: { label: "admin_info_share_live_row_ptr", link: "admin_info_share_live_link_placements" },
+  event_banner: { label: "admin_info_share_live_row_event_banner", link: "admin_info_share_live_link_placements" },
+};
+
+/** 「지금 앱에 떠 있는 것」 — 공지·고정·상위노출·피드 배너·팝업·당겨서 새로고침·이벤트 배너, 줄마다 그 화면으로 */
+function LiveSurfacesSection({ rows }: { rows: CommunityLiveSurfaceRow[] | null }) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  return (
+    <Section title={t("admin_info_share_live_title")} hint={t("admin_info_share_live_hint")}>
+      <div data-community-dashboard-live="1" className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        {rows === null ? (
+          <p className="px-3 py-4 text-center text-[13px] text-sam-muted">
+            <AdminUnavailableChip ko={ko} />
+          </p>
+        ) : (
+          <table className="w-full text-[13px]">
+            <thead>
+              <tr className="border-b border-sam-border text-left text-[12px] text-sam-muted">
+                <th className="px-3 py-2 font-medium">{t("admin_info_share_live_col_spot")}</th>
+                <th className="px-3 py-2 text-right font-medium">{t("admin_info_share_live_col_live")}</th>
+                <th className="px-3 py-2" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-sam-border-soft">
+              {rows.map((r) => (
+                <tr key={r.id} data-community-dashboard-live-row={r.id}>
+                  <td className="px-3 py-2 text-sam-fg">{t(LIVE_LABEL[r.id].label)}</td>
+                  <td className="px-3 py-2 text-right font-semibold tabular-nums text-sam-fg">
+                    {r.count === null ? <AdminUnavailableChip ko={ko} /> : formatAdminNumber(r.count)}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <AdminActionLink href={r.href} size="sm" variant="secondary">
+                      {t(LIVE_LABEL[r.id].link)}
+                    </AdminActionLink>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+      <p className="text-[12px] text-sam-muted">{t("admin_info_share_live_global_note")}</p>
+    </Section>
   );
 }
 

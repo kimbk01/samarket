@@ -74,7 +74,15 @@ export function pickCampaignMetaKeys(
 }
 
 /** 받는 사람 거르기 값 (= target_type). */
-export const CAMPAIGN_AUDIENCE_FILTERS = ["all", "selected_users", "marketing_opt_in", "active_users", "region"] as const;
+export const CAMPAIGN_AUDIENCE_FILTERS = [
+  "all",
+  "selected_users",
+  "marketing_opt_in",
+  "active_users",
+  "region",
+  "community_members",
+  "community_active",
+] as const;
 export type CampaignAudienceFilter = (typeof CAMPAIGN_AUDIENCE_FILTERS)[number];
 
 /** 결과 거르기 — 푸시 실패 있음 / 실패 없음 (회원 단위 숫자 기준). */

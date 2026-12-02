@@ -10,6 +10,14 @@ import { translate } from "@/lib/i18n/messages";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { notifyUserPointAdminAdjusted } from "@/lib/notifications/notify-user-points";
 
+/**
+ * 관리자 지급·회수 서비스 구분 (정보 공유 5단계 B · 설계 D6) — 정보 공유 화면(포인트·회원 상세)에서 한 것만 `community`.
+ * 공통·재무·마켓 화면은 보내지 않는다(null). 원장 `point_ledger.service_domain` (20271202250200).
+ */
+export function parseAdminPointAdjustServiceDomain(raw: unknown): "community" | null {
+  return typeof raw === "string" && raw.trim().toLowerCase() === "community" ? "community" : null;
+}
+
 
 /**
  * Resolve Admin Point money authority from ledger SUM only.
@@ -40,6 +48,8 @@ export async function handleAdminPointsAdjustPost(
     reason?: string;
     memo?: string;
     idempotencyKey?: string;
+    /** 정보 공유 5단계 B — 정보 공유 화면에서 한 지급·회수만 `community` (원장 service_domain). 그 외 값은 버림 */
+    serviceDomain?: string;
   };
 
   const op = String(body.op ?? "").trim().toLowerCase();
@@ -47,6 +57,7 @@ export async function handleAdminPointsAdjustPost(
   const amount = Math.trunc(Number(body.amount) || 0);
   const reason = String(body.reason ?? "").trim();
   const memo = String(body.memo ?? "").trim();
+  const serviceDomain = parseAdminPointAdjustServiceDomain(body.serviceDomain);
   // 원장 설명 = 회원에게 보이는 공개 사유만. 내부 메모는 감사 기록(after.memo)에만 남긴다.
   const description = reason;
 
@@ -77,6 +88,8 @@ export async function handleAdminPointsAdjustPost(
     p_description: description.slice(0, 500),
     p_actor_id: gate.actor.userId,
     p_idempotency_key: idempotencyKey,
+    // 정보 공유 화면에서만 보낸다 — 없으면 기존 5인자 호출 그대로 (DB 기본값 null)
+    ...(serviceDomain ? { p_service_domain: serviceDomain } : {}),
   });
   const res = (rpc ?? {}) as {
     ok?: boolean;
@@ -116,6 +129,7 @@ export async function handleAdminPointsAdjustPost(
       idempotency_key: idempotencyKey,
       duplicate: res.duplicate === true,
       memo: memo || null,
+      service_domain: serviceDomain,
     },
   });
 

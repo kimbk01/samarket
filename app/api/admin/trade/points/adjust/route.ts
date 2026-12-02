@@ -19,7 +19,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const scoped = new NextRequest(req.url, {
     method: "POST",
     headers: req.headers,
-    body: JSON.stringify({ ...body, idempotencyKey: tradeAdjustIdempotencyKey(body.idempotencyKey) }),
+    // 정보 공유 5단계 B: 마켓 경로는 정보 공유 표시(serviceDomain)를 받지 않는다
+    body: JSON.stringify({ ...body, serviceDomain: undefined, idempotencyKey: tradeAdjustIdempotencyKey(body.idempotencyKey) }),
   });
   return handleAdminPointsAdjustPost(gate, scoped);
 }

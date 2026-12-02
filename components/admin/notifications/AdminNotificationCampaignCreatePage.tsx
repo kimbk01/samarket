@@ -53,6 +53,11 @@ import {
 import { useCategorySoundLabel } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
+import {
+  CommunityPostAuthorPicker,
+  loadCommunityAuthorPost,
+  type CommunityAuthorPost,
+} from "@/components/admin/community/notifications/CommunityPostAuthorPicker";
 
 type Channel = "push_only" | "in_app_only" | "push_and_in_app" | "test_only";
 type RecurrenceKind = "daily" | "weekly" | "monthly";
@@ -175,7 +180,13 @@ const TARGET_LABEL: Record<string, MessageKey> = {
   active_users: "admin_notif_s1_target_active",
   region: "admin_notif_s1_target_region",
   marketing_opt_in: "admin_notif_s1_target_opt_in",
+  community_members: "admin_info_share_scope_n_target_members",
+  community_active: "admin_info_share_scope_n_target_active",
+  post_author: "admin_info_share_scope_n_target_post_author",
 };
+
+/** 정보 공유 「이 글 작성자」 — 화면 선택값만. 저장은 회원 지정(selected_users) + 서버가 정한 작성자 1명 */
+const POST_AUTHOR_TARGET = "post_author";
 
 const WEEKDAY_KEYS: readonly MessageKey[] = [
   "admin_notifications_weekday_sun",
@@ -200,6 +211,8 @@ export type AdminNotificationComposeScope = {
   targetNotice?: ReactNode;
   /** 「목록으로」 주소 — 알림 상세 주소 앞부분으로도 쓴다 (`${listHref}/<id>` · 보낸 뒤·수정 뒤 이동) */
   listHref: string;
+  /** 범위판 구분 — 만들 때 `service_domain` 으로 저장, 보낸 알림 목록도 이 값으로 거른다 */
+  serviceDomain?: "community";
 };
 
 /**
@@ -246,6 +259,12 @@ export function AdminNotificationCampaignCreatePage({
   const [targetType, setTargetType] = useState<string>(() => scope?.allowedTargets[0] ?? "all");
   const [regionCode, setRegionCode] = useState("");
   const [selectedIds, setSelectedIds] = useState("");
+  /** 「이 글 작성자」로 고른 글 (범위판이 이 선택을 열 때만) */
+  const [authorPost, setAuthorPost] = useState<CommunityAuthorPost | null>(null);
+  const isPostAuthor = targetType === POST_AUTHOR_TARGET;
+  /** 서버에 보내는 대상 — 「이 글 작성자」는 회원 지정 */
+  const sendTargetType = isPostAuthor ? "selected_users" : targetType;
+  const sendSelectedIds = isPostAuthor ? authorPost?.userId ?? "" : selectedIds;
   const [sendMode, setSendMode] = useState<CampaignSendMode>("immediate");
   /** datetime-local 값 = PHT (`adminManilaInputToIso` 로 저장). */
   const [scheduledAt, setScheduledAt] = useState("");
@@ -340,6 +359,14 @@ export function AdminNotificationCampaignCreatePage({
     if (qUserIds.length > 0 && (!scope || scope.allowedTargets.includes("selected_users"))) {
       setTargetType("selected_users");
       setSelectedIds(qUserIds.join("\n"));
+    }
+    // 정보 공유 게시글 상세 「작성자에게 알림」 — 「이 글 작성자」 + 그 글을 미리 고른다 (시안 §4-9).
+    const qPostId = searchParams.get("postId")?.trim();
+    if (qPostId && scope?.allowedTargets.includes(POST_AUTHOR_TARGET)) {
+      setTargetType(POST_AUTHOR_TARGET);
+      void loadCommunityAuthorPost(qPostId)
+        .then((p) => setAuthorPost(p))
+        .catch(() => setAuthorPost(null));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 창(embedded)은 주소 값을 쓰지 않는다
   }, [searchParams]);
@@ -469,7 +496,7 @@ export function AdminNotificationCampaignCreatePage({
   };
 
   // ③ 받는 사람 인원 — 발송과 같은 대상 계산(audience-preview). 입력이 멈춘 뒤 1번 읽는다.
-  const audienceUserIdsKey = targetType === "selected_users" ? parseCampaignUserIds(selectedIds).join(",") : "";
+  const audienceUserIdsKey = sendTargetType === "selected_users" ? parseCampaignUserIds(sendSelectedIds).join(",") : "";
   useEffect(() => {
     let cancelled = false;
     setAudienceCount(null);
@@ -480,7 +507,7 @@ export function AdminNotificationCampaignCreatePage({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type,
-          target_type: targetType,
+          target_type: sendTargetType,
           channel,
           segment_region_code: targetType === "region" ? regionCode : null,
           target_user_ids: audienceUserIdsKey ? audienceUserIdsKey.split(",") : [],
@@ -508,7 +535,7 @@ export function AdminNotificationCampaignCreatePage({
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [type, targetType, channel, regionCode, audienceUserIdsKey, audienceRetry]);
+  }, [type, targetType, sendTargetType, channel, regionCode, audienceUserIdsKey, audienceRetry]);
   const soundLabel = useCategorySoundLabel(category, lang === "ko");
   const deeplink =
     destination === "post" && post
@@ -531,10 +558,10 @@ export function AdminNotificationCampaignCreatePage({
         web_url: null,
         push_image_url: imageUrl || null,
         in_app_image_url: inAppImage || null,
-        target_type: targetType,
+        target_type: sendTargetType,
         appNoticeId: destination === "post" ? post?.id ?? null : null,
       }),
-    [title, body, type, channel, deeplink, imageUrl, inAppImage, targetType, destination, post]
+    [title, body, type, channel, deeplink, imageUrl, inAppImage, sendTargetType, destination, post]
   );
 
   const formState: CampaignCreateFormState = {
@@ -544,9 +571,9 @@ export function AdminNotificationCampaignCreatePage({
     postId: post?.id ?? "",
     eventId: event?.id ?? "",
     appPath,
-    targetType,
+    targetType: sendTargetType,
     regionCode,
-    selectedIds,
+    selectedIds: sendSelectedIds,
     sendMode,
     scheduledAt,
   };
@@ -554,7 +581,21 @@ export function AdminNotificationCampaignCreatePage({
     ? [{ id: "post" as const, ko: translateBy("ko", "admin_notif_s1_missing_board"), en: translateBy("en", "admin_notif_s1_missing_board") }]
     : [];
   const missingTest = [...categoryMissing, ...campaignCreateMissingForTest(formState)];
-  const missingSend = [...categoryMissing, ...campaignCreateMissingForSend(formState)];
+  const postAuthorMissing =
+    isPostAuthor && !authorPost
+      ? [
+          {
+            id: "selected_users" as const,
+            ko: translateBy("ko", "admin_info_share_scope_n_author_missing"),
+            en: translateBy("en", "admin_info_share_scope_n_author_missing"),
+          },
+        ]
+      : [];
+  const missingSend = [
+    ...categoryMissing,
+    ...postAuthorMissing,
+    ...campaignCreateMissingForSend(formState).filter((m) => !(isPostAuthor && m.id === "selected_users")),
+  ];
   const sendReady = missingSend.length === 0;
 
   const errorFrom = (j: { error?: unknown }) => campaignCreateErrorMessage(j.error, lang);
@@ -577,15 +618,18 @@ export function AdminNotificationCampaignCreatePage({
       body,
       type,
       channel,
-      target_type: targetType,
+      target_type: sendTargetType,
       deeplink_url: deeplink || null,
       web_url: null,
       push_image_url: imageUrl || null,
       in_app_image_url: inAppImage || null,
       segment_region_code: targetType === "region" ? regionCode : null,
-      target_user_ids: targetType === "selected_users" ? parseCampaignUserIds(selectedIds) : undefined,
+      target_user_ids: sendTargetType === "selected_users" ? parseCampaignUserIds(sendSelectedIds) : undefined,
+      // 「이 글 작성자」 — 서버가 이 글의 작성자로 받는 사람을 다시 정하고 정보 공유 글인지 확인한다
+      ...(isPostAuthor && authorPost ? { author_post_id: authorPost.postId } : {}),
       app_notice_id: destination === "post" ? post?.id ?? null : null,
       ...(destinationPayload ? { target_payload: destinationPayload } : {}),
+      ...(scope?.serviceDomain ? { service_domain: scope.serviceDomain } : {}),
       send_mode: sendMode,
       scheduled_at: sendMode === "scheduled" ? toIsoOrNull(scheduledAt) : null,
       recurrence_kind: sendMode === "recurring" ? recurrenceKind : undefined,
@@ -898,8 +942,11 @@ export function AdminNotificationCampaignCreatePage({
     id,
     label: tx(DESTINATION_LABEL[id]),
   }));
-  const allTargetValues = ["all", "selected_users", "active_users", "region"];
-  const targetValues = scope ? allTargetValues.filter((v) => scope.allowedTargets.includes(v)) : [...allTargetValues];
+  const allTargetValues = ["all", "selected_users", "active_users", "region", "community_members", "community_active"];
+  // 「이 글 작성자」는 그 선택을 연 범위판(정보 공유)에서만, 범위판이 정한 순서대로
+  const targetValues = scope
+    ? scope.allowedTargets.filter((v) => allTargetValues.includes(v) || v === POST_AUTHOR_TARGET)
+    : [...allTargetValues];
   // 「광고 수신 동의 회원」 대상은 새 작성에서 뺐다 (동의는 발송 판정에서 · Owner 2026-11-03). 예전 알림 수정 때만 보인다.
   if (targetType === "marketing_opt_in") targetValues.push("marketing_opt_in");
   const targetOptions = targetValues.map((value) => ({ value, label: TARGET_LABEL[value] ? tx(TARGET_LABEL[value]) : value }));
@@ -1197,6 +1244,9 @@ export function AdminNotificationCampaignCreatePage({
               </span>
               <textarea value={selectedIds} onChange={(e) => setSelectedIds(e.target.value)} rows={3} className={`${fieldClass} font-mono text-xs`} />
             </label>
+          ) : null}
+          {isPostAuthor ? (
+            <CommunityPostAuthorPicker value={authorPost} onChange={setAuthorPost} fieldClass={fieldClass} />
           ) : null}
           {targetType === "region" ? (
             /**

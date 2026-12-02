@@ -3,13 +3,14 @@ import { upsertCampaignTargetRows } from "@/lib/admin/notification-campaigns/cam
 import { campaignRowFromContentSnapshot } from "@/lib/admin/notification-campaigns/campaign-content-snapshot";
 import { refreshOccurrenceMetrics } from "@/lib/admin/notification-campaigns/campaign-delivery-recorder";
 import { getCampaignOccurrence } from "@/lib/admin/notification-campaigns/campaign-occurrence-service";
-import type { AdminNotificationCampaignOccurrenceRow, CampaignContentSnapshot } from "@/lib/admin/notification-campaigns/campaign-occurrence-types";
+import type { CampaignContentSnapshot } from "@/lib/admin/notification-campaigns/campaign-occurrence-types";
 import { sendCampaignToUser } from "@/lib/admin/notification-campaigns/campaign-send-user";
 import {
   campaignActiveUsersSince,
+  campaignTargetUsesActiveSince,
   fetchCampaignProfileScanSlice,
 } from "@/lib/admin/notification-campaigns/campaign-target-scan";
-import type { AdminNotificationCampaignRow, CampaignStatus } from "@/lib/admin/notification-campaigns/campaign-types";
+import type { AdminNotificationCampaignRow } from "@/lib/admin/notification-campaigns/campaign-types";
 import {
   canTransitionCampaignStatus,
   isCampaignHaltedStatus,
@@ -158,9 +159,9 @@ export async function runNotificationCampaignSendBatch(
 
   const now = new Date().toISOString();
 
-  // 확정 설계 B-11 — `active_users` 기준 시각은 회차 시작 때 1회 고정(배치마다 다시 계산하지 않음).
+  // 확정 설계 B-11 — `active_users`·정보 공유 최근 활동 기준 시각은 회차 시작 때 1회 고정(배치마다 다시 계산하지 않음).
   const activeSince =
-    campaign.target_type === "active_users"
+    campaignTargetUsesActiveSince(campaign.target_type)
       ? occurrence.active_since ?? campaignActiveUsersSince(new Date(now))
       : null;
   if (occurrence.status !== "sending" || (activeSince && !occurrence.active_since)) {

@@ -41,6 +41,12 @@ vi.mock("@/lib/admin/require-admin-permission", () => ({
     allowedKeys.has(key)
       ? { ok: true, actor: { userId: "admin-1", isSuperAdmin: false, permissions: [key] }, sb: fake.sb }
       : forbidden(key),
+  // 정보 공유 5단계 D7: 범위 권한 가드가 원래 키 거부 뒤 `community` 키를 확인할 때 읽는 actor (이 시험 관리자는 `community` 키 없음)
+  requireAdminApiActor: async () => ({
+    ok: true,
+    actor: { userId: "admin-1", isSuperAdmin: false, permissions: [...allowedKeys] },
+    sb: fake.sb,
+  }),
 }));
 vi.mock("@/lib/admin/community-admin/community-admin-audit", () => ({
   appendCommunityAdminAudit: (...a: unknown[]) => audit(...a),
@@ -242,14 +248,14 @@ describe("계정 조치 = 공통 회원 API (/api/admin/users/[id]/moderation)",
   it("화면 요청 = 공통 화면과 같은 주소·본문 · 같은 확인 등급", () => {
     expect(communityAccountActionRequest(id(9), "suspend", "r1")).toEqual({
       url: `/api/admin/users/${id(9)}/moderation`,
-      body: { action: "suspend", reason: "r1" },
+      body: { action: "suspend", reason: "r1", scope: "community" },
     });
-    expect(communityAccountActionRequest(id(9), "block", "r1").body).toEqual({ action: "ban", reason: "r1" });
-    expect(communityAccountActionRequest(id(9), "unsuspend", "r1").body).toEqual({ action: "restore", reason: "r1" });
-    expect(communityAccountActionRequest(id(9), "unblock", "r1").body).toEqual({ action: "restore", reason: "r1" });
+    expect(communityAccountActionRequest(id(9), "block", "r1").body).toEqual({ action: "ban", reason: "r1", scope: "community" });
+    expect(communityAccountActionRequest(id(9), "unsuspend", "r1").body).toEqual({ action: "restore", reason: "r1", scope: "community" });
+    expect(communityAccountActionRequest(id(9), "unblock", "r1").body).toEqual({ action: "restore", reason: "r1", scope: "community" });
     expect(communityAccountActionRequest(id(9), "withdraw", "r1")).toEqual({
       url: `/api/admin/users/${id(9)}/delete`,
-      body: { mode: "withdraw", reason: "r1" },
+      body: { mode: "withdraw", reason: "r1", scope: "community" },
     });
     // 정보 공유 화면 정지·차단 = L3(사유 + 회원 이름 재입력, 설계 §5-4) · 공통 화면 정지(sanction)는 L2 그대로
     expect(adminActionLevel(communityAccountActionKind("suspend"))).toBe("L3");

@@ -81,7 +81,9 @@ export type MemberDevicesResponse = {
 export const memberSupportCasesUrl = (userId: string) =>
   `/api/admin/support/cases?group=community&tab=ALL&requester_user_id=${encodeURIComponent(userId)}&limit=30`;
 export const memberMoimsUrl = (userId: string) => `/api/admin/community/members/${encodeURIComponent(userId)}/moims?limit=30`;
-export const memberDevicesUrl = (userId: string) => `/api/admin/push/devices?userId=${encodeURIComponent(userId)}`;
+// 정보 공유 5단계 D7: 범위를 붙인다 — `community` 키 관리자는 이 범위로만(회원 대상만) 기기·알림 이력을 읽는다
+export const memberDevicesUrl = (userId: string) =>
+  `/api/admin/push/devices?userId=${encodeURIComponent(userId)}&scope=community`;
 
 function Gate<T>({
   st,

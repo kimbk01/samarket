@@ -6,7 +6,7 @@
  * 신고 사유는 지우지 않고 끈다 — 저장된 코드가 빠지면 RPC 가 `moim_policy_report_reason_removed` 로 거부한다.
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
   MOIM_ADMIN_BANNED_WORD_MAX_LEN,
   MOIM_ADMIN_BANNED_WORDS_MAX,
@@ -22,7 +22,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const res = await loadAdminMoimPolicies(gate.sb);
   if (!res.ok) return moimAdminReadError(res.error);
@@ -30,7 +30,7 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const body = await moimAdminJson<{ patch?: Record<string, unknown>; expectedUpdatedAt?: unknown; reason?: unknown }>(req);
   const reason = moimAdminReason(body?.reason);

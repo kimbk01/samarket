@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
   isCampaignEditSendAffecting,
   isCampaignSendCausingAction,
 } from "@/lib/admin/notification-campaigns/campaign-send-permission";
 import { listCampaignOccurrences } from "@/lib/admin/notification-campaigns/campaign-occurrence-service";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { resolveCommunityPostAuthorTarget } from "@/lib/admin/notification-campaigns/campaign-post-author.server";
 import {
   mergeCampaignPatchOverRow,
   parseCampaignWriteInput,
@@ -215,7 +216,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ campaignI
     isCampaignSendCausingAction(statusAction) ||
     (contentKeys.length > 0 && isCampaignEditSendAffecting(loaded.ctx.status))
   ) {
-    const sendGate = await requireAdminPermission("manage");
+    // 정보 공유 5단계 D7: 정보 공유 알림(service_domain = community)이면 `community`(정보 공유 운영) 키도 인정 — 범위 = 캠페인 행 자신
+    // (내용 수정은 `mergeCampaignPatchOverRow` 가 service_domain 을 바꾸지 않는다 — 범위 그대로)
+    const campaignScope = loaded.row.service_domain === "community" ? "community" : null;
+    const sendGate = await requireAdminPermissionInScope("manage", campaignScope);
     if (!sendGate.ok) return sendGate.response;
   }
   let edited: Awaited<ReturnType<typeof editCampaign>> | null = null;
@@ -231,6 +235,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ campaignI
         { ok: false, error: parsed.error, ...(parsed.message ? { message: parsed.message } : {}) },
         { status: parsed.status }
       );
+    }
+    // 정보 공유 「이 글 작성자」 — 만들기와 같은 서버 확인 (받는 사람 = 글 작성자 1명)
+    if (body.author_post_id !== undefined && body.author_post_id !== null) {
+      if (parsed.fields.service_domain !== "community" || parsed.fields.target_type !== "selected_users") {
+        return NextResponse.json({ ok: false, error: "scope_target_not_allowed" }, { status: 400 });
+      }
+      const author = await resolveCommunityPostAuthorTarget(svc, body.author_post_id);
+      if (!author.ok) return NextResponse.json({ ok: false, error: author.error }, { status: author.status });
+      parsed.fields.target_user_ids = [author.userId];
     }
     edited = await editCampaign(svc, loaded, admin.userId, parsed.fields);
     if (!edited.ok) {

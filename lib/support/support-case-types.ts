@@ -108,6 +108,8 @@ export type SupportCaseRow = {
   source_surface: string;
   reference_type: string | null;
   reference_id: string | null;
+  /** 서비스 구분 (DB 트리거가 참조로 채움 · 20271202250200) — community · trade · null(그 외·적용 전) */
+  service_domain?: string | null;
   initial_summary: string | null;
   guidance_key: string | null;
   guidance_revision: number | null;

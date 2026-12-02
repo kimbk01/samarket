@@ -1,4 +1,5 @@
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -183,26 +184,32 @@ export async function GET(req: NextRequest) {
 
 /** POST /api/admin/platform-events — create */
 export async function POST(req: NextRequest) {
+  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
+  const scopeRead = readAdsScopeFromRequest(req, body);
+  if (!scopeRead.ok) return scopeRead.response;
   // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
-  const gate = await requireAdminPermission("ads");
+  // 정보 공유 5단계 D7: 범위판(scope=community)이면 `community` 키도 인정 — 그 키로 만든 이벤트는 초안으로만 만든다.
+  //   새 이벤트는 아직 노출 신호가 없어(= 전체 노출) 바로 게시되면 모든 화면에 뜨므로, 게시는 범위 노출 설정 저장 뒤
+  //   범위 검사가 있는 PATCH(`scope_distribution_required`)로만 한다.
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
+  const draftOnly = gate.via === "community_scope";
   const admin = { userId: gate.actor.userId };
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const title = String(body.title ?? "").trim().slice(0, 200);
   if (!title) {
     return NextResponse.json({ ok: false, error: "title_required" }, { status: 400 });
   }
 
   const statusRaw = String(body.status ?? "draft").trim().toLowerCase();
-  const status = isPlatformEventStatus(statusRaw) ? statusRaw : "draft";
+  const status = !draftOnly && isPlatformEventStatus(statusRaw) ? statusRaw : "draft";
   // R2 — 새 이벤트를 바로 게시(노출 시작, L2)할 때는 처리 사유 필수. 감사 after.reason 에 남긴다.
   const adminReason = parseAdminReason(body.reason);
-  if (body.action === "publish" && !adminReason) {
+  if (body.action === "publish" && !adminReason && !draftOnly) {
     return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   }
   const sections = serializePlatformEventSections(body.sections as never);

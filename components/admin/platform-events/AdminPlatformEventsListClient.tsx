@@ -1,5 +1,6 @@
 "use client";
 
+import { ADS_CONSOLE_OUT_OF_SCOPE_ERROR, ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY } from "@/lib/admin/ads-console/action-scope";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -157,10 +158,12 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
             method: "PATCH",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action, reason: confirmed.reason ?? undefined }),
+            // 범위판(정보 공유) — 서버가 이벤트 범위를 다시 확인 (5단계 D1 · 범위 밖 403 out_of_scope)
+            body: JSON.stringify({ action, reason: confirmed.reason ?? undefined, ...(lockedDomain ? { scope: lockedDomain } : {}) }),
           });
           const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (res.ok && json.ok) done += 1;
+          else if (json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR) lastError = ADS_CONSOLE_OUT_OF_SCOPE_ERROR;
           else lastError = res.status === 403 ? "forbidden" : json.error || "update_failed";
         } catch {
           lastError = "network_error";
@@ -174,13 +177,13 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
           ? {
               ok: false,
               code: lastError,
-              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${adminOperatorErrorMessage(lastError, ko)}${skippedNote}`,
+              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${lastError === ADS_CONSOLE_OUT_OF_SCOPE_ERROR ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) : adminOperatorErrorMessage(lastError, ko)}${skippedNote}`,
             }
           : { ok: true, message: `${t("admin_pv3_event_bulk_done", { n: String(done) })}${skippedNote}` }
       );
       lq.refresh();
     },
-    [selected, adminAction.allowed, ko, t, lang, lq]
+    [selected, adminAction.allowed, ko, t, lang, lq, lockedDomain]
   );
 
   useEffect(() => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { ADS_CONSOLE_OUT_OF_SCOPE_ERROR, ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY } from "@/lib/admin/ads-console/action-scope";
 import { resolvePlatformEventFinalCtaHref } from "@/lib/platform-events/destination";
 import { AdminDestinationResolvedHint } from "@/components/admin/destination/AdminDestinationResolvedHint";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -112,12 +113,14 @@ const CTA_TYPE_OPTIONS: readonly { value: string; key: MessageKey }[] = [
 
 async function uploadEventImage(
   kind: "hero" | "section",
-  file: File
+  file: File,
+  scope?: AdsConsoleLockedDomain
 ): Promise<{ url: string; path: string } | { error: string }> {
   const fd = new FormData();
   fd.set("kind", kind);
   fd.set("file", file);
-  const res = await fetch("/api/admin/platform-events/upload-image", {
+  // 정보 공유 5단계 D7: 범위판은 범위를 붙인다 (`community` 키 관리자가 사진을 올릴 수 있게)
+  const res = await fetch(`/api/admin/platform-events/upload-image${scope ? `?scope=${scope}` : ""}`, {
     method: "POST",
     credentials: "same-origin",
     body: fd,
@@ -426,7 +429,9 @@ export function AdminPlatformEventEditorClient({
             method: isNew ? "POST" : "PATCH",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload),
+            // 범위판 수정 = 서버가 이벤트 범위를 다시 확인 (5단계 D1). 새 이벤트도 범위를 붙인다(D7) — `community` 키로 만들면
+            // 서버가 초안으로만 만들고, 게시는 범위 노출 설정 저장 뒤 PATCH 로만 된다
+            body: JSON.stringify(lockedDomain ? { ...payload, scope: lockedDomain } : payload),
           }
         );
         const json = (await res.json().catch(() => ({}))) as {
@@ -436,7 +441,15 @@ export function AdminPlatformEventEditorClient({
           boardColumnsApplied?: boolean;
         };
         if (!res.ok || !json.ok || !json.event) {
-          setError(json.error ? platformEventAdminErrorMessage(json.error, lang) : "save_failed");
+          setError(
+            json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
+              ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+              : json.error === "scope_distribution_required"
+                ? safeT("admin_info_share_scope_event_distribution_required")
+                : json.error
+                  ? platformEventAdminErrorMessage(json.error, lang)
+                  : "save_failed"
+          );
           return;
         }
         setBoardColumnsApplied(json.boardColumnsApplied !== false);
@@ -452,7 +465,7 @@ export function AdminPlatformEventEditorClient({
         setSaving(false);
       }
     },
-    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain]
+    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, safeT]
   );
 
   /**
@@ -507,12 +520,14 @@ export function AdminPlatformEventEditorClient({
         method: "DELETE",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: confirmed.reason ?? undefined }),
+        body: JSON.stringify({ reason: confirmed.reason ?? undefined, ...(lockedDomain ? { scope: lockedDomain } : {}) }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         setError(
-          json.error === "event_delete_draft_only"
+          json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
+            ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+            : json.error === "event_delete_draft_only"
             ? safeT("admin_pv3_event_delete_draft_only")
             : json.error === "event_delete_has_linked_channels"
               ? safeT("admin_pv3_event_delete_linked")
@@ -528,7 +543,7 @@ export function AdminPlatformEventEditorClient({
     } finally {
       setSaving(false);
     }
-  }, [eventId, isNew, lang, safeT, draft.title, router]);
+  }, [eventId, isNew, lang, safeT, draft.title, router, lockedDomain]);
 
   const onHeroUpload = useCallback(
     async (file: File | null) => {
@@ -538,7 +553,7 @@ export function AdminPlatformEventEditorClient({
       setMediaBusy(true);
       setError(null);
       try {
-        const out = await uploadEventImage("hero", file);
+        const out = await uploadEventImage("hero", file, lockedDomain);
         if ("error" in out) {
           setDraft((d) => ({ ...d, heroImageUrl: previousUrl, heroImagePath: previousPath }));
           setError(out.error);
@@ -554,7 +569,7 @@ export function AdminPlatformEventEditorClient({
         if (heroFileRef.current) heroFileRef.current.value = "";
       }
     },
-    [draft.heroImageUrl, draft.heroImagePath]
+    [draft.heroImageUrl, draft.heroImagePath, lockedDomain]
   );
 
   const onSectionUpload = useCallback(
@@ -564,7 +579,7 @@ export function AdminPlatformEventEditorClient({
       setMediaBusy(true);
       setError(null);
       try {
-        const out = await uploadEventImage("section", file);
+        const out = await uploadEventImage("section", file, lockedDomain);
         if ("error" in out) {
           setError(out.error);
           return;
@@ -576,7 +591,7 @@ export function AdminPlatformEventEditorClient({
         if (sectionFileRef.current) sectionFileRef.current.value = "";
       }
     },
-    [updateSection]
+    [updateSection, lockedDomain]
   );
 
   const onThumbnailUpload = useCallback(async (file: File | null) => {
@@ -584,7 +599,7 @@ export function AdminPlatformEventEditorClient({
     setMediaBusy(true);
     setError(null);
     try {
-      const out = await uploadEventImage("section", file);
+      const out = await uploadEventImage("section", file, lockedDomain);
       if ("error" in out) {
         setError(out.error);
         return;
@@ -594,7 +609,7 @@ export function AdminPlatformEventEditorClient({
       setMediaBusy(false);
       if (thumbnailFileRef.current) thumbnailFileRef.current.value = "";
     }
-  }, []);
+  }, [lockedDomain]);
 
   if (scopeBlocked) {
     return (

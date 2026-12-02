@@ -197,6 +197,7 @@ const SUPPORT_ERROR_HTTP_STATUS: Record<string, number> = {
   store_forbidden: 403,
   reference_forbidden: 403,
   reference_type_not_allowed: 403,
+  out_of_scope: 403, // 정보 공유 5단계 B — 범위판에서 범위 밖 문의 처리
   not_own_message: 403,
   // 404
   not_found: 404,
@@ -252,6 +253,8 @@ export function adminSupportErrorLabel(safeT: SafeT, code: string | null | undef
       return safeT("admin_support_error_assignee_not_allowed");
     case "not_own_message":
       return safeT("admin_support_error_not_own_message");
+    case "out_of_scope":
+      return safeT("admin_info_share_scope_support_not_in_scope");
     case "message_deleted":
       return safeT("admin_support_error_message_deleted");
     case "invalid_message":

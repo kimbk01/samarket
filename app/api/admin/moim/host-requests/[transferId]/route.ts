@@ -4,7 +4,7 @@
  * 알림: 승인 → 전체 멤버 `moim_host_changed` · 요청자에게 결과 `moim_host_request_result`(approved|declined)
  */
 import type { NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { loadAdminMoimName } from "@/lib/admin/moim/moim-admin-queries.server";
 import { moimAdminBad, moimAdminJson, moimAdminReason, moimAdminRpcResponse, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
 import { moimAdminHostRequestDecide } from "@/lib/moim/server/moim-rpc.server";
@@ -15,7 +15,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ transferId: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const transferId = moimAdminUuid((await params).transferId);
   if (!transferId) return moimAdminBad("moim_transfer_not_found", 404);

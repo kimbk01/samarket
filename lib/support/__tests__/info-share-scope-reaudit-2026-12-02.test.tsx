@@ -129,41 +129,30 @@ describe("1) 문의 시트 — 범위 밖 caseId 차단", () => {
   });
 
   it("정보 공유 문의(커뮤니티 글 참조)는 그대로 — 내용·버튼·읽음", async () => {
-    await openSheet(caseRow({ category: "ACCOUNT", reference_type: "COMMUNITY_POST" }));
+    // 정보 공유 5단계 B: 판정 = DB 트리거가 채운 service_domain
+    await openSheet(caseRow({ category: "ACCOUNT", reference_type: "COMMUNITY_POST", service_domain: "community" }));
     expect(document.querySelector("[data-community-support-out-of-scope]")).toBeNull();
     expect(document.body.textContent ?? "").toContain("비밀 내용");
     expect(document.querySelector("[data-community-support-sheet-send]")).not.toBeNull();
-    expect(calls.some((c) => c.method === "PATCH")).toBe(true);
+    const patches = calls.filter((c) => c.method === "PATCH");
+    expect(patches.length).toBeGreaterThan(0);
+    // 서버도 범위를 검사하도록 모든 처리 요청에 scope=community
+    expect(patches.every((c) => c.url.endsWith("?scope=community"))).toBe(true);
   });
 });
 
-describe("1) 범위 판정 — 목록과 같은 기준", () => {
-  it("상위노출 주문 참조가 아니면 메모리 판정 (요청 없음)", async () => {
+describe("1) 범위 판정 — 목록과 같은 기준 (service_domain · 5단계 B)", () => {
+  it("service_domain = community 만 범위 안 — 참조 추정·목록 API 질의 없음", async () => {
     const { resolveCommunitySupportCaseInScope } = await import("@/components/admin/community/support/CommunitySupportCaseSheet");
     const f = vi.fn();
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "TRADE", reference_type: "TRADE_POST" }, f)).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "ORDER", reference_type: "STORE_ORDER" }, f)).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "REPORT", reference_type: null }, f)).toBe(true);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "ACCOUNT", reference_type: "COMMUNITY_SANCTION" }, f)).toBe(true);
+    vi.stubGlobal("fetch", f);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: "community" })).toBe(true);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: "trade" })).toBe(false);
+    // 예전 추정식에서 새던 것: 시작한 곳 기록 없는 충전 문의 · 참조 없는 신고 → 칸이 null 이라 범위 밖
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: null })).toBe(false);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID })).toBe(false);
     expect(f).not.toHaveBeenCalled();
-  });
-
-  it("상위노출 주문 참조는 목록 API(group=community)에 그 id 로 물어 본다 — 없으면 밖, 실패면 null", async () => {
-    const { resolveCommunitySupportCaseInScope } = await import("@/components/admin/community/support/CommunitySupportCaseSheet");
-    const promo = { id: CASE_ID, category: "AD", reference_type: "POINT_PROMOTION_ORDER" };
-    const urls: string[] = [];
-    const reply = (body: unknown, status = 200) =>
-      vi.fn(async (u: string) => {
-        urls.push(String(u));
-        return new Response(JSON.stringify(body), { status });
-      }) as unknown as typeof fetch;
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: true, cases: [] }))).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: true, cases: [{ id: CASE_ID }] }))).toBe(true);
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: false }, 500))).toBeNull();
-    const qs = new URLSearchParams(urls[0].split("?")[1]);
-    expect(qs.get("group")).toBe("community");
-    expect(qs.get("search")).toBe(CASE_ID);
-    expect(qs.get("tab")).toBe("ALL");
+    vi.unstubAllGlobals();
   });
 });
 

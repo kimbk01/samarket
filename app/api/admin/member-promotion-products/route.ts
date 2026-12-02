@@ -12,6 +12,7 @@ import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { adsOutOfScopeResponse, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { isMissingPointsTable } from "@/lib/points/admin-user-points-shared";
 import {
   loadMemberPromotionProducts,
@@ -122,6 +123,7 @@ export async function PATCH(req: NextRequest) {
     durationDays?: number;
     isActive?: boolean;
     reason?: string;
+    scope?: unknown;
   };
   try {
     body = (await req.json()) as typeof body;
@@ -138,6 +140,10 @@ export async function PATCH(req: NextRequest) {
     .eq("id", id)
     .maybeSingle();
   const domain = String((productRow as { domain?: unknown } | null)?.domain ?? "").trim();
+  // 범위판(정보 공유 › 광고 › 상품·가격) — 상품 domain 칸이 범위가 아니면 403 (5단계 D1)
+  const scopeRead = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
+  if (!scopeRead.ok) return scopeRead.response;
+  if (scopeRead.scope && domain !== scopeRead.scope) return adsOutOfScopeResponse();
   if (domain === "community") {
     const communityGate = await requireCommunityAdmin("promotion");
     if (!communityGate.ok) return communityGate.response;

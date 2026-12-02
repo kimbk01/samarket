@@ -1,9 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { handleAdminMemberModerationGet, handleAdminMemberModerationPost } from "@/lib/admin/shared-handlers/admin-member-moderation";
+import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** 정보 공유 회원 상세 계정 조치(정지·차단·해제)가 보내는 조치 — `community` 키로는 이것만 */
+const COMMUNITY_SCOPE_MODERATION_ACTIONS: ReadonlySet<string> = new Set(["suspend", "ban", "restore"]);
 
 export async function GET(
   req: NextRequest,
@@ -14,11 +19,19 @@ export async function GET(
   return handleAdminMemberModerationGet(gate, req, ctx);
 }
 
+/**
+ * 정보 공유 5단계 D7: 정보 공유 회원 상세(`scope: "community"`)의 정지·차단·해제는 `community`(정보 공유 운영) 키도 인정.
+ * 대상이 관리자면 처리기의 대상 보호(`assertMemberModerationTargetAllowed` — 최고관리자 아닌 실행자는 관리자 대상 403)가 막는다.
+ */
 export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
-  const gate = await requireAdminPermission("users");
+  const raw = (await req.clone().json().catch(() => null)) as { scope?: unknown; action?: unknown } | null;
+  const gate = await requireAdminPermissionInScope("users", parseAdminPermissionScope(raw?.scope));
   if (!gate.ok) return gate.response;
+  if (gate.via === "community_scope" && !COMMUNITY_SCOPE_MODERATION_ACTIONS.has(String(raw?.action ?? ""))) {
+    return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "users" }, { status: 403 });
+  }
   return handleAdminMemberModerationPost(gate, req, ctx);
 }

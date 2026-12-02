@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { adsOutOfScopeResponse, loadAdProductDomain, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import {
   listFeedAdProducts,
@@ -32,20 +33,23 @@ export async function GET() {
  * 광고 감사 A-1: `ads` 권한 · 사유 필수 · `expectedUpdatedAt` 이 다르면 409 (덮어쓰기 없음).
  */
 export async function PATCH(req: NextRequest) {
-  const gate = await requireAdminPermission("ads");
+  let body: FeedAdProductPatch & { id?: string; expectedUpdatedAt?: string; reason?: string; scope?: unknown };
+  try {
+    body = (await req.json()) as typeof body;
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  // 범위판(정보 공유 › 광고 › 상품·가격) — 상품 domain 칸이 범위가 아니면 403 (5단계 D1)
+  const scopeRead = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
+  if (!scopeRead.ok) return scopeRead.response;
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
 
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
-  }
-
-  let body: FeedAdProductPatch & { id?: string; expectedUpdatedAt?: string; reason?: string };
-  try {
-    body = (await req.json()) as typeof body;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
 
   const id = String(body.id ?? "").trim();
@@ -55,6 +59,9 @@ export async function PATCH(req: NextRequest) {
   const reason = parseAdminReason(body.reason);
   if (!reason) {
     return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  }
+  if (scopeRead.scope && (await loadAdProductDomain(sb, "feed_ad_products", id)) !== scopeRead.scope) {
+    return adsOutOfScopeResponse();
   }
 
   const beforeProducts = await listFeedAdProducts(sb, { activeOnly: false }).catch(() => []);

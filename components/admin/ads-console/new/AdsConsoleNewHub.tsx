@@ -6,6 +6,12 @@
  * 옛 `?domain=` 링크는 그 도메인 첫 자리를 고른다. 저장 = `/api/admin/ads-console/update` (종류마다 기존 만들기 경로).
  * 이벤트 인라인 피드 배너는 고객 화면에 나오지 않아 등록에서 뺐다 (결함 7-11).
  */
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_ERROR,
+  ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
+  isAdsConsoleOutOfScopeError,
+  withAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -222,7 +228,8 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "create", spot, values, intent, reason: confirmed.reason ?? "", lang }),
+        // 범위판 = 서버가 자리 도메인을 다시 확인 (정보 공유 5단계 D1 · 범위 밖 403 out_of_scope)
+        body: JSON.stringify(withAdsConsoleActionScope({ mode: "create", spot, values, intent, reason: confirmed.reason ?? "", lang }, lockedDomain)),
       });
       const j = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
@@ -246,7 +253,9 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
       setResult(
         j.error === "event_banner_exists"
           ? { ok: false, code: j.error, message: t("ads_v4_b_event_banner_exists") }
-          : { ok: false, code: j.error ?? "save_failed" }
+          : isAdsConsoleOutOfScopeError(j)
+            ? { ok: false, code: ADS_CONSOLE_OUT_OF_SCOPE_ERROR, message: t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) }
+            : { ok: false, code: j.error ?? "save_failed" }
       );
     } catch {
       setResult({ ok: false, code: "network_error" });

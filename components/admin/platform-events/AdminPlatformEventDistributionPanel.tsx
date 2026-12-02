@@ -1,5 +1,6 @@
 "use client";
 
+import { ADS_CONSOLE_OUT_OF_SCOPE_ERROR, ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY } from "@/lib/admin/ads-console/action-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import Link from "next/link";
@@ -294,6 +295,8 @@ export function AdminPlatformEventDistributionPanel({
             },
             // 팝업은 광고·배너에서만 — 이 화면 저장은 배너(불러온 값 그대로)·Push·알림함만 보낸다
             onlyChannels: ["banner", "push", "bell"],
+            // 범위판(정보 공유) — 서버가 이벤트·배너 범위를 다시 확인 (5단계 D1)
+            ...(lockedDomain ? { scope: lockedDomain } : {}),
           }),
         }
       );
@@ -320,7 +323,9 @@ export function AdminPlatformEventDistributionPanel({
         const bannerErr = (json.channels?.banner as { error?: string } | undefined)?.error;
         setError(
           // 라운지 인라인 배너 그림 2종 누락 — 코드값 대신 문구
-          json.error === "community_creative_pair_required" || bannerErr === "community_creative_pair_required"
+          json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
+            ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+            : json.error === "community_creative_pair_required" || bannerErr === "community_creative_pair_required"
             ? t("admin_feed_err_community_creative_pair_required")
             : json.error === "event_inline_banner_disabled" || bannerErr === "event_inline_banner_disabled"
               ? t("admin_event_banner_inline_disabled")
@@ -354,6 +359,7 @@ export function AdminPlatformEventDistributionPanel({
     load,
     safeT,
     t,
+    lockedDomain,
   ]);
 
   const pushHasUnsavedChanges =
@@ -367,7 +373,7 @@ export function AdminPlatformEventDistributionPanel({
     setInfo(null);
     try {
       const res = await fetch(
-        `/api/admin/platform-events/${encodeURIComponent(eventId)}/distribution/push/send`,
+        `/api/admin/platform-events/${encodeURIComponent(eventId)}/distribution/push/send${lockedDomain ? `?scope=${lockedDomain}` : ""}`,
         { method: "POST", credentials: "same-origin" }
       );
       const json = (await res.json().catch(() => ({}))) as {
@@ -379,7 +385,9 @@ export function AdminPlatformEventDistributionPanel({
       };
       if (!res.ok || !json.ok) {
         setError(
-          json.error === "campaign_source_required" ||
+          json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
+            ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+            : json.error === "campaign_source_required" ||
           json.error === "marketing_source_required" ||
           json.error === "event_source_unpublished" ||
           json.error === "event_source_missing" ||

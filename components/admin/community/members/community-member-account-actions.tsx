@@ -91,9 +91,10 @@ export function communityAccountActionRequest(
   reason: string
 ): { url: string; body: Record<string, unknown> } {
   const base = `/api/admin/users/${encodeURIComponent(userId)}`;
-  if (id === "withdraw") return { url: `${base}/delete`, body: { mode: "withdraw", reason } };
+  // 정보 공유 5단계 D7: 범위(scope=community)를 붙인다 — `community`(정보 공유 운영) 키 관리자는 이 범위로만 회원 계정 조치를 한다
+  if (id === "withdraw") return { url: `${base}/delete`, body: { mode: "withdraw", reason, scope: "community" } };
   const action = id === "suspend" ? "suspend" : id === "block" ? "ban" : "restore";
-  return { url: `${base}/moderation`, body: { action, reason } };
+  return { url: `${base}/moderation`, body: { action, reason, scope: "community" } };
 }
 
 type OwnerStoreSales = { suspended?: { storeName?: string | null }[]; still_suspended?: { storeName?: string | null }[] };

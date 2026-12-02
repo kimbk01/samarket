@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { loadCampaignPermissionScope } from "@/lib/admin/notification-campaigns/campaign-scope-permission";
 import {
   ensureDraftCampaignSendOccurrence,
   resolveActiveOccurrenceForSend,
@@ -42,12 +43,13 @@ function readIdempotencyKey(req: NextRequest, bodyKey: unknown): string | null {
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId: string }> }) {
   // IA-01: 실제 수신자 발송 = `manage` 키 (campaign-send-permission). 본인 테스트 발송·초안 작성은 기존 가드.
-  const gate = await requireAdminPermission("manage");
-  if (!gate.ok) return gate.response;
-  const admin = { userId: gate.actor.userId };
-
   const { campaignId } = await ctx.params;
   const id = typeof campaignId === "string" ? campaignId.trim() : "";
+  // 정보 공유 5단계 D7: 정보 공유 알림(service_domain = community)이면 `community`(정보 공유 운영) 키도 인정 — 범위 = 캠페인 행 자신
+  const campaignScope = () => loadCampaignPermissionScope(tryCreateSupabaseServiceClient(), id);
+  const gate = await requireAdminPermissionInScope("manage", campaignScope);
+  if (!gate.ok) return gate.response;
+  const admin = { userId: gate.actor.userId };
   if (!id) {
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }

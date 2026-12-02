@@ -7,7 +7,7 @@
  *      lguId 는 동네 이름 사전(만들기와 같은 단일 정의)에 있어야 한다 — 없으면 400 moim_region_invalid (R5 D7)
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { MOIM_ADMIN_DETAIL_SECTIONS, pickEnum } from "@/lib/admin/moim/moim-admin-contract";
 import { loadAdminMoimInfo, loadAdminMoimSection, parseMoimAdminPage } from "@/lib/admin/moim/moim-admin-queries.server";
 import {
@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ moimId: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const moimId = moimAdminUuid((await params).moimId);
   if (!moimId) return moimAdminBad("moim_not_found", 404);
@@ -95,7 +95,7 @@ function toPatch(raw: Record<string, unknown>): MoimAdminInfoPatch | "moim_regio
 }
 
 export async function PATCH(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const moimId = moimAdminUuid((await params).moimId);
   if (!moimId) return moimAdminBad("moim_not_found", 404);

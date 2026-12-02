@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { loadCommunityAppealRow, loadCommunityAppealsPage } from "@/app/api/admin/community/appeals/community-appeals.server";
 import { parseCommunityAdminPeriodFromSearch } from "@/lib/admin/community-admin/community-admin-period";
 import { parseCommunityAppealTab } from "@/components/admin/community/appeals/community-appeal-types";
@@ -16,7 +16,8 @@ export const dynamic = "force-dynamic";
  * 권한 = 원본(고객지원 문의 `/api/admin/support/cases`)과 같은 `support` 키 — 이의신청 데이터가 고객지원 문의다.
  */
 export async function GET(req: NextRequest) {
-  const gate = await requireAdminPermission("support");
+  // 정보 공유 5단계 D7: 정보 공유 이의신청 목록만 다루는 API — 범위 = 정보 공유 고정이라 `community` 키도 인정
+  const gate = await requireAdminPermissionInScope("support", "community");
   if (!gate.ok) return gate.response;
   const sp = req.nextUrl.searchParams;
   // 단건 — 판정 시트 `?caseId=` 가 지금 쪽에 없을 때 (탭·기간과 무관)

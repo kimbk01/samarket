@@ -6,7 +6,7 @@
  * → { ok, rows: { member_id, moim_id, moim_name, moim_status, platform_state, role, status, joined_at, left_at }[] }
  */
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { communityReadError } from "@/lib/admin/community-admin/community-admin-read-server";
 
@@ -25,7 +25,7 @@ type MemberRow = {
 type MoimRow = { id: string; name: string | null; status: string | null; platform_state: string | null };
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: string }> }) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const { userId: raw } = await ctx.params;
   const userId = communityAdminUuidOrNull(raw);

@@ -24,7 +24,8 @@ export async function PATCH(
   ctx: { params: Promise<{ id: string }> }
 ) {
   // 광고 SSOT §4 (2026-11-07): 상위노출 쓰기 = ads 키 (공통 광고 화면과 같은 키)
-  const admin = await requireAdsWriteAdmin();
+  // 정보 공유 5단계 D7: 커뮤니티 상위노출 주문만 다루는 API — `community`(정보 공유 운영) 키도 인정
+  const admin = await requireAdsWriteAdmin({ scope: "community" });
   if (!admin.ok) return admin.response;
   const { sb } = admin;
 

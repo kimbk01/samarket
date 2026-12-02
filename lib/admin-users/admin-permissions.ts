@@ -8,6 +8,7 @@ import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 
 export {
   getPermissionLabel,
+  getPermissionDescription,
   ADMIN_PERMISSION_GROUPS,
   adminPermissionGroupLabel,
 } from "@/lib/admin-users/admin-permissions-label-i18n";

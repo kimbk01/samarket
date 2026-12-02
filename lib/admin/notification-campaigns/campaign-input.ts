@@ -8,6 +8,12 @@ import { validateOfficialCampaignSource } from "@/lib/admin/notification-campaig
 import { validateCampaignLinkInput } from "@/lib/admin/notification-campaigns/campaign-link-target";
 import { readSelectedUserIdsFromPayload } from "@/lib/admin/notification-campaigns/selected-user-ids";
 import { pickCampaignMetaKeys } from "@/lib/admin/notification-campaigns/campaign-list-kind";
+import {
+  COMMUNITY_CAMPAIGN_TARGET_TYPES,
+  isTargetAllowedForServiceDomain,
+  parseCampaignServiceDomain,
+  type CampaignServiceDomain,
+} from "@/lib/admin/notification-campaigns/campaign-service-domain";
 
 /**
  * ADM-04: one request parser for create (POST) and edit (PATCH) — same field rules, same
@@ -19,7 +25,14 @@ export const CAMPAIGN_INPUT_TYPES = new Set(["notice", "marketing", "system"]);
  * 새로 쓰는 대상. `marketing_opt_in` 은 새 작성에서 받지 않는다(동의는 푸시 판정에서만 · Owner 2026-11-03) —
  * 예전 행(이벤트 배포 푸시 초안 등) 수정 때만 `keepLegacyMarketingOptIn` 으로 유지 (확정 설계 B-16).
  */
-export const CAMPAIGN_INPUT_TARGETS = new Set(["all", "selected_users", "active_users", "region"]);
+export const CAMPAIGN_INPUT_TARGETS = new Set<string>([
+  "all",
+  "selected_users",
+  "active_users",
+  "region",
+  // 정보 공유 회원 · 최근 활동 (정보 공유 5단계 S12 — 대상 계산 = SQL `admin_community_campaign_audience`)
+  ...COMMUNITY_CAMPAIGN_TARGET_TYPES,
+]);
 
 export type CampaignWriteBody = {
   title?: unknown;
@@ -50,6 +63,10 @@ export type CampaignWriteBody = {
   recurrence_weekday?: unknown;
   app_notice_id?: unknown;
   target_payload?: unknown;
+  /** 범위판 구분 — 'community' = 정보 공유 › 알림 보내기 (그 밖의 값은 무시 = 공통) */
+  service_domain?: unknown;
+  /** 정보 공유 「이 글 작성자」 — 만들 때만 (서버가 글 작성자로 받는 사람을 정함 · 저장하지 않음) */
+  author_post_id?: unknown;
 };
 
 export type CampaignWriteFields = {
@@ -74,6 +91,8 @@ export type CampaignWriteFields = {
   recurrence_max_count: number | null;
   recurrence_weekday: number | null;
   target_user_ids?: string[];
+  /** 만들 때만 저장 (수정은 바꾸지 않음) — null = 공통 */
+  service_domain?: CampaignServiceDomain | null;
 };
 
 export type CampaignInputError = { ok: false; status: number; error: string; message?: string };
@@ -125,6 +144,11 @@ export function parseCampaignWriteInput(
   }
   if (!CAMPAIGN_INPUT_TARGETS.has(targetType) && targetType !== "marketing_opt_in") {
     return { ok: false, status: 400, error: "invalid_target_type" };
+  }
+  // 범위판 서버 검사 — 정보 공유 알림은 정보 공유 회원·최근 활동·회원 지정만 (설계 §5 원칙 2 「서버도 범위 검사」).
+  const service_domain = parseCampaignServiceDomain(body.service_domain);
+  if (!isTargetAllowedForServiceDomain(service_domain, targetType)) {
+    return { ok: false, status: 400, error: "scope_target_not_allowed" };
   }
 
   const deeplink_url = optionalCampaignUrl(body.deeplink_url) ?? optionalCampaignUrl(body.target_url);
@@ -207,6 +231,7 @@ export function parseCampaignWriteInput(
       target_user_ids: Array.isArray(body.target_user_ids)
         ? body.target_user_ids.map((x) => String(x).trim()).filter(Boolean)
         : undefined,
+      service_domain,
     },
   };
 }
@@ -260,10 +285,12 @@ export function mergeCampaignPatchOverRow(
     app_notice_id: storedContentId,
     target_payload: payload,
     target_user_ids: readSelectedUserIdsFromPayload(payload),
+    // 범위판 구분은 행 값을 따른다 — 수정·다시 보내기도 같은 범위 검사 (요청 본문으로 바꾸지 않음)
+    service_domain: row.service_domain ?? null,
   };
   const merged: CampaignWriteBody = { ...base };
   for (const k of Object.keys(patch) as Array<keyof CampaignWriteBody>) {
-    if (k === "status" || k === "save_as_draft" || k === "create_request_id" || k === "is_qa") continue;
+    if (k === "status" || k === "save_as_draft" || k === "create_request_id" || k === "is_qa" || k === "service_domain") continue;
     merged[k] = patch[k];
   }
   // Changing the bound content (or unbinding) must not keep the old bind payload.

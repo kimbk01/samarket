@@ -1,4 +1,10 @@
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import {
+  adsOutOfScopeResponse,
+  eventBannerDomainOf,
+  guardPlatformEventScope,
+  readAdsScopeFromRequest,
+} from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -48,19 +54,6 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<NextResponse> {
  * beyond draft admin_notification_campaign config.
  */
 export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
-  // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
-  const gate = await requireAdminPermission("ads");
-  if (!gate.ok) return gate.response;
-  const admin = { userId: gate.actor.userId };
-  const { eventId } = await ctx.params;
-  const id = String(eventId ?? "").trim();
-  if (!id) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
-
-  const sb = tryCreateSupabaseServiceClient();
-  if (!sb) {
-    return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
-  }
-
   const body = (await req.json().catch(() => ({}))) as {
     eventTitle?: string;
     toggles?: {
@@ -75,7 +68,25 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     bell?: Record<string, unknown>;
     /** 감사 AD-09: 이 채널만 저장 (배너 목록 「중지」) */
     onlyChannels?: unknown;
+    /** 범위판(정보 공유) — 이벤트·배너 도메인이 범위가 아니면 403 out_of_scope (5단계 D1) */
+    scope?: unknown;
   };
+  // 범위판(정보 공유) — 이벤트·배너 도메인이 범위가 아니면 403 out_of_scope (5단계 D1)
+  const scopeRead = readAdsScopeFromRequest(req, body as Record<string, unknown>);
+  if (!scopeRead.ok) return scopeRead.response;
+  // G-18: 홍보 콘텐츠 쓰기 = ads 키 (메뉴·CTA·API 동일 — admin-route-access.ts)
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 이벤트·배너 범위를 검사한다
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
+  if (!gate.ok) return gate.response;
+  const admin = { userId: gate.actor.userId };
+  const { eventId } = await ctx.params;
+  const id = String(eventId ?? "").trim();
+  if (!id) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
+
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) {
+    return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
+  }
   const CHANNELS = ["popup", "banner", "push", "bell"] as const;
   // 플랫폼 감사 v3 §3-1 (Owner 「권장안대로 진행」 2026-12-02): 팝업(`platform_popup_campaigns`)은 광고·배너 › 팝업 한 곳에서만 쓴다.
   // 이 API 는 팝업 채널을 더 이상 만들거나 바꾸지 않는다 — 요청에 popup 이 있어도 건너뛴다.
@@ -97,6 +108,17 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
   }
   if (!eventRow?.id) {
     return NextResponse.json({ ok: false, error: "event_not_found" }, { status: 404 });
+  }
+  const scopeDenied = await guardPlatformEventScope(sb, id, scopeRead.scope);
+  if (scopeDenied) return scopeDenied;
+  // 배너를 켜서 저장하면 배너 도메인(어댑터와 같은 규칙)도 범위여야 한다
+  if (
+    scopeRead.scope &&
+    onlyChannels.includes("banner") &&
+    body.toggles?.banner &&
+    eventBannerDomainOf(body.banner) !== scopeRead.scope
+  ) {
+    return adsOutOfScopeResponse();
   }
 
   const result = await saveEventDistribution(sb, {

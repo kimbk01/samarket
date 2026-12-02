@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
+import { loadActiveAdminMembership } from "@/lib/admin/admin-membership";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const perm = await requireAdminPermission("users");
+  // 정보 공유 5단계 D7: 정보 공유 회원 상세(`?scope=community`)는 `community`(정보 공유 운영) 키도 인정 — 회원 대상만(관리자 대상 403)
+  const perm = await requireAdminPermissionInScope("users", parseAdminPermissionScope(req.nextUrl.searchParams.get("scope")));
   if (!perm.ok) return perm.response;
 
   const userId = req.nextUrl.searchParams.get("userId")?.trim() ?? "";
@@ -17,6 +20,15 @@ export async function GET(req: NextRequest) {
   const svc = tryCreateSupabaseServiceClient();
   if (!svc) {
     return NextResponse.json({ ok: false, error: "server_misconfigured" }, { status: 503 });
+  }
+  if (perm.via === "community_scope") {
+    let targetMembership: Awaited<ReturnType<typeof loadActiveAdminMembership>>;
+    try {
+      targetMembership = await loadActiveAdminMembership(svc, userId);
+    } catch {
+      return NextResponse.json({ ok: false, error: "admin_target_check_failed" }, { status: 503 });
+    }
+    if (targetMembership) return NextResponse.json({ ok: false, error: "forbidden_admin_target" }, { status: 403 });
   }
 
   const { data: devices, error: devErr } = await svc

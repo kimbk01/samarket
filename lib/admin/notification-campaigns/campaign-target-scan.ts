@@ -1,6 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveAddressCanonicalLguId } from "@/lib/addresses/address-location-ssot.server";
 import type { AdminNotificationCampaignRow } from "@/lib/admin/notification-campaigns/campaign-types";
+import {
+  COMMUNITY_ACTIVE_TARGET,
+  isCommunityCampaignTarget,
+} from "@/lib/admin/notification-campaigns/campaign-service-domain";
 
 export const CAMPAIGN_ACTIVE_USER_DAYS = 30;
 
@@ -19,6 +23,40 @@ function campaignRowMatchesLgu(row: Record<string, unknown>, lgu: string): boole
     province: typeof row.province === "string" ? row.province : null,
   });
   return derived === lgu;
+}
+
+/** 기준 시각을 회차에 고정하는 대상 — `active_users` · 정보 공유 최근 활동 */
+export function campaignTargetUsesActiveSince(targetType: string | null | undefined): boolean {
+  return targetType === "active_users" || targetType === COMMUNITY_ACTIVE_TARGET;
+}
+
+/**
+ * 정보 공유 회원 · 최근 활동 (정보 공유 5단계 S12) — SQL `admin_community_campaign_audience`(service_role)가
+ * 글·댓글 작성 회원 id 를 오름차순으로 p_after 다음부터 돌려준다(회원 존재 확인 · 가져오기 계정 제외).
+ * 최근 활동 기준 시각은 `active_users` 와 같은 30일 · 회차 고정값.
+ */
+async function fetchCommunityAudienceSlice(
+  svc: SupabaseClient,
+  targetType: string,
+  afterId: string | null,
+  limit: number,
+  opts?: { throwOnError?: boolean; activeSince?: string | null }
+): Promise<string[]> {
+  const activeSince =
+    targetType === COMMUNITY_ACTIVE_TARGET ? opts?.activeSince || campaignActiveUsersSince() : null;
+  const { data, error } = await svc.rpc("admin_community_campaign_audience", {
+    p_active_since: activeSince,
+    p_limit: limit,
+    p_after: afterId,
+  });
+  if (error) {
+    console.error("[campaign scan community]", error.message);
+    if (opts?.throwOnError) throw new Error(`target_scan_failed:${error.message}`);
+    return [];
+  }
+  return ((data ?? []) as Array<{ user_id?: string | null }>)
+    .map((r) => String(r?.user_id ?? ""))
+    .filter(Boolean);
 }
 
 /** `active_users` 기준 시각 — 회차 시작 때 1회 정해 회차(`active_since`)에 저장한다 (확정 설계 B-11). */
@@ -42,6 +80,10 @@ export async function fetchCampaignProfileScanSlice(
 
   if (tt === "segment" || tt === "selected_users") {
     return [];
+  }
+
+  if (isCommunityCampaignTarget(tt)) {
+    return fetchCommunityAudienceSlice(svc, tt, afterId, limit, opts);
   }
 
   if (tt === "marketing_opt_in") {
@@ -162,6 +204,14 @@ export async function countCampaignTargetMembers(
   const tt = campaign.target_type;
   if (tt === "selected_users") return selectedUserIds.length;
   if (tt === "segment") return 0;
+  if (isCommunityCampaignTarget(tt)) {
+    const { data, error } = await svc.rpc("admin_community_campaign_audience_count", {
+      p_active_since: tt === COMMUNITY_ACTIVE_TARGET ? opts?.activeSince || campaignActiveUsersSince() : null,
+    });
+    if (error) return null;
+    const n = Number(data);
+    return Number.isFinite(n) ? n : null;
+  }
   if (tt === "marketing_opt_in") {
     const { count, error } = await svc
       .from("user_notification_settings")

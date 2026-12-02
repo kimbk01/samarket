@@ -4,6 +4,7 @@ import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-serv
 import { isAdsConsoleKind } from "@/lib/admin/ads-console/types";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
+  adsFormCanonicalSpotKey,
   adsFormChangedFields,
   adsFormDiff,
   adsFormEditableFields,
@@ -17,6 +18,10 @@ import { loadAdsFormSource } from "@/lib/admin/ads-console/server/update-load";
 import { createAdsFormWriters } from "@/lib/admin/ads-console/server/update-writers";
 import { loadAdsConsoleRow } from "@/lib/admin/ads-console/server/load-ads-console";
 import { adsConsoleEditAllowed, adsConsoleMatrixInputOf } from "@/lib/admin/ads-console/action-matrix";
+import { adsConsoleRowOutOfScope } from "@/lib/admin/ads-console/action-scope";
+import { adsOutOfScopeResponse, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
+import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
+import { isPlacementSpotKey, placementSpot } from "@/lib/admin/ads-console/placements/placement-registry";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -61,6 +66,7 @@ export async function GET(req: NextRequest) {
  * POST /api/admin/ads-console/update — 광고 등록·수정 저장 하나 (설계 plan-v4 §6-3 · §6-5).
  * - 등록 `{ mode: "create", spot, values, intent: start|schedule|draft, reason?, lang }`
  * - 수정 `{ mode: "edit", kind, id, values, revision, reason, lang }` — 바뀐 칸은 서버가 다시 읽은 값과 비교해 정한다.
+ * - `scope`(범위판 · 정보 공유) — 등록은 자리 도메인, 수정은 원장 행 도메인이 그 범위가 아니면 403 out_of_scope.
  * 저장은 종류마다 기존 만들기·수정 API 처리 함수(권한·규칙·감사 기록 그대로)를 부른다. 판이 다르면 409 stale_revision.
  * 감사: 성공(또는 초안만 남은 등록)이면 이 route 가 광고 폼 저장 1줄(`ads_console.create|edit` · 바뀐 칸 전→후 · 사유)을 남긴다.
  */
@@ -72,6 +78,10 @@ export async function POST(req: NextRequest) {
   const body = (await req.clone().json().catch(() => null)) as Record<string, unknown> | null;
   if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   const lang = body.lang === "en" ? "en" : "ko";
+  // 범위판(정보 공유) — 등록 = 자리 도메인 · 수정 = 원장 한 건 행 도메인이 범위여야 한다 (5단계 D1)
+  const scopeRead = readAdsScopeFromRequest(req, body);
+  if (!scopeRead.ok) return scopeRead.response;
+  const scope = scopeRead.scope;
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
   const values = sanitizeAdsFormValues(body.values);
   const nowIso = new Date().toISOString();
@@ -84,9 +94,13 @@ export async function POST(req: NextRequest) {
       if (!preset || (intent !== "start" && intent !== "schedule" && intent !== "draft")) {
         return NextResponse.json({ ok: false, error: "invalid_input" }, { status: 400 });
       }
-      const out = await dispatchAdsFormCreate(
-        { mode: "create", formKind: preset.formKind, preset, values, intent: intent as AdsFormIntent, reason, lang, nowIso },
-        writers
+      if (scope && !adsFormSpotInScope(typeof body.spot === "string" ? body.spot : null, scope)) return adsOutOfScopeResponse();
+      // 정보 공유 5단계 D7: 자리 범위 검사를 통과한 뒤에만 범위 문맥 — 기존 만들기 처리기의 권한 검사가 `community` 키를 인정
+      const out = await runWithAdminPermissionScope(scope, () =>
+        dispatchAdsFormCreate(
+          { mode: "create", formKind: preset.formKind, preset, values, intent: intent as AdsFormIntent, reason, lang, nowIso },
+          writers
+        )
       );
       // 만들기 중간에 멈춘 경우(partialId)도 광고 행이 생겼으므로 남긴다
       const madeId = out.ok ? out.id : out.partialId;
@@ -110,17 +124,21 @@ export async function POST(req: NextRequest) {
       // 「수정」 버튼과 같은 판정 (A 의 판정 표 · DB 상태 값) — 수정 못 하는 상태면 409 + 이유
       const row = await loadAdsConsoleRow(sb, kind, id, lang);
       if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+      if (adsConsoleRowOutOfScope(row, scope)) return adsOutOfScopeResponse();
       const allowed = adsConsoleEditAllowed(adsConsoleMatrixInputOf(row));
       if (!allowed.ok) {
         return NextResponse.json({ ok: false, error: "action_not_allowed", reasonKey: allowed.reasonKey }, { status: 409 });
       }
-      const loaded = await loadAdsFormSource({ req, sb }, kind, id, lang);
+      // 정보 공유 5단계 D7: 원장 행 범위 검사를 통과한 뒤에만 범위 문맥 (기존 수정 처리기의 권한 검사가 `community` 키를 인정)
+      const loaded = await runWithAdminPermissionScope(scope, () => loadAdsFormSource({ req, sb }, kind, id, lang));
       if (!loaded.ok) return NextResponse.json({ ok: false, error: loaded.error }, { status: loaded.status });
       const s = loaded.source;
       const changed = adsFormChangedFields(s.values, values, adsFormFieldsFor(s.formKind, s.preset));
-      const out = await dispatchAdsFormEdit(
-        { mode: "edit", source: s, expectedRevision: revision, values, changed, reason, lang, nowIso },
-        writers
+      const out = await runWithAdminPermissionScope(scope, () =>
+        dispatchAdsFormEdit(
+          { mode: "edit", source: s, expectedRevision: revision, values, changed, reason, lang, nowIso },
+          writers
+        )
       );
       if (out.ok) {
         const diff = adsFormDiff(s.values, values, changed);
@@ -141,4 +159,10 @@ export async function POST(req: NextRequest) {
     console.error("[ads-console update POST]", e instanceof Error ? e.message : e);
     return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
   }
+}
+
+/** 등록 자리가 범위 도메인 자리인지 — 자리 목록(`placement-registry`)의 도메인으로 판정 (범위판 등록 화면 `spotAllowed` 와 같은 규칙) */
+function adsFormSpotInScope(spot: string | null, scope: string): boolean {
+  const key = adsFormCanonicalSpotKey(spot);
+  return key != null && isPlacementSpotKey(key) && placementSpot(key).domain === scope;
 }

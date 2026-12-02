@@ -35,6 +35,11 @@ import {
   resolveAdsConsoleButtons,
 } from "@/lib/admin/ads-console/action-matrix";
 import { ADS_CONSOLE_ACTION_URL, adsConsoleIsReasonKey } from "@/lib/admin/ads-console/delete-flow";
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
+  isAdsConsoleOutOfScopeError,
+  withAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
 import { adsConsoleDaysLeft } from "@/lib/admin/ads-console/list-model";
 import {
   ADS_CONSOLE_BULK_MAX,
@@ -219,7 +224,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
   }, [load]);
 
   /** 삭제·되살리기 = 상세와 같은 흐름 · 성공하면 목록을 다시 읽는다 */
-  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult });
+  const deleteFlow = useAdsConsoleDelete({ onDone: load, onResult: setResult, scope: lockedDomain });
 
   useEffect(() => () => inflightRef.current?.abort(), []);
 
@@ -244,7 +249,11 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
     (status: number, body: Record<string, unknown>): AdsConsoleDeleteResult => ({
       ok: false,
       code: typeof body.error === "string" && body.error ? body.error : `http_${status}`,
-      message: adsConsoleIsReasonKey(body.reasonKey) ? t(k(body.reasonKey)) : undefined,
+      message: isAdsConsoleOutOfScopeError(body)
+        ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+        : adsConsoleIsReasonKey(body.reasonKey)
+          ? t(k(body.reasonKey))
+          : undefined,
     }),
     [t]
   );
@@ -266,18 +275,24 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
       if (!confirmed.ok) return;
       setBusy(true);
       try {
-        const r = await postJson(ADS_CONSOLE_ACTION_URL, {
-          kind: row.kind,
-          id: row.id,
-          action,
-          payload: {
-            reason: confirmed.reason ?? "",
-            lang,
-            ...(extra?.endReason ? { endReason: extra.endReason } : {}),
-            // DIPICK = 목록에서 본 판(광고 감사 2026-12-01 · 서버가 DB 현재값으로 채우지 않는다)
-            ...versionPayload(row),
-          },
-        });
+        const r = await postJson(
+          ADS_CONSOLE_ACTION_URL,
+          withAdsConsoleActionScope(
+            {
+              kind: row.kind,
+              id: row.id,
+              action,
+              payload: {
+                reason: confirmed.reason ?? "",
+                lang,
+                ...(extra?.endReason ? { endReason: extra.endReason } : {}),
+                // DIPICK = 목록에서 본 판(광고 감사 2026-12-01 · 서버가 DB 현재값으로 채우지 않는다)
+                ...versionPayload(row),
+              },
+            },
+            lockedDomain
+          )
+        );
         if (!r.ok) setResult(failMessage(r.status, r.body));
         else {
           setEndTarget(null);
@@ -290,7 +305,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setBusy(false);
       }
     },
-    [writeGuard, t, ko, lang, load, failMessage]
+    [writeGuard, t, ko, lang, load, failMessage, lockedDomain]
   );
 
   /** 종료 — 회원·매장 광고는 사유(운영 → 환급 / 광고주 → 0)와 환급 미리보기를 먼저 고른다(상세와 같은 고르기 칸) */
@@ -310,18 +325,19 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
     if (!target) return;
     let refund: number | null = null;
     try {
-      const r = await postJson(ADS_CONSOLE_ACTION_URL, {
-        kind: target.kind,
-        id: target.id,
-        action: "preview_end",
-        payload: { lang, ...versionPayload(target) },
-      });
+      const r = await postJson(
+        ADS_CONSOLE_ACTION_URL,
+        withAdsConsoleActionScope(
+          { kind: target.kind, id: target.id, action: "preview_end", payload: { lang, ...versionPayload(target) } },
+          lockedDomain
+        )
+      );
       refund = r.ok ? pickPreviewRefund(r.body) : null;
     } catch {
       refund = null;
     }
     setEndTarget((cur) => (cur && cur.row === target ? { row: target, refund } : cur));
-  }, [endTarget?.row, lang]);
+  }, [endTarget?.row, lang, lockedDomain]);
 
   /** 여러 개 한 번에 — (회원·매장 광고 종료·삭제면 사유 고르기) → 확인창(개수·돈 합계·사유) → 묶음 API */
   const runBulk = useCallback(
@@ -365,7 +381,10 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
       if (!confirmed.ok) return;
       setBusy(true);
       try {
-        const r = await postJson(ADS_CONSOLE_BULK_URL, adsConsoleBulkBody(action, eligible, { reason: confirmed.reason ?? "", fault, lang }));
+        const r = await postJson(
+          ADS_CONSOLE_BULK_URL,
+          withAdsConsoleActionScope(adsConsoleBulkBody(action, eligible, { reason: confirmed.reason ?? "", fault, lang }), lockedDomain)
+        );
         if (!r.ok) setResult(failMessage(r.status, r.body));
         else {
           const done = Number(r.body.done) || 0;
@@ -384,7 +403,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
         setBusy(false);
       }
     },
-    [selectedRows, t, writeGuard, lang, ko, load, failMessage]
+    [selectedRows, t, writeGuard, lang, ko, load, failMessage, lockedDomain]
   );
 
   const allOnPageSelected = rows.length > 0 && rows.every((r) => selected.has(rowKey(r)));

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
   countSupportCasesByTab,
@@ -18,7 +18,9 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   // RS-04: 고객지원 케이스 조회 = `support` 키 (중앙·거래·커뮤니티 문의 화면 공통)
-  const gate = await requireAdminPermission("support");
+  // 정보 공유 5단계 D7: 정보 공유 범위(`?group=community`)일 때만 `community` 키도 인정 — 그 범위가 아래 목록·건수 필터로 그대로 쓰인다
+  const listScope = parseSupportCaseScope(req.nextUrl.searchParams.get("group"));
+  const gate = await requireAdminPermissionInScope("support", listScope === "community" ? "community" : null);
   if (!gate.ok) return gate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) {

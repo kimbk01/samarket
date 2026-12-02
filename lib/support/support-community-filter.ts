@@ -16,9 +16,8 @@ export const SUPPORT_COMMUNITY_REFERENCE_TYPES = [
 export type SupportCommunityReferenceType = (typeof SUPPORT_COMMUNITY_REFERENCE_TYPES)[number];
 
 /**
- * 커뮤니티 워크스페이스에서 함께 보는 참조 유형 — 포인트 충전·홍보 주문 포함.
- * 충전은 커뮤니티 전용 구분이 없어 전체 회원 충전 문의가 함께 보인다 (설계 §F-3-1).
- * 홍보 주문은 거래 도메인 주문도 같은 참조 유형이다.
+ * 커뮤니티 워크스페이스에서 함께 보는 참조 유형 (참조 고르기·표시용) — 범위 판정은 `service_domain` 칸으로 한다
+ * (충전·홍보 주문 참조는 그 신청·주문의 서비스 구분을 DB 트리거가 옮겨 적음 · 20271202250200).
  */
 export const SUPPORT_COMMUNITY_RELATED_REFERENCE_TYPES = [
   ...SUPPORT_COMMUNITY_REFERENCE_TYPES,
@@ -26,7 +25,7 @@ export const SUPPORT_COMMUNITY_RELATED_REFERENCE_TYPES = [
   "POINT_PROMOTION_ORDER",
 ] as const;
 
-/** 참조가 없어도 커뮤니티 문의로 보는 카테고리 (신고) */
+/** 신고 카테고리 (이의신청 판정에서 제외하는 값) */
 export const SUPPORT_COMMUNITY_CATEGORIES = ["REPORT"] as const;
 
 /** 이의신청: 제재 참조 전부 + 게시물·댓글 참조 중 신고 카테고리가 아닌 것 */
@@ -94,17 +93,24 @@ export function parseSupportCaseKind(raw: string | null | undefined): SupportCas
   return String(raw ?? "").trim().toLowerCase() === "appeal" ? "appeal" : null;
 }
 
+/** 문의 처리(PATCH) 범위 값 — `?scope=community` 면 서버가 `service_domain = 'community'` 문의만 처리 (그 외 403 out_of_scope) */
+export const SUPPORT_CASE_SCOPE_COMMUNITY = "community";
+
+/** PATCH 범위 파싱 — `community` 만 인정, 그 외·없음 = null(공통 화면 동작 그대로) */
+export function parseSupportCasePatchScope(raw: unknown): "community" | null {
+  return String(raw ?? "").trim().toLowerCase() === SUPPORT_CASE_SCOPE_COMMUNITY ? "community" : null;
+}
+
+/** support_cases 서비스 구분 칸 (트리거가 채움 · 마이그레이션 20271202250200) */
+export const SUPPORT_CASE_SERVICE_DOMAIN_COLUMN = "service_domain";
+
 /**
- * PostgREST `or()` 식 — 커뮤니티 범위.
- * 홍보 주문 참조는 커뮤니티 주문만 (D-29: 거래 홍보 문의 섞임 해소) — 계산 열 `support_case_promotion_domain`.
+ * PostgREST `or()` 식 — 정보 공유(커뮤니티) 범위 = `service_domain = 'community'` 하나 (정보 공유 5단계 B · 설계 D4).
+ * 칸은 DB 트리거가 참조로 정한다: 커뮤니티 참조 · 정보 공유 시트에서 시작한 충전 · 커뮤니티 홍보 주문.
+ * (예전 추정식: 충전 문의 전부·참조 없는 신고 전부가 섞였다 — 없앰.)
  */
 export function supportCommunityScopeOrFilter(): string {
-  const plain = SUPPORT_COMMUNITY_RELATED_REFERENCE_TYPES.filter((t) => t !== "POINT_PROMOTION_ORDER");
-  return [
-    `reference_type.in.(${plain.join(",")})`,
-    `${SUPPORT_CASE_PROMOTION_DOMAIN_COLUMN}.eq.community`,
-    `category.in.(${SUPPORT_COMMUNITY_CATEGORIES.join(",")})`,
-  ].join(",");
+  return `${SUPPORT_CASE_SERVICE_DOMAIN_COLUMN}.eq.community`;
 }
 
 /** PostgREST `or()` 식 — 이의신청 */
@@ -123,19 +129,9 @@ export function supportAllDomainAppealOrFilter(): string {
   return [supportAppealOrFilter(), supportTradeAppealOrFilter()].join(",");
 }
 
-/** 메모리 판정 (테스트·집계 검증용) — 위 or() 식과 같은 규칙 */
-export function isSupportCaseInCommunityScope(c: {
-  category?: string | null;
-  reference_type?: string | null;
-  promotion_domain?: string | null;
-}): boolean {
-  const ref = String(c.reference_type ?? "");
-  if (ref === "POINT_PROMOTION_ORDER") {
-    if (c.promotion_domain === "community") return true;
-  } else if ((SUPPORT_COMMUNITY_RELATED_REFERENCE_TYPES as readonly string[]).includes(ref)) {
-    return true;
-  }
-  return (SUPPORT_COMMUNITY_CATEGORIES as readonly string[]).includes(String(c.category ?? ""));
+/** 메모리 판정 (테스트·상세 범위 검사용) — 위 or() 식과 같은 규칙 */
+export function isSupportCaseInCommunityScope(c: { service_domain?: string | null }): boolean {
+  return c.service_domain === "community";
 }
 
 export function isSupportCaseAppeal(c: { category?: string | null; reference_type?: string | null }): boolean {

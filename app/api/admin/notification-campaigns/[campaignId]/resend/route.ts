@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { loadCampaignPermissionScope } from "@/lib/admin/notification-campaigns/campaign-scope-permission";
 import { createAdminNotificationCampaign } from "@/lib/admin/notification-campaigns/campaign-create-service";
 import {
   mergeCampaignPatchOverRow,
@@ -31,12 +32,14 @@ const SEND_MODES = ["immediate", "scheduled", "recurring"] as const;
  * 두 단계 모두 창마다 같은 멱등 키 — 다시 눌러도 같은 알림을 만들고(create_request_id replay) 같은 회차를 보낸다.
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId: string }> }) {
-  const gate = await requireAdminPermission("manage");
-  if (!gate.ok) return gate.response;
-  const adminUserId = gate.actor.userId;
-
   const { campaignId } = await ctx.params;
   const id = typeof campaignId === "string" ? campaignId.trim() : "";
+  // 정보 공유 5단계 D7: 정보 공유 알림(service_domain = community)이면 `community`(정보 공유 운영) 키도 인정 — 범위 = 원본 캠페인 행.
+  //   복사본은 `mergeCampaignPatchOverRow` 가 service_domain 을 그대로 두고, 아래에서 한 번 더 확인한다.
+  const campaignScope = () => loadCampaignPermissionScope(tryCreateSupabaseServiceClient(), id);
+  const gate = await requireAdminPermissionInScope("manage", campaignScope);
+  if (!gate.ok) return gate.response;
+  const adminUserId = gate.actor.userId;
   if (!id) return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   const svc = tryCreateSupabaseServiceClient();
   if (!svc) return NextResponse.json({ ok: false, error: "server_misconfigured" }, { status: 503 });
@@ -115,6 +118,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
   const parsed = parseCampaignWriteInput(merged.body, { hasOwnTargetPayload: true });
   if (!parsed.ok) {
     return NextResponse.json({ ok: false, error: parsed.error, ...(parsed.message ? { message: parsed.message } : {}) }, { status: parsed.status });
+  }
+
+  if (gate.via === "community_scope" && parsed.fields.service_domain !== "community") {
+    return NextResponse.json({ ok: false, error: "out_of_scope" }, { status: 403 });
   }
 
   const requestKey =

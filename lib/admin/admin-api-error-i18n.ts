@@ -20,6 +20,10 @@ const KNOWN_CODES: Record<string, MessageKey> = {
   store_not_found: "admin_api_err_store_not_found",
   snapshot_invalid: "admin_api_err_snapshot_invalid",
   payout_reference_required: "admin_api_err_payout_reference_required",
+  // 정보 공유 5단계 B — 범위판에서 범위 밖 건 (403)
+  out_of_scope: "admin_info_share_scope_m_err_out_of_scope",
+  // 정보 공유 5단계 D7 — `community` 키로 게시하려는데 정보 공유 노출 설정이 아직 없음 (403)
+  scope_distribution_required: "admin_info_share_scope_event_distribution_required",
 };
 
 type TranslateFn = (key: MessageKey, vars?: Record<string, string | number>) => string;
