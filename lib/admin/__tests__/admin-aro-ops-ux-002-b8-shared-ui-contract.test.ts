@@ -53,16 +53,5 @@ describe("ARO-OPS-UX-002-B8 shared UI / geometry", () => {
     );
   });
 
-  it("B8 Control Planes consume shared chrome (parity wire)", () => {
-    for (const rel of [
-      "components/admin/finance/AdminFinanceControlPlane.tsx",
-      // 설계 ads-admin-ssot §6 (2026-11-07): 광고 관제(AdminAdsExposureControlPlane · import 0)는 삭제 — 원장 화면이 대신한다
-    ]) {
-      const src = read(rel);
-      expect(src).toContain("AdminControlPlaneSection");
-      expect(src).toContain("AdminUnavailableChip");
-      expect(src).toContain("AdminActionButton");
-      expect(src).toContain("sam-text-page-title");
-    }
-  });
+  // 「B8 Control Planes consume shared chrome」: 마지막 대상(AdminFinanceControlPlane)이 결제·정산 한 화면으로 교체·삭제(2026-12-02)되어 시험 제거
 });
