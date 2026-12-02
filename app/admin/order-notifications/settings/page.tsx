@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** 알림 채널·푸시는 관리자 설정의 알림 메뉴로 통일 */
+/** 옛 주소 — 알림음은 알림 메뉴 아래 `/admin/notifications/sounds` 로 통일 (알림 1단계 · 감사 2-1). */
 export default function AdminOrderNotificationsSettingsRedirectPage() {
-  redirect("/admin/settings/notifications");
+  redirect("/admin/notifications/sounds");
 }

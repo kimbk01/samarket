@@ -234,6 +234,20 @@ describe("runNotificationCampaignSendBatch occurrence SSOT", () => {
     );
   });
 
+  it("시험 발송 — 동의 건너뛰기(testSend)는 시험을 실행한 관리자 본인에게만 (알림 1단계 재감사)", async () => {
+    sendCampaignToUser.mockResolvedValue({ ok: true, sent: true, skipped: false, failed: false, skipReason: null, notificationEventId: "e" });
+    const { svc } = createSvcFixture();
+    const { runNotificationCampaignTestSend } = await import(
+      "@/lib/admin/notification-campaigns/run-campaign-send-batch"
+    );
+    await runNotificationCampaignTestSend(svc as never, "camp-1", "occ-1", ["admin-me", "other-member"], { selfUserId: "admin-me" });
+    const calls = sendCampaignToUser.mock.calls.map((c) => [c[3], (c[4] as { testSend?: boolean } | undefined)?.testSend]);
+    expect(calls).toEqual([
+      ["admin-me", true],
+      ["other-member", false],
+    ]);
+  });
+
   it("rejects batch send for test_only channel", async () => {
     const { svc } = createSvcFixture({ channel: "test_only" });
     const { runNotificationCampaignSendBatch } = await import(

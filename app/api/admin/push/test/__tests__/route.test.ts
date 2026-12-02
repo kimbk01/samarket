@@ -2,6 +2,7 @@ import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireAdminApiUser = vi.fn();
+const requireAdminPermission = vi.fn();
 const appendAdminRouteAudit = vi.fn();
 const createNotificationEvent = vi.fn();
 const dispatchPushForUser = vi.fn();
@@ -9,6 +10,9 @@ const tryCreateSupabaseServiceClient = vi.fn();
 
 vi.mock("@/lib/admin/require-admin-api", () => ({
   requireAdminApiUser: (...args: unknown[]) => requireAdminApiUser(...args),
+}));
+vi.mock("@/lib/admin/require-admin-permission", () => ({
+  requireAdminPermission: (...args: unknown[]) => requireAdminPermission(...args),
 }));
 vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
   appendAdminRouteAudit: (...args: unknown[]) => appendAdminRouteAudit(...args),
@@ -40,6 +44,8 @@ describe("Admin push test SSOT route", () => {
   beforeEach(() => {
     vi.resetModules();
     requireAdminApiUser.mockReset();
+    requireAdminPermission.mockReset();
+    requireAdminPermission.mockResolvedValue({ ok: true });
     appendAdminRouteAudit.mockReset();
     createNotificationEvent.mockReset();
     dispatchPushForUser.mockReset();
@@ -179,5 +185,38 @@ describe("Admin push test SSOT route", () => {
 
     expect(body.duplicate).toBe(true);
     expect(dispatchPushForUser).not.toHaveBeenCalled();
+  });
+
+  // 알림 1단계 · 감사 3-3 — 본인 외 회원에게 보내는 시험 푸시 = 「알림 보내기」 시험 발송과 같은 manage 권한
+  it("requires manage permission when testing another member (no dispatch when denied)", async () => {
+    requireAdminPermission.mockResolvedValue({
+      ok: false,
+      response: new Response(JSON.stringify({ ok: false, error: "forbidden_permission" }), { status: 403 }),
+    });
+    const { POST } = await import("@/app/api/admin/push/test/route");
+    const response = await POST(
+      new Request("https://samarket.vercel.app/api/admin/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: "user-1" }),
+      }) as never
+    );
+    expect(response.status).toBe(403);
+    expect(requireAdminPermission).toHaveBeenCalledWith("manage");
+    expect(createNotificationEvent).not.toHaveBeenCalled();
+    expect(dispatchPushForUser).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for manage permission when testing my own phone", async () => {
+    const { POST } = await import("@/app/api/admin/push/test/route");
+    await POST(
+      new Request("https://samarket.vercel.app/api/admin/push/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: "admin-1" }),
+      }) as never
+    );
+    expect(requireAdminPermission).not.toHaveBeenCalled();
+    expect(dispatchPushForUser).toHaveBeenCalledTimes(1);
   });
 });

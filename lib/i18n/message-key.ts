@@ -19,6 +19,10 @@ import { adminTradeMarketV2BMessages } from "./catalog/admin-trade-market-v2-b";
 import { adminTradeMarketV2CMessages } from "./catalog/admin-trade-market-v2-c";
 import { adminTradeMarketV2DMessages } from "./catalog/admin-trade-market-v2-d";
 import { ownerAnnouncementsMessages } from "./catalog/owner-announcements";
+import { adminNotifS1CoreMessages } from "./catalog/admin-notif-s1-core";
+import { adminNotifS1HistoryMessages } from "./catalog/admin-notif-s1-history";
+import { adminNotifS1AutoMessages } from "./catalog/admin-notif-s1-auto";
+import { adminNotifS1SoundsMessages } from "./catalog/admin-notif-s1-sounds";
 import { storeApplyV2Messages } from "./catalog/store-apply-v2";
 import { commonMessages } from "./catalog/common";
 import { myMessages } from "./catalog/my";
@@ -374,6 +378,10 @@ export type MessageKey =
   | KeyOf<typeof adminTradeMarketV2CMessages.ko>
   | KeyOf<typeof adminTradeMarketV2DMessages.ko>
   | KeyOf<typeof ownerAnnouncementsMessages.ko>
+  | KeyOf<typeof adminNotifS1CoreMessages.ko>
+  | KeyOf<typeof adminNotifS1HistoryMessages.ko>
+  | KeyOf<typeof adminNotifS1AutoMessages.ko>
+  | KeyOf<typeof adminNotifS1SoundsMessages.ko>
   | KeyOf<typeof storeApplyV2Messages.ko>
   | KeyOf<typeof adminConsoleCoreMessages.ko>
   | KeyOf<typeof copyShellMessages.ko>
@@ -542,6 +550,10 @@ type EnMessageKey =
   | KeyOf<typeof adminTradeMarketV2CMessages.en>
   | KeyOf<typeof adminTradeMarketV2DMessages.en>
   | KeyOf<typeof ownerAnnouncementsMessages.en>
+  | KeyOf<typeof adminNotifS1CoreMessages.en>
+  | KeyOf<typeof adminNotifS1HistoryMessages.en>
+  | KeyOf<typeof adminNotifS1AutoMessages.en>
+  | KeyOf<typeof adminNotifS1SoundsMessages.en>
   | KeyOf<typeof storeApplyV2Messages.en>
   | KeyOf<typeof adminDeliveryOpsUxMessages.en>
   | KeyOf<typeof adminChatR1CMessages.en>

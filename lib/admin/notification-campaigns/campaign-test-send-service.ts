@@ -172,7 +172,7 @@ export async function runAdminCampaignTestSend(
     return { status: 500, body: { ok: false, error: ensured.error } };
   }
 
-  const result = await runNotificationCampaignTestSend(svc, id, ensured.occurrence.id, userIds);
+  const result = await runNotificationCampaignTestSend(svc, id, ensured.occurrence.id, userIds, { selfUserId: adminUserId });
   if (!result.ok) {
     return { status: 500, body: { ok: false, error: result.error ?? "test_send_failed" } };
   }

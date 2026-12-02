@@ -1,7 +1,14 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
-import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
+
+/**
+ * 알림 › 푸시 기기 (알림 1단계 · 감사 3-1~3-3 · 시안 ⑥).
+ * 회원 찾기 = 머리줄 회원 검색과 같은 API(`/api/admin/users?search=` — 닉네임·ID·휴대폰 번호) 재사용, 새 검색 API 없음.
+ * 고른 회원 id 는 주소 `?q=` 에 남는다(새로고침 유지) — 화면에는 닉네임·ID 만 보인다.
+ * 기기·최근 푸시는 기존 `/api/admin/push/devices`, 시험 푸시는 기존 `/api/admin/push/test`.
+ */
+import { Suspense, useCallback, useEffect, useState, type FormEvent } from "react";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { AdminCard } from "@/components/admin/AdminCard";
@@ -14,6 +21,8 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS } from "@/lib/admin/status-labels/notifications-status-labels";
+import { pushDeliveryReason, type PushDeliveryReasonCode } from "@/lib/admin/push/push-delivery-reason";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type DeviceRow = {
   id: string;
@@ -33,6 +42,40 @@ type DeliveryRow = {
   created_at: string;
 };
 
+type MemberHit = { id: string; nickname: string; handle: string | null };
+
+const SEARCH_LIMIT = 10;
+
+const REASON_KEYS: Record<Exclude<PushDeliveryReasonCode, "none">, MessageKey> = {
+  expired: "admin_notif_snd_push_reason_expired",
+  invalid: "admin_notif_snd_push_reason_invalid",
+  temporary: "admin_notif_snd_push_reason_temporary",
+  no_device: "admin_notif_snd_push_reason_no_device",
+  member_off: "admin_notif_snd_push_reason_member_off",
+  call_route: "admin_notif_snd_push_reason_call_route",
+  server_config: "admin_notif_snd_push_reason_server_config",
+  other: "admin_notif_snd_push_reason_other",
+};
+
+/** 머리줄 회원 검색(`AdminHeaderQuickSearch`)과 같은 API·같은 응답 모양. */
+async function searchMembers(q: string): Promise<MemberHit[] | null> {
+  const qs = new URLSearchParams({ search: q, page: "1", pageSize: String(SEARCH_LIMIT) });
+  const res = await fetch(`/api/admin/users?${qs.toString()}`, { credentials: "include", cache: "no-store" });
+  const json = (await res.json().catch(() => null)) as {
+    users?: Array<{ id?: string; nickname?: string; dibay_id?: string | null; username?: string | null }>;
+  } | null;
+  if (!res.ok || !json || !Array.isArray(json.users)) return null;
+  return json.users.slice(0, SEARCH_LIMIT).map((u) => ({
+    id: String(u.id ?? ""),
+    nickname: String(u.nickname ?? "").trim() || "—",
+    handle: (u.dibay_id ?? u.username ?? "").trim() || null,
+  }));
+}
+
+function memberLabel(m: MemberHit): string {
+  return m.handle ? `${m.nickname} · ${m.handle}` : m.nickname;
+}
+
 /** `useSearchParams` 사용 — Suspense 경계 안에서 그린다. */
 export function AdminPushDevicesPage() {
   return (
@@ -42,15 +85,16 @@ export function AdminPushDevicesPage() {
   );
 }
 
-/**
- * 회원 푸시 기기·발송 기록 조회 (R7) — 조회 조건(회원 UUID)은 주소 `?q=` 에 남는다 (새로고침·링크 공유 유지).
- * 목록은 회원 1명의 등록 기기(소수)와 최근 발송 50건(진단용) — 서버 페이지 대상 아님.
- */
 function AdminPushDevicesPageInner() {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lq = useAdminListQuery();
-  const userId = lq.query.q;
+  const userId = lq.query.q.trim();
+  const [searchText, setSearchText] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [hits, setHits] = useState<MemberHit[] | null>(null);
+  const [searchErr, setSearchErr] = useState<string | null>(null);
+  const [selected, setSelected] = useState<MemberHit | null>(null);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
   const [deliveries, setDeliveries] = useState<DeliveryRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -58,29 +102,85 @@ function AdminPushDevicesPageInner() {
   const [testBusy, setTestBusy] = useState(false);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [testResult, setTestResult] = useState<string | null>(null);
-  const [sessionHint, setSessionHint] = useState<string | null>(null);
 
-  const fillCurrentSessionUserId = useCallback(async () => {
-    setSessionHint(null);
-    const cached = getCurrentUser()?.id?.trim() ?? "";
-    const userIdFromSession = cached || (await getCurrentUserIdForDb())?.trim() || "";
-    if (!userIdFromSession) {
-      setSessionHint(t("admin_push_devices_session_missing"));
+  const pick = useCallback(
+    (m: MemberHit) => {
+      setSelected(m);
+      setHits(null);
+      setSearchErr(null);
+      setTestResult(null);
+      if (m.id !== userId) {
+        setDevices([]);
+        setDeliveries([]);
+        setLoadedFor(null);
+      }
+      lq.patch({ q: m.id });
+    },
+    [lq, userId]
+  );
+
+  const onSearch = useCallback(
+    async (e: FormEvent) => {
+      e.preventDefault();
+      const q = searchText.trim();
+      if (!q) return;
+      setSearching(true);
+      setSearchErr(null);
+      try {
+        const found = await searchMembers(q);
+        if (found === null) {
+          setHits(null);
+          setSearchErr(t("admin_notif_snd_push_search_failed"));
+        } else if (found.length === 1) {
+          pick(found[0]);
+        } else {
+          setHits(found);
+        }
+      } catch {
+        setSearchErr(t("admin_notif_snd_push_search_failed"));
+      } finally {
+        setSearching(false);
+      }
+    },
+    [pick, searchText, t]
+  );
+
+  const pickMe = useCallback(async () => {
+    const cached = getCurrentUser();
+    const id = cached?.id?.trim() || (await getCurrentUserIdForDb())?.trim() || "";
+    if (!id) {
+      setSearchErr(t("admin_notif_snd_push_me_missing"));
       return;
     }
-    lq.patch({ q: userIdFromSession });
-    setSessionHint(t("admin_push_devices_session_filled"));
-  }, [t, lq]);
+    pick({ id, nickname: cached?.nickname?.trim() || t("admin_notif_snd_push_me"), handle: null });
+  }, [pick, t]);
+
+  // 새로고침·링크로 들어와 회원 id 만 있을 때 — 같은 검색 API 로 닉네임·ID 를 채운다(화면에 id 를 보이지 않음).
+  useEffect(() => {
+    if (!userId || selected) return;
+    let cancelled = false;
+    void searchMembers(userId)
+      .then((found) => {
+        if (cancelled) return;
+        const m = found?.find((x) => x.id === userId);
+        setSelected(m ?? { id: userId, nickname: "—", handle: null });
+      })
+      .catch(() => {
+        if (!cancelled) setSelected({ id: userId, nickname: "—", handle: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selected, userId]);
 
   const refreshKey = lq.refreshKey;
   useEffect(() => {
-    const uid = userId.trim();
-    if (!uid) return;
+    if (!userId) return;
     let cancelled = false;
     void (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/admin/push/devices?userId=${encodeURIComponent(uid)}`, {
+        const res = await fetch(`/api/admin/push/devices?userId=${encodeURIComponent(userId)}`, {
           credentials: "include",
         });
         const j = (await res.json().catch(() => ({}))) as {
@@ -98,7 +198,7 @@ function AdminPushDevicesPageInner() {
         setErr(null);
         setDevices(j.devices ?? []);
         setDeliveries(j.deliveries ?? []);
-        setLoadedFor(uid);
+        setLoadedFor(userId);
       } catch {
         if (!cancelled) setErr({ code: "network_error" });
       } finally {
@@ -111,14 +211,13 @@ function AdminPushDevicesPageInner() {
   }, [userId, refreshKey]);
 
   const sendTest = useCallback(async () => {
-    const uid = userId.trim();
-    if (!uid) return;
+    if (!userId) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
-      title: t("admin_push_test_send"),
-      description: t("admin_push_sends_test_push_to_this_member"),
-      confirmLabel: t("admin_push_test_send"),
+      title: t("admin_notif_snd_push_test"),
+      description: t("admin_notif_snd_push_test_confirm"),
+      confirmLabel: t("admin_notif_snd_push_test"),
     });
     if (!confirmed.ok) return;
     setTestBusy(true);
@@ -129,91 +228,121 @@ function AdminPushDevicesPageInner() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: uid }),
+        body: JSON.stringify({ user_id: userId }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || !j?.ok) {
-        if (j?.error === "no_deliveries_recorded") {
-          setTestResult(t("admin_push_test_no_deliveries"));
-        } else {
-          setTestResult(t("admin_push_test_failed"));
-        }
-        if (Array.isArray(j?.deliveries)) {
-          setDeliveries(j.deliveries);
-        }
+        if (res.status === 403) setTestResult(t("admin_notif_snd_push_test_forbidden"));
+        else if (j?.error === "no_deliveries_recorded") setTestResult(t("admin_notif_snd_push_test_no_record"));
+        else setTestResult(t("admin_notif_snd_push_test_failed"));
+        if (Array.isArray(j?.deliveries) && j.deliveries.length > 0) setDeliveries(j.deliveries);
         return;
       }
-      setTestResult(t("admin_push_test_sent"));
-      setDeliveries(Array.isArray(j.deliveries) ? j.deliveries : []);
+      setTestResult(t("admin_notif_snd_push_test_sent"));
+      // 시험 결과를 보여 준 뒤 같은 조건으로 최근 푸시를 다시 읽는다.
+      lq.refresh();
     } catch {
-      setTestResult(t("admin_push_test_failed"));
+      setTestResult(t("admin_notif_snd_push_test_failed"));
     } finally {
       setTestBusy(false);
     }
-  }, [ko, t, userId]);
+  }, [ko, lq, t, userId]);
+
+  const platformLabel = (p: string): string => {
+    const v = p.trim().toLowerCase();
+    if (v === "android") return "Android";
+    if (v === "ios") return "iPhone";
+    if (v === "web") return t("admin_notif_snd_push_platform_web");
+    return p || "—";
+  };
+
+  const waitingFirstLoad = loading && loadedFor !== userId;
+  const thCls = "py-2 pr-3 text-[12px] font-bold";
 
   return (
     <div className="space-y-4">
-      <AdminPageHeader titleKey="admin_menu_push_devices" description={t("admin_push_devices_desc")} />
+      <AdminPageHeader titleKey="admin_menu_push_devices" description={t("admin_notif_snd_push_desc")} />
       <AdminCard>
-        <p className="px-4 pt-4 text-[12px] text-sam-muted">{t("admin_push_devices_query_hint")}</p>
-        <div className="p-4">
-          <AdminFilterBar
-            ko={ko}
-            draft={lq.draft}
-            onDraftChange={lq.setDraft}
-            onSubmit={lq.submit}
-            onReset={() => {
-              lq.reset();
-              setDevices([]);
-              setDeliveries([]);
-              setLoadedFor(null);
-              setErr(null);
-            }}
-            pending={loading}
-            showPeriod={false}
-            searchPlaceholder={`${t("admin_push_devices_user_id")} (UUID)`}
-          />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <AdminActionButton variant="secondary" onClick={() => void fillCurrentSessionUserId()}>
-              {t("admin_push_devices_use_session_user")}
-            </AdminActionButton>
-            <AdminActionButton variant="secondary" disabled={testBusy || !userId.trim()} onClick={() => void sendTest()}>
-              {t("admin_push_test_send")}
-            </AdminActionButton>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => void onSearch(e)} role="search">
+          <label className="flex min-w-[16rem] flex-1 flex-col gap-1 text-[12px] font-semibold text-sam-muted sm:max-w-[26rem]">
+            {t("admin_notif_snd_push_member")}
+            <input
+              type="search"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder={t("admin_notif_snd_push_search_ph")}
+              className="h-10 rounded-ui-rect border border-sam-border bg-sam-surface px-3 text-[14px] font-normal text-sam-fg"
+            />
+          </label>
+          <AdminActionButton type="submit" variant="secondary" disabled={searching || !searchText.trim()}>
+            {t("admin_notif_snd_push_search")}
+          </AdminActionButton>
+          <AdminActionButton variant="secondary" onClick={() => void pickMe()}>
+            {t("admin_notif_snd_push_me")}
+          </AdminActionButton>
+        </form>
+        {searchErr ? (
+          <p role="alert" className="mt-2 text-[13px] text-sam-danger">
+            {searchErr}
+          </p>
+        ) : null}
+        {hits ? (
+          <div className="mt-3">
+            {hits.length === 0 ? (
+              <p className="text-[13px] text-sam-muted">{t("admin_notif_snd_push_no_match")}</p>
+            ) : (
+              <ul className="divide-y divide-sam-border-soft rounded-ui-rect border border-sam-border" data-testid="push-member-hits">
+                {hits.map((m) => (
+                  <li key={m.id}>
+                    <AdminListItemButton className="text-[13px]" onClick={() => pick(m)}>
+                      {memberLabel(m)}
+                    </AdminListItemButton>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-        </div>
+        ) : null}
+        {selected && userId ? (
+          <p className="mt-3 text-[13px] text-sam-fg" data-testid="push-selected-member">
+            <span className="text-sam-muted">{t("admin_notif_snd_push_selected")}: </span>
+            <span className="font-semibold">{memberLabel(selected)}</span>
+          </p>
+        ) : null}
         {err ? (
-          <div className="px-4 pb-3">
+          <div className="mt-3">
             <AdminErrorState ko={ko} code={err.code} httpStatus={err.httpStatus} onRetry={lq.refresh} />
           </div>
         ) : null}
-        {sessionHint ? <p className="px-4 pb-2 text-[13px] text-sam-muted">{sessionHint}</p> : null}
-        {testResult ? <p className="px-4 pb-2 text-[13px] text-sam-fg">{testResult}</p> : null}
       </AdminCard>
 
-      <AdminCard title={t("admin_push_devices_list_title")}>
-        <div className="overflow-x-auto p-4">
-          <table className="w-full min-w-[640px] text-left text-[13px]">
+      <AdminCard titleKey="admin_notif_snd_push_devices_title">
+        <div className="flex flex-wrap items-center gap-2">
+          <AdminActionButton variant="secondary" size="sm" disabled={testBusy || !userId} onClick={() => void sendTest()}>
+            {t("admin_notif_snd_push_test")}
+          </AdminActionButton>
+          {testResult ? <p className="text-[13px] text-sam-fg">{testResult}</p> : null}
+        </div>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[560px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-sam-border text-sam-muted">
-                <th className="py-2 pr-3">{t("admin_push_col_platform")}</th>
-                <th className="py-2 pr-3">{t("admin_push_col_provider")}</th>
-                <th className="py-2 pr-3">{t("admin_push_col_active")}</th>
-                <th className="py-2 pr-3">{t("admin_push_col_last_seen")}</th>
-                <th className="py-2">{t("admin_push_col_version")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_device")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_version")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_receive")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_last_seen")}</th>
               </tr>
             </thead>
             <tbody>
               {devices.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-4">
-                    {loading && loadedFor !== userId.trim() ? (
+                  <td colSpan={4} className="py-4">
+                    {waitingFirstLoad ? (
                       <AdminLoadingState ko={ko} />
                     ) : (
                       <AdminEmptyState
                         ko={ko}
-                        message={userId.trim() ? t("admin_push_devices_empty") : t("admin_push_devices_user_required")}
+                        message={userId ? t("admin_notif_snd_push_devices_empty") : t("admin_notif_snd_push_devices_empty_pick")}
                       />
                     )}
                   </td>
@@ -221,11 +350,12 @@ function AdminPushDevicesPageInner() {
               ) : (
                 devices.map((d) => (
                   <tr key={d.id} className="border-b border-sam-border-soft">
-                    <td className="py-2 pr-3">{d.platform}</td>
-                    <td className="py-2 pr-3">{d.push_provider}</td>
-                    <td className="py-2 pr-3">{d.is_active ? t("admin_push_active_yes") : t("admin_push_active_no")}</td>
+                    <td className="py-2 pr-3">{platformLabel(d.platform)}</td>
+                    <td className="py-2 pr-3">{d.app_version ?? "—"}</td>
+                    <td className="py-2 pr-3">
+                      {d.is_active ? t("admin_notif_snd_push_receive_on") : t("admin_notif_snd_push_receive_off")}
+                    </td>
                     <td className="py-2 pr-3 tabular-nums">{formatAdminManilaDateTime(d.last_seen_at)}</td>
-                    <td className="py-2">{d.app_version ?? "—"}</td>
                   </tr>
                 ))
               )}
@@ -234,41 +364,56 @@ function AdminPushDevicesPageInner() {
         </div>
       </AdminCard>
 
-      <AdminCard title={t("admin_push_deliveries_title")}>
-        <div className="overflow-x-auto p-4">
-          <table className="w-full min-w-[720px] text-left text-[13px]">
+      <AdminCard titleKey="admin_notif_snd_push_recent_title">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-left text-[13px]">
             <thead>
               <tr className="border-b border-sam-border text-sam-muted">
-                <th className="py-2 pr-3">{t("admin_push_col_event")}</th>
-                <th className="py-2 pr-3">{t("admin_push_col_status")}</th>
-                <th className="py-2 pr-3">{t("admin_push_col_created")}</th>
-                <th className="py-2">{t("admin_push_col_response")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_notif")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_result")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_time")}</th>
+                <th className={thCls}>{t("admin_notif_snd_push_col_reason")}</th>
               </tr>
             </thead>
             <tbody>
               {deliveries.length === 0 ? (
                 <tr>
                   <td colSpan={4} className="py-4">
-                    {loading && loadedFor !== userId.trim() ? (
+                    {waitingFirstLoad ? (
                       <AdminLoadingState ko={ko} />
                     ) : (
-                      <AdminEmptyState ko={ko} message={t("admin_push_deliveries_empty")} />
+                      <AdminEmptyState
+                        ko={ko}
+                        message={userId ? t("admin_notif_snd_push_recent_empty") : t("admin_notif_snd_push_recent_empty_pick")}
+                      />
                     )}
                   </td>
                 </tr>
               ) : (
-                deliveries.map((d) => (
-                  <tr key={d.id} className="border-b border-sam-border-soft">
-                    <td className="py-2 pr-3">{d.event_type ?? "—"}</td>
-                    <td className="py-2 pr-3">
-                      <AdminStatusLabel namespace={NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS} code={d.status} ko={ko} />
-                    </td>
-                    <td className="py-2 pr-3 tabular-nums">{formatAdminManilaDateTime(d.created_at)}</td>
-                    <td className="py-2 font-mono text-[12px]">
-                      {JSON.stringify(d.provider_response ?? {}).slice(0, 120)}
-                    </td>
-                  </tr>
-                ))
+                deliveries.map((d) => {
+                  const reason = pushDeliveryReason(d.status, d.provider_response);
+                  return (
+                    <tr key={d.id} className="border-b border-sam-border-soft">
+                      <td className="py-2 pr-3 font-mono text-[12px] text-sam-muted">{d.event_type ?? "—"}</td>
+                      <td className="py-2 pr-3">
+                        <AdminStatusLabel namespace={NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS} code={d.status} ko={ko} />
+                      </td>
+                      <td className="py-2 pr-3 tabular-nums">{formatAdminManilaDateTime(d.created_at)}</td>
+                      <td className="py-2" data-testid="push-delivery-reason">
+                        {reason.code === "none" ? (
+                          "—"
+                        ) : (
+                          <>
+                            {t(REASON_KEYS[reason.code])}
+                            {reason.code === "other" && reason.raw ? (
+                              <span className="ml-1.5 font-mono text-[12px] text-sam-muted">{reason.raw}</span>
+                            ) : null}
+                          </>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

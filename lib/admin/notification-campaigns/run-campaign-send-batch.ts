@@ -321,7 +321,9 @@ export async function runNotificationCampaignTestSend(
   svc: SupabaseClient,
   campaignId: string,
   occurrenceId: string,
-  userIds: string[]
+  userIds: string[],
+  /** 시험을 실행한 관리자 — 동의 건너뛰기(testSend)는 본인에게만 (재감사: 다른 회원 ID 를 넣으면 동의 우회가 되던 것) */
+  opts?: { selfUserId?: string | null }
 ): Promise<{ ok: boolean; sent: number; skipped: number; failed: number; error?: string }> {
   const occurrence = await getCampaignOccurrence(svc, occurrenceId);
   if (!occurrence) {
@@ -356,6 +358,7 @@ export async function runNotificationCampaignTestSend(
         const result = await sendCampaignToUser(svc, campaign, occurrenceId, userId, {
           ...(forceChannel ? { forceChannel } : {}),
           skipDuplicateCheck: true,
+          testSend: Boolean(opts?.selfUserId) && userId === opts?.selfUserId,
         });
         if (result.sent) sent += 1;
         else if (result.skipped) skipped += 1;

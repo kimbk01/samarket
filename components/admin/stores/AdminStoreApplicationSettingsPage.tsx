@@ -10,7 +10,6 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminConfigAuditHistoryPanel } from "@/components/admin/delivery/AdminConfigAuditHistoryPanel";
-import { AdminGlobalAlertSoundSection } from "@/components/admin/stores/AdminGlobalAlertSoundSection";
 import {
   AdminStoreTaxonomyManager,
   type AdminStoreTaxonomyFocus,
@@ -30,8 +29,6 @@ function settingsErrText(code: string, ko: boolean): string {
 function isSettingsConflict(code: string): boolean {
   return isAdminConflictErrorCode(code) || code === "expected_updated_at_required";
 }
-import { invalidateStoreDeliveryAlertSoundCache } from "@/lib/business/store-order-alert-sound";
-import { bustOrderMatchAlertSoundCache } from "@/lib/notifications/play-order-match-alert";
 
 export function AdminStoreApplicationSettingsPage() {
   const { t, language } = useI18n();
@@ -316,28 +313,16 @@ export function AdminStoreApplicationSettingsPage() {
             </div>
           </section>
 
-          <p className="sam-text-body-secondary text-sam-muted">
-            {t("admin_stores_app_alert_ssot_hint")}{" "}
-            <Link href="/admin/settings/notifications" className="text-sam-primary underline">
-              {t("admin_settings_notifications_open")}
+          {/* 알림 1단계 · 감사 6-1~6-3: 저장해도 소리가 바뀌지 않던 매장 알림음 두 칸을 지우고 알림음 화면으로 안내 (API 는 2단계에서 정리) */}
+          <section
+            className="mt-4 rounded-ui-rect border border-sam-border bg-sam-surface p-4 sam-text-body-secondary text-sam-fg"
+            data-testid="store-sound-moved-card"
+          >
+            {t("admin_notif_snd_store_card")}{" "}
+            <Link href="/admin/notifications/sounds?tab=owner" className="text-sam-primary underline">
+              {t("admin_notif_snd_store_card_link")}
             </Link>
-          </p>
-
-          <AdminGlobalAlertSoundSection
-            titleKey="admin_stores_app_alert_delivery_title"
-            descriptionKey="admin_stores_app_alert_delivery_desc"
-            codeKey="admin_settings.store_delivery_alert_sound"
-            apiPath="/api/admin/store-delivery-alert-sound"
-            onAfterMutation={invalidateStoreDeliveryAlertSoundCache}
-          />
-
-          <AdminGlobalAlertSoundSection
-            titleKey="admin_stores_app_alert_match_title"
-            descriptionKey="admin_stores_app_alert_match_desc"
-            codeKey="admin_settings.order_match_chat_alert_sound"
-            apiPath="/api/admin/order-match-chat-alert-sound"
-            onAfterMutation={bustOrderMatchAlertSoundCache}
-          />
+          </section>
         </>
       ) : null}
 

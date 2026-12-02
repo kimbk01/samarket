@@ -23,7 +23,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/inbox",
     "/admin/order-notifications",
   ],
-  notifications: ["/admin/notifications", "/admin/settings/notifications", "/admin/push-devices"],
+  notifications: ["/admin/notifications", "/admin/notifications/history", "/admin/notifications/auto", "/admin/notifications/sounds", "/admin/push-devices"],
   finance: [
     "/admin/finance",
     "/admin/point-charges",

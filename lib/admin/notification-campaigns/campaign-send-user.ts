@@ -78,7 +78,17 @@ export async function sendCampaignToUser(
   campaign: AdminNotificationCampaignRow,
   occurrenceId: string,
   userId: string,
-  opts?: { forceChannel?: CampaignChannel; skipDuplicateCheck?: boolean; dedupeScope?: "campaign" | "occurrence" }
+  opts?: {
+    forceChannel?: CampaignChannel;
+    skipDuplicateCheck?: boolean;
+    dedupeScope?: "campaign" | "occurrence";
+    /**
+     * 「내 폰으로 시험」(관리자가 고른 계정만) — 혜택·이벤트 직접 동의 검사를 건너뛰고, 푸시 수신 판정은
+     * 「공지·운영 알림」 기준으로 한다(알림 감사 2026-12-02 A-6: 동의 안 한 관리자는 시험이 「건너뜀」으로만 끝남).
+     * 실제 발송(대상 회원)에는 쓰지 않는다.
+     */
+    testSend?: boolean;
+  }
 ): Promise<CampaignUserSendResult> {
   const channel = opts?.forceChannel ?? campaign.channel;
   const presentation = buildAdminCampaignNotificationPresentation({
@@ -145,7 +155,7 @@ export async function sendCampaignToUser(
 
   // 광고성(마케팅) 캠페인 = 직접 동의 회원만 알림함·푸시 모두 (Owner 2026-11-05). 설정을 못 읽으면 보내지 않는다.
   // 공지·시스템 캠페인과 일반 알림함 생성 규칙은 그대로.
-  if (campaign.type === "marketing") {
+  if (campaign.type === "marketing" && !opts?.testSend) {
     const consentSkip = await marketingCampaignConsentSkipReason(svc, userId);
     if (consentSkip) {
       for (const ch of ["in_app", "push"] as const) {
@@ -304,7 +314,8 @@ export async function sendCampaignToUser(
       ).pushPayload;
 
       // 확정 설계 B-8 — 수신 설정 판정(게이트)을 먼저: 막힌 회원에게 배지 계산(조회 6번)을 하지 않는다.
-      const gate = await evaluateCampaignPushGate(svc, userId, buildPushPayload(undefined), campaign.type);
+      const gateType = opts?.testSend && campaign.type === "marketing" ? "notice" : campaign.type;
+      const gate = await evaluateCampaignPushGate(svc, userId, buildPushPayload(undefined), gateType);
       if (!gate.allowed) {
         lastSkipReason = gate.skipReason ?? "user_setting_blocked";
         await recordCampaignDelivery(svc, {

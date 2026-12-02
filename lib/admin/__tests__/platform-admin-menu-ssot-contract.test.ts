@@ -93,7 +93,7 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
 
   it("B7: notification sound settings owned by notifications workspace", () => {
     expect(findAdminMenuByKey(adminMenu, "settings-notifications")?.path).toBe(
-      "/admin/settings/notifications"
+      "/admin/notifications/sounds"
     );
     const notifications = findAdminMenuByKey(adminMenu, "notifications");
     expect(notifications?.children?.some((c) => c.key === "settings-notifications")).toBe(true);

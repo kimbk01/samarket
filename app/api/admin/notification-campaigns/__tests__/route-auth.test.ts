@@ -66,14 +66,15 @@ describe("admin notification campaign routes auth", () => {
   });
 
   // 재감사 2026-11-02 A10 — 받은 사람·다시 보내기·업데이트 내역도 같은 관리자 가드.
-  it("returns 403 on recipients / resend / app-release-notices routes when non-admin", async () => {
+  it("returns 403 on recipients / resend / sent history / auto status routes when non-admin", async () => {
     requireAdminApiUser.mockResolvedValue({
       ok: false,
       response: NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 }),
     });
     const recipients = await import("@/app/api/admin/notification-campaigns/[campaignId]/recipients/route");
     const resend = await import("@/app/api/admin/notification-campaigns/[campaignId]/resend/route");
-    const releases = await import("@/app/api/admin/notification-campaigns/app-release-notices/route");
+    // 알림 감사 2026-12-02 1단계 — 옛 업데이트 내역·매장 알림 탭 API 는 발송 내역·자동 알림 현황 API 로 옮김
+    const releases = await import("@/app/api/admin/notification-history/route");
     const ctx = { params: Promise.resolve({ campaignId: "c1" }) };
     const r1 = await recipients.GET(
       { nextUrl: new URL("https://samarket.vercel.app/api/admin/notification-campaigns/c1/recipients") } as never,
@@ -81,17 +82,17 @@ describe("admin notification campaign routes auth", () => {
     );
     const r2 = await resend.POST({} as never, ctx);
     const r3 = await releases.GET(
-      { nextUrl: new URL("https://samarket.vercel.app/api/admin/notification-campaigns/app-release-notices") } as never
+      { nextUrl: new URL("https://samarket.vercel.app/api/admin/notification-history") } as never
     );
     expect(r1.status).toBe(403);
     expect(r2.status).toBe(403);
     expect(r3.status).toBe(403);
     // S2·S3 — 반복 설정 변경 · 매장 알림 결과
     const recurrence = await import("@/app/api/admin/notification-campaigns/[campaignId]/recurrence/route");
-    const owner = await import("@/app/api/admin/notification-campaigns/owner-notices/route");
+    const owner = await import("@/app/api/admin/notification-auto-status/route");
     const r4 = await recurrence.POST({} as never, ctx);
     const r5 = await owner.GET(
-      { nextUrl: new URL("https://samarket.vercel.app/api/admin/notification-campaigns/owner-notices") } as never
+      { nextUrl: new URL("https://samarket.vercel.app/api/admin/notification-auto-status") } as never
     );
     const preview = await import("@/app/api/admin/notification-campaigns/recurrence-preview/route");
     const r6 = await preview.GET(

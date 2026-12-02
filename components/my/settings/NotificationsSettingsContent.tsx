@@ -356,7 +356,6 @@ function NotificationsSettingsContentBody({ userId }: { userId: string }) {
     ],
     /* 커뮤니티 */
     [
-      { key: "community_chat_enabled", labelKey: "settings_notif_community_chat" },
       { key: "community_social_enabled", labelKey: "settings_notif_community_social" },
       { key: "notice_enabled", labelKey: "settings_notif_notice" },
     ],
@@ -367,7 +366,6 @@ function NotificationsSettingsContentBody({ userId }: { userId: string }) {
     t("settings_notif_trade_events"),
     t("settings_notif_order"),
     t("settings_notif_store"),
-    t("settings_notif_community_chat"),
     t("settings_notif_community_social"),
     t("settings_notif_notice"),
   ];
@@ -400,6 +398,16 @@ function NotificationsSettingsContentBody({ userId }: { userId: string }) {
             checked={settings.chat_push_enabled !== false}
             ariaLabel={t("notifications_chat")}
             onChange={(next) => saveUserSetting({ chat_push_enabled: next })}
+          />
+        </ToggleRow>
+        {/* 감사 7-5 (알림 1단계): 이 칸은 telRING 1:1·그룹 메시지·그룹 초대·친구 요청·수락 알림을 끈다 → 「채팅 알림」 바로 아래.
+            저장 칸(community_chat_enabled)·동작은 그대로. 설정을 읽기 전에는 누를 수 없다. */}
+        <ToggleRow label={t("settings_notif_community_chat")} testId="notif-row-community_chat_enabled">
+          <MyToggle
+            checked={domain.community_chat_enabled}
+            ariaLabel={t("settings_notif_community_chat")}
+            disabled={!domainLoaded || Boolean(domainError)}
+            onChange={(next) => toggleDomain("community_chat_enabled", next)}
           />
         </ToggleRow>
         <WebPushSettingsRow pushEnabled={pushOn} />

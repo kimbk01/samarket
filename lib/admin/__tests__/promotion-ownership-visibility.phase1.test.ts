@@ -223,18 +223,12 @@ describe("Phase 1 promotion ownership visibility", () => {
       "components/admin/platform-promotion/AdminPromotionBannerListClient.tsx"
     );
     const popupList = read("components/admin/platform-popup/AdminPlatformPopupListPage.tsx");
-    const notif = read(
-      "components/admin/platform-promotion/AdminPromotionNotificationsHubClient.tsx"
-    );
     const placements = read("components/admin/ads/AdminAdsPlacementManagementView.tsx");
     expect(bannerClient).toContain("eventDistributionHref");
     expect(bannerClient).toContain("PLACEMENTS_INVENTORY_HREF");
     expect(bannerClient).not.toContain("method: \"POST\"");
     expect(popupList).toContain("resolvePopupListCompositionLabel");
     expect(popupList).not.toContain("item.presentationType ||");
-    expect(notif).toContain('data-admin-promotion-channel="push"');
-    expect(notif).toContain('data-admin-promotion-channel="bell"');
-    expect(notif).toContain("SEND_PUSH");
     expect(placements).toContain("data-placement-source-badge");
     expect(placements).toContain("event-dist");
   });

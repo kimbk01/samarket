@@ -156,6 +156,24 @@ describe("마케팅 캠페인 — 직접 동의 회원만 알림함·푸시", ()
     expect(createNotificationEvent).not.toHaveBeenCalled();
   });
 
+  it("「내 폰으로 시험」(testSend) — 미동의 관리자에게도 알림함이 오고, 푸시 판정은 공지·운영 기준 (알림 감사 2026-12-02 A-6)", async () => {
+    evaluateCampaignPushGate.mockResolvedValue({ allowed: true, skipReason: null });
+    loadActivePushTargets.mockResolvedValue([
+      { id: "dev-1", source: "user_devices", push_provider: "fcm", push_token: "tok", platform: "android", device_id: "d1" },
+    ]);
+    dispatchPushForUser.mockResolvedValue({ ok: true, targets_found: 1, deliveries: [{ status: "sent", device_id: "dev-1", provider_response: {} }] });
+    const { sendCampaignToUser } = await import("@/lib/admin/notification-campaigns/campaign-send-user");
+    const out = await sendCampaignToUser(svcMock(row(false, null)) as never, baseCampaign, "occ-1", "u1", { testSend: true });
+    expect(out.skipReason).not.toBe("marketing_not_opted_in");
+    expect(createNotificationEvent).toHaveBeenCalledTimes(1);
+    expect(evaluateCampaignPushGate).toHaveBeenCalledWith(expect.anything(), "u1", expect.anything(), "notice");
+    // 같은 회원·같은 캠페인이라도 실제 발송(testSend 없음)은 그대로 막힌다
+    createNotificationEvent.mockClear();
+    const real = await sendCampaignToUser(svcMock(row(false, null)) as never, baseCampaign, "occ-1", "u1");
+    expect(real.skipReason).toBe("marketing_not_opted_in");
+    expect(createNotificationEvent).not.toHaveBeenCalled();
+  });
+
   it("공지 캠페인은 그대로 — 동의 판정 없이 알림함 생성", async () => {
     const { sendCampaignToUser } = await import("@/lib/admin/notification-campaigns/campaign-send-user");
     const out = await sendCampaignToUser(
@@ -211,10 +229,16 @@ describe("공지·시스템 — 정상 발송 유지 · 유형 우회는 원본 
     ).toEqual({ ok: false, error: "notice_content_required" });
   });
 
-  it("「이벤트」 분류는 마케팅 유형으로 저장된다 (동의 판정 대상)", async () => {
-    const { campaignTypeForNoticeCategory } = await import("@/lib/admin/notification-campaigns/campaign-list-kind");
-    expect(campaignTypeForNoticeCategory("event")).toBe("marketing");
+  it("「혜택·이벤트」 분류(옛 이벤트·마케팅)는 마케팅 유형으로 저장된다 (동의 판정 대상)", async () => {
+    const { campaignTypeForNoticeCategory, normalizeCampaignNoticeCategory } = await import(
+      "@/lib/admin/notification-campaigns/campaign-list-kind"
+    );
+    expect(campaignTypeForNoticeCategory("benefit")).toBe("marketing");
+    expect(normalizeCampaignNoticeCategory("event")).toBe("benefit");
+    expect(normalizeCampaignNoticeCategory("marketing")).toBe("benefit");
+    expect(campaignTypeForNoticeCategory("update")).toBe("system");
   });
+
 });
 
 describe("HARD LOCK 계약 1~6 유지 (회귀)", () => {

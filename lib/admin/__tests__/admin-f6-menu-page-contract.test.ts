@@ -140,6 +140,8 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "admin-inbox": "components/admin/inbox/AdminInboxPageClient.tsx",
   // 알림
   "cp-notification-engine": "components/admin/notifications/AdminNotificationCampaignsPage.tsx",
+  "notifications-history": "components/admin/notifications/history/AdminNotificationHistoryPage.tsx",
+  "notifications-auto": "components/admin/notifications/auto/AdminNotificationAutoStatusPage.tsx",
   "settings-notifications": "components/admin/settings/AdminNotificationDomainsSettings.tsx",
   "push-devices": "components/admin/push/AdminPushDevicesPage.tsx",
   // 시스템
