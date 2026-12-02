@@ -29,6 +29,7 @@ import {
   CUT_J_J_AMD_4_MESSENGER_TREE,
   CUT_J_J_AMD_4_MOVED_INTO_MESSENGER,
   CUT_J_J_AMD_4_REDIRECTS,
+  CUT_J_TELRING_ROOM_TYPE_REDIRECTS,
   CUT_J_J_AMD_4_REMOVED_SECTIONS,
   CUT_J_J_AMD_4_REPOINTED_LEAVES,
   CUT_J_J_AMD_5_HIDDEN_LEAVES,
@@ -280,6 +281,12 @@ describe("CUT J IA separation hard lock", () => {
       );
       expect(page).toContain(`redirect("${r.to}")`);
     }
+    // telRING SSOT (Owner 2026-12-02): 유형별 옛 목록 주소는 딥링크를 유지한 채 채팅방 목록 한 주소로 이동
+    for (const r of CUT_J_TELRING_ROOM_TYPE_REDIRECTS) {
+      expect(leafPaths).not.toContain(r.from);
+      const page = readFileSync(path.join(ROOT, "app", ...r.from.slice(1).split("/"), "page.tsx"), "utf8");
+      expect(page).toContain(`chatRoomTypeListHref("${r.type}"`);
+    }
   });
 
   it("J-AMD-5 members · promotion · system trees match live menu", () => {
@@ -466,7 +473,8 @@ describe("CUT J IA separation hard lock", () => {
     // + DIPICK 어드민 감사 v2 §9 (Owner 「구현 승인」 2026-12-02): 수수료·정산 › 수수료 무료·감면 1 = 157.
     // − 마켓 재감사 v2 §5 (Owner 「구현 승인」 2026-12-02): 마켓 「채팅 신고」(거래 신고 탭으로) · 메신저 「마켓」(거래 채팅방 한 곳) = 155.
     // + DIPICK 감사 v2 남은 결함 (2026-12-02): 주문 고객 1 · 배달 시간 기준 1 = 157.
-    expect(leaves).toHaveLength(157);
+    // + telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」): 신고·제재 › 채팅 이용 제한 · 설정·점검 › 연락처 동기화 설정 = 159.
+    expect(leaves).toHaveLength(159);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -483,7 +491,8 @@ describe("CUT J IA separation hard lock", () => {
     // + DIPICK 수수료 무료·감면 1 (감사 v2 §9, 2026-12-02) = 157
     // − 마켓 재감사 v2 (2026-12-02): 채팅 신고 · 메신저 마켓 = 155
     // + 주문 고객 · 배달 시간 기준 = 157
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(157);
+    // + telRING SSOT (2026-12-02): 채팅 이용 제한 · 연락처 동기화 설정 = 159
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(159);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 

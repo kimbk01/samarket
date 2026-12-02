@@ -44,6 +44,9 @@ const ROOM_ACTION_LABEL: Record<AdminChatRoomAction, MessageKey> = {
   unarchive_room: "admin_cm_action_unarchive",
   readonly_on: "admin_cm_action_readonly_on",
   readonly_off: "admin_cm_action_readonly_off",
+  // 방 삭제·복구는 비공개 그룹방만 (주문 방은 해당 없음 — 타입 완결용)
+  delete_room: "admin_telring_action_delete_room",
+  restore_room: "admin_telring_action_restore_room",
 };
 
 const ROLE_KEY: Record<AdminStoreOrderChatSenderRole, MessageKey> = {

@@ -16,7 +16,8 @@ export const ADMIN_CHAT_ROOM_DOMAINS = ["general_direct", "group", "trade", "sto
 export type AdminChatRoomDomain = (typeof ADMIN_CHAT_ROOM_DOMAINS)[number];
 export type AdminChatRoomTypeFilter = AdminChatRoomDomain | "all";
 
-export const ADMIN_CHAT_ROOM_STATUSES = ["active", "blocked", "archived"] as const;
+/** telRING SSOT: 정상·정지·보관·읽기 전용·삭제됨 (빈 값 = 삭제됨 제외 전체) */
+export const ADMIN_CHAT_ROOM_STATUSES = ["active", "blocked", "archived", "readonly", "deleted"] as const;
 export type AdminChatRoomStatusFilter = (typeof ADMIN_CHAT_ROOM_STATUSES)[number] | "";
 
 export const ADMIN_CHAT_LIST_DEFAULT_LIMIT = 30;

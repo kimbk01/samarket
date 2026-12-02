@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { chatAdminReasonRequired, requireChatRoomAdminForRow, requireTradeChatAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
+import {
+  chatAdminReasonRequired,
+  requireChatAdmin,
+  requireChatRoomAdminForRow,
+  requireTradeChatAdmin,
+} from "@/lib/admin/chat-admin/chat-admin-guards";
 import {
   CHAT_ADMIN_ACTION_REASON_MIN_LENGTH,
   CHAT_ADMIN_AUDIT_REPORT_ACTION,
@@ -9,7 +14,14 @@ import {
 } from "@/lib/admin/chat-admin/chat-content-access-policy";
 import { CHAT_REPORT_OPEN_STATUSES } from "@/lib/admin/metrics/chat-metrics";
 import { CHAT_REPORT_SOURCES, type ChatReportSource } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
-import { runCmReportActionCas } from "@/lib/admin-community-messenger/admin-chat-moderation-cas";
+import {
+  cmReportSanctionCount,
+  runCmReportActionCas,
+  type CmReportSanctions,
+} from "@/lib/admin-community-messenger/admin-chat-moderation-cas";
+import { isChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { TELRING_ADMIN_ERROR_MESSAGE_KEYS } from "@/lib/admin/chat-admin/telring-admin-error-keys";
+import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { safeNotifyChatReportResult } from "@/lib/admin-chat-reports/notify-chat-report-result";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
@@ -65,8 +77,22 @@ const CHAT_TRADE_REPORT_RPC_DECISION: Partial<Record<CmReportAdminAction, TradeR
  * - 종결 시 신고자·(제재 시) 피신고자에게 결과 알림 (A-7, best-effort).
  *   (예전: 기각이 `reports` 권한 API 를 불러 `chats` 관리자가 403, 레거시 종료가 dismissed→actioned 로 뒤집힘.)
  */
+/** telRING SSOT: `sanctions` 본문 → 제재 묶음 (형식 오류 = null + 400) */
+function parseSanctions(raw: unknown): { ok: true; value: CmReportSanctions | null } | { ok: false } {
+  if (raw == null) return { ok: true, value: null };
+  if (typeof raw !== "object") return { ok: false };
+  const r = raw as { hideMessage?: unknown; blockRoom?: unknown; chatBan?: unknown };
+  let chatBan: CmReportSanctions["chatBan"] = null;
+  if (r.chatBan != null) {
+    const period = (r.chatBan as { period?: unknown }).period;
+    if (!isChatBanPeriod(period)) return { ok: false };
+    chatBan = { period };
+  }
+  return { ok: true, value: { hideMessage: r.hideMessage === true, blockRoom: r.blockRoom === true, chatBan } };
+}
+
 export async function POST(req: NextRequest) {
-  let body: { source?: string; id?: string; action?: string; reason?: string };
+  let body: { source?: string; id?: string; action?: string; reason?: string; sanctions?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -85,18 +111,42 @@ export async function POST(req: NextRequest) {
   if (!isChatAdminReasonValid(reason, CHAT_ADMIN_ACTION_REASON_MIN_LENGTH)) {
     return chatAdminReasonRequired(CHAT_ADMIN_ACTION_REASON_MIN_LENGTH);
   }
+  const parsedSanctions = parseSanctions(body.sanctions);
+  if (!parsedSanctions.ok) return NextResponse.json({ ok: false, error: "invalid_sanctions" }, { status: 400 });
+  const sanctions = parsedSanctions.value;
+  // 제재 묶음은 「처리 완료」 + 앱 채팅방 신고(messenger)만 — 레거시 방은 조치할 수 없다
+  if (cmReportSanctionCount(sanctions) > 0 && (action !== "resolved" || source !== "messenger")) {
+    return NextResponse.json({ ok: false, error: "sanctions_not_allowed" }, { status: 400 });
+  }
 
   if (source === "messenger") {
     const admin = await requireChatRoomAdminForRow("community_messenger_reports", id);
     if (!admin.ok) return admin.response;
+    // 채팅 이용 제한은 회원 전체(일반·그룹·거래 방)에 걸리므로 방 유형 권한(거래·배달)만으로는 안 된다 — `chats` 권한 필요
+    if (sanctions?.chatBan) {
+      const chatsGate = await requireChatAdmin();
+      if (!chatsGate.ok) return chatsGate.response;
+    }
     const result = await runCmReportActionCas(admin.sb, req, {
       reportId: id,
       adminUserId: admin.actor.userId,
       action,
       reason,
+      sanctions,
     });
-    if (!result.ok) return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
-    await safeNotifyChatReportResult(admin.sb, { source, reportId: id, action });
+    if (!result.ok) {
+      const key = TELRING_ADMIN_ERROR_MESSAGE_KEYS[result.error];
+      return NextResponse.json(
+        { ok: false, error: result.error, ...(key ? { message: await adminServerText(key) } : {}) },
+        { status: result.status }
+      );
+    }
+    await safeNotifyChatReportResult(admin.sb, {
+      source,
+      reportId: id,
+      // 신고자 결과 알림은 제재 여부와 같은 문구(처리됨). 피신고자 알림은 기존 규칙대로 방 정지 제재일 때만.
+      action: cmReportSanctionCount(sanctions) > 0 ? (sanctions?.blockRoom ? "sanction_room_block" : "sanction_message_hide") : action,
+    });
     return NextResponse.json({ ok: true });
   }
 

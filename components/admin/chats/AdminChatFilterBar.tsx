@@ -15,6 +15,11 @@ interface AdminChatFilterBarProps {
   searchQuery: string;
   onFiltersChange: (f: AdminChatFilters) => void;
   onSearchChange: (q: string) => void;
+  /**
+   * telRING SSOT (2026-12-02 · 시안 「옛 채팅 기록」): 있으면 상태·신고 필터 대신 「종류(전체·거래·일반)」 하나 —
+   * 옛 기록은 조치할 수 없어 상태 필터가 의미 없다.
+   */
+  legacyKind?: { value: "" | "trade" | "general"; onChange: (v: "" | "trade" | "general") => void };
 }
 
 /**
@@ -26,6 +31,7 @@ export function AdminChatFilterBar({
   searchQuery,
   onFiltersChange,
   onSearchChange,
+  legacyKind,
 }: AdminChatFilterBarProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -39,6 +45,19 @@ export function AdminChatFilterBar({
   };
   return (
     <form onSubmit={submit} className="flex flex-wrap items-center gap-2" data-admin-list-filters="trade-chats">
+      {legacyKind ? (
+        <select
+          aria-label={t("admin_telring_legacy_kind")}
+          value={legacyKind.value}
+          onChange={(e) => legacyKind.onChange(e.target.value as "" | "trade" | "general")}
+          className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-body text-sam-fg"
+        >
+          <option value="">{t("admin_telring_restrictions_filter_all")}</option>
+          <option value="trade">{t("admin_telring_legacy_kind_trade")}</option>
+          <option value="general">{t("admin_telring_legacy_kind_general")}</option>
+        </select>
+      ) : null}
+      {legacyKind ? null : (
       <select
         value={filters.roomStatus}
         onChange={(e) =>
@@ -55,15 +74,18 @@ export function AdminChatFilterBar({
           </option>
         ))}
       </select>
-      <label className="flex cursor-pointer items-center gap-2 sam-text-body text-sam-fg">
-        <input
-          type="checkbox"
-          checked={filters.reportedOnly}
-          onChange={(e) => onFiltersChange({ ...filters, reportedOnly: e.target.checked })}
-          className="rounded border-sam-border"
-        />
-        {t("admin_chat_reported_only")}
-      </label>
+      )}
+      {legacyKind ? null : (
+        <label className="flex cursor-pointer items-center gap-2 sam-text-body text-sam-fg">
+          <input
+            type="checkbox"
+            checked={filters.reportedOnly}
+            onChange={(e) => onFiltersChange({ ...filters, reportedOnly: e.target.checked })}
+            className="rounded border-sam-border"
+          />
+          {t("admin_chat_reported_only")}
+        </label>
+      )}
       <input
         type="text"
         placeholder={t("admin_chat_search_placeholder")}

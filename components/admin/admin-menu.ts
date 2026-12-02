@@ -376,6 +376,9 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "delivery-order-chats-messenger": "admin_menu_chat_rooms_store_order",
   "chat-group": "admin_menu_chat_rooms_group",
   "chat-general": "admin_menu_chat_rooms_general",
+  // telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」)
+  "chat-restrictions": "admin_menu_chat_restrictions",
+  "messenger-contacts": "admin_menu_messenger_contacts",
 
   // Trade family extras (Cut B) · 거래 Admin 설계 v2 §B-2
   "trade-users": "admin_menu_trade_members",
@@ -1110,9 +1113,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
   },
 
   // ── MESSENGER ──────────────────────────────────
-  // J-AMD-4 (Owner-approved O-C12) + 채팅 Admin 설계 v2 §1-3: 긴급도 순 —
-  // 채팅 대시보드 · 신고·제재 · 통화 · 채팅방(전체·거래·배달 주문·일반·그룹) · 시스템.
-  // 거래·배달 주문은 전체채팅의 유형 필터 (같은 CM 목록). 방 상세·레거시 거래 기록은 메뉴 없음.
+  // telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」 · docs/audit/telring-admin-audit-2026-12-02.md §6-1):
+  // 대시보드 · 신고·제재(채팅 신고·채팅 이용 제한) · 채팅방(전체·일반 1:1·그룹·배달 주문) · 통화 · 설정·점검.
+  // 거래 채팅방은 마켓 › 거래 채팅방 한 곳 (마켓 v2 M-1 · Owner 「권장안으로 진행」). 유형 목록은 `?type=`, 옛 `/general`·`/group` 은 이동만.
   {
     key: "messenger",
     title: "",
@@ -1122,7 +1125,39 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         key: "messenger-section-reports",
         title: "",
         children: [
+          // 거래 방 신고만 보는 `?domain=trade` 는 마켓 › 거래 신고 「거래 채팅」 탭 (마켓 v2 R-2)
           { key: "chat-reported", title: "", path: "/admin/chats/reported", status: "done" },
+          { key: "chat-restrictions", title: "", path: "/admin/chats/restrictions", status: "done" },
+        ],
+      },
+      {
+        key: "messenger-section-rooms",
+        title: "",
+        children: [
+          // 방 상세 `/admin/chats/messenger/[id]` 는 `/admin/chats` 접두로 「전체」에 잡힌다.
+          { key: "chat-all", title: "", path: "/admin/chats", status: "done" },
+          {
+            key: "chat-general",
+            title: "",
+            path: "/admin/chats?type=general_direct",
+            matchPaths: ["/admin/chats/general", "/admin/chats/community"],
+            status: "done",
+          },
+          {
+            key: "chat-group",
+            title: "",
+            path: "/admin/chats?type=group",
+            matchPaths: ["/admin/chats/group"],
+            status: "done",
+          },
+          // 마켓 재감사 v2 M-1 + Owner 2026-12-02 「권장안으로 진행」: 거래 채팅방은 마켓 › 거래 채팅방 한 곳 (「전체」의 유형 필터로도 본다).
+          {
+            key: "delivery-order-chats-messenger",
+            title: "",
+            path: "/admin/chats?type=store_order",
+            matchPaths: ["/admin/order-chats?from=messenger"],
+            status: "done",
+          },
         ],
       },
       {
@@ -1139,33 +1174,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         ],
       },
       {
-        key: "messenger-section-rooms",
-        title: "",
-        children: [
-          // 방 상세 `/admin/chats/messenger/[id]` 는 `/admin/chats` 접두로 「전체」에 잡힌다.
-          { key: "chat-all", title: "", path: "/admin/chats", status: "done" },
-          // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 — 마켓 › 거래 채팅방 한 곳 (옛 주소는 그 메뉴 matchPaths).
-          {
-            key: "delivery-order-chats-messenger",
-            title: "",
-            path: "/admin/chats?type=store_order",
-            matchPaths: ["/admin/order-chats?from=messenger"],
-            status: "done",
-          },
-          {
-            key: "chat-general",
-            title: "",
-            path: "/admin/chats/general",
-            matchPaths: ["/admin/chats/community"],
-            status: "done",
-          },
-          { key: "chat-group", title: "", path: "/admin/chats/group", status: "done" },
-        ],
-      },
-      {
         key: "messenger-section-system",
         title: "",
         children: [
+          { key: "messenger-contacts", title: "", path: "/admin/messenger/contacts", status: "done" },
           {
             key: "chat-messenger-perf",
             title: "",

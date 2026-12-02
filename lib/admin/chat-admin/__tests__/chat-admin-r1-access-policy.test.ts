@@ -182,7 +182,6 @@ describe("R1-A permission gate per chat admin route group (source contract)", ()
   it("client chat admin components never import server-only chat guards", () => {
     for (const f of [
       "components/admin/community-messenger/AdminCommunityMessengerDetailPage.tsx",
-      "components/admin/community-messenger/AdminCommunityMessengerPage.tsx",
       "components/admin/chats/AdminChatActionPanel.tsx",
       "components/admin/chats/AdminChatListPage.tsx",
       "components/admin/chats/AdminChatDetailPage.tsx",

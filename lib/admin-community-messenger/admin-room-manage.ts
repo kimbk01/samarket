@@ -1,0 +1,231 @@
+/**
+ * telRING 어드민 방 관리 (Owner 2026-12-02 「설계안과 시안대로 구현」 · `docs/audit/telring-admin-audit-2026-12-02.md` §5·§6-4)
+ * — 방 삭제·삭제 복구(S2) · 그룹 정보 수정(S7) · 그룹에서 내보내기(S8) · 운영 메모 저장 · 조치 뒤 앱 갱신 신호.
+ * 서버 전용. 호출 전 라우트에서 방 권한(`requireChatRoomAdmin`) + 사유 검증을 끝낸다.
+ *
+ * 방 삭제 대상 = **비공개 그룹방만** (모임 방 제외). 근거:
+ * - 1:1 방은 `direct_key` 가 고유 키라, 지우면 두 사람이 다시 대화를 열어도 삭제된 같은 방으로 연결돼 영구히 막힌다
+ *   (`service.ts` 일반 1:1 ensure 가 `deleted_at` 을 보지 않고 같은 방을 돌려줌) → 1:1 은 정지·보관.
+ * - 거래 방은 `product_chats.community_messenger_room_id` 로 거래 기록과 연결, 배달 주문 방은 지우면 주문 쪽이 새 방을 만든다
+ *   (`store-order-chat-service.ts` 의 `.is("deleted_at", null)`) → 정지·보관.
+ * - 앱의 방장 삭제(`community_messenger_delete_private_group`)와 같은 방식 — `deleted_at`·`deleted_by` 표시만, 행·메시지·신고·통화 기록 보존
+ *   (CM 방 영구 삭제는 신고·통화·감시 기록이 CASCADE 로 지워져 만들지 않는다 — 설계 v2 §6-3).
+ */
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
+import { isMoimOwnedRoomRow, MOIM_ROOM_MANAGED_BY_MOIM, MOIM_ROOM_MANAGED_BY_MOIM_STATUS } from "@/lib/admin-community-messenger/moim-room-admin-guard";
+import { publishMessengerRoomBumpAfterMutation } from "@/lib/community-messenger/server/publish-messenger-room-bump";
+import { adminKickGroupMember } from "@/lib/community-messenger/group/group-room-service";
+import { adminGroupEditable, adminGroupKickable, adminRoomDeletable } from "@/lib/admin-community-messenger/admin-room-manage-rules";
+
+export { adminGroupEditable, adminGroupKickable, adminRoomDeletable };
+
+export type ManageResult = { ok: true } | { ok: false; error: string; status: number };
+
+export const ADMIN_GROUP_TITLE_MAX = 120;
+export const ADMIN_GROUP_NOTICE_MAX = 1000;
+export const ADMIN_GROUP_SUMMARY_MAX = 500;
+export const ADMIN_ROOM_MEMO_MAX = 2000;
+
+type RoomRow = {
+  id: string;
+  room_type?: string | null;
+  chat_domain?: string | null;
+  owner_domain?: string | null;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
+  title?: string | null;
+  summary?: string | null;
+  notice_text?: string | null;
+  admin_note?: string | null;
+};
+
+const ROOM_SELECT = "id, room_type, chat_domain, owner_domain, deleted_at, deleted_by, title, summary, notice_text, admin_note";
+
+async function readRoom(sb: SupabaseClient, roomId: string): Promise<RoomRow | null> {
+  const { data } = await sb.from("community_messenger_rooms").select(ROOM_SELECT).eq("id", roomId).maybeSingle();
+  return (data as RoomRow | null) ?? null;
+}
+
+/**
+ * 관리자 조치 성공 직후 — 방을 연 참여자 화면이 다시 불러오도록 서버가 방 갱신 신호를 보낸다
+ * (메신저 계약: mutation 직후 서버만 bump 발행). 실패해도 조치 결과는 바꾸지 않는다.
+ */
+export async function publishAdminRoomChange(input: {
+  roomId: string;
+  adminUserId: string;
+  remove?: boolean;
+}): Promise<void> {
+  try {
+    await publishMessengerRoomBumpAfterMutation({
+      rawRouteRoomId: input.roomId,
+      canonicalRoomId: input.roomId,
+      fromUserId: input.adminUserId,
+      invalidateParticipantLists: true,
+      ...(input.remove
+        ? { listAction: "remove" as const, reason: "group_deleted" as const, skipBadgeTargetBump: true }
+        : {}),
+    });
+  } catch (err) {
+    console.warn("[admin-room-manage] room bump failed", err instanceof Error ? err.message : err);
+  }
+}
+
+export async function runAdminRoomDeleteToggle(
+  sb: SupabaseClient,
+  req: Request,
+  input: { roomId: string; adminUserId: string; reason: string; restore: boolean }
+): Promise<ManageResult> {
+  const before = await readRoom(sb, input.roomId);
+  if (!before) return { ok: false, error: "room_not_found", status: 404 };
+  if (isMoimOwnedRoomRow(before)) return { ok: false, error: MOIM_ROOM_MANAGED_BY_MOIM, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
+  if (!adminRoomDeletable({ roomType: before.room_type, chatDomain: before.chat_domain })) {
+    return { ok: false, error: "room_delete_not_allowed", status: 400 };
+  }
+  const now = new Date().toISOString();
+  if (!input.restore) {
+    if (before.deleted_at) return { ok: false, error: "stale_state", status: 409 };
+    const { count } = await sb
+      .from("community_messenger_reports")
+      .select("id", { count: "exact", head: true })
+      .eq("room_id", input.roomId)
+      .in("status", ["received", "reviewing"]);
+    if ((count ?? 0) > 0) return { ok: false, error: "room_has_open_reports", status: 400 };
+    const { data, error } = await sb
+      .from("community_messenger_rooms")
+      .update({ deleted_at: now, deleted_by: input.adminUserId, updated_at: now })
+      .eq("id", input.roomId)
+      .is("deleted_at", null)
+      .select("id");
+    if (error) return { ok: false, error: error.message, status: 500 };
+    if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
+  } else {
+    if (!before.deleted_at) return { ok: false, error: "stale_state", status: 409 };
+    const { data, error } = await sb
+      .from("community_messenger_rooms")
+      .update({ deleted_at: null, deleted_by: null, updated_at: now })
+      .eq("id", input.roomId)
+      .eq("deleted_at", before.deleted_at)
+      .select("id");
+    if (error) return { ok: false, error: error.message, status: 500 };
+    if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
+  }
+  await appendAdminRouteAudit(sb, req, {
+    actorId: input.adminUserId,
+    targetType: "community_messenger_room",
+    targetId: input.roomId,
+    action: input.restore ? "community_messenger_room.restore_room" : "community_messenger_room.delete_room",
+    before: { deleted_at: before.deleted_at ?? null, deleted_by: before.deleted_by ?? null },
+    after: input.restore
+      ? { deleted_at: null, deleted_by: null, reason: input.reason }
+      : { deleted_at: now, deleted_by: input.adminUserId, reason: input.reason },
+  });
+  await publishAdminRoomChange({ roomId: input.roomId, adminUserId: input.adminUserId, remove: !input.restore });
+  return { ok: true };
+}
+
+export async function runAdminGroupEdit(
+  sb: SupabaseClient,
+  req: Request,
+  input: {
+    roomId: string;
+    adminUserId: string;
+    reason: string;
+    title: string;
+    notice: string;
+    summary: string;
+  }
+): Promise<ManageResult> {
+  const before = await readRoom(sb, input.roomId);
+  if (!before) return { ok: false, error: "room_not_found", status: 404 };
+  if (isMoimOwnedRoomRow(before)) return { ok: false, error: MOIM_ROOM_MANAGED_BY_MOIM, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
+  if (!adminGroupEditable({ roomType: before.room_type })) return { ok: false, error: "not_group_room", status: 400 };
+  if (before.deleted_at) return { ok: false, error: "room_deleted", status: 409 };
+  const title = input.title.trim().slice(0, ADMIN_GROUP_TITLE_MAX);
+  if (!title) return { ok: false, error: "title_required", status: 400 };
+  const notice = input.notice.trim().slice(0, ADMIN_GROUP_NOTICE_MAX);
+  const summary = input.summary.trim().slice(0, ADMIN_GROUP_SUMMARY_MAX);
+  const patch: Record<string, unknown> = {};
+  if (title !== (before.title ?? "")) patch.title = title;
+  if (summary !== (before.summary ?? "")) patch.summary = summary;
+  const now = new Date().toISOString();
+  if (notice !== (before.notice_text ?? "")) {
+    patch.notice_text = notice || null;
+    patch.notice_updated_at = now;
+    // 관리자 계정이 앱에 드러나지 않게 — 수정자는 비운다 (누가 바꿨는지는 감사 기록)
+    patch.notice_updated_by = null;
+  }
+  if (Object.keys(patch).length === 0) return { ok: false, error: "content_required", status: 400 };
+  patch.updated_at = now;
+  let q = sb.from("community_messenger_rooms").update(patch).eq("id", input.roomId);
+  q = before.title == null ? q.is("title", null) : q.eq("title", before.title);
+  const { data, error } = await q.select("id");
+  if (error) return { ok: false, error: error.message, status: 500 };
+  if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
+  await appendAdminRouteAudit(sb, req, {
+    actorId: input.adminUserId,
+    targetType: "community_messenger_room",
+    targetId: input.roomId,
+    action: "community_messenger_room.edit_group",
+    before: { title: before.title ?? null, summary: before.summary ?? null, notice_text: before.notice_text ?? null },
+    after: { ...patch, reason: input.reason },
+  });
+  await publishAdminRoomChange({ roomId: input.roomId, adminUserId: input.adminUserId });
+  return { ok: true };
+}
+
+export async function runAdminGroupKick(
+  sb: SupabaseClient,
+  req: Request,
+  input: { roomId: string; adminUserId: string; reason: string; targetUserId: string }
+): Promise<ManageResult> {
+  const before = await readRoom(sb, input.roomId);
+  if (!before) return { ok: false, error: "room_not_found", status: 404 };
+  if (isMoimOwnedRoomRow(before)) return { ok: false, error: MOIM_ROOM_MANAGED_BY_MOIM, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
+  if (!adminGroupKickable({ roomType: before.room_type })) return { ok: false, error: "not_group_room", status: 400 };
+  const r = await adminKickGroupMember({
+    adminUserId: input.adminUserId,
+    roomId: input.roomId,
+    targetUserId: input.targetUserId,
+  });
+  if (!r.ok) {
+    const status = r.error === "cannot_kick_owner" || r.error === "bad_target" ? 400 : r.error === "target_not_found" ? 409 : 400;
+    return { ok: false, error: r.error, status };
+  }
+  await appendAdminRouteAudit(sb, req, {
+    actorId: input.adminUserId,
+    targetType: "community_messenger_room",
+    targetId: input.roomId,
+    action: "community_messenger_room.kick_member",
+    before: { member_user_id: input.targetUserId },
+    after: { member_user_id: input.targetUserId, left: true, reason: input.reason },
+  });
+  return { ok: true };
+}
+
+/** 운영 메모 저장 — `admin_note` 는 메모 전용 (조치 사유는 `audit_logs` 에만 남는다). 사유 입력 없음. */
+export async function runAdminRoomMemoSave(
+  sb: SupabaseClient,
+  req: Request,
+  input: { roomId: string; adminUserId: string; memo: string }
+): Promise<ManageResult> {
+  const before = await readRoom(sb, input.roomId);
+  if (!before) return { ok: false, error: "room_not_found", status: 404 };
+  const memo = input.memo.trim().slice(0, ADMIN_ROOM_MEMO_MAX);
+  if (memo === (before.admin_note ?? "")) return { ok: true };
+  const { error } = await sb
+    .from("community_messenger_rooms")
+    .update({ admin_note: memo })
+    .eq("id", input.roomId);
+  if (error) return { ok: false, error: error.message, status: 500 };
+  await appendAdminRouteAudit(sb, req, {
+    actorId: input.adminUserId,
+    targetType: "community_messenger_room",
+    targetId: input.roomId,
+    action: "community_messenger_room.memo_save",
+    before: { admin_note: before.admin_note ?? null },
+    after: { admin_note: memo },
+  });
+  return { ok: true };
+}

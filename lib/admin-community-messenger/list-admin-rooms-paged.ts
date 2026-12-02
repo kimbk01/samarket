@@ -6,6 +6,7 @@
  * Server-only (service-role client) — client 컴포넌트에서 import 금지.
  */
 
+import { STORE_ORDER_CHAT_CLOSED_STATUSES } from "@/lib/community-messenger/server/assert-messenger-room-send-allowed";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { chatActiveWindowFromIso, chatIdleCutoffIso } from "@/lib/admin/metrics/chat-metrics";
@@ -32,8 +33,18 @@ export type AdminChatRoomListRow = {
   lastMessageAt: string;
   createdAt: string;
   openReportCount: number;
+  /** telRING SSOT: 사용자(방장) 또는 관리자가 삭제한 방 (`deleted_at`) — 상태 「삭제됨」 */
+  isDeleted: boolean;
+  deletedAt: string;
+  /** telRING SSOT: 주문이 끝나 대화가 닫힌 배달 주문 방 (전송 검사와 같은 주문 상태 집합) */
+  chatClosed: boolean;
   /** 연결 대상 (설계 §3-4): 거래 = 상품, 배달 = 주문번호·매장 */
-  linked: { kind: "trade"; postId: string; title: string } | { kind: "store_order"; orderId: string; orderNo: string; storeName: string } | null;
+  linked:
+    | { kind: "trade"; postId: string; title: string }
+    | { kind: "store_order"; orderId: string; orderNo: string; storeName: string; orderStatus: string }
+    /** telRING SSOT: 모임에 딸린 그룹방 (`owner_domain='moim'`) */
+    | { kind: "moim" }
+    | null;
 };
 
 export type AdminChatRoomListPage = {
@@ -47,7 +58,7 @@ export type AdminChatRoomListPage = {
 export type AdminChatRoomListPaging = { offset?: number | null };
 
 const ROOM_SELECT =
-  "id, chat_domain, room_type, room_status, is_readonly, title, created_by, owner_user_id, domain_identity_key, direct_key, last_message_type, last_message_at, created_at";
+  "id, chat_domain, room_type, room_status, is_readonly, title, created_by, owner_user_id, domain_identity_key, direct_key, last_message_type, last_message_at, created_at, deleted_at, owner_domain";
 
 /** URL 길이 보호 — `id.in.(…)` 후보 상한. */
 const MAX_ID_CANDIDATES = 300;
@@ -67,6 +78,8 @@ type RoomRow = {
   last_message_type: string | null;
   last_message_at: string | null;
   created_at: string | null;
+  deleted_at?: string | null;
+  owner_domain?: string | null;
 };
 
 const s = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -163,7 +176,7 @@ async function loadLinkedTargets(
       ? sb.from(POSTS_TABLE_READ).select("id, title").in("id", postIds)
       : Promise.resolve({ data: [] as Array<{ id: string; title?: string | null }> }),
     storeOrderRooms.length
-      ? sb.from("store_orders").select("id, order_no, store_id, community_messenger_room_id").in("community_messenger_room_id", storeOrderRooms)
+      ? sb.from("store_orders").select("id, order_no, store_id, order_status, community_messenger_room_id").in("community_messenger_room_id", storeOrderRooms)
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
   ]);
   const titleById = new Map<string, string>();
@@ -171,12 +184,21 @@ async function loadLinkedTargets(
   for (const [roomId, postId] of postByRoom) {
     out.set(roomId, { kind: "trade", postId, title: titleById.get(postId) ?? "" });
   }
-  type OrderRow = { id: string; order_no?: string | null; store_id?: string | null; community_messenger_room_id?: string | null };
+  type OrderRow = {
+    id: string;
+    order_no?: string | null;
+    store_id?: string | null;
+    order_status?: string | null;
+    community_messenger_room_id?: string | null;
+  };
   const orderRows = [...((ordersByFk.data ?? []) as OrderRow[])];
   const fkRoomIds = new Set(orderRows.map((o) => s(o.community_messenger_room_id)));
   const missingOrderIds = [...orderByRoom.entries()].filter(([roomId]) => !fkRoomIds.has(roomId)).map(([, id]) => id);
   if (missingOrderIds.length) {
-    const more = await sb.from("store_orders").select("id, order_no, store_id, community_messenger_room_id").in("id", missingOrderIds);
+    const more = await sb
+      .from("store_orders")
+      .select("id, order_no, store_id, order_status, community_messenger_room_id")
+      .in("id", missingOrderIds);
     orderRows.push(...((more.data ?? []) as OrderRow[]));
   }
   const storeIds = [...new Set(orderRows.map((o) => s(o.store_id)).filter(Boolean))];
@@ -194,6 +216,7 @@ async function loadLinkedTargets(
         orderId: o.id,
         orderNo: s(o.order_no),
         storeName: storeName.get(s(o.store_id)) ?? "",
+        orderStatus: s(o.order_status),
       });
     }
   }
@@ -276,7 +299,13 @@ export async function listAdminChatRoomsPaged(
     .order("id", { ascending: false });
   rq = offsetMode ? rq.range(offset, offset + limit - 1) : rq.limit(limit + 1);
   if (query.type !== "all") rq = rq.eq("chat_domain", query.type);
-  if (query.status) rq = rq.eq("room_status", query.status);
+  // telRING SSOT: 삭제됨은 「삭제됨」 필터에서만 (대시보드와 같은 기준 — 기본 목록은 삭제된 방 제외)
+  if (query.status === "deleted") rq = rq.not("deleted_at", "is", null);
+  else {
+    rq = rq.is("deleted_at", null);
+    if (query.status === "readonly") rq = rq.eq("is_readonly", true);
+    else if (query.status) rq = rq.eq("room_status", query.status);
+  }
   // 대시보드 지표와 같은 경계 (마닐라 자정 기준) — chat-metrics 의 같은 함수.
   if (query.activity === "7d") rq = rq.gte("last_message_at", chatActiveWindowFromIso());
   if (query.idleDays > 0) rq = rq.lt("last_message_at", chatIdleCutoffIso(new Date(), query.idleDays));
@@ -365,7 +394,13 @@ export async function listAdminChatRoomsPaged(
       lastMessageAt: s(room.last_message_at),
       createdAt: s(room.created_at),
       openReportCount: reportCount.get(room.id) ?? 0,
-      linked: linkedByRoom.get(room.id) ?? null,
+      isDeleted: Boolean(s(room.deleted_at)),
+      deletedAt: s(room.deleted_at),
+      chatClosed: (() => {
+        const l = linkedByRoom.get(room.id);
+        return l?.kind === "store_order" && STORE_ORDER_CHAT_CLOSED_STATUSES.has(l.orderStatus);
+      })(),
+      linked: linkedByRoom.get(room.id) ?? (room.owner_domain === "moim" ? { kind: "moim" as const } : null),
     };
   });
   return offsetMode ? { rows, nextCursor, total } : { rows, nextCursor };

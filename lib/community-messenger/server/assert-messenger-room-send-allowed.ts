@@ -13,8 +13,10 @@ import { assertActiveGroupMembershipIfGroup } from "@/lib/community-messenger/gr
 import { assertDirectRoomCommunicationNotBlocked } from "@/lib/community-messenger/direct-room-communication-gate";
 import { shouldApplyCommunityDirectSocialBlockGate } from "@/lib/community-messenger/server/community-direct-social-block-gate";
 import { loadActiveTradeRestriction } from "@/lib/trade/trade-activity-restriction-core";
+import { chatBanAppliesToRoom, loadActiveChatBan } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 
-const STORE_ORDER_CHAT_CLOSED_STATUSES = new Set([
+/** 주문이 끝나 대화가 닫히는 주문 상태 — 어드민 「대화 가능 여부」 표시도 같은 집합을 읽는다. */
+export const STORE_ORDER_CHAT_CLOSED_STATUSES: ReadonlySet<string> = new Set([
   "completed",
   "cancelled",
   "COMPLETED",
@@ -39,6 +41,8 @@ export type MessengerSendGuardError =
   | "trade_sender_left"
   | "trade_seller_closed"
   | "trade_restricted"
+  /** telRING 채팅 이용 제한 (`sanctions.chat_ban`) — 일반 1:1·그룹·거래 방 */
+  | "chat_restricted"
   | "store_order_chat_closed";
 
 /**
@@ -81,7 +85,7 @@ export async function assertMessengerRoomSendAllowed(input: {
   if (!userId || !roomId) return { ok: false, error: "room_not_found" };
 
   // 1) 참여 여부 + 방 상태 + 거래/주문 메타를 한 번에 로드
-  const [{ data: roomRow }, { data: partRow }, { data: pcRow }, { data: orderRow }] = await Promise.all([
+  const [{ data: roomRow }, { data: partRow }, { data: pcRow }, { data: orderRow }, activeChatBan] = await Promise.all([
     sb
       .from("community_messenger_rooms")
       .select("id, room_type, room_status, is_readonly, deleted_at, chat_domain, direct_key, domain_identity_key, domain_identity")
@@ -105,6 +109,8 @@ export async function assertMessengerRoomSendAllowed(input: {
       .eq("community_messenger_room_id", roomId)
       .limit(1)
       .maybeSingle(),
+    // telRING 채팅 이용 제한 — 같은 병렬 묶음에서 1회 조회 (오류 시 허용)
+    loadActiveChatBan(sb as SupabaseClient, userId),
   ]);
 
   if (!roomRow) return { ok: false, error: "room_not_found" };
@@ -147,6 +153,11 @@ export async function assertMessengerRoomSendAllowed(input: {
     });
     if (!blk.ok) return { ok: false, error: blk.error };
     readmitPeerUserId = blk.readmitPeerUserId ?? null;
+  }
+
+  // 3-b) 채팅 이용 제한 (관리자 제재) — 배달 주문 방 제외
+  if (activeChatBan && chatBanAppliesToRoom({ chatDomain, hasStoreOrderLink: Boolean(orderRow) })) {
+    return { ok: false, error: "chat_restricted" };
   }
 
   // 4) 거래 상태 (product_chats)

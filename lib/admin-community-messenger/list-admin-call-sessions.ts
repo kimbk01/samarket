@@ -53,7 +53,21 @@ export type AdminChatCallAuditRow = {
 /** 쪽 번호 모드(`offset` 지정)에서만 `total` (조건에 맞는 전체 건수, `count: "exact"`). */
 export type AdminChatCallsPage =
   | { tab: "active" | "records"; rows: AdminChatCallRow[]; nextCursor: string | null; total?: number }
-  | { tab: "audits"; rows: AdminChatCallAuditRow[]; nextCursor: string | null; total?: number };
+  | {
+      tab: "audits";
+      rows: AdminChatCallAuditRow[];
+      nextCursor: string | null;
+      total?: number;
+      /** telRING SSOT: 강제 종료 분석을 이 탭 카드 1개로 (옛 `/calls/analysis` 중복 화면 대체) */
+      summary?: AdminChatForceEndSummary;
+    };
+
+export type AdminChatForceEndSummary = {
+  total: number;
+  lastAt: string | null;
+  byReason: Array<{ code: string; count: number }>;
+  byAdmin: Array<{ label: string; count: number }>;
+};
 
 /**
  * R7 목록 표준 — `offset` 을 주면 keyset·진행 중 상한(ADMIN_CHAT_ACTIVE_CALLS_MAX) 대신
@@ -146,6 +160,27 @@ async function listSessions(sb: Sb, query: AdminChatCallsQuery, paging?: AdminCh
       : Promise.resolve({ data: [] as Array<{ session_id: string }> }),
   ]);
   const titleById = new Map(((rooms.data ?? []) as Array<{ id: string; title?: string | null }>).map((r) => [r.id, s(r.title)]));
+  // telRING SSOT: 제목 없는 방(1:1·거래·주문) = 채팅방 목록과 같이 참여자 이름 (예전: 「이름 없는 채팅방」)
+  const untitled = roomIds.filter((id) => !titleById.get(id));
+  if (untitled.length) {
+    const { data: parts2 } = await sb
+      .from("community_messenger_participants")
+      .select("room_id, user_id")
+      .in("room_id", untitled);
+    const pRows = (parts2 ?? []) as Array<{ room_id: string; user_id: string }>;
+    const nameLabels = await labelsFor(sb, pRows.map((p) => p.user_id));
+    const byRoom = new Map<string, string[]>();
+    for (const p of pRows) {
+      const list = byRoom.get(p.room_id) ?? [];
+      const label = nameLabels.get(p.user_id);
+      if (label) list.push(label);
+      byRoom.set(p.room_id, list);
+    }
+    for (const id of untitled) {
+      const names = (byRoom.get(id) ?? []).slice(0, 2).join(", ");
+      if (names) titleById.set(id, names);
+    }
+  }
   const partCount = new Map<string, number>();
   for (const p of (parts.data ?? []) as Array<{ session_id: string }>) {
     partCount.set(p.session_id, (partCount.get(p.session_id) ?? 0) + 1);
@@ -213,7 +248,38 @@ async function listForceEndAudits(sb: Sb, query: AdminChatCallsQuery, paging?: A
       note: s(after.adminNote) || s(before.adminNote),
     };
   });
-  return paging ? { tab: "audits", rows, nextCursor, total } : { tab: "audits", rows, nextCursor };
+  const summary = await loadForceEndSummary(sb);
+  return paging ? { tab: "audits", rows, nextCursor, total, summary } : { tab: "audits", rows, nextCursor, summary };
+}
+
+/** 강제 종료 사유별·관리자별 집계 (최근 500건 기준 — 운영 누적 2건, 2026-12-02). */
+async function loadForceEndSummary(sb: Sb): Promise<AdminChatForceEndSummary> {
+  const { data } = await sb
+    .from("audit_logs")
+    .select("actor_id, after_json, before_json, created_at")
+    .eq("action", ADMIN_FORCE_END_AUDIT_ACTION)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  const rows = (data ?? []) as Array<Record<string, unknown>>;
+  const reason = new Map<string, number>();
+  const admin = new Map<string, number>();
+  for (const r of rows) {
+    const after = (r.after_json ?? {}) as Record<string, unknown>;
+    const before = (r.before_json ?? {}) as Record<string, unknown>;
+    const code = s(after.reasonCode) || s(before.reasonCode) || "unknown";
+    reason.set(code, (reason.get(code) ?? 0) + 1);
+    const actor = s(r.actor_id);
+    if (actor) admin.set(actor, (admin.get(actor) ?? 0) + 1);
+  }
+  const labels = await labelsFor(sb, [...admin.keys()]);
+  return {
+    total: rows.length,
+    lastAt: rows[0] ? s(rows[0].created_at) || null : null,
+    byReason: [...reason.entries()].map(([code, count]) => ({ code, count })).sort((a, b) => b.count - a.count),
+    byAdmin: [...admin.entries()]
+      .map(([id, count]) => ({ label: labels.get(id) || id.slice(0, 8), count }))
+      .sort((a, b) => b.count - a.count),
+  };
 }
 
 export async function listAdminChatCalls(query: AdminChatCallsQuery, paging?: AdminChatCallsPaging): Promise<AdminChatCallsPage> {

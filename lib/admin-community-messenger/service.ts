@@ -7,6 +7,8 @@ import { syncRoomAfterAdminMessageVisibility } from "@/lib/admin-community-messe
 import { MOIM_ROOM_MANAGED_BY_MOIM, rejectsMoimRoomAdminAction } from "@/lib/admin-community-messenger/moim-room-admin-guard";
 import { resolveMoimRooms } from "@/lib/admin/moim/moim-room-ref.server";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
+import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
+import { resolveAdminRoomSendState, type AdminRoomSendState } from "@/lib/admin-community-messenger/admin-room-send-state";
 import {
   ADMIN_FORCE_END_REASON_PREFIX,
 } from "@/lib/community-messenger/call-authority/call-terminal-reason-authority";
@@ -71,6 +73,10 @@ type RoomRow = {
   chat_domain?: string | null;
   domain_identity_key?: string | null;
   direct_key?: string | null;
+  deleted_at?: string | null;
+  deleted_by?: string | null;
+  notice_text?: string | null;
+  owner_domain?: string | null;
 };
 
 type ParticipantRow = {
@@ -81,6 +87,8 @@ type ParticipantRow = {
   unread_count: number | null;
   joined_at: string | null;
   last_read_at?: string | null;
+  store_order_role?: string | null;
+  left_at?: string | null;
 };
 
 type RequestRow = {
@@ -323,7 +331,37 @@ export type AdminCommunityMessengerRoomDetail = {
     chatDomain: string;
     domainIdentityKey: string;
     directKey: string;
+    /** telRING SSOT: 삭제 시각·주체 (방장 = 앱에서 삭제 / 관리자 = 어드민 삭제) */
+    deletedAt: string | null;
+    deletedBy: "admin" | "owner" | null;
+    noticeText: string;
+    isMoimRoom: boolean;
   };
+  /** telRING SSOT: 대화 가능 여부 (앱 전송 검사와 같은 판정) */
+  sendState: AdminRoomSendState;
+  /** telRING SSOT: 거래·주문 정보 (방 소개 JSON 대신 실제 데이터) */
+  domainInfo:
+    | {
+        kind: "trade";
+        postId: string | null;
+        title: string;
+        price: number | null;
+        postStatus: string;
+        flow: string;
+        sellerUserId: string | null;
+        buyerUserId: string | null;
+      }
+    | {
+        kind: "store_order";
+        orderId: string;
+        orderNo: string;
+        storeId: string | null;
+        storeName: string;
+        orderStatus: string;
+        amount: number | null;
+        fulfillmentType: string;
+      }
+    | null;
   /** R1-B: 주문·거래 도메인 역링크 (없으면 null 필드) */
   domainRef: AdminCmRoomDomainRef;
   /** R5 D23·D5: 모임 방·일정 방이면 그 모임 (아니면 null) — 화면은 방 차단·보관·읽기 전용 버튼 대신 「모임 어드민에서」 안내 */
@@ -333,6 +371,11 @@ export type AdminCommunityMessengerRoomDetail = {
     userId: string;
     label: string;
     role: "owner" | "admin" | "member";
+    /** telRING SSOT: 화면 역할 — 그룹 owner·admin·member / 거래 seller·buyer / 배달 주문 customer·store_owner */
+    displayRole: string;
+    leftAt: string | null;
+    /** 유효한 채팅 이용 제한 (없으면 null) */
+    chatBan: { id: string; endAt: string | null } | null;
     unreadCount: number;
     joinedAt: string | null;
     lastReadAt: string | null;
@@ -906,13 +949,157 @@ async function resolveAdminCmRoomDomainRef(room: RoomRow): Promise<AdminCmRoomDo
   return ref;
 }
 
+/**
+ * telRING SSOT — 방 상세의 거래·주문 정보 · 참여자 화면 역할 · 채팅 이용 제한 (방 단위 1회씩 조회).
+ * 실패해도 상세는 연다 (보조 정보).
+ */
+async function loadAdminRoomDomainContext(
+  room: RoomRow,
+  domainRef: AdminCmRoomDomainRef,
+  participants: ParticipantRow[]
+): Promise<{
+  domainInfo: AdminCommunityMessengerRoomDetail["domainInfo"];
+  trade: { flow: string; mode: string; sellerLeft: boolean; buyerLeft: boolean } | null;
+  displayRole: (p: ParticipantRow) => string;
+  chatBans: Map<string, { id: string; endAt: string | null }>;
+}> {
+  const client = sb() as any;
+  let domainInfo: AdminCommunityMessengerRoomDetail["domainInfo"] = null;
+  let trade: { flow: string; mode: string; sellerLeft: boolean; buyerLeft: boolean } | null = null;
+  let sellerId: string | null = null;
+  let buyerId: string | null = null;
+  const chatBans = new Map<string, { id: string; endAt: string | null }>();
+  const userIds = participants.map((p) => p.user_id).filter(Boolean);
+  try {
+    const nowIso = new Date().toISOString();
+    const [pcRes, orderRes, banRes] = await Promise.all([
+      domainRef.domain === "trade"
+        ? client
+            .from("product_chats")
+            .select("post_id, seller_id, buyer_id, trade_flow_status, chat_mode, seller_left_at, buyer_left_at")
+            .eq("community_messenger_room_id", room.id)
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+      domainRef.domain === "store_order"
+        ? domainRef.storeOrderId
+          ? client
+              .from("store_orders")
+              .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
+              .eq("id", domainRef.storeOrderId)
+              .maybeSingle()
+          : client
+              .from("store_orders")
+              .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
+              .eq("community_messenger_room_id", room.id)
+              .limit(1)
+              .maybeSingle()
+        : Promise.resolve({ data: null }),
+      userIds.length
+        ? client
+            .from("sanctions")
+            .select("id, user_id, end_at")
+            .in("user_id", userIds)
+            .eq("sanction_type", "chat_ban")
+            .eq("scope", "platform")
+            .is("revoked_at", null)
+            .or(`end_at.is.null,end_at.gt.${nowIso}`)
+        : Promise.resolve({ data: [] }),
+    ]);
+    for (const b of (banRes.data ?? []) as Array<{ id: string; user_id: string; end_at: string | null }>) {
+      if (!chatBans.has(b.user_id)) chatBans.set(b.user_id, { id: b.id, endAt: b.end_at ?? null });
+    }
+    const pc = pcRes.data as {
+      post_id?: string | null;
+      seller_id?: string | null;
+      buyer_id?: string | null;
+      trade_flow_status?: string | null;
+      chat_mode?: string | null;
+      seller_left_at?: string | null;
+      buyer_left_at?: string | null;
+    } | null;
+    if (domainRef.domain === "trade") {
+      const postId = t(pc?.post_id) || domainRef.tradePostId || null;
+      sellerId = t(pc?.seller_id) || null;
+      buyerId = t(pc?.buyer_id) || null;
+      type PostRow = { title?: string | null; price?: number | string | null; status?: string | null };
+      let post: PostRow | null = null;
+      if (postId) {
+        const { data } = await client.from(POSTS_TABLE_READ).select("title, price, status").eq("id", postId).maybeSingle();
+        post = (data as PostRow | null) ?? null;
+      }
+      if (pc) {
+        trade = {
+          flow: t(pc.trade_flow_status) || "chatting",
+          mode: t(pc.chat_mode) || "open",
+          sellerLeft: Boolean(t(pc.seller_left_at)),
+          buyerLeft: Boolean(t(pc.buyer_left_at)),
+        };
+      }
+      domainInfo = {
+        kind: "trade",
+        postId,
+        title: t(post?.title),
+        price: post?.price == null ? null : Number(post.price),
+        postStatus: t(post?.status),
+        flow: trade?.flow ?? "",
+        sellerUserId: sellerId,
+        buyerUserId: buyerId,
+      };
+    }
+    const order = orderRes.data as {
+      id?: string;
+      order_no?: string | null;
+      store_id?: string | null;
+      order_status?: string | null;
+      payment_amount?: number | null;
+      total_amount?: number | null;
+      fulfillment_type?: string | null;
+    } | null;
+    if (domainRef.domain === "store_order" && order?.id) {
+      let storeName = "";
+      if (order.store_id) {
+        const { data } = await client.from("stores").select("store_name").eq("id", order.store_id).maybeSingle();
+        storeName = t((data as { store_name?: string | null } | null)?.store_name);
+      }
+      const amountRaw = order.payment_amount ?? order.total_amount;
+      domainInfo = {
+        kind: "store_order",
+        orderId: order.id,
+        orderNo: t(order.order_no),
+        storeId: t(order.store_id) || null,
+        storeName,
+        orderStatus: t(order.order_status),
+        amount: amountRaw == null ? null : Number(amountRaw),
+        fulfillmentType: t(order.fulfillment_type),
+      };
+    }
+  } catch {
+    /* 보조 정보 — 실패해도 상세는 연다 */
+  }
+  const displayRole = (p: ParticipantRow): string => {
+    if (domainRef.domain === "store_order") {
+      const r = t(p.store_order_role);
+      return r === "owner" ? "store_owner" : r === "customer" ? "customer" : p.role;
+    }
+    if (domainRef.domain === "trade") {
+      if (sellerId && p.user_id === sellerId) return "seller";
+      if (buyerId && p.user_id === buyerId) return "buyer";
+      return "member";
+    }
+    if (room.room_type === "direct") return "member";
+    return p.role;
+  };
+  return { domainInfo, trade, displayRole, chatBans };
+}
+
 export async function getAdminCommunityMessengerRoomDetail(
   roomId: string
 ): Promise<AdminCommunityMessengerRoomDetail | null> {
   const { data: roomData } = await (sb() as any)
     .from("community_messenger_rooms")
     .select(
-      "id, room_type, room_status, visibility, join_policy, is_readonly, title, summary, avatar_url, created_by, owner_user_id, member_limit, is_discoverable, password_hash, last_message, last_message_at, last_message_type, created_at, updated_at, admin_note, moderated_by, moderated_at, chat_domain, domain_identity_key, direct_key, owner_domain"
+      "id, room_type, room_status, visibility, join_policy, is_readonly, title, summary, avatar_url, created_by, owner_user_id, member_limit, is_discoverable, password_hash, last_message, last_message_at, last_message_type, created_at, updated_at, admin_note, moderated_by, moderated_at, chat_domain, domain_identity_key, direct_key, owner_domain, deleted_at, deleted_by, notice_text"
     )
     .eq("id", roomId)
     .maybeSingle();
@@ -932,14 +1119,15 @@ export async function getAdminCommunityMessengerRoomDetail(
   const [{ data: participantData }, messagePage, { data: callData }, { data: reportData }, { data: sessionData }, { data: sessionParticipantData }, { data: auditData }] = await Promise.all([
     (sb() as any)
       .from("community_messenger_participants")
-      .select("id, room_id, user_id, role, unread_count, joined_at, last_read_at")
+      .select("id, room_id, user_id, role, unread_count, joined_at, last_read_at, store_order_role, left_at")
       .eq("room_id", roomId),
     queryAdminCmMessagePage<MessageRow>(sb() as any, { roomId, select: ADMIN_CM_MESSAGE_SELECT }),
+    // telRING SSOT: 통화 기록 = 통화 세션 (통화 기록·강제 종료 화면과 같은 시간 기준)
     (sb() as any)
-      .from("community_messenger_call_logs")
-      .select("id, session_id, room_id, caller_user_id, peer_user_id, call_kind, status, duration_seconds, started_at, ended_at, created_at")
+      .from("community_messenger_call_sessions")
+      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, ended_reason, created_at, answered_at, ended_at")
       .eq("room_id", roomId)
-      .order("started_at", { ascending: false })
+      .order("created_at", { ascending: false })
       .limit(80),
     (sb() as any)
       .from("community_messenger_reports")
@@ -971,7 +1159,7 @@ export async function getAdminCommunityMessengerRoomDetail(
 
   const participants = (participantData ?? []) as ParticipantRow[];
   const messages = messagePage.ok ? messagePage.rows : [];
-  const calls = (callData ?? []) as CallRow[];
+  const callSessionRows = (callData ?? []) as Array<CallSessionRow & { ended_reason?: string | null }>;
   const reports = (reportData ?? []) as ReportRow[];
   const sessions = (sessionData ?? []) as CallSessionRow[];
   const sessionParticipants = (sessionParticipantData ?? []) as CallSessionParticipantRow[];
@@ -985,7 +1173,8 @@ export async function getAdminCommunityMessengerRoomDetail(
     room.moderated_by ?? "",
     ...participants.map((participant) => participant.user_id),
     ...messages.map((message) => message.sender_id ?? ""),
-    ...calls.flatMap((call) => [call.caller_user_id, call.peer_user_id ?? ""]),
+    ...callSessionRows.flatMap((call) => [call.initiator_user_id, call.recipient_user_id ?? ""]),
+    room.deleted_by ?? "",
     ...sessions.flatMap((session) => [session.initiator_user_id, session.recipient_user_id ?? ""]),
     ...sessionParticipants.map((participant) => participant.user_id),
     ...reports.flatMap((report) => [report.reported_user_id ?? "", report.reporter_user_id, report.assigned_admin_id ?? ""]),
@@ -994,7 +1183,6 @@ export async function getAdminCommunityMessengerRoomDetail(
   const profileMap = await getProfileMap(profileIds);
   const summary = mapRoomSummary(room, participants, profileMap, await adminServerLanguage());
   const roomMap = new Map([[room.id, summary]]);
-  const sessionMap = new Map(sessions.map((session) => [session.id, session]));
   const participantsBySession = new Map<string, CallSessionParticipantRow[]>();
   for (const participant of sessionParticipants) {
     const list = participantsBySession.get(participant.session_id) ?? [];
@@ -1008,6 +1196,12 @@ export async function getAdminCommunityMessengerRoomDetail(
   }
 
   const domainRef = await resolveAdminCmRoomDomainRef(room);
+  const ctx = await loadAdminRoomDomainContext(room, domainRef, participants);
+  const deletedBy: "admin" | "owner" | null = room.deleted_at
+    ? room.deleted_by && (room.deleted_by === room.owner_user_id || room.deleted_by === room.created_by)
+      ? "owner"
+      : "admin"
+    : null;
   const detail: AdminCommunityMessengerRoomDetail = {
     room: {
       ...summary,
@@ -1018,7 +1212,20 @@ export async function getAdminCommunityMessengerRoomDetail(
       chatDomain: t(room.chat_domain) || domainRef.domain,
       domainIdentityKey: t(room.domain_identity_key),
       directKey: t(room.direct_key),
+      deletedAt: room.deleted_at ?? null,
+      deletedBy,
+      noticeText: t(room.notice_text),
+      isMoimRoom: t(room.owner_domain) === "moim" || moimRef != null,
     },
+    sendState: resolveAdminRoomSendState({
+      deletedAt: room.deleted_at ?? null,
+      deletedBy,
+      roomStatus: t(room.room_status) || "active",
+      isReadonly: room.is_readonly === true,
+      trade: ctx.trade,
+      orderStatus: ctx.domainInfo?.kind === "store_order" ? ctx.domainInfo.orderStatus : null,
+    }),
+    domainInfo: ctx.domainInfo,
     domainRef,
     moimRef,
     participants: participants.map((participant) => ({
@@ -1026,6 +1233,9 @@ export async function getAdminCommunityMessengerRoomDetail(
       userId: participant.user_id,
       label: labelForProfile(profileMap.get(participant.user_id), participant.user_id),
       role: participant.role,
+      displayRole: ctx.displayRole(participant),
+      leftAt: participant.left_at ?? null,
+      chatBan: ctx.chatBans.get(participant.user_id) ?? null,
       unreadCount: Number(participant.unread_count ?? 0),
       joinedAt: participant.joined_at ?? null,
       lastReadAt: participant.last_read_at ?? null,
@@ -1034,7 +1244,27 @@ export async function getAdminCommunityMessengerRoomDetail(
       mapAdminMessageItem(message, profileMap, reportCountByMessageId.get(message.id) ?? 0)
     ),
     messagesHasMore: messagePage.ok ? messagePage.hasMore : false,
-    calls: calls.map((call) => mapCallLog(call, roomMap, profileMap, sessionMap, participantsBySession)),
+    calls: callSessionRows.map((call): AdminCommunityMessengerCallLog => {
+      const answered = t(call.answered_at) || null;
+      const ended = t(call.ended_at) || null;
+      const dur = answered && ended ? Math.max(0, Math.round((Date.parse(ended) - Date.parse(answered)) / 1000)) : 0;
+      return {
+        id: call.id,
+        sessionId: call.id,
+        roomId: call.room_id,
+        roomTitle: summary.title,
+        sessionMode: (call.session_mode ?? "direct") as CommunityMessengerCallSessionMode,
+        callerLabel: labelForProfile(profileMap.get(call.initiator_user_id), call.initiator_user_id),
+        peerLabel: call.recipient_user_id
+          ? labelForProfile(profileMap.get(call.recipient_user_id), call.recipient_user_id)
+          : "-",
+        participantCount: (participantsBySession.get(call.id) ?? []).length,
+        callKind: call.call_kind,
+        status: call.status as unknown as CommunityMessengerCallStatus,
+        durationSeconds: Number.isFinite(dur) ? dur : 0,
+        startedAt: t(call.created_at),
+      };
+    }),
     activeCalls: sessions.map((session) =>
       mapActiveCallSession(session, roomMap, profileMap, participantsBySession.get(session.id) ?? [])
     ),
@@ -1066,7 +1296,7 @@ export async function runAdminCommunityMessengerRoomAction(input: {
   const patch: Record<string, unknown> = {
     moderated_by: input.adminUserId,
     moderated_at: now,
-    admin_note: note,
+    // telRING SSOT (2026-12-02): admin_note = 운영 메모 전용 — 조치 사유는 감사 기록(after_json.note)에만
     updated_at: now,
   };
   if (input.action === "block_room") patch.room_status = "blocked";
@@ -1109,6 +1339,7 @@ export async function runAdminCommunityMessengerRoomAction(input: {
       : null,
     after_json: {
       action: input.action,
+      note,
       ...patch,
     },
   });

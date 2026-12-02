@@ -46,10 +46,10 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
   });
 
   it("Messenger exposes general/group/trade/order/reported ops leaves", () => {
-    expect(findAdminMenuByKey(adminMenu, "chat-general")?.path).toBe("/admin/chats/general");
-    expect(findAdminMenuByKey(adminMenu, "chat-group")?.path).toBe("/admin/chats/group");
-    // J-AMD-4: order entry is a 전체채팅 type filter (no ?from= duplicates).
-    // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴는 삭제 — 마켓 › 거래 채팅방 한 곳
+    // telRING SSOT (Owner 2026-12-02): 유형별 목록은 채팅방 목록 한 주소의 `?type=`
+    expect(findAdminMenuByKey(adminMenu, "chat-general")?.path).toBe("/admin/chats?type=general_direct");
+    expect(findAdminMenuByKey(adminMenu, "chat-group")?.path).toBe("/admin/chats?type=group");
+    // 마켓 재감사 v2 M-1 (2026-12-02) + Owner 「권장안으로 진행」: 「마켓」 유형 메뉴는 삭제 — 마켓 › 거래 채팅방 한 곳
     expect(findAdminMenuByKey(adminMenu, "chat-trade-messenger")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")?.path).toBe(
       "/admin/chats?type=store_order"

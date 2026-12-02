@@ -117,6 +117,9 @@ export function getMessengerRoomActionErrorMessage(
     // 거래 활동 제한(채팅) — 관리자 조치 (거래 Admin 설계 v2 §C-5)
     case "trade_restricted":
       return t("nav_messenger_trade_restricted");
+    // telRING 채팅 이용 제한 — 관리자 조치 (Owner 2026-12-02)
+    case "chat_restricted":
+      return t("nav_messenger_chat_restricted");
     // CHAT-01: 완료/취소 주문 채팅 전송 차단 문구.
     case "store_order_chat_closed":
       return t("nav_messenger_store_order_chat_closed");

@@ -65,8 +65,9 @@ describe("ARO-OPS-UX-002-B2 domain dashboard contract", () => {
     expect(src).not.toContain('from("product_chats")');
     expect(loader).toContain('"community_messenger_rooms"');
     expect(loader).toContain('eq("chat_domain", domain)');
-    expect(defs).toContain("/admin/chats/general");
-    expect(defs).toContain("/admin/chats/group");
+    // telRING SSOT (2026-12-02): 유형별 목록 = `/admin/chats?type=…`
+    expect(defs).toContain("/admin/chats?type=general_direct");
+    expect(defs).toContain("/admin/chats?type=group");
     // 설계 v2 §3-1: 거래·배달 주문 방 지표도 CM 채팅방 목록(같은 필터)으로.
     expect(defs).toContain("/admin/chats?type=trade");
     expect(defs).toContain("/admin/chats?type=store_order");
