@@ -301,6 +301,13 @@ export function AdminNotificationCampaignCreatePage({
       setDestination("app");
       setAppPath(qDeeplink);
     }
+    // 정보 공유 회원 상세 「알림 보내기」 (설계 §5-3 S12 · 4단계) — 받는 사람 「회원 지정」 + 회원 id 를 미리 채운다.
+    // 범위판이면 그 범위가 「회원 지정」을 열 때만 채운다.
+    const qUserIds = parseCampaignUserIds(searchParams.get("userIds") ?? "");
+    if (qUserIds.length > 0 && (!scope || scope.allowedTargets.includes("selected_users"))) {
+      setTargetType("selected_users");
+      setSelectedIds(qUserIds.join("\n"));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 창(embedded)은 주소 값을 쓰지 않는다
   }, [searchParams]);
 

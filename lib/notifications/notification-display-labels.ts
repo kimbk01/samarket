@@ -52,6 +52,8 @@ export function commerceMetaKindLabel(
     user_point_charge_approved: "notify_kind_user_point",
     user_point_charge_rejected: "notify_kind_user_point",
     user_point_charge_on_hold: "notify_kind_user_point",
+    user_point_admin_credit: "notify_kind_user_point",
+    user_point_admin_debit: "notify_kind_user_point",
     store_point_account_replied: "notify_kind_store_point",
   };
   const key = m[kind];

@@ -3,6 +3,8 @@
  * 기간: 1·3·7·30일 · 영구(null).
  */
 export const COMMUNITY_RESTRICTION_DAY_OPTIONS = [1, 3, 7, 30] as const;
+/** 여러 명 일괄 경고·활동 제한 상한 — 서버(`POST /api/admin/community/restrictions` userIds)·제한 목록·회원 목록 같은 값 */
+export const COMMUNITY_SANCTION_BULK_MAX = 50;
 export type CommunityRestrictionScope = "post" | "comment" | "all";
 export type CommunitySanctionKind = "warning" | "community_restriction";
 

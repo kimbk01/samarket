@@ -27,8 +27,16 @@ export function AdminPointAdjustPanel({
   onChanged,
   actionAllowed = true,
   strictConfirm = false,
+  initialUserId,
+  initialMemberLabel,
 }: {
   onChanged?: () => void;
+  /**
+   * 회원 미리 채움 (정보 공유 4단계 C15 — 회원 상세 「포인트 지급」). 있으면 회원 ID·표시 이름 칸을 이 값으로 채운다
+   * (값이 바뀌면 다시 채움). 없으면(재무 화면 등) 빈 칸 — 기존 동작 그대로.
+   */
+  initialUserId?: string;
+  initialMemberLabel?: string;
   /** 정보 공유 포인트 화면 — L3(회원 재입력). 재무 등 다른 화면은 기존 L2 그대로 (설계 v2 §5-4). */
   strictConfirm?: boolean;
   /** 접근표 쓰기 권한 — false 면 지급·회수 비활성 (서버 가드는 그대로). */
@@ -37,8 +45,15 @@ export function AdminPointAdjustPanel({
   const { t, language } = useI18n();
   const ko = language !== "en";
 
-  const [userId, setUserId] = useState("");
-  const [memberLabel, setMemberLabel] = useState("");
+  const [userId, setUserId] = useState(initialUserId ?? "");
+  const [memberLabel, setMemberLabel] = useState(initialMemberLabel ?? "");
+  // 미리 채움 값이 나중에 오거나 바뀌면(회원 상세가 회원을 늦게 읽음) 칸을 다시 채운다 — 렌더 중 이전 값 비교(효과 없이)
+  const [seeded, setSeeded] = useState({ userId: initialUserId, memberLabel: initialMemberLabel });
+  if (seeded.userId !== initialUserId || seeded.memberLabel !== initialMemberLabel) {
+    setSeeded({ userId: initialUserId, memberLabel: initialMemberLabel });
+    if (initialUserId !== undefined) setUserId(initialUserId);
+    if (initialMemberLabel !== undefined) setMemberLabel(initialMemberLabel);
+  }
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
@@ -153,6 +168,7 @@ export function AdminPointAdjustPanel({
         balanceAfter?: number | null;
         ledgerId?: string | null;
         duplicate?: boolean;
+        notified?: boolean;
       };
       if (!res.ok || !json.ok) {
         setError(
@@ -181,11 +197,12 @@ export function AdminPointAdjustPanel({
       const amt = formatAdminNumber(confirm.amount);
       const before = formatFinanceAmount({ wallet: "POINT", amount: Math.trunc(Number(json.balanceBefore) || 0) });
       const after = formatFinanceAmount({ wallet: "POINT", amount: Math.trunc(Number(json.balanceAfter)) });
-      setNotice(
+      const done =
         confirm.op === "credit"
           ? t("admin_points_point_credited_ledger", { amt, ledgerId: formatAdminShortId(json.ledgerId), before, after })
-          : t("admin_points_point_reclaimed_ledger", { amt, ledgerId: formatAdminShortId(json.ledgerId), before, after })
-      );
+          : t("admin_points_point_reclaimed_ledger", { amt, ledgerId: formatAdminShortId(json.ledgerId), before, after });
+      // C15: 회원 알림 결과도 함께 (알림 실패는 지급 결과를 바꾸지 않는다)
+      setNotice(`${done} ${t(json.notified === true ? "admin_points_member_notified" : "admin_points_member_notify_failed")}`);
       setAmount("");
       onChanged?.();
     } finally {

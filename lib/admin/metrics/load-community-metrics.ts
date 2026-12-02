@@ -20,7 +20,7 @@ import {
   type CommunityMetricScope,
   type CommunityMetricValue,
 } from "@/lib/admin/metrics/community-metrics";
-import { supportAppealOrFilter, supportCommunityScopeOrFilter } from "@/lib/support/support-community-filter";
+import { supportCommunityScopeOrFilter } from "@/lib/support/support-community-filter";
 
 /** RPC 결과 (admin_community_period_stats) — 화면·CSV 가 읽는 구조 */
 export type AdminCommunityPeriodStats = {
@@ -147,9 +147,22 @@ export async function loadCommunityMetrics(
           .in("status", ["OPEN", "WAITING_ADMIN"])
           .or(supportCommunityScopeOrFilter())
       ),
-      count("appeals_waiting", () =>
-        sbAny.from("support_cases").select("id", head).in("status", ["OPEN", "WAITING_ADMIN"]).or(supportAppealOrFilter())
-      ),
+      // 이의신청 판정 대기 — 단일 정의 = DB 함수 `admin_community_appeals_page` 의 pending (판정 기록 없음 + 문의 안 닫힘,
+      // 마이그레이션 20271202240200). 이의신청 화면 「판정 대기」 탭·대시보드와 같은 수. 함수가 없으면(적용 전) 확인 불가(null).
+      sbAny
+        .rpc("admin_community_appeals_page", { p_tab: "pending", p_limit: 1, p_offset: 0 })
+        .then((r: { data: { ok?: boolean; counts?: { pending?: unknown } } | null; error: { message?: string; code?: string } | null }) => {
+          const pending = Number(r.data?.counts?.pending);
+          if (r.error || r.data?.ok !== true || !Number.isFinite(pending)) {
+            sectionErrors.push(`appeals_waiting:${r.error ? (isMissingRpc(r.error) ? "rpc_missing" : (r.error.message ?? "error")) : "unavailable"}`);
+            return null;
+          }
+          return pending;
+        })
+        .catch(() => {
+          sectionErrors.push("appeals_waiting:error");
+          return null;
+        }) as Promise<number | null>,
       count("import_failures_7d", () =>
         sbAny
           .from("community_import_jobs")

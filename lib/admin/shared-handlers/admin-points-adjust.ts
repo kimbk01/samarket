@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sumUserPointLedger } from "@/lib/points/user-point-ledger";
 import { translate } from "@/lib/i18n/messages";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
+import { notifyUserPointAdminAdjusted } from "@/lib/notifications/notify-user-points";
 
 
 /**
@@ -118,8 +119,29 @@ export async function handleAdminPointsAdjustPost(
     },
   });
 
+  // 정보 공유 4단계 C15: 회원 알림 — 새 원장 행일 때만(같은 키 재요청 = 이미 보냄). 알림 실패는 지급 결과를 바꾸지 않는다.
+  // 거래 경로(`/api/admin/trade/points/adjust`)도 이 공용 처리기를 써서 알림이 함께 간다 — 같은 회원 포인트 잔액이 바뀌는
+  // 돈 변동이라 어느 화면에서 지급·회수했든 회원이 알아야 한다(의도적으로 유지).
+  // notified = 알림 행이 실제로 들어갔을 때만 true (appendUserNotification 이 false 를 돌려주면 false).
+  let notified = false;
+  if (res.duplicate !== true && res.ledger_id) {
+    try {
+      notified = (await notifyUserPointAdminAdjusted(gate.sb, {
+        userId,
+        op,
+        amount,
+        reason,
+        balanceAfter: typeof res.balance_after === "number" ? res.balance_after : null,
+        ledgerId: res.ledger_id,
+      })) === true;
+    } catch (e) {
+      console.error("[admin/points/adjust] member notify failed", e);
+    }
+  }
+
   return NextResponse.json({
     ok: true,
+    notified,
     op,
     amount,
     balanceBefore,

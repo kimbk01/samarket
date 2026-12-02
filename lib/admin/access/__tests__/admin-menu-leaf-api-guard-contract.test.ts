@@ -188,6 +188,9 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "주문 상세 모달(선택 동작) — chats 전용 직원은 모달에 권한 없음(forbidden) 표시, 채팅 목록·열람은 그대로",
   "/admin/order-chats → /api/admin/store-orders/:dyn/history":
     "주문 상세 모달의 이력 패널 — 403 이면 패널에 forbidden 표시(AdminStoreOrderHistoryPanel), 채팅 목록은 그대로",
+  // 정보 공유 4단계 재감사 S1 (2026-12-02): 신고 인정 「계정 정지도 함께」 — 공통 회원 정지(users 키)
+  "/admin/community/reports → /api/admin/users/:dyn":
+    "신고 인정 시트에서 「계정 정지도 함께」를 고르고 판정이 성공한 뒤에만 부르는 쓰기(POST …/moderation) — users 키가 없으면 선택지가 비활성, 신고 목록·처리는 그대로",
   "/admin/community/points → /api/admin/points/adjust":
     "포인트 조정 패널의 잔액 확인 — 조정(쓰기) 실행 때만 부름. 쓰기 권한(action=point)과 같다",
   // 광고 어드민 통합 (2026-12-01): 충전 승인 = 회원 포인트 충전(point) 탭 · 매장 Cash 충전(business) 탭 — 탭마다 기존 화면 그대로

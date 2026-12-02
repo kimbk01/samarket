@@ -56,7 +56,8 @@ describe("community metric registry ↔ page filter contract (D)", () => {
     expect(getCommunityMetricDefinition("community.reports_pending").href).toBe("/admin/community/reports?tab=pending");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").href).toContain("stale=24h");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").section).toBe("risk");
-    expect(getCommunityMetricDefinition("community.appeals_waiting").href).toContain("type=appeal");
+    // 이의신청 = 대시보드와 같은 「판정 대기」 정의(DB 함수 admin_community_appeals_page)·같은 화면
+    expect(getCommunityMetricDefinition("community.appeals_waiting").href).toBe("/admin/community/appeals");
     expect(getCommunityMetricDefinition("community.point_charges_pending").area).toBe("points");
   });
 
@@ -119,7 +120,10 @@ describe("community metric registry ↔ page filter contract (D)", () => {
       resolve(process.cwd(), "supabase/migrations/20270521121200_community_admin_read_rpcs.sql"),
       "utf8"
     );
-    for (const t of COMMUNITY_AUDIT_TARGET_TYPES) expect(sql).toContain(`'${t}'`);
+    // 최신 helper 정의 (정보 공유 4단계 C14 — 모임·포인트 정책 대상 추가) 가 TS 목록을 모두 담는다
+    const latest = readFileSync(resolve(process.cwd(), "supabase/migrations/20271202240100_moim_admin_close_audit_targets.sql"), "utf8");
+    const latestFn = latest.slice(latest.indexOf("function public.admin_community_is_audit_target"));
+    for (const t of COMMUNITY_AUDIT_TARGET_TYPES) expect(latestFn).toContain(`'${t}'`);
     expect(isCommunityAuditTargetType("community_import_job")).toBe(true);
     expect(isCommunityAuditTargetType("community_messenger_room")).toBe(false);
     expect(communityAuditTargetOrFilter()).toContain("target_type.like.community_import*");

@@ -3,6 +3,7 @@ import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-adm
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import {
+  COMMUNITY_SANCTION_BULK_MAX,
   communitySanctionRpcErrorStatus,
   parseCommunitySanctionInput,
 } from "@/lib/admin/community-admin/community-sanction-input";
@@ -207,45 +208,45 @@ async function restrictionListBody(
   };
 }
 
-/**
- * POST /api/admin/community/restrictions — 경고·활동 제한 직접 적용
- * body: { userId, kind: 'warning'|'community_restriction', restriction?: 'post'|'comment'|'all', days?: 1|3|7|30|null, reason }
+/*
+ * 여러 명 일괄 제재 상한 (C9) = COMMUNITY_SANCTION_BULK_MAX(50) — 한 요청에 회원 수 × (함수 1 + 알림 2~3 + 감사 1).
+ * 정보 공유 일괄 제재의 유일한 경로(제한 목록·회원 목록 둘 다 — 재감사 중간 4에서 `members/bulk-sanction` 폐지).
  */
-export async function POST(req: NextRequest) {
-  const admin = await requireCommunityAdmin("moderation");
-  if (!admin.ok) return admin.response;
-  const sb = admin.sb;
 
-  let body: Record<string, unknown>;
+type ApplyOneResult =
+  | { ok: true; userId: string; id: string; duplicate: boolean; end_at: string | null; auditWarning?: true; sideEffectWarning?: true }
+  | { ok: false; userId: string; error: string; status: number };
+
+async function applyOne(
+  sb: Parameters<typeof appendCommunityAdminAudit>[0],
+  req: NextRequest,
+  actorId: string,
+  userId: string,
+  s: { kind: "warning" | "community_restriction"; restriction: "post" | "comment" | "all" | null; days: number | null },
+  reason: string,
+  bulk: boolean
+): Promise<ApplyOneResult> {
+  let data: unknown = null;
+  let error: unknown = null;
   try {
-    body = (await req.json()) as Record<string, unknown>;
-  } catch {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+    ({ data, error } = await sb.rpc("admin_apply_community_sanction", {
+      p_user_id: userId,
+      p_kind: s.kind,
+      p_restriction: s.restriction,
+      p_days: s.days,
+      p_reason: reason,
+      p_actor_id: actorId,
+    }));
+  } catch (e) {
+    // 일괄에서 한 회원의 예외가 나머지를 막지 않게 — 오류 원문은 서버 기록에만 (응답엔 코드만)
+    console.error("[community-restrictions] apply", e instanceof Error ? e.message : e);
+    return { ok: false, userId, error: "apply_failed", status: 500 };
   }
-  if (!body || typeof body !== "object") {
-    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
-  }
-  const userId = String(body.userId ?? "").trim();
-  if (!UUID_RE.test(userId)) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
-  const parsed = parseCommunitySanctionInput(body);
-  if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
-  const reason = normalizeCommunityAdminReason(body.reason);
-  if (!reason) return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
-  const s = parsed.value;
-
-  const { data, error } = await sb.rpc("admin_apply_community_sanction", {
-    p_user_id: userId,
-    p_kind: s.kind,
-    p_restriction: s.restriction,
-    p_days: s.days,
-    p_reason: reason,
-    p_actor_id: admin.userId,
-  });
-  if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return { ok: false, userId, error: "apply_failed", status: 500 };
   const r = (data ?? {}) as { ok?: boolean; error?: string; id?: string; duplicate?: boolean; end_at?: string | null };
   if (r.ok !== true || !r.id) {
     const err = String(r.error ?? "apply_failed");
-    return NextResponse.json({ ok: false, error: err }, { status: communitySanctionRpcErrorStatus(err) });
+    return { ok: false, userId, error: err, status: communitySanctionRpcErrorStatus(err) };
   }
   const sanctionId = String(r.id);
   const duplicate = r.duplicate === true;
@@ -274,20 +275,84 @@ export async function POST(req: NextRequest) {
   const audit = duplicate
     ? { ok: true as const }
     : await appendCommunityAdminAudit(sb, req, {
-        actorId: admin.userId,
+        actorId,
         targetType: "community_sanction",
         targetId: sanctionId,
         action: `community_sanction.apply_${s.kind}`,
         reason,
-        after: { user_id: userId, kind: s.kind, restriction: s.restriction, days: s.days, end_at: endAt },
+        after: { user_id: userId, kind: s.kind, restriction: s.restriction, days: s.days, end_at: endAt, ...(bulk ? { bulk: true } : {}) },
       });
-
-  return NextResponse.json({
+  return {
     ok: true,
+    userId,
     id: sanctionId,
     duplicate,
     end_at: endAt,
-    ...(audit.ok ? {} : { auditWarning: true }),
-    ...(notifyWarning ? { sideEffectWarning: true } : {}),
+    ...(audit.ok ? {} : { auditWarning: true as const }),
+    ...(notifyWarning ? { sideEffectWarning: true as const } : {}),
+  };
+}
+
+/**
+ * POST /api/admin/community/restrictions — 경고·활동 제한 직접 적용
+ * body: { userId, kind: 'warning'|'community_restriction', restriction?: 'post'|'comment'|'all', days?: 1|3|7|30|null, reason }
+ * 여러 명 일괄 (C9 · 설계 §4-3): `userIds: string[]` (1~50명) — 회원마다 같은 함수·알림·감사를 그대로 하고 회원별 결과를 돌려준다
+ *   → { ok, bulk: true, applied, duplicates, failed, results: [{ userId, ok, id?, duplicate?, error? }] }
+ */
+export async function POST(req: NextRequest) {
+  const admin = await requireCommunityAdmin("moderation");
+  if (!admin.ok) return admin.response;
+  const sb = admin.sb;
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  if (!body || typeof body !== "object") {
+    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  const parsed = parseCommunitySanctionInput(body);
+  if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+  const reason = normalizeCommunityAdminReason(body.reason);
+  if (!reason) return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
+  const s = parsed.value;
+
+  if (Array.isArray(body.userIds)) {
+    const ids = [...new Set(body.userIds.map((v) => String(v ?? "").trim()))];
+    if (ids.length === 0) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
+    if (ids.length > COMMUNITY_SANCTION_BULK_MAX) {
+      return NextResponse.json({ ok: false, error: "too_many_items", params: { max: COMMUNITY_SANCTION_BULK_MAX } }, { status: 400 });
+    }
+    if (ids.some((id) => !UUID_RE.test(id))) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
+    const results: ApplyOneResult[] = [];
+    for (const uid of ids) results.push(await applyOne(sb, req, admin.userId, uid, s, reason, true));
+    const okRows = results.filter((r): r is Extract<ApplyOneResult, { ok: true }> => r.ok);
+    return NextResponse.json({
+      ok: true,
+      bulk: true,
+      applied: okRows.filter((r) => !r.duplicate).length,
+      duplicates: okRows.filter((r) => r.duplicate).length,
+      failed: results.length - okRows.length,
+      results: results.map((r) =>
+        r.ok ? { userId: r.userId, ok: true, id: r.id, duplicate: r.duplicate } : { userId: r.userId, ok: false, error: r.error }
+      ),
+      ...(okRows.some((r) => r.auditWarning) ? { auditWarning: true } : {}),
+      ...(okRows.some((r) => r.sideEffectWarning) ? { sideEffectWarning: true } : {}),
+    });
+  }
+
+  const userId = String(body.userId ?? "").trim();
+  if (!UUID_RE.test(userId)) return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
+  const one = await applyOne(sb, req, admin.userId, userId, s, reason, false);
+  if (!one.ok) return NextResponse.json({ ok: false, error: one.error }, { status: one.status });
+  return NextResponse.json({
+    ok: true,
+    id: one.id,
+    duplicate: one.duplicate,
+    end_at: one.end_at,
+    ...(one.auditWarning ? { auditWarning: true } : {}),
+    ...(one.sideEffectWarning ? { sideEffectWarning: true } : {}),
   });
 }

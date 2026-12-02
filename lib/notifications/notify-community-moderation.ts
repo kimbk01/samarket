@@ -7,19 +7,39 @@
  */
 import "server-only";
 import { buildMyReportDetailPath } from "@/lib/reports/my-report-paths";
+import { buildSupportEnterHref } from "@/lib/support/support-enter-href";
+import { buildSupportCaseRoute } from "@/lib/support/support-case-types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendUserNotification } from "@/lib/notifications/append-user-notification";
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
 import { loadNotificationUserLanguage } from "@/lib/notifications/notification-user-language";
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
+import { translate } from "@/lib/i18n/messages";
 import { notificationCopyMeta } from "@/lib/notifications/notification-stored-copy";
 import {
+  COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS,
   COMMUNITY_CONTENT_MODERATION_TITLE_KEY,
   COMMUNITY_SANCTION_NOTIFY_KEYS,
 } from "@/lib/notifications/community-auto-notification-keys";
 
-/** 이의신청·문의 진입 (고객센터) */
+/** 이의신청·문의 진입 (고객센터) — 참조 없는 기본 주소. 알림은 아래 참조 주소를 쓴다. */
 export const COMMUNITY_APPEAL_HREF = "/support/enter";
+
+/**
+ * 정보 공유 어드민 4단계 B5 — 이의신청 알림 링크에 참조를 싣는다 (`/support/enter?category=…&referenceType=…&referenceId=…`).
+ * 참조가 없으면 문의가 이의신청 분류(`supportAppealOrFilter`: 제재 참조 · 글/댓글 참조+신고 아님)에 들지 않는다.
+ * 제재 = 계정(ACCOUNT, 허용 참조 COMMUNITY_SANCTION) · 지운 글/댓글 = 기타(OTHER, 허용 참조 COMMUNITY_POST/COMMENT).
+ * 거래(`notify-trade-moderation.ts`)와 같은 함수 `buildSupportEnterHref`.
+ */
+export function communitySanctionAppealHref(sanctionId: string): string {
+  return buildSupportEnterHref({ category: "ACCOUNT", referenceType: "COMMUNITY_SANCTION", referenceId: sanctionId });
+}
+
+export function communityContentAppealHref(target: { postId: string; commentId?: string | null }): string {
+  return target.commentId
+    ? buildSupportEnterHref({ category: "OTHER", referenceType: "COMMUNITY_COMMENT", referenceId: target.commentId })
+    : buildSupportEnterHref({ category: "OTHER", referenceType: "COMMUNITY_POST", referenceId: target.postId });
+}
 
 function clip(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -64,7 +84,10 @@ export async function notifyCommunityContentModerated(
     body: reason
       ? notifySafeT(lang, "notify_community_mod_reason_body", { vars: { reason } })
       : notifySafeT(lang, "notify_community_mod_default_body"),
-    link_url: args.kind === "deleted" ? COMMUNITY_APPEAL_HREF : buildCommunityPostNotificationPath(args.postId),
+    link_url:
+      args.kind === "deleted"
+        ? communityContentAppealHref({ postId: args.postId, commentId: args.commentId })
+        : buildCommunityPostNotificationPath(args.postId),
     meta: {
       kind: "community_moderation",
       action: args.kind,
@@ -81,15 +104,22 @@ export async function notifyCommunityContentModerated(
   });
 }
 
+/**
+ * 회원 제재 알림. `period_changed` = 활동 제한 기간 변경(C9 · 본문은 제한 알림 본문 그대로) ·
+ * `warning_withdrawn` = 경고 철회(C9). 같은 제재에 여러 번 생길 수 있는 알림(기간 변경)은 `dedupeId` 로 구분한다.
+ */
+export type CommunitySanctionNotifyKind = keyof typeof SANCTION_KEYS;
+
 export async function notifyCommunitySanction(
   sb: SupabaseClient,
   args: {
     userId: string;
     sanctionId: string;
-    kind: "warning" | "restriction" | "revoked";
+    kind: CommunitySanctionNotifyKind;
     restriction?: "post" | "comment" | "all" | null;
     endAt?: string | null;
     reason?: string | null;
+    dedupeId?: string | null;
   }
 ): Promise<void> {
   const uid = clip(args.userId, 64);
@@ -106,12 +136,13 @@ export async function notifyCommunitySanction(
     push_kind: "community",
     domain: "community_chat",
     ref_id: args.sanctionId,
-    dedupe_key: `community_sanction:${uid}:${args.kind}:${args.sanctionId}`,
+    dedupe_key: `community_sanction:${uid}:${args.kind}:${args.sanctionId}${args.dedupeId ? `:${clip(args.dedupeId, 80)}` : ""}`,
     title: notifySafeT(lang, SANCTION_KEYS[args.kind].title),
     body: notifySafeT(lang, SANCTION_KEYS[args.kind].body, {
       vars: { scope, until, reason: reason || "-" },
     }),
-    link_url: args.kind === "revoked" ? "/philife" : COMMUNITY_APPEAL_HREF,
+    link_url:
+      args.kind === "revoked" || args.kind === "warning_withdrawn" ? "/philife" : communitySanctionAppealHref(args.sanctionId),
     meta: {
       kind: "community_sanction",
       action: args.kind,
@@ -127,6 +158,101 @@ export async function notifyCommunitySanction(
           ...(args.endAt ? {} : { until: "notify_community_restriction_permanent" as const }),
         },
       }),
+    },
+  });
+}
+
+/** 이의신청 판정과 함께 실제로 일어난 일 — 판정 결과 알림 본문에 합친다 */
+export type CommunityAppealDecisionEffects = {
+  /** 해제된 제재 종류 (활동 제한 해제 · 경고 철회) — 없으면 null */
+  sanctionLifted?: "restriction" | "warning" | null;
+  postRestored?: boolean;
+  commentRestored?: boolean;
+  /** 판정과 함께 관리자 답변이 문의에 기록됨 */
+  replied?: boolean;
+};
+
+const APPEAL_EFFECT_KEYS = {
+  restriction: "notify_community_appeal_effect_restriction_lifted",
+  warning: "notify_community_appeal_effect_warning_withdrawn",
+  post: "notify_community_appeal_effect_post_restored",
+  comment: "notify_community_appeal_effect_comment_restored",
+  replied: "notify_community_appeal_effect_replied",
+} as const;
+
+type AppealEffectKey = (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS];
+
+/**
+ * 본문 자리별 효과 키 — 본문 틀 `…{reason}{sanctionEffect}{contentEffect}{replyEffect}` 의 자리마다 키 1개(없으면 자리 비움).
+ * 저장은 meta `varKeys`(자리 → 키) + 빈 자리는 `vars` 의 "" — 다시 그릴 때 보는 사람 언어로 키를 번역한다(`renderNotificationCopyFromMeta`).
+ */
+export function communityAppealEffectSlots(e: CommunityAppealDecisionEffects): {
+  sanctionEffect: AppealEffectKey | null;
+  contentEffect: AppealEffectKey | null;
+  replyEffect: AppealEffectKey | null;
+} {
+  return {
+    sanctionEffect:
+      e.sanctionLifted === "restriction" ? APPEAL_EFFECT_KEYS.restriction : e.sanctionLifted === "warning" ? APPEAL_EFFECT_KEYS.warning : null,
+    contentEffect: e.postRestored ? APPEAL_EFFECT_KEYS.post : e.commentRestored ? APPEAL_EFFECT_KEYS.comment : null,
+    replyEffect: e.replied ? APPEAL_EFFECT_KEYS.replied : null,
+  };
+}
+
+/**
+ * 이의신청 판정 결과 알림 (정보 공유 어드민 4단계 C10 · 재감사 2026-12-02) — 이 경로의 회원 알림은 이것 **하나만**.
+ * 인정·기각 모두 보내고, 함께 일어난 일(제한 해제·경고 철회·글/댓글 다시 공개·답변 등록)은 따로 알리지 않고 본문에 합친다.
+ * (판정 DB 함수는 문의를 닫을 때 「처리 완료」 대기열 알림을 넣지 않고, 답변 알림도 만들지 않는다.)
+ * 링크 = 그 이의신청 문의 화면. 같은 문의에 판정은 1번(DB unique)이라 dedupe = 문의 id.
+ */
+export async function notifyCommunityAppealDecided(
+  sb: SupabaseClient,
+  args: {
+    userId: string;
+    caseId: string;
+    decision: "accepted" | "rejected";
+    reason?: string | null;
+    effects?: CommunityAppealDecisionEffects;
+  }
+): Promise<void> {
+  const uid = clip(args.userId, 64);
+  const caseId = clip(args.caseId, 64);
+  if (!uid || !caseId) return;
+  const lang = await loadNotificationUserLanguage(sb, uid);
+  const reason = clip(args.reason) || "-";
+  const keys = COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[args.decision];
+  const slots = communityAppealEffectSlots(args.effects ?? {});
+  const slotNames = ["sanctionEffect", "contentEffect", "replyEffect"] as const;
+  /** 발송 문장(받는 사람 언어) — 빈 자리는 "" */
+  const vars: Record<string, string> = { reason };
+  /** 저장 메타 — 빈 자리는 vars "", 있는 자리는 varKeys(키) → 다시 그릴 때 보는 사람 언어로 */
+  const storedVars: Record<string, string> = { reason };
+  const varKeys: Partial<Record<(typeof slotNames)[number], AppealEffectKey>> = {};
+  for (const name of slotNames) {
+    const k = slots[name];
+    // 효과 문장은 앞 공백이 붙은 문장이라 공백을 지우는 notifySafeT 대신 translate(다시 그리기와 같은 함수)
+    vars[name] = k ? translate(lang, k) : "";
+    storedVars[name] = "";
+    if (k) varKeys[name] = k;
+  }
+  await appendUserNotification(sb, {
+    user_id: uid,
+    notification_type: "system",
+    push_kind: "community",
+    domain: "community_chat",
+    ref_id: caseId,
+    dedupe_key: `community_appeal_decided:${uid}:${caseId}`,
+    title: notifySafeT(lang, keys.title),
+    body: notifySafeT(lang, keys.body, { vars }),
+    link_url: buildSupportCaseRoute(caseId),
+    meta: {
+      kind: "community_sanction",
+      action: `appeal_${args.decision}`,
+      support_case_id: caseId,
+      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: storedVars }),
+      // varKeys 를 직접 넣는다 — notificationCopyMeta 의 varKeys 는 대체 이름 표시(peerFallback)를 함께 켜서 사유 글이 대체 이름과
+      // 같으면 바뀔 수 있다. 다시 그리기는 peerFallback 없이도 varKeys 를 번역한다(renderNotificationCopyFromMeta).
+      ...(Object.keys(varKeys).length > 0 ? { varKeys } : {}),
     },
   });
 }

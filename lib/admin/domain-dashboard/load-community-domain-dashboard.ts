@@ -87,6 +87,9 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
   const values = COMMUNITY_METRIC_DEFINITIONS.map((d) => snapshot?.values.get(d.id)).filter(
     (v): v is CommunityMetricValue => Boolean(v) && !v!.forbidden
   );
+
+  // 「이의신청」 처리할 일 = 지표 레지스트리 `community.appeals_waiting`(로더가 DB 함수 `admin_community_appeals_page` pending 으로 채움 ·
+  // 이의신청 화면 「판정 대기」 탭과 같은 정의·같은 주소 `/admin/community/appeals`). 따로 덮어쓰지 않는다.
   const visible = (v: CommunityMetricValue) => v.showWhenZero || v.value === null || v.value > 0;
 
   const actionRequired = values.filter((v) => v.section === "action" && visible(v)).map(toAction);

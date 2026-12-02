@@ -251,6 +251,9 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // ── 커뮤니티 (영역별 키)
   { path: "/admin/community", exact: true, requirement: ANY },
   // RS-04: 커뮤니티 문의 = 중앙 고객지원과 같은 support 키
+  // 정보 공유 어드민 4단계 C10 — 이의신청 판정: 목록·문의 상세 = 원본 고객지원과 같은 support 키(`/api/admin/community/appeals` GET) ·
+  //   판정(인정·기각) = 정보 공유 제재 키(`/api/admin/community/appeals/:id/decide` = requireCommunityAdmin("moderation") + support 확인)
+  { path: "/admin/community/appeals", requirement: perm("support"), action: community("moderation") },
   { path: "/admin/community/support", requirement: perm("support") },
   { path: "/admin/community/point-charges", requirement: perm("point") },
   { path: "/admin/community/point-policies", requirement: perm("point") },

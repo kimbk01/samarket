@@ -885,6 +885,18 @@ export function moimAdminDelete(adminId: string, moimId: string, reason: string,
   );
 }
 
+/**
+ * 어드민 모임 종료 (정보 공유 4단계 C12 · 마이그레이션 20271202240100) — 모임장 `moim_close` 와 같은 상태 전이(종료·일정 정리·방 읽기 전용),
+ * 사유 필수 · `expectedUpdatedAt` 이 다르면 `moim_conflict`(409) · 이미 종료 `moim_closed` / 삭제 `moim_deleted`(422).
+ */
+export function moimAdminClose(adminId: string, moimId: string, reason: string, expectedUpdatedAt: string, sb?: SupabaseServer) {
+  return callMoimRpc<{ name?: string; updated_at?: string; notify_user_ids?: string[]; cancelled_schedules?: MoimCancelledSchedule[] } & MoimRpcViewKeys>(
+    "moim_admin_close",
+    { p_admin: adminId, p_moim: moimId, p_reason: reason, p_expected_updated_at: expectedUpdatedAt },
+    sb
+  );
+}
+
 export function moimAdminRestore(adminId: string, moimId: string, reason: string, sb?: SupabaseServer) {
   return callMoimRpc<{ status: string; name?: string; notify_user_ids?: string[] }>("moim_admin_restore", { p_admin: adminId, p_moim: moimId, p_reason: reason }, sb);
 }

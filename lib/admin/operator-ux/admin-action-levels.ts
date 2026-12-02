@@ -40,6 +40,11 @@ export const ADMIN_ACTION_LEVELS = {
   payout: "L2",
   /** 정보 공유 포인트 지급·회수 — 설계 v2 §5-4 「포인트 지급/회수(L3)」(Owner 2026-12-02 「계획안 시안대로」): 확인 + 사유 + 회원 재입력 */
   communityPayout: "L3",
+  /**
+   * 정보 공유 회원 상세 계정 정지·차단 — 설계 §5-4 「회원 상세」 「계정 정지(위험 L3)」(Owner 「계획안·시안 그대로」 2026-12-02):
+   * 확인 + 사유 + 회원 이름 재입력. 공통 회원 화면의 정지·차단(`sanction` · L2)은 그대로 둔다.
+   */
+  communityAccountSuspend: "L3",
   moneyApprove: "L2",
   pointPolicySave: "L2",
   /** 서비스 운영 설정 켜기·끄기 (런타임 설정 · 휴대폰 인증 서비스 등) — 회원 전체에 영향 */

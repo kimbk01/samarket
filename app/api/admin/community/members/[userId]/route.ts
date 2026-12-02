@@ -1,14 +1,19 @@
 /**
  * GET /api/admin/community/members/{userId} — 작성자 시트 (설계 §C-10). 읽기 전용.
- * query: limit(구역별 최근 행 수, 기본 20 · 최대 50)
- * → { ok, userId, profile, summary, posts, comments, reportsReceived, reportsMade, sanctions, points, promotions, sectionErrors }
+ * query: limit(구역별 최근 행 수, 기본 20 · 최대 50) · fields=account → { ok, userId, account } 만 (프로필 상태 + 관리자 역할 2건)
+ * → { ok, userId, profile, account, summary, posts, comments, reportsReceived, reportsMade, sanctions, points, promotions, sectionErrors }
  *   구역 값이 null = 「확인 불가」 (0/빈 목록으로 대체하지 않는다).
+ *   account = 계정 상태(공통 회원 상세와 같은 판정 `memberDetailLifecycleFromModeration`) + 대상 관리자 역할 — 화면의 계정 조치(정지·해제·차단·탈퇴)는
+ *   공통 회원 API(`/api/admin/users/[id]/moderation`·`/delete`, `users` 키)를 그대로 부른다 (설계 §4-3 C11 · 시안 §4-6 · 4단계).
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { COMMUNITY_POINT_RELATED_TYPES } from "@/lib/admin/community-admin/community-admin-read-contract";
 import { communityReadError } from "@/lib/admin/community-admin/community-admin-read-server";
+import { mapProfileStatusToModeration } from "@/lib/admin-users/moderation-status";
+import { memberDetailLifecycleFromModeration } from "@/lib/admin-users/member-detail-presentation";
+import { adminMembershipRoleFromRow } from "@/lib/admin-users/member-role-badges";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +33,26 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   const limit = Number.isFinite(limRaw) && limRaw > 0 ? Math.min(limRaw, 50) : 20;
 
   const sb = gate.sb;
+
+  // `?fields=account` — 계정 상태만 (신고 인정 시트의 「계정 정지도 함께」 공통 판정용 · 재감사 낮음 3).
+  // 프로필(상태·탈퇴 시각) + 관리자 역할 2건만 읽고 다른 구역은 조회하지 않는다.
+  if (req.nextUrl.searchParams.get("fields") === "account") {
+    const [p, m] = await Promise.all([
+      sb.from("profiles").select("id, status, deleted_at").eq("id", userId).maybeSingle(),
+      sb.from("admin_memberships").select("role").eq("user_id", userId).eq("status", "active").maybeSingle(),
+    ]);
+    if (p.error) return communityReadError("profile_unavailable", 500);
+    if (!p.data) return communityReadError("not_found", 404);
+    const row = p.data as { status?: string | null; deleted_at?: string | null };
+    const mem = m as Res<{ role?: string | null }>;
+    return NextResponse.json({
+      ok: true,
+      userId,
+      account: communityMemberAccountState(row.status, row.deleted_at, mem.error ? undefined : (mem.data?.role ?? null)),
+      ...(mem.error ? { sectionErrors: [`admin_membership:${mem.error.message ?? "error"}`] } : {}),
+    });
+  }
+
   const sectionErrors: string[] = [];
   const take = <T,>(name: string, r: Res<T>): T | null => {
     if (r.error) {
@@ -51,10 +76,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   };
   const head = { count: "exact" as const, head: true };
 
-  const [profileRes, principalRes, postIdsRes, commentIdsRes] = await Promise.all([
+  const [profileRes, principalRes, postIdsRes, commentIdsRes, membershipRes] = await Promise.all([
     sb
       .from("profiles")
-      .select("id, nickname, username, dibay_id, avatar_url, created_at, status, member_status, points")
+      .select("id, nickname, username, dibay_id, avatar_url, created_at, status, member_status, points, deleted_at")
       .eq("id", userId)
       .maybeSingle(),
     sb.from("community_import_principal").select("user_id").eq("user_id", userId).maybeSingle(),
@@ -65,6 +90,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(TARGET_ID_CAP),
+    /** 대상 관리자 역할 — 공통 회원 상세와 같은 표(admin_memberships · 활성)로 최고 관리자 대상 조치를 막는다 */
+    sb.from("admin_memberships").select("role").eq("user_id", userId).eq("status", "active").maybeSingle(),
   ]);
   const profile = take("profile", profileRes as Res<Record<string, unknown>>);
   if (!profileRes.error && !profile) return communityReadError("not_found", 404);
@@ -168,12 +195,22 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
             (!s.end_at || String(s.end_at) > nowIso)
         );
   const comments = take("comments", commentsRes as Res<Record<string, unknown>[]>);
+  const membership = membershipRes as Res<{ role?: string | null }>;
+  if (membership.error) sectionErrors.push(`admin_membership:${membership.error.message ?? "error"}`);
+  const account = profile
+    ? communityMemberAccountState(
+        profile.status as string | null | undefined,
+        profile.deleted_at as string | null | undefined,
+        membership.error ? undefined : (membership.data?.role ?? null)
+      )
+    : null;
 
   return NextResponse.json({
     ok: true,
     userId,
     isImportPrincipal,
     profile,
+    account,
     summary: {
       posts: { total: postsTotal, active: postsActive, hidden: postsHidden, deleted: postsDeleted },
       comments: { total: commentsTotal, hidden: commentsHidden, deleted: commentsDeleted },
@@ -197,4 +234,25 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
     promotions: take("promotions", promoRes as Res<Record<string, unknown>[]>),
     sectionErrors,
   });
+}
+
+/**
+ * 계정 상태 — 공통 회원 상세(`/api/admin/users/[id]`)와 같은 판정 함수.
+ * key = 화면 배지(`account_status`: active·suspended·blocked·withdrawn) · targetRole = 관리자 역할(admin·super_admin), 못 읽었으면 undefined.
+ */
+function communityMemberAccountState(
+  status: string | null | undefined,
+  deletedAt: string | null | undefined,
+  membershipRole: string | null | undefined
+) {
+  const moderationStatus = mapProfileStatusToModeration(status, deletedAt, false);
+  const lifecycle = memberDetailLifecycleFromModeration(moderationStatus, status);
+  const key =
+    lifecycle === "SUSPENDED" ? "suspended" : lifecycle === "BLOCKED" ? "blocked" : lifecycle === "WITHDRAWN" || lifecycle === "PURGED" ? "withdrawn" : "active";
+  return {
+    key,
+    status: status ?? null,
+    moderationStatus,
+    targetRole: membershipRole === undefined ? undefined : adminMembershipRoleFromRow(membershipRole),
+  };
 }

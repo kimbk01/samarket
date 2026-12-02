@@ -5,6 +5,8 @@
  * 탭: 제한 중 / 기간 만료 / 해제됨 (활동 제한만) · 경고 기록 (경고는 기간이 없어 따로) · 전체.
  * 「제한 해제」 L2 → POST ./restrictions/:id/revoke · 「활동 제한 추가」 L2 → POST ./restrictions.
  * `?userId=` (작성자 화면에서 진입) → 그 회원만 + 추가 시트에 미리 선택 · `?sanctionId=` → 행 강조.
+ * 정보 공유 어드민 4단계 C9: 행 「상세」 시트(기간 변경·경고 철회·제한 해제) · 제한 중 행 선택 → 「일괄 제한 해제」(보조 L2,
+ * POST ./restrictions/bulk-revoke) · 「활동 제한 추가」에서 여러 명 선택(POST ./restrictions { userIds }).
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -12,7 +14,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { COMMUNITY_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/community-admin/community-admin-reason";
-import { COMMUNITY_RESTRICTION_DAY_OPTIONS } from "@/lib/admin/community-admin/community-sanction-input";
+import { COMMUNITY_RESTRICTION_DAY_OPTIONS, COMMUNITY_SANCTION_BULK_MAX } from "@/lib/admin/community-admin/community-sanction-input";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
@@ -40,6 +42,8 @@ import {
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { AdminManagementSelectionCheckbox } from "@/components/admin/management/AdminManagementSelectionCheckbox";
+import { CommunityRestrictionDetailSheet } from "@/components/admin/community/restrictions/CommunityRestrictionDetailSheet";
 import {
   CommunityBannerView,
   communityActionFetch,
@@ -136,6 +140,10 @@ export function AdminCommunityRestrictionsPage() {
   const [banner, setBanner] = useState<CommunityBanner>(null);
   const [revokeRow, setRevokeRow] = useState<RestrictionRow | null>(null);
   const [adding, setAdding] = useState(false);
+  const [detailRow, setDetailRow] = useState<RestrictionRow | null>(null);
+  /** 일괄 제한 해제 대상 (이 페이지의 제한 중 행만) */
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [bulkRevoking, setBulkRevoking] = useState(false);
   const lastJson = useRef<Record<string, unknown>>({});
 
   const buildQuery = useCallback(
@@ -210,6 +218,7 @@ export function AdminCommunityRestrictionsPage() {
       }
       setLoadErr(null);
       setRows(j.rows ?? []);
+      setSelected(new Set());
       setTotal(Number(j.total ?? 0));
       setQCap(j.qCapped === true && typeof j.qCap === "number" ? j.qCap : null);
     } catch {
@@ -237,6 +246,9 @@ export function AdminCommunityRestrictionsPage() {
     void load();
   }, [load, lq.refreshKey]);
 
+  const isBulkSelectable = (r: RestrictionRow) => r.kind === "community_restriction" && r.status === "active";
+  const selectableIds = (rows ?? []).filter(isBulkSelectable).map((r) => r.id);
+
   const listState: CommunityListLoadState = loadErr
     ? { status: "error", data: rows, code: loadErr.code, httpStatus: loadErr.status }
     : loading
@@ -246,6 +258,8 @@ export function AdminCommunityRestrictionsPage() {
   const onSettled = async (kind: CommunitySheetSettle, okText: (json: Record<string, unknown>) => CommunityBanner) => {
     setRevokeRow(null);
     setAdding(false);
+    setDetailRow(null);
+    setBulkRevoking(false);
     await load();
     if (kind === "stale") setBanner({ tone: "warning", text: t("admin_community_post_stale") });
     else if (kind === "gone") setBanner({ tone: "error", text: communityAdminErrorText("not_found", ko) });
@@ -309,6 +323,35 @@ export function AdminCommunityRestrictionsPage() {
           ) : null}
         </CommunityFilterBar>
       }
+      bulkBar={
+        selectableIds.length > 0 && !loading ? (
+          <div className="flex flex-wrap items-center gap-2 px-1" data-restriction-bulk-bar="1">
+            <label className="flex items-center gap-2 text-[12px] text-sam-muted">
+              <AdminManagementSelectionCheckbox
+                role="header"
+                state={selected.size === 0 ? "none" : selected.size === selectableIds.length ? "all" : "some"}
+                onToggle={() => setSelected(selected.size === selectableIds.length ? new Set() : new Set(selectableIds))}
+                aria-label={t("admin_info_share_restrict_select_active_all")}
+              />
+              {t("admin_info_share_restrict_select_active_all")}
+            </label>
+            <span className="text-[12px] text-sam-muted">{t("admin_info_share_restrict_selected_n", { n: selected.size })}</span>
+            <AdminActionButton
+              variant="secondary"
+              size="sm"
+              disabled={!canModerate || selected.size === 0}
+              title={canModerate ? undefined : (action.reason ?? undefined)}
+              onClick={() => {
+                if (!canModerate || selected.size === 0) return;
+                setBulkRevoking(true);
+              }}
+              data-restriction-bulk-revoke="1"
+            >
+              {t("admin_info_share_restrict_bulk_revoke")}
+            </AdminActionButton>
+          </div>
+        ) : null
+      }
       footer={<CommunityListPagination lq={lq} total={rows ? total : null} disabled={loading} />}
     >
       <CommunityListBody
@@ -319,6 +362,7 @@ export function AdminCommunityRestrictionsPage() {
         emptyMessage={t(EMPTY_TEXT[tab])}
       >
         <CommunityTable head={[
+          t("admin_info_share_restrict_col_select"),
           t("admin_community_restrict_col_member"),
           t("admin_community_restrict_col_kind"),
           t("admin_community_restrict_col_period"),
@@ -334,6 +378,23 @@ export function AdminCommunityRestrictionsPage() {
               data-sanction-row={r.id}
               className={`border-b border-sam-border-soft ${sanctionId === r.id ? "bg-sam-warning-soft" : ""}`}
             >
+              <td className={COMMUNITY_TD}>
+                {isBulkSelectable(r) ? (
+                  <AdminManagementSelectionCheckbox
+                    role="row"
+                    checked={selected.has(r.id)}
+                    onToggle={() =>
+                      setSelected((prev) => {
+                        const next = new Set(prev);
+                        if (next.has(r.id)) next.delete(r.id);
+                        else next.add(r.id);
+                        return next;
+                      })
+                    }
+                    aria-label={t("admin_info_share_restrict_select_row", { name: r.user_nickname?.trim() || r.user_label })}
+                  />
+                ) : null}
+              </td>
               <td className={COMMUNITY_TD}>
                 <CommunityAuthorCell userId={r.user_id} nickname={r.user_nickname} handle={r.user_dibay_id} />
               </td>
@@ -395,6 +456,9 @@ export function AdminCommunityRestrictionsPage() {
                     {t("admin_community_restrict_lift")}
                   </AdminActionButton>
                 ) : null}
+                <AdminActionButton variant="quiet" size="sm" onClick={() => setDetailRow(r)} data-restriction-detail={r.id}>
+                  {t("admin_info_share_restrict_detail")}
+                </AdminActionButton>
                 <AdminTechDetails ko={ko}>
                   <div>{t("admin_community_restrict_tech_id", { id: r.id })}</div>
                   <div>{t("admin_community_restrict_tech_user", { id: r.user_id })}</div>
@@ -437,6 +501,72 @@ export function AdminCommunityRestrictionsPage() {
         />
       ) : null}
 
+      {detailRow ? (
+        <CommunityRestrictionDetailSheet
+          key={detailRow.id}
+          row={detailRow}
+          canModerate={canModerate}
+          deniedReason={action.reason ?? null}
+          periodText={(r) => periodText(r as RestrictionRow, t)}
+          lastJsonRef={lastJson}
+          onClose={() => setDetailRow(null)}
+          onSettled={(step, kind) =>
+            void onSettled(kind, (json) => {
+              const warn = communityWarningsOf(json, language);
+              const text =
+                step === "period"
+                  ? t("admin_info_share_restrict_period_done")
+                  : step === "withdraw"
+                    ? t("admin_info_share_restrict_withdraw_done")
+                    : t("admin_community_restrict_lifted");
+              return { tone: warn.length ? "warning" : "success", text, extra: warn };
+            })
+          }
+        />
+      ) : null}
+
+      {bulkRevoking ? (
+        <CommunityActionSheet
+          title={t("admin_info_share_restrict_bulk_revoke")}
+          rows={[
+            { label: t("admin_info_share_restrict_bulk_count"), value: t("admin_info_share_restrict_selected_n", { n: selected.size }) },
+            {
+              label: t("admin_community_restrict_col_member"),
+              value: (rows ?? [])
+                .filter((r) => selected.has(r.id))
+                .map((r) => r.user_nickname?.trim() || r.user_label)
+                .join(", "),
+            },
+          ]}
+          notice={t("admin_info_share_restrict_bulk_revoke_notice")}
+          reason={{ minLength: COMMUNITY_ADMIN_REASON_MIN_LENGTH, placeholder: t("admin_community_restrict_lift_reason") }}
+          ready={canModerate && selected.size > 0}
+          confirmLabel={t("admin_info_share_restrict_bulk_revoke")}
+          onClose={() => setBulkRevoking(false)}
+          onSubmit={async (reason) => {
+            if (!canModerate) return { ok: false, status: 403, code: "forbidden" };
+            const { result, json } = await communityActionFetch("/api/admin/community/restrictions/bulk-revoke", "POST", {
+              ids: [...selected],
+              reason,
+            });
+            lastJson.current = json;
+            return result;
+          }}
+          onSettled={(kind) =>
+            void onSettled(kind, (json) => {
+              const warn = communityWarningsOf(json, language);
+              const failed = Number(json.failed ?? 0);
+              if (failed > 0) warn.push(t("admin_info_share_restrict_bulk_failed_n", { n: failed }));
+              return {
+                tone: warn.length ? "warning" : "success",
+                text: t("admin_info_share_restrict_bulk_revoked_n", { n: Number(json.revoked ?? 0) }),
+                extra: warn,
+              };
+            })
+          }
+        />
+      ) : null}
+
       {adding ? (
         <AddRestrictionSheet
           initialUserId={userId}
@@ -446,6 +576,17 @@ export function AdminCommunityRestrictionsPage() {
           onSettled={(kind) =>
             void onSettled(kind, (json) => {
               const warn = communityWarningsOf(json, language);
+              if (json.bulk) {
+                const failed = Number(json.failed ?? 0);
+                const dup = Number(json.duplicates ?? 0);
+                if (dup > 0) warn.push(t("admin_info_share_restrict_bulk_duplicates_n", { n: dup }));
+                if (failed > 0) warn.push(t("admin_info_share_restrict_bulk_failed_n", { n: failed }));
+                return {
+                  tone: warn.length ? "warning" : "success",
+                  text: t("admin_info_share_restrict_bulk_applied_n", { n: Number(json.applied ?? 0) }),
+                  extra: warn,
+                };
+              }
               if (json.duplicate) return { tone: "warning", text: t("admin_community_restrict_duplicate"), extra: warn };
               return { tone: warn.length ? "warning" : "success", text: t("admin_community_restrict_applied"), extra: warn };
             })
@@ -456,7 +597,10 @@ export function AdminCommunityRestrictionsPage() {
   );
 }
 
-/** 「활동 제한 추가」 시트 — 회원 선택(?userId= 미리 선택 또는 닉네임 검색) · 종류 · 범위 · 기간 · 사유 */
+/** 여러 명 일괄 제재 상한 — 서버(`POST ./restrictions` userIds)·회원 목록과 같은 값 */
+const BULK_MEMBER_MAX = COMMUNITY_SANCTION_BULK_MAX;
+
+/** 「활동 제한 추가」 시트 — 회원 선택(?userId= 미리 선택 또는 닉네임 검색, 여러 명 가능 · C9) · 종류 · 범위 · 기간 · 사유 */
 function AddRestrictionSheet({
   initialUserId,
   canWrite,
@@ -472,7 +616,9 @@ function AddRestrictionSheet({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
-  const [member, setMember] = useState<PickedMember | null>(null);
+  const [members, setMembers] = useState<PickedMember[]>([]);
+  const addMember = (m: PickedMember) =>
+    setMembers((prev) => (prev.some((x) => x.id === m.id) || prev.length >= BULK_MEMBER_MAX ? prev : [...prev, m]));
   const [memberErr, setMemberErr] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [results, setResults] = useState<PickedMember[] | null>(null);
@@ -497,7 +643,7 @@ function AddRestrictionSheet({
         };
         if (cancelled) return;
         if (res.ok && j.ok) {
-          setMember({ id: initialUserId, nickname: j.profile?.nickname ?? null, handle: j.profile?.dibay_id ?? null });
+          addMember({ id: initialUserId, nickname: j.profile?.nickname ?? null, handle: j.profile?.dibay_id ?? null });
         } else {
           setMemberErr(communityAdminErrorText(j.error ?? "not_found"));
         }
@@ -551,7 +697,9 @@ function AddRestrictionSheet({
       rows={[
         {
           label: t("admin_community_restrict_col_member"),
-          value: member ? member.nickname?.trim() || t("admin_community_restrict_no_name") : t("admin_community_restrict_select_required"),
+          value: members.length
+            ? members.map((m) => m.nickname?.trim() || t("admin_community_restrict_no_name")).join(", ")
+            : t("admin_community_restrict_select_required"),
         },
         {
           label: t("admin_community_restrict_row_action"),
@@ -569,15 +717,15 @@ function AddRestrictionSheet({
           : t("admin_community_restrict_restrict_notice")
       }
       reason={{ minLength: COMMUNITY_ADMIN_REASON_MIN_LENGTH, placeholder: t("admin_community_restrict_reason_placeholder") }}
-      ready={Boolean(member) && canWrite}
+      ready={members.length > 0 && canWrite}
       destructive={kind === "community_restriction"}
       confirmLabel={kind === "warning" ? t("admin_community_restrict_send_warning") : t("admin_community_restrict_restrict")}
       onClose={onClose}
       onSubmit={async (reason) => {
         if (!canWrite) return { ok: false, status: 403, code: "forbidden" };
-        if (!member) return { ok: false, status: 400, code: "invalid_user_id" };
+        if (members.length === 0) return { ok: false, status: 400, code: "invalid_user_id" };
         const { result, json } = await communityActionFetch("/api/admin/community/restrictions", "POST", {
-          userId: member.id,
+          ...(members.length === 1 ? { userId: members[0].id } : { userIds: members.map((m) => m.id) }),
           kind,
           ...(kind === "community_restriction" ? { restriction: scope, days: days === "perm" ? null : Number(days) } : {}),
           reason,
@@ -589,14 +737,27 @@ function AddRestrictionSheet({
     >
       <div className="space-y-2">
         <span className="text-[12px] font-semibold text-sam-fg">{t("admin_community_restrict_member_label")}</span>
-        {member ? (
-          <div className="flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[13px]">
-            <CommunityAuthorCell userId={member.id} nickname={member.nickname} handle={member.handle} />
-            <AdminActionButton variant="quiet" size="sm" className="h-auto! px-1!" onClick={() => setMember(null)}>
-              {t("admin_community_restrict_change_member")}
-            </AdminActionButton>
-          </div>
-        ) : (
+        {members.length ? (
+          <ul className="space-y-1" data-restriction-members="1">
+            {members.map((m) => (
+              <li
+                key={m.id}
+                className="flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[13px]"
+              >
+                <CommunityAuthorCell userId={m.id} nickname={m.nickname} handle={m.handle} />
+                <AdminActionButton
+                  variant="quiet"
+                  size="sm"
+                  className="h-auto! px-1!"
+                  onClick={() => setMembers((prev) => prev.filter((x) => x.id !== m.id))}
+                >
+                  {t("admin_info_share_restrict_remove_member")}
+                </AdminActionButton>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {members.length < BULK_MEMBER_MAX ? (
           <>
             <div className="flex gap-1">
               <input
@@ -627,7 +788,8 @@ function AddRestrictionSheet({
                       <AdminActionButton
                         variant="secondary"
                         size="sm"
-                        onClick={() => setMember(m)}
+                        disabled={members.some((x) => x.id === m.id)}
+                        onClick={() => addMember(m)}
                         className="w-full justify-start! font-normal! text-left"
                       >
                         {m.nickname?.trim() || t("admin_community_restrict_no_name")}
@@ -638,7 +800,12 @@ function AddRestrictionSheet({
                 </ul>
               )
             ) : null}
+            {members.length > 0 ? (
+              <p className="sam-text-xxs text-sam-muted">{t("admin_info_share_restrict_multi_hint", { max: BULK_MEMBER_MAX })}</p>
+            ) : null}
           </>
+        ) : (
+          <p className="sam-text-xxs text-sam-muted">{t("admin_info_share_restrict_multi_max", { max: BULK_MEMBER_MAX })}</p>
         )}
         {memberErr ? <p className="text-[12px] text-sam-danger">{memberErr}</p> : null}
       </div>

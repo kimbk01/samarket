@@ -64,6 +64,16 @@ export const NOTIFICATION_ITEM_SOUND_SEEDS: readonly NotificationItemSoundSeed[]
   seed("item_owner_ad_cash", "광고 캐시 충전 결과", "Ad cash", "delivery_owner", "owner", "admin_notice_received"),
   // 재감사 E-1 — 마이그레이션 20271104160000 (지금 소리 = 공지 소리 그대로).
   seed("item_owner_coin_withdrawal", "Coin 출금 결과", "Coin withdrawal", "settlement", "owner", "admin_notice_received"),
+  // 정보 공유 4단계 C15 (마이그레이션 20271202240100) — 지금 회원 포인트 충전 승인과 같은 채널·음원
+  {
+    eventKey: "item_user_point_admin_adjusted",
+    labelKo: "관리자 포인트 지급·회수",
+    labelEn: "Points by admin",
+    domain: "settlement",
+    audience: "user",
+    channelFrom: "settlement_charge_approved",
+    mappingFrom: "settlement_charge_approved",
+  },
   seed("item_owner_store_decision", "매장 심사·운영 조치", "Store decision", "delivery_owner", "owner", "admin_notice_received"),
   seed("item_owner_store_notice", "매장 운영 공지", "Store notice", "delivery_owner", "owner", "admin_notice_received"),
   seed("item_owner_inquiry_reply", "플랫폼 문의 답변", "Platform inquiry reply", "delivery_owner", "owner", "admin_notice_received"),

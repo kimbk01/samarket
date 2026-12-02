@@ -14,11 +14,14 @@ import {
   resolveNotificationEventStoreId,
 } from "@/lib/notifications/core/notification-event-kind";
 
-/** 회원(매장 없음) — 포인트 충전 처리 결과 */
+/** 회원(매장 없음) — 포인트 충전 처리 결과 · 관리자 수동 지급·회수 */
 export const MEMBER_MONEY_OUTCOME_KINDS: ReadonlySet<string> = new Set([
   "user_point_charge_approved",
   "user_point_charge_rejected",
   "user_point_charge_on_hold",
+  /** 정보 공유 4단계 C15 — 관리자 수동 지급·회수 (잔액이 바뀐다) */
+  "user_point_admin_credit",
+  "user_point_admin_debit",
 ]);
 
 /** 매장 — Cash 충전·Coin 출금 처리 결과 */

@@ -467,6 +467,8 @@ export const MOIM_EVENT_TYPES = [
   "admin_info_updated",
   "admin_deleted",
   "admin_restored",
+  /** 정보 공유 4단계 C12 — 어드민 모임 종료 (`moim_admin_close`, 마이그레이션 20271202240100) */
+  "admin_closed",
   "admin_role_changed",
   "admin_host_assigned",
   "admin_host_request_approved",
