@@ -31,7 +31,6 @@ import {
   buildChatReportQueueSearch,
   chatReportQueueAscending,
   CHAT_REPORT_ROOM_DOMAINS,
-  CHAT_REPORT_SOURCES,
   CHAT_REPORT_STATUS_FILTERS,
   parseChatReportQueueQuery,
   type ChatReportQueuePageSize,
@@ -67,6 +66,7 @@ const STATUS_FILTER_KEY: Record<ChatReportStatusFilter, MessageKey> = {
   received: "admin_chat_reports_status_received",
   reviewing: "admin_chat_reports_status_reviewing",
   resolved: "admin_chat_reports_status_resolved",
+  sanctioned: "admin_sanctioned",
   dismissed: "admin_chat_reports_status_dismissed",
   all: "admin_chat_reports_status_all",
 };
@@ -96,6 +96,7 @@ function sheetInputFor(
     /** R5 D5: 모임 방 신고는 방 정지 선택지를 숨긴다 */
     cmRoomManagedByMoim: Boolean(row.moimId),
     reportedUserHref: row.reportedUserId ? adminUserDetailHref(row.reportedUserId, returnTo, { domain: memberDomain }) : null,
+    reportedUserId: row.reportedUserId ?? null,
   };
 }
 
@@ -247,21 +248,7 @@ export function AdminChatReportQueuePage({ lockedDomain, embedded = false, prese
               ))}
             </select>
           </label>
-          <label className={FILTER_LABEL}>
-            {t("admin_chat_reports_filter_source")}
-            <select
-              value={query.source}
-              onChange={(e) => navigate({ source: e.target.value as ChatReportQueueQuery["source"] })}
-              className={INPUT}
-            >
-              <option value="all">{t("admin_chat_reports_source_all")}</option>
-              {CHAT_REPORT_SOURCES.map((src) => (
-                <option key={src} value={src}>
-                  {t(SOURCE_KEY[src])}
-                </option>
-              ))}
-            </select>
-          </label>
+          {/* telRING SSOT (2026-12-02): 「신고 원천(저장 표)」 필터 제거 — 운영자 기준은 방 유형 하나. 옛 `type=` 주소는 그대로 읽는다. */}
           {lockedDomain ? null : (
             <label className={FILTER_LABEL}>
               {t("admin_chat_reports_filter_domain")}

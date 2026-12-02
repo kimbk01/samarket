@@ -26,10 +26,6 @@ const ADMIN_RAW_ID_SLICE_ALLOWLIST: Readonly<Record<string, { count: number; rea
     count: 1,
     reason: "선택 회원 배열 앞 8명 미리보기 (Array.slice, ID 축약 아님)",
   },
-  "components/admin/community-messenger/AdminCommunityMessengerPage.tsx": {
-    count: 2,
-    reason: "통계 상위 8개 행 (Array.slice, ID 축약 아님)",
-  },
   "components/admin/business/AdminBusinessCcManageEditors.tsx": {
     count: 1,
     reason: "API 로 저장하는 policy_name 값 (데이터 계약 — 표시 변경 금지 범위)",

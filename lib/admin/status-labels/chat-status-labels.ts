@@ -20,9 +20,9 @@ type Registry = Record<string, AdminChatLabel>;
 const ROOM_STATUS: Registry = {
   active: { ...catalogPair("admin_users_lite_status_active"), tone: "success" },
   blocked: { ...catalogPair("admin_suspended_2"), tone: "danger" },
-  archived: { ...catalogPair("admin_chat_r1b_status_archived"), tone: "neutral" },
+  archived: { ...catalogPair("admin_telring_status_archived"), tone: "neutral" },
   readonly: { ...catalogPair("admin_chat_r1b_readonly"), tone: "warning" },
-  deleted: { ...catalogPair("admin_ads_history_filter_deleted"), tone: "neutral" },
+  deleted: { ...catalogPair("admin_telring_status_deleted"), tone: "danger" },
   closed: { ...catalogPair("admin_closed"), tone: "neutral" },
 };
 

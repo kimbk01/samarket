@@ -247,7 +247,7 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
     roomIds.length
       ? (sb as any).from("transaction_reviews").select("room_id, role_type, public_review_type, is_hidden_by_admin").in("room_id", roomIds)
       : Promise.resolve({ data: [] }),
-    roomIds.length ? loadTradeDealChatReportHits(sb, [...roomIds, ...cmIds]) : Promise.resolve({ data: [] }),
+    roomIds.length ? loadTradeDealChatReportHits(sb, roomIds, cmIds) : Promise.resolve({ data: [] }),
     loadTradeDealMembers(sb, sessList.flatMap((r) => [String(r.seller_id ?? ""), String(r.buyer_id ?? "")])),
     (sb as any)
       .from("reputation_logs")
@@ -341,7 +341,12 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
  * · reports(target_type chat_room·chat_message) 의 room_id 또는 target_id.
  * 방 번호(거래방·메신저 방) 하나당 줄 하나({ key }) 를 돌려준다. 1000행씩 끝까지 읽는다.
  */
-async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<{ data: { key: string }[]; failed?: boolean }> {
+async function loadTradeDealChatReportHits(
+  sb: unknown,
+  productChatIds: string[],
+  messengerRoomIds: string[]
+): Promise<{ data: { key: string }[]; failed?: boolean }> {
+  const ids = [...productChatIds, ...messengerRoomIds];
   const want = new Set(ids);
   const out: { key: string }[] = [];
   const PAGE = 1000;
@@ -375,7 +380,7 @@ async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<
     readAll((f, t) =>
       db
         .from("reports")
-        .select("id, room_id, target_id")
+        .select("id, room_id, target_id, target_type")
         .in("target_type", ["chat_room", "chat_message"])
         .or(`room_id.in.(${list}),target_id.in.(${list})`)
         .order("id")
@@ -386,7 +391,24 @@ async function loadTradeDealChatReportHits(sb: unknown, ids: string[]): Promise<
     const k = String(r.room_id ?? "");
     if (want.has(k)) out.push({ key: k });
   }
+  // D-3 (큐와 같은 조건): 통합 신고는 그 신고의 방(room_id, 없고 채팅방 신고면 target_id)이 거래 방일 때만 —
+  // 거래 채팅(product_chats) · 옛 거래 채팅방(chat_rooms item_trade) · 거래 메신저 방
+  const roomOf = (r: Record<string, unknown>) =>
+    String(r.room_id ?? "") || (r.target_type === "chat_room" ? String(r.target_id ?? "") : "");
+  const tradeRoomSet = new Set<string>([...productChatIds, ...tradeRoomIds]);
+  const otherRooms = [...new Set(rep.map(roomOf).filter((x) => x && !tradeRoomSet.has(x)))];
+  if (otherRooms.length) {
+    const [pcs, crs, rms] = await Promise.all([
+      readAll((f, t) => db.from("product_chats").select("id").in("id", otherRooms).order("id").range(f, t)),
+      readAll((f, t) => db.from("chat_rooms").select("id").in("id", otherRooms).eq("room_type", "item_trade").order("id").range(f, t)),
+      readAll((f, t) =>
+        db.from("community_messenger_rooms").select("id").in("id", otherRooms).eq("chat_domain", "trade").order("id").range(f, t)
+      ),
+    ]);
+    for (const r of [...pcs, ...crs, ...rms]) tradeRoomSet.add(String(r.id ?? ""));
+  }
   for (const r of rep) {
+    if (!tradeRoomSet.has(roomOf(r))) continue;
     const room = String(r.room_id ?? "");
     const target = String(r.target_id ?? "");
     const k = want.has(room) ? room : want.has(target) ? target : "";

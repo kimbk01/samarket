@@ -26,6 +26,7 @@ import {
 } from "@/lib/admin-community-messenger/call-force-end-reasons";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { ChatReportSource } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
+import { CHAT_BAN_PERIOD_DAYS, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-period";
 
 type SettleProps = { onClose: () => void; onSettled: (kind: AdminChatSheetSettle) => void };
 
@@ -66,7 +67,10 @@ export type AdminChatRoomAction =
   | "archive_room"
   | "unarchive_room"
   | "readonly_on"
-  | "readonly_off";
+  | "readonly_off"
+  /** telRING SSOT (Owner 2026-12-02): 비공개 그룹방만 — 사용자 화면에서 숨김(복구 가능) */
+  | "delete_room"
+  | "restore_room";
 
 const ROOM_ACTION_KEYS: Record<AdminChatRoomAction, { label: MessageKey; app: MessageKey; after: string }> = {
   block_room: { label: "admin_cm_action_block_chat", app: "admin_chat_s2_app_blocked", after: "blocked" },
@@ -75,10 +79,12 @@ const ROOM_ACTION_KEYS: Record<AdminChatRoomAction, { label: MessageKey; app: Me
   unarchive_room: { label: "admin_cm_action_unarchive", app: "admin_chat_s2_app_restored", after: "active" },
   readonly_on: { label: "admin_cm_action_readonly_on", app: "admin_chat_s2_app_readonly", after: "readonly" },
   readonly_off: { label: "admin_cm_action_readonly_off", app: "admin_chat_s2_app_restored", after: "active" },
+  delete_room: { label: "admin_telring_action_delete_room", app: "admin_telring_s2_delete_notice", after: "deleted" },
+  restore_room: { label: "admin_telring_action_restore_room", app: "admin_telring_s2_restore_notice", after: "active" },
 };
 
 export function adminChatRoomActionIsDestructive(action: AdminChatRoomAction): boolean {
-  return action === "block_room" || action === "archive_room" || action === "readonly_on";
+  return action === "block_room" || action === "archive_room" || action === "readonly_on" || action === "delete_room";
 }
 
 export function AdminChatRoomActionSheet({
@@ -99,7 +105,8 @@ export function AdminChatRoomActionSheet({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const meta = ROOM_ACTION_KEYS[action];
-  const before = isReadonly && action.startsWith("readonly") ? "readonly" : currentStatus;
+  const before =
+    action === "restore_room" ? "deleted" : isReadonly && action.startsWith("readonly") ? "readonly" : currentStatus;
   return (
     <AdminChatActionSheet
       title={t(meta.label)}
@@ -179,7 +186,7 @@ export function AdminChatMessageHideSheet({
 
 /* ───────────── S4 통화 강제 종료 ───────────── */
 
-const FORCE_END_REASON_KEYS: Record<CommunityMessengerCallForceEndReasonCode, MessageKey> = {
+export const FORCE_END_REASON_KEYS: Record<CommunityMessengerCallForceEndReasonCode, MessageKey> = {
   policy_violation: "admin_cm_force_end_reason_policy_violation",
   abuse_report: "admin_cm_force_end_reason_abuse_report",
   spam_or_ad: "admin_cm_force_end_reason_spam_or_ad",
@@ -275,6 +282,8 @@ export type AdminChatReportSheetInput = {
   /** R5 D5: 모임 방이면 방 정지 제재를 고를 수 없다 (차단·보관은 모임 상태에 따라 모임 함수만 — 서버도 422) */
   cmRoomManagedByMoim?: boolean;
   reportedUserHref: string | null;
+  /** telRING SSOT: 피신고 회원 id (있으면 「채팅 이용 제한」 제재를 함께 고를 수 있다) */
+  reportedUserId?: string | null;
 };
 
 const REPORT_ACTION_KEYS: Record<AdminChatReportSheetAction, MessageKey> = {
@@ -302,6 +311,9 @@ export function adminChatReportActionsFor(input: AdminChatReportSheetInput): Adm
   return out;
 }
 
+/** telRING SSOT (Owner 2026-12-02 · 시트 S5 확장): 처리 결과 1개 + 「처리 완료」일 때 함께 할 제재 여러 개 */
+type ReportResult = "reviewing" | "resolved" | "rejected";
+
 export function AdminChatReportSheet({
   report,
   onClose,
@@ -309,8 +321,31 @@ export function AdminChatReportSheet({
 }: SettleProps & { report: AdminChatReportSheetInput }) {
   const { t, language } = useI18n();
   const actions = adminChatReportActionsFor(report);
-  const [action, setAction] = useState<AdminChatReportSheetAction | "">(actions.length === 1 ? actions[0] : "");
-  const destructive = action === "sanction_message_hide" || action === "sanction_room_block" || action === "rejected";
+  const results = actions.filter((a): a is ReportResult => a === "reviewing" || a === "resolved" || a === "rejected");
+  const [result, setResult] = useState<ReportResult | "">(results.length === 1 ? results[0] : "");
+  const canHide = actions.includes("sanction_message_hide");
+  const canBlock = actions.includes("sanction_room_block");
+  const canBan = report.source === "messenger" && Boolean(report.reportedUserId);
+  const sanctionsAllowed = result === "resolved" && (canHide || canBlock || canBan);
+  const [hide, setHide] = useState(false);
+  const [block, setBlock] = useState(false);
+  const [ban, setBan] = useState(false);
+  const [banPeriod, setBanPeriod] = useState<ChatBanPeriod>(7);
+  const sanctionCount = sanctionsAllowed ? (hide && canHide ? 1 : 0) + (block && canBlock ? 1 : 0) + (ban && canBan ? 1 : 0) : 0;
+  const destructive = result === "rejected" || sanctionCount > 0;
+  const resultLabel = result ? t(REPORT_ACTION_KEYS[result]) : "";
+  const confirmLabel = !result
+    ? t("admin_chat_sheet_next")
+    : sanctionCount > 0
+      ? t("admin_telring_s5_confirm_with_sanctions", { action: resultLabel, count: sanctionCount })
+      : resultLabel;
+  const sanctionSummary = [
+    sanctionsAllowed && hide && canHide ? t("admin_telring_s5_sanction_hide") : "",
+    sanctionsAllowed && block && canBlock ? t("admin_cm_action_sanction_block_room") : "",
+    sanctionsAllowed && ban && canBan
+      ? `${t("admin_telring_action_chat_ban")} · ${banPeriod === "forever" ? t("admin_telring_s9_period_forever") : t("admin_telring_s9_period_days", { days: banPeriod })}`
+      : "",
+  ].filter(Boolean);
   return (
     <AdminChatActionSheet
       title={t("admin_chat_s5_title")}
@@ -319,44 +354,201 @@ export function AdminChatReportSheet({
         { label: t("admin_chat_sheet_report_reason"), value: [report.reasonLabel, report.detail].filter(Boolean).join(" · ") || "—" },
         { label: t("admin_chat_sheet_reporter"), value: `${report.reporterLabel || "—"} → ${report.reportedLabel || "—"}` },
         { label: t("admin_chat_sheet_received_at"), value: report.createdAt ? formatAdminDateTime(report.createdAt, language) : "—" },
-        ...(action ? [{ label: t("admin_chat_sheet_action"), value: t(REPORT_ACTION_KEYS[action]) }] : []),
+        ...(result ? [{ label: t("admin_telring_s5_result"), value: resultLabel }] : []),
+        ...(sanctionSummary.length ? [{ label: t("admin_telring_s5_sanctions"), value: sanctionSummary.join(" · ") }] : []),
       ]}
-      notice={
-        action === "sanction_room_block"
-          ? t("admin_chat_s2_app_blocked")
-          : action === "sanction_message_hide"
-            ? t("admin_chat_s3_notice_hide")
-            : undefined
-      }
+      notice={sanctionsAllowed ? t("admin_telring_s5_footer") : undefined}
       reason={{ minLength: CHAT_ADMIN_ACTION_REASON_MIN_LENGTH }}
-      ready={action !== ""}
+      ready={result !== ""}
       destructive={destructive}
-      confirmLabel={action ? t(REPORT_ACTION_KEYS[action]) : t("admin_chat_sheet_next")}
+      confirmLabel={confirmLabel}
       onSubmit={(reason) =>
         adminChatSheetFetch("/api/admin/chat/report-queue/action", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ source: report.source, id: report.id, action, reason }),
+          body: JSON.stringify({
+            source: report.source,
+            id: report.id,
+            action: result,
+            reason,
+            ...(sanctionCount > 0
+              ? {
+                  sanctions: {
+                    hideMessage: hide && canHide,
+                    blockRoom: block && canBlock,
+                    chatBan: ban && canBan ? { period: banPeriod } : null,
+                  },
+                }
+              : {}),
+          }),
         })
       }
       onClose={onClose}
       onSettled={onSettled}
     >
-      <fieldset className="space-y-1">
-        <legend className="sam-text-helper font-medium text-sam-fg">{t("admin_chat_sheet_action")}</legend>
-        {actions.map((a) => (
+      <fieldset className="space-y-1" data-admin-chat-report-result>
+        <legend className="sam-text-helper font-medium text-sam-fg">{t("admin_telring_s5_result")}</legend>
+        {results.map((a) => (
           <label key={a} className="flex min-h-10 items-center gap-2 rounded-ui-rect border border-sam-border px-3 sam-text-body">
-            <input type="radio" name="admin-chat-report-action" checked={action === a} onChange={() => setAction(a)} />
+            <input type="radio" name="admin-chat-report-result" checked={result === a} onChange={() => setResult(a)} />
             {t(REPORT_ACTION_KEYS[a])}
           </label>
         ))}
       </fieldset>
+      {canHide || canBlock || canBan ? (
+        <fieldset className="space-y-1" data-admin-chat-report-sanctions disabled={result !== "resolved"}>
+          <legend className="sam-text-helper font-medium text-sam-fg">{t("admin_telring_s5_sanctions")}</legend>
+          <p className="sam-text-xxs text-sam-muted">{t("admin_telring_s5_sanctions_hint")}</p>
+          {canHide ? (
+            <label className="flex min-h-10 items-center gap-2 rounded-ui-rect border border-sam-border px-3 sam-text-body">
+              <input type="checkbox" checked={hide} onChange={(e) => setHide(e.target.checked)} />
+              {t("admin_telring_s5_sanction_hide")}
+            </label>
+          ) : null}
+          {canBlock ? (
+            <label className="flex min-h-10 items-center gap-2 rounded-ui-rect border border-sam-border px-3 sam-text-body">
+              <input type="checkbox" checked={block} onChange={(e) => setBlock(e.target.checked)} />
+              {t("admin_telring_s5_sanction_block")}
+            </label>
+          ) : null}
+          {canBan ? (
+            <label className="flex min-h-10 flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border px-3 py-1 sam-text-body">
+              <input type="checkbox" checked={ban} onChange={(e) => setBan(e.target.checked)} />
+              {t("admin_telring_s5_sanction_ban", { name: report.reportedLabel || t("admin_telring_s5_reported_member") })}
+              <ChatBanPeriodSelect value={banPeriod} onChange={setBanPeriod} />
+            </label>
+          ) : null}
+        </fieldset>
+      ) : null}
       {report.reportedUserHref ? (
         <a href={report.reportedUserHref} className="block sam-text-helper font-medium text-signature underline">
           {t("admin_chat_s5_member_sanction_link")}
         </a>
       ) : null}
     </AdminChatActionSheet>
+  );
+}
+
+/* ───────────── S7 그룹 정보 수정 (telRING SSOT) ───────────── */
+
+export function AdminChatGroupEditSheet({
+  roomId,
+  initial,
+  onClose,
+  onSettled,
+}: SettleProps & { roomId: string; initial: { title: string; notice: string; summary: string } }) {
+  const { t } = useI18n();
+  const [title, setTitle] = useState(initial.title);
+  const [notice, setNotice] = useState(initial.notice);
+  const [summary, setSummary] = useState(initial.summary);
+  const changed = title.trim() !== initial.title.trim() || notice.trim() !== initial.notice.trim() || summary.trim() !== initial.summary.trim();
+  return (
+    <AdminChatActionSheet
+      title={t("admin_telring_s7_title")}
+      rows={[
+        { label: t("admin_telring_s7_name"), value: title.trim() || "—" },
+        ...(notice.trim() !== initial.notice.trim() ? [{ label: t("admin_telring_s7_notice"), value: notice.trim() || "—" }] : []),
+        ...(summary.trim() !== initial.summary.trim() ? [{ label: t("admin_telring_s7_summary"), value: summary.trim() || "—" }] : []),
+      ]}
+      notice={t("admin_telring_s7_hint")}
+      reason={{ minLength: CHAT_ADMIN_ACTION_REASON_MIN_LENGTH }}
+      ready={changed && title.trim().length > 0}
+      confirmLabel={t("admin_telring_action_edit_group")}
+      onSubmit={(reason) =>
+        adminChatSheetFetch(`/api/admin/community-messenger/rooms/${encodeURIComponent(roomId)}/action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "edit_group", reason, title, notice, summary }),
+        })
+      }
+      onClose={onClose}
+      onSettled={onSettled}
+    >
+      <label className="block space-y-1 sam-text-helper font-medium text-sam-fg">
+        {t("admin_telring_s7_name")}
+        <input
+          value={title}
+          maxLength={120}
+          onChange={(e) => setTitle(e.target.value)}
+          className="h-10 w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 text-[16px] text-sam-fg"
+        />
+      </label>
+      <label className="block space-y-1 sam-text-helper font-medium text-sam-fg">
+        {t("admin_telring_s7_notice")}
+        <textarea
+          value={notice}
+          maxLength={1000}
+          rows={3}
+          onChange={(e) => setNotice(e.target.value)}
+          className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-[16px] text-sam-fg"
+        />
+      </label>
+      <label className="block space-y-1 sam-text-helper font-medium text-sam-fg">
+        {t("admin_telring_s7_summary")}
+        <textarea
+          value={summary}
+          maxLength={500}
+          rows={2}
+          onChange={(e) => setSummary(e.target.value)}
+          className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-[16px] text-sam-fg"
+        />
+      </label>
+    </AdminChatActionSheet>
+  );
+}
+
+/* ───────────── S8 그룹에서 내보내기 (telRING SSOT) ───────────── */
+
+export function AdminChatKickSheet({
+  roomId,
+  roomLabel,
+  member,
+  onClose,
+  onSettled,
+}: SettleProps & { roomId: string; roomLabel: string; member: { userId: string; label: string } }) {
+  const { t } = useI18n();
+  return (
+    <AdminChatActionSheet
+      title={t("admin_telring_s8_title")}
+      rows={[
+        { label: t("admin_chat_sheet_target"), value: roomLabel },
+        { label: t("admin_telring_sheet_target_member"), value: member.label },
+      ]}
+      notice={t("admin_telring_s8_notice")}
+      reason={{ minLength: CHAT_ADMIN_ACTION_REASON_MIN_LENGTH }}
+      destructive
+      confirmLabel={t("admin_telring_action_kick")}
+      onSubmit={(reason) =>
+        adminChatSheetFetch(`/api/admin/community-messenger/rooms/${encodeURIComponent(roomId)}/action`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "kick_member", reason, targetUserId: member.userId }),
+        })
+      }
+      onClose={onClose}
+      onSettled={onSettled}
+    />
+  );
+}
+
+/* ───────────── S9 채팅 이용 제한 · 해제 (telRING SSOT) ───────────── */
+
+export function ChatBanPeriodSelect({ value, onChange }: { value: ChatBanPeriod; onChange: (v: ChatBanPeriod) => void }) {
+  const { t } = useI18n();
+  return (
+    <select
+      aria-label={t("admin_telring_s9_period")}
+      value={String(value)}
+      onChange={(e) => onChange(e.target.value === "forever" ? "forever" : (Number(e.target.value) as ChatBanPeriod))}
+      className="h-9 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-[14px] text-sam-fg"
+    >
+      {CHAT_BAN_PERIOD_DAYS.map((d) => (
+        <option key={d} value={d}>
+          {t("admin_telring_s9_period_days", { days: d })}
+        </option>
+      ))}
+      <option value="forever">{t("admin_telring_s9_period_forever")}</option>
+    </select>
   );
 }
 

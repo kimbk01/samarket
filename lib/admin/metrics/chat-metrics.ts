@@ -117,9 +117,10 @@ export function chatStuckRingingBeforeIso(now: Date = new Date()): string {
  * 유형별 채팅방 목록 화면 — 모두 CM 기준 같은 목록(`AdminMessengerDomainRoomList`)이며
  * `status`/`activity`/`idle` 을 서버에서 같은 경계 함수로 적용한다 (설계 §3-1 「같은 조건 = 같은 숫자」).
  */
+/** telRING SSOT (Owner 2026-12-02): 유형별 목록 = 채팅방 목록 한 주소의 `?type=` (옛 `/general`·`/group` 은 이동만). */
 export const CHAT_ROOM_LIST_BASE: Record<ChatDomain, string> = {
-  general_direct: "/admin/chats/general",
-  group: "/admin/chats/group",
+  general_direct: "/admin/chats?type=general_direct",
+  group: "/admin/chats?type=group",
   trade: "/admin/chats?type=trade",
   store_order: "/admin/chats?type=store_order",
 };

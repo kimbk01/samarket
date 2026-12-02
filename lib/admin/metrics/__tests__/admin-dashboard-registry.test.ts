@@ -244,7 +244,8 @@ describe("G-04 채팅 탭 · 전체 현황 채팅 지표", () => {
       source: "chat",
       period: "last_7d",
       unit: "rooms",
-      href: "/admin/chats/general?domain=general_direct&status=active&activity=7d",
+      // telRING SSOT (2026-12-02): 유형별 목록 = 채팅방 목록 한 주소의 `?type=`
+      href: "/admin/chats?type=general_direct&domain=general_direct&status=active&activity=7d",
     });
   });
 });

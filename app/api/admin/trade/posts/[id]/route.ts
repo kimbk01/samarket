@@ -15,6 +15,13 @@ import {
 } from "@/lib/admin-community/member-identity";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { loadResolvedTradeCompositionByCategoryId } from "@/lib/trade/category-form/load-composition-for-filter";
+import {
+  adminTradeAllowedMetaKeys,
+  checkAdminTradeLocationPatch,
+  checkAdminTradePayColumnsPatch,
+  checkAdminTradeMetaPatch,
+} from "@/lib/admin/trade-admin/trade-post-edit-fields";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -172,8 +179,11 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ id: string
 
 /**
  * PATCH /api/admin/trade/posts/[id] — 관리자 내용 수정 (설계 v2 §F-1-3)
- * body: { patch: { title?, content?, price?, trade_category_id?, images?, thumbnail_url?, is_price_offer?, is_free_share? },
+ * body: { patch: { title?, content?, price?, trade_category_id?, images?, thumbnail_url?, is_price_offer?, is_free_share?,
+ *                  meta?, region?, city?, trade_lgu_id?, pay_type?, pay_amount? },
  *         reason, expectedUpdatedAt }
+ * 재감사 v2 D-2: meta 는 그 글 주제(같은 패치의 trade_category_id 가 있으면 새 주제)의 글쓰기 칸 키만 —
+ * 고객 글쓰기와 같은 칸 구성(`loadResolvedTradeCompositionByCategoryId`)으로 거른다. 모르는 키 → 400 invalid_meta_key.
  * 수정 전 값은 trade_post_revisions, 처리 기록은 audit_logs — 같은 트랜잭션.
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -190,6 +200,33 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const patch = body.patch;
   if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
     return NextResponse.json({ ok: false, error: "empty_patch" }, { status: 400 });
+  }
+  const p = patch as Record<string, unknown>;
+  const loc = checkAdminTradeLocationPatch(p);
+  if (!loc.ok) return NextResponse.json({ ok: false, error: loc.error, key: loc.key }, { status: 400 });
+  const pay = checkAdminTradePayColumnsPatch(p);
+  if (!pay.ok) return NextResponse.json({ ok: false, error: pay.error, key: pay.key }, { status: 400 });
+  if ("meta" in p) {
+    const { data: row, error: rowErr } = await admin.sb
+      .from("posts")
+      .select("trade_category_id")
+      .eq("id", id)
+      .maybeSingle();
+    if (rowErr) return NextResponse.json({ ok: false, error: "server_error" }, { status: 500 });
+    if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    const currentCat = String((row as { trade_category_id?: unknown }).trade_category_id ?? "").trim() || null;
+    const nextCat =
+      typeof p.trade_category_id === "string" && p.trade_category_id.trim() ? p.trade_category_id.trim() : currentCat;
+    const [nextComp, currentComp] = await Promise.all([
+      loadResolvedTradeCompositionByCategoryId(admin.sb, nextCat),
+      nextCat === currentCat ? Promise.resolve(null) : loadResolvedTradeCompositionByCategoryId(admin.sb, currentCat),
+    ]);
+    const allowedNext = adminTradeAllowedMetaKeys(nextComp);
+    const allowedCurrent = nextCat === currentCat ? allowedNext : adminTradeAllowedMetaKeys(currentComp);
+    const metaCheck = checkAdminTradeMetaPatch(p.meta, allowedNext, allowedCurrent);
+    if (!metaCheck.ok) {
+      return NextResponse.json({ ok: false, error: metaCheck.error, key: metaCheck.key }, { status: 400 });
+    }
   }
 
   const res = await callTradeAdminRpc(admin.sb, "admin_trade_post_edit", {

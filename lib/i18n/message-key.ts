@@ -129,6 +129,7 @@ import { ownerStage4RoutesMessages } from "./catalog/owner-stage4-routes";
 import { ownerUiCopyKeysMessages } from "./catalog/owner-ui-copy-keys";
 import { adminDeliveryOpsUxMessages } from "./catalog/admin-delivery-ops-ux";
 import { adminChatR1CMessages } from "./catalog/admin-chat-r1-pages";
+import { adminTelringSsotMessages } from "./catalog/admin-telring-ssot";
 import { adminChatR1BMessages } from "./catalog/admin-chat-r1-data";
 import { adminChatR1AMessages } from "./catalog/admin-chat-r1-access";
 import { adminDeliveryR4DMessages } from "./catalog/admin-delivery-r4-field-monitoring";
@@ -211,6 +212,7 @@ export type MessageKey =
   | KeyOf<typeof adminMemberSharedMessages.ko>
   | KeyOf<typeof adminDeliveryOpsUxMessages.ko>
   | KeyOf<typeof adminChatR1CMessages.ko>
+  | KeyOf<typeof adminTelringSsotMessages.ko>
   | KeyOf<typeof adminChatR1BMessages.ko>
   | KeyOf<typeof adminChatR1AMessages.ko>
   | KeyOf<typeof adminDeliveryR4DMessages.ko>
@@ -537,6 +539,7 @@ type EnMessageKey =
   | KeyOf<typeof storeApplyV2Messages.en>
   | KeyOf<typeof adminDeliveryOpsUxMessages.en>
   | KeyOf<typeof adminChatR1CMessages.en>
+  | KeyOf<typeof adminTelringSsotMessages.en>
   | KeyOf<typeof adminChatR1BMessages.en>
   | KeyOf<typeof adminChatR1AMessages.en>
   | KeyOf<typeof adminDeliveryR4DMessages.en>

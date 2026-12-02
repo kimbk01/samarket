@@ -27,9 +27,15 @@ export type AdminChatSheetRow = { label: string; value: ReactNode };
 export async function adminChatSheetFetch(input: RequestInfo, init?: RequestInit): Promise<AdminChatSheetResult> {
   try {
     const res = await fetch(input, init);
-    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; message?: string };
     if (res.ok && json.ok !== false) return { ok: true };
-    return { ok: false, status: res.status, code: json.error || `http_${res.status}` };
+    // telRING SSOT: 서버가 요청 언어 안내 문장(`message`)을 주면 그대로 보인다 (예: 미처리 신고가 있는 방 삭제)
+    return {
+      ok: false,
+      status: res.status,
+      code: json.error || `http_${res.status}`,
+      ...(typeof json.message === "string" && json.message ? { message: json.message } : {}),
+    };
   } catch {
     return { ok: false, status: 0, code: "network_error" };
   }

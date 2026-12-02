@@ -227,6 +227,9 @@ const DB_AUDITED_ADMIN_ROUTES: Readonly<Record<string, string>> = {
   "app/api/admin/reports/[reportId]/action/route.ts": "admin_decide_trade_report (20270522120300)",
   "app/api/admin/trade/reports/[id]/route.ts": "admin_decide_trade_report (20270522120300)",
   "app/api/admin/trade/posts/[id]/moderation/route.ts": "admin_trade_post_moderate (20270522120600)",
+  // 마켓 재감사 v2 D-1 (2026-12-02): 판매 단계 정정·판매 취소·강제 완료 = admin_trade_post_set_stage (숨김·삭제·해제는 admin_trade_post_moderate)
+  "app/api/admin/posts/[postId]/status/route.ts": "admin_trade_post_set_stage (20271202240000)",
+  "app/api/admin/posts/[postId]/trade-override/route.ts": "admin_trade_post_set_stage (20271202240000)",
   "app/api/admin/trade/posts/[id]/route.ts": "admin_trade_post_edit (20270522120100)",
   "app/api/admin/trade/restrictions/route.ts": "admin_apply_trade_sanction (20270522120300)",
   "app/api/admin/trade/restrictions/[id]/revoke/route.ts": "admin_revoke_trade_sanction (20270522120300)",

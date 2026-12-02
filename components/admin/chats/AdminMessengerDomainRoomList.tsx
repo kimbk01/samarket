@@ -24,6 +24,7 @@ import type { AdminChatRoomListRow } from "@/lib/admin-community-messenger/list-
 import {
   ADMIN_CHAT_LIST_DEFAULT_LIMIT,
   ADMIN_CHAT_ROOM_DOMAINS,
+  ADMIN_CHAT_ROOM_STATUSES,
   buildAdminChatRoomListApiSearch,
   buildAdminChatRoomListSearch,
   currentAdminListHref,
@@ -234,8 +235,8 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
             onChange: (v) => navigate({ status: v as AdminChatRoomListQuery["status"] }),
             label: t("admin_chat_rooms_filter_status"),
             options: [
-              { value: "", label: t("admin_chat_rooms_filter_status_all") },
-              ...(["active", "blocked", "archived"] as const).map((st) => ({
+              { value: "", label: t("admin_telring_filter_status_all") },
+              ...ADMIN_CHAT_ROOM_STATUSES.map((st) => ({
                 value: st,
                 label: adminChatLabel("room_status", st, ko).label,
               })),
@@ -344,9 +345,9 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
 
       {effectiveType === "trade" && legacyCount !== null && legacyCount > 0 ? (
         <p className="sam-text-helper text-sam-muted" data-admin-trade-legacy-hint={legacyCount}>
-          {t("admin_chat_rooms_trade_legacy_hint", { count: legacyCount })}{" "}
+          {t("admin_telring_legacy_hint", { count: legacyCount })}{" "}
           <Link href={`${ADMIN_TRADE_LEGACY_LIST_PATH}?returnTo=${encodeURIComponent(returnTo)}`} className="font-medium text-signature underline">
-            {t("admin_chat_rooms_trade_legacy_link")}
+            {t("admin_telring_legacy_link")}
           </Link>
         </p>
       ) : null}
@@ -390,6 +391,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
             <tbody>
               {view.rows.map((room) => {
                 const status = adminChatLabel("room_status", room.roomStatus, ko);
+                const deletedLabel = adminChatLabel("room_status", "deleted", ko);
                 const domain = adminChatLabel("chat_domain", room.chatDomain, ko);
                 const msgType = room.lastMessageType ? adminChatLabel("message_type", room.lastMessageType, ko) : null;
                 // 주문-6 (DIPICK 감사 v2): 배달 주문 방 = 주문 채팅 보기(`/admin/stores/orders/{id}/chat`) + 주문 상세. 다른 방은 그대로.
@@ -420,6 +422,8 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                     <td className="px-3 py-2.5 align-top">
                       {room.linked?.kind === "trade" ? (
                         <span className="text-sam-fg">{room.linked.title || t("admin_chat_rooms_linked_post_untitled")}</span>
+                      ) : room.linked?.kind === "moim" ? (
+                        <span className="text-sam-fg">{t("admin_telring_linked_moim")}</span>
                       ) : room.linked?.kind === "store_order" ? (
                         <span className="text-sam-fg">
                           {room.linked.orderNo || formatAdminShortId(room.linked.orderId)}
@@ -464,10 +468,26 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 align-top">
-                      <AdminToneBadge tone={status.tone}>{status.label}</AdminToneBadge>
-                      {room.isReadonly ? (
+                      {room.isDeleted ? (
+                        <>
+                          <AdminToneBadge tone={deletedLabel.tone}>{deletedLabel.label}</AdminToneBadge>
+                          {room.deletedAt ? (
+                            <div className="mt-1 sam-text-xxs text-sam-muted">
+                              {t("admin_telring_deleted_at", { at: formatAdminDateTime(room.deletedAt, language) })}
+                            </div>
+                          ) : null}
+                        </>
+                      ) : (
+                        <AdminToneBadge tone={status.tone}>{status.label}</AdminToneBadge>
+                      )}
+                      {room.isReadonly && !room.isDeleted ? (
                         <div className="mt-1">
                           <AdminToneBadge tone="warning">{adminChatLabel("room_status", "readonly", ko).label}</AdminToneBadge>
+                        </div>
+                      ) : null}
+                      {room.chatClosed && !room.isDeleted ? (
+                        <div className="mt-1">
+                          <AdminToneBadge tone="neutral">{t("admin_telring_status_closed_badge")}</AdminToneBadge>
                         </div>
                       ) : null}
                     </td>

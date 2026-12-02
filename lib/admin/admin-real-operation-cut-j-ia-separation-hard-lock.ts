@@ -183,22 +183,26 @@ export const CUT_J_J_AMD_4_STATUS = "OWNER_APPROVED_IMPLEMENTED" as const;
  * Section nodes are header-only. Keys unchanged; 「거래」「배달 주문」 are type filters of
  * 전체채팅 (`/admin/chats?type=…`) — the old `?from=messenger` URLs stay as matchPaths only.
  */
-/** 채팅 Admin 설계 v2 §1-3 (Owner 승인 A-10): 긴급도 순 — 대시보드 · 신고 · 통화 · 채팅방(활동량 순) · 시스템. */
+/**
+ * 채팅 Admin 설계 v2 §1-3 (Owner 승인 A-10) → telRING SSOT 개정 (Owner 2026-12-02 「설계안과 시안대로 구현」,
+ * `docs/audit/telring-admin-audit-2026-12-02.md` §6-1): 대시보드 · 신고·제재(+채팅 이용 제한) · 채팅방(전체·일반 1:1·그룹·배달 주문)
+ * · 통화 · 설정·점검(+연락처 동기화 설정). 거래 채팅방·거래 채팅 신고는 마켓 v2 M-1 대로 마켓 한 곳 (Owner 「권장안으로 진행」 2026-12-02).
+ */
 export const CUT_J_J_AMD_4_MESSENGER_TREE = [
   { key: "messenger-hub", children: [] },
-  { key: "messenger-section-reports", children: ["chat-reported"] },
-  { key: "messenger-section-calls", children: ["chat-messenger"] },
+  { key: "messenger-section-reports", children: ["chat-reported", "chat-restrictions"] },
   {
     key: "messenger-section-rooms",
     children: [
       "chat-all",
-      // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 → 마켓 › 거래 채팅방 (CUT_J_J_AMD_5_REMOVED_LEAVES)
-      "delivery-order-chats-messenger",
       "chat-general",
       "chat-group",
+      // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 → 마켓 › 거래 채팅방 (CUT_J_J_AMD_5_REMOVED_LEAVES)
+      "delivery-order-chats-messenger",
     ],
   },
-  { key: "messenger-section-system", children: ["chat-messenger-perf", "ops-docs-chat"] },
+  { key: "messenger-section-calls", children: ["chat-messenger"] },
+  { key: "messenger-section-system", children: ["messenger-contacts", "chat-messenger-perf", "ops-docs-chat"] },
 ] as const;
 
 /** J-AMD-4 — reference leaves re-pointed from `?from=messenger` duplicates to 전체채팅 type filters. */
@@ -226,6 +230,12 @@ export const CUT_J_J_AMD_4_REMOVED_SECTIONS = ["messenger-advanced"] as const;
 /** J-AMD-4 — redirect-only routes (never menu leaves). */
 export const CUT_J_J_AMD_4_REDIRECTS = [
   { from: "/admin/chats/trade-complete", to: "/admin/trade-flow?panel=complete" },
+] as const;
+
+/** telRING SSOT (Owner 2026-12-02): 유형별 옛 목록 주소 → 채팅방 목록 한 주소 (딥링크 파라미터 유지 — `chatRoomTypeListHref`). */
+export const CUT_J_TELRING_ROOM_TYPE_REDIRECTS = [
+  { from: "/admin/chats/general", type: "general_direct" },
+  { from: "/admin/chats/group", type: "group" },
 ] as const;
 
 export const CUT_J_J_AMD_5_OWNER_APPROVED = true as const;

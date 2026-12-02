@@ -25,6 +25,25 @@ export type AdminDomainActionItem = {
   source: string;
   owner: string;
   filter?: string;
+  /** telRING SSOT: 카드 아래 보조 줄 (예: 유형별 신고 수) */
+  subKo?: string;
+  subEn?: string;
+  /** telRING SSOT: 카드별 버튼 문구 (없으면 구역 공통 `actionCta`) — 상담 카드 「답변하기」 */
+  ctaKo?: string;
+  ctaEn?: string;
+};
+
+/** telRING SSOT: 현재 상태 표 (유형 × 기준) — 카드 여러 장 대신 표 1개 (시안 「대시보드」) */
+export type AdminDomainStateMatrix = {
+  columns: Array<{ id: string; labelKo: string; labelEn: string }>;
+  rows: Array<{
+    id: string;
+    labelKo: string;
+    labelEn: string;
+    cells: Array<{ value: number | null; href?: string; noteKo?: string; noteEn?: string }>;
+  }>;
+  noteKo?: string;
+  noteEn?: string;
 };
 
 export type AdminDomainEntry = {
@@ -52,6 +71,8 @@ export type AdminDomainDashboardModel = {
   descriptionKo: string;
   descriptionEn: string;
   currentState: AdminDomainMetric[];
+  /** 있으면 「현재 상태」를 카드 대신 이 표로 그린다 (telRING) */
+  stateMatrix?: AdminDomainStateMatrix | null;
   actionRequired: AdminDomainActionItem[];
   /** Order / secondary state strip (optional) */
   domainHealth: AdminDomainMetric[];

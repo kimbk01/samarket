@@ -651,6 +651,8 @@ describe("채팅 6 (G-04) — 채팅 대시보드(/admin/messenger)와 같은 �
       [...(model?.currentState ?? []), ...(model?.domainHealth ?? [])].map((m) => [m.id, { value: m.value, href: m.href }])
     );
     for (const a of [...(model?.actionRequired ?? []), ...(model?.issues ?? [])]) screen.set(a.id, { value: a.count, href: a.href });
+    // telRING SSOT (Owner 2026-12-02): 신고 3원천은 카드 1장 — 구성 지표 원값은 metricValues 로 같은 값·같은 주소
+    for (const m of model?.metricValues ?? []) screen.set(m.id, { value: m.value, href: m.href });
     for (const id of chatIds) {
       expect(map?.get(id)?.value, id).toBe(7);
       expect(screen.get(id)?.value, id).toBe(map?.get(id)?.value);
@@ -663,10 +665,14 @@ describe("채팅 6 (G-04) — 채팅 대시보드(/admin/messenger)와 같은 �
     const { range, sources } = setup();
     const cats = await phase(() => sources.queue());
     const model = await phase(() => loadMessengerDomainDashboard());
-    const screen = model?.actionRequired.find((a) => a.id === "chat.reports_open.messenger");
+    // telRING SSOT (Owner 2026-12-02): 신고 카드 1장 = 3원천 합 — 메신저 원값은 metricValues 에 같은 카테고리·같은 값·같은 주소
+    const screen = model?.metricValues?.find((a) => a.id === "chat.reports_open.messenger");
     expect(ADMIN_METRIC_BY_ID.get("chat.reports_open.messenger")?.queueCategories).toEqual(["messenger_actionable"]);
-    expect(cats?.find((c) => c.key === "messenger_actionable")?.count).toBe(screen?.count);
+    expect(cats?.find((c) => c.key === "messenger_actionable")?.count).toBe(screen?.value);
     expect(screen?.href).toBe(hrefOf("chat.reports_open.messenger", range));
+    const card = model?.actionRequired.find((a) => a.id === "chat.reports_open");
+    const parts = (model?.metricValues ?? []).map((m) => m.value ?? 0);
+    expect(card?.count).toBe(parts.reduce((a, b) => a + b, 0));
     cover("chat.reports_open.messenger");
   });
 });

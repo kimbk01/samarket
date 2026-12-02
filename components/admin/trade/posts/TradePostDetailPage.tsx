@@ -59,6 +59,26 @@ import { imageSanitizeViewerMediaUrl } from "@/lib/image/image-url";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { tradePromotionListingReasonLabel } from "@/lib/admin/trade-admin/trade-promotion-labels";
 import { isTradeBoostOrderOngoing } from "@/lib/promotion/trade-boost-order-state";
+import { getAdminCategories } from "@/lib/categories/admin/getAdminCategories";
+import type { CategoryWithSettings } from "@/lib/categories/types";
+import { resolveTradeCompositionForCategoryId } from "@/lib/trade/category-form/resolve-for-category";
+import { getTradeOptionCatalog } from "@/lib/trade/category-form/option-catalogs";
+import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
+import { REGIONS } from "@/lib/products/regions-data";
+import {
+  ADMIN_TRADE_LOCATION_MAX_LENGTH,
+  adminTradeEditMetaFields,
+  adminTradeMetaKeyLabel,
+  buildAdminTradeEditColumnPatch,
+  syncAdminTradePriceBackedPatch,
+  adminTradeNumberOrNull,
+  buildAdminTradeEditMetaPatch,
+  buildAdminTradeLocationPatch,
+  readAdminTradeEditValues,
+  type AdminTradeEditField,
+  type AdminTradeEditValues,
+  type AdminTradeLocationValues,
+} from "@/lib/admin/trade-admin/trade-post-edit-fields";
 
 const LIST_PATH = "/admin/posts-management";
 const FIELD =
@@ -86,6 +106,9 @@ type Post = {
   category_name: string | null;
   trade_type: string | null;
   region_label: string | null;
+  region?: string | null;
+  city?: string | null;
+  trade_lgu_id?: string | null;
   view_count: number | null;
   favorite_count: number | null;
   /** 실제 거래 채팅 수 (`product_chats`) — 읽기 실패면 null */
@@ -242,6 +265,10 @@ const EXTRA_ERROR_KEYS: Record<string, MessageKey> = {
   invalid_images: "admin_trade_post_detail_err_invalid_images",
   empty_patch: "admin_trade_post_detail_err_empty_patch",
   invalid_action: "admin_trade_post_detail_err_invalid_action",
+  invalid_meta: "admin_trade_v2_d_err_invalid_meta_value",
+  invalid_meta_key: "admin_trade_v2_d_err_invalid_meta_key",
+  invalid_meta_value: "admin_trade_v2_d_err_invalid_meta_value",
+  invalid_location: "admin_trade_v2_d_err_invalid_location",
 };
 
 function errorTextOf(code: string, status: number): string {
@@ -368,6 +395,22 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   const [eOffer, setEOffer] = useState(false);
   const [eCategory, setECategory] = useState("");
   const [eImages, setEImages] = useState<string[]>([]);
+  /** D-2 주제별 칸 — 손댄 칸만 (안 손댄 칸은 글의 현재 값) */
+  const [eMetaEdits, setEMetaEdits] = useState<AdminTradeEditValues>({});
+  const [eLoc, setELoc] = useState<AdminTradeLocationValues>({ region: "", city: "", trade_lgu_id: "" });
+  const [eLguLabel, setELguLabel] = useState<string | null>(null);
+  /** 주제 칸 구성 — 수정을 열 때만 불러온다 (고객 글쓰기와 같은 category_settings.field_composition) */
+  const [catRows, setCatRows] = useState<CategoryWithSettings[] | null>(null);
+  useEffect(() => {
+    if (!editing || catRows !== null) return;
+    let alive = true;
+    void getAdminCategories().then((rows) => {
+      if (alive) setCatRows(rows);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [editing, catRows]);
 
   // 판매 단계 정정 · 강제 완료 입력
   const [stage, setStage] = useState<"active" | "reserved" | "sold">("active");
@@ -383,23 +426,52 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     setEOffer(p.is_price_offer === true);
     setECategory(String(p.trade_category_id ?? ""));
     setEImages(imagesOf(p.images));
+    setEMetaEdits({});
+    setELoc(locationOf(p));
+    setELguLabel(null);
   };
 
-  const patch = useMemo(() => {
-    if (!post) return {};
+  const editCategoryId = eCategory || String(post?.trade_category_id ?? "");
+  const composition = useMemo(() => {
+    if (!catRows || !editCategoryId) return null;
+    return resolveTradeCompositionForCategoryId(editCategoryId, new Map(catRows.map((c) => [c.id, c])));
+  }, [catRows, editCategoryId]);
+  const metaFields = useMemo(() => adminTradeEditMetaFields(composition), [composition]);
+  const metaInitial = useMemo(
+    () => (post ? readAdminTradeEditValues(metaFields, post.meta, post as unknown as Record<string, unknown>) : {}),
+    [metaFields, post]
+  );
+  const metaCurrent = useMemo(() => ({ ...metaInitial, ...eMetaEdits }), [metaInitial, eMetaEdits]);
+
+  const { patch, priceConflict } = useMemo(() => {
+    if (!post) return { patch: {} as Record<string, unknown>, priceConflict: false };
     const out: Record<string, unknown> = {};
     if (eTitle.trim() !== String(post.title ?? "").trim()) out.title = eTitle.trim();
     if (eContent !== String(post.content ?? "")) out.content = eContent;
     const priceNow = post.price == null ? "" : String(post.price);
-    if (ePrice.trim() !== priceNow) out.price = ePrice.trim() === "" ? null : Number(ePrice);
+    if (ePrice.trim() !== priceNow) out.price = adminTradeNumberOrNull(ePrice);
     if (eFree !== (post.is_free_share === true)) out.is_free_share = eFree;
     if (eOffer !== (post.is_price_offer === true)) out.is_price_offer = eOffer;
     if (eCategory && eCategory !== String(post.trade_category_id ?? "")) out.trade_category_id = eCategory;
     if (JSON.stringify(eImages) !== JSON.stringify(imagesOf(post.images))) out.images = eImages;
-    return out;
-  }, [post, eTitle, eContent, ePrice, eFree, eOffer, eCategory, eImages]);
+    const metaPatch = buildAdminTradeEditMetaPatch(metaFields, metaInitial, metaCurrent);
+    if (metaPatch) out.meta = metaPatch;
+    // meta 와 같은 값을 담는 열(급여 종류·급여·가격)도 같이 — 가격을 위에서 직접 바꿨으면 그 값을 쓴다
+    for (const [k, v] of Object.entries(buildAdminTradeEditColumnPatch(metaFields, metaInitial, metaCurrent))) {
+      if (!(k in out)) out[k] = v;
+    }
+    Object.assign(out, buildAdminTradeLocationPatch(locationOf(post), eLoc));
+    // 가격 열을 같이 쓰는 칸(일일 요금·환전 금액)과 위쪽 가격을 하나로 맞춘다 — 둘을 다르게 바꾸면 저장 막음
+    const sync = syncAdminTradePriceBackedPatch(metaFields, metaInitial, metaCurrent, out);
+    return { patch: out, priceConflict: sync.conflict };
+  }, [post, eTitle, eContent, ePrice, eFree, eOffer, eCategory, eImages, metaFields, metaInitial, metaCurrent, eLoc]);
   const dirty = Object.keys(patch).length > 0;
-  const editValid = eTitle.trim().length > 0 && (ePrice.trim() === "" || Number.isFinite(Number(ePrice)));
+  // 주제 칸 구성을 다 불러온 뒤에만 저장 — 불러오기 전에 가격만 바꾸면 가격 칸(일일 요금 등)이 맞춰지지 않는다
+  const editValid =
+    catRows !== null &&
+    eTitle.trim().length > 0 &&
+    (ePrice.trim() === "" || adminTradeNumberOrNull(ePrice) !== null) &&
+    !priceConflict;
 
   // 구매자 후보 — 거래완료 정정·강제 완료 시트에서만 불러온다
   const buyerSheetOpen = (sheet?.kind === "stage" && stage === "sold") || sheet?.kind === "force_complete";
@@ -704,6 +776,20 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
               </select>
             </label>
           </div>
+          <TradeEditMetaFields
+            loading={catRows === null}
+            fields={metaFields}
+            values={metaCurrent}
+            onChange={(fid, v) => setEMetaEdits((m) => ({ ...m, [fid]: v }))}
+          />
+          <TradeEditLocation
+            value={eLoc}
+            currentLguLabel={eLguLabel ?? (eLoc.trade_lgu_id === (post.trade_lgu_id ?? "") ? post.region_label : null)}
+            onChange={(next, lguLabel) => {
+              setELoc(next);
+              if (lguLabel !== undefined) setELguLabel(lguLabel);
+            }}
+          />
           <div>
             <p className="text-[12px] font-medium text-sam-muted">{t("admin_trade_post_detail_photos_count", { n: eImages.length })}</p>
             {eImages.length === 0 ? (
@@ -757,6 +843,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
               {t("admin_trade_post_edit_save")}
             </AdminActionButton>
           </div>
+          {priceConflict ? <p className="sam-text-helper text-sam-danger">{t("admin_trade_v2_d_price_conflict")}</p> : null}
         </section>
       ) : null}
 
@@ -802,7 +889,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           title={t("admin_trade_post_detail_save_edit")}
           rows={[
             ...targetRows.slice(0, 1),
-            { label: t("admin_trade_pd_changed_fields"), value: Object.keys(patch).map((k) => (FIELD_LABEL[k] ? t(FIELD_LABEL[k]) : k)).join(", ") || "—" },
+            { label: t("admin_trade_pd_changed_fields"), value: changedFieldText(t, patch, ko ? "ko" : "en") },
           ]}
           notice={t("admin_trade_pd_edit_notice")}
           reason={reasonCfg}
@@ -938,7 +1025,235 @@ const FIELD_LABEL: Record<string, MessageKey> = {
   thumbnail_url: "admin_trade_pd_field_thumbnail",
   is_price_offer: "admin_trade_pd_field_price_offer",
   is_free_share: "admin_trade_kit_free_share",
+  meta: "admin_trade_v2_d_edit_fields_title",
+  region: "admin_trade_v2_d_field_region",
+  city: "admin_trade_v2_d_field_city",
+  trade_lgu_id: "admin_trade_v2_d_field_lgu",
 };
+
+function locationOf(p: Post): AdminTradeLocationValues {
+  return { region: String(p.region ?? ""), city: String(p.city ?? ""), trade_lgu_id: String(p.trade_lgu_id ?? "") };
+}
+
+/** 확인 시트 「바뀐 칸」 — 주제별 칸은 칸 이름까지 */
+function changedFieldText(t: Translate, patch: Record<string, unknown>, lang: "ko" | "en"): string {
+  const parts: string[] = [];
+  for (const k of Object.keys(patch)) {
+    if (k === "meta" && patch.meta && typeof patch.meta === "object") {
+      for (const mk of Object.keys(patch.meta as Record<string, unknown>)) parts.push(adminTradeMetaKeyLabel(mk, lang));
+    } else {
+      parts.push(FIELD_LABEL[k] ? t(FIELD_LABEL[k]) : k);
+    }
+  }
+  return parts.join(", ") || "—";
+}
+
+/* ───────── 수정 — 주제별 칸 (D-2) ───────── */
+
+function TradeEditMetaFields({
+  loading,
+  fields,
+  values,
+  onChange,
+}: {
+  loading: boolean;
+  fields: AdminTradeEditField[];
+  values: AdminTradeEditValues;
+  onChange: (fieldId: string, value: string | boolean) => void;
+}) {
+  const { language, t } = useI18n();
+  const lang = language === "en" ? "en" : "ko";
+  return (
+    <div className="space-y-2 border-t border-sam-border-soft pt-3" data-trade-admin-edit-meta="">
+      <p className="text-[13px] font-semibold text-sam-fg">{t("admin_trade_v2_d_edit_fields_title")}</p>
+      {loading ? (
+        <p className="text-[13px] text-sam-muted">{t("common_loading")}</p>
+      ) : fields.length === 0 ? (
+        <p className="text-[13px] text-sam-muted">{t("admin_trade_v2_d_edit_fields_none")}</p>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {fields.map((f) => {
+            const label = tradeFieldAdminLabel(f.id, lang);
+            const raw = values[f.id];
+            if (f.widget === "boolean") {
+              return (
+                <label key={f.id} className="flex items-center gap-1.5 text-[13px] text-sam-fg">
+                  <input type="checkbox" checked={raw === true} onChange={(e) => onChange(f.id, e.target.checked)} />
+                  {label}
+                </label>
+              );
+            }
+            const str = typeof raw === "string" ? raw : "";
+            const options = f.widget === "select" ? getTradeOptionCatalog(f.optionCatalogId) : [];
+            if (f.widget === "select" && options.length > 0) {
+              return (
+                <label key={f.id} className="block text-[12px] font-medium text-sam-muted">
+                  {label}
+                  <select value={str} onChange={(e) => onChange(f.id, e.target.value)} className={`mt-1 ${FIELD}`}>
+                    <option value="">{t("admin_trade_v2_d_edit_select_none")}</option>
+                    {str && !options.some((o) => o.value === str) ? <option value={str}>{str}</option> : null}
+                    {options.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {lang === "en" ? o.labelEn : o.labelKo}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              );
+            }
+            const numeric = f.widget === "money" || f.widget === "number" || f.widget === "year";
+            return (
+              <label key={f.id} className="block text-[12px] font-medium text-sam-muted">
+                {label}
+                {f.widget === "textarea" ? (
+                  <textarea value={str} onChange={(e) => onChange(f.id, e.target.value)} rows={3} className={`mt-1 ${FIELD}`} />
+                ) : (
+                  <input
+                    value={str}
+                    inputMode={numeric ? "numeric" : undefined}
+                    maxLength={f.widget === "year" ? 4 : 200}
+                    onChange={(e) =>
+                      onChange(
+                        f.id,
+                        f.widget === "year"
+                          ? e.target.value.replace(/\D/g, "")
+                          : numeric
+                            ? e.target.value.replace(/[^0-9.,]/g, "")
+                            : e.target.value
+                      )
+                    }
+                    className={`mt-1 ${FIELD}`}
+                  />
+                )}
+              </label>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────── 수정 — 글 지역 (D-2) ───────── */
+
+type LguHit = { canonicalId: string; displayName: string; provinceName: string | null };
+
+function TradeEditLocation({
+  value,
+  currentLguLabel,
+  onChange,
+}: {
+  value: AdminTradeLocationValues;
+  currentLguLabel: string | null;
+  onChange: (next: AdminTradeLocationValues, lguLabel?: string | null) => void;
+}) {
+  const { t } = useI18n();
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<LguHit[] | null>(null);
+  useEffect(() => {
+    const query = q.trim();
+    if (query.length < 2) {
+      setHits(null);
+      return;
+    }
+    let alive = true;
+    const timer = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch(`/api/trade/national-lgu?q=${encodeURIComponent(query)}&limit=20`, { cache: "no-store" });
+          const json = (await res.json().catch(() => ({}))) as { results?: LguHit[] };
+          if (alive) setHits(res.ok && Array.isArray(json.results) ? json.results : []);
+        } catch {
+          if (alive) setHits([]);
+        }
+      })();
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [q]);
+
+  const region = REGIONS.find((r) => r.id === value.region) ?? null;
+  return (
+    <div className="space-y-2 border-t border-sam-border-soft pt-3" data-trade-admin-edit-location="">
+      <p className="text-[13px] font-semibold text-sam-fg">{t("admin_trade_v2_d_edit_location_title")}</p>
+      <p className="text-[12px] text-sam-muted">{t("admin_trade_v2_d_edit_location_hint")}</p>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="block min-w-[10rem] text-[12px] font-medium text-sam-muted">
+          {t("admin_trade_v2_d_field_region")}
+          <select
+            value={value.region}
+            onChange={(e) => onChange({ ...value, region: e.target.value, city: "" })}
+            className={`mt-1 ${FIELD}`}
+          >
+            <option value="">{t("admin_trade_v2_d_edit_select_none")}</option>
+            {value.region && !region ? <option value={value.region}>{value.region}</option> : null}
+            {REGIONS.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block min-w-[12rem] text-[12px] font-medium text-sam-muted">
+          {t("admin_trade_v2_d_field_city")}
+          <select
+            value={value.city}
+            onChange={(e) => onChange({ ...value, city: e.target.value })}
+            className={`mt-1 ${FIELD}`}
+          >
+            <option value="">{t("admin_trade_v2_d_edit_select_none")}</option>
+            {value.city && !region?.cities.some((c) => c.id === value.city) ? (
+              <option value={value.city}>{value.city}</option>
+            ) : null}
+            {(region?.cities ?? []).map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="space-y-1">
+        <p className="text-[12px] font-medium text-sam-muted">
+          {t("admin_trade_v2_d_field_lgu")} ·{" "}
+          {t("admin_trade_v2_d_edit_lgu_current", { name: currentLguLabel ?? (value.trade_lgu_id || "—") })}
+        </p>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          maxLength={ADMIN_TRADE_LOCATION_MAX_LENGTH}
+          placeholder={t("admin_trade_v2_d_edit_lgu_search")}
+          className={`max-w-xs ${FIELD}`}
+        />
+        {hits === null ? null : hits.length === 0 ? (
+          <p className="text-[12px] text-sam-muted">{t("admin_trade_v2_d_edit_lgu_no_results")}</p>
+        ) : (
+          <ul className="flex flex-wrap gap-1.5">
+            {hits.map((h) => {
+              const label = h.provinceName ? `${h.displayName} · ${h.provinceName}` : h.displayName;
+              return (
+                <li key={h.canonicalId}>
+                  <AdminActionButton
+                    variant={h.canonicalId === value.trade_lgu_id ? "primary" : "secondary"}
+                    size="sm"
+                    onClick={() => {
+                      onChange({ ...value, trade_lgu_id: h.canonicalId }, label);
+                      setQ("");
+                    }}
+                  >
+                    {label}
+                  </AdminActionButton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function BackLink({ href }: { href: string }) {
   const { t } = useI18n();
@@ -960,6 +1275,40 @@ function fieldValueText(t: Translate, key: string, v: unknown, categoryName: (id
   if (key === "thumbnail_url") return t("admin_trade_pd_field_images");
   const s = String(v);
   return s.length > 300 ? `${s.slice(0, 300)}…` : s;
+}
+
+function metaBag(v: unknown): Record<string, unknown> {
+  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+function metaValueText(t: Translate, v: unknown): string {
+  if (v === null || v === undefined || v === "") return "—";
+  if (typeof v === "boolean") return v ? t("admin_trade_pd_yes") : t("admin_trade_pd_no");
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+/** 수정 이력 — 주제별 칸은 바뀐 칸만 칸 이름과 함께 */
+function MetaRevisionDiff({ before, after }: { before: unknown; after: unknown }) {
+  const { language, t } = useI18n();
+  const lang = language === "en" ? "en" : "ko";
+  const b = metaBag(before);
+  const a = metaBag(after);
+  const keys = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter(
+    (k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null)
+  );
+  return (
+    <ul className="space-y-0.5">
+      {keys.map((k) => (
+        <li key={k}>
+          <span className="text-sam-muted">{adminTradeMetaKeyLabel(k, lang)}: </span>
+          <span className="text-sam-muted line-through">{metaValueText(t, b[k])}</span>
+          <span className="mx-1 text-sam-muted">→</span>
+          <span className="text-sam-fg">{metaValueText(t, a[k])}</span>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function RevisionsTab({ revisions, categoryName }: { revisions: Revision[]; categoryName: (id: string) => string | null }) {
@@ -995,6 +1344,8 @@ function RevisionsTab({ revisions, categoryName }: { revisions: Revision[]; cate
                       <dd className="min-w-0 [overflow-wrap:anywhere]">
                         {k === "thumbnail_url" ? (
                           t("admin_trade_pd_thumb_changed")
+                        ) : k === "meta" ? (
+                          <MetaRevisionDiff before={before[k]} after={after[k]} />
                         ) : sameCount ? (
                           t("admin_trade_pd_photo_order_changed")
                         ) : (

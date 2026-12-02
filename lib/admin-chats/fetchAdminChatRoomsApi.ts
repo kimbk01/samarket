@@ -20,7 +20,8 @@ export async function fetchAdminChatRoomsApi(options?: { legacyOnly?: boolean })
 }
 
 export interface FetchAdminChatRoomsListOptions {
-  roomType?: "item_trade";
+  /** telRING SSOT: 옛 채팅 기록 — 거래 + 옛 일반·커뮤니티 채팅 */
+  roomType?: "item_trade" | "general_chat" | "community";
   contextType?: string;
   hasReport?: boolean;
   /** CM FK 없는 레거시 전용 방만 (레거시 거래 기록) */

@@ -16,14 +16,15 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { formatAdminDateTime } from "@/components/admin/i18n/admin-date-locale";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
-import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
   AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
-import { AdminChatForceEndSheet } from "@/components/admin/chats/AdminChatSheets";
+import { AdminChatForceEndSheet, FORCE_END_REASON_KEYS } from "@/components/admin/chats/AdminChatSheets";
+import { formatAdminCallDuration } from "@/lib/admin/chat-admin/format-call-duration";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -62,10 +63,9 @@ const TH = "px-3 py-2.5 text-left text-xs font-medium text-sam-muted";
 
 type LoadState = { kind: "loading" } | { kind: "error"; code: string; httpStatus?: number } | { kind: "ready"; page: CallsPage };
 
-function elapsed(fromIso: string, nowMs: number): string {
-  const sec = Math.max(0, Math.round((nowMs - Date.parse(fromIso)) / 1000));
-  const m = Math.floor(sec / 60);
-  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m ${sec % 60}s`;
+/** telRING SSOT: 경과·통화 시간 = 「3분 12초」 (영어 h·m·s · 초만 쓰지 않는다). */
+function elapsed(fromIso: string, nowMs: number, ko: boolean): string {
+  return formatAdminCallDuration(Math.max(0, Math.round((nowMs - Date.parse(fromIso)) / 1000)), ko);
 }
 
 export function AdminChatCallsPage() {
@@ -173,7 +173,11 @@ export function AdminChatCallsPage() {
   const resetFilters = () => navigate({ status: "", reason: "", kind: "", window: "", activity: "", stuck: false, q: "" });
 
   const filtered = Boolean(query.status || query.reason || query.kind || query.window || query.activity || query.stuck || query.q);
-  const statusOptions = query.tab === "active" ? (["ringing", "active"] as const) : ADMIN_CHAT_CALL_STATUSES;
+  // telRING SSOT: 「통화 기록」 탭은 끝난 통화 결과만 (진행 중 상태는 「진행 중」 탭)
+  const statusOptions =
+    query.tab === "active"
+      ? (["ringing", "active"] as const)
+      : ADMIN_CHAT_CALL_STATUSES.filter((st) => st !== "ringing" && st !== "active");
   /** 표시할 목록 — 같은 탭의 마지막 정상 목록을 불러오는 중·실패 시에도 유지. */
   const view: CallsPage | null =
     state.kind === "ready" ? state.page : lastReady && lastReady.tab === query.tab ? lastReady : null;
@@ -196,9 +200,6 @@ export function AdminChatCallsPage() {
           <AdminActionButton onClick={() => setReloadToken((n) => n + 1)} disabled={state.kind === "loading"}>
             {t("admin_chat_calls_refresh")}
           </AdminActionButton>
-          <AdminActionLink href="/admin/chats/calls/analysis" variant="ghost">
-            {t("admin_chat_calls_analysis_link")}
-          </AdminActionLink>
         </div>
       </div>
 
@@ -301,7 +302,10 @@ export function AdminChatCallsPage() {
           onReset={filtered ? resetFilters : undefined}
         />
       ) : view.tab === "audits" ? (
-        <AuditTable rows={view.rows} returnTo={returnTo} />
+        <div className="space-y-3">
+          {view.summary ? <ForceEndSummaryCard summary={view.summary} /> : null}
+          <AuditTable rows={view.rows} returnTo={returnTo} />
+        </div>
       ) : (
         <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
           <table className="w-full min-w-[900px] border-collapse sam-text-body">
@@ -327,9 +331,9 @@ export function AdminChatCallsPage() {
                     </td>
                     <td className="px-3 py-2.5 tabular-nums">
                       {query.tab === "active"
-                        ? elapsed(call.createdAt, nowMs)
+                        ? elapsed(call.createdAt, nowMs, ko)
                         : call.durationSeconds != null
-                          ? t("admin_chat_calls_seconds", { seconds: call.durationSeconds })
+                          ? formatAdminCallDuration(call.durationSeconds, ko)
                           : "—"}
                     </td>
                     <td className="px-3 py-2.5">
@@ -413,6 +417,42 @@ export function AdminChatCallsPage() {
   );
 }
 
+/** telRING SSOT: 강제 종료 분석(옛 `/admin/chats/calls/analysis` 12개 카드) → 사유별·관리자별 카드 1개. */
+function ForceEndSummaryCard({ summary }: { summary: NonNullable<Extract<CallsPage, { tab: "audits" }>["summary"]> }) {
+  const { t, language } = useI18n();
+  return (
+    <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-admin-chat-force-end-summary>
+      <h2 className="sam-text-body font-semibold text-sam-fg">{t("admin_telring_calls_force_end_summary")}</h2>
+      <p className="mt-1 sam-text-helper text-sam-muted">
+        {t("admin_telring_calls_force_end_total", { count: summary.total })}
+        {summary.lastAt ? ` · ${t("admin_telring_calls_force_end_last", { at: formatAdminDateTime(summary.lastAt, language) })}` : ""}
+      </p>
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
+        <ul className="space-y-1 sam-text-body">
+          {summary.byReason.map((r) => (
+            <li key={r.code} className="flex justify-between gap-2">
+              <span>
+                {r.code in FORCE_END_REASON_KEYS
+                  ? t(FORCE_END_REASON_KEYS[r.code as keyof typeof FORCE_END_REASON_KEYS])
+                  : t("admin_status_labels_unknown")}
+              </span>
+              <span className="tabular-nums">{r.count}</span>
+            </li>
+          ))}
+        </ul>
+        <ul className="space-y-1 sam-text-body">
+          {summary.byAdmin.map((a) => (
+            <li key={a.label} className="flex justify-between gap-2">
+              <span>{a.label}</span>
+              <span className="tabular-nums">{a.count}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  );
+}
+
 function AuditTable({ rows, returnTo }: { rows: AdminChatCallAuditRow[]; returnTo: string }) {
   const { t, language } = useI18n();
   return (
@@ -434,7 +474,13 @@ function AuditTable({ rows, returnTo }: { rows: AdminChatCallAuditRow[]; returnT
                 {formatAdminDateTime(row.createdAt, language)}
               </td>
               <td className="px-3 py-2.5">{row.actorLabel || "—"}</td>
-              <td className="px-3 py-2.5">{row.reasonCode || "—"}</td>
+              <td className="px-3 py-2.5">
+                {row.reasonCode && row.reasonCode in FORCE_END_REASON_KEYS
+                  ? t(FORCE_END_REASON_KEYS[row.reasonCode as keyof typeof FORCE_END_REASON_KEYS])
+                  : row.reasonCode
+                    ? t("admin_status_labels_unknown")
+                    : "—"}
+              </td>
               <td className="px-3 py-2.5 whitespace-pre-wrap">{row.note || "—"}</td>
               <td className="px-3 py-2.5">
                 {row.roomId ? (
