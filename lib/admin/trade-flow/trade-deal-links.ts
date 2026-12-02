@@ -15,9 +15,13 @@ export function adminTradeDealChatHref(row: { id: string; messengerRoomId: strin
     : withAdminReturnTo(`/admin/chats/${encodeURIComponent(row.id)}`, returnTo);
 }
 
-/** 거래 → 거래 신고 목록 (이 거래방 신고 · 전체 상태). 구매자 문제 신고는 target_id = product_chats.id */
-export function adminTradeDealReportsHref(row: { id: string }): string {
-  return `/admin/trade/reports?tab=all&targetId=${encodeURIComponent(row.id)}`;
+/**
+ * 거래 → 거래 신고 › 거래 채팅 탭 (채팅 신고 큐 domain=trade, 전체 상태, 이 방만).
+ * 구매자 문제 신고 = reports target_type chat_room, room_id = product_chats.id — 「거래글」 탭(product·post·user)에는 나오지 않는다.
+ */
+export function adminTradeDealReportsHref(row: { id: string; reportTargetId?: string | null }): string {
+  const target = row.reportTargetId || row.id;
+  return `/admin/trade/reports?scope=chat&status=all&target=${encodeURIComponent(target)}`;
 }
 
 /** 탭: 주소 `tab` 우선 → 옛 주소 `panel=complete`(/admin/chats/trade-complete) 는 완료 → 거래글 딥링크는 전체 → 진행 중 */

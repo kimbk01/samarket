@@ -9,17 +9,27 @@ import type { SupabaseClient } from "@supabase/supabase-js";
  * 전용 DB 함수로 옮긴다(운영 DB 적용 = Owner 별도 승인 대상, 추가 감사 항목).
  */
 const CHUNK = 200;
+const PAGE = 1000;
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
 export async function loadTradeWithdrawnSellerIds(
   sb: SupabaseClient
 ): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
-  const { data: rows, error } = await (sb as any)
-    .from("posts")
-    .select("user_id")
-    .is("community_topic_id", null);
-  if (error) return { ok: false, error: String(error.message ?? error) };
-  const authorIds = [...new Set(((rows ?? []) as { user_id: string | null }[]).map((r) => r.user_id).filter(Boolean) as string[])];
+  // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 끝까지 읽는다.
+  const seen = new Set<string>();
+  for (let from = 0; ; from += PAGE) {
+    const { data: rows, error } = await (sb as any)
+      .from("posts")
+      .select("id, user_id")
+      .is("community_topic_id", null)
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) return { ok: false, error: String(error.message ?? error) };
+    const got = (rows ?? []) as { user_id: string | null }[];
+    for (const r of got) if (r.user_id) seen.add(r.user_id);
+    if (got.length < PAGE) break;
+  }
+  const authorIds = [...seen];
   if (authorIds.length === 0) return { ok: true, ids: [] };
 
   const present = new Set<string>();

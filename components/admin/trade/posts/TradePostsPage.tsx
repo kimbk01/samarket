@@ -56,7 +56,7 @@ import { getAdminCategories } from "@/lib/categories/admin/getAdminCategories";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
-const LIST_EXTRAS = ["sellerId", "buyerId", "buyer", "categoryId", "tradeType", "lguId", "priceMin", "priceMax"] as const;
+const LIST_EXTRAS = ["sellerId", "buyerId", "buyer", "shown", "categoryId", "tradeType", "lguId", "priceMin", "priceMax"] as const;
 const FIELD =
   "rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg outline-none focus:border-sam-primary";
 
@@ -192,7 +192,7 @@ export function TradePostsPage() {
 
   const tab = parseTradePostTab(qs.get("tab"));
   const sort = parseTradePostSort(lq.query.sort);
-  const { sellerId, buyerId, buyer, categoryId, tradeType, lguId, priceMin, priceMax } = lq.query.extras;
+  const { sellerId, buyerId, buyer, shown, categoryId, tradeType, lguId, priceMin, priceMax } = lq.query.extras;
 
   const apiUrl = useMemo(() => {
     const p = lq.apiParams();
@@ -364,6 +364,16 @@ export function TradePostsPage() {
           value={sort}
           onChange={(v) => lq.setSort(v)}
           options={TRADE_POST_SORTS.map((s) => ({ value: s, label: t(TRADE_POST_SORT_LABEL_KEYS[s]) }))}
+        />
+      </CommunityFilterField>
+      <CommunityFilterField label={t("admin_trade_v2_b_filter_shown")}>
+        <CommunitySelect
+          value={shown}
+          onChange={(v) => lq.setExtra("shown", v)}
+          options={[
+            { value: "", label: t("common_all") },
+            { value: "1", label: t("admin_trade_v2_b_filter_shown_only") },
+          ]}
         />
       </CommunityFilterField>
       <CommunityFilterField label={t("admin_trade_v2_b_th_buyer")}>

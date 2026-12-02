@@ -5,6 +5,8 @@
  */
 export const adminTradeMarketV2BMessages = {
   ko: {
+    admin_trade_v2_b_filter_shown: "노출",
+    admin_trade_v2_b_filter_shown_only: "앱 노출 자격 글만",
     admin_trade_v2_b_placeholder: "-",
     admin_trade_v2_b_tab_visible: "앱 노출",
     admin_trade_v2_b_tab_inactive_topic: "비활성 주제",
@@ -39,6 +41,8 @@ export const adminTradeMarketV2BMessages = {
     admin_trade_v2_b_review_open: "후기 보기",
   },
   en: {
+    admin_trade_v2_b_filter_shown: "Visibility",
+    admin_trade_v2_b_filter_shown_only: "Shown posts only",
     admin_trade_v2_b_placeholder: "-",
     admin_trade_v2_b_tab_visible: "In app",
     admin_trade_v2_b_tab_inactive_topic: "Inactive topic",

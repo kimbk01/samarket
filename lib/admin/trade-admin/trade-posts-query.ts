@@ -47,6 +47,8 @@ export type TradePostsFilter = {
   buyer?: TradePostBuyerFilter | null;
   /** 재감사 v2 B-5: 구매자(`sold_buyer_id`) */
   buyerId?: string | null;
+  /** 재감사 v2 (대시보드 「탈퇴 회원 노출 글」 카드 = 목록): shown = 관리자 노출 + 판매자 노출 글만 */
+  shown?: boolean;
 };
 
 function numOrNull(v: string | null): number | null {
@@ -81,6 +83,7 @@ export function parseTradePostsFilter(
       priceMax: numOrNull(sp.get("priceMax")),
       buyer: parseTradePostBuyerFilter(sp.get("buyer")),
       buyerId: communityAdminUuidOrNull(sp.get("buyerId")),
+      shown: sp.get("shown") === "1",
     },
   };
 }
@@ -239,6 +242,7 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
   }
   if (f.sellerId) b = b.eq("user_id", f.sellerId);
   if (f.buyerId) b = b.eq("sold_buyer_id", f.buyerId);
+  if (f.shown) b = applyNotHidden(b);
   if (f.buyer === "set") b = b.eq("seller_listing_state", "completed").not("sold_buyer_id", "is", null);
   if (f.buyer === "none") b = b.eq("seller_listing_state", "completed").is("sold_buyer_id", null);
   if (f.categoryId) b = b.eq("trade_category_id", f.categoryId);
@@ -329,6 +333,7 @@ export type TradePostChatStats = {
 };
 
 const CHAT_STATS_CHUNK = 100;
+const CHAT_STATS_PAGE = 1000;
 
 /**
  * 쪽(page)의 글 id 들 → 거래 채팅 집계. `.in(post_id)` 로 읽어 서버에서 센다 (DB 함수 없음).
@@ -343,13 +348,21 @@ export async function loadTradePostChatStats(
   for (const id of ids) out.set(id, { chatCount: 0, hasDispute: false, sellerCompletedAtByBuyer: new Map() });
   for (let i = 0; i < ids.length; i += CHAT_STATS_CHUNK) {
     const part = ids.slice(i, i + CHAT_STATS_CHUNK);
-    const { data, error } = await (sb as Q)
-      .from("product_chats")
-      .select("post_id, buyer_id, trade_flow_status, seller_completed_at")
-      .in("post_id", part)
-      .limit(10000);
-    if (error) return null;
-    for (const r of (data ?? []) as {
+    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 끝까지 읽는다 (재검토 7).
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += CHAT_STATS_PAGE) {
+      const { data, error } = await (sb as Q)
+        .from("product_chats")
+        .select("id, post_id, buyer_id, trade_flow_status, seller_completed_at")
+        .in("post_id", part)
+        .order("id", { ascending: true })
+        .range(from, from + CHAT_STATS_PAGE - 1);
+      if (error) return null;
+      const got = (data ?? []) as Record<string, unknown>[];
+      rows.push(...got);
+      if (got.length < CHAT_STATS_PAGE) break;
+    }
+    for (const r of rows as {
       post_id: string | null;
       buyer_id: string | null;
       trade_flow_status: string | null;

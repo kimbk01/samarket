@@ -73,6 +73,7 @@ vi.mock("@/lib/admin/trade-admin/trade-posts-query", () => ({
   loadTradePostsContext: async () => ({ ok: false, error: "ctx_off" }),
   parseTradePostsFilter: () => ({ ok: true, filter: {} }),
   countTradePosts: async () => null,
+  buildTradeAppVisibleAndGroups: () => ["status.neq.hidden"],
 }));
 vi.mock("@/lib/trade/marketplace/sold-visible-window.server", () => ({
   resolveTradeSoldVisibleWindow: async () => ({ days: 30, sinceIso: "2026-11-02T00:00:00.000Z", soldAtReady: true }),
@@ -180,14 +181,21 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
     const o = await loadTradeOverview(fakeSb as any, PERIOD);
 
     const reports = calls.filter((c) => c.table === "reports");
-    expect(reports).toHaveLength(3); // 처리 대기 · 기간 접수 · 기간 처리
-    for (const c of reports) expect(targetTypesOf(c)).toEqual(["product", "post", "user"]);
+    // 합계 3개(처리 대기 · 기간 접수 · 기간 처리) + 탭별 나눔 4개(처리 대기·기간 접수 × 거래글·회원) — 모두 마켓 범위 안
+    expect(reports).toHaveLength(7);
+    const scopes = reports.map((c) => targetTypesOf(c).join(","));
+    expect(scopes.filter((x) => x === "product,post,user")).toHaveLength(3);
+    expect(scopes.filter((x) => x === "product,post")).toHaveLength(2);
+    expect(scopes.filter((x) => x === "user")).toHaveLength(2);
+    for (const c of reports) expect(targetTypesOf(c).every((t) => ["product", "post", "user"].includes(t))).toBe(true);
 
     expect(o.market).not.toBeNull();
     expect(o.market!.pending).toEqual({ disputes: 1, withdrawnVisible: 2, openAppeals: 4, disputeTitles: [], withdrawnVisibleTitles: [] });
     expect(o.market!.deals).toEqual({ completed: 65, soldNoBuyer: 9, newChats: 3 });
     expect(o.market!.posts).toEqual({
-      appVisibleSold: 0,
+      // 게시물 탭 사전 조회(ctx)가 없으면 앱 노출 판매완료는 「확인 불가」(null) — 0 으로 쓰지 않는다
+      appVisibleSold: null,
+      shownSoldAll: 0,
       soldVisibleDays: 30,
       ownerDeletedAlsoAdminDeleted: 3,
       inactiveCategoryNames: ["환전거래"],
@@ -202,12 +210,15 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
         ["in", "user_id", [WITHDRAWN]],
       ])
     );
-    // 앱 노출 판매완료 = 노출 + 판매완료 + 판매완료 노출 기간 (앱 목록과 같은 기준)
-    const sold = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "sold_at"))!;
-    expect(sold.filters).toEqual(
+    // 노출 자격 판매완료 전체 = 관리자·판매자 노출 + 글 상태 sold (앱 노출 판매완료는 게시물 「앱 노출」 탭과 같은 식 — B 시험에서 확인)
+    const shownSold = calls.find(
+      (c) => c.table === "posts" && c.filters.some((f) => f[1] === "status" && f[2] === "sold")
+    )!;
+    expect(shownSold.filters).toEqual(
       expect.arrayContaining([
-        ["eq", "seller_listing_state", "completed"],
-        ["gte", "sold_at", "2026-11-02T00:00:00.000Z"],
+        ["eq", "moderation_state", "visible"],
+        ["eq", "owner_state", "none"],
+        ["eq", "status", "sold"],
       ])
     );
     // 이의신청 = 거래 문의 범위 + 이의신청 조건 + 처리 대기 탭

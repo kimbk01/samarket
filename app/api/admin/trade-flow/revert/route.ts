@@ -18,6 +18,7 @@ import {
 } from "@/lib/admin/trade-flow/trade-flow-admin-action";
 import { getServiceOrAnonClient } from "@/lib/admin/verify-admin-user-server";
 import { requireSupabaseEnv } from "@/lib/env/runtime";
+import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const REVERTABLE = new Set([
@@ -55,11 +56,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sb = getServiceOrAnonClient(
-    supabaseEnv.url,
-    supabaseEnv.anonKey,
-    supabaseEnv.serviceKey ?? undefined
-  );
+  // 재감사 v2 (V-6 과 같은 기준): 관리자 쓰기는 서비스 키만 — 익명 키로 대신 쓰지 않는다.
+  if (!supabaseEnv.serviceKey) {
+    return NextResponse.json({ ok: false, error: "service_role_required" }, { status: 500 });
+  }
+  const sb = getServiceOrAnonClient(supabaseEnv.url, supabaseEnv.anonKey, supabaseEnv.serviceKey);
    
   const sbAny = sb as any;
 
@@ -111,24 +112,36 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  // F-5: 후기는 영구 삭제하지 않는다 — 관리자 숨김 + 사유. 숨김이 실패하면 아무것도 바꾸지 않고 실패로 끝낸다.
+  // F-5 (재감사 v2): 후기 원본을 운영 기록(audit_logs before_json)에 통째로 남긴 뒤에만 지운다.
+  // 숨김으로 남기면 운영 DB 고유 인덱스(room_id, reviewer_id)·(product_id, reviewer_id, reviewee_id) 때문에
+  // 다시 거래를 마친 두 사람이 후기를 새로 쓸 수 없다(already_rated 409) — 숨김 보존은 DB 변경(별도 승인) 뒤.
+  // 기록 쓰기가 실패하면 아무것도 바꾸지 않고 실패로 끝낸다.
   const { data: roomReviews, error: revReadErr } = await sbAny
     .from("transaction_reviews")
-    .select("id, is_hidden_by_admin")
+    .select("*")
     .eq("room_id", roomId);
   if (revReadErr) {
     return NextResponse.json({ ok: false, error: String(revReadErr.message ?? "review_read_failed") }, { status: 500 });
   }
-  const hiddenReviewIds = ((roomReviews ?? []) as { id: string; is_hidden_by_admin?: boolean | null }[])
-    .filter((r) => r.is_hidden_by_admin !== true)
-    .map((r) => r.id);
-  if (hiddenReviewIds.length) {
-    const { error: hideErr } = await sbAny
-      .from("transaction_reviews")
-      .update({ is_hidden_by_admin: true, admin_note: reason })
-      .in("id", hiddenReviewIds);
-    if (hideErr) {
-      return NextResponse.json({ ok: false, error: String(hideErr.message ?? "review_hide_failed") }, { status: 500 });
+  const reviewRows = (roomReviews ?? []) as Array<Record<string, unknown> & { id: string }>;
+  const removedReviewIds = reviewRows.map((r) => r.id);
+  if (reviewRows.length) {
+    const meta = getAuditRequestMeta(req);
+    const { error: snapErr } = await sbAny.from("audit_logs").insert(
+      reviewRows.map((r) => ({
+        actor_type: "admin",
+        actor_id: admin.actor.userId ?? null,
+        target_type: "transaction_review",
+        target_id: r.id,
+        action: "transaction_review.delete_by_trade_revert",
+        before_json: r,
+        after_json: { deleted: true, reason, room_id: roomId },
+        ip: meta.ip,
+        user_agent: meta.userAgent,
+      }))
+    );
+    if (snapErr) {
+      return NextResponse.json({ ok: false, error: String(snapErr.message ?? "review_snapshot_failed") }, { status: 500 });
     }
   }
 
@@ -169,6 +182,13 @@ export async function POST(req: NextRequest) {
     }
   } catch {
     /* trust_events unavailable — do not fall back to manner_temperature mutation */
+  }
+
+  if (removedReviewIds.length) {
+    const { error: delErr } = await sbAny.from("transaction_reviews").delete().in("id", removedReviewIds);
+    if (delErr) {
+      return NextResponse.json({ ok: false, error: String(delErr.message ?? "review_delete_failed") }, { status: 500 });
+    }
   }
 
   if (pMeta?.status === "sold" && pMeta.sold_buyer_id === buyerId) {
@@ -214,20 +234,8 @@ export async function POST(req: NextRequest) {
     targetId: roomId,
     action: "trade_flow.revert",
     before: { trade_flow_status: flow, post_status: pMeta?.status ?? null, sold_buyer_id: pMeta?.sold_buyer_id ?? null },
-    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId, hidden_review_ids: hiddenReviewIds },
+    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId, removed_review_ids: removedReviewIds },
   });
-  // 후기 상세 「조치 이력」이 읽는 기록 (target_type = transaction_review)
-  for (const reviewId of hiddenReviewIds) {
-    await appendAdminRouteAudit(sbAny, req, {
-      actorId: admin.actor.userId,
-      targetType: "transaction_review",
-      targetId: reviewId,
-      action: "transaction_review.hide_by_trade_revert",
-      before: { is_hidden_by_admin: false },
-      after: { is_hidden_by_admin: true, reason, room_id: roomId },
-    });
-  }
-
   invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({ ok: true, postId, roomId });
 }

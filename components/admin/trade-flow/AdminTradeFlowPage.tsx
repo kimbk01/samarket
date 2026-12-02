@@ -58,6 +58,7 @@ type DealRow = {
   buyerConfirmedAt: string | null;
   messengerRoomId: string | null;
   reviews: { role: string; type: string; hidden: boolean }[];
+  reportTargetId?: string | null;
   reportCount: number;
   openReportCount: number;
 };
@@ -144,6 +145,8 @@ export function AdminTradeFlowPage() {
   const sp = useSearchParams();
   const lq = useCommunityListQuery({ extras: LIST_EXTRAS });
   const tab = resolveTradeDealTab(sp);
+  /** 대시보드 「새 거래 채팅」 카드 = 거래 채팅 시작 시각 기준 (기본 = 판매자 완료 시각) */
+  const dateField = sp.get("dateField") === "created" ? "created" : "completed";
   const deep = useMemo(() => parseAdminTradeFlowDeepLink(sp), [sp]);
   const [logPage, setLogPage] = useState<LogPage>({ page: 1, size: ADMIN_LIST_QUERY_DEFAULT_SIZE });
   const [actionErr, setActionErr] = useState<string | null>(null);
@@ -154,10 +157,11 @@ export function AdminTradeFlowPage() {
     p.set("tab", tab);
     if (deep.postId) p.set("postId", deep.postId);
     if (deep.productChatId) p.set("productChatId", deep.productChatId);
+    if (dateField === "created") p.set("dateField", "created");
     p.set("logsLimit", String(logPage.size));
     p.set("logsOffset", String((logPage.page - 1) * logPage.size));
     return `/api/admin/trade-flow?${p.toString()}`;
-  }, [lq, tab, deep.postId, deep.productChatId, logPage]);
+  }, [lq, tab, deep.postId, deep.productChatId, logPage, dateField]);
   const { state, reload } = useCommunityAdminJson<DealResponse>(apiUrl);
   const data = state.data;
   const rows = data?.sessions ?? [];
@@ -294,7 +298,7 @@ export function AdminTradeFlowPage() {
         }
         banner={
           <>
-            <p className="sam-text-helper text-sam-muted">{t("admin_trade_v2_c_period_hint")}</p>
+            <p className="sam-text-helper text-sam-muted">{t(dateField === "created" ? "admin_trade_v2_c_period_hint_created" : "admin_trade_v2_c_period_hint")}</p>
             {data?.memberMatchCapped ? (
               <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-fg">
                 {t("admin_trade_v2_c_member_match_capped")}

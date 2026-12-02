@@ -17,6 +17,7 @@ vi.mock("@/lib/admin/trade-admin/trade-posts-query", () => ({
   loadTradePostsContext: async () => ({ ok: false, error: "ctx_off" }),
   parseTradePostsFilter: () => ({ ok: true, filter: {} }),
   countTradePosts: async () => null,
+  buildTradeAppVisibleAndGroups: () => ["status.neq.hidden"],
   resolveTradePostLguIds: async () => new Map(),
 }));
 /** 마켓 v2 판매완료 노출 기간 — 시험에서 실제 설정·DB 를 읽지 않게 고정 */
@@ -57,6 +58,7 @@ function from(table: string) {
     not: chain((c, op, v) => call.filters.push(["not", String(c), [op, v]])),
     or: chain((v) => call.filters.push(["or", "", v])),
     order: chain(() => undefined),
+    range: chain(() => undefined),
     limit: chain((n) => {
       call.limit = Number(n);
     }),

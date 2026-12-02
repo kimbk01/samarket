@@ -839,12 +839,26 @@ function ReportsSection({
                 ))}
               </CommunityTable>
             )}
+            {/* 재검토 11: 거래 신고 화면은 탭(거래글·회원·거래 채팅)별 목록 — 탭마다 바로 연다 (숫자 = 목록) */}
             <FooterLinks>
+              <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
-                href={tradeDetailHref(`/admin/trade/reports?tab=all&sellerId=${encodeURIComponent(userId)}`, selfHref)}
+                href={tradeDetailHref(`/admin/trade/reports?tab=all&scope=post&sellerId=${encodeURIComponent(userId)}`, selfHref)}
                 className="text-[var(--admin-console-accent)] underline"
               >
-                {t("admin_trade_member_view_all_reports")}
+                {t("admin_trade_v2_a_reports_scope_post")}
+              </Link>
+              <Link
+                href={tradeDetailHref(`/admin/trade/reports?tab=all&scope=user&sellerId=${encodeURIComponent(userId)}`, selfHref)}
+                className="text-[var(--admin-console-accent)] underline"
+              >
+                {t("admin_trade_v2_a_reports_scope_user")}
+              </Link>
+              <Link
+                href={tradeDetailHref(`/admin/trade/reports?scope=chat&status=all&target=${encodeURIComponent(userId)}`, selfHref)}
+                className="text-[var(--admin-console-accent)] underline"
+              >
+                {t("admin_trade_v2_a_reports_scope_chat")}
               </Link>
             </FooterLinks>
           </>
@@ -902,12 +916,26 @@ function MadeReportsSection({
                 ))}
               </CommunityTable>
             )}
+            {/* 재검토 11: 거래 신고 화면은 탭(거래글·회원·거래 채팅)별 목록 — 탭마다 바로 연다 (숫자 = 목록) */}
             <FooterLinks>
+              <span className="text-sam-muted">{t("admin_trade_member_view_all_reports")}</span>
               <Link
-                href={tradeDetailHref(`/admin/trade/reports?tab=all&reporterId=${encodeURIComponent(userId)}`, selfHref)}
+                href={tradeDetailHref(`/admin/trade/reports?tab=all&scope=post&reporterId=${encodeURIComponent(userId)}`, selfHref)}
                 className="text-[var(--admin-console-accent)] underline"
               >
-                {t("admin_trade_member_view_all_reports")}
+                {t("admin_trade_v2_a_reports_scope_post")}
+              </Link>
+              <Link
+                href={tradeDetailHref(`/admin/trade/reports?tab=all&scope=user&reporterId=${encodeURIComponent(userId)}`, selfHref)}
+                className="text-[var(--admin-console-accent)] underline"
+              >
+                {t("admin_trade_v2_a_reports_scope_user")}
+              </Link>
+              <Link
+                href={tradeDetailHref(`/admin/trade/reports?scope=chat&status=all&target=${encodeURIComponent(userId)}`, selfHref)}
+                className="text-[var(--admin-console-accent)] underline"
+              >
+                {t("admin_trade_v2_a_reports_scope_chat")}
               </Link>
             </FooterLinks>
           </>

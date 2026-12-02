@@ -1,6 +1,6 @@
 /**
  * 재감사 v2 묶음 C — 거래 내역·거래 후기 조치 동작 (가짜 DB).
- * F-5 되돌리기 = 후기 숨김(삭제 없음) · B-4 분쟁 완료 확정 · V-3 숨김 저장 실패 = 실패 · 조치 이력 매핑 · 화면 주소 규칙.
+ * F-5 되돌리기 = 후기 원본을 운영 기록에 남긴 뒤 삭제 · B-4 분쟁 완료 확정 · V-3 숨김 저장 실패 = 실패 · 조치 이력 매핑 · 화면 주소 규칙.
  */
 import "@/lib/i18n/admin-catalog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -111,34 +111,49 @@ beforeEach(() => {
   handler = () => ({ data: null, error: null });
 });
 
-describe("거래 되돌리기 — F-5 후기는 지우지 않고 숨긴다", () => {
+describe("거래 되돌리기 — F-5 후기 원본을 운영 기록에 남긴 뒤에만 지운다 (고유 인덱스 때문에 숨김 보존 불가)", () => {
+  const reviewRows = [
+    { id: "rv1", room_id: "pc1", reviewer_id: "b1", reviewee_id: "s1", public_review_type: "good", review_comment: "친절" },
+    { id: "rv2", room_id: "pc1", reviewer_id: "s1", reviewee_id: "b1", public_review_type: "bad", review_comment: null },
+  ];
   const base = (c: Call): Result => {
     if (c.table === "product_chats" && c.op === "select")
       return { data: { id: "pc1", post_id: "p1", buyer_id: "b1", seller_id: "s1", trade_flow_status: "dispute" }, error: null };
     if (c.table === "posts" && c.op === "select") return { data: { id: "p1", status: "sold", sold_buyer_id: "b1" }, error: null };
-    if (c.table === "transaction_reviews" && c.op === "select" && c.selectCols === "id, is_hidden_by_admin")
-      return { data: [{ id: "rv1", is_hidden_by_admin: false }, { id: "rv2", is_hidden_by_admin: true }], error: null };
+    if (c.table === "transaction_reviews" && c.op === "select" && c.selectCols === "*") return { data: reviewRows, error: null };
     return { data: [], error: null };
   };
 
-  it("후기 삭제 없음 · 숨김 + 사유 · 감사 기록(거래·후기)", async () => {
+  it("후기 원본 전체를 audit_logs before_json 에 먼저 쓰고 → 그다음 삭제 → 다시 거래하면 새 후기 가능", async () => {
     handler = base;
     const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "분쟁 확인 결과 거래 취소" }));
     expect((await res.json()).ok).toBe(true);
-    expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "delete")).toBe(false);
-    const hide = calls.find((c) => c.table === "transaction_reviews" && c.op === "update");
-    expect(hide?.payload).toEqual({ is_hidden_by_admin: true, admin_note: "분쟁 확인 결과 거래 취소" });
-    expect(hide?.filters).toContainEqual(["in", "id", ["rv1"]]);
-    const audits = calls.filter((c) => c.table === "audit_logs" && c.op === "insert").map((c) => c.payload as Record<string, unknown>);
-    expect(audits.map((a) => `${a.target_type}:${a.action}`)).toEqual([
-      "product_chat:trade_flow.revert",
-      "transaction_review:transaction_review.hide_by_trade_revert",
+    const snapIdx = calls.findIndex((c) => c.table === "audit_logs" && c.op === "insert" && Array.isArray(c.payload));
+    const delIdx = calls.findIndex((c) => c.table === "transaction_reviews" && c.op === "delete");
+    expect(snapIdx).toBeGreaterThanOrEqual(0);
+    expect(delIdx).toBeGreaterThan(snapIdx);
+    const snap = calls[snapIdx].payload as Array<Record<string, unknown>>;
+    expect(snap.map((r) => `${r.target_type}:${r.target_id}:${r.action}`)).toEqual([
+      "transaction_review:rv1:transaction_review.delete_by_trade_revert",
+      "transaction_review:rv2:transaction_review.delete_by_trade_revert",
     ]);
+    expect(snap[0].before_json).toEqual(reviewRows[0]);
+    expect(snap[0].after_json).toEqual({ deleted: true, reason: "분쟁 확인 결과 거래 취소", room_id: "pc1" });
+    expect(calls[delIdx].filters).toContainEqual(["in", "id", ["rv1", "rv2"]]);
+    expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "update")).toBe(false);
   });
 
-  it("후기 숨김이 실패하면 거래·글을 바꾸지 않고 실패", async () => {
-    handler = (c) =>
-      c.table === "transaction_reviews" && c.op === "update" ? { data: null, error: { message: "denied" } } : base(c);
+  it("운영 기록 쓰기가 실패하면 후기·거래·글을 하나도 바꾸지 않고 실패", async () => {
+    handler = (c) => (c.table === "audit_logs" && c.op === "insert" ? { data: null, error: { message: "denied" } } : base(c));
+    const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "사유 입력" }));
+    expect(res.status).toBe(500);
+    expect(calls.some((c) => c.table === "transaction_reviews" && c.op === "delete")).toBe(false);
+    expect(calls.some((c) => c.table === "product_chats" && c.op === "update")).toBe(false);
+    expect(calls.some((c) => c.table === "posts" && c.op === "update")).toBe(false);
+  });
+
+  it("후기 삭제가 실패하면 거래·글을 바꾸지 않고 실패", async () => {
+    handler = (c) => (c.table === "transaction_reviews" && c.op === "delete" ? { data: null, error: { message: "denied" } } : base(c));
     const res = await revertPOST(post("/api/admin/trade-flow/revert", { roomId: "pc1", reason: "사유 입력" }));
     expect(res.status).toBe(500);
     expect(calls.some((c) => c.table === "product_chats" && c.op === "update")).toBe(false);
@@ -220,7 +235,9 @@ describe("조치 이력 매핑 · 화면 주소", () => {
   it("채팅방 = 관리자 채팅방 상세 (메신저 방 우선) · 신고 보기 = 거래 신고 전체 탭 + 거래방", () => {
     expect(adminTradeDealChatHref({ id: "pc1", messengerRoomId: "cm1" }, "")).toBe("/admin/chats/messenger/cm1");
     expect(adminTradeDealChatHref({ id: "pc1", messengerRoomId: null }, "")).toBe("/admin/chats/pc1");
-    expect(adminTradeDealReportsHref({ id: "pc1" })).toBe("/admin/trade/reports?tab=all&targetId=pc1");
+    // 구매자 문제 신고(chat_room) = 거래 신고 › 거래 채팅 탭 · 전체 상태 · 이 방 (거래글 탭에는 안 나온다)
+    expect(adminTradeDealReportsHref({ id: "pc1" })).toBe("/admin/trade/reports?scope=chat&status=all&target=pc1");
+    expect(adminTradeDealReportsHref({ id: "pc1", reportTargetId: "cm1" })).toBe("/admin/trade/reports?scope=chat&status=all&target=cm1");
     expect(adminReviewChatHref({ transactionId: "pc1" })).toBe("/admin/chats/pc1");
   });
 

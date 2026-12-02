@@ -57,8 +57,9 @@ type OverviewResponse = {
   recentActions?: { id: string; at: string; action: string; targetType: string; targetId: string; actorId: string | null }[] | null;
   market?: {
     pending: { disputes: N; withdrawnVisible: N; openAppeals: N; disputeTitles?: string[]; withdrawnVisibleTitles?: string[] };
-    posts: { appVisibleSold: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
+    posts: { appVisibleSold: N; shownSoldAll?: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
     deals: { completed: N; soldNoBuyer: N; newChats: N };
+    reportScopes?: { openPost: N; openUser: N; receivedPost: N; receivedUser: N };
   } | null;
   errors?: string[];
 };
@@ -71,7 +72,8 @@ function n(v: N | undefined): N {
 }
 
 function MetricValue({ value, points }: { value: N; points?: boolean }) {
-  if (value === null) return <AdminUnavailableChip ko />;
+  const { language } = useI18n();
+  if (value === null) return <AdminUnavailableChip ko={language !== "en"} />;
   return (
     <span className="text-[20px] font-bold leading-7 tabular-nums text-sam-fg">{points ? formatTradePoints(value) : formatAdminNumber(value)}</span>
   );
@@ -157,7 +159,8 @@ function MetricPairCard({
 }
 
 function PairText({ a, b, points }: { a: N; b: N; points?: boolean }) {
-  const one = (v: N) => (v === null ? <AdminUnavailableChip ko /> : <span>{points ? formatTradePoints(v) : formatAdminNumber(v)}</span>);
+  const { language } = useI18n();
+  const one = (v: N) => (v === null ? <AdminUnavailableChip ko={language !== "en"} /> : <span>{points ? formatTradePoints(v) : formatAdminNumber(v)}</span>);
   return (
     <span className="inline-flex items-center gap-1 tabular-nums font-semibold text-sam-fg">
       {one(a)}
@@ -209,7 +212,7 @@ export function TradeDashboardPage() {
   const postsHref = (tab: TradePostTab | "withdrawn") => `/admin/posts-management?tab=${tab}`;
   const adminCompletedNoTime = n(inPeriod?.adminCompletedNoTime);
   const market = data?.market ?? null;
-  const soldAll = n(current?.sold);
+  const soldAll = n(market?.posts.shownSoldAll);
   const appVisibleSold = n(market?.posts.appVisibleSold);
   const soldDays = n(market?.posts.soldVisibleDays);
   const soldOutside = soldAll !== null && appVisibleSold !== null && soldDays !== null ? Math.max(0, soldAll - appVisibleSold) : null;
@@ -273,15 +276,19 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_v2_a_dash_withdrawn_visible")}
                 value={n(market?.pending.withdrawnVisible)}
-                href={postsHref("withdrawn")}
+                href="/admin/posts-management?tab=withdrawn&shown=1"
                 sub={market?.pending.withdrawnVisibleTitles?.length ? market.pending.withdrawnVisibleTitles.join(" · ") : undefined}
                 danger
               />
               <MetricCard
                 label={t("admin_trade_v2_a_dash_open_reports")}
                 value={n(pending?.openReports)}
-                href="/admin/trade/reports?tab=open"
-                sub={t("admin_trade_v2_a_dash_open_reports_hint")}
+                href={`/admin/trade/reports?tab=open&scope=${(market?.reportScopes?.openPost ?? 0) === 0 && (market?.reportScopes?.openUser ?? 0) > 0 ? "user" : "post"}`}
+                sub={
+                  market?.reportScopes
+                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.openPost) ?? 0, user: n(market.reportScopes.openUser) ?? 0 })
+                    : t("admin_trade_v2_a_dash_open_reports_hint")
+                }
                 danger
               />
               <MetricCard label={t("admin_trade_dash_open_support")} value={n(pending?.openSupport)} href="/admin/trade/support" danger />
@@ -357,7 +364,7 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_v2_a_dash_deal_new_chats")}
                 value={n(market?.deals.newChats)}
-                href={`/admin/trade-flow?tab=in_progress&${periodSuffix}`}
+                href={`/admin/trade-flow?tab=all&dateField=created&${periodSuffix}`}
                 sub={rangeText ? t("admin_trade_dash_range_pht", { range: rangeText }) : undefined}
               />
             </div>
@@ -430,7 +437,12 @@ export function TradeDashboardPage() {
               <MetricCard
                 label={t("admin_trade_dash_reports_received")}
                 value={n(inPeriod?.reportsReceived)}
-                href={`/admin/trade/reports?tab=all&${periodSuffix}`}
+                href={`/admin/trade/reports?tab=all&scope=${(market?.reportScopes?.receivedPost ?? 0) === 0 && (market?.reportScopes?.receivedUser ?? 0) > 0 ? "user" : "post"}&${periodSuffix}`}
+                sub={
+                  market?.reportScopes
+                    ? t("admin_trade_v2_a_dash_reports_split", { post: n(market.reportScopes.receivedPost) ?? 0, user: n(market.reportScopes.receivedUser) ?? 0 })
+                    : undefined
+                }
               />
               {/* 처리 시각 기준 — 거래 신고 목록 기간은 접수일이라 링크 없음 (D-5) */}
               <MetricCard label={t("admin_trade_dash_reports_processed")} value={n(inPeriod?.reportsProcessed)} />

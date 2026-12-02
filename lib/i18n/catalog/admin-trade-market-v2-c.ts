@@ -5,6 +5,7 @@
  */
 export const adminTradeMarketV2CMessages = {
   ko: {
+    admin_trade_v2_c_period_hint_created: "기간은 거래 채팅 시작 시각 기준입니다.",
     admin_trade_v2_c_action_restrict_seller: "판매자 제한",
     admin_trade_v2_c_action_restrict_buyer: "구매자 제한",
     admin_trade_v2_c_placeholder: "-",
@@ -67,6 +68,7 @@ export const adminTradeMarketV2CMessages = {
     admin_trade_v2_c_review_log_trade_revert: "거래 되돌리기로 숨김",
   },
   en: {
+    admin_trade_v2_c_period_hint_created: "Dates use the time the trade chat started.",
     admin_trade_v2_c_action_restrict_seller: "Limit seller",
     admin_trade_v2_c_action_restrict_buyer: "Limit buyer",
     admin_trade_v2_c_placeholder: "-",

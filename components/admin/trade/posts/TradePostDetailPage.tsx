@@ -8,6 +8,7 @@
  * · 거래 채팅 탭 = `product_chats.trade_flow_status`(PD-1) · 후기 탭(PD-4) · 「채팅에서 보기」 = 마켓 거래 채팅방(G-6).
  */
 import Link from "next/link";
+import { adminCmRoomDetailHref } from "@/lib/admin-community-messenger/room-domain-links";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -1098,7 +1099,7 @@ function RoomsTab({ postId, rooms, selfHref }: { postId: string; rooms: Room[]; 
                       <span className="flex flex-wrap justify-end gap-1">
                         {r.community_messenger_room_id ? (
                           <AdminActionLink
-                            href={`/admin/chats/${encodeURIComponent(r.community_messenger_room_id)}`}
+                            href={adminCmRoomDetailHref(r.community_messenger_room_id)}
                             variant="ghost"
                             size="sm"
                           >

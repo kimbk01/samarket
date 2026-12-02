@@ -345,7 +345,7 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     expect(list.filters).toContainEqual(["in", "trade_flow_status", ["chatting", "seller_marked_done"]]);
   });
 
-  it("행: 판매자·구매자 닉네임 · 탈퇴 회원(profiles 없음) · 주제 · 후기 · 신고(거래방·메신저 방 둘 다)", async () => {
+  it("행: 판매자·구매자 닉네임 · 탈퇴 회원(profiles 없음) · 주제 · 후기 · 신고(거래방 우선 한 방 — 링크 목록과 같음)", async () => {
     handler = (c) => {
       if (c.table === "product_chats")
         return c.selectOpts?.head
@@ -382,8 +382,10 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     expect(row.seller).toEqual({ id: "s1", label: "Lyn Kim", withdrawn: false });
     expect(row.buyer).toEqual({ id: "b-gone", label: "", withdrawn: true });
     expect(row.reviews).toEqual([{ role: "buyer_to_seller", type: "bad", hidden: true }]);
-    expect(row.reportCount).toBe(2);
-    expect(row.openReportCount).toBe(1);
+    // 신고 칸 = 링크(거래 채팅 탭 target=한 방)가 여는 목록과 같은 한 방 기준 — 거래방(구매자 문제 신고) 우선 (재검토 2)
+    expect(row.reportTargetId).toBe("pc1");
+    expect(row.reportCount).toBe(1);
+    expect(row.openReportCount).toBe(0);
     expect(row.messengerRoomId).toBe("cm1");
     const rep = calls.find((c) => c.table === "reports");
     expect(rep?.filters).toContainEqual(["in", "room_id", ["pc1", "cm1"]]);

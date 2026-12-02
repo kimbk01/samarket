@@ -35,6 +35,8 @@ export type TradeDealListParams = {
   /** PHT 날짜 YYYY-MM-DD — 판매자 완료 시각(`seller_completed_at`) 기준 */
   from: string;
   to: string;
+  /** 기간 기준: completed(판매자 완료 시각, 기본) · created(거래 채팅 시작 시각 — 대시보드 「새 거래 채팅」 카드) */
+  dateField: "completed" | "created";
   seller: string;
   buyer: string;
   categoryId: string;
@@ -65,6 +67,7 @@ export function parseTradeDealListParams(sp: URLSearchParams): TradeDealListPara
     productChatId,
     from: textOf(sp.get("from")),
     to: textOf(sp.get("to")),
+    dateField: sp.get("dateField") === "created" ? "created" : "completed",
     seller: sanitizeAdminListSearch(sp.get("seller")),
     buyer: sanitizeAdminListSearch(sp.get("buyer")),
     categoryId: idOf(sp.get("categoryId")),
@@ -89,6 +92,8 @@ export type TradeDealRow = {
   buyerConfirmedAt: string | null;
   messengerRoomId: string | null;
   reviews: TradeDealReviewSummary[];
+  /** 신고 링크가 거르는 방 번호 (거래방 또는 메신저 방) */
+  reportTargetId: string;
   reportCount: number;
   openReportCount: number;
 };
@@ -203,8 +208,9 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
     if (postM.ids) q = q.in("post_id", postM.ids);
     if (sellerM.ids) q = q.in("seller_id", sellerM.ids);
     if (buyerM.ids) q = q.in("buyer_id", buyerM.ids);
-    if (fromIso) q = q.gte("seller_completed_at", fromIso);
-    if (toIso) q = q.lt("seller_completed_at", toIso);
+    const dateCol = p.dateField === "created" ? "created_at" : "seller_completed_at";
+    if (fromIso) q = q.gte(dateCol, fromIso);
+    if (toIso) q = q.lt(dateCol, toIso);
     return q;
   };
 
@@ -296,8 +302,11 @@ export async function listTradeDeals(sb: Sb, p: TradeDealListParams): Promise<Tr
       buyerConfirmedAt: str(r.buyer_confirmed_at),
       messengerRoomId: cm,
       reviews: reviewsByRoom.get(id) ?? [],
-      reportCount: a.total + b.total,
-      openReportCount: a.open + b.open,
+      // 신고 칸 = 링크(거래 신고 › 거래 채팅 탭 target=방 번호)가 여는 목록과 같은 한 방 기준 (재감사 R-2).
+      // 거래방 번호(구매자 문제 신고) 우선, 없으면 메신저 방 번호.
+      reportTargetId: a.total > 0 || !cm || b.total === 0 ? id : cm,
+      reportCount: a.total > 0 || !cm || b.total === 0 ? a.total : b.total,
+      openReportCount: a.total > 0 || !cm || b.total === 0 ? a.open : b.open,
     };
   });
 
