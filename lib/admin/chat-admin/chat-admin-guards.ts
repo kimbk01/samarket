@@ -85,6 +85,17 @@ export async function requireChatRoomAdmin(
 > {
   const base = await requireAdminApiActor();
   if (!base.ok) return base;
+  return chatRoomAdminFromBase(base, roomId);
+}
+
+/** 인증된 관리자 기준 방 권한 판정 — `requireChatRoomAdmin`·`requireChatRoomAdminForRow` 공용 (인증 1회 · 최종 감사 B7) */
+async function chatRoomAdminFromBase(
+  base: { ok: true; actor: AdminApiActor; sb: SupabaseClient },
+  roomId: string
+): Promise<
+  | { ok: true; actor: AdminApiActor; sb: SupabaseClient; domain: ChatAdminContentDomain }
+  | { ok: false; response: NextResponse }
+> {
   const id = String(roomId ?? "").trim();
   if (!id) return { ok: false, response: NextResponse.json({ ok: false, error: "bad_request" }, { status: 400 }) };
   const { data, error } = await base.sb
@@ -131,7 +142,13 @@ export async function requireChatRoomAdminForRow(
   if (!roomId) {
     return { ok: false, response: NextResponse.json({ ok: false, error: "not_found" }, { status: 404 }) };
   }
-  return requireChatRoomAdmin(roomId);
+  /** 이미 인증했으므로 다시 인증하지 않는다 (예전: requireChatRoomAdmin 이 인증을 한 번 더) */
+  return chatRoomAdminFromBase(base, roomId);
+}
+
+/** 이미 인증된 관리자가 `chats` 권한을 가졌는가 — 서버 `requireChatAdmin` 과 같은 규칙, 추가 인증 없음 */
+export function actorHasChatAdmin(actor: AdminApiActor): boolean {
+  return actor.isSuperAdmin || permissionKeyAllowed(actor.permissions, "chats");
 }
 
 /** 열람 사유 — `?reason=` 우선, 없으면 `x-admin-reason` 헤더 (URI 인코딩 허용). */

@@ -241,7 +241,10 @@ export async function runCmReportActionCas(
     .select("id, report_type, room_id, message_id, reported_user_id, status, admin_note, assigned_admin_id, handled_at")
     .eq("id", input.reportId)
     .maybeSingle();
-  if (reportError) return { ok: false, error: reportError.message, status: 500 };
+  if (reportError) {
+    console.error("[admin-chat-moderation] report read failed", reportError.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   const before = reportData as ReportRow | null;
   if (!before) return { ok: false, error: "report_not_found", status: 404 };
   if (!cmReportTransitionAllowed(before.status, input.action)) {
@@ -297,7 +300,10 @@ export async function runCmReportActionCas(
     .eq("id", input.reportId)
     .eq("status", before.status)
     .select("id");
-  if (claimErr) return { ok: false, error: claimErr.message, status: 500 };
+  if (claimErr) {
+    console.error("[admin-chat-moderation] report claim failed", claimErr.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!claimed || claimed.length === 0) return { ok: false, error: "stale_state", status: 409 };
 
   // 신고 상태를 먼저 잡은 뒤 제재 적용. 이미 숨김/차단 상태면 제재는 그대로 두고 성공으로 본다.

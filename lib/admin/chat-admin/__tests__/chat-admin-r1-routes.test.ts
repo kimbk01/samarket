@@ -115,6 +115,19 @@ describe("CM room detail GET — ghost gate + server audit", () => {
     const res = await GET(new Request("https://x/api") as never, { params: Promise.resolve({ id: "room-1" }) });
     expect(res.status).toBe(200);
     expect(getDetail).toHaveBeenCalled();
+    // 최종 감사 B3 재감사: 본문 판정도 권한 확인과 같은 방 종류(거래) — 거래 연결로 열린다
+    const json = await res.json();
+    expect(json.contentAccess).toMatchObject({ granted: true, domain: "trade" });
+    expect(json.messages).toHaveLength(1);
+  });
+
+  it("linked store order opens for chats admin (주문 연결 — 방 종류와 상관없이 예전과 같은 판정)", async () => {
+    const { json } = await call("https://x/api", false, {
+      ...privateDirect,
+      store_orders: { data: { id: "order-1" }, error: null },
+    });
+    expect(json.contentAccess).toMatchObject({ granted: true });
+    expect(json.messages).toHaveLength(1);
   });
 
   it("unlinked private room: non-super admin gets no messages and no audit", async () => {
