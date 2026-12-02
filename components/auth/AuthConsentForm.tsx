@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { RegistrationPageShell } from "@/components/auth/RegistrationPageShell";
 import { MY_STICKY_CTA_PRIMARY_BUTTON_CLASS } from "@/components/mypage/ds/MyStickyCta";
@@ -24,6 +24,7 @@ import {
 import { POST_LOGIN_PATH } from "@/lib/auth/post-login-path";
 import { notifyLegalConsentCompleted } from "@/lib/auth/client-consent-state";
 import { setClientRequiredConsentVersions } from "@/lib/legal/client-required-consent";
+import { createSignupTermsTracker, type SignupTermsTracker } from "@/lib/telemetry/signup-terms-telemetry.client";
 import type { RequiredConsentGap } from "@/lib/legal/has-required-member-consents";
 import type { AppLegalKind } from "@/lib/legal/app-legal-documents";
 import { fetchSignupStatusDeduped } from "@/lib/auth/fetch-signup-status-client";
@@ -70,6 +71,27 @@ export function AuthConsentForm({
   const ageOnly = consentGap === "age";
   const isReconsent = priorConsent && !ageOnly;
 
+  /** 약관 화면 흐름 기록 (약관 이탈 설계 S1 · 2026-12-02) — 관측 전용, 화면 동작에 영향 없음. */
+  const trackerRef = useRef<SignupTermsTracker | null>(null);
+  if (trackerRef.current == null && typeof window !== "undefined") {
+    trackerRef.current = createSignupTermsTracker(ageOnly ? "age" : isReconsent ? "reconsent" : "new");
+  }
+  const noteTerms = (ev: Parameters<SignupTermsTracker["note"]>[0], code?: string | null) => {
+    trackerRef.current?.note(ev, code);
+  };
+  useEffect(() => {
+    const tracker = trackerRef.current;
+    tracker?.note("shown");
+    const onPageHide = () => {
+      if (!tracker?.hasEnded()) tracker?.note("leave", "pagehide");
+    };
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      if (!tracker?.hasEnded()) tracker?.note("leave", "navigate");
+    };
+  }, []);
+
   const [agreeAll, setAgreeAll] = useState(false);
   const [agreeTerms, setAgreeTerms] = useState(!needsLegal);
   const [agreePrivacy, setAgreePrivacy] = useState(!needsLegal);
@@ -79,6 +101,9 @@ export function AuthConsentForm({
   const [dobMonth, setDobMonth] = useState("");
   const [dobDay, setDobDay] = useState("");
   const dateOfBirth = dobYear && dobMonth && dobDay ? `${dobYear}-${dobMonth}-${dobDay}` : "";
+  useEffect(() => {
+    if (dateOfBirth) trackerRef.current?.note("dob_done");
+  }, [dateOfBirth]);
   const ageBlockRef = useRef<HTMLDivElement | null>(null);
   const legalBlockRef = useRef<HTMLDivElement | null>(null);
   /** Apple 4.5.4 「명시적 동의」 — 처음엔 체크 안 됨. */
@@ -116,6 +141,7 @@ export function AuthConsentForm({
   };
 
   const onToggleAll = (checked: boolean) => {
+    if (checked) noteTerms("all_on");
     setAgreeAll(checked);
     if (needsLegal) {
       setAgreeTerms(checked);
@@ -146,19 +172,23 @@ export function AuthConsentForm({
     safeT("auth_consent_age_under_minimum");
   const handleSubmit = async () => {
     if (inFlightRef.current || submitting) return;
+    noteTerms("submit");
     // 저장 버튼은 막지 않는다 — 빠진 항목을 그 이유와 함께 알려 주고 그 칸으로 이동한다 (Owner 2026-11-09).
     if (needsLegal && (!agreeTerms || !agreePrivacy)) {
       setError(t("auth_consent_both_required"));
+      noteTerms("rejected", "both_required");
       revealMissing(legalBlockRef.current);
       return;
     }
     if (needsAge && !attestAge) {
       setError(safeT("auth_consent_age_check_required"));
+      noteTerms("rejected", "age_check_required");
       revealMissing(ageBlockRef.current);
       return;
     }
     if (needsAge && !dateOfBirth) {
       setError(safeT("auth_consent_dob_required"));
+      noteTerms("rejected", "dob_required");
       revealMissing(ageBlockRef.current);
       return;
     }
@@ -199,23 +229,28 @@ export function AuthConsentForm({
         setAgreeTerms(false);
         setAgreePrivacy(false);
         setError(t("auth_consent_version_stale"));
+        noteTerms("rejected", "consent_version_stale");
         return;
       }
       if (data?.code === "age_under_minimum") {
         setError(underageMessage());
+        noteTerms("rejected", "age_under_minimum");
         return;
       }
       if (data?.code === "dob_required") {
         setError(safeT("auth_consent_age_check_required"));
+        noteTerms("rejected", "server_dob_required");
         return;
       }
       if (data?.code === "dob_invalid") {
         setError(safeT("auth_consent_dob_required"));
+        noteTerms("rejected", "dob_invalid");
         return;
       }
       if (data?.code === "marketing_save_failed") {
         // 선택 동의만 실패 — 필수도 저장하지 않았다. 화면에 머물러 다시 누르게 한다(재감사 D-1).
         setError(t("auth_consent_marketing_save_failed"));
+        noteTerms("rejected", "marketing_save_failed");
         return;
       }
       if (!res.ok || !data?.ok) {
@@ -225,8 +260,10 @@ export function AuthConsentForm({
           code: data?.code ?? null,
         });
         setError(t("auth_consent_save_failed"));
+        noteTerms("rejected", data?.code ? `save_${data.code}` : `save_http_${res.status}`);
         return;
       }
+      noteTerms("saved");
 
       invalidateMeProfileDedupedCache();
       try {
@@ -276,6 +313,7 @@ export function AuthConsentForm({
         reason: "consent_saved",
       });
     } catch {
+      noteTerms("rejected", "save_network");
       const nextError = t("auth_consent_save_failed");
       setError((prev) => (prev === nextError ? prev : nextError));
     } finally {
@@ -309,7 +347,9 @@ export function AuthConsentForm({
         description={description}
         titleId="dibay-onboarding-consent-title"
         exit={exitKind}
-        showLeaveLink
+        /** 「회원탈퇴」 링크 = 이미 가입한 회원(재동의·나이 확인)만 — 신규 가입은 「가입 취소」가 같은 역할 (약관 이탈 설계 S4 · 2026-12-02) */
+        showLeaveLink={priorConsent}
+        onExitConfirm={() => noteTerms("exit_cancel")}
         footerNote={
           error ? (
             <p className="text-[12px] leading-[1.4] text-sam-danger" role="alert">
