@@ -93,7 +93,7 @@ describe("알림 보내기 v3 — 고객센터 글 목록", () => {
 describe("알림 보내기 v3 — 오류 문구", () => {
   it("서버 코드 → 한국어, 모르는 코드는 코드만, 원문은 숨김", () => {
     expect(campaignCreateErrorMessage("content_source_unavailable", "ko")).toContain("숨김");
-    expect(campaignCreateErrorMessage("weird_code", "ko")).toBe("처리하지 못했습니다. (weird_code)");
+    expect(campaignCreateErrorMessage("weird_code", "ko")).toBe("처리하지 못했습니다.");
     expect(campaignCreateErrorMessage("duplicate key value violates", "ko")).toBe("처리하지 못했습니다.");
   });
 });

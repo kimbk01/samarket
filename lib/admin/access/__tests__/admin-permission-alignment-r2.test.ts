@@ -140,7 +140,7 @@ describe("R2 · IA-01 푸시 캠페인 실제 발송 = manage", () => {
     const testSend = handler("notification-campaigns/[campaignId]/test-send/route.ts", "POST");
     expect(testSend).toContain("requireAdminApiUser(");
     // 본인 시험은 기존 가드 그대로, 본인 외 회원에게 보내면 실제 발송과 같은 manage (알림 1단계 재감사 · 작성 창 시험 라우트와 같은 기준)
-    expect(testSend).toMatch(/if \(userIds\.some\(\(uid\) => uid !== admin\.userId\)\) \{\s*const gate = await requireAdminPermission\("manage"\);/);
+    expect(testSend).toMatch(/if \(userIds\.some\(\(uid\) => uid !== admin\.userId\)\) \{\s*const gate = await requireAdminPermissionForApiUser\(admin, "manage"\);/);
   });
 
   it("발송을 일으키는 작업 판정", () => {

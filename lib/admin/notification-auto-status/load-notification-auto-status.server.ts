@@ -90,16 +90,17 @@ export async function loadNotificationAutoStatus(
 ): Promise<NotificationAutoStatusPayload> {
   const since = new Date((opts.now ?? Date.now()) - opts.days * 86_400_000).toISOString();
 
-  const memberSide = (async () => {
-    const events = await readPages<EventSelectRow>("auto_status_events", (from, to) =>
+  // 네 표는 서로 상관없다 — 동시에 읽는다(감사 2026-12-02: 알림 → 푸시 순서 대기 제거).
+  const [events, deliveries, adminRows, adminPush] = await Promise.all([
+    readPages<EventSelectRow>("auto_status_events", (from, to) =>
       svc
         .from("notification_events")
         .select(EVENT_SELECT)
         .gte("created_at", since)
         .order("id", { ascending: true })
         .range(from, to)
-    );
-    const deliveries = await readPages<AutoStatusDeliveryRow>("auto_status_deliveries", (from, to) =>
+    ),
+    readPages<AutoStatusDeliveryRow>("auto_status_deliveries", (from, to) =>
       svc
         .from("notification_deliveries")
         .select("notification_event_id, status")
@@ -107,31 +108,26 @@ export async function loadNotificationAutoStatus(
         .not("notification_event_id", "is", null)
         .order("id", { ascending: true })
         .range(from, to)
-    );
-    return { events, deliveries };
-  })();
-
-  const adminSide = (async () => {
-    const adminRows = await readPages<AutoStatusAdminRow>("auto_status_admin", (from, to) =>
+    ),
+    readPages<AutoStatusAdminRow>("auto_status_admin", (from, to) =>
       svc
         .from("admin_notifications")
         .select("id, recipient_admin_id, kind, read_at, created_at")
         .gte("created_at", since)
         .order("id", { ascending: true })
         .range(from, to)
-    );
-    const adminPush = await readPages<AutoStatusAdminPushRow>("auto_status_admin_push", (from, to) =>
+    ),
+    readPages<AutoStatusAdminPushRow>("auto_status_admin_push", (from, to) =>
       svc
         .from("admin_notification_push_deliveries")
         .select("notification_id, status")
         .gte("created_at", since)
         .order("notification_id", { ascending: true })
         .range(from, to)
-    );
-    return { adminRows, adminPush };
-  })();
-
-  const [m, a] = await Promise.all([memberSide, adminSide]);
+    ),
+  ]);
+  const m = { events, deliveries };
+  const a = { adminRows, adminPush };
   const { tabs, unmatched } = aggregateNotificationAutoStatus({
     events: m.events.rows.map(toEventRow),
     deliveries: m.deliveries.rows,

@@ -356,17 +356,6 @@ export const adminMessages = {
     admin_promotion_banner_goto_events: "이벤트에서 노출 설정",
     admin_promotion_banner_empty:
       "설정된 이벤트 배너가 없습니다. 이벤트 노출 설정에서 추가하세요.",
-    admin_promotion_notifications_desc:
-      "같은 이벤트에서 나갈 수 있지만, Push와 앱 알림함은 서로 다른 전달 채널입니다. 이 화면은 안내·상태 이해·관리 화면 연결만 하며, 실제 발송/등록 엔진을 새로 만들지 않습니다.",
-    admin_promotion_channel_push: "Push 알림",
-    admin_promotion_channel_push_desc: "휴대폰 시스템 알림으로 즉시 또는 예약 전달합니다.",
-    admin_promotion_create_push_draft: "Push 초안 만들기",
-    admin_promotion_channel_bell: "앱 알림함",
-    admin_promotion_channel_bell_desc:
-      "dibaY 앱 안의 알림함에 남겨 사용자가 다시 확인할 수 있습니다.",
-    admin_promotion_bell_manage: "앱 알림함 등록/관리",
-    admin_promotion_notifications_empty_hint:
-      "이벤트에서 Push·앱 알림함을 함께 쓰려면 이벤트 노출 설정에서 각 채널을 따로 켠 뒤, 위 알림 캠페인에서 발송/등록하세요.",
     admin_promotion_action_edit: "수정",
     admin_promotion_action_preview: "미리보기",
     admin_promotion_action_review: "검토",
@@ -660,7 +649,6 @@ export const adminMessages = {
     admin_audit_filter_target_type: "target_type 필터",
     admin_audit_filter_target_placeholder: "예: store_order, cron_job",
     admin_audit_query_btn: "조회",
-    admin_audit_err_no_permission: "관리자 권한이 없습니다.",
     admin_audit_err_table_missing: "audit_logs 테이블을 적용해 주세요.",
     admin_audit_err_network: "네트워크 오류가 발생했습니다.",
     admin_audit_no_logs: "로그가 없습니다.",
@@ -2121,7 +2109,6 @@ export const adminMessages = {
     admin_stores_app_alerts_page_desc:
       "라이더 앱이 보내는 위치를 배달 화면에 기록할지 정합니다. 매장 사장님 알림음은 알림음 화면에서 바꿉니다.",
     admin_stores_app_alert_delivery_title: "매장 알림음 (배달 신규 주문)",
-    admin_stores_app_alert_ssot_hint: "통합 알림음·벨소리는 알림 설정에서 관리합니다.",
     admin_stores_app_alert_delivery_desc:
       '아래에서 프리셋을 고르거나, 내 PC에서 오디오 파일을 업로드하면 전역 기본 알림으로 저장됩니다. (매장별로는 "매장 설정" 프로필에서 따로 지정 가능)',
     admin_stores_app_alert_match_title: "배달채팅 알림음 (일치 확인)",
@@ -2630,18 +2617,6 @@ export const adminMessages = {
     admin_promotion_banner_goto_events: "Configure via Events",
     admin_promotion_banner_empty:
       "No event banners yet. Add them in Event exposure settings.",
-    admin_promotion_notifications_desc:
-      "They may share an Event, but Push and the in-app inbox are different delivery channels. This page explains and links only — it does not invent a new send engine.",
-    admin_promotion_channel_push: "Push notification",
-    admin_promotion_channel_push_desc:
-      "Delivers immediately or on a schedule as a phone system notification.",
-    admin_promotion_create_push_draft: "Create push draft",
-    admin_promotion_channel_bell: "In-app notification inbox",
-    admin_promotion_channel_bell_desc:
-      "Leaves an item in the dibaY in-app notification inbox for later review.",
-    admin_promotion_bell_manage: "Register / manage inbox",
-    admin_promotion_notifications_empty_hint:
-      "To use Push and Bell from one Event, enable each channel separately on Event exposure, then send/register from the notification campaigns above.",
     admin_promotion_action_edit: "Edit",
     admin_promotion_action_preview: "Preview",
     admin_promotion_action_review: "Review",
@@ -2935,7 +2910,6 @@ export const adminMessages = {
     admin_audit_filter_target_type: "target_type filter",
     admin_audit_filter_target_placeholder: "e.g. store_order, cron_job",
     admin_audit_query_btn: "Search",
-    admin_audit_err_no_permission: "You do not have admin permission.",
     admin_audit_err_table_missing: "Please apply the audit_logs table.",
     admin_audit_err_network: "A network error occurred.",
     admin_audit_no_logs: "No logs.",
@@ -4379,7 +4353,6 @@ export const adminMessages = {
     admin_stores_app_alerts_page_desc:
       "Choose whether to record locations sent from the rider app. Store owner alert sounds are set on the Sounds page.",
     admin_stores_app_alert_delivery_title: "Store alert (new delivery order)",
-    admin_stores_app_alert_ssot_hint: "Unified notification sounds are managed in notification settings.",
     admin_stores_app_alert_delivery_desc: "Pick a preset or upload audio from your PC as the global default. Per-store overrides are in store profile settings.",
     admin_stores_app_alert_match_title: "Delivery chat alert (match confirm)",
     admin_stores_app_alert_match_desc: "Sound when the buyer sends order match confirmation in delivery chat. Same preset/upload/preview as delivery alert above.",

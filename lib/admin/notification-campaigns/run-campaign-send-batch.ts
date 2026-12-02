@@ -323,17 +323,23 @@ export async function runNotificationCampaignTestSend(
   occurrenceId: string,
   userIds: string[],
   /** 시험을 실행한 관리자 — 동의 건너뛰기(testSend)는 본인에게만 (재감사: 다른 회원 ID 를 넣으면 동의 우회가 되던 것) */
-  opts?: { selfUserId?: string | null }
+  opts?: {
+    selfUserId?: string | null;
+    /** 받은 알림에 붙일 시험 표시(예: 「[시험]」) — 설계 「내 폰으로 시험 … (시험 표시)」. 없으면 제목 그대로. */
+    titlePrefix?: string | null;
+  }
 ): Promise<{ ok: boolean; sent: number; skipped: number; failed: number; error?: string }> {
   const occurrence = await getCampaignOccurrence(svc, occurrenceId);
   if (!occurrence) {
     return { ok: false, sent: 0, skipped: 0, failed: 0, error: "occurrence_not_found" };
   }
 
-  const campaign = campaignRowFromContentSnapshot(
+  const snapshotCampaign = campaignRowFromContentSnapshot(
     campaignId,
     occurrence.content_snapshot as Parameters<typeof campaignRowFromContentSnapshot>[1]
   );
+  const prefix = opts?.titlePrefix?.trim();
+  const campaign = prefix ? { ...snapshotCampaign, title: `${prefix} ${snapshotCampaign.title}` } : snapshotCampaign;
 
   // U1/EVENT-13: test occurrence enters `sending` so the shared terminal path can close it.
   if (occurrence.status === "queued") {

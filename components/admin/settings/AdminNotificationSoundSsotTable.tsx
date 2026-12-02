@@ -22,6 +22,7 @@ import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/component
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
   ADMIN_SOUND_GROUP_ORDER,
@@ -389,6 +390,8 @@ export function AdminNotificationSoundSsotTable() {
   const [msg, setMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetRef = useRef<{ eventKey: string; domain: NotificationSoundDomain } | null>(null);
+  /** 알림 영역 쓰기 = manage 권한(접근표 · 서버 PATCH·upload 와 같은 키) — 없으면 확인창 전에 이유를 알린다. */
+  const writeGuard = useAdminWriteGuard("/admin/notifications");
 
   const assetById = useMemo(() => new Map(assets.map((a) => [a.id, a])), [assets]);
   const eventsByKey = useMemo(() => new Map(events.map((e) => [e.event_key, e])), [events]);
@@ -506,6 +509,7 @@ export function AdminNotificationSoundSsotTable() {
 
   const uploadSoundFile = useCallback(
     async (eventKey: string, domain: NotificationSoundDomain, file: File) => {
+      if (!writeGuard.guard()) return;
       if (file.size > SOUND_MAX_BYTES) {
         setErr(t("admin_notif_snd_file_too_large"));
         return;
@@ -558,7 +562,7 @@ export function AdminNotificationSoundSsotTable() {
         setUploadingKey(null);
       }
     },
-    [ko, patchDraft, setPending, t]
+    [ko, patchDraft, setPending, t, writeGuard]
   );
 
   const onFileChange = useCallback(
@@ -579,6 +583,7 @@ export function AdminNotificationSoundSsotTable() {
 
   const saveRow = useCallback(
     async (eventKey: string) => {
+      if (!writeGuard.guard()) return;
       const row = draft.find((r) => r.event_key === eventKey);
       const base = baselineByKey.get(eventKey);
       if (!row || !isRowDirty(row, base)) return;
@@ -622,7 +627,7 @@ export function AdminNotificationSoundSsotTable() {
         setSavingKey(null);
       }
     },
-    [applyPayload, baselineByKey, draft, eventsByKey, formatSaveError, ko, t]
+    [applyPayload, baselineByKey, draft, eventsByKey, formatSaveError, ko, t, writeGuard]
   );
 
   const restoreDefault = useCallback(

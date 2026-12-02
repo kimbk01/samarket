@@ -10,9 +10,11 @@ import { campaignCreateErrorMessage } from "@/lib/admin/notification-campaigns/c
 import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import { SENT_KIND_LABEL } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import {
-  notifChannelLabel,
+  CAMPAIGN_CHANNEL_LABEL_KEYS,
+  CAMPAIGN_TARGET_LABEL_KEYS,
+} from "@/lib/admin/notification-campaigns/campaign-display-labels";
+import {
   notifStatusLabel,
-  notifTargetLabel,
 } from "@/components/admin/points/admin-points-notifications-i18n";
 import { CampaignActionConfirmDialog } from "@/components/admin/notifications/CampaignActionConfirmDialog";
 import {
@@ -477,7 +479,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     }
   };
 
-  const channelText = notifChannelLabel(t, String(camp?.channel ?? "push_and_in_app"));
+  const channelText = t(CAMPAIGN_CHANNEL_LABEL_KEYS[String(camp?.channel ?? "push_and_in_app")] ?? "admin_notif_s1_channel_push_and_in_app");
   const latestReal = occurrences.find((o) => o.trigger_type !== "test") ?? null;
   const latestTargetCount =
     latestReal?.target_member_count ??
@@ -687,11 +689,11 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
               </p>
               <p>
                 <span className="text-sam-muted">{t("admin_notif_label_channel")}</span>{" "}
-                {notifChannelLabel(t, String(camp.channel ?? "push_and_in_app"))}
+                {channelText}
               </p>
               <p>
                 <span className="text-sam-muted">{t("admin_notif_label_target")}</span>{" "}
-                {notifTargetLabel(t, String(camp.target_type ?? ""))}
+                {CAMPAIGN_TARGET_LABEL_KEYS[String(camp.target_type ?? "")] ? t(CAMPAIGN_TARGET_LABEL_KEYS[String(camp.target_type ?? "")]) : "—"}
                 {String(camp.target_type ?? "") === "selected_users" ? (
                   <span className="text-sam-muted">
                     {" "}

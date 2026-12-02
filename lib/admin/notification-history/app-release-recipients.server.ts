@@ -36,13 +36,19 @@ export async function listAppReleaseHistoryRecipients(
   platform: string,
   versionCode: number | null
 ): Promise<{ recipients: AppReleaseHistoryRecipient[]; truncated: boolean }> {
-  const { data, error } = await svc
+  const base = svc
     .from("notification_events")
     .select(
       "user_id, created_at, read_at, version_code:display_payload->legacyMeta->>version_code, notification_deliveries(status)"
     )
     .eq("display_payload->legacyMeta->>kind", "app_release")
-    .eq("display_payload->legacyMeta->>platform", platform)
+    .eq("display_payload->legacyMeta->>platform", platform);
+  // 버전 거르기는 DB 에서 먼저 — 상한(1,000건)을 플랫폼 전체에 걸면 옛 버전 줄의 받은 사람이 빠진다.
+  const versioned =
+    versionCode != null
+      ? base.eq("display_payload->legacyMeta->>version_code", String(versionCode))
+      : base.is("display_payload->legacyMeta->>version_code", null);
+  const { data, error } = await versioned
     .order("created_at", { ascending: false })
     .range(0, APP_RELEASE_RECIPIENT_ROW_CAP - 1);
   if (error) throw new Error(`app_release_recipients_read_failed:${error.message}`);

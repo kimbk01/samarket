@@ -20,6 +20,7 @@ import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { pushDeliveryEventLabel } from "@/lib/admin/push/push-delivery-event-label";
 import { NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS } from "@/lib/admin/status-labels/notifications-status-labels";
 import { pushDeliveryReason, type PushDeliveryReasonCode } from "@/lib/admin/push/push-delivery-reason";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -155,24 +156,6 @@ function AdminPushDevicesPageInner() {
     pick({ id, nickname: cached?.nickname?.trim() || t("admin_notif_snd_push_me"), handle: null });
   }, [pick, t]);
 
-  // 새로고침·링크로 들어와 회원 id 만 있을 때 — 같은 검색 API 로 닉네임·ID 를 채운다(화면에 id 를 보이지 않음).
-  useEffect(() => {
-    if (!userId || selected) return;
-    let cancelled = false;
-    void searchMembers(userId)
-      .then((found) => {
-        if (cancelled) return;
-        const m = found?.find((x) => x.id === userId);
-        setSelected(m ?? { id: userId, nickname: "—", handle: null });
-      })
-      .catch(() => {
-        if (!cancelled) setSelected({ id: userId, nickname: "—", handle: null });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [selected, userId]);
-
   const refreshKey = lq.refreshKey;
   useEffect(() => {
     if (!userId) return;
@@ -188,6 +171,7 @@ function AdminPushDevicesPageInner() {
           error?: string;
           devices?: DeviceRow[];
           deliveries?: DeliveryRow[];
+          member?: MemberHit | null;
         };
         if (cancelled) return;
         if (!res.ok || !j?.ok) {
@@ -198,6 +182,8 @@ function AdminPushDevicesPageInner() {
         setErr(null);
         setDevices(j.devices ?? []);
         setDeliveries(j.deliveries ?? []);
+        // 새로고침·링크·뒤로가기로 주소의 회원이 바뀌어도 이름은 응답 기준 — 보이는 회원 = 시험 푸시 대상.
+        setSelected(j.member ?? { id: userId, nickname: "—", handle: null });
         setLoadedFor(userId);
       } catch {
         if (!cancelled) setErr({ code: "network_error" });
@@ -257,6 +243,8 @@ function AdminPushDevicesPageInner() {
   };
 
   const waitingFirstLoad = loading && loadedFor !== userId;
+  /** 이 회원을 아직 한 번도 못 읽고 오류만 났다 — 「없음」을 그리지 않는다(오류 카드만). */
+  const failedFirstLoad = Boolean(err) && !loading && Boolean(userId) && loadedFor !== userId;
   const thCls = "py-2 pr-3 text-[12px] font-bold";
 
   return (
@@ -303,7 +291,7 @@ function AdminPushDevicesPageInner() {
             )}
           </div>
         ) : null}
-        {selected && userId ? (
+        {selected && userId && selected.id === userId ? (
           <p className="mt-3 text-[13px] text-sam-fg" data-testid="push-selected-member">
             <span className="text-sam-muted">{t("admin_notif_snd_push_selected")}: </span>
             <span className="font-semibold">{memberLabel(selected)}</span>
@@ -318,7 +306,7 @@ function AdminPushDevicesPageInner() {
 
       <AdminCard titleKey="admin_notif_snd_push_devices_title">
         <div className="flex flex-wrap items-center gap-2">
-          <AdminActionButton variant="secondary" size="sm" disabled={testBusy || !userId} onClick={() => void sendTest()}>
+          <AdminActionButton variant="secondary" size="sm" disabled={testBusy || !userId || loadedFor !== userId} onClick={() => void sendTest()}>
             {t("admin_notif_snd_push_test")}
           </AdminActionButton>
           {testResult ? <p className="text-[13px] text-sam-fg">{testResult}</p> : null}
@@ -339,7 +327,7 @@ function AdminPushDevicesPageInner() {
                   <td colSpan={4} className="py-4">
                     {waitingFirstLoad ? (
                       <AdminLoadingState ko={ko} />
-                    ) : (
+                    ) : failedFirstLoad ? null : (
                       <AdminEmptyState
                         ko={ko}
                         message={userId ? t("admin_notif_snd_push_devices_empty") : t("admin_notif_snd_push_devices_empty_pick")}
@@ -381,7 +369,7 @@ function AdminPushDevicesPageInner() {
                   <td colSpan={4} className="py-4">
                     {waitingFirstLoad ? (
                       <AdminLoadingState ko={ko} />
-                    ) : (
+                    ) : failedFirstLoad ? null : (
                       <AdminEmptyState
                         ko={ko}
                         message={userId ? t("admin_notif_snd_push_recent_empty") : t("admin_notif_snd_push_recent_empty_pick")}
@@ -392,9 +380,25 @@ function AdminPushDevicesPageInner() {
               ) : (
                 deliveries.map((d) => {
                   const reason = pushDeliveryReason(d.status, d.provider_response);
+                  const eventLabel = pushDeliveryEventLabel(d.event_type);
                   return (
                     <tr key={d.id} className="border-b border-sam-border-soft">
-                      <td className="py-2 pr-3 font-mono text-[12px] text-sam-muted">{d.event_type ?? "—"}</td>
+                      <td className="py-2 pr-3" data-testid="push-delivery-event">
+                        {eventLabel.known ? (
+                          "item" in eventLabel ? (
+                            ko ? eventLabel.item.ko : eventLabel.item.en
+                          ) : (
+                            t(eventLabel.key)
+                          )
+                        ) : (
+                          <>
+                            {t(eventLabel.key)}
+                            {eventLabel.raw ? (
+                              <span className="ml-1 font-mono text-[12px] text-sam-muted">{eventLabel.raw}</span>
+                            ) : null}
+                          </>
+                        )}
+                      </td>
                       <td className="py-2 pr-3">
                         <AdminStatusLabel namespace={NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS} code={d.status} ko={ko} />
                       </td>

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { invalidateNotificationSoundSsotReadCache } from "@/lib/notifications/load-notification-sound-ssot-server";
@@ -48,6 +49,9 @@ async function removeUploadedSoundOrphan(
 export async function POST(req: NextRequest) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  // 알림 › 알림음은 「알림」 영역 — 쓰기는 접근표(`/admin/notifications` action = manage)와 같은 권한 (재감사 2026-12-02).
+  const gate = await requireAdminPermissionForApiUser(admin, "manage");
+  if (!gate.ok) return gate.response;
 
   let sb: ReturnType<typeof getSupabaseServer>;
   try {

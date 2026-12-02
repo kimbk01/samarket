@@ -52,6 +52,7 @@ import { AdminFilterSelect } from "@/components/admin/sync-list/AdminFilterSelec
 import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { CAMPAIGN_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 type LatestOccurrence = {
@@ -165,13 +166,8 @@ export function readLinkedPlatformEventId(payload: unknown): string {
 /** 알림 발송 v3 목록 탭 — 보낸 알림이 기본. 테스트(sandbox)는 목록에서 뺀다. */
 const LIST_TABS: readonly CampaignListTab[] = ["completed", "in_progress", "drafting", "archived"];
 
-const TARGET_LABEL: Record<string, { ko: string; en: string }> = {
-  all: catalogPair("admin_notif_target_all"),
-  marketing_opt_in: catalogPair("admin_opted_in"),
-  selected_users: catalogPair("admin_specific_members"),
-  active_users: catalogPair("admin_active_30d"),
-  region: catalogPair("admin_ops_console_group_region"),
-};
+/** 받는 사람 이름표 — 작성 창·발송 내역·상세와 같은 단일 정의 */
+const TARGET_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
 
 function isArchivable(row: CampaignRow): boolean {
   return (CAMPAIGN_ARCHIVABLE_STATUSES as readonly string[]).includes(row.status) && !row.archived_at;
@@ -373,7 +369,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       title: r.title,
       body: r.body ?? null,
       kind: kindOf(r),
-      targetLabel: target ? (ko ? target.ko : target.en) : r.target_type,
+      targetLabel: target ? tx(target) : "—",
       sentAtLabel: timeOf(r),
       destination: destinationLabel(r).text,
       destinationHref: destinationLabel(r).href,
@@ -592,10 +588,11 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
           label={tx("admin_notifications_result")}
           name="res"
           value={query.res ?? ""}
-          onChange={(v) => pushQuery({ res: v === "fail" || v === "ok" ? v : null })}
+          onChange={(v) => pushQuery({ res: v === "fail" || v === "partial" || v === "ok" ? v : null })}
           options={[
-            { value: "fail", label: tx("admin_notifications_has_push_failures") },
-            { value: "ok", label: tx("admin_notifications_no_failures") },
+            { value: "fail", label: tx("admin_notif_s1_result_fail") },
+            { value: "partial", label: tx("admin_notif_s1_result_partial") },
+            { value: "ok", label: tx("admin_notif_s1_result_ok") },
           ]}
         />
         <AdminFilterSelect
@@ -604,7 +601,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
           name="aud"
           value={query.aud ?? ""}
           onChange={(v) => pushQuery({ aud: v && v in TARGET_LABEL ? (v as CampaignListQuery["aud"]) : null })}
-          options={Object.entries(TARGET_LABEL).map(([value, l]) => ({ value, label: ko ? l.ko : l.en }))}
+          options={Object.entries(TARGET_LABEL).map(([value, key]) => ({ value, label: tx(key) }))}
         />
       </AdminFilterBar>
 
@@ -753,7 +750,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
                       ) : null}
                     </td>
                     <td className="whitespace-nowrap px-2 py-3 text-[13px] text-sam-fg">
-                      {target ? (ko ? target.ko : target.en) : r.target_type}
+                      {target ? tx(target) : "—"}
                     </td>
                     {num(st?.target)}
                     {num(st?.inbox)}
