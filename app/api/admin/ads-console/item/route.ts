@@ -17,9 +17,8 @@ import {
 } from "@/lib/admin/ads-console/action-matrix";
 import { isAdsConsoleKind } from "@/lib/admin/ads-console/types";
 import { loadAdsConsoleExtendLimit } from "@/lib/admin/ads-console/server/extend-limit-server";
-import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
-import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
 import { loadDeliveryAdPaidExtensionEnabled } from "@/lib/stores/advertising/delivery-ad-paid-extension-enabled";
+import { attachAdsConsoleDeliveryVersions } from "@/lib/admin/ads-console/server/list-delivery-versions";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -48,16 +47,12 @@ export async function GET(req: NextRequest) {
   try {
     const loadedRow = await loadAdsConsoleRow(sb, kind, id, language);
     // 검토 요청된 운영 팝업·당겨서 새로고침 = 승인 대기 (승인 대기 목록·조치 API 와 같은 판정)
-    const row = loadedRow ? await markPopupReviewRow(sb, loadedRow) : null;
+    const marked = loadedRow ? await markPopupReviewRow(sb, loadedRow) : null;
+    if (!marked) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    // DIPICK 판(동시 처리 보호) + 노출 막힘 이유 — 목록과 같은 함수 (광고 감사 2026-12-01)
+    const [row] = await attachAdsConsoleDeliveryVersions(sb, [marked]);
     if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-
-    let version: { lifecycle: string; updatedAt: string } | null = null;
-    if (kind === "delivery_banner" || kind === "delivery_sponsored") {
-      const table = kind === "delivery_banner" ? STORE_BANNER_AD_CAMPAIGN_TABLE : STORE_PAID_AD_CAMPAIGN_TABLE;
-      const { data } = await sb.from(table).select("lifecycle_status, updated_at").eq("id", id).maybeSingle();
-      const v = (data ?? null) as { lifecycle_status?: string; updated_at?: string } | null;
-      if (v?.lifecycle_status && v.updated_at) version = { lifecycle: v.lifecycle_status, updatedAt: v.updated_at };
-    }
+    const version = row.version ?? null;
 
     // 수정 = 같은 상세 화면 `?edit=1` · 복사 = 광고 등록 `?copyFrom=<종류>:<id>` (설계 v4 · 옛 편집 화면 링크 없음)
     const matrixInput = {

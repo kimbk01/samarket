@@ -449,6 +449,11 @@ export function AdsConsoleDetailPage({
           {t(k("ads_console_reason_event_inline_not_served"))}
         </p>
       ) : null}
+      {row?.servingBlock ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-serving-block={row.servingBlock}>
+          {t(k(`ads_console_serving_block_${row.servingBlock}`))}
+        </p>
+      ) : null}
       {loading && !item ? <AdminLoadingState ko={ko} /> : null}
       {error ? (
         error.status === 404 ? (

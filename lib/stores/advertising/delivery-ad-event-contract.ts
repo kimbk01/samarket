@@ -40,7 +40,9 @@ export type DeliveryAdEventProductKind = "store_sponsored" | "banner";
 export type DeliveryAdEventDestinationType =
   | "store_detail"
   | "store_menu"
-  | "store_promotion";
+  | "store_promotion"
+  /** 매장 없는 운영 배너 — 앱 안 주소(이벤트·배달 화면). 목적지 id 없음 (광고 감사 2026-12-01 · DB 20271202140000) */
+  | "internal_path";
 
 export type DeliveryAdExposureTokenPayload = {
   v: 1;

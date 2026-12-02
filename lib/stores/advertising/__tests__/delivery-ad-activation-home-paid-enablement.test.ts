@@ -250,7 +250,8 @@ describe("HOME Store Promotion operational enablement", () => {
 
   it("T16 — 광고 label present", () => {
     const timesale = read("components/stores/home/presentation/StoresHomeTimesaleRowCard.tsx");
-    expect(timesale).toContain("store_insertion_sponsored");
+    // 광고 감사 2026-12-01: 표기 = 공용 함수(샘플이면 「샘플 광고」 · 그 외 store_insertion_sponsored)
+    expect(timesale).toContain("deliveryAdTagLabelKey(");
   });
 
   it("T17 — organic ordering preserved around paid insertion", () => {

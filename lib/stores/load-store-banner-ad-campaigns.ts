@@ -24,6 +24,11 @@ import { issueEligibleDeliveryAdExposure } from "@/lib/stores/advertising/delive
 import { loadDeliveryAdFundingStatusByCampaignIds } from "@/lib/stores/advertising/load-delivery-ad-campaign-funding-status";
 import { loadEligibleBannerStoreRows } from "@/lib/stores/advertising/load-banner-store-eligibility";
 import {
+  deliveryBannerClickDestination,
+  isDeliveryBannerEventBlocked,
+  loadUnpromotableBannerEventIds,
+} from "@/lib/stores/advertising/delivery-banner-serving";
+import {
   excludeViewerOutOfRangeBannerStores,
   type BannerViewerOrigin,
 } from "@/lib/stores/advertising/banner-viewer-serviceability";
@@ -118,7 +123,7 @@ export async function loadVisibleStoresHomeHeroBanners(
     const ids = rows.map((r) => String(r.id ?? "")).filter(Boolean);
     /** v4 PERF-14 — 매장 조회 1회 (자격·좌표·샘플) — 샘플 여부는 슬라이드에 직접 싣는다 */
     let sampleStoreIds = new Set<string>();
-    const [invMap, fundingMap, eligibleStoreIds] = await Promise.all([
+    const [invMap, fundingMap, eligibleStoreIds, blockedEventIds] = await Promise.all([
       loadInventoryKeysByCampaign(sb, ids),
       loadDeliveryAdFundingStatusByCampaignIds(sb, {
         productKind: "banner",
@@ -133,6 +138,8 @@ export async function loadVisibleStoresHomeHeroBanners(
         sampleStoreIds = samples;
         return excludeViewerOutOfRangeBannerStores(sb, ids, viewerOrigin, storeRows);
       }),
+      // 광고 감사 2026-12-01: 이벤트 연결 배너가 있을 때만 이벤트 1회 조회
+      loadUnpromotableBannerEventIds(sb, rows.map((r) => String(r.cta_href ?? "")), nowMs),
     ]);
 
     const creativeIds = rows
@@ -194,7 +201,10 @@ export async function loadVisibleStoresHomeHeroBanners(
       if (!gate.ok) continue;
 
       const storeId = raw.store_id == null ? null : String(raw.store_id);
-      // D-28: 매장 없는 운영자 자체 배너도 노출 토큰을 발급해 노출을 기록한다(store_id NULL · 클릭은 기록 안 됨)
+      // 광고 감사 2026-12-01: 끝난·비공개 이벤트로 연결된 배너는 내보내지 않는다 (예전: 「/ 로 시작」만 검사)
+      if (isDeliveryBannerEventBlocked(String(raw.cta_href ?? ""), blockedEventIds)) continue;
+      // D-28: 매장 없는 운영자 자체 배너도 노출 토큰을 발급해 노출을 기록한다(store_id NULL)
+      // 광고 감사 2026-12-01: 클릭도 기록 — 매장 없으면 목적지 internal_path (예전: 빈 문자열 → 클릭 함수 실패)
       const { token } = issueEligibleDeliveryAdExposure({
         campaignId: id,
         productKind: "banner",
@@ -203,8 +213,7 @@ export async function loadVisibleStoresHomeHeroBanners(
         storeId,
         surface: "STORES_HOME_HERO",
         placementIndex: Number(raw.sort_order) || 0,
-        destinationType: "store_detail",
-        destinationId: storeId ?? "",
+        ...deliveryBannerClickDestination(storeId),
         preview: false,
       });
 

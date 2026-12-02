@@ -359,6 +359,8 @@ export const adsConsole1201Messages = {
     ads_console_history_action_publish: "게시",
     ads_console_history_action_other: "기타 처리",
     ads_console_reason_event_inline_not_served: "노출 안 함 — 이벤트 배너는 맨 위 큰 그림(마켓 홈·정보공유 위)으로만 나옵니다",
+    ads_console_serving_block_store_not_eligible: "앱에 안 나옴 — 매장이 비공개이거나 승인되지 않았습니다",
+    ads_console_serving_block_event_unavailable: "앱에 안 나옴 — 연결한 이벤트가 끝났거나 공개되지 않았습니다",
     // ── 구현자 Y (2026-12-01): 복사 · 이벤트/홈/인트로 조치 · 수정 요청 · 옛 화면 안내
     ads_console_copy_name_suffix: "{name} 복사본",
     ads_console_copy_loading: "원본 광고 값을 불러오는 중입니다",
@@ -749,6 +751,8 @@ export const adsConsole1201Messages = {
     ads_console_history_action_publish: "Published",
     ads_console_history_action_other: "Other change",
     ads_console_reason_event_inline_not_served: "Not shown — event banners show only as the large top image (Market home, Info sharing)",
+    ads_console_serving_block_store_not_eligible: "Not shown in app — the store is hidden or not approved",
+    ads_console_serving_block_event_unavailable: "Not shown in app — the linked event has ended or is not public",
     // ── Implementer Y (2026-12-01): copy · event/home/intro actions · change requests · old screen notices
     ads_console_copy_name_suffix: "{name} copy",
     ads_console_copy_loading: "Loading the original ad",

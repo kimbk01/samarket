@@ -128,8 +128,12 @@ export function resolveHomeShelfCardBenefit(input: {
   badgeMode: StoresHomeShelfBadgeMode;
   benefitLineMode: StoresHomeShelfBenefitLineMode;
   maps: StoresHomeInsertionBenefitMaps;
+  /** 샘플 매장 — 광고 그림 표기를 「샘플 광고」로 (마스터 SSOT §1 · 광고 감사 2026-12-01) */
+  isSampleStore?: boolean;
   labels: {
     sponsored: string;
+    /** 샘플 매장 광고 표기 (없으면 sponsored) */
+    sampleSponsored?: string;
     coupon: string;
     couponDiscount: (discount: string) => string;
     couponMinOrder: (amount: string) => string;
@@ -179,7 +183,7 @@ export function resolveHomeShelfCardBenefit(input: {
     imageBadgeLabel = input.labels.coupon;
     imageBadgeClassName = "bg-signature/90 text-white";
   } else if (showAd) {
-    imageBadgeLabel = input.labels.sponsored;
+    imageBadgeLabel = input.isSampleStore === true && input.labels.sampleSponsored ? input.labels.sampleSponsored : input.labels.sponsored;
     imageBadgeClassName = "bg-amber-500/90 text-white";
   }
 

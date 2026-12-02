@@ -5,6 +5,7 @@
  */
 
 import Link from "next/link";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import { memo } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { deliveryStoreMenusPrewarm } from "@/lib/dibay/delivery-store-menus-prewarm";
@@ -77,7 +78,7 @@ function StoresHomeBrandCircularCardInner({
         <p className={`line-clamp-2 text-[10.5px] leading-tight text-signature ${STORES_HOME_META}`}>{subtitle}</p>
       : null}
       {benefit?.sponsored ?
-        <DeliveryAdCustomerAdTag label={t("store_insertion_sponsored")} />
+        <DeliveryAdCustomerAdTag label={t(deliveryAdTagLabelKey(isSample))} />
       : null}
     </Link>
   );
