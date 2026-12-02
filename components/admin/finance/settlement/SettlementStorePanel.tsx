@@ -42,6 +42,8 @@ import {
 } from "@/lib/finance/settlement/settlement-contract";
 import {
   FlagBadge,
+  SettlementEmptyRow,
+  useSettlementSource,
   SettlementCard,
   SettlementPager,
   SettlementTableBox,
@@ -144,7 +146,8 @@ function StoreLedgerTable({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const weekdays = useWeekdayNames();
-  const key = `${from}|${to}|${unit}|${storeId}|${includeTest}`;
+  const srcArchive = useSettlementSource().archive;
+  const key = `${from}|${to}|${unit}|${storeId}|${includeTest}|${srcArchive}`;
   const [offset, setOffset] = useState(0);
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
@@ -190,11 +193,7 @@ function StoreLedgerTable({
           <StoreCells r={data.totals} />
         </tr>
         {data.rows.length === 0 ? (
-          <tr>
-            <td colSpan={STORE_COLS} className="px-3 py-6 text-center text-sam-muted">
-              {t("admin_fin_settle_store_ledger_empty")}
-            </td>
-          </tr>
+          <SettlementEmptyRow colSpan={STORE_COLS}>{t("admin_fin_settle_store_ledger_empty")}</SettlementEmptyRow>
         ) : (
           data.rows.map((r) => {
             const b = String(r.b ?? "");
@@ -228,9 +227,11 @@ function StoreList({
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${includeTest}`);
-  if (prevPeriod !== `${from}|${to}|${includeTest}`) {
-    setPrevPeriod(`${from}|${to}|${includeTest}`);
+  const srcArchive = useSettlementSource().archive;
+  const listKey = `${from}|${to}|${includeTest}|${srcArchive}`;
+  const [prevPeriod, setPrevPeriod] = useState(listKey);
+  if (prevPeriod !== listKey) {
+    setPrevPeriod(listKey);
     setOffset(0);
   }
   useEffect(() => {
@@ -336,6 +337,8 @@ function OrderFlowDrawer({
   onOpenStore: (id: string) => void;
 }) {
   const { t, language } = useI18n();
+  // 보관 기록(지운 주문)은 배달 주문 상세 화면이 없다 → 링크를 숨긴다
+  const src = useSettlementSource();
   const ko = language !== "en";
   const o = order;
   const final = o ? orderStoreFinalPhp(o) : null;
@@ -355,9 +358,11 @@ function OrderFlowDrawer({
             <AdminActionButton variant="secondary" size="sm" onClick={() => onOpenStore(o.store_id)}>
               {t("admin_fin_settle_open_store_settlement")}
             </AdminActionButton>
-            <AdminActionLink variant="primary" size="sm" href={`/admin/stores/orders/${encodeURIComponent(o.order_id)}`}>
-              {t("admin_fin_settle_open_delivery_order")}
-            </AdminActionLink>
+            {src.archive ? null : (
+              <AdminActionLink variant="primary" size="sm" href={`/admin/stores/orders/${encodeURIComponent(o.order_id)}`}>
+                {t("admin_fin_settle_open_delivery_order")}
+              </AdminActionLink>
+            )}
           </span>
         ) : undefined
       }
@@ -474,22 +479,39 @@ function StoreDetail({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  // 아래 장부 첫 쪽과 같은 주소 → 요청 1건으로 함께 받는다 (합계·상품권·Cash·Coin 은 장부 응답에 들어 있다)
   const totals = useSettlementFetch<StoreLedgerPage>(
-    settlementQuery({ view: "store_ledger", from, to, store_id: storeId, test: includeTest, limit: 1 })
+    settlementQuery({
+      view: "store_ledger",
+      from,
+      to,
+      unit,
+      store_id: storeId,
+      test: includeTest,
+      limit: SETTLEMENT_LEDGER_PAGE_SIZE,
+      offset: 0,
+    })
   );
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${storeId}`);
-  if (prevPeriod !== `${from}|${to}|${storeId}`) {
-    setPrevPeriod(`${from}|${to}|${storeId}`);
+  const srcArchive = useSettlementSource().archive;
+  const ordersKey = `${from}|${to}|${storeId}|${srcArchive}`;
+  const [prevPeriod, setPrevPeriod] = useState(ordersKey);
+  if (prevPeriod !== ordersKey) {
+    setPrevPeriod(ordersKey);
     setOffset(0);
   }
   const orders = useSettlementFetch<StoreOrderSettlementPage>(
     settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: SETTLEMENT_ORDER_PAGE_SIZE, offset })
   );
-  const r = totals.data?.totals;
-  const giftPayable = num(totals.data?.gift_payable);
-  const name = totals.data?.store?.name || orders.data?.store?.name || "—";
-  const kind = totals.data?.store?.kind ?? orders.data?.store?.kind ?? null;
+  // 일·주·월만 바꾸면 합계 칸 값은 같다 → 다시 읽는 동안 마지막 값을 그대로 보인다 (기간·매장·전환이 바뀌면 버림)
+  const tilesKey = `${from}|${to}|${storeId}|${includeTest}|${useSettlementSource().archive}`;
+  const [kept, setKept] = useState<{ key: string; data: StoreLedgerPage } | null>(null);
+  if (totals.data && (kept?.key !== tilesKey || kept.data !== totals.data)) setKept({ key: tilesKey, data: totals.data });
+  const tdata = totals.data ?? (kept?.key === tilesKey ? kept.data : null);
+  const r = tdata?.totals;
+  const giftPayable = num(tdata?.gift_payable);
+  const name = tdata?.store?.name || orders.data?.store?.name || "—";
+  const kind = tdata?.store?.kind ?? orders.data?.store?.kind ?? null;
 
   return (
     <div className="space-y-3" data-settlement-store-detail={storeId}>
@@ -513,7 +535,7 @@ function StoreDetail({
       </div>
       {totals.error ? (
         <AdminErrorState ko={ko} code={totals.error} httpStatus={totals.status} onRetry={() => void totals.reload()} />
-      ) : !totals.data || !r ? (
+      ) : !tdata || !r ? (
         <AdminLoadingState ko={ko} />
       ) : (
         <>
@@ -571,7 +593,7 @@ function StoreDetail({
                 },
                 {
                   label: t("admin_fin_settle_cash_coin_balance"),
-                  value: `${formatSettlementPhp2(minorToPhp(totals.data.cash_minor))} · ${formatSettlementInt(totals.data.coin_balance)}`,
+                  value: `${formatSettlementPhp2(minorToPhp(tdata.cash_minor))} · ${formatSettlementInt(tdata.coin_balance)}`,
                   note: t("admin_fin_settle_coin_wd_n", { n: formatSettlementInt(r.coin_withdrawal_count) }),
                   side: "store",
                   testId: "cash_coin",
@@ -739,8 +761,18 @@ function OwnerViewDrawer({
   const totals = useSettlementFetch<StoreLedgerPage>(
     storeId ? settlementQuery({ view: "store_ledger", from, to, store_id: storeId, limit: 1 }) : null
   );
+  const [ownerOffset, setOwnerOffset] = useState(0);
+  const ownerArchive = useSettlementSource().archive;
+  const ownerKey = `${from}|${to}|${storeId}|${ownerArchive}`;
+  const [prevOwnerKey, setPrevOwnerKey] = useState(ownerKey);
+  if (prevOwnerKey !== ownerKey) {
+    setPrevOwnerKey(ownerKey);
+    setOwnerOffset(0);
+  }
   const orders = useSettlementFetch<StoreOrderSettlementPage>(
-    storeId ? settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: 200 }) : null
+    storeId
+      ? settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: SETTLEMENT_ORDER_PAGE_SIZE, offset: ownerOffset })
+      : null
   );
   const d = totals.data;
   const r = d?.totals;
@@ -789,6 +821,17 @@ function OwnerViewDrawer({
               ))
             )}
           </div>
+          {num(orders.data.total) > SETTLEMENT_ORDER_PAGE_SIZE ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-sam-muted">
+              <SettlementPager
+                total={num(orders.data.total)}
+                offset={ownerOffset}
+                pageSize={SETTLEMENT_ORDER_PAGE_SIZE}
+                onOffset={setOwnerOffset}
+                disabled={orders.loading}
+              />
+            </div>
+          ) : null}
           <p className="text-[12px] text-sam-muted">
             {t("admin_fin_settle_owner_view_note", { period: periodText(from, to, t("admin_fin_settle_period_all")) })}
           </p>
@@ -896,8 +939,26 @@ function StoreStatementDrawer({
   const totals = useSettlementFetch<StoreLedgerPage>(
     range ? settlementQuery({ view: "store_ledger", from: range.from, to: range.to, test: includeTest, limit: 1 }) : null
   );
+  const [listOffset, setListOffset] = useState(0);
+  const srcArchive = useSettlementSource().archive;
+  const rangeKey = range ? `${range.from}|${range.to}|${includeTest}|${srcArchive}` : "";
+  const [prevRangeKey, setPrevRangeKey] = useState(rangeKey);
+  if (prevRangeKey !== rangeKey) {
+    setPrevRangeKey(rangeKey);
+    setListOffset(0);
+  }
   const list = useSettlementFetch<StoreListPage>(
-    range ? settlementQuery({ view: "store_list", from: range.from, to: range.to, test: includeTest, active: true, limit: 200 }) : null
+    range
+      ? settlementQuery({
+          view: "store_list",
+          from: range.from,
+          to: range.to,
+          test: includeTest,
+          active: true,
+          limit: SETTLEMENT_LIST_PAGE_SIZE,
+          offset: listOffset,
+        })
+      : null
   );
   const isDay = range != null && range.from === range.to;
   const r = totals.data?.totals;
@@ -962,7 +1023,20 @@ function StoreStatementDrawer({
                 ]}
               />
             </SettlementCard>
-            <SettlementTableBox footer={<span>{t("admin_fin_settle_list_sorted_sales", { n: formatSettlementInt(list.data.total) })}</span>}>
+            <SettlementTableBox
+              footer={
+                <>
+                  <span>{t("admin_fin_settle_list_sorted_sales", { n: formatSettlementInt(list.data.total) })}</span>
+                  <SettlementPager
+                    total={num(list.data.total)}
+                    offset={listOffset}
+                    pageSize={SETTLEMENT_LIST_PAGE_SIZE}
+                    onOffset={setListOffset}
+                    disabled={list.loading}
+                  />
+                </>
+              }
+            >
               <thead>
                 <tr className={SIDE_TH_CLASS.store}>
                   <th className={TH}>{t("admin_fin_settle_store_col")}</th>

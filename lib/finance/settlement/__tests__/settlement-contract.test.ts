@@ -270,9 +270,13 @@ describe("결제·정산 — 처리 대기 · 관리자 조치 · 표시", () =>
 
   it("표시에는 ₱ 기호가 없고, 수수료는 소수 2자리 고정", () => {
     expect(formatSettlementPhp(3239434)).toBe("3,239,434");
-    expect(formatSettlementPhp(12.5)).toBe("12.5");
-    expect(formatSettlementPhp2(66)).toBe("66.00");
-    expect(formatSettlementPhp2(-0.5)).toBe("−0.50");
+    // 소수점 없이 표시 (Owner 2026-12-02) — 0.5 는 0 에서 먼 쪽
+    expect(formatSettlementPhp(12.5)).toBe("13");
+    expect(formatSettlementPhp(10.85)).toBe("11");
+    expect(formatSettlementPhp2(66)).toBe("66");
+    expect(formatSettlementPhp2(-0.5)).toBe("−1");
+    expect(formatSettlementPhp2(-0.4)).toBe("0");
+    expect(formatSettlementPhp2(1234.49)).toBe("1,234");
     expect(formatSettlementInt(1200, { signed: true })).toBe("+1,200");
     expect(formatSettlementInt(-908972)).toBe("−908,972");
     for (const s of [formatSettlementPhp(1), formatSettlementPhp2(1), formatSettlementInt(1)]) expect(s).not.toContain("₱");

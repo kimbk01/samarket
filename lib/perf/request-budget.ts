@@ -158,6 +158,13 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * 권한 2 + DB 함수 1(목록·장부·처리 대기·조치) · 요약(view=summary)만 DB 함수 3(회원·매장·처리 대기 동시) = 최대 5.
    */
   "/api/admin/finance/settlement": 5.0,
+  /** 2026-12-02 보관 기록(압축본) 목록 — 최고관리자 확인 2 + 목록 함수 1. 정산 화면은 최고관리자에게만 이 목록을 읽는다. */
+  "/api/admin/finance/archive": 3.0,
+  /**
+   * 2026-12-02 보관 기록 표 — 한 쪽 보기 = 최고관리자 확인 2 + 행 함수 1 = 3 · CSV 내려받기 = 2 + 쪽 수(쪽당 함수 1, 최대 400쪽).
+   * CSV 는 최고관리자가 드물게 누르는 내려받기 → 하루 평균 기준 10 으로 두고 7일 측정 뒤 내리기만.
+   */
+  "/api/admin/finance/archive/[id]": 10.0,
   /**
    * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
    * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·

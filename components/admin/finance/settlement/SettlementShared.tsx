@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
@@ -9,6 +10,7 @@ import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { DEFAULT_PERMISSIONS_BY_ROLE } from "@/lib/admin-users/admin-permissions";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
+  parseSettlementSource,
   formatSettlementInt,
   settlementOrderStatusKind,
   type SettlementPermission,
@@ -77,30 +79,64 @@ export function SettlementPermissionCell({ permission }: { permission: Settlemen
 }
 
 type FetchState<T> = { query: string | null; data: T | null; error: string | null; status?: number; loading: boolean };
+type FetchResult = { ok: boolean; status: number; json: { ok?: boolean; error?: string; data?: unknown } };
+
+/** 같은 주소를 동시에 여러 부품이 읽으면 요청 1건만 보낸다 (상세 합계 칸 + 장부 첫 쪽 등). 끝나면 지운다 — 결과를 캐시하지 않는다. */
+const inflight = new Map<string, Promise<FetchResult>>();
+function fetchSettlementOnce(query: string, fresh = false): Promise<FetchResult> {
+  // 다시 읽기(reload)는 진행 중인 같은 요청을 재사용하지 않는다 — 조정 직후 이전 결과를 받지 않게
+  const hit = fresh ? undefined : inflight.get(query);
+  if (hit) return hit;
+  const p = fetch(`/api/admin/finance/settlement?${query}`, { credentials: "include", cache: "no-store" })
+    .then(async (res) => ({ ok: res.ok, status: res.status, json: (await res.json().catch(() => ({}))) as FetchResult["json"] }))
+    .finally(() => {
+      if (inflight.get(query) === p) inflight.delete(query);
+    });
+  inflight.set(query, p);
+  return p;
+}
+
+/** 처리 대기·관리자 조치는 지금 할 일이라 API 가 운영 현재만 읽는다 → 보관 기록 표시를 붙이지 않는다(전환 때 다시 읽지 않음) */
+const LIVE_ONLY_VIEWS = new Set(["queue", "actions"]);
+function withSource(rawQuery: string, archive: boolean): string {
+  if (!archive) return rawQuery;
+  const view = new URLSearchParams(rawQuery).get("view") ?? "";
+  if (LIVE_ONLY_VIEWS.has(view)) return rawQuery;
+  return `${rawQuery}${rawQuery ? "&" : ""}src=archive`;
+}
 
 /**
- * 결제·정산 API 1회 읽기 — 주소(query)가 바뀌면 다시 읽고, 늦게 온 이전 응답은 버린다. query null = 읽지 않음.
+ * 결제·정산 API 1회 읽기 — 주소(query)가 바뀌면 다시 읽고, 늦게 온 이전 응답·닫힌 뒤 온 응답은 버린다. query null = 읽지 않음.
  * 다른 주소로 받은 결과(예: 닫았다 다시 연 정산서의 이전 기간)는 새 주소 결과가 올 때까지 보이지 않는다.
+ * 「삭제 전 보관 기록」(주소 src=archive)이면 장부·정산서 조회에 같은 값을 붙인다.
  */
-export function useSettlementFetch<T>(query: string | null, pick: "data" | "root" = "data") {
+export function useSettlementFetch<T>(rawQuery: string | null, pick: "data" | "root" = "data") {
+  const archive = parseSettlementSource(useSearchParams()?.get("src")) === "archive";
+  const query = rawQuery == null ? null : withSource(rawQuery, archive);
   const [state, setState] = useState<FetchState<T>>({ query: null, data: null, error: null, loading: query != null });
   const seq = useRef(0);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     if (query == null) return;
     const id = ++seq.current;
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
-      const res = await fetch(`/api/admin/finance/settlement?${query}`, { credentials: "include", cache: "no-store" });
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; data?: unknown };
-      if (id !== seq.current) return;
-      if (!res.ok || !json.ok) {
-        setState({ query, data: null, error: adminSafeErrorCode(json.error, "load_failed"), status: res.status, loading: false });
+      const r = await fetchSettlementOnce(query, fresh);
+      if (!alive.current || id !== seq.current) return;
+      if (!r.ok || !r.json.ok) {
+        setState({ query, data: null, error: adminSafeErrorCode(r.json.error, "load_failed"), status: r.status, loading: false });
         return;
       }
-      setState({ query, data: (pick === "root" ? json : json.data) as T, error: null, loading: false });
+      setState({ query, data: (pick === "root" ? r.json : r.json.data) as T, error: null, loading: false });
     } catch {
-      if (id === seq.current) setState({ query, data: null, error: "network_error", loading: false });
+      if (alive.current && id === seq.current) setState({ query, data: null, error: "network_error", loading: false });
     }
   }, [query, pick]);
 
@@ -114,8 +150,36 @@ export function useSettlementFetch<T>(query: string | null, pick: "data" | "root
     error: same ? state.error : null,
     status: same ? state.status : undefined,
     loading: state.loading || !same,
-    reload: load,
+    reload: () => load(true),
   };
+}
+
+/** 「운영 현재 | 삭제 전 보관 기록」 — 화면 전체가 같은 값을 본다 (빈 줄 버튼·보관 기록에서 막을 동작) */
+export type SettlementSourceState = { archive: boolean; canArchive: boolean; setArchive: (v: boolean) => void };
+export const SettlementSourceContext = createContext<SettlementSourceState>({ archive: false, canArchive: false, setArchive: () => {} });
+export function useSettlementSource(): SettlementSourceState {
+  return useContext(SettlementSourceContext);
+}
+
+/** 빈 줄 — 운영 현재에서 보관 기록을 볼 수 있으면 「삭제 전 보관 기록 보기」 버튼 (시안 emptyRow) */
+export function SettlementEmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
+  const { t } = useI18n();
+  const src = useSettlementSource();
+  return (
+    <tr>
+      <td colSpan={colSpan} className="px-3 py-6 text-center text-sam-muted">
+        {children}
+        {!src.archive && src.canArchive ? (
+          <>
+            {" "}
+            <AdminChipButton selected={false} onClick={() => src.setArchive(true)} data-settlement-empty-archive="1">
+              {t("admin_fin_settle_src_archive_view")}
+            </AdminChipButton>
+          </>
+        ) : null}
+      </td>
+    </tr>
+  );
 }
 
 export type SettlementTile = {

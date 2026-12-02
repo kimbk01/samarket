@@ -43,6 +43,12 @@ export function parseSettlementUnit(raw: string | null | undefined): SettlementU
   return (SETTLEMENT_UNITS as readonly string[]).includes(v) ? (v as SettlementUnit) : SETTLEMENT_DEFAULT_UNIT;
 }
 
+/** 「운영 현재 | 삭제 전 보관 기록」 — 주소·API 값 「archive」만 보관 기록 (archive.data_backups 압축본으로 다시 계산) */
+export type SettlementSource = "live" | "archive";
+export function parseSettlementSource(raw: string | null | undefined): SettlementSource {
+  return String(raw ?? "").trim() === "archive" ? "archive" : "live";
+}
+
 /** 「실제 | 시험 포함」 — 주소·API 값 「1」만 시험 포함 (시안: 시험 매장·Apple Sandbox 를 「실제」에서 뺀다) */
 export function parseSettlementIncludeTest(raw: string | null | undefined): boolean {
   return String(raw ?? "").trim() === "1";
@@ -155,14 +161,26 @@ export function settlementBucketLabel(bucket: string, unit: SettlementUnit, week
 // 회원 (포인트)
 // ---------------------------------------------------------------------------------------------
 
-export const MEMBER_POINT_CATEGORIES = ["charge", "admin", "reward", "reclaim", "ad", "promotion", "gift", "other"] as const;
+export const MEMBER_POINT_CATEGORIES = ["charge", "admin", "test", "reward", "reclaim", "ad", "promotion", "gift", "other"] as const;
 export type MemberPointCategory = (typeof MEMBER_POINT_CATEGORIES)[number];
+
+/** 「시험 지급」 = 시험 실행 표식이 붙은 포인트 줄. DB `admin_finance_point_category` 의 'test' 와 같은 목록. 「실제」에서 뺀다. */
+export const SETTLEMENT_TEST_RELATED_TYPES = ["qa_runtime", "finance_f07_projection_proof", "runtime_promo_probe", "exit_gate"] as const;
+
+/** 「근거 끊김」 대상 = 연결된 신청/주문이 운영 표에 있어야 하는 포인트 줄. DB `admin_finance_point_orphan` 과 같은 목록. */
+export const SETTLEMENT_ORPHAN_RELATED_TYPES = ["feed_ad_request", "promotion_order"] as const;
+
+/** 장부 칸 — 「시험 지급」 칸은 「시험 포함」에서만 */
+export function memberPointColumns(includeTest: boolean): readonly MemberPointCategory[] {
+  return includeTest ? MEMBER_POINT_CATEGORIES : MEMBER_POINT_CATEGORIES.filter((c) => c !== "test");
+}
 
 /** 포인트 원장 줄 → 회원 장부 칸. DB `admin_finance_point_category` 와 같은 순서·조건. */
 export function pointLedgerSettlementCategory(entryType: string | null | undefined, relatedType: string | null | undefined): MemberPointCategory {
   const et = String(entryType ?? "").trim().toLowerCase();
   const rt = String(relatedType ?? "").trim().toLowerCase();
   if (et === "charge" || rt === "point_charge") return "charge";
+  if ((SETTLEMENT_TEST_RELATED_TYPES as readonly string[]).includes(rt)) return "test";
   if (et === "admin_credit" || et === "admin_debit" || et === "admin_adjust" || rt === "admin_manual") return "admin";
   if (rt === "community_reclaim") return "reclaim";
   if (et === "reward" || rt === "community_reward") return "reward";
@@ -205,6 +223,7 @@ export type MemberLedgerAgg = {
   sandbox_php: number;
   cat_charge: number;
   cat_admin: number;
+  cat_test: number;
   cat_reward: number;
   cat_reclaim: number;
   cat_ad: number;
@@ -214,6 +233,8 @@ export type MemberLedgerAgg = {
   credit: number;
   debit: number;
   net: number;
+  /** 근거 끊김 줄 수 */
+  orphan_count?: number;
   members: number;
 };
 
@@ -231,6 +252,10 @@ export type MemberListRow = Omit<MemberLedgerAgg, "b" | "b_to" | "members"> & {
   name: string | null;
   dibay_id: string | null;
   balance: number;
+  /** 「시험 지급」 줄 수 (기간 안) */
+  test_count?: number;
+  /** 「근거 끊김」 줄 수 (기간 안) */
+  orphan_count?: number;
 };
 
 export type MemberListPage = { total: number; rows: MemberListRow[] };
@@ -441,7 +466,7 @@ export function orderCheckBadges(o: StoreOrderFact): OrderCheckBadge[] {
 // 회원 「내 포인트」 줄 · 매장 운영 정보
 // ---------------------------------------------------------------------------------------------
 
-export type MemberPointLine = { d: string; cat: MemberPointCategory; amount: number; n: number };
+export type MemberPointLine = { d: string; cat: MemberPointCategory; amount: number; n: number; orphan_n?: number };
 export type MemberPointLinesPage = {
   balance: number;
   member: { id: string; name: string | null } | null;
@@ -563,8 +588,6 @@ export function settlementActionAmount(row: Pick<SettlementActionRow, "amount" |
 // ---------------------------------------------------------------------------------------------
 
 const INT = new Intl.NumberFormat("en-PH", { maximumFractionDigits: 0 });
-const DEC2 = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const UPTO2 = new Intl.NumberFormat("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
 export function num(v: unknown): number {
   const n = typeof v === "string" ? Number(v) : typeof v === "number" ? v : Number(v ?? 0);
@@ -579,18 +602,20 @@ export function formatSettlementInt(v: unknown, opts: { signed?: boolean } = {})
   return opts.signed && n > 0 ? `+${s}` : s;
 }
 
-/** PHP 금액 — 소수 있으면 2자리까지 (판매 금액·쿠폰·상품권). 기호 없음. */
+/**
+ * PHP 금액 — 소수점 없이 정수 PHP (Owner 2026-12-02 「소수점 없이 표시」). 0.5 는 0 에서 먼 쪽으로 반올림. 기호 없음.
+ * DB 의 판매 수수료·Cash 는 센타보로 저장되어 있다 → 화면에서만 반올림한다 (계산·저장은 바꾸지 않음).
+ */
 export function formatSettlementPhp(v: unknown): string {
   const n = num(v);
-  const s = UPTO2.format(Math.abs(n));
-  return n < 0 ? `−${s}` : s;
+  const r = Math.round(Math.abs(n));
+  const s = INT.format(r);
+  return n < 0 && r > 0 ? `−${s}` : s;
 }
 
-/** PHP 금액 소수 2자리 고정 (판매 수수료·Cash 성격). 기호 없음. */
+/** 판매 수수료·Cash 성격 금액 — formatSettlementPhp 와 같은 정수 PHP 표시 (예전 소수 2자리 고정을 대체). */
 export function formatSettlementPhp2(v: unknown): string {
-  const n = num(v);
-  const s = DEC2.format(Math.abs(n));
-  return n < 0 ? `−${s}` : s;
+  return formatSettlementPhp(v);
 }
 
 /** API 주소 쿼리 — 값 없는 항목은 뺀다 (`/api/admin/finance/settlement?{이 값}`). */
