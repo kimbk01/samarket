@@ -64,6 +64,7 @@ vi.mock("@/lib/community-feed/community-feed-top-candidates-cache.server", () =>
   invalidateCommunityFeedTopCandidatesCache: () => invalidateFeed(),
 }));
 vi.mock("@/lib/support/support-case-service", () => ({
+  SUPPORT_MESSAGE_BODY_MAX: 8000,
   enrichSupportCasesForAdminDisplay: async (_sb: unknown, rows: Array<Record<string, unknown>>) =>
     rows.map((r) => ({ ...r, requester_display_name: "회원A", requester_email: null, owner_store_name: null })),
 }));
@@ -125,31 +126,39 @@ const DECIDED_OK = {
 };
 
 describe("POST /api/admin/community/appeals/:caseId/decide — 판정 함수 1번 + 커밋 뒤 감사·알림", () => {
-  it("이의 인정: DB 함수 인자 · 제한 해제·다시 공개 결과 → 해제 알림·다시 공개 알림·감사 3건·캐시 만료", async () => {
+  it("이의 인정: DB 함수 인자 · 제한 해제·다시 공개 결과 → 회원 알림은 「판정 결과」 1건(해제·공개를 본문에 합침) · 감사 3건·캐시 만료", async () => {
     rpcHandler = () => ({ data: DECIDED_OK, error: null });
     const res = await decidePOST(post(`/api/admin/community/appeals/${CASE}/decide`, { decision: "accepted", reason: "모임 공지였음" }), ctx("caseId", CASE));
     expect(res.status).toBe(200);
     const j = await json(res);
     expect(j).toMatchObject({ ok: true, decision: "accepted", sanctionRevoked: true, postRestored: true, commentRestored: false });
     expect(fake.rpcCalls).toEqual([
-      { fn: "admin_decide_community_appeal", args: { p_case_id: CASE, p_decision: "accepted", p_reason: "모임 공지였음", p_actor_id: "admin-1" } },
+      { fn: "admin_decide_community_appeal", args: { p_case_id: CASE, p_decision: "accepted", p_reason: "모임 공지였음", p_actor_id: "admin-1", p_reply: null } },
     ]);
     // 해제·다시 공개는 DB 함수가 했다 — 라우트가 sanctions·community_posts 를 직접 바꾸지 않는다
     expect(fake.calls.filter((c) => c.op !== "select")).toHaveLength(0);
-    expect(notifySanction).toHaveBeenCalledTimes(1);
-    expect(notifySanction.mock.calls[0][1]).toMatchObject({ userId: MEMBER, sanctionId: SANCTION, kind: "revoked", restriction: "post" });
-    expect(notifyContent).toHaveBeenCalledTimes(1);
-    expect(notifyContent.mock.calls[0][1]).toMatchObject({ userId: MEMBER, postId: POST_ID, kind: "restored", dedupeId: "appeal:dec-1" });
+    // 개별 해제·다시 공개 알림 없음 — 판정 결과 1건에 합친다
+    expect(notifySanction).not.toHaveBeenCalled();
+    expect(notifyContent).not.toHaveBeenCalled();
+    expect(notifyAppeal).toHaveBeenCalledTimes(1);
+    expect(notifyAppeal.mock.calls[0][1]).toEqual({
+      userId: MEMBER,
+      caseId: CASE,
+      decision: "accepted",
+      reason: "모임 공지였음",
+      effects: { sanctionLifted: "restriction", postRestored: true, commentRestored: false, replied: false },
+    });
     expect(audits.map((a) => a.action)).toEqual(["community_sanction.revoke", "community_post.status_active", "community_appeal.accepted"]);
     expect(audits[2]).toMatchObject({ targetType: "community_sanction", targetId: SANCTION });
     expect(invalidatePost).toHaveBeenCalledWith([POST_ID]);
     expect(invalidateFeed).toHaveBeenCalledTimes(1);
   });
 
-  it("경고에 대한 이의 인정 → 「경고 철회」 알림·감사", async () => {
+  it("경고에 대한 이의 인정 → 판정 결과 알림 본문에 「경고 철회」 · 감사 withdraw_warning", async () => {
     rpcHandler = () => ({ data: { ...DECIDED_OK, sanction_kind: "warning", sanction_restriction: null, post_restored: false, post_id: null }, error: null });
     await decidePOST(post(`/api/admin/community/appeals/${CASE}/decide`, { decision: "accepted", reason: "오해" }), ctx("caseId", CASE));
-    expect(notifySanction.mock.calls[0][1]).toMatchObject({ kind: "warning_withdrawn" });
+    expect(notifySanction).not.toHaveBeenCalled();
+    expect(notifyAppeal.mock.calls[0][1]).toMatchObject({ effects: { sanctionLifted: "warning", postRestored: false } });
     expect(audits.map((a) => a.action)).toEqual(["community_sanction.withdraw_warning", "community_appeal.accepted"]);
   });
 
@@ -164,7 +173,13 @@ describe("POST /api/admin/community/appeals/:caseId/decide — 판정 함수 1�
     expect(notifySanction).not.toHaveBeenCalled();
     expect(notifyContent).not.toHaveBeenCalled();
     expect(notifyAppeal).toHaveBeenCalledTimes(1);
-    expect(notifyAppeal.mock.calls[0][1]).toEqual({ userId: MEMBER, caseId: CASE, decision: "rejected", reason: "광고 맞음" });
+    expect(notifyAppeal.mock.calls[0][1]).toEqual({
+      userId: MEMBER,
+      caseId: CASE,
+      decision: "rejected",
+      reason: "광고 맞음",
+      effects: { sanctionLifted: null, postRestored: false, commentRestored: false, replied: false },
+    });
     expect(audits.map((a) => a.action)).toEqual(["community_appeal.rejected"]);
   });
 
@@ -179,11 +194,36 @@ describe("POST /api/admin/community/appeals/:caseId/decide — 판정 함수 1�
     expect(notifyAppeal.mock.calls[0][1]).toMatchObject({ decision: "accepted", caseId: CASE });
   });
 
-  it("판정 DB 함수: 같은 트랜잭션에서 문의를 고객지원 「처리 완료」로 닫는다 · 판정 대기 = 판정 없음 + 문의 안 닫힘", () => {
+  it("답변은 판정 API reply → DB 함수 p_reply(같은 트랜잭션) · 판정 결과 알림에 「답변 등록」 · 답변 알림 따로 없음", async () => {
+    rpcHandler = () => ({ data: { ...DECIDED_OK, decision: "rejected", sanction_revoked: false, post_restored: false, reply_message_id: "m-1", case_closed: true }, error: null });
+    const res = await decidePOST(post(`/x`, { decision: "rejected", reason: "광고 맞음", reply: "  검토했습니다  " }), ctx("caseId", CASE));
+    expect(await json(res)).toMatchObject({ ok: true, replied: true, caseClosed: true });
+    expect(fake.rpcCalls[0].args.p_reply).toBe("검토했습니다");
+    expect(notifyAppeal).toHaveBeenCalledTimes(1);
+    expect(notifyAppeal.mock.calls[0][1]).toMatchObject({ effects: { replied: true } });
+    expect((await decidePOST(post(`/x`, { decision: "rejected", reason: "사유", reply: 3 }), ctx("caseId", CASE))).status).toBe(400);
+  });
+
+  it("판정 DB 함수: 답변 기록 → 문의 종료(처리 완료와 같은 칸) · 「처리 완료」 대기열 알림 없음 · 이미 판정(409)이면 답변 전에 끝", () => {
     const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202240200_community_appeal_decisions_sanction_period.sql"), "utf8");
-    const decide = sql.slice(sql.indexOf("create or replace function public.admin_decide_community_appeal"), sql.indexOf("-- ───────────────────────────────────────────────── 3)") > 0 ? sql.indexOf("-- ───────────────────────────────────────────────── 3)") : sql.indexOf("admin_community_appeals_page("));
-    expect(decide).toContain("public.support_transition_case(p_case_id, 'admin_resolve', p_actor_id)");
-    expect(decide.indexOf("insert into public.community_appeal_decisions")).toBeLessThan(decide.indexOf("support_transition_case"));
+    const decide = sql.slice(
+      sql.indexOf("create or replace function public.admin_decide_community_appeal"),
+      sql.indexOf("revoke all on function public.admin_decide_community_appeal")
+    );
+    const code = decide.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(code).toContain("p_reply text default null");
+    expect(code).not.toContain("support_transition_case(");
+    expect(code).not.toContain("admin_notification_outbox");
+    const conflict = code.indexOf("'error', 'conflict'");
+    const reply = code.indexOf("insert into public.support_messages");
+    const close = code.indexOf("set status = 'RESOLVED', resolved_at = v_now, updated_at = v_now, admin_unread_count = 0");
+    expect(conflict).toBeGreaterThan(0);
+    expect(reply).toBeGreaterThan(conflict);
+    expect(close).toBeGreaterThan(reply);
+    expect(code).toContain("values (p_case_id, 'ADMIN', null, p_actor_id, 'PUBLIC', v_reply, v_now)");
+    expect(code).toContain("update public.support_sessions set closed_at = v_now, last_seen_at = v_now");
+    expect(code).toContain("kind in ('support_customer_replied', 'support_case_assigned')");
+    expect(code).toContain("if v_case.status not in ('RESOLVED', 'ARCHIVED') then");
     const page = sql.slice(sql.indexOf("create or replace function public.admin_community_appeals_page"));
     expect(page).toContain("c.status in ('RESOLVED', 'ARCHIVED')");
     expect(page).toContain("'pending', count(*) filter (where decision is null and not closed)");

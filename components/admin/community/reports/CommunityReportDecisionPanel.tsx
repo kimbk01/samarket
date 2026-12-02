@@ -22,7 +22,11 @@ import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admi
 import { COMMUNITY_ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/community-admin/community-admin-reason";
 import { COMMUNITY_RESTRICTION_DAY_OPTIONS } from "@/lib/admin/community-admin/community-sanction-input";
 import { adminActionAllowsRetype } from "@/lib/admin/operator-ux/admin-action-levels";
-import { postCommunityAccountAction } from "@/components/admin/community/members/community-member-account-actions";
+import {
+  postCommunityAccountAction,
+  useCommunityAccountActions,
+  type CommunityMemberAccountState,
+} from "@/components/admin/community/members/community-member-account-actions";
 import {
   adminCommunityLabel,
   splitCommunityReportReason,
@@ -132,6 +136,41 @@ export function CommunityReportDecisionPanel({
   /** 신고 인정과 함께 계정 정지 (S1 · L3) — 결과는 신고 판정 배너에 한 줄로 */
   const [suspendAccount, setSuspendAccount] = useState(false);
   const suspendResult = useRef<{ ok: true } | { ok: false; code: string } | null>(null);
+  /**
+   * 계정 정지 선택지 = 회원 상세와 같은 공통 판정(`resolveMemberDetailActionPolicy` — 이미 정지·차단·탈퇴·최고 관리자·본인).
+   * 대상 회원 계정 상태 = 정보 공유 회원 상세 API(`/api/admin/community/members/[userId]` 의 account)를 「신고 인정」 시트를 열 때 1번.
+   */
+  const suspendTargetId = String(row?.post_author_id ?? "").trim();
+  const [suspendAccountState, setSuspendAccountState] = useState<
+    { userId: string; status: "loading" } | { userId: string; status: "ok"; account: CommunityMemberAccountState | null } | { userId: string; status: "error" } | null
+  >(null);
+  const suspendPolicy = useCommunityAccountActions(
+    suspendTargetId,
+    suspendAccountState?.status === "ok" && suspendAccountState.userId === suspendTargetId ? suspendAccountState.account : null
+  );
+  useEffect(() => {
+    if (sheet !== "resolve" || !suspendTargetId) return;
+    let cancelled = false;
+    setSuspendAccountState({ userId: suspendTargetId, status: "loading" });
+    void (async () => {
+      try {
+        const res = await fetch(`/api/admin/community/members/${encodeURIComponent(suspendTargetId)}?limit=1`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; account?: CommunityMemberAccountState | null };
+        if (cancelled) return;
+        setSuspendAccountState(
+          res.ok && j.ok && j.account ? { userId: suspendTargetId, status: "ok", account: j.account } : { userId: suspendTargetId, status: "error" }
+        );
+      } catch {
+        if (!cancelled) setSuspendAccountState({ userId: suspendTargetId, status: "error" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [sheet, suspendTargetId]);
 
   const load = useCallback(async () => {
     setLoadErr(null);
@@ -292,7 +331,21 @@ export function CommunityReportDecisionPanel({
   };
   /** 계정 정지 재입력 값 — 회원 상세와 같은 순서(닉네임 → 아이디 → 회원 id) */
   const suspendRetype = row.author_identity?.nickname?.trim() || row.author_identity?.username?.trim() || authorId;
-  const canSuspend = canUsers && Boolean(authorId);
+  const suspendDecision = suspendPolicy.decisions.find((d) => d.id === "suspend") ?? null;
+  const suspendLoaded = suspendAccountState?.status === "ok" && suspendAccountState.userId === authorId && !suspendPolicy.accountAction.loading;
+  const canSuspend = canUsers && Boolean(authorId) && suspendLoaded && suspendDecision?.enabled === true;
+  /** 비활성 이유 — 권한 → 확인 중 → 상태 확인 실패 → 공통 판정 이유(이미 정지·탈퇴·최고 관리자·본인) */
+  const suspendDisabledReason = !canUsers
+    ? tr("admin_community_rdecision_perm_users")
+    : suspendAccountState?.status === "loading" || suspendPolicy.accountAction.loading
+      ? tr("admin_info_share_report_suspend_checking")
+      : suspendAccountState?.status !== "ok"
+        ? tr("admin_info_share_report_suspend_unknown")
+        : suspendDecision?.enabled
+          ? null
+          : ko && suspendDecision?.disabledReasonKo
+            ? suspendDecision.disabledReasonKo
+            : tr("admin_info_share_scope_i_account_not_runnable");
 
   const sheetRows = [
     { label: tr("admin_community_rdecision_row_report_target"), value: targetTypeLabel },
@@ -717,7 +770,7 @@ export function CommunityReportDecisionPanel({
             {authorId ? (
               <label
                 className="flex items-start gap-2 pt-1 text-[13px] text-sam-fg"
-                title={canUsers ? undefined : tr("admin_community_rdecision_perm_users")}
+                title={suspendDisabledReason ?? undefined}
                 data-report-suspend-option="1"
               >
                 <input
@@ -729,7 +782,11 @@ export function CommunityReportDecisionPanel({
                 />
                 <span>
                   {tr("admin_info_share_report_suspend_option")}
-                  {!canUsers ? <span className="ml-1 text-[12px] text-sam-muted">({tr("admin_community_rdecision_perm_users")})</span> : null}
+                  {suspendDisabledReason ? (
+                    <span className="ml-1 text-[12px] text-sam-muted" data-report-suspend-disabled-reason="1">
+                      ({suspendDisabledReason})
+                    </span>
+                  ) : null}
                 </span>
               </label>
             ) : (

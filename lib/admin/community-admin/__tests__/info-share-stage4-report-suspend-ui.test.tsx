@@ -17,7 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 const me = { permissions: ["reports", "users"] as string[], isSuperAdmin: false, loading: false };
 vi.mock("@/hooks/useAdminMe", () => ({ useAdminMe: () => me }));
-vi.mock("@/components/admin/AdminShellContext", () => ({ useAdminShell: () => ({ adminMe: null }) }));
+vi.mock("@/components/admin/AdminShellContext", () => ({ useAdminShell: () => ({ adminMe: { role: "admin", userId: adminMeUserId } }) }));
 vi.mock("@/components/admin/access/use-admin-route-access", () => ({
   useAdminRouteAction: () => ({ allowed: true, loading: false, reason: null }),
 }));
@@ -51,6 +51,8 @@ let host: HTMLDivElement;
 let root: Root;
 const calls: Array<{ url: string; method: string; body: unknown }> = [];
 let decisionStatus = 200;
+let accountStatus: Record<string, unknown> = { key: "active", status: "active", moderationStatus: null, targetRole: null };
+let adminMeUserId: string | null = "admin-1";
 const both = (key: string) => [translate("ko", key as never), translate("en", key as never)];
 const btn = (key: string) => [...document.querySelectorAll("button")].filter((b) => both(key).includes((b.textContent ?? "").trim())).at(-1);
 function typeInto(el: HTMLTextAreaElement | HTMLInputElement, value: string) {
@@ -65,6 +67,8 @@ beforeEach(() => {
   calls.length = 0;
   decisionStatus = 200;
   me.permissions = ["reports", "users"];
+  accountStatus = { key: "active", status: "active", moderationStatus: null, targetRole: null };
+  adminMeUserId = "admin-1";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
@@ -73,6 +77,7 @@ beforeEach(() => {
         return new Response(JSON.stringify(decisionStatus === 200 ? { ok: true, actions: [] } : { ok: false, error: "conflict" }), { status: decisionStatus });
       }
       if (url.includes("/moderation")) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      if (url.startsWith("/api/admin/community/members/")) return new Response(JSON.stringify({ ok: true, account: accountStatus }), { status: 200 });
       return new Response(JSON.stringify({ ok: true, row: { ...ROW, status: "resolved" } }), { status: 200 });
     })
   );
@@ -90,6 +95,8 @@ async function openResolveAndPickSuspend() {
   await act(async () => root.render(createElement(CommunityReportDecisionPanel, { reportId: "r1", initialRow: ROW })));
   await flush();
   await act(async () => btn("admin_community_rdecision_resolve")!.click());
+  await flush();
+  await flush();
   const box = document.querySelector("[data-report-suspend-option] input") as HTMLInputElement;
   return box;
 }
@@ -134,5 +141,26 @@ describe("신고 인정 + 계정 정지 (S1)", () => {
     await act(async () => btn("admin_community_rdecision_resolve_button")!.click());
     await flush();
     expect(calls.some((c) => c.url.includes("/moderation"))).toBe(false);
+  });
+
+  it("신고 대상 계정 상태를 정보 공유 회원 상세 API 로 읽고 공통 판정을 거친다 — 이미 정지·최고 관리자·본인이면 비활성 + 이유", async () => {
+    const box = await openResolveAndPickSuspend();
+    expect(calls.some((c) => c.url === `/api/admin/community/members/${AUTHOR}?limit=1`)).toBe(true);
+    expect(box.disabled).toBe(false);
+
+    for (const [label, setup] of [
+      ["이미 정지", () => (accountStatus = { key: "suspended", status: "suspended", moderationStatus: "suspended", targetRole: null })],
+      ["최고 관리자", () => (accountStatus = { key: "active", status: "active", moderationStatus: null, targetRole: "super_admin" })],
+      ["본인", () => (adminMeUserId = AUTHOR)],
+    ] as const) {
+      act(() => root.unmount());
+      root = createRoot(host);
+      accountStatus = { key: "active", status: "active", moderationStatus: null, targetRole: null };
+      adminMeUserId = "admin-1";
+      setup();
+      const b = await openResolveAndPickSuspend();
+      expect(b.disabled, label).toBe(true);
+      expect(document.querySelector("[data-report-suspend-disabled-reason]"), label).toBeTruthy();
+    }
   });
 });

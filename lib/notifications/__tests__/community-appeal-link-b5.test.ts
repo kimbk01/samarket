@@ -97,15 +97,26 @@ describe("B5 이의신청 링크 참조", () => {
 
   it("이의신청 판정 결과 알림: 인정·기각 각 문구 · 문의 화면 링크 · 문의마다 1번 · 자동 알림 문구 표에 있음", async () => {
     const CASE = "66666666-6666-4666-8666-666666666666";
-    await notifyCommunityAppealDecided(sb, { userId: USER, caseId: CASE, decision: "accepted", reason: "오해" });
+    await notifyCommunityAppealDecided(sb, {
+      userId: USER,
+      caseId: CASE,
+      decision: "accepted",
+      reason: "오해",
+      effects: { sanctionLifted: "restriction", postRestored: true, replied: true },
+    });
     await notifyCommunityAppealDecided(sb, { userId: USER, caseId: CASE, decision: "rejected", reason: null });
     expect(appended[0]).toMatchObject({
       link_url: `/support/cases/${CASE}`,
       dedupe_key: `community_appeal_decided:${USER}:${CASE}`,
       title: "이의신청이 받아들여졌습니다",
     });
-    expect(String(appended[0].body)).toContain("오해");
-    expect(appended[1]).toMatchObject({ title: "이의신청 검토 결과를 알려 드립니다" });
+    expect(appended[0].body).toBe("검토 결과 이의신청을 받아들였습니다. 사유: 오해 활동 제한이 해제됐습니다. 숨긴 글이 다시 공개됐습니다. 답변이 등록됐습니다.");
+    expect((appended[0].meta as Record<string, unknown>).effect_keys).toEqual([
+      "notify_community_appeal_effect_restriction_lifted",
+      "notify_community_appeal_effect_post_restored",
+      "notify_community_appeal_effect_replied",
+    ]);
+    expect(appended[1]).toMatchObject({ title: "이의신청 검토 결과를 알려 드립니다", body: "검토 결과 기존 조치를 유지합니다. 사유: -" });
     expect((appended[1].meta as Record<string, unknown>).action).toBe("appeal_rejected");
     const ids = COMMUNITY_AUTO_NOTIFICATION_ROWS.map((r) => r.id);
     expect(ids).toEqual(expect.arrayContaining(["appeal_accepted", "appeal_rejected"]));

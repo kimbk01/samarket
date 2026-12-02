@@ -161,14 +161,50 @@ export async function notifyCommunitySanction(
   });
 }
 
+/** 이의신청 판정과 함께 실제로 일어난 일 — 판정 결과 알림 본문에 합친다 */
+export type CommunityAppealDecisionEffects = {
+  /** 해제된 제재 종류 (활동 제한 해제 · 경고 철회) — 없으면 null */
+  sanctionLifted?: "restriction" | "warning" | null;
+  postRestored?: boolean;
+  commentRestored?: boolean;
+  /** 판정과 함께 관리자 답변이 문의에 기록됨 */
+  replied?: boolean;
+};
+
+const APPEAL_EFFECT_KEYS = {
+  restriction: "notify_community_appeal_effect_restriction_lifted",
+  warning: "notify_community_appeal_effect_warning_withdrawn",
+  post: "notify_community_appeal_effect_post_restored",
+  comment: "notify_community_appeal_effect_comment_restored",
+  replied: "notify_community_appeal_effect_replied",
+} as const;
+
+/** 실제 일어난 일만 순서대로 (제재 → 글 → 댓글 → 답변) */
+export function communityAppealEffectKeys(e: CommunityAppealDecisionEffects): (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS][] {
+  const out: (typeof APPEAL_EFFECT_KEYS)[keyof typeof APPEAL_EFFECT_KEYS][] = [];
+  if (e.sanctionLifted === "restriction") out.push(APPEAL_EFFECT_KEYS.restriction);
+  if (e.sanctionLifted === "warning") out.push(APPEAL_EFFECT_KEYS.warning);
+  if (e.postRestored) out.push(APPEAL_EFFECT_KEYS.post);
+  if (e.commentRestored) out.push(APPEAL_EFFECT_KEYS.comment);
+  if (e.replied) out.push(APPEAL_EFFECT_KEYS.replied);
+  return out;
+}
+
 /**
- * 이의신청 판정 결과 알림 (정보 공유 어드민 4단계 C10 · 재감사 중간 2) — 인정·기각 모두 보낸다.
- * 관리자 답변(고객지원 답변)을 쓰지 않아도, 인정인데 해제·다시 공개할 것이 없어도 회원은 결과를 받는다.
+ * 이의신청 판정 결과 알림 (정보 공유 어드민 4단계 C10 · 재감사 2026-12-02) — 이 경로의 회원 알림은 이것 **하나만**.
+ * 인정·기각 모두 보내고, 함께 일어난 일(제한 해제·경고 철회·글/댓글 다시 공개·답변 등록)은 따로 알리지 않고 본문에 합친다.
+ * (판정 DB 함수는 문의를 닫을 때 「처리 완료」 대기열 알림을 넣지 않고, 답변 알림도 만들지 않는다.)
  * 링크 = 그 이의신청 문의 화면. 같은 문의에 판정은 1번(DB unique)이라 dedupe = 문의 id.
  */
 export async function notifyCommunityAppealDecided(
   sb: SupabaseClient,
-  args: { userId: string; caseId: string; decision: "accepted" | "rejected"; reason?: string | null }
+  args: {
+    userId: string;
+    caseId: string;
+    decision: "accepted" | "rejected";
+    reason?: string | null;
+    effects?: CommunityAppealDecisionEffects;
+  }
 ): Promise<void> {
   const uid = clip(args.userId, 64);
   const caseId = clip(args.caseId, 64);
@@ -176,6 +212,8 @@ export async function notifyCommunityAppealDecided(
   const lang = await loadNotificationUserLanguage(sb, uid);
   const reason = clip(args.reason) || "-";
   const keys = COMMUNITY_APPEAL_DECISION_NOTIFY_KEYS[args.decision];
+  const effectKeys = communityAppealEffectKeys(args.effects ?? {});
+  const effects = effectKeys.map((k) => ` ${notifySafeT(lang, k)}`).join("");
   await appendUserNotification(sb, {
     user_id: uid,
     notification_type: "system",
@@ -184,13 +222,14 @@ export async function notifyCommunityAppealDecided(
     ref_id: caseId,
     dedupe_key: `community_appeal_decided:${uid}:${caseId}`,
     title: notifySafeT(lang, keys.title),
-    body: notifySafeT(lang, keys.body, { vars: { reason } }),
+    body: notifySafeT(lang, keys.body, { vars: { reason, effects } }),
     link_url: buildSupportCaseRoute(caseId),
     meta: {
       kind: "community_sanction",
       action: `appeal_${args.decision}`,
       support_case_id: caseId,
-      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: { reason } }),
+      effect_keys: effectKeys,
+      ...notificationCopyMeta({ titleKey: keys.title, messageKey: keys.body, vars: { reason, effects } }),
     },
   });
 }

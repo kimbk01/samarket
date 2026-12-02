@@ -6,8 +6,8 @@
  * 버튼 줄: 닫기(왼쪽) / 답변만 보내기 · 이의 기각(보조 L2) · 이의 인정(주요 L2).
  *   - 답변 = 기존 고객지원 답변 API·본문 (`PATCH /api/admin/support/cases/:id` · `buildAdminSupportPublicReplyPayload`) — 같은 문의에 기록.
  *   - 인정·기각 = `POST /api/admin/community/appeals/:id/decide` (판정 기록 + 인정이면 제한 해제·다시 공개 + 회원 알림을 서버 한 번).
- *     판정은 같은 트랜잭션에서 문의를 닫으므로(고객지원 「처리 완료」) 답변 칸에 글이 있으면 판정 **전에** 같은 답변 API 로 보낸다
- *     (답변 실패 = 판정 안 함, 글은 남김). 답변이 없어도 판정 결과 알림(인정·기각)은 회원에게 간다.
+ *     판정 = 답변 칸 글(있으면)을 판정 API `reply` 로 넘겨 판정 DB 함수가 같은 트랜잭션에서 공개 답변으로 기록 → 문의 종료.
+ *     판정이 409 면 답변도 남지 않는다. 회원 알림은 「판정 결과」 1건(답변 등록 포함). 「답변만 보내기」는 기존 답변 API 그대로.
  * 확인 시트(L2)를 띄우는 동안 판정 시트는 닫아 두고(겹침 없음), 답변 글은 이 컴포넌트가 들고 있다.
  */
 import Link from "next/link";
@@ -143,6 +143,8 @@ export function CommunityAppealSheet({
   const caseStatus = detail?.status ?? row.status;
   const open = caseStatus === "OPEN" || caseStatus === "WAITING_ADMIN" || caseStatus === "WAITING_USER";
   const decided = Boolean(row.decision);
+  /** 답변 칸 — 열린 문의(답변만 보내기·판정과 함께) 또는 판정 전 닫힌 문의(판정과 함께만 — 판정 함수가 기록) */
+  const canAttachReply = open || !decided;
 
   /** 답변 1건 보내기 — 고객지원 화면과 같은 본문·같은 재시도 규칙. 성공이면 true */
   const sendReply = async (text: string): Promise<{ ok: boolean; code?: string }> => {
@@ -202,7 +204,7 @@ export function CommunityAppealSheet({
         rows={[
           { label: t("admin_info_share_appeal_col_member"), value: row.requester_display_name?.trim() || t("admin_community_support_no_name") },
           { label: t("admin_info_share_appeal_row_target"), value: communityAppealTargetText(row, t, ko) },
-          ...(reply && open ? [{ label: t("admin_info_share_appeal_row_reply"), value: reply }] : []),
+          ...(reply ? [{ label: t("admin_info_share_appeal_row_reply"), value: reply }] : []),
         ]}
         notice={accepted ? t("admin_info_share_appeal_accept_notice") : t("admin_info_share_appeal_reject_notice")}
         reason={{ minLength: COMMUNITY_ADMIN_REASON_MIN_LENGTH, placeholder: t("admin_info_share_appeal_reason_placeholder") }}
@@ -211,25 +213,14 @@ export function CommunityAppealSheet({
         onClose={() => setDeciding(null)}
         onSubmit={async (reason) => {
           if (!canDecide) return { ok: false, status: 403, code: "forbidden" };
-          // 판정은 같은 트랜잭션에서 문의를 닫는다(고객지원 「처리 완료」) — 닫힌 문의엔 답변이 막히므로 답변을 먼저 보낸다.
-          // 답변이 실패하면 판정하지 않는다(글은 칸에 남는다).
-          if (reply && open) {
-            const sent = await sendReply(reply);
-            if (!sent.ok) {
-              return {
-                ok: false,
-                status: 0,
-                code: sent.code ?? "action_failed",
-                message: t("admin_info_share_appeal_reply_failed_before_decide", { error: adminSupportErrorLabel(safeT, sent.code ?? "action_failed") }),
-              };
-            }
-            setDraft("");
-          }
+          // 답변은 판정 DB 함수가 같은 트랜잭션에서 공개 답변으로 기록한다(판정 409 = 답변도 없음 · 닫힌 문의도 가능).
+          // 회원 알림은 「판정 결과」 1건(답변 등록 포함) — 답변 알림을 따로 보내지 않는다.
           const { result, json } = await communityActionFetch(
             `/api/admin/community/appeals/${encodeURIComponent(row.id)}/decide`,
             "POST",
-            { decision: deciding, reason }
+            { decision: deciding, reason, ...(reply ? { reply } : {}) }
           );
+          if (result.ok) setDraft("");
           lastJson.current = json;
           return withAppealMessage(result, t);
         }}
@@ -435,7 +426,7 @@ export function CommunityAppealSheet({
 
         <section className="space-y-1">
           <h3 className="text-[13px] font-semibold text-sam-muted">{t("admin_info_share_appeal_reply_label")}</h3>
-          {open ? (
+          {canAttachReply ? (
             <textarea
               value={draft}
               onChange={(e) => setDraft(e.target.value)}

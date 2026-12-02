@@ -9,8 +9,8 @@
 -- 1) 표 community_appeal_decisions — 문의 1건당 판정 1건(unique). 서비스 역할만(RLS 켬·정책 없음).
 -- 2) admin_decide_community_appeal — 한 트랜잭션: 문의 잠금 → 이미 판정이면 conflict → 연결 제재·글·댓글 확인 →
 --    인정이면 유효한 제재 해제(기존 admin_revoke_community_sanction 재사용) + 숨긴 글·댓글 다시 공개(본인 것만) → 판정 기록 →
---    문의 종료(support_transition_case 'admin_resolve' — 고객지원 「처리 완료」와 같은 값) → 결과.
---    감사 기록·회원 알림(판정 결과 알림 포함)·답변은 커밋 뒤 웹이 한다(다른 정보 공유 조치와 같은 순서).
+--    관리자 답변(선택 p_reply — 공개 답변으로 기록) → 문의 종료(고객지원 「처리 완료」와 같은 칸·전이, 대기열 알림만 없음) → 결과.
+--    감사 기록·회원 알림(「판정 결과」 1건 — 해제·다시 공개·답변을 본문에 합침)은 커밋 뒤 웹이 한다.
 -- 3) admin_community_appeals_page — 탭(판정 대기·인정·기각·전체) 건수 + 한 페이지 id (화면·대시보드·지표의 단일 정의).
 --    판정 대기 = 판정 기록 없음 + 문의가 닫히지 않음(RESOLVED·ARCHIVED 아님). 판정 없이 닫힌 이의신청은 「전체」에만.
 -- 4) admin_change_community_sanction_period — 유효한 활동 제한의 종료 시각 변경(연장·단축). 화면이 본 종료 시각과 다르면 conflict.
@@ -46,7 +46,8 @@ create or replace function public.admin_decide_community_appeal(
   p_case_id uuid,
   p_decision text,          -- 'accepted' | 'rejected'
   p_reason text,
-  p_actor_id uuid
+  p_actor_id uuid,
+  p_reply text default null -- 회원에게 보일 관리자 답변(선택) — 같은 트랜잭션에서 문의에 공개 답변으로 기록
 ) returns jsonb
 language plpgsql
 security definer
@@ -71,7 +72,10 @@ declare
   v_comment_restored boolean := false;
   v_id uuid;
   v_reason text;
-  v_close jsonb;
+  v_reply text;
+  v_reply_id uuid;
+  v_now timestamptz;
+  v_closed boolean := false;
 begin
   if (select auth.role()) is distinct from 'service_role' then
     return jsonb_build_object('ok', false, 'error', 'forbidden');
@@ -87,7 +91,9 @@ begin
     return jsonb_build_object('ok', false, 'error', 'reason_required');
   end if;
 
-  select id, public_case_no, requester_user_id, category, reference_type, reference_id
+  v_reply := nullif(left(trim(coalesce(p_reply, '')), 8000), '');  -- SUPPORT_MESSAGE_BODY_MAX(8000) 와 같은 상한
+
+  select id, public_case_no, requester_user_id, category, reference_type, reference_id, status
     into v_case
     from public.support_cases
    where id = p_case_id
@@ -210,18 +216,52 @@ begin
      v_revoked, v_post_restored, v_comment_restored)
   returning id into v_id;
 
-  -- 판정 = 이의신청 문의 종료 (재감사 중간 2) — 고객지원 「처리 완료」와 같은 함수·같은 값
-  -- (status 'RESOLVED' · resolved_at · 세션 닫기 · 상태 사건 · 관리자 할 일 읽음 · 회원 종료 알림 대기열). 같은 트랜잭션.
-  -- 이미 닫힌 문의(RESOLVED·ARCHIVED)는 그대로 둔다(changed=false).
-  v_close := public.support_transition_case(p_case_id, 'admin_resolve', p_actor_id);
-  if not coalesce((v_close ->> 'ok')::boolean, false) then
-    raise exception 'case_close_failed:%', coalesce(v_close ->> 'error', 'unknown') using errcode = 'P0001';
+  v_now := clock_timestamp();
+
+  -- 관리자 답변(선택) — 기존 관리자 답변(`support_append_message` ADMIN·PUBLIC)과 같은 표·칸·문의 갱신을 같은 트랜잭션에서.
+  -- 그 함수를 부르지 않고 직접 쓰는 이유: 그 함수는 닫힌 문의(RESOLVED·ARCHIVED)의 공개 답변을 거부하는데, 판정은 판정 없이 이미
+  -- 닫힌 이의신청에도 해야 하고(재감사 낮음 2) 답변은 판정과 함께 남아야 한다. 판정이 conflict(409)면 위에서 이미 끝나 답변도 없다.
+  -- 답변 알림(support_admin_replied)은 따로 만들지 않는다 — 회원 알림은 웹이 보내는 「판정 결과」 1건(답변 등록 포함).
+  if v_reply is not null then
+    insert into public.support_messages (case_id, sender_type, sender_user_id, sender_admin_id, message_type, body, created_at)
+    values (p_case_id, 'ADMIN', null, p_actor_id, 'PUBLIC', v_reply, v_now)
+    returning id into v_reply_id;
+    update public.support_cases
+       set requester_unread_count = requester_unread_count + 1,
+           first_admin_response_at = coalesce(first_admin_response_at, v_now),
+           last_message_at = greatest(last_message_at, v_now),
+           updated_at = v_now
+     where id = p_case_id;
+  end if;
+
+  -- 판정 = 이의신청 문의 종료 (재감사 중간 1·2) — 고객지원 「처리 완료」(`support_transition_case` 'admin_resolve', 운영 정의
+  -- 2026-12-02 확인)와 같은 칸·같은 전이 규칙: 열린 문의만 status 'RESOLVED' · resolved_at · updated_at · admin_unread_count 0 ·
+  -- 열린 세션 닫기 · 상태 사건 · 관리자 할 일(답장·배정 알림) 읽음. 이미 닫힌 문의는 그대로.
+  -- 그 함수를 부르지 않는 이유: 알림을 끄는 인자가 없고 `admin_notification_outbox` 에 「처리 완료」 회원 알림을 넣는다 —
+  -- 이 경로의 회원 알림은 「판정 결과」 하나만(Owner 결정 2026-12-02) 이라 대기열 행만 넣지 않는다.
+  if v_case.status not in ('RESOLVED', 'ARCHIVED') then
+    update public.support_cases
+       set status = 'RESOLVED', resolved_at = v_now, updated_at = v_now, admin_unread_count = 0
+     where id = p_case_id;
+    update public.support_sessions set closed_at = v_now, last_seen_at = v_now
+     where case_id = p_case_id and closed_at is null;
+    insert into public.support_case_events (case_id, event_type, actor_user_id, payload)
+    values (p_case_id, 'status_changed', p_actor_id,
+            jsonb_build_object('status', 'RESOLVED', 'via', 'community_appeal', 'appeal_decision_id', v_id));
+    update public.admin_notifications
+       set read_at = v_now
+     where work_ref_table = 'support_cases'
+       and work_ref_id = p_case_id::text
+       and kind in ('support_customer_replied', 'support_case_assigned')
+       and read_at is null;
+    v_closed := true;
   end if;
 
   return jsonb_build_object(
     'ok', true,
     'id', v_id,
-    'case_closed', coalesce((v_close ->> 'changed')::boolean, false),
+    'case_closed', v_closed,
+    'reply_message_id', v_reply_id,
     'public_case_no', v_case.public_case_no,
     'decision', p_decision,
     'requester_user_id', v_case.requester_user_id,
@@ -240,8 +280,8 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_decide_community_appeal(uuid, text, text, uuid) from public, anon, authenticated;
-grant execute on function public.admin_decide_community_appeal(uuid, text, text, uuid) to service_role;
+revoke all on function public.admin_decide_community_appeal(uuid, text, text, uuid, text) from public, anon, authenticated;
+grant execute on function public.admin_decide_community_appeal(uuid, text, text, uuid, text) to service_role;
 
 -- ─────────────────────────────────────────────── 3) 목록 페이지 (탭 건수 + id)
 create or replace function public.admin_community_appeals_page(
