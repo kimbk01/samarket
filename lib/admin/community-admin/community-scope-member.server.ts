@@ -57,6 +57,14 @@ export async function guardCommunityScopeMemberTarget(
     return NextResponse.json({ ok: false, error: "admin_target_check_failed" }, { status: 503 });
   }
   if (membership) return NextResponse.json({ ok: false, error: "forbidden_admin_target" }, { status: 403 });
+  // 외부 글 가져오기 시스템 계정(community_import_principal) — 가져온 글 작성자라 글 흔적이 있지만 회원이 아니다 (재감사 3).
+  const principal = await Promise.resolve(
+    sb.from("community_import_principal").select("user_id", { count: "exact", head: true }).eq("user_id", uid)
+  ).catch(() => null);
+  if (!principal || principal.error) {
+    return NextResponse.json({ ok: false, error: "community_member_check_failed" }, { status: 503 });
+  }
+  if ((principal.count ?? 0) > 0) return NextResponse.json({ ok: false, error: "forbidden_system_target" }, { status: 403 });
   const member = await isCommunityScopeMember(sb, uid);
   if (member === null) return NextResponse.json({ ok: false, error: "community_member_check_failed" }, { status: 503 });
   return member ? null : NextResponse.json({ ok: false, error: "out_of_scope" }, { status: 403 });

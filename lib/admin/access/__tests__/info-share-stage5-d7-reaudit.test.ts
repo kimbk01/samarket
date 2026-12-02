@@ -413,6 +413,19 @@ describe("재감사 3 — community 키 회원 대상 = 정보 공유 회원만"
     expect(await isCommunityScopeMember(sb, MEMBER)).toBeNull();
   });
 
+  it("외부 글 가져오기 시스템 계정은 글이 있어도 대상이 아니다 — 403 forbidden_system_target · 확인 실패 503", async () => {
+    const sb = (await import("@/lib/supabase/try-supabase-server")).tryCreateSupabaseServiceClient() as never;
+    const { guardCommunityScopeMemberTarget } = await import("@/lib/admin/community-admin/community-scope-member.server");
+    db.handlers.community_import_principal = (q) => ({ count: eqOf(q, "user_id") === MEMBER ? 1 : 0 });
+    const blocked = await guardCommunityScopeMemberTarget(sb, MEMBER);
+    expect(blocked?.status).toBe(403);
+    expect(await blocked?.json()).toMatchObject({ error: "forbidden_system_target" });
+    db.handlers.community_import_principal = () => ({ count: 0 });
+    expect(await guardCommunityScopeMemberTarget(sb, MEMBER)).toBeNull();
+    db.handlers.community_import_principal = () => ({ error: { message: "boom" } });
+    expect((await guardCommunityScopeMemberTarget(sb, MEMBER))?.status).toBe(503);
+  });
+
   it("공격 재현: 비회원에게 경고를 걸어 회원 자격을 만들고 탈퇴 → 경고 단계에서 403 out_of_scope · 탈퇴도 403", async () => {
     actorState.permissions = ["community"];
     const STRANGER = "55555555-5555-4555-8555-555555555555";
