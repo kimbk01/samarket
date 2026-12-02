@@ -226,3 +226,14 @@ export function resetAdSignupEventForTests(): void {
   sentThisRun.clear();
   installSourceThisRun.clear();
 }
+
+/**
+ * 설치 출처 「첫 실행 때 저장」(설계 `docs/audit/install-referral-first-open-design-2026-12-02.md`)이 같은 앱 부품을 쓰도록 내보내는 도우미.
+ * 부품 등록(`registerPlugin`)을 두 번 하지 않기 위해 여기서만 등록한다. 기존 가입 신호 동작은 바꾸지 않는다.
+ */
+export const adEventsBridge = {
+  available: (): boolean => pluginAvailable(),
+  platform: (): "android" | "ios" | null => (typeof window === "undefined" ? null : nativePlatform()),
+  readInstallReferrer: (): Promise<InstallReferrerResult> => DibayAdEvents.installReferrer(),
+  appVersionLabel: (): Promise<string | null> => readAppVersionLabel(),
+};
