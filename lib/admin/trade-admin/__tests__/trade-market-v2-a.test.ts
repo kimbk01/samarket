@@ -96,7 +96,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const read = (p: string) => readFileSync(path.join(ROOT, p), "utf8");
 const req = (p: string, params: Record<string, string> = {}) =>
   new NextRequest(`http://localhost${p}?${new URLSearchParams(params).toString()}`);
-const targetTypesOf = (c: Call) => c.filters.find((f) => f[0] === "in" && f[1] === "target_type")?.[2];
+const targetTypesOf = (c: Call): string[] => (c.filters.find((f) => f[0] === "in" && f[1] === "target_type")?.[2] as string[] | undefined) ?? [];
 
 const PERIOD = { fromIso: "2026-11-25T16:00:00.000Z", toIso: "2026-12-02T16:00:00.000Z", fromDate: "2026-11-26", toDate: "2026-12-02" };
 const WITHDRAWN = "11111111-1111-4111-8111-111111111111";
