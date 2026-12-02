@@ -82,8 +82,41 @@ export type AdminOrderAuditPageRow = {
 };
 
 export type LoadAdminOrderAuditOutcome =
-  | { ok: true; total: number; rows: AdminOrderAuditPageRow[] }
+  | {
+      ok: true;
+      total: number;
+      rows: AdminOrderAuditPageRow[];
+      /** 주문번호 일부 검색에서 맞는 주문이 상한을 넘음 — 일부만 보여 주지 않고 더 길게 입력하라고 알린다. */
+      orderMatchesOverLimit?: boolean;
+    }
   | { ok: false; error: "query_failed"; message: string };
+
+/**
+ * 주문번호 일부 검색 상한 (DIPICK 어드민 감사 v2 주문-5). 전체 주문번호는 정확히 일치하는 주문을 먼저 찾으므로
+ * 상한과 무관하게 모두 찾는다. 일부만 입력해 상한을 넘으면 잘린 결과 대신 「더 길게 입력」을 알린다.
+ */
+export const ADMIN_ORDER_AUDIT_ORDER_MATCH_LIMIT = 200;
+
+/** 주문번호 → 주문 id: 정확히 일치 먼저, 없으면 일부 일치(상한 + 1 건만 읽어 넘었는지 판정). */
+async function resolveAuditOrderIds(
+  sb: SupabaseClient,
+  raw: string
+): Promise<{ ok: true; ids: string[]; overLimit: boolean } | { ok: false; message: string }> {
+  if (UUID_RE.test(raw)) return { ok: true, ids: [raw.toLowerCase()], overLimit: false };
+  const lim = ADMIN_ORDER_AUDIT_ORDER_MATCH_LIMIT;
+  const exact = await sb.from("store_orders").select("id").eq("order_no", raw).limit(lim + 1);
+  if (exact.error) return { ok: false, message: exact.error.message };
+  const exactIds = (exact.data ?? []).map((r) => String((r as { id: string }).id));
+  if (exactIds.length > 0) {
+    return exactIds.length > lim ? { ok: true, ids: [], overLimit: true } : { ok: true, ids: exactIds, overLimit: false };
+  }
+  const needle = raw.replace(/[%_]/g, "");
+  if (!needle) return { ok: true, ids: [], overLimit: false };
+  const part = await sb.from("store_orders").select("id").ilike("order_no", `%${needle}%`).limit(lim + 1);
+  if (part.error) return { ok: false, message: part.error.message };
+  const ids = (part.data ?? []).map((r) => String((r as { id: string }).id));
+  return ids.length > lim ? { ok: true, ids: [], overLimit: true } : { ok: true, ids, overLimit: false };
+}
 
 const QA_LIKE = ["fin_ssot_%", "phase_d_%"];
 const inList = (xs: readonly string[]) => `(${xs.map((x) => `"${x}"`).join(",")})`;
@@ -91,13 +124,11 @@ const inList = (xs: readonly string[]) => `(${xs.map((x) => `"${x}"`).join(",")}
 export async function loadAdminOrderAuditPage(sb: SupabaseClient, q: AdminOrderAuditQuery): Promise<LoadAdminOrderAuditOutcome> {
   let orderIds: string[] | null = null;
   if (q.q) {
-    if (UUID_RE.test(q.q)) orderIds = [q.q.toLowerCase()];
-    else {
-      const { data, error } = await sb.from("store_orders").select("id").ilike("order_no", `%${q.q.replace(/[%_]/g, "")}%`).limit(200);
-      if (error) return { ok: false, error: "query_failed", message: error.message };
-      orderIds = (data ?? []).map((r) => String((r as { id: string }).id));
-      if (orderIds.length === 0) return { ok: true, total: 0, rows: [] };
-    }
+    const resolved = await resolveAuditOrderIds(sb, q.q);
+    if (!resolved.ok) return { ok: false, error: "query_failed", message: resolved.message };
+    if (resolved.overLimit) return { ok: true, total: 0, rows: [], orderMatchesOverLimit: true };
+    if (resolved.ids.length === 0) return { ok: true, total: 0, rows: [] };
+    orderIds = resolved.ids;
   }
 
   const { fromIso, toIso } = resolveAdminOrderOpsPeriod(q.period, q.fromDay, q.toDay);

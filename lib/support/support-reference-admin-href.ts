@@ -9,6 +9,7 @@ import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-r
 import { adsBoostOrderDeepLinkHref } from "@/lib/admin/ads-exposure/boost-order-deep-link";
 import type { SupportReferenceType } from "@/lib/support/support-reference-authority";
 import { businessCcFinancialStatementHref } from "@/lib/admin-business/business-control-center-links";
+import { supportSettlementReferenceHref } from "@/lib/support/support-settlement-reference-ledger";
 
 export type SupportAdminContextLink = {
   href: string;
@@ -106,8 +107,9 @@ export function resolveSupportReferenceAdminHref(
         mutationOwner: "STORE",
       };
     case "STORE_SETTLEMENT":
+      // 정산-2: 그 정산 행의 매장·주문으로 거른 수수료 원장 — id(store_settlements.id)만으로는 화면이 알 수 없어 서버 조회 화면을 거친다.
       return {
-        href: `/admin/store-settlements?id=${encodeURIComponent(id)}`,
+        href: supportSettlementReferenceHref(id),
         labelKey: "admin_support_link_settlement",
         mutationOwner: "FINANCE",
       };
@@ -195,7 +197,7 @@ export function resolveSupportCaseContextLinks(input: {
       mutationOwner: "FINANCE",
     });
     links.push({
-      href: `/admin/finance?storeId=${encodeURIComponent(storeId)}#action-required`,
+      href: `/admin/finance?tab=store&store=${encodeURIComponent(storeId)}#action-required`,
       labelKey: "admin_support_link_finance_overview",
       mutationOwner: "FINANCE",
     });

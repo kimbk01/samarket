@@ -69,7 +69,7 @@ describe("CUT E Control Plane", () => {
   });
 
   it("E7–E10 — Store hub cross-links", () => {
-    expect(businessCcFinanceHref("s1")).toContain("/admin/finance?storeId=s1");
+    expect(businessCcFinanceHref("s1")).toContain("/admin/finance?tab=store&store=s1");
     expect(businessCcDeliveryAdsHref("s1")).toContain("view=actionable");
     expect(businessCcSupportHref("s1")).toContain("search=s1");
     expect(read("components/admin/business/AdminBusinessOpsOverview.tsx")).toContain(

@@ -19,7 +19,7 @@ describe("ARO-OPS-UX-002-B3 store financial statement", () => {
 
   it("wires into existing finance route (no parallel store-finance-v2)", () => {
     expect(existsSync(resolve(process.cwd(), "app/admin/store-finance-v2"))).toBe(false);
-    expect(businessCcFinancialStatementHref("s1")).toBe("/admin/finance?storeId=s1");
+    expect(businessCcFinancialStatementHref("s1")).toBe("/admin/finance?tab=store&store=s1");
   });
 
   it("entry points: business hub, settlements, delivery dashboard, cash charges", () => {
@@ -35,7 +35,7 @@ describe("ARO-OPS-UX-002-B3 store financial statement", () => {
 
     const cash = read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx");
     // DEF: duplicate finance links collapsed into one 「매장 재무」 link.
-    expect(cash).toContain("/admin/finance?storeId=");
+    expect(cash).toContain("/admin/finance?tab=store&store=");
     expect(cash).not.toContain("view=statement");
   });
 

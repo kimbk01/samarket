@@ -18,6 +18,12 @@ import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneB
 import { businessCcBackToStoreHref } from "@/lib/admin-business/business-control-center-links";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { AdminModerationExtraSelect } from "@/components/admin/business/AdminModerationExtraSelect";
+import {
+  ADMIN_STORE_INQUIRY_STATUSES,
+  ADMIN_STORE_INQUIRY_TYPES,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 type Row = {
   id: string;
@@ -41,6 +47,13 @@ const STATUS_LABELS: Record<string, { ko: string; en: string; tone: AdminTone }>
   escalated: { ...catalogPair("admin_escalated"), tone: "warning" },
 };
 
+/** 거름 상태 이름 — 위 STATUS_LABELS 와 같은 키 */
+const STATUS_FILTER_KEYS: Record<(typeof ADMIN_STORE_INQUIRY_STATUSES)[number], MessageKey> = {
+  open: "admin_unanswered",
+  answered: "admin_platform_inquiry_status_answered",
+  closed: "admin_stores_inquiries_status_closed",
+};
+
 const TYPE_LABELS: Record<string, MessageKey> = {
   product: "admin_stores_inquiry_type_product",
   order: "admin_stores_inquiry_type_order",
@@ -49,10 +62,11 @@ const TYPE_LABELS: Record<string, MessageKey> = {
 };
 
 /**
- * 목록 조건 = 주소 (`store_id` 딥링크 · `status` · `page` · `size`). 필터 UI 는 없다.
+ * 목록 조건 = 주소 (`store_id` 딥링크 · `status` · `q` · `from`/`to` · `type` · `page` · `size`).
  * `status=open` = 처리 대기 카드(사장님 답변 대기)가 여는 보기 — 카드 숫자와 같은 조건 (감사 2026-11-24).
+ * 감사 v2 매장-8: 상태·기간·검색(매장·내용)·유형 거름. 답변은 사장님이 한다 (어드민은 보기).
  */
-const LIST_CONFIG = { extras: ["store_id"] as const, statuses: ["open"] as const };
+const LIST_CONFIG = { extras: ["store_id", "type"] as const, statuses: ADMIN_STORE_INQUIRY_STATUSES };
 
 export function AdminStoreInquiriesPage() {
   return (
@@ -125,13 +139,42 @@ function AdminStoreInquiriesPageInner() {
         </p>
       ) : null}
 
+      <AdminFilterBar
+        ko={ko}
+        draft={lq.draft}
+        onDraftChange={lq.setDraft}
+        onSubmit={lq.submit}
+        onReset={lq.reset}
+        pending={loading}
+        searchPlaceholder={t("admin_dipick_v2_moderation_search_store_content")}
+        status={{
+          value: lq.query.status,
+          onChange: lq.setStatus,
+          options: ADMIN_STORE_INQUIRY_STATUSES.map((v) => ({ value: v, label: t(STATUS_FILTER_KEYS[v]) })),
+        }}
+      >
+        <AdminModerationExtraSelect
+          label={t("admin_dipick_v2_moderation_filter_type")}
+          allLabel={t("common_all")}
+          value={lq.query.extras.type}
+          onChange={(v) => lq.setExtra("type", v)}
+          options={ADMIN_STORE_INQUIRY_TYPES.map((v) => ({ value: v, label: t(TYPE_LABELS[v]) }))}
+        />
+      </AdminFilterBar>
+
       {loadError ? (
         <AdminErrorState ko={ko} code={loadError.code} httpStatus={loadError.status} onRetry={lq.refresh} />
       ) : null}
       {loading && rows.length === 0 ? (
         <AdminLoadingState ko={ko} />
       ) : rows.length === 0 ? (
-        loadError ? null : <AdminEmptyState ko={ko} message={t("admin_stores_inquiries_empty")} />
+        loadError ? null : (
+          <AdminEmptyState
+            ko={ko}
+            message={lq.isFiltered ? undefined : t("admin_stores_inquiries_empty")}
+            onReset={lq.isFiltered ? lq.reset : undefined}
+          />
+        )
       ) : (
         <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·상태·유형·문의자·일시·문의·매장 답변 */}
@@ -174,7 +217,18 @@ function AdminStoreInquiriesPageInner() {
                     </td>
                     <td className="py-2 pr-2 text-[12px] text-sam-muted">
                       <div>{type ? t(type) : t("admin_stores_other")}</div>
-                      <div>{r.from_user_label || t("admin_stores_name_unavailable")}</div>
+                      <div>
+                        {r.from_user_id ? (
+                          <Link
+                            href={`/admin/users/${encodeURIComponent(r.from_user_id)}`}
+                            className="hover:text-signature hover:underline"
+                          >
+                            {r.from_user_label || t("admin_stores_name_unavailable")}
+                          </Link>
+                        ) : (
+                          r.from_user_label || t("admin_stores_name_unavailable")
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap py-2 pr-2 text-[12px] text-sam-muted">
                       {formatAdminManilaDateTime(r.created_at)}

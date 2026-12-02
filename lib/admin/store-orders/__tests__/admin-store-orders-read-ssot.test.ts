@@ -177,9 +177,10 @@ describe("D. integrity flags (shown, never corrected)", () => {
 });
 
 describe("E. screen CTA contract (static)", () => {
-  const api = read("app/api/admin/store-orders/list/route.ts");
+  // 주문-7 (DIPICK 감사 v2): 호출처 없던 `GET /api/admin/store-orders/list` 삭제 — 같은 함수를 쓰는 CSV 내보내기가 남는다
+  const api = read("app/api/admin/store-orders/export/route.ts");
 
-  it("list API responds with no-store", () => {
+  it("export API (same page reader) responds with no-store", () => {
     expect(api).toContain('"Cache-Control": "no-store"');
   });
 

@@ -41,8 +41,10 @@ import {
 } from "@/app/api/admin/store-delivery-alert-sound/route";
 import { PUT as putComposition } from "@/app/api/admin/stores-composition-policy/route";
 import { PUT as putBeforeRestBanner } from "@/app/api/admin/stores-home-before-rest-banner/route";
-import { GET as getStoreOrders } from "@/app/api/admin/store-orders/route";
-import { GET as getStoreOrdersList } from "@/app/api/admin/store-orders/list/route";
+// 주문-7 (DIPICK 감사 v2): 호출처 없던 `GET /api/admin/store-orders`·`/list` 삭제 → 화면이 쓰는 목록 API(ops)·주문 고객 API 로 대체
+import { GET as getStoreOrdersOps } from "@/app/api/admin/store-orders/ops/route";
+import { GET as getStoreOrderBuyers } from "@/app/api/admin/store-orders/buyers/route";
+import { GET as getStoreOrderBuyerLabel } from "@/app/api/admin/store-orders/buyers/[buyerUserId]/route";
 import { GET as getStoreOrderDetail } from "@/app/api/admin/store-orders/[orderId]/detail/route";
 import { GET as getStoreOrderHistory } from "@/app/api/admin/store-orders/[orderId]/history/route";
 import { GET as getStoreOrdersExport } from "@/app/api/admin/store-orders/export/route";
@@ -58,6 +60,11 @@ const form = () => {
   return new Request("http://localhost/api/admin/x", { method: "POST", body: fd }) as never;
 };
 const get = (q = "") => new Request(`http://localhost/api/admin/store-orders${q}`) as never;
+const getNext = (q = "") => {
+  const url = new URL(`http://localhost/api/admin/store-orders${q}`);
+  return Object.assign(new Request(url), { nextUrl: url }) as never;
+};
+const buyerCtx = { params: Promise.resolve({ buyerUserId: "00000000-0000-4000-8000-000000000001" }) } as never;
 const campaignCtx = { params: Promise.resolve({ campaignId: "c1" }) } as never;
 const orderCtx = { params: Promise.resolve({ orderId: "o1" }) } as never;
 
@@ -98,22 +105,25 @@ describe("API-02~06 관리자 쓰기 = business", () => {
 });
 
 describe("API-07 관리자 주문 PII 조회 = business", () => {
-  it("business 권한 없음 → 목록·list·상세·이력·내보내기 403", async () => {
+  it("business 권한 없음 → 목록·주문 고객·고객 이름·상세·이력·내보내기 403", async () => {
     const results = await Promise.all([
-      getStoreOrders(get()),
-      getStoreOrdersList(get()),
+      getStoreOrdersOps(getNext("/ops?screen=list")),
+      getStoreOrderBuyers(getNext("/buyers")),
+      getStoreOrderBuyerLabel(get(), buyerCtx),
       getStoreOrderDetail(get(), orderCtx),
       getStoreOrderHistory(get(), orderCtx),
       getStoreOrdersExport(get()),
     ]);
-    expect(results.map((r) => r.status)).toEqual([403, 403, 403, 403, 403]);
-    expect(permCalls).toEqual(["business", "business", "business", "business", "business"]);
+    expect(results.map((r) => r.status)).toEqual([403, 403, 403, 403, 403, 403]);
+    expect(permCalls).toEqual(["business", "business", "business", "business", "business", "business"]);
     expect(storesSb).not.toHaveBeenCalled();
   });
 
   it("business 권한 있으면 기존 처리로 진행(DB 미구성 → 503)", async () => {
     permOk = true;
-    expect((await getStoreOrders(get())).status).toBe(503);
+    expect((await getStoreOrdersOps(getNext("/ops?screen=list"))).status).toBe(503);
+    expect((await getStoreOrderBuyers(getNext("/buyers"))).status).toBe(503);
+    expect((await getStoreOrderBuyerLabel(get(), buyerCtx)).status).toBe(503);
     expect((await getStoreOrderDetail(get(), orderCtx)).status).not.toBe(403);
   });
 });

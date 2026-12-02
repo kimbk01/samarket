@@ -3,6 +3,13 @@ import { isRouteAdmin } from "@/lib/auth/is-route-admin";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { loadActorLabels } from "@/lib/admin-business/load-store-hub-summary";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
+import {
+  ADMIN_STORE_REVIEW_RATINGS,
+  ADMIN_STORE_REVIEW_STATUSES,
+  adminStoreIdsMatchingName,
+  adminStoreModerationSearchOr,
+  parseAdminStoreModerationListFilters,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -11,6 +18,7 @@ export const dynamic = "force-dynamic";
  * 관리자: 매장 리뷰 목록
  * - `limit`/`offset` 이 있으면 서버 페이지(R7): 20/50/100 · `total`(count exact) — 고정 상한 없음.
  * - 없으면 예전 응답(최근 300건) 그대로.
+ * - 거름 (감사 v2 매장-8): `status`(visible·hidden) · `rating`(1~5) · `from`/`to`(필리핀 날짜) · `q`(매장 이름·리뷰 내용).
  */
 export async function GET(req: Request) {
   if (!(await isRouteAdmin())) {
@@ -37,6 +45,16 @@ export async function GET(req: Request) {
   if (storeId) {
     q = q.eq("store_id", storeId);
   }
+  const f = parseAdminStoreModerationListFilters(sp, {
+    statuses: ADMIN_STORE_REVIEW_STATUSES,
+    extraKey: "rating",
+    extras: ADMIN_STORE_REVIEW_RATINGS,
+  });
+  if (f.status) q = q.eq("status", f.status);
+  if (f.extra) q = q.eq("rating", Number(f.extra));
+  if (f.fromIso) q = q.gte("created_at", f.fromIso);
+  if (f.toIso) q = q.lt("created_at", f.toIso);
+  if (f.q) q = q.or(adminStoreModerationSearchOr(f.q, ["content"], await adminStoreIdsMatchingName(sb, f.q)));
   q = page ? q.order("id", { ascending: false }).range(...deliveryListRange(page)) : q.limit(300);
 
   const { data: rows, error, count } = await q;

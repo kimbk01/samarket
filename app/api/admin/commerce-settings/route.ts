@@ -3,7 +3,12 @@ import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { isRouteAdmin } from "@/lib/auth/is-route-admin";
-import { COMMERCE_SETTING_KEYS } from "@/lib/stores/commerce-settings-keys";
+import {
+  COMMERCE_SETTING_KEYS,
+  POPULAR_MENU_FIELD_RANGE,
+  POPULAR_MENU_FIELDS,
+  type PopularMenuField,
+} from "@/lib/stores/commerce-settings-keys";
 import { listCommerceSettingKeysInDb, loadCommerceSettings } from "@/lib/stores/load-commerce-settings";
 import {
   getOrderMatchAlertSoundUrl,
@@ -29,7 +34,46 @@ const COMMERCE_SETTINGS_FIELD_TO_KEY = {
   store_settlement_fee_bp: COMMERCE_SETTING_KEYS.settlementFeeBp,
   store_settlement_delay_days: COMMERCE_SETTING_KEYS.settlementDelayDays,
   order_match_chat_alert_sound_url: ORDER_MATCH_CHAT_ALERT_SOUND_KEY,
+  popular_menu_window_days: COMMERCE_SETTING_KEYS.popularMenuWindowDays,
+  popular_menu_min_qty: COMMERCE_SETTING_KEYS.popularMenuMinQty,
+  popular_menu_top_n: COMMERCE_SETTING_KEYS.popularMenuTopN,
+  popular_menu_recommended_max: COMMERCE_SETTING_KEYS.popularMenuRecommendedMax,
 } as const;
+
+/**
+ * 연동-3 (DIPICK 감사 v2 2026-12-02): 앱이 읽는 인기 메뉴 기준 4칸 — 범위는 앱 읽기(`loadCommerceSettings`)와 같다.
+ * 저장한 값이 기본값보다 우선, null = 행 삭제(기본값). 정수·범위 안만 통과 (반올림·잘라 맞추기 없음 — 틀린 값은 400).
+ */
+function parsePopularMenuValue(field: PopularMenuField, v: unknown): number | null {
+  if (typeof v !== "number" || !Number.isInteger(v)) return null;
+  const { min, max } = POPULAR_MENU_FIELD_RANGE[field];
+  return v >= min && v <= max ? v : null;
+}
+
+function commerceEffectiveJson(e: Awaited<ReturnType<typeof loadCommerceSettings>>) {
+  return {
+    store_auto_complete_days: e.autoCompleteDays,
+    store_settlement_fee_bp: e.settlementFeeBp,
+    store_settlement_delay_days: e.settlementDelayDays,
+    popular_menu_window_days: e.popularMenuWindowDays,
+    popular_menu_min_qty: e.popularMenuMinQty,
+    popular_menu_top_n: e.popularMenuTopN,
+    popular_menu_recommended_max: e.popularMenuRecommendedMax,
+  };
+}
+
+function commerceOverriddenJson(inDb: Set<string>, orderMatchSoundUrl: string | null) {
+  return {
+    store_auto_complete_days: inDb.has(COMMERCE_SETTING_KEYS.autoCompleteDays),
+    store_settlement_fee_bp: inDb.has(COMMERCE_SETTING_KEYS.settlementFeeBp),
+    store_settlement_delay_days: inDb.has(COMMERCE_SETTING_KEYS.settlementDelayDays),
+    order_match_chat_alert_sound: orderMatchSoundUrl != null,
+    popular_menu_window_days: inDb.has(COMMERCE_SETTING_KEYS.popularMenuWindowDays),
+    popular_menu_min_qty: inDb.has(COMMERCE_SETTING_KEYS.popularMenuMinQty),
+    popular_menu_top_n: inDb.has(COMMERCE_SETTING_KEYS.popularMenuTopN),
+    popular_menu_recommended_max: inDb.has(COMMERCE_SETTING_KEYS.popularMenuRecommendedMax),
+  };
+}
 
 type CommerceSettingsField = keyof typeof COMMERCE_SETTINGS_FIELD_TO_KEY;
 
@@ -63,18 +107,9 @@ export async function GET() {
     ok: true,
     /** 필드별 행 버전 — 저장 시 `expected_updated_at` 으로 그대로 돌려보낸다 (null = 행 없음·기본값). */
     settings_updated_at: settingsUpdatedAt,
-    effective: {
-      store_auto_complete_days: effective.autoCompleteDays,
-      store_settlement_fee_bp: effective.settlementFeeBp,
-      store_settlement_delay_days: effective.settlementDelayDays,
-    },
+    effective: commerceEffectiveJson(effective),
     order_match_chat_alert_sound_url: orderMatchSoundUrl,
-    overridden_in_db: {
-      store_auto_complete_days: inDb.has(COMMERCE_SETTING_KEYS.autoCompleteDays),
-      store_settlement_fee_bp: inDb.has(COMMERCE_SETTING_KEYS.settlementFeeBp),
-      store_settlement_delay_days: inDb.has(COMMERCE_SETTING_KEYS.settlementDelayDays),
-      order_match_chat_alert_sound: orderMatchSoundUrl != null,
-    },
+    overridden_in_db: commerceOverriddenJson(inDb, orderMatchSoundUrl),
   });
 }
 
@@ -84,6 +119,11 @@ type PutBody = {
   store_settlement_delay_days?: number | null;
   /** 주문 채팅(일치 확인 등) 알림음 MP3/오디오 URL — null이면 DB 행 삭제 */
   order_match_chat_alert_sound_url?: string | null;
+  /** 인기 메뉴 기준 4칸 — 정수, null = 기본값 */
+  popular_menu_window_days?: number | null;
+  popular_menu_min_qty?: number | null;
+  popular_menu_top_n?: number | null;
+  popular_menu_recommended_max?: number | null;
   /** 작업 기록 사유 (초기화 L2 확인 등). */
   reason?: string | null;
   /** CAS — GET 의 `settings_updated_at` (쓰는 필드마다 필수, null = 불러올 때 행 없음). */
@@ -162,6 +202,21 @@ export async function PUT(req: NextRequest) {
     }
   }
 
+  for (const field of POPULAR_MENU_FIELDS) {
+    if (!(field in body)) continue;
+    const v = body[field];
+    if (v === undefined) continue;
+    if (v === null) {
+      ops.push({ field, op: { kind: "delete" } });
+      continue;
+    }
+    const n = parsePopularMenuValue(field, v);
+    if (n === null) {
+      return NextResponse.json({ ok: false, error: "invalid_popular_menu_value", field }, { status: 400 });
+    }
+    ops.push({ field, op: { kind: "upsert", valueJson: { value: n } } });
+  }
+
   if (ops.length === 0) {
     return NextResponse.json({ ok: false, error: "no_fields" }, { status: 400 });
   }
@@ -204,18 +259,9 @@ export async function PUT(req: NextRequest) {
   const payload = {
     ok: true as const,
     settings_updated_at: settingsUpdatedAtAfter,
-    effective: {
-      store_auto_complete_days: effective.autoCompleteDays,
-      store_settlement_fee_bp: effective.settlementFeeBp,
-      store_settlement_delay_days: effective.settlementDelayDays,
-    },
+    effective: commerceEffectiveJson(effective),
     order_match_chat_alert_sound_url: orderMatchSoundUrlAfter,
-    overridden_in_db: {
-      store_auto_complete_days: inDb.has(COMMERCE_SETTING_KEYS.autoCompleteDays),
-      store_settlement_fee_bp: inDb.has(COMMERCE_SETTING_KEYS.settlementFeeBp),
-      store_settlement_delay_days: inDb.has(COMMERCE_SETTING_KEYS.settlementDelayDays),
-      order_match_chat_alert_sound: orderMatchSoundUrlAfter != null,
-    },
+    overridden_in_db: commerceOverriddenJson(inDb, orderMatchSoundUrlAfter),
   };
 
   const rm = getAuditRequestMeta(req);
@@ -225,11 +271,7 @@ export async function PUT(req: NextRequest) {
     target_type: "commerce_settings",
     target_id: "global",
     action: "commerce_settings.update",
-    before_json: {
-      store_auto_complete_days: beforeEffective.autoCompleteDays,
-      store_settlement_fee_bp: beforeEffective.settlementFeeBp,
-      store_settlement_delay_days: beforeEffective.settlementDelayDays,
-    },
+    before_json: commerceEffectiveJson(beforeEffective),
     after_json: {
       ...(payload as unknown as Record<string, unknown>),
       request: body as Record<string, unknown>,

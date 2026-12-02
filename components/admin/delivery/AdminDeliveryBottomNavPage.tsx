@@ -1,14 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { resolveAdminDelApiError } from "@/components/admin/i18n/admin-delivery-label-keys";
+import { BOTTOM_NAV_ICON_KEYS } from "@/lib/main-menu/bottom-nav-config";
 import {
-  BOTTOM_NAV_BUILTIN_ICON_KEYS,
-  resolveAdminDelApiError,
-} from "@/components/admin/i18n/admin-delivery-label-keys";
-import { isDeliveryBottomNavBuiltinOwnerStoreItem } from "@/lib/delivery/delivery-bottom-nav-builtin";
+  checkDeliveryBottomNavHref,
+  DELIVERY_BOTTOM_NAV_ALLOWED_PATHS,
+  type DeliveryBottomNavHrefError,
+} from "@/lib/delivery/delivery-bottom-nav-href";
+import type { MessageKey } from "@/lib/i18n/messages";
 import {
   adminConflictReloadedMessage,
   adminOperatorErrorMessage,
@@ -26,6 +30,25 @@ import { DESIGN_SYSTEM_BRAND } from "@/lib/ui/design-system-hard-lock";
 /** 새 메뉴 기본 색 = 브랜드 색 (디자인 시스템 SSOT). */
 const DEFAULT_NAV_COLOR = DESIGN_SYSTEM_BRAND.primaryHex;
 
+/** 연동-1: 이동 주소 검사 오류 → 문구 키 (서버 `checkDeliveryBottomNavHref` 와 같은 코드) */
+const HREF_ERROR_KEY: Record<DeliveryBottomNavHrefError, MessageKey> = {
+  href_required: "admin_dipick_v2_bnav_err_href_required",
+  href_not_internal: "admin_dipick_v2_bnav_err_href_not_internal",
+  href_unknown_route: "admin_dipick_v2_bnav_err_href_unknown_route",
+};
+
+function isHrefErrorCode(code: string | undefined | null): code is DeliveryBottomNavHrefError {
+  return code === "href_required" || code === "href_not_internal" || code === "href_unknown_route";
+}
+
+/** 아이콘 고르기 — 앱 하단 아이콘 이름(bottom-nav-config) · 저장된 다른 값은 그대로 한 줄 더 */
+function iconOptions(current: string): string[] {
+  const base = [...BOTTOM_NAV_ICON_KEYS] as string[];
+  return current && !base.includes(current) ? [...base, current] : base;
+}
+
+const HREF_DATALIST_ID = "admin-delivery-bottom-nav-hrefs";
+
 type Row = {
   id: string;
   label: string;
@@ -35,6 +58,7 @@ type Row = {
   is_active: boolean;
   is_center: boolean;
   color: string;
+  requires_store_id?: boolean;
   created_at?: string | null;
   updated_at?: string | null;
 };
@@ -155,24 +179,27 @@ export function AdminDeliveryBottomNavPage() {
     color: DEFAULT_NAV_COLOR,
   });
 
+  /** 용어 (감사 v2 §3-5): 메뉴 이름 · 이동 주소 · 아이콘 · 가운데 · 보이기 · 순서 */
   const tableHeaders = useMemo(
     () =>
       [
-        "admin_del_th_order",
-        "admin_del_th_menu_name",
-        "admin_del_th_icon_key",
-        "admin_del_th_link",
-        "admin_del_th_visible",
-        "admin_del_th_center",
-        "admin_del_th_color",
+        "admin_dipick_v2_bnav_field_order",
+        "admin_dipick_v2_bnav_field_label",
+        "admin_dipick_v2_bnav_field_icon",
+        "admin_dipick_v2_bnav_field_href",
+        "admin_dipick_v2_bnav_field_visible",
+        "admin_dipick_v2_bnav_field_center",
+        "admin_dipick_v2_bnav_field_color",
         "admin_del_th_manage",
-      ] as const,
+      ] as const satisfies readonly MessageKey[],
     []
   );
 
   /** 알려진 코드는 기존 라벨, 그 외는 운영자 문구 (원시 코드 노출 금지). */
   const errText = useCallback(
     (code: string | undefined | null) => {
+      if (isHrefErrorCode(code)) return t(HREF_ERROR_KEY[code]);
+      if (code === "missing_fields") return t("admin_dipick_v2_bnav_err_required");
       const resolved = resolveAdminDelApiError(t, code);
       if (code && resolved === code) {
         return adminOperatorErrorMessage(/^[a-z][a-z0-9_]*$/i.test(code) ? code : "update_failed", ko);
@@ -193,7 +220,8 @@ export function AdminDeliveryBottomNavPage() {
         setLoadErr(!data.error || data.error === "update_failed" ? "load_failed" : data.error);
       } else {
         const sorted = (data.items ?? []).slice().sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-        setRows(sorted.filter((r) => !isDeliveryBottomNavBuiltinOwnerStoreItem(r)));
+        // 연동-1: 모든 행을 보여 준다 (예전에는 「내매장」 행을 숨겨 저장 5행 중 4행만 보였다).
+        setRows(sorted);
         setHistoryBump((n) => n + 1);
       }
     } finally {
@@ -284,8 +312,15 @@ export function AdminDeliveryBottomNavPage() {
     const href = String(editDraft.href ?? "").trim();
     const color = String(editDraft.color ?? "").trim() || DEFAULT_NAV_COLOR;
     if (!label || !icon_key || !href) {
-      setError(t("admin_del_err_required_fields"));
+      setError(t("admin_dipick_v2_bnav_err_required"));
       return;
+    }
+    if (href !== editingRow.href) {
+      const hrefCheck = checkDeliveryBottomNavHref(href);
+      if (!hrefCheck.ok) {
+        setError(t(HREF_ERROR_KEY[hrefCheck.error]));
+        return;
+      }
     }
     setSaving(true);
     try {
@@ -316,14 +351,29 @@ export function AdminDeliveryBottomNavPage() {
     <div className="mx-auto w-full max-w-5xl">
       <AdminPageHeader
         titleKey="admin_del_page_bottom_nav_title"
-        descriptionKey="admin_del_page_bottom_nav_desc"
+        descriptionKey="admin_dipick_v2_bnav_desc"
       />
+      {/* 연동-1: 고객 앱은 아직 이 표를 읽지 않는다 (배달 화면 하단 = 메뉴 관리의 하단 메뉴) — 사실대로 안내 */}
+      <p
+        className="mb-4 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-body-secondary text-sam-muted"
+        data-admin-delivery-bottom-nav-not-in-app="1"
+      >
+        {t("admin_dipick_v2_bnav_not_in_app_note")}{" "}
+        <Link href="/admin/menus/main-bottom-nav" className="text-signature underline">
+          {t("admin_dipick_v2_bnav_open_main_bottom_nav")}
+        </Link>
+      </p>
+      <datalist id={HREF_DATALIST_ID}>
+        {DELIVERY_BOTTOM_NAV_ALLOWED_PATHS.map((p) => (
+          <option key={p} value={p} />
+        ))}
+      </datalist>
 
       <div className="grid gap-4">
         <AdminCard titleKey="admin_del_card_add_menu" className="">
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="grid gap-1">
-              <span className="sam-text-body font-medium text-sam-fg">{t("admin_del_field_label")}</span>
+              <span className="sam-text-body font-medium text-sam-fg">{t("admin_dipick_v2_bnav_field_label")}</span>
               <input
                 className="sam-input"
                 value={draft.label ?? ""}
@@ -332,25 +382,34 @@ export function AdminDeliveryBottomNavPage() {
               />
             </label>
             <label className="grid gap-1">
-              <span className="sam-text-body font-medium text-sam-fg">{t("admin_del_field_icon_key")}</span>
-              <input
+              <span className="sam-text-body font-medium text-sam-fg">{t("admin_dipick_v2_bnav_field_icon")}</span>
+              <select
                 className="sam-input"
                 value={draft.icon_key ?? ""}
                 onChange={(e) => setDraft((p) => ({ ...p, icon_key: e.target.value }))}
-                placeholder={t("admin_del_ph_icon_key")}
-              />
+              >
+                {iconOptions(String(draft.icon_key ?? "")).map((k) => (
+                  <option key={k} value={k}>
+                    {k}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="grid gap-1 sm:col-span-2">
-              <span className="sam-text-body font-medium text-sam-fg">{t("admin_del_field_href")}</span>
+              <span className="sam-text-body font-medium text-sam-fg">{t("admin_dipick_v2_bnav_field_href")}</span>
               <input
                 className="sam-input"
+                list={HREF_DATALIST_ID}
                 value={draft.href ?? ""}
                 onChange={(e) => setDraft((p) => ({ ...p, href: e.target.value }))}
                 placeholder={t("admin_del_ph_href")}
               />
+              <span className="sam-text-helper text-sam-muted">
+                {t("admin_dipick_v2_bnav_href_hint", { paths: DELIVERY_BOTTOM_NAV_ALLOWED_PATHS.join(" · ") })}
+              </span>
             </label>
             <label className="grid gap-1">
-              <span className="sam-text-body font-medium text-sam-fg">{t("admin_del_field_sort_order")}</span>
+              <span className="sam-text-body font-medium text-sam-fg">{t("admin_dipick_v2_bnav_field_order")}</span>
               <input
                 className="sam-input"
                 inputMode="numeric"
@@ -359,7 +418,7 @@ export function AdminDeliveryBottomNavPage() {
               />
             </label>
             <label className="grid gap-1">
-              <span className="sam-text-body font-medium text-sam-fg">{t("admin_del_field_color")}</span>
+              <span className="sam-text-body font-medium text-sam-fg">{t("admin_dipick_v2_bnav_field_color")}</span>
               <input
                 className="sam-input"
                 value={draft.color ?? DEFAULT_NAV_COLOR}
@@ -374,7 +433,7 @@ export function AdminDeliveryBottomNavPage() {
                   checked={Boolean(draft.is_active)}
                   onChange={(e) => setDraft((p) => ({ ...p, is_active: e.target.checked }))}
                 />
-                {t("admin_del_field_is_active")}
+                {t("admin_dipick_v2_bnav_field_visible")}
               </label>
               <label className="inline-flex items-center gap-2 sam-text-body text-sam-fg">
                 <input
@@ -382,7 +441,7 @@ export function AdminDeliveryBottomNavPage() {
                   checked={Boolean(draft.is_center)}
                   onChange={(e) => setDraft((p) => ({ ...p, is_center: e.target.checked }))}
                 />
-                {t("admin_del_field_is_center_count", { count: centerCount })}
+                {t("admin_dipick_v2_bnav_field_center_count", { count: centerCount })}
               </label>
               <AdminActionButton
                 variant="primary"
@@ -390,6 +449,11 @@ export function AdminDeliveryBottomNavPage() {
                 onClick={async () => {
                   if (adding) return;
                   setError(null);
+                  const hrefCheck = checkDeliveryBottomNavHref(draft.href);
+                  if (!hrefCheck.ok) {
+                    setError(t(HREF_ERROR_KEY[hrefCheck.error]));
+                    return;
+                  }
                   setAdding(true);
                   try {
                     const res = await apiCreate(draft);
@@ -438,7 +502,7 @@ export function AdminDeliveryBottomNavPage() {
                         key={key}
                         className={`px-3 py-2 font-medium text-sam-fg ${
                           key === "admin_del_th_manage" ? "text-right" : "text-left"
-                        } ${key === "admin_del_th_visible" || key === "admin_del_th_center" ? "text-center" : ""}`}
+                        } ${key === "admin_dipick_v2_bnav_field_visible" || key === "admin_dipick_v2_bnav_field_center" ? "text-center" : ""}`}
                       >
                         {t(key)}
                       </th>
@@ -459,7 +523,14 @@ export function AdminDeliveryBottomNavPage() {
                               onChange={(e) => setEditDraft((p) => ({ ...(p ?? {}), label: e.target.value }))}
                             />
                           ) : (
-                            <span className="font-medium text-sam-fg">{r.label}</span>
+                            <span className="font-medium text-sam-fg">
+                              {r.label}
+                              {r.requires_store_id ? (
+                                <span className="ml-1 sam-text-helper font-normal text-sam-muted">
+                                  ({t("admin_dipick_v2_bnav_owner_only")})
+                                </span>
+                              ) : null}
+                            </span>
                           )}
                         </td>
                         <td className="px-3 py-2">
@@ -469,16 +540,11 @@ export function AdminDeliveryBottomNavPage() {
                               value={String(editDraft?.icon_key ?? "")}
                               onChange={(e) => setEditDraft((p) => ({ ...(p ?? {}), icon_key: e.target.value }))}
                             >
-                              {BOTTOM_NAV_BUILTIN_ICON_KEYS.map((k) => (
+                              {iconOptions(String(editDraft?.icon_key ?? "")).map((k) => (
                                 <option key={k} value={k}>
                                   {k}
                                 </option>
                               ))}
-                              <option value={String(editDraft?.icon_key ?? "")}>
-                                {t("admin_del_custom_icon_option", {
-                                  key: String(editDraft?.icon_key ?? ""),
-                                })}
-                              </option>
                             </select>
                           ) : (
                             <span className="sam-text-helper text-sam-muted">{r.icon_key}</span>
@@ -488,6 +554,7 @@ export function AdminDeliveryBottomNavPage() {
                           {isEditing ? (
                             <input
                               className="sam-input !h-9 min-w-[260px]"
+                              list={HREF_DATALIST_ID}
                               value={String(editDraft?.href ?? "")}
                               onChange={(e) => setEditDraft((p) => ({ ...(p ?? {}), href: e.target.value }))}
                             />
@@ -512,7 +579,7 @@ export function AdminDeliveryBottomNavPage() {
                             onClick={() => void updateRow(r, { is_center: true })}
                             title={t("admin_del_center_only_one_title")}
                           >
-                            {r.is_center ? t("admin_del_center_badge") : t("admin_del_normal_badge")}
+                            {r.is_center ? t("admin_dipick_v2_bnav_field_center") : t("admin_del_normal_badge")}
                           </AdminChipButton>
                         </td>
                         <td className="px-3 py-2">

@@ -25,6 +25,13 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import { formatAdminDateTime } from "@/components/admin/i18n/admin-date-locale";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { AdminModerationExtraSelect } from "@/components/admin/business/AdminModerationExtraSelect";
+import {
+  ADMIN_STORE_REPORT_REASONS,
+  ADMIN_STORE_REPORT_STATUSES,
+  type AdminStoreReportActionType,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 type Row = {
   id: string;
@@ -55,14 +62,38 @@ const REASON_LABELS: Record<string, MessageKey> = {
 
 function reasonLabel(raw: string, ko: boolean): string {
   const hit = REASON_LABELS[String(raw ?? "").trim()];
-  return hit ? translateBy(ko ? "ko" : "en", hit) : translateBy(ko ? "ko" : "en", "admin_stores_settlements_payout_method_other");
+  // 감사 v2 매장-11: 모르는 사유 = 신고 사유 「기타」 키 (정산 지급 방식 키를 빌려 쓰지 않는다)
+  return translateBy(ko ? "ko" : "en", hit ?? "admin_stores_report_reason_other");
 }
 
 /**
- * 목록 조건 = 주소 (`store_id` 딥링크 · `status` · `page` · `size`). 필터 UI 는 없다.
+ * 목록 조건 = 주소 (`store_id` 딥링크 · `status` · `q` · `from`/`to` · `reason` · `page` · `size`).
  * `status=open` = 관리자 처리 대기 카드가 여는 보기 (카드 숫자와 같은 조건 · 감사 2026-11-24).
+ * 감사 v2 매장-8: 상태·기간·검색(매장·내용)·사유 거름.
  */
-const LIST_CONFIG = { extras: ["store_id"] as const, statuses: ["open"] as const };
+const LIST_CONFIG = { extras: ["store_id", "reason"] as const, statuses: ADMIN_STORE_REPORT_STATUSES };
+
+/** 감사 v2 매장-9: 처리 = 기각 · 상품 차단 · 매장 정지 (조치는 실제 동작 실행 후 신고 종결) */
+type ReportDecision = "dismiss" | AdminStoreReportActionType;
+const DECISION_COPY: Record<ReportDecision, { label: MessageKey; title: MessageKey; desc?: MessageKey; ok: MessageKey }> = {
+  dismiss: {
+    label: "admin_stores_reports_dismiss",
+    title: "admin_stores_dismiss_this_report",
+    ok: "admin_stores_report_dismissed",
+  },
+  block_product: {
+    label: "admin_dipick_v2_report_action_block_product",
+    title: "admin_dipick_v2_report_action_block_product_title",
+    desc: "admin_dipick_v2_report_action_block_product_desc",
+    ok: "admin_dipick_v2_report_action_block_product_ok",
+  },
+  suspend_store: {
+    label: "admin_dipick_v2_report_action_suspend_store",
+    title: "admin_dipick_v2_report_action_suspend_store_title",
+    desc: "admin_dipick_v2_report_action_suspend_store_desc",
+    ok: "admin_dipick_v2_report_action_suspend_store_ok",
+  },
+};
 
 export function AdminStoreReportsPage() {
   const { t, language } = useI18n();
@@ -126,7 +157,7 @@ export function AdminStoreReportsPage() {
     focusPagedRef.current = id;
     const qs = new URLSearchParams({ focus_position: id });
     if (storeIdFilter) qs.set("store_id", storeIdFilter);
-    if (openOnly) qs.set("status", "open");
+    if (lq.query.status) qs.set("status", lq.query.status);
     void fetch(`/api/admin/store-reports?${qs.toString()}`, { credentials: "include" })
       .then((res) => res.json().catch(() => null))
       .then((json: { ok?: boolean; position?: number | null } | null) => {
@@ -135,7 +166,7 @@ export function AdminStoreReportsPage() {
         if (page !== lq.query.page) lq.setPage(page);
       })
       .catch(() => undefined);
-  }, [focusRequestId, rows, loading, loadError, storeIdFilter, openOnly, lq]);
+  }, [focusRequestId, rows, loading, loadError, storeIdFilter, lq]);
 
   useEffect(() => {
     const id = focusRequestId.trim();
@@ -151,20 +182,17 @@ export function AdminStoreReportsPage() {
     }
   }, [focusRequestId, rows]);
 
-  /** 조치 완료 / 기각 — L2 (사유 = action_memo). 매장 자동 중지 없음: 중지는 매장 상세에서 별도 결정. */
-  async function patchStatus(r: Row, status: "dismissed" | "actioned") {
-    const actioned = status === "actioned";
+  /** 기각 / 조치(상품 차단·매장 정지) — L2 (사유 = action_memo). 조치는 서버가 실제 동작을 실행한 뒤 신고를 종결한다. */
+  async function patchStatus(r: Row, decision: ReportDecision) {
+    const actioned = decision !== "dismiss";
+    const copy = DECISION_COPY[decision];
     const confirmed = await confirmAdminAction({
-      level: adminActionLevel(actioned ? "approve" : "reject"),
+      level: adminActionLevel(decision === "dismiss" ? "reject" : "sanction"),
       ko,
-      title: actioned
-        ? t("admin_stores_mark_this_report_as_actioned")
-        : t("admin_stores_dismiss_this_report"),
-      description: actioned
-        ? t("admin_stores_only_report_status_changes_suspend_store")
-        : undefined,
-      confirmLabel: actioned ? t("admin_stores_reports_actioned") : t("admin_stores_reports_dismiss"),
-      destructive: !actioned,
+      title: t(copy.title),
+      description: copy.desc ? t(copy.desc) : undefined,
+      confirmLabel: t(copy.label),
+      destructive: true,
     });
     if (!confirmed.ok) return;
     setBusyId(r.id);
@@ -175,9 +203,9 @@ export function AdminStoreReportsPage() {
         credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          status,
+          status: actioned ? "actioned" : "dismissed",
           action_memo: confirmed.reason,
-          action_type: actioned ? "action" : "dismiss",
+          action_type: decision,
         }),
       });
       const json = await res.json().catch(() => null);
@@ -191,17 +219,14 @@ export function AdminStoreReportsPage() {
                 : "forbidden"
               : json?.error === "reason_required"
                 ? "reason_required"
-                : "action_failed";
+                : typeof json?.error === "string" && /^[a-z_]+$/.test(json.error)
+                  ? json.error
+                  : "action_failed";
         setResult({ ok: false, code });
         if (code === "status_changed") await load();
         return;
       }
-      setResult({
-        ok: true,
-        message: actioned
-          ? t("admin_stores_report_marked_as_actioned")
-          : t("admin_stores_report_dismissed"),
-      });
+      setResult({ ok: true, message: t(copy.ok) });
       await load();
     } catch {
       setResult({ ok: false, code: "network_error" });
@@ -237,6 +262,28 @@ export function AdminStoreReportsPage() {
           </AdminActionButton>
         </p>
       ) : null}
+      <AdminFilterBar
+        ko={ko}
+        draft={lq.draft}
+        onDraftChange={lq.setDraft}
+        onSubmit={lq.submit}
+        onReset={lq.reset}
+        pending={loading}
+        searchPlaceholder={t("admin_dipick_v2_moderation_search_store_content")}
+        status={{
+          value: lq.query.status,
+          onChange: lq.setStatus,
+          options: ADMIN_STORE_REPORT_STATUSES.map((v) => ({ value: v, label: adminStatusLabel("report", v, ko).label })),
+        }}
+      >
+        <AdminModerationExtraSelect
+          label={t("admin_dipick_v2_moderation_filter_reason")}
+          allLabel={t("common_all")}
+          value={lq.query.extras.reason}
+          onChange={(v) => lq.setExtra("reason", v)}
+          options={ADMIN_STORE_REPORT_REASONS.map((v) => ({ value: v, label: reasonLabel(v, ko) }))}
+        />
+      </AdminFilterBar>
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {loadError ? (
         <AdminErrorState ko={ko} code={loadError.code} httpStatus={loadError.status} onRetry={lq.refresh} />
@@ -244,7 +291,13 @@ export function AdminStoreReportsPage() {
       {loading && rows.length === 0 ? (
         <AdminLoadingState ko={ko} />
       ) : rows.length === 0 ? (
-        loadError ? null : <AdminEmptyState ko={ko} message={t("admin_stores_no_reports")} />
+        loadError ? null : (
+          <AdminEmptyState
+            ko={ko}
+            message={lq.isFiltered ? undefined : t("admin_stores_no_reports")}
+            onReset={lq.isFiltered ? lq.reset : undefined}
+          />
+        )
       ) : (
         <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·대상·상태·사유·신고자·일시·내용·처리 */}
@@ -307,7 +360,18 @@ export function AdminStoreReportsPage() {
                     </td>
                     <td className="py-2 pr-2 text-[12px] text-sam-muted">
                       <div>{reasonLabel(r.reason_type, ko)}</div>
-                      <div>{r.reporter_label || t("admin_stores_name_unavailable")}</div>
+                      <div>
+                        {r.reporter_user_id ? (
+                          <Link
+                            href={`/admin/users/${encodeURIComponent(r.reporter_user_id)}`}
+                            className="hover:text-signature hover:underline"
+                          >
+                            {r.reporter_label || t("admin_stores_name_unavailable")}
+                          </Link>
+                        ) : (
+                          r.reporter_label || t("admin_stores_name_unavailable")
+                        )}
+                      </div>
                     </td>
                     <td className="whitespace-nowrap py-2 pr-2 text-[12px] text-sam-muted">
                       {formatAdminDateTime(r.created_at, language)}
@@ -323,12 +387,19 @@ export function AdminStoreReportsPage() {
                         </p>
                       ) : (
                         <div className="flex flex-wrap gap-2">
-                          {/* 표 행 버튼 = ghost/sm 2개 이하 — 화면 primary 는 두지 않는다 */}
-                          <AdminActionButton variant="ghost" size="sm" disabled={busyId === r.id} onClick={() => void patchStatus(r, "dismissed")}>
+                          {/* 감사 v2 매장-9: 조치 = 상품 차단(상품 신고만) · 매장 정지 → 실행 후 신고 종결 · 기각 */}
+                          {r.target_type === "product" ? (
+                            <AdminActionButton variant="secondary" size="sm" disabled={busyId === r.id} onClick={() => void patchStatus(r, "block_product")}>
+                              {t("admin_dipick_v2_report_action_block_product")}
+                            </AdminActionButton>
+                          ) : null}
+                          {r.store_id ? (
+                            <AdminActionButton variant="secondary" size="sm" disabled={busyId === r.id} onClick={() => void patchStatus(r, "suspend_store")}>
+                              {t("admin_dipick_v2_report_action_suspend_store")}
+                            </AdminActionButton>
+                          ) : null}
+                          <AdminActionButton variant="ghost" size="sm" disabled={busyId === r.id} onClick={() => void patchStatus(r, "dismiss")}>
                             {t("admin_stores_reports_dismiss")}
-                          </AdminActionButton>
-                          <AdminActionButton variant="ghost" size="sm" disabled={busyId === r.id} onClick={() => void patchStatus(r, "actioned")}>
-                            {t("admin_stores_reports_actioned")}
                           </AdminActionButton>
                         </div>
                       )}

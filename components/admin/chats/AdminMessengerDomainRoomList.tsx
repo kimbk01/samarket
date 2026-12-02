@@ -35,6 +35,11 @@ import {
   type AdminChatRoomTypeFilter,
 } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
 import { adminChatRoomDetailHref, adminUserDetailHref } from "@/lib/admin/chat-admin/admin-chat-links";
+import {
+  adminStoreOrderChatHref,
+  adminStoreOrderDetailHref,
+  deriveAdminCmRoomDomainRef,
+} from "@/lib/admin-community-messenger/room-domain-links";
 import { adminChatLabel } from "@/lib/admin/status-labels/chat-status-labels";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminTechId, formatAdminShortId, formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
@@ -387,10 +392,20 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                 const status = adminChatLabel("room_status", room.roomStatus, ko);
                 const domain = adminChatLabel("chat_domain", room.chatDomain, ko);
                 const msgType = room.lastMessageType ? adminChatLabel("message_type", room.lastMessageType, ko) : null;
+                // 주문-6 (DIPICK 감사 v2): 배달 주문 방 = 주문 채팅 보기(`/admin/stores/orders/{id}/chat`) + 주문 상세. 다른 방은 그대로.
+                const storeOrderId =
+                  deriveAdminCmRoomDomainRef({ chatDomain: room.chatDomain, roomType: room.roomType }).domain === "store_order" &&
+                  room.linked?.kind === "store_order" &&
+                  room.linked.orderId
+                    ? room.linked.orderId
+                    : null;
+                const roomHref = storeOrderId
+                  ? adminStoreOrderChatHref(storeOrderId, returnTo)
+                  : adminChatRoomDetailHref(room.id, returnTo);
                 return (
                   <tr key={room.id} className="border-b border-sam-border/70 last:border-0" data-admin-chat-room-row={room.id}>
                     <td className="px-3 py-2.5 align-top">
-                      <Link href={adminChatRoomDetailHref(room.id, returnTo)} className="font-medium text-signature underline">
+                      <Link href={roomHref} className="font-medium text-signature underline">
                         {room.title || t("admin_chat_rooms_untitled")}
                       </Link>
                       <div className="mt-1 flex flex-wrap gap-1">
@@ -409,6 +424,18 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                         <span className="text-sam-fg">
                           {room.linked.orderNo || formatAdminShortId(room.linked.orderId)}
                           {room.linked.storeName ? <span className="text-sam-muted"> · {room.linked.storeName}</span> : null}
+                          {storeOrderId ? (
+                            <>
+                              {" · "}
+                              <Link
+                                href={adminStoreOrderDetailHref(storeOrderId, returnTo)}
+                                className="text-signature underline"
+                                data-admin-chat-room-order-detail={storeOrderId}
+                              >
+                                {t("admin_dv2_orders_room_order_detail")}
+                              </Link>
+                            </>
+                          ) : null}
                         </span>
                       ) : (
                         <span className="text-sam-muted">—</span>

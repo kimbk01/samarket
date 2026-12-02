@@ -124,7 +124,7 @@ export function chargeRowOfCash(r: CashChargeApiRow): ChargeRow {
     tab: "cash",
     requestedAt: r.created_at,
     applicantName: nz(r.store_name),
-    applicantHref: `/admin/finance?storeId=${encodeURIComponent(r.store_id)}`,
+    applicantHref: `/admin/finance?tab=store&store=${encodeURIComponent(r.store_id)}`,
     amount: Math.trunc(Number(r.amount_minor) || 0),
     paidPhp: null,
     method: nz(r.payment_method),

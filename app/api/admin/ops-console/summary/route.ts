@@ -6,6 +6,17 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * 정산-3 (DIPICK 감사 v2 2026-12-02): 레거시 「보류 정산」 지표는 상황판에서 뺐다 —
+ * store_settlements 생성 중단(LEGACY_STORE_SETTLEMENT_WRITER_ENABLED=false). 응답 kpis 에서도 내려보내지 않는다.
+ */
+function withoutLegacyHeldSettlements(dash: Record<string, unknown>): Record<string, unknown> {
+  const kpis = dash.kpis;
+  if (!kpis || typeof kpis !== "object") return dash;
+  const { held_settlements_count: _held, ...rest } = kpis as Record<string, unknown>;
+  return { ...dash, kpis: rest };
+}
+
 export async function GET(req: NextRequest) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
@@ -74,7 +85,7 @@ export async function GET(req: NextRequest) {
 
   const deliveryOps =
     dashRes.data != null && typeof dashRes.data === "object"
-      ? { ...(dashRes.data as Record<string, unknown>), ...healthPatch, query: { days } }
+      ? { ...withoutLegacyHeldSettlements(dashRes.data as Record<string, unknown>), ...healthPatch, query: { days } }
       : { ...healthPatch, query: { days } };
 
   // 1.5) 큐 행(주문 단위 합치기·ID 보강·우선순위·페이지)은 GET /api/admin/ops-console/queue 가 DB 에서 한 번에 만든다 (R7).

@@ -99,7 +99,8 @@ describe("전체 신고 현황 — 원장 5종 커서 모드", () => {
   });
 
   it("권한 없는 원장(메신저: chats 키 없음)은 조회조차 하지 않고 partial · 건수 = 포함 원장 합 · 원장별 page+1", async () => {
-    actor = { userId: "admin-2", isSuperAdmin: false, role: "admin", permissions: ["reports"] };
+    // 매장 신고 원장 보기 = business 키 (DIPICK 어드민 감사 v2 매장-10) — 이 시험은 메신저(chats 키 없음) 제외만 본다
+    actor = { userId: "admin-2", isSuperAdmin: false, role: "admin", permissions: ["reports", "business"] };
     tables = {
       store_reports: [
         { id: "s2", status: "open", reporter_user_id: "u1", target_type: "store", target_id: "st1", reason_type: "fraud", created_at: at(5) },

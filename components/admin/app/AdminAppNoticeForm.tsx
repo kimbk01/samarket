@@ -119,6 +119,8 @@ export function AdminAppNoticeForm({
   const [reloadKey, setReloadKey] = useState(0);
   const ko = language !== "en";
   const [savedId, setSavedId] = useState<string | null>(noticeId?.trim() || null);
+  /** 감사 v2 매장-12: 매장 공지 수정 화면 「보관」 — 불러온 공지의 보관 시각 (보관된 공지는 버튼 숨김) */
+  const [archivedAt, setArchivedAt] = useState<string | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const heroFileRef = useRef<HTMLInputElement>(null);
@@ -176,6 +178,7 @@ export function AdminAppNoticeForm({
           audience: parseAppNoticeAudience(n.audience, "all"),
           is_pinned: n.is_pinned === true,
         });
+        setArchivedAt(n.archived_at ? String(n.archived_at) : null);
       } catch {
         if (!cancelled) setLoadErr({ code: "network_error" });
       } finally {
@@ -214,6 +217,41 @@ export function AdminAppNoticeForm({
   };
 
   const notifyOnSave = isOwner && notifyOwners && isSuperAdmin;
+
+  /** 매장 공지 「보관」 — 서버 PATCH `archived: true` (확인창 후). 끝나면 매장 공지 목록으로. */
+  const onArchive = async () => {
+    if (!isEdit || !noticeId || !isOwner) return;
+    if (!ownerWriteGuard.guard()) return;
+    const confirmed = await confirmAdminAction({
+      level: adminActionLevel("exposeStop"),
+      ko,
+      title: t("admin_dipick_v2_notice_archive_title"),
+      description: form.title || undefined,
+      confirmLabel: t("admin_dipick_v2_notice_archive"),
+      destructive: true,
+    });
+    if (!confirmed.ok) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      const res = await fetch(`/api/admin/app-notices/${encodeURIComponent(noticeId)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ archived: true }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !json?.ok) {
+        setErr(t("admin_dipick_v2_notice_archive_failed", { code: String(json?.error ?? res.status) }));
+        return;
+      }
+      router.push(ADMIN_OWNER_NOTICES_PATH);
+    } catch {
+      setErr(t("admin_dipick_v2_notice_archive_failed", { code: "network_error" }));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const onSave = async () => {
     if (isOwner && !ownerWriteGuard.guard()) return;
@@ -651,6 +689,11 @@ export function AdminAppNoticeForm({
         >
           {isOwner ? t("admin_owner_notices_preview") : safeT("admin_cc_member_preview")}
         </AdminActionButton>
+        {isOwner && isEdit && !archivedAt ? (
+          <AdminActionButton disabled={busy} onClick={() => void onArchive()} variant="ghost">
+            {t("admin_dipick_v2_notice_archive")}
+          </AdminActionButton>
+        ) : null}
       </div>
     </div>
   );

@@ -132,8 +132,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // 제재 기록 — 회원·권한 워크스페이스 화면 = 회원 키 `users` (설계 v4 §4 권한 표). 조회 API 도 같은 키.
   { path: "/admin/reports/log", requirement: perm("users") },
   { path: "/admin/reports", requirement: perm("reports") },
-  // RS-04: 매장·상품 신고 목록 조회 = reports 키 (`/api/admin/store-reports` GET). 신고 처리 PATCH 는 business 키.
-  { path: "/admin/store-reports", requirement: perm("reports") },
+  // DIPICK 어드민 감사 v2 매장-10 (2026-12-02): 매장·상품 신고 보기(GET)·처리(PATCH) = 같은 business 키.
+  { path: "/admin/store-reports", requirement: perm("business") },
   // RS-04: 고객지원 = support 키 (`/api/admin/support/cases*` GET·PATCH) — 중앙·거래·커뮤니티 문의 화면 공통
   { path: "/admin/support", requirement: perm("support") },
   // IA-02/J-6: 회원 혜택 정책 — 쓰기 API(POST·PATCH) = users 키

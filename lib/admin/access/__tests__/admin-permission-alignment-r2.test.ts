@@ -158,7 +158,7 @@ describe("R2 · IA-01 푸시 캠페인 실제 발송 = manage", () => {
   });
 });
 
-describe("R2 · RS-04 고객지원 = support · 매장 신고 목록 = reports", () => {
+describe("R2 · RS-04 고객지원 = support · 매장 신고 = business (감사 v2 매장-10)", () => {
   it("중앙·거래·커뮤니티 문의 화면 = 같은 키 (역할 기본값으로 기존 운영자 유지)", () => {
     for (const p of ["/admin/support", "/admin/trade/support", "/admin/community/support"]) {
       expectMatrix((a) => menuVisible(p, a), [true, true, true], `menu ${p}`);
@@ -170,8 +170,11 @@ describe("R2 · RS-04 고객지원 = support · 매장 신고 목록 = reports",
     expect(handler("support/cases/[caseId]/route.ts", "GET")).toContain(permCall("support"));
     expect(handler("support/cases/[caseId]/route.ts", "PATCH")).toContain(permCall("support"));
     expectMatrix((a) => canAccessAdminRoute("/admin/store-reports", a), [true, true, true], "store-reports");
-    expect(canAccessAdminRoute("/admin/store-reports", { role: "admin", permissions: ["business"] })).toBe(false);
-    expect(handler("store-reports/route.ts", "GET")).toContain(permCall("reports"));
+    // DIPICK 어드민 감사 v2 매장-10: 매장 신고 보기·처리 = 같은 business 키
+    expect(canAccessAdminRoute("/admin/store-reports", { role: "admin", permissions: ["business"] })).toBe(true);
+    expect(canAccessAdminRoute("/admin/store-reports", { role: "admin", permissions: ["reports"] })).toBe(false);
+    expect(handler("store-reports/route.ts", "GET")).toContain(permCall("business"));
+    expect(handler("store-reports/[reportId]/route.ts", "PATCH")).toContain(permCall("business"));
   });
 });
 

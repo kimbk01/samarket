@@ -28,6 +28,7 @@ import { ADMIN_AUDIT_CATEGORY_LABEL } from "@/lib/admin/store-orders/admin-store
 import { ADMIN_STORE_ORDER_STATUS_LABEL_KEYS } from "@/lib/admin/store-orders/admin-store-order-status-labels";
 import {
   ADMIN_AUDIT_FILTER_CATEGORIES,
+  ADMIN_ORDER_AUDIT_ORDER_MATCH_LIMIT,
   ADMIN_ORDER_AUDIT_PAGE_SIZE,
   adminOrderAuditQueryToParams,
   parseAdminOrderAuditQuery,
@@ -53,6 +54,8 @@ export function AdminOrderAuditLogsScreen() {
 
   const [rows, setRows] = useState<AdminOrderAuditPageRow[]>([]);
   const [total, setTotal] = useState(0);
+  /** 주문번호 일부 검색이 상한을 넘음 (주문-5) — 잘린 결과 대신 안내. */
+  const [orderMatchesOverLimit, setOrderMatchesOverLimit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);
   const [reload, setReload] = useState(0);
@@ -71,7 +74,13 @@ export function AdminOrderAuditLogsScreen() {
     setError(null);
     fetch(`/api/admin/store-orders/audit?${adminOrderAuditQueryToParams(applied).toString()}`, { credentials: "include", cache: "no-store" })
       .then(async (res) => {
-        const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; total?: number; rows?: AdminOrderAuditPageRow[] } | null;
+        const json = (await res.json().catch(() => null)) as {
+          ok?: boolean;
+          error?: string;
+          total?: number;
+          rows?: AdminOrderAuditPageRow[];
+          order_matches_over_limit?: boolean;
+        } | null;
         if (!alive) return;
         if (!res.ok || !json?.ok) {
           // 실패해도 직전 목록은 지우지 않는다 (§8-5).
@@ -84,6 +93,7 @@ export function AdminOrderAuditLogsScreen() {
         }
         setRows(json.rows ?? []);
         setTotal(Number(json.total) || 0);
+        setOrderMatchesOverLimit(json.order_matches_over_limit === true);
       })
       .catch(() => {
         if (!alive) return;
@@ -167,6 +177,10 @@ export function AdminOrderAuditLogsScreen() {
       <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-3" aria-busy={loading}>
         {loading && rows.length === 0 ? (
           <AdminLoadingState ko={ko} />
+        ) : orderMatchesOverLimit && !error ? (
+          <p className="px-2 py-6 text-center sam-text-body text-sam-muted" data-admin-order-audit-over-limit="1">
+            {t("admin_dv2_orders_audit_partial_many", { limit: ADMIN_ORDER_AUDIT_ORDER_MATCH_LIMIT })}
+          </p>
         ) : rows.length === 0 && !error ? (
           <AdminEmptyState ko={ko} onReset={isFiltered ? onReset : undefined} />
         ) : rows.length === 0 ? null : (

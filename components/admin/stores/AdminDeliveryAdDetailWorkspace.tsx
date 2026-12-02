@@ -1380,7 +1380,7 @@ export function AdminDeliveryAdDetailWorkspace({
                     <div className="mt-2 flex flex-wrap gap-2">
                       {campaign.storeId ? (
                         <Link
-                          href={`/admin/finance?storeId=${encodeURIComponent(campaign.storeId)}`}
+                          href={`/admin/finance?tab=store&store=${encodeURIComponent(campaign.storeId)}`}
                           className="min-h-[36px] inline-flex items-center rounded-ui-rect border border-[var(--currency-cash-border)] bg-sam-surface px-3 text-[12px] font-semibold text-[var(--currency-cash-accent)]"
                           data-admin-delivery-ads-finance-link="1"
                         >

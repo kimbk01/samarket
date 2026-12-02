@@ -116,7 +116,8 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/order-chats", route: "order-chats/route.ts" },
   { page: "/admin/finance/transactions", route: "finance/transactions/route.ts" },
   { page: "/admin/stores", route: "stores/route.ts" },
-  { page: "/admin/store-orders", route: "store-orders/route.ts" },
+  // 주문 액션 화면(`AdminOrderOpsScreen screen="exceptions"`)은 ops API 를 부른다 (옛 `store-orders/route.ts` GET 은 주문-7 로 삭제)
+  { page: "/admin/store-orders", route: "store-orders/ops/route.ts" },
   // RS-04: 고객지원 = support 키 · 매장 신고 목록 = reports 키
   { page: "/admin/support", route: "support/cases/route.ts" },
   { page: "/admin/support/abc", route: "support/cases/[caseId]/route.ts" },
@@ -131,6 +132,8 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   // G-02: 배달 주문 운영 조회 = business (store-orders 상세·내보내기와 같은 키)
   { page: "/admin/stores/orders", route: "store-orders/ops/route.ts" },
   { page: "/admin/stores/orders/logs", route: "store-orders/audit/route.ts" },
+  // DIPICK 감사 v2 주문-4: 주문 고객 = 주문 목록과 같은 business 키
+  { page: "/admin/stores/orders/buyers", route: "store-orders/buyers/route.ts" },
   // G-15: 거래 회원 조회 = 중앙 회원과 같은 users 키
   { page: "/admin/trade/members", route: "trade/members/route.ts" },
   { page: "/admin/trade/members/abc", route: "trade/members/[id]/trade/route.ts" },

@@ -41,9 +41,18 @@ export function businessCcReportsHref(storeId: string): string {
   return `/admin/store-reports?store_id=${encodeURIComponent(storeId.trim())}`;
 }
 
+/**
+ * 입점 심사 목록 — 감사 v2 매장-4: 기본 거름(「처리 필요」)이면 승인된 매장이 안 보이므로 「전체」로 연다.
+ * 입점 심사 목록의 「전체」 = 빈 `status=` (`useAdminListQuery` — 기본 상태가 있는 화면의 「전체」 표현).
+ */
 export function businessCcEntryReviewHref(storeNameOrSlug?: string): string {
   const q = String(storeNameOrSlug ?? "").trim();
-  return q ? `/admin/stores?q=${encodeURIComponent(q)}` : "/admin/stores";
+  return q ? `/admin/stores?status=&q=${encodeURIComponent(q)}` : "/admin/stores?status=";
+}
+
+/** 감사 v2 매장-6 — 매장 쿠폰: 쿠폰 화면은 `store_id` 로 거른다 (`AdminStoreCouponControlPage` extras). */
+export function businessCcCouponsHref(storeId: string): string {
+  return `/admin/store-coupon-control?store_id=${encodeURIComponent(storeId.trim())}`;
 }
 
 export function businessCcFeePoliciesHref(): string {
@@ -82,9 +91,13 @@ export function businessCcInquiriesHref(storeId: string): string {
   return `/admin/store-inquiries?store_id=${encodeURIComponent(storeId.trim())}`;
 }
 
-/** CUT E — Store ops hub cross-links (canonical screens only). */
+/**
+ * CUT E — Store ops hub cross-links.
+ * 감사 v2 정산-1: 재무 화면(`AdminFinanceSettlementView`)은 `store`(매장 id)와 `tab`만 읽는다 — `storeId` 는 무시되어
+ * 전체 재무가 열렸다. 매장 탭(`tab=store`)에서 이 매장 하나를 연다.
+ */
 export function businessCcFinanceHref(storeId: string): string {
-  return `/admin/finance?storeId=${encodeURIComponent(storeId.trim())}`;
+  return `/admin/finance?tab=store&store=${encodeURIComponent(storeId.trim())}`;
 }
 
 /**
@@ -92,7 +105,7 @@ export function businessCcFinanceHref(storeId: string): string {
  * `businessCcFinanceHref` 와 같은 화면 — 매장 허브에서는 「매장 재무」 링크 하나만 노출한다.
  */
 export function businessCcFinancialStatementHref(storeId: string): string {
-  return `/admin/finance?storeId=${encodeURIComponent(storeId.trim())}`;
+  return businessCcFinanceHref(storeId);
 }
 
 export function businessCcCashChargesHref(): string {

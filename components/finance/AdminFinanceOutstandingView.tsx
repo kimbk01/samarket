@@ -19,6 +19,24 @@ import {
   readOutstandingSums,
 } from "@/lib/finance/admin-finance-period-sums";
 
+/**
+ * 정산-6 (DUP-5 · DIPICK 감사 v2 2026-12-02): 같은 표(`store_sale_fee_obligations`)의 기준 화면 = DIPICK 「수수료 내역·검토」.
+ * 매장별 미납 = `tab=cash`(그 화면 「미납」 카드가 여는 탭) · 미납 주문 = `tab=ledger&state=outstanding`.
+ * 둘 다 `store_id` 로 매장 한 곳만 거른다 (AdminStoreCommissionLedgerPage 가 읽는 주소 조건 그대로).
+ */
+export function dipickCommissionHref(view: "cash" | "unpaid_orders" | "store", storeId?: string | null): string {
+  const qs = new URLSearchParams();
+  if (view === "cash") qs.set("tab", "cash");
+  if (view === "unpaid_orders") {
+    qs.set("tab", "ledger");
+    qs.set("state", "outstanding");
+  }
+  const sid = (storeId ?? "").trim();
+  if (sid) qs.set("store_id", sid);
+  const q = qs.toString();
+  return q ? `/admin/store-settlements?${q}` : "/admin/store-settlements";
+}
+
 const FIELD =
   "h-10 rounded-ui-rect border border-[var(--admin-console-border)] bg-[var(--admin-console-surface)] px-2.5 text-[16px] text-[var(--admin-console-fg)]";
 const LABEL = "flex flex-col gap-1 text-[12px] font-medium text-[var(--admin-console-muted)]";
@@ -77,6 +95,24 @@ export function AdminFinanceOutstandingView() {
       <p className="sam-text-helper text-sam-muted" data-admin-finance-fee-due-is-net="1">
         {t("admin_fin_cons_fee_due_is_net")}
       </p>
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
+        data-admin-finance-outstanding-dipick-link="1"
+      >
+        <span className="sam-text-helper text-sam-muted">{t("admin_dipick_v2_fin_outstanding_canonical_note")}</span>
+        <Link
+          href={dipickCommissionHref("cash", filters.storeId)}
+          className="sam-text-helper font-semibold text-signature underline underline-offset-2"
+        >
+          {t("admin_dipick_v2_fin_open_dipick_unpaid_stores")}
+        </Link>
+        <Link
+          href={dipickCommissionHref("unpaid_orders", filters.storeId)}
+          className="sam-text-helper font-semibold text-signature underline underline-offset-2"
+        >
+          {t("admin_dipick_v2_fin_open_dipick_unpaid_orders")}
+        </Link>
+      </div>
       <AdminFilterBar
         ko={ko}
         draft={lq.draft}
@@ -181,6 +217,14 @@ export function AdminFinanceOutstandingView() {
                       <span className="block font-mono text-[12px] text-sam-muted">
                         {r.store_id.slice(0, 8)}…
                       </span>
+                    </Link>
+                    <Link
+                      href={dipickCommissionHref("store", r.store_id)}
+                      className="mt-0.5 block text-[12px] text-signature underline underline-offset-2"
+                      onClick={(e) => e.stopPropagation()}
+                      data-finance-outstanding-dipick-store={r.store_id}
+                    >
+                      {t("admin_dipick_v2_fin_row_store_commission")}
                     </Link>
                   </td>
                   <td className="px-3 py-2">

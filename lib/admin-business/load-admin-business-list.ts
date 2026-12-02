@@ -155,6 +155,11 @@ export type AdminBusinessListOpsKpi = {
     pendingApproval: number;
     restricted: number;
   };
+  /** 운영 기준에서 빠진 매장 — 노출 중인 샘플 / 숨긴 매장(유형 무관). 합 = totalStores − operational.totalStores */
+  excluded: {
+    sampleVisible: number;
+    hidden: number;
+  };
 };
 
 export type AdminBusinessListSelectAllResult = {
@@ -568,6 +573,13 @@ async function loadAdminBusinessListOpsCore(
       closedNow: operationalBase.filter((r) => openKindById.get(r.id) === "closed").length,
       pendingApproval: operationalBase.filter(isPending).length,
       restricted: operationalBase.filter((r) => isRestrictedStore(r, salesByStore)).length,
+    },
+    excluded: {
+      sampleVisible: kpiBase.filter((r) => {
+        const m = metaOf(r.id);
+        return m.storeKind === "sample" && m.isVisible;
+      }).length,
+      hidden: kpiBase.filter((r) => !metaOf(r.id).isVisible).length,
     },
   };
 

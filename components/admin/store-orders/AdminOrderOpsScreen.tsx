@@ -148,10 +148,13 @@ const SCROLL_KEY = (k: string) => `dibay:admin-order-ops:scroll:${k}`;
 export function AdminOrderOpsScreen({
   screen,
   fixed,
+  heading,
 }: {
   screen: Screen;
   /** by-store / by-buyer pages: a fixed filter that the form cannot clear. */
   fixed?: { storeId?: string; buyerUserId?: string; label?: string };
+  /** 고객별 주문 (DIPICK 감사 v2 주문-4): 제목 「○○ 님 주문」 + 회원 상세 링크. 없으면 메뉴명 제목. */
+  heading?: { title: string; link?: { href: string; label: string } };
 }) {
   const { t, language } = useI18n();
   const lang: CommissionLang = language === "ko" ? "ko" : "en";
@@ -783,8 +786,20 @@ export function AdminOrderOpsScreen({
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           {/* 헤더 표준 — 제목 = 메뉴명 (R1 §0) */}
-          <AdminPageHeader titleKey={ADMIN_ORDER_OPS_TITLE_KEY[screen]} description={ko ? cfg.descKo : cfg.descEn} />
-          {fixedLabel ? <p className="-mt-2 sam-text-helper font-medium text-sam-fg">{fixedLabel}</p> : null}
+          {heading ? (
+            <AdminPageHeader title={heading.title} description={ko ? cfg.descKo : cfg.descEn} />
+          ) : (
+            <AdminPageHeader titleKey={ADMIN_ORDER_OPS_TITLE_KEY[screen]} description={ko ? cfg.descKo : cfg.descEn} />
+          )}
+          {heading?.link ? (
+            <p className="-mt-2 sam-text-helper">
+              <Link href={heading.link.href} className="font-semibold text-signature underline" data-admin-order-ops-heading-link="1">
+                {heading.link.label}
+              </Link>
+            </p>
+          ) : fixedLabel ? (
+            <p className="-mt-2 sam-text-helper font-medium text-sam-fg">{fixedLabel}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {screen !== "exceptions" ? (

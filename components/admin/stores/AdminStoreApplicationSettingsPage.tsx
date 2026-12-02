@@ -38,13 +38,16 @@ export function AdminStoreApplicationSettingsPage() {
   const ko = language !== "en";
   const searchParams = useSearchParams();
   const menu = (searchParams.get("menu") ?? "").trim().toLowerCase();
-  const activeMenu: "alerts" | "stores" = menu === "stores" ? "stores" : "alerts";
+  /** 연동-2 (DIPICK 감사 v2 2026-12-02): `?menu=ride` = 「배달 설정 › 배달 시간 기준」 한 칸만. */
+  const activeMenu: "alerts" | "stores" | "ride" = menu === "stores" ? "stores" : menu === "ride" ? "ride" : "alerts";
   const focusRaw = (searchParams.get("focus") ?? "").trim().toLowerCase();
   const taxonomyFocus: AdminStoreTaxonomyFocus =
     focusRaw === "category" || focusRaw === "topic" ? focusRaw : null;
   /** DEF-50: 제목 = 메뉴 라벨 키 (업종 1차/2차 · 매장 알림 설정). */
   const pageTitleKey: MessageKey =
-    activeMenu === "stores"
+    activeMenu === "ride"
+      ? "admin_menu_delivery_ride_time"
+      : activeMenu === "stores"
       ? taxonomyFocus === "category"
         ? "admin_menu_stores_industry_primary"
         : taxonomyFocus === "topic"
@@ -212,6 +215,55 @@ export function AdminStoreApplicationSettingsPage() {
     void loadRiderLocationSetting();
   }, [loadRiderLocationSetting]);
 
+  /** 배달 시간 기준 (매장 입력 / Google) — `?menu=ride` 단독 화면과 업종 화면에서 같은 상태를 쓴다. */
+  const rideTimeSection = (
+      <section className="mt-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm">
+        <h2 className="sam-text-body font-semibold text-sam-fg">{t("admin_stores_app_ride_time_title")}</h2>
+        {rideTimeSourceError ? (
+          <p role="alert" className="mt-2 sam-text-body-secondary text-sam-danger">
+            {rideTimeSourceError}
+          </p>
+        ) : null}
+        <fieldset className="mt-3 space-y-2" disabled={!deliverySettingsReady || rideTimeSourceSaving}>
+          <legend className="sr-only">{t("admin_stores_app_ride_time_legend")}</legend>
+          <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
+            <input
+              type="radio"
+              name="ride_time_source"
+              checked={rideTimeSourceDraft === "store"}
+              onChange={() => setRideTimeSourceDraft("store")}
+            />
+              <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_store")}</span>
+          </label>
+          <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
+            <input
+              type="radio"
+              name="ride_time_source"
+              checked={rideTimeSourceDraft === "google"}
+              onChange={() => setRideTimeSourceDraft("google")}
+            />
+              <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_google")}</span>
+          </label>
+        </fieldset>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <AdminActionButton
+            variant="secondary"
+            disabled={riderLocationLoading || rideTimeSourceSaving || !rideTimeSourceDirty}
+            onClick={() => setRideTimeSourceDraft(rideTimeSourceSaved)}
+          >
+            {adminCta("cancel", ko)}
+          </AdminActionButton>
+          <AdminActionButton
+            variant="primary"
+            disabled={riderLocationLoading || rideTimeSourceSaving || !rideTimeSourceDirty}
+            onClick={() => void commitRideTimeSource()}
+          >
+            {adminCta("save", ko)}
+          </AdminActionButton>
+        </div>
+      </section>
+  );
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
       <AdminPageHeader titleKey={pageTitleKey} />
@@ -281,53 +333,12 @@ export function AdminStoreApplicationSettingsPage() {
         </>
       ) : null}
 
+      {activeMenu === "ride" ? rideTimeSection : null}
+
       {storesPanelMounted ? (
         <div className={activeMenu === "stores" ? undefined : "hidden"} aria-hidden={activeMenu !== "stores"}>
-          <section className="mt-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm">
-            <h2 className="sam-text-body font-semibold text-sam-fg">{t("admin_stores_app_ride_time_title")}</h2>
-            {rideTimeSourceError ? (
-              <p role="alert" className="mt-2 sam-text-body-secondary text-sam-danger">
-                {rideTimeSourceError}
-              </p>
-            ) : null}
-            <fieldset className="mt-3 space-y-2" disabled={!deliverySettingsReady || rideTimeSourceSaving}>
-              <legend className="sr-only">{t("admin_stores_app_ride_time_legend")}</legend>
-              <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
-                <input
-                  type="radio"
-                  name="ride_time_source"
-                  checked={rideTimeSourceDraft === "store"}
-                  onChange={() => setRideTimeSourceDraft("store")}
-                />
-                  <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_store")}</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
-                <input
-                  type="radio"
-                  name="ride_time_source"
-                  checked={rideTimeSourceDraft === "google"}
-                  onChange={() => setRideTimeSourceDraft("google")}
-                />
-                  <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_google")}</span>
-              </label>
-            </fieldset>
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <AdminActionButton
-                variant="secondary"
-                disabled={riderLocationLoading || rideTimeSourceSaving || !rideTimeSourceDirty}
-                onClick={() => setRideTimeSourceDraft(rideTimeSourceSaved)}
-              >
-                {adminCta("cancel", ko)}
-              </AdminActionButton>
-              <AdminActionButton
-                variant="primary"
-                disabled={riderLocationLoading || rideTimeSourceSaving || !rideTimeSourceDirty}
-                onClick={() => void commitRideTimeSource()}
-              >
-                {adminCta("save", ko)}
-              </AdminActionButton>
-            </div>
-          </section>
+          {/* 같은 이름 라디오가 두 번 그려지지 않게 — 배달 시간 기준 화면에서는 위 단독 칸만 */}
+          {activeMenu === "ride" ? null : rideTimeSection}
 
           <AdminStoreTaxonomyManager onMessage={showMessage} focus={activeMenu === "stores" ? taxonomyFocus : null} />
           {/* DEF-40: 업종 추가·수정·숨김 감사 기록 */}

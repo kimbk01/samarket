@@ -3,9 +3,30 @@
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ADMIN_FINANCE_NAV } from "@/lib/finance/routes";
+import { ADMIN_FINANCE_NAV, type AdminFinanceNavKey } from "@/lib/finance/routes";
+import type { MessageKey } from "@/lib/i18n/message-key";
 
-export function FinanceAdminNav({ ko }: { ko: boolean }) {
+/**
+ * 재무 상단 탭 글자 — 키로만 (DIPICK 어드민 감사 v2 주문-3: 주문 탭 = 「주문별 금액 추적」, 지급 없음 계약).
+ * Point·Coin·Cash 는 두 언어 같은 화폐 이름이라 글자 그대로 쓴다.
+ */
+const ADMIN_FINANCE_NAV_LABEL: Record<AdminFinanceNavKey, { key: MessageKey } | { text: string }> = {
+  transactions: { key: "admin_dv2_orders_fin_nav_transactions" },
+  stores: { key: "admin_dv2_orders_fin_nav_stores" },
+  orders: { key: "admin_dv2_orders_fin_nav_orders" },
+  point: { text: "Point" },
+  coin: { text: "Coin" },
+  cash: { text: "Cash" },
+  outstanding: { key: "admin_dv2_orders_fin_nav_outstanding" },
+  ads: { key: "admin_dv2_orders_fin_nav_ads" },
+  conversions: { key: "admin_dv2_orders_fin_nav_conversions" },
+  withdrawals: { key: "admin_dv2_orders_fin_nav_withdrawals" },
+  settings: { key: "admin_dv2_orders_fin_nav_settings" },
+  archive: { key: "admin_finance_archive_nav" },
+};
+
+/** `ko` 는 호출부 호환용 — 탭 글자는 문구 키(`t`)로만 정한다. */
+export function FinanceAdminNav(_props: { ko: boolean }) {
   const { t } = useI18n();
   const pathname = usePathname() || "";
   const sp = useSearchParams();
@@ -48,7 +69,10 @@ export function FinanceAdminNav({ ko }: { ko: boolean }) {
             }`}
             data-finance-nav={item.key}
           >
-            {"labelKo" in item ? (ko ? item.labelKo : item.labelEn) : t("admin_finance_archive_nav")}
+            {(() => {
+              const l = ADMIN_FINANCE_NAV_LABEL[item.key];
+              return "key" in l ? t(l.key) : l.text;
+            })()}
           </Link>
         );
       })}

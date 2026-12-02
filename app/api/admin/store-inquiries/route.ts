@@ -3,6 +3,13 @@ import { isRouteAdmin } from "@/lib/auth/is-route-admin";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { loadActorLabels } from "@/lib/admin-business/load-store-hub-summary";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
+import {
+  ADMIN_STORE_INQUIRY_STATUSES,
+  ADMIN_STORE_INQUIRY_TYPES,
+  adminStoreIdsMatchingName,
+  adminStoreModerationSearchOr,
+  parseAdminStoreModerationListFilters,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,8 +33,16 @@ export async function GET(req: Request) {
 
   const sp = new URL(req.url).searchParams;
   const storeIdFilter = (sp.get("store_id") ?? "").trim();
-  /** `status=open` = 사장님 답변 대기 (처리 대기 카드 숫자와 같은 조건). 없거나 다른 값 = 전체 (예전 호출자 호환). */
-  const statusFilter = (sp.get("status") ?? "").trim() === "open" ? "open" : "";
+  /**
+   * `status=open` = 사장님 답변 대기 (처리 대기 카드 숫자와 같은 조건). 감사 v2 매장-8: answered·closed 도 거른다.
+   * 없거나 다른 값 = 전체 (예전 호출자 호환). `type`·`from`/`to`(필리핀 날짜)·`q`(매장 이름·제목·내용).
+   */
+  const f = parseAdminStoreModerationListFilters(sp, {
+    statuses: ADMIN_STORE_INQUIRY_STATUSES,
+    extraKey: "type",
+    extras: ADMIN_STORE_INQUIRY_TYPES,
+  });
+  const statusFilter = f.status;
   const page = parseDeliveryListPageIfRequested(sp);
   if (storeIdFilter && !UUID_RE.test(storeIdFilter)) {
     return NextResponse.json({ ok: false, error: "invalid_store_id" }, { status: 400 });
@@ -41,6 +56,14 @@ export async function GET(req: Request) {
     );
   if (storeIdFilter) query = query.eq("store_id", storeIdFilter);
   if (statusFilter) query = query.eq("status", statusFilter);
+  if (f.extra) query = query.eq("inquiry_type", f.extra);
+  if (f.fromIso) query = query.gte("created_at", f.fromIso);
+  if (f.toIso) query = query.lt("created_at", f.toIso);
+  if (f.q) {
+    query = query.or(
+      adminStoreModerationSearchOr(f.q, ["subject", "content"], await adminStoreIdsMatchingName(sb, f.q))
+    );
+  }
   const ordered = query.order("created_at", { ascending: false });
   const { data: rows, error, count } = page
     ? await ordered.order("id", { ascending: false }).range(...deliveryListRange(page))
