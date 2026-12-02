@@ -9,11 +9,11 @@ export const runtime = "nodejs";
 
 const REVISION_BASE_COLS = "id, post_id, editor_id, editor_role, title, content, content_blocks, topic_id, topic_slug, reason, created_at";
 /** 마이그레이션 20271202210000 이 더하는 칸 — 사진·동네·질문 표시 변경 이력 */
-const REVISION_FIELD_COLS = "images, location_id, region_label, is_question";
+const REVISION_FIELD_COLS = "images, location_id, region_label, is_question, extra_fields_recorded";
 
 function isMissingRevisionFieldColumn(err: { message?: string; code?: string }): boolean {
   const m = String(err.message ?? "");
-  return err.code === "42703" || err.code === "PGRST204" || /column .*(images|location_id|region_label|is_question).* does not exist/i.test(m);
+  return err.code === "42703" || err.code === "PGRST204" || /column .*(images|location_id|region_label|is_question|extra_fields_recorded).* does not exist/i.test(m);
 }
 export const dynamic = "force-dynamic";
 

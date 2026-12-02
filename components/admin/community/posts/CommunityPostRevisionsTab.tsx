@@ -26,6 +26,8 @@ type Revision = {
   reason?: string | null;
   created_at: string;
   images?: unknown;
+  /** 이 이력 행이 사진·동네·질문 칸을 기록했는가 (마이그레이션 적용 전 행 = false → 그 줄은 숨김) */
+  extra_fields_recorded?: boolean | null;
   location_id?: string | null;
   region_label?: string | null;
   is_question?: boolean | null;
@@ -194,7 +196,7 @@ export function CommunityPostRevisionsTab({
                   before={bodyText(rev, language)}
                   after={bodyText(after, language)}
                 />
-                {fieldsReady ? (
+                {fieldsReady && rev.extra_fields_recorded === true ? (
                   <>
                     <CompareRow label={t("admin_info_share_rev_field_photos")} before={photos.before} after={photos.after} />
                     <CompareRow

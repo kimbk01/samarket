@@ -14,6 +14,8 @@
 --    20271201090000 과 같음) 그대로. 함수 본문에는 비 ASCII 주석을 넣지 않는다.
 
 alter table public.community_post_revisions
+  -- 이 칸들이 기록된 이력인지 (적용 전 이력 행은 false — 화면이 비어 있는 칸을 「변경」으로 보이지 않게)
+  add column if not exists extra_fields_recorded boolean not null default false,
   add column if not exists images jsonb,
   add column if not exists location_id uuid,
   add column if not exists region_label text,
@@ -35,11 +37,11 @@ begin
      or (old.is_question is distinct from new.is_question) then
     insert into public.community_post_revisions
       (post_id, editor_id, editor_role, title, content, content_blocks, topic_id, topic_slug, reason,
-       images, location_id, region_label, is_question)
+       images, location_id, region_label, is_question, extra_fields_recorded)
     values
       (old.id, new.last_edited_by, coalesce(new.last_edited_role, 'system'),
        old.title, old.content, old.content_blocks, old.topic_id, old.topic_slug, new.last_edit_reason,
-       old.images, old.location_id, old.region_label, old.is_question);
+       old.images, old.location_id, old.region_label, old.is_question, true);
     if new.last_edited_role = 'admin' then
       new.last_admin_edit_at := now();
     end if;
@@ -92,7 +94,9 @@ begin
   end if;
 
   update public.community_posts c
-     set pin_rank = x.ord - 1
+     set pin_rank = x.ord - 1,
+         -- 순서도 글 버전을 올린다 — 열려 있던 고정 수정·공지 편집이 옛 버전으로 순서를 덮어쓰지 못하게 (409)
+         updated_at = now()
     from unnest(p_ids) with ordinality as x(id, ord)
    where c.id = x.id;
 
@@ -131,7 +135,7 @@ begin
 
   perform pg_advisory_xact_lock(hashtext('community_post_pin'));
 
-  select id, status, topic_id, updated_at into v_post
+  select id, status, topic_id, updated_at, pinned_at, pinned_until, pin_scope, pin_rank into v_post
     from public.community_posts where id = p_post_id for update;
   if not found then return jsonb_build_object('ok', false, 'error', 'not_found'); end if;
   if p_expected_updated_at is null or v_post.updated_at is distinct from p_expected_updated_at then
@@ -157,7 +161,14 @@ begin
 
   update public.community_posts
      set pinned_at = now(), pinned_until = p_until, pinned_by = p_actor_id,
-         pin_scope = p_scope, pin_rank = coalesce(p_rank, 0), pin_reason = left(coalesce(p_reason, ''), 500),
+         -- 같은 범위로 지금 고정 중이면 잠금 안에서 읽은 현재 순서를 유지 (잠금 밖에서 읽은 p_rank 로 순서 저장을 덮어쓰지 않음)
+         pin_scope = p_scope,
+         pin_rank = case
+           when v_post.pinned_at is not null and v_post.pin_scope = p_scope
+                and (v_post.pinned_until is null or v_post.pinned_until > now()) then coalesce(v_post.pin_rank, 0)
+           else coalesce(p_rank, 0)
+         end,
+         pin_reason = left(coalesce(p_reason, ''), 500),
          updated_at = v_now
    where id = p_post_id;
 

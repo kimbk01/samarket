@@ -10,7 +10,7 @@
  */
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { isCommunityNoticePinReasonCode } from "@/lib/admin/community-admin/community-notice-admin";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -197,8 +197,13 @@ export function AdminCommunityNoticesPage() {
     };
   }, [tab, page, size, reloadKey]);
 
+  /** 저장은 됐지만 덧붙일 경고(사진 목록 저장 일부 실패 · 열린 신고 종결 실패) — 다음 settle 의 성공 배너를 노란 경고로 (3단계 재감사) */
+  const settleWarnRef = useRef<string | null>(null);
   const settle = (kind: CommunitySheetSettle, okMessage: string) => {
-    if (kind === "done") setBanner({ ok: true, message: okMessage });
+    const warn = settleWarnRef.current;
+    settleWarnRef.current = null;
+    if (kind === "done" && warn) setBanner({ ok: true, tone: "warning", message: `${okMessage} ${warn}` });
+    else if (kind === "done") setBanner({ ok: true, message: okMessage });
     else if (kind === "stale") setBanner({ ok: false, code: t("admin_community_post_stale") });
     else setBanner({ ok: false, code: t("admin_community_post_gone") });
     reload();
@@ -284,10 +289,17 @@ export function AdminCommunityNoticesPage() {
     if (!o || ed.pin !== o.pin || (ed.pin && (ed.pinScope !== o.pinScope || ed.pinUntil !== o.pinUntil))) {
       body.pin = ed.pin ? { scope: ed.pinScope, until: ed.pinUntil ? manilaLocalInputToUtcIso(ed.pinUntil) : null } : null;
     }
-    const r = await communityJsonFetch<{ pin?: { ok: boolean; error?: string } }>(
+    const r = await communityJsonFetch<{ pin?: { ok: boolean; error?: string }; imageRowsWarning?: boolean; reportCloseWarning?: boolean }>(
       `/api/admin/community/notices/${encodeURIComponent(ed.id ?? "")}`,
       { method: "PATCH", body }
     );
+    if (r.ok) {
+      const warns = [
+        r.json.imageRowsWarning ? t("admin_info_share_image_rows_warning") : null,
+        r.json.reportCloseWarning ? t("admin_info_share_e_reports_close_warning") : null,
+      ].filter(Boolean);
+      settleWarnRef.current = warns.length ? warns.join(" ") : null;
+    }
     if (r.ok && r.json.pin && r.json.pin.ok === false) {
       setBanner({
         ok: false,
@@ -732,9 +744,10 @@ export function AdminCommunityNoticesPage() {
           reason={alsoHide ? { minLength: 2, placeholder: t("admin_community_notices_hide_reason") } : null}
           confirmLabel={t("admin_community_notices_end_button")}
           destructive={alsoHide}
-          onSubmit={async (reason) =>
-            toCommunitySheetResult(
-              await communityJsonFetch(`/api/admin/community/notices/${encodeURIComponent(ending.id)}`, {
+          onSubmit={async (reason) => {
+            const r = await communityJsonFetch<{ reportCloseWarning?: boolean }>(
+              `/api/admin/community/notices/${encodeURIComponent(ending.id)}`,
+              {
                 method: "PATCH",
                 body: {
                   action: "end",
@@ -742,10 +755,11 @@ export function AdminCommunityNoticesPage() {
                   alsoHide,
                   ...(reason ? { reason } : {}),
                 },
-              }),
-              language
-            )
-          }
+              }
+            );
+            settleWarnRef.current = r.ok && r.json.reportCloseWarning ? t("admin_info_share_e_reports_close_warning") : null;
+            return toCommunitySheetResult(r, language);
+          }}
           onClose={() => setEnding(null)}
           onSettled={(k) => {
             setEnding(null);
