@@ -51,7 +51,7 @@ import {
 import { AdminFilterSelect } from "@/components/admin/sync-list/AdminFilterSelect";
 import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { CAMPAIGN_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
+import { CAMPAIGN_ALL_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 type LatestOccurrence = {
@@ -166,7 +166,7 @@ export function readLinkedPlatformEventId(payload: unknown): string {
 const LIST_TABS: readonly CampaignListTab[] = ["completed", "in_progress", "drafting", "archived"];
 
 /** 받는 사람 이름표 — 작성 창·발송 내역·상세와 같은 단일 정의 */
-const TARGET_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
+const TARGET_LABEL = CAMPAIGN_ALL_TARGET_LABEL_KEYS;
 
 function isArchivable(row: CampaignRow): boolean {
   return (CAMPAIGN_ARCHIVABLE_STATUSES as readonly string[]).includes(row.status) && !row.archived_at;

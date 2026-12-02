@@ -13,9 +13,18 @@ export const CAMPAIGN_TARGET_LABEL_KEYS: Readonly<Record<string, MessageKey>> = 
   selected_users: "admin_notif_s1_target_selected",
   active_users: "admin_notif_s1_target_active",
   region: "admin_notif_s1_target_region",
-  // 정보 공유 5단계 D5 — 정보 공유 회원 대상 2종
+};
+
+/** 정보 공유 5단계 D5 — 정보 공유 회원 대상 2종 (문구는 정보 공유 범위판 카탈로그) */
+export const CAMPAIGN_COMMUNITY_TARGET_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
   community_members: "admin_info_share_scope_n_target_members",
   community_active: "admin_info_share_scope_n_target_active",
+};
+
+/** 화면 이름표 — 공통 대상 + 정보 공유 대상 */
+export const CAMPAIGN_ALL_TARGET_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
+  ...CAMPAIGN_TARGET_LABEL_KEYS,
+  ...CAMPAIGN_COMMUNITY_TARGET_LABEL_KEYS,
 };
 
 /** 전달 방법 */
@@ -35,7 +44,7 @@ export const CAMPAIGN_CATEGORY_LABEL_KEYS: Readonly<Record<CampaignNoticeCategor
 };
 
 export function campaignTargetLabelKey(target: string | null | undefined): MessageKey | null {
-  return (target && CAMPAIGN_TARGET_LABEL_KEYS[target]) || null;
+  return (target && CAMPAIGN_ALL_TARGET_LABEL_KEYS[target]) || null;
 }
 
 export function campaignChannelLabelKey(channel: string | null | undefined): MessageKey | null {

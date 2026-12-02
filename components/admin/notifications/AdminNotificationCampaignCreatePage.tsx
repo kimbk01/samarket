@@ -61,7 +61,7 @@ import {
 import {
   CAMPAIGN_CATEGORY_LABEL_KEYS,
   CAMPAIGN_CHANNEL_LABEL_KEYS,
-  CAMPAIGN_TARGET_LABEL_KEYS,
+  CAMPAIGN_ALL_TARGET_LABEL_KEYS,
 } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 
 type Channel = "push_only" | "in_app_only" | "push_and_in_app" | "test_only";
@@ -158,7 +158,6 @@ const CATEGORY_NEW_POST_TYPE: Record<CampaignNoticeCategory, "notice" | "system"
 };
 const CATEGORY_LABEL = CAMPAIGN_CATEGORY_LABEL_KEYS;
 const CHANNEL_LABEL = CAMPAIGN_CHANNEL_LABEL_KEYS;
-const TARGET_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
 const CATEGORY_HINT: Record<CampaignNoticeCategory, MessageKey> = {
   notice: "admin_notif_s1_cat_hint_notice",
   system: "admin_notif_s1_cat_hint_system",
@@ -172,7 +171,7 @@ const DESTINATION_LABEL: Record<"post" | "event" | "app", MessageKey> = {
 };
 /** 받는 사람 이름표 — 공통 단일 정의 + 정보 공유 범위판 화면 전용 선택지(「이 글 작성자」 = 저장은 회원 지정) */
 const TARGET_LABEL: Record<string, MessageKey> = {
-  ...CAMPAIGN_TARGET_LABEL_KEYS,
+  ...CAMPAIGN_ALL_TARGET_LABEL_KEYS,
   post_author: "admin_info_share_scope_n_target_post_author",
 };
 
