@@ -61,17 +61,27 @@ export function adsConsoleBulkMoneyTotal(
   return { point, cashMinor };
 }
 
-export type AdsConsoleBulkItem = { kind: AdsConsoleKind; id: string };
+export type AdsConsoleBulkItem = {
+  kind: AdsConsoleKind;
+  id: string;
+  /** DIPICK 배너·매장 홍보 — 목록에서 본 판(동시 처리 보호 · 광고 감사 2026-12-01) */
+  expectedLifecycle?: string;
+  expectedUpdatedAt?: string;
+};
 
 /** 묶음 요청 본문 */
 export function adsConsoleBulkBody(
   action: AdsConsoleBulkAction,
-  rows: readonly Pick<AdsConsoleRow, "kind" | "id">[],
+  rows: readonly (Pick<AdsConsoleRow, "kind" | "id"> & Partial<Pick<AdsConsoleRow, "version">>)[],
   opts: { reason: string; fault: AdminAdDeleteFault | null; lang: "ko" | "en" }
 ): { action: AdsConsoleBulkAction; items: AdsConsoleBulkItem[]; reason: string; fault: AdminAdDeleteFault | null; lang: "ko" | "en" } {
   return {
     action,
-    items: rows.map((r) => ({ kind: r.kind, id: r.id })),
+    items: rows.map((r) => ({
+      kind: r.kind,
+      id: r.id,
+      ...(r.version ? { expectedLifecycle: r.version.lifecycle, expectedUpdatedAt: r.version.updatedAt } : {}),
+    })),
     reason: opts.reason.trim(),
     fault: opts.fault,
     lang: opts.lang,
@@ -99,7 +109,13 @@ export function parseAdsConsoleBulkBody(
     const key = `${o.kind}:${id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    items.push({ kind: o.kind, id });
+    const expectedLifecycle = typeof o.expectedLifecycle === "string" ? o.expectedLifecycle.trim() : "";
+    const expectedUpdatedAt = typeof o.expectedUpdatedAt === "string" ? o.expectedUpdatedAt.trim() : "";
+    items.push({
+      kind: o.kind,
+      id,
+      ...(expectedLifecycle && expectedUpdatedAt ? { expectedLifecycle, expectedUpdatedAt } : {}),
+    });
   }
   const reason = typeof b.reason === "string" ? b.reason.trim() : "";
   if (reason.length < 2) return { ok: false, error: "reason_required" };

@@ -45,7 +45,12 @@ export async function runAdsConsoleBulk(
         kind: item.kind,
         id: item.id,
         action: ctx.action,
-        payload: { ...payload },
+        payload: {
+          ...payload,
+          ...(item.expectedLifecycle && item.expectedUpdatedAt
+            ? { expectedLifecycle: item.expectedLifecycle, expectedUpdatedAt: item.expectedUpdatedAt }
+            : {}),
+        },
       });
       const j = (await res.json().catch(() => ({}))) as Record<string, unknown>;
       const ok = res.ok && j.ok === true;

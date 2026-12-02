@@ -45,16 +45,19 @@ describe("delivery ad extension money semantics", () => {
     expect(q.extensionKind).toBe("ADMIN_FREE_COMPENSATION");
   });
 
-  it("extension writer uses cash debit + snapshot + audit extended", () => {
+  it("extension writer = DB 함수 하나(차감 + 기간 + 연장 기록 + 감사 extended 한 트랜잭션 · 광고 감사 2026-12-01)", () => {
     const src = readFileSync(
       join(process.cwd(), "lib/stores/advertising/admin-delivery-ad-extension-writer.ts"),
       "utf8"
     );
-    expect(src).toContain("debitBusinessCashForDeliveryAd");
-    expect(src).toContain("DELIVERY_AD_EXTENSION_SNAPSHOT_TABLE");
-    expect(src).toContain('action: "extended"');
+    expect(src).toContain('sb.rpc("admin_delivery_ad_extend"');
+    expect(src).not.toContain("debitBusinessCashForDeliveryAd");
     expect(src).toContain("ADMIN_FREE_COMPENSATION");
     expect(src).not.toContain("ADMIN_OVERRIDE");
+    const sql = readFileSync(join(process.cwd(), "supabase/migrations/20271202120000_delivery_ad_extend_atomic.sql"), "utf8");
+    expect(sql).toContain("INSERT INTO public.business_cash_ledger");
+    expect(sql).toContain("INSERT INTO public.delivery_ad_extension_snapshots");
+    expect(sql).toMatch(/'extended'/);
   });
 
   it("schedule update blocks silent paid end_at lengthening", () => {
