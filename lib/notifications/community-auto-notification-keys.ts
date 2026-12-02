@@ -24,6 +24,9 @@ export const COMMUNITY_SANCTION_NOTIFY_KEYS = {
   warning: { title: "notify_community_sanction_warning_title", body: "notify_community_sanction_warning_body" },
   restriction: { title: "notify_community_sanction_restriction_title", body: "notify_community_sanction_restriction_body" },
   revoked: { title: "notify_community_sanction_revoked_title", body: "notify_community_sanction_revoked_body" },
+  /** 정보 공유 어드민 4단계 C9 — 기간 변경(본문 = 제한 알림 본문) · 경고 철회 */
+  period_changed: { title: "notify_community_sanction_period_changed_title", body: "notify_community_sanction_restriction_body" },
+  warning_withdrawn: { title: "notify_community_sanction_warning_withdrawn_title", body: "notify_community_sanction_warning_withdrawn_body" },
 } as const;
 
 export type CommunityAutoNotificationRow = Readonly<{
@@ -48,7 +51,7 @@ export const COMMUNITY_AUTO_NOTIFICATION_ROWS: readonly CommunityAutoNotificatio
       bodyKey: "notify_community_mod_reason_body" as MessageKey,
     }))
   ),
-  ...(["warning", "restriction", "revoked"] as const).map((kind) => ({
+  ...(["warning", "restriction", "revoked", "period_changed", "warning_withdrawn"] as const).map((kind) => ({
     id: `sanction_${kind}`,
     audienceKey: MEMBER,
     titleKey: COMMUNITY_SANCTION_NOTIFY_KEYS[kind].title as MessageKey,

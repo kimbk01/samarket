@@ -9,8 +9,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * POST /api/admin/community/restrictions/:id/revoke — 경고·활동 제한 해제 (L2, 사유 필수)
- * body: { reason } → { ok, id, user_id } | 409 { error: 'not_active' }
+ * POST /api/admin/community/restrictions/:id/revoke — 활동 제한 해제 · 경고 철회 (L2, 사유 필수)
+ * body: { reason } → { ok, id, user_id, kind } | 409 { error: 'not_active' }
+ * 경고(sanction_type = warning)면 「경고 철회」(C9): 같은 해제 함수 · 감사 `community_sanction.withdraw_warning` · 알림 「경고 철회」.
  */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const admin = await requireCommunityAdmin("moderation");
@@ -54,10 +55,18 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       ? prev.restriction
       : null;
 
+  const isWarning = prev?.sanction_type === "warning";
+
   let notifyWarning = false;
   if (userId) {
     try {
-      await notifyCommunitySanction(sb, { userId, sanctionId: sid, kind: "revoked", restriction, reason });
+      await notifyCommunitySanction(sb, {
+        userId,
+        sanctionId: sid,
+        kind: isWarning ? "warning_withdrawn" : "revoked",
+        restriction,
+        reason,
+      });
     } catch (e) {
       notifyWarning = true;
       console.error("[community-restrictions] revoke notify", e instanceof Error ? e.message : e);
@@ -67,7 +76,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     actorId: admin.userId,
     targetType: "community_sanction",
     targetId: sid,
-    action: "community_sanction.revoke",
+    action: isWarning ? "community_sanction.withdraw_warning" : "community_sanction.revoke",
     reason,
     before: prev ? { ...prev, revoked_at: null } : null,
     after: { user_id: userId, revoked: true },
@@ -77,6 +86,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     ok: true,
     id: sid,
     user_id: userId,
+    kind: isWarning ? "warning" : "community_restriction",
     ...(audit.ok ? {} : { auditWarning: true }),
     ...(notifyWarning ? { sideEffectWarning: true } : {}),
   });

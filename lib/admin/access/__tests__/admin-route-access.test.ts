@@ -122,6 +122,7 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/support", route: "support/cases/route.ts" },
   { page: "/admin/support/abc", route: "support/cases/[caseId]/route.ts" },
   { page: "/admin/community/support", route: "support/cases/route.ts" },
+  { page: "/admin/community/appeals", route: "community/appeals/route.ts" },
   { page: "/admin/trade/support", route: "support/cases/route.ts" },
   { page: "/admin/store-reports", route: "store-reports/route.ts" },
   // F3 공통 화면
@@ -151,6 +152,8 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   // R9 — 쓰기 권한이 따로인 나머지 화면 (화면은 useAdminRouteAction 으로 쓰기 버튼 비활성)
   { page: "/admin/commerce-settings", route: "commerce-settings/route.ts", method: "PUT" },
   { page: "/admin/community/restrictions", route: "community/restrictions/route.ts", method: "POST" },
+  // 정보 공유 어드민 4단계 C10 — 이의신청 판정 = 정보 공유 제재 키 (조회는 support)
+  { page: "/admin/community/appeals", route: "community/appeals/[caseId]/decide/route.ts", method: "POST" },
   { page: "/admin/community/promotions", route: "community-promotion-orders/[id]/route.ts", method: "PATCH" },
   { page: "/admin/community/points", route: "points/adjust/route.ts", method: "POST" },
   // R2 정렬 (Owner 승인 2026-10-30) — IA-06 의 feed-emergency·runtime-health·delivery-release-gate 는 화면 자체가 최고관리자라 action 없음

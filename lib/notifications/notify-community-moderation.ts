@@ -7,6 +7,7 @@
  */
 import "server-only";
 import { buildMyReportDetailPath } from "@/lib/reports/my-report-paths";
+import { buildSupportEnterHref } from "@/lib/support/support-enter-href";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { appendUserNotification } from "@/lib/notifications/append-user-notification";
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
@@ -18,8 +19,24 @@ import {
   COMMUNITY_SANCTION_NOTIFY_KEYS,
 } from "@/lib/notifications/community-auto-notification-keys";
 
-/** 이의신청·문의 진입 (고객센터) */
+/** 이의신청·문의 진입 (고객센터) — 참조 없는 기본 주소. 알림은 아래 참조 주소를 쓴다. */
 export const COMMUNITY_APPEAL_HREF = "/support/enter";
+
+/**
+ * 정보 공유 어드민 4단계 B5 — 이의신청 알림 링크에 참조를 싣는다 (`/support/enter?category=…&referenceType=…&referenceId=…`).
+ * 참조가 없으면 문의가 이의신청 분류(`supportAppealOrFilter`: 제재 참조 · 글/댓글 참조+신고 아님)에 들지 않는다.
+ * 제재 = 계정(ACCOUNT, 허용 참조 COMMUNITY_SANCTION) · 지운 글/댓글 = 기타(OTHER, 허용 참조 COMMUNITY_POST/COMMENT).
+ * 거래(`notify-trade-moderation.ts`)와 같은 함수 `buildSupportEnterHref`.
+ */
+export function communitySanctionAppealHref(sanctionId: string): string {
+  return buildSupportEnterHref({ category: "ACCOUNT", referenceType: "COMMUNITY_SANCTION", referenceId: sanctionId });
+}
+
+export function communityContentAppealHref(target: { postId: string; commentId?: string | null }): string {
+  return target.commentId
+    ? buildSupportEnterHref({ category: "OTHER", referenceType: "COMMUNITY_COMMENT", referenceId: target.commentId })
+    : buildSupportEnterHref({ category: "OTHER", referenceType: "COMMUNITY_POST", referenceId: target.postId });
+}
 
 function clip(v: unknown, max = 200): string {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -64,7 +81,10 @@ export async function notifyCommunityContentModerated(
     body: reason
       ? notifySafeT(lang, "notify_community_mod_reason_body", { vars: { reason } })
       : notifySafeT(lang, "notify_community_mod_default_body"),
-    link_url: args.kind === "deleted" ? COMMUNITY_APPEAL_HREF : buildCommunityPostNotificationPath(args.postId),
+    link_url:
+      args.kind === "deleted"
+        ? communityContentAppealHref({ postId: args.postId, commentId: args.commentId })
+        : buildCommunityPostNotificationPath(args.postId),
     meta: {
       kind: "community_moderation",
       action: args.kind,
@@ -81,15 +101,22 @@ export async function notifyCommunityContentModerated(
   });
 }
 
+/**
+ * 회원 제재 알림. `period_changed` = 활동 제한 기간 변경(C9 · 본문은 제한 알림 본문 그대로) ·
+ * `warning_withdrawn` = 경고 철회(C9). 같은 제재에 여러 번 생길 수 있는 알림(기간 변경)은 `dedupeId` 로 구분한다.
+ */
+export type CommunitySanctionNotifyKind = keyof typeof SANCTION_KEYS;
+
 export async function notifyCommunitySanction(
   sb: SupabaseClient,
   args: {
     userId: string;
     sanctionId: string;
-    kind: "warning" | "restriction" | "revoked";
+    kind: CommunitySanctionNotifyKind;
     restriction?: "post" | "comment" | "all" | null;
     endAt?: string | null;
     reason?: string | null;
+    dedupeId?: string | null;
   }
 ): Promise<void> {
   const uid = clip(args.userId, 64);
@@ -106,12 +133,13 @@ export async function notifyCommunitySanction(
     push_kind: "community",
     domain: "community_chat",
     ref_id: args.sanctionId,
-    dedupe_key: `community_sanction:${uid}:${args.kind}:${args.sanctionId}`,
+    dedupe_key: `community_sanction:${uid}:${args.kind}:${args.sanctionId}${args.dedupeId ? `:${clip(args.dedupeId, 80)}` : ""}`,
     title: notifySafeT(lang, SANCTION_KEYS[args.kind].title),
     body: notifySafeT(lang, SANCTION_KEYS[args.kind].body, {
       vars: { scope, until, reason: reason || "-" },
     }),
-    link_url: args.kind === "revoked" ? "/philife" : COMMUNITY_APPEAL_HREF,
+    link_url:
+      args.kind === "revoked" || args.kind === "warning_withdrawn" ? "/philife" : communitySanctionAppealHref(args.sanctionId),
     meta: {
       kind: "community_sanction",
       action: args.kind,

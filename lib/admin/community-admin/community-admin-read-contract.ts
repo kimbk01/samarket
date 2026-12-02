@@ -1,6 +1,6 @@
 /**
  * 커뮤니티 Admin 조회 화면 계약 (작성자·운영 기록·통계·포인트) — 클라이언트·서버 공용 상수.
- * SQL `admin_community_is_audit_target` (20270521121200_community_admin_read_rpcs.sql) 과 같은 목록을 유지한다.
+ * SQL `admin_community_is_audit_target` (최신 정의 20271202240100_moim_admin_close_audit_targets.sql) 과 같은 목록을 유지한다.
  */
 
 /** 운영 기록(감사) 대상 유형 — 정확히 일치 */
@@ -18,6 +18,15 @@ export const COMMUNITY_AUDIT_TARGET_TYPES = [
   "user_points",
   "point_charge_request",
   "community_notice",
+  /**
+   * 정보 공유 4단계 C14 (2026-12-02) — 모임 어드민 조치(DB `moim__admin_log` → audit_logs target_type `moim`, action `moim.admin_*`·
+   * 목록 CSV `moim.csv_export`)와 포인트 정책 저장(`/api/admin/point-policies/**` → `community_point_policy`·`point_event_policy`·
+   * `point_probability_rule`, action `<대상>.create|update|activate|deactivate|delete`).
+   */
+  "moim",
+  "community_point_policy",
+  "point_event_policy",
+  "point_probability_rule",
 ] as const;
 
 /** 운영 기록 대상 유형 접두 (외부 글 가져오기: inbox·rule·source·board·draft·job) */

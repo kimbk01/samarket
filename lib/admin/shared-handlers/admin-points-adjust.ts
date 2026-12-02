@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sumUserPointLedger } from "@/lib/points/user-point-ledger";
 import { translate } from "@/lib/i18n/messages";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
+import { notifyUserPointAdminAdjusted } from "@/lib/notifications/notify-user-points";
 
 
 /**
@@ -118,8 +119,27 @@ export async function handleAdminPointsAdjustPost(
     },
   });
 
+  // 정보 공유 4단계 C15: 회원 알림 — 새 원장 행일 때만(같은 키 재요청 = 이미 보냄). 알림 실패는 지급 결과를 바꾸지 않는다.
+  let notified = false;
+  if (res.duplicate !== true && res.ledger_id) {
+    try {
+      await notifyUserPointAdminAdjusted(gate.sb, {
+        userId,
+        op,
+        amount,
+        reason,
+        balanceAfter: typeof res.balance_after === "number" ? res.balance_after : null,
+        ledgerId: res.ledger_id,
+      });
+      notified = true;
+    } catch (e) {
+      console.error("[admin/points/adjust] member notify failed", e);
+    }
+  }
+
   return NextResponse.json({
     ok: true,
+    notified,
     op,
     amount,
     balanceBefore,

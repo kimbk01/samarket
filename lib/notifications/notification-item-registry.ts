@@ -177,6 +177,19 @@ export const NOTIFICATION_ITEMS: readonly NotificationItemDefinition[] = [
     soundEventKey: "settlement_charge_rejected",
     samples: [{ eventType: "order_status", kind: "user_point_charge_rejected" }],
   }),
+  item({
+    // 정보 공유 4단계 C15 (2026-12-02) — 관리자 수동 포인트 지급·회수 (`notifyUserPointAdminAdjusted`). 소리는 충전 승인 소리를 복사(시드).
+    key: "user_point_admin_adjusted",
+    labelKo: "관리자 포인트 지급·회수",
+    labelEn: "Points added · removed by admin",
+    audience: "member",
+    match: { eventTypes: ["order_status"], kinds: ["user_point_admin_credit", "user_point_admin_debit"] },
+    soundEventKey: "item_user_point_admin_adjusted",
+    samples: [
+      { eventType: "order_status", kind: "user_point_admin_credit" },
+      { eventType: "order_status", kind: "user_point_admin_debit" },
+    ],
+  }),
 
   // ── 거래 ───────────────────────────────────────────────────────────────────
   item({

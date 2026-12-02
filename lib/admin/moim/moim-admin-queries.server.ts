@@ -691,16 +691,75 @@ function applyCreatedRange<Q extends { gte: (c: string, v: string) => Q; lt: (c:
   return q;
 }
 
+/**
+ * 모임 신고 검색 (정보 공유 4단계 C12) — 검색어 하나로 모임 이름 · 신고자(닉네임·DIBAY ID·아이디) · 신고 ID(정확히)를 찾는다.
+ * uuid 면 신고 ID · 모임 ID · 신고자 ID 정확히. 그 밖은 모임 이름·신고자 후보를 먼저 찾는다(각 최대 MOIM_REPORT_SEARCH_CANDIDATES, 병렬 2회).
+ * `empty` = 후보가 하나도 없음 → 목록·탭 건수 0 (DB 를 더 읽지 않는다).
+ */
+export const MOIM_REPORT_SEARCH_CANDIDATES = 100;
+export type MoimAdminReportSearch = {
+  exactId: string | null;
+  moimIds: string[];
+  reporterIds: string[];
+  empty: boolean;
+  /** 메신저 보기만 — 모임 후보의 방 id (목록·탭 건수가 같은 값을 쓰도록 한 번만 찾는다) */
+  moimRoomIds?: string[];
+};
+
+export async function resolveAdminMoimReportSearch(
+  sb: Sb,
+  raw: string | null | undefined,
+  opts?: { view?: "list" | "group" | "messenger" }
+): Promise<MoimAdminReportSearch | null> {
+  const base = await resolveReportSearchCandidates(sb, raw);
+  if (!base || base.empty || opts?.view !== "messenger") return base;
+  const moimRoomIds = base.moimIds.length ? (await moimRoomIdsMany(sb, base.moimIds)).slice(0, 300) : [];
+  return { ...base, moimRoomIds, empty: !moimRoomIds.length && !base.reporterIds.length && !base.exactId };
+}
+
+async function resolveReportSearchCandidates(sb: Sb, raw: string | null | undefined): Promise<MoimAdminReportSearch | null> {
+  const q = sanitizeMoimAdminSearch(raw);
+  if (!q) return null;
+  if (isUuidString(q)) return { exactId: q, moimIds: [q], reporterIds: [q], empty: false };
+  const like = `%${q}%`;
+  const [moims, people] = await Promise.all([
+    sb.from("moims").select("id").ilike("name", like).limit(MOIM_REPORT_SEARCH_CANDIDATES),
+    sb
+      .from("profiles")
+      .select("id")
+      .or(`nickname.ilike.${like},dibay_id.ilike.${like},username.ilike.${like}`)
+      .limit(MOIM_REPORT_SEARCH_CANDIDATES),
+  ]);
+  const moimIds = ((moims.data ?? []) as { id: string }[]).map((r) => r.id);
+  const reporterIds = ((people.data ?? []) as { id: string }[]).map((r) => r.id);
+  return { exactId: null, moimIds, reporterIds, empty: !moimIds.length && !reporterIds.length };
+}
+
+const MOIM_REPORT_SEARCH_COLS = { id: "id", moim: "moim_id", reporter: "reporter_id" } as const;
+const MOIM_MESSENGER_REPORT_SEARCH_COLS = { id: "id", moim: "room_id", reporter: "reporter_user_id" } as const;
+
+/** 검색 → PostgREST or() 식 (`moim_reports` 열 이름 기준 · 메신저 신고는 모임 대신 그 모임들의 방 id) */
+export function moimReportSearchOrFilter(s: MoimAdminReportSearch, cols: { id: string; moim: string | null; reporter: string }, moimRefIds?: string[]): string {
+  const parts: string[] = [];
+  if (s.exactId) parts.push(`${cols.id}.eq.${s.exactId}`);
+  const moimRefs = moimRefIds ?? s.moimIds;
+  if (cols.moim && moimRefs.length) parts.push(`${cols.moim}.in.(${moimRefs.join(",")})`);
+  if (s.reporterIds.length) parts.push(`${cols.reporter}.in.(${s.reporterIds.join(",")})`);
+  return parts.join(",");
+}
+
 export async function listAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number } & MoimAdminCreatedRange
+  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ) {
+  if (f.search?.empty) return { ok: true as const, total: 0, rows: [] };
   let q = sb
     .from("moim_reports")
     .select("id, reporter_id, moim_id, target_type, target_id, reason_code, detail, status, handled_by, handled_at, created_at", { count: "exact" });
   if (f.status) q = q.eq("status", f.status);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   if (f.moimId) q = q.eq("moim_id", f.moimId);
+  if (f.search) q = q.or(moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS));
   q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };
@@ -716,13 +775,15 @@ export async function listAdminMoimReports(
 /** 같은 모임 신고 묶음 — 상태·유형 조건에 맞는 신고(최대 MOIM_REPORT_SCAN_CAP)를 모임별로 센다 */
 export async function groupAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number } & MoimAdminCreatedRange
+  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ) {
+  if (f.search?.empty) return { ok: true as const, total: 0, capped: false, rows: [] };
   let q = sb.from("moim_reports").select("moim_id, target_type, created_at").limit(MOIM_REPORT_SCAN_CAP);
   if (f.status) q = q.eq("status", f.status);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   /** R5 신규3: 모임 필터가 켜진 채 묶음 보기 → 그 모임 한 줄 */
   if (f.moimId) q = q.eq("moim_id", f.moimId);
+  if (f.search) q = q.or(moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS));
   q = applyCreatedRange(q, f);
   const { data, error } = await q.order("created_at", { ascending: false });
   if (error) return { ok: false as const, error: error.message };
@@ -831,8 +892,14 @@ export async function loadAdminMoimReportDetail(sb: Sb, reportId: string) {
 
 /** 모임 하나의 방 id 목록 (전체 방 + 일정 방) */
 async function moimRoomIds(sb: Sb, moimId: string): Promise<string[]> {
-  const { data: sch } = await sb.from("moim_schedules").select("id").eq("moim_id", moimId);
-  const refs = [moimId, ...((sch ?? []) as { id: string }[]).map((x) => x.id)];
+  return moimRoomIdsMany(sb, [moimId]);
+}
+
+/** 여러 모임의 방 id 목록 (전체 방 + 일정 방) — 신고 검색(모임 이름)이 메신저 보기에서 쓴다 */
+async function moimRoomIdsMany(sb: Sb, moimIds: string[]): Promise<string[]> {
+  if (!moimIds.length) return [];
+  const { data: sch } = await sb.from("moim_schedules").select("id").in("moim_id", moimIds.slice(0, 200));
+  const refs = [...moimIds, ...((sch ?? []) as { id: string }[]).map((x) => x.id)];
   const ids: string[] = [];
   for (let i = 0; i < refs.length; i += 200) {
     const { data } = await sb.from("community_messenger_rooms").select("id").eq("owner_domain", "moim").in("owner_ref_id", refs.slice(i, i + 200));
@@ -841,10 +908,19 @@ async function moimRoomIds(sb: Sb, moimId: string): Promise<string[]> {
   return ids;
 }
 
+/** 메신저 신고 검색 식 — 모임 후보는 그 모임들의 방 id 로 바꾼다(검색 해석 때 찾아 둔 값 우선). 조건이 하나도 없으면 "" */
+async function messengerReportSearchOr(sb: Sb, search: MoimAdminReportSearch): Promise<string> {
+  const roomIds = search.moimRoomIds ?? (search.moimIds.length ? (await moimRoomIdsMany(sb, search.moimIds)).slice(0, 300) : []);
+  return moimReportSearchOrFilter(search, MOIM_MESSENGER_REPORT_SEARCH_COLS, roomIds);
+}
+
 export async function listAdminMoimMessengerReports(
   sb: Sb,
-  f: { messengerStatuses: readonly string[] | null; moimId: string | null; limit: number; offset: number } & MoimAdminCreatedRange
+  f: { messengerStatuses: readonly string[] | null; moimId: string | null; limit: number; offset: number; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ) {
+  if (f.search?.empty) return { ok: true as const, total: 0, rows: [] };
+  const searchOr = f.search ? await messengerReportSearchOr(sb, f.search) : null;
+  if (searchOr === "") return { ok: true as const, total: 0, rows: [] };
   let q = sb
     .from("community_messenger_reports")
     .select(
@@ -858,6 +934,7 @@ export async function listAdminMoimMessengerReports(
     q = q.in("room_id", ids.slice(0, 1000));
   }
   if (f.messengerStatuses) q = q.in("status", [...f.messengerStatuses]);
+  if (searchOr) q = q.or(searchOr);
   q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };
@@ -903,9 +980,20 @@ export async function listAdminMoimMessengerReports(
  */
 export async function countAdminMoimReportTabs(
   sb: Sb,
-  f: { view: "list" | "group" | "messenger"; targetType: MoimAdminReportTargetType | null; moimId: string | null } & MoimAdminCreatedRange
+  f: { view: "list" | "group" | "messenger"; targetType: MoimAdminReportTargetType | null; moimId: string | null; search?: MoimAdminReportSearch | null } & MoimAdminCreatedRange
 ): Promise<Record<MoimAdminReportStatus, number | null>> {
   const head = { count: "exact" as const, head: true as const };
+  const zero = () => Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, 0])) as Record<MoimAdminReportStatus, number | null>;
+  if (f.search?.empty) return zero();
+  let searchOr: string | null = null;
+  if (f.search) {
+    try {
+      searchOr = f.view === "messenger" ? await messengerReportSearchOr(sb, f.search) : moimReportSearchOrFilter(f.search, MOIM_REPORT_SEARCH_COLS);
+    } catch {
+      return Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, null])) as Record<MoimAdminReportStatus, number | null>;
+    }
+    if (searchOr === "") return zero();
+  }
   let roomIds: string[] | null = null;
   if (f.view === "messenger" && f.moimId) {
     try {
@@ -925,12 +1013,14 @@ export async function countAdminMoimReportTabs(
             .eq("community_messenger_rooms.owner_domain", "moim")
             .in("status", [...MOIM_ADMIN_MESSENGER_STATUS_BY_TAB[status]]);
           if (roomIds) q = q.in("room_id", roomIds.slice(0, 1000));
+          if (searchOr) q = q.or(searchOr);
           const r = await applyCreatedRange(q, f);
           return [status, r.error ? null : (r.count ?? 0)] as const;
         }
         let q = sb.from("moim_reports").select("id", head).eq("status", status);
         if (f.targetType) q = q.eq("target_type", f.targetType);
         if (f.moimId) q = q.eq("moim_id", f.moimId);
+        if (searchOr) q = q.or(searchOr);
         const r = await applyCreatedRange(q, f);
         return [status, r.error ? null : (r.count ?? 0)] as const;
       } catch {

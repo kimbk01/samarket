@@ -164,6 +164,7 @@ describe("notification item registry", () => {
     const sql = [
       "supabase/migrations/20271102030000_notification_item_sound_events.sql",
       "supabase/migrations/20271104160000_notification_item_owner_coin_withdrawal_sound.sql",
+      "supabase/migrations/20271202240100_moim_admin_close_audit_targets.sql",
     ]
       .map((f) => readFileSync(join(process.cwd(), f), "utf8"))
       .join("\n");

@@ -105,6 +105,9 @@ export const META_KIND_PREFERENCE_POLICY_OVERRIDES: Readonly<Record<string, Poli
   user_point_charge_approved: row("member", "member_financial", "mandatory", MANDATORY),
   user_point_charge_rejected: row("member", "member_financial", "mandatory", MANDATORY),
   user_point_charge_on_hold: row("member", "member_financial", "mandatory", MANDATORY),
+  // 정보 공유 4단계 C15 — 관리자 수동 지급·회수 (돈 결과 = 끌 수 없음)
+  user_point_admin_credit: row("member", "member_financial", "mandatory", MANDATORY),
+  user_point_admin_debit: row("member", "member_financial", "mandatory", MANDATORY),
 
   // Owner financial (mandatory)
   store_point_charge_approved: row("owner", "owner_financial", "mandatory", MANDATORY),

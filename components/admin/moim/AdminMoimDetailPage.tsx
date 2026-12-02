@@ -3,7 +3,7 @@
 /**
  * 모임 상세 (설계 moim §8) — 탭: 기본정보 · 멤버 · 가입신청 · 게시글 · 일정 · 앨범 · 채팅 · 신고 · 제재 · 운영기록.
  * 모든 쓰기는 사유 필수(조치 시트 2단계 확인) · 기본정보 수정은 낙관적 잠금(다른 관리자가 먼저 바꾸면 409 → 새로 불러오기).
- * 모임 삭제·복구는 최고관리자만 (버튼도 최고관리자에게만).
+ * 모임 종료는 권한 키 `moim`(위험 L2 · 사유 · 409), 모임 삭제·복구는 최고관리자만 (버튼도 최고관리자에게만).
  */
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -52,6 +52,7 @@ import {
   useMoimReasonLabel,
   moimRoleKey,
   useMoimAdminAccess,
+  useMoimAdminCanWrite,
   useMoimSettleBanner,
 } from "@/components/admin/moim/admin-moim-shared";
 import {
@@ -130,7 +131,7 @@ export function AdminMoimDetailPage({ moimId }: { moimId: string }) {
         {info.warnCount ? <AdminToneBadge tone="warning">{t(info.warnCount === 1 ? "admin_moim_warn_count_one" : "admin_moim_warn_count", { n: info.warnCount })}</AdminToneBadge> : null}
         <span className="text-[12px] text-sam-muted">{m.id}</span>
         <div className="ml-auto flex flex-wrap gap-2">
-          <LifecycleButtons moimId={m.id} status={m.status} name={m.name} onSettled={settle} />
+          <MoimLifecycleButtons moimId={m.id} status={m.status} name={m.name} updatedAt={m.updatedAt} onSettled={settle} />
         </div>
       </div>
       {bannerNode}
@@ -152,34 +153,70 @@ export function AdminMoimDetailPage({ moimId }: { moimId: string }) {
   );
 }
 
-/* ───────── 삭제 · 복구 (최고관리자) ───────── */
+/* ───────── 종료(모임 권한 · 위험 L2) · 삭제 · 복구 (최고관리자 · 위험 L3) ───────── */
 
-function LifecycleButtons({ moimId, status, name, onSettled }: { moimId: string; status: string; name: string; onSettled: (k: CommunitySheetSettle) => void }) {
+type LifecycleAction = "close" | "delete" | "restore";
+
+/**
+ * 정보 공유 설계 §5-4 「모임 목록·상세」: 수정 저장(L2) · **모임 종료(위험 L2, 사유)** · 모임 삭제(위험 L3, 이름 재입력·최고관리자).
+ * 종료 = 운영 중 모임만 · 권한 키 `moim`(로딩 중 끔) · 화면이 읽은 `updatedAt` 을 보내 다른 관리자가 먼저 바꿨으면 409(새로 불러오기).
+ */
+export function MoimLifecycleButtons({
+  moimId,
+  status,
+  name,
+  updatedAt,
+  onSettled,
+}: {
+  moimId: string;
+  status: string;
+  name: string;
+  updatedAt: string;
+  onSettled: (k: CommunitySheetSettle) => void;
+}) {
   const { t } = useI18n();
   const { isSuperAdmin } = useMoimAdminAccess();
-  const [action, setAction] = useState<"delete" | "restore" | null>(null);
-  if (!isSuperAdmin) return null;
+  const canWrite = useMoimAdminCanWrite();
+  const [action, setAction] = useState<LifecycleAction | null>(null);
+  const showClose = status === "active";
+  if (!showClose && !isSuperAdmin) return null;
+  const label = (a: LifecycleAction) => t(a === "close" ? "admin_moim_close_group" : a === "delete" ? "admin_moim_delete" : "admin_moim_restore");
+  const notice = (a: LifecycleAction) =>
+    t(a === "close" ? "admin_moim_close_group_notice" : a === "delete" ? "admin_moim_delete_notice" : "admin_moim_restore_notice");
   return (
     <>
-      {status === "deleted" ? (
-        <AdminActionButton size="sm" variant="secondary" onClick={() => setAction("restore")}>
-          {t("admin_moim_restore")}
+      {showClose ? (
+        <AdminActionButton size="sm" variant="danger" disabled={!canWrite} onClick={() => setAction("close")} data-admin-moim-close="1">
+          {t("admin_moim_close_group")}
         </AdminActionButton>
-      ) : (
-        <AdminActionButton size="sm" variant="danger" onClick={() => setAction("delete")}>
-          {t("admin_moim_delete")}
-        </AdminActionButton>
-      )}
+      ) : null}
+      {isSuperAdmin ? (
+        status === "deleted" ? (
+          <AdminActionButton size="sm" variant="secondary" onClick={() => setAction("restore")}>
+            {t("admin_moim_restore")}
+          </AdminActionButton>
+        ) : (
+          <AdminActionButton size="sm" variant="danger" onClick={() => setAction("delete")}>
+            {t("admin_moim_delete")}
+          </AdminActionButton>
+        )
+      ) : null}
       {action ? (
         <CommunityActionSheet
-          title={t(action === "delete" ? "admin_moim_delete" : "admin_moim_restore")}
+          title={label(action)}
           rows={[{ label: t("admin_moim_col_name"), value: name }]}
-          notice={t(action === "delete" ? "admin_moim_delete_notice" : "admin_moim_restore_notice")}
+          notice={notice(action)}
           reason={MOIM_ADMIN_REASON}
           retypeValue={action === "delete" ? name : undefined}
-          destructive={action === "delete"}
-          confirmLabel={t(action === "delete" ? "admin_moim_delete" : "admin_moim_restore")}
-          onSubmit={(reason) => moimAdminSend(`/api/admin/moim/moims/${encodeURIComponent(moimId)}/lifecycle`, { action, reason }, t)}
+          destructive={action !== "restore"}
+          confirmLabel={label(action)}
+          onSubmit={(reason) =>
+            moimAdminSend(
+              `/api/admin/moim/moims/${encodeURIComponent(moimId)}/lifecycle`,
+              action === "close" ? { action, reason, expectedUpdatedAt: updatedAt } : { action, reason },
+              t
+            )
+          }
           onClose={() => setAction(null)}
           onSettled={(k) => {
             setAction(null);

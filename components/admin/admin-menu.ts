@@ -995,7 +995,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "community-appeals",
             title: "",
-            path: "/admin/community/support?type=appeal",
+            // 정보 공유 어드민 4단계 C10 — 이의신청 판정 화면 (옛 `/admin/community/support?type=appeal` 은 이 화면으로 넘긴다)
+            path: "/admin/community/appeals",
+            matchPaths: ["/admin/community/support?type=appeal"],
             status: "done",
           },
           {

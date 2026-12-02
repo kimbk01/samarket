@@ -198,7 +198,7 @@ export function AdminCommunityAuditPage() {
       >
         <CommunityTable head={[t("admin_community_audit_col_time_pht"), t("admin_community_audit_col_actor"), t("admin_community_audit_col_target"), t("admin_community_audit_col_action"), t("admin_community_audit_col_reason"), ""]}>
           {rows.map((r) => {
-            const href = communityAuditTargetHref(r.targetType, r.targetId);
+            const href = communityAuditTargetHref(r.targetType, r.targetId, r.after);
             const open = openId === r.id;
             return (
               <Fragment key={r.id}>

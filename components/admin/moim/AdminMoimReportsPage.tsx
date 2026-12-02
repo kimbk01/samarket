@@ -6,6 +6,7 @@
  * M6: 모임 채팅방 메신저 신고 보기(설계 P11 — 읽기 전용, 처리는 기존 메신저 신고 화면).
  * 정보 공유 단독 운영 2단계: 기간(PHT 날짜 from/to, 접수 시각) 필터(E11) · 상태 탭 서버 건수(E10) ·
  * 행 전체를 누르면 상세 시트가 바로 열린다(§5-4 「행: 상세」 — 로컬 상태로 먼저 열고 주소는 `history.replaceState(null, …)` 로 맞춤).
+ * 정보 공유 4단계 C12: 검색(모임 이름 · 신고자 · 신고 ID — 서버 `q`, 목록·묶음·메신저 보기·탭 건수 같은 조건).
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -165,7 +166,7 @@ export function AdminMoimReportsPage({ scopeTabs = null }: { scopeTabs?: ReactNo
         />
       }
       filterBar={
-        <CommunityFilterBar lq={q} showSearch={false} pending={state.status === "loading"}>
+        <CommunityFilterBar lq={q} searchPlaceholder={t("admin_moim_report_search_placeholder")} pending={state.status === "loading"}>
           {view === "messenger" ? null : (
             <CommunityFilterField label={t("admin_moim_col_target")}>
               <CommunitySelect

@@ -119,7 +119,10 @@ describe("community metric registry ↔ page filter contract (D)", () => {
       resolve(process.cwd(), "supabase/migrations/20270521121200_community_admin_read_rpcs.sql"),
       "utf8"
     );
-    for (const t of COMMUNITY_AUDIT_TARGET_TYPES) expect(sql).toContain(`'${t}'`);
+    // 최신 helper 정의 (정보 공유 4단계 C14 — 모임·포인트 정책 대상 추가) 가 TS 목록을 모두 담는다
+    const latest = readFileSync(resolve(process.cwd(), "supabase/migrations/20271202240100_moim_admin_close_audit_targets.sql"), "utf8");
+    const latestFn = latest.slice(latest.indexOf("function public.admin_community_is_audit_target"));
+    for (const t of COMMUNITY_AUDIT_TARGET_TYPES) expect(latestFn).toContain(`'${t}'`);
     expect(isCommunityAuditTargetType("community_import_job")).toBe(true);
     expect(isCommunityAuditTargetType("community_messenger_room")).toBe(false);
     expect(communityAuditTargetOrFilter()).toContain("target_type.like.community_import*");
