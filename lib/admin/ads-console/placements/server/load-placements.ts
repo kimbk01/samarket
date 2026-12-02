@@ -245,6 +245,7 @@ export async function loadPlacements(sb: SupabaseClient, nowMs: number = Date.no
     endAt: r.end_at,
     imageUrl: r.image_path ? sb.storage.from(LAUNCH_INTRO_PUBLIC_BUCKET).getPublicUrl(r.image_path).data.publicUrl : null,
     updatedAt: r.updated_at,
+    locale: r.locale,
   }));
 
   // ── 홈 배너 (저장값이 없으면 앱 기본값 — 운영 배너가 아니다) ──

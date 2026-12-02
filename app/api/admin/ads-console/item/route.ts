@@ -19,6 +19,7 @@ import { isAdsConsoleKind } from "@/lib/admin/ads-console/types";
 import { loadAdsConsoleExtendLimit } from "@/lib/admin/ads-console/server/extend-limit-server";
 import { loadDeliveryAdPaidExtensionEnabled } from "@/lib/stores/advertising/delivery-ad-paid-extension-enabled";
 import { attachAdsConsoleDeliveryVersions } from "@/lib/admin/ads-console/server/list-delivery-versions";
+import { attachAdsConsoleIntroLocales } from "@/lib/admin/ads-console/server/list-intro-locales";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
     const marked = loadedRow ? await markPopupReviewRow(sb, loadedRow) : null;
     if (!marked) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     // DIPICK 판(동시 처리 보호) + 노출 막힘 이유 — 목록과 같은 함수 (광고 감사 2026-12-01)
-    const [row] = await attachAdsConsoleDeliveryVersions(sb, [marked]);
+    const [row] = await attachAdsConsoleIntroLocales(sb, await attachAdsConsoleDeliveryVersions(sb, [marked]));
     if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
     const version = row.version ?? null;
 
