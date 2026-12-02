@@ -27,6 +27,8 @@ export const ADMIN_SETTING_SHARED_KEYS = [
   "startup_config_v1",
   "launch_intro_pool_policy_v1",
   "trade_detail_ops",
+  /** 커뮤니티 운영 설정 — 새 글쓰기 편집기 판정(`/api/philife/write-editor-mode`)이 읽는다 (정보 공유 6단계 F7) */
+  "community_feed_ops",
 ] as const;
 
 export type AdminSettingSharedKey = (typeof ADMIN_SETTING_SHARED_KEYS)[number];

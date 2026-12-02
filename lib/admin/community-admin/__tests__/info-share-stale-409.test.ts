@@ -122,8 +122,10 @@ describe("정보 공유 409 stale — 조건부 쓰기 0행", () => {
 
   it("섹션 수정 저장: 조건부 UPDATE 0행 → 409 stale", async () => {
     handler = (c) => {
-      if (c.table === "community_sections" && c.op === "select") {
-        return { data: { id: "s1", name: "동네", slug: "dongnae", sort_order: 0, is_active: true }, error: null };
+      // 피드 섹션 해석(slug 로 조회)은 기본 dongnae 행이 없다고 둔다 — 수정 대상은 id 로 조회
+      if (c.table === "community_sections" && c.op === "select" && filterValue(c, "eq", "id") === "s1") {
+        // 앱 피드가 쓰지 않는 섹션 (피드 섹션은 F4 보호로 409 section_used_by_feed — 별도 시험)
+        return { data: { id: "s1", name: "행사", slug: "events", sort_order: 0, is_active: true }, error: null };
       }
       if (c.table === "community_sections" && c.op === "update") return { data: null, error: null };
       return { data: null, error: null };

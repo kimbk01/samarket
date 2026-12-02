@@ -3,10 +3,7 @@
  * `listQueryKey`·`listNeighborhoodFeed` 를 공유해( runSingleFlight ) 이중 히트를 줄인다.
  */
 import { runSingleFlight } from "@/lib/http/run-single-flight";
-import {
-  getPhilifeShowAllFeedTabServer,
-  getPhilifeShowNeighborOnlyFilterServer,
-} from "@/lib/community-feed/philife-neighborhood-section";
+import { getPhilifeShowNeighborOnlyFilterServer } from "@/lib/community-feed/philife-neighborhood-section";
 import {
   buildPhilifeFeedChipsFromTopics,
   buildPhilifeWriteTopicOptionsFromTopics,
@@ -81,17 +78,13 @@ export async function resolvePhilifeGlobalFeedInitialForRsc(
     if (category && !isPhilifeFeedCategorySlugAllowedByTopics(topics, category)) {
       throw new Error("invalid_category");
     }
-    const [showAllFeedTab, showNeighborOnlyFilter] = await Promise.all([
-      getPhilifeShowAllFeedTabServer(),
-      getPhilifeShowNeighborOnlyFilterServer(),
-    ]);
+    const showNeighborOnlyFilter = await getPhilifeShowNeighborOnlyFilterServer();
     const feedChips = topics.length > 0 ? buildPhilifeFeedChipsFromTopics(topics) : [];
     const writeTopics = topics.length > 0 ? buildPhilifeWriteTopicOptionsFromTopics(topics) : [];
     const topicOptionsSeed: PhilifeNeighborhoodTopicOptionsJson = {
       ok: true,
       feedChips,
       writeTopics,
-      showAllFeedTab,
       showNeighborOnlyFilter,
       source: "rsc_seed",
     };

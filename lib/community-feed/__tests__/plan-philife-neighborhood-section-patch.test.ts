@@ -14,57 +14,50 @@ const routeSrc = readFileSync(
   "utf8"
 );
 
-describe("show_all_feed_tab PATCH writer isolation", () => {
-  it("CASE A: show_all_feed_tab alone is not writable (not persisted)", () => {
-    expect(planPhilifeNeighborhoodSectionPatch({ show_all_feed_tab: true })).toEqual({
+describe("「관심이웃만 보기」 PATCH 계획 — 옛 show_all_feed_tab 제거 (정보 공유 6단계 F3)", () => {
+  it("show_neighbor_only_filter 가 없으면 거부 (옛 show_all_feed_tab 만 보내도 거부)", () => {
+    expect(planPhilifeNeighborhoodSectionPatch({})).toEqual({ ok: false, error: "show_neighbor_only_filter_required" });
+    expect(planPhilifeNeighborhoodSectionPatch({ show_all_feed_tab: true } as never)).toEqual({
       ok: false,
-      error: "show_all_feed_tab_not_writable",
-    });
-    expect(planPhilifeNeighborhoodSectionPatch({ show_all_feed_tab: false })).toEqual({
-      ok: false,
-      error: "show_all_feed_tab_not_writable",
+      error: "show_neighbor_only_filter_required",
     });
   });
 
-  it("CASE B: reader/payload compatibility — showAllFeedTab still voided, nav unchanged", () => {
+  it("show_neighbor_only_filter 만 저장 — 옛 키는 계획에 없다", () => {
+    expect(planPhilifeNeighborhoodSectionPatch({ show_neighbor_only_filter: false })).toEqual({
+      ok: true,
+      write: { show_neighbor_only_filter: false },
+    });
+    expect(
+      planPhilifeNeighborhoodSectionPatch({ show_all_feed_tab: false, show_neighbor_only_filter: true } as never)
+    ).toEqual({ ok: true, write: { show_neighbor_only_filter: true } });
+  });
+
+  it("코드에 show_all_feed_tab 읽기·쓰기·응답이 남아 있지 않다 (DB 옛 키는 병합 저장이 그대로 둔다)", () => {
+    const files = [
+      "app/api/admin/community/philife-neighborhood-section/route.ts",
+      "app/api/philife/neighborhood-topic-options/route.ts",
+      "lib/community-feed/philife-neighborhood-section.ts",
+      "lib/philife/neighborhood-topic-options-contract.ts",
+      "lib/philife/philife-feed-chips-from-topic-options.ts",
+      "lib/philife/resolve-philife-global-feed-initial-rsc.ts",
+      "lib/community/resolve-initial-community-feed-snapshot.ts",
+    ];
+    for (const f of files) {
+      const src = readFileSync(join(process.cwd(), f), "utf8");
+      expect(src, f).not.toMatch(/show_all_feed_tab|showAllFeedTab|ShowAllFeedTab/);
+    }
+    expect(routeSrc).toContain("planPhilifeNeighborhoodSectionPatch");
+    expect(routeSrc).toContain("...prev,");
+  });
+
+  it("주제 칩·nav 는 그대로 (전체 탭 설정 없이)", () => {
     const chips = buildFeedChipsFromPhilifeTopicOptionsJson({
       ok: true,
-      showAllFeedTab: false,
       feedChips: [{ slug: "phlifee", name: "필라이프" }],
       writeTopics: [],
     }).chips;
-    const nav = composeCommunityNavItems(chips).map((i) => i.kind);
-    expect(nav).toEqual(["topic", "local"]);
-    expect(routeSrc).toContain("getPhilifeShowAllFeedTabServer");
-    expect(routeSrc).toContain("show_all_feed_tab: show");
-  });
-
-  it("CASE C: show_neighbor_only_filter remains writable; mixed body ignores show_all_feed_tab", () => {
-    expect(
-      planPhilifeNeighborhoodSectionPatch({
-        show_neighbor_only_filter: false,
-      })
-    ).toEqual({
-      ok: true,
-      write: { show_neighbor_only_filter: false },
-      ignoredShowAllFeedTab: false,
-    });
-    expect(
-      planPhilifeNeighborhoodSectionPatch({
-        show_all_feed_tab: true,
-        show_neighbor_only_filter: true,
-      })
-    ).toEqual({
-      ok: true,
-      write: { show_neighbor_only_filter: true },
-      ignoredShowAllFeedTab: true,
-    });
-  });
-
-  it("route PATCH uses planner and never assigns show_all_feed_tab into value_json", () => {
-    expect(routeSrc).toContain("planPhilifeNeighborhoodSectionPatch");
-    expect(routeSrc).not.toMatch(/value_json\.show_all_feed_tab\s*=/);
-    expect(routeSrc).not.toMatch(/show_all_feed_tab:\s*body\.show_all_feed_tab/);
+    expect(composeCommunityNavItems(chips).map((i) => i.kind)).toEqual(["topic", "local"]);
   });
 
   it("product feed plans unchanged (Latest|Popular/Topic/Local + allSort)", () => {

@@ -53,11 +53,10 @@ describe("first-html + single snapshot boot", () => {
     });
   });
 
-  it("always boots to all topics when no explicit category (even if all tab admin flag is off)", () => {
+  it("always boots to all topics when no explicit category ", () => {
     expect(
       resolveCommunityFeedBootSelection("", {
         ok: true,
-        showAllFeedTab: false,
         feedChips: [
           {
             slug: "recommended",
@@ -80,7 +79,6 @@ describe("first-html + single snapshot boot", () => {
     expect(
       resolveCommunityFeedBootSelection("daily", {
         ok: true,
-        showAllFeedTab: false,
         feedChips: [{ slug: "philippines", name: "필리핀생활" }],
         writeTopics: [],
       })
@@ -93,13 +91,11 @@ describe("first-html + single snapshot boot", () => {
   it("treats same topic authority payload as equal even with new object identity", () => {
     const a = {
       ok: true,
-      showAllFeedTab: false,
       feedChips: [{ slug: "philippines", name: "필리핀생활" }],
       writeTopics: [],
     };
     const b = {
       ok: true,
-      showAllFeedTab: false,
       feedChips: [{ slug: "philippines", name: "필리핀생활" }],
       writeTopics: [],
     };
@@ -112,32 +108,14 @@ describe("first-html + single snapshot boot", () => {
     ).toBe(false);
   });
 
-  it("treats showAllFeedTab-only difference as same authority (bridge, not decision)", () => {
-    const a = {
-      ok: true,
-      showAllFeedTab: false,
-      feedChips: [{ slug: "philippines", name: "필리핀생활" }],
-      writeTopics: [],
-    };
-    const b = {
-      ok: true,
-      showAllFeedTab: true,
-      feedChips: [{ slug: "philippines", name: "필리핀생활" }],
-      writeTopics: [],
-    };
-    expect(isSameCommunityTopicOptionsAuthority(a, b)).toBe(true);
-  });
-
   it("treats same slug with different display name as different authority (Admin rename)", () => {
     const a = {
       ok: true,
-      showAllFeedTab: false,
       feedChips: [{ slug: "qa-topic", name: "QA IA", name_en: "QA IA" }],
       writeTopics: [],
     };
     const b = {
       ok: true,
-      showAllFeedTab: false,
       feedChips: [{ slug: "qa-topic", name: "QA IA 2", name_en: "QA IA" }],
       writeTopics: [],
     };
@@ -147,13 +125,11 @@ describe("first-html + single snapshot boot", () => {
   it("treats same slug+name+name_en as same authority", () => {
     const a = {
       ok: true,
-      showAllFeedTab: true,
       feedChips: [{ slug: "qa-topic", name: "QA IA", name_en: "QA" }],
       writeTopics: [],
     };
     const b = {
       ok: true,
-      showAllFeedTab: true,
       feedChips: [{ slug: "qa-topic", name: "QA IA", name_en: "QA" }],
       writeTopics: [],
     };

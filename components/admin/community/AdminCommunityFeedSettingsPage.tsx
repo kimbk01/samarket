@@ -1,6 +1,7 @@
 "use client";
 
 /**
+ * 피드·글쓰기 설정 — 금칙어·글자 수·도배 + 관심이웃 필터(F2) + 새 글쓰기 편집기(F7) (정보 공유 6단계 · 설계 §5-4).
  * 커뮤니티 운영 설정 (설계 §C-22). 불러오기 실패 = 오류 상태(무한 로딩 없음) · 바뀐 항목만 보내 현재값과 병합(C-29) ·
  * 「설정 저장」 L1 (변경 항목 요약) · expectedUpdatedAt CAS (409 → 최신값 다시 불러오기) · 결과 배너(alert 없음).
  */
@@ -19,19 +20,35 @@ import type { CommunityFeedOps } from "@/lib/community-feed/community-ops-settin
 import { BASELINE_BANNED_TERMS } from "@/lib/community-feed/banned-word-match";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
+import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
+import type { CommunityWriteEditorRollout } from "@/lib/philife/write-editor/write-editor-flag";
 
 /** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
 type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
-type NumKey = Exclude<keyof CommunityFeedOps, "banned_words">;
+type NumKey = Exclude<keyof CommunityFeedOps, "banned_words" | "write_editor_rollout">;
+/** 「관심이웃만 보기」 = 다른 설정 행(`philife_neighborhood_section`) — 같은 「설정 저장」·변경 요약에 묶는다 (F2) */
+type ChangeKey = keyof CommunityFeedOps | "show_neighbor_only_filter";
+type NeighborState = { saved: boolean; value: boolean; updatedAt: string | null };
 
-const FIELD_LABEL: Record<keyof CommunityFeedOps, MessageKey> = {
+const EDITOR_OPTIONS: readonly CommunityWriteEditorRollout[] = ["off", "admin", "on"];
+const EDITOR_LABEL: Record<CommunityWriteEditorRollout, MessageKey> = {
+  off: "admin_info_share_p_editor_off",
+  admin: "admin_info_share_p_editor_admin",
+  on: "admin_info_share_p_editor_on",
+};
+
+const FIELD_LABEL: Record<ChangeKey, MessageKey> = {
   banned_words: "admin_community_settings_field_banned_words",
   max_title_length: "admin_community_settings_field_max_title_length",
   max_content_length: "admin_community_settings_field_max_content_length",
   max_comment_length: "admin_community_settings_field_max_comment_length",
   max_posts_per_day: "admin_community_settings_field_max_posts_per_day",
   min_comment_interval_sec: "admin_community_settings_field_min_comment_interval_sec",
+  write_editor_rollout: "admin_info_share_p_field_editor",
+  show_neighbor_only_filter: "admin_info_share_p_field_neighbor_filter",
 };
+
+const NEIGHBOR_API = "/api/admin/community/philife-neighborhood-section";
 
 const STALE: MessageKey = "admin_info_share_c_stale_reloaded";
 
@@ -64,6 +81,7 @@ export function AdminCommunityFeedSettingsPage() {
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
   const [ops, setOps] = useState<CommunityFeedOps | null>(null);
   const [bannedText, setBannedText] = useState("");
+  const [neighbor, setNeighbor] = useState<NeighborState | null>(null);
   const [banner, setBanner] = useState<Banner>(null);
 
   const apply = useCallback((s: CommunityFeedOps, at: string | null) => {
@@ -77,12 +95,25 @@ export function AdminCommunityFeedSettingsPage() {
     setLoading(true);
     setLoadErr(null);
     try {
-      const res = await fetch("/api/admin/community/settings", { credentials: "include", cache: "no-store" });
+      const [res, resN] = await Promise.all([
+        fetch("/api/admin/community/settings", { credentials: "include", cache: "no-store" }),
+        fetch(NEIGHBOR_API, { credentials: "include", cache: "no-store" }),
+      ]);
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; settings?: CommunityFeedOps; updatedAt?: string | null; error?: string };
+      const jn = (await resN.json().catch(() => ({}))) as {
+        ok?: boolean;
+        show_neighbor_only_filter?: boolean;
+        updatedAt?: string | null;
+        error?: string;
+      };
       if (!res.ok || !j.ok || !j.settings) {
         setLoadErr({ code: j.error ?? "load_failed", status: res.status });
+      } else if (!resN.ok || !jn.ok) {
+        setLoadErr({ code: jn.error ?? "load_failed", status: resN.status });
       } else {
         apply(j.settings, j.updatedAt ?? null);
+        const v = jn.show_neighbor_only_filter !== false;
+        setNeighbor({ saved: v, value: v, updatedAt: jn.updatedAt ?? null });
       }
     } catch {
       setLoadErr({ code: "network_error", status: 0 });
@@ -96,25 +127,36 @@ export function AdminCommunityFeedSettingsPage() {
   }, [load]);
 
   const changed = useMemo(() => {
-    if (!ops || !saved) return [] as (keyof CommunityFeedOps)[];
-    const out: (keyof CommunityFeedOps)[] = [];
+    if (!ops || !saved) return [] as ChangeKey[];
+    const out: ChangeKey[] = [];
     if (JSON.stringify(parseWords(bannedText)) !== JSON.stringify(saved.banned_words)) out.push("banned_words");
-    for (const k of Object.keys(FIELD_LABEL) as (keyof CommunityFeedOps)[]) {
-      if (k !== "banned_words" && ops[k] !== saved[k]) out.push(k);
+    for (const k of Object.keys(FIELD_LABEL) as ChangeKey[]) {
+      if (k === "banned_words" || k === "show_neighbor_only_filter") continue;
+      if (ops[k] !== saved[k]) out.push(k);
     }
+    if (neighbor && neighbor.value !== neighbor.saved) out.push("show_neighbor_only_filter");
     return out;
-  }, [ops, saved, bannedText]);
+  }, [ops, saved, bannedText, neighbor]);
+
+  const onOff = (v: boolean) => tr(v ? "admin_info_share_p_value_on" : "admin_info_share_p_value_off");
 
   async function onSave(e: React.FormEvent) {
     e.preventDefault();
     if (!ops || !saved || changed.length === 0) return;
     const words = parseWords(bannedText);
     const summary = changed
-      .map((k) =>
-        k === "banned_words"
-          ? tr("admin_community_settings_banned_change", { from: saved.banned_words.length, to: words.length })
-          : `${tr(FIELD_LABEL[k])}: ${formatAdminDecimal(saved[k as NumKey])} → ${formatAdminDecimal(ops[k as NumKey])}`
-      )
+      .map((k) => {
+        if (k === "banned_words") {
+          return tr("admin_community_settings_banned_change", { from: saved.banned_words.length, to: words.length });
+        }
+        if (k === "write_editor_rollout") {
+          return `${tr(FIELD_LABEL[k])}: ${tr(EDITOR_LABEL[saved.write_editor_rollout])} → ${tr(EDITOR_LABEL[ops.write_editor_rollout])}`;
+        }
+        if (k === "show_neighbor_only_filter") {
+          return `${tr(FIELD_LABEL[k])}: ${onOff(neighbor?.saved ?? true)} → ${onOff(neighbor?.value ?? true)}`;
+        }
+        return `${tr(FIELD_LABEL[k])}: ${formatAdminDecimal(saved[k as NumKey])} → ${formatAdminDecimal(ops[k as NumKey])}`;
+      })
       .join("\n");
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
@@ -124,33 +166,72 @@ export function AdminCommunityFeedSettingsPage() {
       confirmLabel: tr("admin_community_settings_save_btn"),
     });
     if (!confirmed.ok) return;
+    const opsKeys = changed.filter((k): k is keyof CommunityFeedOps => k !== "show_neighbor_only_filter");
+    const neighborChanged = changed.includes("show_neighbor_only_filter");
+    const appCaches: unknown[] = [];
     setSaving(true);
     try {
-      const patch: Record<string, unknown> = { expectedUpdatedAt: updatedAt };
-      for (const k of changed) patch[k] = k === "banned_words" ? words : ops[k];
-      const res = await fetch("/api/admin/community/settings", {
-        method: "PUT",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
-      });
-      const j = (await res.json().catch(() => ({}))) as {
-        ok?: boolean;
-        error?: string;
-        settings?: CommunityFeedOps;
-        updatedAt?: string | null;
-      };
-      if (res.status === 409 && j.settings) {
-        apply(j.settings, j.updatedAt ?? null);
-        setBanner({ ok: true, tone: "warning", message: tr(STALE) });
-        return;
+      if (opsKeys.length > 0) {
+        const patch: Record<string, unknown> = { expectedUpdatedAt: updatedAt };
+        for (const k of opsKeys) patch[k] = k === "banned_words" ? words : ops[k];
+        const res = await fetch("/api/admin/community/settings", {
+          method: "PUT",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+        const j = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          settings?: CommunityFeedOps;
+          updatedAt?: string | null;
+          app_cache?: unknown;
+        };
+        if (res.status === 409 && j.settings) {
+          apply(j.settings, j.updatedAt ?? null);
+          setBanner({ ok: true, tone: "warning", message: tr(STALE) });
+          return;
+        }
+        if (!res.ok || !j.ok) {
+          setBanner({ ok: false, code: settingsErrorText(j.error ?? "", tr) });
+          return;
+        }
+        if (j.settings) apply(j.settings, j.updatedAt ?? null);
+        appCaches.push(j.app_cache);
       }
-      if (!res.ok || !j.ok) {
-        setBanner({ ok: false, code: settingsErrorText(j.error ?? "", tr) });
-        return;
+      if (neighborChanged && neighbor) {
+        const res = await fetch(NEIGHBOR_API, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ show_neighbor_only_filter: neighbor.value, expectedUpdatedAt: neighbor.updatedAt }),
+        });
+        const j = (await res.json().catch(() => ({}))) as {
+          ok?: boolean;
+          error?: string;
+          show_neighbor_only_filter?: boolean;
+          updatedAt?: string | null;
+          app_cache?: unknown;
+        };
+        if (res.status === 409 && j.error === "stale") {
+          const v = j.show_neighbor_only_filter !== false;
+          setNeighbor({ saved: v, value: v, updatedAt: j.updatedAt ?? null });
+          setBanner({ ok: true, tone: "warning", message: tr(STALE) });
+          return;
+        }
+        if (!res.ok || !j.ok) {
+          const reason = settingsErrorText(j.error ?? "", tr);
+          setBanner({ ok: false, code: opsKeys.length > 0 ? tr("admin_info_share_p_partial_failed", { reason }) : reason });
+          return;
+        }
+        const v = j.show_neighbor_only_filter !== false;
+        setNeighbor({ saved: v, value: v, updatedAt: j.updatedAt ?? null });
+        appCaches.push(j.app_cache);
       }
-      if (j.settings) apply(j.settings, j.updatedAt ?? null);
-      setBanner({ ok: true, message: tr("admin_community_settings_saved", { n: changed.length }) });
+      const allCleared = appCaches.length > 0 && appCaches.every((c) => c === "cleared");
+      setBanner(
+        infoShareAppCacheBanner(tr("admin_community_settings_saved", { n: changed.length }), allCleared ? "cleared" : "failed", tr)
+      );
     } catch {
       setBanner({ ok: false, code: settingsErrorText("network_error", tr) });
     } finally {
@@ -240,6 +321,51 @@ export function AdminCommunityFeedSettingsPage() {
               {num("min_comment_interval_sec", 0, 86400, 0)}
             </div>
             <p className="sam-text-xxs text-sam-muted">{tr("admin_community_feed_settings_zero_unlimited")}</p>
+            <p className="sam-text-xxs text-sam-muted">{tr("admin_info_share_p_ops_delay_note")}</p>
+          </div>
+        </AdminCard>
+
+        {/* 관심이웃 필터 — 앱 피드 「관심이웃 글만 보기」 띠 켜기·끄기 (정보 공유 6단계 F2) */}
+        <AdminCard titleKey="admin_info_share_p_section_filter">
+          <div className="max-w-xl space-y-1 text-[13px]">
+            <label className="flex cursor-pointer items-center gap-2 text-sam-fg">
+              <input
+                type="checkbox"
+                checked={neighbor?.value ?? true}
+                disabled={!neighbor}
+                onChange={(e) => neighbor && setNeighbor({ ...neighbor, value: e.target.checked })}
+                data-info-share-neighbor-filter="1"
+              />
+              {tr("admin_info_share_p_neighbor_filter_label")}
+            </label>
+            <p className="sam-text-xxs text-sam-muted">{tr("admin_info_share_p_neighbor_filter_hint")}</p>
+          </div>
+        </AdminCard>
+
+        {/* 편집기 — 새 글쓰기 편집기 스위치 (정보 공유 6단계 F7 · env off·on 이 우선) */}
+        <AdminCard titleKey="admin_info_share_p_section_editor">
+          <div className="max-w-xl space-y-1 text-[13px]">
+            <label className="flex flex-col gap-1">
+              <span className="text-sam-muted">{tr("admin_info_share_p_field_editor")}</span>
+              <select
+                className="rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-sam-fg"
+                value={ops.write_editor_rollout}
+                onChange={(e) =>
+                  setOps({
+                    ...ops,
+                    write_editor_rollout: EDITOR_OPTIONS.find((o) => o === e.target.value) ?? ops.write_editor_rollout,
+                  })
+                }
+                data-info-share-editor-rollout="1"
+              >
+                {EDITOR_OPTIONS.map((o) => (
+                  <option key={o} value={o}>
+                    {tr(EDITOR_LABEL[o])}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="sam-text-xxs text-sam-muted">{tr("admin_info_share_p_editor_override_note")}</p>
           </div>
         </AdminCard>
 
@@ -247,7 +373,10 @@ export function AdminCommunityFeedSettingsPage() {
           <AdminActionButton
             variant="neutral"
             disabled={saving || changed.length === 0}
-            onClick={() => saved && apply(saved, updatedAt)}
+            onClick={() => {
+              if (saved) apply(saved, updatedAt);
+              if (neighbor) setNeighbor({ ...neighbor, value: neighbor.saved });
+            }}
           >
             {tr("admin_community_feed_settings_cancel")}
           </AdminActionButton>

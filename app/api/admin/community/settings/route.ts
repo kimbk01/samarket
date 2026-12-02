@@ -9,6 +9,8 @@ import {
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { COMMUNITY_FEED_OPS_KEY, mergeCommunityFeedOps } from "@/lib/community-feed/community-ops-settings";
+import { invalidateAdminSettingSharedCache } from "@/lib/admin-settings/admin-setting-shared-cache.server";
+import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -129,6 +131,7 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    invalidateAdminSettingSharedCache(COMMUNITY_FEED_OPS_KEY);
     const audit = await appendCommunityAdminAudit(sb, req, {
       actorId: gate.userId,
       targetType: "community_settings",
@@ -142,6 +145,8 @@ export async function PUT(req: NextRequest) {
       settings: merged,
       updatedAt: nowIso,
       changedFields: diff.changed,
+      /** 앱 캐시 비우기 결과 — 화면 배너 「앱 반영 완료」 판정 (정보 공유 6단계 F6) */
+      app_cache: clearInfoShareAppCaches({ settingKeys: [COMMUNITY_FEED_OPS_KEY], feedOps: true }),
       ...(audit.ok ? {} : { audit_warning: "audit_failed" }),
     });
   } catch (e) {

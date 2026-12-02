@@ -74,7 +74,7 @@ export type CommunityFeedBootSelection = {
 
 /**
  * URL category 가 있으면 그것이 권한이다.
- * category 가 없으면 항상 홈(`""`) — `showAllFeedTab=false` 여도 첫 주제를 강제하지 않는다.
+ * category 가 없으면 항상 홈(`""`) — 첫 주제를 강제하지 않는다.
  */
 export function resolveCommunityFeedBootSelection(
   categoryRaw: string,
@@ -101,7 +101,6 @@ export function isSameCommunityTopicOptionsAuthority(
 ): boolean {
   if (a == null && b == null) return true;
   if (a == null || b == null) return false;
-  /** `showAllFeedTab` is bridge-only under Community Nav SSOT — do not treat as authority. */
   if ((a.showNeighborOnlyFilter !== false) !== (b.showNeighborOnlyFilter !== false)) return false;
   const ac = buildFeedChipsFromPhilifeTopicOptionsJson(a).chips;
   const bc = buildFeedChipsFromPhilifeTopicOptionsJson(b).chips;

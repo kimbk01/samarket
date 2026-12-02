@@ -4,7 +4,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
-import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
+import { getPhilifeNeighborhoodSectionResolvedServer } from "@/lib/community-feed/philife-neighborhood-section";
+import { SECTION_USED_BY_FEED_ERROR, sectionChangeBlockedByFeed } from "@/lib/community-feed/section-feed-dependency";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,6 +23,15 @@ function readExpectedUpdatedAt(body: Record<string, unknown> | null | undefined)
 }
 
 const staleResponse = () => NextResponse.json({ ok: false, error: "stale" }, { status: 409 });
+
+/** 앱 피드가 쓰는 섹션 slug 후보 — 관리자 경로라 설정을 DB 에서 직접 읽는다 (정보 공유 6단계 F4) */
+async function feedSectionSlugs(sb: SupabaseClient): Promise<string[]> {
+  const r = await getPhilifeNeighborhoodSectionResolvedServer(sb, undefined, { fresh: true });
+  return [r.slug, r.topicsAdminCandidateSlug ?? ""].filter(Boolean);
+}
+
+const usedByFeedResponse = () =>
+  NextResponse.json({ ok: false, error: SECTION_USED_BY_FEED_ERROR }, { status: 409 });
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const gate = await requireCommunityAdmin("content");
@@ -60,6 +72,19 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   try {
     const sb = getSupabaseServer();
     const { data: before } = await sb.from("community_sections").select("id, name, slug, sort_order, is_active").eq("id", sid).maybeSingle();
+    /** 섹션 보호 (F4) — 앱 피드가 쓰는 섹션은 slug 변경·끄기 금지 */
+    if (
+      before &&
+      ("slug" in patch || patch.is_active === false) &&
+      sectionChangeBlockedByFeed({
+        currentSlug: (before as { slug?: string }).slug,
+        feedSectionSlugs: await feedSectionSlugs(sb as SupabaseClient),
+        nextSlug: newSlug ?? null,
+        nextActive: typeof patch.is_active === "boolean" ? (patch.is_active as boolean) : null,
+      })
+    ) {
+      return usedByFeedResponse();
+    }
     // 조건부 UPDATE — 화면 버전이 왔으면 같은 버전일 때만 바꾼다 (읽고 비교만 하지 않는다).
     let q = sb.from("community_sections").update(patch).eq("id", sid);
     if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
@@ -90,8 +115,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       before: beforeRow ? Object.fromEntries(Object.keys(patch).map((k) => [k, beforeRow[k] ?? null])) : null,
       after: Object.fromEntries(Object.keys(patch).map((k) => [k, afterRow[k] ?? null])),
     });
-    invalidateAllCommunityPostDetailSharedCache();
-    return NextResponse.json({ ok: true, section: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+    const app_cache = clearInfoShareAppCaches();
+    return NextResponse.json({ ok: true, section: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
   }
@@ -126,6 +151,16 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       .select("id, name, slug, sort_order, is_active")
       .eq("id", sid)
       .maybeSingle();
+    if (
+      beforeDel &&
+      sectionChangeBlockedByFeed({
+        currentSlug: (beforeDel as { slug?: string }).slug,
+        feedSectionSlugs: await feedSectionSlugs(sb as SupabaseClient),
+        deleting: true,
+      })
+    ) {
+      return usedByFeedResponse();
+    }
     if (expectedUpdatedAt) {
       // 조건부 DELETE — 화면이 읽은 버전일 때만 지운다. 0행이면 다른 관리자가 먼저 바꿨거나 지웠다.
       const { data: deleted, error } = await sb
@@ -152,8 +187,8 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       before: (beforeDel ?? null) as Record<string, unknown> | null,
       after: null,
     });
-    invalidateAllCommunityPostDetailSharedCache();
-    return NextResponse.json({ ok: true, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+    const app_cache = clearInfoShareAppCaches();
+    return NextResponse.json({ ok: true, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
   }

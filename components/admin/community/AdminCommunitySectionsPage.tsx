@@ -20,6 +20,7 @@ import type { CommunitySectionAdminRow } from "@/lib/community-feed/types";
 import { normalizeFeedSlug, normalizeSectionSlug } from "@/lib/community-feed/constants";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
+import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
 
 /** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
 type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
@@ -32,6 +33,9 @@ function sectionErrorText(code: unknown, t: (key: MessageKey) => string): string
       return t("admin_community_sections_err_slug_duplicate");
     case "section_has_posts":
       return t("admin_community_sections_err_has_posts");
+    /** 앱 피드가 쓰는 섹션 — slug 변경·끄기·삭제 금지 (정보 공유 6단계 F4) */
+    case "section_used_by_feed":
+      return t("admin_info_share_p_err_section_used_by_feed");
     case "unknown_or_inactive_section":
       return t("admin_community_sections_err_inactive");
     case "name_required":
@@ -144,7 +148,7 @@ export function AdminCommunitySectionsPage({
         fail(j.error);
         return false;
       }
-      setBanner({ ok: true, message: t("admin_community_sections_philife_saved") });
+      setBanner(infoShareAppCacheBanner(t("admin_community_sections_philife_saved"), j.app_cache, t));
       return true;
     });
   };
@@ -199,7 +203,7 @@ export function AdminCommunitySectionsPage({
       fail(j.error);
       return false;
     }
-    setBanner({ ok: true, message: okMessage });
+    setBanner(infoShareAppCacheBanner(okMessage, j.app_cache, t));
     return true;
   };
 
@@ -263,7 +267,7 @@ export function AdminCommunitySectionsPage({
         fail(j.error);
         return false;
       }
-      setBanner({ ok: true, message: t("admin_community_sections_deleted") });
+      setBanner(infoShareAppCacheBanner(t("admin_community_sections_deleted"), j.app_cache, t));
       return true;
     });
 

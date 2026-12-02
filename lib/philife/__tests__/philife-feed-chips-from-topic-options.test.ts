@@ -5,7 +5,6 @@ describe("buildFeedChipsFromPhilifeTopicOptionsJson", () => {
   it("returns content topics only (no All/Home chip)", () => {
     const { chips } = buildFeedChipsFromPhilifeTopicOptionsJson({
       ok: true,
-      showAllFeedTab: false,
       feedChips: [
         { slug: "philippines", name: "필리핀생활" },
         { slug: "daily", name: "일상생활" },
@@ -18,7 +17,6 @@ describe("buildFeedChipsFromPhilifeTopicOptionsJson", () => {
   it("excludes is_feed_sort, sort_slot, recommend*, popular, home, local, latest", () => {
     const { chips } = buildFeedChipsFromPhilifeTopicOptionsJson({
       ok: true,
-      showAllFeedTab: true,
       feedChips: [
         {
           slug: "recommended",

@@ -1,5 +1,9 @@
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { normalizeOperatorBannedWords } from "@/lib/community-feed/banned-word-match";
+import {
+  resolveCommunityWriteEditorRollout,
+  type CommunityWriteEditorRollout,
+} from "@/lib/philife/write-editor/write-editor-flag";
 
 /** `admin_settings.key` — 동네생활 피드 운영(금칙어·길이·도배) */
 export const COMMUNITY_FEED_OPS_KEY = "community_feed_ops";
@@ -13,6 +17,11 @@ export type CommunityFeedOps = {
   max_posts_per_day: number;
   /** 0이면 제한 없음 — 동일 유저 댓글 최소 간격(초) */
   min_comment_interval_sec: number;
+  /**
+   * 새 글쓰기 편집기 (피드·글쓰기 설정 › 편집기 · 정보 공유 6단계 F7) — `off` 모두 기존 · `admin` 관리자만 직접 켜기 · `on` 모두 새 편집기.
+   * env `COMMUNITY_WYSIWYG_EDITOR` 의 `off`·`on` 이 이 값보다 우선 (`resolveEffectiveCommunityWriteEditorRollout`).
+   */
+  write_editor_rollout: CommunityWriteEditorRollout;
 };
 
 const DEFAULT_OPS: CommunityFeedOps = {
@@ -22,6 +31,7 @@ const DEFAULT_OPS: CommunityFeedOps = {
   max_comment_length: 4000,
   max_posts_per_day: 50,
   min_comment_interval_sec: 0,
+  write_editor_rollout: "admin",
 };
 
 function normalizeWords(raw: unknown): string[] {
@@ -43,6 +53,10 @@ export function mergeCommunityFeedOps(partial: Record<string, unknown> | null | 
     max_comment_length: clampInt(p.max_comment_length, DEFAULT_OPS.max_comment_length, 50, 20000),
     max_posts_per_day: clampInt(p.max_posts_per_day, DEFAULT_OPS.max_posts_per_day, 0, 500),
     min_comment_interval_sec: clampInt(p.min_comment_interval_sec, DEFAULT_OPS.min_comment_interval_sec, 0, 86400),
+    write_editor_rollout:
+      typeof p.write_editor_rollout === "string"
+        ? resolveCommunityWriteEditorRollout(p.write_editor_rollout)
+        : DEFAULT_OPS.write_editor_rollout,
   };
 }
 
@@ -70,6 +84,12 @@ export async function getCommunityCommentMaxLengthCached(): Promise<number> {
   const value = (await getCommunityFeedOps()).max_comment_length;
   commentMaxLengthCache = { at: now, value };
   return value;
+}
+
+/** 관리자 저장 직후 — 이 인스턴스의 금칙어·댓글 길이 메모를 비운다 (다른 인스턴스는 최대 60초 · 정보 공유 6단계 F6) */
+export function resetCommunityFeedOpsInstanceCaches(): void {
+  bannedWordsCache = null;
+  commentMaxLengthCache = null;
 }
 
 export async function getCommunityFeedOps(): Promise<CommunityFeedOps> {

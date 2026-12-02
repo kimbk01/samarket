@@ -46,6 +46,8 @@ import {
   fetchNeighborFollowTargetIds,
 } from "@/lib/neighborhood/social-filter";
 import { COMMUNITY_POST_FEED_STATUS_ACTIVE } from "@/lib/neighborhood/community-post-contract";
+import { loadPhilifeHiddenTopicSlugsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
+import { buildHiddenTopicSlugSet, isFeedRowInHiddenTopic } from "@/lib/neighborhood/feed-hidden-topic-filter";
 import { readCommunityPostDetailRowShared } from "@/lib/neighborhood/community-post-detail-shared.server";
 import {
   CommunityFeedPageSharedReadError,
@@ -304,12 +306,19 @@ export async function listNeighborhoodFeed(options: {
         })()
       : Promise.resolve<Set<string> | null>(null);
 
+  /**
+   * 숨김·사용 중지 주제 slug (F5) — 공유 캐시라 보통 DB 호출 0, 다른 사전 조회와 병렬(추가 왕복 없음).
+   * 실패하면 빈 목록 = 거르지 않음(예전 동작).
+   */
+  const hiddenTopicSlugsP: Promise<string[]> = loadPhilifeHiddenTopicSlugsShared().catch(() => []);
+
   const tSoc0 = performance.now();
-  const [topics, blockExclude, hiddenPostIds, neighborOnlySet] = await Promise.all([
+  const [topics, blockExclude, hiddenPostIds, neighborOnlySet, hiddenTopicSlugs] = await Promise.all([
     topicsPromise,
     blockedP,
     hiddenPostsP,
     neighborP,
+    hiddenTopicSlugsP,
   ]);
   socialPreflightMs = performance.now() - tSoc0;
   /** 관심이웃 0명 — DB 조회 없이 빈 결과 (관심이웃 설계 D) */
@@ -333,6 +342,8 @@ export async function listNeighborhoodFeed(options: {
     sortIn,
     topics
   );
+  /** 「전체」(주제 거름 없음)일 때만 숨김 주제 글을 뺀다 — 주제 칩 목록은 이미 보이는 주제만 (F5) */
+  const hiddenTopicSet = filterCat ? new Set<string>() : buildHiddenTopicSlugSet(hiddenTopicSlugs, topics);
 
   const ORIGIN_TAIL = ", origin_kind, display_author_name, display_author_avatar_url, display_date";
   const FEED_SELECT_FULL =
@@ -600,6 +611,7 @@ export async function listNeighborhoodFeed(options: {
     const postId = String(r.id ?? "");
     if (hiddenPostIds.size > 0 && postId && hiddenPostIds.has(postId)) return false;
     if (blockExclude.has(String(r.user_id ?? ""))) return false;
+    if (isFeedRowInHiddenTopic(r, hiddenTopicSet)) return false;
     return true;
   });
   const topRowsAll = selectCommunityFeedTopRows(topCandidates, { filterTopicSlug: filterCat, nowMs: topNowMs });
@@ -618,6 +630,7 @@ export async function listNeighborhoodFeed(options: {
     const postId = String(r.id ?? "");
     if (excludeFromList.size > 0 && postId && excludeFromList.has(postId)) return false;
     if (hiddenPostIds.size > 0 && postId && hiddenPostIds.has(postId)) return false;
+    if (isFeedRowInHiddenTopic(r, hiddenTopicSet)) return false;
     const loc = r.location_id;
     if (!allLocations && (loc == null || String(loc).trim() === "")) return false;
     const uid = String(r.user_id ?? "");

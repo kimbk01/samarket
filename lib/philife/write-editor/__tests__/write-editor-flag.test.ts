@@ -4,6 +4,10 @@ import { resolveCommunityWriteEditorRollout } from "@/lib/philife/write-editor/w
 
 const isRouteAdmin = vi.fn<() => Promise<boolean>>();
 vi.mock("@/lib/auth/is-route-admin", () => ({ isRouteAdmin: () => isRouteAdmin() }));
+/** 어드민 스위치 저장값 없음 = 예전 기본값(admin) — 운영 DB 를 읽지 않게 공유 캐시 읽기를 막는다 (정보 공유 6단계 F7) */
+vi.mock("@/lib/admin-settings/admin-setting-shared-cache.server", () => ({
+  readAdminSettingShared: async () => ({ data: null, error: null }),
+}));
 
 describe("커뮤니티 새 편집기 플래그 — 일반 회원 비노출", () => {
   const prev = process.env.COMMUNITY_WYSIWYG_EDITOR;

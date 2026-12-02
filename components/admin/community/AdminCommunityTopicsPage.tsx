@@ -24,6 +24,7 @@ import { AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminS
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
+import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
 
 /** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
 type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
@@ -110,6 +111,8 @@ export function AdminCommunityTopicsPage({
   const [sortOrder, setSortOrder] = useState(0);
   const [isActive, setIsActive] = useState(true);
   const [isVisible, setIsVisible] = useState(true);
+  /** 질문 허용 — 새 주제 기본 꺼짐 (정보 공유 6단계 F1 · 예전에는 무조건 켜짐) */
+  const [allowQuestion, setAllowQuestion] = useState(false);
   const [feedListSkin, setFeedListSkin] = useState<CommunityFeedListSkin>(DEFAULT_FEED_LIST_SKIN);
   const [edit, setEdit] = useState<CommunityTopicAdminRow | null>(null);
 
@@ -170,7 +173,7 @@ export function AdminCommunityTopicsPage({
           is_visible: isVisible,
           is_feed_sort: false,
           feed_sort_mode: null,
-          allow_question: true,
+          allow_question: allowQuestion,
           color: null,
           feed_list_skin: feedListSkin,
         }),
@@ -180,12 +183,13 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner({ ok: true, message: tr("admin_community_topics_added", { name: name.trim() }) });
+      setBanner(infoShareAppCacheBanner(tr("admin_community_topics_added", { name: name.trim() }), j.app_cache, tr));
       setName("");
       setNameEn("");
       setSortOrder(0);
       setIsActive(true);
       setIsVisible(true);
+      setAllowQuestion(false);
       setFeedListSkin(DEFAULT_FEED_LIST_SKIN);
       await refresh();
     } finally {
@@ -236,7 +240,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner({ ok: true, message: tr("admin_community_topics_saved") });
+      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), (j as { app_cache?: unknown }).app_cache, tr));
       setEdit(null);
       await refresh();
     } finally {
@@ -272,7 +276,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner({ ok: true, message: tr("admin_community_topics_deleted") });
+      setBanner(infoShareAppCacheBanner(tr("admin_community_topics_deleted"), (j as { app_cache?: unknown }).app_cache, tr));
       await refresh();
     } finally {
       setBusy(false);
@@ -328,7 +332,13 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner({ ok: true, message: next ? tr("admin_community_topics_enabled", { name: topic.name }) : tr("admin_community_topics_disabled", { name: topic.name }) });
+      setBanner(
+        infoShareAppCacheBanner(
+          next ? tr("admin_community_topics_enabled", { name: topic.name }) : tr("admin_community_topics_disabled", { name: topic.name }),
+          (j as { app_cache?: unknown }).app_cache,
+          tr
+        )
+      );
       await refresh();
     } finally {
       setBusy(false);
@@ -366,7 +376,7 @@ export function AdminCommunityTopicsPage({
             expectedUpdatedAt: row.updated_at,
           }),
         });
-        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; app_cache?: unknown };
         return isStale(res, j) ? { ...j, stale: true } : { ...j, stale: false };
       };
       const j1 = await patch(topic, bOrder);
@@ -380,6 +390,7 @@ export function AdminCommunityTopicsPage({
         await refresh();
         return;
       }
+      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j2.app_cache, tr));
       await refresh();
     } finally {
       setBusy(false);
@@ -394,6 +405,19 @@ export function AdminCommunityTopicsPage({
         titleClassName="text-[1.5rem] font-bold leading-tight tracking-tight text-sam-fg"
         descriptionClassName="mt-1.5 max-w-3xl font-normal leading-relaxed text-sam-muted sam-text-body-secondary"
       />
+
+      {/* 앱에서 보기 — 앱 정보 공유 피드(`app/(main)/philife/page.tsx`) 새 창 (시안 §4-11 · S9) */}
+      <div className="flex justify-end">
+        <a
+          href="/philife"
+          target="_blank"
+          rel="noreferrer"
+          className="text-[13px] font-medium text-sam-info hover:underline"
+          data-info-share-topics-view-in-app="1"
+        >
+          {tr("admin_info_share_e_view_in_app")}
+        </a>
+      </div>
 
       <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
@@ -467,6 +491,18 @@ export function AdminCommunityTopicsPage({
               <input type="checkbox" checked={isVisible} onChange={(e) => setIsVisible(e.target.checked)} />
               {tr("admin_topics_checkbox_display")}
             </label>
+            <label
+              className="flex cursor-pointer items-center gap-1.5 self-end pb-1.5 text-sam-fg sam-text-body-secondary"
+              title={tr("admin_info_share_p_question_allow_hint")}
+            >
+              <input
+                type="checkbox"
+                checked={allowQuestion}
+                onChange={(e) => setAllowQuestion(e.target.checked)}
+                data-info-share-topic-allow-question="create"
+              />
+              {tr("admin_info_share_p_question_allow")}
+            </label>
             <AdminActionButton type="submit" variant="primary" disabled={busy || !canContent || sections.length === 0} title={noPermTitle} className="self-end">
               {tr("admin_topics_btn_add")}
             </AdminActionButton>
@@ -497,6 +533,9 @@ export function AdminCommunityTopicsPage({
                   <th className="px-0 py-2.5 pr-2 text-left font-medium sam-text-helper">{tr("admin_topics_col_reports")}</th>
                   <th className="px-0 py-2.5 pr-2 text-left font-medium sam-text-helper">{tr("admin_topics_col_use")}</th>
                   <th className="px-0 py-2.5 pr-2 text-left font-medium sam-text-helper">{tr("admin_topics_col_display")}</th>
+                  <th className="px-0 py-2.5 pr-2 text-left font-medium sam-text-helper" title={tr("admin_info_share_p_question_allow_hint")}>
+                    {tr("admin_info_share_p_question_allow")}
+                  </th>
                   <th className="px-0 py-2.5 text-left font-medium sam-text-helper">{tr("admin_topics_col_manage")}</th>
                 </tr>
               </thead>
@@ -572,6 +611,15 @@ export function AdminCommunityTopicsPage({
                           onChange={(e) => setEdit({ ...edit, is_visible: e.target.checked })}
                         />
                       </td>
+                      <td className="py-2.5 pr-2">
+                        <input
+                          type="checkbox"
+                          checked={edit.allow_question}
+                          onChange={(e) => setEdit({ ...edit, allow_question: e.target.checked })}
+                          aria-label={tr("admin_info_share_p_question_allow")}
+                          data-info-share-topic-allow-question="edit"
+                        />
+                      </td>
                       <td className="py-2.5">
                         <AdminActionButton variant="secondary" size="sm" disabled={busy || !canContent} title={noPermTitle} className="mr-2" onClick={saveEdit}>
                           {tr("admin_community_post_detail_edit_save")}
@@ -583,7 +631,7 @@ export function AdminCommunityTopicsPage({
                     </tr>
                     {/* 행 버튼 2개 이하 — 되돌릴 수 없는 삭제는 수정 중일 때 아래 줄에서만 */}
                     <tr className="border-b border-sam-border-soft bg-sam-warning-soft/40">
-                      <td colSpan={8} className="py-2">
+                      <td colSpan={9} className="py-2">
                         <span className="flex flex-wrap items-center justify-end gap-2 sam-text-xxs text-sam-muted">
                           {tr("admin_community_topics_delete_hint")}
                           <AdminActionButton variant="danger" size="sm" disabled={busy || !canContent} title={noPermTitle} onClick={() => void removeRow(topic)}>
@@ -662,6 +710,9 @@ export function AdminCommunityTopicsPage({
                         {topic.is_visible
                           ? tr("admin_community_visibility_on")
                           : tr("admin_community_visibility_off")}
+                      </td>
+                      <td className="py-2.5 pr-2" data-info-share-topic-allow-question-value={topic.allow_question ? "on" : "off"}>
+                        {topic.allow_question ? tr("admin_info_share_p_value_on") : tr("admin_info_share_p_value_off")}
                       </td>
                       <td className="py-2.5">
                         <span className="flex flex-wrap gap-1">
