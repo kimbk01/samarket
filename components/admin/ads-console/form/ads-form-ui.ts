@@ -80,7 +80,8 @@ export const ADS_FORM_PROBLEM_LABEL: Readonly<Record<AdsFormProblem, MessageKey>
 
 /** 팝업·당김 화면 고르기 (전체 = 앱 홈·정보공유·마켓·DIPICK·내정보 · 사장님 화면·어드민은 따로) */
 export const ADS_FORM_SURFACES = ["GLOBAL", "HOME", "COMMUNITY", "MOIM", "TRADE", "DELIVERY", "TELRING", "MYPAGE", "DELIVERY_OWNER", "ADMIN"] as const;
-export const ADS_FORM_FREQUENCIES = ["once_per_session", "once_per_day", "once_campaign"] as const;
+// 광고 감사 2026-12-01: 「닫기만」(숨김 없음)도 서버·앱이 지원 — 예전에는 칩이 없어 그 값으로 저장된 광고는 아무 칩도 선택되지 않았다
+export const ADS_FORM_FREQUENCIES = ["once_per_session", "once_per_day", "once_campaign", "close_only"] as const;
 
 export type AdsFormImageSetup = { spec: SingleImageSpec; uploadPath: SingleImageUploadPath };
 

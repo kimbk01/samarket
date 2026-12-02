@@ -370,7 +370,11 @@ export function initialAdsFormValues(kind: AdsFormKind): AdsFormValues {
   if (kind === "intro" || kind === "home_banner") v.link = { type: "none", value: "" };
   // 광고 감사 2026-12-01: 새 당겨서 새로고침 = 허용 목록 + 빈 목록(PTR SSOT §2 · hard-lock §1·§2 「Owner 승인 없이 전체 금지」).
   // 「전체」는 관리자가 직접 고른다.
-  if (kind === "ptr") v.audienceMode = "allowlist";
+  if (kind === "ptr") {
+    v.audienceMode = "allowlist";
+    // 새 당김 기본 빈도 = 서버 기본(앱 실행당 1번)과 같게 — 빈도 칸이 생기며 팝업 기본(하루 1번)이 따라오지 않게
+    v.frequencyMode = "once_per_session";
+  }
   return v;
 }
 
@@ -715,7 +719,7 @@ export function sanitizeAdsFormValues(raw: unknown): AdsFormValues {
 
 const ALL_FIELDS: readonly AdsFormField[] = [
   "name", "image", "logo", "link", "period", "order", "topic", "category", "dipickCategory", "headline", "surfaces",
-  "popupText", "frequency", "required", "audience", "introKind", "background", "seconds", "ratio", "copy", "event",
+  "popupText", "frequency", "required", "audience", "introKind", "locale", "adLabel", "background", "seconds", "ratio", "copy", "event",
   "eventPlacement",
 ];
 

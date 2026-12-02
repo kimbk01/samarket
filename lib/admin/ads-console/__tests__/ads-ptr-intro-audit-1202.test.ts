@@ -46,6 +46,7 @@ const NOW = "2026-12-02T00:00:00.000Z";
 describe("광고 감사 2026-12-01 — PTR 어드민", () => {
   it("새 PTR 기본 대상 = 지정 회원(계약 §PTR 시험 노출) — 예전: 전체", () => {
     expect(initialAdsFormValues("ptr").audienceMode).toBe("allowlist");
+    expect(initialAdsFormValues("ptr").frequencyMode).toBe("once_per_session"); // 서버 기본과 같음
   });
   it("PTR 폼에 빈도 칸이 있고 저장 값에 frequencyMode 가 실린다 — 예전: 팝업만", () => {
     expect(adsFormFieldsFor("ptr")).toContain("frequency");
