@@ -40,6 +40,13 @@ import {
 const INPUT =
   "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[14px] text-sam-fg disabled:opacity-60";
 const k = (s: string) => s as MessageKey;
+/** 인트로 소재 언어 칩 — 옛 인트로 편집 화면과 같은 문구 키(광고 감사 2026-12-01) */
+const INTRO_LOCALE_LABEL = {
+  all: "admin_launch_intro_v3_locale_all",
+  ko: "admin_launch_intro_v3_locale_ko",
+  en: "admin_launch_intro_v3_locale_en",
+} as const;
+
 
 function Row({
   field,
@@ -442,6 +449,31 @@ export function AdsForm({
               </AdminChipButton>
             ))}
           </div>
+        </Row>
+      ) : null}
+      {has("locale") ? (
+        <Row field="locale" locked={locked("locale")} note={lockNote}>
+          <div className="flex flex-wrap gap-1" data-ads-form-intro-locale="1">
+            {(["all", "ko", "en"] as const).map((x) => (
+              <AdminChipButton key={x} selected={values.locale === x} disabled={locked("locale")} onClick={() => set({ locale: x })}>
+                {t(INTRO_LOCALE_LABEL[x])}
+              </AdminChipButton>
+            ))}
+          </div>
+        </Row>
+      ) : null}
+      {has("adLabel") ? (
+        <Row field="adLabel" locked={locked("adLabel")} note={lockNote}>
+          <label className="flex items-center gap-2 text-[14px]">
+            <input
+              type="checkbox"
+              checked={values.introKind === "ad" ? true : values.showAdLabel}
+              disabled={locked("adLabel") || values.introKind === "ad"}
+              onChange={(e) => set({ showAdLabel: e.target.checked })}
+              data-ads-form-intro-ad-label="1"
+            />
+            {t(values.introKind === "ad" ? "ads_v4_b_intro_ad_label_forced" : "ads_v4_b_intro_ad_label_on")}
+          </label>
         </Row>
       ) : null}
       {has("background") ? (

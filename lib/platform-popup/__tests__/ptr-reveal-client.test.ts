@@ -3,6 +3,7 @@ import {
   __resetPtrRevealAdsForTests,
   __setPtrRevealAdForTests,
   finishPtrRevealExposure,
+  listPtrRevealHeldCampaignIds,
   readPtrRevealAd,
   type PtrRevealAd,
 } from "@/lib/platform-popup/ptr-reveal-client";
@@ -76,6 +77,21 @@ describe("ptr-reveal client — frequency handling", () => {
     expect(readPtrRevealAd("/market", "default")).toBeNull();
     __setPtrRevealAdForTests("TRADE", ad("c8", "once_per_day"));
     expect(readPtrRevealAd("/market", "default")?.campaignId).toBe("c8");
+  });
+
+  it("광고 감사 2026-12-01: 한 화면에서 닫은 빈도 숨김 띠는 미리 받아 둔 다른 화면에서도 나오지 않는다", async () => {
+    let resolveFetch: (r: Response) => void = () => {};
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((r) => { resolveFetch = r; }));
+    __setPtrRevealAdForTests("TRADE", ad("c9", "once_per_day"));
+    __setPtrRevealAdForTests("COMMUNITY", ad("c9", "once_per_day"));
+    expect(readPtrRevealAd("/philife", "default")?.campaignId).toBe("c9");
+    finishPtrRevealExposure("/market", ad("c9", "once_per_day"));
+    expect(readPtrRevealAd("/philife", "default")).toBeNull();
+    expect(listPtrRevealHeldCampaignIds("COMMUNITY")).toContain("c9");
+    resolveFetch(new Response("{}", { status: 200 }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(readPtrRevealAd("/philife", "default")).toBeNull(); // 다른 화면 보관본도 비움 → 재조회(서버 숨김 반영)
+    expect(listPtrRevealHeldCampaignIds("COMMUNITY")).not.toContain("c9");
   });
 
   it("R-6: an ad decoded for one device variant is not served for the other", () => {
