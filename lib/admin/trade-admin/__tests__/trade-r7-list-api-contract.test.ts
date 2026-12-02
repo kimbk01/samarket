@@ -48,6 +48,7 @@ function from(table: string) {
     lt: filter("lt"),
     lte: filter("lte"),
     ilike: filter("ilike"),
+    like: filter("like"),
     not: chain((c, op, v) => call.filters.push(["not", String(c), [op, v]])),
     or: chain((v) => call.filters.push(["or", "", v])),
     order: chain(() => undefined),
@@ -648,7 +649,8 @@ describe("거래 포인트 원장 /api/admin/trade/points — 홍보 주문 500�
     expect(rpcCalls[0].fn).toBe("admin_point_ledger_domain_page");
     expect(rpcCalls[0].args).toMatchObject({
       p_domain: "trade",
-      p_related_types: ["promotion_order", "trade_post_ad", "admin_manual"],
+      // 재감사 v2 G-3: 관리자 지급 줄은 RPC 에서 빼고(영역 구분 불가) 마켓 줄만 따로 읽어 병합
+      p_related_types: ["promotion_order", "trade_post_ad"],
       p_entry_type: "spend",
       p_limit: 20,
       p_offset: 40,
@@ -658,6 +660,75 @@ describe("거래 포인트 원장 /api/admin/trade/points — 홍보 주문 500�
     expect(j.promoOrderIdCapped).toBe(false);
     expect((j.rows as unknown[]).length).toBe(1);
     expect(calls.some((c) => c.table === "point_promotion_orders")).toBe(false);
-    expect(calls.some((c) => c.table === "point_ledger")).toBe(false);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].filters).toContainEqual(["eq", "related_type", "admin_manual"]);
+    expect(ledger[0].filters).toContainEqual(["like", "related_id", "trade:%"]);
+    expect(ledger[0].filters).toContainEqual(["eq", "entry_type", "spend"]);
+  });
+});
+
+describe("재감사 v2 G-3 — 마켓 포인트 원장에 다른 곳 관리자 지급이 섞이지 않음", () => {
+  const manualRow = (id: string, at: string, relatedId: string, amount: number) => ({
+    id,
+    user_id: null,
+    entry_type: amount >= 0 ? "admin_credit" : "admin_debit",
+    amount,
+    balance_after: 0,
+    related_type: "admin_manual",
+    related_id: relatedId,
+    description: "r",
+    actor_type: "admin",
+    actor_id: null,
+    created_at: at,
+  });
+
+  it("전체: RPC(홍보 주문·이전 광고) + 마켓 지급 줄만 병합 — 공통 지급(admin_point:)은 DB 거름으로 빠짐 · 합계·건수 더함", async () => {
+    rpcHandler = () => ({
+      data: {
+        total: 2,
+        sums: { count: 2, amount_in: 0, amount_out: -30 },
+        sums_by_kind: [{ entry_type: "spend", related_type: "promotion_order", hold_captured: false, amount_in: 0, amount_out: -30, count: 2 }],
+        rows: [
+          { id: "p2", user_id: null, entry_type: "spend", amount: -10, balance_after: 0, related_type: "promotion_order", related_id: "o2", description: null, actor_type: null, created_at: "2026-12-02T03:00:00Z" },
+          { id: "p1", user_id: null, entry_type: "spend", amount: -20, balance_after: 0, related_type: "promotion_order", related_id: "o1", description: null, actor_type: null, created_at: "2026-12-01T03:00:00Z" },
+        ],
+      },
+      error: null,
+    });
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("m1", "2026-12-01T12:00:00Z", "trade:k1", 100)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", limit: "20" })));
+    expect((j.rows as Array<{ id: string }>).map((r) => r.id)).toEqual(["p2", "m1", "p1"]);
+    expect(j.total).toBe(3);
+    expect(j.sums).toEqual({ count: 3, amountIn: 100, amountOut: -30 });
+    expect((j.buckets as { grant: number }).grant).toBe(100);
+  });
+
+  it("유형 「관리자 지급(마켓)」 = related_id trade: 줄만 · RPC 호출 없음", async () => {
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("m1", "2026-12-01T12:00:00Z", "trade:k1", 50)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", type: "admin_manual" })));
+    expect(rpcCalls).toHaveLength(0);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger[0].filters).toContainEqual(["like", "related_id", "trade:%"]);
+    expect(j.total).toBe(1);
+    expect(j.sums).toEqual({ count: 1, amountIn: 50, amountOut: 0 });
+  });
+
+  it("유형 「영역 없음」 = trade: 로 시작하지 않는 관리자 지급 줄(그 전 기록·공통 지급)", async () => {
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("u1", "2026-11-01T12:00:00Z", "admin_point:x", 70)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", type: "admin_manual_unscoped" })));
+    expect(rpcCalls).toHaveLength(0);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger[0].filters).toContainEqual(["or", "", 'related_id.is.null,related_id.not.like."trade:*"']);
+    expect((j.rows as Array<{ id: string }>).map((r) => r.id)).toEqual(["u1"]);
   });
 });

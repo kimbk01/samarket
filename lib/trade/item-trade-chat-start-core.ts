@@ -317,9 +317,17 @@ export async function runItemTradeChatStartCore(args: {
     };
   }
 
+  /**
+   * 새 방만 차단: 관리자 거래 설정 「거래 채팅 사용」 꺼짐 (재감사 v2 G-1 — 상세 CTA `chatEnabled` 와 같은 기준).
+   * 기존 방 재진입은 위에서 이미 반환(진행 중 거래 대화는 끊지 않음).
+   */
+  const settings = await getAppSettingsServer(sbAny as never);
+  if (settings.chatEnabled === false) {
+    return { ok: false, httpStatus: 403, body: { ok: false, error: "trade_chat_disabled", code: "trade_chat_disabled" } };
+  }
+
   /** 새 방만 차단: 판매완료 (관리자 「판매 후 채팅 허용」 예외 — 상세 CTA 와 같은 기준, TM-21) */
   if (row.status === "sold") {
-    const settings = await getAppSettingsServer(sbAny as never);
     if (settings.allowChatAfterSold !== true) {
       return { ok: false, httpStatus: 403, body: { ok: false, error: "product_sold", code: "product_sold" } };
     }
