@@ -232,3 +232,18 @@ describe("정수 PHP — 재감사 결함 수정 (12-02)", () => {
     expect(sql).toContain("apple_iap_products_cash_whole_php");
   });
 });
+
+import { formatAdminPhp, formatAdminPhpMinor } from "@/lib/admin/ui-standard/admin-format";
+
+describe("정수 PHP — 2차 재감사 (12-02)", () => {
+  it("관리자 공용 금액 표시도 정수 PHP", () => {
+    expect(formatAdminPhp(1234.5)).toBe("₱1,235");
+    expect(formatAdminPhp(-0.4)).toBe("₱0");
+    expect(formatAdminPhpMinor(33_333)).toBe("₱333");
+  });
+  it("DB: Coin 전환 미리보기도 실제 전환과 같은 정수 PHP 내림", () => {
+    const sql = readFileSyncWhole("supabase/migrations/20271202190000_cash_whole_php_coin_preview.sql", "utf8");
+    expect(sql).toContain("v_credit := trunc(v_points * v_policy.rate_pesos_per_point) * 100;");
+    expect(sql).toContain("trunc(v_max * v_policy.rate_pesos_per_point) * 100 <= 0");
+  });
+});
