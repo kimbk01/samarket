@@ -45,6 +45,9 @@ const MEMBER_APP_SHARED = [
   /^components\/platform-popup\/(?:presentations|primitives)\//,
   /^components\/ptr\/(?:DibayPtrSlot|DibayPtrRevealBand)\.tsx$/,
   /^components\/delivery\/DeliveryServiceAreaEditorCore\.tsx$/,
+  // 정보 공유 3단계 C2 (2026-12-02) — 관리자 글 「동네」 칸이 회원 글쓰기·앱 「보는 동네」와 같은 전국 시/군 검색 부품을 쓴다
+  // (같은 LGU 저장값을 고르게 하려고 한 부품 공유). 회원 앱 UI 표준 대상.
+  /^components\/trade\/TradeLocationNationalPicker\.tsx$/,
   // 통화 표시 SSOT(회원·사장님 앱 부품) · 포인트 기간 합계 카드 — 회원 화면과 관리자 회원 상세가 같은 숫자를 보이도록
   // 한 부품을 같이 쓴다 (통화 내역 설계안 H-8 · Owner 2026-11-03). 회원 앱 UI 표준 대상.
   /^components\/currency\//,

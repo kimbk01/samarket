@@ -112,7 +112,12 @@ export const COMMUNITY_POST_ENTITY_ACTION_POLICY: EntityActionPolicy = {
   hardConfirmMode: "strong_danger_confirm",
 };
 
-/** Community comment — soft status PATCH only (no list hard wipe API). */
+/**
+ * Community comment — 목록·일괄 「삭제」는 상태 변경(soft, 복구 가능). 일괄 = 서버 1회 POST …/comments/bulk.
+ * 영구 삭제(hard)는 상세 시트에서 1건씩만(최고 관리자 · L3) — 일괄 영구 삭제 없음:
+ * `allowedBulkActions` 에 hard_delete 를 넣지 않아 `isBulkActionAllowed(…, "hard_delete")` 는 false.
+ * (정보 공유 어드민 3단계 설계 §4-3 C4 · §5-4 「댓글」 시트 영구 삭제(위험 L3))
+ */
 export const COMMUNITY_COMMENT_ENTITY_ACTION_POLICY: EntityActionPolicy = {
   entityKind: "community_comment",
   canDelete: true,
@@ -122,11 +127,11 @@ export const COMMUNITY_COMMENT_ENTITY_ACTION_POLICY: EntityActionPolicy = {
   canSoftDelete: true,
   canChangeStatus: true,
   allowedBulkActions: ["hide", "restore", "soft_delete"],
-  hardDeleteAvailable: false,
-  softMutationOwner: "PATCH /api/admin/community/engine/comments/:id {status}",
-  hardMutationOwner: null,
+  hardDeleteAvailable: true,
+  softMutationOwner: "PATCH /api/admin/community/engine/comments/:id {status} · POST /api/admin/community/engine/comments/bulk",
+  hardMutationOwner: "POST /api/admin/community/engine/comments/:id/hard-delete",
   softConfirmMode: "danger_confirm",
-  hardConfirmMode: "blocked",
+  hardConfirmMode: "strong_danger_confirm",
 };
 
 /**

@@ -86,12 +86,19 @@ describe("ARO-OPS-UX-002-B1 delete semantics", () => {
     expect(posts).not.toContain("admin_community_danger_zone");
   });
 
-  it("B1-10 Comments soft-only — hard CTA absent", () => {
-    expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(false);
-    expect(canHardDelete(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY)).toBe(false);
+  it("B1-10 Comments: list/bulk delete is soft; hard delete only one at a time from the detail sheet (info-share stage 3 C4)", () => {
+    expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(true);
+    expect(canHardDelete(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY)).toBe(true);
+    expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.hardMutationOwner).toBe(
+      "POST /api/admin/community/engine/comments/:id/hard-delete"
+    );
+    // 일괄 영구 삭제는 없다
     expect(listVisibleBulkActions(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY)).not.toContain(
       "hard_delete"
     );
+    const sheet = read("components/admin/community/comments/AdminCommunityCommentDetailSheet.tsx");
+    expect(sheet).toContain("/hard-delete");
+    expect(sheet).toContain("retypeValue");
     const comments = read("components/admin/community/AdminCommunityCommentsPage.tsx");
     expect(comments).toContain("data-admin-mgmt-row-soft-delete");
     expect(comments).not.toMatch(/id:\s*"hard_delete"/);

@@ -6,8 +6,12 @@ import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
-import { parseCommunityAdminPeriod } from "@/lib/admin/community-admin/community-admin-period";
-import { applyCommunityPostStatusOriginFilter } from "@/lib/admin/metrics/admin-metric-filters";
+import {
+  applyCommunityPostListFilter,
+  parseCommunityPostListFilter,
+  planCommunityPostTabCounts,
+  type CommunityPostListTab,
+} from "@/lib/admin/community-admin/community-post-list-filter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,21 +22,18 @@ const LIST_SELECT =
 const LIST_SELECT_LEGACY =
   "id, user_id, location_id, category, topic_id, topic_slug, title, status, is_reported, report_count, like_count, comment_count, view_count, created_at, updated_at, region_label, is_sample_data";
 
-/** PostgREST or() 문법을 깨는 문자 제거 (검색어 주입 방지) */
-function sanitizeSearch(raw: string): string {
-  return raw.replace(/[,()%*\\"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-}
-
 /**
  * GET /api/admin/community/engine/posts
  * query:
- *   status=active|hidden|deleted · reported=1 (또는 reportedOnly=1) · q(제목·본문) · origin=member|imported|admin
- *   topicSlug (legacy alias: category) · userId (alias: authorId) · postId · locationId
+ *   tab=active|hidden|deleted|notices|imported|reported|all (예전 status=… · reported=1/reportedOnly=1 도 같은 탭)
+ *   q(제목·본문) · origin=member|imported|admin · topicSlug (legacy alias for topic slug: category) · userId (alias: authorId) · postId · locationId
  *   period=today|7d|30d|custom (+from,to = YYYY-MM-DD 마닐라 날짜) — 서버가 Asia/Manila [from,to) 로 바꾼다.
  *   (이전 방식 createdFrom/createdTo ISO 도 계속 받는다)
  *   limit(≤100, 기본 50) · offset
- *   tabCounts=1 — 상태 탭(공개·숨김·삭제·신고 있음·전체)별 건수를 같은 필터(상태 제외)로 함께 준다 (정보 공유 단독 운영 2단계 · 탭 건수 표준)
+ *   tabCounts=1 — 탭 7개(게시 중·숨김·삭제·공지·고정·가져온 글·신고된 글·전체) 건수를 같은 조건(탭 조건만 다름)으로 함께 준다.
+ *     지금 탭은 목록 count, 전체 = 게시 중+숨김+삭제 → 추가 조회는 늘 5번 (정보 공유 3단계 · 설계 §5-4 공통 「모든 목록 탭 건수」)
  * → { ok, posts, total, limit, offset, tabCounts? }
+ * 조건 정의는 `applyCommunityPostListFilter` 하나 — 서버 일괄 처리의 「검색 결과 전체」도 같은 함수 (C6).
  * Topic filter authority = `topic_slug` only. Enriches author as nickname | username (batch profiles).
  */
 export async function GET(req: NextRequest) {
@@ -40,26 +41,11 @@ export async function GET(req: NextRequest) {
   if (!admin.ok) return admin.response;
 
   const sp = req.nextUrl.searchParams;
-  // `category` query = legacy alias for topic slug (enum column 필터 아님)
-  const categoryAlias = sp.get("category")?.trim().toLowerCase() || "";
-  const topicSlugParam = sp.get("topicSlug")?.trim().toLowerCase() || "";
-  const topicFilter = topicSlugParam || categoryAlias;
-  const locationId = sp.get("locationId")?.trim() || "";
-  const userId = (sp.get("userId") || sp.get("authorId") || "").trim();
-  const postId = sp.get("postId")?.trim() || "";
-  const reportedOnly = sp.get("reportedOnly") === "1" || sp.get("reported") === "1";
-  const status = sp.get("status")?.trim() || "";
-  const origin = sp.get("origin")?.trim().toLowerCase() || "";
-  const search = sanitizeSearch(sp.get("q") ?? "");
-
-  const period = parseCommunityAdminPeriod(
-    { period: sp.get("period"), from: sp.get("from"), to: sp.get("to") },
-    { defaultPeriod: "all" }
-  );
-  if (!period.ok) return NextResponse.json({ ok: false, error: period.error }, { status: 400 });
-  const createdFromIso = period.fromIso ?? (sp.get("createdFrom")?.trim() || "");
-  const createdToExclusive = period.toIso ?? "";
-  const createdToInclusive = period.toIso ? "" : sp.get("createdTo")?.trim() || "";
+  const parsed = parseCommunityPostListFilter(sp);
+  if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+  const filter = parsed.filter;
+  const tab = filter.tab;
+  const nowIso = new Date().toISOString();
 
   const limit = Math.min(Math.max(parseInt(sp.get("limit") ?? "50", 10) || 50, 1), 100);
   const offset = Math.min(Math.max(parseInt(sp.get("offset") ?? "0", 10) || 0, 0), 10_000);
@@ -71,47 +57,22 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "server_config" }, { status: 500 });
   }
 
-  /** 상태 외 공통 필터 — 목록과 탭 건수가 같은 조건을 쓴다 */
-  type FilterQ = {
-    eq: (c: string, v: unknown) => FilterQ;
-    or: (f: string) => FilterQ;
-    gte: (c: string, v: string) => FilterQ;
-    lt: (c: string, v: string) => FilterQ;
-    lte: (c: string, v: string) => FilterQ;
-  } & PromiseLike<{ count: number | null; error: { message?: string } | null }>;
-  const applyCommon = (q: FilterQ): FilterQ => {
-    if (postId) q = q.eq("id", postId);
-    if (topicFilter) q = q.eq("topic_slug", topicFilter);
-    if (locationId) q = q.eq("location_id", locationId);
-    if (userId) q = q.eq("user_id", userId);
-    if (search) q = q.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
-    if (createdFromIso) q = q.gte("created_at", createdFromIso);
-    if (createdToExclusive) q = q.lt("created_at", createdToExclusive);
-    if (createdToInclusive) q = q.lte("created_at", createdToInclusive);
-    return q;
-  };
-
-  async function loadTabCounts(): Promise<Record<"active" | "hidden" | "deleted" | "reported" | "all", number | null>> {
+  const tabPlan = sp.get("tabCounts") === "1" ? planCommunityPostTabCounts(tab) : null;
+  async function loadCountedTabs(): Promise<Partial<Record<CommunityPostListTab, number | null>>> {
+    if (!tabPlan) return {};
     const head = { count: "exact" as const, head: true as const };
-    const countOf = async (st: string, reported: boolean): Promise<number | null> => {
-      try {
-        let q = applyCommon(sb.from("community_posts").select("id", head) as unknown as FilterQ);
-        if (reported) q = q.eq("is_reported", true);
-        q = applyCommunityPostStatusOriginFilter(q, { status: st, origin }) as FilterQ;
-        const r = await q;
-        return r.error ? null : (r.count ?? 0);
-      } catch {
-        return null;
-      }
-    };
-    const [active, hidden, deleted, reported, all] = await Promise.all([
-      countOf("active", false),
-      countOf("hidden", false),
-      countOf("deleted", false),
-      countOf("", true),
-      countOf("", false),
-    ]);
-    return { active, hidden, deleted, reported, all };
+    const entries = await Promise.all(
+      tabPlan.countTargets.map(async (t): Promise<[CommunityPostListTab, number | null]> => {
+        try {
+          const q = applyCommunityPostListFilter(sb.from("community_posts").select("id", head), filter, t, { nowIso });
+          const r = await q;
+          return [t, r.error ? null : (r.count ?? 0)];
+        } catch {
+          return [t, null];
+        }
+      })
+    );
+    return Object.fromEntries(entries) as Partial<Record<CommunityPostListTab, number | null>>;
   }
 
   const build = (select: string, legacy: boolean) => {
@@ -121,16 +82,12 @@ export async function GET(req: NextRequest) {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + limit - 1);
-    // 상태 외 필터는 탭 건수와 같은 함수(applyCommon) — 정의를 한 곳에 둔다
-    let q = applyCommon(base as unknown as FilterQ) as unknown as typeof base;
-    if (reportedOnly) q = q.eq("is_reported", true);
-    // 상태·출처 = 통합 대시보드 「커뮤니티 공개 게시글」·커뮤니티 대시보드와 같은 필터 함수
-    q = applyCommunityPostStatusOriginFilter(q, { status, origin: legacy ? null : origin });
-    return q;
+    // 목록·탭 건수·일괄 「검색 결과 전체」가 같은 조건 함수
+    return applyCommunityPostListFilter(base, filter, tab, { nowIso, legacy });
   };
 
   // 탭 건수는 목록과 함께(병렬) 센다 — 지연을 늘리지 않는다
-  const tabCountsPromise = sp.get("tabCounts") === "1" ? loadTabCounts() : Promise.resolve(undefined);
+  const countedPromise = loadCountedTabs();
 
   let { data, error, count } = await build(LIST_SELECT, false);
   if (error && /published_at|origin_kind|display_author_name|public_attribution|is_notice|pin/i.test(String(error.message ?? ""))) {
@@ -164,7 +121,8 @@ export async function GET(req: NextRequest) {
       author_label: formatAdminMemberLabel(identity ?? null),
     };
   });
-  const tabCounts = await tabCountsPromise;
+  const counted = await countedPromise;
+  const tabCounts = tabPlan ? tabPlan.assemble(typeof count === "number" ? count : null, counted) : undefined;
   return NextResponse.json({
     ok: true,
     posts,

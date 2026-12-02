@@ -39,6 +39,7 @@ const POST_ERROR_KEY: Record<string, MessageKey> = {
   topic_required: "admin_community_post_err_topic_required",
   no_updates: "admin_community_post_err_no_updates",
   pin_limit: "admin_community_post_pin_limit",
+  topic_pinned: "admin_info_share_posts_fail_topic_pinned",
   not_active: "admin_community_post_err_not_active",
   no_topic: "admin_community_post_err_no_topic",
   invalid_until: "admin_community_post_err_invalid_until",
@@ -53,6 +54,13 @@ const POST_ERROR_KEY: Record<string, MessageKey> = {
   range_too_long: "admin_community_post_err_range_too_long",
   forbidden: "admin_community_post_err_forbidden",
   super_admin_only: "admin_community_post_err_super_admin_only",
+  // 정보 공유 3단계 (C1·C2·C8)
+  question_not_allowed: "admin_info_share_e_err_question_not_allowed",
+  location_invalid: "admin_info_share_e_err_location_invalid",
+  image_not_allowed: "admin_info_share_e_err_image_not_allowed",
+  invalid_images: "admin_info_share_e_err_image_not_allowed",
+  too_many_images: "admin_info_share_e_err_too_many_images",
+  already_notice: "admin_info_share_e_err_already_notice",
 };
 
 /** `lang` 생략 시 한국어(기존 호출부 동작 유지). */
@@ -126,6 +134,8 @@ export type CommunityTopicOption = {
   slug: string;
   name: string;
   is_active: boolean;
+  /** 주제 「질문 허용」(`community_topics.allow_question`) — 글 「질문으로 표시」 가능 여부 (정보 공유 3단계 C2) */
+  allow_question: boolean;
 };
 
 /** 글 카테고리 선택지 — 정렬용 시드(is_feed_sort)는 뺀다 */
@@ -146,6 +156,7 @@ export function useCommunityTopicOptions(): { topics: CommunityTopicOption[]; lo
               slug: String(t.slug),
               name: String(t.name ?? t.slug),
               is_active: t.is_active !== false,
+              allow_question: t.allow_question === true,
             }))
         );
       }

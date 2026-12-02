@@ -178,7 +178,8 @@ describe("저장 지점 = 무효화 지점", () => {
     for (const f of ["app/admin/community/sections/page.tsx", "app/admin/community/topics/page.tsx"]) {
       expect(read(f)).toContain("getPhilifeNeighborhoodSectionSlugServer(undefined, { fresh: true })");
     }
-    for (const f of ["app/api/admin/community/notices/route.ts", "lib/admin/community-admin/community-post-admin-patch.ts"]) {
+    // 공지 작성은 관리자 글 쓰기 공용 helper(정보 공유 3단계 C1)로 옮김
+    for (const f of ["lib/admin/community-admin/community-admin-post-create.ts", "lib/admin/community-admin/community-post-admin-patch.ts"]) {
       expect(read(f)).toContain("getPhilifeNeighborhoodSectionSlugServer(sb, { fresh: true })");
     }
   });

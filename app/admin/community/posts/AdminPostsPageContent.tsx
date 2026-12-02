@@ -1,15 +1,15 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-
 /**
- * 커뮤니티 게시글 목록 (설계 §C-5 · §C-0-1 목록 화면 틀).
- * 탭(공개/관리자 숨김/삭제됨/신고 있음/전체) · 검색(제목·본문) · 카테고리 · 작성 구분 · 작성자 · 기간(PHT) · 페이지(20/50/100) — 모두 URL.
- * 행에서는 「상세」만, 상태 변경은 선택 후 일괄 처리 줄의 버튼(숨기기 L2 · 다시 공개 L1 · 삭제 L2 · 영구 삭제 L3)으로만 한다.
+ * 정보 공유 게시글 목록 (설계 §C-5 · §C-0-1 목록 화면 틀 · 정보 공유 3단계 §4-3 C5·C6·C7 · §5-4 「게시글 목록」 · 시안 §4-4).
+ * 탭(게시 중·숨김·삭제·공지·고정·가져온 글·신고된 글·전체 — 모두 건수) · 검색(제목·본문) · 작성자 칩 · 주제 · 작성 구분 · 기간(PHT) · 페이지 — 모두 URL.
+ * 행에서는 「상세」만, 상태 변경은 선택 후 일괄 처리 줄(다시 공개/복구 L1 · 주제 변경 L1 · 숨기기 L2 · 삭제 L2 · 영구 삭제 L3)로만 —
+ * 서버 1회 처리(bulk-status · bulk-topic · bulk-delete), 쪽을 넘겨도 선택 유지, 「검색 결과 n건 전체 선택」은 서버가 같은 조건으로 다시 계산.
  * 상태 select 즉시 반영 없음 (C-18).
  */
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { COMMUNITY_POST_BULK_MAX } from "@/lib/admin/community-admin/community-post-list-filter";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -86,19 +86,40 @@ type CommunityPostRow = {
   author_username?: string | null;
 };
 
-type BulkKind = "hide" | "restore" | "soft_delete" | "hard_delete";
+type BulkKind = "hide" | "restore" | "soft_delete" | "hard_delete" | "topic";
 
+/** 탭 — 시안 §4-4 순서·이름 그대로. 서버 조건은 `applyCommunityPostListFilter` (목록·건수·일괄 공용) */
 const TABS = [
-  { value: "active", labelKey: "admin_community_posts_tab_public" },
-  { value: "hidden", labelKey: "admin_community_posts_tab_admin_hidden" },
-  { value: "deleted", labelKey: "admin_community_posts_tab_deleted" },
-  { value: "reported", labelKey: "admin_community_posts_tab_reported" },
-  { value: "all", labelKey: "common_all" },
+  { value: "active", labelKey: "admin_info_share_posts_tab_active" },
+  { value: "hidden", labelKey: "admin_info_share_posts_tab_hidden" },
+  { value: "deleted", labelKey: "admin_info_share_posts_tab_deleted" },
+  { value: "notices", labelKey: "admin_info_share_posts_tab_notices" },
+  { value: "imported", labelKey: "admin_info_share_posts_tab_imported" },
+  { value: "reported", labelKey: "admin_info_share_posts_tab_reported" },
+  { value: "all", labelKey: "admin_info_share_posts_tab_all" },
 ] as const satisfies readonly { value: string; labelKey: MessageKey }[];
 
-/** 게시글 탭 중 다른 화면·거름으로 가는 탭 (설계 v2 §5-2) */
-const POSTS_TAB_NOTICES = "__notices";
-const POSTS_TAB_IMPORTED = "__imported";
+/** 영구 삭제 한 번의 상한 — bulk-delete 의 MAX_BATCH 와 같다 */
+const HARD_DELETE_MAX = 50;
+
+/** 일괄 결과 실패 사유 → 문구 (bulk-status · bulk-topic `failures[].reason`) */
+const BULK_FAIL_KEY: Record<string, MessageKey> = {
+  not_found: "admin_info_share_posts_fail_not_found",
+  no_updates: "admin_info_share_posts_fail_no_updates",
+  promotion_fault_required: "admin_info_share_posts_fail_promotion",
+  conflict: "admin_info_share_posts_fail_conflict",
+  update_failed: "admin_info_share_posts_fail_update",
+  topic_pinned: "admin_info_share_posts_fail_topic_pinned",
+};
+
+type BulkResultJson = {
+  done?: number;
+  failed?: number;
+  failures?: { id: string; reason: string }[];
+  closedReportIds?: string[];
+  reportsWarning?: boolean;
+  auditFailed?: number;
+};
 
 const ORIGIN_OPTIONS = [
   { value: "", labelKey: "common_all" },
@@ -113,7 +134,7 @@ const POST_EXTRAS = ["topicSlug", "origin", "userId", "authorId", "postId"] as c
 /** 탭 — `tab` 우선, 예전 링크(`status`, `reportedOnly=1`)도 그대로 연다 */
 function resolveTab(get: (k: string) => string): string {
   const tab = get("tab");
-  if (TABS.some((t) => t.value === tab)) return tab;
+  if (TABS.some((x) => x.value === tab)) return tab;
   if (get("reportedOnly") === "1" || get("reported") === "1") return "reported";
   const st = get("status");
   if (st === "active" || st === "hidden" || st === "deleted") return st;
@@ -130,7 +151,6 @@ export function AdminPostsPageContent() {
   const ko = language !== "en";
   const { get, set } = useCommunityQueryState();
   const lq = useCommunityListQuery({ extras: POST_EXTRAS });
-  const router = useRouter();
   const { selfHref } = lq;
   const page = lq.query.page;
   const pageSize = lq.query.size;
@@ -162,17 +182,23 @@ export function AdminPostsPageContent() {
   /** 탭별 건수 — 목록을 불러올 때마다 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
   const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
 
-  const queryScopeKey = [tab, q, topicSlug, origin, userId, postId, period, from, to, page, pageSize].join("|");
+  /** 선택 범위 = 탭·조건 (쪽·쪽 크기는 빼서 쪽을 넘겨도 선택 유지 — C6) */
+  const queryScopeKey = [tab, q, topicSlug, origin, userId, postId, period, from, to].join("|");
   const selectableIds = useMemo(() => rows.map((r) => r.id).filter(Boolean), [rows]);
   const selection = useAdminManagementSelection({ queryScopeKey, selectableIds });
+  /** 쪽을 넘겨 고른 글의 제목 등 — 같은 조건에서 본 행을 모아 둔다(조건이 바뀌면 버림) */
+  const [known, setKnown] = useState<{ scope: string; rows: Map<string, CommunityPostRow> }>(() => ({ scope: "", rows: new Map() }));
+  /** 「검색 결과 n건 전체 선택」 — 켠 조건과 지금 조건이 같을 때만 유효 */
+  const [allResultsScope, setAllResultsScope] = useState<string | null>(null);
+  const allResults = allResultsScope === queryScopeKey && !!total;
+  const [topicPick, setTopicPick] = useState("");
 
   const apiQuery = useMemo(() => {
     const sp = new URLSearchParams({
       limit: String(pageSize),
       offset: String((page - 1) * pageSize),
     });
-    if (tab === "reported") sp.set("reported", "1");
-    else if (tab !== "all") sp.set("status", tab);
+    sp.set("tab", tab);
     // 탭 건수는 조회할 때마다 같은 필터로 함께 받는다(쪽 넘김·처리 뒤 다시 불러오기 포함 — 옛 숫자를 남기지 않음)
     sp.set("tabCounts", "1");
     if (q) sp.set("q", q);
@@ -190,8 +216,18 @@ export function AdminPostsPageContent() {
     return sp.toString();
   }, [tab, q, topicSlug, origin, userId, postId, period, from, to, page, pageSize]);
 
+  /** 「검색 결과 전체」 일괄 대상 = 목록과 같은 조회 문자열(쪽·건수 요청만 뺌) — 서버가 같은 조건 함수로 다시 계산 */
+  const filterQuery = useMemo(() => {
+    const sp = new URLSearchParams(apiQuery);
+    sp.delete("limit");
+    sp.delete("offset");
+    sp.delete("tabCounts");
+    return sp.toString();
+  }, [apiQuery]);
+
   useEffect(() => {
     let cancel = false;
+    const scopeAtFetch = queryScopeKey;
     setLoading(true);
     void (async () => {
       const r = await communityJsonFetch<{
@@ -212,12 +248,19 @@ export function AdminPostsPageContent() {
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
         setTabCounts(r.json.tabCounts ?? null);
+        setKnown((prev) => {
+          const m = new Map(prev.scope === scopeAtFetch ? prev.rows : []);
+          for (const row of list) if (row.id) m.set(row.id, row);
+          return { scope: scopeAtFetch, rows: m };
+        });
       }
       setLoading(false);
     })();
     return () => {
       cancel = true;
     };
+    // queryScopeKey 는 apiQuery 에서 나온 값(같은 입력) — 따로 의존하지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiQuery, reloadKey, lq.refreshKey]);
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
@@ -274,64 +317,131 @@ export function AdminPostsPageContent() {
     };
   };
 
-  const selectedRows = rows.filter((r) => selection.isSelected(r.id));
+  const knownRows = useMemo(
+    () => (known.scope === queryScopeKey ? known.rows : new Map<string, CommunityPostRow>()),
+    [known, queryScopeKey]
+  );
+  /** 선택한 글 (다른 쪽에서 고른 것 포함) — 「검색 결과 전체」면 지금 쪽 행을 예시로 */
+  const selectedRows: CommunityPostRow[] = allResults
+    ? rows
+    : [...selection.selected].map((id) => knownRows.get(id) ?? { id });
+  const bulkCount = allResults ? (total ?? 0) : selection.selectedCount;
+  const isRowSelected = (id: string) => allResults || selection.isSelected(id);
+  const clearSelection = useCallback(() => {
+    setAllResultsScope(null);
+    selection.clear();
+  }, [selection]);
+  const bulkTarget = (): { ids: string[] } | { filterQuery: string } =>
+    allResults ? { filterQuery } : { ids: [...selection.selected] };
+  const titleOf = useCallback(
+    (id: string) => String(knownRows.get(id)?.title ?? "").trim().slice(0, 20) || t("admin_community_posts_untitled"),
+    [knownRows, t]
+  );
 
-  /** 숨기기·다시 공개·삭제 — 글마다 서버 1회 (CAS: updated_at), 결과 n/m */
+  /** 일괄 API 실패 → 시트 결과 (상한 초과는 건수 문장) */
+  const bulkFail = useCallback(
+    (res: { status: number; code: string; json: Record<string, unknown> }) => {
+      if (res.status === 403) return { ok: false as const, status: 403, code: res.code };
+      if (res.code === "too_many") {
+        return {
+          ok: false as const,
+          status: 400,
+          code: res.code,
+          message: t("admin_info_share_posts_too_many", { total: Number(res.json.total ?? bulkCount), max: Number(res.json.max ?? COMMUNITY_POST_BULK_MAX) }),
+        };
+      }
+      return { ok: false as const, status: res.status === 409 ? 409 : 400, code: res.code, message: communityPostErrorText(res.code, language) };
+    },
+    [bulkCount, language, t]
+  );
+
+  /** 서버 일괄 결과 → 배너 「성공 n · 실패 m」 (+ 열린 신고 n건 함께 처리 · 실패 사유) */
+  const showBulkResult = useCallback(
+    (label: string, j: BulkResultJson) => {
+      const done = Number(j.done ?? 0);
+      const failures = j.failures ?? [];
+      const closed = j.closedReportIds?.length ?? 0;
+      let text = t("admin_info_share_posts_result", { label, done, failed: failures.length });
+      if (closed > 0) text += t("admin_info_share_posts_result_reports", { n: closed });
+      if (j.reportsWarning) text += t("admin_info_share_posts_result_reports_warning");
+      if (j.auditFailed) text += t("admin_info_share_posts_result_audit_warning", { n: j.auditFailed });
+      if (failures.length === 0 && !j.reportsWarning && !j.auditFailed) {
+        setBanner({ ok: true, message: text });
+        return;
+      }
+      const detail = failures
+        .slice(0, 5)
+        .map((f) => `「${titleOf(f.id)}」 ${BULK_FAIL_KEY[f.reason] ? t(BULK_FAIL_KEY[f.reason]!) : t("admin_community_posts_cannot_process")}`)
+        .join(" · ");
+      setBanner({
+        ok: false,
+        code: detail ? `${text} — ${detail}${failures.length > 5 ? t("admin_community_posts_list_more") : ""}` : text,
+      });
+    },
+    [t, titleOf]
+  );
+
+  /** 숨기기·다시 공개/복구·삭제 — 서버 1회 (행마다 조건부 상태 변경 · C6), 결과 성공 n · 실패 m */
   const runStatusBulk = useCallback(
-    async (status: "hidden" | "active" | "deleted", reason: string) => {
-      const targets = selectedRows;
-      let okCount = 0;
-      const fails: { title: string; reason: string }[] = [];
-      for (const r of targets) {
-        const res = await communityJsonFetch(`/api/admin/community/engine/posts/${encodeURIComponent(r.id)}`, {
-          method: "PATCH",
-          body: {
-            expectedUpdatedAt: r.updated_at ?? "",
-            status,
-            ...(reason ? { reason } : {}),
-          },
-        });
-        if (res.ok) okCount += 1;
-        else fails.push({ title: String(r.title ?? "").trim() || t("admin_community_posts_untitled"), reason: communityPostErrorText(res.code, language) });
-      }
-      const label = t(status === "hidden" ? "admin_community_posts_action_hidden" : status === "deleted" ? "admin_community_posts_action_deleted" : "admin_community_posts_action_restore");
-      if (fails.length === 0) {
-        setBanner({ ok: true, message: t("admin_community_posts_bulk_all_done", { n: targets.length, label }) });
-      } else {
-        const detail = fails
-          .slice(0, 5)
-          .map((f) => `「${f.title.slice(0, 20)}」 ${f.reason}`)
-          .join(" · ");
-        setBanner({
-          ok: false,
-          code: t("admin_community_posts_bulk_partial", { total: targets.length, ok: okCount, label, failed: fails.length, detail, more: fails.length > 5 ? t("admin_community_posts_list_more") : "" }),
-        });
-      }
-      selection.clear();
+    async (action: "hide" | "restore" | "delete", reason: string) => {
+      const res = await communityJsonFetch<BulkResultJson>("/api/admin/community/engine/posts/bulk-status", {
+        method: "POST",
+        body: { action, ...bulkTarget(), ...(reason ? { reason } : {}) },
+      });
+      if (!res.ok) return bulkFail(res);
+      const label = t(action === "hide" ? "admin_community_posts_action_hidden" : action === "delete" ? "admin_community_posts_action_deleted" : restoreLabelKey);
+      showBulkResult(label, res.json);
+      clearSelection();
       reload();
       return { ok: true } as const;
     },
-    [language, reload, selectedRows, selection, t]
+    // bulkTarget 은 allResults·filterQuery·selection 으로만 결정된다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allResults, filterQuery, selection.selected, bulkFail, clearSelection, reload, restoreLabelKey, showBulkResult, t]
+  );
+
+  /** 주제 변경 (L1) — 서버 1회 */
+  const runTopicBulk = useCallback(
+    async () => {
+      const topic = topics.find((x) => x.slug === topicPick);
+      if (!topic) return { ok: false as const, status: 400, code: "topic_required", message: t("admin_info_share_posts_sheet_topic_choose") };
+      const res = await communityJsonFetch<BulkResultJson>("/api/admin/community/engine/posts/bulk-topic", {
+        method: "POST",
+        body: { topicId: topic.id, topicSlug: topic.slug, ...bulkTarget() },
+      });
+      if (!res.ok) return bulkFail(res);
+      showBulkResult(t("admin_info_share_posts_topic_btn"), res.json);
+      clearSelection();
+      reload();
+      return { ok: true } as const;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allResults, filterQuery, selection.selected, topics, topicPick, bulkFail, clearSelection, reload, showBulkResult, t]
   );
 
   const runHardDelete = useCallback(
     async (reason: string) => {
-      const ids = selectedRows.map((r) => r.id);
       const res = await communityJsonFetch<{
         deleted?: string[];
         blocked?: { id: string; reason: string }[];
-      }>("/api/admin/community/engine/posts/bulk-delete", { method: "POST", body: { ids, reason } });
+      }>("/api/admin/community/engine/posts/bulk-delete", { method: "POST", body: { ...bulkTarget(), reason } });
       if (!res.ok) {
+        if (res.code === "too_many") {
+          return {
+            ok: false as const,
+            status: 400,
+            code: res.code,
+            message: t("admin_info_share_posts_too_many", { total: Number(res.json.total ?? bulkCount), max: Number(res.json.max ?? HARD_DELETE_MAX) }),
+          };
+        }
         if (res.status === 403) return { ok: false as const, status: 403, code: res.code };
-        return { ok: false as const, status: 400, code: communityPostErrorText(res.code, language) };
+        return { ok: false as const, status: 400, code: res.code, message: communityPostErrorText(res.code, language) };
       }
       const deleted = res.json.deleted ?? [];
       const blocked = res.json.blocked ?? [];
       if (blocked.length === 0) {
         setBanner({ ok: true, message: t("admin_community_posts_hard_deleted", { n: deleted.length }) });
       } else {
-        const titleOf = (id: string) =>
-          String(selectedRows.find((r) => r.id === id)?.title ?? "").trim().slice(0, 20) || t("admin_community_posts_untitled");
         const detail = blocked
           .slice(0, 6)
           .map((b) => {
@@ -341,24 +451,30 @@ export function AdminPostsPageContent() {
           .join(" · ");
         setBanner({
           ok: false,
-          code: t("admin_community_posts_hard_partial", { total: ids.length, deleted: deleted.length, blocked: blocked.length, detail, more: blocked.length > 6 ? t("admin_community_posts_list_more") : "" }),
+          code: t("admin_community_posts_hard_partial", { total: deleted.length + blocked.length, deleted: deleted.length, blocked: blocked.length, detail, more: blocked.length > 6 ? t("admin_community_posts_list_more") : "" }),
         });
       }
-      selection.clear();
+      clearSelection();
       reload();
       return { ok: true as const };
     },
-    [language, reload, selectedRows, selection, t]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [allResults, filterQuery, selection.selected, bulkCount, clearSelection, language, reload, t, titleOf]
   );
 
   const authorChipLabel = userId
     ? String(rows.find((r) => r.user_id === userId)?.author_label ?? "").trim() || t("admin_community_posts_selected_author")
     : "";
-  const n = selection.selectedCount;
+  const n = bulkCount;
   const hardAllowed = isBulkActionAllowed(policy, "hard_delete");
+  const canSelectAllResults = !allResults && selection.selectedCount > 0 && typeof total === "number" && total > selection.selectedCount && !loading;
+  const overBulkMax = typeof total === "number" && total > COMMUNITY_POST_BULK_MAX;
 
   const sheetRows = [
-    { label: t("admin_community_posts_sheet_target"), value: t("admin_community_posts_sheet_selected_n", { n }) },
+    {
+      label: t("admin_community_posts_sheet_target"),
+      value: allResults ? t("admin_info_share_posts_all_results_selected", { n }) : t("admin_community_posts_sheet_selected_n", { n }),
+    },
     {
       label: t("admin_community_posts_sheet_examples"),
       value:
@@ -375,9 +491,23 @@ export function AdminPostsPageContent() {
         data-community-posts-bulk-bar="1"
         className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
       >
-        <span className="text-[13px] font-semibold text-sam-fg">{t("admin_community_posts_n_selected", { n })}</span>
-        {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 선택 해제 → 오른쪽 보조 → 경고 → 위험 (정보 공유 단독 운영 2단계) */}
-        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
+        <span className="text-[13px] font-semibold text-sam-fg" data-community-posts-selected={allResults ? "all-results" : "ids"}>
+          {allResults ? t("admin_info_share_posts_all_results_selected", { n }) : t("admin_community_posts_n_selected", { n })}
+        </span>
+        {canSelectAllResults ? (
+          <AdminActionButton
+            variant="ghost"
+            size="sm"
+            disabled={overBulkMax}
+            title={overBulkMax ? t("admin_info_share_posts_bulk_max_hint", { max: COMMUNITY_POST_BULK_MAX }) : undefined}
+            onClick={() => setAllResultsScope(queryScopeKey)}
+            data-community-posts-select-all-results="1"
+          >
+            {t("admin_info_share_posts_select_all_results", { n: total ?? 0 })}
+          </AdminActionButton>
+        ) : null}
+        {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 선택 해제 → 오른쪽 보조 → 경고 → 위험 (설계 §5-4 「게시글 목록」) */}
+        <AdminActionButton variant="quiet" onClick={clearSelection}>
           {t("admin_community_posts_clear_selection")}
         </AdminActionButton>
         <span className="flex-1" aria-hidden />
@@ -389,6 +519,18 @@ export function AdminPostsPageContent() {
           data-community-bulk="restore"
         >
           {t(restoreLabelKey)}
+        </AdminActionButton>
+        <AdminActionButton
+          variant="secondary"
+          disabled={!canContent}
+          title={canContent ? undefined : t("admin_community_posts_perm_board_manage")}
+          onClick={() => {
+            setTopicPick("");
+            setSheet("topic");
+          }}
+          data-community-bulk="topic"
+        >
+          {t("admin_info_share_posts_topic_btn")}
         </AdminActionButton>
         <AdminActionButton
           variant="warning"
@@ -475,6 +617,14 @@ export function AdminPostsPageContent() {
 
   const body: ReactNode = (
       <div data-admin-mgmt-state={mgmtState}>
+      {tab === "notices" ? (
+        <div className="mb-2 flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[12px] text-sam-muted" data-community-posts-notices-hint="1">
+          <span className="flex-1">{t("admin_info_share_posts_notices_tab_hint")}</span>
+          <AdminActionLink href="/admin/community/notices" variant="secondary" size="sm">
+            {t("admin_info_share_posts_notices_manage")}
+          </AdminActionLink>
+        </div>
+      ) : null}
       <CommunityListBody
         state={listState}
         empty={rows.length === 0}
@@ -495,8 +645,11 @@ export function AdminPostsPageContent() {
               <td className={COMMUNITY_TD}>
                 <AdminManagementSelectionCheckbox
                   role="row"
-                  checked={selection.isSelected(id)}
-                  onToggle={() => selection.toggleRow(id)}
+                  checked={isRowSelected(id)}
+                  onToggle={() => {
+                    setAllResultsScope(null);
+                    selection.toggleRow(id);
+                  }}
                   aria-label={t("admin_community_posts_select_row_aria", { title: title.slice(0, 24) })}
                 />
               </td>
@@ -520,6 +673,7 @@ export function AdminPostsPageContent() {
                 )}
               </td>
               <td className={COMMUNITY_TD}>
+                {/* 작성자 이름 = 회원 상세(돌아오면 필터 유지 — useAdminReturnLink) · 「이 작성자 글만」 = 작성자 칩(C7) */}
                 <CommunityAuthorCell
                   userId={r.user_id}
                   nickname={r.author_nickname ?? r.author_label}
@@ -527,6 +681,17 @@ export function AdminPostsPageContent() {
                   origin={r.origin_kind}
                   sourceName={r.public_attribution_name}
                 />
+                {r.user_id && r.origin_kind !== "imported" && r.origin_kind !== "admin" && userId !== r.user_id ? (
+                  <AdminActionButton
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto! px-0! sam-text-xxs"
+                    onClick={() => lq.patch({ extras: { userId: r.user_id ?? "", authorId: "" } })}
+                    data-community-posts-author-only="1"
+                  >
+                    {t("admin_info_share_posts_author_only")}
+                  </AdminActionButton>
+                ) : null}
               </td>
               <td className={COMMUNITY_TD}>
                 <CommunityStatusBadge domain="content_status" value={r.status ?? "active"} ko={ko} />
@@ -570,8 +735,11 @@ export function AdminPostsPageContent() {
     <label className="flex items-center gap-2 px-1 text-[12px] text-sam-muted">
       <AdminManagementSelectionCheckbox
         role="header"
-        state={selection.headerState}
-        onToggle={selection.toggleAll}
+        state={allResults ? "all" : selection.headerState}
+        onToggle={() => {
+          setAllResultsScope(null);
+          selection.toggleAll();
+        }}
         aria-label={t("admin_community_select_page_all")}
       />
       {t("admin_community_select_page_all")}
@@ -585,41 +753,26 @@ export function AdminPostsPageContent() {
         description={t("admin_community_posts_description")}
         actions={
           <>
-            <AdminActionLink href="/admin/community/notices" variant="neutral">
-              {t("admin_community_posts_notices_pins_btn")}
-            </AdminActionLink>
-            <AdminActionButton variant="neutral" onClick={reload} disabled={loading}>
-              {t("admin_community_posts_refresh_btn")}
-            </AdminActionButton>
+            {/* 머리 줄 = CSV 내보내기 · 글 쓰기(주요) — 설계 §5-4 「게시글 목록」 */}
             <CommunityCsvExportButton build={buildCsv} />
+            <AdminActionLink href="/admin/community/posts/new" variant="primary" data-community-posts-write="1">
+              {t("admin_info_share_posts_write_btn")}
+            </AdminActionLink>
           </>
         }
         banner={<AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />}
         tabs={
           <CommunityTabs
-            tabs={[
-              ...TABS.map((x) => ({
-                value: x.value,
-                label: t(x.labelKey),
-                // 「가져온 글」 보기에서는 서버 건수가 출처 거름이 걸린 값이라 다른 탭 숫자를 숨긴다(누르면 출처 거름이 풀림)
-                count: origin === "imported" ? null : x.value === tab && !loading ? total : (tabCounts?.[x.value] ?? null),
-              })),
-              { value: POSTS_TAB_NOTICES, label: t("admin_menu_community_notices"), count: null },
-              { value: POSTS_TAB_IMPORTED, label: t("admin_community_posts_origin_imported"), count: origin === "imported" && !loading ? total : null },
-            ]}
-            value={origin === "imported" ? POSTS_TAB_IMPORTED : tab}
+            tabs={TABS.map((x) => ({
+              value: x.value,
+              label: t(x.labelKey),
+              // 서버가 같은 조건(탭 조건만 다름)으로 센 7개 탭 건수 — 지금 탭은 목록 총 건수와 같은 값
+              count: tabCounts?.[x.value] ?? (x.value === tab && !loading ? total : null),
+            }))}
+            value={tab}
             onChange={(v) => {
-              // 설계 v2 §5-2 「게시글(탭: 게시 중·숨김·삭제·공지·고정·가져온 글·신고된 글)」 — 공지·고정은 같은 메뉴의 공지 화면, 가져온 글은 출처 거름
-              if (v === POSTS_TAB_NOTICES) {
-                router.push("/admin/community/notices");
-                return;
-              }
-              if (v === POSTS_TAB_IMPORTED) {
-                // 다른 상태 탭 조건을 남기지 않는다 — 가져온 글 전체(재감사 2차 낮음 1)
-                set({ tab: "all", status: null, reportedOnly: null, reported: null, origin: "imported" });
-                return;
-              }
-              set({ tab: v, status: null, reportedOnly: null, reported: null, origin: null });
+              // 탭이 상태·공지·출처 조건을 하나만 건다 — 옛 탭 키(status·reported)를 남기지 않는다. 「가져온 글」은 작성 구분 선택과 겹치지 않게 비운다
+              set({ tab: v, status: null, reportedOnly: null, reported: null, ...(v === "imported" ? { origin: null } : {}) });
             }}
           />
         }
@@ -648,7 +801,7 @@ export function AdminPostsPageContent() {
           reason={{ minLength: 2, placeholder: t("admin_community_posts_reason_placeholder") }}
           destructive={sheet === "soft_delete"}
           confirmLabel={sheet === "hide" ? t("admin_community_posts_hide_btn") : t("admin_community_posts_action_deleted")}
-          onSubmit={(reason) => runStatusBulk(sheet === "hide" ? "hidden" : "deleted", reason)}
+          onSubmit={(reason) => runStatusBulk(sheet === "hide" ? "hide" : "delete", reason)}
           onClose={() => setSheet(null)}
           onSettled={(kind) => {
             setSheet(null);
@@ -664,13 +817,40 @@ export function AdminPostsPageContent() {
           notice={t("admin_community_posts_sheet_restore_notice")}
           reason={null}
           confirmLabel={t(restoreLabelKey)}
-          onSubmit={() => runStatusBulk("active", "")}
+          onSubmit={() => runStatusBulk("restore", "")}
           onClose={() => setSheet(null)}
           onSettled={() => {
             setSheet(null);
             reload();
           }}
         />
+      ) : null}
+      {sheet === "topic" ? (
+        <CommunityActionSheet
+          title={t("admin_info_share_posts_sheet_topic_title", { n })}
+          rows={sheetRows}
+          notice={t("admin_info_share_posts_sheet_topic_notice")}
+          reason={null}
+          ready={Boolean(topicPick)}
+          confirmLabel={t("admin_info_share_posts_topic_btn")}
+          onSubmit={() => runTopicBulk()}
+          onClose={() => setSheet(null)}
+          onSettled={() => {
+            setSheet(null);
+            reload();
+          }}
+        >
+          <CommunityFilterField label={t("admin_info_share_posts_sheet_topic_label")}>
+            <CommunitySelect
+              value={topicPick}
+              onChange={setTopicPick}
+              options={[
+                { value: "", label: t("admin_info_share_posts_sheet_topic_choose") },
+                ...topics.filter((x) => x.is_active).map((x) => ({ value: x.slug, label: x.name })),
+              ]}
+            />
+          </CommunityFilterField>
+        </CommunityActionSheet>
       ) : null}
       {sheet === "hard_delete" ? (
         <CommunityActionSheet
@@ -681,7 +861,7 @@ export function AdminPostsPageContent() {
           reason={{ minLength: 2, placeholder: t("admin_community_posts_hard_reason_placeholder") }}
           // L3 재입력 = 대상명 (설계 v2 §5-4 · E2): 1건이면 글 제목, 여러 건이면 건수(숫자)
           retypeValue={
-            selectedRows.length === 1
+            selectedRows.length === 1 && n === 1
               ? (selectedRows[0]?.title?.trim() || selectedRows[0]?.id || String(n)).slice(0, 40)
               : String(n)
           }

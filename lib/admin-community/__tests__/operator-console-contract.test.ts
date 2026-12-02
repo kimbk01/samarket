@@ -91,7 +91,8 @@ describe("admin community operator console contract", () => {
     const detail = read("components/admin/community/AdminCommunityPostDetailPage.tsx");
     expect(detail).toMatch(/\/api\/admin\/community\/engine\/posts\//);
     expect(detail).toMatch(/AdminTechDetails/);
-    expect(detail).toMatch(/admin_community_view_on_site/);
+    // 정보 공유 설계 v2 §5-4 (3단계): 머리 줄 「앱에서 보기」 라벨 키
+    expect(detail).toMatch(/admin_info_share_e_view_in_app/);
 
     // 설계 v2 §C-5: hard delete = 선택 → 일괄 처리 줄 「영구 삭제」(L3 시트, 최고 관리자).
     const postsUi = read("app/admin/community/posts/AdminPostsPageContent.tsx");
