@@ -452,6 +452,17 @@ describe("회원 API — D-6 공개 사유만 · 내부 메모 0 · D-7 자리 �
     expect(fake.tables.feed_ad_requests ?? []).toHaveLength(1);
   });
 
+  it("재감사 2차: 응답이 끊기고 보류가 아직 안 보이면 신청을 지우지 않는다(실행 중 함수 뒤에 지우기 → 차감만 남는 경로 차단)", async () => {
+    const fake = makeFakeSb({ feed_ad_products: [product] });
+    (fake.sb as unknown as { rpc: unknown }).rpc = async (fn: string) =>
+      fn === "member_feed_ad_request_hold" ? { data: null, error: { message: "fetch failed" } } : { data: { ok: true }, error: null };
+    sbRef.current = fake.sb;
+    const res = await post();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ ok: false, error: "hold_failed" });
+    expect(fake.tables.feed_ad_requests ?? []).toHaveLength(1);
+  });
+
   it("POST D-8: 관리자가 종료한 광고(신청 행은 active 로 남음) 뒤 새 신청 허용 · 진행 중이면 그대로 막음(FB-M01)", async () => {
     const ended = makeFakeSb({
       feed_ad_products: [product],

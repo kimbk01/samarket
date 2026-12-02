@@ -13,10 +13,11 @@
 --         (calculateDeliveryAdExtensionQuote) and passed in; the function re-checks policy enabled and amount > 0.
 --         Revision checks compare at millisecond precision: end_at written by admin_delivery_ad_transition keeps microseconds,
 --         while the web quote / revision strings carry milliseconds (same rule as lib/admin/same-revision.ts) - re-audit.
--- Part 2  admin_delivery_ad_end_with_refund: refund per paid segment (re-audit). The first funding is prorated over the original
---         period [start, first extension start) and each PAID extension over its own [previous_end_at, new_end_at); free
---         compensation segments add time but no money and no longer dilute the paid refund. Before: first funding only, over the
---         whole period (paid extensions never refunded; free extensions shrank the refund).
+-- Part 2  admin_delivery_ad_end_with_refund: paid amount = first funding + PAID extensions (before: first funding only).
+--         Operator-fault refund: not started yet -> all paid; extension records matching the current period -> per segment
+--         (first funding over [start, first extension start), each PAID extension over its own [previous_end_at, new_end_at),
+--         free compensation adds time but no money); records not matching (schedule edited later) -> whole-period proration.
+--         Never more than paid. No extensions -> same amount as before.
 --         Copied whole from the production definition (2026-12-02 read); only the refund amount, refund store id and meta changed.
 -- ASCII only. Rollback: supabase/rollback/20271202120000_delivery_ad_extend_atomic_rollback.sql
 
@@ -212,6 +213,8 @@ declare
   v_seg record;
   v_seg_len numeric;
   v_seg_left numeric;
+  v_last_end timestamptz;
+  v_consistent boolean;
   v_total numeric;
   v_remaining numeric;
   v_refund bigint := 0;
@@ -269,32 +272,46 @@ begin
   v_total := greatest(1, extract(epoch from (v_end - v_start)));
   v_remaining := greatest(0, least(v_total, extract(epoch from (v_end - greatest(v_now, v_start)))));
 
-  -- Ads audit 2026-12-01 (re-audit): refund per paid segment.
-  select min(previous_end_at) into v_first_end
+  -- Ads audit 2026-12-01 (re-audit x2): refund per paid segment, only when the extension records still describe the current
+  -- period (first extension starts after start_at, last extension ends at end_at). Not started yet -> everything paid.
+  -- Records no longer matching the period (schedule edited after an extension) -> whole-period proration of everything paid.
+  select min(previous_end_at), max(new_end_at) into v_first_end, v_last_end
     from public.delivery_ad_extension_snapshots
    where campaign_id = p_campaign_id and product_kind = v_kind;
+  v_consistent := v_first_end is null
+    or (v_first_end > v_start and date_trunc('milliseconds', v_last_end) = date_trunc('milliseconds', v_end));
   v_first_end := coalesce(v_first_end, v_end);
-  if p_fault = 'operator' and v_paid > 0 then
-    v_seg_len := greatest(1, extract(epoch from (v_first_end - v_start)));
-    v_seg_left := greatest(0, least(v_seg_len, extract(epoch from (v_first_end - greatest(v_now, v_start)))));
-    v_refund := floor(v_paid * v_seg_left / v_seg_len)::bigint;
-  end if;
   if v_source <> 'DIBAY_FIRST_PARTY' then
-    for v_seg in
-      select previous_end_at, new_end_at, final_extension_amount_minor
-        from public.delivery_ad_extension_snapshots
-       where campaign_id = p_campaign_id and product_kind = v_kind and extension_kind = 'PAID'
-         and final_extension_amount_minor > 0
-    loop
-      v_ext_paid := v_ext_paid + v_seg.final_extension_amount_minor;
-      if p_fault = 'operator' then
+    select coalesce(sum(final_extension_amount_minor), 0) into v_ext_paid
+      from public.delivery_ad_extension_snapshots
+     where campaign_id = p_campaign_id and product_kind = v_kind and extension_kind = 'PAID' and final_extension_amount_minor > 0;
+  end if;
+  if p_fault = 'operator' and (v_paid + v_ext_paid) > 0 then
+    if v_now <= v_start then
+      v_refund := v_paid + v_ext_paid;
+    elsif not v_consistent then
+      v_refund := floor((v_paid + v_ext_paid) * v_remaining / v_total)::bigint;
+    else
+      if v_paid > 0 then
+        v_seg_len := greatest(1, extract(epoch from (v_first_end - v_start)));
+        v_seg_left := greatest(0, least(v_seg_len, extract(epoch from (v_first_end - greatest(v_now, v_start)))));
+        v_refund := floor(v_paid * v_seg_left / v_seg_len)::bigint;
+      end if;
+      for v_seg in
+        select previous_end_at, new_end_at, final_extension_amount_minor
+          from public.delivery_ad_extension_snapshots
+         where campaign_id = p_campaign_id and product_kind = v_kind and extension_kind = 'PAID'
+           and final_extension_amount_minor > 0
+      loop
         v_seg_len := greatest(1, extract(epoch from (v_seg.new_end_at - v_seg.previous_end_at)));
         v_seg_left := greatest(0, least(v_seg_len, extract(epoch from (v_seg.new_end_at - greatest(v_now, v_seg.previous_end_at)))));
         v_refund := v_refund + floor(v_seg.final_extension_amount_minor * v_seg_left / v_seg_len)::bigint;
-      end if;
-    end loop;
-    v_paid := v_paid + v_ext_paid;
+      end loop;
+    end if;
+    -- never more than what was paid
+    v_refund := least(v_refund, v_paid + v_ext_paid);
   end if;
+  v_paid := v_paid + v_ext_paid;
 
   if p_preview then
     return jsonb_build_object('ok', true, 'preview', true, 'refund_amount', v_refund,

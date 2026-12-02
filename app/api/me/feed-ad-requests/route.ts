@@ -733,10 +733,10 @@ export async function POST(req: NextRequest) {
     if (!afterErr && (after as { hold_id?: string | null } | null)?.hold_id) {
       return NextResponse.json({ ok: true, requestId, status: "pending_review" });
     }
-    if (afterErr) {
-      // 확인도 못 했으면 지우지 않는다(돈과 신청을 함께 남겨 운영이 확인) — 회원에게는 다시 시도 안내
-      return NextResponse.json({ ok: false, error: "hold_failed" }, { status: 500 });
-    }
+    // 보류가 아직 안 보여도 지우지 않는다 — 함수가 아직 실행 중이면 지우기가 그 뒤에 실행돼 보류 행만 FK 로 지워지고 차감이 남는다(재감사 2차).
+    // 신청은 「검토 중」으로 남고(보류 없으면 승인 시 hold_missing 으로 막힘) 회원은 취소할 수 있다 — 돈이 어긋나는 경로를 없앤다.
+    if (afterErr) console.error("[me/feed-ad-requests POST hold re-read]", afterErr.message);
+    return NextResponse.json({ ok: false, error: "hold_failed" }, { status: 500 });
   }
   if (holdErr || hold.ok !== true) {
     // 함수가 실패하면 차감·보류는 함께 되돌려졌다 — 신청(과 소재: FK)만 지운다
