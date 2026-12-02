@@ -16,7 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useMemo, type ReactNode } from "react";
+import { useCallback, useMemo, useSyncExternalStore, type ComponentProps, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -40,14 +40,39 @@ import {
 } from "@/lib/admin/status-labels/community-status-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
+import { AdminChatActionSheet } from "@/components/admin/chats/AdminChatActionSheet";
 
 export {
-  AdminChatActionSheet as CommunityActionSheet,
   adminChatSheetFetch as communitySheetFetch,
   type AdminChatSheetResult as CommunitySheetResult,
   type AdminChatSheetSettle as CommunitySheetSettle,
   type AdminChatSheetRow as CommunitySheetRow,
 } from "@/components/admin/chats/AdminChatActionSheet";
+
+/**
+ * 정보 공유 조치 시트 — 채팅 Admin 과 같은 `AdminChatActionSheet`. `moderationReasons` 를 켠 제재 시트(숨기기·삭제·신고 처리·경고·활동 제한)에만
+ * 신고 사유 선택지를 붙인다 (설계 v2 §5-4 「L2 확인창+사유(선택지+자유 입력)」 · E2). 해제·철회·설정 저장 시트와 거래 화면은 그대로(자유 입력).
+ */
+export function CommunityActionSheet({
+  moderationReasons = false,
+  ...props
+}: ComponentProps<typeof AdminChatActionSheet> & { moderationReasons?: boolean }) {
+  const { t } = useI18n();
+  const options = useMemo(() => COMMUNITY_REASON_OPTION_KEYS.map((key) => t(key)), [t]);
+  const reason =
+    props.reason === null || !moderationReasons ? props.reason : { ...props.reason, options: props.reason.options ?? options };
+  return <AdminChatActionSheet {...props} reason={reason} />;
+}
+
+/** 사유 선택지 = 신고 사유와 같은 문구 (스팸·괴롭힘·부적절·개인정보·광고·허위) */
+export const COMMUNITY_REASON_OPTION_KEYS = [
+  "admin_spam",
+  "admin_harassment",
+  "admin_inappropriate",
+  "admin_privacy",
+  "admin_advertising",
+  "admin_false_content",
+] as const;
 
 /* ───────── URL 상태 ───────── */
 
@@ -361,6 +386,48 @@ export function communityDetailHref(href: string, returnTo: string): string {
   return withAdminReturnTo(href, returnTo);
 }
 
+function subscribeAdminLocation(onChange: () => void): () => void {
+  window.addEventListener("popstate", onChange);
+  return () => window.removeEventListener("popstate", onChange);
+}
+const readAdminLocation = () => `${window.location.pathname}${window.location.search}`;
+const readAdminLocationOnServer = () => "";
+
+/**
+ * 지금 화면 주소(경로+쿼리) — 다른 화면으로 갈 때 returnTo 로 넘겨 「돌아오기」가 이 화면·필터로 오게 한다.
+ * `useSearchParams` 를 쓰지 않아 Suspense 경계가 없는 곳(시트·공용 패널)에서도 쓸 수 있다.
+ * 그릴 때마다 지금 주소를 읽는다(필터를 바꿔 목록이 다시 그려지면 새 주소) · 서버·hydration 첫 값은 빈 값.
+ * (정보 공유 단독 운영 1단계 · 2026-12-01)
+ */
+export function useCurrentAdminHref(): string {
+  return useSyncExternalStore(subscribeAdminLocation, readAdminLocation, readAdminLocationOnServer);
+}
+
+/** returnTo 가 비어 있으면 원래 주소 그대로 */
+export function adminHrefWithReturn(href: string, returnTo: string): string {
+  return returnTo ? withAdminReturnTo(href, returnTo) : href;
+}
+
+/**
+ * 「돌아오기」가 붙은 링크 props — 보통 클릭 때 그 순간 주소로 returnTo 를 만들어 이동한다
+ * (필터를 바꾼 직후 같은 행이 남아 있어도 새 필터로 돌아옴 · 재감사 낮음 1). 새 탭·가운데 클릭은 그릴 때 주소 href 를 쓴다.
+ */
+export function useAdminReturnLink(): (href: string) => { href: string; onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => void } {
+  const router = useRouter();
+  const selfHref = useCurrentAdminHref();
+  return useCallback(
+    (href: string) => ({
+      href: adminHrefWithReturn(href, selfHref),
+      onClick: (e: ReactMouseEvent<HTMLAnchorElement>) => {
+        if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        router.push(withAdminReturnTo(href, `${window.location.pathname}${window.location.search}`));
+      },
+    }),
+    [router, selfHref]
+  );
+}
+
 /* ───────── 목록 화면 틀 ───────── */
 
 export function CommunityListShell({
@@ -576,6 +643,7 @@ export function CommunityAuthorCell({
   sourceName?: string | null;
 }) {
   const { t } = useI18n();
+  const returnLink = useAdminReturnLink();
   if (origin === "imported") {
     return (
       <span className="flex flex-col">
@@ -591,7 +659,7 @@ export function CommunityAuthorCell({
   return (
     <span className="flex flex-col">
       <Link
-        href={`/admin/community/members/${encodeURIComponent(userId)}`}
+        {...returnLink(`/admin/community/members/${encodeURIComponent(userId)}`)}
         className="font-medium text-sam-primary hover:underline"
       >
         {nickname?.trim() || t("admin_community_kit_no_name")}

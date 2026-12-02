@@ -1,0 +1,392 @@
+<title>정보 공유 어드민 시안</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* 레이아웃: 문서형 시안 — 수치 요약 → 메뉴 전후 → 시나리오 동선 → 화면별 목업(사이드+본문) → 페이지별 CTA 표. DIBAY 토큰(그린 #0B421A, 반경 4px) */
+:root{
+  --g:#0B421A;--g-soft:#e7efe9;--g-bd:#b9cfbf;
+  --bg:#f5f7f5;--card:#ffffff;--fg:#1c211d;--mu:#646c66;--bd:#d8ddd9;
+  --red:#b3261e;--red-soft:#fbeceb;--amb:#875b00;--amb-soft:#fff3d9;--blu:#1f4f99;--blu-soft:#e9f0fb;
+  --cap:#26302a;--cap-fg:#ffffff;
+  --f-body:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",-apple-system,BlinkMacSystemFont,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --g:#6fbf86;--g-soft:#1b2a20;--g-bd:#2f4a37;--bg:#121513;--card:#1a1e1b;--fg:#e4e8e5;--mu:#9aa39d;--bd:#2e3530;
+  --red:#ef8a83;--red-soft:#3a1d1b;--amb:#e3b55a;--amb-soft:#352a14;--blu:#8fb3ef;--blu-soft:#1a2436;--cap:#0b0e0c;--cap-fg:#e4e8e5;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --g:#6fbf86;--g-soft:#1b2a20;--g-bd:#2f4a37;--bg:#121513;--card:#1a1e1b;--fg:#e4e8e5;--mu:#9aa39d;--bd:#2e3530;
+  --red:#ef8a83;--red-soft:#3a1d1b;--amb:#e3b55a;--amb-soft:#352a14;--blu:#8fb3ef;--blu-soft:#1a2436;--cap:#0b0e0c;--cap-fg:#e4e8e5;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:14px/1.6 var(--f-body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 64px}
+main{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+h1{font-size:22px;margin:0;text-wrap:balance}
+h2{font-size:18px;margin:30px 0 4px;padding-top:12px;border-top:2px solid var(--g);text-wrap:balance}
+h3{font-size:15px;margin:16px 0 2px}
+p{margin:0}
+.mu{color:var(--mu);font-size:13px}
+.note{font-size:12px;color:var(--mu)}
+.box{border:1px solid var(--bd);border-radius:4px;padding:12px 14px;background:var(--card)}
+.bad{background:var(--red-soft);border-color:color-mix(in srgb,var(--red) 30%,var(--bd))}
+.ok{background:var(--g-soft);border-color:var(--g-bd)}
+.warn{background:var(--amb-soft);border-color:color-mix(in srgb,var(--amb) 30%,var(--bd))}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;background:var(--card)}
+th,td{border:1px solid var(--bd);padding:6px 8px;text-align:left;vertical-align:top}
+th{background:var(--bg);font-weight:600;white-space:nowrap}
+.num{font-variant-numeric:tabular-nums;text-align:right}
+.tag{display:inline-block;font-size:12px;line-height:18px;padding:0 7px;border-radius:999px;border:1px solid var(--bd);background:var(--card);white-space:nowrap}
+.t-g{background:var(--g-soft);border-color:var(--g-bd);color:var(--g)}
+.t-r{background:var(--red-soft);color:var(--red);border-color:color-mix(in srgb,var(--red) 35%,var(--bd))}
+.t-a{background:var(--amb-soft);color:var(--amb);border-color:color-mix(in srgb,var(--amb) 35%,var(--bd))}
+.t-b{background:var(--blu-soft);color:var(--blu);border-color:color-mix(in srgb,var(--blu) 35%,var(--bd))}
+ul{margin:4px 0;padding-left:20px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.big .k{border:1px solid var(--bd);border-radius:4px;background:var(--card);padding:10px 12px}
+.big .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2}
+.big .v small{font-size:14px;color:var(--mu);font-weight:500}
+.big .l{font-size:12px;color:var(--mu)}
+.big .k.r .v{color:var(--red)} .big .k.gr .v{color:var(--g)}
+/* 동선 */
+.flow{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}
+.st{border:1px solid var(--bd);border-radius:4px;padding:2px 7px;background:var(--card);white-space:nowrap}
+.st.in{border-color:var(--g-bd);background:var(--g-soft);color:var(--g)}
+.st.out{border-color:color-mix(in srgb,var(--amb) 45%,var(--bd));background:var(--amb-soft);color:var(--amb)}
+.st.no{border-color:color-mix(in srgb,var(--red) 45%,var(--bd));background:var(--red-soft);color:var(--red);text-decoration:line-through}
+.ar{color:var(--mu)}
+.sc{display:grid;grid-template-columns:150px minmax(0,1fr);gap:4px 12px;align-items:start;padding:8px 0;border-bottom:1px solid var(--bd)}
+.sc:last-child{border-bottom:0}
+.sc .t{font-weight:600;font-size:13px}
+.sc .rows{display:flex;flex-direction:column;gap:5px;min-width:0}
+.lbl{display:inline-block;width:34px;font-size:11px;color:var(--mu)}
+/* 목업 */
+.mock{border:1px solid var(--bd);border-radius:4px;overflow:hidden;background:var(--bg)}
+.cap{background:var(--cap);color:var(--cap-fg);font-size:12px;padding:5px 10px}
+.mk{display:flex;min-width:0}
+.side{width:186px;flex:none;background:var(--card);border-right:1px solid var(--bd);padding:6px 0;font-size:12.5px}
+.side .grp{font-size:11.5px;color:var(--mu);padding:8px 14px 1px;font-weight:600;display:flex;justify-content:space-between;gap:4px}
+.side .it{padding:3px 14px 3px 22px;display:flex;justify-content:space-between;gap:6px}
+.side .on{background:var(--g-soft);color:var(--g);font-weight:600;box-shadow:inset 3px 0 0 var(--g)}
+.side .com{font-size:10px;line-height:15px;padding:0 4px;border-radius:3px;background:var(--blu-soft);color:var(--blu);font-weight:500}
+.side .x{text-decoration:line-through;color:var(--mu)}
+.side .out{color:var(--amb)}
+.cnt{flex:1;min-width:0;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hd .tt{font-size:18px;font-weight:700;flex:1;min-width:160px}
+.btn{display:inline-flex;align-items:center;font-size:13px;line-height:20px;padding:4px 10px;border-radius:4px;border:1px solid var(--bd);background:var(--card);color:var(--fg);white-space:nowrap}
+.bp{background:var(--g);border-color:var(--g);color:var(--card)}
+.bw{color:var(--amb);border-color:color-mix(in srgb,var(--amb) 50%,var(--bd));background:var(--amb-soft)}
+.bd{color:var(--card);border-color:var(--red);background:var(--red)}
+.bq{border-color:transparent;background:transparent;color:var(--mu)}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);flex-wrap:wrap}
+.tab{padding:6px 12px;font-size:13px;color:var(--mu);border-bottom:2px solid transparent}
+.tab.on{color:var(--g);border-color:var(--g);font-weight:600}
+.tab b{font-weight:600;font-variant-numeric:tabular-nums;margin-left:3px}
+.flt{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.inp{border:1px solid var(--bd);border-radius:4px;padding:4px 8px;font-size:13px;background:var(--card);color:var(--mu);min-width:110px}
+.lock{border:1px solid var(--blu);color:var(--blu);background:var(--blu-soft);border-radius:4px;padding:4px 8px;font-size:12.5px}
+.bulk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--g-soft);border:1px solid var(--g-bd);border-radius:4px;padding:6px 10px;font-size:13px}
+.bulk .sp{flex:1}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.kpi{border:1px solid var(--bd);border-radius:4px;background:var(--card);padding:8px 10px}
+.kpi .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--mu)}
+.kpi.alert{border-color:color-mix(in srgb,var(--red) 40%,var(--bd))}
+.kpi.alert .v{color:var(--red)}
+.split{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px}
+.sheet{border:1px solid var(--bd);border-radius:4px;background:var(--card);display:flex;flex-direction:column}
+.sheet .sh{padding:10px 12px;border-bottom:1px solid var(--bd);font-weight:700;display:flex;justify-content:space-between;gap:8px}
+.sheet .sb{padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.sheet .sf{border-top:1px solid var(--bd);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap}
+.sheet .sf .sp,.fix .sp{flex:1}
+.kv{display:grid;grid-template-columns:76px 1fr;gap:2px 8px;margin:0}
+.kv dt{color:var(--mu)} .kv dd{margin:0}
+.tl{border-left:2px solid var(--bd);padding-left:10px;display:flex;flex-direction:column;gap:3px;font-size:12px}
+.form{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px 10px;align-items:start;font-size:13px}
+.form .lb{color:var(--mu);padding-top:4px}
+.field{border:1px solid var(--bd);border-radius:4px;background:var(--card);padding:5px 8px;min-height:30px}
+.chk{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.photos{display:flex;gap:6px;flex-wrap:wrap}
+.ph{width:60px;height:60px;border-radius:4px;background:color-mix(in srgb,var(--g) 18%,var(--card));border:1px solid var(--bd);display:grid;place-items:center;font-size:11px;color:var(--mu)}
+.ph.add{border-style:dashed;background:var(--card)}
+.fix{border-top:1px solid var(--bd);background:var(--card);padding:8px 12px;display:flex;gap:6px;flex-wrap:wrap}
+.sw{display:inline-block;width:30px;height:16px;border-radius:999px;background:var(--g);position:relative;vertical-align:middle}
+.sw::after{content:"";position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:var(--card)}
+.sw.off{background:var(--bd)} .sw.off::after{right:auto;left:2px}
+.banner{border:1px solid var(--g-bd);background:var(--g-soft);color:var(--g);border-radius:4px;padding:6px 10px;font-size:13px}
+@media (max-width:860px){.side{display:none}.split{grid-template-columns:1fr}.form{grid-template-columns:1fr}.sc{grid-template-columns:1fr}}
+</style>
+
+<main>
+<h1>정보 공유 어드민 시안</h1>
+<p class="mu">v2 · 2026-12-01 · 지시: 흩어진 커뮤니티 업무를 한 곳에서 모두 처리, 광고·고객지원·알림은 공통에 두고 커뮤니티 안에도 중복, 게시물·회원 등 모든 관리 가능. 기준: 운영 코드 <code>origin/main fc728a02f</code> + 운영 어드민 화면(메인관리자 로그인, 1440 폭, 22:24~22:33 PHT) + 운영 DB 읽기 조회. 목업의 글·회원 행은 <span class="tag t-a">예시</span>. 근거 파일·줄: <code>docs/audit/info-share-admin-ssot-audit-2026-12-01.md</code></p>
+
+<div class="box warn" style="font-size:13px"><b>먼저 정정합니다.</b> v1 은 운영보다 오래된 작업 브랜치 기준이라 메뉴 수(34개)가 틀렸고(운영 25개), 「질문 허용을 저장해도 앱이 무시」도 틀렸습니다(어드민에 입력칸 자체가 없음). v1 시안은 공통 기능을 커뮤니티에서 빼는 안이라 이번 지시와 반대였습니다. 또 오늘 승인된 <b>광고 설계 v4</b> 가 커뮤니티 상위노출·충전 화면을 광고로 옮겼는데, 이번 지시(커뮤니티 안에도 중복)와 충돌합니다 — 이 시안은 광고 원장·API·화면은 v4 것을 그대로 쓰고 커뮤니티 안에는 「정보 공유로 고정된 범위판」만 둡니다.</div>
+
+<h2>1. 지금 단독 운영이 되는가 — 운영자 시나리오 14개</h2>
+<div class="big">
+  <div class="k"><div class="v">84</div><div class="l">전체 단계</div></div>
+  <div class="k r"><div class="v">27 <small>32%</small></div><div class="l">커뮤니티 밖으로 나가는 단계 (회원·고객지원·광고·알림·메신저)</div></div>
+  <div class="k r"><div class="v">17 <small>20%</small></div><div class="l">기능이 없어 끝낼 수 없는 단계</div></div>
+  <div class="k gr"><div class="v">0 · 0</div><div class="l">시안: 밖 0 · 불가 0</div></div>
+</div>
+<div class="grid2">
+  <div class="box bad"><b>흩어짐</b><ul><li>「상위노출」 묶음에 상위노출 없음, 「포인트·충전」에 충전 없음</li><li>상위노출·충전 메뉴 주소가 광고로 리다이렉트 — 충전은 사이드 메뉴까지 광고로 바뀜</li><li>계정 정지·문의 답변·광고 승인·알림 발송은 다른 작업 공간</li><li>신고함 둘(정보 공유·모임) — 대시보드 모임 신고 1건이 신고함엔 0건</li></ul></div>
+  <div class="box bad"><b>관리 불가</b><ul><li>관리자 글 쓰기·사진 추가·동네·질문 표시·댓글 수정 없음</li><li>숨기고 지워도 신고가 안 닫혀 영구 삭제가 막힘</li><li>회원 상세 버튼은 「경고 보내기」「활동 제한」뿐</li><li>이의신청 인정·기각 판정 없음, 알림 보내기 없음</li></ul></div>
+</div>
+
+<h2>2. 메뉴 — 지금(운영) vs 시안</h2>
+<div class="grid2">
+  <div class="mock"><div class="cap">지금 · LOUNGE · 10묶음 25개 (화면 확인)</div><div class="mk"><div class="side" style="width:100%;border:0">
+    <div class="grp">운영 현황</div><div class="it">LOUNGE 대시보드</div>
+    <div class="grp">신고·제재</div><div class="it">신고 처리함</div><div class="it">활동 제한 회원</div><div class="it">이의신청 <span class="out">답변은 고객지원 ↗</span></div>
+    <div class="grp">게시물·댓글</div><div class="it">게시글</div><div class="it">댓글</div>
+    <div class="grp">모임</div><div class="it">모임 목록</div><div class="it">모임 신고 <span class="out">신고함 따로</span></div><div class="it">모임장 변경 요청</div><div class="it">모임 제재 이력</div><div class="it">모임 카테고리</div><div class="it">모임 운영 정책</div>
+    <div class="grp">회원·작성자</div><div class="it">작성자 조회 <span class="out">정지는 회원 ↗</span></div>
+    <div class="grp">상위노출</div><div class="it">이벤트</div><div class="it">광고 <span class="out">도메인 바꿀 수 있음</span></div>
+    <div class="grp">포인트·충전</div><div class="it">포인트 내역·지급</div><div class="it">포인트 정책</div><div class="it x">충전 신청 → 광고 ↗</div>
+    <div class="grp">문의</div><div class="it">커뮤니티 문의 <span class="out">목록만</span></div>
+    <div class="grp">콘텐츠 운영</div><div class="it">카테고리</div><div class="it">피드 섹션</div><div class="it">외부 글 가져오기</div><div class="it">공지·고정</div>
+    <div class="grp">운영 기록·설정</div><div class="it">운영 기록</div><div class="it">운영 통계</div><div class="it">운영 설정</div>
+    <div class="grp">없음</div><div class="it x">알림 보내기</div><div class="it x">광고 승인·자리·가격</div>
+  </div></div></div>
+  <div class="mock"><div class="cap">시안 · 정보 공유 · 10묶음 26개 · 밖으로 나감 0</div><div class="mk"><div class="side" style="width:100%;border:0" data-side="full"></div></div></div>
+</div>
+<p class="note"><span class="tag t-b">공통</span> = 공통 작업 공간(광고·배너, 고객지원, 알림, 결제·정산, 회원·권한)에 원본이 그대로 있고, 정보 공유 안에는 같은 API·같은 표로 <b>정보 공유만 고정해 보여 주는 범위판</b>. 주소는 <code>/admin/community/…</code> 아래라 사이드 메뉴가 바뀌지 않습니다.</p>
+
+<h2>3. 시나리오별 동선 — 지금 → 시안</h2>
+<p class="note"><span class="st in">정보 공유 안</span> <span class="st out">밖으로 나감</span> <span class="st no">기능 없음</span></p>
+<div class="box">
+  <div class="sc"><div class="t">S1 글 신고 → 이의신청</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st in">신고 처리함</span><span class="ar">→</span><span class="st in">신고 인정·숨기기·경고</span><span class="ar">→</span><span class="st out">계정 정지: 회원·권한</span><span class="ar">→</span><span class="st in">이의신청 목록</span><span class="ar">→</span><span class="st out">답변·종료: 고객지원</span><span class="ar">→</span><span class="st no">이의 인정·기각 판정</span><span class="ar">→</span><span class="st in">제한 해제 따로</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">통합 신고함</span><span class="ar">→</span><span class="st in">신고 인정(숨기기+경고/제한/계정 정지 함께)</span><span class="ar">→</span><span class="st in">이의신청 시트</span><span class="ar">→</span><span class="st in">이의 인정 = 제한 해제·다시 공개 자동</span></div>
+  </div></div>
+  <div class="sc"><div class="t">S5 스팸 대량 처리</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st in">게시글 검색</span><span class="ar">→</span><span class="st no">작성자별 보기</span><span class="ar">→</span><span class="st in">쪽마다 선택·한 건씩 숨김</span><span class="ar">→</span><span class="st no">신고 자동 종결</span><span class="ar">→</span><span class="st no">여러 명 제재</span><span class="ar">→</span><span class="st out">계정 정지: 회원·권한</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">작성자 필터</span><span class="ar">→</span><span class="st in">검색 결과 전체 선택</span><span class="ar">→</span><span class="st in">서버 일괄 숨기기(신고 자동 종결)</span><span class="ar">→</span><span class="st in">이 작성자들 제재·계정 정지</span></div>
+  </div></div>
+  <div class="sc"><div class="t">S6 커뮤니티 문의</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st in">커뮤니티 문의 목록</span><span class="ar">→</span><span class="st out">상세: 고객지원</span><span class="ar">→</span><span class="st out">답변</span><span class="ar">→</span><span class="st out">종료</span><span class="ar">→</span><span class="st in">돌아오기</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">고객지원(범위판) 목록</span><span class="ar">→</span><span class="st in">시트: 답변 보내기</span><span class="ar">→</span><span class="st in">처리 완료</span></div>
+  </div></div>
+  <div class="sc"><div class="t">S7 상위노출·배너 신청</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st out">광고 목록(도메인 바꿀 수 있음)</span><span class="ar">→</span><span class="st out">승인 대기: 광고·배너</span><span class="ar">→</span><span class="st out">상품·가격: 광고·배너</span><span class="ar">→</span><span class="st out">글 상세 「상위노출 화면」 → 광고</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">광고 › 승인 대기(정보 공유 고정)</span><span class="ar">→</span><span class="st in">승인 / 반려</span><span class="ar">→</span><span class="st in">광고 목록 노출 중지·종료</span><span class="ar">→</span><span class="st in">상품·가격</span></div>
+  </div></div>
+  <div class="sc"><div class="t">S12 회원에게 알림</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st no">커뮤니티 안 발송</span><span class="ar">→</span><span class="st out">알림 작업 공간</span><span class="ar">→</span><span class="st no">정보 공유 회원 대상</span><span class="ar">→</span><span class="st out">회원 ID 붙여넣기</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">회원 상세 「알림 보내기」 또는 알림 › 알림 보내기</span><span class="ar">→</span><span class="st in">대상: 정보 공유 회원·최근 활동·회원 지정·이 글 작성자</span><span class="ar">→</span><span class="st in">미리보기 → 보내기</span></div>
+  </div></div>
+  <div class="sc"><div class="t">S13 회원 전체 조회</div><div class="rows">
+    <div class="flow"><span class="lbl">지금</span><span class="st in">작성자 상세(글·댓글·신고·조치·포인트·상위노출)</span><span class="ar">→</span><span class="st no">문의·모임·기기·메모</span><span class="ar">→</span><span class="st out">계정 정지: 회원·권한</span></div>
+    <div class="flow"><span class="lbl">시안</span><span class="st in">회원 상세 탭 11개</span><span class="ar">→</span><span class="st in">계정 정지(범위판, 같은 회원 API)</span></div>
+  </div></div>
+</div>
+<div class="tw"><table><thead><tr><th>시나리오</th><th class="num">단계</th><th class="num">지금 밖</th><th class="num">지금 불가</th><th>시안에서 해결하는 곳</th></tr></thead><tbody>
+<tr><td>S2 댓글 신고 → 수정</td><td class="num">5</td><td class="num">0</td><td class="num">1</td><td>댓글 상세 시트 「댓글 수정」, 숨김·삭제 시 신고 자동 종결</td></tr>
+<tr><td>S3 공지 작성 → 고정 → 수정</td><td class="num">8</td><td class="num">1</td><td class="num">3</td><td>게시글 「글 쓰기」(공지·고정·사진), 상세에서 고정 수정, 「알림 보내기」</td></tr>
+<tr><td>S4 회원 글 고치기</td><td class="num">6</td><td class="num">0</td><td class="num">2</td><td>게시글 상세: 사진 추가·순서, 동네, 질문 표시, 서식 유지</td></tr>
+<tr><td>S8 충전 · 정책 · 지급</td><td class="num">5</td><td class="num">3</td><td class="num">0</td><td>포인트 › 충전 신청(범위판), 회원 상세 「포인트 지급」 + 회원 알림</td></tr>
+<tr><td>S9 주제 → 앱 확인</td><td class="num">5</td><td class="num">1</td><td class="num">1</td><td>설정 › 주제: 질문 허용 스위치, 「앱에서 보기」, 「앱 반영 완료」</td></tr>
+<tr><td>S10 외부 글</td><td class="num">5</td><td class="num">0</td><td class="num">0</td><td>그대로 (라벨·색만 표준)</td></tr>
+<tr><td>S11 모임 신고 · 모임장</td><td class="num">5</td><td class="num">2</td><td class="num">0</td><td>통합 신고함 「모임」 탭, 모임 회원 → 정보 공유 회원 상세</td></tr>
+<tr><td>S14 앱에 떠 있는 것</td><td class="num">4</td><td class="num">2</td><td class="num">1</td><td>대시보드 「지금 앱에 떠 있는 것」 카드 → 광고 › 자리·순서</td></tr>
+</tbody></table></div>
+
+<h2>4. 화면 시안</h2>
+
+<h3>4-1. 대시보드 — 처리할 일 한곳에 (피드·모임·이의신청·문의·광고·충전)</h3>
+<div class="mock"><div class="cap">/admin/community</div><div class="mk"><div class="side" data-on="대시보드"></div><div class="cnt">
+  <div class="hd"><span class="tt">정보 공유 대시보드</span><span class="mu">마지막 갱신 22:24 PHT</span><span class="btn">새로고침</span></div>
+  <p class="mu">지금 처리할 일 — 누르면 그 목록이 해당 상태로 열립니다</p>
+  <div class="kpis"><div class="kpi"><div class="v">0</div><div class="l">글·댓글 신고</div></div><div class="kpi alert"><div class="v">1</div><div class="l">모임 신고</div></div><div class="kpi"><div class="v">0</div><div class="l">이의신청</div></div><div class="kpi"><div class="v">0</div><div class="l">문의 답변 필요</div></div><div class="kpi"><div class="v">0</div><div class="l">광고 승인 대기</div></div><div class="kpi"><div class="v">0</div><div class="l">충전 승인 대기</div></div><div class="kpi"><div class="v">0</div><div class="l">가져오기 실패</div></div></div>
+  <p class="mu">지금 앱에 떠 있는 것</p>
+  <div class="tw"><table><thead><tr><th>앱 자리</th><th>노출 중</th><th></th></tr></thead><tbody>
+    <tr><td>공지 · 고정 글</td><td class="num">0 · 0</td><td><span class="btn">게시글 › 공지·고정</span></td></tr>
+    <tr><td>정보 공유 상위노출</td><td class="num">0</td><td><span class="btn">광고 목록</span></td></tr>
+    <tr><td>피드 배너 · 팝업 · 당겨서 새로고침 광고 · 이벤트</td><td class="mu">불러온 값</td><td><span class="btn">광고 › 자리·순서</span></td></tr>
+  </tbody></table></div>
+  <p class="mu">현재 상태 (운영 DB 12-01)</p>
+  <div class="kpis"><div class="kpi"><div class="v">76</div><div class="l">게시 중 글</div></div><div class="kpi"><div class="v">117</div><div class="l">숨긴 글</div></div><div class="kpi"><div class="v">29</div><div class="l">삭제된 글</div></div><div class="kpi"><div class="v">23</div><div class="l">게시 중 댓글</div></div><div class="kpi"><div class="v">0</div><div class="l">활동 제한 회원</div></div><div class="kpi alert"><div class="v">2</div><div class="l">설정 점검 필요</div></div></div>
+</div></div></div>
+
+<h3>4-2. 통합 신고함 + 처리 시트 (글·댓글·회원·모임·모임 채팅)</h3>
+<div class="mock"><div class="cap">/admin/community/reports</div><div class="mk"><div class="side" data-on="통합 신고함"></div><div class="cnt">
+  <div class="hd"><span class="tt">통합 신고함</span><span class="btn">CSV 내보내기</span><span class="btn">새로고침</span></div>
+  <div class="tabs"><span class="tab on">처리 대기<b>1</b></span><span class="tab">검토 중<b>0</b></span><span class="tab">신고 인정<b>3</b></span><span class="tab">신고 기각<b>1</b></span><span class="tab">전체<b>5</b></span></div>
+  <div class="flt"><span class="inp">대상: 전체 · 글 · 댓글 · 회원 · <b>모임</b> · 모임 채팅 ▾</span><span class="inp">기간 (PHT)</span><span class="inp">대상 제목·내용·닉네임</span></div>
+  <div class="split">
+    <div class="tw"><table><thead><tr><th>대상</th><th>신고 사유</th><th>신고자</th><th>접수</th><th>상태</th></tr></thead><tbody>
+      <tr style="background:var(--g-soft)"><td><span class="tag">모임</span> 주말 등산 모임 <span class="tag t-a">예시</span></td><td>광고성 모집</td><td>회원 D</td><td>3시간 전</td><td><span class="tag t-r">처리 대기</span></td></tr>
+    </tbody></table></div>
+    <div class="sheet">
+      <div class="sh">신고 처리 <span class="mu" style="font-weight:400">주소에 남음 ?rid=…</span></div>
+      <div class="sb"><dl class="kv"><dt>대상</dt><dd>모임 「주말 등산 모임」 · <u>모임 상세</u></dd><dt>모임장</dt><dd>회원 E · <u>회원 상세</u></dd><dt>접수</dt><dd>2026-12-01 19:20 PHT · 같은 대상 신고 1건</dd></dl>
+      <div class="chk"><b style="width:100%">조치 (함께 선택)</b><span>☑ 콘텐츠 숨기기</span><span>☐ 삭제</span><span>☑ 경고</span><span>☐ 활동 제한</span><span>☐ 계정 정지</span><span>☑ 같은 대상 신고 함께 종결</span></div>
+      <div class="field mu">사유 선택 ▾ + 자유 입력 (필수)</div>
+      <div class="tl"><span>19:20 신고 접수 (회원 D)</span></div></div>
+      <div class="sf"><span class="btn bq">닫기</span><span class="sp"></span><span class="btn">검토 시작</span><span class="btn">신고 기각</span><span class="btn bp">신고 인정</span></div>
+    </div>
+  </div>
+</div></div></div>
+
+<h3>4-3. 이의신청 판정 시트 (신규)</h3>
+<div class="mock"><div class="cap">/admin/community/appeals</div><div class="mk"><div class="side" data-on="이의신청"></div><div class="cnt">
+  <div class="hd"><span class="tt">이의신청</span><span class="btn">CSV 내보내기</span></div>
+  <div class="tabs"><span class="tab on">판정 대기<b>0</b></span><span class="tab">인정<b>0</b></span><span class="tab">기각<b>0</b></span><span class="tab">전체<b>0</b></span></div>
+  <div class="split"><div class="box" style="text-align:center"><b>판정할 이의신청이 없습니다</b><p class="mu">회원이 제재·숨김에 이의를 내면 여기와 대시보드에 함께 뜹니다.</p></div>
+  <div class="sheet"><div class="sh">이의신청 판정 <span class="tag t-a">예시</span></div><div class="sb">
+    <dl class="kv"><dt>대상 조치</dt><dd>활동 제한 7일 (글쓰기) · 12-01 조치</dd><dt>원 신고</dt><dd><u>신고 #…</u> · 숨긴 글 <u>…</u></dd><dt>회원 의견</dt><dd>「광고가 아니라 모임 공지였습니다」</dd></dl>
+    <div class="field mu">회원에게 보낼 답변 (고객지원 문의에 그대로 기록)</div>
+    <p class="note">이의 인정 = 제한 해제 + 숨긴 글 다시 공개 + 판정 기록 + 회원 알림을 한 번에.</p></div>
+    <div class="sf"><span class="btn bq">닫기</span><span class="sp"></span><span class="btn">답변만 보내기</span><span class="btn">이의 기각</span><span class="btn bp">이의 인정</span></div></div></div>
+</div></div></div>
+
+<h3>4-4. 게시글 목록 — 글 쓰기 · 작성자 필터 · 검색 결과 전체 선택 · 서버 일괄</h3>
+<div class="mock"><div class="cap">/admin/community/posts</div><div class="mk"><div class="side" data-on="게시글"></div><div class="cnt">
+  <div class="hd"><span class="tt">게시글</span><span class="btn">CSV 내보내기</span><span class="btn bp">글 쓰기</span></div>
+  <div class="tabs"><span class="tab on">게시 중<b>76</b></span><span class="tab">숨김<b>117</b></span><span class="tab">삭제<b>29</b></span><span class="tab">공지·고정<b>0</b></span><span class="tab">가져온 글<b>117</b></span><span class="tab">신고된 글<b>0</b></span><span class="tab">전체<b>222</b></span></div>
+  <div class="flt"><span class="inp">제목·본문</span><span class="inp">작성자: BK THE ✕</span><span class="inp">주제 ▾</span><span class="inp">작성: 회원·가져옴·운영 ▾</span><span class="inp">기간 (PHT)</span><span class="btn">초기화</span></div>
+  <div class="bulk"><b>검색 결과 12건 전체 선택</b><span class="btn bq">선택 해제</span><span class="sp"></span><span class="btn">주제 변경</span><span class="btn bw">숨기기</span><span class="btn bd">삭제</span></div>
+  <div class="tw"><table><thead><tr><th></th><th>제목</th><th>주제</th><th>작성자</th><th>게시</th><th class="num">신고</th><th>상태</th></tr></thead><tbody>
+    <tr><td>☑</td><td>[광고] Smile Travel &amp; Tour <span class="tag t-a">운영 글</span></td><td>여행정보</td><td><u>BK THE</u></td><td>23시간 전</td><td class="num">0</td><td><span class="tag t-a">관리자 숨김</span></td></tr>
+    <tr><td>☑</td><td>[광고] PH필쩐 전당포 <span class="tag t-a">운영 글</span></td><td>자유게시판</td><td><u>BK THE</u></td><td>23시간 전</td><td class="num">0</td><td><span class="tag t-a">관리자 숨김</span></td></tr>
+  </tbody></table></div>
+  <p class="note">일괄은 서버 1회 처리 → 결과 배너 「성공 12 · 실패 0」. 숨기기·삭제 시 그 글의 열린 신고 자동 종결. 작성자 이름을 누르면 회원 상세(돌아오면 필터 유지).</p>
+</div></div></div>
+
+<h3>4-5. 게시글 상세 — 편집 완전판 + 버튼 줄 표준</h3>
+<div class="mock"><div class="cap">/admin/community/posts/[postId]</div><div class="mk"><div class="side" data-on="게시글"></div><div class="cnt" style="padding-bottom:0">
+  <div class="hd"><span class="btn bq">← 목록 (필터 유지)</span><span class="tt">그랜드 오픈</span><span class="tag t-g">공개</span><span class="btn">앱에서 보기 ↗</span></div>
+  <div class="box"><dl class="kv"><dt>작성자</dt><dd><u>Shawn Park</u> @in5453 · <span class="btn" style="padding:0 6px;font-size:12px">작성자 조치</span></dd><dt>게시</dt><dd>2026-12-01 11:59 PHT · 좋아요 0 · 댓글 1 · 조회 3 · 신고 0</dd><dt>상위노출</dt><dd>노출 중 없음 · <u>광고 목록(이 글)</u></dd></dl></div>
+  <div class="flt"><span class="btn">상단 고정</span><span class="btn">공지로 올리기</span><span class="btn bw">숨기기</span><span class="btn bd">삭제</span></div>
+  <div class="tabs"><span class="tab on">본문 편집</span><span class="tab">댓글<b>1</b></span><span class="tab">수정 이력</span><span class="tab">신고·조치 기록</span></div>
+  <div class="box"><div class="form">
+    <span class="lb">제목</span><div class="field">그랜드 오픈</div>
+    <span class="lb">주제</span><div class="field">자유게시판 ▾</div>
+    <span class="lb">본문 (서식 유지)</span><div class="field" style="min-height:56px">대박 나세요 …</div>
+    <span class="lb">사진</span><div class="photos"><div class="ph add">＋ 추가</div><span class="note">끌어서 순서 · 최대 30장</span></div>
+    <span class="lb">동네</span><div class="field">세부시티 ▾</div>
+    <span class="lb">질문으로 표시</span><div><span class="sw off"></span> <span class="note">주제가 질문 허용일 때만</span></div>
+    <span class="lb">수정 사유</span><div class="field mu">사유 선택 ▾ + 자유 입력 — 작성자에게 알림</div>
+  </div></div>
+</div></div><div class="fix"><span class="btn bq">취소</span><span class="sp"></span><span class="btn bp">수정 저장</span></div></div>
+
+<h3>4-6. 회원 상세 — 계정 조치까지 (범위판)</h3>
+<div class="mock"><div class="cap">/admin/community/members/[userId]</div><div class="mk"><div class="side" data-on="회원 목록"></div><div class="cnt">
+  <div class="hd"><span class="btn bq">← 목록</span><span class="tt">Shawn Park</span><span class="tag t-g">정상</span><span class="btn">메모</span><span class="btn">알림 보내기</span></div>
+  <div class="flt"><span class="btn">포인트 지급/회수</span><span class="btn bw">경고 보내기</span><span class="btn bd">활동 제한</span><span class="btn bd">계정 정지</span></div>
+  <div class="tabs"><span class="tab on">글<b>1</b></span><span class="tab">댓글</span><span class="tab">받은 신고</span><span class="tab">낸 신고</span><span class="tab">조치</span><span class="tab">포인트</span><span class="tab">상위노출</span><span class="tab">문의</span><span class="tab">모임</span><span class="tab">기기</span><span class="tab">알림 이력</span></div>
+  <div class="tw"><table><thead><tr><th>글</th><th>주제</th><th>게시</th><th>상태</th></tr></thead><tbody><tr><td><u>그랜드 오픈</u></td><td>자유게시판</td><td>12-01 11:59</td><td><span class="tag t-g">공개</span></td></tr></tbody></table></div>
+  <p class="note">계정 정지·해제·차단·탈퇴는 회원·권한의 같은 회원 API를 그대로 부릅니다(새 기능 아님). 지금은 「계정 정지로 이동」 링크로 회원·권한 작업 공간으로 나갑니다.</p>
+</div></div></div>
+
+<h3>4-7. 광고 (범위판) — 정보 공유 고정</h3>
+<div class="mock"><div class="cap">/admin/community/ads (원본: 광고·배너 › 전체 광고)</div><div class="mk"><div class="side" data-on="광고 목록"></div><div class="cnt">
+  <div class="hd"><span class="tt">광고</span><span class="btn">CSV 내보내기</span><span class="btn bp">광고 등록</span></div>
+  <div class="flt"><span class="lock">🔒 정보 공유</span><span class="inp">종류: 상위노출 · 피드 배너 · 팝업 · 당겨서 새로고침 · 이벤트 ▾</span><span class="inp">진행 중 ▾</span><span class="inp">광고 이름·광고주</span></div>
+  <div class="tw"><table><thead><tr><th>광고</th><th>종류</th><th>자리</th><th>기간</th><th>상태</th><th></th></tr></thead><tbody>
+    <tr><td>전당포 배너 <span class="tag t-a">예시</span></td><td>피드 배너</td><td>정보 공유 · 전체</td><td>~12-14</td><td><span class="tag t-g">노출 중</span></td><td><span class="btn bw">노출 중지</span> <span class="btn bd">광고 종료</span></td></tr>
+  </tbody></table></div>
+  <p class="note">지금 운영 화면은 「전체 광고」에 도메인 칩(전체·정보공유·마켓·DIPICK·앱 공통)이 있어 사이드는 LOUNGE 인데 다른 서비스 광고까지 보입니다(화면 확인). 범위판은 정보 공유를 바꿀 수 없고, 서버 조치 API도 범위를 검사합니다. 정보 공유 자리의 팝업·당김 광고도 여기 나오게 원장 분류를 고칩니다.</p>
+</div></div></div>
+
+<h3>4-8. 고객지원 (범위판) — 문의 상세·답변을 안에서</h3>
+<div class="mock"><div class="cap">/admin/community/support</div><div class="mk"><div class="side" data-on="문의 목록"></div><div class="cnt">
+  <div class="hd"><span class="tt">문의</span><span class="btn">CSV 내보내기</span></div>
+  <div class="tabs"><span class="tab on">답변 필요<b>0</b></span><span class="tab">고객 확인 대기<b>0</b></span><span class="tab">종료<b>0</b></span><span class="tab">전체<b>0</b></span></div>
+  <div class="split"><div class="box" style="text-align:center"><b>답변할 문의가 없습니다</b></div>
+  <div class="sheet"><div class="sh">문의 SC-… <span class="tag t-a">예시</span></div><div class="sb"><dl class="kv"><dt>회원</dt><dd><u>회원 상세</u></dd><dt>참조</dt><dd>숨긴 글 <u>…</u> (이 작업 공간 안 링크)</dd></dl><div class="field mu">공개 답변</div></div>
+  <div class="sf"><span class="btn bq">닫기</span><span class="sp"></span><span class="btn">담당 지정</span><span class="btn">처리 완료</span><span class="btn bp">답변 보내기</span></div></div></div>
+</div></div></div>
+
+<h3>4-9. 알림 보내기 (범위판, 신규)</h3>
+<div class="mock"><div class="cap">/admin/community/notifications/new</div><div class="mk"><div class="side" data-on="알림 보내기"></div><div class="cnt" style="padding-bottom:0">
+  <div class="hd"><span class="tt">알림 보내기</span></div>
+  <div class="box"><div class="form">
+    <span class="lb">대상</span><div class="chk"><span>◉ 정보 공유 회원 전체</span><span>○ 최근 30일 글·댓글 작성자</span><span>○ 회원 지정</span><span>○ 이 글 작성자</span></div>
+    <span class="lb">받는 사람</span><div class="field">예상 <b>— 명</b> (미리 계산)</div>
+    <span class="lb">제목 · 내용</span><div class="field mu">…</div>
+    <span class="lb">누르면 열리는 곳</span><div class="field">정보 공유 글 선택 ▾</div>
+  </div></div>
+</div></div><div class="fix"><span class="btn bq">취소</span><span class="sp"></span><span class="btn">미리보기</span><span class="btn bp">보내기</span></div></div>
+
+<h3>4-10. 포인트 › 충전 신청 (범위판)</h3>
+<div class="mock"><div class="cap">/admin/community/point-charges (지금: 광고 › 충전 승인으로 리다이렉트, 사이드도 광고로 바뀜)</div><div class="mk"><div class="side" data-on="충전 신청"></div><div class="cnt">
+  <div class="hd"><span class="tt">충전 신청</span><span class="btn">CSV 내보내기</span></div>
+  <div class="tabs"><span class="tab on">처리 대기<b>0</b></span><span class="tab">승인<b>—</b></span><span class="tab">반려<b>—</b></span><span class="tab">보류<b>—</b></span></div>
+  <div class="box warn" style="font-size:13px">충전 신청·포인트 원장에 서비스 구분 칸이 없어 「정보 공유 회원의 충전」만 골라낼 수 없습니다. 시안: 정보 공유 활동 회원 기준으로 거르는 방식 또는 구분 칸 추가 — <b>DB 승인 필요</b>.</div>
+  <div class="sheet"><div class="sb"><p>시트 버튼</p></div><div class="sf"><span class="btn bq">닫기</span><span class="sp"></span><span class="btn">보류</span><span class="btn bd">반려</span><span class="btn bp">입금 확인 후 승인</span></div></div>
+</div></div></div>
+
+<h3>4-11. 설정 › 주제 — 질문 허용 스위치 · 순서 끌기 · 앱에서 보기</h3>
+<div class="mock"><div class="cap">/admin/community/topics</div><div class="mk"><div class="side" data-on="주제"></div><div class="cnt">
+  <div class="hd"><span class="tt">주제</span><span class="btn">앱에서 보기 ↗</span><span class="btn bp">주제 추가</span></div>
+  <div class="tw"><table><thead><tr><th>순서</th><th>주제 (ko / en)</th><th>앱에 보임</th><th>질문 허용</th><th class="num">게시 중 글</th><th></th></tr></thead><tbody>
+    <tr><td>⠿ 2</td><td>자유게시판 / <span class="tag t-r">free Board</span></td><td><span class="sw"></span></td><td><span class="sw off"></span></td><td class="num">15</td><td><span class="btn">수정</span> <span class="btn bw">사용 중지</span></td></tr>
+    <tr><td>⠿ 6</td><td>질문있어요 / Q&amp;A</td><td><span class="sw"></span></td><td><span class="sw"></span></td><td class="num">3</td><td><span class="btn">수정</span> <span class="btn bw">사용 중지</span></td></tr>
+    <tr><td>⠿ 7</td><td>뉴스 / <span class="tag t-r">news</span></td><td><span class="sw"></span></td><td><span class="sw off"></span></td><td class="num">15</td><td><span class="btn">수정</span> <span class="btn bw">사용 중지</span></td></tr>
+  </tbody></table></div>
+  <div class="banner">저장했습니다 · 앱 반영 완료 (캐시 비움)</div>
+  <p class="note">지금: 질문 허용 입력칸 없음(새 주제는 무조건 켜짐), 순서 바꿀 때 요청 2번, 다른 관리자 동시 수정 처리 없음.</p>
+</div></div></div>
+
+<h2>5. 페이지별 CTA SSOT</h2>
+<p class="note">버튼 줄: 왼쪽 닫기/취소 → 오른쪽 보조 → <span class="btn bw" style="padding:0 6px">경고</span> → <span class="btn bp" style="padding:0 6px">주요</span>, <span class="btn bd" style="padding:0 6px">위험</span>은 오른쪽 끝. 등급: L0 즉시 · L1 확인창 · L2 확인창+사유(선택지+자유 입력) · L3 L2+<b>대상명 재입력</b>. 지금 운영에는 「경고」 색 자체가 없어 숨기기·사용 중지가 모두 보조 색입니다.</p>
+<div class="tw"><table><thead><tr><th>화면</th><th>머리 줄</th><th>일괄 줄</th><th>시트·페이지 하단 고정 줄</th><th>지금 편차 (운영)</th></tr></thead><tbody>
+<tr><td>통합 신고함</td><td>새로고침 · CSV 내보내기</td><td>검토 시작 L0 · 신고 기각 L2 · 신고 인정 L2</td><td>닫기 / 검토 시작 · 신고 기각 · <b>신고 인정</b>(숨기기·삭제·경고·활동 제한·계정 정지)</td><td>모임 신고 따로, 하단 고정 줄 없음, 시트 주소 안 남음, CSV 없음, 계정 정지는 밖</td></tr>
+<tr><td>이의신청</td><td>CSV 내보내기</td><td>—</td><td>닫기 / 답변만 보내기 · 이의 기각 L2 · <b>이의 인정</b> L2</td><td>판정 없음, 답변은 고객지원으로 나감, 탭 건수·기간 없음</td></tr>
+<tr><td>활동 제한·경고</td><td>활동 제한 추가 · CSV</td><td>제한 해제 L2</td><td>닫기 / 기간 변경 L2 · 경고 철회 L2 · 제한 해제 L2</td><td>기간 변경·경고 철회 없음, 해제 버튼 흐린 색, 기간 필터 없음</td></tr>
+<tr><td>게시글 목록</td><td>CSV · <b>글 쓰기</b></td><td>선택 해제 · 다시 공개/복구 L1 · 주제 변경 L1 · 숨기기(경고) L2 · 삭제(위험) L2 · 영구 삭제 L3 — 서버 1회</td><td>행: 상세</td><td>글 쓰기 없음, 한 건씩 반복, 삭제가 위험 색 아님, 「복구」 대신 「다시 공개」, 탭 건수는 전체만, 작성자 필터 없음, CSV 없음</td></tr>
+<tr><td>게시글 상세</td><td>← 목록 · 앱에서 보기</td><td>—</td><td>조치 줄: 상단 고정 L1 · 공지로 올리기 L1 · 숨기기(경고) L2 · 삭제(위험) L2 · 영구 삭제 L3 / 하단: 취소 · <b>수정 저장</b> L2</td><td>사진 추가·동네·질문 표시 없음, 서식 풀림, 「사이트에서 보기」가 위험 버튼보다 오른쪽, 댓글 탭 없음, 작성자 조치 없음</td></tr>
+<tr><td>댓글</td><td>CSV</td><td>선택 해제 · 다시 공개/복구 · 숨기기(경고) · 삭제(위험) — 서버 1회</td><td>시트: 닫기 / 댓글 수정 L2 · 숨기기 L2 · 삭제 L2 · 영구 삭제 L3</td><td>시트·수정·영구 삭제 없음, 한 건씩 반복</td></tr>
+<tr><td>외부 글</td><td>새로고침</td><td>n건 게시 L1 · 숨기기(경고) L2 · 수집함에서 제외 L1</td><td>임시저장 · <b>게시</b> L1 · 숨기기 L2 · 삭제 L3</td><td>라벨(「숨김」「DIBAY에 게시」), 제외·취소 확인 없음, 409 없음</td></tr>
+<tr><td>모임 상세 / 모임장 요청</td><td>CSV</td><td>—</td><td>수정 저장 L2 · 모임 종료(위험) L2 · 모임 삭제 L3 / 행: <b>반려</b>(위험) · 승인(지정)</td><td>모임 종료 없음, 금지어 「거절」, 「저장」 라벨</td></tr>
+<tr><td>회원 목록·상세</td><td>CSV · 알림 보내기 · 메모</td><td>경고 보내기 L2 · 활동 제한 L2</td><td>포인트 지급/회수 L3 · 경고 보내기(경고) · 활동 제한(위험) · <b>계정 정지</b>(위험 L3)</td><td>버튼 2개뿐, 계정 정지 밖, 409 를 성공으로 표시, 문의·모임·기기·메모 없음</td></tr>
+<tr><td>광고 (범위판)</td><td>광고 등록 · CSV</td><td>노출 중지(경고) L2 · 광고 종료(위험) L3</td><td>노출 재개 L1 · 노출 중지 L2 · 광고 종료 L3(환급 미리보기) / 승인 대기: 반려 · 승인</td><td>도메인 바꿀 수 있음, 서버 범위 검사 없음, 팝업·당김 광고 안 보임, 승인·자리·가격 메뉴 없음</td></tr>
+<tr><td>충전 신청 (범위판)</td><td>CSV</td><td>—</td><td>닫기 / 보류 L1 · 반려(위험) L2 · <b>입금 확인 후 승인</b> L2</td><td>광고로 리다이렉트·사이드 바뀜, 건 id 버림</td></tr>
+<tr><td>문의 (범위판)</td><td>CSV</td><td>—</td><td>닫기 / 담당 지정 · 처리 완료 L1 · <b>답변 보내기</b> L0</td><td>목록만, 탭 건수·기간 없음</td></tr>
+<tr><td>알림 보내기 (범위판)</td><td>—</td><td>—</td><td>취소 · 미리보기 · <b>보내기</b> L2(대상 수)</td><td>없음</td></tr>
+<tr><td>포인트 내역·지급</td><td>포인트 지급/회수 · CSV</td><td>—</td><td>회수(위험) L3 · <b>지급</b> L3</td><td>L2, 회수가 위험 색 아님, 회원 알림 없음, 회원 미리 채움 없음</td></tr>
+<tr><td>포인트 정책</td><td>—</td><td>—</td><td>취소 · <b>정책 저장</b> L3</td><td>L2, 라벨 「저장」, 409 없음, 운영 기록에 안 남음</td></tr>
+<tr><td>주제 · 섹션</td><td>주제 추가 · 앱에서 보기</td><td>—</td><td>수정(저장 L1) · 사용 중지(경고) L1 · 삭제(위험) L1 · 순서 끌기</td><td>질문 허용 없음, 수정 확인 없음, 409 없음, 삭제 L3</td></tr>
+<tr><td>피드·글쓰기 설정</td><td>—</td><td>—</td><td>취소 · <b>설정 저장</b> L1(변경 요약)</td><td>권한 표시만 없음 (가장 표준에 가까움)</td></tr>
+</tbody></table></div>
+<p class="note">모든 화면 공통: 결과는 화면 위 결과 배너 하나(성공·부분 성공 n/m·실패+사유) · 다른 관리자가 먼저 바꾸면 최신 내용으로 다시 불러옴 · 권한 확인 중 버튼 비활성 · 탭 건수·총 건수·50건 페이지·PHT 기간·CSV 내보내기 · 상세에서 돌아오면 필터 유지.</p>
+
+<h2>6. 구현 단계 (승인 후, 단계마다 PR 1개)</h2>
+<div class="tw"><table><thead><tr><th>단계</th><th>내용</th><th>DB·권한 승인</th></tr></thead><tbody>
+<tr><td>1 메뉴·연결</td><td>작업 공간 「정보 공유」, 10묶음 26개, 통합 신고함, 리다이렉트를 범위판으로, 깨진 링크·되돌아오기, 고아 정리</td><td>없음</td></tr>
+<tr><td>2 버튼 표준</td><td>경고 색, 라벨·등급·순서·결과 배너·409·탭 건수·기간·CSV</td><td>없음</td></tr>
+<tr><td>3 콘텐츠</td><td>글 쓰기·사진·동네·질문 표시·서식 유지, 댓글 시트·수정·영구 삭제, 서버 일괄, 신고 자동 종결, 공지 고정 수정</td><td>댓글 수정 이력 표</td></tr>
+<tr><td>4 회원·제재</td><td>회원 상세 완전판(계정 조치 범위판), 제한 기간 변경·경고 철회·일괄 제재, 이의신청 판정, 지급 알림, 운영 기록, 모임 종료</td><td>이의신청 판정 기록</td></tr>
+<tr><td>5 공통 범위판</td><td>광고·고객지원·알림·포인트 범위판, 서버 범위 검사, 팝업·당김 광고 분류, 커뮤니티 범위 권한</td><td>분류 함수·도메인 칸·알림 대상·권한</td></tr>
+<tr><td>6 앱 연동·데이터</td><td>질문 허용, 전체 탭 거름, 섹션 보호, 캐시, 편집기 스위치 / 운영 데이터 정리(시험 댓글 「QA reply 1」「SSOT 실기4 댓글」 포함)</td><td>운영 데이터 정리</td></tr>
+</tbody></table></div>
+</main>
+
+<script>
+(function(){
+  var MENU=[
+    ["운영 현황","",["대시보드","운영 통계","운영 기록"]],
+    ["신고·제재","",["통합 신고함","이의신청","활동 제한·경고"]],
+    ["콘텐츠","",["게시글","댓글","외부 글 가져오기"]],
+    ["모임","",["모임 목록","모임장 요청","모임 제재","모임 카테고리","모임 정책"]],
+    ["회원","공통",["회원 목록"]],
+    ["광고","공통",["광고 목록","승인 대기","자리·순서","상품·가격","이벤트"]],
+    ["포인트","공통",["포인트 내역·지급","충전 신청","포인트 정책"]],
+    ["고객지원","공통",["문의 목록"]],
+    ["알림","공통",["알림 보내기","보낸 알림","자동 알림 문구"]],
+    ["설정","",["주제","섹션","피드·글쓰기 설정"]]
+  ];
+  function render(on){
+    var h='<div class="grp" style="color:var(--g);font-size:12.5px">정보 공유</div>';
+    MENU.forEach(function(g){
+      h+='<div class="grp">'+g[0]+(g[1]?'<span class="com">'+g[1]+'</span>':'')+'</div>';
+      g[2].forEach(function(it){ h+='<div class="it'+(it===on?' on':'')+'">'+it+'</div>'; });
+    });
+    return h;
+  }
+  document.querySelectorAll('[data-on]').forEach(function(el){ el.innerHTML=render(el.getAttribute('data-on')); });
+  document.querySelectorAll('[data-side="full"]').forEach(function(el){ el.innerHTML=render(''); });
+})();
+</script>

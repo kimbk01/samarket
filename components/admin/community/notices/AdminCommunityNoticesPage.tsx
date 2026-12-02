@@ -129,7 +129,7 @@ export function AdminCommunityNoticesPage() {
   const ko = language !== "en";
   const { get, set, selfHref, page, size } = useCommunityQueryState();
   const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
-  const canContent = meLoading || communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
   const noPermTitle = canContent ? undefined : t("admin_community_notices_no_perm_content");
   const { topics } = useCommunityTopicOptions();
   const topicNameOf = useTopicNameOf(topics);
@@ -146,7 +146,8 @@ export function AdminCommunityNoticesPage() {
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** `tone: "warning"` = 상단 고정 해제 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
+  const [banner, setBanner] = useState<CommunityBanner | { ok: true; message: string; tone: "warning" }>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorLoading, setEditorLoading] = useState(false);
   const [ending, setEnding] = useState<NoticeRow | null>(null);
@@ -340,7 +341,7 @@ export function AdminCommunityNoticesPage() {
                   </AdminActionButton>
                   {tab !== "ended" ? (
                     <AdminActionButton
-                      variant="secondary"
+                      variant="warning"
                       size="sm"
                       disabled={!canContent}
                       title={noPermTitle}
@@ -672,18 +673,23 @@ export function AdminCommunityNoticesPage() {
           notice={t("admin_community_notices_unpin_notice")}
           reason={null}
           confirmLabel={t("admin_community_notices_unpin_button")}
-          onSubmit={async () =>
-            toCommunitySheetResult(
-              await communityJsonFetch(`/api/admin/community/engine/posts/${encodeURIComponent(unpinning.id)}/pin`, {
-                method: "DELETE",
-                body: {},
-              }),
-              language
-            )
-          }
+          onSubmit={async () => {
+            // 화면이 읽은 글 버전을 함께 보낸다 — 고정 API 가 조건부 UPDATE 로 처리, 다르면 409 `stale`.
+            const r = await communityJsonFetch(`/api/admin/community/engine/posts/${encodeURIComponent(unpinning.id)}/pin`, {
+              method: "DELETE",
+              body: { expectedUpdatedAt: unpinning.updated_at ?? "" },
+            });
+            if (!r.ok && r.status === 409 && r.code === "stale") return { ok: false as const, status: 409, code: r.code };
+            return toCommunitySheetResult(r, language);
+          }}
           onClose={() => setUnpinning(null)}
           onSettled={(k) => {
             setUnpinning(null);
+            if (k === "stale") {
+              setBanner({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
+              reload();
+              return;
+            }
             settle(k, t("admin_community_notices_unpinned"));
           }}
         />

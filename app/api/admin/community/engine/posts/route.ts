@@ -31,7 +31,8 @@ function sanitizeSearch(raw: string): string {
  *   period=today|7d|30d|custom (+from,to = YYYY-MM-DD 마닐라 날짜) — 서버가 Asia/Manila [from,to) 로 바꾼다.
  *   (이전 방식 createdFrom/createdTo ISO 도 계속 받는다)
  *   limit(≤100, 기본 50) · offset
- * → { ok, posts, total, limit, offset }
+ *   tabCounts=1 — 상태 탭(공개·숨김·삭제·신고 있음·전체)별 건수를 같은 필터(상태 제외)로 함께 준다 (정보 공유 단독 운영 2단계 · 탭 건수 표준)
+ * → { ok, posts, total, limit, offset, tabCounts? }
  * Topic filter authority = `topic_slug` only. Enriches author as nickname | username (batch profiles).
  */
 export async function GET(req: NextRequest) {
@@ -70,25 +71,66 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "server_config" }, { status: 500 });
   }
 
-  const build = (select: string, legacy: boolean) => {
-    let q = sb
-      .from("community_posts")
-      .select(select, { count: "exact" })
-      .order("created_at", { ascending: false })
-      .range(offset, offset + limit - 1);
+  /** 상태 외 공통 필터 — 목록과 탭 건수가 같은 조건을 쓴다 */
+  type FilterQ = {
+    eq: (c: string, v: unknown) => FilterQ;
+    or: (f: string) => FilterQ;
+    gte: (c: string, v: string) => FilterQ;
+    lt: (c: string, v: string) => FilterQ;
+    lte: (c: string, v: string) => FilterQ;
+  } & PromiseLike<{ count: number | null; error: { message?: string } | null }>;
+  const applyCommon = (q: FilterQ): FilterQ => {
     if (postId) q = q.eq("id", postId);
     if (topicFilter) q = q.eq("topic_slug", topicFilter);
     if (locationId) q = q.eq("location_id", locationId);
     if (userId) q = q.eq("user_id", userId);
-    if (reportedOnly) q = q.eq("is_reported", true);
-    // 상태·출처 = 통합 대시보드 「커뮤니티 공개 게시글」·커뮤니티 대시보드와 같은 필터 함수
-    q = applyCommunityPostStatusOriginFilter(q, { status, origin: legacy ? null : origin });
     if (search) q = q.or(`title.ilike.%${search}%,content.ilike.%${search}%`);
     if (createdFromIso) q = q.gte("created_at", createdFromIso);
     if (createdToExclusive) q = q.lt("created_at", createdToExclusive);
     if (createdToInclusive) q = q.lte("created_at", createdToInclusive);
     return q;
   };
+
+  async function loadTabCounts(): Promise<Record<"active" | "hidden" | "deleted" | "reported" | "all", number | null>> {
+    const head = { count: "exact" as const, head: true as const };
+    const countOf = async (st: string, reported: boolean): Promise<number | null> => {
+      try {
+        let q = applyCommon(sb.from("community_posts").select("id", head) as unknown as FilterQ);
+        if (reported) q = q.eq("is_reported", true);
+        q = applyCommunityPostStatusOriginFilter(q, { status: st, origin }) as FilterQ;
+        const r = await q;
+        return r.error ? null : (r.count ?? 0);
+      } catch {
+        return null;
+      }
+    };
+    const [active, hidden, deleted, reported, all] = await Promise.all([
+      countOf("active", false),
+      countOf("hidden", false),
+      countOf("deleted", false),
+      countOf("", true),
+      countOf("", false),
+    ]);
+    return { active, hidden, deleted, reported, all };
+  }
+
+  const build = (select: string, legacy: boolean) => {
+    const base = sb
+      .from("community_posts")
+      .select(select, { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + limit - 1);
+    // 상태 외 필터는 탭 건수와 같은 함수(applyCommon) — 정의를 한 곳에 둔다
+    let q = applyCommon(base as unknown as FilterQ) as unknown as typeof base;
+    if (reportedOnly) q = q.eq("is_reported", true);
+    // 상태·출처 = 통합 대시보드 「커뮤니티 공개 게시글」·커뮤니티 대시보드와 같은 필터 함수
+    q = applyCommunityPostStatusOriginFilter(q, { status, origin: legacy ? null : origin });
+    return q;
+  };
+
+  // 탭 건수는 목록과 함께(병렬) 센다 — 지연을 늘리지 않는다
+  const tabCountsPromise = sp.get("tabCounts") === "1" ? loadTabCounts() : Promise.resolve(undefined);
 
   let { data, error, count } = await build(LIST_SELECT, false);
   if (error && /published_at|origin_kind|display_author_name|public_attribution|is_notice|pin/i.test(String(error.message ?? ""))) {
@@ -122,5 +164,13 @@ export async function GET(req: NextRequest) {
       author_label: formatAdminMemberLabel(identity ?? null),
     };
   });
-  return NextResponse.json({ ok: true, posts, total: typeof count === "number" ? count : null, limit, offset });
+  const tabCounts = await tabCountsPromise;
+  return NextResponse.json({
+    ok: true,
+    posts,
+    total: typeof count === "number" ? count : null,
+    limit,
+    offset,
+    ...(tabCounts ? { tabCounts } : {}),
+  });
 }

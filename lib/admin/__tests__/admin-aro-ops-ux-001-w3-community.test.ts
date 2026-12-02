@@ -120,7 +120,9 @@ describe("ARO-OPS-UX-001-W3 community domain migration", () => {
     expect(ARO_IA_001_OWNERS.promotion).toBe("point_promotion_orders");
     // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): /admin/community/promotions → 전체 광고(상위노출 · 정보공유)
     const promoPage = read("app/admin/community/promotions/page.tsx");
-    expect(promoPage).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
+    // 정보 공유 단독 운영 설계 v2 §5-1 (Owner 2026-12-02 「계획안 시안대로」): 옛 주소 → 정보 공유 › 광고 (공통) 범위판 · 상위노출
+    expect(promoPage).toContain('"/admin/community/ads"');
+    expect(promoPage).toContain('group: "promotion"');
     const point = read("components/admin/community/AdminCommunityPointPoliciesPage.tsx");
     expect(point).toContain("community-point-to-finance");
     expect(point).toContain('data-admin-writer="board_point_policies"');

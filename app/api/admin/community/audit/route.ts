@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
     })
     .eq("actor_type", "admin")
     .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
     .range(offset, offset + limit - 1);
   q = targetType ? q.eq("target_type", targetType) : q.or(communityAuditTargetOrFilter());
   if (targetId) q = q.eq("target_id", targetId);

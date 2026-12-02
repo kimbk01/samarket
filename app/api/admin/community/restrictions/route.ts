@@ -12,6 +12,7 @@ import {
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
 import { notifyCommunitySanction } from "@/lib/notifications/notify-community-moderation";
+import { parseCommunityAdminPeriodFromSearch } from "@/lib/admin/community-admin/community-admin-period";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,6 +40,12 @@ type SanctionDbRow = {
 /** 제재 목록 DB 페이지 (마이그레이션 20270601164000) */
 const SANCTIONS_PAGE_RPC = "admin_sanctions_page";
 
+/**
+ * 기간 거름(E11)에서 닉네임 검색어가 함께 오면 쓰는 닉네임 일치 회원 상한 — DB 함수 `admin_sanctions_page` 에 기간 인자가 없어
+ * (마이그레이션은 운영 DB 승인 대상) 기간이 있을 때만 PostgREST 로 읽는다. 상한에 닿으면 응답 `qCapped: true` (화면이 알린다).
+ */
+const PERIOD_Q_MEMBER_CAP = 200;
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function rowStatus(r: SanctionDbRow, nowMs: number): "active" | "expired" | "revoked" {
@@ -55,6 +62,7 @@ function sourceReportHref(r: SanctionDbRow): string | null {
 /**
  * GET /api/admin/community/restrictions — 커뮤니티 경고·활동 제한 목록 (설계 §C-11)
  * query: status=active|expired|revoked|all (기본 active) · kind=warning|community_restriction · userId · q(닉네임) · limit · offset
+ *        · period=today|7d|30d|custom|all (+from,to = YYYY-MM-DD PHT, 둘 다 포함) — 제재 시각(created_at) 기준 (정보 공유 단독 운영 2단계 E11)
  */
 export async function GET(req: NextRequest) {
   const admin = await requireCommunityAdmin("read");
@@ -77,6 +85,50 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "invalid_user_id" }, { status: 400 });
   }
   const q = (sp.get("q") ?? "").trim().slice(0, 50);
+  const period = parseCommunityAdminPeriodFromSearch(sp, { defaultPeriod: "all" });
+  if (!period.ok) return NextResponse.json({ ok: false, error: period.error }, { status: 400 });
+
+  // 기간이 있으면 PostgREST 로 같은 조건(상태·종류·회원·닉네임) + created_at [from, to) — 정렬·페이지·total 도 같은 규칙
+  if (period.fromIso && period.toIso) {
+    const nowIso = new Date().toISOString();
+    let memberIds: string[] | null = null;
+    let qCapped = false;
+    if (q) {
+      const safe = q.replace(/[%_,()\\]/g, " ").trim();
+      const { data: ppl, error: pErr } = await sb
+        .from("profiles")
+        .select("id")
+        .ilike("nickname", `%${safe}%`)
+        .limit(PERIOD_Q_MEMBER_CAP);
+      if (pErr) return NextResponse.json({ ok: false, error: pErr.message }, { status: 500 });
+      memberIds = ((ppl ?? []) as { id: string }[]).map((p) => p.id);
+      qCapped = memberIds.length >= PERIOD_Q_MEMBER_CAP;
+    }
+    let rows: SanctionDbRow[] = [];
+    let total = 0;
+    if (!memberIds || memberIds.length) {
+      let lq = sb
+        .from("sanctions")
+        .select(SELECT, { count: "exact" })
+        .eq("scope", "community")
+        .gte("created_at", period.fromIso)
+        .lt("created_at", period.toIso);
+      if (kind) lq = lq.eq("sanction_type", kind);
+      if (userId) lq = lq.eq("user_id", userId);
+      if (memberIds) lq = lq.in("user_id", memberIds);
+      if (status === "active") lq = lq.is("revoked_at", null).or(`end_at.is.null,end_at.gt.${nowIso}`);
+      if (status === "expired") lq = lq.is("revoked_at", null).lte("end_at", nowIso);
+      if (status === "revoked") lq = lq.not("revoked_at", "is", null);
+      const res = await lq
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(offset, offset + limit - 1);
+      if (res.error) return NextResponse.json({ ok: false, error: res.error.message }, { status: 500 });
+      rows = (res.data ?? []) as unknown as SanctionDbRow[];
+      total = Number(res.count ?? rows.length);
+    }
+    return NextResponse.json(await restrictionListBody(sb, rows, total, limit, offset, qCapped ? { qCapped: true, qCap: PERIOD_Q_MEMBER_CAP } : {}));
+  }
 
   // 상태(기준 시각 = DB now())·종류·회원·닉네임 검색 → 정렬(created_at DESC, id DESC)·페이지·total 을 DB 한 번
   // (R7: 예전 「닉네임 일치 회원 200명만 먼저 찾아 in(...)」 제거 — sanctions.user_id 는 auth.users FK 라 임베드 불가)
@@ -102,17 +154,29 @@ export async function GET(req: NextRequest) {
     data = ids.map((id) => byId.get(id)).filter((r): r is SanctionDbRow => Boolean(r));
   }
 
-  const rows = data;
+  return NextResponse.json(await restrictionListBody(sb, data, count, limit, offset));
+}
+
+/** 목록 응답 본문 — 회원 표시 이름·상태 (RPC 경로·기간 경로 공용) */
+async function restrictionListBody(
+  sb: Parameters<typeof loadAdminMemberIdentityMap>[0],
+  rows: SanctionDbRow[],
+  count: number,
+  limit: number,
+  offset: number,
+  extra: Record<string, unknown> = {}
+) {
   const identities = await loadAdminMemberIdentityMap(
     sb,
     rows.flatMap((r) => [r.user_id, r.created_by ?? "", r.revoked_by ?? ""])
   );
   const nowMs = Date.now();
-  return NextResponse.json({
+  return {
     ok: true,
     total: count,
     limit,
     offset,
+    ...extra,
     rows: rows.map((r) => {
       const member = identities.get(r.user_id) ?? null;
       return {
@@ -140,7 +204,7 @@ export async function GET(req: NextRequest) {
         source_report_href: sourceReportHref(r),
       };
     }),
-  });
+  };
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -33,6 +34,8 @@ type Props = {
   benefitTitle?: string;
   benefitBody?: string | null;
   heroImageUrl?: string | null;
+  /** 범위판(정보 공유 이벤트) — 알림 상세 링크·이동을 범위판 주소로. 없으면 공통 동작 그대로 */
+  lockedDomain?: AdsConsoleLockedDomain;
 };
 
 type ChannelSaveResult = {
@@ -81,6 +84,7 @@ export function AdminPlatformEventDistributionPanel({
   eventStatus = null,
   eventStartsAt = null,
   eventEndsAt = null,
+  lockedDomain,
 }: Props) {
   const { t, safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -393,7 +397,7 @@ export function AdminPlatformEventDistributionPanel({
         setInfo(
           safeT("admin_platform_events_distribution_push_handoff")
         );
-        router.push(`/admin/notifications/${encodeURIComponent(campaignId)}`);
+        router.push(adsConsoleScopedHref(`/admin/notifications/${encodeURIComponent(campaignId)}`, lockedDomain));
         return;
       }
       setInfo(
@@ -402,7 +406,7 @@ export function AdminPlatformEventDistributionPanel({
     } catch {
       setError("push_send_blocked");
     }
-  }, [eventId, pushChannelRefId, router, safeT]);
+  }, [eventId, pushChannelRefId, router, safeT, lockedDomain]);
 
   if (loading) {
     return <p className="text-sm text-sam-muted">…</p>;
@@ -540,7 +544,7 @@ export function AdminPlatformEventDistributionPanel({
               {pushLifecycle.manageHref ? (
                 <p className="mt-1">
                   <Link
-                    href={pushLifecycle.manageHref}
+                    href={adsConsoleScopedHref(pushLifecycle.manageHref, lockedDomain)}
                     className="font-medium underline"
                     data-admin-push-dist-manage-link="1"
                   >
@@ -624,7 +628,7 @@ export function AdminPlatformEventDistributionPanel({
               {bellLifecycle.manageHref ? (
                 <p className="mt-1">
                   <Link
-                    href={bellLifecycle.manageHref}
+                    href={adsConsoleScopedHref(bellLifecycle.manageHref, lockedDomain)}
                     className="font-medium underline"
                     data-admin-bell-dist-manage-link="1"
                   >

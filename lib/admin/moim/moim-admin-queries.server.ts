@@ -6,8 +6,11 @@ import { isUuidString } from "@/lib/shared/uuid-string";
 import { manilaDayStartMs } from "@/lib/admin/community-admin/community-admin-period";
 import { resolveMoimRooms } from "@/lib/admin/moim/moim-room-ref.server";
 import {
+  MOIM_ADMIN_LIST_TABS,
+  MOIM_ADMIN_MESSENGER_STATUS_BY_TAB,
   MOIM_ADMIN_PAGE_DEFAULT,
   MOIM_ADMIN_PAGE_MAX,
+  MOIM_ADMIN_REPORT_STATUSES,
   type MoimAdminActivityFilter,
   type MoimAdminCategoryRow,
   type MoimAdminTopicRankRow,
@@ -146,11 +149,25 @@ type ListRow = {
   created_at: string;
 };
 
-export async function listAdminMoims(
-  sb: Sb,
-  f: MoimAdminListFilter,
-  now: Date = new Date()
-): Promise<{ ok: true; total: number; rows: MoimAdminListRow[] } | { ok: false; error: string }> {
+/**
+ * 목록·탭 건수가 함께 쓰는 사전 조건 (정보 공유 단독 운영 2단계 · 탭 건수 표준) — 검색어의 모임장 후보 · 신고 수 하한의 모임 id.
+ * `empty` = 조건상 결과가 0건(신고 수 하한에 맞는 모임 없음).
+ */
+export type MoimAdminListPrefilter =
+  | { ok: true; empty: boolean; idEq: string | null; orFilter: string | null; reportIds: string[] | null }
+  | { ok: false; error: string };
+
+/** PostgREST 질의 체인의 필터 부분만 — 목록과 탭 건수가 같은 함수로 거른다 */
+type MoimFilterQ = {
+  eq: (c: string, v: unknown) => MoimFilterQ;
+  neq: (c: string, v: unknown) => MoimFilterQ;
+  in: (c: string, v: readonly unknown[]) => MoimFilterQ;
+  or: (f: string) => MoimFilterQ;
+  gte: (c: string, v: string) => MoimFilterQ;
+  lt: (c: string, v: string) => MoimFilterQ;
+};
+
+export async function prepareAdminMoimListFilter(sb: Sb, f: MoimAdminListFilter): Promise<MoimAdminListPrefilter> {
   // 검색 — 모임 id(정확히) · 모임 이름 · 직접 주제 · 모임장 닉네임/DIBAY ID/아이디
   let orFilter: string | null = null;
   let idEq: string | null = null;
@@ -172,32 +189,40 @@ export async function listAdminMoims(
     const counts = await countReportsByMoim(sb);
     if (!counts) return { ok: false, error: "reports_unavailable" };
     reportIds = [...counts.entries()].filter(([, n]) => n >= (f.minReports as number)).map(([id]) => id);
-    if (!reportIds.length) return { ok: true, total: 0, rows: [] };
+    if (!reportIds.length) return { ok: true, empty: true, idEq, orFilter, reportIds };
   }
+  return { ok: true, empty: false, idEq, orFilter, reportIds };
+}
 
-  let q = sb.from("moims").select(LIST_COLS, { count: "exact" });
-  switch (f.tab) {
+/** 탭(상태·운영 상태) 조건 */
+function applyMoimListTab(q: MoimFilterQ, tab: MoimAdminListTab): MoimFilterQ {
+  switch (tab) {
     case "all":
-      q = q.neq("status", "deleted");
-      break;
+      return q.neq("status", "deleted");
     case "normal":
-      q = q.eq("status", "active").eq("platform_state", "normal");
-      break;
+      return q.eq("status", "active").eq("platform_state", "normal");
     case "unlisted":
     case "warned":
     case "blocked":
-      q = q.neq("status", "deleted").eq("platform_state", f.tab);
-      break;
+      return q.neq("status", "deleted").eq("platform_state", tab);
     case "closed":
-      q = q.eq("status", "closed");
-      break;
+      return q.eq("status", "closed");
     case "deleted":
-      q = q.eq("status", "deleted");
-      break;
+      return q.eq("status", "deleted");
   }
-  if (idEq) q = q.eq("id", idEq);
-  if (orFilter) q = q.or(orFilter);
-  if (reportIds) q = q.in("id", reportIds.slice(0, 1000));
+  return q;
+}
+
+/** 탭 외 조건 (검색·신고 수·동네·카테고리·개설일 PHT·마지막 활동) — 목록과 탭 건수가 같이 쓴다 */
+function applyMoimListCommon(
+  q: MoimFilterQ,
+  f: MoimAdminListFilter,
+  pre: Extract<MoimAdminListPrefilter, { ok: true }>,
+  now: Date
+): MoimFilterQ {
+  if (pre.idEq) q = q.eq("id", pre.idEq);
+  if (pre.orFilter) q = q.or(pre.orFilter);
+  if (pre.reportIds) q = q.in("id", pre.reportIds.slice(0, 1000));
   if (f.lguId) q = q.eq("lgu_id", f.lguId);
   if (f.categoryId) q = q.eq("category_id", f.categoryId);
   if (f.createdFromIso) q = q.gte("created_at", f.createdFromIso);
@@ -209,6 +234,47 @@ export async function listAdminMoims(
     if (f.activity === "idle30") q = q.lt("last_activity_at", new Date(ms - 30 * DAY_MS).toISOString());
     if (f.activity === "idle90") q = q.lt("last_activity_at", new Date(ms - 90 * DAY_MS).toISOString());
   }
+  return q;
+}
+
+/**
+ * 모임 목록 탭별 건수 (정보 공유 단독 운영 2단계 · 탭 건수 표준) — 목록과 같은 조건(탭 제외)으로 head count 를 병렬로.
+ * 한 탭이 실패하면 그 탭만 null (화면이 건수를 숨김).
+ */
+export async function countAdminMoimTabs(
+  sb: Sb,
+  f: MoimAdminListFilter,
+  pre: MoimAdminListPrefilter,
+  now: Date = new Date()
+): Promise<Record<MoimAdminListTab, number | null>> {
+  const entries = await Promise.all(
+    MOIM_ADMIN_LIST_TABS.map(async (tab) => {
+      if (!pre.ok) return [tab, null] as const;
+      if (pre.empty) return [tab, 0] as const;
+      try {
+        const base = sb.from("moims").select("id", { count: "exact", head: true });
+        const q = applyMoimListCommon(applyMoimListTab(base as unknown as MoimFilterQ, tab), f, pre, now) as unknown as typeof base;
+        const r = await q;
+        return [tab, r.error ? null : (r.count ?? 0)] as const;
+      } catch {
+        return [tab, null] as const;
+      }
+    })
+  );
+  return Object.fromEntries(entries) as Record<MoimAdminListTab, number | null>;
+}
+
+export async function listAdminMoims(
+  sb: Sb,
+  f: MoimAdminListFilter,
+  now: Date = new Date(),
+  prepared?: MoimAdminListPrefilter
+): Promise<{ ok: true; total: number; rows: MoimAdminListRow[] } | { ok: false; error: string }> {
+  const pre = prepared ?? (await prepareAdminMoimListFilter(sb, f));
+  if (!pre.ok) return { ok: false, error: pre.error };
+  if (pre.empty) return { ok: true, total: 0, rows: [] };
+  const base = sb.from("moims").select(LIST_COLS, { count: "exact" });
+  const q = applyMoimListCommon(applyMoimListTab(base as unknown as MoimFilterQ, f.tab), f, pre, now) as unknown as typeof base;
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false, error: error.message };
   const rows = (data ?? []) as ListRow[];
@@ -616,9 +682,18 @@ export async function loadAdminMoimSection(
 
 // ── 모임 신고 큐 (M5 = 읽기 전용, 처리는 M6) ──────────────────────────────
 
+/** 목록 기간 — 접수·요청·제재 시각(created_at) UTC [fromIso, toIso) · PHT 날짜 경계는 `parseCommunityAdminPeriod` 가 만든다 (E11) */
+export type MoimAdminCreatedRange = { createdFromIso?: string | null; createdToIso?: string | null };
+
+function applyCreatedRange<Q extends { gte: (c: string, v: string) => Q; lt: (c: string, v: string) => Q }>(q: Q, r: MoimAdminCreatedRange): Q {
+  if (r.createdFromIso) q = q.gte("created_at", r.createdFromIso);
+  if (r.createdToIso) q = q.lt("created_at", r.createdToIso);
+  return q;
+}
+
 export async function listAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number }
+  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId: string | null; limit: number; offset: number } & MoimAdminCreatedRange
 ) {
   let q = sb
     .from("moim_reports")
@@ -626,6 +701,7 @@ export async function listAdminMoimReports(
   if (f.status) q = q.eq("status", f.status);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   if (f.moimId) q = q.eq("moim_id", f.moimId);
+  q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };
   const rows = (data ?? []) as { reporter_id: string; moim_id: string }[];
@@ -640,13 +716,14 @@ export async function listAdminMoimReports(
 /** 같은 모임 신고 묶음 — 상태·유형 조건에 맞는 신고(최대 MOIM_REPORT_SCAN_CAP)를 모임별로 센다 */
 export async function groupAdminMoimReports(
   sb: Sb,
-  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number }
+  f: { status: MoimAdminReportStatus | null; targetType: MoimAdminReportTargetType | null; moimId?: string | null; limit: number; offset: number } & MoimAdminCreatedRange
 ) {
   let q = sb.from("moim_reports").select("moim_id, target_type, created_at").limit(MOIM_REPORT_SCAN_CAP);
   if (f.status) q = q.eq("status", f.status);
   if (f.targetType) q = q.eq("target_type", f.targetType);
   /** R5 신규3: 모임 필터가 켜진 채 묶음 보기 → 그 모임 한 줄 */
   if (f.moimId) q = q.eq("moim_id", f.moimId);
+  q = applyCreatedRange(q, f);
   const { data, error } = await q.order("created_at", { ascending: false });
   if (error) return { ok: false as const, error: error.message };
   const groups = new Map<string, { moimId: string; count: number; latestAt: string; types: Record<string, number> }>();
@@ -766,7 +843,7 @@ async function moimRoomIds(sb: Sb, moimId: string): Promise<string[]> {
 
 export async function listAdminMoimMessengerReports(
   sb: Sb,
-  f: { messengerStatuses: readonly string[] | null; moimId: string | null; limit: number; offset: number }
+  f: { messengerStatuses: readonly string[] | null; moimId: string | null; limit: number; offset: number } & MoimAdminCreatedRange
 ) {
   let q = sb
     .from("community_messenger_reports")
@@ -781,6 +858,7 @@ export async function listAdminMoimMessengerReports(
     q = q.in("room_id", ids.slice(0, 1000));
   }
   if (f.messengerStatuses) q = q.in("status", [...f.messengerStatuses]);
+  q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: false }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };
   type Row = {
@@ -817,6 +895,50 @@ export async function listAdminMoimMessengerReports(
       };
     }),
   };
+}
+
+/**
+ * 모임 신고 상태 탭별 건수 (정보 공유 단독 운영 2단계 · 탭 건수 표준) — 목록과 같은 조건(상태 제외: 대상 유형·모임·기간)으로
+ * head count 를 병렬로. 메신저 보기는 모임 채팅방 메신저 신고(목록과 같은 상태 묶음). 실패한 탭은 null (화면이 건수를 숨김).
+ */
+export async function countAdminMoimReportTabs(
+  sb: Sb,
+  f: { view: "list" | "group" | "messenger"; targetType: MoimAdminReportTargetType | null; moimId: string | null } & MoimAdminCreatedRange
+): Promise<Record<MoimAdminReportStatus, number | null>> {
+  const head = { count: "exact" as const, head: true as const };
+  let roomIds: string[] | null = null;
+  if (f.view === "messenger" && f.moimId) {
+    try {
+      roomIds = await moimRoomIds(sb, f.moimId);
+    } catch {
+      return Object.fromEntries(MOIM_ADMIN_REPORT_STATUSES.map((s) => [s, null])) as Record<MoimAdminReportStatus, number | null>;
+    }
+  }
+  const entries = await Promise.all(
+    MOIM_ADMIN_REPORT_STATUSES.map(async (status) => {
+      try {
+        if (f.view === "messenger") {
+          if (roomIds && !roomIds.length) return [status, 0] as const;
+          let q = sb
+            .from("community_messenger_reports")
+            .select("id, community_messenger_rooms!inner(owner_domain)", head)
+            .eq("community_messenger_rooms.owner_domain", "moim")
+            .in("status", [...MOIM_ADMIN_MESSENGER_STATUS_BY_TAB[status]]);
+          if (roomIds) q = q.in("room_id", roomIds.slice(0, 1000));
+          const r = await applyCreatedRange(q, f);
+          return [status, r.error ? null : (r.count ?? 0)] as const;
+        }
+        let q = sb.from("moim_reports").select("id", head).eq("status", status);
+        if (f.targetType) q = q.eq("target_type", f.targetType);
+        if (f.moimId) q = q.eq("moim_id", f.moimId);
+        const r = await applyCreatedRange(q, f);
+        return [status, r.error ? null : (r.count ?? 0)] as const;
+      } catch {
+        return [status, null] as const;
+      }
+    })
+  );
+  return Object.fromEntries(entries) as Record<MoimAdminReportStatus, number | null>;
 }
 
 async function loadReportTargetPreview(sb: Sb, moimId: string, type: string, id: string): Promise<Record<string, unknown> | null> {
@@ -878,12 +1000,13 @@ async function loadReportTargetPreview(sb: Sb, moimId: string, type: string, id:
 
 // ── 모임장 변경 요청 큐 (P8 미접속 위임) ──────────────────────────────────
 
-export async function listAdminMoimHostRequests(sb: Sb, f: { status: MoimAdminHostRequestStatus; limit: number; offset: number }) {
+export async function listAdminMoimHostRequests(sb: Sb, f: { status: MoimAdminHostRequestStatus; limit: number; offset: number } & MoimAdminCreatedRange) {
   let q = sb
     .from("moim_host_transfers")
     .select("id, moim_id, from_user_id, to_user_id, kind, status, reason, actor_id, created_at, decided_at", { count: "exact" })
     .eq("kind", "inactive_request");
   if (f.status !== "all") q = q.eq("status", f.status);
+  q = applyCreatedRange(q, f);
   const { data, error, count } = await q.order("created_at", { ascending: f.status === "requested" }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };
   const rows = (data ?? []) as { id: string; moim_id: string; from_user_id: string; to_user_id: string; actor_id: string | null }[];
@@ -922,7 +1045,7 @@ export async function listAdminMoimHostRequests(sb: Sb, f: { status: MoimAdminHo
 
 export async function listAdminMoimSanctions(
   sb: Sb,
-  f: { filter: MoimAdminSanctionFilter; kind?: MoimAdminSanctionKind; moimId: string | null; userId?: string | null; limit: number; offset: number },
+  f: { filter: MoimAdminSanctionFilter; kind?: MoimAdminSanctionKind; moimId: string | null; userId?: string | null; limit: number; offset: number } & MoimAdminCreatedRange,
   now: Date = new Date()
 ) {
   const nowIso = now.toISOString();
@@ -943,6 +1066,7 @@ export async function listAdminMoimSanctions(
   if (f.filter === "expired") q = q.or(`live_state.eq.expired,and(${unlinked},revoked_at.is.null,ends_at.lte.${nowIso})`);
   /** 해제 = 해제됨 + 콘텐츠가 복구됨(lifted) */
   if (f.filter === "revoked") q = q.or(`live_state.in.(revoked,lifted),and(${unlinked},revoked_at.not.is.null)`);
+  q = applyCreatedRange(q, f);
   const order = f.filter === "expiring" ? { col: "ends_at", asc: true } : { col: "created_at", asc: false };
   const { data, error, count } = await q.order(order.col, { ascending: order.asc }).range(f.offset, f.offset + f.limit - 1);
   if (error) return { ok: false as const, error: error.message };

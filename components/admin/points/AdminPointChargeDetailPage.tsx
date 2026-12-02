@@ -17,10 +17,16 @@ import { PointChargeBadge } from "@/components/points/PointChargeBadge";
 
 interface AdminPointChargeDetailPageProps {
   requestId: string;
+  /**
+   * 범위판(정보 공유 `/admin/community/point-charges/[id]`) — 되돌아가기·회원 포인트 내역 링크를 범위판 주소로,
+   * 광고·배너 작업 공간으로 나가는 「이 광고주의 광고」 링크는 그리지 않는다. 없으면 공통 화면 그대로.
+   */
+  scope?: { backHref: string; ledgerHrefPrefix: string };
 }
 
 export function AdminPointChargeDetailPage({
   requestId,
+  scope,
 }: AdminPointChargeDetailPageProps) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -99,7 +105,7 @@ export function AdminPointChargeDetailPage({
     <div className="space-y-4">
       <AdminPageHeader
         titleKey="admin_points_charge_page_detail"
-        backHref="/admin/point-charges"
+        backHref={scope?.backHref ?? "/admin/point-charges"}
       />
       <AdminPointActionPanel request={request} onActionSuccess={load} />
       <AdminCard titleKey="admin_points_charge_card_request_info">
@@ -217,14 +223,14 @@ export function AdminPointChargeDetailPage({
           {t("admin_points_charge_manual_adjust_hint")}
         </p>
         <a
-          href={`/admin/points/ledger?q=${encodeURIComponent(request.userId)}`}
+          href={`${scope?.ledgerHrefPrefix ?? "/admin/points/ledger?q="}${encodeURIComponent(request.userId)}`}
           className="mt-2 inline-block sam-text-body-secondary font-semibold text-sam-primary underline"
           data-admin-charge-ledger-link="1"
         >
           {t("admin_points_open_member_point_ledger")}
         </a>
         {/* 광고 원장 §2 반대 방향 (2026-11-07): 충전 상세 → 이 광고주(회원)의 광고 */}
-        <a href={`/admin/advertising?advertiser=${encodeURIComponent(request.userId)}`} className="mt-2 ml-3 inline-block sam-text-body-secondary font-semibold text-sam-primary underline" data-admin-charge-advertiser-ads="1">{t("ads_ledger_sc_ads_of_advertiser")}</a>
+        {scope ? null : <a href={`/admin/advertising?advertiser=${encodeURIComponent(request.userId)}`} className="mt-2 ml-3 inline-block sam-text-body-secondary font-semibold text-sam-primary underline" data-admin-charge-advertiser-ads="1">{t("ads_ledger_sc_ads_of_advertiser")}</a>}
       </AdminCard>
     </div>
   );

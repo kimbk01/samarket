@@ -3,6 +3,7 @@
 /**
  * 모임 카테고리 관리 (설계 moim §8) — 추가 · 이름(ko·en) · 순서 · 사용 중지 · 개설 금지 표시 · 직접 주제 입력 표시(2026-11-12).
  * 아래에 「직접 입력 주제 많이 쓰인 순」(정식 카테고리 추가 판단 자료). 수정은 낙관적 잠금(409 → 다시 불러오기).
+ * 정보 공유 단독 운영 2단계 E3: 권한(moim)을 불러오는 동안·권한이 없으면 추가·수정 버튼을 끈다.
  */
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -17,7 +18,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { MoimAdminCategoryRow, MoimAdminTopicRankRow } from "@/lib/admin/moim/moim-admin-contract";
-import { MOIM_ADMIN_FIELD, MOIM_ADMIN_REASON, moimAdminSend, useMoimSettleBanner } from "@/components/admin/moim/admin-moim-shared";
+import { MOIM_ADMIN_FIELD, MOIM_ADMIN_REASON, moimAdminSend, useMoimAdminCanWrite, useMoimSettleBanner } from "@/components/admin/moim/admin-moim-shared";
 
 type ListResponse = { ok?: boolean; error?: string; categories?: MoimAdminCategoryRow[]; topicRank?: MoimAdminTopicRankRow[] };
 type Draft = { id: string | null; slug: string; labelKo: string; labelEn: string; sortOrder: string; isActive: boolean; isRestricted: boolean; allowCustomTopic: boolean; updatedAt: string | null };
@@ -33,6 +34,7 @@ export function AdminMoimCategoriesPage() {
   const topicRank = state.data?.topicRank ?? [];
   const [draft, setDraft] = useState<Draft | null>(null);
   const { settle, node } = useMoimSettleBanner(reload);
+  const canWrite = useMoimAdminCanWrite();
   const valid =
     !!draft && /^[a-z0-9_]{2,40}$/.test(draft.slug.trim()) && draft.labelKo.trim().length > 0 && draft.labelEn.trim().length > 0 && /^-?\d+$/.test(draft.sortOrder.trim());
 
@@ -41,7 +43,7 @@ export function AdminMoimCategoriesPage() {
       title={t("admin_moim_categories_title")}
       description={t("admin_moim_categories_desc")}
       actions={
-        <AdminActionButton size="sm" variant="primary" onClick={() => setDraft({ ...EMPTY, sortOrder: String((rows.at(-1)?.sortOrder ?? 0) + 10) })}>
+        <AdminActionButton size="sm" variant="primary" disabled={!canWrite} onClick={() => setDraft({ ...EMPTY, sortOrder: String((rows.at(-1)?.sortOrder ?? 0) + 10) })}>
           {t("admin_moim_category_add")}
         </AdminActionButton>
       }
@@ -78,6 +80,7 @@ export function AdminMoimCategoriesPage() {
                 <AdminActionButton
                   size="sm"
                   variant="secondary"
+                  disabled={!canWrite}
                   onClick={() =>
                     setDraft({
                       id: c.id,

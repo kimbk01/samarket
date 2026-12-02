@@ -9,7 +9,7 @@
  * 옛 주소(`/admin/point-charges`·`/admin/trade/point-charges`·`/admin/community/point-charges`·`/admin/delivery-ads/cash-charges`)는
  * 이 화면으로 넘긴다(`?charge=`·`?status=`·`?requestId=`·`?store_id=` 유지). 보류는 포인트 신청 상세 화면에서.
  */
-import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -32,6 +32,8 @@ import { formatAdsConsoleMoney } from "@/lib/admin/ads-console/display";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import type { PointChargeRequest, PointPaymentMethod } from "@/lib/types/point";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
 import {
   ADS_CONSOLE_PAGE_CLASS,
   AdsConsoleFilterPanel,
@@ -76,23 +78,45 @@ const STATE_TONE: Record<ChargeState, string> = {
   cancelled: "text-sam-muted",
 };
 
-export function AdsConsoleChargesView() {
+/**
+ * 회원 포인트 범위판 (정보 공유 › 포인트 › 충전 신청 `/admin/community/point-charges` · 시안 §4-10).
+ * 있으면: 회원 포인트 탭 고정(매장 Cash 탭 그리지 않음 · 주소 `?charge=` 무시) · 제목·설명 바꿈 · 상태 거름 = 처리 대기·승인·반려·보류
+ * (포인트 API 의 기존 `on_hold`) · 행에 「보류」(기존 `runPointChargeAction` hold) · 상세 링크 = `detailHrefBase/[id]` · CSV 내보내기.
+ * 없으면 공통 화면 동작 그대로.
+ */
+export type AdsConsoleChargesPointScope = {
+  titleKey: MessageKey;
+  descriptionKey: MessageKey;
+  /** 포인트 신청 상세 주소 앞부분 (예: `/admin/community/point-charges`) */
+  detailHrefBase: string;
+  /** 위에 보일 안내 (범위 한계 등) */
+  notice?: ReactNode;
+};
+
+type ScopedStatus = ChargeStatusFilter | "on_hold";
+/** 범위판 상태 탭 (시안 §4-10: 처리 대기 · 승인 · 반려 · 보류) */
+const SCOPED_STATUS_FILTERS: readonly ScopedStatus[] = ["open", "approved", "rejected", "on_hold"];
+const SCOPED_STATUS_KEY: Record<ScopedStatus, MessageKey> = { ...STATUS_KEY, on_hold: "point_status_on_hold" };
+
+export function AdsConsoleChargesView({ pointScope }: { pointScope?: AdsConsoleChargesPointScope } = {}) {
   return (
     <Suspense fallback={null}>
-      <ChargesInner />
+      <ChargesInner pointScope={pointScope} />
     </Suspense>
   );
 }
 
 type ListState = { rows: ChargeRow[]; total: number };
 
-function ChargesInner() {
+function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
   const { sp, setParams } = useAdsConsoleUrlParams();
-  const tab: ChargeTab = parseChargeTab(sp.get(TAB_PARAM));
-  const status = parseChargeStatusFilter(sp.get("status"));
+  const tab: ChargeTab = pointScope ? "point" : parseChargeTab(sp.get(TAB_PARAM));
+  const status: ScopedStatus =
+    pointScope && sp.get("status") === "on_hold" ? "on_hold" : parseChargeStatusFilter(sp.get("status"));
+  const statusFilters: readonly ScopedStatus[] = pointScope ? SCOPED_STATUS_FILTERS : CHARGE_STATUS_FILTERS;
   const page = Math.max(1, Number(sp.get("page")) || 1);
   const sizeParam = Number(sp.get("size")) as AdminListPageSize;
   const size: AdminListPageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 50;
@@ -177,7 +201,44 @@ function ChargesInner() {
       .filter(Boolean)
       .join(" · ");
 
-  const act = async (r: ChargeRow, op: "approve" | "reject") => {
+  /** 범위판 CSV — 지금 상태 거름 그대로 포인트 신청을 끝까지 읽는다 (같은 목록 API) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<ChargeRow>(async (offset, limit) => {
+      const url = chargeListApiUrl({ tab: "point", status, page: Math.floor(offset / limit) + 1, size: limit });
+      const res = await fetch(url, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as { ok?: boolean; total?: number; requests?: unknown[] } | null;
+      if (!res.ok || !j || j.ok === false) return null;
+      return {
+        rows: (j.requests ?? []).map((x) => chargeRowOfPoint(x as PointChargeRequest)),
+        total: typeof j.total === "number" ? j.total : null,
+      };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-point-charges-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("ads_v4_f_charge_col_time"),
+        t("ads_v4_f_charge_col_applicant"),
+        t("ads_v4_f_charge_col_amount"),
+        t("admin_info_share_ads_charges_csv_paid"),
+        t("ads_v4_f_charge_col_evidence"),
+        t("ads_v4_f_charge_col_status"),
+        t("admin_info_share_ads_charges_csv_id"),
+      ],
+      rows: all.rows.map((r) => [
+        r.requestedAt ? formatAdminManilaDateTime(r.requestedAt) : "",
+        r.applicantName ?? "",
+        r.amount,
+        r.paidPhp,
+        r.evidenceText ?? "",
+        r.onHold ? t("point_status_on_hold") : t(STATE_KEY[r.state]),
+        r.id,
+      ]),
+    };
+  };
+
+  const act = async (r: ChargeRow, op: "approve" | "reject" | "hold") => {
     if (busyId || !action.allowed) return;
     setActionError(null);
     setNotice(null);
@@ -189,13 +250,18 @@ function ChargesInner() {
           if (!out.cancelled) setActionError(resolveAdminApiErrorMessage(out.error, t, "admin_points_err_action_failed"));
           return;
         }
-        setNotice(t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject"));
+        setNotice(
+          op === "hold"
+            ? t("admin_info_share_ads_charges_done_hold")
+            : t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject")
+        );
         setNonce((n) => n + 1);
       } finally {
         setBusyId(null);
       }
       return;
     }
+    if (op === "hold") return; // 매장 Cash 는 보류 단계가 없다
     const c = await confirmAdminAction({
       level: adminActionLevel(op === "approve" ? "moneyApprove" : "reject"),
       ko,
@@ -239,20 +305,32 @@ function ChargesInner() {
 
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-charges="1">
-      <AdminPageHeader titleKey="ads_console_c2_charges_title" descriptionKey="ads_v4_f_charges_desc" />
-      <AdminTabs
-        tabs={tabs}
-        param={TAB_PARAM}
-        ariaLabel={t("ads_console_c2_charges_title")}
-        defaultValue="point"
-        resetParams={["page", "status", "requestId", "store_id"]}
-      />
+      {pointScope ? (
+        <>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <AdminPageHeader titleKey={pointScope.titleKey} descriptionKey={pointScope.descriptionKey} />
+            <CommunityCsvExportButton build={buildCsv} disabled={loading} />
+          </div>
+          {pointScope.notice}
+        </>
+      ) : (
+        <>
+          <AdminPageHeader titleKey="ads_console_c2_charges_title" descriptionKey="ads_v4_f_charges_desc" />
+          <AdminTabs
+            tabs={tabs}
+            param={TAB_PARAM}
+            ariaLabel={t("ads_console_c2_charges_title")}
+            defaultValue="point"
+            resetParams={["page", "status", "requestId", "store_id"]}
+          />
+        </>
+      )}
       <AdsConsoleFilterPanel>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("ads_v4_f_charge_col_status")}>
           <span className="w-20 shrink-0 text-[13px] text-sam-muted">{t("ads_v4_f_charge_col_status")}</span>
-          {CHARGE_STATUS_FILTERS.map((v) => (
+          {statusFilters.map((v) => (
             <AdminChipButton key={v} selected={status === v} onClick={() => setParams({ status: v === "open" ? null : v, requestId: null })}>
-              {t(STATUS_KEY[v])}
+              {t(SCOPED_STATUS_KEY[v])}
             </AdminChipButton>
           ))}
         </div>
@@ -361,7 +439,9 @@ function ChargesInner() {
                       ) : null}
                     </td>
                     <td className="px-3 py-2">
-                      <p className={`font-semibold ${STATE_TONE[r.state]}`}>{t(STATE_KEY[r.state])}</p>
+                      <p className={`font-semibold ${STATE_TONE[r.state]}`}>
+                        {pointScope && r.onHold ? t("point_status_on_hold") : t(STATE_KEY[r.state])}
+                      </p>
                       {r.decidedAt ? <p className="text-[12px] text-sam-muted">{formatAdminManilaDateTime(r.decidedAt)} PHT</p> : null}
                       {r.rejectReason ? (
                         <p className="max-w-[14rem] break-words text-[12px] text-sam-fg">
@@ -370,7 +450,39 @@ function ChargesInner() {
                       ) : null}
                     </td>
                     <td className="px-3 py-2">
-                      {r.canAct ? (
+                      {r.canAct && pointScope ? (
+                        <div className="flex flex-wrap justify-end gap-2" data-ads-console-charge-scope-actions={r.id}>
+                          {!r.onHold ? (
+                            <AdminActionButton
+                              size="sm"
+                              variant="secondary"
+                              disabled={disabled}
+                              onClick={() => void act(r, "hold")}
+                              data-ads-console-charge-hold={r.id}
+                            >
+                              {t("admin_points_action_hold")}
+                            </AdminActionButton>
+                          ) : null}
+                          <AdminActionButton
+                            size="sm"
+                            variant="danger"
+                            disabled={disabled}
+                            onClick={() => void act(r, "reject")}
+                            data-ads-console-charge-reject={r.id}
+                          >
+                            {t("ads_v4_f_charge_reject")}
+                          </AdminActionButton>
+                          <AdminActionButton
+                            size="sm"
+                            variant="primary"
+                            disabled={disabled}
+                            onClick={() => void act(r, "approve")}
+                            data-ads-console-charge-approve={r.id}
+                          >
+                            {t("admin_points_approve_after_verifying_payment")}
+                          </AdminActionButton>
+                        </div>
+                      ) : r.canAct ? (
                         <div className="flex justify-end gap-2">
                           <AdminActionButton
                             size="sm"
@@ -397,7 +509,7 @@ function ChargesInner() {
                       )}
                       {r.tab === "point" ? (
                         <Link
-                          href={`/admin/point-charges/${encodeURIComponent(r.id)}`}
+                          href={`${pointScope?.detailHrefBase ?? "/admin/point-charges"}/${encodeURIComponent(r.id)}`}
                           className="mt-1 block text-right text-[12px] text-sam-muted underline"
                         >
                           {t("ads_v4_f_charge_point_detail")}

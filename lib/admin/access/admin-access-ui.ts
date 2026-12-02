@@ -58,7 +58,12 @@ export function filterAdminMenuByAccess(
         }
         continue;
       }
-      if (!item.path || pathAllowed) out.push(item);
+      if (!item.path || pathAllowed) {
+        out.push(item);
+        continue;
+      }
+      const fallback = item.fallbackPaths?.find((p) => canAccessAdminRoute(p, actor));
+      if (fallback) out.push({ ...item, path: fallback });
     }
     return out;
   }

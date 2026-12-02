@@ -12,6 +12,7 @@ import {
   PLACEMENT_DOMAINS,
   PLACEMENT_DOMAIN_NAME_KEY,
   placementSpotsOfDomain,
+  type PlacementDomain,
   type PlacementSpot,
 } from "@/lib/admin/ads-console/placements/placement-registry";
 import { adsFormSpotPreset } from "@/lib/admin/ads-console/new-kinds";
@@ -55,15 +56,18 @@ export function AdsSpotPicker({
   selected,
   onPick,
   usage,
+  domains = PLACEMENT_DOMAINS,
 }: {
   selected: string | null;
   onPick: (spotKey: string) => void;
   usage: AdsSpotUsage | null;
+  /** 보여 줄 도메인 — 범위판은 고정 도메인 하나 · 없으면 전체 */
+  domains?: readonly PlacementDomain[];
 }) {
   const { t } = useI18n();
   return (
     <div className="space-y-4" data-ads-spot-picker="1">
-      {PLACEMENT_DOMAINS.map((d) => (
+      {domains.map((d) => (
         <section key={d} className="space-y-2" data-ads-spot-domain={d}>
           <h2 className="text-[14px] font-semibold text-sam-fg">{t(PLACEMENT_DOMAIN_NAME_KEY[d])}</h2>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

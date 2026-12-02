@@ -41,14 +41,27 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const gate = await requireAdminPermission("point");
   if (!gate.ok) return gate.response;
-  const raw = (await req.json().catch(() => ({}))) as Partial<BoardPointPolicy> & { reason?: unknown };
-  const { reason: rawReason, ...body } = raw;
+  const raw = (await req.json().catch(() => ({}))) as Partial<BoardPointPolicy> & {
+    reason?: unknown;
+    expectedUpdatedAt?: unknown;
+  };
+  const { reason: rawReason, expectedUpdatedAt: rawExpected, ...body } = raw;
+  // 409(정보 공유 설계 §4-5 E9) — 화면이 읽은 정책 행 버전. 오면 조건부 UPDATE, 0행이면 409 `stale` (공통 화면은 보내지 않아 기존 동작).
+  const expectedUpdatedAt = typeof rawExpected === "string" && rawExpected.trim() ? rawExpected.trim() : null;
   // C-19: 공통 포인트 지급 규칙 변경 — 사유 필수(커뮤니티·공통 화면 모두 L2+ 사유를 보낸다) + 변경 전후 감사.
   const reason = readPointPolicyAdminReason(rawReason);
   if (!reason) return pointPolicyReasonRequiredResponse();
   try {
     const beforeRow = await readPointPolicyRow(gate.sb, "board_point_policies", body.id);
-    const saved = await saveBoardPointPolicyDb(gate.sb, body as BoardPointPolicy);
+    let saved: BoardPointPolicy;
+    try {
+      saved = await saveBoardPointPolicyDb(gate.sb, body as BoardPointPolicy, { expectedUpdatedAt });
+    } catch (e) {
+      if ((e as { code?: unknown })?.code === "stale") {
+        return NextResponse.json({ ok: false, error: "stale" }, { status: 409 });
+      }
+      throw e;
+    }
     const auditFlag = await auditPointPolicyChange(gate.sb, req, {
       actorId: gate.actor.userId,
       targetType: "community_point_policy",

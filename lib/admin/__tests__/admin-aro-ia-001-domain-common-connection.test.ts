@@ -18,7 +18,6 @@ import {
   ARO_IA_001_COMMUNITY_SECTION_KEYS,
   ARO_IA_001_FINANCE_POINT_POLICIES_PATH,
   ARO_IA_001_OWNERS,
-  ARO_IA_001_SUPPORT_PATH,
 } from "@/lib/admin/aro-ia-001-community-common-links";
 import { MESSAGES } from "@/lib/i18n/messages";
 
@@ -40,11 +39,10 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
     // 설계 v2 §B-3 · §C-12 (Owner 승인): 리다이렉트 → 커뮤니티 범위 화면. 전체 상위노출(거래 포함)은 링크로 유지.
     // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 옛 목록 → 전체 광고(상위노출 · 정보공유) 로 넘김
     const promoPage = read("app/admin/community/promotions/page.tsx");
+    // 정보 공유 단독 운영 설계 v2 §5-1 (Owner 2026-12-02 「계획안 시안대로」): 옛 주소 → 정보 공유 › 광고 (공통) 범위판 · 상위노출
     expect(promoPage).toContain("redirect(");
-    expect(promoPage).toContain('adsConsoleLegacyRedirectHref("/admin/community/promotions"');
-    const promoScreen = read("components/admin/community/promotions/AdminCommunityPromotionsPage.tsx");
-    expect(promoScreen).toContain("/api/admin/community-promotion-orders");
-    expect(promoScreen).toContain("/admin/advertising/boosts");
+    expect(promoPage).toContain('"/admin/community/ads"');
+    expect(promoPage).toContain('group: "promotion"');
     expect(ARO_IA_001_OWNERS.promotion).toBe("point_promotion_orders");
     const adsHub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
     expect(adsHub).toContain("ads-hub-to-community-promo");
@@ -81,7 +79,7 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
     const reportsUi = read("components/admin/community/AdminCommunityReportsPage.tsx");
     expect(reportsLib).toContain(ARO_IA_001_OWNERS.report);
     expect(reportsUi).toContain("community-report-to-support");
-    expect(reportsUi).toContain("ARO_IA_001_SUPPORT_PATH");
+    expect(reportsUi).toContain("ARO_IA_001_COMMUNITY_SUPPORT_PATH");
     expect(reportsUi).not.toContain("autoCreateSupportCase");
   });
 
@@ -117,10 +115,11 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
      * 뒤 카탈로그가 덮어써 화면에 나오지 않던 값이다 — 라벨 결정은 Owner 결정 대기
      * (`docs/audit/i18n-ssot-backlog-2026-11-08.md` L9).
      */
-    expect(MESSAGES.ko.admin_menu_community_reports).toBe("신고 처리함");
+    expect(MESSAGES.ko.admin_menu_community_reports).toBe("신고함");
     expect(MESSAGES.ko.admin_menu_community_point_policies).toBe("포인트 정책");
-    expect(MESSAGES.en.admin_menu_community_reports).toBe("Report inbox");
-    expect(MESSAGES.ko.admin_menu_community_section_promo_point).toBe("포인트·충전");
+    expect(MESSAGES.en.admin_menu_community_reports).toBe("Reports");
+    // 정보 공유 단독 운영 1단계 (2026-12-01): 충전은 광고 설계 v4 에서 빠짐 → 묶음 이름 「포인트 (공통)」
+    expect(MESSAGES.ko.admin_menu_community_section_promo_point).toBe("포인트 (공통)");
     // 2026-11-07 (W3→R1): 「홍보」 → 「상위노출」 정본 문구
     // L25: 문구는 카탈로그 키로 · 2026-12-01 광고 용어 사전: 「포인트 상위노출」 → 「상위노출」
     expect(MESSAGES.ko.admin_ads_community_point_top_exposure_note).toMatch(/상위노출/);
@@ -130,8 +129,9 @@ describe("ARO-IA-001 Community Domain ↔ Common connection", () => {
   it("menu still exposes primary Community leaves (KEEP)", () => {
     // 광고 어드민 통합 (2026-12-01): 정보공유 광고 = 전체 광고 거른 링크 하나 (옛 상위노출 목록 leaf 삭제 · 주소는 넘김)
     expect(findAdminMenuByKey(adminMenu, "community-promotions")).toBeUndefined();
-    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 정보공유 광고 별칭 삭제
-    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")).toBeUndefined();
+    // 정보 공유 단독 운영 (Owner 2026-12-02): 광고 (공통) 범위판 — 정보 공유 주소 아래, 별칭 아님
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.entryAlias).toBeFalsy();
     expect(findAdminMenuByKey(adminMenu, "community-point-policies")?.path).toBe(
       ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH
     );

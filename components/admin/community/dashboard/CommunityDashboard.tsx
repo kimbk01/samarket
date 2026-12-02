@@ -100,6 +100,8 @@ export function CommunityDashboard({
   isSuperAdmin: boolean;
 }) {
   const { t, language } = useI18n();
+  /** 지표·바로가기 라벨은 서버가 ko·en 을 함께 준다 — 화면 언어로 고른다 (정보 공유 단독 운영 1단계 · 영어 화면 한국어 노출 결함) */
+  const lbl = (x: { labelKo: string; labelEn: string }) => (language === "en" ? x.labelEn : x.labelKo);
   const router = useRouter();
   const q = useCommunityQueryState();
   const [refreshing, startRefresh] = useTransition();
@@ -157,7 +159,7 @@ export function CommunityDashboard({
         ) : (
           <div className={GRID}>
             {pending.map((a) => (
-              <MetricCard key={a.id} label={a.labelKo} value={a.count} href={a.href || undefined} danger={a.danger} />
+              <MetricCard key={a.id} label={lbl(a)} value={a.count} href={a.href || undefined} danger={a.danger} />
             ))}
           </div>
         )}
@@ -166,7 +168,7 @@ export function CommunityDashboard({
       <Section title={t("admin_community_dash_status_title")}>
         <div className={GRID}>
           {model.currentState.map((m) => (
-            <MetricCard key={m.id} label={m.labelKo} value={m.value} href={m.href} />
+            <MetricCard key={m.id} label={lbl(m)} value={m.value} href={m.href} />
           ))}
         </div>
       </Section>
@@ -201,7 +203,7 @@ export function CommunityDashboard({
         <div className={GRID}>
           {postsTotal ? (
             <MetricCard
-              label={postsTotal.labelKo}
+              label={lbl(postsTotal)}
               value={postsTotal.value}
               href={postsTotal.href}
               sub={t("admin_community_dashboard_posts_breakdown", {
@@ -212,7 +214,7 @@ export function CommunityDashboard({
             />
           ) : null}
           {otherPeriod.map((m) => (
-            <MetricCard key={m.id} label={m.labelKo} value={m.value} href={m.href} />
+            <MetricCard key={m.id} label={lbl(m)} value={m.value} href={m.href} />
           ))}
         </div>
       </Section>
@@ -259,7 +261,7 @@ export function CommunityDashboard({
         <div className="flex flex-wrap gap-2">
           {entries.map((e) => (
             <AdminActionLink key={e.id} href={e.href} variant="secondary">
-              {e.labelKo}
+              {lbl(e)}
             </AdminActionLink>
           ))}
         </div>
@@ -267,7 +269,7 @@ export function CommunityDashboard({
           <p className="pt-2 text-[12px] text-sam-muted">
             {t("admin_community_dashboard_super_admin_only")} ·{" "}
             <Link href={reset.href} prefetch={false} className="underline">
-              {reset.labelKo}
+              {lbl(reset)}
             </Link>
           </p>
         ) : null}

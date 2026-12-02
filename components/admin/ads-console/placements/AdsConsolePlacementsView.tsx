@@ -54,6 +54,9 @@ import {
   movePlacementItem,
   placementOrderChanged,
 } from "@/lib/admin/ads-console/placements/placement-order";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { AdsConsoleLockContext, useAdsConsoleScopedHref } from "@/components/admin/ads-console/ads-console-lock-context";
+import { ADS_CONSOLE_LOCKED_PATHS, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 type T = ReturnType<typeof useI18n>["t"];
 type Result = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
@@ -66,11 +69,17 @@ export function placementAdminOrderBreaksTiesOnly(key: string): boolean {
   return key === "app_popup" || key === "app_ptr";
 }
 
-export function AdsConsolePlacementsView() {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/ads/placements`) — 그 도메인 자리만 보이고, 다른 도메인 자리 키(`?spot=`)는 그 도메인 첫 자리로.
+ * 자리·대상·「빈 자리 → 등록」 링크는 범위판 주소로. 없으면 공통 화면 동작 그대로.
+ */
+export function AdsConsolePlacementsView({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   return (
-    <Suspense fallback={null}>
-      <PlacementsInner />
-    </Suspense>
+    <AdsConsoleLockContext.Provider value={lockedDomain ?? null}>
+      <Suspense fallback={null}>
+        <PlacementsInner lockedDomain={lockedDomain} />
+      </Suspense>
+    </AdsConsoleLockContext.Provider>
   );
 }
 
@@ -82,12 +91,19 @@ function usageText(t: T, view: PlacementSpotView | undefined, spot: PlacementSpo
   return `${formatAdminNumber(view.used)} / ${formatAdminNumber(view.max)}`;
 }
 
-function PlacementsInner() {
+function PlacementsInner({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const sp = useSearchParams();
   const rawSpot = sp?.get("spot");
-  const spotKey: PlacementSpotKey = isPlacementSpotKey(rawSpot) ? rawSpot : "community_feed_all";
+  const domains = lockedDomain ? [lockedDomain] : PLACEMENT_DOMAINS;
+  const lockedPaths = lockedDomain ? ADS_CONSOLE_LOCKED_PATHS[lockedDomain] : null;
+  const spotKey: PlacementSpotKey =
+    isPlacementSpotKey(rawSpot) && (!lockedDomain || placementSpot(rawSpot).domain === lockedDomain)
+      ? rawSpot
+      : lockedDomain
+        ? (placementSpotsOfDomain(lockedDomain)[0]?.key ?? "community_feed_all")
+        : "community_feed_all";
   const targetKey = sp?.get("target") ?? null;
   const { data, error, loading, reload } = useAdsPlacements();
   const viewByKey = useMemo(() => new Map((data?.spots ?? []).map((s) => [s.key, s])), [data]);
@@ -95,12 +111,13 @@ function PlacementsInner() {
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-placements="1">
       <AdminPageHeader titleKey="ads_console_c2_placements_title" descriptionKey="ads_v4_c_placements_desc" />
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
       {data?.at ? <p className="text-[12px] text-sam-muted">{t("ads_v4_c_as_of", { time: formatAdminManilaDateTime(data.at) })}</p> : null}
       {loading && !data ? <AdminLoadingState ko={ko} /> : null}
       {error ? <AdminErrorState ko={ko} code={error.code} httpStatus={error.status} onRetry={() => void reload()} /> : null}
       <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
         <nav aria-label={t("ads_v4_c_placements_list_aria")} className="space-y-3" data-ads-placements-nav="1">
-          {PLACEMENT_DOMAINS.map((d) => (
+          {domains.map((d) => (
             <section key={d}>
               <h2 className="mb-1 text-[12px] font-semibold text-sam-muted">{t(PLACEMENT_DOMAIN_NAME_KEY[d])}</h2>
               <ul className="space-y-0.5">
@@ -110,7 +127,7 @@ function PlacementsInner() {
                   return (
                     <li key={s.key}>
                       <Link
-                        href={placementsHref(s.key)}
+                        href={placementsHref(s.key, null, lockedPaths?.placements)}
                         aria-current={on ? "page" : undefined}
                         data-ads-placements-spot={s.key}
                         className={`flex items-center justify-between gap-2 rounded-ui-rect px-2 py-1.5 text-[13px] ${
@@ -137,6 +154,7 @@ function PlacementsInner() {
             targetKey={targetKey}
             homeRevision={data.homeRevision}
             onReload={reload}
+            lockedPaths={lockedPaths}
           />
         ) : null}
       </div>
@@ -150,12 +168,15 @@ function SpotPanel({
   targetKey,
   homeRevision,
   onReload,
+  lockedPaths,
 }: {
   spot: PlacementSpot;
   view: PlacementSpotView | null;
   targetKey: string | null;
   homeRevision: string | null;
   onReload: () => Promise<void>;
+  /** 범위판 주소 묶음 — 없으면 공통 주소 */
+  lockedPaths?: { placements: string; newAd: string } | null;
 }) {
   const { t } = useI18n();
   const router = useRouter();
@@ -164,7 +185,7 @@ function SpotPanel({
   const max = target?.max ?? view?.max ?? spot.max.value;
   const spec = placementSpecParts(spot, t, t(placementAdminOrderBreaksTiesOnly(spot.key) ? "ads_v4_c_order_admin_tie" : placementOrderNameKey(spot)), max);
   const free = target && max != null ? Math.max(0, max - target.used) : 0;
-  const newHref = placementNewAdHref(spot.key, target?.key || null);
+  const newHref = placementNewAdHref(spot.key, target?.key || null, lockedPaths?.newAd);
   const off = Boolean(view?.switchOff || target?.switchOff);
 
   return (
@@ -198,7 +219,7 @@ function SpotPanel({
               key={x.key}
               selected={x.key === target?.key}
               count={x.items.length}
-              onClick={() => router.replace(placementsHref(spot.key, x.key))}
+              onClick={() => router.replace(placementsHref(spot.key, x.key, lockedPaths?.placements))}
             >
               {placementTargetLabel(x, t)}
               {x.switchOff ? ` · ${t("ads_v4_c_switch_off")}` : ""}
@@ -249,6 +270,7 @@ function Thumb({ url }: { url: string | null }) {
 }
 
 function AdCells({ item }: { item: PlacementItemView }) {
+  const scoped = useAdsConsoleScopedHref();
   // 광고 감사 2026-12-01: 언어 한정 인트로는 「노출 중」만으로는 영어(한국어) 사용자에게 안 나오는 걸 알 수 없었다
   const introNote = adsConsoleIntroLocaleNoteKey(item);
   const { t } = useI18n();
@@ -262,7 +284,7 @@ function AdCells({ item }: { item: PlacementItemView }) {
         <Thumb url={item.imageUrl} />
       </td>
       <td className="py-2 pr-2">
-        <Link href={item.detailHref} className="font-medium text-sam-fg hover:underline">
+        <Link href={scoped(item.detailHref)} className="font-medium text-sam-fg hover:underline">
           {item.title ?? "—"}
         </Link>
       </td>
@@ -475,6 +497,7 @@ function OrderTable({
 
 function RandomPanel({ spot, target }: { spot: PlacementSpot; target: PlacementTargetView }) {
   const { t } = useI18n();
+  const scoped = useAdsConsoleScopedHref();
   const [seed, setSeed] = useState("admin-preview");
   const slots = useMemo(() => placementRandomPreview(target.items, seed), [target.items, seed]);
   const c = target.combined;
@@ -513,7 +536,7 @@ function RandomPanel({ spot, target }: { spot: PlacementSpot; target: PlacementT
                     <Thumb url={it.imageUrl} />
                   </td>
                   <td className="py-2 pr-2">
-                    <Link href={it.detailHref} className="font-medium text-sam-fg hover:underline">
+                    <Link href={scoped(it.detailHref)} className="font-medium text-sam-fg hover:underline">
                       {it.title ?? "—"}
                     </Link>
                     {it.fairnessWarning ? (

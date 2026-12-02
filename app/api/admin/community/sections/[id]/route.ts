@@ -3,11 +3,23 @@ import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
-import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * 409(다른 관리자 선처리 · 정보 공유 설계 §4-5 E9) — 화면이 읽은 행의 `updated_at` 을 `expectedUpdatedAt` 으로 받으면
+ * 저장·삭제를 `.eq("updated_at", expected)` 조건부로 한 번에 처리하고, 0행이면 409 `stale`.
+ * 버전 칸은 운영 트리거 `community_sections_updated_at` 이 UPDATE 때 갱신한다.
+ */
+function readExpectedUpdatedAt(body: Record<string, unknown> | null | undefined): string | null {
+  const raw = body?.expectedUpdatedAt ?? body?.expected_updated_at;
+  return typeof raw === "string" && raw.trim() ? raw.trim() : null;
+}
+
+const staleResponse = () => NextResponse.json({ ok: false, error: "stale" }, { status: 409 });
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const gate = await requireCommunityAdmin("content");
@@ -16,12 +28,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const sid = id?.trim();
   if (!sid) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
 
-  let body: { name?: string; slug?: string; sort_order?: number; is_active?: boolean };
+  let body: { name?: string; slug?: string; sort_order?: number; is_active?: boolean; expectedUpdatedAt?: string | null };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
+  const expectedUpdatedAt = readExpectedUpdatedAt(body as Record<string, unknown>);
 
   const patch: Record<string, unknown> = {};
   if (body.name != null) {
@@ -47,19 +60,20 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   try {
     const sb = getSupabaseServer();
     const { data: before } = await sb.from("community_sections").select("id, name, slug, sort_order, is_active").eq("id", sid).maybeSingle();
-    const { data, error } = await sb
-      .from("community_sections")
-      .update(patch)
-      .eq("id", sid)
-      .select("id, name, slug, sort_order, is_active")
-      .maybeSingle();
+    // 조건부 UPDATE — 화면 버전이 왔으면 같은 버전일 때만 바꾼다 (읽고 비교만 하지 않는다).
+    let q = sb.from("community_sections").update(patch).eq("id", sid);
+    if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
+    const { data, error } = await q.select("id, name, slug, sort_order, is_active, updated_at").maybeSingle();
     if (error) {
       if (error.code === "23505") {
         return NextResponse.json({ ok: false, error: "slug_duplicate" }, { status: 409 });
       }
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
     }
-    if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (!data) {
+      if (expectedUpdatedAt && before) return staleResponse();
+      return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    }
 
     const oldSlug = (before as { slug?: string } | null)?.slug;
     if (newSlug && oldSlug && newSlug !== oldSlug) {
@@ -89,10 +103,11 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
   const { id } = await ctx.params;
   const sid = id?.trim();
   if (!sid) return NextResponse.json({ ok: false, error: "missing_id" }, { status: 400 });
-  // 삭제 = L3(delete) — 확인창 사유를 본문 `reason` 으로 받아 감사 기록에 남긴다.
-  const delBody = (await req.json().catch(() => ({}))) as { reason?: unknown };
+  // 삭제 = L1(communityTaxonomyDelete · CTA 표준 §C-0-2 · 정보 공유 설계 §5-4 E8) — 사유는 선택, 오면 감사 기록에 남긴다.
+  // 글이 있으면 삭제하지 않는다(아래 `section_has_posts`).
+  const delBody = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   const reason = parseAdminReason(delBody.reason);
-  if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
+  const expectedUpdatedAt = readExpectedUpdatedAt(delBody);
 
   try {
     const sb = getSupabaseServer();
@@ -111,8 +126,23 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       .select("id, name, slug, sort_order, is_active")
       .eq("id", sid)
       .maybeSingle();
-    const { error } = await sb.from("community_sections").delete().eq("id", sid);
-    if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    if (expectedUpdatedAt) {
+      // 조건부 DELETE — 화면이 읽은 버전일 때만 지운다. 0행이면 다른 관리자가 먼저 바꿨거나 지웠다.
+      const { data: deleted, error } = await sb
+        .from("community_sections")
+        .delete()
+        .eq("id", sid)
+        .eq("updated_at", expectedUpdatedAt)
+        .select("id");
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        if (beforeDel) return staleResponse();
+        return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+      }
+    } else {
+      const { error } = await sb.from("community_sections").delete().eq("id", sid);
+      if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    }
     const audit = await appendCommunityAdminAudit(sb, req, {
       actorId: gate.userId,
       targetType: "community_section",

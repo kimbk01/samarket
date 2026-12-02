@@ -3,6 +3,7 @@
  * query: tab=all|normal|unlisted|warned|blocked|closed|deleted · lgu · category · from/to(PHT 개설일) · reports(신고 수 하한)
  *        · activity=7d|30d|idle30|idle90 · q(모임 이름·모임장 닉네임/DIBAY ID·모임 id) · limit(≤100) · offset · facets=1
  *        · format=csv → 같은 조건 전체(최대 5,000행) CSV, 내보내기 감사 기록(audit_logs `moim.csv_export`)을 남긴다.
+ *        · tabCounts=1 → 탭별 건수를 같은 조건(탭 제외)으로 함께 준다 (정보 공유 단독 운영 2단계 · 탭 건수 표준 E10, 목록과 병렬)
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
@@ -14,8 +15,10 @@ import {
   type MoimAdminActivityFilter,
 } from "@/lib/admin/moim/moim-admin-contract";
 import {
+  countAdminMoimTabs,
   listAdminMoims,
   loadAdminMoimFacets,
+  prepareAdminMoimListFilter,
   manilaDateRangeIso,
   parseMoimAdminPage,
   sanitizeMoimAdminSearch,
@@ -109,10 +112,23 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const [list, facets] = await Promise.all([
-    listAdminMoims(gate.sb, filter),
+  const wantCounts = sp.get("tabCounts") === "1";
+  // 검색어 모임장 후보·신고 수 하한은 목록과 탭 건수가 한 번만 계산해 같이 쓴다
+  const prepared = wantCounts ? await prepareAdminMoimListFilter(gate.sb, filter) : undefined;
+  const now = new Date();
+  const [list, facets, tabCounts] = await Promise.all([
+    listAdminMoims(gate.sb, filter, now, prepared),
     sp.get("facets") === "1" ? loadAdminMoimFacets(gate.sb) : Promise.resolve(null),
+    prepared ? countAdminMoimTabs(gate.sb, filter, prepared, now) : Promise.resolve(undefined),
   ]);
   if (!list.ok) return NextResponse.json({ ok: false, error: list.error }, { status: 500 });
-  return NextResponse.json({ ok: true, total: list.total, rows: list.rows, facets, limit: filter.limit, offset: filter.offset });
+  return NextResponse.json({
+    ok: true,
+    total: list.total,
+    rows: list.rows,
+    facets,
+    limit: filter.limit,
+    offset: filter.offset,
+    ...(tabCounts ? { tabCounts } : {}),
+  });
 }

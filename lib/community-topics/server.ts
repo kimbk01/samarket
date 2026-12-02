@@ -22,12 +22,14 @@ export type CommunityTopicAdminRow = {
   feed_sort_mode: "popular" | "recommended" | null;
   allow_question: boolean;
   feed_list_skin: ReturnType<typeof normalizeCommunityFeedListSkin>;
+  /** 행 버전 — 관리자 저장·삭제의 `expectedUpdatedAt`(409 · 정보 공유 설계 §4-5 E9). 칸이 없으면 null */
+  updated_at: string | null;
 };
 
 const ADMIN_TOPICS_SELECT_WITH_SKIN =
-  "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin, community_sections ( slug, name )";
+  "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin, updated_at, community_sections ( slug, name )";
 const ADMIN_TOPICS_SELECT_NO_SKIN =
-  "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, community_sections ( slug, name )";
+  "id, section_id, name, name_en, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, updated_at, community_sections ( slug, name )";
 
 export async function listAllCommunityTopicsForAdmin(): Promise<CommunityTopicAdminRow[]> {
   return (await loadAllCommunityTopicsForAdmin()).rows;
@@ -49,7 +51,7 @@ export async function loadAllCommunityTopicsForAdmin(): Promise<{ rows: Communit
       const aEn = await sb
         .from("community_topics")
         .select(
-          "id, section_id, name, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin, community_sections ( slug, name )"
+          "id, section_id, name, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, feed_sort_mode, allow_question, feed_list_skin, updated_at, community_sections ( slug, name )"
         )
         .order("sort_order", { ascending: true });
       adminRows = aEn.data;
@@ -57,7 +59,7 @@ export async function loadAllCommunityTopicsForAdmin(): Promise<{ rows: Communit
     }
     if (error && isMissingDbColumnError(error, "feed_sort_mode")) {
       const sel =
-        "id, section_id, name, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, allow_question, feed_list_skin, community_sections ( slug, name )";
+        "id, section_id, name, slug, icon, color, sort_order, is_active, is_visible, is_feed_sort, allow_question, feed_list_skin, updated_at, community_sections ( slug, name )";
       const a0 = await sb.from("community_topics").select(sel).order("sort_order", { ascending: true });
       adminRows = a0.data;
       error = a0.error;
@@ -89,6 +91,7 @@ export async function loadAllCommunityTopicsForAdmin(): Promise<{ rows: Communit
         feed_sort_mode: parseCommunityTopicFeedSortMode(r.feed_sort_mode),
         allow_question: !!r.allow_question,
         feed_list_skin: normalizeCommunityFeedListSkin(r.feed_list_skin),
+        updated_at: typeof r.updated_at === "string" && r.updated_at ? r.updated_at : null,
       };
     });
     return { rows, error: null };

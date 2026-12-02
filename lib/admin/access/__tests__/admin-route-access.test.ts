@@ -169,7 +169,6 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/home-feed", route: "home-feed-policies/route.ts", method: "PUT" },
   { page: "/admin/personalized-feed", route: "personalized-feed-policies/route.ts", method: "PUT" },
   { page: "/admin/exposure-policies", route: "exposure-policies/[id]/route.ts", method: "PATCH" },
-  { page: "/admin/boards", route: "boards/route.ts", method: "POST" },
   { page: "/admin/stores", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/business", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/actions/route.ts", method: "POST" },
@@ -309,6 +308,8 @@ describe("admin route access — API 가드 계약", () => {
         const toConsole =
           legacyEditToConsole.length > 0 ||
           (redirectTarget ?? "").startsWith("/admin/advertising/") ||
+          // 정보 공유 단독 운영 설계 v2 §5-1 (2026-12-02): 정보 공유 › 광고 (공통) 범위판 = 같은 광고 부품(`lockedDomain`) — 같은 종류별 쓰기 확인
+          (redirectTarget ?? "") === "/admin/community/ads" ||
           (consoleTarget ?? "").startsWith("/admin/advertising/");
         if (toConsole && /useAdsConsoleWriteGuard\(/.test(src)) found = true;
         for (const m of src.matchAll(/from\s+"(@\/components\/admin\/[^"]+|@\/app\/admin\/[^"]+|\.{1,2}\/[^"]+)"/g)) {

@@ -103,7 +103,7 @@ export const ADMIN_QUEUE_LEDGER_POPUP_KIND = "popup_owner" as const;
 export const EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES = OWNER_EVENT_PROMO_PENDING_STATUSES;
 
 /** 커뮤니티 신고 목록이 다루는 대상 종류 (admin_community_report_groups_page 기본). */
-const COMMUNITY_REPORT_LISTED_TARGET_TYPES = ["post", "comment", "user"] as const;
+export const COMMUNITY_REPORT_LISTED_TARGET_TYPES = ["post", "comment", "user"] as const;
 const COMMUNITY_REPORT_SCAN_LIMIT = 2000;
 
 export type AdminActionQueueCounts = {

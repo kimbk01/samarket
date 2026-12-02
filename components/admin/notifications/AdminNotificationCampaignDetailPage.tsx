@@ -169,7 +169,23 @@ function pushFailureReasonHelp(reason: PushFailureReason, lang: "ko" | "en"): st
   return translateBy(lang, keys[reason]);
 }
 
-export function AdminNotificationCampaignDetailPage() {
+/**
+ * 범위판(예: 정보 공유 `/admin/community/notifications/[campaignId]`) — 같은 부품·같은 API, 목록·상세·이벤트 링크만 범위판 주소로.
+ * 없으면(공통 `/admin/notifications/[campaignId]`) 지금 동작 그대로.
+ */
+export type AdminNotificationDetailScope = {
+  /** 목록 주소 (예: `/admin/community/notifications`) — 상세 주소 앞부분으로도 쓴다 */
+  listHref: string;
+  /** 이벤트 주소 앞부분 (예: `/admin/community/events`) */
+  eventHrefBase: string;
+  /** 「수정」·복제 뒤 여는 알림 보내기 주소 (예: `/admin/community/notifications/new`, `?edit=` 를 받는다) */
+  composeHref: string;
+};
+
+export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNotificationDetailScope } = {}) {
+  const listHref = scope?.listHref ?? "/admin/notifications";
+  const eventHrefBase = scope?.eventHrefBase ?? "/admin/platform-events";
+  const composeHref = scope?.composeHref ?? "/admin/notifications/create";
   const { t, safeT, language } = useI18n();
   const params = useParams();
   const router = useRouter();
@@ -375,7 +391,7 @@ export function AdminNotificationCampaignDetailPage() {
       return;
     }
     if (action === "duplicate" && typeof j.id === "string") {
-      router.push(`/admin/notifications/create?edit=${encodeURIComponent(j.id)}`);
+      router.push(`${composeHref}?edit=${encodeURIComponent(j.id)}`);
       return;
     }
     await refresh();
@@ -401,7 +417,7 @@ export function AdminNotificationCampaignDetailPage() {
     }
     const sent = await sendNow(j.id, j.occurrence_id ?? null, `send:${key}`, reason);
     if (!sent.ok) setErr(sent.error ?? t("admin_notif_err_save"));
-    router.push(`/admin/notifications/${encodeURIComponent(j.id)}`);
+    router.push(`${listHref}/${encodeURIComponent(j.id)}`);
   };
 
   const runConfirmed = async (reason: string | null) => {
@@ -535,7 +551,7 @@ export function AdminNotificationCampaignDetailPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-4 p-4">
-      <Link href="/admin/notifications" className="text-sm text-signature hover:underline">
+      <Link href={listHref} className="text-sm text-signature hover:underline">
         ← {t("admin_back_to_list")}
       </Link>
 
@@ -557,7 +573,7 @@ export function AdminNotificationCampaignDetailPage() {
                   <p className="break-words text-sm font-semibold text-sam-fg">{linkedEvent.title}</p>
                 </div>
                 <Link
-                  href={`/admin/platform-events/${encodeURIComponent(linkedEvent.id)}`}
+                  href={`${eventHrefBase}/${encodeURIComponent(linkedEvent.id)}`}
                   className="inline-block rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-1.5 text-xs font-medium text-signature"
                 >
                   {safeT("admin_notif_btn_view_original")}
@@ -766,7 +782,7 @@ export function AdminNotificationCampaignDetailPage() {
           >
             {can("edit") ? (
               <Link
-                href={`/admin/notifications/create?edit=${encodeURIComponent(id)}`}
+                href={`${composeHref}?edit=${encodeURIComponent(id)}`}
                 className="rounded-ui-rect border border-sam-border px-3 py-1.5 text-sm text-sam-fg"
               >
                 {safeT("admin_campaign_cms_btn_edit")}

@@ -44,7 +44,7 @@ export async function GET() {
 /**
  * PUT { ...변경할 설정 필드, expectedUpdatedAt: string|null }
  * - 현재 저장값 위에 요청 필드만 덮는다 (C-29).
- * - 저장된 행이 있으면 expectedUpdatedAt 필수, 다르면 409 { error: "conflict", settings, updatedAt }.
+ * - 저장된 행이 있으면 expectedUpdatedAt 필수, 다르면 409 { error: "stale", settings, updatedAt }.
  */
 export async function PUT(req: NextRequest) {
   const gate = await requireCommunityAdmin("content");
@@ -81,9 +81,10 @@ export async function PUT(req: NextRequest) {
     }
     const current = (curData ?? null) as SettingsRow | null;
     const currentOps = mergeCommunityFeedOps(current?.value_json ?? {});
+    // 409 오류 코드 = `stale` (정보 공유 설계 §4-5 E9 — 주제·포인트 정책·외부 글·상단 고정과 같은 코드)
     const conflict = () =>
       NextResponse.json(
-        { ok: false, error: "conflict", settings: currentOps, updatedAt: current?.updated_at ?? null },
+        { ok: false, error: "stale", settings: currentOps, updatedAt: current?.updated_at ?? null },
         { status: 409 }
       );
 

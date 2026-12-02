@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 /**
  * 커뮤니티 게시글 목록 (설계 §C-5 · §C-0-1 목록 화면 틀).
  * 탭(공개/관리자 숨김/삭제됨/신고 있음/전체) · 검색(제목·본문) · 카테고리 · 작성 구분 · 작성자 · 기간(PHT) · 페이지(20/50/100) — 모두 URL.
@@ -38,6 +40,10 @@ import {
   type CommunityListLoadState,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
@@ -90,6 +96,10 @@ const TABS = [
   { value: "all", labelKey: "common_all" },
 ] as const satisfies readonly { value: string; labelKey: MessageKey }[];
 
+/** 게시글 탭 중 다른 화면·거름으로 가는 탭 (설계 v2 §5-2) */
+const POSTS_TAB_NOTICES = "__notices";
+const POSTS_TAB_IMPORTED = "__imported";
+
 const ORIGIN_OPTIONS = [
   { value: "", labelKey: "common_all" },
   { value: "member", labelKey: "admin_community_posts_origin_member" },
@@ -120,16 +130,19 @@ export function AdminPostsPageContent() {
   const ko = language !== "en";
   const { get, set } = useCommunityQueryState();
   const lq = useCommunityListQuery({ extras: POST_EXTRAS });
+  const router = useRouter();
   const { selfHref } = lq;
   const page = lq.query.page;
   const pageSize = lq.query.size;
   const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
-  const canContent = meLoading || communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
   const policy = COMMUNITY_POST_ENTITY_ACTION_POLICY;
   const { topics } = useCommunityTopicOptions();
   const topicNameOf = useTopicNameOf(topics);
 
   const tab = resolveTab(get);
+  /** 삭제됨 탭에서는 되살리기 = 「복구」, 그 밖(숨김 등)은 「다시 공개」 (CTA 표준 §C-0-2) */
+  const restoreLabelKey = tab === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_posts_action_restore";
   const q = lq.query.q;
   const topicSlug = lq.query.extras.topicSlug;
   const origin = lq.query.extras.origin;
@@ -146,6 +159,8 @@ export function AdminPostsPageContent() {
   const [banner, setBanner] = useState<CommunityBanner>(null);
   const [sheet, setSheet] = useState<BulkKind | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  /** 탭별 건수 — 목록을 불러올 때마다 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
+  const [tabCounts, setTabCounts] = useState<Record<string, number | null> | null>(null);
 
   const queryScopeKey = [tab, q, topicSlug, origin, userId, postId, period, from, to, page, pageSize].join("|");
   const selectableIds = useMemo(() => rows.map((r) => r.id).filter(Boolean), [rows]);
@@ -158,6 +173,8 @@ export function AdminPostsPageContent() {
     });
     if (tab === "reported") sp.set("reported", "1");
     else if (tab !== "all") sp.set("status", tab);
+    // 탭 건수는 조회할 때마다 같은 필터로 함께 받는다(쪽 넘김·처리 뒤 다시 불러오기 포함 — 옛 숫자를 남기지 않음)
+    sp.set("tabCounts", "1");
     if (q) sp.set("q", q);
     if (topicSlug) sp.set("topicSlug", topicSlug);
     if (origin) sp.set("origin", origin);
@@ -177,18 +194,24 @@ export function AdminPostsPageContent() {
     let cancel = false;
     setLoading(true);
     void (async () => {
-      const r = await communityJsonFetch<{ posts?: CommunityPostRow[]; total?: number | null }>(
+      const r = await communityJsonFetch<{
+        posts?: CommunityPostRow[];
+        total?: number | null;
+        tabCounts?: Record<string, number | null>;
+      }>(
         `/api/admin/community/engine/posts?${apiQuery}`
       );
       if (cancel) return;
       if (!r.ok) {
         // 실패해도 직전 목록은 지우지 않는다 (지시서 §8-5)
         setLoadErr({ code: r.code, status: r.status });
+        setTabCounts(null);
       } else {
         const list = r.json.posts ?? [];
         setLoadErr(null);
         setRows(list);
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
+        setTabCounts(r.json.tabCounts ?? null);
       }
       setLoading(false);
     })();
@@ -198,6 +221,58 @@ export function AdminPostsPageContent() {
   }, [apiQuery, reloadKey, lq.refreshKey]);
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
+
+  /** CSV 내보내기 — 지금 탭·필터 그대로 끝까지 (정보 공유 단독 운영 2단계) */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<CommunityPostRow>(async (offset, limit) => {
+      const sp = new URLSearchParams(apiQuery);
+      sp.delete("tabCounts");
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const r = await communityJsonFetch<{ posts?: CommunityPostRow[]; total?: number | null }>(
+        `/api/admin/community/engine/posts?${sp.toString()}`
+      );
+      if (!r.ok) return null;
+      return { rows: r.json.posts ?? [], total: typeof r.json.total === "number" ? r.json.total : null };
+    }, 100);
+    if (!all) return null;
+    const originLabel = (o: string | null | undefined) => {
+      const opt = ORIGIN_OPTIONS.find((x) => x.value === (o ?? ""));
+      return opt && opt.value ? t(opt.labelKey) : "";
+    };
+    return {
+      filename: `info-share-posts-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_community_csv_col_id"),
+        t("admin_community_csv_col_title"),
+        t("admin_community_csv_col_topic"),
+        t("admin_community_csv_col_author"),
+        t("admin_community_csv_col_author_id"),
+        t("admin_community_csv_col_origin"),
+        t("admin_community_csv_col_status"),
+        t("admin_community_csv_col_reports"),
+        t("admin_community_csv_col_views"),
+        t("admin_community_csv_col_likes"),
+        t("admin_community_csv_col_comments"),
+        t("admin_community_csv_col_created"),
+      ],
+      rows: all.rows.map((r) => [
+        r.id,
+        r.title ?? "",
+        topicNameOf(r.topicSlug ?? r.topic_slug ?? ""),
+        r.author_label ?? r.author_nickname ?? "",
+        r.user_id ?? "",
+        originLabel(r.origin_kind),
+        adminCommunityLabel("content_status", r.status ?? "", ko).label,
+        r.report_count ?? 0,
+        r.view_count ?? 0,
+        r.like_count ?? 0,
+        r.comment_count ?? 0,
+        r.created_at ? formatAdminManilaDateTime(r.created_at) : "",
+      ]),
+    };
+  };
 
   const selectedRows = rows.filter((r) => selection.isSelected(r.id));
 
@@ -301,6 +376,11 @@ export function AdminPostsPageContent() {
         className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
       >
         <span className="text-[13px] font-semibold text-sam-fg">{t("admin_community_posts_n_selected", { n })}</span>
+        {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 선택 해제 → 오른쪽 보조 → 경고 → 위험 (정보 공유 단독 운영 2단계) */}
+        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
+          {t("admin_community_posts_clear_selection")}
+        </AdminActionButton>
+        <span className="flex-1" aria-hidden />
         <AdminActionButton
           variant="secondary"
           disabled={!canContent}
@@ -308,10 +388,10 @@ export function AdminPostsPageContent() {
           onClick={() => setSheet("restore")}
           data-community-bulk="restore"
         >
-          {t("admin_community_posts_action_restore")}
+          {t(restoreLabelKey)}
         </AdminActionButton>
         <AdminActionButton
-          variant="secondary"
+          variant="warning"
           disabled={!canContent}
           title={canContent ? undefined : t("admin_community_posts_perm_board_manage")}
           onClick={() => setSheet("hide")}
@@ -319,9 +399,9 @@ export function AdminPostsPageContent() {
         >
           {t("admin_community_posts_hide_btn")}
         </AdminActionButton>
-        {/* 삭제 = 상태 변경(「다시 공개」로 복구 가능) — danger 는 영구 삭제만 */}
+        {/* 삭제 = 상태 변경(「복구」로 되돌릴 수 있음) · 위험 색 · 영구 삭제는 강조 테두리 */}
         <AdminActionButton
-          variant="secondary"
+          variant="danger"
           disabled={!canContent}
           title={canContent ? undefined : t("admin_community_posts_perm_board_manage")}
           onClick={() => setSheet("soft_delete")}
@@ -343,9 +423,6 @@ export function AdminPostsPageContent() {
             {t("admin_community_posts_hard_delete_btn")}
           </AdminActionButton>
         ) : null}
-        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
-          {t("admin_community_posts_clear_selection")}
-        </AdminActionButton>
       </div>
     ) : null;
 
@@ -514,14 +591,36 @@ export function AdminPostsPageContent() {
             <AdminActionButton variant="neutral" onClick={reload} disabled={loading}>
               {t("admin_community_posts_refresh_btn")}
             </AdminActionButton>
+            <CommunityCsvExportButton build={buildCsv} />
           </>
         }
         banner={<AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />}
         tabs={
           <CommunityTabs
-            tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey), count: x.value === tab && !loading ? total : null }))}
-            value={tab}
-            onChange={(v) => set({ tab: v, status: null, reportedOnly: null, reported: null })}
+            tabs={[
+              ...TABS.map((x) => ({
+                value: x.value,
+                label: t(x.labelKey),
+                // 「가져온 글」 보기에서는 서버 건수가 출처 거름이 걸린 값이라 다른 탭 숫자를 숨긴다(누르면 출처 거름이 풀림)
+                count: origin === "imported" ? null : x.value === tab && !loading ? total : (tabCounts?.[x.value] ?? null),
+              })),
+              { value: POSTS_TAB_NOTICES, label: t("admin_menu_community_notices"), count: null },
+              { value: POSTS_TAB_IMPORTED, label: t("admin_community_posts_origin_imported"), count: origin === "imported" && !loading ? total : null },
+            ]}
+            value={origin === "imported" ? POSTS_TAB_IMPORTED : tab}
+            onChange={(v) => {
+              // 설계 v2 §5-2 「게시글(탭: 게시 중·숨김·삭제·공지·고정·가져온 글·신고된 글)」 — 공지·고정은 같은 메뉴의 공지 화면, 가져온 글은 출처 거름
+              if (v === POSTS_TAB_NOTICES) {
+                router.push("/admin/community/notices");
+                return;
+              }
+              if (v === POSTS_TAB_IMPORTED) {
+                // 다른 상태 탭 조건을 남기지 않는다 — 가져온 글 전체(재감사 2차 낮음 1)
+                set({ tab: "all", status: null, reportedOnly: null, reported: null, origin: "imported" });
+                return;
+              }
+              set({ tab: v, status: null, reportedOnly: null, reported: null, origin: null });
+            }}
           />
         }
         filterBar={filterBar}
@@ -538,6 +637,7 @@ export function AdminPostsPageContent() {
 
       {sheet === "hide" || sheet === "soft_delete" ? (
         <CommunityActionSheet
+          moderationReasons
           title={sheet === "hide" ? t("admin_community_posts_sheet_hide_title", { n }) : t("admin_community_posts_sheet_delete_title", { n })}
           rows={sheetRows}
           notice={
@@ -563,7 +663,7 @@ export function AdminPostsPageContent() {
           rows={sheetRows}
           notice={t("admin_community_posts_sheet_restore_notice")}
           reason={null}
-          confirmLabel={t("admin_community_posts_action_restore")}
+          confirmLabel={t(restoreLabelKey)}
           onSubmit={() => runStatusBulk("active", "")}
           onClose={() => setSheet(null)}
           onSettled={() => {
@@ -574,11 +674,17 @@ export function AdminPostsPageContent() {
       ) : null}
       {sheet === "hard_delete" ? (
         <CommunityActionSheet
+          moderationReasons
           title={t("admin_community_posts_sheet_hard_title", { n })}
           rows={sheetRows}
           notice={t("admin_community_posts_sheet_hard_notice")}
           reason={{ minLength: 2, placeholder: t("admin_community_posts_hard_reason_placeholder") }}
-          retypeValue={t("admin_community_posts_hard_delete_btn")}
+          // L3 재입력 = 대상명 (설계 v2 §5-4 · E2): 1건이면 글 제목, 여러 건이면 건수(숫자)
+          retypeValue={
+            selectedRows.length === 1
+              ? (selectedRows[0]?.title?.trim() || selectedRows[0]?.id || String(n)).slice(0, 40)
+              : String(n)
+          }
           destructive
           confirmLabel={t("admin_community_posts_hard_delete_btn")}
           onSubmit={(reason) => runHardDelete(reason)}

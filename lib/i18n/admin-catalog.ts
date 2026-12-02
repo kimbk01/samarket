@@ -65,6 +65,10 @@ import { copyAdminL25OpsMessages } from "./catalog/copy-admin-l25-ops";
 import { copyAdminB4StoresMessages } from "./catalog/copy-admin-b4-stores";
 import { copyAdminB4AdsMessages } from "./catalog/copy-admin-b4-ads";
 import { copyAdminB4CommunityMessages } from "./catalog/copy-admin-b4-community";
+import { copyAdminInfoShareScopeAMessages } from "./catalog/copy-admin-info-share-scope-a";
+import { copyAdminInfoShareScopeBMessages } from "./catalog/copy-admin-info-share-scope-b";
+import { copyAdminInfoShareScopeCMessages } from "./catalog/copy-admin-info-share-scope-c";
+import { copyAdminInfoShareScopeDMessages } from "./catalog/copy-admin-info-share-scope-d";
 import { copyAdminB4CoreMessages } from "./catalog/copy-admin-b4-core";
 import { copyAdminB4OrdersMessages } from "./catalog/copy-admin-b4-orders";
 import { copyAdminB4FinanceMessages } from "./catalog/copy-admin-b4-finance";
@@ -128,6 +132,10 @@ const ADMIN_KO = {
   ...copyAdminB4StoresMessages.ko,
   ...copyAdminB4AdsMessages.ko,
   ...copyAdminB4CommunityMessages.ko,
+  ...copyAdminInfoShareScopeAMessages.ko,
+  ...copyAdminInfoShareScopeBMessages.ko,
+  ...copyAdminInfoShareScopeCMessages.ko,
+  ...copyAdminInfoShareScopeDMessages.ko,
   ...copyAdminB4CoreMessages.ko,
   ...copyAdminB4OrdersMessages.ko,
   ...copyAdminB4FinanceMessages.ko,
@@ -191,6 +199,10 @@ const ADMIN_EN = {
   ...copyAdminB4StoresMessages.en,
   ...copyAdminB4AdsMessages.en,
   ...copyAdminB4CommunityMessages.en,
+  ...copyAdminInfoShareScopeAMessages.en,
+  ...copyAdminInfoShareScopeBMessages.en,
+  ...copyAdminInfoShareScopeCMessages.en,
+  ...copyAdminInfoShareScopeDMessages.en,
   ...copyAdminB4CoreMessages.en,
   ...copyAdminB4OrdersMessages.en,
   ...copyAdminB4FinanceMessages.en,

@@ -5,7 +5,6 @@
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import {
   ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH,
-  ARO_IA_001_COMMUNITY_PROMOTIONS_PATH,
   ARO_IA_001_COMMUNITY_REPORTS_PATH,
 } from "@/lib/admin/aro-ia-001-community-common-links";
 import {
@@ -161,21 +160,21 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
     issues,
     issuesCta: catalogPair("admin_review"),
     primaryEntries: [
-      { id: "reports", labelKo: "신고 처리함", labelEn: "Reports", href: `${ARO_IA_001_COMMUNITY_REPORTS_PATH}?tab=pending`, frequency: "DAILY_CRITICAL" },
+      { id: "reports", labelKo: "신고함", labelEn: "Reports", href: `${ARO_IA_001_COMMUNITY_REPORTS_PATH}?tab=pending`, frequency: "DAILY_CRITICAL" },
       { id: "posts", labelKo: "게시글", labelEn: "Posts", href: "/admin/community/posts", frequency: "FREQUENT" },
       { id: "comments", labelKo: "댓글", labelEn: "Comments", href: "/admin/community/comments", frequency: "FREQUENT" },
-      { id: "members", labelKo: "작성자 조회", labelEn: "Authors", href: "/admin/community/members", frequency: "FREQUENT" },
-      { id: "restrictions", labelKo: "활동 제한 회원", labelEn: "Restrictions", href: "/admin/community/restrictions?tab=active", frequency: "FREQUENT" },
-      { id: "support", labelKo: "커뮤니티 문의", labelEn: "Community inquiries", href: "/admin/community/support?status=waiting", frequency: "FREQUENT" },
+      { id: "members", labelKo: "회원 목록", labelEn: "Members", href: "/admin/community/members", frequency: "FREQUENT" },
+      { id: "restrictions", labelKo: "활동 제한·경고", labelEn: "Restrictions & warnings", href: "/admin/community/restrictions?tab=active", frequency: "FREQUENT" },
+      { id: "support", labelKo: "문의 목록", labelEn: "Inquiries", href: "/admin/community/support?status=waiting", frequency: "FREQUENT" },
     ],
     contextEntries: [
-      { id: "promo", labelKo: "게시글 홍보", labelEn: "Promotions", href: ARO_IA_001_COMMUNITY_PROMOTIONS_PATH, frequency: "OCCASIONAL" },
+      { id: "promo", labelKo: "상위노출", labelEn: "Top exposure", href: "/admin/community/ads?group=promotion", frequency: "OCCASIONAL" },
       { id: "points", labelKo: "포인트 내역", labelEn: "Point ledger", href: "/admin/community/points", frequency: "OCCASIONAL" },
       { id: "point", labelKo: "포인트 정책", labelEn: "Point policies", href: ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH, frequency: "CONFIGURATION" },
       { id: "stats", labelKo: "운영 통계", labelEn: "Statistics", href: "/admin/community/stats", frequency: "OCCASIONAL" },
       { id: "audit", labelKo: "운영 기록", labelEn: "Audit log", href: "/admin/community/audit", frequency: "OCCASIONAL" },
-      { id: "topics", labelKo: "카테고리", labelEn: "Topics", href: "/admin/community/topics", frequency: "CONFIGURATION" },
-      { id: "settings", labelKo: "운영 설정", labelEn: "Settings", href: "/admin/community/settings", frequency: "CONFIGURATION" },
+      { id: "topics", labelKo: "주제", labelEn: "Topics", href: "/admin/community/topics", frequency: "CONFIGURATION" },
+      { id: "settings", labelKo: "피드·글쓰기 설정", labelEn: "Feed & posting settings", href: "/admin/community/settings", frequency: "CONFIGURATION" },
       // 설계 §C-1: 최고 관리자만 노출 — 화면 재설계 시 권한으로 숨긴다.
       {
         id: "reset",

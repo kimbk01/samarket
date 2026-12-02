@@ -26,8 +26,11 @@ type ConfirmState = {
 export function AdminPointAdjustPanel({
   onChanged,
   actionAllowed = true,
+  strictConfirm = false,
 }: {
   onChanged?: () => void;
+  /** 정보 공유 포인트 화면 — L3(회원 재입력). 재무 등 다른 화면은 기존 L2 그대로 (설계 v2 §5-4). */
+  strictConfirm?: boolean;
   /** 접근표 쓰기 권한 — false 면 지급·회수 비활성 (서버 가드는 그대로). */
   actionAllowed?: boolean;
 }) {
@@ -94,7 +97,8 @@ export function AdminPointAdjustPanel({
     // R2 — Point 지급·회수 = payout(L2): 확인 + 사유. 사유는 API(`reason`)로 보내 원장 설명·감사 기록에 남긴다.
     const after = target.op === "credit" ? target.balanceBefore + target.amount : target.balanceBefore - target.amount;
     const c = await confirmAdminAction({
-      level: adminActionLevel("payout"),
+      level: adminActionLevel(strictConfirm ? "communityPayout" : "payout"),
+      ...(strictConfirm ? { retypeValue: target.memberLabel } : {}),
       ko,
       title:
         target.op === "credit"

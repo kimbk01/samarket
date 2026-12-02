@@ -42,6 +42,8 @@ import {
 } from "@/lib/admin/ads-console/placements/placement-registry";
 import { AdsForm } from "@/components/admin/ads-console/form/AdsForm";
 import { AdsSpotPicker, adsSpotUsageText, useAdsSpotUsage } from "@/components/admin/ads-console/form/AdsSpotPicker";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { ADS_CONSOLE_LOCKED_PATHS, adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 /** 폼 종류 → 광고 콘솔 종류 (쓰기 권한 확인용) */
 const CREATE_CONSOLE_KIND: Record<string, AdsConsoleKind> = {
@@ -87,17 +89,27 @@ function isFutureLocal(v: string): boolean {
   return Number.isFinite(ms) && ms > Date.now();
 }
 
-export function AdsConsoleNewHub() {
+/** 범위판이면 그 도메인 자리만 고를 수 있다 (자리 정의 = `placement-registry.ts` 의 domain) */
+function spotAllowed(key: string | null, lockedDomain: AdsConsoleLockedDomain | undefined): boolean {
+  if (!lockedDomain || key == null) return true;
+  return isPlacementSpotKey(key) && placementSpot(key).domain === lockedDomain;
+}
+
+/**
+ * `lockedDomain` = 범위판(`/admin/community/ads/new`) — 자리 고르기는 그 도메인 자리만, 주소의 다른 도메인 자리·복사 원본은 받지 않는다.
+ * 취소는 범위판 목록으로. 없으면 공통 화면 동작 그대로.
+ */
+export function AdsConsoleNewHub({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   return (
     <Suspense fallback={<AdminLoadingState ko />}>
-      <AdsConsoleNewHubInner />
+      <AdsConsoleNewHubInner lockedDomain={lockedDomain} />
     </Suspense>
   );
 }
 
 type CopyState = "none" | "loading" | "loaded" | "not_found" | "failed";
 
-function AdsConsoleNewHubInner() {
+function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain }) {
   const sp = useSearchParams();
   const router = useRouter();
   const { t, language } = useI18n();
@@ -108,7 +120,8 @@ function AdsConsoleNewHubInner() {
   const deliveryGuard = useAdminWriteGuard("/admin/delivery-ads");
   const consoleGuard = useAdsConsoleWriteGuard();
 
-  const initialSpot = adsFormCanonicalSpotKey(sp?.get("spot")) ?? spotFromLegacyDomain(sp?.get("domain") ?? null);
+  const requestedSpot = adsFormCanonicalSpotKey(sp?.get("spot")) ?? spotFromLegacyDomain(sp?.get("domain") ?? null);
+  const initialSpot = spotAllowed(requestedSpot, lockedDomain) ? requestedSpot : null;
   // 복사 주소 `<종류>:<id>` (A 의 정의) — 등록 폼이 있는 운영 광고 종류만
   const copyFrom = useMemo(() => {
     const c = parseAdsConsoleCopyFrom(sp?.get("copyFrom"));
@@ -144,12 +157,13 @@ function AdsConsoleNewHubInner() {
         if (cancelled) return;
         if (res.status === 404) return setCopyState("not_found");
         if (!res.ok || !j.ok || !j.values || !isAdsFormCreateKind(j.formKind)) return setCopyState("failed");
-        setSpot(
-          adsFormDefaultSpotKey(j.formKind, {
-            feedPlacement: j.preset?.feedPlacement ?? null,
-            inventoryKey: j.preset?.inventoryKey ?? null,
-          })
-        );
+        const copySpot = adsFormDefaultSpotKey(j.formKind, {
+          feedPlacement: j.preset?.feedPlacement ?? null,
+          inventoryKey: j.preset?.inventoryKey ?? null,
+        });
+        // 범위판: 다른 도메인 자리의 광고는 복사하지 않는다
+        if (!spotAllowed(copySpot, lockedDomain)) return setCopyState("failed");
+        setSpot(copySpot);
         setValues(adsFormCopyValues(j.values, (name) => t("ads_v4_b_copy_name_suffix", { name })));
         setCopyState("loaded");
       } catch {
@@ -166,13 +180,13 @@ function AdsConsoleNewHubInner() {
   const pickSpot = useCallback(
     (key: string) => {
       const p = adsFormSpotPreset(key);
-      if (!p) return;
+      if (!p || !spotAllowed(key, lockedDomain)) return;
       setSpot(key);
       setProblems([]);
       // 같은 폼 종류면 쓴 값을 그대로 두고 자리만 바꾼다
       setValues((cur) => (preset && preset.formKind === p.formKind ? cur : initialAdsFormValues(p.formKind)));
     },
-    [preset]
+    [preset, lockedDomain]
   );
 
   const kind = preset?.formKind ?? null;
@@ -219,14 +233,14 @@ function AdsConsoleNewHubInner() {
         partialId?: string;
       };
       if (res.ok && j.ok && j.kind && j.id) {
-        router.push(adsConsoleDetailHref(j.kind, j.id));
+        router.push(adsConsoleScopedHref(adsConsoleDetailHref(j.kind, j.id), lockedDomain));
         return;
       }
       if (j.problems?.length) setProblems(j.problems);
       if (j.partialId) {
         // 만들기 중간에 멈춤 = 초안만 남음(팝업·당김) → 그 상세에서 이어서 고친다
         setResult({ ok: false, code: j.error ?? "save_failed", message: t("ads_v4_b_partial") });
-        router.push(adsConsoleDetailHref(kind === "ptr" ? "ptr" : "popup_admin", j.partialId));
+        router.push(adsConsoleScopedHref(adsConsoleDetailHref(kind === "ptr" ? "ptr" : "popup_admin", j.partialId), lockedDomain));
         return;
       }
       setResult(
@@ -250,6 +264,7 @@ function AdsConsoleNewHubInner() {
   return (
     <div className="space-y-4 p-4" data-ads-console-new-hub="1" data-ads-new-spot={spot ?? ""}>
       <AdminPageHeader titleKey="ads_console_c2_new_title" descriptionKey="ads_v4_b_new_desc" />
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
       <ol className="flex flex-wrap items-center gap-2 text-[13px] text-sam-fg" data-ads-console-new-steps="1">
         {steps.map((s, i) => (
           <li key={s.key} className="flex items-center gap-1" data-ads-new-step={s.key}>
@@ -283,7 +298,7 @@ function AdsConsoleNewHubInner() {
       {!preset ? (
         <>
           {sp?.get("spot") && !initialSpot ? <p className="text-[13px] text-sam-warning">{t("ads_v4_b_spot_unknown")}</p> : null}
-          <AdsSpotPicker selected={spot} onPick={pickSpot} usage={usage} />
+          <AdsSpotPicker selected={spot} onPick={pickSpot} usage={usage} domains={lockedDomain ? [lockedDomain] : undefined} />
         </>
       ) : copyState === "loading" ? null : (
         <>
@@ -332,7 +347,11 @@ function AdsConsoleNewHubInner() {
               >
                 {t("ads_v4_b_btn_draft")}
               </AdminActionButton>
-              <AdminActionLink href="/admin/advertising/ads" variant="ghost" data-ads-new-cancel="1">
+              <AdminActionLink
+                href={lockedDomain ? ADS_CONSOLE_LOCKED_PATHS[lockedDomain].list : "/admin/advertising/ads"}
+                variant="ghost"
+                data-ads-new-cancel="1"
+              >
                 {t("ads_v4_b_btn_cancel")}
               </AdminActionLink>
             </div>

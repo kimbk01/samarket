@@ -8,8 +8,10 @@ import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { AdminPlatformEventDistributionPanel } from "@/components/admin/platform-events/AdminPlatformEventDistributionPanel";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { PlatformEventDetailContent } from "@/components/platform-events/PlatformEventDetailContent";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -171,11 +173,22 @@ function ctaTypeLabel(ctaType: string | null | undefined, lang: "ko" | "en"): st
   return translate(lang, hit.key);
 }
 
-export function AdminPlatformEventEditorClient({ eventId }: Props) {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/events/[eventId]`·`/new`) — 같은 부품·같은 API, 저장 뒤 이동·노출 설정 안 링크만 범위판 주소로.
+ * 없으면 공통 화면 동작 그대로.
+ * `scopeVerdict` = 범위판 수정 화면에서 서버가 목록과 같은 판정(`loadPlatformEventIdsForDomainScope`)으로 본 결과 —
+ * "out"·"unknown" 이면 편집·노출 설정 대신 안내만 (불러오기·저장 요청 없음 · 독립 재감사 2026-12-02).
+ */
+export function AdminPlatformEventEditorClient({
+  eventId,
+  lockedDomain,
+  scopeVerdict,
+}: Props & { lockedDomain?: AdsConsoleLockedDomain; scopeVerdict?: "in" | "out" | "unknown" }) {
   const { safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const router = useRouter();
   const isNew = !eventId || eventId === "new";
+  const scopeBlocked = Boolean(lockedDomain) && !isNew && scopeVerdict !== undefined && scopeVerdict !== "in";
   const [draft, setDraft] = useState<PlatformEventRow>(emptyDraft);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -196,7 +209,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
   const previewRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (isNew) return;
+    if (isNew || scopeBlocked) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -231,7 +244,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
       setDraft(ev);
       setSections(ev.sections);
     }
-  }, [eventId, isNew, reloadKey]);
+  }, [eventId, isNew, reloadKey, scopeBlocked]);
 
   useEffect(() => {
     if (loading) return;
@@ -428,7 +441,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
         }
         setBoardColumnsApplied(json.boardColumnsApplied !== false);
         if (isNew) {
-          router.replace(`/admin/platform-events/${encodeURIComponent(json.event.id)}`);
+          router.replace(adsConsoleScopedHref(`/admin/platform-events/${encodeURIComponent(json.event.id)}`, lockedDomain));
           return;
         }
         setDraft(json.event);
@@ -439,7 +452,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
         setSaving(false);
       }
     },
-    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang]
+    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain]
   );
 
   /**
@@ -583,6 +596,27 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
     }
   }, []);
 
+  if (scopeBlocked) {
+    return (
+      <div className="space-y-4 p-4" data-admin-platform-event-editor="1">
+        <AdminPageHeader title={safeT("admin_platform_events_edit")} />
+        {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2"
+          data-admin-event-out-of-scope={scopeVerdict}
+        >
+          <p className="text-[13px] text-sam-fg">
+            {safeT(
+              scopeVerdict === "out" ? "admin_info_share_scope_event_not_in_scope" : "admin_info_share_scope_event_scope_unknown"
+            )}
+          </p>
+          <AdminActionLink href={adsConsoleScopedHref("/admin/platform-events", lockedDomain)} size="sm" variant="secondary">
+            {safeT("admin_info_share_scope_back_to_list")}
+          </AdminActionLink>
+        </div>
+      </div>
+    );
+  }
   if (loading) {
     return (
       <div className="p-4">
@@ -675,6 +709,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
         </div>
         <div className="flex flex-wrap gap-2">{actionButtons}</div>
       </div>
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
 
       {error ? <p className="text-sm text-sam-danger">{error}</p> : null}
 
@@ -1181,6 +1216,7 @@ export function AdminPlatformEventEditorClient({ eventId }: Props) {
             benefitTitle={benefitTitle}
             benefitBody={benefitBody}
             heroImageUrl={draft.heroImageUrl}
+            lockedDomain={lockedDomain}
           />
         ) : (
           <p className="text-sm text-sam-muted">

@@ -8,7 +8,6 @@ import {
   memberCommunityAuthorAdminHref,
   memberCommunityCommentsAdminHref,
   memberCommunityPostHref,
-  memberCommunityPostsAdminHref,
   memberCommunityReportsAdminHref,
   memberFeedAdsAdminHref,
 } from "@/lib/admin-users/member-deep-links";
@@ -141,7 +140,8 @@ export function AdminMemberCommunityPanel({ userId, memberName }: { userId: stri
           }))}
           className="min-w-0 flex-1"
         />
-        <Link href={memberCommunityPostsAdminHref(userId)} className="ml-auto text-xs font-semibold text-[var(--admin-console-accent)]">
+        {/* 같은 회원의 정보 공유 정보는 정보 공유 회원 상세 하나가 원본 (설계 v2 A8) — 공통 회원 탭은 요약·바로가기 */}
+        <Link href={memberCommunityAuthorAdminHref(userId)} className="ml-auto text-xs font-semibold text-[var(--admin-console-accent)]">
           {safeT("admin_users_cc_cta_open_community_admin")}
         </Link>
       </div>

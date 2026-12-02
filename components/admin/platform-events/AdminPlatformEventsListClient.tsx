@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -26,6 +26,8 @@ import { AdminManagementTableViewport } from "@/components/admin/management/Admi
 import { AdminDomainScopeSelect } from "@/components/admin/ui/AdminDomainScopeSelect";
 import { ADMIN_DOMAIN_SCOPE_QUERY_KEY } from "@/lib/admin/list-query/admin-domain-scope";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
@@ -73,7 +75,11 @@ export function isBulkStoppableEvent(
   return op === "ACTIVE" || op === "SCHEDULED";
 }
 
-export function AdminPlatformEventsListClient() {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/events`) — 요청에 항상 `domain=<고정값>`(기존 G-06 거름) · 도메인 고르기 숨김.
+ * 없으면 공통 화면(`/admin/platform-events`) 동작 그대로.
+ */
+export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { safeT, language, t } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const ko = lang !== "en";
@@ -87,7 +93,15 @@ export function AdminPlatformEventsListClient() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const { refreshKey, apiQueryString } = lq;
+  const { refreshKey } = lq;
+  /** 범위판이면 이벤트 수정·미리보기·노출 설정·만들기 링크를 범위판 주소로 */
+  const scoped = (href: string) => adsConsoleScopedHref(href, lockedDomain);
+  const apiQueryString = useMemo(() => {
+    if (!lockedDomain) return lq.apiQueryString;
+    const q = new URLSearchParams(lq.apiQueryString);
+    q.set(ADMIN_DOMAIN_SCOPE_QUERY_KEY, lockedDomain);
+    return q.toString();
+  }, [lq.apiQueryString, lockedDomain]);
   /** 재감사 보완 (2026-12-02): 일괄 보관·노출 중지 — 선택한 행마다 기존 PATCH(`action`)를 부른다 (행마다 감사 기록) */
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -221,7 +235,7 @@ export function AdminPlatformEventsListClient() {
         </div>
         {adminAction.allowed ? (
           <AdminActionLink
-            href="/admin/platform-events/new"
+            href={scoped("/admin/platform-events/new")}
             variant="primary"
             data-admin-event-create-cta="1"
           >
@@ -244,6 +258,7 @@ export function AdminPlatformEventsListClient() {
         </p>
       ) : null}
 
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
       <AdminFilterBar
         ko={ko}
         draft={lq.draft}
@@ -263,6 +278,7 @@ export function AdminPlatformEventsListClient() {
           ],
         }}
       >
+        {lockedDomain ? null : (
         <div data-admin-events-domain-filter="1">
           <AdminDomainScopeSelect
             ko={ko}
@@ -271,6 +287,7 @@ export function AdminPlatformEventsListClient() {
             includesGlobalNote
           />
         </div>
+        )}
       </AdminFilterBar>
 
       {error ? (
@@ -358,7 +375,7 @@ export function AdminPlatformEventsListClient() {
                     </td>
                     <td className={`${TD} min-w-[220px]`}>
                       <Link
-                        href={eventEditHref(ev.id)}
+                        href={scoped(eventEditHref(ev.id))}
                         className="block text-[14px] font-semibold text-sam-fg hover:underline"
                         data-admin-event-edit-link="1"
                       >
@@ -429,7 +446,7 @@ export function AdminPlatformEventsListClient() {
                     </td>
                     <td className={`${TD} text-right`}>
                       <AdminActionLink
-                        href={eventEditHref(ev.id)}
+                        href={scoped(eventEditHref(ev.id))}
                         variant="secondary"
                         size="sm"
                         data-admin-event-detail-cta="1"

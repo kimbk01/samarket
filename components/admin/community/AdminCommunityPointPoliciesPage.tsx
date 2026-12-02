@@ -25,12 +25,15 @@ import {
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 
 type TabId = "global" | "boards";
 
 type TopicRow = { id: string; slug: string; name: string; is_feed_sort?: boolean };
 
-type SaveResult = { ok: true; message: string } | { ok: false; code: string } | null;
+/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
+type SaveResult = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
 
 function formatRewardLine(
   p: BoardPointPolicy,
@@ -46,6 +49,10 @@ function formatRewardLine(
 export function AdminCommunityPointPoliciesPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 저장 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community/point-policies` = perm("point"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canPoint = !meLoading && communityAreaAllowed(permissions, "points", isSuperAdmin);
+  const noPermTitle = canPoint ? undefined : t("admin_info_share_c_no_perm_point");
   const [tab, setTab] = useState<TabId>("global");
   const [refresh, setRefresh] = useState(0);
   const { policies, loading: policiesLoading, loaded: policiesLoaded, error: policiesError } = useAdminPointPolicyData(refresh);
@@ -93,8 +100,10 @@ export function AdminCommunityPointPoliciesPage() {
   }, [refresh]);
 
   /**
-   * 정책 저장 (C-19 · R2 동작 표 pointPolicySave = L2) — 확인(사유) → 저장(사유 전송·감사) → 응답 확인 → 결과 배너.
-   * 실패하면 입력 화면을 그대로 두고 실패 배너를 보인다. 처리 중에는 다시 저장할 수 없다.
+   * 정책 저장 (C-19 · CTA 표준 §C-0-2 「포인트 정책 저장 = L3」 · 정보 공유 설계 §5-4 E8) — 확인(사유 + 정책 이름 재입력)
+   * → 저장(사유·화면이 읽은 정책 버전 전송·감사) → 응답 확인 → 결과 배너.
+   * 실패하면 입력 화면을 그대로 두고 실패 배너를 보인다. 409(다른 관리자 선처리)면 노란 배너 + 최신 정책 다시 불러오기.
+   * 처리 중에는 다시 저장할 수 없다.
    */
   const savePolicy = async (
     values: Partial<BoardPointPolicy>,
@@ -103,11 +112,12 @@ export function AdminCommunityPointPoliciesPage() {
   ): Promise<boolean> => {
     if (saving) return false;
     const c = await confirmAdminAction({
-      level: adminActionLevel("pointPolicySave"),
+      level: adminActionLevel("communityPointPolicySave"),
       ko,
       title: t("admin_community_point_policy_save_title"),
       description: t("admin_community_point_policy_save_desc", { label }),
       confirmLabel: t("admin_community_point_policy_save_title"),
+      retypeValue: label,
     });
     if (!c.ok) return false;
     const boardKey = String(values.boardKey ?? fallback?.boardKey ?? "general").toLowerCase();
@@ -118,6 +128,8 @@ export function AdminCommunityPointPoliciesPage() {
       boardName: values.boardName ?? fallback?.boardName ?? boardKey,
       id: values.id ?? fallback?.id,
     };
+    /** 화면이 읽은 그 정책 행의 버전 — 같은 행을 고칠 때만 보낸다 (새 정책 만들기는 버전 없음) */
+    const expectedUpdatedAt = fallback && full.id && fallback.id === full.id ? fallback.updatedAt || null : null;
     setSaving(true);
     setResult(null);
     try {
@@ -125,13 +137,19 @@ export function AdminCommunityPointPoliciesPage() {
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...full, reason: c.reason }),
+        body: JSON.stringify({ ...full, reason: c.reason, expectedUpdatedAt }),
       });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         error?: string;
         audit_warning?: string;
       };
+      if (res.status === 409 && json.error === "stale") {
+        setResult({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
+        setSelectedTopic(null);
+        refreshAll();
+        return false;
+      }
       if (!res.ok || json.ok !== true) {
         setResult({ ok: false, code: json.error || (res.status === 403 ? "forbidden" : "save_failed") });
         return false;
@@ -221,9 +239,11 @@ export function AdminCommunityPointPoliciesPage() {
           <AdminCard title={t("admin_community_point_global_title")}>
             {globalPolicy ? (
               <BoardPointPolicyForm
-                key={`global:${globalPolicy.id ?? ""}`}
+                key={`global:${globalPolicy.id ?? ""}:${globalPolicy.updatedAt ?? ""}`}
                 initial={globalPolicy}
-                disabled={saving}
+                disabled={saving || !canPoint}
+                submitTitle={noPermTitle}
+                submitLabel={t("admin_community_point_policy_save_title")}
                 onSubmit={(values) =>
                   void savePolicy(
                     {
@@ -245,9 +265,11 @@ export function AdminCommunityPointPoliciesPage() {
           <AdminCard title={t("admin_community_point_qna_title")}>
             {qnaPolicy ? (
               <BoardPointPolicyForm
-                key={`qna:${qnaPolicy.id ?? ""}`}
+                key={`qna:${qnaPolicy.id ?? ""}:${qnaPolicy.updatedAt ?? ""}`}
                 initial={qnaPolicy}
-                disabled={saving}
+                disabled={saving || !canPoint}
+                submitTitle={noPermTitle}
+                submitLabel={t("admin_community_point_policy_save_title")}
                 onSubmit={(values) =>
                   void savePolicy(
                     {
@@ -349,6 +371,8 @@ export function AdminCommunityPointPoliciesPage() {
               existing={byKey.get(selectedTopic.toLowerCase()) ?? null}
               globalPolicy={globalPolicy}
               saving={saving}
+              canWrite={canPoint}
+              noPermTitle={noPermTitle}
               onClose={() => setSelectedTopic(null)}
               onSave={async (values, inherit) => {
                 const topicName = contentTopics.find((x) => x.slug === selectedTopic)?.name ?? selectedTopic;
@@ -383,6 +407,9 @@ function TopicOverrideEditor(props: {
   globalPolicy: BoardPointPolicy | null;
   /** 저장 처리 중 — 버튼 비활성 */
   saving?: boolean;
+  /** 포인트 권한 (로딩 중·없음 = 저장 비활성 · 정보 공유 설계 §4-5 E3) */
+  canWrite: boolean;
+  noPermTitle?: string;
   onClose: () => void;
   onSave: (values: Partial<BoardPointPolicy>, inherit: boolean) => Promise<void>;
 }) {
@@ -406,14 +433,17 @@ function TopicOverrideEditor(props: {
       </div>
       {!inherit && initial ? (
         <BoardPointPolicyForm
+          key={`${props.slug}:${initial.id ?? ""}:${initial.updatedAt ?? ""}`}
           initial={{ ...initial, boardKey: props.slug, boardName: props.name }}
           onCancel={props.onClose}
-          disabled={props.saving}
+          disabled={props.saving || !props.canWrite}
+          submitTitle={props.noPermTitle}
+          submitLabel={t("admin_community_point_policy_save_title")}
           onSubmit={(values) => void props.onSave(values, false)}
         />
       ) : (
         <div className="flex gap-2">
-          <AdminActionButton variant="secondary" size="sm" disabled={props.saving} onClick={() => void props.onSave({ boardKey: props.slug }, true)}>
+          <AdminActionButton variant="secondary" size="sm" disabled={props.saving || !props.canWrite} title={props.noPermTitle} onClick={() => void props.onSave({ boardKey: props.slug }, true)}>
             {t("admin_community_point_save_inherit")}
           </AdminActionButton>
           <AdminActionButton variant="quiet" size="sm" onClick={props.onClose}>

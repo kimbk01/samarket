@@ -70,15 +70,16 @@ export function useCommunityAdminAccess() {
   // Admin 화면은 모두 AdminShellProvider 안에서 렌더된다 (AdminPlatformShell).
   const snapshot = useAdminShell().adminMe;
   const isSuperAdmin = isSuperAdminFromSnapshot(snapshot);
+  // 권한을 불러오는 동안은 조치 버튼을 끈다 (설계 v2 §5-4 공통 「권한 로딩 중 버튼 비활성」 · E3)
   const allowed = (area: CommunityAdminArea) =>
-    !snapshot ? true : communityAreaAllowed(snapshot.permissions, area, isSuperAdmin);
+    !snapshot ? false : communityAreaAllowed(snapshot.permissions, area, isSuperAdmin);
   const deniedTitle = (area: CommunityAdminArea) =>
-    allowed(area) ? undefined : t("admin_community_access_denied_title", { area: t(COMMUNITY_ADMIN_AREA_LABEL_KEY[area]) });
+    !snapshot || allowed(area) ? undefined : t("admin_community_access_denied_title", { area: t(COMMUNITY_ADMIN_AREA_LABEL_KEY[area]) });
   return { isSuperAdmin, allowed, deniedTitle, known: Boolean(snapshot) };
 }
 
 /** 결과 배너 상태 (AdminResultBanner) */
-export type CommunityBannerState = { ok: true; message: string } | { ok: false; code: string } | null;
+export type CommunityBannerState = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
 
 /** 한국어 문장(기존 호출부 호환). 화면에서는 키 `admin_community_post_stale`·`admin_community_list_gone` 을 `t()` 로 쓴다. */
 export const COMMUNITY_STALE_MESSAGE = translate("ko", "admin_community_post_stale");

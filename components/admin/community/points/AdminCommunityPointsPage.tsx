@@ -4,6 +4,7 @@
  * 포인트 내역·지급 (설계 §C-13) — 커뮤니티 관련 원장(보상·회수·상위노출 차감/환급·관리자 지급/회수).
  * 「포인트 지급/회수」 = 공통 지급 패널(L3, 확인 화면을 열 때 멱등 키 1회 생성)을 시트로 연다.
  * URL: type · userId · from/to(PHT) · (호환) period · page · size
+ * 「CSV 내보내기」(정보 공유 단독 운영 2단계 C13) — 지금 필터 그대로 끝까지, 시각은 「시각(PHT)」 칸.
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -28,6 +29,9 @@ import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
 import { AdminPointAdjustPanel } from "@/components/admin/points/AdminPointAdjustPanel";
+import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
+import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import {
   formatCommunityPoints,
@@ -90,21 +94,62 @@ export function AdminCommunityPointsPage() {
   const sums = state.status === "ok" ? state.data.sums ?? null : null;
   const memberName = userId ? rows.find((r) => r.userId === userId)?.userNickname : null;
 
+  /** CSV 내보내기 — 지금 유형·회원·기간 그대로 끝까지 */
+  const buildCsv: CommunityCsvBuild = async () => {
+    const all = await fetchAllAdminPages<LedgerRow>(async (offset, limit) => {
+      const sp = q.apiParams();
+      sp.set("offset", String(offset));
+      sp.set("limit", String(limit));
+      const res = await fetch(`/api/admin/community/points?${sp.toString()}`, { credentials: "include", cache: "no-store" });
+      const j = (await res.json().catch(() => null)) as PointsResponse | null;
+      if (!res.ok || !j?.ok) return null;
+      return { rows: j.rows ?? [], total: typeof j.total === "number" ? j.total : null };
+    }, 100);
+    if (!all) return null;
+    return {
+      filename: `info-share-points-${adminCsvStamp()}.csv`,
+      truncated: all.truncated,
+      header: [
+        t("admin_community_csv_col_time"),
+        t("admin_community_csv_col_nickname"),
+        t("admin_community_csv_col_member_id"),
+        t("admin_community_csv_col_kind"),
+        t("admin_community_csv_col_points"),
+        t("admin_info_share_csv_col_balance"),
+        t("admin_community_csv_col_content"),
+        t("admin_community_csv_col_actor"),
+      ],
+      rows: all.rows.map((r) => [
+        formatAdminManilaDateTime(r.createdAt),
+        r.userNickname ?? "",
+        r.userId ?? "",
+        communityPointTypeLabel(r.relatedType, r.entryType, language),
+        r.amount ?? "",
+        r.balanceAfter ?? "",
+        r.description ?? "",
+        actorLabel(r, t),
+      ]),
+    };
+  };
+
   return (
     <CommunityListShell
       title={t("admin_community_ptpage_title")}
       description={t("admin_community_ptpage_desc")}
       actions={
-        <AdminActionButton
-          variant="secondary"
-          disabled={!action.allowed}
-          title={action.allowed ? undefined : (action.reason ?? undefined)}
-          onClick={() => {
-            if (action.allowed) setAdjustOpen(true);
-          }}
-        >
-          {t("admin_community_points_grant_revoke")}
-        </AdminActionButton>
+        <>
+          <CommunityCsvExportButton build={buildCsv} />
+          <AdminActionButton
+            variant="secondary"
+            disabled={!action.allowed}
+            title={action.allowed ? undefined : (action.reason ?? undefined)}
+            onClick={() => {
+              if (action.allowed) setAdjustOpen(true);
+            }}
+          >
+            {t("admin_community_points_grant_revoke")}
+          </AdminActionButton>
+        </>
       }
       banner={
         <>
@@ -231,7 +276,7 @@ export function AdminCommunityPointsPage() {
           subtitle={t("admin_community_ptpage_grant_subtitle")}
           onClose={() => setAdjustOpen(false)}
         >
-          <AdminPointAdjustPanel onChanged={reload} />
+          <AdminPointAdjustPanel onChanged={reload} strictConfirm />
         </AdminFormSheet>
       ) : null}
     </CommunityListShell>

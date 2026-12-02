@@ -287,7 +287,10 @@ export function RecipientsModal({
   onSound,
   canSend,
   soundReloadKey = 0,
+  userHref,
 }: {
+  /** 범위판 — 받은 사람 링크 주소(없으면 공통 회원 화면) */
+  userHref?: (userId: string) => string;
   row: SentRowLite | null;
   ko: boolean;
   /** 알림음 창에서 저장하면 올려 받은 사람 창의 파일 이름을 다시 읽는다. */
@@ -491,7 +494,7 @@ export function RecipientsModal({
                 return (
                   <tr key={r.user_id} className="border-b border-sam-border-soft">
                     <td className="whitespace-nowrap px-3 py-2">
-                      <Link href={`/admin/users/${encodeURIComponent(r.user_id)}`} className="text-sam-fg hover:underline">
+                      <Link href={userHref ? userHref(r.user_id) : `/admin/users/${encodeURIComponent(r.user_id)}`} className="text-sam-fg hover:underline">
                         {r.name ?? tx("admin_notifications_no_name")}
                       </Link>
                     </td>

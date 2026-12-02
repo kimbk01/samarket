@@ -17,8 +17,11 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { CommunityFeedOps } from "@/lib/community-feed/community-ops-settings";
 import { BASELINE_BANNED_TERMS } from "@/lib/community-feed/banned-word-match";
+import { useAdminMe } from "@/hooks/useAdminMe";
+import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 
-type Banner = { ok: true; message: string } | { ok: false; code: string } | null;
+/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
+type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
 type NumKey = Exclude<keyof CommunityFeedOps, "banned_words">;
 
 const FIELD_LABEL: Record<keyof CommunityFeedOps, MessageKey> = {
@@ -30,7 +33,7 @@ const FIELD_LABEL: Record<keyof CommunityFeedOps, MessageKey> = {
   min_comment_interval_sec: "admin_community_settings_field_min_comment_interval_sec",
 };
 
-const STALE: MessageKey = "admin_community_settings_stale";
+const STALE: MessageKey = "admin_info_share_c_stale_reloaded";
 
 function parseWords(text: string): string[] {
   return text
@@ -50,6 +53,10 @@ function settingsErrorText(code: string, tr: (key: MessageKey) => string): strin
 export function AdminCommunityFeedSettingsPage() {
   const { t: tr, language } = useI18n();
   const ko = language !== "en";
+  // 권한 로딩 중·권한 없음 = 버튼 비활성 (정보 공유 설계 §4-5 E3 · 접근 표 `/admin/community` = community("content"))
+  const { isSuperAdmin, permissions, loading: meLoading } = useAdminMe();
+  const canContent = !meLoading && communityAreaAllowed(permissions, "content", isSuperAdmin);
+  const noPermTitle = canContent ? undefined : tr("admin_info_share_c_no_perm_content");
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [saving, setSaving] = useState(false);
@@ -111,7 +118,7 @@ export function AdminCommunityFeedSettingsPage() {
       .join("\n");
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
-      ko: true,
+      ko,
       title: tr("admin_community_settings_confirm_title"),
       description: tr("admin_community_settings_confirm_desc", { summary }),
       confirmLabel: tr("admin_community_settings_save_btn"),
@@ -135,7 +142,7 @@ export function AdminCommunityFeedSettingsPage() {
       };
       if (res.status === 409 && j.settings) {
         apply(j.settings, j.updatedAt ?? null);
-        setBanner({ ok: false, code: tr(STALE) });
+        setBanner({ ok: true, tone: "warning", message: tr(STALE) });
         return;
       }
       if (!res.ok || !j.ok) {
@@ -247,7 +254,7 @@ export function AdminCommunityFeedSettingsPage() {
           <span className="text-[12px] text-sam-muted">
             {changed.length > 0 ? tr("admin_community_settings_changed_list", { n: changed.length, list: changed.map((k) => tr(FIELD_LABEL[k])).join(", ") }) : tr("admin_community_settings_no_change")}
           </span>
-          <AdminActionButton type="submit" variant="primary" disabled={saving || changed.length === 0}>
+          <AdminActionButton type="submit" variant="primary" disabled={saving || !canContent || changed.length === 0} title={noPermTitle}>
             {saving ? tr("admin_community_settings_processing") : tr("admin_community_settings_save_btn")}
           </AdminActionButton>
         </div>

@@ -140,7 +140,6 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/home-feed", requirement: ANY, action: SUPER },
   { path: "/admin/personalized-feed", requirement: ANY, action: SUPER },
   { path: "/admin/exposure-policies", requirement: ANY, action: SUPER },
-  { path: "/admin/boards", requirement: ANY, action: SUPER },
   // IA-01 (J-2b ②): 푸시 캠페인 실제 발송·예약·재개 = manage 키. 초안 작성·본인 테스트 발송은 전원.
   { path: "/admin/notifications", requirement: ANY, action: perm("manage") },
   { path: "/admin/settings/auth", requirement: perm("settings") },
@@ -262,6 +261,13 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   //   쓰기 = ads 키 (API PATCH `community-promotion-orders/[id]` = requireAdsWriteAdmin)
   { path: "/admin/community/promotions", requirement: ANY, action: perm("ads") },
   { path: "/admin/community/points", requirement: community("read"), action: perm("point") },
+  // 정보 공유 범위판 (설계 v2 §5-1·§5-2 · Owner 2026-12-02 「계획안 시안대로」) — 원본 공통 화면과 같은 요구 권한
+  //   광고 = `/admin/advertising/*` (조회 전원 · 쓰기 ads) · 자리·순서 = 원본과 같은 키 · 이벤트 = `/admin/platform-events` · 알림 = `/admin/notifications`
+  //   조회 = 원본과 같은 전원. 쓰기 막기는 범위판이 그대로 쓰는 공통 부품 안의 원본 판정(광고 `useAdsConsoleWriteGuard`·
+  //   원본 주소 `useAdminRouteAction("/admin/platform-events" | "/admin/notifications" …)`)이 한다 — 판정을 두 벌 두지 않는다.
+  { path: "/admin/community/ads", requirement: ANY },
+  { path: "/admin/community/events", requirement: ANY },
+  { path: "/admin/community/notifications", requirement: ANY },
   // 모임 어드민 (설계 moim §8 · M5 2026-11-12) — 조회·수정·제재 API 전부 requireAdminPermission("moim").
   //   모임 삭제·복구·콘텐츠 삭제는 같은 화면 안 버튼이지만 API 가 requireSuperAdmin (화면은 최고관리자에게만 버튼 표시)
   { path: "/admin/community/moims", requirement: perm("moim") },

@@ -102,9 +102,16 @@ export async function getBoardPointPolicyByKey(
   return data ? rowToBoardPolicy(data as Record<string, unknown>) : null;
 }
 
+/**
+ * 409(다른 관리자 선처리 · 정보 공유 설계 §4-5 E9) — `expectedUpdatedAt` 조건부 UPDATE 가 0행이면 이 코드로 던진다.
+ * 라우트는 `code === "stale"` 을 보고 409 `stale` 로 바꾼다.
+ */
+export const BOARD_POINT_POLICY_STALE_CODE = "stale";
+
 export async function saveBoardPointPolicyDb(
   sb: SupabaseClient,
-  input: Omit<BoardPointPolicy, "updatedAt"> & { updatedAt?: string }
+  input: Omit<BoardPointPolicy, "updatedAt"> & { updatedAt?: string },
+  opts?: { expectedUpdatedAt?: string | null }
 ): Promise<BoardPointPolicy> {
   const now = new Date().toISOString();
   const id = input.id?.trim() || `bpp-${Date.now()}`;
@@ -137,6 +144,22 @@ export async function saveBoardPointPolicyDb(
     admin_memo: input.adminMemo ?? null,
     updated_at: now,
   };
+  const expected = opts?.expectedUpdatedAt?.trim() || null;
+  if (expected && input.id?.trim()) {
+    // 조건부 UPDATE — 화면이 읽은 버전(updated_at)일 때만 바꾼다. 읽고 비교만 하지 않는다.
+    const { id: _id, ...values } = row;
+    void _id;
+    const { data, error } = await sb
+      .from("board_point_policies")
+      .update(values)
+      .eq("id", id)
+      .eq("updated_at", expected)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) throw Object.assign(new Error(BOARD_POINT_POLICY_STALE_CODE), { code: BOARD_POINT_POLICY_STALE_CODE });
+    return rowToBoardPolicy(data as Record<string, unknown>);
+  }
   const { data, error } = await sb.from("board_point_policies").upsert(row).select("*").single();
   if (error) throw new Error(error.message);
   return rowToBoardPolicy(data as Record<string, unknown>);

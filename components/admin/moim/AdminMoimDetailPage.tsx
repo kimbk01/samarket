@@ -349,7 +349,7 @@ function InfoPanel({ info, onSettled }: { info: InfoResponse; onSettled: (k: Com
             {t("admin_moim_cancel_edit")}
           </AdminActionButton>
           <AdminActionButton variant="primary" disabled={!changed.length || !editable} onClick={() => setConfirming(true)}>
-            {t("admin_moim_save")}
+            {t("admin_community_post_detail_edit_save")}
           </AdminActionButton>
         </div>
       </MoimAdminSection>
@@ -362,7 +362,7 @@ function InfoPanel({ info, onSettled }: { info: InfoResponse; onSettled: (k: Com
           ]}
           notice={t("admin_moim_info_notify_notice")}
           reason={MOIM_ADMIN_REASON}
-          confirmLabel={t("admin_moim_save")}
+          confirmLabel={t("admin_community_post_detail_edit_save")}
           onSubmit={(reason) =>
             moimAdminSend(`/api/admin/moim/moims/${encodeURIComponent(m.id)}`, { patch, expectedUpdatedAt: m.updatedAt, reason }, t, "PATCH")
           }
@@ -647,16 +647,19 @@ export function MoimSanctionActionCell({
   view,
   moimId,
   onRevoke,
+  disabled = false,
 }: {
   row: MoimSanctionRow;
   view: MoimAdminSanctionRowView;
   moimId: string;
   onRevoke: () => void;
+  /** 권한 로딩 중·권한 없음 (정보 공유 단독 운영 2단계 E3) */
+  disabled?: boolean;
 }) {
   const { t } = useI18n();
   if (view.revocable) {
     return (
-      <AdminActionButton size="sm" variant="secondary" onClick={onRevoke}>
+      <AdminActionButton size="sm" variant="secondary" disabled={disabled} onClick={onRevoke}>
         {t("admin_moim_sanction_revoke")}
       </AdminActionButton>
     );

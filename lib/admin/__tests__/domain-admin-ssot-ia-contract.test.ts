@@ -38,7 +38,8 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고는 광고·배너 하나 · 도메인 메뉴는 전체 광고 거른 링크 하나
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제
     expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")).toBeUndefined();
+    // 정보 공유는 단독 운영 범위판 (Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」) — 주소는 정보 공유 아래, 별칭 아님
+    expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
     expect(findAdminMenuByKey(adminMenu, "ads-console-all")?.path).toBe("/admin/advertising/ads");
     expect(findAdminMenuByKey(adminMenu, "community-promotions")).toBeUndefined();
   });

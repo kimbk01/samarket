@@ -36,7 +36,6 @@ describe("R6-g — 반려 사유를 목록 줄에", () => {
     ["components/admin/points/AdminPointChargeInlineActions.tsx", "data-point-charge-reject-reason"],
     ["components/admin/points/AdminPointChargeDetailPage.tsx", "data-point-charge-reject-reason"],
     ["components/admin/users/AdminUserPointsSection.tsx", "data-admin-user-point-charge-reject-reason"],
-    ["components/admin/community/charges/AdminCommunityPointChargesPage.tsx", "data-community-charge-reject-reason"],
   ])("%s", (rel, marker) => {
     const src = read(rel);
     expect(src).toContain(marker);
@@ -82,9 +81,5 @@ describe("R6 — 신청·처리 시각 (연도 포함 PHT)", () => {
     expect(MESSAGES.ko.admin_finance_processed_pht).toBe("처리 시각 (PHT)");
   });
 
-  it("커뮤니티 충전 목록은 상대 시각 대신 절대 시각 + 처리 시각", () => {
-    const src = read("components/admin/community/charges/AdminCommunityPointChargesPage.tsx");
-    expect(src).toMatch(/<CommunityTimeCell iso=\{r\.requestedAt\} absolute \/>/);
-    expect(src).toMatch(/data-community-charge-processed-at/);
-  });
+  // 「커뮤니티 충전 목록」 옛 화면 부품은 쓰는 곳이 없어 삭제 (정보 공유 설계 v2 A10 · 충전 신청 = 정보 공유 › 포인트 범위판)
 });

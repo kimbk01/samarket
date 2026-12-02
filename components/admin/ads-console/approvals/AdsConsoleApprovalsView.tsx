@@ -60,6 +60,8 @@ import {
   AdsConsoleFilterRow,
   useAdsConsoleUrlParams,
 } from "@/components/admin/ads-console/AdsConsoleFilters";
+import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 /** 승인을 받는 종류 이름만 거름 칩으로 (그 밖 종류는 승인 대기가 없다) */
 const APPROVAL_GROUPS: readonly AdsConsoleKindGroup[] = ADS_CONSOLE_KIND_GROUPS.filter((g) =>
@@ -72,7 +74,11 @@ const DIALOG_TITLE: Record<ApprovalAction, MessageKey> = {
   request_changes: "ads_console_c2_confirm_request_changes",
 };
 
-export function AdsConsoleApprovalsView() {
+/**
+ * `lockedDomain` = 범위판(`/admin/community/ads/approvals`) — 도메인 거름을 고정값으로 두고 도메인 거름 줄을 숨긴다(주소 `?domain=` 무시).
+ * 없으면 공통 화면 동작 그대로.
+ */
+export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const lang = ko ? "ko" : "en";
@@ -89,7 +95,7 @@ export function AdsConsoleApprovalsView() {
       ),
     [groupParam, kindParam, classParam]
   );
-  const domain = parseAdsConsoleDomainParam(sp.get("domain"));
+  const domain = lockedDomain ?? parseAdsConsoleDomainParam(sp.get("domain"));
   const [items, setItems] = useState<ApprovalRow[] | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
@@ -205,6 +211,7 @@ export function AdsConsoleApprovalsView() {
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-approvals="1">
       <AdminPageHeader titleKey="ads_console_c2_approvals_title" descriptionKey="ads_console_c2_approvals_desc" />
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
       <AdsConsoleFilterPanel>
         <AdsConsoleFilterRow
           labelKey="ads_console_filter_kind"
@@ -213,13 +220,15 @@ export function AdsConsoleApprovalsView() {
           optionKey={adsConsoleGroupKey}
           onChange={(v) => setParams({ group: v })}
         />
-        <AdsConsoleFilterRow
-          labelKey="ads_console_filter_domain"
-          value={domain}
-          options={ADS_CONSOLE_DOMAINS}
-          optionKey={adsConsoleDomainKey}
-          onChange={(v) => setParams({ domain: v })}
-        />
+        {lockedDomain ? null : (
+          <AdsConsoleFilterRow
+            labelKey="ads_console_filter_domain"
+            value={domain}
+            options={ADS_CONSOLE_DOMAINS}
+            optionKey={adsConsoleDomainKey}
+            onChange={(v) => setParams({ domain: v })}
+          />
+        )}
         <AdsConsoleFilterRow
           labelKey="ads_console_filter_advertiser"
           value={advertiserClass}
@@ -262,12 +271,13 @@ export function AdsConsoleApprovalsView() {
                 const location = adsConsoleLocationLabel(row, ko);
                 const money = formatAdsConsoleMoney(row.currency, row.payAmount, lang);
                 const disabled = row.buttons.filter((b) => !b.enabled && b.reasonKey);
+                const detailHref = adsConsoleScopedHref(row.detailHref, lockedDomain);
                 return (
                   <tr key={`${row.kind}:${row.id}`} className="border-t border-sam-border align-top" data-ads-console-approval-row={row.kind}>
                     <td className="px-3 py-2">{t(adsConsoleClassKey(row.advertiserClass))}</td>
                     <td className="px-3 py-2 text-sam-fg">{advertiserText(row)}</td>
                     <td className="max-w-[240px] px-3 py-2">
-                      <Link href={row.detailHref} className="font-semibold text-sam-fg underline">
+                      <Link href={detailHref} className="font-semibold text-sam-fg underline">
                         {row.title || t("ads_console_unnamed_ad")}
                       </Link>
                     </td>
@@ -305,7 +315,7 @@ export function AdsConsoleApprovalsView() {
                             {t(adsConsoleActionKey(b.action))}
                           </AdminActionButton>
                         ))}
-                        <AdminActionLink href={row.detailHref} size="sm" variant="ghost">
+                        <AdminActionLink href={detailHref} size="sm" variant="ghost">
                           {t("ads_console_detail")}
                         </AdminActionLink>
                       </div>
