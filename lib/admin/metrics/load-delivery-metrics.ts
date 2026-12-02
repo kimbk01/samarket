@@ -24,6 +24,8 @@ import {
 export type DeliveryMetricsSnapshot = {
   values: ReadonlyMap<DeliveryMetricId, DeliveryMetricValue>;
   sectionErrors: string[];
+  /** 지금 적용 중인 수수료 무료·감면 중 가장 먼저 끝나는 시각 (UTC ISO) — 없으면 null */
+  feeReliefActiveNearestEndIso: string | null;
 };
 
 export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Date()): Promise<DeliveryMetricsSnapshot> {
@@ -41,7 +43,8 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       .eq("needs_admin_attention", true)
       .not("order_status", "in", `(${STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES.join(",")})`);
 
-  const [listRes, queueRes, direct] = await Promise.all([
+  const nowIso = now.toISOString();
+  const [listRes, queueRes, direct, reliefRes] = await Promise.all([
     loadAdminBusinessListOps(sb, { page: 1, pageSize: 1 }).catch((e: unknown) => ({
       ok: false as const,
       error: e instanceof Error ? e.message : "error",
@@ -75,6 +78,18 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
       count((q) => q.eq("order_status", "cancel_requested").lt("created_at", activeFrom)),
       count((q) => q.eq("order_status", "refund_requested").lt("created_at", activeFrom)),
     ]),
+    sbAny
+      .from("store_fee_reliefs")
+      .select("ends_at", { count: "exact" })
+      .is("cancelled_at", null)
+      .lte("starts_at", nowIso)
+      .gt("ends_at", nowIso)
+      .order("ends_at", { ascending: true })
+      .limit(1)
+      .then(
+        (r: { data: { ends_at: string }[] | null; count: number | null; error: { message?: string } | null }) => r,
+        (e: unknown) => ({ data: null, count: null, error: { message: e instanceof Error ? e.message : "error" } })
+      ),
   ]);
 
   const kpi = "ok" in listRes && listRes.ok ? listRes.kpi : null;
@@ -94,11 +109,16 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
     staleCancel,
     staleRefund,
   ] = direct;
+  if (reliefRes.error) sectionErrors.push(`fee_reliefs:${reliefRes.error.message ?? "error"}`);
+  // 개수 = 정확한 건수(잘림 없음), 가장 먼저 끝나는 1행만 받는다
+  const reliefCount = reliefRes.error ? null : (reliefRes.count ?? (reliefRes.data ?? []).length);
+  const reliefNearestEnd = reliefRes.error ? null : (reliefRes.data?.[0]?.ends_at ?? null);
   const directValues: Partial<Record<DeliveryMetricId, number | null>> = {
     "delivery.stores_by_state.total": kpi?.totalStores ?? null,
     "delivery.stores_by_state.open": kpi?.openNow ?? null,
     "delivery.stores_by_state.closed": kpi?.closedNow ?? null,
     "delivery.stores_by_state.restricted": kpi?.restricted ?? null,
+    "delivery.fee_reliefs_active": reliefCount,
     "delivery.orders_new_today": ordersToday,
     "delivery.orders_in_progress": inProgress,
     "delivery.orders_delivering": delivering,
@@ -126,5 +146,5 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
           )
     );
   }
-  return { values, sectionErrors };
+  return { values, sectionErrors, feeReliefActiveNearestEndIso: reliefNearestEnd };
 }

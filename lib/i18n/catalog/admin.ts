@@ -4144,7 +4144,7 @@ export const adminMessages = {
       "Total {total} · category {biz} · store override {store} · default {def} · errors {miss} · scheduled {sched}",
     admin_stores_fee_platform_rate: "Platform default rate",
     admin_stores_fee_settlement_note:
-      "The fee is charged once when an order starts cooking, and that rate (incl. fee cuts) is fixed on the order. Later policy edits don't change charged fees. Store and admin share the same fee ledger.",
+      "The fee is charged once when an order starts cooking, and that rate (incl. fee waivers) is fixed on the order. Later policy edits don't change charged fees. Store and admin share the same fee ledger.",
     admin_stores_fee_immediate_apply_note:
       "Immediate apply affects orders that start cooking from now on. Charged fees and Cash deductions stay unchanged. Store and admin share the same fee ledger.",
     admin_stores_fee_stores_bulk_help:

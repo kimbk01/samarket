@@ -58,7 +58,7 @@ type LoadResponse = {
   error?: string;
   settings?: DeliveryLaunchSettings;
   migrationApplied?: boolean;
-  /** relief = 「~까지 무료」는 수수료 정책 › 감면(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용 */
+  /** relief = 「~까지 무료」는 수수료·정산 › 수수료 무료·감면(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용 */
   freeUntilSource?: "relief" | "settings";
   logs?: LogRow[];
   reviewers?: Reviewer[];
@@ -540,7 +540,7 @@ export function DeliveryScreensLaunchTab() {
                   : t("admin_fee_relief_launch_free_none")}
               </p>
               <p className="text-[12px] text-sam-muted">{t("admin_fee_relief_launch_free_managed")}</p>
-              <AdminActionLink href="/admin/store-fee-policies?tab=relief" variant="secondary" size="sm" className="w-fit">
+              <AdminActionLink href="/admin/store-fee-reliefs" variant="secondary" size="sm" className="w-fit">
                 {t("admin_fee_relief_launch_open_tab")}
               </AdminActionLink>
             </div>

@@ -52,7 +52,7 @@ export async function GET() {
       ok: true,
       settings: r.settings,
       migrationApplied: !r.tableMissing,
-      /** relief = 「~까지 무료」는 감면 탭(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용으로 보여 준다 */
+      /** relief = 「~까지 무료」는 수수료 무료·감면 화면(오픈 기념 감면 규칙)에서 관리 — 이 화면은 읽기 전용으로 보여 준다 */
       freeUntilSource: r.freeUntilSource,
       logs,
       reviewers,

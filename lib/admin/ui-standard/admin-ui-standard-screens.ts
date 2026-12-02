@@ -120,6 +120,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/store-coupon-control",
     "/admin/store-discovery",
     "/admin/store-fee-policies",
+    "/admin/store-fee-reliefs",
     "/admin/store-inquiries",
     "/admin/store-orders",
     "/admin/store-payment-events",

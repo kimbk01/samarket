@@ -141,6 +141,8 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
 /** 쓰기 작업 가드가 더 강한 화면 — `action` 이 실제 쓰기 API 가드와 같다. */
 const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/store-fee-policies", route: "store-fee-policies/route.ts", method: "POST" },
+  // DIPICK 어드민 감사 v2 §9: 수수료 무료·감면 단독 화면 — 만들기·변경 = requireSuperAdmin
+  { page: "/admin/store-fee-reliefs", route: "fee-reliefs/route.ts", method: "POST" },
   { page: "/admin/app/legal", route: "app-legal-documents/route.ts", method: "POST" },
   { page: "/admin/app/notices", route: "app-notices/route.ts", method: "POST" },
   // R9 — 쓰기 권한이 따로인 나머지 화면 (화면은 useAdminRouteAction 으로 쓰기 버튼 비활성)

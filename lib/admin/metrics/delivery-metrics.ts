@@ -32,6 +32,7 @@ export type DeliveryMetricId =
   | "delivery.stores_by_state.open"
   | "delivery.stores_by_state.closed"
   | "delivery.stores_by_state.restricted"
+  | "delivery.fee_reliefs_active"
   | "delivery.orders_new_today"
   | "delivery.orders_attention"
   | "delivery.orders_attention_recent"
@@ -219,6 +220,18 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     period: "now",
     permission: null,
     href: "/admin/business?restriction=yes",
+    showWhenZero: true,
+  },
+  // DIPICK 어드민 감사 v2 §9 감면-5: 지금 적용 중인 수수료 무료·감면 규칙 수 (끝나는 시각은 대시보드 로더가 이름에 붙인다)
+  {
+    id: "delivery.fee_reliefs_active",
+    labelKo: translate("ko", "admin_delivery_metric_fee_reliefs_active"),
+    labelEn: translate("en", "admin_delivery_metric_fee_reliefs_active"),
+    section: "state",
+    source: { kind: "direct", description: "store_fee_reliefs: cancelled_at is null, starts_at <= now < ends_at" },
+    period: "now",
+    permission: null,
+    href: "/admin/store-fee-reliefs",
     showWhenZero: true,
   },
 

@@ -110,7 +110,8 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
   },
   {
     key: "delivery-section-fees",
-    children: ["store-fee-policies-admin", "store-settlements-admin"],
+    // DIPICK 어드민 감사 v2 §9 (Owner 「구현 승인」 2026-12-02): 수수료 무료·감면 단독 메뉴
+    children: ["store-fee-policies-admin", "store-fee-reliefs-admin", "store-settlements-admin"],
   },
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「혜택·프로모션」 묶음 삭제 — 이벤트·광고 별칭(원래 메뉴 = 플랫폼 운영 › 이벤트 · 광고·배너 › 전체 광고)만 있었음
   {

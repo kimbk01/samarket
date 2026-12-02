@@ -50,6 +50,11 @@ export function businessCcFeePoliciesHref(): string {
   return "/admin/store-fee-policies";
 }
 
+/** 수수료 무료·감면 단독 화면 (DIPICK 어드민 감사 v2 §9) — 매장 허브 「감면 중」 줄에서 연다 */
+export function businessCcFeeReliefsHref(): string {
+  return "/admin/store-fee-reliefs";
+}
+
 export function businessCcDeliveryDistanceHref(): string {
   return "/admin/delivery-distance";
 }

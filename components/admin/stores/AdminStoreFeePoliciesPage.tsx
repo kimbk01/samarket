@@ -25,7 +25,6 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
 import { useSearchParams } from "next/navigation";
-import { AdminFeeReliefTab } from "@/components/admin/stores/fee-relief/AdminFeeReliefTab";
 
 type RateLite = {
   fee_percent: number | null;
@@ -169,7 +168,8 @@ type Overview = {
   verification: VerifyRow[];
 };
 
-type TabId = "industry" | "stores" | "relief" | "verify" | "history";
+type TabId = "industry" | "stores" | "verify" | "history";
+const TAB_IDS: readonly TabId[] = ["industry", "stores", "verify", "history"];
 type IndustryLevel = "category" | "topic";
 type Timing = "now" | "schedule";
 
@@ -393,11 +393,11 @@ function AdminStoreFeePoliciesPageInner() {
   const [result, setResult] = useState<{ ok: true; message: string } | null>(null);
   const [historyToken, setHistoryToken] = useState(0);
   const searchParams = useSearchParams();
-  // 「감면」 탭 바로가기 (배달 화면 › 오픈 무료 기간 링크) — `?tab=relief`
-  const [tab, setTab] = useState<TabId>(() => (searchParams.get("tab") === "relief" ? "relief" : "industry"));
-  const [reliefTabOpened, setReliefTabOpened] = useState(tab === "relief");
-  // 렌더 중 갱신(이전 값과 다를 때 1번) — 감면 탭을 처음 연 순간부터 계속 살려 둔다
-  if (tab === "relief" && !reliefTabOpened) setReliefTabOpened(true);
+  // 탭은 주소 `?tab=` 에 보존 (새로고침·뒤로가기 유지). 감면은 단독 메뉴 `/admin/store-fee-reliefs` (감사 v2 §9) — 옛 `?tab=relief` 는 페이지가 이동시킨다.
+  const [tab, setTab] = useState<TabId>(() => {
+    const raw = searchParams.get("tab");
+    return TAB_IDS.includes(raw as TabId) ? (raw as TabId) : "industry";
+  });
 
   const [industryLevel, setIndustryLevel] = useState<IndustryLevel>("category");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
@@ -790,7 +790,6 @@ function AdminStoreFeePoliciesPageInner() {
   const tabs: Array<{ id: TabId; label: MessageKey }> = [
     { id: "industry", label: "admin_stores_fee_tab_apply_industry" },
     { id: "stores", label: "admin_stores_fee_tab_apply_stores" },
-    { id: "relief", label: "admin_fee_relief_tab" },
     { id: "verify", label: "admin_stores_fee_tab_verify" },
     { id: "history", label: "admin_stores_fee_tab_history" },
   ];
@@ -883,7 +882,6 @@ function AdminStoreFeePoliciesPageInner() {
 
           <AdminTabs
             ariaLabel={t("admin_stores_fee_scope_tabs_aria")}
-            syncUrl={false}
             value={tab}
             onChange={(id) => setTab(id as TabId)}
             tabs={tabs.map((item) => ({ id: item.id, label: t(item.label) }))}
@@ -1036,24 +1034,6 @@ function AdminStoreFeePoliciesPageInner() {
               }}
               onClearOverride={(id) => void deactivate(id)}
             />
-          ) : null}
-
-          {/* 감면 탭은 한 번 연 뒤에는 숨김만 — 탭을 오갈 때마다 목록·합계를 다시 받지 않는다 */}
-          {tab === "relief" || reliefTabOpened ? (
-            <div hidden={tab !== "relief"}>
-              <AdminFeeReliefTab
-                canEdit={canEdit}
-                categories={overview.categories.map((c) => ({
-                  id: c.category_id,
-                  name: language === "en" ? c.name_en || c.name : c.name,
-                }))}
-                topics={overview.topics.map((tp) => ({
-                  id: tp.topic_id,
-                  categoryId: tp.category_id,
-                  name: language === "en" ? tp.name_en || tp.name : tp.name,
-                }))}
-              />
-            </div>
           ) : null}
 
           {tab === "verify" ? (

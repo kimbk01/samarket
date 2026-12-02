@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DIPICK 어드민 시안</title>
+<style>
+:root{--pri:#0B421A;--pri-soft:#e7f0ea;--bg:#f4f5f3;--sf:#fff;--fg:#1b1f1c;--mu:#6b726d;--bd:#dde1dd;--warn:#b45309;--warn-soft:#fff4e0;--bad:#b42318;--bad-soft:#fdecea}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2c322e;--warn:#f0a94b;--warn-soft:#2e2414;--bad:#f07167;--bad-soft:#2e1816}}
+:root[data-theme="dark"]{--pri:#5fbf7a;--pri-soft:#1d2b21;--bg:#111412;--sf:#1a1e1b;--fg:#e8ebe9;--mu:#9aa29c;--bd:#2c322e;--warn:#f0a94b;--warn-soft:#2e2414;--bad:#f07167;--bad-soft:#2e1816}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:24px 16px}
+.wrap{max-width:1180px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:38px 0 6px}.sub{color:var(--mu);margin:0 0 12px}
+.row{display:grid;gap:14px;grid-template-columns:1fr 1fr}@media(max-width:820px){.row{grid-template-columns:1fr}}
+.frame{background:var(--sf);border:1px solid var(--bd);border-radius:4px;overflow:hidden;min-width:0}.ftag{font-size:12px;font-weight:700;padding:6px 12px;border-bottom:1px solid var(--bd)}
+.before .ftag{background:var(--bad-soft);color:var(--bad)}.after .ftag{background:var(--pri-soft);color:var(--pri)}
+.main{padding:12px;min-width:0;overflow-x:auto}.ph{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.ph b{font-size:15px}
+.mu{color:var(--mu);font-size:12px}.btn{border:1px solid var(--bd);background:var(--sf);border-radius:4px;padding:3px 9px;font-size:12px;color:var(--fg);white-space:nowrap}.btnp{background:var(--pri);color:#fff;border-color:var(--pri)}.btnd{color:var(--bad);border-color:var(--bad)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.chip{border:1px solid var(--bd);border-radius:999px;padding:2px 10px;font-size:12px}.chip.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}th,td{border-bottom:1px solid var(--bd);padding:5px 6px;text-align:left;vertical-align:top}th{color:var(--mu);font-weight:600}td.n,th.n{text-align:right}
+.bad{color:var(--bad)}.mark{outline:2px solid var(--bad);outline-offset:1px}.note{font-size:11.5px;color:var(--bad);margin-top:4px}.ok{font-size:11.5px;color:var(--pri);margin-top:4px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}.kpi{border:1px solid var(--bd);border-radius:4px;padding:8px}.kpi b{display:block;font-size:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:10px}.card{border:1px solid var(--bd);border-radius:4px;padding:10px}.card h4{margin:0 0 6px;font-size:13px;display:flex;justify-content:space-between}.card .l{display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px dashed var(--bd)}.card .l:last-child{border:0}.card .l a{color:var(--pri);text-decoration:underline}
+.side{background:#173d22;color:#dfe9e1;padding:10px 0;font-size:12.5px;border-radius:4px}.side div{padding:3px 14px}.side .sec{color:#9fb8a5;font-size:11px;padding-top:9px}.side .x{color:#f3a59d;text-decoration:line-through}.side .mv{color:#f6d38b}.side .nw{color:#9ee6b0}
+.badge{display:inline-block;border-radius:999px;padding:0 7px;font-size:11px;border:1px solid var(--bd)}.badge.g{background:var(--pri-soft);color:var(--pri);border-color:transparent}.badge.w{background:var(--warn-soft);color:var(--warn);border-color:transparent}.badge.b{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.drawer{border-left:3px solid var(--pri);padding:8px 10px;margin-top:8px;background:var(--bg);border-radius:4px}
+.box{background:var(--sf);border:1px solid var(--bd);border-radius:4px;padding:12px 14px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--bd);margin-top:8px;flex-wrap:wrap}.tab{padding:5px 10px;font-size:12px;color:var(--mu)}.tab.on{color:var(--pri);border-bottom:2px solid var(--pri);font-weight:700}
+.grey{color:var(--mu);font-size:11.5px;margin-top:6px}
+.field{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--bd);font-size:12.5px;flex-wrap:wrap}.field label{min-width:150px;color:var(--mu)}
+.inp{border:1px solid var(--bd);border-radius:4px;padding:3px 8px;font-size:12px;background:var(--sf);color:var(--fg);min-width:90px;display:inline-block}
+.nav5{display:flex;justify-content:space-around;border:1px solid var(--bd);border-radius:4px;padding:8px 4px;font-size:11.5px;margin-top:8px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>DIPICK 어드민 시안</h1>
+<p class="sub">2026-12-02 · 코드 기준 main a91950a2e · 운영 데이터: 실매장 0 · 샘플 105 · 시험 17 · 주문 0. 설계서 <code>dipick-admin-audit-2026-12-02.md</code>. 빨간 칸 = 지금, 초록 칸 = 바꾼 뒤. 시안 안 숫자는 예시이며, 운영 값이 0인 칸은 0으로 둡니다.</p>
+
+<!-- 시안 1 -->
+<h2>시안 1 · 사이드바 메뉴 구조</h2>
+<p class="sub">한 메뉴는 한 곳에만. 배달에만 쓰는 것은 DIPICK으로 모으고, 매장·고객·주문을 구역으로 나눕니다.</p>
+<div class="row">
+<div class="frame before"><div class="ftag">지금 — DIPICK 30개 + 밖에 10개, 고객 구역 없음</div><div class="main"><div class="side">
+<div>DIPICK 대시보드</div>
+<div class="sec">매장</div><div>입점 심사 · 입점 계약 · 매장 공지 · 매장 운영</div><div>메뉴·상품 검수 · 매장 문의 · 매장 신고 · 매장 리뷰</div>
+<div class="sec">주문</div><div>주문 목록 · 처리 필요 · 취소 · 환불 · 처리 기록 · 주문 채팅</div>
+<div class="sec">배달 현장</div><div>실시간 상황판 · 배달 통계 · <span class="x">라이더</span> · 배달 경고 · 자동 조치 · 출시 점검</div>
+<div class="sec">수수료·정산</div><div>수수료 정책 · 수수료 내역·검토</div>
+<div class="sec">화면 구성</div><div>화면 구성 · 메뉴 관리 · 하단 메뉴(앱 반영 안 됨)</div>
+<div class="sec">기록</div><div class="x">결제 수신 기록</div>
+<div class="sec">배달 설정</div><div>배달 거리 · <span class="x">매장 알림 설정</span> · 커머스 기본값</div>
+<div class="sec">― 다른 메뉴에 흩어짐 ―</div>
+<div class="mv">플랫폼 운영: 쿠폰 · 기획 프로모션 · 사장님 이벤트 신청</div>
+<div class="x">고객지원: 매장 문의 (조회)</div><div class="x">telRING: 배달 주문</div><div class="x">결제·정산: 수수료 / 미납</div>
+<div class="mv">광고: Partner 가입 매장 (메뉴 없음)</div>
+<div class="mv">메뉴 없음: 고객별 주문</div>
+</div></div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤 — DIPICK 9구역 · 32개, 밖 중복 0</div><div class="main"><div class="side">
+<div>대시보드</div>
+<div class="sec">매장</div><div>입점 심사 · 매장 목록 · 입점 계약 · 메뉴·상품 검수 · 매장 공지</div>
+<div class="sec">고객</div><div><span class="nw">주문 고객 ★</span> · 리뷰 · 신고 · 문의</div>
+<div class="sec">주문</div><div>주문 목록 · 처리 필요 · 취소 · 환불 · 처리 기록 · 주문 채팅</div>
+<div class="sec">혜택·홍보</div><div><span class="mv">쿠폰 운영 · 기획 프로모션 · 사장님 이벤트 신청 · Partner 가입 매장</span></div>
+<div class="sec">수수료·정산</div><div>수수료 정책 · 수수료 내역·검토(미납 포함)</div>
+<div class="sec">배달 현장</div><div>배달 상황판 · 배달 통계 · 배달 경고 · 자동 조치 승인 · 출시 점검</div>
+<div class="sec">화면 구성</div><div>DIPICK 화면 구성 · 메뉴 관리 · 하단 메뉴</div>
+<div class="sec">배달 설정</div><div>배달 거리 정책 · <span class="nw">배달 시간 기준 ★</span> · 주문 기본값</div>
+</div>
+<div class="ok">빠진 메뉴의 주소는 모두 정본 화면으로 이동(옛 북마크 유지). 공통 메뉴(재무·광고·이벤트·상품권·알림음)는 그대로, DIPICK에서 배달만 거른 화면으로 들어갑니다.</div>
+</div></div>
+</div>
+
+<!-- 시안 2 -->
+<h2>시안 2 · DIPICK 대시보드 — 한눈에 보기</h2>
+<p class="sub">숫자는 실매장 기준. 샘플·시험은 회색 한 줄. 모든 숫자는 누르면 같은 조건의 목록이 열립니다. 바로가기 16개(사이드바와 중복)는 없앱니다.</p>
+<div class="row">
+<div class="frame before"><div class="ftag">지금 (운영 13:03 PHT 메인관리자)</div><div class="main">
+<b>DIPICK 대시보드</b>
+<div class="kpis"><div class="kpi mark">전체 매장<b>122</b></div><div class="kpi mark">영업 중<b>122</b></div><div class="kpi">영업 종료<b>0</b></div><div class="kpi mark">운영 제한<b>110</b></div></div>
+<div class="note">실매장은 0개. 샘플 105 + 숨긴 시험 매장 17이 섞여 「영업 중 122」, 판매 권한 대기가 「운영 제한 110」으로 보임.</div>
+<div class="kpis"><div class="kpi">오늘 신규 주문<b>0</b></div><div class="kpi">진행 중<b>0</b></div><div class="kpi">배달 중<b>0</b></div><div class="kpi">취소 요청<b>0</b></div><div class="kpi">환불 요청<b>0</b></div></div>
+<div class="mu" style="margin-top:8px">고객·리뷰·신고·문의·검수·수수료·쿠폰·광고 숫자 없음 · 최근 활동 구역 항상 안 나옴</div>
+<div class="chips mark"><span class="chip">매장 운영</span><span class="chip">입점 심사</span><span class="chip">주문 목록</span><span class="chip">…16개</span><span class="chip">재무 현황</span><span class="chip">매장 재무 명세서(같은 화면)</span></div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="ph"><b>DIPICK 대시보드</b><span class="mu">기준 마닐라 · 최근 7일</span></div>
+<div class="kpis"><div class="kpi">지금 처리할 일<b>0</b><span class="mu">검수·취소·환불·신고·문의·수수료 결정 합계</span></div></div>
+<div class="cards">
+<div class="card"><h4>매장 <a class="mu" href="#">매장 목록 ›</a></h4><div class="l"><span>실매장</span><a href="#">0</a></div><div class="l"><span>영업 중 / 종료</span><a href="#">0 / 0</a></div><div class="l"><span>입점 심사 대기</span><a href="#">0</a></div><div class="l"><span>메뉴 검수 대기</span><a href="#">0</a></div><div class="l"><span>정지·판매 제한</span><a href="#">0</a></div><div class="grey">샘플 105 · 시험 17 (집계 제외)</div></div>
+<div class="card"><h4>고객 <a class="mu" href="#">주문 고객 ›</a></h4><div class="l"><span>주문한 고객</span><a href="#">0</a></div><div class="l"><span>이번 주 첫 주문</span><a href="#">0</a></div><div class="l"><span>리뷰 / 숨김</span><a href="#">0 / 0</a></div><div class="l"><span>신고 처리 대기</span><a href="#">0</a></div><div class="l"><span>문의 미답변</span><a href="#">0</a></div></div>
+<div class="card"><h4>주문 <a class="mu" href="#">주문 목록 ›</a></h4><div class="l"><span>오늘 주문</span><a href="#">0</a></div><div class="l"><span>진행 중 / 배달 중</span><a href="#">0 / 0</a></div><div class="l"><span>취소 요청 / 환불 요청</span><a href="#">0 / 0</a></div><div class="l"><span>오늘 주문 금액 (PHP)</span><a href="#">0.00</a></div></div>
+<div class="card"><h4>배달 현장 <a class="mu" href="#">상황판 ›</a></h4><div class="l"><span>지연 경고</span><a href="#">0</a></div><div class="l"><span>자동 조치 승인 대기</span><a href="#">0</a></div><div class="l"><span>라이더</span><span class="mu">미운영</span></div></div>
+<div class="card"><h4>수수료 <a class="mu" href="#">수수료 내역 ›</a></h4><div class="l"><span>미납 매장</span><a href="#">0</a></div><div class="l"><span>취소·환불 수수료 결정 대기</span><a href="#">0</a></div><div class="l"><span>감면 중 매장</span><a href="#">0</a></div></div>
+<div class="card"><h4>혜택·광고</h4><div class="l"><span>쿠폰 승인 대기</span><a href="#">0</a></div><div class="l"><span>사장님 이벤트 신청</span><a href="#">0</a></div><div class="l"><span>배달 광고 진행 중</span><a href="#">0</a></div><div class="l"><span>배달 이벤트</span><a href="#">0</a></div></div>
+</div>
+<div class="box" style="margin-top:10px"><b style="font-size:13px">최근 활동</b>
+<table><tr><th>시각</th><th>대상</th><th>내용</th><th>처리자</th></tr><tr><td colspan="4" class="mu">최근 활동이 없습니다</td></tr></table>
+<div class="grey">관리자 기록 + 주문·매장 상태 변경 최근 10건. 줄을 누르면 그 매장·주문 상세.</div></div>
+</div></div>
+</div>
+
+<!-- 시안 3 -->
+<h2>시안 3 · 매장 상세 종합 (매장 목록 → 매장 1곳)</h2>
+<p class="sub">매장 1곳의 모든 것을 탭에서 바로 보고 처리. 다른 화면으로 넘기기만 하던 탭을 직접 목록·버튼으로 바꾸고 쿠폰 탭을 추가합니다.</p>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>매장 상세</b>
+<div class="tabs"><span class="tab on">개요</span><span class="tab">기본</span><span class="tab">영업시간</span><span class="tab mark">메뉴</span><span class="tab mark">주문</span><span class="tab">배달</span><span class="tab mark">포인트</span><span class="tab">수수료</span><span class="tab mark">정산</span><span class="tab mark">리뷰</span><span class="tab">신고</span><span class="tab">기록</span></div>
+<div class="box" style="margin-top:8px">주문 0건 <span class="btn">주문 화면으로 ›</span></div>
+<div class="note">메뉴·주문·포인트·정산·리뷰 탭 = 요약 + 다른 화면 링크뿐. 쿠폰 없음. 「매장 재무」 링크는 전체 재무로 감. 「입점 심사」 링크는 승인 매장을 못 찾음. 보관·삭제 없음.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="ph"><b>매장 이름 <span class="badge g">영업 중</span></b><span><span class="btn">숨김</span> <span class="btn">정지</span> <span class="btn btnd">보관</span></span></div>
+<div class="tabs"><span class="tab">개요</span><span class="tab">기본</span><span class="tab">영업·배달</span><span class="tab">메뉴</span><span class="tab on">주문</span><span class="tab">리뷰</span><span class="tab">신고</span><span class="tab">문의</span><span class="tab">쿠폰</span><span class="tab">광고</span><span class="tab">수수료·정산</span><span class="tab">기록</span></div>
+<div class="chips"><span class="chip on">전체 0</span><span class="chip">진행 중 0</span><span class="chip">취소·환불 0</span></div>
+<table><tr><th>주문번호</th><th>고객</th><th class="n">금액 (PHP)</th><th>상태</th><th>주문 시각</th><th></th></tr><tr><td colspan="6" class="mu">이 매장 주문이 없습니다</td></tr></table>
+<div class="grey">줄 누르면 주문 상세 · 고객 이름 누르면 고객 상세 · 최근 20건, 「전체 보기」는 주문 목록(이 매장 거름)</div>
+<div class="drawer"><b style="font-size:12px">탭별 바로 할 수 있는 일</b>
+<div class="mu">메뉴: 판매·숨김·품절·차단·삭제 · 리뷰: 숨김/복구·답글 숨김 · 신고: 기각/조치 · 문의: 종결/숨김 · 쿠폰: 승인/정지 · 광고: 배달 광고 목록(이 매장) · 수수료·정산: 이 매장 수수료 줄·원장·재무(이 매장)로 정확히 이동</div></div>
+<div class="drawer" style="border-color:var(--bad)"><b style="font-size:12px">보관</b> <span class="mu">— 고객 앱 목록·검색·주문에서 빠지고 복구할 수 있습니다. 주문·수수료·캐시 기록이 없는 매장만 「완전 삭제」 버튼이 보입니다. 사유 필수.</span></div>
+</div></div>
+</div>
+
+<!-- 시안 4 -->
+<h2>시안 4 · 고객 › 주문 고객 (새 화면) → 고객 상세</h2>
+<p class="sub">DIPICK에 없던 고객 구역. 주문한 회원을 모아 보고, 1명의 배달 활동 전체를 봅니다. 회원 정보·제재는 회원·권한 화면이 정본이라 링크로 갑니다.</p>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b class="bad">고객 목록 없음</b>
+<div class="mu" style="margin-top:6px">고객별 주문 화면은 있으나 메뉴 없음, 제목은 그냥 「주문 목록」, 0건이면 이름 대신 긴 번호.</div>
+<b style="display:block;margin-top:10px;font-size:13px">회원 상세 › 배달 탭</b>
+<table><tr><th>주문번호</th><th>매장</th><th>금액</th><th>상태</th><th class="mark">가입일</th></tr></table>
+<div class="note">주문 시각 칸 제목이 「가입일」. 환불 건수 안 나옴. 쿠폰·리뷰·신고 없음.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="ph"><b>주문 고객</b><span class="inp">닉네임·아이디·전화 검색</span></div>
+<div class="chips"><span class="chip on">전체 0</span><span class="chip">최근 7일 주문 0</span><span class="chip">취소·환불 있음 0</span><span class="chip">신고 있음 0</span></div>
+<table><tr><th>고객</th><th>첫 주문</th><th>최근 주문</th><th class="n">주문</th><th class="n">주문 금액 (PHP)</th><th class="n">취소</th><th class="n">환불</th><th class="n">리뷰</th><th class="n">신고</th></tr><tr><td colspan="9" class="mu">주문한 고객이 없습니다</td></tr></table>
+<div class="drawer"><b style="font-size:12px">고객 상세</b> <span class="mu">— 머리줄: 이름·아이디·가입일·<a href="#">회원 상세 ›</a>·<a href="#">제재 ›</a> · 탭: 주문 / 쿠폰 사용 / 리뷰 / 신고(낸 것·받은 것) / 문의 / 관리자 메모</span></div>
+<div class="grey">회원 상세 배달 탭 칸 제목은 「주문 시각」으로 고치고 환불 칸을 추가</div>
+</div></div>
+</div>
+
+<!-- 시안 5 -->
+<h2>시안 5 · 주문 상세 · 주문 처리 기록 · 금액 추적</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>주문 처리 기록</b>
+<table><tr><th>시각</th><th>관리자</th><th>조치</th></tr></table>
+<div class="note">관리자 기록만 나옴(매장 수락·조리·배달·고객 취소 요청 없음). 주문번호 검색은 200건까지만. 금액 추적은 주문번호로 못 찾음, 주문 상세와 서로 링크 없음, 재무 탭 이름 「주문별 정산」 ≠ 메뉴 이름.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="ph"><b>주문 처리 기록</b><span class="inp">주문번호</span></div>
+<div class="chips"><span class="chip on">전체</span><span class="chip">관리자</span><span class="chip">매장</span><span class="chip">고객</span><span class="chip">자동</span></div>
+<table><tr><th>시각</th><th>주문</th><th>누가</th><th>바뀐 상태</th><th>사유</th></tr><tr><td colspan="5" class="mu">기록이 없습니다</td></tr></table>
+<div class="drawer"><b style="font-size:12px">주문 상세 머리줄</b> <span class="mu">— 매장 › · 고객 › · 주문 채팅 › · <b>금액 추적 ›</b>(같은 주문) / 금액 추적 화면에는 주문 상세 › · 주문번호·주문 ID 둘 다 검색 · 탭 이름 「주문별 금액 추적」로 통일</span></div>
+</div></div>
+</div>
+
+<!-- 시안 6 -->
+<h2>시안 6 · 고객 › 리뷰 · 신고 · 문의 (같은 틀)</h2>
+<p class="sub">세 화면을 같은 틀로: 상태 칩 + 기간 + 검색 + 화면별 필터 1개. 줄마다 매장·고객·주문 링크. 문의에 관리자 처리 추가.</p>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>매장 문의</b>
+<div class="chips"><span class="chip on">전체</span><span class="chip">미답변</span></div>
+<table><tr><th>매장</th><th>상태</th><th>유형/작성자</th><th>일시</th><th>문의</th><th>사장님 답변</th></tr></table>
+<div class="note">조회만 됨(종결·숨김·메모 없음). 검색·기간 없음. 작성자는 기술 정보에만. 리뷰·신고도 필터 없음, 주문·고객·신고 상품 링크 없음. 고객지원에 같은 화면 하나 더.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤 — 문의 예시</div><div class="main">
+<div class="ph"><b>문의</b><span><span class="inp">기간 7일 ▾</span> <span class="inp">유형 ▾</span> <span class="inp">매장·고객·내용 검색</span></span></div>
+<div class="chips"><span class="chip on">미답변 0</span><span class="chip">답변됨 0</span><span class="chip">종결 0</span><span class="chip">숨김 0</span><span class="chip">전체 0</span></div>
+<table><tr><th>매장</th><th>고객</th><th>유형</th><th>문의</th><th>사장님 답변</th><th>일시</th><th></th></tr>
+<tr><td colspan="7" class="mu">미답변 문의가 없습니다</td></tr></table>
+<div class="drawer"><b style="font-size:12px">줄 버튼</b> <span class="btn">종결</span> <span class="btn btnd">숨김</span> <span class="btn">메모</span> <span class="mu">— 숨김은 사유 필수, 사장님·고객 화면에서 빠짐, 복구 가능</span></div>
+<div class="grey">리뷰: 상태·평점·기간 / 숨김·복구·답글 숨김 · 신고: 상태·사유·기간 / 기각·조치 완료, 보기·처리 권한을 하나로 통일</div>
+</div></div>
+</div>
+
+<!-- 시안 7 -->
+<h2>시안 7 · 매장 › 메뉴·상품 검수</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>메뉴·상품 검수</b>
+<div class="chips"><span class="chip on">판매</span><span class="chip">임시</span><span class="chip">숨김</span><span class="chip">차단</span><span class="chip">품절</span></div>
+<div class="note">검수 메뉴인데 「검수 대기」 모아보기가 없음. 승인은 상세 서랍 안에만. 수정은 이름·가격뿐, 삭제 없음.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="chips"><span class="chip on">검수 대기 0</span><span class="chip">판매 1,031</span><span class="chip">숨김 3</span><span class="chip">차단 0</span><span class="chip">품절 2</span><span class="chip">임시 1</span><span class="chip">삭제됨 52</span></div>
+<table><tr><th>상품</th><th>매장</th><th class="n">가격 (PHP)</th><th>상태</th><th></th></tr><tr><td colspan="5" class="mu">검수 대기 상품이 없습니다</td></tr></table>
+<div class="drawer"><b style="font-size:12px">줄 버튼</b> <span class="btn btnp">승인</span> <span class="btn">반려</span> <span class="btn">수정</span> <span class="btn btnd">삭제</span> <span class="mu">— 수정 서랍 = 사장님 메뉴 편집기(이름·가격·옵션·사진·설명). 삭제는 상품 상태 「삭제」(복구 가능)</span></div>
+<div class="grey">숫자 = 운영 상품 1,089개 상태별(13:20 PHT, 샘플 매장 상품 포함). 샘플 상품도 삭제 가능</div>
+</div></div>
+</div>
+
+<!-- 시안 8 -->
+<h2>시안 8 · 혜택·홍보 (플랫폼 운영에서 DIPICK으로)</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<div class="side"><div class="sec">플랫폼 운영 › 프로모션</div><div>이벤트 · 사장님 이벤트 신청 · <span class="mv">쿠폰 운영</span> · 상품권 관리 · <span class="mv">기획 프로모션</span></div><div class="sec">광고·배너</div><div class="mv">Partner 가입 매장 — 메뉴 없음</div></div>
+<div class="note">매장(배달) 데이터만 다루는 화면이 공통 메뉴에 있음. 매장 상세에 쿠폰 연결 없음.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="side"><div class="sec">DIPICK › 혜택·홍보</div><div>쿠폰 운영 · 기획 프로모션 · 사장님 이벤트 신청 · Partner 가입 매장</div><div class="sec">플랫폼 운영 › 프로모션 (공통으로 남음)</div><div>이벤트 · 상품권 관리</div></div>
+<table><tr><th>쿠폰</th><th>매장</th><th>상태</th><th class="n">발급</th><th class="n">사용</th><th></th></tr><tr><td colspan="6" class="mu">쿠폰이 없습니다</td></tr></table>
+<div class="grey">쿠폰 줄 버튼: 승인 · 반려 · 정지/재개 · <b>삭제(사용 0건 초안만)</b>. 화면 자체는 그대로, 메뉴 위치만 이동</div>
+</div></div>
+</div>
+
+<!-- 시안 9 -->
+<h2>시안 9 · 수수료·정산 › 수수료 내역·검토</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<table><tr><th>매장</th><th>수수료</th><th>미납</th></tr><tr><td>예시 매장</td><td class="mark">₱120.00</td><td class="mark">₱0.00</td></tr></table>
+<div class="note">금액 칸마다 ₱(규칙: 단위는 칸 제목에만). 미납은 재무 메뉴에 같은 화면이 하나 더. 「매장 재무」 링크 거름 잃음. 상품권 매장 정산으로 가는 길 없음. 표준 7% 코드 고정.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="chips"><span class="chip on">전체</span><span class="chip">미납 0</span><span class="chip">결정 대기 0</span><span class="chip">감면 중 0</span></div>
+<table><tr><th>매장</th><th class="n">수수료 (PHP)</th><th class="n">미납 (PHP)</th><th>정책</th><th></th></tr><tr><td colspan="5" class="mu">수수료 기록이 없습니다</td></tr></table>
+<div class="drawer"><span class="mu">줄 → 이 매장 원장 · <a href="#">수수료 정책(이 매장) ›</a> · <a href="#">매장 재무(이 매장) ›</a> · <a href="#">상품권 매장 정산 ›</a> · 「표준 아님」은 DB 업종 정책값과 비교</span></div>
+</div></div>
+</div>
+
+<!-- 시안 10 -->
+<h2>시안 10 · 배달 설정</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>매장 알림 설정</b>
+<div class="field"><label class="mark">배송 추적 적용</label><span class="inp">켜짐</span><span class="note">영어는 "Rider tracking", 라이더 0명</span></div>
+<div class="field"><label>알림음 2개</label><span class="mu">알림 › 알림음 설정과 같은 값</span></div>
+<b style="display:block;margin-top:10px">커머스 기본값</b>
+<div class="field"><label>자동 완료 일수</label><span class="inp">3</span></div>
+<div class="note">설명에 없는 버튼·개발자 용어. 배달 시간 기준(매장 입력/Google)은 메뉴로 못 가는 숨은 화면에만. 인기 메뉴 기준값 4개는 고칠 곳 없음.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<b>배달 시간 기준</b>
+<div class="field"><label>예상 배달 시간 계산</label><span class="chip on">매장 입력</span><span class="chip">Google 길찾기</span></div>
+<div class="grey">고객 앱 주문 화면·매장 목록·홈의 예상 시간에 바로 쓰임. 저장 시 사유·기록</div>
+<b style="display:block;margin-top:10px">주문 기본값</b>
+<div class="field"><label>배달 완료 후 자동 완료</label><span class="inp">일</span></div>
+<div class="field"><label>인기 메뉴 기준</label><span class="inp">기간</span><span class="inp">최소 주문</span><span class="inp">개수</span><span class="inp">갱신 주기</span></div>
+<div class="grey">값은 구현 때 운영 DB 현재값을 그대로 표시(시안에 숫자 넣지 않음). 알림음은 「알림 › 알림음 설정」 링크 1줄</div>
+</div></div>
+</div>
+
+<!-- 시안 11 -->
+<h2>시안 11 · 화면 구성 › 하단 메뉴</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금 — 저장해도 앱 그대로</div><div class="main">
+<div class="mu">어드민 저장값 (운영 DB)</div>
+<div class="nav5"><span>내주문</span><span>장바구니</span><span>홈</span><span class="mark">내매장</span><span>내정보</span></div>
+<div class="mu" style="margin-top:8px">고객 앱 실제 (코드 고정)</div>
+<div class="nav5"><span>주문내역</span><span>장바구니</span><span>배달홈</span><span>주문채팅</span><span>내정보</span></div>
+<div class="note">앱이 저장값을 읽지 않아 두 줄이 다름.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<div class="ph"><b>하단 메뉴</b><span class="btn">앱 미리보기</span></div>
+<div class="nav5"><span>주문내역</span><span>장바구니</span><span><b>배달홈</b></span><span>주문채팅</span><span>내정보</span></div>
+<table><tr><th>순서</th><th>이름</th><th>이동</th><th>보이기</th><th></th></tr><tr><td>1</td><td>주문내역</td><td>/orders</td><td>켜짐</td><td><span class="btn">수정</span> <span class="btn btnd">삭제</span></td></tr></table>
+<div class="grey">고객 앱이 이 저장값을 읽음. 저장값이 없거나 잘못되면 지금 고정 5탭으로 대체. 이동 주소는 저장 전에 실제 화면 존재 검사. 기존 저장값은 앱과 맞게 1회 정리(DB 승인)</div>
+</div></div>
+</div>
+
+<!-- 시안 12 -->
+<h2>시안 12 · 배달 현장 › 배달 상황판</h2>
+<div class="row">
+<div class="frame before"><div class="ftag">지금</div><div class="main">
+<b>실시간 상황판</b>
+<div class="kpis"><div class="kpi">지연<b>0</b></div><div class="kpi mark">온라인 라이더<b>0</b></div><div class="kpi mark">보류 정산<b>0</b></div></div>
+<div class="note">이름만 보면 플랫폼 전체. 라이더 탭·재배정에 미운영 표시 없음. 레거시 정산 표 사용(직접 결제 계약과 충돌). 상황판은 시험 매장 포함, 통계는 실매장만 → 같은 숫자가 다름.</div>
+</div></div>
+<div class="frame after"><div class="ftag">바꾼 뒤</div><div class="main">
+<b>배달 상황판</b>
+<div class="kpis"><div class="kpi">지연 경고<b>0</b></div><div class="kpi">수락 대기<b>0</b></div><div class="kpi">조리 지연<b>0</b></div><div class="kpi">라이더<b style="font-size:13px">미운영</b></div></div>
+<div class="grey">집계 기준: 실매장(통계 화면과 같음) · 보류 정산 지표·자동 조치는 제거(수수료는 수수료 내역·검토가 정본)</div>
+</div></div>
+</div>
+
+<p class="mu" style="margin-top:30px">이 시안은 감사 보고용입니다. 구현은 Owner 「구현」 승인, DB 변경은 「DB 적용」 승인, 병합은 「병합」 뒤에만 합니다.</p>
+</div>
+</body>
+</html>
