@@ -20,7 +20,7 @@ export const copyAdminInfoShareScopeLMessages = {
     admin_info_share_live_link_notices: "공지·고정",
     admin_info_share_live_link_ads_list: "광고 목록",
     admin_info_share_live_link_placements: "광고 › 자리·순서",
-    admin_info_share_live_global_note: "팝업·당겨서 새로고침 광고는 라운지·모임에만 뜨는 것만 셉니다. 모든 화면에 뜨는(전체 노출) 광고는 공통 광고라 넣지 않아요",
+    admin_info_share_live_global_note: "팝업·당겨서 새로고침 광고는 정보 공유·모임 화면에만 뜨는 것만 셉니다. 모든 화면에 뜨는(전체 노출) 광고는 공통 광고라 넣지 않아요",
   },
   en: {
     admin_info_share_live_title: "Live in the app now",
@@ -37,6 +37,6 @@ export const copyAdminInfoShareScopeLMessages = {
     admin_info_share_live_link_notices: "Notices & pins",
     admin_info_share_live_link_ads_list: "Ads list",
     admin_info_share_live_link_placements: "Ads › Spots & order",
-    admin_info_share_live_global_note: "Pop-ups and pull-to-refresh ads count only if shown just in Lounge or Groups. Ads shown on every screen are shared ads and aren't counted.",
+    admin_info_share_live_global_note: "Pop-ups and pull-to-refresh ads count only if shown just in FEED or Groups. Ads shown on every screen are shared ads and aren't counted.",
   },
 } as const;
