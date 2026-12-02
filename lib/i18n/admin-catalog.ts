@@ -57,6 +57,10 @@ import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
 import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
 import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
 import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
+import { adminDipickFinalAMessages } from "./catalog/admin-dipick-final-a";
+import { adminDipickFinalBMessages } from "./catalog/admin-dipick-final-b";
+import { adminDipickFinalCMessages } from "./catalog/admin-dipick-final-c";
+import { adminDipickFinalDMessages } from "./catalog/admin-dipick-final-d";
 import { adminFinanceConsistencyMessages } from "./catalog/admin-finance-consistency";
 import { adminMessengerContactsMessages } from "./catalog/admin-messenger-contacts";
 import { adminActionQueueMessages } from "./catalog/admin-action-queue";
@@ -140,6 +144,10 @@ const ADMIN_KO = {
   ...adminDipickV2StoresMessages.ko,
   ...adminDipickV2OrdersMessages.ko,
   ...adminDipickV2FeesMessages.ko,
+  ...adminDipickFinalAMessages.ko,
+  ...adminDipickFinalBMessages.ko,
+  ...adminDipickFinalCMessages.ko,
+  ...adminDipickFinalDMessages.ko,
   ...adminFinanceConsistencyMessages.ko,
   ...adminMessengerContactsMessages.ko,
   ...adminActionQueueMessages.ko,
@@ -227,6 +235,10 @@ const ADMIN_EN = {
   ...adminDipickV2StoresMessages.en,
   ...adminDipickV2OrdersMessages.en,
   ...adminDipickV2FeesMessages.en,
+  ...adminDipickFinalAMessages.en,
+  ...adminDipickFinalBMessages.en,
+  ...adminDipickFinalCMessages.en,
+  ...adminDipickFinalDMessages.en,
   ...adminFinanceConsistencyMessages.en,
   ...adminMessengerContactsMessages.en,
   ...adminActionQueueMessages.en,

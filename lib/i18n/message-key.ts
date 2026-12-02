@@ -99,6 +99,10 @@ import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
 import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
 import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
 import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
+import { adminDipickFinalAMessages } from "./catalog/admin-dipick-final-a";
+import { adminDipickFinalBMessages } from "./catalog/admin-dipick-final-b";
+import { adminDipickFinalCMessages } from "./catalog/admin-dipick-final-c";
+import { adminDipickFinalDMessages } from "./catalog/admin-dipick-final-d";
 import { adminFinanceConsistencyMessages } from "./catalog/admin-finance-consistency";
 import { adminMessengerContactsMessages } from "./catalog/admin-messenger-contacts";
 import { communityMessengerContactsMessages } from "./catalog/community-messenger-contacts";
@@ -331,6 +335,10 @@ export type MessageKey =
   | KeyOf<typeof adminDipickV2StoresMessages.ko>
   | KeyOf<typeof adminDipickV2OrdersMessages.ko>
   | KeyOf<typeof adminDipickV2FeesMessages.ko>
+  | KeyOf<typeof adminDipickFinalAMessages.ko>
+  | KeyOf<typeof adminDipickFinalBMessages.ko>
+  | KeyOf<typeof adminDipickFinalCMessages.ko>
+  | KeyOf<typeof adminDipickFinalDMessages.ko>
   | KeyOf<typeof adminFinanceConsistencyMessages.ko>
   | KeyOf<typeof adminMessengerContactsMessages.ko>
   | KeyOf<typeof communityMessengerContactsMessages.ko>
@@ -504,6 +512,10 @@ type EnMessageKey =
   | KeyOf<typeof adminDipickV2StoresMessages.en>
   | KeyOf<typeof adminDipickV2OrdersMessages.en>
   | KeyOf<typeof adminDipickV2FeesMessages.en>
+  | KeyOf<typeof adminDipickFinalAMessages.en>
+  | KeyOf<typeof adminDipickFinalBMessages.en>
+  | KeyOf<typeof adminDipickFinalCMessages.en>
+  | KeyOf<typeof adminDipickFinalDMessages.en>
   | KeyOf<typeof adminFinanceConsistencyMessages.en>
   | KeyOf<typeof adminMessengerContactsMessages.en>
   | KeyOf<typeof communityMessengerContactsMessages.en>
