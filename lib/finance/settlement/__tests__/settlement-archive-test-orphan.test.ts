@@ -51,10 +51,13 @@ describe("결제·정산 — 12-02 재감사 결함 수정 (DB 20271202170000)",
     expect(FIX).toMatch(/create or replace function public\.admin_finance_arch[\s\S]*?language sql/);
   });
 
-  it("회원 장부는 회원 1명 조회 때 색인을 쓰도록 원장을 미리 다 읽지 않는다 · 운영 상품권은 보이는 매장만", () => {
+  it("회원 장부는 원장을 한 번만 읽고 회원 1명이면 그 회원 줄만 · 상품권은 매장마다 함수를 부르지 않는다", () => {
     const led = FIX.slice(FIX.indexOf("create or replace function public.admin_finance_member_ledger("));
-    expect(led.slice(0, led.indexOf("$$;"))).not.toContain("as materialized");
-    expect(FIX).toContain("else public.gift_certificate_store_revenue_available(r.store_id) end");
+    const body = led.slice(0, led.indexOf("$$;"));
+    expect(body).toContain("where p_user_id is not null and l.user_id = p_user_id");
+    expect(body.match(/admin_finance_src_point_ledger\(/g)?.length).toBe(2);
+    expect(FIX).not.toContain("gift_certificate_store_revenue_available(sc.id)");
+    expect(FIX).not.toContain("gift_certificate_store_revenue_available(r.store_id)");
   });
 
   it("근거 끊김은 uuid 로 비교(색인) · 보관 기록 화면은 보관된 신청 원본도 본다", () => {

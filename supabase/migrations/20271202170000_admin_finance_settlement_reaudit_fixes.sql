@@ -3,10 +3,10 @@
 --    (12-02 조회: 12개 표 모두 행 수 = id 수 · 이후 겹치는 백업이 생겨도 두 번 세지 않는다)
 -- 2) 근거 끊김: id 를 글자로 바꿔 비교(색인 못 씀) → uuid 로 비교. 보관 기록 화면에서는 신청 원본이 보관 기록에 있으면 끊김 아님
 --    (광고 줄 105 중 88 이 보관 기록에 원본 있음).
--- 3) 상품권 지급 가능액을 매장마다 따로 계산(보관 기록은 매장마다 압축본 2개 다시 풂) → 한 번에 매장별 계산.
+-- 3) 상품권 지급 가능액을 매장마다 따로 계산(운영 105번 함수 호출 · 보관 기록은 매장마다 압축본 2개 다시 풂) → 매장별 한 번에.
 -- 4) 매장 주문 정산서가 주문 계산을 두 번 → 한 번. 매장 운영 정보 주문 3번 읽기 → 1번.
 -- 5) 쿠폰 금액에 되돌린 쿠폰이 섞임 → 되돌리지 않은 것만 (되돌림 표시는 그대로).
--- 6) 회원 목록이 포인트 원장을 3번 읽음 → 한 번 읽어 재사용 (회원 장부는 회원 1명 조회 때 색인을 쓰도록 그대로 둠).
+-- 6) 회원 장부·목록이 포인트 원장을 2~3번 읽음 → 한 번 읽어 재사용 (회원 1명이면 색인으로 그 회원 줄만).
 
 create or replace function public.admin_finance_arch(p_row anyelement, p_table text)
 returns setof anyelement
@@ -52,7 +52,8 @@ as $$
   from k;
 $$;
 
--- 매장별 상품권 지급 가능액 (보관 기록 전용) — 운영 현재는 화면에 보이는 매장만 운영 함수로 1곳씩
+-- 매장별 상품권 지급 가능액 — 운영 함수 gift_certificate_store_revenue_available 와 같은 식(항목·GREATEST 0)을 매장별로 한 번에.
+-- 운영 현재·보관 기록 같은 식 (매장마다 함수를 부르지 않는다)
 create or replace function public.admin_finance_gift_available_set(p_archive boolean default false)
 returns table (store_id uuid, available integer)
 language sql
@@ -63,15 +64,14 @@ as $$
   select s.id, greatest(0, coalesce(r.amt, 0) - coalesce(c.amt, 0))::integer
     from public.stores s
     left join (select x.store_id, sum(x.amount)::integer as amt
-                 from public.admin_finance_src_gift_certificate_revenue_ledger(true) x
+                 from public.admin_finance_src_gift_certificate_revenue_ledger(p_archive) x
                 where x.entry_type in ('REVENUE_AVAILABLE', 'CONVERSION_APPROVE', 'REVERSED', 'RECOGNITION_CORRECTION',
                                        'CASH_OUT_HOLD', 'CASH_OUT_RELEASE', 'CASH_OUT_PAID', 'PAYOUT_PAID')
                 group by x.store_id) r on r.store_id = s.id
     left join (select x.store_id, sum(x.amount)::integer as amt
-                 from public.admin_finance_src_gift_certificate_conversion_requests(true) x
+                 from public.admin_finance_src_gift_certificate_conversion_requests(p_archive) x
                 where x.status = 'REQUESTED'
-                group by x.store_id) c on c.store_id = s.id
-   where coalesce(p_archive, false);
+                group by x.store_id) c on c.store_id = s.id;
 $$;
 
 create or replace function public.admin_finance_store_order_facts(p_from date, p_to date, p_store_id uuid, p_archive boolean default false)
@@ -194,13 +194,19 @@ as $$
            case when p_to is null then null::timestamptz else ((p_to + 1)::timestamp at time zone 'Asia/Manila') end as t1,
            coalesce(p_include_test, false) as inc
   ),
+  -- 원장은 한 번만 읽는다(기간 장부 + 지금 잔액). 회원 1명이면 색인으로 그 회원 줄만.
+  src as materialized (
+    select l.* from public.admin_finance_src_point_ledger(p_archive) l where p_user_id is not null and l.user_id = p_user_id
+    union all
+    select l.* from public.admin_finance_src_point_ledger(p_archive) l where p_user_id is null
+  ),
   pl as (
     select l.user_id, l.amount::bigint as amount,
            public.admin_finance_point_category(l.entry_type, l.related_type) as cat,
            case when public.admin_finance_point_orphan(l.related_type, l.related_id, p_archive) then 1 else 0 end as orphan_n,
            date_trunc(prm.unit, l.created_at at time zone 'Asia/Manila')::date as b
-      from public.admin_finance_src_point_ledger(p_archive) l cross join prm
-     where (p_user_id is null or l.user_id = p_user_id)
+      from src l cross join prm
+     where true
        and (prm.t0 is null or l.created_at >= prm.t0)
        and (prm.t1 is null or l.created_at < prm.t1)
        and (prm.inc or public.admin_finance_point_category(l.entry_type, l.related_type) <> 'test')
@@ -262,8 +268,7 @@ as $$
     'unit', (select unit from prm),
     'total_buckets', (select count(*) from agg where is_total = 0),
     'totals', coalesce((select to_jsonb(t) - 'is_total' - 'b' from agg t where t.is_total = 1), '{}'::jsonb),
-    'balance', (select coalesce(sum(l.amount), 0)::bigint from public.admin_finance_src_point_ledger(p_archive) l
-                 where p_user_id is null or l.user_id = p_user_id),
+    'balance', (select coalesce(sum(l.amount), 0)::bigint from src l),
     'member', case when p_user_id is null then null else (
       select jsonb_build_object(
         'id', p.id,
@@ -496,11 +501,8 @@ as $$
     'totals', coalesce((select to_jsonb(t) - 'is_total' - 'b' from agg t where t.is_total = 1), '{}'::jsonb),
     'store_count', (select count(*) from scope),
     -- 상품권 정산 대기 = 지금 지급 가능액(기간 무관 · 운영 함수 gift_certificate_store_revenue_available 합)
-    'gift_payable', case when coalesce(p_archive, false)
-                      then (select coalesce(sum(g.available), 0)::bigint from public.admin_finance_gift_available_set(true) g
-                             where g.store_id in (select id from scope))
-                      else (select coalesce(sum(public.gift_certificate_store_revenue_available(sc.id)), 0)::bigint from scope sc)
-                    end,
+    'gift_payable', (select coalesce(sum(g.available), 0)::bigint from public.admin_finance_gift_available_set(p_archive) g
+                      where g.store_id in (select id from scope)),
     -- 지금 잔액(기간 무관): Cash = 센타보, Coin = Coin
     'cash_minor', (select coalesce(sum(ca.balance_minor), 0)::bigint
                      from public.admin_finance_src_business_cash_accounts(p_archive) ca where ca.store_id in (select id from scope)),
@@ -605,9 +607,7 @@ as $$
   select jsonb_build_object(
     'total', (select count(*) from base),
     'rows', coalesce((
-      select jsonb_agg(to_jsonb(r) || jsonb_build_object('gift_payable',
-                         case when coalesce(p_archive, false) then coalesce(g.available, 0)
-                              else public.gift_certificate_store_revenue_available(r.store_id) end)
+      select jsonb_agg(to_jsonb(r) || jsonb_build_object('gift_payable', coalesce(g.available, 0))
                        order by r.sales desc, r.done_count desc, r.name, r.store_id)
         from page r
         left join public.admin_finance_gift_available_set(p_archive) g on g.store_id = r.store_id
