@@ -147,8 +147,18 @@ describe("이번 실행에 본 이벤트 읽기 — 이벤트로 가는 팝업�
     // 이벤트 연결이 아니면 본 이벤트가 있어도 걸러지지 않는다 → 읽지 않아도 결과 같음
     expect(isPopupCandidateCoordinatedAway({ ctaType: "internal_page", ctaTarget: "/market", href: "/market", coordinatedEventIds: new Set([ev]) })).toBe(false);
   });
-  it("resolve 라우트가 후보에 이벤트 연결이 있을 때만 읽는다 (구조 확인)", () => {
-    const src = readFileSync(join(process.cwd(), "app/api/platform-popup/resolve/route.ts"), "utf8");
-    expect(src).toContain("const coordinatedEventIds = needsVisitedEvents");
+  it("후보에 이벤트 연결이 있을 때만 읽는다 — 이동 대상·외부 주소 둘 다 본다 (재감사)", async () => {
+    const { popupCandidatesNeedVisitedEvents } = await import("@/lib/platform-popup/visited-events-need");
+    const ev = "11111111-1111-4111-8111-111111111111";
+    expect(popupCandidatesNeedVisitedEvents([{ ctaType: "internal_page", ctaTarget: "/market", externalUrl: null }])).toBe(false);
+    expect(popupCandidatesNeedVisitedEvents([{ ctaType: "internal_page", ctaTarget: `/events/${ev}`, externalUrl: null }])).toBe(true);
+    expect(popupCandidatesNeedVisitedEvents([{ ctaType: "internal_page", ctaTarget: "", externalUrl: `/events/${ev}` }])).toBe(true);
+    expect(popupCandidatesNeedVisitedEvents([{ ctaType: "event_detail", ctaTarget: ev, externalUrl: null }])).toBe(true);
+  });
+  it("팝업·PTR 라우트가 같은 판정을 쓴다 · 출시 전 초기화도 캐시를 비운다 (구조 확인)", () => {
+    const read = (f: string) => readFileSync(join(process.cwd(), f), "utf8");
+    expect(read("app/api/platform-popup/resolve/route.ts")).toContain("popupCandidatesNeedVisitedEvents(candidates)");
+    expect(read("app/api/platform-popup/ptr-reveal/route.ts")).toContain("popupCandidatesNeedVisitedEvents(candidates)");
+    expect(read("lib/admin/prelaunch-reset/execute.ts")).toContain("invalidatePlatformPopupCatalog();");
   });
 });

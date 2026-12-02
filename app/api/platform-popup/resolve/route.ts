@@ -13,7 +13,7 @@ import type { PlatformPopupPresentationWinner } from "@/lib/platform-popup/popup
 import { resolveFirstPresentablePopupCandidate } from "@/lib/platform-popup/resolve-first-presentable";
 import { loadSessionCoordinatedEventIds } from "@/lib/platform-promotion-lifecycle/load-content-visits";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
-import { extractEventIdFromPopupCta } from "@/lib/platform-promotion-lifecycle/content-visit-contract";
+import { popupCandidatesNeedVisitedEvents } from "@/lib/platform-popup/visited-events-need";
 import { loadPlatformPopupEntryPolicyCached } from "@/lib/platform-popup/entry-policy-server";
 import {
   loadPlatformPopupExpiringCoupons,
@@ -102,9 +102,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   // 요청 예산(광고 감사 2026-12-01 후속): 「이번 실행에 이미 본 이벤트」는 이벤트로 가는 팝업만 거른다
   // (`isPopupCandidateCoordinatedAway`) — 그런 후보가 없으면 읽지 않는다(결과 같음 · 운영 12-02 진행 중 팝업 4개 모두 해당 없음).
-  const needsVisitedEvents = candidates.some((c) =>
-    Boolean(extractEventIdFromPopupCta({ ctaType: c.ctaType, ctaTarget: c.ctaTarget, href: c.ctaTarget }))
-  );
+  const needsVisitedEvents = popupCandidatesNeedVisitedEvents(candidates);
   const coordinatedEventIds = needsVisitedEvents
     ? await loadSessionCoordinatedEventIds(sb, {
         sessionKey,

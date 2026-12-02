@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin/data-reset/chat-reset-policy";
 import { invalidateAllPostDetailSharedCaches } from "@/lib/posts/post-detail-shared-cache.server";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export type ExecutePrelaunchResetInput = {
   sb: SupabaseClient;
@@ -250,6 +251,8 @@ export async function executePrelaunchReset(
         if (error) throw new Error(error.message);
         dbDeleted.platform_popup_campaigns =
           (dbDeleted.platform_popup_campaigns ?? 0) + (count ?? 0);
+        // 광고 감사 2026-12-01 후속: 지운 팝업이 고객 조회 공유 캐시에 남지 않게
+        invalidatePlatformPopupCatalog();
       }
       if (step.table === "platform_popup_owner_requests") {
         if (step.id === "db_popup_requests" && plan.selector.popupRequestIds.length) {
