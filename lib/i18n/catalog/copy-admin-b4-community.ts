@@ -179,7 +179,7 @@ export const copyAdminB4CommunityMessages = {
     admin_community_dash_recent_reports: "최근 신고",
     admin_community_dash_report_inbox: "신고 처리함",
     admin_community_dash_shortcuts: "운영 바로가기",
-    admin_community_kit_imported: "외부 수집",
+    admin_community_kit_imported: "가져온 글",
     admin_community_kit_source: "출처: {name}",
     admin_community_kit_ops_team: "DIBAY 운영팀",
     admin_community_kit_reason: "사유: {reason}",

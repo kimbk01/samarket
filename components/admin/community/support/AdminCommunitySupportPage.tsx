@@ -212,7 +212,9 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
       }
       description={
         appeal
-          ? t("admin_community_support_desc_appeal")
+          ? trade
+            ? t("admin_community_support_desc_appeal")
+            : t("admin_community_support_desc_appeal_community")
           : trade
             ? t("admin_community_support_desc_trade")
             : t("admin_community_support_desc_community")

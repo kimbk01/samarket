@@ -183,7 +183,12 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
     try {
       const q = new URLSearchParams(query);
       q.set("lang", lang);
-      if (lockedDomain) q.set("domain", lockedDomain);
+      if (lockedDomain) {
+        q.set("domain", lockedDomain);
+        // 범위판 밖 종류(주소 `group=`)는 무시 — 선택 표시(「전체」)와 목록을 맞춘다
+        const g = q.get("group");
+        if (g && !ADS_CONSOLE_LOCKED_DOMAIN_GROUPS[lockedDomain].includes(g)) q.delete("group");
+      }
       const res = await fetch(`/api/admin/ads-console/list?${q.toString()}`, {
         credentials: "include",
         cache: "no-store",

@@ -88,12 +88,15 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   const groupParam = sp.get("group");
   const kindParam = sp.get("kind");
   const classParam = sp.get("class");
+  // 범위판 밖 종류(주소 `group=`)는 무시 — 선택 칩과 목록을 맞춘다
+  const lockedGroupParam =
+    lockedDomain && groupParam && !ADS_CONSOLE_LOCKED_DOMAIN_GROUPS[lockedDomain].includes(groupParam) ? null : groupParam;
   const { group, kind, advertiserClass } = useMemo(
     () =>
       parseApprovalFilterParams((key) =>
-        key === "group" ? groupParam : key === "kind" ? kindParam : key === "class" ? classParam : null
+        key === "group" ? lockedGroupParam : key === "kind" ? kindParam : key === "class" ? classParam : null
       ),
-    [groupParam, kindParam, classParam]
+    [lockedGroupParam, kindParam, classParam]
   );
   const domain = lockedDomain ?? parseAdsConsoleDomainParam(sp.get("domain"));
   const [items, setItems] = useState<ApprovalRow[] | null>(null);
