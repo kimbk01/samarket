@@ -7,7 +7,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const TABS = ["risk", "sla", "riders", "settlements", "incidents"] as const;
-const FOCUS = ["all", "critical", "sla", "rider_issues", "settlements", "refund", "attention", "mine"] as const;
+/** 「settlements」 포커스(레거시 보류 정산 행)는 받지 않는다 — 정산-3 · store_settlements 생성 중단. 들어오면 all. */
+const FOCUS = ["all", "critical", "sla", "rider_issues", "refund", "attention", "mine"] as const;
 const GROUPS = ["none", "store", "rider", "region"] as const;
 
 function pick<T extends string>(raw: string | null, allowed: readonly T[], fallback: T): T {
@@ -21,7 +22,7 @@ function isMissingFunction(msg: string): boolean {
 
 /**
  * GET — 실시간 상황판 큐 (R7 서버 페이지네이션).
- * `admin_ops_console_queue_page` 가 여러 출처(SLA·ETA 초과·미배정·장시간 배달·보류 정산·환불 요청·긴급 표시)를
+ * `admin_ops_console_queue_page` 가 여러 출처(SLA·ETA 초과·미배정·장시간 배달·환불 요청·긴급 표시)를
  * 주문 단위로 DB 에서 합치고, 우선순위 점수·포커스·그룹 정렬·limit/offset·정확한 total 을 계산한다.
  * 쿼리: tab · focus · group · limit(≤100) · offset. 「내 담당」 기준 = 로그인 관리자.
  */

@@ -3,6 +3,13 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { loadActorLabels } from "@/lib/admin-business/load-store-hub-summary";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
+import {
+  ADMIN_STORE_REPORT_REASONS,
+  ADMIN_STORE_REPORT_STATUSES,
+  adminStoreIdsMatchingName,
+  adminStoreModerationSearchOr,
+  parseAdminStoreModerationListFilters,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,8 +21,8 @@ export const dynamic = "force-dynamic";
  * - `focus_position=<신고 id>` → `{ position }` (같은 정렬·매장 필터에서 앞선 건수, 없으면 null) — 딥링크 강조용.
  */
 export async function GET(req: NextRequest) {
-  // RS-04: 매장·상품 신고 목록 = 신고 키 `reports` (신고 처리 PATCH 는 `business`)
-  const gate = await requireAdminPermission("reports");
+  // 감사 v2 매장-10: 보기·처리 같은 권한 — 매장·상품 신고 목록도 처리 PATCH 와 같은 `business` 키
+  const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
 
   const sb = tryGetSupabaseForStores();
@@ -24,8 +31,16 @@ export async function GET(req: NextRequest) {
   }
 
   const storeIdFilter = req.nextUrl.searchParams.get("store_id")?.trim() || "";
-  /** `status=open` = 관리자 처리 대기(처리 대기 카드 숫자와 같은 조건). 없거나 다른 값 = 전체 (예전 호출자 호환). */
-  const statusFilter = req.nextUrl.searchParams.get("status")?.trim() === "open" ? "open" : "";
+  /**
+   * `status=open` = 관리자 처리 대기(처리 대기 카드 숫자와 같은 조건). 감사 v2 매장-8: actioned·dismissed 도 거른다.
+   * 없거나 다른 값 = 전체 (예전 호출자 호환). `reason`·`from`/`to`(필리핀 날짜)·`q`(매장 이름·신고 내용).
+   */
+  const f = parseAdminStoreModerationListFilters(req.nextUrl.searchParams, {
+    statuses: ADMIN_STORE_REPORT_STATUSES,
+    extraKey: "reason",
+    extras: ADMIN_STORE_REPORT_REASONS,
+  });
+  const statusFilter = f.status;
 
   // 딥링크 강조 신고의 목록 위치 — 같은 정렬(최신순 · id 내림)·같은 매장 필터에서 앞에 있는 건수.
   // 화면이 이 위치로 쪽을 옮겨 첫 쪽 밖 신고도 강조한다 (예전 400건 목록과 같은 동작).
@@ -34,11 +49,14 @@ export async function GET(req: NextRequest) {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(focusId)) {
       return NextResponse.json({ ok: true, position: null });
     }
-    const { data: target, error: tErr } = await sb
-      .from("store_reports")
-      .select("id, created_at, store_id, status")
-      .eq("id", focusId)
-      .maybeSingle();
+    // 목록과 같은 거름(사유·기간·검색)을 그대로 적용 — 거름 밖 신고면 위치 없음 (DIPICK 감사 v2 재감사)
+    const searchOr = f.q ? adminStoreModerationSearchOr(f.q, ["message"], await adminStoreIdsMatchingName(sb, f.q)) : null;
+    let tq = sb.from("store_reports").select("id, created_at, store_id, status").eq("id", focusId);
+    if (f.extra) tq = tq.eq("reason_type", f.extra);
+    if (f.fromIso) tq = tq.gte("created_at", f.fromIso);
+    if (f.toIso) tq = tq.lt("created_at", f.toIso);
+    if (searchOr) tq = tq.or(searchOr);
+    const { data: target, error: tErr } = await tq.maybeSingle();
     if (tErr) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
     if (
       !target ||
@@ -54,7 +72,10 @@ export async function GET(req: NextRequest) {
       .or(`created_at.gt.${at},and(created_at.eq.${at},id.gt.${focusId})`);
     if (storeIdFilter) pq = pq.eq("store_id", storeIdFilter);
     if (statusFilter) pq = pq.eq("status", statusFilter);
-    const { count, error: pErr } = await pq;
+    if (f.extra) pq = pq.eq("reason_type", f.extra);
+    if (f.fromIso) pq = pq.gte("created_at", f.fromIso);
+    if (f.toIso) pq = pq.lt("created_at", f.toIso);
+    const { count, error: pErr } = await (searchOr ? pq.or(searchOr) : pq);
     if (pErr) return NextResponse.json({ ok: false, error: "load_failed" }, { status: 500 });
     return NextResponse.json({ ok: true, position: count ?? 0 });
   }
@@ -75,6 +96,10 @@ export async function GET(req: NextRequest) {
   if (statusFilter) {
     q = q.eq("status", statusFilter);
   }
+  if (f.extra) q = q.eq("reason_type", f.extra);
+  if (f.fromIso) q = q.gte("created_at", f.fromIso);
+  if (f.toIso) q = q.lt("created_at", f.toIso);
+  if (f.q) q = q.or(adminStoreModerationSearchOr(f.q, ["message"], await adminStoreIdsMatchingName(sb, f.q)));
   q = page ? q.order("id", { ascending: false }).range(...deliveryListRange(page)) : q.limit(400);
 
   const { data: rows, error, count } = await q;

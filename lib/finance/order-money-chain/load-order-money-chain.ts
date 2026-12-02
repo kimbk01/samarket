@@ -22,11 +22,39 @@ function phpFromMinor(minor: number): number {
   return Math.trunc(minor) / 100;
 }
 
+const ORDER_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 주문-2 (DIPICK 어드민 감사 v2): 입력이 주문 ID(uuid)가 아니면 주문번호로 **정확히** 찾는다.
+ * 사장님 경로(`forOwnerStoreId`)·매장 선택(`storeId`)이 있으면 그 매장 주문만. 같은 번호가 2건 이상이면 찾지 않는다(null).
+ */
+async function resolveOrderIdByOrderNo(
+  sb: SupabaseClient,
+  orderNo: string,
+  storeId: string | null
+): Promise<string | null> {
+  let q = sb.from("store_orders").select("id").eq("order_no", orderNo);
+  if (storeId) q = q.eq("store_id", storeId);
+  const { data, error } = await q.limit(2);
+  if (error || !Array.isArray(data) || data.length !== 1) return null;
+  const id = String((data[0] as { id?: string }).id ?? "").trim();
+  return id || null;
+}
+
 export async function loadOrderMoneyChain(
   sb: SupabaseClient,
-  input: { orderId: string; forOwnerStoreId?: string | null }
+  input: {
+    /** 주문 ID(uuid) 또는 주문번호 */
+    orderId: string;
+    forOwnerStoreId?: string | null;
+    /** 관리자 매장 선택 — 주문번호 조회를 그 매장으로 좁히고, 다른 매장 주문이면 찾지 않는다. */
+    storeId?: string | null;
+  }
 ): Promise<OrderMoneyChain | null> {
-  const orderId = input.orderId.trim();
+  const raw = input.orderId.trim();
+  if (!raw) return null;
+  const scopeStoreId = input.forOwnerStoreId?.trim() || input.storeId?.trim() || null;
+  const orderId = ORDER_UUID_RE.test(raw) ? raw : await resolveOrderIdByOrderNo(sb, raw, scopeStoreId);
   if (!orderId) return null;
 
   const { data: order } = await sb
@@ -39,7 +67,7 @@ export async function loadOrderMoneyChain(
   if (!order) return null;
 
   const storeId = String((order as { store_id?: string }).store_id ?? "").trim();
-  if (input.forOwnerStoreId && input.forOwnerStoreId.trim() !== storeId) {
+  if (scopeStoreId && scopeStoreId !== storeId) {
     return null;
   }
 

@@ -14,13 +14,11 @@ import type {
   BusinessCcOwner,
   BusinessCcSalesPermission,
 } from "@/lib/admin-business/load-business-control-center-detail";
-import {
-  businessOpsOpenLabelKey,
-  businessOpsSettlementLabelKey,
-} from "@/lib/admin-business/business-ops-presentation";
+import { businessOpsOpenLabelKey } from "@/lib/admin-business/business-ops-presentation";
 import {
   businessCcAdvertisingHref,
   businessCcCashChargesHref,
+  businessCcCouponsHref,
   businessCcFinancialStatementHref,
   businessCcInquiriesHref,
   businessCcOrdersByStoreHref,
@@ -131,7 +129,9 @@ export function AdminBusinessOpsIdentityHeader({
 }) {
   const { t, language } = useI18n();
   const approved = store.approval_status === "approved";
-  const orderable = ops.openKind === "open";
+  /** 감사 v2 매장-5: 판매 권한이 없으면 영업 중이어도 주문 불가 — 「주문 가능」과 「판매 승인 대기」를 함께 보이지 않는다 */
+  const salesBlocked = Boolean(sales && !sales.allowed_to_sell);
+  const orderable = ops.openKind === "open" && !salesBlocked;
   const deliveryOk = delivery.deliveryAvailable === true;
   const settleOk = ops.settlementKind === "ok";
   const meta = [ops.categoryName, ops.regionLine].filter(Boolean).join(" · ");
@@ -180,11 +180,19 @@ export function AdminBusinessOpsIdentityHeader({
               >
                 {t(businessOpsOpenLabelKey(ops.openKind))}
               </Badge>
-              <Badge tone={orderable ? "ok" : "warn"}>
-                {orderable
-                  ? t("admin_biz_ops_badge_orderable")
-                  : t("admin_biz_ops_badge_not_orderable")}
-              </Badge>
+              {salesBlocked ? (
+                <Badge tone="bad">
+                  {t("admin_dipick_v2_store_order_unavailable_sales", {
+                    status: salesBlockedLabel(sales, language !== "en"),
+                  })}
+                </Badge>
+              ) : (
+                <Badge tone={orderable ? "ok" : "warn"}>
+                  {orderable
+                    ? t("admin_biz_ops_badge_orderable")
+                    : t("admin_biz_ops_badge_not_orderable")}
+                </Badge>
+              )}
               <Badge tone={deliveryOk ? "ok" : "warn"}>
                 {deliveryOk
                   ? t("admin_biz_ops_badge_delivery")
@@ -195,9 +203,6 @@ export function AdminBusinessOpsIdentityHeader({
                   ? t("admin_biz_ops_badge_settle_ok")
                   : t("admin_biz_ops_badge_settle_issue")}
               </Badge>
-              {sales && !sales.allowed_to_sell ? (
-                <Badge tone="bad">{salesBlockedLabel(sales, language !== "en")}</Badge>
-              ) : null}
             </div>
           </div>
         </div>
@@ -359,15 +364,18 @@ export function AdminBusinessOpsOverviewGrid({
         </div>
       </StatCard>
 
+      {/* 감사 v2 정산-4: 매장 정산(지급)은 없다 — 수수료 기준(미납 건수)으로 보인다 */}
       <StatCard
-        title={t("admin_biz_ops_card_settlement")}
+        title={t("admin_r4a_hub_fee_title")}
         footer={
           <Link href={businessCcSettlementsHref(storeId)} className={linkClass}>
-            {t("admin_biz_cta_settlements")}
+            {t("admin_r4a_hub_fee_open")}
           </Link>
         }
       >
-        <div className="font-semibold">{t(businessOpsSettlementLabelKey(ops.settlementKind))}</div>
+        <div className={sc.outstanding > 0 ? "font-semibold text-sam-danger" : "font-semibold"}>
+          {t("admin_dipick_v2_store_fee_unpaid", { n: String(sc.outstanding) })}
+        </div>
         <div className="text-sam-muted">
           {t("admin_biz_ops_settle_counts", {
             c: String(sc.charged),
@@ -377,30 +385,19 @@ export function AdminBusinessOpsOverviewGrid({
         </div>
       </StatCard>
 
-      <StatCard
-        title={t("admin_biz_ops_card_credit")}
-        footer={
-          <Link href={businessCcPointsHref(storeId)} className={linkClass}>
-            {t("admin_biz_cta_points")}
-          </Link>
-        }
-      >
-        <div className="text-[20px] font-bold tabular-nums">
-          {ops.pointBalance == null
-            ? "—"
-            : t("admin_biz_ops_credit_balance", { n: formatAdminNumber(ops.pointBalance) })}
-        </div>
-        {ops.recentPointCredit != null ? (
-          <div className="text-sam-success">
-            {t("admin_biz_ops_credit_recent_plus", { n: String(ops.recentPointCredit) })}
-          </div>
-        ) : null}
-        {ops.recentPointDebit != null ? (
-          <div className="text-sam-muted">
-            {t("admin_biz_ops_credit_recent_minus", { n: String(ops.recentPointDebit) })}
-          </div>
-        ) : null}
-      </StatCard>
+      {/* 감사 v2 정산-4·용어: 옛 포인트(「이전 매장 운영 원장」) 카드 대신 Coin 잔액 (값을 못 읽으면 카드 없음) */}
+      {ops.pointBalance != null ? (
+        <StatCard
+          title={t("admin_dipick_v2_store_card_coin")}
+          footer={
+            <Link href={businessCcPointsHref(storeId)} className={linkClass}>
+              {t("admin_biz_coin_transactions")}
+            </Link>
+          }
+        >
+          <div className="text-[20px] font-bold tabular-nums">{formatAdminNumber(ops.pointBalance)}</div>
+        </StatCard>
+      ) : null}
 
       <StatCard
         title={t("admin_biz_ops_card_products")}
@@ -475,6 +472,9 @@ export function AdminBusinessOpsOverviewGrid({
               data-store-hub-ads="1"
             >
               {t("admin_biz_store_ads")}
+            </Link>
+            <Link href={businessCcCouponsHref(storeId)} className={linkClass} data-store-hub-coupons="1">
+              {t("admin_dipick_v2_store_cta_coupons")}
             </Link>
             <Link href={businessCcPartnerHref()} className={linkClass} data-store-hub-partner="1">
               {t("admin_biz_partner")}

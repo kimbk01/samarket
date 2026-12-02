@@ -24,20 +24,24 @@ import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { confirmAdminAction, type AdminConfirmLevel } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
+import { ADMIN_STORE_PRODUCTS_REVIEW_PENDING_STATUS } from "@/lib/admin-business/admin-store-moderation-list";
 
-/** 상품 조치 확인 등급(동작 표)·문구 — 차단/숨김(sanction)·검수 승인(approve)·검수 반려(reject) = L2(사유 → reason·memo), 나머지 L1. */
+/**
+ * 상품 조치 확인 등급(동작 표)·문구 — 차단/숨김(sanction)·검수 승인(approve)·검수 반려(reject) = L2(사유 → reason·memo), 나머지 L1.
+ * 문구는 카탈로그 키 (감사 v2 매장-7 — 코드 안 한국어 금지).
+ */
 const PRODUCT_ACTIONS: Record<
   string,
-  { level: AdminConfirmLevel; ko: string; en: string; titleKo: string; titleEn: string; destructive?: boolean; okKo: string; okEn: string }
+  { level: AdminConfirmLevel; label: MessageKey; title: MessageKey; ok: MessageKey; destructive?: boolean }
 > = {
-  block: { level: adminActionLevel("sanction"), ko: "차단", en: "Block", titleKo: "이 상품을 판매 차단할까요?", titleEn: "Block this product?", destructive: true, okKo: "상품을 차단했습니다.", okEn: "Product blocked." },
-  hide: { level: adminActionLevel("sanction"), ko: "숨김", en: "Hide", titleKo: "이 상품을 숨길까요?", titleEn: "Hide this product?", destructive: true, okKo: "상품을 숨겼습니다.", okEn: "Product hidden." },
-  sold_out: { level: adminActionLevel("save"), ko: "품절", en: "Sold out", titleKo: "이 상품을 품절로 바꿀까요?", titleEn: "Mark this product sold out?", okKo: "품절로 바꿨습니다.", okEn: "Marked sold out." },
-  activate: { level: adminActionLevel("resume"), ko: "판매 활성", en: "Activate", titleKo: "이 상품을 판매 중으로 바꿀까요?", titleEn: "Put this product on sale?", okKo: "판매 중으로 바꿨습니다.", okEn: "Product activated." },
-  approve_review: { level: adminActionLevel("approve"), ko: "검수 승인", en: "Approve", titleKo: "이 상품 검수를 승인할까요?", titleEn: "Approve this product?", okKo: "검수를 승인했습니다.", okEn: "Review approved." },
-  reject_review: { level: adminActionLevel("reject"), ko: "검수 반려", en: "Reject", titleKo: "이 상품 검수를 반려할까요?", titleEn: "Reject this product?", destructive: true, okKo: "검수를 반려했습니다.", okEn: "Review rejected." },
-  correct_name: { level: adminActionLevel("save"), ko: "저장", en: "Save", titleKo: "상품명을 이렇게 바꿀까요?", titleEn: "Change the product name?", okKo: "상품명을 바꿨습니다.", okEn: "Name updated." },
-  correct_price: { level: adminActionLevel("save"), ko: "저장", en: "Save", titleKo: "가격을 이렇게 바꿀까요?", titleEn: "Change the price?", okKo: "가격을 바꿨습니다.", okEn: "Price updated." },
+  block: { level: adminActionLevel("sanction"), label: "admin_dipick_v2_product_action_block", title: "admin_dipick_v2_product_action_block_title", ok: "admin_dipick_v2_product_action_block_ok", destructive: true },
+  hide: { level: adminActionLevel("sanction"), label: "admin_dipick_v2_product_action_hide", title: "admin_dipick_v2_product_action_hide_title", ok: "admin_dipick_v2_product_action_hide_ok", destructive: true },
+  sold_out: { level: adminActionLevel("save"), label: "admin_dipick_v2_product_action_sold_out", title: "admin_dipick_v2_product_action_sold_out_title", ok: "admin_dipick_v2_product_action_sold_out_ok" },
+  activate: { level: adminActionLevel("resume"), label: "admin_dipick_v2_product_action_activate", title: "admin_dipick_v2_product_action_activate_title", ok: "admin_dipick_v2_product_action_activate_ok" },
+  approve_review: { level: adminActionLevel("approve"), label: "admin_dipick_v2_product_action_approve", title: "admin_dipick_v2_product_action_approve_title", ok: "admin_dipick_v2_product_action_approve_ok" },
+  reject_review: { level: adminActionLevel("reject"), label: "admin_dipick_v2_product_action_reject", title: "admin_dipick_v2_product_action_reject_title", ok: "admin_dipick_v2_product_action_reject_ok", destructive: true },
+  correct_name: { level: adminActionLevel("save"), label: "admin_dipick_v2_product_action_save", title: "admin_dipick_v2_product_action_correct_name_title", ok: "admin_dipick_v2_product_action_correct_name_ok" },
+  correct_price: { level: adminActionLevel("save"), label: "admin_dipick_v2_product_action_save", title: "admin_dipick_v2_product_action_correct_price_title", ok: "admin_dipick_v2_product_action_correct_price_ok" },
 };
 
 type Row = {
@@ -52,12 +56,15 @@ type Row = {
   store: { store_name: string; slug: string } | null;
 };
 
+/** 감사 v2 매장-7: 「검수 대기」 첫 탭 · 「삭제됨」 탭 (사장님이 지운 상품 — 보기만). 상태를 고르지 않으면 삭제됨 제외. */
 const FILTERS: { value: string; labelKey: MessageKey }[] = [
+  { value: ADMIN_STORE_PRODUCTS_REVIEW_PENDING_STATUS, labelKey: "admin_dipick_v2_product_filter_review_pending" },
   { value: "active", labelKey: "admin_stores_product_filter_active" },
   { value: "draft", labelKey: "common_draft" },
   { value: "hidden", labelKey: "common_hidden" },
   { value: "blocked", labelKey: "common_block" },
   { value: "sold_out", labelKey: "admin_stores_product_filter_sold_out" },
+  { value: "deleted", labelKey: "admin_dipick_v2_product_filter_deleted" },
 ];
 
 const PRODUCT_STATUSES = FILTERS.map((f) => f.value);
@@ -121,9 +128,9 @@ export function AdminStoreProductsPage() {
     const confirmed = await confirmAdminAction({
       level: c.level,
       ko,
-      title: ko ? c.titleKo : c.titleEn,
+      title: t(c.title),
       description: [productTitle, detail].filter(Boolean).join("\n") || undefined,
-      confirmLabel: ko ? c.ko : c.en,
+      confirmLabel: t(c.label),
       destructive: c.destructive,
     });
     if (!confirmed.ok) return false;
@@ -153,7 +160,7 @@ export function AdminStoreProductsPage() {
         if (res.status === 409) await load();
         return false;
       }
-      setResult({ ok: true, message: ko ? c.okKo : c.okEn });
+      setResult({ ok: true, message: t(c.ok) });
       await load();
       return true;
     } catch {
@@ -182,6 +189,8 @@ export function AdminStoreProductsPage() {
 
   const actionButtons = (r: Row) => {
     const dis = busyId === r.id;
+    // 「삭제됨」 = 사장님이 지운 상품 — 어드민은 보기만 (감사 v2 매장-7)
+    if (r.product_status === "deleted") return null;
     return (
       <div className="flex flex-wrap gap-2">
         {r.product_status !== "blocked" && (
@@ -319,7 +328,28 @@ export function AdminStoreProductsPage() {
                       <AdminToneBadge tone={rs.tone}>{rs.label}</AdminToneBadge>
                     </td>
                     <td className="px-3 py-2 align-top">
-                      {/* 행 버튼은 「상세」 하나 — 차단·숨김·검수·수정은 상세에서 (행당 2개 이하) */}
+                      {/* 행 버튼 = 「상세」 · 검수 대기 행만 승인·반려를 바로 (감사 v2 매장-7) — 그 외 조치는 상세에서 */}
+                      <div className="flex flex-wrap gap-1.5">
+                      {r.admin_review_status === "pending" && r.product_status !== "deleted" ? (
+                        <>
+                          <AdminActionButton
+                            variant="secondary"
+                            size="sm"
+                            disabled={busyId === r.id}
+                            onClick={() => void run(r.id, r.title, "approve_review")}
+                          >
+                            {t("admin_dipick_v2_product_action_approve")}
+                          </AdminActionButton>
+                          <AdminActionButton
+                            variant="secondary"
+                            size="sm"
+                            disabled={busyId === r.id}
+                            onClick={() => void run(r.id, r.title, "reject_review")}
+                          >
+                            {t("admin_dipick_v2_product_action_reject")}
+                          </AdminActionButton>
+                        </>
+                      ) : null}
                       <AdminActionButton
                         variant="ghost"
                         size="sm"
@@ -330,6 +360,7 @@ export function AdminStoreProductsPage() {
                       >
                         {adminCta("detail", ko)}
                       </AdminActionButton>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -374,7 +405,7 @@ export function AdminStoreProductsPage() {
           </AdminActionButton>
         }
         primaryActions={
-          openRow && openRow.admin_review_status !== "approved" ? (
+          openRow && openRow.admin_review_status !== "approved" && openRow.product_status !== "deleted" ? (
             <AdminActionButton
               variant="primary"
               disabled={busyId === openRow.id}

@@ -229,7 +229,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     priority: "P1_ACTION_REQUIRED",
     rt: "RT_REQUIRED",
     soundEligible: true,
-    requiredPermission: "reports",
+    requiredPermission: "business" /* DIPICK 감사 v2 매장-10: 목록·처리 API 와 같은 키 */,
     listHref: "/admin/store-reports?status=open",
     sidebarMenuKeys: ["store-reports-admin"],
     titleKey: "admin_queue_store_reports_title",

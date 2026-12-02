@@ -172,7 +172,7 @@ function AdminPlatformInquiriesPageInner() {
                   <p className="text-xs text-sam-muted">{r.store_name}</p>
                   {r.store_id ? (
                     <Link
-                      href={`/admin/finance?storeId=${encodeURIComponent(r.store_id)}`}
+                      href={`/admin/finance?tab=store&store=${encodeURIComponent(r.store_id)}`}
                       className="rounded-full border border-sam-border px-2 py-0.5 text-xs text-sam-fg"
                     >
                       {t("admin_platform_inquiry_go_store_finance")}

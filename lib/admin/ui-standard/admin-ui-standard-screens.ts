@@ -132,7 +132,6 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/stores-category-policy",
     "/admin/stores-home-shelves",
     "/admin/stores/application-settings",
-    "/admin/stores/bottom-nav",
     "/admin/stores/orders",
     "/admin/stores/orders/cancellations",
     "/admin/stores/orders/logs",

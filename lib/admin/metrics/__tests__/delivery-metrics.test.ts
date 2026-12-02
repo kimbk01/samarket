@@ -56,10 +56,15 @@ describe("delivery metric definitions (§5)", () => {
   });
 
   it("filters carried in hrefs are ones the target screens read", () => {
-    expect(getDeliveryMetricDefinition("delivery.stores_by_state.open").href).toBe("/admin/business?open=open");
-    expect(getDeliveryMetricDefinition("delivery.stores_by_state.restricted").href).toBe(
-      "/admin/business?restriction=yes"
+    // DIPICK 감사 v2 매장-1: 실매장 기준 숫자 → 같은 기준 목록(`scope=operational`)
+    expect(getDeliveryMetricDefinition("delivery.stores_by_state.open").href).toBe(
+      "/admin/business?scope=operational&open=open"
     );
+    expect(getDeliveryMetricDefinition("delivery.stores_by_state.restricted").href).toBe(
+      "/admin/business?scope=operational&restriction=yes"
+    );
+    expect(read("components/admin/business/AdminBusinessListPage.tsx")).toContain('"scope"');
+    expect(read("lib/admin-business/load-admin-business-list.ts")).toContain('searchParams.get("scope") === "operational"');
     expect(getDeliveryMetricDefinition("delivery.orders_new_today").href).toBe("/admin/stores/orders?period=today");
     expect(getDeliveryMetricDefinition("delivery.auto_actions_failed").href).toBe(
       "/admin/delivery-auto-actions?status=failed"

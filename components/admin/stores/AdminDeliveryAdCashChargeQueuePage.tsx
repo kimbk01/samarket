@@ -487,7 +487,7 @@ export function AdminDeliveryAdCashChargeQueuePage() {
                       t("admin_stores_unnamed_store_see_technical_details")}
                   </p>
                   <Link
-                    href={`/admin/finance?storeId=${encodeURIComponent(r.store_id)}`}
+                    href={`/admin/finance?tab=store&store=${encodeURIComponent(r.store_id)}`}
                     className="mt-1 inline-block text-[12px] font-semibold text-[var(--currency-cash-accent)] hover:underline"
                   >
                     {t("admin_stores_store_finance")}

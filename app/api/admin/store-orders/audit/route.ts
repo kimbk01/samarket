@@ -25,5 +25,5 @@ export async function GET(req: NextRequest) {
     console.error("[admin order audit]", out.message);
     return NextResponse.json({ ok: false, error: out.error }, { status: 500, headers: NO_STORE });
   }
-  return NextResponse.json({ ok: true, page: q.page, page_size: q.pageSize, total: out.total, rows: out.rows }, { headers: NO_STORE });
+  return NextResponse.json({ ok: true, page: q.page, page_size: q.pageSize, total: out.total, rows: out.rows, order_matches_over_limit: out.orderMatchesOverLimit === true }, { headers: NO_STORE });
 }

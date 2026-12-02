@@ -77,7 +77,7 @@ const TABS = [
   { key: "risk", labelKey: "admin_ops_console_tab_risk" },
   { key: "sla", labelKey: "admin_ops_console_tab_sla" },
   { key: "riders", labelKey: "admin_ops_console_tab_riders" },
-  { key: "settlements", labelKey: "admin_ops_console_tab_settlements" },
+  { key: "settlements", labelKey: "admin_dipick_v2_ops_tab_refund_requests" },
   { key: "incidents", labelKey: "admin_ops_console_tab_incidents" },
 ] as const satisfies readonly { key: string; labelKey: MessageKey }[];
 
@@ -86,7 +86,7 @@ type TabKey = (typeof TABS)[number]["key"];
 /**
  * 탭별 큐 출처 (참고 — 실제 합치기·중복 제거·우선순위·페이지는 DB `admin_ops_console_queue_page`):
  * risk = urgent_flagged·sla_attention·eta_overdue·long_delivering·unassigned · sla = sla_attention·eta_overdue ·
- * riders = unassigned·long_delivering · settlements = held_settlements·refund_requested · incidents = sla_attention
+ * riders = unassigned·long_delivering · settlements = refund_requested (DB 키 이름 유지 · 레거시 보류 정산은 화면에서 뺌 — 정산-3) · incidents = sla_attention
  */
 type QueueRow = Record<string, unknown>;
 
@@ -207,10 +207,6 @@ function priorityForOpsRow(row: Record<string, unknown>, t: OpsTranslate): Prior
     score += 120;
     reasons.push(t("admin_ops_console_reason_repeat", { count: repeatFire }));
   }
-  if (field(row, "settlement_id") && field(row, "settlement_status") === "held") {
-    score += 200;
-    reasons.push(t("admin_ops_console_reason_held_settlement"));
-  }
   if (row.needs_admin_attention === true) {
     score += 140;
     reasons.push(t("admin_ops_console_reason_attention"));
@@ -224,7 +220,7 @@ function priorityForOpsRow(row: Record<string, unknown>, t: OpsTranslate): Prior
   return { score, reasons, severity };
 }
 
-type FocusMode = "all" | "critical" | "sla" | "rider_issues" | "settlements" | "refund" | "attention" | "mine";
+type FocusMode = "all" | "critical" | "sla" | "rider_issues" | "refund" | "attention" | "mine";
 type GroupMode = "none" | "store" | "rider" | "region";
 
 type ModalState =
@@ -295,7 +291,8 @@ function PrevAdminNote({ ko, prev }: { ko: boolean; prev: PrevNoteState }) {
   );
 }
 
-const FOCUS_MODES = ["all", "critical", "sla", "rider_issues", "settlements", "refund", "attention", "mine"] as const;
+/** 「정산」 포커스(레거시 보류 정산 행만)는 정산-3 에서 뺐다 — store_settlements 생성 중단·운영 0행. */
+const FOCUS_MODES = ["all", "critical", "sla", "rider_issues", "refund", "attention", "mine"] as const;
 const GROUP_MODES = ["none", "store", "rider", "region"] as const;
 /** 큐 조건 = 주소 (R7) — `tab`(기본 risk)·`focus`(기본 all)·`group`(기본 store). 새로고침·링크 공유 시 유지. */
 const LIST_CONFIG = {
@@ -571,7 +568,6 @@ function AdminOpsConsolePageInner() {
       long_delivering: queueCounts ? Number(queueCounts.long_delivering ?? 0) : null,
       failed_auto_actions: typeof summary?.kpi?.failed_auto_actions === "number" ? summary.kpi.failed_auto_actions : null,
       pending_approvals: typeof summary?.kpi?.pending_approvals === "number" ? summary.kpi.pending_approvals : null,
-      held_settlements: p ? p.kpis.held_settlements_count : null,
       cron_health_age_seconds: cronAge,
     };
   }, [ops, summary, queueCounts]);
@@ -644,7 +640,6 @@ function AdminOpsConsolePageInner() {
     if (k === "critical") return t("admin_ops_console_focus_critical");
     if (k === "sla") return t("admin_ops_console_focus_sla");
     if (k === "rider_issues") return t("admin_ops_console_focus_rider");
-    if (k === "settlements") return t("admin_ops_console_focus_settlements");
     if (k === "refund") return t("admin_ops_console_focus_refund");
     if (k === "attention") return t("admin_ops_console_focus_attention");
     return t("admin_ops_console_focus_mine");
@@ -675,7 +670,6 @@ function AdminOpsConsolePageInner() {
     { labelKey: "admin_ops_console_kpi_long_delivering", value: showNum(kpis.long_delivering) },
     { labelKey: "admin_ops_console_kpi_failed_auto", value: showNum(kpis.failed_auto_actions), href: failedHref },
     { labelKey: "admin_ops_console_kpi_pending_appr", value: showNum(kpis.pending_approvals), href: pendingHref },
-    { labelKey: "admin_ops_console_kpi_held_settlements", value: showNum(kpis.held_settlements) },
     {
       labelKey: "admin_ops_console_kpi_cron_health",
       value:
@@ -913,7 +907,6 @@ function AdminOpsConsolePageInner() {
                       const orderNo = field(row, "order_no", "orderNo") || t("admin_ops_console_no_order_no");
                       const storeName = field(row, "store_name", "storeName") || "—";
                       const eventId = field(row, "event_id", "eventId");
-                      const settlementId = field(row, "settlement_id", "settlementId");
                       const riderId = field(row, "rider_id", "riderId");
                       const sevClass =
                         pr.severity === "critical"
@@ -1003,11 +996,6 @@ function AdminOpsConsolePageInner() {
                               {eventId ? (
                                 <Link className="text-xs text-signature underline" href={alertsHref}>
                                   {t("admin_r4d_console_alert_link")}
-                                </Link>
-                              ) : null}
-                              {settlementId ? (
-                                <Link className="text-xs text-signature underline" href="/admin/store-settlements">
-                                  {t("admin_ops_console_link_settlement")}
                                 </Link>
                               ) : null}
                             </div>

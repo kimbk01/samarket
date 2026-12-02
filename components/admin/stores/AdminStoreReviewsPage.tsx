@@ -19,6 +19,12 @@ import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
+import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
+import { AdminModerationExtraSelect } from "@/components/admin/business/AdminModerationExtraSelect";
+import {
+  ADMIN_STORE_REVIEW_RATINGS,
+  ADMIN_STORE_REVIEW_STATUSES,
+} from "@/lib/admin-business/admin-store-moderation-list";
 
 type Row = {
   id: string;
@@ -35,8 +41,14 @@ type Row = {
   owner_reply_created_at?: string | null;
 };
 
-/** 목록 조건 = 주소 (`store_id` 딥링크 · `page` · `size`). 필터 UI 는 없다 (매장 딥링크만). */
-const LIST_CONFIG = { extras: ["store_id"] as const };
+/**
+ * 목록 조건 = 주소 (`store_id` 딥링크 · `status` · `q` · `from`/`to` · `rating` · `page` · `size`).
+ * 감사 v2 매장-8: 상태·기간·검색(매장·내용)·평점 거름.
+ */
+const LIST_CONFIG = {
+  statuses: ADMIN_STORE_REVIEW_STATUSES,
+  extras: ["store_id", "rating"] as const,
+};
 
 export function AdminStoreReviewsPage() {
   const { t, language } = useI18n();
@@ -147,6 +159,28 @@ export function AdminStoreReviewsPage() {
           </Link>
         </p>
       ) : null}
+      <AdminFilterBar
+        ko={ko}
+        draft={lq.draft}
+        onDraftChange={lq.setDraft}
+        onSubmit={lq.submit}
+        onReset={lq.reset}
+        pending={loading}
+        searchPlaceholder={t("admin_dipick_v2_moderation_search_store_content")}
+        status={{
+          value: lq.query.status,
+          onChange: lq.setStatus,
+          options: ADMIN_STORE_REVIEW_STATUSES.map((v) => ({ value: v, label: adminStatusLabel("review", v, ko).label })),
+        }}
+      >
+        <AdminModerationExtraSelect
+          label={t("admin_stores_browse_criterion_rating")}
+          allLabel={t("common_all")}
+          value={lq.query.extras.rating}
+          onChange={(v) => lq.setExtra("rating", v)}
+          options={ADMIN_STORE_REVIEW_RATINGS.map((v) => ({ value: v, label: "★".repeat(Number(v)) }))}
+        />
+      </AdminFilterBar>
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {loadError ? (
         <AdminErrorState ko={ko} code={loadError.code} httpStatus={loadError.status} onRetry={lq.refresh} />
@@ -154,7 +188,13 @@ export function AdminStoreReviewsPage() {
       {loading && rows.length === 0 ? (
         <AdminLoadingState ko={ko} />
       ) : rows.length === 0 ? (
-        loadError ? null : <AdminEmptyState ko={ko} message={t("admin_stores_reviews_empty")} />
+        loadError ? null : (
+          <AdminEmptyState
+            ko={ko}
+            message={lq.isFiltered ? undefined : t("admin_stores_reviews_empty")}
+            onReset={lq.isFiltered ? lq.reset : undefined}
+          />
+        )
       ) : (
         <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface px-3">
           {/* 표준 표 (§2.8 목록) — 열: 매장·상태·작성·평점·리뷰·사장님 답글·처리 */}
@@ -196,7 +236,25 @@ export function AdminStoreReviewsPage() {
                     </td>
                     <td className="whitespace-nowrap py-2 pr-2 text-[12px] text-sam-muted">
                       <div>{formatAdminManilaDate(r.created_at)}</div>
-                      <div>{r.buyer_label || t("admin_stores_name_unavailable")}</div>
+                      <div>
+                        {r.buyer_user_id ? (
+                          <Link href={`/admin/users/${encodeURIComponent(r.buyer_user_id)}`} className="hover:text-signature hover:underline">
+                            {r.buyer_label || t("admin_stores_name_unavailable")}
+                          </Link>
+                        ) : (
+                          r.buyer_label || t("admin_stores_name_unavailable")
+                        )}
+                      </div>
+                      {r.order_id ? (
+                        <div>
+                          <Link
+                            href={`/admin/stores/orders/${encodeURIComponent(r.order_id)}`}
+                            className="text-signature hover:underline"
+                          >
+                            {t("admin_dipick_v2_moderation_open_order")}
+                          </Link>
+                        </div>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap py-2 pr-2 text-sam-warning">{"★".repeat(r.rating)}</td>
                     <td className="max-w-[20rem] py-2 pr-2">

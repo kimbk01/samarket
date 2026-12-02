@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { businessCcBackToStoreHref } from "@/lib/admin-business/business-control-center-links";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -137,7 +138,7 @@ export function AdminStorePartnerAgreementsPage() {
                   <tr key={r.storeId}>
                     <td className={TD}>
                       <Link
-                        href={`/admin/stores?q=${encodeURIComponent(r.storeName)}`}
+                        href={businessCcBackToStoreHref(r.storeId)}
                         className="font-medium text-sam-primary underline"
                       >
                         {r.storeName || "—"}

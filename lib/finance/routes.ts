@@ -239,17 +239,23 @@ export function ownerFinanceSectionHref(
   return `/stores/owner/finance?${qs.toString()}`;
 }
 
+/**
+ * 재무 상단 탭 (주소만). 탭 글자는 어드민 화면 `components/finance/FinanceAdminNav.tsx` 가 키로 붙인다 —
+ * 이 파일은 회원 화면 묶음에도 실리므로 어드민 문구 키를 두지 않는다 (어드민 문구 묶음 분리 계약).
+ */
 export const ADMIN_FINANCE_NAV = [
-  { key: "transactions", href: () => financeTransactionListHref(), labelKo: "전체 거래", labelEn: "All transactions" },
-  { key: "stores", href: () => financeStoresHref(), labelKo: "매장별", labelEn: "By store" },
-  { key: "orders", href: () => financeOrdersHref(), labelKo: "주문별 정산", labelEn: "Orders" },
-  { key: "point", href: () => financePointHref(), labelKo: "Point", labelEn: "Point" },
-  { key: "coin", href: () => financeCoinHref(), labelKo: "Coin", labelEn: "Coin" },
-  { key: "cash", href: () => financeCashHref(), labelKo: "Cash", labelEn: "Cash" },
-  { key: "outstanding", href: () => financeOutstandingHref(), labelKo: "수수료 / 미납", labelEn: "Fees / outstanding" },
-  { key: "ads", href: () => financeAdsHref(), labelKo: "광고 지출", labelEn: "Ad spend" },
-  { key: "conversions", href: () => financeConversionsHref(), labelKo: "전환", labelEn: "Conversions" },
-  { key: "withdrawals", href: () => financeWithdrawalsHref(), labelKo: "출금", labelEn: "Withdrawals" },
-  { key: "settings", href: () => financeSettingsHref(), labelKo: "재무 설정", labelEn: "Settings" },
+  { key: "transactions", href: () => financeTransactionListHref() },
+  { key: "stores", href: () => financeStoresHref() },
+  { key: "orders", href: () => financeOrdersHref() },
+  { key: "point", href: () => financePointHref() },
+  { key: "coin", href: () => financeCoinHref() },
+  { key: "cash", href: () => financeCashHref() },
+  { key: "outstanding", href: () => financeOutstandingHref() },
+  { key: "ads", href: () => financeAdsHref() },
+  { key: "conversions", href: () => financeConversionsHref() },
+  { key: "withdrawals", href: () => financeWithdrawalsHref() },
+  { key: "settings", href: () => financeSettingsHref() },
   { key: "archive", href: () => financeArchiveHref() },
 ] as const;
+
+export type AdminFinanceNavKey = (typeof ADMIN_FINANCE_NAV)[number]["key"];

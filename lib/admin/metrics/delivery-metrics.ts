@@ -32,6 +32,8 @@ export type DeliveryMetricId =
   | "delivery.stores_by_state.open"
   | "delivery.stores_by_state.closed"
   | "delivery.stores_by_state.restricted"
+  | "delivery.stores_by_state.excluded_sample"
+  | "delivery.stores_by_state.excluded_hidden"
   | "delivery.fee_reliefs_active"
   | "delivery.orders_new_today"
   | "delivery.orders_attention"
@@ -180,13 +182,14 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
   // ── 현재 운영 상태 (매장) ────────────────────────────────────────────────
   {
     id: "delivery.stores_by_state.total",
-    labelKo: "전체 매장",
-    labelEn: "All stores",
+    // DIPICK 어드민 감사 v2 매장-1: 매장 수는 실매장 기준(샘플·숨긴 매장 제외 — `kpi.operational`)
+    labelKo: translate("ko", "admin_dipick_v2_metric_stores_live"),
+    labelEn: translate("en", "admin_dipick_v2_metric_stores_live"),
     section: "state",
-    source: { kind: "direct", description: "business_ops_kpi.totalStores" },
+    source: { kind: "direct", description: "business_ops_kpi.operational.totalStores" },
     period: "now",
     permission: null,
-    href: "/admin/business",
+    href: "/admin/business?scope=operational",
     showWhenZero: true,
   },
   {
@@ -194,10 +197,10 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     labelKo: "영업 중",
     labelEn: "Open now",
     section: "state",
-    source: { kind: "direct", description: "business_ops_kpi.openNow" },
+    source: { kind: "direct", description: "business_ops_kpi.operational.openNow" },
     period: "now",
     permission: null,
-    href: "/admin/business?open=open",
+    href: "/admin/business?scope=operational&open=open",
     showWhenZero: true,
   },
   {
@@ -205,10 +208,10 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     labelKo: "영업 종료",
     labelEn: "Closed",
     section: "state",
-    source: { kind: "direct", description: "business_ops_kpi.closedNow" },
+    source: { kind: "direct", description: "business_ops_kpi.operational.closedNow" },
     period: "now",
     permission: null,
-    href: "/admin/business?open=closed",
+    href: "/admin/business?scope=operational&open=closed",
     showWhenZero: true,
   },
   {
@@ -216,10 +219,33 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     labelKo: "운영 제한",
     labelEn: "Restricted",
     section: "state",
-    source: { kind: "direct", description: "business_ops_kpi.restricted" },
+    source: { kind: "direct", description: "business_ops_kpi.operational.restricted" },
     period: "now",
     permission: null,
-    href: "/admin/business?restriction=yes",
+    href: "/admin/business?scope=operational&restriction=yes",
+    showWhenZero: true,
+  },
+  // 매장-1: 실매장 집계에서 뺀 매장 — 숫자와 여는 목록이 같도록 둘로 나눔 (노출 중 샘플 / 숨긴 매장)
+  {
+    id: "delivery.stores_by_state.excluded_sample",
+    labelKo: translate("ko", "admin_dipick_v2_metric_stores_excluded_sample"),
+    labelEn: translate("en", "admin_dipick_v2_metric_stores_excluded_sample"),
+    section: "state",
+    source: { kind: "direct", description: "business_ops_kpi.excluded.sampleVisible (store_kind=sample, visible)" },
+    period: "now",
+    permission: null,
+    href: "/admin/business?kind=sample&visible=yes",
+    showWhenZero: true,
+  },
+  {
+    id: "delivery.stores_by_state.excluded_hidden",
+    labelKo: translate("ko", "admin_dipick_v2_metric_stores_excluded_hidden"),
+    labelEn: translate("en", "admin_dipick_v2_metric_stores_excluded_hidden"),
+    section: "state",
+    source: { kind: "direct", description: "business_ops_kpi.excluded.hidden (not visible, any kind)" },
+    period: "now",
+    permission: null,
+    href: "/admin/business?visible=no",
     showWhenZero: true,
   },
   // DIPICK 어드민 감사 v2 §9 감면-5: 지금 적용 중인 수수료 무료·감면 규칙 수 (끝나는 시각은 대시보드 로더가 이름에 붙인다)

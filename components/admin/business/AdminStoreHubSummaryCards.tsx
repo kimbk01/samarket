@@ -165,7 +165,13 @@ export function AdminStoreHubSummaryCards({
           ) : null}
         </>
       ) : (
-        <p className="text-sam-muted">{state.status === "loading" ? t("common_loading") : na}</p>
+        <p className="text-sam-muted">
+          {state.status === "loading"
+            ? t("common_loading")
+            : s && !ownerUserId
+              ? t("admin_dipick_v2_store_owner_account_missing") /* 감사 v2 용어: 사장님 계정이 연결되지 않은 매장 */
+              : na}
+        </p>
       )}
       {ownerUserId ? (
         <Links items={[{ href: rt(businessCcOwnerMemberHref(ownerUserId)), label: t("admin_r4a_hub_owner_open") }]} />
@@ -295,7 +301,13 @@ export function AdminStoreHubSummaryCards({
           </p>
         </>
       ) : (
-        <p className="text-sam-muted">{state.status === "loading" ? t("common_loading") : na}</p>
+        <p className="text-sam-muted">
+          {state.status === "loading"
+            ? t("common_loading")
+            : s && !ownerUserId
+              ? t("admin_dipick_v2_store_owner_account_missing") /* 감사 v2 용어: 사장님 계정이 연결되지 않은 매장 */
+              : na}
+        </p>
       )}
       <Links
         items={[
@@ -340,7 +352,13 @@ export function AdminStoreHubSummaryCards({
           </ul>
         )
       ) : (
-        <p className="text-sam-muted">{state.status === "loading" ? t("common_loading") : na}</p>
+        <p className="text-sam-muted">
+          {state.status === "loading"
+            ? t("common_loading")
+            : s && !ownerUserId
+              ? t("admin_dipick_v2_store_owner_account_missing") /* 감사 v2 용어: 사장님 계정이 연결되지 않은 매장 */
+              : na}
+        </p>
       )}
       <Links items={[{ href: rt(businessCcAuditHref(storeId)), label: t("admin_r4a_hub_audit_all") }]} />
     </Card>

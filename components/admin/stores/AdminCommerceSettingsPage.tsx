@@ -11,18 +11,50 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminConflictReloadedCode } from "@/lib/admin/operator-ux/operator-labels";
 import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import {
+  POPULAR_MENU_FIELD_RANGE,
+  POPULAR_MENU_FIELDS,
+  type PopularMenuField,
+} from "@/lib/stores/commerce-settings-keys";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type Overridden = {
   store_auto_complete_days: boolean;
   store_settlement_fee_bp: boolean;
   store_settlement_delay_days: boolean;
+} & Partial<Record<PopularMenuField, boolean>>;
+
+type PopularValues = Record<PopularMenuField, string>;
+
+const EMPTY_POPULAR: PopularValues = {
+  popular_menu_window_days: "",
+  popular_menu_min_qty: "",
+  popular_menu_top_n: "",
+  popular_menu_recommended_max: "",
 };
+
+/** 연동-3 — 앱이 읽는 인기 메뉴 기준 4칸 이름 */
+const POPULAR_LABEL_KEY: Record<PopularMenuField, MessageKey> = {
+  popular_menu_window_days: "admin_dipick_v2_commerce_popular_window_days",
+  popular_menu_min_qty: "admin_dipick_v2_commerce_popular_min_qty",
+  popular_menu_top_n: "admin_dipick_v2_commerce_popular_top_n",
+  popular_menu_recommended_max: "admin_dipick_v2_commerce_popular_recommended_max",
+};
+
+/** 정수·범위 안이면 숫자, 아니면 null (서버와 같은 규칙 — 반올림하지 않는다). */
+function parsePopularInput(field: PopularMenuField, raw: string): number | null {
+  const s = raw.trim();
+  if (!/^\d+$/.test(s)) return null;
+  const n = Number(s);
+  const { min, max } = POPULAR_MENU_FIELD_RANGE[field];
+  return Number.isInteger(n) && n >= min && n <= max ? n : null;
+}
 
 /** 필드별 admin_settings 행 버전 (GET/PUT `settings_updated_at`) — 저장 시 expected_updated_at 으로 전송. */
 type SettingsVersions = Record<string, string | null>;
 
 /**
- * 커머스 기본값 — 자동 완료 일수만 편집한다.
+ * 주문 기본값 — 자동 완료 일수 · 인기 메뉴 기준 4칸(연동-3)을 편집한다.
  * C-9 · DUP-4 · DEF-4: 「정산 수수료(만분율)」(수수료 정책 SSOT)·「지급 예정일」(레거시 정산 writer 중단)은
  * 더 이상 적용되지 않으므로 숨기고 안내만 한다. 서버도 값 저장을 거부한다(null 정리만 허용).
  */
@@ -32,6 +64,10 @@ export function AdminCommerceSettingsPage() {
   /** 쓰기(저장·기본값 복원) — 접근표 action perm("business"). 서버 가드는 그대로. */
   const action = useAdminRouteAction("/admin/commerce-settings");
   const [autoDays, setAutoDays] = useState("");
+  const [popular, setPopular] = useState<PopularValues>(EMPTY_POPULAR);
+  /** 불러온(저장된) 인기 메뉴 값 — 바뀐 칸만 보낸다 (안 바꾼 기본값 칸이 「직접 설정값」 행이 되지 않게). */
+  const [popularLoaded, setPopularLoaded] = useState<PopularValues>(EMPTY_POPULAR);
+  const [popularError, setPopularError] = useState<string | null>(null);
   const [overridden, setOverridden] = useState<Overridden | null>(null);
   const [versions, setVersions] = useState<SettingsVersions | null>(null);
   const [loading, setLoading] = useState(true);
@@ -40,11 +76,19 @@ export function AdminCommerceSettingsPage() {
   const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
 
   const applyResponse = (json: {
-    effective?: { store_auto_complete_days?: number };
+    effective?: { store_auto_complete_days?: number } & Partial<Record<PopularMenuField, number>>;
     overridden_in_db?: Overridden;
     settings_updated_at?: SettingsVersions | null;
   }) => {
     setAutoDays(String(json.effective?.store_auto_complete_days ?? ""));
+    const nextPopular = { ...EMPTY_POPULAR };
+    for (const f of POPULAR_MENU_FIELDS) {
+      const v = json.effective?.[f];
+      nextPopular[f] = typeof v === "number" ? String(v) : "";
+    }
+    setPopular(nextPopular);
+    setPopularLoaded(nextPopular);
+    setPopularError(null);
     setOverridden((json.overridden_in_db as Overridden) ?? null);
     setVersions(json.settings_updated_at ?? null);
   };
@@ -115,12 +159,13 @@ export function AdminCommerceSettingsPage() {
   return (
     <div className="max-w-lg space-y-6">
       <AdminPageHeader titleKey="admin_menu_commerce_settings" />
-      <p className="sam-text-body-secondary text-sam-muted">
-        {t("admin_stores_commerce_settings_desc_prefix")}{" "}
-        <Link href="/admin/stores/application-settings" className="text-signature underline">
-          {t("admin_stores_commerce_settings_link")}
+      {/* 용어 (DIPICK 감사 v2 §3-5): 개발 용어(.env·DB 제거·환경변수·프리셋) 없이 — 저장값 우선 · 「기본값으로 되돌리기」 */}
+      <p className="sam-text-body-secondary text-sam-muted">{t("admin_dipick_v2_commerce_desc")}</p>
+      <p className="sam-text-helper text-sam-muted">
+        {t("admin_dipick_v2_commerce_alert_sound_where")}{" "}
+        <Link href="/admin/stores/application-settings?menu=alerts" className="text-signature underline">
+          {t("admin_menu_store_settings_alerts")}
         </Link>
-        {t("admin_stores_commerce_settings_desc_suffix")}
       </p>
       {!action.allowed && action.reason ? (
         <p className="sam-text-helper text-sam-muted" data-admin-action-denied="1">
@@ -164,6 +209,75 @@ export function AdminCommerceSettingsPage() {
             </div>
           </form>
 
+          <form
+            className="space-y-4 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm"
+            data-commerce-popular-menu="1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!action.allowed) return;
+              const partial: Record<string, number> = {};
+              for (const f of POPULAR_MENU_FIELDS) {
+                if (popular[f].trim() === popularLoaded[f].trim()) continue;
+                const n = parsePopularInput(f, popular[f]);
+                if (n === null) {
+                  const r = POPULAR_MENU_FIELD_RANGE[f];
+                  setPopularError(
+                    t("admin_dipick_v2_commerce_popular_invalid", { label: t(POPULAR_LABEL_KEY[f]), min: r.min, max: r.max })
+                  );
+                  return;
+                }
+                partial[f] = n;
+              }
+              setPopularError(null);
+              if (Object.keys(partial).length === 0) return;
+              void save(partial, t("admin_stores_saved"));
+            }}
+          >
+            <div>
+              <h2 className="text-sm font-semibold text-sam-fg">{t("admin_dipick_v2_commerce_popular_title")}</h2>
+              <p className="mt-0.5 sam-text-helper text-sam-muted">{t("admin_dipick_v2_commerce_popular_desc")}</p>
+            </div>
+            {POPULAR_MENU_FIELDS.map((f) => {
+              const r = POPULAR_MENU_FIELD_RANGE[f];
+              return (
+                <label key={f} className="block">
+                  <span className="text-xs font-medium text-sam-fg">
+                    {t(POPULAR_LABEL_KEY[f])} {sourceBadge(overridden?.[f])}
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={r.min}
+                    max={r.max}
+                    step={1}
+                    required
+                    name={f}
+                    className="mt-1 w-full rounded-ui-rect border border-sam-border px-3 py-2 text-sm"
+                    value={popular[f]}
+                    onChange={(e) => setPopular((p) => ({ ...p, [f]: e.target.value }))}
+                  />
+                  <span className="mt-0.5 block sam-text-xxs text-sam-meta">
+                    {t("admin_dipick_v2_commerce_range_default", { min: r.min, max: r.max, def: r.defaultValue })}
+                  </span>
+                </label>
+              );
+            })}
+            {popularError ? (
+              <p role="alert" className="sam-text-helper text-sam-danger">
+                {popularError}
+              </p>
+            ) : null}
+            <div className="flex flex-wrap gap-2">
+              <AdminActionButton
+                type="submit"
+                variant="primary"
+                disabled={saving || !action.allowed || POPULAR_MENU_FIELDS.every((f) => popular[f].trim() === popularLoaded[f].trim())}
+              >
+                {saving ? t("admin_stores_saving") : t("common_save")}
+              </AdminActionButton>
+            </div>
+          </form>
+
           <section
             data-legacy-commerce-fields="retired"
             className="space-y-1 rounded-ui-rect border border-sam-border-soft bg-sam-app p-4 sam-text-helper text-sam-muted"
@@ -178,7 +292,7 @@ export function AdminCommerceSettingsPage() {
 
           <div className="space-y-2 border-t border-sam-border-soft pt-4">
             <p className="sam-text-xxs text-sam-muted">
-              {legacyStored ? t("admin_r4c_commerce_reset_desc_with_legacy") : t("admin_r4c_commerce_reset_desc")}
+              {legacyStored ? t("admin_dipick_v2_commerce_reset_desc_with_legacy") : t("admin_dipick_v2_commerce_reset_desc")}
             </p>
             <AdminActionButton
               variant="secondary"
@@ -192,8 +306,8 @@ export function AdminCommerceSettingsPage() {
                   ko,
                   title: t("admin_r4c_commerce_reset_confirm_title"),
                   description: legacyStored
-                    ? t("admin_r4c_commerce_reset_desc_with_legacy")
-                    : t("admin_r4c_commerce_reset_desc"),
+                    ? t("admin_dipick_v2_commerce_reset_desc_with_legacy")
+                    : t("admin_dipick_v2_commerce_reset_desc"),
                   confirmLabel: t("admin_r4c_commerce_reset_cta"),
                   destructive: true,
                 });
@@ -203,6 +317,10 @@ export function AdminCommerceSettingsPage() {
                     store_auto_complete_days: null,
                     store_settlement_fee_bp: null,
                     store_settlement_delay_days: null,
+                    popular_menu_window_days: null,
+                    popular_menu_min_qty: null,
+                    popular_menu_top_n: null,
+                    popular_menu_recommended_max: null,
                     reason: c.reason,
                   },
                   t("admin_r4c_commerce_reset_done")

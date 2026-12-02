@@ -5,8 +5,15 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import {
+  AdminEmptyState,
+  AdminErrorState,
+  AdminLoadingState,
+  AdminResultBanner,
+} from "@/components/admin/ui/AdminStateViews";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -92,6 +99,45 @@ export function AdminStoreOwnerNoticesPage() {
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
 
+  /** 감사 v2 매장-12: 「보관」 = 서버 PATCH `archived: true` (공지 목록·앱에서 내려가고 보관 상태로 남는다) */
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const archive = useCallback(
+    async (r: AdminOwnerNoticeListRow) => {
+      const confirmed = await confirmAdminAction({
+        level: adminActionLevel("exposeStop"),
+        ko,
+        title: t("admin_dipick_v2_notice_archive_title"),
+        description: r.title || undefined,
+        confirmLabel: t("admin_dipick_v2_notice_archive"),
+        destructive: true,
+      });
+      if (!confirmed.ok) return;
+      setBusyId(r.id);
+      setResult(null);
+      try {
+        const res = await fetch(`/api/admin/app-notices/${encodeURIComponent(r.id)}`, {
+          method: "PATCH",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ archived: true }),
+        });
+        const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+        if (!res.ok || !json?.ok) {
+          setResult({ ok: false, code: res.status === 403 ? "forbidden" : json?.error ?? "action_failed" });
+          return;
+        }
+        setResult({ ok: true, message: t("admin_dipick_v2_notice_archived_ok") });
+        reload();
+      } catch {
+        setResult({ ok: false, code: "network_error" });
+      } finally {
+        setBusyId(null);
+      }
+    },
+    [ko, t, reload]
+  );
+
   return (
     <div className="space-y-4" data-admin-store-owner-notices="1">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -109,6 +155,7 @@ export function AdminStoreOwnerNoticesPage() {
           {notifyMsg}
         </p>
       ) : null}
+      <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {truncated ? (
         <p className="text-[12px] text-sam-muted">
           {t("admin_owner_notices_truncated", { count: ADMIN_OWNER_NOTICES_LIST_MAX })}
@@ -132,6 +179,7 @@ export function AdminStoreOwnerNoticesPage() {
                 <th className={TH}>{t("admin_owner_notices_col_published_at")}</th>
                 <th className={TH}>{t("admin_owner_notices_col_reads")}</th>
                 <th className={TH}>{t("admin_owner_notices_col_notify")}</th>
+                <th className={TH}>{t("admin_dipick_v2_col_actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-sam-border-soft">
@@ -187,6 +235,23 @@ export function AdminStoreOwnerNoticesPage() {
                     ) : (
                       <span className="text-sam-muted">{t("admin_owner_notices_notify_none")}</span>
                     )}
+                  </td>
+                  <td className={`${TD} whitespace-nowrap`}>
+                    <div className="flex flex-wrap gap-1.5">
+                      <AdminActionLink href={adminOwnerNoticeEditPath(r.id)} variant="ghost" size="sm">
+                        {t("admin_dipick_v2_notice_edit")}
+                      </AdminActionLink>
+                      {writeAction.allowed && r.publishState !== "archived" ? (
+                        <AdminActionButton
+                          variant="ghost"
+                          size="sm"
+                          disabled={busyId === r.id}
+                          onClick={() => void archive(r)}
+                        >
+                          {t("admin_dipick_v2_notice_archive")}
+                        </AdminActionButton>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}

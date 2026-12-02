@@ -298,7 +298,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
               {orphanFundings.map((f) => (
                 <li key={f.fundingId} data-admin-partner-orphan-funding={f.fundingId}>
                   <Link
-                    href={`/admin/finance?storeId=${encodeURIComponent(f.storeId)}`}
+                    href={`/admin/finance?tab=store&store=${encodeURIComponent(f.storeId)}`}
                     className="text-sam-primary underline underline-offset-2"
                   >
                     {f.storeId}
@@ -391,7 +391,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
                       <td className="border border-sam-border p-2">
                         <div className="flex flex-wrap gap-2">
                           <Link
-                            href={`/admin/finance?storeId=${encodeURIComponent(m.storeId)}`}
+                            href={`/admin/finance?tab=store&store=${encodeURIComponent(m.storeId)}`}
                             className="inline-flex min-h-[36px] items-center rounded-ui-rect border border-sam-border bg-white px-2 text-[12px] font-semibold text-sam-fg"
                             data-partner-finance-link="1"
                           >

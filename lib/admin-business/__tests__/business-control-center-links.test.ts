@@ -5,6 +5,7 @@ import {
   businessCcCashChargesHref,
   businessCcDeliveryAdsHref,
   businessCcDeliveryDistanceHref,
+  businessCcCouponsHref,
   businessCcEntryReviewHref,
   businessCcFeePoliciesHref,
   businessCcFinanceHref,
@@ -33,9 +34,9 @@ describe("business-control-center-links", () => {
   });
 
   it("CUT E operation hub deep-links", () => {
-    expect(businessCcFinanceHref("abc-123")).toBe("/admin/finance?storeId=abc-123");
+    expect(businessCcFinanceHref("abc-123")).toBe("/admin/finance?tab=store&store=abc-123");
     expect(businessCcFinancialStatementHref("abc-123")).toBe(
-      "/admin/finance?storeId=abc-123"
+      "/admin/finance?tab=store&store=abc-123"
     );
     expect(businessCcDeliveryAdsHref("abc-123")).toContain("view=actionable");
     expect(businessCcSupportHref("abc-123")).toContain("search=abc-123");
@@ -71,7 +72,8 @@ describe("business-control-center-links", () => {
   });
 
   it("encodes entry review query", () => {
-    expect(businessCcEntryReviewHref("CM KIM")).toBe("/admin/stores?q=CM%20KIM");
+    expect(businessCcEntryReviewHref("CM KIM")).toBe("/admin/stores?status=&q=CM%20KIM");
+    expect(businessCcCouponsHref("abc-123")).toBe("/admin/store-coupon-control?store_id=abc-123");
   });
 
   it("points fee and distance to existing SSOT admin routes", () => {

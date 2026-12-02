@@ -2,10 +2,10 @@
  * Delivery Domain Dashboard — 지표는 `lib/admin/metrics/delivery-metrics.ts` 단일 정의에서 읽는다 (§5).
  * 전체 관제 Action Center 배달 카드와 같은 지표 id·같은 처리 대기 레지스트리 값을 쓴다.
  * 값 확인 불가 = null (「확인 불가」, 0 표시 금지). 모든 지표는 처리 화면(필터 포함)으로 이동한다.
- * 읽기 전용 — 쓰기 없음.
+ * 「최근 활동」 = 관리자 작업 기록 최근 10건(`load-delivery-recent-activity.ts`). 읽기 전용 — 쓰기 없음.
  */
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
-import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
+import { loadDeliveryRecentAdminActivity } from "@/lib/admin/domain-dashboard/load-delivery-recent-activity";
 import {
   DELIVERY_METRIC_DEFINITIONS,
   type DeliveryMetricDefinition,
@@ -74,7 +74,15 @@ function toMetrics(
 
 export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboardModel> {
   const sb = getSupabaseServer();
-  const { values, sectionErrors, feeReliefActiveNearestEndIso } = await loadDeliveryMetrics(sb);
+  const [{ values, sectionErrors, feeReliefActiveNearestEndIso }, recentRes] = await Promise.all([
+    loadDeliveryMetrics(sb),
+    // 감사 v2 매장-2: 관리자 작업 기록 최근 10건 (매장·매장 주문)
+    loadDeliveryRecentAdminActivity(sb).catch((e: unknown) => ({
+      ok: false as const,
+      error: e instanceof Error ? e.message : "error",
+    })),
+  ]);
+  if (!recentRes.ok) sectionErrors.push(`recent_activity:${recentRes.error}`);
   // 감사 v2 §9 감면-5: 진행 중 감면이 있으면 가장 먼저 끝나는 시각(PHT, 그 시각 직전까지)을 이름에 붙인다
   const reliefEnd = feeReliefActiveNearestEndIso ? formatReliefEndInclusive(feeReliefActiveNearestEndIso) : null;
   const currentState = toMetrics(sectionDefs("state"), values).map((m) =>
@@ -160,7 +168,8 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
         id: "ads",
         labelKo: "배달 광고",
         labelEn: "Delivery ads",
-        href: `${DELIVERY_AD_ADMIN_ROUTES.hub}#action-required`,
+        // 감사 v2 매장-3: 옛 배달 광고 허브(이동 전용) 대신 통합 광고 화면의 배달 범위
+        href: "/admin/advertising/ads?domain=delivery",
         frequency: "FREQUENT",
       },
       {
@@ -206,7 +215,7 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
         frequency: "OCCASIONAL",
       },
     ],
-    recent: [],
+    recent: recentRes.ok ? recentRes.items : [],
     sectionErrors,
   };
 }

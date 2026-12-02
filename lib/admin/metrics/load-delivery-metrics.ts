@@ -114,10 +114,13 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
   const reliefCount = reliefRes.error ? null : (reliefRes.count ?? (reliefRes.data ?? []).length);
   const reliefNearestEnd = reliefRes.error ? null : (reliefRes.data?.[0]?.ends_at ?? null);
   const directValues: Partial<Record<DeliveryMetricId, number | null>> = {
-    "delivery.stores_by_state.total": kpi?.totalStores ?? null,
-    "delivery.stores_by_state.open": kpi?.openNow ?? null,
-    "delivery.stores_by_state.closed": kpi?.closedNow ?? null,
-    "delivery.stores_by_state.restricted": kpi?.restricted ?? null,
+    // DIPICK 어드민 감사 v2 매장-1: 실매장 기준(`operational` = 샘플 아님 + 노출 중). 뺀 매장 수는 따로 한 줄.
+    "delivery.stores_by_state.total": kpi?.operational.totalStores ?? null,
+    "delivery.stores_by_state.open": kpi?.operational.openNow ?? null,
+    "delivery.stores_by_state.closed": kpi?.operational.closedNow ?? null,
+    "delivery.stores_by_state.restricted": kpi?.operational.restricted ?? null,
+    "delivery.stores_by_state.excluded_sample": kpi?.excluded.sampleVisible ?? null,
+    "delivery.stores_by_state.excluded_hidden": kpi?.excluded.hidden ?? null,
     "delivery.fee_reliefs_active": reliefCount,
     "delivery.orders_new_today": ordersToday,
     "delivery.orders_in_progress": inProgress,

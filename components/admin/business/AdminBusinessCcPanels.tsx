@@ -31,6 +31,7 @@ import {
   businessCcInquiriesHref,
   businessCcDeliveryDistanceHref,
   businessCcEntryReviewHref,
+  businessCcCouponsHref,
   businessCcFeePoliciesHref,
   businessCcOrdersByStoreHref,
   businessCcOwnerMemberHref,
@@ -675,6 +676,8 @@ export function AdminBusinessCcLinks({
     { href: businessCcCashTransactionsHref(storeId), label: t("admin_biz_cash_transactions") },
     { href: businessCcCashChargesHref(), label: t("admin_biz_cash_top_up_requests") },
     { href: businessCcAdvertisingHref(storeId), label: t("admin_biz_store_ads") },
+    // 감사 v2 매장-6: 이 매장 쿠폰 (쿠폰 화면 `store_id` 거름)
+    { href: businessCcCouponsHref(storeId), label: t("admin_dipick_v2_store_cta_coupons") },
   ];
   const settlement: L[] = [
     { href: businessCcSettlementsHref(storeId), label: t("admin_biz_cta_settlements") },

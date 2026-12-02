@@ -7,7 +7,6 @@
   "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx::mutatingQuietCta": 1,
   "components/admin/delivery-orders/AdminStoreOrderInterventionPanel.tsx::literalConfirmLevel": 1,
   "components/admin/delivery-riders/AdminDeliveryRidersPage.tsx::literalConfirmLevel": 1,
-  "components/admin/delivery/AdminDeliveryBottomNavPage.tsx::mutatingQuietCta": 2,
   "components/admin/delivery/AdminDeliveryDistanceSettingsPage.tsx::mutatingQuietCta": 1,
   "components/admin/finance/AdminCoinWithdrawalsPanel.tsx::mutatingQuietCta": 2,
   "components/admin/platform-events/AdminPlatformEventEditorClient.tsx::mutatingQuietCta": 1,

@@ -46,6 +46,8 @@ export type AdminBusinessListOpsFilters = {
   kind?: AdminBusinessStoreKindFilter;
   /** 5-A AB-02 — `stores.is_visible` (yes · no). 빈 값 = 전체. */
   visible?: "yes" | "no" | "";
+  /** DIPICK 감사 v2 매장-1: `operational` = 실매장 기준(샘플 아님 + 노출 중) — 대시보드 숫자와 같은 목록 */
+  scope?: "operational" | "";
   /** 5-A AB-03 — 「전체 결과 선택」: 같은 조건의 전체 id 만 돌려준다 (상한 `ADMIN_BUSINESS_SELECT_ALL_MAX`). */
   selectAll?: boolean;
 };
@@ -87,6 +89,7 @@ export function parseAdminBusinessListOpsFilters(searchParams: URLSearchParams):
     sort: searchParams.get("sort") ?? "last_order",
     kind: parseKindFilter(searchParams.get("kind")),
     visible: parseVisibleFilter(searchParams.get("visible")),
+    scope: searchParams.get("scope") === "operational" ? "operational" : "",
     selectAll: searchParams.get("select_all") === "1",
   };
 }
@@ -154,6 +157,11 @@ export type AdminBusinessListOpsKpi = {
     closedNow: number;
     pendingApproval: number;
     restricted: number;
+  };
+  /** 운영 기준에서 빠진 매장 — 노출 중인 샘플 / 숨긴 매장(유형 무관). 합 = totalStores − operational.totalStores */
+  excluded: {
+    sampleVisible: number;
+    hidden: number;
   };
 };
 
@@ -391,8 +399,9 @@ async function loadPageStoreFlags(
 /** 유형·노출 필터 판정 (목록·KPI·전체 결과 선택 공용). */
 export function matchesAdminBusinessKindVisibility(
   meta: { storeKind: string | null; isVisible: boolean },
-  filters: Pick<AdminBusinessListOpsFilters, "kind" | "visible">
+  filters: Pick<AdminBusinessListOpsFilters, "kind" | "visible" | "scope">
 ): boolean {
+  if (filters.scope === "operational" && !isAdminBusinessOperationalStore(meta)) return false;
   if (filters.kind && meta.storeKind !== filters.kind) return false;
   if (filters.visible === "yes" && !meta.isVisible) return false;
   if (filters.visible === "no" && meta.isVisible) return false;
@@ -448,7 +457,7 @@ async function loadAdminBusinessListOpsCore(
   const now = new Date();
   const dayStart = startOfLocalDayIso();
 
-  const kindVisibilityFiltered = Boolean(filters.kind) || Boolean(filters.visible);
+  const kindVisibilityFiltered = Boolean(filters.kind) || Boolean(filters.visible) || Boolean(filters.scope);
   const [scan, inProgRes, kindVis] = await Promise.all([
     scanAllStores(sb, qText && !UUID_RE.test(qText) ? qText : ""),
     sb
@@ -568,6 +577,13 @@ async function loadAdminBusinessListOpsCore(
       closedNow: operationalBase.filter((r) => openKindById.get(r.id) === "closed").length,
       pendingApproval: operationalBase.filter(isPending).length,
       restricted: operationalBase.filter((r) => isRestrictedStore(r, salesByStore)).length,
+    },
+    excluded: {
+      sampleVisible: kpiBase.filter((r) => {
+        const m = metaOf(r.id);
+        return m.storeKind === "sample" && m.isVisible;
+      }).length,
+      hidden: kpiBase.filter((r) => !metaOf(r.id).isVisible).length,
     },
   };
 

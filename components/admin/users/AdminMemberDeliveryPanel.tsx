@@ -111,7 +111,7 @@ export function AdminMemberDeliveryPanel({ userId }: { userId: string }) {
               <th className="px-3 py-2">{t("admin_users_store_col_store_name")}</th>
               <th className="px-3 py-2">{safeT("admin_users_cc_col_amount")}</th>
               <th className="px-3 py-2">{t("admin_users_lite_col_status")}</th>
-              <th className="px-3 py-2">{t("admin_users_col_joined")}</th>
+              <th className="px-3 py-2">{t("admin_dv2_orders_col_order_time")}</th>
               <th className="px-3 py-2">{t("admin_users_col_actions")}</th>
             </tr>
           </thead>

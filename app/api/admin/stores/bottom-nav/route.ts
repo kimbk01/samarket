@@ -13,6 +13,7 @@ import {
   sameUpdatedAtInstant,
 } from "@/lib/admin/concurrency/admin-expected-updated-at";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import { checkDeliveryBottomNavHref } from "@/lib/delivery/delivery-bottom-nav-href";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -89,6 +90,10 @@ export async function POST(req: NextRequest) {
   if (!patch.label || !patch.icon_key || !patch.href) {
     return NextResponse.json({ ok: false, error: "missing_fields" }, { status: 400 });
   }
+  // 연동-1: 이동 주소는 앱에 있는 화면만 (lib/delivery/delivery-bottom-nav-href.ts)
+  const hrefCheck = checkDeliveryBottomNavHref(patch.href);
+  if (!hrefCheck.ok) return NextResponse.json({ ok: false, error: hrefCheck.error }, { status: 400 });
+  patch.href = hrefCheck.href;
 
   try {
     if (patch.is_center) {
@@ -143,6 +148,12 @@ export async function PUT(req: NextRequest) {
   for (const k of ["label", "icon_key", "href", "sort_order", "is_active", "is_center", "color"] as const) {
     if (b[k] !== undefined) (patch as any)[k] = b[k] as any;
   }
+  // 연동-1: 이동 주소를 바꿀 때는 앱에 있는 화면만 (lib/delivery/delivery-bottom-nav-href.ts)
+  if (patch.href !== undefined) {
+    const hrefCheck = checkDeliveryBottomNavHref(patch.href);
+    if (!hrefCheck.ok) return NextResponse.json({ ok: false, error: hrefCheck.error }, { status: 400 });
+    patch.href = hrefCheck.href;
+  }
 
   // CAS — 화면이 본 항목 updated_at (테이블 updated_at 트리거 존재). 없으면 400, 다르면 409.
   const expectedUpdatedAt = readExpectedUpdatedAt(b.expected_updated_at);
@@ -181,7 +192,7 @@ export async function PUT(req: NextRequest) {
         .filter(Boolean);
     }
 
-    (patch as Patch).requires_store_id = false;
+    // 연동-1: 목록에 모든 행(「내매장」 포함)을 보여 주므로 수정이 requires_store_id 를 바꾸지 않게 한다 (요청으로 받지 않음).
 
     const { data, error } = await sb
       .from("delivery_bottom_nav_items")

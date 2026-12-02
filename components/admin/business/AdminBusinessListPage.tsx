@@ -68,6 +68,7 @@ const URL_FILTER_KEYS = [
   "sort",
   "kind",
   "visible",
+  "scope",
 ] as const satisfies readonly (keyof AdminBusinessOpsFilters)[];
 
 function filtersFromSearch(sp: URLSearchParams): AdminBusinessOpsFilters {
@@ -185,6 +186,7 @@ function AdminBusinessListPageInner() {
     if (filters.region) parts.set("region", filters.region);
     if (filters.kind) parts.set("kind", filters.kind);
     if (filters.visible) parts.set("visible", filters.visible);
+    if (filters.scope) parts.set("scope", filters.scope);
     return `?${parts.toString()}`;
   }, [filters, debouncedQ, page, pageSize]);
 
