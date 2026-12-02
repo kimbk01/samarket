@@ -5,8 +5,11 @@ import { isPhilifeNeighborhoodWriteEligibleRow } from "@/lib/neighborhood/philif
 /**
  * 동네 일반 글 — `community_topics` SSOT + `buildPhilifeWriteTopicOptionsFromTopics`.
  * Requires is_active + is_visible; excludes sort-slot rows only.
- * `allowQuestion` = 주제 「질문 허용」(`community_topics.allow_question`) — 앱 글쓰기의 질문 글 판정 단일 기준
- * (정보 공유 6단계 F1 · 예전 slug `question` 비교 대체).
+ * `allowQuestion` = 주제 「질문 허용」(`community_topics.allow_question`) — 정보 공유 6단계 F1 · 예전 slug `question` 비교 대체.
+ * 뜻은 경로마다 다르다 (재감사 2026-12-03 결정):
+ *  - 앱 글쓰기·글 수정(주제 변경) = 「이 주제 글은 질문 글」 — 앱에는 글마다 켜고 끄는 칸이 없어 켜진 주제의 글은 모두 질문 글.
+ *  - 어드민 글 쓰기·수정 = 「질문으로 표시 허용」 — 켜진 주제일 때만 관리자가 글마다 켜고 끌 수 있다
+ *    (`community-admin-post-create.ts`·`community-post-admin-patch.ts`).
  */
 export async function resolveTopicForNeighborhoodCategory(
   sb: SupabaseClient<any>,

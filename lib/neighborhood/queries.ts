@@ -308,9 +308,14 @@ export async function listNeighborhoodFeed(options: {
 
   /**
    * 숨김·사용 중지 주제 slug (F5) — 공유 캐시라 보통 DB 호출 0, 다른 사전 조회와 병렬(추가 왕복 없음).
-   * 실패하면 빈 목록 = 거르지 않음(예전 동작).
+   * 메인 피드 「전체」 탭 후보(작성자·해시태그·검색어·글 id 지정 아님)일 때만 읽는다. 실패하면 빈 목록 = 거르지 않음(예전 동작).
+   * 작성 글 목록·해시태그·검색·광고 고정 글(`postIds`)은 거르지 않는다 (재감사 2026-12-03 결정).
    */
-  const hiddenTopicSlugsP: Promise<string[]> = loadPhilifeHiddenTopicSlugsShared().catch(() => []);
+  const mainFeedAllTabCandidate =
+    !options.authorUserId?.trim() && !hashtag && !keywordQ && !onlyPostIds && !String(options.category ?? "").trim();
+  const hiddenTopicSlugsP: Promise<string[]> = mainFeedAllTabCandidate
+    ? loadPhilifeHiddenTopicSlugsShared().catch(() => [])
+    : Promise.resolve([]);
 
   const tSoc0 = performance.now();
   const [topics, blockExclude, hiddenPostIds, neighborOnlySet, hiddenTopicSlugs] = await Promise.all([
@@ -342,8 +347,9 @@ export async function listNeighborhoodFeed(options: {
     sortIn,
     topics
   );
-  /** 「전체」(주제 거름 없음)일 때만 숨김 주제 글을 뺀다 — 주제 칩 목록은 이미 보이는 주제만 (F5) */
-  const hiddenTopicSet = filterCat ? new Set<string>() : buildHiddenTopicSlugSet(hiddenTopicSlugs, topics);
+  /** 메인 피드 「전체」(주제 거름 없음)일 때만 숨김 주제 글을 뺀다 — 주제 칩 목록은 이미 보이는 주제만 (F5) */
+  const hiddenTopicSet =
+    mainFeedAllTabCandidate && !filterCat ? buildHiddenTopicSlugSet(hiddenTopicSlugs, topics) : new Set<string>();
 
   const ORIGIN_TAIL = ", origin_kind, display_author_name, display_author_avatar_url, display_date";
   const FEED_SELECT_FULL =

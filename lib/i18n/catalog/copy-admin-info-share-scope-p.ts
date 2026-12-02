@@ -6,11 +6,12 @@
 export const copyAdminInfoShareScopePMessages = {
   ko: {
     admin_info_share_p_question_allow: "질문 허용",
-    admin_info_share_p_question_allow_hint: "켜면 이 주제에 쓴 글이 앱에서 질문 글로 표시돼요",
+    admin_info_share_p_question_allow_hint: "켜면 앱에서 이 주제로 쓴 글은 질문 글로 표시됩니다 · 관리자는 글마다 끄고 켤 수 있습니다",
     admin_info_share_p_value_on: "켜짐",
+    admin_info_share_p_toggle_confirm_title: "「{name}」 {field} 바꾸기 → {value}",
     admin_info_share_p_value_off: "꺼짐",
     admin_info_share_p_saved: "저장했습니다",
-    admin_info_share_p_result_synced: "{base} · 앱 반영 완료 (캐시 비움)",
+    admin_info_share_p_result_synced: "{base} · 앱 반영 (캐시 비움 · 다른 서버는 최대 1분 안에 반영)",
     admin_info_share_p_result_cache_failed: "{base} · 앱 캐시를 비우지 못했어요 — 최대 5분 뒤 앱에 반영돼요",
     admin_info_share_p_ops_delay_note: "금칙어·글자 수 제한은 최대 1분 안에 모든 서버에 반영돼요",
     admin_info_share_p_err_section_used_by_feed:
@@ -25,15 +26,18 @@ export const copyAdminInfoShareScopePMessages = {
     admin_info_share_p_editor_admin: "관리자만 — 관리자가 글쓰기 화면에서 직접 켜서 확인",
     admin_info_share_p_editor_on: "모두 — 모든 회원이 새 편집기",
     admin_info_share_p_editor_override_note: "서버 비상 스위치(끔·켬)가 걸려 있으면 이 설정보다 우선해요",
-    admin_info_share_p_partial_failed: "운영 설정은 저장했지만 관심이웃 필터는 저장하지 못했어요 — {reason}",
+    admin_info_share_p_partial_saved: "일부만 저장했습니다 ({n}/{m}) — 저장됨: {saved}",
+    admin_info_share_p_part_ops: "운영 설정",
+    admin_info_share_p_part_failed: "{part} 저장 안 됨 — {reason}",
   },
   en: {
     admin_info_share_p_question_allow: "Questions",
-    admin_info_share_p_question_allow_hint: "When on, posts in this topic show as questions in the app",
+    admin_info_share_p_question_allow_hint: "When on, posts written in this topic in the app show as questions · Admins can turn it off or on per post",
     admin_info_share_p_value_on: "On",
+    admin_info_share_p_toggle_confirm_title: "Change “{name}” {field} → {value}",
     admin_info_share_p_value_off: "Off",
     admin_info_share_p_saved: "Saved",
-    admin_info_share_p_result_synced: "{base} · Live in the app (cache cleared)",
+    admin_info_share_p_result_synced: "{base} · Sent to the app (cache cleared · other servers update within 1 minute)",
     admin_info_share_p_result_cache_failed: "{base} · Couldn't clear the app cache. The app updates within 5 minutes",
     admin_info_share_p_ops_delay_note: "Banned words and length limits apply everywhere within 1 minute",
     admin_info_share_p_err_section_used_by_feed:
@@ -48,6 +52,8 @@ export const copyAdminInfoShareScopePMessages = {
     admin_info_share_p_editor_admin: "Admins only — admins turn it on in the write screen",
     admin_info_share_p_editor_on: "Everyone — all members use the new editor",
     admin_info_share_p_editor_override_note: "An emergency server switch (off or on) overrides this setting",
-    admin_info_share_p_partial_failed: "Settings saved, but the neighbor filter wasn't saved. {reason}",
+    admin_info_share_p_partial_saved: "Partly saved ({n}/{m}). Saved: {saved}",
+    admin_info_share_p_part_ops: "Feed settings",
+    admin_info_share_p_part_failed: "{part} not saved. {reason}",
   },
 } as const;

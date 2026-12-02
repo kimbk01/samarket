@@ -240,7 +240,7 @@ describe("F5 「전체」 탭 — 숨김·사용 중지 주제 글 거름", () =
   it("구조 확인: 피드 조회는 숨김 목록을 사전 조회와 병렬로 받고 「전체」일 때만 거른다 (추가 왕복 없음)", () => {
     const q = read("lib/neighborhood/queries.ts");
     expect(q).toMatch(/await Promise\.all\(\[\s*topicsPromise,\s*blockedP,\s*hiddenPostsP,\s*neighborP,\s*hiddenTopicSlugsP,\s*\]\)/);
-    expect(q).toContain("const hiddenTopicSet = filterCat ? new Set<string>() : buildHiddenTopicSlugSet(hiddenTopicSlugs, topics);");
+    expect(q).toContain("mainFeedAllTabCandidate && !filterCat ? buildHiddenTopicSlugSet(hiddenTopicSlugs, topics) : new Set<string>()");
     expect(q.match(/isFeedRowInHiddenTopic\(r, hiddenTopicSet\)/g)?.length).toBe(2);
     const cache = read("lib/neighborhood/philife-feed-shared-config-cache.server.ts");
     expect(cache).toMatch(/philife-feed-hidden-topic-slugs:v1"\],\s*\{ revalidate: PHILIFE_FEED_TOPICS_REVALIDATE_SEC, tags: \[PHILIFE_FEED_TOPICS_CACHE_TAG\] \}/);
@@ -278,7 +278,7 @@ describe("F6 앱 캐시 비우기 · 결과 배너", () => {
       String((P.ko as Record<string, string>)[key] ?? key).replace("{base}", String(vars?.base ?? ""));
     expect(infoShareAppCacheBanner("저장했습니다", "cleared", tr as never)).toEqual({
       ok: true,
-      message: "저장했습니다 · 앱 반영 완료 (캐시 비움)",
+      message: "저장했습니다 · 앱 반영 (캐시 비움 · 다른 서버는 최대 1분 안에 반영)",
     });
     expect(infoShareAppCacheBanner("저장했습니다", "failed", tr as never).tone).toBe("warning");
     expect(infoShareAppCacheBanner("저장했습니다", undefined, tr as never).tone).toBe("warning");
@@ -357,5 +357,21 @@ describe("F7 판정 API", () => {
       if (prev === undefined) delete process.env.COMMUNITY_WYSIWYG_EDITOR;
       else process.env.COMMUNITY_WYSIWYG_EDITOR = prev;
     }
+  });
+});
+
+describe("재감사 2026-12-03 — 화면 구조 확인", () => {
+  it("피드·글쓰기 설정: 두 설정을 각각 저장하고 일부 성공은 배너 하나(n/m · 실패 사유 줄) 뒤 최신값 다시 불러오기", () => {
+    const page = read("components/admin/community/AdminCommunityFeedSettingsPage.tsx");
+    expect(page).toContain('tr("admin_info_share_p_partial_saved", {');
+    expect(page).toContain("extra={bannerExtra}");
+    expect(page).toMatch(/setBannerExtra\(failLines\);[\s\S]*?await load\(\);/);
+  });
+
+  it("주제 목록: 「앱에 보임」「질문 허용」 줄 스위치 = L1 확인 · expectedUpdatedAt · 캐시 배너", () => {
+    const page = read("components/admin/community/AdminCommunityTopicsPage.tsx");
+    expect(page).toContain('onChange={(next) => void toggleField(topic, "is_visible", next)}');
+    expect(page).toContain('onChange={(next) => void toggleField(topic, "allow_question", next)}');
+    expect(page).toContain("body: JSON.stringify({ ...fullBody(topic), [field]: next, expectedUpdatedAt: topic.updated_at }),");
   });
 });

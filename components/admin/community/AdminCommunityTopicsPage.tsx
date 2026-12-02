@@ -22,6 +22,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
@@ -345,6 +346,45 @@ export function AdminCommunityTopicsPage({
     }
   }
 
+  /**
+   * 목록 줄 바로 켜기·끄기 — 「앱에 보임」「질문 허용」 (시안 §4-11 · 재감사 2026-12-03).
+   * 주제 수정 저장과 같은 L1 확인 · `expectedUpdatedAt` 409 · 앱 캐시 비우기 결과 배너.
+   */
+  async function toggleField(topic: CommunityTopicAdminRow, field: "is_visible" | "allow_question", next: boolean) {
+    const fieldLabel = tr(field === "is_visible" ? "admin_topics_col_display" : "admin_info_share_p_question_allow");
+    const valueLabel = tr(next ? "admin_info_share_p_value_on" : "admin_info_share_p_value_off");
+    const confirmed = await confirmAdminAction({
+      level: adminActionLevel("save"),
+      ko,
+      title: tr("admin_info_share_p_toggle_confirm_title", { name: topic.name, field: fieldLabel, value: valueLabel }),
+      description: field === "allow_question" ? tr("admin_info_share_p_question_allow_hint") : tr("admin_community_topic_save_confirm_desc"),
+      confirmLabel: tr("admin_community_post_detail_edit_save"),
+    });
+    if (!confirmed.ok) return;
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/admin/community/topics/${topic.id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...fullBody(topic), [field]: next, expectedUpdatedAt: topic.updated_at }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; app_cache?: unknown };
+      if (isStale(res, j)) {
+        await stale();
+        return;
+      }
+      if (!j.ok) {
+        fail(j.error);
+        return;
+      }
+      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j.app_cache, tr));
+      await refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function moveSort(topic: CommunityTopicAdminRow, direction: -1 | 1) {
     const sorted = [...contentTopics].sort((a, b) => a.sort_order - b.sort_order);
     const idx = sorted.findIndex((t) => t.id === topic.id);
@@ -507,6 +547,9 @@ export function AdminCommunityTopicsPage({
               {tr("admin_topics_btn_add")}
             </AdminActionButton>
           </div>
+          <p className="sam-text-xxs text-sam-muted">
+            {tr("admin_info_share_p_question_allow")} — {tr("admin_info_share_p_question_allow_hint")}
+          </p>
         </form>
       </AdminCard>
 
@@ -706,13 +749,21 @@ export function AdminCommunityTopicsPage({
                           ? tr("admin_community_ops_status_active")
                           : tr("admin_community_ops_status_inactive")}
                       </td>
-                      <td className="py-2.5 pr-2">
-                        {topic.is_visible
-                          ? tr("admin_community_visibility_on")
-                          : tr("admin_community_visibility_off")}
+                      <td className="py-2.5 pr-2" data-info-share-topic-visible-value={topic.is_visible ? "on" : "off"}>
+                        <AdminSwitch
+                          checked={topic.is_visible}
+                          disabled={busy || !canContent}
+                          label={tr("admin_topics_col_display")}
+                          onChange={(next) => void toggleField(topic, "is_visible", next)}
+                        />
                       </td>
                       <td className="py-2.5 pr-2" data-info-share-topic-allow-question-value={topic.allow_question ? "on" : "off"}>
-                        {topic.allow_question ? tr("admin_info_share_p_value_on") : tr("admin_info_share_p_value_off")}
+                        <AdminSwitch
+                          checked={topic.allow_question}
+                          disabled={busy || !canContent}
+                          label={tr("admin_info_share_p_question_allow")}
+                          onChange={(next) => void toggleField(topic, "allow_question", next)}
+                        />
                       </td>
                       <td className="py-2.5">
                         <span className="flex flex-wrap gap-1">

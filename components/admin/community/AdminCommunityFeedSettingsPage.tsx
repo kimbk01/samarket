@@ -24,7 +24,7 @@ import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-
 import type { CommunityWriteEditorRollout } from "@/lib/philife/write-editor/write-editor-flag";
 
 /** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
-type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
+type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string } | null;
 type NumKey = Exclude<keyof CommunityFeedOps, "banned_words" | "write_editor_rollout">;
 /** 「관심이웃만 보기」 = 다른 설정 행(`philife_neighborhood_section`) — 같은 「설정 저장」·변경 요약에 묶는다 (F2) */
 type ChangeKey = keyof CommunityFeedOps | "show_neighbor_only_filter";
@@ -83,6 +83,8 @@ export function AdminCommunityFeedSettingsPage() {
   const [bannedText, setBannedText] = useState("");
   const [neighbor, setNeighbor] = useState<NeighborState | null>(null);
   const [banner, setBanner] = useState<Banner>(null);
+  /** 일부 저장 때 실패한 쪽 사유 줄 — 배너 하나 아래 덧붙인다 */
+  const [bannerExtra, setBannerExtra] = useState<string[]>([]);
 
   const apply = useCallback((s: CommunityFeedOps, at: string | null) => {
     setSaved(s);
@@ -168,7 +170,12 @@ export function AdminCommunityFeedSettingsPage() {
     if (!confirmed.ok) return;
     const opsKeys = changed.filter((k): k is keyof CommunityFeedOps => k !== "show_neighbor_only_filter");
     const neighborChanged = changed.includes("show_neighbor_only_filter");
-    const appCaches: unknown[] = [];
+    /**
+     * 두 설정 행(운영 설정 · 관심이웃 필터)을 각각 저장한다 — 한쪽이 실패(409 포함)해도 다른 쪽은 시도하고,
+     * 결과는 배너 하나에 「일부만 저장 n/m · 저장된 것 · 실패 사유」로 보인 뒤 최신값을 다시 불러온다 (재감사 2026-12-03).
+     */
+    type PartResult = { part: MessageKey; ok: true; appCache: unknown } | { part: MessageKey; ok: false; stale: boolean; reason: string };
+    const results: PartResult[] = [];
     setSaving(true);
     try {
       if (opsKeys.length > 0) {
@@ -187,17 +194,18 @@ export function AdminCommunityFeedSettingsPage() {
           updatedAt?: string | null;
           app_cache?: unknown;
         };
-        if (res.status === 409 && j.settings) {
-          apply(j.settings, j.updatedAt ?? null);
-          setBanner({ ok: true, tone: "warning", message: tr(STALE) });
-          return;
+        if (res.ok && j.ok) {
+          if (j.settings) apply(j.settings, j.updatedAt ?? null);
+          results.push({ part: "admin_info_share_p_part_ops", ok: true, appCache: j.app_cache });
+        } else {
+          const stale = res.status === 409;
+          results.push({
+            part: "admin_info_share_p_part_ops",
+            ok: false,
+            stale,
+            reason: stale ? tr(STALE) : settingsErrorText(j.error ?? "", tr),
+          });
         }
-        if (!res.ok || !j.ok) {
-          setBanner({ ok: false, code: settingsErrorText(j.error ?? "", tr) });
-          return;
-        }
-        if (j.settings) apply(j.settings, j.updatedAt ?? null);
-        appCaches.push(j.app_cache);
       }
       if (neighborChanged && neighbor) {
         const res = await fetch(NEIGHBOR_API, {
@@ -213,30 +221,57 @@ export function AdminCommunityFeedSettingsPage() {
           updatedAt?: string | null;
           app_cache?: unknown;
         };
-        if (res.status === 409 && j.error === "stale") {
+        if (res.ok && j.ok) {
           const v = j.show_neighbor_only_filter !== false;
           setNeighbor({ saved: v, value: v, updatedAt: j.updatedAt ?? null });
-          setBanner({ ok: true, tone: "warning", message: tr(STALE) });
-          return;
+          results.push({ part: "admin_info_share_p_section_filter", ok: true, appCache: j.app_cache });
+        } else {
+          const stale = res.status === 409;
+          results.push({
+            part: "admin_info_share_p_section_filter",
+            ok: false,
+            stale,
+            reason: stale ? tr(STALE) : settingsErrorText(j.error ?? "", tr),
+          });
         }
-        if (!res.ok || !j.ok) {
-          const reason = settingsErrorText(j.error ?? "", tr);
-          setBanner({ ok: false, code: opsKeys.length > 0 ? tr("admin_info_share_p_partial_failed", { reason }) : reason });
-          return;
-        }
-        const v = j.show_neighbor_only_filter !== false;
-        setNeighbor({ saved: v, value: v, updatedAt: j.updatedAt ?? null });
-        appCaches.push(j.app_cache);
       }
-      const allCleared = appCaches.length > 0 && appCaches.every((c) => c === "cleared");
-      setBanner(
-        infoShareAppCacheBanner(tr("admin_community_settings_saved", { n: changed.length }), allCleared ? "cleared" : "failed", tr)
-      );
     } catch {
-      setBanner({ ok: false, code: settingsErrorText("network_error", tr) });
+      results.push({ part: "admin_info_share_p_part_ops", ok: false, stale: false, reason: settingsErrorText("network_error", tr) });
     } finally {
       setSaving(false);
     }
+    const done = results.filter((r): r is Extract<PartResult, { ok: true }> => r.ok);
+    const failed = results.filter((r): r is Extract<PartResult, { ok: false }> => !r.ok);
+    const failLines = failed.map((r) => tr("admin_info_share_p_part_failed", { part: tr(r.part), reason: r.reason }));
+    if (failed.length === 0) {
+      setBannerExtra([]);
+      const allCleared = done.length > 0 && done.every((r) => r.appCache === "cleared");
+      setBanner(
+        infoShareAppCacheBanner(tr("admin_community_settings_saved", { n: changed.length }), allCleared ? "cleared" : "failed", tr)
+      );
+      return;
+    }
+    if (done.length === 0) {
+      setBannerExtra([]);
+      setBanner(
+        failed.every((r) => r.stale)
+          ? { ok: true, tone: "warning", message: tr(STALE) }
+          : { ok: false, code: "save_failed", message: failLines.join(" · ") }
+      );
+    } else {
+      setBannerExtra(failLines);
+      setBanner({
+        ok: true,
+        tone: "warning",
+        message: tr("admin_info_share_p_partial_saved", {
+          n: done.length,
+          m: results.length,
+          saved: done.map((r) => tr(r.part)).join(", "),
+        }),
+      });
+    }
+    // 실패한 쪽은 최신값으로 다시 불러온다 (저장된 쪽도 서버 값으로 맞춤)
+    await load();
   }
 
   const header = (
@@ -287,7 +322,15 @@ export function AdminCommunityFeedSettingsPage() {
   return (
     <div className="space-y-4" data-aro-ops-ux-001-w3="1" data-admin-mgmt-proof="community-settings">
       {header}
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
+      <AdminResultBanner
+        ko={ko}
+        result={banner}
+        extra={bannerExtra}
+        onClose={() => {
+          setBanner(null);
+          setBannerExtra([]);
+        }}
+      />
       <form onSubmit={onSave} className="space-y-4">
         <AdminCard titleKey="admin_community_feed_settings_section_content">
           <div className="max-w-xl space-y-4 text-[13px]">
