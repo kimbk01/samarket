@@ -32,6 +32,8 @@ export function buildAdminPromotionCreateHref(input: {
     deeplink,
     title: title.slice(0, 80),
     body: translateBy(ko ? "ko" : "en", "stores_coupon_promo_body"),
+    category: "marketing",
   });
-  return `/admin/notifications/campaigns/new?${sp.toString()}`;
+  /** 플랫폼 감사 v3 §3-3: 실제 알림 만들기 화면 (`app/admin/notifications/create`) — 옛 `/campaigns/new` 는 404 */
+  return `/admin/notifications/create?${sp.toString()}`;
 }

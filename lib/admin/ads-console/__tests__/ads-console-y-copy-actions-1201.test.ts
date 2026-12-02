@@ -189,7 +189,9 @@ describe("1. 복사 — 설계 v4 §5-1: 운영 광고 전 종류 = 광고 등�
     // 광고 설계 v4 7-19 (2026-12-01): 홈 배너는 광고 콘솔 한 곳에서 편집·복사 — 홈 구성 화면은 보기만 (복사 처리 없음)
     const home = read("components/admin/home/AdminHomeLayoutPage.tsx");
     expect(home).not.toContain("homeBannerCopy(");
-    expect(home).toContain("/admin/advertising/placements?spot=app_home_banner");
+    // 플랫폼 감사 v3 §3-9 (2026-12-02): 광고·배너로 가는 링크는 화면 맨 위 안내 하나만 (홈 배너 탭 안 링크 삭제)
+    expect(home).not.toContain("/admin/advertising/placements?spot=app_home_banner");
+    expect(read("app/admin/menus/home-layout/page.tsx")).toContain('<AdsConsoleEditorNotice screen="home_layout" />');
   });
 });
 

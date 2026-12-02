@@ -28,6 +28,28 @@ import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labe
 import { formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
+import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+
+/** 판매 신청 상태 거름 (API `status`) — 플랫폼 운영 홈 「상품권 판매 신청 대기」 = `pending` */
+const APPLICATION_FILTERS = ["", "pending", "approved", "rejected"] as const;
+const APPLICATION_FILTER_LABEL = {
+  "": "gift_ops_app_status_all",
+  pending: "gift_ops_app_status_pending",
+  approved: "gift_ops_app_status_approved",
+  rejected: "gift_ops_app_status_rejected",
+} as const;
+type ProductStatusFilter = "ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED";
+function productStatusFromUrl(raw: string): ProductStatusFilter {
+  const v = raw.trim().toUpperCase();
+  return v === "ACTIVE" || v === "PAUSED" || v === "ARCHIVED" ? v : "ALL";
+}
+function applicationFilterFromUrl(raw: string): (typeof APPLICATION_FILTERS)[number] {
+  const v = raw.trim().toLowerCase();
+  return (APPLICATION_FILTERS as readonly string[]).includes(v) ? (v as (typeof APPLICATION_FILTERS)[number]) : "";
+}
 
 type ApplicationRow = {
   id: string;
@@ -128,6 +150,8 @@ export function AdminGiftIssuancePanel({
   scopeFilter = "ALL",
   createType = "",
   pane = "",
+  status: urlStatus = "",
+  q: urlQ = "",
 }: {
   productsSubtab: AdminGiftOpsProductsSubtab;
   id: string;
@@ -136,6 +160,10 @@ export function AdminGiftIssuancePanel({
   scopeFilter?: string;
   createType?: string;
   pane?: string;
+  /** 주소 `status` — 판매 신청 = pending|approved|rejected · 상품 = active|paused|archived */
+  status?: string;
+  /** 주소 `q` — 서버 검색 */
+  q?: string;
 }) {
   const { safeT, language } = useI18n();
   const labelScope = (scope: string | undefined) =>
@@ -151,8 +179,13 @@ export function AdminGiftIssuancePanel({
   const [error, setError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState("");
-  const [productSearch, setProductSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "PAUSED" | "ARCHIVED">("ALL");
+  /** 서버 쪽 넘김·검색·상태 (플랫폼 감사 v3 §3-4 — 예전 상품 200건·신청 100건 상한, 화면 안에서만 거름) */
+  const [productSearch, setProductSearch] = useState(urlQ);
+  const [statusFilter, setStatusFilter] = useState<ProductStatusFilter>(() => productStatusFromUrl(urlStatus));
+  const [appFilter, setAppFilter] = useState<(typeof APPLICATION_FILTERS)[number]>(() => applicationFilterFromUrl(urlStatus));
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState<AdminListPageSize>(20);
+  const [total, setTotal] = useState(0);
 
   const [prodTitle, setProdTitle] = useState("");
   const [prodFace, setProdFace] = useState("");
@@ -176,11 +209,12 @@ export function AdminGiftIssuancePanel({
   const loadApps = useCallback(async () => {
     setListState("loading");
     try {
-      const res = await fetch("/api/admin/gift-certificates/applications", {
+      const qs = buildAdminGiftListQuery({ page, size, q: productSearch, extra: { status: appFilter } });
+      const res = await fetch(`/api/admin/gift-certificates/applications?${qs}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; applications?: ApplicationRow[] };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; applications?: ApplicationRow[]; total?: number };
       if (!res.ok || !json.ok) {
         setApps([]);
         setListState("error");
@@ -188,24 +222,32 @@ export function AdminGiftIssuancePanel({
       }
       const rows = json.applications ?? [];
       setApps(rows);
+      setTotal(typeof json.total === "number" ? json.total : rows.length);
       setListState(rows.length ? "data" : "empty");
     } catch {
       setApps([]);
       setListState("error");
     }
-  }, []);
+  }, [appFilter, page, productSearch, size]);
 
   const loadProducts = useCallback(async () => {
     setListState("loading");
     try {
-      const qs = new URLSearchParams();
-      if (storeId) qs.set("storeId", storeId);
-      if (scopeFilter === "STORE" || scopeFilter === "PLATFORM") qs.set("scope", scopeFilter);
-      const res = await fetch(`/api/admin/gift-certificates/products?${qs.toString()}`, {
+      const qs = buildAdminGiftListQuery({
+        page,
+        size,
+        q: productSearch,
+        extra: {
+          storeId,
+          scope: scopeFilter === "STORE" || scopeFilter === "PLATFORM" ? scopeFilter : null,
+          status: statusFilter === "ALL" ? null : statusFilter.toLowerCase(),
+        },
+      });
+      const res = await fetch(`/api/admin/gift-certificates/products?${qs}`, {
         credentials: "include",
         cache: "no-store",
       });
-      const json = (await res.json()) as { ok?: boolean; products?: ProductRow[] };
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; products?: ProductRow[]; total?: number };
       if (!res.ok || !json.ok) {
         setProducts([]);
         setListState("error");
@@ -213,12 +255,13 @@ export function AdminGiftIssuancePanel({
       }
       const rows = json.products ?? [];
       setProducts(rows);
+      setTotal(typeof json.total === "number" ? json.total : rows.length);
       setListState(rows.length ? "data" : "empty");
     } catch {
       setProducts([]);
       setListState("error");
     }
-  }, [id, scopeFilter, storeId]);
+  }, [page, productSearch, scopeFilter, size, statusFilter, storeId]);
 
   const loadAppDetail = useCallback(
     async (appId: string) => {
@@ -265,8 +308,6 @@ export function AdminGiftIssuancePanel({
     if (productsSubtab === "products" && create && !directScope) setChooseType(true);
     else setChooseType(false);
   }, [create, directScope, productsSubtab]);
-
-  const selectedStoreName = detail?.store_name || "";
 
   const patchStatus = async (action: "under_review" | "rejected", reason?: string) => {
     if (!id || busy) return;
@@ -390,32 +431,8 @@ export function AdminGiftIssuancePanel({
     }
   };
 
-  const subTabs = (
-    <div className="flex flex-wrap gap-2">
-      <Link
-        href={buildAdminGiftOpsHref({ tab: "products", products: "applications" })}
-        className={[
-          "rounded-ui-rect px-3 py-1.5 text-xs font-semibold",
-          productsSubtab === "applications"
-            ? "bg-sam-fg text-sam-app"
-            : "border border-sam-border bg-sam-surface",
-        ].join(" ")}
-      >
-        {safeT("gift_ops_sub_applications")}
-      </Link>
-      <Link
-        href={buildAdminGiftOpsHref({ tab: "products", products: "products" })}
-        className={[
-          "rounded-ui-rect px-3 py-1.5 text-xs font-semibold",
-          productsSubtab === "products"
-            ? "bg-sam-fg text-sam-app"
-            : "border border-sam-border bg-sam-surface",
-        ].join(" ")}
-      >
-        {safeT("gift_ops_sub_products")}
-      </Link>
-    </div>
-  );
+  /** 판매 신청·상품은 상품권 관리 상단 탭(플랫폼 감사 v3 §3-4)으로 나뉘어 보조 탭이 없다. */
+  const subTabs = null;
 
   const productInstanceNote = (
     <p className="text-xs text-sam-muted">
@@ -628,7 +645,7 @@ export function AdminGiftIssuancePanel({
           <AdminActionButton
             type="button"
             variant="secondary" className="w-full"
-            onClick={() => go({ tab: "products", products: "applications", extra: { id } })}
+            onClick={() => go({ tab: "applications", extra: { id } })}
           >
             {safeT("gift_admin_cta_back")}
           </AdminActionButton>
@@ -666,7 +683,7 @@ export function AdminGiftIssuancePanel({
             type="button"
             variant="primary" className="w-full"
             onClick={() =>
-              go({ tab: "products", products: "applications", extra: { id, create: "1" } })
+              go({ tab: "applications", extra: { id, create: "1" } })
             }
           >
             {safeT("gift_admin_cta_approve_create")}
@@ -711,7 +728,7 @@ export function AdminGiftIssuancePanel({
         <AdminActionButton
           type="button"
           variant="secondary" className="w-full"
-          onClick={() => go({ tab: "products", products: "applications" })}
+          onClick={() => go({ tab: "applications" })}
         >
           {safeT("gift_admin_cta_back_list")}
         </AdminActionButton>
@@ -734,17 +751,7 @@ export function AdminGiftIssuancePanel({
     );
   }
 
-  const filteredProducts = products.filter((p) => {
-    const st = p.archived_at ? "ARCHIVED" : p.active ? "ACTIVE" : "PAUSED";
-    if (statusFilter !== "ALL" && st !== statusFilter) return false;
-    const q = productSearch.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.title.toLowerCase().includes(q) ||
-      (p.store_name || "").toLowerCase().includes(q) ||
-      p.id.toLowerCase().includes(q)
-    );
-  });
+  const filteredProducts = products;
 
   return (
     <section className="space-y-4" data-admin-gift-issuance-panel="1">
@@ -752,9 +759,33 @@ export function AdminGiftIssuancePanel({
       {productInstanceNote}
 
       {productsSubtab === "applications" ? (
-        <p className="text-xs text-sam-muted">
-          {safeT("gift_ops_applications_note")}
-        </p>
+        <div className="space-y-2">
+          <p className="text-[12px] text-sam-muted">{safeT("gift_ops_applications_note")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            {APPLICATION_FILTERS.map((f) => (
+              <AdminChipButton
+                key={f || "all"}
+                selected={appFilter === f}
+                data-admin-gift-app-status={f || "all"}
+                onClick={() => {
+                  setPage(1);
+                  setAppFilter(f);
+                }}
+              >
+                {safeT(APPLICATION_FILTER_LABEL[f])}
+              </AdminChipButton>
+            ))}
+            <AdminGiftListSearch
+              ko={language !== "en"}
+              value={productSearch}
+              placeholder={safeT("gift_ops_app_search_ph")}
+              onSubmit={(next) => {
+                setPage(1);
+                setProductSearch(next);
+              }}
+            />
+          </div>
+        </div>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <AdminActionButton
@@ -786,19 +817,24 @@ export function AdminGiftIssuancePanel({
                   : safeT("gift_ops_type_platform")}
             </Link>
           ))}
-          <input
-            className={`${Sam.input.base} min-h-[40px] min-w-[140px] flex-1 text-sm`}
-            placeholder={safeT("gift_ops_product_search_ph")}
+          <AdminGiftListSearch
+            ko={language !== "en"}
             value={productSearch}
-            onChange={(e) => setProductSearch(e.target.value)}
-            data-admin-gift-product-search="1"
+            placeholder={safeT("gift_ops_product_search_ph")}
+            onSubmit={(next) => {
+              setPage(1);
+              setProductSearch(next);
+            }}
           />
           {(["ALL", "ACTIVE", "PAUSED", "ARCHIVED"] as const).map((st) => (
             <AdminChipButton
               key={st}
               data-admin-gift-product-status={st}
               selected={statusFilter === st}
-              onClick={() => setStatusFilter(st)}
+              onClick={() => {
+                setPage(1);
+                setStatusFilter(st);
+              }}
             >
               {st === "ALL"
                 ? safeT("gift_ops_status_all")
@@ -846,11 +882,12 @@ export function AdminGiftIssuancePanel({
           <table className="w-full min-w-[720px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-sam-border text-xs text-sam-muted">
-                <th className="px-2 py-2">Store</th>
-                <th className="px-2 py-2">Owner</th>
-                <th className="px-2 py-2">Title</th>
-                <th className="px-2 py-2">Face</th>
-                <th className="px-2 py-2">Status</th>
+                <th className="px-2 py-2">{safeT("gift_ops_field_store")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_h_owner")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_app_col_title")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_col_face")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_col_requested_at")}</th>
+                <th className="px-2 py-2">{safeT("gift_ops_col_status")}</th>
                 <th className="px-2 py-2" />
               </tr>
             </thead>
@@ -861,13 +898,14 @@ export function AdminGiftIssuancePanel({
                   <td className="px-2 py-2">{r.owner_label || shortId(r.owner_user_id)}</td>
                   <td className="px-2 py-2 font-semibold">{r.title}</td>
                   <td className="px-2 py-2 tabular-nums">{formatAdminPhp(r.requested_face_value)}</td>
+                  <td className="px-2 py-2 text-[13px]">{dt(r.created_at)}</td>
                   <td className="px-2 py-2">{r5DeliveryStatusLabel(GIFT_APPLICATION_STATUS_NAMESPACE, r.status, language !== "en")}</td>
                   <td className="px-2 py-2">
                     <AdminActionButton
                       type="button"
                       variant="ghost" size="sm"
                       onClick={() =>
-                        go({ tab: "products", products: "applications", extra: { id: r.id } })
+                        go({ tab: "applications", extra: { id: r.id } })
                       }
                     >
                       {safeT("gift_admin_cta_review")}
@@ -878,6 +916,36 @@ export function AdminGiftIssuancePanel({
             </tbody>
           </table>
         </div>
+      ) : null}
+
+      {listState === "data" && productsSubtab === "applications" ? (
+        /* 휴대폰 폭 판매 신청 목록 (플랫폼 감사 v3 재감사 — 표가 md 이상에서만 보여 휴대폰에서 비어 보이던 결함) */
+        <ul className="space-y-2 md:hidden" data-admin-gift-applications-mobile="1">
+          {apps.map((r) => (
+            <li key={r.id} className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">
+              <div className="flex items-start justify-between gap-2">
+                <p className="min-w-0 truncate text-sm font-semibold">{r.title}</p>
+                <span className="shrink-0 text-xs text-sam-muted">
+                  {r5DeliveryStatusLabel(GIFT_APPLICATION_STATUS_NAMESPACE, r.status, language !== "en")}
+                </span>
+              </div>
+              <p className="mt-1 text-sm">
+                {r.store_name || "—"} · {r.owner_label || shortId(r.owner_user_id)}
+              </p>
+              <p className="text-xs text-sam-muted tabular-nums">
+                {formatAdminPhp(r.requested_face_value)} · {dt(r.created_at)}
+              </p>
+              <AdminActionButton
+                type="button"
+                variant="secondary"
+                className="mt-2 w-full"
+                onClick={() => go({ tab: "applications", extra: { id: r.id } })}
+              >
+                {safeT("gift_admin_cta_review")}
+              </AdminActionButton>
+            </li>
+          ))}
+        </ul>
       ) : null}
 
       {listState === "data" && productsSubtab === "products" ? (
@@ -1021,6 +1089,20 @@ export function AdminGiftIssuancePanel({
             );
           })}
         </ul>
+      ) : null}
+
+      {listState === "data" ? (
+        <AdminPagination
+          ko={language !== "en"}
+          page={page}
+          size={size}
+          total={total}
+          onPageChange={setPage}
+          onSizeChange={(next) => {
+            setSize(next);
+            setPage(1);
+          }}
+        />
       ) : null}
     </section>
   );

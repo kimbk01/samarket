@@ -2,17 +2,26 @@
 
 export const ADMIN_GIFT_OPS_BASE = "/admin/gift-certificates" as const;
 
-/** Final 6-group IA (DESIGN LOCK). */
+/**
+ * 플랫폼 감사 v3 §3-4 (Owner 「권장안대로 진행」 2026-12-02) — 탭 8개 한 줄:
+ * 현황 · 상품 · 판매 신청 · 발급 상품권 · 사용 내역 · 매장 지급 · 과거 기록(읽기 전용) · 처리 기록.
+ * 옛 묶음 탭(`ledger`·`finance`·`products&products=applications`) 주소는 그대로 받아 새 탭으로 옮긴다.
+ */
 export const ADMIN_GIFT_OPS_TABS = [
   "dashboard",
   "products",
+  "applications",
   "instances",
-  "ledger",
-  "finance",
+  "usage",
+  "settlement",
+  "history",
   "audit",
 ] as const;
 
 export type AdminGiftOpsTab = (typeof ADMIN_GIFT_OPS_TABS)[number];
+
+/** 옛 묶음 탭 id — 주소·링크 호환용 (`buildAdminGiftOpsHref` 가 새 탭으로 바꾼다). */
+export const ADMIN_GIFT_OPS_GROUP_TABS = ["ledger", "finance"] as const;
 
 /** @deprecated Legacy 8-tab ids — still accepted via parseAdminGiftOpsTab. */
 export const ADMIN_GIFT_OPS_LEGACY_TABS = [
@@ -36,18 +45,28 @@ export type AdminGiftOpsFinanceSubtab = (typeof ADMIN_GIFT_OPS_FINANCE_SUBTABS)[
 export const ADMIN_GIFT_OPS_MONEY_SUBTABS = ["external", "store-cash"] as const;
 export type AdminGiftOpsMoneySubtab = (typeof ADMIN_GIFT_OPS_MONEY_SUBTABS)[number];
 
-function normalizeTab(raw: string): AdminGiftOpsTab | null {
+type LegacyTabContext = {
+  products?: string | null;
+  ledger?: string | null;
+};
+
+function normalizeTab(raw: string, ctx: LegacyTabContext = {}): AdminGiftOpsTab | null {
+  const productsSub = (ctx.products ?? "").trim().toLowerCase();
+  const ledgerSub = (ctx.ledger ?? "").trim().toLowerCase();
+  if (raw === "products" && productsSub === "applications") return "applications";
   if ((ADMIN_GIFT_OPS_TABS as readonly string[]).includes(raw)) return raw as AdminGiftOpsTab;
   if (raw === "summary") return "dashboard";
-  if (raw === "redemptions") return "ledger";
-  if (raw === "revenue") return "ledger";
-  if (raw === "money" || raw === "recovery") return "finance";
+  if (raw === "redemptions") return "usage";
+  if (raw === "revenue") return "settlement";
+  if (raw === "ledger") return ledgerSub === "settlement" || ledgerSub === "revenue" ? "settlement" : "usage";
+  if (raw === "money" || raw === "recovery" || raw === "finance") return "history";
   return null;
 }
 
-export function parseAdminGiftOpsTab(raw: string | null | undefined): AdminGiftOpsTab {
+/** 주소 `tab`(+ 옛 `products`·`ledger`) → 탭. 모르는 값 = 현황. */
+export function parseAdminGiftOpsTab(raw: string | null | undefined, ctx: LegacyTabContext = {}): AdminGiftOpsTab {
   const v = (raw ?? "").trim().toLowerCase();
-  return normalizeTab(v) ?? "dashboard";
+  return normalizeTab(v, ctx) ?? "dashboard";
 }
 
 /** Resolve ledger subtab from legacy tab=redemptions|revenue or ledger= query. */
@@ -102,7 +121,7 @@ export function parseAdminGiftOpsMoneySubtab(
 export const ADMIN_GIFT_OPS_LEGACY_REDIRECT: Record<
   string,
   {
-    tab: AdminGiftOpsTab;
+    tab: AdminGiftOpsTab | (typeof ADMIN_GIFT_OPS_GROUP_TABS)[number];
     products?: AdminGiftOpsProductsSubtab;
     money?: AdminGiftOpsMoneySubtab;
     ledger?: AdminGiftOpsLedgerSubtab;
@@ -119,7 +138,7 @@ export const ADMIN_GIFT_OPS_LEGACY_REDIRECT: Record<
 };
 
 export function buildAdminGiftOpsHref(args: {
-  tab?: AdminGiftOpsTab | (typeof ADMIN_GIFT_OPS_LEGACY_TABS)[number];
+  tab?: AdminGiftOpsTab | (typeof ADMIN_GIFT_OPS_GROUP_TABS)[number] | (typeof ADMIN_GIFT_OPS_LEGACY_TABS)[number];
   products?: AdminGiftOpsProductsSubtab;
   money?: AdminGiftOpsMoneySubtab;
   ledger?: AdminGiftOpsLedgerSubtab;
@@ -128,19 +147,10 @@ export function buildAdminGiftOpsHref(args: {
 }): string {
   const qs = new URLSearchParams();
   const rawTab = (args.tab ?? "dashboard") as string;
-  const tab = normalizeTab(rawTab) ?? "dashboard";
+  const tab = normalizeTab(rawTab, { products: args.products, ledger: args.ledger }) ?? "dashboard";
   qs.set("tab", tab);
 
-  if (tab === "products") {
-    qs.set("products", args.products ?? "applications");
-  }
-  if (tab === "ledger") {
-    const ledger =
-      args.ledger ??
-      (rawTab === "revenue" ? "settlement" : "usage");
-    qs.set("ledger", ledger);
-  }
-  if (tab === "finance") {
+  if (tab === "history") {
     const finance =
       args.finance ??
       (rawTab === "recovery"
@@ -149,22 +159,11 @@ export function buildAdminGiftOpsHref(args: {
           ? "store-cash"
           : "external");
     qs.set("finance", finance);
-    if (finance === "external" || finance === "store-cash") {
-      qs.set("money", finance);
-    }
   }
 
   if (args.extra) {
     for (const [k, v] of Object.entries(args.extra)) {
       if (v != null && String(v).trim()) qs.set(k, String(v).trim());
-    }
-    if (
-      tab === "products" &&
-      args.extra.id &&
-      !args.products &&
-      !("products" in args.extra)
-    ) {
-      qs.delete("products");
     }
   }
   return `${ADMIN_GIFT_OPS_BASE}?${qs.toString()}`;

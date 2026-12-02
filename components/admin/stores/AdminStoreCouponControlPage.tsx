@@ -1,11 +1,13 @@
 "use client";
 
-import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminTabs } from "@/components/admin/ui/AdminTabs";
+import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCmsChrome";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -13,7 +15,6 @@ import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/compone
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import {
   ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM,
-  ADMIN_COUPON_CONTROL_ROLES,
   ADMIN_COUPON_CONTROL_VIEW_PARAM,
   parseAdminCouponControlCampaignId,
   parseAdminCouponControlRole,
@@ -32,21 +33,22 @@ import {
   looksLikeRawOperatorToken,
 } from "@/lib/stores/admin-coupon-control-view";
 
+/** 플랫폼 감사 v3 §3-3: 탭 = 현황 · 목록 · 발행 (상세는 오른쪽 서랍) */
+type CouponTabRole = Exclude<AdminCouponControlRole, "detail">;
+const COUPON_TABS: readonly CouponTabRole[] = ["dashboard", "list", "create"];
 const ROLE_LABEL: Record<
-  AdminCouponControlRole,
-  | "store_coupon_admin_role_dashboard"
-  | "store_coupon_admin_role_list"
-  | "store_coupon_admin_role_detail"
-  | "store_coupon_admin_role_create"
+  CouponTabRole,
+  "store_coupon_admin_role_dashboard" | "store_coupon_admin_role_list" | "store_coupon_admin_role_create"
 > = {
   dashboard: "store_coupon_admin_role_dashboard",
   list: "store_coupon_admin_role_list",
-  detail: "store_coupon_admin_role_detail",
   create: "store_coupon_admin_role_create",
 };
+/** 탭 주소 키 — 플랫폼 운영 홈 「쿠폰 승인 대기」 = `?tab=list&status=pending` (옛 `view` 도 읽는다) */
+const COUPON_TAB_PARAM = "tab";
 
 /**
- * 「쿠폰 목록」 조건 = 주소 (R7) — 쿠폰번호 `q`(서버 조회) · 상태 `status` · 매장 `store_id` · 재원 `funding`.
+ * 「쿠폰 목록」 조건 = 주소 (R7) — 검색 `q`(쿠폰번호·제목·매장, 서버 조회) · 상태 `status` · 매장 `store_id` · 재원 `funding`.
  * 화면 전환 키 `view`·`campaign` 은 그대로 둔다.
  */
 const COUPON_LIST_CONFIG = {
@@ -65,11 +67,17 @@ export function AdminStoreCouponControlPage() {
 function AdminStoreCouponControlPageInner() {
   const { t, safeT, language } = useI18n();
   const ko = language !== "en";
+  // 플랫폼 감사 v3 §3-3: 쓰기(발행·승인·반려·일시중지·재개·회수) = business — 권한 없으면 버튼을 막는다 (서버 403 전에)
+  const writeGuard = useAdminWriteGuard("/admin/store-coupon-control");
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
-  const role = parseAdminCouponControlRole(sp.get(ADMIN_COUPON_CONTROL_VIEW_PARAM));
+  const parsedRole = parseAdminCouponControlRole(sp.get(COUPON_TAB_PARAM) ?? sp.get(ADMIN_COUPON_CONTROL_VIEW_PARAM));
+  /** 옛 `view=detail` 주소 = 목록 + 상세 서랍 */
+  const role: CouponTabRole = parsedRole === "detail" ? "list" : parsedRole;
   const campaignId = parseAdminCouponControlCampaignId(sp.get(ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM));
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState<{ code: string; status?: number } | null>(null);
   const [campaigns, setCampaigns] = useState<CouponControlCampaignView[]>([]);
   /** 서버 페이지 결과 (R7) — 전체 건수·현황 KPI·최근 처리·매장 필터 옵션은 DB 가 전체 기준으로 계산한다. */
   const [total, setTotal] = useState(0);
@@ -84,9 +92,9 @@ function AdminStoreCouponControlPageInner() {
   /** List load failure — shown as AdminErrorState, never as an empty list (DEF-44). */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const lq = useAdminListQuery(COUPON_LIST_CONFIG);
-  /** 쿠폰번호 검색은 「쿠폰 목록」 화면에서만 서버 조회 조건 — 현황(dashboard) 집계는 항상 전체. */
+  /** 검색(쿠폰번호·제목·매장)은 「목록」 탭에서만 서버 조회 조건 — 현황 집계는 항상 전체. */
   const couponNumberQuery = role === "list" ? lq.query.q : "";
-  /** 목록 서버 조회 조건 (limit/offset/status/store_id/funding) — 쿠폰번호 검색 중이면 쓰지 않는다. */
+  /** 목록 서버 조회 조건 (limit/offset/status/store_id/funding) — 검색 중이면 쓰지 않는다. */
   const listApiQuery = useMemo(() => {
     const params = new URLSearchParams(lq.apiQueryString);
     params.delete("q");
@@ -94,27 +102,31 @@ function AdminStoreCouponControlPageInner() {
   }, [lq.apiQueryString]);
   const [loading, setLoading] = useState(true);
 
+  /** 플랫폼 운영 홈 「쿠폰 승인 대기」(`status=pending`) → 목록 「대기」 거름 */
+  useEffect(() => {
+    if (sp.get("status") !== "pending") return;
+    const params = new URLSearchParams(sp.toString());
+    params.set("status", "waiting");
+    params.set(COUPON_TAB_PARAM, "list");
+    params.delete(ADMIN_COUPON_CONTROL_VIEW_PARAM);
+    router.replace(`${pathname}?${params.toString()}`);
+  }, [pathname, router, sp]);
+
   const load = useCallback(async () => {
     const q = couponNumberQuery.trim();
     setLoading(true);
     let url: string;
-    if (role === "detail") {
-      if (!campaignId) {
-        setSelected(null);
-        setLoadError(null);
-        setLoading(false);
-        return;
-      }
-      url = `/api/admin/store-coupons?campaignId=${encodeURIComponent(campaignId)}`;
-    } else if (role === "list" && q) {
-      url = `/api/admin/store-coupons?couponNumber=${encodeURIComponent(q)}`;
+    if (role === "list" && q) {
+      // 재감사 2026-12-02: 검색도 서버 쪽 넘김 (limit/offset + q)
+      const params = new URLSearchParams(listApiQuery);
+      params.set("q", q);
+      url = `/api/admin/store-coupons?${params.toString()}`;
     } else if (role === "list") {
       url = `/api/admin/store-coupons?${listApiQuery}`;
     } else {
-      // 현황·발급: KPI·최근 처리만 필요 — 1행 페이지로 전체 기준 집계를 받는다.
+      // 현황·발행: KPI·최근 처리만 필요 — 1행 페이지로 전체 기준 집계를 받는다.
       url = "/api/admin/store-coupons?limit=1&offset=0";
     }
-    let next: CouponControlCampaignView[] = [];
     try {
       const res = await fetch(url, { credentials: "include", cache: "no-store" });
       const json = (await res.json().catch(() => ({}))) as {
@@ -130,13 +142,9 @@ function AdminStoreCouponControlPageInner() {
         setLoadError({ code: json.error ?? "load_failed", status: res.status });
       } else {
         setLoadError(null);
-        next = json.campaigns ?? [];
-        if (role === "detail") {
-          setSelected(next.find((c) => c.id === campaignId) ?? null);
-        } else {
-          setCampaigns(next);
-          setTotal(typeof json.total === "number" ? json.total : next.length);
-        }
+        const next = json.campaigns ?? [];
+        setCampaigns(next);
+        setTotal(typeof json.total === "number" ? json.total : next.length);
         if (json.kpi) setKpi(json.kpi);
         if (json.recent) setRecent(json.recent);
         if (json.stores) {
@@ -157,19 +165,43 @@ function AdminStoreCouponControlPageInner() {
       setLoadError({ code: "network_error" });
     }
     setLoading(false);
-    // coupon_number search → open matching campaign detail (master trace entry)
-    if (role === "list" && q && next.length === 1 && next[0]?.id) {
-      const params = new URLSearchParams(sp.toString());
-      params.set(ADMIN_COUPON_CONTROL_VIEW_PARAM, "detail");
-      params.set(ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM, String(next[0].id));
-      router.replace(`${pathname}?${params.toString()}`);
+  }, [couponNumberQuery, listApiQuery, role]);
+
+  /** 상세 서랍 — 주소 `campaign` 이 있을 때 그 쿠폰 1건만 읽는다. */
+  const loadDetail = useCallback(async () => {
+    if (!campaignId) {
+      setSelected(null);
+      setDetailError(null);
+      return;
     }
-  }, [campaignId, couponNumberQuery, listApiQuery, pathname, role, router, sp]);
+    setDetailLoading(true);
+    try {
+      const res = await fetch(`/api/admin/store-coupons?campaignId=${encodeURIComponent(campaignId)}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; campaigns?: CouponControlCampaignView[]; error?: string };
+      if (!res.ok || !json.ok) {
+        setDetailError({ code: json.error ?? "load_failed", status: res.status });
+        setSelected(null);
+      } else {
+        setDetailError(null);
+        setSelected((json.campaigns ?? []).find((c) => c.id === campaignId) ?? null);
+      }
+    } catch {
+      setDetailError({ code: "network_error" });
+    }
+    setDetailLoading(false);
+  }, [campaignId]);
 
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 화면·조건(주소)·「새로고침」 때만 다시 불러온다
-  }, [role, campaignId, couponNumberQuery, listApiQuery, lq.refreshKey]);
+  }, [role, couponNumberQuery, listApiQuery, lq.refreshKey]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
 
   useEffect(() => {
     // 발급 화면 매장 선택지 (승인 매장) — 화면 진입 시 1회
@@ -202,23 +234,40 @@ function AdminStoreCouponControlPageInner() {
     };
   }, []);
 
-  const goRole = (next: AdminCouponControlRole) => {
+  const goRole = (next: CouponTabRole) => {
     const params = new URLSearchParams(sp.toString());
-    if (next === "dashboard") params.delete(ADMIN_COUPON_CONTROL_VIEW_PARAM);
-    else params.set(ADMIN_COUPON_CONTROL_VIEW_PARAM, next);
+    params.delete(ADMIN_COUPON_CONTROL_VIEW_PARAM);
+    params.delete(ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM);
+    if (next === "dashboard") params.delete(COUPON_TAB_PARAM);
+    else params.set(COUPON_TAB_PARAM, next);
     const q = params.toString();
     router.replace(q ? `${pathname}?${q}` : pathname);
   };
 
   const goDetail = (id: string) => {
     const params = new URLSearchParams(sp.toString());
-    params.set(ADMIN_COUPON_CONTROL_VIEW_PARAM, "detail");
+    if (params.get(ADMIN_COUPON_CONTROL_VIEW_PARAM) === "detail") params.delete(ADMIN_COUPON_CONTROL_VIEW_PARAM);
+    params.set(COUPON_TAB_PARAM, role === "dashboard" ? "list" : role);
     params.set(ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM, id);
     router.replace(`${pathname}?${params.toString()}`);
   };
 
+  const closeDetail = () => {
+    const params = new URLSearchParams(sp.toString());
+    params.delete(ADMIN_COUPON_CONTROL_CAMPAIGN_PARAM);
+    if (params.get(ADMIN_COUPON_CONTROL_VIEW_PARAM) === "detail") {
+      params.delete(ADMIN_COUPON_CONTROL_VIEW_PARAM);
+      params.set(COUPON_TAB_PARAM, "list");
+    }
+    setActError(null);
+    setActDone(null);
+    const q = params.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname);
+  };
+
   /** Confirmation (L1/L2/L3) is collected by the detail pane; this only sends + maps errors. */
   const act = async (id: string, action: string, reason?: string | null) => {
+    if (!writeGuard.guard()) return;
     setActError(null);
     setActDone(null);
     const body: Record<string, unknown> = { id, action };
@@ -245,7 +294,7 @@ function AdminStoreCouponControlPageInner() {
             ? adminOperatorErrorMessage(code, ko)
             : safeT("store_coupon_admin_act_fail")
         );
-        if (json.error === "invalid_coupon_transition") await load();
+        if (json.error === "invalid_coupon_transition") await Promise.all([load(), loadDetail()]);
         return;
       }
     } catch {
@@ -253,27 +302,21 @@ function AdminStoreCouponControlPageInner() {
       return;
     }
     setActDone({ ok: true, message: t("admin_r4c_coupon_act_done") });
-    await load();
+    await Promise.all([load(), loadDetail()]);
   };
 
   return (
     <AdminDeliveryCmsChrome>
       <div className="flex min-w-0 flex-col gap-4" data-admin-coupon-shell="1" data-admin-coupon-role={role}>
         <AdminPageHeader titleKey="store_coupon_admin_control_title" descriptionKey="store_coupon_admin_control_desc" />
-        <nav
-          className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4"
-          data-admin-coupon-role-nav="1"
-          aria-label={t("store_coupon_admin_control_title")}
-        >
-          {ADMIN_COUPON_CONTROL_ROLES.map((id) => {
-            const selected = role === id;
-            return (
-              <AdminChipButton selected={selected} key={id} className="justify-center" data-admin-coupon-role-tab={id} aria-current={selected ? "page" : undefined} onClick={() => goRole(id)}>
-                {t(ROLE_LABEL[id])}
-              </AdminChipButton>
-            );
-          })}
-        </nav>
+        <AdminTabs
+          tabs={COUPON_TABS.map((id) => ({ id, label: t(ROLE_LABEL[id]) }))}
+          ariaLabel={t("store_coupon_admin_control_title")}
+          value={role}
+          syncUrl={false}
+          onChange={(id) => goRole(id as CouponTabRole)}
+          idBase="admin-coupon-tabs"
+        />
 
         {loadError && role !== "list" ? (
           <AdminErrorState ko={ko} code={loadError.code} httpStatus={loadError.status} onRetry={() => void load()} />
@@ -389,7 +432,7 @@ function AdminStoreCouponControlPageInner() {
                 campaigns={campaigns}
                 onOpenDetail={goDetail}
                 total={total}
-                page={couponNumberQuery ? 1 : lq.query.page}
+                page={lq.query.page}
                 size={lq.query.size}
                 onPageChange={lq.setPage}
                 onSizeChange={lq.setSize}
@@ -400,14 +443,27 @@ function AdminStoreCouponControlPageInner() {
           </div>
         ) : null}
 
-        {role === "detail" ? <AdminResultBanner ko={ko} result={actDone} onClose={() => setActDone(null)} /> : null}
-        {role === "detail" && !loadError ? (
-          <AdminStoreCouponControlDetail campaign={selected} onAct={act} actError={actError} />
-        ) : null}
+        <AdminDetailDrawer
+          open={Boolean(campaignId)}
+          onClose={closeDetail}
+          ko={ko}
+          title={selected?.title?.trim() || t("store_coupon_admin_role_detail")}
+          pending={detailLoading}
+        >
+          <AdminResultBanner ko={ko} result={actDone} onClose={() => setActDone(null)} />
+          {detailError ? (
+            <AdminErrorState ko={ko} code={detailError.code} httpStatus={detailError.status} onRetry={() => void loadDetail()} />
+          ) : detailLoading && !selected ? (
+            <AdminLoadingState ko={ko} />
+          ) : (
+            <AdminStoreCouponControlDetail campaign={selected} onAct={act} actError={actError} canWrite={writeGuard.allowed} />
+          )}
+        </AdminDetailDrawer>
 
         {role === "create" ? (
           <AdminStoreCouponAdminCreatePanel
             stores={storeOptions}
+            canWrite={writeGuard.allowed}
             onCreated={() => {
               void load();
               goRole("list");

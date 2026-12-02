@@ -3,16 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  AdminPlatformPopupPreview,
-  type AdminPlatformPopupPreviewSource,
-} from "@/components/admin/platform-popup/AdminPlatformPopupPreview";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
-import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
-import { buildPlatformEventDetailPath } from "@/lib/platform-events/types";
 import {
   eventBannerPlacementLabel,
   isEventBannerPlacement,
@@ -25,16 +19,8 @@ import type { PromotionDistributionToggleDraft } from "@/lib/platform-promotion-
 import { emptyDistributionToggles } from "@/lib/platform-promotion-distribution/types";
 import {
   distributionBellLifecycleNotice,
-  distributionPopupLifecycleNotice,
   distributionPushLifecycleNotice,
-  popupCompositionOperatorLabel,
-  popupFrequencyOperatorLabel,
 } from "@/lib/admin/promotion-ownership-visibility";
-import {
-  PLATFORM_POPUP_FREQUENCY_MODES,
-  normalizePlatformPopupFrequencyMode,
-} from "@/lib/platform-popup/presentation-contract";
-import { resolvePlatformPopupComposition } from "@/lib/platform-popup/resolve-presentation-composition";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 type Props = {
@@ -43,13 +29,11 @@ type Props = {
   eventStatus?: string | null;
   eventStartsAt?: string | null;
   eventEndsAt?: string | null;
-  /** Live Event Benefit form state — drives Benefit presentation eligibility. */
+  /** 예전 팝업 편집 칸용 값 — 팝업 편집이 광고·배너로 옮겨 이 화면은 쓰지 않는다 (호출부 호환으로 남김). */
   benefitTitle?: string;
   benefitBody?: string | null;
   heroImageUrl?: string | null;
 };
-
-type PopupPresentationChoice = "artwork" | "card" | "sheet" | "benefit";
 
 type ChannelSaveResult = {
   ok: boolean;
@@ -60,60 +44,14 @@ type ChannelSaveResult = {
   revertedToReview?: boolean;
 };
 
-const POPUP_CHOICES: Array<{
-  id: PopupPresentationChoice;
-  ko: string;
-  en: string;
-  hintKo: string;
-  hintEn: string;
-  presentationType: "center_modal" | "bottom_sheet" | "benefit_dialog";
-  creativeMode: "artwork" | "card";
-}> = [
-  {
-    id: "artwork",
-    ko: "아트워크 팝업",
-    en: "Artwork popup",
-    hintKo: "투명 PNG 등 비주얼 중심 소재를 강조합니다.",
-    hintEn: "Highlights visual-first creatives such as transparent PNGs.",
-    presentationType: "center_modal",
-    creativeMode: "artwork",
-  },
-  {
-    id: "card",
-    ko: "프로모션 카드",
-    en: "Promotion card",
-    hintKo: "이미지·내용·CTA를 하나의 카드로 보여줍니다.",
-    hintEn: "Shows image, copy, and CTA as one card.",
-    presentationType: "center_modal",
-    creativeMode: "card",
-  },
-  {
-    id: "sheet",
-    ko: "하단 프로모션 시트",
-    en: "Bottom promotion sheet",
-    hintKo: "화면 하단에서 자연스럽게 올라오는 프로모션입니다.",
-    hintEn: "A promotion that rises naturally from the bottom of the screen.",
-    presentationType: "bottom_sheet",
-    creativeMode: "card",
-  },
-  {
-    id: "benefit",
-    ko: "혜택/쿠폰 다이얼로그",
-    en: "Benefit / coupon dialog",
-    hintKo: "연결된 이벤트의 쿠폰·혜택 정보를 중심으로 보여줍니다.",
-    hintEn: "Focuses on coupon and benefit info from the linked Event.",
-    presentationType: "benefit_dialog",
-    creativeMode: "card",
-  },
-];
-
-function choiceFromConfig(cfg: Record<string, unknown>): PopupPresentationChoice {
-  const presentation = String(cfg.presentationType ?? "center_modal");
-  const creative = String(cfg.creativeMode ?? "card");
-  if (presentation === "benefit_dialog") return "benefit";
-  if (presentation === "bottom_sheet") return "sheet";
-  if (creative === "artwork") return "artwork";
-  return "card";
+/**
+ * 팝업 = 광고·배너 › 팝업 한 곳 (플랫폼 감사 v3 §3-1 · Owner 「권장안대로 진행」 2026-12-02).
+ * 이 화면은 팝업을 만들거나 바꾸지 않는다 — 연결된 팝업이 있으면 그 상세, 없으면 팝업 목록으로 보낸다.
+ */
+function popupConsoleHref(channelRefId: string | null): string {
+  return channelRefId
+    ? `/admin/advertising/ads/popup_admin/${encodeURIComponent(channelRefId)}`
+    : "/admin/advertising/ads?group=popup";
 }
 
 /** 이벤트 배너 관리 = 광고·배너 › 자리·순서 · 이벤트 배너 (광고 설계 v4 7-19) */
@@ -143,9 +81,6 @@ export function AdminPlatformEventDistributionPanel({
   eventStatus = null,
   eventStartsAt = null,
   eventEndsAt = null,
-  benefitTitle = "",
-  benefitBody = null,
-  heroImageUrl = null,
 }: Props) {
   const { t, safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -172,12 +107,7 @@ export function AdminPlatformEventDistributionPanel({
   /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — bannerImageUrl 은 모바일형(2:1) (2026-11-30) */
   const [bannerImageUrlWide, setBannerImageUrlWide] = useState("");
   const [bannerHeadline, setBannerHeadline] = useState("");
-  const [popupChoice, setPopupChoice] = useState<PopupPresentationChoice>("card");
-  const [popupImageUrl, setPopupImageUrl] = useState("");
-  const [popupImagePath, setPopupImagePath] = useState("");
-  const [popupFrequency, setPopupFrequency] = useState("once_per_session");
   const [popupChannelRefId, setPopupChannelRefId] = useState<string | null>(null);
-  const [popupDistStatus, setPopupDistStatus] = useState<string | null>(null);
   const [pushChannelRefId, setPushChannelRefId] = useState<string | null>(null);
   const [bellChannelRefId, setBellChannelRefId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -191,22 +121,13 @@ export function AdminPlatformEventDistributionPanel({
     ChannelSaveResult
   > | null>(null);
 
-  const benefitEligible = Boolean(benefitTitle.trim());
   const bannerCompatOk = useMemo(
     () => isEventBannerPlacementPresentationCompatible(bannerPlacement, bannerPresentation),
     [bannerPlacement, bannerPresentation]
   );
 
-  const bannerHref = useMemo(() => buildPlatformEventDetailPath(eventId), [eventId]);
   const inlineDensity = bannerPlacement.startsWith("COMMUNITY") ? "community" : "trade";
 
-  const activePopupChoice = POPUP_CHOICES.find((c) => c.id === popupChoice) ?? POPUP_CHOICES[1]!;
-  const popupLifecycle = distributionPopupLifecycleNotice({
-    enabled: toggles.popup,
-    channelRefId: popupChannelRefId,
-    distributionStatus: popupDistStatus,
-    lang,
-  });
   const pushLifecycle = distributionPushLifecycleNotice({
     enabled: toggles.push,
     channelRefId: pushChannelRefId,
@@ -220,56 +141,6 @@ export function AdminPlatformEventDistributionPanel({
     distributionStatus: channelStatuses.bell ?? null,
     lang,
   });
-  const popupCompositionLabel = popupCompositionOperatorLabel(
-    resolvePlatformPopupComposition({
-      presentationType: activePopupChoice.presentationType,
-      creativeMode: activePopupChoice.creativeMode,
-    }),
-    lang
-  );
-
-  const popupPreviewSource: AdminPlatformPopupPreviewSource | null = useMemo(() => {
-    if (!toggles.popup) return null;
-    const imageUrl = popupImageUrl.trim() || String(heroImageUrl ?? "").trim();
-    if (!imageUrl && popupChoice !== "benefit") return null;
-    return {
-      campaignId: `event-dist-preview-${eventId}`,
-      creativeId: "event-dist-preview-creative",
-      imageUrl: imageUrl || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E",
-      altText: eventTitle,
-      ctaHref: bannerHref,
-      ctaType: "event_detail",
-      ctaLabel: null,
-      title: eventTitle,
-      body: null,
-      benefit: benefitEligible
-        ? { title: benefitTitle.trim(), body: benefitBody?.trim() || null }
-        : null,
-      benefitEligible,
-      surface: "GLOBAL",
-      suppressionMode: "once_per_session",
-      suppressionDurationSeconds: null,
-      timezone: "Asia/Manila",
-      presentationType: activePopupChoice.presentationType,
-      frequencyMode: popupFrequency,
-      creativeMode: activePopupChoice.creativeMode,
-      unsaved: true,
-    };
-  }, [
-    toggles.popup,
-    popupImageUrl,
-    heroImageUrl,
-    popupChoice,
-    eventId,
-    eventTitle,
-    bannerHref,
-    benefitEligible,
-    benefitTitle,
-    benefitBody,
-    activePopupChoice.presentationType,
-    activePopupChoice.creativeMode,
-    popupFrequency,
-  ]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -298,7 +169,6 @@ export function AdminPlatformEventDistributionPanel({
       if (json.toggles) setToggles(json.toggles);
       const nextStatuses: Partial<Record<"popup" | "banner" | "push" | "bell", string>> = {};
       let nextPopupRef: string | null = null;
-      let nextPopupStatus: string | null = null;
       let nextPushRef: string | null = null;
       let nextBellRef: string | null = null;
       let nextSavedPushTitle = "";
@@ -334,17 +204,10 @@ export function AdminPlatformEventDistributionPanel({
           setBannerHeadline(String(cfg.headline ?? ""));
         }
         if (row.channel === "popup") {
-          setPopupChoice(choiceFromConfig(cfg));
-          setPopupImageUrl(String(cfg.imageUrl ?? ""));
-          setPopupImagePath(String(cfg.imagePath ?? ""));
-          // CX-07: 예전 값(always 등)은 정본 4개로 맞춰 불러온다 — 다시 저장해도 frequency_invalid 가 나지 않게
-          setPopupFrequency(normalizePlatformPopupFrequencyMode(String(cfg.frequencyMode ?? "")));
           nextPopupRef = row.channelRefId ? String(row.channelRefId) : null;
-          nextPopupStatus = row.status ?? null;
         }
       }
       setPopupChannelRefId(nextPopupRef);
-      setPopupDistStatus(nextPopupStatus);
       setPushChannelRefId(nextPushRef);
       setSavedPush({
         enabled: Boolean(json.toggles?.push),
@@ -365,12 +228,6 @@ export function AdminPlatformEventDistributionPanel({
   }, [load]);
 
   const save = useCallback(async () => {
-    if (toggles.popup && popupChoice === "benefit" && !benefitEligible) {
-      setError(
-        safeT("admin_platform_events_popup_benefit_required")
-      );
-      return;
-    }
     if (toggles.banner && bannerPresentation === "INLINE_BANNER" && !savedBannerInline) {
       setError(t("admin_event_banner_inline_disabled"));
       return;
@@ -431,14 +288,8 @@ export function AdminPlatformEventDistributionPanel({
               title: bellTitle || eventTitle,
               body: bellBody,
             },
-            popup: {
-              surfaces: ["GLOBAL"],
-              presentationType: activePopupChoice.presentationType,
-              creativeMode: activePopupChoice.creativeMode,
-              frequencyMode: popupFrequency,
-              imageUrl: popupImageUrl || heroImageUrl || undefined,
-              imagePath: popupImagePath || undefined,
-            },
+            // 팝업은 광고·배너에서만 — 이 화면 저장은 배너(불러온 값 그대로)·Push·알림함만 보낸다
+            onlyChannels: ["banner", "push", "bell"],
           }),
         }
       );
@@ -449,10 +300,6 @@ export function AdminPlatformEventDistributionPanel({
         channels?: Record<string, ChannelSaveResult>;
       };
       if (json.channels) setChannelResults(json.channels);
-      const popupResult = json.channels?.popup;
-      if (popupResult?.ok && popupResult.channelRefId) {
-        setPopupChannelRefId(String(popupResult.channelRefId));
-      }
       const pushResult = json.channels?.push;
       if (pushResult?.ok && pushResult.channelRefId) {
         setPushChannelRefId(String(pushResult.channelRefId));
@@ -477,13 +324,7 @@ export function AdminPlatformEventDistributionPanel({
         );
         return;
       }
-      const savedMsg = safeT("admin_platform_events_distribution_saved");
-      // D-06: 팝업 그림·CTA·노출 위치 등 승인 대상 칸이 바뀌면 노출 중 팝업이 재검토로 내려간다 — 알린다
-      setInfo(
-        popupResult?.ok && popupResult.revertedToReview
-          ? `${savedMsg} ${t("ads3_w2_event_popup_reverted_review")}`
-          : savedMsg
-      );
+      setInfo(safeT("admin_platform_events_distribution_saved"));
       await load();
     } catch {
       setError("save_failed");
@@ -506,14 +347,6 @@ export function AdminPlatformEventDistributionPanel({
     pushBody,
     bellTitle,
     bellBody,
-    popupChoice,
-    benefitEligible,
-    activePopupChoice.presentationType,
-    activePopupChoice.creativeMode,
-    popupFrequency,
-    popupImageUrl,
-    popupImagePath,
-    heroImageUrl,
     load,
     safeT,
     t,
@@ -622,7 +455,7 @@ export function AdminPlatformEventDistributionPanel({
           className="space-y-1 rounded-ui-rect border border-sam-border bg-sam-app/20 p-3 text-xs"
           data-admin-dist-partial-results="1"
         >
-          {(["popup", "banner", "push", "bell"] as const).map((ch) => {
+          {(["banner", "push", "bell"] as const).map((ch) => {
             const r = channelResults[ch];
             if (!r) return null;
             return (
@@ -634,114 +467,20 @@ export function AdminPlatformEventDistributionPanel({
         </ul>
       ) : null}
 
-      {/* POPUP */}
-      <div className="space-y-2" data-admin-event-popup-editor="1">
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={toggles.popup}
-            onChange={(e) => setToggles((t) => ({ ...t, popup: e.target.checked }))}
-            data-admin-popup-toggle={toggles.popup ? "on" : "off"}
-          />
-          {safeT("admin_platform_events_channel_popup")}
-        </label>
-        {toggles.popup ? (
-          <div className="ml-6 space-y-3" data-admin-popup-config="1">
-            <div
-              className="rounded border border-sam-warning/30 bg-sam-warning-soft/70 px-3 py-2 text-sm"
-              data-admin-popup-dist-lifecycle="1"
-              data-admin-popup-dist-lifecycle-kind={popupLifecycle.kind}
-            >
-              <p className="text-xs text-sam-muted">
-                {translateBy(lang, "admin_configured_form")}: {popupCompositionLabel}
-              </p>
-              <p className="mt-1" data-admin-popup-dist-draft-notice="1">
-                {popupLifecycle.message}
-              </p>
-              {popupLifecycle.manageHref ? (
-                <p className="mt-1">
-                  <Link
-                    href={popupLifecycle.manageHref}
-                    className="font-medium underline"
-                    data-admin-popup-dist-manage-link="1"
-                  >
-                    {safeT("admin_platform_events_popup_manage")}
-                  </Link>
-                </p>
-              ) : null}
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2" data-admin-popup-presentation-selector="1">
-              {POPUP_CHOICES.map((choice) => {
-                const disabled = choice.id === "benefit" && !benefitEligible;
-                return (
-                  <AdminListItemButton
-                    key={choice.id}
-                    disabled={disabled}
-                    selected={popupChoice === choice.id}
-                    className="border border-sam-border px-3 text-sm"
-                    data-admin-popup-presentation={choice.id}
-                    data-admin-popup-presentation-disabled={disabled ? "1" : "0"}
-                    onClick={() => {
-                      if (!disabled) setPopupChoice(choice.id);
-                    }}
-                  >
-                    <div className="font-semibold">{lang === "en" ? choice.en : choice.ko}</div>
-                    <div className="mt-0.5 text-xs text-sam-muted">
-                      {lang === "en" ? choice.hintEn : choice.hintKo}
-                    </div>
-                    {disabled ? (
-                      <div
-                        className="mt-1 text-xs text-sam-danger"
-                        data-admin-popup-benefit-disabled-reason="1"
-                      >
-                        {safeT("admin_platform_events_popup_benefit_disabled")}
-                      </div>
-                    ) : null}
-                  </AdminListItemButton>
-                );
-              })}
-            </div>
-
-            <p className="text-xs text-sam-muted" data-admin-popup-image-guidance="1">
-              {lang === "en" ? activePopupChoice.hintEn : activePopupChoice.hintKo}
-            </p>
-
-            <label className="block text-sm">
-              {safeT("admin_platform_events_popup_image")}
-              <input
-                className="mt-1 w-full rounded border border-sam-border px-2 py-1.5"
-                value={popupImageUrl}
-                onChange={(e) => setPopupImageUrl(e.target.value)}
-                data-admin-popup-image-url="1"
-              />
-            </label>
-
-            <label className="block text-sm">
-              {safeT("admin_platform_events_popup_frequency")}
-              <select
-                className="mt-1 w-full rounded border border-sam-border px-2 py-1.5"
-                value={popupFrequency}
-                onChange={(e) => setPopupFrequency(e.target.value)}
-                data-admin-popup-frequency="1"
-              >
-                {/* CX-07: 팝업 빈도 정본 4개 · 공용 라벨(팝업·PTR 상세와 같은 문구) — 「방문마다(always)」 없음 */}
-                {PLATFORM_POPUP_FREQUENCY_MODES.map((m) => (
-                  <option key={m} value={m}>
-                    {popupFrequencyOperatorLabel(m, lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <div data-admin-popup-preview="1">
-              <AdminPlatformPopupPreview source={popupPreviewSource} />
-            </div>
-          </div>
-        ) : (
-          <p className="ml-6 text-xs text-sam-muted" data-admin-popup-off="1">
-            {popupLifecycle.message}
-          </p>
-        )}
+      {/* POPUP — 광고·배너 › 팝업 한 곳 (플랫폼 감사 v3 §3-1). 여기서는 상태만 보여 주고 편집은 링크로 보낸다. */}
+      <div className="space-y-2" data-admin-event-popup-readonly="1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-sm font-semibold">{safeT("admin_platform_events_channel_popup")}</p>
+          <AdminActionLink
+            href={popupConsoleHref(popupChannelRefId)}
+            size="sm"
+            variant="secondary"
+            data-admin-event-popup-console="1"
+          >
+            {t("admin_pv3_event_popup_edit_in_ads")}
+          </AdminActionLink>
+        </div>
+        <p className="ml-6 text-[12px] text-sam-muted">{t("admin_pv3_event_popup_readonly_note")}</p>
       </div>
 
       {/* BANNER — 광고 설계 v4 7-19 (2026-12-01): 이벤트 배너(마켓 홈·정보공유 위)는 광고라 등록·수정·순서는 광고·배너 한 곳.
@@ -830,7 +569,7 @@ export function AdminPlatformEventDistributionPanel({
               className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
               data-admin-push-preview="1"
             >
-              <p className="text-[12px] font-medium text-sam-muted">dibaY · Push preview</p>
+              <p className="text-[12px] font-medium text-sam-muted">{t("admin_pv3_event_push_preview_label")}</p>
               <p className="mt-1 text-sm font-semibold">{pushTitle || "—"}</p>
               <p className="text-xs text-sam-muted">{pushBody || "—"}</p>
               <p className="mt-1 text-[12px] text-sam-muted">
@@ -914,7 +653,7 @@ export function AdminPlatformEventDistributionPanel({
               className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
               data-admin-bell-preview="1"
             >
-              <p className="text-[12px] font-medium text-sam-muted">Bell · inbox row preview</p>
+              <p className="text-[12px] font-medium text-sam-muted">{t("admin_pv3_event_bell_preview_label")}</p>
               <p className="mt-1 text-sm font-semibold">{bellTitle || "—"}</p>
               <p className="text-xs text-sam-muted">{bellBody || "—"}</p>
               <p className="mt-1 text-[12px] text-sam-muted">

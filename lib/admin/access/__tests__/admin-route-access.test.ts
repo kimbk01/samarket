@@ -145,6 +145,7 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
 const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/store-fee-policies", route: "store-fee-policies/route.ts", method: "POST" },
   { page: "/admin/app/legal", route: "app-legal-documents/route.ts", method: "POST" },
+  { page: "/admin/app/notices", route: "app-notices/route.ts", method: "POST" },
   // R9 — 쓰기 권한이 따로인 나머지 화면 (화면은 useAdminRouteAction 으로 쓰기 버튼 비활성)
   { page: "/admin/commerce-settings", route: "commerce-settings/route.ts", method: "PUT" },
   { page: "/admin/community/restrictions", route: "community/restrictions/route.ts", method: "POST" },
@@ -175,11 +176,18 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/stores", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/business", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/actions/route.ts", method: "POST" },
-  // G-18 (Owner 승인 2026-10-30) — 앱 공통 설정 쓰기 = settings · 인트로·시작 화면은 광고 SSOT §4 (2026-11-07) 로 ads
+  // G-18 (Owner 승인 2026-10-30) — 앱 공통 설정 쓰기 = settings · 인트로는 광고 SSOT §4 (2026-11-07) 로 ads · OS 시작 화면은 플랫폼 감사 v3 결정 2 로 settings
   { page: "/admin/settings/startup-config", route: "startup-config/route.ts", method: "PUT" },
   { page: "/admin/platform-promotion/os-start", route: "os-launch/route.ts", method: "PUT" },
   { page: "/admin/platform-promotion/intro", route: "launch-intro/route.ts", method: "PUT" },
   { page: "/admin/menus/main-bottom-nav", route: "main-bottom-nav/route.ts", method: "PUT" },
+  { page: "/admin/menus/main-bottom-nav", route: "main-bottom-nav/prune-orphan-market/route.ts", method: "POST" },
+  // 플랫폼 감사 v3 §3-3 (2026-12-02): 쿠폰 운영 발행·승인·반려·일시중지·재개·회수 = business
+  { page: "/admin/store-coupon-control", route: "store-coupons/route.ts", method: "POST" },
+  { page: "/admin/store-coupon-control", route: "store-coupons/route.ts", method: "PATCH" },
+  // 플랫폼 감사 v3 §3-5 (2026-12-02): 기획 프로모션 등록·수정·노출 중지 = business
+  { page: "/admin/store-discovery", route: "store-discovery/campaigns/route.ts", method: "POST" },
+  { page: "/admin/store-discovery", route: "store-discovery/campaigns/route.ts", method: "PATCH" },
   // 홈 구성 (Owner 「구현 시작」 2026-11-09)
   { page: "/admin/menus/home-layout", route: "home-layout/route.ts", method: "PUT" },
   { page: "/admin/app/business", route: "app-business-info/route.ts", method: "POST" },

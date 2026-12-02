@@ -98,16 +98,13 @@ export function AdminSidebarItem({
     if (childActive || selfMatches) setOpen(true);
   }, [childActive, selfMatches]);
 
-  const pending = item.pendingRoute === true;
   const status = getMenuStatus(item);
   const displayTitle = getMenuDisplayTitle(item.titleKey ? t(item.titleKey) : tt(item.title), status);
 
   const padding = depth === 0 ? "pl-3" : depth === 1 ? "pl-5" : "pl-7";
   const baseLinkClass = `block rounded-sm py-2 pr-3 text-[13px] leading-5 whitespace-nowrap ${padding}`;
   const activeClass = "admin-sidebar__item-active font-semibold";
-  const inactiveClass = pending
-    ? "admin-sidebar__item-inactive font-medium opacity-70"
-    : "admin-sidebar__item-inactive font-medium";
+  const inactiveClass = "admin-sidebar__item-inactive font-medium";
 
   const leafIsActive =
     pathsScope && pathsScope.length > 0 && item.path
@@ -129,9 +126,7 @@ export function AdminSidebarItem({
   const groupLabelClass = `flex-1 text-[12px] leading-4 tracking-wide whitespace-nowrap min-w-0 text-left ${
     childActive
       ? "admin-sidebar__group-open font-semibold"
-      : pending
-        ? "admin-sidebar__group-inactive font-medium opacity-70"
-        : "admin-sidebar__group-inactive font-medium"
+      : "admin-sidebar__group-inactive font-medium"
   }`;
 
   const groupRowClass = childActive
@@ -223,21 +218,6 @@ export function AdminSidebarItem({
       {formatAdminBellBadge(menuBadge)}
     </span>
   ) : null;
-
-  if (pending) {
-    return (
-      <div className="py-0.5">
-        <span
-          className={`${linkClass} flex cursor-not-allowed items-center justify-between gap-2`}
-          aria-disabled="true"
-          title={t("admin_trade_hub_note_page_prep")}
-        >
-          <span className="truncate">{displayTitle}</span>
-          {badge}
-        </span>
-      </div>
-    );
-  }
 
   return (
     <div className="py-0.5">

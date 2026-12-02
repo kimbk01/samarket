@@ -51,8 +51,11 @@ export async function GET(req: NextRequest) {
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   }
-  const page = parseDeliveryListPageIfRequested(req.nextUrl.searchParams);
-  const result = await loadAdminStoreDiscoveryCampaignMonitor(sb, page ? { page } : undefined);
+  const sp = req.nextUrl.searchParams;
+  const page = parseDeliveryListPageIfRequested(sp);
+  // 플랫폼 감사 v3 §3-5: 제목·매장 검색(q) · 상태(status: active/upcoming/expired/inactive/ending_soon — 홈 숫자 칸 링크 `?status=ending_soon`) · 종류(type)
+  const filter = { q: sp.get("q"), state: sp.get("status"), type: sp.get("type") };
+  const result = await loadAdminStoreDiscoveryCampaignMonitor(sb, page ? { page, filter } : { filter });
   if (!result.ok) {
     return NextResponse.json(
       {

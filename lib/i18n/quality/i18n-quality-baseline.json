@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-01 23:22 PHT",
+ "generatedAtPht": "2026-12-02 09:22 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -61,8 +61,6 @@
    "components/admin/feed-emergency/FeedSectionOverrideTable.tsx": 2,
    "components/admin/home-feed/HomeFeedPreview.tsx": 2,
    "components/admin/personalized-feed/PersonalizedFeedSimulator.tsx": 1,
-   "components/admin/recommendation-admin-i18n.ts": 6,
-   "components/admin/recommendation-deployments/DeploymentPreparationPanel.tsx": 2,
    "lib/admin/admin-user-deletion.ts": 1,
    "lib/admin/ads-exposure/human-placement-label.ts": 1,
    "lib/admin/ads-exposure/ops-status.ts": 11,
@@ -328,12 +326,7 @@
    "lib/push/dispatch/build-web-push-json-payload.ts": 1,
    "lib/qa-board/qa-board-state.ts": 60,
    "lib/recommendation-analytics/recommendation-analytics-state.ts": 27,
-   "lib/recommendation-automation/recommendation-automation-utils.ts": 8,
-   "lib/recommendation-automation/recommendation-recovery-state.ts": 1,
-   "lib/recommendation-deployments/recommendation-deployment-utils.ts": 5,
    "lib/recommendation-experiments/recommendation-experiment-utils.ts": 6,
-   "lib/recommendation-experiments/recommendation-experiments-state.ts": 28,
-   "lib/recommendation-reports/recommendation-report-utils.ts": 3,
    "lib/recommendation/recommendation-behavior-state.ts": 3,
    "lib/release-archive/release-archive-state.ts": 35,
    "lib/security/security-state.ts": 11,

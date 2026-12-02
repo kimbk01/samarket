@@ -206,13 +206,12 @@ describe("GET /api/admin/app-entry/overview", () => {
         { version: "unknown", devices: 1 },
         { version: "1.2.4 (53)", devices: 1 },
       ],
-      truncated: false,
-      rowLimit: 20000,
     });
 
     // 설치 버전 = 활성 · Android/iOS · 최근 30일 (읽기 전용 select)
     const devices = H.calls.find((c) => c.table === "user_devices")!;
-    expect(devices.ops.map((o) => o[0])).toEqual(["select", "eq", "in", "gte", "order", "limit"]);
+    // 재감사 2026-12-02: 상한(limit) 없이 1,000행씩 끝까지 (range)
+    expect(devices.ops.map((o) => o[0])).toEqual(["select", "eq", "in", "gte", "order", "order", "range"]);
     expect(devices.ops[1][1]).toEqual(["is_active", true]);
     // 빌드 전 감사 A3: 마지막 변경 조회는 색인 앞 열 target_type 을 건다
     const audit = H.calls.find((c) => c.table === "audit_logs")!;

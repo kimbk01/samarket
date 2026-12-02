@@ -275,6 +275,12 @@ export function AdminNotificationCampaignCreatePage({
     if (qCategory === "notice" || qCategory === "system" || qCategory === "event" || qCategory === "marketing") {
       setCategory(qCategory);
     }
+    // 쿠폰 운영 「홍보 알림 만들기」 — 앱 안 주소로 바로 이동 (플랫폼 감사 v3 §3-3)
+    const qDeeplink = searchParams.get("deeplink")?.trim();
+    if (qDeeplink && qDeeplink.startsWith("/") && !qNotice) {
+      setDestination("app");
+      setAppPath(qDeeplink);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 창(embedded)은 주소 값을 쓰지 않는다
   }, [searchParams]);
 

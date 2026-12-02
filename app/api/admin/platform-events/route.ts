@@ -9,7 +9,10 @@ import { serializePlatformEventSections } from "@/lib/platform-events/sections";
 import {
   isPlatformEventStatus,
   PLATFORM_EVENT_DEFAULT_TIMEZONE,
+  PLATFORM_EVENTS_SELECT_WITH_BOARD,
 } from "@/lib/platform-events/types";
+import { normalizeAdminListSearch } from "@/lib/admin/list-query/admin-list-query";
+import { escapeAdminIlike } from "@/lib/admin/pagination/parse-admin-list-page";
 import {
   parsePlatformEventBoardFields,
   validatePlatformEventCtaDestination,
@@ -35,6 +38,52 @@ import {
 import { loadPlatformEventIdsForDomainScope } from "@/lib/platform-events/admin-event-domain-scope";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 
+/**
+ * 목록 상태 거름 (플랫폼 감사 v3 §3-1) — 저장 상태(draft|published|unpublished) + 기간 + 보관(archived_at) 으로 판정.
+ * - draft = 초안 · live = 노출 중(게시 + 기간 안) · scheduled = 예약(게시 + 시작 전) · ended = 종료(게시 + 기간 끝)
+ * - paused = 일시중지(노출 중지 `unpublished`, 보관 아님) — 재감사 보완 (2026-12-02): 「종료」와 나눈다
+ * - archived = 보관 · 「전체」(빈 값) = 보관 제외 (보관된 글이 목록에 섞여 쌓이지 않게)
+ */
+const EVENT_LIST_STATUSES = ["draft", "live", "scheduled", "paused", "ended", "archived"] as const;
+type EventListStatus = (typeof EVENT_LIST_STATUSES)[number] | "";
+
+function normalizeEventListStatus(raw: string | null): EventListStatus {
+  const v = String(raw ?? "").trim().toLowerCase();
+  return (EVENT_LIST_STATUSES as readonly string[]).includes(v) ? (v as EventListStatus) : "";
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- PostgREST 필터 체인 (select 문자열에 따라 타입이 바뀜)
+function applyEventListStatusFilter<Q extends { eq: any; is: any; not: any; or: any; gt: any; lt: any }>(
+  base: Q,
+  status: EventListStatus,
+  nowIso: string,
+  withBoard: boolean
+): Q {
+  // 보관 열이 없는 옛 스키마(board 열 이전)에서는 보관 거름을 건너뛴다
+  const notArchived = (b: Q): Q => (withBoard ? (b.is("archived_at", null) as Q) : b);
+  switch (status) {
+    case "archived":
+      return withBoard ? (base.not("archived_at", "is", null) as Q) : (base.eq("id", NO_EVENT_ID) as Q);
+    case "draft":
+      return notArchived(base.eq("status", "draft") as Q);
+    case "scheduled":
+      return notArchived(base.eq("status", "published").gt("starts_at", nowIso) as Q);
+    case "live":
+      return notArchived(
+        base
+          .eq("status", "published")
+          .or(`starts_at.is.null,starts_at.lte.${nowIso}`)
+          .or(`ends_at.is.null,ends_at.gt.${nowIso}`) as Q
+      );
+    case "paused":
+      return notArchived(base.eq("status", "unpublished") as Q);
+    case "ended":
+      return notArchived(base.eq("status", "published").lt("ends_at", nowIso) as Q);
+    default:
+      return notArchived(base);
+  }
+}
+
 /** 도메인에 해당 이벤트가 없을 때 빈 결과를 내는 자리값 (`in` 빈 배열 금지). */
 const NO_EVENT_ID = "00000000-0000-0000-0000-000000000000";
 
@@ -44,6 +93,7 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/platform-events — list
  * - `limit`(20/50/100)·`offset` 이 있으면 서버 페이지 + `total`(count exact) — 이벤트 목록 화면.
+ *   이때 `q`(제목 검색)·`status`(draft|live|scheduled|paused|ended|archived)·`domain`(서비스) 를 서버에서 거른다.
  * - 없으면 기존 응답(최근 수정 200건) — 알림 캠페인 화면의 이벤트 제목 맵 호출자 호환.
  */
 export async function GET(req: NextRequest) {
@@ -63,11 +113,18 @@ export async function GET(req: NextRequest) {
     }
     domainIds = scoped.ids.length ? scoped.ids : [NO_EVENT_ID];
   }
+  const q = page ? normalizeAdminListSearch(req.nextUrl.searchParams.get("q")) : "";
+  const listStatus = page ? normalizeEventListStatus(req.nextUrl.searchParams.get("status")) : "";
+  const nowIso = new Date().toISOString();
   const result = await selectPlatformEventsWithBoardFallback((select) => {
     if (page) {
       const [from, to] = platformAdminListRange(page);
-      const base = sb.from("platform_events").select(select, { count: "exact" });
-      return (domainIds ? base.in("id", domainIds) : base)
+      const withBoard = select === PLATFORM_EVENTS_SELECT_WITH_BOARD;
+      let base = sb.from("platform_events").select(select, { count: "exact" });
+      if (domainIds) base = base.in("id", domainIds);
+      if (q) base = base.ilike("title", `%${escapeAdminIlike(q)}%`);
+      base = applyEventListStatusFilter(base, listStatus, nowIso, withBoard);
+      return base
         .order("updated_at", { ascending: false })
         .order("id", { ascending: false })
         .range(from, to);
@@ -80,6 +137,8 @@ export async function GET(req: NextRequest) {
   }
   const events = ((data ?? []) as PlatformEventDbRow[]).map(mapPlatformEventDbRow);
   let channelByEventId: Record<string, string> = {};
+  /** 목록 「노출 채널」 배지 — 켜진 채널 키만 (popup·banner·push·bell) */
+  let enabledChannelsByEventId: Record<string, string[]> = {};
   try {
     const distRows = await listDistributionsForEvents(
       sb,
@@ -97,8 +156,12 @@ export async function GET(req: NextRequest) {
         channelSummaryFromDistributionRowsPreferringPresentation(rows, "ko"),
       ])
     );
+    enabledChannelsByEventId = Object.fromEntries(
+      [...byId.entries()].map(([id, rows]) => [id, rows.filter((r) => r.enabled).map((r) => r.channel)])
+    );
   } catch {
     channelByEventId = {};
+    enabledChannelsByEventId = {};
   }
   const noChannel = await adminServerText("admin_api_platform_events_no_channel");
   return NextResponse.json({
@@ -106,6 +169,7 @@ export async function GET(req: NextRequest) {
     events: events.map((e) => ({
       ...e,
       channelSummary: channelByEventId[e.id] ?? noChannel,
+      enabledChannels: enabledChannelsByEventId[e.id] ?? [],
     })),
     ...(page
       ? {

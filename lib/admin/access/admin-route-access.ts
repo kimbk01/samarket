@@ -128,14 +128,6 @@ const ANY_ADMIN_PREFIXES = [
   "/admin/order-notifications",
   "/admin/platform-promotion",
   "/admin/promoted-items",
-  "/admin/recommendation-analytics",
-  "/admin/recommendation-automation",
-  "/admin/recommendation-deployments",
-  "/admin/recommendation-experiments",
-  "/admin/recommendation-monitoring",
-  "/admin/recommendation-reports",
-  "/admin/store-coupon-control",
-  "/admin/store-discovery",
   "/admin/store-inquiries",
   "/admin/store-payment-events",
   "/admin/store-products",
@@ -187,9 +179,10 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // API: startup-config PUT·upload-image /
   //      main-bottom-nav PUT·DELETE / app-business-info POST·[id] PATCH = requireAdminPermission("settings")
   { path: "/admin/settings/startup-config", requirement: ANY, action: perm("settings") },
-  // 광고 SSOT §4 (Owner 「설계안대로 진행」 2026-11-07): 인트로·시작 화면은 광고 메뉴 안의 기능 → 쓰기 = ads 키.
-  // API: os-launch PUT·logo / launch-intro PUT·DELETE·publish·state·upload = requireAdminPermission("ads")
-  { path: "/admin/platform-promotion/os-start", requirement: ANY, action: perm("ads") },
+  // 플랫폼 감사 v3 §3-7 · 결정 2 (Owner 「권장안대로 진행」 2026-12-02): OS 시작 화면·첫 진입 화면 한 화면 = settings 키 하나.
+  // API: os-launch PUT·logo = requireAdminPermission("settings") · startup-config PUT = settings
+  { path: "/admin/platform-promotion/os-start", requirement: ANY, action: perm("settings") },
+  // 인트로 = 광고 종류 (광고 SSOT §4) — API launch-intro PUT·DELETE·publish·state·upload = requireAdminPermission("ads")
   { path: "/admin/platform-promotion/intro", requirement: ANY, action: perm("ads") },
   // 앱 진입 어드민 v3 §B 「한눈에 보기」: 조회 전용 (GET /api/admin/app-entry/overview = requireAdminApiUser) · 쓰기 없음
   { path: "/admin/platform-promotion/entry", requirement: ANY },
@@ -197,6 +190,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // 홈 구성 (Owner 「구현 시작」 2026-11-09): 조회 전원 · 저장 = settings (API PUT /api/admin/home-layout)
   { path: "/admin/menus/home-layout", requirement: ANY, action: perm("settings") },
   { path: "/admin/app/business", requirement: ANY, action: perm("settings") },
+  // 플랫폼 감사 v3 §3-10: 회원 공지 쓰기·숨기기·보관·삭제 = settings (API app-notices POST·PATCH·DELETE, 사장님 대상은 business)
+  { path: "/admin/app/notices", requirement: ANY, action: perm("settings") },
   { path: "/admin/settings", requirement: ANY },
   { path: "/admin/app/legal/member-consents", requirement: perm("users") },
   { path: "/admin/app/legal", requirement: ANY, action: perm("settings") },
@@ -212,6 +207,9 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // ── 정산·재무 (business 키)
   { path: "/admin/finance", requirement: perm("business") },
   { path: "/admin/gift-certificates", requirement: perm("business") },
+  // 플랫폼 감사 v3 §3-3·3-5: 쿠폰 운영·기획 프로모션 — 조회 전원 · 승인·발행·등록·노출 중지 = business (API 가드와 같음)
+  { path: "/admin/store-coupon-control", requirement: ANY, action: perm("business") },
+  { path: "/admin/store-discovery", requirement: ANY, action: perm("business") },
   { path: "/admin/store-settlements", requirement: perm("business") },
   // v4 W1 API-07 — 배달 주문 관리(목록·상세·이력·내보내기 = 구매자 연락처·주소 PII) 조회 API = business 키.
   { path: "/admin/store-orders", requirement: perm("business") },

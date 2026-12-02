@@ -77,9 +77,15 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     onlyChannels?: unknown;
   };
   const CHANNELS = ["popup", "banner", "push", "bell"] as const;
-  const onlyChannels = Array.isArray(body.onlyChannels)
+  // 플랫폼 감사 v3 §3-1 (Owner 「권장안대로 진행」 2026-12-02): 팝업(`platform_popup_campaigns`)은 광고·배너 › 팝업 한 곳에서만 쓴다.
+  // 이 API 는 팝업 채널을 더 이상 만들거나 바꾸지 않는다 — 요청에 popup 이 있어도 건너뛴다.
+  const requested = Array.isArray(body.onlyChannels)
     ? CHANNELS.filter((c) => (body.onlyChannels as unknown[]).includes(c))
-    : undefined;
+    : CHANNELS;
+  const onlyChannels = requested.filter((c) => c !== "popup");
+  if (onlyChannels.length === 0) {
+    return NextResponse.json({ ok: false, error: "popup_managed_in_ads_console" }, { status: 400 });
+  }
 
   const { data: eventRow, error: eventErr } = await sb
     .from("platform_events")
@@ -135,8 +141,8 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     targetId: id,
     action: "platform_event_distribution.update",
     after: {
+      channels: onlyChannels,
       toggles: {
-        popup: Boolean(body.toggles?.popup),
         banner: Boolean(body.toggles?.banner),
         push: Boolean(body.toggles?.push),
         bell: Boolean(body.toggles?.bell),

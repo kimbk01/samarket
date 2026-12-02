@@ -90,7 +90,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     soft_delete?: boolean;
     audience?: string;
     is_pinned?: boolean;
+    /** 삭제·보관 사유 (공지관리 확인창 · 감사 기록에만 남김) */
+    reason?: string;
   };
+  const actionReason = typeof body.reason === "string" ? body.reason.trim().slice(0, 500) : "";
 
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (typeof body.title === "string") patch.title = body.title.trim().slice(0, 200);
@@ -142,6 +145,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (isOwnerAnnouncementAudience(beforeAudience) || isOwnerAnnouncementAudience(body.audience)) {
     const writer = await requireAdminPermission("business");
     if (!writer.ok) return writer.response;
+  } else {
+    // 플랫폼 감사 v3 §3-10: 회원 공지 수정·숨기기·보관·삭제 = settings 키 (접근표 `/admin/app/notices` action)
+    const writer = await requireAdminPermission("settings");
+    if (!writer.ok) return writer.response;
   }
 
   const { data, error } = await sb
@@ -167,7 +174,10 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
           ? "app_notice.archive"
           : "app_notice.update",
     before: noticeAuditSnapshot(beforeRow as unknown as Record<string, unknown> | null),
-    after: noticeAuditSnapshot(data as unknown as Record<string, unknown>),
+    after: {
+      ...noticeAuditSnapshot(data as unknown as Record<string, unknown>),
+      ...(actionReason ? { reason: actionReason } : {}),
+    },
   });
   const contentType = parseCustomerCenterContentType(data.content_type, "notice");
   return NextResponse.json({

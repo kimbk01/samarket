@@ -3,6 +3,7 @@
  * Dist save / Event publish never dispatch. SEND eligibility is evaluated
  * with the same SSOT used by explicit campaign send — lookup is injected.
  */
+import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 동작 문구(Push 보내기)를 검사한다
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

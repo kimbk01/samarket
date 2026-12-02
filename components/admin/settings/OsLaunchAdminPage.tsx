@@ -2,10 +2,12 @@
 
 /**
  * 앱 진입 어드민 v3 §5 (Owner 2026-11-17 「v3대로 진행」) — 「OS 시작 화면 · 첫 진입 화면」 한 화면.
- * 왼쪽 = R17-OS "OS 시작 화면" (TRUE Android SplashScreen / iOS LaunchScreen) · 오른쪽 = 첫 진입 화면(`FirstEntrySurfaceCard`).
+ * 플랫폼 감사 v3 §3-7 (Owner 「권장안대로 진행」 2026-12-02): 순서 = 첫 진입 화면(`FirstEntrySurfaceCard`, 바로 반영) →
+ * OS 시작 화면(TRUE Android SplashScreen / iOS LaunchScreen, 다음 앱 업데이트 때 반영). 쓰기 권한 = settings 키 하나.
  *
- * OS 시작 화면은 BUILD-TIME ONLY: 지금 앱(저장소 빌드 값) vs 다음 빌드(대기 값, DB).
- * 저장해도 설치된 앱은 바뀌지 않는다 — `npm run os-launch:pull` + 네이티브 빌드로만 반영. 배경색 + 가운데 로고 1개만.
+ * OS 시작 화면은 앱 설치 파일에 들어간다: 「지금 앱」(저장소 빌드 값) vs 「다음 업데이트」(대기 값, DB).
+ * 저장해도 설치된 앱은 바뀌지 않는다 — 반영 절차는 `docs/native-build-release-process.md` (운영 화면에 개발 명령을 보이지 않는다).
+ * 배경색 + 가운데 로고 1개만.
  * 로고 올리기는 공통 그림 칸(`AdminImageSlot` · `OS_LOGO_SLOT` = 서버 검사와 같은 규격) → 기존 서버 업로드 API.
  */
 
@@ -133,7 +135,7 @@ export function OsLaunchAdminPage() {
   const [color, setColor] = useState(OS_LAUNCH_DEFAULT_BACKGROUND);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<"save" | "upload" | "reset" | null>(null);
-  /** OS 시작 화면 저장·로고 업로드 = ads 키 (접근표 action — API 403 과 같은 판정) */
+  /** OS 시작 화면 저장·로고 업로드 = settings 키 (접근표 action — API 403 과 같은 판정) */
   const adminAction = useAdminRouteAction("/admin/platform-promotion/os-start");
   const writeBlocked = busy !== null || !adminAction.allowed;
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
@@ -269,7 +271,6 @@ export function OsLaunchAdminPage() {
   const pendingLogoUrl = snap?.pending?.logoUrl ?? snap?.build.logoUrl ?? null;
   const usingBuildLogo = !snap?.pending?.logo;
   const previewColor = normalizedColor ?? snap?.build.backgroundColor ?? OS_LAUNCH_DEFAULT_BACKGROUND;
-  const nextLogoSha = snap?.pending?.logo?.sha256 ?? snap?.build.logo.sha256 ?? "";
   const nextLogoChanged = Boolean(snap?.pending?.logo && snap.pending.logo.sha256 !== snap.build.logo.sha256);
 
   const installedLines = (() => {
@@ -298,6 +299,8 @@ export function OsLaunchAdminPage() {
       <AdminPageHeader titleKey="admin_menu_app_entry_os_first_entry" description={t("admin_app_entry_os_page_desc")} />
 
       <div className="grid items-start gap-4 lg:grid-cols-2">
+        <FirstEntrySurfaceCard />
+
         <AdminCard>
           <div className="space-y-4" data-app-entry-os-start="1">
             <div className="flex flex-wrap items-center gap-2">
@@ -424,7 +427,7 @@ export function OsLaunchAdminPage() {
                         <tr className="border-b border-sam-border text-left text-sam-muted">
                           <th className="py-1 pr-2 font-medium" />
                           <th className="py-1 pr-2 font-medium">{t("admin_os_launch_background")}</th>
-                          <th className="py-1 pr-2 font-medium">{t("admin_os_launch_snapshot_logo")}</th>
+                          <th className="py-1 pr-2 font-medium">{t("admin_app_entry_os_logo_col")}</th>
                           <th className="py-1 font-medium">{t("admin_app_entry_os_col_installed")}</th>
                         </tr>
                       </thead>
@@ -432,7 +435,7 @@ export function OsLaunchAdminPage() {
                         <tr className="border-b border-sam-border-soft align-top">
                           <td className="py-1.5 pr-2 font-medium">{t("admin_app_entry_os_row_current")}</td>
                           <td className="py-1.5 pr-2 font-mono">{snap.build.backgroundColor}</td>
-                          <td className="py-1.5 pr-2 font-mono">{snap.build.logo.sha256.slice(0, 12)}</td>
+                          <td className="py-1.5 pr-2">{t("admin_app_entry_os_logo_current")}</td>
                           <td className="py-1.5">
                             {installedLines.map((line) => (
                               <div key={line}>{line}</div>
@@ -444,10 +447,12 @@ export function OsLaunchAdminPage() {
                           <td className="py-1.5 pr-2 font-mono">
                             {snap.pending?.backgroundColor ?? snap.build.backgroundColor}
                           </td>
-                          <td className="py-1.5 pr-2 font-mono">
-                            {nextLogoChanged
-                              ? t("admin_app_entry_os_logo_changed", { sha: nextLogoSha.slice(0, 12) })
-                              : nextLogoSha.slice(0, 12)}
+                          <td className="py-1.5 pr-2">
+                            {nextLogoChanged ? (
+                              <AdminToneBadge tone="warning">{t("admin_app_entry_os_logo_changed")}</AdminToneBadge>
+                            ) : (
+                              t("admin_app_entry_os_logo_same")
+                            )}
                           </td>
                           <td className="py-1.5">{t("admin_app_entry_os_next_not_built")}</td>
                         </tr>
@@ -459,32 +464,18 @@ export function OsLaunchAdminPage() {
                       {t("admin_app_entry_os_installed_note", { days: installs.windowDays })}
                     </p>
                   ) : null}
-                  <p className="text-[12px] text-sam-muted">
-                    {t("admin_os_launch_snapshot_source")}:{" "}
-                    {snap.build.appliedFromAdmin
-                      ? formatAdminManilaDateTime(snap.build.appliedFromAdmin.updatedAt)
-                      : t("admin_os_launch_snapshot_source_repo")}
-                    {snap.pending?.updatedAt
-                      ? ` · ${t("admin_os_launch_last_saved")}: ${formatAdminManilaDateTime(snap.pending.updatedAt)}`
-                      : ""}
-                  </p>
+                  {snap.pending?.updatedAt ? (
+                    <p className="text-[12px] text-sam-muted">
+                      {t("admin_os_launch_last_saved")}: {formatAdminManilaDateTime(snap.pending.updatedAt)}
+                    </p>
+                  ) : null}
                 </div>
               </>
             )}
             {result && snap ? <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} /> : null}
           </div>
         </AdminCard>
-
-        <FirstEntrySurfaceCard />
       </div>
-
-      <AdminCard title={t("admin_os_launch_dev_title")}>
-        <ol className="list-decimal space-y-1 px-4 sam-text-body text-sam-fg">
-          <li>{t("admin_os_launch_dev_step1")}</li>
-          <li>{t("admin_os_launch_dev_step2")}</li>
-          <li>{t("admin_os_launch_dev_step3")}</li>
-        </ol>
-      </AdminCard>
     </div>
   );
 }

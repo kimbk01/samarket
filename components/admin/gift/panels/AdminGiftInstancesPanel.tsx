@@ -198,17 +198,17 @@ export function AdminGiftInstancesPanel({
             <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-xs text-sam-muted">
-                  <th className="px-2 py-2">Gift #</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_h_gift_no")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_col_image")}</th>
                   <th className="px-2 py-2">{safeT("gift_admin_field_title")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_field_store")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_field_buyer")}</th>
-                  <th className="px-2 py-2">{safeT("gift_ops_field_owner")}</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_field_holder")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_kpi_face")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_kpi_remaining")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_field_issued_at")}</th>
                   <th className="px-2 py-2">{safeT("gift_ops_field_validity")}</th>
-                  <th className="px-2 py-2">Status</th>
+                  <th className="px-2 py-2">{safeT("gift_ops_col_status")}</th>
                   <th className="px-2 py-2" />
                 </tr>
               </thead>

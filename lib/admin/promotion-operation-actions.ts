@@ -4,6 +4,7 @@
  */
 
 import type { AdminActionVariant } from "@/components/admin/ui/AdminActionButton";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 export const PROMOTION_ADMIN_ACTIONS = [
   "CREATE",
@@ -26,8 +27,8 @@ export type PromotionAdminActionMeta = {
   id: PromotionAdminAction;
   /** Visual hierarchy — maps to AdminActionButton variant */
   variant: AdminActionVariant;
-  labelKo: string;
-  labelEn: string;
+  /** 화면 문구 = 카탈로그 키 (ADMIN_CTA 와 같은 단어 — 등록·저장·노출 시작·일시중지·승인·반려) */
+  labelKey: MessageKey;
   /** Customer-visible side effect when performed */
   customerVisible: boolean;
   /** Requires confirm dialog when true */
@@ -45,8 +46,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   CREATE: {
     id: "CREATE",
     variant: "primary",
-    labelKo: "새 이벤트 만들기",
-    labelEn: "Create event",
+    labelKey: "admin_banners_submit_register",
     customerVisible: false,
     confirm: false,
     authorityNote: "POST /api/admin/platform-events",
@@ -54,8 +54,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   SAVE: {
     id: "SAVE",
     variant: "primary",
-    labelKo: "저장",
-    labelEn: "Save",
+    labelKey: "admin_save",
     customerVisible: false,
     confirm: false,
     authorityNote: "PATCH event / distribution / popup campaign save",
@@ -63,8 +62,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   PREVIEW: {
     id: "PREVIEW",
     variant: "secondary",
-    labelKo: "미리보기",
-    labelEn: "Preview",
+    labelKey: "admin_platform_events_section_preview",
     customerVisible: false,
     confirm: false,
     authorityNote: "Admin preview only",
@@ -72,8 +70,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   CONFIGURE_EXPOSURE: {
     id: "CONFIGURE_EXPOSURE",
     variant: "secondary",
-    labelKo: "노출 설정",
-    labelEn: "Configure exposure",
+    labelKey: "admin_pv3_action_configure_exposure",
     customerVisible: false,
     confirm: false,
     authorityNote: "Event distribution panel / PUT distribution",
@@ -81,8 +78,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   PUBLISH: {
     id: "PUBLISH",
     variant: "primary",
-    labelKo: "게시",
-    labelEn: "Publish",
+    labelKey: "admin_platform_popup_action_go_live",
     customerVisible: true,
     confirm: true,
     authorityNote: "PATCH platform-events status=published",
@@ -90,8 +86,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   SCHEDULE: {
     id: "SCHEDULE",
     variant: "primary",
-    labelKo: "예약",
-    labelEn: "Schedule",
+    labelKey: "admin_pv3_action_schedule",
     customerVisible: false,
     confirm: false,
     authorityNote: "Publish with future startsAt",
@@ -99,8 +94,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   ACTIVATE: {
     id: "ACTIVATE",
     variant: "primary",
-    labelKo: "노출 시작",
-    labelEn: "Start exposure",
+    labelKey: "admin_platform_popup_action_go_live",
     customerVisible: true,
     confirm: true,
     authorityNote: "Popup activate / Dist enable — not Save, not Approve, not Push send",
@@ -108,8 +102,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   PAUSE_STOP: {
     id: "PAUSE_STOP",
     variant: "danger",
-    labelKo: "노출 중지",
-    labelEn: "Stop exposure",
+    labelKey: "admin_platform_popup_action_pause",
     customerVisible: true,
     confirm: true,
     authorityNote: "Event unpublished / popup pause / Dist banner OFF",
@@ -117,8 +110,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   SEND_PUSH: {
     id: "SEND_PUSH",
     variant: "danger",
-    labelKo: "Push 보내기",
-    labelEn: "Send push",
+    labelKey: "admin_pv3_action_send_push",
     customerVisible: true,
     confirm: true,
     authorityNote: "Notification campaign send — SAVE ≠ SEND; Publish ≠ Send",
@@ -126,8 +118,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   APPROVE: {
     id: "APPROVE",
     variant: "primary",
-    labelKo: "승인",
-    labelEn: "Approve",
+    labelKey: "admin_meeting_engine_action_approve",
     customerVisible: false,
     confirm: true,
     authorityNote: "Approval workflow only — not Activate, not Publish, not Send",
@@ -135,8 +126,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   REQUEST_REVISION: {
     id: "REQUEST_REVISION",
     variant: "secondary",
-    labelKo: "수정 요청",
-    labelEn: "Request revision",
+    labelKey: "admin_pv3_action_request_revision",
     customerVisible: false,
     confirm: false,
     authorityNote: "Owner request revision action",
@@ -144,8 +134,7 @@ export const PROMOTION_ADMIN_ACTION_META: Record<
   REJECT: {
     id: "REJECT",
     variant: "danger",
-    labelKo: "반려",
-    labelEn: "Reject",
+    labelKey: "admin_meeting_engine_action_reject",
     customerVisible: false,
     confirm: true,
     authorityNote: "Owner request reject",
@@ -156,8 +145,7 @@ export function promotionAdminActionLabel(
   action: PromotionAdminAction,
   lang: "ko" | "en"
 ): string {
-  const meta = PROMOTION_ADMIN_ACTION_META[action];
-  return lang === "en" ? meta.labelEn : meta.labelKo;
+  return translate(lang === "en" ? "en" : "ko", PROMOTION_ADMIN_ACTION_META[action].labelKey);
 }
 
 /** Invariant: saving a push draft must never equal send. */

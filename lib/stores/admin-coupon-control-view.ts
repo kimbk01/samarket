@@ -89,3 +89,12 @@ export function adminCouponSettlementMessageKey(status: string | null | undefine
   if (s === "cancelled") return "store_owner_settlement_status_cancelled";
   return null;
 }
+
+/** 받은 쿠폰(고객 보유) 상태 → 문구 키 (플랫폼 감사 v3 §3-3 — 영어 원문 표시 금지). */
+export function adminCouponInstanceStatusMessageKey(status: string | null | undefined): MessageKey {
+  const s = String(status ?? "").trim().toLowerCase();
+  if (s === "redeemed") return "store_coupon_wallet_status_redeemed";
+  if (s === "expired") return "store_coupon_wallet_status_expired";
+  if (s === "revoked") return "store_coupon_wallet_status_revoked";
+  return "store_coupon_wallet_status_available";
+}

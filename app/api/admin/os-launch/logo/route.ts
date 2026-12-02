@@ -22,8 +22,8 @@ export const dynamic = "force-dynamic";
 
 /** R17-OS admin: upload the NEXT BUILD logo (transparent PNG). Apps never read it at runtime. */
 export async function POST(req: NextRequest) {
-  // 광고 SSOT §4 (2026-11-07): 인트로·시작 화면 쓰기 = ads 키 (광고 메뉴 안의 기능 · 메뉴·CTA·API 동일 — admin-route-access.ts)
-  const gate = await requireAdminPermission("ads");
+  // 플랫폼 감사 v3 §3-7 · 결정 2 (2026-12-02): OS 시작 화면·첫 진입 화면 한 화면 = settings 키 (최고관리자 허용 — admin-route-access.ts 와 같음)
+  const gate = await requireAdminPermission("settings");
   if (!gate.ok) return gate.response;
   const admin = { userId: gate.actor.userId };
   const sb = tryGetSupabaseForStores();

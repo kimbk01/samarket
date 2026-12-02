@@ -151,13 +151,18 @@ function mergeRow(base: BottomNavItemConfig, raw: MainBottomNavStoredItem): Main
       raw.icon === "trade");
   const hrefRaw = !legacyTradeHome && isSafeMainBottomNavHref(raw.href) ? raw.href.trim() : base.href;
   const href = normalizeBuiltinMessengerTabHref(base.id, hrefRaw);
-  const label = legacyTradeHome ? base.label : trimLabel(raw.label, base.label);
+  /**
+   * 기본 탭 이름은 언어 키(`labelKey`)로 그린다 — 앱 언어에 따라 자동. 저장값의 이름은 앱에 나오지 않으므로
+   * 기본 이름으로 고정한다 (플랫폼 감사 v3 §3-8 · 어드민 화면은 기본 탭 이름 칸을 읽기 전용으로 둔다).
+   */
+  const labelKey = resolveBuiltinBottomNavLabelKey(base.id) ?? base.labelKey;
+  const label = legacyTradeHome || labelKey ? base.label : trimLabel(raw.label, base.label);
   const icon: BottomNavIconKey = !legacyTradeHome && isIconKey(raw.icon) ? raw.icon : base.icon;
   return {
     id: base.id,
     href,
     label,
-    labelKey: resolveBuiltinBottomNavLabelKey(base.id) ?? base.labelKey,
+    labelKey,
     icon,
     iconSizeClass: optTwClass(raw.iconSizeClass, base.iconSizeClass),
     labelInactiveExtraClass: optTwClass(raw.labelInactiveExtraClass, base.labelInactiveExtraClass),

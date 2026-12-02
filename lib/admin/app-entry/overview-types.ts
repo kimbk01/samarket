@@ -13,8 +13,6 @@ export type StartupConfigLastChange = {
 export type AppEntryFail = { ok: false; error: string };
 
 export const APP_ENTRY_INSTALL_WINDOW_DAYS = 30;
-/** 설치 버전 분포 조회 상한(행). 넘으면 `truncated: true` */
-export const APP_ENTRY_INSTALL_ROW_LIMIT = 20000;
 
 export type AppEntryOverviewOs =
   | {
@@ -71,8 +69,6 @@ export type AppEntryOverviewInstalls =
       windowDays: number;
       android: AppEntryInstallBucket[];
       ios: AppEntryInstallBucket[];
-      truncated: boolean;
-      rowLimit: number;
     }
   | AppEntryFail;
 

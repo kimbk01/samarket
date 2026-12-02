@@ -30,6 +30,9 @@ import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-loa
 
 type Props = {
   documentId?: string;
+  /** 새 버전 — 종류×언어 칸의 [새 버전]에서 넘겨받은 종류·언어 (플랫폼 감사 v3 §3-11) */
+  initialKind?: AppLegalKind;
+  initialLocale?: AppLegalLocale;
 };
 
 /** ISO (UTC) → `datetime-local` value in the admin's local time (B18: no UTC-as-local drift). */
@@ -54,7 +57,7 @@ type SaveResponse = {
   message?: string;
 };
 
-export function AdminAppLegalDocumentForm({ documentId }: Props) {
+export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLocale }: Props) {
   const { t, safeT, language } = useI18n();
   const ko = language !== "en";
   const router = useRouter();
@@ -65,8 +68,8 @@ export function AdminAppLegalDocumentForm({ documentId }: Props) {
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [notice, setNotice] = useState("");
-  const [kind, setKind] = useState<AppLegalKind>("terms");
-  const [locale, setLocale] = useState<AppLegalLocale>("ko");
+  const [kind, setKind] = useState<AppLegalKind>(initialKind ?? "terms");
+  const [locale, setLocale] = useState<AppLegalLocale>(initialLocale ?? "ko");
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [version, setVersion] = useState("");

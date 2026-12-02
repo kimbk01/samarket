@@ -1,15 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import {
+  ADMIN_GIFT_OPS_FINANCE_SUBTABS,
   ADMIN_GIFT_OPS_TABS,
-  buildAdminGiftOpsHref,
   parseAdminGiftOpsFinanceSubtab,
-  parseAdminGiftOpsLedgerSubtab,
-  parseAdminGiftOpsProductsSubtab,
   parseAdminGiftOpsTab,
+  type AdminGiftOpsTab,
 } from "@/lib/gift-certificate/admin-gift-ops-tabs";
 import { AdminGiftAuditPanel } from "@/components/admin/gift/panels/AdminGiftAuditPanel";
 import { AdminGiftInstancesPanel } from "@/components/admin/gift/panels/AdminGiftInstancesPanel";
@@ -20,18 +19,33 @@ import { AdminGiftRedemptionsPanel } from "@/components/admin/gift/panels/AdminG
 import { AdminGiftRevenuePanel } from "@/components/admin/gift/panels/AdminGiftRevenuePanel";
 import { AdminGiftSummaryPanel } from "@/components/admin/gift/panels/AdminGiftSummaryPanel";
 
+const TAB_LABEL = {
+  dashboard: "gift_ops_tab_dashboard",
+  products: "gift_ops_tab_products",
+  applications: "gift_ops_tab_applications",
+  instances: "gift_ops_tab_instances",
+  usage: "gift_ops_tab_usage",
+  settlement: "gift_ops_tab_settlement",
+  history: "gift_ops_tab_finance",
+  audit: "gift_ops_tab_audit",
+} as const satisfies Record<AdminGiftOpsTab, string>;
+
+const HISTORY_LABEL = {
+  external: "gift_ops_finance_external",
+  "store-cash": "gift_ops_finance_store_cash",
+  recovery: "gift_ops_finance_recovery",
+} as const;
+
+/**
+ * 상품권 관리 (플랫폼 감사 v3 §3-4) — 탭 8개 한 줄(AdminTabs, 주소 `?tab=`).
+ * 과거 기록(환전·전환·회수)은 읽기 전용 묶음 하나로 둔다(주소 `?finance=`).
+ */
 export function AdminGiftOpsCenter() {
   const { safeT } = useI18n();
   const sp = useSearchParams();
   const rawTab = sp.get("tab");
-  const tab = parseAdminGiftOpsTab(rawTab);
+  const tab = parseAdminGiftOpsTab(rawTab, { products: sp.get("products"), ledger: sp.get("ledger") });
   const id = sp.get("id")?.trim() ?? "";
-  const productsSubRaw = parseAdminGiftOpsProductsSubtab(sp.get("products"));
-  const productsSub =
-    id && sp.get("products") == null && tab === "products"
-      ? ("products" as const)
-      : productsSubRaw;
-  const ledgerSub = parseAdminGiftOpsLedgerSubtab(sp.get("ledger"), rawTab);
   const financeSub = parseAdminGiftOpsFinanceSubtab(sp.get("finance"), sp.get("money"), rawTab);
   const q = sp.get("q")?.trim() ?? "";
   const status = sp.get("status")?.trim() ?? "";
@@ -50,136 +64,69 @@ export function AdminGiftOpsCenter() {
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4" data-admin-gift-ops-center="1">
       <div className="space-y-1">
-        <h1 className="text-xl font-semibold text-sam-fg">
-          {safeT("gift_ops_center_title")}
-        </h1>
-        <p className="text-sm text-sam-muted">
-          {safeT("gift_ops_center_desc")}
-        </p>
+        <h1 className="text-[20px] font-semibold text-sam-fg">{safeT("gift_ops_center_title")}</h1>
+        <p className="text-sm text-sam-muted">{safeT("gift_ops_center_desc")}</p>
       </div>
 
-      <nav
-        className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1"
-        aria-label={safeT("gift_ops_tabs_label")}
-        data-admin-gift-ops-tabs="1"
-      >
-        {ADMIN_GIFT_OPS_TABS.map((t) => {
-          const active = t === tab;
-          const href = buildAdminGiftOpsHref({
-            tab: t,
-            products: t === "products" ? productsSub : undefined,
-            ledger: t === "ledger" ? ledgerSub : undefined,
-            finance: t === "finance" ? financeSub : undefined,
-          });
-          return (
-            <Link
-              key={t}
-              href={href}
-              data-admin-gift-ops-tab={t}
-              data-active={active ? "1" : "0"}
-              className={[
-                "shrink-0 rounded-ui-rect px-3 py-2 text-sm font-semibold whitespace-nowrap",
-                active
-                  ? "bg-sam-fg text-sam-app"
-                  : "border border-sam-border bg-sam-surface text-sam-fg",
-              ].join(" ")}
-            >
-              {safeT(
-                (
-                  {
-                    dashboard: "gift_ops_tab_dashboard",
-                    products: "gift_ops_tab_products",
-                    instances: "gift_ops_tab_instances",
-                    ledger: "gift_ops_tab_ledger",
-                    finance: "gift_ops_tab_finance",
-                    audit: "gift_ops_tab_audit",
-                  } as const
-                )[t]
-              )}
-            </Link>
-          );
-        })}
-      </nav>
+      <AdminTabs
+        tabs={ADMIN_GIFT_OPS_TABS.map((t) => ({ id: t, label: safeT(TAB_LABEL[t]) }))}
+        ariaLabel={safeT("gift_ops_tabs_label")}
+        value={tab}
+        resetParams={[
+          "page",
+          "id",
+          "q",
+          "status",
+          "create",
+          "type",
+          "scope",
+          "storeId",
+          "range",
+          "filter",
+          "event",
+          "number",
+          "balance",
+          "focus",
+          "pane",
+          "finance",
+          "money",
+          "products",
+          "ledger",
+        ]}
+        idBase="admin-gift-ops-tabs"
+      />
 
       {tab === "dashboard" ? <AdminGiftSummaryPanel range={range} /> : null}
-      {tab === "products" ? (
+      {tab === "products" || tab === "applications" ? (
         <AdminGiftIssuancePanel
-          productsSubtab={productsSub}
+          key={tab}
+          productsSubtab={tab === "applications" ? "applications" : "products"}
           id={id}
           create={create}
           storeId={storeId}
           scopeFilter={scopeFilter}
           createType={createType}
           pane={pane}
+          status={status}
+          q={q}
         />
       ) : null}
       {tab === "instances" ? (
-        <AdminGiftInstancesPanel
-          id={id || number}
-          q={q}
-          status={status}
-          balance={balance}
-          focus={focus}
-        />
+        <AdminGiftInstancesPanel id={id || number} q={q} status={status} balance={balance} focus={focus} />
       ) : null}
-      {tab === "ledger" ? (
-        <div className="space-y-3" data-admin-gift-ledger="1">
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={buildAdminGiftOpsHref({ tab: "ledger", ledger: "usage" })}
-              className={[
-                "rounded-ui-rect px-3 py-1.5 text-xs font-semibold",
-                ledgerSub === "usage" ? "bg-sam-fg text-sam-app" : "border border-sam-border bg-sam-surface",
-              ].join(" ")}
-              data-admin-gift-ledger-sub="usage"
-            >
-              {safeT("gift_ops_ledger_usage")}
-            </Link>
-            <Link
-              href={buildAdminGiftOpsHref({ tab: "ledger", ledger: "settlement" })}
-              className={[
-                "rounded-ui-rect px-3 py-1.5 text-xs font-semibold",
-                ledgerSub === "settlement" ? "bg-sam-fg text-sam-app" : "border border-sam-border bg-sam-surface",
-              ].join(" ")}
-              data-admin-gift-ledger-sub="settlement"
-            >
-              {safeT("gift_ops_ledger_settlement")}
-            </Link>
-          </div>
-          {ledgerSub === "usage" ? <AdminGiftRedemptionsPanel filter={filter} q={q} /> : null}
-          {ledgerSub === "settlement" ? <AdminGiftRevenuePanel storeId={storeId} /> : null}
-        </div>
-      ) : null}
-      {tab === "finance" ? (
+      {tab === "usage" ? <AdminGiftRedemptionsPanel filter={filter} q={q} /> : null}
+      {tab === "settlement" ? <AdminGiftRevenuePanel storeId={storeId} /> : null}
+      {tab === "history" ? (
         <div className="space-y-3" data-admin-gift-finance="1">
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                { id: "external" as const, ko: "과거 외부 환전", en: "Historical cash-out" },
-                { id: "store-cash" as const, ko: "과거 전환 기록", en: "Historical conversion records" },
-                { id: "recovery" as const, ko: "회수 기록", en: "Recovery" },
-              ] as const
-            ).map((s) => (
-              <Link
-                key={s.id}
-                href={buildAdminGiftOpsHref({ tab: "finance", finance: s.id })}
-                className={[
-                  "rounded-ui-rect px-3 py-1.5 text-xs font-semibold",
-                  financeSub === s.id ? "bg-sam-fg text-sam-app" : "border border-sam-border bg-sam-surface",
-                ].join(" ")}
-                data-admin-gift-finance-sub={s.id}
-              >
-                {safeT(
-                  (
-                    {
-                      external: "gift_ops_finance_external",
-                      "store-cash": "gift_ops_finance_store_cash",
-                      recovery: "gift_ops_finance_recovery",
-                    } as const
-                  )[s.id])}
-              </Link>
-            ))}
-          </div>
+          <p className="text-[13px] text-sam-muted">{safeT("gift_ops_history_note")}</p>
+          <AdminTabs
+            tabs={ADMIN_GIFT_OPS_FINANCE_SUBTABS.map((s) => ({ id: s, label: safeT(HISTORY_LABEL[s]) }))}
+            ariaLabel={safeT("gift_ops_tab_finance")}
+            param="finance"
+            value={financeSub}
+            resetParams={["page", "id", "status", "q", "money"]}
+            idBase="admin-gift-history-tabs"
+          />
           {financeSub === "recovery" ? (
             <AdminGiftRecoveryPanel id={id} />
           ) : (

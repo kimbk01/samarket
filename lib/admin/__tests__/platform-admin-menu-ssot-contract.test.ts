@@ -31,7 +31,6 @@ const REDIRECT_ONLY_PATHS = [
   "/admin/menus",
   "/admin/posts",
   "/admin/products",
-  "/admin/behavior-events",
   "/admin/order-notifications/settings",
   "/admin/operations",
 ] as const;
@@ -68,10 +67,9 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     }
   });
 
-  it("has a page for every non-pending menu path", () => {
+  it("has a page for every menu path", () => {
     const missing: string[] = [];
     for (const e of collectAdminMenuPathEntries(adminMenu)) {
-      if (e.pendingRoute) continue;
       if (!pageExistsForMenuPath(e.path)) missing.push(`${e.key}:${e.path}`);
     }
     expect(missing, missing.join("\n")).toEqual([]);

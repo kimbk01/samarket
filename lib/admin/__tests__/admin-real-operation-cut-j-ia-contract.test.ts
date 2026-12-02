@@ -32,6 +32,7 @@ import {
   CUT_J_J_AMD_4_REMOVED_SECTIONS,
   CUT_J_J_AMD_4_REPOINTED_LEAVES,
   CUT_J_J_AMD_5_HIDDEN_LEAVES,
+  CUT_J_PLATFORM_V3_DELETED_LEAVES,
   CUT_J_J_AMD_5_UNHIDDEN_LEAVES,
   CUT_J_J_AMD_5_INTERNAL_TOOLS,
   CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION,
@@ -397,7 +398,14 @@ describe("CUT J IA separation hard lock", () => {
       CUT_J_J_AMD_5_REMOVED_LEAVES.map((r) => [r.path, r])
     );
     const redirected = new Set<string>(CUT_J_ADS_CONSOLE_REDIRECTED_PATHS);
+    const deletedV3 = new Set<string>(CUT_J_PLATFORM_V3_DELETED_LEAVES.map((d) => d.path));
     for (const old of ADMIN_MENU_PRE_J_AMD_5_LEAVES) {
+      // 플랫폼 감사 v3 §7 (2026-12-02): 코드 삭제한 leaf — 메뉴·페이지가 없어야 한다
+      if (old.path != null && deletedV3.has(old.path)) {
+        expect(findAdminMenuByKey(adminMenu, old.key), old.key).toBeUndefined();
+        expect(existsSync(path.join(ROOT, `app${old.path}/page.tsx`)), old.path).toBe(false);
+        continue;
+      }
       if (old.path == null) {
         // Path-less legacy keys (ads-platform-*) — 광고 어드민 통합 (2026-12-01) 으로 숨김 legacy 묶음 삭제
         if (old.key.startsWith("ads-")) continue;
@@ -455,7 +463,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 포인트 충전 leaf 3개(재무 · 마켓 · 정보공유) — 충전 승인 = 광고·배너 한 곳, 옛 주소는 넘김 (광고 설계 v4 7-18 · 2026-12-01) = 199.
     // − 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 별칭 12개(리뷰 2 · 도메인 이벤트 3 · 도메인 광고 4 ·
     //   카테고리 3) + 시스템 「모니터링」(같은 화면 #monitoring) + 고객지원 「전체 처리 대기함」(시스템과 같은 화면) = 185.
-    expect(leaves).toHaveLength(185);
+    // − 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): 추천 6 · MY 섹션·MY 서비스 · FAQ 코드 삭제 = 176.
+    expect(leaves).toHaveLength(176);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -466,7 +475,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 이벤트 배너 독립 메뉴 삭제 (감사 보완 2026-12-01) = 190
     // − 포인트 충전 원래 메뉴 leaf 3개 (광고 설계 v4 7-18) = 187
     // − 감사 v2 (2026-12-01): 모니터링 · 고객지원 전체 처리 대기함 = 185 (별칭 0 — 전부 원래 메뉴)
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(185);
+    // − 플랫폼 감사 v3 §7 (2026-12-02): 추천 6 · MY 섹션·MY 서비스 · FAQ = 176
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(176);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 
