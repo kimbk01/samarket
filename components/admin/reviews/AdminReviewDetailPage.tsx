@@ -2,7 +2,6 @@
 
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import type { MessageKey } from "@/lib/i18n/messages";
 import { useCallback, useState, useEffect } from "react";
 import type { AdminReview } from "@/lib/types/admin-review";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -18,7 +17,9 @@ import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminReviewStatusBadge } from "./AdminReviewStatusBadge";
 import { AdminReviewActionPanel } from "./AdminReviewActionPanel";
 import { AdminReviewModerationLogList } from "./AdminReviewModerationLogList";
-import { tradeChatNotificationHref } from "@/lib/chats/trade-chat-notification-href";
+import { adminReviewChatHref, adminReviewProductHref } from "@/lib/admin-reviews/admin-review-links";
+import type { AdminTransactionReviewLog } from "@/lib/admin-reviews/admin-transaction-review-logs";
+import Link from "next/link";
 
 interface AdminReviewDetailPageProps {
   reviewId: string;
@@ -27,6 +28,7 @@ interface AdminReviewDetailPageProps {
 export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) {
   const { t } = useI18n();
   const [review, setReview] = useState<AdminReview | null>(null);
+  const [logs, setLogs] = useState<AdminTransactionReviewLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -35,7 +37,8 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
     setLoadError(null);
     try {
       const data = await fetchAdminTransactionReviewOne(reviewId);
-      setReview(data ?? null);
+      setReview(data.review);
+      setLogs(data.logs);
     } catch (err) {
       setReview(null);
       if (err instanceof AdminReviewFetchError) {
@@ -90,7 +93,7 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
           <p className="text-sam-muted">
             {t("admin_review_public_label")}:{" "}
             {t(REVIEW_PUBLIC_TYPE_KEYS[review.publicReviewType ?? "normal"] ?? "admin_review_public_normal")} ·{" "}
-            {t("admin_review_rating_label")} {review.rating} · {t("admin_review_role_label")}{" "}
+            {t("admin_review_role_label")}{" "}
             {t(REVIEW_ROLE_KEYS[review.role])}
           </p>
           {review.isAnonymousNegative ? (
@@ -109,13 +112,16 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
               )}
             </div>
           )}
-          {review.transactionId ? (
-            <p className="sam-text-body-secondary text-signature">
-              <a href={tradeChatNotificationHref(review.transactionId, "product_chat")} target="_blank" rel="noreferrer" className="hover:underline">
+          <p className="flex flex-wrap gap-3 sam-text-body-secondary text-signature">
+            <Link href={adminReviewProductHref(review, `/admin/reviews/${encodeURIComponent(review.id)}`)} className="hover:underline">
+              {t("admin_trade_v2_c_review_action_post")}
+            </Link>
+            {review.transactionId ? (
+              <Link href={adminReviewChatHref(review, `/admin/reviews/${encodeURIComponent(review.id)}`)} className="hover:underline">
                 {t("admin_review_open_chat")}
-              </a>
-            </p>
-          ) : null}
+              </Link>
+            ) : null}
+          </p>
           <p className="whitespace-pre-wrap text-sam-fg">{review.comment || "—"}</p>
           <p className="sam-text-body-secondary text-sam-muted">
             {t("admin_review_created_at")}: {formatAdminManilaDateTime(review.createdAt)}
@@ -148,8 +154,7 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
       </AdminCard>
 
       <AdminCard titleKey="admin_review_k5c775cd8">
-        <AdminReviewModerationLogList logs={[]} />
-        <p className="mt-2 sam-text-body-secondary text-sam-muted">{t("admin_review_kf41d33ec")}</p>
+        <AdminReviewModerationLogList logs={logs} />
       </AdminCard>
     </div>
   );

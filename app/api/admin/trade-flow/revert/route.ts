@@ -5,8 +5,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 관리자: 해당 채팅방 거래 완료·후기 구간을 되돌림 → 판매중(chatting) + 동일 글 다른 방 복구 + 후기·온도 로그 정리
- * POST { roomId: string }
+ * 관리자: 해당 채팅방 거래 완료·후기 구간을 되돌림 → 판매중(chatting) + 동일 글 다른 방 복구 + 신뢰 기록 되돌림.
+ * 후기는 지우지 않고 관리자 숨김(`is_hidden_by_admin=true` · `admin_note` = 사유)으로 바꾼다 — 재감사 v2 F-5.
+ * POST { roomId: string, reason: string }
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
@@ -110,6 +111,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // F-5: 후기는 영구 삭제하지 않는다 — 관리자 숨김 + 사유. 숨김이 실패하면 아무것도 바꾸지 않고 실패로 끝낸다.
+  const { data: roomReviews, error: revReadErr } = await sbAny
+    .from("transaction_reviews")
+    .select("id, is_hidden_by_admin")
+    .eq("room_id", roomId);
+  if (revReadErr) {
+    return NextResponse.json({ ok: false, error: String(revReadErr.message ?? "review_read_failed") }, { status: 500 });
+  }
+  const hiddenReviewIds = ((roomReviews ?? []) as { id: string; is_hidden_by_admin?: boolean | null }[])
+    .filter((r) => r.is_hidden_by_admin !== true)
+    .map((r) => r.id);
+  if (hiddenReviewIds.length) {
+    const { error: hideErr } = await sbAny
+      .from("transaction_reviews")
+      .update({ is_hidden_by_admin: true, admin_note: reason })
+      .in("id", hiddenReviewIds);
+    if (hideErr) {
+      return NextResponse.json({ ok: false, error: String(hideErr.message ?? "review_hide_failed") }, { status: 500 });
+    }
+  }
+
   // Manner Battery SSOT: reverse canonical trust_events for this room (no DELETE / no manner_temperature mutate).
   try {
     const { reverseTrustEvent, recomputeMemberTrustSnapshot } = await import(
@@ -148,8 +170,6 @@ export async function POST(req: NextRequest) {
   } catch {
     /* trust_events unavailable — do not fall back to manner_temperature mutation */
   }
-
-  await sbAny.from("transaction_reviews").delete().eq("room_id", roomId);
 
   if (pMeta?.status === "sold" && pMeta.sold_buyer_id === buyerId) {
     const now = new Date().toISOString();
@@ -194,8 +214,19 @@ export async function POST(req: NextRequest) {
     targetId: roomId,
     action: "trade_flow.revert",
     before: { trade_flow_status: flow, post_status: pMeta?.status ?? null, sold_buyer_id: pMeta?.sold_buyer_id ?? null },
-    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId },
+    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId, hidden_review_ids: hiddenReviewIds },
   });
+  // 후기 상세 「조치 이력」이 읽는 기록 (target_type = transaction_review)
+  for (const reviewId of hiddenReviewIds) {
+    await appendAdminRouteAudit(sbAny, req, {
+      actorId: admin.actor.userId,
+      targetType: "transaction_review",
+      targetId: reviewId,
+      action: "transaction_review.hide_by_trade_revert",
+      before: { is_hidden_by_admin: false },
+      after: { is_hidden_by_admin: true, reason, room_id: roomId },
+    });
+  }
 
   invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({ ok: true, postId, roomId });
