@@ -126,7 +126,9 @@ describe("E8 검토 시작 = L0 (확인창 없음)", () => {
       await new Promise((r) => setTimeout(r, 0));
     });
     const last = setBanner.mock.calls.at(-1)?.[0] as { ok: boolean; message: string };
-    expect(last.ok).toBe(false);
+    // 설계 v2 §5-4 공통 409 = 노란 안내 (ok + tone warning)
+    expect(last.ok).toBe(true);
+    expect(last.tone).toBe("warning");
     expect(both("admin_moim_stale")).toContain(last.message);
     expect(onChanged).toHaveBeenCalled();
   });

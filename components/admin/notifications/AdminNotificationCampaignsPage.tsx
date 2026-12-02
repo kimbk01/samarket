@@ -240,7 +240,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     return () => window.clearTimeout(t);
   }, [notice]);
   const viewParam = searchParams?.get("view");
-  const view: KindTab = viewParam === "update" ? "update" : viewParam === "owner" ? "owner" : (query.type ?? "all");
+  const view: KindTab = !scope && viewParam === "update" ? "update" : !scope && viewParam === "owner" ? "owner" : (query.type ?? "all");
 
   // 업데이트 내역 탭 숫자 — 처음부터 보이게(버전 수).
   useEffect(() => {
@@ -536,7 +536,8 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
 
       <AdminTabs
         ariaLabel={tx("admin_notifications_category")}
-        tabs={KIND_TABS.map((k) => ({
+        // 범위판(정보 공유)에는 앱 업데이트·사장님 공지 탭을 두지 않는다 — 정보 공유 알림이 아니고 밖 화면으로 이어짐
+        tabs={(scope ? KIND_TABS.filter((k) => k !== "update" && k !== "owner") : KIND_TABS).map((k) => ({
           id: k,
           label:
             k === "all"
@@ -851,6 +852,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       )}
 
       <RecipientsModal
+        userHref={scope ? (id) => `/admin/community/members/${encodeURIComponent(id)}` : undefined}
         row={recipientsRow}
         ko={ko}
         canSend={sendAction.allowed}

@@ -53,9 +53,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_auto_notify_to_reporter: "신고한 회원",
     // 범위 밖 차단 (독립 재감사 2026-12-02 · 설계 §5-1 「밖으로 나감 0」)
     admin_info_share_scope_support_not_in_scope: "정보 공유 문의가 아닙니다. 이 화면에서는 볼 수 없습니다.",
-    admin_info_share_scope_event_not_in_scope: "정보 공유 이벤트가 아닙니다. 이 화면에서는 볼 수 없습니다.",
-    admin_info_share_scope_event_scope_unknown: "이 이벤트가 정보 공유 이벤트인지 확인하지 못했습니다. 잠시 뒤 다시 열어 주세요.",
-    admin_info_share_scope_back_to_list: "목록으로",
     admin_info_share_scope_notif_edit_target_blocked:
       "이 알림은 받는 사람 종류가 정보 공유에서 고를 수 없는 것이라 여기서 수정할 수 없습니다.",
   },
@@ -105,9 +102,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_auto_notify_to_member: "Member who got the action",
     admin_info_share_auto_notify_to_reporter: "Member who reported",
     admin_info_share_scope_support_not_in_scope: "This isn't a FEED inquiry, so it can't be shown here.",
-    admin_info_share_scope_event_not_in_scope: "This isn't a FEED event, so it can't be shown here.",
-    admin_info_share_scope_event_scope_unknown: "We couldn't check if this is a FEED event. Please open it again later.",
-    admin_info_share_scope_back_to_list: "Back to list",
     admin_info_share_scope_notif_edit_target_blocked:
       "This notification's audience type isn't available in FEED, so you can't edit it here.",
   },

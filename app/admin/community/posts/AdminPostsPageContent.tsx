@@ -615,7 +615,8 @@ export function AdminPostsPageContent() {
                 return;
               }
               if (v === POSTS_TAB_IMPORTED) {
-                lq.patch({ extras: { origin: "imported" } });
+                // 다른 상태 탭 조건을 남기지 않는다 — 가져온 글 전체(재감사 2차 낮음 1)
+                set({ tab: "all", status: null, reportedOnly: null, reported: null, origin: "imported" });
                 return;
               }
               set({ tab: v, status: null, reportedOnly: null, reported: null, origin: null });
