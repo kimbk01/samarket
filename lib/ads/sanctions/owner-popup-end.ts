@@ -6,6 +6,7 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export const ADMIN_PLATFORM_POPUP_OWNER_END_RPC = "admin_platform_popup_owner_end_with_refund" as const;
 
@@ -41,7 +42,7 @@ function statusFor(code: string): number {
   return 400;
 }
 
-export async function adminEndOwnerPopupWithRefund(
+async function adminEndOwnerPopupWithRefundImpl(
   sb: SupabaseClient,
   input: { campaignId: string; adminUserId: string; fault: OwnerPopupEndFault; reason: string; preview?: boolean }
 ): Promise<OwnerPopupEndResult> {
@@ -76,4 +77,15 @@ export async function adminEndOwnerPopupWithRefund(
     periodKnown: p.period_known === true,
     requestId: typeof p.request_id === "string" ? p.request_id : null,
   };
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function adminEndOwnerPopupWithRefund(...args: Parameters<typeof adminEndOwnerPopupWithRefundImpl>): ReturnType<typeof adminEndOwnerPopupWithRefundImpl> {
+  try {
+    return await adminEndOwnerPopupWithRefundImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
 }

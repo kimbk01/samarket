@@ -50,6 +50,7 @@ import {
   normalizePtrRevealAudienceMode,
   type PtrRevealAudienceMode,
 } from "@/lib/platform-popup/ptr-reveal-audience";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export type PlatformPopupAdminUpsertInput = {
   name?: string;
@@ -160,7 +161,7 @@ function normalizeSurfaces(raw: string[] | undefined): PlatformPopupTargetSurfac
   return out;
 }
 
-export async function createPlatformPopupAdminCampaign(
+async function createPlatformPopupAdminCampaignImpl(
   sb: SupabaseClient,
   input: {
     adminUserId: string;
@@ -231,7 +232,7 @@ export async function createPlatformPopupAdminCampaign(
   return { ok: true, id: data.id as string };
 }
 
-export async function updatePlatformPopupAdminCampaign(
+async function updatePlatformPopupAdminCampaignImpl(
   sb: SupabaseClient,
   input: {
     campaignId: string;
@@ -555,7 +556,7 @@ export async function updatePlatformPopupAdminCampaign(
   return { ok: true, id: campaignId, revertedToReview };
 }
 
-export async function replacePlatformPopupReadyCreative(
+async function replacePlatformPopupReadyCreativeImpl(
   sb: SupabaseClient,
   input: {
     campaignId: string;
@@ -759,7 +760,7 @@ export { validatePlatformPopupCampaignForApproval };
  * 캠페인 복사 — 설정·대상 화면·ready 소재(같은 저장 파일 재사용)를 새 draft 로.
  * 승인·기간은 복사하지 않는다(새 캠페인은 다시 승인). 원본 소재 파일은 삭제 경로가 없어 공유해도 안전.
  */
-export async function copyPlatformPopupAdminCampaign(
+async function copyPlatformPopupAdminCampaignImpl(
   sb: SupabaseClient,
   input: { campaignId: string; adminUserId: string; nameSuffix: string }
 ): Promise<{ ok: true; id: string } | { ok: false; error: string; httpStatus?: number }> {
@@ -877,7 +878,7 @@ export async function copyPlatformPopupAdminCampaign(
  * 광고 설계 v4 §3-7: 태블릿 띠·로고가 필수 — 노출 중·예약 중에는 삭제 불가(교체만). 휴대폰 띠는 선택(지우면 휴대폰은 태블릿 띠 가운데).
  * 노출 중 변경은 재검토로 전환.
  */
-export async function removePlatformPopupPtrBandVariant(
+async function removePlatformPopupPtrBandVariantImpl(
   sb: SupabaseClient,
   input: { campaignId: string; adminUserId: string; variant: string; reason?: string | null }
 ): Promise<{ ok: true; revertedToReview: boolean; removed: number } | { ok: false; error: string; httpStatus?: number }> {
@@ -996,4 +997,47 @@ export async function findReusableBlankPopupDraft(
     ...((events.data ?? []) as Array<{ campaign_id: string }>).map((r) => r.campaign_id),
   ]);
   return ids.find((id) => !used.has(id)) ?? null;
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function createPlatformPopupAdminCampaign(...args: Parameters<typeof createPlatformPopupAdminCampaignImpl>): ReturnType<typeof createPlatformPopupAdminCampaignImpl> {
+  try {
+    return await createPlatformPopupAdminCampaignImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function updatePlatformPopupAdminCampaign(...args: Parameters<typeof updatePlatformPopupAdminCampaignImpl>): ReturnType<typeof updatePlatformPopupAdminCampaignImpl> {
+  try {
+    return await updatePlatformPopupAdminCampaignImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function replacePlatformPopupReadyCreative(...args: Parameters<typeof replacePlatformPopupReadyCreativeImpl>): ReturnType<typeof replacePlatformPopupReadyCreativeImpl> {
+  try {
+    return await replacePlatformPopupReadyCreativeImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function copyPlatformPopupAdminCampaign(...args: Parameters<typeof copyPlatformPopupAdminCampaignImpl>): ReturnType<typeof copyPlatformPopupAdminCampaignImpl> {
+  try {
+    return await copyPlatformPopupAdminCampaignImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function removePlatformPopupPtrBandVariant(...args: Parameters<typeof removePlatformPopupPtrBandVariantImpl>): ReturnType<typeof removePlatformPopupPtrBandVariantImpl> {
+  try {
+    return await removePlatformPopupPtrBandVariantImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
 }

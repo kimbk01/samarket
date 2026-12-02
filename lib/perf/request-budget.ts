@@ -50,6 +50,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    */
   "/api/launch-intro/events": 3.0,
   "/api/me/notification-settings": 3.5,
+  /**
+   * 광고 감사 2026-12-01 후속(12-02 예산 점검 5.8 초과 — 홈 팝업 4개 노출 뒤): 캠페인·소재·노출 위치 = 서버 공유 캐시,
+   * 마지막 노출 = DB 함수 1번(예전 후보마다 1번), 「본 이벤트」 읽기는 이벤트 연결 팝업이 있을 때만.
+   * 코드 계산(회원): 숨김 1 + 마지막 노출 1 = 2 · 캐시가 빈 요청만 +3(60초에 1번). 예산은 그대로 두고 7일 운영 값으로 확인.
+   */
   "/api/platform-popup/resolve": 2.4,
   /**
    * 광고 감사 2026-12-01 피드 배너: 공개 풀을 서버 공유 캐시로 읽는다(어드민 저장 시 즉시 만료 · 자연 만료 60초).

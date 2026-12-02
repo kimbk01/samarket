@@ -29,6 +29,7 @@ import type {
 } from "@/lib/platform-popup/owner-request-types";
 import { PLATFORM_POPUP_DEFAULT_TIMEZONE } from "@/lib/platform-popup/types";
 import { OWNER_PLATFORM_POPUP_NEW_SALES_ENABLED } from "@/lib/platform-popup/owner-popup-new-sales-gate";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 /** V3-03 — 거절 = 비즈캐시 환불 + 상태 rejected 단일 트랜잭션. */
 export const ADMIN_REJECT_POPUP_OWNER_REQUEST_RPC =
@@ -164,7 +165,7 @@ function ownerRequestApprovalSnapshot(
  * Admin approve: convert request → campaign idempotently (one request max one campaign).
  * Double approve returns same campaignId. Optionally schedule/activate after approval.
  */
-export async function adminApprovePlatformPopupOwnerRequest(
+async function adminApprovePlatformPopupOwnerRequestImpl(
   sb: SupabaseClient,
   input: {
     requestId: string;
@@ -323,7 +324,7 @@ export async function adminApprovePlatformPopupOwnerRequest(
   };
 }
 
-export async function adminActOnPlatformPopupOwnerRequest(
+async function adminActOnPlatformPopupOwnerRequestImpl(
   sb: SupabaseClient,
   input: {
     requestId: string;
@@ -335,7 +336,7 @@ export async function adminActOnPlatformPopupOwnerRequest(
   }
 ): Promise<AdminPlatformPopupRequestActionResult> {
   if (input.action === "approve") {
-    return adminApprovePlatformPopupOwnerRequest(sb, {
+    return adminApprovePlatformPopupOwnerRequestImpl(sb, {
       requestId: input.requestId,
       adminUserId: input.adminUserId,
       activate: input.activate,
@@ -481,4 +482,23 @@ export async function adminActOnPlatformPopupOwnerRequest(
     after_json: { request_status: "under_review" },
   });
   return { ok: true, row: refreshed ?? request };
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function adminApprovePlatformPopupOwnerRequest(...args: Parameters<typeof adminApprovePlatformPopupOwnerRequestImpl>): ReturnType<typeof adminApprovePlatformPopupOwnerRequestImpl> {
+  try {
+    return await adminApprovePlatformPopupOwnerRequestImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function adminActOnPlatformPopupOwnerRequest(...args: Parameters<typeof adminActOnPlatformPopupOwnerRequestImpl>): ReturnType<typeof adminActOnPlatformPopupOwnerRequestImpl> {
+  try {
+    return await adminActOnPlatformPopupOwnerRequestImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
 }

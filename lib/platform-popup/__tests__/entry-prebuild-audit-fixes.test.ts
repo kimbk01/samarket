@@ -55,10 +55,19 @@ function cand(overrides: Partial<PlatformPopupCandidate> = {}): PlatformPopupCan
 }
 
 /** 표마다 고정 응답 · 호출 기록 (체인 메서드는 기록만) */
-function fakeSb(tables: Record<string, unknown[]>) {
+function fakeSb(tables: Record<string, unknown[]>, rpcResult?: { data: unknown; error: { code: string; message: string } | null }) {
   const calls: { table: string; ops: [string, unknown[]][] }[] = [];
+  const rpcCalls: { fn: string; args: Record<string, unknown> }[] = [];
   return {
     calls,
+    rpcCalls,
+    rpc(fn: string, args: Record<string, unknown>) {
+      rpcCalls.push({ fn, args });
+      if (rpcResult) return Promise.resolve(rpcResult);
+      const ids = (args.p_campaign_ids as string[]) ?? [];
+      const rows = ((tables.platform_popup_campaign_events ?? []) as { campaign_id: string }[]).filter((r) => ids.includes(r.campaign_id));
+      return Promise.resolve({ data: rows, error: null });
+    },
     from(table: string) {
       const rec = { table, ops: [] as [string, unknown[]][] };
       calls.push(rec);
@@ -179,13 +188,50 @@ describe("P4 — 마지막 노출은 자격 통과 후보만 읽는다", () => {
       platform_popup_campaign_events: [{ campaign_id: "c-ok", created_at: "2026-11-16T00:00:00.000Z" }],
     });
     const out = await loadPlatformPopupCandidates(sb as any, { userId: "u1" });
-    const eventCalls = sb.calls.filter((c) => c.table === "platform_popup_campaign_events");
-    expect(eventCalls).toHaveLength(1);
-    expect(eventCalls[0]!.ops).toContainEqual(["eq", ["campaign_id", "c-ok"]]);
+    // 광고 감사 2026-12-01 후속: 마지막 노출 = DB 함수 1번(자격 통과 후보만) · 표 직접 읽기 0번
+    expect(sb.rpcCalls).toEqual([
+      { fn: "platform_popup_last_impressions", args: { p_campaign_ids: ["c-ok"], p_user_id: "u1", p_anonymous_device_key: null } },
+    ]);
+    expect(sb.calls.filter((c) => c.table === "platform_popup_campaign_events")).toHaveLength(0);
     // 호출자에게는 같은 모양(후보 전체) — 통과 후보에만 마지막 노출이 채워진다
     expect(out.map((c) => c.id)).toEqual(["c-ok", "c-nocreative", "c-future-end"]);
     expect(out.find((c) => c.id === "c-ok")!.lastImpressionAt).toBe("2026-11-16T00:00:00.000Z");
     expect(out.find((c) => c.id === "c-nocreative")!.lastImpressionAt).toBeNull();
+  });
+});
+
+describe("광고 감사 2026-12-01 후속 — 마지막 노출 한 번에 읽기", () => {
+  const tables = {
+    platform_popup_campaigns: [
+      { id: "a", status: "active", approval_status: "approved", priority: 2, start_at: null, end_at: null, cta_type: "internal_page", cta_target: "/market", presentation_type: "center_modal" },
+      { id: "b", status: "active", approval_status: "approved", priority: 1, start_at: null, end_at: null, cta_type: "internal_page", cta_target: "/market", presentation_type: "center_modal" },
+    ],
+    platform_popup_creatives: [
+      { id: "cr-a", campaign_id: "a", status: "ready", aspect_w: 36, aspect_h: 25, asset_path: "a", asset_url: "https://cdn.test/a.webp", alt_text: null, creative_mode: "card" },
+      { id: "cr-b", campaign_id: "b", status: "ready", aspect_w: 36, aspect_h: 25, asset_path: "b", asset_url: "https://cdn.test/b.webp", alt_text: null, creative_mode: "card" },
+    ],
+    platform_popup_campaign_surfaces: [
+      { campaign_id: "a", surface: "HOME" },
+      { campaign_id: "b", surface: "HOME" },
+    ],
+    platform_popup_campaign_events: [
+      { campaign_id: "a", created_at: "2026-11-16T00:00:00.000Z" },
+      { campaign_id: "b", created_at: "2026-11-15T00:00:00.000Z" },
+    ],
+  };
+  it("후보 2개 → DB 함수 1번 (예전: 후보마다 1번 = 2번) · 손님은 기기 키로", async () => {
+    const sb = fakeSb(tables);
+    const out = await loadPlatformPopupCandidates(sb as any, { userId: null, anonymousDeviceKey: "dev-1" });
+    expect(sb.rpcCalls).toHaveLength(1);
+    expect(sb.rpcCalls[0]!.args).toEqual({ p_campaign_ids: ["a", "b"], p_user_id: null, p_anonymous_device_key: "dev-1" });
+    expect(out.find((c) => c.id === "a")!.lastImpressionAt).toBe("2026-11-16T00:00:00.000Z");
+    expect(out.find((c) => c.id === "b")!.lastImpressionAt).toBe("2026-11-15T00:00:00.000Z");
+  });
+  it("DB 함수가 아직 없으면(배포가 DB 적용보다 먼저) 예전 방식으로 같은 결과", async () => {
+    const sb = fakeSb(tables, { data: null, error: { code: "PGRST202", message: "not found" } });
+    const out = await loadPlatformPopupCandidates(sb as any, { userId: "u1" });
+    expect(sb.calls.filter((c) => c.table === "platform_popup_campaign_events")).toHaveLength(2);
+    expect(out.find((c) => c.id === "a")!.lastImpressionAt).toBe("2026-11-16T00:00:00.000Z");
   });
 });
 

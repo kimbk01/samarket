@@ -11,6 +11,7 @@ import { adminApprovePlatformPopupCampaign } from "@/lib/platform-popup/admin-tr
 import { processPlatformPopupCreativeToCanonical } from "@/lib/platform-popup/creative-pipeline";
 import { POPUP_CREATIVE_SOURCE_MAX_BYTES } from "@/lib/platform-popup/creative-pixel-ssot";
 import { checkPopupCreativeSourceSize } from "@/lib/platform-popup/creative-size-spec";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 const BUCKET = "platform-popup-creatives";
 
@@ -37,7 +38,7 @@ export type AdminDirectPopupCompleteCreateResult =
       httpStatus?: number;
     };
 
-export async function createAdminDirectPopupComplete(
+async function createAdminDirectPopupCompleteImpl(
   sb: SupabaseClient,
   input: AdminDirectPopupCompleteCreateInput
 ): Promise<AdminDirectPopupCompleteCreateResult> {
@@ -210,5 +211,16 @@ export async function createAdminDirectPopupComplete(
       error: cause instanceof Error ? cause.message : "complete_create_failed",
       httpStatus: 500,
     };
+  }
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function createAdminDirectPopupComplete(...args: Parameters<typeof createAdminDirectPopupCompleteImpl>): ReturnType<typeof createAdminDirectPopupCompleteImpl> {
+  try {
+    return await createAdminDirectPopupCompleteImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
   }
 }
