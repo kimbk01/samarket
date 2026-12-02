@@ -4,7 +4,7 @@
  *
  * - 방 조치: 읽은 값과 같은 상태일 때만 갱신 (`eq(room_status, before)`·`eq(is_readonly, before)`), 아니면 409.
  * - 메시지 숨김/해제: `eq(is_hidden_by_admin, !hidden)` 조건, 0행이면 409.
- * - 신고 조치: 신고 상태 CAS 를 먼저 잡고(중복 클릭·동시 처리 409) 제재를 적용.
+ * - 신고 조치: DB 함수 `admin_cm_report_settle` 한 트랜잭션 — 신고 상태(잠금·CAS) + 제재 묶음, 하나라도 실패하면 전부 취소 (최종 감사 A9).
  * - 발송·참가자 생성·읽음 처리 없음. 메시지 숨김/해제 후 방 목록 미리보기·부트스트랩 캐시만 정합.
  */
 import "server-only";
@@ -30,8 +30,8 @@ import {
 import { moimAdminLogRoomAction } from "@/lib/moim/server/moim-rpc.server";
 import type { SupabaseServer } from "@/lib/chat/supabase-server";
 import { publishAdminRoomChange } from "@/lib/admin-community-messenger/admin-room-manage";
-import { applyChatBan } from "@/lib/admin-community-messenger/admin-chat-ban";
-import type { ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { chatBanEndAt, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { CHAT_ADMIN_AUDIT_CHAT_BAN } from "@/lib/admin-community-messenger/admin-chat-ban";
 
 export type CasResult = { ok: true } | { ok: false; error: string; status: number };
 
@@ -286,62 +286,105 @@ export async function runCmReportActionCas(
     }
   }
 
-  const now = new Date().toISOString();
   const nextStatus = hasSanctions ? "sanctioned" : cmReportNextStatus(input.action);
-  const { data: claimed, error: claimErr } = await sb
-    .from("community_messenger_reports")
-    .update({
-      status: nextStatus,
-      admin_note: input.reason,
-      assigned_admin_id: input.adminUserId,
-      handled_at: now,
-      updated_at: now,
-    })
-    .eq("id", input.reportId)
-    .eq("status", before.status)
-    .select("id");
-  if (claimErr) {
-    console.error("[admin-chat-moderation] report claim failed", claimErr.message);
+  const doHide = Boolean((input.action === "sanction_message_hide" || sanctions?.hideMessage) && before.room_id && before.message_id);
+  const doBlock = Boolean((input.action === "sanction_room_block" || sanctions?.blockRoom) && before.room_id);
+  const banEndAt = sanctions?.chatBan && banTargetUserId ? chatBanEndAt(sanctions.chatBan.period) : null;
+
+  /**
+   * 최종 감사 A9: 신고 상태 + 메시지 숨김 + 방 정지 + 채팅 이용 제한을 DB 한 트랜잭션으로 (전부 성공 또는 전부 취소).
+   * 예전: 신고를 먼저 잡고 제재를 하나씩 실행 → 중간 실패 시 숨김·정지만 남는 반쪽 처리.
+   * 감사 기록·방 갱신 신호·모임 기록은 커밋 뒤 아래에서 (기존과 같은 내용).
+   */
+  const { data: settleRaw, error: settleErr } = await sb.rpc("admin_cm_report_settle", {
+    p_report_id: input.reportId,
+    p_expected_status: before.status,
+    p_next_status: nextStatus,
+    p_admin_id: input.adminUserId,
+    p_reason: input.reason,
+    p_hide_message: doHide,
+    p_block_room: doBlock,
+    p_ban_user_id: sanctions?.chatBan && banTargetUserId ? banTargetUserId : null,
+    p_ban_end_at: banEndAt,
+  });
+  if (settleErr) {
+    console.error("[admin-chat-moderation] report settle failed", settleErr.message);
     return { ok: false, error: "save_failed", status: 500 };
   }
-  if (!claimed || claimed.length === 0) return { ok: false, error: "stale_state", status: 409 };
+  const settled = (settleRaw ?? {}) as {
+    ok?: boolean;
+    error?: string;
+    handled_at?: string;
+    message_hidden?: boolean;
+    room_blocked?: boolean;
+    room_before?: Record<string, unknown> | null;
+    chat_ban_id?: string | null;
+    chat_ban_already?: boolean;
+  };
+  if (settled.ok !== true) {
+    const err = String(settled.error ?? "save_failed");
+    if (err === MOIM_ROOM_MANAGED_BY_MOIM) return { ok: false, error: err, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
+    const status =
+      err === "stale_state" || err === "room_deleted"
+        ? 409
+        : err === "report_not_found" || err === "message_not_found" || err === "room_not_found" || err === "member_not_found"
+          ? 404
+          : err.startsWith("report_has_no_")
+            ? 400
+            : 500;
+    return { ok: false, error: status === 500 ? "save_failed" : err, status, sanctionError: hasSanctions ? err : undefined };
+  }
+  const now = settled.handled_at ?? new Date().toISOString();
+  const source = `report:${input.reportId}`;
 
-  // 신고 상태를 먼저 잡은 뒤 제재 적용. 이미 숨김/차단 상태면 제재는 그대로 두고 성공으로 본다.
-  let sanctionError: string | undefined;
-  if ((input.action === "sanction_message_hide" || sanctions?.hideMessage) && before.room_id && before.message_id) {
-    const r = await runCmMessageHiddenCas(sb, req, {
+  if (settled.message_hidden && before.room_id && before.message_id) {
+    await syncRoomAfterAdminMessageVisibility(before.room_id);
+    await logMoimRoomMessageAction(sb, {
       roomId: before.room_id,
       messageId: before.message_id,
       adminUserId: input.adminUserId,
       hidden: true,
       reason: input.reason,
-      source: `report:${input.reportId}`,
     });
-    if (!r.ok && r.status !== 409) sanctionError = r.error;
-  }
-  if ((input.action === "sanction_room_block" || sanctions?.blockRoom) && before.room_id) {
-    const r = await runCmRoomActionCas(sb, req, {
-      roomId: before.room_id,
-      adminUserId: input.adminUserId,
-      action: "block_room",
-      reason: input.reason,
-      source: `report:${input.reportId}`,
-    });
-    /** 409 = 이미 정지됨(통과) · 단 삭제된 방(room_deleted)은 정지하지 못한 것이므로 실패로 남긴다 */
-    if (!r.ok && (r.status !== 409 || r.error === "room_deleted")) sanctionError = r.error;
-  }
-  let chatBanId: string | null = null;
-  if (sanctions?.chatBan && banTargetUserId) {
-    const r = await applyChatBan(sb, req, {
-      userId: banTargetUserId,
-      period: sanctions.chatBan.period,
-      reason: input.reason,
+    await appendAdminRouteAudit(sb, req, {
       actorId: input.adminUserId,
-      sourceReport: { id: input.reportId, kind: "messenger" },
+      targetType: "community_messenger_message",
+      targetId: before.message_id,
+      action: CHAT_ADMIN_AUDIT_MESSAGE_HIDE,
+      before: { roomId: before.room_id, is_hidden_by_admin: false },
+      after: { roomId: before.room_id, is_hidden_by_admin: true, reason: input.reason, source },
     });
-    // 이미 제한 중이면 새로 만들지 않고 성공으로 본다
-    if (r.ok) chatBanId = r.id;
-    else if (r.error !== "already_restricted") sanctionError = r.error;
+  }
+  if (settled.room_blocked && before.room_id) {
+    await appendAdminRouteAudit(sb, req, {
+      actorId: input.adminUserId,
+      targetType: "community_messenger_room",
+      targetId: before.room_id,
+      action: "community_messenger_room.block_room",
+      before: settled.room_before ?? null,
+      after: { action: "block_room", reason: input.reason, source, room_status: "blocked", moderated_by: input.adminUserId, moderated_at: now },
+    });
+  }
+  if (settled.chat_ban_id && banTargetUserId && sanctions?.chatBan) {
+    await appendAdminRouteAudit(sb, req, {
+      actorId: input.adminUserId,
+      targetType: "member",
+      targetId: banTargetUserId,
+      action: CHAT_ADMIN_AUDIT_CHAT_BAN,
+      before: null,
+      after: {
+        sanction_id: settled.chat_ban_id,
+        period: sanctions.chatBan.period,
+        end_at: banEndAt,
+        reason: input.reason,
+        source_report_id: input.reportId,
+        source_report_kind: "messenger",
+      },
+    });
+  }
+  /** 방을 연 참여자 화면 갱신 — 숨김·정지가 실제로 바뀌었을 때 1번 (예전엔 제재마다 따로 2번) */
+  if ((settled.message_hidden || settled.room_blocked) && before.room_id) {
+    await publishAdminRoomChange({ roomId: before.room_id, adminUserId: input.adminUserId });
   }
 
   await appendAdminRouteAudit(sb, req, {
@@ -364,20 +407,9 @@ export async function runCmReportActionCas(
       assigned_admin_id: input.adminUserId,
       handled_at: now,
       sanctions: sanctions ?? null,
-      chatBanId,
-      sanctionError: sanctionError ?? null,
+      chatBanId: settled.chat_ban_id ?? null,
+      chatBanAlready: settled.chat_ban_already === true,
     },
   });
-  if (sanctionError) {
-    // telRING SSOT: 제재 묶음이 실패하면 신고를 처리 전 상태로 되돌려 다시 처리할 수 있게 한다 (반쪽 처리 방지)
-    if (hasSanctions) {
-      await sb
-        .from("community_messenger_reports")
-        .update({ status: before.status, handled_at: before.handled_at ?? null, assigned_admin_id: before.assigned_admin_id ?? null })
-        .eq("id", input.reportId)
-        .eq("status", nextStatus);
-    }
-    return { ok: false, error: sanctionError, status: 500, sanctionError };
-  }
   return { ok: true };
 }

@@ -11,7 +11,6 @@ import {
   CHAT_BAN_SANCTION_TYPE,
   CHAT_BAN_SCOPE,
   chatBanEndAt,
-  loadActiveChatBan,
   type ChatBanPeriod,
 } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 
@@ -38,30 +37,30 @@ export async function applyChatBan(
 ): Promise<ChatBanResult> {
   const { data: target } = await sb.from("profiles").select("id").eq("id", input.userId).maybeSingle();
   if (!target) return { ok: false, error: "member_not_found", status: 404 };
-  const existing = await loadActiveChatBan(sb, input.userId);
-  if (existing) return { ok: false, error: "already_restricted", status: 400 };
-  const now = new Date();
-  const endAt = chatBanEndAt(input.period, now);
-  const { data, error } = await sb
-    .from("sanctions")
-    .insert({
-      user_id: input.userId,
-      sanction_type: CHAT_BAN_SANCTION_TYPE,
-      scope: CHAT_BAN_SCOPE,
-      start_at: now.toISOString(),
-      end_at: endAt,
-      reason: input.reason,
-      created_by: input.actorId,
-      source_report_id: input.sourceReport?.id ?? null,
-      source_report_kind: input.sourceReport?.kind ?? null,
-    })
-    .select("id")
-    .single();
-  if (error || !data) {
-    console.error("[admin-chat-ban] insert failed", error?.message ?? "no row");
+  const endAt = chatBanEndAt(input.period, new Date());
+  /**
+   * 최종 감사 A8: 같은 회원 잠금 → 유효 제한 확인 → 넣기를 DB 함수 하나로 (동시에 두 관리자가 걸어도 유효 제한 1건).
+   * 예전: 앱에서 확인 뒤 넣기 → 동시 요청이면 2건, 조회 오류면 「없음」으로 보고 넣음.
+   */
+  const { data: banRaw, error } = await sb.rpc("admin_apply_chat_ban", {
+    p_user_id: input.userId,
+    p_end_at: endAt,
+    p_reason: input.reason,
+    p_actor_id: input.actorId,
+    p_source_report_id: input.sourceReport?.id ?? null,
+    p_source_report_kind: input.sourceReport?.kind ?? null,
+  });
+  if (error) {
+    console.error("[admin-chat-ban] apply failed", error.message);
     return { ok: false, error: "save_failed", status: 500 };
   }
-  const id = String((data as { id: string }).id);
+  const ban = (banRaw ?? {}) as { ok?: boolean; error?: string; id?: string };
+  if (ban.ok !== true || !ban.id) {
+    if (ban.error === "already_restricted") return { ok: false, error: "already_restricted", status: 400 };
+    if (ban.error === "member_not_found") return { ok: false, error: "member_not_found", status: 404 };
+    return { ok: false, error: "save_failed", status: 500 };
+  }
+  const id = String(ban.id);
   await appendAdminRouteAudit(sb, req, {
     actorId: input.actorId,
     targetType: "member",
@@ -95,11 +94,18 @@ export async function liftChatBan(
   if (row.revoked_at) return { ok: false, error: "stale_state", status: 409 };
   if (row.end_at && new Date(row.end_at).getTime() <= Date.now()) return { ok: false, error: "stale_state", status: 409 };
   const nowIso = new Date().toISOString();
+  /**
+   * 최종 감사 A8: 이 회원의 유효한 채팅 이용 제한을 모두 해제 — 예전에 2건이 생긴 경우 1건만 풀려 계속 막히던 문제.
+   * 누른 행이 아직 유효해야 한다(위 409 검사), 같은 회원·같은 종류·미해제·기간 안만.
+   */
   const { data: updated, error } = await sb
     .from("sanctions")
     .update({ revoked_at: nowIso, revoked_by: input.actorId, revoke_reason: input.reason })
-    .eq("id", input.sanctionId)
+    .eq("user_id", row.user_id)
+    .eq("sanction_type", CHAT_BAN_SANCTION_TYPE)
+    .eq("scope", CHAT_BAN_SCOPE)
     .is("revoked_at", null)
+    .or(`end_at.is.null,end_at.gt.${nowIso}`)
     .select("id");
   if (error) {
     console.error("[admin-chat-ban] lift failed", error.message);
@@ -112,7 +118,12 @@ export async function liftChatBan(
     targetId: row.user_id,
     action: CHAT_ADMIN_AUDIT_CHAT_BAN_LIFT,
     before: { sanction_id: row.id, end_at: row.end_at, revoked_at: null },
-    after: { sanction_id: row.id, revoked_at: nowIso, reason: input.reason },
+    after: {
+      sanction_id: row.id,
+      revoked_sanction_ids: (updated as Array<{ id: string }>).map((u) => u.id),
+      revoked_at: nowIso,
+      reason: input.reason,
+    },
   });
   return { ok: true };
 }

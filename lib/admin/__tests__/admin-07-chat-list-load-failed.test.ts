@@ -37,9 +37,10 @@ describe("ADMIN-07 admin chat list fetch error ≠ empty chats", () => {
     expect(src).not.toMatch(/fetchAdminChatRoomsApi\(\)\s*\.catch\(\s*\(\)\s*=>\s*\[\]\s*\)/);
     expect(src).not.toMatch(/getAdminChatRoomsFromDb\(\)\s*\.catch\(\s*\(\)\s*=>\s*\[\]\s*\)/);
     const failIdx = src.indexOf("loadFailed && rooms.length === 0");
-    const emptyTradeIdx = src.indexOf("admin_chat_empty_trade");
+    // 최종 감사 C7: 옛 채팅 기록 전용 화면 — 실패 판정이 「빈 목록」 문구보다 먼저
+    const emptyIdx = src.indexOf("admin_chat_empty_all");
     expect(failIdx).toBeGreaterThan(-1);
-    expect(emptyTradeIdx).toBeGreaterThan(failIdx);
+    expect(emptyIdx).toBeGreaterThan(failIdx);
   });
 
   it("T1 — API HTTP non-2xx rejects (not success [])", async () => {

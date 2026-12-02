@@ -81,6 +81,16 @@ export async function publishAdminRoomChange(input: {
   }
 }
 
+/** 방 삭제·복구 DB 함수 오류 → 화면 오류 */
+function manageRpcError(raw: string | undefined): ManageResult {
+  const e = String(raw ?? "save_failed");
+  if (e === MOIM_ROOM_MANAGED_BY_MOIM) return { ok: false, error: e, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
+  if (e === "stale_state") return { ok: false, error: e, status: 409 };
+  if (e === "room_not_found") return { ok: false, error: e, status: 404 };
+  if (e === "room_delete_not_allowed" || e === "room_has_open_reports") return { ok: false, error: e, status: 400 };
+  return { ok: false, error: "save_failed", status: 500 };
+}
+
 export async function runAdminRoomDeleteToggle(
   sb: SupabaseClient,
   req: Request,
@@ -92,39 +102,39 @@ export async function runAdminRoomDeleteToggle(
   if (!adminRoomDeletable({ roomType: before.room_type, chatDomain: before.chat_domain })) {
     return { ok: false, error: "room_delete_not_allowed", status: 400 };
   }
-  const now = new Date().toISOString();
+  let deletedAtSaved: string | null = null;
+  let reopened: { links: number; requests: number } | null = null;
   if (!input.restore) {
     if (before.deleted_at) return { ok: false, error: "stale_state", status: 409 };
-    const { count } = await sb
-      .from("community_messenger_reports")
-      .select("id", { count: "exact", head: true })
-      .eq("room_id", input.roomId)
-      .in("status", ["received", "reviewing"]);
-    if ((count ?? 0) > 0) return { ok: false, error: "room_has_open_reports", status: 400 };
-    const { data, error } = await sb
-      .from("community_messenger_rooms")
-      .update({ deleted_at: now, deleted_by: input.adminUserId, updated_at: now })
-      .eq("id", input.roomId)
-      .is("deleted_at", null)
-      .select("id");
+    /**
+     * 최종 감사 A10: 앱 방장 삭제와 같은 처리 — 미처리 신고 확인 + 삭제 표시 + 초대 링크 닫기 + 대기 참여 요청 거절을
+     * DB 한 트랜잭션으로 (`admin_cm_delete_private_group`). 예전: 앱에서 신고 확인 뒤 deleted_at 만.
+     */
+    const { data: delRaw, error } = await sb.rpc("admin_cm_delete_private_group", {
+      p_room_id: input.roomId,
+      p_admin_id: input.adminUserId,
+    });
     if (error) {
-      console.error("[admin-room-manage] room update failed", error.message);
+      console.error("[admin-room-manage] room delete failed", error.message);
       return { ok: false, error: "save_failed", status: 500 };
     }
-    if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
+    const del = (delRaw ?? {}) as { ok?: boolean; error?: string; deleted_at?: string };
+    if (del.ok !== true) return manageRpcError(del.error);
+    deletedAtSaved = del.deleted_at ?? null;
   } else {
     if (!before.deleted_at) return { ok: false, error: "stale_state", status: 409 };
-    const { data, error } = await sb
-      .from("community_messenger_rooms")
-      .update({ deleted_at: null, deleted_by: null, updated_at: now })
-      .eq("id", input.roomId)
-      .eq("deleted_at", before.deleted_at)
-      .select("id");
+    /** 삭제 복구 — 삭제 때 닫은 초대 링크·거절한 대기 요청도 되돌린다 (`admin_cm_restore_private_group`) */
+    const { data: resRaw, error } = await sb.rpc("admin_cm_restore_private_group", {
+      p_room_id: input.roomId,
+      p_expected_deleted_at: before.deleted_at,
+    });
     if (error) {
-      console.error("[admin-room-manage] room update failed", error.message);
+      console.error("[admin-room-manage] room restore failed", error.message);
       return { ok: false, error: "save_failed", status: 500 };
     }
-    if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
+    const res = (resRaw ?? {}) as { ok?: boolean; error?: string; links_reopened?: number; requests_reopened?: number };
+    if (res.ok !== true) return manageRpcError(res.error);
+    reopened = { links: Number(res.links_reopened ?? 0), requests: Number(res.requests_reopened ?? 0) };
   }
   await appendAdminRouteAudit(sb, req, {
     actorId: input.adminUserId,
@@ -133,8 +143,8 @@ export async function runAdminRoomDeleteToggle(
     action: input.restore ? "community_messenger_room.restore_room" : "community_messenger_room.delete_room",
     before: { deleted_at: before.deleted_at ?? null, deleted_by: before.deleted_by ?? null },
     after: input.restore
-      ? { deleted_at: null, deleted_by: null, reason: input.reason }
-      : { deleted_at: now, deleted_by: input.adminUserId, reason: input.reason },
+      ? { deleted_at: null, deleted_by: null, reason: input.reason, reopened }
+      : { deleted_at: deletedAtSaved, deleted_by: input.adminUserId, reason: input.reason },
   });
   await publishAdminRoomChange({ roomId: input.roomId, adminUserId: input.adminUserId, remove: !input.restore });
   return { ok: true };

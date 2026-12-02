@@ -4,6 +4,14 @@
  */
 import { translate } from "@/lib/i18n/messages";
 
+/** 통화 시간(초) = 받은 시각 → 끝난 시각. 둘 중 하나라도 없으면 null (통화 기록·방 상세 공용 · 최종 감사 C6) */
+export function adminCallDurationSeconds(answeredAt: string | null | undefined, endedAt: string | null | undefined): number | null {
+  const a = typeof answeredAt === "string" ? Date.parse(answeredAt) : NaN;
+  const e = typeof endedAt === "string" ? Date.parse(endedAt) : NaN;
+  if (!Number.isFinite(a) || !Number.isFinite(e)) return null;
+  return Math.max(0, Math.round((e - a) / 1000));
+}
+
 export function formatAdminCallDuration(seconds: number | null | undefined, ko: boolean): string {
   if (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0) return "—";
   const lang = ko ? "ko" : "en";

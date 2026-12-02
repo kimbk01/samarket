@@ -90,10 +90,10 @@ describe("재감사 반영", () => {
     expect(svc).toContain('.from("community_friend_requests")');
     expect(read("components/admin/community-messenger/AdminCommunityMessengerDetailPage.tsx")).toContain("p.rejectedByPeer");
   });
-  it("삭제된 방 신고 처리의 방 정지 실패는 제재 오류로 남긴다", () => {
-    expect(read("lib/admin-community-messenger/admin-chat-moderation-cas.ts")).toContain(
-      'if (!r.ok && (r.status !== 409 || r.error === "room_deleted")) sanctionError = r.error;'
-    );
+  it("삭제된 방 신고 처리의 방 정지 실패는 처리 전체 실패(409 room_deleted)로 — 4단계 DB 함수가 전부 되돌림", () => {
+    const src = read("lib/admin-community-messenger/admin-chat-moderation-cas.ts");
+    expect(src).toContain('sb.rpc("admin_cm_report_settle"');
+    expect(src).toContain('err === "stale_state" || err === "room_deleted"');
   });
 });
 

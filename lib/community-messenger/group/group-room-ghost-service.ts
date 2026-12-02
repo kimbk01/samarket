@@ -14,8 +14,6 @@ import { getSupabaseServer } from "@/lib/chat/supabase-server";
 export const GHOST_AUDIT_ACTION_ENTER = "community_messenger.ghost_enter";
 export const GHOST_AUDIT_ACTION_EXIT = "community_messenger.ghost_exit";
 export const GHOST_AUDIT_TARGET_TYPE = "community_messenger_room";
-/** R1-A: 서버 GET 내부 본문 열람 감사 (lib/admin/chat-admin/chat-content-access-policy.ts 와 동일 문자열) */
-export const GHOST_AUDIT_ACTION_CONTENT_VIEW = "chat_room.content_view";
 
 function trimText(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";

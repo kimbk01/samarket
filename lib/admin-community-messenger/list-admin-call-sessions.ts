@@ -2,6 +2,7 @@
  * 통화 기록·강제 종료 화면 서버 로더 (설계 §3-3). Server-only.
  * 원천 = `community_messenger_call_sessions` — 대시보드 통화 지표(`load-chat-metrics`)와 같은 테이블·같은 경계 함수.
  */
+import { adminCallDurationSeconds } from "@/lib/admin/chat-admin/format-call-duration";
 import { adminOrIlikeTerm } from "@/lib/admin/pagination/parse-admin-list-page";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import {
@@ -189,7 +190,7 @@ async function listSessions(sb: Sb, query: AdminChatCallsQuery, paging?: AdminCh
   const rows = page.map<AdminChatCallRow>((r) => {
     const answered = s(r.answered_at) || null;
     const ended = s(r.ended_at) || null;
-    const dur = answered && ended ? Math.max(0, Math.round((Date.parse(ended) - Date.parse(answered)) / 1000)) : null;
+    const dur = adminCallDurationSeconds(answered, ended);
     return {
       id: s(r.id),
       roomId: s(r.room_id),
@@ -204,7 +205,7 @@ async function listSessions(sb: Sb, query: AdminChatCallsQuery, paging?: AdminCh
       createdAt: s(r.created_at),
       answeredAt: answered,
       endedAt: ended,
-      durationSeconds: Number.isFinite(dur as number) ? dur : null,
+      durationSeconds: dur,
     };
   });
   return paging

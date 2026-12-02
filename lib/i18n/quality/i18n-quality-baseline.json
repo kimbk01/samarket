@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-02 11:24 PHT",
+ "generatedAtPht": "2026-12-03 00:20 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -121,7 +121,7 @@
    "lib/admin-chats/getAdminChatRoomsFromDb.ts": 2,
    "lib/admin-community-messenger/call-force-end-reasons.ts": 7,
    "lib/admin-community-messenger/list-admin-rooms-paged.ts": 1,
-   "lib/admin-community-messenger/service.ts": 17,
+   "lib/admin-community-messenger/service.ts": 11,
    "lib/admin-community/member-identity.ts": 1,
    "lib/admin-dashboard/load-admin-recent-activity.ts": 1,
    "lib/admin-dashboard/report-reason-labels.ts": 11,
