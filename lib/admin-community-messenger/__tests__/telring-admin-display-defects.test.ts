@@ -32,10 +32,10 @@ describe("배달 주문 방 — 연결된 주문 없음", () => {
 describe("서버 — 「없음」은 조회 성공 + 0건일 때만 (오류면 단정 안 함)", () => {
   const SVC = read("lib/admin-community-messenger/service.ts");
   const LST = read("lib/admin-community-messenger/list-admin-rooms-paged.ts");
-  it("상세: 조회 오류면 store_order_missing 을 넣지 않고, 키 id 로 못 찾으면 방 연결로 다시 찾는다", () => {
+  it("상세: 조회 오류면 store_order_missing 을 넣지 않고, 방 연결로 못 찾으면 키 id 로 다시 찾는다 (목록과 같은 순서)", () => {
     expect(SVC).toContain("let orderLookupFailed = Boolean((orderRes as { error?: unknown }).error);");
     expect(SVC).toMatch(/!order\?\.id && !orderLookupFailed\) \{\s*domainInfo = \{ kind: "store_order_missing" \};/);
-    expect(SVC).toMatch(/if \(byFk\.error\) orderLookupFailed = true;/);
+    expect(SVC).toMatch(/if \(byKey\.error\) orderLookupFailed = true;/);
   });
   it("목록: 주문 조회 오류면 store_order_missing 을 넣지 않는다", () => {
     expect(LST).toContain("let orderLookupFailed = Boolean((ordersByFk as { error?: unknown }).error);");

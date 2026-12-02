@@ -1,3 +1,5 @@
+import { CHAT_BAN_SANCTION_TYPE, CHAT_BAN_SCOPE } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { adminCallDurationSeconds } from "@/lib/admin/chat-admin/format-call-duration";
 import { resolveRoomLastMessageForViewer } from "@/lib/community-messenger/call-stub-room-tip";
 import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
 import type { AppLanguageCode } from "@/lib/i18n/config";
@@ -14,7 +16,6 @@ import {
   ADMIN_FORCE_END_REASON_PREFIX,
 } from "@/lib/community-messenger/call-authority/call-terminal-reason-authority";
 import {
-  COMMUNITY_MESSENGER_CALL_FORCE_END_REASONS,
   getCommunityMessengerCallForceEndReasonLabel,
   isCommunityMessengerCallForceEndReasonCode,
   type CommunityMessengerCallForceEndReasonCode,
@@ -92,19 +93,6 @@ type ParticipantRow = {
   left_at?: string | null;
 };
 
-type RequestRow = {
-  id: string;
-  requester_id: string;
-  addressee_id: string;
-  status: CommunityMessengerFriendRequestStatus;
-  note?: string | null;
-  admin_note?: string | null;
-  created_at: string;
-  responded_at?: string | null;
-  handled_by_admin_id?: string | null;
-  handled_at?: string | null;
-};
-
 type MessageRow = {
   id: string;
   room_id: string;
@@ -114,20 +102,6 @@ type MessageRow = {
   metadata: Record<string, unknown> | null;
   created_at: string | null;
   is_hidden_by_admin?: boolean | null;
-};
-
-type CallRow = {
-  id: string;
-  session_id?: string | null;
-  room_id: string | null;
-  caller_user_id: string;
-  peer_user_id: string | null;
-  call_kind: CommunityMessengerCallKind;
-  status: CommunityMessengerCallStatus;
-  duration_seconds: number | null;
-  started_at: string | null;
-  ended_at?: string | null;
-  created_at?: string | null;
 };
 
 type CallSessionRow = {
@@ -404,51 +378,6 @@ export type AdminCommunityMessengerRoomDetail = {
   reports: AdminCommunityMessengerReport[];
 };
 
-export type AdminCommunityMessengerDashboard = {
-  stats: {
-    totalRooms: number;
-    activeRooms: number;
-    blockedRooms: number;
-    archivedRooms: number;
-    readonlyRooms: number;
-    directRooms: number;
-    groupRooms: number;
-    privateGroupRooms: number;
-    openGroupRooms: number;
-    pendingRequests: number;
-    totalCalls: number;
-    activeCallSessions: number;
-    activeGroupCallSessions: number;
-    openReports: number;
-    forceEndTotal: number;
-  };
-  forceEndReasonStats: Array<{
-    code: string;
-    label: string;
-    count: number;
-    share: number;
-  }>;
-  forceEndTrendStats: Array<{
-    key: "24h" | "7d" | "30d";
-    label: string;
-    currentCount: number;
-    previousCount: number;
-    delta: number;
-    direction: "up" | "down" | "flat";
-  }>;
-  forceEndAdminStats: Array<{
-    adminLabel: string;
-    count: number;
-    share: number;
-  }>;
-  rooms: AdminCommunityMessengerRoomSummary[];
-  requests: AdminCommunityMessengerFriendRequest[];
-  calls: AdminCommunityMessengerCallLog[];
-  activeCalls: AdminCommunityMessengerActiveCallSession[];
-  callAudits: AdminCommunityMessengerCallAuditLog[];
-  reports: AdminCommunityMessengerReport[];
-};
-
 function sb(): SupabaseLike {
   return getSupabaseServer();
 }
@@ -470,29 +399,6 @@ async function getProfileMap(userIds: string[]): Promise<Map<string, ProfileRow>
   if (!ids.length) return new Map();
   const { data } = await (sb() as any).from("profiles").select("id, nickname, username, avatar_url").in("id", ids);
   return new Map(((data ?? []) as ProfileRow[]).map((row) => [row.id, row]));
-}
-
-async function getRoomsAndParticipants(limit = 200): Promise<{
-  rooms: RoomRow[];
-  participants: ParticipantRow[];
-}> {
-  const { data: rooms } = await (sb() as any)
-    .from("community_messenger_rooms")
-    .select(
-      "id, room_type, room_status, visibility, join_policy, is_readonly, title, summary, avatar_url, created_by, owner_user_id, member_limit, is_discoverable, password_hash, last_message, last_message_at, last_message_type, created_at, updated_at, admin_note, moderated_by, moderated_at"
-    )
-    .order("last_message_at", { ascending: false })
-    .limit(limit);
-  const roomIds = ((rooms ?? []) as RoomRow[]).map((row) => row.id);
-  let participants: ParticipantRow[] = [];
-  if (roomIds.length) {
-    const { data } = await (sb() as any)
-      .from("community_messenger_participants")
-      .select("id, room_id, user_id, role, unread_count, joined_at, last_read_at")
-      .in("room_id", roomIds);
-    participants = (data ?? []) as ParticipantRow[];
-  }
-  return { rooms: (rooms ?? []) as RoomRow[], participants };
 }
 
 function mapRoomSummary(
@@ -533,32 +439,6 @@ function mapRoomSummary(
     createdAt: t(room.created_at),
     unreadTotal: participants.reduce((sum, participant) => sum + Number(participant.unread_count ?? 0), 0),
     adminNote: t(room.admin_note),
-  };
-}
-
-function mapCallLog(
-  row: CallRow,
-  roomMap: Map<string, AdminCommunityMessengerRoomSummary>,
-  profileMap: Map<string, ProfileRow>,
-  sessionMap: Map<string, CallSessionRow>,
-  participantsBySession: Map<string, CallSessionParticipantRow[]>
-): AdminCommunityMessengerCallLog {
-  const session = row.session_id ? sessionMap.get(row.session_id) : undefined;
-  const sessionMode = (session?.session_mode ?? "direct") as CommunityMessengerCallSessionMode;
-  const participantRows = row.session_id ? participantsBySession.get(row.session_id) ?? [] : [];
-  return {
-    id: row.id,
-    sessionId: row.session_id ?? null,
-    roomId: row.room_id,
-    roomTitle: row.room_id ? roomMap.get(row.room_id)?.title ?? "메신저 방" : "메신저 방",
-    sessionMode,
-    callerLabel: labelForProfile(profileMap.get(row.caller_user_id), row.caller_user_id),
-    peerLabel: row.peer_user_id ? labelForProfile(profileMap.get(row.peer_user_id), row.peer_user_id) : "-",
-    participantCount: sessionMode === "group" ? Math.max(participantRows.length, 2) : 2,
-    callKind: row.call_kind,
-    status: row.status,
-    durationSeconds: Number(row.duration_seconds ?? 0),
-    startedAt: t(row.started_at),
   };
 }
 
@@ -647,202 +527,6 @@ function mapReport(
       : "-",
     handledAt: row.handled_at ?? null,
     createdAt: row.created_at,
-  };
-}
-
-function buildForceEndTrendStats(callAudits: AdminCommunityMessengerCallAuditLog[]) {
-  const now = Date.now();
-  const windows = [
-    { key: "24h" as const, label: "최근 24시간", sizeMs: 24 * 60 * 60 * 1000 },
-    { key: "7d" as const, label: "최근 7일", sizeMs: 7 * 24 * 60 * 60 * 1000 },
-    { key: "30d" as const, label: "최근 30일", sizeMs: 30 * 24 * 60 * 60 * 1000 },
-  ];
-
-  return windows.map((window) => {
-    let currentCount = 0;
-    let previousCount = 0;
-
-    for (const audit of callAudits) {
-      const timestamp = new Date(audit.createdAt).getTime();
-      if (!Number.isFinite(timestamp) || timestamp > now) continue;
-      const age = now - timestamp;
-      if (age <= window.sizeMs) {
-        currentCount += 1;
-      } else if (age <= window.sizeMs * 2) {
-        previousCount += 1;
-      }
-    }
-
-    const delta = currentCount - previousCount;
-    return {
-      key: window.key,
-      label: window.label,
-      currentCount,
-      previousCount,
-      delta,
-      direction: delta > 0 ? ("up" as const) : delta < 0 ? ("down" as const) : ("flat" as const),
-    };
-  });
-}
-
-export async function getAdminCommunityMessengerDashboard(): Promise<AdminCommunityMessengerDashboard> {
-  const [{ rooms, participants }, requestData, callData, reportData, sessionData, sessionParticipantData, auditData] = await Promise.all([
-    getRoomsAndParticipants(),
-    (sb() as any)
-      .from("community_friend_requests")
-      .select("id, requester_id, addressee_id, status, note, admin_note, created_at, responded_at, handled_by_admin_id, handled_at")
-      .order("created_at", { ascending: false })
-      .limit(100),
-    (sb() as any)
-      .from("community_messenger_call_logs")
-      .select("id, session_id, room_id, caller_user_id, peer_user_id, call_kind, status, duration_seconds, started_at, ended_at, created_at")
-      .order("started_at", { ascending: false })
-      .limit(100),
-    (sb() as any)
-      .from("community_messenger_reports")
-      .select("id, report_type, room_id, message_id, reported_user_id, reporter_user_id, reason_type, reason_detail, status, admin_note, assigned_admin_id, handled_at, created_at, updated_at")
-      .order("created_at", { ascending: false })
-      .limit(100),
-    (sb() as any)
-      .from("community_messenger_call_sessions")
-      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, started_at, answered_at, ended_at, created_at")
-      .in("status", ["ringing", "active"])
-      .order("created_at", { ascending: false })
-      .limit(40),
-    (sb() as any)
-      .from("community_messenger_call_session_participants")
-      .select("id, session_id, room_id, user_id, participation_status, joined_at, left_at, created_at")
-      .order("created_at", { ascending: false })
-      .limit(200),
-    (sb() as any)
-      .from("audit_logs")
-      .select("id, actor_type, actor_id, target_type, target_id, action, before_json, after_json, ip, created_at")
-      .eq("target_type", "community_messenger_call_session")
-      .eq("action", "admin.force_end_call_session")
-      .order("created_at", { ascending: false })
-      .limit(50),
-  ]);
-
-  const roomIds = rooms.map((room) => room.id);
-  const participantsByRoom = new Map<string, ParticipantRow[]>();
-  for (const participant of participants) {
-    const list = participantsByRoom.get(participant.room_id) ?? [];
-    list.push(participant);
-    participantsByRoom.set(participant.room_id, list);
-  }
-
-  const requestRows = (requestData.data ?? []) as RequestRow[];
-  const callRows = (callData.data ?? []) as CallRow[];
-  const reportRows = (reportData.data ?? []) as ReportRow[];
-  const sessionRows = (sessionData.data ?? []) as CallSessionRow[];
-  const sessionParticipantRows = (sessionParticipantData.data ?? []) as CallSessionParticipantRow[];
-  const auditRows = (auditData.data ?? []) as AuditRow[];
-  const userIds = [
-    ...rooms.flatMap((room) => [room.created_by ?? ""]),
-    ...participants.map((participant) => participant.user_id),
-    ...requestRows.flatMap((row) => [row.requester_id, row.addressee_id, row.handled_by_admin_id ?? ""]),
-    ...callRows.flatMap((row) => [row.caller_user_id, row.peer_user_id ?? ""]),
-    ...sessionRows.flatMap((row) => [row.initiator_user_id, row.recipient_user_id ?? ""]),
-    ...sessionParticipantRows.map((row) => row.user_id),
-    ...reportRows.flatMap((row) => [row.reported_user_id ?? "", row.reporter_user_id, row.assigned_admin_id ?? ""]),
-    ...auditRows.map((row) => row.actor_id ?? ""),
-  ];
-  const profileMap = await getProfileMap(userIds);
-
-  const adminLang = await adminServerLanguage();
-  const roomSummaries = rooms.map((room) =>
-    mapRoomSummary(room, participantsByRoom.get(room.id) ?? [], profileMap, adminLang)
-  );
-  const roomMap = new Map(roomSummaries.map((room) => [room.id, room]));
-  const sessionMap = new Map(sessionRows.map((session) => [session.id, session]));
-  const participantsBySession = new Map<string, CallSessionParticipantRow[]>();
-  for (const participant of sessionParticipantRows) {
-    const list = participantsBySession.get(participant.session_id) ?? [];
-    list.push(participant);
-    participantsBySession.set(participant.session_id, list);
-  }
-
-  const requests = requestRows.map((row) => ({
-    id: row.id,
-    requesterId: row.requester_id,
-    requesterLabel: labelForProfile(profileMap.get(row.requester_id), row.requester_id),
-    addresseeId: row.addressee_id,
-    addresseeLabel: labelForProfile(profileMap.get(row.addressee_id), row.addressee_id),
-    status: row.status,
-    note: t(row.note),
-    adminNote: t(row.admin_note),
-    createdAt: row.created_at,
-    respondedAt: row.responded_at ?? null,
-    handledByAdminId: row.handled_by_admin_id ?? null,
-    handledByAdminLabel: row.handled_by_admin_id
-      ? labelForProfile(profileMap.get(row.handled_by_admin_id), row.handled_by_admin_id)
-      : "-",
-    handledAt: row.handled_at ?? null,
-  }));
-
-  const calls = callRows.map((row) => mapCallLog(row, roomMap, profileMap, sessionMap, participantsBySession));
-  const activeCalls = sessionRows.map((row) =>
-    mapActiveCallSession(row, roomMap, profileMap, participantsBySession.get(row.id) ?? [])
-  );
-  const callAudits = auditRows.map((row) => mapCallAuditLog(row, roomMap, profileMap));
-  const reports = reportRows.map((row) => mapReport(row, roomMap, profileMap));
-  const forceEndTotal = callAudits.length;
-  const forceEndReasonCounts = new Map<string, number>();
-  for (const audit of callAudits) {
-    const reasonCode = t(audit.reasonCode) || "other";
-    forceEndReasonCounts.set(reasonCode, (forceEndReasonCounts.get(reasonCode) ?? 0) + 1);
-  }
-  const forceEndReasonStats = COMMUNITY_MESSENGER_CALL_FORCE_END_REASONS.map((reason) => {
-    const count = forceEndReasonCounts.get(reason.code) ?? 0;
-    return {
-      code: reason.code,
-      label: reason.label,
-      count,
-      share: forceEndTotal > 0 ? count / forceEndTotal : 0,
-    };
-  }).sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, "ko-KR"));
-  const forceEndTrendStats = buildForceEndTrendStats(callAudits);
-  const forceEndAdminCounts = new Map<string, number>();
-  for (const audit of callAudits) {
-    const adminLabel = t(audit.actorLabel) || "관리자 미상";
-    forceEndAdminCounts.set(adminLabel, (forceEndAdminCounts.get(adminLabel) ?? 0) + 1);
-  }
-  const forceEndAdminStats = [...forceEndAdminCounts.entries()]
-    .map(([adminLabel, count]) => ({
-      adminLabel,
-      count,
-      share: forceEndTotal > 0 ? count / forceEndTotal : 0,
-    }))
-    .sort((left, right) => right.count - left.count || left.adminLabel.localeCompare(right.adminLabel, "ko-KR"))
-    .slice(0, 8);
-
-  return {
-    stats: {
-      totalRooms: roomSummaries.length,
-      activeRooms: roomSummaries.filter((room) => room.roomStatus === "active").length,
-      blockedRooms: roomSummaries.filter((room) => room.roomStatus === "blocked").length,
-      archivedRooms: roomSummaries.filter((room) => room.roomStatus === "archived").length,
-      readonlyRooms: roomSummaries.filter((room) => room.isReadonly).length,
-      directRooms: roomSummaries.filter((room) => room.roomType === "direct").length,
-      groupRooms: roomSummaries.filter((room) => room.roomType !== "direct").length,
-      privateGroupRooms: roomSummaries.filter((room) => room.roomType === "private_group").length,
-      openGroupRooms: roomSummaries.filter((room) => room.roomType === "open_group").length,
-      pendingRequests: requests.filter((request) => request.status === "pending").length,
-      totalCalls: calls.length,
-      activeCallSessions: activeCalls.length,
-      activeGroupCallSessions: activeCalls.filter((call) => call.sessionMode === "group").length,
-      openReports: reports.filter((report) => report.status === "received" || report.status === "reviewing").length,
-      forceEndTotal,
-    },
-    forceEndReasonStats,
-    forceEndTrendStats,
-    forceEndAdminStats,
-    rooms: roomSummaries,
-    requests,
-    calls,
-    activeCalls,
-    callAudits,
-    reports,
   };
 }
 
@@ -1007,19 +691,14 @@ async function loadAdminRoomDomainContext(
             .limit(1)
             .maybeSingle()
         : Promise.resolve({ data: null }),
+      /** 주문 찾는 순서 = 목록(`list-admin-rooms-paged`)과 같이 방 연결 칸 먼저, 없으면 키의 주문 id (최종 감사 C3) */
       domainRef.domain === "store_order"
-        ? domainRef.storeOrderId
-          ? client
-              .from("store_orders")
-              .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
-              .eq("id", domainRef.storeOrderId)
-              .maybeSingle()
-          : client
-              .from("store_orders")
-              .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
-              .eq("community_messenger_room_id", room.id)
-              .limit(1)
-              .maybeSingle()
+        ? client
+            .from("store_orders")
+            .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
+            .eq("community_messenger_room_id", room.id)
+            .limit(1)
+            .maybeSingle()
         : Promise.resolve({ data: null }),
       /** 채팅 이용 제한 + 거래 채팅 제한을 한 번에 (같은 sanctions 조회, 호출 수 그대로) */
       userIds.length
@@ -1032,7 +711,7 @@ async function loadAdminRoomDomainContext(
             .order("end_at", { ascending: false, nullsFirst: true })
             /** `.or()` 하나로 — 갈래마다 기간 조건을 넣는다 (`.or()` 두 번 겹침 의존 없음) */
             .or(
-              `and(sanction_type.eq.chat_ban,scope.eq.platform,or(end_at.is.null,end_at.gt.${nowIso})),` +
+              `and(sanction_type.eq.${CHAT_BAN_SANCTION_TYPE},scope.eq.${CHAT_BAN_SCOPE},or(end_at.is.null,end_at.gt.${nowIso})),` +
                 `and(sanction_type.eq.trade_restriction,scope.eq.trade,restriction.in.(chat,all),or(end_at.is.null,end_at.gt.${nowIso}))`
             )
         : Promise.resolve({ data: [] }),
@@ -1070,7 +749,7 @@ async function loadAdminRoomDomainContext(
       end_at: string | null;
       sanction_type?: string | null;
     }>) {
-      if (b.sanction_type === "chat_ban") {
+      if (b.sanction_type === CHAT_BAN_SANCTION_TYPE) {
         if (!chatBans.has(b.user_id)) chatBans.set(b.user_id, { id: b.id, endAt: b.end_at ?? null });
       } else if (domainRef.domain === "trade" && !tradeChatRestrictions.has(b.user_id)) {
         tradeChatRestrictions.set(b.user_id, { endAt: b.end_at ?? null });
@@ -1124,16 +803,15 @@ async function loadAdminRoomDomainContext(
     }
     let orderLookupFailed = Boolean((orderRes as { error?: unknown }).error);
     let order = orderRes.data as OrderLookupRow | null;
-    /** 키의 주문 id 로 못 찾으면 방 연결 칸으로 한 번 더 — 목록(`list-admin-rooms-paged`)과 같은 찾는 순서 */
+    /** 방 연결 칸으로 못 찾으면 키의 주문 id 로 한 번 더 — 목록과 같은 찾는 순서 */
     if (domainRef.domain === "store_order" && !order?.id && !orderLookupFailed && domainRef.storeOrderId) {
-      const byFk = await client
+      const byKey = await client
         .from("store_orders")
         .select("id, order_no, store_id, order_status, payment_amount, total_amount, fulfillment_type")
-        .eq("community_messenger_room_id", room.id)
-        .limit(1)
+        .eq("id", domainRef.storeOrderId)
         .maybeSingle();
-      if (byFk.error) orderLookupFailed = true;
-      else order = (byFk.data as OrderLookupRow | null) ?? null;
+      if (byKey.error) orderLookupFailed = true;
+      else order = (byKey.data as OrderLookupRow | null) ?? null;
     }
     if (domainRef.domain === "store_order" && !order?.id && !orderLookupFailed) {
       domainInfo = { kind: "store_order_missing" };
@@ -1359,7 +1037,7 @@ export async function getAdminCommunityMessengerRoomDetail(
     calls: callSessionRows.map((call): AdminCommunityMessengerCallLog => {
       const answered = t(call.answered_at) || null;
       const ended = t(call.ended_at) || null;
-      const dur = answered && ended ? Math.max(0, Math.round((Date.parse(ended) - Date.parse(answered)) / 1000)) : 0;
+      const dur = adminCallDurationSeconds(answered, ended) ?? 0;
       return {
         id: call.id,
         sessionId: call.id,
@@ -1373,7 +1051,7 @@ export async function getAdminCommunityMessengerRoomDetail(
         participantCount: (participantsBySession.get(call.id) ?? []).length,
         callKind: call.call_kind,
         status: call.status as unknown as CommunityMessengerCallStatus,
-        durationSeconds: Number.isFinite(dur) ? dur : 0,
+        durationSeconds: dur,
         startedAt: t(call.created_at),
       };
     }),

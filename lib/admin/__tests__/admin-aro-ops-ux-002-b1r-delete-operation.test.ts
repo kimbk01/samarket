@@ -85,9 +85,10 @@ describe("ARO-OPS-UX-002-B1R delete operation UX", () => {
     expect(catalog).toMatch(/admin_chat_delete_from_db:\s*"DB 영구 삭제"/);
     const chats = read("components/admin/chats/AdminChatListPage.tsx");
     expect(chats).toContain('data-admin-mgmt-hard-delete="1"');
-    // R1-A: 확인 문구는 정책 상수(CHAT_ROOM_HARD_DELETE_CONFIRM_TEXT = "DELETE") — confirmAdminAction L3 재입력값. 레거시 기록은 시트 S6 (L3 재입력).
-    expect(chats).toMatch(/retypeValue: CHAT_ROOM_HARD_DELETE_CONFIRM_TEXT/);
+    // R1-A: 확인 문구는 정책 상수(CHAT_ROOM_HARD_DELETE_CONFIRM_TEXT = "DELETE") — 옛 채팅 기록은 시트 S6 (L3 재입력).
+    // 최종 감사 C7: 목록 화면의 옛 confirmAdminAction 삭제 경로(다른 모드 전용)는 지움 — 재입력은 시트가 한다.
     expect(chats).toContain("AdminChatHardDeleteSheet");
+    expect(read("components/admin/chats/AdminChatSheets.tsx")).toContain("retypeValue={CHAT_ROOM_HARD_DELETE_CONFIRM_TEXT}");
   });
 
   it("R14 Domain reset entry prefills domain on Data Reset SSOT", () => {

@@ -1382,8 +1382,6 @@ export const adminMessages = {
     admin_chat_empty_all:
       "실제 채팅방이 없습니다. 웹에서 상품 채팅하기로 대화를 시작하면 여기에 표시됩니다.",
     admin_chat_empty_filtered: "조건에 맞는 채팅방이 없습니다. 필터를 바꿔 보세요.",
-    admin_chat_empty_hidden_only:
-      "표시할 채팅이 없습니다. 목록에서만 숨긴 방만 남았다면 새로고침하면 다시 보입니다.",
     admin_chat_selected_summary: "선택 {selected}건 · 표시 {visible}건",
     admin_chat_clear_selection: "선택 해제",
     admin_chat_remove_list_only: "관리 목록에서만 숨김(새로고침 시 복원)",
@@ -3655,8 +3653,6 @@ export const adminMessages = {
     admin_chat_empty_all:
       "There are no real chat rooms. They will appear here when a product chat starts on the web.",
     admin_chat_empty_filtered: "No chat rooms match the current filters. Try changing the filters.",
-    admin_chat_empty_hidden_only:
-      "There are no chats to display. If only list-hidden rooms remain, refresh to see them again.",
     admin_chat_selected_summary: "Selected {selected} · Visible {visible}",
     admin_chat_clear_selection: "Clear selection",
     admin_chat_remove_list_only: "Hide from admin list only (restores on refresh)",
