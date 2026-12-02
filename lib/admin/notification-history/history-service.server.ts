@@ -93,8 +93,9 @@ async function readAppReleaseNotices(svc: SupabaseClient): Promise<Paged<AppRele
         "id, created_at, read_at, platform:display_payload->legacyMeta->>platform, version:display_payload->legacyMeta->>version, version_code:display_payload->legacyMeta->>version_code, notification_deliveries(status)"
       )
       .eq("display_payload->legacyMeta->>kind", "app_release")
-      .order("created_at", { ascending: true })
-      .order("id", { ascending: true })
+      // 최신순 — 상한(5,000행)에 닿아도 가장 최근 출시가 빠지지 않게 (재감사). 묶을 때 다시 시각순 정렬한다.
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .range(p * PAGE, p * PAGE + PAGE - 1);
     if (error) throw new Error(`history_app_release_read_failed:${error.message}`);
     const chunk = (data ?? []) as unknown as NoticeRaw[];

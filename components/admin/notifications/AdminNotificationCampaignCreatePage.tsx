@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { resolvePublicCityName } from "@/lib/addresses/address-display-levels";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { buildAdminCampaignNotificationPresentation } from "@/lib/admin/notification-campaigns/campaign-notification-presentation";
@@ -238,6 +238,8 @@ export function AdminNotificationCampaignCreatePage({
   const [newPostError, setNewPostError] = useState<string | null>(null);
   /** 「새 글 쓰기」로 숨김 상태로 만든 글 id — 보낼 때 게시, 보내기 실패 시 다시 숨김 (감사 A-3). */
   const [hiddenNewPostId, setHiddenNewPostId] = useState<string | null>(null);
+  /** 이번 보내기에서 알림은 만들어졌는데 발송 요청만 실패했는지 (dispatch 안에서 바로 읽기 위해 ref) */
+  const createdUnsentRef = useRef<string | null>(null);
   const [post, setPost] = useState<PickedPost | null>(null);
   const [event, setEvent] = useState<PickedEvent | null>(null);
   const [appPath, setAppPath] = useState("");
@@ -447,6 +449,11 @@ export function AdminNotificationCampaignCreatePage({
   const postFitsCategory = !post || CATEGORY_BOARDS[category].includes(String(post.content_type ?? ""));
   const newPostType = CATEGORY_NEW_POST_TYPE[category];
   /** 분류를 바꾸면 그 분류에서 고를 수 없는 목적지·글을 비운다(서버가 거부하는 조합을 만들지 않는다). */
+  // 숨김 새 글이 아닌 글로 바꾸거나 목적지를 바꾸면 그 숨김 글은 이 알림과 상관없어진다 — 게시 대상에서 뺀다(숨김 유지).
+  useEffect(() => {
+    if (hiddenNewPostId && (destination !== "post" || post?.id !== hiddenNewPostId)) setHiddenNewPostId(null);
+  }, [hiddenNewPostId, destination, post?.id]);
+
   const chooseCategory = (next: CampaignNoticeCategory) => {
     setCategory(next);
     if (!CATEGORY_DESTINATIONS[next].includes(destination)) setDestination(CATEGORY_DESTINATIONS[next][0]);
@@ -641,7 +648,8 @@ export function AdminNotificationCampaignCreatePage({
 
   /** 확인창 이후 실행 — 숨긴 새 글은 보내기 직전 게시, 실패하면 다시 숨긴다(취소·실패 시 공개 글이 남지 않음). */
   const dispatch = async (reason: string | null) => {
-    if (hiddenNewPostId) {
+    // 지금 고른 글이 「새 글 쓰기」로 숨겨 둔 그 글일 때만 게시한다 (재감사: 다른 글로 바꾼 뒤 보내면 상관없는 숨김 글이 공개되던 것)
+    if (hiddenNewPostId && destination === "post" && post?.id === hiddenNewPostId) {
       if (!(await setHiddenPostActive(true))) {
         setErr(tx("admin_notif_s1_publish_failed"));
         return;
@@ -650,8 +658,11 @@ export function AdminNotificationCampaignCreatePage({
       if (ok) {
         setHiddenNewPostId(null);
         setPost((p) => (p ? { ...p, is_active: true } : p));
-      } else {
+      } else if (!createdUnsentRef.current) {
+        // 알림이 만들어지지 않았을 때만 다시 숨긴다. 이미 만들어졌으면(발송 요청만 실패) 상세에서 다시 보낼 수 있게 게시 상태로 둔다.
         await setHiddenPostActive(false);
+      } else {
+        setHiddenNewPostId(null);
       }
       return;
     }
@@ -697,6 +708,7 @@ export function AdminNotificationCampaignCreatePage({
     if (sendMode === "immediate" && !(await runCampaignSend(j.id, j.occurrence_id ?? null, reason))) {
       // 캠페인은 만들어졌다 — 같은 버튼으로 다시 만들지 않도록 막고 상세로 안내한다.
       setCreatedUnsentId(j.id);
+      createdUnsentRef.current = j.id;
       return false;
     }
     if (embedded) {
@@ -870,7 +882,8 @@ export function AdminNotificationCampaignCreatePage({
         ? tx("admin_notif_s1_start_repeat")
         : audienceCount && !audienceCount.pushFailed
           ? tx(type === "marketing" ? "admin_notif_s1_send_to_n_consent" : "admin_notif_s1_send_to_n", {
-              n: formatAdminNumber(audienceCount.inbox),
+              // 옛 「푸시만」 알림은 알림함이 없으니 푸시 인원 (재감사)
+              n: formatAdminNumber(channel === "push_only" ? audienceCount.push : audienceCount.inbox),
             })
           : tx("admin_notif_s1_send_now");
 

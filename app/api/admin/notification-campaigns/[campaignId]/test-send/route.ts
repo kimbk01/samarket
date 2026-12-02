@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { readAuditRequestIp } from "@/lib/admin/notification-campaigns/campaign-audit-log";
 import { runAdminCampaignTestSend } from "@/lib/admin/notification-campaigns/campaign-test-send-service";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -38,6 +39,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
 
   if (userIds.length === 0) {
     return NextResponse.json({ ok: false, error: "user_ids_required" }, { status: 400 });
+  }
+  // 확정 설계 B-18 · 알림 1단계 재감사 — 본인 외 회원에게 보내면 실제 발송과 같은 `manage` 권한 (작성 창 시험 라우트와 같은 기준).
+  if (userIds.some((uid) => uid !== admin.userId)) {
+    const gate = await requireAdminPermission("manage");
+    if (!gate.ok) return gate.response;
   }
 
   const svc = tryCreateSupabaseServiceClient();

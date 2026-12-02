@@ -96,11 +96,14 @@ export function adminSoundApplyCell(input: {
   tab: AdminSoundTab;
   enabled: boolean;
   source: AdminSoundSource;
+  /** 음원의 iPhone 소리 이름(앱 안 번들 파일) — 통화 벨만 씀. 없으면 시스템 벨. */
+  iosSoundName?: string | null;
 }): AdminSoundApplyCell {
   if (input.tab === "call") {
-    if (!input.enabled) return { app: "silent", android: "silent", iphone: "system_ring" };
+    // 꺼짐 = 통화 벨 정책 silent → iPhone CallKit 무음 벨(CallKitSilentRingtone) (재감사: 「시스템 벨」로 잘못 표시)
+    if (!input.enabled) return { app: "silent", android: "silent", iphone: "silent" };
     if (input.source === "device") return { app: "app_ring", android: "device_ring", iphone: "system_ring" };
-    return { app: "on", android: "on", iphone: "system_ring" };
+    return { app: "on", android: "on", iphone: input.iosSoundName?.trim() ? "on" : "system_ring" };
   }
   if (!input.enabled) return { app: "silent", android: "default", iphone: "default" };
   if (input.source === "device") return { app: "silent", android: "device_default", iphone: "default" };

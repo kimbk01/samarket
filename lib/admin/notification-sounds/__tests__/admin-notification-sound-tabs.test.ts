@@ -79,12 +79,13 @@ describe("「적용」 칸 = 감사 휴대폰 반영 표", () => {
     });
   });
 
-  it("통화 탭 — iPhone 은 항상 시스템 벨, 반복 칸 없음", () => {
+  it("통화 탭 — iPhone: 켜짐은 iPhone 소리 이름이 없으면 시스템 벨·있으면 그 소리, 꺼짐은 무음 · 반복 칸 없음", () => {
     expect(adminSoundApplyCell({ tab: "call", enabled: true, source: "custom" }).iphone).toBe("system_ring");
+    expect(adminSoundApplyCell({ tab: "call", enabled: true, source: "custom", iosSoundName: "dibay_ring.caf" }).iphone).toBe("on");
     expect(adminSoundApplyCell({ tab: "call", enabled: false, source: "custom" })).toEqual({
       app: "silent",
       android: "silent",
-      iphone: "system_ring",
+      iphone: "silent",
     });
     expect(adminSoundShowsRepeat("call", true)).toBe(false);
     expect(adminSoundShowsRepeat("owner", true)).toBe(true);

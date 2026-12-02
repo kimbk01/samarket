@@ -47,6 +47,7 @@ type AssetRow = {
   file_path: string | null;
   legacy_source: unknown;
   enabled: boolean;
+  ios_sound_name?: string | null;
 };
 
 type EventRow = {
@@ -158,9 +159,19 @@ function resolveSoundSource(mapping: MappingRow, asset: AssetRow | undefined): A
   return "dibay";
 }
 
-function ApplyCell({ tab, enabled, source }: { tab: AdminSoundTab; enabled: boolean; source: AdminSoundSource }) {
+function ApplyCell({
+  tab,
+  enabled,
+  source,
+  iosSoundName,
+}: {
+  tab: AdminSoundTab;
+  enabled: boolean;
+  source: AdminSoundSource;
+  iosSoundName?: string | null;
+}) {
   const { t } = useI18n();
-  const cell = adminSoundApplyCell({ tab, enabled, source });
+  const cell = adminSoundApplyCell({ tab, enabled, source, iosSoundName });
   const part = (labelKey: MessageKey, value: AdminSoundApplyValue) => (
     <span className="whitespace-nowrap">
       {t(labelKey)}{" "}
@@ -307,7 +318,7 @@ function NotificationSoundRow({
           )}
         </td>
         <td className={`${cellCls} min-w-[13rem]`}>
-          <ApplyCell tab={tab} enabled={enabled} source={actual} />
+          <ApplyCell tab={tab} enabled={enabled} source={actual} iosSoundName={asset?.ios_sound_name ?? null} />
         </td>
         <td className={`${cellCls} whitespace-nowrap text-right`}>
           <div className="flex items-center justify-end gap-1.5">
