@@ -71,6 +71,7 @@ import {
   adminTradeMetaKeyLabel,
   buildAdminTradeEditColumnPatch,
   syncAdminTradePriceBackedPatch,
+  adminTradeNumberOrNull,
   buildAdminTradeEditMetaPatch,
   buildAdminTradeLocationPatch,
   readAdminTradeEditValues,
@@ -448,7 +449,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     if (eTitle.trim() !== String(post.title ?? "").trim()) out.title = eTitle.trim();
     if (eContent !== String(post.content ?? "")) out.content = eContent;
     const priceNow = post.price == null ? "" : String(post.price);
-    if (ePrice.trim() !== priceNow) out.price = ePrice.trim() === "" ? null : Number(ePrice);
+    if (ePrice.trim() !== priceNow) out.price = adminTradeNumberOrNull(ePrice);
     if (eFree !== (post.is_free_share === true)) out.is_free_share = eFree;
     if (eOffer !== (post.is_price_offer === true)) out.is_price_offer = eOffer;
     if (eCategory && eCategory !== String(post.trade_category_id ?? "")) out.trade_category_id = eCategory;
@@ -465,8 +466,12 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     return { patch: out, priceConflict: sync.conflict };
   }, [post, eTitle, eContent, ePrice, eFree, eOffer, eCategory, eImages, metaFields, metaInitial, metaCurrent, eLoc]);
   const dirty = Object.keys(patch).length > 0;
+  // 주제 칸 구성을 다 불러온 뒤에만 저장 — 불러오기 전에 가격만 바꾸면 가격 칸(일일 요금 등)이 맞춰지지 않는다
   const editValid =
-    eTitle.trim().length > 0 && (ePrice.trim() === "" || Number.isFinite(Number(ePrice))) && !priceConflict;
+    catRows !== null &&
+    eTitle.trim().length > 0 &&
+    (ePrice.trim() === "" || adminTradeNumberOrNull(ePrice) !== null) &&
+    !priceConflict;
 
   // 구매자 후보 — 거래완료 정정·강제 완료 시트에서만 불러온다
   const buyerSheetOpen = (sheet?.kind === "stage" && stage === "sold") || sheet?.kind === "force_complete";
