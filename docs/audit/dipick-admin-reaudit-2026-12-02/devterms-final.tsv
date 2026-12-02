@@ -1,0 +1,12 @@
+admin_del_admin_status_prefix	관리 상태: {status}
+admin_del_ops_status_label	상태 {status}
+admin_delivery_orders_no_action_current_status	현재 상태({status})에서는 개입할 수 있는 처리가 없습니다.
+admin_dipick_v2_store_order_unavailable_sales	주문 불가 ({status})
+admin_placement_map_active_hint	광고 detail의「앱 위치 보기」로 들어오면 실행 ID가 연결됩니다.
+admin_placement_map_desc	Delivery / Feed / Popup 레지스트리를 읽기만 합니다. 새 placement DB·통합 mutation 없음. ACTIVE 실행은 ?execution=campaignId 로 연결합니다.
+admin_r4a_risk_sales_blocked	판매 불가 · {status}
+admin_store_app_kakao	카카오톡 ID
+admin_store_orders_times_philippine_time_utc_8	시간: 필리핀 시간 (UTC+8)
+admin_stores_could_not_save	저장하지 못했습니다. ({status})
+admin_stores_field_owner_handle	신청 ID
+admin_stores_popularity_tz	UTC 기준 (필리핀 시간보다 8시간 느림)

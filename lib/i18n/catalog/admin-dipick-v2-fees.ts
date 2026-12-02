@@ -32,7 +32,10 @@ export const adminDipickV2FeesMessages = {
     admin_dipick_v2_bnav_owner_only: "매장이 있는 회원만",
     // 연동-3 · 주문 기본값
     admin_dipick_v2_commerce_desc: "저장한 값이 기본값보다 우선합니다. 「기본값으로 되돌리기」로 기본값을 씁니다.",
-    admin_dipick_v2_commerce_alert_sound_where: "주문 채팅 알림음은 여기서 정합니다:",
+    admin_dipick_v2_commerce_alert_sound_where: "주문 채팅 알림음은 알림음 화면에서 정합니다:",
+    // 재감사 C-9 · 화면 설명
+    admin_dipick_v2_fee_policies_desc: "매장 주문 수수료율을 업종·매장별로 정합니다. 기간을 정한 무료·감면은 「수수료 무료·감면」 메뉴에서 정합니다.",
+    admin_dipick_v2_fee_reliefs_desc: "기간을 정해 매장 주문 수수료를 무료로 하거나 줄입니다. 진행 중·예정·끝난 감면과 감면 금액을 봅니다.",
     admin_dipick_v2_commerce_popular_title: "인기 메뉴 기준",
     admin_dipick_v2_commerce_popular_desc: "매장 메뉴 화면의 인기 메뉴·사장님 추천 칸에 쓰입니다.",
     admin_dipick_v2_commerce_popular_window_days: "인기 메뉴 기간(일)",
@@ -72,7 +75,9 @@ export const adminDipickV2FeesMessages = {
     admin_dipick_v2_bnav_href_hint: "Allowed links: {paths}",
     admin_dipick_v2_bnav_owner_only: "Store owners only",
     admin_dipick_v2_commerce_desc: "Saved values take priority over defaults. Use “Revert to defaults” to go back.",
-    admin_dipick_v2_commerce_alert_sound_where: "Order chat alert sounds are set in:",
+    admin_dipick_v2_commerce_alert_sound_where: "Order chat alert sounds are set on the Sounds page:",
+    admin_dipick_v2_fee_policies_desc: "Set store order fee rates by category or store. Time-limited waivers are set in 「Fee waivers & discounts」.",
+    admin_dipick_v2_fee_reliefs_desc: "Waive or reduce store order fees for a set period. See active, scheduled and ended waivers and the amounts waived.",
     admin_dipick_v2_commerce_popular_title: "Popular menu rules",
     admin_dipick_v2_commerce_popular_desc: "Used for popular items and owner picks on store menus.",
     admin_dipick_v2_commerce_popular_window_days: "Popular period (days)",

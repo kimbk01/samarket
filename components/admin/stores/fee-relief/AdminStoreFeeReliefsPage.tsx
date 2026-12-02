@@ -6,6 +6,7 @@
  * 업종·세부업종 선택지는 업종 분류 조회(`/api/admin/stores/taxonomy`, 전체 관리자 조회)에서 받는다.
  */
 import { useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -22,6 +23,8 @@ type TaxonomyResponse = {
 export function AdminStoreFeeReliefsPage() {
   const { language } = useI18n();
   const writeAction = useAdminRouteAction("/admin/store-fee-reliefs");
+  const searchParams = useSearchParams();
+  const initialStatusFilter = searchParams?.get("status") === "active" ? "active" : "all";
   const [taxonomy, setTaxonomy] = useState<{ categories: StoreTaxonomyCategory[]; topics: StoreTaxonomyTopic[] } | null>(
     null
   );
@@ -54,7 +57,7 @@ export function AdminStoreFeeReliefsPage() {
 
   return (
     <div className="space-y-4">
-      <AdminPageHeader titleKey="admin_menu_store_fee_reliefs" />
+      <AdminPageHeader titleKey="admin_menu_store_fee_reliefs" descriptionKey="admin_dipick_v2_fee_reliefs_desc" />
       {failed ? (
         <AdminErrorState
           ko={!en}
@@ -70,6 +73,7 @@ export function AdminStoreFeeReliefsPage() {
       ) : (
         <AdminFeeReliefTab
           canEdit={writeAction.allowed}
+          initialStatusFilter={initialStatusFilter}
           categories={taxonomy.categories.map((c) => ({ id: c.id, name: en ? c.name_en || c.name : c.name }))}
           topics={taxonomy.topics.map((tp) => ({
             id: tp.id,

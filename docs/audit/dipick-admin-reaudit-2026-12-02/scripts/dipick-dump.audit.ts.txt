@@ -1,0 +1,51 @@
+import { it } from "vitest";
+import { writeFileSync, existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { adminMenu, type AdminMenuItem } from "@/components/admin/admin-menu";
+import { listAdminWorkspaces, resolveActiveWorkspace, resolveAdminBreadcrumb } from "@/lib/admin/admin-workspace-routing";
+import { collectMenuPathEntries, isLeafMenuActive } from "@/components/admin/sidebar/admin-sidebar-active-path";
+import { resolveAdminRouteAccess } from "@/lib/admin/access/admin-route-access";
+import "@/lib/i18n/admin-catalog";
+import { translate } from "@/lib/i18n/messages";
+
+function routeExists(pathname: string): string {
+  // walk app dir segments supporting [param] and (group)
+  const segs = pathname.replace(/^\//, "").split("/");
+  const tryDir = (dir: string, i: number): boolean => {
+    if (i === segs.length) return existsSync(join(dir, "page.tsx")) || existsSync(join(dir, "page.ts"));
+    let entries: string[] = [];
+    try { entries = readdirSync(dir); } catch { return false; }
+    for (const e of entries) {
+      if (e.startsWith("(") && tryDir(join(dir, e), i)) return true;
+    }
+    if (entries.includes(segs[i]) && tryDir(join(dir, segs[i]), i + 1)) return true;
+    for (const e of entries) if (e.startsWith("[") && tryDir(join(dir, e), i + 1)) return true;
+    return false;
+  };
+  return tryDir("app", 0) ? "route" : "NO_ROUTE";
+}
+
+it("dump", () => {
+  const rows: string[] = [];
+  const ws = listAdminWorkspaces("master" as never, adminMenu).find((w) => w.id === "delivery")!;
+  const scope = collectMenuPathEntries(ws.item.children ?? []);
+  const leaves: { n: AdminMenuItem; group: string }[] = [];
+  const walk = (nodes: AdminMenuItem[], group: string) => {
+    for (const n of nodes) {
+      if (n.path) leaves.push({ n, group });
+      if (n.children?.length) walk(n.children, n.titleKey ?? n.key);
+    }
+  };
+  walk(ws.item.children ?? [], "");
+  const cat = new Proxy({} as Record<string, string>, { get: (_t, k: string) => { try { return k ? (translate as unknown as (l: string, k: string) => string)("ko", k) : ""; } catch { return k; } } });
+  for (const { n, group } of leaves) {
+    const active = resolveActiveWorkspace(n.path!, "master" as never, adminMenu, "delivery");
+    const crumbs = resolveAdminBreadcrumb(n.path!, active);
+    const crumbOk = crumbs[crumbs.length - 1].key === n.key;
+    const activeLeaves = leaves.filter(({ n: m }) => isLeafMenuActive(m.path, n.path!, scope, m.matchPaths, { matchPathPrefixes: (m as {matchPathPrefixes?: string[]}).matchPathPrefixes })).map(({ n: m }) => m.key);
+    const acc = resolveAdminRouteAccess(n.path!);
+    const req = acc.matched ? JSON.stringify(acc.requirement) : "UNMATCHED";
+    rows.push([n.key, cat[group] ?? group, cat[n.titleKey ?? ""] ?? n.titleKey, n.path, routeExists(n.path!.split("?")[0].split("#")[0]), crumbOk ? "crumbOK" : "crumbFAIL:" + crumbs.map((c) => c.key).join(">"), activeLeaves.length === 1 && activeLeaves[0] === n.key ? "sideOK" : "side:" + activeLeaves.join(","), req, (n as {sidebarPublic?: boolean}).sidebarPublic === false ? "hidden" : "shown"].join("\t"));
+  }
+  writeFileSync(process.env.OUT!, rows.join("\n"));
+});

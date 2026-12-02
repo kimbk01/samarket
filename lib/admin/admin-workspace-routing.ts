@@ -269,7 +269,7 @@ export function resolveAdminBreadcrumb(
     },
   ];
 
-  const current = normalizePath(pathname);
+  const current = normalizeMenuPath(pathname);
   const children = workspace.item.children ?? [];
   if (children.length === 0) return crumbs;
 

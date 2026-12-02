@@ -257,7 +257,8 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     source: { kind: "direct", description: "store_fee_reliefs: cancelled_at is null, starts_at <= now < ends_at" },
     period: "now",
     permission: null,
-    href: "/admin/store-fee-reliefs",
+    // 재감사 B-1: 숫자(지금 적용 중)와 같은 범위 — 목록은 `status=active` 로 진행 중만
+    href: "/admin/store-fee-reliefs?status=active",
     showWhenZero: true,
   },
 

@@ -113,9 +113,9 @@ export function AdminStoreReportsPage() {
     null
   );
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
-  const returnToHere = storeIdFilter
-    ? `/admin/store-reports?store_id=${encodeURIComponent(storeIdFilter)}`
-    : "/admin/store-reports";
+  // 재감사 D-2: 매장 상세에서 돌아올 때 지금 화면의 검색·거름·쪽 조건을 그대로 (store_id 만 남기던 결함)
+  const spKey = searchParams?.toString() ?? "";
+  const returnToHere = spKey ? `/admin/store-reports?${spKey}` : "/admin/store-reports";
 
   const load = useCallback(async () => {
     setLoading(true);

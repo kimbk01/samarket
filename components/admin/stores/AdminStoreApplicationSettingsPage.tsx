@@ -40,7 +40,7 @@ export function AdminStoreApplicationSettingsPage() {
   const focusRaw = (searchParams.get("focus") ?? "").trim().toLowerCase();
   const taxonomyFocus: AdminStoreTaxonomyFocus =
     focusRaw === "category" || focusRaw === "topic" ? focusRaw : null;
-  /** DEF-50: 제목 = 메뉴 라벨 키 (업종 1차/2차 · 매장 알림 설정). */
+  /** DEF-50: 제목 = 메뉴 라벨 키 (업종 1차/2차 · 라이더 위치 기록). */
   const pageTitleKey: MessageKey =
     activeMenu === "ride"
       ? "admin_menu_delivery_ride_time"
@@ -65,6 +65,8 @@ export function AdminStoreApplicationSettingsPage() {
   const [rideTimeSourceDraft, setRideTimeSourceDraft] = useState<"store" | "google">("store");
   const [rideTimeSourceSaving, setRideTimeSourceSaving] = useState(false);
   const [rideTimeSourceError, setRideTimeSourceError] = useState<string | null>(null);
+  /** 재감사 D-4: 설정 읽기 실패 — 기본값 「매장 입력」을 실제 값처럼 보이지 않게 저장을 막는다. */
+  const [deliverySettingsLoadFailed, setDeliverySettingsLoadFailed] = useState(false);
   /** admin_settings 행 버전 (`settings_updated_at`) — PUT expected_updated_at (CAS). */
   const settingsVersionsRef = useRef<Record<string, string | null> | null>(null);
 
@@ -106,16 +108,23 @@ export function AdminStoreApplicationSettingsPage() {
         settings_updated_at?: Record<string, string | null> | null;
       };
       if (!res.ok || !j?.ok) {
-        setRiderLocationError(settingsErrText(typeof j?.error === "string" ? j.error : res.status === 403 ? "forbidden" : "update_failed", ko));
+        const loadErr = settingsErrText(typeof j?.error === "string" ? j.error : res.status === 403 ? "forbidden" : "load_failed", ko);
+        setRiderLocationError(loadErr);
+        setRideTimeSourceError(loadErr);
+        setDeliverySettingsLoadFailed(true);
         return;
       }
+      setDeliverySettingsLoadFailed(false);
       settingsVersionsRef.current = j.settings_updated_at ?? null;
       setRiderLocationEnabled(j.rider_location_enabled === true);
       const src = j.ride_time_source === "google" ? "google" : "store";
       setRideTimeSourceSaved(src);
       setRideTimeSourceDraft(src);
     } catch {
-      setRiderLocationError(settingsErrText("network_error", ko));
+      const netErr = settingsErrText("network_error", ko);
+      setRiderLocationError(netErr);
+      setRideTimeSourceError(netErr);
+      setDeliverySettingsLoadFailed(true);
     } finally {
       setRiderLocationLoading(false);
       setDeliverySettingsReady(true);
@@ -212,7 +221,7 @@ export function AdminStoreApplicationSettingsPage() {
     void loadRiderLocationSetting();
   }, [loadRiderLocationSetting]);
 
-  /** 배달 시간 기준 (매장 입력 / Google) — `?menu=ride` 단독 화면과 업종 화면에서 같은 상태를 쓴다. */
+  /** 배달 시간 기준 (매장 입력 / Google) — `?menu=ride` 단독 화면에만 (재감사 A-4: 업종 화면에서 뺌). */
   const rideTimeSection = (
       <section className="mt-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm">
         <h2 className="sam-text-body font-semibold text-sam-fg">{t("admin_stores_app_ride_time_title")}</h2>
@@ -223,7 +232,7 @@ export function AdminStoreApplicationSettingsPage() {
             {rideTimeSourceError}
           </p>
         ) : null}
-        <fieldset className="mt-3 space-y-2" disabled={!deliverySettingsReady || rideTimeSourceSaving}>
+        <fieldset className="mt-3 space-y-2" disabled={!deliverySettingsReady || deliverySettingsLoadFailed || rideTimeSourceSaving}>
           <legend className="sr-only">{t("admin_stores_app_ride_time_legend")}</legend>
           <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
             <input
@@ -260,7 +269,7 @@ export function AdminStoreApplicationSettingsPage() {
           </AdminActionButton>
           <AdminActionButton
             variant="primary"
-            disabled={riderLocationLoading || rideTimeSourceSaving || !rideTimeSourceDirty}
+            disabled={riderLocationLoading || deliverySettingsLoadFailed || rideTimeSourceSaving || !rideTimeSourceDirty}
             onClick={() => void commitRideTimeSource()}
           >
             {adminCta("save", ko)}
@@ -271,7 +280,10 @@ export function AdminStoreApplicationSettingsPage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
-      <AdminPageHeader titleKey={pageTitleKey} />
+      <AdminPageHeader
+        titleKey={pageTitleKey}
+        descriptionKey={activeMenu === "alerts" ? "admin_stores_app_alerts_page_desc" : undefined}
+      />
 
       {msg ? (
         <p className="mt-4 rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 sam-text-body-secondary text-sam-success">
@@ -330,9 +342,6 @@ export function AdminStoreApplicationSettingsPage() {
 
       {storesPanelMounted ? (
         <div className={activeMenu === "stores" ? undefined : "hidden"} aria-hidden={activeMenu !== "stores"}>
-          {/* 같은 이름 라디오가 두 번 그려지지 않게 — 배달 시간 기준 화면에서는 위 단독 칸만 */}
-          {activeMenu === "ride" ? null : rideTimeSection}
-
           <AdminStoreTaxonomyManager onMessage={showMessage} focus={activeMenu === "stores" ? taxonomyFocus : null} />
           {/* DEF-40: 업종 추가·수정·숨김 감사 기록 */}
           <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4">

@@ -136,6 +136,7 @@ export function AdminStoresPage() {
   const search = lq.query.q;
   const [total, setTotal] = useState(0);
   const rtRefreshTimeoutRef = useRef<number | null>(null);
+  const openStoreIdRef = useRef<string | null>(searchParams?.get("open")?.trim() || null);
 
   /** 화면 URL (뒤로가기·상세 복귀용) — useAdminListQuery 가 주소에 쓴 조건 그대로. */
   const spKey = searchParams?.toString() ?? "";
@@ -181,6 +182,15 @@ export function AdminStoresPage() {
       setTotal(typeof json.total === "number" ? json.total : nextRows.length);
       // 처리 후 현재 필터에서 빠진 신청은 드로어를 닫는다 (오래된 상태로 재처리 방지)
       setSheetStore((prev) => (prev ? nextRows.find((r) => r.id === prev.id) ?? null : null));
+      // 재감사 C-4: `?open=<storeId>` (입점 계약 → 무료 종료일 변경) — 처음 한 번만 그 매장 드로어를 연다.
+      const openId = openStoreIdRef.current;
+      if (openId) {
+        const target = nextRows.find((r) => r.id === openId);
+        if (target) {
+          openStoreIdRef.current = null;
+          setSheetStore(target);
+        }
+      }
     } catch {
       setError("network_error");
     } finally {

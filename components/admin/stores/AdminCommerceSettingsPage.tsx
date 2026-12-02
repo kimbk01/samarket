@@ -163,8 +163,8 @@ export function AdminCommerceSettingsPage() {
       <p className="sam-text-body-secondary text-sam-muted">{t("admin_dipick_v2_commerce_desc")}</p>
       <p className="sam-text-helper text-sam-muted">
         {t("admin_dipick_v2_commerce_alert_sound_where")}{" "}
-        <Link href="/admin/stores/application-settings?menu=alerts" className="text-signature underline">
-          {t("admin_menu_store_settings_alerts")}
+        <Link href="/admin/notifications/sounds?tab=owner" className="text-signature underline">
+          {t("admin_notif_snd_store_card_link")}
         </Link>
       </p>
       {!action.allowed && action.reason ? (

@@ -1,0 +1,160 @@
+OK	members	members	users	/admin/users	members > members-section-accounts > users	
+OK	members	members	users-phone-verification	/admin/users/phone-verification	members > members-section-accounts > users-phone-verification	
+OK	members	members	users-deletion-requests	/admin/users/deletion-requests	members > members-section-accounts > users-deletion-requests	
+OK	members	members	users-crew-rep-policy	/admin/users/crew-rep-policy	members > members-section-accounts > users-crew-rep-policy	
+OK	members	members	member-benefits	/admin/member-benefits	members > members-section-accounts > member-benefits	
+OK	members	members	global-reports	/admin/reports	members > members-section-moderation > global-reports	
+OK	members	members	reports-logs	/admin/reports/log	members > members-section-moderation > reports-logs	
+OK	members	members	audit-logs	/admin/audit-logs	members > members-section-admins > audit-logs	
+OK	members	members	admin-staff	/admin/staff	members > members-section-admins > admin-staff	
+OK	delivery	delivery	delivery-dashboard	/admin/delivery	delivery > delivery-dashboard	
+OK	delivery	delivery	stores-commerce	/admin/stores	delivery > delivery-section-stores > stores-commerce	
+OK	delivery	delivery	store-partner-agreements	/admin/stores/partner-agreements	delivery > delivery-section-stores > store-partner-agreements	
+OK	delivery	delivery	store-owner-notices	/admin/stores/owner-notices	delivery > delivery-section-stores > store-owner-notices	
+OK	delivery	delivery	business-shops	/admin/business	delivery > delivery-section-stores > business-shops	
+OK	delivery	delivery	store-products-admin	/admin/store-products	delivery > delivery-section-stores > store-products-admin	
+OK	delivery	delivery	store-inquiries-admin	/admin/store-inquiries	delivery > delivery-section-stores > store-inquiries-admin	
+OK	delivery	delivery	store-reports-admin	/admin/store-reports	delivery > delivery-section-stores > store-reports-admin	
+OK	delivery	delivery	store-reviews-admin	/admin/store-reviews	delivery > delivery-section-stores > store-reviews-admin	
+OK	delivery	delivery	delivery-orders-list	/admin/stores/orders	delivery > delivery-orders > delivery-orders-list	
+OK	delivery	delivery	delivery-orders-action-queue	/admin/store-orders	delivery > delivery-orders > delivery-orders-action-queue	
+OK	delivery	delivery	delivery-orders-cancel	/admin/stores/orders/cancellations	delivery > delivery-orders > delivery-orders-cancel	
+OK	delivery	delivery	delivery-orders-refund	/admin/stores/orders/refunds	delivery > delivery-orders > delivery-orders-refund	
+OK	delivery	delivery	delivery-orders-logs	/admin/stores/orders/logs	delivery > delivery-orders > delivery-orders-logs	
+OK	delivery	delivery	delivery-order-buyers	/admin/stores/orders/buyers	delivery > delivery-orders > delivery-order-buyers	
+OK	delivery	delivery	delivery-order-chats	/admin/order-chats	delivery > delivery-orders > delivery-order-chats	
+OK	delivery	delivery	delivery-ops-console	/admin/ops-console	delivery > delivery-section-field > delivery-ops-console	
+OK	delivery	delivery	delivery-operations-stats	/admin/delivery-operations	delivery > delivery-section-field > delivery-operations-stats	
+OK	delivery	delivery	delivery-riders-ops	/admin/delivery-riders	delivery > delivery-section-field > delivery-riders-ops	
+OK	delivery	delivery	delivery-operation-alerts	/admin/delivery-alerts	delivery > delivery-section-field > delivery-operation-alerts	
+OK	delivery	delivery	delivery-auto-actions	/admin/delivery-auto-actions	delivery > delivery-section-field > delivery-auto-actions	
+OK	delivery	delivery	delivery-release-gate	/admin/delivery-release-gate	delivery > delivery-section-field > delivery-release-gate	
+OK	delivery	delivery	store-fee-policies-admin	/admin/store-fee-policies	delivery > delivery-section-fees > store-fee-policies-admin	
+OK	delivery	delivery	store-fee-reliefs-admin	/admin/store-fee-reliefs	delivery > delivery-section-fees > store-fee-reliefs-admin	
+OK	delivery	delivery	store-settlements-admin	/admin/store-settlements	delivery > delivery-section-fees > store-settlements-admin	
+OK	delivery	delivery	delivery-screens	/admin/delivery-screens	delivery > delivery-section-home-layout > delivery-screens	
+OK	delivery	delivery	delivery-menus	/admin/delivery-menus	delivery > delivery-section-home-layout > delivery-menus	
+OK	delivery	delivery	stores-home-shelves	/admin/stores-home-shelves	delivery > delivery-section-home-layout > stores-home-shelves	hidden
+OK	delivery	delivery	stores-industry-primary	/admin/stores/application-settings?menu=stores&focus=category	delivery > delivery-section-home-layout > stores-industries-management > stores-industry-primary	
+OK	delivery	delivery	stores-industry-secondary	/admin/stores/application-settings?menu=stores&focus=topic	delivery > delivery-section-home-layout > stores-industries-management > stores-industry-secondary	
+OK	delivery	delivery	stores-browse-policy	/admin/stores-category-policy	delivery > delivery-section-home-layout > stores-browse-policy	hidden
+OK	delivery	delivery	delivery-bottom-nav	/admin/stores/bottom-nav	delivery > delivery-section-home-layout > delivery-bottom-nav	hidden
+OK	delivery	delivery	store-payment-events-admin	/admin/store-payment-events	delivery > delivery-section-records > store-payment-events-admin	
+OK	delivery	delivery	delivery-distance	/admin/delivery-distance	delivery > delivery-section-settings > delivery-distance	
+OK	delivery	delivery	delivery-ride-time	/admin/stores/application-settings?menu=ride	delivery > delivery-section-settings > delivery-ride-time	
+OK	delivery	delivery	store-settings-alerts	/admin/stores/application-settings?menu=alerts	delivery > delivery-section-settings > store-settings-alerts	
+OK	delivery	delivery	commerce-settings-admin	/admin/commerce-settings	delivery > delivery-section-settings > commerce-settings-admin	
+OK	trade	trade	trade-hub	/admin/trade	trade > trade-section-ops > trade-hub	
+OK	trade	trade	posts-management	/admin/posts-management	trade > trade-section-goods > posts-management	
+OK	trade	trade	menu-trade	/admin/menus/trade	trade > trade-section-goods > menu-trade	
+OK	trade	trade	chat-trade-flow	/admin/trade-flow	trade > trade-section-deals > chat-trade-flow	
+OK	trade	trade	reviews-trade	/admin/reviews	trade > trade-section-deals > reviews-trade	
+OK	trade	trade	chat-trade	/admin/chats/trade	trade > trade-section-chat > chat-trade	
+OK	trade	trade	reports-posts	/admin/trade/reports	trade > trade-section-moderation > reports-posts	
+OK	trade	trade	trade-restrictions	/admin/trade/restrictions	trade > trade-section-moderation > trade-restrictions	
+OK	trade	trade	trade-appeals	/admin/trade/support?type=appeal	trade > trade-section-moderation > trade-appeals	
+OK	trade	trade	trade-users	/admin/trade/members	trade > trade-section-members > trade-users	
+OK	trade	trade	trade-points	/admin/trade/points	trade > trade-section-points > trade-points	
+OK	trade	trade	trade-support	/admin/trade/support	trade > trade-section-support > trade-support	
+OK	trade	trade	trade-settings	/admin/trade/settings	trade > trade-section-settings > trade-settings	
+OK	trade	trade	trade-regions	/admin/trade/regions	trade > trade-section-settings > trade-regions	
+OK	trade	trade	trade-showcase	/admin/trade/showcase	trade > trade-section-settings > trade-showcase	
+OK	trade	trade	trade-audit	/admin/trade/audit	trade > trade-section-records > trade-audit	
+OK	community	community	community-home	/admin/community	community > community-section-ops > community-home	
+OK	community	community	community-stats	/admin/community/stats	community > community-section-ops > community-stats	
+OK	community	community	community-audit	/admin/community/audit	community > community-section-ops > community-audit	
+OK	community	community	community-feed-reports	/admin/community/reports	community > community-section-moderation > community-feed-reports	
+OK	community	community	community-appeals	/admin/community/appeals	community > community-section-moderation > community-appeals	
+OK	community	community	community-restrictions	/admin/community/restrictions	community > community-section-moderation > community-restrictions	
+OK	community	community	community-posts	/admin/community/posts	community > community-section-content > community-posts	
+OK	community	community	community-comments	/admin/community/comments	community > community-section-content > community-comments	
+OK	community	community	community-external-import	/admin/community/external-import	community > community-section-content > community-external-import	
+OK	community	community	community-moims	/admin/community/moims	community > community-section-moim > community-moims	
+OK	community	community	community-moim-host-requests	/admin/community/moims/host-requests	community > community-section-moim > community-moim-host-requests	
+OK	community	community	community-moim-sanctions	/admin/community/moims/sanctions	community > community-section-moim > community-moim-sanctions	
+OK	community	community	community-moim-categories	/admin/community/moims/categories	community > community-section-moim > community-moim-categories	
+OK	community	community	community-moim-policies	/admin/community/moims/policies	community > community-section-moim > community-moim-policies	
+OK	community	community	community-members	/admin/community/members	community > community-section-members > community-members	
+OK	community	community	community-ads-ledger	/admin/community/ads	community > community-section-promotion > community-ads-ledger	
+OK	community	community	community-ads-approvals	/admin/community/ads/approvals	community > community-section-promotion > community-ads-approvals	
+OK	community	community	community-ads-placements	/admin/community/ads/placements	community > community-section-promotion > community-ads-placements	
+OK	community	community	community-ads-products	/admin/community/ads/products	community > community-section-promotion > community-ads-products	
+OK	community	community	community-events	/admin/community/events	community > community-section-promotion > community-events	
+OK	community	community	community-ads-new	/admin/community/ads/new	community > community-section-promotion > community-ads-new	
+OK	community	community	community-points	/admin/community/points	community > community-section-promo-point > community-points	
+OK	community	community	community-point-charges	/admin/community/point-charges	community > community-section-promo-point > community-point-charges	
+OK	community	community	community-point-policies	/admin/community/point-policies	community > community-section-promo-point > community-point-policies	
+OK	community	community	community-support	/admin/community/support	community > community-section-support > community-support	
+OK	community	community	community-notifications-new	/admin/community/notifications/new	community > community-section-notifications > community-notifications-new	
+OK	community	community	community-notifications-sent	/admin/community/notifications	community > community-section-notifications > community-notifications-sent	
+OK	community	community	community-notifications-templates	/admin/community/notifications/templates	community > community-section-notifications > community-notifications-templates	
+OK	community	community	community-topics	/admin/community/topics	community > community-section-settings > community-topics	
+OK	community	community	community-sections	/admin/community/sections	community > community-section-settings > community-sections	
+OK	community	community	community-feed-settings	/admin/community/settings	community > community-section-settings > community-feed-settings	
+OK	messenger	messenger	messenger-hub	/admin/messenger	messenger > messenger-hub	
+OK	messenger	messenger	chat-reported	/admin/chats/reported	messenger > messenger-section-reports > chat-reported	
+OK	messenger	messenger	chat-restrictions	/admin/chats/restrictions	messenger > messenger-section-reports > chat-restrictions	
+OK	messenger	messenger	chat-all	/admin/chats	messenger > messenger-section-rooms > chat-all	
+OK	messenger	messenger	chat-general	/admin/chats?type=general_direct	messenger > messenger-section-rooms > chat-general	
+OK	messenger	messenger	chat-group	/admin/chats?type=group	messenger > messenger-section-rooms > chat-group	
+OK	messenger	messenger	delivery-order-chats-messenger	/admin/chats?type=store_order	messenger > messenger-section-rooms > delivery-order-chats-messenger	
+OK	messenger	messenger	chat-messenger	/admin/chats/calls	messenger > messenger-section-calls > chat-messenger	
+OK	messenger	messenger	messenger-contacts	/admin/messenger/contacts	messenger > messenger-section-system > messenger-contacts	
+OK	messenger	messenger	chat-messenger-perf	/admin/chats/messenger-performance	messenger > messenger-section-system > chat-messenger-perf	
+OK	messenger	messenger	ops-docs-chat	/admin/docs/chat	messenger > messenger-section-system > ops-docs-chat	
+OK	finance	finance	store-finance-admin	/admin/finance	finance > store-finance-admin	
+OK	finance	finance	points-ledger	/admin/points/ledger	finance > finance-member-point > points-ledger	
+OK	finance	finance	points-plans	/admin/point-plans	finance > finance-member-point > points-plans	
+OK	finance	finance	points-policy	/admin/point-policies	finance > finance-member-point > points-policy	
+OK	finance	finance	points-execute	/admin/point-executions	finance > finance-member-point > points-execute	
+OK	finance	finance	points-expire	/admin/points/expire	finance > finance-member-point > points-expire	
+OK	finance	finance	apple-iap	/admin/apple-iap	finance > finance-member-point > apple-iap	
+OK	finance	finance	finance-transactions	/admin/finance/transactions	finance > finance-store-currency > finance-transactions	
+OK	finance	finance	finance-stores	/admin/finance/stores	finance > finance-store-currency > finance-stores	
+OK	finance	finance	finance-orders	/admin/finance/orders	finance > finance-store-currency > finance-orders	
+OK	finance	finance	store-point-ledger-admin	/admin/finance/transactions?wallet=COIN	finance > finance-store-currency > store-point-ledger-admin	
+OK	finance	finance	finance-cash	/admin/finance/transactions?wallet=CASH	finance > finance-store-currency > finance-cash	
+OK	finance	finance	finance-outstanding	/admin/finance/outstanding	finance > finance-store-currency > finance-outstanding	
+OK	finance	finance	finance-ads	/admin/finance/ads	finance > finance-store-currency > finance-ads	
+OK	finance	finance	finance-withdrawals	/admin/finance/withdrawals	finance > finance-store-currency > finance-withdrawals	
+OK	finance	finance	finance-settings	/admin/finance/settings	finance > finance-store-currency > finance-settings	
+OK	ads	ads	ads-advertising-workspace	/admin/advertising	ads > ads-advertising-workspace	
+OK	ads	ads	ads-console-all	/admin/advertising/ads	ads > ads-console-all	
+OK	ads	ads	ads-console-approvals	/admin/advertising/approvals	ads > ads-console-approvals	
+OK	ads	ads	ads-console-new	/admin/advertising/new	ads > ads-console-new	
+OK	ads	ads	ads-authority-products	/admin/advertising/products	ads > ads-authority-products	
+OK	ads	ads	ads-authority-placements	/admin/advertising/placements	ads > ads-authority-placements	
+OK	ads	ads	ads-console-sanctions	/admin/advertising/sanctions	ads > ads-console-sanctions	
+OK	ads	ads	ads-console-payments	/admin/advertising/payments	ads > ads-console-payments	
+OK	ads	ads	ads-authority-charge-inquiry	/admin/advertising/charges	ads > ads-authority-charge-inquiry	
+OK	ads	ads	ads-authority-history	/admin/advertising/history	ads > ads-authority-history	
+OK	promotion	promotion	promotion-home	/admin/platform-promotion	promotion > promotion-home	
+OK	promotion	promotion	promotion-events	/admin/platform-events	promotion > promotion-section-campaigns > promotion-events	
+OK	promotion	promotion	promotion-owner-requests	/admin/platform-event-owner-requests	promotion > promotion-section-campaigns > promotion-owner-requests	
+OK	promotion	promotion	store-coupon-control-center	/admin/store-coupon-control	promotion > promotion-section-campaigns > store-coupon-control-center	
+OK	promotion	promotion	gift-certificates	/admin/gift-certificates	promotion > promotion-section-campaigns > gift-certificates	
+OK	promotion	promotion	store-promo-control	/admin/store-discovery	promotion > promotion-section-campaigns > store-promo-control	
+OK	promotion	promotion	ads-entry-overview	/admin/platform-promotion/entry	promotion > ads-section-startup > ads-entry-overview	
+OK	promotion	promotion	ads-startup-os	/admin/platform-promotion/os-start	promotion > ads-section-startup > ads-startup-os	
+OK	promotion	promotion	menu-main-bottom-nav	/admin/menus/main-bottom-nav	promotion > settings-startup > menu-main-bottom-nav	
+OK	promotion	promotion	menu-home-layout	/admin/menus/home-layout	promotion > settings-startup > menu-home-layout	
+OK	promotion	promotion	cp-notice	/admin/app/notices	promotion > cp-content > cp-notice	
+OK	promotion	promotion	cp-legal	/admin/app/legal	promotion > cp-content > cp-legal	
+OK	promotion	promotion	cp-business	/admin/app/business	promotion > cp-content > cp-business	
+OK	support	support	cp-support-center	/admin/support	support > cp-support-center	
+OK	support	support	cp-support-appeals	/admin/support?type=appeal	support > cp-support-appeals	
+OK	support	support	cp-support-store-inquiries	/admin/support?view=store_inquiries	support > cp-support-store-inquiries	
+OK	support	support	cp-support-archive	/admin/support/archive	support > cp-support-archive	
+OK	support	support	cp-support-categories	/admin/support/categories	support > cp-support-categories	
+OK	support	support	admin-inbox	/admin/inbox	support > admin-inbox	
+OK	notifications	notifications	cp-notification-engine	/admin/notifications	notifications > cp-notification-engine	
+OK	notifications	notifications	notifications-history	/admin/notifications/history	notifications > notifications-history	
+OK	notifications	notifications	notifications-auto	/admin/notifications/auto	notifications > notifications-auto	
+OK	notifications	notifications	settings-notifications	/admin/notifications/sounds	notifications > settings-notifications	
+OK	notifications	notifications	push-devices	/admin/push-devices	notifications > push-devices	
+OK	system	system	cp-dashboard	/admin/customer-platform	system > cp-dashboard	
+OK	system	system	runtime-health	/admin/runtime-health	system > runtime-health	
+OK	system	system	settings-general	/admin/settings	system > settings-general	
+OK	system	system	settings-auth	/admin/settings/auth	system > settings-auth	
+OK	system	system	system-prelaunch-reset	/admin/system/data-reset	system > system-prelaunch-reset	
+OK	system	system	app-meta	/admin/app/meta	system > app-meta	

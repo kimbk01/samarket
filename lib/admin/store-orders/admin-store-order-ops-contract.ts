@@ -59,7 +59,15 @@ export const ADMIN_ORDER_OPS_BASIS_LABEL: Record<AdminOrderOpsBasis, { ko: strin
   refunded: catalogPair("admin_refunded"),
 };
 
-type TabDef = { key: string; ko: string; en: string; statuses: readonly StoreOrderStatus[]; basis: AdminOrderOpsBasis };
+type TabDef = {
+  key: string;
+  ko: string;
+  en: string;
+  statuses: readonly StoreOrderStatus[];
+  basis: AdminOrderOpsBasis;
+  /** 탭 줄에 기본으로 안 보이는 탭 — 다른 화면 숫자 링크 전용 (선택됐을 때만 보임). */
+  hidden?: boolean;
+};
 
 export type AdminOrderOpsScreenConfig = {
   titleKo: string;
@@ -93,6 +101,14 @@ export const ADMIN_ORDER_OPS_SCREEN: Record<AdminOrderOpsScreen, AdminOrderOpsSc
       { key: "completed", ko: "완료", en: "Completed", statuses: ["completed"], basis: "created" },
       { key: "cancel", ko: "취소", en: "Cancel", statuses: ["cancel_requested", "cancelled"], basis: "created" },
       { key: "refund", ko: "환불", en: "Refund", statuses: ["refund_requested", "refunded"], basis: "created" },
+      // 재감사 B-2: 실시간 상황판 「진행중 주문」 숫자(끝나지 않은 주문 = 진행 중 + 취소·환불 요청)와 같은 범위
+      {
+        key: "open",
+        ...catalogPair("admin_store_orders_tab_open"),
+        statuses: [...IN_PROGRESS, "cancel_requested", "refund_requested"],
+        basis: "created",
+        hidden: true,
+      },
     ],
     defaultTab: "all",
     section: null,

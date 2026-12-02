@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { CommissionPeriodFilter } from "@/components/stores/commission/StoreCommissionLedgerParts";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
@@ -54,11 +55,14 @@ export function AdminFeeReliefTab({
   categories,
   topics,
   canEdit,
+  initialStatusFilter = "all",
 }: {
   categories: readonly ReliefCategoryOption[];
   topics: readonly ReliefTopicOption[];
   /** 수수료 정책 화면의 쓰기 권한 (super_admin + 경로 권한) — 서버도 다시 막는다 */
   canEdit: boolean;
+  /** 재감사 B-1: 대시보드 「진행 중」 숫자에서 들어오면 `active` — 표를 같은 범위(진행 중)로 거른다. */
+  initialStatusFilter?: "all" | "active";
 }) {
   const { t, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -73,6 +77,7 @@ export function AdminFeeReliefTab({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "active">(initialStatusFilter);
   const reqSeq = useRef(0);
 
   const customState = period.period === "custom" ? customPeriodInputState(period.fromDay, period.toDay) : "ok";
@@ -125,7 +130,8 @@ export function AdminFeeReliefTab({
   }
 
   const range = data?.period;
-  const rules = data?.rules ?? [];
+  const allRules = data?.rules ?? [];
+  const rules = statusFilter === "active" ? allRules.filter((r) => r.status === "active") : allRules;
 
   return (
     <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-fee-relief-tab="list">
@@ -197,6 +203,15 @@ export function AdminFeeReliefTab({
           </AdminActionButton>
         </div>
       ) : null}
+
+      <div className="flex flex-wrap items-center gap-2" data-fee-relief-status-filter="1">
+        <AdminChipButton selected={statusFilter === "all"} onClick={() => setStatusFilter("all")}>
+          {t("common_all")}
+        </AdminChipButton>
+        <AdminChipButton selected={statusFilter === "active"} onClick={() => setStatusFilter("active")}>
+          {t("admin_fee_relief_status_active")}
+        </AdminChipButton>
+      </div>
 
       <div aria-busy={loading || undefined} className={loading && data ? "opacity-60" : undefined}>
         <ReliefKpiGrid t={t} totals={data?.summary?.totals ?? null} />

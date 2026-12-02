@@ -2,6 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import {
+  AUTO_ACTION_TYPE_KEYS,
+  DELIVERY_ALERT_LOG_ACTION_KEYS,
+} from "@/components/admin/i18n/admin-delivery-alerts-label-keys";
+import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
+import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
 
 export type AuditLogRow = {
   id: string;
@@ -17,8 +23,10 @@ export type AuditLogRow = {
 };
 
 export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const ko = language !== "en";
   const dash = t("admin_del_common_dash");
+  const statusText = (v: string | null) => (v ? adminStatusLabel("alert_event", v, ko).label : dash);
   const [logs, setLogs] = useState<AuditLogRow[]>([]);
   const [state, setState] = useState<"idle" | "loading" | "ready" | "error">("idle");
 
@@ -66,21 +74,25 @@ export function DeliveryAlertLogTimeline({ eventId }: { eventId: string }) {
         <li key={log.id} className="relative">
           <span className="absolute -left-[5px] top-1.5 h-2 w-2 rounded-full bg-signature/60" aria-hidden />
           <div className="text-sam-fg">
-            <span className="font-medium">{log.action_type}</span>
+            <span className="font-medium">
+              {t(DELIVERY_ALERT_LOG_ACTION_KEYS[log.action_type] ?? "admin_del_alert_log_act_unknown")}
+            </span>
             {log.action_type === "auto_action" && typeof log.metadata?.auto_action_type === "string" ? (
-              <span className="ml-1 font-normal text-signature">({String(log.metadata.auto_action_type)})</span>
+              <span className="ml-1 font-normal text-signature">
+                ({t(AUTO_ACTION_TYPE_KEYS[String(log.metadata.auto_action_type)] ?? "admin_del_alert_log_act_unknown")})
+              </span>
             ) : null}
             {log.actor_label ? <span className="ml-2 text-signature">· {log.actor_label}</span> : null}
             <span className="ml-2 whitespace-nowrap tabular-nums text-sam-muted">
-              {log.created_at.slice(0, 19).replace("T", " ")}
+              {formatManilaDateTime(log.created_at)}
             </span>
           </div>
           <div className="mt-0.5">
             {(log.previous_status || log.next_status) && (
               <span>
                 {t("admin_del_alert_log_status_change", {
-                  prev: log.previous_status ?? dash,
-                  next: log.next_status ?? dash,
+                  prev: statusText(log.previous_status),
+                  next: statusText(log.next_status),
                 })}
               </span>
             )}

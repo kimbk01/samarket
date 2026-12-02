@@ -213,7 +213,8 @@ export function AdminOrderOpsScreen({
   const statusLabel = useCallback(
     (s: string) => {
       const key = ADMIN_STORE_ORDER_STATUS_LABEL_KEYS[s as StoreOrderStatus];
-      return key ? t(key) : s;
+      // 재감사 D-7: 모르는 상태값은 영어 원문 대신 「알 수 없는 상태」
+      return key ? t(key) : s ? t("admin_delivery_orders_unknown_status") : "—";
     },
     [t]
   );
@@ -501,11 +502,13 @@ export function AdminOrderOpsScreen({
       : null;
 
   const open = (r: AdminOrderOpsRow) => modal.openOrder(r.id, cfg.section);
-  const pay = (r: AdminOrderOpsRow) => ADMIN_STORE_ORDERS_PAYMENT_LABEL[r.payment_status as AdminStoreOrdersPaymentStatus]?.[lang] ?? r.payment_status;
+  const pay = (r: AdminOrderOpsRow) => ADMIN_STORE_ORDERS_PAYMENT_LABEL[r.payment_status as AdminStoreOrdersPaymentStatus]?.[lang] ??
+    (r.payment_status ? t("admin_delivery_orders_unknown_status") : "—");
   const method = (r: AdminOrderOpsRow) =>
     r.buyer_payment_method ? formatBuyerPaymentDisplay(r.buyer_payment_method, null, lang) : t("admin_store_orders_not_recorded");
   const fulfill = (r: AdminOrderOpsRow) =>
-    ADMIN_STORE_ORDERS_FULFILLMENT_LABEL[r.fulfillment_type as AdminStoreOrdersFulfillment]?.[lang] ?? r.fulfillment_type;
+    ADMIN_STORE_ORDERS_FULFILLMENT_LABEL[r.fulfillment_type as AdminStoreOrdersFulfillment]?.[lang] ??
+    (r.fulfillment_type ? t("admin_delivery_orders_unknown_status") : "—");
   const role = (v: string | null) => {
     const k = toRequester(v);
     return ko ? ADMIN_ORDER_REQUESTER_LABEL[k].ko : ADMIN_ORDER_REQUESTER_LABEL[k].en;
@@ -739,13 +742,15 @@ export function AdminOrderOpsScreen({
                     </td>
                   </>
                 )}
-                <td className={`whitespace-nowrap text-sam-fg ${td}`}>{t("common_store")}</td>
+                {/* 재감사 D-1: 결정한 쪽(관리자·자동 처리 포함). 아직 결정 전이면 결정할 쪽 = 매장 */}
+                <td className={`whitespace-nowrap text-sam-fg ${td}`}>
+                  {!pending && r.decided_role ? role(r.decided_role) : t("common_store")}
+                </td>
                 <td className={td}>
                   <div className="text-sam-fg">{result}</div>
                   {!pending && closedAt ? (
                     <div className="sam-text-xxs text-sam-muted">
                       {formatManilaDateTime(closedAt)}
-                      {r.decided_role ? ` · ${role(r.decided_role)}` : ""}
                     </div>
                   ) : null}
                   {isCancel && storeOrderRejectReasonForDisplay(r.cancel_rejected_reason) ? (
@@ -846,7 +851,7 @@ export function AdminOrderOpsScreen({
           syncUrl={false}
           value={tab.key}
           onChange={(id) => onTab(id, { orderStatus: null })}
-          tabs={cfg.tabs.map((tb) => {
+          tabs={cfg.tabs.filter((tb) => !tb.hidden || tb.key === tab.key).map((tb) => {
             const count = result?.tabCounts[tb.key];
             return { id: tb.key, label: ko ? tb.ko : tb.en, count: typeof count === "number" ? count : null };
           })}
