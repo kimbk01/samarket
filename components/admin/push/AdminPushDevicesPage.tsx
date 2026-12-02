@@ -20,6 +20,7 @@ import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
+import { pushDeliveryEventLabel } from "@/lib/admin/push/push-delivery-event-label";
 import { NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS } from "@/lib/admin/status-labels/notifications-status-labels";
 import { pushDeliveryReason, type PushDeliveryReasonCode } from "@/lib/admin/push/push-delivery-reason";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -392,9 +393,21 @@ function AdminPushDevicesPageInner() {
               ) : (
                 deliveries.map((d) => {
                   const reason = pushDeliveryReason(d.status, d.provider_response);
+                  const eventLabel = pushDeliveryEventLabel(d.event_type);
                   return (
                     <tr key={d.id} className="border-b border-sam-border-soft">
-                      <td className="py-2 pr-3 font-mono text-[12px] text-sam-muted">{d.event_type ?? "—"}</td>
+                      <td className="py-2 pr-3" data-testid="push-delivery-event">
+                        {eventLabel.known ? (
+                          t(eventLabel.key)
+                        ) : (
+                          <>
+                            {t(eventLabel.key)}
+                            {eventLabel.raw ? (
+                              <span className="ml-1 font-mono text-[12px] text-sam-muted">{eventLabel.raw}</span>
+                            ) : null}
+                          </>
+                        )}
+                      </td>
                       <td className="py-2 pr-3">
                         <AdminStatusLabel namespace={NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS} code={d.status} ko={ko} />
                       </td>
