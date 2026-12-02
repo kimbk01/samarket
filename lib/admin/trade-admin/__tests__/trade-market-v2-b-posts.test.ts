@@ -96,7 +96,6 @@ const CTX: TradePostsContext = {
   activeTradeCategoryIds: ["cat-a", "cat-b"],
   allTradeCategoryIds: ["cat-a", "cat-b", "cat-off"],
   legacyLguPairs: [],
-  withdrawnSellerIds: ["gone-1", "gone-2"],
   soldVisibleSinceIso: "2026-11-02T00:00:00.000Z",
 };
 const filterOf = (params: Record<string, string> = {}) => {
@@ -116,18 +115,19 @@ beforeEach(() => {
 });
 
 describe("탭 (시안 「거래 게시물」)", () => {
-  it("화면 탭 순서 = 전체·앱 노출·판매중·거래완료·관리자 숨김·관리자 삭제·판매자 숨김·판매자 삭제·신고됨·비활성 주제·탈퇴 회원 글", () => {
+  it("화면 탭 순서·이름 = 세는 기준 (최종 감사 D13 · E7: 「앱 노출 판매중」·「거래완료(전체)」·「주제 없음」 분리)", () => {
     expect(TRADE_POST_SCREEN_TABS.map((t) => translate("ko", TRADE_POST_TAB_LABEL_KEYS[t]))).toEqual([
       "전체",
       "앱 노출",
-      "판매중",
-      "거래완료",
+      "판매중 (노출 중)",
+      "거래완료(전체)",
       "관리자 숨김",
       "관리자 삭제",
       "판매자 숨김",
       "판매자 삭제",
       "신고됨",
       "비활성 주제",
+      "주제 없음",
       "탈퇴 회원 글",
     ]);
   });
@@ -181,24 +181,17 @@ describe("B-5 거래완료 = 노출과 상관없이 판매완료 전부 + 구매
   });
 });
 
-describe("B-1 탈퇴 회원 글 탭", () => {
-  it("판매자 id in (탈퇴 회원)", async () => {
+describe("B-1 탈퇴 회원 글 탭 (최종 감사 B1·B6: DB 계산 열)", () => {
+  it("탭 조건 = 계산 열 admin_post_seller_withdrawn = true (판매자 id 목록 없음)", async () => {
     const c = await run("withdrawn");
-    expect(c.filters).toContainEqual(["in", "user_id", ["gone-1", "gone-2"]]);
+    expect(c.filters).toContainEqual(["eq", "admin_post_seller_withdrawn", true]);
+    expect(c.filters.some((f) => f[0] === "in" && f[1] === "user_id")).toBe(false);
   });
-  it("탈퇴 회원이 없으면 0건", async () => {
-    const c = await run("withdrawn", {}, { ...CTX, withdrawnSellerIds: [] });
-    expect(c.filters).toContainEqual(["eq", "id", "00000000-0000-0000-0000-000000000000"]);
-  });
-  it("loadTradePostsContext 가 profiles 없는 작성자를 탈퇴 회원으로 담는다", async () => {
-    handler = (c) => {
-      if (c.table === "posts") return { data: [{ user_id: "u1" }, { user_id: "gone-1" }], error: null };
-      if (c.table === "profiles") return { data: [{ id: "u1" }], error: null };
-      return { data: [], error: null };
-    };
+  it("loadTradePostsContext 는 거래글·회원을 읽지 않는다 (요청마다 거래글 전체 읽기 제거)", async () => {
+    handler = () => ({ data: [], error: null });
     const r = await loadTradePostsContext(fakeSb as never);
-    expect(r.ok && r.ctx.withdrawnSellerIds).toEqual(["gone-1"]);
     expect(r.ok && r.ctx.soldVisibleSinceIso).toBe("2026-11-02T00:00:00.000Z");
+    expect(calls.map((c) => c.table)).toEqual(["categories"]);
   });
 });
 
@@ -274,8 +267,6 @@ describe("목록 API — 칸 값", () => {
   it("chat_count = product_chats 행 수, 탈퇴 회원 표시, 구매자 이름, 완료 시각", async () => {
     handler = (c) => {
       if (c.table === "categories") return { data: [{ id: "cat-a", is_active: true, name: "중고거래" }], error: null };
-      if (c.table === "posts" && c.selectCols === "user_id") return { data: [{ user_id: "gone-1" }], error: null };
-      if (c.table === "profiles") return { data: [], error: null };
       if (c.table === "posts" && c.selectOpts?.head) return { data: null, error: null, count: 1 };
       if (c.table === "posts")
         return {
@@ -292,6 +283,7 @@ describe("목록 API — 칸 값", () => {
               sold_at: "2026-10-28T02:00:00Z",
               favorite_count: 0,
               trade_category_id: "cat-a",
+              admin_post_seller_withdrawn: true,
             },
           ],
           error: null,
@@ -316,7 +308,10 @@ describe("목록 API — 칸 값", () => {
     expect(row.sold_buyer_label).toBeNull();
     expect(row.completed_at).toBe("2026-10-28T02:00:00Z");
     const postsList = calls.find((c) => c.table === "posts" && c.selectOpts?.count === "exact" && !c.selectOpts.head);
-    expect(postsList?.filters).toContainEqual(["in", "user_id", ["gone-1"]]);
+    expect(postsList?.filters).toContainEqual(["eq", "admin_post_seller_withdrawn", true]);
+    expect(postsList?.selectCols).toContain("admin_post_seller_withdrawn");
+    // 탈퇴 판정을 위해 거래글 전체·회원 표를 따로 읽지 않는다
+    expect(calls.some((c) => c.table === "posts" && c.selectCols === "id, user_id")).toBe(false);
     expect(postsList?.selectCols).not.toContain("chat_count");
   });
 });
@@ -326,7 +321,15 @@ describe("상세 API — 거래 채팅(product_chats)·분쟁·후기", () => {
     handler = (c) => {
       if (c.table === "posts")
         return {
-          data: { id: POST_ID, user_id: "seller-1", title: "Wagon", price: null, seller_listing_state: "completed", sold_buyer_id: null },
+          data: {
+            id: POST_ID,
+            user_id: "seller-1",
+            title: "Wagon",
+            price: null,
+            seller_listing_state: "completed",
+            sold_buyer_id: null,
+            admin_post_seller_withdrawn: false,
+          },
           error: null,
         };
       if (c.table === "product_chats")
@@ -363,10 +366,10 @@ describe("상세 API — 거래 채팅(product_chats)·분쟁·후기", () => {
     expect(rv?.filters).toContainEqual(["eq", "product_id", POST_ID]);
     expect(json.reviews[0]?.is_hidden_by_admin).toBe(true);
   });
-  it("판매자 profiles 가 없으면 seller_withdrawn", async () => {
+  it("탈퇴 판매자 = 계산 열 (profiles 를 따로 읽지 않는다)", async () => {
     handler = (c) => {
-      if (c.table === "posts") return { data: { id: POST_ID, user_id: "gone-1", seller_listing_state: "inquiry" }, error: null };
-      if (c.table === "profiles") return { data: null, error: null };
+      if (c.table === "posts")
+        return { data: { id: POST_ID, user_id: "gone-1", seller_listing_state: "inquiry", admin_post_seller_withdrawn: true }, error: null };
       return { data: [], error: null, count: 0 };
     };
     const res = await detailGET(new NextRequest(`http://localhost/api/admin/trade/posts/${POST_ID}`), {

@@ -7,7 +7,7 @@
  * URL: status · q · type(평가 good·normal·bad) · role(방향) · page · size(20/50/100)
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import type { AdminReview } from "@/lib/types/admin-review";
+import type { AdminReviewView } from "@/lib/admin-reviews/map-transaction-review-to-admin";
 import { ROLE_FILTER_OPTIONS } from "@/lib/admin-reviews/admin-review-utils";
 import {
   CommunityFilterBar,
@@ -28,7 +28,7 @@ const LIST_EXTRAS = ["type", "role"] as const;
 type ListResponse = {
   ok?: boolean;
   error?: string;
-  reviews?: AdminReview[];
+  reviews?: AdminReviewView[];
   total?: number;
   counts?: { all?: number; visible?: number; hidden?: number; disputed?: number };
 };

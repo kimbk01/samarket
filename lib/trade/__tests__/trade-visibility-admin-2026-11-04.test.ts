@@ -14,7 +14,9 @@ const src = (p: string) => readFileSync(p, "utf8");
 describe("§1-3 노출 변경 방송 — 서버만 발행", () => {
   it("발행 지점: 관리자 노출 조치 2곳 · 신고 숨김 · 판매자 숨김/다시 보이기 · 판매자 삭제", () => {
     expect(src("app/api/admin/trade/posts/[id]/moderation/route.ts")).toContain("publishTradeListingVisibilityForModeration(id,");
-    expect(src("app/api/admin/posts/[postId]/status/route.ts")).toContain("publishTradeListingVisibilityForModeration(postId,");
+    // 최종 감사 D2: /status 는 판매 단계만(노출 안 바뀜) → 방송 없음. 판매 취소로 숨길 때만 trade-override 가 방송
+    expect(src("app/api/admin/posts/[postId]/status/route.ts")).not.toContain("publishTradeListingVisibility");
+    expect(src("app/api/admin/posts/[postId]/trade-override/route.ts")).toContain('publishTradeListingVisibility(id, false, "admin_hidden")');
     expect(src("lib/admin/trade-admin/trade-report-decision.ts")).toContain('publishTradeListingVisibility(postId, false, "admin_hidden")');
     expect(src("app/api/posts/[postId]/owner-status/route.ts")).toContain('nextStatus === "hidden" ? "owner_hidden" : "restored"');
     expect(src("app/api/posts/[postId]/owner-delete/route.ts")).toContain('publishTradeListingVisibility(id, false, "owner_deleted")');

@@ -5,7 +5,11 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { OpsTradePolicyPanel, type OpsTradePolicyValues } from "@/components/admin/settings/OpsTradePolicyPanel";
+import {
+  OpsTradePolicyPanel,
+  resolveSavedOpsTradePolicy,
+  type OpsTradePolicyValues,
+} from "@/components/admin/settings/OpsTradePolicyPanel";
 import { AdminTradeAppSettingsCard } from "@/components/admin/trade/AdminTradeAppSettingsCard";
 import { AdminCard } from "@/components/admin/AdminCard";
 import type { TradeDetailOpsSettings } from "@/services/trade/trade-settings.service";
@@ -275,11 +279,19 @@ export function AdminTradeSettingsPage() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(policy),
             });
-            const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+            const data = (await res.json().catch(() => ({}))) as {
+              ok?: boolean;
+              error?: string;
+              buyerAutoConfirmDays?: number;
+              buyerReviewDeadlineDays?: number;
+            };
             if (!res.ok || !data.ok) {
               return { ok: false, code: res.status === 403 ? "forbidden" : adminSafeErrorCode(data.error, "save_failed") };
             }
-            setBasePolicy(policy);
+            // D20: 서버가 고친(범위 1~365) 값으로 화면·기준값을 맞춘다
+            const saved = resolveSavedOpsTradePolicy(policy, data);
+            setPolicy(saved);
+            setBasePolicy(saved);
             return { ok: true };
           },
         },

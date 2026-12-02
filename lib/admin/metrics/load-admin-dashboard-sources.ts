@@ -308,7 +308,8 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       return mapFrom([["community.posts_active.member", { value }]]);
     },
     async trade() {
-      const ctxRes = await loadTradePostsContext(sb);
+      // 판매중·거래완료·관리자 숨김만 센다 — 「앱 노출」 판매완료 기간(soldVisibleSinceIso)은 쓰지 않는다 (최종 감사 §5)
+      const ctxRes = await loadTradePostsContext(sb, { soldWindow: false });
       if (!ctxRes.ok) throw new Error(`trade_posts_context:${ctxRes.error}`);
       const ctx = ctxRes.ctx;
       const postCount = async (id: string) => {

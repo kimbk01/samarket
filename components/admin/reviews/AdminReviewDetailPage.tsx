@@ -3,14 +3,12 @@
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useCallback, useState, useEffect } from "react";
-import type { AdminReview } from "@/lib/types/admin-review";
+import type { AdminReviewView } from "@/lib/admin-reviews/map-transaction-review-to-admin";
+import { tradeReviewTypeLabelKey } from "@/lib/admin/trade-admin/trade-deal-flow-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { fetchAdminTransactionReviewOne } from "@/lib/admin-reviews/fetch-admin-transaction-reviews";
 import { formatAdminReviewTagKeys } from "@/lib/admin-reviews/admin-review-utils";
-import {
-  REVIEW_PUBLIC_TYPE_KEYS,
-  REVIEW_ROLE_KEYS,
-} from "@/components/admin/i18n/admin-review-label-keys";
+import { REVIEW_ROLE_KEYS } from "@/components/admin/i18n/admin-review-label-keys";
 import { AdminReviewFetchError } from "@/lib/admin-reviews/fetch-admin-transaction-reviews";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
@@ -27,7 +25,7 @@ interface AdminReviewDetailPageProps {
 
 export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) {
   const { t } = useI18n();
-  const [review, setReview] = useState<AdminReview | null>(null);
+  const [review, setReview] = useState<AdminReviewView | null>(null);
   const [logs, setLogs] = useState<AdminTransactionReviewLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -92,7 +90,7 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
           <AdminReviewStatusBadge status={review.reviewStatus} className="mt-1" />
           <p className="text-sam-muted">
             {t("admin_review_public_label")}:{" "}
-            {t(REVIEW_PUBLIC_TYPE_KEYS[review.publicReviewType ?? "normal"] ?? "admin_review_public_normal")} ·{" "}
+            {t(tradeReviewTypeLabelKey(review.publicReviewType ?? "normal") ?? "admin_trade_flow_review_normal")} ·{" "}
             {t("admin_review_role_label")}{" "}
             {t(REVIEW_ROLE_KEYS[review.role])}
           </p>
@@ -126,9 +124,6 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
           <p className="sam-text-body-secondary text-sam-muted">
             {t("admin_review_created_at")}: {formatAdminManilaDateTime(review.createdAt)}
           </p>
-          {review.reportCount > 0 && (
-            <p className="text-sam-warning">{t("admin_review_report_count")}: {review.reportCount}</p>
-          )}
         </div>
       </AdminCard>
 
@@ -137,13 +132,13 @@ export function AdminReviewDetailPage({ reviewId }: AdminReviewDetailPageProps) 
           <div>
             <dt className="text-sam-muted">{t("admin_review_k0be45e6f")}</dt>
             <dd>
-              {review.reviewerNickname} ({review.reviewerId})
+              {review.reviewerWithdrawn ? t("admin_trade_v2_c_withdrawn_member") : review.reviewerNickname || "—"}
             </dd>
           </div>
           <div>
             <dt className="text-sam-muted">{t("admin_review_k4ae32adf")}</dt>
             <dd>
-              {review.targetNickname} ({review.targetUserId})
+              {review.targetWithdrawn ? t("admin_trade_v2_c_withdrawn_member") : review.targetNickname || "—"}
             </dd>
           </div>
         </dl>

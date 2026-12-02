@@ -15,6 +15,7 @@ import {
 
 vi.mock("@/lib/admin/trade-admin/trade-posts-query", () => ({
   loadTradePostsContext: async () => ({ ok: false, error: "ctx_off" }),
+  TRADE_POST_SELLER_WITHDRAWN_COLUMN: "admin_post_seller_withdrawn",
   parseTradePostsFilter: () => ({ ok: true, filter: {} }),
   countTradePosts: async () => null,
   buildTradeAppVisibleAndGroups: () => ["status.neq.hidden"],
@@ -206,7 +207,9 @@ describe("거래 개요 — 카테고리·지역 분포 5,000행 상한 제거 (
     expect(rpcCalls.find((c) => c.fn === "admin_trade_region_stats")?.args).toEqual({
       p_from: PERIOD.fromIso, p_to: PERIOD.toIso, p_limit: 10, p_offset: 0,
     });
-    expect(calls.some((c) => c.table === "posts" && c.limit !== undefined)).toBe(false);
+    // 분포를 posts 행으로 읽지 않는다 — 행을 읽는 posts 조회는 탈퇴 회원 노출 글 제목 3줄(계산 열 거름 · 최종 감사 B1)뿐
+    const postRowReads = calls.filter((c) => c.table === "posts" && c.limit !== undefined);
+    expect(postRowReads.every((c) => c.limit === 3 && c.filters.some((f) => f[1] === "admin_post_seller_withdrawn"))).toBe(true);
     expect(o.byCategory).toEqual([
       { id: "c1", name: "전자", count: 6000 },
       { id: "c2", name: "알 수 없는 카테고리", count: 2000 },

@@ -30,11 +30,9 @@ export function AdminReviewModerationLogList({ logs }: AdminReviewModerationLogL
           className="flex flex-wrap items-center gap-2 border-b border-sam-border-soft pb-2 sam-text-body-secondary"
         >
           <span className="font-medium text-sam-fg">
-            {log.action === "hide_by_trade_revert"
-              ? t("admin_trade_v2_c_review_log_trade_revert")
-              : REVIEW_MODERATION_ACTION_KEYS[log.action]
-                ? t(REVIEW_MODERATION_ACTION_KEYS[log.action] as MessageKey)
-                : t("admin_trade_label_unknown")}
+            {REVIEW_MODERATION_ACTION_KEYS[log.action]
+              ? t(REVIEW_MODERATION_ACTION_KEYS[log.action] as MessageKey)
+              : t("admin_trade_label_unknown")}
           </span>
           <span className="text-sam-muted">
             {formatAdminManilaDateTime(log.createdAt)}

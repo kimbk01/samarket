@@ -14,7 +14,7 @@ import {
 import {
   parseTradePostSort,
   parseTradePostTab,
-  TRADE_POST_TABS,
+  TRADE_POST_SCREEN_TABS,
 } from "@/lib/admin/trade-admin/trade-post-tabs";
 import {
   formatAdminMemberLabel,
@@ -27,9 +27,11 @@ export const dynamic = "force-dynamic";
 /**
  * GET /api/admin/trade/posts — 거래 게시물 목록 + 탭 건수 (설계 v2 §C-2)
  * query: tab · q · sellerId · categoryId · tradeType(product|job) · lguId · period/from/to(등록일, PHT)
- *        · priceMin · priceMax · buyer(set|none) · buyerId · sort · limit · offset · counts=0(건수 생략)
- * 행: chat_count = `product_chats` 행 수(재감사 v2 B-2, `posts.chat_count` 아님) · seller_withdrawn(B-1)
- *     · sold_buyer_label · completed_at(P-1) · has_dispute
+ *        · priceMin · priceMax · buyer(set|none|dispute) · buyerId · sort · limit · offset
+ *        · counts=0(탭 건수 생략 — 화면이 쪽·정렬·탭만 바꿀 때. 최종 감사 §5)
+ * 탭 건수 = 화면 탭(`TRADE_POST_SCREEN_TABS`)만 — 화면에 없는 「예약중」은 세지 않는다.
+ * 행: chat_count = `product_chats` 행 수(재감사 v2 B-2, `posts.chat_count` 아님) · seller_withdrawn(B-1 = DB 계산 열, 최종 B1)
+ *     · sold_buyer_label · completed_at(P-1) · has_dispute(M1)
  */
 export async function GET(req: NextRequest) {
   const admin = await requireTradeAdmin();
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest) {
   const sort = parseTradePostSort(sp.get("sort"));
   const { limit, offset } = parseTradeAdminListPage(sp);
 
-  const ctxRes = await loadTradePostsContext(sb, { lguId: filter.lguId });
+  const ctxRes = await loadTradePostsContext(sb, { lguId: filter.lguId, buyer: filter.buyer });
   if (!ctxRes.ok) return NextResponse.json({ ok: false, error: ctxRes.error }, { status: 500 });
   const ctx = ctxRes.ctx;
 
@@ -53,7 +55,7 @@ export async function GET(req: NextRequest) {
     listTradePosts(sb, { tab, filter, sort, offset, limit }, ctx),
     sp.get("counts") === "0"
       ? Promise.resolve(null)
-      : Promise.all(TRADE_POST_TABS.map(async (t) => [t, await countTradePosts(sb, t, filter, ctx)] as const)),
+      : Promise.all(TRADE_POST_SCREEN_TABS.map(async (t) => [t, await countTradePosts(sb, t, filter, ctx)] as const)),
   ]);
   if (!list.ok) return NextResponse.json({ ok: false, error: list.error }, { status: 500 });
 
@@ -81,7 +83,6 @@ export async function GET(req: NextRequest) {
       : Promise.resolve({ data: [] }),
     loadTradePostChatStats(sb, postIds),
   ]);
-  const withdrawn = new Set(ctx.withdrawnSellerIds ?? []);
   const catMap = new Map(
     ((catsRes.data ?? []) as { id: string; name: string; is_active: boolean | null }[]).map((c) => [c.id, c])
   );
@@ -115,7 +116,7 @@ export async function GET(req: NextRequest) {
         /** 실제 거래 채팅 수 — 읽기 실패면 null (화면 「—」) */
         chat_count: stats ? stats.chatCount : null,
         has_dispute: stats ? stats.hasDispute : false,
-        seller_withdrawn: withdrawn.has(uid),
+        seller_withdrawn: r.admin_post_seller_withdrawn === true,
         sold_buyer_label: buyerId ? formatAdminMemberLabel(buyerIdent) : null,
         completed_at: tradePostCompletedAt(r, stats),
         seller_label: formatAdminMemberLabel(ident),

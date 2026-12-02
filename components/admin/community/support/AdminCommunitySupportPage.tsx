@@ -67,7 +67,16 @@ const REFERENCE_LABEL: Record<string, MessageKey> = {
 export type SupportScope = "community" | "trade";
 
 /** 참조는 해당 워크스페이스 화면으로 보낸다 (다른 관리 영역으로 나가지 않게) */
-function referenceHref(scope: SupportScope, type: string | null, id: string | null): string | null {
+/**
+ * 문의 「관련 대상」 링크. 최종 감사 L7: 거래 채팅방 = 그 방(`/admin/chats/trade?roomId=` → 방 상세) ·
+ * 거래 제재 = 제재 화면에 제재 id 거름이 없어 그 회원(문의한 회원)의 제재 목록(`userId`)으로.
+ */
+export function referenceHref(
+  scope: SupportScope,
+  type: string | null,
+  id: string | null,
+  requesterUserId?: string | null
+): string | null {
   if (!type || !id) return null;
   const enc = encodeURIComponent(id);
   // 충전 신청 — 거래는 원래 주소(옛 `chargeId` 는 충전 승인으로 이어받음), 정보 공유는 범위판(같은 충전 승인 부품 · 설계 v2 §5-2)
@@ -79,9 +88,14 @@ function referenceHref(scope: SupportScope, type: string | null, id: string | nu
   if (type === "POINT_PROMOTION_ORDER")
     return scope === "trade" ? "/admin/advertising/ads?group=promotion&domain=trade" : `/admin/community/ads?group=promotion&q=${enc}`;
   if (type === "TRADE_POST") return `/admin/products/${enc}`;
-  if (type === "TRADE_SANCTION") return `/admin/trade/restrictions?status=all`;
-  // G-6: 거래 채팅방 = 마켓 › 거래 채팅방 (메신저 메뉴 주소 아님)
-  if (type === "TRADE_CHAT_ROOM") return `/admin/chats/trade?q=${enc}`;
+  if (type === "TRADE_SANCTION") {
+    const uid = String(requesterUserId ?? "").trim();
+    return uid
+      ? `/admin/trade/restrictions?status=all&userId=${encodeURIComponent(uid)}`
+      : `/admin/trade/restrictions?status=all`;
+  }
+  // G-6: 거래 채팅방 = 마켓 › 거래 채팅방 (메신저 메뉴 주소 아님) — 그 방 상세로 바로
+  if (type === "TRADE_CHAT_ROOM") return `/admin/chats/trade?roomId=${enc}`;
   return resolveSupportReferenceAdminHref(type, id)?.href ?? null;
 }
 
@@ -290,7 +304,7 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
           t("admin_community_support_col_last_message"),
         ]}>
           {rows.map((c) => {
-            const refHref = referenceHref(scope, c.reference_type, c.reference_id);
+            const refHref = referenceHref(scope, c.reference_type, c.reference_id, c.requester_user_id);
             const refKey = c.reference_type ? REFERENCE_LABEL[c.reference_type] : undefined;
             const refLabel = c.reference_type ? (refKey ? t(refKey) : t("admin_community_support_ref_related")) : null;
             return (
@@ -360,7 +374,7 @@ export function AdminCommunitySupportPage({ scope = "community" }: { scope?: Sup
           onChanged={onSheetChanged}
           memberHref={(userId) => communityDetailHref(`/admin/community/members/${encodeURIComponent(userId)}`, q.selfHref)}
           referenceLink={(c) => {
-            const href = referenceHref(scope, c.reference_type, c.reference_id);
+            const href = referenceHref(scope, c.reference_type, c.reference_id, c.requester_user_id);
             if (!href || !c.reference_type) return null;
             const key = REFERENCE_LABEL[c.reference_type];
             return {

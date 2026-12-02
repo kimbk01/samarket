@@ -1,6 +1,8 @@
 /**
  * 관리자: 구매자 거래완료 확인 대체 처리 (seller_marked_done → buyer_confirmed, buyer_confirm_source=admin)
  * 분쟁(dispute) 거래도 관리자가 사유와 함께 「완료 확정」할 수 있다 — 재감사 v2 B-4 (거래 내역 분쟁 탭).
+ * 최종 감사 D16: 글의 구매자(posts.sold_buyer_id)가 정해져 있으면 이 거래의 구매자와 같아야 한다(다르면 409).
+ * 판매자·구매자 둘 다에게 알림(같은 알림 함수).
  * POST { roomId, reason }
  */
 import { NextRequest, NextResponse } from "next/server";
@@ -20,6 +22,7 @@ import { loadNotificationUserLanguage } from "@/lib/notifications/notification-u
 import { notifySafeT } from "@/lib/notifications/notify-safe-translate";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS } from "@/lib/admin/trade-flow/trade-deal-links";
+import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 
 /** 관리자 「완료 확정」 가능 상태 — 판매자 완료(구매자 확인 대기) · 분쟁 (화면과 같은 값) */
 const ADMIN_CONFIRMABLE_FLOWS = new Set(TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS);
@@ -81,6 +84,27 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // D16: 글에 다른 구매자가 판매완료로 정해져 있으면 이 거래를 완료로 확정하지 않는다
+  const postId = (pc as { post_id?: string | null }).post_id ?? null;
+  const roomBuyerId = String((pc as { buyer_id?: string | null }).buyer_id ?? "");
+  if (postId) {
+    const { data: postRow, error: postErr } = await sbAny
+      .from(POSTS_TABLE_READ)
+      .select("id, sold_buyer_id")
+      .eq("id", postId)
+      .maybeSingle();
+    if (postErr) {
+      return NextResponse.json({ ok: false, error: "post_read_failed" }, { status: 500 });
+    }
+    const soldBuyer = (postRow as { sold_buyer_id?: string | null } | null)?.sold_buyer_id ?? null;
+    if (soldBuyer && soldBuyer !== roomBuyerId) {
+      return NextResponse.json(
+        { ok: false, error: await adminServerText("admin_trade_v2_g_api_confirm_other_buyer") },
+        { status: 409 }
+      );
+    }
+  }
+
   const policy = await fetchOpsTradePolicy(sb);
   const now = new Date().toISOString();
   const reviewDeadlineAt = reviewDeadlineIsoFromNow(policy.buyerReviewDeadlineDays);
@@ -100,7 +124,7 @@ export async function POST(req: NextRequest) {
     .select("id");
 
   if (updErr) {
-    return NextResponse.json({ ok: false, error: updErr.message ?? await adminServerText("admin_api_save_failed") }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
   }
   if (!Array.isArray(updRows) || updRows.length === 0) {
     return NextResponse.json({ ok: false, error: "conflict" }, { status: 409 });
@@ -115,38 +139,46 @@ export async function POST(req: NextRequest) {
     after: { trade_flow_status: "buyer_confirmed", buyer_confirm_source: "admin", reason },
   });
 
-  try {
-    const sellerId = (pc as { seller_id: string }).seller_id;
-    const confirmLang = await loadNotificationUserLanguage(sbAny, sellerId);
-    await appendUserNotification(sbAny, {
-      user_id: sellerId,
-      notification_type: "status",
-      // 4절 문구 — 문구 모음 사용(받는 사람 언어)
-      title: notifySafeT(confirmLang, "notify_trade_admin_buyer_confirmed_title"),
-      body: notifySafeT(confirmLang, "notify_trade_admin_buyer_confirmed_body"),
-      // B-08: 메신저 방 id 가 있으면 그 방으로(buyer-issue 와 같은 방식). FK 가 비면 내역·Admin 과 같은
-      // 해석기로 정규 방 id 를 찾고, 그래도 없을 때만 거래방(product_chats) id.
-      link_url: tradeChatNotificationHref(
-        await resolveTradeNotificationMessengerRoomId(
-          sbAny,
-          (pc as { community_messenger_room_id?: string | null }).community_messenger_room_id,
-          roomId
-        ),
-        "product_chat"
-      ),
-      domain: "trade_chat",
-      ref_id: roomId,
-      dedupe_key: `admin-buyer-confirm:${roomId}`,
-      push_kind: "trade",
-      meta: {
-        kind: "trade_completed",
-        room_id: roomId,
-        product_id: (pc as { post_id?: string | null }).post_id ?? null,
-        admin_action: "buyer_confirmed",
-      },
-    });
-  } catch {
-    /* ignore */
+  // 판매자·구매자 모두에게 같은 알림 (D16: 분쟁 건 구매자도 결과를 받는다)
+  const linkUrl = tradeChatNotificationHref(
+    await resolveTradeNotificationMessengerRoomId(
+      sbAny,
+      (pc as { community_messenger_room_id?: string | null }).community_messenger_room_id,
+      roomId
+    ).catch(() => roomId),
+    "product_chat"
+  );
+  const sellerId = String((pc as { seller_id?: string | null }).seller_id ?? "");
+  const recipients: { userId: string; dedupe: string }[] = [
+    { userId: sellerId, dedupe: `admin-buyer-confirm:${roomId}` },
+    { userId: roomBuyerId, dedupe: `admin-buyer-confirm-buyer:${roomId}` },
+  ].filter((r) => Boolean(r.userId));
+  for (const r of recipients) {
+    try {
+      const confirmLang = await loadNotificationUserLanguage(sbAny, r.userId);
+      await appendUserNotification(sbAny, {
+        user_id: r.userId,
+        notification_type: "status",
+        // 4절 문구 — 문구 모음 사용(받는 사람 언어)
+        title: notifySafeT(confirmLang, "notify_trade_admin_buyer_confirmed_title"),
+        body: notifySafeT(confirmLang, "notify_trade_admin_buyer_confirmed_body"),
+        // B-08: 메신저 방 id 가 있으면 그 방으로(buyer-issue 와 같은 방식). FK 가 비면 내역·Admin 과 같은
+        // 해석기로 정규 방 id 를 찾고, 그래도 없을 때만 거래방(product_chats) id.
+        link_url: linkUrl,
+        domain: "trade_chat",
+        ref_id: roomId,
+        dedupe_key: r.dedupe,
+        push_kind: "trade",
+        meta: {
+          kind: "trade_completed",
+          room_id: roomId,
+          product_id: postId,
+          admin_action: "buyer_confirmed",
+        },
+      });
+    } catch {
+      /* 알림 실패는 확정 결과를 바꾸지 않는다 */
+    }
   }
 
   return NextResponse.json({ ok: true, tradeFlowStatus: "buyer_confirmed" });

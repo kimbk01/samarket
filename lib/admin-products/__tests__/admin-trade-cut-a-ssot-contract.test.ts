@@ -31,16 +31,18 @@ describe("Cut A Trade Admin SSOT (S1–S5)", () => {
   it("S3: /status SELECT survives missing posts.visibility column", () => {
     const src = read("app/api/admin/posts/[postId]/status/route.ts");
     // Authority: SELECT never asks for posts.visibility (prod has no column); no fail→retry probe.
-    // 거래 Admin 설계 v2 §F-1-1: 숨김·삭제는 admin_trade_post_moderate (moderation_state) — selectNoVis 상수는 제거됨.
-    expect(src).toContain('"admin_trade_post_moderate"');
+    // 최종 감사 D2: /status 는 판매 단계만 — 숨김·삭제·해제는 /moderation(admin_trade_post_moderate)만 쓴다.
+    expect(src).not.toContain('"admin_trade_post_moderate"');
     expect(src).not.toMatch(/\.select\(\s*["'`][^"'`]*visibility/);
     expect(src).not.toMatch(/42703[\s\S]{0,80}select|select[\s\S]{0,80}42703/);
   });
 
   it("S4: /status active|reserved|sold → 판매 단계 (구조 확인 · 재감사 v2 D-1 DB 함수 1번)", () => {
     const src = read("app/api/admin/posts/[postId]/status/route.ts");
-    expect(src).toContain('"admin_trade_post_set_stage"');
-    expect(src).toContain('const stage = status === "sold" ? "completed" : status === "reserved" ? "reserved" : "inquiry";');
+    // 최종 감사 U4: DB 함수 호출은 공용 도우미(trade-sold-buyer.ts) 한 곳
+    expect(src).toContain("callTradePostSetStage");
+    expect(src).toContain("const stage = STAGE_BY_STATUS[status];");
+    expect(read("lib/admin/trade-admin/trade-sold-buyer.ts")).toContain('"admin_trade_post_set_stage"');
     expect(src).not.toMatch(/\.from\("posts"\)\s*\.update\(/);
   });
 

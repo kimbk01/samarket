@@ -292,7 +292,6 @@ describe("verifyAdminUserId — DEAD / NO LIVE CALLER", () => {
     const paths = [
       "app/api/admin/trade-flow/confirm-buyer/route.ts",
       "app/api/admin/trade-flow/revert/route.ts",
-      "app/api/admin/trade-completion/route.ts",
       "app/api/admin/ops-trade-policy/route.ts",
     ];
     for (const rel of paths) {

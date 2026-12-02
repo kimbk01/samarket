@@ -66,6 +66,7 @@ import { getTradeOptionCatalog } from "@/lib/trade/category-form/option-catalogs
 import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
 import { REGIONS } from "@/lib/products/regions-data";
 import { resolveTradeLguCityFromInternal } from "@/lib/trade/location/trade-lgu-city-rollup";
+import { tradeAuditActionLabel, tradeAuditReasonText } from "@/lib/admin/trade-admin/trade-audit-action-labels";
 import {
   ADMIN_TRADE_LOCATION_MAX_LENGTH,
   adminTradeMetaLabelKeyFor,
@@ -75,6 +76,10 @@ import {
   checkAdminTradeLocationConsistency,
   adminTradeEditMetaFields,
   adminTradeMetaKeyLabel,
+  adminTradeMetaValueDisplay,
+  adminTradeLguDisplayName,
+  adminTradeRegionDisplayName,
+  adminTradeCityDisplayName,
   buildAdminTradeEditColumnPatch,
   syncAdminTradePriceBackedPatch,
   adminTradeNumberOrNull,
@@ -142,6 +147,9 @@ type Revision = {
 type Audit = {
   id: string;
   actor_label: string | null;
+  actor_type?: string | null;
+  target_type?: string | null;
+  target_id?: string | null;
   action: string;
   after_json: Record<string, unknown> | null;
   created_at: string;
@@ -240,20 +248,6 @@ const REVIEW_ROLE_LABEL_KEYS: Record<string, MessageKey> = {
   seller_to_buyer: "admin_review_role_seller_to_buyer",
 };
 type Notice = { tone: "warn"; text: string } | null;
-
-const AUDIT_ACTION_KO: Record<string, MessageKey> = {
-  "trade_post.hide": "admin_trade_pd_act_hide",
-  "trade_post.unhide": "admin_trade_pd_act_unhide",
-  "trade_post.delete": "admin_trade_pd_act_delete",
-  "trade_post.undelete": "admin_trade_pd_act_undelete",
-  "trade_post.confirm_admin_hidden": "admin_trade_audit_act_post_confirm_hidden",
-  "trade_post.edit": "admin_trade_post_detail_edit_content",
-  "trade_post.sale_stage_active": "admin_trade_pd_act_stage_active",
-  "trade_post.sale_stage_reserved": "admin_trade_pd_act_stage_reserved",
-  "trade_post.sale_stage_sold": "admin_trade_pd_act_stage_sold",
-  "trade_post.cancel_sale": "admin_trade_post_detail_cancel_sale",
-  "trade_post.force_complete": "admin_trade_pd_act_force_complete",
-};
 
 const PROMOTION_STATUS_KO: Record<string, MessageKey> = {
   pending_review: "admin_trade_pd_promo_pending",
@@ -456,8 +450,8 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   const clearOnlyRows = useMemo(() => {
     const meta = (post?.meta && typeof post.meta === "object" ? post.meta : {}) as Record<string, unknown>;
     return [...adminTradeClearOnlyMetaKeys(composition)]
-      .map((key) => ({ key, value: adminTradeClearOnlyValueText(meta[key]) }))
-      .filter((r): r is { key: string; value: NonNullable<typeof r.value> } => r.value != null);
+      .map((key) => ({ key, raw: meta[key], value: adminTradeClearOnlyValueText(meta[key]) }))
+      .filter((r): r is { key: string; raw: unknown; value: NonNullable<typeof r.value> } => r.value != null);
   }, [composition, post]);
 
   const { patch, priceConflict } = useMemo(() => {
@@ -495,8 +489,8 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     // F5: 지역·동네와 시·군이 다르면 저장 막음 (지역을 건드렸을 때만 — 옛 자유 입력 글은 그대로 저장 가능)
     (!("region" in patch || "city" in patch || "trade_lgu_id" in patch) || checkAdminTradeLocationConsistency(eLoc).ok);
 
-  // 구매자 후보 — 거래완료 정정·강제 완료 시트에서만 불러온다
-  const buyerSheetOpen = (sheet?.kind === "stage" && stage === "sold") || sheet?.kind === "force_complete";
+  // 구매자 후보 — 거래완료·예약중 정정(M4)·강제 완료 시트에서만 불러온다
+  const buyerSheetOpen = (sheet?.kind === "stage" && (stage === "sold" || stage === "reserved")) || sheet?.kind === "force_complete";
   useEffect(() => {
     if (!buyerSheetOpen || buyers !== null || !id) return;
     let alive = true;
@@ -647,11 +641,21 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     { label: t("admin_trade_posts_th_visibility"), value: <TradeVisibilityBadges moderationState={post.moderation_state} ownerState={post.owner_state} /> },
   ];
 
-  const buyerPicker = (required: boolean) => (
+  const buyerPicker = (required: boolean, kind: "sold" | "reserved" = "sold") => (
     <label className="block">
-      <span className="sam-text-helper font-medium text-sam-fg">{t(required ? "admin_trade_post_detail_buyer_required" : "admin_trade_post_detail_buyer")}</span>
+      <span className="sam-text-helper font-medium text-sam-fg">
+        {kind === "reserved"
+          ? t("admin_trade_f_reserved_buyer_field")
+          : t(required ? "admin_trade_post_detail_buyer_required" : "admin_trade_post_detail_buyer")}
+      </span>
       <select value={buyerId} onChange={(e) => setBuyerId(e.target.value)} className={`mt-1 ${FIELD}`}>
-        <option value="">{required ? t("admin_trade_pd_pick_buyer") : t("admin_trade_pd_buyer_auto")}</option>
+        <option value="">
+          {required
+            ? t("admin_trade_pd_pick_buyer")
+            : kind === "reserved"
+              ? t("admin_trade_f_reserved_buyer_keep")
+              : t("admin_trade_pd_buyer_auto")}
+        </option>
         {(buyers ?? []).map((b) => (
           <option key={b} value={b}>
             {buyerLabelOf(b)}
@@ -904,8 +908,9 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
               id: a.id,
               at: a.created_at,
               actor: a.actor_label ?? "—",
-              action: t(AUDIT_ACTION_KO[a.action] ?? "admin_trade_pd_act_other"),
-              reason: typeof a.after_json?.reason === "string" ? a.after_json.reason : null,
+              // 최종 감사 D10: 운영 기록 화면과 같은 조치 이름표(`trade-audit-action-labels`)
+              action: tradeAuditActionLabel(t, a.action, a),
+              reason: tradeAuditReasonText(t, a),
             }))}
           />
         )}
@@ -919,7 +924,9 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
             ...targetRows.slice(0, 1),
             { label: t("admin_trade_pd_changed_fields"), value: changedFieldText(t, patch, ko ? "ko" : "en", composition?.profileId ?? null) },
           ]}
-          notice={t("admin_trade_pd_edit_notice")}
+          notice={
+            "trade_category_id" in patch ? `${t("admin_trade_pd_edit_notice")} ${t("admin_trade_f_topic_change_notice")}` : t("admin_trade_pd_edit_notice")
+          }
           reason={reasonCfg}
           ready={dirty && editValid}
           confirmLabel={t("common_save")}
@@ -956,13 +963,18 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           rows={targetRows}
           notice={t("admin_trade_pd_stage_notice")}
           reason={reasonCfg}
-          ready={stage !== stageNow && (!needBuyer || stage !== "sold" || Boolean(buyerId))}
+          // 재감사: 이미 예약중이면 예약 구매자만 바꾸는 정정도 허용
+          ready={
+            (stage !== stageNow || (stage === "reserved" && Boolean(buyerId))) &&
+            (!needBuyer || stage !== "sold" || Boolean(buyerId))
+          }
           confirmLabel={t("admin_trade_pd_fix_btn")}
           onClose={() => setSheet(null)}
           onSubmit={async (reason) => {
             // 화면을 연 때의 수정 시각 — 그사이 다른 관리자가 바꿨으면 409 (추가 감사 F1)
             const body: Record<string, unknown> = { status: stage, reason, expectedUpdatedAt: expected };
-            if (stage === "sold" && buyerId) body.soldBuyerId = buyerId;
+            // 거래완료 = 판매 확정 구매자 · 예약중 = 예약 구매자 (M4 — 같은 후보 칸)
+            if ((stage === "sold" || stage === "reserved") && buyerId) body.soldBuyerId = buyerId;
             const { result, json } = await run(`${legacyApi}/status`, "POST", body);
             if (!result.ok && json.code === "need_sold_buyer") setNeedBuyer(true);
             return result;
@@ -983,15 +995,20 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
                   type="radio"
                   name="trade-stage"
                   checked={stage === v}
-                  disabled={v === stageNow}
-                  onChange={() => setStage(v)}
+                  disabled={v === stageNow && v !== "reserved"}
+                  onChange={() => {
+                    // 재감사: 단계를 바꾸면 앞에서 고른 구매자를 비운다(거래완료 구매자가 예약 구매자로 넘어가지 않게)
+                    setStage(v);
+                    setBuyerId("");
+                    setNeedBuyer(false);
+                  }}
                 />
                 {t(l)}
                 {v === stageNow ? <span className="text-sam-muted">{t("admin_trade_post_detail_current_mark")}</span> : null}
               </label>
             ))}
           </fieldset>
-          {stage === "sold" ? buyerPicker(needBuyer) : null}
+          {stage === "sold" ? buyerPicker(needBuyer) : stage === "reserved" ? buyerPicker(false, "reserved") : null}
         </CommunityActionSheet>
       ) : null}
 
@@ -1001,8 +1018,8 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           rows={targetRows}
           notice={
             modState === "visible"
-              ? t("admin_trade_pd_cancel_notice_hide")
-              : t("admin_trade_pd_cancel_notice")
+              ? t("admin_trade_f_cancel_notice_hide")
+              : t("admin_trade_f_cancel_notice")
           }
           reason={reasonCfg}
           destructive
@@ -1017,7 +1034,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
         <CommunityActionSheet
           title={t("admin_trade_post_detail_force_complete")}
           rows={targetRows}
-          notice={t("admin_trade_pd_force_notice")}
+          notice={t("admin_trade_f_force_notice")}
           reason={reasonCfg}
           ready={!needBuyer || Boolean(buyerId)}
           confirmLabel={t("admin_trade_post_detail_force_complete")}
@@ -1058,6 +1075,10 @@ const FIELD_LABEL: Record<string, MessageKey> = {
   region: "admin_trade_v2_d_field_region",
   city: "admin_trade_v2_d_field_city",
   trade_lgu_id: "admin_trade_v2_d_field_lgu",
+  // 최종 감사 E2: 급여 칸·거래 종류도 이름으로 (예전: 「pay_type, pay_amount」 그대로)
+  pay_type: "admin_trade_f_field_pay_type",
+  pay_amount: "admin_trade_f_field_pay_amount",
+  trade_type: "admin_trade_f_field_trade_type",
 };
 
 function locationOf(p: Post): AdminTradeLocationValues {
@@ -1092,7 +1113,7 @@ function TradeEditClearOnlyFields({
   profileId,
 }: {
   profileId: string | null;
-  rows: { key: string; value: { kind: "text"; text: string } | { kind: "bool"; value: boolean } }[];
+  rows: { key: string; raw: unknown; value: { kind: "text"; text: string } | { kind: "bool"; value: boolean } }[];
   cleared: string[];
   onToggle: (key: string) => void;
 }) {
@@ -1110,7 +1131,9 @@ function TradeEditClearOnlyFields({
             <li key={r.key} className="flex items-center justify-between gap-3 px-3 py-2 text-[13px]">
               <span className={on ? "text-sam-muted line-through" : "text-sam-fg"}>
                 <span className="text-sam-muted">{tradeMetaKeyText(t, r.key, lang, profileId)}: </span>
-                {r.value.kind === "bool" ? t(r.value.value ? "ui_jobs_value_yes" : "ui_jobs_value_no") : r.value.text}
+                {/* 최종 감사 E1: 일자리 선택지 코드(morning·mon·male·tl)를 고객 일자리 상세와 같은 이름으로 */}
+                {adminTradeMetaValueDisplay(r.key, r.raw, lang) ??
+                  (r.value.kind === "bool" ? t(r.value.value ? "ui_jobs_value_yes" : "ui_jobs_value_no") : r.value.text)}
               </span>
               <AdminActionButton size="sm" variant={on ? "secondary" : "danger"} onClick={() => onToggle(r.key)}>
                 {on ? t("admin_trade_v2_e_clear_only_undo") : t("admin_trade_v2_e_clear_only_clear")}
@@ -1352,10 +1375,23 @@ function BackLink({ href }: { href: string }) {
 
 /* ───────── 탭 ───────── */
 
-function fieldValueText(t: Translate, key: string, v: unknown, categoryName: (id: string) => string | null): string {
+function fieldValueText(
+  t: Translate,
+  key: string,
+  v: unknown,
+  categoryName: (id: string) => string | null,
+  lang: "ko" | "en",
+  row: Record<string, unknown>
+): string {
   if (v === null || v === undefined || v === "") return "—";
   if (key === "is_price_offer" || key === "is_free_share") return v === true ? t("admin_trade_pd_yes") : t("admin_trade_pd_no");
-  if (key === "price") return formatTradePrice(v);
+  if (key === "price" || key === "pay_amount") return formatTradePrice(v);
+  // 최종 감사 E2: 지역·동네·시·군·급여 종류·거래 종류는 이름으로 (표에 없는 옛 자유 입력만 원래 값)
+  if (key === "region") return adminTradeRegionDisplayName(String(v)) ?? String(v);
+  if (key === "city") return adminTradeCityDisplayName(String(row.region ?? ""), String(v)) ?? String(v);
+  if (key === "trade_lgu_id") return adminTradeLguDisplayName(String(v)) ?? String(v);
+  if (key === "pay_type") return adminTradeMetaValueDisplay("pay_type", v, lang) ?? String(v);
+  if (key === "trade_type") return v === "job" ? t("admin_trade_posts_job_badge") : t("admin_trade_posts_type_product");
   if (key === "trade_category_id") return categoryName(String(v)) ?? t("admin_trade_pd_other_category");
   if (key === "images") return t("admin_trade_pd_photo_count", { n: Array.isArray(v) ? v.length : 0 });
   if (key === "thumbnail_url") return t("admin_trade_pd_field_images");
@@ -1367,11 +1403,9 @@ function metaBag(v: unknown): Record<string, unknown> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
 }
 
-function metaValueText(t: Translate, v: unknown): string {
-  if (v === null || v === undefined || v === "") return "—";
-  if (typeof v === "boolean") return v ? t("admin_trade_pd_yes") : t("admin_trade_pd_no");
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v);
+/** 수정 이력 칸 값 — 선택지 이름·예/아니오·장소 표시 주소 (최종 감사 E1·E2: 원래 코드·JSON 을 보이지 않는다) */
+function metaValueText(key: string, v: unknown, lang: "ko" | "en"): string {
+  return adminTradeMetaValueDisplay(key, v, lang) ?? "—";
 }
 
 /** 수정 이력 — 주제별 칸은 바뀐 칸만 칸 이름과 함께 */
@@ -1390,9 +1424,9 @@ function MetaRevisionDiff({ before, after }: { before: unknown; after: unknown }
       {keys.map((k) => (
         <li key={k}>
           <span className="text-sam-muted">{tradeMetaKeyText(t, k, lang, profileId)}: </span>
-          <span className="text-sam-muted line-through">{metaValueText(t, b[k])}</span>
+          <span className="text-sam-muted line-through">{metaValueText(k, b[k], lang)}</span>
           <span className="mx-1 text-sam-muted">→</span>
-          <span className="text-sam-fg">{metaValueText(t, a[k])}</span>
+          <span className="text-sam-fg">{metaValueText(k, a[k], lang)}</span>
         </li>
       ))}
     </ul>
@@ -1400,7 +1434,8 @@ function MetaRevisionDiff({ before, after }: { before: unknown; after: unknown }
 }
 
 function RevisionsTab({ revisions, categoryName }: { revisions: Revision[]; categoryName: (id: string) => string | null }) {
-  const { t } = useI18n();
+  const { language, t } = useI18n();
+  const lang = language === "en" ? "en" : "ko";
   if (revisions.length === 0) return <p className="text-[13px] text-sam-muted">{t("admin_trade_post_detail_no_revisions")}</p>;
   return (
     <ol className="space-y-2">
@@ -1439,10 +1474,10 @@ function RevisionsTab({ revisions, categoryName }: { revisions: Revision[]; cate
                         ) : (
                           <>
                             <span className="whitespace-pre-wrap text-sam-muted line-through">
-                              {fieldValueText(t, k, before[k], categoryName)}
+                              {fieldValueText(t, k, before[k], categoryName, lang, before)}
                             </span>
                             <span className="mx-1 text-sam-muted">→</span>
-                            <span className="whitespace-pre-wrap text-sam-fg">{fieldValueText(t, k, after[k], categoryName)}</span>
+                            <span className="whitespace-pre-wrap text-sam-fg">{fieldValueText(t, k, after[k], categoryName, lang, after)}</span>
                           </>
                         )}
                       </dd>

@@ -3,9 +3,12 @@
 /**
  * 「거래 내역」 `/admin/trade-flow` — 재감사 v2 F-1~F-7 · B-4 (docs/audit/admin-trade-market-audit-2026-12-02.md §4-4, 시안 「거래 내역」).
  * 한 줄 = 거래 1건(product_chats). 탭 = trade-deal-status.ts(진행 중·완료·분쟁·보관·전체) + 「구매자 없는 판매완료」(게시물 목록으로).
- * URL: tab · postId/productChatId(딥링크) · panel=complete(옛 주소 → 완료 탭) · q(글 제목) · from/to(판매자 완료 PHT 날짜)
+ * URL: tab · stage(awaiting_buyer = 진행 중 › 구매자 확정 대기, 최종 감사 M3) · postId/productChatId(딥링크)
+ *      · panel=complete(옛 거래 완료 화면 주소 → 구매자 확정 대기) · q(글 제목) · from/to(판매자 완료 PHT 날짜)
  *      · seller · buyer · categoryId · page · size.
- * 조치: 완료 확정(판매자 완료·분쟁) · 거래 되돌리기(후기는 숨김) · 채팅방 · 신고 보기 — 사유 필수 + 확인 창.
+ * 조치: 완료 확정(판매자 완료·분쟁) · 거래 되돌리기(대상 거래만 · 후기는 원본을 운영 기록에 남기고 삭제 — 화면에서 복구 불가,
+ *       최종 감사 D3·D4) · 채팅방 · 신고 보기 — 사유 필수 + 확인 창. 되돌리기 버튼은 서버가 받는 상태만(D18).
+ * 신뢰 기록 = trust_events(거래 영역, D14). 상태·후기 라벨 = trade-deal-flow-labels.ts(D6·U1·U3).
  */
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
@@ -21,11 +24,23 @@ import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { parseAdminTradeFlowDeepLink } from "@/lib/admin-products/admin-trade-deep-link";
 import { TRADE_DEAL_TABS, type TradeDealTab } from "@/lib/admin/trade-admin/trade-deal-status";
 import {
+  TRADE_DEAL_ACTION_ERROR_KEYS,
   TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS,
+  TRADE_DEAL_AWAITING_BUYER_STAGE,
   adminTradeDealChatHref,
   adminTradeDealReportsHref,
+  isTradeDealRevertable,
+  resolveTradeDealStage,
   resolveTradeDealTab,
 } from "@/lib/admin/trade-flow/trade-deal-links";
+import {
+  TRADE_REVIEW_ROLE_LABEL_KEYS,
+  TRADE_REVIEW_TYPE_LABEL_KEYS,
+  TRADE_TRUST_DIRECTION_LABEL_KEYS,
+  TRADE_TRUST_EVENT_TYPE_LABEL_KEYS,
+  TRADE_TRUST_STATUS_LABEL_KEYS,
+  tradeDealFlowStatusLabelKey,
+} from "@/lib/admin/trade-admin/trade-deal-flow-labels";
 import { ADMIN_LIST_QUERY_DEFAULT_SIZE, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import {
   COMMUNITY_TD,
@@ -61,11 +76,12 @@ type DealRow = {
   reportTargetId?: string | null;
   reportCount: number | null;
 };
-type RepLog = {
+type TrustEvent = {
   id: string;
   user: Member;
-  sourceType: string;
-  delta: number;
+  eventType: string;
+  direction: string;
+  adjustment: number | null;
   status: string;
   reason: string | null;
   createdAt: string;
@@ -76,11 +92,13 @@ type DealResponse = {
   sessions?: DealRow[];
   sessionsTotal?: number;
   counts?: Partial<Record<TradeDealTab, number>>;
+  awaitingBuyerCount?: number;
   categories?: { id: string; name: string }[];
   soldNoBuyerCount?: number | null;
   memberMatchCapped?: boolean;
-  reputationLogs?: RepLog[];
-  logsTotal?: number;
+  postMatchCapped?: boolean;
+  trustEvents?: TrustEvent[];
+  trustEventsTotal?: number;
 };
 
 const LIST_EXTRAS = ["seller", "buyer", "categoryId"] as const;
@@ -93,16 +111,6 @@ const TAB_KEYS: Record<TradeDealTab, MessageKey> = {
   all: "admin_trade_v2_c_tab_all",
 };
 
-const FLOW_STATUS_KEYS: Record<string, MessageKey> = {
-  chatting: "admin_trade_flow_status_chatting",
-  seller_marked_done: "admin_trade_flow_status_seller_marked_done",
-  buyer_confirmed: "admin_trade_flow_status_buyer_confirmed",
-  review_pending: "admin_trade_flow_status_review_pending",
-  review_completed: "admin_trade_flow_status_review_completed",
-  dispute: "admin_trade_flow_status_dispute",
-  cancelled: "admin_trade_flow_status_cancelled",
-  archived: "admin_trade_flow_status_archived",
-};
 const FLOW_TONE: Record<string, AdminTone> = {
   chatting: "neutral",
   seller_marked_done: "waiting",
@@ -111,27 +119,6 @@ const FLOW_TONE: Record<string, AdminTone> = {
   dispute: "danger",
   archived: "neutral",
 };
-const REVIEW_TYPE_KEYS: Record<string, MessageKey> = {
-  good: "admin_trade_flow_review_good",
-  normal: "admin_trade_flow_review_normal",
-  bad: "admin_trade_flow_review_bad",
-};
-const REVIEW_ROLE_KEYS: Record<string, MessageKey> = {
-  buyer_to_seller: "admin_trade_flow_review_role_buyer_seller",
-  seller_to_buyer: "admin_trade_flow_review_role_seller_buyer",
-};
-const REP_SOURCE_KEYS: Record<string, MessageKey> = {
-  trade_complete: "admin_trade_rep_source_trade_complete",
-  review: "admin_trade_rep_source_review",
-  admin_adjust: "admin_trade_rep_source_admin_adjust",
-  dispute_hold: "admin_trade_rep_source_dispute_hold",
-  report: "admin_trade_rep_source_report",
-};
-const REP_STATUS_KEYS: Record<string, MessageKey> = {
-  applied: "admin_trade_rep_status_applied",
-  held: "admin_trade_rep_status_held",
-};
-
 const CONFIRMABLE = new Set(TRADE_DEAL_ADMIN_CONFIRMABLE_FLOWS);
 
 type LogPage = { page: number; size: AdminListPageSize };
@@ -144,6 +131,8 @@ export function AdminTradeFlowPage() {
   const sp = useSearchParams();
   const lq = useCommunityListQuery({ extras: LIST_EXTRAS });
   const tab = resolveTradeDealTab(sp);
+  /** 「진행 중」 안 「구매자 확정 대기」 (옛 /admin/chats/trade-complete 도 여기로) */
+  const stage = tab === "in_progress" ? resolveTradeDealStage(sp) : "";
   /** 대시보드 「새 거래 채팅」 카드 = 거래 채팅 시작 시각 기준 (기본 = 판매자 완료 시각) */
   const dateField = sp.get("dateField") === "created" ? "created" : "completed";
   const deep = useMemo(() => parseAdminTradeFlowDeepLink(sp), [sp]);
@@ -154,13 +143,14 @@ export function AdminTradeFlowPage() {
   const apiUrl = useMemo(() => {
     const p = lq.apiParams({ period: "dates" });
     p.set("tab", tab);
+    if (stage) p.set("stage", stage);
     if (deep.postId) p.set("postId", deep.postId);
     if (deep.productChatId) p.set("productChatId", deep.productChatId);
     if (dateField === "created") p.set("dateField", "created");
     p.set("logsLimit", String(logPage.size));
     p.set("logsOffset", String((logPage.page - 1) * logPage.size));
     return `/api/admin/trade-flow?${p.toString()}`;
-  }, [lq, tab, deep.postId, deep.productChatId, logPage, dateField]);
+  }, [lq, tab, stage, deep.postId, deep.productChatId, logPage, dateField]);
   const { state, reload } = useCommunityAdminJson<DealResponse>(apiUrl);
   const data = state.data;
   const rows = data?.sessions ?? [];
@@ -170,12 +160,25 @@ export function AdminTradeFlowPage() {
     const q = new URLSearchParams(sp.toString());
     q.set("tab", next);
     q.delete("panel");
+    q.delete("stage");
     q.delete("page");
+    router.replace(`${pathname}?${q.toString()}`, { scroll: false });
+  };
+  const setStage = (next: string) => {
+    const q = new URLSearchParams(sp.toString());
+    q.set("tab", "in_progress");
+    q.delete("panel");
+    q.delete("page");
+    if (next) q.set("stage", next);
+    else q.delete("stage");
     router.replace(`${pathname}?${q.toString()}`, { scroll: false });
   };
 
   const memberLabel = (m: Member) => (m.withdrawn ? t("admin_trade_v2_c_withdrawn_member") : m.label || "—");
-  const flowLabel = (v: string) => (FLOW_STATUS_KEYS[v] ? t(FLOW_STATUS_KEYS[v]) : t("admin_trade_label_unknown"));
+  const flowLabel = (v: string) => {
+    const key = tradeDealFlowStatusLabelKey(v);
+    return key ? t(key) : t("admin_trade_label_unknown");
+  };
   const labelOf = (map: Record<string, MessageKey>, v: string) => (v ? (map[v] ? t(map[v]) : t("admin_trade_label_unknown")) : "—");
 
   const runAction = useCallback(
@@ -206,13 +209,16 @@ export function AdminTradeFlowPage() {
         const json = await res.json().catch(() => ({}));
         if (!res.ok || !json.ok) {
           logAdminMutation(tag, "fail", { roomId: row.id, status: res.status });
+          const code = typeof json?.error === "string" ? json.error : "";
           setActionErr(
-            resolveAdminHttpErrorMessage(
-              res,
-              json,
-              t,
-              kind === "confirm" ? "admin_trade_completion_process_failed" : "admin_trade_flow_revert_failed"
-            )
+            TRADE_DEAL_ACTION_ERROR_KEYS[code]
+              ? t(TRADE_DEAL_ACTION_ERROR_KEYS[code])
+              : resolveAdminHttpErrorMessage(
+                  res,
+                  json,
+                  t,
+                  kind === "confirm" ? "admin_trade_completion_process_failed" : "admin_trade_flow_revert_failed"
+                )
           );
           return;
         }
@@ -231,7 +237,7 @@ export function AdminTradeFlowPage() {
 
   const counts = data?.counts ?? {};
   const categories = data?.categories ?? [];
-  const logs = data?.reputationLogs ?? [];
+  const logs = data?.trustEvents ?? [];
 
   return (
     <div className="space-y-4" data-admin>
@@ -255,6 +261,26 @@ export function AdminTradeFlowPage() {
                 value={tab}
                 onChange={setTab}
               />
+              {tab === "in_progress" ? (
+                <div className="mt-2" data-testid="admin-trade-deal-stage">
+                  <CommunityTabs
+                    tabs={[
+                      {
+                        value: "",
+                        label: t("admin_trade_v2_g_stage_all_in_progress"),
+                        count: state.status === "ok" ? counts.in_progress ?? 0 : null,
+                      },
+                      {
+                        value: TRADE_DEAL_AWAITING_BUYER_STAGE,
+                        label: t("admin_trade_v2_g_stage_awaiting_buyer"),
+                        count: state.status === "ok" ? data?.awaitingBuyerCount ?? 0 : null,
+                      },
+                    ]}
+                    value={stage}
+                    onChange={setStage}
+                  />
+                </div>
+              ) : null}
             </div>
             <Link
               href="/admin/posts-management?tab=sold&buyer=none"
@@ -301,6 +327,11 @@ export function AdminTradeFlowPage() {
             {data?.memberMatchCapped ? (
               <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-fg">
                 {t("admin_trade_v2_c_member_match_capped")}
+              </p>
+            ) : null}
+            {data?.postMatchCapped ? (
+              <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-fg">
+                {t("admin_trade_v2_g_post_match_capped")}
               </p>
             ) : null}
             {actionErr ? (
@@ -369,7 +400,7 @@ export function AdminTradeFlowPage() {
                       <ul className="space-y-0.5">
                         {r.reviews.map((rv, i) => (
                           <li key={i} className={rv.hidden ? "text-sam-muted line-through" : ""}>
-                            {labelOf(REVIEW_ROLE_KEYS, rv.role)} · {labelOf(REVIEW_TYPE_KEYS, rv.type)}
+                            {labelOf(TRADE_REVIEW_ROLE_LABEL_KEYS, rv.role)} · {labelOf(TRADE_REVIEW_TYPE_LABEL_KEYS, rv.type)}
                             {rv.hidden ? ` (${t("admin_trade_v2_c_review_hidden")})` : ""}
                           </li>
                         ))}
@@ -397,7 +428,7 @@ export function AdminTradeFlowPage() {
                           {t("admin_trade_v2_c_action_confirm")}
                         </AdminActionButton>
                       ) : null}
-                      {r.tradeFlowStatus !== "chatting" ? (
+                      {isTradeDealRevertable(r.tradeFlowStatus) ? (
                         <AdminActionButton
                           variant="danger"
                           size="sm"
@@ -470,9 +501,12 @@ export function AdminTradeFlowPage() {
                     </Link>
                   )}
                 </td>
-                <td className={COMMUNITY_TD}>{labelOf(REP_SOURCE_KEYS, l.sourceType)}</td>
-                <td className={`${COMMUNITY_TD} tabular-nums`}>{l.delta}</td>
-                <td className={COMMUNITY_TD}>{labelOf(REP_STATUS_KEYS, l.status)}</td>
+                <td className={COMMUNITY_TD}>{labelOf(TRADE_TRUST_EVENT_TYPE_LABEL_KEYS, l.eventType)}</td>
+                <td className={`${COMMUNITY_TD} tabular-nums`}>
+                  {labelOf(TRADE_TRUST_DIRECTION_LABEL_KEYS, l.direction)}
+                  {l.adjustment !== null ? ` (${l.adjustment > 0 ? "+" : ""}${l.adjustment})` : ""}
+                </td>
+                <td className={COMMUNITY_TD}>{labelOf(TRADE_TRUST_STATUS_LABEL_KEYS, l.status)}</td>
                 <td className={`${COMMUNITY_TD} max-w-[240px] truncate text-sam-muted`} title={l.reason ?? ""}>
                   {l.reason ?? "—"}
                 </td>
@@ -480,13 +514,13 @@ export function AdminTradeFlowPage() {
             ))}
           </CommunityTable>
         )}
-        {typeof data?.logsTotal === "number" && data.logsTotal > 0 ? (
+        {typeof data?.trustEventsTotal === "number" && data.trustEventsTotal > 0 ? (
           <div className="border-t border-sam-border-soft px-3 py-2">
             <AdminPagination
               ko={ko}
               page={logPage.page}
               size={logPage.size}
-              total={data.logsTotal}
+              total={data.trustEventsTotal}
               onPageChange={(page) => setLogPage((p) => ({ ...p, page }))}
               onSizeChange={(size) => setLogPage({ page: 1, size })}
               disabled={state.status === "loading"}

@@ -302,6 +302,28 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/delivery/settings": 6.0,
   /** 배달 거리 화면 매장 목록(가벼운 전용): 권한 2 + 매장 목록·수 1 = 3 (감사 C-3 · T-15) */
   "/api/admin/delivery/distance-stores": 3.0,
+  /**
+   * 어드민 마켓 최종 감사 §5 (2026-12-02 · 코드 계산, 운영 측정 전 — 7일 뒤 Vercel 값으로 내리기만).
+   * 마켓 대시보드: 권한 2 + 사전 조회 주제 1(판매완료 노출 기간 = 설정 공유 캐시) + 게시물 탭 13 + 홍보 집계 1 + 처리 대기·기간 12 +
+   * 분포 2 + 최근 조치 1 + 마켓 칸 15(분쟁 수·글 id 1 + 분쟁 글 제목 1 + 탈퇴 회원 노출 계산 열 1 + 판매완료 노출 2 + 이의신청 1 +
+   * 삭제 겹침 1 + 완료 1 + 구매자 없음 1 + 새 채팅 1 + 채팅 신고 DB 함수 1 + 신고 범위 4) = 47, 단계 약 11 → 3.
+   * 예전 약 56(같은 신고 합계 2 · 분쟁 수 따로 · 탈퇴 회원 판정 거래글 전체·profiles 읽기 · 채팅 신고 큐 페이지 최대 50).
+   * 기간 무관 값 60초 공유(설계 §5 「약 30」)는 이 값에 넣지 않았다.
+   */
+  "/api/admin/trade/overview": 47.0,
+  /** 거래 신고 목록: 권한 2 + 목록 1 + 탭 건수 4 + 위 탭 건수 2 + 거래글 0~1 + 회원 이름 1 = 10~11 · `counts=0`(회원 상세 옆 칸) = 4~5 (코드 계산, 운영 측정 전) */
+  "/api/admin/trade/reports": 11.0,
+  /* 아래 5개 = 다른 작업 묶음이 고치는 라우트 — 설계 §5 「수정 후」 값으로 등록 (코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만) */
+  /** 게시물 목록: 첫 화면 약 22 · 쪽·정렬 이동 약 10 (설계 §5) */
+  "/api/admin/trade/posts": 22.0,
+  /** 게시물 상세: 11~14 (판매자 회원 1번·완료 시각 같이, 설계 §5) */
+  "/api/admin/trade/posts/[id]": 14.0,
+  /** 거래 내역: 15~19 (신고 확인 1단계·회원 1번, 이름 거름 = DB 함수 1번, 설계 §5) */
+  "/api/admin/trade-flow": 19.0,
+  /** 후기 목록: 7~8 (빠진 글 한 번에·회원 1번, 설계 §5) */
+  "/api/admin/transaction-reviews": 8.0,
+  /** 회원 상세 거래 탭: 탭 열 때만 약 20 (설계 §5 — 안 연 탭은 부르지 않음) */
+  "/api/admin/trade/members/[id]/trade": 20.0,
   "/api/cron/stores-discovery-schedule-transitions": 1.8,
   "/api/community-messenger/store-profile-thumbnail": 2.0,
   "/api/community-messenger/relations/privacy-lists": 2.1,

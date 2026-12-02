@@ -28,9 +28,12 @@ export function isTradeDealTab(v: unknown): v is TradeDealTab {
  * `posts.seller_listing_state = 'completed'` 이고 `sold_buyer_id is null`.
  * 게시물 목록 거름 `buyer=none` 과 대시보드 카드가 같은 조건을 쓴다.
  */
-export const TRADE_POST_BUYER_FILTERS = ["set", "none"] as const;
+export const TRADE_POST_BUYER_FILTERS = ["set", "none", "dispute"] as const;
 export type TradePostBuyerFilter = (typeof TRADE_POST_BUYER_FILTERS)[number];
 
+/** 최종 감사 M1: 「분쟁」 = 판매완료 글 중 거래 채팅(`product_chats`)에 분쟁(`trade_flow_status = dispute`)이 있는 글 */
+export const TRADE_POST_DISPUTE_FLOW_STATUS = "dispute";
+
 export function parseTradePostBuyerFilter(v: unknown): TradePostBuyerFilter | null {
-  return v === "set" || v === "none" ? v : null;
+  return typeof v === "string" && (TRADE_POST_BUYER_FILTERS as readonly string[]).includes(v) ? (v as TradePostBuyerFilter) : null;
 }

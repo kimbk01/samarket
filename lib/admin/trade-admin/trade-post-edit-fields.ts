@@ -23,6 +23,18 @@ import type {
   ResolvedTradeComposition,
   TradeFieldDefinition,
 } from "@/lib/trade/category-form/types";
+import { getTradeOptionCatalog } from "@/lib/trade/category-form/option-catalogs";
+import {
+  HIRE_GENDER_OPTIONS,
+  HIRE_WEEKDAY_OPTIONS,
+  JOB_SEEKER_LANGUAGE_OPTIONS,
+  JOB_SEEKER_START_OPTIONS,
+  JOB_SEEKER_TIME_SLOT_OPTIONS,
+  JOB_SEEKER_VISA_OPTIONS,
+  PAY_TYPE_LABELS,
+} from "@/lib/jobs/form-options";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 
 /** 지역 칸(region·city·trade_lgu_id) 최대 길이 */
 export const ADMIN_TRADE_LOCATION_MAX_LENGTH = 80;
@@ -392,4 +404,153 @@ export function checkAdminTradeMetaPatch(
     if (!okType) return { ok: false, error: "invalid_meta_value", key: k };
   }
   return { ok: true };
+}
+
+/* ───────── 최종 감사 E5 · D12 — 수정 API 입력 검사 · 주제 변경 ───────── */
+
+export type AdminTradeScalarPatchCheck =
+  | { ok: true }
+  | {
+      ok: false;
+      error: "invalid_price" | "invalid_boolean" | "invalid_category" | "title_required" | "invalid_images" | "invalid_field";
+      key: string;
+    };
+
+/**
+ * 가격·체크·주제·제목·사진 칸 형식 — 틀리면 DB 형 변환 오류(500) 대신 400 (최종 감사 E5).
+ * 가격은 0 이상 숫자 또는 null(비우기), 체크 칸은 true/false, 주제는 uuid.
+ */
+export function checkAdminTradeScalarPatch(patch: Record<string, unknown>): AdminTradeScalarPatchCheck {
+  if ("price" in patch) {
+    const v = patch.price;
+    if (v !== null && (typeof v !== "number" || !Number.isFinite(v) || v < 0)) return { ok: false, error: "invalid_price", key: "price" };
+  }
+  for (const k of ["is_price_offer", "is_free_share"] as const) {
+    if (k in patch && typeof patch[k] !== "boolean") return { ok: false, error: "invalid_boolean", key: k };
+  }
+  if ("trade_category_id" in patch && (typeof patch.trade_category_id !== "string" || !communityAdminUuidOrNull(patch.trade_category_id))) {
+    return { ok: false, error: "invalid_category", key: "trade_category_id" };
+  }
+  if ("title" in patch && typeof patch.title !== "string") return { ok: false, error: "title_required", key: "title" };
+  if ("content" in patch && patch.content !== null && typeof patch.content !== "string") {
+    return { ok: false, error: "invalid_field", key: "content" };
+  }
+  if ("thumbnail_url" in patch && patch.thumbnail_url !== null && typeof patch.thumbnail_url !== "string") {
+    return { ok: false, error: "invalid_field", key: "thumbnail_url" };
+  }
+  if ("images" in patch && (!Array.isArray(patch.images) || patch.images.some((x) => typeof x !== "string"))) {
+    return { ok: false, error: "invalid_images", key: "images" };
+  }
+  return { ok: true };
+}
+
+/** 주제 칸 구성 → 거래 종류 (`posts.trade_type`) — 일자리 구성이면 job, 그 밖은 product (앱 일자리 목록 기준) */
+export function adminTradeTradeTypeForComposition(composition: ResolvedTradeComposition | null): "job" | "product" {
+  return composition?.profileId === "jobs" ? "job" : "product";
+}
+
+/**
+ * 주제를 바꿀 때 지울 칸 — 지금 글에 값이 있고, 옛 주제에서는 쓰던 칸인데 새 주제에는 없는 키 → null (최종 감사 D12).
+ * 옛 주제에도 없던 키(통화 등)는 건드리지 않는다.
+ */
+export function adminTradeStaleMetaClears(
+  currentMeta: unknown,
+  currentComposition: ResolvedTradeComposition | null,
+  nextComposition: ResolvedTradeComposition | null
+): Record<string, null> {
+  const meta = currentMeta && typeof currentMeta === "object" && !Array.isArray(currentMeta) ? (currentMeta as Record<string, unknown>) : {};
+  const oldKeys = new Set([...adminTradeAllowedMetaKeys(currentComposition), ...adminTradeClearOnlyMetaKeys(currentComposition)]);
+  const newKeys = new Set([...adminTradeAllowedMetaKeys(nextComposition), ...adminTradeClearOnlyMetaKeys(nextComposition)]);
+  const out: Record<string, null> = {};
+  for (const k of Object.keys(meta)) {
+    if (meta[k] == null) continue;
+    if (oldKeys.has(k) && !newKeys.has(k)) out[k] = null;
+  }
+  return out;
+}
+
+/* ───────── 최종 감사 E1 · E2 — 저장 값 → 화면 글 (영어 코드 노출 금지) ───────── */
+
+type AdminTradeJobOption = { readonly value: string; readonly labelKey: MessageKey };
+
+/** 일자리 조건부 칸의 선택지 표 — 고객 일자리 상세(`JobsExtendedDetailExtras`·`job-detail-format`)와 같은 표 */
+const ADMIN_TRADE_JOB_OPTION_SETS: Readonly<Record<string, readonly AdminTradeJobOption[]>> = {
+  seek_time_slots: JOB_SEEKER_TIME_SLOT_OPTIONS,
+  hire_work_time_slots: JOB_SEEKER_TIME_SLOT_OPTIONS,
+  seeker_languages: JOB_SEEKER_LANGUAGE_OPTIONS,
+  hire_languages: JOB_SEEKER_LANGUAGE_OPTIONS,
+  seeker_visa: JOB_SEEKER_VISA_OPTIONS,
+  seeker_start: JOB_SEEKER_START_OPTIONS,
+  hire_week_days_pipe: HIRE_WEEKDAY_OPTIONS,
+  hire_gender: HIRE_GENDER_OPTIONS,
+};
+
+/** 칸 정의(Field Library)의 선택 칸이면 그 선택지 표 id */
+function selectCatalogIdForMetaKey(key: string): string | undefined {
+  for (const def of Object.values(TRADE_FIELD_LIBRARY)) {
+    if (def.widget !== "select") continue;
+    if (metaKeysForCompositionFieldId(def.id).includes(key)) return def.optionCatalogId;
+  }
+  return undefined;
+}
+
+function splitTokens(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((x) => (x == null ? "" : String(x).trim())).filter(Boolean);
+  if (typeof value === "string") return value.split("|").map((x) => x.trim()).filter(Boolean);
+  if (typeof value === "number" && Number.isFinite(value)) return [String(value)];
+  return [];
+}
+
+/**
+ * 저장된 칸 값 → 화면 한 줄 — 일자리 선택지(morning·mon·male·tl …)·칸 정의 선택지는 이름으로,
+ * 예·아니오는 문구로, 장소(지도 값)는 표시 주소(display_line)로. 값이 없으면 null.
+ */
+export function adminTradeMetaValueDisplay(key: string, value: unknown, lang: "ko" | "en"): string | null {
+  if (value == null || value === "") return null;
+  if (typeof value === "boolean") return translate(lang, value ? "ui_jobs_value_yes" : "ui_jobs_value_no");
+  if (typeof value === "object" && !Array.isArray(value)) {
+    const o = value as Record<string, unknown>;
+    const line = [o.display_line, o.displayLine, o.name, o.address].find((x) => typeof x === "string" && x.trim());
+    return typeof line === "string" ? line.trim().replace(/\r?\n/g, " · ") : "—";
+  }
+  const jobSet = ADMIN_TRADE_JOB_OPTION_SETS[key];
+  if (jobSet) {
+    const parts = splitTokens(value).map((tok) => {
+      const opt = jobSet.find((o) => o.value === tok);
+      return opt ? translate(lang, opt.labelKey) : tok;
+    });
+    return parts.length ? parts.join(", ") : null;
+  }
+  if (key === "pay_type" && typeof value === "string" && PAY_TYPE_LABELS[value]) return translate(lang, PAY_TYPE_LABELS[value]);
+  const catalog = getTradeOptionCatalog(selectCatalogIdForMetaKey(key));
+  if (catalog.length > 0 && (typeof value === "string" || typeof value === "number")) {
+    const hit = catalog.find((o) => o.value === String(value));
+    if (hit) return lang === "en" ? hit.labelEn : hit.labelKo;
+  }
+  const text = adminTradeClearOnlyValueText(value);
+  return text && text.kind === "text" ? text.text : null;
+}
+
+/** 시·군 id → 이름 (앱 목록 지역 표). 표에 없으면 null */
+export function adminTradeLguDisplayName(lguId: string | null | undefined): string | null {
+  const id = String(lguId ?? "").trim();
+  if (!id) return null;
+  const alias = resolveCanonicalToLegacyProductAlias(id);
+  const def = getTradeLguCityDef(alias ?? id);
+  return def && def.displayName !== (alias ?? id) ? def.displayName : null;
+}
+
+/** 지역 id → 이름 · 동네 id → 이름 (고객 글쓰기 지역 표 `REGIONS`). 표에 없으면 null */
+export function adminTradeRegionDisplayName(regionId: string | null | undefined): string | null {
+  return REGIONS.find((r) => r.id === regionId)?.name ?? null;
+}
+export function adminTradeCityDisplayName(regionId: string | null | undefined, cityId: string | null | undefined): string | null {
+  const region = REGIONS.find((r) => r.id === regionId);
+  const inRegion = region?.cities.find((c) => c.id === cityId);
+  if (inRegion) return inRegion.name;
+  for (const r of REGIONS) {
+    const c = r.cities.find((x) => x.id === cityId);
+    if (c) return c.name;
+  }
+  return null;
 }

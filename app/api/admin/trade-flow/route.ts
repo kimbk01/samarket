@@ -19,6 +19,7 @@ const PARAM_KEYS = [
   "buyer",
   "categoryId",
   "q",
+  "stage",
   "logsLimit",
   "logsOffset",
 ] as const;
@@ -26,7 +27,8 @@ const PARAM_KEYS = [
 /**
  * 「거래 내역」 목록 — 재감사 v2 F-1·F-2·F-3·F-6 (docs/audit/admin-trade-market-audit-2026-12-02.md §4-4).
  * 한 줄 = product_chats 1행 · 탭(진행 중·완료·분쟁·보관·전체) 서버 건수 · 거름(기간·판매자·구매자·주제·제목) · 서버 페이지.
- * 응답: `{ ok, tab, sessions, sessionsTotal, counts, limit, offset, categories, memberMatchCapped, reputationLogs, logsTotal }`.
+ * 응답: `{ ok, tab, stage, sessions, sessionsTotal, counts, awaitingBuyerCount, limit, offset, categories, memberMatchCapped,
+ *   postMatchCapped, trustEvents, trustEventsTotal }` — 최종 감사 M3(stage=awaiting_buyer)·D14(trust_events)·B4·B5.
  * 거래 후기 목록은 이 화면에서 뺐다(F-6 — 「거래 후기」 한 곳).
  * 서비스 롤만 사용 (D-40: 익명 키 대체 조회 없음) — 게이트가 서비스 클라이언트를 준다.
  */

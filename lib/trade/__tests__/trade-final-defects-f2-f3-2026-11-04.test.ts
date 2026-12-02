@@ -129,8 +129,6 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
     ];
     const found = files.filter((f) => writes.some((r) => r.test(src(f)))).sort();
     const handled = [
-      "app/api/admin/posts/[postId]/status/route.ts",
-      "app/api/admin/posts/[postId]/trade-override/route.ts",
       "app/api/admin/posts/bulk-delete/route.ts",
       "app/api/admin/trade/posts/[id]/moderation/route.ts",
       "app/api/posts/[postId]/owner-delete/route.ts",
@@ -140,6 +138,10 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
     ];
     const notVisibility = [
       "app/api/admin/chat/report-queue/action/route.ts", // 거래 신고 종결만 — hidePost: false 고정(글 숨김 없음)
+      // 최종 감사 U4: 판매 단계 DB 함수 호출 공용 도우미 — 숨김이 생기는 판매 취소는 호출한 trade-override 가 방송(아래 확인)
+      "lib/admin/trade-admin/trade-sold-buyer.ts",
+      // 최종 감사 D5: 거래 되돌리기 = 판매 단계만 판매중으로(p_action null — 노출 안 바뀜)
+      "app/api/admin/trade-flow/revert/route.ts",
     ];
     const reportedOnly = [
       "lib/admin/prelaunch-reset/execute.ts", // 출시 전 초기화 — 승인 범위 밖 · 보고만 (2026-11-04)
@@ -149,5 +151,9 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
       expect(src(f), f).toMatch(/publishTradeListingVisibility|syncTradeRoomItemStateLabels/);
     }
     expect(src("app/api/admin/chat/report-queue/action/route.ts")).toContain("hidePost: false,");
+    // 판매 취소(노출 중이면 관리자 숨김)는 도우미를 부른 뒤 방송한다 · 판매 단계 정정(/status)은 노출을 바꾸지 않는다(D2)
+    expect(src("app/api/admin/posts/[postId]/trade-override/route.ts")).toContain("callTradePostSetStage");
+    expect(src("app/api/admin/posts/[postId]/trade-override/route.ts")).toMatch(/publishTradeListingVisibility\(id, false, "admin_hidden"\)/);
+    expect(src("app/api/admin/posts/[postId]/status/route.ts")).not.toMatch(/admin_trade_post_moderate|moderation_state/);
   });
 });

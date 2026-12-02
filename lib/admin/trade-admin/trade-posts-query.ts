@@ -11,8 +11,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildTradePostsStatusAndTradeCategoryOnlyAndFilter } from "@/lib/posts/trade-posts-category-filter";
 import { resolveTradeSoldVisibleWindow } from "@/lib/trade/marketplace/sold-visible-window.server";
-import { loadTradeWithdrawnSellerIds } from "@/lib/admin/trade-admin/trade-withdrawn-sellers";
-import { parseTradePostBuyerFilter, type TradePostBuyerFilter } from "@/lib/admin/trade-admin/trade-deal-status";
+import {
+  parseTradePostBuyerFilter,
+  TRADE_POST_DISPUTE_FLOW_STATUS,
+  type TradePostBuyerFilter,
+} from "@/lib/admin/trade-admin/trade-deal-status";
 import { applyPostgrestAndGroup } from "@/lib/posts/apply-postgrest-and-group";
 import {
   escapeAdminIlike,
@@ -43,7 +46,7 @@ export type TradePostsFilter = {
   toIso?: string | null;
   priceMin?: number | null;
   priceMax?: number | null;
-  /** 재감사 v2 B-5: 거래완료 구매자 거름 — set = 구매자 확정 · none = 구매자 없는 판매완료 (`trade-deal-status`) */
+  /** 재감사 v2 B-5: 거래완료 구매자 거름 — set = 구매자 확정 · none = 구매자 없는 판매완료 · dispute = 분쟁 거래 있음(M1) (`trade-deal-status`) */
   buyer?: TradePostBuyerFilter | null;
   /** 재감사 v2 B-5: 구매자(`sold_buyer_id`) */
   buyerId?: string | null;
@@ -96,11 +99,17 @@ export type TradePostsContext = {
   allTradeCategoryIds: string[];
   /** lguId 필터 → 레거시 region/city 매핑 */
   legacyLguPairs: { regionId: string; cityIds: string[] }[];
-  /** 「탈퇴 회원 글」 판매자 id (B-1). 없으면(직접 만든 ctx) 빈 목록으로 본다 */
-  withdrawnSellerIds?: string[];
+  /** 거름 「분쟁」(M1)일 때만 — 분쟁 거래가 있는 글 id */
+  disputePostIds?: string[];
   /** 「앱 노출」 판매완료 노출 기간 시작 시각 (D-3). 없으면 판매완료를 앱 노출에서 뺀다(예전 식) */
   soldVisibleSinceIso?: string | null;
 };
+
+/** 탈퇴 판매자 글 = DB 계산 열 (최종 감사 B1, 마이그레이션 20271202260000) — 탭 거름·목록 배지·상세가 같이 쓴다 */
+export const TRADE_POST_SELLER_WITHDRAWN_COLUMN = "admin_post_seller_withdrawn";
+
+/** 분쟁 글 id 사전 조회 상한 — 운영 분쟁 거래 1건(2026-12-02). 넘치면 오류로 돌려 잘린 목록을 보이지 않는다 */
+const DISPUTE_POST_LIMIT = 1000;
 
 /**
  * 「신고 접수」 탭 조건 = DB 계산 열 (PostgREST computed field, 마이그레이션 20270601150000).
@@ -111,7 +120,12 @@ export const TRADE_POST_HAS_OPEN_REPORT_COLUMN = "admin_trade_post_has_open_repo
 
 export async function loadTradePostsContext(
   sb: SupabaseClient,
-  opts: { lguId?: string | null } = {}
+  opts: {
+    lguId?: string | null;
+    buyer?: TradePostBuyerFilter | null;
+    /** false = 판매완료 노출 기간을 읽지 않는다 (「앱 노출」 탭을 세지 않는 호출부 — 메인 대시보드). 기본 true */
+    soldWindow?: boolean;
+  } = {}
 ): Promise<{ ok: true; ctx: TradePostsContext } | { ok: false; error: string }> {
   const { data: cats, error: cErr } = await sb.from("categories").select("id, is_active").eq("type", "trade");
   if (cErr) return { ok: false, error: cErr.message };
@@ -133,11 +147,11 @@ export async function loadTradePostsContext(
     for (const [regionId, cityIds] of byRegion) legacyLguPairs.push({ regionId, cityIds });
   }
 
-  const [withdrawn, soldWindow] = await Promise.all([
-    loadTradeWithdrawnSellerIds(sb),
-    resolveTradeSoldVisibleWindow().catch(() => null),
+  const [soldWindow, dispute] = await Promise.all([
+    opts.soldWindow === false ? Promise.resolve(null) : resolveTradeSoldVisibleWindow().catch(() => null),
+    opts.buyer === "dispute" ? loadTradeDisputePostIds(sb) : Promise.resolve(null),
   ]);
-  if (!withdrawn.ok) return { ok: false, error: withdrawn.error };
+  if (dispute && !dispute.ok) return { ok: false, error: dispute.error };
 
   return {
     ok: true,
@@ -145,10 +159,25 @@ export async function loadTradePostsContext(
       activeTradeCategoryIds: rows.filter((r) => r.is_active !== false).map((r) => r.id),
       allTradeCategoryIds: rows.map((r) => r.id),
       legacyLguPairs,
-      withdrawnSellerIds: withdrawn.ids,
       soldVisibleSinceIso: soldWindow?.sinceIso ?? null,
+      ...(dispute?.ok ? { disputePostIds: dispute.ids } : {}),
     },
   };
+}
+
+/** 분쟁 거래(`product_chats.trade_flow_status = dispute`)가 있는 글 id — 거름 「분쟁」(M1) */
+async function loadTradeDisputePostIds(
+  sb: SupabaseClient
+): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
+  const { data, error } = await (sb as Q)
+    .from("product_chats")
+    .select("post_id")
+    .eq("trade_flow_status", TRADE_POST_DISPUTE_FLOW_STATUS)
+    .limit(DISPUTE_POST_LIMIT + 1);
+  if (error) return { ok: false, error: String(error.message ?? error) };
+  const rows = (data ?? []) as { post_id: string | null }[];
+  if (rows.length > DISPUTE_POST_LIMIT) return { ok: false, error: "dispute_list_too_large" };
+  return { ok: true, ids: [...new Set(rows.map((r) => r.post_id).filter((x): x is string => Boolean(x)))] };
 }
 
 /**
@@ -223,13 +252,17 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
       b = b.eq(TRADE_POST_HAS_OPEN_REPORT_COLUMN, true);
       break;
     case "unclassified":
-      groups.push(`or(trade_category_id.is.null,trade_category_id.not.in.(${csv(ctx.activeTradeCategoryIds)}))`);
+      // 최종 감사 E7: 「비활성 주제」 = 주제가 있고 그 주제가 꺼진 글 (주제 없는 글은 no_topic 탭)
+      b = b.not("trade_category_id", "is", null);
+      groups.push(`trade_category_id.not.in.(${csv(ctx.activeTradeCategoryIds)})`);
       break;
-    case "withdrawn": {
-      const ids = ctx.withdrawnSellerIds ?? [];
-      b = ids.length ? b.in("user_id", ids) : b.eq("id", NONE_ID);
+    case "no_topic":
+      b = b.is("trade_category_id", null);
       break;
-    }
+    case "withdrawn":
+      // 최종 감사 B1·B6: DB 계산 열 조건 1개 (예전: 거래글 전체를 읽어 만든 판매자 id 목록)
+      b = b.eq(TRADE_POST_SELLER_WITHDRAWN_COLUMN, true);
+      break;
   }
 
   const term = sanitizeAdminListSearch(f.q);
@@ -245,6 +278,11 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
   if (f.shown) b = applyNotHidden(b);
   if (f.buyer === "set") b = b.eq("seller_listing_state", "completed").not("sold_buyer_id", "is", null);
   if (f.buyer === "none") b = b.eq("seller_listing_state", "completed").is("sold_buyer_id", null);
+  if (f.buyer === "dispute") {
+    const ids = ctx.disputePostIds ?? [];
+    b = b.eq("seller_listing_state", "completed");
+    b = ids.length ? b.in("id", ids) : b.eq("id", NONE_ID);
+  }
   if (f.categoryId) b = b.eq("trade_category_id", f.categoryId);
   if (f.tradeType) b = b.eq("trade_type", f.tradeType);
   if (f.fromIso) b = b.gte("created_at", f.fromIso);
@@ -303,6 +341,7 @@ export async function countTradePosts(
 export const TRADE_ADMIN_POST_LIST_SELECT =
   "id, user_id, title, price, is_free_share, is_price_offer, status, seller_listing_state, moderation_state, owner_state, " +
   "moderation_reason, moderation_at, thumbnail_url, images, region, city, trade_lgu_id, trade_category_id, trade_type, " +
+  `${TRADE_POST_SELLER_WITHDRAWN_COLUMN}, ` +
   "view_count, favorite_count, sold_buyer_id, reserved_buyer_id, sold_at, created_at, updated_at, meta";
 /* 재감사 v2: `posts.chat_count` 는 실제 거래 채팅 수와 다르다(233건 중 188건) — 목록은 `product_chats` 로 센다(B-2).
  * `meta` 전체 = 가격 없는 부동산·렌터카·일자리 글의 주제별 가격(P-2) · 통화(meta.currency) */
@@ -334,6 +373,8 @@ export type TradePostChatStats = {
 
 const CHAT_STATS_CHUNK = 100;
 const CHAT_STATS_PAGE = 1000;
+/** 끝없는 반복 방지(최종 감사 §6) — 글 100개당 거래 채팅 2만 행을 넘으면 오류(null)로 본다 */
+export const CHAT_STATS_MAX_PAGES = 20;
 
 /**
  * 쪽(page)의 글 id 들 → 거래 채팅 집계. `.in(post_id)` 로 읽어 서버에서 센다 (DB 함수 없음).
@@ -348,9 +389,11 @@ export async function loadTradePostChatStats(
   for (const id of ids) out.set(id, { chatCount: 0, hasDispute: false, sellerCompletedAtByBuyer: new Map() });
   for (let i = 0; i < ids.length; i += CHAT_STATS_CHUNK) {
     const part = ids.slice(i, i + CHAT_STATS_CHUNK);
-    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 끝까지 읽는다 (재검토 7).
+    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 읽는다 (재검토 7) — 상한 CHAT_STATS_MAX_PAGES 쪽.
     const rows: Record<string, unknown>[] = [];
-    for (let from = 0; ; from += CHAT_STATS_PAGE) {
+    let complete = false;
+    for (let page = 0; page < CHAT_STATS_MAX_PAGES; page += 1) {
+      const from = page * CHAT_STATS_PAGE;
       const { data, error } = await (sb as Q)
         .from("product_chats")
         .select("id, post_id, buyer_id, trade_flow_status, seller_completed_at")
@@ -360,7 +403,14 @@ export async function loadTradePostChatStats(
       if (error) return null;
       const got = (data ?? []) as Record<string, unknown>[];
       rows.push(...got);
-      if (got.length < CHAT_STATS_PAGE) break;
+      if (got.length < CHAT_STATS_PAGE) {
+        complete = true;
+        break;
+      }
+    }
+    if (!complete) {
+      console.error("[trade-admin] loadTradePostChatStats: page cap reached", { posts: part.length });
+      return null;
     }
     for (const r of rows as {
       post_id: string | null;

@@ -71,6 +71,7 @@ vi.mock("@/lib/admin-community/member-identity", async (importOriginal) => ({
 }));
 vi.mock("@/lib/admin/trade-admin/trade-posts-query", () => ({
   loadTradePostsContext: async () => ({ ok: false, error: "ctx_off" }),
+  TRADE_POST_SELLER_WITHDRAWN_COLUMN: "admin_post_seller_withdrawn",
   parseTradePostsFilter: () => ({ ok: true, filter: {} }),
   countTradePosts: async () => null,
   buildTradeAppVisibleAndGroups: () => ["status.neq.hidden"],
@@ -99,7 +100,6 @@ const req = (p: string, params: Record<string, string> = {}) =>
 const targetTypesOf = (c: Call): string[] => (c.filters.find((f) => f[0] === "in" && f[1] === "target_type")?.[2] as string[] | undefined) ?? [];
 
 const PERIOD = { fromIso: "2026-11-25T16:00:00.000Z", toIso: "2026-12-02T16:00:00.000Z", fromDate: "2026-11-26", toDate: "2026-12-02" };
-const WITHDRAWN = "11111111-1111-4111-8111-111111111111";
 const ALIVE = "22222222-2222-4222-8222-222222222222";
 
 beforeEach(() => {
@@ -159,8 +159,8 @@ describe("R-1 · 마켓 신고 범위 (trade-report-scope)", () => {
 describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
   it("처리 대기 신고·기간 신고 숫자 = 마켓 범위 · 분쟁·탈퇴 회원 노출 글·이의신청·완료·구매자 없음·새 거래 채팅", async () => {
     handler = (c) => {
-      if (c.table === "posts" && !c.selectOpts?.head) return { data: [{ user_id: WITHDRAWN }, { user_id: ALIVE }], error: null };
-      if (c.table === "profiles") return { data: [{ id: ALIVE }], error: null };
+      // 최종 감사 B1: 탈퇴 회원 노출 글 = 계산 열 거름 1번(count + 제목 3줄) — 판매자 id 목록·profiles 읽기 없음
+      if (c.table === "posts" && c.filters.some((f) => f[1] === "admin_post_seller_withdrawn")) return { data: [], error: null, count: 2 };
       if (c.table === "categories") return { data: [{ name: "환전거래" }], error: null };
       if (c.table === "product_chats") {
         const flow = c.filters.find((f) => f[1] === "trade_flow_status")?.[2] as string[] | undefined;
@@ -181,10 +181,11 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
     const o = await loadTradeOverview(fakeSb as any, PERIOD);
 
     const reports = calls.filter((c) => c.table === "reports");
-    // 합계 3개(처리 대기 · 기간 접수 · 기간 처리) + 탭별 나눔 4개(처리 대기·기간 접수 × 거래글·회원) — 모두 마켓 범위 안
-    expect(reports).toHaveLength(7);
+    // 최종 감사 §5: 합계는 기간 처리 1개만 직접 — 처리 대기·기간 접수 합계 = 탭별 나눔(거래글·회원, 겹치지 않음) 합.
+    // 탭별 나눔 4개(처리 대기·기간 접수 × 거래글·회원) — 모두 마켓 범위 안
+    expect(reports).toHaveLength(5);
     const scopes = reports.map((c) => targetTypesOf(c).join(","));
-    expect(scopes.filter((x) => x === "product,post,user")).toHaveLength(3);
+    expect(scopes.filter((x) => x === "product,post,user")).toHaveLength(1);
     expect(scopes.filter((x) => x === "product,post")).toHaveLength(2);
     expect(scopes.filter((x) => x === "user")).toHaveLength(2);
     for (const c of reports) expect(targetTypesOf(c).every((t) => ["product", "post", "user"].includes(t))).toBe(true);
@@ -201,15 +202,16 @@ describe("D-1 · D-2 · D-4 · D-6 — 마켓 대시보드 집계", () => {
       inactiveCategoryNames: ["환전거래"],
     });
 
-    // 탈퇴 회원 노출 글 = 프로필 없는 판매자만 · 관리자 노출 + 판매자 노출
-    const withdrawn = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "user_id"))!;
+    // 탈퇴 회원 노출 글 = 탈퇴 판매자(DB 계산 열) · 관리자 노출 + 판매자 노출
+    const withdrawn = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "admin_post_seller_withdrawn"))!;
     expect(withdrawn.filters).toEqual(
       expect.arrayContaining([
         ["eq", "moderation_state", "visible"],
         ["eq", "owner_state", "none"],
-        ["in", "user_id", [WITHDRAWN]],
+        ["eq", "admin_post_seller_withdrawn", true],
       ])
     );
+    expect(calls.some((c) => c.table === "profiles")).toBe(false);
     // 사전 조회(ctx)가 없으면 판매완료 노출 숫자 둘 다 「확인 불가」 — 주제 조건 없는 숫자로 대신 세지 않는다 (재검토 2-6)
     expect(calls.some((c) => c.table === "posts" && c.filters.some((f) => f[1] === "status" && f[2] === "sold"))).toBe(false);
     // 이의신청 = 거래 문의 범위 + 이의신청 조건 + 처리 대기 탭
@@ -268,7 +270,8 @@ describe("R-5 · U-4 · X-2 · G-6 — 주소 넘김·링크", () => {
   it("G-5·G-6 구조 확인: 거래 활동 제한은 ?status= 별칭 · 문의 화면 거래 링크는 마켓·광고 새 주소", () => {
     expect(read("components/admin/trade/restrictions/TradeRestrictionsPage.tsx")).toContain('qs.get("tab") || qs.get("status")');
     const support = read("components/admin/community/support/AdminCommunitySupportPage.tsx");
-    expect(support).toContain("`/admin/chats/trade?q=${enc}`");
+    // 최종 감사 L7: 거래 채팅방 = 그 방 상세(roomId)
+    expect(support).toContain("`/admin/chats/trade?roomId=${enc}`");
     expect(support).toContain('"/admin/advertising/ads?group=promotion&domain=trade"');
     expect(support).not.toContain("/admin/chats?type=trade");
   });
