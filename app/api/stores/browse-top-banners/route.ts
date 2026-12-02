@@ -5,6 +5,7 @@ import {
   type PhysicalBannerResolvedSlide,
 } from "@/lib/stores/load-delivery-ad-physical-banners";
 import { issueEligibleDeliveryAdExposure } from "@/lib/stores/advertising/delivery-ad-exposure-token";
+import { deliveryBannerClickDestination } from "@/lib/stores/advertising/delivery-banner-serving";
 import { STAGE2_BROWSE_BANNER_FALLBACK_POOL } from "@/lib/stores/advertising/delivery-ad-stage2-surface-contract";
 import {
   buildStoreBrowseTopBannersCacheKey,
@@ -48,7 +49,8 @@ type BrowseTopBannersCachedBody =
 function withFreshExposureTokens(slides: readonly BrowseTopBannerSlide[]): BrowseTopBannerSlide[] {
   return slides.map((slide) => {
     const storeId = slide.storeId ? String(slide.storeId) : null;
-    // D-28: 매장 없는 운영자 자체 배너도 노출 토큰을 발급한다(store_id NULL · 클릭은 기록 안 됨)
+    // D-28: 매장 없는 운영자 자체 배너도 노출 토큰을 발급한다(store_id NULL)
+    // 광고 감사 2026-12-01: 클릭 목적지 = 로더와 같은 공용 함수 (매장 없으면 internal_path · 예전: 빈 문자열 → 클릭 실패)
     const token = issueEligibleDeliveryAdExposure({
       campaignId: slide.id,
       productKind: "banner",
@@ -57,8 +59,7 @@ function withFreshExposureTokens(slides: readonly BrowseTopBannerSlide[]): Brows
       storeId,
       surface: slide.inventoryKey,
       placementIndex: Number(slide.sortOrder) || 0,
-      destinationType: "store_detail",
-      destinationId: storeId ?? "",
+      ...deliveryBannerClickDestination(storeId),
       preview: false,
     }).token;
     return { ...slide, exposureToken: token };

@@ -66,13 +66,17 @@ describe("1) 매장 없는 운영 배너 클릭 기록", () => {
     expect(args.p_store_id).toBeNull();
   });
 
-  it("앱 로더 2곳이 공용 목적지 함수를 쓴다 (구조 확인)", () => {
+  it("앱 로더 2곳·업종 상단 라우트가 공용 목적지 함수를 쓴다 (구조 확인)", () => {
     for (const f of ["lib/stores/load-store-banner-ad-campaigns.ts", "lib/stores/load-delivery-ad-physical-banners.ts"]) {
       const src = readFileSync(join(process.cwd(), f), "utf8");
       expect(src).toContain("...deliveryBannerClickDestination(storeId)");
       expect(src).not.toContain('destinationId: storeId ?? ""');
       expect(src).toContain("isDeliveryBannerEventBlocked(");
     }
+    // 업종 상단: 캐시 슬라이드에 토큰을 다시 발급하는 라우트도 같은 함수 (재감사 지적 — 예전 고정 store_detail + "")
+    const route = readFileSync(join(process.cwd(), "app/api/stores/browse-top-banners/route.ts"), "utf8");
+    expect(route).toContain("...deliveryBannerClickDestination(storeId)");
+    expect(route).not.toContain('destinationId: storeId ?? ""');
   });
 
   it("DB: internal_path 허용 + 목적지 id 없음, 매장 목적지는 id 필수 그대로 (구조 확인)", () => {
@@ -121,17 +125,26 @@ describe("3) 어드민 노출 막힘 이유 (앱 로더와 같은 기준)", () =
     status: "live",
     storeId: "s1",
     ctaHref: "/stores/s1",
+    startAt: "2026-11-30T00:00:00.000Z",
     eligibleStoreIds: new Set(["s1"]),
-    blockedEventIds: new Set<string>(),
+    events: { ids: [] as string[], rows: new Map(), failed: false },
+    nowMs: NOW,
   };
+  const evRow = (startsAt: string, endsAt: string) => ({ status: "published", startsAt, endsAt, archivedAt: null });
   it("매장이 비공개·승인 아님 → store_not_eligible — 예전: 「노출 중」만 보임", () => {
     expect(deliveryServingBlockOf({ ...base, eligibleStoreIds: new Set() })).toBe("store_not_eligible");
     expect(deliveryServingBlockOf({ ...base, kind: "delivery_sponsored", eligibleStoreIds: new Set() })).toBe("store_not_eligible");
   });
   it("연결 이벤트 끝남 → event_unavailable", () => {
-    expect(deliveryServingBlockOf({ ...base, storeId: null, ctaHref: `/events/${EV_ENDED}`, blockedEventIds: new Set([EV_ENDED]) })).toBe(
-      "event_unavailable"
-    );
+    const events = { ids: [EV_ENDED], rows: new Map([[EV_ENDED, evRow("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z")]]), failed: false };
+    expect(deliveryServingBlockOf({ ...base, storeId: null, ctaHref: `/events/${EV_ENDED}`, events })).toBe("event_unavailable");
+  });
+  it("예약 배너는 배너 시작 시각으로 판정 — 같은 날 시작하는 이벤트를 오판하지 않는다 (재감사 지적)", () => {
+    const events = { ids: [EV_LIVE], rows: new Map([[EV_LIVE, evRow("2026-12-10T00:00:00Z", "2026-12-20T00:00:00Z")]]), failed: false };
+    const sched = { ...base, storeId: null, status: "scheduled", ctaHref: `/events/${EV_LIVE}`, events };
+    expect(deliveryServingBlockOf({ ...sched, startAt: "2026-12-10T00:00:00Z" })).toBeNull();
+    expect(deliveryServingBlockOf({ ...sched, startAt: "2026-12-21T00:00:00Z" })).toBe("event_unavailable"); // 배너 시작 때 이벤트 끝남
+    expect(deliveryServingBlockOf({ ...sched, status: "live" })).toBe("event_unavailable"); // 지금 노출 중인데 이벤트 시작 전
   });
   it("정상 · 끝남·정지 상태 · 다른 종류 = 없음", () => {
     expect(deliveryServingBlockOf(base)).toBeNull();

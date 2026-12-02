@@ -7,7 +7,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AdsConsoleRow, AdsConsoleServingBlock } from "@/lib/admin/ads-console/types";
 import { loadEligibleBannerStoreIds } from "@/lib/stores/advertising/load-banner-store-eligibility";
-import { isDeliveryBannerEventBlocked, loadUnpromotableBannerEventIds } from "@/lib/stores/advertising/delivery-banner-serving";
+import {
+  isBannerEventPromotableAt,
+  loadBannerEventLookup,
+  type BannerEventLookup,
+} from "@/lib/stores/advertising/delivery-banner-serving";
 import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
 import { STORE_PAID_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-paid-ad-campaign-authority";
 
@@ -24,13 +28,21 @@ export function deliveryServingBlockOf(input: {
   status: string;
   storeId: string | null;
   ctaHref: string | null;
+  /** 예약 행은 배너 시작 시각으로 이벤트를 판정한다 */
+  startAt: string | null;
   eligibleStoreIds: ReadonlySet<string>;
-  blockedEventIds: ReadonlySet<string>;
+  events: BannerEventLookup;
+  nowMs?: number;
 }): AdsConsoleServingBlock | null {
   if (input.kind !== "delivery_banner" && input.kind !== "delivery_sponsored") return null;
   if (!SERVING_STATUSES.has(input.status)) return null;
   if (input.storeId && !input.eligibleStoreIds.has(input.storeId)) return "store_not_eligible";
-  if (input.kind === "delivery_banner" && isDeliveryBannerEventBlocked(input.ctaHref, input.blockedEventIds)) return "event_unavailable";
+  if (input.kind === "delivery_banner") {
+    const nowMs = input.nowMs ?? Date.now();
+    const startMs = input.startAt ? Date.parse(input.startAt) : NaN;
+    const atMs = input.status === "scheduled" && Number.isFinite(startMs) && startMs > nowMs ? startMs : nowMs;
+    if (!isBannerEventPromotableAt(input.events, input.ctaHref, atMs)) return "event_unavailable";
+  }
   return null;
 }
 
@@ -66,12 +78,13 @@ export async function attachAdsConsoleDeliveryVersions<T extends AdsConsoleRow>(
 
   // 막힘 판정 대상 = 노출 중·예약 행만 (매장 1회 · 이벤트는 연결이 있을 때만 1회)
   const serving = rows.filter((r) => (r.kind === "delivery_banner" || r.kind === "delivery_sponsored") && SERVING_STATUSES.has(r.status));
-  const [eligibleStoreIds, blockedEventIds] = serving.length
+  const noEvents: BannerEventLookup = { ids: [], rows: new Map(), failed: false };
+  const [eligibleStoreIds, events] = serving.length
     ? await Promise.all([
         loadEligibleBannerStoreIds(sb, serving.map((r) => r.storeId)),
-        loadUnpromotableBannerEventIds(sb, serving.filter((r) => r.kind === "delivery_banner").map((r) => hrefs.get(r.id) ?? null)),
+        loadBannerEventLookup(sb, serving.filter((r) => r.kind === "delivery_banner").map((r) => hrefs.get(r.id) ?? null)),
       ])
-    : [new Set<string>(), new Set<string>()];
+    : [new Set<string>(), noEvents];
 
   return rows.map((r) => {
     if (r.kind !== "delivery_banner" && r.kind !== "delivery_sponsored") return r;
@@ -80,8 +93,9 @@ export async function attachAdsConsoleDeliveryVersions<T extends AdsConsoleRow>(
       status: r.status,
       storeId: r.storeId,
       ctaHref: hrefs.get(r.id) ?? null,
+      startAt: r.startAt,
       eligibleStoreIds,
-      blockedEventIds,
+      events,
     });
     return { ...r, version: versions.get(r.id) ?? null, servingBlock };
   });

@@ -30,6 +30,54 @@ export function deliveryBannerEventIdOf(ctaHref: string | null | undefined): str
   return m ? m[1]!.toLowerCase() : null;
 }
 
+type BannerEventRow = { status: string; startsAt: string | null; endsAt: string | null; archivedAt: string | null };
+
+/** 이벤트 연결 배너의 이벤트 행 (조회 1회 · 연결이 없으면 조회 안 함). failed = 조회 실패 */
+export type BannerEventLookup = { ids: string[]; rows: Map<string, BannerEventRow>; failed: boolean };
+
+export async function loadBannerEventLookup(
+  sb: SupabaseClient,
+  ctaHrefs: readonly (string | null | undefined)[]
+): Promise<BannerEventLookup> {
+  const ids = [...new Set(ctaHrefs.map(deliveryBannerEventIdOf).filter((x): x is string => !!x))];
+  const rows = new Map<string, BannerEventRow>();
+  if (!ids.length) return { ids, rows, failed: false };
+  try {
+    const { data, error } = await sb
+      .from("platform_events")
+      .select("id, status, starts_at, ends_at, archived_at")
+      .in("id", ids);
+    if (error) {
+      console.error("[loadBannerEventLookup]", error.message);
+      return { ids, rows, failed: true };
+    }
+    for (const r of (data ?? []) as Record<string, unknown>[]) {
+      rows.set(String(r.id ?? "").toLowerCase(), {
+        status: String(r.status ?? ""),
+        startsAt: r.starts_at == null ? null : String(r.starts_at),
+        endsAt: r.ends_at == null ? null : String(r.ends_at),
+        archivedAt: r.archived_at == null ? null : String(r.archived_at),
+      });
+    }
+  } catch (e) {
+    console.error("[loadBannerEventLookup]", e instanceof Error ? e.message : e);
+    return { ids, rows, failed: true };
+  }
+  return { ids, rows, failed: false };
+}
+
+/**
+ * 그 시각에 연결 이벤트를 홍보할 수 있는가 (이벤트 연결이 아니면 true). 조회 실패 = false(fail-closed).
+ * 예약 배너는 배너 시작 시각으로 판정한다 — 같은 날 시작하는 이벤트를 「안 나옴」으로 오판하지 않게.
+ */
+export function isBannerEventPromotableAt(lookup: BannerEventLookup, ctaHref: string | null | undefined, atMs: number): boolean {
+  const id = deliveryBannerEventIdOf(ctaHref);
+  if (!id) return true;
+  if (lookup.failed) return false;
+  const r = lookup.rows.get(id);
+  return isPlatformEventPromotable(computePlatformEventAvailabilityFlags(r ? { ...r, status: r.status as never } : null, atMs));
+}
+
 /**
  * 연결 주소들 중 지금 홍보할 수 없는 이벤트 id 집합. 이벤트 연결이 하나도 없으면 조회하지 않는다(요청 0).
  * 조회 실패 = 모두 막음(fail-closed · 매장 자격 조회와 같은 원칙) — 끝난 이벤트 배너가 나가는 것보다 안전.
@@ -39,40 +87,8 @@ export async function loadUnpromotableBannerEventIds(
   ctaHrefs: readonly (string | null | undefined)[],
   nowMs: number = Date.now()
 ): Promise<Set<string>> {
-  const ids = [...new Set(ctaHrefs.map(deliveryBannerEventIdOf).filter((x): x is string => !!x))];
-  const blocked = new Set<string>();
-  if (!ids.length) return blocked;
-  try {
-    const { data, error } = await sb
-      .from("platform_events")
-      .select("id, status, starts_at, ends_at, archived_at")
-      .in("id", ids);
-    if (error) {
-      console.error("[loadUnpromotableBannerEventIds]", error.message);
-      return new Set(ids);
-    }
-    const byId = new Map<string, Record<string, unknown>>();
-    for (const r of (data ?? []) as Record<string, unknown>[]) byId.set(String(r.id ?? "").toLowerCase(), r);
-    for (const id of ids) {
-      const r = byId.get(id);
-      const flags = computePlatformEventAvailabilityFlags(
-        r
-          ? {
-              status: String(r.status ?? "") as never,
-              startsAt: r.starts_at == null ? null : String(r.starts_at),
-              endsAt: r.ends_at == null ? null : String(r.ends_at),
-              archivedAt: r.archived_at == null ? null : String(r.archived_at),
-            }
-          : null,
-        nowMs
-      );
-      if (!isPlatformEventPromotable(flags)) blocked.add(id);
-    }
-  } catch (e) {
-    console.error("[loadUnpromotableBannerEventIds]", e instanceof Error ? e.message : e);
-    return new Set(ids);
-  }
-  return blocked;
+  const lookup = await loadBannerEventLookup(sb, ctaHrefs);
+  return new Set(lookup.ids.filter((id) => !isBannerEventPromotableAt(lookup, `/events/${id}`, nowMs)));
 }
 
 export function isDeliveryBannerEventBlocked(ctaHref: string | null | undefined, blockedEventIds: ReadonlySet<string>): boolean {

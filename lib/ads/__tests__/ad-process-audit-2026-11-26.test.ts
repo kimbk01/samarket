@@ -10,7 +10,10 @@ import { feedAdProductTitle } from "@/lib/ads/feed-ad-product-title";
 import { boostPauseCause, myBoostOrderStatusKey } from "@/lib/ads/my-ad-tab";
 import { ownerAdErrorKey } from "@/lib/stores/advertising/owner-ad-error-copy";
 import { ownerAdHistoryActionKey, ownerAdHistoryActorKey } from "@/lib/stores/advertising/owner-ad-history-copy";
-import { selectExposureEligibleStorePaidAds } from "@/lib/stores/store-paid-ad-exposure";
+import {
+  rotateStorePaidAdsForFairExposure,
+  STORE_PAID_AD_ROTATION_WINDOW_MS,
+} from "@/lib/stores/store-paid-ad-exposure";
 import { isOwnerSellableDeliveryAdPlacement } from "@/lib/stores/advertising/delivery-ad-owner-sellable";
 import { ownerDetailSubmitRoute } from "@/lib/stores/advertising/owner-detail-submit-route";
 import {
@@ -76,34 +79,15 @@ describe("TB-01 결제 전 노출 규칙 고지", () => {
   });
 });
 
-describe("매장 홍보 순서 = 계약 §12 「끝나는 날 빠른 것 먼저」 그대로 (광고 감사 2026-12-01 계약 충돌 3 · 순환 제거)", () => {
-  it("시각이 바뀌어도 순서가 같다 — 끝나는 날 빠른 것 먼저", () => {
-    const ad = (id: string, storeId: string, endAt: string) => ({
-      id,
-      storeId,
-      placement: "stores_browse" as const,
-      title: id,
-      headline: "h",
-      bodyCopy: null,
-      imageUrl: null,
-      startAt: "2026-06-01T00:00:00.000Z",
-      endAt,
-      isActive: true,
-    });
-    const campaigns = [ad("late", "s1", "2026-07-30T00:00:00.000Z"), ad("soon", "s2", "2026-06-20T00:00:00.000Z"), ad("mid", "s3", "2026-07-01T00:00:00.000Z")];
-    const pick = (nowMs: number) =>
-      selectExposureEligibleStorePaidAds({
-        campaigns,
-        nowMs,
-        targetPlacement: "stores_browse",
-        surfaceAllowed: true,
-        taxonomyMatchedStoreIds: new Set(["s1", "s2", "s3"]),
-        storeEligibleById: new Map([["s1", true], ["s2", true], ["s3", true]]),
-      }).eligible.map((e) => e.id);
-    const t0 = Date.parse("2026-06-15T12:00:00.000Z");
-    expect(pick(t0)).toEqual(["soon", "mid", "late"]);
-    expect(pick(t0 + 10 * 60 * 1000)).toEqual(["soon", "mid", "late"]); // 예전: 10분마다 한 칸씩 돎
-    expect(pick(t0 + 20 * 60 * 1000)).toEqual(["soon", "mid", "late"]);
+describe("SA-03 홍보 노출 순환", () => {
+  it("10분 창마다 시작 위치가 한 칸씩 돈다 · 같은 창 안에서는 같다", () => {
+    const rows = ["a", "b", "c"];
+    const w = STORE_PAID_AD_ROTATION_WINDOW_MS;
+    expect(rotateStorePaidAdsForFairExposure(rows, 0)).toEqual(["a", "b", "c"]);
+    expect(rotateStorePaidAdsForFairExposure(rows, w - 1)).toEqual(["a", "b", "c"]);
+    expect(rotateStorePaidAdsForFairExposure(rows, w)).toEqual(["b", "c", "a"]);
+    expect(rotateStorePaidAdsForFairExposure(rows, 2 * w)).toEqual(["c", "a", "b"]);
+    expect(rotateStorePaidAdsForFairExposure(["x"], 5 * w)).toEqual(["x"]);
   });
 });
 
