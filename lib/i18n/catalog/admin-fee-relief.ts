@@ -1,4 +1,4 @@
-/** 어드민 — 배달 › 수수료 정책 › 감면 탭·매장 허브 수수료 카드 (Owner 「함께 넣어 진행」 2026-11-30) */
+/** 어드민 — DIPICK › 수수료·정산 › 수수료 무료·감면(단독 메뉴, 감사 v2 §9)·매장 허브 수수료 카드 (Owner 「함께 넣어 진행」 2026-11-30) */
 export const adminFeeReliefMessages = {
   ko: {
     admin_fee_relief_tab: "무료·감면 규칙",
@@ -250,7 +250,7 @@ export const adminFeeReliefMessages = {
     admin_fee_relief_saved: "Saved",
     admin_fee_relief_signed_promise: "Signed free period ends: {date}",
     admin_fee_relief_verify_relief_line: "Cut {amount}",
-    admin_fee_relief_launch_free_managed: "Manage the opening free period in Fees › Fee waivers & discounts",
+    admin_fee_relief_launch_free_managed: "Manage the opening free period in Fees & settlement › Fee waivers & discounts",
     admin_fee_relief_launch_free_value: "Free through {date} (orders that start cooking by 23:59:59)",
     admin_fee_relief_launch_free_none: "No opening free period right now — create one in Fee waivers & discounts with “Set as opening promise”",
     admin_fee_relief_window_from_now: "Now ~ {end}",

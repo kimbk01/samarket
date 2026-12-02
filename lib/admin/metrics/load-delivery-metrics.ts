@@ -80,15 +80,15 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
     ]),
     sbAny
       .from("store_fee_reliefs")
-      .select("ends_at")
+      .select("ends_at", { count: "exact" })
       .is("cancelled_at", null)
       .lte("starts_at", nowIso)
       .gt("ends_at", nowIso)
       .order("ends_at", { ascending: true })
-      .limit(50)
+      .limit(1)
       .then(
-        (r: { data: { ends_at: string }[] | null; error: { message?: string } | null }) => r,
-        (e: unknown) => ({ data: null, error: { message: e instanceof Error ? e.message : "error" } })
+        (r: { data: { ends_at: string }[] | null; count: number | null; error: { message?: string } | null }) => r,
+        (e: unknown) => ({ data: null, count: null, error: { message: e instanceof Error ? e.message : "error" } })
       ),
   ]);
 
@@ -110,13 +110,15 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
     staleRefund,
   ] = direct;
   if (reliefRes.error) sectionErrors.push(`fee_reliefs:${reliefRes.error.message ?? "error"}`);
-  const reliefRows = reliefRes.error ? null : (reliefRes.data ?? []);
+  // 개수 = 정확한 건수(잘림 없음), 가장 먼저 끝나는 1행만 받는다
+  const reliefCount = reliefRes.error ? null : (reliefRes.count ?? (reliefRes.data ?? []).length);
+  const reliefNearestEnd = reliefRes.error ? null : (reliefRes.data?.[0]?.ends_at ?? null);
   const directValues: Partial<Record<DeliveryMetricId, number | null>> = {
     "delivery.stores_by_state.total": kpi?.totalStores ?? null,
     "delivery.stores_by_state.open": kpi?.openNow ?? null,
     "delivery.stores_by_state.closed": kpi?.closedNow ?? null,
     "delivery.stores_by_state.restricted": kpi?.restricted ?? null,
-    "delivery.fee_reliefs_active": reliefRows ? reliefRows.length : null,
+    "delivery.fee_reliefs_active": reliefCount,
     "delivery.orders_new_today": ordersToday,
     "delivery.orders_in_progress": inProgress,
     "delivery.orders_delivering": delivering,
@@ -144,5 +146,5 @@ export async function loadDeliveryMetrics(sb: SupabaseClient, now: Date = new Da
           )
     );
   }
-  return { values, sectionErrors, feeReliefActiveNearestEndIso: reliefRows?.[0]?.ends_at ?? null };
+  return { values, sectionErrors, feeReliefActiveNearestEndIso: reliefNearestEnd };
 }

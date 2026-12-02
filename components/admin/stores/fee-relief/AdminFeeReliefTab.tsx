@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 배달 › 수수료 정책 › 「감면」 탭 (설계 docs/audit/delivery-fee-relief-design-2026-11-30.md §4 A · 시안 A).
+ * DIPICK › 수수료·정산 › 수수료 무료·감면 화면 본문 (단독 메뉴 `/admin/store-fee-reliefs` · 감사 v2 §9 · 설계 docs/audit/delivery-fee-relief-design-2026-11-30.md §4 A · 시안 A).
  * 목록 + 고른 기간(부과일 기준 · 정산 원장과 같은 기간 칩 · 기본 이번 달)의 다섯 숫자.
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 — 화면은 계산하지 않는다.
  */

@@ -31,11 +31,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 감면 탭 목록 — 규칙 + 고른 기간(부과 시각 [from, to), 정산 원장과 같은 기간 규칙 · 기본 이번 달)의 합계.
+ * 수수료 무료·감면 화면 목록 — 규칙 + 고른 기간(부과 시각 [from, to), 정산 원장과 같은 기간 규칙 · 기본 이번 달)의 합계.
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 (계산 없음).
  */
 export async function GET(req: NextRequest) {
-  // 화면(수수료 정책)과 같은 권한(관리자 누구나) — 메뉴 leaf·API 가드 계약(R9). 권한 확인은 요청당 1번(쓰기 버튼 여부도 같은 결과).
+  // 화면(수수료 무료·감면)과 같은 권한(관리자 누구나) — 메뉴 leaf·API 가드 계약(R9). 권한 확인은 요청당 1번(쓰기 버튼 여부도 같은 결과).
   const actorGate = await requireAdminApiActor();
   if (!actorGate.ok) return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   const canEdit = actorGate.actor.isSuperAdmin;

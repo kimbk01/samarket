@@ -7,7 +7,7 @@ export const storeFeeReliefMessages = {
   ko: {
     fee_relief_launch_store_rule_name: "DIPICK 오픈 기념 수수료 무료",
     fee_relief_charged_count_no_fee_suffix: " · 수수료 없음 {k}건 포함",
-    fee_relief_err_free_until_before_promise: "오픈 기념 무료가 모든 매장에 더 길게 적용 중이라 그보다 이른 날짜로 줄일 수 없어요 (수수료 정책 › 감면에서 확인)",
+    fee_relief_err_free_until_before_promise: "오픈 기념 무료가 모든 매장에 더 길게 적용 중이라 그보다 이른 날짜로 줄일 수 없어요 (수수료·정산 › 수수료 무료·감면에서 확인)",
     fee_relief_reason_migrated: "배달 오픈 설정의 무료 종료일을 감면 규칙으로 옮김",
     fee_relief_reason_store_launch: "입점 서약·매장 무료 종료일로 자동 생성",
     fee_relief_reason_store_until: "매장 무료 종료일 {date} 로 맞춤",
@@ -74,7 +74,7 @@ export const storeFeeReliefMessages = {
   en: {
     fee_relief_launch_store_rule_name: "DIPICK opening: no fee",
     fee_relief_charged_count_no_fee_suffix: " · incl. {k} with no fee",
-    fee_relief_err_free_until_before_promise: "The opening no-fee period runs longer for all stores, so this date can't be earlier (see Fee rules › Fee cuts)",
+    fee_relief_err_free_until_before_promise: "The opening no-fee period runs longer for all stores, so this date can't be earlier (see Fees & settlement › Fee waivers & discounts)",
     fee_relief_reason_migrated: "Moved from the delivery opening free-until date",
     fee_relief_reason_store_launch: "Made from the store's signed free period",
     fee_relief_reason_store_until: "Set to the store's free end {date}",
