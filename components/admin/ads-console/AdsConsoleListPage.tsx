@@ -72,7 +72,7 @@ import {
   AdsConsoleFilterRow,
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
-import { adsConsoleLockedNewHref, adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import { adsConsoleLockedNewHref, adsConsoleScopedHref, type AdsConsoleLockedDomain, ADS_CONSOLE_LOCKED_DOMAIN_GROUPS } from "@/lib/admin/ads-console/domain-lock";
 
 const k = (s: string) => s as MessageKey;
 
@@ -183,7 +183,12 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
     try {
       const q = new URLSearchParams(query);
       q.set("lang", lang);
-      if (lockedDomain) q.set("domain", lockedDomain);
+      if (lockedDomain) {
+        q.set("domain", lockedDomain);
+        // 범위판 밖 종류(주소 `group=`)는 무시 — 선택 표시(「전체」)와 목록을 맞춘다
+        const g = q.get("group");
+        if (g && !ADS_CONSOLE_LOCKED_DOMAIN_GROUPS[lockedDomain].includes(g)) q.delete("group");
+      }
       const res = await fetch(`/api/admin/ads-console/list?${q.toString()}`, {
         credentials: "include",
         cache: "no-store",
@@ -402,7 +407,12 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-list="1">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <AdminPageHeader titleKey="ads_console_menu_all" descriptionKey="ads_console_list_desc" />
+        {/* 범위판 제목·설명 = 정보 공유 메뉴 이름 「광고 목록」 (설계 v2 §5-5 · 운영 확인 12-02: 「전체 광고」로 나오던 결함) */}
+        {lockedDomain ? (
+          <AdminPageHeader titleKey="admin_menu_community_ads_list" descriptionKey="admin_info_share_ads_list_desc" />
+        ) : (
+          <AdminPageHeader titleKey="ads_console_menu_all" descriptionKey="ads_console_list_desc" />
+        )}
         <AdminActionLink href={lockedDomain ? adsConsoleLockedNewHref(lockedDomain) : "/admin/advertising/new"} variant="primary">
           {t(k("ads_console_c2_new_title"))}
         </AdminActionLink>
@@ -413,7 +423,10 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
       <AdsConsoleFilterPanel>
         {(lockedDomain ? FILTERS.filter((f) => f.param !== "domain") : FILTERS).map((f) => {
           const current = sp.get(f.param);
-          const values = f.values as readonly string[];
+          const values =
+            lockedDomain && f.param === "group"
+              ? (f.values as readonly string[]).filter((g) => ADS_CONSOLE_LOCKED_DOMAIN_GROUPS[lockedDomain].includes(g))
+              : (f.values as readonly string[]);
           return (
             <AdsConsoleFilterRow
               key={f.param}

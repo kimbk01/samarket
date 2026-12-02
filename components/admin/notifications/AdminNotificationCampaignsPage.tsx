@@ -518,7 +518,10 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   return (
     <div className="space-y-4 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-sam-fg">{t("admin_menu_dibay_notification_campaigns")}</h1>
+        <h1 className="text-[20px] font-semibold text-sam-fg">
+          {/* 범위판 제목 = 정보 공유 메뉴 이름 「보낸 알림」 (설계 v2 §5-5 · 운영 확인 12-02) */}
+          {scope ? t("admin_menu_community_notifications_sent") : t("admin_menu_dibay_notification_campaigns")}
+        </h1>
         <AdminActionButton variant="primary" onClick={() => setComposeOpen(true)} data-admin-notif-new="1">
           {tx("admin_notifications_send_notification")}
         </AdminActionButton>

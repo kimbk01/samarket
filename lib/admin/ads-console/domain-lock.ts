@@ -26,6 +26,14 @@ export const ADS_CONSOLE_LOCKED_PATHS: Readonly<
   },
 };
 
+/**
+ * 범위판에서 고를 수 있는 광고 종류 — 시안 §4-7 「🔒 정보 공유 종류: 상위노출 · 피드 배너 · 팝업 · 당겨서 새로고침 · 이벤트」.
+ * 다른 서비스 전용 종류(DIPICK 배너·매장 홍보·내정보 배너·인트로·홈 배너)는 고정 화면의 선택지에 두지 않는다.
+ */
+export const ADS_CONSOLE_LOCKED_DOMAIN_GROUPS: Readonly<Record<AdsConsoleLockedDomain, readonly string[]>> = {
+  community: ["promotion", "feed_banner", "popup", "ptr", "event_banner"],
+};
+
 /** 범위판 「광고 등록」 주소 — 등록 화면의 기존 `?domain=` 방식으로 도메인을 미리 채운다 */
 export function adsConsoleLockedNewHref(domain: AdsConsoleLockedDomain): string {
   return `${ADS_CONSOLE_LOCKED_PATHS[domain].newAd}?domain=${domain}`;
