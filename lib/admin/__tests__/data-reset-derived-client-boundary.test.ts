@@ -172,8 +172,9 @@ describe("planner / execute wiring", () => {
     const catalog = read("lib/i18n/catalog/copy-admin-b4-ops2.ts");
     expect(ui).toContain('t("admin_system_server_derived_reset")');
     expect(ui).toContain('t("admin_system_client_invalidation_2")');
-    expect(catalog).toContain('admin_system_server_derived_reset: "SERVER DERIVED RESET"');
-    expect(catalog).toContain('admin_system_client_invalidation_2: "CLIENT INVALIDATION"');
+    // 감사 v3 6-5: 개발 표기(Derived Reset·Invalidation) 대신 운영자 말 — 항목 원문은 「기술 정보」 안
+    expect(catalog).toContain('admin_system_server_derived_reset: "Values recalculated with it"');
+    expect(catalog).toContain('admin_system_client_invalidation_2: "Info the app reloads"');
     expect(ui).toContain("derivedStateTargets");
     expect(ui).toContain("clientInvalidation");
     expect(ui).not.toContain("wipeClientSessionState");

@@ -655,6 +655,6 @@ export async function loadAdminActionQueueCounts(input: {
       platform_popup_pending: n("platform_popup_pending"),
       partner_pending: n("partner_pending"),
       messenger_actionable: n("messenger_actionable"),
-    },
+      },
   };
 }

@@ -1,5 +1,9 @@
 "use client";
 
+import {
+  deliveryReleaseGateManualCheckLabel,
+  isRetiredDeliveryReleaseGateManualCheck,
+} from "@/lib/admin/delivery-release-gate/manual-check-labels";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { Sam } from "@/lib/ui/sam-component-classes";
@@ -149,7 +153,10 @@ export function AdminDeliveryReleaseGatePage() {
 
   const gate = data?.gate;
   const items = gate?.items ?? [];
-  const manual = gate?.manual ?? [];
+  // 수동 체크 이름 = key 기준 카탈로그 문구 · 폐지된 체크는 숨김 (감사 v3 5절 A안 — API 와 같은 표)
+  const manual = (gate?.manual ?? [])
+    .filter((m) => !isRetiredDeliveryReleaseGateManualCheck(m.key))
+    .map((m) => ({ ...m, label: deliveryReleaseGateManualCheckLabel(m.key, m.label, t) }));
   const overall = gate?.overall ?? "WARNING";
 
   /** 자동 점검 판정 필터 (화면 안 — 점검 항목은 서버가 한 번에 판정해 준다). */

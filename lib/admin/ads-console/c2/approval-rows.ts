@@ -110,18 +110,22 @@ export function adsConsoleApprovalsHref(advertiserClass: AdsConsoleAdvertiserCla
 export type ApprovalFilter = {
   group: AdsConsoleKindGroup | null;
   domain: AdsConsoleDomain | null;
-  kind: AdsConsoleKind | null;
+  /** 여러 종류 = 쉼표로 (`?kind=delivery_banner,delivery_sponsored` — 처리 대기 「배달 광고 운영」 줄) */
+  kind: readonly AdsConsoleKind[] | null;
   advertiserClass: AdsConsoleAdvertiserClass | null;
 };
 
-/** 주소 → 승인 대기 거름 (`?group=` · `?kind=`(옛 주소) · `?class=` 회원 광고/매장 광고/운영 광고). 도메인은 화면이 따로 읽는다. */
+/** 주소 → 승인 대기 거름 (`?group=` · `?kind=`(옛 주소·처리 대기, 쉼표로 여러 개) · `?class=` 회원 광고/매장 광고/운영 광고). 도메인은 화면이 따로 읽는다. */
 export function parseApprovalFilterParams(get: (key: string) => string | null): Omit<ApprovalFilter, "domain"> {
   const group = get("group");
-  const kind = get("kind");
+  const kinds = String(get("kind") ?? "")
+    .split(",")
+    .map((k) => k.trim())
+    .filter(isAdsConsoleKind);
   const cls = get("class");
   return {
     group: isAdsConsoleKindGroup(group) ? group : null,
-    kind: isAdsConsoleKind(kind) ? kind : null,
+    kind: kinds.length > 0 ? kinds : null,
     advertiserClass: isAdsConsoleAdvertiserClass(cls) ? cls : null,
   };
 }
@@ -134,7 +138,7 @@ export function filterApprovalRows<T extends Pick<ApprovalRow, "group" | "domain
     (r) =>
       (!f.group || r.group === f.group) &&
       (!f.domain || r.domain === f.domain) &&
-      (!f.kind || r.kind === f.kind) &&
+      (!f.kind || f.kind.includes(r.kind)) &&
       (!f.advertiserClass || r.advertiserClass === f.advertiserClass)
   );
 }

@@ -1,11 +1,11 @@
 import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import path from "node:path";
+import { CUT_J_SYSTEM_V3_DELETED_ROUTES } from "@/lib/admin/admin-real-operation-cut-j-ia-separation-hard-lock";
 import { describe, expect, it } from "vitest";
 import { adminMenu, collectAdminMenuPathEntries } from "@/components/admin/admin-menu";
 import {
   ADMIN_ROUTE_ACCESS_RULES,
-  ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS,
   canAccessAdminRoute,
   canActOnAdminRoute,
   resolveAdminRouteAccess,
@@ -40,15 +40,15 @@ describe("admin route access — 메뉴 커버리지", () => {
 
   it("표에 없는 경로 → matched=false + any_admin, 쿼리·해시·끝 슬래시 정리", () => {
     expect(resolveAdminRouteAccess("/admin/no-such-page")).toMatchObject({ matched: false, requirement: { kind: "any_admin" } });
-    expect(resolveAdminRouteAccess("/admin/qa-board/").requirement).toEqual({ kind: "super_admin" });
+    expect(resolveAdminRouteAccess("/admin/runtime-health/").requirement).toEqual({ kind: "super_admin" });
     expect(resolveAdminRouteAccess("/admin/users?x=1#y").requirement).toEqual({ kind: "permission", key: "users" });
-    // 조각 경계 — ops-knowledge 규칙이 ops-knowledge-graph 를 먹지 않는다
-    expect(resolveAdminRouteAccess("/admin/ops-knowledge-graph").rule?.path).toBe("/admin/ops-knowledge-graph");
+    // 조각 경계 — /admin/users 규칙이 /admin/users-x 를 먹지 않는다 (감사 v3: ops-knowledge 예시 화면 삭제)
+    expect(resolveAdminRouteAccess("/admin/users-x").rule?.path).not.toBe("/admin/users");
     // 하위 상세 경로는 접두사 규칙
     expect(resolveAdminRouteAccess("/admin/point-charges/abc").requirement).toEqual({ kind: "permission", key: "point" });
   });
 
-  it("F0 super_admin 페이지 게이트(SuperAdminOnlyPageGate) 세그먼트는 표에서 super_admin", () => {
+  it("감사 v3 (2026-12-02): 내부 도구 세그먼트(SuperAdminOnlyPageGate layout)는 코드 삭제 — 남은 게이트 세그먼트 0", () => {
     const adminDir = path.join(ROOT, "app/admin");
     const gated = readdirSync(adminDir, { withFileTypes: true })
       .filter((d) => d.isDirectory())
@@ -56,12 +56,11 @@ describe("admin route access — 메뉴 커버리지", () => {
       .filter((name) => {
         const layout = path.join(adminDir, name, "layout.tsx");
         return existsSync(layout) && readFileSync(layout, "utf8").includes("SuperAdminOnlyPageGate");
-      })
-      .map((name) => `/admin/${name}`)
-      .sort();
-    expect(gated.length).toBeGreaterThan(10);
-    for (const p of gated) expect(resolveAdminRouteAccess(p).requirement, p).toEqual({ kind: "super_admin" });
-    expect([...ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS].sort()).toEqual(gated);
+      });
+    expect(gated).toEqual([]);
+    for (const p of CUT_J_SYSTEM_V3_DELETED_ROUTES) {
+      expect(existsSync(path.join(ROOT, "app", p, "page.tsx")), p).toBe(false);
+    }
   });
 });
 
@@ -107,7 +106,6 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/point-charges", route: "point-charges/route.ts" },
   { page: "/admin/points/ledger", route: "points/ledger/route.ts" },
   { page: "/admin/settings/auth", route: "auth-settings/route.ts" },
-  { page: "/admin/qa-board", route: "qa-board/route.ts" },
   { page: "/admin/system/data-reset", route: "system/data-reset/summary/route.ts" },
   { page: "/admin/trade/settings", route: "trade/settings/route.ts" },
   { page: "/admin/community/topics", route: "community/topics/route.ts" },
@@ -119,7 +117,6 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/finance/transactions", route: "finance/transactions/route.ts" },
   { page: "/admin/stores", route: "stores/route.ts" },
   { page: "/admin/store-orders", route: "store-orders/route.ts" },
-  // IA-06: /admin/feed-emergency 는 화면 = 최고관리자(메뉴 노출과 일치), 조회 API 는 전원 — 화면이 더 강하므로 이 표에서 뺐다.
   // RS-04: 고객지원 = support 키 · 매장 신고 목록 = reports 키
   { page: "/admin/support", route: "support/cases/route.ts" },
   { page: "/admin/support/abc", route: "support/cases/[caseId]/route.ts" },
@@ -205,8 +202,8 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
  * (재감사 2026-10-30 §4 「테스트 축소」). 화면 요구 권한 = super_admin 이고 쓰기 API 도 requireSuperAdmin 이어야 한다.
  */
 const SUPER_ADMIN_SCREEN_WRITE_CONTRACT: { page: string; route: string; method: string }[] = [
-  { page: "/admin/feed-emergency", route: "feed-emergency/route.ts", method: "PUT" },
-  { page: "/admin/runtime-health", route: "runtime-health/route.ts", method: "PATCH" },
+  // 감사 v3 6-2: 시스템 상태는 조회만 (운영 스위치 저장 PATCH 삭제) — 조회도 최고관리자만
+  { page: "/admin/runtime-health", route: "runtime-health/route.ts", method: "GET" },
   { page: "/admin/delivery-release-gate", route: "delivery-release-gate/route.ts", method: "PATCH" },
 ];
 
@@ -324,18 +321,6 @@ describe("admin route access — API 가드 계약", () => {
     }
   });
 
-  it("내부 도구 API(app/api/admin/<tool>)는 전부 requireSuperAdmin", () => {
-    const apiDirs: Record<string, string> = { performance: "performance-ops", security: "security-ops", usage: "usage-ops" };
-    for (const p of ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS) {
-      const seg = p.replace("/admin/", "");
-      const dir = path.join(ROOT, "app/api/admin", apiDirs[seg] ?? seg);
-      const route = path.join(dir, "route.ts");
-      if (!existsSync(route)) continue; // 서버 컴포넌트에서만 읽는 도구(release-notes 등)
-      const src = readFileSync(route, "utf8");
-      expect(src.includes("requireSuperAdmin("), route).toBe(true);
-      expect(/requireAdminApiUser\(|isRouteAdmin\(/.test(src), route).toBe(false);
-    }
-  });
 });
 
 describe("canAccessAdminRoute / canActOnAdminRoute", () => {
@@ -387,7 +372,7 @@ describe("canAccessAdminRoute / canActOnAdminRoute", () => {
   });
 
   it("super_admin — 최고관리자 화면 접근", () => {
-    expect(canAccessAdminRoute("/admin/qa-board", superAdmin)).toBe(true);
+    expect(canAccessAdminRoute("/admin/runtime-health", superAdmin)).toBe(true);
     expect(canAccessAdminRoute("/admin/point-charges", superAdmin)).toBe(true);
   });
 
@@ -400,11 +385,10 @@ describe("canAccessAdminRoute / canActOnAdminRoute", () => {
     expect(canAccessAdminRoute("/admin/community/point-charges", operator)).toBe(false);
     expect(canAccessAdminRoute("/admin/settings/auth", operator)).toBe(false);
     expect(canAccessAdminRoute("/admin/settings", operator)).toBe(true);
-    expect(canAccessAdminRoute("/admin/ops-board", operator)).toBe(false);
     expect(canAccessAdminRoute("/admin/ops-console", operator)).toBe(true);
     // IA-06 (Owner 승인 2026-10-30): 최고관리자 전용 메뉴 화면은 화면 자체를 최고관리자로 (예전: 열람 전원·작업만 최고관리자)
-    expect(canAccessAdminRoute("/admin/feed-emergency", operator)).toBe(false);
-    expect(canAccessAdminRoute("/admin/feed-emergency", superAdmin)).toBe(true);
+    expect(canAccessAdminRoute("/admin/runtime-health", operator)).toBe(false);
+    expect(canAccessAdminRoute("/admin/runtime-health", superAdmin)).toBe(true);
   });
 
   it("키 없는 관리자 — 거래(O-2)·거래 채팅은 전원, 커뮤니티·채팅은 키 필요", () => {

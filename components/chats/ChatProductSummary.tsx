@@ -9,7 +9,7 @@ import type { ChatProductSummary as ChatProductSummaryType } from "@/lib/types/c
 import type { SellerListingState } from "@/lib/products/seller-listing-state";
 import { formatPrice, formatTimeAgo } from "@/lib/utils/format";
 import { getAppSettings } from "@/lib/app-settings";
-import { CURRENCY_SYMBOLS } from "@/lib/exchange/form-options";
+import { CURRENCY_SYMBOLS, EXCHANGE_CURRENCIES } from "@/lib/exchange/form-options";
 import { PostFavoriteButton } from "@/components/favorites/PostFavoriteButton";
 import { PostListPreviewColumn } from "@/components/post/PostListPreviewColumn";
 import { TradeListingStatusBadge } from "@/components/post/TradeListingStatusBadge";
@@ -26,6 +26,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { isTradePostPubliclyVisible } from "@/lib/trade/listing-visibility/listing-visibility-shared";
 import { useTradeListingRemoved } from "@/lib/trade/listing-visibility/listing-visibility-client";
 import { TradeNoPhotoPlaceholder } from "@/components/trade/media/TradeNoPhotoPlaceholder";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 
 interface ChatProductSummaryProps {
   product: ChatProductSummaryType;
@@ -56,7 +57,7 @@ export function ChatProductSummary({
   variant = "card",
 }: ChatProductSummaryProps) {
   const { t } = useI18n();
-  const currency = product.currency || getAppSettings().defaultCurrency || "KRW";
+  const currency = product.currency || getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency;
   const detailHref = product.detailHref?.trim() || `/post/${product.id}`;
   const isPhilifeCard = detailHref.startsWith("/philife/") || detailHref.startsWith("/community/");
 
@@ -209,9 +210,10 @@ export function ChatProductSummary({
               className="flex h-full w-full flex-col items-center justify-center gap-0.5 bg-emerald-50 text-2xl font-semibold text-sam-fg"
               aria-hidden
             >
-              <span>{CURRENCY_SYMBOLS.PHP}</span>
+              {/* 환전 글 표지 = 환전 통화 짝(EXCHANGE_CURRENCIES) 기호 — 원화 고정값 아님 (감사 v3 재감사) */}
+              <span>{CURRENCY_SYMBOLS[EXCHANGE_CURRENCIES[0]]}</span>
               <span className="sam-text-xxs text-sam-muted">↔</span>
-              <span>{CURRENCY_SYMBOLS.KRW}</span>
+              <span>{CURRENCY_SYMBOLS[EXCHANGE_CURRENCIES[1]]}</span>
             </div>
               ) : (
                 <span className="sam-text-xxs text-sam-meta" aria-hidden>{t("common_image")}</span>

@@ -20,7 +20,6 @@ import { AdminUserFalseReportPanel } from "@/components/admin/users/AdminUserFal
 
 type Props = {
   userId: string;
-  initialTrustScore?: number | null;
   readOnly?: boolean;
   onUpdated?: () => void;
 };
@@ -32,18 +31,17 @@ function formatDelta(delta: number): string {
 
 export function AdminUserTrustSection({
   userId,
-  initialTrustScore = null,
   readOnly = false,
   onUpdated,
 }: Props) {
   const { t, language, safeT } = useI18n();
   const emptyDash = t("admin_users_empty_placeholder");
 
-  const [trustScore, setTrustScore] = useState<number | null>(
-    initialTrustScore != null && Number.isFinite(Number(initialTrustScore))
-      ? Number(initialTrustScore)
-      : null,
-  );
+  /**
+   * 점수 = `/api/admin/users/[id]/trust` 의 CREW REP 스냅샷 값만 (감사 v3 6-3).
+   * 예전에는 profiles.trust_score(호환 복사본)를 먼저 그렸다가 스냅샷 값으로 바뀌어 숫자가 깜빡였다.
+   */
+  const [trustScore, setTrustScore] = useState<number | null>(null);
   const [history, setHistory] = useState<AdminTrustHistoryEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -89,12 +87,6 @@ export function AdminUserTrustSection({
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    if (initialTrustScore != null && Number.isFinite(Number(initialTrustScore))) {
-      setTrustScore(Number(initialTrustScore));
-    }
-  }, [initialTrustScore, userId]);
 
   const deltaPlaceholder = translateBy(language, "admin_delta_e_g_2_1");
 
@@ -165,7 +157,7 @@ export function AdminUserTrustSection({
                 {safeT("admin_users_trust_score_label")}
               </p>
               <p className="mt-1 text-[20px] font-bold tabular-nums text-sam-fg">
-                {trustScore == null ? emptyDash : Math.round(trustScore)}
+                {loading && trustScore == null ? "…" : trustScore == null ? emptyDash : Math.round(trustScore)}
               </p>
               <p className="mt-1 text-[12px] leading-snug text-sam-meta">
                 {safeT("admin_users_trust_score_hint")}

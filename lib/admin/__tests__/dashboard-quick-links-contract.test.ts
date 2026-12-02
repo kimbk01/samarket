@@ -63,20 +63,10 @@ describe("dashboard quick links ← menu SSOT (Slice 2A)", () => {
     ]);
   });
 
-  it("dev section matches former DEV_LINKS paths via SSOT leaves", () => {
+  it("dev section = 시스템 상태 (감사 v3: 옛 QA·릴리즈 노트·시스템 상태·백업 화면 코드 삭제)", () => {
     const dev = projectDashboardQuickLinks("master").dev;
-    expect(dev.map((l) => l.href)).toEqual([
-      "/admin/qa-board",
-      "/admin/release-notes",
-      "/admin/system",
-      "/admin/backup",
-    ]);
-    expect(dev.map((l) => l.labelKey)).toEqual([
-      "admin_menu_dev_qa",
-      "admin_menu_dev_release_notes",
-      "admin_menu_dev_system_status",
-      "admin_menu_dev_backup",
-    ]);
+    expect(dev.map((l) => l.href)).toEqual(["/admin/runtime-health"]);
+    expect(dev.map((l) => l.labelKey)).toEqual(["admin_menu_runtime_health"]);
   });
 
   it("delivery ops quick link uses workspace first leaf (business list)", () => {
@@ -98,12 +88,12 @@ describe("dashboard quick links ← menu SSOT (Slice 2A)", () => {
   it("sidebar filter and dashboard projection share the same role gate for system leaves", () => {
     const filteredMaster = filterMenuByRole(adminMenu, "master");
     const filteredOperator = filterMenuByRole(adminMenu, "operator");
-    expect(findAdminMenuByKey(filteredMaster, "system-qa")).toBeTruthy();
-    expect(findAdminMenuByKey(filteredOperator, "system-qa")).toBeUndefined();
-    expect(projectDashboardQuickLinks("master").dev.some((l) => l.menuKey === "system-qa")).toBe(
+    expect(findAdminMenuByKey(filteredMaster, "runtime-health")).toBeTruthy();
+    expect(findAdminMenuByKey(filteredOperator, "runtime-health")).toBeUndefined();
+    expect(projectDashboardQuickLinks("master").dev.some((l) => l.menuKey === "runtime-health")).toBe(
       true
     );
-    expect(projectDashboardQuickLinks("operator").dev.some((l) => l.menuKey === "system-qa")).toBe(
+    expect(projectDashboardQuickLinks("operator").dev.some((l) => l.menuKey === "runtime-health")).toBe(
       false
     );
   });

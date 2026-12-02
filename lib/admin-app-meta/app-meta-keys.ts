@@ -1,14 +1,11 @@
 /**
  * 앱 메타(`public.app_meta`) 관리 키 — 관리자 화면·API 공통 (v2.1 B2).
- * 소비처: GET /api/me/settings/version (버전 화면 · Android Play 인앱 업데이트 정책).
- * 빈 값으로 저장하면 행을 지워 기본 동작(강제 업데이트 없음 · 대체 버전)으로 돌아간다.
+ * 소비처: GET /api/me/settings/version → Android Play 인앱 업데이트 정책(최소 버전·강제 업데이트).
+ * 빈 값으로 저장하면 행을 지워 기본 동작(강제 업데이트 없음)으로 돌아간다.
+ * 감사 v3 6-6 (2026-12-02): 표시 버전·표시 빌드 번호(app_version·app_build)는 앱이 읽는 곳 0 → 관리 키에서 뺐다
+ * (버전 API 응답의 version·build 칸은 호환으로 그대로 — 저장 행이 없으면 대체값).
  */
-export const APP_META_KEYS = [
-  "app_version",
-  "app_build",
-  "android_min_version_code",
-  "android_immediate_update",
-] as const;
+export const APP_META_KEYS = ["android_min_version_code", "android_immediate_update"] as const;
 
 export type AppMetaKey = (typeof APP_META_KEYS)[number];
 
@@ -24,8 +21,6 @@ export function isAppMetaKey(key: string): key is AppMetaKey {
 }
 
 const VALIDATORS: Record<AppMetaKey, RegExp> = {
-  app_version: /^\d{1,4}(\.\d{1,4}){0,3}$/,
-  app_build: /^\d{1,9}$/,
   android_min_version_code: /^\d{1,9}$/,
   android_immediate_update: /^(true|false)$/,
 };

@@ -7,8 +7,6 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AuthProviderPublicMeta, OAuthProvider } from "@/lib/auth/auth-providers";
 import type { AuthLoginSetting } from "@/lib/auth/login-settings";
 import type { AuthDuplicateLoginPolicy } from "@/lib/auth/session-policy";
-import type { AuthPhoneSettings } from "@/lib/auth/auth-phone-settings";
-import Link from "next/link";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -33,6 +31,23 @@ function getProviderTitle(provider: OAuthProvider): string {
   return "Apple";
 }
 
+/**
+ * 외부 개발자 화면(카카오·구글·네이버·애플)에 등록할 로그인 주소 — 이 배포의 Supabase 주소로 만든다
+ * (감사 v3 6-4: 운영 주소를 카탈로그에 적어 두지 않는다).
+ */
+const supabaseCallbackUrl = (() => {
+  const base = String(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim().replace(/\/+$/, "");
+  return base ? `${base}/auth/v1/callback` : "";
+})();
+
+async function copyText(text: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    /* 복사 실패 — 입력칸에서 직접 복사 */
+  }
+}
+
 class AuthSettingsLoadError extends Error {
   constructor(
     readonly code: string,
@@ -48,10 +63,8 @@ export function AuthLoginSettingsForm() {
   const [providers, setProviders] = useState<EditableProvider[]>([]);
   const [legacySettings, setLegacySettings] = useState<AuthLoginSetting[]>([]);
   const [sessionPolicy, setSessionPolicy] = useState<AuthDuplicateLoginPolicy | null>(null);
-  const [activeSection, setActiveSection] = useState<"oauth" | "policy" | "phone">("oauth");
-  const [phoneSettings, setPhoneSettings] = useState<AuthPhoneSettings | null>(null);
-  /** 서버가 전화 인증 설정을 읽지 못함(503) — 기본값으로 채워 저장하지 않도록 입력칸 대신 오류를 보인다 */
-  const [phoneUnavailable, setPhoneUnavailable] = useState(false);
+  /** 감사 v3 6-4: 전화 인증 발송 설정 탭은 회원·권한 › 전화번호 인증 관리로 옮김 — OAuth·중복 로그인 2탭 */
+  const [activeSection, setActiveSection] = useState<"oauth" | "policy">("oauth");
   const [loading, setLoading] = useState(true);
   const [policySaving, setPolicySaving] = useState(false);
   /** 불러오기 실패 (코드 + HTTP 상태) — 원문 메시지를 화면에 쓰지 않는다. */
@@ -62,9 +75,6 @@ export function AuthLoginSettingsForm() {
   const [providerError, setProviderError] = useState<Record<string, string | null>>({});
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policySuccess, setPolicySuccess] = useState<string | null>(null);
-  const [phoneSaving, setPhoneSaving] = useState(false);
-  const [phoneError, setPhoneError] = useState<string | null>(null);
-  const [phoneSuccess, setPhoneSuccess] = useState<string | null>(null);
 
   const loadProviders = async () => {
     const providersRes = await fetch("/api/admin/auth-providers", {
@@ -100,35 +110,12 @@ export function AuthLoginSettingsForm() {
     setSessionPolicy(policyJson.sessionPolicy);
   };
 
-  const loadPhoneSettings = async () => {
-    const res = await fetch("/api/admin/settings/auth-phone", {
-      credentials: "include",
-      cache: "no-store",
-    });
-    const json = (await res.json().catch(() => null)) as {
-      ok?: boolean;
-      settings?: AuthPhoneSettings;
-      error?: string;
-    } | null;
-    if (res.status === 503 && json?.error === "phone_settings_unavailable") {
-      setPhoneSettings(null);
-      setPhoneUnavailable(true);
-      return;
-    }
-    if (!res.ok || !json?.ok || !json.settings) {
-      setPhoneSettings(null);
-      throw new AuthSettingsLoadError(adminSafeErrorCode(json?.error, "load_failed"), res.status);
-    }
-    setPhoneUnavailable(false);
-    setPhoneSettings(json.settings);
-  };
-
   useEffect(() => {
     void (async () => {
       setLoading(true);
       setLoadErr(null);
       /** 하나가 실패해도 나머지 영역은 그린다 — 실패한 영역만 오류 상태. */
-      const results = await Promise.allSettled([loadProviders(), loadPolicy(), loadPhoneSettings()]);
+      const results = await Promise.allSettled([loadProviders(), loadPolicy()]);
       const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
       if (failed) {
         const e = failed.reason;
@@ -288,43 +275,6 @@ export function AuthLoginSettingsForm() {
     }
   };
 
-  const savePhoneSettings = async (): Promise<void> => {
-    if (!phoneSettings) return;
-    setPhoneSaving(true);
-    setPhoneError(null);
-    setPhoneSuccess(null);
-    try {
-      const { enabled: _enabledIgnored, ...phoneParams } = phoneSettings;
-      const res = await fetch("/api/admin/settings/auth-phone", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify(phoneParams),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        settings?: AuthPhoneSettings;
-        error?: string;
-      } | null;
-      if (res.status === 503 && json?.error === "phone_settings_unavailable") {
-        setPhoneSettings(null);
-        setPhoneUnavailable(true);
-        return;
-      }
-      if (!res.ok || !json?.ok || !json.settings) {
-        setPhoneError((json?.error ? adminOperatorErrorMessage(json.error, ko) : null) || t("admin_auth_err_phone_save"));
-        return;
-      }
-      setPhoneSettings(json.settings);
-      setPhoneSuccess(t("admin_settings_saved"));
-    } catch {
-      setPhoneError(t("admin_auth_err_phone_save"));
-    } finally {
-      setPhoneSaving(false);
-    }
-  };
-
-
   /** V3-09: 로그인 수단 저장은 확인(save · L1)을 거친다 (전체 회원 로그인 영향). */
   const requestSave = async (target: { kind: "provider"; provider: OAuthProvider } | { kind: "policy" }) => {
     const c = await confirmAdminAction({
@@ -350,7 +300,6 @@ export function AuthLoginSettingsForm() {
           tabs={[
             { id: "oauth", label: t("admin_auth_settings_oauth_tab") },
             { id: "policy", label: t("admin_auth_settings_policy_tab") },
-            { id: "phone", label: t("admin_auth_settings_phone_tab") },
           ]}
           ariaLabel={t("admin_auth_settings_section_title")}
           value={activeSection}
@@ -408,7 +357,6 @@ export function AuthLoginSettingsForm() {
                 {row.provider === "apple" ? (
                   <div className="rounded-ui-rect border border-sam-warning/40 bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-warning">
                     <p>{t("admin_auth_apple_banner_line1")}</p>
-                    <p className="mt-1">{t("admin_auth_apple_banner_line2")}</p>
                   </div>
                 ) : null}
                 <div className="grid gap-3 md:grid-cols-2">
@@ -436,7 +384,7 @@ export function AuthLoginSettingsForm() {
                     />
                   </label>
                   <label className="sam-text-body text-sam-fg">
-                    <span className="mb-1 block sam-text-helper text-sam-muted">Client ID</span>
+                    <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_label_app_id")}</span>
                     <input
                       type="text"
                       value={row.client_id}
@@ -450,7 +398,7 @@ export function AuthLoginSettingsForm() {
                     ) : null}
                   </label>
                   <label className="sam-text-body text-sam-fg">
-                    <span className="mb-1 block sam-text-helper text-sam-muted">Client Secret</span>
+                    <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_label_secret_key")}</span>
                     <input
                       type="password"
                       value={row.client_secret}
@@ -481,6 +429,17 @@ export function AuthLoginSettingsForm() {
                       onChange={(e) => updateProvider(row.provider, { redirect_uri: e.target.value })}
                       className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
                     />
+                    {/* 표시·복사용 주소만 이 배포 환경값으로 만든다 — 저장값(redirect_uri)은 건드리지 않는다 */}
+                    {supabaseCallbackUrl ? (
+                      <span className="mt-1 flex items-center gap-2" data-admin-auth-callback-copy="1">
+                        <code className="min-w-0 flex-1 truncate rounded-ui-rect bg-sam-app px-2 py-1 sam-text-helper text-sam-fg">
+                          {supabaseCallbackUrl}
+                        </code>
+                        <AdminActionButton variant="secondary" size="sm" onClick={() => void copyText(supabaseCallbackUrl)}>
+                          {t("admin_auth_copy")}
+                        </AdminActionButton>
+                      </span>
+                    ) : null}
                     <span className="mt-1 block sam-text-helper text-sam-muted">
                       {row.provider === "apple"
                         ? t("admin_auth_apple_callback_hint")
@@ -489,7 +448,7 @@ export function AuthLoginSettingsForm() {
                   </label>
                 </div>
                 <label className="sam-text-body text-sam-fg">
-                  <span className="mb-1 block sam-text-helper text-sam-muted">Scope</span>
+                  <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_label_scope")}</span>
                   <input
                     type="text"
                     value={row.scope}
@@ -581,140 +540,7 @@ export function AuthLoginSettingsForm() {
           </div>
         )}
       </AdminCard>
-      ) : (
-      <AdminCard title={t("admin_auth_settings_phone_card_title")}>
-        {loading ? (
-          <AdminLoadingState ko={ko} label={t("common_loading")} />
-        ) : phoneUnavailable ? (
-          <div
-            role="alert"
-            data-admin-phone-settings-unavailable="1"
-            className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-3 sam-text-body text-sam-fg"
-          >
-            <p>{t("admin_auth_phone_settings_unavailable")}</p>
-            <AdminActionButton variant="secondary" size="sm" className="mt-3" onClick={retryLoad}>
-              {t("admin_users_retry")}
-            </AdminActionButton>
-          </div>
-        ) : !phoneSettings ? (
-          <AdminErrorState ko={ko} code={loadErr?.code ?? "load_failed"} httpStatus={loadErr?.httpStatus} onRetry={retryLoad} />
-        ) : (
-          <div className="space-y-3">
-            <div className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-3 sam-text-body text-sam-fg">
-              <p className="font-medium">{t("admin_auth_phone_enabled")}: {phoneSettings.enabled === true ? "ON" : "OFF"}</p>
-              <p className="mt-1 sam-text-body-secondary text-sam-muted">
-                {t("admin_settings_auth_phone_managed_elsewhere")}
-              </p>
-              <Link
-                href="/admin/users/phone-verification"
-                className="mt-2 inline-flex text-signature underline"
-              >
-                {t("admin_settings_auth_go_phone_verification")}
-              </Link>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_country")}</span>
-                <input value="PH" disabled className="w-full rounded-ui-rect border border-sam-border px-3 py-2 bg-sam-app" />
-              </label>
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">Provider</span>
-                <input value="semaphore" disabled className="w-full rounded-ui-rect border border-sam-border px-3 py-2 bg-sam-app" />
-              </label>
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_sms_from")}</span>
-                <input
-                  value={phoneSettings.sms_from_name ?? ""}
-                  onChange={(e) =>
-                    setPhoneSettings((prev) =>
-                      prev ? { ...prev, sms_from_name: e.target.value } : prev
-                    )
-                  }
-                  className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
-                />
-              </label>
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_otp_ttl")}</span>
-                <input
-                  type="number"
-                  min={60}
-                  value={phoneSettings.otp_ttl_seconds}
-                  onChange={(e) =>
-                    setPhoneSettings((prev) =>
-                      prev ? { ...prev, otp_ttl_seconds: Number(e.target.value) || 300 } : prev
-                    )
-                  }
-                  className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
-                />
-              </label>
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_resend_cooldown")}</span>
-                <input
-                  type="number"
-                  min={10}
-                  value={phoneSettings.resend_cooldown_seconds}
-                  onChange={(e) =>
-                    setPhoneSettings((prev) =>
-                      prev ? { ...prev, resend_cooldown_seconds: Number(e.target.value) || 60 } : prev
-                    )
-                  }
-                  className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
-                />
-              </label>
-              <label className="sam-text-body text-sam-fg">
-                <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_max_attempts")}</span>
-                <input
-                  type="number"
-                  min={1}
-                  value={phoneSettings.max_attempts}
-                  onChange={(e) =>
-                    setPhoneSettings((prev) =>
-                      prev ? { ...prev, max_attempts: Number(e.target.value) || 5 } : prev
-                    )
-                  }
-                  className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
-                />
-              </label>
-            </div>
-            <label className="sam-text-body text-sam-fg">
-              <span className="mb-1 block sam-text-helper text-sam-muted">{t("admin_auth_settings_label_guide_text")}</span>
-              <textarea
-                rows={3}
-                value={phoneSettings.guide_text}
-                onChange={(e) =>
-                  setPhoneSettings((prev) =>
-                    prev ? { ...prev, guide_text: e.target.value } : prev
-                  )
-                }
-                className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
-              />
-            </label>
-            {phoneSettings.provider === "supabase" ? (
-              <div className="rounded-ui-rect border border-sam-warning/40 bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-warning">
-                {t("admin_auth_phone_supabase_hint")}
-              </div>
-            ) : (
-              <div className="rounded-ui-rect border border-sam-warning/40 bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-warning">
-                {t("admin_auth_phone_semaphore_hint")}
-              </div>
-            )}
-            {phoneError ? <p className="sam-text-body-secondary text-sam-danger">{phoneError}</p> : null}
-            {phoneSuccess ? <p className="sam-text-body-secondary text-sam-success">{phoneSuccess}</p> : null}
-            <div className="flex justify-end">
-              <AdminActionButton
-                variant="primary"
-                onClick={() => void savePhoneSettings()}
-                disabled={phoneSaving}
-              >
-                {phoneSaving ? t("common_saving") : t("admin_auth_settings_phone_save")}
-              </AdminActionButton>
-            </div>
-          </div>
-        )}
-      </AdminCard>
-      )}
+      ) : null}
     </div>
   );
 }

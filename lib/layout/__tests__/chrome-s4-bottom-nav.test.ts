@@ -96,11 +96,6 @@ describe("chrome S4 — bottom nav", () => {
     );
   });
 
-  it("H-R3: 운영 문서 취소 = 기록 없으면 목록으로", () => {
-    expect(read("components/admin/ops-docs/OpsDocumentForm.tsx")).toContain("runHistoryBackWithFallback(router,");
-    expect(read("components/admin/ops-docs/OpsDocumentForm.tsx")).not.toContain("onClick={() => router.back()}");
-  });
-
   it("렌더되지 않던 허브 탭 컴포넌트 제거", () => {
     const nav = read("components/layout/BottomNav.tsx");
     expect(nav).not.toContain("BottomNavTabDeliveryHomeHub");

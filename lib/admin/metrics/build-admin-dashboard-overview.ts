@@ -138,12 +138,8 @@ export function createAdminDashboardResolver(input: {
       const q = await queue();
       if (!q.ok) return { ...base(def, href), value: null, error: `queue:${q.error}` };
       const wanted = new Set<AdminActionQueueCategory>(def.queueCategories);
-      // 처리 대기 목록과 같은 규칙 — 권한 밖 카테고리와 목록 화면을 열 수 없는 카테고리는 뺀다 (합계 = 목록 합계).
-      const rows = q.data.filter((c) => {
-        if (!wanted.has(c.key) || c.status === "forbidden") return false;
-        const listHref = ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY.get(c.key)?.listHref;
-        return !listHref || canAccessAdminRoute(listHref, actor);
-      });
+      // 종(/api/admin/admin-bell)과 같은 규칙 — 권한 범위(requiredPermission)로 forbidden 인 카테고리만 뺀다 (감사 v3 6-1: 홈 합계 = 종 합계).
+      const rows = q.data.filter((c) => wanted.has(c.key) && c.status !== "forbidden");
       if (rows.length === 0) return null;
       if (rows.some((c) => c.status !== "ok" || c.count === null)) {
         return { ...base(def, href), value: null, error: "queue_unavailable" };
@@ -172,17 +168,17 @@ export function createAdminDashboardResolver(input: {
     for (const key of keys) {
       const def = ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY.get(key);
       const row = byKey.get(key);
+      // 종과 같은 권한 범위 — forbidden 만 뺀다 (감사 v3 6-1)
       if (!def || !row || row.status === "forbidden") continue;
-      if (def.listHref && !canAccessAdminRoute(def.listHref, actor)) continue;
       const unavailable = row.status !== "ok" || row.count === null;
       if (unavailable) complete = false;
       if (!unavailable && (row.count ?? 0) <= 0) continue;
       items.push({
         key,
-        titleKo: def.titleKo,
-        titleEn: def.titleEn,
-        domainKo: def.domainKo,
-        domainEn: def.domainEn,
+        titleKo: catalogPair(def.titleKey).ko,
+        titleEn: catalogPair(def.titleKey).en,
+        domainKo: catalogPair(def.domainKey).ko,
+        domainEn: catalogPair(def.domainKey).en,
         priority: def.priority,
         count: unavailable ? null : row.count,
         status: unavailable ? "unavailable" : "ok",

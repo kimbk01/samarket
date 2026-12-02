@@ -2,73 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
-import { adminServerTranslator } from "@/lib/i18n/admin-server-language";
-import type { MessageKey } from "@/lib/i18n/messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-type RuntimeSettingsRow = {
-  singleton: number;
-  enable_pg_cron: boolean;
-  enable_realtime_optimization: boolean;
-  enable_auto_actions: boolean;
-  enable_alert_runner: boolean;
-  enable_recovery_runner: boolean;
-  enable_delivery_realtime_filtering: boolean;
-  updated_at?: string | null;
-};
-
-type CapabilitiesRow = {
-  singleton: number;
-  pg_version: string | null;
-  pg_version_num: number | null;
-  supports_pg_cron: boolean;
-  supports_publication_column_filter: boolean;
-  supports_advanced_rpc: boolean;
-  supports_advisory_lock: boolean;
-  supports_realtime_optimization: boolean;
-  checked_at?: string | null;
-};
-
-function computeEffectiveRuntime(
-  caps: CapabilitiesRow | null,
-  s: RuntimeSettingsRow,
-  tx: (key: MessageKey) => string
-): {
-  effective: RuntimeSettingsRow;
-  warnings: { code: string; message: string }[];
-} {
-  const warnings: { code: string; message: string }[] = [];
-  const supportsPgCron = caps?.supports_pg_cron ?? false;
-  const supportsPubCols = caps?.supports_publication_column_filter ?? false;
-  const supportsRtOpt = caps?.supports_realtime_optimization ?? false;
-
-  const effective: RuntimeSettingsRow = {
-    ...s,
-    enable_pg_cron: s.enable_pg_cron && supportsPgCron,
-    enable_realtime_optimization: s.enable_realtime_optimization && supportsRtOpt,
-    enable_delivery_realtime_filtering: s.enable_delivery_realtime_filtering && supportsPubCols,
-  };
-
-  if (s.enable_pg_cron && !supportsPgCron) {
-    warnings.push({ code: "pg_cron_unsupported", message: tx("admin_api_ops_console_pg_cron_off") });
-  }
-  if (s.enable_delivery_realtime_filtering && !supportsPubCols) {
-    warnings.push({
-      code: "publication_columns_unsupported",
-      message: tx("admin_api_ops_console_pub_cols_off"),
-    });
-  }
-  if (s.enable_realtime_optimization && !supportsRtOpt) {
-    warnings.push({
-      code: "realtime_optimization_unsupported",
-      message: tx("admin_api_ops_console_rt_opt_off"),
-    });
-  }
-
-  return { effective, warnings };
-}
 
 export async function GET(req: NextRequest) {
   const admin = await requireAdminApiUser();
@@ -156,31 +92,7 @@ export async function GET(req: NextRequest) {
       .eq("action_status", "pending_approval"),
   ]);
 
-  // 3) Runtime health (capabilities detect + settings)
-  const capRes = await sbAny.rpc("detect_platform_runtime_capabilities", { p_force: false });
-  const capabilities = (capRes.data ?? null) as CapabilitiesRow | null;
-
-  const setRes = await sbAny
-    .from("platform_runtime_settings")
-    .select(
-      "singleton, enable_pg_cron, enable_realtime_optimization, enable_auto_actions, enable_alert_runner, enable_recovery_runner, enable_delivery_realtime_filtering, updated_at"
-    )
-    .eq("singleton", 1)
-    .maybeSingle();
-
-  const settings =
-    (setRes.data as RuntimeSettingsRow | null) ?? ({
-      singleton: 1,
-      enable_pg_cron: true,
-      enable_realtime_optimization: true,
-      enable_auto_actions: false,
-      enable_alert_runner: true,
-      enable_recovery_runner: true,
-      enable_delivery_realtime_filtering: true,
-    } satisfies RuntimeSettingsRow);
-
-  const runtime = computeEffectiveRuntime(capabilities, settings, await adminServerTranslator());
-
+  // 운영 스위치(platform_runtime_settings)는 읽는 실행기가 없어 요약·경고에서 뺐다 (감사 v3 6-2). 표는 이력으로 남는다.
   return NextResponse.json({
     ok: true,
     viewer_admin_id: admin.userId,
@@ -189,12 +101,6 @@ export async function GET(req: NextRequest) {
     kpi: {
       failed_auto_actions: Number.isFinite(failedAutoActions) ? failedAutoActions : 0,
       pending_approvals: Number.isFinite(pendingApprovals) ? pendingApprovals : 0,
-    },
-    runtime: {
-      capabilities,
-      settings,
-      effective: runtime.effective,
-      warnings: runtime.warnings,
     },
   });
 }

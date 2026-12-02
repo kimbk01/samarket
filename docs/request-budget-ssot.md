@@ -64,6 +64,7 @@
    - 2026-11-28 최종 점검 L12 (코드 계산값 · 응답 뒤 어드민 알림은 support 어드민 수 비례라 제외 — 측정 뒤 단위 예산 대상): `/api/support/cases/[caseId]` 7.0 (상세 GET 4~7 · 「확인했어요」 7 · 추가 문의 4) · `/api/support/cases/open` 11.0 (새 문의 9~11 · 진행 중 문의에 붙음 6~9) · `/api/admin/support/cases` 12.0 (권한 2 + 목록 1(+검색 2) + 탭 숫자 5 + 표시 이름 1~2) · `/api/admin/support/cases/[caseId]` 13.0 (GET 10~12 · 답변 12~13 · 종료 8 · 답변 삭제 최대 17 드묾). 계산 내역은 `lib/perf/request-budget.ts` 주석.
    - 2026-11-29 고객센터 전체 수정 — **실측**(시험 `support-full-fix-server-2026-11-29` 「요청 예산」이 요청 1회 DB 호출을 세어 예산 이하로 고정): `/api/support/cases` 3 이하(FAB 2 · 쓰기 창 3 · 「내 문의」 첫 페이지 3 — 진행 중을 한 번 읽어 개수·페이지) · `/api/support/cases/[caseId]` 7 이하(GET 4 · seen 7 · 추가 문의 5) · `/api/support/cases/open` **11.0 → 7.0**(회원 3 · 사장님 4, 참조·안내문 +1~3) · `/api/admin/support/cases/[caseId]` 13 이하(답변 13 · 재전송 4 · 삭제 13 · GET 6 · seen 8 · 종료 7). 받는 어드민 수에 비례하는 알림·푸시·숫자 신호는 응답 뒤(`after`)로만.
 6. 관리자 대시보드 (2026-11-29 · 대시보드 자동 갱신 호출 비용 설계 `docs/audit/supabase-request-surge-2026-11-18/admin-dashboard-autorefresh-cost-design-2026-11-29.md`): `/api/admin/dashboard/overview` **60.0 신규 등록** — 고치기 전 실측 59.7(11-29, 6,444/108). 같은 PR 에서 알림 지표 건수만 · 서버 공유 1분 캐시 · 입력 없이 10분이면 자동 갱신 쉼. 요청당 평균은 공유 캐시 적중률에 달려 7일 측정 뒤 내리기만.
+7. 시스템 상태 (2026-12-02 · 감사 v3 6-2 재감사 「예산 미등록」): `/api/admin/runtime-health` **10.0 신규 등록** — 코드 구조값(운영 측정 전): 권한 2 + 계수기 집계 24시간 행 페이지 N(1,000행/쪽, 최대 4쪽으로 계산) + 최신 집계 시각 1 + 경보 7일 1 + DB 기능 감지 1(실패 시 저장 행 +1). 최고관리자가 화면을 열거나 새로고침할 때만 1번 · 7일 뒤 Vercel 값으로 내리기만.
 
 ## 5. 한계 (알고 쓰는 것)
 

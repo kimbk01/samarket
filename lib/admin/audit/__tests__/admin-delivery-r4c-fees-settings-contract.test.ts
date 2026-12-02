@@ -137,10 +137,10 @@ describe("C-9 / DEF-4 / DUP-4", () => {
 });
 
 describe("DEF-42 auto-action switch authority", () => {
-  it("runtime health shows a link instead of a second switch", () => {
+  it("runtime health has no second auto-action switch (감사 v3 6-2: 운영 스위치 칸 삭제)", () => {
     const src = read("components/admin/system/AdminRuntimeHealthPage.tsx");
-    expect(src).toContain('r.key === "enable_auto_actions"');
-    expect(src).toContain("/admin/delivery-auto-actions");
+    expect(src).not.toContain("enable_auto_actions");
+    expect(read("app/api/admin/runtime-health/route.ts")).not.toContain("export async function PATCH");
   });
 });
 

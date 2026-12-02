@@ -34,8 +34,7 @@ import {
   CUT_J_J_AMD_5_HIDDEN_LEAVES,
   CUT_J_PLATFORM_V3_DELETED_LEAVES,
   CUT_J_J_AMD_5_UNHIDDEN_LEAVES,
-  CUT_J_J_AMD_5_INTERNAL_TOOLS,
-  CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION,
+  CUT_J_SYSTEM_V3_DELETED_ROUTES,
   CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES,
   CUT_J_J_AMD_5_MEMBERS_LEAVES,
   CUT_J_IA_R1_MEMBERS_TREE,
@@ -331,31 +330,23 @@ describe("CUT J IA separation hard lock", () => {
     }
   });
 
-  it("J-AMD-5 internal tools: 24 leaves, master-only; 운영 가이드 visible to every admin", () => {
-    const section = findAdminMenuByKey(adminMenu, CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.key);
-    expect(section?.roles).toEqual([...CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles]);
-    expect(section?.path).toBeUndefined();
-    expect((section?.children ?? []).map((c) => ({ key: c.key, path: c.path }))).toEqual(
-      CUT_J_J_AMD_5_INTERNAL_TOOLS.map((t) => ({ key: t.key, path: t.path }))
-    );
+  it("감사 v3 (2026-12-02): 시스템 6개 · 내부 도구·옛 시스템 화면은 코드 삭제(404) · 최고관리자 전용 leaf 유지", () => {
+    const system = findAdminMenuByKey(adminMenu, "system");
+    expect((system?.children ?? []).map((c) => c.key)).toEqual(CUT_J_J_AMD_5_SYSTEM_TREE.map((n) => n.key));
+    expect(findAdminMenuByKey(adminMenu, "platform-system")).toBeUndefined();
+    const leafPaths = collectAdminMenuPathEntries(adminMenu).map((e) => e.path);
+    for (const p of CUT_J_SYSTEM_V3_DELETED_ROUTES) {
+      expect(leafPaths, p).not.toContain(p);
+      expect(existsSync(path.join(ROOT, `app${p}/page.tsx`)), p).toBe(false);
+    }
     for (const role of ["admin", "operator", "viewer"] as const) {
       const filtered = filterMenuByRole(adminMenu, role);
-      expect(findAdminMenuByKey(filtered, CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.key)).toBeUndefined();
-      for (const tool of CUT_J_J_AMD_5_INTERNAL_TOOLS) {
-        expect(findAdminMenuByKey(filtered, tool.key), `${role}:${tool.key}`).toBeUndefined();
-      }
       for (const key of CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES) {
         expect(findAdminMenuByKey(filtered, key), `${role}:${key}`).toBeUndefined();
       }
-      expect(findAdminMenuByKey(filtered, "ops-docs-board")?.path).toBe("/admin/docs/board");
-    }
-    const master = filterMenuByRole(adminMenu, "master");
-    for (const tool of CUT_J_J_AMD_5_INTERNAL_TOOLS) {
-      expect(findAdminMenuByKey(master, tool.key)?.path).toBe(tool.path);
     }
     // J-AMD-4 unchanged: chat guide stays in chat.
     expect(workspaceOf("/admin/docs/chat")).toBe("messenger");
-    expect(workspaceOf("/admin/docs/board")).toBe("system");
   });
 
   it("app-meta (앱 버전·업데이트) is shown in the system sidebar (2026-10-30 Owner)", () => {
@@ -371,12 +362,9 @@ describe("CUT J IA separation hard lock", () => {
 
   it("J-AMD-5 hidden (O-8) and removed duplicate leaves keep URLs reachable", () => {
     const publicMenu = filterMenuForPublicSidebar(adminMenu);
-    for (const hidden of CUT_J_J_AMD_5_HIDDEN_LEAVES) {
-      const node = findAdminMenuByKey(adminMenu, hidden.key);
-      expect(node?.path).toBe(hidden.path);
-      expect(node?.sidebarPublic).toBe(false);
-      expect(findAdminMenuByKey(publicMenu, hidden.key)).toBeUndefined();
-    }
+    // 감사 v3 (2026-12-02): 숨김 leaf 는 모두 코드 삭제 (시스템 5 · FAQ) — 남은 숨김 0
+    expect(CUT_J_J_AMD_5_HIDDEN_LEAVES).toHaveLength(0);
+    expect(publicMenu.length).toBeGreaterThan(0);
     const leafPaths = collectAdminMenuPathEntries(adminMenu).map((e) => e.path);
     for (const removed of CUT_J_J_AMD_5_REMOVED_LEAVES) {
       expect(findAdminMenuByKey(adminMenu, removed.key)).toBeUndefined();
@@ -414,6 +402,11 @@ describe("CUT J IA separation hard lock", () => {
       }
       // 광고 어드민 통합 (2026-12-01): 옛 광고 목록 주소는 새 화면으로 넘긴다 (page.tsx redirect · 거름 유지)
       const base = old.path.split(/[?#]/)[0];
+      // 감사 v3 (2026-12-02): 내부 도구·옛 시스템 화면은 코드 삭제 — 주소 404 (저장된 링크 0건, Owner 수용)
+      if ((CUT_J_SYSTEM_V3_DELETED_ROUTES as readonly string[]).includes(base)) {
+        expect(existsSync(path.join(ROOT, `app${base}/page.tsx`)), base).toBe(false);
+        continue;
+      }
       if (redirected.has(base)) {
         expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), base).toContain("redirect(");
         continue;
@@ -464,7 +457,9 @@ describe("CUT J IA separation hard lock", () => {
     // − 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 별칭 12개(리뷰 2 · 도메인 이벤트 3 · 도메인 광고 4 ·
     //   카테고리 3) + 시스템 「모니터링」(같은 화면 #monitoring) + 고객지원 「전체 처리 대기함」(시스템과 같은 화면) = 185.
     // − 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): 추천 6 · MY 섹션·MY 서비스 · FAQ 코드 삭제 = 176.
-    expect(leaves).toHaveLength(176);
+    // − 시스템 감사 v3 (Owner 2026-12-02): 내부 도구 24 · 옛 시스템 상태 · 긴급 조치 · 운영 가이드 · 국가 · 언어 코드 삭제(− 29)
+    //   + 회원·권한 「CREW REP 정책」(+ 1) = 148.
+    expect(leaves).toHaveLength(148);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -476,7 +471,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 포인트 충전 원래 메뉴 leaf 3개 (광고 설계 v4 7-18) = 187
     // − 감사 v2 (2026-12-01): 모니터링 · 고객지원 전체 처리 대기함 = 185 (별칭 0 — 전부 원래 메뉴)
     // − 플랫폼 감사 v3 §7 (2026-12-02): 추천 6 · MY 섹션·MY 서비스 · FAQ = 176
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(176);
+    // − 시스템 감사 v3 (2026-12-02): 시스템 숨김 화면 29 삭제 + CREW REP 정책 1 = 148
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(148);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 

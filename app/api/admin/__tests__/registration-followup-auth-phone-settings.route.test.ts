@@ -90,9 +90,10 @@ describe("관리자 전화 인증 설정 — 읽기 실패", () => {
   });
 
   it("관리자 화면은 503 이면 기본값 입력칸 대신 오류를 보인다", () => {
-    const form = readFileSync(join(process.cwd(), "components/admin/settings/AuthLoginSettingsForm.tsx"), "utf8");
+    // 감사 v3 6-4: 발송 설정은 회원·권한 › 전화번호 인증 관리 「발송 설정」 섹션으로 옮김 (같은 API)
+    const form = readFileSync(join(process.cwd(), "components/admin/users/AdminPhoneSendSettingsSection.tsx"), "utf8");
     expect(form).toContain('json?.error === "phone_settings_unavailable"');
     expect(form).toContain('t("admin_auth_phone_settings_unavailable")');
-    expect(form).toContain(") : phoneUnavailable ? (");
+    expect(form).toContain(") : unavailable ? (");
   });
 });

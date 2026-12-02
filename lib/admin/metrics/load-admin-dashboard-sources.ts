@@ -2,8 +2,7 @@
  * 통합 대시보드 출처 (서버 전용) — 레지스트리 `AdminMetricSourceKey` 마다 **이동 화면이 쓰는 로더·필터**를
  * 1번 호출해 지표 id → 값 맵으로 옮긴다 (대시보드 값 = 이동 화면 값). 새 DB 객체 없음.
  * - 필터 인자는 지표 링크(`resolveAdminMetricHref`)를 **이동 화면의 파서**로 읽어 만든다 (링크 = 화면 = 대시보드).
- * - 처리 대기 항목 중 이동 화면이 다른 함수로 세는 카테고리(커뮤니티 신고·수수료 검토·주문 운영 예외)는
- *   이동 화면 함수로 다시 센 값으로 바꾼다(`alignQueueWithDestinations`) — 지표·처리 대기 목록·이동 화면이 같은 값.
+ * - 처리 대기 항목은 종(/api/admin/admin-bell)과 같은 원장 숫자를 그대로 쓴다 (감사 v3 6-1 — 홈 합계 = 종 합계, 줄별로 바꿔 쓰지 않음).
  * 선택 기간(`range`, PHT)은 기간 지표·추세에 같은 경계로 쓴다. 추세는 선택 기간이 끝나는 날에서 끝난다.
  * 계약 테스트: `__tests__/dashboard-destination-contract.test.ts`.
  */
@@ -11,11 +10,6 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAdminActionQueueCounts, type AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
-import {
-  ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY,
-  type AdminActionQueueCategory,
-  type AdminActionQueueCategoryResult,
-} from "@/lib/admin/admin-action-queue-registry";
 import { loadAdminRecentActivityLists } from "@/lib/admin-dashboard/load-admin-recent-activity";
 import {
   loadAdminBusinessListOps,
@@ -221,24 +215,6 @@ export function adminDashboardNoticeState(
   return "ended";
 }
 
-/**
- * 처리 대기 카테고리 → 이동 화면이 세는 함수 (대시보드에서만 바꾼다; 관리자 벨 등 다른 화면은 레지스트리 값 그대로).
- * 실패 = 그 카테고리 「확인 불가」(레지스트리 값으로 대신하지 않는다 — 다른 숫자를 보이지 않기 위해).
- */
-export async function alignQueueWithDestinations(
-  categories: readonly AdminActionQueueCategoryResult[],
-  destinations: Partial<Record<AdminActionQueueCategory, () => Promise<number | null>>>
-): Promise<AdminActionQueueCategoryResult[]> {
-  return Promise.all(
-    categories.map(async (c) => {
-      const count = destinations[c.key];
-      if (!count || c.status === "forbidden") return { ...c };
-      const n = await count().catch(() => null);
-      return n === null ? { ...c, count: null, status: "unavailable" as const } : { ...c, count: n, status: "ok" as const };
-    })
-  );
-}
-
 export function createAdminDashboardSources(input: AdminDashboardSourcesInput): AdminDashboardSources {
   const { sb, storesSb, notesSb, scope, range } = input;
   const now = input.now ?? new Date();
@@ -250,12 +226,6 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
     const href = resolveAdminMetricHref(getAdminMetricDefinition(metricId), { todayPht, range });
     return new URL(href, "http://admin.local").searchParams;
   }
-  /** 처리 대기 카테고리의 목록 링크 쿼리 */
-  function queueListParams(key: AdminActionQueueCategory): URLSearchParams {
-    const href = ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY.get(key)?.listHref ?? "/admin";
-    return new URL(href, "http://admin.local").searchParams;
-  }
-
   /** 회원 목록 API 와 같은 필터 연산으로 profiles 개수 (`/api/admin/users` summary.totalRows). */
   async function memberCount(ops: readonly ProfileFilterOp[]): Promise<number | null> {
     return adminDomainCountFromClient(sb, "profiles", (q) => applyProfileFilterOps(q, ops));
@@ -305,30 +275,6 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       if (r.truncated) throw new Error("community_report_groups:truncated");
       return r.counts[tab];
     })());
-
-  /** 수수료 원장 「검토 필요」 = 처리 대기 「수수료 검토」 링크(/admin/store-settlements?state=review_required) */
-  async function settlementsReviewTotal(): Promise<number> {
-    const q = parseStoreCommissionLedgerQuery(queueListParams("settlements_actionable"), now);
-    const page = await loadStoreCommissionLedgerPage(sb, {
-      storeIds: q.storeId ? [q.storeId] : null,
-      fromIso: q.fromIso,
-      toIso: q.toIso,
-      state: q.state,
-      orderNo: q.orderNo,
-      limit: 1,
-      offset: 0,
-    });
-    return page.totalRows;
-  }
-
-  /** 처리 필요 주문 화면(exceptions) total = 처리 대기 「주문 운영 예외」 링크 */
-  async function ordersAttentionTotal(): Promise<number> {
-    const sp = queueListParams("orders_attention");
-    sp.set("page_size", "1");
-    const out = await loadAdminOrderOpsPage(storesSb ?? sb, parseAdminOrderOpsQuery("exceptions", sp));
-    if (!out.ok) throw new Error(`admin_store_order_ops_page:${out.error}`);
-    return out.result.total;
-  }
 
   const loaders: Record<Exclude<AdminMetricSourceKey, "queue">, () => Promise<AdminDashboardMetricMap>> = {
     async members() {
@@ -567,11 +513,7 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
         notesSb: notesSb ?? sb,
         permissionScope: scope,
       });
-      return alignQueueWithDestinations(counts.categories, {
-        community_reports: communityReportTargetsPending,
-        settlements_actionable: settlementsReviewTotal,
-        orders_attention: ordersAttentionTotal,
-      });
+      return counts.categories;
     },
     trend,
     recent: async () => {

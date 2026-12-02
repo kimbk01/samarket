@@ -41,8 +41,7 @@ export function AdminActionQueueGroupedList({
   /** 한 번도 불러오지 못함 — 「처리할 일 없음」 대신 확인 불가로 보인다 (0 으로 위장 금지) */
   loadFailed?: boolean;
 }) {
-  const { t, language } = useI18n();
-  const ko = language !== "en";
+  const { t } = useI18n();
   const [filter, setFilter] = useState<AdminActionQueueGroup | "all">("all");
   const [includeZero, setIncludeZero] = useState(false);
 
@@ -89,8 +88,8 @@ export function AdminActionQueueGroupedList({
           data-count={unavailable ? "unavailable" : String(n)}
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-semibold text-sam-fg">{ko ? def.titleKo : def.titleEn}</span>
-            <span className="block truncate text-[12px] text-sam-muted">{ko ? def.domainKo : def.domainEn}</span>
+            <span className="block truncate text-[14px] font-semibold text-sam-fg">{t(def.titleKey)}</span>
+            <span className="block truncate text-[12px] text-sam-muted">{t(def.domainKey)}</span>
           </span>
           {loading ? (
             <span className="text-[12px] text-sam-muted">…</span>
@@ -106,7 +105,7 @@ export function AdminActionQueueGroupedList({
             <span className="text-[12px] tabular-nums text-sam-muted">0</span>
           )}
           <span className="w-16 shrink-0 text-right text-[13px] font-semibold text-sam-primary">
-            {ko ? def.ctaKo : def.ctaEn} →
+            {def.ctaKey ? t(def.ctaKey) : null} →
           </span>
         </Link>
       </li>

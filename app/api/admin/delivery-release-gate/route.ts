@@ -5,6 +5,10 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { adminServerTranslator } from "@/lib/i18n/admin-server-language";
+import {
+  deliveryReleaseGateManualCheckLabel,
+  isRetiredDeliveryReleaseGateManualCheck,
+} from "@/lib/admin/delivery-release-gate/manual-check-labels";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -72,7 +76,8 @@ async function loadManual(sbAny: any): Promise<ManualRow[] | null> {
     if (/does not exist|schema cache/i.test(msg)) return null;
     return null;
   }
-  return (data ?? []) as ManualRow[];
+  // 폐지된 수동 체크(주문별 지급 흐름)는 뺀다 — 감사 v3 5절 (DB 행은 그대로)
+  return ((data ?? []) as ManualRow[]).filter((m) => !isRetiredDeliveryReleaseGateManualCheck(m.key));
 }
 
 export async function GET() {
@@ -276,7 +281,7 @@ export async function GET() {
     manual?.map((m) => ({
       key: `manual:${m.key}`,
       status: m.checked ? "pass" : "needs_check",
-      title: m.label,
+      title: deliveryReleaseGateManualCheckLabel(m.key, m.label, tx),
       description: m.note ? tx("admin_api_delivery_gate_manual_note", { note: m.note }) : tx("admin_api_delivery_gate_manual_needed"),
       howTo: tx("admin_api_delivery_gate_manual_how"),
       links: [{ label: tx("admin_api_delivery_gate_link_ops_console"), href: "/admin/ops-console" }],
@@ -291,7 +296,8 @@ export async function GET() {
     gate: {
       overall: overallFrom(all),
       items,
-      manual: manual ?? [],
+      // 화면 이름 = key 기준 카탈로그 문구 (감사 v3 5절 A안) — 모르는 key 는 DB label
+      manual: (manual ?? []).map((m) => ({ ...m, label: deliveryReleaseGateManualCheckLabel(m.key, m.label, tx) })),
     },
   });
 }
@@ -313,6 +319,9 @@ export async function PATCH(req: NextRequest) {
 
   const key = String(body.key ?? "").trim();
   if (!key) return NextResponse.json({ ok: false, error: "missing_key" }, { status: 400 });
+  if (isRetiredDeliveryReleaseGateManualCheck(key)) {
+    return NextResponse.json({ ok: false, error: "retired_check" }, { status: 400 });
+  }
   if (typeof body.checked !== "boolean") return NextResponse.json({ ok: false, error: "checked_required" }, { status: 400 });
 
   let sb: ReturnType<typeof getSupabaseServer>;

@@ -5,6 +5,8 @@
  * CUT E 마커 파일로만 남는다 — UI SSOT 로 검사하지 않는다.
  */
 import { describe, expect, it } from "vitest";
+import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 처리 대기 줄 문구는 카탈로그 키
+import { translate } from "@/lib/i18n/messages";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ARO_AC_001_SOURCE_MATRIX } from "@/lib/admin/aro-ac-001-dashboard-source-matrix";
@@ -95,9 +97,9 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
   it("admin-bell returns unavailable; Finance Point/Coin/Cash stay separate cards", () => {
     expect(read("app/api/admin/admin-bell/route.ts")).toContain("unavailable");
     // 감사 v2 (2026-12-01): 묶음 「재무」 아래 줄 이름으로 구분 (캐시·포인트·코인 — 영문 지갑 이름 대신 운영 용어)
-    expect(getAdminActionQueueCategoryDef("user_charges").titleKo).toBe("포인트 충전 승인");
-    expect(getAdminActionQueueCategoryDef("cash_charges").titleKo).toBe("캐시 충전 승인");
-    expect(getAdminActionQueueCategoryDef("coin_withdrawals").titleKo).toBe("코인 출금 승인");
+    expect(translate("ko", getAdminActionQueueCategoryDef("user_charges").titleKey)).toBe("포인트 충전 승인");
+    expect(translate("ko", getAdminActionQueueCategoryDef("cash_charges").titleKey)).toBe("캐시 충전 승인");
+    expect(translate("ko", getAdminActionQueueCategoryDef("coin_withdrawals").titleKey)).toBe("코인 출금 승인");
     for (const key of ["user_charges", "cash_charges", "coin_withdrawals"] as const) {
       expect(getAdminActionQueueCategoryDef(key).group).toBe("finance");
     }
@@ -110,9 +112,9 @@ describe("ARO-AC-001 Dashboard Action Center", () => {
     for (const key of ["partner_pending", "delivery_ad_ops", "support_actionable", "community_reports"] as const) {
       expect(ADMIN_ACTION_QUEUE_CARD_CATEGORIES).toContain(key);
     }
-    expect(getAdminActionQueueCategoryDef("partner_pending").domainKo).toBe("파트너");
-    expect(getAdminActionQueueCategoryDef("support_actionable").domainKo).not.toBe(
-      getAdminActionQueueCategoryDef("community_reports").domainKo
+    expect(translate("ko", getAdminActionQueueCategoryDef("partner_pending").domainKey)).toBe("파트너");
+    expect(translate("ko", getAdminActionQueueCategoryDef("support_actionable").domainKey)).not.toBe(
+      translate("ko", getAdminActionQueueCategoryDef("community_reports").domainKey)
     );
   });
 
