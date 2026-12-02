@@ -1282,63 +1282,6 @@ export async function runAdminCommunityMessengerMessageAction(input: {
   return { ok: true };
 }
 
-export async function runAdminCommunityMessengerReportAction(input: {
-  reportId: string;
-  adminUserId: string;
-  action: "reviewing" | "resolved" | "rejected" | "sanction_message_hide" | "sanction_room_block";
-  adminNote?: string;
-}): Promise<{ ok: boolean; error?: string }> {
-  const now = new Date().toISOString();
-  const { data: reportData, error: reportError } = await (sb() as any)
-    .from("community_messenger_reports")
-    .select("id, report_type, room_id, message_id")
-    .eq("id", input.reportId)
-    .maybeSingle();
-  if (reportError) return { ok: false, error: reportError.message };
-  if (!reportData) return { ok: false, error: "report_not_found" };
-
-  if (input.action === "sanction_message_hide" && reportData.message_id) {
-    const msgResult = await runAdminCommunityMessengerMessageAction({
-      roomId: reportData.room_id,
-      messageId: reportData.message_id,
-      hidden: true,
-    });
-    if (!msgResult.ok) return msgResult;
-  }
-
-  if (input.action === "sanction_room_block" && reportData.room_id) {
-    const roomResult = await runAdminCommunityMessengerRoomAction({
-      roomId: reportData.room_id,
-      adminUserId: input.adminUserId,
-      action: "block_room",
-      note: input.adminNote,
-    });
-    if (!roomResult.ok) return roomResult;
-  }
-
-  const nextStatus =
-    input.action === "reviewing"
-      ? "reviewing"
-      : input.action === "rejected"
-        ? "rejected"
-        : input.action === "resolved"
-          ? "resolved"
-          : "sanctioned";
-
-  const { error } = await (sb() as any)
-    .from("community_messenger_reports")
-    .update({
-      status: nextStatus,
-      admin_note: t(input.adminNote),
-      assigned_admin_id: input.adminUserId,
-      handled_at: now,
-      updated_at: now,
-    })
-    .eq("id", input.reportId);
-  if (error) return { ok: false, error: error.message };
-  return { ok: true };
-}
-
 const DOMAIN_ROOM_SELECT =
   "id, room_type, room_status, visibility, join_policy, is_readonly, title, summary, avatar_url, created_by, owner_user_id, member_limit, is_discoverable, password_hash, last_message, last_message_at, last_message_type, created_at, updated_at, admin_note, moderated_by, moderated_at, chat_domain, domain_identity_key";
 

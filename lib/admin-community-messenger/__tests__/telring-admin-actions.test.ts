@@ -29,8 +29,114 @@ let updates: Array<{ table: string; patch: Row }>;
 let inserts: Array<{ table: string; row: Row }>;
 let openReportCount = 0;
 
+/** DB 함수 흉내 (최종 감사 4단계 — 마이그레이션 20271203010000 과 같은 규칙, 실패 시 전부 되돌림) */
+function fakeRpc(name: string, a: Record<string, unknown>): { data: unknown; error: { message: string } | null } {
+  const snapshot = JSON.parse(JSON.stringify(tables)) as typeof tables;
+  const rollback = () => {
+    tables = snapshot;
+  };
+  const applyBan = (userId: string, endAt: unknown, reason: unknown, actor: unknown, srcId: unknown, srcKind: unknown) => {
+    if (!(tables.profiles ?? []).some((p) => p.id === userId)) return { ok: false, error: "member_not_found" };
+    const active = (tables.sanctions ?? []).some(
+      (x) =>
+        x.user_id === userId &&
+        x.sanction_type === "chat_ban" &&
+        x.scope === "platform" &&
+        x.revoked_at == null &&
+        (x.end_at == null || Date.parse(String(x.end_at)) > Date.now())
+    );
+    if (active) return { ok: false, error: "already_restricted" };
+    const row = {
+      user_id: userId, sanction_type: "chat_ban", scope: "platform", end_at: endAt, reason, created_by: actor,
+      source_report_id: srcId ?? null, source_report_kind: srcKind ?? null,
+    };
+    inserts.push({ table: "sanctions", row });
+    const id = `ban-${inserts.length}`;
+    (tables.sanctions ??= []).push({ id, ...row, revoked_at: null });
+    return { ok: true, id };
+  };
+  try {
+    if (name === "admin_apply_chat_ban") {
+      return { data: applyBan(String(a.p_user_id), a.p_end_at, a.p_reason, a.p_actor_id, a.p_source_report_id, a.p_source_report_kind), error: null };
+    }
+    if (name === "admin_cm_report_settle") {
+      const rep = tables.community_messenger_reports.find((r) => r.id === a.p_report_id);
+      if (!rep) return { data: { ok: false, error: "report_not_found" }, error: null };
+      if (rep.status !== a.p_expected_status) return { data: { ok: false, error: "stale_state" }, error: null };
+      const before = { ...rep };
+      Object.assign(rep, { status: a.p_next_status, admin_note: a.p_reason, assigned_admin_id: a.p_admin_id });
+      let hidden = false;
+      let blocked = false;
+      let banId: string | null = null;
+      const fail = (e: string) => {
+        rollback();
+        return { data: { ok: false, error: e }, error: null };
+      };
+      if (a.p_hide_message) {
+        const m = tables.community_messenger_messages.find((x) => x.id === rep.message_id && x.room_id === rep.room_id);
+        if (!m) return fail("message_not_found");
+        if (m.is_hidden_by_admin === false) {
+          m.is_hidden_by_admin = true;
+          hidden = true;
+        }
+      }
+      if (a.p_block_room) {
+        const room = tables.community_messenger_rooms.find((x) => x.id === rep.room_id);
+        if (!room) return fail("room_not_found");
+        if (room.deleted_at) return fail("room_deleted");
+        if (room.owner_domain === "moim") return fail("moim_room_managed_by_moim");
+        if (room.room_status !== "blocked") {
+          room.room_status = "blocked";
+          blocked = true;
+        }
+      }
+      if (a.p_ban_user_id) {
+        const b = applyBan(String(a.p_ban_user_id), a.p_ban_end_at, a.p_reason, a.p_admin_id, a.p_report_id, "messenger");
+        if (b.ok) banId = b.id as string;
+        else if (b.error !== "already_restricted") return fail(String(b.error));
+      }
+      return {
+        data: { ok: true, before, handled_at: "2026-12-03T00:00:00Z", message_hidden: hidden, room_blocked: blocked, room_before: null, chat_ban_id: banId },
+        error: null,
+      };
+    }
+    if (name === "admin_cm_delete_private_group") {
+      const room = tables.community_messenger_rooms.find((x) => x.id === a.p_room_id);
+      if (!room) return { data: { ok: false, error: "room_not_found" }, error: null };
+      if (room.owner_domain === "moim") return { data: { ok: false, error: "moim_room_managed_by_moim" }, error: null };
+      if (room.room_type !== "private_group") return { data: { ok: false, error: "room_delete_not_allowed" }, error: null };
+      if (room.deleted_at) return { data: { ok: false, error: "stale_state" }, error: null };
+      if (openReportCount > 0) return { data: { ok: false, error: "room_has_open_reports" }, error: null };
+      const at = "2026-12-03T00:00:00Z";
+      Object.assign(room, { deleted_at: at, deleted_by: a.p_admin_id });
+      for (const l of tables.community_messenger_group_invite_links ?? []) if (l.room_id === room.id && l.revoked_at == null) l.revoked_at = at;
+      return { data: { ok: true, deleted_at: at }, error: null };
+    }
+    if (name === "admin_cm_restore_private_group") {
+      const room = tables.community_messenger_rooms.find((x) => x.id === a.p_room_id);
+      if (!room) return { data: { ok: false, error: "room_not_found" }, error: null };
+      if (!room.deleted_at || room.deleted_at !== a.p_expected_deleted_at) return { data: { ok: false, error: "stale_state" }, error: null };
+      const at = room.deleted_at;
+      Object.assign(room, { deleted_at: null, deleted_by: null });
+      let links = 0;
+      for (const l of tables.community_messenger_group_invite_links ?? []) {
+        if (l.room_id === room.id && l.revoked_at === at) {
+          l.revoked_at = null;
+          links += 1;
+        }
+      }
+      return { data: { ok: true, links_reopened: links, requests_reopened: 0 }, error: null };
+    }
+    return { data: null, error: { message: `unknown rpc ${name}` } };
+  } catch (e) {
+    rollback();
+    return { data: null, error: { message: e instanceof Error ? e.message : "error" } };
+  }
+}
+
 function makeSb() {
   return {
+    rpc: async (name: string, args: Record<string, unknown>) => fakeRpc(name, args),
     from(table: string) {
       const filters: Array<(r: Row) => boolean> = [];
       let op: "select" | "update" | "insert" = "select";
@@ -94,6 +200,10 @@ beforeEach(() => {
     community_messenger_messages: [{ id: "msg1", room_id: "g1", sender_id: "bad-user", is_hidden_by_admin: false }],
     profiles: [{ id: "bad-user" }],
     sanctions: [],
+    community_messenger_group_invite_links: [
+      { id: "link-old", room_id: "g1", revoked_at: "2026-01-01T00:00:00Z" },
+      { id: "link-live", room_id: "g1", revoked_at: null },
+    ],
   };
 });
 
@@ -106,9 +216,15 @@ describe("방 삭제·복구", () => {
     expect(g1.deleted_at).toBeTruthy();
     expect(g1.deleted_by).toBe("admin");
     expect(vi.mocked(publishMessengerRoomBumpAfterMutation).mock.calls[0][0]).toMatchObject({ listAction: "remove" });
+    // 최종 감사 A10: 삭제 = 초대 링크 닫기 (앱 방장 삭제와 같음)
+    const links = tables.community_messenger_group_invite_links;
+    expect(links.find((l) => l.id === "link-live")?.revoked_at).toBe(g1.deleted_at);
     const back = await runAdminRoomDeleteToggle(sb as never, req, { roomId: "g1", adminUserId: "admin", reason: "복구", restore: true });
     expect(back).toEqual({ ok: true });
     expect(g1.deleted_at).toBeNull();
+    // 복구 = 삭제 때 닫은 링크만 다시 열고, 그 전에 닫힌 링크는 그대로
+    expect(links.find((l) => l.id === "link-live")?.revoked_at).toBeNull();
+    expect(links.find((l) => l.id === "link-old")?.revoked_at).toBe("2026-01-01T00:00:00Z");
   });
   it.each(["d1", "t1", "o1"])("%s (1:1·거래·주문) 은 삭제 거부", async (roomId) => {
     const r = await runAdminRoomDeleteToggle(makeSb() as never, req, { roomId, adminUserId: "admin", reason: "xx", restore: false });
