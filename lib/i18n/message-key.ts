@@ -512,6 +512,10 @@ type EnMessageKey =
   | KeyOf<typeof adminDeployMessages.en>
   | KeyOf<typeof adminBoostPricesMessages.en>
   | KeyOf<typeof adminTradeSoldWindowMessages.en>
+  | KeyOf<typeof adminTradeMarketV2AMessages.en>
+  | KeyOf<typeof adminTradeMarketV2BMessages.en>
+  | KeyOf<typeof adminTradeMarketV2CMessages.en>
+  | KeyOf<typeof adminTradeMarketV2DMessages.en>
   | KeyOf<typeof ownerAnnouncementsMessages.en>
   | KeyOf<typeof storeApplyV2Messages.en>
   | KeyOf<typeof adminDeliveryOpsUxMessages.en>
