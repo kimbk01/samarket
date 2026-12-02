@@ -69,3 +69,23 @@ function expireTag(tag: string): void {
 export function invalidatePhilifeFeedTopicsSharedCache(): void {
   expireTag(PHILIFE_FEED_TOPICS_CACHE_TAG);
 }
+
+/**
+ * 숨김·사용 중지된 주제 slug — 「전체」 탭에서 그 주제 글을 거른다 (정보 공유 6단계 F5 · 설계 §4-6 F5).
+ * 주제 RPC 와 같은 태그라 관리자 주제 저장(`clearPhilifeDefaultSectionTopicsCache`) 때 함께 만료되고,
+ * 그 전에도 5분이면 자연 만료. 피드 요청마다 DB 를 읽지 않는다(공유 캐시 · 주제 RPC 와 병렬).
+ */
+export const loadPhilifeHiddenTopicSlugsShared = unstable_cache(
+  async (): Promise<string[]> => {
+    const { data, error } = await getSupabaseServer()
+      .from("community_topics")
+      .select("slug")
+      .or("is_active.eq.false,is_visible.eq.false");
+    if (error || !Array.isArray(data)) throw new Error(error?.message ?? "hidden_topics_failed");
+    return (data as { slug?: string | null }[])
+      .map((r) => String(r.slug ?? "").trim().toLowerCase())
+      .filter(Boolean);
+  },
+  ["philife-feed-hidden-topic-slugs:v1"],
+  { revalidate: PHILIFE_FEED_TOPICS_REVALIDATE_SEC, tags: [PHILIFE_FEED_TOPICS_CACHE_TAG] }
+);

@@ -65,8 +65,9 @@ const PROMOTION_WRITE_RPCS = [
 ];
 
 const TRADE_CLEAR = /invalidateTradePostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(/;
+/** `clearInfoShareAppCaches` = 정보 공유 어드민 저장 뒤 앱 캐시 단일 경로(글 상세 전체·글 목록 태그 포함 · 6단계 F6) */
 const COMMUNITY_CLEAR =
-  /invalidateCommunityPostDetailSharedCache\(|invalidateAllCommunityPostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(|invalidateCommunityFeedPageSharedCache\(/;
+  /invalidateCommunityPostDetailSharedCache\(|invalidateAllCommunityPostDetailSharedCache\(|invalidateAllPostDetailSharedCaches\(|invalidateCommunityFeedPageSharedCache\(|clearInfoShareAppCaches\(/;
 
 /** 상세 첫 화면에 보이지 않는 열만 바꾸는 쓰기 — 이유와 함께, 조건이 깨지면 시험 실패 */
 const TRADE_EXEMPT: Record<string, { why: string; still: (src: string) => boolean }> = {

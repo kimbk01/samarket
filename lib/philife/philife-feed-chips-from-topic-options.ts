@@ -65,6 +65,5 @@ export function buildFeedChipsFromPhilifeTopicOptionsJson(
       if (chip.sort_slot != null) return false;
       return true;
     });
-  void j.showAllFeedTab;
   return { chips: rest, showNeighborOnlyStrip };
 }

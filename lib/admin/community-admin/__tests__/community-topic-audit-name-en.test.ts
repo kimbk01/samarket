@@ -48,6 +48,8 @@ vi.mock("@/lib/admin/community-admin/community-admin-audit", () => ({
 vi.mock("@/lib/chat/supabase-server", () => ({ getSupabaseServer: () => fake.sb }));
 vi.mock("@/lib/neighborhood/philife-neighborhood-topics", () => ({ clearPhilifeDefaultSectionTopicsCache: () => {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+/** 저장 뒤 앱 캐시 비우기(정보 공유 6단계 F6)는 이 시험 범위 밖 — 별도 시험 `info-share-stage6-app-link.test.ts` */
+vi.mock("@/lib/community-feed/info-share-app-cache.server", () => ({ clearInfoShareAppCaches: () => "cleared" }));
 
 type AuditArg = { action: string; before: Record<string, unknown> | null; after: Record<string, unknown> | null };
 const lastAudit = () => audit.mock.calls.at(-1)?.[2] as AuditArg;

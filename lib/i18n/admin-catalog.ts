@@ -99,6 +99,7 @@ import { copyAdminInfoShareScopeJMessages } from "./catalog/copy-admin-info-shar
 import { copyAdminInfoShareScopeKMessages } from "./catalog/copy-admin-info-share-scope-k";
 import { copyAdminInfoShareScopeNMessages } from "./catalog/copy-admin-info-share-scope-n";
 import { copyAdminInfoShareScopeLMessages } from "./catalog/copy-admin-info-share-scope-l";
+import { copyAdminInfoShareScopePMessages } from "./catalog/copy-admin-info-share-scope-p";
 import { copyAdminB4CoreMessages } from "./catalog/copy-admin-b4-core";
 import { copyAdminB4OrdersMessages } from "./catalog/copy-admin-b4-orders";
 import { copyAdminB4FinanceMessages } from "./catalog/copy-admin-b4-finance";
@@ -196,6 +197,7 @@ const ADMIN_KO = {
   ...copyAdminInfoShareScopeKMessages.ko,
   ...copyAdminInfoShareScopeNMessages.ko,
   ...copyAdminInfoShareScopeLMessages.ko,
+  ...copyAdminInfoShareScopePMessages.ko,
   ...copyAdminB4CoreMessages.ko,
   ...copyAdminB4OrdersMessages.ko,
   ...copyAdminB4FinanceMessages.ko,
@@ -289,6 +291,7 @@ const ADMIN_EN = {
   ...copyAdminInfoShareScopeKMessages.en,
   ...copyAdminInfoShareScopeNMessages.en,
   ...copyAdminInfoShareScopeLMessages.en,
+  ...copyAdminInfoShareScopePMessages.en,
   ...copyAdminB4CoreMessages.en,
   ...copyAdminB4OrdersMessages.en,
   ...copyAdminB4FinanceMessages.en,

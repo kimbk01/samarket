@@ -10,10 +10,8 @@ import { normalizeFeedSlug } from "@/lib/community-feed/constants";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-error";
 import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
-import { clearPhilifeDefaultSectionTopicsCache } from "@/lib/neighborhood/philife-neighborhood-topics";
-import { revalidatePath } from "next/cache";
+import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation } from "@/lib/i18n/admin-name-en-contract";
-import { invalidateAllCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -185,10 +183,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
           await sb.from("community_posts").update({ topic_slug: newSlug }).eq("topic_id", tid);
         }
         const audit = await auditPatch(merged as Record<string, unknown>);
-        clearPhilifeDefaultSectionTopicsCache();
-        revalidatePath("/philife", "page");
-        invalidateAllCommunityPostDetailSharedCache();
-        return NextResponse.json({ ok: true, topic: merged, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+        const app_cache = clearInfoShareAppCaches();
+        return NextResponse.json({ ok: true, topic: merged, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
       }
       const retry = await casUpdate(patchNoSkin).select(selectNoSkin).maybeSingle();
       data = retry.data as typeof data;
@@ -215,10 +211,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }
 
     const audit = await auditPatch(data as Record<string, unknown>);
-    clearPhilifeDefaultSectionTopicsCache();
-    revalidatePath("/philife", "page");
-    invalidateAllCommunityPostDetailSharedCache();
-    return NextResponse.json({ ok: true, topic: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+    /** 앱 캐시 비우기(주제 메모·주제 공유 캐시·글 목록·글 상세·/philife) — 결과로 배너 판정 (정보 공유 6단계 F6) */
+    const app_cache = clearInfoShareAppCaches();
+    return NextResponse.json({ ok: true, topic: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
   }
@@ -272,10 +267,8 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
       before: (beforeDel ?? null) as Record<string, unknown> | null,
       after: null,
     });
-    clearPhilifeDefaultSectionTopicsCache();
-    revalidatePath("/philife", "page");
-    invalidateAllCommunityPostDetailSharedCache();
-    return NextResponse.json({ ok: true, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+    const app_cache = clearInfoShareAppCaches();
+    return NextResponse.json({ ok: true, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
   }

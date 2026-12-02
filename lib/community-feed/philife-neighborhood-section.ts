@@ -10,11 +10,6 @@ export const PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY = "philife_neighborhood_s
 export type PhilifeNeighborhoodSectionSettingsV1 = {
   section_slug?: string;
   /**
-   * true(기본): 필라이프 피드 상단 「전체」칩(미분류) 노출.
-   * false: 어드민 `피드 주제 관리`에서 숨긴 것과 같이, 첫 토픽칩부터만 보임.
-   */
-  show_all_feed_tab?: boolean;
-  /**
    * true(기본): 주제 칩 아래「관심이웃 글만 보기」영역(체크·안내) 전체 표시.
    * false: 해당 섹터 UI 비노출(API·neighborOnly 파라미터도 사용하지 않음).
    */
@@ -148,15 +143,6 @@ export async function getPhilifeNeighborhoodSectionSettingsV1Server(
   } catch {
     return {};
   }
-}
-
-/** 필라이프 상단「전체」탭( slug 빈 값 )을 보여줄지. `show_all_feed_tab: false` 만 숨김(기본 true). */
-export async function getPhilifeShowAllFeedTabServer(
-  sb?: SupabaseClient,
-  opts?: { fresh?: boolean }
-): Promise<boolean> {
-  const s = await getPhilifeNeighborhoodSectionSettingsV1Server(sb, opts);
-  return s.show_all_feed_tab !== false;
 }
 
 /**「관심이웃 글만 보기」필터 띠 전체(체크+안내)를 보여줄지. `show_neighbor_only_filter: false` 면 비노출(기본 true). */

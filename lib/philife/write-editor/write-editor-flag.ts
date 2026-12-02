@@ -12,5 +12,23 @@ export function resolveCommunityWriteEditorRollout(raw: string | undefined | nul
   return "admin";
 }
 
+/**
+ * 실제 적용 값 — 어드민 스위치(피드·글쓰기 설정 › 편집기, `admin_settings.community_feed_ops.write_editor_rollout`) + env.
+ * 우선순위 (정보 공유 6단계 F7):
+ *  1) env `off` = 비상 차단 — 어드민 값과 상관없이 모두 기존 편집기
+ *  2) env `on`  = 강제 공개 — 어드민 값과 상관없이 모두 새 편집기
+ *  3) 그 외(env 없음·`admin`) = 어드민 스위치 값, 저장된 값이 없으면 `admin`(예전 기본값)
+ * `(main)` 레이아웃은 env 만 보고 `on`·`off` 일 때만 바로 확정하고, 나머지는 `/api/philife/write-editor-mode` 가 이 함수로 정한다.
+ */
+export function resolveEffectiveCommunityWriteEditorRollout(
+  envRaw: string | undefined | null,
+  adminValue: unknown
+): CommunityWriteEditorRollout {
+  const env = resolveCommunityWriteEditorRollout(envRaw);
+  if (env === "off" || env === "on") return env;
+  if (adminValue === "off" || adminValue === "on" || adminValue === "admin") return adminValue;
+  return "admin";
+}
+
 /** 관리자 검증용 기기별 선택(localStorage) */
 export const COMMUNITY_WRITE_EDITOR_OPT_IN_KEY = "dibay:philife-write-editor";

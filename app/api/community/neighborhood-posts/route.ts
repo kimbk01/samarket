@@ -244,7 +244,8 @@ export async function POST(req: NextRequest) {
       location_id: locationId,
       category: categoryForDb,
       images,
-      is_question: rawCat === "question" || topicMeta.topicSlug === "question",
+      /** 질문 글 = 주제 「질문 허용」 (정보 공유 6단계 F1 · 어드민 주제 스위치가 단일 기준) */
+      is_question: topicMeta.allowQuestion,
       status: "active",
       is_sample_data: false,
     })
@@ -277,7 +278,7 @@ export async function POST(req: NextRequest) {
     postId,
     title,
     content,
-    isQuestion: rawCat === "question",
+    isQuestion: topicMeta.allowQuestion,
     topicSlug: topicMeta.topicSlug,
   });
 

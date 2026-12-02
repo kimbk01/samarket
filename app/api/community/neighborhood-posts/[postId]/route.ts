@@ -89,7 +89,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const id = (await resolveCanonicalCommunityPostId(raw)) ?? raw;
 
   let selectCols =
-    "id, user_id, status, is_deleted, is_hidden, origin_kind, section_id, content, content_blocks, images";
+    "id, user_id, status, is_deleted, is_hidden, origin_kind, section_id, topic_id, content, content_blocks, images";
   let { data: row, error: findErr } = await sb
     .from("community_posts")
     .select(selectCols)
@@ -110,6 +110,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     is_deleted?: boolean;
     origin_kind?: string | null;
     section_id?: string | null;
+    topic_id?: string | null;
     content?: string | null;
     content_blocks?: unknown;
     images?: unknown;
@@ -189,6 +190,11 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     if (!topicMeta) {
       return postError("topic_unavailable", 400);
     }
+    /**
+     * 주제를 바꾸면 질문 글 여부도 새 주제 「질문 허용」으로 (글쓰기와 같은 규칙 · 정보 공유 6단계 F1 재감사).
+     * 같은 주제 그대로면 건드리지 않는다(관리자가 글마다 끈 값 유지). 포인트는 글쓰기에서만 — 여기서는 바꾸지 않는다.
+     */
+    if (String(r.topic_id ?? "") !== topicMeta.topicId) patch.is_question = topicMeta.allowQuestion;
     patch.topic_id = topicMeta.topicId;
     patch.topic_slug = topicMeta.topicSlug;
     patch.category = deriveCommunityPostCategoryBucket({

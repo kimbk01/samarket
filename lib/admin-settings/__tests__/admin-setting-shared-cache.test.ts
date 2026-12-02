@@ -33,6 +33,7 @@ import { PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY } from "@/lib/community-feed/
 import { STARTUP_CONFIG_SETTINGS_KEY } from "@/lib/startup/startup-config";
 import { LAUNCH_INTRO_POOL_POLICY_KEY } from "@/lib/launch-intro/pool";
 import { TRADE_SETTINGS_KEY } from "@/services/trade/trade-settings.service";
+import { COMMUNITY_FEED_OPS_KEY } from "@/lib/community-feed/community-ops-settings";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -89,7 +90,7 @@ describe("공유 캐시 읽기", () => {
 });
 
 describe("키 목록 = 각 모듈 상수", () => {
-  it("5개", () => {
+  it("6개", () => {
     expect([...ADMIN_SETTING_SHARED_KEYS].sort()).toEqual(
       [
         APP_SETTINGS_BUNDLE_KEY,
@@ -97,6 +98,7 @@ describe("키 목록 = 각 모듈 상수", () => {
         STARTUP_CONFIG_SETTINGS_KEY,
         LAUNCH_INTRO_POOL_POLICY_KEY,
         TRADE_SETTINGS_KEY,
+        COMMUNITY_FEED_OPS_KEY,
       ].sort()
     );
   });
@@ -109,6 +111,7 @@ const KEY_REFERENCES: Record<string, string[]> = {
   startup_config_v1: ["startup_config_v1", "STARTUP_CONFIG_SETTINGS_KEY"],
   launch_intro_pool_policy_v1: ["launch_intro_pool_policy_v1", "LAUNCH_INTRO_POOL_POLICY_KEY"],
   trade_detail_ops: ["trade_detail_ops", "TRADE_SETTINGS_KEY"],
+  community_feed_ops: ["community_feed_ops", "COMMUNITY_FEED_OPS_KEY"],
 };
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -146,6 +149,7 @@ describe("저장 지점 = 무효화 지점", () => {
     expect(writers.sort()).toEqual(
       [
         "app/api/admin/community/philife-neighborhood-section/route.ts",
+        "app/api/admin/community/settings/route.ts",
         "app/api/admin/trade/settings/route.ts",
         "lib/admin-settings/app-settings-db.ts",
         "lib/launch-intro/pool-server.ts",
@@ -173,7 +177,6 @@ describe("저장 지점 = 무효화 지점", () => {
   it("관리자 화면·관리자 저장은 공유 캐시가 아니라 DB 를 직접 읽는다", () => {
     const route = read("app/api/admin/community/philife-neighborhood-section/route.ts");
     expect(route).toContain("getPhilifeNeighborhoodSectionSlugServer(undefined, { fresh: true })");
-    expect(route).toContain("getPhilifeShowAllFeedTabServer(undefined, { fresh: true })");
     expect(route).toContain("getPhilifeShowNeighborOnlyFilterServer(undefined, { fresh: true })");
     for (const f of ["app/admin/community/sections/page.tsx", "app/admin/community/topics/page.tsx"]) {
       expect(read(f)).toContain("getPhilifeNeighborhoodSectionSlugServer(undefined, { fresh: true })");
@@ -186,6 +189,8 @@ describe("저장 지점 = 무효화 지점", () => {
 
   it("관리자 저장 직전 병합은 DB 를 직접 읽는다", () => {
     const src = read("app/api/admin/community/philife-neighborhood-section/route.ts");
-    expect(src.match(/getPhilifeNeighborhoodSectionSettingsV1Server\(sb, \{ fresh: true \}\)/g)?.length).toBe(2);
+    // PUT = 설정 helper 직접 읽기 · PATCH = 버전(updated_at) 비교 때문에 행을 직접 select (정보 공유 6단계 F2)
+    expect(src.match(/getPhilifeNeighborhoodSectionSettingsV1Server\(sb, \{ fresh: true \}\)/g)?.length).toBe(1);
+    expect(src).toMatch(/\.select\("value_json, updated_at"\)\s*\.eq\("key", PHILIFE_NEIGHBORHOOD_SECTION_SETTINGS_KEY\)/);
   });
 });

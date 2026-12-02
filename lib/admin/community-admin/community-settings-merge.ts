@@ -15,6 +15,7 @@ export const COMMUNITY_FEED_OPS_FIELDS = [
   "max_comment_length",
   "max_posts_per_day",
   "min_comment_interval_sec",
+  "write_editor_rollout",
 ] as const satisfies readonly (keyof CommunityFeedOps)[];
 
 /** 요청 본문에서 설정 필드만 추린다 (expectedUpdatedAt 등 메타 필드 제외). */

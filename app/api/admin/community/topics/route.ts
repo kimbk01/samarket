@@ -10,8 +10,7 @@ import {
 import { normalizeFeedSlug } from "@/lib/community-feed/constants";
 import { isMissingDbColumnError } from "@/lib/community-feed/supabase-column-error";
 import { isCommunityFeedListSkin, normalizeCommunityFeedListSkin } from "@/lib/community-feed/topic-feed-skin";
-import { clearPhilifeDefaultSectionTopicsCache } from "@/lib/neighborhood/philife-neighborhood-topics";
-import { revalidatePath } from "next/cache";
+import { clearInfoShareAppCaches } from "@/lib/community-feed/info-share-app-cache.server";
 import { ADMIN_NAME_EN_REQUIRED_ERROR, adminNameEnViolation } from "@/lib/i18n/admin-name-en-contract";
 
 export const runtime = "nodejs";
@@ -73,7 +72,8 @@ export async function POST(req: NextRequest) {
   const is_visible = body.is_visible !== false;
   /** Community Nav SSOT — Admin Topics create never writes legacy sort-slot metadata */
   const { is_feed_sort, feed_sort_mode } = adminTopicCreateSortMetadata();
-  const allow_question = body.allow_question !== false;
+  /** 질문 허용은 켠 경우에만 (정보 공유 6단계 F1 — 예전에는 새 주제가 무조건 켜짐) */
+  const allow_question = body.allow_question === true;
   const color = body.color != null && String(body.color).trim() ? String(body.color).trim().slice(0, 32) : null;
   const icon = body.icon != null && String(body.icon).trim() ? String(body.icon).trim().slice(0, 64) : null;
   const feed_list_skin = isCommunityFeedListSkin(body.feed_list_skin)
@@ -159,9 +159,9 @@ export async function POST(req: NextRequest) {
       before: null,
       after: created,
     });
-    clearPhilifeDefaultSectionTopicsCache();
-    revalidatePath("/philife", "page");
-    return NextResponse.json({ ok: true, topic: data, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
+    /** 앱 캐시 비우기 결과 — 화면 배너 「앱 반영 완료」 판정 (정보 공유 6단계 F6) */
+    const app_cache = clearInfoShareAppCaches();
+    return NextResponse.json({ ok: true, topic: data, app_cache, ...(audit.ok ? {} : { audit_warning: "audit_failed" }) });
   } catch (e) {
     return NextResponse.json({ ok: false, error: (e as Error).message }, { status: 503 });
   }

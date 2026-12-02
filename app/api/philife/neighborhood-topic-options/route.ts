@@ -3,10 +3,7 @@
  * DB에 주제가 없으면 빈 배열 — 레거시 상수 칩으로 채우지 않음(어드민과 화면 일치).
  */
 import { NextResponse } from "next/server";
-import {
-  getPhilifeShowAllFeedTabServer,
-  getPhilifeShowNeighborOnlyFilterServer,
-} from "@/lib/community-feed/philife-neighborhood-section";
+import { getPhilifeShowNeighborOnlyFilterServer } from "@/lib/community-feed/philife-neighborhood-section";
 import {
   buildPhilifeFeedChipsFromTopics,
   buildPhilifeWriteTopicOptionsFromTopics,
@@ -16,14 +13,17 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 짧은 캐시 — 어드민 `clearPhilifeDefaultSectionTopicsCache` 후에도 엣지가 지나치게 오래 잡지 않게 */
-const TOPIC_OPTIONS_CACHE_CONTROL = "public, max-age=15, s-maxage=20, stale-while-revalidate=120";
+/**
+ * 엣지(CDN)·브라우저 캐시 없음 — 예전 `s-maxage=20, stale-while-revalidate=120` 은 관리자가 주제를 저장해도 엣지가 최대 140초
+ * 옛 목록을 줬다(정보 공유 6단계 F6 · 캐시 3겹 중 엣지). 서버 값은 공유 캐시(주제 RPC·설정 키, 저장 시 즉시 만료)에서 오므로
+ * 엣지를 빼도 Supabase 호출 수는 늘지 않는다(요청 예산 `/api/philife/neighborhood-topic-options` 1.5 그대로).
+ */
+const TOPIC_OPTIONS_CACHE_CONTROL = "private, no-cache";
 
 export async function GET() {
   try {
-    const [topics, showAllFeedTab, showNeighborOnlyFilter] = await Promise.all([
+    const [topics, showNeighborOnlyFilter] = await Promise.all([
       loadPhilifeDefaultSectionTopics(),
-      getPhilifeShowAllFeedTabServer(),
       getPhilifeShowNeighborOnlyFilterServer(),
     ]);
     const feedChips = topics.length > 0 ? buildPhilifeFeedChipsFromTopics(topics) : [];
@@ -33,7 +33,6 @@ export async function GET() {
         ok: true,
         feedChips,
         writeTopics,
-        showAllFeedTab,
         showNeighborOnlyFilter,
         source: topics.length > 0 ? "community_topics" : "community_topics_empty",
       },
@@ -46,7 +45,6 @@ export async function GET() {
         ok: false,
         feedChips: [],
         writeTopics: [],
-        showAllFeedTab: true,
         showNeighborOnlyFilter: true,
         source: "error",
         error: "load_failed",
