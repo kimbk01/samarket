@@ -146,7 +146,8 @@ function StoreLedgerTable({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const weekdays = useWeekdayNames();
-  const key = `${from}|${to}|${unit}|${storeId}|${includeTest}`;
+  const srcArchive = useSettlementSource().archive;
+  const key = `${from}|${to}|${unit}|${storeId}|${includeTest}|${srcArchive}`;
   const [offset, setOffset] = useState(0);
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
@@ -226,9 +227,11 @@ function StoreList({
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${includeTest}`);
-  if (prevPeriod !== `${from}|${to}|${includeTest}`) {
-    setPrevPeriod(`${from}|${to}|${includeTest}`);
+  const srcArchive = useSettlementSource().archive;
+  const listKey = `${from}|${to}|${includeTest}|${srcArchive}`;
+  const [prevPeriod, setPrevPeriod] = useState(listKey);
+  if (prevPeriod !== listKey) {
+    setPrevPeriod(listKey);
     setOffset(0);
   }
   useEffect(() => {
@@ -490,18 +493,25 @@ function StoreDetail({
     })
   );
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${storeId}`);
-  if (prevPeriod !== `${from}|${to}|${storeId}`) {
-    setPrevPeriod(`${from}|${to}|${storeId}`);
+  const srcArchive = useSettlementSource().archive;
+  const ordersKey = `${from}|${to}|${storeId}|${srcArchive}`;
+  const [prevPeriod, setPrevPeriod] = useState(ordersKey);
+  if (prevPeriod !== ordersKey) {
+    setPrevPeriod(ordersKey);
     setOffset(0);
   }
   const orders = useSettlementFetch<StoreOrderSettlementPage>(
     settlementQuery({ view: "store_orders", from, to, store_id: storeId, limit: SETTLEMENT_ORDER_PAGE_SIZE, offset })
   );
-  const r = totals.data?.totals;
-  const giftPayable = num(totals.data?.gift_payable);
-  const name = totals.data?.store?.name || orders.data?.store?.name || "—";
-  const kind = totals.data?.store?.kind ?? orders.data?.store?.kind ?? null;
+  // 일·주·월만 바꾸면 합계 칸 값은 같다 → 다시 읽는 동안 마지막 값을 그대로 보인다 (기간·매장·전환이 바뀌면 버림)
+  const tilesKey = `${from}|${to}|${storeId}|${includeTest}|${useSettlementSource().archive}`;
+  const [kept, setKept] = useState<{ key: string; data: StoreLedgerPage } | null>(null);
+  if (totals.data && (kept?.key !== tilesKey || kept.data !== totals.data)) setKept({ key: tilesKey, data: totals.data });
+  const tdata = totals.data ?? (kept?.key === tilesKey ? kept.data : null);
+  const r = tdata?.totals;
+  const giftPayable = num(tdata?.gift_payable);
+  const name = tdata?.store?.name || orders.data?.store?.name || "—";
+  const kind = tdata?.store?.kind ?? orders.data?.store?.kind ?? null;
 
   return (
     <div className="space-y-3" data-settlement-store-detail={storeId}>
@@ -525,7 +535,7 @@ function StoreDetail({
       </div>
       {totals.error ? (
         <AdminErrorState ko={ko} code={totals.error} httpStatus={totals.status} onRetry={() => void totals.reload()} />
-      ) : !totals.data || !r ? (
+      ) : !tdata || !r ? (
         <AdminLoadingState ko={ko} />
       ) : (
         <>
@@ -583,7 +593,7 @@ function StoreDetail({
                 },
                 {
                   label: t("admin_fin_settle_cash_coin_balance"),
-                  value: `${formatSettlementPhp2(minorToPhp(totals.data.cash_minor))} · ${formatSettlementInt(totals.data.coin_balance)}`,
+                  value: `${formatSettlementPhp2(minorToPhp(tdata.cash_minor))} · ${formatSettlementInt(tdata.coin_balance)}`,
                   note: t("admin_fin_settle_coin_wd_n", { n: formatSettlementInt(r.coin_withdrawal_count) }),
                   side: "store",
                   testId: "cash_coin",
@@ -752,7 +762,8 @@ function OwnerViewDrawer({
     storeId ? settlementQuery({ view: "store_ledger", from, to, store_id: storeId, limit: 1 }) : null
   );
   const [ownerOffset, setOwnerOffset] = useState(0);
-  const ownerKey = `${from}|${to}|${storeId}`;
+  const ownerArchive = useSettlementSource().archive;
+  const ownerKey = `${from}|${to}|${storeId}|${ownerArchive}`;
   const [prevOwnerKey, setPrevOwnerKey] = useState(ownerKey);
   if (prevOwnerKey !== ownerKey) {
     setPrevOwnerKey(ownerKey);
@@ -929,7 +940,8 @@ function StoreStatementDrawer({
     range ? settlementQuery({ view: "store_ledger", from: range.from, to: range.to, test: includeTest, limit: 1 }) : null
   );
   const [listOffset, setListOffset] = useState(0);
-  const rangeKey = range ? `${range.from}|${range.to}` : "";
+  const srcArchive = useSettlementSource().archive;
+  const rangeKey = range ? `${range.from}|${range.to}|${includeTest}|${srcArchive}` : "";
   const [prevRangeKey, setPrevRangeKey] = useState(rangeKey);
   if (prevRangeKey !== rangeKey) {
     setPrevRangeKey(rangeKey);

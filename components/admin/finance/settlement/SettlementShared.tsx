@@ -83,12 +83,15 @@ type FetchResult = { ok: boolean; status: number; json: { ok?: boolean; error?: 
 
 /** 같은 주소를 동시에 여러 부품이 읽으면 요청 1건만 보낸다 (상세 합계 칸 + 장부 첫 쪽 등). 끝나면 지운다 — 결과를 캐시하지 않는다. */
 const inflight = new Map<string, Promise<FetchResult>>();
-function fetchSettlementOnce(query: string): Promise<FetchResult> {
-  const hit = inflight.get(query);
+function fetchSettlementOnce(query: string, fresh = false): Promise<FetchResult> {
+  // 다시 읽기(reload)는 진행 중인 같은 요청을 재사용하지 않는다 — 조정 직후 이전 결과를 받지 않게
+  const hit = fresh ? undefined : inflight.get(query);
   if (hit) return hit;
   const p = fetch(`/api/admin/finance/settlement?${query}`, { credentials: "include", cache: "no-store" })
     .then(async (res) => ({ ok: res.ok, status: res.status, json: (await res.json().catch(() => ({}))) as FetchResult["json"] }))
-    .finally(() => inflight.delete(query));
+    .finally(() => {
+      if (inflight.get(query) === p) inflight.delete(query);
+    });
   inflight.set(query, p);
   return p;
 }
@@ -120,12 +123,12 @@ export function useSettlementFetch<T>(rawQuery: string | null, pick: "data" | "r
     };
   }, []);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     if (query == null) return;
     const id = ++seq.current;
     setState((s) => ({ ...s, loading: true, error: null }));
     try {
-      const r = await fetchSettlementOnce(query);
+      const r = await fetchSettlementOnce(query, fresh);
       if (!alive.current || id !== seq.current) return;
       if (!r.ok || !r.json.ok) {
         setState({ query, data: null, error: adminSafeErrorCode(r.json.error, "load_failed"), status: r.status, loading: false });
@@ -147,7 +150,7 @@ export function useSettlementFetch<T>(rawQuery: string | null, pick: "data" | "r
     error: same ? state.error : null,
     status: same ? state.status : undefined,
     loading: state.loading || !same,
-    reload: load,
+    reload: () => load(true),
   };
 }
 

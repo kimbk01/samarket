@@ -1,12 +1,12 @@
 -- 어드민 결제·정산 — 12-02 재감사 결함 수정 (읽기 전용 함수만 교체)
--- 1) 보관 기록 읽기 병목: plpgsql + jsonb 전체 distinct(매장 주문 1.38초) → SQL jsonb_populate_recordset(0.025초), 인라인 가능.
---    같은 표가 여러 묶음에 있어도 묶음(label, source_table)은 유일하고, 12-02 조회로 12개 표 모두 행 수 = id 수(중복 0)를 확인함.
+-- 1) 보관 기록 읽기 병목: plpgsql + jsonb 행 전체 distinct(매장 주문 1.38초) → SQL, id 기준 중복 제거(나중 백업 우선), 인라인 가능.
+--    (12-02 조회: 12개 표 모두 행 수 = id 수 · 이후 겹치는 백업이 생겨도 두 번 세지 않는다)
 -- 2) 근거 끊김: id 를 글자로 바꿔 비교(색인 못 씀) → uuid 로 비교. 보관 기록 화면에서는 신청 원본이 보관 기록에 있으면 끊김 아님
 --    (광고 줄 105 중 88 이 보관 기록에 원본 있음).
 -- 3) 상품권 지급 가능액을 매장마다 따로 계산(보관 기록은 매장마다 압축본 2개 다시 풂) → 한 번에 매장별 계산.
 -- 4) 매장 주문 정산서가 주문 계산을 두 번 → 한 번. 매장 운영 정보 주문 3번 읽기 → 1번.
 -- 5) 쿠폰 금액에 되돌린 쿠폰이 섞임 → 되돌리지 않은 것만 (되돌림 표시는 그대로).
--- 6) 회원 장부·목록이 포인트 원장을 2~3번 읽음 → 한 번 읽어 재사용.
+-- 6) 회원 목록이 포인트 원장을 3번 읽음 → 한 번 읽어 재사용 (회원 장부는 회원 1명 조회 때 색인을 쓰도록 그대로 둠).
 
 create or replace function public.admin_finance_arch(p_row anyelement, p_table text)
 returns setof anyelement
@@ -14,14 +14,18 @@ language sql
 stable
 as $$
   -- 허용 표만 · 보관 묶음의 source_schema 는 백업 스키마 이름이라 표 이름으로만 찾는다
+  -- 같은 행이 여러 묶음에 있으면 한 번만: id(없는 표는 행 전체) 기준, 나중 백업 우선
   select r.*
-    from archive.data_backups d
-    cross join lateral jsonb_populate_recordset(p_row, d.payload) r
-   where d.source_table = p_table
-     and p_table = any (array['point_ledger', 'point_charge_requests', 'store_orders', 'gift_certificate_redemptions',
+    from (select distinct on (coalesce(e.value ->> 'id', e.value::text)) e.value
+            from archive.data_backups d
+            cross join lateral jsonb_array_elements(d.payload) as e(value)
+           where d.source_table = p_table
+             and p_table = any (array['point_ledger', 'point_charge_requests', 'store_orders', 'gift_certificate_redemptions',
                               'store_coupon_redemptions', 'store_sale_fee_obligations', 'store_commission_adjustments',
                               'coin_withdrawal_requests', 'business_cash_accounts', 'store_economic_point_accounts',
                               'gift_certificate_revenue_ledger', 'gift_certificate_conversion_requests', 'feed_ad_requests'])
+           order by coalesce(e.value ->> 'id', e.value::text), d.created_at desc) x
+    cross join lateral jsonb_populate_record(p_row, x.value) r
 $$;
 
 drop function if exists public.admin_finance_point_orphan(text, text);
@@ -48,7 +52,7 @@ as $$
   from k;
 $$;
 
--- 매장별 상품권 지급 가능액 — 운영 현재는 운영 함수, 보관 기록은 같은 식을 한 번에
+-- 매장별 상품권 지급 가능액 (보관 기록 전용) — 운영 현재는 화면에 보이는 매장만 운영 함수로 1곳씩
 create or replace function public.admin_finance_gift_available_set(p_archive boolean default false)
 returns table (store_id uuid, available integer)
 language sql
@@ -56,10 +60,6 @@ stable
 security definer
 set search_path = public
 as $$
-  select s.id, public.gift_certificate_store_revenue_available(s.id)
-    from public.stores s
-   where not coalesce(p_archive, false)
-  union all
   select s.id, greatest(0, coalesce(r.amt, 0) - coalesce(c.amt, 0))::integer
     from public.stores s
     left join (select x.store_id, sum(x.amount)::integer as amt
@@ -194,15 +194,12 @@ as $$
            case when p_to is null then null::timestamptz else ((p_to + 1)::timestamp at time zone 'Asia/Manila') end as t1,
            coalesce(p_include_test, false) as inc
   ),
-  src as materialized (
-    select * from public.admin_finance_src_point_ledger(p_archive)
-  ),
   pl as (
     select l.user_id, l.amount::bigint as amount,
            public.admin_finance_point_category(l.entry_type, l.related_type) as cat,
            case when public.admin_finance_point_orphan(l.related_type, l.related_id, p_archive) then 1 else 0 end as orphan_n,
            date_trunc(prm.unit, l.created_at at time zone 'Asia/Manila')::date as b
-      from src l cross join prm
+      from public.admin_finance_src_point_ledger(p_archive) l cross join prm
      where (p_user_id is null or l.user_id = p_user_id)
        and (prm.t0 is null or l.created_at >= prm.t0)
        and (prm.t1 is null or l.created_at < prm.t1)
@@ -265,7 +262,7 @@ as $$
     'unit', (select unit from prm),
     'total_buckets', (select count(*) from agg where is_total = 0),
     'totals', coalesce((select to_jsonb(t) - 'is_total' - 'b' from agg t where t.is_total = 1), '{}'::jsonb),
-    'balance', (select coalesce(sum(l.amount), 0)::bigint from src l
+    'balance', (select coalesce(sum(l.amount), 0)::bigint from public.admin_finance_src_point_ledger(p_archive) l
                  where p_user_id is null or l.user_id = p_user_id),
     'member', case when p_user_id is null then null else (
       select jsonb_build_object(
@@ -499,8 +496,11 @@ as $$
     'totals', coalesce((select to_jsonb(t) - 'is_total' - 'b' from agg t where t.is_total = 1), '{}'::jsonb),
     'store_count', (select count(*) from scope),
     -- 상품권 정산 대기 = 지금 지급 가능액(기간 무관 · 운영 함수 gift_certificate_store_revenue_available 합)
-    'gift_payable', (select coalesce(sum(g.available), 0)::bigint from public.admin_finance_gift_available_set(p_archive) g
-                     where g.store_id in (select id from scope)),
+    'gift_payable', case when coalesce(p_archive, false)
+                      then (select coalesce(sum(g.available), 0)::bigint from public.admin_finance_gift_available_set(true) g
+                             where g.store_id in (select id from scope))
+                      else (select coalesce(sum(public.gift_certificate_store_revenue_available(sc.id)), 0)::bigint from scope sc)
+                    end,
     -- 지금 잔액(기간 무관): Cash = 센타보, Coin = Coin
     'cash_minor', (select coalesce(sum(ca.balance_minor), 0)::bigint
                      from public.admin_finance_src_business_cash_accounts(p_archive) ca where ca.store_id in (select id from scope)),
@@ -605,7 +605,9 @@ as $$
   select jsonb_build_object(
     'total', (select count(*) from base),
     'rows', coalesce((
-      select jsonb_agg(to_jsonb(r) || jsonb_build_object('gift_payable', coalesce(g.available, 0))
+      select jsonb_agg(to_jsonb(r) || jsonb_build_object('gift_payable',
+                         case when coalesce(p_archive, false) then coalesce(g.available, 0)
+                              else public.gift_certificate_store_revenue_available(r.store_id) end)
                        order by r.sales desc, r.done_count desc, r.name, r.store_id)
         from page r
         left join public.admin_finance_gift_available_set(p_archive) g on g.store_id = r.store_id

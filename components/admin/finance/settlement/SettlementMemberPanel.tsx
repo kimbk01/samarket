@@ -126,7 +126,8 @@ export function MemberLedgerTable({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const weekdays = useWeekdayNames();
-  const key = `${from}|${to}|${unit}|${userId}|${includeTest}`;
+  const srcArchive = useSettlementSource().archive;
+  const key = `${from}|${to}|${unit}|${userId}|${includeTest}|${srcArchive}`;
   const [offset, setOffset] = useState(0);
   const [prevKey, setPrevKey] = useState(key);
   if (key !== prevKey) {
@@ -211,9 +212,11 @@ function MemberList({
   const [input, setInput] = useState("");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [prevPeriod, setPrevPeriod] = useState(`${from}|${to}|${includeTest}`);
-  if (prevPeriod !== `${from}|${to}|${includeTest}`) {
-    setPrevPeriod(`${from}|${to}|${includeTest}`);
+  const srcArchive = useSettlementSource().archive;
+  const listKey = `${from}|${to}|${includeTest}|${srcArchive}`;
+  const [prevPeriod, setPrevPeriod] = useState(listKey);
+  if (prevPeriod !== listKey) {
+    setPrevPeriod(listKey);
     setOffset(0);
   }
   useEffect(() => {
@@ -336,7 +339,12 @@ function MemberDetail({
     offset: 0,
   });
   const src = useSettlementSource();
-  const { data, error, status, reload } = useSettlementFetch<MemberLedgerPage>(query);
+  const { data: fresh, error, status, reload } = useSettlementFetch<MemberLedgerPage>(query);
+  // 일·주·월만 바꾸면 합계 칸 값은 같다 → 다시 읽는 동안 마지막 값을 보인다 (기간·회원·전환이 바뀌면 버림)
+  const tilesKey = `${from}|${to}|${userId}|${includeTest}|${src.archive}`;
+  const [kept, setKept] = useState<{ key: string; data: MemberLedgerPage } | null>(null);
+  if (fresh && (kept?.key !== tilesKey || kept.data !== fresh)) setKept({ key: tilesKey, data: fresh });
+  const data = fresh ?? (kept?.key === tilesKey ? kept.data : null);
   const name = data?.member?.name || t("admin_fin_settle_unknown_name");
   const tot = data?.totals;
 
@@ -357,9 +365,9 @@ function MemberDetail({
           <AdminActionButton
             variant="primary"
             size="sm"
-            disabled={!data || src.archive}
+            disabled={!fresh || src.archive}
             title={src.archive ? t("admin_fin_settle_archive_no_adjust") : undefined}
-            onClick={() => onOpenAdjust({ name, balance: num(data?.balance) })}
+            onClick={() => onOpenAdjust({ name, balance: num(fresh?.balance) })}
             data-settlement-member-adjust="1"
           >
             {t("admin_fin_settle_adjust_points")}
@@ -693,7 +701,8 @@ function MemberStatementDrawer({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [offset, setOffset] = useState(0);
-  const rangeKey = range ? `${range.from}|${range.to}|${range.userId ?? ""}` : "";
+  const srcArchive = useSettlementSource().archive;
+  const rangeKey = range ? `${range.from}|${range.to}|${range.userId ?? ""}|${includeTest}|${srcArchive}` : "";
   const [prevRangeKey, setPrevRangeKey] = useState(rangeKey);
   if (prevRangeKey !== rangeKey) {
     setPrevRangeKey(rangeKey);

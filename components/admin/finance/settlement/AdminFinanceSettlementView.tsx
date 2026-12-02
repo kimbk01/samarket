@@ -104,7 +104,10 @@ export function AdminFinanceSettlementView() {
   const summary = useSettlementFetch<SummaryRoot>(summaryQuery, "root");
   const actions = useSettlementFetch<SettlementActionPage>(settlementQuery({ view: "actions", limit: 1 }));
   // 보관 기록은 최고관리자만 — 요약 응답의 can_archive 로 판단(보관 목록을 매번 읽어 403 을 받지 않는다)
-  const canArchive = summary.data?.can_archive === true;
+  // 필터를 바꿔 요약을 다시 읽는 동안에도 값이 깜빡이지 않게 마지막으로 받은 값을 유지한다
+  const [canArchive, setCanArchive] = useState(false);
+  const summaryCanArchive = summary.data ? summary.data.can_archive === true : null;
+  if (summaryCanArchive != null && summaryCanArchive !== canArchive) setCanArchive(summaryCanArchive);
   const [archiveCount, setArchiveCount] = useState<number | null>(null);
   useEffect(() => {
     if (!canArchive) return;
