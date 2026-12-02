@@ -6,7 +6,8 @@
  * Server-only (service-role client) — client 컴포넌트에서 import 금지.
  */
 
-import { STORE_ORDER_CHAT_CLOSED_STATUSES } from "@/lib/community-messenger/server/assert-messenger-room-send-allowed";
+import { adminOrIlikeTerm } from "@/lib/admin/pagination/parse-admin-list-page";
+import { STORE_ORDER_CHAT_CLOSED_STATUSES } from "@/lib/community-messenger/store-order-chat-closed-statuses";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { chatActiveWindowFromIso, chatIdleCutoffIso } from "@/lib/admin/metrics/chat-metrics";
@@ -274,11 +275,13 @@ export async function listAdminChatRoomsPaged(
 
   // 2) 텍스트 검색 — 방 제목 OR 닉네임/아이디가 일치하는 회원이 참여한 방
   let textOr: string | null = null;
+  /** `.or()` 문법을 깨는 글자 정리 (최종 감사 A7 — 쉼표·괄호 검색 시 서버 500) */
+  const qTerm = adminOrIlikeTerm(q ?? "");
   if (q && !qIsUuid) {
     const { data: profiles, error: pErr } = await sb
       .from("profiles")
       .select("id")
-      .or(`nickname.ilike.*${q}*,username.ilike.*${q}*`)
+      .or(`nickname.ilike.*${qTerm}*,username.ilike.*${qTerm}*`)
       .limit(50);
     if (pErr) throw new Error(pErr.message);
     const userIds = ((profiles ?? []) as Array<{ id: string }>).map((p) => p.id);
@@ -286,8 +289,8 @@ export async function listAdminChatRoomsPaged(
     if (restrict) memberRooms = memberRooms.filter((id) => restrict!.has(id));
     memberRooms = memberRooms.slice(0, MAX_ID_CANDIDATES);
     textOr = memberRooms.length
-      ? `title.ilike.*${q}*,id.in.(${memberRooms.join(",")})`
-      : `title.ilike.*${q}*`;
+      ? `title.ilike.*${qTerm}*,id.in.(${memberRooms.join(",")})`
+      : `title.ilike.*${qTerm}*`;
   }
 
   // 3) keyset 조건 — 정렬 열: 최근 메시지(기본) · 생성 시각(`sort=created`)

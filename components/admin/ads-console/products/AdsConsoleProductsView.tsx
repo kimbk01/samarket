@@ -9,6 +9,11 @@
  *   다른 관리자가 먼저 저장했으면(409) 바로 멈추고 새 값을 다시 읽는다 — 덮어쓰지 않는다.
  * 값은 DB 에서만 — 모양·바뀐 칸·요청은 `products-model.ts` (가격 상수 없음).
  */
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_ERROR,
+  ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
+  withAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
 import { Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
@@ -319,20 +324,23 @@ function ProductsInner({
           method: req.method,
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(req.body),
+          // 범위판(정보 공유) — 서버가 상품 domain 칸을 다시 확인 (5단계 D1 · 범위 밖 403 out_of_scope)
+          body: JSON.stringify(withAdsConsoleActionScope(req.body, lockedDomain)),
         });
         const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || j.ok === false) {
           // 409 = 다른 관리자가 먼저 저장 · 산 기록 있음 → 바로 멈추고 새 값을 다시 읽는다 (덮어쓰지 않음)
           const code = j.error ?? "save_failed";
           const message =
-            code === "in_use"
-              ? t("ads_v4_e_in_use", { n: done })
-              : res.status === 409
-                ? t("ads_v4_e_stale", { n: done })
-                : done > 0
-                  ? t("ads_v4_e_partial_failed", { n: done })
-                  : undefined;
+            code === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
+              ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+              : code === "in_use"
+                ? t("ads_v4_e_in_use", { n: done })
+                : res.status === 409
+                  ? t("ads_v4_e_stale", { n: done })
+                  : done > 0
+                    ? t("ads_v4_e_partial_failed", { n: done })
+                    : undefined;
           setResult({ ok: false, code, message });
           await load();
           return;

@@ -8,7 +8,7 @@
  * (신고자 결과 알림은 「모임 신고 처리」에서만). 같은 단계가 진행 중이면 422 moim_sanction_already_active.
  */
 import type { NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { MOIM_ADMIN_SANCTION_LEVELS, moimAdminLevelAllowsPeriod, type MoimAdminSanctionLevel } from "@/lib/admin/moim/moim-admin-contract";
 import { moimAdminBad, moimAdminJson, moimAdminReason, moimAdminRpcResponse, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
 import { isMoimPolicyCode } from "@/lib/moim/moim-report-reasons";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ moimId: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const moimId = moimAdminUuid((await params).moimId);
   if (!moimId) return moimAdminBad("moim_not_found", 404);

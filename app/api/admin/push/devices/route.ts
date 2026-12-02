@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
+import {
+  communityMemberCheckRequired,
+  guardCommunityScopeMemberTarget,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const perm = await requireAdminPermission("users");
+  // 정보 공유 5단계 D7: 정보 공유 회원 상세(`?scope=community`)는 `community`(정보 공유 운영) 키도 인정 — 회원 대상만(관리자 대상 403)
+  const perm = await requireAdminPermissionInScope("users", parseAdminPermissionScope(req.nextUrl.searchParams.get("scope")));
   if (!perm.ok) return perm.response;
 
   const userId = req.nextUrl.searchParams.get("userId")?.trim() ?? "";
@@ -17,6 +23,11 @@ export async function GET(req: NextRequest) {
   const svc = tryCreateSupabaseServiceClient();
   if (!svc) {
     return NextResponse.json({ ok: false, error: "server_misconfigured" }, { status: 503 });
+  }
+  // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
+  if (communityMemberCheckRequired(perm)) {
+    const denied = await guardCommunityScopeMemberTarget(svc, userId);
+    if (denied) return denied;
   }
 
   // 기기·최근 푸시·회원 이름을 동시에 읽는다 (화면이 이름을 따로 검색하지 않게 — 감사 2026-12-02).

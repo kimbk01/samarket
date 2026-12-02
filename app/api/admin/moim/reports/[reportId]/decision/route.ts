@@ -17,7 +17,7 @@
  *  - 일정 취소 시 참여자 `moim_schedule_cancelled` · 채팅 메시지 숨김 시 메신저 방 미리보기 정합
  */
 import type { NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import {
   MOIM_ADMIN_REPORT_DECISIONS,
   MOIM_ADMIN_RESTRICT_DAYS_MAX,
@@ -86,7 +86,7 @@ async function bestEffort(label: string, fn: () => Promise<unknown>): Promise<vo
 }
 
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const reportId = moimAdminUuid((await params).reportId);
   if (!reportId) return moimAdminBad("moim_report_not_found", 404);

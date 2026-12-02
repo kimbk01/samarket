@@ -18,6 +18,7 @@ import {
   notifyUserPointChargeRejected,
 } from "@/lib/notifications/notify-user-points";
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
+import { isPointChargeInAdminScope, parsePointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 
 
 const ACTIONABLE_STATUSES = ["pending", "waiting_confirm", "on_hold"] as const;
@@ -29,12 +30,42 @@ interface PatchBody {
   verificationNote?: string;
   /** 반려: 회원에게 전달되는 사유 — 필수 (C-22) */
   rejectReason?: string;
+  /** 정보 공유 5단계 B — 범위판 처리 (쿼리 `?scope=` 와 같은 뜻) */
+  scope?: string;
+}
+
+/**
+ * 범위판 검사 — 범위가 없으면 null(통과). 범위가 있으면 신청의 서비스 구분(service_domain)을 읽어 다르면 403 `out_of_scope`.
+ * 범위가 있을 때만 이 칸을 읽는다(공통 화면 조회 열은 그대로).
+ */
+async function denyOutOfScopeCharge(
+  sb: SharedAdminHandlerGate["sb"],
+  requestId: string,
+  scope: "community" | null
+): Promise<NextResponse | null> {
+  if (!scope) return null;
+  const { data, error } = await sb
+    .from("point_charge_requests")
+    .select("id, service_domain")
+    .eq("id", requestId)
+    .maybeSingle();
+  if (error) {
+    if (isMissingPointsTable(error.message ?? "", "point_charge_requests")) {
+      return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
+    }
+    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+  }
+  if (!data) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  if (!isPointChargeInAdminScope(scope, data as { service_domain?: string | null })) {
+    return NextResponse.json({ ok: false, error: "out_of_scope" }, { status: 403 });
+  }
+  return null;
 }
 
 /** GET /api/admin/point-charges/[id] */
 export async function handleAdminPointChargeGet(
   gate: SharedAdminHandlerGate,
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ): Promise<NextResponse> {
 
@@ -62,6 +93,9 @@ export async function handleAdminPointChargeGet(
   }
 
   const rec = row as Record<string, unknown>;
+  // 정보 공유 범위판(`?scope=community`) — 정보 공유 시트에서 시작한 충전만 (설계 D6)
+  const scopeDenied = await denyOutOfScopeCharge(sb, requestId, parsePointChargeAdminScope(req.nextUrl?.searchParams.get("scope")));
+  if (scopeDenied) return scopeDenied;
   const userId = String(rec.user_id ?? "");
   const { data: profile } = await sb.from("profiles").select("nickname").eq("id", userId).maybeSingle();
   const userNickname = String((profile as { nickname?: string } | null)?.nickname ?? "");
@@ -102,6 +136,14 @@ export async function handleAdminPointChargePatch(
 
   const { sb, actor } = gate;
   const now = new Date().toISOString();
+
+  // 정보 공유 5단계 B (설계 D6): 범위판(`scope=community`)에서 온 처리는 정보 공유 시트에서 시작한 충전만 — 메모·승인·반려·보류 전부, 쓰기 전에 막는다.
+  const scopeDenied = await denyOutOfScopeCharge(
+    sb,
+    requestId,
+    parsePointChargeAdminScope(req.nextUrl?.searchParams.get("scope") ?? body.scope)
+  );
+  if (scopeDenied) return scopeDenied;
 
   if (body.adminMemo !== undefined) {
     const { data: memoBefore } = await sb

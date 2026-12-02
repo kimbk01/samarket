@@ -6,6 +6,13 @@
  * 다른 사람이 먼저 저장했으면(409) 덮어쓰지 않고 새 값을 다시 읽는다.
  * 회원·매장이 돈 낸 광고는 설계 표 칸만 (회원 피드 배너 = 그림·연결·기간 · 상위노출 = 기간).
  */
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_ERROR,
+  ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
+  isAdsConsoleOutOfScopeError,
+  withAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
+import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -57,12 +64,15 @@ export function AdsConsoleEditPanel({
   title,
   onSaved,
   onCancel,
+  scope,
 }: {
   kind: AdsConsoleKind;
   id: string;
   title: string;
   onSaved: () => void;
   onCancel: () => void;
+  /** 범위판(정보 공유) — 서버가 원장 행 도메인을 다시 확인 (5단계 D1 · 범위 밖 403 out_of_scope) */
+  scope?: AdsConsoleLockedDomain;
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -166,7 +176,9 @@ export function AdsConsoleEditPanel({
         method: "POST",
         credentials: "include",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ mode: "edit", kind, id, values, revision: loaded.revision, reason: confirmed.reason ?? "", lang }),
+        body: JSON.stringify(
+          withAdsConsoleActionScope({ mode: "edit", kind, id, values, revision: loaded.revision, reason: confirmed.reason ?? "", lang }, scope)
+        ),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; reasonKey?: string; problems?: AdsFormProblem[] };
       if (res.ok && j.ok) {
@@ -182,7 +194,11 @@ export function AdsConsoleEditPanel({
       if (j.problems?.length) setProblems(j.problems);
       // 판정 표가 막은 수정 (상태가 바뀜) = 이유 문구
       setResult(
-        j.reasonKey ? { ok: false, code: j.error ?? "action_not_allowed", message: t(j.reasonKey as MessageKey) } : { ok: false, code: j.error ?? "save_failed" }
+        isAdsConsoleOutOfScopeError(j)
+          ? { ok: false, code: ADS_CONSOLE_OUT_OF_SCOPE_ERROR, message: t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) }
+          : j.reasonKey
+            ? { ok: false, code: j.error ?? "action_not_allowed", message: t(j.reasonKey as MessageKey) }
+            : { ok: false, code: j.error ?? "save_failed" }
       );
     } catch {
       setResult({ ok: false, code: "network_error" });

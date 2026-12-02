@@ -29,8 +29,11 @@ export function AdminPointAdjustPanel({
   strictConfirm = false,
   initialUserId,
   initialMemberLabel,
+  serviceDomain,
 }: {
   onChanged?: () => void;
+  /** 정보 공유 화면(포인트·회원 상세)에서 한 지급·회수 — 원장에 `community` 로 남긴다 (5단계 B). 없으면 공통 화면 그대로 */
+  serviceDomain?: "community";
   /**
    * 회원 미리 채움 (정보 공유 4단계 C15 — 회원 상세 「포인트 지급」). 있으면 회원 ID·표시 이름 칸을 이 값으로 채운다
    * (값이 바뀌면 다시 채움). 없으면(재무 화면 등) 빈 칸 — 기존 동작 그대로.
@@ -75,7 +78,8 @@ export function AdminPointAdjustPanel({
     setBusy(true);
     try {
       const res = await fetch(
-        `/api/admin/points/adjust?userId=${encodeURIComponent(uid)}`,
+        // 정보 공유 5단계 D7: 정보 공유 화면은 같은 범위로 잔액을 읽는다 (`community` 키 관리자)
+        `/api/admin/points/adjust?userId=${encodeURIComponent(uid)}${serviceDomain ? `&serviceDomain=${serviceDomain}` : ""}`,
         { credentials: "include", cache: "no-store" }
       );
       const json = (await res.json().catch(() => ({}))) as {
@@ -157,6 +161,7 @@ export function AdminPointAdjustPanel({
           reason,
           memo: confirm.memo,
           idempotencyKey: confirm.idempotencyKey,
+          ...(serviceDomain ? { serviceDomain } : {}),
         }),
       });
       const json = (await res.json().catch(() => ({}))) as {

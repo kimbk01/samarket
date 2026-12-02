@@ -8,7 +8,6 @@ import {
   CHAT_ADMIN_GHOST_REASON_MIN_LENGTH,
   CM_REPORT_OPEN_STATUSES,
   decideChatContentAccess,
-  resolveCmRoomContentDomain,
 } from "@/lib/admin/chat-admin/chat-content-access-policy";
 import { getAdminCommunityMessengerRoomDetail } from "@/lib/admin-community-messenger/service";
 
@@ -32,30 +31,23 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({ ok: false, error: "room_id_required" }, { status: 400 });
   }
 
-  const { data: roomMeta } = await admin.sb
-    .from("community_messenger_rooms")
-    .select("id, room_type, chat_domain, direct_key")
-    .eq("id", roomId)
-    .maybeSingle();
-  if (!roomMeta) {
-    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-  }
-
-  const [{ count: openReportCount }, { data: linkedOrder }] = await Promise.all([
+  /**
+   * 최종 감사 B3: 방 행은 다시 읽지 않는다 — 권한 확인(`requireChatRoomAdmin`)이 같은 방 행으로 계산한 방 종류를 그대로 쓴다
+   * (예전 판정과 같은 값). 미처리 신고 수·연결 주문은 예전과 같은 조회를 상세와 동시에 (차례 대기 제거).
+   */
+  const domain = admin.domain;
+  const [detail, { count: openReportCount }, { data: linkedOrder }] = await Promise.all([
+    getAdminCommunityMessengerRoomDetail(roomId),
     admin.sb
       .from("community_messenger_reports")
       .select("id", { count: "exact", head: true })
       .eq("room_id", roomId)
       .in("status", [...CM_REPORT_OPEN_STATUSES]),
-    admin.sb
-      .from("store_orders")
-      .select("id")
-      .eq("community_messenger_room_id", roomId)
-      .limit(1)
-      .maybeSingle(),
+    admin.sb.from("store_orders").select("id").eq("community_messenger_room_id", roomId).limit(1).maybeSingle(),
   ]);
-
-  const domain = resolveCmRoomContentDomain(roomMeta as { chat_domain?: string; room_type?: string; direct_key?: string });
+  if (!detail) {
+    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  }
   const reason = readChatAdminReason(req);
   const decision = decideChatContentAccess({
     domain,
@@ -64,11 +56,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     isSuperAdmin: admin.actor.isSuperAdmin,
     reason,
   });
-
-  const detail = await getAdminCommunityMessengerRoomDetail(roomId);
-  if (!detail) {
-    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-  }
 
   const contentAccess = decision.granted
     ? { granted: true as const, basis: decision.basis, ghost: decision.ghost, domain }

@@ -1,5 +1,6 @@
 "use client";
 
+import { POINT_CHARGE_DOMAIN_QUERY } from "@/lib/points/point-charge-service-domain";
 import { handlePriceChanged, isPriceChangedError } from "@/lib/ads/handle-price-changed";
 import { DibayPendingSpinner, DibaySpinner } from "@/components/ui/DibaySpinner";
 import { formatPhtDisplayDateTime } from "@/lib/time/format-pht-display";
@@ -285,10 +286,12 @@ export function MemberPostPromoteSheet({
       ? safeT("promo_sheet_title_community")
       : safeT("promo_sheet_title_trade");
 
-  /** 충전 화면: 고른 상품에 모자란 만큼(`need`) · 돌아올 주소(거래 광고 창과 같은 경로) */
+  /** 충전 화면: 고른 상품에 모자란 만큼(`need`) · 서비스 구분(`domain`) · 돌아올 주소(거래 광고 창과 같은 경로) */
   const chargeHref = (() => {
     const qs = new URLSearchParams();
     if (minShortage > 0) qs.set("need", String(minShortage));
+    // 정보 공유 5단계 B: 이 시트에서 시작한 충전은 서비스 구분(정보 공유·거래)을 신청에 남긴다
+    qs.set(POINT_CHARGE_DOMAIN_QUERY, domain);
     if (typeof window !== "undefined") qs.set("returnTo", `${window.location.pathname}${window.location.search}`);
     const q = qs.toString();
     return q ? `/mypage/points/charge?${q}` : "/mypage/points/charge";

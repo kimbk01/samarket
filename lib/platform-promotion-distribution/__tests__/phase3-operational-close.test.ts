@@ -153,7 +153,8 @@ describe("Phase 3 operational close — media validation", () => {
     expect(route).toContain("validateCampaignImageFile");
     expect(route).toContain("PLATFORM_EVENT_MEDIA_BUCKET");
     // G-18 (Owner 승인 2026-10-30): 이벤트 이미지 업로드 = ads 키 (예전: requireAdminApiUser)
-    expect(route).toContain('requireAdminPermission("ads")');
+    // 정보 공유 5단계 D7: 같은 ads 키의 범위 권한 가드 (`?scope=community` 일 때만 `community` 키도 인정)
+    expect(route).toMatch(/requireAdminPermission(?:InScope)?\("ads"/);
     expect(media).toContain("platform-event-media");
     expect(route).not.toMatch(/base64|Buffer\.from\(.*data:/);
   });

@@ -91,6 +91,8 @@ export type AdsConsoleChargesPointScope = {
   detailHrefBase: string;
   /** 위에 보일 안내 (범위 한계 등) */
   notice?: ReactNode;
+  /** 서비스 범위 — 목록·딥링크·CSV·처리 API 에 `scope` 로 붙여 서버가 그 서비스 충전만 보이고 처리 (정보 공유 5단계 B) */
+  serviceScope?: "community";
 };
 
 type ScopedStatus = ChargeStatusFilter | "on_hold";
@@ -122,6 +124,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   const size: AdminListPageSize = PAGE_SIZES.includes(sizeParam) ? sizeParam : 50;
   const requestId = (sp.get("requestId") ?? "").trim() || null;
   const storeId = tab === "cash" ? (sp.get("store_id") ?? "").trim() || null : null;
+  const serviceScope = pointScope?.serviceScope ?? null;
 
   // 권한은 옛 화면과 같은 판정 (포인트 = point · Cash = business) — 서버 가드는 각 API 그대로
   const pointAction = useAdminRouteAction("/admin/point-charges");
@@ -150,11 +153,11 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
     setLoading(true);
     setError(null);
     try {
-      const listUrl = chargeListApiUrl({ tab, status, page, size, storeId });
+      const listUrl = chargeListApiUrl({ tab, status, page, size, storeId, pointScope: serviceScope });
       const [res, focusRes] = await Promise.all([
         fetch(listUrl, { credentials: "include", cache: "no-store", signal: ctrl.signal }),
         requestId
-          ? fetch(chargeFocusApiUrl(tab, requestId), { credentials: "include", cache: "no-store", signal: ctrl.signal })
+          ? fetch(chargeFocusApiUrl(tab, requestId, serviceScope), { credentials: "include", cache: "no-store", signal: ctrl.signal })
           : Promise.resolve(null),
       ]);
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; total?: number; requests?: unknown[] };
@@ -182,7 +185,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
         setLoading(false);
       }
     }
-  }, [tab, status, page, size, storeId, requestId]);
+  }, [tab, status, page, size, storeId, requestId, serviceScope]);
 
   useEffect(() => {
     void load();
@@ -204,7 +207,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   /** 범위판 CSV — 지금 상태 거름 그대로 포인트 신청을 끝까지 읽는다 (같은 목록 API) */
   const buildCsv: CommunityCsvBuild = async () => {
     const all = await fetchAllAdminPages<ChargeRow>(async (offset, limit) => {
-      const url = chargeListApiUrl({ tab: "point", status, page: Math.floor(offset / limit) + 1, size: limit });
+      const url = chargeListApiUrl({ tab: "point", status, page: Math.floor(offset / limit) + 1, size: limit, pointScope: serviceScope });
       const res = await fetch(url, { credentials: "include", cache: "no-store" });
       const j = (await res.json().catch(() => null)) as { ok?: boolean; total?: number; requests?: unknown[] } | null;
       if (!res.ok || !j || j.ok === false) return null;
@@ -245,7 +248,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
     if (r.tab === "point") {
       setBusyId(r.id);
       try {
-        const out = await runPointChargeAction({ requestId: r.id, action: op, ko, summary: summaryOf(r) });
+        const out = await runPointChargeAction({ requestId: r.id, action: op, ko, summary: summaryOf(r), scope: serviceScope });
         if (!out.ok) {
           if (!out.cancelled) setActionError(resolveAdminApiErrorMessage(out.error, t, "admin_points_err_action_failed"));
           return;

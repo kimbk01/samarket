@@ -149,11 +149,14 @@ export function chargeListApiUrl(input: {
   /** 알림·딥링크로 온 신청 한 건 (그 건만 따로 읽어 맨 위에) */
   requestId?: string | null;
   storeId?: string | null;
+  /** 정보 공유 범위판 — 포인트 신청 중 정보 공유 시트에서 시작한 충전만 (`scope=community`) */
+  pointScope?: "community" | null;
 }): string {
   const offset = String(Math.max(0, (input.page - 1) * input.size));
   if (input.tab === "point") {
     const status = input.status === "open" ? "open" : input.status;
     const qs = new URLSearchParams({ status, limit: String(input.size), offset });
+    if (input.pointScope) qs.set("scope", input.pointScope);
     return `/api/admin/point-charges?${qs.toString()}`;
   }
   const status = input.status === "open" ? "PENDING" : input.status === "all" ? "all" : input.status.toUpperCase();
@@ -163,8 +166,12 @@ export function chargeListApiUrl(input: {
 }
 
 /** 딥링크 한 건 조회 주소 (상태와 무관) — 포인트는 id 검색(`q`=uuid), Cash 는 `request_id` */
-export function chargeFocusApiUrl(tab: ChargeTab, requestId: string): string {
-  if (tab === "point") return `/api/admin/point-charges?${new URLSearchParams({ status: "all", q: requestId, limit: "1" })}`;
+export function chargeFocusApiUrl(tab: ChargeTab, requestId: string, pointScope?: "community" | null): string {
+  if (tab === "point") {
+    const qs = new URLSearchParams({ status: "all", q: requestId, limit: "1" });
+    if (pointScope) qs.set("scope", pointScope);
+    return `/api/admin/point-charges?${qs}`;
+  }
   return `/api/admin/business-cash-charges?${new URLSearchParams({ status: "all", request_id: requestId })}`;
 }
 

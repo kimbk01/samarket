@@ -55,7 +55,7 @@ const TAB_KEY: Record<AdminChatCallTab, MessageKey> = {
 };
 
 /** 진행 중 탭 실시간 갱신 — 통화 세션 변경 묶음을 한 번의 조회로 (메신저 Admin 개요와 같은 디바운스). */
-const REALTIME_DEBOUNCE_MS = 900;
+const REALTIME_THROTTLE_MS = 3000;
 
 const INPUT = "h-10 rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 text-[16px] text-sam-fg";
 const FILTER_LABEL = "flex flex-col gap-1 text-[12px] font-medium text-sam-muted";
@@ -129,13 +129,33 @@ export function AdminChatCallsPage() {
     const sb = getSupabaseClient();
     if (!sb) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    /** 숨김 중에 건너뛴 갱신이 있으면 다시 보일 때 1번 받는다 (끝난 통화가 「진행 중」에 남지 않게) */
+    let skippedWhileHidden = false;
+    const reloadNow = () => {
+      silentRef.current = true;
+      setReloadToken((n) => n + 1);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && skippedWhileHidden) {
+        skippedWhileHidden = false;
+        reloadNow();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    /**
+     * 최종 감사 B5: 통화 중에는 양쪽 기기가 10초마다 heartbeat 로 세션 행을 바꾼다 — 이벤트마다(미루기만 하면) 목록을 계속 다시 받는다.
+     * 3초에 최대 1번으로 묶고, 화면이 안 보일 때(다른 탭)는 다시 받지 않는다(돌아오면 1번 갱신).
+     */
     const schedule = () => {
-      if (timer) clearTimeout(timer);
+      if (timer) return;
       timer = setTimeout(() => {
         timer = null;
-        silentRef.current = true;
-        setReloadToken((n) => n + 1);
-      }, REALTIME_DEBOUNCE_MS);
+        if (document.visibilityState === "hidden") {
+          skippedWhileHidden = true;
+          return;
+        }
+        reloadNow();
+      }, REALTIME_THROTTLE_MS);
     };
     const channel: RealtimeChannel = sb
       .channel("admin-chat-calls-active", messengerPrivateBroadcastChannelOptions())
@@ -148,6 +168,7 @@ export function AdminChatCallsPage() {
       .subscribe();
     return () => {
       if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
       void sb.removeChannel(channel);
     };
   }, [query.tab]);

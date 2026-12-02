@@ -4,7 +4,7 @@
  * 채팅 Admin 조치 시트 S1~S6 (설계 §5) — 방 상세·신고 큐·통화·레거시 기록·도메인 화면이 같은 시트를 쓴다.
  * 서버 규칙(권한·사유 길이·CAS·감사)은 API 가 최종 판정한다. 시트는 입력·2단계 확인·실패 표시만 한다.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { formatAdminDateTime } from "@/components/admin/i18n/admin-date-locale";
@@ -26,7 +26,8 @@ import {
 } from "@/lib/admin-community-messenger/call-force-end-reasons";
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { ChatReportSource } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
-import { CHAT_BAN_PERIOD_DAYS, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-period";
+import { CHAT_BAN_PERIOD_DAYS, chatBanAppliesToRoom, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-period";
+import { useCanChatBan } from "@/components/admin/chats/use-can-chat-ban";
 
 type SettleProps = { onClose: () => void; onSettled: (kind: AdminChatSheetSettle) => void };
 
@@ -284,6 +285,8 @@ export type AdminChatReportSheetInput = {
   reportedUserHref: string | null;
   /** telRING SSOT: 피신고 회원 id (있으면 「채팅 이용 제한」 제재를 함께 고를 수 있다) */
   reportedUserId?: string | null;
+  /** 신고된 방의 chat_domain — 배달 주문 방이면 채팅 이용 제한을 고를 수 없다 (제한이 그 방에 적용되지 않음) */
+  cmRoomDomain?: string | null;
 };
 
 const REPORT_ACTION_KEYS: Record<AdminChatReportSheetAction, MessageKey> = {
@@ -325,7 +328,14 @@ export function AdminChatReportSheet({
   const [result, setResult] = useState<ReportResult | "">(results.length === 1 ? results[0] : "");
   const canHide = actions.includes("sanction_message_hide");
   const canBlock = actions.includes("sanction_room_block");
-  const canBan = report.source === "messenger" && Boolean(report.reportedUserId);
+  /** 최종 감사 A4·A5: chats 권한(서버 `requireChatAdmin` 과 같은 규칙) + 배달 주문 방 아님 — 설계 §6-3 */
+  const canChatBan = useCanChatBan();
+  const radioIdBase = useId();
+  const canBan =
+    canChatBan &&
+    report.source === "messenger" &&
+    Boolean(report.reportedUserId) &&
+    chatBanAppliesToRoom({ chatDomain: report.cmRoomDomain ?? null, hasStoreOrderLink: false });
   const sanctionsAllowed = result === "resolved" && (canHide || canBlock || canBan);
   const [hide, setHide] = useState(false);
   const [block, setBlock] = useState(false);
@@ -389,9 +399,21 @@ export function AdminChatReportSheet({
       <fieldset className="space-y-1" data-admin-chat-report-result>
         <legend className="sam-text-helper font-medium text-sam-fg">{t("admin_telring_s5_result")}</legend>
         {results.map((a) => (
-          <label key={a} className="flex min-h-10 items-center gap-2 rounded-ui-rect border border-sam-border px-3 sam-text-body">
-            <input type="radio" name="admin-chat-report-result" checked={result === a} onChange={() => setResult(a)} />
-            {t(REPORT_ACTION_KEYS[a])}
+          /* 최종 감사 A18: 감싸기 + id·htmlFor 로 이름 연결을 이중 보장 */
+          <label
+            key={a}
+            htmlFor={`${radioIdBase}-${a}`}
+            className="flex min-h-10 items-center gap-2 rounded-ui-rect border border-sam-border px-3 sam-text-body"
+          >
+            <input
+              id={`${radioIdBase}-${a}`}
+              type="radio"
+              name={`${radioIdBase}-result`}
+              value={a}
+              checked={result === a}
+              onChange={() => setResult(a)}
+            />
+            <span>{t(REPORT_ACTION_KEYS[a])}</span>
           </label>
         ))}
       </fieldset>
@@ -434,9 +456,15 @@ export function AdminChatReportSheet({
 export function AdminChatGroupEditSheet({
   roomId,
   initial,
+  before,
   onClose,
   onSettled,
-}: SettleProps & { roomId: string; initial: { title: string; notice: string; summary: string } }) {
+}: SettleProps & {
+  roomId: string;
+  initial: { title: string; notice: string; summary: string };
+  /** 화면을 연 시점 DB 값(이름 원문 포함) — 서버 동시 수정 검사 */
+  before: { title: string; notice: string; summary: string };
+}) {
   const { t } = useI18n();
   const [title, setTitle] = useState(initial.title);
   const [notice, setNotice] = useState(initial.notice);
@@ -458,7 +486,7 @@ export function AdminChatGroupEditSheet({
         adminChatSheetFetch(`/api/admin/community-messenger/rooms/${encodeURIComponent(roomId)}/action`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "edit_group", reason, title, notice, summary }),
+          body: JSON.stringify({ action: "edit_group", reason, title, notice, summary, before }),
         })
       }
       onClose={onClose}

@@ -7,6 +7,7 @@ import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import {
   ADMIN_PERMISSION_GROUPS,
   adminPermissionGroupLabel,
+  getPermissionDescription,
   getPermissionLabel,
 } from "@/lib/admin-users/admin-permissions";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -66,9 +67,14 @@ export function AdminPermissionToggles({
           <ul className="divide-y divide-sam-border-soft">
             {g.keys
               .filter((key) => key !== "create_admin" || canGrantCreateAdmin)
-              .map((key) => (
+              .map((key) => {
+                const desc = getPermissionDescription(key);
+                return (
                 <li key={key} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="sam-text-body text-sam-fg">{getPermissionLabel(key)}</span>
+                  <span className="min-w-0">
+                    <span className="block sam-text-body text-sam-fg">{getPermissionLabel(key)}</span>
+                    {desc ? <span className="block sam-text-helper text-sam-muted">{desc}</span> : null}
+                  </span>
                   <label className="flex shrink-0 items-center gap-2">
                     <span className="sam-text-body-secondary text-sam-muted">{t("admin_users_perm_grant_label")}</span>
                     <input
@@ -79,7 +85,8 @@ export function AdminPermissionToggles({
                     />
                   </label>
                 </li>
-              ))}
+                );
+              })}
           </ul>
         </div>
       ))}

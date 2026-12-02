@@ -62,6 +62,12 @@ import {
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain, ADS_CONSOLE_LOCKED_DOMAIN_GROUPS } from "@/lib/admin/ads-console/domain-lock";
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_ERROR,
+  ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY,
+  isAdsConsoleOutOfScopeError,
+  withAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
 
 /** 승인을 받는 종류 이름만 거름 칩으로 (그 밖 종류는 승인 대기가 없다) */
 const APPROVAL_GROUPS: readonly AdsConsoleKindGroup[] = ADS_CONSOLE_KIND_GROUPS.filter((g) =>
@@ -104,7 +110,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string; message?: string } | null>(null);
   /** 쓰기 권한 = 광고 상세와 같은 키 (배달 광고·매장 팝업은 business 키를 처리기가 판정) */
   const adsGuard = useAdminWriteGuard("/admin/advertising/ads");
 
@@ -188,11 +194,16 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(approvalActionBody(row, action, reason)),
+        // 범위판 = 서버가 원장 행 도메인을 다시 확인 (정보 공유 5단계 D1 · 범위 밖 403 out_of_scope)
+        body: JSON.stringify(withAdsConsoleActionScope(approvalActionBody(row, action, reason), lockedDomain)),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || j.ok === false) {
-        setResult({ ok: false, code: j.error ?? (res.status === 404 ? "not_found" : "action_failed") });
+        setResult(
+          isAdsConsoleOutOfScopeError(j)
+            ? { ok: false, code: ADS_CONSOLE_OUT_OF_SCOPE_ERROR, message: t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY) }
+            : { ok: false, code: j.error ?? (res.status === 404 ? "not_found" : "action_failed") }
+        );
         if (res.status === 409) await load();
       } else {
         setResult({ ok: true, message: t("ads_console_result_done") });

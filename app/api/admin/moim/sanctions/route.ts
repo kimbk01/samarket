@@ -4,7 +4,7 @@
  *  · period=today|7d|30d|custom|all (+from,to = YYYY-MM-DD PHT) — 제재 시각 기준 (정보 공유 단독 운영 2단계 E11)
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { MOIM_ADMIN_SANCTION_FILTERS, MOIM_ADMIN_SANCTION_KINDS, pickEnum } from "@/lib/admin/moim/moim-admin-contract";
 import { listAdminMoimSanctions, parseMoimAdminPage } from "@/lib/admin/moim/moim-admin-queries.server";
 import { moimAdminReadError, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const sp = req.nextUrl.searchParams;
   const period = parseCommunityAdminPeriodFromSearch(sp, { defaultPeriod: "all" });

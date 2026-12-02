@@ -19,7 +19,7 @@ import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminChatBanLiftSheet } from "@/components/admin/chats/AdminChatBanSheets";
 import type { AdminChatSheetSettle } from "@/components/admin/chats/AdminChatActionSheet";
-import { adminUserDetailHref } from "@/lib/admin/chat-admin/admin-chat-links";
+import { adminChatRoomDetailHref, adminUserDetailHref } from "@/lib/admin/chat-admin/admin-chat-links";
 import { ADMIN_LIST_PAGE_SIZES, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import type { MessageKey } from "@/lib/i18n/messages";
 
@@ -34,6 +34,8 @@ type Row = {
   revokedAt: string | null;
   sourceReportId: string | null;
   sourceReportKind: string | null;
+  /** 메신저 신고면 그 신고가 있는 방 id — 「원 신고 보기」 = 방 상세의 신고 칸 */
+  sourceReportRoomId?: string | null;
   state: "active" | "ended" | "revoked";
 };
 
@@ -196,7 +198,11 @@ export function AdminChatRestrictionsPage() {
                       {row.sourceReportId ? (
                         <div className="mt-1">
                           <Link
-                            href={`/admin/chats/reported?status=all&q=${encodeURIComponent(row.userId)}`}
+                            href={
+                              row.sourceReportRoomId
+                                ? adminChatRoomDetailHref(row.sourceReportRoomId, null)
+                                : `/admin/chats/reported?status=all&type=${encodeURIComponent(row.sourceReportKind ?? "all")}&target=${encodeURIComponent(row.userId)}`
+                            }
                             className="sam-text-helper text-signature underline"
                           >
                             {t("admin_telring_restrictions_open_report")}

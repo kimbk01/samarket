@@ -452,6 +452,7 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
         >
           <AdminPointAdjustPanel
             strictConfirm
+            serviceDomain="community"
             initialUserId={userId}
             initialMemberLabel={`${nickname}${handle ? ` (@${handle})` : ""}`}
             onChanged={reload}

@@ -193,7 +193,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
   useEffect(() => {
     if (effectiveType !== "trade") return;
     let cancelled = false;
-    fetch("/api/admin/chats/trade-legacy", { cache: "no-store" })
+    fetch("/api/admin/chats/trade-legacy?countOnly=1", { cache: "no-store" })
       .then((r) => r.json())
       .then((j: { ok?: boolean; count?: number }) => {
         if (!cancelled) setLegacyCount(j?.ok ? Number(j.count ?? 0) : null);

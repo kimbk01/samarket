@@ -3,7 +3,7 @@
 /**
  * 정보 공유 › 고객지원 범위판 — 문의 상세 시트 (설계 v2 §5-3 S6 · §5-4 「문의(범위판)」 · 시안 §4-8).
  * 공통 고객지원(`/admin/support/[caseId]`)과 같은 API·같은 요청 본문 함수만 쓴다 (새 서버 경로·새 원장 없음):
- *   GET   `/api/admin/support/cases/{id}`                         — 문의·대화
+ *   GET   `/api/admin/support/cases/{id}?scope=community`         — 문의·대화 (D7: 범위 붙임)
  *   PATCH `/api/admin/support/cases/{id}` { action: "seen" }      — 화면에 보인 글 읽음 (공통과 같은 규칙, 상세 1개에 1번)
  *   PATCH … { action: "reply" }  (`buildAdminSupportPublicReplyPayload` · 같은 본문 재시도 = 같은 requestId)
  *   PATCH … { action: "status", status: "RESOLVED" } (`buildAdminSupportResolvePayload` · L1 확인)
@@ -11,9 +11,8 @@
  * 버튼 줄: 왼쪽 닫기 → 오른쪽 담당 지정 · 처리 완료 · 답변 보내기(주요).
  * 재오픈·보관·우선순위·내부 메모·글 수정/삭제는 공통 고객지원 화면에만 있다 (이 시트에 없음).
  * 범위 검사 (독립 재감사 2026-12-02 · 설계 §5-1 「밖으로 나감 0」): 주소 `caseId` 로 거래·배달 문의를 열면 내용·버튼 없이
- * 「정보 공유 문의가 아닙니다」만 보인다(읽음 표시도 보내지 않음). 판정 = 목록과 같은 정보 공유 범위 —
- * 상위노출 주문 참조가 아니면 같은 규칙의 메모리 판정 `isSupportCaseInCommunityScope`, 상위노출 주문 참조는 주문 도메인(DB 계산 열)이
- * 필요해 목록 API(`group=community`)에 그 문의 id 로 1번 물어 본다.
+ * 「정보 공유 문의가 아닙니다」만 보인다(읽음 표시도 보내지 않음). 판정 = 목록과 같은 정보 공유 범위(문의 `service_domain`).
+ * 정보 공유 5단계 B: 모든 PATCH 에 `scope=community` 를 붙여 서버도 범위 밖이면 403 `out_of_scope` 로 막는다.
  */
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -42,31 +41,18 @@ import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { isSupportCaseInCommunityScope, SUPPORT_COMMUNITY_CATEGORIES } from "@/lib/support/support-community-filter";
+import { isSupportCaseInCommunityScope, SUPPORT_CASE_SCOPE_COMMUNITY } from "@/lib/support/support-community-filter";
 
 type Detail = { caseId: string; case: SupportCaseAdminDisplayRow; messages: SupportMessageRow[]; inScope: boolean };
 
 /**
- * 정보 공유 범위 판정 — 목록(`group=community`)과 같은 기준. 상위노출 주문 참조는 주문 도메인이 DB 계산 열이라
- * 같은 목록 API 에 그 문의 id 로 물어 본다. 확인 못 하면 null (호출 측이 오류로 보여 준다).
+ * 정보 공유 범위 판정 — 목록(`group=community`)·서버 PATCH 검사와 같은 기준 = 문의 `service_domain = 'community'`
+ * (DB 트리거가 참조로 채움 · 20271202250200). 화면에서 따로 묻지 않는다.
  */
 export async function resolveCommunitySupportCaseInScope(
-  c: Pick<SupportCaseAdminDisplayRow, "id" | "category" | "reference_type">,
-  fetcher: typeof fetch = fetch
+  c: Pick<SupportCaseAdminDisplayRow, "id" | "service_domain">
 ): Promise<boolean | null> {
-  if (c.reference_type !== "POINT_PROMOTION_ORDER") {
-    return isSupportCaseInCommunityScope({ category: c.category, reference_type: c.reference_type });
-  }
-  if ((SUPPORT_COMMUNITY_CATEGORIES as readonly string[]).includes(String(c.category ?? ""))) return true;
-  try {
-    const qs = new URLSearchParams({ group: "community", tab: "ALL", search: c.id, limit: "5", offset: "0" });
-    const res = await fetcher(`/api/admin/support/cases?${qs.toString()}`, { credentials: "include", cache: "no-store" });
-    const j = (await res.json().catch(() => null)) as { ok?: boolean; cases?: { id?: string }[] } | null;
-    if (!res.ok || !j?.ok || !Array.isArray(j.cases)) return null;
-    return j.cases.some((row) => row?.id === c.id);
-  } catch {
-    return null;
-  }
+  return isSupportCaseInCommunityScope({ service_domain: c.service_domain });
 }
 
 /** 공통 화면과 같은 판정 — 이 오류면 상세가 낡은 것이라 다시 읽는다 */
@@ -108,7 +94,11 @@ export function CommunitySupportCaseSheet({
     const seq = ++seqRef.current;
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}`, { credentials: "include", cache: "no-store" });
+      // 정보 공유 5단계 D7: 조회도 범위를 붙인다 — `community`(정보 공유 운영) 키 관리자는 이 범위로만 문의를 읽는다
+      const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}?scope=${SUPPORT_CASE_SCOPE_COMMUNITY}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         case?: SupportCaseAdminDisplayRow;
@@ -158,7 +148,7 @@ export function CommunitySupportCaseSheet({
     const key = adminSupportSeenKey(detail.caseId, payload);
     if (seenKeyRef.current === key) return;
     seenKeyRef.current = key;
-    void fetch(`/api/admin/support/cases/${encodeURIComponent(detail.caseId)}`, {
+    void fetch(`/api/admin/support/cases/${encodeURIComponent(detail.caseId)}?scope=${SUPPORT_CASE_SCOPE_COMMUNITY}`, {
       method: "PATCH",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -188,7 +178,7 @@ export function CommunitySupportCaseSheet({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}`, {
+      const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}?scope=${SUPPORT_CASE_SCOPE_COMMUNITY}`, {
         method: "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },

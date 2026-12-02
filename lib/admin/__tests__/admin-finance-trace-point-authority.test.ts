@@ -12,7 +12,8 @@ describe("Admin Point adjust — ledger money authority (Admin Trace A)", () => 
 
   it("route wrapper keeps `point` permission and delegates to shared handler", () => {
     const route = read("app/api/admin/points/adjust/route.ts");
-    expect(route).toContain('requireAdminPermission("point")');
+    // 정보 공유 5단계 D7: 같은 point 키의 범위 권한 가드 (정보 공유 지급·회수만 `community` 키도 인정)
+    expect(route).toMatch(/requireAdminPermission(?:InScope)?\("point"/);
     expect(route).toContain("handleAdminPointsAdjustPost");
     expect(route).toContain("handleAdminPointsBalanceGet");
   });

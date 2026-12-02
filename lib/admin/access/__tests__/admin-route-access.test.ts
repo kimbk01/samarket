@@ -73,9 +73,10 @@ function guardCallsFor(req: AdminRouteRequirement): string[] {
       return ["requireSuperAdmin("];
     case "permission":
       // 광고 SSOT §4 (2026-11-07): 상위노출 쓰기 = ads 키 전용 가드 `requireAdsWriteAdmin` (= requireAdminPermission("ads"))
+      // 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`)도 같은 키
       return req.key === "ads"
-        ? [`requireAdminPermission("ads")`, "requireAdsWriteAdmin("]
-        : [`requireAdminPermission("${req.key}")`];
+        ? [`requireAdminPermission("ads")`, `requireAdminPermissionInScope("ads"`, "requireAdsWriteAdmin"]
+        : [`requireAdminPermission("${req.key}")`, `requireAdminPermissionInScope("${req.key}"`];
     case "any_permission":
       // 자리·순서 (광고 설계 v4): 화면 버튼 = 셋 중 하나 · API 는 표(자리)마다 그 키 하나로 막는다
       return [...req.keys.map((k) => `requireAdminPermission("${k}")`), `requireAnyAdminPermission(`];

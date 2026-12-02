@@ -24,6 +24,7 @@ const PERMISSION_KEYS: Record<AdminPermissionKey, MessageKey> = {
   reports: "admin_perm_reports",
   support: "admin_perm_support",
   moim: "admin_perm_moim",
+  community: "admin_perm_community",
   ads: "admin_perm_ads",
   point: "admin_perm_point",
   settings: "admin_perm_settings",
@@ -40,6 +41,16 @@ const GROUP_KEYS = {
   manage: "admin_perm_group_manage",
   system: "admin_perm_group_system",
 } as const;
+
+/** 이름만으로 뜻이 모자란 권한의 설명 (정보 공유 5단계 D7 — `community` = 정보 공유 범위에서만) */
+const PERMISSION_DESC_KEYS: Partial<Record<AdminPermissionKey, MessageKey>> = {
+  community: "admin_perm_community_desc",
+};
+
+export function getPermissionDescription(key: AdminPermissionKey): string | null {
+  const msgKey = PERMISSION_DESC_KEYS[key];
+  return msgKey ? permT(msgKey) : null;
+}
 
 export function getPermissionLabel(key: AdminPermissionKey): string {
   const msgKey = PERMISSION_KEYS[key];
@@ -70,6 +81,7 @@ export const ADMIN_PERMISSION_GROUPS: {
       "reports",
       "support",
       "moim",
+      "community",
     ],
   },
   { groupLabelKey: GROUP_KEYS.ads, keys: ["ads"] },

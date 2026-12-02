@@ -9,6 +9,7 @@ import { resolveMoimRooms } from "@/lib/admin/moim/moim-room-ref.server";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { resolveAdminRoomSendState, type AdminRoomSendState } from "@/lib/admin-community-messenger/admin-room-send-state";
+import { isActiveSocialBlockRow } from "@/lib/social/block-ssot-types";
 import {
   ADMIN_FORCE_END_REASON_PREFIX,
 } from "@/lib/community-messenger/call-authority/call-terminal-reason-authority";
@@ -192,6 +193,8 @@ export type AdminCommunityMessengerRoomSummary = {
   joinPolicy: "invite_only" | "password";
   isReadonly: boolean;
   title: string;
+  /** DB title 원문 (빈 값이면 ""), 화면 title 은 비면 대체 이름 — 그룹 정보 수정 동시 수정 검사용 */
+  titleRaw: string;
   summary: string;
   createdByLabel: string;
   ownerLabel: string;
@@ -378,6 +381,14 @@ export type AdminCommunityMessengerRoomDetail = {
     leftAt: string | null;
     /** 유효한 채팅 이용 제한 (없으면 null) */
     chatBan: { id: string; endAt: string | null } | null;
+    /** 거래 방에서 유효한 거래 채팅 제한 (없으면 null) — 앱 전송 검사와 같은 조건 */
+    tradeChatRestriction: { endAt: string | null } | null;
+    /** 그룹 방 강퇴 (unbanned_at 없음) */
+    groupBanned: boolean;
+    /** 일반 1:1 방에서 이 회원이 상대를 차단함 — 둘 다 보낼 수 없음 */
+    blockedPeer: boolean;
+    /** 일반 1:1 방에서 이 회원의 친구 요청을 상대가 거절함 — 이 회원만 보낼 수 없음 (앱 `rejected_by_peer`) */
+    rejectedByPeer: boolean;
     unreadCount: number;
     joinedAt: string | null;
     lastReadAt: string | null;
@@ -388,16 +399,8 @@ export type AdminCommunityMessengerRoomDetail = {
   calls: AdminCommunityMessengerCallLog[];
   activeCalls: AdminCommunityMessengerActiveCallSession[];
   callAudits: AdminCommunityMessengerCallAuditLog[];
-  /** Phase3 S2-2 Ghost enter/exit audits (admin console only) */
-  ghostAudits?: Array<{
-    id: string;
-    action: string;
-    actorId: string | null;
-    createdAt: string;
-    reason: string | null;
-    enteredAt: string | null;
-    exitedAt: string | null;
-  }>;
+  /** 운영 열람·조치 기록 — 열람 + 방 조치 + 신고 처리 + 메시지 숨김 + 참여자 채팅 이용 제한 (최종 감사 A1) */
+  actionAudits?: import("@/lib/admin-community-messenger/admin-room-audit-kinds").AdminRoomAuditRow[];
   reports: AdminCommunityMessengerReport[];
 };
 
@@ -515,6 +518,7 @@ function mapRoomSummary(
       t(room.title) ||
       directTitle ||
       (room.room_type === "open_group" ? "공개 그룹" : room.room_type === "private_group" ? `비공개 그룹 ${participants.length}명` : "1:1 채팅"),
+    titleRaw: t(room.title),
     summary: t(room.summary),
     createdByLabel: room.created_by ? labelForProfile(profileMap.get(room.created_by), room.created_by) : "-",
     ownerLabel: ownerUserId ? labelForProfile(profileMap.get(ownerUserId), ownerUserId) : "-",
@@ -964,6 +968,10 @@ async function loadAdminRoomDomainContext(
   trade: { flow: string; mode: string; sellerLeft: boolean; buyerLeft: boolean } | null;
   displayRole: (p: ParticipantRow) => string;
   chatBans: Map<string, { id: string; endAt: string | null }>;
+  tradeChatRestrictions: Map<string, { endAt: string | null }>;
+  groupBanned: Set<string>;
+  blockedPeer: Set<string>;
+  rejectedByPeer: Set<string>;
 }> {
   const client = sb() as any;
   let domainInfo: AdminCommunityMessengerRoomDetail["domainInfo"] = null;
@@ -980,10 +988,17 @@ async function loadAdminRoomDomainContext(
   let sellerId: string | null = null;
   let buyerId: string | null = null;
   const chatBans = new Map<string, { id: string; endAt: string | null }>();
+  const tradeChatRestrictions = new Map<string, { endAt: string | null }>();
+  const groupBanned = new Set<string>();
+  const blockedPeer = new Set<string>();
+  const rejectedByPeer = new Set<string>();
   const userIds = participants.map((p) => p.user_id).filter(Boolean);
+  const isGroupRoom = room.room_type === "private_group" || room.room_type === "open_group";
+  const isGeneralDirect = room.room_type === "direct" && domainRef.domain === "general_direct";
+  const directPair = isGeneralDirect && userIds.length === 2 ? userIds : null;
   try {
     const nowIso = new Date().toISOString();
-    const [pcRes, orderRes, banRes] = await Promise.all([
+    const [pcRes, orderRes, banRes, groupBanRes, blockRes, rejectRes] = await Promise.all([
       domainRef.domain === "trade"
         ? client
             .from("product_chats")
@@ -1006,19 +1021,68 @@ async function loadAdminRoomDomainContext(
               .limit(1)
               .maybeSingle()
         : Promise.resolve({ data: null }),
+      /** 채팅 이용 제한 + 거래 채팅 제한을 한 번에 (같은 sanctions 조회, 호출 수 그대로) */
       userIds.length
         ? client
             .from("sanctions")
-            .select("id, user_id, end_at")
+            .select("id, user_id, end_at, sanction_type, scope, restriction")
             .in("user_id", userIds)
-            .eq("sanction_type", "chat_ban")
-            .eq("scope", "platform")
             .is("revoked_at", null)
-            .or(`end_at.is.null,end_at.gt.${nowIso}`)
+            /** 앱과 같이 가장 긴 제한(영구 먼저)을 기준으로 — 첫 행이 이긴다 */
+            .order("end_at", { ascending: false, nullsFirst: true })
+            /** `.or()` 하나로 — 갈래마다 기간 조건을 넣는다 (`.or()` 두 번 겹침 의존 없음) */
+            .or(
+              `and(sanction_type.eq.chat_ban,scope.eq.platform,or(end_at.is.null,end_at.gt.${nowIso})),` +
+                `and(sanction_type.eq.trade_restriction,scope.eq.trade,restriction.in.(chat,all),or(end_at.is.null,end_at.gt.${nowIso}))`
+            )
+        : Promise.resolve({ data: [] }),
+      /** 그룹 방만: 강퇴 회원 */
+      isGroupRoom
+        ? client.from("community_messenger_group_bans").select("user_id").eq("room_id", room.id).is("unbanned_at", null)
+        : Promise.resolve({ data: [] }),
+      /** 일반 1:1 방만: 두 참여자 사이 차단 (앱 전송 검사 `fetchBlockedPairFromSb` 와 같은 표·조건) */
+      directPair
+        ? client
+            .from("user_social_relations")
+            .select("owner_user_id, is_active, relation_type")
+            .eq("relation_type", "blocked")
+            .or(
+              `and(owner_user_id.eq.${directPair[0]},target_user_id.eq.${directPair[1]}),and(owner_user_id.eq.${directPair[1]},target_user_id.eq.${directPair[0]})`
+            )
+        : Promise.resolve({ data: [] }),
+      /** 일반 1:1 방만: 거절된 친구 요청 (앱 `fetchFriendRequestRejectedByPeer` 와 같은 표·조건, 두 방향 한 번에) */
+      directPair
+        ? client
+            .from("community_friend_requests")
+            .select("requester_id, addressee_id")
+            .eq("status", "rejected")
+            .or(
+              `and(requester_id.eq.${directPair[0]},addressee_id.eq.${directPair[1]}),and(requester_id.eq.${directPair[1]},addressee_id.eq.${directPair[0]})`
+            )
         : Promise.resolve({ data: [] }),
     ]);
-    for (const b of (banRes.data ?? []) as Array<{ id: string; user_id: string; end_at: string | null }>) {
-      if (!chatBans.has(b.user_id)) chatBans.set(b.user_id, { id: b.id, endAt: b.end_at ?? null });
+    for (const r of (rejectRes.data ?? []) as Array<{ requester_id?: string | null }>) {
+      if (r.requester_id) rejectedByPeer.add(String(r.requester_id));
+    }
+    for (const b of (banRes.data ?? []) as Array<{
+      id: string;
+      user_id: string;
+      end_at: string | null;
+      sanction_type?: string | null;
+    }>) {
+      if (b.sanction_type === "chat_ban") {
+        if (!chatBans.has(b.user_id)) chatBans.set(b.user_id, { id: b.id, endAt: b.end_at ?? null });
+      } else if (domainRef.domain === "trade" && !tradeChatRestrictions.has(b.user_id)) {
+        tradeChatRestrictions.set(b.user_id, { endAt: b.end_at ?? null });
+      }
+    }
+    for (const g of (groupBanRes.data ?? []) as Array<{ user_id?: string | null }>) {
+      if (g.user_id) groupBanned.add(String(g.user_id));
+    }
+    for (const r of (blockRes.data ?? []) as Array<{ owner_user_id?: string | null; is_active?: boolean | null; relation_type?: string }>) {
+      if (isActiveSocialBlockRow({ relation_type: r.relation_type ?? "", is_active: r.is_active ?? null }) && r.owner_user_id) {
+        blockedPeer.add(String(r.owner_user_id));
+      }
     }
     const pc = pcRes.data as {
       post_id?: string | null;
@@ -1108,7 +1172,7 @@ async function loadAdminRoomDomainContext(
     if (room.room_type === "direct") return "member";
     return p.role;
   };
-  return { domainInfo, trade, displayRole, chatBans };
+  return { domainInfo, trade, displayRole, chatBans, tradeChatRestrictions, groupBanned, blockedPeer, rejectedByPeer };
 }
 
 export async function getAdminCommunityMessengerRoomDetail(
@@ -1134,7 +1198,9 @@ export async function getAdminCommunityMessengerRoomDetail(
     }
   }
 
-  const [{ data: participantData }, messagePage, { data: callData }, { data: reportData }, { data: sessionData }, { data: sessionParticipantData }, { data: auditData }] = await Promise.all([
+  /** 최종 감사 B3: 역링크(방 행만 필요)는 아래 묶음과 동시에 시작 */
+  const domainRefPromise = resolveAdminCmRoomDomainRef(room);
+  const [{ data: participantData }, messagePage, { data: callData }, { data: reportData }, { data: sessionData }, { data: sessionParticipantData }] = await Promise.all([
     (sb() as any)
       .from("community_messenger_participants")
       .select("id, room_id, user_id, role, unread_count, joined_at, last_read_at, store_order_role, left_at")
@@ -1143,7 +1209,7 @@ export async function getAdminCommunityMessengerRoomDetail(
     // telRING SSOT: 통화 기록 = 통화 세션 (통화 기록·강제 종료 화면과 같은 시간 기준)
     (sb() as any)
       .from("community_messenger_call_sessions")
-      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, ended_reason, created_at, answered_at, ended_at")
+      .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, ended_reason, started_at, created_at, answered_at, ended_at")
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(80),
@@ -1153,6 +1219,7 @@ export async function getAdminCommunityMessengerRoomDetail(
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(120),
+    /** 진행 중 통화는 따로 — 오래전에 끝나지 않고 남은 통화(강제 종료 대상)가 최근 80건 밖에 있어도 보이게 */
     (sb() as any)
       .from("community_messenger_call_sessions")
       .select("id, room_id, initiator_user_id, recipient_user_id, session_mode, call_kind, status, started_at, answered_at, ended_at, created_at")
@@ -1166,13 +1233,6 @@ export async function getAdminCommunityMessengerRoomDetail(
       .eq("room_id", roomId)
       .order("created_at", { ascending: false })
       .limit(80),
-    (sb() as any)
-      .from("audit_logs")
-      .select("id, actor_type, actor_id, target_type, target_id, action, before_json, after_json, ip, created_at")
-      .eq("target_type", "community_messenger_call_session")
-      .eq("action", "admin.force_end_call_session")
-      .order("created_at", { ascending: false })
-      .limit(80),
   ]);
 
   const participants = (participantData ?? []) as ParticipantRow[];
@@ -1181,11 +1241,20 @@ export async function getAdminCommunityMessengerRoomDetail(
   const reports = (reportData ?? []) as ReportRow[];
   const sessions = (sessionData ?? []) as CallSessionRow[];
   const sessionParticipants = (sessionParticipantData ?? []) as CallSessionParticipantRow[];
-  const auditRows = ((auditData ?? []) as AuditRow[]).filter((row) => {
-    const beforeRoomId = t(row.before_json?.roomId);
-    const afterRoomId = t(row.after_json?.roomId);
-    return beforeRoomId === roomId || afterRoomId === roomId;
-  });
+  /** 강제 종료 감사 = 이 방 통화 세션 id 로 바로 (예전: 플랫폼 전체 80건을 읽고 거름 — 이 방의 오래된 기록이 빠짐) */
+  const sessionIds = [...new Set([...callSessionRows.map((row) => row.id), ...sessions.map((row) => row.id)].filter(Boolean))];
+  const auditRows: AuditRow[] = sessionIds.length
+    ? (((
+        await (sb() as any)
+          .from("audit_logs")
+          .select("id, actor_type, actor_id, target_type, target_id, action, before_json, after_json, ip, created_at")
+          .eq("target_type", "community_messenger_call_session")
+          .in("target_id", sessionIds)
+          .eq("action", "admin.force_end_call_session")
+          .order("created_at", { ascending: false })
+          .limit(80)
+      ).data ?? []) as AuditRow[])
+    : [];
   const profileIds = [
     room.created_by ?? "",
     room.moderated_by ?? "",
@@ -1198,8 +1267,31 @@ export async function getAdminCommunityMessengerRoomDetail(
     ...reports.flatMap((report) => [report.reported_user_id ?? "", report.reporter_user_id, report.assigned_admin_id ?? ""]),
     ...auditRows.map((row) => row.actor_id ?? ""),
   ];
-  const profileMap = await getProfileMap(profileIds);
-  const summary = mapRoomSummary(room, participants, profileMap, await adminServerLanguage());
+  /** 프로필·언어·도메인 문맥은 서로 무관 — 동시에 (최종 감사 B3) */
+  const domainRef = await domainRefPromise;
+  const [profileMap, lang, ctx, actionAudits] = await Promise.all([
+    getProfileMap(profileIds),
+    adminServerLanguage(),
+    loadAdminRoomDomainContext(room, domainRef, participants),
+    /** 운영 열람·조치 기록 (최종 감사 A1) — 주소 길이 상한: 신고 50 · 메시지 60(신고된 메시지 먼저) · 현재 참여자 50 */
+    import("@/lib/admin-community-messenger/admin-room-action-audits")
+      .then(({ listAdminRoomActionAudits }) =>
+        listAdminRoomActionAudits(sb() as never, {
+          roomId,
+          reportIds: reports.slice(0, 50).map((r) => r.id),
+          messageIds: [
+            ...new Set([...reports.map((r) => t(r.message_id)).filter(Boolean), ...messages.map((m) => m.id)]),
+          ].slice(0, 60),
+          memberIds: participants
+            .filter((p) => !p.left_at)
+            .slice(0, 50)
+            .map((p) => p.user_id),
+          limit: 40,
+        })
+      )
+      .catch(() => []),
+  ]);
+  const summary = mapRoomSummary(room, participants, profileMap, lang);
   const roomMap = new Map([[room.id, summary]]);
   const participantsBySession = new Map<string, CallSessionParticipantRow[]>();
   for (const participant of sessionParticipants) {
@@ -1213,8 +1305,6 @@ export async function getAdminCommunityMessengerRoomDetail(
     reportCountByMessageId.set(report.message_id, (reportCountByMessageId.get(report.message_id) ?? 0) + 1);
   }
 
-  const domainRef = await resolveAdminCmRoomDomainRef(room);
-  const ctx = await loadAdminRoomDomainContext(room, domainRef, participants);
   const deletedBy: "admin" | "owner" | null = room.deleted_at
     ? room.deleted_by && (room.deleted_by === room.owner_user_id || room.deleted_by === room.created_by)
       ? "owner"
@@ -1254,6 +1344,10 @@ export async function getAdminCommunityMessengerRoomDetail(
       displayRole: ctx.displayRole(participant),
       leftAt: participant.left_at ?? null,
       chatBan: ctx.chatBans.get(participant.user_id) ?? null,
+      tradeChatRestriction: ctx.tradeChatRestrictions.get(participant.user_id) ?? null,
+      groupBanned: ctx.groupBanned.has(participant.user_id),
+      blockedPeer: ctx.blockedPeer.has(participant.user_id),
+      rejectedByPeer: ctx.rejectedByPeer.has(participant.user_id),
       unreadCount: Number(participant.unread_count ?? 0),
       joinedAt: participant.joined_at ?? null,
       lastReadAt: participant.last_read_at ?? null,
@@ -1290,15 +1384,7 @@ export async function getAdminCommunityMessengerRoomDetail(
     reports: reports.map((report) => mapReport(report, roomMap, profileMap)),
   };
 
-  // Phase3 S2-2: Ghost audit trail (admin console only; not user timeline)
-  try {
-    const { listGhostAuditsForRoom } = await import(
-      "@/lib/community-messenger/group/group-room-ghost-service"
-    );
-    detail.ghostAudits = await listGhostAuditsForRoom(roomId, 40);
-  } catch {
-    detail.ghostAudits = [];
-  }
+  detail.actionAudits = actionAudits;
   return detail;
 }
 

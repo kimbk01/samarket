@@ -2,6 +2,7 @@
  * 통화 기록·강제 종료 화면 서버 로더 (설계 §3-3). Server-only.
  * 원천 = `community_messenger_call_sessions` — 대시보드 통화 지표(`load-chat-metrics`)와 같은 테이블·같은 경계 함수.
  */
+import { adminOrIlikeTerm } from "@/lib/admin/pagination/parse-admin-list-page";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import {
   CHAT_CALL_FAILED_REASON_PREFIX,
@@ -94,7 +95,7 @@ async function userIdsForSearch(sb: Sb, q: string): Promise<string[]> {
   const { data, error } = await sb
     .from("profiles")
     .select("id")
-    .or(`nickname.ilike.*${q}*,username.ilike.*${q}*`)
+    .or(`nickname.ilike.*${adminOrIlikeTerm(q)}*,username.ilike.*${adminOrIlikeTerm(q)}*`)
     .limit(50);
   if (error) throw new Error(error.message);
   return ((data ?? []) as Array<{ id: string }>).map((p) => p.id);

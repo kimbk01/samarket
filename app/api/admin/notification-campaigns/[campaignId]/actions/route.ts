@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { loadCampaignPermissionScope } from "@/lib/admin/notification-campaigns/campaign-scope-permission";
 import { isCampaignSendCausingAction } from "@/lib/admin/notification-campaigns/campaign-send-permission";
 import { readAuditRequestIp } from "@/lib/admin/notification-campaigns/campaign-audit-log";
 import {
@@ -53,7 +54,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ campaignId
   }
   // IA-01: 예약·반복 시작(schedule)·재개(resume) = 실제 발송 → `manage` 키. 취소·중지·보관 등은 기존 가드.
   if (isCampaignSendCausingAction(action)) {
-    const sendGate = await requireAdminPermission("manage");
+    // 정보 공유 5단계 D7: 정보 공유 알림(service_domain = community)이면 `community`(정보 공유 운영) 키도 인정 — 범위 = 캠페인 행 자신
+    const campaignScope = () => loadCampaignPermissionScope(tryCreateSupabaseServiceClient(), id);
+    const sendGate = await requireAdminPermissionInScope("manage", campaignScope);
     if (!sendGate.ok) return sendGate.response;
   }
 

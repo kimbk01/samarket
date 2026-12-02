@@ -70,12 +70,17 @@ export async function runCmRoomActionCas(
 ): Promise<CasResult> {
   const { data: beforeData, error: readErr } = await sb
     .from("community_messenger_rooms")
-    .select("id, owner_domain, room_status, is_readonly, admin_note, moderated_by, moderated_at")
+    .select("id, owner_domain, room_status, is_readonly, admin_note, moderated_by, moderated_at, deleted_at")
     .eq("id", input.roomId)
     .maybeSingle();
-  if (readErr) return { ok: false, error: readErr.message, status: 500 };
-  const before = beforeData as RoomRow | null;
+  if (readErr) {
+    console.error("[admin-chat-moderation] room read failed", readErr.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
+  const before = beforeData as (RoomRow & { deleted_at?: string | null }) | null;
   if (!before) return { ok: false, error: "room_not_found", status: 404 };
+  /** 최종 감사 A12: 삭제된 방은 「삭제 복구」만 — 정지·보관·읽기 전용은 서버도 거절 */
+  if (before.deleted_at) return { ok: false, error: "room_deleted", status: 409 };
   /** 모임 방의 차단·보관·읽기 전용은 모임 어드민에서만 (모임 R4 §5(c) · R5 D5 · DB 트리거도 막는다) */
   if (rejectsMoimRoomAdminAction(before, input.action)) {
     return { ok: false, error: MOIM_ROOM_MANAGED_BY_MOIM, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
@@ -95,8 +100,12 @@ export async function runCmRoomActionCas(
   let q = sb.from("community_messenger_rooms").update(patch).eq("id", input.roomId);
   q = before.room_status == null ? q.is("room_status", null) : q.eq("room_status", before.room_status);
   q = before.is_readonly == null ? q.is("is_readonly", null) : q.eq("is_readonly", before.is_readonly);
+  q = q.is("deleted_at", null);
   const { data: updated, error } = await q.select("id");
-  if (error) return { ok: false, error: error.message, status: 500 };
+  if (error) {
+    console.error("[admin-chat-moderation] room update failed", error.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!updated || updated.length === 0) return { ok: false, error: "stale_state", status: 409 };
 
   await appendAdminRouteAudit(sb, req, {
@@ -129,7 +138,10 @@ export async function runCmMessageHiddenCas(
     .eq("id", input.messageId)
     .eq("is_hidden_by_admin", !input.hidden)
     .select("id");
-  if (error) return { ok: false, error: error.message, status: 500 };
+  if (error) {
+    console.error("[admin-chat-moderation] message update failed", error.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!updated || updated.length === 0) {
     const { data: exists } = await sb
       .from("community_messenger_messages")
@@ -229,7 +241,10 @@ export async function runCmReportActionCas(
     .select("id, report_type, room_id, message_id, reported_user_id, status, admin_note, assigned_admin_id, handled_at")
     .eq("id", input.reportId)
     .maybeSingle();
-  if (reportError) return { ok: false, error: reportError.message, status: 500 };
+  if (reportError) {
+    console.error("[admin-chat-moderation] report read failed", reportError.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   const before = reportData as ReportRow | null;
   if (!before) return { ok: false, error: "report_not_found", status: 404 };
   if (!cmReportTransitionAllowed(before.status, input.action)) {
@@ -285,7 +300,10 @@ export async function runCmReportActionCas(
     .eq("id", input.reportId)
     .eq("status", before.status)
     .select("id");
-  if (claimErr) return { ok: false, error: claimErr.message, status: 500 };
+  if (claimErr) {
+    console.error("[admin-chat-moderation] report claim failed", claimErr.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!claimed || claimed.length === 0) return { ok: false, error: "stale_state", status: 409 };
 
   // 신고 상태를 먼저 잡은 뒤 제재 적용. 이미 숨김/차단 상태면 제재는 그대로 두고 성공으로 본다.
@@ -309,7 +327,8 @@ export async function runCmReportActionCas(
       reason: input.reason,
       source: `report:${input.reportId}`,
     });
-    if (!r.ok && r.status !== 409) sanctionError = r.error;
+    /** 409 = 이미 정지됨(통과) · 단 삭제된 방(room_deleted)은 정지하지 못한 것이므로 실패로 남긴다 */
+    if (!r.ok && (r.status !== 409 || r.error === "room_deleted")) sanctionError = r.error;
   }
   let chatBanId: string | null = null;
   if (sanctions?.chatBan && banTargetUserId) {

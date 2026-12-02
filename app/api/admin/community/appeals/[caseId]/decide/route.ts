@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
-import { permissionKeyAllowed } from "@/lib/admin/admin-user-server";
+import { scopedPermissionVerdict } from "@/lib/admin/access/admin-permission-scope";
 import { SUPPORT_MESSAGE_BODY_MAX } from "@/lib/support/support-case-service";
 import {
   afterCommunityAppealDecision,
@@ -29,7 +29,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export async function POST(req: NextRequest, ctx: { params: Promise<{ caseId: string }> }) {
   const admin = await requireCommunityAdmin("moderation");
   if (!admin.ok) return admin.response;
-  if (!admin.actor.isSuperAdmin && !permissionKeyAllowed(admin.actor.permissions, "support")) {
+  // 정보 공유 5단계 D7: 정보 공유 이의신청(판정 DB 함수가 정보 공유 제재 이의신청만 받는다)이라 범위 = 정보 공유 → `community` 키도 인정
+  if (!scopedPermissionVerdict(admin.actor, "support", "community")) {
     return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "support" }, { status: 403 });
   }
   const sb = admin.sb;

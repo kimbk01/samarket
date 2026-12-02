@@ -50,6 +50,22 @@ export type AutoStatusAdminRow = {
 
 export type AutoStatusAdminPushRow = { notification_id: string; status: string | null };
 
+/**
+ * DB 묶음 한 줄 (`admin_notification_auto_status_groups`) — 회원(또는 관리자) 1명 × 알림 종류.
+ * member: type + display_payload 판정 칸 · admin: kind(=type), 판정 칸 없음.
+ */
+export type AutoStatusGroupRow = {
+  source: "member" | "admin";
+  recipient_id: string;
+  type: string;
+  display_payload: unknown;
+  total: number;
+  read: number;
+  push_sent: number;
+  push_failed: number;
+  last_at: string | null;
+};
+
 type Acc = {
   total: number;
   recipients: Set<string>;
@@ -67,11 +83,63 @@ type ItemAcc = Acc & { kinds: Map<string, Acc> };
 
 type Target = { item: ItemAcc; kind: Acc };
 
-function addHit(acc: Acc, recipient: string, read: boolean, createdAt: string) {
-  acc.total += 1;
-  if (recipient) acc.recipients.add(recipient);
-  if (read) acc.read += 1;
-  if (!acc.last || createdAt > acc.last) acc.last = createdAt;
+function addGroup(acc: Acc, g: AutoStatusGroupRow) {
+  acc.total += g.total;
+  if (g.recipient_id && g.total > 0) acc.recipients.add(g.recipient_id);
+  acc.read += g.read;
+  acc.sent += g.push_sent;
+  acc.failed += g.push_failed;
+  if (g.last_at && (!acc.last || g.last_at > acc.last)) acc.last = g.last_at;
+}
+
+/**
+ * 행 단위 입력(옛 읽기 · 시험) → DB 묶음과 같은 모양. 묶음 판정·셈은 `aggregateNotificationAutoStatusGroups` 하나.
+ */
+export function groupAutoStatusRows(input: {
+  events: readonly AutoStatusEventRow[];
+  deliveries: readonly AutoStatusDeliveryRow[];
+  adminRows: readonly AutoStatusAdminRow[];
+  adminPush: readonly AutoStatusAdminPushRow[];
+}): AutoStatusGroupRow[] {
+  const sentByEvent = new Map<string, { s: number; f: number }>();
+  for (const d of input.deliveries) {
+    if (!d.notification_event_id) continue;
+    const c = sentByEvent.get(d.notification_event_id) ?? { s: 0, f: 0 };
+    if (d.status === "sent") c.s += 1;
+    else if (d.status === "failed") c.f += 1;
+    sentByEvent.set(d.notification_event_id, c);
+  }
+  const pushByAdmin = new Map<string, string | null>(input.adminPush.map((p) => [p.notification_id, p.status]));
+  const out: AutoStatusGroupRow[] = [];
+  for (const e of input.events) {
+    const c = sentByEvent.get(e.id);
+    out.push({
+      source: "member",
+      recipient_id: e.user_id,
+      type: e.type,
+      display_payload: e.display_payload,
+      total: 1,
+      read: e.unread === false ? 1 : 0,
+      push_sent: c?.s ?? 0,
+      push_failed: c?.f ?? 0,
+      last_at: e.created_at,
+    });
+  }
+  for (const a of input.adminRows) {
+    const st = pushByAdmin.get(a.id);
+    out.push({
+      source: "admin",
+      recipient_id: a.recipient_admin_id,
+      type: a.kind,
+      display_payload: null,
+      total: 1,
+      read: a.read_at ? 1 : 0,
+      push_sent: st === "sent" ? 1 : 0,
+      push_failed: st === "dead" ? 1 : 0,
+      last_at: a.created_at,
+    });
+  }
+  return out;
 }
 
 function kindRow(code: string, a: Acc): NotificationAutoKindRow {
@@ -96,13 +164,21 @@ export function aggregateNotificationAutoStatus(input: {
   /** 시험에서 판정을 바꿔 끼울 때만 */
   preferenceOf?: (item: NotificationItemDefinition) => AutoItemPreference;
 }): { tabs: Record<NotificationAutoStatusTab, NotificationAutoItemRow[]>; unmatched: NotificationAutoUnmatched[] } {
+  return aggregateNotificationAutoStatusGroups({ groups: groupAutoStatusRows(input), preferenceOf: input.preferenceOf });
+}
+
+export function aggregateNotificationAutoStatusGroups(input: {
+  groups: readonly AutoStatusGroupRow[];
+  /** 시험에서 판정을 바꿔 끼울 때만 */
+  preferenceOf?: (item: NotificationItemDefinition) => AutoItemPreference;
+}): { tabs: Record<NotificationAutoStatusTab, NotificationAutoItemRow[]>; unmatched: NotificationAutoUnmatched[] } {
   const items = listAutoNotificationItems();
   const accs = new Map<string, ItemAcc>(items.map((i) => [i.key, { ...emptyAcc(), kinds: new Map() }]));
   const unmatched = new Map<string, NotificationAutoUnmatched>();
-  const noteUnmatched = (source: NotificationAutoUnmatched["source"], type: string, kind: string | null) => {
+  const noteUnmatched = (source: NotificationAutoUnmatched["source"], type: string, kind: string | null, n: number) => {
     const k = `${source}|${type}|${kind ?? ""}`;
     const u = unmatched.get(k) ?? { source, type, kind, total: 0 };
-    u.total += 1;
+    u.total += n;
     unmatched.set(k, u);
   };
   const target = (itemKey: string, code: string): Target | null => {
@@ -116,59 +192,31 @@ export function aggregateNotificationAutoStatus(input: {
     return { item, kind };
   };
 
-  // 회원·사장님 — notification_events
-  const eventTarget = new Map<string, Target>();
-  for (const e of input.events) {
-    const itemInput = notificationItemInputFromEvent(e.type, e.display_payload);
-    const item = resolveNotificationItem(itemInput);
-    if (!item) {
-      noteUnmatched("notification_events", e.type, itemInput.kind ?? null);
-      continue;
-    }
-    if (NOTIFICATION_AUTO_EXCLUDED_ITEM_KEYS.has(item.key)) continue;
-    const t = target(item.key, itemInput.kind || e.type);
-    if (!t) continue;
-    const read = e.unread === false;
-    addHit(t.item, e.user_id, read, e.created_at);
-    addHit(t.kind, e.user_id, read, e.created_at);
-    eventTarget.set(e.id, t);
-  }
-  for (const d of input.deliveries) {
-    const t = d.notification_event_id ? eventTarget.get(d.notification_event_id) : undefined;
-    if (!t) continue;
-    if (d.status === "sent") {
-      t.item.sent += 1;
-      t.kind.sent += 1;
-    } else if (d.status === "failed") {
-      t.item.failed += 1;
-      t.kind.failed += 1;
-    }
-  }
-
-  // 관리자 — admin_notifications (관리자 항목으로 판정될 때만; 회원 항목과 같은 type 이어도 섞지 않는다)
-  const adminTarget = new Map<string, Target>();
-  for (const a of input.adminRows) {
-    const item = resolveNotificationItem({ eventType: a.kind, receiverRole: "admin_ops" });
-    if (!item || item.audience !== "admin") {
-      noteUnmatched("admin_notifications", a.kind, null);
-      continue;
-    }
-    const t = target(item.key, a.kind);
-    if (!t) continue;
-    const read = Boolean(a.read_at);
-    addHit(t.item, a.recipient_admin_id, read, a.created_at);
-    addHit(t.kind, a.recipient_admin_id, read, a.created_at);
-    adminTarget.set(a.id, t);
-  }
-  for (const p of input.adminPush) {
-    const t = adminTarget.get(p.notification_id);
-    if (!t) continue;
-    if (p.status === "sent") {
-      t.item.sent += 1;
-      t.kind.sent += 1;
-    } else if (p.status === "dead") {
-      t.item.failed += 1;
-      t.kind.failed += 1;
+  for (const g of input.groups) {
+    if (g.source === "member") {
+      // 회원·사장님 — notification_events
+      const itemInput = notificationItemInputFromEvent(g.type, g.display_payload);
+      const item = resolveNotificationItem(itemInput);
+      if (!item) {
+        noteUnmatched("notification_events", g.type, itemInput.kind ?? null, g.total);
+        continue;
+      }
+      if (NOTIFICATION_AUTO_EXCLUDED_ITEM_KEYS.has(item.key)) continue;
+      const t = target(item.key, itemInput.kind || g.type);
+      if (!t) continue;
+      addGroup(t.item, g);
+      addGroup(t.kind, g);
+    } else {
+      // 관리자 — admin_notifications (관리자 항목으로 판정될 때만; 회원 항목과 같은 type 이어도 섞지 않는다)
+      const item = resolveNotificationItem({ eventType: g.type, receiverRole: "admin_ops" });
+      if (!item || item.audience !== "admin") {
+        noteUnmatched("admin_notifications", g.type, null, g.total);
+        continue;
+      }
+      const t = target(item.key, g.type);
+      if (!t) continue;
+      addGroup(t.item, g);
+      addGroup(t.kind, g);
     }
   }
 

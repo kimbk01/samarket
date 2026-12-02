@@ -3,7 +3,8 @@ import { requireAuthenticatedUserIdStrict } from "@/lib/auth/api-session";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { readAppleIapServerConfig } from "@/lib/apple-iap/apple-iap-config.server";
 import { appleIapIsUuid } from "@/lib/apple-iap/apple-iap-contract";
-import { prepareAppleIapAttempt } from "@/lib/apple-iap/apple-iap-service.server";
+import { prepareAppleIapAttempt, tagAppleIapAttemptServiceDomain } from "@/lib/apple-iap/apple-iap-service.server";
+import { parsePointChargeServiceDomain } from "@/lib/points/point-charge-service-domain";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
@@ -11,7 +12,8 @@ export const dynamic = "force-dynamic";
 
 /**
  * POST /api/me/apple-iap/prepare — Apple 결제 시작 전 준비 기록 (attemptId = StoreKit appAccountToken).
- * body: { kind: "point" | "cash", productId, storeId?, clientKey }
+ * body: { kind: "point" | "cash", productId, storeId?, clientKey, serviceDomain? }
+ *   serviceDomain — 정보 공유 5단계 B: 상위노출 시트에서 시작한 Point 충전만 (community·trade, 그 외 무시)
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
   const auth = await requireAuthenticatedUserIdStrict();
@@ -34,6 +36,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const clientKey = String(body.clientKey ?? "").trim().slice(0, 200);
   const storeIdRaw = String(body.storeId ?? "").trim();
   const storeId = kind === "cash" ? storeIdRaw : null;
+  const serviceDomain = kind === "point" ? parsePointChargeServiceDomain(body.serviceDomain) : null;
   if (!kind || !productId || (kind === "cash" && !appleIapIsUuid(storeId))) {
     return NextResponse.json({ ok: false, error: "invalid_input" }, { status: 400 });
   }
@@ -52,6 +55,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { ok: false, error, attemptId: r.attempt_id ?? null, capMinor: r.cap_minor ?? null, usedMinor: r.used_minor ?? null },
         { status }
       );
+    }
+    if (serviceDomain) {
+      const tagged = await tagAppleIapAttemptServiceDomain(sb, {
+        attemptId: String(r.attempt_id),
+        userId: auth.userId,
+        serviceDomain,
+      });
+      if (!tagged) console.warn("[me/apple-iap/prepare] service_domain tag failed", { attemptId: String(r.attempt_id) });
     }
     return NextResponse.json({
       ok: true,

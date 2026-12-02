@@ -74,7 +74,15 @@ export function pickCampaignMetaKeys(
 }
 
 /** 받는 사람 거르기 값 (= target_type). */
-export const CAMPAIGN_AUDIENCE_FILTERS = ["all", "selected_users", "marketing_opt_in", "active_users", "region"] as const;
+export const CAMPAIGN_AUDIENCE_FILTERS = [
+  "all",
+  "selected_users",
+  "marketing_opt_in",
+  "active_users",
+  "region",
+  "community_members",
+  "community_active",
+] as const;
 export type CampaignAudienceFilter = (typeof CAMPAIGN_AUDIENCE_FILTERS)[number];
 
 /** 결과 거르기 — 목록 결과 배지와 같은 세 가지: 실패 있음 / 일부 못 받음 / 전부 도착 (재감사 2026-12-02: 「실패 없음」에 일부 못 받음이 섞이던 것). */

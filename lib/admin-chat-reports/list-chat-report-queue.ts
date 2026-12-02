@@ -149,7 +149,9 @@ export function chatReportQueueRpcArgs(
 
 export async function listChatReportQueue(
   input: ChatReportQueueQuery,
-  page: { limit: number; offset: number }
+  page: { limit: number; offset: number },
+  /** totalOnly: 건수만 필요할 때(대시보드 유형별 수) — 이름·모임·방 종류 꾸미기 조회를 하지 않는다 (최종 감사 B6) */
+  opts?: { totalOnly?: boolean }
 ): Promise<ChatReportQueuePage> {
   const sb = getSupabaseServer();
   // 검색어가 UUID 면 방·회원 대상(target)과 같은 조건, 아니면 신고자·피신고자 닉네임.
@@ -172,6 +174,9 @@ export async function listChatReportQueue(
     .map(mapChatReportQueueRpcRow)
     .filter((r): r is ChatReportQueueRow => r != null);
   const total = Number(payload.total);
+  if (opts?.totalOnly) {
+    return { ...empty, rows, total: Number.isFinite(total) && total >= 0 ? total : rows.length };
+  }
 
   const userIds = [...new Set(rows.flatMap((r) => [r.reporterId ?? "", r.reportedUserId ?? ""]).filter(Boolean))];
   if (userIds.length) {
@@ -192,12 +197,25 @@ export async function listChatReportQueue(
   // 모임 채팅방(owner_domain='moim') 신고 → 「모임」 배지 + 모임 어드민 링크 (설계 moim P11 · M6). 처리 로직은 그대로.
   const cmRoomIds = rows.filter((r) => r.source === "messenger" && r.roomId).map((r) => r.roomId as string);
   if (cmRoomIds.length) {
-    const moimRooms = await resolveMoimRooms(sb, cmRoomIds).catch(() => null);
-    if (moimRooms?.size) {
-      for (const row of rows) {
-        const ref = row.source === "messenger" && row.roomId ? moimRooms.get(row.roomId) : undefined;
-        if (ref) row.moimId = ref.moimId;
-      }
+    /** 최종 감사 A5: 방 종류(chat_domain) — 배달 주문 방 신고는 「채팅 이용 제한」을 고를 수 없게 (모임 확인과 병렬) */
+    const [moimRooms, domainRes] = await Promise.all([
+      resolveMoimRooms(sb, cmRoomIds).catch(() => null),
+      Promise.resolve(
+        sb.from("community_messenger_rooms").select("id, chat_domain").in("id", [...new Set(cmRoomIds)])
+      ).catch(() => ({ data: null })),
+    ]);
+    const domainById = new Map(
+      (((domainRes as { data?: unknown }).data ?? []) as Array<{ id: string; chat_domain?: string | null }>).map((r) => [
+        r.id,
+        s(r.chat_domain),
+      ])
+    );
+    for (const row of rows) {
+      if (row.source !== "messenger" || !row.roomId) continue;
+      const ref = moimRooms?.get(row.roomId);
+      if (ref) row.moimId = ref.moimId;
+      const d = domainById.get(row.roomId);
+      if (d) row.roomDomain = d;
     }
   }
   return {

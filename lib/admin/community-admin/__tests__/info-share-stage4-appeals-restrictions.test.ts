@@ -33,6 +33,8 @@ vi.mock("@/lib/admin/require-admin-permission", async () => {
       supportGate.ok
         ? { ok: true, actor: { userId: "admin-1", permissions: ["support"], isSuperAdmin: false }, sb: fake.sb }
         : { ok: false, response: NextResponse.json({ ok: false, error: "forbidden_permission" }, { status: 403 }) },
+    // 정보 공유 5단계 D7: 범위 권한 가드가 원래 키 거부 뒤 `community` 키를 확인할 때 읽는 actor (이 시험 관리자는 `community` 키 없음)
+    requireAdminApiActor: async () => ({ ok: true, actor: { userId: "admin-1", permissions: [], isSuperAdmin: false }, sb: fake.sb }),
   };
 });
 vi.mock("@/lib/admin-community/member-identity", () => ({
@@ -316,6 +318,7 @@ describe("GET /api/admin/community/appeals — 탭 건수·페이지 DB 함수 +
     const j = await json(res);
     expect(fake.rpcCalls).toEqual([{ fn: "admin_community_appeals_page", args: { p_tab: "all", p_limit: 20, p_offset: 0, p_from: null, p_to: null } }]);
     expect(j.counts).toEqual({ pending: 1, accepted: 1, rejected: 0, all: 2 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 응답 행을 깊게 대조하는 시험
     const rows = j.rows as Array<Record<string, any>>;
     expect(rows.map((r) => r.id)).toEqual([CASE, S2]);
     expect(rows[0].target.sanction).toMatchObject({ id: SANCTION, status: "active", href: `/admin/community/restrictions?sanctionId=${SANCTION}` });

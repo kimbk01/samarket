@@ -22,6 +22,7 @@ const tripleKey = (item: string, seller: string, buyer: string) =>
   item && seller && buyer ? `${item}\u0001${seller}\u0001${buyer}` : "";
 
 const SCAN_LIMIT = 5000;
+const LINKED_IN_CHUNK = 100;
 
 export async function loadLegacyOnlyTradeChats(sb: SupabaseClient<any>): Promise<LegacyOnlyTradeChats> {
   const [pcRes, crRes] = await Promise.all([
@@ -82,20 +83,28 @@ export async function loadLegacyOnlyTradeChats(sb: SupabaseClient<any>): Promise
   const linkedTriples = new Set<string>();
   const items = [...new Set(rows.map((r) => r.item).filter(Boolean))];
   if (items.length) {
-    const [pcLinked, crLinked] = await Promise.all([
-      sb.from("product_chats").select("post_id, seller_id, buyer_id").in("post_id", items).not("community_messenger_room_id", "is", null),
-      sb
-        .from("chat_rooms")
-        .select("item_id, seller_id, buyer_id")
-        .eq("room_type", "item_trade")
-        .in("item_id", items)
-        .not("community_messenger_room_id", "is", null),
-    ]);
-    for (const r of (pcLinked.data ?? []) as Array<Record<string, unknown>>) {
-      linkedTriples.add(tripleKey(s(r.post_id), s(r.seller_id), s(r.buyer_id)));
-    }
-    for (const r of (crLinked.data ?? []) as Array<Record<string, unknown>>) {
-      linkedTriples.add(tripleKey(s(r.item_id), s(r.seller_id), s(r.buyer_id)));
+    /**
+     * 최종 감사 B2: 상품 id 를 100개씩 나눠 병렬 — 한 번에 수백 개를 주소에 넣으면 길이 한도를 넘어 결과가 비고 건수가 틀어진다
+     * (운영 product_chats 490건, 2026-12-02).
+     */
+    const chunks: string[][] = [];
+    for (let i = 0; i < items.length; i += LINKED_IN_CHUNK) chunks.push(items.slice(i, i + LINKED_IN_CHUNK));
+    const results = await Promise.all(
+      chunks.flatMap((chunk) => [
+        sb.from("product_chats").select("post_id, seller_id, buyer_id").in("post_id", chunk).not("community_messenger_room_id", "is", null),
+        sb
+          .from("chat_rooms")
+          .select("item_id, seller_id, buyer_id")
+          .eq("room_type", "item_trade")
+          .in("item_id", chunk)
+          .not("community_messenger_room_id", "is", null),
+      ])
+    );
+    for (const res of results) {
+      if (res.error) throw new Error(res.error.message);
+      for (const r of (res.data ?? []) as Array<Record<string, unknown>>) {
+        linkedTriples.add(tripleKey(s(r.post_id ?? r.item_id), s(r.seller_id), s(r.buyer_id)));
+      }
     }
   }
 

@@ -9,7 +9,7 @@
  */
 import type { NextRequest } from "next/server";
 import { isMoimRole } from "@/lib/moim/moim-permission-contract";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { MOIM_ADMIN_MEMBER_ACTIONS, type MoimAdminMemberAction } from "@/lib/admin/moim/moim-admin-contract";
 import { loadAdminMoimName } from "@/lib/admin/moim/moim-admin-queries.server";
 import { moimAdminBad, moimAdminJson, moimAdminReason, moimAdminRpcResponse, moimAdminUuid } from "@/lib/admin/moim/moim-admin-route.server";
@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ moimId: string; userId: string }> };
 
 export async function POST(req: NextRequest, { params }: Ctx) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const p = await params;
   const moimId = moimAdminUuid(p.moimId);

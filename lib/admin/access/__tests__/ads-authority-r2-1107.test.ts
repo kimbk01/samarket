@@ -47,7 +47,9 @@ describe("상위노출 쓰기 = ads (도메인 화면 = 공통 화면 = API)", (
   it("도메인 API 쓰기 가드 = requireAdsWriteAdmin (= ads) · 공통 계열 가드도 ads", () => {
     expect(read("app/api/admin/trade/promotions/[id]/route.ts")).toContain("await requireAdsWriteAdmin()");
     expect(read("app/api/admin/trade/promotions/[id]/route.ts")).not.toContain("requireTradeAdmin()");
-    expect(read("app/api/admin/community-promotion-orders/[id]/route.ts")).toContain("await requireAdsWriteAdmin()");
+    // 정보 공유 5단계 D7: 커뮤니티 상위노출 주문 = 같은 ads 가드의 범위판(정보 공유 고정 · `community` 키도 인정)
+    expect(read("app/api/admin/community-promotion-orders/[id]/route.ts")).toContain('await requireAdsWriteAdmin({ scope: "community" })');
+    expect(read("lib/admin/access/require-ads-write-admin.ts")).toContain('requireAdminPermissionInScope("ads", opts.scope)');
     expect(read("lib/admin/access/require-ads-write-admin.ts")).toContain('requireAdminPermission("ads")');
     const gate = read("lib/admin/advertising-workspace/workspace-memo-gate.ts");
     expect(gate).toMatch(/boost_trade" \|\| family === "boost_community"\) return requireAdminPermission\("ads"\)/);

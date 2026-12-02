@@ -27,6 +27,8 @@ const { gates, rpc, notifyClosed, after, appendUserNotification } = vi.hoisted((
 vi.mock("@/lib/admin/require-admin-permission", () => ({
   requireAdminPermission: (key: string) => gates.permission(key),
   requireSuperAdmin: () => gates.superAdmin(),
+  // 정보 공유 5단계 D7: 범위 권한 가드가 원래 키 거부 뒤 `community` 키를 확인할 때 읽는 actor (이 시험 관리자는 `community` 키 없음)
+  requireAdminApiActor: async () => ({ ok: true, actor: { userId: "admin-1", permissions: [], isSuperAdmin: false }, sb: {} }),
 }));
 vi.mock("@/lib/moim/server/moim-rpc.server", () => ({
   moimAdminClose: (...a: unknown[]) => rpc.moimAdminClose(...a),

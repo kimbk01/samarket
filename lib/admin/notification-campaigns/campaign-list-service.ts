@@ -379,6 +379,8 @@ function applyListFilters(base: Builder, q: CampaignListQuery, withArchive: bool
   if ((q.tab === "archived" || q.tab === "qa") && q.status) b = b.eq("status", q.status);
   b = applyKindFilter(b, q.type);
   if (q.aud) b = b.eq("target_type", q.aud);
+  // 정보 공유 › 보낸 알림 — 그 범위판에서 만든 알림만 (예전 행 null 은 공통 목록에만)
+  if (q.domain) b = b.eq("service_domain", q.domain);
   if (q.q) b = b.ilike("title", campaignTitleSearchPattern(q.q));
   return b.order("created_at", { ascending: false }).order("id", { ascending: false });
 }

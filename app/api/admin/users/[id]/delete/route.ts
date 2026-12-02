@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { writeMemberMarketingConsent } from "@/lib/legal/marketing-consent.server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
+import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
+import {
+  communityMemberCheckRequired,
+  guardCommunityScopeMemberTarget,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import {
   buildWithdrawProfilePatch,
   clearLegacyAuthBanForWithdraw,
@@ -39,7 +44,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });
   }
 
-  let body: { mode?: string; reason?: string; confirmNickname?: string };
+  let body: { mode?: string; reason?: string; confirmNickname?: string; scope?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -57,8 +62,18 @@ export async function POST(
   }
 
   /** withdraw · purge 모두 users 권한. */
-  const gate = await requireAdminPermission("users");
+  // 정보 공유 5단계 D7: 정보 공유 회원 상세(`scope: "community"`)의 탈퇴 처리만 `community`(정보 공유 운영) 키도 인정 —
+  // 영구 삭제(purge)는 users 키만. 관리자 대상은 아래 대상 확인이 그대로 막는다.
+  const gate = await requireAdminPermissionInScope("users", parseAdminPermissionScope(body.scope));
   if (!gate.ok) return gate.response;
+  if (gate.via === "community_scope" && mode !== "withdraw") {
+    return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "users" }, { status: 403 });
+  }
+  // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
+  if (communityMemberCheckRequired(gate)) {
+    const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
+    if (denied) return denied;
+  }
 
   const { sb, actor } = gate;
 

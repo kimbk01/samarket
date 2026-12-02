@@ -124,37 +124,3 @@ export async function exitGhostRoom(input: {
   return { ok: true, roomId, action: "exit", at };
 }
 
-export type GhostAuditRow = {
-  id: string;
-  action: string;
-  actorId: string | null;
-  createdAt: string;
-  reason: string | null;
-  enteredAt: string | null;
-  exitedAt: string | null;
-};
-
-export async function listGhostAuditsForRoom(roomId: string, limit = 40): Promise<GhostAuditRow[]> {
-  const rid = trimText(roomId);
-  if (!rid) return [];
-  const { data } = await (sb() as any)
-    .from("audit_logs")
-    .select("id, actor_id, action, after_json, created_at")
-    .eq("target_type", GHOST_AUDIT_TARGET_TYPE)
-    .eq("target_id", rid)
-    .in("action", [GHOST_AUDIT_ACTION_ENTER, GHOST_AUDIT_ACTION_EXIT, GHOST_AUDIT_ACTION_CONTENT_VIEW])
-    .order("created_at", { ascending: false })
-    .limit(Math.min(Math.max(limit, 1), 100));
-  return ((data ?? []) as Array<Record<string, unknown>>).map((row) => {
-    const after = (row.after_json ?? {}) as Record<string, unknown>;
-    return {
-      id: trimText(row.id),
-      action: trimText(row.action),
-      actorId: trimText(row.actor_id) || null,
-      createdAt: trimText(row.created_at),
-      reason: trimText(after.reason) || null,
-      enteredAt: trimText(after.enteredAt) || trimText(after.viewedAt) || null,
-      exitedAt: trimText(after.exitedAt) || null,
-    };
-  });
-}

@@ -16,6 +16,7 @@ import {
   type AdsConsoleBulkResult,
 } from "@/lib/admin/ads-console/bulk-actions";
 import type { AdminAdDeleteFault } from "@/lib/admin/ads-delete/admin-ad-delete-contract";
+import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 export type AdsConsoleSingleRunner = (
   req: NextRequest,
@@ -32,6 +33,8 @@ export async function runAdsConsoleBulk(
     reason: string;
     fault: AdminAdDeleteFault | null;
     lang: "ko" | "en";
+    /** 범위판 범위 — 건마다 단건 조치가 검사(범위 밖 건 = 그 행만 out_of_scope 실패 · 나머지는 계속) */
+    scope?: AdsConsoleLockedDomain | null;
   },
   runOne: AdsConsoleSingleRunner = runAdsConsoleAction
 ): Promise<AdsConsoleBulkResult[]> {
@@ -45,6 +48,7 @@ export async function runAdsConsoleBulk(
         kind: item.kind,
         id: item.id,
         action: ctx.action,
+        scope: ctx.scope ?? null,
         payload: {
           ...payload,
           ...(item.expectedLifecycle && item.expectedUpdatedAt

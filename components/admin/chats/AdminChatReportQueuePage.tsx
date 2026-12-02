@@ -97,6 +97,7 @@ function sheetInputFor(
     cmRoomManagedByMoim: Boolean(row.moimId),
     reportedUserHref: row.reportedUserId ? adminUserDetailHref(row.reportedUserId, returnTo, { domain: memberDomain }) : null,
     reportedUserId: row.reportedUserId ?? null,
+    cmRoomDomain: cm ? (row.roomDomain ?? null) : null,
   };
 }
 

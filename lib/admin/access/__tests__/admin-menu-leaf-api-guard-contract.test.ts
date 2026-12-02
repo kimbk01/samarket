@@ -92,7 +92,7 @@ function routeFileFor(apiPath: string): string | null {
 }
 
 const GUARD_CALL =
-  /\b(?:requireDeployOwner|requireSuperAdmin|requireAdminPermission|requireCommunityAdmin|requireTradeAdmin|requireTradeChatAdmin|requireAnyAdminPermission|requireChatAdmin|requireAdminApiUser|isRouteAdmin|requireAdminApiActor)\(/;
+  /\b(?:requireDeployOwner|requireSuperAdmin|requireAdminPermission|requireAdminPermissionInScope|requireCommunityAdmin|requireTradeAdmin|requireTradeChatAdmin|requireAnyAdminPermission|requireChatAdmin|requireAdminApiUser|isRouteAdmin|requireAdminApiActor)\(/;
 
 function getHandlerBody(routeFile: string): string | null {
   const src = stripComments(readFileSync(path.join(ROOT, routeFile), "utf8"));
@@ -120,7 +120,8 @@ function guardRequirementOf(body: string): AdminRouteRequirement | "multi" | nul
   const found: AdminRouteRequirement[] = [];
   let m: RegExpMatchArray | null;
   if (/\brequireSuperAdmin\(/.test(body)) found.push({ kind: "super_admin" });
-  for (m of body.matchAll(/\brequireAdminPermission\(\s*["']([\w-]+)["']/g)) found.push({ kind: "permission", key: m[1] as never });
+  // 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`) = 같은 키 (범위가 있을 때만 `community` 키를 더 인정)
+  for (m of body.matchAll(/\brequireAdminPermission(?:InScope)?\(\s*["']([\w-]+)["']/g)) found.push({ kind: "permission", key: m[1] as never });
   for (m of body.matchAll(/\brequireCommunityAdmin\(\s*["']([\w-]+)["']/g))
     found.push({ kind: "domain", guard: "community", area: m[1] as never });
   if (/\brequireTradeAdmin\(/.test(body)) found.push({ kind: "domain", guard: "trade" });

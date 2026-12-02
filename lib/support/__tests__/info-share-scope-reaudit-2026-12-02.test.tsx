@@ -129,41 +129,30 @@ describe("1) 문의 시트 — 범위 밖 caseId 차단", () => {
   });
 
   it("정보 공유 문의(커뮤니티 글 참조)는 그대로 — 내용·버튼·읽음", async () => {
-    await openSheet(caseRow({ category: "ACCOUNT", reference_type: "COMMUNITY_POST" }));
+    // 정보 공유 5단계 B: 판정 = DB 트리거가 채운 service_domain
+    await openSheet(caseRow({ category: "ACCOUNT", reference_type: "COMMUNITY_POST", service_domain: "community" }));
     expect(document.querySelector("[data-community-support-out-of-scope]")).toBeNull();
     expect(document.body.textContent ?? "").toContain("비밀 내용");
     expect(document.querySelector("[data-community-support-sheet-send]")).not.toBeNull();
-    expect(calls.some((c) => c.method === "PATCH")).toBe(true);
+    const patches = calls.filter((c) => c.method === "PATCH");
+    expect(patches.length).toBeGreaterThan(0);
+    // 서버도 범위를 검사하도록 모든 처리 요청에 scope=community
+    expect(patches.every((c) => c.url.endsWith("?scope=community"))).toBe(true);
   });
 });
 
-describe("1) 범위 판정 — 목록과 같은 기준", () => {
-  it("상위노출 주문 참조가 아니면 메모리 판정 (요청 없음)", async () => {
+describe("1) 범위 판정 — 목록과 같은 기준 (service_domain · 5단계 B)", () => {
+  it("service_domain = community 만 범위 안 — 참조 추정·목록 API 질의 없음", async () => {
     const { resolveCommunitySupportCaseInScope } = await import("@/components/admin/community/support/CommunitySupportCaseSheet");
     const f = vi.fn();
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "TRADE", reference_type: "TRADE_POST" }, f)).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "ORDER", reference_type: "STORE_ORDER" }, f)).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "REPORT", reference_type: null }, f)).toBe(true);
-    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, category: "ACCOUNT", reference_type: "COMMUNITY_SANCTION" }, f)).toBe(true);
+    vi.stubGlobal("fetch", f);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: "community" })).toBe(true);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: "trade" })).toBe(false);
+    // 예전 추정식에서 새던 것: 시작한 곳 기록 없는 충전 문의 · 참조 없는 신고 → 칸이 null 이라 범위 밖
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID, service_domain: null })).toBe(false);
+    expect(await resolveCommunitySupportCaseInScope({ id: CASE_ID })).toBe(false);
     expect(f).not.toHaveBeenCalled();
-  });
-
-  it("상위노출 주문 참조는 목록 API(group=community)에 그 id 로 물어 본다 — 없으면 밖, 실패면 null", async () => {
-    const { resolveCommunitySupportCaseInScope } = await import("@/components/admin/community/support/CommunitySupportCaseSheet");
-    const promo = { id: CASE_ID, category: "AD", reference_type: "POINT_PROMOTION_ORDER" };
-    const urls: string[] = [];
-    const reply = (body: unknown, status = 200) =>
-      vi.fn(async (u: string) => {
-        urls.push(String(u));
-        return new Response(JSON.stringify(body), { status });
-      }) as unknown as typeof fetch;
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: true, cases: [] }))).toBe(false);
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: true, cases: [{ id: CASE_ID }] }))).toBe(true);
-    expect(await resolveCommunitySupportCaseInScope(promo, reply({ ok: false }, 500))).toBeNull();
-    const qs = new URLSearchParams(urls[0].split("?")[1]);
-    expect(qs.get("group")).toBe("community");
-    expect(qs.get("search")).toBe(CASE_ID);
-    expect(qs.get("tab")).toBe("ALL");
+    vi.unstubAllGlobals();
   });
 });
 
@@ -271,7 +260,7 @@ describe("4) 목록 API — 범위 + tabCounts=1 일 때만 범위 건수, 그�
   });
 });
 
-describe("2) 이벤트 수정 범위판 — 목록과 같은 서버 판정", () => {
+describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 (D7 재감사 2)", () => {
   afterEach(() => {
     vi.resetModules();
     vi.doUnmock("@/lib/admin/get-optional-admin-user-id-cached");
@@ -279,23 +268,69 @@ describe("2) 이벤트 수정 범위판 — 목록과 같은 서버 판정", () 
     vi.doUnmock("@/lib/platform-events/admin-event-domain-scope");
   });
 
-  async function verdictFor(eventId: string, scoped: unknown, adminId: string | null = "admin-1") {
+  /** 가짜 DB — 이 이벤트의 노출 설정 행 · 이벤트 상태 */
+  function fakeSb(dist: Record<string, unknown>[], event: Record<string, unknown> | null, audit: Record<string, unknown>[]) {
+    return {
+      from(table: string) {
+        const result =
+          table === "platform_events"
+            ? { data: event, error: null }
+            : table === "audit_logs"
+              ? { data: audit, error: null }
+              : { data: dist, error: null };
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => chain,
+          limit: () => chain,
+          maybeSingle: async () => result,
+          then: (res: (v: unknown) => unknown) => Promise.resolve(result).then(res),
+        };
+        return chain;
+      },
+    };
+  }
+
+  async function verdictFor(
+    eventId: string,
+    scoped: unknown,
+    opts: {
+      adminId?: string | null;
+      dist?: Record<string, unknown>[];
+      event?: Record<string, unknown> | null;
+      audit?: Record<string, unknown>[];
+    } = {}
+  ) {
     vi.resetModules();
     const loader = vi.fn(async () => scoped);
+    const adminId = opts.adminId === undefined ? "admin-1" : opts.adminId;
     vi.doMock("@/lib/admin/get-optional-admin-user-id-cached", () => ({ getOptionalAdminUserIdCached: async () => adminId }));
-    vi.doMock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => ({}) }));
+    vi.doMock("@/lib/supabase/try-supabase-server", () => ({
+      tryCreateSupabaseServiceClient: () =>
+        fakeSb(opts.dist ?? [], opts.event ?? { status: "draft", published_at: null }, opts.audit ?? [{ id: "a1" }]),
+    }));
     vi.doMock("@/lib/platform-events/admin-event-domain-scope", () => ({ loadPlatformEventIdsForDomainScope: loader }));
     const { default: Page } = await import("@/app/admin/community/events/[eventId]/page");
     const el = (await Page({ params: Promise.resolve({ eventId }) })) as { props: { scopeVerdict: string; lockedDomain: string } };
     return { verdict: el.props.scopeVerdict, loader };
   }
 
-  it("판정 목록(community)에 없는 이벤트(배달 전용) = out · 있으면 in · 판정 실패 = unknown", async () => {
-    const out = await verdictFor("ev-delivery", { ok: true, ids: ["ev-global"] });
+  it("켜진 정보 공유 배너 = in · 다른 도메인 = out · 범위판에서 만든 신호 없는 미게시 초안 = in · 신호 없는 게시 이벤트 = out · 판정 실패 = unknown", async () => {
+    const out = await verdictFor("ev-delivery", { ok: true, ids: ["ev-global"], matchedIds: [] });
     expect(out.verdict).toBe("out");
     expect(out.loader).toHaveBeenCalledWith(expect.anything(), "community");
-    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"] })).verdict).toBe("in");
+    expect(
+      (await verdictFor("ev-1", { ok: true, ids: [], matchedIds: [] }, { dist: [{ channel: "banner", enabled: true, config: { domain: "community" } }] }))
+        .verdict
+    ).toBe("in");
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] })).verdict).toBe("in");
+    // 범위판에서 만든 표시(만들기 감사 줄)가 없는 초안 = 다른 관리자 초안 → out
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { audit: [] })).verdict).toBe("out");
+    expect(
+      (await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { event: { status: "published", published_at: "2026-12-01" } }))
+        .verdict
+    ).toBe("out");
     expect((await verdictFor("ev-global", { ok: false, error: "x" })).verdict).toBe("unknown");
-    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"] }, null)).verdict).toBe("unknown");
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { adminId: null })).verdict).toBe("unknown");
   });
 });

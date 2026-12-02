@@ -2,13 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { previewCampaignAudience } from "@/lib/admin/notification-campaigns/campaign-audience-preview";
 import { CAMPAIGN_CHANNELS, type CampaignChannel } from "@/lib/admin/notification-campaigns/campaign-types";
+import { COMMUNITY_CAMPAIGN_TARGET_TYPES } from "@/lib/admin/notification-campaigns/campaign-service-domain";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const TYPES = new Set(["notice", "marketing", "system"]);
-const TARGETS = new Set(["all", "selected_users", "marketing_opt_in", "active_users", "region"]);
+const TARGETS = new Set<string>([
+  "all",
+  "selected_users",
+  "marketing_opt_in",
+  "active_users",
+  "region",
+  ...COMMUNITY_CAMPAIGN_TARGET_TYPES,
+]);
 
 type Body = {
   type?: unknown;

@@ -114,7 +114,7 @@ async function buildReportAction(
       const totals = await Promise.all(
         (["general_direct", "group", "trade", "store_order"] as const).map(async (domain) => {
           const q = parseChatReportQueueQuery(new URLSearchParams({ status: "open", domain }));
-          const page = await listChatReportQueue(q, { limit: 1, offset: 0 });
+          const page = await listChatReportQueue(q, { limit: 1, offset: 0 }, { totalOnly: true });
           return page.total;
         })
       );
@@ -147,6 +147,19 @@ async function buildStateMatrix(
   values: ReadonlyMap<ChatMetricId, ChatMetricValue>,
   sectionErrors: string[]
 ): Promise<AdminDomainStateMatrix> {
+  /** 삭제된 그룹 수도 유형별 전체 수와 동시에 (최종 감사 B6 — 예전엔 4개를 기다린 뒤 따로) */
+  const deletedGroupPromise: Promise<number | null> = (async () => {
+    try {
+      const { count } = await sbAny
+        .from("community_messenger_rooms")
+        .select("id", { count: "exact", head: true })
+        .eq("chat_domain", "group")
+        .not("deleted_at", "is", null);
+      return typeof count === "number" ? count : null;
+    } catch {
+      return null;
+    }
+  })();
   const totals = await Promise.all(
     STATE_DOMAINS.map(async (domain) => {
       try {
@@ -163,17 +176,7 @@ async function buildStateMatrix(
       }
     })
   );
-  let deletedGroup: number | null = null;
-  try {
-    const { count } = await sbAny
-      .from("community_messenger_rooms")
-      .select("id", { count: "exact", head: true })
-      .eq("chat_domain", "group")
-      .not("deleted_at", "is", null);
-    deletedGroup = typeof count === "number" ? count : null;
-  } catch {
-    deletedGroup = null;
-  }
+  const deletedGroup = await deletedGroupPromise;
   const cell = (id: ChatMetricId) => {
     const v = valueOf(values, id);
     return { value: v.forbidden ? null : v.value, href: v.href || getChatMetricDefinition(id).href };
@@ -219,13 +222,20 @@ function pairOf(key: MessageKey): { labelKo: string; labelEn: string } {
 
 export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboardModel> {
   const sb = getSupabaseServer();
-  const { values, sectionErrors } = await loadChatMetrics(sb);
   const sbAny = sb as any;
+  /** 최종 감사 B6: 지표와 최근 활동은 서로 무관 — 동시에 (예전: 지표 → 최근 활동 → 신고 → 상태 표 4단계 차례) */
+  const recentPagePromise = listAdminChatRoomsPaged(parseAdminChatRoomListQuery(new URLSearchParams()), 8, { offset: 0 }).then(
+    (page) => ({ ok: true as const, page }),
+    (e: unknown) => ({ ok: false as const, error: e })
+  );
+  const { values, sectionErrors } = await loadChatMetrics(sb);
 
   // 최근 활동 — 채팅방 목록과 같은 이름 규칙(1:1·거래·주문 = 참여자 이름) · 삭제된 방 제외 (설계 §3-1 결함: 8줄 모두 「일반 1:1 · 정상」)
   const recent: AdminDomainDashboardModel["recent"] = [];
   try {
-    const page = await listAdminChatRoomsPaged(parseAdminChatRoomListQuery(new URLSearchParams()), 8, { offset: 0 });
+    const recentRes = await recentPagePromise;
+    if (!recentRes.ok) throw recentRes.error;
+    const page = recentRes.page;
     for (const row of page.rows) {
       const domainKo = adminChatLabel("chat_domain", row.chatDomain, true).label;
       const domainEn = adminChatLabel("chat_domain", row.chatDomain, false).label;
@@ -245,7 +255,11 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
     sectionErrors.push(`messenger_recent:${e instanceof Error ? e.message : "error"}`);
   }
 
-  const reportAction = await buildReportAction(values, sectionErrors);
+  /** 신고 카드·상태 표도 동시에 */
+  const [reportAction, stateMatrix] = await Promise.all([
+    buildReportAction(values, sectionErrors),
+    buildStateMatrix(sbAny, values, sectionErrors),
+  ]);
   const supportAction = toActionItems(
     CHAT_METRIC_DEFINITIONS.filter((d) => d.id === "chat.support_waiting_admin"),
     values
@@ -254,7 +268,6 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
     ctaKo: catalogPair("admin_telring_dash_support_cta").ko,
     ctaEn: catalogPair("admin_telring_dash_support_cta").en,
   }));
-  const stateMatrix = await buildStateMatrix(sbAny, values, sectionErrors);
 
   return {
     domain: "messenger",

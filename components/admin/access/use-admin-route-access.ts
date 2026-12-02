@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { usePathname } from "next/navigation";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { dibayAlert } from "@/components/ui/dibay-overlay";
@@ -10,6 +11,7 @@ import {
   type AdminRouteActionState,
 } from "@/lib/admin/access/admin-access-ui";
 import type { AdminRouteAccessActor } from "@/lib/admin/access/admin-route-access";
+import { isCommunityScopeAdminPath } from "@/lib/admin/access/admin-permission-scope";
 
 /** 셸의 `/api/admin/me` 스냅샷(추가 요청 없음) → 접근표 actor. */
 export function useAdminAccessActor(): { actor: AdminRouteAccessActor | null; loading: boolean } {
@@ -24,9 +26,13 @@ export function useAdminAccessActor(): { actor: AdminRouteAccessActor | null; lo
  */
 export function useAdminRouteAction(pathname: string): AdminRouteActionState {
   const { actor, loading } = useAdminAccessActor();
+  // 정보 공유 5단계 D7: 정보 공유 화면(`/admin/community/**`)에 그려진 공통 부품은 원본 주소로 물어도 범위 = 정보 공유
+  // → `community`(정보 공유 운영) 키를 인정한다. 서버도 그 화면이 보낸 scope=community 로만 같은 키를 인정한다.
+  const currentPath = usePathname();
+  const scope = isCommunityScopeAdminPath(currentPath) ? "community" : null;
   return useMemo(
-    () => resolveAdminRouteActionState({ href: pathname, actor, actorLoading: loading }),
-    [pathname, actor, loading]
+    () => resolveAdminRouteActionState({ href: pathname, actor, actorLoading: loading, scope }),
+    [pathname, actor, loading, scope]
   );
 }
 

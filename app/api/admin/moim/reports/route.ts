@@ -7,7 +7,7 @@
  *  q — 검색 (정보 공유 4단계 C12): 모임 이름 · 신고자(닉네임·DIBAY ID·아이디) · 신고 ID(정확히). 목록·묶음·메신저 보기·탭 건수 모두 같은 조건
  */
 import { NextResponse, type NextRequest } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { MOIM_ADMIN_MESSENGER_STATUS_BY_TAB, MOIM_ADMIN_REPORT_STATUSES, MOIM_ADMIN_REPORT_TARGET_TYPES, type MoimAdminReportStatus, type MoimAdminReportTargetType } from "@/lib/admin/moim/moim-admin-contract";
 import {
   countAdminMoimReportTabs,
@@ -24,7 +24,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const gate = await requireAdminPermission("moim");
+  const gate = await requireAdminPermissionInScope("moim", "community");
   if (!gate.ok) return gate.response;
   const sp = req.nextUrl.searchParams;
   const period = parseCommunityAdminPeriodFromSearch(sp, { defaultPeriod: "all" });

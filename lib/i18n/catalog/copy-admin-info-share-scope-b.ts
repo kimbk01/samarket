@@ -35,13 +35,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_scope_support_csv_created: "접수 시각 (PHT)",
     admin_info_share_scope_support_csv_last: "마지막 글 (PHT)",
     // 알림 범위판 (시안 §4-9)
-    admin_info_share_scope_notif_target_gap:
-      "정보 공유 회원만 고르는 대상(정보 공유 회원 전체·최근 글·댓글 작성자)이 아직 없어 「회원 지정」만 쓸 수 있습니다. 대상 추가는 DB 승인이 필요합니다.",
-    admin_info_share_scope_notif_sent_gap:
-      "보낸 알림에 서비스 구분 칸이 없어 정보 공유 알림만 골라낼 수 없습니다. 모든 서비스의 보낸 알림을 보여 줍니다. 구분 칸 추가는 DB 승인이 필요합니다.",
-    // 충전 신청 범위판 (시안 §4-10)
-    admin_info_share_scope_charge_gap:
-      "충전 신청에 서비스 구분 칸이 없어 정보 공유 회원의 충전만 골라낼 수 없습니다. 회원 포인트 충전 전체를 보여 줍니다. 구분 칸 추가는 DB 승인이 필요합니다.",
     admin_info_share_auto_notify_title: "자동 알림 문구",
     admin_info_share_auto_notify_desc: "정보 공유에서 조치·활동이 생기면 회원에게 자동으로 가는 알림 문구입니다. 보내는 코드와 같은 문구를 그대로 보여 줍니다.",
     admin_info_share_auto_notify_edit_gap: "문구를 바꾸는 기능은 아직 없습니다. 바꾸려면 문구 저장 칸이 필요해 승인이 필요합니다.",
@@ -52,7 +45,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_auto_notify_to_member: "조치 받은 회원",
     admin_info_share_auto_notify_to_reporter: "신고한 회원",
     // 범위 밖 차단 (독립 재감사 2026-12-02 · 설계 §5-1 「밖으로 나감 0」)
-    admin_info_share_scope_support_not_in_scope: "정보 공유 문의가 아닙니다. 이 화면에서는 볼 수 없습니다.",
     admin_info_share_scope_notif_edit_target_blocked:
       "이 알림은 받는 사람 종류가 정보 공유에서 고를 수 없는 것이라 여기서 수정할 수 없습니다.",
   },
@@ -86,12 +78,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_scope_support_csv_subject: "Subject",
     admin_info_share_scope_support_csv_created: "Received (PHT)",
     admin_info_share_scope_support_csv_last: "Last message (PHT)",
-    admin_info_share_scope_notif_target_gap:
-      "There's no FEED-only audience yet (all FEED members, recent posters), so only “Specific members” is available. Adding one needs approval.",
-    admin_info_share_scope_notif_sent_gap:
-      "Sent notifications don't record which service they're for, so this list shows all services. Adding that needs approval.",
-    admin_info_share_scope_charge_gap:
-      "Top-up requests don't record which service they're for, so this list shows all member point top-ups. Adding that needs approval.",
     admin_info_share_auto_notify_title: "Auto messages",
     admin_info_share_auto_notify_desc: "Messages members get automatically when actions or activity happen in FEED. Shown exactly as the sending code uses them.",
     admin_info_share_auto_notify_edit_gap: "Editing these messages isn't available yet. It needs a place to store them, which needs approval.",
@@ -101,7 +87,6 @@ export const copyAdminInfoShareScopeBMessages = {
     admin_info_share_auto_notify_to_author: "Post or comment author",
     admin_info_share_auto_notify_to_member: "Member who got the action",
     admin_info_share_auto_notify_to_reporter: "Member who reported",
-    admin_info_share_scope_support_not_in_scope: "This isn't a FEED inquiry, so it can't be shown here.",
     admin_info_share_scope_notif_edit_target_blocked:
       "This notification's audience type isn't available in FEED, so you can't edit it here.",
   },

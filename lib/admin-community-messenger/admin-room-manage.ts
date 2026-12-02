@@ -21,6 +21,15 @@ import { adminGroupEditable, adminGroupKickable, adminRoomDeletable } from "@/li
 
 export { adminGroupEditable, adminGroupKickable, adminRoomDeletable };
 
+/** 화면을 연 시점 값과 지금 DB 값이 같은가 (앞뒤 공백 무시, null = "") — 순수 */
+export function adminGroupEditBeforeMatches(
+  before: { title: string; notice: string; summary: string },
+  row: { title?: string | null; notice_text?: string | null; summary?: string | null }
+): boolean {
+  const n = (v: string | null | undefined) => String(v ?? "").trim();
+  return n(before.title) === n(row.title) && n(before.notice) === n(row.notice_text) && n(before.summary) === n(row.summary);
+}
+
 export type ManageResult = { ok: true } | { ok: false; error: string; status: number };
 
 export const ADMIN_GROUP_TITLE_MAX = 120;
@@ -98,7 +107,10 @@ export async function runAdminRoomDeleteToggle(
       .eq("id", input.roomId)
       .is("deleted_at", null)
       .select("id");
-    if (error) return { ok: false, error: error.message, status: 500 };
+    if (error) {
+      console.error("[admin-room-manage] room update failed", error.message);
+      return { ok: false, error: "save_failed", status: 500 };
+    }
     if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
   } else {
     if (!before.deleted_at) return { ok: false, error: "stale_state", status: 409 };
@@ -108,7 +120,10 @@ export async function runAdminRoomDeleteToggle(
       .eq("id", input.roomId)
       .eq("deleted_at", before.deleted_at)
       .select("id");
-    if (error) return { ok: false, error: error.message, status: 500 };
+    if (error) {
+      console.error("[admin-room-manage] room update failed", error.message);
+      return { ok: false, error: "save_failed", status: 500 };
+    }
     if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
   }
   await appendAdminRouteAudit(sb, req, {
@@ -135,6 +150,8 @@ export async function runAdminGroupEdit(
     title: string;
     notice: string;
     summary: string;
+    /** 화면을 연 시점 값 — 셋 중 하나라도 지금 DB 와 다르면 409 (다른 관리자·방장이 먼저 바꿈 · 최종 감사 A6) */
+    before: { title: string; notice: string; summary: string } | null;
   }
 ): Promise<ManageResult> {
   const before = await readRoom(sb, input.roomId);
@@ -142,6 +159,7 @@ export async function runAdminGroupEdit(
   if (isMoimOwnedRoomRow(before)) return { ok: false, error: MOIM_ROOM_MANAGED_BY_MOIM, status: MOIM_ROOM_MANAGED_BY_MOIM_STATUS };
   if (!adminGroupEditable({ roomType: before.room_type })) return { ok: false, error: "not_group_room", status: 400 };
   if (before.deleted_at) return { ok: false, error: "room_deleted", status: 409 };
+  if (!input.before || !adminGroupEditBeforeMatches(input.before, before)) return { ok: false, error: "stale_state", status: 409 };
   const title = input.title.trim().slice(0, ADMIN_GROUP_TITLE_MAX);
   if (!title) return { ok: false, error: "title_required", status: 400 };
   const notice = input.notice.trim().slice(0, ADMIN_GROUP_NOTICE_MAX);
@@ -159,9 +177,15 @@ export async function runAdminGroupEdit(
   if (Object.keys(patch).length === 0) return { ok: false, error: "content_required", status: 400 };
   patch.updated_at = now;
   let q = sb.from("community_messenger_rooms").update(patch).eq("id", input.roomId);
+  /** 읽은 뒤 쓰기 사이에 바뀌었으면 0행 → 409 (이름·공지·소개 모두) */
   q = before.title == null ? q.is("title", null) : q.eq("title", before.title);
+  q = before.notice_text == null ? q.is("notice_text", null) : q.eq("notice_text", before.notice_text);
+  q = before.summary == null ? q.is("summary", null) : q.eq("summary", before.summary);
   const { data, error } = await q.select("id");
-  if (error) return { ok: false, error: error.message, status: 500 };
+  if (error) {
+    console.error("[admin-room-manage] room update failed", error.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
   if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
   await appendAdminRouteAudit(sb, req, {
     actorId: input.adminUserId,
@@ -208,17 +232,24 @@ export async function runAdminGroupKick(
 export async function runAdminRoomMemoSave(
   sb: SupabaseClient,
   req: Request,
-  input: { roomId: string; adminUserId: string; memo: string }
+  input: { roomId: string; adminUserId: string; memo: string; memoBefore: string | null }
 ): Promise<ManageResult> {
   const before = await readRoom(sb, input.roomId);
   if (!before) return { ok: false, error: "room_not_found", status: 404 };
   const memo = input.memo.trim().slice(0, ADMIN_ROOM_MEMO_MAX);
   if (memo === (before.admin_note ?? "")) return { ok: true };
-  const { error } = await sb
-    .from("community_messenger_rooms")
-    .update({ admin_note: memo })
-    .eq("id", input.roomId);
-  if (error) return { ok: false, error: error.message, status: 500 };
+  /** 최종 감사 A11: 화면을 연 뒤 다른 관리자가 메모를 바꿨으면 409 (말없이 덮어쓰지 않음) */
+  if (input.memoBefore == null || input.memoBefore.trim() !== (before.admin_note ?? "").trim()) {
+    return { ok: false, error: "stale_state", status: 409 };
+  }
+  let q = sb.from("community_messenger_rooms").update({ admin_note: memo }).eq("id", input.roomId);
+  q = before.admin_note == null ? q.is("admin_note", null) : q.eq("admin_note", before.admin_note);
+  const { data, error } = await q.select("id");
+  if (error) {
+    console.error("[admin-room-manage] memo save failed", error.message);
+    return { ok: false, error: "save_failed", status: 500 };
+  }
+  if (!data?.length) return { ok: false, error: "stale_state", status: 409 };
   await appendAdminRouteAudit(sb, req, {
     actorId: input.adminUserId,
     targetType: "community_messenger_room",

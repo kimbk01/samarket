@@ -53,6 +53,10 @@ import {
   type ChatAdminContentDenial,
 } from "@/lib/admin/chat-admin/chat-content-access-policy";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { useCanChatBan } from "@/components/admin/chats/use-can-chat-ban";
+import { chatBanAppliesToRoom } from "@/lib/community-messenger/chat-ban/chat-ban-period";
+import { chatReportBucketOf } from "@/lib/admin/chat-admin/admin-chat-report-queue-model";
+import type { AdminRoomAuditKind } from "@/lib/admin-community-messenger/admin-room-audit-kinds";
 import { AdminCmMessageBody, AdminCmMessageKindBadge } from "@/components/admin/chats/AdminCmMessageBody";
 import { useAdminOlderMessages } from "@/components/admin/chats/use-admin-older-messages";
 import { useAdminLocationReturnTo } from "@/components/admin/chats/use-admin-location-return-to";
@@ -110,24 +114,21 @@ const SEND_REASON_KEY: Record<string, MessageKey> = {
   room_archived: "admin_telring_send_reason_archived",
   room_readonly: "admin_telring_send_reason_readonly",
   trade_chat_mode_locked: "admin_telring_send_reason_readonly",
-  trade_left: "admin_telring_send_reason_trade_left",
+  trade_seller_left: "admin_telring_send_reason_trade_seller_left",
 };
 
 function cmReportSheetInput(
   report: CmReport,
   reasonLabel: string,
   reportedUserHref: string | null,
-  managedByMoim: boolean
+  managedByMoim: boolean,
+  chatDomain: string | null
 ): AdminChatReportSheetInput {
   return {
     source: "messenger",
     id: report.id,
-    bucket:
-      report.status === "received" || report.status === "reviewing"
-        ? report.status
-        : report.status === "rejected"
-          ? "dismissed"
-          : "resolved",
+    /** 신고 상태 묶기 = 신고 큐 모델 단일 원본 (최종 감사 C5) */
+    bucket: chatReportBucketOf("messenger", report.status),
     reasonLabel,
     detail: report.reasonDetail,
     reporterLabel: report.reporterLabel,
@@ -139,6 +140,7 @@ function cmReportSheetInput(
     cmRoomManagedByMoim: managedByMoim,
     reportedUserHref,
     reportedUserId: report.reportedUserId ?? null,
+    cmRoomDomain: chatDomain,
   };
 }
 
@@ -147,6 +149,8 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const { language } = useI18n();
   const ko = language !== "en";
   const [detail, setDetail] = useState<Detail | null>(null);
+  /** 훅은 이른 return 전에 — chats 권한 (채팅 이용 제한 버튼) */
+  const canChatBan = useCanChatBan();
   const [contentAccess, setContentAccess] = useState<ContentAccess | null>(null);
   const [forbiddenCode, setForbiddenCode] = useState<string | null>(null);
   /** 고스트 열람 사유 — 서버 GET 에 `?reason=` 으로 전달 (서버가 검증·감사). */
@@ -160,8 +164,17 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const [memoSaving, setMemoSaving] = useState(false);
   const refreshTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  /** 최종 감사 B11: 늦게 온 이전 응답이 최신 화면을 덮지 않게 — 마지막 요청 번호만 반영 */
+  const refreshSeqRef = useRef(0);
+  /** 화면을 여는(조용하지 않은) 요청이 진행 중이면 실시간 조용한 새로 고침은 건너뛴다 — 그 요청이 최신 값을 가져온다 */
+  const loadingInFlightRef = useRef(false);
   const refresh = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    if (silent && loadingInFlightRef.current) return;
+    const seq = ++refreshSeqRef.current;
+    if (!silent) {
+      loadingInFlightRef.current = true;
+      setLoading(true);
+    }
     try {
       const reason = viewReasonRef.current;
       const qs = reason ? `?${CHAT_ADMIN_REASON_QUERY_PARAM}=${encodeURIComponent(reason)}` : "";
@@ -169,6 +182,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as DetailResponse;
+      if (seq !== refreshSeqRef.current) return;
       if (res.ok && json.ok) {
         setForbiddenCode(null);
         setLoadError(null);
@@ -185,7 +199,11 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
     } catch {
       if (!silent) setLoadError({ code: "network_error" });
     } finally {
-      if (!silent) setLoading(false);
+      /** 조용한 요청은 화면 여는 요청을 앞지를 수 없으므로(위에서 건너뜀), 마지막 화면 여는 요청이 로딩을 끈다 */
+      if (!silent && seq === refreshSeqRef.current) {
+        loadingInFlightRef.current = false;
+        setLoading(false);
+      }
     }
   }, [roomId]);
 
@@ -231,11 +249,16 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   useEffect(() => {
     const sb = getSupabaseClient();
     if (!sb) return;
+    /**
+     * 최종 감사 B4: 이벤트마다 상세 전체(~16회 조회)를 다시 받지 않게 — 2초 안의 변경은 1번으로 묶는다
+     * (예전: 300ms 마다 미뤄지는 방식이라 대화 중인 방에서는 메시지마다 다시 받았다).
+     */
     const scheduleRefresh = () => {
-      if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      if (refreshTimeoutRef.current) return;
       refreshTimeoutRef.current = setTimeout(() => {
+        refreshTimeoutRef.current = null;
         void refresh(true);
-      }, 300);
+      }, 2000);
     };
     const channel: RealtimeChannel = sb
       .channel(`admin-community-messenger-room:${roomId}`, messengerPrivateBroadcastChannelOptions())
@@ -253,16 +276,11 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         },
         scheduleRefresh
       )
-      .on(
-        // C-20: audit_logs 전체가 아니라 이 방을 대상으로 한 기록만.
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "audit_logs", filter: `target_id=eq.${roomId}` },
-        scheduleRefresh
-      )
-      .on("postgres_changes", { event: "*", schema: "public", table: "community_messenger_reports", filter: `room_id=eq.${roomId}` }, scheduleRefresh)
+      /** audit_logs·reports 는 운영 실시간 전송 표에 없어 이벤트가 오지 않는다(2026-12-02 확인) — 구독하지 않음. 조치 뒤에는 시트가 직접 새로 고침 */
       .subscribe();
     return () => {
       if (refreshTimeoutRef.current) clearTimeout(refreshTimeoutRef.current);
+      refreshTimeoutRef.current = null;
       void sb.removeChannel(channel);
     };
   }, [refresh, roomId]);
@@ -287,7 +305,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
       const res = await fetch(`/api/admin/community-messenger/rooms/${encodeURIComponent(roomId)}/action`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "save_memo", memo }),
+        body: JSON.stringify({ action: "save_memo", memo, memoBefore: detail?.room.adminNote ?? "" }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       setResult(res.ok && json.ok ? { ok: true, message: t("admin_telring_memo_saved") } : { ok: false, code: json.error || `http_${res.status}` });
@@ -297,7 +315,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
     } finally {
       setMemoSaving(false);
     }
-  }, [memo, refresh, roomId, t]);
+  }, [detail?.room.adminNote, memo, refresh, roomId, t]);
 
   const openReports = useMemo(() => (detail?.reports ?? []).filter((r) => CM_REPORT_OPEN.has(r.status)), [detail?.reports]);
 
@@ -316,7 +334,8 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
   const deletable = adminRoomDeletable({ roomType: room.roomType, chatDomain, isMoimRoom: isMoim });
   const groupEditable = adminGroupEditable({ roomType: room.roomType, isMoimRoom: isMoim });
   const groupKickable = adminGroupKickable({ roomType: room.roomType, isMoimRoom: isMoim });
-  const banAllowed = chatDomain !== "store_order";
+  /** 채팅 이용 제한 버튼 — 배달 주문 방 제외(제한 적용 규칙 단일 원본) + chats 권한 (최종 감사 A4·C5) */
+  const banAllowed = canChatBan && chatBanAppliesToRoom({ chatDomain, hasStoreOrderLink: false });
   /** 삭제 안 되는 방의 안내 — 방 종류별 이유 (1:1·공개 그룹·거래/주문). 근거 `admin-room-manage-rules.ts` */
   const noDeleteHintKey = NO_DELETE_HINT_KEY[adminRoomNoDeleteReason({ roomType: room.roomType, chatDomain })];
   const send = detail.sendState;
@@ -331,7 +350,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
       ];
 
   const sendText = (() => {
-    if (send.ok) return t("admin_telring_send_ok_desc");
+    if (send.ok) return send.note === "trade_buyer_left" ? t("admin_telring_send_note_buyer_left") : t("admin_telring_send_ok_desc");
     if (send.reason === "room_deleted") {
       return t("admin_telring_send_reason_room_deleted", {
         who:
@@ -352,7 +371,9 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
     return t(SEND_REASON_KEY[send.reason] ?? "admin_telring_send_blocked");
   })();
   const sendTone = send.ok
-    ? "bg-sam-success-soft"
+    ? send.note
+      ? "bg-sam-warning-soft"
+      : "bg-sam-success-soft"
     : send.reason === "room_deleted" || send.reason === "room_blocked"
       ? "bg-sam-danger-soft"
       : "bg-sam-warning-soft";
@@ -503,6 +524,28 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
                             {p.chatBan.endAt
                               ? t("admin_telring_chat_banned_until", { until: formatDateTime(p.chatBan.endAt) })
                               : t("admin_telring_chat_banned_forever")}
+                          </AdminToneBadge>
+                        ) : null}
+                        {p.tradeChatRestriction ? (
+                          <AdminToneBadge tone="danger" data-admin-chat-member-block="trade_restriction">
+                            {p.tradeChatRestriction.endAt
+                              ? t("admin_telring_trade_restricted_until", { until: formatDateTime(p.tradeChatRestriction.endAt) })
+                              : t("admin_telring_trade_restricted_forever")}
+                          </AdminToneBadge>
+                        ) : null}
+                        {p.groupBanned ? (
+                          <AdminToneBadge tone="danger" data-admin-chat-member-block="group_ban">
+                            {t("admin_telring_group_banned_badge")}
+                          </AdminToneBadge>
+                        ) : null}
+                        {p.blockedPeer ? (
+                          <AdminToneBadge tone="warning" data-admin-chat-member-block="blocked_peer">
+                            {t("admin_telring_blocked_peer_badge")}
+                          </AdminToneBadge>
+                        ) : null}
+                        {p.rejectedByPeer ? (
+                          <AdminToneBadge tone="warning" data-admin-chat-member-block="rejected_by_peer">
+                            {t("admin_telring_rejected_by_peer_badge")}
                           </AdminToneBadge>
                         ) : null}
                       </div>
@@ -671,32 +714,33 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         </AdminCard>
 
         <AdminCard titleKey="admin_cm_ghost_audits_title">
-          {(detail.ghostAudits?.length ?? 0) === 0 ? (
+          {(detail.actionAudits?.length ?? 0) === 0 ? (
             <p className="sam-text-helper text-sam-muted">{t("admin_telring_audit_empty")}</p>
           ) : (
-            <ul className="space-y-1">
-              {(detail.ghostAudits ?? []).slice(0, 20).map((row) => (
-                <li key={row.id} className="sam-text-helper text-sam-fg">
-                  <span className="font-medium">
-                    {row.action === "chat_room.content_view"
-                      ? t("admin_telring_audit_view")
-                      : row.action.includes("enter")
-                        ? t("admin_cm_ghost_action_enter")
-                        : row.action.includes("exit")
-                          ? t("admin_cm_ghost_action_exit")
-                          : t("admin_chat_audit_action_other")}
-                  </span>
-                  {" · "}
-                  {formatDateTime(row.createdAt)}
-                  {row.actorId ? (
-                    <>
-                      {" · "}
-                      <AdminTechId id={row.actorId} />
-                    </>
-                  ) : null}
-                  {row.reason ? ` · ${row.reason}` : ""}
-                </li>
-              ))}
+            <ul className="space-y-1" data-admin-chat-room-audits>
+              {(detail.actionAudits ?? []).slice(0, 20).map((row) => {
+                const member = row.targetUserId ? detail.participants.find((p) => p.userId === row.targetUserId) : null;
+                const result =
+                  row.kind === "report_action" && row.reportResult && row.reportResult in AUDIT_REPORT_RESULT_KEY
+                    ? t(AUDIT_REPORT_RESULT_KEY[row.reportResult as keyof typeof AUDIT_REPORT_RESULT_KEY])
+                    : null;
+                return (
+                  <li key={row.id} className="sam-text-helper text-sam-fg" data-admin-chat-room-audit={row.kind}>
+                    <span className="font-medium">{t(AUDIT_KIND_KEY[row.kind])}</span>
+                    {result ? ` · ${result}` : ""}
+                    {member ? ` · ${member.label}` : ""}
+                    {" · "}
+                    {formatDateTime(row.createdAt)}
+                    {row.actorId ? (
+                      <>
+                        {" · "}
+                        <AdminTechId id={row.actorId} />
+                      </>
+                    ) : null}
+                    {row.reason ? ` · ${row.reason}` : ""}
+                  </li>
+                );
+              })}
             </ul>
           )}
         </AdminCard>
@@ -750,6 +794,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
         <AdminChatGroupEditSheet
           roomId={room.id}
           initial={{ title: room.title, notice: room.noticeText ?? "", summary: room.summary ?? "" }}
+          before={{ title: room.titleRaw ?? "", notice: room.noticeText ?? "", summary: room.summary ?? "" }}
           onClose={() => setSheet(null)}
           onSettled={(kind) => onSheetSettled(kind)}
         />
@@ -815,7 +860,8 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
             sheet.report,
             adminChatLabel("report_reason", sheet.report.reasonType, ko).label,
             sheet.report.reportedUserId ? adminUserDetailHref(sheet.report.reportedUserId, returnCtx.here) : null,
-            isMoim
+            isMoim,
+            chatDomain
           )}
           onClose={() => setSheet(null)}
           onSettled={(kind) => onSheetSettled(kind, { reportQueue: true })}
@@ -1021,6 +1067,36 @@ function InfoCard({ detail, chatDomain, here }: { detail: Detail; chatDomain: st
     </AdminCard>
   );
 }
+
+/** 운영 열람·조치 기록 종류 → 문구 (최종 감사 A1) */
+const AUDIT_KIND_KEY: Record<AdminRoomAuditKind, MessageKey> = {
+  ghost_enter: "admin_cm_ghost_action_enter",
+  ghost_exit: "admin_cm_ghost_action_exit",
+  content_view: "admin_telring_audit_view",
+  block_room: "admin_cm_action_block_chat",
+  unblock_room: "admin_cm_action_unblock_chat",
+  archive_room: "admin_cm_action_archive",
+  unarchive_room: "admin_cm_action_unarchive",
+  readonly_on: "admin_cm_action_readonly_on",
+  readonly_off: "admin_cm_action_readonly_off",
+  delete_room: "admin_telring_action_delete_room",
+  restore_room: "admin_telring_action_restore_room",
+  edit_group: "admin_telring_action_edit_group",
+  kick_member: "admin_telring_action_kick",
+  memo_save: "admin_telring_memo_save",
+  message_hide: "admin_telring_audit_message_hide",
+  message_unhide: "admin_telring_unhide",
+  report_action: "admin_telring_audit_report",
+  chat_ban: "admin_telring_action_chat_ban",
+  chat_ban_lift: "admin_telring_s9_lift_title",
+  other: "admin_chat_audit_action_other",
+};
+
+const AUDIT_REPORT_RESULT_KEY = {
+  reviewing: "admin_cm_action_reviewing",
+  resolved: "admin_cm_action_resolve",
+  rejected: "admin_cm_action_dismiss",
+} as const satisfies Record<string, MessageKey>;
 
 const ROOM_ACTION_LABEL: Record<AdminChatRoomAction, MessageKey> = {
   block_room: "admin_cm_action_block_chat",

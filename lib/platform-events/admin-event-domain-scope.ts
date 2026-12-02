@@ -13,7 +13,15 @@ import { loadPlatformPopupDomainCampaignIds } from "@/lib/platform-popup/admin-c
 export async function loadPlatformEventIdsForDomainScope(
   sb: SupabaseClient,
   scope: AdminDomainScope
-): Promise<{ ok: true; ids: string[] } | { ok: false; error: string }> {
+): Promise<
+  | {
+      ok: true;
+      ids: string[];
+      /** 그 도메인 신호가 실제로 있는 이벤트만 (전체 노출 = 신호 없음 제외) — 범위판 게시 판정용 (정보 공유 5단계 D7) */
+      matchedIds: string[];
+    }
+  | { ok: false; error: string }
+> {
   const [eventsRes, distRes, popupInScope] = await Promise.all([
     sb.from("platform_events").select("id, source_store_id, cta_type"),
     sb
@@ -54,5 +62,5 @@ export async function loadPlatformEventIdsForDomainScope(
   const ids = ((eventsRes.data ?? []) as { id: string }[])
     .map((e) => e.id)
     .filter((id) => matched.has(id) || !signaled.has(id));
-  return { ok: true, ids };
+  return { ok: true, ids, matchedIds: [...matched] };
 }

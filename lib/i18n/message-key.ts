@@ -195,6 +195,7 @@ import { copyAdminB4AdsMessages } from "./catalog/copy-admin-b4-ads";
 import { copyAdminB4CommunityMessages } from "./catalog/copy-admin-b4-community";
 import { copyAdminInfoShareScopeAMessages } from "./catalog/copy-admin-info-share-scope-a";
 import { copyAdminInfoShareScopeBMessages } from "./catalog/copy-admin-info-share-scope-b";
+import { copyAdminInfoShareScopeMMessages } from "./catalog/copy-admin-info-share-scope-m";
 import { copyAdminInfoShareScopeCMessages } from "./catalog/copy-admin-info-share-scope-c";
 import { copyAdminInfoShareScopeDMessages } from "./catalog/copy-admin-info-share-scope-d";
 import { copyAdminInfoShareScopeEMessages } from "./catalog/copy-admin-info-share-scope-e";
@@ -204,6 +205,8 @@ import { copyAdminInfoShareScopeHMessages } from "./catalog/copy-admin-info-shar
 import { copyAdminInfoShareScopeIMessages } from "./catalog/copy-admin-info-share-scope-i";
 import { copyAdminInfoShareScopeJMessages } from "./catalog/copy-admin-info-share-scope-j";
 import { copyAdminInfoShareScopeKMessages } from "./catalog/copy-admin-info-share-scope-k";
+import { copyAdminInfoShareScopeNMessages } from "./catalog/copy-admin-info-share-scope-n";
+import { copyAdminInfoShareScopeLMessages } from "./catalog/copy-admin-info-share-scope-l";
 import { copyAdminB4CoreMessages } from "./catalog/copy-admin-b4-core";
 import { copyAdminB4OrdersMessages } from "./catalog/copy-admin-b4-orders";
 import { copyAdminB4FinanceMessages } from "./catalog/copy-admin-b4-finance";
@@ -416,6 +419,7 @@ export type MessageKey =
   | KeyOf<typeof copyAdminB4CommunityMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeAMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeBMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeMMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeCMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeDMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeEMessages.ko>
@@ -425,6 +429,8 @@ export type MessageKey =
   | KeyOf<typeof copyAdminInfoShareScopeIMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeJMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeKMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeNMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeLMessages.ko>
   | KeyOf<typeof copyAdminB4CoreMessages.ko>
   | KeyOf<typeof copyAdminB4OrdersMessages.ko>
   | KeyOf<typeof copyAdminB4FinanceMessages.ko>
@@ -632,6 +638,7 @@ type EnMessageKey =
   | KeyOf<typeof copyAdminB4CommunityMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeAMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeBMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeMMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeCMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeDMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeEMessages.en>
@@ -641,6 +648,8 @@ type EnMessageKey =
   | KeyOf<typeof copyAdminInfoShareScopeIMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeJMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeKMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeNMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeLMessages.en>
   | KeyOf<typeof copyAdminB4CoreMessages.en>
   | KeyOf<typeof copyAdminB4OrdersMessages.en>
   | KeyOf<typeof copyAdminB4FinanceMessages.en>

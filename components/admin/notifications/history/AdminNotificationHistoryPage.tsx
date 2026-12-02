@@ -25,7 +25,7 @@ import {
 } from "@/lib/admin/notification-history/history-model";
 import { AppReleaseHistoryRecipientsModal } from "@/components/admin/notifications/history/AppReleaseHistoryRecipientsModal";
 import type { MessageKey } from "@/lib/i18n/messages";
-import { CAMPAIGN_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
+import { CAMPAIGN_ALL_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
 
 export const HISTORY_SOURCE_LABEL: Record<HistorySource, MessageKey> = {
   direct: "admin_notif_hist_source_direct",
@@ -39,7 +39,7 @@ export const HISTORY_SOURCE_LABEL: Record<HistorySource, MessageKey> = {
 const COUNTED_SOURCES: ReadonlySet<HistorySource> = new Set(["direct", "event", "app_release", "owner_notice"]);
 
 /** 받는 사람 — 알림 보내기 작성 창·목록·상세와 같은 단일 정의 */
-const TARGET_TYPE_LABEL = CAMPAIGN_TARGET_LABEL_KEYS;
+const TARGET_TYPE_LABEL = CAMPAIGN_ALL_TARGET_LABEL_KEYS;
 
 const OWNER_AUDIENCE_LABEL: Record<string, MessageKey> = {
   store_owners: "admin_app_notice_audience_store_owners",

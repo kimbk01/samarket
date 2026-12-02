@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { adsOutOfScopeResponse, loadAdProductDomain, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
+import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
@@ -32,6 +33,8 @@ type Body = {
   isActive?: boolean;
   extendMaxDays?: number | null;
   reason?: string;
+  /** 범위판(정보 공유) — 상품 domain 이 범위가 아니면 403 out_of_scope (5단계 D1) */
+  scope?: unknown;
 };
 
 const statusOf = (code: string) =>
@@ -52,15 +55,20 @@ async function readBody(req: NextRequest): Promise<Body | null> {
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const gate = await requireAdminPermission("ads");
+  const body = await readBody(req);
+  if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  const scopeRead = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
+  if (!scopeRead.ok) return scopeRead.response;
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다
+  const gate = await requireAdminPermissionInScope("ads", scopeRead.scope);
   if (!gate.ok) return gate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
-  const body = await readBody(req);
-  if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   const reason = parseAdminReason(body.reason);
   if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   const source = String(body.source ?? "");
+  // 범위판 기간 추가 = 그 범위 도메인 피드 배너 상품만 (팝업 상품은 공통 상품 — 범위판에 카드 없음)
+  if (scopeRead.scope && !(source === "feed" && body.domain === scopeRead.scope)) return adsOutOfScopeResponse();
 
   if (source === "feed") {
     const domain = body.domain === "trade" ? "trade" : body.domain === "community" ? "community" : null;
@@ -117,7 +125,10 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "invalid_source" }, { status: 400 });
   }
   // 권한 = 그 상품 가격 수정 API 와 같은 키 (피드·팝업 = ads · 배달 상품 = business)
-  const gate = await requireAdminPermission(source === "delivery_package" ? "business" : "ads");
+  // 정보 공유 5단계 D7: 범위판이면 `community` 키도 인정 — 같은 scope 로 아래에서 상품 도메인을 대조한다(범위판은 피드만)
+  const deleteScope = readAdsScopeFromRequest(req, body as unknown as Record<string, unknown>);
+  if (!deleteScope.ok) return deleteScope.response;
+  const gate = await requireAdminPermissionInScope(source === "delivery_package" ? "business" : "ads", deleteScope.scope);
   if (!gate.ok) return gate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
@@ -125,6 +136,14 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
   if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   const id = String(body.id ?? "").trim();
   const expected = String(body.expectedUpdatedAt ?? "");
+  // 범위판 기간 빼기 = 그 범위 도메인 피드 배너 상품만 (상품 domain 칸으로 판정)
+  const scopeRead = deleteScope;
+  if (
+    scopeRead.scope &&
+    (source !== "feed" || (await loadAdProductDomain(sb, "feed_ad_products", id)) !== scopeRead.scope)
+  ) {
+    return adsOutOfScopeResponse();
+  }
 
   const result =
     source === "feed"

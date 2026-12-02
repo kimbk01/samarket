@@ -20,6 +20,7 @@ import Link from "next/link";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import { usePointChargeMode } from "@/components/points/use-point-charge-mode";
 import { POINT_CHARGE_APP_UPDATE_HREF, isIosPointChargeBlockedResponse } from "@/lib/points/ios-point-charge-gate";
+import type { PointChargeServiceDomain } from "@/lib/points/point-charge-service-domain";
 
 interface PointChargeFormProps {
   plans: PointPlan[];
@@ -32,6 +33,8 @@ interface PointChargeFormProps {
   layout?: "page" | "screen" | "sheet";
   /** 광고하기 창에서 넘어온 부족 포인트 — 채울 수 있는 가장 작은 상품을 미리 고르고 「추천 · N P 부족」 표시 */
   recommendForPoints?: number;
+  /** 상위노출 시트에서 시작한 충전의 서비스 구분 — 신청 본문 `serviceDomain` 으로 보낸다 (없으면 보내지 않음) */
+  serviceDomain?: PointChargeServiceDomain | null;
 }
 
 export function PointChargeForm({
@@ -41,10 +44,11 @@ export function PointChargeForm({
   onClose,
   layout = "sheet",
   recommendForPoints = 0,
+  serviceDomain = null,
 }: PointChargeFormProps) {
   const { t, language } = useI18n();
   /** iOS 앱에 Apple 결제 모듈이 있으면 Apple 결제만 (계좌 안내 숨김 · Apple 3.1.1/3.1.3). Android·웹·구 바이너리는 기존 그대로. */
-  const apple = useAppleIapTopUp({ kind: "point" });
+  const apple = useAppleIapTopUp({ kind: "point", serviceDomain });
   /**
    * D-07: iOS 앱인데 StoreKit 이 없는 구 빌드(22 이하)는 서버가 계좌 충전을 403 으로 막는다 — 같은 신호로 판정해
    * 계좌 폼 대신 「앱 업데이트」 안내. 서버 403 `ios_digital_purchase_unavailable` 응답도 같은 안내로 바꾼다.
@@ -119,7 +123,14 @@ export function PointChargeForm({
         const res = await fetch("/api/me/points/charge", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planId: selectedPlanId, paymentMethod, depositorName, userMemo, idempotencyKey: requestKey }),
+          body: JSON.stringify({
+            planId: selectedPlanId,
+            paymentMethod,
+            depositorName,
+            userMemo,
+            idempotencyKey: requestKey,
+            ...(serviceDomain ? { serviceDomain } : {}),
+          }),
         });
         const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (isIosPointChargeBlockedResponse(res.status, j.error)) {
