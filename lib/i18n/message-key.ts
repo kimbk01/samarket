@@ -7,6 +7,8 @@ import { adminMessages } from "./catalog/admin";
 import { adminMemberSharedMessages } from "./catalog/admin-member-shared";
 import { adminOsLaunchMessages } from "./catalog/admin-os-launch";
 import { adminFinanceSsot19Messages } from "./catalog/admin-finance-ssot19";
+import { adminFinanceArchiveMessages } from "./catalog/admin-finance-archive";
+import { adminFinanceSettlementMessages } from "./catalog/admin-finance-settlement";
 import { adminLaunchIntroMessages } from "./catalog/admin-launch-intro";
 import { adminPlatformPromotionNotificationsMessages } from "./catalog/admin-platform-promotion-notifications";
 import { adminDeployMessages } from "./catalog/admin-deploy";
@@ -349,6 +351,8 @@ export type MessageKey =
   | KeyOf<typeof adminMessages.ko>
   | KeyOf<typeof adminOsLaunchMessages.ko>
   | KeyOf<typeof adminFinanceSsot19Messages.ko>
+  | KeyOf<typeof adminFinanceArchiveMessages.ko>
+  | KeyOf<typeof adminFinanceSettlementMessages.ko>
   | KeyOf<typeof adminLaunchIntroMessages.ko>
   | KeyOf<typeof adminPlatformPromotionNotificationsMessages.ko>
   | KeyOf<typeof adminDeployMessages.ko>
@@ -503,6 +507,8 @@ type EnMessageKey =
   | KeyOf<typeof adminMessages.en>
   | KeyOf<typeof adminOsLaunchMessages.en>
   | KeyOf<typeof adminFinanceSsot19Messages.en>
+  | KeyOf<typeof adminFinanceArchiveMessages.en>
+  | KeyOf<typeof adminFinanceSettlementMessages.en>
   | KeyOf<typeof adminLaunchIntroMessages.en>
   | KeyOf<typeof adminPlatformPromotionNotificationsMessages.en>
   | KeyOf<typeof adminDeployMessages.en>

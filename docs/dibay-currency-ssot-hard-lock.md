@@ -151,6 +151,8 @@ Color alone is insufficient. Each currency differs by:
 | COIN | Gold/Amber (`--currency-coin-*`) | Coin | `12,500 Coin` | recharge |
 | CASH | DIBAY Green (`--currency-cash-*`) | ₱ | `₱8,400.00` | withdraw |
 
+**Admin 금액 표·타일 (Owner 결정 2026-12-01, `/admin/finance` 결제·정산):** 단위는 칸·타일 제목에만 쓴다 — 「매출 (PHP)」「보유 포인트 (P)」「Coin 출금 (Coin)」「Cash (PHP) · Coin (Coin)」. 숫자에는 ₱·P·Coin 을 붙이지 않는다(예: Cash 칸 `8,400.00`). Cash·판매 수수료는 소수 2자리. 위 표의 `₱8,400.00` 은 회원·사장님 화면 카드 표기다.
+
 **Component SSOT:** `components/currency/*` only — pages must not define local currency cards.
 
 **Display SSOT:** `lib/currency/currency-display-contract.ts` — **no balance math in UI components**.

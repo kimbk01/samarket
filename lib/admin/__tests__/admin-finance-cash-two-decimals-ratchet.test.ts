@@ -17,7 +17,9 @@ const CASH_SCREENS = [
   "components/finance/OrderMoneyChainView.tsx",
   "components/finance/AdminFinanceStoreViews.tsx",
   "components/finance/AdminFinanceOutstandingView.tsx",
-  "components/admin/finance/AdminFinanceControlPlane.tsx",
+  "components/admin/finance/settlement/AdminFinanceSettlementView.tsx",
+  "components/admin/finance/settlement/SettlementStorePanel.tsx",
+  "components/admin/finance/settlement/SettlementQueuePanel.tsx",
 ] as const;
 
 /** Cash 성격 값 이름 — 이 이름이 인자에 들어가면 PHP 포맷터 금지. */

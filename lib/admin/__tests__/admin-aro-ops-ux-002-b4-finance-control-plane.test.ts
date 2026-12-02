@@ -7,12 +7,11 @@ function read(rel: string) {
 }
 
 describe("ARO-OPS-UX-002-B4 common finance control plane", () => {
-  it("read-model + API + UI exist without new finance DB/mutation", () => {
+  it("read-model + API exist without new finance DB/mutation", () => {
     expect(existsSync(resolve(process.cwd(), "lib/admin/finance-control-plane/load-finance-control-plane.ts"))).toBe(
       true
     );
     expect(existsSync(resolve(process.cwd(), "app/api/admin/finance-control-plane/route.ts"))).toBe(true);
-    expect(existsSync(resolve(process.cwd(), "components/admin/finance/AdminFinanceControlPlane.tsx"))).toBe(true);
 
     const loader = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
     expect(loader).toContain("point_charge_requests");
@@ -22,19 +21,17 @@ describe("ARO-OPS-UX-002-B4 common finance control plane", () => {
     expect(loader).toContain("businessCcFinancialStatementHref");
     expect(loader).not.toMatch(/\.(insert|update|delete|upsert)\(/);
     expect(loader).not.toMatch(/CREATE TABLE/i);
-
-    const ui = read("components/admin/finance/AdminFinanceControlPlane.tsx");
-    expect(ui).toContain('data-aro-ops-ux-002-b4="1"');
-    expect(ui).toContain("action-required");
-    expect(ui).toContain("UNAVAILABLE");
-    expect(ui).toContain("CurrencyBadge");
-    expect(ui).not.toMatch(/총 자산|total assets|merge.*Point.*Coin.*Cash/i);
   });
 
-  it("finance hub (/admin/finance = AdminFinanceHubView) mounts Control Plane", () => {
-    // 예전 허브 부품 AdminStoreFinancePanels 는 화면 연결 0 이라 삭제(재감사 P-8) — 지금 허브만 본다
-    expect(read("app/admin/finance/page.tsx")).toContain("AdminFinanceHubView");
-    expect(read("components/finance/AdminFinanceHubView.tsx")).toContain("<AdminFinanceControlPlane />");
+  it("finance hub (/admin/finance) = 결제·정산 한 화면 — 처리 대기 탭이 옛 Control Plane 구역을 대신한다 (2026-12-02)", () => {
+    // 옛 허브(AdminFinanceHubView + AdminFinanceControlPlane)는 시안 admin-finance-settlement-mockup-2026-12-01 로 교체·삭제
+    expect(read("app/admin/finance/page.tsx")).toContain("AdminFinanceSettlementView");
+    expect(existsSync(resolve(process.cwd(), "components/finance/AdminFinanceHubView.tsx"))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), "components/admin/finance/AdminFinanceControlPlane.tsx"))).toBe(false);
+    const view = read("components/admin/finance/settlement/AdminFinanceSettlementView.tsx");
+    expect(view).toContain("SettlementQueuePanel");
+    // 예전 처리 대기 링크(#action-required)는 처리 대기 탭으로 연다
+    expect(view).toContain('"#action-required"');
   });
 
   it("F4 dashboard + Delivery deep-link to finance control plane", () => {

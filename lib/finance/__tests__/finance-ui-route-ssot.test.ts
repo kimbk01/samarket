@@ -86,6 +86,7 @@ describe("finance UI route SSOT", () => {
       "conversions",
       "withdrawals",
       "settings",
+      "archive",
     ]);
   });
 

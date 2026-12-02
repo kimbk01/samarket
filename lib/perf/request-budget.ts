@@ -144,6 +144,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   /** 미리보기 POST: 권한 2~3 + 미리보기 함수 1 (입력이 멈춘 뒤 400ms 에 1번) */
   "/api/admin/fee-reliefs/preview": 4.0,
   /**
+   * 2026-12-02 결제·정산 한 화면(/admin/finance) 읽기 전용 집계 — 코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만.
+   * 권한 2 + DB 함수 1(목록·장부·처리 대기·조치) · 요약(view=summary)만 DB 함수 3(회원·매장·처리 대기 동시) = 최대 5.
+   */
+  "/api/admin/finance/settlement": 5.0,
+  /**
    * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
    * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·
    * 서버 공유 1분 캐시(B — 같은 분 두 번째 창부터 인증만) · 입력 없이 10분이면 쉼(C, 요청 수 자체를 줄임).

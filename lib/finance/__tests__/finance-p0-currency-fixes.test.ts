@@ -273,7 +273,8 @@ describe("Owner 2026-11-03 — Coin 지급 명칭 = 「Coin 출금」 단일", (
       "components/finance/OwnerFinanceNav.tsx",
       "components/business/owner/OwnerCoinWithdrawalPanel.tsx",
       "components/business/owner/OwnerStoreFinanceView.tsx",
-      "components/admin/finance/AdminFinanceControlPlane.tsx",
+      "components/admin/finance/settlement/SettlementQueuePanel.tsx",
+      "lib/i18n/catalog/admin-finance-settlement.ts",
     ]) {
       expect(read(rel), rel).not.toContain("환전");
     }
