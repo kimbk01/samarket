@@ -83,6 +83,19 @@ describe("숨김 주제 거름 범위", () => {
     expect(hiddenLoader).not.toHaveBeenCalled();
   });
 
+  it("정렬 전용 칩(추천): category 에 slug 가 와도 주제 거름 없는 「전체」라 숨긴 주제 글 빠짐 (재감사 2)", async () => {
+    const topics = [
+      { slug: "life", name: "생활" },
+      { slug: "recommended", name: "추천", is_feed_sort: true, feed_sort_mode: "recommended" },
+    ];
+    expect(await list({ category: "recommended", topics })).toEqual(["p-life", "p-none"]);
+    expect(hiddenLoader).toHaveBeenCalled();
+  });
+
+  it("주제 칩(life): 그 주제 글만 · 숨김 목록과 무관", async () => {
+    expect(await list({ category: "life" })).toEqual(["p-life"]);
+  });
+
   it("광고 고정 글(postIds): 거르지 않음", async () => {
     expect(await list({ postIds: ["p-golf", "p-life"] })).toEqual(["p-golf", "p-life"]);
     expect(hiddenLoader).not.toHaveBeenCalled();

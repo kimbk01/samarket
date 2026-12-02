@@ -311,8 +311,9 @@ export async function listNeighborhoodFeed(options: {
    * 메인 피드 「전체」 탭 후보(작성자·해시태그·검색어·글 id 지정 아님)일 때만 읽는다. 실패하면 빈 목록 = 거르지 않음(예전 동작).
    * 작성 글 목록·해시태그·검색·광고 고정 글(`postIds`)은 거르지 않는다 (재감사 2026-12-03 결정).
    */
-  const mainFeedAllTabCandidate =
-    !options.authorUserId?.trim() && !hashtag && !keywordQ && !onlyPostIds && !String(options.category ?? "").trim();
+  // 주제 칸(category)은 여기서 보지 않는다 — 정렬 전용 칩(추천·인기)은 category 에 slug 를 담아 와도 아래
+  // `resolveNeighborhoodListSort` 가 주제 거름 없음(filterCat null)으로 바꾸므로, 「전체」 여부는 해석 뒤 `!filterCat` 로 정한다.
+  const mainFeedAllTabCandidate = !options.authorUserId?.trim() && !hashtag && !keywordQ && !onlyPostIds;
   const hiddenTopicSlugsP: Promise<string[]> = mainFeedAllTabCandidate
     ? loadPhilifeHiddenTopicSlugsShared().catch(() => [])
     : Promise.resolve([]);
