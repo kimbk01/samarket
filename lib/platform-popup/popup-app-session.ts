@@ -142,11 +142,17 @@ export function decidePlatformPopupIdentity(input: {
   authReady: boolean;
   userId: string | null;
   deviceKey: string;
-}): { identity: string | null; changed: boolean } {
-  if (!input.authReady) return { identity: input.previous, changed: false };
+}): { identity: string | null; changed: boolean; resetSessionCloses: boolean } {
+  if (!input.authReady) return { identity: input.previous, changed: false, resetSessionCloses: false };
   const next = input.userId ?? `anon:${input.deviceKey}`;
-  if (input.previous == null) return { identity: next, changed: false };
-  return { identity: next, changed: input.previous !== next };
+  if (input.previous == null) return { identity: next, changed: false, resetSessionCloses: false };
+  const changed = input.previous !== next;
+  /**
+   * 광고 감사 2026-12-01 계약 충돌 1 (Owner 「× 하면 하루 안 뜸」 · 권장안 2026-12-02): 같은 기기에서 손님 → 로그인은
+   * 「계정이 바뀜」이 아니다 — 이번 실행에 × 로 닫은 기록을 지우지 않는다(다시 조회는 한다). 회원 → 다른 회원·로그아웃만 지운다(CX-06).
+   */
+  const guestToMember = changed && input.previous === `anon:${input.deviceKey}` && Boolean(input.userId);
+  return { identity: next, changed, resetSessionCloses: changed && !guestToMember };
 }
 
 /** Tests only. */

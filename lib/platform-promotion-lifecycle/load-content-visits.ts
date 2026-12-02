@@ -26,7 +26,10 @@ export async function loadSessionCoordinatedEventIds(
     .eq("session_key", sessionKey)
     .limit(100);
 
-  if (userId) {
+  if (userId && deviceKey && /^[A-Za-z0-9_-]{1,128}$/.test(deviceKey) && /^[0-9a-f-]{36}$/i.test(userId)) {
+    // 같은 기기 손님 → 로그인: 손님 때 방문한 이벤트도 함께(방문 복사 reconcile-guest 가 끝나기 전에도 · 계약 충돌 1 과 같은 원칙)
+    q = q.or(`user_id.eq.${userId},and(user_id.is.null,anonymous_device_key.eq.${deviceKey})`);
+  } else if (userId) {
     q = q.eq("user_id", userId);
   } else {
     q = q.eq("anonymous_device_key", deviceKey!);

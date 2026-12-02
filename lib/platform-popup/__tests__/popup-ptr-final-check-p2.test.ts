@@ -87,16 +87,16 @@ describe("P2-1 새로고침 후 × 닫기 기록 유지 (계정 판정)", () => 
   it("로그인 확인 중(checking)은 판정하지 않고, 확인 후 첫 값은 기준일 뿐 변경이 아니다", () => {
     // 새로고침 직후: checking → member 로 확정
     const a = decidePlatformPopupIdentity({ previous: null, authReady: false, userId: null, deviceKey: "d1" });
-    expect(a).toEqual({ identity: null, changed: false });
+    expect(a).toMatchObject({ identity: null, changed: false });
     const b = decidePlatformPopupIdentity({ previous: a.identity, authReady: true, userId: "u1", deviceKey: "d1" });
-    expect(b).toEqual({ identity: "u1", changed: false });
+    expect(b).toMatchObject({ identity: "u1", changed: false });
     // 회원 → 재확인 중(checking) → 같은 회원: 변경 아님
     const c = decidePlatformPopupIdentity({ previous: "u1", authReady: false, userId: null, deviceKey: "d1" });
-    expect(c).toEqual({ identity: "u1", changed: false });
+    expect(c).toMatchObject({ identity: "u1", changed: false });
   });
 
   it("실제 계정 변경(로그아웃·다른 계정)은 여전히 변경으로 본다", () => {
-    expect(decidePlatformPopupIdentity({ previous: "u1", authReady: true, userId: null, deviceKey: "d1" })).toEqual({
+    expect(decidePlatformPopupIdentity({ previous: "u1", authReady: true, userId: null, deviceKey: "d1" })).toMatchObject({
       identity: "anon:d1",
       changed: true,
     });

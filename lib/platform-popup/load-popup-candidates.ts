@@ -184,6 +184,11 @@ export async function loadPlatformPopupCandidates(
      * 캠페인·소재·노출 위치를 서버 공유 캐시(60초, 어드민 저장 때 즉시 만료)에서 읽는다. 어드민 화면은 생략(늘 새로 읽음).
      */
     sharedCatalog?: boolean;
+    /**
+     * 계약 충돌 1 (Owner 「× 하면 하루 안 뜸」 · 권장안 2026-12-02): 회원 조회일 때 이 기기의 손님 숨김(user_id 없음)도 함께 읽는다.
+     * 로그인 직후 손님 숨김 복사(`reconcile-guest`)가 끝나기 전에 조회해도 손님 때 닫은 팝업이 다시 나오지 않는다.
+     */
+    guestDeviceKey?: string | null;
   }
 ): Promise<PlatformPopupCandidate[]> {
   const isPtr = input.presentationScope === "ptr_reveal";
@@ -434,6 +439,9 @@ async function loadPopupStoreSlugsById(
 
 /** 숨김 조회 filter 에 넣을 수 있는 앱 실행 키 — 형식 밖이면 「이번 실행만」 행은 읽지 않는다(PostgREST 필터 주입 방지) */
 const POPUP_SESSION_KEY_FILTER_RE = /^[A-Za-z0-9_-]{1,128}$/;
+/** 손님 기기 키·회원 id 를 숨김 조회 filter 에 넣을 때 — 형식 밖이면 손님 숨김을 함께 읽지 않는다(PostgREST filter 주입 방지) */
+const POPUP_DEVICE_KEY_FILTER_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const POPUP_USER_ID_FILTER_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * D-21 ② (Owner 「설계안대로」 2026-11-04): 숨김 조회 = **효과 있는 행 + 기간 안**만.
@@ -458,7 +466,7 @@ export function buildPlatformPopupEffectiveSuppressionFilter(input: {
 async function loadSuppressions(
   sb: SupabaseClient,
   campaignIds: string[],
-  input: { userId?: string | null; anonymousDeviceKey?: string | null; sessionKey?: string | null }
+  input: { userId?: string | null; anonymousDeviceKey?: string | null; sessionKey?: string | null; guestDeviceKey?: string | null }
 ): Promise<SuppressionRow[]> {
   if (!campaignIds.length) return [];
   let q = sb
@@ -469,7 +477,11 @@ async function loadSuppressions(
     .in("campaign_id", campaignIds)
     .or(buildPlatformPopupEffectiveSuppressionFilter({ now: new Date(), sessionKey: input.sessionKey }));
 
-  if (input.userId) {
+  const guestKey = String(input.guestDeviceKey ?? "").trim();
+  if (input.userId && POPUP_DEVICE_KEY_FILTER_RE.test(guestKey) && POPUP_USER_ID_FILTER_RE.test(input.userId)) {
+    // 회원 숨김 + 이 기기의 손님 숨김 (한 번에 읽기 · 조회 수 그대로)
+    q = q.or(`user_id.eq.${input.userId},and(user_id.is.null,anonymous_device_key.eq.${guestKey})`);
+  } else if (input.userId) {
     q = q.eq("user_id", input.userId);
   } else if (input.anonymousDeviceKey) {
     q = q.eq("anonymous_device_key", input.anonymousDeviceKey);

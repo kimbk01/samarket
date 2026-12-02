@@ -98,10 +98,14 @@ export function notePtrRevealIdentity(input: {
   identity = decision.identity;
   if (!decision.changed) return false;
   entries.clear();
-  closeOnlyHeld.clear();
-  pendingSuppress.clear();
-  pendingSuppressCampaigns.clear();
-  suppressFailedHeld.clear();
+  // 계약 충돌 1 (Owner 「× 하면 하루 안 뜸」 · 2026-12-02): 같은 기기 손님 → 로그인은 닫은 띠 보류를 지우지 않는다
+  // (숨김 저장이 실패·진행 중이면 보류만 막고 있다 — 지우면 같은 실행에서 다시 나옴). 회원 → 다른 회원·로그아웃만 지움(CX-06).
+  if (decision.resetSessionCloses) {
+    closeOnlyHeld.clear();
+    pendingSuppress.clear();
+    pendingSuppressCampaigns.clear();
+    suppressFailedHeld.clear();
+  }
   emit();
   return true;
 }
