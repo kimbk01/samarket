@@ -167,6 +167,10 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * GET 6 · seen 8 · 종료 7.
    */
   "/api/admin/support/cases/[caseId]": 13.0,
+  /** 정보 공유 어드민 게시글 목록 (2026-12-02 코드 계산값): 권한 확인 2 + 목록 1 + 탭 숫자 5(목록과 병렬) + 작성자 표시 1 = 9 */
+  "/api/admin/community/engine/posts": 9.0,
+  /** 정보 공유 어드민 댓글 목록 (2026-12-02 코드 계산값): 권한 확인 2 + 목록 함수 1 + 행 1 + 글 제목 1 + 부모 댓글 1 + 신고 1 + 표시 이름 1 + 탭 숫자 5(목록과 병렬) = 13 */
+  "/api/admin/community/engine/comments": 13.0,
   "/api/cron/stores-discovery-schedule-transitions": 1.8,
   "/api/community-messenger/store-profile-thumbnail": 2.0,
   "/api/community-messenger/relations/privacy-lists": 2.1,

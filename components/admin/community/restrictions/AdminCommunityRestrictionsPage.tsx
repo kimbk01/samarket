@@ -172,7 +172,10 @@ export function AdminCommunityRestrictionsPage() {
         r.user_id,
         adminCommunityLabel("sanction_kind", r.kind, ko).label,
         r.restriction ? adminCommunityLabel("restriction_scope", r.restriction, ko).label : "",
-        t(TABS.find((x) => x.key === r.status)?.labelKey ?? "admin_community_restrict_tab_all"),
+        (() => {
+          const k = TABS.find((x) => x.key === r.status)?.labelKey;
+          return k ? t(k) : r.status;
+        })(),
         `${r.start_at ? csvTime(r.start_at) : ""} ~ ${r.end_at ? csvTime(r.end_at) : t("admin_community_csv_no_end")}`,
         r.reason ?? "",
         r.created_by_label ?? "",
