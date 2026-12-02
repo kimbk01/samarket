@@ -1,0 +1,117 @@
+/**
+ * 알림 1단계 — 알림음 탭 분류 · 「적용」 칸 판정 · 기기 기본음/업로드 대기 표시 (감사 2-2·2-4, 휴대폰 반영 표).
+ */
+import { describe, expect, it } from "vitest";
+import {
+  adminSoundApplyCell,
+  adminSoundCurrentFile,
+  adminSoundGroupForEvent,
+  adminSoundSelection,
+  adminSoundShowsRepeat,
+  adminSoundTabForEvent,
+  parseAdminSoundTab,
+} from "@/lib/admin/notification-sounds/admin-notification-sound-tabs";
+
+describe("탭 = 듣는 사람", () => {
+  it("통화 도메인은 audience 와 상관없이 통화 탭", () => {
+    expect(adminSoundTabForEvent({ domain: "call_voice", audience: "receiver" })).toBe("call");
+    expect(adminSoundTabForEvent({ domain: "call_video", audience: "sender" })).toBe("call");
+    expect(adminSoundTabForEvent({ domain: "call_voice", audience: "user" })).toBe("call");
+  });
+
+  it("관리자 묶음에 섞여 있던 회원 공지 11종은 회원 앱, 신고 접수만 운영 관리자 (2-2)", () => {
+    expect(adminSoundTabForEvent({ domain: "admin", audience: "user" })).toBe("member");
+    expect(adminSoundGroupForEvent({ domain: "admin", audience: "user" })).toBe("notice");
+    expect(adminSoundTabForEvent({ domain: "admin", audience: "admin" })).toBe("admin");
+  });
+
+  it("「충전 요청 (관리자)」는 사장님 정산 묶음이 아니라 운영 관리자 탭 (2-2)", () => {
+    expect(adminSoundTabForEvent({ domain: "settlement", audience: "admin" })).toBe("admin");
+    expect(adminSoundTabForEvent({ domain: "settlement", audience: "owner" })).toBe("owner");
+    expect(adminSoundGroupForEvent({ domain: "settlement", audience: "owner" })).toBe("owner_settlement");
+    expect(adminSoundGroupForEvent({ domain: "delivery_owner", audience: "owner" })).toBe("owner_order");
+  });
+
+  it("나머지는 회원 앱 — 묶음은 회원 설정 이름", () => {
+    expect(adminSoundGroupForEvent({ domain: "messenger_direct", audience: "receiver" })).toBe("chat");
+    expect(adminSoundGroupForEvent({ domain: "messenger_group", audience: "receiver" })).toBe("chat");
+    expect(adminSoundGroupForEvent({ domain: "trade", audience: "user" })).toBe("trade");
+    expect(adminSoundGroupForEvent({ domain: "delivery_user", audience: "receiver" })).toBe("order");
+    expect(adminSoundGroupForEvent({ domain: "community", audience: "receiver" })).toBe("community");
+    expect(adminSoundGroupForEvent({ domain: "system", audience: "user" })).toBe("system");
+  });
+
+  it("주소 ?tab= 값 — 모르는 값은 회원 앱", () => {
+    expect(parseAdminSoundTab("owner")).toBe("owner");
+    expect(parseAdminSoundTab("call")).toBe("call");
+    expect(parseAdminSoundTab("nope")).toBe("member");
+    expect(parseAdminSoundTab(null)).toBe("member");
+  });
+});
+
+describe("「적용」 칸 = 감사 휴대폰 반영 표", () => {
+  it("켜짐 + 파일 → 앱 안 ✓ · Android ✓ · iPhone 기본음", () => {
+    expect(adminSoundApplyCell({ tab: "member", enabled: true, source: "custom" })).toEqual({
+      app: "on",
+      android: "on",
+      iphone: "default",
+    });
+    expect(adminSoundApplyCell({ tab: "owner", enabled: true, source: "dibay" })).toEqual({
+      app: "on",
+      android: "on",
+      iphone: "default",
+    });
+  });
+
+  it("꺼짐 → 앱 안 무음 · Android 기본음 · iPhone 기본음 (꺼도 휴대폰은 울림)", () => {
+    expect(adminSoundApplyCell({ tab: "member", enabled: false, source: "custom" })).toEqual({
+      app: "silent",
+      android: "default",
+      iphone: "default",
+    });
+  });
+
+  it("기기 기본음 → 앱 안 무음 · Android 기기 기본음 · iPhone 기본음", () => {
+    expect(adminSoundApplyCell({ tab: "admin", enabled: true, source: "device" })).toEqual({
+      app: "silent",
+      android: "device_default",
+      iphone: "default",
+    });
+  });
+
+  it("통화 탭 — iPhone 은 항상 시스템 벨, 반복 칸 없음", () => {
+    expect(adminSoundApplyCell({ tab: "call", enabled: true, source: "custom" }).iphone).toBe("system_ring");
+    expect(adminSoundApplyCell({ tab: "call", enabled: false, source: "custom" })).toEqual({
+      app: "silent",
+      android: "silent",
+      iphone: "system_ring",
+    });
+    expect(adminSoundShowsRepeat("call", true)).toBe(false);
+    expect(adminSoundShowsRepeat("owner", true)).toBe(true);
+    expect(adminSoundShowsRepeat("member", false)).toBe(false);
+  });
+});
+
+describe("기기 기본음 · 업로드 대기 표시", () => {
+  it("기기 기본음 행은 이전 파일 이름이 아니라 「기기 기본음」, 미리듣기 끔", () => {
+    expect(adminSoundCurrentFile({ actual: "device", awaitingUpload: false })).toEqual({
+      kind: "device",
+      canPreview: false,
+    });
+    expect(adminSoundCurrentFile({ actual: "custom", awaitingUpload: false })).toEqual({
+      kind: "file",
+      canPreview: true,
+    });
+  });
+
+  it("「올린 파일」을 업로드 전에 눌러도 DIBAY 기본음으로 튀지 않고 업로드 대기", () => {
+    expect(adminSoundSelection("dibay", true)).toEqual({ shown: "custom", awaitingUpload: true });
+    expect(adminSoundCurrentFile({ actual: "dibay", awaitingUpload: true })).toEqual({
+      kind: "awaiting",
+      canPreview: false,
+    });
+    // 이미 올린 파일이 있으면 대기 아님
+    expect(adminSoundSelection("custom", true)).toEqual({ shown: "custom", awaitingUpload: false });
+    expect(adminSoundSelection("dibay", false)).toEqual({ shown: "dibay", awaitingUpload: false });
+  });
+});

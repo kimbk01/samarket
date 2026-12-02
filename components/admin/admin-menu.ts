@@ -222,6 +222,8 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "global-reports": "admin_menu_reports_observation",
   "audit-logs": "admin_menu_dev_audit",
   "push-devices": "admin_menu_push_devices",
+  "notifications-history": "admin_menu_notifications_history",
+  "notifications-auto": "admin_menu_notifications_auto",
 
   // Moderation
   "reports-posts": "admin_menu_trade_reports",
@@ -1530,10 +1532,14 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         matchPaths: ["/admin/platform-promotion/notifications"],
         status: "done",
       },
+      // 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 발송 내역 · 자동 알림 현황 추가, 알림음 주소를 알림 아래로
+      // (옛 /admin/settings/notifications 는 시스템 「설정관리」 접두에 걸려 위쪽 메뉴가 시스템으로 바뀜 — 감사 2-1).
+      { key: "notifications-history", title: "", path: "/admin/notifications/history", status: "done" },
+      { key: "notifications-auto", title: "", path: "/admin/notifications/auto", status: "done" },
       {
         key: "settings-notifications",
         title: "",
-        path: "/admin/settings/notifications",
+        path: "/admin/notifications/sounds",
         status: "done",
       },
       { key: "push-devices", title: "", path: "/admin/push-devices", status: "done" },

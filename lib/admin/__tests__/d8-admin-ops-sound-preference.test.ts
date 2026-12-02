@@ -8,10 +8,12 @@ import { describe, expect, it } from "vitest";
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
 describe("D-8 ② admin ops sound preference is editable and re-read", () => {
-  it("settings screen mounts the toggle and saves through the canonical writer API", () => {
-    expect(read("components/admin/settings/AdminNotificationDomainsSettings.tsx")).toContain(
-      "<AdminOpsSoundPreferenceToggle />"
+  it("account menu mounts the toggle and saves through the canonical writer API", () => {
+    // 알림 1단계 · 감사 2-7: 개인 설정이라 알림음 화면이 아니라 머리줄 계정 메뉴에 둔다.
+    expect(read("components/admin/settings/AdminNotificationDomainsSettings.tsx")).not.toContain(
+      "AdminOpsSoundPreferenceToggle"
     );
+    expect(read("components/admin/shell/AdminHeaderAccountMenu.tsx")).toContain("<AdminOpsSoundPreferenceToggle />");
     const toggle = read("components/admin/settings/AdminOpsSoundPreferenceToggle.tsx");
     expect(toggle).toContain('"/api/admin/me/notification-preferences"');
     expect(toggle).toContain("ADMIN_OPS_SOUND_PREFERENCE_CHANGED");

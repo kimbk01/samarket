@@ -85,7 +85,8 @@ function matches(f: CampaignRecipientFilter, r: CampaignRecipientRow): boolean {
   if (f === "quiet") return r.push === "quiet";
   if (f === "none") return r.push === "none";
   if (f === "opened") return r.opened_at != null;
-  if (f === "unread") return r.opened_at == null;
+  // 안 읽음 = 도착(알림함 저장 또는 푸시 도착)했는데 안 연 회원 (감사 E-3)
+  if (f === "unread") return r.opened_at == null && (r.inbox === "saved" || r.push === "ok");
   return true;
 }
 
@@ -225,7 +226,7 @@ export async function campaignResendUserIds(
   const rows = (await readCampaignDeliveries(svc, [occurrenceId])) as CampaignDeliveryLite[];
   const out: string[] = [];
   for (const [uid, o] of memberOutcomes(rows)) {
-    if (mode === "failed" ? !o.pushOk && o.pushFail : !o.opened) out.push(uid);
+    if (mode === "failed" ? !o.pushOk && o.pushFail : !o.opened && (o.inbox || o.pushOk)) out.push(uid);
   }
   return out;
 }

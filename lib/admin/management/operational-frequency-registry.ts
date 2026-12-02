@@ -183,7 +183,7 @@ const REGISTRY: readonly OperationalFrequencyEntry[] = [
     id: "notifications-settings",
     workspace: "NOTIFICATIONS",
     section: "config",
-    route: "/admin/settings/notifications",
+    route: "/admin/notifications/sounds",
     frequency: "CONFIGURATION",
     order: 10,
     purpose: "Notification sound / preference settings",

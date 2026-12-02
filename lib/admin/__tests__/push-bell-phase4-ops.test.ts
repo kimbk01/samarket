@@ -1,7 +1,7 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
 import { withCatalogCopy } from "@/lib/i18n/__tests__/support/source-with-catalog-copy";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   adminActionQueueIsNotNotificationDeliveryCopy,
   distributionBellLifecycleNotice,
@@ -27,18 +27,10 @@ const ROOT = process.cwd();
 const read = (path: string) => withCatalogCopy(readFileSync(`${ROOT}/${path}`, "utf8"));
 
 describe("Phase 4 — Push / Bell operational UX", () => {
-  it("keeps Push vs Bell as distinct operator channels", () => {
-    const hub = read(
-      "components/admin/platform-promotion/AdminPromotionNotificationsHubClient.tsx"
-    );
-    expect(hub).toContain('data-admin-promotion-channel="push"');
-    expect(hub).toContain('data-admin-promotion-channel="bell"');
-    expect(hub).toContain("data-admin-promotion-save-not-send");
-    expect(hub).toContain("휴대폰 시스템 알림으로 즉시 또는 예약 전달합니다.");
-    expect(hub).toContain("dibaY 앱 안의 알림함에 남겨");
-    expect(hub).toContain("data-admin-promotion-action-queue-note");
-    expect(hub).not.toMatch(/method:\s*[\"']POST[\"']/);
-    expect(hub).toContain(NOTIFICATIONS_SEND_HREF);
+  it("옛 「알림」 안내 화면(푸시/알림함 카드)은 삭제하고 알림 보내기로 보낸다 (알림 감사 2026-12-02 페이지 4)", () => {
+    expect(existsSync(`${ROOT}/components/admin/platform-promotion/AdminPromotionNotificationsHubClient.tsx`)).toBe(false);
+    const page = readFileSync(`${ROOT}/app/admin/platform-promotion/notifications/page.tsx`, "utf8");
+    expect(page).toContain('redirect("/admin/notifications")');
   });
 
   it("Action Queue is explicitly not Push/Bell delivery", () => {
@@ -163,11 +155,8 @@ describe("Phase 4 — Push / Bell operational UX", () => {
   });
 
   it("no new writer / no DB migration in Phase 4 surfaces", () => {
-    const hub = read(
-      "components/admin/platform-promotion/AdminPromotionNotificationsHubClient.tsx"
-    );
     const ownership = read("lib/admin/promotion-ownership-visibility.ts");
-    for (const src of [hub, ownership]) {
+    for (const src of [ownership]) {
       expect(src).not.toMatch(/CREATE TABLE|ALTER TABLE|auto_activate/);
       expect(src).not.toMatch(/createAdminNotificationCampaign\(/);
     }

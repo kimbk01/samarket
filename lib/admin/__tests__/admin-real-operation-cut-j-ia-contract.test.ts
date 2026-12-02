@@ -42,6 +42,7 @@ import {
   CUT_J_APP_ENTRY_V3_MOVED_LEAVES,
   CUT_J_APP_ENTRY_V3_SECTION,
   CUT_J_ADS_CONSOLE_REDIRECTED_PATHS,
+  CUT_J_NOTIFICATIONS_S1_REDIRECTED_PATHS,
   CUT_J_ADS_CONSOLE_ABSORBED_LEAVES,
   CUT_J_INFO_SHARE_ABSORBED_LEAVES,
   CUT_J_J_AMD_5_ADDED_STAFF_LEAF,
@@ -393,7 +394,7 @@ describe("CUT J IA separation hard lock", () => {
     const removedByPath = new Map<string, (typeof CUT_J_J_AMD_5_REMOVED_LEAVES)[number]>(
       CUT_J_J_AMD_5_REMOVED_LEAVES.map((r) => [r.path, r])
     );
-    const redirected = new Set<string>(CUT_J_ADS_CONSOLE_REDIRECTED_PATHS);
+    const redirected = new Set<string>([...CUT_J_ADS_CONSOLE_REDIRECTED_PATHS, ...CUT_J_NOTIFICATIONS_S1_REDIRECTED_PATHS]);
     const deletedV3 = new Set<string>(CUT_J_PLATFORM_V3_DELETED_LEAVES.map((d) => d.path));
     for (const old of ADMIN_MENU_PRE_J_AMD_5_LEAVES) {
       // 플랫폼 감사 v3 §7 (2026-12-02): 코드 삭제한 leaf — 메뉴·페이지가 없어야 한다
@@ -474,7 +475,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 마켓 재감사 v2 §5 (Owner 「구현 승인」 2026-12-02): 마켓 「채팅 신고」(거래 신고 탭으로) · 메신저 「마켓」(거래 채팅방 한 곳) = 155.
     // + DIPICK 감사 v2 남은 결함 (2026-12-02): 주문 고객 1 · 배달 시간 기준 1 = 157.
     // + telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」): 신고·제재 › 채팅 이용 제한 · 설정·점검 › 연락처 동기화 설정 = 159.
-    expect(leaves).toHaveLength(159);
+    // + 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 알림 › 발송 내역 · 자동 알림 현황 = 161.
+    expect(leaves).toHaveLength(161);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -492,7 +494,8 @@ describe("CUT J IA separation hard lock", () => {
     // − 마켓 재감사 v2 (2026-12-02): 채팅 신고 · 메신저 마켓 = 155
     // + 주문 고객 · 배달 시간 기준 = 157
     // + telRING SSOT (2026-12-02): 채팅 이용 제한 · 연락처 동기화 설정 = 159
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(159);
+    // + 알림 › 발송 내역 · 자동 알림 현황 (알림 감사 2026-12-02 1단계) = 161
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(161);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 

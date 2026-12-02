@@ -8,6 +8,7 @@
 
 import { isCustomerCenterContentPublishedNow } from "@/lib/notices/customer-center-content";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { DIBAY_SERVICE_BRAND_KO as BRAND_KO } from "@/lib/i18n/brand-display-ko";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
 
@@ -118,11 +119,12 @@ export function isCampaignSourcePickable(row: {
 
 /** 앱 화면 목적지 바로 고르기 — 서버 허용 경로 검사(`resolveApprovedMarketingLandingRoute`)를 통과하는 경로. */
 export const CAMPAIGN_APP_SCREEN_PRESETS: readonly { path: string; ko: string; en: string }[] = [
-  { path: "/", ko: B.HOME, en: B.HOME },
-  { path: "/market", ko: B.MARKET, en: B.MARKET },
-  { path: "/stores", ko: B.DIPICK, en: B.DIPICK },
-  { path: "/philife", ko: B.FEED, en: B.FEED },
-  { path: "/mypage", ko: B.MY, en: B.MY },
+  // 한국어는 앱과 같은 한국어 서비스 표시명(정보 공유·마켓) — 브랜드 SSOT `DIBAY_SERVICE_BRAND_KO` (알림 감사 2026-12-02 A-5).
+  { path: "/", ko: BRAND_KO.HOME, en: B.HOME },
+  { path: "/market", ko: BRAND_KO.MARKET, en: B.MARKET },
+  { path: "/stores", ko: BRAND_KO.DIPICK, en: B.DIPICK },
+  { path: "/philife", ko: BRAND_KO.FEED, en: B.FEED },
+  { path: "/mypage", ko: BRAND_KO.MY, en: B.MY },
 ];
 
 const ERROR_COPY: Record<string, { ko: string; en: string }> = {

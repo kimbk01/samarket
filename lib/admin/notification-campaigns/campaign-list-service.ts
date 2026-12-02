@@ -33,6 +33,11 @@ export type CampaignOpenedCounts = { push: number; in_app: number; capped: boole
  * 없음 = 그 밖(기기 없음 등 skipped), 열람 = opened 1건 이상.
  */
 export type CampaignMemberStats = {
+  /**
+   * 알림함 또는 푸시가 도착했는데 열지 않은 회원 — 「안 읽은 사람에게 다시」 대상 (알림 감사 2026-12-02 E-3:
+   * 대상 − 열람으로 세면 못 받은 회원(동의 없음·기기 없음)까지 들어가 다시 보내도 또 건너뜀).
+   */
+  reached_unopened?: number;
   target: number;
   inbox: number;
   push_ok: number;
@@ -108,6 +113,7 @@ export function memberStatsFromOutcomes(outcomes: Map<string, CampaignMemberOutc
     push_setting_off: 0,
     push_quiet: 0,
     opened: 0,
+    reached_unopened: 0,
   };
   for (const o of outcomes.values()) {
     s.target += 1;
@@ -119,6 +125,7 @@ export function memberStatsFromOutcomes(outcomes: Map<string, CampaignMemberOutc
     else if (o.quiet) s.push_quiet += 1;
     else s.push_none += 1;
     if (o.opened) s.opened += 1;
+    else if (o.inbox || o.pushOk) s.reached_unopened = (s.reached_unopened ?? 0) + 1;
   }
   return s;
 }
@@ -371,23 +378,24 @@ function applyListFilters(base: Builder, q: CampaignListQuery, withArchive: bool
 }
 
 /**
- * 분류 탭 — `campaignListKindOf` 와 같은 규칙 (Owner 결정 2026-11-02 「보낼 때 고른 분류」).
- * 고른 분류(target_payload.notice_category)가 있으면 그 값, 없는 과거 발송은 이벤트 연결 여부(platform_event_id).
+ * 분류 탭 — `campaignListKindOf` 와 같은 규칙 (알림 감사 2026-12-02 1단계 · 분류 4개).
+ * 고른 분류(target_payload.notice_category, 옛 event·marketing 포함)가 있으면 그 값, 없는 과거 발송은 저장 유형과 업데이트 글 여부.
  */
 export function applyKindFilter<B extends Builder>(b: B, kind: CampaignListQuery["type"]): B {
   if (!kind) return b;
-  if (kind === "event") {
+  if (kind === "benefit") return b.eq("type", "marketing") as B;
+  if (kind === "update") {
     return b
-      .eq("type", "marketing")
+      .eq("type", "system")
       .or(
-        "target_payload->>notice_category.eq.event,and(target_payload->>notice_category.is.null,target_payload->>platform_event_id.not.is.null)"
+        "target_payload->>notice_category.eq.update,and(target_payload->>notice_category.is.null,target_payload->>content_type.eq.update)"
       ) as B;
   }
-  if (kind === "marketing") {
+  if (kind === "system") {
     return b
-      .eq("type", "marketing")
+      .eq("type", "system")
       .or(
-        "target_payload->>notice_category.eq.marketing,and(target_payload->>notice_category.is.null,target_payload->>platform_event_id.is.null)"
+        "target_payload->>notice_category.eq.system,and(target_payload->>notice_category.is.null,or(target_payload->>content_type.is.null,target_payload->>content_type.neq.update))"
       ) as B;
   }
   return b.eq("type", kind) as B;

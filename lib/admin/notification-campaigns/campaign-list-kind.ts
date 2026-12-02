@@ -1,21 +1,38 @@
 /**
- * 푸시·알림 발송 분류 · 결과 — 서버 목록 조건과 관리자 화면이 같은 규칙을 쓴다 (클라이언트 안전, 순수 함수).
+ * 알림 보내기 분류 · 결과 — 서버 목록 조건과 관리자 화면이 같은 규칙을 쓴다 (클라이언트 안전, 순수 함수).
  *
- * 분류 (Owner 결정 2026-11-02 「보낼 때 고른 분류」): `target_payload.notice_category` 가 있으면 그 값.
- * 없는 과거 발송은 이전 규칙 — 마케팅 중 누르면 이벤트로 가는 알림(platform_event_id) = 이벤트.
- * `type` 은 그대로 3종(notice·system·marketing)이고, 이벤트는 type=marketing 의 한 분류다.
+ * 분류 4개 (알림 감사 2026-12-02 · Owner 「1단계 진행」) = 회원 앱 알림 설정 · 고객센터 게시판과 1:1:
+ * - notice(공지사항)·system(시스템 안내)·update(업데이트 내역) → 회원 설정 「공지·운영 알림」, 저장 유형 notice/system/system
+ * - benefit(혜택·이벤트) → 회원 설정 「혜택·이벤트 알림 받기」(직접 동의), 저장 유형 marketing
+ * 옛 분류 event·marketing(2026-11-02 「보낼 때 고른 분류」)은 저장값·동의·소리가 같아 benefit 으로 읽는다.
+ * 분류가 없는 과거 발송: marketing → benefit, system 중 업데이트 글(target_payload.content_type = update) → update.
  */
 
-export const CAMPAIGN_NOTICE_CATEGORIES = ["notice", "system", "event", "marketing"] as const;
+export const CAMPAIGN_NOTICE_CATEGORIES = ["notice", "system", "update", "benefit"] as const;
 export type CampaignNoticeCategory = (typeof CAMPAIGN_NOTICE_CATEGORIES)[number];
+
+/** 옛 저장값 → 지금 분류 (읽기 전용 호환). */
+const LEGACY_NOTICE_CATEGORY: Readonly<Record<string, CampaignNoticeCategory>> = {
+  event: "benefit",
+  marketing: "benefit",
+};
 
 export function isCampaignNoticeCategory(v: unknown): v is CampaignNoticeCategory {
   return typeof v === "string" && (CAMPAIGN_NOTICE_CATEGORIES as readonly string[]).includes(v);
 }
 
-/** 분류 → 저장 유형(type). 이벤트는 광고성이라 마케팅 유형. */
+/** 저장값(옛 값 포함)을 지금 분류로. 모르는 값은 null. */
+export function normalizeCampaignNoticeCategory(v: unknown): CampaignNoticeCategory | null {
+  if (isCampaignNoticeCategory(v)) return v;
+  if (typeof v === "string" && LEGACY_NOTICE_CATEGORY[v]) return LEGACY_NOTICE_CATEGORY[v];
+  return null;
+}
+
+/** 분류 → 저장 유형(type). 업데이트 내역은 시스템 유형, 혜택·이벤트는 광고성이라 마케팅 유형. */
 export function campaignTypeForNoticeCategory(cat: CampaignNoticeCategory): "notice" | "system" | "marketing" {
-  return cat === "event" ? "marketing" : cat;
+  if (cat === "benefit") return "marketing";
+  if (cat === "update") return "system";
+  return cat;
 }
 
 function payloadRecord(payload: unknown): Record<string, unknown> | null {
@@ -25,13 +42,11 @@ function payloadRecord(payload: unknown): Record<string, unknown> | null {
 export function campaignListKindOf(row: { type?: unknown; target_payload?: unknown }): CampaignNoticeCategory {
   const type = typeof row.type === "string" ? row.type : "";
   const p = payloadRecord(row.target_payload);
-  const stored = p?.notice_category;
-  if (isCampaignNoticeCategory(stored) && campaignTypeForNoticeCategory(stored) === type) return stored;
-  if (type === "marketing") {
-    const ev = typeof p?.platform_event_id === "string" ? p.platform_event_id.trim() : "";
-    return ev ? "event" : "marketing";
-  }
-  return type === "system" ? "system" : "notice";
+  const stored = normalizeCampaignNoticeCategory(p?.notice_category);
+  if (stored && campaignTypeForNoticeCategory(stored) === type) return stored;
+  if (type === "marketing") return "benefit";
+  if (type === "system") return p?.content_type === "update" ? "update" : "system";
+  return "notice";
 }
 
 /**
@@ -46,10 +61,11 @@ export function pickCampaignMetaKeys(
   const meta: Record<string, string> = {};
   if (!p) return { ok: true, meta };
   if (p.notice_category !== undefined && p.notice_category !== null && p.notice_category !== "") {
-    if (!isCampaignNoticeCategory(p.notice_category) || campaignTypeForNoticeCategory(p.notice_category) !== type) {
+    const cat = normalizeCampaignNoticeCategory(p.notice_category);
+    if (!cat || campaignTypeForNoticeCategory(cat) !== type) {
       return { ok: false, error: "invalid_notice_category" };
     }
-    meta.notice_category = p.notice_category;
+    meta.notice_category = cat;
   }
   if (typeof p.resend_of === "string" && /^[0-9a-f-]{36}$/i.test(p.resend_of.trim())) {
     meta.resend_of = p.resend_of.trim();
@@ -73,17 +89,18 @@ export type CampaignResultMemberStats =
 export type CampaignResultBadge =
   | "pending"
   | "repeating"
+  /** 푸시 실패가 1명이라도 있음 — 거르기 「푸시 실패 있음」과 같은 기준 */
   | "fail"
-  | "none"
+  /** 받을 회원 중 알림함·푸시를 못 받은 회원이 있음(동의 없음·설정 꺼짐·방해금지·기기 없음) — 실패 아님, 이유는 「받은 사람」 창 */
+  | "partial"
   | "ok"
-  /** 받는 사람 0명 회차 — 「전부 성공」 아님 (확정 설계 B-13) */
+  /** 받는 사람 0명 회차 — 「전부 도착」 아님 (확정 설계 B-13) */
   | "empty"
-  /** 알림함 전용 알림 — 푸시는 해당 없음 (B-13) */
-  | "inbox_only"
   | "status";
 
 /**
- * 「결과」 열 (시안 v3) — 발송 중 = 결과 집계 중 · 반복 진행 = 반복 진행 중 · 실패 있음 · 푸시 없음 있음 · 전부 성공.
+ * 「결과」 칸 (알림 감사 2026-12-02 1단계 — 「푸시 없음 있음」 폐지):
+ * 보내는 중 · 반복 중 · 받을 회원 없음 · 실패 있음(푸시 실패) · 일부 못 받음(실패 아닌 이유) · 전부 도착.
  * 아직 보내지 않은 알림(작성 중·예약·취소 등)은 상태 이름을 그대로 보여 준다(`status`).
  */
 export function campaignResultBadge(input: {
@@ -98,13 +115,12 @@ export function campaignResultBadge(input: {
   if (input.sendMode === "recurring" && (s === "active" || s === "paused")) return "repeating";
   if (s === "sent" || s === "partially_failed" || s === "failed") {
     if (!input.stats) return "pending";
-    if (input.stats.target === 0) return "empty";
-    if (input.channel === "in_app_only") {
-      const target = input.stats.target ?? 0;
-      return (input.stats.inbox ?? target) < target ? "fail" : "inbox_only";
-    }
+    const target = input.stats.target;
+    if (target === 0) return "empty";
+    const inboxShort = typeof target === "number" && (input.stats.inbox ?? target) < target;
+    if (input.channel === "in_app_only") return inboxShort ? "partial" : "ok";
     if (input.stats.push_fail > 0) return "fail";
-    if (input.stats.push_none > 0) return "none";
+    if (inboxShort || input.stats.push_none > 0) return "partial";
     return "ok";
   }
   return "status";

@@ -11,6 +11,10 @@
  * 회원 화면이 쓰는 키는 `catalog/admin-member-shared.ts` 에 있다(계약 테스트 `admin-catalog-member-split.test.ts`).
  */
 import { adminMessages } from "./catalog/admin";
+import { adminNotifS1CoreMessages } from "./catalog/admin-notif-s1-core";
+import { adminNotifS1HistoryMessages } from "./catalog/admin-notif-s1-history";
+import { adminNotifS1AutoMessages } from "./catalog/admin-notif-s1-auto";
+import { adminNotifS1SoundsMessages } from "./catalog/admin-notif-s1-sounds";
 import { adminOsLaunchMessages } from "./catalog/admin-os-launch";
 import { adminFinanceSsot19Messages } from "./catalog/admin-finance-ssot19";
 import { adminFinanceArchiveMessages } from "./catalog/admin-finance-archive";
@@ -140,6 +144,10 @@ const ADMIN_KO = {
   ...adminDeliveryAdsStage3Messages.ko,
   ...adminConsoleCoreMessages.ko,
   ...copyAdminMessages.ko,
+  ...adminNotifS1CoreMessages.ko,
+  ...adminNotifS1HistoryMessages.ko,
+  ...adminNotifS1AutoMessages.ko,
+  ...adminNotifS1SoundsMessages.ko,
   ...copyAdminL25JsxAMessages.ko,
   ...copyAdminL25JsxBMessages.ko,
   ...copyAdminL25CommunityAMessages.ko,
@@ -244,6 +252,10 @@ const ADMIN_EN = {
   ...copyAdminB4FinanceMessages.en,
   ...copyAdminB4Ops1Messages.en,
   ...copyAdminB4Ops2Messages.en,
+  ...adminNotifS1CoreMessages.en,
+  ...adminNotifS1HistoryMessages.en,
+  ...adminNotifS1AutoMessages.en,
+  ...adminNotifS1SoundsMessages.en,
 } as Record<string, string>;
 
 registerExtraMessages(ADMIN_KO, ADMIN_EN);

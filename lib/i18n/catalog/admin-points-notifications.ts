@@ -24,13 +24,13 @@ export const adminPointsNotificationsMessages = {
     admin_notif_label_body: "알림 메시지",
     admin_notif_content_id_required_hint:
       "notice/system/marketing 캠페인은 고객센터 콘텐츠를 연결하세요(알림 발송 CTA). 순수 transport 예외는 별도 증명 전 금지.",
-    admin_notif_section_linked_content: "A. 연결 원본",
+    admin_notif_section_linked_content: "연결한 글",
     admin_notif_btn_send_draft: "발송하기",
     admin_notif_send_confirm_title: "아래 내용으로 발송합니다. 발송 후에는 취소할 수 없습니다.",
     admin_notif_btn_send_confirm: "확인 후 발송",
     admin_notif_section_delivery_copy: "B. 알림 문구",
     admin_notif_section_delivery_images: "C. 알림 이미지",
-    admin_notif_section_send_policy: "D. 발송 정책",
+    admin_notif_section_send_policy: "보내기 설정",
     admin_notif_delivery_copy_help:
       "Push/Bell에 보이는 짧은 문구입니다. 게시판 원문은 연결된 콘텐츠입니다(자동 복사·축약 없음).",
     admin_notif_legacy_unbound_box:
@@ -66,8 +66,8 @@ export const adminPointsNotificationsMessages = {
     admin_notif_status_cancelled: "취소",
     admin_notif_label_channel: "발송 채널",
     admin_notif_channel_push_only: "푸시만",
-    admin_notif_channel_in_app_only: "인앱만",
-    admin_notif_channel_push_and_in_app: "푸시 + 인앱",
+    admin_notif_channel_in_app_only: "알림함만",
+    admin_notif_channel_push_and_in_app: "알림함 + 푸시",
     admin_notif_channel_test_only: "테스트 전용",
     admin_notif_label_push_image: "푸시 이미지",
     admin_notif_label_in_app_image: "인앱 이미지",
@@ -404,13 +404,13 @@ export const adminPointsNotificationsMessages = {
     admin_notif_label_body: "Notification message",
     admin_notif_content_id_required_hint:
       "Link Customer Center content for notice/system/marketing (via Send notification CTA). Pure-transport exception needs proven callers.",
-    admin_notif_section_linked_content: "A. Linked original",
+    admin_notif_section_linked_content: "Linked post",
     admin_notif_btn_send_draft: "Send",
     admin_notif_send_confirm_title: "This will be sent as shown. It cannot be undone after sending.",
     admin_notif_btn_send_confirm: "Confirm and send",
     admin_notif_section_delivery_copy: "B. Delivery copy",
     admin_notif_section_delivery_images: "C. Delivery images",
-    admin_notif_section_send_policy: "D. Send policy",
+    admin_notif_section_send_policy: "Send settings",
     admin_notif_delivery_copy_help:
       "Short Push/Bell copy. Board original is the linked content (no auto-copy or truncate).",
     admin_notif_legacy_unbound_box:
@@ -446,8 +446,8 @@ export const adminPointsNotificationsMessages = {
     admin_notif_status_cancelled: "Cancelled",
     admin_notif_label_channel: "Delivery channel",
     admin_notif_channel_push_only: "Push only",
-    admin_notif_channel_in_app_only: "In-app only",
-    admin_notif_channel_push_and_in_app: "Push + in-app",
+    admin_notif_channel_in_app_only: "Inbox only",
+    admin_notif_channel_push_and_in_app: "Inbox + push",
     admin_notif_channel_test_only: "Test only",
     admin_notif_label_push_image: "Push image",
     admin_notif_label_in_app_image: "In-app image",

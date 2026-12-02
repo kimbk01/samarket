@@ -50,9 +50,15 @@ function audioSrcMatches(audio: HTMLAudioElement, src: string): boolean {
 export function AdminNotificationSoundPreview({
   soundUrl,
   volume,
+  disabled = false,
+  compact = false,
 }: {
   soundUrl: string | null;
   volume: number;
+  /** 재생할 파일이 없는 행(기기 기본음·업로드 대기) — 버튼을 끈다. */
+  disabled?: boolean;
+  /** 표 칸 안 — ▶ 버튼만 (재생 시간 글자 숨김). */
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   const resolvedSrc = (soundUrl?.trim() || NOTIFICATION_SOUND_ASSET_PATH).trim();
@@ -193,6 +199,7 @@ export function AdminNotificationSoundPreview({
         variant="secondary"
         size="sm"
         onClick={() => void toggle()}
+        disabled={disabled && !playing}
         className="w-8 shrink-0 px-0"
         aria-label={playing ? t("common_pause") : t("common_play")}
       >
@@ -207,12 +214,16 @@ export function AdminNotificationSoundPreview({
           </svg>
         )}
       </AdminActionButton>
-      <span className="shrink-0 font-mono sam-text-helper tabular-nums text-sam-muted">
-        {formatTime(current)} / {fileDurationLabel}
-      </span>
-      <span className="sam-text-helper text-sam-muted">
-        ({t("admin_notif_sound_preview_max")} {maxLabel})
-      </span>
+      {compact ? null : (
+        <>
+          <span className="shrink-0 font-mono sam-text-helper tabular-nums text-sam-muted">
+            {formatTime(current)} / {fileDurationLabel}
+          </span>
+          <span className="sam-text-helper text-sam-muted">
+            ({t("admin_notif_sound_preview_max")} {maxLabel})
+          </span>
+        </>
+      )}
     </div>
   );
 }

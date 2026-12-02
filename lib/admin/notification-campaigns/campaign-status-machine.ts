@@ -261,7 +261,7 @@ export type CampaignListQuery = {
   res: CampaignResultFilter | null;
 };
 
-export const CAMPAIGN_LIST_KINDS = ["notice", "system", "event", "marketing"] as const;
+export const CAMPAIGN_LIST_KINDS = ["notice", "system", "update", "benefit"] as const;
 export type CampaignListKind = (typeof CAMPAIGN_LIST_KINDS)[number];
 
 function readPositiveInt(raw: string | null, fallback: number, max: number): number {
@@ -296,7 +296,9 @@ export function parseCampaignListQuery(sp: URLSearchParams): CampaignListQuery {
     if (!(CAMPAIGN_TAB_STATUSES[tab] as readonly string[]).includes(status)) status = null;
   }
   const typeRaw = sp.get("type")?.trim() ?? "";
-  const type = (CAMPAIGN_LIST_KINDS as readonly string[]).includes(typeRaw) ? (typeRaw as CampaignListKind) : null;
+  // 옛 분류 주소(?type=event · ?type=marketing)는 혜택·이벤트로 (알림 감사 2026-12-02 1단계).
+  const typeNorm = typeRaw === "event" || typeRaw === "marketing" ? "benefit" : typeRaw;
+  const type = (CAMPAIGN_LIST_KINDS as readonly string[]).includes(typeNorm) ? (typeNorm as CampaignListKind) : null;
   const qRaw = sp.get("q")?.trim() ?? "";
   const q = qRaw ? qRaw.slice(0, 80) : null;
   const audRaw = sp.get("aud")?.trim() ?? "";

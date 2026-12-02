@@ -113,11 +113,12 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     expect(findAdminMenuByKey(adminMenu, "ads-authority-placements")?.matchPaths).toContain("/admin/delivery-ads/inventory");
     expect(findAdminMenuByKey(adminMenu, "promotion-popup")).toBeUndefined();
     expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
-    expect(resolveActiveWorkspace("/admin/settings/notifications", "master").id).toBe(
+    // 알림 감사 2026-12-02 1단계: 알림음 = /admin/notifications/sounds (옛 주소는 시스템 「설정관리」 접두에 걸렸음 — 감사 2-1)
+    expect(resolveActiveWorkspace("/admin/notifications/sounds", "master").id).toBe(
       "notifications"
     );
     expect(findAdminMenuByKey(adminMenu, "settings-notifications")?.path).toBe(
-      "/admin/settings/notifications"
+      "/admin/notifications/sounds"
     );
   });
 

@@ -1,0 +1,135 @@
+/**
+ * 알림 1단계 — 알림음 화면의 탭(듣는 사람)·묶음·「적용」 칸 판정 (순수 함수, 표시 전용).
+ * 근거: docs/audit/admin-notifications-audit-2026-12-02.md 페이지 2 「휴대폰 반영(코드 판정)」 표.
+ * 재생·푸시 경로(`notification-sound-resolver`·`lib/push/**`·통화 코드)는 바꾸지 않는다 — 그 동작을 그대로 옮겨 적을 뿐이다.
+ *
+ * 코드 근거 (2026-12-02 재확인):
+ * - 앱 안: `resolveNotificationSoundFromSnapshot` — mapping.enabled=false → silent, use_device_default → device_default 자산(재생 주소 없음 → 무음).
+ * - Android 일반 알림: `buildNativeEventSoundEntries` — enabled 이고 dibay_custom/dibay_default 일 때만 음원 주소를 채널에 넣는다.
+ *   꺼짐·기기 기본음 → 주소 없음 → 기본 채널(기본음). 푸시 무음(soundMode silent)은 회원 설정에서만 나오고 관리자 「소리 켜기」와 무관.
+ * - iPhone 일반 알림: `apns-sender-impl.ts` `aps.sound = "default"` — 항상 기본음.
+ * - 통화: 웹 `call-feedback-sound.ts` (silent/꺼짐 → 무음, custom → 파일, default → 합성 벨) ·
+ *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
+ */
+import type { NotificationSoundDomain } from "@/lib/notifications/notification-sound-types";
+
+export const ADMIN_SOUND_TABS = ["member", "owner", "admin", "call"] as const;
+export type AdminSoundTab = (typeof ADMIN_SOUND_TABS)[number];
+
+export type AdminSoundGroup =
+  | "notice"
+  | "chat"
+  | "trade"
+  | "order"
+  | "community"
+  | "system"
+  | "owner_order"
+  | "owner_settlement"
+  | "admin_work"
+  | "call_voice"
+  | "call_video";
+
+export type AdminSoundEventLike = { domain: NotificationSoundDomain | string; audience: string };
+
+export function parseAdminSoundTab(raw: string | null | undefined): AdminSoundTab {
+  const v = String(raw ?? "").trim().toLowerCase();
+  return (ADMIN_SOUND_TABS as readonly string[]).includes(v) ? (v as AdminSoundTab) : "member";
+}
+
+/** domain call_voice/call_video → 통화, audience admin → 운영 관리자, audience owner → 매장 사장님, 나머지 → 회원 앱. */
+export function adminSoundTabForEvent(ev: AdminSoundEventLike): AdminSoundTab {
+  if (ev.domain === "call_voice" || ev.domain === "call_video") return "call";
+  if (ev.audience === "admin") return "admin";
+  if (ev.audience === "owner") return "owner";
+  return "member";
+}
+
+export function adminSoundGroupForEvent(ev: AdminSoundEventLike): AdminSoundGroup {
+  const tab = adminSoundTabForEvent(ev);
+  if (tab === "call") return ev.domain === "call_video" ? "call_video" : "call_voice";
+  if (tab === "admin") return "admin_work";
+  if (tab === "owner") return ev.domain === "settlement" ? "owner_settlement" : "owner_order";
+  switch (ev.domain) {
+    case "admin":
+      return "notice";
+    case "messenger_direct":
+    case "messenger_group":
+      return "chat";
+    case "trade":
+      return "trade";
+    case "delivery_user":
+      return "order";
+    case "community":
+      return "community";
+    default:
+      return "system";
+  }
+}
+
+/** 탭 안 묶음 순서 (회원 설정 화면 묶음 순서에 맞춤). */
+export const ADMIN_SOUND_GROUP_ORDER: Readonly<Record<AdminSoundTab, readonly AdminSoundGroup[]>> = {
+  member: ["notice", "chat", "trade", "order", "community", "system"],
+  owner: ["owner_order", "owner_settlement"],
+  admin: ["admin_work"],
+  call: ["call_voice", "call_video"],
+};
+
+export type AdminSoundSource = "device" | "dibay" | "custom";
+
+export type AdminSoundApplyValue =
+  | "on"
+  | "silent"
+  | "default"
+  | "device_default"
+  | "app_ring"
+  | "device_ring"
+  | "system_ring";
+
+export type AdminSoundApplyCell = {
+  app: AdminSoundApplyValue;
+  android: AdminSoundApplyValue;
+  iphone: AdminSoundApplyValue;
+};
+
+/** 「적용」 칸 — 앱 안 · Android · iPhone 에서 실제로 나는 소리. */
+export function adminSoundApplyCell(input: {
+  tab: AdminSoundTab;
+  enabled: boolean;
+  source: AdminSoundSource;
+}): AdminSoundApplyCell {
+  if (input.tab === "call") {
+    if (!input.enabled) return { app: "silent", android: "silent", iphone: "system_ring" };
+    if (input.source === "device") return { app: "app_ring", android: "device_ring", iphone: "system_ring" };
+    return { app: "on", android: "on", iphone: "system_ring" };
+  }
+  if (!input.enabled) return { app: "silent", android: "default", iphone: "default" };
+  if (input.source === "device") return { app: "silent", android: "device_default", iphone: "default" };
+  return { app: "on", android: "on", iphone: "default" };
+}
+
+/** 반복 칸 — 지금 반복이 실제로 쓰이는 행만 (통화 벨은 반복 미적용 — 감사 4절 표 마지막 줄). */
+export function adminSoundShowsRepeat(tab: AdminSoundTab, repeatAllowed: boolean): boolean {
+  return repeatAllowed && tab !== "call";
+}
+
+/**
+ * 화면에 보이는 소리 선택 — 「올린 파일」을 업로드 전에 눌러도 「DIBAY 기본음」으로 튀지 않게
+ * 업로드를 기다리는 상태(`awaitingUpload`)를 따로 둔다. 저장은 파일이 있어야 켜진다.
+ */
+export function adminSoundSelection(actual: AdminSoundSource, pendingCustom: boolean): {
+  shown: AdminSoundSource;
+  awaitingUpload: boolean;
+} {
+  const awaitingUpload = pendingCustom && actual !== "custom";
+  return { shown: awaitingUpload ? "custom" : actual, awaitingUpload };
+}
+
+/** 「현재 파일」 칸 — 기기 기본음을 고른 행은 이전 파일 이름이 아니라 「기기 기본음」, 미리듣기 없음. */
+export function adminSoundCurrentFile(input: {
+  actual: AdminSoundSource;
+  awaitingUpload: boolean;
+}): { kind: "device" | "awaiting" | "file"; canPreview: boolean } {
+  if (input.awaitingUpload) return { kind: "awaiting", canPreview: false };
+  if (input.actual === "device") return { kind: "device", canPreview: false };
+  return { kind: "file", canPreview: true };
+}

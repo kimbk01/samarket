@@ -199,8 +199,8 @@ export function AdminAppReleasesStatus() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-sam-fg">{t("admin_app_app_release_detect")}</h2>
         <div className="flex flex-wrap items-center gap-2">
-          {/* 감사 v3 6-6: 보낸 업데이트 알림 결과 = 알림 › 보낸 알림 › 업데이트 내역 (같은 출시 기록) */}
-          <Link href="/admin/notifications?view=update" className="text-[13px] font-semibold text-sam-primary hover:underline">
+          {/* 알림 감사 2026-12-02 페이지 5: 보낸 업데이트 알림 결과 = 알림 › 발송 내역 › 앱 업데이트 (같은 출시 기록) */}
+          <Link href="/admin/notifications/history?source=app_release" className="text-[13px] font-semibold text-sam-primary hover:underline">
             {t("admin_app_release_sent_results_link")}
           </Link>
           <AdminActionButton variant="secondary" disabled={busy != null} onClick={() => void runSync()}>

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { createNotificationEvent } from "@/lib/notifications/core/notification-event-repository";
 import { getNotificationEventDefinition } from "@/lib/notifications/core/notification-event-registry";
@@ -28,7 +29,9 @@ type TestBody = {
 };
 
 /**
- * V3-10: 단건 테스트 푸시 — 대량 발송과 같은 기준(관리자 누구나). 발송 시 감사 로그 1건.
+ * V3-10: 단건 시험 푸시. 발송 시 감사 로그 1건.
+ * 본인 외 회원에게 보내면 「알림 보내기」의 시험 발송과 같은 `manage` 권한이 필요하다
+ * (알림 1단계 · 감사 3-3 — `notification-campaigns/test-send/route.ts` 확정 설계 B-18 과 같은 검사).
  */
 export async function POST(req: NextRequest) {
   const perm = await requireAdminApiUser();
@@ -41,6 +44,10 @@ export async function POST(req: NextRequest) {
   const userId = typeof body.user_id === "string" ? body.user_id.trim() : "";
   if (!userId) {
     return NextResponse.json({ ok: false, error: "user_id_required" }, { status: 400 });
+  }
+  if (userId !== perm.userId) {
+    const gate = await requireAdminPermission("manage");
+    if (!gate.ok) return gate.response;
   }
 
   const title = typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 120) : await adminServerText("admin_api_push_test_title");

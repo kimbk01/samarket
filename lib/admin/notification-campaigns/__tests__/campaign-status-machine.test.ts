@@ -211,7 +211,9 @@ describe("ADM-05 list query parsing", () => {
     expect(parse("tab=archived&status=sent").status).toBe("sent");
   });
   it("type / q", () => {
-    expect(parse("type=marketing&q=%20hello%20").type).toBe("marketing");
+    // 옛 분류 주소 type=marketing = 혜택·이벤트 (알림 감사 2026-12-02 1단계)
+    expect(parse("type=marketing&q=%20hello%20").type).toBe("benefit");
+    expect(parse("type=benefit").type).toBe("benefit");
     expect(parse("type=marketing&q=%20hello%20").q).toBe("hello");
     expect(parse("type=evil").type).toBeNull();
     expect(parse(`q=${"x".repeat(200)}`).q?.length).toBe(80);

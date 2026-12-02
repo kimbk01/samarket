@@ -13,7 +13,6 @@ import { buildCustomerCenterBoardDetailPath } from "@/lib/notices/customer-cente
 import { isPlatformEventPubliclyAvailable } from "@/lib/platform-events/publication";
 import { buildPlatformEventDetailPath } from "@/lib/platform-events/types";
 import { DibayOverlayButton, DibayOverlayRoot } from "@/components/ui/dibay-overlay";
-import { notifChannelLabel } from "@/components/admin/points/admin-points-notifications-i18n";
 import { formatCampaignTime } from "@/lib/admin/notification-campaigns/campaign-action-confirm-copy";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -51,7 +50,7 @@ import {
   campaignTypeForNoticeCategory,
   type CampaignNoticeCategory,
 } from "@/lib/admin/notification-campaigns/campaign-list-kind";
-import { SoundModal, useCategorySoundLabel } from "@/components/admin/notifications/AdminSentNotificationPanels";
+import { useCategorySoundLabel } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
 
@@ -124,29 +123,58 @@ function newClientIdempotencyKey(): string {
 const fieldClass = "mt-1 w-full rounded-ui-rect border border-sam-border bg-sam-app px-2 py-2 text-sm";
 
 /** 분류별로 고를 수 있는 목적지 · 고객센터 게시판 — 서버 `validateOfficialCampaignSource` 와 같은 조합. */
+/**
+ * 분류 4개 = 고객센터 게시판 4개 = 회원 앱 알림 설정 (알림 감사 2026-12-02 1단계).
+ * 혜택·이벤트 = 옛 이벤트·마케팅(저장 유형 marketing · 직접 동의 회원만).
+ */
+const CATEGORY_ORDER: readonly CampaignNoticeCategory[] = ["notice", "system", "update", "benefit"];
 const CATEGORY_DESTINATIONS: Record<CampaignNoticeCategory, readonly CampaignDestination[]> = {
   notice: ["post", "app"],
   system: ["post"],
-  event: ["event", "post"],
-  marketing: ["post", "event", "app"],
+  update: ["post"],
+  benefit: ["event", "post", "app"],
 };
 const CATEGORY_BOARDS: Record<CampaignNoticeCategory, readonly string[]> = {
   notice: ["notice"],
-  system: ["system", "update"],
-  event: ["marketing"],
-  marketing: ["marketing"],
+  system: ["system"],
+  update: ["update"],
+  benefit: ["marketing"],
 };
-const CATEGORY_NEW_POST_TYPE: Record<CampaignNoticeCategory, "notice" | "system" | "marketing"> = {
+const CATEGORY_NEW_POST_TYPE: Record<CampaignNoticeCategory, "notice" | "system" | "update" | "marketing"> = {
   notice: "notice",
   system: "system",
-  event: "marketing",
-  marketing: "marketing",
+  update: "update",
+  benefit: "marketing",
 };
 const CATEGORY_LABEL: Record<CampaignNoticeCategory, MessageKey> = {
-  notice: "admin_notifications_kind_notice",
-  system: "admin_notifications_kind_system",
-  event: "admin_notifications_kind_event",
-  marketing: "admin_notifications_kind_marketing",
+  notice: "admin_notif_s1_cat_notice",
+  system: "admin_notif_s1_cat_system",
+  update: "admin_notif_s1_cat_update",
+  benefit: "admin_notif_s1_cat_benefit",
+};
+const CATEGORY_HINT: Record<CampaignNoticeCategory, MessageKey> = {
+  notice: "admin_notif_s1_cat_hint_notice",
+  system: "admin_notif_s1_cat_hint_system",
+  update: "admin_notif_s1_cat_hint_update",
+  benefit: "admin_notif_s1_cat_hint_benefit",
+};
+const CHANNEL_LABEL: Record<Channel, MessageKey> = {
+  push_and_in_app: "admin_notif_s1_channel_push_and_in_app",
+  in_app_only: "admin_notif_s1_channel_in_app_only",
+  push_only: "admin_notif_s1_channel_push_only",
+  test_only: "admin_notif_s1_channel_test_only",
+};
+const DESTINATION_LABEL: Record<"post" | "event" | "app", MessageKey> = {
+  post: "admin_notif_s1_dest_post",
+  event: "admin_notif_s1_dest_event",
+  app: "admin_notif_s1_dest_app",
+};
+const TARGET_LABEL: Record<string, MessageKey> = {
+  all: "admin_notif_s1_target_all",
+  selected_users: "admin_notif_s1_target_selected",
+  active_users: "admin_notif_s1_target_active",
+  region: "admin_notif_s1_target_region",
+  marketing_opt_in: "admin_notif_s1_target_opt_in",
 };
 
 const WEEKDAY_KEYS: readonly MessageKey[] = [
@@ -197,8 +225,6 @@ export function AdminNotificationCampaignCreatePage({
   const tx = (key: MessageKey, vars?: Record<string, unknown>) => translateBy(lang, key, vars);
 
   const [category, setCategory] = useState<CampaignNoticeCategory>("notice");
-  const [soundOpen, setSoundOpen] = useState(false);
-  const [soundReload, setSoundReload] = useState(0);
   /** ③ 받는 사람 — 알림함(전원) · 푸시(기기 있고 동의·설정 통과) 인원 */
   const [audienceCount, setAudienceCount] = useState<{ inbox: number; push: number; pushFailed: boolean } | null>(null);
   const [audienceRetry, setAudienceRetry] = useState(0);
@@ -210,6 +236,8 @@ export function AdminNotificationCampaignCreatePage({
   const [newPostOpen, setNewPostOpen] = useState(false);
   const [newPostBusy, setNewPostBusy] = useState(false);
   const [newPostError, setNewPostError] = useState<string | null>(null);
+  /** 「새 글 쓰기」로 숨김 상태로 만든 글 id — 보낼 때 게시, 보내기 실패 시 다시 숨김 (감사 A-3). */
+  const [hiddenNewPostId, setHiddenNewPostId] = useState<string | null>(null);
   const [post, setPost] = useState<PickedPost | null>(null);
   const [event, setEvent] = useState<PickedEvent | null>(null);
   const [appPath, setAppPath] = useState("");
@@ -265,7 +293,7 @@ export function AdminNotificationCampaignCreatePage({
       // 고객센터 글 상세의 「알림 보내기」로 열면 분류 = 그 글의 게시판
       if (opts?.categoryFromPost) {
         const ct = String(j.notice.content_type ?? "");
-        setCategory(ct === "system" || ct === "update" ? "system" : ct === "marketing" ? "marketing" : "notice");
+        setCategory(ct === "system" ? "system" : ct === "update" ? "update" : ct === "marketing" ? "benefit" : "notice");
       }
     } else setPost({ id, title: id, content_type: "notice" });
   };
@@ -292,8 +320,11 @@ export function AdminNotificationCampaignCreatePage({
       void loadPost(qNotice, { categoryFromPost: true });
     }
     const qCategory = searchParams.get("category")?.trim();
-    if (qCategory === "notice" || qCategory === "system" || qCategory === "event" || qCategory === "marketing") {
+    if (qCategory === "notice" || qCategory === "system" || qCategory === "update" || qCategory === "benefit") {
       setCategory(qCategory);
+    } else if (qCategory === "event" || qCategory === "marketing") {
+      // 옛 주소의 분류(이벤트·마케팅) = 혜택·이벤트
+      setCategory("benefit");
     }
     // 쿠폰 운영 「홍보 알림 만들기」 — 앱 안 주소로 바로 이동 (플랫폼 감사 v3 §3-3)
     const qDeeplink = searchParams.get("deeplink")?.trim();
@@ -420,7 +451,7 @@ export function AdminNotificationCampaignCreatePage({
     setCategory(next);
     if (!CATEGORY_DESTINATIONS[next].includes(destination)) setDestination(CATEGORY_DESTINATIONS[next][0]);
     if (post && !CATEGORY_BOARDS[next].includes(String(post.content_type ?? ""))) setPost(null);
-    if (next !== "event" && next !== "marketing") setEvent(null);
+    if (next !== "benefit") setEvent(null);
   };
 
   // ③ 받는 사람 인원 — 발송과 같은 대상 계산(audience-preview). 입력이 멈춘 뒤 1번 읽는다.
@@ -464,7 +495,7 @@ export function AdminNotificationCampaignCreatePage({
       window.clearTimeout(timer);
     };
   }, [type, targetType, channel, regionCode, audienceUserIdsKey, audienceRetry]);
-  const soundLabel = useCategorySoundLabel(category, lang === "ko", soundReload);
+  const soundLabel = useCategorySoundLabel(category, lang === "ko");
   const deeplink =
     destination === "post" && post
       ? buildCustomerCenterBoardDetailPath(parseCustomerCenterContentType(post.content_type, "notice"), post.id)
@@ -506,7 +537,7 @@ export function AdminNotificationCampaignCreatePage({
     scheduledAt,
   };
   const categoryMissing = !postFitsCategory
-    ? [{ id: "post" as const, ko: "분류와 같은 게시판의 글을 고르세요", en: "Choose a post from the matching board" }]
+    ? [{ id: "post" as const, ko: translateBy("ko", "admin_notif_s1_missing_board"), en: translateBy("en", "admin_notif_s1_missing_board") }]
     : [];
   const missingTest = [...categoryMissing, ...campaignCreateMissingForTest(formState)];
   const missingSend = [...categoryMissing, ...campaignCreateMissingForSend(formState)];
@@ -595,13 +626,45 @@ export function AdminNotificationCampaignCreatePage({
     return tx("admin_notifications_immediately");
   };
 
-  /** 확인창 이후 실행 — 새 알림: 생성 → (지금이면) 발송 · 수정: 저장 → (초안이면) 발송·예약. */
+  /** 「새 글 쓰기」로 숨겨 둔 글을 게시/다시 숨김 — 실제 보내기·예약은 게시된 글만 받는다(서버 발송 검사). */
+  const setHiddenPostActive = async (active: boolean): Promise<boolean> => {
+    if (!hiddenNewPostId) return true;
+    const res = await fetch(`/api/admin/app-notices/${encodeURIComponent(hiddenNewPostId)}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: active }),
+    });
+    const j = (await res.json().catch(() => ({}))) as { ok?: boolean };
+    return res.ok && j.ok !== false;
+  };
+
+  /** 확인창 이후 실행 — 숨긴 새 글은 보내기 직전 게시, 실패하면 다시 숨긴다(취소·실패 시 공개 글이 남지 않음). */
   const dispatch = async (reason: string | null) => {
+    if (hiddenNewPostId) {
+      if (!(await setHiddenPostActive(true))) {
+        setErr(tx("admin_notif_s1_publish_failed"));
+        return;
+      }
+      const ok = await dispatchInner(reason);
+      if (ok) {
+        setHiddenNewPostId(null);
+        setPost((p) => (p ? { ...p, is_active: true } : p));
+      } else {
+        await setHiddenPostActive(false);
+      }
+      return;
+    }
+    await dispatchInner(reason);
+  };
+
+  /** 새 알림: 생성 → (지금이면) 발송 · 수정: 저장 → (초안이면) 발송·예약. 성공하면 true. */
+  const dispatchInner = async (reason: string | null): Promise<boolean> => {
     if (editId) {
-      if (!(await patchCampaign(editId))) return;
+      if (!(await patchCampaign(editId))) return false;
       if (!editingLive) {
         if (sendMode === "immediate") {
-          if (!(await runCampaignSend(editId, null, reason))) return;
+          if (!(await runCampaignSend(editId, null, reason))) return false;
         } else {
           const ar = await fetch(`/api/admin/notification-campaigns/${encodeURIComponent(editId)}/actions`, {
             method: "POST",
@@ -612,12 +675,12 @@ export function AdminNotificationCampaignCreatePage({
           const aj = (await ar.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (!ar.ok || !aj?.ok) {
             setErr(errorFrom(aj));
-            return;
+            return false;
           }
         }
       }
       router.push(`${detailBase}/${editId}`);
-      return;
+      return true;
     }
     const createKey = newClientIdempotencyKey();
     const res = await fetch("/api/admin/notification-campaigns", {
@@ -629,12 +692,12 @@ export function AdminNotificationCampaignCreatePage({
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; id?: string; occurrence_id?: string | null; error?: string };
     if (!res.ok || !j.ok || !j.id) {
       setErr(errorFrom(j));
-      return;
+      return false;
     }
     if (sendMode === "immediate" && !(await runCampaignSend(j.id, j.occurrence_id ?? null, reason))) {
       // 캠페인은 만들어졌다 — 같은 버튼으로 다시 만들지 않도록 막고 상세로 안내한다.
       setCreatedUnsentId(j.id);
-      return;
+      return false;
     }
     if (embedded) {
       embedded.onDone({
@@ -647,9 +710,10 @@ export function AdminNotificationCampaignCreatePage({
               ? tx("admin_notifications_scheduled")
               : tx("admin_notifications_repeat_started"),
       });
-      return;
+      return true;
     }
     router.push(`${detailBase}/${j.id}`);
+    return true;
   };
 
   /**
@@ -661,7 +725,7 @@ export function AdminNotificationCampaignCreatePage({
     setInfo(null);
     if (!sendReady || busy) return;
     const ko = lang === "ko";
-    const who = targetOption ? (ko ? targetOption.ko : targetOption.en) : targetType;
+    const who = targetOption ? targetOption.label : targetType;
     // Owner 2026-10-30: 발송 확인은 「전송하시겠습니까?」 1회 (대상 수 재입력·사유 없음) = 저장 등급.
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
@@ -797,32 +861,28 @@ export function AdminNotificationCampaignCreatePage({
     setInAppImageOverride(null);
   };
 
+  // 보내기 버튼 = 실제 받는 인원(알림함 기준). 혜택·이벤트는 「동의한 회원 N명」 (감사 A-1).
   const sendLabel = editingLive
     ? safeT("admin_campaign_cms_btn_save_changes")
     : sendMode === "scheduled"
-      ? t("admin_notif_btn_confirm_schedule")
+      ? tx("admin_notif_s1_schedule_confirm")
       : sendMode === "recurring"
-        ? t("admin_notif_btn_start_recurring")
-        : targetType === "all"
-          ? t("admin_notif_btn_send_all_members")
-          : t("admin_notif_btn_send_now");
+        ? tx("admin_notif_s1_start_repeat")
+        : audienceCount && !audienceCount.pushFailed
+          ? tx(type === "marketing" ? "admin_notif_s1_send_to_n_consent" : "admin_notif_s1_send_to_n", {
+              n: formatAdminNumber(audienceCount.inbox),
+            })
+          : tx("admin_notif_s1_send_now");
 
-  const destinationOptions: { id: CampaignDestination; ko: string; en: string }[] = [
-    { id: "post", ko: "고객센터 글", en: "Customer Center post" },
-    { id: "event", ko: "이벤트", en: "Event" },
-    { id: "app", ko: "앱 화면", en: "App screen" },
-  ];
-  const allTargetOptions: { value: string; ko: string; en: string }[] = [
-    { value: "all", ko: "전체 회원", en: "All members" },
-    { value: "selected_users", ko: "회원 지정", en: "Specific members" },
-    { value: "active_users", ko: "최근 30일 활동 회원", en: "Active in last 30 days" },
-    { value: "region", ko: "지역", en: "Region" },
-  ];
-  const targetOptions = scope ? allTargetOptions.filter((o) => scope.allowedTargets.includes(o.value)) : allTargetOptions;
-  // 「광고 수신 동의 회원」 대상은 새 작성에서 뺐다 (동의는 푸시 판정에서만 · Owner 2026-11-03). 예전 알림 수정 때만 보인다.
-  if (targetType === "marketing_opt_in") {
-    targetOptions.push({ value: "marketing_opt_in", ko: "광고 수신 동의 회원", en: "Marketing opt-in members" });
-  }
+  const destinationOptions: { id: CampaignDestination; label: string }[] = (["post", "event", "app"] as const).map((id) => ({
+    id,
+    label: tx(DESTINATION_LABEL[id]),
+  }));
+  const allTargetValues = ["all", "selected_users", "active_users", "region"];
+  const targetValues = scope ? allTargetValues.filter((v) => scope.allowedTargets.includes(v)) : [...allTargetValues];
+  // 「광고 수신 동의 회원」 대상은 새 작성에서 뺐다 (동의는 발송 판정에서 · Owner 2026-11-03). 예전 알림 수정 때만 보인다.
+  if (targetType === "marketing_opt_in") targetValues.push("marketing_opt_in");
+  const targetOptions = targetValues.map((value) => ({ value, label: TARGET_LABEL[value] ? tx(TARGET_LABEL[value]) : value }));
   const targetOption = targetOptions.find((o) => o.value === targetType);
   const weekdays = WEEKDAY_KEYS.map((key) => tx(key));
   const blocked = busy || Boolean(createdUnsentId) || Boolean(editBlocked);
@@ -865,24 +925,170 @@ export function AdminNotificationCampaignCreatePage({
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0 space-y-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4">
-          {/* ⓪ 분류 */}
+          {/* ① 분류 — 고객센터 게시판·회원 앱 알림 설정과 같은 4개 (알림 감사 2026-12-02 1단계) */}
           <div className="space-y-2" data-admin-notif-category={category}>
-            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notifications_category")}</h2>
+            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notif_s1_step_category")}</h2>
             <div className="flex flex-wrap gap-2">
-              {(["notice", "system", "event", "marketing"] as const).map((c) => (
+              {CATEGORY_ORDER.map((c) => (
                 <AdminChipButton key={c} selected={category === c} disabled={editingLive} onClick={() => chooseCategory(c)}>
                   {tx(CATEGORY_LABEL[c])}
                 </AdminChipButton>
               ))}
             </div>
-            <p className="text-xs text-sam-muted">
-              {tx("admin_notifications_appears_under_same_category_tab_each")}
+            <p className="text-xs text-sam-muted" data-admin-notif-category-hint>
+              {tx(CATEGORY_HINT[category])}
             </p>
           </div>
 
-          {/* ① 내용 */}
+          {/* ② 누르면 열 화면 */}
+          <div className="space-y-3" data-admin-notif-destination={destination}>
+            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notif_s1_step_destination")}</h2>
+            <div className="flex flex-wrap gap-2">
+              {destinationOptions.filter((o) => allowedDestinations.includes(o.id)).map((o) => (
+                <AdminChipButton
+                  key={o.id}
+                  selected={destination === o.id}
+                  disabled={editingLive}
+                  onClick={() => setDestination(o.id)}
+                >
+                  {o.label}
+                </AdminChipButton>
+              ))}
+            </div>
+            {destination === "inbox" ? (
+              <p className="text-xs text-sam-warning" data-admin-notif-inbox-retired>
+                {tx("admin_notifications_notification_detail_retired_choose_or_write")}
+              </p>
+            ) : null}
+            {destination === "post" ? (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                {post ? (
+                  <span className="text-sam-fg">
+                    {BOARD_LABEL[parseCustomerCenterContentType(post.content_type, "notice")][lang]} · {post.title}
+                    {post.is_active === false ? (
+                      <span className="text-sam-warning">
+                        {" "}
+                        · {hiddenNewPostId === post.id ? tx("admin_notif_s1_post_hidden_badge") : tx("admin_notifications_hidden")}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : null}
+                {!editingLive ? (
+                  <AdminActionButton variant="secondary" size="sm" onClick={() => void openPicker("post")}>
+                    {post ? tx("admin_notifications_change") : tx("admin_notifications_choose_post")}
+                  </AdminActionButton>
+                ) : null}
+                {!editingLive ? (
+                  <AdminActionButton
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setNewPostError(null);
+                      setNewPostOpen((v) => !v);
+                    }}
+                    data-admin-notif-new-post
+                  >
+                    {tx("admin_notifications_write_new_post")}
+                  </AdminActionButton>
+                ) : null}
+              </div>
+            ) : null}
+            {destination === "post" && newPostOpen && !editingLive ? (
+              <div className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-surface-muted p-3 text-sm" data-admin-notif-new-post-panel>
+                <p className="text-xs text-sam-muted">
+                  {tx("admin_notifications_creates_customer_center_post_from_title")}
+                </p>
+                <p className="text-xs text-sam-muted" data-admin-notif-new-post-hidden-note>
+                  {tx("admin_notif_s1_new_post_hidden")}
+                </p>
+                <p className="text-xs text-sam-fg">
+                  {tx("admin_notifications_board")}: <b>{BOARD_LABEL[newPostType][lang]}</b>
+                </p>
+                {newPostError ? <p className="text-xs text-sam-danger">{newPostError}</p> : null}
+                <AdminActionButton
+                  size="sm"
+                  disabled={newPostBusy || !title.trim() || !body.trim()}
+                  onClick={async () => {
+                    setNewPostBusy(true);
+                    setNewPostError(null);
+                    try {
+                      const hero = (inAppImageOverride ?? imageUrl).trim();
+                      const res = await fetch("/api/admin/app-notices", {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          title: title.trim(),
+                          body: body.trim(),
+                          content_type: newPostType,
+                          hero_image_url: hero.startsWith("https://") ? hero : null,
+                          // 감사 A-3 — 숨김으로 만들고 보낼 때 게시(취소·실패 시 공개 글이 남지 않음)
+                          is_active: false,
+                        }),
+                      });
+                      const j = (await res.json().catch(() => ({}))) as {
+                        ok?: boolean;
+                        error?: string;
+                        notice?: PickedPost;
+                      };
+                      if (!res.ok || !j.ok || !j.notice) {
+                        setNewPostError(tx("admin_notifications_could_not_create_post") + (j.error ? ` (${j.error})` : ""));
+                        return;
+                      }
+                      setPost({
+                        id: String(j.notice.id),
+                        title: String(j.notice.title ?? ""),
+                        content_type: String(j.notice.content_type ?? newPostType),
+                        is_active: j.notice.is_active ?? false,
+                        hero_image_url: j.notice.hero_image_url ?? null,
+                      });
+                      setHiddenNewPostId(String(j.notice.id));
+                      setNewPostOpen(false);
+                    } finally {
+                      setNewPostBusy(false);
+                    }
+                  }}
+                >
+                  {newPostBusy ? tx("admin_notifications_creating") : tx("admin_notifications_create_post_and_use_it")}
+                </AdminActionButton>
+              </div>
+            ) : null}
+            {destination === "event" ? (
+              <div className="space-y-1 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  {event ? <span className="text-sam-fg">{event.title}</span> : null}
+                  {!editingLive ? (
+                    <AdminActionButton variant="secondary" size="sm" onClick={() => void openPicker("event")}>
+                      {event ? tx("admin_notifications_change_2") : tx("admin_notifications_choose_event")}
+                    </AdminActionButton>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {destination === "app" ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  {CAMPAIGN_APP_SCREEN_PRESETS.map((p) => (
+                    <AdminChipButton key={p.path} selected={appPath === p.path} disabled={editingLive} onClick={() => setAppPath(p.path)}>
+                      {lang === "ko" ? p.ko : p.en}
+                    </AdminChipButton>
+                  ))}
+                </div>
+                <input
+                  value={appPath}
+                  onChange={(e) => setAppPath(e.target.value)}
+                  disabled={editingLive}
+                  placeholder={tx("admin_notifications_or_type_in_app_path_e")}
+                  className={fieldClass}
+                />
+              </div>
+            ) : null}
+          </div>
+
+
+          {/* ③ 내용 */}
           <div className="space-y-3">
-            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notifications_message")}</h2>
+            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notif_s1_step_content")}</h2>
             <label className="block text-sm">
               <span className="text-sam-muted">{tx("admin_notifications_title")}</span>
               <input
@@ -947,208 +1153,23 @@ export function AdminNotificationCampaignCreatePage({
             </div>
           </div>
 
-          {/* ② 누르면 열 화면 */}
-          <div className="space-y-3" data-admin-notif-destination={destination}>
-            <h2 className="text-sm font-semibold text-sam-fg">{tx("admin_notifications_opens_on_tap")}</h2>
-            <div className="flex flex-wrap gap-2">
-              {destinationOptions.filter((o) => allowedDestinations.includes(o.id)).map((o) => (
-                <AdminChipButton
-                  key={o.id}
-                  selected={destination === o.id}
-                  disabled={editingLive}
-                  onClick={() => setDestination(o.id)}
-                >
-                  {lang === "ko" ? o.ko : o.en}
-                </AdminChipButton>
-              ))}
-            </div>
-            {destination === "inbox" ? (
-              <p className="text-xs text-sam-warning" data-admin-notif-inbox-retired>
-                {tx("admin_notifications_notification_detail_retired_choose_or_write")}
-              </p>
-            ) : null}
-            {destination === "post" ? (
-              <div className="flex flex-wrap items-center gap-2 text-sm">
-                {post ? (
-                  <span className="text-sam-fg">
-                    {BOARD_LABEL[parseCustomerCenterContentType(post.content_type, "notice")][lang]} · {post.title}
-                    {post.is_active === false ? <span className="text-sam-warning"> · {tx("admin_notifications_hidden")}</span> : null}
-                  </span>
-                ) : null}
-                {!editingLive ? (
-                  <AdminActionButton variant="secondary" size="sm" onClick={() => void openPicker("post")}>
-                    {post ? tx("admin_notifications_change") : tx("admin_notifications_choose_post")}
-                  </AdminActionButton>
-                ) : null}
-                {!editingLive ? (
-                  <AdminActionButton
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setNewPostError(null);
-                      setNewPostOpen((v) => !v);
-                    }}
-                    data-admin-notif-new-post
-                  >
-                    {tx("admin_notifications_write_new_post")}
-                  </AdminActionButton>
-                ) : null}
-              </div>
-            ) : null}
-            {destination === "post" && newPostOpen && !editingLive ? (
-              <div className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-surface-muted p-3 text-sm" data-admin-notif-new-post-panel>
-                <p className="text-xs text-sam-muted">
-                  {tx("admin_notifications_creates_customer_center_post_from_title")}
-                </p>
-                <p className="text-xs text-sam-fg">
-                  {tx("admin_notifications_board")}: <b>{BOARD_LABEL[newPostType][lang]}</b>
-                </p>
-                {newPostError ? <p className="text-xs text-sam-danger">{newPostError}</p> : null}
-                <AdminActionButton
-                  size="sm"
-                  disabled={newPostBusy || !title.trim() || !body.trim()}
-                  onClick={async () => {
-                    setNewPostBusy(true);
-                    setNewPostError(null);
-                    try {
-                      const hero = (inAppImageOverride ?? imageUrl).trim();
-                      const res = await fetch("/api/admin/app-notices", {
-                        method: "POST",
-                        credentials: "include",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          title: title.trim(),
-                          body: body.trim(),
-                          content_type: newPostType,
-                          hero_image_url: hero.startsWith("https://") ? hero : null,
-                        }),
-                      });
-                      const j = (await res.json().catch(() => ({}))) as {
-                        ok?: boolean;
-                        error?: string;
-                        notice?: PickedPost;
-                      };
-                      if (!res.ok || !j.ok || !j.notice) {
-                        setNewPostError(tx("admin_notifications_could_not_create_post") + (j.error ? ` (${j.error})` : ""));
-                        return;
-                      }
-                      setPost({
-                        id: String(j.notice.id),
-                        title: String(j.notice.title ?? ""),
-                        content_type: String(j.notice.content_type ?? newPostType),
-                        is_active: j.notice.is_active ?? true,
-                        hero_image_url: j.notice.hero_image_url ?? null,
-                      });
-                      setNewPostOpen(false);
-                    } finally {
-                      setNewPostBusy(false);
-                    }
-                  }}
-                >
-                  {newPostBusy ? tx("admin_notifications_creating") : tx("admin_notifications_create_post_and_use_it")}
-                </AdminActionButton>
-              </div>
-            ) : null}
-            {destination === "event" ? (
-              <div className="space-y-1 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  {event ? <span className="text-sam-fg">{event.title}</span> : null}
-                  {!editingLive ? (
-                    <AdminActionButton variant="secondary" size="sm" onClick={() => void openPicker("event")}>
-                      {event ? tx("admin_notifications_change_2") : tx("admin_notifications_choose_event")}
-                    </AdminActionButton>
-                  ) : null}
-                </div>
-                <p className="text-xs text-sam-muted">{tx("admin_notifications_inbox_everyone_push_members_who_opted")}</p>
-              </div>
-            ) : null}
-            {destination === "app" ? (
-              <div className="space-y-2">
-                <div className="flex flex-wrap gap-2">
-                  {CAMPAIGN_APP_SCREEN_PRESETS.map((p) => (
-                    <AdminChipButton key={p.path} selected={appPath === p.path} disabled={editingLive} onClick={() => setAppPath(p.path)}>
-                      {lang === "ko" ? p.ko : p.en}
-                    </AdminChipButton>
-                  ))}
-                </div>
-                <input
-                  value={appPath}
-                  onChange={(e) => setAppPath(e.target.value)}
-                  disabled={editingLive}
-                  placeholder={tx("admin_notifications_or_type_in_app_path_e")}
-                  className={fieldClass}
-                />
-              </div>
-            ) : null}
-          </div>
-
-          {/* ③ 받는 사람 · ④ 시점 */}
+          {/* ④ 받는 사람 */}
           {scope?.targetNotice ? (
             <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-xs text-sam-fg" data-admin-notif-scope-notice="1">
               {scope.targetNotice}
             </p>
           ) : null}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-3">
             <label className="block text-sm">
-              <span className="font-semibold text-sam-fg">{tx("admin_notifications_recipients_3")}</span>
+              <span className="font-semibold text-sam-fg">{tx("admin_notif_s1_step_target")}</span>
               <select value={targetType} onChange={(e) => setTargetType(e.target.value)} className={fieldClass}>
                 {targetOptions.map((o) => (
                   <option key={o.value} value={o.value}>
-                    {lang === "ko" ? o.ko : o.en}
+                    {o.label}
                   </option>
                 ))}
               </select>
             </label>
-            <div className="space-y-1 text-sm">
-              <span className="font-semibold text-sam-fg">{tx("admin_notifications_when_2")}</span>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {sendModes.map((mode) => (
-                  <AdminChipButton key={mode} selected={sendMode === mode} disabled={!sendModeAllowed(mode)} onClick={() => setSendMode(mode)}>
-                    {mode === "immediate" ? tx("admin_notifications_now") : mode === "scheduled" ? tx("admin_notifications_schedule") : tx("admin_notifications_repeat_2")}
-                  </AdminChipButton>
-                ))}
-              </div>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-sam-fg" data-admin-notif-kind="1">
-            <span>
-              {tx("admin_notifications_recipients_2")}:{" "}
-              <b data-admin-notif-audience-count>
-                {audienceCount == null
-                  ? tx("admin_notifications_counting")
-                  : audienceCount.pushFailed
-                    ? tx("admin_notifications_audience_push_count_failed", { v: formatAdminNumber(audienceCount.inbox) })
-                    : tx(
-                        type === "marketing"
-                          ? "admin_notifications_audience_inbox_push_opted_in"
-                          : "admin_notifications_audience_inbox_push",
-                        { inbox: formatAdminNumber(audienceCount.inbox), push: formatAdminNumber(audienceCount.push) }
-                      )}
-              </b>
-              {audienceCount?.pushFailed ? (
-                <AdminActionButton
-                  variant="secondary"
-                  size="sm"
-                  className="ml-2"
-                  onClick={() => setAudienceRetry((n) => n + 1)}
-                >
-                  {tx("admin_notifications_refresh")}
-                </AdminActionButton>
-              ) : null}
-            </span>
-            <span className="flex items-center gap-2" data-admin-notif-sound>
-              {tx("admin_notifications_sound")}: <b>{soundLabel ?? "—"}</b>
-              <AdminActionButton variant="secondary" size="sm" onClick={() => setSoundOpen(true)}>
-                {tx("admin_notifications_change_sound")}
-              </AdminActionButton>
-            </span>
-          </div>
-          {type === "marketing" ? (
-            <p className="text-xs text-sam-muted">
-              {tx("admin_notifications_benefits_events_inbox_for_everyone_push")}
-            </p>
-          ) : null}
-
           {targetType === "selected_users" ? (
             <label className="block text-sm">
               <span className="text-sam-muted">
@@ -1170,6 +1191,34 @@ export function AdminNotificationCampaignCreatePage({
               <AdminCampaignRegionLguSelect value={regionCode} onChange={setRegionCode} fieldClass={fieldClass} />
             </div>
           ) : null}
+          </div>
+
+          {/* ⑤ 전달 방법 — 접힌 고급 설정에서 꺼냄 (감사 A-4) */}
+          <div className="space-y-1 text-sm" data-admin-notif-channel={channel}>
+            <span className="font-semibold text-sam-fg">{tx("admin_notif_s1_step_channel")}</span>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {/* 「푸시만」은 새 작성에서 뺐다(재감사 B-2) — 예전 push_only 알림 수정 때만 보인다. */}
+              {(channel === "push_only"
+                ? (["push_and_in_app", "push_only", "in_app_only"] as const)
+                : (["push_and_in_app", "in_app_only"] as const)
+              ).map((c) => (
+                <AdminChipButton key={c} selected={channel === c} disabled={editingLive} onClick={() => setChannel(c)}>
+                  {tx(CHANNEL_LABEL[c])}
+                </AdminChipButton>
+              ))}
+            </div>
+          </div>
+
+          {/* ⑥ 보내는 때 */}
+          <div className="space-y-3 text-sm">
+            <span className="font-semibold text-sam-fg">{tx("admin_notif_s1_step_when")}</span>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {sendModes.map((mode) => (
+                <AdminChipButton key={mode} selected={sendMode === mode} disabled={!sendModeAllowed(mode)} onClick={() => setSendMode(mode)}>
+                  {mode === "immediate" ? tx("admin_notifications_now") : mode === "scheduled" ? tx("admin_notifications_schedule") : tx("admin_notifications_repeat_2")}
+                </AdminChipButton>
+              ))}
+            </div>
           {sendMode === "scheduled" ? (
             <label className="block text-sm">
               <span className="text-sam-muted">{tx("admin_notifications_scheduled_time_pht")}</span>
@@ -1212,24 +1261,47 @@ export function AdminNotificationCampaignCreatePage({
               </div>
             </div>
           ) : null}
+          </div>
+
+          {/* 받는 사람 수 · 알림음 (알림음은 「알림 › 알림음」 한 곳에서만 바꾼다 — 감사 B-3) */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-sam-fg" data-admin-notif-kind="1">
+            <span>
+              {tx("admin_notifications_recipients_2")}:{" "}
+              <b data-admin-notif-audience-count>
+                {audienceCount == null
+                  ? tx("admin_notifications_counting")
+                  : audienceCount.pushFailed
+                    ? tx("admin_notifications_audience_push_count_failed", { v: formatAdminNumber(audienceCount.inbox) })
+                    : tx(
+                        type === "marketing"
+                          ? "admin_notifications_audience_inbox_push_opted_in"
+                          : "admin_notifications_audience_inbox_push",
+                        { inbox: formatAdminNumber(audienceCount.inbox), push: formatAdminNumber(audienceCount.push) }
+                      )}
+              </b>
+              {audienceCount?.pushFailed ? (
+                <AdminActionButton
+                  variant="secondary"
+                  size="sm"
+                  className="ml-2"
+                  onClick={() => setAudienceRetry((n) => n + 1)}
+                >
+                  {tx("admin_notifications_refresh")}
+                </AdminActionButton>
+              ) : null}
+            </span>
+            <span className="flex items-center gap-2" data-admin-notif-sound>
+              {tx("admin_notifications_sound")}: <b>{soundLabel ?? "—"}</b>
+              <Link href="/admin/notifications/sounds?tab=member" className="text-signature hover:underline" data-admin-notif-sound-link>
+                {tx("admin_notif_s1_sound_link")} →
+              </Link>
+            </span>
+          </div>
 
           <details className="rounded-ui-rect border border-sam-border-soft p-3 text-sm">
-            <summary className="cursor-pointer text-sam-muted">{tx("admin_notifications_advanced_channel_test_recipients")}</summary>
-            <div className="mt-3 space-y-4">
-              <div className="space-y-1">
-                <span className="text-sam-muted">{t("admin_notif_label_channel")}</span>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {/* 「푸시만」은 새 작성에서 뺐다(재감사 B-2) — 예전 push_only 알림 수정 때만 보인다. */}
-                  {(channel === "push_only"
-                    ? (["push_and_in_app", "push_only", "in_app_only"] as const)
-                    : (["push_and_in_app", "in_app_only"] as const)
-                  ).map((c) => (
-                    <AdminChipButton key={c} selected={channel === c} onClick={() => setChannel(c)}>
-                      {t(`admin_notif_channel_${c}`)}
-                    </AdminChipButton>
-                  ))}
-                </div>
-              </div>
+            <summary className="cursor-pointer text-sam-muted">{tx("admin_notif_s1_test_extra_summary")}</summary>
+            <div className="mt-3 space-y-2">
+              <p className="text-xs text-sam-muted">{tx("admin_notif_s1_test_note")}</p>
               <label className="block">
                 <span className="text-sam-muted">{tx("admin_notifications_extra_test_recipient_ids_my_account")}</span>
                 <textarea value={extraTestIds} onChange={(e) => setExtraTestIds(e.target.value)} rows={2} className={`${fieldClass} font-mono text-xs`} />
@@ -1300,7 +1372,7 @@ export function AdminNotificationCampaignCreatePage({
               </>
             ) : null}
             <p className="text-xs text-sam-meta">
-              {targetOption ? (lang === "ko" ? targetOption.ko : targetOption.en) : targetType} · {notifChannelLabel(t, channel)} · {timeLabel()}
+              {targetOption ? targetOption.label : targetType} · {tx(CHANNEL_LABEL[channel])} · {timeLabel()}
             </p>
           </div>
 
@@ -1435,8 +1507,12 @@ export function AdminNotificationCampaignCreatePage({
                   {(picker === "post" ? pickerPosts.length : pickerEvents.length) === 0 ? (
                     <li className="py-6 text-center text-xs text-sam-muted">
                       {picker === "post"
-                        ? tx("admin_notifications_no_published_posts_use_notification_detail")
-                        : tx("admin_notifications_no_live_events")}
+                        ? tx("admin_notif_s1_no_posts", {
+                            board: CATEGORY_BOARDS[category]
+                              .map((b) => BOARD_LABEL[parseCustomerCenterContentType(b, "notice")][lang])
+                              .join("·"),
+                          })
+                        : tx("admin_notif_s1_no_events")}
                     </li>
                   ) : null}
                 </ul>
@@ -1445,16 +1521,6 @@ export function AdminNotificationCampaignCreatePage({
           </div>
         </DibayOverlayRoot>
       ) : null}
-      <SoundModal
-        kind={soundOpen ? category : null}
-        ko={lang === "ko"}
-        onClose={() => setSoundOpen(false)}
-        onDone={(m) => {
-          setSoundOpen(false);
-          setSoundReload((n) => n + 1);
-          setInfo(m);
-        }}
-      />
     </div>
   );
 }

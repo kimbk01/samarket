@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>알림 메뉴 시안 v2</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 운영 어드민에서 측정한 값 (2026-12-02 15:01 PHT, getComputedStyle) */
+:root{
+ --green:#0B421A; --side-on-bg:rgba(234,199,132,.22); --side-on:#EAC784;
+ --line:#D0D7E2; --line-soft:#E6EAF0; --page:#F4F6F9; --surface:#fff;
+ --fg:#1F2937; --text:#362415; --muted:#667085; --blue:#1D4ED8; --blue-soft:#E4EAFA;
+ --btn:#111827; --ok:#15803D; --ok-soft:#E8F5EC; --bad:#B42318; --bad-soft:#FDECEA; --warn:#A15C07; --warn-soft:#FEF6E7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#FFFCFC;color:var(--text);font:14px/1.5 "Pretendard Variable","Noto Sans KR","Apple SD Gothic Neo",system-ui,sans-serif}
+.doc{max-width:1280px;margin:0 auto;padding:24px 16px 64px}
+.doc>h1{font-size:22px;margin:0 0 4px;color:var(--fg)}
+.lead{color:var(--muted);font-size:13px;margin:0 0 8px}
+.sec{margin:40px 0 10px;padding-top:14px;border-top:2px solid var(--green)}
+.sec h2{font-size:18px;margin:0;color:var(--fg)}
+.sec p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.chg{margin:8px 0 0;padding:10px 12px;background:#fff;border:1px solid var(--line);border-left:3px solid var(--green);border-radius:4px;font-size:13px}
+.chg b{color:var(--fg)}.chg ul{margin:4px 0 0 18px;padding:0}
+/* 어드민 셸 */
+.shell{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--page);margin-top:12px}
+.hd{background:#fff;border-bottom:1px solid var(--line)}
+.hd1{display:flex;align-items:center;gap:8px;height:48px;padding:0 12px}
+.logo{font-weight:700;color:var(--fg);white-space:nowrap}
+.search{flex:1;max-width:420px;height:32px;border:1px solid var(--line);border-radius:4px;padding:0 10px;color:#98A2B3;font-size:13px;display:flex;align-items:center}
+.sbtn{height:32px;border:1px solid var(--line);border-radius:4px;padding:0 10px;font-size:13px;display:flex;align-items:center;background:#fff}
+.time{font-size:12px;color:var(--fg);font-weight:600;white-space:nowrap;margin-left:auto}
+.ico{width:32px;height:32px;border:1px solid var(--line);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px}
+.acct{border:1px solid var(--line);border-radius:4px;padding:6px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.hd2{display:flex;gap:2px;padding:0 8px 6px;overflow-x:auto}
+.hd2 span{font-size:13px;font-weight:600;color:var(--fg);padding:8px 12px;border-radius:4px;white-space:nowrap}
+.hd2 span.on{background:var(--blue-soft);color:var(--blue);font-weight:700}
+.body{display:flex;min-height:420px}
+.side{width:200px;flex:none;background:var(--green);color:#fff;padding:10px 8px}
+.side .t{font-size:13px;font-weight:700;color:var(--side-on);padding:6px 8px 10px;border-bottom:1px solid rgba(255,255,255,.16);margin-bottom:8px}
+.side a{display:block;font-size:13px;padding:8px;border-radius:4px;color:#fff;text-decoration:none;margin-bottom:2px}
+.side a.on{background:var(--side-on-bg);color:var(--side-on);font-weight:600}
+.side a .new{font-size:10px;margin-left:4px;color:#9fe3b0}
+.side .ft{font-size:11px;color:rgba(255,255,255,.6);margin-top:24px;padding:0 8px}
+.col{flex:1;min-width:0;display:flex;flex-direction:column}
+.crumb{background:#fff;border-bottom:1px solid var(--line);padding:9px 16px;font-size:12px;color:var(--muted)}
+.crumb b{color:var(--fg)}
+.main{padding:16px;flex:1;min-width:0}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+.ph h3{font-size:20px;font-weight:600;color:var(--fg);margin:0}
+.desc{font-size:13px;color:var(--muted);margin:0 0 10px}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 12px;border-radius:4px;background:var(--btn);color:#fff;font-weight:600;font-size:14px;white-space:nowrap}
+.btn2{display:inline-flex;align-items:center;height:32px;padding:0 10px;border-radius:4px;background:#fff;border:1px solid var(--line);color:var(--fg);font-weight:600;font-size:13px;white-space:nowrap}
+.btn2.sm{height:28px;font-size:12px;padding:0 8px}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 12px;overflow-x:auto}
+.tabs span{height:40px;display:flex;align-items:center;padding:0 12px;font-size:14px;font-weight:500;color:var(--muted);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs span.on{color:var(--fg);font-weight:600;border-bottom-color:var(--blue)}
+.tabs i{font-style:normal;font-size:12px;background:#EEF1F5;border-radius:10px;padding:0 7px;margin-left:6px;color:var(--muted)}
+.filter{background:#fff;border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted)}
+.f .in{height:32px;min-width:110px;border:1px solid var(--line);border-radius:4px;padding:0 8px;display:flex;align-items:center;font-size:13px;color:var(--fg);background:#fff}
+.f .in.w{min-width:220px;color:#98A2B3}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px}
+.card+.card{margin-top:12px}
+.card .ch{padding:10px 14px;border-bottom:1px solid var(--line-soft);font-weight:600;color:var(--fg);font-size:14px;display:flex;justify-content:space-between;align-items:center}
+.card .cb{padding:12px 14px}
+.tw{background:#fff;border:1px solid var(--line);border-radius:4px;overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-size:12px;font-weight:700;color:var(--muted);text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;background:#FAFBFC}
+td{font-size:14px;font-weight:500;color:var(--text);padding:11px 12px;border-bottom:1px solid var(--line-soft);vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+td .sub{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+.empty{background:#fff;border:1px solid var(--line);border-radius:4px;padding:28px;text-align:center;color:var(--muted);font-size:13px}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px;white-space:nowrap}
+.k1{background:#EAF0FD;color:#1D4ED8}.k2{background:#EDF7F0;color:#0B6B2A}.k3{background:#F3EEFC;color:#6B3FC2}.k4{background:#FEF3E6;color:#A15C07}
+.bd{display:inline-block;font-size:12px;padding:1px 7px;border:1px solid;border-radius:4px;white-space:nowrap}
+.ok{color:var(--ok);background:var(--ok-soft);border-color:#9AD3AE}.bad{color:var(--bad);background:var(--bad-soft);border-color:#F2B8B2}.warn{color:var(--warn);background:var(--warn-soft);border-color:#F3D19E}.mute{color:var(--muted);background:#F2F4F7;border-color:var(--line)}
+.pag{display:flex;justify-content:flex-end;gap:6px;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}
+.pag span{border:1px solid var(--line);border-radius:4px;padding:4px 9px;background:#fff}
+.pag span.on{border-color:var(--blue);color:var(--blue)}
+/* 창 */
+.modalwrap{background:rgba(17,24,39,.45);padding:24px;display:flex;justify-content:center}
+.modal{background:#fff;border-radius:12px;width:100%;max-width:980px;overflow:hidden}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line-soft);font-size:18px;font-weight:700;color:var(--fg)}
+.mb{display:grid;grid-template-columns:1.35fr 1fr;gap:14px;padding:14px 18px}
+.box{border:1px solid var(--line);border-radius:4px;padding:12px}
+.lab{font-size:13px;font-weight:700;color:var(--fg);margin:12px 0 6px}
+.lab:first-child{margin-top:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg span{border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;background:#fff;color:var(--fg)}
+.seg span.on{border-color:var(--blue);background:var(--blue-soft);color:var(--blue);font-weight:600}
+.inp{border:1px solid var(--line);border-radius:4px;padding:8px 10px;font-size:13px;color:#98A2B3;background:#FFFCFA}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+.hint b{color:var(--fg)}
+.note{font-size:12px;border-radius:4px;padding:8px 10px;margin-top:8px}
+.note.ok{background:var(--ok-soft);color:#0B6B2A;border:1px solid #CDE9D6}
+.prev{border:1px solid var(--line);border-radius:4px;padding:10px;background:#FFFCF7;font-size:12px}
+.prev b{display:block;font-size:13px;color:var(--fg)}
+.sw{display:inline-block;width:34px;height:20px;border-radius:10px;background:var(--green);position:relative;vertical-align:middle}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff}
+.sw.off{background:#C9CFD8}.sw.off:after{right:auto;left:2px}
+.ap{font-size:12px;white-space:nowrap;color:var(--muted)}
+.ap .y{color:var(--ok);font-weight:600}.ap .x{color:var(--warn);font-weight:600}
+.grp td{background:#FAFBFC;font-size:12px;font-weight:700;color:var(--green);padding:7px 12px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ev{font-size:11px;color:var(--muted);margin-top:6px}
+@media(max-width:860px){.side{display:none}.mb,.split{grid-template-columns:1fr}.hd1 .search,.hd1 .time{display:none}}
+</style>
+</head>
+<body><div class="doc">
+<h1>어드민 「알림」 시안 v2</h1>
+<p class="lead">운영 어드민 화면 틀(머리줄·위쪽 메뉴·초록 사이드바·위치 표시·탭·표)을 운영 화면에서 잰 값 그대로 썼습니다. 숫자·파일 이름·인원은 모두 2026-12-02 15:00 PHT 운영 DB·운영 화면의 실제 값입니다. 시험 발송은 오늘 삭제해서 「보낸 알림」은 0건입니다.</p>
+<p class="lead">감사 문서: <code>docs/audit/admin-notifications-audit-2026-12-02.md</code> · 지금 화면 캡처: <code>docs/audit/admin-notifications-2026-12-02/</code></p>
+
+<!-- ===================== 1 ===================== -->
+<div class="sec"><h2>① 알림 › 알림 보내기 — 목록</h2><p>지금 「푸시·알림 발송」(캡처 01·02) 자리.</p></div>
+<div class="shell">
+ <div class="hd"><div class="hd1"><span class="logo">dibaY 관리자</span><span class="search">회원 닉네임·ID 또는 주문번호</span><span class="sbtn">조회</span><span class="time">2026-12-02 (수) 15:00 PHT</span><span class="ico">▣</span><span class="ico">🔔</span><span class="ico">✉</span><span class="acct">메인관리자 Master ▾</span></div>
+ <div class="hd2"><span>운영 홈</span><span>회원·권한</span><span>DIPICK</span><span>마켓</span><span>정보 공유</span><span>telRING</span><span>결제·정산</span><span>광고·배너</span><span>플랫폼 운영</span><span>고객지원</span><span class="on">알림</span><span>시스템</span></div></div>
+ <div class="body">
+  <div class="side"><div class="t">알림</div><a class="on">알림 보내기</a><a>발송 내역 <span class="new">새</span></a><a>자동 알림 현황 <span class="new">새</span></a><a>알림음</a><a>푸시 기기</a><div class="ft">MASTER</div></div>
+  <div class="col"><div class="crumb">알림 / <b>알림 보내기</b></div>
+   <div class="main">
+    <div class="ph"><h3>알림 보내기</h3><span class="btn">알림 보내기</span></div>
+    <p class="desc">관리자가 회원에게 직접 보내는 알림입니다. 분류는 회원 앱 「알림 설정」과 고객센터 게시판과 같습니다.</p>
+    <div class="tabs"><span class="on">전체<i>0</i></span><span>공지사항<i>0</i></span><span>시스템 안내<i>0</i></span><span>업데이트 내역<i>0</i></span><span>혜택·이벤트<i>0</i></span></div>
+    <div class="tabs" style="margin-top:-6px"><span class="on">보낸 알림<i>0</i></span><span>예약·반복<i>0</i></span><span>작성 중<i>0</i></span><span>삭제한 알림<i>0</i></span></div>
+    <div class="filter"><div class="f">결과<span class="in">전체 ▾</span></div><div class="f">받는 사람<span class="in">전체 ▾</span></div><div class="f">검색어<span class="in w">제목</span></div><span class="btn2">조회</span><span class="btn2">초기화</span></div>
+    <div class="tw"><table><thead><tr><th>보낸 시각</th><th>분류</th><th>제목 · 연결 글</th><th>받는 사람</th><th class="n">받을 회원</th><th class="n">알림함 도착</th><th class="n">푸시 도착</th><th class="n">열어 본 회원</th><th>결과</th><th></th></tr></thead>
+     <tbody><tr><td colspan="10" style="text-align:center;color:var(--muted);padding:28px">보낸 알림이 없습니다.</td></tr></tbody></table></div>
+    <div class="pag">전체 0건 <span>이전</span><span class="on">1</span><span>다음</span><span>20건 ▾</span></div>
+   </div></div>
+ </div>
+</div>
+<div class="chg"><b>바뀌는 점</b><ul>
+ <li>분류 탭 = 회원 설정·게시판과 1:1. 공지사항·시스템 안내·업데이트 내역 → 회원 「공지·운영 알림」, 혜택·이벤트 → 회원 「혜택·이벤트 알림 받기」. 「이벤트」「마케팅」(저장값·동의·소리가 같음)은 「혜택·이벤트」 하나로 합칩니다.</li>
+ <li>자동 결과 탭(업데이트 내역 자동 안내·매장 알림)은 빼서 「발송 내역」 「자동 알림 현황」으로 옮깁니다.</li>
+ <li>표는 16칸에서 9칸으로 줄입니다. 「푸시 없음 있음」 배지를 없애고, 못 받은 이유는 「받은 사람」 창에서 봅니다.</li>
+</ul></div>
+<p class="lead" style="margin-top:8px">보낸 알림이 있을 때 한 줄의 모양(칸·배지 견본 — 숫자 자리는 비워 둠):</p>
+<div class="tw"><table><thead><tr><th>보낸 시각</th><th>분류</th><th>제목 · 연결 글</th><th>받는 사람</th><th class="n">받을 회원</th><th class="n">알림함 도착</th><th class="n">푸시 도착</th><th class="n">열어 본 회원</th><th>결과</th><th></th></tr></thead>
+<tbody>
+<tr><td>MM-DD HH:mm</td><td><span class="chip k1">공지사항</span></td><td>(제목)<span class="sub">공지사항 · (연결 글 제목)</span></td><td>전체 회원</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="bd ok">전부 도착</span></td><td><span class="btn2 sm">받은 사람</span></td></tr>
+<tr><td>MM-DD HH:mm</td><td><span class="chip k4">혜택·이벤트</span></td><td>(제목)<span class="sub">이벤트 · (이벤트 제목)</span></td><td>동의한 회원</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="bd warn">일부 못 받음</span></td><td><span class="btn2 sm">받은 사람</span></td></tr>
+<tr><td>매주 월 09:00</td><td><span class="chip k2">시스템 안내</span></td><td>(제목)<span class="sub">다음 MM-DD 09:00</span></td><td>전체 회원</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td><span class="bd mute">반복 중</span></td><td><span class="btn2 sm">반복 설정</span></td></tr>
+</tbody></table></div>
+
+<!-- ===================== 2 ===================== -->
+<div class="sec"><h2>② 알림 보내기 — 작성 창 (혜택·이벤트를 고른 상태)</h2><p>지금 창(캡처 03·04·05) 자리. 인원은 운영 창에서 잰 실제 값(공지·시스템 = 알림함 153명·푸시 72명, 혜택·이벤트 = 알림함 69명·푸시 52명).</p></div>
+<div class="modalwrap"><div class="modal">
+ <div class="mh">알림 보내기 <span style="font-size:16px;color:var(--muted)">✕</span></div>
+ <div class="mb">
+  <div class="box">
+   <div class="lab">① 분류</div>
+   <div class="seg"><span>공지사항</span><span>시스템 안내</span><span>업데이트 내역</span><span class="on">혜택·이벤트</span></div>
+   <div class="hint">혜택·이벤트 = 광고성 알림. 회원 앱 「혜택·이벤트 알림 받기」를 켠 회원에게만 알림함·푸시가 갑니다.</div>
+   <div class="lab">② 누르면 열 화면</div>
+   <div class="seg"><span class="on">이벤트</span><span>혜택·이벤트 글</span><span>앱 화면</span></div>
+   <div style="display:flex;gap:6px;margin-top:8px"><span class="btn2">이벤트 고르기</span></div>
+   <div class="hint">게시 중인 이벤트 0건 · 혜택·이벤트 글 0건 — 먼저 「플랫폼 운영 › 이벤트」 또는 「공지관리」에서 게시하세요.</div>
+   <div class="lab">③ 내용</div>
+   <div class="inp">제목 (50자)</div><div class="hint" style="text-align:right">0/50</div>
+   <div class="inp" style="height:64px">메시지 (120자)</div><div class="hint" style="text-align:right">0/120</div>
+   <div style="display:flex;gap:8px;align-items:center"><span class="btn2">이미지 올리기</span><span class="hint" style="margin:0">JPG·PNG·WEBP, 2MB 이하 · 휴대폰 알림과 알림함에 함께 보입니다.</span></div>
+   <div class="split" style="margin-top:4px">
+    <div><div class="lab">④ 받는 사람</div><div class="seg"><span class="on">전체</span><span>회원 지정</span><span>최근 30일 활동</span><span>지역</span></div></div>
+    <div><div class="lab">⑤ 전달 방법</div><div class="seg"><span class="on">알림함 + 푸시</span><span>알림함만</span></div></div>
+   </div>
+   <div class="lab">⑥ 보내는 때</div>
+   <div class="seg"><span class="on">지금</span><span>예약</span><span>반복</span></div>
+  </div>
+  <div>
+   <div class="box">
+    <div class="lab">받는 사람</div>
+    <div style="font-size:15px;font-weight:700;color:var(--fg)">알림함 69명 · 푸시 52명</div>
+    <div class="hint">혜택·이벤트 수신에 동의한 회원 69명 중 푸시를 받을 기기가 있는 회원 52명</div>
+    <div class="lab">알림음</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px"><span>혜택·이벤트 알림 · <b>admin notices.MP3</b></span><span class="btn2 sm">알림음에서 바꾸기 →</span></div>
+    <div class="lab">미리보기 — 휴대폰 알림</div>
+    <div class="prev"><b>DIBAY</b>(제목)<br>(메시지)</div>
+    <div class="lab">미리보기 — 알림함 줄</div>
+    <div class="prev"><b>혜택·이벤트</b>(제목) · 방금</div>
+   </div>
+   <div class="box" style="margin-top:10px">
+    <div class="hint" style="color:var(--bad);margin:0 0 8px">· 제목을 입력하세요 · 메시지를 입력하세요 · 열 이벤트를 고르세요</div>
+    <span class="btn" style="width:100%;justify-content:center;background:#C9CFD8">동의한 회원 69명에게 보내기</span>
+    <span class="btn2" style="width:100%;justify-content:center;margin-top:8px">내 폰으로 시험 (동의와 상관없이 나에게만)</span>
+   </div>
+  </div>
+ </div>
+</div></div>
+<div class="chg"><b>바뀌는 점 (지금 창의 결함과 짝)</b><ul>
+ <li>A-1: 「알림함은 전원」 안내를 지우고, 실제 동작 「동의한 회원에게만 알림함·푸시」 하나로 맞춥니다. 버튼에도 인원을 씁니다.</li>
+ <li>A-2·A-3: 「「알림 내용 보기」로 보내세요」를 지우고, 연결할 글·이벤트가 없을 때 어디서 게시하는지 알려 줍니다. 「새 글 쓰기」로 쓴 글은 발송이 끝난 뒤 게시합니다.</li>
+ <li>A-4: 전달 방법을 접힌 「고급 설정」에서 ⑤로 꺼냅니다. A-5: 인앱·캠페인·발송/전송 대신 알림함·푸시·보내기로 통일합니다.</li>
+ <li>A-6: 「내 폰으로 시험」은 동의와 상관없이 본인에게 도착합니다. B-1~B-3: 알림음 바꾸기 창은 없애고 「알림음」 화면 한 곳에서만 바꿉니다.</li>
+</ul></div>
+
+<!-- ===================== 3 ===================== -->
+<div class="sec"><h2>③ 알림 › 발송 내역 (새 화면)</h2><p>운영이 보낸 알림을 출처와 상관없이 한 목록으로. 아래 줄은 운영 DB의 실제 업데이트 안내 기록입니다.</p></div>
+<div class="shell">
+ <div class="hd"><div class="hd1"><span class="logo">dibaY 관리자</span><span class="search">회원 닉네임·ID 또는 주문번호</span><span class="sbtn">조회</span><span class="time">2026-12-02 (수) 15:00 PHT</span><span class="ico">▣</span><span class="ico">🔔</span><span class="ico">✉</span><span class="acct">메인관리자 Master ▾</span></div>
+ <div class="hd2"><span>운영 홈</span><span>회원·권한</span><span>DIPICK</span><span>마켓</span><span>정보 공유</span><span>telRING</span><span>결제·정산</span><span>광고·배너</span><span>플랫폼 운영</span><span>고객지원</span><span class="on">알림</span><span>시스템</span></div></div>
+ <div class="body">
+  <div class="side"><div class="t">알림</div><a>알림 보내기</a><a class="on">발송 내역</a><a>자동 알림 현황</a><a>알림음</a><a>푸시 기기</a><div class="ft">MASTER</div></div>
+  <div class="col"><div class="crumb">알림 / <b>발송 내역</b></div>
+   <div class="main">
+    <div class="ph"><h3>발송 내역</h3></div>
+    <p class="desc">알림 보내기 · 이벤트 노출 · 앱 업데이트 안내 · 매장 공지 · 시험 푸시로 나간 알림을 모두 모았습니다.</p>
+    <div class="tabs"><span class="on">전체</span><span>직접 보냄<i>0</i></span><span>이벤트<i>0</i></span><span>앱 업데이트<i>14</i></span><span>매장 공지<i>0</i></span><span>시험 푸시</span></div>
+    <div class="tw"><table><thead><tr><th>첫 발송 (PHT)</th><th>출처</th><th>내용</th><th>받는 사람</th><th class="n">받은 회원</th><th class="n">읽음</th><th class="n">푸시 도착</th><th>결과 보기</th></tr></thead>
+    <tbody>
+     <tr><td>12-01 19:29</td><td><span class="chip k2">앱 업데이트</span></td><td>DIBAY (100) · Android<span class="sub">출시 기록 없음 — 「앱 버전·업데이트」에 없는 버전</span></td><td>옛 버전 회원</td><td class="n">5</td><td class="n">3</td><td class="n">—</td><td><span class="btn2 sm">받은 사람</span></td></tr>
+     <tr><td>11-30 21:11</td><td><span class="chip k2">앱 업데이트</span></td><td>DIBAY (95) · Android<span class="sub">출시 기록 없음</span></td><td>옛 버전 회원</td><td class="n">4</td><td class="n">4</td><td class="n">—</td><td><span class="btn2 sm">받은 사람</span></td></tr>
+     <tr><td>11-17 08:00</td><td><span class="chip k2">앱 업데이트</span></td><td>DIBAY iOS 1.2.3 ~ 1.3.1<span class="sub">옛 기록 90건에 버전 번호가 없어 9번의 출시가 한 줄로 합쳐짐 — 단계 2부터 버전별 한 줄</span></td><td>옛 버전 회원</td><td class="n">90</td><td class="n">53</td><td class="n">—</td><td><span class="btn2 sm">받은 사람</span></td></tr>
+    </tbody></table></div>
+    <p class="ev">실제 값: 운영 업데이트 내역 탭(캡처 06). 「푸시 도착」은 지금 화면이 「없음(자동 안내)」로 고정해 보여 주지만, DB에는 최근 30일 업데이트 안내 푸시 도착 62건이 있습니다(C-1). 시안에서는 실제 기록을 표시하고, 위 「—」 자리에 들어갑니다.</p>
+   </div></div>
+ </div>
+</div>
+<div class="chg"><b>바뀌는 점</b><ul>
+ <li>발송 경로 5곳(직접 보내기·이벤트 노출 설정·앱 버전 발송 확정·매장 공지·시험 푸시)의 결과를 한 곳에서 봅니다(페이지 5).</li>
+ <li>이벤트 1건이 「푸시만」「알림함만」 두 줄로 나오던 것(5-1)을 한 줄로 합칩니다. 「앱 버전·업데이트」의 「보낸 결과 보기 →」 링크는 여기로 바꿉니다.</li>
+</ul></div>
+
+<!-- ===================== 4 ===================== -->
+<div class="sec"><h2>④ 알림 › 자동 알림 현황 (새 화면)</h2><p>서비스가 자동으로 보내는 알림 항목 54개(알림 항목 SSOT: 회원 37 · 사장님 13 · 관리자 4). 아래 숫자는 운영 DB 최근 30일 실제 값입니다.</p></div>
+<div class="shell">
+ <div class="hd"><div class="hd1"><span class="logo">dibaY 관리자</span><span class="search">회원 닉네임·ID 또는 주문번호</span><span class="sbtn">조회</span><span class="time">2026-12-02 (수) 15:00 PHT</span><span class="ico">▣</span><span class="ico">🔔</span><span class="ico">✉</span><span class="acct">메인관리자 Master ▾</span></div>
+ <div class="hd2"><span>운영 홈</span><span>회원·권한</span><span>DIPICK</span><span>마켓</span><span>정보 공유</span><span>telRING</span><span>결제·정산</span><span>광고·배너</span><span>플랫폼 운영</span><span>고객지원</span><span class="on">알림</span><span>시스템</span></div></div>
+ <div class="body">
+  <div class="side"><div class="t">알림</div><a>알림 보내기</a><a>발송 내역</a><a class="on">자동 알림 현황</a><a>알림음</a><a>푸시 기기</a><div class="ft">MASTER</div></div>
+  <div class="col"><div class="crumb">알림 / <b>자동 알림 현황</b></div>
+   <div class="main">
+    <div class="ph"><h3>자동 알림 현황</h3><div style="display:flex;gap:6px"><span class="btn2">최근 7일</span><span class="btn2" style="border-color:var(--blue);color:var(--blue)">최근 30일</span><span class="btn2">최근 90일</span></div></div>
+    <p class="desc">주문·채팅·거래·커뮤니티 등에서 자동으로 나간 알림입니다. 여기서는 보내지 않습니다. 회원이 끄는 곳은 「회원 설정」 칸에 적었습니다.</p>
+    <div class="tabs"><span class="on">회원<i>37</i></span><span>매장 사장님<i>13</i></span><span>운영 관리자<i>4</i></span></div>
+    <div class="tw"><table><thead><tr><th>알림</th><th>회원 설정</th><th class="n">알림</th><th class="n">받은 회원</th><th class="n">읽음</th><th class="n">푸시 도착</th><th class="n">푸시 실패</th><th>마지막 (PHT)</th></tr></thead>
+    <tbody>
+     <tr class="grp"><td colspan="8">채팅·통화</td></tr>
+     <tr><td>1:1 메시지</td><td>채팅 알림 + 「정보 공유·모임 채팅」</td><td class="n">605</td><td class="n">21</td><td class="n">591</td><td class="n">427</td><td class="n">3</td><td>12-02 14:57</td></tr>
+     <tr><td>그룹 메시지</td><td>채팅 알림 + 「정보 공유·모임 채팅」</td><td class="n">364</td><td class="n">13</td><td class="n">350</td><td class="n">338</td><td class="n">0</td><td>12-01 11:45</td></tr>
+     <tr><td>부재중 통화</td><td>끄는 곳 없음(통화)</td><td class="n">259</td><td class="n">18</td><td class="n">235</td><td class="n">243</td><td class="n">0</td><td>12-02 08:06</td></tr>
+     <tr><td>그룹 초대</td><td>채팅 알림 + 「정보 공유·모임 채팅」</td><td class="n">15</td><td class="n">11</td><td class="n">11</td><td class="n">13</td><td class="n">1</td><td>11-27 19:36</td></tr>
+     <tr class="grp"><td colspan="8">친구·커뮤니티</td></tr>
+     <tr><td>친구 수락</td><td>채팅 알림 + 「정보 공유·모임 채팅」</td><td class="n">36</td><td class="n">15</td><td class="n">5</td><td class="n">35</td><td class="n">1</td><td>12-01 01:58</td></tr>
+     <tr><td>친구 요청</td><td>채팅 알림 + 「정보 공유·모임 채팅」</td><td class="n">35</td><td class="n">18</td><td class="n">11</td><td class="n">30</td><td class="n">2</td><td>12-01 01:57</td></tr>
+     <tr><td>게시글 조치·제재</td><td>필수 — 끌 수 없음</td><td class="n">8</td><td class="n">3</td><td class="n">2</td><td class="n">4</td><td class="n">1</td><td>12-01 11:58</td></tr>
+     <tr class="grp"><td colspan="8">거래</td></tr>
+     <tr><td>거래글 조치·제재</td><td>필수 — 끌 수 없음</td><td class="n">27</td><td class="n">3</td><td class="n">27</td><td class="n">26</td><td class="n">0</td><td>11-10 00:15</td></tr>
+     <tr><td>거래 채팅</td><td>채팅 알림 + 거래 채팅 알림</td><td class="n">19</td><td class="n">4</td><td class="n">14</td><td class="n">18</td><td class="n">2</td><td>12-02 12:11</td></tr>
+    </tbody></table></div>
+    <p class="ev">일부 줄만 그렸습니다. 37개 항목이 모두 나오고, 30일 동안 0건인 항목도 0으로 나옵니다. 「회원 설정」 칸은 항목 SSOT가 쓰는 판정 함수(`getNotificationPreferencePolicy`)의 결과를 그대로 씁니다. 위 칸 값은 그 함수를 운영 코드(HEAD 7534fee42)로 실행해 얻은 결과입니다(15:09 PHT). 1:1·그룹 메시지·친구·그룹 초대가 회원 설정 「정보 공유·모임 채팅」(LOUNGE 묶음)에 묶여 있는 것은 결함 7-5입니다 — 시안에서는 이름을 「telRING 채팅·친구」로 바로잡습니다.</p>
+   </div></div>
+ </div>
+</div>
+<div class="split" style="margin-top:12px">
+ <div class="card"><div class="ch">매장 사장님 탭 (운영 실제 값 · 최근 30일)</div><div class="cb" style="padding:0">
+  <table><thead><tr><th>알림</th><th class="n">알림</th><th class="n">안 읽음</th><th class="n">푸시 도착</th><th>마지막</th></tr></thead><tbody>
+  <tr><td>광고 캐시 충전 결과</td><td class="n">8</td><td class="n">8</td><td class="n">9</td><td>11-07 20:47</td></tr>
+  <tr><td>신규 주문</td><td class="n">5</td><td class="n">0</td><td class="n">5</td><td>11-04 19:29</td></tr>
+  <tr><td>매장 심사·운영 조치</td><td class="n">3</td><td class="n">3</td><td class="n">1</td><td>11-03 15:02</td></tr>
+  <tr><td>주문 접수 리마인더</td><td class="n">6</td><td class="n">0</td><td class="n">6</td><td>11-04 19:31</td></tr>
+  <tr><td>품절 처리</td><td class="n">3</td><td class="n">0</td><td class="n">3</td><td>11-04 19:29</td></tr>
+  <tr><td>Coin 출금 결과</td><td class="n">1</td><td class="n">1</td><td class="n">1</td><td>11-04 01:36</td></tr>
+  <tr><td>주문 취소 (고객 취소·접수 시간 초과)</td><td class="n">1</td><td class="n">1</td><td class="n">1</td><td>11-04 04:49</td></tr>
+  </tbody></table></div></div>
+ <div class="chg" style="margin-top:0"><b>바뀌는 점</b><ul>
+  <li>D-1: 「광고 캐시 충전 결과」 두 줄(5건·3건)을 항목 하나로 합칩니다(8건). 리마인더 30초·60초(각 3건)도 「주문 접수 리마인더」 한 줄로 합치고, 줄을 누르면 나눠서 보여 줍니다.</li>
+  <li>D-3: 지금은 결과를 볼 곳이 없는 회원 자동 알림 37개 항목을 추가합니다.</li>
+  <li>D-2: 「매장 알림」이라는 이름을 「매장 사장님」 탭으로 바꿔 「매장 공지」 메뉴와 헷갈리지 않게 합니다.</li>
+ </ul></div>
+</div>
+
+<!-- ===================== 5 ===================== -->
+<div class="sec"><h2>⑤ 알림 › 알림음 — 회원 앱 탭</h2><p>지금 「알림음 설정」(캡처 07) 자리. 파일 이름은 운영 화면의 실제 「현재 알림음」 값입니다.</p></div>
+<div class="shell">
+ <div class="hd"><div class="hd1"><span class="logo">dibaY 관리자</span><span class="search">회원 닉네임·ID 또는 주문번호</span><span class="sbtn">조회</span><span class="time">2026-12-02 (수) 15:00 PHT</span><span class="ico">▣</span><span class="ico">🔔</span><span class="ico">✉</span><span class="acct">메인관리자 Master ▾</span></div>
+ <div class="hd2"><span>운영 홈</span><span>회원·권한</span><span>DIPICK</span><span>마켓</span><span>정보 공유</span><span>telRING</span><span>결제·정산</span><span>광고·배너</span><span>플랫폼 운영</span><span>고객지원</span><span class="on">알림</span><span>시스템</span></div></div>
+ <div class="body">
+  <div class="side"><div class="t">알림</div><a>알림 보내기</a><a>발송 내역</a><a>자동 알림 현황</a><a class="on">알림음</a><a>푸시 기기</a><div class="ft">MASTER</div></div>
+  <div class="col"><div class="crumb">알림 / <b>알림음</b></div>
+   <div class="main">
+    <div class="ph"><h3>알림음</h3></div>
+    <p class="desc">알림이 올 때 나는 소리입니다. 바꾼 소리는 회원이 앱을 다시 열 때부터 나옵니다. 휴대폰에 들어가지 않는 경우는 「적용」 칸에 그대로 적었습니다.</p>
+    <div class="tabs"><span class="on">회원 앱</span><span>매장 사장님</span><span>운영 관리자</span><span>통화</span></div>
+    <div class="tw"><table><thead><tr><th>알림</th><th>소리 켜기</th><th>소리</th><th>현재 파일</th><th></th><th>적용</th><th></th></tr></thead>
+    <tbody>
+     <tr class="grp"><td colspan="7">공지·운영 (회원 설정 「공지·운영 알림」)</td></tr>
+     <tr><td>공지사항 · 시스템 안내 · 업데이트 내역</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>admin notices.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr class="grp"><td colspan="7">혜택·이벤트 (회원 설정 「혜택·이벤트 알림 받기」 · Android 별도 채널)</td></tr>
+     <tr><td>혜택·이벤트</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>admin notices.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr class="grp"><td colspan="7">채팅 (회원 설정 「채팅 알림」)</td></tr>
+     <tr><td>1:1 메시지</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>direct msg recved.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr><td>그룹 메시지</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>group msg.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr class="grp"><td colspan="7">거래 (회원 설정 「거래 채팅 알림」「거래 알림」)</td></tr>
+     <tr><td>거래 채팅</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>trade cht message.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr><td>가격 제안</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>offer prce.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+     <tr class="grp"><td colspan="7">고객센터·운영 결과 (회원 설정 「공지·운영 알림」)</td></tr>
+     <tr><td>고객센터 답변</td><td><span class="sw"></span></td><td><div class="seg"><span>기기 기본음</span><span>DIBAY 기본음</span><span class="on">올린 파일</span></div></td><td>admin notices.MP3</td><td><span class="btn2 sm">▶</span></td><td class="ap">앱 안 <span class="y">✓</span> · Android <span class="y">✓</span> · iPhone <span class="x">기본음</span></td><td><span class="btn2 sm">저장</span></td></tr>
+    </tbody></table></div>
+    <p class="ev">일부 줄만 그렸습니다. 회원 앱 탭에는 알림 항목 SSOT의 회원 항목이 모두 나옵니다. 「소리 켜기」를 끈 행은 앱 안·Android 모두 무음이 됩니다(단계 3 전까지 Android는 기본음 — 적용 칸에 「Android 기본음」으로 표시). iPhone 「기본음」은 단계 3(iPhone 맞춤 소리) 뒤 ✓로 바뀝니다.</p>
+   </div></div>
+ </div>
+</div>
+<div class="split" style="margin-top:12px">
+ <div class="card"><div class="ch">매장 사장님 탭 (실제 파일)</div><div class="cb" style="padding:0"><table><thead><tr><th>알림</th><th>파일</th><th>반복</th></tr></thead><tbody>
+  <tr><td>신규 주문</td><td>option 8.mp3</td><td>1 ▾ (1~5)</td></tr>
+  <tr><td>주문 취소</td><td>ordr cancll.MP3</td><td>1 ▾</td></tr>
+  <tr><td>주문 지연</td><td>order delyed.MP3</td><td>1 ▾</td></tr>
+  <tr><td>품절</td><td>owner soldot.MP3</td><td>1 ▾</td></tr>
+  <tr><td>주문 채팅</td><td>ownr ord cht.MP3</td><td>—</td></tr>
+  <tr><td>리뷰 · 문의 · 환불 요청</td><td>review notif / inquiry notif / option 8</td><td>—</td></tr>
+  <tr><td>광고 심사·캐시 · 매장 심사 · 매장 운영 공지 · 플랫폼 문의 답변 · Coin 출금</td><td>admin notices.MP3</td><td>—</td></tr>
+  <tr><td>잔액 부족 · 충전 승인 · 충전 반려 · 매장 포인트</td><td>low bal / chrg appr / chrg reject / option 8</td><td>—</td></tr>
+ </tbody></table></div></div>
+ <div class="card"><div class="ch">운영 관리자 탭 · 통화 탭 (실제 파일)</div><div class="cb" style="padding:0"><table><thead><tr><th>알림</th><th>파일</th><th>반복</th></tr></thead><tbody>
+  <tr class="grp"><td colspan="3">운영 관리자 (이 브라우저·내 휴대폰 업무 알림)</td></tr>
+  <tr><td>신고 접수</td><td>admin reports.MP3</td><td>1 ▾</td></tr>
+  <tr><td>충전 요청</td><td>charg req admin.MP3</td><td>1 ▾</td></tr>
+  <tr><td>그 밖의 처리 대기 (새 전용 키)</td><td>admin notices.MP3 (지금 회원 공지와 공유 → 분리)</td><td>—</td></tr>
+  <tr class="grp"><td colspan="3">통화 (통화 변경 규정 — 단계 4)</td></tr>
+  <tr><td>음성 통화 수신 / 영상 통화 수신</td><td>60%V VOICE CALL / 60%V VIDEO CALL</td><td>벨 시간 30초</td></tr>
+  <tr><td>음성·영상 발신 연결 · 부재중 · 종료 · 거절</td><td>60%V VOICE CALL / 60% VIDEO CALL / mss call / end calls / call reject</td><td>—</td></tr>
+ </tbody></table></div></div>
+</div>
+<div class="chg"><b>바뀌는 점 (지금 화면 결함과 짝)</b><ul>
+ <li>2-1: 주소를 <code>/admin/notifications/sounds</code>로 옮겨, 눌러도 「시스템 / 설정관리」로 바뀌지 않고 알림 메뉴가 유지됩니다.</li>
+ <li>2-2: 묶음을 듣는 사람(회원 앱·매장 사장님·운영 관리자·통화) 탭으로 나누고, 탭 안의 묶음은 회원 설정 이름을 씁니다. 「충전 요청」은 운영 관리자 탭으로 옮깁니다.</li>
+ <li>2-3·2-4: SSOT·레거시 mirror·KV·쿨다운·「적용 중」 문구를 없애고, 휴대폰 반영 여부는 「적용」 칸에 사실대로 씁니다. 「오너」는 「매장 사장님」으로 바꿉니다.</li>
+ <li>2-5: 같은 파일·같은 채널을 쓰던 17종을 공지·운영 / 혜택·이벤트 / 고객센터·운영 결과 / 매장 운영 소식으로 나눕니다(처음에는 지금과 같은 파일을 그대로 써서 소리 변화 없음).</li>
+ <li>2-7: 「운영 알림음 (내 계정)」은 머리줄의 메인관리자 ▾ 메뉴로 옮깁니다. 볼륨은 행을 펼친 곳에 「앱을 보고 있을 때만」이라고 표시합니다.</li>
+</ul></div>
+
+<!-- ===================== 6 ===================== -->
+<div class="sec"><h2>⑥ 알림 › 푸시 기기</h2><p>지금 「푸시 디바이스」(캡처 08) 자리.</p></div>
+<div class="shell">
+ <div class="hd"><div class="hd1"><span class="logo">dibaY 관리자</span><span class="search">회원 닉네임·ID 또는 주문번호</span><span class="sbtn">조회</span><span class="time">2026-12-02 (수) 15:00 PHT</span><span class="ico">▣</span><span class="ico">🔔</span><span class="ico">✉</span><span class="acct">메인관리자 Master ▾</span></div>
+ <div class="hd2"><span>운영 홈</span><span>회원·권한</span><span>DIPICK</span><span>마켓</span><span>정보 공유</span><span>telRING</span><span>결제·정산</span><span>광고·배너</span><span>플랫폼 운영</span><span>고객지원</span><span class="on">알림</span><span>시스템</span></div></div>
+ <div class="body">
+  <div class="side"><div class="t">알림</div><a>알림 보내기</a><a>발송 내역</a><a>자동 알림 현황</a><a>알림음</a><a class="on">푸시 기기</a><div class="ft">MASTER</div></div>
+  <div class="col"><div class="crumb">알림 / <b>푸시 기기</b></div>
+   <div class="main">
+    <div class="ph"><h3>푸시 기기</h3></div>
+    <p class="desc">회원의 휴대폰이 푸시를 받을 수 있는지, 최근 푸시가 도착했는지 확인합니다.</p>
+    <div class="filter"><div class="f">회원<span class="in w" style="min-width:320px">닉네임 · ID · 휴대폰 번호</span></div><span class="btn2">조회</span><span class="btn2">내 계정</span></div>
+    <div class="card"><div class="ch">등록 기기 <span class="btn2 sm">시험 푸시 보내기</span></div><div class="cb" style="padding:0"><table><thead><tr><th>기기</th><th>앱 버전</th><th>푸시 받기</th><th>마지막 접속 (PHT)</th></tr></thead><tbody><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:22px">회원을 고르면 기기가 나옵니다.</td></tr></tbody></table></div></div>
+    <div class="card"><div class="ch">최근 푸시</div><div class="cb" style="padding:0"><table><thead><tr><th>알림</th><th>결과</th><th>시각 (PHT)</th><th>실패 이유</th></tr></thead><tbody><tr><td colspan="4" style="text-align:center;color:var(--muted);padding:22px">회원을 고르면 최근 푸시가 나옵니다.</td></tr></tbody></table></div></div>
+   </div></div>
+ </div>
+</div>
+<div class="chg"><b>바뀌는 점</b><ul>
+ <li>3-1: UUID 대신 닉네임·ID·휴대폰 번호로 회원을 찾습니다(머리줄 회원 검색과 같은 방식).</li>
+ <li>3-2: user_devices·notification_deliveries·UUID·Provider·캠페인 같은 문구를 없애고, 실패 이유는 한국어로 보여 줍니다.</li>
+ <li>3-3: 시험 푸시를 다른 회원에게 보낼 때는 「알림 보내기」의 시험과 같은 권한을 요구합니다. 3-4: 메뉴 이름 「푸시 디바이스」를 「푸시 기기」로 바꿉니다.</li>
+</ul></div>
+
+<!-- ===================== 7 ===================== -->
+<div class="sec"><h2>⑦ 정리되는 화면</h2></div>
+<div class="split">
+ <div class="card"><div class="ch">DIPICK › 배달 설정 › 매장 알림 설정 (캡처 10)</div><div class="cb">
+  <div style="font-size:13px"><b>배송 추적 적용</b> — 지금 그대로</div>
+  <div class="note ok">매장 사장님 알림음(신규 주문·배달채팅 등)은 「알림 › 알림음 › 매장 사장님」에서 바꿉니다. <u>알림음 열기 →</u></div>
+  <div class="hint">「매장 알림음 (배달 신규 주문)」「배달채팅 알림음 (일치 확인)」 두 칸은 삭제합니다. 저장해도 소리가 바뀌지 않는 칸이고(6-1), 「매장별 지정 가능」 문구도 사실이 아니며(6-2), DB 키·URL 원문이 노출됩니다(6-3).</div>
+ </div></div>
+ <div class="card"><div class="ch">/admin/platform-promotion/notifications 「알림」 (캡처 09)</div><div class="cb">
+  <div style="font-size:13px">화면을 삭제하고 주소는 「알림 › 알림 보내기」로 바로 보냅니다.</div>
+  <div class="hint">이유: 버튼이 전부 같은 화면으로만 가고(4-1), 「Push 초안 만들기」는 새 알림 초안 저장 기능이 없으며(4-2), 엔진·Action Queue·캠페인·주소 글자가 노출됩니다(4-3).</div>
+ </div></div>
+</div>
+
+<div class="sec"><h2>근거 · 실제 값 출처</h2></div>
+<div class="card"><div class="cb" style="font-size:13px;line-height:1.7">
+ 화면 틀: 운영 어드민 측정값 — 머리줄 흰색·아래선 #D0D7E2 · 위쪽 메뉴 켜짐 #E4EAFA/#1D4ED8 · 사이드바 #0B421A, 켜짐 rgba(234,199,132,.22)/#EAC784 · 본문 #F4F6F9 · 탭 켜짐 2px #1D4ED8 · 주 버튼 #111827 40px · 표 머리 12px 700 #667085.<br>
+ 인원: 운영 「알림 보내기」 창 실측(공지·시스템 153/72, 혜택·이벤트 69/52) · 회원 설정: 운영 모바일 화면(캡처 11) · 게시판 이름: 운영 공지관리 탭 · 알림음 파일: 운영 알림음 설정 화면 · 자동 알림 숫자: 운영 DB 최근 30일 조회(15:0x PHT) · 업데이트 줄: 운영 업데이트 내역 탭(캡처 06) · 사장님 줄: 운영 매장 알림 탭.<br>
+ 기준: Android 채널 규칙(종류마다 채널, 만든 뒤 소리는 회원만 변경) · iPhone 맞춤 소리(앱 안 또는 Library/Sounds, 30초 이하, aiff·wav·caf) · 당근 푸시 설정의 항목별 나눔 · 알림 항목 SSOT(Owner 승인 2026-11-02).
+</div></div>
+</div></body></html>

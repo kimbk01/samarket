@@ -1,6 +1,6 @@
 /**
  * DIBAY Notification Sound SSOT — types.
- * Admin: /admin/settings/notifications
+ * Admin: /admin/notifications/sounds
  */
 
 export const NOTIFICATION_SOUND_DOMAINS = [

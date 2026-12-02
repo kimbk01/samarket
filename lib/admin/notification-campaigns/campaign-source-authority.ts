@@ -403,6 +403,11 @@ export type PlatformEventSendLookup = (
 export type CustomerCenterContentSendRow = {
   /** 배달 오픈 4단계 — 회원 캠페인은 전체 회원 대상(all) 글만 묶을 수 있다 */
   audience?: string | null;
+  /**
+   * 글의 실제 게시판 — 알림이 주장하는 게시판(target_payload.content_type 또는 유형)과 같아야 한다
+   * (알림 감사 2026-12-02 P7: 화면 거름에만 의존해 API 로 다른 게시판 글을 묶으면 잘못된 주소로 열림).
+   */
+  content_type?: string | null;
   is_active?: boolean | null;
   starts_at?: string | null;
   ends_at?: string | null;
@@ -465,6 +470,15 @@ export async function evaluateOfficialCampaignSendEligibility(
     // 배달 오픈 4단계 — 사장님 전용 운영 공지는 회원 캠페인 원문이 될 수 없다(회원 상세에서 없는 글)
     if (content.audience != null && content.audience !== "all") {
       return { ok: false, error: "content_source_unavailable" };
+    }
+    if (content.content_type != null) {
+      const p = row.target_payload && typeof row.target_payload === "object" && !Array.isArray(row.target_payload)
+        ? (row.target_payload as Record<string, unknown>)
+        : null;
+      const declared = trimStr(p?.content_type) || typ;
+      if (trimStr(content.content_type) !== declared) {
+        return { ok: false, error: "invalid_content_bind" };
+      }
     }
     return structural;
   }

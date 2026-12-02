@@ -28,6 +28,9 @@ describe("EVENT-06 content-bound send eligibility", () => {
     ["inactive", { is_active: false }, "content_source_unavailable"],
     ["ended", { is_active: true, ends_at: iso(-DAY) }, "content_source_unavailable"],
     ["not started", { is_active: true, starts_at: iso(DAY) }, "content_source_unavailable"],
+    // 알림 감사 2026-12-02 P7 — 글의 실제 게시판이 알림이 주장한 게시판과 다르면 보내지 않는다
+    ["same board", { is_active: true, content_type: "notice" }, null],
+    ["other board (marketing post as notice)", { is_active: true, content_type: "marketing" }, "invalid_content_bind"],
   ];
   for (const [label, content, expected] of cases) {
     it(`${label} → ${expected ?? "ok"}`, async () => {

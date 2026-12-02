@@ -32,15 +32,12 @@ import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-qu
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import {
-  AppReleaseNoticesPanel,
   Modal,
-  OwnerNoticesPanel,
   RecipientsModal,
   RepeatModal,
   ResendModal,
   SENT_KIND_LABEL,
   SentResultBadge,
-  SoundModal,
   type MemberStats,
   type ModalDone,
   type SentKind,
@@ -126,9 +123,12 @@ const REPEAT_KIND_KEY: Record<string, MessageKey> = {
   monthly: "admin_notifications_repeat_monthly",
 };
 
-type KindTab = "all" | SentKind | "update" | "owner";
-/** 분류 탭 — 보내는 알림 5종 + 자동 「업데이트 내역」·「매장 알림」(사장님 자동 알림 결과 · 재감사 2026-11-02 S3). */
-const KIND_TABS: readonly KindTab[] = ["all", "notice", "system", "event", "marketing", "update", "owner"];
+type KindTab = "all" | SentKind;
+/**
+ * 분류 탭 = 회원 앱 알림 설정·고객센터 게시판과 같은 4개 (알림 감사 2026-12-02 1단계).
+ * 자동 결과(옛 「업데이트 내역」 자동 안내 · 「매장 알림」)는 「발송 내역」·「자동 알림 현황」으로 옮겼다.
+ */
+const KIND_TABS: readonly KindTab[] = ["all", "notice", "system", "update", "benefit"];
 
 type NoticeLite = { id: string; title: string; content_type?: string | null };
 
@@ -222,16 +222,13 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   const [actionErr, setActionErr] = useState<string | null>(null);
   const [acting, setActing] = useState(false);
   const [kindCounts, setKindCounts] = useState<Partial<Record<KindTab, number>>>({});
-  const [updateCount, setUpdateCount] = useState<number | null>(null);
   const [recipientsRow, setRecipientsRow] = useState<SentRowLite | null>(null);
   const [resendTarget, setResendTarget] = useState<{ row: SentRowLite; mode: "same" | "failed" | "unread" } | null>(null);
   const [repeatRow, setRepeatRow] = useState<SentRowLite | null>(null);
-  const [soundKind, setSoundKind] = useState<SentKind | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [tabCounts, setTabCounts] = useState<Partial<Record<CampaignListTab, number>>>({});
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
-  const [soundReload, setSoundReload] = useState(0);
 
   // 안내(토스트)는 잠시 보이고 사라진다(시안 v3).
   useEffect(() => {
@@ -240,21 +237,14 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     return () => window.clearTimeout(t);
   }, [notice]);
   const viewParam = searchParams?.get("view");
-  const view: KindTab = !scope && viewParam === "update" ? "update" : !scope && viewParam === "owner" ? "owner" : (query.type ?? "all");
+  const view: KindTab = query.type ?? "all";
 
-  // 업데이트 내역 탭 숫자 — 처음부터 보이게(버전 수).
+  // 옛 주소(?view=update · ?view=owner) — 자동 결과 화면으로 옮겼다 (알림 감사 2026-12-02 1단계).
   useEffect(() => {
-    let cancelled = false;
-    void fetch("/api/admin/notification-campaigns/app-release-notices", { credentials: "include", cache: "no-store" })
-      .then((r) => r.json())
-      .then((j: { ok?: boolean; releases?: unknown[] }) => {
-        if (!cancelled && j.ok && Array.isArray(j.releases)) setUpdateCount(j.releases.length);
-      })
-      .catch(() => undefined);
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (scope) return;
+    if (viewParam === "update") router.replace("/admin/notifications/history?source=app_release");
+    else if (viewParam === "owner") router.replace("/admin/notifications/auto?tab=owner");
+  }, [scope, viewParam, router]);
 
   useEffect(() => {
     setQDraft(query.q ?? "");
@@ -386,6 +376,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       targetLabel: target ? (ko ? target.ko : target.en) : r.target_type,
       sentAtLabel: timeOf(r),
       destination: destinationLabel(r).text,
+      destinationHref: destinationLabel(r).href,
       stats: r.member_stats ?? null,
       status: r.effective_status ?? r.status,
       sendMode: r.send_mode ?? null,
@@ -398,7 +389,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   const onModalDone = (done: ModalDone) => {
     setResendTarget(null);
     setRepeatRow(null);
-    setSoundKind(null);
     setRecipientsRow(null);
     setComposeOpen(false);
     setNotice(done.message);
@@ -411,11 +401,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   };
 
   const selectKind = (k: KindTab) => {
-    if (k === "update" || k === "owner") {
-      const sp = new URLSearchParams({ view: k });
-      router.replace(`${pathname}?${sp.toString()}`, { scroll: false });
-      return;
-    }
     pushQuery({ type: k === "all" ? null : k, status: null });
   };
 
@@ -513,6 +498,15 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     pushQuery({ status: null, type: null, q: null, aud: null, res: null });
   };
   const inArchive = query.tab === "archived";
+  /** 「보낸 시각」 칸 이름 = 탭 기준 (감사 P9: 작성 중 알림의 만든 시각이 「보낸 시각」 아래 나오던 것) */
+  const timeColumnKey: MessageKey =
+    query.tab === "completed"
+      ? "admin_notif_s1_col_sent_at"
+      : query.tab === "in_progress"
+        ? "admin_notif_s1_col_next_at"
+        : query.tab === "drafting"
+          ? "admin_notif_s1_col_created_at"
+          : "admin_notif_s1_col_time";
   const canSelect = !inArchive && archivableIds.length > 0;
 
   return (
@@ -526,6 +520,11 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
           {tx("admin_notifications_send_notification")}
         </AdminActionButton>
       </div>
+      {!scope ? (
+        <p className="text-[13px] text-sam-muted" data-admin-notif-list-desc>
+          {tx("admin_notif_s1_list_desc")}
+        </p>
+      ) : null}
       {scope?.notice ? (
         <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-fg" data-admin-notif-scope-notice="1">
           {scope.notice}
@@ -539,16 +538,10 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
 
       <AdminTabs
         ariaLabel={tx("admin_notifications_category")}
-        // 범위판(정보 공유)에는 앱 업데이트·사장님 공지 탭을 두지 않는다 — 정보 공유 알림이 아니고 밖 화면으로 이어짐
-        tabs={(scope ? KIND_TABS.filter((k) => k !== "update" && k !== "owner") : KIND_TABS).map((k) => ({
+        tabs={KIND_TABS.map((k) => ({
           id: k,
-          label:
-            k === "all"
-              ? tx("admin_notifications_all")
-              : k === "owner"
-                ? tx("admin_notifications_owner_notices")
-                : tx(SENT_KIND_LABEL[k]),
-          count: k === "update" ? updateCount : k === "owner" ? null : kindCounts[k] ?? null,
+          label: k === "all" ? tx("admin_notifications_all") : tx(SENT_KIND_LABEL[k]),
+          count: kindCounts[k] ?? null,
         }))}
         value={view}
         syncUrl={false}
@@ -561,12 +554,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
         </p>
       ) : null}
 
-      {view === "update" ? (
-        <AppReleaseNoticesPanel ko={ko} onCount={setUpdateCount} />
-      ) : view === "owner" ? (
-        <OwnerNoticesPanel ko={ko} />
-      ) : (
-      <>
       <AdminTabs
         ariaLabel={t("admin_menu_dibay_notification_campaigns")}
         tabs={LIST_TABS.map((tab) => ({ id: tab, label: tx(CAMPAIGN_TAB_LABEL_KEY[tab]), count: tabCounts[tab] ?? null }))}
@@ -662,23 +649,19 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       ) : (
         <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
           {/* 1366·1440 관리자 화면에서 가로 스크롤 없이(Production 1440 실측: 표 1332 > 칸 1118 → 줄임). */}
-          <table className="w-full min-w-[1000px] text-left text-sm">
+          <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
               <tr>
                 <th className="px-2 py-2" aria-label={tx("admin_notifications_select")} />
-                <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_sent")}</th>
+                {/* 칸 9개 (알림 감사 2026-12-02 1단계 · 16칸에서 줄임) — 못 받은 이유는 「받은 사람」 창 */}
+                <th className="whitespace-nowrap px-2 py-2">{tx(timeColumnKey)}</th>
                 <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_category")}</th>
-                <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_title")}</th>
+                <th className="whitespace-nowrap px-2 py-2">{tx("admin_notif_s1_col_title")}</th>
                 <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_audience")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_target")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_inbox")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_push_ok")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_failed")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_opt_out")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_turned_off")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_quiet_hours")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_no_push")}</th>
-                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notifications_opened")}</th>
+                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notif_s1_col_target")}</th>
+                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notif_s1_col_inbox")}</th>
+                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notif_s1_col_push")}</th>
+                <th className="whitespace-nowrap px-2 py-2 text-right">{tx("admin_notif_s1_col_opened")}</th>
                 <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_result")}</th>
                 <th className="whitespace-nowrap px-2 py-2">{tx("admin_notifications_actions")}</th>
               </tr>
@@ -746,11 +729,18 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
                       >
                         {r.title}
                       </Link>
-                      {r.body ? (
-                        <p className="truncate text-[13px] text-sam-muted" title={r.body}>
-                          {r.body}
-                        </p>
-                      ) : null}
+                      {(() => {
+                        const d = destinationLabel(r);
+                        return d.href ? (
+                          <Link href={d.href} title={d.text} className={`block truncate text-[12px] hover:underline ${d.muted ? "text-sam-meta" : "text-sam-muted"}`}>
+                            {d.text}
+                          </Link>
+                        ) : (
+                          <p title={d.text} className={`truncate text-[12px] ${d.muted ? "text-sam-meta" : "text-sam-muted"}`}>
+                            {d.text}
+                          </p>
+                        );
+                      })()}
                       {repeatLine ? <p className="text-[12px] text-sam-muted">{repeatLine}</p> : null}
                       {r.resend_of_at !== undefined && readResendOf(r.target_payload) ? (
                         <p className="text-[12px] text-sam-muted">
@@ -768,11 +758,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
                     {num(st?.target)}
                     {num(st?.inbox)}
                     {pushNum(st?.push_ok, "text-sam-success")}
-                    {pushNum(st?.push_fail, st && st.push_fail > 0 ? "text-sam-danger" : "")}
-                    {pushNum(st?.push_optout ?? 0)}
-                    {pushNum(st?.push_setting_off ?? 0)}
-                    {pushNum(st?.push_quiet ?? 0)}
-                    {pushNum(st?.push_none)}
                     {num(st?.opened)}
                     <td className="whitespace-nowrap px-2 py-3">
                       <SentResultBadge
@@ -851,8 +836,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
         onPageChange={(page) => pushQuery({ page }, { keepPage: true })}
         onSizeChange={(pageSize) => pushQuery({ pageSize })}
       />
-      </>
-      )}
 
       <RecipientsModal
         userHref={scope ? (id) => `/admin/community/members/${encodeURIComponent(id)}` : undefined}
@@ -862,21 +845,9 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
         onClose={() => setRecipientsRow(null)}
         onResend={(row, mode) => setResendTarget({ row, mode })}
         onRepeat={(row) => setRepeatRow(row)}
-        onSound={(kind) => setSoundKind(kind)}
-        soundReloadKey={soundReload}
       />
       <ResendModal target={resendTarget} ko={ko} onClose={() => setResendTarget(null)} onDone={onModalDone} />
       <RepeatModal row={repeatRow} ko={ko} onClose={() => setRepeatRow(null)} onDone={onModalDone} />
-      <SoundModal
-        kind={soundKind}
-        ko={ko}
-        onClose={() => setSoundKind(null)}
-        onDone={(m) => {
-          setSoundKind(null);
-          setSoundReload((n) => n + 1);
-          setNotice(m);
-        }}
-      />
       {/* 알림 보내기 — 같은 화면의 창(시안 v3). 폼은 수정 화면과 같은 하나(AdminNotificationCampaignCreatePage). */}
       <Modal open={composeOpen} wide onClose={() => setComposeOpen(false)} title={tx("admin_notifications_send_notification")}>
         <AdminNotificationCampaignCreatePage

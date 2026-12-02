@@ -356,6 +356,7 @@ export async function runNotificationCampaignTestSend(
         const result = await sendCampaignToUser(svc, campaign, occurrenceId, userId, {
           ...(forceChannel ? { forceChannel } : {}),
           skipDuplicateCheck: true,
+          testSend: true,
         });
         if (result.sent) sent += 1;
         else if (result.skipped) skipped += 1;

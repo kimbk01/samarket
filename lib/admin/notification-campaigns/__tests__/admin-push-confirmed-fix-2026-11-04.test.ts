@@ -88,13 +88,13 @@ describe("B-13 결과 배지", () => {
   it("대상 0명 → 「대상 없음」(전부 성공 아님)", () => {
     expect(campaignResultBadge({ status: "sent", stats: stats({ target: 0, inbox: 0 }) })).toBe("empty");
   });
-  it("알림함 전용 → 푸시 「없음」으로 보지 않음", () => {
+  it("알림함 전용 → 푸시 「없음」으로 보지 않음 · 못 받은 회원은 실패가 아니라 「일부 못 받음」 (알림 감사 2026-12-02 1-5)", () => {
     expect(
       campaignResultBadge({ status: "sent", channel: "in_app_only", stats: stats({ target: 3, inbox: 3, push_none: 3 }) })
-    ).toBe("inbox_only");
+    ).toBe("ok");
     expect(
       campaignResultBadge({ status: "sent", channel: "in_app_only", stats: stats({ target: 3, inbox: 2, push_none: 3 }) })
-    ).toBe("fail");
+    ).toBe("partial");
   });
 });
 

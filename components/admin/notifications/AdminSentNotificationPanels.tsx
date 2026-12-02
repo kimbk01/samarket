@@ -5,14 +5,13 @@
  * 숫자는 서버의 회원 단위 계산 하나(campaign-list-service `memberOutcomes`)를 목록·창이 함께 쓴다.
  */
 import Link from "next/link";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { DibayOverlayButton, DibayOverlayRoot } from "@/components/ui/dibay-overlay";
 import { OverlayUi } from "@/lib/ui/dibay-overlay-contract";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
-import { AdminNotificationSoundPreview } from "@/components/admin/settings/AdminNotificationSoundPreview";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { campaignSkipReasonLabel, pushFailureLabel } from "@/lib/admin/notification-campaigns/campaign-recipient-labels";
@@ -24,32 +23,38 @@ import { campaignResultBadge } from "@/lib/admin/notification-campaigns/campaign
 import { campaignStatusLabel } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { adminIsoToManilaInput } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import { displayNotificationSoundAssetLabel } from "@/lib/notifications/notification-sound-display-filename";
-import { SOUND_MAX_BYTES } from "@/lib/notifications/notification-sound-ssot-admin-validation";
 import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
+import type { CampaignNoticeCategory } from "@/lib/admin/notification-campaigns/campaign-list-kind";
 
-export type SentKind = "notice" | "system" | "event" | "marketing";
+/** 분류 4개 (알림 감사 2026-12-02 1단계) — 공지사항·시스템 안내·업데이트 내역·혜택·이벤트. */
+export type SentKind = CampaignNoticeCategory;
 
-export const SENT_KIND_LABEL: Record<SentKind | "update", MessageKey> = {
-  notice: "admin_notifications_kind_notice",
-  system: "admin_notifications_kind_system",
-  event: "admin_notifications_kind_event",
-  marketing: "admin_notifications_kind_marketing",
-  update: "admin_notifications_kind_update",
+export const SENT_KIND_LABEL: Record<SentKind, MessageKey> = {
+  notice: "admin_notif_s1_cat_notice",
+  system: "admin_notif_s1_cat_system",
+  update: "admin_notif_s1_cat_update",
+  benefit: "admin_notif_s1_cat_benefit",
 };
 
-/** 분류 → 알림음 키 (알림 항목 SSOT 의 캠페인 항목과 같은 키). */
+/** 분류 → 알림음 키 (알림 항목 SSOT 의 캠페인 항목과 같은 키). 업데이트 내역은 시스템 안내 소리. */
 export function soundEventKeyForKind(kind: SentKind): string {
   const item =
     kind === "notice"
       ? getNotificationItem("campaign_notice")
-      : kind === "system"
+      : kind === "system" || kind === "update"
         ? getNotificationItem("campaign_system")
         : getNotificationItem("campaign_marketing");
   return item?.soundEventKey ?? "admin_notice_received";
 }
 
+/** 도착했는데 안 연 회원 수 (감사 E-3). 예전 응답(필드 없음)은 대상 − 열람. */
+export function unreadReached(stats: MemberStats): number {
+  return typeof stats.reached_unopened === "number" ? stats.reached_unopened : Math.max(0, stats.target - stats.opened);
+}
+
 export type MemberStats = {
+  reached_unopened?: number;
   target: number;
   inbox: number;
   push_ok: number;
@@ -80,6 +85,8 @@ export type SentRowLite = {
   targetLabel: string;
   sentAtLabel: string;
   destination: string;
+  /** 누르면 열리는 화면 링크 (감사 E-4 — 글자만 있고 열 수 없던 것) */
+  destinationHref?: string;
   stats: MemberStats | null;
   /** 결과 배지(campaignResultBadge) — 캠페인 상태·발송 방식. */
   status: string;
@@ -108,13 +115,12 @@ export function SentResultBadge({
 }) {
   const b = campaignResultBadge({ status, sendMode, stats, channel });
   const tone: Record<Exclude<typeof b, "status">, [MessageKey, string]> = {
-    pending: ["admin_notifications_result_pending", "border-sam-info text-sam-info bg-sam-info-soft"],
-    repeating: ["admin_notifications_result_repeating", "border-sam-info text-sam-info bg-sam-info-soft"],
-    fail: ["admin_notifications_result_fail", "border-sam-danger text-sam-danger bg-sam-danger-soft"],
-    none: ["admin_notifications_result_none", "border-sam-border text-sam-fg bg-sam-app"],
-    ok: ["admin_notifications_result_ok", "border-sam-success text-sam-success bg-sam-success-soft"],
-    empty: ["admin_notifications_result_empty", "border-sam-border text-sam-muted bg-sam-app"],
-    inbox_only: ["admin_notifications_result_inbox_only", "border-sam-success text-sam-success bg-sam-success-soft"],
+    pending: ["admin_notif_s1_result_pending", "border-sam-info text-sam-info bg-sam-info-soft"],
+    repeating: ["admin_notif_s1_result_repeating", "border-sam-info text-sam-info bg-sam-info-soft"],
+    fail: ["admin_notif_s1_result_fail", "border-sam-danger text-sam-danger bg-sam-danger-soft"],
+    partial: ["admin_notif_s1_result_partial", "border-sam-warning text-sam-fg bg-sam-warning-soft"],
+    ok: ["admin_notif_s1_result_ok", "border-sam-success text-sam-success bg-sam-success-soft"],
+    empty: ["admin_notif_s1_result_empty", "border-sam-border text-sam-muted bg-sam-app"],
   };
   if (b === "status") {
     return (
@@ -284,23 +290,18 @@ export function RecipientsModal({
   onClose,
   onResend,
   onRepeat,
-  onSound,
   canSend,
-  soundReloadKey = 0,
   userHref,
 }: {
   /** 범위판 — 받은 사람 링크 주소(없으면 공통 회원 화면) */
   userHref?: (userId: string) => string;
   row: SentRowLite | null;
   ko: boolean;
-  /** 알림음 창에서 저장하면 올려 받은 사람 창의 파일 이름을 다시 읽는다. */
-  soundReloadKey?: number;
   /** 실제 발송 권한(manage) — 목록의 다시 보내기와 같은 판정. 없으면 다시 보내기·반복 버튼을 끈다. */
   canSend: boolean;
   onClose: () => void;
   onResend: (row: SentRowLite, mode: "same" | "failed" | "unread") => void;
   onRepeat: (row: SentRowLite) => void;
-  onSound: (kind: SentKind) => void;
 }) {
   const tx = useTx(ko);
   const [filter, setFilter] = useState<Filter>("all");
@@ -316,7 +317,7 @@ export function RecipientsModal({
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
-  const soundLabel = useCategorySoundLabel(row?.kind ?? null, ko, soundReloadKey);
+  const soundLabel = useCategorySoundLabel(row?.kind ?? null, ko);
 
   // 다른 알림으로 바뀌면 앞 알림의 숫자·회원 표를 비운다(재감사 2026-11-02 A4).
   useEffect(() => {
@@ -368,7 +369,7 @@ export function RecipientsModal({
     if (f === "quiet") return stats.push_quiet ?? 0;
     if (f === "none") return stats.push_none;
     if (f === "opened") return stats.opened;
-    return stats.target - stats.opened;
+    return unreadReached(stats);
   };
   const filterLabel: Record<Filter, string> = {
     all: tx("admin_notifications_all"),
@@ -407,9 +408,9 @@ export function RecipientsModal({
               {tx("admin_notifications_resend_to_failed_n", { push_fail: stats.push_fail })}
             </AdminActionButton>
           ) : null}
-          {stats && stats.target - stats.opened > 0 ? (
+          {stats && unreadReached(stats) > 0 ? (
             <AdminActionButton variant="secondary" size="sm" disabled={!canSend} onClick={() => onResend(row, "unread")}>
-              {tx("admin_notifications_resend_to_unread_n", { v: stats.target - stats.opened })}
+              {tx("admin_notifications_resend_to_unread_n", { v: unreadReached(stats) })}
             </AdminActionButton>
           ) : null}
           <AdminActionButton variant="primary" size="sm" disabled={!canSend} onClick={() => onResend(row, "same")}>
@@ -428,13 +429,22 @@ export function RecipientsModal({
         <dt className="text-sam-muted">{tx("admin_notifications_audience")}</dt>
         <dd>{row.targetLabel}</dd>
         <dt className="text-sam-muted">{tx("admin_notifications_opens")}</dt>
-        <dd>{row.destination}</dd>
+        <dd>
+          {row.destinationHref ? (
+            <Link href={row.destinationHref} className="text-signature hover:underline">
+              {row.destination}
+            </Link>
+          ) : (
+            row.destination
+          )}
+        </dd>
         <dt className="text-sam-muted">{tx("admin_notifications_sound")}</dt>
         <dd className="flex flex-wrap items-center gap-2">
           <span>{soundLabel ?? "—"}</span>
-          <AdminActionButton variant="secondary" size="sm" onClick={() => onSound(row.kind)}>
-            {tx("admin_notifications_change_sound")}
-          </AdminActionButton>
+          {/* 알림음은 「알림 › 알림음」 한 곳에서만 바꾼다 (감사 B-3) */}
+          <Link href="/admin/notifications/sounds?tab=member" className="text-signature hover:underline">
+            {tx("admin_notif_s1_sound_link")} →
+          </Link>
         </dd>
         <dt className="text-sam-muted">{tx("admin_notifications_preview")}</dt>
         <dd>
@@ -621,7 +631,7 @@ export function ResendModal({
   const { row } = target;
   const requestKey = `${baseKey}:${mode}:${when}:${when === "scheduled" ? at : ""}`;
   const s = row.stats;
-  const count = (m: typeof mode) => (!s ? null : m === "same" ? s.target : m === "failed" ? s.push_fail : s.target - s.opened);
+  const count = (m: typeof mode) => (!s ? null : m === "same" ? s.target : m === "failed" ? s.push_fail : unreadReached(s));
   const submit = async () => {
     const n = count(mode);
     const confirmed = await confirmAdminAction({
@@ -963,496 +973,3 @@ type SoundMapping = {
   enabled: boolean;
 };
 type SoundEvent = { event_key: string; default_asset_id: string; domain: string };
-
-/** 알림음 창 — 그 분류의 알림음(알림음 설정 화면과 같은 값 · 같은 저장 경로). */
-export function SoundModal({
-  kind,
-  ko,
-  onClose,
-  onDone,
-}: {
-  kind: SentKind | null;
-  ko: boolean;
-  onClose: () => void;
-  onDone: (message: string) => void;
-}) {
-  const tx = useTx(ko);
-  const [assets, setAssets] = useState<SoundAsset[]>([]);
-  const [event, setEvent] = useState<SoundEvent | null>(null);
-  const [mapping, setMapping] = useState<SoundMapping | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const key = kind ? soundEventKeyForKind(kind) : "";
-
-  const load = useCallback(async () => {
-    if (!key) return;
-    setErr(null);
-    // 네트워크 오류도 화면 오류로(재감사 2026-11-02 A9 — 처리 안 된 오류 방지).
-    const res = await fetch("/api/admin/notification-sound-ssot", { credentials: "include", cache: "no-store" }).catch(
-      () => null
-    );
-    if (!res) {
-      setErr("network_error");
-      return;
-    }
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.ok) {
-      setErr(j.error ?? "load_failed");
-      return;
-    }
-    setAssets(j.assets ?? []);
-    const ev = (j.events ?? []).find((e: SoundEvent) => e.event_key === key) ?? null;
-    setEvent(ev);
-    const m = (j.mappings ?? []).find((x: SoundMapping) => x.event_key === key) ?? null;
-    setMapping(
-      m ??
-        (ev
-          ? { event_key: key, asset_id: ev.default_asset_id, use_device_default: false, volume: 0.7, repeat_count: 1, enabled: true }
-          : null)
-    );
-  }, [key]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  if (!kind) return null;
-  const asset = mapping ? assets.find((a) => a.id === mapping.asset_id) : undefined;
-  const source: "device" | "dibay" | "custom" = mapping?.use_device_default ? "device" : asset?.kind === "dibay_custom" ? "custom" : "dibay";
-
-  const upload = async (file: File) => {
-    if (!event) return;
-    if (file.size > SOUND_MAX_BYTES) {
-      setErr(tx("admin_notifications_file_too_large"));
-      return;
-    }
-    setBusy(true);
-    setErr(null);
-    try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("label", file.name.slice(0, 255));
-      fd.append("domain", event.domain);
-      const res = await fetch("/api/admin/notification-sound-ssot/upload", { method: "POST", credentials: "include", body: fd });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok || !j.asset_id) {
-        setErr(j.error ?? "upload_failed");
-        return;
-      }
-      setAssets((prev) => [...prev, { id: j.asset_id, label: file.name, kind: "dibay_custom", file_url: j.file_url ?? null, file_path: null }]);
-      setMapping((m) => (m ? { ...m, asset_id: j.asset_id, use_device_default: false } : m));
-    } catch {
-      setErr("network_error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const save = async () => {
-    if (!mapping) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const res = await fetch("/api/admin/notification-sound-ssot", {
-        method: "PATCH",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mappings: [{ ...mapping, repeat_count: 1 }] }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok || !j.ok) {
-        setErr(j.error ?? "save_failed");
-        return;
-      }
-      onDone(tx("admin_notifications_sound_saved"));
-    } catch {
-      setErr("network_error");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      title={tx("admin_notifications_sound_modal_title", { kind: tx(SENT_KIND_LABEL[kind]) })}
-      footer={
-        <>
-          <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={onClose}>
-            {tx("admin_notifications_cancel")}
-          </AdminActionButton>
-          <AdminActionButton variant="primary" size="sm" disabled={busy || !mapping} onClick={() => void save()}>
-            {tx("admin_notifications_save")}
-          </AdminActionButton>
-        </>
-      }
-    >
-      {!mapping ? (
-        err ? <AdminErrorState ko={ko} code={err} onRetry={() => void load()} /> : <AdminLoadingState ko={ko} />
-      ) : (
-        <div className="space-y-3 text-[13px]">
-          <div>
-            <div className="mb-1 text-[12px] text-sam-muted">{tx("admin_notifications_source")}</div>
-            <Seg
-              value={source}
-              onChange={(v) =>
-                setMapping((m) =>
-                  !m || !event
-                    ? m
-                    : v === "device"
-                      ? { ...m, use_device_default: true }
-                      : v === "dibay"
-                        ? { ...m, use_device_default: false, asset_id: event.default_asset_id }
-                        : { ...m, use_device_default: false }
-                )
-              }
-              options={[
-                { value: "device", label: tx("admin_notifications_device_default") },
-                { value: "dibay", label: tx("admin_notifications_dibay_sound") },
-                { value: "custom", label: tx("admin_notifications_uploaded_file") },
-              ]}
-            />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{displayNotificationSoundAssetLabel(asset, tx("admin_notifications_default"))}</span>
-            <AdminNotificationSoundPreview soundUrl={asset?.file_url ?? asset?.file_path ?? null} volume={mapping.volume} />
-            <label className="cursor-pointer rounded-ui-rect border border-sam-border px-2 py-1 text-[12px]">
-              {tx("admin_notifications_replace_file")}
-              <input
-                type="file"
-                accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/ogg,audio/webm"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  e.target.value = "";
-                  if (f) void upload(f);
-                }}
-              />
-            </label>
-          </div>
-          <label className="flex items-center gap-2">
-            <span className="text-[12px] text-sam-muted">{tx("admin_notifications_volume")}</span>
-            <input
-              type="range"
-              min={0}
-              max={100}
-              step={5}
-              value={Math.round(mapping.volume * 100)}
-              onChange={(e) => setMapping((m) => (m ? { ...m, volume: Number(e.target.value) / 100 } : m))}
-              className="max-w-[260px] flex-1"
-            />
-            <span className="w-10 tabular-nums">{Math.round(mapping.volume * 100)}%</span>
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={mapping.enabled !== false}
-              onChange={(e) => setMapping((m) => (m ? { ...m, enabled: e.target.checked } : m))}
-            />
-            {tx("admin_notifications_sound_on")}
-          </label>
-          <p className="text-[12px] text-sam-muted">
-            {tx("admin_notifications_sound_applies_to_kind", { kind: tx(SENT_KIND_LABEL[kind]) })}
-          </p>
-          {err ? <p className="text-sam-danger" role="alert">{err}</p> : null}
-        </div>
-      )}
-    </Modal>
-  );
-}
-
-type ReleaseGroup = {
-  platform: string;
-  version_name: string;
-  version_code: number | null;
-  released_at: string | null;
-  release_source: string | null;
-  notified: number;
-  read: number;
-  first_at: string | null;
-  last_at: string | null;
-};
-
-type ReleaseRecipient = {
-  user_id: string;
-  name: string | null;
-  notified_at: string;
-  read_at: string | null;
-  installed_version: string | null;
-  installed_seen_at: string | null;
-};
-
-function releaseSourceLabel(src: string | null, ko: boolean): string {
-  if (src === "play_api") return translateBy(ko ? "ko" : "en", "admin_notifications_google_play");
-  if (src === "itunes_lookup") return translateBy(ko ? "ko" : "en", "admin_notifications_app_store");
-  if (src === "device_seen") return translateBy(ko ? "ko" : "en", "admin_notifications_first_seen_on_device");
-  return "—";
-}
-
-/** 업데이트 내역 탭 — 자동 「업데이트 안내」를 버전별로. 다시 보내기·반복 없음(자동). */
-export function AppReleaseNoticesPanel({ ko, onCount }: { ko: boolean; onCount?: (n: number) => void }) {
-  const tx = useTx(ko);
-  const [groups, setGroups] = useState<ReleaseGroup[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [open, setOpen] = useState<ReleaseGroup | null>(null);
-  const [recipients, setRecipients] = useState<ReleaseRecipient[] | null>(null);
-  const [recipientsErr, setRecipientsErr] = useState<string | null>(null);
-  const [recipientsTick, setRecipientsTick] = useState(0);
-
-  const load = useCallback(async () => {
-    setErr(null);
-    const res = await fetch("/api/admin/notification-campaigns/app-release-notices", { credentials: "include", cache: "no-store" });
-    const j = await res.json().catch(() => ({}));
-    if (!res.ok || !j.ok) {
-      setErr(j.error ?? "load_failed");
-      return;
-    }
-    setGroups(j.releases ?? []);
-    onCount?.((j.releases ?? []).length);
-  }, [onCount]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  useEffect(() => {
-    if (!open) return;
-    let cancelled = false;
-    setRecipients(null);
-    setRecipientsErr(null);
-    const sp = new URLSearchParams({ platform: open.platform, ...(open.version_code != null ? { version_code: String(open.version_code) } : {}) });
-    // 불러오기 실패를 「받은 회원 없음」으로 보이지 않는다(재감사 2026-11-02 A5).
-    void fetch(`/api/admin/notification-campaigns/app-release-notices?${sp}`, { credentials: "include", cache: "no-store" })
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (cancelled) return;
-        if (!r.ok || !j.ok) setRecipientsErr(j.error ?? "load_failed");
-        else setRecipients(j.recipients ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setRecipientsErr("network_error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, recipientsTick]);
-
-  if (err) return <AdminErrorState ko={ko} code={err} onRetry={() => void load()} />;
-  if (!groups) return <AdminLoadingState ko={ko} />;
-  const name = (g: ReleaseGroup) =>
-    `DIBAY ${g.version_name}${g.version_code != null && g.platform === "android" ? ` (${g.version_code})` : g.version_code != null ? ` (${g.version_code})` : ""} · ${g.platform === "ios" ? "iOS" : "Android"}`;
-  return (
-    <div className="space-y-2">
-      <p className="text-[13px] text-sam-muted">
-        {tx("admin_notifications_sent_automatically_once_members_whose_app")}
-      </p>
-      {groups.length === 0 ? (
-        <AdminEmptyState ko={ko} message={tx("admin_notifications_no_releases")} />
-      ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
-          <table className="w-full min-w-[880px] text-left text-sm">
-            <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
-              <tr>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_version")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_released")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_first_notice")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_last_notice")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_notified")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_read")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_push_2")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_actions")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {groups.map((g) => (
-                <tr key={`${g.platform}-${g.version_name}-${g.version_code}`} className="border-b border-sam-border-soft align-top">
-                  <td className="whitespace-nowrap px-3 py-3 font-medium">{name(g)}</td>
-                  <td className="px-3 py-3 text-[13px]">
-                    {g.released_at ? formatAdminManilaDateTime(g.released_at) : "—"}
-                    <div className="text-[12px] text-sam-muted">{releaseSourceLabel(g.release_source, ko)}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-3 text-[13px]">{g.first_at ? formatAdminManilaDateTime(g.first_at) : "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-[13px]">{g.last_at ? formatAdminManilaDateTime(g.last_at) : "—"}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatAdminNumber(g.notified)}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatAdminNumber(g.read)}</td>
-                  <td className="whitespace-nowrap px-3 py-3 text-[13px] text-sam-muted">{tx("admin_notifications_none_auto")}</td>
-                  <td className="whitespace-nowrap px-3 py-3">
-                    <AdminActionButton variant="secondary" size="sm" onClick={() => setOpen(g)}>
-                      {tx("admin_notifications_recipients")}
-                    </AdminActionButton>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {open ? (
-        <Modal open wide onClose={() => setOpen(null)} title={name(open)}>
-          <dl className="mb-3 grid grid-cols-[120px_1fr] gap-x-3 gap-y-1.5 text-[13px]">
-            <dt className="text-sam-muted">{tx("admin_notifications_released")}</dt>
-            <dd>
-              {open.released_at ? formatAdminManilaDateTime(open.released_at) : "—"} · {releaseSourceLabel(open.release_source, ko)}
-            </dd>
-            <dt className="text-sam-muted">{tx("admin_notifications_notified")}</dt>
-            <dd>{formatAdminNumber(open.notified)} · {tx("admin_notifications_read_2")} {formatAdminNumber(open.read)}</dd>
-            <dt className="text-sam-muted">{tx("admin_notifications_opens")}</dt>
-            <dd>{tx("admin_notifications_my_update_history")}</dd>
-          </dl>
-          {open.platform === "ios" && open.notified === 0 ? (
-            <p className="mb-3 rounded-ui-rect border border-dashed border-sam-warning bg-sam-warning-soft px-3 py-2 text-[12px]">
-              {tx("admin_notifications_ios_has_no_in_app_update")}
-            </p>
-          ) : null}
-          {recipientsErr ? (
-            <AdminErrorState ko={ko} code={recipientsErr} onRetry={() => setRecipientsTick((n) => n + 1)} />
-          ) : !recipients ? (
-            <AdminLoadingState ko={ko} />
-          ) : recipients.length === 0 ? (
-            <AdminEmptyState ko={ko} message={tx("admin_notifications_no_members_2")} />
-          ) : (
-            <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
-              <table className="w-full min-w-[720px] text-left text-[13px]">
-                <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
-                  <tr>
-                    <th className="px-3 py-2">{tx("admin_notifications_member")}</th>
-                    <th className="px-3 py-2">{tx("admin_notifications_notified_2")}</th>
-                    <th className="px-3 py-2">{tx("admin_notifications_read_3")}</th>
-                    <th className="px-3 py-2">{tx("admin_notifications_installed_now")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {recipients.map((r) => (
-                    <tr key={r.user_id} className="border-b border-sam-border-soft">
-                      <td className="px-3 py-2">
-                        <Link href={`/admin/users/${encodeURIComponent(r.user_id)}`} className="hover:underline">
-                          {r.name ?? tx("admin_notifications_no_name")}
-                        </Link>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">{formatAdminManilaDateTime(r.notified_at)}</td>
-                      <td className="whitespace-nowrap px-3 py-2">{r.read_at ? formatAdminManilaDateTime(r.read_at) : tx("admin_notifications_unread")}</td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        {r.installed_version ?? "—"}
-                        {r.installed_seen_at ? (
-                          <span className="ml-1 text-[12px] text-sam-muted">({tx("admin_notifications_seen")} {formatAdminManilaDateTime(r.installed_seen_at)})</span>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Modal>
-      ) : null}
-    </div>
-  );
-}
-
-type OwnerNoticeRow = {
-  kind: string;
-  label_ko: string;
-  label_en: string;
-  total: number;
-  owners: number;
-  stores: number;
-  read: number;
-  unread: number;
-  push_sent: number;
-  push_failed: number;
-  push_skipped: number;
-  last_at: string | null;
-};
-
-/**
- * 「매장 알림」 탭 (재감사 2026-11-02 S3 · 읽기 전용) — 사장님에게 간 알림(주문·운영·광고·문의 답변)의 종류별 결과.
- * 자동 알림이라 다시 보내기·반복은 없다. 알림음은 「알림음 설정」의 사장님 구역에서 바꾼다.
- */
-export function OwnerNoticesPanel({ ko }: { ko: boolean }) {
-  const tx = useTx(ko);
-  const [days, setDays] = useState<7 | 30 | 90>(30);
-  const [rows, setRows] = useState<OwnerNoticeRow[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    setRows(null);
-    setErr(null);
-    void fetch(`/api/admin/notification-campaigns/owner-notices?days=${days}`, { credentials: "include", cache: "no-store" })
-      .then(async (r) => {
-        const j = await r.json().catch(() => ({}));
-        if (cancelled) return;
-        if (!r.ok || !j.ok) setErr(j.error ?? "load_failed");
-        else setRows(j.rows ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setErr("network_error");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [days, tick]);
-  return (
-    <div className="space-y-2">
-      <p className="text-[13px] text-sam-muted">
-        {tx("admin_notifications_automatic_owner_notifications_orders_operations_ads")}
-      </p>
-      <Seg
-        value={String(days) as "7" | "30" | "90"}
-        onChange={(v) => setDays(Number(v) as 7 | 30 | 90)}
-        options={[
-          { value: "7", label: tx("admin_notifications_7_days") },
-          { value: "30", label: tx("admin_notifications_30_days") },
-          { value: "90", label: tx("admin_notifications_90_days") },
-        ]}
-      />
-      {err ? (
-        <AdminErrorState ko={ko} code={err} onRetry={() => setTick((n) => n + 1)} />
-      ) : !rows ? (
-        <AdminLoadingState ko={ko} />
-      ) : rows.length === 0 ? (
-        <AdminEmptyState ko={ko} message={tx("admin_notifications_no_owner_notifications_in_period")} />
-      ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
-          <table className="w-full min-w-[980px] text-left text-sm">
-            <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
-              <tr>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_kind")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_sent_2")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_owners")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_stores")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_read")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_unread")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_push_ok_devices")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_push_failed_2")}</th>
-                <th className="whitespace-nowrap px-3 py-2 text-right">{tx("admin_notifications_push_skipped")}</th>
-                <th className="whitespace-nowrap px-3 py-2">{tx("admin_notifications_last")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.kind} className="border-b border-sam-border-soft">
-                  <td className="px-3 py-2">
-                    <span className="font-medium text-sam-fg">{ko ? r.label_ko : r.label_en}</span>
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.total)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.owners)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.stores)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.read)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.unread)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-sam-success">{formatAdminNumber(r.push_sent)}</td>
-                  <td className={`whitespace-nowrap px-3 py-2 text-right tabular-nums ${r.push_failed ? "text-sam-danger" : ""}`}>
-                    {formatAdminNumber(r.push_failed)}
-                  </td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{formatAdminNumber(r.push_skipped)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-[13px] text-sam-muted">{r.last_at ? formatAdminManilaDateTime(r.last_at) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}

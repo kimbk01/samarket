@@ -6,11 +6,13 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { campaignCreateErrorMessage } from "@/lib/admin/notification-campaigns/campaign-create-form";
+import { campaignListKindOf } from "@/lib/admin/notification-campaigns/campaign-list-kind";
+import { SENT_KIND_LABEL } from "@/components/admin/notifications/AdminSentNotificationPanels";
 import {
   notifChannelLabel,
   notifStatusLabel,
   notifTargetLabel,
-  notifTypeLabel,
 } from "@/components/admin/points/admin-points-notifications-i18n";
 import { CampaignActionConfirmDialog } from "@/components/admin/notifications/CampaignActionConfirmDialog";
 import {
@@ -371,7 +373,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !j?.ok) {
-      setErr(typeof j?.error === "string" ? j.error : t("admin_notif_err_save"));
+      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       return;
     }
     await refresh();
@@ -387,7 +389,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string };
     if (!res.ok || !j?.ok) {
-      setErr(typeof j?.error === "string" ? j.error : t("admin_notif_err_save"));
+      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       return;
     }
     if (action === "duplicate" && typeof j.id === "string") {
@@ -411,12 +413,12 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
     });
     const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; id?: string; occurrence_id?: string };
     if (!res.ok || !j?.ok || typeof j.id !== "string") {
-      setErr(typeof j?.error === "string" ? j.error : t("admin_notif_err_save"));
+      setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
       await refresh();
       return;
     }
     const sent = await sendNow(j.id, j.occurrence_id ?? null, `send:${key}`, reason);
-    if (!sent.ok) setErr(sent.error ?? t("admin_notif_err_save"));
+    if (!sent.ok) setErr(sent.error ? campaignCreateErrorMessage(sent.error, lang) : t("admin_notif_err_save"));
     router.push(`${listHref}/${encodeURIComponent(j.id)}`);
   };
 
@@ -466,7 +468,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         error?: string;
       };
       if (!res.ok || !j.ok || !j.audience) {
-        setErr(typeof j.error === "string" ? j.error : t("admin_notif_err_save"));
+        setErr(typeof j.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
         return;
       }
       setSendConfirm({ audience: j.audience, idempotencyKey: newSendIdempotencyKey() });
@@ -520,7 +522,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j?.ok) {
-        setErr(typeof j?.error === "string" ? j.error : t("admin_notif_err_save"));
+        setErr(typeof j?.error === "string" ? campaignCreateErrorMessage(j.error, lang) : t("admin_notif_err_save"));
         return;
       }
       setSendConfirm(null);
@@ -679,8 +681,9 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
             </h2>
             <div className="grid gap-1 text-sm sm:grid-cols-2">
               <p>
-                <span className="text-sam-muted">{t("admin_notif_label_type")}</span>{" "}
-                {notifTypeLabel(t, String(camp.type ?? ""))}
+                {/* 분류 4개 — 목록·작성 창과 같은 판정 (감사 E-1: 저장 유형 3종으로 보여 이벤트가 「마케팅」으로 보이던 것) */}
+                <span className="text-sam-muted">{t("admin_notifications_category")}</span>{" "}
+                {t(SENT_KIND_LABEL[campaignListKindOf({ type: camp.type, target_payload: camp.target_payload })])}
               </p>
               <p>
                 <span className="text-sam-muted">{t("admin_notif_label_channel")}</span>{" "}
