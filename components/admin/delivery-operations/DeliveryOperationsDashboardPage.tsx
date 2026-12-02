@@ -132,12 +132,10 @@ function MiniBarList(props: {
 }
 
 function QueueRows({
-  qKey,
   rows,
   t,
   ko,
 }: {
-  qKey: string;
   rows: Record<string, unknown>[];
   t: Translate;
   ko: boolean;
@@ -149,18 +147,12 @@ function QueueRows({
     <ul className="max-h-52 space-y-2 overflow-y-auto pr-1 sam-text-body-secondary">
       {rows.map((row, idx) => {
         const orderId = typeof row.order_id === "string" ? row.order_id : "";
-        const settlementId = typeof row.settlement_id === "string" ? row.settlement_id : "";
         const orderNo = typeof row.order_no === "string" ? row.order_no : "";
         const storeName = typeof row.store_name === "string" ? row.store_name : "";
         const primary = orderNo || `#${idx + 1}`;
-        const href =
-          qKey === "held_settlements" && settlementId
-            ? `/admin/store-settlements`
-            : orderId
-              ? `/admin/stores/orders/${encodeURIComponent(orderId)}`
-              : null;
+        const href = orderId ? `/admin/stores/orders/${encodeURIComponent(orderId)}` : null;
         return (
-          <li key={`${orderId || settlementId}-${idx}`} className="rounded-ui-rect border border-sam-border/80 bg-sam-surface-muted/40 px-2 py-1.5">
+          <li key={`${orderId}-${idx}`} className="rounded-ui-rect border border-sam-border/80 bg-sam-surface-muted/40 px-2 py-1.5">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="font-medium text-sam-fg">{primary}</span>
               {href ? (
@@ -561,7 +553,7 @@ export function DeliveryOperationsDashboardPage() {
                 </span>
               </summary>
               <div className="mt-3 border-t border-sam-border pt-3">
-                <QueueRows qKey={key} rows={payload?.queues[key] ?? []} t={t} ko={ko} />
+                <QueueRows rows={payload?.queues[key] ?? []} t={t} ko={ko} />
               </div>
             </details>
           ))}

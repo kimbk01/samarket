@@ -219,6 +219,8 @@ export function AdminStoreApplicationSettingsPage() {
   const rideTimeSection = (
       <section className="mt-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm">
         <h2 className="sam-text-body font-semibold text-sam-fg">{t("admin_stores_app_ride_time_title")}</h2>
+        {/* 시안 시트 10: 어느 고객 화면에 쓰이는지 한 줄 (DIPICK 감사 v2 연동-2) */}
+        <p className="mt-1 sam-text-helper text-sam-muted">{t("admin_stores_app_ride_time_desc")}</p>
         {rideTimeSourceError ? (
           <p role="alert" className="mt-2 sam-text-body-secondary text-sam-danger">
             {rideTimeSourceError}
@@ -233,7 +235,10 @@ export function AdminStoreApplicationSettingsPage() {
               checked={rideTimeSourceDraft === "store"}
               onChange={() => setRideTimeSourceDraft("store")}
             />
-              <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_store")}</span>
+              <span className="flex flex-col">
+                <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_store")}</span>
+                <span className="sam-text-helper text-sam-muted">{t("admin_stores_app_ride_time_store_desc")}</span>
+              </span>
           </label>
           <label className="flex cursor-pointer items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
             <input
@@ -242,7 +247,10 @@ export function AdminStoreApplicationSettingsPage() {
               checked={rideTimeSourceDraft === "google"}
               onChange={() => setRideTimeSourceDraft("google")}
             />
-              <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_google")}</span>
+              <span className="flex flex-col">
+                <span className="font-semibold text-sam-fg">{t("admin_stores_app_ride_time_google")}</span>
+                <span className="sam-text-helper text-sam-muted">{t("admin_stores_app_ride_time_google_desc")}</span>
+              </span>
           </label>
         </fieldset>
         <div className="mt-3 flex flex-wrap items-center gap-2">
