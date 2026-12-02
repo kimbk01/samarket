@@ -3,6 +3,7 @@
  * Canonical identity ignores `generation` (stale-guard only on client).
  */
 import { forgetSingleFlight, runSingleFlight } from "@/lib/http/run-single-flight";
+import { getBoundAuthUserId } from "@/lib/auth/client-instance-id";
 
 export type PlatformPopupResolveClientJson = {
   ok?: boolean;
@@ -34,7 +35,9 @@ export function platformPopupResolveFlightKey(input: {
   const sessionKey = String(input.sessionKey || "").trim();
   const deviceKey = String(input.deviceKey || "").trim();
   const exclude = normalizePlatformPopupExcludeIds(input.excludeCampaignIds).join(",");
-  return `platform-popup:resolve:${pathname}|${sessionKey}|${deviceKey}|${exclude}|${input.landscape ? "L" : "P"}`;
+  // 로그인 직전 손님 조회가 진행 중이면 회원 조회가 그 결과를 함께 받지 않게 — 묶는 키에 지금 계정(서버가 쿠키로 판정하는 값과 같음)
+  const who = getBoundAuthUserId() ?? "anon";
+  return `platform-popup:resolve:${who}|${pathname}|${sessionKey}|${deviceKey}|${exclude}|${input.landscape ? "L" : "P"}`;
 }
 
 /**

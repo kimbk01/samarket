@@ -534,6 +534,17 @@ describe("CX-06 PTR 캐시·close_only 보류 — 계정 바뀜·로그아웃 �
     expect(readPtrRevealAd("/market", "default")?.campaignId).toBe("c1");
   });
 
+  it("계약 충돌 1 (Owner 「× 하면 하루 안 뜸」 2026-12-02): 같은 기기 손님 → 로그인은 닫은 띠 보류를 지우지 않는다(캐시만 비움)", () => {
+    expect(notePtrRevealIdentity({ authReady: true, userId: null, deviceKey: "d" })).toBe(false);
+    __setPtrRevealAdForTests("TRADE", ptrAd("c1"));
+    finishPtrRevealExposure("/market", ptrAd("c1"));
+    expect(listPtrRevealHeldCampaignIds("TRADE")).toEqual(["c1"]);
+    expect(notePtrRevealIdentity({ authReady: true, userId: "u1", deviceKey: "d" })).toBe(true);
+    expect(listPtrRevealHeldCampaignIds("TRADE")).toEqual(["c1"]); // 예전: [] (로그인하면 같은 실행에서 다시 나옴)
+    __setPtrRevealAdForTests("TRADE", ptrAd("c1"));
+    expect(readPtrRevealAd("/market", "default")).toBeNull();
+  });
+
   it("로그인 확인 중(authReady=false)은 초기화하지 않는다", () => {
     notePtrRevealIdentity({ authReady: true, userId: "u1", deviceKey: "d" });
     __setPtrRevealAdForTests("TRADE", ptrAd("c1"));

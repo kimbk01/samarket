@@ -109,7 +109,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     ? await loadSessionCoordinatedEventIds(sb, {
         sessionKey,
         userId,
-        anonymousDeviceKey: userId ? null : anonymousDeviceKey,
+        // 회원이면 이 기기의 손님 방문도 함께(같은 조회 1번)
+        anonymousDeviceKey,
       })
     : new Set<string>();
 

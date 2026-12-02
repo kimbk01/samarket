@@ -93,3 +93,29 @@ describe("서버 — 회원 조회 때 이 기기 손님 숨김도 함께 (조�
     }
   });
 });
+
+describe("이벤트 방문 · 조회 묶기 — 같은 원칙", () => {
+  it("회원 + 기기 키 → 손님 때 방문한 이벤트도 같은 조회 1번에", async () => {
+    const { loadSessionCoordinatedEventIds } = await import("@/lib/platform-promotion-lifecycle/load-content-visits");
+    const ops: [string, unknown[]][] = [];
+    const chain: object = new Proxy(
+      {},
+      {
+        get(_t, prop) {
+          if (prop === "then") return (res: (v: unknown) => unknown) => Promise.resolve({ data: [{ event_id: "e1" }], error: null }).then(res);
+          return (...args: unknown[]) => {
+            ops.push([String(prop), args]);
+            return chain;
+          };
+        },
+      }
+    );
+    const out = await loadSessionCoordinatedEventIds({ from: () => chain } as never, { sessionKey: "s1", userId: U1, anonymousDeviceKey: "dev-1" });
+    expect([...out]).toEqual(["e1"]);
+    expect(ops).toContainEqual(["or", [`user_id.eq.${U1},and(user_id.is.null,anonymous_device_key.eq.dev-1)`]]);
+  });
+  it("조회 묶는 키에 지금 계정 — 로그인 직전 손님 조회를 회원이 함께 받지 않음 (구조 확인)", () => {
+    const src = readFileSync(join(process.cwd(), "lib/platform-popup/fetch-platform-popup-resolve-client.ts"), "utf8");
+    expect(src).toContain("const who = getBoundAuthUserId() ?? \"anon\";");
+  });
+});

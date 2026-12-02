@@ -71,7 +71,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const candidates = exclude.size ? loadedCandidates.filter((c) => !exclude.has(c.id)) : loadedCandidates;
   // 요청 예산(광고 감사 2026-12-01 후속): 「본 이벤트」는 이벤트로 가는 띠가 있을 때만 (팝업 resolve 와 같은 판정)
   const coordinatedEventIds = popupCandidatesNeedVisitedEvents(candidates)
-    ? await loadSessionCoordinatedEventIds(sb, { sessionKey, ...actor })
+    ? await loadSessionCoordinatedEventIds(sb, { sessionKey, userId, anonymousDeviceKey })
     : new Set<string>();
 
   // 1위 띠 페이로드가 무효(휴대폰 띠 없음 등)면 그 캠페인만 빼고 다음 순위 (팝업 resolve 와 같은 루프)
