@@ -32,6 +32,10 @@
 --   7. iOS Apple 결제 충전도 같은 표시: apple_iap_transactions.service_domain 칸(준비 요청이 서버에서 허용 목록으로 채움) +
 --      AFTER UPDATE OF point_charge_request_id 트리거가 지급 때 만들어진 충전 신청으로 옮김 (비어 있을 때만).
 --      Apple 지급 함수(apple_iap_prepare·apple_iap_credit)는 바꾸지 않는다 — 결제 경로 본문 무변경.
+--   8. point_charge_requests.service_domain 이 바뀌면(Apple 지급 때 옮김 등) 그 충전을 참조한 문의(reference_type POINT_CHARGE_REQUEST ·
+--      reference_id = 충전 id 문자)의 service_domain 을 같은 판정 함수로 다시 계산하는 AFTER UPDATE 트리거
+--      (support_cases 쪽 트리거는 참조 칸이 바뀔 때만 돌아, 충전 쪽 변경을 따라가지 못했다 — 재감사 6).
+--   함수 본문은 ASCII 만 (설명은 함수 밖 주석). 파일 전체 = 한 트랜잭션 (BEGIN … COMMIT).
 --   6. admin_point_ledger_domain_page 재정의 (최신 정의 20271104180000 P-6 복사) — p_domain = 'community' 일 때
 --      admin_manual 줄은 service_domain = 'community' 인 것만 센다. 다른 유형·다른 도메인은 그대로.
 --
@@ -39,6 +43,8 @@
 -- 적용 순서: 운영 DB 적용 → 코드 반영 (코드는 새 칸·새 인자를 쓴다. 기존 코드는 새 DB 에서도 그대로 동작).
 --
 -- 롤백:
+--   DROP TRIGGER IF EXISTS trg_point_charge_requests_support_domain_sync ON public.point_charge_requests;
+--   DROP FUNCTION IF EXISTS public.point_charge_requests_support_domain_sync();
 --   DROP TRIGGER IF EXISTS trg_apple_iap_transactions_copy_service_domain ON public.apple_iap_transactions;
 --   DROP FUNCTION IF EXISTS public.apple_iap_copy_service_domain_to_charge();
 --   ALTER TABLE public.apple_iap_transactions DROP COLUMN IF EXISTS service_domain;
@@ -55,6 +61,8 @@
 --   20271104180000_currency_stage4_period_sums.sql 의 admin_point_ledger_domain_page 본문 다시 적용
 --   ALTER TABLE public.point_ledger DROP COLUMN IF EXISTS service_domain;
 --   ALTER TABLE public.point_charge_requests DROP COLUMN IF EXISTS service_domain;
+
+BEGIN;
 
 -- ═══ 1·2. 충전 신청·원장 칸 ═════════════════════════════════════════════════
 ALTER TABLE public.point_charge_requests
@@ -223,7 +231,7 @@ DECLARE
   v_uuid uuid;
   v_domain text;
 BEGIN
-  -- reference_id 는 text — UUID 형식일 때만 PK 로 찾는다 (형식이 아니면 캐스트 오류 대신 NULL).
+  -- reference_id is text: look up by PK only when it is a UUID (no cast error otherwise).
   IF coalesce(p_reference_id, '') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
     v_uuid := p_reference_id::uuid;
   END IF;
@@ -321,8 +329,38 @@ CREATE TRIGGER trg_apple_iap_transactions_copy_service_domain
         AND OLD.point_charge_request_id IS DISTINCT FROM NEW.point_charge_request_id)
   EXECUTE FUNCTION public.apple_iap_copy_service_domain_to_charge();
 
+-- ═══ 8. 충전 신청 서비스 구분이 바뀌면 그 충전을 참조한 문의도 다시 계산 ═══
+-- 판정은 문의 트리거와 같은 support_case_service_domain_of 하나. 직접 SET service_domain 이라 문의 쪽 트리거(참조 칸 변경 때만)는 돌지 않는다.
+CREATE OR REPLACE FUNCTION public.point_charge_requests_support_domain_sync()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  UPDATE public.support_cases s
+     SET service_domain = public.support_case_service_domain_of(s.reference_type, s.reference_id, s.category)
+   WHERE upper(btrim(coalesce(s.reference_type, ''))) = 'POINT_CHARGE_REQUEST'
+     AND lower(btrim(coalesce(s.reference_id, ''))) = NEW.id::text
+     AND s.service_domain IS DISTINCT FROM
+         public.support_case_service_domain_of(s.reference_type, s.reference_id, s.category);
+  RETURN NEW;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.point_charge_requests_support_domain_sync() FROM PUBLIC, anon, authenticated;
+
+DROP TRIGGER IF EXISTS trg_point_charge_requests_support_domain_sync ON public.point_charge_requests;
+CREATE TRIGGER trg_point_charge_requests_support_domain_sync
+  AFTER UPDATE OF service_domain ON public.point_charge_requests
+  FOR EACH ROW
+  WHEN (OLD.service_domain IS DISTINCT FROM NEW.service_domain)
+  EXECUTE FUNCTION public.point_charge_requests_support_domain_sync();
+
 -- ═══ 6. 도메인별 포인트 원장 페이지 — 정보 공유 관리자 지급은 service_domain = 'community' 만 ═══
--- 본문 = 20271104180000_currency_stage4_period_sums.sql P-6 그대로 + filtered 에 조건 1줄.
+-- 본문 = 20271104180000_currency_stage4_period_sums.sql P-6 그대로 + filtered 에 조건 1줄
+--   (정보 공유: 관리자 지급·회수는 정보 공유 화면에서 기록한 줄 service_domain = 'community' 만 · 다른 도메인은 그대로).
+-- P-6: 보류 줄의 대상 id 를 uuid 로 한 번만 바꿔 보류 표의 uuid 열과 바로 비교(인덱스 사용). 본문은 ASCII 만 — 설명은 여기.
 CREATE OR REPLACE FUNCTION public.admin_point_ledger_domain_page(
   p_domain text,
   p_related_types text[],
@@ -370,7 +408,6 @@ AS $$
        AND (pr.entry_type IS NULL OR l.entry_type = pr.entry_type)
        AND (p_from IS NULL OR l.created_at >= p_from)
        AND (p_to IS NULL OR l.created_at < p_to)
-       -- 정보 공유(5단계 B): 관리자 지급·회수는 정보 공유 화면에서 기록한 줄(service_domain = 'community')만 — 다른 도메인은 그대로
        AND NOT (p_domain = 'community' AND l.related_type = 'admin_manual' AND l.service_domain IS DISTINCT FROM 'community')
   ),
   page AS (
@@ -399,7 +436,6 @@ AS $$
               ELSE false
             END) AS hold_captured
       FROM (
-        -- P-6: 보류 줄의 대상 id 를 uuid 로 한 번만 바꿔 보류 표의 uuid 열과 바로 비교(인덱스 사용 · 이전: uuid 열을 문자로 바꿔 비교)
         SELECT f0.*,
                CASE WHEN regexp_replace(coalesce(f0.related_id, ''), '^hold:', '')
                          ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
@@ -441,3 +477,5 @@ $$;
 
 REVOKE ALL ON FUNCTION public.admin_point_ledger_domain_page(text, text[], uuid, text, timestamptz, timestamptz, integer, integer) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.admin_point_ledger_domain_page(text, text[], uuid, text, timestamptz, timestamptz, integer, integer) TO service_role;
+
+COMMIT;

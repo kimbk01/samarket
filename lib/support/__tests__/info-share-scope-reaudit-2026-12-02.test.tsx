@@ -260,7 +260,7 @@ describe("4) 목록 API — 범위 + tabCounts=1 일 때만 범위 건수, 그�
   });
 });
 
-describe("2) 이벤트 수정 범위판 — 목록과 같은 서버 판정", () => {
+describe("2) 이벤트 수정 범위판 — 쓰기 API 와 같은 서버 판정 (D7 재감사 2)", () => {
   afterEach(() => {
     vi.resetModules();
     vi.doUnmock("@/lib/admin/get-optional-admin-user-id-cached");
@@ -268,23 +268,55 @@ describe("2) 이벤트 수정 범위판 — 목록과 같은 서버 판정", () 
     vi.doUnmock("@/lib/platform-events/admin-event-domain-scope");
   });
 
-  async function verdictFor(eventId: string, scoped: unknown, adminId: string | null = "admin-1") {
+  /** 가짜 DB — 이 이벤트의 노출 설정 행 · 이벤트 상태 */
+  function fakeSb(dist: Record<string, unknown>[], event: Record<string, unknown> | null) {
+    return {
+      from(table: string) {
+        const result = table === "platform_events" ? { data: event, error: null } : { data: dist, error: null };
+        const chain: Record<string, unknown> = {
+          select: () => chain,
+          eq: () => chain,
+          in: () => chain,
+          maybeSingle: async () => result,
+          then: (res: (v: unknown) => unknown) => Promise.resolve(result).then(res),
+        };
+        return chain;
+      },
+    };
+  }
+
+  async function verdictFor(
+    eventId: string,
+    scoped: unknown,
+    opts: { adminId?: string | null; dist?: Record<string, unknown>[]; event?: Record<string, unknown> | null } = {}
+  ) {
     vi.resetModules();
     const loader = vi.fn(async () => scoped);
+    const adminId = opts.adminId === undefined ? "admin-1" : opts.adminId;
     vi.doMock("@/lib/admin/get-optional-admin-user-id-cached", () => ({ getOptionalAdminUserIdCached: async () => adminId }));
-    vi.doMock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => ({}) }));
+    vi.doMock("@/lib/supabase/try-supabase-server", () => ({
+      tryCreateSupabaseServiceClient: () => fakeSb(opts.dist ?? [], opts.event ?? { status: "draft", published_at: null }),
+    }));
     vi.doMock("@/lib/platform-events/admin-event-domain-scope", () => ({ loadPlatformEventIdsForDomainScope: loader }));
     const { default: Page } = await import("@/app/admin/community/events/[eventId]/page");
     const el = (await Page({ params: Promise.resolve({ eventId }) })) as { props: { scopeVerdict: string; lockedDomain: string } };
     return { verdict: el.props.scopeVerdict, loader };
   }
 
-  it("판정 목록(community)에 없는 이벤트(배달 전용) = out · 있으면 in · 판정 실패 = unknown", async () => {
-    const out = await verdictFor("ev-delivery", { ok: true, ids: ["ev-global"] });
+  it("켜진 정보 공유 배너 = in · 다른 도메인 = out · 신호 없는 미게시 초안 = in · 신호 없는 게시 이벤트 = out · 판정 실패 = unknown", async () => {
+    const out = await verdictFor("ev-delivery", { ok: true, ids: ["ev-global"], matchedIds: [] });
     expect(out.verdict).toBe("out");
     expect(out.loader).toHaveBeenCalledWith(expect.anything(), "community");
-    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"] })).verdict).toBe("in");
+    expect(
+      (await verdictFor("ev-1", { ok: true, ids: [], matchedIds: [] }, { dist: [{ channel: "banner", enabled: true, config: { domain: "community" } }] }))
+        .verdict
+    ).toBe("in");
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] })).verdict).toBe("in");
+    expect(
+      (await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { event: { status: "published", published_at: "2026-12-01" } }))
+        .verdict
+    ).toBe("out");
     expect((await verdictFor("ev-global", { ok: false, error: "x" })).verdict).toBe("unknown");
-    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"] }, null)).verdict).toBe("unknown");
+    expect((await verdictFor("ev-global", { ok: true, ids: ["ev-global"], matchedIds: [] }, { adminId: null })).verdict).toBe("unknown");
   });
 });

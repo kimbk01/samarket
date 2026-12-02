@@ -37,6 +37,22 @@ export function adsConsoleRowOutOfScope(
   return Boolean(scope) && row.domain !== scope;
 }
 
+/** 정보 공유 범위의 팝업·당겨서 새로고침 노출 위치 — 원장 분류(마이그레이션 20271202250100)와 같은 규칙 */
+export const ADS_COMMUNITY_POPUP_SURFACES: readonly string[] = ["COMMUNITY", "MOIM"];
+
+/**
+ * 범위판 수정 저장 뒤 노출 위치가 아직 그 범위인지 (정보 공유 5단계 D7 재감사 1번) —
+ * 비어 있지 않고 전부 COMMUNITY·MOIM 이어야 community. 범위 없음 = 항상 안.
+ */
+export function adsPopupSurfacesInScope(
+  surfaces: readonly string[] | null | undefined,
+  scope: AdsConsoleLockedDomain | null | undefined
+): boolean {
+  if (!scope) return true;
+  const list = (surfaces ?? []).map((s) => String(s ?? "").trim().toUpperCase()).filter(Boolean);
+  return list.length > 0 && list.every((s) => ADS_COMMUNITY_POPUP_SURFACES.includes(s));
+}
+
 /** 조치 요청 몸통에 범위 붙이기 — 범위판일 때만 */
 export function withAdsConsoleActionScope<T extends object>(
   body: T,

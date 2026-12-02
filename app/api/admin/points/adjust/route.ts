@@ -6,6 +6,8 @@ import {
   parseAdminPointAdjustServiceDomain,
 } from "@/lib/admin/shared-handlers/admin-points-adjust";
 
+import { guardCommunityScopeMemberTarget } from "@/lib/admin/community-admin/community-scope-member.server";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
@@ -14,9 +16,14 @@ export const dynamic = "force-dynamic";
  * 처리기가 같은 값(`parseAdminPointAdjustServiceDomain(body.serviceDomain)`)으로 원장 `service_domain = 'community'` 를 남긴다.
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
-  const raw = (await req.clone().json().catch(() => null)) as { serviceDomain?: unknown } | null;
+  const raw = (await req.clone().json().catch(() => null)) as { serviceDomain?: unknown; userId?: unknown } | null;
   const gate = await requireAdminPermissionInScope("point", parseAdminPointAdjustServiceDomain(raw?.serviceDomain));
   if (!gate.ok) return gate.response;
+  // D7 재감사 3: `community` 키로만 통과했으면 지급·회수 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부) — 처리기와 같은 값(userId)
+  if (gate.via === "community_scope") {
+    const denied = await guardCommunityScopeMemberTarget(gate.sb, String(raw?.userId ?? "").trim());
+    if (denied) return denied;
+  }
   return handleAdminPointsAdjustPost(gate, req);
 }
 
@@ -25,5 +32,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const scope = parseAdminPointAdjustServiceDomain(req.nextUrl.searchParams.get("serviceDomain"));
   const gate = await requireAdminPermissionInScope("point", scope);
   if (!gate.ok) return gate.response;
+  if (gate.via === "community_scope") {
+    const denied = await guardCommunityScopeMemberTarget(gate.sb, new URL(req.url).searchParams.get("userId")?.trim() ?? "");
+    if (denied) return denied;
+  }
   return handleAdminPointsBalanceGet(gate, req);
 }

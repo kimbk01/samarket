@@ -325,6 +325,8 @@ export function AdminPlatformEventDistributionPanel({
           // 라운지 인라인 배너 그림 2종 누락 — 코드값 대신 문구
           json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
             ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
+            : json.error === "scope_distribution_required"
+            ? t("admin_info_share_scope_event_distribution_required")
             : json.error === "community_creative_pair_required" || bannerErr === "community_creative_pair_required"
             ? t("admin_feed_err_community_creative_pair_required")
             : json.error === "event_inline_banner_disabled" || bannerErr === "event_inline_banner_disabled"

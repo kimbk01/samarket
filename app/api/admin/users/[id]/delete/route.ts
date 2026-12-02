@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { writeMemberMarketingConsent } from "@/lib/legal/marketing-consent.server";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
+import { guardCommunityScopeMemberTarget } from "@/lib/admin/community-admin/community-scope-member.server";
 import {
   buildWithdrawProfilePatch,
   clearLegacyAuthBanForWithdraw,
@@ -64,6 +65,11 @@ export async function POST(
   if (!gate.ok) return gate.response;
   if (gate.via === "community_scope" && mode !== "withdraw") {
     return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "users" }, { status: 403 });
+  }
+  // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
+  if (gate.via === "community_scope") {
+    const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
+    if (denied) return denied;
   }
 
   const { sb, actor } = gate;

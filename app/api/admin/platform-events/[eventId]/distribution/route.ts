@@ -3,6 +3,8 @@ import {
   adsOutOfScopeResponse,
   eventBannerDomainOf,
   guardPlatformEventScope,
+  PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED,
+  platformEventStrictScopeSignal,
   readAdsScopeFromRequest,
 } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { NextRequest, NextResponse } from "next/server";
@@ -119,6 +121,22 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     eventBannerDomainOf(body.banner) !== scopeRead.scope
   ) {
     return adsOutOfScopeResponse();
+  }
+  // D7 재감사 2: 게시 중인 이벤트는 범위판 저장 뒤에도 켜진 정보 공유 노출 신호(배너 community · 정보 공유 팝업)가 남아야 한다.
+  //   배너를 끄거나 거래 배너로 바꿔 신호가 사라지면 「신호 없는 게시 이벤트 = 모든 화면」이 되므로 저장 전에 막는다.
+  if (scopeRead.scope && eventRow.status === "published") {
+    const bannerAfter = onlyChannels.includes("banner")
+      ? Boolean(body.toggles?.banner) && eventBannerDomainOf(body.banner) === scopeRead.scope
+      : undefined;
+    const signal = await platformEventStrictScopeSignal(
+      sb,
+      id,
+      scopeRead.scope,
+      bannerAfter === undefined ? {} : { bannerAfter }
+    );
+    if (signal !== true) {
+      return NextResponse.json({ ok: false, error: PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED }, { status: 403 });
+    }
   }
 
   const result = await saveEventDistribution(sb, {

@@ -5,7 +5,8 @@
  * - 광고 수정 = 원장 한 건 행 도메인 · 광고 등록 = 자리(spot) 도메인
  * - 상품 = 상품 행의 domain 칸 (상위노출 `member_promotion_products` · 피드 배너 `feed_ad_products`)
  * - 자리 순서 = 자리 도메인
- * - 이벤트 = 목록 범위판과 같은 판정(`loadPlatformEventIdsForDomainScope` · 전체 노출 포함)
+ * - 이벤트 = 실제 범위 노출 신호가 있는 이벤트 + 신호 없는 미게시 초안만 (`platformEventScopeVerdict` · D7 재감사 2 —
+ *   신호 없는 게시 이벤트 = 모든 화면에 보이는 이벤트는 범위 밖)
  */
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
@@ -41,44 +42,114 @@ export async function loadAdProductDomain(
   return d || null;
 }
 
+/** 정보 공유 팝업 노출 위치 — 원장 분류(마이그레이션 20271202250100)와 같은 규칙 (GLOBAL 은 정보 공유 신호가 아니다) */
+const COMMUNITY_POPUP_SURFACES = new Set(["COMMUNITY", "MOIM"]);
+
+type EventDistRow = {
+  channel?: string | null;
+  enabled?: boolean | null;
+  channel_ref_type?: string | null;
+  channel_ref_id?: string | null;
+  config?: Record<string, unknown> | null;
+};
+
 /**
- * 이벤트가 범위 안인지 — 목록 범위판과 같은 판정. 판정 실패 = "unknown" (범위판 쓰기는 거부 · 범위판 수정 화면과 같은 규칙).
+ * 정보 공유 5단계 D7 재감사 2: 이벤트에 **켜진** 정보 공유 노출 신호가 실제로 있는지 (쓰기·게시 판정용 · 목록 판정보다 좁다).
+ * - 배너: 켜진 배너 행의 도메인(`eventBannerDomainOf` — 어댑터와 같은 규칙)이 community
+ * - 팝업: 켜진 팝업 행이 연결한 팝업 캠페인의 노출 위치가 비어 있지 않고 전부 COMMUNITY·MOIM (GLOBAL 포함 = 아님)
+ * `bannerAfter` = 저장 직전 판정 — 배너 행 대신 곧 저장될 배너 상태(켬 + community 여부)를 쓴다. 판정 실패 = null.
+ */
+export async function platformEventStrictScopeSignal(
+  sb: SupabaseClient,
+  eventId: string,
+  scope: AdsConsoleLockedDomain,
+  opts: { bannerAfter?: boolean } = {}
+): Promise<boolean | null> {
+  if (scope !== "community") return false;
+  const { data, error } = await sb
+    .from("platform_promotion_distributions")
+    .select("channel, enabled, channel_ref_type, channel_ref_id, config")
+    .eq("content_type", "platform_event")
+    .eq("content_id", eventId);
+  if (error) return null;
+  const rows = (data ?? []) as EventDistRow[];
+  const bannerOn =
+    opts.bannerAfter !== undefined
+      ? opts.bannerAfter
+      : rows.some((r) => r.channel === "banner" && r.enabled === true && eventBannerDomainOf(r.config) === "community");
+  if (bannerOn) return true;
+  const popupIds = rows
+    .filter((r) => r.channel === "popup" && r.enabled === true && r.channel_ref_type === "platform_popup_campaign" && r.channel_ref_id)
+    .map((r) => String(r.channel_ref_id));
+  if (popupIds.length === 0) return false;
+  const { data: surf, error: surfErr } = await sb
+    .from("platform_popup_campaign_surfaces")
+    .select("campaign_id, surface")
+    .in("campaign_id", popupIds);
+  if (surfErr) return null;
+  const byCampaign = new Map<string, string[]>();
+  for (const r of (surf ?? []) as { campaign_id?: string | null; surface?: string | null }[]) {
+    const id = String(r.campaign_id ?? "");
+    byCampaign.set(id, [...(byCampaign.get(id) ?? []), String(r.surface ?? "").trim().toUpperCase()]);
+  }
+  return popupIds.some((id) => {
+    const list = byCampaign.get(id) ?? [];
+    return list.length > 0 && list.every((x) => COMMUNITY_POPUP_SURFACES.has(x));
+  });
+}
+
+/**
+ * 이벤트 쓰기 범위 판정 (정보 공유 5단계 D7 재감사 2) — 목록 범위판(신호 없음 = 전체 노출 포함)보다 좁다:
+ * - "in": 켜진 정보 공유 노출 신호가 있다 (`platformEventStrictScopeSignal`)
+ * - "in": 다른 도메인 신호가 없고 한 번도 게시하지 않은 초안 (범위판에서 막 만든 이벤트 — 어디에도 안 보임) ·
+ *         단 `strict`(Push 발송)면 이 예외 없음
+ * - "out": 그 밖 (다른 범위 신호 · 신호 없는 게시 이벤트 = 모든 화면에 보이는 이벤트) · "unknown": 판정 실패(거부)
  */
 export async function platformEventScopeVerdict(
   sb: SupabaseClient,
   eventId: string,
-  scope: AdsConsoleLockedDomain
+  scope: AdsConsoleLockedDomain,
+  opts: { strict?: boolean } = {}
 ): Promise<"in" | "out" | "unknown"> {
+  const signal = await platformEventStrictScopeSignal(sb, eventId, scope).catch(() => null);
+  if (signal === null) return "unknown";
+  if (signal) return "in";
+  if (opts.strict) return "out";
   const r = await loadPlatformEventIdsForDomainScope(sb, scope).catch(() => null);
   if (!r || !r.ok) return "unknown";
-  return r.ids.includes(eventId) ? "in" : "out";
+  // 다른 도메인 신호가 있는 이벤트는 밖 · 신호 없음·정보 공유 신호(꺼진 것 포함)만 미게시 초안 예외 후보
+  if (!r.ids.includes(eventId)) return "out";
+  const { data, error } = await sb
+    .from("platform_events")
+    .select("status, published_at")
+    .eq("id", eventId)
+    .maybeSingle();
+  if (error) return "unknown";
+  const row = data as { status?: string | null; published_at?: string | null } | null;
+  return row && row.status === "draft" && !row.published_at ? "in" : "out";
 }
 
-/**
- * 정보 공유 5단계 D7: 이벤트에 그 범위 노출 신호(배너 config.domain · 범위 팝업)가 **실제로** 있는지.
- * 신호 없는 이벤트는 「전체 노출」이라 목록 범위판에는 보이지만, `community` 키만으로 게시하면 모든 화면에 뜬다 →
- * 범위 권한으로 게시할 때는 이 판정이 true 여야 한다. 판정 실패 = false (거부).
- */
+/** 게시(노출 시작) 판정 — 켜진 정보 공유 노출 신호가 있어야 한다 (판정 실패 = 없음) */
 export async function platformEventHasScopeSignal(
   sb: SupabaseClient,
   eventId: string,
   scope: AdsConsoleLockedDomain
 ): Promise<boolean> {
-  const r = await loadPlatformEventIdsForDomainScope(sb, scope).catch(() => null);
-  return Boolean(r && r.ok && r.matchedIds.includes(eventId));
+  return (await platformEventStrictScopeSignal(sb, eventId, scope).catch(() => null)) === true;
 }
 
-/** 범위 권한으로 게시하려는데 범위 노출 설정이 아직 없을 때 */
+/** 범위 권한으로 게시하려는데(또는 게시 중인데) 범위 노출 설정이 없을 때 */
 export const PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED = "scope_distribution_required" as const;
 
 /** 범위판 이벤트 쓰기 검사 — 범위 없음 = null(통과) · 밖·판정 실패 = 403 */
 export async function guardPlatformEventScope(
   sb: SupabaseClient,
   eventId: string,
-  scope: AdsConsoleLockedDomain | null
+  scope: AdsConsoleLockedDomain | null,
+  opts: { strict?: boolean } = {}
 ): Promise<NextResponse | null> {
   if (!scope) return null;
-  const v = await platformEventScopeVerdict(sb, eventId, scope);
+  const v = await platformEventScopeVerdict(sb, eventId, scope, opts);
   return v === "in" ? null : adsOutOfScopeResponse();
 }
 

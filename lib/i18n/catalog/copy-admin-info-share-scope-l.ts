@@ -29,7 +29,7 @@ export const copyAdminInfoShareScopeLMessages = {
     admin_info_share_live_col_live: "Live",
     admin_info_share_live_row_notices: "Notices",
     admin_info_share_live_row_pinned: "Pinned posts",
-    admin_info_share_live_row_promotion: "Info Share top exposure",
+    admin_info_share_live_row_promotion: "FEED top exposure",
     admin_info_share_live_row_feed_banner: "Feed banners",
     admin_info_share_live_row_popup: "Pop-ups",
     admin_info_share_live_row_ptr: "Pull-to-refresh ads",

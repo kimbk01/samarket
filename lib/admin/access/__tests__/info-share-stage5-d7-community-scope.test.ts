@@ -435,32 +435,7 @@ describe("D7 정리 — 이벤트 만들기·게시 · 작성 창 시험 발송"
     expect(eventState.writes[0]).toMatchObject({ status: "published" });
   });
 
-  it("이벤트 게시: community 키는 정보 공유 노출 신호가 있어야 한다 (전체 노출 = 403 scope_distribution_required)", async () => {
-    actorState.permissions = ["community"];
-    const { PATCH } = await import("@/app/api/admin/platform-events/[eventId]/route");
-    const ctx = { params: Promise.resolve({ eventId: "ev-1" }) };
-    eventState.ids = ["ev-1"]; // 신호 없음 = 전체 노출 → 범위판 목록에는 보임
-    const blocked = await PATCH(
-      post("http://localhost/api/admin/platform-events/ev-1", { action: "publish", reason: "시작", scope: "community" }, "PATCH"),
-      ctx
-    );
-    expect(blocked.status).toBe(403);
-    expect(await blocked.json()).toMatchObject({ error: "scope_distribution_required" });
-    expect(eventState.writes).toHaveLength(0);
-
-    eventState.matchedIds = ["ev-1"]; // 정보 공유 배너 저장 뒤
-    const ok = await PATCH(
-      post("http://localhost/api/admin/platform-events/ev-1", { action: "publish", reason: "시작", scope: "community" }, "PATCH"),
-      ctx
-    );
-    expect(ok.status).toBe(200);
-    expect(eventState.writes[0]).toMatchObject({ status: "published" });
-
-    // 제목만 고치는 수정은 신호 없이도 된다 (게시 아님)
-    eventState.matchedIds = [];
-    const edit = await PATCH(post("http://localhost/api/admin/platform-events/ev-1", { title: "새 제목", scope: "community" }, "PATCH"), ctx);
-    expect(edit.status).toBe(200);
-  });
+  // 이벤트 게시·수정·노출 설정 범위 판정은 info-share-stage5-d7-reaudit.test.ts (가짜 DB 로 켜진 신호 확인)
 
   it("이벤트 사진 올리기: community 키는 ?scope=community 일 때만", async () => {
     actorState.permissions = ["community"];

@@ -18,7 +18,7 @@ import { loadAdsFormSource } from "@/lib/admin/ads-console/server/update-load";
 import { createAdsFormWriters } from "@/lib/admin/ads-console/server/update-writers";
 import { loadAdsConsoleRow } from "@/lib/admin/ads-console/server/load-ads-console";
 import { adsConsoleEditAllowed, adsConsoleMatrixInputOf } from "@/lib/admin/ads-console/action-matrix";
-import { adsConsoleRowOutOfScope } from "@/lib/admin/ads-console/action-scope";
+import { adsConsoleRowOutOfScope, adsPopupSurfacesInScope } from "@/lib/admin/ads-console/action-scope";
 import { adsOutOfScopeResponse, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
 import { isPlacementSpotKey, placementSpot } from "@/lib/admin/ads-console/placements/placement-registry";
@@ -134,6 +134,14 @@ export async function POST(req: NextRequest) {
       if (!loaded.ok) return NextResponse.json({ ok: false, error: loaded.error }, { status: loaded.status });
       const s = loaded.source;
       const changed = adsFormChangedFields(s.values, values, adsFormFieldsFor(s.formKind, s.preset));
+      // 정보 공유 5단계 D7 재감사 1: 범위판 수정이 노출 위치를 범위 밖(GLOBAL·거래 등)으로 바꾸지 못하게 — 저장 뒤 값으로 다시 판정
+      if (
+        scope &&
+        (s.formKind === "popup" || s.formKind === "ptr") &&
+        !adsPopupSurfacesInScope(changed.includes("surfaces") ? values.surfaces : s.values.surfaces, scope)
+      ) {
+        return adsOutOfScopeResponse();
+      }
       const out = await runWithAdminPermissionScope(scope, () =>
         dispatchAdsFormEdit(
           { mode: "edit", source: s, expectedRevision: revision, values, changed, reason, lang, nowIso },

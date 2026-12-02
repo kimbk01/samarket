@@ -34,7 +34,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<NextResponse> {
     return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
   }
 
-  const scopeDenied = await guardPlatformEventScope(sb, id, scopeRead.scope);
+  // D7 재감사 2: Push 는 초안 예외 없이 실제 정보 공유 노출 신호가 있는 이벤트만
+  const scopeDenied = await guardPlatformEventScope(sb, id, scopeRead.scope, { strict: true });
   if (scopeDenied) return scopeDenied;
 
   const rows = await listDistributionsForEvent(sb, id);

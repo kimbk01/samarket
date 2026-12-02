@@ -265,11 +265,18 @@ describe("마이그레이션 20271202250200 — 구조 확인 (운영 적용은 
       const a = s.indexOf("CREATE OR REPLACE FUNCTION public.admin_point_ledger_domain_page(");
       return s.slice(a, s.indexOf("$$;", a) + 3);
     };
-    const mine = pick(sql)
+    // 재감사 6: 함수 본문은 ASCII 만 — 본문 안 주석 줄(옛 정의의 P-6 설명 포함)은 함수 밖으로 옮겼으므로 비교에서 뺀다
+    const noComments = (body: string) =>
+      body
+        .split("\n")
+        .filter((l) => !l.trim().startsWith("--"))
+        .join("\n");
+    const mine = noComments(pick(sql))
       .split("\n")
-      .filter((l) => !l.includes("정보 공유(5단계 B)") && !l.includes("l.service_domain IS DISTINCT FROM 'community'"))
+      .filter((l) => !l.includes("l.service_domain IS DISTINCT FROM 'community'"))
       .join("\n");
-    expect(mine).toBe(pick(prev));
+    expect(mine).toBe(noComments(pick(prev)));
+    expect(/[^\x00-\x7f]/.test(pick(sql))).toBe(false);
     expect(sql).toContain(
       "GRANT EXECUTE ON FUNCTION public.admin_point_ledger_domain_page(text, text[], uuid, text, timestamptz, timestamptz, integer, integer) TO service_role;"
     );
