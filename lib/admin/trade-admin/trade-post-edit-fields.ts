@@ -13,8 +13,12 @@ import { compositionFieldsForSurface } from "@/lib/trade/category-form/resolve-c
 import { readFieldValueFromBags, writeFieldValueToMeta } from "@/lib/trade/category-form/field-value-bridge";
 import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
 import { JOBS_WRITE_CONDITIONAL_META_KEYS } from "@/lib/trade/category-form/trade-write-owned-meta-keys";
-import { resolveTradeLguCityFromInternal } from "@/lib/trade/location/trade-lgu-city-rollup";
-import { resolveTradeLguUrlTokenToCanonical } from "@/lib/trade/location/national/legacy-product-alias-canonical";
+import { getTradeLguCityDef, resolveTradeLguCityFromInternal } from "@/lib/trade/location/trade-lgu-city-rollup";
+import { REGIONS } from "@/lib/products/regions-data";
+import {
+  resolveCanonicalToLegacyProductAlias,
+  resolveTradeLguUrlTokenToCanonical,
+} from "@/lib/trade/location/national/legacy-product-alias-canonical";
 import type {
   ResolvedTradeComposition,
   TradeFieldDefinition,
@@ -325,9 +329,19 @@ export function adminTradeLguForRegionCity(region: string | null | undefined, ci
 
 /** 저장 뒤 값이 서로 맞는지 — 지역·동네가 표로 시·군을 정하면 저장할 시·군과 같아야 한다 */
 export function checkAdminTradeLocationConsistency(final: AdminTradeLocationValues): AdminTradeEditPatchCheck {
+  const lgu = (final.trade_lgu_id ?? "").trim();
   const expected = adminTradeLguForRegionCity(final.region, final.city);
-  if (expected && expected !== (final.trade_lgu_id ?? "").trim()) {
+  if (expected && expected !== lgu) {
     return { ok: false, error: "location_mismatch", key: "trade_lgu_id" };
+  }
+  // 동네 없이 지역만 바꾼 경우 — 시·군이 표에 있는데 그 지역 소속이 아니면 막는다 (예: Cebu 로 바꾸고 시·군은 Makati 그대로)
+  const region = (final.region ?? "").trim();
+  if (!expected && region && lgu && REGIONS.some((r) => r.id === region)) {
+    const alias = resolveCanonicalToLegacyProductAlias(lgu);
+    const def = alias ? getTradeLguCityDef(alias) : null;
+    if (def && !def.members.some((m) => m.regionId === region)) {
+      return { ok: false, error: "location_mismatch", key: "trade_lgu_id" };
+    }
   }
   return { ok: true };
 }

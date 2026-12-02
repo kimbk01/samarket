@@ -26,7 +26,7 @@ import {
 export const MEMBER_MATCH_LIMIT = 150;
 /** 거래 참여 회원 읽기 페이지 · profiles 이름 확인 묶음 크기 */
 const PARTICIPANT_PAGE = 1000;
-const PARTICIPANT_CHUNK = 200;
+const PARTICIPANT_CHUNK = MEMBER_MATCH_LIMIT;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type TradeDealListParams = {

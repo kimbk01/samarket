@@ -15,7 +15,9 @@ describe("Admin Trade vertical relation contract", () => {
     expect(hub).toContain("/admin/trade/reports?tab=open");
     // 마켓 재감사 v2 (시안 「마켓 대시보드」): 카드 이름 「처리할 거래 신고」 + 「마켓 범위만」
     expect(hub).toContain('label={t("admin_trade_v2_a_dash_open_reports")}');
-    expect(hub).toContain("value={n(pending?.openReports)}");
+    // 추가 감사 F2: 숫자 = 거래글+회원 + 거래 채팅(3탭 합계), 탭마다 링크
+    expect(hub).toContain("sumN(pending?.openReports, market.reportScopes.openChat)");
+    expect(hub).toContain("<ReportScopeLinks");
     expect(read("lib/i18n/catalog/admin-trade-market-v2-a.ts")).toContain('admin_trade_v2_a_dash_open_reports: "처리할 거래 신고"');
   });
 

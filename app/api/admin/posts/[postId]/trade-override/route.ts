@@ -52,6 +52,9 @@ export async function POST(
   }
   /** 화면이 불러온 시점의 수정 시각 (추가 감사 F1) */
   const expectedUpdatedAt = readExpectedUpdatedAt(body.expectedUpdatedAt);
+  if (expectedUpdatedAt && !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+    return NextResponse.json({ ok: false, error: "invalid_expected_updated_at" }, { status: 400 });
+  }
   const buyerRequested =
     typeof body.buyerId === "string" && body.buyerId.trim() ? body.buyerId.trim() : null;
 

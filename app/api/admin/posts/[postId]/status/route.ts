@@ -103,6 +103,9 @@ export async function POST(
   const reason = normalizeCommunityAdminReason(body.reason);
   /** 화면이 불러온 시점의 수정 시각 (추가 감사 F1 — 화면이 오래된 채 정정하면 409) */
   const expectedUpdatedAt = readExpectedUpdatedAt(body.expectedUpdatedAt);
+  if (expectedUpdatedAt && !Number.isFinite(Date.parse(expectedUpdatedAt))) {
+    return NextResponse.json({ ok: false, error: "invalid_expected_updated_at" }, { status: 400 });
+  }
   const soldBuyerRequested =
     typeof body.soldBuyerId === "string" && body.soldBuyerId.trim() ? body.soldBuyerId.trim() : null;
 

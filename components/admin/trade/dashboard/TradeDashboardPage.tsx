@@ -59,7 +59,7 @@ type OverviewResponse = {
     pending: { disputes: N; withdrawnVisible: N; openAppeals: N; disputeTitles?: string[]; withdrawnVisibleTitles?: string[] };
     posts: { appVisibleSold: N; shownSoldAll?: N; soldVisibleDays: N; ownerDeletedAlsoAdminDeleted: N; inactiveCategoryNames: string[] | null };
     deals: { completed: N; soldNoBuyer: N; newChats: N };
-    reportScopes?: { openPost: N; openUser: N; openChat?: N; receivedPost: N; receivedUser: N; receivedChat?: N };
+    reportScopes?: { openPost: N; openUser: N; openChat?: N; receivedPost: N; receivedUser: N; receivedChat?: N; processedChat?: N };
   } | null;
   errors?: string[];
 };
@@ -128,6 +128,11 @@ function MetricCard({
   ) : (
     body
   );
+}
+
+/** 거래글+회원(신고함) + 거래 채팅(채팅 신고 큐) — 하나라도 모르면 「확인 불가」(null) (F2) */
+function sumN(a: N | undefined, b: N | undefined): N {
+  return a == null || b == null ? null : a + b;
 }
 
 /**
@@ -328,7 +333,7 @@ export function TradeDashboardPage() {
               {/* 추가 감사 F2: 숫자 = 거래 신고 화면 3탭 합계 · 탭마다 자기 목록 링크 (카드 전체 링크는 한 탭만 열어 숫자와 달랐다) */}
               <MetricCard
                 label={t("admin_trade_v2_a_dash_open_reports")}
-                value={n(pending?.openReports)}
+                value={market?.reportScopes ? sumN(pending?.openReports, market.reportScopes.openChat) : n(pending?.openReports)}
                 href={market?.reportScopes ? undefined : "/admin/trade/reports?tab=open"}
                 sub={
                   market?.reportScopes ? (
@@ -494,7 +499,7 @@ export function TradeDashboardPage() {
               />
               <MetricCard
                 label={t("admin_trade_dash_reports_received")}
-                value={n(inPeriod?.reportsReceived)}
+                value={market?.reportScopes ? sumN(inPeriod?.reportsReceived, market.reportScopes.receivedChat) : n(inPeriod?.reportsReceived)}
                 href={market?.reportScopes ? undefined : `/admin/trade/reports?tab=all&${periodSuffix}`}
                 sub={
                   market?.reportScopes ? (
@@ -510,7 +515,10 @@ export function TradeDashboardPage() {
                 }
               />
               {/* 처리 시각 기준 — 거래 신고 목록 기간은 접수일이라 링크 없음 (D-5). 거래 채팅 신고 포함 (F2) */}
-              <MetricCard label={t("admin_trade_dash_reports_processed")} value={n(inPeriod?.reportsProcessed)} />
+              <MetricCard
+                label={t("admin_trade_dash_reports_processed")}
+                value={market?.reportScopes ? sumN(inPeriod?.reportsProcessed, market.reportScopes.processedChat) : n(inPeriod?.reportsProcessed)}
+              />
               {/* 접수일 기준 — 거래 문의 목록에 기간 거름이 없어 링크 없음 (D-5) */}
               <MetricCard label={t("admin_trade_dash_support_received")} value={n(inPeriod?.supportReceived)} />
               <MetricCard

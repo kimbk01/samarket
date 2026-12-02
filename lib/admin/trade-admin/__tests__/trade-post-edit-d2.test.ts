@@ -149,6 +149,14 @@ describe("PATCH /api/admin/trade/posts/[id] — 주제별 칸·지역 (D-2)", ()
     const bad2 = await PATCH(patchReq({ trade_lgu_id: "1381300000" }), params);
     expect((await bad2.json()).error).toBe("location_mismatch");
     expect(rpcs).toHaveLength(0);
+    // 지역만 Cebu 로 바꾸고(동네 비움) 시·군은 Makati 그대로 → 막음 (재감사 지적)
+    postRow = { trade_category_id: "cat-re", region: "manila", city: "m2", trade_lgu_id: "1380300000" };
+    const regionOnly = await PATCH(patchReq({ region: "cebu", city: "" }), params);
+    expect((await regionOnly.json()).error).toBe("location_mismatch");
+    // 같은 지역 안에서 동네만 비우는 것은 허용
+    const sameRegion = await PATCH(patchReq({ city: "" }), params);
+    expect(sameRegion.status).toBe(200);
+    rpcs.length = 0;
     // 표에 없는 옛 자유 입력 지역(Metro Manila)은 시·군을 따로 바꿀 수 있다
     postRow = { trade_category_id: "cat-re", region: "Metro Manila", city: "Quezon City", trade_lgu_id: "1381300000" };
     const legacy = await PATCH(patchReq({ trade_lgu_id: "1380600000" }), params);

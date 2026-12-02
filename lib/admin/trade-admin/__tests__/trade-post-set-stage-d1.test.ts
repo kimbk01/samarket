@@ -129,6 +129,11 @@ describe("추가 감사 F1 — 화면을 연 때의 수정 시각으로 막는�
     );
     expect(rpcs[0].args.p_expected_updated_at).toBe(SCREEN_AT);
   });
+  it("시각 형식이 틀리면 400 · DB 함수 안 부름", async () => {
+    const res = await statusPOST(post("/api/admin/posts/p1/status", { status: "reserved", reason: "예약 정정", expectedUpdatedAt: "어제" }), params);
+    expect(res.status).toBe(400);
+    expect(rpcs).toHaveLength(0);
+  });
   it("화면이 오래돼 DB 가 stale_state 면 409 (판매 취소)", async () => {
     rpcResult = { ok: false, error: "stale_state" };
     const res = await overridePOST(post("/api/admin/posts/p1/trade-override", { action: "cancel_sale", reason: "분쟁 확인", expectedUpdatedAt: SCREEN_AT }), params);
