@@ -510,8 +510,9 @@ export function AdminStoreCommissionLedgerPage() {
   const approvedMinorInput = (m: DecisionModal): number | null => {
     const t = m.amountPhp.trim();
     if (!t) return null;
-    const v = Number(t);
-    return Number.isFinite(v) ? phpToCashMinor(v) : NaN;
+    const v = Number(t.replace(/,/g, ""));
+    // 환급 승인액은 정수 PHP 만 (센타보 없음 · Owner 2026-12-02) — 소수는 잘못된 입력
+    return Number.isSafeInteger(v) && v >= 0 ? phpToCashMinor(v) : NaN;
   };
 
   const submitDecision = () =>
@@ -1125,7 +1126,7 @@ export function AdminStoreCommissionLedgerPage() {
                   </label>
                   {modal.decision === "approve" ? (
                     <input
-                      inputMode="decimal"
+                      inputMode="numeric"
                       className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-sm text-sam-fg"
                       placeholder={translateBy(lang, "admin_store_commission_approve_amount_placeholder", { full: formatCashMinor(modal.row.feePaidMinor + modal.row.feeOutstandingMinor) }, "en")}
                       value={modal.amountPhp}

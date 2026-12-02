@@ -215,6 +215,18 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "포인트 지급·회수 대상 회원 검색(runSearch) — 지급·회수 자체가 point 키 작업, 403 이면 검색 오류 문구만, 원장 목록은 그대로",
 };
 
+/**
+ * 가드가 주소 값에 따라 갈리는 API(여러 가드 호출) 중 화면이 한 가지 분기로만 부르는 것 — 그 분기의 가드로 판정한다.
+ * 마켓 재감사 v2 R-2 (2026-12-02): 거래 신고 「거래 채팅」 탭은 채팅 신고 큐를 `domain=trade` 로만 부른다
+ * → `report-queue/route.ts` 의 `query.domain === "trade"` 분기 = requireTradeChatAdmin.
+ */
+const QUERY_BRANCH_GUARDS: Record<string, { requirement: AdminRouteRequirement; reason: string }> = {
+  "/admin/trade/reports → /api/admin/chat/report-queue": {
+    requirement: { kind: "domain", guard: "chat", scope: "trade" },
+    reason: "TradeReportsPage·AdminChatReportQueuePage(lockedDomain=trade) 가 domain=trade 로만 조회",
+  },
+};
+
 function analyze(): { checked: number; findings: Finding[]; multi: string[]; seen: Set<string> } {
   const findings: Finding[] = [];
   const multi: string[] = [];
@@ -229,7 +241,8 @@ function analyze(): { checked: number; findings: Finding[]; multi: string[]; see
       if (!route) continue;
       const body = getHandlerBody(route);
       if (!body) continue; // GET 없는 쓰기 전용 API
-      const guard = guardRequirementOf(body);
+      const branch = QUERY_BRANCH_GUARDS[`${leaf.path} → ${api}`];
+      const guard = branch ? branch.requirement : guardRequirementOf(body);
       checked++;
       if (guard === null) {
         findings.push({ leaf: leaf.path, api, issue: "가드 호출을 찾지 못함" });

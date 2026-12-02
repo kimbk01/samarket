@@ -3,12 +3,16 @@
  * 목록 · 탭 건수 · 대시보드 지표가 모두 이 파일의 같은 조건 함수를 쓴다 → 숫자와 목록이 일치한다.
  *
  * - 범위 = posts 전체 행 (type 조건 없음 — D-01). 서비스 롤로 `posts` 를 직접 읽는다 (노출 컬럼 포함).
- * - 「앱 노출 중」 = 사용자 앱 목록과 같은 필터 함수 (`buildTradePostsStatusAndTradeCategoryOnlyAndFilter`
- *   + 활성 거래 카테고리) 를 그대로 쓴다.
+ * - 「앱 노출」 = 사용자 앱 거래 목록(DB 함수 `trade_list_page` · 구간 조회 `tradeSoldVisibleOrFilter`)과 같은 식
+ *   (재감사 v2 D-3): 노출(관리자·판매자) · 숨김 아님 · 삭제 아님 · 활성 주제 · 판매완료면 노출 기간
+ *   (`completedVisibleDays`, `resolveTradeSoldVisibleWindow`) 안. 예전에는 판매완료를 모두 뺐다.
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildTradePostsStatusAndTradeCategoryOnlyAndFilter } from "@/lib/posts/trade-posts-category-filter";
+import { resolveTradeSoldVisibleWindow } from "@/lib/trade/marketplace/sold-visible-window.server";
+import { loadTradeWithdrawnSellerIds } from "@/lib/admin/trade-admin/trade-withdrawn-sellers";
+import { parseTradePostBuyerFilter, type TradePostBuyerFilter } from "@/lib/admin/trade-admin/trade-deal-status";
 import { applyPostgrestAndGroup } from "@/lib/posts/apply-postgrest-and-group";
 import {
   escapeAdminIlike,
@@ -39,6 +43,12 @@ export type TradePostsFilter = {
   toIso?: string | null;
   priceMin?: number | null;
   priceMax?: number | null;
+  /** 재감사 v2 B-5: 거래완료 구매자 거름 — set = 구매자 확정 · none = 구매자 없는 판매완료 (`trade-deal-status`) */
+  buyer?: TradePostBuyerFilter | null;
+  /** 재감사 v2 B-5: 구매자(`sold_buyer_id`) */
+  buyerId?: string | null;
+  /** 재감사 v2 (대시보드 「탈퇴 회원 노출 글」 카드 = 목록): shown = 관리자 노출 + 판매자 노출 글만 */
+  shown?: boolean;
 };
 
 function numOrNull(v: string | null): number | null {
@@ -71,6 +81,9 @@ export function parseTradePostsFilter(
       toIso: period.toIso,
       priceMin: numOrNull(sp.get("priceMin")),
       priceMax: numOrNull(sp.get("priceMax")),
+      buyer: parseTradePostBuyerFilter(sp.get("buyer")),
+      buyerId: communityAdminUuidOrNull(sp.get("buyerId")),
+      shown: sp.get("shown") === "1",
     },
   };
 }
@@ -83,6 +96,10 @@ export type TradePostsContext = {
   allTradeCategoryIds: string[];
   /** lguId 필터 → 레거시 region/city 매핑 */
   legacyLguPairs: { regionId: string; cityIds: string[] }[];
+  /** 「탈퇴 회원 글」 판매자 id (B-1). 없으면(직접 만든 ctx) 빈 목록으로 본다 */
+  withdrawnSellerIds?: string[];
+  /** 「앱 노출」 판매완료 노출 기간 시작 시각 (D-3). 없으면 판매완료를 앱 노출에서 뺀다(예전 식) */
+  soldVisibleSinceIso?: string | null;
 };
 
 /**
@@ -116,14 +133,44 @@ export async function loadTradePostsContext(
     for (const [regionId, cityIds] of byRegion) legacyLguPairs.push({ regionId, cityIds });
   }
 
+  const [withdrawn, soldWindow] = await Promise.all([
+    loadTradeWithdrawnSellerIds(sb),
+    resolveTradeSoldVisibleWindow().catch(() => null),
+  ]);
+  if (!withdrawn.ok) return { ok: false, error: withdrawn.error };
+
   return {
     ok: true,
     ctx: {
       activeTradeCategoryIds: rows.filter((r) => r.is_active !== false).map((r) => r.id),
       allTradeCategoryIds: rows.map((r) => r.id),
       legacyLguPairs,
+      withdrawnSellerIds: withdrawn.ids,
+      soldVisibleSinceIso: soldWindow?.sinceIso ?? null,
     },
   };
+}
+
+/**
+ * 「앱 노출」 논리식 조각 (and 그룹 안에 넣는다) — 사용자 앱 `trade_list_page` 와 같은 조건:
+ * `status <> 'hidden'` · (판매완료 아님 또는 `coalesce(sold_at, updated_at) >= 기간 시작`) · 삭제 아님 · 활성 주제.
+ * 관리자·판매자 노출(`moderation_state`·`owner_state`)은 호출부가 eq 로 건다.
+ */
+export function buildTradeAppVisibleAndGroups(activeTradeCategoryIds: string[], soldVisibleSinceIso: string | null): string[] | null {
+  const statusAndCategory = buildTradePostsStatusAndTradeCategoryOnlyAndFilter(
+    activeTradeCategoryIds,
+    "status.is.null,status.neq.hidden"
+  );
+  if (!statusAndCategory) return null;
+  const sold = soldVisibleSinceIso
+    ? `or(status.is.null,status.neq.sold,sold_at.gte.${soldVisibleSinceIso},and(sold_at.is.null,updated_at.gte.${soldVisibleSinceIso}))`
+    : "or(status.is.null,status.neq.sold)";
+  return [
+    // "(or(status…),or(trade_category_id…))" → 바깥 괄호를 벗겨 같은 and 그룹에 넣는다
+    statusAndCategory.replace(/^\(/, "").replace(/\)$/, ""),
+    sold,
+    "or(is_deleted.is.null,is_deleted.eq.false)",
+  ];
 }
 
 const NONE_ID = "00000000-0000-0000-0000-000000000000";
@@ -146,10 +193,12 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
     case "all":
       break;
     case "visible": {
-      const andGroup = buildTradePostsStatusAndTradeCategoryOnlyAndFilter(ctx.activeTradeCategoryIds);
-      if (!andGroup) b = b.eq("id", NONE_ID);
-      // 앱 목록과 같은 식: "(or(status…),or(trade_category_id…))" → 바깥 괄호를 벗겨 같은 and 그룹에 넣는다
-      else groups.push(andGroup.replace(/^\(/, "").replace(/\)$/, ""));
+      const visibleGroups = buildTradeAppVisibleAndGroups(ctx.activeTradeCategoryIds, ctx.soldVisibleSinceIso ?? null);
+      if (!visibleGroups) b = b.eq("id", NONE_ID);
+      else {
+        b = applyNotHidden(b);
+        groups.push(...visibleGroups);
+      }
       break;
     }
     case "selling":
@@ -159,7 +208,8 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
       b = applyNotHidden(b).eq("seller_listing_state", "reserved");
       break;
     case "sold":
-      b = applyNotHidden(b).eq("seller_listing_state", "completed");
+      // 재감사 v2 B-5: 노출과 상관없이 판매완료 전부 (숨김·삭제 글도 「완료」로 센다 — 노출은 칸으로 구분)
+      b = b.eq("seller_listing_state", "completed");
       break;
     case "admin_hidden":
     case "admin_deleted":
@@ -175,6 +225,11 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
     case "unclassified":
       groups.push(`or(trade_category_id.is.null,trade_category_id.not.in.(${csv(ctx.activeTradeCategoryIds)}))`);
       break;
+    case "withdrawn": {
+      const ids = ctx.withdrawnSellerIds ?? [];
+      b = ids.length ? b.in("user_id", ids) : b.eq("id", NONE_ID);
+      break;
+    }
   }
 
   const term = sanitizeAdminListSearch(f.q);
@@ -186,6 +241,10 @@ export function applyTradePostsWhere(q: Q, tab: TradePostTab, f: TradePostsFilte
     }
   }
   if (f.sellerId) b = b.eq("user_id", f.sellerId);
+  if (f.buyerId) b = b.eq("sold_buyer_id", f.buyerId);
+  if (f.shown) b = applyNotHidden(b);
+  if (f.buyer === "set") b = b.eq("seller_listing_state", "completed").not("sold_buyer_id", "is", null);
+  if (f.buyer === "none") b = b.eq("seller_listing_state", "completed").is("sold_buyer_id", null);
   if (f.categoryId) b = b.eq("trade_category_id", f.categoryId);
   if (f.tradeType) b = b.eq("trade_type", f.tradeType);
   if (f.fromIso) b = b.gte("created_at", f.fromIso);
@@ -244,7 +303,9 @@ export async function countTradePosts(
 export const TRADE_ADMIN_POST_LIST_SELECT =
   "id, user_id, title, price, is_free_share, is_price_offer, status, seller_listing_state, moderation_state, owner_state, " +
   "moderation_reason, moderation_at, thumbnail_url, images, region, city, trade_lgu_id, trade_category_id, trade_type, " +
-  "view_count, favorite_count, chat_count, sold_buyer_id, reserved_buyer_id, created_at, updated_at, meta_currency:meta->>currency";
+  "view_count, favorite_count, sold_buyer_id, reserved_buyer_id, sold_at, created_at, updated_at, meta";
+/* 재감사 v2: `posts.chat_count` 는 실제 거래 채팅 수와 다르다(233건 중 188건) — 목록은 `product_chats` 로 센다(B-2).
+ * `meta` 전체 = 가격 없는 부동산·렌터카·일자리 글의 주제별 가격(P-2) · 통화(meta.currency) */
 
 export async function listTradePosts(
   sb: SupabaseClient,
@@ -260,6 +321,77 @@ export async function listTradePosts(
   return { ok: true, rows, total: typeof count === "number" ? count : rows.length };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/** 글별 거래 채팅 집계 (재감사 v2 B-2·B-5) — `product_chats` 행 수 = 채팅 수 */
+export type TradePostChatStats = {
+  /** product_chats 행 수 */
+  chatCount: number;
+  /** 분쟁(`trade_flow_status = dispute`) 거래가 있는지 */
+  hasDispute: boolean;
+  /** 구매자별 판매자 완료 시각 (buyer_id → seller_completed_at, 가장 늦은 값) */
+  sellerCompletedAtByBuyer: Map<string, string>;
+};
+
+const CHAT_STATS_CHUNK = 100;
+const CHAT_STATS_PAGE = 1000;
+
+/**
+ * 쪽(page)의 글 id 들 → 거래 채팅 집계. `.in(post_id)` 로 읽어 서버에서 센다 (DB 함수 없음).
+ * 실패하면 null — 화면은 「—」로 보여 `posts.chat_count`(틀린 값)로 돌아가지 않는다.
+ */
+export async function loadTradePostChatStats(
+  sb: SupabaseClient,
+  postIds: string[]
+): Promise<Map<string, TradePostChatStats> | null> {
+  const out = new Map<string, TradePostChatStats>();
+  const ids = [...new Set(postIds.filter(Boolean))];
+  for (const id of ids) out.set(id, { chatCount: 0, hasDispute: false, sellerCompletedAtByBuyer: new Map() });
+  for (let i = 0; i < ids.length; i += CHAT_STATS_CHUNK) {
+    const part = ids.slice(i, i + CHAT_STATS_CHUNK);
+    // 서버 최대 행 수(기본 1000)에 잘리지 않게 1000행씩 끝까지 읽는다 (재검토 7).
+    const rows: Record<string, unknown>[] = [];
+    for (let from = 0; ; from += CHAT_STATS_PAGE) {
+      const { data, error } = await (sb as Q)
+        .from("product_chats")
+        .select("id, post_id, buyer_id, trade_flow_status, seller_completed_at")
+        .in("post_id", part)
+        .order("id", { ascending: true })
+        .range(from, from + CHAT_STATS_PAGE - 1);
+      if (error) return null;
+      const got = (data ?? []) as Record<string, unknown>[];
+      rows.push(...got);
+      if (got.length < CHAT_STATS_PAGE) break;
+    }
+    for (const r of rows as {
+      post_id: string | null;
+      buyer_id: string | null;
+      trade_flow_status: string | null;
+      seller_completed_at: string | null;
+    }[]) {
+      const st = r.post_id ? out.get(r.post_id) : undefined;
+      if (!st) continue;
+      st.chatCount += 1;
+      if (r.trade_flow_status === "dispute") st.hasDispute = true;
+      if (r.buyer_id && r.seller_completed_at) {
+        const prev = st.sellerCompletedAtByBuyer.get(r.buyer_id);
+        if (!prev || prev < r.seller_completed_at) st.sellerCompletedAtByBuyer.set(r.buyer_id, r.seller_completed_at);
+      }
+    }
+  }
+  return out;
+}
+
+/** 목록 「완료 시각」 = `posts.sold_at`, 없으면 구매자 채팅의 판매자 완료 시각 (판매완료 글만) */
+export function tradePostCompletedAt(
+  row: { seller_listing_state?: unknown; sold_at?: unknown; sold_buyer_id?: unknown },
+  stats: TradePostChatStats | null | undefined
+): string | null {
+  if (row.seller_listing_state !== "completed") return null;
+  const soldAt = typeof row.sold_at === "string" && row.sold_at ? row.sold_at : null;
+  if (soldAt) return soldAt;
+  const buyer = typeof row.sold_buyer_id === "string" ? row.sold_buyer_id : "";
+  return (buyer && stats?.sellerCompletedAtByBuyer.get(buyer)) || null;
+}
 
 /**
  * 게시물 → LGU(시·군) 판정. trade_lgu_id 가 있으면 그대로, 없으면 레거시 region/city 를 기존 매핑 테이블

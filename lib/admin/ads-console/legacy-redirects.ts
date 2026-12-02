@@ -82,7 +82,8 @@ export function adsConsoleListQueryFromLegacy(sp: LegacySearchParams, base?: Rec
     group: isAdsConsoleKindGroup(group) ? group : null,
     status: status && status !== "all" ? (isAdsConsoleStatus(status) ? status : adsConsoleStatusOfLedgerTab(status)) : null,
     currency: first(sp.currency) || null,
-    advertiser: first(sp.advertiser) || first(sp.store_id) || first(sp.storeId) || null,
+    // 마켓 재감사 v2 U-4: 판매자·구매자 상세 「상위노출 전체 보기」(`?userId=`)의 회원 거름도 광고주로 옮긴다
+    advertiser: first(sp.advertiser) || first(sp.store_id) || first(sp.storeId) || first(sp.userId) || null,
     q: first(sp.q) || first(sp.search) || null,
     ...(base ?? {}),
   };

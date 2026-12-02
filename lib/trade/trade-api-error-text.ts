@@ -65,6 +65,8 @@ export const TRADE_CHAT_ENTRY_ERROR_KEYS: ApiErrorCodeMap = {
   product_sold: "reaudit_trade_entry_err_sold",
   blocked_relation: "reaudit_trade_entry_err_blocked",
   trade_chat_restricted: "reaudit_trade_entry_err_chat_restricted",
+  /** 재감사 v2 G-1: 관리자 거래 설정 「거래 채팅 사용」 꺼짐 */
+  trade_chat_disabled: "reaudit_trade_entry_err_chat_disabled",
   item_reserved_other_buyer: "reaudit_trade_chat_err_reserved_other",
   chat_room_create_failed: "chats_compose_create_failed",
   participant_insert_failed: "chats_compose_create_failed",

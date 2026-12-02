@@ -770,7 +770,7 @@ export function AdminDeliveryAdDetailWorkspace({
     const amountLabel =
       extendKind === "ADMIN_FREE_COMPENSATION"
         ? t("admin_stores_0_compensation")
-        : `${(quote.amountMinor / 100).toFixed(2)} ${quote.currency}`;
+        : `${Math.round(quote.amountMinor / 100).toLocaleString("en-PH")} ${quote.currency}`;
     // AL-06 — 유료·보상 연장 = L2: 확인창에서 사유(필수)를 받아 API 로 보낸다.
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("extend"),
@@ -1741,7 +1741,7 @@ export function AdminDeliveryAdDetailWorkspace({
                         {translateBy(lang, "admin_amount")}:{" "}
                         {extendKind === "ADMIN_FREE_COMPENSATION"
                           ? translateBy(lang, "admin_text")
-                          : `${(extendQuote.amountMinor / 100).toFixed(2)} ${extendQuote.currency}`}
+                          : `${Math.round(extendQuote.amountMinor / 100).toLocaleString("en-PH")} ${extendQuote.currency}`}
                       </li>
                     </ul>
                   ) : null}

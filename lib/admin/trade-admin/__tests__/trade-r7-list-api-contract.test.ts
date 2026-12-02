@@ -48,6 +48,7 @@ function from(table: string) {
     lt: filter("lt"),
     lte: filter("lte"),
     ilike: filter("ilike"),
+    like: filter("like"),
     not: chain((c, op, v) => call.filters.push(["not", String(c), [op, v]])),
     or: chain((v) => call.filters.push(["or", "", v])),
     order: chain(() => undefined),
@@ -244,18 +245,51 @@ describe("거래 후기 /api/admin/transaction-reviews — 500건 고정 상한 
     expect(calls.some((c) => c.table === "transaction_reviews" && c.selectCols === "room_id")).toBe(false);
   });
 
-  it("필터는 DB 조건으로 — 별점 5 = good · 역할 seller_to_buyer", async () => {
-    await reviewsGET(req("/api/admin/transaction-reviews", { rating: "5", role: "seller_to_buyer" }));
+  it("필터는 DB 조건으로 — 평가 type=good · 역할 seller_to_buyer (재감사 v2 V-2: 1~5점 거름 제거)", async () => {
+    await reviewsGET(req("/api/admin/transaction-reviews", { type: "good", role: "seller_to_buyer", rating: "2" }));
     const c = listCall("transaction_reviews");
     expect(c.filters).toContainEqual(["eq", "public_review_type", "good"]);
     expect(c.filters).toContainEqual(["eq", "role_type", "seller_to_buyer"]);
     expect(c.range).toEqual([0, 49]);
+    // 옛 rating 값은 무시된다 (2점이라고 0건이 되지 않는다)
+    expect(c.filters.some((f) => f[1] === "public_review_type" && f[2] !== "good")).toBe(false);
   });
 
-  it("상태 hidden(운영 DB 에 숨김 컬럼 없음) → 0건 · DB 조회 없음 (예전 화면과 같은 결과)", async () => {
+  it("상태 hidden = 관리자 숨김 칸 실제 조회 (재감사 v2 V-1) · 목록 칸에 is_hidden_by_admin · 탭 건수", async () => {
+    handler = (c) => {
+      if (c.table !== "transaction_reviews") return { data: null, error: null };
+      if (c.selectOpts?.head) {
+        const hidden = c.filters.find((f) => f[1] === "is_hidden_by_admin");
+        const disputed = c.filters.some((f) => f[1] === "rating_status");
+        return { data: null, error: null, count: disputed ? 1 : hidden ? (hidden[2] ? 2 : 28) : 30 };
+      }
+      return { data: [], error: null, count: 2 };
+    };
     const j = await json(await reviewsGET(req("/api/admin/transaction-reviews", { status: "hidden" })));
-    expect(j.total).toBe(0);
-    expect(calls.some((c) => c.table === "transaction_reviews")).toBe(false);
+    const c = listCall("transaction_reviews");
+    expect(c.filters).toContainEqual(["eq", "is_hidden_by_admin", true]);
+    expect(c.selectCols).toContain("is_hidden_by_admin");
+    expect(j.total).toBe(2);
+    expect(j.counts).toEqual({ all: 30, visible: 28, hidden: 2, disputed: 1 });
+  });
+
+  it("검색 중 숨김 탭 — 검색 뷰에 숨김 칸이 없어 숨김 후기 id 로 거른다 · 행 상태 보강", async () => {
+    handler = (c) => {
+      if (c.table === "transaction_reviews") return { data: [{ id: "h1" }], error: null };
+      if (c.table === ADMIN_TRANSACTION_REVIEW_SEARCH_VIEW && !c.selectOpts?.head) {
+        return {
+          data: [{ id: "h1", product_id: "p1", room_id: null, reviewer_id: "u1", reviewee_id: "u2", role_type: "buyer_to_seller", public_review_type: "bad", created_at: "2026-10-20T00:00:00Z" }],
+          error: null,
+          count: 1,
+        };
+      }
+      return { data: null, error: null, count: 0 };
+    };
+    const j = await json(await reviewsGET(req("/api/admin/transaction-reviews", { status: "hidden", q: "kim" })));
+    const c = listCall(ADMIN_TRANSACTION_REVIEW_SEARCH_VIEW);
+    expect(c.filters).toContainEqual(["in", "id", ["h1"]]);
+    expect(c.selectCols).not.toContain("is_hidden_by_admin");
+    expect((j.reviews as { reviewStatus: string }[])[0].reviewStatus).toBe("hidden");
   });
 
   it("POST 상세(reviewId)는 그대로 — 목록 페이지 조회 없음", async () => {
@@ -266,45 +300,155 @@ describe("거래 후기 /api/admin/transaction-reviews — 500건 고정 상한 
   });
 });
 
-describe("거래 운영 /api/admin/trade-flow — 세 목록 서버 페이지", () => {
-  it("본문 limit 이 있으면 세션·후기·기록 각각 range + total", async () => {
+describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", () => {
+  const headCount = (c: Call): number => {
+    const st = c.filters.find((f) => f[1] === "trade_flow_status")?.[2] as string[] | undefined;
+    if (!st) return 490;
+    if (st.includes("dispute")) return 1;
+    if (st.includes("buyer_confirmed")) return 65;
+    if (st.includes("archived")) return 83;
+    return 341;
+  };
+
+  it("탭·서버 페이지·탭 건수·신뢰 기록 페이지 · 후기 목록은 읽지 않는다", async () => {
     handler = (c) => {
-      if (c.table === "product_chats") return { data: [], error: null, count: 450 };
-      if (c.table === "transaction_reviews") return { data: [], error: null, count: 90 };
+      if (c.table === "product_chats") return { data: [], error: null, count: c.selectOpts?.head ? headCount(c) : 1 };
       if (c.table === "reputation_logs") return { data: [], error: null, count: 33 };
-      return { data: [], error: null };
+      return { data: [], error: null, count: 9 };
     };
     const j = await json(
-      await tradeFlowPOST(
-        post("/api/admin/trade-flow", {
-          limit: 100,
-          offset: 300,
-          reviewsLimit: 20,
-          reviewsOffset: 40,
-          logsLimit: 50,
-          logsOffset: 0,
-        })
-      )
+      await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 100, offset: 300, tab: "dispute", logsLimit: 50, logsOffset: 0 }))
     );
-    expect(listCall("product_chats").range).toEqual([300, 399]);
-    expect(listCall("transaction_reviews").range).toEqual([40, 59]);
+    const list = listCall("product_chats");
+    expect(list.range).toEqual([300, 399]);
+    expect(list.filters).toContainEqual(["in", "trade_flow_status", ["dispute"]]);
     expect(listCall("reputation_logs").range).toEqual([0, 49]);
-    expect(j.sessionsTotal).toBe(450);
-    expect(j.reviewsTotal).toBe(90);
+    expect(j.sessionsTotal).toBe(1);
+    expect(j.counts).toEqual({ in_progress: 341, completed: 65, dispute: 1, archived: 83, all: 490 });
     expect(j.logsTotal).toBe(33);
+    expect(j.soldNoBuyerCount).toBe(9);
+    expect(calls.some((c) => c.table === "transaction_reviews" && c.range)).toBe(false);
+    expect(j.transactionReviews).toBeUndefined();
   });
 
-  it("딥링크 postId 는 DB 조건 (페이지 밖 세션도 찾는다)", async () => {
+  it("거래글 딥링크 postId 는 DB 조건 · 기본 탭 = 전체 (상태 조건 없음)", async () => {
     await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, offset: 0, postId: "post-1" }));
-    expect(listCall("product_chats").filters).toContainEqual(["eq", "post_id", "post-1"]);
+    const list = listCall("product_chats");
+    expect(list.filters).toContainEqual(["eq", "post_id", "post-1"]);
+    expect(list.filters.some((f) => f[1] === "trade_flow_status")).toBe(false);
   });
 
-  it("본문 limit 이 없으면 기존 응답 (세션 200 · 후기 60 · 기록 80)", async () => {
-    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", {})));
-    expect(listCall("product_chats").range).toEqual([0, 199]);
-    expect(listCall("transaction_reviews").range).toEqual([0, 59]);
-    expect(listCall("reputation_logs").range).toEqual([0, 79]);
-    expect(j.sessionsTotal).toBeUndefined();
+  it("본문이 비면 진행 중 탭(chatting·seller_marked_done) · 50건", async () => {
+    await tradeFlowPOST(post("/api/admin/trade-flow", {}));
+    const list = listCall("product_chats");
+    expect(list.range).toEqual([0, 49]);
+    expect(list.filters).toContainEqual(["in", "trade_flow_status", ["chatting", "seller_marked_done"]]);
+  });
+
+  it("행: 판매자·구매자 닉네임 · 탈퇴 회원(profiles 없음) · 주제 · 후기 · 신고(거래방 우선 한 방 — 링크 목록과 같음)", async () => {
+    handler = (c) => {
+      if (c.table === "product_chats")
+        return c.selectOpts?.head
+          ? { data: null, error: null, count: 1 }
+          : {
+              data: [
+                {
+                  id: "pc1",
+                  post_id: "p1",
+                  seller_id: "s1",
+                  buyer_id: "b-gone",
+                  trade_flow_status: "dispute",
+                  seller_completed_at: "2026-06-08T02:00:00Z",
+                  buyer_confirmed_at: null,
+                  community_messenger_room_id: "cm1",
+                },
+              ],
+              error: null,
+              count: 1,
+            };
+      if (c.table === "categories") return { data: [{ id: "cat1", name: "중고차" }], error: null };
+      if (c.table === "posts") return { data: [{ id: "p1", title: "Selling · Wagon", trade_category_id: "cat1" }], error: null };
+      if (c.table === "profiles") return { data: [{ id: "s1", display_name: "Lyn Kim", nickname: null, username: null }], error: null };
+      if (c.table === "transaction_reviews")
+        return { data: [{ room_id: "pc1", role_type: "buyer_to_seller", public_review_type: "bad", is_hidden_by_admin: true }], error: null };
+      if (c.table === "reports")
+        return { data: [{ id: "r1", room_id: "pc1", status: "rejected" }, { id: "r2", room_id: "cm1", status: "pending" }], error: null };
+      return { data: [], error: null, count: 0 };
+    };
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));
+    const row = (j.sessions as Record<string, unknown>[])[0];
+    expect(row.postTitle).toBe("Selling · Wagon");
+    expect(row.categoryName).toBe("중고차");
+    expect(row.seller).toEqual({ id: "s1", label: "Lyn Kim", withdrawn: false });
+    expect(row.buyer).toEqual({ id: "b-gone", label: "", withdrawn: true });
+    expect(row.reviews).toEqual([{ role: "buyer_to_seller", type: "bad", hidden: true }]);
+    // 신고 칸 = 링크(거래 채팅 탭 target=한 방)가 여는 목록과 같은 한 방 기준 — 거래방(구매자 문제 신고) 우선 (재검토 2)
+    expect(row.reportTargetId).toBe("pc1");
+    expect(row.reportCount).toBe(1);
+    expect(row.messengerRoomId).toBe("cm1");
+    // 채팅 신고 큐와 같은 원천: reports 는 채팅 대상(chat_room·chat_message)만, room_id 또는 target_id 일치
+    const rep = calls.find((c) => c.table === "reports");
+    expect(rep?.filters).toContainEqual(["in", "target_type", ["chat_room", "chat_message"]]);
+    expect(calls.some((c) => c.table === "chat_reports")).toBe(true);
+    // 메신저 방 cm1 이 거래 방(chat_domain=trade)인지 먼저 본다 — 이 가짜 DB 에서는 아니므로 메신저 신고는 읽지 않는다
+    expect(calls.find((c) => c.table === "community_messenger_rooms")?.filters).toContainEqual(["eq", "chat_domain", "trade"]);
+    expect(calls.some((c) => c.table === "community_messenger_reports")).toBe(false);
+  });
+
+  const dealRow = {
+    id: "pc1", post_id: "p1", seller_id: "s1", buyer_id: "b1", created_at: "2026-06-08T01:00:00Z", updated_at: "2026-06-08T02:00:00Z",
+    trade_flow_status: "dispute", seller_completed_at: null, buyer_confirmed_at: null, community_messenger_room_id: "cm1",
+  };
+  const dealHandler = (extra: (c: Call) => Result | null) => (c: Call): Result => {
+    const e = extra(c);
+    if (e) return e;
+    if (c.table === "product_chats") return c.selectOpts?.head ? { data: null, error: null, count: 1 } : { data: [dealRow], error: null, count: 1 };
+    return { data: [], error: null, count: 0 };
+  };
+
+  it("신고가 메신저 방(거래 방)에만 있으면 그 방 기준 — 숫자와 링크 target 이 같은 방", async () => {
+    handler = dealHandler((c) => {
+      if (c.table === "community_messenger_rooms") return { data: [{ id: "cm1" }], error: null };
+      if (c.table === "community_messenger_reports") return { data: [{ id: "m1", room_id: "cm1" }, { id: "m2", room_id: "cm1" }], error: null };
+      return null;
+    });
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));
+    const row = (j.sessions as Record<string, unknown>[])[0];
+    expect(row.reportTargetId).toBe("cm1");
+    expect(row.reportCount).toBe(2);
+  });
+
+  it("신고 원천 읽기가 실패하면 0 이 아니라 「확인 불가」(null)", async () => {
+    handler = dealHandler((c) => (c.table === "chat_reports" ? { data: null, error: { message: "denied" } } : null));
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));
+    const row = (j.sessions as Record<string, unknown>[])[0];
+    expect(row.reportCount).toBeNull();
+  });
+
+  it("주제·제목 거름 → 거래글 id 로 in · 판매자 이름 → profiles 후보 · 기간 = 판매자 완료 PHT", async () => {
+    handler = (c) => {
+      if (c.table === "posts" && !c.selectOpts?.head) return { data: [{ id: "p9" }], error: null };
+      if (c.table === "profiles") return { data: [{ id: "s9" }], error: null };
+      return { data: [], error: null, count: 0 };
+    };
+    await tradeFlowPOST(
+      post("/api/admin/trade-flow", { limit: 20, tab: "all", categoryId: "cat1", q: "wagon", seller: "lyn", from: "2026-06-01", to: "2026-06-30" })
+    );
+    const postQ = calls.find((c) => c.table === "posts" && c.filters.some((f) => f[1] === "trade_category_id"));
+    expect(postQ?.filters).toContainEqual(["eq", "trade_category_id", "cat1"]);
+    expect(postQ?.filters).toContainEqual(["ilike", "title", "%wagon%"]);
+    const list = listCall("product_chats");
+    expect(list.filters).toContainEqual(["in", "post_id", ["p9"]]);
+    expect(list.filters).toContainEqual(["in", "seller_id", ["s9"]]);
+    expect(list.filters).toContainEqual(["gte", "seller_completed_at", "2026-05-31T16:00:00.000Z"]);
+    expect(list.filters).toContainEqual(["lt", "seller_completed_at", "2026-06-30T16:00:00.000Z"]);
+  });
+
+  it("거름 후보가 0건이면 product_chats 를 읽지 않고 0건", async () => {
+    handler = () => ({ data: [], error: null, count: 0 });
+    const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, q: "없는제목" })));
+    expect(calls.some((c) => c.table === "product_chats")).toBe(false);
+    expect(j.sessionsTotal).toBe(0);
   });
 });
 
@@ -541,7 +685,8 @@ describe("거래 포인트 원장 /api/admin/trade/points — 홍보 주문 500�
     expect(rpcCalls[0].fn).toBe("admin_point_ledger_domain_page");
     expect(rpcCalls[0].args).toMatchObject({
       p_domain: "trade",
-      p_related_types: ["promotion_order", "trade_post_ad", "admin_manual"],
+      // 재감사 v2 G-3: 관리자 지급 줄은 RPC 에서 빼고(영역 구분 불가) 마켓 줄만 따로 읽어 병합
+      p_related_types: ["promotion_order", "trade_post_ad"],
       p_entry_type: "spend",
       p_limit: 20,
       p_offset: 40,
@@ -551,6 +696,75 @@ describe("거래 포인트 원장 /api/admin/trade/points — 홍보 주문 500�
     expect(j.promoOrderIdCapped).toBe(false);
     expect((j.rows as unknown[]).length).toBe(1);
     expect(calls.some((c) => c.table === "point_promotion_orders")).toBe(false);
-    expect(calls.some((c) => c.table === "point_ledger")).toBe(false);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0].filters).toContainEqual(["eq", "related_type", "admin_manual"]);
+    expect(ledger[0].filters).toContainEqual(["like", "related_id", "trade:%"]);
+    expect(ledger[0].filters).toContainEqual(["eq", "entry_type", "spend"]);
+  });
+});
+
+describe("재감사 v2 G-3 — 마켓 포인트 원장에 다른 곳 관리자 지급이 섞이지 않음", () => {
+  const manualRow = (id: string, at: string, relatedId: string, amount: number) => ({
+    id,
+    user_id: null,
+    entry_type: amount >= 0 ? "admin_credit" : "admin_debit",
+    amount,
+    balance_after: 0,
+    related_type: "admin_manual",
+    related_id: relatedId,
+    description: "r",
+    actor_type: "admin",
+    actor_id: null,
+    created_at: at,
+  });
+
+  it("전체: RPC(홍보 주문·이전 광고) + 마켓 지급 줄만 병합 — 공통 지급(admin_point:)은 DB 거름으로 빠짐 · 합계·건수 더함", async () => {
+    rpcHandler = () => ({
+      data: {
+        total: 2,
+        sums: { count: 2, amount_in: 0, amount_out: -30 },
+        sums_by_kind: [{ entry_type: "spend", related_type: "promotion_order", hold_captured: false, amount_in: 0, amount_out: -30, count: 2 }],
+        rows: [
+          { id: "p2", user_id: null, entry_type: "spend", amount: -10, balance_after: 0, related_type: "promotion_order", related_id: "o2", description: null, actor_type: null, created_at: "2026-12-02T03:00:00Z" },
+          { id: "p1", user_id: null, entry_type: "spend", amount: -20, balance_after: 0, related_type: "promotion_order", related_id: "o1", description: null, actor_type: null, created_at: "2026-12-01T03:00:00Z" },
+        ],
+      },
+      error: null,
+    });
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("m1", "2026-12-01T12:00:00Z", "trade:k1", 100)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", limit: "20" })));
+    expect((j.rows as Array<{ id: string }>).map((r) => r.id)).toEqual(["p2", "m1", "p1"]);
+    expect(j.total).toBe(3);
+    expect(j.sums).toEqual({ count: 3, amountIn: 100, amountOut: -30 });
+    expect((j.buckets as { grant: number }).grant).toBe(100);
+  });
+
+  it("유형 「관리자 지급(마켓)」 = related_id trade: 줄만 · RPC 호출 없음", async () => {
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("m1", "2026-12-01T12:00:00Z", "trade:k1", 50)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", type: "admin_manual" })));
+    expect(rpcCalls).toHaveLength(0);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger[0].filters).toContainEqual(["like", "related_id", "trade:%"]);
+    expect(j.total).toBe(1);
+    expect(j.sums).toEqual({ count: 1, amountIn: 50, amountOut: 0 });
+  });
+
+  it("유형 「영역 없음」 = trade: 로 시작하지 않는 관리자 지급 줄(그 전 기록·공통 지급)", async () => {
+    handler = (c) =>
+      c.table === "point_ledger"
+        ? { data: [manualRow("u1", "2026-11-01T12:00:00Z", "admin_point:x", 70)], error: null, count: 1 }
+        : { data: [], error: null, count: 0 };
+    const j = await json(await tradePointsGET(req("/api/admin/trade/points", { period: "all", type: "admin_manual_unscoped" })));
+    expect(rpcCalls).toHaveLength(0);
+    const ledger = calls.filter((c) => c.table === "point_ledger");
+    expect(ledger[0].filters).toContainEqual(["or", "", 'related_id.is.null,related_id.not.like."trade:*"']);
+    expect((j.rows as Array<{ id: string }>).map((r) => r.id)).toEqual(["u1"]);
   });
 });

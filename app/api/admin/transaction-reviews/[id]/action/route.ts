@@ -52,8 +52,7 @@ export async function POST(
 
   const { data: row, error: fetchErr } = await sbAny
     .from("transaction_reviews")
-    // Production has no is_hidden_by_admin — select identity only.
-    .select("id, reviewee_id")
+    .select("id, reviewee_id, is_hidden_by_admin")
     .eq("id", reviewId)
     .maybeSingle();
 
@@ -65,6 +64,7 @@ export async function POST(
   }
 
   const revieweeId = String((row as { reviewee_id?: string }).reviewee_id ?? "");
+  const wasHidden = (row as { is_hidden_by_admin?: boolean | null }).is_hidden_by_admin === true;
 
   // CREW REP S5 — 받은 아쉬워요 이의 결정: 인정 = 평가 제외(reversed), 기각 = 반영(revealed). 다음 매일 동기화에서 점수 반영.
   if (action === "dispute_accept" || action === "dispute_reject") {
@@ -78,14 +78,18 @@ export async function POST(
   }
 
   if (action === "hide_review" || action === "restore_review") {
-    // Production SSOT: column may be absent — degrade to moderation_actions + audit only.
-    const patch =
-      action === "hide_review"
-        ? { is_hidden_by_admin: true }
-        : { is_hidden_by_admin: false };
-    const { error } = await sbAny.from("transaction_reviews").update(patch).eq("id", reviewId);
-    if (error && !/is_hidden_by_admin|column|42703/i.test(String(error.message))) {
+    // 재감사 v2 V-3: 숨김 칸 저장 실패는 실패로 돌려준다 (예전처럼 칸 없음 오류를 삼키고 성공 처리하지 않는다).
+    const hide = action === "hide_review";
+    const { data: updated, error } = await sbAny
+      .from("transaction_reviews")
+      .update({ is_hidden_by_admin: hide, admin_note: note })
+      .eq("id", reviewId)
+      .select("id");
+    if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    }
+    if (!Array.isArray(updated) || updated.length === 0) {
+      return NextResponse.json({ ok: false, error: "not_updated" }, { status: 409 });
     }
   }
 
@@ -103,7 +107,12 @@ export async function POST(
     targetId: reviewId,
     action: `transaction_review.${action}`,
     reason: note || null,
-    after: { revieweeId },
+    before:
+      action === "hide_review" || action === "restore_review" ? { is_hidden_by_admin: wasHidden } : null,
+    after: {
+      revieweeId,
+      ...(action === "hide_review" || action === "restore_review" ? { is_hidden_by_admin: action === "hide_review" } : {}),
+    },
   });
 
   return NextResponse.json({ ok: true, ...(audit.ok ? {} : { auditWarning: true }) });

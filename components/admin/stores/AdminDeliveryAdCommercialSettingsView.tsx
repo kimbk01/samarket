@@ -27,6 +27,8 @@ import {
 } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import {
   deliveryAdCommercialPlacementLabel,
+  deliveryAdMinorToWholePhpInput,
+  formatDeliveryAdPhpMinor,
   parseDeliveryAdPhpMajorToMinor,
 } from "@/lib/stores/advertising/delivery-ad-commercial-labels";
 import type { DeliveryAdProductKey } from "@/lib/stores/advertising/delivery-ad-product-registry";
@@ -107,8 +109,8 @@ export function AdminDeliveryAdCommercialSettingsView() {
       if (before === after) continue;
       const line = t("admin_ads_price_change_line", {
         label: pkg ? `${deliveryAdCommercialPlacementLabel(pkg.inventoryKey, lang)} ${pkg.durationDays}${translateBy(lang, "admin_d")}` : "",
-        before: isAdminDeliveryAdPriceUnset(before) ? "—" : `₱${((before as number) / 100).toFixed(2)}`,
-        after: `₱${(after / 100).toFixed(2)}`,
+        before: isAdminDeliveryAdPriceUnset(before) ? "—" : formatDeliveryAdPhpMinor(before as number),
+        after: formatDeliveryAdPhpMinor(after),
         ratio: formatAdPriceRatio(before, after) ?? "",
       });
       lines.push(line);
@@ -619,7 +621,7 @@ export function AdminDeliveryAdCommercialSettingsView() {
                               {translateBy(lang, "owner_ads_period_duration_days", { days: p.durationDays })} ·{" "}
                               {isAdminDeliveryAdPriceUnset(p.priceAmountMinor)
                                 ? translateBy(lang, "admin_not_set")
-                                : `₱${(p.priceAmountMinor! / 100).toFixed(2)}`}
+                                : formatDeliveryAdPhpMinor(p.priceAmountMinor!)}
                             </span>
                             {/* R-11: 가격 입력·저장 (가격이 없으면 판매를 켤 수 없다 — 서버 price_required_to_enable) */}
                             <CustomPackagePriceEditor
@@ -727,7 +729,7 @@ function matrixDraftOf(pkg: DeliveryAdPackageRow | null): MatrixCellDraft {
     price:
       pkg == null || isAdminDeliveryAdPriceUnset(pkg.priceAmountMinor)
         ? ""
-        : (pkg.priceAmountMinor! / 100).toFixed(2),
+        : deliveryAdMinorToWholePhpInput(pkg.priceAmountMinor!),
     enabled: pkg?.enabled ?? false,
   };
 }
@@ -955,14 +957,14 @@ function ExtensionForm(props: {
   const p = props.policy;
   const [enabled, setEnabled] = useState(p?.extensionEnabled ?? false);
   const [price, setPrice] = useState(
-    p?.additionalDayPriceMinor == null ? "" : (p.additionalDayPriceMinor / 100).toFixed(2)
+    deliveryAdMinorToWholePhpInput(p?.additionalDayPriceMinor)
   );
   const [minD, setMinD] = useState(String(p?.minimumExtensionDays ?? 1));
   const [maxD, setMaxD] = useState(String(p?.maximumExtensionDays ?? 30));
   useEffect(() => {
     setEnabled(p?.extensionEnabled ?? false);
     setPrice(
-      p?.additionalDayPriceMinor == null ? "" : (p.additionalDayPriceMinor / 100).toFixed(2)
+      deliveryAdMinorToWholePhpInput(p?.additionalDayPriceMinor)
     );
     setMinD(String(p?.minimumExtensionDays ?? 1));
     setMaxD(String(p?.maximumExtensionDays ?? 30));
@@ -1037,7 +1039,7 @@ function CustomPackagePriceEditor(props: {
   onSave: (priceAmountMinor: number) => void;
 }) {
   const [price, setPrice] = useState(
-    isAdminDeliveryAdPriceUnset(props.priceAmountMinor) ? "" : (props.priceAmountMinor! / 100).toFixed(2)
+    isAdminDeliveryAdPriceUnset(props.priceAmountMinor) ? "" : deliveryAdMinorToWholePhpInput(props.priceAmountMinor!)
   );
   const minor = price.trim() === "" ? null : parseDeliveryAdPhpMajorToMinor(price);
   const unchanged = minor != null && minor === props.priceAmountMinor;
@@ -1045,7 +1047,7 @@ function CustomPackagePriceEditor(props: {
     <span className="flex items-center gap-1.5" data-commercial-custom-price="1">
       <input
         className="w-24 rounded-ui-rect border border-sam-border px-2 py-1 text-[12px]"
-        inputMode="decimal"
+        inputMode="numeric"
         placeholder={translateBy(props.lang, "admin_not_set")}
         value={price}
         disabled={props.busy}

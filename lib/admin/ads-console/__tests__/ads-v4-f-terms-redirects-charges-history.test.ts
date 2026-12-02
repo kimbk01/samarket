@@ -323,7 +323,7 @@ describe("6-9 결제·환불 내역 — 이번 달 합계 · CSV", () => {
     // 12-01 07:00 PHT = 11-30 23:00 UTC → PHT 달은 12월
     expect(phtMonthRange(null, Date.parse("2026-11-30T23:00:00Z")).month).toBe("2026-12");
   });
-  it("CSV — 따옴표·수식 막기 · BOM · Cash 는 ₱ 소수 2자리", () => {
+  it("CSV — 따옴표·수식 막기 · BOM · Cash 는 정수 PHP", () => {
     expect(csvCell('a,"b"')).toBe('"a,""b"""');
     expect(csvCell("=HYPERLINK(1)")).toBe("'=HYPERLINK(1)");
     expect(csvCell("-1500")).toBe("-1500");
@@ -341,6 +341,6 @@ describe("6-9 결제·환불 내역 — 이번 달 합계 · CSV", () => {
       }
     );
     expect(csv.startsWith("\uFEFFt,c\r\n")).toBe(true);
-    expect(csv).toContain("12-01 08:00 PHT,매장 광고,가게,Cash,차감,-350.00,DIPICK 배너,a1");
+    expect(csv).toContain("12-01 08:00 PHT,매장 광고,가게,Cash,차감,-350,DIPICK 배너,a1");
   });
 });

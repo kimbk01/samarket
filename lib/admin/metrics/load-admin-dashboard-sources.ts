@@ -81,6 +81,7 @@ import { parseCommunityAdminPeriod } from "@/lib/admin/community-admin/community
 import { loadFinanceTodaySummary } from "@/lib/finance/today-summary/load-finance-today-summary";
 import { APP_NOTICES_CONTENT_SELECT, isCustomerCenterContentPublishedNow } from "@/lib/notices/customer-center-content";
 import { sumStoreCashOutstandingMinor } from "@/lib/stores/commission/store-commission-contract";
+import { applyTradeReportScopeFilter } from "@/lib/admin/trade-admin/trade-report-scope";
 import { parseStoreCommissionLedgerQuery } from "@/lib/stores/commission/store-commission-ledger-query";
 import { BUSINESS_CASH_LEDGER_TABLE } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import {
@@ -323,7 +324,7 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
         postCount("trade.posts.selling"),
         postCount("trade.posts.sold"),
         postCount("trade.posts.admin_hidden"),
-        adminDomainCountFromClient(sb, "reports", (q) => applyTradeReportTabFilter(q, reportTab)),
+        adminDomainCountFromClient(sb, "reports", (q) => applyTradeReportScopeFilter(applyTradeReportTabFilter(q, reportTab))),
       ]);
       return mapFrom([
         ["trade.posts.selling", { value: selling }],

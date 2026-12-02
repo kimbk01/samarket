@@ -14,6 +14,10 @@ import { adminPlatformPromotionNotificationsMessages } from "./catalog/admin-pla
 import { adminDeployMessages } from "./catalog/admin-deploy";
 import { adminBoostPricesMessages } from "./catalog/admin-boost-prices";
 import { adminTradeSoldWindowMessages } from "./catalog/admin-trade-sold-window";
+import { adminTradeMarketV2AMessages } from "./catalog/admin-trade-market-v2-a";
+import { adminTradeMarketV2BMessages } from "./catalog/admin-trade-market-v2-b";
+import { adminTradeMarketV2CMessages } from "./catalog/admin-trade-market-v2-c";
+import { adminTradeMarketV2DMessages } from "./catalog/admin-trade-market-v2-d";
 import { ownerAnnouncementsMessages } from "./catalog/owner-announcements";
 import { storeApplyV2Messages } from "./catalog/store-apply-v2";
 import { commonMessages } from "./catalog/common";
@@ -356,6 +360,10 @@ export type MessageKey =
   | KeyOf<typeof adminDeployMessages.ko>
   | KeyOf<typeof adminBoostPricesMessages.ko>
   | KeyOf<typeof adminTradeSoldWindowMessages.ko>
+  | KeyOf<typeof adminTradeMarketV2AMessages.ko>
+  | KeyOf<typeof adminTradeMarketV2BMessages.ko>
+  | KeyOf<typeof adminTradeMarketV2CMessages.ko>
+  | KeyOf<typeof adminTradeMarketV2DMessages.ko>
   | KeyOf<typeof ownerAnnouncementsMessages.ko>
   | KeyOf<typeof storeApplyV2Messages.ko>
   | KeyOf<typeof adminConsoleCoreMessages.ko>
@@ -513,6 +521,10 @@ type EnMessageKey =
   | KeyOf<typeof adminDeployMessages.en>
   | KeyOf<typeof adminBoostPricesMessages.en>
   | KeyOf<typeof adminTradeSoldWindowMessages.en>
+  | KeyOf<typeof adminTradeMarketV2AMessages.en>
+  | KeyOf<typeof adminTradeMarketV2BMessages.en>
+  | KeyOf<typeof adminTradeMarketV2CMessages.en>
+  | KeyOf<typeof adminTradeMarketV2DMessages.en>
   | KeyOf<typeof ownerAnnouncementsMessages.en>
   | KeyOf<typeof storeApplyV2Messages.en>
   | KeyOf<typeof adminDeliveryOpsUxMessages.en>

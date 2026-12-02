@@ -52,10 +52,10 @@ beforeEach(() => {
 });
 
 describe("G-3 ₱ 표기", () => {
-  it("센타보가 0 이면 정수(₱350), 아니면 소수 2자리", () => {
+  it("정수 PHP (₱350 · 센타보 없음 Owner 2026-12-02)", () => {
     expect(formatAdGuidePhpMinor(35000)).toBe("₱350");
     expect(formatAdGuidePhpMinor(110000)).toBe("₱1,100");
-    expect(formatAdGuidePhpMinor(12050)).toBe("₱120.50");
+    expect(formatAdGuidePhpMinor(12050)).toBe("₱121");
   });
 });
 

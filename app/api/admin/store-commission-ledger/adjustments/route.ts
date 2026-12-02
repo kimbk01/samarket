@@ -12,6 +12,7 @@ const ERROR_STATUS: Record<string, number> = {
   invalid_input: 400,
   reason_required: 400,
   invalid_amount: 400,
+  amount_not_whole_php: 400,
   idempotency_key_reused: 409,
   admin_required: 403,
   obligation_not_found: 404,

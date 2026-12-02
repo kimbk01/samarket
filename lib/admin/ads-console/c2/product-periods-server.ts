@@ -25,6 +25,8 @@ export async function createPopupAdPackage(
   if (!Number.isFinite(days) || days < 1 || days > 365) return { ok: false, error: "invalid_duration" };
   const price = Math.round(Number(input.priceMinor));
   if (!Number.isFinite(price) || price <= 0) return { ok: false, error: "invalid_price" };
+  // 정수 PHP 만 (센타보 없음 · Owner 2026-12-02) — 표 CHECK 보다 먼저 같은 오류 코드로 거절
+  if (price % 100 !== 0) return { ok: false, error: "amount_not_whole_php" };
   if (isAdPhpPriceOverCap(price)) return { ok: false, error: "price_over_cap" };
   const { data: rows, error: listErr } = await sb.from(PLATFORM_POPUP_AD_PACKAGE_TABLE).select("id, code, duration_days");
   if (listErr) return { ok: false, error: listErr.message || "popup_packages_load_failed" };

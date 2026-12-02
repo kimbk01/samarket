@@ -59,7 +59,7 @@ export function formatCurrencyAmount(input: FormatCurrencyAmountInput): string {
       return `${amount.toLocaleString(locale)} Coin`;
     }
     case "cash": {
-      // 계약 §3: CASH = 「₱8,400.00」 (소수점 2자리). 실기 FAIL 2026-11-03: 「₱0」 처럼 소수점 없이 보였음.
+      // 계약 §3: CASH = 「₱8,400」 (정수 PHP · Owner 2026-12-02, 11-03 소수 2자리 결정 대체).
       return formatCashPhp2(input.isMinor ? amount / 100 : amount);
     }
     default:
@@ -102,9 +102,14 @@ export function readBalanceOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : null;
 }
 
-/** CASH 표시 전용 — 천 단위 구분 + 소수점 2자리 (₱8,400.00). 음수는 호출 쪽 부호 규칙을 따른다(여기서는 절댓값 표시 안 함). */
+/**
+ * CASH 표시 전용 — 천 단위 구분 + **정수 PHP** (₱8,400). Owner 2026-12-02 「센타보는 없는 부분 · 소수점 없이 표시」
+ * (11-03 「소수점 2자리 고정」 결정을 대체 — docs/audit/cash-whole-php-design-2026-12-02.md). 0.5 는 0 에서 먼 쪽으로 반올림.
+ * 저장은 센타보(minor) 그대로 · 화면에서만 반올림. 이름은 호출처 유지를 위해 그대로 둔다.
+ */
 export function formatCashPhp2(major: number): string {
   const n = Number(major) || 0;
-  const abs = Math.abs(n).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${n < 0 ? "-" : ""}₱${abs}`;
+  const r = Math.round(Math.abs(n));
+  const abs = r.toLocaleString("en-PH", { maximumFractionDigits: 0 });
+  return `${n < 0 && r > 0 ? "-" : ""}₱${abs}`;
 }

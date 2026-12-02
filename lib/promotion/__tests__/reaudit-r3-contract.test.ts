@@ -167,12 +167,7 @@ describe("어드민 문구 A-3 · A-4 · A-5 · P-6", () => {
     expect(inv).not.toContain("const FEED_TITLES");
     expect(inv).toContain("humanPlacementLabel(key, true)");
   });
-  it("P-6: 거래 어드민은 「홍보」 대신 「상위노출」", () => {
-    const page = read("components/admin/trade/promotions/TradePromotionsPage.tsx");
-    expect(page).toContain('title={t("admin_trade_promo_page_title")}');
-    expect(read("lib/i18n/catalog/copy-admin-b4-community.ts")).toContain('admin_trade_promo_page_title: "거래 상위노출"');
-    expect(page).not.toMatch(/"[^"]*홍보[^"]*"/);
-  });
+  // P-6 화면(`TradePromotionsPage`)은 마켓 재감사 v2 X-1 (2026-12-02)에서 코드 삭제 — 쓰는 페이지 없음(옛 주소는 광고·배너로 넘김)
 });
 
 describe("E-15 — 일시정지 주문 중복 결제 막기 (DB)", () => {

@@ -58,13 +58,13 @@ describe("API 응답 → 화면 읽기 → 칸 (서버·화면 이름 계약)", 
     expect(sums).not.toBeNull();
     const cells = unifiedTxSumCells(sums!, true);
     expect(cells.map((c) => c.key)).toEqual(["CASH:AD_SPEND", "CASH:CONVERT_FROM_STORE_POINTS", "CASH:TOP_UP"]);
-    expect(cells.find((c) => c.key === "CASH:TOP_UP")?.amount).toBe("+₱5,422.00");
+    expect(cells.find((c) => c.key === "CASH:TOP_UP")?.amount).toBe("+₱5,422");
     const conv = conversionSumCells(sums!, true);
     expect(conv.map((c) => [c.key, c.count])).toEqual([
       ["coin_out", 6],
       ["cash_in", 6],
     ]);
-    expect(conv[1].amount).toBe("₱213.00");
+    expect(conv[1].amount).toBe("₱213");
     expect(conv[0].amount).toContain("213");
   });
 
@@ -79,9 +79,9 @@ describe("API 응답 → 화면 읽기 → 칸 (서버·화면 이름 계약)", 
     const json = await (await GET(new NextRequest("https://x.test/api/admin/finance/outstanding"))).json();
     const s = readOutstandingSums(json.sums);
     expect(outstandingSumCells(s!, true).map((c) => [c.label, c.amount])).toEqual([
-      ["Fee Due", "₱168.00"],
-      ["Cash Paid", "₱95.00"],
-      ["Remaining", "₱73.00"],
+      ["Fee Due", "₱168"],
+      ["Cash Paid", "₱95"],
+      ["Remaining", "₱73"],
     ]);
   });
 
@@ -99,7 +99,7 @@ describe("API 응답 → 화면 읽기 → 칸 (서버·화면 이름 계약)", 
     const { GET } = await import("@/app/api/admin/finance/ad-funding-traces/route");
     const json = await (await GET(new NextRequest("https://x.test/api/admin/finance/ad-funding-traces"))).json();
     const cells = adFundingSumCells(readAdFundingSums(json.sumsBySource)!, true);
-    expect(cells[0]).toMatchObject({ amount: "₱16,790.00", count: 16 });
+    expect(cells[0]).toMatchObject({ amount: "₱16,790", count: 16 });
   });
 
   it("화면 읽기는 DB 이름 모양을 받지 않는다 (이중 변환 금지)", () => {

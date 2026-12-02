@@ -3,9 +3,12 @@
 /**
  * 거래 게시물 상세 `/admin/products/[id]` (설계 v2 §C-3 · §F-1).
  * ① 요약(사진·판매 단계·노출·판매자·구매자) → ② 조치(수정·노출 조치·판매 단계 정정·판매 취소·강제 완료)
- * → ③ 탭(수정 이력·신고·거래 채팅·홍보·조치 기록). 모든 조치는 사유 필수, 끝나면 다시 불러온다.
+ * → ③ 탭(수정 이력·신고·거래 채팅·후기·홍보·조치 기록). 모든 조치는 사유 필수, 끝나면 다시 불러온다.
+ * 재감사 v2: 상단 배지 노출 → 판매 단계(노출 아니면 회색) → 분쟁(B-3) · 채팅 수 = 거래 채팅 탭과 같은 `product_chats`(PD-2)
+ * · 거래 채팅 탭 = `product_chats.trade_flow_status`(PD-1) · 후기 탭(PD-4) · 「채팅에서 보기」 = 마켓 거래 채팅방(G-6).
  */
 import Link from "next/link";
+import { adminCmRoomDetailHref } from "@/lib/admin-community-messenger/room-domain-links";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -35,8 +38,9 @@ import {
   TradeStageBadge,
   TradeVisibilityBadges,
   formatTradePoints,
+  formatTradePostPrice,
   formatTradePrice,
-  tradeAdminRowCurrency,
+  isTradePostShown,
   tradeErrorText,
 } from "@/components/admin/trade/kit/TradeAdminKit";
 import { useTradeCategoryOptions } from "@/components/admin/trade/posts/TradePostsPage";
@@ -84,7 +88,11 @@ type Post = {
   region_label: string | null;
   view_count: number | null;
   favorite_count: number | null;
+  /** 실제 거래 채팅 수 (`product_chats`) — 읽기 실패면 null */
   chat_count: number | null;
+  has_dispute?: boolean;
+  seller_withdrawn?: boolean;
+  meta?: unknown;
   sold_buyer_id: string | null;
   sold_buyer_label: string | null;
   reserved_buyer_id: string | null;
@@ -130,12 +138,29 @@ type Promotion = {
   paused_by?: string | null;
   end_reason_code?: string | null;
 };
+/** 거래 채팅 = `product_chats` 1행 (재감사 v2 B-3) */
 type Room = {
   id: string;
   buyer_id: string | null;
   buyer_label: string | null;
-  trade_status: string | null;
+  trade_flow_status: string | null;
+  seller_completed_at: string | null;
+  buyer_confirmed_at: string | null;
+  community_messenger_room_id: string | null;
   last_message_at: string | null;
+  created_at: string;
+};
+/** 후기 = `transaction_reviews` (product_id = 글, PD-4) */
+type Review = {
+  id: string;
+  reviewer_id: string | null;
+  reviewer_label: string | null;
+  reviewee_id: string | null;
+  reviewee_label: string | null;
+  role_type: string | null;
+  public_review_type: string | null;
+  review_comment: string | null;
+  is_hidden_by_admin: boolean | null;
   created_at: string;
 };
 type DetailResponse = {
@@ -147,6 +172,7 @@ type DetailResponse = {
   reports?: Report[];
   promotions?: Promotion[];
   rooms?: Room[];
+  reviews?: Review[];
 };
 
 type Sheet =
@@ -156,7 +182,34 @@ type Sheet =
   | { kind: "cancel_sale" }
   | { kind: "force_complete" }
   | null;
-type DetailTab = "revisions" | "reports" | "rooms" | "promotions" | "audits";
+type DetailTab = "revisions" | "reports" | "rooms" | "reviews" | "promotions" | "audits";
+
+/** 거래 상태 라벨 — `product_chats.trade_flow_status` (기존 어드민 거래 상태 문구) */
+const TRADE_FLOW_LABEL_KEYS: Record<string, MessageKey> = {
+  chatting: "admin_trade_flow_status_chatting",
+  seller_marked_done: "admin_trade_flow_status_seller_marked_done",
+  buyer_confirmed: "admin_trade_flow_status_buyer_confirmed",
+  review_completed: "admin_trade_flow_status_review_completed",
+  dispute: "admin_trade_flow_status_dispute",
+  archived: "admin_trade_flow_status_archived",
+};
+const TRADE_FLOW_TONE: Record<string, "progress" | "success" | "danger" | "neutral" | "waiting"> = {
+  chatting: "progress",
+  seller_marked_done: "waiting",
+  buyer_confirmed: "success",
+  review_completed: "success",
+  dispute: "danger",
+  archived: "neutral",
+};
+const REVIEW_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
+  good: "admin_review_public_good",
+  normal: "admin_review_public_normal",
+  bad: "admin_review_public_bad",
+};
+const REVIEW_ROLE_LABEL_KEYS: Record<string, MessageKey> = {
+  buyer_to_seller: "admin_review_role_buyer_to_seller",
+  seller_to_buyer: "admin_review_role_seller_to_buyer",
+};
 type Notice = { tone: "warn"; text: string } | null;
 
 const AUDIT_ACTION_KO: Record<string, MessageKey> = {
@@ -430,6 +483,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   }
 
   const images = imagesOf(post.images);
+  const shown = isTradePostShown(post);
   const modState = String(post.moderation_state ?? "visible");
   const stageNow = stageGroup(post.seller_listing_state);
   const modActions = allowedTradePostModerationActions(modState);
@@ -447,15 +501,25 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   const summaryRows: { label: string; value: ReactNode }[] = [
     {
       label: t("admin_trade_member_th_price"),
-      value: formatTradePrice(post.price, post.is_free_share, tradeAdminRowCurrency(post)) + (post.is_price_offer ? ` · ${t("admin_trade_pd_price_offer_on")}` : ""),
+      value: formatTradePostPrice(post) + (post.is_price_offer ? ` · ${t("admin_trade_pd_price_offer_on")}` : ""),
     },
-    { label: t("admin_trade_posts_th_stage"), value: <TradeStageBadge value={post.seller_listing_state} /> },
     { label: t("admin_trade_posts_th_visibility"), value: <TradeVisibilityBadges moderationState={post.moderation_state} ownerState={post.owner_state} /> },
-    { label: t("admin_trade_th_seller"), value: <TradeMemberCell userId={post.user_id} label={post.seller_label} returnTo={selfHref} /> },
+    { label: t("admin_trade_posts_th_stage"), value: <TradeStageBadge value={post.seller_listing_state} muted={!shown} /> },
+    {
+      label: t("admin_trade_th_seller"),
+      value: post.seller_withdrawn ? (
+        <AdminToneBadge tone="danger">{t("admin_trade_v2_b_withdrawn_badge")}</AdminToneBadge>
+      ) : (
+        <TradeMemberCell userId={post.user_id} label={post.seller_label} returnTo={selfHref} />
+      ),
+    },
     { label: t("admin_trade_points_th_type"), value: post.trade_type === "job" ? t("admin_trade_posts_job_badge") : t("admin_trade_posts_type_product") },
     { label: t("common_region"), value: post.region_label ?? "—" },
-    { label: t("admin_trade_audit_target_category"), value: post.category_name ?? "—" },
-    { label: t("admin_trade_pd_views_favs_chats"), value: `${post.view_count ?? 0} · ${post.favorite_count ?? 0} · ${post.chat_count ?? 0}` },
+    { label: t("admin_trade_v2_b_th_topic"), value: post.category_name ?? "—" },
+    {
+      label: t("admin_trade_pd_views_favs_chats"),
+      value: `${post.view_count ?? 0} · ${post.favorite_count ?? 0} · ${post.chat_count == null ? "—" : post.chat_count}`,
+    },
     { label: t("admin_trade_th_created"), value: pht(post.created_at) },
     { label: t("admin_trade_posts_th_updated"), value: pht(post.updated_at) },
   ];
@@ -510,7 +574,8 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   const counts: Record<DetailTab, number> = {
     revisions: data?.revisions?.length ?? 0,
     reports: data?.reports?.length ?? 0,
-    rooms: data?.rooms?.length ?? 0,
+    rooms: post.chat_count ?? data?.rooms?.length ?? 0,
+    reviews: data?.reviews?.length ?? 0,
     promotions: data?.promotions?.length ?? 0,
     audits: data?.audits?.length ?? 0,
   };
@@ -524,7 +589,13 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           <h1 className="sam-text-page-title font-semibold text-sam-fg [overflow-wrap:anywhere]">
             {post.title?.trim() || t("admin_trade_posts_no_title")}
           </h1>
-          <p className="mt-1 sam-text-body text-sam-muted">{formatTradePrice(post.price, post.is_free_share, tradeAdminRowCurrency(post))}</p>
+          <p className="mt-1 sam-text-body text-sam-muted">{formatTradePostPrice(post)}</p>
+          {/* 재감사 v2: 노출 → 판매 단계(노출 아니면 회색) → 분쟁 */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1">
+            <TradeVisibilityBadges moderationState={post.moderation_state} ownerState={post.owner_state} />
+            <TradeStageBadge value={post.seller_listing_state} muted={!shown} />
+            {post.has_dispute ? <AdminToneBadge tone="danger">{t("admin_trade_flow_status_dispute")}</AdminToneBadge> : null}
+          </div>
         </div>
         <AdminActionButton variant="secondary" onClick={reload} disabled={busy}>
           {busy ? t("common_loading") : t("admin_trade_dash_refresh")}
@@ -619,7 +690,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
               {t("admin_trade_post_field_accept_offers")}
             </label>
             <label className="block min-w-[12rem] text-[12px] font-medium text-sam-muted">
-              {t("admin_trade_post_field_category")}
+              {t("admin_trade_v2_b_th_topic")}
               <select value={eCategory} onChange={(e) => setECategory(e.target.value)} className={`mt-1 ${FIELD}`}>
                 {!eCategory ? <option value="">{t("admin_trade_post_detail_select_placeholder")}</option> : null}
                 {eCategory && !categories.some((c) => c.id === eCategory) ? (
@@ -694,6 +765,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           { value: "revisions", label: t("admin_trade_pd_tab_revisions"), count: counts.revisions },
           { value: "reports", label: t("common_report"), count: counts.reports },
           { value: "rooms", label: t("admin_trade_audit_target_chat"), count: counts.rooms },
+          { value: "reviews", label: t("admin_trade_v2_b_tab_reviews"), count: counts.reviews },
           { value: "promotions", label: t("admin_trade_audit_target_promotion"), count: counts.promotions },
           { value: "audits", label: t("admin_trade_pd_tab_audits"), count: counts.audits },
         ]}
@@ -707,8 +779,10 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
           <ReportsTab postId={id} reports={data?.reports ?? []} selfHref={selfHref} />
         ) : tab === "rooms" ? (
           <RoomsTab postId={id} rooms={data?.rooms ?? []} selfHref={selfHref} />
+        ) : tab === "reviews" ? (
+          <ReviewsTab reviews={data?.reviews ?? []} selfHref={selfHref} />
         ) : tab === "promotions" ? (
-          <PromotionsTab postId={id} promotions={data?.promotions ?? []} />
+          <PromotionsTab sellerId={post?.user_id ?? null} promotions={data?.promotions ?? []} />
         ) : (
           <CommunityTimeline
             items={(data?.audits ?? []).map((a) => ({
@@ -986,38 +1060,117 @@ function RoomsTab({ postId, rooms, selfHref }: { postId: string; rooms: Room[]; 
   return (
     <div className="space-y-2">
       <div className="flex justify-end">
-        <AdminActionLink href={`/admin/chats?type=trade&postId=${encodeURIComponent(postId)}`} variant="secondary">
-          {t("admin_trade_post_view_in_chats")}
+        {/* G-6: 마켓 › 거래 채팅방 (메신저 메뉴 주소 아님) */}
+        <AdminActionLink href={`/admin/chats/trade?postId=${encodeURIComponent(postId)}`} variant="secondary">
+          {t("admin_trade_v2_b_view_in_chats")}
         </AdminActionLink>
       </div>
       {rooms.length === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("admin_trade_post_detail_no_rooms")}</p>
       ) : (
-        <ul className="divide-y divide-sam-border-soft text-[13px]">
-          {rooms.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-              <span className="flex items-center gap-2">
-                <TradeMemberCell userId={r.buyer_id} label={r.buyer_label} returnTo={selfHref} />
-                <TradeStageBadge value={r.trade_status} />
-              </span>
-              <span className="text-sam-muted">
-                {t("admin_trade_post_last_message")} <CommunityTimeCell iso={r.last_message_at ?? r.created_at} />
-              </span>
-            </li>
-          ))}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-[13px]">
+            <thead>
+              <tr className="border-b border-sam-border-soft text-sam-muted">
+                <th className="px-2 py-1.5 font-medium">{t("admin_trade_v2_b_th_counterpart")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("admin_trade_v2_b_th_flow")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("admin_trade_v2_b_th_seller_done")}</th>
+                <th className="px-2 py-1.5 font-medium">{t("admin_trade_v2_b_th_buyer_confirmed")}</th>
+                <th className="px-2 py-1.5 font-medium" />
+              </tr>
+            </thead>
+            <tbody>
+              {rooms.map((r) => {
+                const flow = String(r.trade_flow_status ?? "");
+                const flowKey = TRADE_FLOW_LABEL_KEYS[flow];
+                /** 거래 진행이 있었던 줄만 거래 내역 (대화 중·보관은 채팅방만 — 시안) */
+                const hasDeal = Boolean(flow) && flow !== "chatting" && flow !== "archived";
+                return (
+                  <tr key={r.id} className="border-b border-sam-border-soft">
+                    <td className="px-2 py-2">
+                      <TradeMemberCell userId={r.buyer_id} label={r.buyer_label} returnTo={selfHref} />
+                    </td>
+                    <td className="px-2 py-2">
+                      <AdminToneBadge tone={TRADE_FLOW_TONE[flow] ?? "neutral"}>{flowKey ? t(flowKey) : "—"}</AdminToneBadge>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-2 text-sam-muted">{r.seller_completed_at ? pht(r.seller_completed_at) : "—"}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-sam-muted">{r.buyer_confirmed_at ? pht(r.buyer_confirmed_at) : "—"}</td>
+                    <td className="px-2 py-2">
+                      <span className="flex flex-wrap justify-end gap-1">
+                        {r.community_messenger_room_id ? (
+                          <AdminActionLink
+                            href={adminCmRoomDetailHref(r.community_messenger_room_id)}
+                            variant="ghost"
+                            size="sm"
+                          >
+                            {t("admin_trade_v2_b_open_room")}
+                          </AdminActionLink>
+                        ) : null}
+                        {hasDeal ? (
+                          <AdminActionLink href={`/admin/trade-flow?postId=${encodeURIComponent(postId)}`} variant="ghost" size="sm">
+                            {t("admin_trade_v2_b_deal_history")}
+                          </AdminActionLink>
+                        ) : null}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-function PromotionsTab({ postId, promotions }: { postId: string; promotions: Promotion[] }) {
+function ReviewsTab({ reviews, selfHref }: { reviews: Review[]; selfHref: string }) {
+  const { t } = useI18n();
+  if (reviews.length === 0) return <p className="text-[13px] text-sam-muted">{t("admin_trade_v2_b_no_reviews")}</p>;
+  return (
+    <ul className="divide-y divide-sam-border-soft text-[13px]">
+      {reviews.map((r) => {
+        const typeKey = REVIEW_TYPE_LABEL_KEYS[String(r.public_review_type ?? "")];
+        const roleKey = REVIEW_ROLE_LABEL_KEYS[String(r.role_type ?? "")];
+        return (
+          <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+            <span className="min-w-0 space-y-1">
+              <span className="flex flex-wrap items-center gap-2">
+                <AdminToneBadge tone={r.is_hidden_by_admin ? "warning" : "success"}>
+                  {r.is_hidden_by_admin ? t("admin_trade_v2_b_review_hidden") : t("admin_trade_v2_b_review_public")}
+                </AdminToneBadge>
+                {typeKey ? <span className="font-medium text-sam-fg">{t(typeKey)}</span> : null}
+                {roleKey ? <span className="text-sam-muted">{t(roleKey)}</span> : null}
+              </span>
+              <span className="flex flex-wrap items-center gap-1 text-sam-muted">
+                <TradeMemberCell userId={r.reviewer_id} label={r.reviewer_label} returnTo={selfHref} />
+                <span>→</span>
+                <TradeMemberCell userId={r.reviewee_id} label={r.reviewee_label} returnTo={selfHref} />
+                <span>·</span>
+                <CommunityTimeCell iso={r.created_at} />
+              </span>
+              {r.review_comment ? <p className="whitespace-pre-wrap text-sam-muted">{r.review_comment}</p> : null}
+            </span>
+            <AdminActionLink href={`/admin/reviews/${encodeURIComponent(r.id)}`} variant="ghost" size="sm">
+              {t("admin_trade_v2_b_review_open")}
+            </AdminActionLink>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function PromotionsTab({ sellerId, promotions }: { sellerId: string | null; promotions: Promotion[] }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   return (
     <div className="space-y-2">
       <div className="flex justify-end">
-        <AdminActionLink href={`/admin/trade/promotions?postId=${encodeURIComponent(postId)}`} variant="secondary">
+        <AdminActionLink
+          href={`/admin/advertising/ads?group=promotion&domain=trade${sellerId ? `&advertiser=${encodeURIComponent(sellerId)}` : ""}`}
+          variant="secondary"
+        >
           {t("admin_trade_post_view_in_promotions")}
         </AdminActionLink>
       </div>

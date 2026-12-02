@@ -39,11 +39,15 @@ describe("실기 A-7 — 관리자 포인트 원장 목록 칸별 합계 (DB 함
   });
 
   it("목록 경로는 DB 함수 1회 — 칸별 합계도 그 결과에서 (R7 계약 유지)", () => {
-    for (const f of ["app/api/admin/trade/points/route.ts", "app/api/admin/community/points/route.ts"]) {
+    for (const f of ["app/api/admin/community/points/route.ts"]) {
       const src = read(f);
       expect(src, f).toContain("adminPointBucketsFromSumsByKind(res.sums_by_kind)");
       expect(src.match(/sb\.rpc\(/g)?.length, f).toBe(1);
     }
+    // 재감사 v2 G-3: 거래 원장은 RPC 칸별 합계 + 마켓 관리자 지급 줄 칸별 합계 (RPC 호출 자리는 1곳)
+    const trade = read("app/api/admin/trade/points/route.ts");
+    expect(trade).toContain("adminPointBucketsFromSumsByKind(sumsByKind)");
+    expect(trade.match(/sb\.rpc\(/g)?.length).toBe(1);
     const sql = read("supabase/migrations/20271104140000_admin_point_ledger_domain_page_sums_by_kind.sql");
     expect(sql).toContain("'sums_by_kind'");
     expect(sql).toContain("'hold_captured'");

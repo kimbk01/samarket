@@ -35,7 +35,8 @@ function ageHours(iso: string): number | null {
 }
 
 function phpMajor(n: number): string {
-  return `₱${Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+  // 정수 PHP (센타보 없음 · Owner 2026-12-02)
+  return `₱${Math.round(Number(n)).toLocaleString("en-PH", { maximumFractionDigits: 0 })}`;
 }
 
 /** R7-b — Cash(센타보) = 소수점 2자리 고정. */

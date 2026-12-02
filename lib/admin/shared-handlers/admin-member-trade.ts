@@ -10,7 +10,7 @@ import { loadMemberTradeTab, type MemberTradeSection } from "@/lib/admin-users/m
 import { parseAdminMemberDomainPage } from "@/lib/admin-users/member-tab-query";
 
 
-const SECTIONS = new Set<MemberTradeSection>(["listings", "buyer"]);
+const SECTIONS = new Set<MemberTradeSection>(["listings", "buyer", "bought", "reviews"]);
 
 export async function handleAdminMemberTradeGet(
   gate: SharedAdminHandlerGate,

@@ -171,6 +171,6 @@ describe("DB B-2·B-3·B-7 (마이그레이션 계약)", () => {
   });
   it("B-3 재개: 숨김 = 글 숨김 대기(waiting listing) · 관리자 화면 안내", () => {
     expect(sql).toContain("'waiting', 'listing'");
-    expect(src("components/admin/trade/promotions/TradePromotionsPage.tsx")).toContain('json.waiting === "listing"');
+    // 관리자 화면 안내: 옛 거래 상위노출 화면은 마켓 재감사 v2 X-1 에서 삭제 — 조치는 광고·배너 화면 한 곳
   });
 });

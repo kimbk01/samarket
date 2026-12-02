@@ -77,10 +77,10 @@ function row(over: Partial<AdsConsoleRowWithSource>): AdsConsoleRowWithSource {
 }
 
 describe("돈 표시 · 승인 돈 미리보기 (목록·상세 같은 함수)", () => {
-  it("포인트 = 1,500P · Cash = ₱1,500.00 Cash (통화 표시 계약 하나)", () => {
+  it("포인트 = 1,500P · Cash = ₱1,500 Cash (통화 표시 계약 하나)", () => {
     expect(formatAdsConsoleMoney("point", 1500, "ko")).toBe("1,500P");
-    expect(formatAdsConsoleMoney("cash", 150000, "ko")).toBe("₱1,500.00 Cash");
-    expect(formatAdsConsoleMoney("cash", 150000, "en")).toBe("₱1,500.00 Cash");
+    expect(formatAdsConsoleMoney("cash", 150000, "ko")).toBe("₱1,500 Cash");
+    expect(formatAdsConsoleMoney("cash", 150000, "en")).toBe("₱1,500 Cash");
     expect(formatAdsConsoleMoney("free", 10, "ko")).toBeNull();
     expect(formatAdsConsoleMoney("point", null, "ko")).toBeNull();
   });
@@ -394,9 +394,10 @@ describe("상품·가격", () => {
   it("금액 입력 — 포인트 정수 · Cash 페소 → minor", () => {
     expect(parseProductAmountInput("point", "1,500")).toBe(1500);
     expect(parseProductAmountInput("point", "1.5")).toBeNull();
-    expect(parseProductAmountInput("cash", "1500.5")).toBe(150050);
+    expect(parseProductAmountInput("cash", "1500.5")).toBeNull();
+    expect(parseProductAmountInput("cash", "1,500")).toBe(150_000);
     expect(parseProductAmountInput("cash", "abc")).toBeNull();
-    expect(productAmountInputValue("cash", 150050)).toBe("1500.50");
+    expect(productAmountInputValue("cash", 150_000)).toBe("1500");
     expect(productAmountInputValue("point", null)).toBe("");
   });
 });

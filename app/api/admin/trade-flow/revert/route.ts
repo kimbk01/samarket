@@ -5,8 +5,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * 관리자: 해당 채팅방 거래 완료·후기 구간을 되돌림 → 판매중(chatting) + 동일 글 다른 방 복구 + 후기·온도 로그 정리
- * POST { roomId: string }
+ * 관리자: 해당 채팅방 거래 완료·후기 구간을 되돌림 → 판매중(chatting) + 동일 글 다른 방 복구 + 신뢰 기록 되돌림.
+ * 후기는 원본 전체를 운영 기록(audit_logs before_json)에 남긴 뒤에만 지운다 — 재감사 v2 F-5
+ * (숨김으로 남기면 고유 인덱스 때문에 다시 거래한 두 사람이 후기를 새로 못 쓴다).
+ * 순서: 기록 → 후기 삭제 → 신뢰 기록 되돌림 → 글·거래 상태. 앞 단계가 실패하면 뒤 단계는 하지 않는다.
+ * POST { roomId: string, reason: string }
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
@@ -17,6 +20,7 @@ import {
 } from "@/lib/admin/trade-flow/trade-flow-admin-action";
 import { getServiceOrAnonClient } from "@/lib/admin/verify-admin-user-server";
 import { requireSupabaseEnv } from "@/lib/env/runtime";
+import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
 const REVERTABLE = new Set([
@@ -54,11 +58,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const sb = getServiceOrAnonClient(
-    supabaseEnv.url,
-    supabaseEnv.anonKey,
-    supabaseEnv.serviceKey ?? undefined
-  );
+  // 재감사 v2 (V-6 과 같은 기준): 관리자 쓰기는 서비스 키만 — 익명 키로 대신 쓰지 않는다.
+  if (!supabaseEnv.serviceKey) {
+    return NextResponse.json({ ok: false, error: "service_role_required" }, { status: 500 });
+  }
+  const sb = getServiceOrAnonClient(supabaseEnv.url, supabaseEnv.anonKey, supabaseEnv.serviceKey);
    
   const sbAny = sb as any;
 
@@ -110,6 +114,46 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // F-5 (재감사 v2): 후기 원본을 운영 기록(audit_logs before_json)에 통째로 남긴 뒤에만 지운다.
+  // 숨김으로 남기면 운영 DB 고유 인덱스(room_id, reviewer_id)·(product_id, reviewer_id, reviewee_id) 때문에
+  // 다시 거래를 마친 두 사람이 후기를 새로 쓸 수 없다(already_rated 409) — 숨김 보존은 DB 변경(별도 승인) 뒤.
+  // 기록 쓰기가 실패하면 아무것도 바꾸지 않고 실패로 끝낸다.
+  const { data: roomReviews, error: revReadErr } = await sbAny
+    .from("transaction_reviews")
+    .select("*")
+    .eq("room_id", roomId);
+  if (revReadErr) {
+    return NextResponse.json({ ok: false, error: String(revReadErr.message ?? "review_read_failed") }, { status: 500 });
+  }
+  const reviewRows = (roomReviews ?? []) as Array<Record<string, unknown> & { id: string }>;
+  const removedReviewIds = reviewRows.map((r) => r.id);
+  if (reviewRows.length) {
+    const meta = getAuditRequestMeta(req);
+    const { error: snapErr } = await sbAny.from("audit_logs").insert(
+      reviewRows.map((r) => ({
+        actor_type: "admin",
+        actor_id: admin.actor.userId ?? null,
+        target_type: "transaction_review",
+        target_id: r.id,
+        action: "transaction_review.delete_by_trade_revert",
+        before_json: r,
+        after_json: { deleted: true, reason, room_id: roomId },
+        ip: meta.ip,
+        user_agent: meta.userAgent,
+      }))
+    );
+    if (snapErr) {
+      return NextResponse.json({ ok: false, error: String(snapErr.message ?? "review_snapshot_failed") }, { status: 500 });
+    }
+  }
+
+  if (removedReviewIds.length) {
+    const { error: delErr } = await sbAny.from("transaction_reviews").delete().in("id", removedReviewIds);
+    if (delErr) {
+      return NextResponse.json({ ok: false, error: String(delErr.message ?? "review_delete_failed") }, { status: 500 });
+    }
+  }
+
   // Manner Battery SSOT: reverse canonical trust_events for this room (no DELETE / no manner_temperature mutate).
   try {
     const { reverseTrustEvent, recomputeMemberTrustSnapshot } = await import(
@@ -127,8 +171,8 @@ export async function POST(req: NextRequest) {
       if (r.member_id) memberIds.add(r.member_id);
     }
     // Also reverse review-sourced events linked via transaction_reviews for this room
-    const { data: revs } = await sbAny.from("transaction_reviews").select("id, reviewee_id").eq("room_id", roomId);
-    for (const rev of revs ?? []) {
+    // 후기는 위에서 지웠다 — 지우기 전에 읽은 원본 id 로 후기에서 나온 신뢰 기록을 되돌린다
+    for (const rev of reviewRows) {
       const reviewId = (rev as { id: string }).id;
       const { data: reviewEvents } = await sbAny
         .from("trust_events")
@@ -149,11 +193,9 @@ export async function POST(req: NextRequest) {
     /* trust_events unavailable — do not fall back to manner_temperature mutation */
   }
 
-  await sbAny.from("transaction_reviews").delete().eq("room_id", roomId);
-
   if (pMeta?.status === "sold" && pMeta.sold_buyer_id === buyerId) {
     const now = new Date().toISOString();
-    await sbAny
+    const { error: postUpdErr } = await sbAny
       .from(POSTS_TABLE_WRITE)
       .update({
         status: "active",
@@ -162,10 +204,13 @@ export async function POST(req: NextRequest) {
         updated_at: now,
       })
       .eq("id", postId);
+    if (postUpdErr) {
+      return NextResponse.json({ ok: false, error: String(postUpdErr.message ?? "post_update_failed") }, { status: 500 });
+    }
   }
 
   const now = new Date().toISOString();
-  await sbAny
+  const { error: pcUpdErr } = await sbAny
     .from("product_chats")
     .update({
       trade_flow_status: "chatting",
@@ -177,6 +222,9 @@ export async function POST(req: NextRequest) {
       updated_at: now,
     })
     .eq("post_id", postId);
+  if (pcUpdErr) {
+    return NextResponse.json({ ok: false, error: String(pcUpdErr.message ?? "trade_update_failed") }, { status: 500 });
+  }
 
   try {
     await sbAny
@@ -194,9 +242,8 @@ export async function POST(req: NextRequest) {
     targetId: roomId,
     action: "trade_flow.revert",
     before: { trade_flow_status: flow, post_status: pMeta?.status ?? null, sold_buyer_id: pMeta?.sold_buyer_id ?? null },
-    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId },
+    after: { trade_flow_status: "chatting", reason, post_id: postId, buyer_id: buyerId, removed_review_ids: removedReviewIds },
   });
-
   invalidateTradePostDetailSharedCache([postId]);
   return NextResponse.json({ ok: true, postId, roomId });
 }

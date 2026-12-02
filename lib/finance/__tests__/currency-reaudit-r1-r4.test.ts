@@ -154,7 +154,7 @@ describe("재감사 R3 — 합계 칸 부호 (잔액 영향대로)", () => {
     expect(tile(coinTiles(coin({ other: 3 }), true), "other")).toMatch(/^\+/);
     expect(coinTiles(coin({}), true).some((t) => t.key === "other")).toBe(false);
   });
-  it("Cash 판매 수수료 — 환급이 더 크면 + (「−-₱」 금지), 2자리", () => {
+  it("Cash 판매 수수료 — 환급이 더 크면 + (「−-₱」 금지), 정수 PHP(Owner 12-02)", () => {
     const base = {
       wallet: "cash", openingMinor: 0, closingMinor: 0, topupMinor: 0, fromConversionMinor: 0, saleFeeMinor: 100,
       outstandingCollectionMinor: 0, saleFeeReversalMinor: 2350, adSpendMinor: 0, partnerSpendMinor: 0, refundMinor: 0,
@@ -163,7 +163,7 @@ describe("재감사 R3 — 합계 칸 부호 (잔액 영향대로)", () => {
     } as CashPeriodSummary;
     const v = tile(cashTiles(base, true, false), "fee")!;
     expect(v.startsWith("+")).toBe(true);
-    expect(v).toContain("22.50");
+    expect(v).toContain("₱23");
     expect(v).not.toContain("−-");
   });
 });

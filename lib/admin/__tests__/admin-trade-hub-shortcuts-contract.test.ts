@@ -15,7 +15,8 @@ describe("Cut C Trade Hub 1-click shortcuts", () => {
       "/admin/posts-management",
       "/admin/trade/reports",
       "/admin/trade/restrictions",
-      "/admin/trade/promotions",
+      // 마켓 재감사 v2 §5-3: 상위노출은 공통 관리 — 마켓분에서 광고·배너 새 주소로 바로 (옛 넘김 주소 없음)
+      "/admin/advertising/ads?group=promotion&domain=trade",
       "/admin/trade/points",
       "/admin/trade/support",
       "/admin/trade/regions",
@@ -25,5 +26,6 @@ describe("Cut C Trade Hub 1-click shortcuts", () => {
       expect(hub, href).toContain(href);
     }
     expect(hub).not.toMatch(/settlement|store_payments|store-settlements/i);
+    expect(hub).not.toContain("/admin/trade/promotions");
   });
 });

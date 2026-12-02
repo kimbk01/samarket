@@ -250,6 +250,8 @@ export async function createBusinessCashTopUpRequest(
 > {
   const amount = Math.trunc(input.amountMinor);
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, error: "invalid_amount" };
+  // 정수 PHP 만 (센타보 없음 · Owner 2026-12-02) — DB owner_create_business_cash_charge_request 도 같은 검사
+  if (amount % 100 !== 0) return { ok: false, error: "amount_not_whole_php" };
   const key = String(input.idempotencyKey ?? "").trim();
   if (!key) return { ok: false, error: "idempotency_required" };
   const method = String(input.paymentMethod ?? "").trim().toLowerCase();

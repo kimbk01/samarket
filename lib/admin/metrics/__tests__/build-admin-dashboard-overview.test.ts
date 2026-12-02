@@ -516,7 +516,7 @@ describe("화면 병합 — 실패 시 이전 값 유지", () => {
   });
 
   it("₱ 표시 · null = —", () => {
-    expect(formatAdminDashboardValue(1234550, "php_minor")).toBe("₱12,345.5");
+    expect(formatAdminDashboardValue(1234550, "php_minor")).toBe("₱12,346"); // 정수 PHP (Owner 2026-12-02)
     expect(formatAdminDashboardValue(null, "count")).toBe("—");
     expect(formatAdminDashboardValue(1234, "count")).toBe("1,234");
   });

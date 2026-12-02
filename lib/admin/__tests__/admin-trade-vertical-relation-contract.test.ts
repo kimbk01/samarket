@@ -13,17 +13,19 @@ describe("Admin Trade vertical relation contract", () => {
     // 거래 Admin 설계 v2 §E: 허브 = TradeDashboardPage, 신고 큐 canonical = /admin/trade/reports
     const hub = read("components/admin/trade/dashboard/TradeDashboardPage.tsx");
     expect(hub).toContain("/admin/trade/reports?tab=open");
-    // 문구는 카탈로그 키 (L25) — 화면 글자는 그대로 「처리할 신고」
-    expect(hub).toContain('label={t("admin_trade_regions_th_open_reports")} value={n(pending?.openReports)}');
-    expect(read("lib/i18n/catalog/copy-admin-l25-trade.ts")).toContain('admin_trade_regions_th_open_reports: "처리할 신고"');
+    // 마켓 재감사 v2 (시안 「마켓 대시보드」): 카드 이름 「처리할 거래 신고」 + 「마켓 범위만」
+    expect(hub).toContain('label={t("admin_trade_v2_a_dash_open_reports")}');
+    expect(hub).toContain("value={n(pending?.openReports)}");
+    expect(read("lib/i18n/catalog/admin-trade-market-v2-a.ts")).toContain('admin_trade_v2_a_dash_open_reports: "처리할 거래 신고"');
   });
 
   it("Trade Flow sessions link Admin listing + Admin trade chat", () => {
     const flow = read("components/admin/trade-flow/AdminTradeFlowPage.tsx");
     expect(flow).toContain("/admin/products/");
-    // 설계 v2 §8: 거래 흐름 → Admin 방 상세 (레거시 상세가 사용자 앱 CM 방 상세로 보낸다). 사용자 앱 방은 열지 않는다.
-    expect(flow).toContain("/admin/chats/${encodeURIComponent(s.id)}");
+    // 설계 v2 §8 · 재감사 v2 B-4: 거래 내역 → Admin 방 상세 (trade-deal-links). 사용자 앱 방은 열지 않는다.
+    expect(flow).toContain("adminTradeDealChatHref(");
     expect(flow).not.toContain("tradeChatNotificationHref");
+    expect(read("lib/admin/trade-flow/trade-deal-links.ts")).toContain("/admin/chats/${encodeURIComponent(row.id)}");
   });
 
   it("Trade chat table links listing admin detail", () => {

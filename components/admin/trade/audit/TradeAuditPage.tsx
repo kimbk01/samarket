@@ -55,6 +55,7 @@ export const TRADE_AUDIT_TARGET_OPTIONS: { value: string; labelKey: MessageKey }
   { value: "trade_settings", labelKey: "admin_trade_audit_target_settings" },
   { value: "transaction_review", labelKey: "admin_trade_audit_target_review" },
   { value: "product_chat", labelKey: "admin_trade_audit_target_chat" },
+  { value: "trade_showcase_item", labelKey: "admin_trade_v2_a_audit_target_showcase" },
 ];
 const TARGET_LABEL: Record<string, MessageKey> = Object.fromEntries(TRADE_AUDIT_TARGET_OPTIONS.map((o) => [o.value, o.labelKey]));
 
@@ -63,6 +64,9 @@ export function tradeAuditTargetLabel(t: Translate, targetType: string | null | 
 }
 
 const ACTION_LABEL: Record<string, MessageKey> = {
+  "trade_showcase.create": "admin_trade_v2_a_audit_act_showcase_create",
+  "trade_showcase.update": "admin_trade_v2_a_audit_act_showcase_update",
+  "trade_showcase.delete": "admin_trade_v2_a_audit_act_showcase_delete",
   "trade_post.hide": "admin_trade_audit_act_post_hide",
   "trade_post.unhide": "admin_trade_audit_act_post_unhide",
   "trade_post.delete": "admin_trade_audit_act_post_delete",
@@ -122,7 +126,7 @@ function targetHref(targetType: string | null, targetId: string | null, after: R
     case "trade_restriction":
       return "/admin/trade/restrictions";
     case "trade_promotion_order":
-      return "/admin/trade/promotions?tab=all";
+      return "/admin/advertising/ads?group=promotion&domain=trade";
     default:
       return null;
   }

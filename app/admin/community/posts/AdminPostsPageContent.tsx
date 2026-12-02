@@ -433,7 +433,7 @@ export function AdminPostsPageContent() {
           value={topicSlug}
           onChange={(v) => lq.setExtra("topicSlug", v)}
           options={[
-            { value: "", label: t("common_all_category") },
+            { value: "", label: t("admin_community_comments_all_topics") },
             ...topics.map((topic) => ({ value: topic.slug, label: topic.is_active ? topic.name : t("admin_community_posts_topic_inactive", { name: topic.name }) })),
             ...(topicSlug && !topics.some((t) => t.slug === topicSlug) ? [{ value: topicSlug, label: topicSlug }] : []),
           ]}

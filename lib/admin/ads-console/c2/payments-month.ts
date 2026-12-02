@@ -87,11 +87,11 @@ export type AdPaymentCsvLabels = {
   timeOf: (iso: string) => string;
 };
 
-/** 결제·환불 행 → CSV 글 (엑셀이 한글을 읽게 BOM 포함). 금액: 포인트 = 개수 · Cash = ₱(소수 2자리) */
+/** 결제·환불 행 → CSV 글 (엑셀이 한글을 읽게 BOM 포함). 금액: 포인트 = 개수 · Cash = 정수 PHP */
 export function adPaymentsCsv(rows: readonly AdPaymentRow[], l: AdPaymentCsvLabels): string {
   const lines = [l.header.map(csvCell).join(",")];
   for (const r of rows) {
-    const amount = r.currency === "POINT" ? String(r.signedAmount) : (r.signedAmount / 100).toFixed(2);
+    const amount = r.currency === "POINT" ? String(r.signedAmount) : String(Math.round(r.signedAmount / 100));
     lines.push(
       [
         l.timeOf(r.at),

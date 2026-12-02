@@ -59,10 +59,11 @@ describe("CUT A2 admin taxonomy SSOT", () => {
 
   it("admin copy uses 주제 / 카테고리 / 옵션 (T0)", () => {
     /** 언어 SSOT S5: 화면 값으로 확인 — 이전 기대값 「주제 (거래)」는 화면에 나오지 않던 값(L9, Owner 결정 대기) */
-    expect(MESSAGES.ko.admin_menu_menu_trade).toBe("카테고리");
-    expect(MESSAGES.en.admin_menu_menu_trade).toBe("Categories");
-    expect(({ ...adminMenusMessages.ko, ...adminMemberSharedMessages.ko } as Record<string, string>).admin_menu_trade_mgmt_title).toBe("거래 메뉴 설정");
-    expect(({ ...adminMenusMessages.en, ...adminMemberSharedMessages.en } as Record<string, string>).admin_menu_trade_mgmt_title).toBe("Trade menu settings");
+    // 마켓 재감사 v2 G-7 (2026-12-02): 메뉴 이름 = 화면 제목 「주제·카테고리」
+    expect(MESSAGES.ko.admin_menu_menu_trade).toBe("주제·카테고리");
+    expect(MESSAGES.en.admin_menu_menu_trade).toBe("Subjects & categories");
+    expect(({ ...adminMenusMessages.ko, ...adminMemberSharedMessages.ko } as Record<string, string>).admin_menu_trade_mgmt_title).toBe("주제·카테고리");
+    expect(({ ...adminMenusMessages.en, ...adminMemberSharedMessages.en } as Record<string, string>).admin_menu_trade_mgmt_title).toBe("Subjects & categories");
     expect(({ ...adminMenusMessages.ko, ...adminMemberSharedMessages.ko } as Record<string, string>).admin_menu_trade_items_heading).toBe("주제");
     expect(({ ...adminMenusMessages.en, ...adminMemberSharedMessages.en } as Record<string, string>).admin_menu_trade_items_heading).toBe("Subjects");
     expect(({ ...adminMenusMessages.ko, ...adminMemberSharedMessages.ko } as Record<string, string>).admin_menu_subtopic_manage).toBe("카테고리 관리");

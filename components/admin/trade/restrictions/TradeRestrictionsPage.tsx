@@ -3,7 +3,7 @@
 /**
  * 거래 활동 제한 `/admin/trade/restrictions` (설계 v2 §C-5).
  * 탭: 진행 중 / 만료 / 해제 / 전체 · 필터: 종류(경고·거래 활동 제한) · 닉네임 · 특정 회원(?userId=).
- * URL: tab(탭) · kind · q · userId · page · size(20/50/100)
+ * URL: tab(탭 · 별칭 status) · kind · q · userId · page · size(20/50/100)
  * 「해제」 2단계 확인 → POST ./restrictions/:id/revoke · 「제한 추가」 → POST ./restrictions.
  * 추가·해제 시트는 판매자·구매자 상세에서도 그대로 쓴다.
  */
@@ -404,7 +404,8 @@ export function TradeRestrictionsPage() {
   /** `tab` 은 조회 조건 밖 키 — [초기화] 후에도 유지, 탭을 바꾸면 1쪽으로 */
   const qs = useCommunityQueryState();
   const lq = useCommunityListQuery({ extras: LIST_EXTRAS });
-  const tabRaw = qs.get("tab");
+  // G-5 (마켓 재감사 v2): `?status=` 도 탭으로 받는다 (문의 화면 링크 `?status=all` 호환) — `tab` 이 있으면 `tab` 우선
+  const tabRaw = qs.get("tab") || qs.get("status");
   const tab: TabKey = (TABS.find((t) => t.value === tabRaw)?.value ?? "active") as TabKey;
   const kind = lq.query.extras.kind;
   const userId = lq.query.extras.userId;
@@ -475,7 +476,7 @@ export function TradeRestrictionsPage() {
       tabs={
         <CommunityTabs
           value={tab}
-          onChange={(v) => qs.set({ tab: v === "active" ? null : v })}
+          onChange={(v) => qs.set({ tab: v === "active" ? null : v, status: null })}
           tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey), count: counts[x.value] }))}
         />
       }
