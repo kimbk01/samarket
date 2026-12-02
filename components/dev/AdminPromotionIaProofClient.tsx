@@ -8,7 +8,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { adminMenu, filterMenuForPublicSidebar } from "@/components/admin/admin-menu";
 import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
-import { PROMOTION_ADMIN_ACTION_META } from "@/lib/admin/promotion-operation-actions";
+import { promotionAdminActionLabel } from "@/lib/admin/promotion-operation-actions";
 import {
   PROMOTION_OPERATOR_STATUSES,
   promotionOperatorStatusLabel,
@@ -65,34 +65,34 @@ export function AdminPromotionIaProofClient() {
         <h2 className="font-semibold">Action buttons</h2>
         <div className="mt-3 flex flex-wrap gap-2">
           <AdminActionButton variant="primary" data-proof-btn="primary">
-            {PROMOTION_ADMIN_ACTION_META.CREATE.labelKo}
+            {promotionAdminActionLabel("CREATE", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="primary" data-proof-btn="primary-hover">
-            {PROMOTION_ADMIN_ACTION_META.SAVE.labelKo}
+            {promotionAdminActionLabel("SAVE", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="secondary" data-proof-btn="secondary">
-            {PROMOTION_ADMIN_ACTION_META.PREVIEW.labelKo}
+            {promotionAdminActionLabel("PREVIEW", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="secondary" data-proof-btn="configure">
-            {PROMOTION_ADMIN_ACTION_META.CONFIGURE_EXPOSURE.labelKo}
+            {promotionAdminActionLabel("CONFIGURE_EXPOSURE", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="danger" data-proof-btn="danger">
-            {PROMOTION_ADMIN_ACTION_META.PAUSE_STOP.labelKo}
+            {promotionAdminActionLabel("PAUSE_STOP", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="danger" data-proof-btn="send">
-            {PROMOTION_ADMIN_ACTION_META.SEND_PUSH.labelKo}
+            {promotionAdminActionLabel("SEND_PUSH", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="primary" data-proof-btn="approve">
-            {PROMOTION_ADMIN_ACTION_META.APPROVE.labelKo}
+            {promotionAdminActionLabel("APPROVE", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="secondary" data-proof-btn="revision">
-            {PROMOTION_ADMIN_ACTION_META.REQUEST_REVISION.labelKo}
+            {promotionAdminActionLabel("REQUEST_REVISION", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="danger" data-proof-btn="reject">
-            {PROMOTION_ADMIN_ACTION_META.REJECT.labelKo}
+            {promotionAdminActionLabel("REJECT", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="primary" disabled data-proof-btn="disabled">
-            {PROMOTION_ADMIN_ACTION_META.PUBLISH.labelKo}
+            {promotionAdminActionLabel("PUBLISH", "ko")}
           </AdminActionButton>
           <AdminActionButton variant="quiet" data-proof-btn="quiet">
             Quiet

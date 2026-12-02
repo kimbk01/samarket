@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { OpsTradePolicyPanel } from "@/components/admin/settings/OpsTradePolicyPanel";
+import { AdminTradeAppSettingsCard } from "@/components/admin/trade/AdminTradeAppSettingsCard";
 import { AdminCard } from "@/components/admin/AdminCard";
 import type { TradeDetailOpsSettings } from "@/services/trade/trade-settings.service";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -275,9 +276,11 @@ export function AdminTradeSettingsPage() {
           </AdminActionButton>
         </form>
       </AdminCard>
-      {/* 거래 채팅 자동 확정·후기 기한 — 같은 거래 정책 화면에서 함께 관리 (거래 Admin 설계 v2 §C-10).
+      {/* 구매 확정·평가 — 거래 정책 한 곳 (거래 Admin 설계 v2 §C-10 · 감사 v3 6-3: 시스템 설정관리 중복 칸 삭제).
           화면의 주 동작은 위 「저장」 하나 — 이 패널 저장은 보조 (화면당 primary 1개) */}
       <OpsTradePolicyPanel saveVariant="secondary" />
+      {/* 상품 등록·거래 채팅·거래 반경 — 시스템 설정관리에서 옮김 (감사 v3 6-3) */}
+      <AdminTradeAppSettingsCard />
     </div>
   );
 }

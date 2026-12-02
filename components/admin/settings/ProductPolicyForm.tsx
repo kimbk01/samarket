@@ -17,7 +17,6 @@ export function ProductPolicyForm({ values, onChange }: ProductPolicyFormProps) 
 
   return (
     <div className="space-y-4">
-      <p className="sam-text-body-secondary text-sam-muted">{t("admin_settings_product_intro")}</p>
       <div>
         <label className="block sam-text-body-secondary font-medium text-sam-fg">
           {t("admin_settings_product_max_images")}

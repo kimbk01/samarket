@@ -80,7 +80,7 @@ describe("decideAdminPageGate — 셸 본문 게이트 (순수)", () => {
     expect(decideAdminPageGate({ href: "/admin/point-charges", actor: OPERATOR, actorLoading: false })).toBe("deny");
     expect(decideAdminPageGate({ href: "/admin/point-charges/abc", actor: OPERATOR, actorLoading: false })).toBe("deny");
     expect(decideAdminPageGate({ href: "/admin/settings/auth", actor: OPERATOR, actorLoading: false })).toBe("deny");
-    expect(decideAdminPageGate({ href: "/admin/qa-board", actor: OPERATOR, actorLoading: false })).toBe("deny");
+    expect(decideAdminPageGate({ href: "/admin/runtime-health", actor: OPERATOR, actorLoading: false })).toBe("deny");
     expect(decideAdminPageGate({ href: "/admin/users", actor: OPERATOR, actorLoading: false })).toBe("allow");
     expect(decideAdminPageGate({ href: "/admin/point-charges", actor: SUPER, actorLoading: false })).toBe("allow");
   });

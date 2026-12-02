@@ -30,6 +30,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { adsConsoleClassKey } from "@/lib/admin/ads-console/display";
+import { adsConsoleIntroLocaleNoteKey } from "@/lib/admin/ads-console/intro-locale-note";
 import {
   PLACEMENT_DOMAINS,
   PLACEMENT_DOMAIN_NAME_KEY,
@@ -270,6 +271,8 @@ function Thumb({ url }: { url: string | null }) {
 
 function AdCells({ item }: { item: PlacementItemView }) {
   const scoped = useAdsConsoleScopedHref();
+  // 광고 감사 2026-12-01: 언어 한정 인트로는 「노출 중」만으로는 영어(한국어) 사용자에게 안 나오는 걸 알 수 없었다
+  const introNote = adsConsoleIntroLocaleNoteKey(item);
   const { t } = useI18n();
   const period =
     item.startAt || item.endAt
@@ -290,7 +293,14 @@ function AdCells({ item }: { item: PlacementItemView }) {
         {item.advertiserName ? ` · ${item.advertiserName}` : ""}
       </td>
       <td className="py-2 pr-2 text-sam-muted">{period}</td>
-      <td className="py-2 pr-2">{t(placementStatusKey(item.status))}</td>
+      <td className="py-2 pr-2">
+        {t(placementStatusKey(item.status))}
+        {introNote ? (
+          <span className="block text-[12px] text-sam-warning" data-ads-console-intro-locale={item.introLocale ?? ""}>
+            {t(introNote)}
+          </span>
+        ) : null}
+      </td>
     </>
   );
 }

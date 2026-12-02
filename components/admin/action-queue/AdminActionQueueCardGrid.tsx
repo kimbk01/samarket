@@ -30,8 +30,7 @@ export function AdminActionQueueCardGrid({
   /** e.g. withAdminReturnTo(href, "/admin") */
   hrefDecorator?: (href: string) => string;
 }) {
-  const { safeT, language } = useI18n();
-  const ko = language !== "en";
+  const { safeT, t } = useI18n();
 
   const rows = categories
     .filter((c) => c.status !== "forbidden" && c.listHref)
@@ -60,13 +59,13 @@ export function AdminActionQueueCardGrid({
           >
             <div>
               <p className="sam-text-helper text-sam-muted">
-                {ko ? def.domainKo : def.domainEn}
+                {t(def.domainKey)}
                 {!c.inTotal ? ` · ${ownerLabel}` : ""}
               </p>
-              <p className="mt-1 text-[14px] font-semibold text-sam-fg">{ko ? def.titleKo : def.titleEn}</p>
+              <p className="mt-1 text-[14px] font-semibold text-sam-fg">{t(def.titleKey)}</p>
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <span className="text-[13px] font-semibold text-sam-primary">{ko ? def.ctaKo : def.ctaEn}</span>
+              <span className="text-[13px] font-semibold text-sam-primary">{def.ctaKey ? t(def.ctaKey) : null}</span>
               {loading ? (
                 <span className="text-[12px] text-sam-muted">…</span>
               ) : unavailable ? (

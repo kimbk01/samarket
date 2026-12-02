@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AdminCustomerCenterMarkdownToolbar } from "@/components/admin/app/AdminCustomerCenterMarkdownToolbar";
@@ -8,13 +7,12 @@ import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { CustomerCenterSafeMarkdownBody } from "@/components/notices/CustomerCenterSafeMarkdownBody";
 import {
-  BOARD_LABEL,
   CUSTOMER_CENTER_CONTENT_TYPES,
-  DEFAULT_AUTHOR_LABEL,
   type CustomerCenterContentType,
 } from "@/lib/notices/customer-center-content";
+import { APP_NOTICE_BOARD_LABEL_KEY, APP_NOTICE_DEFAULT_AUTHOR_KEY } from "@/components/admin/app/admin-app-notice-actions";
 import { buildCustomerCenterBoardDetailPath } from "@/lib/notices/customer-center-content-paths";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -268,12 +266,10 @@ export function AdminAppNoticeForm({
         ok?: boolean;
         notice?: { id?: string };
         error?: string;
-        hint?: string;
       };
       if (!res.ok || !json.ok) {
         setErr(
-          [json.error, json.hint].filter(Boolean).join(" — ") ||
-            safeT("admin_app_notices_empty")
+          res.status === 403 ? t("admin_access_no_permission_for_action") : t("admin_notice_v3_save_failed")
         );
         return;
       }
@@ -315,9 +311,7 @@ export function AdminAppNoticeForm({
       }
       router.push("/admin/app/notices");
     } catch {
-      setErr(
-        safeT("admin_app_notices_empty")
-      );
+      setErr(t("admin_notice_v3_save_failed"));
     } finally {
       setBusy(false);
     }
@@ -346,8 +340,8 @@ export function AdminAppNoticeForm({
     );
   }
 
-  const boardLabel = BOARD_LABEL[form.content_type][language === "en" ? "en" : "ko"];
-  const defaultAuthor = DEFAULT_AUTHOR_LABEL[form.content_type][language === "en" ? "en" : "ko"];
+  const boardLabel = t(APP_NOTICE_BOARD_LABEL_KEY[form.content_type]);
+  const defaultAuthor = t(APP_NOTICE_DEFAULT_AUTHOR_KEY[form.content_type]);
   const authorDisplay = form.author_label.trim() || defaultAuthor;
   const canonical =
     !isOwner && savedId != null && savedId.trim()
@@ -367,18 +361,19 @@ export function AdminAppNoticeForm({
           />
         </div>
         {isOwner ? (
-          <Link href={ADMIN_OWNER_NOTICES_PATH} className="sam-text-body text-signature">
+          <AdminActionLink href={ADMIN_OWNER_NOTICES_PATH} variant="ghost" size="sm">
             {safeT("admin_cc_back_list")}
-          </Link>
+          </AdminActionLink>
         ) : (
-          <Link
+          <AdminActionLink
             href={savedId ? `/admin/app/notices/${encodeURIComponent(savedId)}` : "/admin/app/notices"}
-            className="sam-text-body text-signature"
+            variant="ghost"
+            size="sm"
           >
             {savedId
               ? safeT("admin_cc_back_detail")
               : safeT("admin_cc_back_list")}
-          </Link>
+          </AdminActionLink>
         )}
       </div>
 
@@ -391,7 +386,7 @@ export function AdminAppNoticeForm({
       {isOwner ? null : (
       <label className="block space-y-1">
         <span className="sam-text-helper text-sam-muted">
-          {safeT("admin_cc_board")}
+          {t("admin_cc_col_type")}
         </span>
         <select
           className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2"
@@ -406,7 +401,7 @@ export function AdminAppNoticeForm({
           {/* 앱 업데이트 v2 (D-V0): 업데이트 내역은 스토어에서 자동 — 새 「업데이트」 글은 만들지 않는다 */}
           {CUSTOMER_CENTER_CONTENT_TYPES.filter((type) => type !== "update" || form.content_type === "update").map((type) => (
             <option key={type} value={type}>
-              {BOARD_LABEL[type][language === "en" ? "en" : "ko"]}
+              {t(APP_NOTICE_BOARD_LABEL_KEY[type])}
             </option>
           ))}
         </select>
@@ -585,7 +580,7 @@ export function AdminAppNoticeForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1">
           <span className="sam-text-helper text-sam-muted">
-            {isOwner ? t("admin_owner_notices_starts_at") : "starts_at"}
+            {isOwner ? t("admin_owner_notices_starts_at") : t("admin_notice_v3_form_starts_at")}
           </span>
           <input
             type="datetime-local"
@@ -596,7 +591,7 @@ export function AdminAppNoticeForm({
         </label>
         <label className="block space-y-1">
           <span className="sam-text-helper text-sam-muted">
-            {isOwner ? t("admin_owner_notices_ends_at") : "ends_at"}
+            {isOwner ? t("admin_owner_notices_ends_at") : t("admin_notice_v3_form_ends_at")}
           </span>
           <input
             type="datetime-local"
@@ -647,9 +642,7 @@ export function AdminAppNoticeForm({
           onClick={() => void onSave()}
           variant="primary"
         >
-          {isEdit
-            ? safeT("common_save")
-            : safeT("common_save")}
+          {isEdit ? adminCta("save", ko) : adminCta("create", ko)}
         </AdminActionButton>
         <AdminActionButton
           disabled={busy}

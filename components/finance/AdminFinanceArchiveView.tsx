@@ -37,6 +37,8 @@ export function AdminFinanceArchiveView() {
   const [rowsLoading, setRowsLoading] = useState(false);
   /** 지금 열려 있는 표 — 늦게 온 다른 표의 응답을 버린다 */
   const currentTableId = useRef<string | null>(null);
+  // 이전·다음을 빨리 누르면 늦게 온 쪽이 새 쪽을 덮지 않게 요청 순번으로 거른다
+  const rowsSeq = useRef(0);
 
   const loadList = useCallback(async () => {
     setErr(null);
@@ -60,6 +62,8 @@ export function AdminFinanceArchiveView() {
 
   const loadRows = useCallback(async (item: ArchiveBackupItem, nextOffset: number) => {
     currentTableId.current = item.id;
+    const seq = ++rowsSeq.current;
+    const isLatest = () => currentTableId.current === item.id && rowsSeq.current === seq;
     setRowsLoading(true);
     setRowsErr(null);
     try {
@@ -69,7 +73,7 @@ export function AdminFinanceArchiveView() {
         cache: "no-store",
       });
       const json = (await res.json().catch(() => ({}))) as ArchiveBackupRowsPage | { ok?: false; error?: string };
-      if (currentTableId.current !== item.id) return;
+      if (!isLatest()) return;
       if (!res.ok || json.ok !== true) {
         setRowsErr(adminSafeErrorCode((json as { error?: string }).error, "load_failed"));
         setPage(null);
@@ -78,9 +82,9 @@ export function AdminFinanceArchiveView() {
       setPage(json);
       setOffset(nextOffset);
     } catch {
-      if (currentTableId.current === item.id) setRowsErr("network_error");
+      if (isLatest()) setRowsErr("network_error");
     } finally {
-      if (currentTableId.current === item.id) setRowsLoading(false);
+      if (isLatest()) setRowsLoading(false);
     }
   }, []);
 

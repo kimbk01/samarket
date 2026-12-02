@@ -1,27 +1,44 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import {
   adminGiftProfileLabel,
   loadAdminGiftProfileMap,
 } from "@/lib/gift-certificate/admin-gift-ops-profile";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
+import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/admin/gift-certificates/conversions */
-export async function GET() {
+/**
+ * GET /api/admin/gift-certificates/conversions — 과거 전환 기록 (읽기 전용).
+ * 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 100건 상한): `page`·`size`·`q`(매장 이름) → `{ conversions, total }`.
+ */
+export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
   const sb = gate.sb;
+  const page = parseAdminGiftListPage(new URL(req.url).searchParams);
+  let storeFilterIds: string[] | null = null;
+  if (page.q) {
+    const { data: storeHits } = await sb.from("stores").select("id").ilike("store_name", adminGiftIlikePattern(page.q)).limit(200);
+    storeFilterIds = ((storeHits ?? []) as { id?: string }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+    if (storeFilterIds.length === 0) {
+      return NextResponse.json({ ok: true, conversions: [], total: 0, page: page.page, size: page.size });
+    }
+  }
 
-  const { data, error } = await sb
+  let listQuery = sb
     .from(GIFT_TABLES.conversionRequests)
     .select(
-      "id, store_id, owner_user_id, amount, status, idempotency_key, approved_by, approved_at, created_at"
+      "id, store_id, owner_user_id, amount, status, idempotency_key, approved_by, approved_at, created_at",
+      { count: "exact" }
     )
     .order("created_at", { ascending: false })
-    .limit(100);
+    .order("id", { ascending: false })
+    .range(page.from, page.to);
+  if (storeFilterIds) listQuery = listQuery.in("store_id", storeFilterIds);
+  const { data, error, count } = await listQuery;
   if (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
@@ -96,5 +113,5 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ ok: true, conversions });
+  return NextResponse.json({ ok: true, conversions, total: count ?? conversions.length, page: page.page, size: page.size });
 }

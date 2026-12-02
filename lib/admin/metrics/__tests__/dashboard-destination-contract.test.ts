@@ -223,6 +223,7 @@ import { buildAdminDashboardOverview } from "@/lib/admin/metrics/build-admin-das
 import { resolveAdminDashboardPeriod, type AdminDashboardPeriod } from "@/lib/admin/metrics/dashboard-period";
 import { ADMIN_METRIC_BY_ID, ADMIN_METRIC_DEFINITIONS, resolveAdminMetricHref } from "@/lib/admin/metrics/registry";
 import { ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY } from "@/lib/admin/admin-action-queue-registry";
+import { loadAdminActionQueueCounts } from "@/lib/admin/admin-action-queue";
 import * as filters from "@/lib/admin/metrics/admin-metric-filters";
 import * as memberQuery from "@/lib/admin-users/admin-member-list-query";
 import * as tradePosts from "@/lib/admin/trade-admin/trade-posts-query";
@@ -390,37 +391,22 @@ describe("처리 대기 7 — 합계·P0 = 처리 대기 목록 합 · 카테고
     cover("queue.support_actionable");
   });
 
-  it("수수료 검토: loadStoreCommissionLedgerPage — 처리 대기 값 = 원장 「검토 필요」 API 와 같은 인자의 total", async () => {
-    const { sources } = setup();
-    const cats = await phase(() => sources.queue());
-    const dash = argsOf(ledger.loadStoreCommissionLedgerPage);
-    expect(cats?.find((c) => c.key === "settlements_actionable")?.count).toBe(3);
-    const res = await phase(() => ledgerGET(req("/api/admin/store-commission-ledger", queueListParams("settlements_actionable"))));
-    const screen = argsOf(ledger.loadStoreCommissionLedgerPage);
-    const strip = (a: unknown[]) => {
-      const { limit: _l, offset: _o, ...rest } = a[0] as Record<string, unknown>;
-      return rest;
-    };
-    expect(dash.map(strip)).toContainEqual(strip(screen[0]));
-    expect((await json(res)).totalRows).toBe(3);
-    cover("queue.settlements_actionable");
-  });
-
-  it("주문 운영 예외: loadAdminOrderOpsPage(exceptions) — 처리 대기 값 = 처리 필요 주문 화면 API 와 같은 RPC 인자", async () => {
+  it("수수료 검토·주문 운영 예외: 처리 대기 값 = 종(admin-bell)과 같은 원장 값 (감사 v3 6-1 — 줄별로 바꿔 쓰지 않음)", async () => {
     const { db, sources } = setup();
     const cats = await phase(() => sources.queue());
-    expect(cats?.find((c) => c.key === "orders_attention")?.count).toBe(11);
-    const dash = db.rpcCalls.filter((c) => c.name === "admin_store_order_ops_page").map((c) => c.args);
-    db.rpcCalls.length = 0;
-    const q = parseAdminOrderOpsQuery("exceptions", queueListParams("orders_attention"));
-    const params = adminOrderOpsQueryToParams(q, { includePaging: true });
-    params.set("screen", "exceptions");
-    const res = await phase(() => ordersGET(req("/api/admin/store-orders/ops", params)));
-    const screen = db.rpcCalls.filter((c) => c.name === "admin_store_order_ops_page").map((c) => c.args);
-    const strip = ({ p_limit: _l, p_offset: _o, ...rest }: Record<string, unknown>) => rest;
-    expect(dash.map(strip)).toContainEqual(strip(screen[0]));
-    expect((await json(res)).total).toBe(11);
-    cover("queue.orders_attention");
+    const bell = await loadAdminActionQueueCounts({
+      storesSb: db.sb,
+      notesSb: db.sb,
+      permissionScope: { isSuperAdmin: true, permissions: [] },
+    });
+    for (const key of ["settlements_actionable", "orders_attention", "community_reports"] as const) {
+      const dash = cats?.find((c) => c.key === key);
+      const ledgerRow = bell.categories.find((c) => c.key === key);
+      expect({ count: dash?.count, status: dash?.status }, key).toEqual({ count: ledgerRow?.count, status: ledgerRow?.status });
+    }
+    // 대시보드가 이동 화면 함수로 다시 세지 않는다
+    expect(db.rpcCalls.filter((c) => c.name === "admin_store_order_ops_page")).toHaveLength(0);
+    cover("queue.settlements_actionable", "queue.orders_attention");
   });
 });
 
@@ -454,9 +440,6 @@ describe("커뮤니티 2", () => {
       );
     expect(strip(dash[0])).toEqual(strip(screen[0]));
     expect(map?.get("community.report_targets_pending")?.value).toBe(4);
-    // 같은 화면의 처리 대기 「커뮤니티 신고」도 같은 단위·같은 값 (행 수 7 이 아니라 묶음 수 4)
-    const cats = await sources.queue();
-    expect(cats.find((c) => c.key === "community_reports")?.count).toBe(4);
     cover("community.report_targets_pending");
   });
 });

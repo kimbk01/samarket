@@ -5,6 +5,7 @@
  */
 
 import Link from "next/link";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import { memo } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { deliveryStoreMenusPrewarm } from "@/lib/dibay/delivery-store-menus-prewarm";
@@ -87,7 +88,7 @@ function StoresHomeStoreTeaserCardInner({
           <p className={`line-clamp-1 text-[12.5px] ${STORES_HOME_META}`}>{entry.etaLabel}</p>
         : null}
         {benefit?.sponsored ?
-          <DeliveryAdCustomerAdTag label={t("store_insertion_sponsored")} />
+          <DeliveryAdCustomerAdTag label={t(deliveryAdTagLabelKey(isSample))} />
         : null}
       </div>
     </Link>

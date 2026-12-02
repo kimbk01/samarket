@@ -17,20 +17,19 @@ import type { MessageKey } from "@/lib/i18n/message-key";
 type Item = { key: AppMetaKey; value: string; updatedAt: string | null };
 
 const KEY_HELP: Record<AppMetaKey, MessageKey> = {
-  app_version: "admin_app_meta_help_app_version",
-  app_build: "admin_app_meta_help_app_build",
   android_min_version_code: "admin_app_meta_help_android_min_version_code",
   android_immediate_update: "admin_app_meta_help_android_immediate_update",
 };
 
 /** 시스템·플랫폼 운영 감사 v2 (2026-12-01): 저장 키 이름(app_version 등) 대신 운영 이름을 보여 준다. */
 const KEY_LABEL: Partial<Record<AppMetaKey, MessageKey>> = {
-  app_version: "admin_app_meta_label_app_version",
-  app_build: "admin_app_meta_label_app_build",
   android_min_version_code: "admin_app_meta_label_android_min_version_code",
 };
 
-/** 앱 메타 관리 (v2.1 B2) — 버전 화면·Android 인앱 업데이트 정책 값. 빈 값 저장 = 기본 동작 */
+/**
+ * 앱 버전·업데이트 (감사 v3 6-6 · 시안 v3 13절): 「Android 업데이트 정책」 카드(최소 버전·강제 업데이트) + 「출시 기록」 표.
+ * 빈 값 저장 = 기본 동작. 표시 버전·표시 빌드 번호는 앱이 읽지 않아 뺐다.
+ */
 export function AdminAppMetaPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -68,7 +67,7 @@ export function AdminAppMetaPage() {
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
-      title: t("admin_app_save", { key: String(key) }),
+      title: t("admin_app_save", { key: KEY_LABEL[key] ? t(KEY_LABEL[key]!) : t("admin_app_meta_immediate_label") }),
       description: toggle
         ? t(value === "true" ? "admin_app_meta_immediate_confirm_on" : "admin_app_meta_immediate_confirm_off")
         : t("admin_app_meta_value", { value: value === "" ? t("admin_app_meta_value_empty_default") : value }),
@@ -100,6 +99,8 @@ export function AdminAppMetaPage() {
     <div>
       <AdminPageHeader titleKey="admin_menu_app_meta" />
       <p className="mb-4 sam-text-body-secondary text-sam-muted">{t("admin_app_meta_intro")}</p>
+      <section className="mb-4 space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-app-meta-policy-card="1">
+      <h2 className="font-semibold text-sam-fg">{t("admin_app_meta_policy_title")}</h2>
       {loadError ? (
         <AdminErrorState ko={ko} code="load_failed" onRetry={() => void load()} />
       ) : items == null ? (
@@ -116,7 +117,7 @@ export function AdminAppMetaPage() {
             const savedOn = it.value.trim().toLowerCase() === "true";
             const dirty = toggle ? draftOn !== savedOn : draft.trim() !== it.value;
             return (
-              <li key={it.key} className="rounded-ui-rect bg-sam-surface p-4" data-app-meta-key={it.key}>
+              <li key={it.key} className="rounded-ui-rect border border-sam-border-soft p-3" data-app-meta-key={it.key}>
                 {toggle ? (
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -143,7 +144,7 @@ export function AdminAppMetaPage() {
                     <input
                       className="sam-input mt-2 w-full"
                       value={draft}
-                      inputMode={it.key === "app_version" ? "decimal" : "numeric"}
+                      inputMode="numeric"
                       placeholder={t("admin_app_meta_empty_placeholder")}
                       onChange={(e) => setDrafts((prev) => ({ ...prev, [it.key]: e.target.value }))}
                     />
@@ -173,6 +174,7 @@ export function AdminAppMetaPage() {
           })}
         </ul>
       )}
+      </section>
       <AdminAppReleasesStatus />
     </div>
   );

@@ -7,13 +7,13 @@
  * finance · ads · promotion · support · notifications · system
  *
  * J-AMD-5 (design v4 O-1..O-3): group labels renamed via i18n values only; system → 플랫폼 운영
- * sections (앱 화면 구성 · 추천 · 공통 콘텐츠); master-only 「내부 도구」 under system.
+ * sections (앱 화면 구성 · 공통 콘텐츠); master-only 「내부 도구」 under system.
  *
  * Invariants:
  * - path(쿼리·hash 포함) 하나당 visible leaf 하나
  * - redirect-only route는 leaf 금지
  * - section header는 path 없음 (parent === first-child URL 금지)
- * - pendingRoute: 페이지 없는 항목은 FAQ만 허용(기존 CP 계약)
+ * - path 가 있는 leaf 는 모두 실제 페이지가 있어야 한다 (플랫폼 감사 v3 §7 · 2026-12-02: FAQ 정의와 pendingRoute 예외 삭제)
  */
 
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -50,8 +50,6 @@ export interface AdminMenuItem {
   icon?: string;
   roles?: AdminMenuRole[];
   children?: AdminMenuItem[];
-  /** true면 해당 path 페이지 미구현 — UI에서 muted 표시 */
-  pendingRoute?: true;
   /** 연결 상태. 미지정이면 하위 메뉴 기준 자동 계산 */
   status?: AdminMenuStatus;
   /**
@@ -141,7 +139,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "cp-store-assets": "admin_menu_store_points",
   "cp-content": "admin_menu_cp_content",
   "cp-notice": "admin_menu_notices",
-  "cp-faq": "admin_menu_cp_faq",
   "cp-legal": "admin_menu_legal",
   "cp-business": "admin_menu_business",
   "cp-notification-engine": "admin_menu_dibay_notification_campaigns",
@@ -167,6 +164,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "store-finance-admin": "admin_menu_store_finance",
   // Admin IA R1 (감사 2026-10-30 · Owner 권장안 승인) — 섹션·진입점 추가, 경로·원장 불변
   "members-section-accounts": "admin_menu_members_section_accounts",
+  "users-crew-rep-policy": "admin_menu_users_crew_rep_policy",
   "members-section-moderation": "admin_menu_members_section_moderation",
   "members-section-admins": "admin_menu_members_section_admins",
   "member-benefits": "admin_menu_member_benefits",
@@ -232,7 +230,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "store-reports-admin": "admin_menu_store_reports",
   "store-reviews-admin": "admin_menu_store_reviews",
   "chat-reported": "admin_menu_chat_report_queue",
-  "manage-reports": "admin_menu_manage_reports",
 
   // Trade
   "trade-hub": "admin_menu_trade_hub",
@@ -418,12 +415,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-platform-popup": "admin_menu_ads_platform_popup",
   "ads-platform-events": "admin_menu_ads_platform_events",
   "ads-event-owner-requests": "admin_menu_ads_event_owner_requests",
-  "growth-rec": "admin_menu_growth_recommendation",
-  "manage-ab": "admin_menu_manage_ab",
-  "rec-analytics": "admin_menu_rec_analytics",
-  "rec-monitoring": "admin_menu_rec_monitoring",
-  "rec-deployments": "admin_menu_rec_deployments",
-  "rec-automation": "admin_menu_rec_automation",
 
   // App Config
   "settings-general": "admin_menu_settings_general",
@@ -433,51 +424,19 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "menu-main-bottom-nav": "admin_menu_main_bottom_nav",
   "menu-home-layout": "admin_menu_home_layout",
   "app-categories": "admin_menu_categories",
-  "app-countries": "admin_menu_app_countries",
-  "app-languages": "admin_menu_app_languages",
   "app-meta": "admin_menu_app_meta",
   "my-banners": "admin_menu_my_banners",
-  "my-sections": "admin_menu_my_sections",
-  "my-services": "admin_menu_my_services",
 
   // Platform Ops
   manage: "admin_menu_manage",
   "manage-experiments": "admin_menu_manage_experiments",
-  "manage-ops-board": "admin_menu_manage_ops_board",
   "manage-knowledge": "admin_menu_manage_knowledge",
-  "manage-docs": "admin_menu_manage_docs",
-  "manage-runbooks": "admin_menu_manage_runbooks",
-  "manage-kb": "admin_menu_manage_kb",
-  "manage-kg": "admin_menu_manage_kg",
   "manage-eval": "admin_menu_manage_eval",
-  "manage-learning": "admin_menu_manage_learning",
-  "manage-maturity": "admin_menu_manage_maturity",
-  "manage-benchmarks": "admin_menu_manage_benchmarks",
-  "platform-system": "admin_menu_dev",
-  "system-qa": "admin_menu_dev_qa",
-  "system-hotfix": "admin_menu_dev_hotfix",
-  "system-longrun": "admin_menu_dev_longterm",
-  "system-backlog": "admin_menu_dev_backlog",
-  "system-sprint": "admin_menu_dev_sprints",
   "system-release": "admin_menu_dev_release",
-  "system-release-notes": "admin_menu_dev_release_notes",
-  "system-release-archive": "admin_menu_dev_release_archive",
-  "system-release-migration": "admin_menu_dev_production",
   "system-manage": "admin_menu_dev_system",
-  "system-backup": "admin_menu_dev_backup",
   "system-prelaunch-reset": "admin_menu_data_reset",
-  "system-dr": "admin_menu_dev_dr",
-  "system-security": "admin_menu_dev_security",
-  "system-performance": "admin_menu_dev_performance",
-  "system-usage": "admin_menu_dev_usage",
-  "system-automation": "admin_menu_dev_automation",
-  "system-status": "admin_menu_dev_system_status",
   "system-audit": "admin_menu_dev_audit",
-  "ops-launch-readiness": "admin_menu_launch_readiness",
-  "ops-launch-week": "admin_menu_launch_week",
-  "ops-docs-board": "admin_menu_docs_board",
   "ops-docs-chat": "admin_menu_docs_chat",
-  "ops-memo": "admin_menu_memo",
 };
 
 function resolveAdminMenuTitleKey(itemKey: string): MessageKey | undefined {
@@ -534,6 +493,13 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "users-deletion-requests",
             title: "",
             path: "/admin/users/deletion-requests",
+            status: "done",
+          },
+          // 감사 v3 결정 3 (Owner 2026-12-02): CREW REP 정책 안내 — 설정관리 탭에서 회원·권한으로 (읽기 전용 · 모든 관리자)
+          {
+            key: "users-crew-rep-policy",
+            title: "",
+            path: "/admin/users/crew-rep-policy",
             status: "done",
           },
           // Admin IA R1 (J-6): 메뉴 밖이던 회원 혜택 — 고객 마이페이지 혜택(`/api/me/benefits`)이 읽는 실사용 화면
@@ -1446,57 +1412,10 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             status: "done",
           },
           // 내정보 배너는 광고 종류 — 광고·배너 › 전체 광고 (광고 어드민 통합 2026-12-01)
-          { key: "my-sections", title: "", path: "/admin/my/sections", status: "done" },
-          { key: "my-services", title: "", path: "/admin/my/services", status: "done" },
+          // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
         ],
       },
-      {
-        // J-AMD-5 「추천」 (moved from system)
-        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 추천 6개는 앱이 읽는 코드 0곳·노출 기록원 없음·운영 DB 저장 0건 —
-        // 묶음 통째로 메뉴 숨김(코드 보존) · 각 주소는 플랫폼 운영 홈으로 이동.
-        key: "growth-rec",
-        title: "",
-        status: "done",
-        sidebarPublic: false,
-        children: [
-          {
-            key: "manage-ab",
-            title: "",
-            path: "/admin/recommendation-experiments",
-            status: "done",
-          },
-          {
-            key: "rec-analytics",
-            title: "",
-            path: "/admin/recommendation-analytics",
-            status: "done",
-          },
-          {
-            key: "rec-monitoring",
-            title: "",
-            path: "/admin/recommendation-monitoring",
-            status: "done",
-          },
-          {
-            key: "rec-deployments",
-            title: "",
-            path: "/admin/recommendation-deployments",
-            status: "done",
-          },
-          {
-            key: "rec-automation",
-            title: "",
-            path: "/admin/recommendation-automation",
-            status: "done",
-          },
-          {
-            key: "manage-reports",
-            title: "",
-            path: "/admin/recommendation-reports",
-            status: "done",
-          },
-        ],
-      },
+      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): 「추천」 묶음 6개 화면 코드 삭제 (DB 표는 남김)
       {
         // J-AMD-5 「공통 콘텐츠」 (moved from system › 시스템 허브)
         key: "cp-content",
@@ -1504,15 +1423,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "partial",
         children: [
           { key: "cp-notice", title: "", path: "/admin/app/notices", status: "done" },
-          {
-            // O-8: no page yet — hidden from sidebar (code kept).
-            key: "cp-faq",
-            title: "",
-            path: "/admin/customer-platform/faq",
-            pendingRoute: true,
-            status: "todo",
-            sidebarPublic: false,
-          },
+          // 플랫폼 감사 v3 §7 (2026-12-02): FAQ 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」 (화면·표 0)
           { key: "cp-legal", title: "", path: "/admin/app/legal", status: "done" },
           { key: "cp-business", title: "", path: "/admin/app/business", status: "done" },
         ],
@@ -1585,9 +1496,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
   },
 
   // ── SYSTEM ─────────────────────────────────────
-  // J-AMD-5 (Owner O-2 · O-3): flat operator leaves + master-only 「내부 도구」 section.
-  // Previously master-only leaves keep `roles: ["master"]` (no visibility change).
-  // 운영 가이드 (/admin/docs/board) is visible to every admin. Keys / paths unchanged.
+  // 감사 v3 (Owner 2026-12-02 「권장안대로 진행」): 시스템 6개 — 전체 처리 대기함 · 시스템 상태 · 설정관리 · 로그인 설정 · 데이터 초기화 · 앱 버전·업데이트.
+  // 숨겨 두었던 화면(내부 도구 24 · 옛 시스템 상태 · 긴급 조치 · 운영 가이드 · 국가·언어)은 코드까지 삭제 — 옛 주소는 404 (저장된 링크 0건).
   {
     key: "system",
     title: "",
@@ -1602,15 +1512,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         status: "done",
       },
       {
-        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 가짜 고정 숫자 화면 — 메뉴 숨김 · 주소는 시스템 상태(/admin/runtime-health)로 이동.
-        key: "system-status",
-        title: "",
-        path: "/admin/system",
-        roles: ["master"],
-        status: "done",
-        sidebarPublic: false,
-      },
-      {
         key: "runtime-health",
         title: "",
         path: "/admin/runtime-health",
@@ -1620,15 +1521,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       { key: "settings-general", title: "", path: "/admin/settings", status: "done" },
       { key: "settings-auth", title: "", path: "/admin/settings/auth", status: "done" },
       {
-        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 앱이 읽지 않는 피드 긴급 차단 — 메뉴 숨김(코드 보존) · 주소는 전체 처리 대기함으로 이동.
-        key: "system-hotfix",
-        title: "",
-        path: "/admin/feed-emergency",
-        roles: ["master"],
-        status: "done",
-        sidebarPublic: false,
-      },
-      {
         key: "system-prelaunch-reset",
         title: "",
         path: "/admin/system/data-reset",
@@ -1636,80 +1528,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         roles: ["master"],
         status: "done",
       },
-      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 문서 파일이 없어 늘 깨지는 화면 — 메뉴 숨김 · 주소는 채팅 사용 설명서로 이동.
-      { key: "ops-docs-board", title: "", path: "/admin/docs/board", status: "done", sidebarPublic: false },
-      // O-8: TODO empty screens — hidden from sidebar (code / URL kept).
-      {
-        key: "app-countries",
-        title: "",
-        path: "/admin/app/countries",
-        status: "done",
-        sidebarPublic: false,
-      },
-      {
-        key: "app-languages",
-        title: "",
-        path: "/admin/app/languages",
-        status: "done",
-        sidebarPublic: false,
-      },
       // 2026-10-30 Owner: 앱 버전·업데이트 설정은 사이드바에 노출 (강제 업데이트 켜기/끄기).
       { key: "app-meta", title: "", path: "/admin/app/meta", status: "done" },
-      {
-        // J-AMD-5 「내부 도구」 (section key reused from the former master-only 플랫폼 시스템 group)
-        // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 24개 모두 운영 DB 저장 0건 · 코드 예시 데이터만 보임 —
-        // 묶음 통째로 메뉴 숨김(코드 보존) · 각 주소는 전체 처리 대기함으로 이동.
-        key: "platform-system",
-        title: "",
-        roles: ["master"],
-        sidebarPublic: false,
-        children: [
-          { key: "manage-ops-board", title: "", path: "/admin/ops-board", status: "done" },
-          { key: "manage-docs", title: "", path: "/admin/ops-docs", status: "done" },
-          { key: "manage-runbooks", title: "", path: "/admin/ops-runbooks", status: "done" },
-          { key: "manage-kb", title: "", path: "/admin/ops-knowledge", status: "done" },
-          { key: "manage-kg", title: "", path: "/admin/ops-knowledge-graph", status: "done" },
-          { key: "manage-learning", title: "", path: "/admin/ops-learning", status: "done" },
-          { key: "manage-maturity", title: "", path: "/admin/ops-maturity", status: "done" },
-          { key: "manage-benchmarks", title: "", path: "/admin/ops-benchmarks", status: "done" },
-          { key: "system-qa", title: "", path: "/admin/qa-board", status: "done" },
-          { key: "system-longrun", title: "", path: "/admin/ops-routines", status: "done" },
-          { key: "system-backlog", title: "", path: "/admin/product-backlog", status: "done" },
-          { key: "system-sprint", title: "", path: "/admin/dev-sprints", status: "done" },
-          {
-            key: "system-release-notes",
-            title: "",
-            path: "/admin/release-notes",
-            status: "done",
-          },
-          {
-            key: "system-release-archive",
-            title: "",
-            path: "/admin/release-archive",
-            status: "done",
-          },
-          {
-            key: "system-release-migration",
-            title: "",
-            path: "/admin/production-migration",
-            status: "done",
-          },
-          { key: "system-backup", title: "", path: "/admin/backup", status: "done" },
-          { key: "system-dr", title: "", path: "/admin/dr", status: "done" },
-          { key: "system-automation", title: "", path: "/admin/automation", status: "done" },
-          {
-            key: "ops-launch-readiness",
-            title: "",
-            path: "/admin/launch-readiness",
-            status: "done",
-          },
-          { key: "ops-launch-week", title: "", path: "/admin/launch-week", status: "done" },
-          { key: "system-security", title: "", path: "/admin/security", status: "done" },
-          { key: "system-performance", title: "", path: "/admin/performance", status: "done" },
-          { key: "system-usage", title: "", path: "/admin/usage", status: "done" },
-          { key: "ops-memo", title: "", path: "/admin/memo", status: "done" },
-        ],
-      },
     ],
   },
 ]);
@@ -1722,12 +1542,12 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
 export function collectAdminMenuPathEntries(
   items: AdminMenuItem[] = adminMenu,
   opts?: { includeEntryAliases?: boolean }
-): { key: string; path: string; pendingRoute?: true; entryAlias?: true }[] {
-  const out: { key: string; path: string; pendingRoute?: true; entryAlias?: true }[] = [];
+): { key: string; path: string; entryAlias?: true }[] {
+  const out: { key: string; path: string; entryAlias?: true }[] = [];
   function walk(nodes: AdminMenuItem[]) {
     for (const node of nodes) {
       if (node.path && (opts?.includeEntryAliases || !node.entryAlias)) {
-        out.push({ key: node.key, path: node.path, pendingRoute: node.pendingRoute, entryAlias: node.entryAlias });
+        out.push({ key: node.key, path: node.path, entryAlias: node.entryAlias });
       }
       if (node.children?.length) walk(node.children);
     }

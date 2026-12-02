@@ -18,6 +18,7 @@ import {
   STORES_SEARCH_TOP_SLOT_POLICY,
 } from "@/lib/stores/advertising/banner-search-top-exposure";
 import { loadDeliveryAdFundingStatusByCampaignIds } from "@/lib/stores/advertising/load-delivery-ad-campaign-funding-status";
+import { isDeliveryBannerEventBlocked, loadUnpromotableBannerEventIds } from "@/lib/stores/advertising/delivery-banner-serving";
 
 const BANNER_JUNCTION = "delivery_banner_campaign_inventories";
 const INVENTORY_TABLE = "delivery_ad_inventories";
@@ -162,7 +163,12 @@ export async function loadStoresSearchTopBannerSlide(
       };
     });
 
-    const picked = selectSearchTopBannerCampaign(candidates, input.organicStoreIds, nowMs);
+    // 광고 감사 2026-12-01: 끝난·비공개 이벤트로 연결된 배너는 후보에서 뺀다 (이벤트 연결이 있을 때만 1회 조회)
+    const blockedEventIds = await loadUnpromotableBannerEventIds(sb, candidates.map((c) => c.ctaHref), nowMs);
+    const servable = blockedEventIds.size
+      ? candidates.filter((c) => !isDeliveryBannerEventBlocked(c.ctaHref, blockedEventIds))
+      : candidates;
+    const picked = selectSearchTopBannerCampaign(servable, input.organicStoreIds, nowMs);
     if (!picked || !picked.storeId || !picked.creativeAssetPath) return null;
 
     const inv = inventoryViewFromKey("STORES_SEARCH_TOP");

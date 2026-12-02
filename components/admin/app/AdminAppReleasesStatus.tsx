@@ -2,6 +2,7 @@
 
 import type { MessageKey } from "@/lib/i18n/message-key";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -191,21 +192,25 @@ export function AdminAppReleasesStatus() {
     }
   }
 
+  const TH = "whitespace-nowrap px-2 py-2 text-left text-[12px] font-semibold text-sam-muted";
+  const TD = "px-2 py-2 align-top";
   return (
     <section className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-surface p-4 text-sm" data-admin-app-releases>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-sam-fg">{t("admin_app_app_release_detect")}</h2>
-        <AdminActionButton variant="secondary" disabled={busy != null} onClick={() => void runSync()}>
-          {busy === "sync" ? (t("admin_app_syncing")) : t("admin_app_sync_now")}
-        </AdminActionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 감사 v3 6-6: 보낸 업데이트 알림 결과 = 알림 › 보낸 알림 › 업데이트 내역 (같은 출시 기록) */}
+          <Link href="/admin/notifications?view=update" className="text-[13px] font-semibold text-sam-primary hover:underline">
+            {t("admin_app_release_sent_results_link")}
+          </Link>
+          <AdminActionButton variant="secondary" disabled={busy != null} onClick={() => void runSync()}>
+            {busy === "sync" ? t("admin_app_syncing") : t("admin_app_sync_now")}
+          </AdminActionButton>
+        </div>
       </div>
-      <p className="sam-text-helper text-sam-muted">
-        {t("admin_app_every_6h_checks_play_production_only")}
-      </p>
+      <p className="sam-text-helper text-sam-muted">{t("admin_app_every_6h_checks_play_production_only")}</p>
       {playKey === false ? (
-        <p className="sam-text-helper text-sam-warning">
-          {t("admin_app_no_google_play_key_android_auto")}
-        </p>
+        <p className="sam-text-helper text-sam-warning">{t("admin_app_no_google_play_key_android_auto")}</p>
       ) : null}
       {message ? <p className="sam-text-helper text-sam-fg">{message}</p> : null}
       {failed ? (
@@ -213,33 +218,46 @@ export function AdminAppReleasesStatus() {
       ) : rows == null ? null : rows.length === 0 ? (
         <p className="sam-text-helper text-sam-muted">{t("admin_app_nothing_collected_yet")}</p>
       ) : (
-        <ul className="divide-y divide-sam-border">
-          {rows.map((r) => {
-            const label = `${r.platform} ${r.version_name}${r.version_code != null ? ` (${r.version_code})` : ""}`;
-            const canConfirm = !r.notified_at && (r.platform !== "android" || r.version_code != null);
-            return (
-              <li key={r.id || `${r.platform}-${r.version_name}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5">
-                <span className="font-medium text-sam-fg">{label}</span>
-                <span className="sam-text-helper text-sam-muted">{releaseSourceLabel(r.source, t)}</span>
-                <span className="sam-text-helper text-sam-muted">{releaseRolloutLabel(r.rollout_status, t)}</span>
-                <span className="sam-text-helper text-sam-muted">{formatAdminManilaDateTime(r.released_at)}</span>
-                <span className="sam-text-helper text-sam-muted">
-                  {r.notified_at ? (t("admin_app_notified")) : t("admin_app_pending")}
-                </span>
-                {canConfirm ? (
-                  <AdminActionButton
-                    variant="ghost"
-                    size="sm"
-                    disabled={busy != null}
-                    onClick={() => void runNotify(r, label)}
-                  >
-                    {t("admin_app_confirm_notify")}
-                  </AdminActionButton>
-                ) : null}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="overflow-x-auto">
+          <table className="min-w-full text-[13px]">
+            <thead className="bg-sam-app">
+              <tr>
+                <th className={TH}>{t("admin_app_release_col_platform")}</th>
+                <th className={TH}>{t("admin_app_release_col_version")}</th>
+                <th className={TH}>{t("admin_app_release_col_released_at")}</th>
+                <th className={TH}>{t("admin_app_release_col_source")}</th>
+                <th className={TH}>{t("admin_app_release_col_notify")}</th>
+                <th className={TH} />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const version = `${r.version_name}${r.version_code != null ? ` (${r.version_code})` : ""}`;
+                const label = `${r.platform} ${version}`;
+                const canConfirm = !r.notified_at && (r.platform !== "android" || r.version_code != null);
+                return (
+                  <tr key={r.id || `${r.platform}-${r.version_name}`} className="border-t border-sam-border">
+                    <td className={`${TD} text-sam-fg`}>{r.platform === "ios" ? "iOS" : r.platform === "android" ? "Android" : r.platform}</td>
+                    <td className={`${TD} font-medium tabular-nums text-sam-fg`}>
+                      {version}
+                      <span className="block text-[12px] font-normal text-sam-muted">{releaseRolloutLabel(r.rollout_status, t)}</span>
+                    </td>
+                    <td className={`${TD} tabular-nums text-sam-muted`}>{formatAdminManilaDateTime(r.released_at)}</td>
+                    <td className={`${TD} text-sam-muted`}>{releaseSourceLabel(r.source, t)}</td>
+                    <td className={`${TD} text-sam-muted`}>{r.notified_at ? t("admin_app_notified") : t("admin_app_pending")}</td>
+                    <td className={`${TD} text-right`}>
+                      {canConfirm ? (
+                        <AdminActionButton variant="ghost" size="sm" disabled={busy != null} onClick={() => void runNotify(r, label)}>
+                          {t("admin_app_confirm_notify")}
+                        </AdminActionButton>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

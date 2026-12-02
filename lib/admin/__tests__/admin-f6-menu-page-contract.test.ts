@@ -4,8 +4,8 @@
  * 1. 제목 = 메뉴 라벨 — 비도메인 작업 공간(회원·권한 · 결제·정산 · 광고·배너 · 플랫폼 운영 · 고객지원 · 알림 · 시스템/내부 도구)
  *    의 leaf 화면은 메뉴 `titleKey` 와 같은 i18n 키로 제목을 그린다 (정적 소스 검사).
  *    도메인 작업 공간(배달·매장 · 거래 · 커뮤니티 · 채팅)은 Owner 승인 완료 — 대상 아님.
- * 2. 메뉴 진입 — path leaf 마다 app/admin 페이지 파일(리다이렉트 전용 page.tsx 포함)이 있고,
- *    pendingRoute leaf 는 공개 사이드바에서 숨긴다.
+ * 2. 메뉴 진입 — path leaf 마다 app/admin 페이지 파일(리다이렉트 전용 page.tsx 포함)이 있다
+ *    (플랫폼 감사 v3 §7 · 2026-12-02: 페이지 없는 leaf 예외 pendingRoute 삭제).
  * 3. 권한 일치 — 모든 leaf 는 접근표 규칙에 걸리고, `roles: ["master"]` leaf 는 super_admin 요구로 해석된다.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -14,7 +14,6 @@ import { describe, expect, it } from "vitest";
 import {
   adminMenu,
   collectAdminMenuPathEntries,
-  filterMenuForPublicSidebar,
   type AdminMenuItem,
 } from "@/components/admin/admin-menu";
 import { resolveAdminRouteAccess } from "@/lib/admin/access/admin-route-access";
@@ -27,7 +26,6 @@ type Leaf = {
   path: string;
   titleKey?: string;
   roles: readonly string[];
-  pendingRoute?: true;
   sidebarHidden: boolean;
   /** 별칭 진입점 — 같은 화면의 두 번째 입구 (제목은 원래 메뉴 라벨) */
   entryAlias?: true;
@@ -45,7 +43,6 @@ function collectLeaves(): Leaf[] {
         path: node.path,
         titleKey: node.titleKey,
         roles: r,
-        pendingRoute: node.pendingRoute,
         sidebarHidden: h,
         entryAlias: node.entryAlias,
       });
@@ -91,6 +88,8 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   users: "components/admin/users/AdminUserListPage.tsx",
   "users-phone-verification": "components/admin/users/AdminPhoneVerificationOpsPage.tsx",
   "users-deletion-requests": "app/admin/users/deletion-requests/page.tsx",
+  // 감사 v3 결정 3 (2026-12-02): CREW REP 정책 — 설정관리 탭에서 옮김
+  "users-crew-rep-policy": "components/admin/users/AdminCrewRepPolicyPage.tsx",
   "global-reports": "components/admin/reports/AdminReportListPage.tsx",
   "reports-logs": "components/admin/reports/AdminSanctionLedgerPage.tsx",
   "audit-logs": "components/admin/AdminAuditLogsPage.tsx",
@@ -131,14 +130,6 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "promotion-owner-requests": "components/admin/platform-events/AdminPlatformEventOwnerRequestQueueClient.tsx",
   "menu-main-bottom-nav": "components/admin/menus/AdminMainBottomNavPage.tsx",
   "menu-home-layout": "components/admin/home/AdminHomeLayoutPage.tsx",
-  "my-sections": "components/admin/my/AdminMySectionsPage.tsx",
-  "my-services": "components/admin/my/AdminMyServicesPage.tsx",
-  "manage-ab": "components/admin/recommendation-experiments/AdminRecommendationExperimentPage.tsx",
-  "rec-analytics": "components/admin/recommendation/AdminRecommendationAnalyticsPage.tsx",
-  "rec-monitoring": "components/admin/recommendation-monitoring/AdminRecommendationMonitoringPage.tsx",
-  "rec-deployments": "components/admin/recommendation-deployments/AdminRecommendationDeploymentPage.tsx",
-  "rec-automation": "components/admin/recommendation-automation/AdminRecommendationAutomationPage.tsx",
-  "manage-reports": "components/admin/recommendation-reports/AdminRecommendationReportsPage.tsx",
   "cp-notice": "components/admin/app/AdminAppNoticesPage.tsx",
   "cp-legal": "components/admin/app/AdminAppLegalDocumentsPage.tsx",
   "cp-business": "components/admin/app/AdminAppBusinessInfoPage.tsx",
@@ -153,39 +144,11 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "push-devices": "components/admin/push/AdminPushDevicesPage.tsx",
   // 시스템
   "cp-dashboard": "components/admin/customer-platform/CustomerPlatformDashboardPage.tsx",
-  "system-status": "components/admin/system/AdminSystemPage.tsx",
   "runtime-health": "components/admin/system/AdminRuntimeHealthPage.tsx",
   "settings-general": "components/admin/settings/AdminSettingsPage.tsx",
   "settings-auth": "components/admin/settings/AuthLoginSettingsForm.tsx",
   "system-prelaunch-reset": "components/admin/system/AdminDataResetPage.tsx",
-  "ops-docs-board": "components/admin/docs/AdminBoardGuideClient.tsx",
-  "app-countries": "components/admin/app/AdminAppCountriesPage.tsx",
-  "app-languages": "components/admin/app/AdminAppLanguagesPage.tsx",
   "app-meta": "components/admin/app/AdminAppMetaPage.tsx",
-  // 시스템 · 내부 도구
-  "manage-ops-board": "components/admin/ops-board/AdminOpsBoardPage.tsx",
-  "manage-docs": "components/admin/ops-docs/AdminOpsDocsPage.tsx",
-  "manage-runbooks": "components/admin/ops-runbooks/AdminOpsRunbookPage.tsx",
-  "manage-kb": "components/admin/ops-knowledge/AdminOpsKnowledgePage.tsx",
-  "manage-kg": "components/admin/ops-knowledge-graph/AdminOpsKnowledgeGraphPage.tsx",
-  "manage-learning": "components/admin/ops-learning/AdminOpsLearningPage.tsx",
-  "manage-maturity": "components/admin/ops-maturity/AdminOpsMaturityPage.tsx",
-  "manage-benchmarks": "components/admin/ops-benchmarks/AdminOpsBenchmarksPage.tsx",
-  "system-qa": "components/admin/qa-board/AdminQaBoardPage.tsx",
-  "system-longrun": "components/admin/ops-routines/AdminOpsRoutinesPage.tsx",
-  "system-backlog": "components/admin/product-backlog/AdminProductBacklogPage.tsx",
-  "system-sprint": "components/admin/dev-sprints/AdminDevSprintsPage.tsx",
-  "system-release-notes": "components/admin/release-notes/AdminReleaseNotesPage.tsx",
-  "system-release-archive": "components/admin/release-archive/AdminReleaseArchivePage.tsx",
-  "system-release-migration": "components/admin/production-migration/AdminProductionMigrationPage.tsx",
-  "system-backup": "components/admin/backup/AdminBackupPage.tsx",
-  "system-dr": "components/admin/dr/AdminDrPage.tsx",
-  "system-automation": "components/admin/automation/AdminAutomationPage.tsx",
-  "ops-launch-readiness": "components/admin/launch-readiness/AdminLaunchReadinessPage.tsx",
-  "ops-launch-week": "components/admin/launch-week/AdminLaunchWeekPage.tsx",
-  "system-security": "components/admin/security/AdminSecurityPage.tsx",
-  "system-performance": "components/admin/performance/AdminPerformancePage.tsx",
-  "system-usage": "components/admin/usage/AdminUsagePage.tsx",
 };
 
 /** 제목이 메뉴 라벨과 의도적으로 다르거나 이 계약으로 검사하지 않는 leaf — 사유 필수. */
@@ -195,10 +158,6 @@ const TITLE_EXCEPTIONS: Readonly<Record<string, string>> = {
   "gift-certificates": "배달 「상품권」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
   "store-point-ledger-admin": "`?wallet=COIN` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "finance-cash": "`?wallet=CASH` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
-  "cp-faq": "pendingRoute — 페이지 없음 (사이드바 숨김)",
-  "system-hotfix": "feed-emergency 동시 작업 파일 — 병합 후 메뉴 키로 교체",
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 불필요 화면 — 메뉴 숨김 · page.tsx 는 redirect 전용
-  "ops-memo": "운영 메모 — 메뉴 숨김(내부 도구 묶음) · 주소는 전체 처리 대기함으로 이동 (감사 v2)",
   // Admin IA R1 (2026-10-30 Owner 권장안 승인)
   "member-benefits": "메뉴 밖이던 기존 화면을 노출만 함 (J-6) — 화면 제목은 기존 「회원 혜택」 문구 유지",
   "cp-support-appeals": "`?type=appeal` 보기 — 「고객지원 관제」 화면을 공유하며 제목은 기준 leaf(cp-support-center) 라벨",
@@ -263,20 +222,12 @@ describe("F6-B 메뉴 진입 계약", () => {
   const pages = collectAdminPages();
   const entries = collectAdminMenuPathEntries(adminMenu);
 
-  it("path leaf 마다 app/admin 페이지 파일이 있다 (pendingRoute 제외)", () => {
+  it("path leaf 마다 app/admin 페이지 파일이 있다", () => {
     const missing = entries
-      .filter((e) => !e.pendingRoute)
       .map((e) => ({ ...e, url: stripQueryHash(e.path) }))
       .filter((e) => !pages.has(e.url) && !(e.url in KNOWN_CONFIG_REDIRECT_PATHS))
       .map((e) => `${e.key} ${e.path}`);
     expect(missing).toEqual([]);
-  });
-
-  it("pendingRoute leaf 는 공개 사이드바에서 숨긴다", () => {
-    const pending = LEAVES.filter((l) => l.pendingRoute);
-    expect(pending.filter((l) => !l.sidebarHidden).map((l) => l.key)).toEqual([]);
-    const visible = new Set(collectAdminMenuPathEntries(filterMenuForPublicSidebar(adminMenu)).map((e) => e.key));
-    expect(pending.filter((l) => visible.has(l.key)).map((l) => l.key)).toEqual([]);
   });
 });
 

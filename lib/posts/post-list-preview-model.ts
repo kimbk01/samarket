@@ -38,6 +38,7 @@ import {
 } from "@/lib/trade/category-form/list-attributes";
 import { labelForTradeOption } from "@/lib/trade/category-form/option-catalogs";
 import { APP_FEED_LIST_ROW1_PILL_LIST } from "@/lib/ui/app-feed-list-row1";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 
 export type PostListThumbMode = "exchange" | "generic" | "none";
 
@@ -397,7 +398,7 @@ export function buildPostListPreviewModel(
     str(post.trade_lgu_id) || null
   );
   /** 가격 통화 = 글에 저장된 통화(meta.currency, 한국 주소 지원 3단계) → 없으면 앱 기본 */
-  const currency = resolveTradePostCurrency(meta, opts.currency || "KRW");
+  const currency = resolveTradePostCurrency(meta, opts.currency || DEFAULT_APP_SETTINGS.defaultCurrency);
   const locale = opts.locale || "ko-KR";
   const createdAt = str(post.created_at) || str(post.updated_at);
 

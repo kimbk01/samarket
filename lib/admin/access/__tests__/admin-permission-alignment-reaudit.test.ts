@@ -171,10 +171,16 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     ["launch-intro/publish/route.ts", "POST"],
     ["launch-intro/state/route.ts", "POST"],
     ["launch-intro/upload/route.ts", "POST"],
-    ["os-launch/route.ts", "PUT"],
-    ["os-launch/logo/route.ts", "POST"],
   ])("%s %s", (route, method) => {
     expectHandlerKey(route, method, "ads");
+  });
+
+  // 플랫폼 감사 v3 §3-7 · 결정 2 (2026-12-02): OS 시작 화면·첫 진입 화면 한 화면 = settings 키 하나
+  it.each([
+    ["os-launch/route.ts", "PUT"],
+    ["os-launch/logo/route.ts", "POST"],
+  ])("%s %s = settings", (route, method) => {
+    expectHandlerKey(route, method, "settings");
   });
 
   it("조회 GET 은 전원 그대로 (requireAdminApiUser)", () => {
@@ -183,7 +189,7 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     }
   });
 
-  it.each(["/admin/feed-ads/new", "/admin/feed-ads/abc/edit", "/admin/ad-applications/abc", "/admin/platform-popup", "/admin/platform-popup/abc", "/admin/platform-events/new", "/admin/my/banners", "/admin/my/banners/create", "/admin/platform-promotion/intro", "/admin/platform-promotion/os-start"])(
+  it.each(["/admin/feed-ads/new", "/admin/feed-ads/abc/edit", "/admin/ad-applications/abc", "/admin/platform-popup", "/admin/platform-popup/abc", "/admin/platform-events/new", "/admin/my/banners", "/admin/my/banners/create", "/admin/platform-promotion/intro"])(
     "화면 %s — 열람 전원 · 작업 ads (운영자 기본에 ads 있음)",
     (page) => {
       expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], `view ${page}`);
@@ -201,8 +207,10 @@ describe("IA-04 (K-2) · G-18 — 광고·홍보 콘텐츠 쓰기 = ads", () => 
     expect(canActOnAdminRoute("/admin/platform-popup/abc", { role: "admin", permissions: ["business"] })).toBe(false);
   });
 
-  it("이벤트 Push 실제 발송은 이 변경 대상이 아니다 (ads 로 바꾸지 않음)", () => {
-    expect(handler("platform-events/[eventId]/distribution/push/send/route.ts", "POST")).not.toContain(permCall("ads"));
+  // 플랫폼 감사 v3 §3-1 (Owner 「권장안대로 진행」 2026-12-02): 이벤트 Push 넘기기 요청 = 노출 설정 저장과 같은 ads 키.
+  // 실제 발송은 여전히 알림 캠페인 send(manage 키)만 한다.
+  it("이벤트 Push 넘기기 요청 = ads 키 (노출 설정 저장과 같음)", () => {
+    expect(handler("platform-events/[eventId]/distribution/push/send/route.ts", "POST")).toContain(permCall("ads"));
   });
 });
 

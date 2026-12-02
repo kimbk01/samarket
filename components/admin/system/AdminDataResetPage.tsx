@@ -30,104 +30,64 @@ import {
   dataResetUiExecuteBlocked,
   resolveDataResetUiCapability,
 } from "@/lib/admin/data-reset/ui-capability";
-import { AdminTechId } from "@/components/admin/ui/AdminTechId";
+import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
+import { dataResetCountLabelKey, DATA_RESET_DOMAIN_LABEL_KEYS } from "@/lib/admin/data-reset/count-labels";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 type View = "list" | "detail" | "preview";
 
+/** 범위 선택지 — 이름은 카탈로그 키 (감사 v3 6-5: soft/detach·Hard Reset·실측 같은 개발 표기 제거) */
 const DOMAIN_SCOPES: Record<
   DataResetDomain,
-  Array<{ scope: DataResetScope; subtype?: string; labelKo: string; labelEn: string }>
+  Array<{ scope: DataResetScope; subtype?: string; labelKey: MessageKey }>
 > = {
   community: [
-    { scope: "all", labelKo: "커뮤니티 전체 초기화", labelEn: "Reset all community" },
-    { scope: "single", labelKo: "개별 게시물", labelEn: "Single post" },
+    { scope: "all", labelKey: "admin_reset_scope_community_all" },
+    { scope: "single", labelKey: "admin_reset_scope_community_single" },
   ],
   market: [
-    { scope: "all", labelKo: "거래 전체 초기화", labelEn: "Reset all listings" },
-    { scope: "single", labelKo: "개별 리스팅", labelEn: "Single listing" },
+    { scope: "all", labelKey: "admin_reset_scope_market_all" },
+    { scope: "single", labelKey: "admin_reset_scope_market_single" },
   ],
   delivery: [
-    {
-      scope: "all",
-      subtype: "operating",
-      labelKo: "운영 상품 전체",
-      labelEn: "All operating products",
-    },
-    {
-      scope: "single",
-      subtype: "product",
-      labelKo: "개별 상품",
-      labelEn: "Single product",
-    },
-    {
-      scope: "single",
-      subtype: "store",
-      labelKo: "매장 운영 데이터 (매장 행 보존)",
-      labelEn: "Store operating data (preserve store row)",
-    },
+    { scope: "all", subtype: "operating", labelKey: "admin_reset_scope_delivery_all" },
+    { scope: "single", subtype: "product", labelKey: "admin_reset_scope_delivery_product" },
+    { scope: "single", subtype: "store", labelKey: "admin_reset_scope_delivery_store" },
   ],
   chat: [
-    { scope: "all", labelKo: "채팅 전체 (soft/detach)", labelEn: "All chat (soft/detach)" },
-    {
-      scope: "type",
-      subtype: "general_direct",
-      labelKo: "1:1 soft (운영 실행 불가)",
-      labelEn: "1:1 soft (execute unavailable)",
-    },
-    {
-      scope: "type",
-      subtype: "group",
-      labelKo: "그룹 soft (운영 실행 불가)",
-      labelEn: "Group soft (execute unavailable)",
-    },
-    {
-      scope: "type",
-      subtype: "trade",
-      labelKo: "거래방 detach (운영 실행 불가)",
-      labelEn: "Trade detach (execute unavailable)",
-    },
-    {
-      scope: "type",
-      subtype: "store_order",
-      labelKo: "주문방 detach (운영 실행 불가)",
-      labelEn: "Order room detach (execute unavailable)",
-    },
-    { scope: "single", labelKo: "개별 방", labelEn: "Single room" },
+    { scope: "all", labelKey: "admin_reset_scope_chat_all" },
+    { scope: "type", subtype: "general_direct", labelKey: "admin_reset_scope_chat_direct" },
+    { scope: "type", subtype: "group", labelKey: "admin_reset_scope_chat_group" },
+    { scope: "type", subtype: "trade", labelKey: "admin_reset_scope_chat_trade" },
+    { scope: "type", subtype: "store_order", labelKey: "admin_reset_scope_chat_order" },
+    { scope: "single", labelKey: "admin_reset_scope_chat_single" },
   ],
   friend: [
-    { scope: "all", labelKo: "친구관계 전체", labelEn: "All friend/block" },
-    {
-      scope: "user",
-      labelKo: "회원 1명 그래프 (운영 실행 불가)",
-      labelEn: "One user graph (execute unavailable)",
-    },
+    { scope: "all", labelKey: "admin_reset_scope_friend_all" },
+    { scope: "user", labelKey: "admin_reset_scope_friend_user" },
   ],
   member: [
-    {
-      scope: "user",
-      subtype: "app_data",
-      labelKo: "회원 앱 데이터 (auth 보존)",
-      labelEn: "Member app data (preserve auth)",
-    },
-    {
-      scope: "user",
-      subtype: "auth_delete",
-      labelKo: "계정 삭제 (차단됨)",
-      labelEn: "Auth delete (blocked)",
-    },
+    { scope: "user", subtype: "app_data", labelKey: "admin_reset_scope_member_app_data" },
+    { scope: "user", subtype: "auth_delete", labelKey: "admin_reset_scope_member_account_delete" },
   ],
-  finance: [{ scope: "all", labelKo: "재무 Hard Reset (미리보기만)", labelEn: "Finance hard (preview only)" }],
-  full: [
-    {
-      scope: "all",
-      labelKo: "Full Service Reset (고위험 · 실측 미증명)",
-      labelEn: "Full Service Reset (high-risk · not runtime-proven)",
-    },
-  ],
+  finance: [{ scope: "all", labelKey: "admin_reset_scope_finance_all" }],
+  full: [{ scope: "all", labelKey: "admin_reset_scope_full_all" }],
 };
+
+/** 세는 항목 목록 → 운영자 이름별 합 (같은 이름으로 모이는 표는 더한다) */
+function labeledCounts(
+  counts: Record<string, number>,
+  t: (key: MessageKey, vars?: Record<string, string | number>) => string
+): { label: string; n: number }[] {
+  const m = new Map<string, number>();
+  for (const [k, v] of Object.entries(counts)) {
+    const label = t(dataResetCountLabelKey(k));
+    m.set(label, (m.get(label) ?? 0) + (Number(v) || 0));
+  }
+  return [...m.entries()].map(([label, n]) => ({ label, n }));
+}
 
 /**
  * 실행 결과 표시 — 실행 결과(SUCCESS/PARTIAL/FAILED)는 오류 코드가 아니므로 오류 문구 변환기를 거치지 않고
@@ -156,9 +116,7 @@ function executeUnavailableMessage(
   scopeReason: string
 ): string {
   if (scopeBlocked) return scopeReason;
-  if (plan.blockers.length) {
-    return t("admin_system_execute_is_blocked", { reason: plan.blockedReason ?? plan.blockers.join(", ") });
-  }
+  if (plan.blockers.length) return t("admin_reset_blocked_by_server");
   if (plan.warnings.includes("production_execute_forbidden")) {
     return t("admin_system_production_execute_off_default_explicit_operational");
   }
@@ -289,7 +247,7 @@ export function AdminDataResetPage() {
   async function runExecute() {
     if (!plan || !domain || !selectedScope) return;
     if (scopeExecuteBlocked) {
-      const text = ko ? selectedCapability?.reasonKo : selectedCapability?.reasonEn;
+      const text = selectedCapability ? t(selectedCapability.reasonKey) : null;
       setOutcome(text ? { kind: "notice", text } : { kind: "error", code: "execute_blocked" });
       return;
     }
@@ -300,8 +258,8 @@ export function AdminDataResetPage() {
       ko,
       title: t("admin_system_execute_reset_irreversible"),
       description: t("admin_system_reset_target", {
-        domain,
-        scope: `${selectedScope.scope}${selectedScope.subtype ? ` (${selectedScope.subtype})` : ""}`,
+        domain: t(DATA_RESET_DOMAIN_LABEL_KEYS[domain]),
+        scope: t(selectedScope.labelKey),
       }),
       confirmLabel: t("admin_system_execute"),
       destructive: true,
@@ -426,7 +384,7 @@ export function AdminDataResetPage() {
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.domain} className="border-b border-sam-border/60">
-                    <td className="px-3 py-2 text-sam-fg">{ko ? r.labelKo : r.labelEn}</td>
+                    <td className="px-3 py-2 text-sam-fg">{t(DATA_RESET_DOMAIN_LABEL_KEYS[r.domain])}</td>
                     <td className="px-3 py-2 text-sam-muted">
                       {r.status === "protected"
                         ? t("admin_system_protected")
@@ -458,9 +416,9 @@ export function AdminDataResetPage() {
             </table>
           )}
           {warnings.length ? (
-            <p className="border-t border-sam-border px-3 py-2 text-xs text-sam-muted">
-              {warnings.slice(0, 3).join(" · ")}
-            </p>
+            <div className="border-t border-sam-border px-3 py-2">
+              <AdminTechDetails ko={ko}>{warnings.slice(0, 3).join(" · ")}</AdminTechDetails>
+            </div>
           ) : null}
 
           <div className="border-t border-sam-border px-3 py-3">
@@ -497,20 +455,14 @@ export function AdminDataResetPage() {
           >
             ← {t("admin_system_list")}
           </AdminActionButton>
-          <h2 className="text-base font-semibold text-sam-fg">
-            {ko
-              ? rows.find((r) => r.domain === domain)?.labelKo ?? domain
-              : rows.find((r) => r.domain === domain)?.labelEn ?? domain}
-          </h2>
+          <h2 className="text-base font-semibold text-sam-fg">{t(DATA_RESET_DOMAIN_LABEL_KEYS[domain])}</h2>
           {rows.find((r) => r.domain === domain) ? (
             <ul className="text-sm text-sam-muted">
-              {Object.entries(rows.find((r) => r.domain === domain)!.detailCounts).map(
-                ([k, v]) => (
-                  <li key={k}>
-                    {k}: <span className="tabular-nums text-sam-fg">{formatAdminNumber(v)}</span>
-                  </li>
-                )
-              )}
+              {labeledCounts(rows.find((r) => r.domain === domain)!.detailCounts, t).map(({ label, n }) => (
+                <li key={label}>
+                  {label}: <span className="tabular-nums text-sam-fg">{formatAdminNumber(n)}</span>
+                </li>
+              ))}
             </ul>
           ) : null}
 
@@ -523,7 +475,7 @@ export function AdminDataResetPage() {
             >
               {scopeOptions.map((o, i) => (
                 <option key={`${o.scope}-${o.subtype ?? ""}-${i}`} value={i}>
-                  {ko ? o.labelKo : o.labelEn}
+                  {t(o.labelKey)}
                 </option>
               ))}
             </select>
@@ -531,7 +483,7 @@ export function AdminDataResetPage() {
 
           {needsEntity ? (
             <label className="block text-sm text-sam-fg">
-              entityId
+              {t("admin_reset_entity_id_label")}
               <input
                 className="mt-1 w-full rounded border border-sam-border bg-sam-app px-2 py-1.5 font-mono text-xs"
                 value={entityId}
@@ -549,7 +501,7 @@ export function AdminDataResetPage() {
                   : "rounded border border-sam-border bg-sam-app px-2 py-1.5 text-sm text-sam-muted"
               }
             >
-              {ko ? selectedCapability.reasonKo : selectedCapability.reasonEn}
+              {t(selectedCapability.reasonKey)}
             </p>
           ) : null}
 
@@ -571,17 +523,17 @@ export function AdminDataResetPage() {
           <h2 className="text-base font-semibold text-sam-fg">
             {t("admin_system_reset_preview")}
           </h2>
-          <p className="text-xs text-sam-muted">
-            planId=<AdminTechId id={plan.planId} copyable={false} /> · hash={plan.planHash} · risk={plan.riskLevel} ·
-            confirm L{plan.confirmationLevel}
+          {/* 감사 v3 6-5: 위험은 칩 하나 · 표 이름은 운영 이름 · 계획 번호·해시·위험 등급·확인 단계는 「기술 정보」 */}
+          <p data-data-reset-risk-chip="1">
+            <AdminToneBadge tone="danger">{t("admin_reset_risk_chip")}</AdminToneBadge>
           </p>
 
           <section>
             <h3 className="text-sm font-semibold text-sam-fg">{t("admin_system_delete")}</h3>
             <ul className="text-sm text-sam-muted">
-              {Object.entries(plan.deleteCounts).map(([k, v]) => (
-                <li key={k}>
-                  {k}: {formatAdminNumber(v)}
+              {labeledCounts(plan.deleteCounts, t).map(({ label, n }) => (
+                <li key={label}>
+                  {label}: {formatAdminNumber(n)}
                 </li>
               ))}
               {!Object.keys(plan.deleteCounts).length ? <li>—</li> : null}
@@ -590,61 +542,51 @@ export function AdminDataResetPage() {
           <section>
             <h3 className="text-sm font-semibold text-sam-fg">{t("admin_system_soft_detach")}</h3>
             <ul className="text-sm text-sam-muted">
-              {Object.entries({ ...plan.softDeleteCounts, ...plan.detachCounts }).map(
-                ([k, v]) => (
-                  <li key={k}>
-                    {k}: {formatAdminNumber(v)}
-                  </li>
-                )
-              )}
-            </ul>
-          </section>
-          <section>
-            <h3 className="text-sm font-semibold text-sam-fg">{t("admin_system_preserve")}</h3>
-            <ul className="text-sm text-sam-muted">
-              {plan.preserveSummary.map((p) => (
-                <li key={p}>{p}</li>
-              ))}
-            </ul>
-          </section>
-          <section>
-            <h3 className="text-sm font-semibold text-sam-fg">
-              {t("admin_system_server_derived_reset")}
-            </h3>
-            <ul className="text-sm text-sam-muted">
-              {(plan.derivedStateTargets ?? []).map((t) => (
-                <li key={`${t.kind}:${t.identity}`}>
-                  {t.ownerDomain.toUpperCase()} {t.kind}: {t.operation}
-                  {t.estimatedRows >= 0 ? ` (${t.estimatedRows})` : ""}
+              {labeledCounts({ ...plan.softDeleteCounts, ...plan.detachCounts }, t).map(({ label, n }) => (
+                <li key={label}>
+                  {label}: {formatAdminNumber(n)}
                 </li>
               ))}
-              {!(plan.derivedStateTargets ?? []).length ? <li>—</li> : null}
+              {!Object.keys({ ...plan.softDeleteCounts, ...plan.detachCounts }).length ? <li>—</li> : null}
             </ul>
           </section>
           <section>
-            <h3 className="text-sm font-semibold text-sam-fg">
-              {t("admin_system_client_invalidation_2")}
-            </h3>
-            <ul className="text-sm text-sam-muted">
-              {(plan.clientInvalidation ?? []).map((ns) => (
-                <li key={ns}>{ns}</li>
-              ))}
-              {!(plan.clientInvalidation ?? []).length ? <li>—</li> : null}
-            </ul>
+            <h3 className="text-sm font-semibold text-sam-fg">{t("admin_system_server_derived_reset")}</h3>
+            <p className="text-sm text-sam-muted">
+              {t("admin_reset_items_count", { count: (plan.derivedStateTargets ?? []).length })}
+            </p>
           </section>
+          <section>
+            <h3 className="text-sm font-semibold text-sam-fg">{t("admin_system_client_invalidation_2")}</h3>
+            <p className="text-sm text-sam-muted">
+              {t("admin_reset_items_count", { count: (plan.clientInvalidation ?? []).length })}
+            </p>
+          </section>
+          <AdminTechDetails ko={ko}>
+            <span className="block">
+              planId={plan.planId} · hash={plan.planHash} · risk={plan.riskLevel} · confirm L{plan.confirmationLevel}
+            </span>
+            <span className="block">delete: {JSON.stringify(plan.deleteCounts)}</span>
+            <span className="block">soft/detach: {JSON.stringify({ ...plan.softDeleteCounts, ...plan.detachCounts })}</span>
+            <span className="block">preserve: {plan.preserveSummary.join(" · ") || "—"}</span>
+            <span className="block">
+              derived:{" "}
+              {(plan.derivedStateTargets ?? [])
+                .map((d) => `${d.ownerDomain} ${d.kind}: ${d.operation}${d.estimatedRows >= 0 ? ` (${d.estimatedRows})` : ""}`)
+                .join(" · ") || "—"}
+            </span>
+            <span className="block">client: {(plan.clientInvalidation ?? []).join(" · ") || "—"}</span>
+            {plan.warnings.length ? <span className="block">warnings: {plan.warnings.slice(0, 5).join(" · ")}</span> : null}
+            {plan.blockers.length ? <span className="block">blockers: {plan.blockers.join(", ")}</span> : null}
+          </AdminTechDetails>
           {plan.blockers.length || scopeExecuteBlocked ? (
             <p className="rounded border border-sam-danger/40 bg-sam-danger-soft px-2 py-1 text-sm text-sam-danger">
               {t("admin_system_execute_blocked")}
               {": "}
-              {scopeExecuteBlocked
-                ? ko
-                  ? selectedCapability?.reasonKo
-                  : selectedCapability?.reasonEn
-                : (plan.blockedReason ?? plan.blockers.join(", "))}
+              {scopeExecuteBlocked && selectedCapability
+                ? t(selectedCapability.reasonKey)
+                : t("admin_reset_blocked_by_server")}
             </p>
-          ) : null}
-          {plan.warnings.length ? (
-            <p className="text-xs text-sam-muted">{plan.warnings.slice(0, 5).join(" · ")}</p>
           ) : null}
 
           <p className="text-xs text-sam-muted">
@@ -690,7 +632,7 @@ export function AdminDataResetPage() {
                 plan,
                 t,
                 scopeExecuteBlocked,
-                (ko ? selectedCapability?.reasonKo : selectedCapability?.reasonEn) ?? ""
+                selectedCapability ? t(selectedCapability.reasonKey) : ""
               )}
             </p>
           ) : null}

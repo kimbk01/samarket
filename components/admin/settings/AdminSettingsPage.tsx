@@ -1,145 +1,32 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
-import { useAdminSyncLoad } from "@/components/admin/useAdminSyncLoad";
 import { AdminSyncLoadGate } from "@/components/admin/AdminSyncLoadGate";
-import type { AppSettings } from "@/lib/types/admin-settings";
-import {
-  getAppSettings,
-  loadAppSettingsFromServer,
-  persistAppSettingsToServer,
-  resetAppSettingsSectionOnServer,
-} from "@/lib/admin-settings/app-settings-client";
-import {
-  DEFAULT_APP_SETTINGS,
-  SECTION_KEYS,
-  type SettingsSectionKey,
-} from "@/lib/admin-settings/admin-settings-utils";
+import { SYSTEM_DISPLAY_SETTINGS_KEYS } from "@/lib/admin-settings/admin-settings-utils";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminCard } from "@/components/admin/AdminCard";
-import { AdminSettingsTabs } from "./AdminSettingsTabs";
 import { GeneralSettingsForm } from "./GeneralSettingsForm";
-import { OpsTradePolicyPanel } from "./OpsTradePolicyPanel";
-import { ProductPolicyForm } from "./ProductPolicyForm";
-import { ChatPolicyForm } from "./ChatPolicyForm";
-import { ReportPolicyForm } from "./ReportPolicyForm";
-import { TrustPolicyForm } from "./TrustPolicyForm";
-import { RegionPolicyForm } from "./RegionPolicyForm";
 import { SettingChangeLogList } from "./SettingChangeLogList";
+import { useAppSettingsSectionEditor } from "./useAppSettingsSectionEditor";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
-import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
-import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 
-function getDisplaySettings(
-  settings: AppSettings,
-  draft: Partial<AppSettings>
-): AppSettings {
-  return { ...settings, ...draft };
-}
-
+/**
+ * 시스템 › 설정관리 = 「표시 형식·공통 정책」 1장 · 저장 버튼 1개 (감사 v3 6-3 · Owner 2026-12-02 「권장안대로 진행」).
+ * 옮긴 칸: 구매 확정·평가·상품 등록·거래 채팅·거래 반경 → 마켓 › 거래 정책(/admin/trade/settings) ·
+ * CREW REP 정책 → 회원·권한 › CREW REP 정책(/admin/users/crew-rep-policy).
+ */
 export function AdminSettingsPage() {
   const { t, language } = useI18n();
-  const ko = language === "ko";
-  // localStorage는 클라 전용이라 SSR·첫 클램프와 값이 달라지면 하이드레이션 오류가 난다.
-  // 기본값으로 첫 페인트를 맞춘 뒤 마운트 후에만 저장본을 불러온다.
-  const [settings, setSettings] = useState<AppSettings>(() => ({ ...DEFAULT_APP_SETTINGS }));
-  const [draft, setDraft] = useState<Partial<AppSettings>>({});
-  const [activeSection, setActiveSection] = useState<SettingsSectionKey>("general");
-  const [logRefreshKey, setLogRefreshKey] = useState(0);
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const ko = language !== "en";
+  const ed = useAppSettingsSectionEditor(SYSTEM_DISPLAY_SETTINGS_KEYS);
 
-  /** 서버 설정 조회 — 실패를 기본값 표시로 숨기지 않고 오류 상태 + [새로고침] (R6). */
-  const loadSettings = useCallback(async () => {
-    const r = await loadAppSettingsFromServer();
-    if (r.ok) setSettings(getAppSettings());
-    return r;
-  }, []);
-  const { state: loadState, reload } = useAdminSyncLoad(loadSettings);
-
-  const display = useMemo(
-    () => getDisplaySettings(settings, draft),
-    [settings, draft]
-  );
-
-  const sectionKeys = SECTION_KEYS[activeSection];
-  const isDirty = useMemo(
-    () => sectionKeys.some((k) => draft[k] !== undefined),
-    [sectionKeys, draft]
-  );
-
-  const handleChange = useCallback(<K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
-    setDraft((prev) => ({ ...prev, [key]: value }));
-  }, []);
-
-  const handleSave = useCallback(async () => {
-    const toSave: Partial<AppSettings> = {};
-    sectionKeys.forEach((k) => {
-      if (draft[k] === undefined) return;
-      // sectionKeys가 keyof AppSettings 유니온이라 인덱스 대입 시 TS 한계
-      (toSave as Record<string, AppSettings[keyof AppSettings] | undefined>)[k] = draft[k];
-    });
-    if (Object.keys(toSave).length === 0) return;
-    const confirmed = await confirmAdminAction({
-      level: adminActionLevel("save"),
-      ko,
-      title: t("admin_settings_save_settings"),
-      description: t("admin_settings_applies_changed_settings_to_service"),
-      confirmLabel: adminCta("save", ko),
-    });
-    if (!confirmed.ok) return;
-    setSaving(true);
-    setResult(null);
-    const r = await persistAppSettingsToServer(toSave);
-    setSaving(false);
-    setResult(r.ok ? { ok: true, message: t("admin_settings_trade_saved") } : { ok: false, code: r.error ?? "save_failed" });
-    if (r.ok) {
-      setSettings(getAppSettings());
-      setDraft((prev) => {
-        const next = { ...prev };
-        sectionKeys.forEach((k) => delete next[k]);
-        return next;
-      });
-      setLogRefreshKey((k) => k + 1);
-    }
-  }, [sectionKeys, draft, ko, t]);
-
-  const handleReset = useCallback(async () => {
-    // 기본값 초기화 = dataReset(L3: 사유 + 「초기화」 재입력). 사유는 저장 API 본문으로 보내 감사에 남긴다.
-    const confirmed = await confirmAdminAction({
-      level: adminActionLevel("dataReset"),
-      ko,
-      title: t("admin_settings_reset_this_tab_s_settings"),
-      description: t("admin_settings_restores_this_tab_s_settings_to"),
-      confirmLabel: adminCta("reset", ko),
-      destructive: true,
-      retypeValue: t("admin_settings_reset_2"),
-    });
-    if (!confirmed.ok) return;
-    setSaving(true);
-    setResult(null);
-    const r = await resetAppSettingsSectionOnServer(sectionKeys, confirmed.reason);
-    setSaving(false);
-    setResult(r.ok ? { ok: true, message: t("admin_settings_reset_done_2") } : { ok: false, code: r.error ?? "save_failed" });
-    if (r.ok) {
-      setSettings(getAppSettings());
-      setDraft((prev) => {
-        const next = { ...prev };
-        sectionKeys.forEach((k) => delete next[k]);
-        return next;
-      });
-      setLogRefreshKey((k) => k + 1);
-    }
-  }, [sectionKeys, ko, t]);
-
-  if (loadState.status !== "ready") {
+  if (ed.loadState.status !== "ready") {
     return (
       <div className="space-y-4">
         <AdminPageHeader titleKey="admin_menu_settings_general" />
-        <AdminSyncLoadGate state={loadState} onRetry={reload} />
+        <AdminSyncLoadGate state={ed.loadState} onRetry={ed.reload} />
       </div>
     );
   }
@@ -148,54 +35,32 @@ export function AdminSettingsPage() {
     <div className="space-y-4">
       <AdminPageHeader titleKey="admin_menu_settings_general" />
 
-      <AdminSettingsTabs active={activeSection} onChange={setActiveSection} />
+      <AdminCard titleKey="admin_settings_display_common_title">
+        {ed.source === "default" ? (
+          <p className="mb-3 inline-block rounded-ui-rect bg-sam-warning-soft px-2 py-0.5 text-[12px] font-semibold text-sam-fg" data-admin-settings-default-badge="1">
+            {t("admin_settings_default_unsaved_badge")}
+          </p>
+        ) : null}
+        <GeneralSettingsForm values={ed.display} onChange={ed.handleChange} />
 
-      <AdminCard title={undefined}>
-        {activeSection === "general" && (
-          <>
-            <GeneralSettingsForm values={display} onChange={handleChange} />
-            <OpsTradePolicyPanel saveVariant="secondary" />
-          </>
-        )}
-        {activeSection === "product" && (
-          <ProductPolicyForm values={display} onChange={handleChange} />
-        )}
-        {activeSection === "chat" && (
-          <ChatPolicyForm values={display} onChange={handleChange} />
-        )}
-        {activeSection === "report" && (
-          <ReportPolicyForm values={display} onChange={handleChange} />
-        )}
-        {activeSection === "trust" && (
-          <TrustPolicyForm />
-        )}
-        {activeSection === "region" && (
-          <RegionPolicyForm values={display} onChange={handleChange} />
-        )}
-
-        {/* 저장할 칸이 없는 탭(CREW REP 읽기 전용 안내)은 저장·초기화를 그리지 않는다 */}
-        {sectionKeys.length > 0 && (
         <div className="mt-6 flex flex-wrap items-center gap-2 border-t border-sam-border-soft pt-4">
-          {isDirty && (
-            <span className="sam-text-body-secondary text-sam-warning">{t("admin_settings_unsaved")}</span>
-          )}
-          <AdminActionButton variant="secondary" onClick={() => void handleReset()} disabled={saving}>
+          {ed.isDirty && <span className="sam-text-body-secondary text-sam-warning">{t("admin_settings_unsaved")}</span>}
+          <AdminActionButton variant="secondary" onClick={() => void ed.reset()} disabled={ed.saving}>
             {adminCta("reset", ko)}
           </AdminActionButton>
-          <AdminActionButton variant="primary" onClick={() => void handleSave()} disabled={!isDirty || saving}>
+          <AdminActionButton variant="primary" onClick={() => void ed.save()} disabled={!ed.isDirty || ed.saving}>
             {adminCta("save", ko)}
           </AdminActionButton>
         </div>
-        )}
-        {result ? (
+        {ed.result ? (
           <div className="mt-3">
-            <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
+            <AdminResultBanner ko={ko} result={ed.result} onClose={() => ed.setResult(null)} />
           </div>
         ) : null}
       </AdminCard>
 
       <AdminCard titleKey="admin_settings_changelog_title">
-        <SettingChangeLogList refreshKey={logRefreshKey} />
+        <SettingChangeLogList refreshKey={ed.logRefreshKey} />
       </AdminCard>
     </div>
   );

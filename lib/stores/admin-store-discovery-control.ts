@@ -1,7 +1,8 @@
 /**
  * Admin Discovery Control v1 — READ-ONLY projections over closed discovery authorities.
  *
- * IN: rating policy read · campaign monitor read · per-store snapshot read · optional meta diagnostics
+ * IN: campaign monitor read (+ 거름) · per-store snapshot read (매장 심사 상세)
+ * 플랫폼 감사 v3 §3-5 (2026-12-02): 평점 정책·공개 API 진단 조회는 매장 심사 상세와 중복이라 삭제.
  * OUT: ranking writer · sort editor · diversity toggle · pin/boost/ads · first_listed_at override
  *
  * Does not invent ranking/explain engines — reuses existing helpers only.
@@ -16,16 +17,11 @@ import {
   type StoreDiscoveryCampaignAuthorityRow,
   type StoreDiscoveryCampaignType,
 } from "@/lib/stores/store-discovery-campaign-authority";
-import {
-  isUsableRatingConfidencePolicy,
-  type StoreRatingConfidenceLoadStatus,
-} from "@/lib/stores/store-rating-confidence-policy";
 import { isNewStoreSignal, NEW_STORE_WINDOW_DAYS } from "@/lib/stores/store-new-store-signal";
 import {
   parseCommerceExtrasFromHoursJson,
   type StoreDeliveryFeeMode,
 } from "@/lib/stores/store-commerce-extras";
-import { resolveStoreDiscoveryRankingAuthority } from "@/lib/stores/discovery/store-discovery-ranking-authority";
 
 export const ADMIN_STORE_DISCOVERY_CONTROL_V1 = "read_mostly_only" as const;
 
@@ -69,80 +65,6 @@ export function classifyAdminStoreDiscoveryCampaignMonitorState(
   return "inactive";
 }
 
-export type AdminRatingConfidencePolicyRead = {
-  global_mean_rating: number | null;
-  prior_weight: number | null;
-  rating_count: number | null;
-  updated_at: string | null;
-  status: StoreRatingConfidenceLoadStatus;
-};
-
-export type AdminRatingConfidencePolicyLoadResult = {
-  ok: boolean;
-  error?: string;
-  policy: AdminRatingConfidencePolicyRead | null;
-};
-
-/** Admin read of singleton — does not change consumer load path / formula. */
-export async function loadAdminRatingConfidencePolicyRead(
-  sb: SupabaseClient
-): Promise<AdminRatingConfidencePolicyLoadResult> {
-  try {
-    const { data, error } = await sb
-      .from("store_rating_confidence_policy")
-      .select("global_mean_rating, prior_weight, rating_count, updated_at")
-      .eq("id", 1)
-      .maybeSingle();
-    if (error) {
-      return { ok: false, error: "policy_load_error", policy: null };
-    }
-    const row =
-      (data as {
-        global_mean_rating?: unknown;
-        prior_weight?: unknown;
-        rating_count?: unknown;
-        updated_at?: unknown;
-      } | null) ?? null;
-    const usable = isUsableRatingConfidencePolicy(row);
-    const ratingCount =
-      row?.rating_count == null || !Number.isFinite(Number(row.rating_count))
-        ? null
-        : Math.floor(Number(row.rating_count));
-    const updatedAt =
-      typeof row?.updated_at === "string" && row.updated_at.trim() ? row.updated_at : null;
-    if (!usable) {
-      return {
-        ok: true,
-        policy: {
-          global_mean_rating:
-            row?.global_mean_rating == null || !Number.isFinite(Number(row.global_mean_rating))
-              ? null
-              : Number(row.global_mean_rating),
-          prior_weight:
-            row?.prior_weight == null || !Number.isFinite(Number(row.prior_weight))
-              ? null
-              : Number(row.prior_weight),
-          rating_count: ratingCount,
-          updated_at: updatedAt,
-          status: "fallback_raw",
-        },
-      };
-    }
-    return {
-      ok: true,
-      policy: {
-        global_mean_rating: usable.globalMeanRating,
-        prior_weight: usable.priorWeight,
-        rating_count: ratingCount,
-        updated_at: updatedAt,
-        status: "active",
-      },
-    };
-  } catch {
-    return { ok: false, error: "policy_load_error", policy: null };
-  }
-}
-
 export type AdminStoreDiscoveryCampaignMonitorRow = {
   id: string;
   store_id: string;
@@ -184,21 +106,86 @@ type CampaignDbRow = {
  * `page` 가 있으면 서버 페이지(R7 목록 표준): `range(offset, offset+limit-1)` + `total`(count exact) — 고정 상한 없음.
  * 없으면 예전 동작(최근 `limit`(기본 200, 최대 500)건).
  */
+/** 플랫폼 감사 v3 §3-5 목록 거름 — 상태(진행/예정/종료/숨김 + 3일 안에 끝남) */
+export const ADMIN_STORE_DISCOVERY_STATE_FILTERS = [
+  "active",
+  "upcoming",
+  "expired",
+  "inactive",
+  "ending_soon",
+] as const;
+export type AdminStoreDiscoveryStateFilter = (typeof ADMIN_STORE_DISCOVERY_STATE_FILTERS)[number];
+
+export type AdminStoreDiscoveryCampaignFilter = {
+  /** 제목·매장 이름 */
+  q?: string | null;
+  state?: string | null;
+  type?: string | null;
+};
+
+/** 「3일 안에 끝나는」 기준 (플랫폼 운영 홈 숫자 칸과 같음) */
+export const ADMIN_STORE_DISCOVERY_ENDING_SOON_MS = 3 * 24 * 60 * 60 * 1000;
+
+/** PostgREST or/ilike 문법 문자를 지운 검색어 */
+function sanitizeDiscoverySearch(raw: string | null | undefined): string {
+  return String(raw ?? "")
+    .replace(/[%_,()*\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 80);
+}
+
 export async function loadAdminStoreDiscoveryCampaignMonitor(
   sb: SupabaseClient,
-  opts?: { nowMs?: number; limit?: number; page?: { limit: number; offset: number } }
+  opts?: {
+    nowMs?: number;
+    limit?: number;
+    page?: { limit: number; offset: number };
+    filter?: AdminStoreDiscoveryCampaignFilter;
+  }
 ): Promise<AdminStoreDiscoveryCampaignsLoadResult> {
   const nowMs = opts?.nowMs ?? Date.now();
   const limit = Math.min(Math.max(opts?.limit ?? 200, 1), 500);
   const page = opts?.page ?? null;
+  const filter = opts?.filter ?? {};
   try {
-    const base = sb
+    let base = sb
       .from(STORE_DISCOVERY_CAMPAIGN_TABLE)
       .select(
         "id, store_id, campaign_type, title, body_copy, start_at, end_at, is_active, updated_at",
         page ? { count: "exact" } : undefined
-      )
-      .order("end_at", { ascending: false });
+      );
+    const nowIso = new Date(nowMs).toISOString();
+    const state = String(filter.state ?? "").trim();
+    if (state === "inactive") base = base.eq("is_active", false);
+    else if (state === "active") base = base.eq("is_active", true).lte("start_at", nowIso).gt("end_at", nowIso);
+    else if (state === "upcoming") base = base.eq("is_active", true).gt("start_at", nowIso);
+    else if (state === "expired") base = base.eq("is_active", true).lte("end_at", nowIso);
+    else if (state === "ending_soon") {
+      base = base
+        .eq("is_active", true)
+        .lte("start_at", nowIso)
+        .gt("end_at", nowIso)
+        .lte("end_at", new Date(nowMs + ADMIN_STORE_DISCOVERY_ENDING_SOON_MS).toISOString());
+    }
+    const type = String(filter.type ?? "").trim();
+    if (type && isStoreDiscoveryCampaignType(type)) base = base.eq("campaign_type", type);
+    const q = sanitizeDiscoverySearch(filter.q);
+    if (q) {
+      const { data: matchedStores } = await sb
+        .from("stores")
+        .select("id")
+        .ilike("store_name", `%${q}%`)
+        .limit(200);
+      const storeIdsByName = ((matchedStores ?? []) as Array<{ id?: unknown }>)
+        .map((r) => String(r.id ?? "").trim())
+        .filter(Boolean);
+      base =
+        storeIdsByName.length > 0
+          ? base.or(`title.ilike.%${q}%,store_id.in.(${storeIdsByName.join(",")})`)
+          : base.ilike("title", `%${q}%`);
+    }
+    base = base.order("end_at", { ascending: state === "ending_soon" });
     const { data, error, count } = page
       ? await base.order("id", { ascending: false }).range(page.offset, page.offset + page.limit - 1)
       : await base.limit(limit);
@@ -410,28 +397,6 @@ async function loadStoreCampaignsForSnapshot(
 }
 
 /** Optional diagnostics — existing public API meta keys only (no explain engine). */
-export type AdminStoreDiscoveryDiagnostics = {
-  ranking_authority: ReturnType<typeof resolveStoreDiscoveryRankingAuthority>;
-  public_api_meta_keys: {
-    browse: readonly string[];
-    home_feed: readonly string[];
-  };
-  note: string;
-};
-
-export function buildAdminStoreDiscoveryDiagnostics(
-  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env
-): AdminStoreDiscoveryDiagnostics {
-  return {
-    ranking_authority: resolveStoreDiscoveryRankingAuthority(env),
-    public_api_meta_keys: {
-      browse: ["ranking_authority", "sorted_by", "rating_confidence", "sort"],
-      home_feed: ["ranking_authority", "sorted_by", "discoveryCampaigns.status"],
-    },
-    note: "Read-only diagnostics from existing public API meta. No per-store rank explain engine.",
-  };
-}
-
 function parseInstant(value: string | null | undefined): number | null {
   if (value == null) return null;
   const t = String(value).trim();

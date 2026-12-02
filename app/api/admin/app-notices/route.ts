@@ -24,6 +24,11 @@ import {
   sanitizeAdminListSearch,
 } from "@/lib/admin/pagination/parse-admin-list-page";
 import {
+  appNoticeAdminSortColumn,
+  applyAppNoticeStatusFilter,
+  parseAppNoticeAdminStatus,
+} from "@/lib/notices/admin-app-notice-status";
+import {
   parsePlatformAdminListPage,
   platformAdminListRange,
 } from "@/lib/admin/platform-list/admin-platform-list-page";
@@ -41,7 +46,7 @@ function noticeAuditSnapshot(row: Record<string, unknown> | null | undefined): R
 /**
  * GET /api/admin/app-notices — list Customer Center contents (회원 공지 전용)
  * - `limit`(20/50/100)·`offset` 이 있으면 서버 페이지 + `total`(count exact) — 고객센터 콘텐츠 목록 화면.
- *   필터: `content_type` · `q`(제목 검색, UUID 면 id 일치).
+ *   필터: `content_type` · `q`(제목 검색, UUID 면 id 일치) · `status`(live·scheduled·ended·hidden) · `sort`(created·updated·views).
  * - 없으면 기존 응답(최근 200건) — 알림 캠페인 화면·캠페인 작성 화면의 콘텐츠 선택 호출자 호환.
  * - 두 경우 모두 전체 회원 대상(all) 글만 준다. 사장님 전용 공지(audience ≠ all)는 어드민 「매장 공지」
  *   (`GET /api/admin/stores/owner-notices`) 에서만 본다 (설계 v3.2 §3-4 · Owner 2026-11-10).
@@ -58,12 +63,13 @@ export async function GET(req: NextRequest) {
   const params = req.nextUrl.searchParams;
   const typeRaw = params.get("content_type");
   const page = parsePlatformAdminListPage(params);
+  const sortColumn = appNoticeAdminSortColumn(params.get("sort"));
   let q = page
     ? sb
         .from("app_notices")
         .select(APP_NOTICES_CONTENT_SELECT, { count: "exact" })
         .is("deleted_at", null)
-        .order("created_at", { ascending: false })
+        .order(sortColumn, { ascending: false })
         .order("id", { ascending: false })
         .range(...platformAdminListRange(page))
     : sb
@@ -77,6 +83,7 @@ export async function GET(req: NextRequest) {
   }
   q = q.eq("audience", APP_NOTICE_MEMBER_AUDIENCE);
   if (page) {
+    q = applyAppNoticeStatusFilter(q, parseAppNoticeAdminStatus(params.get("status")), new Date().toISOString());
     const term = sanitizeAdminListSearch(params.get("q"));
     if (term) {
       q = isAdminListUuid(term) ? q.eq("id", term) : q.ilike("title", `%${escapeAdminIlike(term)}%`);
@@ -151,6 +158,10 @@ export async function POST(req: NextRequest) {
   if (isOwnerAnnouncementAudience(audience)) {
     const writer = await requireAdminPermission("business");
     if (!writer.ok) return writer.response;
+  } else {
+    // 플랫폼 감사 v3 §3-10: 회원 공지 쓰기 = settings 키 (접근표 `/admin/app/notices` action)
+    const writer = await requireAdminPermission("settings");
+    if (!writer.ok) return writer.response;
   }
   const now = new Date().toISOString();
   const { data, error } = await sb
@@ -183,14 +194,7 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     if (isMissingAppNoticesTableError(error.message ?? "")) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: "table_missing",
-          hint: "Apply migrations 20261018120000_app_notices + 20261030120000_app_notices_customer_center_content_ssot",
-        },
-        { status: 503 }
-      );
+      return NextResponse.json({ ok: false, error: "table_missing" }, { status: 503 });
     }
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }

@@ -35,6 +35,15 @@ import { notifyMainBottomNavConfigChanged } from "@/lib/app/fetch-main-bottom-na
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { adminConflictReloadedMessage } from "@/lib/admin/operator-ux/operator-labels";
+
+/**
+ * 플랫폼 운영 › 메뉴 관리 (하단 탭). 플랫폼 감사 v3 §3-8 (2026-12-02):
+ * - 기본 탭 이름은 앱 언어 키로 그려지므로 읽기 전용(「앱 언어에 따라 자동」) — 직접 만든 탭만 이름을 바꾼다.
+ * - 저장·되돌리기는 읽은 `updated_at` 을 `expectedUpdatedAt` 으로 보내고, 409 면 최신 값을 다시 불러온다.
+ */
 
 const MAX_TABS = 10;
 
@@ -48,6 +57,8 @@ type MainBottomNavListResponse = {
   items?: MainBottomNavAdminRow[];
   from_db?: boolean;
   updated_at?: string | null;
+  /** 동시 저장 보호 토큰 (`expectedUpdatedAt` 으로 보냄) */
+  revision?: string | null;
   error?: string;
 };
 
@@ -66,6 +77,7 @@ export function AdminMainBottomNavPage() {
   const [baselineRows, setBaselineRows] = useState<MainBottomNavAdminRow[] | null>(null);
   const [fromDb, setFromDb] = useState(false);
   const [updatedAt, setUpdatedAt] = useState<string | null>(null);
+  const [revision, setRevision] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [savingRowId, setSavingRowId] = useState<string | null>(null);
   const [savingAll, setSavingAll] = useState(false);
@@ -109,11 +121,12 @@ export function AdminMainBottomNavPage() {
   }, [rows, baselineRows, orderDirty, rowFieldsDirtyMap]);
 
   const applyLoadedRows = useCallback(
-    (items: MainBottomNavAdminRow[], fromDbValue: boolean, updatedAtValue: string | null) => {
+    (items: MainBottomNavAdminRow[], fromDbValue: boolean, updatedAtValue: string | null, revisionValue?: string | null) => {
       setRows(items);
       setBaselineRows(cloneMainBottomNavAdminRows(items));
       setFromDb(fromDbValue);
       setUpdatedAt(updatedAtValue);
+      setRevision(revisionValue === undefined ? updatedAtValue : revisionValue);
     },
     []
   );
@@ -122,7 +135,12 @@ export function AdminMainBottomNavPage() {
     async (successMessage?: string) => {
       const { res, data } = await fetchMainBottomNavList();
       if (!res.ok || !data?.ok || !Array.isArray(data.items)) return false;
-      applyLoadedRows(data.items, Boolean(data.from_db), typeof data.updated_at === "string" ? data.updated_at : null);
+      applyLoadedRows(
+        data.items,
+        Boolean(data.from_db),
+        typeof data.updated_at === "string" ? data.updated_at : null,
+        typeof data.revision === "string" ? data.revision : null
+      );
       if (successMessage) setMessage({ type: "ok", text: successMessage });
       return true;
     },
@@ -143,7 +161,12 @@ export function AdminMainBottomNavPage() {
         setBaselineRows(null);
         return;
       }
-      applyLoadedRows(data.items, Boolean(data.from_db), typeof data.updated_at === "string" ? data.updated_at : null);
+      applyLoadedRows(
+        data.items,
+        Boolean(data.from_db),
+        typeof data.updated_at === "string" ? data.updated_at : null,
+        typeof data.revision === "string" ? data.revision : null
+      );
     } catch {
       setLoadErr({ code: "network_error" });
       setRows(null);
@@ -261,10 +284,18 @@ export function AdminMainBottomNavPage() {
           ...ADMIN_MAIN_BOTTOM_NAV_FETCH_INIT,
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ items: rows.map((r) => mainBottomNavRowToApiItem(r, defaultLabel)) }),
+          body: JSON.stringify({
+            items: rows.map((r) => mainBottomNavRowToApiItem(r, defaultLabel)),
+            expectedUpdatedAt: revision,
+          }),
         });
         const data = (await res.json()) as MainBottomNavMutateResponse;
         if (!res.ok || !data?.ok) {
+          if (isAdminConflictErrorCode(data?.error)) {
+            await syncFromServer();
+            setMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, language !== "en") });
+            return false;
+          }
           setMessage({
             type: "err",
             text: resolveAdminBottomNavApiError(t, data?.error, "admin_menu_bottom_err_save"),
@@ -300,7 +331,7 @@ export function AdminMainBottomNavPage() {
         setSavingAll(false);
       }
     },
-    [applyLoadedRows, defaultLabel, rows, syncFromServer, t, updatedAt]
+    [applyLoadedRows, defaultLabel, language, revision, rows, syncFromServer, t, updatedAt]
   );
 
   const saveRow = async (rowId: string) => {
@@ -330,10 +361,15 @@ export function AdminMainBottomNavPage() {
         ...ADMIN_MAIN_BOTTOM_NAV_FETCH_INIT,
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: confirmed.reason }),
+        body: JSON.stringify({ reason: confirmed.reason, expectedUpdatedAt: revision }),
       });
       const data = (await res.json()) as MainBottomNavMutateResponse;
       if (!res.ok || !data?.ok) {
+        if (isAdminConflictErrorCode(data?.error)) {
+          await syncFromServer();
+          setMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, ko) });
+          return;
+        }
         setMessage({
           type: "err",
           text: resolveAdminBottomNavApiError(t, data?.error, "admin_menu_bottom_err_save"),
@@ -345,7 +381,12 @@ export function AdminMainBottomNavPage() {
       const synced = await syncFromServer(resetOk);
       if (!synced) {
         if (Array.isArray(data.items)) {
-          applyLoadedRows(data.items, Boolean(data.from_db), typeof data.updated_at === "string" ? data.updated_at : null);
+          applyLoadedRows(
+        data.items,
+        Boolean(data.from_db),
+        typeof data.updated_at === "string" ? data.updated_at : null,
+        typeof data.revision === "string" ? data.revision : null
+      );
           setMessage({ type: "ok", text: resetOk });
           setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
@@ -403,7 +444,7 @@ export function AdminMainBottomNavPage() {
           )}
           {updatedAt ? (
             <span className="sam-text-helper text-sam-muted">
-              {t("admin_menu_bottom_last_updated", { at: updatedAt })}
+              {t("admin_menu_bottom_last_updated", { at: formatAdminManilaDateTime(updatedAt) })}
             </span>
           ) : null}
           {hasUnsavedChanges ? (
@@ -429,6 +470,7 @@ export function AdminMainBottomNavPage() {
           {adminAction.reason}
         </p>
       ) : null}
+      <p className="text-[13px] text-sam-muted">{t("admin_menu_bottom_label_builtin_note")}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="sam-text-body text-sam-muted">{t("admin_menu_bottom_items_heading")}</span>
         <div className="flex flex-wrap gap-2">
@@ -567,13 +609,22 @@ export function AdminMainBottomNavPage() {
                       />
                     </td>
                     <td className="px-2 py-1 align-middle">
-                      <input
-                        value={row.label}
-                        disabled={saving}
-                        onChange={(e) => patchRow(i, { label: e.target.value })}
-                        className="w-full min-w-[72px] max-w-[140px] rounded border border-sam-border px-1.5 py-1 sam-text-helper"
-                        maxLength={24}
-                      />
+                      {builtin ? (
+                        <div className="min-w-[72px] max-w-[160px]" data-main-bottom-nav-builtin-label="1">
+                          <div className="font-medium text-sam-fg">
+                            {row.labelKey ? t(row.labelKey) : row.label}
+                          </div>
+                          <div className="text-[12px] text-sam-muted">{t("admin_menu_bottom_label_auto")}</div>
+                        </div>
+                      ) : (
+                        <input
+                          value={row.label}
+                          disabled={saving}
+                          onChange={(e) => patchRow(i, { label: e.target.value })}
+                          className="w-full min-w-[72px] max-w-[140px] rounded-ui-rect border border-sam-border px-1.5 py-1 sam-text-helper"
+                          maxLength={24}
+                        />
+                      )}
                     </td>
                     <td className="px-2 py-1 align-middle">
                       <div className="flex min-w-[160px] items-center gap-1">

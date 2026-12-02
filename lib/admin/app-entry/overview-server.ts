@@ -28,8 +28,8 @@ import { loadPlatformPopupEntryPolicyFromStore } from "@/lib/platform-popup/entr
 import { loadPlatformPopupAppliedStatusIndex } from "@/lib/platform-popup/admin-applied-status";
 import { isPlatformPopupAppliedShowing } from "@/lib/platform-popup/admin-applied-status-contract";
 import { loadStartupConfigLastChange } from "@/lib/admin/app-entry/startup-config-last-change";
+import { adminFetchAllRows } from "@/lib/admin/query/admin-fetch-all-rows";
 import {
-  APP_ENTRY_INSTALL_ROW_LIMIT,
   APP_ENTRY_INSTALL_WINDOW_DAYS,
   type AppEntryInstallBucket,
   type AppEntryOverview,
@@ -144,22 +144,23 @@ export function bucketInstalledVersions(rows: readonly DeviceRow[]): { android: 
 
 export async function loadAppEntryInstalls(sb: Sb, now: Date = new Date()): Promise<AppEntryOverviewInstalls> {
   const since = new Date(now.getTime() - APP_ENTRY_INSTALL_WINDOW_DAYS * 86400000).toISOString();
-  const { data, error } = await sb
-    .from("user_devices")
-    .select("platform, device_id, app_version")
-    .eq("is_active", true)
-    .in("platform", ["android", "ios"])
-    .gte("last_seen_at", since)
-    .order("last_seen_at", { ascending: false })
-    .limit(APP_ENTRY_INSTALL_ROW_LIMIT);
-  if (error) return { ok: false, error: "user_devices_read_failed" };
-  const rows = (data ?? []) as DeviceRow[];
+  // 재감사 2026-12-02: 행 상한 없이 1,000행씩 끝까지 읽어 센다 (같은 기기의 최근 행이 먼저 오도록 last_seen_at 내림차순 + id)
+  const read = await adminFetchAllRows<DeviceRow>((from, to) =>
+    sb
+      .from("user_devices")
+      .select("platform, device_id, app_version")
+      .eq("is_active", true)
+      .in("platform", ["android", "ios"])
+      .gte("last_seen_at", since)
+      .order("last_seen_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to)
+  );
+  if (!read.ok) return { ok: false, error: "user_devices_read_failed" };
   return {
     ok: true,
     windowDays: APP_ENTRY_INSTALL_WINDOW_DAYS,
-    ...bucketInstalledVersions(rows),
-    truncated: rows.length >= APP_ENTRY_INSTALL_ROW_LIMIT,
-    rowLimit: APP_ENTRY_INSTALL_ROW_LIMIT,
+    ...bucketInstalledVersions(read.rows),
   };
 }
 

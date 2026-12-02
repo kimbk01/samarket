@@ -21,6 +21,7 @@ import {
   useTradeListCompositionMap,
   type TradeListCompositionProps,
 } from "@/lib/trade/category-form/use-trade-list-composition-map";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 
 type RelatedProps = {
   sellerItems: PostWithMeta[];
@@ -48,7 +49,7 @@ function PostMiniCard({
   const thumb = useRelatedItemThumbSrc(item);
   const app = getAppSettings();
   const preview = buildPostListPreviewModel(item as unknown as Record<string, unknown>, {
-    currency: app.defaultCurrency || "KRW",
+    currency: app.defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency,
     /** CTA-07: 칩 언어 = 사용자 앱 언어(같은 카드의 상태 배지와 동일). 마켓 기본 로캘이면 「판매중 | For sale」 혼재 */
     locale: language || app.defaultLocale || "ko-KR",
     skinKey: composition?.skinKey,
@@ -100,7 +101,7 @@ function PostAdCompactCard({ item }: { item: PostWithMeta }) {
   const { t } = useI18n();
   const router = useRouter();
   const thumb = useRelatedItemThumbSrc(item);
-  const currency = resolveTradePostCurrency(item.meta, getAppSettings().defaultCurrency || "KRW");
+  const currency = resolveTradePostCurrency(item.meta, getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency);
   const priceText =
     item.is_free_share === true
       ? t("trade_detail_free_share")

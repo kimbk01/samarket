@@ -6,6 +6,7 @@
  * 버튼 = 판정 표(`lib/admin/ads-console/action-matrix.ts`)가 DB 상태 값으로 정한 목록 · 흐린 버튼은 이유를 함께 보인다.
  */
 import Link from "next/link";
+import { adsConsoleIntroLocaleNoteKey } from "@/lib/admin/ads-console/intro-locale-note";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -418,6 +419,7 @@ export function AdsConsoleDetailPage({
   /** 범위판에서 고정 도메인 밖 광고 = 내용·버튼을 그리지 않는다 */
   const outOfScope = Boolean(lockedDomain && loadedRow && loadedRow.domain !== lockedDomain);
   const row = outOfScope ? null : loadedRow;
+  const introLocaleNote = row ? adsConsoleIntroLocaleNoteKey(row) : null;
   const statusLabel = row
     ? row.status === "ended" && row.expired
       ? t(k("ads_console_status_ended_expired"))
@@ -471,6 +473,16 @@ export function AdsConsoleDetailPage({
           data-ads-console-not-served="1"
         >
           {t(k("ads_console_reason_event_inline_not_served"))}
+        </p>
+      ) : null}
+      {introLocaleNote ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-intro-locale={row?.introLocale ?? ""}>
+          {t(introLocaleNote)}
+        </p>
+      ) : null}
+      {row?.servingBlock ? (
+        <p className="text-[13px] text-sam-warning" data-ads-console-serving-block={row.servingBlock}>
+          {t(k(`ads_console_serving_block_${row.servingBlock}`))}
         </p>
       ) : null}
       {loading && !item ? <AdminLoadingState ko={ko} /> : null}

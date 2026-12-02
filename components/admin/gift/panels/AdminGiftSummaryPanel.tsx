@@ -135,7 +135,9 @@ export function AdminGiftSummaryPanel({ range }: { range: string }) {
               ? safeT("gift_ops_range_all")
               : r === "today"
                 ? safeT("gift_ops_range_today")
-                : r}
+                : r === "7d"
+                  ? safeT("gift_ops_range_7d")
+                  : safeT("gift_ops_range_30d")}
           </Link>
         ))}
       </div>
@@ -170,15 +172,15 @@ export function AdminGiftSummaryPanel({ range }: { range: string }) {
                   {safeT("gift_ops_type_store")}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {kpi("Active", fmtCount(data.storeGift?.activeProducts ?? 0), "storeActive")}
-                  {kpi("Issued", fmtCount(data.storeGift?.issuedInstances ?? 0), "storeIssued")}
+                  {kpi(safeT("gift_ops_kpi_active_products"), fmtCount(data.storeGift?.activeProducts ?? 0), "storeActive")}
+                  {kpi(safeT("gift_ops_kpi_issued"), fmtCount(data.storeGift?.issuedInstances ?? 0), "storeIssued")}
                   {kpi(
-                    "Outstanding",
+                    safeT("gift_ops_kpi_outstanding"),
                     formatAdminPhp(data.storeGift?.outstanding ?? 0),
                     "storeOutstanding"
                   )}
                   {kpi(
-                    "Redeemed",
+                    safeT("gift_ops_col_redeemed"),
                     formatAdminPhp(data.storeGift?.redeemedGross ?? 0),
                     "storeRedeemed"
                   )}
@@ -189,15 +191,15 @@ export function AdminGiftSummaryPanel({ range }: { range: string }) {
                   {safeT("gift_ops_type_platform")}
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  {kpi("Active", fmtCount(data.platformGift?.activeProducts ?? 0), "platActive")}
-                  {kpi("Issued", fmtCount(data.platformGift?.issuedInstances ?? 0), "platIssued")}
+                  {kpi(safeT("gift_ops_kpi_active_products"), fmtCount(data.platformGift?.activeProducts ?? 0), "platActive")}
+                  {kpi(safeT("gift_ops_kpi_issued"), fmtCount(data.platformGift?.issuedInstances ?? 0), "platIssued")}
                   {kpi(
-                    "Outstanding",
+                    safeT("gift_ops_kpi_outstanding"),
                     formatAdminPhp(data.platformGift?.outstanding ?? 0),
                     "platOutstanding"
                   )}
                   {kpi(
-                    "Redeemed",
+                    safeT("gift_ops_col_redeemed"),
                     formatAdminPhp(data.platformGift?.redeemedGross ?? 0),
                     "platRedeemed"
                   )}

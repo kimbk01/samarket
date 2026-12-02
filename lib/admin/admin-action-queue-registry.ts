@@ -19,7 +19,7 @@
  */
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
-import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
+import type { MessageKey } from "@/lib/i18n/message-key";
 
 export type AdminActionQueueCategory =
   | "store_charges"
@@ -41,6 +41,7 @@ export type AdminActionQueueCategory =
   | "settlements_actionable"
   | "coin_withdrawals"
   | "platform_popup_pending"
+  | "event_owner_requests"
   | "partner_pending"
   | "messenger_actionable";
 
@@ -68,12 +69,11 @@ export type AdminActionQueueCategoryDef = {
   listHref: string | null;
   /** Sidebar menu keys whose badge includes this category's count. */
   sidebarMenuKeys: readonly string[];
-  titleKo: string;
-  titleEn: string;
-  domainKo: string;
-  domainEn: string;
-  ctaKo: string;
-  ctaEn: string;
+  /** 줄 문구 = 카탈로그 키 `admin_queue_<key>_title|_domain|_cta` (i18n SSOT — 언어별 짝 금지, 감사 v3 6-1) */
+  titleKey: MessageKey;
+  domainKey: MessageKey;
+  /** null = 보관 카테고리(목록 화면 없음) */
+  ctaKey: MessageKey | null;
   /** 「전체 처리 대기함」 묶음 (시스템·플랫폼 운영 감사 v2 · Owner 2026-12-01). */
   group: AdminActionQueueGroup;
 };
@@ -101,12 +101,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: "/admin/delivery-alerts",
     sidebarMenuKeys: ["delivery-operation-alerts"],
-    titleKo: "배달 운영 알림",
-    titleEn: "Delivery ops alerts",
-    domainKo: B.DIPICK,
-    domainEn: B.DIPICK,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_delivery_alerts_title",
+    domainKey: "admin_queue_delivery_alerts_domain",
+    ctaKey: "admin_queue_delivery_alerts_cta",
     group: "delivery",
   },
   {
@@ -121,12 +118,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     listHref: "/admin/store-orders?queue=admin_attention&period=last_7_days",
     sidebarMenuKeys: ["delivery-orders-action-queue"],
     /** Operational exceptions only — cancel/refund requests are the store owner's decision (3단계). */
-    titleKo: "주문 운영 예외 (관리자 개입 필요)",
-    titleEn: "Order exceptions (admin action)",
-    domainKo: B.DIPICK,
-    domainEn: B.DIPICK,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_orders_attention_title",
+    domainKey: "admin_queue_orders_attention_domain",
+    ctaKey: "admin_queue_orders_attention_cta",
     group: "delivery",
   },
   {
@@ -141,12 +135,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: "/admin/store-settlements?state=review_required",
     sidebarMenuKeys: ["store-settlements-admin"],
-    titleKo: "취소·환불 수수료 검토 대기",
-    titleEn: "Commission reviews (cancel/refund)",
-    domainKo: "재무",
-    domainEn: "Finance",
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_settlements_actionable_title",
+    domainKey: "admin_queue_settlements_actionable_domain",
+    ctaKey: "admin_queue_settlements_actionable_cta",
     group: "finance",
   },
   {
@@ -160,12 +151,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
     sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
-    titleKo: "캐시 충전 승인",
-    titleEn: "Cash top-up pending",
-    domainKo: "재무",
-    domainEn: "Finance · Cash",
-    ctaKo: "승인하기",
-    ctaEn: "Approve",
+    titleKey: "admin_queue_cash_charges_title",
+    domainKey: "admin_queue_cash_charges_domain",
+    ctaKey: "admin_queue_cash_charges_cta",
     group: "finance",
   },
   {
@@ -180,12 +168,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소는 상태 거름을 지켜 넘김)
     listHref: "/admin/point-charges?status=open",
     sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
-    titleKo: "포인트 충전 승인",
-    titleEn: "Point top-up pending",
-    domainKo: "재무",
-    domainEn: "Finance · Point",
-    ctaKo: "승인하기",
-    ctaEn: "Approve",
+    titleKey: "admin_queue_user_charges_title",
+    domainKey: "admin_queue_user_charges_domain",
+    ctaKey: "admin_queue_user_charges_cta",
     group: "finance",
   },
   {
@@ -199,12 +184,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: "/admin/finance/withdrawals?status=REQUESTED",
     sidebarMenuKeys: ["finance-withdrawals"],
-    titleKo: "코인 출금 승인",
-    titleEn: "Coin withdrawals",
-    domainKo: "재무",
-    domainEn: "Finance · Coin",
-    ctaKo: "승인하기",
-    ctaEn: "Approve",
+    titleKey: "admin_queue_coin_withdrawals_title",
+    domainKey: "admin_queue_coin_withdrawals_domain",
+    ctaKey: "admin_queue_coin_withdrawals_cta",
     group: "finance",
   },
   {
@@ -218,12 +200,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "reports",
     listHref: "/admin/reports?domain=trade",
     sidebarMenuKeys: ["global-reports", "reports-posts"],
-    titleKo: "거래 신고 (상품·회원·채팅방)",
-    titleEn: "Trade reports",
-    domainKo: B.MARKET,
-    domainEn: B.MARKET,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_reports_title",
+    domainKey: "admin_queue_reports_domain",
+    ctaKey: "admin_queue_reports_cta",
     group: "reports",
   },
   {
@@ -237,12 +216,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "reports",
     listHref: "/admin/community/reports?status=pending",
     sidebarMenuKeys: ["global-reports", "community-feed-reports"],
-    titleKo: "커뮤니티 일반 신고",
-    titleEn: "Community reports",
-    domainKo: B.LOUNGE,
-    domainEn: B.LOUNGE,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_community_reports_title",
+    domainKey: "admin_queue_community_reports_domain",
+    ctaKey: "admin_queue_community_reports_cta",
     group: "reports",
   },
   {
@@ -256,12 +232,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "reports",
     listHref: "/admin/store-reports?status=open",
     sidebarMenuKeys: ["store-reports-admin"],
-    titleKo: "매장 신고",
-    titleEn: "Store reports",
-    domainKo: "매장",
-    domainEn: "Store",
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_store_reports_title",
+    domainKey: "admin_queue_store_reports_domain",
+    ctaKey: "admin_queue_store_reports_cta",
     group: "reports",
   },
   {
@@ -276,32 +249,27 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     // C-10 / J-AMD-4: 메신저 신고는 채팅 신고 단일 큐에서 처리 (통화 기록 화면 아님).
     listHref: "/admin/chats/reported?type=messenger",
     sidebarMenuKeys: ["chat-reported"],
-    titleKo: "메신저 신고",
-    titleEn: "Messenger reports",
-    domainKo: B.LETARING,
-    domainEn: B.LETARING,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_messenger_actionable_title",
+    domainKey: "admin_queue_messenger_actionable_domain",
+    ctaKey: "admin_queue_messenger_actionable_cta",
     group: "reports",
   },
   {
     key: "delivery_ad_ops",
-    sources: ["delivery_ad_operations_cases"],
+    sources: ["admin_ads_ledger_rows"],
     nextActor: "admin",
     lifecycle: "active",
     priority: "P1_ACTION_REQUIRED",
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: null,
-    // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 배지 = 광고·배너 › 승인 대기 (목록 주소는 옛 주소 → 새 화면으로 넘김)
-    listHref: `${DELIVERY_AD_ADMIN_ROUTES.hub}?view=actionable`,
+    // 감사 v3 6-1: 승인 대기 화면에서 배달 광고 2종만. 숫자 = RPC 가 같은 원장(admin_ads_ledger_rows ·
+    // status_tab pending · 삭제 제외)으로 센다 (DB 20271202170000 · Owner 승인 2026-12-02).
+    listHref: "/admin/advertising/approvals?kind=delivery_banner,delivery_sponsored",
     sidebarMenuKeys: ["ads-console-approvals"],
-    titleKo: "배달 광고 운영 대기",
-    titleEn: "Delivery ads waiting",
-    domainKo: `광고 · ${B.DIPICK}`,
-    domainEn: `Ads · ${B.DIPICK}`,
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_delivery_ad_ops_title",
+    domainKey: "admin_queue_delivery_ad_ops_domain",
+    ctaKey: "admin_queue_delivery_ad_ops_cta",
     group: "ads",
   },
   {
@@ -315,12 +283,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: "/admin/advertising/applications?kind=feed_member&status=pending",
     sidebarMenuKeys: ["ads-console-approvals"],
-    titleKo: "피드 광고 심사",
-    titleEn: "Feed ad review",
-    domainKo: "광고 · 피드",
-    domainEn: "Ads · Feed",
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_feed_ad_requests_title",
+    domainKey: "admin_queue_feed_ad_requests_domain",
+    ctaKey: "admin_queue_feed_ad_requests_cta",
     group: "ads",
   },
   {
@@ -334,31 +299,26 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: "/admin/advertising/boosts?domain=trade&status=pending",
     sidebarMenuKeys: ["ads-console-all"],
-    titleKo: "거래 프로모 심사",
-    titleEn: "Trade promo review",
-    domainKo: B.MARKET,
-    domainEn: B.MARKET,
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_trade_promo_pending_title",
+    domainKey: "admin_queue_trade_promo_pending_domain",
+    ctaKey: "admin_queue_trade_promo_pending_cta",
     group: "ads",
   },
   {
     key: "platform_popup_pending",
-    sources: ["platform_popup_owner_requests"],
+    sources: ["admin_ads_ledger_rows"],
     nextActor: "admin",
     lifecycle: "active",
     priority: "P1_ACTION_REQUIRED",
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: null,
-    listHref: "/admin/advertising?family=popup&status=pending",
+    // 감사 v3 6-1: 사장님 팝업(popup_owner)만. 숫자 = 같은 원장·같은 거름 (캠페인 검토 + 캠페인 전 신청, DB 20271202170000)
+    listHref: "/admin/advertising/approvals?kind=popup_owner",
     sidebarMenuKeys: ["ads-console-approvals"],
-    titleKo: "팝업 승인 대기",
-    titleEn: "Popup review pending",
-    domainKo: "광고 · 팝업",
-    domainEn: "Ads · Popup",
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_platform_popup_pending_title",
+    domainKey: "admin_queue_platform_popup_pending_domain",
+    ctaKey: "admin_queue_platform_popup_pending_cta",
     group: "ads",
   },
   {
@@ -372,12 +332,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: `${DELIVERY_AD_ADMIN_ROUTES.partnerMemberships}?status=PENDING_REVIEW`,
     sidebarMenuKeys: [],
-    titleKo: "파트너 가입 심사",
-    titleEn: "Partner membership review",
-    domainKo: "파트너",
-    domainEn: "Partner",
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_partner_pending_title",
+    domainKey: "admin_queue_partner_pending_domain",
+    ctaKey: "admin_queue_partner_pending_cta",
     group: "stores",
   },
   {
@@ -391,13 +348,27 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "support",
     listHref: "/admin/support?filter=ACTIONABLE#action-required",
     sidebarMenuKeys: ["cp-support-center"],
-    titleKo: "고객지원 답변 대기",
-    titleEn: "Support waiting on admin",
-    domainKo: "고객지원",
-    domainEn: "Support",
-    ctaKo: "처리하기",
-    ctaEn: "Handle",
+    titleKey: "admin_queue_support_actionable_title",
+    domainKey: "admin_queue_support_actionable_domain",
+    ctaKey: "admin_queue_support_actionable_cta",
     group: "support",
+  },
+  {
+    key: "event_owner_requests",
+    sources: ["platform_event_owner_requests"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: null,
+    // 감사 v3 6-1 누락: 사장님 이벤트 신청 (submitted·under_review = 목록 ?status=pending) — RPC 칸 (DB 20271202170000)
+    listHref: "/admin/platform-event-owner-requests?status=pending",
+    sidebarMenuKeys: ["promotion-owner-requests"],
+    titleKey: "admin_queue_event_owner_requests_title",
+    domainKey: "admin_queue_event_owner_requests_domain",
+    ctaKey: "admin_queue_event_owner_requests_cta",
+    group: "stores",
   },
   {
     key: "store_applications",
@@ -410,12 +381,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: "/admin/stores?status=actionable",
     sidebarMenuKeys: ["stores-commerce"],
-    titleKo: "입점 검토",
-    titleEn: "Store applications",
-    domainKo: "매장",
-    domainEn: "Store",
-    ctaKo: "심사하기",
-    ctaEn: "Review",
+    titleKey: "admin_queue_store_applications_title",
+    domainKey: "admin_queue_store_applications_domain",
+    ctaKey: "admin_queue_store_applications_cta",
     group: "stores",
   },
   {
@@ -430,12 +398,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: "/admin/store-inquiries?status=open",
     sidebarMenuKeys: [],
-    titleKo: "매장 문의 (사장님 답변 대기)",
-    titleEn: "Store inquiries (owner to answer)",
-    domainKo: "매장",
-    domainEn: "Store",
-    ctaKo: "보기",
-    ctaEn: "View",
+    titleKey: "admin_queue_store_inquiry_open_title",
+    domainKey: "admin_queue_store_inquiry_open_domain",
+    ctaKey: "admin_queue_store_inquiry_open_cta",
     group: "stores",
   },
   {
@@ -450,12 +415,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: "business",
     listHref: null,
     sidebarMenuKeys: [],
-    titleKo: "레거시 매장 포인트 충전 (보관)",
-    titleEn: "Legacy store point charges (archive)",
-    domainKo: "재무",
-    domainEn: "Finance",
-    ctaKo: "",
-    ctaEn: "",
+    titleKey: "admin_queue_store_charges_title",
+    domainKey: "admin_queue_store_charges_domain",
+    ctaKey: null,
     group: "finance",
   },
   {
@@ -470,12 +432,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: null,
     sidebarMenuKeys: [],
-    titleKo: "레거시 회원 문의 (보관)",
-    titleEn: "Legacy member inquiries (archive)",
-    domainKo: "고객지원",
-    domainEn: "Support",
-    ctaKo: "",
-    ctaEn: "",
+    titleKey: "admin_queue_member_inquiry_open_title",
+    domainKey: "admin_queue_member_inquiry_open_domain",
+    ctaKey: null,
     group: "support",
   },
   {
@@ -490,12 +449,9 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     requiredPermission: null,
     listHref: null,
     sidebarMenuKeys: [],
-    titleKo: "레거시 플랫폼 문의 (보관)",
-    titleEn: "Legacy platform inquiries (archive)",
-    domainKo: "고객지원",
-    domainEn: "Support",
-    ctaKo: "",
-    ctaEn: "",
+    titleKey: "admin_queue_platform_inquiry_open_title",
+    domainKey: "admin_queue_platform_inquiry_open_domain",
+    ctaKey: null,
     group: "support",
   },
 ];

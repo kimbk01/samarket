@@ -124,11 +124,11 @@ function bestMatchLength(currentPath: string, menuPath: string): number {
   return score;
 }
 
-/** First non-pending leaf path under a workspace (fallback: workspace.path). */
+/** First leaf path under a workspace (fallback: workspace.path). */
 export function resolveWorkspaceRootPath(item: AdminMenuItem): string {
   function firstLeaf(nodes: AdminMenuItem[]): string | null {
     for (const node of nodes) {
-      if (node.path && !node.pendingRoute) {
+      if (node.path) {
         const base = normalizePath(node.path);
         // Prefer non-hash overview roots when available
         if (!node.path.includes("#")) return base;
@@ -140,7 +140,7 @@ export function resolveWorkspaceRootPath(item: AdminMenuItem): string {
     }
     // hash-only fallback
     for (const node of nodes) {
-      if (node.path && !node.pendingRoute) return normalizePath(node.path);
+      if (node.path) return normalizePath(node.path);
       if (node.children?.length) {
         const nested = firstLeaf(node.children);
         if (nested) return nested;
@@ -305,7 +305,7 @@ export function resolveAdminBreadcrumb(
     crumbs.push({
       key: node.key,
       titleKey: node.titleKey,
-      path: node.path && !node.pendingRoute ? normalizeMenuPath(node.path) : undefined,
+      path: node.path ? normalizeMenuPath(node.path) : undefined,
     });
   }
   return crumbs;

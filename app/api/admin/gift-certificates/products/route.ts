@@ -12,6 +12,8 @@ import {
 import { evaluateGiftProductCustomerPurchaseEligibility } from "@/lib/gift-certificate/gift-product-customer-catalog";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
 import { recordGiftAdminEvent } from "@/lib/gift-certificate/record-gift-admin-event";
+import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
+import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,12 +26,18 @@ function n(v: unknown): number {
   return Math.trunc(Number(v) || 0);
 }
 
-/** GET+POST /api/admin/gift-certificates/products */
+/**
+ * GET+POST /api/admin/gift-certificates/products
+ * 플랫폼 감사 v3 §3-4: GET = 서버 쪽 넘김(`page`·`size`) · 검색(`q` = 상품명·매장 이름) ·
+ * 상태(`status` = active|paused|archived) · 전체 건수. 상품별 발급·잔액·사용 합계는 상한 없이 그 쪽 상품 전부를 센다.
+ */
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
 
   const url = new URL(req.url);
+  const page = parseAdminGiftListPage(url.searchParams);
+  const statusParam = (url.searchParams.get("status") ?? "").trim().toLowerCase();
   const storeId = url.searchParams.get("storeId")?.trim() || "";
   const scopeParam = (url.searchParams.get("scope") || url.searchParams.get("giftScope") || "ALL")
     .trim()
@@ -38,18 +46,30 @@ export async function GET(req: NextRequest) {
   let q = gate.sb
     .from(GIFT_TABLES.products)
     .select(
-      "id, store_id, gift_scope, creation_source, application_id, title, face_value, purchase_price, platform_fee_rate, discount_funding_party, platform_funded_units, merchant_funded_units, transferable, sales_starts_at, sales_ends_at, active, archived_at, mall_visible, image_url, issued_count, max_issuance, created_at, updated_at, stores(store_name)"
+      "id, store_id, gift_scope, creation_source, application_id, title, face_value, purchase_price, platform_fee_rate, discount_funding_party, platform_funded_units, merchant_funded_units, transferable, sales_starts_at, sales_ends_at, active, archived_at, mall_visible, image_url, issued_count, max_issuance, created_at, updated_at, stores(store_name)",
+      { count: "exact" }
     )
     .order("created_at", { ascending: false })
-    .limit(200);
+    .range(page.from, page.to);
   if (storeId) q = q.eq("store_id", storeId);
   if (scopeParam === "STORE" || scopeParam === "PLATFORM") {
     q = q.eq("gift_scope", scopeParam);
   }
+  if (statusParam === "active") q = q.eq("active", true).is("archived_at", null);
+  else if (statusParam === "paused") q = q.eq("active", false).is("archived_at", null);
+  else if (statusParam === "archived") q = q.not("archived_at", "is", null);
+  if (page.q) {
+    const like = adminGiftIlikePattern(page.q);
+    const { data: storeHits } = await gate.sb.from("stores").select("id").ilike("store_name", like).limit(200);
+    const storeIds = ((storeHits ?? []) as { id?: string }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+    q = storeIds.length
+      ? q.or(`title.ilike.${like},store_id.in.(${storeIds.join(",")})`)
+      : q.ilike("title", like);
+  }
 
-  const { data, error } = await q;
+  const { data, error, count } = await q;
   if (error) {
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
   }
 
   const productsRaw = (data ?? []) as Record<string, unknown>[];
@@ -59,11 +79,16 @@ export async function GET(req: NextRequest) {
   const redeemedByStore = new Map<string, Map<string, { gross: number; fee: number; net: number }>>();
 
   if (productIds.length) {
-    const { data: instances } = await gate.sb
-      .from(GIFT_TABLES.instances)
-      .select("id, product_id, remaining_balance, status")
-      .in("product_id", productIds)
-      .limit(5000);
+    const instancesRead = await adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
+      gate.sb
+        .from(GIFT_TABLES.instances)
+        .select("id, product_id, remaining_balance, status")
+        .in("product_id", productIds)
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+    if (!instancesRead.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
+    const instances = instancesRead.rows;
     const instanceIds: string[] = [];
     const productByInstance = new Map<string, string>();
     for (const raw of instances ?? []) {
@@ -81,11 +106,16 @@ export async function GET(req: NextRequest) {
       productByInstance.set(iid, pid);
     }
     if (instanceIds.length) {
-      const { data: redemptions } = await gate.sb
-        .from(GIFT_TABLES.redemptions)
-        .select("instance_id, store_id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed")
-        .in("instance_id", instanceIds.slice(0, 2000))
-        .limit(5000);
+      const redemptionsRead = await adminGiftFetchByIds<Record<string, unknown>>(instanceIds, (batch, from, to) =>
+        gate.sb
+          .from(GIFT_TABLES.redemptions)
+          .select("id, instance_id, store_id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed")
+          .in("instance_id", batch)
+          .order("id", { ascending: true })
+          .range(from, to)
+      );
+      if (!redemptionsRead.ok) return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
+      const redemptions = redemptionsRead.rows;
       for (const raw of redemptions ?? []) {
         const r = raw as Record<string, unknown>;
         if (r.reversed === true) continue;
@@ -119,7 +149,7 @@ export async function GET(req: NextRequest) {
     const { data: stores } = await gate.sb
       .from("stores")
       .select("id, store_name")
-      .in("id", [...storeIdsForNames].slice(0, 500));
+      .in("id", [...storeIdsForNames]);
     for (const raw of stores ?? []) {
       const r = raw as Record<string, unknown>;
       storeNameById.set(s(r.id), s(r.store_name));
@@ -188,7 +218,7 @@ export async function GET(req: NextRequest) {
     };
   });
 
-  return NextResponse.json({ ok: true, products });
+  return NextResponse.json({ ok: true, products, total: count ?? products.length, page: page.page, size: page.size });
 }
 
 export async function POST(req: NextRequest) {

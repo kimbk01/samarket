@@ -11,7 +11,7 @@
  *   (`accountSuspended` = `/api/admin/me` · 최고관리자 제외). 최종 판정은 서버 가드.
  *
  * R2 정렬(Owner 승인 2026-10-30): 같은 업무 = 모든 진입점에서 같은 서버 권한 키. 예외로 화면이 조회 API 보다 강한 곳
- * (IA-06 최고관리자 메뉴 화면: /admin/system·runtime-health·delivery-release-gate·feed-emergency·memo)은 메뉴 노출과 맞춘다.
+ * (IA-06 최고관리자 메뉴 화면: runtime-health·delivery-release-gate·system/data-reset)은 메뉴 노출과 맞춘다.
  *
  * 규칙은 위에서부터 첫 일치가 이긴다(구체적인 경로를 먼저). 접두사 일치는 경로 조각 경계 기준
  * (`/admin/ops-knowledge` 는 `/admin/ops-knowledge-graph` 와 일치하지 않음). `query` 가 있으면 쿼리 값도 같아야 한다.
@@ -73,35 +73,6 @@ const perm = (key: AdminPermissionKey): AdminRouteRequirement => ({ kind: "permi
 const community = (area: CommunityAdminArea): AdminRouteRequirement => ({ kind: "domain", guard: "community", area });
 const chat = (scope: AdminChatAccessScope): AdminRouteRequirement => ({ kind: "domain", guard: "chat", scope });
 
-/** 내부 운영 도구 (F0: API `requireSuperAdmin` · 세그먼트 `layout.tsx` 의 `SuperAdminOnlyPageGate`). */
-export const ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS = [
-  "/admin/ops-benchmarks",
-  "/admin/ops-board",
-  "/admin/ops-docs",
-  "/admin/ops-knowledge",
-  "/admin/ops-knowledge-graph",
-  "/admin/ops-learning",
-  "/admin/ops-maturity",
-  "/admin/ops-routines",
-  "/admin/ops-runbooks",
-  "/admin/qa-board",
-  "/admin/product-backlog",
-  "/admin/dev-sprints",
-  "/admin/release-notes",
-  "/admin/release-archive",
-  "/admin/production-migration",
-  "/admin/backup",
-  "/admin/dr",
-  "/admin/automation",
-  "/admin/launch-readiness",
-  "/admin/launch-week",
-  "/admin/security",
-  "/admin/performance",
-  "/admin/usage",
-  // IA-06: 「내부 도구」(최고관리자 전용 메뉴) 소속 — 세그먼트 layout 의 SuperAdminOnlyPageGate 로 서버에서도 막는다
-  "/admin/memo",
-] as const;
-
 /** 활성 관리자 전원 — 조회 API 가 `requireAdminApiUser`·`isRouteAdmin`·`requireAdminApiActor` 인 화면. */
 const ANY_ADMIN_PREFIXES = [
   "/admin/advertising",
@@ -128,14 +99,6 @@ const ANY_ADMIN_PREFIXES = [
   "/admin/order-notifications",
   "/admin/platform-promotion",
   "/admin/promoted-items",
-  "/admin/recommendation-analytics",
-  "/admin/recommendation-automation",
-  "/admin/recommendation-deployments",
-  "/admin/recommendation-experiments",
-  "/admin/recommendation-monitoring",
-  "/admin/recommendation-reports",
-  "/admin/store-coupon-control",
-  "/admin/store-discovery",
   "/admin/store-inquiries",
   "/admin/store-payment-events",
   "/admin/store-products",
@@ -147,12 +110,8 @@ const ANY_ADMIN_PREFIXES = [
 export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin", exact: true, requirement: ANY },
 
-  // ── 플랫폼 시스템 · 내부 도구
-  ...ADMIN_SUPER_ADMIN_INTERNAL_TOOL_PATHS.map((path): AdminRouteAccessRule => ({ path, requirement: SUPER })),
+  // ── 플랫폼 시스템 (감사 v3 2026-12-02: 내부 도구 24·옛 시스템 상태·긴급 조치 화면은 코드 삭제)
   { path: "/admin/system/data-reset", requirement: SUPER },
-  // IA-06: 최고관리자 전용 메뉴 화면 — 화면 자체를 최고관리자로 (쓰기 API 는 이미 requireSuperAdmin)
-  { path: "/admin/system", requirement: SUPER },
-  { path: "/admin/feed-emergency", requirement: SUPER },
   /** Apple 인앱 결제 검토 — 지급 재처리·환불 회수 (API = requireSuperAdmin) */
   { path: "/admin/apple-iap", requirement: SUPER },
   { path: "/admin/runtime-health", requirement: SUPER },
@@ -162,6 +121,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // ── 회원 · 신고 · 설정
   // 휴대폰 인증 운영 — 조회·갱신 API `users/phone-verification/ops*` = requireAdminPermission("settings")
   { path: "/admin/users/phone-verification", requirement: perm("settings") },
+  // 감사 v3 결정 3 (2026-12-02): CREW REP 정책 안내 — 읽기 전용 · 모든 관리자 (옛 설정관리 탭과 같은 범위)
+  { path: "/admin/users/crew-rep-policy", requirement: ANY },
   { path: "/admin/users", requirement: perm("users") },
   { path: "/admin/push-devices", requirement: perm("users") },
   // 관리자 계정·권한 (F3) — 조회 `staff/memberships` · 변경 `staff`·`users/[id]/privilege` 모두 requireSuperAdmin
@@ -186,9 +147,10 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // API: startup-config PUT·upload-image /
   //      main-bottom-nav PUT·DELETE / app-business-info POST·[id] PATCH = requireAdminPermission("settings")
   { path: "/admin/settings/startup-config", requirement: ANY, action: perm("settings") },
-  // 광고 SSOT §4 (Owner 「설계안대로 진행」 2026-11-07): 인트로·시작 화면은 광고 메뉴 안의 기능 → 쓰기 = ads 키.
-  // API: os-launch PUT·logo / launch-intro PUT·DELETE·publish·state·upload = requireAdminPermission("ads")
-  { path: "/admin/platform-promotion/os-start", requirement: ANY, action: perm("ads") },
+  // 플랫폼 감사 v3 §3-7 · 결정 2 (Owner 「권장안대로 진행」 2026-12-02): OS 시작 화면·첫 진입 화면 한 화면 = settings 키 하나.
+  // API: os-launch PUT·logo = requireAdminPermission("settings") · startup-config PUT = settings
+  { path: "/admin/platform-promotion/os-start", requirement: ANY, action: perm("settings") },
+  // 인트로 = 광고 종류 (광고 SSOT §4) — API launch-intro PUT·DELETE·publish·state·upload = requireAdminPermission("ads")
   { path: "/admin/platform-promotion/intro", requirement: ANY, action: perm("ads") },
   // 앱 진입 어드민 v3 §B 「한눈에 보기」: 조회 전용 (GET /api/admin/app-entry/overview = requireAdminApiUser) · 쓰기 없음
   { path: "/admin/platform-promotion/entry", requirement: ANY },
@@ -196,6 +158,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // 홈 구성 (Owner 「구현 시작」 2026-11-09): 조회 전원 · 저장 = settings (API PUT /api/admin/home-layout)
   { path: "/admin/menus/home-layout", requirement: ANY, action: perm("settings") },
   { path: "/admin/app/business", requirement: ANY, action: perm("settings") },
+  // 플랫폼 감사 v3 §3-10: 회원 공지 쓰기·숨기기·보관·삭제 = settings (API app-notices POST·PATCH·DELETE, 사장님 대상은 business)
+  { path: "/admin/app/notices", requirement: ANY, action: perm("settings") },
   { path: "/admin/settings", requirement: ANY },
   { path: "/admin/app/legal/member-consents", requirement: perm("users") },
   { path: "/admin/app/legal", requirement: ANY, action: perm("settings") },
@@ -211,6 +175,9 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // ── 정산·재무 (business 키)
   { path: "/admin/finance", requirement: perm("business") },
   { path: "/admin/gift-certificates", requirement: perm("business") },
+  // 플랫폼 감사 v3 §3-3·3-5: 쿠폰 운영·기획 프로모션 — 조회 전원 · 승인·발행·등록·노출 중지 = business (API 가드와 같음)
+  { path: "/admin/store-coupon-control", requirement: ANY, action: perm("business") },
+  { path: "/admin/store-discovery", requirement: ANY, action: perm("business") },
   { path: "/admin/store-settlements", requirement: perm("business") },
   // v4 W1 API-07 — 배달 주문 관리(목록·상세·이력·내보내기 = 구매자 연락처·주소 PII) 조회 API = business 키.
   { path: "/admin/store-orders", requirement: perm("business") },

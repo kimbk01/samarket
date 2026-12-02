@@ -174,13 +174,16 @@ describe("Phase 3 — Popup 4-presentation operational clarity", () => {
     expect(detail).toContain("creativeMode !== \"artwork\"");
   });
 
-  it("Dist panel shows draft notice + Popup management deep-link", () => {
+  // 플랫폼 감사 v3 §3-1 (Owner 「권장안대로 진행」 2026-12-02): 이벤트 노출 설정은 팝업을 편집하지 않는다 — 광고·배너 링크만
+  it("Dist panel does not edit popups — link to the ads console popup screen only", () => {
     const dist = read(
       "components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx"
     );
-    expect(dist).toContain("distributionPopupLifecycleNotice");
-    expect(dist).toContain("data-admin-popup-dist-draft-notice");
-    expect(dist).toContain("data-admin-popup-dist-manage-link");
+    expect(dist).toContain('data-admin-event-popup-readonly="1"');
+    expect(dist).toContain("data-admin-event-popup-console");
+    expect(dist).toContain("/admin/advertising/ads?group=popup");
+    expect(dist).toContain('onlyChannels: ["banner", "push", "bell"]');
+    expect(dist).not.toContain("data-admin-popup-presentation-selector");
     expect(dist).not.toMatch(/auto.?activat/i);
   });
 

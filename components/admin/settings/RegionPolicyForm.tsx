@@ -33,7 +33,6 @@ export function RegionPolicyForm({ values, onChange }: RegionPolicyFormProps) {
 
   return (
     <div className="space-y-4">
-      <p className="sam-text-body-secondary text-sam-muted">{t("admin_settings_region_intro")}</p>
       <div>
         <label
           htmlFor="tradeRadiusOptionsKm"

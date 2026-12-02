@@ -118,6 +118,7 @@ export function StoresHomePrimaryStoreRowListSection({
                 badgeMode,
                 benefitLineMode,
                 maps,
+                isSampleStore: store.isSampleStore === true,
                 labels,
               });
               return presentation === "store_teaser_horizontal" ?

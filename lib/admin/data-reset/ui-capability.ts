@@ -12,7 +12,7 @@ import {
   DATA_RESET_PRODUCTION_ENABLE_MATRIX,
 } from "@/lib/admin/data-reset/production-enable-policy";
 import type { DataResetDomain, DataResetScope } from "@/lib/admin/data-reset/types";
-import { translate } from "@/lib/i18n/messages";
+import type { MessageKey } from "@/lib/i18n/message-key";
 
 export type DataResetUiExecutePosture =
   | "available_when_execute_opt_in"
@@ -28,8 +28,8 @@ export type DataResetUiCapability = {
   /** Preview API may still run; UI should not imply execute readiness. */
   previewAllowed: boolean;
   executePosture: DataResetUiExecutePosture;
-  reasonKo: string;
-  reasonEn: string;
+  /** 운영자 안내 문구 카탈로그 키 (감사 v3 6-5 — 언어별 짝 대신 키) */
+  reasonKey: MessageKey;
 };
 
 function matrixDecision(input: {
@@ -76,8 +76,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "preview_only",
-      reasonKo: "재무 Hard Reset은 미리보기만 가능합니다. 실행은 차단되어 있습니다.",
-      reasonEn: "Finance hard reset is preview-only. Execute remains blocked.",
+      reasonKey: "admin_data_reset_reason_finance_preview_only",
     };
   }
 
@@ -89,8 +88,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "blocked",
-      reasonKo: "계정 삭제(Auth purge)는 초기화에서 제외되어 있습니다.",
-      reasonEn: "Auth account purge is excluded from Data Reset.",
+      reasonKey: "admin_data_reset_reason_account_delete_excluded",
     };
   }
 
@@ -102,8 +100,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "blocked",
-      reasonKo: translate("ko", "admin_data_reset_reauth_required"),
-      reasonEn: translate("en", "admin_data_reset_reauth_required"),
+      reasonKey: "admin_data_reset_reauth_required",
     };
   }
 
@@ -112,8 +109,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "blocked",
-      reasonKo: "현재 운영 환경에서는 이 범위의 초기화를 사용할 수 없습니다.",
-      reasonEn: "This reset scope is unavailable in the production environment.",
+      reasonKey: "admin_data_reset_reason_unavailable_production",
     };
   }
 
@@ -122,8 +118,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "available_when_execute_opt_in",
-      reasonKo: translate("ko", "admin_data_reset_full_reset_high_risk"),
-      reasonEn: translate("en", "admin_data_reset_full_reset_high_risk"),
+      reasonKey: "admin_data_reset_full_reset_high_risk",
     };
   }
 
@@ -132,8 +127,7 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "available_when_execute_opt_in",
-      reasonKo: translate("ko", "admin_data_reset_all_scope_live_data"),
-      reasonEn: translate("en", "admin_data_reset_all_scope_live_data"),
+      reasonKey: "admin_data_reset_all_scope_live_data",
     };
   }
 
@@ -147,16 +141,14 @@ export function resolveDataResetUiCapability(input: {
     return {
       ...base,
       executePosture: "blocked",
-      reasonKo: "현재 운영 환경에서는 이 범위의 초기화를 사용할 수 없습니다.",
-      reasonEn: "This reset scope is unavailable in the production environment.",
+      reasonKey: "admin_data_reset_reason_unavailable_production",
     };
   }
 
   return {
     ...base,
     executePosture: "available_when_execute_opt_in",
-    reasonKo: "Production 실행은 기본 비활성입니다. 명시적 운영 옵트인이 있을 때만 실행할 수 있습니다.",
-    reasonEn: "Production execute is off by default. Explicit operational opt-in is required.",
+    reasonKey: "admin_data_reset_reason_production_locked",
   };
 }
 

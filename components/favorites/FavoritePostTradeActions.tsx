@@ -23,6 +23,7 @@ import { getAppSettings } from "@/lib/app-settings";
 import { formatPrice } from "@/lib/utils/format";
 import { POST_DETAIL_SELLER_ANCHOR_ID } from "@/lib/posts/post-detail-anchors";
 import { shouldBlockNewItemChatForBuyer } from "@/lib/trade/reserved-item-chat";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 
 const BTN_SECONDARY =
   "inline-flex min-h-[40px] w-full min-w-0 items-center justify-center truncate whitespace-nowrap rounded-ui-rect border border-sam-border bg-sam-surface px-3 sam-text-body-secondary font-medium text-sam-fg hover:bg-sam-app active:bg-sam-surface-muted";
@@ -235,7 +236,7 @@ export function FavoritePostTradeActions({ post }: { post: FavoritedPost }) {
       setChatError(t("ui_fav_err_sold_no_chat"));
       return;
     }
-    const defaultCurrency = resolveTradePostCurrency(post.meta, getAppSettings().defaultCurrency || "KRW");
+    const defaultCurrency = resolveTradePostCurrency(post.meta, getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency);
     const imgArr = Array.isArray(post.images)
       ? post.images.filter((s): s is string => typeof s === "string")
       : [];

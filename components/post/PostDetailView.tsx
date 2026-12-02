@@ -42,6 +42,7 @@ import { getCurrentUserIdForDb } from "@/lib/auth/get-current-user";
 import { TEST_AUTH_CHANGED_EVENT } from "@/lib/auth/test-auth-store";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getAppSettings } from "@/lib/app-settings";
+import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 import { resolveJobDetailDirection } from "@/lib/jobs/resolve-job-detail-direction";
 import { JobDetailHeader, JobDetailTypeStatusChips } from "@/components/jobs/JobDetailHeader";
 import { JobDetailContextNote } from "@/components/jobs/JobDetailContextNote";
@@ -354,7 +355,7 @@ export function PostDetailView({
   const allowChatAfterSold = appSettings.allowChatAfterSold === true;
   const reportEnabled = appSettings.reportEnabled !== false;
   /** 이 글 가격 통화 = 저장값(meta.currency) → 없으면 앱 기본 (한국 주소 지원 3단계) */
-  const defaultCurrency = resolveTradePostCurrency(post.meta, appSettings.defaultCurrency || "KRW");
+  const defaultCurrency = resolveTradePostCurrency(post.meta, appSettings.defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency);
 
   const tradeListingOwnerUserId = useMemo(
     () => postTradeListingOwnerUserId(post as unknown as Record<string, unknown>),

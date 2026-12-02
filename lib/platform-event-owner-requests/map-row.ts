@@ -8,6 +8,8 @@ export type PlatformEventOwnerRequestDbRow = {
   id: string;
   owner_user_id: string;
   store_id: string;
+  /** 표 열 아님 — 어드민 조회가 `stores.store_name` 을 붙여 넘긴다 */
+  store_name?: string | null;
   request_status: string;
   title: string;
   subtitle: string | null;
@@ -43,6 +45,7 @@ export function mapPlatformEventOwnerRequestDbRow(
     id: String(row.id),
     ownerUserId: String(row.owner_user_id),
     storeId: String(row.store_id),
+    storeName: row.store_name ? String(row.store_name) : null,
     requestStatus: row.request_status as PlatformEventOwnerRequestStatus,
     title: String(row.title ?? ""),
     subtitle: row.subtitle ? String(row.subtitle) : null,

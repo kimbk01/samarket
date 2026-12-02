@@ -146,8 +146,8 @@ function queueMetric(category: AdminActionQueueCategory, label?: MessageKey): Ad
   const q = getAdminActionQueueCategoryDef(category);
   return {
     id: `queue.${category}`,
-    labelKo: label ? translate("ko", label) : q.titleKo,
-    labelEn: label ? translate("en", label) : q.titleEn,
+    labelKo: translate("ko", label ?? q.titleKey),
+    labelEn: translate("en", label ?? q.titleKey),
     domain: "platform",
     source: "queue",
     sourceDetail: `admin_action_queue.${category} (${q.sources.join(", ")})`,
@@ -335,7 +335,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     href: "/admin#action-center",
   },
   // 이동 화면 개수와 같은 것만 (감사 2026-10-20: 입점·수수료 검토·고객지원·주문 운영 예외)
-  // 대시보드는 이동 화면 함수로 센 값을 처리 대기 항목에도 쓴다 (load-admin-dashboard-sources `alignQueueWithDestinations`).
+  // 대시보드 처리 대기 숫자 = 종(admin-bell)과 같은 원장 값 (감사 v3 6-1 — 줄별로 바꿔 쓰지 않음).
   {
     ...queueMetric("store_applications", "admin_metric_queue_store_applications"),
     sourceDetail: "applyStoreApprovalStatusFilter(actionable) = /api/admin/stores?status=actionable total",

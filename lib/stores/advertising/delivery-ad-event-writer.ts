@@ -182,7 +182,8 @@ export async function recordDeliveryAdClickFromToken(
     p_placement_index: p.placementIndex,
     p_viewer_session_hash: input.viewerSessionHash,
     p_destination_type: p.destinationType,
-    p_destination_id: p.destinationId,
+    // 매장 없는 배너(internal_path) = 목적지 id 없음 → null (예전: 빈 문자열을 uuid 인자에 넣어 함수 호출이 실패)
+    p_destination_id: p.destinationId || null,
     p_attribution_bridge_key: bridge,
     p_occurred_at: input.occurredAtIso ?? new Date().toISOString(),
   });

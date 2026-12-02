@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import type { MessageKey } from "@/lib/i18n/messages";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { AdminPlatformEventDistributionPanel } from "@/components/admin/platform-events/AdminPlatformEventDistributionPanel";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
@@ -20,6 +20,8 @@ import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-loa
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel, type AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import { promotionAdminActionLabel } from "@/lib/admin/promotion-operation-actions";
+import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import {
   formatPromotionAdminSchedule,
   promotionOperatorStatusLabel,
@@ -46,11 +48,8 @@ import {
   adminManilaInputToIso,
 } from "@/lib/admin/operator-ux/admin-manila-datetime-input";
 import { PLATFORM_EVENT_CATEGORY_MAX } from "@/lib/platform-events/types";
-import { catalogPair } from "@/lib/i18n/catalog-pair";
 
 type Props = { eventId: string | null };
-
-type PreviewTab = "event" | "popup" | "banner";
 
 type SectionKind = PlatformEventSection["type"];
 
@@ -103,13 +102,13 @@ const LIFECYCLE_CONFIRM: Record<
   },
 };
 
-const CTA_TYPE_OPTIONS = [
-  { value: "internal_page", ko: "앱 내부 페이지", en: "In-app page" },
-  { value: "store", ko: "매장", en: "Store" },
-  { value: "trade_listing", ko: "중고거래 상품", en: "Trade listing" },
-  { value: "community_post", ko: "커뮤니티 게시물", en: "Community post" },
-  { value: "external_url", ko: "외부 URL", en: "External URL" },
-] as const;
+const CTA_TYPE_OPTIONS: readonly { value: string; key: MessageKey }[] = [
+  { value: "internal_page", key: "admin_pv3_event_cta_internal_page" },
+  { value: "store", key: "admin_pv3_event_cta_store" },
+  { value: "trade_listing", key: "admin_pv3_event_cta_trade_listing" },
+  { value: "community_post", key: "admin_pv3_event_cta_community_post" },
+  { value: "external_url", key: "admin_pv3_event_cta_external_url" },
+];
 
 async function uploadEventImage(
   kind: "hero" | "section",
@@ -171,7 +170,7 @@ function emptyDraft(): PlatformEventRow {
 function ctaTypeLabel(ctaType: string | null | undefined, lang: "ko" | "en"): string {
   const hit = CTA_TYPE_OPTIONS.find((o) => o.value === ctaType);
   if (!hit) return ctaType || "—";
-  return lang === "en" ? hit.en : hit.ko;
+  return translate(lang, hit.key);
 }
 
 /**
@@ -197,7 +196,6 @@ export function AdminPlatformEventEditorClient({
   /** 수정 화면 원본 불러오기 실패 — 표준 오류 상태 + [새로고침] (저장 오류 `error` 와 분리) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [previewTab, setPreviewTab] = useState<PreviewTab>("event");
 
   const [sections, setSections] = useState<PlatformEventSection[]>([]);
   const [newSectionKind, setNewSectionKind] = useState<SectionKind>("text");
@@ -255,7 +253,6 @@ export function AdminPlatformEventEditorClient({
     if (hash === "#distribution") {
       distributionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (hash === "#preview") {
-      setPreviewTab("event");
       previewRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [loading, isNew, draft.id]);
@@ -328,27 +325,20 @@ export function AdminPlatformEventEditorClient({
         externalUrl: draft.ctaExternalUrl,
       });
       if (!cta.ok) {
-        const msgByError: Record<string, { ko: string; en: string }> = {
-          destination_id_required: catalogPair(
+        const msgByError: Record<string, MessageKey> = {
+          destination_id_required:
             draft.ctaType === "store"
               ? "admin_platform_events_select_store"
               : draft.ctaType === "community_post"
                 ? "admin_platform_events_select_post"
                 : draft.ctaType === "trade_listing"
                   ? "admin_platform_events_select_trade_listing"
-                  : "admin_platform_events_set_destination"
-          ),
-          external_url_required: catalogPair("admin_external_url_is_required"),
-          internal_path_required: catalogPair("admin_please_set_an_in_app_page"),
+                  : "admin_platform_events_set_destination",
+          external_url_required: "admin_external_url_is_required",
+          internal_path_required: "admin_please_set_an_in_app_page",
         };
-        const mapped = msgByError[cta.error];
-        setError(
-          mapped
-            ? lang === "en"
-              ? mapped.en
-              : mapped.ko
-            : safeT("admin_platform_events_error_destination")
-        );
+        const mappedKey = msgByError[cta.error];
+        setError(mappedKey ? safeT(mappedKey) : safeT("admin_platform_events_error_destination"));
         return false;
       }
       // Scope B destination contract — what is saved is exactly what openDestination opens.
@@ -493,6 +483,52 @@ export function AdminPlatformEventEditorClient({
     },
     [save, lang, safeT]
   );
+
+  /** 플랫폼 감사 v3 §3-1: 삭제 = 초안(한 번도 게시 안 함)만 · L3 사유 + 제목 재입력 · 서버도 초안만 허용 */
+  // 재감사 보완 (2026-12-02): 사장님 신청에서 만든 초안은 지우지 않는다 (서버도 409)
+  const canDeleteDraft = !isNew && draft.status === "draft" && !draft.publishedAt && !draft.sourceOwnerRequestId;
+  const requestDelete = useCallback(async () => {
+    if (!eventId || isNew) return;
+    const ko = lang !== "en";
+    const confirmed = await confirmAdminAction({
+      action: "delete",
+      ko,
+      title: safeT("admin_pv3_event_delete_title"),
+      description: safeT("admin_pv3_event_delete_desc"),
+      confirmLabel: adminCta("delete", ko),
+      destructive: true,
+      retypeValue: draft.title.trim() || undefined,
+    });
+    if (!confirmed.ok) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/platform-events/${encodeURIComponent(eventId)}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: confirmed.reason ?? undefined }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setError(
+          json.error === "event_delete_draft_only"
+            ? safeT("admin_pv3_event_delete_draft_only")
+            : json.error === "event_delete_has_linked_channels"
+              ? safeT("admin_pv3_event_delete_linked")
+              : json.error === "event_delete_owner_request_draft"
+                ? safeT("admin_pv3_event_delete_owner_request")
+              : adminOperatorErrorMessage(json.error || "delete_failed", ko)
+        );
+        return;
+      }
+      router.replace("/admin/platform-events");
+    } catch {
+      setError(adminOperatorErrorMessage("delete_failed", ko));
+    } finally {
+      setSaving(false);
+    }
+  }, [eventId, isNew, lang, safeT, draft.title, router]);
 
   const onHeroUpload = useCallback(
     async (file: File | null) => {
@@ -646,6 +682,16 @@ export function AdminPlatformEventEditorClient({
       >
         {safeT("admin_event_editor_btn_archive")}
       </AdminActionButton>
+      {canDeleteDraft ? (
+        <AdminActionButton
+          variant="danger"
+          disabled={actionBlocked}
+          onClick={() => void requestDelete()}
+          data-admin-event-action="delete"
+        >
+          {adminCta("delete", lang !== "en")}
+        </AdminActionButton>
+      ) : null}
     </>
   );
 
@@ -984,7 +1030,7 @@ export function AdminPlatformEventEditorClient({
                     >
                       {CTA_TYPE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {lang === "en" ? opt.en : opt.ko}
+                          {translate(lang, opt.key)}
                         </option>
                       ))}
                     </select>
@@ -1073,7 +1119,7 @@ export function AdminPlatformEventEditorClient({
           >
             {CTA_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
-                {lang === "en" ? opt.en : opt.ko}
+                {translate(lang, opt.key)}
               </option>
             ))}
           </select>
@@ -1188,48 +1234,18 @@ export function AdminPlatformEventEditorClient({
         <h2 className={sectionTitleClass}>
           {safeT("admin_platform_events_section_preview")}
         </h2>
-        <div className="flex flex-wrap gap-2">
-          {(
-            [
-              {
-                id: "event" as const,
-                ko: "이벤트 페이지",
-                en: "Event page",
-              },
-              { id: "popup" as const, ko: "팝업", en: "Popup" },
-              { id: "banner" as const, ko: "배너", en: "Banner" },
-            ] as const
-          ).map((tab) => (
-            <AdminActionButton
-              key={tab.id}
-              variant={previewTab === tab.id ? "primary" : "secondary"}
-              onClick={() => setPreviewTab(tab.id)}
-            >
-              {lang === "en" ? tab.en : tab.ko}
-            </AdminActionButton>
-          ))}
-        </div>
+        {/* 플랫폼 감사 v3 §3-1: 미리보기 = 이벤트 페이지 하나 (팝업·배너는 광고·배너 화면에서 미리보기) */}
         <div className="rounded-ui-rect border border-sam-border bg-sam-surface-muted">
-          {previewTab === "event" ? (
-            <div className="max-h-[80vh] overflow-auto bg-sam-app">
-              {previewEvent.title ? (
-                <PlatformEventDetailContent
-                  event={previewEvent}
-                  language={language === "en" ? "en" : "ko"}
-                />
-              ) : (
-                <p className="p-4 text-sm text-sam-muted">—</p>
-              )}
-            </div>
-          ) : isNew ? (
-            <p className="p-4 text-sm text-sam-muted">
-              {safeT("admin_platform_events_preview_dist_after_save")}
-            </p>
-          ) : (
-            <p className="p-4 text-sm text-sam-muted">
-              {safeT("admin_platform_events_preview_use_dist_panel")}
-            </p>
-          )}
+          <div className="max-h-[80vh] overflow-auto bg-sam-app">
+            {previewEvent.title ? (
+              <PlatformEventDetailContent
+                event={previewEvent}
+                language={language === "en" ? "en" : "ko"}
+              />
+            ) : (
+              <p className="p-4 text-sm text-sam-muted">—</p>
+            )}
+          </div>
         </div>
       </section>
 

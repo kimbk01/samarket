@@ -28,9 +28,9 @@ const PAGE = 1000;
 const MAX_PAGES = 100;
 const DAY_MS = 24 * 60 * 60_000;
 
-type RollupRow = { bucket_hour: string; category: string; metric: string; event_count: number; value_count: number };
+export type RollupRow = { bucket_hour: string; category: string; metric: string; event_count: number; value_count: number };
 
-async function readRollupRows(sb: SupabaseClient, sinceIso: string): Promise<RollupRow[]> {
+export async function readRollupRows(sb: SupabaseClient, sinceIso: string): Promise<RollupRow[]> {
   const out: RollupRow[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const { data, error } = await sb

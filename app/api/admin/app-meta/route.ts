@@ -7,7 +7,7 @@ import { APP_META_KEYS, isAppMetaKey, normalizeAppMetaValue } from "@/lib/admin-
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** GET /api/admin/app-meta — 관리 키 4종의 현재 값 (없으면 빈 값) */
+/** GET /api/admin/app-meta — 관리 키 2종(Android 최소 버전·강제 업데이트)의 현재 값 (없으면 빈 값) */
 export async function GET(): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;

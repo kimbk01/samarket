@@ -404,7 +404,7 @@ export function AdminGiftInstanceDetailConsole({
           {safeT("gift_ops_field_buyer")}: {row.originalBuyerLabel || "—"}
         </p>
         <p>
-          {safeT("gift_ops_field_owner")}:{" "}
+          {safeT("gift_ops_field_holder")}:{" "}
           {row.currentOwnerLabel || "—"}
         </p>
         <p className="text-xs text-sam-muted">
@@ -494,7 +494,7 @@ export function AdminGiftInstanceDetailConsole({
             )}
             {(detail.recovery ?? []).length > 0 ? (
               <div className="mt-2">
-                <p className="text-xs font-semibold">Recovery</p>
+                <p className="text-xs font-semibold">{safeT("gift_ops_recovery_section")}</p>
                 <ul className="mt-1 space-y-1 text-xs">
                   {(detail.recovery ?? []).map((r) => (
                     <li key={r.id}>

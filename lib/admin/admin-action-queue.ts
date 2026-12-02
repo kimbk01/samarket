@@ -42,6 +42,7 @@ import {
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { resolveAdminOrderOpsPeriod } from "@/lib/admin/store-orders/admin-store-order-ops-contract";
 import { DELIVERY_BANNER_CREATIVE_READINESS } from "@/lib/stores/advertising/delivery-ad-banner-creative-readiness";
+import { OWNER_EVENT_PROMO_PENDING_STATUSES } from "@/lib/platform-event-owner-requests/types";
 
 export {
   ADMIN_ACTION_QUEUE_META,
@@ -92,8 +93,14 @@ const FEED_AD_SCAN_LIMIT = 2000;
  */
 export const DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES = ["open", "acknowledged", "muted"] as const;
 
-/** 배달 광고 처리 대기 = 허브 `view=actionable` 버킷 (admin_delivery_ad_campaign_index). */
-export const DELIVERY_AD_ACTIONABLE_BUCKETS = ["needs_creative", "review"] as const;
+/**
+ * 배달 광고 운영 · 팝업 승인 대기 = 승인 대기 화면과 같은 원장(admin_ads_ledger_rows)·같은 거름
+ * (status_tab pending · 삭제 제외). DB 20271202170000 · 감사 v3 6-1 · Owner 승인 2026-12-02.
+ */
+export const ADMIN_QUEUE_LEDGER_DELIVERY_KINDS = ["delivery_banner", "delivery_sponsored"] as const;
+export const ADMIN_QUEUE_LEDGER_POPUP_KIND = "popup_owner" as const;
+/** 사장님 이벤트 신청 처리 대기 = 목록 `?status=pending` 이 쓰는 같은 상수 (admin-review listAdmin…). */
+export const EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES = OWNER_EVENT_PROMO_PENDING_STATUSES;
 
 /** 커뮤니티 신고 목록이 다루는 대상 종류 (admin_community_report_groups_page 기본). */
 export const COMMUNITY_REPORT_LISTED_TARGET_TYPES = ["post", "comment", "user"] as const;
@@ -126,6 +133,8 @@ export type AdminActionQueueCounts = {
   settlements_actionable: number;
   coin_withdrawals: number;
   platform_popup_pending: number;
+  /** platform_event_owner_requests submitted|under_review */
+  event_owner_requests: number;
   partner_pending: number;
   /** community_messenger_reports received|reviewing (trade chat_room reports are owned by `reports`). */
   messenger_actionable: number;
@@ -166,6 +175,7 @@ export type AdminActionQueueCounts = {
     settlements_actionable: number;
     coin_withdrawals: number;
     platform_popup_pending: number;
+    event_owner_requests: number;
     partner_pending: number;
     messenger_actionable: number;
   };
@@ -260,30 +270,49 @@ type QueueRows = [
   CountRes,
   CountRes,
   CountRes,
+  CountRes,
 ];
 
 type FeedRowsRes = { data: unknown[] | null; error: QueryError };
 
 /**
- * 표별 예비 경로의 배달 광고 처리 대기 — 허브 `view=actionable` 과 같은 index 함수 행을 받아 버킷으로 센다
- * (캠페인 수 규모 · 2026-11-24 운영 85행). 행이 배열이 아니면 확인 불가.
+ * 표별 예비 경로(RPC 실패 때만)의 배달 광고 운영 · 팝업 승인 대기 — 승인 대기 화면과 같은 원장 함수를 1회 불러
+ * 두 숫자를 함께 센다 (RPC 블록과 같은 거름). 행이 배열이 아니면 둘 다 확인 불가.
  */
-async function countDeliveryAdActionableLegacy(sb: SupabaseClient<any>): Promise<CountRes> {
-  if (typeof (sb as { rpc?: unknown }).rpc !== "function") return NOT_CONFIGURED;
+async function countLedgerPendingLegacy(sb: SupabaseClient<any>): Promise<[CountRes, CountRes]> {
+  const fail = (error: QueryError): [CountRes, CountRes] => [
+    { count: null, error },
+    { count: null, error },
+  ];
+  if (typeof (sb as { rpc?: unknown }).rpc !== "function") return [NOT_CONFIGURED, NOT_CONFIGURED];
   try {
     const rpc = (sb as unknown as {
       rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data?: unknown; error?: QueryError }>;
     }).rpc.bind(sb);
-    const res = await rpc("admin_delivery_ad_campaign_index", {
+    const res = await rpc("admin_ads_ledger_rows", {
+      p_popup_winner_ids: [] as string[],
       p_pending_asset: DELIVERY_BANNER_CREATIVE_READINESS.pendingAssetPath,
+      p_now: new Date().toISOString(),
+      p_include_deleted: true,
     });
-    if (res.error) return { count: null, error: res.error };
-    if (!Array.isArray(res.data)) return { count: null, error: { message: "delivery_ad_index_unavailable" } };
-    const buckets: readonly string[] = DELIVERY_AD_ACTIONABLE_BUCKETS;
-    const n = res.data.filter((row) => buckets.includes(String((row as { list_bucket?: unknown }).list_bucket ?? ""))).length;
-    return { count: n, error: null };
+    if (res.error) return fail(res.error);
+    if (!Array.isArray(res.data)) return fail({ message: "ads_ledger_unavailable" });
+    const deliveryKinds: readonly string[] = ADMIN_QUEUE_LEDGER_DELIVERY_KINDS;
+    let delivery = 0;
+    let popup = 0;
+    for (const row of res.data) {
+      const r = row as { kind?: unknown; status_tab?: unknown; deleted?: unknown };
+      if (r.status_tab !== "pending" || r.deleted === true) continue;
+      const kind = String(r.kind ?? "");
+      if (deliveryKinds.includes(kind)) delivery += 1;
+      else if (kind === ADMIN_QUEUE_LEDGER_POPUP_KIND) popup += 1;
+    }
+    return [
+      { count: delivery, error: null },
+      { count: popup, error: null },
+    ];
   } catch {
-    return { count: null, error: { message: "delivery_ad_index_unavailable" } };
+    return fail({ message: "ads_ledger_unavailable" });
   }
 }
 
@@ -293,6 +322,7 @@ async function loadAdminActionQueueRowsLegacy(
   notesSb: SupabaseClient<any> | null
 ): Promise<QueueRows> {
   const head = { count: "exact" as const, head: true };
+  const ledgerPending = storesSb ? countLedgerPendingLegacy(storesSb) : null;
   return (await Promise.all([
     storesSb
       ? storesSb
@@ -354,9 +384,7 @@ async function loadAdminActionQueueRowsLegacy(
           "sample"
         )
       : NOT_CONFIGURED,
-    storesSb
-      ? countDeliveryAdActionableLegacy(storesSb)
-      : NOT_CONFIGURED,
+    ledgerPending ? ledgerPending.then(([delivery]) => delivery) : NOT_CONFIGURED,
     storesSb
       ? storesSb
           .from("store_orders")
@@ -373,12 +401,7 @@ async function loadAdminActionQueueRowsLegacy(
     storesSb
       ? storesSb.from("coin_withdrawal_requests").select("id", head).eq("status", "REQUESTED")
       : NOT_CONFIGURED,
-    storesSb
-      ? storesSb
-          .from("platform_popup_owner_requests")
-          .select("id", head)
-          .in("request_status", ["submitted", "under_review"])
-      : NOT_CONFIGURED,
+    ledgerPending ? ledgerPending.then(([, popup]) => popup) : NOT_CONFIGURED,
     storesSb
       ? storesSb
           .from("delivery_ad_partner_memberships")
@@ -390,6 +413,12 @@ async function loadAdminActionQueueRowsLegacy(
           .from("community_messenger_reports")
           .select("id", head)
           .in("status", ["received", "reviewing"])
+      : NOT_CONFIGURED,
+    storesSb
+      ? storesSb
+          .from("platform_event_owner_requests")
+          .select("id", head)
+          .in("request_status", [...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES])
       : NOT_CONFIGURED,
   ])) as unknown as QueueRows;
 }
@@ -415,6 +444,7 @@ const RPC_COUNT_KEYS = [
   "platform_popup_pending",
   "partner_pending",
   "messenger_actionable",
+  "event_owner_requests",
 ] as const;
 
 export function buildAdminActionQueueCountsRpcParams(now: Date = new Date()): Record<string, unknown> {
@@ -434,7 +464,7 @@ export function buildAdminActionQueueCountsRpcParams(now: Date = new Date()): Re
     community_report_statuses: [...COMMUNITY_REPORT_ADMIN_ACTIONABLE],
     store_approval_statuses: [...ADMIN_ACTIONABLE_STORE_APPROVAL],
     delivery_ad_ops_status: "WAITING_ADMIN",
-    /** 2026-11-24 — 처리 대기 = admin_delivery_ad_campaign_index 버킷 (함수 안 기본값과 같은 값). */
+    /** 원장 admin_ads_ledger_rows 의 배너 준비 기준 경로 (함수 안 기본값과 같은 값). */
     delivery_ad_pending_asset: DELIVERY_BANNER_CREATIVE_READINESS.pendingAssetPath,
     order_excluded_statuses: [...STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES],
     order_active_from: storeOrderAdminQueueActiveFromIso(now),
@@ -443,6 +473,7 @@ export function buildAdminActionQueueCountsRpcParams(now: Date = new Date()): Re
     popup_statuses: ["submitted", "under_review"],
     partner_status: "PENDING_REVIEW",
     messenger_report_statuses: ["received", "reviewing"],
+    event_owner_request_statuses: [...EVENT_OWNER_REQUEST_ADMIN_ACTIONABLE_STATUSES],
   };
 }
 
@@ -482,7 +513,7 @@ export async function loadAdminActionQueueCounts(input: {
   const { storesSb, notesSb, permissionScope } = input;
   /**
    * 관리자 종 1회 조회 (docs/audit/supabase-request-fanout-full-root-cause-2026-11-01.md 순서 1):
-   * 표 19개 count + 피드 광고 행을 `admin_action_queue_counts` 1회로. 조건값은 아래 TS 상수 그대로 넘긴다.
+   * 표별 count(원장 2칸·사장님 이벤트 신청 포함) + 피드 광고 행을 `admin_action_queue_counts` 1회로. 조건값은 아래 TS 상수 그대로 넘긴다.
    * RPC 자체가 실패하면 기존 표별 조회(`loadAdminActionQueueRowsLegacy`).
    */
   const viaRpc = storesSb && notesSb ? await loadAdminActionQueueRowsViaRpc(storesSb) : null;
@@ -506,6 +537,7 @@ export async function loadAdminActionQueueCounts(input: {
     popupPendingRes,
     partnerPendingRes,
     cmMessengerReportsRes,
+    eventOwnerRequestsRes,
   ] = viaRpc ?? (await loadAdminActionQueueRowsLegacy(storesSb, notesSb));
 
   const feedOutcome = ((): Outcome => {
@@ -537,7 +569,7 @@ export async function loadAdminActionQueueCounts(input: {
     cash_charges: countOutcome(cashChargesRes, "business_cash_charge_requests"),
     user_charges: countOutcome(userChargesRes, "point_charge_requests"),
     feed_ad_requests: feedOutcome,
-    delivery_ad_ops: countOutcome(deliveryAdOpsRes, "delivery_ad_operations_cases"),
+    delivery_ad_ops: countOutcome(deliveryAdOpsRes, "admin_ads_ledger_rows"),
     trade_promo_pending: countOutcome(tradePromoRes, "point_promotion_orders"),
     reports: countOutcome(reportsRes, "reports"),
     store_reports: countOutcome(storeReportsRes, "store_reports"),
@@ -551,7 +583,8 @@ export async function loadAdminActionQueueCounts(input: {
     orders_attention: countOutcome(ordersAttentionRes, "store_orders"),
     settlements_actionable: countOutcome(settlementsRes, "store_sale_fee_obligations"),
     coin_withdrawals: countOutcome(coinWithdrawRes, "coin_withdrawal_requests"),
-    platform_popup_pending: countOutcome(popupPendingRes, "platform_popup_owner_requests"),
+    platform_popup_pending: countOutcome(popupPendingRes, "admin_ads_ledger_rows"),
+    event_owner_requests: countOutcome(eventOwnerRequestsRes, "platform_event_owner_requests"),
     partner_pending: countOutcome(partnerPendingRes, "delivery_ad_partner_memberships"),
     messenger_actionable: countOutcome(cmMessengerReportsRes, "community_messenger_reports"),
   };
@@ -624,6 +657,7 @@ export async function loadAdminActionQueueCounts(input: {
     settlements_actionable: n("settlements_actionable"),
     coin_withdrawals: n("coin_withdrawals"),
     platform_popup_pending: n("platform_popup_pending"),
+    event_owner_requests: n("event_owner_requests"),
     partner_pending: n("partner_pending"),
     messenger_actionable: n("messenger_actionable"),
     total,
@@ -653,8 +687,9 @@ export async function loadAdminActionQueueCounts(input: {
       settlements_actionable: n("settlements_actionable"),
       coin_withdrawals: n("coin_withdrawals"),
       platform_popup_pending: n("platform_popup_pending"),
+      event_owner_requests: n("event_owner_requests"),
       partner_pending: n("partner_pending"),
       messenger_actionable: n("messenger_actionable"),
-    },
+      },
   };
 }

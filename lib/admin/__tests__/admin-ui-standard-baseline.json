@@ -1,8 +1,6 @@
 {
-  "app/admin/app/notices/[id]/page.tsx::missingStateViews": 1,
   "app/admin/finance/orders/[orderId]/page.tsx::missingStateViews": 1,
   "app/admin/finance/transactions/[txKey]/page.tsx::missingStateViews": 1,
-  "app/admin/platform-event-owner-requests/[requestId]/page.tsx::missingStateViews": 1,
   "components/admin/categories/CategoryFieldCompositionEditor.tsx::mutatingQuietCta": 1,
   "components/admin/community/external-import/ImportSourcesPanel.tsx::mutatingQuietCta": 1,
   "components/admin/delivery-alerts/AdminDeliveryAlertsPage.tsx::literalConfirmLevel": 1,

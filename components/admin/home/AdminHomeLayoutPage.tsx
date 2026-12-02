@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -63,15 +63,17 @@ type LoadResponse = {
   error?: string;
 };
 
-type TabKey = "banners" | "services" | "stores" | "trades" | "posts" | "header" | "sections";
+/**
+ * 탭 순서 (플랫폼 감사 v3 §3-9 · 2026-12-02): 칸 보이기 → 서비스 입구 → 지금 우리 동네 피드(DIPICK·마켓·정보 공유) →
+ * 상단 주소 → 홈 배너(보기). 첫 탭 = 칸 보이기. 홈 배너 편집은 광고·배너 한 곳(맨 위 안내 링크 하나).
+ */
+type TabKey = "sections" | "services" | "feed" | "header" | "banners";
 const TABS: { key: TabKey; label: MessageKey }[] = [
-  { key: "banners", label: "admin_home_layout_tab_banners" },
-  { key: "services", label: "admin_home_layout_tab_services" },
-  { key: "stores", label: "admin_home_layout_tab_stores" },
-  { key: "trades", label: "admin_home_layout_tab_trades" },
-  { key: "posts", label: "admin_home_layout_tab_posts" },
-  { key: "header", label: "admin_home_layout_tab_header" },
   { key: "sections", label: "admin_home_layout_tab_sections" },
+  { key: "services", label: "admin_home_layout_tab_services" },
+  { key: "feed", label: "admin_home_layout_tab_feed" },
+  { key: "header", label: "admin_home_layout_tab_header" },
+  { key: "banners", label: "admin_home_layout_tab_banners" },
 ];
 
 const EMPTY_CATALOG: HomeCatalog = { storeCategories: [], tradeCategories: [], communityTopics: [], latestNotice: null };
@@ -285,21 +287,17 @@ function SectionTitleField({
 
 /**
  * 홈 배너는 광고 종류라 등록·수정·순서·보이기·삭제를 광고·배너 한 곳에서 한다 (광고 설계 v4 3-9 · 7-19 · 2026-12-01).
- * 이 탭은 지금 저장된 배너를 보기만 하고 「광고 콘솔에서 관리」로 보낸다. 데이터는 홈 구성 그대로(콘솔이 같은 값을 고친다).
- * 이 화면의 저장은 읽은 판 번호로만 저장되므로 콘솔에서 바뀐 배너를 덮어쓰지 않는다(다른 저장이 먼저면 충돌로 멈춤).
+ * 이 탭은 지금 저장된 배너를 보기만 한다 — 광고·배너로 가는 링크는 화면 맨 위 안내 하나뿐(플랫폼 감사 v3 §3-9).
+ * 데이터는 홈 구성 그대로(콘솔이 같은 값을 고친다). 이 화면의 저장은 읽은 판 번호로만 저장되므로 콘솔에서 바뀐 배너를 덮어쓰지 않는다.
  */
-export const HOME_BANNERS_CONSOLE_HREF = "/admin/advertising/placements?spot=app_home_banner";
 
 function BannersTab({ draft, tr }: { draft: HomeLayoutConfig; tr: Tr }) {
   // 삭제 표시된 배너는 앱에 안 나온다 — 광고 목록 「삭제됨」에서만 본다 (광고 설계 v4 5-1)
   const banners = draft.banners.filter((b) => !b.deletedAt);
   return (
     <div className={BOX_CLS} data-home-layout-banners-readonly="1">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-2">
         <b className="sam-text-section-title">{tr("admin_home_layout_banner_list")}</b>
-        <AdminActionLink href={HOME_BANNERS_CONSOLE_HREF} size="sm" variant="secondary" data-home-layout-banners-console="1">
-          {tr("ads_v4_f_manage_in_console")}
-        </AdminActionLink>
       </div>
       <p className="mb-2 sam-text-helper text-sam-muted">{tr("ads_v4_f_home_banners_readonly_note")}</p>
       {banners.length === 0 ? <p className="sam-text-body text-sam-muted">{tr("admin_home_layout_banner_empty")}</p> : null}
@@ -1069,7 +1067,7 @@ export function AdminHomeLayoutPage() {
   const [catalog, setCatalog] = useState<HomeCatalog>(EMPTY_CATALOG);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
-  const [tab, setTab] = useState<TabKey>("banners");
+  const [tab, setTab] = useState<TabKey>("sections");
   const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
   const setDraft = useCallback<SetDraft>((fn) => {
@@ -1216,9 +1214,22 @@ export function AdminHomeLayoutPage() {
         <BannersTab draft={draft} tr={tr} />
       ) : null}
       {tab === "services" ? <ServicesTab draft={draft} setDraft={setDraft} tr={tr} /> : null}
-      {tab === "stores" ? <StoresTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} /> : null}
-      {tab === "trades" ? <TradesTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} /> : null}
-      {tab === "posts" ? <PostsTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} /> : null}
+      {tab === "feed" ? (
+        <div className="space-y-4" data-home-layout-feed-tab="1">
+          <section className="space-y-2">
+            <h2 className="sam-text-section-title font-semibold text-sam-fg">{tr("admin_home_layout_tab_stores")}</h2>
+            <StoresTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} />
+          </section>
+          <section className="space-y-2">
+            <h2 className="sam-text-section-title font-semibold text-sam-fg">{tr("admin_home_layout_tab_trades")}</h2>
+            <TradesTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} />
+          </section>
+          <section className="space-y-2">
+            <h2 className="sam-text-section-title font-semibold text-sam-fg">{tr("admin_home_layout_tab_posts")}</h2>
+            <PostsTab draft={draft} setDraft={setDraft} tr={tr} language={language} catalog={catalog} />
+          </section>
+        </div>
+      ) : null}
       {tab === "header" ? <HeaderTab draft={draft} setDraft={setDraft} tr={tr} /> : null}
       {tab === "sections" ? <SectionsTab draft={draft} setDraft={setDraft} tr={tr} /> : null}
     </div>

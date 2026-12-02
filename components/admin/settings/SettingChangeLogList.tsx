@@ -10,6 +10,12 @@ import type { AppSettings } from "@/lib/types/admin-settings";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import {
+  DEFAULT_APP_SETTINGS,
+  DEFAULT_CURRENCY_OPTIONS,
+  DEFAULT_LOCALE_OPTIONS,
+  adminLocaleExampleLabel,
+} from "@/lib/admin-settings/admin-settings-utils";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { AdminServerListFrame } from "@/components/admin/sync-list/AdminServerListFrame";
 import { useAdminServerPage } from "@/components/admin/sync-list/useAdminServerPage";
@@ -54,6 +60,22 @@ export function SettingChangeLogList({ refreshKey = 0 }: SettingChangeLogListPro
   const getKeyLabel = (key: string): string => {
     const labelKey = KEY_LABEL_KEYS[key as keyof AppSettings];
     return labelKey ? t(labelKey) : key;
+  };
+  /** 값도 운영자 말로 (감사 v3 6-3 — true/false·PHP·en-PH 원문 대신 켜짐/꺼짐·통화 이름·예시 가격) */
+  const formatValue = (key: string, raw: string): string => {
+    const v = String(raw ?? "");
+    if (v === "true") return t("admin_system_on");
+    if (v === "false") return t("admin_system_off");
+    if (key === "defaultCurrency") {
+      const opt = DEFAULT_CURRENCY_OPTIONS.find((o) => o.value === v.toUpperCase());
+      return opt ? t(opt.labelKey) : v;
+    }
+    if (key === "defaultLocale" && DEFAULT_LOCALE_OPTIONS.some((o) => o.value === v)) {
+      return adminLocaleExampleLabel(v, DEFAULT_APP_SETTINGS.defaultCurrency);
+    }
+    if (key === "tradeDefaultRadiusKm") return v === "" || v === "null" ? t("admin_settings_region_trade_radius_all") : `${v}km`;
+    if (key === "tradeRadiusOptionsKm") return v ? `${v.split(",").join(", ")} km` : v;
+    return v;
   };
 
   return (
@@ -104,11 +126,11 @@ export function SettingChangeLogList({ refreshKey = 0 }: SettingChangeLogListPro
               >
                 <td className="px-3 py-2.5 text-sam-muted">{offset + i + 1}</td>
                 <td className="px-3 py-2.5 font-medium text-sam-fg">{getKeyLabel(log.key)}</td>
-                <td className="max-w-[140px] truncate px-3 py-2.5 text-sam-muted" title={log.oldValue}>
-                  {log.oldValue}
+                <td className="max-w-[140px] truncate px-3 py-2.5 text-sam-muted" title={formatValue(log.key, log.oldValue)}>
+                  {formatValue(log.key, log.oldValue)}
                 </td>
-                <td className="max-w-[140px] truncate px-3 py-2.5 text-sam-fg" title={log.newValue}>
-                  {log.newValue}
+                <td className="max-w-[140px] truncate px-3 py-2.5 text-sam-fg" title={formatValue(log.key, log.newValue)}>
+                  {formatValue(log.key, log.newValue)}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-sam-muted">{log.adminNickname}</td>
                 <td className="whitespace-nowrap px-3 py-2.5 text-sam-muted">

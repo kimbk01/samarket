@@ -96,6 +96,10 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/me/devices/register": 1.9,
   /** 2026-11-30 가입자 설치 출처(docs/audit/install-attribution-design-2026-11-30.md) — 가입자당 평생 1회, 코드 계산 2(인증 1·삽입 1), 운영 측정 전 */
   "/api/me/install-source": 2.0,
+  /** 2026-12-02 설치 출처 첫 실행 기록(docs/audit/install-referral-first-open-design-2026-12-02.md) — 설치당 평생 1회, 코드 계산 1(삽입) + 인스턴스 시간당 1회 정리, 운영 측정 전 */
+  "/api/telemetry/install-referral": 1.1,
+  /** 같은 설계 — 로그인 회원·기기당 평생 1회, 코드 계산 2(인증 1·연결 1), 운영 측정 전 */
+  "/api/telemetry/install-referral/link": 2.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,
@@ -135,6 +139,12 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   /** 2026-11-26 D (Owner 승인): #562 받은 알림 요약을 종에 합친 뒤 구조 값 — 인증 1 · 처리 대기 1 · 받은 알림 1 · 발송 상태 1. 실측 4.05(Vercel 304/75, 11-25 09~12 UTC) → 4.0 */
   "/api/admin/admin-bell": 4.0,
   /**
+   * 2026-12-02 시스템 상태 재구성 (감사 v3 6-2 재감사 「예산 미등록」) — 코드 구조값, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만.
+   * GET(최고관리자만): 권한 2 + 집계 24시간 행 페이지 N(1,000행/쪽 — 계수기 라우트 수 × 24시간, 최대 4쪽으로 계산)
+   * + 최신 집계 시각 1 + 경보 7일 1 + DB 기능 감지 1(실패 시 저장 행 +1) = 최대 10. 화면을 열거나 새로고침할 때만 1번.
+   */
+  "/api/admin/runtime-health": 10.0,
+  /**
    * 2026-11-30 수수료 감면 관리자 API (마무리 감사 「예산 미등록」) — 코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만.
    * 목록 GET: 권한 2(요청당 1번 — 쓰기 버튼 여부도 같은 결과) + 규칙 1 + 중지 기록 1 + 기간 합계 1 = 5 · 만들기 POST: 권한 2 + 만들기 1 + 감사 기록 1 = 4.
    */
@@ -148,6 +158,13 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * 권한 2 + DB 함수 1(목록·장부·처리 대기·조치) · 요약(view=summary)만 DB 함수 3(회원·매장·처리 대기 동시) = 최대 5.
    */
   "/api/admin/finance/settlement": 5.0,
+  /** 2026-12-02 보관 기록(압축본) 목록 — 최고관리자 확인 2 + 목록 함수 1. 정산 화면은 최고관리자에게만 이 목록을 읽는다. */
+  "/api/admin/finance/archive": 3.0,
+  /**
+   * 2026-12-02 보관 기록 표 — 한 쪽 보기 = 최고관리자 확인 2 + 행 함수 1 = 3 · CSV 내려받기 = 2 + 쪽 수(쪽당 함수 1, 최대 400쪽).
+   * CSV 는 최고관리자가 드물게 누르는 내려받기 → 하루 평균 기준 10 으로 두고 7일 측정 뒤 내리기만.
+   */
+  "/api/admin/finance/archive/[id]": 10.0,
   /**
    * 2026-11-29 대시보드 자동 갱신 호출 비용 설계(Owner 「구현 승인」) — 예산 표에 없던 라우트를 등록.
    * 고치기 전 운영 실측 59.7(Vercel 11-29 11:15~ PHT, Supabase 6,444 / 요청 108). 이 PR: 알림 지표 건수만(A) ·

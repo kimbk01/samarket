@@ -3,6 +3,8 @@
 /**
  * 앱 진입 어드민 v3 §B 「한눈에 보기」 (Owner 2026-11-17 「v3대로 진행」).
  * OS 시작 화면 → 첫 진입 화면 → 인트로 → 팝업 순서를 한 줄로 보여 주고, 칸마다 그 관리 화면으로 간다.
+ * OS 시작 화면·첫 진입 화면 = 플랫폼 운영 한 화면(`/admin/platform-promotion/os-start`).
+ * 인트로·팝업 = 광고 종류라 광고·배너에서 관리한다 — 카드에 「광고·배너에서 관리」 배지 (플랫폼 감사 v3 §3-6 · 2026-12-02).
  * 값은 서버(`GET /api/admin/app-entry/overview`)가 앱이 받는 것과 같은 함수로 만든 것을 그대로 쓴다 — 화면에서 다시 계산하지 않는다.
  */
 
@@ -43,12 +45,15 @@ function StepCard({
   href,
   children,
   testId,
+  managedInAds = false,
 }: {
   step: number;
   title: string;
   href: string;
   children: ReactNode;
   testId: string;
+  /** 광고·배너에서 관리하는 단계(인트로·팝업) */
+  managedInAds?: boolean;
 }) {
   const { t } = useI18n();
   return (
@@ -62,6 +67,11 @@ function StepCard({
             {step}
           </span>
           <span className="sam-text-body font-semibold text-sam-fg">{title}</span>
+          {managedInAds ? (
+            <AdminToneBadge tone="neutral" className="ml-auto">
+              {t("admin_app_entry_ov_managed_in_ads")}
+            </AdminToneBadge>
+          ) : null}
         </div>
         <div className="space-y-1 text-[13px] text-sam-fg">{children}</div>
         <p className="mt-auto text-[12px] font-medium text-sam-muted">{t("admin_go_to_management")}</p>
@@ -210,7 +220,7 @@ export function AdminAppEntryOverviewPage() {
               )}
             </StepCard>
 
-            <StepCard step={3} title={t("admin_menu_settings_intro")} href="/admin/platform-promotion/intro" testId="intro">
+            <StepCard step={3} title={t("admin_menu_settings_intro")} href="/admin/platform-promotion/intro" testId="intro" managedInAds>
               {data.intro.pool.ok ? (
                 <>
                   {!data.intro.pool.policyEnabled ? (
@@ -260,7 +270,7 @@ export function AdminAppEntryOverviewPage() {
               )}
             </StepCard>
 
-            <StepCard step={4} title={t("admin_menu_promotion_popup")} href="/admin/platform-popup" testId="popup">
+            <StepCard step={4} title={t("admin_menu_promotion_popup")} href="/admin/platform-popup" testId="popup" managedInAds>
               {data.popup.policy.ok ? (
                 data.popup.policy.enabled ? (
                   <p>{t("admin_app_entry_ov_popup_on", { max: data.popup.policy.maxPerEntry })}</p>
@@ -286,7 +296,6 @@ export function AdminAppEntryOverviewPage() {
               <div className="space-y-3">
                 <p className="text-[12px] text-sam-muted">
                   {t("admin_app_entry_ov_installs_note", { days: data.installs.windowDays })}
-                  {data.installs.truncated ? ` · ${t("admin_app_entry_ov_installs_truncated", { limit: formatAdminNumber(data.installs.rowLimit) })}` : ""}
                 </p>
                 <div className="grid gap-4 md:grid-cols-2">
                   <InstallTable platform="Android" rows={data.installs.android} />

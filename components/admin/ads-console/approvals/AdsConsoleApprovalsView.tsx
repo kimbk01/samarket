@@ -84,7 +84,17 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
   const lang = ko ? "ko" : "en";
   const { sp, setParams } = useAdsConsoleUrlParams();
   /** `?kind=` = 옛 주소(`/admin/advertising/applications?kind=`)가 넘겨 준 종류 */
-  const { group, kind, advertiserClass } = parseApprovalFilterParams((key) => sp.get(key));
+  // 쉼표 kind 목록은 매번 새 배열이라 주소 문자열 기준으로 한 번만 만든다 (아래 useMemo 의존성 고정)
+  const groupParam = sp.get("group");
+  const kindParam = sp.get("kind");
+  const classParam = sp.get("class");
+  const { group, kind, advertiserClass } = useMemo(
+    () =>
+      parseApprovalFilterParams((key) =>
+        key === "group" ? groupParam : key === "kind" ? kindParam : key === "class" ? classParam : null
+      ),
+    [groupParam, kindParam, classParam]
+  );
   const domain = lockedDomain ?? parseAdsConsoleDomainParam(sp.get("domain"));
   const [items, setItems] = useState<ApprovalRow[] | null>(null);
   const [truncated, setTruncated] = useState(false);

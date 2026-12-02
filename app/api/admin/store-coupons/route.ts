@@ -50,6 +50,69 @@ export async function GET(req: NextRequest) {
   }
   const sp = new URL(req.url).searchParams;
   const couponNumber = sp.get("couponNumber")?.trim() ?? "";
+  /**
+   * 플랫폼 감사 v3 §3-3: 목록 검색 = 쿠폰번호·제목·매장 이름.
+   * 재감사 2026-12-02: 맞는 캠페인을 상한 없이(1,000행씩 끝까지) 모아 최근 등록순으로 정렬한 뒤 `limit`/`offset` 쪽만 읽는다 (`total` = 전체 일치 수).
+   */
+  const textQuery = (sp.get("q") ?? "").trim().slice(0, 80);
+  if (!couponNumber && textQuery) {
+    const { loadCouponCampaignOpsBundle } = await import("@/lib/stores/load-coupon-campaign-ops-bundle");
+    const { adminFetchAllRows, adminFetchAllRowsByIds } = await import("@/lib/admin/query/admin-fetch-all-rows");
+    const like = `%${textQuery.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const limitRaw = Number(sp.get("limit"));
+    const offsetRaw = Number(sp.get("offset"));
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(Math.floor(limitRaw), 100) : 20;
+    const offset = Number.isFinite(offsetRaw) && offsetRaw > 0 ? Math.floor(offsetRaw) : 0;
+    type IdRow = { id: string; created_at: string | null };
+    const [byNumber, byTitle, byStore] = await Promise.all([
+      adminFetchAllRows<{ campaign_id: string | null }>((from, to) =>
+        sb.from("coupon_user_entitlements").select("campaign_id").eq("coupon_number", textQuery).order("campaign_id").range(from, to)
+      ),
+      adminFetchAllRows<IdRow>((from, to) =>
+        sb.from("store_coupon_campaigns").select("id, created_at").ilike("title", like).order("id").range(from, to)
+      ),
+      adminFetchAllRows<{ id: string }>((from, to) =>
+        sb.from("stores").select("id").ilike("store_name", like).order("id").range(from, to)
+      ),
+    ]);
+    if (!byNumber.ok || !byTitle.ok || !byStore.ok) {
+      return NextResponse.json({ ok: false, error: "db_error", campaigns: [] }, { status: 500 });
+    }
+    const [numberCampaigns, storeCampaigns] = await Promise.all([
+      adminFetchAllRowsByIds<IdRow>(
+        byNumber.rows.map((r) => String(r.campaign_id ?? "")),
+        (batch, from, to) => sb.from("store_coupon_campaigns").select("id, created_at").in("id", batch).order("id").range(from, to)
+      ),
+      adminFetchAllRowsByIds<IdRow>(
+        byStore.rows.map((r) => String(r.id ?? "")),
+        (batch, from, to) => sb.from("store_coupon_campaigns").select("id, created_at").in("store_id", batch).order("id").range(from, to)
+      ),
+    ]);
+    if (!numberCampaigns.ok || !storeCampaigns.ok) {
+      return NextResponse.json({ ok: false, error: "db_error", campaigns: [] }, { status: 500 });
+    }
+    const merged = new Map<string, IdRow>();
+    for (const r of [...numberCampaigns.rows, ...byTitle.rows, ...storeCampaigns.rows]) {
+      const id = String(r.id ?? "").trim();
+      if (id && !merged.has(id)) merged.set(id, r);
+    }
+    const ordered = [...merged.values()].sort(
+      (x, y) => String(y.created_at ?? "").localeCompare(String(x.created_at ?? "")) || (x.id < y.id ? 1 : -1)
+    );
+    const pageIds = ordered.slice(offset, offset + limit).map((r) => r.id);
+    if (pageIds.length === 0) {
+      return NextResponse.json({ ok: true, campaigns: [], total: ordered.length, limit, offset, writer: "admin_http" });
+    }
+    const loaded = await loadCouponCampaignOpsBundle(sb, { campaignIds: pageIds });
+    if (!loaded.ok) {
+      return NextResponse.json({ ok: false, error: loaded.error, campaigns: [] }, { status: 500 });
+    }
+    const rank = new Map(pageIds.map((id, i) => [id, i]));
+    const campaigns = [...loaded.campaigns].sort(
+      (x, y) => (rank.get(String((x as { id?: string }).id)) ?? 0) - (rank.get(String((y as { id?: string }).id)) ?? 0)
+    );
+    return NextResponse.json({ ok: true, campaigns, total: ordered.length, limit, offset, writer: "admin_http" });
+  }
   const campaignId = sp.get("campaignId")?.trim() ?? "";
   /**
    * R7 서버 페이지 — `limit`(또는 `campaignId`) 이 있을 때만. 상태·재원·매장 필터·정렬·total·KPI 는 DB 함수가 정한다.

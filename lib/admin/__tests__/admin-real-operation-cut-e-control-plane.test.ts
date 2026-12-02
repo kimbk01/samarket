@@ -43,9 +43,8 @@ describe("CUT E Control Plane", () => {
     // AST-002 store_charges is a legacy archive category → never in the Bell total.
     expect(ADMIN_ACTION_QUEUE_TOTAL_CATEGORIES).not.toContain("store_charges");
     expect(ADMIN_ACTION_QUEUE_TOTAL_CATEGORIES).toContain("cash_charges");
-    expect(read("components/admin/dashboard/DashboardUrgentBlock.tsx")).toContain(
-      "cashChargePendingCount"
-    );
+    // 감사 v3 (2026-12-02): 연결 0 이던 DashboardUrgentBlock 삭제 — 캐시 충전 대기 = 레지스트리 cash_charges 한 곳
+    expect(getAdminActionQueueCategoryDef("cash_charges").listHref).toBe("/admin/delivery-ads/cash-charges");
     expect(read("app/api/admin/customer-platform/overview/route.ts")).toContain(
       "cash_charge_pending: counts.cash_charges"
     );
@@ -53,12 +52,15 @@ describe("CUT E Control Plane", () => {
 
   it("E1/E13/E14 — Action Center deep-links domain hubs", () => {
     // Action Required deep-links come from the Action Queue registry.
-    expect(getAdminActionQueueCategoryDef("delivery_ad_ops").listHref).toContain("view=actionable");
+    // 감사 v3 6-1: 승인 대기 화면에서 배달 광고 2종만
+    expect(getAdminActionQueueCategoryDef("delivery_ad_ops").listHref).toBe(
+      "/admin/advertising/approvals?kind=delivery_banner,delivery_sponsored"
+    );
     // Feed queue UI lives on ad-applications (AdminFeedAdRequestQueue). There is no
     // /admin/feed-ad-requests list page — only /admin/feed-ad-requests/[id] detail.
     // 감사 2026-11-24: 피드 = 신청 원장 확인중 · 팝업 신청 = 전체 광고 팝업 확인중 (캠페인 목록엔 신청이 없다)
     expect(getAdminActionQueueCategoryDef("feed_ad_requests").listHref).toBe("/admin/advertising/applications?kind=feed_member&status=pending");
-    expect(getAdminActionQueueCategoryDef("platform_popup_pending").listHref).toBe("/admin/advertising?family=popup&status=pending");
+    expect(getAdminActionQueueCategoryDef("platform_popup_pending").listHref).toBe("/admin/advertising/approvals?kind=popup_owner");
     // ARO-OPS-UX-002-B6 — actionable = OPEN|WAITING_ADMIN control-plane filter
     expect(getAdminActionQueueCategoryDef("support_actionable").listHref).toBe(
       "/admin/support?filter=ACTIONABLE#action-required"

@@ -258,6 +258,8 @@ export const CUT_J_J_AMD_5_MEMBERS_LEAVES = [
   { key: "users", path: "/admin/users" },
   { key: "users-phone-verification", path: "/admin/users/phone-verification" },
   { key: "users-deletion-requests", path: "/admin/users/deletion-requests" },
+  // 감사 v3 결정 3 (Owner 2026-12-02): CREW REP 정책 안내 — 시스템 › 설정관리 탭에서 회원·권한으로
+  { key: "users-crew-rep-policy", path: "/admin/users/crew-rep-policy" },
   // Admin IA R1 (2026-10-30 Owner 권장안 승인 J-6): 메뉴 밖이던 회원 혜택 노출
   { key: "member-benefits", path: "/admin/member-benefits" },
   { key: "global-reports", path: "/admin/reports" },
@@ -272,7 +274,7 @@ export const CUT_J_J_AMD_5_MEMBERS_LEAVES = [
 export const CUT_J_IA_R1_MEMBERS_TREE = [
   {
     key: "members-section-accounts",
-    children: ["users", "users-phone-verification", "users-deletion-requests", "member-benefits"],
+    children: ["users", "users-phone-verification", "users-deletion-requests", "users-crew-rep-policy", "member-benefits"],
   },
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 리뷰·후기 별칭 2개 삭제 — 원래 메뉴(배달 › 매장 리뷰 · 거래 › 거래 후기) 한 곳
   {
@@ -294,7 +296,7 @@ export const CUT_J_J_AMD_5_ADDED_STAFF_LEAF = {
 /**
  * J-AMD-5 (O-2) — promotion (「플랫폼 운영」) tree, direct children in order.
  * Section nodes are header-only; section keys reused (settings-startup = 앱 화면 구성,
- * growth-rec = 추천, cp-content = 공통 콘텐츠). Leaf keys / paths unchanged.
+ * cp-content = 공통 콘텐츠). Leaf keys / paths unchanged.
  */
 export const CUT_J_J_AMD_5_PROMOTION_TREE = [
   { key: "promotion-home", children: [] },
@@ -322,148 +324,111 @@ export const CUT_J_J_AMD_5_PROMOTION_TREE = [
       // 앱 홈 「홈 구성」 (Owner 「구현 시작」 2026-11-09 · 홈 설계안 v11 §7)
       "menu-home-layout",
       // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
-      "my-sections",
-      "my-services",
+      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
     ],
   },
-  {
-    key: "growth-rec",
-    children: [
-      "manage-ab",
-      "rec-analytics",
-      "rec-monitoring",
-      "rec-deployments",
-      "rec-automation",
-      "manage-reports",
-    ],
-  },
+  // 플랫폼 감사 v3 §7 (2026-12-02): 「추천」 묶음(growth-rec) 6개 화면 코드 삭제
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「카테고리·분류」 별칭 3개 삭제 — 원래 메뉴(거래 · 커뮤니티 · 배달) 한 곳
-  { key: "cp-content", children: ["cp-notice", "cp-faq", "cp-legal", "cp-business"] },
-] as const;
-
-/** J-AMD-5 (O-3) — master-only 「내부 도구」 section (reused key `platform-system`). */
-export const CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION = {
-  key: "platform-system",
-  roles: ["master"],
-} as const;
-
-/** J-AMD-5 (O-3) — the 24 internal tools (in order). URLs / pages kept. */
-export const CUT_J_J_AMD_5_INTERNAL_TOOLS = [
-  { key: "manage-ops-board", path: "/admin/ops-board" },
-  { key: "manage-docs", path: "/admin/ops-docs" },
-  { key: "manage-runbooks", path: "/admin/ops-runbooks" },
-  { key: "manage-kb", path: "/admin/ops-knowledge" },
-  { key: "manage-kg", path: "/admin/ops-knowledge-graph" },
-  { key: "manage-learning", path: "/admin/ops-learning" },
-  { key: "manage-maturity", path: "/admin/ops-maturity" },
-  { key: "manage-benchmarks", path: "/admin/ops-benchmarks" },
-  { key: "system-qa", path: "/admin/qa-board" },
-  { key: "system-longrun", path: "/admin/ops-routines" },
-  { key: "system-backlog", path: "/admin/product-backlog" },
-  { key: "system-sprint", path: "/admin/dev-sprints" },
-  { key: "system-release-notes", path: "/admin/release-notes" },
-  { key: "system-release-archive", path: "/admin/release-archive" },
-  { key: "system-release-migration", path: "/admin/production-migration" },
-  { key: "system-backup", path: "/admin/backup" },
-  { key: "system-dr", path: "/admin/dr" },
-  { key: "system-automation", path: "/admin/automation" },
-  { key: "ops-launch-readiness", path: "/admin/launch-readiness" },
-  { key: "ops-launch-week", path: "/admin/launch-week" },
-  { key: "system-security", path: "/admin/security" },
-  { key: "system-performance", path: "/admin/performance" },
-  { key: "system-usage", path: "/admin/usage" },
-  { key: "ops-memo", path: "/admin/memo" },
+  // 플랫폼 감사 v3 §7 (2026-12-02): FAQ(cp-faq) 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」
+  { key: "cp-content", children: ["cp-notice", "cp-legal", "cp-business"] },
 ] as const;
 
 /**
- * J-AMD-5 — system tree (direct children in order). Leaves that were master-only before
- * (inside `platform-system`) keep `roles: ["master"]` — no menu visibility change.
- * `ops-docs-board` (운영 가이드) is outside any role-restricted section (all admins).
+ * 감사 v3 (Owner 2026-12-02 「권장안대로 진행」 · docs/audit/admin-platform-system-audit-v3-2026-12-02.md 7절) —
+ * 숨겨 두었던 시스템 화면을 코드까지 삭제(화면·컴포넌트·lib·API). 옛 주소는 404 (저장된 알림 링크 0건 · Owner 수용).
+ * DB 표·admin_settings 키는 남긴다 (DROP 은 별도 승인).
+ */
+export const CUT_J_SYSTEM_V3_DELETED_ROUTES = [
+  // 내부 도구 24 (옛 「platform-system」 묶음)
+  "/admin/ops-board",
+  "/admin/ops-docs",
+  "/admin/ops-runbooks",
+  "/admin/ops-knowledge",
+  "/admin/ops-knowledge-graph",
+  "/admin/ops-learning",
+  "/admin/ops-maturity",
+  "/admin/ops-benchmarks",
+  "/admin/qa-board",
+  "/admin/ops-routines",
+  "/admin/product-backlog",
+  "/admin/dev-sprints",
+  "/admin/release-notes",
+  "/admin/release-archive",
+  "/admin/production-migration",
+  "/admin/backup",
+  "/admin/dr",
+  "/admin/automation",
+  "/admin/launch-readiness",
+  "/admin/launch-week",
+  "/admin/security",
+  "/admin/performance",
+  "/admin/usage",
+  "/admin/memo",
+  // 옛 시스템 상태 · 긴급 조치 · 운영 가이드 · 국가·언어
+  "/admin/system",
+  "/admin/feed-emergency",
+  "/admin/docs/board",
+  "/admin/app/countries",
+  "/admin/app/languages",
+  // 2026-11-11 삭제된 수동 Promote 화면 — 강조 메뉴(옛 시스템 상태)가 없어져 404 목록으로
+  "/admin/system/deploy",
+] as const;
+
+/**
+ * 시스템 묶음 (감사 v3 2026-12-02): 6개 — 전체 처리 대기함 · 시스템 상태 · 설정관리 · 로그인 설정 · 데이터 초기화 · 앱 버전·업데이트.
  */
 export const CUT_J_J_AMD_5_SYSTEM_TREE = [
   { key: "cp-dashboard", children: [] },
-  { key: "system-status", children: [] },
   { key: "runtime-health", children: [] },
   { key: "settings-general", children: [] },
   { key: "settings-auth", children: [] },
-  { key: "system-hotfix", children: [] },
   { key: "system-prelaunch-reset", children: [] },
-  { key: "ops-docs-board", children: [] },
-  { key: "app-countries", children: [] },
-  { key: "app-languages", children: [] },
   { key: "app-meta", children: [] },
-  {
-    key: "platform-system",
-    children: [
-      "manage-ops-board",
-      "manage-docs",
-      "manage-runbooks",
-      "manage-kb",
-      "manage-kg",
-      "manage-learning",
-      "manage-maturity",
-      "manage-benchmarks",
-      "system-qa",
-      "system-longrun",
-      "system-backlog",
-      "system-sprint",
-      "system-release-notes",
-      "system-release-archive",
-      "system-release-migration",
-      "system-backup",
-      "system-dr",
-      "system-automation",
-      "ops-launch-readiness",
-      "ops-launch-week",
-      "system-security",
-      "system-performance",
-      "system-usage",
-      "ops-memo",
-    ],
-  },
 ] as const;
 
 /** J-AMD-5 — system leaves that keep their previous master-only visibility. */
 export const CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES = [
-  "system-status",
   "runtime-health",
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 › 현장 운영으로 옮겼지만 최고관리자 전용은 그대로
   "delivery-release-gate",
-  "system-hotfix",
   "system-prelaunch-reset",
 ] as const;
 
 /** J-AMD-5 (O-8) — hidden via `sidebarPublic: false` (code / URL / key kept). */
 export const CUT_J_J_AMD_5_HIDDEN_LEAVES = [
-  { key: "cp-faq", path: "/admin/customer-platform/faq" },
-  { key: "app-countries", path: "/admin/app/countries" },
-  { key: "app-languages", path: "/admin/app/languages" },
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 불필요(가짜·미연결·깨짐) — 메뉴 숨김 · 화면 주소는 redirect (코드 보존)
-  { key: "system-status", path: "/admin/system" },
-  { key: "system-hotfix", path: "/admin/feed-emergency" },
-  { key: "ops-docs-board", path: "/admin/docs/board" },
+  // 감사 v3 (2026-12-02): 국가·언어·옛 시스템 상태·긴급 조치·운영 가이드는 숨김이 아니라 코드 삭제 (CUT_J_SYSTEM_V3_DELETED_ROUTES) · FAQ 는 플랫폼 감사 v3 에서 삭제
 ] as const;
 
 /**
  * 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」) — 감사 문서 `docs/audit/admin-system-hub-audit-2026-12-01.md`.
- * 불필요 묶음(통째 숨김): 내부 도구 24(운영 DB 저장 0건·코드 예시 데이터) · 추천 6(앱 미연결·노출 기록원 없음).
+ * 불필요 묶음(통째 숨김): 내부 도구 24(운영 DB 저장 0건·코드 예시 데이터). 추천 6 은 플랫폼 감사 v3 §7 (2026-12-02) 에서 코드 삭제.
  * 각 화면 주소는 page.tsx redirect — 대상은 아래 `redirectTo`.
  */
 export const CUT_J_SYSTEM_PLATFORM_V2 = {
-  hiddenSections: [
-    { key: "platform-system", redirectTo: "/admin/customer-platform" },
-    { key: "growth-rec", redirectTo: "/admin/platform-promotion" },
-  ],
-  redirectedLeaves: [
-    { key: "system-status", path: "/admin/system", redirectTo: "/admin/runtime-health" },
-    { key: "system-hotfix", path: "/admin/feed-emergency", redirectTo: "/admin/customer-platform" },
-    { key: "ops-docs-board", path: "/admin/docs/board", redirectTo: "/admin/docs/chat" },
-  ],
+  // 감사 v3 (2026-12-02): 내부 도구 묶음(platform-system)·옛 시스템 상태·긴급 조치·운영 가이드는 코드 삭제 (CUT_J_SYSTEM_V3_DELETED_ROUTES) · 추천(growth-rec)은 플랫폼 감사 v3 에서 삭제
+  hiddenSections: [],
+  redirectedLeaves: [],
   /** 별칭(entryAlias) 진입점 0개 — 같은 화면은 원래 메뉴 한 곳에만 */
   entryAliasCount: 0,
   /** 「전체 처리 대기함」 한 곳 = cp-dashboard (`/admin/customer-platform`, 종 목적지) */
   pendingWorkLeaf: { key: "cp-dashboard", path: "/admin/customer-platform", absorbs: "/admin/order-notifications" },
 } as const;
+
+/**
+ * 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02 · `docs/audit/admin-platform-system-audit-v3-2026-12-02.md`) —
+ * 메뉴·화면·API 코드를 삭제한 leaf (DB 표는 남김). 옛 주소는 404 (저장 링크 0건 확인 · Owner 수용).
+ */
+export const CUT_J_PLATFORM_V3_DELETED_LEAVES = [
+  { key: "my-sections", path: "/admin/my/sections" },
+  { key: "my-services", path: "/admin/my/services" },
+  { key: "manage-ab", path: "/admin/recommendation-experiments" },
+  { key: "rec-analytics", path: "/admin/recommendation-analytics" },
+  { key: "rec-monitoring", path: "/admin/recommendation-monitoring" },
+  { key: "rec-deployments", path: "/admin/recommendation-deployments" },
+  { key: "rec-automation", path: "/admin/recommendation-automation" },
+  { key: "manage-reports", path: "/admin/recommendation-reports" },
+  { key: "cp-faq", path: "/admin/customer-platform/faq" },
+] as const;
 
 /** 2026-10-30 Owner — 앱 버전·업데이트 설정(`app-meta`)은 O-8 숨김에서 해제해 시스템 사이드바에 노출. */
 export const CUT_J_J_AMD_5_UNHIDDEN_LEAVES = [{ key: "app-meta", path: "/admin/app/meta" }] as const;
@@ -491,13 +456,8 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
     coveredBy: "cp-notification-engine",
     via: "matchPaths",
   },
-  // 수동 Promote 화면 삭제 (배포 구조 7단계, Owner 「7단계 진행」 2026-11-11) — 운영 반영은 dev→main PR 병합.
-  {
-    key: "system-deploy",
-    path: "/admin/system/deploy",
-    coveredBy: "system-status",
-    via: "path-prefix",
-  },
+  // 수동 Promote 화면(/admin/system/deploy, 2026-11-11 삭제)은 강조하던 옛 시스템 상태(/admin/system)가 감사 v3 에서 삭제되어
+  // 이 표에서 빠지고 CUT_J_SYSTEM_V3_DELETED_ROUTES(404) 로 옮겼다.
   // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 같은 화면 아래쪽(#monitoring) 메뉴 — 모니터링 칸도 삭제
   {
     key: "cp-monitoring",
@@ -518,16 +478,8 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
 export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
   // settings-startup-config: 앱 진입 어드민 v3 (2026-11-17) 에서 OS 시작 화면과 한 화면 → CUT_J_APP_ENTRY_V3_MOVED_LEAVES
   "menu-main-bottom-nav",
-  "my-sections",
-  "my-services",
-  "manage-ab",
-  "rec-analytics",
-  "rec-monitoring",
-  "rec-deployments",
-  "rec-automation",
-  "manage-reports",
+  // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스·추천 6·FAQ 삭제
   "cp-notice",
-  "cp-faq",
   "cp-legal",
   "cp-business",
 ] as const;
@@ -639,15 +591,15 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
 
   const jAmd5Ok =
     CUT_J_J_AMD_5_OWNER_APPROVED === true &&
-    CUT_J_J_AMD_5_INTERNAL_TOOLS.length === 24 &&
-    // Admin IA R1 (2026-10-30 Owner 권장안 승인): + 회원 혜택 = 8, 관리자 계정은 마지막 유지
-    CUT_J_J_AMD_5_MEMBERS_LEAVES.length === 8 &&
-    CUT_J_J_AMD_5_MEMBERS_LEAVES[7].path === CUT_J_J_AMD_5_ADDED_STAFF_LEAF.path &&
+    // 감사 v3 (2026-12-02): 내부 도구 24 + 옛 시스템 화면 5 = 코드 삭제 29 (+ 2026-11-11 삭제 수동 Promote 1 = 30) · 시스템 묶음 6
+    CUT_J_SYSTEM_V3_DELETED_ROUTES.length === 30 &&
+    CUT_J_J_AMD_5_SYSTEM_TREE.length === 6 &&
+    // Admin IA R1 (2026-10-30 Owner 권장안 승인): + 회원 혜택 = 8 · 감사 v3 결정 3: + CREW REP 정책 = 9, 관리자 계정은 마지막 유지
+    CUT_J_J_AMD_5_MEMBERS_LEAVES.length === 9 &&
+    CUT_J_J_AMD_5_MEMBERS_LEAVES[8].path === CUT_J_J_AMD_5_ADDED_STAFF_LEAF.path &&
     CUT_J_IA_R1_MEMBERS_TREE.length === 3 &&
-    CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles.length === 1 &&
-    CUT_J_J_AMD_5_INTERNAL_TOOLS_SECTION.roles[0] === "master" &&
-    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 6 && // 감사 v2: + cp-monitoring · delivery-order-notifications
-    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 6 && // app-meta 노출 (2026-10-30 Owner) · 감사 v2: + 시스템 상태·긴급 조치·운영 가이드
+    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 5 && // 감사 v2: + cp-monitoring · delivery-order-notifications · 감사 v3: − system-deploy(404 목록으로)
+    CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 0 && // 감사 v3: 숨김 leaf 는 모두 코드 삭제 (시스템 5 · FAQ)
     CUT_J_SYSTEM_PLATFORM_V2.entryAliasCount === 0 &&
     CUT_J_J_AMD_5_UNHIDDEN_LEAVES.length === 1 &&
     CUT_J_J_AMD_5_PROMOTION_TREE[0].key === "promotion-home";

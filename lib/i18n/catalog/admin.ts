@@ -3,11 +3,9 @@ import { adminMenusMessages } from "./admin-menus";
 import { adminBusinessMessages } from "./admin-business";
 import { adminCategoriesMessages } from "./admin-categories";
 import { adminOpsDocsMessages } from "./admin-ops-docs";
-import { adminProductBacklogMessages } from "./admin-product-backlog";
 import { adminRecommendationMessages } from "./admin-recommendation";
 import { adminDeliveryAlertsMessages } from "./admin-delivery-alerts";
 import { adminOpsConsoleMessages } from "./admin-ops-console";
-import { adminOpsToolsMessages } from "./admin-ops-tools";
 import { adminReleaseMessages } from "./admin-release";
 import { adminCommunityMessengerMessages } from "./admin-community-messenger";
 import { adminDeliveryAdminMessages } from "./admin-delivery-admin";
@@ -2295,10 +2293,8 @@ export const adminMessages = {
     ...adminCategoriesMessages.ko,
     ...adminReleaseMessages.ko,
     ...adminOpsDocsMessages.ko,
-    ...adminProductBacklogMessages.ko,
     ...adminRecommendationMessages.ko,
     ...adminOpsConsoleMessages.ko,
-    ...adminOpsToolsMessages.ko,
     ...adminDeliveryAlertsMessages.ko,
     ...adminDevSprintMessages.ko,
     ...adminOperationsHubMessages.ko,
@@ -4545,11 +4541,9 @@ export const adminMessages = {
     ...adminCategoriesMessages.en,
     ...adminReleaseMessages.en,
     ...adminOpsDocsMessages.en,
-    ...adminProductBacklogMessages.en,
     ...adminRecommendationMessages.en,
     ...adminDeliveryAlertsMessages.en,
     ...adminOpsConsoleMessages.en,
-    ...adminOpsToolsMessages.en,
     ...adminDevSprintMessages.en,
     ...adminOperationsHubMessages.en,
     ...adminMiscMessages.en,

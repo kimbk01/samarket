@@ -13,7 +13,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCategoryAdmin } from "@/components/admin/categories/useCategoryAdmin";
-import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { CategoryIcon } from "@/components/home/CategoryIcon";
 import { CategoryFieldCompositionEditor } from "@/components/admin/categories/CategoryFieldCompositionEditor";
@@ -43,14 +43,18 @@ type View =
   | { kind: "child-create"; rootId: string }
   | { kind: "options"; rootId: string };
 
-async function requestPruneOrphanMarketBottomNav(): Promise<void> {
+/** 하단 탭 정리 — 실패를 묻지 않고 화면에 알린다 (재감사 2026-12-02). 반환 = 실패 코드 또는 null */
+async function requestPruneOrphanMarketBottomNav(): Promise<string | null> {
   try {
-    await fetch("/api/admin/main-bottom-nav/prune-orphan-market", {
+    const res = await fetch("/api/admin/main-bottom-nav/prune-orphan-market", {
       method: "POST",
       cache: "no-store",
     });
+    if (res.ok) return null;
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    return res.status === 403 ? "forbidden" : json.error || `http_${res.status}`;
   } catch {
-    /* ignore */
+    return "network_error";
   }
 }
 
@@ -98,9 +102,11 @@ export function AdminMenusPage() {
   const [optionsDirty, setOptionsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [bottomNavSyncError, setBottomNavSyncError] = useState<string | null>(null);
 
   const syncBottomNav = useCallback(async () => {
-    await requestPruneOrphanMarketBottomNav();
+    const failCode = await requestPruneOrphanMarketBottomNav();
+    setBottomNavSyncError(failCode);
     notifyMainBottomNavConfigChanged();
   }, []);
 
@@ -463,6 +469,15 @@ export function AdminMenusPage() {
 
   return (
     <div className="space-y-4" data-admin>
+      <AdminResultBanner
+        ko={language !== "en"}
+        result={
+          bottomNavSyncError
+            ? { ok: false, code: bottomNavSyncError, message: t("admin_menu_trade_bottom_nav_sync_failed") }
+            : null
+        }
+        onClose={() => setBottomNavSyncError(null)}
+      />
       <SectionHeader
         title={safeT("admin_menu_trade_mgmt_title")}
         description={safeT("admin_menu_trade_mgmt_subtitle")}

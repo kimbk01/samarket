@@ -18,7 +18,7 @@ describe("UI-3 customer ad surfaces", () => {
       const src = read(file);
       expect(src).toContain("DeliveryAdCustomerAdTag");
       expect(src).toContain("benefit?.sponsored");
-      expect(src).toContain("store_insertion_sponsored");
+      expect(src).toContain("deliveryAdTagLabelKey(isSample)"); // 광고 감사 2026-12-01: 샘플이면 「샘플 광고」
     }
   });
 
@@ -65,5 +65,28 @@ describe("UI-3 customer ad surfaces", () => {
       "DELIVERY_AD_CUSTOMER_AD_TAG_CLASS"
     );
     expect(DELIVERY_AD_CUSTOMER_AD_TAG_CLASS).toContain("#FF8A00");
+  });
+});
+
+describe("광고 감사 2026-12-01 계약 충돌 4 — 샘플 매장 홍보 표기", () => {
+  it("샘플 매장 = 「샘플 광고」 · 그 외 = 「광고」 (마스터 SSOT §1, 배너와 같은 규칙)", async () => {
+    const { deliveryAdTagLabelKey } = await import("@/lib/stores/advertising/delivery-ad-tag-label");
+    expect(deliveryAdTagLabelKey(true)).toBe("store_insertion_sample_ad");
+    expect(deliveryAdTagLabelKey(false)).toBe("store_insertion_sponsored");
+    expect(deliveryAdTagLabelKey(undefined)).toBe("store_insertion_sponsored");
+  });
+  it("그림 위 광고 표기도 샘플 매장이면 「샘플 광고」", async () => {
+    const { resolveHomeShelfCardBenefit } = await import("@/lib/stores/product/stores-home-shelf-card-benefit");
+    const base = {
+      storeId: "s1",
+      couponIntegration: "off" as never,
+      adIntegration: "sponsored_badge" as never,
+      badgeMode: "sponsored" as never,
+      benefitLineMode: "off" as never,
+      maps: { adsByStoreId: new Map([["s1", { headline: null } as never]]), couponsByStoreId: new Map() },
+      labels: { sponsored: "AD", sampleSponsored: "SAMPLE AD", coupon: "C", couponDiscount: (d: string) => d, couponMinOrder: (a: string) => a, adHeadline: (h: string) => h },
+    };
+    expect(resolveHomeShelfCardBenefit({ ...base, isSampleStore: true })?.imageBadgeLabel).toBe("SAMPLE AD");
+    expect(resolveHomeShelfCardBenefit(base)?.imageBadgeLabel).toBe("AD");
   });
 });

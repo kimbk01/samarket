@@ -6,6 +6,7 @@
  */
 
 import { StoreSampleStoreBadge } from "@/components/stores/StoreSampleStoreBadge";
+import { deliveryAdTagLabelKey } from "@/lib/stores/advertising/delivery-ad-tag-label";
 import Link from "next/link";
 import { Fragment, memo, useCallback, useMemo } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -255,7 +256,7 @@ function StoresHomeTimesaleRowCardInner({
 
           <div className="mt-1.5 flex flex-wrap items-center gap-1">
             {benefit?.sponsored ?
-              <DeliveryAdCustomerAdTag label={t("store_insertion_sponsored")} />
+              <DeliveryAdCustomerAdTag label={t(deliveryAdTagLabelKey(store.isSampleStore))} />
             : null}
             {badgeLabels.map((b) => (
               <span
@@ -337,6 +338,7 @@ export function StoresHomeTimesaleRowCardList({
           adIntegration: isSponsored ? "sponsored_badge" : "off",
           badgeMode: isSponsored ? "sponsored" : badgeMode,
           benefitLineMode,
+          isSampleStore: s.isSampleStore === true,
           maps: isSponsored
             ? {
                 ...maps,
@@ -363,7 +365,7 @@ export function StoresHomeTimesaleRowCardList({
             ? { ...benefitBase, sponsored: true }
             : isSponsored
               ? {
-                  imageBadgeLabel: labels.sponsored,
+                  imageBadgeLabel: s.isSampleStore === true && labels.sampleSponsored ? labels.sampleSponsored : labels.sponsored,
                   imageBadgeClassName: "bg-amber-500/90 text-white",
                   benefitLine: null,
                   sponsored: true,

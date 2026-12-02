@@ -1,6 +1,8 @@
 "use client";
 
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -14,6 +16,7 @@ import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labe
 import {
   adminCouponAuditActionMessageKey,
   adminCouponFundingMessageKey,
+  adminCouponInstanceStatusMessageKey,
   adminCouponLifecycleMessageKey,
   adminCouponSettlementMessageKey,
   adminCouponTargetMessageKey,
@@ -37,14 +40,20 @@ export function AdminStoreCouponControlDetail({
   campaign,
   onAct,
   actError,
+  canWrite = true,
 }: {
   campaign: (CouponControlCampaignView & Partial<CouponCampaignOpsView>) | null;
   onAct: (id: string, action: string, reason?: string | null) => Promise<void>;
   actError: string | null;
+  /** 쓰기 권한(business) — 없으면 처리 버튼을 막는다 */
+  canWrite?: boolean;
 }) {
   const { t, language, safeT } = useI18n();
   const ko = language !== "en";
   const [busy, setBusy] = useState<string | null>(null);
+  /** 받은 쿠폰 쪽 넘김 (플랫폼 감사 v3 시안 §4) */
+  const [instPage, setInstPage] = useState(1);
+  const [instSize, setInstSize] = useState<AdminListPageSize>(20);
 
   if (!campaign) {
     return (
@@ -240,19 +249,30 @@ export function AdminStoreCouponControlDetail({
       {"instances" in campaign && campaign.instances && campaign.instances.length > 0 ? (
         <AdminCard titleKey="store_coupon_admin_section_instances">
           <ul className="space-y-2">
-            {campaign.instances.slice(0, 30).map((inst) => (
+            {campaign.instances.slice((instPage - 1) * instSize, instPage * instSize).map((inst) => (
               <li key={inst.entitlement_id} className="rounded-ui-rect bg-sam-app px-3 py-2 text-sm">
                 <p className="font-medium text-sam-fg">
                   {t("store_coupon_number_label")}: {inst.coupon_number ?? t("store_coupon_number_legacy")}
                 </p>
                 <p className="mt-1 text-xs text-sam-muted">
-                  {t("store_coupon_instance_status")}: {inst.status}
+                  {t("store_coupon_instance_status")}: {t(adminCouponInstanceStatusMessageKey(inst.status))}
                   {inst.buyer_label ? ` · ${t("store_coupon_instance_buyer")}: ${inst.buyer_label}` : ""}
                   {inst.order_no ? ` · ${inst.order_no}` : ""}
                 </p>
               </li>
             ))}
           </ul>
+          <AdminPagination
+            ko={ko}
+            page={instPage}
+            size={instSize}
+            total={campaign.instances.length}
+            onPageChange={setInstPage}
+            onSizeChange={(next) => {
+              setInstSize(next);
+              setInstPage(1);
+            }}
+          />
         </AdminCard>
       ) : null}
 
@@ -326,22 +346,22 @@ export function AdminStoreCouponControlDetail({
         {actions.pause ? <p className="mb-2 text-sm text-sam-muted">{t("store_coupon_admin_pause_hint")}</p> : null}
         <div className="flex min-w-0 flex-wrap gap-2">
           {actions.approve ? (
-            <AdminActionButton variant="primary" disabled={busy !== null} aria-busy={busy === "approve"} onClick={() => void runAction("approve")}>
+            <AdminActionButton variant="primary" disabled={!canWrite || busy !== null} aria-busy={busy === "approve"} onClick={() => void runAction("approve")}>
               {adminCta("approve", ko)}
             </AdminActionButton>
           ) : null}
           {actions.reject ? (
-            <AdminActionButton variant="secondary" disabled={busy !== null} aria-busy={busy === "reject"} onClick={() => void runAction("reject")}>
+            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "reject"} onClick={() => void runAction("reject")}>
               {adminCta("reject", ko)}
             </AdminActionButton>
           ) : null}
           {actions.pause ? (
-            <AdminActionButton variant="secondary" disabled={busy !== null} aria-busy={busy === "pause"} onClick={() => void runAction("pause")}>
+            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "pause"} onClick={() => void runAction("pause")}>
               {t("store_coupon_owner_pause")}
             </AdminActionButton>
           ) : null}
           {actions.resume ? (
-            <AdminActionButton variant="secondary" disabled={busy !== null} aria-busy={busy === "resume"} onClick={() => void runAction("resume")}>
+            <AdminActionButton variant="secondary" disabled={!canWrite || busy !== null} aria-busy={busy === "resume"} onClick={() => void runAction("resume")}>
               {t("store_coupon_owner_resume")}
             </AdminActionButton>
           ) : null}
@@ -364,7 +384,7 @@ export function AdminStoreCouponControlDetail({
             <p className="text-sm text-sam-muted">
               {t("admin_stores_force_revoke_asks_for_reason_and")}
             </p>
-            <AdminActionButton variant="danger" disabled={busy !== null} aria-busy={busy === "revoke"} onClick={() => void runAction("revoke")}>
+            <AdminActionButton variant="danger" disabled={!canWrite || busy !== null} aria-busy={busy === "revoke"} onClick={() => void runAction("revoke")}>
               {t("admin_stores_force_revoke")}
             </AdminActionButton>
           </div>

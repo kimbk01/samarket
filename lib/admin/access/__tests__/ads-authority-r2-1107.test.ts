@@ -62,9 +62,15 @@ describe("상위노출 쓰기 = ads (도메인 화면 = 공통 화면 = API)", (
   });
 });
 
-describe("인트로·시작 화면 쓰기 = ads (settings 에서 이동)", () => {
+describe("인트로 쓰기 = ads (settings 에서 이동) · OS 시작 화면 = settings (플랫폼 감사 v3 결정 2)", () => {
   it("화면 작업 키 · API 가드 같은 키", () => {
-    for (const page of ["/admin/platform-promotion/intro", "/admin/platform-promotion/os-start"]) {
+    expect(resolveAdminRouteAccess("/admin/platform-promotion/os-start").actionRequirement).toEqual({ kind: "permission", key: "settings" });
+    expect(canActOnAdminRoute("/admin/platform-promotion/os-start", { role: "admin", permissions: ["ads"] })).toBe(false);
+    for (const f of ["app/api/admin/os-launch/route.ts", "app/api/admin/os-launch/logo/route.ts"]) {
+      expect(read(f), f).toContain('requireAdminPermission("settings")');
+      expect(read(f), f).not.toContain('requireAdminPermission("ads")');
+    }
+    for (const page of ["/admin/platform-promotion/intro"]) {
       expect(resolveAdminRouteAccess(page).actionRequirement, page).toEqual({ kind: "permission", key: "ads" });
       expect(canActOnAdminRoute(page, { role: "admin", permissions: ["settings"] }), page).toBe(false);
     }
@@ -73,8 +79,6 @@ describe("인트로·시작 화면 쓰기 = ads (settings 에서 이동)", () =>
       "app/api/admin/launch-intro/publish/route.ts",
       "app/api/admin/launch-intro/state/route.ts",
       "app/api/admin/launch-intro/upload/route.ts",
-      "app/api/admin/os-launch/route.ts",
-      "app/api/admin/os-launch/logo/route.ts",
     ]) {
       const src = read(f);
       expect(src, f).toContain('requireAdminPermission("ads")');

@@ -167,10 +167,10 @@ function formatExpiryPolicyDisplay(
   }
   if (policy === "FIXED_DAYS") {
     const days = validityDays == null ? "—" : String(validityDays);
-    return safeT("gift_ops_expiry_fixed_days_view");
+    return safeT("gift_ops_expiry_fixed_days_value", { vars: { days } });
   }
   const until = fixedUntil?.trim().slice(0, 10) || "—";
-  return safeT("gift_ops_expiry_fixed_date_view");
+  return safeT("gift_ops_expiry_fixed_date_value", { vars: { date: until } });
 }
 
 export function AdminGiftProductDetailConsole({
@@ -502,12 +502,12 @@ export function AdminGiftProductDetailConsole({
   const sections = useMemo(
     () =>
       [
-        { id: "info" as const, key: "gift_ops_detail_sec_info", ko: "상품 정보", en: "Product info" },
-        { id: "sales" as const, key: "gift_ops_detail_sec_sales", ko: "판매 설정", en: "Sales settings" },
-        { id: "instances" as const, key: "gift_ops_detail_sec_instances", ko: "발급 상품권", en: "Issued certificates" },
-        { id: "activity" as const, key: "gift_ops_detail_sec_activity", ko: "활동", en: "Activity" },
-        { id: "settlement" as const, key: "gift_ops_detail_sec_settlement", ko: "정산", en: "Settlement" },
-        { id: "audit" as const, key: "gift_ops_detail_sec_audit", ko: "관리 기록", en: "Audit" },
+        { id: "info" as const, key: "gift_ops_detail_sec_info" },
+        { id: "sales" as const, key: "gift_ops_detail_sec_sales" },
+        { id: "instances" as const, key: "gift_ops_detail_sec_instances" },
+        { id: "activity" as const, key: "gift_ops_detail_sec_activity" },
+        { id: "settlement" as const, key: "gift_ops_detail_sec_settlement" },
+        { id: "audit" as const, key: "gift_ops_detail_sec_audit" },
       ] as const,
     []
   );

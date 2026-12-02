@@ -30,9 +30,12 @@ const FIELD =
 export function AdminStoreCouponAdminCreatePanel({
   stores,
   onCreated,
+  canWrite = true,
 }: {
   stores: StoreOpt[];
   onCreated: (title: string) => void;
+  /** 쓰기 권한(business) — 없으면 발행 버튼을 막는다 (플랫폼 감사 v3 §3-3) */
+  canWrite?: boolean;
 }) {
   const { t, safeT, language } = useI18n();
   const now = useMemo(() => new Date(), []);
@@ -252,7 +255,7 @@ export function AdminStoreCouponAdminCreatePanel({
           </div>
         </div>
         <div className="flex min-h-[44px] items-center">
-          <AdminActionButton variant="primary" disabled={busy || !storeId} data-admin-coupon-create-submit="1" onClick={() => void publish()}>
+          <AdminActionButton variant="primary" disabled={!canWrite || busy || !storeId} data-admin-coupon-create-submit="1" onClick={() => void publish()}>
             {t("store_coupon_admin_create_submit")}
           </AdminActionButton>
         </div>

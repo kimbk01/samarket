@@ -22,7 +22,7 @@ describe("Data Reset UI capability parity", () => {
     });
     expect(chatType.executePosture).toBe("blocked");
     expect(dataResetUiExecuteBlocked(chatType)).toBe(true);
-    expect(chatType.reasonKo).toMatch(/재인증/);
+    expect(chatType.reasonKey).toBe("admin_data_reset_reauth_required");
     expect(isDataResetProductionScopeEnabled({ domain: "chat", scope: "type" })).toBe(false);
 
     const friendUser = resolveDataResetUiCapability({
@@ -66,11 +66,11 @@ describe("Data Reset UI capability parity", () => {
   it("domain-all and full carry opt-in + risk messaging (not falsely proven)", () => {
     const all = resolveDataResetUiCapability({ domain: "community", scope: "all" });
     expect(all.executePosture).toBe("available_when_execute_opt_in");
-    expect(all.reasonKo).toMatch(/실데이터|옵트인/);
+    expect(all.reasonKey).toBe("admin_data_reset_all_scope_live_data");
 
     const full = resolveDataResetUiCapability({ domain: "full", scope: "all" });
     expect(full.executePosture).toBe("available_when_execute_opt_in");
-    expect(full.reasonKo).toMatch(/실측|옵트인/);
+    expect(full.reasonKey).toBe("admin_data_reset_full_reset_high_risk");
   });
 
   it("AdminDataResetPage wires capability blocker before execute CTA", () => {
@@ -86,7 +86,8 @@ describe("Data Reset UI capability parity", () => {
     expect(page).toContain('t("admin_system_successful_preview_does_not_mean_execute")');
     expect(page).toContain('t("admin_system_production_execute_off_default_explicit_operational")');
     expect(catalog).toContain("미리보기 성공이 곧 실행 허용을 의미하지 않습니다");
-    expect(catalog).toContain("Production 실행은 기본 비활성");
-    expect(page).toContain("운영 실행 불가");
+    // 감사 v3 6-5: 「Production·옵트인·운영 실행 불가」 개발 표기 대신 「운영에서는 잠겨 있습니다」 · 범위 이름은 키
+    expect(catalog).toContain("운영에서는 실행이 잠겨 있습니다");
+    expect(page).toContain('labelKey: "admin_reset_scope_chat_direct"');
   });
 });

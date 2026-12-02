@@ -23,6 +23,7 @@ import {
   membersOperatorErrorCode,
 } from "@/lib/admin/status-labels/members-status-labels";
 import { ADMIN_USERS_LITE_CARD, ADMIN_USERS_LITE_PAGE_BG } from "@/lib/ui/admin-users-lite-styles";
+import { AdminPhoneSendSettingsSection } from "./AdminPhoneSendSettingsSection";
 
 type OpsHealth =
   | "running_ok"
@@ -450,6 +451,8 @@ export function AdminPhoneVerificationOpsPage() {
           </section>
         </div>
       )}
+      {/* 발송 설정 — 시스템 › 로그인 설정의 전화 인증 탭을 옮김 (감사 v3 6-4) */}
+      <AdminPhoneSendSettingsSection />
     </AdminManagementSurfaceRoot>
   );
 }
