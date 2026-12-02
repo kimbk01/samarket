@@ -197,12 +197,19 @@ export function useMoimReasonLabel() {
 export function MoimAdminPersonCell({ person, moimNickname }: { person: MoimAdminPerson | null | undefined; moimNickname?: string | null }) {
   const { t } = useI18n();
   const returnLink = useAdminReturnLink();
+  const actor = adminAccessActorFromMe(useAdminShell().adminMe);
   if (!person) return <span className="text-sam-muted">—</span>;
+  const enc = encodeURIComponent(person.userId);
+  // 정보 공유 회원 상세를 열 수 없고 회원·권한 상세는 열 수 있으면(예: moim+users 권한) 예전처럼 회원·권한 상세로
+  const communityHref = `/admin/community/members/${enc}`;
+  const usersHref = `/admin/users/${enc}`;
+  const target =
+    actor && !canAccessAdminRoute(communityHref, actor) && canAccessAdminRoute(usersHref, actor) ? usersHref : communityHref;
   return (
     <span className="flex flex-col">
       {moimNickname ? <span className="font-medium text-sam-fg">{moimNickname}</span> : null}
       <Link
-        {...returnLink(`/admin/community/members/${encodeURIComponent(person.userId)}`)}
+        {...returnLink(target)}
         className="text-[12px] text-sam-primary hover:underline"
       >
         {person.nickname?.trim() || t("admin_moim_no_name")}

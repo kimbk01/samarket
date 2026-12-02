@@ -335,7 +335,7 @@ export const adminMoimMessages = {
     admin_moim_host_request_approve: "승인(지정)",
     admin_moim_host_request_decline: "반려",
     admin_moim_host_request_approve_notice: "후보가 모임장이 되고 지금 모임장은 부모임장이 돼요. 모임장이 최근 7일 안에 접속했다면 승인되지 않아요. 멤버 모두와 요청자에게 알림이 가요",
-    admin_moim_host_request_decline_notice: "요청자에게 거절 알림이 가요",
+    admin_moim_host_request_decline_notice: "요청자에게 반려 알림이 가요",
 
     admin_moim_categories_title: "모임 카테고리",
     admin_moim_categories_desc: "모임 만들기에서 고르는 카테고리를 관리해요",
