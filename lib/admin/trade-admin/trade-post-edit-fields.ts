@@ -219,7 +219,7 @@ export function buildAdminTradeLocationPatch(
 
 export type AdminTradeEditPatchCheck =
   | { ok: true }
-  | { ok: false; error: "invalid_location" | "invalid_meta" | "invalid_meta_key" | "invalid_meta_value"; key?: string };
+  | { ok: false; error: "invalid_location" | "invalid_meta" | "invalid_meta_key" | "invalid_meta_value" | "invalid_pay"; key?: string };
 
 /** 지역 칸: 문자열(≤80) 또는 null(비우기) */
 export function checkAdminTradeLocationPatch(patch: Record<string, unknown>): AdminTradeEditPatchCheck {
