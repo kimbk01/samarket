@@ -19,6 +19,7 @@ import type {
   PlatformPopupApprovalStatus,
   PlatformPopupCampaignStatus,
 } from "@/lib/platform-popup/types";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export type PlatformPopupAdminTransitionInput = {
   campaignId: string;
@@ -40,7 +41,7 @@ type CampaignRow = {
   approval_status: PlatformPopupApprovalStatus;
 };
 
-export async function transitionPlatformPopupCampaign(
+async function transitionPlatformPopupCampaignImpl(
   sb: SupabaseClient,
   input: PlatformPopupAdminTransitionInput
 ): Promise<PlatformPopupAdminTransitionResult> {
@@ -171,7 +172,7 @@ export async function transitionPlatformPopupCampaign(
 /** Convenience: Admin approve + optionally move to scheduled/active.
  * Chains legal edges only: → pending_review (if needed) → approved → scheduled|active.
  */
-export async function adminApprovePlatformPopupCampaign(
+async function adminApprovePlatformPopupCampaignImpl(
   sb: SupabaseClient,
   input: {
     campaignId: string;
@@ -194,7 +195,7 @@ export async function adminApprovePlatformPopupCampaign(
   let approval = (row as CampaignRow).approval_status;
 
   if (status === "draft" || status === "rejected") {
-    const toReview = await transitionPlatformPopupCampaign(sb, {
+    const toReview = await transitionPlatformPopupCampaignImpl(sb, {
       campaignId: input.campaignId,
       actorUserId: input.adminUserId,
       actorRole: "admin",
@@ -208,7 +209,7 @@ export async function adminApprovePlatformPopupCampaign(
   }
 
   if (status === "pending_review" || approval !== "approved") {
-    const toApproved = await transitionPlatformPopupCampaign(sb, {
+    const toApproved = await transitionPlatformPopupCampaignImpl(sb, {
       campaignId: input.campaignId,
       actorUserId: input.adminUserId,
       actorRole: "admin",
@@ -230,7 +231,7 @@ export async function adminApprovePlatformPopupCampaign(
     return { ok: true, status, approvalStatus: approval };
   }
 
-  return transitionPlatformPopupCampaign(sb, {
+  return transitionPlatformPopupCampaignImpl(sb, {
     campaignId: input.campaignId,
     actorUserId: input.adminUserId,
     actorRole: "admin",
@@ -238,4 +239,23 @@ export async function adminApprovePlatformPopupCampaign(
     nextApproval: "approved",
     reason: input.reason ?? null,
   });
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function transitionPlatformPopupCampaign(...args: Parameters<typeof transitionPlatformPopupCampaignImpl>): ReturnType<typeof transitionPlatformPopupCampaignImpl> {
+  try {
+    return await transitionPlatformPopupCampaignImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
+}
+
+export async function adminApprovePlatformPopupCampaign(...args: Parameters<typeof adminApprovePlatformPopupCampaignImpl>): ReturnType<typeof adminApprovePlatformPopupCampaignImpl> {
+  try {
+    return await adminApprovePlatformPopupCampaignImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
 }

@@ -31,6 +31,7 @@ import {
   type PlacementSpotKey,
 } from "@/lib/admin/ads-console/placements/placement-registry";
 import { placementOrderValues, reorderSubsetInPlace } from "@/lib/admin/ads-console/placements/placement-order";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export type PlacementOrderBody = {
   spot: PlacementSpotKey;
@@ -216,7 +217,7 @@ export function placementOrderPermission(spot: PlacementSpotKey): "ads" | "busin
   return "ads";
 }
 
-export async function savePlacementOrder(req: NextRequest, sb: SupabaseClient, body: PlacementOrderBody): Promise<NextResponse> {
+async function savePlacementOrderImpl(req: NextRequest, sb: SupabaseClient, body: PlacementOrderBody): Promise<NextResponse> {
   const gate = await requireAdminPermission(placementOrderPermission(body.spot));
   if (!gate.ok) return gate.response;
   const store = placementSpot(body.spot).orderStore!;
@@ -236,4 +237,15 @@ export async function savePlacementOrder(req: NextRequest, sb: SupabaseClient, b
     after: { values: res.after, order_top_first: body.items.map((i) => i.id) },
   });
   return NextResponse.json({ ok: true, changed: Object.keys(res.after).length });
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function savePlacementOrder(...args: Parameters<typeof savePlacementOrderImpl>): ReturnType<typeof savePlacementOrderImpl> {
+  try {
+    return await savePlacementOrderImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
+  }
 }

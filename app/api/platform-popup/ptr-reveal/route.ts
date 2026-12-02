@@ -14,6 +14,7 @@ import {
 } from "@/lib/platform-popup/resolve-popup-ad";
 import { loadSessionCoordinatedEventIds } from "@/lib/platform-promotion-lifecycle/load-content-visits";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import { popupCandidatesNeedVisitedEvents } from "@/lib/platform-popup/visited-events-need";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,11 +60,17 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const userId = await getOptionalAuthenticatedUserId();
   const actor = { userId, anonymousDeviceKey: userId ? null : anonymousDeviceKey };
 
-  const [loadedCandidates, coordinatedEventIds] = await Promise.all([
-    loadPlatformPopupCandidates(sb, { ...actor, sessionKey, presentationScope: "ptr_reveal" }),
-    loadSessionCoordinatedEventIds(sb, { sessionKey, ...actor }),
-  ]);
+  const loadedCandidates = await loadPlatformPopupCandidates(sb, {
+    ...actor,
+    sessionKey,
+    presentationScope: "ptr_reveal",
+    sharedCatalog: true,
+  });
   const candidates = exclude.size ? loadedCandidates.filter((c) => !exclude.has(c.id)) : loadedCandidates;
+  // 요청 예산(광고 감사 2026-12-01 후속): 「본 이벤트」는 이벤트로 가는 띠가 있을 때만 (팝업 resolve 와 같은 판정)
+  const coordinatedEventIds = popupCandidatesNeedVisitedEvents(candidates)
+    ? await loadSessionCoordinatedEventIds(sb, { sessionKey, ...actor })
+    : new Set<string>();
 
   // 1위 띠 페이로드가 무효(휴대폰 띠 없음 등)면 그 캠페인만 빼고 다음 순위 (팝업 resolve 와 같은 루프)
   const now = new Date();

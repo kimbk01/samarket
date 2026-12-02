@@ -36,6 +36,7 @@ import {
   type AdSanctionReasonCode,
 } from "@/lib/ads/sanctions/sanction-contract";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export const ADMIN_AD_SANCTION_RECORD_RPC = "admin_ad_sanction_record" as const;
 
@@ -383,12 +384,23 @@ async function sanctionEndAdWithoutPoolInvalidate(input: SanctionEndAdInput): Pr
 }
 
 /** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
-export async function sanctionEndAd(
+async function sanctionEndAdImpl(
   ...args: Parameters<typeof sanctionEndAdWithoutPoolInvalidate>
 ): ReturnType<typeof sanctionEndAdWithoutPoolInvalidate> {
   try {
     return await sanctionEndAdWithoutPoolInvalidate(...args);
   } finally {
     invalidateFeedAdPublicPool();
+  }
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function sanctionEndAd(...args: Parameters<typeof sanctionEndAdImpl>): ReturnType<typeof sanctionEndAdImpl> {
+  try {
+    return await sanctionEndAdImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
   }
 }

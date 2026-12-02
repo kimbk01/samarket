@@ -45,6 +45,7 @@ import { frequencyModeToDismissSuppressMode } from "@/lib/platform-popup/dismiss
 import { PLATFORM_POPUP_DEFAULT_TIMEZONE } from "@/lib/platform-popup/types";
 import { transitionPlatformPopupCampaign } from "@/lib/platform-popup/admin-transitions";
 import { invalidateFeedAdPublicPool } from "@/lib/ads/feed-ad-public-pool-server";
+import { invalidatePlatformPopupCatalog } from "@/lib/platform-popup/load-popup-candidates";
 
 export type SaveEventDistributionInput = {
   eventId: string;
@@ -720,12 +721,23 @@ export function assertExplicitPushSendAllowed(input: {
 }
 
 /** 광고 감사 2026-12-01: 피드 배너가 바뀌었을 수 있으니 공개 풀 공유 캐시를 만료한다(실패해도 만료 — 다시 읽을 뿐) */
-export async function saveEventDistribution(
+async function saveEventDistributionImpl(
   ...args: Parameters<typeof saveEventDistributionWithoutPoolInvalidate>
 ): ReturnType<typeof saveEventDistributionWithoutPoolInvalidate> {
   try {
     return await saveEventDistributionWithoutPoolInvalidate(...args);
   } finally {
     invalidateFeedAdPublicPool();
+  }
+}
+
+
+/* 광고 감사 2026-12-01 후속 — 팝업 표를 바꾸는 경로: 끝나면 고객 조회용 공유 캐시를 비운다(성공·실패 모두 · 실패면 캐시만 새로 읽음) */
+
+export async function saveEventDistribution(...args: Parameters<typeof saveEventDistributionImpl>): ReturnType<typeof saveEventDistributionImpl> {
+  try {
+    return await saveEventDistributionImpl(...args);
+  } finally {
+    invalidatePlatformPopupCatalog();
   }
 }
