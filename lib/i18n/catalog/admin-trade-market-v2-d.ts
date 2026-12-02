@@ -5,6 +5,7 @@
  */
 export const adminTradeMarketV2DMessages = {
   ko: {
+    admin_trade_v2_d_price_conflict: "위쪽 가격과 주제 칸의 금액이 다릅니다. 한 곳만 바꾸거나 같은 값으로 맞춰 주세요.",
     admin_trade_v2_d_placeholder: "-",
     /* 판매자·구매자 상세 — 요약 카드 */
     admin_trade_v2_d_listings_hint: "앱 노출 {visible} · 관리자 숨김 {hidden}",
@@ -49,8 +50,24 @@ export const adminTradeMarketV2DMessages = {
     /* 포인트 */
     admin_trade_v2_d_points_type_admin_trade: "관리자 지급·회수(마켓)",
     admin_trade_v2_d_points_type_unscoped: "관리자 지급·회수(영역 없음)",
+    /* 게시물 수정 — 주제별 칸·지역 (D-2) */
+    admin_trade_v2_d_edit_fields_title: "주제별 정보",
+    admin_trade_v2_d_edit_fields_none: "이 주제는 따로 고칠 칸이 없습니다.",
+    admin_trade_v2_d_edit_select_none: "선택 안 함",
+    admin_trade_v2_d_edit_location_title: "글 지역",
+    admin_trade_v2_d_edit_location_hint: "앱 목록은 시·군 기준으로 보입니다. 동네만 바꾸면 목록 위치는 그대로입니다.",
+    admin_trade_v2_d_field_region: "지역",
+    admin_trade_v2_d_field_city: "동네",
+    admin_trade_v2_d_field_lgu: "시·군",
+    admin_trade_v2_d_edit_lgu_current: "지금: {name}",
+    admin_trade_v2_d_edit_lgu_search: "시·군 이름 2글자 이상",
+    admin_trade_v2_d_edit_lgu_no_results: "찾는 시·군이 없습니다.",
+    admin_trade_v2_d_err_invalid_meta_key: "이 주제에 없는 칸은 고칠 수 없습니다.",
+    admin_trade_v2_d_err_invalid_meta_value: "칸 값을 다시 확인해 주세요.",
+    admin_trade_v2_d_err_invalid_location: "지역 값을 다시 확인해 주세요.",
   },
   en: {
+    admin_trade_v2_d_price_conflict: "The price and the topic amount differ. Change only one, or make them the same.",
     admin_trade_v2_d_placeholder: "-",
     admin_trade_v2_d_listings_hint: "Shown in app {visible} · Hidden by admin {hidden}",
     admin_trade_v2_d_card_sold: "Sold",
@@ -89,5 +106,19 @@ export const adminTradeMarketV2DMessages = {
     admin_trade_v2_d_settings_saved_parts: "Saved: {parts}",
     admin_trade_v2_d_points_type_admin_trade: "Admin credit/debit (market)",
     admin_trade_v2_d_points_type_unscoped: "Admin credit/debit (no area)",
+    admin_trade_v2_d_edit_fields_title: "Topic details",
+    admin_trade_v2_d_edit_fields_none: "This topic has no extra fields.",
+    admin_trade_v2_d_edit_select_none: "Not set",
+    admin_trade_v2_d_edit_location_title: "Post location",
+    admin_trade_v2_d_edit_location_hint: "The app lists posts by city. Changing only the area keeps the list location.",
+    admin_trade_v2_d_field_region: "Region",
+    admin_trade_v2_d_field_city: "Area",
+    admin_trade_v2_d_field_lgu: "City",
+    admin_trade_v2_d_edit_lgu_current: "Now: {name}",
+    admin_trade_v2_d_edit_lgu_search: "Type 2+ letters of the city",
+    admin_trade_v2_d_edit_lgu_no_results: "No matching city.",
+    admin_trade_v2_d_err_invalid_meta_key: "This field is not part of this topic.",
+    admin_trade_v2_d_err_invalid_meta_value: "Please check the field values.",
+    admin_trade_v2_d_err_invalid_location: "Please check the location.",
   },
 } as const;

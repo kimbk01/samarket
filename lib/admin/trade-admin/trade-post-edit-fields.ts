@@ -1,0 +1,280 @@
+/**
+ * 관리자 거래 글 수정 — 주제별 칸(meta)·지역 (재감사 v2 D-2 · Owner 2026-12-02 승인).
+ *
+ * 칸 정의는 고객 글쓰기와 같은 단일 정의만 쓴다:
+ * - 주제 → 칸 구성: `resolveTradeComposition` (category_settings.field_composition, 없으면 제품 기본 구성)
+ * - 칸 종류·저장 키: `TRADE_FIELD_LIBRARY` (`metaKeysForCompositionFieldId`)
+ * - 선택지: `getTradeOptionCatalog` · 칸 이름: `tradeFieldAdminLabel`
+ * 여기서 새 칸 이름을 만들지 않는다.
+ */
+import { TRADE_FIELD_LIBRARY } from "@/lib/trade/category-form/field-library";
+import { metaKeysForCompositionFieldId } from "@/lib/trade/category-form/filter-persist-meta-by-composition";
+import { compositionFieldsForSurface } from "@/lib/trade/category-form/resolve-composition";
+import { readFieldValueFromBags, writeFieldValueToMeta } from "@/lib/trade/category-form/field-value-bridge";
+import { tradeFieldAdminLabel } from "@/lib/trade/category-form/field-admin-labels";
+import type {
+  ResolvedTradeComposition,
+  TradeFieldDefinition,
+} from "@/lib/trade/category-form/types";
+
+/** 지역 칸(region·city·trade_lgu_id) 최대 길이 */
+export const ADMIN_TRADE_LOCATION_MAX_LENGTH = 80;
+/** 주제별 칸 문자열 최대 길이 */
+export const ADMIN_TRADE_META_VALUE_MAX_LENGTH = 2000;
+export const ADMIN_TRADE_LOCATION_KEYS = ["region", "city", "trade_lgu_id"] as const;
+export type AdminTradeLocationKey = (typeof ADMIN_TRADE_LOCATION_KEYS)[number];
+
+export type AdminTradeEditWidget = "text" | "textarea" | "money" | "number" | "year" | "select" | "boolean";
+
+export type AdminTradeEditField = {
+  /** Field Library id */
+  id: string;
+  /** 저장 키 (posts.meta) */
+  metaKey: string;
+  widget: AdminTradeEditWidget;
+  optionCatalogId?: string;
+  definition: TradeFieldDefinition;
+};
+
+const EDITABLE_WIDGETS = new Set<string>(["text", "textarea", "money", "number", "year", "select", "boolean"]);
+
+function primaryMetaKey(def: TradeFieldDefinition): string | null {
+  const s = def.storage;
+  if (s.kind === "meta") return s.key;
+  if (s.kind === "combined_meta") return s.writeKey;
+  if (s.kind === "meta_or_column") return s.metaKey;
+  return null;
+}
+
+/**
+ * 관리자 수정 화면에 그릴 주제별 칸 — 고객 수정 화면(edit 표면)에 있는 meta 칸.
+ * 같은 저장 키를 쓰는 칸(중고차 제조사·모델 → car_model)은 1칸만.
+ * 거래 희망 장소(meet_spot, 지도)는 화면에 그리지 않는다(서버 허용 키에는 남음).
+ */
+export function adminTradeEditMetaFields(composition: ResolvedTradeComposition | null): AdminTradeEditField[] {
+  if (!composition) return [];
+  const out: AdminTradeEditField[] = [];
+  const seen = new Set<string>();
+  for (const f of compositionFieldsForSurface(composition, "edit")) {
+    const def = f.definition;
+    if (!EDITABLE_WIDGETS.has(def.widget)) continue;
+    const metaKey = primaryMetaKey(def);
+    if (!metaKey || seen.has(metaKey)) continue;
+    seen.add(metaKey);
+    /** 제조사+모델 합친 칸은 고객 저장값이 자유 문자열 — 선택 상자 대신 글 입력 */
+    const widget: AdminTradeEditWidget =
+      def.storage.kind === "combined_meta" ? "text" : (def.widget as AdminTradeEditWidget);
+    out.push({
+      id: f.id,
+      metaKey,
+      widget,
+      optionCatalogId: widget === "select" ? def.optionCatalogId : undefined,
+      definition: def,
+    });
+  }
+  return out;
+}
+
+/** 서버 허용 meta 키 — 주제 구성의 edit 칸이 읽고 쓰는 키 전부 (옛 키 포함) */
+export function adminTradeAllowedMetaKeys(composition: ResolvedTradeComposition | null): Set<string> {
+  const keys = new Set<string>();
+  if (!composition) return keys;
+  for (const f of compositionFieldsForSurface(composition, "edit")) {
+    for (const k of metaKeysForCompositionFieldId(f.id)) keys.add(k);
+  }
+  return keys;
+}
+
+/** meta 키 → 칸 이름 (Field Library 기준, 모르는 키는 그대로) */
+export function adminTradeMetaKeyLabel(key: string, lang: "ko" | "en"): string {
+  for (const id of Object.keys(TRADE_FIELD_LIBRARY)) {
+    if (metaKeysForCompositionFieldId(id).includes(key)) return tradeFieldAdminLabel(id, lang);
+  }
+  return key;
+}
+
+export type AdminTradeEditValues = Record<string, string | boolean>;
+
+/** 글의 현재 값 → 칸 값 (고객 수정 화면과 같은 읽기 `readFieldValueFromBags`) */
+export function readAdminTradeEditValues(
+  fields: readonly AdminTradeEditField[],
+  meta: unknown,
+  post: Record<string, unknown>
+): AdminTradeEditValues {
+  const bag = meta && typeof meta === "object" && !Array.isArray(meta) ? (meta as Record<string, unknown>) : {};
+  const out: AdminTradeEditValues = {};
+  for (const f of fields) out[f.id] = readFieldValueFromBags(f.definition, { meta: bag, post });
+  return out;
+}
+
+/**
+ * 바뀐 칸만 meta 패치로 — 안 바뀐 칸은 보내지 않는다. 비운 칸은 null(= 키 삭제, DB 함수 계약).
+ * 바뀐 칸이 없으면 null.
+ */
+export function buildAdminTradeEditMetaPatch(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues
+): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  for (const f of changedAdminTradeEditFields(fields, initial, current)) {
+    // 고객 글쓰기와 같은 저장 함수 — 금액 칸은 쉼표를 지우고 숫자로, 체크를 끄면 키 삭제(재감사 D-2 보완)
+    const written = writeFieldValueToMeta(f.definition, current[f.id] ?? "", {});
+    out[f.metaKey] = f.metaKey in written ? written[f.metaKey] : null;
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
+/** 칸 값이 바뀐 것만 (체크 칸 = true 여부, 글 칸 = 앞뒤 공백 뺀 글자) */
+function changedAdminTradeEditFields(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues
+): AdminTradeEditField[] {
+  return fields.filter((f) => {
+    if (f.widget === "boolean") return (current[f.id] === true) !== (initial[f.id] === true);
+    const a = typeof current[f.id] === "string" ? String(current[f.id]).trim() : "";
+    const b = typeof initial[f.id] === "string" ? String(initial[f.id]).trim() : "";
+    return a !== b;
+  });
+}
+
+/** meta 와 같은 값을 담는 posts 열(급여 종류·급여·가격) — 열을 읽는 목록·상세와 어긋나지 않게 같이 바꾼다 */
+export const ADMIN_TRADE_META_COLUMN_KEYS = ["pay_type", "pay_amount", "price"] as const;
+
+export function buildAdminTradeEditColumnPatch(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const f of changedAdminTradeEditFields(fields, initial, current)) {
+    const st = f.definition.storage;
+    if (st.kind !== "meta_or_column") continue;
+    if (!(ADMIN_TRADE_META_COLUMN_KEYS as readonly string[]).includes(st.column)) continue;
+    const written = writeFieldValueToMeta(f.definition, current[f.id] ?? "", {});
+    const v = written[st.metaKey];
+    if (st.column === "pay_type") out.pay_type = typeof v === "string" && v ? v : null;
+    else out[st.column] = adminTradeNumberOrNull(v);
+  }
+  return out;
+}
+
+/** 숫자 칸 값 → 숫자 (「0」·「15,000」 포함), 숫자가 아니면 null */
+export function adminTradeNumberOrNull(v: unknown): number | null {
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v !== "string") return null;
+  const t = v.replace(/,/g, "").trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** 가격 열(posts.price)을 같이 쓰는 주제 칸(렌터카 일일 요금 · 환전 금액 등) — 없으면 null */
+export function adminTradePriceBackedField(fields: readonly AdminTradeEditField[]): AdminTradeEditField | null {
+  return (
+    fields.find((f) => f.definition.storage.kind === "meta_or_column" && f.definition.storage.column === "price") ?? null
+  );
+}
+
+/**
+ * 위쪽 가격 입력과 가격 칸을 하나로 맞춘다 (고객 글쓰기는 두 곳에 같은 값을 넣는다 — 재감사 보완).
+ * · 위쪽 가격만 바꿈 → 그 칸 meta 도 같은 값 · 칸만 바꿈 → 가격 열도 같은 값(열 패치) · 둘 다 다르게 바꿈 → 충돌(저장 막음)
+ */
+export function syncAdminTradePriceBackedPatch(
+  fields: readonly AdminTradeEditField[],
+  initial: AdminTradeEditValues,
+  current: AdminTradeEditValues,
+  patch: Record<string, unknown>
+): { conflict: boolean } {
+  const pf = adminTradePriceBackedField(fields);
+  if (!pf) return { conflict: false };
+  const fieldChanged = String(current[pf.id] ?? "").trim() !== String(initial[pf.id] ?? "").trim();
+  const mainChanged = "price" in patch;
+  if (fieldChanged && mainChanged) {
+    return { conflict: adminTradeNumberOrNull(current[pf.id]) !== (patch.price as number | null) };
+  }
+  if (mainChanged) {
+    const meta = (patch.meta && typeof patch.meta === "object" ? (patch.meta as Record<string, unknown>) : {}) ?? {};
+    patch.meta = { ...meta, [pf.metaKey]: patch.price ?? null };
+  }
+  return { conflict: false };
+}
+
+export type AdminTradeLocationValues = Record<AdminTradeLocationKey, string>;
+
+/** 바뀐 지역 칸만 — 비우면 null */
+export function buildAdminTradeLocationPatch(
+  initial: AdminTradeLocationValues,
+  current: AdminTradeLocationValues
+): Partial<Record<AdminTradeLocationKey, string | null>> {
+  const out: Partial<Record<AdminTradeLocationKey, string | null>> = {};
+  for (const k of ADMIN_TRADE_LOCATION_KEYS) {
+    const a = (current[k] ?? "").trim();
+    if (a === (initial[k] ?? "").trim()) continue;
+    out[k] = a === "" ? null : a;
+  }
+  return out;
+}
+
+export type AdminTradeEditPatchCheck =
+  | { ok: true }
+  | { ok: false; error: "invalid_location" | "invalid_meta" | "invalid_meta_key" | "invalid_meta_value" | "invalid_pay"; key?: string };
+
+/** 지역 칸: 문자열(≤80) 또는 null(비우기) */
+export function checkAdminTradeLocationPatch(patch: Record<string, unknown>): AdminTradeEditPatchCheck {
+  for (const k of ADMIN_TRADE_LOCATION_KEYS) {
+    if (!(k in patch)) continue;
+    const v = patch[k];
+    if (v === null) continue;
+    if (typeof v !== "string" || v.length > ADMIN_TRADE_LOCATION_MAX_LENGTH) {
+      return { ok: false, error: "invalid_location", key: k };
+    }
+  }
+  return { ok: true };
+}
+
+/** 급여 종류(글 40자 이하)·급여(0 이상 숫자) 열 — 비우기는 null */
+export function checkAdminTradePayColumnsPatch(patch: Record<string, unknown>): AdminTradeEditPatchCheck {
+  if ("pay_type" in patch && patch.pay_type !== null && (typeof patch.pay_type !== "string" || patch.pay_type.length > 40)) {
+    return { ok: false, error: "invalid_pay", key: "pay_type" };
+  }
+  if (
+    "pay_amount" in patch &&
+    patch.pay_amount !== null &&
+    (typeof patch.pay_amount !== "number" || !Number.isFinite(patch.pay_amount) || patch.pay_amount < 0)
+  ) {
+    return { ok: false, error: "invalid_pay", key: "pay_amount" };
+  }
+  return { ok: true };
+}
+
+/**
+ * meta 패치 검사 — 값을 넣는 키는 수정 뒤 주제(`allowedNext`)의 칸이어야 하고,
+ * 지우는 키(null)는 지금 주제 또는 수정 뒤 주제의 칸이면 된다(주제를 바꿀 때 옛 칸 정리).
+ */
+export function checkAdminTradeMetaPatch(
+  meta: unknown,
+  allowedNext: ReadonlySet<string>,
+  allowedCurrent: ReadonlySet<string>
+): AdminTradeEditPatchCheck {
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return { ok: false, error: "invalid_meta" };
+  for (const [k, v] of Object.entries(meta as Record<string, unknown>)) {
+    if (v === null) {
+      if (!allowedNext.has(k) && !allowedCurrent.has(k)) return { ok: false, error: "invalid_meta_key", key: k };
+      continue;
+    }
+    if (!allowedNext.has(k)) return { ok: false, error: "invalid_meta_key", key: k };
+    const def = Object.values(TRADE_FIELD_LIBRARY).find((d) => metaKeysForCompositionFieldId(d.id).includes(k));
+    if (def?.widget === "meet_spot") {
+      if (typeof v !== "object" || Array.isArray(v)) return { ok: false, error: "invalid_meta_value", key: k };
+      continue;
+    }
+    const okType =
+      typeof v === "boolean" ||
+      (typeof v === "number" && Number.isFinite(v)) ||
+      (typeof v === "string" && v.length <= ADMIN_TRADE_META_VALUE_MAX_LENGTH);
+    if (!okType) return { ok: false, error: "invalid_meta_value", key: k };
+  }
+  return { ok: true };
+}

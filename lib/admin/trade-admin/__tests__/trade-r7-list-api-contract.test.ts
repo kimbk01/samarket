@@ -418,6 +418,21 @@ describe("거래 내역 /api/admin/trade-flow — 재감사 v2 F-1·F-2·F-6", (
     expect(row.reportCount).toBe(2);
   });
 
+  it("D-3: 통합 신고의 방이 옛 거래 채팅방(chat_rooms item_trade)이면 거래 신고로 센다 · 거래 방이 아니면 빼고 센다", async () => {
+    const rep = { data: [{ id: "r9", room_id: "cr1", target_id: "pc1", target_type: "chat_room" }], error: null };
+    handler = dealHandler((c) => {
+      if (c.table === "reports") return rep;
+      if (c.table === "chat_rooms") return { data: [{ id: "cr1" }], error: null };
+      return null;
+    });
+    let row = ((await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })))).sessions as Record<string, unknown>[])[0];
+    expect(row.reportCount).toBe(1);
+    expect(row.reportTargetId).toBe("pc1");
+    handler = dealHandler((c) => (c.table === "reports" ? rep : null));
+    row = ((await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })))).sessions as Record<string, unknown>[])[0];
+    expect(row.reportCount).toBe(0);
+  });
+
   it("신고 원천 읽기가 실패하면 0 이 아니라 「확인 불가」(null)", async () => {
     handler = dealHandler((c) => (c.table === "chat_reports" ? { data: null, error: { message: "denied" } } : null));
     const j = await json(await tradeFlowPOST(post("/api/admin/trade-flow", { limit: 20, tab: "dispute" })));

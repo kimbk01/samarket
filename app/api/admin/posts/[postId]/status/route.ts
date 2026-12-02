@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { publishTradeListingVisibilityForModeration } from "@/lib/trade/listing-visibility/listing-visibility-server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { callTradeAdminRpc, tradeAuditMetaArgs } from "@/lib/admin/trade-admin/trade-admin-rpc";
-import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
@@ -106,7 +105,7 @@ export async function POST(
 
   const { data: beforeRow, error: readErr } = await sb
     .from("posts")
-    .select("id, status, title, sold_buyer_id, reserved_buyer_id, seller_listing_state, moderation_state, owner_state")
+    .select("id, status, title, sold_buyer_id, reserved_buyer_id, seller_listing_state, moderation_state, owner_state, updated_at")
     .eq("id", postId)
     .maybeSingle();
   if (readErr) return NextResponse.json({ ok: false, error: readErr.message }, { status: 500 });
@@ -138,16 +137,11 @@ export async function POST(
     return NextResponse.json({ ok: true, status: res.data.status ?? null, moderationState: res.data.moderation_state ?? null });
   }
 
-  // 판매 단계 정정 (노출 상태는 건드리지 않는다)
-  const now = new Date().toISOString();
-  const patch: Record<string, unknown> = { updated_at: now };
+  // 판매 단계 정정 (노출 상태는 건드리지 않는다) — 재감사 v2 D-1: DB 함수 1번(글 + 기록 한 트랜잭션).
+  // 판매중·예약으로 되돌리면 구매자 칸도 지운다. status·sold_at 은 DB 트리거가 계산한다.
+  if (!reason) return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
   let resolvedSoldBuyer: string | null = null;
-  if (status === "active") {
-    patch.seller_listing_state = "inquiry";
-    patch.reserved_buyer_id = null;
-  } else if (status === "reserved") {
-    patch.seller_listing_state = "reserved";
-  } else if (status === "sold") {
+  if (status === "sold") {
     const resolved = await resolveSoldBuyerId(
       sb,
       postId,
@@ -161,39 +155,21 @@ export async function POST(
       );
     }
     resolvedSoldBuyer = resolved.buyerId;
-    patch.sold_buyer_id = resolvedSoldBuyer;
-    patch.seller_listing_state = "completed";
-    patch.reserved_buyer_id = null;
   }
-
-  const { data: updated, error: writeErr } = await sb
-    .from("posts")
-    .update(patch)
-    .eq("id", postId)
-    .eq("seller_listing_state", String(before.seller_listing_state ?? ""))
-    .select("id, status, seller_listing_state")
-    .maybeSingle();
-  if (writeErr) return NextResponse.json({ ok: false, error: writeErr.message }, { status: 500 });
-  if (!updated) return NextResponse.json({ ok: false, error: "stale_state" }, { status: 409 });
-
-  const audit = await appendCommunityAdminAudit(sb, req, {
-    actorId: admin.userId,
-    targetType: "trade_post",
-    targetId: postId,
-    action: `trade_post.sale_stage_${status}`,
-    reason,
-    before: {
-      status: before.status ?? null,
-      seller_listing_state: before.seller_listing_state ?? null,
-      sold_buyer_id: before.sold_buyer_id ?? null,
-    },
-    after: {
-      status: (updated as { status?: string }).status ?? null,
-      seller_listing_state: (updated as { seller_listing_state?: string }).seller_listing_state ?? null,
-      sold_buyer_id: resolvedSoldBuyer,
-    },
+  const stage = status === "sold" ? "completed" : status === "reserved" ? "reserved" : "inquiry";
+  const res = await callTradeAdminRpc(sb, "admin_trade_post_set_stage", {
+    p_post_id: postId,
+    p_actor_id: admin.userId,
+    p_stage: stage,
+    p_buyer_id: resolvedSoldBuyer,
+    p_reason: reason,
+    p_action: null,
+    // 읽은 뒤 다른 관리자가 바꿨으면 409 (예전 seller_listing_state 조건 갱신과 같은 보호)
+    p_expected_updated_at: typeof before.updated_at === "string" ? before.updated_at : null,
+    ...tradeAuditMetaArgs(req),
   });
+  if (!res.ok) return res.response;
 
   invalidateTradePostDetailSharedCache([postId]);
-  return NextResponse.json({ ok: true, soldBuyerId: resolvedSoldBuyer, ...(audit.ok ? {} : { auditWarning: true }) });
+  return NextResponse.json({ ok: true, soldBuyerId: resolvedSoldBuyer, status: res.data.status ?? null });
 }

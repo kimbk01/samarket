@@ -1,4 +1,4 @@
-import { POSTS_TABLE_READ, POSTS_TABLE_WRITE } from "@/lib/posts/posts-db-tables";
+import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 
 export const runtime = "nodejs";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
-import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
+import { callTradeAdminRpc, tradeAuditMetaArgs } from "@/lib/admin/trade-admin/trade-admin-rpc";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import { publishTradeListingVisibility } from "@/lib/trade/listing-visibility/listing-visibility-server";
 import { invalidateTradePostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
@@ -56,39 +56,20 @@ export async function POST(
   const now = new Date().toISOString();
 
   if (action === "cancel_sale") {
-    const { data: before } = await sb
-      .from("posts")
-      .select("status, seller_listing_state, sold_buyer_id, reserved_buyer_id, moderation_state")
-      .eq("id", id)
-      .maybeSingle();
-    if (!before) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
-
-    // 판매 취소 = 판매 단계를 판매중으로 되돌리고 관리자 숨김 (노출은 moderation_state, status 는 트리거가 계산)
-    const patch: Record<string, unknown> = {
-      seller_listing_state: "inquiry",
-      reserved_buyer_id: null,
-      updated_at: now,
-    };
-    if ((before as { moderation_state?: string }).moderation_state === "visible") {
-      patch.moderation_state = "admin_hidden";
-      patch.moderation_reason = reason;
-      patch.moderation_by = admin.userId;
-    }
-    let { error } = await sb.from(POSTS_TABLE_WRITE).update(patch).eq("id", id);
-    if (
-      error &&
-      /reserved_buyer_id|column/i.test(String(error.message)) &&
-      /does not exist|unknown/i.test(String(error.message))
-    ) {
-      const rest = { ...patch };
-      delete rest.reserved_buyer_id;
-      error = (await sb.from(POSTS_TABLE_WRITE).update(rest).eq("id", id)).error;
-    }
-    if (error) {
-      return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
-    }
+    // 판매 취소 = 판매중 + 노출 중이면 관리자 숨김 — 재감사 v2 D-1: DB 함수 1번(글 + 기록 한 트랜잭션, 구매자 칸 정리)
+    const res = await callTradeAdminRpc(sb, "admin_trade_post_set_stage", {
+      p_post_id: id,
+      p_actor_id: admin.userId,
+      p_stage: "inquiry",
+      p_buyer_id: null,
+      p_reason: reason,
+      p_action: "cancel_sale",
+      p_expected_updated_at: null,
+      ...tradeAuditMetaArgs(req),
+    });
+    if (!res.ok) return res.response;
     // 공개였던 글을 이번에 숨겼을 때만 — 열린 목록·검색에서 빼고 거래방 글 상태 문구도 맞춘다 (최종 결함 F2)
-    if (patch.moderation_state === "admin_hidden") {
+    if (res.data.hidden_now === true) {
       await publishTradeListingVisibility(id, false, "admin_hidden");
     }
     try {
@@ -100,22 +81,13 @@ export async function POST(
     } catch {
       /* ignore */
     }
-    const audit = await appendCommunityAdminAudit(sb, req, {
-      actorId: admin.userId,
-      targetType: "trade_post",
-      targetId: id,
-      action: "trade_post.cancel_sale",
-      reason,
-      before: before as Record<string, unknown>,
-      after: { seller_listing_state: "inquiry", moderation_state: patch.moderation_state ?? (before as { moderation_state?: string }).moderation_state },
-    });
     invalidateTradePostDetailSharedCache([id]);
-    return NextResponse.json({ ok: true, ...(audit.ok ? {} : { auditWarning: true }) });
+    return NextResponse.json({ ok: true });
   }
 
   const { data: beforeSold } = await sb
     .from(POSTS_TABLE_READ)
-    .select("status, sold_buyer_id, reserved_buyer_id, title")
+    .select("status, sold_buyer_id, reserved_buyer_id, title, updated_at")
     .eq("id", id)
     .maybeSingle();
 
@@ -170,24 +142,18 @@ export async function POST(
     }
   }
 
-  const patchSold: Record<string, unknown> = {
-    status: "sold",
-    seller_listing_state: "completed",
-    sold_buyer_id: soldBuyerId,
-    reserved_buyer_id: null,
-    updated_at: now,
-  };
-  let { error: e2 } = await sb.from(POSTS_TABLE_WRITE).update(patchSold).eq("id", id);
-  if (e2 && /sold_buyer|reserved_buyer|seller_listing|column/i.test(String(e2.message))) {
-    const rest = { ...patchSold };
-    if (/sold_buyer/i.test(String(e2.message))) delete rest.sold_buyer_id;
-    if (/reserved_buyer/i.test(String(e2.message))) delete rest.reserved_buyer_id;
-    if (/seller_listing/i.test(String(e2.message))) delete rest.seller_listing_state;
-    e2 = (await sb.from(POSTS_TABLE_WRITE).update(rest).eq("id", id)).error;
-  }
-  if (e2) {
-    return NextResponse.json({ ok: false, error: e2.message }, { status: 500 });
-  }
+  // 강제 완료 — 재감사 v2 D-1: DB 함수 1번(글 + 기록 한 트랜잭션). 판매 시각은 DB 트리거가 채운다.
+  const res = await callTradeAdminRpc(sb, "admin_trade_post_set_stage", {
+    p_post_id: id,
+    p_actor_id: admin.userId,
+    p_stage: "completed",
+    p_buyer_id: soldBuyerId,
+    p_reason: reason,
+    p_action: "force_complete",
+    p_expected_updated_at: typeof beforeSold?.updated_at === "string" ? beforeSold.updated_at : null,
+    ...tradeAuditMetaArgs(req),
+  });
+  if (!res.ok) return res.response;
   try {
     await sb
       .from("chat_rooms")
@@ -199,16 +165,6 @@ export async function POST(
   }
 
   // 판매자 완료 절차 없이 관리자가 완료로 정정 — 완료 시각(product_chats.seller_completed_at)은 만들지 않는다 (설계 v2 §E-4)
-  const audit = await appendCommunityAdminAudit(sb, req, {
-    actorId: admin.userId,
-    targetType: "trade_post",
-    targetId: id,
-    action: "trade_post.force_complete",
-    reason,
-    before: (beforeSold as Record<string, unknown> | null) ?? null,
-    after: { seller_listing_state: "completed", sold_buyer_id: soldBuyerId },
-  });
-
   invalidateTradePostDetailSharedCache([id]);
-  return NextResponse.json({ ok: true, soldBuyerId, ...(audit.ok ? {} : { auditWarning: true }) });
+  return NextResponse.json({ ok: true, soldBuyerId });
 }

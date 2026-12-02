@@ -98,10 +98,10 @@ describe("F3 거래방 문구 맞춤 — 인덱스로 찾고 그 글 방만 바�
 });
 
 describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문구 맞춤을 지난다", () => {
-  it("관리자 판매 취소 — 공개였던 글을 이번에 숨겼을 때만 방송", () => {
+  it("관리자 판매 취소 — 공개였던 글을 이번에 숨겼을 때만 방송 (구조 확인 · 숨김 여부는 DB 함수 hidden_now)", () => {
     const s = src("app/api/admin/posts/[postId]/trade-override/route.ts");
     expect(s).toMatch(
-      /if \(patch\.moderation_state === "admin_hidden"\) \{\s*await publishTradeListingVisibility\(id, false, "admin_hidden"\);/
+      /if \(res\.data\.hidden_now === true\) \{\s*await publishTradeListingVisibility\(id, false, "admin_hidden"\);/
     );
   });
   it("거래 글 영구삭제 — 지운 글마다 방송(삭제)", () => {
@@ -124,6 +124,7 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
       /owner_state\s*[=:]\s*"owner_/,
       /from\("posts"\)\s*\.delete\(/,
       /"admin_trade_post_moderate"/,
+      /"admin_trade_post_set_stage"/, // 재감사 v2 D-1: 판매 취소(노출 중이면 관리자 숨김)
       /"admin_decide_trade_report"/,
     ];
     const found = files.filter((f) => writes.some((r) => r.test(src(f)))).sort();
