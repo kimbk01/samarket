@@ -35,12 +35,13 @@ begin
                      'gift_certificate_revenue_ledger', 'gift_certificate_conversion_requests') then
     raise exception 'admin_finance_arch: table not allowed';
   end if;
+  -- 보관 묶음의 source_schema 는 백업 스키마 이름(예: backup_point_reset_20261201) — 표 이름으로만 찾는다
   return query
     select (jsonb_populate_record(p_row, x.e)).*
       from (select distinct e.value as e
               from archive.data_backups d
               cross join lateral jsonb_array_elements(d.payload) as e(value)
-             where d.source_schema = 'public' and d.source_table = p_table) x;
+             where d.source_table = p_table) x;
 end;
 $$;
 
