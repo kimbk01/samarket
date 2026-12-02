@@ -47,3 +47,13 @@ export function buildAdminGiftListQuery(input: {
   }
   return qs.toString();
 }
+
+/**
+ * 거름별 쪽 번호 — 거름(또는 다른 조건)이 바뀌면 1쪽부터 (재감사 2026-12-02: 사용 내역 거름을 바꿔도 예전 쪽에 남아 빈 목록이 보이던 결함).
+ * 상태에 「어느 조건에서 고른 쪽인지」를 같이 두고, 조건이 다르면 1 을 돌려준다.
+ */
+export type AdminGiftScopedPage = { scope: string; page: number };
+
+export function resolveAdminGiftScopedPage(state: AdminGiftScopedPage, scope: string): number {
+  return state.scope === scope ? state.page : 1;
+}

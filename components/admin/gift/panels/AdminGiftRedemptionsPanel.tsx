@@ -15,7 +15,7 @@ import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
-import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
+import { buildAdminGiftListQuery, resolveAdminGiftScopedPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import type { MessageKey } from "@/lib/i18n/messages";
 
@@ -60,7 +60,10 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
   const router = useRouter();
   const activeFilter = FILTERS.some((f) => f.id === filter) ? filter : "all";
   const [q, setQ] = useState(initialQ);
-  const [page, setPage] = useState(1);
+  // 거름을 바꾸면 1쪽부터 (재감사 2026-12-02)
+  const [pageState, setPageState] = useState({ scope: activeFilter, page: 1 });
+  const page = resolveAdminGiftScopedPage(pageState, activeFilter);
+  const setPage = useCallback((next: number) => setPageState({ scope: activeFilter, page: next }), [activeFilter]);
   const [size, setSize] = useState<AdminListPageSize>(20);
   const [total, setTotal] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);

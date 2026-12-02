@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -64,6 +64,15 @@ const EVENTS_LIST_QUERY_CONFIG = {
  * 거름 = 제목 검색 · 상태(초안/노출 중/예약/일시중지/종료/보관) · 서비스 (플랫폼 감사 v3 §3-1). 불러오기 실패 시 직전 목록은 지우지 않는다.
  * 표 = 제목 · 상태 · 기간 · 노출 채널 배지 · 출처(운영/매장 신청) · 수정일 · [상세]. (모든 행이 같던 「목적지」 열은 뺐다)
  */
+/** 일괄 「노출 중지」 대상 = 노출 중·예약 (재감사 2026-12-02) */
+export function isBulkStoppableEvent(
+  ev: Pick<ListEventRow, "status" | "startsAt" | "endsAt" | "archivedAt"> | undefined
+): boolean {
+  if (!ev || ev.archivedAt) return false;
+  const op = resolveEventOperatorStatus({ status: ev.status, startsAt: ev.startsAt, endsAt: ev.endsAt });
+  return op === "ACTIVE" || op === "SCHEDULED";
+}
+
 export function AdminPlatformEventsListClient() {
   const { safeT, language, t } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -72,6 +81,8 @@ export function AdminPlatformEventsListClient() {
   const adminAction = useAdminRouteAction("/admin/platform-events");
   const lq = useAdminListQuery<typeof ADMIN_DOMAIN_SCOPE_QUERY_KEY>(EVENTS_LIST_QUERY_CONFIG);
   const [events, setEvents] = useState<ListEventRow[]>([]);
+  /** 선택한 행의 상태 — 다른 쪽에서 고른 행도 기억 (일괄 「노출 중지」 대상 판정) */
+  const seenEventsRef = useRef(new Map<string, ListEventRow>());
   const [total, setTotal] = useState(0);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<{ code: string; httpStatus?: number } | null>(null);
@@ -99,8 +110,18 @@ export function AdminPlatformEventsListClient() {
     });
   const runBulk = useCallback(
     async (action: "archive" | "unpublish") => {
-      const ids = [...selected];
-      if (ids.length === 0 || !adminAction.allowed) return;
+      const picked = [...selected];
+      if (picked.length === 0 || !adminAction.allowed) return;
+      // 재감사 2026-12-02: 「노출 중지」는 노출 중·예약 이벤트에만 보낸다 — 그 밖의 행은 건너뛰고 알린다
+      const ids =
+        action === "unpublish"
+          ? picked.filter((id) => isBulkStoppableEvent(seenEventsRef.current.get(id)))
+          : picked;
+      const skipped = picked.length - ids.length;
+      if (ids.length === 0) {
+        setBulkResult({ ok: false, code: "nothing_to_stop", message: t("admin_pv3_event_bulk_skipped_not_live", { n: String(skipped) }) });
+        return;
+      }
       const confirmed = await confirmAdminAction({
         action: "bulk",
         ko,
@@ -133,14 +154,15 @@ export function AdminPlatformEventsListClient() {
       }
       setBulkBusy(false);
       setSelected(new Set());
+      const skippedNote = skipped > 0 ? ` ${t("admin_pv3_event_bulk_skipped_not_live", { n: String(skipped) })}` : "";
       setBulkResult(
         lastError
           ? {
               ok: false,
               code: lastError,
-              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${adminOperatorErrorMessage(lastError, ko)}`,
+              message: `${t("admin_pv3_event_bulk_partial", { done: String(done), total: String(ids.length) })} ${adminOperatorErrorMessage(lastError, ko)}${skippedNote}`,
             }
-          : { ok: true, message: t("admin_pv3_event_bulk_done", { n: String(done) }) }
+          : { ok: true, message: `${t("admin_pv3_event_bulk_done", { n: String(done) })}${skippedNote}` }
       );
       lq.refresh();
     },
@@ -167,6 +189,7 @@ export function AdminPlatformEventsListClient() {
         }
         const rows = json.events ?? [];
         setEvents(rows);
+        for (const r of rows) seenEventsRef.current.set(r.id, r);
         setSelected(new Set());
         setTotal(typeof json.total === "number" ? json.total : rows.length);
         setLoaded(true);

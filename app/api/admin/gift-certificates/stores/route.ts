@@ -214,6 +214,19 @@ async function respondIssuance(
   });
 }
 
+/**
+ * 쪽 크기 최대 20 (서버에서 고정) — 매장별 금액은 매장마다 질의 9번이라 쪽 크기 × 9 만큼 질의가 늘어난다 (재감사 2026-12-02).
+ * 개설용 매장 고르기도 같은 상한.
+ */
+export const ADMIN_GIFT_STORES_MAX_PAGE_SIZE = 20;
+
+function parseStoresPage(sp: URLSearchParams) {
+  const p = parseAdminGiftListPage(sp);
+  const size = Math.min(p.size, ADMIN_GIFT_STORES_MAX_PAGE_SIZE);
+  const from = (p.page - 1) * size;
+  return { ...p, size, from, to: from + size - 1 };
+}
+
 /** GET /api/admin/gift-certificates/stores — store settlement rollup + optional detail parity.
  *  `purpose=issuance` — Admin Gift create picker: all Admin-eligible stores (not gift-product-derived).
  */
@@ -232,7 +245,7 @@ export async function GET(req: NextRequest) {
    * 고를 수 있는 매장 조건은 그대로: 승인·정지, 검색 중이면 심사 중도.
    */
   if (purpose === "issuance") {
-    const pageReq = parseAdminGiftListPage(url.searchParams);
+    const pageReq = parseStoresPage(url.searchParams);
     const statuses = q ? ["approved", "suspended", "under_review"] : ["approved", "suspended"];
     let query = sb
       .from("stores")
@@ -310,7 +323,7 @@ export async function GET(req: NextRequest) {
   }
 
   // 플랫폼 감사 v3 §3-4: 예전에는 상품 2,000행에서 매장을 모아 앞 100곳만 보였다 → 끝까지 읽고 서버 쪽 넘김·검색(매장 이름)
-  const page = parseAdminGiftListPage(url.searchParams);
+  const page = parseStoresPage(url.searchParams);
   const productStores = await adminGiftFetchAllRows<{ id?: string; store_id?: string }>((from, to) =>
     sb.from(GIFT_TABLES.products).select("id, store_id").order("id").range(from, to)
   );

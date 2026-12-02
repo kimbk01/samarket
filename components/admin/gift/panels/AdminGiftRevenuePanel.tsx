@@ -87,7 +87,8 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
   /** 매장별 금액 서버 쪽 넘김·검색 (플랫폼 감사 v3 §3-4 — 예전 앞 100곳만) */
   const [storeQ, setStoreQ] = useState("");
   const [storePage, setStorePage] = useState(1);
-  const [storeSize, setStoreSize] = useState<AdminListPageSize>(ADMIN_LIST_QUERY_DEFAULT_SIZE);
+  /** 매장별 금액은 서버가 쪽 크기 20 으로 고정 (매장마다 질의 9번) — 크기 고르기 없음 */
+  const storeSize: AdminListPageSize = 20;
   const [storeTotal, setStoreTotal] = useState(0);
 
   const load = useCallback(async () => {
@@ -318,10 +319,6 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
             size={storeSize}
             total={storeTotal}
             onPageChange={setStorePage}
-            onSizeChange={(next) => {
-              setStoreSize(next);
-              setStorePage(1);
-            }}
           />
         ) : null}
       </section>

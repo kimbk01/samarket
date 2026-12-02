@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
-import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
+import { requireAdminApiActor, requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { actorMeetsAdminRouteRequirement, resolveAdminRouteAccess } from "@/lib/admin/access/admin-route-access";
 import {
   adminSettingVersionsFromRows,
   casWriteAdminSetting,
@@ -21,13 +21,27 @@ export const dynamic = "force-dynamic";
  * 거래 카테고리 삭제 등으로 `/market/…` 하단 탭이 고아가 된 경우 admin_settings 에서 제거.
  * POST — 본문 없음.
  * 플랫폼 감사 v3 §3-8 (2026-12-02): 쓰기 = settings 키(본 메뉴 관리 API 와 같음) 또는 이 API 를 부르는 거래 카테고리 관리 화면
- * (`/admin/menus/trade` · 거래 Admin 가드 `requireTradeAdmin`, 재감사 2026-12-02) 둘 중 하나 · 감사 기록은 응답 전에 남김 ·
+ * (`/admin/menus/trade`)의 접근표 쓰기 권한 — 둘 중 하나 (재감사 2026-12-02 · 판정은 접근표 `resolveAdminRouteAccess` 그대로) ·
+ * 감사 기록은 응답 전에 남김 ·
  * 읽은 값 그대로일 때만 쓴다(사이에 다른 저장이 있으면 409 stale_updated_at).
  */
+/** 이 API 를 부르는 화면 — 거래 카테고리 관리 (`AdminMenusPage`) */
+const PRUNE_CALLER_SCREEN = "/admin/menus/trade";
+
 export async function POST(req: Request) {
+  // ① settings 키 (본 메뉴 관리 API 와 같음) ② 아니면 부르는 화면(거래 카테고리 관리)의 접근표 쓰기 권한
   const settingsGate = await requireAdminPermission("settings");
-  const gate = settingsGate.ok ? settingsGate : await requireTradeAdmin();
+  const gate = settingsGate.ok ? settingsGate : await requireAdminApiActor();
   if (!gate.ok) return gate.response;
+  if (!settingsGate.ok) {
+    const actor = {
+      role: gate.actor.isSuperAdmin ? "super_admin" : gate.actor.role,
+      permissions: gate.actor.permissions,
+    };
+    if (!actorMeetsAdminRouteRequirement(resolveAdminRouteAccess(PRUNE_CALLER_SCREEN).actionRequirement, actor)) {
+      return settingsGate.response;
+    }
+  }
 
   const sb = tryGetSupabaseForStores();
   if (!sb) {
