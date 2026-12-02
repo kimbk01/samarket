@@ -19,7 +19,7 @@ vi.mock("@/lib/admin-community-messenger/sync-room-after-admin-hide", () => ({
 }));
 vi.mock("@/lib/moim/server/moim-rpc.server", () => ({ moimAdminLogRoomAction: vi.fn(async () => ({ ok: true })) }));
 
-import { runAdminRoomDeleteToggle, runAdminRoomMemoSave } from "@/lib/admin-community-messenger/admin-room-manage";
+import { runAdminGroupEdit, runAdminRoomDeleteToggle, runAdminRoomMemoSave } from "@/lib/admin-community-messenger/admin-room-manage";
 import { runCmReportActionCas, runCmRoomActionCas } from "@/lib/admin-community-messenger/admin-chat-moderation-cas";
 import { publishMessengerRoomBumpAfterMutation } from "@/lib/community-messenger/server/publish-messenger-room-bump";
 
@@ -136,9 +136,62 @@ describe("운영 메모", () => {
     expect(publishMessengerRoomBumpAfterMutation).toHaveBeenCalled();
   });
   it("메모 저장 = admin_note 만", async () => {
-    const r = await runAdminRoomMemoSave(makeSb() as never, req, { roomId: "g1", adminUserId: "admin", memo: "새 메모" });
+    const r = await runAdminRoomMemoSave(makeSb() as never, req, {
+      roomId: "g1",
+      adminUserId: "admin",
+      memo: "새 메모",
+      memoBefore: "메모 원본",
+    });
     expect(r).toEqual({ ok: true });
     expect(tables.community_messenger_rooms[0].admin_note).toBe("새 메모");
+  });
+  it("최종 감사 A11: 화면을 연 뒤 다른 관리자가 메모를 바꿨으면 409, 덮어쓰지 않음", async () => {
+    const r = await runAdminRoomMemoSave(makeSb() as never, req, {
+      roomId: "g1",
+      adminUserId: "admin",
+      memo: "내 메모",
+      memoBefore: "예전에 본 메모",
+    });
+    expect(r).toEqual({ ok: false, error: "stale_state", status: 409 });
+    expect(tables.community_messenger_rooms[0].admin_note).toBe("메모 원본");
+  });
+});
+
+describe("최종 감사 A6·A12 — 동시 수정·삭제된 방", () => {
+  it("A12: 삭제된 방에 방 정지 = 409 room_deleted (서버도 거절)", async () => {
+    tables.community_messenger_rooms[0].deleted_at = "2026-12-02T00:00:00Z";
+    const r = await runCmRoomActionCas(makeSb() as never, req, { roomId: "g1", adminUserId: "admin", action: "block_room", reason: "욕설 신고" });
+    expect(r).toEqual({ ok: false, error: "room_deleted", status: 409 });
+    expect(tables.community_messenger_rooms[0].room_status).toBe("active");
+  });
+  it("A6: 화면을 연 뒤 공지가 바뀌었으면 그룹 정보 수정 409, 공지 덮어쓰지 않음", async () => {
+    Object.assign(tables.community_messenger_rooms[0], { title: "방", notice_text: "방장이 새로 쓴 공지", summary: "" });
+    const r = await runAdminGroupEdit(makeSb() as never, req, {
+      roomId: "g1",
+      adminUserId: "admin",
+      reason: "이름 정리",
+      title: "새 이름",
+      notice: "옛 공지",
+      summary: "",
+      before: { title: "방", notice: "옛 공지", summary: "" },
+    });
+    expect(r).toEqual({ ok: false, error: "stale_state", status: 409 });
+    expect(tables.community_messenger_rooms[0].notice_text).toBe("방장이 새로 쓴 공지");
+    expect(tables.community_messenger_rooms[0].title).toBe("방");
+  });
+  it("A6: 화면 값이 지금과 같으면 그룹 정보 수정 성공", async () => {
+    Object.assign(tables.community_messenger_rooms[0], { title: "방", notice_text: "공지", summary: "" });
+    const r = await runAdminGroupEdit(makeSb() as never, req, {
+      roomId: "g1",
+      adminUserId: "admin",
+      reason: "이름 정리",
+      title: "새 이름",
+      notice: "공지",
+      summary: "",
+      before: { title: "방", notice: "공지", summary: "" },
+    });
+    expect(r).toEqual({ ok: true });
+    expect(tables.community_messenger_rooms[0].title).toBe("새 이름");
   });
 });
 

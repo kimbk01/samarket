@@ -66,6 +66,14 @@ export function sanitizeAdminListSearch(raw: string | null | undefined): string 
     .slice(0, 60);
 }
 
+/**
+ * PostgREST `.or()` 문자열 안에 넣는 ilike 검색어 (최종 감사 A7) — 쉼표·괄호·따옴표·역슬래시·콜론·%·*·_ 는
+ * `.or()` 문법을 깨거나(서버 500) 와일드카드가 되므로 한 글자 와일드카드 `_` 로 바꾼다 (그 자리에 아무 글자 1개).
+ */
+export function adminOrIlikeTerm(fragment: string): string {
+  return String(fragment ?? "").replace(/[,()"\\:%*_]/g, "_");
+}
+
 /** ILIKE 패턴 조각 이스케이프 (`%`, `_`, `\`) — 사용자가 입력한 와일드카드를 리터럴로. */
 export function escapeAdminIlike(fragment: string): string {
   return fragment.replace(/[\\%_]/g, (c) => `\\${c}`);

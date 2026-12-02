@@ -7,6 +7,8 @@ import {
 } from "@/lib/admin/chat-admin/chat-content-access-policy";
 import { liftChatBan } from "@/lib/admin-community-messenger/admin-chat-ban";
 import { isAdminUuid } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
+import { TELRING_ADMIN_ERROR_MESSAGE_KEYS } from "@/lib/admin/chat-admin/telring-admin-error-keys";
+import { adminServerText } from "@/lib/i18n/admin-server-language";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -29,6 +31,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return chatAdminReasonRequired(CHAT_ADMIN_ACTION_REASON_MIN_LENGTH);
   }
   const r = await liftChatBan(admin.sb, req, { sanctionId, reason, actorId: admin.actor.userId });
-  if (!r.ok) return NextResponse.json({ ok: false, error: r.error }, { status: r.status });
+  if (!r.ok) {
+    const key = TELRING_ADMIN_ERROR_MESSAGE_KEYS[r.error];
+    return NextResponse.json(
+      key ? { ok: false, error: r.error, message: await adminServerText(key) } : { ok: false, error: r.error },
+      { status: r.status }
+    );
+  }
   return NextResponse.json({ ok: true });
 }

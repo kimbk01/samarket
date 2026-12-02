@@ -65,13 +65,16 @@ describe("대화 가능 여부 — 앱 전송 검사와 같은 순서", () => {
   it("주문 거절(취소) = 대화 닫힘 — 운영 주문방 86e94be1 의 상황", () => {
     expect(resolveAdminRoomSendState({ ...base, orderStatus: "cancelled" })).toMatchObject({ reason: "store_order_chat_closed", status: "cancelled" });
     expect(resolveAdminRoomSendState({ ...base, orderStatus: "accepted" })).toEqual({ ok: true });
+    expect(resolveAdminRoomSendState({ ...base, orderStatus: "COMPLETED" })).toMatchObject({ reason: "store_order_chat_closed", status: "completed" });
   });
   it("거래 — 대화 모드 잠김 · 진행 상태 · 나감", () => {
     const trade = { flow: "chatting", mode: "open", sellerLeft: false, buyerLeft: false };
     expect(resolveAdminRoomSendState({ ...base, trade })).toEqual({ ok: true });
     expect(resolveAdminRoomSendState({ ...base, trade: { ...trade, mode: "readonly" } })).toMatchObject({ reason: "trade_chat_mode_locked" });
     expect(resolveAdminRoomSendState({ ...base, trade: { ...trade, flow: "review_pending" } })).toMatchObject({ reason: "trade_flow_not_chatting" });
-    expect(resolveAdminRoomSendState({ ...base, trade: { ...trade, buyerLeft: true } })).toMatchObject({ reason: "trade_left" });
+    // 앱과 같이 사람별: 판매자가 나가면 막힘, 구매자만 나가면 판매자는 보냄(가능 + 안내)
+    expect(resolveAdminRoomSendState({ ...base, trade: { ...trade, sellerLeft: true } })).toMatchObject({ ok: false, reason: "trade_seller_left" });
+    expect(resolveAdminRoomSendState({ ...base, trade: { ...trade, buyerLeft: true } })).toEqual({ ok: true, note: "trade_buyer_left" });
   });
 });
 
