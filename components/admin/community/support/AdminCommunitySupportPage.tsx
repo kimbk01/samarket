@@ -75,12 +75,13 @@ function referenceHref(scope: SupportScope, type: string | null, id: string | nu
     return scope === "trade"
       ? `/admin/trade/point-charges?status=all&chargeId=${enc}`
       : `/admin/community/point-charges?status=all&requestId=${enc}`;
-  // 상위노출 주문(POINT_PROMOTION_ORDER) — 거래는 원래 주소, 정보 공유는 광고 범위판(상위노출 묶음 · 그 주문 id 로 찾기 · 설계 §5-1 「밖으로 나감 0」)
+  // 상위노출 주문(POINT_PROMOTION_ORDER) — 거래는 광고·배너 › 전체 광고 마켓 거름(마켓 재감사 v2 G-6, 옛 넘김 없이), 정보 공유는 광고 범위판(상위노출 묶음 · 그 주문 id 로 찾기 · 설계 §5-1 「밖으로 나감 0」)
   if (type === "POINT_PROMOTION_ORDER")
-    return scope === "trade" ? "/admin/trade/promotions?tab=all" : `/admin/community/ads?group=promotion&q=${enc}`;
+    return scope === "trade" ? "/admin/advertising/ads?group=promotion&domain=trade" : `/admin/community/ads?group=promotion&q=${enc}`;
   if (type === "TRADE_POST") return `/admin/products/${enc}`;
   if (type === "TRADE_SANCTION") return `/admin/trade/restrictions?status=all`;
-  if (type === "TRADE_CHAT_ROOM") return `/admin/chats?type=trade&q=${enc}`;
+  // G-6: 거래 채팅방 = 마켓 › 거래 채팅방 (메신저 메뉴 주소 아님)
+  if (type === "TRADE_CHAT_ROOM") return `/admin/chats/trade?q=${enc}`;
   return resolveSupportReferenceAdminHref(type, id)?.href ?? null;
 }
 

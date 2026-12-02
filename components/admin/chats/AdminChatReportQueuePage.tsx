@@ -78,7 +78,8 @@ const TH = "px-3 py-2.5 text-left text-xs font-medium text-sam-muted";
 function sheetInputFor(
   row: ChatReportQueueRow,
   ko: boolean,
-  returnTo: string
+  returnTo: string,
+  memberDomain: "trade" | null = null
 ): AdminChatReportSheetInput {
   const cm = row.source === "messenger";
   return {
@@ -94,18 +95,35 @@ function sheetInputFor(
     cmRoomId: cm && row.roomKind === "cm" ? row.roomId : null,
     /** R5 D5: 모임 방 신고는 방 정지 선택지를 숨긴다 */
     cmRoomManagedByMoim: Boolean(row.moimId),
-    reportedUserHref: row.reportedUserId ? adminUserDetailHref(row.reportedUserId, returnTo) : null,
+    reportedUserHref: row.reportedUserId ? adminUserDetailHref(row.reportedUserId, returnTo, { domain: memberDomain }) : null,
   };
 }
 
-export function AdminChatReportQueuePage() {
+/**
+ * 다른 화면 안에 넣어 쓸 때 (마켓 재감사 v2 R-2 — 거래 신고 「거래 채팅」 탭):
+ * - `lockedDomain` = 방 유형 고정 (거름 칸 숨김 · 주소에 쓰지 않음) · 회원 링크도 그 영역 화면 (G-6)
+ * - `embedded` = 자기 화면 제목·바깥 여백 없음 (감싸는 화면이 제목을 그린다)
+ * - `preserveParams` = 거름·페이지를 바꿔도 남길 감싸는 화면 주소 값 (예: `scope`)
+ */
+export type AdminChatReportQueueEmbedProps = {
+  lockedDomain?: "trade";
+  embedded?: boolean;
+  preserveParams?: readonly string[];
+};
+
+export function AdminChatReportQueuePage({ lockedDomain, embedded = false, preserveParams = [] }: AdminChatReportQueueEmbedProps = {}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const router = useRouter();
   const pathname = usePathname() ?? "/admin/chats/reported";
   const searchParams = useSearchParams();
   const spKey = searchParams?.toString() ?? "";
-  const query = useMemo(() => parseChatReportQueueQuery(new URLSearchParams(spKey)), [spKey]);
+  const query = useMemo(() => {
+    const parsed = parseChatReportQueueQuery(new URLSearchParams(spKey));
+    return lockedDomain ? { ...parsed, domain: lockedDomain } : parsed;
+  }, [spKey, lockedDomain]);
+  const memberDomain = lockedDomain ?? null;
+  const preserveKey = preserveParams.join(",");
   const returnTo = currentAdminListHref(pathname, spKey ? `?${spKey}` : "");
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   /** 마지막 정상 목록 — 다시 불러오기 실패 시 지우지 않는다 (지시서 §8-5). */
@@ -172,7 +190,14 @@ export function AdminChatReportQueuePage() {
   const navigate = useCallback(
     (patch: Partial<ChatReportQueueQuery>, opts?: { pageMove?: boolean }) => {
       const next: ChatReportQueueQuery = { ...query, cursor: "", page: 1, ...patch };
-      const href = `${pathname}${buildChatReportQueueSearch(next)}`;
+      const nextSp = new URLSearchParams(buildChatReportQueueSearch(lockedDomain ? { ...next, domain: "" } : next));
+      const cur = new URLSearchParams(spKey);
+      for (const k of preserveKey ? preserveKey.split(",") : []) {
+        const v = cur.get(k);
+        if (v) nextSp.set(k, v);
+      }
+      const nextSearch = nextSp.toString();
+      const href = `${pathname}${nextSearch ? `?${nextSearch}` : ""}`;
       if (href === `${pathname}${spKey ? `?${spKey}` : ""}`) {
         setReloadToken((n) => n + 1);
         return;
@@ -180,20 +205,20 @@ export function AdminChatReportQueuePage() {
       if (opts?.pageMove) router.push(href, { scroll: true });
       else router.replace(href, { scroll: false });
     },
-    [pathname, query, router, spKey, setReloadToken]
+    [pathname, query, router, spKey, setReloadToken, lockedDomain, preserveKey]
   );
 
   const resetFilters = () => navigate({ q: "", target: "", source: "all", status: "open", sort: "", domain: "" });
 
   const filtered = Boolean(
-    query.q || query.target || query.source !== "all" || query.status !== "open" || query.sort || query.domain
+    query.q || query.target || query.source !== "all" || query.status !== "open" || query.sort || (!lockedDomain && query.domain)
   );
   /** 표시할 목록 — 불러오는 중·실패 시에도 마지막 정상 목록 유지. */
   const view = state.kind === "ready" ? state : lastReady;
 
   return (
-    <div className="space-y-4 p-4 md:p-6" data-admin-chat-report-queue="1">
-      <AdminPageHeader titleKey="admin_menu_chat_report_queue" description={t("admin_chat_reports_desc")} />
+    <div className={embedded ? "space-y-4" : "space-y-4 p-4 md:p-6"} data-admin-chat-report-queue="1">
+      {embedded ? null : <AdminPageHeader titleKey="admin_menu_chat_report_queue" description={t("admin_chat_reports_desc")} />}
 
       <div data-admin-list-filters="chat-reports">
         <AdminFilterBar
@@ -237,21 +262,23 @@ export function AdminChatReportQueuePage() {
               ))}
             </select>
           </label>
-          <label className={FILTER_LABEL}>
-            {t("admin_chat_reports_filter_domain")}
-            <select
-              value={query.domain}
-              onChange={(e) => navigate({ domain: e.target.value as ChatReportQueueQuery["domain"] })}
-              className={INPUT}
-            >
-              <option value="">{t("admin_chat_rooms_filter_type_all")}</option>
-              {CHAT_REPORT_ROOM_DOMAINS.map((d) => (
-                <option key={d} value={d}>
-                  {adminChatLabel("chat_domain", d, ko).label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {lockedDomain ? null : (
+            <label className={FILTER_LABEL}>
+              {t("admin_chat_reports_filter_domain")}
+              <select
+                value={query.domain}
+                onChange={(e) => navigate({ domain: e.target.value as ChatReportQueueQuery["domain"] })}
+                className={INPUT}
+              >
+                <option value="">{t("admin_chat_rooms_filter_type_all")}</option>
+                {CHAT_REPORT_ROOM_DOMAINS.map((d) => (
+                  <option key={d} value={d}>
+                    {adminChatLabel("chat_domain", d, ko).label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className={FILTER_LABEL}>
             {t("admin_chat_list_sort")}
             <select
@@ -324,7 +351,7 @@ export function AdminChatReportQueuePage() {
                     ? adminChatRoomDetailHref(row.roomId, returnTo)
                     : adminLegacyTradeChatDetailHref(row.roomId, returnTo)
                   : null;
-                const input = sheetInputFor(row, ko, returnTo);
+                const input = sheetInputFor(row, ko, returnTo, memberDomain);
                 const canHandle = adminChatReportActionsFor(input).length > 0;
                 return (
                   <tr key={row.key} className="border-b border-sam-border/70 align-top last:border-0" data-admin-chat-report-row={row.key}>
@@ -356,7 +383,7 @@ export function AdminChatReportQueuePage() {
                     </td>
                     <td className="px-3 py-2.5 sam-text-body-secondary">
                       {row.reporterId ? (
-                        <Link href={adminUserDetailHref(row.reporterId, returnTo)} className="text-signature underline">
+                        <Link href={adminUserDetailHref(row.reporterId, returnTo, { domain: memberDomain })} className="text-signature underline">
                           {row.reporterLabel || t("admin_chat_reports_reporter")}
                         </Link>
                       ) : (
@@ -364,7 +391,7 @@ export function AdminChatReportQueuePage() {
                       )}
                       <span className="mx-1 text-sam-muted">→</span>
                       {row.reportedUserId ? (
-                        <Link href={adminUserDetailHref(row.reportedUserId, returnTo)} className="text-signature underline">
+                        <Link href={adminUserDetailHref(row.reportedUserId, returnTo, { domain: memberDomain })} className="text-signature underline">
                           {row.reportedUserLabel || t("admin_chat_reports_reported")}
                         </Link>
                       ) : (
@@ -421,7 +448,7 @@ export function AdminChatReportQueuePage() {
 
       {sheetRow ? (
         <AdminChatReportSheet
-          report={sheetInputFor(sheetRow, ko, returnTo)}
+          report={sheetInputFor(sheetRow, ko, returnTo, memberDomain)}
           onClose={() => setSheetRow(null)}
           onSettled={(kind) => {
             setSheetRow(null);

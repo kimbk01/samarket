@@ -24,7 +24,7 @@ import type { AdminBanner } from "@/lib/types/admin-banner";
 const read = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
 const SCREENS: Array<[string, string[]]> = [
-  ["components/admin/trade/promotions/TradePromotionsPage.tsx", ['kind="trade_promotion"']],
+  // 마켓 재감사 v2 X-1 (2026-12-02): 거래 상위노출 화면(쓰는 페이지 없음) 코드 삭제 — 광고·배너 화면 한 곳
   ["components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx", ['"delivery_banner"', '"delivery_sponsored"']],
   ["components/admin/my/AdminMyBannersPage.tsx", ['kind="my_banner"']],
   ["components/admin/launch-intro/LaunchIntroAdminPage.tsx", ['kind="intro"']],

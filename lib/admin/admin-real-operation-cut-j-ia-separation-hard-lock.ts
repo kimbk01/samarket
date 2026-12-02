@@ -190,7 +190,7 @@ export const CUT_J_J_AMD_4_MESSENGER_TREE = [
     key: "messenger-section-rooms",
     children: [
       "chat-all",
-      "chat-trade-messenger",
+      // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 → 마켓 › 거래 채팅방 (CUT_J_J_AMD_5_REMOVED_LEAVES)
       "delivery-order-chats-messenger",
       "chat-general",
       "chat-group",
@@ -201,11 +201,6 @@ export const CUT_J_J_AMD_4_MESSENGER_TREE = [
 
 /** J-AMD-4 — reference leaves re-pointed from `?from=messenger` duplicates to 전체채팅 type filters. */
 export const CUT_J_J_AMD_4_REPOINTED_LEAVES = [
-  {
-    key: "chat-trade-messenger",
-    path: "/admin/chats?type=trade",
-    legacyMatchPath: "/admin/chats/trade?from=messenger",
-  },
   {
     key: "delivery-order-chats-messenger",
     path: "/admin/chats?type=store_order",
@@ -473,6 +468,20 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
     coveredBy: "cp-dashboard",
     via: "matchPaths",
   },
+  // 마켓 재감사 v2 §5 (Owner 「구현 승인」 2026-12-02): 마켓 「채팅 신고」 → 거래 신고 「거래 채팅」 탭 ·
+  // 메신저 「채팅방 › 마켓」 중복 → 마켓 「거래 채팅방」 한 곳 (M-1)
+  {
+    key: "trade-chat-reports",
+    path: "/admin/chats/reported?domain=trade",
+    coveredBy: "reports-posts",
+    via: "matchPaths",
+  },
+  {
+    key: "chat-trade-messenger",
+    path: "/admin/chats?type=trade",
+    coveredBy: "chat-trade",
+    via: "matchPaths",
+  },
 ] as const;
 
 /** J-AMD-5 — leaves moved from system into promotion (same keys / paths). */
@@ -599,7 +608,7 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_J_AMD_5_MEMBERS_LEAVES.length === 9 &&
     CUT_J_J_AMD_5_MEMBERS_LEAVES[8].path === CUT_J_J_AMD_5_ADDED_STAFF_LEAF.path &&
     CUT_J_IA_R1_MEMBERS_TREE.length === 3 &&
-    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 5 && // 감사 v2: + cp-monitoring · delivery-order-notifications · 감사 v3: − system-deploy(404 목록으로)
+    CUT_J_J_AMD_5_REMOVED_LEAVES.length === 7 && // 감사 v2: + cp-monitoring · delivery-order-notifications · 감사 v3: − system-deploy(404 목록으로) · 마켓 v2: + 채팅 신고 · 메신저 마켓
     CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 0 && // 감사 v3: 숨김 leaf 는 모두 코드 삭제 (시스템 5 · FAQ)
     CUT_J_SYSTEM_PLATFORM_V2.entryAliasCount === 0 &&
     CUT_J_J_AMD_5_UNHIDDEN_LEAVES.length === 1 &&

@@ -371,7 +371,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "messenger-section-reports": "admin_menu_chat_section_reports",
   "messenger-section-calls": "admin_menu_chat_section_calls",
   "messenger-section-system": "admin_menu_chat_section_system",
-  "chat-trade-messenger": "admin_menu_chat_rooms_trade",
   "delivery-order-chats-messenger": "admin_menu_chat_rooms_store_order",
   "chat-group": "admin_menu_chat_rooms_group",
   "chat-general": "admin_menu_chat_rooms_general",
@@ -381,7 +380,6 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "trade-audit": "admin_menu_trade_audit",
   "trade-restrictions": "admin_menu_trade_restrictions",
   "trade-appeals": "admin_menu_trade_appeals",
-  "trade-chat-reports": "admin_menu_trade_chat_reports",
   "trade-promotions": "admin_menu_trade_promotions",
   "trade-points": "admin_menu_trade_points",
   "trade-point-charges": "admin_menu_trade_point_charges",
@@ -390,7 +388,8 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "trade-showcase": "admin_menu_trade_showcase",
   "trade-section-ops": "admin_menu_trade_section_ops",
   "trade-section-moderation": "admin_menu_trade_section_moderation",
-  "trade-section-content": "admin_menu_trade_section_content",
+  "trade-section-goods": "admin_menu_trade_section_goods",
+  "trade-section-deals": "admin_menu_trade_section_deals",
   "trade-section-chat": "admin_menu_trade_section_chat",
   "trade-section-members": "admin_menu_trade_section_members",
   "trade-section-promotion": "admin_menu_trade_section_promotion",
@@ -801,8 +800,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
   },
 
   // ── TRADE ──────────────────────────────────────
-  // 거래 Admin 설계 v2 §B-2 (Owner 승인): 10 그룹 · 19 메뉴 — 운영 현황 → 신고·제재 → 게시물 → 거래 채팅 → 회원 →
-  // 홍보 → 포인트·충전 → 문의 → 운영 설정 → 기록. 기존 URL 유지, 예전 경로는 matchPaths 로 같은 메뉴를 강조한다.
+  // 마켓 재감사 v2 §5-2 (Owner 「구현 승인」 2026-12-02): 10 묶음 · 16 메뉴 — 운영 현황 → 거래 물품 → 거래 → 거래 채팅 →
+  // 신고·제재 → 회원 → 포인트 → 문의 → 운영 설정 → 기록. 기존 URL 유지, 예전 경로는 matchPaths 로 같은 메뉴를 강조한다.
+  // M-1: 메신저 「채팅방 › 마켓」(/admin/chats?type=trade) 중복 삭제 → 「거래 채팅방」 한 곳. 채팅 신고 메뉴 → 거래 신고 「거래 채팅」 탭.
   {
     key: "trade",
     title: "",
@@ -814,23 +814,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         children: [{ key: "trade-hub", title: "", path: "/admin/trade", status: "done" }],
       },
       {
-        key: "trade-section-moderation",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "reports-posts",
-            title: "",
-            path: "/admin/trade/reports",
-            matchPaths: ["/admin/reports?domain=trade"],
-            status: "done",
-          },
-          { key: "trade-restrictions", title: "", path: "/admin/trade/restrictions", status: "done" },
-          { key: "trade-appeals", title: "", path: "/admin/trade/support?type=appeal", status: "done" },
-        ],
-      },
-      {
-        key: "trade-section-content",
+        key: "trade-section-goods",
         title: "",
         status: "done",
         children: [
@@ -839,6 +823,27 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             title: "",
             path: "/admin/posts-management",
             matchPaths: ["/admin/products"],
+            status: "done",
+          },
+          {
+            key: "menu-trade",
+            title: "",
+            path: "/admin/menus/trade",
+            matchPaths: ["/admin/categories"],
+            status: "done",
+          },
+        ],
+      },
+      {
+        key: "trade-section-deals",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "chat-trade-flow",
+            title: "",
+            path: "/admin/trade-flow",
+            matchPaths: ["/admin/chats/trade-complete", "/admin/trade-flow?panel=complete"],
             status: "done",
           },
           { key: "reviews-trade", title: "", path: "/admin/reviews", status: "done" },
@@ -853,16 +858,27 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "chat-trade",
             title: "",
             path: "/admin/chats/trade",
+            // 옛 메신저 「마켓」 메뉴 주소·예전 북마크 `?from=messenger`·레거시 거래 기록 (M-1 — 메신저 중복 메뉴 삭제)
+            matchPaths: ["/admin/chats?type=trade", "/admin/chats/trade?from=messenger", "/admin/chats/trade-legacy"],
             status: "done",
           },
+        ],
+      },
+      {
+        key: "trade-section-moderation",
+        title: "",
+        status: "done",
+        children: [
           {
-            key: "chat-trade-flow",
+            key: "reports-posts",
             title: "",
-            path: "/admin/trade-flow",
-            matchPaths: ["/admin/chats/trade-complete", "/admin/trade-flow?panel=complete"],
+            path: "/admin/trade/reports",
+            // 옛 「채팅 신고」 메뉴 주소 — 지금은 거래 신고 「거래 채팅」 탭 (R-2)
+            matchPaths: ["/admin/reports?domain=trade", "/admin/chats/reported?domain=trade"],
             status: "done",
           },
-          { key: "trade-chat-reports", title: "", path: "/admin/chats/reported?domain=trade", status: "done" },
+          { key: "trade-restrictions", title: "", path: "/admin/trade/restrictions", status: "done" },
+          { key: "trade-appeals", title: "", path: "/admin/trade/support?type=appeal", status: "done" },
         ],
       },
       {
@@ -899,13 +915,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          {
-            key: "menu-trade",
-            title: "",
-            path: "/admin/menus/trade",
-            matchPaths: ["/admin/categories"],
-            status: "done",
-          },
           { key: "trade-settings", title: "", path: "/admin/trade/settings", status: "done" },
           { key: "trade-regions", title: "", path: "/admin/trade/regions", status: "done" },
           { key: "trade-showcase", title: "", path: "/admin/trade/showcase", status: "done" },
@@ -920,7 +929,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "trade-audit",
             title: "",
             path: "/admin/trade/audit",
-            matchPaths: ["/admin/favorites", "/admin/audit-logs?target_type=post"],
+            // M-6: 공용 운영 기록 `/admin/audit-logs?target_type=post` 는 회원·권한 › 운영 기록 메뉴 (마켓에서 강조하지 않음)
+            matchPaths: ["/admin/favorites"],
             status: "done",
           },
         ],
@@ -1112,14 +1122,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         children: [
           // 방 상세 `/admin/chats/messenger/[id]` 는 `/admin/chats` 접두로 「전체」에 잡힌다.
           { key: "chat-all", title: "", path: "/admin/chats", status: "done" },
-          {
-            key: "chat-trade-messenger",
-            title: "",
-            path: "/admin/chats?type=trade",
-            // 예전 북마크 `?from=messenger` 호환 (CUT J 하드락) + 레거시 거래 기록.
-            matchPaths: ["/admin/chats/trade?from=messenger", "/admin/chats/trade-legacy"],
-            status: "done",
-          },
+          // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 — 마켓 › 거래 채팅방 한 곳 (옛 주소는 그 메뉴 matchPaths).
           {
             key: "delivery-order-chats-messenger",
             title: "",

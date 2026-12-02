@@ -22,8 +22,17 @@ export function adminLegacyTradeChatDetailHref(roomId: string, returnTo?: string
   return adminTradeChatDetailHref(roomId, returnTo);
 }
 
-export function adminUserDetailHref(userId: string, returnTo?: string | null): string {
-  return withAdminReturnTo(`/admin/users/${encodeURIComponent(userId)}`, returnTo);
+/**
+ * 회원 상세. `opts.domain === "trade"`(거래 채팅 신고 등 마켓 화면 맥락)이면 마켓 › 판매자·구매자 상세
+ * (마켓 재감사 v2 G-6). 다른 영역은 공용 회원 화면 그대로.
+ */
+export function adminUserDetailHref(
+  userId: string,
+  returnTo?: string | null,
+  opts?: { domain?: "trade" | null }
+): string {
+  const base = opts?.domain === "trade" ? "/admin/trade/members" : "/admin/users";
+  return withAdminReturnTo(`${base}/${encodeURIComponent(userId)}`, returnTo);
 }
 
 /** 회원의 참여 채팅방 목록 (서버 `user_id` 참여자 필터). */

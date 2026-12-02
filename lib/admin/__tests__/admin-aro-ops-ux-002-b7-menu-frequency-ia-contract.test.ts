@@ -91,9 +91,9 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     expect(resolveActiveWorkspace("/admin/community/reports", "master").id).toBe("community");
     expect(resolveActiveWorkspace("/admin/chats/general", "master").id).toBe("messenger");
     expect(resolveActiveWorkspace("/admin/chats/group", "master").id).toBe("messenger");
-    expect(resolveActiveWorkspace("/admin/chats/trade?from=messenger", "master").id).toBe(
-      "messenger"
-    );
+    // 마켓 재감사 v2 M-1 (2026-12-02): 거래 채팅 옛 메신저 주소는 마켓 「거래 채팅방」이 강조한다
+    expect(resolveActiveWorkspace("/admin/chats/trade?from=messenger", "master").id).toBe("trade");
+    expect(resolveActiveWorkspace("/admin/chats?type=trade", "master").id).toBe("trade");
     expect(resolveActiveWorkspace("/admin/order-chats?from=messenger", "master").id).toBe(
       "messenger"
     );
