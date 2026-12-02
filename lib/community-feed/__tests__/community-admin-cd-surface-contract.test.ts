@@ -18,8 +18,12 @@ describe("community admin C+D safe-scope surface contract", () => {
     expect(patch).toMatch(/active/);
     expect(patch).toMatch(/hidden/);
     expect(patch).toMatch(/deleted/);
-    expect(patch).toMatch(/applyCommunityPointReclaimOnModeration/);
+    // 정보 공유 어드민 3단계 C6: 단건 PATCH·일괄 POST 가 같은 상태 변경 함수(포인트 회수 포함)를 쓴다
+    const status = read("app/api/admin/community/engine/comments/comment-admin-status.server.ts");
+    expect(patch).toMatch(/changeCommentAdminStatus/);
+    expect(status).toMatch(/applyCommunityPointReclaimOnModeration/);
     expect(patch).not.toMatch(/\.delete\(/);
+    expect(status).not.toMatch(/\.delete\(/);
   });
 
   it("posts engine keeps existing writer path and adds safe list filters", () => {

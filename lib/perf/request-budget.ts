@@ -205,10 +205,21 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
    * GET 6 · seen 8 · 종료 7.
    */
   "/api/admin/support/cases/[caseId]": 13.0,
-  /** 정보 공유 어드민 게시글 목록 (2026-12-02 코드 계산값): 권한 확인 2 + 목록 1 + 탭 숫자 5(목록과 병렬) + 작성자 표시 1 = 9 */
+  /** 정보 공유 어드민 게시글 목록 (2026-12-02 코드 계산값 · 3단계 탭 7개): 권한 확인 2 + 목록 1 + 탭 숫자 5(목록과 병렬 — 지금 탭은 목록 count, 전체 = 게시 중+숨김+삭제) + 작성자 표시 1 = 9 */
   "/api/admin/community/engine/posts": 9.0,
   /** 정보 공유 어드민 댓글 목록 (2026-12-02 코드 계산값): 권한 확인 2 + 목록 함수 1 + 행 1 + 글 제목 1 + 부모 댓글 1 + 신고 1 + 표시 이름 1 + 탭 숫자 5(목록과 병렬) = 13 */
   "/api/admin/community/engine/comments": 13.0,
+  /**
+   * 정보 공유 관리자 글 쓰기 (2026-12-02 신규 · 3단계 C1 · 코드 계산값): 권한 확인 2 + 섹션 slug 1 + 주제 확인 2(섹션·주제) +
+   * 동네 0~2(locations 확인·없으면 생성) + 활성 섹션 1 + 글 저장 1 + 사진 행 0~2(지우기·쓰기) + 고정 함수 0~1 + 감사 1 = 8~13
+   */
+  "/api/admin/community/engine/posts/create": 13.0,
+  /**
+   * 정보 공유 공지 고정 순서 (2026-12-02 신규 · 3단계 C8 · 코드 계산값): 권한 확인 2 + 지금 고정 묶음 1 +
+   * 순서 저장 DB 함수 1(한 트랜잭션) + 바뀐 글마다 감사 1 (고정 한도 피드 3 → 감사 최대 3) = 4~7
+   */
+  "/api/admin/community/notices/pin-order": 7.0,
+  /* 3단계 댓글 시트(2026-12-02 코드 계산값): 시트 열기 = 위 목록 GET 단건(commentId) 6~7 + 수정 이력 GET 3~4. 쓰기 라우트(…/[commentId]·bulk·content·hard-delete)는 관리자 드문 요청이라 미등록 — 계산 내역 docs/request-budget-ssot.md §4-5 */
   /** 정보 공유 어드민 작성자 목록 (2026-12-02 코드 계산값 · 탭 건수 E10): 권한 확인 2 + 목록 함수 1 + 탭 숫자 3(같은 함수 1행, 목록과 병렬) = 6 */
   "/api/admin/community/members": 6.0,
   /**

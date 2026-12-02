@@ -42,7 +42,6 @@
    "app/api/admin/banners/[id]/route.ts": 3,
    "app/api/admin/banners/route.ts": 2,
    "app/api/admin/chat/rooms/[id]/action/route.ts": 7,
-   "app/api/admin/community/notices/route.ts": 1,
    "app/api/admin/exposure-policies/[id]/route.ts": 1,
    "app/api/admin/exposure-policies/simulate/route.ts": 1,
    "app/api/admin/member-benefits/[id]/route.ts": 2,

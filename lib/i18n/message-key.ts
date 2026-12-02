@@ -184,6 +184,10 @@ import { copyAdminInfoShareScopeAMessages } from "./catalog/copy-admin-info-shar
 import { copyAdminInfoShareScopeBMessages } from "./catalog/copy-admin-info-share-scope-b";
 import { copyAdminInfoShareScopeCMessages } from "./catalog/copy-admin-info-share-scope-c";
 import { copyAdminInfoShareScopeDMessages } from "./catalog/copy-admin-info-share-scope-d";
+import { copyAdminInfoShareScopeEMessages } from "./catalog/copy-admin-info-share-scope-e";
+import { copyAdminInfoShareScopeFMessages } from "./catalog/copy-admin-info-share-scope-f";
+import { copyAdminInfoShareScopeGMessages } from "./catalog/copy-admin-info-share-scope-g";
+import { copyAdminInfoShareScopeHMessages } from "./catalog/copy-admin-info-share-scope-h";
 import { copyAdminB4CoreMessages } from "./catalog/copy-admin-b4-core";
 import { copyAdminB4OrdersMessages } from "./catalog/copy-admin-b4-orders";
 import { copyAdminB4FinanceMessages } from "./catalog/copy-admin-b4-finance";
@@ -385,6 +389,10 @@ export type MessageKey =
   | KeyOf<typeof copyAdminInfoShareScopeBMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeCMessages.ko>
   | KeyOf<typeof copyAdminInfoShareScopeDMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeEMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeFMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeGMessages.ko>
+  | KeyOf<typeof copyAdminInfoShareScopeHMessages.ko>
   | KeyOf<typeof copyAdminB4CoreMessages.ko>
   | KeyOf<typeof copyAdminB4OrdersMessages.ko>
   | KeyOf<typeof copyAdminB4FinanceMessages.ko>
@@ -581,6 +589,10 @@ type EnMessageKey =
   | KeyOf<typeof copyAdminInfoShareScopeBMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeCMessages.en>
   | KeyOf<typeof copyAdminInfoShareScopeDMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeEMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeFMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeGMessages.en>
+  | KeyOf<typeof copyAdminInfoShareScopeHMessages.en>
   | KeyOf<typeof copyAdminB4CoreMessages.en>
   | KeyOf<typeof copyAdminB4OrdersMessages.en>
   | KeyOf<typeof copyAdminB4FinanceMessages.en>

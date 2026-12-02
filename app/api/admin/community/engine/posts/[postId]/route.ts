@@ -5,6 +5,8 @@ import {
   type CommunityPostAdminPatchBody,
 } from "@/lib/admin/community-admin/community-post-admin-patch";
 import { listRunningCommunityPromotionsForPost } from "@/lib/admin/community-admin/community-promotion-admin";
+import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
+import { closeOpenReportsAfterPostRemoval } from "@/lib/admin/community-admin/resolve-target-reports.server";
 import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
@@ -15,10 +17,12 @@ export const dynamic = "force-dynamic";
 
 const POST_DETAIL_SELECT =
   "id, user_id, location_id, section_slug, category, topic_id, topic_slug, title, content, summary, content_blocks, status, " +
-  "is_reported, report_count, like_count, comment_count, view_count, created_at, published_at, updated_at, region_label, is_sample_data, " +
+  "is_reported, report_count, like_count, comment_count, view_count, created_at, published_at, updated_at, region_label, is_sample_data, is_question, " +
   "origin_kind, display_author_name, display_author_avatar_url, display_date, public_attribution_name, public_attribution_url, " +
   "moderated_by, moderated_at, moderation_reason, last_edited_by, last_edited_role, last_edit_reason, last_admin_edit_at, " +
-  "is_notice, notice_starts_at, notice_ends_at, pinned_at, pinned_until, pinned_by, pin_scope, pin_rank, pin_reason";
+  "is_notice, notice_starts_at, notice_ends_at, pinned_at, pinned_until, pinned_by, pin_scope, pin_rank, pin_reason, " +
+  // 글 사진 SSOT(`community_posts.images`, 순서 포함) — 상세 사진 줄·순서 저장의 기준 (정보 공유 3단계 C2). 행 미러는 아래 images(id 포함)
+  "image_urls:images";
 
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
@@ -100,10 +104,14 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ postId: st
  *   status?: 'active'|'hidden'|'deleted',
  *   isReported?: boolean,
  *   title?: string, content?: string,
- *   contentBlocks?: ImportedContentBlock[] | null,  // origin_kind=imported 만
+ *   contentBlocks?: ImportedContentBlock[] | null,  // imported = 블록 그대로 · native = 서식 본문(서버가 content 생성, C3)
  *   topicId?: string, topicSlug?: string,
+ *   images?: string[],                    // 사진 순서·추가 (C2, native 만 · 최대 30장)
+ *   locationLguId?: string,               // 동네 시/군 LGU (C2)
+ *   isQuestion?: boolean,                 // 질문으로 표시 (C2, 주제 allow_question 일 때만)
  *   promotionFault?: 'operator'|'member', // 노출 중 홍보가 걸린 글 숨김·삭제 시 필수
  * }
+ * 200 { ok, post, closedReportIds?, reportCloseWarning? } — 숨김·삭제가 성공하면 그 글의 열린 신고를 함께 「신고 인정」으로 닫는다 (C5)
  * 409 { error:'conflict', post } · 400 { error:'reason_required' | 'promotion_fault_required', promotions } …
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: string }> }) {
@@ -125,5 +133,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ postId: s
   }
 
   const res = await applyCommunityPostAdminPatch(admin.sb, req, { actorId: admin.userId, postId: id, body });
+  if (res.status === 200 && (body.status === "hidden" || body.status === "deleted")) {
+    // C5 — 콘텐츠 조치로 그 글의 열린 신고(처리 대기·검토 중)를 함께 닫는다. 실패해도 조치는 그대로, 경고만 알린다.
+    const { closedReportIds, reportCloseWarning } = await closeOpenReportsAfterPostRemoval(admin.sb, req, {
+      postId: id,
+      action: body.status === "deleted" ? "delete" : "hide",
+      actorId: admin.userId,
+      reason: normalizeCommunityAdminReason(body.reason),
+    });
+    return NextResponse.json({ ...res.body, closedReportIds, reportCloseWarning }, { status: res.status });
+  }
   return NextResponse.json(res.body, { status: res.status });
 }

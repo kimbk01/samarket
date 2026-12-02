@@ -1,6 +1,8 @@
 /**
  * POST /api/admin/community/engine/posts/bulk-delete
- * body: { ids: string[], reason: string } — 게시글 행 영구 삭제 (설계 O-2 · C-02).
+ * body: { ids?: string[] | (filterQuery?: string + expectedTotal: number), reason: string } — 게시글 행 영구 삭제 (설계 O-2 · C-02).
+ *   `filterQuery` = 「검색 결과 전체」(정보 공유 3단계 C6) — 목록 GET 과 같은 조회 문자열을 서버가 같은 조건 함수로 다시 계산.
+ *   대상이 상한(50)을 넘으면 400 `too_many` (일부만 처리하지 않는다).
  *
  * - 최고 관리자 전용, 사유 필수.
  * - 조건: 삭제 상태로 30일 경과 · 처리 안 된 신고 없음 · 노출 중/중지 홍보 없음.
@@ -23,14 +25,15 @@ import {
   removeCommunityPostImageOriginals,
 } from "@/lib/community/community-post-image-gc.server";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
+import {
+  resolveCommunityPostBulkTargets,
+  type CommunityPostBulkTargetBody,
+} from "@/lib/admin/community-admin/community-post-list-filter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_BATCH = 50;
-
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type HardDeleteBlockReason =
   | "not_found"
@@ -40,21 +43,6 @@ export type HardDeleteBlockReason =
   | "running_promotion"
   | "audit_failed"
   | "delete_failed";
-
-function parseIds(body: unknown): string[] | null {
-  if (!body || typeof body !== "object") return null;
-  const raw = (body as { ids?: unknown }).ids;
-  if (!Array.isArray(raw)) return null;
-  const out: string[] = [];
-  for (const x of raw) {
-    if (typeof x !== "string") continue;
-    const id = x.trim();
-    if (!id || !UUID_RE.test(id)) continue;
-    out.push(id);
-  }
-  const uniq = [...new Set(out)];
-  return uniq.length ? uniq : null;
-}
 
 export async function POST(req: NextRequest) {
   const gate = await requireCommunitySuperAdmin();
@@ -68,17 +56,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
 
-  const ids = parseIds(json);
-  if (!ids) {
-    return NextResponse.json({ ok: false, error: "ids_required" }, { status: 400 });
-  }
-  if (ids.length > MAX_BATCH) {
-    return NextResponse.json({ ok: false, error: "too_many", max: MAX_BATCH }, { status: 400 });
+  if (!json || typeof json !== "object") {
+    return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
   const reason = normalizeCommunityAdminReason((json as { reason?: unknown }).reason);
   if (!reason) {
     return NextResponse.json({ ok: false, error: "reason_required" }, { status: 400 });
   }
+  const targets = await resolveCommunityPostBulkTargets(sb, json as CommunityPostBulkTargetBody, MAX_BATCH);
+  if (!targets.ok) {
+    return NextResponse.json(
+      { ok: false, error: targets.error, ...(targets.max ? { max: targets.max } : {}), ...(targets.total !== undefined ? { total: targets.total } : {}) },
+      { status: targets.status }
+    );
+  }
+  const ids = targets.ids;
 
   const [postsRes, reportsRes, promoRes, commentCountRes] = await Promise.all([
     sb.from("community_posts").select("*").in("id", ids),
@@ -188,6 +180,10 @@ export async function POST(req: NextRequest) {
     ok: true,
     deleted,
     deletedCount: deleted.length,
+    // 일괄 결과 공통 모양 (bulk-status·bulk-topic 과 같은 칸)
+    done: deleted.length,
+    failed: blocked.length,
+    failedIds: blocked.map((b) => b.id),
     blocked,
     minDeletedDays: COMMUNITY_HARD_DELETE_MIN_DAYS,
   });

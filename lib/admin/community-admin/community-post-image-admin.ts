@@ -95,6 +95,29 @@ function textMentionsUrl(text: unknown, url: string): boolean {
   return text.includes(url) || text.includes(n);
 }
 
+/** 같은 글 수정 이력의 본문·블록·사진 열(이력 images 칸이 없으면 본문·블록만) — 이력에 남은 사진은 지우지 않는다 (3단계 재감사 2) */
+async function loadRevisionRefs(
+  sb: SupabaseClient,
+  postId: string
+): Promise<{ data: unknown[] | null; error: unknown }> {
+  const full = await sb
+    .from("community_post_revisions")
+    .select("content, content_blocks, images")
+    .eq("post_id", postId)
+    .limit(REVISION_SCAN_LIMIT);
+  if (!full.error) return { data: full.data ?? [], error: null };
+  const msg = String((full.error as { message?: string }).message ?? "");
+  if ((full.error as { code?: string }).code === "42703" || /images.*does not exist|column .*images/i.test(msg)) {
+    const base = await sb
+      .from("community_post_revisions")
+      .select("content, content_blocks")
+      .eq("post_id", postId)
+      .limit(REVISION_SCAN_LIMIT);
+    return { data: base.data ?? [], error: base.error };
+  }
+  return { data: null, error: full.error };
+}
+
 /** 다른 곳에서 여전히 이 URL 을 쓰는가 (삭제한 행·수정 후 글 기준). */
 async function findRemainingReference(
   sb: SupabaseClient,
@@ -114,11 +137,7 @@ async function findRemainingReference(
     sb.from("community_post_images").select("id").eq("image_url", url).neq("id", imageId).limit(1),
     sb.from("community_posts").select("id").contains("images", JSON.stringify([url])).limit(1),
     sb.from("community_posts").select("id").eq("thumbnail_url", url).limit(1),
-    sb
-      .from("community_post_revisions")
-      .select("content, content_blocks")
-      .eq("post_id", postId)
-      .limit(REVISION_SCAN_LIMIT),
+    loadRevisionRefs(sb, postId),
   ]);
   // 조회 실패 시 지우지 않는다 (fail-closed)
   if (rowsRes.error || imagesRes.error || thumbRes.error) return "elsewhere";
@@ -126,8 +145,15 @@ async function findRemainingReference(
     return "elsewhere";
   }
   if (revRes.error) return "revision";
-  const revs = (revRes.data ?? []) as Array<{ content?: unknown; content_blocks?: unknown }>;
-  if (revs.some((r) => textMentionsUrl(r.content, url) || textMentionsUrl(JSON.stringify(r.content_blocks ?? null), url))) {
+  const revs = (revRes.data ?? []) as Array<{ content?: unknown; content_blocks?: unknown; images?: unknown }>;
+  if (
+    revs.some(
+      (r) =>
+        textMentionsUrl(r.content, url) ||
+        textMentionsUrl(JSON.stringify(r.content_blocks ?? null), url) ||
+        (Array.isArray(r.images) && r.images.some((u) => sameImageUrl(u, url)))
+    )
+  ) {
     return "revision";
   }
   return "none";

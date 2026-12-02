@@ -3,6 +3,7 @@
 /**
  * 게시글 수정 이력 (설계 §C-6 · §E-3). API 의 각 행은 그 수정 **전** 값이다.
  * 비교: 이력 i 의 「수정 후」 = 바로 다음(더 최근) 이력의 「수정 전」, 가장 최근 이력은 현재 글.
+ * 사진(장수·순서)·동네·질문 표시 변경도 보인다 (3단계 재감사 2) — 이력 칸이 아직 없으면(`fieldsReady=false`) 그 줄은 숨긴다.
  */
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -24,6 +25,12 @@ type Revision = {
   topic_slug?: string | null;
   reason?: string | null;
   created_at: string;
+  images?: unknown;
+  /** 이 이력 행이 사진·동네·질문 칸을 기록했는가 (마이그레이션 적용 전 행 = false → 그 줄은 숨김) */
+  extra_fields_recorded?: boolean | null;
+  location_id?: string | null;
+  region_label?: string | null;
+  is_question?: boolean | null;
 };
 
 export type RevisionSnapshot = {
@@ -31,7 +38,15 @@ export type RevisionSnapshot = {
   content: string;
   content_blocks: unknown;
   topic_slug: string;
+  /** 사진 순서 (`community_posts.images`) */
+  images?: unknown;
+  region_label?: string | null;
+  is_question?: boolean | null;
 };
+
+function imageList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim().length > 0).map((x) => x.trim()) : [];
+}
 
 const ROLE: Record<string, { labelKey: MessageKey; tone: "neutral" | "progress" | "warning" }> = {
   admin: { labelKey: "admin_community_postrev_role_admin", tone: "warning" },
@@ -43,6 +58,23 @@ const ROLE: Record<string, { labelKey: MessageKey; tone: "neutral" | "progress" 
 function bodyText(s: { content?: string | null; content_blocks?: unknown }, lang: string): string {
   const blocks = communityBlocksToText(s.content_blocks, lang);
   return blocks || String(s.content ?? "");
+}
+
+/** 사진 비교 문장 — 「n장」 + 순서만 바뀌었으면 「순서 변경」 */
+export function revisionPhotoSummary(
+  before: unknown,
+  after: unknown,
+  t: (k: MessageKey, p?: Record<string, string | number>) => string
+): { before: string; after: string } {
+  const b = imageList(before);
+  const a = imageList(after);
+  const n = (x: number) => t("admin_info_share_rev_photos_n", { n: x });
+  if (b.length === a.length && b.every((u, i) => u === a[i])) return { before: n(b.length), after: n(a.length) };
+  const sameSet = b.length === a.length && b.every((u) => a.includes(u));
+  if (sameSet) return { before: n(b.length), after: `${n(a.length)} · ${t("admin_info_share_rev_photos_reordered")}` };
+  const added = a.filter((u) => !b.includes(u)).length;
+  const removed = b.filter((u) => !a.includes(u)).length;
+  return { before: n(b.length), after: `${n(a.length)} · ${t("admin_info_share_rev_photos_changed", { added, removed })}` };
 }
 
 function CompareRow({ label, before, after }: { label: string; before: string; after: string }) {
@@ -82,6 +114,7 @@ export function CommunityPostRevisionsTab({
 }) {
   const { t, language } = useI18n();
   const [rows, setRows] = useState<Revision[] | null>(null);
+  const [fieldsReady, setFieldsReady] = useState(false);
   const [err, setErr] = useState<{ code: string; status: number } | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [retry, setRetry] = useState(0);
@@ -91,12 +124,15 @@ export function CommunityPostRevisionsTab({
     setRows(null);
     setErr(null);
     void (async () => {
-      const r = await communityJsonFetch<{ revisions?: Revision[] }>(
+      const r = await communityJsonFetch<{ revisions?: Revision[]; fieldsReady?: boolean }>(
         `/api/admin/community/engine/posts/${encodeURIComponent(postId)}/revisions?limit=100`
       );
       if (cancel) return;
       if (!r.ok) setErr({ code: r.code, status: r.status });
-      else setRows(r.json.revisions ?? []);
+      else {
+        setRows(r.json.revisions ?? []);
+        setFieldsReady(r.json.fieldsReady === true);
+      }
     })();
     return () => {
       cancel = true;
@@ -119,7 +155,13 @@ export function CommunityPostRevisionsTab({
                 content: String(rows[i - 1].content ?? ""),
                 content_blocks: rows[i - 1].content_blocks,
                 topic_slug: String(rows[i - 1].topic_slug ?? ""),
+                images: rows[i - 1].images,
+                region_label: rows[i - 1].region_label ?? null,
+                is_question: rows[i - 1].is_question ?? null,
               };
+        const photos = revisionPhotoSummary(rev.images, after.images, t);
+        const questionLabel = (v: boolean | null | undefined) =>
+          v === true ? t("admin_info_share_rev_question_on") : t("admin_info_share_rev_question_off");
         const role = ROLE[String(rev.editor_role ?? "system")] ?? ROLE.system;
         const isOpen = open === key;
         return (
@@ -154,6 +196,21 @@ export function CommunityPostRevisionsTab({
                   before={bodyText(rev, language)}
                   after={bodyText(after, language)}
                 />
+                {fieldsReady && rev.extra_fields_recorded === true ? (
+                  <>
+                    <CompareRow label={t("admin_info_share_rev_field_photos")} before={photos.before} after={photos.after} />
+                    <CompareRow
+                      label={t("admin_info_share_rev_field_location")}
+                      before={String(rev.region_label ?? "").trim()}
+                      after={String(after.region_label ?? "").trim()}
+                    />
+                    <CompareRow
+                      label={t("admin_info_share_rev_field_question")}
+                      before={questionLabel(rev.is_question)}
+                      after={questionLabel(after.is_question)}
+                    />
+                  </>
+                ) : null}
               </div>
             ) : null}
           </li>

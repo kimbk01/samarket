@@ -99,7 +99,7 @@ export function findCommunityImageGcCandidates(sb: SupabaseClient) {
   });
 }
 
-/** 글 한 건의 사진 주소 전부(images · thumbnail · 본문 `![](url)` · 서식 블록 img) */
+/** 글 한 건(또는 수정 이력 한 건)의 사진 주소 전부(images · thumbnail · 본문 `![](url)` · 서식 블록 img) */
 export function collectCommunityPostRowImageUrls(row: Record<string, unknown>): string[] {
   const out = new Set<string>();
   const add = (u: unknown) => {
@@ -113,6 +113,24 @@ export function collectCommunityPostRowImageUrls(row: Record<string, unknown>): 
     for (const b of row.content_blocks as { t?: unknown; url?: unknown }[]) if (b && b.t === "img") add(b.url);
   }
   return [...out];
+}
+
+/**
+ * 수정 이력의 사진 원천(본문·블록·사진 열) — 이력 `images` 칸(마이그레이션 20271202210000)이 없으면 본문·블록만
+ * (이력에 남은 사진은 저장소에서 지우지 않는다 · 3단계 재감사 2).
+ */
+export async function loadRevisionImageRows(
+  sb: SupabaseClient,
+  postIds: readonly string[]
+): Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }> {
+  const full = await sb.from("community_post_revisions").select("post_id, content, content_blocks, images").in("post_id", [...postIds]);
+  if (!full.error) return { data: (full.data ?? []) as Record<string, unknown>[], error: null };
+  const msg = String(full.error.message ?? "");
+  if (full.error.code === "42703" || /images.*does not exist|column .*images/i.test(msg)) {
+    const base = await sb.from("community_post_revisions").select("post_id, content, content_blocks").in("post_id", [...postIds]);
+    return { data: (base.data ?? []) as Record<string, unknown>[], error: base.error ? { message: base.error.message } : null };
+  }
+  return { data: null, error: { message: msg } };
 }
 
 export type DeletedPostImagePurgeResult =
@@ -155,7 +173,7 @@ export async function purgeExpiredDeletedPostImages(
   const [reportsRes, attachRes, revisionsRes] = await Promise.all([
     sb.from("community_reports").select("target_id").eq("target_type", "post").in("target_id", ids).in("status", ["open", "reviewing"]),
     sb.from("community_post_images").select("post_id, image_url").in("post_id", ids),
-    sb.from("community_post_revisions").select("post_id, content, content_blocks").in("post_id", ids),
+    loadRevisionImageRows(sb, ids),
   ]);
   const firstErr = [reportsRes, attachRes, revisionsRes].find((r) => r.error);
   if (firstErr?.error) return { ok: false, error: firstErr.error.message };

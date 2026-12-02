@@ -70,7 +70,8 @@ describe("관리자 수정 이미지 정합성 계약 (CM-W-07)", () => {
     const src = readFileSync("lib/admin/community-admin/community-post-admin-patch.ts", "utf8");
     expect(src).toContain("mergePostBodyImages");
     expect(src).toMatch(/if \(!isImported\) \{[\s\S]*?mergePostBodyImages/);
-    expect(src).toContain("syncCommunityPostImageRows");
+    // community_post_images 미러 — 관리자 글 칸 공용 helper (정보 공유 3단계 C2: 사진 순서·추가도 같은 동기화)
+    expect(src).toContain("syncAdminPostImageRows");
     // CAS·리비전·감사 경로 유지
     expect(src).toContain('.eq("updated_at", String(before.updated_at))');
     expect(src).toContain("appendCommunityAdminAudit");

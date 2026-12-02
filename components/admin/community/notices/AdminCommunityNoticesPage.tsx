@@ -4,12 +4,15 @@
  * 커뮤니티 공지·상단 고정 (설계 §C-23 · §F-5). 신규 화면.
  * 탭: 게시 중 / 예약 / 종료 (URL `tab`) + 「고정된 글」(피드 3 · 카테고리별 2 한도 대비 현재 수).
  * 「공지 작성」(L1 「공지 게시」) · 행 「수정」(L1 「수정 저장」) · 「공지 종료」(L1) · 「고정 해제」(L1).
+ * 정보 공유 3단계 C8: 수정 때 고정 범위(전체/주제)·마감 변경·새로 고정·해제, 공지 사진(게시글과 같은 업로드·순서·30장),
+ * 「고정된 글」 끌어서 순서 → 서버 1회 저장(`/api/admin/community/notices/pin-order`). 버튼 = §5-4 표준(보조 → 경고 → 주요).
  * 앱 전체 공지(app_notices)는 따로 — 링크로만 안내한다.
  */
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode, useRef } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { isCommunityNoticePinReasonCode } from "@/lib/admin/community-admin/community-notice-admin";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import {
@@ -33,6 +36,7 @@ import {
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
+import { CommunityPostPhotoStrip, movePhoto } from "@/components/admin/community/posts/CommunityPostPhotoStrip";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
@@ -101,7 +105,18 @@ type Editor = {
   pin: boolean;
   pinScope: "feed" | "topic";
   pinUntil: string;
-  original?: { title: string; content: string; topicId: string; startsAt: string; endsAt: string };
+  images: string[];
+  original?: {
+    title: string;
+    content: string;
+    topicId: string;
+    startsAt: string;
+    endsAt: string;
+    pin: boolean;
+    pinScope: "feed" | "topic";
+    pinUntil: string;
+    images: string[];
+  };
 };
 
 const EMPTY_EDITOR: Editor = {
@@ -114,6 +129,7 @@ const EMPTY_EDITOR: Editor = {
   pin: false,
   pinScope: "feed",
   pinUntil: "",
+  images: [],
 };
 
 function isPinnedNow(r: NoticeRow): boolean {
@@ -153,6 +169,9 @@ export function AdminCommunityNoticesPage() {
   const [ending, setEnding] = useState<NoticeRow | null>(null);
   const [alsoHide, setAlsoHide] = useState(false);
   const [unpinning, setUnpinning] = useState<NoticeRow | null>(null);
+  /** 고정 순서 끌기 (C8) — 같은 묶음(피드 전체 / 같은 주제) 안에서만 */
+  const [pinDrag, setPinDrag] = useState<{ group: string; id: string } | null>(null);
+  const [pinOrderSaving, setPinOrderSaving] = useState(false);
 
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
 
@@ -178,8 +197,13 @@ export function AdminCommunityNoticesPage() {
     };
   }, [tab, page, size, reloadKey]);
 
+  /** 저장은 됐지만 덧붙일 경고(사진 목록 저장 일부 실패 · 열린 신고 종결 실패) — 다음 settle 의 성공 배너를 노란 경고로 (3단계 재감사) */
+  const settleWarnRef = useRef<string | null>(null);
   const settle = (kind: CommunitySheetSettle, okMessage: string) => {
-    if (kind === "done") setBanner({ ok: true, message: okMessage });
+    const warn = settleWarnRef.current;
+    settleWarnRef.current = null;
+    if (kind === "done" && warn) setBanner({ ok: true, tone: "warning", message: `${okMessage} ${warn}` });
+    else if (kind === "done") setBanner({ ok: true, message: okMessage });
     else if (kind === "stale") setBanner({ ok: false, code: t("admin_community_post_stale") });
     else setBanner({ ok: false, code: t("admin_community_post_gone") });
     reload();
@@ -196,12 +220,20 @@ export function AdminCommunityNoticesPage() {
       return;
     }
     const p = r.json.post;
+    const pinnedNow = p.is_pinned_now === true;
     const original = {
       title: String(p.title ?? ""),
       content: String(p.content ?? ""),
       topicId: String(p.topic_id ?? ""),
       startsAt: utcIsoToManilaLocalInput(p.notice_starts_at as string | null),
       endsAt: utcIsoToManilaLocalInput(p.notice_ends_at as string | null),
+      pin: pinnedNow,
+      pinScope: (pinnedNow && p.pin_scope === "topic" ? "topic" : "feed") as "feed" | "topic",
+      pinUntil: pinnedNow ? utcIsoToManilaLocalInput(p.pinned_until as string | null) : "",
+      // 사진 SSOT = community_posts.images (상세 GET 의 image_urls) · 없으면 사진 행
+      images: Array.isArray(p.image_urls)
+        ? (p.image_urls as unknown[]).map((u) => (typeof u === "string" ? u.trim() : "")).filter(Boolean)
+        : (Array.isArray(p.images) ? (p.images as Array<{ url?: string }>) : []).map((i) => String(i.url ?? "")).filter(Boolean),
     };
     setEditor({
       ...EMPTY_EDITOR,
@@ -227,6 +259,7 @@ export function AdminCommunityNoticesPage() {
           topicSlug: topic?.slug ?? "",
           startsAt,
           endsAt,
+          ...(ed.images.length ? { images: ed.images } : {}),
           ...(ed.pin
             ? { pin: { scope: ed.pinScope, until: ed.pinUntil ? manilaLocalInputToUtcIso(ed.pinUntil) : null } }
             : {}),
@@ -251,10 +284,29 @@ export function AdminCommunityNoticesPage() {
     }
     if (!o || ed.startsAt !== o.startsAt) body.noticeStartsAt = startsAt;
     if (!o || ed.endsAt !== o.endsAt) body.noticeEndsAt = endsAt;
-    const r = await communityJsonFetch(`/api/admin/community/notices/${encodeURIComponent(ed.id ?? "")}`, {
-      method: "PATCH",
-      body,
-    });
+    if (!o || ed.images.join("\n") !== o.images.join("\n")) body.images = ed.images;
+    // 고정 범위·마감 변경 / 새로 고정 / 해제 (C8) — 바뀐 경우에만
+    if (!o || ed.pin !== o.pin || (ed.pin && (ed.pinScope !== o.pinScope || ed.pinUntil !== o.pinUntil))) {
+      body.pin = ed.pin ? { scope: ed.pinScope, until: ed.pinUntil ? manilaLocalInputToUtcIso(ed.pinUntil) : null } : null;
+    }
+    const r = await communityJsonFetch<{ pin?: { ok: boolean; error?: string }; imageRowsWarning?: boolean; reportCloseWarning?: boolean }>(
+      `/api/admin/community/notices/${encodeURIComponent(ed.id ?? "")}`,
+      { method: "PATCH", body }
+    );
+    if (r.ok) {
+      const warns = [
+        r.json.imageRowsWarning ? t("admin_info_share_image_rows_warning") : null,
+        r.json.reportCloseWarning ? t("admin_info_share_e_reports_close_warning") : null,
+      ].filter(Boolean);
+      settleWarnRef.current = warns.length ? warns.join(" ") : null;
+    }
+    if (r.ok && r.json.pin && r.json.pin.ok === false) {
+      setBanner({
+        ok: false,
+        code: t("admin_info_share_e_pin_update_failed", { error: communityPostErrorText(r.json.pin.error, language) }),
+      });
+      return { ok: true as const };
+    }
     return toCommunitySheetResult(r, language);
   };
 
@@ -331,7 +383,7 @@ export function AdminCommunityNoticesPage() {
               <td className={COMMUNITY_TD}>
                 <span className="flex flex-wrap gap-1">
                   <AdminActionButton
-                    variant="ghost"
+                    variant="secondary"
                     size="sm"
                     disabled={!canContent || editorLoading}
                     title={noPermTitle}
@@ -369,10 +421,44 @@ export function AdminCommunityNoticesPage() {
 
   const topicCountEntries = Object.entries(topicLimit.counts ?? {});
 
+  /** 고정 글 묶음 — 피드 전체 먼저, 그다음 주제별(같은 주제끼리). 묶음 안 순서 = 서버 순서(pin_rank) */
+  const pinGroupOf = (p: NoticeRow) => (p.pin_scope === "topic" ? `topic:${p.topic_id ?? ""}` : "feed");
+  const pinnedOrdered = (() => {
+    const groups = new Map<string, NoticeRow[]>();
+    for (const p of pinned) {
+      const g = pinGroupOf(p);
+      groups.set(g, [...(groups.get(g) ?? []), p]);
+    }
+    return [...groups.entries()].sort(([a], [b]) => (a === "feed" ? -1 : b === "feed" ? 1 : a.localeCompare(b))).flatMap(([, rows]) => rows);
+  })();
+
+  const savePinOrder = async (group: string, fromId: string, toId: string) => {
+    const rows = pinnedOrdered.filter((p) => pinGroupOf(p) === group);
+    const ids = rows.map((p) => p.id);
+    const next = movePhoto(ids, ids.indexOf(fromId), ids.indexOf(toId));
+    if (next.join() === ids.join()) return;
+    setPinOrderSaving(true);
+    const first = rows[0];
+    const r = await communityJsonFetch("/api/admin/community/notices/pin-order", {
+      method: "POST",
+      body: {
+        scope: group === "feed" ? "feed" : "topic",
+        ...(group === "feed" ? {} : { topicId: first?.topic_id ?? "" }),
+        ids: next,
+      },
+    });
+    setPinOrderSaving(false);
+    if (r.ok) setBanner({ ok: true, message: t("admin_info_share_e_pin_order_saved") });
+    else if (r.status === 409) setBanner({ ok: true, tone: "warning", message: t("admin_info_share_e_err_stale_pins") });
+    else setBanner({ ok: false, code: communityPostErrorText(r.code, language) });
+    reload();
+  };
+
   const pinnedSection = (
     <section className="space-y-2" data-community-pinned-section="1">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[14px] font-semibold text-sam-fg">{t("admin_community_notices_pinned_title")}</h2>
+        <span className="text-[12px] text-sam-muted">{t("admin_info_share_e_pin_order_hint")}</span>
         <span className="flex flex-wrap gap-2 text-[12px]">
           <AdminToneBadge tone={feedLimit.count >= feedLimit.limit ? "warning" : "neutral"}>
             {t("admin_community_notices_feed_limit_badge", { count: feedLimit.count, limit: feedLimit.limit })}
@@ -401,8 +487,27 @@ export function AdminCommunityNoticesPage() {
             t("admin_community_notices_col_pinned_by"),
             "",
           ]}>
-            {pinned.map((p) => (
-              <tr key={p.id} className="border-b border-sam-border-soft">
+            {pinnedOrdered.map((p) => {
+              const group = pinGroupOf(p);
+              const canDrag = canContent && !pinOrderSaving;
+              return (
+              <tr
+                key={p.id}
+                className={`border-b border-sam-border-soft ${canDrag ? "cursor-grab" : ""} ${pinDrag?.id === p.id ? "opacity-50" : ""}`}
+                draggable={canDrag}
+                onDragStart={() => setPinDrag({ group, id: p.id })}
+                onDragEnd={() => setPinDrag(null)}
+                onDragOver={(e) => {
+                  if (pinDrag && pinDrag.group === group) e.preventDefault();
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const from = pinDrag;
+                  setPinDrag(null);
+                  if (from && from.group === group && from.id !== p.id) void savePinOrder(group, from.id, p.id);
+                }}
+                data-community-pinned-row={group}
+              >
                 <td className={`${COMMUNITY_TD} max-w-[20rem]`}>
                   <Link
                     href={communityDetailHref(`${COMMUNITY_POSTS_LIST_PATH}/${encodeURIComponent(p.id)}`, selfHref)}
@@ -419,7 +524,7 @@ export function AdminCommunityNoticesPage() {
                 <td className={`${COMMUNITY_TD} text-[12px]`}>{phtOrDash(p.pinned_until, t("admin_community_notices_no_deadline"))}</td>
                 <td className={`${COMMUNITY_TD} text-[12px]`}>
                   {p.pinned_by_label || t("admin_community_notices_admin")}
-                  {p.pin_reason ? <span className="block text-sam-muted">{p.pin_reason}</span> : null}
+                  {p.pin_reason ? <span className="block text-sam-muted">{isCommunityNoticePinReasonCode(p.pin_reason) ? t("admin_info_share_pin_reason_notice") : p.pin_reason}</span> : null}
                 </td>
                 <td className={COMMUNITY_TD}>
                   <AdminActionButton variant="secondary" size="sm" disabled={!canContent} title={noPermTitle} onClick={() => setUnpinning(p)}>
@@ -427,7 +532,8 @@ export function AdminCommunityNoticesPage() {
                   </AdminActionButton>
                 </td>
               </tr>
-            ))}
+              );
+            })}
           </CommunityTable>
         )}
       </div>
@@ -503,18 +609,15 @@ export function AdminCommunityNoticesPage() {
                 ed.endsAt ? `${ed.endsAt.replace("T", " ")} PHT` : t("admin_community_notices_no_end_time")
               }`,
             },
-            ...(ed.mode === "create"
-              ? [
-                  {
-                    label: t("admin_community_notices_row_pin"),
-                    value: ed.pin
-                      ? ed.pinScope === "feed"
-                        ? t("admin_community_notices_pin_feed")
-                        : t("admin_community_notices_pin_topic")
-                      : t("admin_community_notices_pin_none"),
-                  },
-                ]
-              : []),
+            {
+              label: t("admin_community_notices_row_pin"),
+              value: ed.pin
+                ? ed.pinScope === "feed"
+                  ? t("admin_community_notices_pin_feed")
+                  : t("admin_community_notices_pin_topic")
+                : t("admin_community_notices_pin_none"),
+            },
+            { label: t("admin_info_share_e_field_photos"), value: String(ed.images.length) },
           ]}
           notice={t("admin_community_notices_editor_notice")}
           reason={null}
@@ -577,7 +680,12 @@ export function AdminCommunityNoticesPage() {
               </label>
             </div>
             {edWindowBad ? <p className="text-[12px] text-sam-danger">{t("admin_community_notices_window_invalid")}</p> : null}
-            {ed.mode === "create" ? (
+            <CommunityPostPhotoStrip
+              images={ed.images}
+              onChange={(images) => setEditor((cur) => (cur ? { ...cur, images } : cur))}
+              isNew={(url) => !(ed.original?.images ?? []).includes(url)}
+            />
+            {ed ? (
               <fieldset className="space-y-1 rounded-ui-rect border border-sam-border p-2">
                 <label className="flex items-center gap-2 font-semibold text-sam-fg">
                   <input type="checkbox" checked={ed.pin} onChange={(e) => setEditor({ ...ed, pin: e.target.checked })} />
@@ -636,9 +744,10 @@ export function AdminCommunityNoticesPage() {
           reason={alsoHide ? { minLength: 2, placeholder: t("admin_community_notices_hide_reason") } : null}
           confirmLabel={t("admin_community_notices_end_button")}
           destructive={alsoHide}
-          onSubmit={async (reason) =>
-            toCommunitySheetResult(
-              await communityJsonFetch(`/api/admin/community/notices/${encodeURIComponent(ending.id)}`, {
+          onSubmit={async (reason) => {
+            const r = await communityJsonFetch<{ reportCloseWarning?: boolean }>(
+              `/api/admin/community/notices/${encodeURIComponent(ending.id)}`,
+              {
                 method: "PATCH",
                 body: {
                   action: "end",
@@ -646,10 +755,11 @@ export function AdminCommunityNoticesPage() {
                   alsoHide,
                   ...(reason ? { reason } : {}),
                 },
-              }),
-              language
-            )
-          }
+              }
+            );
+            settleWarnRef.current = r.ok && r.json.reportCloseWarning ? t("admin_info_share_e_reports_close_warning") : null;
+            return toCommunitySheetResult(r, language);
+          }}
           onClose={() => setEnding(null)}
           onSettled={(k) => {
             setEnding(null);

@@ -36,6 +36,11 @@ vi.mock("@/lib/notifications/notify-community-moderation", () => ({
   notifyCommunityPostPinned: (...a: unknown[]) => notifyPinned(...a),
   notifyCommunityPromotionEnded: (...a: unknown[]) => notifyPromotionEnded(...a),
 }));
+// 댓글 숨김·삭제 → 열린 신고 함께 종결(C5) — 이 파일은 상태 변경만 본다 (종결 호출은 info-share-comment-admin-routes.test.ts)
+vi.mock("@/lib/admin/community-admin/resolve-target-reports.server", () => ({
+  resolveOpenReportsForTargets: async () => ({ closedIds: [], warning: false }),
+  closeOpenReportsAfterPostRemoval: async () => ({ closedReportIds: [], reportCloseWarning: false }),
+}));
 vi.mock("@/lib/points/community-point-bridge", () => ({
   applyCommunityPointReclaimOnPostAdminRemove: (...a: unknown[]) => reclaim(...a),
   applyCommunityPointReclaimOnModeration: (...a: unknown[]) => reclaim(...a),
@@ -195,11 +200,18 @@ describe("posts PATCH — CAS · 사유 · 외부 수집 블록 · 홍보 귀책
     expect(notifyContent).not.toHaveBeenCalled();
   });
 
-  it("member post: content_blocks edit is refused", async () => {
+  it("member post: content_blocks = 서식 유지 편집 (정보 공유 3단계 C3) — 블록에서 content 를 만들고 서식 블록을 저장", async () => {
     handler = postHandler({ before: memberPost });
-    const res = await patchPost({ contentBlocks: [{ t: "p", text: "x" }], reason: "수정 사유", expectedUpdatedAt: LOADED });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toBe("content_blocks_imported_only");
+    const res = await patchPost({
+      contentBlocks: [{ t: "p", text: "굵게 끝", runs: [{ text: "굵게", b: true }, { text: " 끝" }] }],
+      reason: "수정 사유",
+      expectedUpdatedAt: LOADED,
+    });
+    expect(res.status).toBe(200);
+    const upd = fake.calls.find((c) => c.op === "update")!;
+    const v = upd.values as { content: string; content_blocks: unknown };
+    expect(v.content).toBe("굵게 끝");
+    expect(v.content_blocks).toEqual([{ t: "p", text: "굵게 끝", runs: [{ text: "굵게", b: true }, { text: " 끝" }] }]);
   });
 
   it("hiding a post with a running promotion requires promotionFault", async () => {
@@ -373,7 +385,8 @@ describe("comment PATCH — 사유 · expectedStatus CAS", () => {
     });
 
   it("reason required for hide; 409 when status moved", async () => {
-    handler = (c) => (c.op === "select" ? { data: comment, error: null } : { data: null, error: null });
+    // 3단계 C6: 단건·일괄이 같은 함수 — 현재 행은 in(id) 목록 조회로 읽는다
+    handler = (c) => (c.op === "select" ? { data: [comment], error: null } : { data: null, error: null });
     let res = await call({ status: "hidden", expectedStatus: "active" });
     expect(((await res.json()) as { error: string }).error).toBe("reason_required");
     res = await call({ status: "hidden", expectedStatus: "hidden", reason: "욕설" });
@@ -383,7 +396,7 @@ describe("comment PATCH — 사유 · expectedStatus CAS", () => {
 
   it("hides with moderated_* and notifies the author", async () => {
     handler = (c) =>
-      c.op === "select" ? { data: comment, error: null } : { data: { ...comment, status: "hidden" }, error: null };
+      c.op === "select" ? { data: [comment], error: null } : { data: { ...comment, status: "hidden" }, error: null };
     const res = await call({ status: "hidden", expectedStatus: "active", reason: "욕설" });
     expect(res.status).toBe(200);
     const upd = fake.calls.find((c) => c.op === "update")!;

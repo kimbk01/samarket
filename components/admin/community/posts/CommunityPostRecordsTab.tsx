@@ -33,6 +33,10 @@ const ACTION_KEY: Record<string, MessageKey> = {
   "community_notice.create": "admin_community_postrec_action_notice_create",
   "community_notice.end": "admin_community_postrec_action_notice_end",
   "community_notice.update": "admin_community_postrec_action_notice_update",
+  // 정보 공유 3단계 (C1·C8 · 공지로 올리기)
+  "community_post.create": "admin_info_share_e_rec_create",
+  "community_notice.start": "admin_info_share_e_rec_notice_start",
+  "community_post.pin_order": "admin_info_share_e_rec_pin_order",
 };
 
 /** `lang` 생략 시 한국어. */

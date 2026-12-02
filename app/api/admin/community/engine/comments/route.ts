@@ -8,13 +8,12 @@ import {
 import { communityAdminStartOfTodayIso } from "@/lib/admin-community/home-summary";
 import { resolveCommunityCommentRowKind } from "@/lib/community-feed/community-report-display-target";
 import { resolveCommunityCommentModerationKind } from "@/lib/community-feed/comment-display";
+import { parseCommunityListPage } from "@/lib/admin/community-admin/community-list-query";
 import {
-  COMMENT_STATUSES,
-  isCommunityListUuid,
-  parseCommunityListPage,
-  parseCommunityListSearch,
-  pickAllowed,
-} from "@/lib/admin/community-admin/community-list-query";
+  communityCommentFilterMatchesNothing,
+  communityCommentPageRpcArgs,
+  parseCommunityCommentListFilter,
+} from "@/lib/admin/community-admin/community-comment-list-filter";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,18 +40,10 @@ export async function GET(req: NextRequest) {
 
   const sp = req.nextUrl.searchParams;
   const commentId = sp.get("commentId")?.trim() || "";
-  const postId = sp.get("postId")?.trim() || "";
-  const topicSlug = sp.get("topicSlug")?.trim().toLowerCase() || "";
-  const userId = sp.get("userId")?.trim() || "";
-  const status = pickAllowed(sp.get("status"), COMMENT_STATUSES);
-  const search = parseCommunityListSearch(sp.get("q"));
-  const period = sp.get("period")?.trim().toLowerCase() || "";
-  const typeFilter = sp.get("type")?.trim().toLowerCase() || "";
-  const reportedFilter = sp.get("reported")?.trim().toLowerCase() || "";
-  let createdFrom = sp.get("createdFrom")?.trim() || "";
-  const createdTo = sp.get("createdTo")?.trim() || "";
-  if (period === "today" && !createdFrom) {
-    createdFrom = communityAdminStartOfTodayIso();
+  // 목록·탭 건수·일괄 「검색 결과 전체」가 같은 조건 함수 (재감사 14)
+  const filter = parseCommunityCommentListFilter(sp);
+  if (filter.period === "today" && !filter.createdFrom) {
+    filter.createdFrom = communityAdminStartOfTodayIso();
   }
   const { limit, offset } = parseCommunityListPage(sp);
   const empty = () =>
@@ -90,26 +81,15 @@ export async function GET(req: NextRequest) {
     total = typeof count === "number" ? count : null;
   } else {
     // 글·회원 id 가 UUID 가 아니면 일치하는 댓글이 없다
-    if ((postId && !isCommunityListUuid(postId)) || (userId && !isCommunityListUuid(userId))) return empty();
-    const reportedOnly = reportedFilter === "1" || reportedFilter === "true" || reportedFilter === "only";
+    if (communityCommentFilterMatchesNothing(filter)) return empty();
     // 신고 대기 판정 = community_reports(eq("target_type", "comment") · open/reviewing) — RPC 안에서 EXISTS
     // 탭 건수는 목록 함수와 함께(병렬) 센다 — 같은 목록 함수·같은 필터로 탭마다 건수만(첫 1개)
     const totalOf = async (st: string | null, reported: boolean): Promise<number | null> => {
       try {
-        const { data: d, error: e } = await sb.rpc(COMMENTS_PAGE_RPC, {
-          p_post_id: postId || null,
-          p_topic_slug: topicSlug || null,
-          p_user_id: userId || null,
-          p_status: st,
-          p_from: createdFrom || null,
-          p_to: createdTo || null,
-          p_kind: typeFilter === "comment" || typeFilter === "reply" ? typeFilter : null,
-          p_reported_only: reported,
-          p_q_pattern: search.pattern,
-          p_q_uuid: search.uuid,
-          p_limit: 1,
-          p_offset: 0,
-        });
+        const { data: d, error: e } = await sb.rpc(
+          COMMENTS_PAGE_RPC,
+          communityCommentPageRpcArgs(filter, { limit: 1, offset: 0 }, { status: st, reportedOnly: reported })
+        );
         if (e) return null;
         const n = Number((d as { total?: number } | null)?.total);
         return Number.isFinite(n) ? n : null;
@@ -127,20 +107,7 @@ export async function GET(req: NextRequest) {
             totalOf(null, false),
           ]).then(([active, hidden, deleted, reported, all]) => ({ active, hidden, deleted, reported, all }))
         : Promise.resolve(undefined);
-    const { data: page, error: pageErr } = await sb.rpc(COMMENTS_PAGE_RPC, {
-      p_post_id: postId || null,
-      p_topic_slug: topicSlug || null,
-      p_user_id: userId || null,
-      p_status: status || null,
-      p_from: createdFrom || null,
-      p_to: createdTo || null,
-      p_kind: typeFilter === "comment" || typeFilter === "reply" ? typeFilter : null,
-      p_reported_only: reportedOnly,
-      p_q_pattern: search.pattern,
-      p_q_uuid: search.uuid,
-      p_limit: limit,
-      p_offset: offset,
-    });
+    const { data: page, error: pageErr } = await sb.rpc(COMMENTS_PAGE_RPC, communityCommentPageRpcArgs(filter, { limit, offset }));
     if (pageErr) {
       return NextResponse.json({ ok: false, error: pageErr.message }, { status: 500 });
     }

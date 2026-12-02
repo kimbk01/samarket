@@ -30,7 +30,9 @@ describe("admin community operator console contract", () => {
   it("comments route filters topic in the DB page RPC and has no report CTA writer", () => {
     const list = read("app/api/admin/community/engine/comments/route.ts");
     // R7: 주제 필터 = RPC 안의 community_posts.topic_slug 조건 (예전 글 id 수집 후 in(≤500) 제거)
-    expect(list).toMatch(/p_topic_slug: topicSlug/);
+    // 인자 조립은 일괄 「검색 결과 전체」와 같은 함수 (정보 공유 3단계 재감사 14)
+    expect(list).toMatch(/communityCommentPageRpcArgs\(filter/);
+    expect(read("lib/admin/community-admin/community-comment-list-filter.ts")).toMatch(/p_topic_slug: f\.topicSlug/);
     expect(list).not.toMatch(/collectCommunityPostIdsForTopicSlug/);
     expect(list).toMatch(/author_label/);
     expect(list).toMatch(/topicFilterTruncated/);
@@ -91,7 +93,8 @@ describe("admin community operator console contract", () => {
     const detail = read("components/admin/community/AdminCommunityPostDetailPage.tsx");
     expect(detail).toMatch(/\/api\/admin\/community\/engine\/posts\//);
     expect(detail).toMatch(/AdminTechDetails/);
-    expect(detail).toMatch(/admin_community_view_on_site/);
+    // 정보 공유 설계 v2 §5-4 (3단계): 머리 줄 「앱에서 보기」 라벨 키
+    expect(detail).toMatch(/admin_info_share_e_view_in_app/);
 
     // 설계 v2 §C-5: hard delete = 선택 → 일괄 처리 줄 「영구 삭제」(L3 시트, 최고 관리자).
     const postsUi = read("app/admin/community/posts/AdminPostsPageContent.tsx");

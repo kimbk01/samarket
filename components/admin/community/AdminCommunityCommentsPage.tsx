@@ -5,16 +5,16 @@
  * 탭(공개/관리자 숨김/삭제됨/신고 있음/전체) · 검색(내용·작성자 닉네임·ID) · 카테고리 · 유형(댓글/답글) · 작성자 · 게시글 · 기간(PHT) — 모두 URL.
  * 필터 바 = `CommunityFilterBar`(AdminFilterBar) · 페이지 = `CommunityListPagination`(20/50/100, URL size).
  * 상태 select 즉시 반영 없음 (C-18). 버튼: 숨기기 L2 · 다시 공개 L1 · 삭제 L2 — expectedStatus(CAS)+사유 전송.
- * 답글은 부모 댓글을 함께 보여 준다. 삭제는 상태 변경만(복구 가능) — 영구 삭제 없음.
+ * 답글은 부모 댓글을 함께 보여 준다. 삭제는 상태 변경만(복구 가능).
+ * 정보 공유 어드민 3단계 (설계 `docs/audit/info-share-admin-ssot-audit-2026-12-01.md` §4-3 C4·C5·C6 · §5-4 「댓글」):
+ * - 행을 누르면 같은 화면에서 댓글 상세 시트(`AdminCommunityCommentDetailSheet`) — 주소 `?commentId=` 를 replaceState 로 남기고,
+ *   그 주소로 들어오면 목록에 없는 댓글도 시트가 연다. 시트: 닫기 / 댓글 수정(L2) · 숨기기(경고 L2) · 삭제(위험 L2) · 영구 삭제(위험 L3).
+ * - 2건 이상 일괄 숨기기·다시 공개/복구·삭제 = 서버 1회(`engine/comments/bulk`) · 결과 배너 「성공 n · 실패 m」 · 열린 신고 함께 처리 건수.
  */
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
-import {
-  resolveCommunityCommentModerationKind,
-  type CommunityCommentModerationKind,
-} from "@/lib/community-feed/comment-display";
 import { buildCommunityCommentPath } from "@/lib/community/share/community-share-url";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import {
@@ -61,46 +61,18 @@ import {
   useTopicNameOf,
   type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
+import {
+  AdminCommunityCommentDetailSheet,
+  COMMENT_MODERATION_BADGE as MODERATION_BADGE,
+  commentModerationKindOf as moderationKindOf,
+  type CommunityCommentRow,
+} from "@/components/admin/community/comments/AdminCommunityCommentDetailSheet";
 
-type CommunityCommentRow = {
-  id: string;
-  post_id?: string | null;
-  parent_id?: string | null;
-  user_id?: string | null;
-  content?: string | null;
-  status?: string | null;
-  like_count?: number | null;
-  created_at?: string | null;
-  updated_at?: string | null;
-  post_title?: string | null;
-  topic_slug?: string | null;
-  author_label?: string | null;
-  author_nickname?: string | null;
-  author_username?: string | null;
-  kind?: "comment" | "reply" | null;
-  parent_content_preview?: string | null;
-  report_count?: number | null;
-  open_report_count?: number | null;
-  reported?: boolean | null;
-  moderation_kind?: CommunityCommentModerationKind | null;
-  moderator_label?: string | null;
-  moderated_at?: string | null;
-  moderation_reason?: string | null;
-};
+/** ids = 고른 댓글 · allResults = 「검색 결과 n건 전체」(서버가 같은 조건으로 다시 셈 · 재감사 14) */
+type Action = { kind: "hide" | "restore" | "delete"; ids: string[]; allResults?: boolean };
 
-/** 상태 배지 4종 (설계 §6.7) */
-const MODERATION_BADGE: Record<CommunityCommentModerationKind, { key: MessageKey; tone: "success" | "neutral" | "danger" | "warning" }> = {
-  active: { key: "admin_community_comments_state_active", tone: "success" },
-  deleted_by_author: { key: "admin_community_comments_state_deleted_by_author", tone: "neutral" },
-  deleted_by_admin: { key: "admin_community_comments_state_deleted_by_admin", tone: "danger" },
-  hidden: { key: "admin_community_comments_state_hidden", tone: "warning" },
-};
-
-function moderationKindOf(r: CommunityCommentRow): CommunityCommentModerationKind {
-  return r.moderation_kind ?? resolveCommunityCommentModerationKind(r);
-}
-
-type Action = { kind: "hide" | "restore" | "delete"; ids: string[] };
+/** 서버 일괄 한 번의 상한 — `engine/comments/bulk` MAX_BATCH 와 같다 */
+const COMMENT_BULK_MAX = 100;
 
 const TABS = [
   { value: "active", labelKey: "admin_community_comments_tab_active" },
@@ -111,7 +83,8 @@ const TABS = [
 ] as const;
 
 /** 조회 조건 추가 키 (URL) — 탭(`tab`)과 옛 딥링크 키(`status`·`reported`)는 탭 쪽이 관리 */
-const COMMENT_EXTRAS = ["topicSlug", "type", "userId", "postId", "commentId"] as const;
+/** `commentId` 는 목록 조건이 아니라 상세 시트 주소(3단계 C4) — 여기서 빼고 직접 읽는다 */
+const COMMENT_EXTRAS = ["topicSlug", "type", "userId", "postId"] as const;
 
 const NEXT_STATUS: Record<Action["kind"], "hidden" | "active" | "deleted"> = {
   hide: "hidden",
@@ -171,9 +144,15 @@ export function AdminCommunityCommentsPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
 
-  const queryScopeKey = [tab, qParam, typeFilter, postId, topicSlug, userId, commentId, period, from, to, page, pageSize].join("|");
+  /** 선택 범위 = 탭·조건 (쪽·쪽 크기는 빼서 쪽을 넘겨도 선택 유지 — 게시글 목록과 같은 방식 · 재감사 14) */
+  const queryScopeKey = [tab, qParam, typeFilter, postId, topicSlug, userId, period, from, to].join("|");
   const selectableIds = useMemo(() => rows.map((r) => r.id).filter(Boolean), [rows]);
   const selection = useAdminManagementSelection({ queryScopeKey, selectableIds });
+  /** 쪽을 넘겨 고른 댓글 — 같은 조건에서 본 행(상태·내용)을 모아 둔다 (조건이 바뀌면 버림) */
+  const [known, setKnown] = useState<{ scope: string; rows: Map<string, CommunityCommentRow> }>(() => ({ scope: "", rows: new Map() }));
+  /** 「검색 결과 n건 전체 선택」 — 켠 조건과 지금 조건이 같을 때만 유효 */
+  const [allResultsScope, setAllResultsScope] = useState<string | null>(null);
+  const allResults = allResultsScope === queryScopeKey && !!total;
   const reload = useCallback(() => setReloadKey((n) => n + 1), []);
 
   const apiQuery = useMemo(() => {
@@ -181,7 +160,6 @@ export function AdminCommunityCommentsPage() {
       limit: String(pageSize),
       offset: String((page - 1) * pageSize),
     });
-    if (commentId) q.set("commentId", commentId);
     if (qParam) q.set("q", qParam);
     if (postId) q.set("postId", postId);
     if (topicSlug) q.set("topicSlug", topicSlug);
@@ -189,7 +167,7 @@ export function AdminCommunityCommentsPage() {
     if (tab === "reported") q.set("reported", "only");
     else if (tab !== "all") q.set("status", tab);
     // 탭 건수는 조회할 때마다 같은 필터로 함께 받는다(옛 숫자를 남기지 않음)
-    if (!commentId) q.set("tabCounts", "1");
+    q.set("tabCounts", "1");
     if (typeFilter === "comment" || typeFilter === "reply") q.set("type", typeFilter);
     // 기간: 마닐라 날짜 경계를 공용 파서로 UTC 로 바꿔 넘긴다 (브라우저 시간대·new Date("YYYY-MM-DD") 사용 안 함)
     const periodParams = communityAdminListPeriodParams({ period, from, to });
@@ -201,10 +179,20 @@ export function AdminCommunityCommentsPage() {
       }
     }
     return q.toString();
-  }, [commentId, qParam, postId, topicSlug, userId, tab, typeFilter, period, from, to, page, pageSize]);
+  }, [qParam, postId, topicSlug, userId, tab, typeFilter, period, from, to, page, pageSize]);
+
+  /** 「검색 결과 전체」 일괄 대상 = 목록과 같은 조회 문자열(쪽·건수 요청만 뺌, 기간은 이미 절대 시각) + 화면이 본 건수 */
+  const filterQuery = useMemo(() => {
+    const sp = new URLSearchParams(apiQuery);
+    sp.delete("limit");
+    sp.delete("offset");
+    sp.delete("tabCounts");
+    return sp.toString();
+  }, [apiQuery]);
 
   useEffect(() => {
     let cancel = false;
+    const scopeAtFetch = queryScopeKey;
     setLoading(true);
     void (async () => {
       const r = await communityJsonFetch<{
@@ -227,65 +215,156 @@ export function AdminCommunityCommentsPage() {
         setTotal(typeof r.json.total === "number" ? r.json.total : null);
         setTabCounts(r.json.tabCounts ?? null);
         setTopicFilterTruncated(r.json.topicFilterTruncated === true);
+        setKnown((prev) => {
+          const m = new Map(prev.scope === scopeAtFetch ? prev.rows : []);
+          for (const row of list) if (row.id) m.set(row.id, row);
+          return { scope: scopeAtFetch, rows: m };
+        });
       }
       setLoading(false);
     })();
     return () => {
       cancel = true;
     };
+    // queryScopeKey 는 apiQuery 에서 나온 값(같은 입력) — 따로 의존하지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiQuery, reloadKey, lq.refreshKey]);
 
+  const knownRows = useMemo(
+    () => (known.scope === queryScopeKey ? known.rows : new Map<string, CommunityCommentRow>()),
+    [known, queryScopeKey]
+  );
+  const clearSelection = useCallback(() => {
+    setAllResultsScope(null);
+    selection.clear();
+  }, [selection]);
+
+  /** 주소로 들어온 댓글(딥링크)만 목록에서 한 번 강조 — 행을 눌러 시트를 연 경우는 스크롤하지 않는다 */
+  const [deepLinkCommentId] = useState(commentId);
   useEffect(() => {
-    if (!commentId || loading) return;
-    const el = rowRefs.current[commentId];
+    if (!deepLinkCommentId || loading) return;
+    const el = rowRefs.current[deepLinkCommentId];
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     el.classList.add("bg-sam-warning-soft");
     const timeoutId = window.setTimeout(() => el.classList.remove("bg-sam-warning-soft"), 2500);
     return () => window.clearTimeout(timeoutId);
-  }, [commentId, loading, rows]);
+  }, [deepLinkCommentId, loading, rows]);
+
+  /** 열린 신고 함께 처리 건수·신고 종결 경고 (C5) — 결과 배너 뒤에 붙인다 */
+  const reportSuffix = useCallback(
+    (json: Record<string, unknown>) =>
+      [
+        Number(json.closedReportCount ?? 0) > 0
+          ? tr("admin_info_share_cmt_reports_closed", { n: Number(json.closedReportCount) })
+          : "",
+        json.reportWarning === true ? tr("admin_info_share_cmt_report_warning") : "",
+      ].filter(Boolean),
+    [tr]
+  );
 
   const runAction = useCallback(
     async (a: Action, reason: string) => {
       const status = NEXT_STATUS[a.kind];
-      const picked = rows.filter((r) => a.ids.includes(r.id));
-      /** 작성자가 지운 댓글은 복구하지 않는다 (감사 L16) — 묶음 처리에서 빼고 몇 건 뺐는지 알린다 */
-      const targets =
-        a.kind === "restore" ? picked.filter((r) => moderationKindOf(r) !== "deleted_by_author") : picked;
-      const skippedAuthorDeleted = picked.length - targets.length;
-      let okCount = 0;
-      let stale = 0;
-      const fails: string[] = [];
-      for (const r of targets) {
+      const label = tr(ACTION_LABEL[a.kind]);
+      const targets = a.allResults ? [] : a.ids.map((id) => knownRows.get(id)).filter((r): r is CommunityCommentRow => Boolean(r));
+      if (!a.allResults && targets.length === 1) {
+        // 한 건: 단건 PATCH — 충돌(409)이면 시트가 「다른 관리자가 먼저」로 정리한다
+        const r = targets[0];
         const res = await communityJsonFetch(`/api/admin/community/engine/comments/${encodeURIComponent(r.id)}`, {
           method: "PATCH",
           body: { status, expectedStatus: r.status ?? "active", ...(reason ? { reason } : {}) },
         });
-        if (res.ok) okCount += 1;
-        else if (res.code === "conflict") stale += 1;
-        else fails.push(communityPostErrorText(res.code, language));
+        if (!res.ok) {
+          if (res.code === "author_deleted_not_restorable") {
+            return { ok: false as const, status: 400, code: res.code, message: tr("admin_community_comments_no_restore") };
+          }
+          return { ok: false as const, status: res.status, code: res.code, message: res.status === 409 ? undefined : communityPostErrorText(res.code, language) };
+        }
+        setBanner({
+          ok: true,
+          message: [tr("admin_community_comments_bulk_done", { n: 1, label }), ...reportSuffix(res.json)].join(" · "),
+        });
+        clearSelection();
+        reload();
+        return { ok: true as const };
       }
-      // 한 건 처리에서 충돌이면 시트가 「다른 관리자가 먼저」로 정리한다
-      if (targets.length === 1 && stale === 1) return { ok: false as const, status: 409, code: "conflict" };
-      const label = tr(ACTION_LABEL[a.kind]);
-      if (okCount === targets.length && skippedAuthorDeleted === 0) {
-        setBanner({ ok: true, message: tr("admin_community_comments_bulk_done", { n: targets.length, label }) });
+      // 여러 건·검색 결과 전체: 서버 1회 (C6) — 댓글마다 조건부 상태 변경·같은 부수효과, 결과 집계만 받는다
+      const res = await communityJsonFetch<{
+        total?: number;
+        okCount?: number;
+        failed?: Array<{ id: string; code: string }>;
+        closedReportCount?: number;
+        reportWarning?: boolean;
+      }>("/api/admin/community/engine/comments/bulk", {
+        method: "POST",
+        body: {
+          status,
+          ...(a.allResults
+            ? { filterQuery, expectedTotal: total ?? 0 }
+            : { items: targets.map((r) => ({ id: r.id, expectedStatus: r.status ?? "active" })) }),
+          ...(reason ? { reason } : {}),
+        },
+      });
+      if (!res.ok) {
+        if (res.code === "stale_selection") {
+          // 목록이 바뀌었다 — 아무것도 처리되지 않음. 선택을 풀고 새 목록으로 다시 확인하게 한다
+          setAllResultsScope(null);
+          reload();
+          return { ok: false as const, status: 409, code: res.code, message: tr("admin_info_share_bulk_stale_selection") };
+        }
+        if (res.code === "too_many") {
+          return {
+            ok: false as const,
+            status: 400,
+            code: res.code,
+            message: tr("admin_info_share_posts_too_many", { total: Number(res.json.total ?? total ?? 0), max: Number(res.json.max ?? COMMENT_BULK_MAX) }),
+          };
+        }
+        return { ok: false as const, status: res.status, code: res.code, message: communityPostErrorText(res.code, language) };
+      }
+      const failed = res.json.failed ?? [];
+      const okCount = Number(res.json.okCount ?? 0);
+      const countOf = (code: string) => failed.filter((f) => f.code === code).length;
+      const suffix = reportSuffix(res.json as Record<string, unknown>);
+      if (failed.length === 0) {
+        setBanner({
+          ok: true,
+          message: [tr("admin_community_comments_bulk_done", { n: okCount, label }), ...suffix].join(" · "),
+        });
       } else {
         const parts = [
-          skippedAuthorDeleted ? tr("admin_community_comments_bulk_author_deleted_skipped", { n: skippedAuthorDeleted }) : "",
-          stale ? tr("admin_community_comments_bulk_stale", { n: stale }) : "",
-          fails.length ? tr("admin_community_comments_bulk_failed", { n: fails.length, list: [...new Set(fails)].join(", ") }) : "",
+          countOf("not_found") ? tr("admin_info_share_cmt_fail_not_found", { n: countOf("not_found") }) : "",
+          countOf("conflict") ? tr("admin_community_comments_bulk_stale", { n: countOf("conflict") }) : "",
+          countOf("author_deleted_not_restorable")
+            ? tr("admin_community_comments_bulk_author_deleted_skipped", { n: countOf("author_deleted_not_restorable") })
+            : "",
+          countOf("update_failed") ? tr("admin_info_share_cmt_fail_update", { n: countOf("update_failed") }) : "",
         ].filter(Boolean);
-        setBanner({ ok: false, code: tr("admin_community_comments_bulk_partial", { total: targets.length, ok: okCount, label, details: parts.join(" · ") }) });
+        setBanner({
+          ok: false,
+          code: [tr("admin_info_share_cmt_bulk_result", { label, ok: okCount, fail: failed.length }), ...parts, ...suffix].join(" · "),
+        });
       }
-      selection.clear();
+      clearSelection();
       reload();
       return { ok: true as const };
     },
-    [language, reload, rows, selection, tr]
+    [clearSelection, filterQuery, knownRows, language, reload, reportSuffix, total, tr]
   );
 
-  const n = selection.selectedCount;
+  /** 상세 시트 열기·닫기 — 주소 `?commentId=` 를 replaceState 로 남긴다 (게시글 상세 댓글 탭이 이 주소로 연다) */
+  const setSheetCommentId = useCallback((id: string | null) => {
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("commentId", id);
+    else url.searchParams.delete("commentId");
+    window.history.replaceState(null, "", url);
+  }, []);
+
+  const n = allResults ? (total ?? 0) : selection.selectedCount;
+  const canSelectAllResults = !allResults && selection.selectedCount > 0 && typeof total === "number" && total > selection.selectedCount && !loading;
+  const overBulkMax = typeof total === "number" && total > COMMENT_BULK_MAX;
+  const bulkIds = () => [...selection.selected];
   const postTitleChip = postId ? String(rows.find((r) => r.post_id === postId)?.post_title ?? "").trim() || tr("admin_community_comments_selected_post") : "";
   const authorChip = userId ? String(rows.find((r) => r.user_id === userId)?.author_label ?? "").trim() || tr("admin_community_comments_selected_author") : "";
 
@@ -324,7 +403,6 @@ export function AdminCommunityCommentsPage() {
       </CommunityFilterField>
       {postId ? chip(tr("admin_community_comments_chip_post", { title: postTitleChip.slice(0, 24) }), () => lq.setExtra("postId", "")) : null}
       {userId ? chip(tr("admin_community_comments_chip_author", { name: authorChip }), () => lq.setExtra("userId", "")) : null}
-      {commentId ? chip(tr("admin_community_comments_chip_single"), () => lq.setExtra("commentId", "")) : null}
     </CommunityFilterBar>
   );
 
@@ -422,15 +500,25 @@ export function AdminCommunityCommentsPage() {
               ref={(el) => {
                 rowRefs.current[id] = el;
               }}
-              className="border-b border-sam-border-soft transition-colors duration-500"
+              className={`cursor-pointer border-b border-sam-border-soft transition-colors duration-500 hover:bg-sam-app ${
+                commentId === id ? "bg-sam-app" : ""
+              }`}
               data-comment-id={id}
               data-comment-kind={kind}
+              onClick={(e) => {
+                // 행 안의 링크·버튼·체크박스는 그대로 — 나머지 칸을 누르면 상세 시트
+                if ((e.target as HTMLElement).closest("a,button,input,label,select,textarea")) return;
+                setSheetCommentId(id);
+              }}
             >
               <td className={COMMUNITY_TD}>
                 <AdminManagementSelectionCheckbox
                   role="row"
-                  checked={selection.isSelected(id)}
-                  onToggle={() => selection.toggleRow(id)}
+                  checked={allResults || selection.isSelected(id)}
+                  onToggle={() => {
+                    setAllResultsScope(null);
+                    selection.toggleRow(id);
+                  }}
                   aria-label={tr("admin_community_comments_select_aria", { text: content.slice(0, 24) })}
                 />
               </td>
@@ -445,9 +533,18 @@ export function AdminCommunityCommentsPage() {
                     {tr("admin_community_comments_parent_preview", { text: r.parent_content_preview })}
                   </p>
                 ) : null}
-                <p className="line-clamp-3 whitespace-pre-wrap text-sam-fg" title={content}>
-                  {content || "—"}
-                </p>
+                <AdminActionButton
+                  variant="ghost"
+                  size="sm"
+                  className="block! h-auto! w-full! px-0! py-0! text-left! font-normal!"
+                  aria-label={tr("admin_info_share_cmt_open_detail_aria", { text: content.slice(0, 24) })}
+                  onClick={() => setSheetCommentId(id)}
+                  data-admin-comment-open-detail="1"
+                >
+                  <span className="line-clamp-3 whitespace-pre-wrap text-sam-fg" title={content}>
+                    {content || "—"}
+                  </span>
+                </AdminActionButton>
               </td>
               <td className={`${COMMUNITY_TD} max-w-[14rem]`}>
                 {pid ? (
@@ -553,9 +650,23 @@ export function AdminCommunityCommentsPage() {
   const bulkBar =
     n > 0 ? (
       <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2">
-        <span className="text-[13px] font-semibold text-sam-fg">{tr("admin_community_comments_selected_n", { n })}</span>
+        <span className="text-[13px] font-semibold text-sam-fg" data-community-comments-selected={allResults ? "all-results" : "ids"}>
+          {allResults ? tr("admin_info_share_posts_all_results_selected", { n }) : tr("admin_community_comments_selected_n", { n })}
+        </span>
+        {canSelectAllResults ? (
+          <AdminActionButton
+            variant="ghost"
+            size="sm"
+            disabled={overBulkMax}
+            title={overBulkMax ? tr("admin_info_share_posts_bulk_max_hint", { max: COMMENT_BULK_MAX }) : undefined}
+            onClick={() => setAllResultsScope(queryScopeKey)}
+            data-community-comments-select-all-results="1"
+          >
+            {tr("admin_info_share_posts_select_all_results", { n: total ?? 0 })}
+          </AdminActionButton>
+        ) : null}
         {/* CTA 표준 §C-0-2 버튼 줄: 왼쪽 선택 해제 → 오른쪽 보조 → 경고 → 위험 (정보 공유 단독 운영 2단계) */}
-        <AdminActionButton variant="quiet" onClick={() => selection.clear()}>
+        <AdminActionButton variant="quiet" onClick={clearSelection}>
           {tr("admin_community_comments_bulk_clear_selection")}
         </AdminActionButton>
         <span className="flex-1" aria-hidden />
@@ -563,7 +674,7 @@ export function AdminCommunityCommentsPage() {
           variant="secondary"
           disabled={!canContent}
           title={noPermTitle}
-          onClick={() => setAction({ kind: "restore", ids: [...selection.selected] })}
+          onClick={() => setAction({ kind: "restore", ids: bulkIds(), allResults })}
         >
           {tr(tab === "deleted" ? "admin_community_postd_restore_btn" : "admin_community_comments_bulk_restore")}
         </AdminActionButton>
@@ -571,7 +682,7 @@ export function AdminCommunityCommentsPage() {
           variant="warning"
           disabled={!canContent}
           title={noPermTitle}
-          onClick={() => setAction({ kind: "hide", ids: [...selection.selected] })}
+          onClick={() => setAction({ kind: "hide", ids: bulkIds(), allResults })}
         >
           {tr("admin_community_comments_bulk_hide")}
         </AdminActionButton>
@@ -580,7 +691,7 @@ export function AdminCommunityCommentsPage() {
             variant="danger"
             disabled={!canContent}
             title={noPermTitle}
-            onClick={() => setAction({ kind: "delete", ids: [...selection.selected] })}
+            onClick={() => setAction({ kind: "delete", ids: bulkIds(), allResults })}
           >
             {tr("admin_community_comments_bulk_delete")}
           </AdminActionButton>
@@ -590,20 +701,25 @@ export function AdminCommunityCommentsPage() {
 
   const actionRows = action
     ? (() => {
-        const targets = rows.filter((r) => action.ids.includes(r.id));
+        const targets = action.allResults ? rows : action.ids.map((id) => knownRows.get(id)).filter((r): r is CommunityCommentRow => Boolean(r));
+        const count = action.allResults ? (total ?? 0) : action.ids.length;
         const first = targets[0];
         return [
           {
             label: tr("admin_community_comments_row_target"),
-            value: targets.length === 1 ? tr("admin_community_comments_row_one") : tr("admin_community_comments_row_selected", { n: targets.length }),
+            value: action.allResults
+              ? tr("admin_info_share_posts_all_results_selected", { n: count })
+              : count === 1
+                ? tr("admin_community_comments_row_one")
+                : tr("admin_community_comments_row_selected", { n: count }),
           },
           {
             label: tr("admin_community_comments_row_content"),
-            value: tr(targets.length > 1 ? "admin_community_comments_row_quote_more" : "admin_community_comments_row_quote", {
+            value: tr(count > 1 ? "admin_community_comments_row_quote_more" : "admin_community_comments_row_quote", {
               text: String(first?.content ?? "").slice(0, 60),
             }),
           },
-          ...(targets.length === 1 && first
+          ...(count === 1 && first
             ? [{ label: tr("admin_community_comments_row_status"), value: adminCommunityLabel("content_status", first.status, ko).label }]
             : []),
         ];
@@ -620,7 +736,7 @@ export function AdminCommunityCommentsPage() {
             <AdminActionButton variant="neutral" onClick={reload} disabled={loading}>
               {tr("admin_community_comments_reload")}
             </AdminActionButton>
-            <CommunityCsvExportButton build={buildCsv} disabled={Boolean(commentId)} />
+            <CommunityCsvExportButton build={buildCsv} />
           </>
         }
         banner={
@@ -638,11 +754,7 @@ export function AdminCommunityCommentsPage() {
             tabs={TABS.map((t) => ({
               value: t.value,
               label: tr(t.labelKey),
-              count: commentId
-                ? null
-                : t.value === tab && !loading && !loadErr
-                  ? total
-                  : (tabCounts?.[t.value] ?? null),
+              count: t.value === tab && !loading && !loadErr ? total : (tabCounts?.[t.value] ?? null),
             }))}
             value={tab}
             onChange={(v) => set({ tab: v, status: null, reported: null })}
@@ -655,8 +767,11 @@ export function AdminCommunityCommentsPage() {
               <label className="flex items-center gap-2 px-1 text-[12px] text-sam-muted">
                 <AdminManagementSelectionCheckbox
                   role="header"
-                  state={selection.headerState}
-                  onToggle={selection.toggleAll}
+                  state={allResults ? "all" : selection.headerState}
+                  onToggle={() => {
+                    setAllResultsScope(null);
+                    selection.toggleAll();
+                  }}
                   aria-label={tr("admin_community_select_page_all")}
                 />
                 {tr("admin_community_select_page_all")}
@@ -669,6 +784,21 @@ export function AdminCommunityCommentsPage() {
       >
         {body}
       </CommunityListShell>
+
+      {commentId && !action ? (
+        <AdminCommunityCommentDetailSheet
+          key={commentId}
+          commentId={commentId}
+          canContent={canContent}
+          noPermTitle={noPermTitle}
+          isSuperAdmin={!meLoading && isSuperAdmin}
+          topicNameOf={topicNameOf}
+          returnTo={selfHref}
+          onClose={() => setSheetCommentId(null)}
+          onBanner={setBanner}
+          onChanged={reload}
+        />
+      ) : null}
 
       {action ? (
         <CommunityActionSheet

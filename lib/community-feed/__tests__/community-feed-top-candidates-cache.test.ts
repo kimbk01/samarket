@@ -52,7 +52,9 @@ describe("동네 피드 상단 후보 공유 캐시", () => {
   it("공지 생성·종료·수정, 고정 변경이 캐시를 만료", () => {
     expect(read("lib/admin/community-admin/community-post-pin.ts")).toContain("invalidateCommunityFeedTopCandidatesCache();");
     expect(read("lib/admin/community-admin/community-post-admin-patch.ts")).toContain("invalidateCommunityFeedTopCandidatesCache();");
-    expect(read("app/api/admin/community/notices/route.ts")).toContain("invalidateCommunityFeedTopCandidatesCache();");
+    // 공지 작성 = 관리자 글 쓰기 공용 helper (정보 공유 3단계 C1) — 공지 POST 는 그 helper 를 부른다
+    expect(read("app/api/admin/community/notices/route.ts")).toContain("createCommunityAdminPost(");
+    expect(read("lib/admin/community-admin/community-admin-post-create.ts")).toContain("invalidateCommunityFeedTopCandidatesCache();");
     expect(read("app/api/admin/community/notices/[postId]/route.ts")).toContain("invalidateCommunityFeedTopCandidatesCache();");
   });
 });

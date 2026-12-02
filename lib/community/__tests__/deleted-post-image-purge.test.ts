@@ -140,12 +140,17 @@ describe("참조 판정 함수 — 대상 글을 보는 모든 줄에 제외 조
       .filter((f) => f.endsWith(".sql"))
       .sort()
       .filter((f) => readFileSync(`${dir}/${f}`, "utf8").includes("function public.community_post_image_unreferenced_excluding_posts"));
-    const latest = readFileSync(`${dir}/${files[files.length - 1]!}`, "utf8");
+    const latestFile = readFileSync(`${dir}/${files[files.length - 1]!}`, "utf8");
+    /** 최신 파일 안에서 이 함수 정의만 본다 (같은 파일의 다른 함수 줄 제외) */
+    const fnStart = latestFile.indexOf("function public.community_post_image_unreferenced_excluding_posts");
+    const latest = latestFile.slice(fnStart, latestFile.indexOf("$fn$;", fnStart));
     /**
      * 보정 20271120091000 뒤 모임 6-A(20271128150000)가 모임 표 6줄을 더했고,
-     * 라운지 배너 그림 2종(20271201090000)이 와이드형 그림 2줄을 더한 정의가 최신 — 글 제외 조건 줄은 그대로여야 한다
+     * 라운지 배너 그림 2종(20271201090000)이 와이드형 그림 2줄, 정보 공유 3단계(20271202210000)가 수정 기록 사진 칸 1줄을
+     * 더한 정의가 최신 — 글 제외 조건 줄은 그대로여야 한다
      */
-    expect(files[files.length - 1]).toBe("20271201090000_feed_ad_creatives_image_url_wide.sql");
+    expect(files[files.length - 1]).toBe("20271202210000_community_post_revision_fields_pin_order.sql");
+    expect(latest).toContain("select images::text as t from public.community_post_revisions, ex where post_id <> all(ex.ids)");
     for (const ref of [
       "select image_url_wide::text as t from public.feed_ad_creatives",
       "select image_url_wide::text as t from public.feed_ad_request_creatives",
@@ -161,8 +166,8 @@ describe("참조 판정 함수 — 대상 글을 보는 모든 줄에 제외 조
     const lines = latest
       .split("\n")
       .filter((l) => /from public\.(community_posts|philife_posts|community_post_images|community_post_revisions)\b/.test(l));
-    /** 첨부 1 · 수정 기록 2 · 글 5 · 같은 글 뷰 3 */
-    expect(lines.length).toBe(11);
+    /** 첨부 1 · 수정 기록 3(본문·블록·사진) · 글 5 · 같은 글 뷰 3 */
+    expect(lines.length).toBe(12);
     for (const l of lines) expect(l, l).toMatch(/<> all\(ex\.ids\)/);
   });
 });

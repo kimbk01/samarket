@@ -7,6 +7,14 @@ import {
   parseCommunityPinScope,
   setCommunityPostPin,
 } from "@/lib/admin/community-admin/community-post-pin";
+import {
+  applyCommunityPinChange,
+  loadCommunityPinState,
+  parseCommunityPinChange,
+  precheckCommunityPinChange,
+  type CommunityPinChange,
+} from "@/lib/admin/community-admin/community-post-pin-change";
+import { sameUpdatedAtInstant } from "@/lib/admin/community-admin/community-post-admin-patch";
 import { notifyCommunityPostPinned } from "@/lib/notifications/notify-community-moderation";
 import { invalidateCommunityPostDetailSharedCache } from "@/lib/posts/post-detail-shared-cache.server";
 
@@ -160,4 +168,52 @@ export async function DELETE(req: NextRequest, ctx: Ctx) {
 
   invalidateCommunityPostDetailSharedCache([id]);
   return NextResponse.json({ ok: true, post: after, auditOk: audit.ok });
+}
+
+/**
+ * PATCH /api/admin/community/engine/posts/:postId/pin — 이미 고정된 글의 고정 범위·마감 수정 (게시글 상세 「고정 수정」 L1 ·
+ * 정보 공유 설계 §5-3 S3 · 3단계 재감사 13). 공지 편집기의 고정 변경과 **같은 함수**(`precheckCommunityPinChange` →
+ * `applyCommunityPinChange`): 한도·범위·마감·활성·주제 검증, 화면이 읽은 글 버전일 때만 저장, 같은 범위면 순서 유지.
+ * body: { scope: 'feed'|'topic', until?: ISO|null, expectedUpdatedAt: string, reason?: string }
+ * → 200 { ok, post, unchanged? } · 400 not_pinned|invalid_scope|invalid_until|no_topic · 409 stale|pin_limit|not_active
+ */
+export async function PATCH(req: NextRequest, ctx: Ctx) {
+  const admin = await requireCommunityAdmin("content");
+  if (!admin.ok) return admin.response;
+  const { sb } = admin;
+  const { postId } = await ctx.params;
+  const id = postId?.trim();
+  if (!id) return NextResponse.json({ ok: false, error: "bad_request" }, { status: 400 });
+
+  const body = await readJson(req);
+  if (!body) return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  const parsed = parseCommunityPinChange({ scope: body.scope, until: body.until }, true);
+  if (!parsed.ok) return NextResponse.json({ ok: false, error: parsed.error }, { status: 400 });
+  const pin = parsed.pin as Exclude<CommunityPinChange, null>;
+  const expected = typeof body.expectedUpdatedAt === "string" ? body.expectedUpdatedAt.trim() : "";
+  if (!expected) return NextResponse.json({ ok: false, error: "expected_updated_at_required" }, { status: 400 });
+  const reason = normalizeCommunityAdminReason(body.reason);
+
+  const cur = await loadCommunityPinState(sb, id);
+  if (!cur) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+  if (!sameUpdatedAtInstant(cur.updated_at, expected)) {
+    const { data: fresh } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
+    return NextResponse.json({ ok: false, error: "stale", post: fresh ?? null }, { status: 409 });
+  }
+  const pinnedNow = Boolean(cur.pinned_at) && (!cur.pinned_until || Date.parse(String(cur.pinned_until)) > Date.now());
+  if (!pinnedNow) return NextResponse.json({ ok: false, error: "not_pinned" }, { status: 400 });
+
+  const pre = await precheckCommunityPinChange(sb, { postId: id, cur, pin });
+  if (!pre.ok) {
+    return NextResponse.json({ ok: false, error: pre.error, ...(pre.limit != null ? { limit: pre.limit } : {}) }, { status: pre.status });
+  }
+  if (pre.unchanged) return NextResponse.json({ ok: true, unchanged: true, post: cur });
+
+  const r = await applyCommunityPinChange(sb, req, { actorId: admin.userId, postId: id, pin, reason, expectedUpdatedAt: expected });
+  const { data: after } = await sb.from("community_posts").select(PIN_ROW_SELECT).eq("id", id).maybeSingle();
+  if (!r.ok) {
+    return NextResponse.json({ ok: false, error: r.error, ...(r.limit != null ? { limit: r.limit } : {}), post: after ?? null }, { status: r.status });
+  }
+  invalidateCommunityPostDetailSharedCache([id]);
+  return NextResponse.json({ ok: true, post: after ?? null, limit: r.limit, count: r.count });
 }

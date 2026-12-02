@@ -1,21 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { invalidateCommunityFeedPageSharedCache } from "@/lib/neighborhood/community-feed-page-shared.server";
 import { normalizeAdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import { ADMIN_LIST_MAX_OFFSET } from "@/lib/admin/pagination/parse-admin-list-page";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
-import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
-import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
-import {
-  COMMUNITY_NOTICE_AUTHOR_NAME,
-  COMMUNITY_NOTICE_LIST_SELECT,
-  parseNoticeWindow,
-} from "@/lib/admin/community-admin/community-notice-admin";
-import { parseCommunityPinScope, setCommunityPostPin } from "@/lib/admin/community-admin/community-post-pin";
+import { COMMUNITY_NOTICE_LIST_SELECT, COMMUNITY_NOTICE_PIN_REASON_CODE } from "@/lib/admin/community-admin/community-notice-admin";
+import { createCommunityAdminPost } from "@/lib/admin/community-admin/community-admin-post-create";
 import {
   formatAdminMemberLabel,
   loadAdminMemberIdentityMap,
 } from "@/lib/admin-community/member-identity";
-import { invalidateCommunityFeedTopCandidatesCache } from "@/lib/community-feed/community-feed-top-candidates-cache.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -117,14 +109,14 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/admin/community/notices
  * body: { title, content, topicId, topicSlug, startsAt?: ISO|null, endsAt?: ISO|null,
- *         pin?: { scope: 'feed'|'topic', until?: ISO|null, rank?: number }, reason?: string }
+ *         pin?: { scope: 'feed'|'topic', until?: ISO|null, rank?: number }, images?: string[], reason?: string }
  * 공지는 피드 상단(전체 피드 + 해당 카테고리)에 노출 기간 동안 표시된다. 카테고리(topic)는 DB 상 필수.
+ * 작성 규칙은 게시글 「글 쓰기」와 같은 `createCommunityAdminPost` (정보 공유 설계 §4-3 C1·C8 — 공지 사진 포함).
  * → 201 { ok, post, pin?: {ok, limit, count} | {ok:false, error, limit?} }
  */
 export async function POST(req: NextRequest) {
   const admin = await requireCommunityAdmin("content");
   if (!admin.ok) return admin.response;
-  const { sb } = admin;
 
   let body: Record<string, unknown>;
   try {
@@ -136,116 +128,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
 
-  const title = typeof body.title === "string" ? body.title.trim() : "";
-  const content = typeof body.content === "string" ? body.content : "";
-  if (!title) return NextResponse.json({ ok: false, error: "title_required" }, { status: 400 });
-  if (!content.trim()) return NextResponse.json({ ok: false, error: "content_required" }, { status: 400 });
-  const topicId = typeof body.topicId === "string" ? body.topicId.trim() : "";
-  const topicSlug = typeof body.topicSlug === "string" ? body.topicSlug.trim().toLowerCase() : "";
-  if (!topicId || !topicSlug) return NextResponse.json({ ok: false, error: "topic_required" }, { status: 400 });
-
-  const win = parseNoticeWindow(body.startsAt, body.endsAt);
-  if (!win.ok) return NextResponse.json({ ok: false, error: win.error }, { status: 400 });
-
-  let pinReq: { scope: "feed" | "topic"; until: string | null; rank: number } | null = null;
-  if (body.pin && typeof body.pin === "object") {
-    const pin = body.pin as Record<string, unknown>;
-    const scope = parseCommunityPinScope(pin.scope);
-    if (!scope) return NextResponse.json({ ok: false, error: "invalid_scope" }, { status: 400 });
-    let until: string | null = null;
-    if (typeof pin.until === "string" && pin.until.trim()) {
-      const t = Date.parse(pin.until);
-      if (Number.isNaN(t)) return NextResponse.json({ ok: false, error: "invalid_until" }, { status: 400 });
-      until = new Date(t).toISOString();
-    }
-    const rank = Number(pin.rank ?? 0);
-    pinReq = { scope, until, rank: Number.isFinite(rank) ? Math.max(0, Math.min(100, Math.floor(rank))) : 0 };
-  }
-
-  const { getPhilifeNeighborhoodSectionSlugServer } = await import(
-    "@/lib/community-feed/philife-neighborhood-section"
-  );
-  const { resolveTopicMeta } = await import("@/lib/community-feed/queries");
-  const { deriveCommunityPostCategoryBucket } = await import(
-    "@/lib/neighborhood/derive-community-post-category-bucket"
-  );
-  const { summarizeCommunityPostContent } = await import("@/lib/philife/interleaved-body-markdown");
-  const { COMMUNITY_PUBLIC_REGION_FALLBACK } = await import("@/lib/addresses/community-public-region-label");
-
-  const sectionSlug = await getPhilifeNeighborhoodSectionSlugServer(sb, { fresh: true });
-  const meta = await resolveTopicMeta(sectionSlug, topicSlug);
-  if (!meta || meta.is_feed_sort || meta.id !== topicId) {
-    return NextResponse.json({ ok: false, error: "invalid_topic" }, { status: 400 });
-  }
-  const { data: sec } = await sb
-    .from("community_sections")
-    .select("id, slug")
-    .eq("slug", sectionSlug)
-    .eq("is_active", true)
-    .maybeSingle();
-  if (!sec) return NextResponse.json({ ok: false, error: "section_missing" }, { status: 500 });
-
-  const insertRow = {
-    user_id: admin.userId,
-    section_id: (sec as { id: string }).id,
-    section_slug: (sec as { slug: string }).slug,
-    topic_id: meta.id,
-    topic_slug: topicSlug,
-    title,
-    content,
-    summary: summarizeCommunityPostContent(content),
-    region_label: COMMUNITY_PUBLIC_REGION_FALLBACK,
-    category: deriveCommunityPostCategoryBucket({ topicOrCategoryRaw: topicSlug }),
-    is_question: false,
-    status: "active",
-    is_sample_data: false,
-    origin_kind: "admin",
-    display_author_name: COMMUNITY_NOTICE_AUTHOR_NAME,
-    is_notice: true,
-    notice_starts_at: win.startsAt,
-    notice_ends_at: win.endsAt,
-  };
-  const { data: inserted, error } = await sb
-    .from("community_posts")
-    .insert(insertRow)
-    .select(COMMUNITY_NOTICE_LIST_SELECT)
-    .single();
-  if (error || !inserted) {
-    return NextResponse.json({ ok: false, error: error?.message ?? "insert_failed" }, { status: 500 });
-  }
-  const post = inserted as unknown as Record<string, unknown>;
-  const postId = String(post.id);
-  /** 새 공지 — 동네 피드 상단 후보 공유 캐시 즉시 만료(고정이면 setCommunityPostPin 도 만료) */
-  invalidateCommunityFeedTopCandidatesCache();
-  const reason = normalizeCommunityAdminReason(body.reason);
-
-  let pinResult: Record<string, unknown> | null = null;
-  if (pinReq) {
-    const r = await setCommunityPostPin(sb, {
-      postId,
-      actorId: admin.userId,
-      ...pinReq,
-      reason: reason ?? "공지 고정",
-    });
-    pinResult = r.ok
-      ? { ok: true, limit: r.limit, count: r.count }
-      : { ok: false, error: r.error, ...(r.limit != null ? { limit: r.limit } : {}) };
-  }
-
-  const audit = await appendCommunityAdminAudit(sb, req, {
+  const res = await createCommunityAdminPost(admin.sb, req, {
     actorId: admin.userId,
-    targetType: "community_post",
-    targetId: postId,
-    action: "community_notice.create",
-    reason,
-    before: null,
-    after: { ...insertRow, pin: pinReq, pin_result: pinResult },
+    body: { ...body, isNotice: true },
+    forceNotice: true,
+    pinReasonFallback: COMMUNITY_NOTICE_PIN_REASON_CODE,
   });
-
-  /** 새 공지 글 — 동네 피드 글 목록 공유 캐시 지움 (공개 콘텐츠 공유 캐시 2단계) */
-  invalidateCommunityFeedPageSharedCache();
-  return NextResponse.json(
-    { ok: true, post, ...(pinResult ? { pin: pinResult } : {}), auditOk: audit.ok },
-    { status: 201 }
-  );
+  return NextResponse.json(res.body, { status: res.status });
 }

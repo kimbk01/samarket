@@ -89,7 +89,7 @@ describe("ARO-OPS-UX-001-W3 community domain migration", () => {
     ]);
   });
 
-  it("C8 comments management contract + soft-only delete", () => {
+  it("C8 comments management contract + list soft delete (hard delete only in the detail sheet)", () => {
     const comments = read("components/admin/community/AdminCommunityCommentsPage.tsx");
     expect(comments).toContain('wave="w3"');
     expect(comments).toContain("useAdminManagementSelection");
@@ -98,7 +98,8 @@ describe("ARO-OPS-UX-001-W3 community domain migration", () => {
     expect(comments).toContain("COMMUNITY_COMMENT_ENTITY_ACTION_POLICY");
     expect(comments).not.toContain("min-w-[1100px]");
     expect(comments).not.toContain("bulk-delete");
-    expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(false);
+    // 정보 공유 3단계 C4: 영구 삭제는 상세 시트 1건만 — 일괄 영구 삭제는 막힘
+    expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(true);
     expect(isBulkActionAllowed(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY, "hard_delete")).toBe(false);
     expect(COMMUNITY_COMMENT_ENTITY_ACTION_POLICY.deleteMode).toBe("SOFT_DELETE");
   });

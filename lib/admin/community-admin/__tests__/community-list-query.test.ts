@@ -102,8 +102,11 @@ describe("route contracts — comments list: q · total · range", () => {
     // 단건(commentId) = exact count · 목록 = DB RPC (R7: 주제 글 id 500·신고 댓글 id 500·닉네임 200 상한 제거)
     expect(src).toContain('{ count: "exact" }');
     expect(src).toContain("admin_community_comments_page");
-    expect(src).toContain("p_q_pattern: search.pattern");
-    expect(src).toContain("p_offset: offset");
+    // RPC 인자는 일괄 「검색 결과 전체」와 같은 함수 (재감사 14)
+    const filterSrc = read("lib/admin/community-admin/community-comment-list-filter.ts");
+    expect(src).toContain("communityCommentPageRpcArgs(filter, { limit, offset })");
+    expect(filterSrc).toContain("p_q_pattern: f.search.pattern");
+    expect(filterSrc).toContain("p_offset: page.offset");
     expect(src).not.toContain('.ilike("nickname"');
     expect(src).not.toContain("slice(0, 500)");
     expect(src).toMatch(/total = Number\(res\.total/);
