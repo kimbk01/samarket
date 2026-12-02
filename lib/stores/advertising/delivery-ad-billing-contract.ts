@@ -70,8 +70,9 @@ export function buildRefundIdempotencyKey(input: {
 }
 
 /** Integer minor-unit money — reject floats (reuse GiftMoneyInt semantics). */
+/** 광고 금액(센타보 칸) — 0 이상 정수이고 **정수 PHP**(100 의 배수)여야 한다 (Owner 2026-12-02 센타보 없음). */
 export function assertDeliveryAdMoneyMinor(n: unknown): n is number {
-  return typeof n === "number" && Number.isFinite(n) && Number.isInteger(n) && n >= 0;
+  return typeof n === "number" && Number.isFinite(n) && Number.isInteger(n) && n >= 0 && n % 100 === 0;
 }
 
 export function toDeliveryAdMoneyMinor(n: unknown): number | null {
@@ -100,10 +101,8 @@ export function computeOrderPercentChargeMinor(input: {
   ) {
     return { ok: false, error: "invalid_amount" };
   }
-  // Deterministic floor to minor units (no float drift).
-  const amountMinor = Math.floor(
-    (input.orderAmountMinor * input.percentageBasisPoints) / 10000
-  );
+  // 정수 PHP 로 내림 (판매 수수료와 같은 방향 · 센타보 없음 Owner 2026-12-02): minor × bp / 10000 / 100 → floor → × 100
+  const amountMinor = Math.floor((input.orderAmountMinor * input.percentageBasisPoints) / 1_000_000) * 100;
   return { ok: true, amountMinor };
 }
 

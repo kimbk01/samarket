@@ -34,9 +34,9 @@ describe("통합 거래 · Coin 전환 합계", () => {
   it("종류별 칸: Cash 는 방향으로 부호, Coin 은 부호 그대로, 같은 종류 입·출은 한 칸(순값)", () => {
     const cells = unifiedTxSumCells(unifiedTxSumsFromRpc(RPC_SUMS)!, true);
     const byKey = Object.fromEntries(cells.map((c) => [c.key, c]));
-    expect(byKey["CASH:AD_SPEND"].amount).toBe("−₱22,114.00");
+    expect(byKey["CASH:AD_SPEND"].amount).toBe("−₱22,114");
     expect(byKey["CASH:AD_SPEND"].count).toBe(20);
-    expect(byKey["CASH:CONVERT_FROM_STORE_POINTS"].amount).toBe("+₱213.00");
+    expect(byKey["CASH:CONVERT_FROM_STORE_POINTS"].amount).toBe("+₱213");
     expect(byKey["COIN:WITHDRAWAL_REQUEST"].amount?.startsWith("−")).toBe(true);
     expect(byKey["COIN:ADMIN_ADJUST"].count).toBe(6);
     expect(byKey["COIN:ADMIN_ADJUST"].amount?.startsWith("+")).toBe(true);
@@ -57,7 +57,7 @@ describe("통합 거래 · Coin 전환 합계", () => {
       ["coin_out", 6],
       ["cash_in", 6],
     ]);
-    expect(cells[1].amount).toBe("₱213.00");
+    expect(cells[1].amount).toBe("₱213");
     expect(cells[0].amount).toContain("213");
   });
 });
@@ -77,7 +77,7 @@ describe("광고 지출 · 미납 합계", () => {
       "feed_ad_requests:ended",
       "platform_popup_campaigns:ended",
     ]);
-    expect(cells[0].amount).toBe("₱16,790.00");
+    expect(cells[0].amount).toBe("₱16,790");
     expect(cells[0].label).toContain("결제 확보");
     expect(cells[1].amount).toContain("367");
     expect(cells[2].amount).toBeNull();
@@ -86,9 +86,9 @@ describe("광고 지출 · 미납 합계", () => {
   it("미납 합계 칸 이름 = 표 열 이름(관리자 회계 용어 유지)", () => {
     const s = outstandingSumsFromRpc({ count: 3, due_minor: 5000, paid_minor: 1500, outstanding_minor: 3500 })!;
     expect(outstandingSumCells(s, true).map((c) => [c.label, c.amount])).toEqual([
-      ["Fee Due", "₱50.00"],
-      ["Cash Paid", "₱15.00"],
-      ["Remaining", "₱35.00"],
+      ["Fee Due", "₱50"],
+      ["Cash Paid", "₱15"],
+      ["Remaining", "₱35"],
     ]);
     expect(outstandingSumsFromRpc(null)).toBeNull();
   });

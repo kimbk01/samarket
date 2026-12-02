@@ -233,7 +233,8 @@ export function applyPartnerAdvertisingDiscountMinor(input: {
   if (!Number.isInteger(pct) || pct < 0 || pct > 100) {
     return { ok: false, error: "invalid_discount" };
   }
-  const discountMinor = Math.floor((input.basePriceMinor * pct) / 100);
+  // 할인액은 정수 PHP 로 내림 (판매 수수료·감면·쿠폰과 같은 방향 · Owner 2026-12-02): 결제액도 정수 PHP
+  const discountMinor = Math.floor((input.basePriceMinor * pct) / 10_000) * 100;
   const finalPayableMinor = input.basePriceMinor - discountMinor;
   if (!assertDeliveryAdMoneyMinor(finalPayableMinor)) {
     return { ok: false, error: "negative_payable" };

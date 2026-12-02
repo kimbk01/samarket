@@ -45,8 +45,9 @@ export function AdminStoreBalanceCorrectionForm({
   const parsedAmount = (): number => {
     const n = Number(amountText);
     if (!Number.isFinite(n) || n <= 0) return 0;
-    // Cash is entered in PHP (2 decimals) and sent in minor units; Coin is whole units.
-    return asset === "cash" ? Math.round(n * 100) : Math.trunc(n);
+    // Cash 는 정수 PHP 만 입력 → minor (센타보 없음 · Owner 2026-12-02). 소수는 거절(0). Coin 은 정수.
+    if (!Number.isInteger(n)) return 0;
+    return asset === "cash" ? n * 100 : n;
   };
 
   const submit = async () => {
@@ -162,7 +163,7 @@ export function AdminStoreBalanceCorrectionForm({
         </select>
         <input
           className="rounded-ui-rect border border-sam-border px-3 py-2 text-sm"
-          inputMode="decimal"
+          inputMode="numeric"
           value={amountText}
           onChange={(e) => setAmountText(e.target.value)}
           placeholder={asset === "cash" ? t("admin_finance_amount_2") : t("admin_finance_coin_amount")}

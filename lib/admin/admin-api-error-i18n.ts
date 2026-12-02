@@ -16,6 +16,7 @@ const KNOWN_CODES: Record<string, MessageKey> = {
   invalid_json: "common_error",
   unauthorized: "common_login_required",
   insufficient_balance: "admin_api_err_insufficient_balance",
+  amount_not_whole_php: "admin_api_err_amount_not_whole_php",
   store_not_found: "admin_api_err_store_not_found",
   snapshot_invalid: "admin_api_err_snapshot_invalid",
   payout_reference_required: "admin_api_err_payout_reference_required",

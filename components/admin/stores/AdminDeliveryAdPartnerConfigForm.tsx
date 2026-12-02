@@ -7,7 +7,10 @@ import { adminFetch } from "@/lib/admin/admin-fetch-client";
 import type { DeliveryAdCommercialCatalogReadModel } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
-import { parseDeliveryAdPhpMajorToMinor } from "@/lib/stores/advertising/delivery-ad-commercial-labels";
+import {
+  deliveryAdMinorToWholePhpInput,
+  parseDeliveryAdPhpMajorToMinor,
+} from "@/lib/stores/advertising/delivery-ad-commercial-labels";
 import { translateBy } from "@/lib/i18n/translate-by";
 
 type Props = {
@@ -23,7 +26,7 @@ export function AdminDeliveryAdPartnerConfigForm({ config, busy, lang, onSave }:
   const [enabled, setEnabled] = useState(c?.enabled ?? false);
   const [accepting, setAccepting] = useState(c?.acceptingNewMembers ?? false);
   const [fee, setFee] = useState(
-    c?.monthlyFeeMinor == null ? "" : (c.monthlyFeeMinor / 100).toFixed(2)
+    deliveryAdMinorToWholePhpInput(c?.monthlyFeeMinor)
   );
   const [discount, setDiscount] = useState(String(c?.advertisingDiscountPercent ?? 0));
   const [inputError, setInputError] = useState<string | null>(null);
@@ -31,7 +34,7 @@ export function AdminDeliveryAdPartnerConfigForm({ config, busy, lang, onSave }:
   useEffect(() => {
     setEnabled(c?.enabled ?? false);
     setAccepting(c?.acceptingNewMembers ?? false);
-    setFee(c?.monthlyFeeMinor == null ? "" : (c.monthlyFeeMinor / 100).toFixed(2));
+    setFee(deliveryAdMinorToWholePhpInput(c?.monthlyFeeMinor));
     setDiscount(String(c?.advertisingDiscountPercent ?? 0));
   }, [c]);
 
