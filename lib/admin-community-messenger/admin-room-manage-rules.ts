@@ -23,3 +23,16 @@ export function adminGroupKickable(room: { roomType?: string | null; isMoimRoom?
   if (room.isMoimRoom) return false;
   return room.roomType === "private_group";
 }
+
+/**
+ * 삭제 안 되는 방의 이유 — 화면 안내 문구 선택용 (12-02 운영 결함: 1:1 방에 거래·배달 문구가 나옴).
+ * trade_order = 거래·배달 주문 방(기록 연결) · open_group = 공개 그룹 · direct = 1:1(고유 키라 지우면 다시 대화 불가).
+ */
+export function adminRoomNoDeleteReason(room: {
+  roomType?: string | null;
+  chatDomain?: string | null;
+}): "trade_order" | "open_group" | "direct" {
+  if (room.chatDomain === "trade" || room.chatDomain === "store_order") return "trade_order";
+  if (room.roomType === "open_group") return "open_group";
+  return "direct";
+}
