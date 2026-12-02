@@ -35,7 +35,7 @@ describe("admin action queue counts via RPC", () => {
         feed_ad_rows: [], trade_promo_pending: 0, store_inquiry_open: 0, support_actionable: 1,
         community_reports: 0, store_applications: 4, delivery_ad_ops: 3, meeting_reports: 9, orders_attention: 5,
         settlements_actionable: 0, coin_withdrawals: 0, platform_popup_pending: 0, partner_pending: 0,
-        messenger_actionable: null,
+        messenger_actionable: null, event_owner_requests: 2,
       },
       error: null,
     }));
@@ -48,6 +48,9 @@ describe("admin action queue counts via RPC", () => {
     expect(byKey.orders_attention).toMatchObject({ status: "ok", count: 5 });
     expect(byKey.reports).toMatchObject({ status: "ok", count: 3 });
     expect(byKey.messenger_actionable).toMatchObject({ status: "unavailable", count: null });
+    // 감사 v3 6-1: 사장님 이벤트 신청은 같은 RPC 1회의 새 칸 (호출 수 그대로)
+    expect(byKey.event_owner_requests).toMatchObject({ status: "ok", count: 2 });
+    expect(r.event_owner_requests).toBe(2);
     // meeting_reports still returned by the DB function is ignored
     expect(byKey).not.toHaveProperty("meeting_reports");
     expect(r.by_category).not.toHaveProperty("meeting_reports");
@@ -58,9 +61,13 @@ describe("admin action queue counts via RPC", () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: "boom" } }));
     const sb = { ...legacyClient({ reports: 3 }, calls), rpc } as unknown as SupabaseClient<any>;
     const r = await loadAdminActionQueueCounts({ storesSb: sb, notesSb: sb });
-    // 표 18개 + 배달 광고 = 허브 index 함수(rpc) 1번 (2026-11-24 — 처리 대기 = 허브 actionable)
+    // 표별 조회 + 배달 광고·팝업 = 승인 대기 원장 함수(rpc) 1번 (감사 v3 6-1 · DB 20271202170000)
     expect(calls.length).toBeGreaterThanOrEqual(18);
-    expect(rpc.mock.calls.map((c) => (c as unknown[])[0])).toContain("admin_delivery_ad_campaign_index");
+    expect(calls).toContain("platform_event_owner_requests");
+    expect(calls).not.toContain("platform_popup_owner_requests");
+    const rpcNames = rpc.mock.calls.map((c) => (c as unknown[])[0]);
+    expect(rpcNames.filter((n) => n === "admin_ads_ledger_rows")).toHaveLength(1);
+    expect(rpcNames).not.toContain("admin_delivery_ad_campaign_index");
     const byKey = Object.fromEntries(r.categories.map((c) => [c.key, c]));
     expect(byKey.reports).toMatchObject({ status: "ok", count: 3 });
   });

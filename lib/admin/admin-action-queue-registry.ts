@@ -41,6 +41,7 @@ export type AdminActionQueueCategory =
   | "settlements_actionable"
   | "coin_withdrawals"
   | "platform_popup_pending"
+  | "event_owner_requests"
   | "partner_pending"
   | "messenger_actionable";
 
@@ -78,8 +79,6 @@ export type AdminActionQueueCategoryDef = {
 };
 
 /** 「전체 처리 대기함」 묶음 — 화면 순서도 이 배열 순서. */
-// 사장님 이벤트 신청(platform_event_owner_requests)은 이 대기함에 아직 없다 — 종 요청 호출 수를 늘리지 않으려고
-// 표별 조회를 붙이지 않았다(요청 예산). 숫자는 플랫폼 운영 홈 칸이 보인다. 나중 DB 단계에서 RPC 에 칸을 더해 넣는다.
 export const ADMIN_ACTION_QUEUE_GROUPS = [
   "finance",
   "reports",
@@ -257,16 +256,15 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
   },
   {
     key: "delivery_ad_ops",
-    sources: ["delivery_ad_operations_cases"],
+    sources: ["admin_ads_ledger_rows"],
     nextActor: "admin",
     lifecycle: "active",
     priority: "P1_ACTION_REQUIRED",
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: null,
-    // 감사 v3 6-1: 승인 대기 화면에서 배달 광고 2종만 (옛 주소는 노출 중 광고까지 열렸다).
-    // FAIL (감사 v3 6-1): 숫자(RPC admin_action_queue_counts · 운영 케이스 WAITING_ADMIN) ≠ 목록(원장 승인 대기) —
-    // DB 함수 수정 승인 대기 (감사 v3 8절 DB 2). 이동 주소만 고쳤다.
+    // 감사 v3 6-1: 승인 대기 화면에서 배달 광고 2종만. 숫자 = RPC 가 같은 원장(admin_ads_ledger_rows ·
+    // status_tab pending · 삭제 제외)으로 센다 (DB 20271202170000 · Owner 승인 2026-12-02).
     listHref: "/admin/advertising/approvals?kind=delivery_banner,delivery_sponsored",
     sidebarMenuKeys: ["ads-console-approvals"],
     titleKey: "admin_queue_delivery_ad_ops_title",
@@ -308,14 +306,14 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
   },
   {
     key: "platform_popup_pending",
-    sources: ["platform_popup_owner_requests"],
+    sources: ["admin_ads_ledger_rows"],
     nextActor: "admin",
     lifecycle: "active",
     priority: "P1_ACTION_REQUIRED",
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: null,
-    // 감사 v3 6-1: 사장님 팝업 요청만 (운영자 팝업 검토가 섞여 숫자 < 목록이었다)
+    // 감사 v3 6-1: 사장님 팝업(popup_owner)만. 숫자 = 같은 원장·같은 거름 (캠페인 검토 + 캠페인 전 신청, DB 20271202170000)
     listHref: "/admin/advertising/approvals?kind=popup_owner",
     sidebarMenuKeys: ["ads-console-approvals"],
     titleKey: "admin_queue_platform_popup_pending_title",
@@ -354,6 +352,23 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     domainKey: "admin_queue_support_actionable_domain",
     ctaKey: "admin_queue_support_actionable_cta",
     group: "support",
+  },
+  {
+    key: "event_owner_requests",
+    sources: ["platform_event_owner_requests"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "POLL_SUFFICIENT",
+    soundEligible: false,
+    requiredPermission: null,
+    // 감사 v3 6-1 누락: 사장님 이벤트 신청 (submitted·under_review = 목록 ?status=pending) — RPC 칸 (DB 20271202170000)
+    listHref: "/admin/platform-event-owner-requests?status=pending",
+    sidebarMenuKeys: ["promotion-owner-requests"],
+    titleKey: "admin_queue_event_owner_requests_title",
+    domainKey: "admin_queue_event_owner_requests_domain",
+    ctaKey: "admin_queue_event_owner_requests_cta",
+    group: "stores",
   },
   {
     key: "store_applications",
