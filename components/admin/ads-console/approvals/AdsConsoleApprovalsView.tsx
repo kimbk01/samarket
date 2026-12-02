@@ -61,7 +61,7 @@ import {
   useAdsConsoleUrlParams,
 } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
-import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import { adsConsoleScopedHref, type AdsConsoleLockedDomain, ADS_CONSOLE_LOCKED_DOMAIN_GROUPS } from "@/lib/admin/ads-console/domain-lock";
 
 /** 승인을 받는 종류 이름만 거름 칩으로 (그 밖 종류는 승인 대기가 없다) */
 const APPROVAL_GROUPS: readonly AdsConsoleKindGroup[] = ADS_CONSOLE_KIND_GROUPS.filter((g) =>
@@ -216,7 +216,7 @@ export function AdsConsoleApprovalsView({ lockedDomain }: { lockedDomain?: AdsCo
         <AdsConsoleFilterRow
           labelKey="ads_console_filter_kind"
           value={group}
-          options={APPROVAL_GROUPS}
+          options={lockedDomain ? APPROVAL_GROUPS.filter((g) => ADS_CONSOLE_LOCKED_DOMAIN_GROUPS[lockedDomain].includes(g)) : APPROVAL_GROUPS}
           optionKey={adsConsoleGroupKey}
           onChange={(v) => setParams({ group: v })}
         />
