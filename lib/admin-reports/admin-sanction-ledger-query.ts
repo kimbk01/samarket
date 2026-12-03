@@ -15,6 +15,7 @@ import {
 } from "@/lib/admin/pagination/parse-admin-list-page";
 import { REPORT_ACTION_TYPE_KEYS } from "@/lib/admin-reports/report-admin-i18n-keys";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { SANCTION_LEDGER_AD_ACTION } from "@/lib/admin-reports/sanction-ledger-action-label";
 
 export interface AdminSanctionLedgerRow {
   action_id: string;
@@ -186,7 +187,10 @@ export function mapSanctionLedgerMoimRow(
   };
 }
 
-/** ad_sanction_events 행 → 제재 기록 행 (대상 = 광고 kind · id) */
+/**
+ * ad_sanction_events 행 → 제재 기록 행 (대상 = 광고 kind · id).
+ * 이 원장에는 처리 칸이 없다 — 행 1개 = 정책 위반으로 광고 종료 1건. 처리 = `ad_sanction_end`(고정), 사유 코드는 사유 칸.
+ */
 export function mapSanctionLedgerAdEventRow(
   r: {
     id: string;
@@ -203,7 +207,7 @@ export function mapSanctionLedgerAdEventRow(
   return {
     action_id: r.id,
     report_id: r.report_id ?? "",
-    action_type: r.reason_code,
+    action_type: SANCTION_LEDGER_AD_ACTION,
     action_note: r.memo ?? null,
     admin_id: r.admin_id ?? null,
     admin_nickname: nick(r.admin_id),

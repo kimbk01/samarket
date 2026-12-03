@@ -129,6 +129,6 @@ export async function DELETE(req: NextRequest, context: Ctx) {
     before: done.before,
     after: { notice_id: noticeId, reason },
   });
-  await afterStoreBannerOrNoticeWrite(sb, sid, "admin_store.notice_delete");
+  await afterStoreBannerOrNoticeWrite(sb, sid, "admin_store.notice_delete", done.slug);
   return NextResponse.json({ ok: true });
 }

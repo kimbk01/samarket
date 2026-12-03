@@ -114,13 +114,22 @@ export async function loadFinanceControlPlane(
       (page): { page: StorePlatformPayablePage | null; error: { message: string } | null } => ({ page, error: null }),
       (e: unknown) => ({ page: null, error: { message: e instanceof Error ? e.message : "payable_failed" } })
     ),
+    /**
+     * 미납 수수료 줄 40개 — **오래된 순** (가장 오래 밀린 매장이 먼저 · 「가장 오래된 날」·대표 주문이 실제 값).
+     * 조건 = `store_commission_ledger_page(p_state='outstanding')` 의 미납 정의 그대로 (재감사 2026-12-03 · 2차):
+     *   state = store_commission_row_state(adjustment_status, fee_outstanding_minor, status) = 'outstanding'
+     *     ⇔ adjustment_status <> 'review_required' AND fee_outstanding_minor > 0  (20271130120000 정의 · 이후 재정의 없음,
+     *       adjustment_status NOT NULL 기본 'none' — 20270510120000)
+     *   함수의 주문·매장 JOIN 은 store_id·order_id NOT NULL + FK ON DELETE CASCADE(20261202120000)라 항상 맞는다 → 조건 없음.
+     * 예전 줄 조건 `status='open'` 은 검토 필요 행을 넣고 합계와 기준이 달랐다. 함수는 최근 순만 돌려줘 줄에 쓰지 않는다.
+     */
     sb
       .from("store_sale_fee_obligations")
-      .select(
-        "id, store_id, order_id, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at, settled_at"
-      )
-      .eq("status", "open")
+      .select("id, store_id, order_id, fee_outstanding_minor, created_at")
+      .gt("fee_outstanding_minor", 0)
+      .neq("adjustment_status", "review_required")
       .order("created_at", { ascending: true })
+      .order("id", { ascending: true })
       .limit(40),
     sb
       .from(STORE_ECONOMIC_POINT_LEDGER_TABLE)
@@ -135,10 +144,7 @@ export async function loadFinanceControlPlane(
       .order("created_at", { ascending: false })
       .limit(40),
     loadFinanceTodaySummary(sb),
-    /**
-     * S3 — 미납 합계는 SQL 하나 (행 상한 없음). 위 40행은 목록 전용.
-     * 어드민 감사 5단계 G4: 미납 화면과 같은 정의 `store_commission_ledger_page(p_state='outstanding')` — 합계만 쓰므로 줄 1개.
-     */
+    /** 미납 합계 = 미납 화면과 같은 함수의 summary (행 상한 없음). 합계만 쓰므로 줄 1개. */
     sb.rpc(OUTSTANDING_LEDGER_RPC, outstandingLedgerArgs({ storeId: null, limit: 1, offset: 0 })),
   ]);
 
@@ -166,6 +172,7 @@ export async function loadFinanceControlPlane(
   ) {
     pushSectionError("obligation", obligationRes.error);
   }
+  const obligationLedgerRows = (obligationRes.error ? [] : (obligationRes.data ?? [])) as Record<string, unknown>[];
   if (
     coinLedgerRes.error &&
     !isMissing(coinLedgerRes.error, /store_economic_point_ledger|schema cache|does not exist/i)
@@ -210,7 +217,7 @@ export async function loadFinanceControlPlane(
         ...((cashPendingRes.data ?? []) as Record<string, unknown>[]).map((r) => String(r.store_id ?? "")),
         ...((coinWithdrawRes.data ?? []) as Record<string, unknown>[]).map((r) => String(r.store_id ?? "")),
         ...payableRows.map((r) => r.storeId),
-        ...((obligationRes.data ?? []) as Record<string, unknown>[]).map((r) => String(r.store_id ?? "")),
+        ...obligationLedgerRows.map((r) => String(r.store_id ?? "")),
         ...((coinLedgerRes.data ?? []) as Record<string, unknown>[]).map((r) => String(r.store_id ?? "")),
         ...((cashLedgerRes.data ?? []) as Record<string, unknown>[]).map((r) => String(r.store_id ?? "")),
       ]
@@ -353,7 +360,7 @@ export async function loadFinanceControlPlane(
     });
   }
 
-  const oblRows = oblUnavailable ? [] : ((obligationRes.data ?? []) as Record<string, unknown>[]);
+  const oblRows = oblUnavailable ? [] : obligationLedgerRows;
   const oblByStore = new Map<string, { outstanding: number; oldest: string; sampleOrder: string }>();
   for (const r of oblRows) {
     const storeId = String(r.store_id ?? "").trim();
@@ -656,7 +663,7 @@ export async function loadFinanceControlPlane(
       obligationStores: {
         count: oblUnavailable ? null : oblByStore.size,
         unavailable: oblUnavailable,
-        source: "store_sale_fee_obligations open (store count)",
+        source: "store_sale_fee_obligations outstanding (store count within 40 oldest rows)",
         href: "/admin/finance#obligations",
       },
     },

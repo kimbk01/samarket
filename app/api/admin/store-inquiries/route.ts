@@ -6,7 +6,7 @@ import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin
 import {
   ADMIN_STORE_INQUIRY_STATUSES,
   ADMIN_STORE_INQUIRY_TYPES,
-  adminStoreIdsMatchingName,
+  adminStoresMatchingName,
   adminStoreModerationSearchOr,
   parseAdminStoreModerationListFilters,
 } from "@/lib/admin-business/admin-store-moderation-list";
@@ -70,9 +70,16 @@ export async function GET(req: Request) {
   if (f.extra) query = query.eq("inquiry_type", f.extra);
   if (f.fromIso) query = query.gte("created_at", f.fromIso);
   if (f.toIso) query = query.lt("created_at", f.toIso);
+  /**
+   * 검색: 이름이 맞는 매장을 이름·사장님 칸까지 한 번에 받아 아래 매장 보강에 다시 쓴다 (요청 예산 6 · 재감사 2026-12-03).
+   * 목록 줄의 매장이 모두 여기 있으면 매장 보강 조회를 하지 않는다.
+   */
+  type StoreRow = { id: string; store_name?: string | null; owner_user_id?: string | null };
+  let nameMatched: StoreRow[] | null = null;
   if (f.q) {
+    nameMatched = await adminStoresMatchingName<StoreRow>(sb, f.q, "id, store_name, owner_user_id");
     query = query.or(
-      adminStoreModerationSearchOr(f.q, ["subject", "content"], await adminStoreIdsMatchingName(sb, f.q))
+      adminStoreModerationSearchOr(f.q, ["subject", "content"], nameMatched ? nameMatched.map((r) => String(r.id)) : null)
     );
   }
   const ordered = query.order("created_at", { ascending: false });
@@ -96,12 +103,18 @@ export async function GET(req: Request) {
   const storeById: Record<string, string> = {};
   /** 어드민 감사 5단계 G3 — 답변한 사람 구분용 (같은 매장 조회에 칸만 추가 · 추가 요청 없음) */
   const ownerByStore: Record<string, string> = {};
-  if (storeIds.length) {
-    const { data: stores } = await sb.from("stores").select("id, store_name, owner_user_id").in("id", storeIds);
-    for (const s of stores ?? []) {
-      storeById[s.id as string] = (s.store_name as string) ?? "";
-      ownerByStore[s.id as string] = String((s as { owner_user_id?: unknown }).owner_user_id ?? "");
-    }
+  const knownStore = new Set<string>();
+  const putStore = (s: StoreRow) => {
+    const id = String(s.id);
+    knownStore.add(id);
+    storeById[id] = s.store_name ?? "";
+    ownerByStore[id] = String(s.owner_user_id ?? "");
+  };
+  for (const s of nameMatched ?? []) putStore(s);
+  const missingStoreIds = storeIds.filter((id) => !knownStore.has(id));
+  if (missingStoreIds.length) {
+    const { data: stores } = await sb.from("stores").select("id, store_name, owner_user_id").in("id", missingStoreIds);
+    for (const s of (stores ?? []) as StoreRow[]) putStore(s);
   }
 
   const askerLabels = await loadActorLabels(

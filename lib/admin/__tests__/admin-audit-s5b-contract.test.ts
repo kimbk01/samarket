@@ -104,7 +104,7 @@ describe("G6 — 제재 원장에 모임·광고 제재 · 회원 상세 「제�
       { id: "e1", ad_kind: "feed_member", ad_id: "ad1", reason_code: "false_ad", memo: null, admin_id: "a1", report_id: null, created_at: "2026-12-03T00:00:00Z" },
       nick
     );
-    expect(a).toMatchObject({ source: "ad_sanction_events", target_type: "feed_member", target_id: "ad1", action_type: "false_ad" });
+    expect(a).toMatchObject({ source: "ad_sanction_events", target_type: "feed_member", target_id: "ad1", action_type: "ad_sanction_end", reason_code: "false_ad" });
     expect(a.source_href).toContain("/admin/advertising/sanctions");
   });
 

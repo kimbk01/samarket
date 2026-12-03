@@ -13,13 +13,22 @@ import {
   type SanctionLedgerExclusion,
   type SanctionLedgerSource,
 } from "@/lib/admin-reports/admin-sanction-ledger-query";
-import { messageKeyForReportAction } from "@/lib/admin-reports/report-admin-i18n-keys";
+import { sanctionLedgerReasonText } from "@/lib/admin-reports/sanction-ledger-action-label";
+import { SanctionLedgerActionLabel } from "@/components/admin/reports/SanctionLedgerActionLabel";
 import { ADMIN_USERS_LITE_CARD } from "@/lib/ui/admin-users-lite-styles";
 
 type State =
   | { status: "loading" }
   | { status: "error"; code: string; httpStatus?: number }
-  | { status: "ok"; rows: AdminSanctionLedgerRow[]; total: number; nextCursor: string | null; excluded: SanctionLedgerExclusion[] };
+  | {
+      status: "ok";
+      rows: AdminSanctionLedgerRow[];
+      total: number;
+      nextCursor: string | null;
+      excluded: SanctionLedgerExclusion[];
+      /** 이 회원 대상 신고가 상한(1,000건)을 넘어 신고 처리 기록은 최근 신고분만 */
+      reportsCapped: boolean;
+    };
 
 /**
  * 회원 상세 「제재」 탭 (어드민 감사 5단계 G6) — 제재 기록과 같은 원장(신고 처리 · 기능 제한·경고 · 계정 조치 · 모임 제재)을
@@ -51,6 +60,7 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
           total?: number;
           nextCursor?: string | null;
           excludedSources?: SanctionLedgerExclusion[];
+          reportsCapped?: boolean;
         };
         if (cancelled) return;
         if (!res.ok || !json.ok) {
@@ -64,6 +74,7 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
           total: json.total ?? rows.length,
           nextCursor: json.nextCursor || null,
           excluded: json.excludedSources ?? [],
+          reportsCapped: json.reportsCapped === true,
         });
       } catch {
         if (!cancelled) setState({ status: "error", code: "network_error" });
@@ -77,10 +88,6 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
   const sourceLabel = (src: SanctionLedgerSource | undefined) => {
     const l = SANCTION_LEDGER_SOURCE_LABEL[src ?? "report_actions"];
     return ko ? l.ko : l.en;
-  };
-  const actionLabel = (code: string) => {
-    const key = messageKeyForReportAction(code);
-    return key ? t(key) : code;
   };
   const excludedText = (reason: "permission" | "filter") =>
     state.status === "ok"
@@ -101,6 +108,11 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
       {excludedText("permission") ? (
         <div className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg">
           {t("admin_reports_some_ledgers_excluded_not_list", { ledgers: excludedText("permission") })}
+        </div>
+      ) : null}
+      {state.status === "ok" && state.reportsCapped ? (
+        <div className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg">
+          {t("admin_member_sanctions_reports_capped")}
         </div>
       ) : null}
       {excludedText("filter") ? (
@@ -138,8 +150,10 @@ export function AdminMemberSanctionsPanel({ userId }: { userId: string }) {
                       {sourceLabel(r.source)}
                     </AdminToneBadge>
                   </td>
-                  <td className="px-3 py-2">{actionLabel(r.action_type)}</td>
-                  <td className="max-w-[200px] truncate px-3 py-2 text-sam-muted">{r.reason_text || r.reason_code || "—"}</td>
+                  <td className="px-3 py-2">
+                    <SanctionLedgerActionLabel source={r.source} code={r.action_type} />
+                  </td>
+                  <td className="max-w-[200px] truncate px-3 py-2 text-sam-muted">{sanctionLedgerReasonText(t, r, "text_first")}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-sam-muted">{stateText(r)}</td>
                   <td className="px-3 py-2 text-sam-muted">{r.admin_nickname ?? "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2">

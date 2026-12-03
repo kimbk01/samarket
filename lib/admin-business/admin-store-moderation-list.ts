@@ -89,6 +89,25 @@ export async function adminStoreIdsMatchingName(sb: SupabaseClient, q: string): 
 }
 
 /**
+ * 이름이 맞는 매장 행 (검색용) — `adminStoreIdsMatchingName` 과 같은 조건·상한, 칸만 호출자가 고른다.
+ * 매장 문의 목록이 검색에서 받은 이름·사장님 칸을 다시 읽지 않도록 (요청 예산 · 재감사 2026-12-03). 오류면 null.
+ */
+export async function adminStoresMatchingName<T extends { id: string }>(
+  sb: SupabaseClient,
+  q: string,
+  columns: string
+): Promise<T[] | null> {
+  if (!q) return [];
+  const { data, error } = await sb
+    .from("stores")
+    .select(columns)
+    .ilike("store_name", `%${escapeAdminIlike(q)}%`)
+    .limit(200);
+  if (error) return null;
+  return ((data ?? []) as unknown as T[]).filter((r) => r && r.id);
+}
+
+/**
  * PostgREST `or()` 식 — 내용 열 ILIKE + 이름이 맞는 매장 id. 검색어는 `sanitizeAdminListSearch` 로 `,()*"\` 가 빠져 있다.
  */
 export function adminStoreModerationSearchOr(q: string, contentColumns: readonly string[], storeIds: readonly string[] | null): string {

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAdminCount } from "@/lib/admin/pagination/admin-pagination-window";
 import Link from "next/link";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
 import { useParams, useRouter } from "next/navigation";
@@ -413,7 +414,14 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: confirmed.reason }),
       });
-      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; recalled?: number };
+      const j = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+        recalled?: number;
+        partial?: boolean;
+        partial_reason?: string | null;
+        target_cap?: number;
+      };
       if (!res.ok || !j.ok) {
         setErr(
           j.error === "notification_recall_unavailable"
@@ -424,7 +432,14 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
         );
         return;
       }
-      setRecallNote(t("admin_campaign_recall_done", { n: String(j.recalled ?? 0) }));
+      // 일부 회수 (재감사 2026-12-03): 중간 실패 = 다시 누르면 남은 알림 회수 · 대상 상한 = 앞 2만 명까지만
+      if (j.partial && j.partial_reason === "recall_failed") {
+        setErr(t("admin_campaign_recall_partial_failed", { n: String(j.recalled ?? 0) }));
+      } else if (j.partial && j.partial_reason === "target_cap") {
+        setErr(t("admin_campaign_recall_partial_cap", { n: String(j.recalled ?? 0), cap: formatAdminCount(j.target_cap ?? 0) }));
+      } else {
+        setRecallNote(t("admin_campaign_recall_done", { n: String(j.recalled ?? 0) }));
+      }
       await refresh();
     } catch {
       setErr(t("admin_notif_err_save"));

@@ -147,9 +147,10 @@ export async function DELETE(
       return internalErrorResponse("delete_failed", "[/api/me/stores/[storeId]/notices/[noticeId] DELETE]", done.cause, 500);
     }
     // 없는 공지(not_found)는 예전처럼 성공으로 응답 — 지울 것이 없을 뿐.
+  // 행 조회 실패(lookup_failed)는 지우지 않고 위에서 500 — 예전처럼 조회 실패에도 지우면 사진 주소를 잃는다(재감사 2026-12-03).
   }
 
-  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.notice_delete"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.notice_delete", done.ok ? done.slug : undefined); // OPS-02
 
   return NextResponse.json({ ok: true });
 }

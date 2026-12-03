@@ -25,7 +25,7 @@ vi.mock("@/lib/admin/require-admin-permission", () => ({
 /** 목록 조회는 빈 결과 · RPC 는 이름별 결과 (옛 미납 합계 함수는 다른 숫자를 돌려 정의 차이를 드러낸다) */
 function fakeSb() {
   const chain: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "in", "order", "range", "limit", "gte", "lt", "or", "is", "not", "neq"]) {
+  for (const m of ["select", "eq", "in", "order", "range", "limit", "gt", "gte", "lt", "or", "is", "not", "neq"]) {
     chain[m] = vi.fn(() => chain);
   }
   chain.then = (resolve: (v: unknown) => unknown) => resolve({ data: [], error: null, count: 0 });

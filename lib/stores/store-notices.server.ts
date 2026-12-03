@@ -7,6 +7,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { filterStoreOwnedImageUrls } from "@/lib/stores/store-owned-image-urls";
 import { parseNoticeImages } from "@/lib/stores/store-banners-notices-public";
 import { isStoreNoticesTableMissingError } from "@/lib/stores/store-notices-availability";
+import { splitEmbeddedStoreSlug } from "@/lib/stores/store-banners.server";
 import {
   collectCanonicalImagePublicUrls,
   removeCanonicalImagesFromPublicUrls,
@@ -36,7 +37,7 @@ export async function listStoreNotices(sb: SupabaseClient, storeId: string): Pro
 }
 
 export type StoreNoticeWriteResult =
-  | { ok: true; before: Record<string, unknown> }
+  | { ok: true; before: Record<string, unknown>; slug?: string | null }
   | { ok: false; status: number; error: string; unavailable?: boolean; cause?: unknown };
 
 /** 노출 켜기·끄기 (`is_active`) — 이 매장의 공지만. 관리자 「숨김」·「다시 보이기」. */
@@ -63,22 +64,28 @@ export async function setStoreNoticeActive(
   return { ok: true, before: existing as Record<string, unknown> };
 }
 
-/** 영구 삭제 + 이 매장 업로드 폴더 공지 사진 정리 (사장님 DELETE 본문 그대로). */
+/**
+ * 영구 삭제 + 이 매장 업로드 폴더 공지 사진 정리 (사장님 DELETE 본문 그대로).
+ * 행 조회가 실패하면(테이블 없음 = 503 제외) 지우지 않고 500 `lookup_failed` — 배너와 같은 이유(재감사 2026-12-03).
+ * 행 조회에 매장 주소(`stores(slug)`)를 같이 받아 캐시 무효화의 매장 조회 1회를 줄인다.
+ */
 export async function deleteStoreNoticeWithImages(
   sb: SupabaseClient,
   input: { storeId: string; noticeId: string; context: string }
 ): Promise<StoreNoticeWriteResult> {
-  const { data: row, error: rowErr } = await sb
+  const { data: found, error: rowErr } = await sb
     .from("store_notices")
-    .select("id, images_json, title, is_active")
+    .select("id, images_json, title, is_active, stores(slug)")
     .eq("id", input.noticeId)
     .eq("store_id", input.storeId)
     .maybeSingle();
   if (isStoreNoticesTableMissingError(rowErr)) {
     return { ok: false, status: 503, error: "store_notices_unavailable", unavailable: true };
   }
+  if (rowErr) return { ok: false, status: 500, error: "lookup_failed", cause: rowErr };
   // 없는 행(이미 지워짐·다른 매장 공지) — 지우지 않고 404. 사장님 route 는 예전처럼 성공으로 응답한다.
-  if (!row) return { ok: false, status: 404, error: "not_found" };
+  if (!found) return { ok: false, status: 404, error: "not_found" };
+  const { rest: row, slug } = splitEmbeddedStoreSlug(found as Record<string, unknown>);
 
   const { error: delErr } = await sb
     .from("store_notices")
@@ -97,7 +104,7 @@ export async function deleteStoreNoticeWithImages(
       console.error("[DELETE store_notices] storage cleanup partial failure", removal.failed);
     }
   }
-  const before = { ...(row as Record<string, unknown>) };
+  const before = { ...row };
   delete before.images_json;
-  return { ok: true, before };
+  return { ok: true, before, slug };
 }
