@@ -42,6 +42,7 @@ import { getCurrentUserIdForDb } from "@/lib/auth/get-current-user";
 import { TEST_AUTH_CHANGED_EVENT } from "@/lib/auth/test-auth-store";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import { getAppSettings } from "@/lib/app-settings";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 import { resolveJobDetailDirection } from "@/lib/jobs/resolve-job-detail-direction";
 import { JobDetailHeader, JobDetailTypeStatusChips } from "@/components/jobs/JobDetailHeader";
@@ -350,7 +351,12 @@ export function PostDetailView({
   const [promoteSheetOpen, setPromoteSheetOpen] = useState(false);
   const [sellerSheetBusy, setSellerSheetBusy] = useState(false);
 
-  const appSettings = getAppSettings();
+  /**
+   * 앱 설정은 기기 저장값(localStorage) — 서버는 기본값만 안다. hydration 첫 렌더는 기본값으로 서버와 같게(검색 감사 S3).
+   * 앱 안 이동(hydration 아님)은 처음부터 저장값.
+   */
+  const shellHydratedForSettings = useShellHydrated();
+  const appSettings = shellHydratedForSettings ? getAppSettings() : DEFAULT_APP_SETTINGS;
   const chatEnabled = appSettings.chatEnabled !== false;
   const allowChatAfterSold = appSettings.allowChatAfterSold === true;
   const reportEnabled = appSettings.reportEnabled !== false;
@@ -1550,9 +1556,10 @@ export function PostDetailView({
                       : /** 거래 J D-2: 가격 없는 글은 빈 줄 대신 「가격 문의」 */ t("trade_detail_price_inquiry")}
                 </p>
               ) : null}
-              <h2 data-ui5-slot="title" data-user-content="" className={`${TRADE_FB_DETAIL_HERO_TITLE} ${isSold ? "opacity-80" : ""}`}>
+              {/* Page title = h1 for search (SEO audit S3); look unchanged — class-based styles, Tailwind preflight resets h1/h2 alike */}
+              <h1 data-ui5-slot="title" data-user-content="" className={`${TRADE_FB_DETAIL_HERO_TITLE} ${isSold ? "opacity-80" : ""}`}>
                 {detailHeroTitle}
-              </h2>
+              </h1>
             </>
           )}
           {listingLocationLine ? (

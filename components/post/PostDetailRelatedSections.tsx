@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { getAppSettings } from "@/lib/app-settings";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import { buildPostListPreviewModel } from "@/lib/posts/post-list-preview-model";
 import { PostListPreviewColumn } from "@/components/post/PostListPreviewColumn";
 import { formatPrice } from "@/lib/utils/format";
@@ -47,8 +48,11 @@ function PostMiniCard({
   const { t, language } = useI18n();
   const router = useRouter();
   const thumb = useRelatedItemThumbSrc(item);
-  const app = getAppSettings();
+  /** 앱 설정·「N분 전」은 hydration 뒤 — 서버 첫 렌더와 같게(검색 감사 S3) */
+  const hydrated = useShellHydrated();
+  const app = hydrated ? getAppSettings() : DEFAULT_APP_SETTINGS;
   const preview = buildPostListPreviewModel(item as unknown as Record<string, unknown>, {
+    omitTimeAgo: !hydrated,
     currency: app.defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency,
     /** CTA-07: 칩 언어 = 사용자 앱 언어(같은 카드의 상태 배지와 동일). 마켓 기본 로캘이면 「판매중 | For sale」 혼재 */
     locale: language || app.defaultLocale || "ko-KR",
@@ -101,7 +105,11 @@ function PostAdCompactCard({ item }: { item: PostWithMeta }) {
   const { t } = useI18n();
   const router = useRouter();
   const thumb = useRelatedItemThumbSrc(item);
-  const currency = resolveTradePostCurrency(item.meta, getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency);
+  const hydrated = useShellHydrated();
+  const currency = resolveTradePostCurrency(
+    item.meta,
+    (hydrated ? getAppSettings() : DEFAULT_APP_SETTINGS).defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency
+  );
   const priceText =
     item.is_free_share === true
       ? t("trade_detail_free_share")

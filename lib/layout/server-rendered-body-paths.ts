@@ -12,7 +12,18 @@ import { isUuidLikeString } from "@/lib/shared/uuid-string";
 export function isServerRenderedBodyPath(pathname: string | null | undefined): boolean {
   /** 주소를 모르면(null) 허용하지 않는다 — `isHomeSurfacePath` 는 빈 값을 `/` 로 본다 */
   if (!pathname) return false;
-  return isHomeSurfacePath(pathname) || isCommunityPostDetailBodyPath(pathname);
+  return isHomeSurfacePath(pathname) || isCommunityPostDetailBodyPath(pathname) || isTradePostDetailBodyPath(pathname);
+}
+
+/**
+ * 검색 감사 S3 (Owner 「S3 진행」 2026-12-03): 마켓 글 상세 `/post/{uuid}` — 서버 HTML 에 글 제목·가격·본문.
+ * 첫 렌더를 서버와 같게: 앱 설정 저장값(통화·채팅·신고)은 hydration 뒤(`PostDetailView`·`PostDetailRelatedSections`),
+ * 관련 글 카드 「N분 전」은 hydration 뒤(`buildPostListPreviewModel` `omitTimeAgo`).
+ */
+export function isTradePostDetailBodyPath(pathname: string): boolean {
+  if (!pathname.startsWith("/post/")) return false;
+  const seg = pathname.slice("/post/".length);
+  return seg.length > 0 && !seg.includes("/") && isUuidLikeString(seg);
 }
 
 /**
