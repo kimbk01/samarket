@@ -58,12 +58,13 @@ describe("C 단계 — 셸 서버 HTML", () => {
     expect(shell).toContain("document.documentElement.setAttribute(SHELL_HYDRATED_HTML_ATTR");
   });
 
-  it("P1·S2: 서버 본문 허용 목록 = 홈 + 라운지 글 상세(UUID), 시작 화면 해제 판정은 홈만", async () => {
+  it("P1·S2·S3·S5: 서버 본문 허용 목록 = 홈 + 라운지·마켓 글 상세(UUID) + 앱 받기, 시작 화면 해제 판정은 홈만", async () => {
     const { isServerRenderedBodyPath, isServerBodySplashReleasePath } = await import("@/lib/layout/server-rendered-body-paths");
     const id = "0c5ecd94-8167-4020-9b61-83c02e1dd093";
-    for (const p of ["/", "/home", `/community/posts/${id}`, `/philife/${id}`, `/post/${id}`]) expect(isServerRenderedBodyPath(p), p).toBe(true);
-    for (const p of ["/post", "/post/", "/post/not-a-uuid", `/post/${id}/edit`]) expect(isServerRenderedBodyPath(p), p).toBe(false);
+    for (const p of ["/", "/home", `/community/posts/${id}`, `/philife/${id}`, `/post/${id}`, "/download"]) expect(isServerRenderedBodyPath(p), p).toBe(true);
+    for (const p of ["/post", "/post/", "/post/not-a-uuid", `/post/${id}/edit`, "/download/x", "/downloads"]) expect(isServerRenderedBodyPath(p), p).toBe(false);
     expect(isServerBodySplashReleasePath(`/post/${id}`)).toBe(false);
+    expect(isServerBodySplashReleasePath("/download")).toBe(false);
     for (const p of ["/philife", "/community", "/stores", "/mypage", "/community-messenger", "/market", "/home/x", "/philife/my", "/philife/write", `/philife/${id}/edit`, "/community/posts/not-a-uuid", null]) {
       expect(isServerRenderedBodyPath(p), String(p)).toBe(false);
     }
@@ -102,6 +103,15 @@ describe("C 단계 — 셸 서버 HTML", () => {
     // 화면 대표 제목 h1 — 일반 마켓 글·일자리 글 모두 (구조 확인)
     expect(view).toMatch(/<h1 data-ui5-slot="title"/);
     expect(readFileSync(join(root, "components/jobs/JobDetailHeader.tsx"), "utf8")).toMatch(/<h1\s+data-ui5-slot="title"/);
+  });
+
+  it("S5: 앱 받기 화면 첫 렌더 = 서버 — 앱 안 여부는 효과 안, 기기 종류는 서버 UA 값으로 시작 (구조 확인)", () => {
+    const landing = readFileSync(join(root, "app/(main)/download/AppDownloadLanding.tsx"), "utf8");
+    expect(landing).toContain("const [inApp, setInApp] = useState(false);");
+    expect(landing).toContain("const [isAndroid, setIsAndroid] = useState(initialIsAndroid);");
+    expect(readFileSync(join(root, "app/(main)/download/page.tsx"), "utf8")).toContain("<AppDownloadLanding initialIsAndroid={/android/i.test(ua)} />");
+    expect(landing).toMatch(/useEffect\(\(\) => \{\s*const native = isCapacitorNativePlatform\(\);/);
+    expect(landing).toMatch(/<h1 className=/);
   });
 
   it("C3: 하단 메뉴 레일·탭 주소의 저장값 읽기는 hydration 이후에만", () => {
