@@ -2,6 +2,7 @@ import "server-only";
 
 import { unstable_cache } from "next/cache";
 import { listNeighborhoodFeed } from "@/lib/neighborhood/queries";
+import { loadPhilifeHiddenTopicSlugsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
 import { resolveDefaultTradeHomePostsSeedForServerComponent } from "@/lib/posts/home-posts-route-core";
 import type { SeoLandingFeed, SeoLandingLanguage } from "@/lib/seo/seo-landing-pages";
 
@@ -28,8 +29,10 @@ const SEO_LANDING_ITEM_LIMIT = 12;
 
 type LoungeRow = { id: string; title: string; category_label: string; category_name_en?: string | null; published_at?: string; created_at: string };
 
+type LoungePage = { rows: LoungeRow[]; hasMore: boolean; nextOffset: number };
+
 const loadLoungeRowsCached = unstable_cache(
-  async (topicSlug: string | null, limit: number, offset: number): Promise<LoungeRow[]> => {
+  async (topicSlug: string | null, limit: number, offset: number): Promise<LoungePage> => {
     const page = await listNeighborhoodFeed({
       allLocations: true,
       category: topicSlug,
@@ -38,7 +41,7 @@ const loadLoungeRowsCached = unstable_cache(
       feedSort: "latest",
       viewerUserId: null,
     });
-    return page.posts
+    const rows = page.posts
       .filter((p) => !p.is_notice && p.title.trim().length > 0)
       .map((p) => ({
         id: p.id,
@@ -48,8 +51,9 @@ const loadLoungeRowsCached = unstable_cache(
         published_at: p.published_at,
         created_at: p.created_at,
       }));
+    return { rows, hasMore: page.hasMore, nextOffset: offset + page.pagingOffsetAdvance };
   },
-  ["seo-landing:lounge:v1"],
+  ["seo-landing:lounge:v2"],
   { revalidate: SEO_LOUNGE_CACHE_SECONDS }
 );
 
@@ -65,13 +69,17 @@ function loungeItem(row: LoungeRow, lang: SeoLandingLanguage): SeoLandingPostIte
 }
 
 async function loadLoungeLatest(lang: SeoLandingLanguage, limit: number): Promise<SeoLandingPostItem[]> {
-  const rows = await loadLoungeRowsCached(null, limit, 0);
+  const { rows } = await loadLoungeRowsCached(null, limit, 0);
   return rows.map((r) => loungeItem(r, lang));
 }
 
-async function loadLoungeTopics(lang: SeoLandingLanguage, topicSlugs: readonly string[]): Promise<SeoLandingPostItem[]> {
+async function loadLoungeTopics(lang: SeoLandingLanguage, requestedSlugs: readonly string[]): Promise<SeoLandingPostItem[]> {
+  /** 관리자가 숨기거나 끈 주제는 빼고 읽는다 — 주제를 지정한 피드 조회는 숨김 주제를 거르지 않는다(독립 감사 2026-12-03) */
+  const hidden = new Set(await loadPhilifeHiddenTopicSlugsShared().catch(() => [] as string[]));
+  const topicSlugs = requestedSlugs.filter((slug) => !hidden.has(slug.toLowerCase()));
+  if (topicSlugs.length === 0) return [];
   const perTopic = Math.max(3, Math.ceil(SEO_LANDING_ITEM_LIMIT / Math.max(1, topicSlugs.length)));
-  const lists = await Promise.all(topicSlugs.map((slug) => loadLoungeRowsCached(slug, perTopic, 0).catch(() => [])));
+  const lists = await Promise.all(topicSlugs.map((slug) => loadLoungeRowsCached(slug, perTopic, 0).then((p) => p.rows).catch(() => [] as LoungeRow[])));
   const seen = new Set<string>();
   const merged: LoungeRow[] = [];
   for (const list of lists) {
@@ -121,10 +129,13 @@ export async function loadSeoLandingPosts(feed: SeoLandingFeed, lang: SeoLanding
 export async function loadSeoSitemapLoungePosts(): Promise<SeoLandingPostItem[]> {
   const out: SeoLandingPostItem[] = [];
   try {
+    let offset = 0;
     for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
-      const rows = await loadLoungeRowsCached(null, 40, pageIndex * 40);
-      out.push(...rows.map((r) => loungeItem(r, "ko")));
-      if (rows.length < 40) break;
+      const page = await loadLoungeRowsCached(null, 40, offset);
+      out.push(...page.rows.map((r) => loungeItem(r, "ko")));
+      /** 거른 뒤 개수가 아니라 조회 결과의 다음 쪽 여부로 멈춘다(독립 감사 2026-12-03) */
+      if (!page.hasMore || page.nextOffset <= offset) break;
+      offset = page.nextOffset;
     }
   } catch {
     /* 이미 모은 글만 */

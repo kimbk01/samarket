@@ -5,7 +5,11 @@ import {
   buildCommunityPostExcerpt,
   resolveCommunityPostShareOgImageUrl,
 } from "./community-share-payload";
-import { buildCommunityPostCanonicalUrl, resolveCommunityShareSiteOrigin } from "./community-share-url";
+import {
+  buildCommunityPostCanonicalUrl,
+  buildCommunityPostSharePath,
+  resolveCommunityShareSiteOrigin,
+} from "./community-share-url";
 import { communityAuthorDisplayName } from "@/lib/community/community-author-display";
 
 export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): Metadata {
@@ -34,7 +38,11 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
       description,
       images,
     },
-    alternates: { canonical: url },
+    /**
+     * 검색 정규 주소 = UTM 없는 글 주소 (구글 상위 노출 1단계 · 독립 감사 2026-12-03) — 사이트맵 주소와 같아야 색인된다.
+     * 공유 링크·OG url 은 UTM 그대로(`buildCommunityPostCanonicalUrl`).
+     */
+    alternates: { canonical: `${origin}${buildCommunityPostSharePath(post.id)}` },
   };
 }
 

@@ -107,3 +107,23 @@ describe("라운지 글 검색 제목", () => {
     );
   });
 });
+
+describe("라운지 글 검색 정규 주소 (독립 감사 2026-12-03)", () => {
+  it("canonical 은 UTM 없는 글 주소 = 사이트맵 주소, OG url 은 공유용 UTM 유지", async () => {
+    const { buildCommunityPostPageMetadata } = await import("@/lib/community/share/community-post-metadata");
+    const post = {
+      id: "11111111-2222-3333-4444-555555555555",
+      title: "마닐라 맛집",
+      category_label: "맛집",
+      content: "본문",
+      summary: "",
+      images: [],
+      author_name: "a",
+    } as unknown as Parameters<typeof buildCommunityPostPageMetadata>[0];
+    const meta = buildCommunityPostPageMetadata(post);
+    const canonical = String(meta.alternates?.canonical);
+    expect(canonical.endsWith("/community/posts/11111111-2222-3333-4444-555555555555")).toBe(true);
+    expect(canonical).not.toContain("utm_");
+    expect(String((meta.openGraph as { url?: string }).url)).toContain("utm_source");
+  });
+});
