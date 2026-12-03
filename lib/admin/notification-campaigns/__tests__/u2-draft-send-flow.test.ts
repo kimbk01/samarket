@@ -255,6 +255,6 @@ describe("wiring", () => {
   });
   it("event panel: Push send disabled while unsaved", () => {
     const src = read("components/admin/platform-events/AdminPlatformEventDistributionPanel.tsx");
-    expect(src).toContain("disabled={saving || pushHasUnsavedChanges}");
+    expect(src).toContain("disabled={saving || pushHasUnsavedChanges || !adminAction.allowed}");
   });
 });

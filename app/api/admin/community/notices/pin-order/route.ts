@@ -75,19 +75,23 @@ export async function POST(req: NextRequest) {
   }
 
   const changed = ids.filter((id, i) => rankOf.get(id) !== i);
-  for (const id of changed) {
-    await appendCommunityAdminAudit(sb, req, {
-      actorId: admin.userId,
-      targetType: "community_post",
-      targetId: id,
-      action: "community_post.pin_order",
-      before: { pin_scope: scope, pin_rank: rankOf.get(id) ?? 0 },
-      after: { pin_scope: scope, pin_rank: ids.indexOf(id), ...(scope === "topic" ? { topic_id: topicId } : {}) },
-    });
-  }
+  // 감사 기록은 글마다 독립 — 동시에 쓰고, 하나라도 실패하면 응답에 경고 (최종 점검 2026-12-03)
+  const audits = await Promise.all(
+    changed.map((id) =>
+      appendCommunityAdminAudit(sb, req, {
+        actorId: admin.userId,
+        targetType: "community_post",
+        targetId: id,
+        action: "community_post.pin_order",
+        before: { pin_scope: scope, pin_rank: rankOf.get(id) ?? 0 },
+        after: { pin_scope: scope, pin_rank: ids.indexOf(id), ...(scope === "topic" ? { topic_id: topicId } : {}) },
+      })
+    )
+  );
   if (changed.length) {
     invalidateCommunityFeedTopCandidatesCache();
     invalidateCommunityPostDetailSharedCache(changed);
   }
-  return NextResponse.json({ ok: true, ids, changed });
+  const auditFailed = audits.some((a) => !a.ok);
+  return NextResponse.json({ ok: true, ids, changed, ...(auditFailed ? { audit_warning: "audit_failed" } : {}) });
 }

@@ -78,17 +78,9 @@ export async function resolvePhilifeGlobalFeedInitialForRsc(
     if (category && !isPhilifeFeedCategorySlugAllowedByTopics(topics, category)) {
       throw new Error("invalid_category");
     }
-    const showNeighborOnlyFilter = await getPhilifeShowNeighborOnlyFilterServer();
-    const feedChips = topics.length > 0 ? buildPhilifeFeedChipsFromTopics(topics) : [];
-    const writeTopics = topics.length > 0 ? buildPhilifeWriteTopicOptionsFromTopics(topics) : [];
-    const topicOptionsSeed: PhilifeNeighborhoodTopicOptionsJson = {
-      ok: true,
-      feedChips,
-      writeTopics,
-      showNeighborOnlyFilter,
-      source: "rsc_seed",
-    };
-    const listResult = await listNeighborhoodFeed({
+    // 관심이웃 띠 설정은 글 목록과 무관 — 목록 조회와 함께 시작 (최종 점검 2026-12-03 · 순서 대기 제거)
+    const showNeighborOnlyFilterP = getPhilifeShowNeighborOnlyFilterServer();
+    const listResultP = listNeighborhoodFeed({
       allLocations: true,
       ...(category ? { category } : {}),
       offset,
@@ -98,6 +90,16 @@ export async function resolvePhilifeGlobalFeedInitialForRsc(
       feedSort,
       topics,
     });
+    const [showNeighborOnlyFilter, listResult] = await Promise.all([showNeighborOnlyFilterP, listResultP]);
+    const feedChips = topics.length > 0 ? buildPhilifeFeedChipsFromTopics(topics) : [];
+    const writeTopics = topics.length > 0 ? buildPhilifeWriteTopicOptionsFromTopics(topics) : [];
+    const topicOptionsSeed: PhilifeNeighborhoodTopicOptionsJson = {
+      ok: true,
+      feedChips,
+      writeTopics,
+      showNeighborOnlyFilter,
+      source: "rsc_seed",
+    };
     return { listResult, topicOptionsSeed };
   });
   const { posts, hasMore, pagingOffsetAdvance, nextCursor } = listResult;

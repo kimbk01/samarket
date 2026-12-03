@@ -318,7 +318,14 @@ export async function listNeighborhoodFeed(options: {
    */
   // 주제 칸(category)은 여기서 보지 않는다 — 정렬 전용 칩(추천·인기)은 category 에 slug 를 담아 와도 아래
   // `resolveNeighborhoodListSort` 가 주제 거름 없음(filterCat null)으로 바꾸므로, 「전체」 여부는 해석 뒤 `!filterCat` 로 정한다.
-  const mainFeedAllTabCandidate = !options.authorUserId?.trim() && !hashtag && !keywordQ && !onlyPostIds;
+  // 호출자가 준 주제 목록에서 category 가 정렬 칩이 아닌 실제 주제면 「전체」가 아니다 → 숨김 목록을 읽지 않는다 (최종 점검 2026-12-03)
+  const rawCategory = String(options.category ?? "").trim().toLowerCase();
+  const categoryIsTopicFilter = Boolean(
+    rawCategory &&
+      options.topics?.some((t) => String(t.slug ?? "").trim().toLowerCase() === rawCategory && !t.is_feed_sort)
+  );
+  const mainFeedAllTabCandidate =
+    !options.authorUserId?.trim() && !hashtag && !keywordQ && !onlyPostIds && !categoryIsTopicFilter;
   const hiddenTopicSlugsP: Promise<string[]> = mainFeedAllTabCandidate
     ? loadPhilifeHiddenTopicSlugsShared().catch(() => [])
     : Promise.resolve([]);

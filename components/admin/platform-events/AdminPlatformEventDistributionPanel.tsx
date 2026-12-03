@@ -486,7 +486,7 @@ export function AdminPlatformEventDistributionPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">{safeT("admin_platform_events_channel_popup")}</p>
           <AdminActionLink
-            href={popupConsoleHref(popupChannelRefId)}
+            href={adsConsoleScopedHref(popupConsoleHref(popupChannelRefId), lockedDomain)}
             size="sm"
             variant="secondary"
             data-admin-event-popup-console="1"
@@ -502,7 +502,7 @@ export function AdminPlatformEventDistributionPanel({
       <div className="space-y-2" data-admin-event-banner-readonly="1">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-semibold">{safeT("admin_platform_events_channel_banner")}</p>
-          <AdminActionLink href={EVENT_BANNERS_CONSOLE_HREF} size="sm" variant="secondary" data-admin-event-banner-console="1">
+          <AdminActionLink href={adsConsoleScopedHref(EVENT_BANNERS_CONSOLE_HREF, lockedDomain)} size="sm" variant="secondary" data-admin-event-banner-console="1">
             {safeT("ads_v4_f_manage_in_console")}
           </AdminActionLink>
         </div>
@@ -592,7 +592,8 @@ export function AdminPlatformEventDistributionPanel({
             </div>
             <AdminActionButton
               variant="danger"
-              disabled={saving || pushHasUnsavedChanges}
+              disabled={saving || pushHasUnsavedChanges || !adminAction.allowed}
+              title={adminAction.reason ?? undefined}
               onClick={() => void requestPushSend()}
               data-admin-push-send="1"
             >

@@ -20,6 +20,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { adminSupportStatusTone } from "@/components/admin/support/admin-support-status";
@@ -83,6 +84,9 @@ export function CommunitySupportCaseSheet({
   const [notice, setNotice] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
+  // 권한 — 정보 공유 고객지원 화면 키(support). 읽는 중·없으면 담당·완료·답변을 막는다 (설계 §5-4 · 최종 점검 2026-12-03)
+  const supportAction = useAdminRouteAction("/admin/community/support");
+  const noSupportPerm = !supportAction.allowed;
   const busyRef = useRef(false);
   const seqRef = useRef(0);
   const caseIdRef = useRef<string | null>(caseId);
@@ -288,18 +292,20 @@ export function CommunitySupportCaseSheet({
           <>
             <AdminActionButton
               variant="secondary"
-              disabled={busy || (!mine && !selfAdminId)}
+              disabled={busy || noSupportPerm || (!mine && !selfAdminId)}
+              title={supportAction.reason ?? undefined}
               onClick={toggleAssign}
               data-community-support-sheet-assign="1"
             >
               {mine ? t("admin_info_share_scope_support_unassign") : t("admin_info_share_scope_support_assign")}
             </AdminActionButton>
-            <AdminActionButton variant="secondary" disabled={busy} onClick={() => void resolve()} data-community-support-sheet-resolve="1">
+            <AdminActionButton variant="secondary" disabled={busy || noSupportPerm} title={supportAction.reason ?? undefined} onClick={() => void resolve()} data-community-support-sheet-resolve="1">
               {t("admin_info_share_scope_support_resolve")}
             </AdminActionButton>
             <AdminActionButton
               variant="primary"
-              disabled={busy || !draft.trim()}
+              disabled={busy || noSupportPerm || !draft.trim()}
+              title={supportAction.reason ?? undefined}
               aria-busy={busy || undefined}
               onClick={() => void sendReply()}
               data-community-support-sheet-send="1"

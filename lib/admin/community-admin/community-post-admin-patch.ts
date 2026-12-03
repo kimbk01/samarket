@@ -356,15 +356,43 @@ export async function applyCommunityPostAdminPatch(
   const promotionEnd: Array<Record<string, unknown>> = [];
   let updated: unknown = null;
   if (removing && fault && promotions.length > 0) {
+    // 상태 외 칸(신고 표시·본문 등)이 같이 왔으면 DB 함수 **전에** 화면이 읽은 버전(updated_at)으로 먼저 저장하고,
+    // 그 새 버전으로 DB 함수를 부른다 — 예전엔 함수 뒤에 버전 확인 없이 저장해 그 사이 다른 수정이 덮였다 (최종 점검 2026-12-03).
+    const rest: Record<string, unknown> = { ...patch };
+    for (const k of ["status", "moderated_by", "moderated_at", "moderation_reason", "updated_at"]) delete rest[k];
+    let moderationExpected = String(before.updated_at ?? expected);
+    if (Object.keys(rest).length > 0) {
+      const restAt = new Date().toISOString();
+      const { data: restRow, error: restErr } = await sb
+        .from("community_posts")
+        .update({ ...rest, updated_at: restAt })
+        .eq("id", postId)
+        .eq("updated_at", moderationExpected)
+        .select("id, updated_at")
+        .maybeSingle();
+      if (restErr) return { status: 500, body: { ok: false, error: "update_failed" } };
+      if (!restRow) {
+        const fresh = await loadPostRow(sb, postId);
+        return { status: 409, body: { ok: false, error: "conflict", post: fresh } };
+      }
+      moderationExpected = String((restRow as { updated_at?: string }).updated_at ?? restAt);
+    }
     const moderated = await moderateCommunityPostWithPromotions(sb, {
       postId,
       actorId: input.actorId,
       action: nextStatus === "deleted" ? "delete" : "hide",
       fault,
       reason: reason ?? "",
-      expectedUpdatedAt: String(before.updated_at ?? expected),
+      expectedUpdatedAt: moderationExpected,
     });
     if (!moderated.ok) {
+      // 상태 변경이 실패하면 먼저 저장한 칸을 원래 값·원래 버전으로 되돌린다 — 일부만 저장·감사 없이 남지 않게 (재감사 2026-12-03)
+      if (Object.keys(rest).length > 0 && moderationExpected !== String(before.updated_at ?? expected)) {
+        const beforeRow = before as unknown as Record<string, unknown>;
+        const revert: Record<string, unknown> = { updated_at: before.updated_at };
+        for (const k of Object.keys(rest)) if (k in beforeRow) revert[k] = beforeRow[k];
+        await sb.from("community_posts").update(revert).eq("id", postId).eq("updated_at", moderationExpected);
+      }
       if (moderated.error === "conflict") {
         const fresh = await loadPostRow(sb, postId);
         return { status: 409, body: { ok: false, error: "conflict", post: fresh } };
@@ -384,21 +412,7 @@ export async function applyCommunityPostAdminPatch(
         endReasonCode: nextStatus === "deleted" ? "post_deleted" : "post_hidden",
       }))
     );
-    // 상태 외 칸(신고 표시·본문 등)이 같이 왔으면 같은 글에 이어서 저장한다 (상태·처리 칸은 DB 함수가 이미 썼다).
-    const rest: Record<string, unknown> = { ...patch };
-    for (const k of ["status", "moderated_by", "moderated_at", "moderation_reason", "updated_at"]) delete rest[k];
-    if (Object.keys(rest).length > 0) {
-      const { data: restRow, error: restErr } = await sb
-        .from("community_posts")
-        .update({ ...rest, updated_at: new Date().toISOString() })
-        .eq("id", postId)
-        .select(COMMUNITY_POST_ADMIN_ROW_SELECT)
-        .maybeSingle();
-      if (restErr) return { status: 500, body: { ok: false, error: "update_failed" } };
-      updated = restRow;
-    } else {
-      updated = await loadPostRow(sb, postId);
-    }
+    updated = await loadPostRow(sb, postId);
     if (!updated) return { status: 404, body: { ok: false, error: "not_found" } };
   } else {
     const { data, error } = await sb

@@ -233,10 +233,12 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
 
   try {
     const sb = getSupabaseServer();
-    const { count } = await sb
+    const { count, error: countError } = await sb
       .from("community_posts")
       .select("id", { count: "exact", head: true })
       .eq("topic_id", tid);
+    // 개수 조회 실패를 0 으로 보고 지우지 않는다 (최종 점검 2026-12-03)
+    if (countError) return NextResponse.json({ ok: false, error: "count_failed" }, { status: 500 });
     if ((count ?? 0) > 0) {
       return NextResponse.json({ ok: false, error: "topic_has_posts", count }, { status: 409 });
     }
@@ -255,8 +257,11 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
         return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
       }
     } else {
-      const { error } = await sb.from("community_topics").delete().eq("id", tid);
+      const { data: deleted, error } = await sb.from("community_topics").delete().eq("id", tid).select("id");
       if (error) return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+      if (!Array.isArray(deleted) || deleted.length === 0) {
+        return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+      }
     }
     const audit = await appendCommunityAdminAudit(sb, req, {
       actorId: gate.userId,
