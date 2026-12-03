@@ -13,6 +13,7 @@ import { resetGuestAuthStateForTests } from "@/lib/auth/guest-auth-state";
 import {
   buildTradeMarketplaceEntryHref,
   consumeTradeMarketplaceEntryScopeVerification,
+  noteTradeMarketplaceEntryNavigation,
   peekTradeMarketplaceEntryScopeSync,
   resetTradeMarketplaceEntryScopeForTests,
 } from "@/lib/trade/location/trade-marketplace-entry-scope";
@@ -99,12 +100,36 @@ describe("진입 동네 — 동네 확인과 같은 규칙, 요청 없음", () =
     expect(peekTradeMarketplaceEntryScopeSync()).toBeNull();
   });
 
-  it("진입 주소로 내보낸 동네는 동네 확인이 1회만 다시 확인한다", () => {
+  it("진입 주소로 실제 이동한 동네만 동네 확인이 1회 다시 확인한다", () => {
+    seedMember(PASAY_MASTER);
+    const href = buildTradeMarketplaceEntryHref();
+    const scope = peekTradeMarketplaceEntryScopeSync()!;
+    noteTradeMarketplaceEntryNavigation(href);
+    expect(consumeTradeMarketplaceEntryScopeVerification(scope)).toBe(true);
+    expect(consumeTradeMarketplaceEntryScopeVerification(scope)).toBe(false);
+  });
+
+  it("링크 주소 계산(렌더)만 하고 이동하지 않았으면 확인 대상이 아니다 — 나중에 사용자가 고른 같은 동네를 바꾸지 않음 (재감사)", () => {
     seedMember(PASAY_MASTER);
     buildTradeMarketplaceEntryHref();
+    expect(consumeTradeMarketplaceEntryScopeVerification(peekTradeMarketplaceEntryScopeSync()!)).toBe(false);
+  });
+
+  it("기본 진입 주소가 아닌 이동(검색·정렬 붙은 목록 주소)은 기록하지 않는다", () => {
+    seedMember(PASAY_MASTER);
+    noteTradeMarketplaceEntryNavigation(`${buildTradeMarketplaceEntryHref()}&sort=popular`);
+    expect(consumeTradeMarketplaceEntryScopeVerification(peekTradeMarketplaceEntryScopeSync()!)).toBe(false);
+  });
+
+  it("다음 마켓 화면이 다른 동네로 열리면 기록은 지워진다 · 로그아웃(주소록 비움) 때도 지워진다", () => {
+    seedMember(PASAY_MASTER);
     const scope = peekTradeMarketplaceEntryScopeSync()!;
+    noteTradeMarketplaceEntryNavigation(buildTradeMarketplaceEntryHref());
     expect(consumeTradeMarketplaceEntryScopeVerification({ mode: "all" })).toBe(false);
-    expect(consumeTradeMarketplaceEntryScopeVerification(scope)).toBe(true);
+    expect(consumeTradeMarketplaceEntryScopeVerification(scope)).toBe(false);
+    noteTradeMarketplaceEntryNavigation(buildTradeMarketplaceEntryHref());
+    invalidateAddressDefaultsSnapshotCache();
+    seedMember(PASAY_MASTER);
     expect(consumeTradeMarketplaceEntryScopeVerification(scope)).toBe(false);
   });
 });

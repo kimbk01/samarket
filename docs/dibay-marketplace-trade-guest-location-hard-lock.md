@@ -118,7 +118,10 @@ ENTRY HREF (lounge bottom tab · lounge 2nd menu · home service tile · trade-d
   null  → /market (unchanged: UNSET → hydrate decides)
 
 HYDRATE STAYS THE AUTHORITY:
-  entry scope arrives as a city/all URL → hydrate verifies ONCE (consumeTradeMarketplaceEntryScopeVerification)
+  recorded ONLY at the moment of navigating to the exact default entry href (noteTradeMarketplaceEntryNavigation:
+    bottom-nav route commit · goLoungeService · home service tile) — never while rendering a link href;
+    cleared when the next /market hydrate reads it (same or not) and when address-defaults is invalidated
+  that market screen → hydrate verifies ONCE (consumeTradeMarketplaceEntryScopeVerification)
   through runSharedMarketplaceLocationHydrate (same address SSOT):
     same   → save LOC-PREVIEW city (member CITY) / forget it (ALL)
     differs (e.g. address changed on another device) → router.replace to the confirmed scope
@@ -127,7 +130,8 @@ HYDRATE STAYS THE AUTHORITY:
 
 - Why: cold LOUNGE tap went to bare `/market`, then hydrate replaced to the city it already knew → 2nd RSC + 2nd commit + photos 0.4s later (device trace 2026-12-03 20:53, audit §1·A1). Address snapshot TTL is 20s, so after 20s the old path also waited on an address request.
 - Authority: `lib/trade/location/trade-marketplace-entry-scope.ts` (entry rule, uses the same hydrate SSOT functions) · `use-trade-marketplace-location-hydrate.ts` (verify + save + correct) · `lib/lounge/lounge-service-nav.ts` `loungeServiceEntryHref("trade")` · `lib/main-menu/main-bottom-nav-tab-emphasis.ts`.
-- DO NOT: build an entry `location=` from any other source (device-saved LOC-PREVIEW city, session draft, profile region) · skip the one-time verify · issue a request inside the entry rule.
+- DO NOT: record the verification at link-render time (a later user-picked identical city would be overridden) ·
+  build an entry `location=` from any other source (device-saved LOC-PREVIEW city, session draft, profile region) · skip the one-time verify · issue a request inside the entry rule.
 
 ## Verification
 

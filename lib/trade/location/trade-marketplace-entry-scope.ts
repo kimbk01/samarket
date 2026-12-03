@@ -61,26 +61,50 @@ export function peekTradeMarketplaceEntryScopeSync(): TradeMarketplaceEntryScope
   return beforeMaster?.mode === "all" ? { mode: "all" } : null;
 }
 
-/** 진입 주소로 내보낸 동네 — 그 화면이 열리면 동네 확인이 1회 다시 확인한다 */
+/**
+ * 진입 주소로 **실제 이동한** 동네 — 그 화면이 열리면 동네 확인이 1회 다시 확인한다.
+ * 링크 주소 계산(렌더)이 아니라 이동하는 순간(`noteTradeMarketplaceEntryNavigation`)에만 기록한다 — 재감사 2026-12-03:
+ * 렌더 때 기록하면 나중에 사용자가 직접 고른 같은 동네가 확인 대상이 되어 다른 동네로 바뀔 수 있었다.
+ * 다음 마켓 화면의 동네 확인이 한 번 읽으면(같든 다르든) 지운다 · 주소록이 비워지면(로그아웃 등) 지운다.
+ */
 let issuedEntryScope: TradeMarketplaceEntryScope | null = null;
+let issuedClearSubscribed = false;
 
-/** 마켓 기본 진입 주소(`/market?location=…`) — 모르면 `/market` */
+function ensureIssuedClearOnAddressReset(): void {
+  if (issuedClearSubscribed || typeof window === "undefined") return;
+  issuedClearSubscribed = true;
+  subscribeAddressDefaultsSnapshot(() => {
+    if (!peekAddressDefaultsSnapshotAnyAge()) issuedEntryScope = null;
+  });
+}
+
+/** 마켓 기본 진입 주소(`/market?location=…`) — 모르면 `/market`. 계산만(기록 없음) */
 export function buildTradeMarketplaceEntryHref(): string {
   const scope = peekTradeMarketplaceEntryScopeSync();
   if (!scope) return "/market";
-  issuedEntryScope = scope;
   return buildTradeLocationHref("/market", "", scope);
 }
 
 /**
- * 동네 확인 전용 — 지금 주소 동네가 진입 주소로 내보낸 값이면 true 를 1회 돌려준다(다시 확인 필요).
+ * 이동하는 순간 호출 — 이동 주소가 지금 진입 규칙으로 만든 기본 진입 주소와 같으면 확인 대상으로 기록한다.
+ * (이번 실행에 본 목록 주소·검색·카테고리 등 다른 주소면 기록하지 않음)
+ */
+export function noteTradeMarketplaceEntryNavigation(href: string): void {
+  const scope = peekTradeMarketplaceEntryScopeSync();
+  if (!scope) return;
+  if ((href ?? "").trim() !== buildTradeLocationHref("/market", "", scope)) return;
+  ensureIssuedClearOnAddressReset();
+  issuedEntryScope = scope;
+}
+
+/**
+ * 동네 확인 전용 — 기록이 있으면 1회 읽고 지운다. 지금 주소 동네가 그 기록과 같으면 true(다시 확인 필요).
  */
 export function consumeTradeMarketplaceEntryScopeVerification(scope: TradeLocationScope): boolean {
   const issued = issuedEntryScope;
   if (!issued) return false;
-  if (!tradeLocationScopeEquals(issued, scope)) return false;
   issuedEntryScope = null;
-  return true;
+  return tradeLocationScopeEquals(issued, scope);
 }
 
 /** 시험 전용 */

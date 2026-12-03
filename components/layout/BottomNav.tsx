@@ -101,7 +101,7 @@ import {
   resolveMainBottomNavTabTapHref,
   type MainBottomNavTabEmphasisKind,
 } from "@/lib/main-menu/main-bottom-nav-tab-emphasis";
-import { shouldPrefetchMainBottomNavTabLink } from "@/lib/main-menu/main-bottom-nav-link-prefetch-eligibility";
+import { shouldPrefetchMainBottomNavHref } from "@/lib/main-menu/main-bottom-nav-link-prefetch-eligibility";
 import { useTradeMarketplaceEntryScopeInputsKey } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { useLaunchDestinationPending } from "@/lib/startup/launch-push-destination-pending";
 import { useHtmlShellFlagsSync } from "@/lib/layout/use-html-shell-flags-sync";
@@ -290,7 +290,10 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
     () => (shellHydrated ? resolveMainBottomNavSecondaryRailKind(pathname, searchParams) : undefined),
     [pathname, searchParams, shellHydrated]
   );
-  /** 지금 경로 기준 활성 — 링크 미리받기 판정 전용(선택 표시 `isActive` 는 누름 순간 바뀜, 감사 2026-12-03 A2) */
+  /**
+   * 지금 경로 기준 활성 — 링크 미리받기 판정 전용. 선택 표시(`isActive`)는 누름 순간 바뀌어, 떠나는 탭(홈)이 누름 순간
+   * 미리받기로 바뀌며 이동 중에 /home 을 2건 받았다(감사 2026-12-03 A2). 경로가 바뀐 뒤(이동이 끝난 뒤)에는 예전처럼 미리 받는다.
+   */
   const routeActive = isMainBottomNavDisplayTabActive(pathname, tab, { searchParams, secondaryRail });
   const isActive = showingTabId != null ? tab.id === showingTabId : routeActive;
   const iconSize = tab.iconSizeClass ?? BOTTOM_NAV_THEME.iconSizeClass;
@@ -359,7 +362,7 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
   return (
     <Link
       href={effectiveHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavTabLink(effectiveHref, routeActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, routeActive)}
       replace
       scroll={false}
       className={className}
@@ -456,7 +459,7 @@ const BottomNavTabDeliveryCart = memo(function BottomNavTabDeliveryCart({
   return (
     <Link
       href={effectiveHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavTabLink(effectiveHref, routeActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, routeActive)}
       replace
       scroll={false}
       className={className}
@@ -590,7 +593,7 @@ const BottomNavTabStores = memo(function BottomNavTabStores({
   return (
     <Link
       href={storesTabHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavTabLink(storesTabHref, routeActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(storesTabHref, routeActive)}
       replace
       scroll={false}
       className={className}

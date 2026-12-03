@@ -59,7 +59,12 @@ export function prewarmBottomNavTapTargetClientCache(
   }
 
   if (path === "/market" || path.startsWith("/market/")) {
-    /** 주소 쿼리(location·lgu 등) 그대로 — 예전에는 쿼리를 떼서 늘 「동네 없음」으로 끝나 미리 받기가 한 번도 돌지 않았다(감사 2026-12-03 A3) */
+    /**
+     * 주소 쿼리(location·lgu 등) 그대로 — 예전에는 쿼리를 떼서 늘 「동네 없음」으로 끝나 미리 받기가 한 번도 돌지 않았다(감사 2026-12-03 A3).
+     * 누르기 시작(손 댐)만으로는 받지 않는다 — 바 위에서 시작한 스크롤처럼 이동하지 않는 손 댐에 목록 요청이 새로 생기지 않게(재감사).
+     * 이동이 확정된 뒤(route_commit 등) 목록 화면과 같은 요청 키로 한 번(단일 비행 합류).
+     */
+    if (source === "pointer_intent") return;
     void import("@/lib/main-menu/bottom-nav-tap-prewarm-trade").then((m) =>
       m.prewarmBottomNavMarketTab(href.trim())
     );

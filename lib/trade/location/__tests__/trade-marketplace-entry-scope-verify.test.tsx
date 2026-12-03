@@ -49,6 +49,7 @@ import {
 } from "@/lib/addresses/fetch-address-defaults-client";
 import {
   buildTradeMarketplaceEntryHref,
+  noteTradeMarketplaceEntryNavigation,
   resetTradeMarketplaceEntryScopeForTests,
 } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { useTradeMarketplaceLocationHydrate } from "@/lib/trade/location/use-trade-marketplace-location-hydrate";
@@ -123,6 +124,7 @@ describe("진입 주소 1회 확인", () => {
   it("같은 동네 → 두 번째 이동 없음 · 미리 보기 동네 저장 (고치기 전: 동네 없는 주소 → 같은 동네로 다시 이동)", async () => {
     seedAddressDefaultsSnapshotCache({ ok: true, status: 200, defaults: { master: PASAY_MASTER } as never, neighborhoodFromLife: null });
     const href = buildTradeMarketplaceEntryHref();
+    noteTradeMarketplaceEntryNavigation(href);
     // 주소록 TTL 이 지나 확인이 서버에서 다시 받는 경우와 같게
     invalidateAddressDefaultsSnapshotCacheKeepEntry();
     await mountAt(href.split("?")[1] ?? "");
@@ -133,6 +135,7 @@ describe("진입 주소 1회 확인", () => {
   it("다른 기기에서 주소가 바뀌었으면 확정 동네로 바로잡는다", async () => {
     seedAddressDefaultsSnapshotCache({ ok: true, status: 200, defaults: { master: PASAY_MASTER } as never, neighborhoodFromLife: null });
     const href = buildTradeMarketplaceEntryHref();
+    noteTradeMarketplaceEntryNavigation(href);
     invalidateAddressDefaultsSnapshotCacheKeepEntry();
     serverMaster = MANILA_MASTER;
     await mountAt(href.split("?")[1] ?? "");

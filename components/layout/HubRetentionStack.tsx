@@ -27,7 +27,6 @@ import {
   resolveHubRetentionId,
   type HubRetentionId,
   recordHubRetentionSnapshot,
-  noteHubRetentionHeldEntries,
   resolveHubRetentionViewerKey,
   type HubRetentionState,
 } from "@/lib/layout/hub-retention-state";
@@ -132,8 +131,6 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
     sameAddress: sameRouterAddress,
   });
   if (next !== state) setState(next);
-  /** 하단 탭 링크 미리받기 판정용 — 보관대가 든 허브 목록(렌더 중 기록, 감사 2026-12-03 A2) */
-  noteHubRetentionHeldEntries(instanceId, next.entries.map((e) => e.id));
 
   const currentRetained: HubRetentionId | null =
     hubId && HUB_RETENTION_HUB_IDS.has(hubId) ? hubId : null;

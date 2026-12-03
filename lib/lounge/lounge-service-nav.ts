@@ -1,7 +1,10 @@
 import { resolveCommunityBottomNavEntryHref } from "@/lib/community/community-hub-state";
 import { isCommunityHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
 import { peekTradeListReturnHref } from "@/lib/trade/location/trade-list-return-href";
-import { buildTradeMarketplaceEntryHref } from "@/lib/trade/location/trade-marketplace-entry-scope";
+import {
+  buildTradeMarketplaceEntryHref,
+  noteTradeMarketplaceEntryNavigation,
+} from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { setMainShellPushAxisIntent } from "@/lib/navigation/main-shell-push-axis-intent-ref";
 import type { MainShellRoutePushAxis } from "@/components/route-transition/route-transition-config";
 
@@ -87,6 +90,7 @@ export function goLoungeService(
   href: string = loungeServiceEntryHref(to)
 ): string {
   setMainShellPushAxisIntent(loungeServiceAxis(from, to), pathOnly(href));
+  noteTradeMarketplaceEntryNavigation(href);
   router.replace(href);
   return href;
 }

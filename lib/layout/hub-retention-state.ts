@@ -148,27 +148,6 @@ export function recordHubRetentionSnapshot(
 
 export function forgetHubRetentionInstance(instanceId: number): void {
   retainedByInstance.delete(instanceId);
-  heldEntriesByInstance.delete(instanceId);
-}
-
-/**
- * 보관대가 지금 들고 있는 허브(보이는 칸 포함) — 하단 탭 링크 미리받기 판정용.
- * 보관된 허브는 누르는 순간 보관 화면이 바로 보이므로 탭 링크가 그 주소를 미리 받을 필요가 없다
- * (감사 2026-12-03 A2: 떠나는 홈 탭이 누름 순간 /home 을 2건 미리 받던 결함).
- * 렌더 중 기록(같은 값이면 그대로) — 계정이 바뀌어 보관 목록이 비면 같이 비워진다.
- */
-const heldEntriesByInstance = new Map<number, ReadonlySet<HubRetentionId>>();
-
-export function noteHubRetentionHeldEntries(instanceId: number, ids: ReadonlyArray<HubRetentionId>): void {
-  heldEntriesByInstance.set(instanceId, new Set(ids));
-}
-
-export function isHubRetentionEntryHeld(hubId: HubRetentionId | null): boolean {
-  if (!hubId) return false;
-  for (const held of heldEntriesByInstance.values()) {
-    if (held.has(hubId)) return true;
-  }
-  return false;
 }
 
 /** 이 허브가 보관 중이고 숨긴 지 `maxAgeMs` 안·같은 데이터 세대면 true */
