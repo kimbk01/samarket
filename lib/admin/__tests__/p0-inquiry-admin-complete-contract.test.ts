@@ -51,7 +51,7 @@ describe("P0-C AdminOps bridge inquiry wiring (T4/T6)", () => {
     const provider = read("components/admin/store-points/AdminStorePointPendingProvider.tsx");
     expect(provider).toContain('table: "member_admin_note_threads"');
     expect(provider).toContain('table: "platform_admin_inquiries"');
-    expect(provider).toContain("ingestAdminRowSound");
+    expect(provider).toContain("ingestAdminOpsSound"); // 2026-12-03 감사 SD1~SD10 관리자 전용 판정
     expect(provider).toContain("resolveAdminMemberCareInquiryHref");
     expect(provider).toContain("resolveAdminPlatformInquiryHref");
     expect(provider).toContain('startedBy === "member"');

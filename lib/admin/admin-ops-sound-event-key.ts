@@ -19,7 +19,7 @@ const SOURCE_TABLE_TO_EVENT_KEY: Readonly<Record<string, string>> = {
   store_point_charge_requests: "settlement_charge_requested",
   // No distinct Admin UI event_key today — intentional fallback:
   // stores, feed_ad_requests, member_admin_note_threads, platform_admin_inquiries,
-  // delivery_operation_alert_events, inquiry_threads, store_orders,
+  // delivery_operation_alert_events,
   // support_messages (Phase 3 A1 — customer PUBLIC message; uses admin_ops_received)
 };
 
@@ -44,8 +44,11 @@ export const ADMIN_OPS_SOUND_FALLBACK_SOURCES = [
   "member_admin_note_threads",
   "platform_admin_inquiries",
   "delivery_operation_alert_events",
-  "inquiry_threads",
-  "store_orders",
   "support_messages",
   "business_cash_charge_requests",
 ] as const;
+
+/** 관리자 운영 알림이 쓰는 소리 키 전부 — 잠금이 풀린 뒤 미리 디코드할 대상(`AdminOpsSoundBanner`). */
+export const ADMIN_OPS_SOUND_EVENT_KEYS: readonly string[] = [
+  ...new Set([...Object.values(SOURCE_TABLE_TO_EVENT_KEY), ADMIN_OPS_SOUND_EVENT_FALLBACK]),
+];

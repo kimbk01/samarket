@@ -134,6 +134,10 @@ export const adminNotifS1SoundsMessages = {
     admin_notif_snd_store_card:
       "매장 사장님 알림음(신규 주문·배달채팅 등)은 「알림 › 알림음 › 매장 사장님」에서 바꿉니다.",
     admin_notif_snd_store_card_link: "알림음 열기 →",
+    // 관리자 운영 알림음 「알림음 켜기」 띠 (감사 SD4·SD9 · docs/audit/admin-full-audit-2026-12-03.md §5-1)
+    admin_sound_blocked_banner: "이 브라우저에서 알림음이 막혀 있어요. 긴급 배달 경고를 들으려면 한 번 눌러 주세요.",
+    admin_sound_enable_cta: "알림음 켜기",
+    admin_sound_enable_failed: "알림음을 켜지 못했어요. 브라우저나 기기의 소리 설정을 확인해 주세요.",
   },
   en: {
     admin_notif_snd_desc:
@@ -262,5 +266,8 @@ export const adminNotifS1SoundsMessages = {
     admin_notif_snd_store_card:
       "Change store owner sounds (new orders, delivery chat, etc.) in Notifications › Sounds › Store owners.",
     admin_notif_snd_store_card_link: "Open sounds →",
+    admin_sound_blocked_banner: "Alert sounds are blocked in this browser. Tap once to hear urgent delivery alerts.",
+    admin_sound_enable_cta: "Turn on sounds",
+    admin_sound_enable_failed: "Couldn't turn on sounds. Check the sound settings on your browser or device.",
   },
 } as const;

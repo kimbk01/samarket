@@ -47,7 +47,8 @@ describe("Admin Action Queue SSOT contract", () => {
   it("admin RT provider wakes on delivery alerts", () => {
     const provider = read("components/admin/store-points/AdminStorePointPendingProvider.tsx");
     expect(provider).toContain("delivery_operation_alert_events");
-    expect(provider).toContain("ingestAdminRowSound");
-    expect(provider).not.toMatch(/setAdminBellCount\([\s\S]{0,120}ingestAdminRowSound/);
+    // 2026-12-03 감사 SD1~SD10: 관리자 운영 알림음은 관리자 전용 판정(ingestAdminOpsSound)
+    expect(provider).toContain("ingestAdminOpsSound");
+    expect(provider).not.toMatch(/setAdminBellCount\([\s\S]{0,120}ingestAdminOpsSound/);
   });
 });

@@ -16,7 +16,8 @@
  * HARD LOCK:
  *   Badge digits come only from /api/admin/admin-bell (Action Queue).
  *   Sound must not invent badge counts.
- *   One INSERT → one ingestAdminRowSound (canonical rowId dedupe).
+ *   One INSERT → one ingestAdminOpsSound (canonical rowId dedupe · 관리자 전용 판정 — 감사 SD1~SD10 2026-12-03).
+ *   Realtime channel = 관리자 담당 탭 1개만, 다른 탭은 BroadcastChannel 중계로 받는다(SD13).
  *   Future report/store-apply subscribe here — do not add page RT.
  */
 
@@ -71,7 +72,18 @@ import {
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { KASAMA_NOTIFICATIONS_UPDATED } from "@/lib/notifications/notification-events";
 import { traceAdminSound } from "@/lib/notifications/admin-notification-sound-trace";
-import { ingestAdminRowSound } from "@/lib/notifications/notification-sound-decision";
+import { ingestAdminOpsSound, runAsRelayedAdminOpsSignal } from "@/lib/admin/sound/admin-ops-sound-runtime";
+import {
+  isAdminOpsLeaderNow,
+  subscribeAdminOpsLeader,
+  yieldAdminOpsLeader,
+} from "@/lib/admin/sound/admin-ops-sound-leader";
+import {
+  createOpsStatusTracker,
+  openAdminOpsRelay,
+  opsRowStatus,
+} from "@/lib/admin/sound/admin-ops-realtime-relay";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { ADMIN_ME_SNAPSHOT_READY_EVENT, fetchAdminMeSnapshot } from "@/lib/admin-auth/admin-me-context";
 import {
@@ -167,6 +179,17 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   const [pendingCount, setPendingCount] = useState(0);
   /** 최종 감사 D3: 권한 조회 실패로 고객센터 구독을 빼고 붙었을 때, 권한을 읽으면 +1 → 공통 구독을 다시 붙인다 */
   const [realtimeMeRetryTick, setRealtimeMeRetryTick] = useState(0);
+  /**
+   * 감사 SD13 (2026-12-03) — 이 탭이 관리자 운영 담당인가. 담당 탭만 실시간 채널을 열고 다른 탭에 중계한다.
+   * null = 아직 판정 전 — 판정을 받기 전에는 실시간 효과를 돌리지 않는다(첫 화면에서 중계 쪽으로 한 번 돌고 숫자를 1번 더 읽는 일 없게 · 재감사 5).
+   * 잠금이 없는 브라우저는 바로 담당.
+   */
+  const [opsLeader, setOpsLeader] = useState<boolean | null>(null);
+  /** 재감사 8 — 담당 탭의 실시간 인증이 실패하면 10초 뒤 다시 시도(최대 3번). 모든 탭이 담당 탭 하나에 기대므로. */
+  const authRetryCountRef = useRef(0);
+  /** 담당이 아니었다가 담당이 된 탭 — 넘겨받는 사이 놓친 신호가 있을 수 있어 구독 직후 숫자를 1번 다시 읽는다 */
+  const wasOpsFollowerRef = useRef(false);
+  useEffect(() => subscribeAdminOpsLeader(setOpsLeader), []);
   const [cashChargePendingCount, setCashChargePendingCount] = useState(0);
   const [userChargePendingCount, setUserChargePendingCount] = useState(0);
   const [feedAdPendingCount, setFeedAdPendingCount] = useState(0);
@@ -239,7 +262,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       // Eligible event already selected by caller; preference only suppresses sound.
       if (!allowAdminOpsSoundAfterPreference(true, adminOpsPreferences)) return;
       if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
-      ingestAdminRowSound(input);
+      ingestAdminOpsSound({ sourceTable: input.sourceTable, canonicalEventId: input.rowId });
     },
     [adminOpsPreferences]
   );
@@ -249,6 +272,8 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       eventType: "INSERT" | "UPDATE";
       sourceTable: string;
       rowId: string;
+      /** 다시 대기로 돌아온 UPDATE 는 `${id}:reopen:${n}` (SD10) — 없으면 rowId */
+      canonicalEventId?: string;
       createdAt?: string | null;
       oldRow?: Record<string, unknown> | null;
       newRow?: Record<string, unknown> | null;
@@ -263,10 +288,9 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         return;
       }
       if (isBeforeShellMount(input.createdAt, shellMountedAtRef.current)) return;
-      ingestAdminRowSound({
+      ingestAdminOpsSound({
         sourceTable: input.sourceTable,
-        rowId: input.rowId,
-        createdAt: input.createdAt ?? undefined,
+        canonicalEventId: input.canonicalEventId ?? input.rowId,
       });
     },
     [adminOpsPreferences]
@@ -607,7 +631,12 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
        * (예전 「처리 0.8초 뒤 한 번 더 읽기」가 막으려던 것. 그 읽기는 5초 응답 캐시에 막혀 동작하지 않았다).
        */
       if (!bellLatestGateRef.current!.accept(seq)) return;
-      if (withInbox) publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json.inbox ?? null, resOk && json.ok === true));
+      if (withInbox) {
+        const inboxFetchOk = resOk && json.ok === true && Boolean(json.inbox?.ok);
+        publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json.inbox ?? null, resOk && json.ok === true), Date.now(), {
+          fetchOk: inboxFetchOk,
+        });
+      }
       if (!resOk || !json.ok) {
         // Keep last good values but mark them stale — never silently present them as current.
         setQueueLoadState("error");
@@ -798,6 +827,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
   rtHandlersRef.current = rtHandlers;
 
   useEffect(() => {
+    if (opsLeader === null) return;
     const sb = getSupabaseClient();
     if (!sb) {
       traceAdminSound("RT_CLIENT", { ok: false, reason: "no_supabase_client" });
@@ -820,6 +850,41 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     let cancelled = false;
     let channel: ReturnType<typeof sb.channel> | null = null;
     let removeMeReadyListener: (() => void) | null = null;
+    /** SD13 — 담당 탭은 채널을 열고 받은 신호를 중계, 다른 탭은 중계만 받는다(같은 처리 함수). */
+    const leaderMode = opsLeader;
+    const regainedLeadership = leaderMode && wasOpsFollowerRef.current;
+    if (!leaderMode) wasOpsFollowerRef.current = true;
+    const relay = openAdminOpsRelay();
+    let offRelay: (() => void) | null = null;
+    const routes = new Map<string, (payload: never) => void>();
+    /**
+     * 채널 대리 — `.on(…)` 으로 붙이는 처리 함수를 키(표:이벤트)로 등록한다.
+     * 담당 탭: 진짜 채널에 붙이고, 받은 신호를 처리하면서 다른 탭에 중계한다.
+     * 담당이 아닌 탭: 진짜 채널 없이 등록만(연결 없음) — 중계로 받은 신호를 같은 처리 함수로 넘긴다.
+     */
+    type LooseOn = (type: string, filter: { event?: string; table?: string }, cb: (payload: unknown) => void) => unknown;
+    const relayChannel = (base: RealtimeChannel | null): RealtimeChannel => {
+      const proxy = {
+        on(type: string, filter: { event?: string; table?: string }, cb: (payload: unknown) => void) {
+          const key = `${filter.table ?? ""}:${filter.event ?? ""}`;
+          routes.set(key, cb as (payload: never) => void);
+          if (base) {
+            (base.on as unknown as LooseOn).call(base, type, filter, (payload: unknown) => {
+              relay.post(key, payload, isAdminOpsLeaderNow());
+              cb(payload);
+            });
+          }
+          return proxy;
+        },
+        subscribe(callback: (status: string) => void) {
+          if (!base) throw new Error("admin_ops_relay_follower_subscribe");
+          return base.subscribe(callback);
+        },
+      };
+      return proxy as unknown as RealtimeChannel;
+    };
+    /** SD10·SD12 — 신고·매장 행의 마지막 상태(실시간 UPDATE 의 이전 행엔 id 만 옴, 운영 DB REPLICA IDENTITY DEFAULT) */
+    const opsStatus = createOpsStatusTracker();
 
     const scheduleRefresh = () => {
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
@@ -856,6 +921,24 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
     const rowAsRecord = (value: unknown): Record<string, unknown> | null =>
       value && typeof value === "object" ? (value as Record<string, unknown>) : null;
 
+    const markReportOpsAlert = (
+      sourceTable: "reports" | "store_reports" | "community_reports" | "stores",
+      rowId: string,
+      newRow: Record<string, unknown> | null
+    ) => {
+      if (sourceTable === "reports") {
+        markTradeReportAlert(rowId);
+      } else if (sourceTable === "community_reports") {
+        markCommunityReportAlert(rowId);
+      } else if (sourceTable === "store_reports") {
+        markStoreReportAlert(rowId);
+      } else if (sourceTable === "stores") {
+        markStoreApplicationAlert(rowId, {
+          storeName: typeof newRow?.store_name === "string" ? newRow.store_name : null,
+        });
+      }
+    };
+
     const handleReportOpsChange = (
       sourceTable: "reports" | "store_reports" | "community_reports" | "stores",
       payload: { eventType?: string; new?: unknown; old?: unknown }
@@ -864,8 +947,12 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       const newRow = rowAsRecord(payload.new);
       const oldRow = rowAsRecord(payload.old);
       const rowId = String(newRow?.id ?? oldRow?.id ?? "").trim();
-      if (eventType === "INSERT" && rowId) {
+      const status = opsRowStatus(newRow);
+      const statusKey = `${sourceTable}:${rowId}`;
+      if (eventType === "INSERT") {
+        if (rowId) opsStatus.seen(statusKey, status);
         if (
+          rowId &&
           shouldPlayAdminOpsSound({
             eventType: "INSERT",
             sourceTable,
@@ -881,30 +968,57 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
             newRow,
             oldRow,
           });
-          if (sourceTable === "reports") {
-            markTradeReportAlert(rowId);
-          } else if (sourceTable === "community_reports") {
-            markCommunityReportAlert(rowId);
-          } else if (sourceTable === "store_reports") {
-            markStoreReportAlert(rowId);
-          } else if (sourceTable === "stores") {
-            markStoreApplicationAlert(rowId, {
-              storeName: typeof newRow?.store_name === "string" ? newRow.store_name : null,
-            });
-          }
+          markReportOpsAlert(sourceTable, rowId, newRow);
         }
+        scheduleRefresh();
+        return;
       }
+      if (!rowId) {
+        scheduleRefresh();
+        return;
+      }
+      const change = opsStatus.update(statusKey, status);
+      /** SD12 — 상태가 그대로면(다른 칸만 바뀜, 예: 매장 영업시간) 처리 대기 수를 다시 읽지 않는다 */
+      if (change.kind === "unchanged") return;
       scheduleRefresh();
+      if (change.kind !== "changed") return;
+      /** SD10 — 처리 끝남 → 다시 대기로 돌아오면 새 건처럼 소리·안내 */
+      const previousRow = { id: rowId, status: change.previous, approval_status: change.previous };
+      if (shouldPlayAdminOpsSound({ eventType: "UPDATE", sourceTable, oldRow: previousRow, newRow })) {
+        maybeIngestAdminOpsSound({
+          eventType: "UPDATE",
+          sourceTable,
+          rowId,
+          canonicalEventId: `${rowId}:reopen:${change.reopenSeq}`,
+          createdAt: null,
+          oldRow: previousRow,
+          newRow,
+        });
+        markReportOpsAlert(sourceTable, rowId, newRow);
+      }
     };
 
     void (async () => {
-      const authOk = await waitForSupabaseRealtimeAuth(sb);
+      /** 담당이 아닌 탭은 실시간에 붙지 않으므로 실시간 인증을 기다리지 않는다(중계만 받음) */
+      const authOk = leaderMode ? await waitForSupabaseRealtimeAuth(sb) : true;
       traceAdminSound("RT_AUTH", { authOk });
       if (cancelled) return;
       if (!authOk) {
         traceAdminSound("RT_SUBSCRIBE", { status: "NO_AUTH" });
+        if (authRetryCountRef.current < 3) {
+          authRetryCountRef.current += 1;
+          const retryTimer = window.setTimeout(() => {
+            if (!cancelled) setRealtimeMeRetryTick((n) => n + 1);
+          }, 10_000);
+          removeMeReadyListener = () => window.clearTimeout(retryTimer);
+        } else {
+          /** 재감사 8 — 끝내 실시간에 붙지 못한 담당은 담당을 내려놓아 다른 탭이 이어받게 한다 */
+          authRetryCountRef.current = 0;
+          yieldAdminOpsLeader();
+        }
         return;
       }
+      authRetryCountRef.current = 0;
 
       // 재감사 D6-d: 권한 조회가 한 번 실패해도 support 어드민이 그 세션 내내 토스트·실시간을 잃지 않게 1회 다시 묻는다(3초 뒤).
       let me = await fetchAdminMeSnapshot().catch(() => null);
@@ -930,8 +1044,9 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       const inboxRefresh = supportInboxRefreshRef.current;
       const inboxRowState = createAdminInboxRowStateCache();
 
-      const opsChannel = sb
-        .channel("admin-ops-realtime-bridge", messengerPrivateBroadcastChannelOptions())
+      const opsChannel = relayChannel(
+        leaderMode ? sb.channel("admin-ops-realtime-bridge", messengerPrivateBroadcastChannelOptions()) : null
+      )
         .on(
           "postgres_changes",
           { event: "*", schema: "public", table: "store_point_charge_requests" },
@@ -1268,11 +1383,24 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
               }
             )
         : opsChannel;
+      if (!leaderMode) {
+        offRelay = relay.listen((msg) => {
+          const route = routes.get(msg.key);
+          if (!route) return;
+          /** 재감사 B — 보낸 탭이 이미 담당이 아니었고(교대 순간) 이 탭이 지금 담당이면, 이 탭이 소리를 낸다 */
+          if (!msg.senderLeader && isAdminOpsLeaderNow()) route(msg.payload as never);
+          else runAsRelayedAdminOpsSignal(() => route(msg.payload as never));
+        });
+        traceAdminSound("RT_SUBSCRIBE", { status: "RELAY_FOLLOWER" });
+        return;
+      }
       channel = withSupport
         .subscribe((status) => {
           traceAdminSound("RT_SUBSCRIBE", { status });
           if (status === "SUBSCRIBED") {
             void syncSupabaseRealtimeAuthFromSession(sb);
+            /** 담당을 넘겨받은 탭 — 넘겨받는 사이 놓친 변경을 숫자에 반영 */
+            if (regainedLeadership) scheduleRefresh();
           }
         });
     })();
@@ -1284,9 +1412,11 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
       if (rtTimeoutRef.current) window.clearTimeout(rtTimeoutRef.current);
       // 받은 알림 다시 읽기 예약은 취소하지 않는다 — 구독을 다시 붙이는 사이 온 고객 글 알림 신호를 잃지 않게(창 이벤트 1번뿐)
       if (channel) void sb.removeChannel(channel);
+      offRelay?.();
+      relay.close();
     };
     // 감사 C-12 — 처리 함수는 ref 로 읽어 언어 전환·설정 변경에 구독을 다시 맺지 않는다 (refresh 는 고정 함수)
-  }, [refresh, realtimeMeRetryTick]);
+  }, [refresh, realtimeMeRetryTick, opsLeader]);
 
   const value = useMemo(
     () => ({

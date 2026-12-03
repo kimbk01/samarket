@@ -30,6 +30,8 @@
 | Occurrence PLAY/SKIP | `notification-sound-decision.ts` (GATE 2) |
 | Alert playback | `notification-sound-engine.ts` (`[sound-event]`) |
 | Tab leader / session horizon | `NotificationSoundLeaderBootstrap` + `ensureNotificationSoundRuntimeStarted` |
+| Admin ops sound (2026-12-03 감사 SD1~SD14) | `lib/admin/sound/*` — 담당 탭 `admin-ops-sound-leader`(Web Locks · 회원 담당과 분리, `/admin` 에서는 회원 담당 줄에 서지 않음) · 판정 `admin-ops-sound-runtime` · 재생 `admin-sound-player` |
+| Admin silent unlock | `admin-sound-player.unlockAdminSound` — AudioContext.resume 만(소리 없음·알림 파일 없음). running 이 돼야 풀림. 알림 파일 디코드는 풀린 뒤 따로(`prewarmAdminOpsSound`), 시험 소리는 「알림음 켜기」 버튼을 누를 때만 (`AdminOpsSoundBanner`) |
 
 ## Call graph (post-fix)
 
