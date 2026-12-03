@@ -25,7 +25,7 @@ import {
 } from "@/lib/launch-intro/os-release-owner";
 import { noteEntryReleased } from "@/lib/telemetry/entry-telemetry.client";
 import { getLaunchDestination } from "@/lib/launch-intro/startup-destination";
-import { isServerRenderedBodyPath } from "@/lib/layout/server-rendered-body-paths";
+import { isServerBodySplashReleasePath } from "@/lib/layout/server-rendered-body-paths";
 import {
   isLaunchPushHoldActive,
   mayReleaseLaunchSplashAt,
@@ -393,7 +393,7 @@ export function hasServerRenderedBody(doc: Document): boolean {
 export function releaseNativeSplashAtServerBodyFrame(): void {
   if (typeof window === "undefined" || typeof document === "undefined") return;
   if (nativeSplashBridgesDismissed || splashDismissAttempted) return;
-  if (!isServerRenderedBodyPath(window.location.pathname)) return;
+  if (!isServerBodySplashReleasePath(window.location.pathname)) return;
   if (getLaunchDestination().destination !== "community") return;
   /**
    * 방식 A (Owner 「방식 A」 2026-11-18 · docs/audit/app-entry-device-fail-root-cause-design-2026-11-17.md §14-2):
@@ -415,7 +415,7 @@ export function releaseNativeSplashAtServerBodyFrame(): void {
       requestAnimationFrame(tick);
       return;
     }
-    if (!isServerRenderedBodyPath(window.location.pathname) || !hasServerRenderedBody(document)) return;
+    if (!isServerBodySplashReleasePath(window.location.pathname) || !hasServerRenderedBody(document)) return;
     // 재설계 A: 알림 목적지가 있는 시작이면 홈 첫 그림에서 해제하지 않는다(동기 판단 — 기다림 없음).
     if (!mayReleaseLaunchSplashAt(window.location.pathname)) return;
     // 진입 감사 OS-2·OS-4: 직전 화면 복원·안전 진입으로 옮겨 갈 문서는 시작 주소에서 해제하지 않는다.
