@@ -29,11 +29,13 @@ import { ensureNotificationSoundSsotHydratedForServer } from "@/lib/notification
 import { enrichPushPayloadWithSoundSsotMeta } from "@/lib/push/dispatch/push-sound-ssot-enrichment";
 import {
   adminSilencedPushSoundMode,
+  adminSilencedPushSoundModeV2,
   pushSoundModeFromMeta,
   resolvePushSoundMode,
   strongerPushSoundMode,
   withPushSoundMode,
   type PushSoundMode,
+  type PushSoundModeV2,
 } from "@/lib/push/dispatch/push-sound-mode";
 import { isWebPushConfigured, sendWebPushToTarget } from "@/lib/push/dispatch/web-push-sender";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -351,7 +353,14 @@ export async function dispatchPushForUser(
   // 게이트를 먼저 거친 호출(skip_settings_gate · 관리자 캠페인·관리자 업무 알림)이 meta 로 넘긴 soundMode — 일반 알림만.
   if (!pushSoundMode && !callPush) pushSoundMode = pushSoundModeFromMeta(enrichedOut);
   // 3-1 (2026-12-03): 어드민 알림음 「소리 켜기」 끔 → 무음. 일반 알림만 — 통화 푸시 payload 는 바꾸지 않는다.
-  if (!callPush) pushSoundMode = strongerPushSoundMode(pushSoundMode, adminSilencedPushSoundMode(enrichedOut));
+  // 3-2: 어드민 끔으로만 무음이 됐으면 새 앱용 「소리 없음·진동 있음」(soundModeV2)도 싣는다(회원 설정 무음·진동 끔이면 없음).
+  let pushSoundModeV2: PushSoundModeV2 | null = null;
+  if (!callPush) {
+    const memberSoundMode = pushSoundMode;
+    const adminSoundMode = adminSilencedPushSoundMode(enrichedOut);
+    pushSoundMode = strongerPushSoundMode(memberSoundMode, adminSoundMode);
+    pushSoundModeV2 = adminSilencedPushSoundModeV2(memberSoundMode, adminSoundMode);
+  }
 
   const loadedTargets = preloaded
     ? preloaded.targets
@@ -556,7 +565,7 @@ export async function dispatchPushForUser(
 
     /** 2026-11-27 C2·C3 — 언어별 글자가 있으면 이 기기 앱 언어 글자로(제목·본문만, 이미 읽은 대상 행 값) */
     const targetOut = applyLocalizedPushAlert(
-      withPushSoundMode(enrichedOut, pushSoundMode),
+      withPushSoundMode(enrichedOut, pushSoundMode, pushSoundModeV2),
       target,
       targets,
       opts?.localized_alert
@@ -573,6 +582,7 @@ export async function dispatchPushForUser(
       ...(result.error_message ? { error: result.error_message } : {}),
       ...(deliveryAttempt ? { delivery_attempt: deliveryAttempt } : {}),
       ...(pushSoundMode ? { push_sound_mode: pushSoundMode } : {}),
+      ...(pushSoundModeV2 ? { push_sound_mode_v2: pushSoundModeV2 } : {}),
     };
 
     if (deliveryId) {

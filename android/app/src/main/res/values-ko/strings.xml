@@ -107,6 +107,10 @@
     <string name="dibay_notif_ch_silent_desc">알림음·진동을 끈 상태의 알림</string>
     <string name="dibay_notif_ch_novibrate_name">진동 없는 알림</string>
     <string name="dibay_notif_ch_novibrate_desc">진동을 끈 상태의 알림</string>
+    <string name="dibay_notif_ch_benefit_name">혜택·이벤트</string>
+    <string name="dibay_notif_ch_benefit_desc">혜택·쿠폰·이벤트 알림</string>
+    <string name="dibay_notif_ch_silent_vibrate_name">진동만 알림</string>
+    <string name="dibay_notif_ch_silent_vibrate_desc">알림음은 끄고 진동만 있는 알림</string>
     <string name="dibay_notif_ch_legacy_chat_desc">채팅 메시지 알림 (이전)</string>
     <string name="dibay_notif_ch_default_name">DIBAY 알림</string>
     <string name="dibay_notif_ch_default_desc">메시지 알림</string>

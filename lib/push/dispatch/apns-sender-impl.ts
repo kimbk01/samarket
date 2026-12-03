@@ -219,12 +219,20 @@ export function buildApnsAlertBody(input: {
   title: string;
   body: string;
   data: Record<string, unknown>;
+  /**
+   * 3-2 — 새 iOS 빌드의 일반 알림 맞춤 소리 파일(`dibay_n_<assetId>.caf`). 호출부(`sendApnsToTarget`)가 통화·구 빌드·
+   * 맞춤 파일 아님이면 넘기지 않는다 → 통화·부재중 alert 는 지금 그대로 "default".
+   */
+  customSoundFile?: string | null;
 }): Record<string, unknown> {
   const aps: Record<string, unknown> = {
     alert: { title: input.title, body: input.body },
   };
   // D-Q3: 일반 알림 알림음 끔(`soundMode` silent)만 소리를 뺀다. 통화·부재중 alert 는 soundMode 가 없어 그대로.
-  if (input.data.soundMode !== "silent") aps.sound = "default";
+  if (input.data.soundMode !== "silent") {
+    const customSoundFile = typeof input.customSoundFile === "string" ? input.customSoundFile.trim() : "";
+    aps.sound = customSoundFile || "default";
+  }
   const badge = apnsBadgeCount(input.data);
   if (badge != null) aps.badge = badge;
   const category = apnsCategory(input.data);
@@ -258,6 +266,8 @@ export async function sendApnsAlertImpl(input: {
   collapseId?: string | null;
   /** PUSH-02 — the token's APNs environment when known (user_devices.apns_environment). */
   apnsEnvironment?: ApnsEnvironment | null;
+  /** 3-2 — 일반 알림 맞춤 소리 파일(새 빌드만). 통화는 호출부가 넘기지 않는다. */
+  customSoundFile?: string | null;
 }): Promise<SendPushResult> {
   const topic = apnsTopic();
   if (!topic) {

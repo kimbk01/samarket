@@ -6,7 +6,13 @@ import {
 import { applyPushTransportEnvelope } from "@/lib/notifications/badge-authority-rebuild/push-routing-transport";
 import { buildCommunityPostNotificationPath } from "@/lib/notifications/community-post-notification-destination";
 import type { DispatchPushOptions } from "@/lib/push/dispatch/push-payload-types";
-import { isPushSoundMode, PUSH_SOUND_MODE_META_KEY } from "@/lib/push/dispatch/push-sound-mode";
+import {
+  isPushSoundMode,
+  isPushSoundModeV2,
+  PUSH_SOUND_MODE_META_KEY,
+  PUSH_SOUND_MODE_V2_META_KEY,
+} from "@/lib/push/dispatch/push-sound-mode";
+import { androidChannelIdV2ForEventKey } from "@/lib/notifications/notification-android-channel-v2";
 
 export type FcmPushType =
   | "incoming_call"
@@ -438,9 +444,16 @@ export function buildFcmDataFields(
   }
   // D-Q3: 일반 알림 알림음·진동 끔 → Android 무음/무진동 채널 · APNs aps.sound 생략. 통화 푸시에는 싣지 않는다.
   const pushSoundMode = meta ? meta[PUSH_SOUND_MODE_META_KEY] : null;
-  if (isPushSoundMode(pushSoundMode) && type !== "incoming_call" && !trimText(fields.call_push_kind)) {
+  const isCallWire = type === "incoming_call" || Boolean(trimText(fields.call_push_kind));
+  if (isPushSoundMode(pushSoundMode) && !isCallWire) {
     fields.soundMode = pushSoundMode;
+    // 3-2: 어드민 끔 무음의 새 앱용 보정(소리 없음·진동 있음). soundMode=silent 는 그대로 — 구 앱은 지금처럼 무음 채널.
+    const pushSoundModeV2 = meta ? meta[PUSH_SOUND_MODE_V2_META_KEY] : null;
+    if (pushSoundMode === "silent" && isPushSoundModeV2(pushSoundModeV2)) fields.soundModeV2 = pushSoundModeV2;
   }
+  // 3-2: 혜택·이벤트 전용 채널은 새 필드로만 — androidChannelId(구 앱이 읽는 값)는 그대로 둔다. 통화 푸시에는 싣지 않는다.
+  const androidChannelIdV2 = androidChannelId && !isCallWire ? androidChannelIdV2ForEventKey(eventKey) : null;
+  if (androidChannelIdV2) fields.androidChannelIdV2 = androidChannelIdV2;
 
   // Device local fail-closed identity — always present for recipient match after logout/A→B.
   // Does not replace transport envelope recipientMemberId (may be null for owner_c).

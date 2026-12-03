@@ -10,12 +10,17 @@
  * - 3단계 3-1 (2026-12-03): 관리자 「소리 켜기」 끔 → 서버가 `soundMode=silent` 로 발송(`dispatch-push-for-user` ·
  *   `adminSilencedPushSoundMode`) → Android 무음 채널(`dibay_msg_silent_v1` = 소리·진동 없음) · iPhone `aps.sound` 생략.
  *   예외: critical 관리자 업무 푸시는 필수 알림음(D-Q7) → 관리자 탭은 「긴급 업무는 소리」.
- * - iPhone 일반 알림(켜짐): `apns-sender-impl.ts` `aps.sound = "default"` — 항상 기본음.
+ * - iPhone 일반 알림(켜짐): `apns-sender-impl.ts` `aps.sound = "default"` — 설치된 앱(iOS 79 이하)은 항상 기본음.
+ * - 3-2 (다음 출시 빌드 — Android 진동 남는 무음·iPhone 맞춤 소리)는 아직 설치된 앱이 없어 이 칸에 넣지 않는다.
+ *   출시 뒤 실제 설치 버전에 맞춰 문구를 바꾼다(재감사 2026-12-03: 「최신 앱」 표시가 출시 전엔 사실이 아님).
  * - 통화: 웹 `call-feedback-sound.ts` (silent/꺼짐 → 무음, custom → 파일, default → 합성 벨) ·
  *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
  */
 import type { NotificationSoundDomain } from "@/lib/notifications/notification-sound-types";
-import { NOTIFICATION_ITEMS } from "@/lib/notifications/notification-item-registry";
+import {
+  BENEFIT_NOTIFICATION_ITEM_KEYS,
+  soundEventKeysOfItems,
+} from "@/lib/notifications/notification-android-channel-v2";
 
 export const ADMIN_SOUND_TABS = ["member", "owner", "admin", "call"] as const;
 export type AdminSoundTab = (typeof ADMIN_SOUND_TABS)[number];
@@ -42,7 +47,6 @@ export type AdminSoundEventLike = { domain: NotificationSoundDomain | string; au
  * 소리 키는 항목마다 1개 그대로(11-02 항목표 규칙 「항목마다 자기 소리 키, 공유 금지」) — 화면 묶음만 나눈다.
  * 묶음은 알림 항목표의 항목 키로 정하고, 소리 키는 그 항목의 soundEventKey 를 따른다(하드코딩한 소리 키 없음).
  */
-const BENEFIT_ITEM_KEYS: ReadonlySet<string> = new Set(["campaign_marketing"]);
 const SUPPORT_ITEM_KEYS: ReadonlySet<string> = new Set([
   "support_reply",
   "support_case_status",
@@ -51,13 +55,9 @@ const SUPPORT_ITEM_KEYS: ReadonlySet<string> = new Set([
   "chat_report_result",
   "chat_report_sanction",
 ]);
-function soundKeysOf(itemKeys: ReadonlySet<string>): ReadonlySet<string> {
-  return new Set(
-    NOTIFICATION_ITEMS.filter((i) => itemKeys.has(i.key) && i.soundEventKey).map((i) => String(i.soundEventKey))
-  );
-}
-const BENEFIT_SOUND_KEYS = soundKeysOf(BENEFIT_ITEM_KEYS);
-const SUPPORT_SOUND_KEYS = soundKeysOf(SUPPORT_ITEM_KEYS);
+// 혜택 묶음 = Android 「혜택·이벤트」 채널(3-2)과 같은 상수 — 화면 묶음과 휴대폰 채널이 어긋나지 않게 한 곳에서 정한다.
+const BENEFIT_SOUND_KEYS = soundEventKeysOfItems(BENEFIT_NOTIFICATION_ITEM_KEYS);
+const SUPPORT_SOUND_KEYS = soundEventKeysOfItems(SUPPORT_ITEM_KEYS);
 
 export function parseAdminSoundTab(raw: string | null | undefined): AdminSoundTab {
   const v = String(raw ?? "").trim().toLowerCase();

@@ -27,6 +27,8 @@ export type PushTarget = {
    * 알림 글자(제목·본문)를 기기마다 고를 때만 쓴다. web_push_subscriptions 행은 없음.
    */
   app_language?: AppLanguageCode | null;
+  /** 설치 앱 버전 `user_devices.app_version`(예 "1.3.1 (79)") — user_devices 행만. iPhone 맞춤 알림음 빌드 확인용. */
+  app_version?: string | null;
   /** Web Push VAPID keys (web_push only) */
   key_p256dh?: string;
   key_auth?: string;
