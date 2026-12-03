@@ -1,3 +1,4 @@
+import { GUEST_NOT_FOUND_REWRITE_PATH, isGuestNotFoundPath } from "@/lib/routing/app-route-roots";
 import { SEO_ROUTE_LANG_HEADER, seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient } from "@supabase/ssr";
@@ -241,6 +242,14 @@ export async function proxy(request: NextRequest) {
 
   if (shouldAllowUnauthenticatedHtmlRequest(pathname)) {
     return preventAuthPageCache(NextResponse.next());
+  }
+
+  /**
+   * 그런 화면이 없는 주소(첫 칸이 앱 라우트 목록에 없음) — 로그인으로 보내지 않고 Next 404 화면(검색 감사 S4).
+   * 예전엔 `/아무거나` 도 로그인(307)으로 보내 구글이 「가짜 404」로 봤다. 있는 회원 화면은 아래 그대로.
+   */
+  if (isGuestNotFoundPath(pathname)) {
+    return preventAuthPageCache(NextResponse.rewrite(new URL(GUEST_NOT_FOUND_REWRITE_PATH, request.url)));
   }
 
   const supabaseEnv = requireSupabaseEnv({ requireAnonKey: true });
