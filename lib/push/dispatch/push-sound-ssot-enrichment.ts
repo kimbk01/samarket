@@ -16,7 +16,11 @@ import {
   type NotificationSoundRowInput,
 } from "@/lib/notifications/notification-sound-event-key-from-row";
 import { isNotificationDomain } from "@/lib/notifications/notification-domains";
-import { resolveCallSoundPolicy } from "@/lib/notifications/call-sound-policy";
+import {
+  resolveCallSoundPolicy,
+  resolveIncomingCallRingVolume,
+  type ResolvedCallSoundPolicy,
+} from "@/lib/notifications/call-sound-policy";
 import { resolveNotificationSoundForEvent } from "@/lib/notifications/notification-sound-resolver";
 import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publish-notification-side-effect";
 import { resolveEventType, type DispatchPushOptions } from "@/lib/push/dispatch/push-payload-types";
@@ -48,6 +52,14 @@ function resolveCallKindFromMeta(meta: Record<string, unknown> | null): "voice" 
     trimText(meta?.callKind) ||
     trimText(meta?.media_type);
   return raw === "video" ? "video" : "voice";
+}
+
+/** 수신 통화 FCM `ringtone_volume` — 무음·레지스트리(어드민 데이터 없음)면 null(필드 생략). */
+export function incomingCallRingtoneVolumeForPush(
+  policy: Pick<ResolvedCallSoundPolicy, "mode" | "volume" | "volumeSource">
+): number | null {
+  if (policy.mode === "silent" || policy.volumeSource !== "admin") return null;
+  return resolveIncomingCallRingVolume(policy, null);
 }
 
 export function rowInputFromPushOut(
@@ -156,6 +168,14 @@ export function enrichPushPayloadWithSoundSsotMeta(
       // default — omit custom URL so native does not treat empty miss as ambiguous
       delete nextMeta.ringtone_url;
       delete nextMeta.ringtoneUrl;
+    }
+    // 4단계 B: 통화 수신만 — 어드민 SSOT 수신 벨 볼륨(0.2~1). 무음이거나 어드민 데이터가 없으면(레지스트리) 싣지 않는다
+    // → Android 1.0(지금 그대로). 구 앱은 모르는 필드라 무시.
+    const ringtoneVolume = incomingCallRingtoneVolumeForPush(policy);
+    if (ringtoneVolume != null) {
+      nextMeta.ringtone_volume = ringtoneVolume;
+    } else {
+      delete nextMeta.ringtone_volume;
     }
   } else {
     const existingRingtoneUrl = trimText(meta?.ringtone_url ?? meta?.ringtoneUrl);

@@ -15,6 +15,13 @@ import Foundation
  * - 앱 그룹·알림 확장·프로비저닝 변경 없음(앱 본체 Library 폴더).
  * - 구 iOS 앱에는 이 플러그인이 없어 웹 호출이 UNIMPLEMENTED → 웹이 조용히 끝낸다(기본음 그대로).
  *
+ * 4단계 C (2026-12-03, docs/audit/admin-notifications-stage4-call-ring-design-2026-12-03.md) — 통화 벨 전용 메서드
+ * `syncCallRingSounds({ entries })` 추가: 같은 받기·caf 변환으로 `Library/Sounds/dibay_c_<assetId>.caf` 를 둔다.
+ * - 대상은 `call_incoming_*` 만, 정리는 `dibay_c_*` 만(알림 `dibay_n_*` 과 서로 지우지 않음). manifest 키도 따로.
+ * - 이 메서드는 파일만 둔다. CallKit 쪽(`CallKitProvider`·`VoIPPushRegistry`)은 바꾸지 않는다 — 서버가 VoIP `ios_sound_name`
+ *   으로 이름을 줄 때 기존 `applyIncomingRingtoneSsot` 가 그대로 쓴다. 서버 기준 빌드가 null(꺼짐)인 동안 웹은 이 메서드를
+ *   부르지 않는다(`lib/notifications/native-call-ring-sound-sync.ts`).
+ *
  * CAPBridgedPlugin — registered natively in DibayRootBridgeViewController.makeAppTargetPlugins().
  */
 @objc(NotificationSoundBridgePlugin)
@@ -23,6 +30,7 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
   public let jsName = "NotificationSoundBridge"
   public let pluginMethods: [CAPPluginMethod] = [
     CAPPluginMethod(name: "syncEventSounds", returnType: CAPPluginReturnPromise),
+    CAPPluginMethod(name: "syncCallRingSounds", returnType: CAPPluginReturnPromise),
   ]
 
   /** 알림 전용 파일 접두 — 서버 `IOS_NOTIFICATION_SOUND_FILE_PREFIX` 와 같은 값. */
@@ -32,6 +40,9 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
   /** Android `DibayNotificationSoundChannelStore.MAX_SOUND_BYTES` 와 같은 받기 상한. */
   static let maxDownloadBytes = 2 * 1024 * 1024
   static let manifestDefaultsKey = "dibay_notification_sound_files_v1"
+  /** 4단계 C — 통화 벨 전용 파일 접두. 서버 `IOS_CALL_RING_FILE_PREFIX` 와 같은 값. */
+  static let callFilePrefix = "dibay_c_"
+  static let callManifestDefaultsKey = "dibay_call_ring_sound_files_v1"
   private static let syncQueue = DispatchQueue(label: "com.dibay.notification-sound-sync", qos: .utility)
 
   struct Entry: Equatable {
@@ -55,15 +66,35 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
     }
   }
 
+  /** 4단계 C — 통화 벨 파일(`dibay_c_*`)만 동기화. 알림 파일은 건드리지 않는다. */
+  @objc func syncCallRingSounds(_ call: CAPPluginCall) {
+    guard let raw = call.getArray("entries") else {
+      call.reject("entries_required")
+      return
+    }
+    let entries = Self.desiredCallEntries(raw.compactMap { $0 as? JSObject })
+    Self.syncQueue.async {
+      let summary = Self.sync(entries: entries, prefix: Self.callFilePrefix, manifestKey: Self.callManifestDefaultsKey)
+      var ret: JSObject = ["ok": true]
+      for (key, value) in summary { ret[key] = value }
+      call.resolve(ret)
+    }
+  }
+
   // MARK: - Pure helpers
 
   /** assetId → `dibay_n_<assetId>.caf`. 영문·숫자·`_`·`-` 밖 문자는 `_` (서버 `iosNotificationSoundFileName` 과 같은 규칙). */
   static func fileName(forAssetId assetId: String) -> String? {
+    return fileName(forAssetId: assetId, prefix: filePrefix)
+  }
+
+  /** 접두 공용 — 서버 `iosSoundFileNameWithPrefix` 와 같은 규칙(알림 `dibay_n_` · 통화 벨 `dibay_c_`). */
+  static func fileName(forAssetId assetId: String, prefix: String) -> String? {
     let id = assetId.trimmingCharacters(in: .whitespacesAndNewlines)
     if id.isEmpty { return nil }
     let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-")
     let safe = String(id.map { allowed.contains($0) ? $0 : "_" })
-    return "\(filePrefix)\(safe).caf"
+    return "\(prefix)\(safe).caf"
   }
 
   /** 웹 항목 → 받을 파일(이름 → https 주소). call_* 이벤트·빈 주소·https 아님은 제외, 같은 파일은 1개. */
@@ -76,6 +107,23 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
       let urlString = ((e["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
       guard urlString.hasPrefix("https://"), let url = URL(string: urlString) else { continue }
       guard let name = fileName(forAssetId: (e["assetId"] as? String) ?? "") else { continue }
+      if seen.contains(name) { continue }
+      seen.insert(name)
+      out.append(Entry(fileName: name, url: url))
+    }
+    return out
+  }
+
+  /** 4단계 C — 웹 항목 → 받을 통화 벨 파일. `call_incoming_*` 만, https 만, 같은 파일은 1개. */
+  static func desiredCallEntries(_ raw: [JSObject]) -> [Entry] {
+    var out: [Entry] = []
+    var seen = Set<String>()
+    for e in raw {
+      let eventKey = ((e["eventKey"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      if !eventKey.hasPrefix("call_incoming_") { continue }
+      let urlString = ((e["url"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+      guard urlString.hasPrefix("https://"), let url = URL(string: urlString) else { continue }
+      guard let name = fileName(forAssetId: (e["assetId"] as? String) ?? "", prefix: callFilePrefix) else { continue }
       if seen.contains(name) { continue }
       seen.insert(name)
       out.append(Entry(fileName: name, url: url))
@@ -97,6 +145,11 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
   }
 
   static func sync(entries: [Entry]) -> [String: Int] {
+    return sync(entries: entries, prefix: filePrefix, manifestKey: manifestDefaultsKey)
+  }
+
+  /** 접두별 동기화 — 정리는 그 접두 파일만(알림·통화 벨이 서로 지우지 않음). */
+  static func sync(entries: [Entry], prefix: String, manifestKey: String) -> [String: Int] {
     var updated = 0, unchanged = 0, removed = 0, failed = 0
     let fm = FileManager.default
     guard let dir = soundsDirectory() else { return ["failed": entries.count] }
@@ -106,7 +159,7 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
       NSLog("[DibayNotifSound] sounds_dir_failed error=\(error.localizedDescription)")
       return ["failed": entries.count]
     }
-    var manifest = (UserDefaults.standard.dictionary(forKey: manifestDefaultsKey) as? [String: String]) ?? [:]
+    var manifest = (UserDefaults.standard.dictionary(forKey: manifestKey) as? [String: String]) ?? [:]
     let wanted = Set(entries.map { $0.fileName })
 
     for entry in entries {
@@ -124,9 +177,9 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
       }
     }
 
-    // 목록에 없는 알림 파일 정리 (dibay_n_* 만 — 다른 소리 파일은 건드리지 않음).
+    // 목록에 없는 같은 접두 파일만 정리 (알림 dibay_n_* / 통화 벨 dibay_c_* — 다른 소리 파일은 건드리지 않음).
     let existing = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
-    for name in existing where name.hasPrefix(filePrefix) && !wanted.contains(name) {
+    for name in existing where name.hasPrefix(prefix) && !wanted.contains(name) {
       do {
         try fm.removeItem(at: dir.appendingPathComponent(name))
         removed += 1
@@ -135,10 +188,10 @@ public class NotificationSoundBridgePlugin: CAPPlugin, CAPBridgedPlugin {
       }
     }
     manifest = manifest.filter { wanted.contains($0.key) }
-    UserDefaults.standard.set(manifest, forKey: manifestDefaultsKey)
+    UserDefaults.standard.set(manifest, forKey: manifestKey)
 
     let summary = ["updated": updated, "unchanged": unchanged, "removed": removed, "failed": failed]
-    NSLog("[DibayNotifSound] sync \(summary)")
+    NSLog("[DibayNotifSound] sync prefix=\(prefix) \(summary)")
     return summary
   }
 

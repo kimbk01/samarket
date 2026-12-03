@@ -39,18 +39,29 @@ export type NativeEventSoundEntry = {
   labelEn: string;
 };
 
-type NotificationSoundBridgeSyncPlugin = {
-  syncEventSounds(options: { entries: NativeEventSoundEntry[] }): Promise<Record<string, unknown>>;
+/** 4단계 C — 통화 벨 전용 항목(iOS `syncCallRingSounds`). 알림 `syncEventSounds` 와 따로 보낸다. */
+export type NativeCallRingSoundEntry = {
+  eventKey: string;
+  assetId: string;
+  url: string;
 };
 
-const Bridge = registerPlugin<NotificationSoundBridgeSyncPlugin>("NotificationSoundBridge");
+type NotificationSoundBridgeSyncPlugin = {
+  syncEventSounds(options: { entries: NativeEventSoundEntry[] }): Promise<Record<string, unknown>>;
+  /** 4단계 C(iOS 새 빌드만) — 통화 벨 `dibay_c_*`. 사용처: `native-call-ring-sound-sync.ts`. */
+  syncCallRingSounds(options: { entries: NativeCallRingSoundEntry[] }): Promise<Record<string, unknown>>;
+};
+
+/** 같은 플러그인 프록시를 통화 벨 동기화(`native-call-ring-sound-sync.ts`)도 쓴다 — registerPlugin 중복 등록 방지. */
+export const NotificationSoundBridge = registerPlugin<NotificationSoundBridgeSyncPlugin>("NotificationSoundBridge");
+const Bridge = NotificationSoundBridge;
 
 let lastSyncedSignature: string | null = null;
 let inFlight = false;
 /** 구버전 APK — 네이티브 메서드 없음. 이 프로세스에서는 더 시도하지 않는다. */
 let unsupported = false;
 
-function absoluteHttpsUrl(raw: string | null | undefined): string {
+export function absoluteHttpsUrl(raw: string | null | undefined): string {
   const t = typeof raw === "string" ? raw.trim() : "";
   if (!t) return "";
   if (t.startsWith("https://")) return t;

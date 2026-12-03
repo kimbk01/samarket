@@ -9,8 +9,11 @@ import {
   adminSoundSelection,
   adminSoundShowsRepeat,
   adminSoundTabForEvent,
+  adminSoundVolumeControl,
+  ADMIN_CALL_RING_SECONDS,
   parseAdminSoundTab,
 } from "@/lib/admin/notification-sounds/admin-notification-sound-tabs";
+import { adminNotifS1SoundsMessages } from "@/lib/i18n/catalog/admin-notif-s1-sounds";
 
 describe("탭 = 듣는 사람", () => {
   it("통화 도메인은 audience 와 상관없이 통화 탭", () => {
@@ -130,5 +133,44 @@ describe("기기 기본음 · 업로드 대기 표시", () => {
     // 이미 올린 파일이 있으면 대기 아님
     expect(adminSoundSelection("custom", true)).toEqual({ shown: "custom", awaitingUpload: false });
     expect(adminSoundSelection("dibay", false)).toEqual({ shown: "dibay", awaitingUpload: false });
+  });
+});
+
+describe("4단계 — 통화 탭 볼륨·벨 시간", () => {
+  it("통화 수신 행: 슬라이더 하한 20%, 통화 벨 안내", () => {
+    expect(adminSoundVolumeControl("call", "call_incoming_voice")).toEqual({ kind: "slider", min: 0.2, hint: "call_ring" });
+    expect(adminSoundVolumeControl("call", "call_incoming_video")).toEqual({ kind: "slider", min: 0.2, hint: "call_ring" });
+  });
+
+  it("발신 연결음 행: 슬라이더 없음(수신 볼륨을 따른다)", () => {
+    expect(adminSoundVolumeControl("call", "call_outgoing_voice")).toEqual({ kind: "follows_incoming" });
+    expect(adminSoundVolumeControl("call", "call_outgoing_video")).toEqual({ kind: "follows_incoming" });
+  });
+
+  it("부재중·종료·거절 신호와 다른 탭: 하한 0, 앱 안 안내(기존 그대로)", () => {
+    for (const key of ["call_missed", "call_ended", "call_rejected"]) {
+      expect(adminSoundVolumeControl("call", key)).toEqual({ kind: "slider", min: 0, hint: "in_app" });
+    }
+    expect(adminSoundVolumeControl("member", "trade_chat_message_received")).toEqual({ kind: "slider", min: 0, hint: "in_app" });
+  });
+
+  it("벨 시간 30초 고정", () => {
+    expect(ADMIN_CALL_RING_SECONDS).toBe(30);
+  });
+
+  it("통화 탭 반복 칸 없음(수신 벨도)", () => {
+    expect(adminSoundShowsRepeat("call", true)).toBe(false);
+    expect(adminSoundShowsRepeat("call", false)).toBe(false);
+  });
+
+  it("안내 문구는 설치된 앱 기준 — 새 빌드 기능(Android 비율·iPhone 맞춤 벨)을 단정하지 않는다", () => {
+    const ko = adminNotifS1SoundsMessages.ko as Record<string, string>;
+    const en = adminNotifS1SoundsMessages.en as Record<string, string>;
+    for (const dict of [ko, en]) {
+      const hint = dict.admin_notif_snd_volume_call_hint ?? "";
+      expect(hint).not.toMatch(/새 앱|최신|new app|latest/i);
+    }
+    expect(ko.admin_notif_snd_call_ring_time).toContain("{seconds}");
+    expect(en.admin_notif_snd_call_ring_time).toContain("{seconds}");
   });
 });

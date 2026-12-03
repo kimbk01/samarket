@@ -55,7 +55,9 @@ public final class IncomingCallRingOwner {
       return true;
     }
 
-    DibayForegroundRingtone.start(app, sid, resolvedRingtoneUrl, policy);
+    // 어드민 알림음 4단계 B — FCM ringtone_volume 비율(없으면 1.0). 정책·URL·반복·종료는 그대로.
+    DibayForegroundRingtone.start(
+        app, sid, resolvedRingtoneUrl, policy, IncomingCallRingtoneSsotCache.volumeForCallId(sid));
     activeCallId = sid;
     return true;
   }

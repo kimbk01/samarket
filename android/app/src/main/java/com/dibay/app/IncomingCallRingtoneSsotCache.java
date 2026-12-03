@@ -34,6 +34,15 @@ public final class IncomingCallRingtoneSsotCache {
 
   private static final ConcurrentHashMap<String, Entry> ENTRIES = new ConcurrentHashMap<>();
 
+  /**
+   * 어드민 알림음 4단계 B — 수신 벨 볼륨 비율(FCM {@code ringtone_volume}, 0.2~1). callId 별로 따로 둔다
+   * (정책·URL 캐시 항목과 수명은 같고 {@link #clear} 에서 함께 지운다). 없으면 {@link #DEFAULT_VOLUME} = 지금 그대로.
+   */
+  public static final float DEFAULT_VOLUME = 1.0f;
+
+  public static final float MIN_VOLUME = 0.2f;
+  private static final ConcurrentHashMap<String, Float> VOLUMES = new ConcurrentHashMap<>();
+
   private IncomingCallRingtoneSsotCache() {}
 
   public static void putFromPayload(IncomingCallPayload payload) {
@@ -131,11 +140,53 @@ public final class IncomingCallRingtoneSsotCache {
     String sid = normalize(callId);
     if (sid != null) {
       ENTRIES.remove(sid);
+      VOLUMES.remove(sid);
     }
   }
 
   public static void clearForTests() {
     ENTRIES.clear();
+    VOLUMES.clear();
+  }
+
+  /**
+   * FCM {@code ringtone_volume} 문자열 → 0.2~1 이면 그 값, 없거나 숫자가 아니거나 범위 밖이면 1.0(지금 그대로).
+   * 서버는 0.2~1 만 보낸다 — 그 밖은 이상값으로 보고 원래 크기로 울린다(작게 울려 통화를 놓치지 않게).
+   */
+  static float parseVolume(String raw) {
+    String v = normalize(raw);
+    if (v == null) return DEFAULT_VOLUME;
+    float f;
+    try {
+      f = Float.parseFloat(v);
+    } catch (NumberFormatException e) {
+      return DEFAULT_VOLUME;
+    }
+    if (Float.isNaN(f) || Float.isInfinite(f) || f < MIN_VOLUME || f > DEFAULT_VOLUME) {
+      return DEFAULT_VOLUME;
+    }
+    return f;
+  }
+
+  /** 수신 FCM 처리 때 1회 — 값이 1.0(없음·이상값 포함)이면 저장하지 않는다. */
+  public static void putVolume(String callId, String rawVolume) {
+    String sid = normalize(callId);
+    if (sid == null) return;
+    float volume = parseVolume(rawVolume);
+    if (volume >= DEFAULT_VOLUME) {
+      VOLUMES.remove(sid);
+      return;
+    }
+    VOLUMES.put(sid, volume);
+    Log.i(TAG, "[DIBAY_CALL] native_call_ringtone_volume_put callId=" + sid + " volume=" + volume);
+  }
+
+  /** 벨 시작 때 — 저장값이 없으면 1.0. */
+  public static float volumeForCallId(String callId) {
+    String sid = normalize(callId);
+    if (sid == null) return DEFAULT_VOLUME;
+    Float v = VOLUMES.get(sid);
+    return v != null ? v : DEFAULT_VOLUME;
   }
 
   /** Prefer explicit policy; if absent, URL present → custom else default. Never invent silent. */

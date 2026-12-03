@@ -29,11 +29,19 @@ export function parseNotificationAppBuildNumber(appVersion: string | null | unde
   return Number.isFinite(n) ? n : null;
 }
 
-/** assetId → `dibay_n_<assetId>.caf`. 영문·숫자·`_`·`-` 밖 문자는 `_` (Swift `fileName(forAssetId:)` 와 같은 규칙). */
-export function iosNotificationSoundFileName(assetId: string): string | null {
+/**
+ * 접두 + assetId → `<prefix><assetId>.caf`. 영문·숫자·`_`·`-` 밖 문자는 `_` (Swift `fileName(forAssetId:prefix:)` 와 같은 규칙).
+ * 알림(`dibay_n_`)·통화 벨(`dibay_c_`, 4단계) 공용.
+ */
+export function iosSoundFileNameWithPrefix(prefix: string, assetId: string): string | null {
   const id = assetId.trim();
   if (!id) return null;
-  return `${IOS_NOTIFICATION_SOUND_FILE_PREFIX}${id.replace(/[^A-Za-z0-9_-]/g, "_")}.caf`;
+  return `${prefix}${id.replace(/[^A-Za-z0-9_-]/g, "_")}.caf`;
+}
+
+/** assetId → `dibay_n_<assetId>.caf`. */
+export function iosNotificationSoundFileName(assetId: string): string | null {
+  return iosSoundFileNameWithPrefix(IOS_NOTIFICATION_SOUND_FILE_PREFIX, assetId);
 }
 
 export function iosBuildSupportsCustomNotificationSound(appVersion: string | null | undefined): boolean {

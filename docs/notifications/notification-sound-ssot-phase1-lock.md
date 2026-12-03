@@ -45,6 +45,7 @@
 ## Changelog (append-only)
 
 - **2026-07-01:** Admin PATCH → single-request commit (removed in-memory confirm_token Map); GET returns registry-merged mappings; repeat policy + legacy length validation in admin layer only.
+- **2026-12-03 (어드민 알림음 4단계 · Owner 「설계대로 구현」 승인 · 설계 `docs/audit/admin-notifications-stage4-call-ring-design-2026-12-03.md`):** LOCK 파일 `IncomingCallRingOwner.java`·`DibayForegroundRingtone.java` 수정 승인분 — 수신 벨 볼륨 비율(FCM `ringtone_volume`)을 `MediaPlayer.setVolume`·`Ringtone.setVolume`(API 28+)으로만 적용. AudioAttributes(USAGE_NOTIFICATION_RINGTONE·STREAM_RING)·반복·채널·종료 무변경. 통화 수신 행 반복 저장 닫음(`REPEAT_RING_EVENT_KEYS` 에서 call_incoming_* 제외) · 통화 수신 볼륨 하한 0.2 · 옛 쓰기 API `/api/admin/messenger-call-sounds`(PATCH·upload) 410(표·GET 유지, DROP 없음).
 
 ## After any Phase 1 touch (regression gate)
 
