@@ -146,3 +146,23 @@ describe("연결 · 통화 코드 무변경", () => {
     expect(src).not.toMatch(/setInterval|scheduleChunkReloadOnce/);
   });
 });
+
+describe("누른 탭을 먹지 않음 (설계 resume-network-recovery-2026-12-03 §5-2 D5)", () => {
+  it("응답을 기다리는 동안 사용자가 화면을 눌렀으면 새로고침 없음", async () => {
+    const { d, reload } = deps();
+    const now = d.now();
+    expect(await runWebVersionResumeCheck(LONG, { ...d, lastInputAt: () => now + 500 })).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("복귀 전(숨기기 전)에 누른 것은 상관없음 → 새로고침", async () => {
+    const { d, reload } = deps();
+    const now = d.now();
+    expect(await runWebVersionResumeCheck(LONG, { ...d, lastInputAt: () => now - 60_000 })).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+  it("진행 중인 화면 이동이 있으면 새로고침 없음", async () => {
+    const { d, reload } = deps({ state: { ...SAFE, navigating: true } });
+    expect(await runWebVersionResumeCheck(LONG, d)).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

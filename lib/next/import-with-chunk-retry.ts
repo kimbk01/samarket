@@ -72,6 +72,16 @@ export function scheduleChunkReloadOncePerBuild(): boolean {
   return true;
 }
 
+/** 이 빌드에서 아직 조각 새로고침을 하지 않았나(읽기만). 저장소를 못 쓰면 false — 반복을 막을 수 없으므로 하지 않는다. */
+export function canScheduleChunkReloadThisBuild(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return sessionStorage.getItem(SAMARKET_CHUNK_RELOAD_BUILD_KEY) !== currentWebBuildKey();
+  } catch {
+    return false;
+  }
+}
+
 export function importWithChunkRetry<T>(loader: () => Promise<T>, retriesLeft = 1): Promise<T> {
   return loader().catch((err: unknown) => {
     if (!isWebpackChunkLoadError(err)) throw err;

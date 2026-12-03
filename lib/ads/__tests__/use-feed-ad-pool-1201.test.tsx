@@ -112,7 +112,7 @@ describe("useFeedAdPool", () => {
 
     fetchMock.mockResolvedValueOnce(resp(["a", "b"]));
     await act(async () => {
-      await resumeTasks[0].run({ epoch: 1, hiddenMs: 31 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh" });
+      await resumeTasks[0].run({ epoch: 1, hiddenMs: 31 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh", trigger: "resume" });
     });
     await flush();
     expect(onLongResume).toHaveBeenCalledTimes(1);
@@ -131,7 +131,7 @@ describe("useFeedAdPool", () => {
     await flush();
     fetchMock.mockResolvedValueOnce(resp(["a"]));
     await act(async () => {
-      await resumeTasks[0].run({ epoch: 1, hiddenMs: 2 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh" });
+      await resumeTasks[0].run({ epoch: 1, hiddenMs: 2 * 60 * 1000, signal: new AbortController().signal, source: "t", session: "fresh", trigger: "resume" });
     });
     await flush();
     expect(onLongResume).not.toHaveBeenCalled();

@@ -21,6 +21,13 @@
  * 하지 않는 것: 기존 전역 복귀 리스너 이관(도메인별 승인), 통화 경로, 강제 새로고침·고정 지연·재시도 루프,
  * 3-2a fetch 관문(Amendment 7) 동작 변경.
  *
+ * 연결 복귀 (2026-12-03 · 설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D1 · Owner 「PR A 구현」):
+ * - `noteReconnected(source)` — 「연결이 돌아왔다」 신호(`online`·안내 띠 정상 복귀·네이티브). 작업이 `triggers` 에
+ *   `"reconnect"` 를 넣었을 때만 받는다. 기본값 `["resume"]` → 기존 작업은 동작 무변경.
+ * - 숨김 중에 온 신호는 다음 보임(복귀 epoch)에 함께 실행한다. 진행 중인 연결 복귀 실행이 있으면 새 신호는 버린다(중복 없음).
+ * - 같은 작업 ID 가 이미 실행 중이면(복귀·연결 복귀가 겹침) 다시 부르지 않는다.
+ * - 연결 복귀에는 `ui` 레인·숨김 시간 조건을 쓰지 않는다. 보류(defer) 작업은 다음 복귀로 넘긴다(폐기).
+ *
  * 이 파일은 DOM 을 직접 만지지 않는 순수 코어다. 브라우저 연결은 `app-resume-coordinator.client.ts`.
  */
 
@@ -28,6 +35,8 @@ export type AppResumeLane = "ui" | "auth" | "background";
 export type AppResumeAuthRequirement = "required" | "optional" | "none";
 export type AppResumeSessionOutcome = "fresh" | "refreshed" | "pending" | "invalid" | "guest" | "error";
 export type TaskDecision = "run" | "defer" | "cancel";
+/** resume = 앱이 다시 보임 · reconnect = 연결이 돌아옴 */
+export type AppResumeTrigger = "resume" | "reconnect";
 
 export type AppResumeContext = {
   /** 복귀 순번 (문서 수명 내 1부터) */
@@ -40,6 +49,8 @@ export type AppResumeContext = {
   source: string;
   /** 실행 시점 세션 판정 (`auth: "none"` 작업은 판정하지 않으므로 "fresh" 로 전달) */
   session: AppResumeSessionOutcome;
+  /** 이 실행을 연 신호 종류 */
+  trigger: AppResumeTrigger;
 };
 
 export type AppResumeTask = {
@@ -49,6 +60,8 @@ export type AppResumeTask = {
   auth: AppResumeAuthRequirement;
   /** 이 시간 이상 숨겨졌을 때만 실행. 숨김 시간을 모르면(null) 실행(보수적 — 오래 숨겨졌을 수 있음). */
   minHiddenMs?: number;
+  /** 받을 신호. 기본 `["resume"]`. 연결 복귀까지 받으려면 `"reconnect"` 를 넣는다. */
+  triggers?: readonly AppResumeTrigger[];
   run: (ctx: AppResumeContext) => void | Promise<void>;
 };
 
@@ -78,6 +91,8 @@ export type AppResumeCoordinator = {
   register: (task: AppResumeTask) => () => void;
   noteHidden: (source: string) => void;
   noteVisible: (source: string) => void;
+  /** 연결 복귀 신호 — `triggers` 에 "reconnect" 가 있는 작업만 실행 */
+  noteReconnected: (source: string) => void;
   /** 세션 갱신·로그인 이벤트 — 현재 epoch 의 보류 작업을 1회 다시 판정 */
   noteSessionEvent: (kind: "refreshed" | "signed_in") => void;
   /** 로그아웃·계정 전환 — 진행 중 복귀 작업·보류 큐 취소 */
@@ -94,6 +109,10 @@ export function decideTask(auth: AppResumeAuthRequirement, session: AppResumeSes
   return auth === "optional" ? "run" : "cancel"; // guest
 }
 
+function hasTrigger(task: AppResumeTask, trigger: AppResumeTrigger): boolean {
+  return (task.triggers ?? ["resume"]).includes(trigger);
+}
+
 function shouldRunForHidden(task: AppResumeTask, hiddenMs: number | null): boolean {
   const min = task.minHiddenMs ?? 0;
   if (min <= 0) return true;
@@ -105,10 +124,14 @@ type EpochState = {
   epoch: number;
   hiddenMs: number | null;
   source: string;
+  trigger: AppResumeTrigger;
+  /** 복귀 epoch 에서 숨김 중 받은 연결 복귀 신호도 함께 처리 */
+  includeReconnect: boolean;
   controller: AbortController;
   executed: Set<string>;
   deferred: AppResumeTask[];
   deferredConsumed: boolean;
+  running: boolean;
 };
 
 export function createAppResumeCoordinator(
@@ -120,25 +143,58 @@ export function createAppResumeCoordinator(
   let hidden = !initial.visible;
   let hiddenAt: number | null = hidden ? deps.now() : null;
   let current: EpochState | null = null;
-  let running = false;
+  let currentReconnect: EpochState | null = null;
+  let pendingReconnect = false;
+  /**
+   * 지금 실행 중인 작업 ID → 그 실행의 상태. 복귀·연결 복귀 실행이 겹쳐도 같은 작업은 동시에 1번만.
+   * 이미 취소된(숨김·로그아웃) 실행은 겹침으로 보지 않는다 — 얼어붙은 이전 실행이 새 복귀를 막지 않게(독립 재감사 F4).
+   */
+  const inFlight = new Map<string, EpochState>();
+
+  const abortState = (st: EpochState | null) => {
+    if (!st) return;
+    if (!st.controller.signal.aborted) st.controller.abort();
+    st.deferred = [];
+  };
 
   const abortCurrent = () => {
-    if (current) {
-      if (!current.controller.signal.aborted) current.controller.abort();
-      current.deferred = [];
-    }
+    abortState(current);
     current = null;
+  };
+
+  const abortReconnect = () => {
+    abortState(currentReconnect);
+    currentReconnect = null;
   };
 
   const runOne = async (st: EpochState, task: AppResumeTask, session: AppResumeSessionOutcome) => {
     if (st.controller.signal.aborted) return;
     if (st.executed.has(task.id)) return;
+    const running = inFlight.get(task.id);
+    if (running && running !== st && !running.controller.signal.aborted) return;
     st.executed.add(task.id);
+    inFlight.set(task.id, st);
     try {
-      await task.run({ epoch: st.epoch, hiddenMs: st.hiddenMs, signal: st.controller.signal, source: st.source, session });
+      await task.run({
+        epoch: st.epoch,
+        hiddenMs: st.hiddenMs,
+        signal: st.controller.signal,
+        source: st.source,
+        session,
+        trigger: st.trigger,
+      });
     } catch (error) {
       deps.onTaskError?.(task.id, error);
+    } finally {
+      if (inFlight.get(task.id) === st) inFlight.delete(task.id);
     }
+  };
+
+  const wantsTask = (st: EpochState, t: AppResumeTask): boolean => {
+    if (t.lane === "ui") return false;
+    if (st.trigger === "reconnect") return hasTrigger(t, "reconnect");
+    if (hasTrigger(t, "resume") && shouldRunForHidden(t, st.hiddenMs)) return true;
+    return st.includeReconnect && hasTrigger(t, "reconnect");
   };
 
   const runLanes = async (st: EpochState, list: AppResumeTask[], session: AppResumeSessionOutcome) => {
@@ -156,9 +212,9 @@ export function createAppResumeCoordinator(
   };
 
   const dispatch = async (st: EpochState) => {
-    running = true;
+    st.running = true;
     try {
-      const all = [...tasks.values()].filter((t) => t.lane !== "ui" && shouldRunForHidden(t, st.hiddenMs));
+      const all = [...tasks.values()].filter((t) => wantsTask(st, t));
       if (all.length === 0) return;
 
       if (!deps.isOnline()) {
@@ -180,16 +236,29 @@ export function createAppResumeCoordinator(
             const decision = decideTask(t.auth, session);
             deps.onDecision?.({ epoch: st.epoch, taskId: t.id, session, decision, phase: "resume" });
             if (decision === "run") toRun.push(t);
-            else if (decision === "defer") st.deferred.push(t);
+            else if (decision === "defer" && st.trigger === "resume") st.deferred.push(t);
           }
           await runLanes(st, toRun, session);
         })();
       }
       await Promise.all([publicRun, sessionRun]);
     } finally {
-      running = false;
+      st.running = false;
     }
   };
+
+  const newState = (trigger: AppResumeTrigger, hiddenMs: number | null, source: string, includeReconnect: boolean): EpochState => ({
+    epoch,
+    hiddenMs,
+    source,
+    trigger,
+    includeReconnect,
+    controller: new AbortController(),
+    executed: new Set(),
+    deferred: [],
+    deferredConsumed: false,
+    running: false,
+  });
 
   return {
     register(task) {
@@ -203,6 +272,7 @@ export function createAppResumeCoordinator(
       hidden = true;
       hiddenAt = deps.now();
       abortCurrent();
+      abortReconnect();
     },
     noteVisible(source) {
       // 같은 보이는 구간의 중복 신호(visibilitychange + appStateChange + pageshow)는 무시.
@@ -214,21 +284,25 @@ export function createAppResumeCoordinator(
       hiddenAt = null;
       abortCurrent();
       epoch += 1;
-      const st: EpochState = {
-        epoch,
-        hiddenMs,
-        source,
-        controller: new AbortController(),
-        executed: new Set(),
-        deferred: [],
-        deferredConsumed: false,
-      };
+      const st = newState("resume", hiddenMs, source, pendingReconnect);
+      pendingReconnect = false;
       current = st;
       /** `ui` 레인 — 보이는 즉시, 같은 호출 안에서 (인증 판정·온라인 대기·idle 없음). 공개 작업만 허용 */
       for (const t of tasks.values()) {
-        if (t.lane !== "ui" || t.auth !== "none" || !shouldRunForHidden(t, hiddenMs)) continue;
+        if (t.lane !== "ui" || t.auth !== "none" || !hasTrigger(t, "resume") || !shouldRunForHidden(t, hiddenMs)) continue;
         void runOne(st, t, "fresh");
       }
+      void dispatch(st);
+    },
+    noteReconnected(source) {
+      if (hidden) {
+        pendingReconnect = true;
+        return;
+      }
+      if (currentReconnect && !currentReconnect.controller.signal.aborted && currentReconnect.running) return;
+      abortReconnect();
+      const st = newState("reconnect", null, source, false);
+      currentReconnect = st;
       void dispatch(st);
     },
     noteSessionEvent(_kind) {
@@ -254,9 +328,11 @@ export function createAppResumeCoordinator(
     },
     abortCurrent(_reason) {
       abortCurrent();
+      abortReconnect();
+      pendingReconnect = false;
     },
     getState() {
-      return { epoch, hidden, running, deferred: current?.deferred.length ?? 0 };
+      return { epoch, hidden, running: current?.running ?? false, deferred: current?.deferred.length ?? 0 };
     },
   };
 }

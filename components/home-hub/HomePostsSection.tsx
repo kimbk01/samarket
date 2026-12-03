@@ -11,6 +11,7 @@ import { homePostCardImageSrc } from "@/lib/home/home-feed-image";
 import { buildPhilifeNeighborhoodFeedClientUrl } from "@/lib/philife/neighborhood-feed-client-url";
 import { fetchNeighborhoodFeedShortTtl } from "@/lib/philife/fetch-neighborhood-feed-short-ttl";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import type { HomePostsConfig } from "@/lib/home/home-layout-contract";
 
@@ -66,15 +67,15 @@ export function useHomePosts({
     };
   }, [config.count, config.sort, config.topicSlug, refreshSeq, retryKey, revisitGate]);
 
-  return {
-    posts,
-    failed,
-    retry: () => {
-      setFailed(false);
-      setPosts(null);
-      setRetryKey((n) => n + 1);
-    },
+  const retry = () => {
+    setFailed(false);
+    setPosts(null);
+    setRetryKey((n) => n + 1);
   };
+  /** 실패일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 resume-network-recovery-2026-12-03 §5-2 D3) */
+  useRetryOnReconnect("home-posts", failed, retry);
+
+  return { posts, failed, retry };
 }
 
 /**

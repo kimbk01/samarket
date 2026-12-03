@@ -19,6 +19,7 @@ import { HOME_SHELF_BRAND_MARK, HomeShelfHead } from "@/components/home-hub/Home
 import { HomeLoadError } from "@/components/home-hub/HomeLoadError";
 import { homeStoreMenuImageSrc } from "@/lib/home/home-feed-image";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 
 type Shown = { store: StoreHomeFeedItem; menus: HomeStoreMenuItem[]; adLabel: boolean };
 type LoadState =
@@ -94,6 +95,12 @@ export function HomeStoresSection({
   const router = useRouter();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
+  /** 오류일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 resume-network-recovery-2026-12-03 §5-2 D3) */
+  useRetryOnReconnect("home-stores", state.kind === "error", () => {
+    // 다시 받는 동안은 오류가 아니다 — 등록이 풀려 겹친 신호가 또 부르지 않는다(재감사 F8)
+    setState({ kind: "loading" });
+    setRetryKey((n) => n + 1);
+  });
   const mode = rot?.mode;
   const seq = rot?.seq;
   const cfgKey = JSON.stringify(config);
