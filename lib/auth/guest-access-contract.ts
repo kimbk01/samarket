@@ -11,6 +11,7 @@
  *   OAuth 복귀 실패에만 쓴다.
  */
 
+import { isSeoLandingPath } from "@/lib/seo/seo-landing-pages";
 import { isCommunityHomeSurfacePath, isHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
 
 /** 행동 종류 → 로그인 창 이유 한 줄 (`auth_login_required_body_*`) */
@@ -175,6 +176,8 @@ export function resolveGuestSurface(pathname: string): GuestSurfaceView | null {
   if (pathname === "/business-info" || pathname.startsWith("/business-info/")) return "public";
   /** 앱 공유 착지 페이지 — 공유받은 사람이 로그인 전에 앱 소개·설치 안내를 본다 (Owner G-1 2026-11-14) */
   if (pathname === "/download") return "public";
+  /** 구글 검색 키워드 안내 화면 `/ko/{slug}`·`/en/{slug}` — 등록된 slug 만 (Owner 2026-12-03 · `lib/seo/seo-landing-pages.ts`) */
+  if (isSeoLandingPath(pathname)) return "public";
   if (pathname === "/services" || pathname.startsWith("/services/")) return "public";
   if (pathname === "/features" || pathname.startsWith("/features/")) return "public";
 

@@ -113,6 +113,7 @@ import { cmMonitoringSloMessages } from "./catalog/cm-monitoring-slo";
 import { communityMessengerUiMessages } from "./catalog/community-messenger-ui";
 import { communityUiMessages } from "./catalog/community-ui";
 import { shareMessages } from "./catalog/share";
+import { seoLandingMessages } from "./catalog/seo-landing";
 import { shareInviteMessages } from "./catalog/share-invite";
 import { philifeMessages } from "./catalog/philife";
 import { businessMessages } from "./catalog/business";
@@ -353,6 +354,7 @@ export type MessageKey =
   | KeyOf<typeof communityMessengerUiMessages.ko>
   | KeyOf<typeof communityUiMessages.ko>
   | KeyOf<typeof shareMessages.ko>
+  | KeyOf<typeof seoLandingMessages.ko>
   | KeyOf<typeof shareInviteMessages.ko>
   | KeyOf<typeof philifeMessages.ko>
   | KeyOf<typeof businessMessages.ko>
@@ -537,6 +539,7 @@ type EnMessageKey =
   | KeyOf<typeof communityMessengerUiMessages.en>
   | KeyOf<typeof communityUiMessages.en>
   | KeyOf<typeof shareMessages.en>
+  | KeyOf<typeof seoLandingMessages.en>
   | KeyOf<typeof shareInviteMessages.en>
   | KeyOf<typeof philifeMessages.en>
   | KeyOf<typeof businessMessages.en>
