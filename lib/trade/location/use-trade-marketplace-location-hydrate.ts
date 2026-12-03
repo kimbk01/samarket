@@ -12,6 +12,7 @@ import {
   buildTradeLocationHref,
   isRecoverableTradeLocationHydrateInvalid,
   parseTradeLocationScopeFromSearchParams,
+  peekTradeLguDisplayLabel,
   tradeLocationScopeEquals,
   type TradeLocationScope,
 } from "@/lib/trade/location/trade-location-scope";
@@ -30,6 +31,11 @@ import {
   type TradeMarketplaceHydrateOutcome,
 } from "@/lib/trade/location/resolve-trade-marketplace-default-city";
 import { getAppBootSnapshot } from "@/lib/app-boot/app-boot-store";
+import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
+import {
+  forgetLastConfirmedTradeCity,
+  rememberLastConfirmedTradeCity,
+} from "@/lib/trade/location/trade-last-confirmed-city";
 
 function isAppBootInProgress(): boolean {
   const status = getAppBootSnapshot().status;
@@ -173,6 +179,17 @@ export function useTradeMarketplaceLocationHydrate(): {
         }
 
         commitScopeToUrl(next, scope);
+        /**
+         * PR C (설계 resume-network-recovery-2026-12-03 §5-2 D8 · 하드락 CUT LOC-PREVIEW): 회원 master 동네로 확정된 값만
+         * 기기에 남긴다 — 다음 처음 실행 때 확정 전 그 동네의 기기 저장 목록을 먼저 그린다(보여 주기 전용, 요청 없음).
+         */
+        if (next.mode === "city") {
+          rememberLastConfirmedTradeCity({
+            userId: getSyncViewerUserIdForClient(),
+            scope: next,
+            label: peekTradeLguDisplayLabel(next.canonicalId),
+          });
+        }
         if (memberReseed) consumeTradeMarketplaceMemberBrowseReseed();
       } finally {
         if (runId === runIdRef.current) setHydrating(false);
@@ -246,6 +263,8 @@ export function useTradeMarketplaceLocationHydrate(): {
   useEffect(() => {
     if (onLocationStack) return;
     const onAddressesUpdated = () => {
+      // 주소가 바뀌면 옛 동네 미리 보기를 버린다(다음 확정 때 새로 저장)
+      forgetLastConfirmedTradeCity();
       void runHydrate();
     };
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onAddressesUpdated);

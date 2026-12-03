@@ -40,6 +40,11 @@ import { FEED_LCP_PRIORITY_COUNT } from "@/lib/media/feed-thumbnail-display";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
+import {
+  fillLastConfirmedTradeCityLabel,
+  peekLastConfirmedTradeCity,
+} from "@/lib/trade/location/trade-last-confirmed-city";
 
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
@@ -227,6 +232,7 @@ export function HomeProductList({
     const peek = peekTradeLguDisplayLabel(locationScope.canonicalId);
     if (peek) {
       setCityEmptyLabel(peek);
+      fillLastConfirmedTradeCityLabel(locationScope.canonicalId, peek);
       return;
     }
     let cancelled = false;
@@ -240,6 +246,7 @@ export function HomeProductList({
         const name = json?.item?.displayName?.trim() ?? "";
         if (!name) return;
         rememberTradeLguDisplayLabel(locationScope.canonicalId, name);
+        fillLastConfirmedTradeCityLabel(locationScope.canonicalId, name);
         setCityEmptyLabel(name);
       })
       .catch(() => {});
@@ -260,6 +267,27 @@ export function HomeProductList({
     () => marketplaceBrowseStateToGetPostsForHomeOptions(browseState),
     [browseState]
   );
+  /**
+   * PR C — 처음 실행 「동네 확인 중」 미리 보기 (설계 resume-network-recovery-2026-12-03 §5-2 D8 · 하드락 CUT LOC-PREVIEW).
+   * 동네 없는 `/market` 에서 hydrate 가 확정하기 전, 이 기기에 남긴 마지막 확정 동네(회원 master 동네)의 **기기 저장 목록**만 그린다.
+   * 요청 없음(하드락 「unset blocks fetch until hydrate commits」 유지) · 주소·URL 확정은 hydrate 만 · 확정 동네가 다르면 목록을 바꾼다.
+   * 클라이언트 즉시 부트(`clientInstantBoot`)일 때만 — 서버 HTML 과 첫 렌더가 달라지지 않게(아래 clientBoot 와 같은 조건).
+   */
+  const unsetPreview = useMemo(() => {
+    if (!locationUnset || q || tradeState !== "latest" || !clientInstantBoot || typeof window === "undefined") return null;
+    const saved = peekLastConfirmedTradeCity(getSyncViewerUserIdForClient());
+    if (!saved) return null;
+    try {
+      const href = buildTradeLocationHref(pathname || "/market", searchParams.toString(), saved.scope);
+      const qi = href.indexOf("?");
+      const state = parseMarketplaceBrowseStateFromSearchParams(new URLSearchParams(qi >= 0 ? href.slice(qi + 1) : ""));
+      const boot = peekCachedPostsForHome(marketplaceBrowseStateToGetPostsForHomeOptions(state));
+      if (!boot || boot.posts.length === 0) return null;
+      return { boot, identityKey: marketplaceBrowseStateIdentityKey(state), label: saved.label };
+    } catch {
+      return null;
+    }
+  }, [locationUnset, q, tradeState, clientInstantBoot, pathname, searchParams]);
   const hydrationSeed =
     locationAll && !locationInvalid && !q
       ? getHydrationSafeBoot(tradeState, initialHomeTradeFeed)
@@ -271,7 +299,7 @@ export function HomeProductList({
     (clientInstantBoot || !hydrationSeed)
       ? readClientHomeListBoot(homePostListOptions)
       : null;
-  const initialBoot = clientBoot ?? hydrationSeed;
+  const initialBoot = clientBoot ?? hydrationSeed ?? unsetPreview?.boot ?? null;
   const retainedPresentation = (() => {
     const fromHook = peekTradeListPresentationSessionForIdentity(browseIdentityKey);
     if (fromHook && fromHook.posts.length > 0) return fromHook;
@@ -564,6 +592,20 @@ export function HomeProductList({
     }
 
     if (locationUnset) {
+      if (unsetPreview) {
+        /**
+         * 미리 보기 중 — 확정 전 목록 상태는 「보이는 중」. 브라우즈 식별을 미리 보기 동네로 시작해 두어,
+         * 확정 동네가 같으면 전환 없이 제자리 갱신, 다르면 전환(목록 비우고 새로 읽기)으로 처리된다.
+         */
+        if (!browseIdentityInitializedRef.current) {
+          browseIdentityInitializedRef.current = true;
+          browseIdentityPrevRef.current = unsetPreview.identityKey;
+        }
+        setPosts((prev) => (prev.length > 0 ? prev : unsetPreview.boot.posts));
+        setFavoriteMap((prev) => (Object.keys(prev).length > 0 ? prev : unsetPreview.boot.favoriteMap ?? {}));
+        setListState("idle");
+        return;
+      }
       setListState("loading");
       return;
     }
@@ -687,6 +729,7 @@ export function HomeProductList({
     browseIdentityKey,
     detectBrowseIdentityTransition,
     reconcileVisibleRowsWithServer,
+    unsetPreview,
   ]);
 
   useEffect(() => {
@@ -1101,10 +1144,12 @@ export function HomeProductList({
     showError,
     showLocationHydrateError ? retryLocationHydrate : retryListAwaitable
   );
+  /** 동네 확정 전 미리 보기 목록이 보이는 중이면 흰 스피너를 그리지 않는다(PR C) */
+  const unsetPreviewVisible = locationUnset && unsetPreview != null && posts.length > 0;
   const showLoading =
     !locationInvalid &&
     !showLocationHydrateError &&
-    (locationUnresolved || listState === "loading" || locationUnset);
+    (listState === "loading" || (!unsetPreviewVisible && (locationUnresolved || locationUnset)));
   const rootClass = "min-w-0 w-full max-w-full";
   /** 거래 전용 `<ul>` — 카드 간·리스트 상하 여백 최소(`TRADE_FEED_LIST_WRAP_CLASS`) */
   const listClass = TRADE_FEED_LIST_WRAP_CLASS;

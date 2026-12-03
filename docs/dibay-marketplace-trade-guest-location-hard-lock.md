@@ -79,6 +79,26 @@ but confirmed guest hydrate MUST commit ALL onto the URL on first entry.
 - Remove or bypass `tradeMarketplaceHydrateScopeBeforeMasterResolution` in hydrate
 - Reopen master-seed work (13daf285b) to break guest ALL parity
 
+## CUT LOC-PREVIEW (Owner 「PR C 구현」 2026-12-03)
+
+```text
+COLD /market UNSET (member) — before hydrate commits:
+  draw DEVICE-CACHED list (getPostsForHome local cache, ≤24h) of the LAST CONFIRMED master CITY
+  header title = saved city name (instead of 「…」)
+  NO request with the saved city — fetch stays blocked until hydrate commits (unchanged)
+  hydrate stays the ONLY authority for URL/location:
+    same city  → list refreshes in place
+    other city → identity transition (list cleared + loaded for the confirmed city)
+    hydrate failed → existing error + retry (preview hidden)
+
+SAVE: only when UNSET hydrate commits a member master CITY (not user-picked cities)
+CLEAR: addresses-updated event · logout wipe (ephemeral localStorage) · other user id
+GUEST: never saved (guest hydrate commits ALL)
+```
+
+- Why: OS process kill drops every session-scoped location key → cold `/market` showed a white spinner + 「…」 until `/api/me/address-defaults` returned (device recording 12-03 11:38, `docs/audit/resume-network-recovery-audit-2026-12-03.md` §2-4).
+- Authority: `lib/trade/location/trade-last-confirmed-city.ts` (store) · `use-trade-marketplace-location-hydrate.ts` (save on commit, clear on address change) · `components/home/HomeProductList.tsx` `unsetPreview` (draw only) · `TradeHeaderLocationPinButton.tsx` (title).
+
 ## Verification
 
 ```bash
@@ -86,4 +106,5 @@ npx vitest run lib/trade/location/__tests__/trade-marketplace-guest-location-hyd
 npx vitest run lib/trade/marketplace/__tests__/marketplace-browse-wiring-contract.test.ts
 npx vitest run lib/trade/location/__tests__/trade-marketplace-hydrate-outcome.test.tsx
 npx vitest run lib/posts/__tests__/trade-browse-location-tiers-contract.test.ts
+npx vitest run lib/trade/location/__tests__/trade-last-confirmed-city.test.ts
 ```
