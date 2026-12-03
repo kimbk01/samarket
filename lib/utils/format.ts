@@ -36,7 +36,22 @@ export function formatPrice(price: number | string, currency?: string): string {
   const symbol = CURRENCY_SYMBOL[code] ?? `${code} `;
   const n = Math.round(raw);
   const loc = formatLocaleForCurrency(code);
-  return `${symbol}${n.toLocaleString(loc)}`;
+  return `${symbol}${numberFormatForLocale(loc).format(n)}`;
+}
+
+/**
+ * 언어별 숫자 형식 객체 1개 재사용 — `toLocaleString(loc)` 는 부를 때마다 형식 객체를 새로 만들어 카드 20장 목록에서 약 7ms 썼다
+ * (실측 2026-12-04 00:32 PHT, 감사 `lounge-entry-full-audit` §8 P5-2). 옵션 없는 `toLocaleString(loc)` 와 출력이 같다.
+ */
+const numberFormatByLocale = new Map<string, Intl.NumberFormat>();
+function numberFormatForLocale(loc: string | undefined): Intl.NumberFormat {
+  const key = loc ?? "";
+  let f = numberFormatByLocale.get(key);
+  if (!f) {
+    f = new Intl.NumberFormat(loc);
+    numberFormatByLocale.set(key, f);
+  }
+  return f;
 }
 
 /** 스토어·배달 등 페소 고정 표시 */

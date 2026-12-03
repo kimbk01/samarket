@@ -21,6 +21,7 @@ import {
 import { planTradeShowcaseInterleave, type TradeShowcaseItem } from "@/lib/trade/showcase/trade-showcase-model";
 import { filterTradeShowcaseForSearch } from "@/lib/trade/showcase/trade-showcase-filter";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { useFirstPaintCardCap } from "@/lib/trade/marketplace/use-first-paint-card-cap";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { PostCard } from "@/components/post/PostCard";
@@ -130,6 +131,8 @@ function normalizeTradeStateFromQuery(raw: string | null): HomeTradeStateFilter 
 }
 
 const INITIAL_VISIBLE_CARD_COUNT = MARKETPLACE_LIST_CLIENT_PAGE_SIZE;
+/** 첫 그리기 줄 수 — 처음 보이는 줄(폰 세로 약 2.5줄 · 태블릿 가로 약 1.5줄) + 1줄 (감사 §8 P5-1) */
+const FIRST_PAINT_CARD_ROWS = 3;
 
 /** Background refresh — 동일 row 참조 유지 (전체 list replace 금지). */
 function isSameHomeTradePostRow(a: PostWithMeta, b: PostWithMeta): boolean {
@@ -384,6 +387,24 @@ export function HomeProductList({
           MARKETPLACE_LIST_CLIENT_PAGE_SIZE
         )
       : null
+  );
+  /**
+   * 첫 그리기는 보이는 줄 + 1줄만(열 수 × 3줄), 나머지는 첫 그리기가 화면에 나간 뒤 낮은 우선순위로 이어 그린다 —
+   * 감사 `docs/audit/lounge-entry-full-audit-2026-12-03.md` §8 P5-1 (실측 2026-12-04 00:32 PHT: 마켓 화면 만들기·붙이기가
+   * 그리는 양에 비례, 카드 20장 중 첫 화면에 보이는 카드는 4~6장).
+   * 새로 들어올 때만 — 돌아오기(보관 목록·위치 복원)는 한 번에 모두. hydration 첫 그림은 서버 HTML 과 같게 제한 없음.
+   */
+  const firstPaintCardCap = useFirstPaintCardCap(
+    !retainedBoot && retainedVisibleCountRef.current == null,
+    () => {
+      const cols = tradeFeedGridColumnsForViewport();
+      /** 3열 이상 세로 화면(세로 태블릿)은 화면이 길어 4줄 */
+      const portrait =
+        typeof window !== "undefined" && window.matchMedia?.("(orientation: portrait)").matches === true;
+      const cap = cols * (portrait && cols >= 3 ? FIRST_PAINT_CARD_ROWS + 1 : FIRST_PAINT_CARD_ROWS);
+      /** 줄일 카드가 없으면 제한하지 않는다(제한을 푸는 다시 그리기 1번 낭비 방지 · 재감사) */
+      return posts.length > cap ? cap : 0;
+    }
   );
   const browseIdentityPrevRef = useRef<string | null>(null);
   const browseIdentityInitializedRef = useRef(false);
@@ -768,7 +789,8 @@ export function HomeProductList({
   );
   useTradeMarketSelectedListingReturn(
     marketScrollRouteKey,
-    posts.length > 0 && listState === "idle"
+    /** 첫 그리기 제한 중에는 방금 본 카드가 아직 안 그려졌을 수 있다 — 다 그린 뒤 표시(재감사) */
+    posts.length > 0 && listState === "idle" && firstPaintCardCap == null
   );
 
   /** 글쓰기 완료 등으로 캐시만 비울 때 — 동일 URL에 머물러도 즉시 재요청 */
@@ -826,6 +848,8 @@ export function HomeProductList({
     presentationVisibleCount >= posts.length
       ? posts
       : posts.slice(0, presentationVisibleCount);
+  /** 첫 그리기 제한이 실제로 카드를 줄이는 중인지(보이는 목록이 제한보다 길 때만) */
+  const firstPaintCardCapActive = firstPaintCardCap != null && visiblePosts.length > firstPaintCardCap;
   /** Owner 2026-10-28 「샘플 섞기」: 검색이 아닐 때만 샘플을 섞는다 */
   const showcaseItemsRaw = useTradeShowcaseItems(null, !q);
   /** 샘플도 목록 조건(가격·판매완료·품목 옵션)을 따른다 */
@@ -1187,6 +1211,8 @@ export function HomeProductList({
 
   useLayoutEffect(() => {
     if (showLoading || showError || showEmpty) return;
+    /** 1회 지표는 첫 그리기 제한이 풀린 뒤(실제 목록 전체) 기록한다(재감사) */
+    if (firstPaintCardCap != null) return;
     const mapItemCount =
       posts.length === 0
         ? 0
@@ -1215,7 +1241,7 @@ export function HomeProductList({
       recordTradeListMetricOnce("trade_list_initial_visible_card_count", initialVisibleCount);
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length]);
+  }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length, firstPaintCardCap]);
 
   if (showLoading) {
     return (
@@ -1360,7 +1386,7 @@ export function HomeProductList({
         data-trade-list-presentation-hook-visible={String(listPagination.visibleCount)}
         data-trade-list-presentation-floor={String(retainedVisibleFloor)}
       >
-        {visiblePosts.map((post, index) => (
+        {(firstPaintCardCapActive ? visiblePosts.slice(0, firstPaintCardCap!) : visiblePosts).map((post, index) => (
           <Fragment key={`list-row-${post.id}`}>
           {!(listPagination.hasMore || serverHasMore) && post.id === showcasePlan.firstSoldId
             ? showcaseRest.shown.map((item, k) => (
@@ -1411,8 +1437,8 @@ export function HomeProductList({
             : null}
           </Fragment>
         ))}
-        {/* 끼우고 남은 샘플 — 실제 글을 끝까지 받은 뒤 같은 그리드에 이어서(판매완료 글이 있으면 그 앞 · 검색 제외) */}
-        {!(listPagination.hasMore || serverHasMore) && !showcasePlan.firstSoldId
+        {/* 끼우고 남은 샘플 — 실제 글을 끝까지 받은 뒤 같은 그리드에 이어서(판매완료 글이 있으면 그 앞 · 검색 제외) · 첫 그리기 제한 중에는 이어 그릴 때 */}
+        {!firstPaintCardCapActive && !(listPagination.hasMore || serverHasMore) && !showcasePlan.firstSoldId
           ? showcaseRest.shown.map((item, k) => (
               <Fragment key={`showcase-${item.id}`}>
                 <li className="min-w-0">
@@ -1428,6 +1454,7 @@ export function HomeProductList({
 
       {/* 거래 C T-1: 하단 탭 clearance 는 목록 묶음 맨 아래(더보기·예시 구역 포함) */}
       <div className={TRADE_FEED_LIST_END_CLEARANCE_CLASS} data-trade-list-end-clearance="1">
+        {firstPaintCardCapActive ? null : (
         <TradeListLoadMoreFooter
           hasMore={listPagination.hasMore || serverHasMore}
           loadingMore={listPagination.loadingMore || loadingMoreServer}
@@ -1435,8 +1462,9 @@ export function HomeProductList({
           visibleCount={presentationVisibleCount}
           totalCount={Math.max(listPagination.totalCount, posts.length)}
         />
+        )}
 
-        {!(listPagination.hasMore || serverHasMore) && showcaseRest.hasMore ? (
+        {!firstPaintCardCapActive && !(listPagination.hasMore || serverHasMore) && showcaseRest.hasMore ? (
           <TradeShowcaseMoreButton onClick={showcaseRest.more} />
         ) : null}
         <TradeShowcaseSheet item={showcaseOpen} onClose={() => setShowcaseOpen(null)} />
