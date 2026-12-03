@@ -1122,9 +1122,15 @@ export function HomeProductList({
   /** 설계 §1-3: 관리자·판매자 숨김·삭제 방송 → 열어 둔 목록에서 바로 뺀다(세션 목록은 posts 로 다시 저장된다) */
   useTradeListingVisibilityRemoval((postId) => handleMenuAction(postId, "delete_own"));
 
+  /** 동네 확정 전 미리 보기 목록이 보이는 중(PR C) — 스피너·「대표주소 지역 확인 불가」 안내 대신 목록 */
+  const unsetPreviewVisible = locationUnset && unsetPreview != null && posts.length > 0;
   const showEmpty =
     locationInvalid ||
-    locationUnresolved ||
+    /**
+     * 실기 FAIL 12-03 18:35: 미리 보기 중에도 「동네 확인 중」이 빈 화면 조건이라 「대표주소의 지역을 확인할 수 없습니다」가
+     * 약 0.8초 나온 뒤 목록이 나왔다 — 미리 보기가 보이는 동안은 빈 화면이 아니다.
+     */
+    (locationUnresolved && !unsetPreviewVisible) ||
     listState === "empty" ||
     (!locationUnset && posts.length === 0);
   /** Location hydrate gave up (address API error) — error + retry, not endless loading. */
@@ -1142,7 +1148,6 @@ export function HomeProductList({
     showLocationHydrateError ? retryLocationHydrate : retryListAwaitable
   );
   /** 동네 확정 전 미리 보기 목록이 보이는 중이면 흰 스피너를 그리지 않는다(PR C) */
-  const unsetPreviewVisible = locationUnset && unsetPreview != null && posts.length > 0;
   const showLoading =
     !locationInvalid &&
     !showLocationHydrateError &&
