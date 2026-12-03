@@ -12,7 +12,11 @@ import {
   adsConsoleRowsFromHomeBanners,
   type AdsConsoleRowWithSource,
 } from "@/lib/admin/ads-console/list-model";
-import { adsConsoleKindsOfGroup } from "@/lib/admin/ads-console/kinds";
+import {
+  ADS_LEDGER_SINGLE_SURFACE_DOMAIN,
+  ADS_LEDGER_SURFACE_SCOPED_KINDS,
+  adsConsoleKindsOfGroup,
+} from "@/lib/admin/ads-console/kinds";
 import { ADS_CONSOLE_KIND_CAPS } from "@/lib/admin/ads-console/action-matrix";
 import { ADMIN_AD_DELETE_KINDS } from "@/lib/admin/access/admin-ads-authority";
 import { ADS_LEDGER_KINDS } from "@/lib/admin/ads-ledger/ad-ledger-presentation";
@@ -36,6 +40,8 @@ const LEDGER_SELECT = [
   "source_id",
   "kind",
   "ledger_domain",
+  // 어드민 감사 6단계: 노출 위치 하나로 서비스가 정해지는 운영 팝업·당겨서 새로고침 (`adsConsoleDomainOfLedgerRow`)
+  "popup_surfaces",
   "ops",
   "status_tab",
   "at",
@@ -66,11 +72,24 @@ const LEDGER_SELECT = [
   "ended_reason",
 ].join(", ");
 
-/** 화면 도메인 → 원장 도메인 */
-function ledgerDomainsOf(domain: AdsConsoleListFilter["domain"]): string[] | null {
+/**
+ * 화면 도메인 → 원장 거름 (PostgREST `or` 조건 한 덩이 · 어드민 감사 6단계).
+ * 원장 도메인 그대로 + 운영 팝업·당겨서 새로고침 중 원장이 platform 으로 준 행의 노출 위치가 TRADE·DELIVERY 하나면 그 서비스
+ * (`adsConsoleDomainOfLedgerRow` 와 같은 규칙 — 목록 행 도메인과 거름이 같은 행을 고른다). 공통 = 그 행을 뺀 platform·mypage.
+ * 원장 함수가 나중에 그 행을 trade·delivery 로 주게 바뀌어도 첫 칸(ledger_domain.eq.<도메인>)으로 같은 결과.
+ */
+export function ledgerDomainOrFilter(domain: AdsConsoleListFilter["domain"]): string | null {
   if (!domain) return null;
-  if (domain === "common") return ["platform", "mypage"];
-  return [domain];
+  const kinds = `kind.in.(${ADS_LEDGER_SURFACE_SCOPED_KINDS.join(",")})`;
+  const single = Object.entries(ADS_LEDGER_SINGLE_SURFACE_DOMAIN);
+  if (domain === "common") {
+    return `ledger_domain.eq.mypage,and(ledger_domain.eq.platform,or(kind.not.in.(${ADS_LEDGER_SURFACE_SCOPED_KINDS.join(",")}),popup_surfaces.not.in.(${single
+      .map(([surface]) => surface)
+      .join(",")})))`;
+  }
+  const surface = single.find(([, d]) => d === domain)?.[0];
+  if (!surface) return `ledger_domain.eq.${domain}`;
+  return `ledger_domain.eq.${domain},and(ledger_domain.eq.platform,${kinds},popup_surfaces.eq.${surface})`;
 }
 
 /**
@@ -175,8 +194,6 @@ export async function loadAdsConsoleRows(
   if (wantLedger) {
     let q = sb.rpc(ADS_CONSOLE_LEDGER_ROWS_RPC, ledgerArgs()).select(LEDGER_SELECT);
     if (ledgerKinds) q = q.in("kind", ledgerKinds);
-    const domains = ledgerDomainsOf(filter.domain);
-    if (domains) q = q.in("ledger_domain", domains);
     if (filter.advertiserClass === "member") q = q.in("advertiser_type", ["member", "unknown"]);
     else if (filter.advertiserClass === "store") q = q.eq("advertiser_type", "store");
     else if (filter.advertiserClass === "operator") q = q.in("advertiser_type", ["operator", "event"]);
@@ -184,6 +201,8 @@ export async function loadAdsConsoleRows(
     else if (filter.currency === "cash") q = q.eq("pay_currency", "BUSINESS_CASH");
     else if (filter.currency === "free") q = q.eq("pay_currency", "NONE");
     const ors: string[] = [];
+    const domainOr = ledgerDomainOrFilter(filter.domain);
+    if (domainOr) ors.push(domainOr);
     const statusOr = ledgerStatusOrFilter(filter.status);
     if (statusOr) ors.push(statusOr);
     else {

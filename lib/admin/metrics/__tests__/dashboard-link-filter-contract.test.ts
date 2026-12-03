@@ -67,13 +67,9 @@ const RENAMED: Readonly<Record<string, string>> = {
  * 여기 있는 줄은 지금도 실패해야 한다(아래 시험이 확인) — 고치면 이 표에서 지운다.
  */
 const KNOWN_OUT_OF_SCOPE: Readonly<Record<string, string>> = {
-  // 광고 현황 링크 `?status=waiting` → 옛 거름 넘김(adsConsoleOverviewLegacyRedirect)이 전체 광고 `status=live` 로 바꾼다.
-  // 숫자 = 광고 워크스페이스 요약 waiting, 목록 = 노출 중(live·waiting 합) → 같은 거름 아님
-  "metric ads.waiting": "status=waiting",
-  // `?status=incomplete` → 전체 광고 `status=draft` (원장 incomplete·draft 를 한 상태로 합침) — 숫자 정의와 같은지 확인 못 함
-  "metric ads.incomplete": "status=incomplete",
-  // 바로가기 `/admin/delivery-ads/manage?view=actionable` → 전체 광고 domain=delivery, `view` 버림
-  "shortcut ads_ops.delivery_ads": "view=actionable",
+  // 어드민 감사 6단계 (2026-12-03): 3단계에서 남긴 3건을 고쳐 지웠다 —
+  // ads.waiting = 지표 삭제(광고 화면은 노출 대기를 노출 중에 합침) · ads.incomplete = 전체 광고 `status=draft` 를 바로 열고 숫자도 같은 읽기 ·
+  // 바로가기 delivery_ads = 배달 광고 범위판 승인 대기(`/admin/delivery/ads/approvals`)를 바로 연다
 };
 
 type Link = { source: string; href: string };

@@ -10,6 +10,8 @@ import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock
 
 const LOCK_KEY: Readonly<Record<AdsConsoleLockedDomain, MessageKey>> = {
   community: "admin_info_share_ads_lock_community",
+  trade: "admin_ads_scope_lock_trade",
+  delivery: "admin_ads_scope_lock_delivery",
 };
 
 export function AdsConsoleDomainLockNote({ domain }: { domain: AdsConsoleLockedDomain }) {

@@ -89,7 +89,9 @@ describe("D1 범위 값 읽기", () => {
     expect(parseAdsConsoleActionScope(null)).toEqual({ ok: true, scope: null });
     expect(parseAdsConsoleActionScope("")).toEqual({ ok: true, scope: null });
     expect(parseAdsConsoleActionScope("community")).toEqual({ ok: true, scope: "community" });
-    expect(parseAdsConsoleActionScope("trade")).toEqual({ ok: false });
+    // 어드민 감사 6단계 (2026-12-03): 마켓·배달 범위판이 생겨 trade·delivery 도 범위 값 — 그 밖 값만 거부
+    expect(parseAdsConsoleActionScope("trade")).toEqual({ ok: true, scope: "trade" });
+    expect(parseAdsConsoleActionScope("common")).toEqual({ ok: false });
     expect(parseAdsConsoleActionScope(1)).toEqual({ ok: false });
   });
 

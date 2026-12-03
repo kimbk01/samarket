@@ -3,6 +3,7 @@
  * 칸: 신청 시각 · 신청자 · 금액 · 입금 증빙 · 상태 · 승인/반려. 순수 함수 (화면·시험 공용 — 서버 모듈 import 없음).
  * 읽기·처리는 기존 API 그대로: 포인트 `GET/PATCH /api/admin/point-charges` · Cash `GET/POST /api/admin/business-cash-charges`.
  */
+import type { PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import type { PointChargeRequest } from "@/lib/types/point";
 
 export type ChargeTab = "point" | "cash";
@@ -150,7 +151,7 @@ export function chargeListApiUrl(input: {
   requestId?: string | null;
   storeId?: string | null;
   /** 정보 공유 범위판 — 포인트 신청 중 정보 공유 시트에서 시작한 충전만 (`scope=community`) */
-  pointScope?: "community" | null;
+  pointScope?: PointChargeAdminScope | null;
 }): string {
   const offset = String(Math.max(0, (input.page - 1) * input.size));
   if (input.tab === "point") {
@@ -166,7 +167,7 @@ export function chargeListApiUrl(input: {
 }
 
 /** 딥링크 한 건 조회 주소 (상태와 무관) — 포인트는 id 검색(`q`=uuid), Cash 는 `request_id` */
-export function chargeFocusApiUrl(tab: ChargeTab, requestId: string, pointScope?: "community" | null): string {
+export function chargeFocusApiUrl(tab: ChargeTab, requestId: string, pointScope?: PointChargeAdminScope | null): string {
   if (tab === "point") {
     const qs = new URLSearchParams({ status: "all", q: requestId, limit: "1" });
     if (pointScope) qs.set("scope", pointScope);

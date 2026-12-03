@@ -101,7 +101,8 @@ describe("광고 등록·수정 (/api/admin/ads-console/update)", () => {
     await expectOutOfScope(
       await POST(post("/api/admin/ads-console/update", { mode: "edit", kind: "feed_admin", id: AD, values: {}, revision: "r", scope: "community" }))
     );
-    const bad = await POST(post("/api/admin/ads-console/update", { mode: "edit", kind: "feed_admin", id: AD, values: {}, scope: "trade" }));
+    // 어드민 감사 6단계: trade·delivery 는 이제 범위 값 — 모르는 값은 그 밖 문자열로 확인
+    const bad = await POST(post("/api/admin/ads-console/update", { mode: "edit", kind: "feed_admin", id: AD, values: {}, scope: "common" }));
     expect(bad.status).toBe(400);
   });
 

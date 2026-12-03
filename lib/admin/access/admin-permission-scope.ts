@@ -44,7 +44,8 @@ function keyAllowed(permissions: readonly string[], key: AdminPermissionKey): bo
 export function scopedPermissionVerdict(
   actor: { isSuperAdmin: boolean; permissions: readonly string[] | null | undefined },
   key: AdminPermissionKey,
-  scope: AdminPermissionScope | null | undefined
+  // 어드민 감사 6단계: 마켓·배달 범위판 값(trade·delivery)도 받지만 community 키는 정보 공유 범위에서만 인정 (권한이 넓어지지 않음)
+  scope: AdminPermissionScope | string | null | undefined
 ): "key" | "community_scope" | null {
   if (actor.isSuperAdmin) return "key";
   const perms = actor.permissions ?? [];

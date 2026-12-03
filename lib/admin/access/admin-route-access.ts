@@ -246,12 +246,17 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // FN-01 (J-2a ①): 거래 포인트 지급·회수 = 중앙과 같은 point 키 (조회 원장은 거래 전원)
   { path: "/admin/trade/points", requirement: TRADE, action: perm("point") },
   // 거래 포인트 충전 = 커뮤니티와 같은 화면·같은 조회 API(`/api/admin/point-charges` = point 키) — 거래 전원이 아니다
+  //   (어드민 감사 6단계: 마켓 충전 신청 범위판 `scope=trade` — 같은 point 키)
   { path: "/admin/trade/point-charges", requirement: perm("point") },
   // G-15: 거래 회원 조회(목록·상세·거래·제재 이력 GET) = 중앙 회원과 같은 users 키
   // 어드민 감사 2단계 PM7·결정 2 (2026-12-03): 마켓 회원 조회 = 거래 Admin(O-2 활성 관리자 전원), 계정 정지·해제 = users
   { path: "/admin/trade/members", requirement: TRADE, action: perm("users") },
   // 광고 SSOT §4 (2026-11-07): 거래 상위노출 쓰기 = ads 키 (공통 광고 화면과 같은 키 · API `trade/promotions/[id]` POST)
   { path: "/admin/trade/promotions", requirement: TRADE, action: perm("ads") },
+  // 어드민 감사 6단계 (§5-6 G11): 마켓 광고·이벤트 범위판 — 정보 공유 범위판(`/admin/community/ads|events`)과 같은 규칙.
+  //   조회 = 원본 공통 광고·이벤트 화면과 같은 전원 · 쓰기 버튼 = 범위판이 그대로 쓰는 공통 부품 안의 원본 판정(ads) — trade 키로 넓어지지 않음.
+  { path: "/admin/trade/ads", requirement: ANY },
+  { path: "/admin/trade/events", requirement: ANY },
   { path: "/admin/trade", requirement: TRADE },
   { path: "/admin/trade-ad-policies", requirement: TRADE },
   { path: "/admin/trade-flow", requirement: TRADE },
@@ -283,6 +288,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/community/ads", requirement: ANY },
   { path: "/admin/community/events", requirement: ANY },
   { path: "/admin/community/notifications", requirement: ANY },
+  // 어드민 감사 6단계: 배달 광고 범위판 — 위와 같은 규칙 (조회 전원 · 쓰기 = 원본 판정 ads/business)
+  { path: "/admin/delivery/ads", requirement: ANY },
   // 모임 어드민 (설계 moim §8 · M5 2026-11-12) — 조회·수정·제재 API 전부 requireAdminPermission("moim").
   //   모임 삭제·복구·콘텐츠 삭제는 같은 화면 안 버튼이지만 API 가 requireSuperAdmin (화면은 최고관리자에게만 버튼 표시)
   { path: "/admin/community/moims", requirement: perm("moim") },
@@ -444,7 +451,8 @@ export function actorMeetsAdminRouteRequirement(
 export function communityScopeGrantsRequirement(
   requirement: AdminRouteRequirement,
   actor: AdminRouteAccessActor,
-  scope: AdminPermissionScope | null | undefined
+  // 어드민 감사 6단계: 마켓·배달 범위 값도 받지만 community 범위에서만 인정
+  scope: AdminPermissionScope | string | null | undefined
 ): boolean {
   if (scope !== "community") return false;
   if (!isPrivilegedAdminRole(actor.role)) return false;
@@ -471,7 +479,7 @@ export function canAccessAdminRoute(href: string, actor: AdminRouteAccessActor):
 export function canActOnAdminRoute(
   href: string,
   actor: AdminRouteAccessActor,
-  scope?: AdminPermissionScope | null
+  scope?: AdminPermissionScope | string | null
 ): boolean {
   const { actionRequirement } = resolveAdminRouteAccess(href);
   return (

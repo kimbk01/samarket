@@ -19,6 +19,7 @@ import { createAdsFormWriters } from "@/lib/admin/ads-console/server/update-writ
 import { loadAdsConsoleRow } from "@/lib/admin/ads-console/server/load-ads-console";
 import { adsConsoleEditAllowed, adsConsoleMatrixInputOf } from "@/lib/admin/ads-console/action-matrix";
 import { adsConsoleRowOutOfScope, adsPopupSurfacesInScope } from "@/lib/admin/ads-console/action-scope";
+import { adsConsoleSpotDomainInScope, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { adsOutOfScopeResponse, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
 import { isPlacementSpotKey, placementSpot } from "@/lib/admin/ads-console/placements/placement-registry";
@@ -170,7 +171,7 @@ export async function POST(req: NextRequest) {
 }
 
 /** 등록 자리가 범위 도메인 자리인지 — 자리 목록(`placement-registry`)의 도메인으로 판정 (범위판 등록 화면 `spotAllowed` 와 같은 규칙) */
-function adsFormSpotInScope(spot: string | null, scope: string): boolean {
+function adsFormSpotInScope(spot: string | null, scope: AdsConsoleLockedDomain): boolean {
   const key = adsFormCanonicalSpotKey(spot);
-  return key != null && isPlacementSpotKey(key) && placementSpot(key).domain === scope;
+  return key != null && isPlacementSpotKey(key) && adsConsoleSpotDomainInScope(placementSpot(key).domain, scope);
 }

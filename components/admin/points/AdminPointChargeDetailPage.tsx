@@ -1,6 +1,6 @@
 "use client";
 
-import { withPointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
+import { withPointChargeAdminScope, type PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { pointPaymentMethodLabel } from "@/components/admin/points/admin-points-notifications-i18n";
 import { useCallback, useEffect, useState } from "react";
@@ -22,7 +22,7 @@ interface AdminPointChargeDetailPageProps {
    * 범위판(정보 공유 `/admin/community/point-charges/[id]`) — 되돌아가기·회원 포인트 내역 링크를 범위판 주소로,
    * 광고·배너 작업 공간으로 나가는 「이 광고주의 광고」 링크는 그리지 않는다. 없으면 공통 화면 그대로.
    */
-  scope?: { backHref: string; ledgerHrefPrefix: string; serviceScope?: "community" };
+  scope?: { backHref: string; ledgerHrefPrefix: string; serviceScope?: PointChargeAdminScope };
 }
 
 export function AdminPointChargeDetailPage({

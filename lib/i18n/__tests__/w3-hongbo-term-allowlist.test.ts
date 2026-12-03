@@ -68,6 +68,8 @@ const NORMAL_TERM_KEYS = new Set([
   "admin_fin_settle_cat_promotion",
   /** 어드민 감사 4단계 (2026-12-03 · 감사 §1-3 「배달·매장 › 광고·홍보」): 묶음 이름 — 쿠폰·상품권·매장 노출(마케팅 홍보), 상위노출 주문 아님 */
   "admin_menu_delivery_section_ad_promo",
+  // 어드민 감사 6단계: 마켓 › 광고·홍보 묶음 이름 (배달 묶음과 같은 이름 · 감사 §1-3)
+  "admin_menu_trade_section_ad_promo",
 ]);
 
 /** D-15 목록 밖(보고만) — 상위노출 주문과 다른 뜻일 수 있어 Owner 확인 전 유지 */

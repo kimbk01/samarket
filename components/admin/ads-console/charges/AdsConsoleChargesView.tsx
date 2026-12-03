@@ -9,6 +9,7 @@
  * 옛 주소(`/admin/point-charges`·`/admin/trade/point-charges`·`/admin/community/point-charges`·`/admin/delivery-ads/cash-charges`)는
  * 이 화면으로 넘긴다(`?charge=`·`?status=`·`?requestId=`·`?store_id=` 유지). 보류는 포인트 신청 상세 화면에서.
  */
+import type { PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -92,7 +93,7 @@ export type AdsConsoleChargesPointScope = {
   /** 위에 보일 안내 (범위 한계 등) */
   notice?: ReactNode;
   /** 서비스 범위 — 목록·딥링크·CSV·처리 API 에 `scope` 로 붙여 서버가 그 서비스 충전만 보이고 처리 (정보 공유 5단계 B) */
-  serviceScope?: "community";
+  serviceScope?: PointChargeAdminScope;
 };
 
 type ScopedStatus = ChargeStatusFilter | "on_hold";

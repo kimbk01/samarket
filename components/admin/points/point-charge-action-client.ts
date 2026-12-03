@@ -8,7 +8,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { translateBy } from "@/lib/i18n/translate-by";
-import { withPointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
+import { withPointChargeAdminScope, type PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 
 export type PointChargeAction = "approve" | "reject" | "hold";
 
@@ -27,7 +27,7 @@ export async function runPointChargeAction(input: {
   /** 거래 Admin(O-2)은 `/api/admin/trade/point-charges` — 같은 공용 처리 */
   apiBase?: string;
   /** 정보 공유 범위판 — `?scope=community` 를 붙여 서버가 범위 밖 신청을 403 `out_of_scope` 로 막는다 (5단계 B) */
-  scope?: "community" | null;
+  scope?: PointChargeAdminScope | null;
 }): Promise<PointChargeActionResult> {
   const { ko, action } = input;
   const tr = (key: MessageKey, vars?: Record<string, unknown>) => translateBy(ko ? "ko" : "en", key, vars);

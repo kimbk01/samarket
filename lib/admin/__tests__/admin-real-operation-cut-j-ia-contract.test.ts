@@ -494,7 +494,8 @@ describe("CUT J IA separation hard lock", () => {
     // + telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」): 신고·제재 › 채팅 이용 제한 · 설정·점검 › 연락처 동기화 설정 = 159.
     // + 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 알림 › 발송 내역 · 자동 알림 현황 = 161.
     // 어드민 감사 4단계 (2026-12-03): − 프로모션 홈 · 고객센터 매장 문의 사본 · telRING 배달 주문 + 시스템 › 자료 › 보관 기록 = 159.
-    expect(leaves).toHaveLength(159);
+    // 어드민 감사 6단계 (2026-12-03 · §5-6 G11): + 마켓 광고·홍보 범위판 6 · 마켓 충전 신청 1 · 배달 광고 범위판 5 = 171.
+    expect(leaves).toHaveLength(171);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -514,7 +515,8 @@ describe("CUT J IA separation hard lock", () => {
     // + telRING SSOT (2026-12-02): 채팅 이용 제한 · 연락처 동기화 설정 = 159
     // + 알림 › 발송 내역 · 자동 알림 현황 (알림 감사 2026-12-02 1단계) = 161
     // 어드민 감사 4단계: − 3 + 1 = 159
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(159);
+    // 어드민 감사 6단계: + 마켓 범위판 6 · 마켓 충전 신청 1 · 배달 범위판 5 = 171 (범위판 = 원래 메뉴, 별칭 아님)
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(171);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 
@@ -544,9 +546,11 @@ describe("CUT J IA separation hard lock", () => {
       expect(findAdminMenuByKey(adminMenu, `${d}-popups`)).toBeUndefined();
     }
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제 — 광고는 광고·배너 › 전체 광고 한 곳
-    for (const d of ["delivery", "trade"]) expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`)).toBeUndefined();
     // 예외: 정보 공유 단독 운영 (Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」) — 별칭이 아니라 정보 공유 주소 아래 범위판
     expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 마켓·배달도 같은 범위판 (별칭 아님 · 서비스 주소 아래) — 「별칭 삭제」 고정을 바꿈
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/trade/ads");
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")?.path).toBe("/admin/delivery/ads");
   });
 
   it("J21–J34 operational findability primary paths", () => {

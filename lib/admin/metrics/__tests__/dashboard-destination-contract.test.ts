@@ -182,17 +182,42 @@ vi.mock("@/lib/stores/commission/store-commission-writer", async (orig) => ({
   loadStoreCashOrderGateSetting: vi.fn(async () => ({ mode: "off" })),
 }));
 vi.mock("@/lib/admin/ads-control-plane/load-ads-control-plane", () => ({
-  loadAdsControlPlane: vi.fn(async () => ({
-    generatedAt: "2026-10-20T09:27:00.000Z",
-    actionRequired: [],
-    applications: [],
-    creatives: [],
-    recent: [],
-    currentExecution: [],
-    collisions: [],
-    occupancy: [{ placementKey: "STORES_HOME_HERO", capacity: 5, vacant: 2, liveCount: 3, reservedCount: 0 }],
-  })),
+  // 어드민 감사 6단계: 대시보드는 홈 배너 칸만 읽는다 (광고 상태 숫자는 전체 광고 목록과 같은 읽기)
+  loadAdsHeroOccupancy: vi.fn(async () => ({ used: 3, capacity: 5, vacant: 2 })),
 }));
+// 어드민 감사 6단계: 전체 광고 목록 원장 읽기 — 대시보드와 목록 API 가 같은 함수를 부른다 (상태가 섞인 고정 행)
+vi.mock("@/lib/admin/ads-console/server/load-ads-console", async (orig) => {
+  const real = await orig<Record<string, unknown>>();
+  const row = (id: string, kind: string, statusTab: string, extra: Record<string, unknown> = {}) => ({
+    kind,
+    source_id: id,
+    family: kind,
+    ledger_domain: "trade",
+    status_tab: statusTab,
+    advertiser_type: "operator",
+    pay_currency: "NONE",
+    ...extra,
+  });
+  const ledger = [
+    row("00000000-0000-4000-8000-000000000001", "feed_admin", "live"),
+    row("00000000-0000-4000-8000-000000000002", "popup_admin", "waiting", { ledger_domain: "platform", popup_surfaces: "GLOBAL" }),
+    row("00000000-0000-4000-8000-000000000003", "feed_member", "pending"),
+    row("00000000-0000-4000-8000-000000000004", "trade_promotion", "scheduled"),
+    row("00000000-0000-4000-8000-000000000005", "feed_admin", "incomplete"),
+    row("00000000-0000-4000-8000-000000000006", "delivery_banner", "incomplete", { ledger_domain: "delivery" }),
+    row("00000000-0000-4000-8000-000000000007", "feed_event", "incomplete"),
+    row("00000000-0000-4000-8000-000000000008", "feed_admin", "paused"),
+  ];
+  const listModel = await import("@/lib/admin/ads-console/list-model");
+  return {
+    ...real,
+    loadAdsConsoleRows: vi.fn(async () => ({
+      rows: ledger.map((r) => listModel.adsConsoleRowFromLedger(r)).filter(Boolean),
+      truncated: false,
+      homeBannersFailed: false,
+    })),
+  };
+});
 vi.mock("@/lib/community-feed/admin-community-reports", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   listCommunityReportGroupsForAdmin: vi.fn(async () => ({
@@ -231,7 +256,6 @@ import * as business from "@/lib/admin-business/load-admin-business-list";
 import * as financeToday from "@/lib/finance/today-summary/load-finance-today-summary";
 import * as ledger from "@/lib/stores/commission/load-store-commission-ledger";
 import * as commissionContract from "@/lib/stores/commission/store-commission-contract";
-import * as adsSummary from "@/lib/admin/advertising-workspace/workspace-summary";
 import * as communityReports from "@/lib/community-feed/admin-community-reports";
 import * as campaigns from "@/lib/admin/notification-campaigns/campaign-list-service";
 import { parseCampaignListQuery } from "@/lib/admin/notification-campaigns/campaign-status-machine";
@@ -252,7 +276,7 @@ import { chargeListApiUrl, parseChargeStatusFilter, parseChargeTab } from "@/com
 import { resolveTradeReportPageScope, TRADE_REPORT_SCOPE_TARGET_TYPES } from "@/lib/admin/trade-admin/trade-report-scope";
 import { GET as financeGET } from "@/app/api/admin/finance-control-plane/route";
 import { GET as ledgerGET } from "@/app/api/admin/store-commission-ledger/route";
-import { GET as adsGET } from "@/app/api/admin/ads-control-plane/route";
+import { GET as adsListGET } from "@/app/api/admin/ads-console/list/route";
 import { GET as ordersGET } from "@/app/api/admin/store-orders/ops/route";
 import { GET as notificationsGET } from "@/app/api/admin/notification-campaigns/route";
 import CommunityReportsPage from "@/app/admin/community/reports/page";
@@ -608,25 +632,33 @@ describe("결제·정산 5", () => {
   }
 });
 
-describe("광고 6 — 광고 운영 화면 API 모델 + 화면 요약 함수", () => {
-  it("노출·승인 대기·예약·노출 대기·불완전·홈 배너: 대시보드 = computeAdsWorkspace*(화면 API plane, 화면 mode=all)", async () => {
+describe("광고 5 — 전체 광고 목록과 같은 읽기 (어드민 감사 6단계)", () => {
+  it("노출 중·승인 대기·예약·초안: 대시보드 숫자 = 링크가 여는 전체 광고 목록 API total · 홈 배너 = 홈 배너 칸", async () => {
     const { sources } = setup();
     const map = await phase(() => sources.metrics("ads"));
-    const dashArgs = argsOf(adsSummary.computeAdsWorkspaceSummaryCounts, false);
-    const res = await phase(() => adsGET(req("/api/admin/ads-control-plane")));
-    const plane = (await json(res)).plane;
-    // 화면(/admin/advertising = AdminAdvertisingWorkspace mode 기본 "all")이 같은 plane 으로 같은 함수를 부른다
-    expect(dashArgs[0][1]).toBe("all");
-    expect(JSON.parse(JSON.stringify(dashArgs[0][0]))).toEqual(plane);
-    const screen = adsSummary.computeAdsWorkspaceSummaryCounts(plane, "all");
-    const hero = adsSummary.computeAdsWorkspaceHeroOccupancy(plane);
-    expect(map?.get("ads.live")?.value).toBe(screen.live);
-    expect(map?.get("ads.pending")?.value).toBe(screen.pending);
-    expect(map?.get("ads.scheduled")?.value).toBe(screen.scheduled);
-    expect(map?.get("ads.waiting")?.value).toBe(screen.waiting);
-    expect(map?.get("ads.incomplete")?.value).toBe(screen.incomplete);
-    expect(map?.get("ads.hero_used")?.value).toBe(hero.used);
-    cover("ads.live", "ads.pending", "ads.scheduled", "ads.waiting", "ads.incomplete", "ads.hero_used");
+    const pairs: [string, string][] = [
+      ["ads.live", "live"],
+      ["ads.pending", "pending"],
+      ["ads.scheduled", "scheduled"],
+      ["ads.incomplete", "draft"],
+    ];
+    for (const [id, status] of pairs) {
+      const params = hrefParams(id, resolveAdminDashboardPeriod("today", NOW));
+      // 링크가 옛 거름 넘김 없이 전체 광고 목록을 그 상태로 바로 연다
+      expect(new URL(hrefOf(id, resolveAdminDashboardPeriod("today", NOW)), "http://x").pathname).toBe("/admin/advertising/ads");
+      expect(params.get("status")).toBe(status);
+      const res = await phase(() => adsListGET(req("/api/admin/ads-console/list", params)));
+      const body = await json(res);
+      expect(body.ok).toBe(true);
+      expect(map?.get(id)?.value).toBe(body.total);
+    }
+    // 고정 행 기준 손 계산 — 노출 중 = live + waiting(광고 화면이 합침) · 초안 = 원장 초안 중 앱에 안 나오는 이벤트 피드 배너 제외
+    expect(map?.get("ads.live")?.value).toBe(2);
+    expect(map?.get("ads.incomplete")?.value).toBe(2);
+    expect(map?.get("ads.hero_used")?.value).toBe(3);
+    // 노출 대기 지표는 없다 (광고 화면에 노출 대기 목록이 없음 — 노출 중에 합쳐짐)
+    expect(ADMIN_METRIC_BY_ID.has("ads.waiting")).toBe(false);
+    cover("ads.live", "ads.pending", "ads.scheduled", "ads.incomplete", "ads.hero_used");
   });
 });
 

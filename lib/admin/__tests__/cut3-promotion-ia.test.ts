@@ -48,7 +48,13 @@ describe("CUT3 Promotion IA navigation", () => {
       "ads-entry-overview",
       "ads-startup-os",
     ]);
+    // 어드민 감사 6단계 (§1-3 · §5-6): 배달 광고 범위판 5개가 맨 앞
     expect((findAdminMenuByKey(adminMenu, "delivery-section-ad-promo")?.children ?? []).map((c) => c.key)).toEqual([
+      "delivery-ads-ledger",
+      "delivery-ads-approvals",
+      "delivery-ads-placements",
+      "delivery-ads-products",
+      "delivery-ads-new",
       "store-coupon-control-center",
       "gift-certificates",
       "store-promo-control",

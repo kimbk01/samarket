@@ -18,7 +18,7 @@ import {
   notifyUserPointChargeRejected,
 } from "@/lib/notifications/notify-user-points";
 import { keepAliveAfterResponse } from "@/lib/push/keep-alive-after-response";
-import { isPointChargeInAdminScope, parsePointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
+import { isPointChargeInAdminScope, parsePointChargeAdminScope, type PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 
 
 const ACTIONABLE_STATUSES = ["pending", "waiting_confirm", "on_hold"] as const;
@@ -41,7 +41,7 @@ interface PatchBody {
 async function denyOutOfScopeCharge(
   sb: SharedAdminHandlerGate["sb"],
   requestId: string,
-  scope: "community" | null
+  scope: PointChargeAdminScope | null
 ): Promise<NextResponse | null> {
   if (!scope) return null;
   const { data, error } = await sb

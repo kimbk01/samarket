@@ -21,7 +21,6 @@ import {
   type AdminActionQueueCategory,
   type AdminActionQueuePriority,
 } from "@/lib/admin/admin-action-queue-registry";
-import { ADS_WORKSPACE_STATUS_URL_PARAM } from "@/lib/admin/advertising-workspace/workspace-url";
 import {
   getChatMetricDefinition,
   type ChatMetricDefinition,
@@ -207,8 +206,12 @@ export function adminDashboardOrdersHref(range: AdminDashboardPeriodRange, tab?:
   return `/admin/stores/orders?${p.toString()}`;
 }
 
-function adsWorkspaceHref(tab: string): string {
-  return `/admin/advertising?${ADS_WORKSPACE_STATUS_URL_PARAM}=${tab}`;
+/**
+ * 광고 숫자 링크 = 전체 광고 목록을 그 상태로 바로 연다 (어드민 감사 6단계 — 옛 거름 넘김을 거치지 않음).
+ * 숫자도 같은 목록 읽기(`loadActiveAdsConsoleRows` + `filterAdsConsoleRows`)로 센다 → 숫자 = 목록 total.
+ */
+function adsConsoleListHref(status: "live" | "pending" | "scheduled" | "draft"): string {
+  return `/admin/advertising/ads?status=${status}`;
 }
 
 /** 처리 대기 합계·P0 = 전체 현황 탭 오른쪽 「처리 대기」 목록(관리자 처리 카테고리 전부)의 합. */
@@ -561,11 +564,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     shortEn: catalogPair("admin_ads_tab_live").en,
     domain: "ads",
     source: "ads",
-    sourceDetail: "computeAdsWorkspaceSummaryCounts(all).live = ads ops \"Live\"",
+    sourceDetail: "ads console rows status=live (loadActiveAdsConsoleRows + filterAdsConsoleRows) = /admin/advertising/ads?status=live total",
     periodBasis: "pht",
     period: "now",
     unit: "count",
-    href: adsWorkspaceHref("live"),
+    href: adsConsoleListHref("live"),
   },
   {
     id: "ads.pending",
@@ -575,11 +578,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     shortEn: catalogPair("admin_ads_tab_pending").en,
     domain: "ads",
     source: "ads",
-    sourceDetail: "computeAdsWorkspaceSummaryCounts(all).pending = ads ops \"Pending approval\"",
+    sourceDetail: "ads console rows status=pending (loadActiveAdsConsoleRows + filterAdsConsoleRows) = /admin/advertising/ads?status=pending total",
     periodBasis: "pht",
     period: "now",
     unit: "count",
-    href: adsWorkspaceHref("pending"),
+    href: adsConsoleListHref("pending"),
   },
   {
     id: "ads.scheduled",
@@ -587,23 +590,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     labelEn: catalogPair("admin_dash_ads_scheduled").en,
     domain: "ads",
     source: "ads",
-    sourceDetail: "computeAdsWorkspaceSummaryCounts(all).scheduled = ads ops \"Scheduled\"",
+    sourceDetail: "ads console rows status=scheduled (loadActiveAdsConsoleRows + filterAdsConsoleRows) = /admin/advertising/ads?status=scheduled total",
     periodBasis: "pht",
     period: "now",
     unit: "count",
-    href: adsWorkspaceHref("scheduled"),
-  },
-  {
-    id: "ads.waiting",
-    labelKo: catalogPair("admin_dash_ads_waiting").ko,
-    labelEn: catalogPair("admin_dash_ads_waiting").en,
-    domain: "ads",
-    source: "ads",
-    sourceDetail: "computeAdsWorkspaceSummaryCounts(all).waiting = ads ops \"Waiting to show\"",
-    periodBasis: "pht",
-    period: "now",
-    unit: "count",
-    href: adsWorkspaceHref("waiting"),
+    href: adsConsoleListHref("scheduled"),
   },
   {
     id: "ads.incomplete",
@@ -611,11 +602,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     labelEn: catalogPair("admin_dash_ads_incomplete").en,
     domain: "ads",
     source: "ads",
-    sourceDetail: "computeAdsWorkspaceSummaryCounts(all).incomplete = ads ops \"Incomplete/draft\"",
+    sourceDetail: "ads console rows status=draft (loadActiveAdsConsoleRows + filterAdsConsoleRows) = /admin/advertising/ads?status=draft total",
     periodBasis: "pht",
     period: "now",
     unit: "count",
-    href: adsWorkspaceHref("incomplete"),
+    href: adsConsoleListHref("draft"),
   },
   {
     id: "ads.hero_used",
@@ -1154,12 +1145,14 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     labelEn: "Ads · Ops",
     shortKo: "광고",
     shortEn: "Ads",
-    metricIds: ["ads.live", "ads.pending", "ads.scheduled", "ads.waiting", "ads.incomplete", "ads.hero_used"],
+    // 어드민 감사 6단계: 「노출 대기」 지표 삭제 — 광고 화면(전체 광고)은 노출 대기를 노출 중에 합쳐 따로 여는 목록이 없다
+    metricIds: ["ads.live", "ads.pending", "ads.scheduled", "ads.incomplete", "ads.hero_used"],
     trend: "ad_spend_daily",
     shortcuts: [
       { id: "workspace", labelKo: "광고 운영", labelEn: "Advertising", href: "/admin/advertising" },
       { id: "applications", labelKo: "광고 신청 심사", labelEn: "Ad applications", href: "/admin/advertising/applications" },
-      { id: "delivery_ads", labelKo: `${B.DIPICK} 광고`, labelEn: `${B.DIPICK} ads`, href: `${DELIVERY_AD_ADMIN_ROUTES.hub}?view=actionable` },
+      // 어드민 감사 6단계: 옛 배달 광고 화면 `?view=actionable`(처리할 것)은 이동 중 버려졌다 → 배달 광고 범위판 승인 대기를 바로 연다
+      { id: "delivery_ads", labelKo: `${B.DIPICK} 광고`, labelEn: `${B.DIPICK} ads`, href: "/admin/delivery/ads/approvals" },
       { id: "popup", labelKo: "팝업", labelEn: "Popups", href: "/admin/platform-popup" },
       { id: "events", labelKo: "이벤트", labelEn: "Events", href: "/admin/platform-events" },
     ],

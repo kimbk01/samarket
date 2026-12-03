@@ -9,7 +9,7 @@ import {
   ADS_CONSOLE_KIND_GROUP,
   adsConsoleAdvertiserClassOf,
   adsConsoleCurrencyOf,
-  adsConsoleDomainOfLedger,
+  adsConsoleDomainOfLedgerRow,
   adsConsoleStatusOfLedgerTab,
 } from "@/lib/admin/ads-console/kinds";
 import { isAdsConsoleAwaitingApproval } from "@/lib/admin/ads-console/action-matrix";
@@ -62,7 +62,8 @@ export function adsConsoleRowFromLedger(r: Record<string, unknown>, nowMs: numbe
     advertiserClass: adsConsoleAdvertiserClassOf(str(r.advertiser_type)),
     advertiserName: str(r.advertiser_name),
     advertiserId: str(r.advertiser_id),
-    domain: adsConsoleDomainOfLedger(str(r.ledger_domain)),
+    // 어드민 감사 6단계: 노출 위치가 TRADE·DELIVERY 하나뿐인 운영 팝업·당겨서 새로고침은 그 서비스
+    domain: adsConsoleDomainOfLedgerRow(r),
     currency: adsConsoleCurrencyOf(str(r.pay_currency)),
     payAmount: num(r.pay_amount),
     payStatus: str(r.pay_status) ?? "none",

@@ -8,6 +8,7 @@ import {
 import { placementSpot } from "@/lib/admin/ads-console/placements/placement-registry";
 import { adsOutOfScopeResponse, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { runWithAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope-context";
+import { adsConsoleSpotDomainInScope } from "@/lib/admin/ads-console/domain-lock";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // 범위판(정보 공유) — 자리 도메인이 범위가 아니면 403 (5단계 D1)
   const scopeRead = readAdsScopeFromRequest(req, raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null);
   if (!scopeRead.ok) return scopeRead.response;
-  if (scopeRead.scope && placementSpot(parsed.body.spot).domain !== scopeRead.scope) return adsOutOfScopeResponse();
+  if (scopeRead.scope && !adsConsoleSpotDomainInScope(placementSpot(parsed.body.spot).domain, scopeRead.scope)) {
+    return adsOutOfScopeResponse();
+  }
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "service_unavailable" }, { status: 503 });
   // 정보 공유 5단계 D7: 자리 범위 검사를 통과한 뒤에만 범위 문맥 — 표별 편집 키 검사가 `community` 키를 인정

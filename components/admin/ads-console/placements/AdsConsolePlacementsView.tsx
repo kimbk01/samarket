@@ -56,7 +56,7 @@ import {
 } from "@/lib/admin/ads-console/placements/placement-order";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { AdsConsoleLockContext, useAdsConsoleScopedHref } from "@/components/admin/ads-console/ads-console-lock-context";
-import { ADS_CONSOLE_LOCKED_PATHS, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import { ADS_CONSOLE_LOCKED_PATHS, ADS_CONSOLE_LOCKED_PLACEMENT_DOMAIN, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 
 type T = ReturnType<typeof useI18n>["t"];
 type Result = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
@@ -96,13 +96,15 @@ function PlacementsInner({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDoma
   const ko = language !== "en";
   const sp = useSearchParams();
   const rawSpot = sp?.get("spot");
-  const domains = lockedDomain ? [lockedDomain] : PLACEMENT_DOMAINS;
+  // 범위판 = 그 범위 자리 도메인 하나 (배달 범위 = dipick 자리 · 어드민 감사 6단계)
+  const lockedSpotDomain = lockedDomain ? ADS_CONSOLE_LOCKED_PLACEMENT_DOMAIN[lockedDomain] : null;
+  const domains = lockedSpotDomain ? [lockedSpotDomain] : PLACEMENT_DOMAINS;
   const lockedPaths = lockedDomain ? ADS_CONSOLE_LOCKED_PATHS[lockedDomain] : null;
   const spotKey: PlacementSpotKey =
-    isPlacementSpotKey(rawSpot) && (!lockedDomain || placementSpot(rawSpot).domain === lockedDomain)
+    isPlacementSpotKey(rawSpot) && (!lockedSpotDomain || placementSpot(rawSpot).domain === lockedSpotDomain)
       ? rawSpot
-      : lockedDomain
-        ? (placementSpotsOfDomain(lockedDomain)[0]?.key ?? "community_feed_all")
+      : lockedSpotDomain
+        ? (placementSpotsOfDomain(lockedSpotDomain)[0]?.key ?? "community_feed_all")
         : "community_feed_all";
   const targetKey = sp?.get("target") ?? null;
   const { data, error, loading, reload } = useAdsPlacements();

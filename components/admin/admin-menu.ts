@@ -109,8 +109,17 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-authority-products": "ads_console_c2_products_title",
   "ads-authority-history": "admin_menu_ads_authority_history",
   "ads-authority-charge-inquiry": "ads_console_c2_charges_title",
-  "delivery-ads-ledger": "ads_console_menu_domain_ads",
-  "trade-ads-ledger": "ads_console_menu_domain_ads",
+  // 어드민 감사 6단계 (§5-6): 마켓·배달 광고 범위판 — 메뉴 이름 = 범위판 화면 제목 (정보 공유 범위판과 같은 이름)
+  "delivery-ads-ledger": "admin_menu_delivery_ads_scope_list",
+  "delivery-ads-approvals": "admin_menu_community_ads_approvals",
+  "delivery-ads-placements": "admin_menu_community_ads_placements",
+  "delivery-ads-products": "admin_menu_community_ads_products",
+  "delivery-ads-new": "admin_menu_community_ads_new",
+  "trade-ads-ledger": "admin_menu_community_ads_list",
+  "trade-ads-approvals": "admin_menu_community_ads_approvals",
+  "trade-ads-placements": "admin_menu_community_ads_placements",
+  "trade-ads-products": "admin_menu_community_ads_products",
+  "trade-ads-new": "admin_menu_community_ads_new",
   "community-ads-ledger": "admin_menu_community_ads_list",
   "promotion-ads-ledger": "ads_console_menu_domain_ads",
   "delivery-ads-cash-queue": "admin_menu_delivery_ads_cash_queue",
@@ -391,7 +400,8 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "trade-appeals": "admin_menu_trade_appeals",
   "trade-promotions": "admin_menu_trade_promotions",
   "trade-points": "admin_menu_trade_points",
-  "trade-point-charges": "admin_menu_trade_point_charges",
+  // 어드민 감사 6단계: 마켓 충전 신청 범위판 — 화면 제목(정보 공유와 같은 부품)과 같은 「충전 신청」
+  "trade-point-charges": "admin_menu_community_point_charges",
   "trade-support": "admin_menu_trade_support",
   "trade-regions": "admin_menu_trade_regions",
   "trade-showcase": "admin_menu_trade_showcase",
@@ -401,7 +411,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "trade-section-deals": "admin_menu_trade_section_deals",
   "trade-section-chat": "admin_menu_trade_section_chat",
   "trade-section-members": "admin_menu_trade_section_members",
-  "trade-section-promotion": "admin_menu_trade_section_promotion",
+  "trade-section-promotion": "admin_menu_trade_section_ad_promo",
   "trade-section-points": "admin_menu_trade_section_points",
   "trade-section-support": "admin_menu_trade_section_support",
   "trade-section-settings": "admin_menu_trade_section_settings",
@@ -716,7 +726,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           "/admin/delivery-ads/cash-charges",
           "/admin/point-charges",
           "/admin/point-charges/",
-          "/admin/trade/point-charges",
+          // 6단계: /admin/trade/point-charges 는 마켓 › 충전 신청 범위판 메뉴가 연다 (여기 두면 광고 탭이 이김)
         ],
         status: "done",
       },
@@ -1076,6 +1086,12 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
+          // 어드민 감사 6단계 (§1-3 · §5-6 G11): 배달 광고 범위판 — 공통 광고 부품 + lockedDomain="delivery" (같은 API · 배달 행만 · 서버도 범위 고정)
+          { key: "delivery-ads-ledger", title: "", path: "/admin/delivery/ads", status: "done" },
+          { key: "delivery-ads-approvals", title: "", path: "/admin/delivery/ads/approvals", status: "done" },
+          { key: "delivery-ads-placements", title: "", path: "/admin/delivery/ads/placements", status: "done" },
+          { key: "delivery-ads-products", title: "", path: "/admin/delivery/ads/products", status: "done" },
+          { key: "delivery-ads-new", title: "", path: "/admin/delivery/ads/new", status: "done" },
           { key: "store-coupon-control-center", title: "", path: "/admin/store-coupon-control", status: "done" },
           { key: "gift-certificates", title: "", path: "/admin/gift-certificates", status: "done" },
           { key: "store-promo-control", title: "", path: "/admin/store-discovery", status: "done" },
@@ -1326,13 +1342,29 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           },
         ],
       },
+      // 어드민 감사 6단계 (§1-3 · §5-6 G11 · §9 결정 1): 광고·홍보 — 정보 공유와 같은 범위판(공통 광고 부품 + lockedDomain="trade").
+      // 광고 설계 v4 「도메인 광고 별칭 삭제」는 별칭(전체 광고 거른 링크)에 대한 것 — 범위판은 서비스 단독 운영 화면이라 결정 1 이 대체.
+      {
+        key: "trade-section-promotion",
+        title: "",
+        status: "done",
+        children: [
+          { key: "trade-ads-ledger", title: "", path: "/admin/trade/ads", status: "done" },
+          { key: "trade-ads-approvals", title: "", path: "/admin/trade/ads/approvals", status: "done" },
+          { key: "trade-ads-placements", title: "", path: "/admin/trade/ads/placements", status: "done" },
+          { key: "trade-ads-products", title: "", path: "/admin/trade/ads/products", status: "done" },
+          { key: "trade-ads-new", title: "", path: "/admin/trade/ads/new", status: "done" },
+          { key: "trade-events", title: "", path: "/admin/trade/events", status: "done" },
+        ],
+      },
       {
         key: "trade-section-points",
         title: "",
         status: "done",
         children: [
           { key: "trade-points", title: "", path: "/admin/trade/points", status: "done" },
-          // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리는 광고·배너 › 충전 승인 한 곳 (옛 마켓 충전 화면은 넘김)
+          // 어드민 감사 6단계: 충전 신청 = 정보 공유와 같은 충전 부품의 마켓 범위판 (마켓 시트에서 시작한 충전 · 처리 = point 키)
+          { key: "trade-point-charges", title: "", path: "/admin/trade/point-charges", status: "done" },
         ],
       },
       {
