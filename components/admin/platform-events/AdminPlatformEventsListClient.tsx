@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -225,38 +226,31 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
 
   return (
     <div className="space-y-4 p-4" data-admin-platform-events-list="1">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[16px] font-semibold">
-            {t("admin_menu_promotion_events")}
-          </h1>
-          <p
-            className="mt-1 max-w-2xl text-sm text-sam-muted"
-            data-admin-event-architecture-note="1"
-          >
-            {safeT("admin_platform_events_list_desc")}
-          </p>
-        </div>
-        {adminAction.allowed ? (
-          <AdminActionLink
-            // 어드민 감사 5단계 PR8: 서비스로 거른 목록이면 새 이벤트에 그 서비스를 넘긴다 (편집 화면 기본값)
-            href={lockedDomain ? scoped("/admin/platform-events/new") : platformEventNewHref(normalizeAdminDomainScope(lq.query.extras.domain))}
-            variant="primary"
-            data-admin-event-create-cta="1"
-          >
-            {promotionAdminActionLabel("CREATE", lang)}
-          </AdminActionLink>
-        ) : (
-          <AdminActionButton
-            variant="primary"
-            disabled
-            title={adminAction.reason ?? undefined}
-            data-admin-event-create-cta="1"
-          >
-            {promotionAdminActionLabel("CREATE", lang)}
-          </AdminActionButton>
-        )}
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_promotion_events"
+        descriptionKey="admin_platform_events_list_desc"
+        actions={{
+          primary: adminAction.allowed ? (
+            <AdminActionLink
+              // 어드민 감사 5단계 PR8: 서비스로 거른 목록이면 새 이벤트에 그 서비스를 넘긴다 (편집 화면 기본값)
+              href={lockedDomain ? scoped("/admin/platform-events/new") : platformEventNewHref(normalizeAdminDomainScope(lq.query.extras.domain))}
+              variant="primary"
+              data-admin-event-create-cta="1"
+            >
+              {promotionAdminActionLabel("CREATE", lang)}
+            </AdminActionLink>
+          ) : (
+            <AdminActionButton
+              variant="primary"
+              disabled
+              title={adminAction.reason ?? undefined}
+              data-admin-event-create-cta="1"
+            >
+              {promotionAdminActionLabel("CREATE", lang)}
+            </AdminActionButton>
+          ),
+        }}
+      />
       {!adminAction.allowed && adminAction.reason ? (
         <p className="text-[12px] text-sam-muted" data-admin-action-denied="1">
           {adminAction.reason}

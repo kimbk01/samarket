@@ -77,16 +77,16 @@ function isUsableAppPath(path: string): boolean {
 /** 내용·목적지 — 테스트 발송에도 필요한 항목. */
 export function campaignCreateMissingForTest(s: CampaignCreateFormState): CampaignCreateMissingItem[] {
   const out: CampaignCreateMissingItem[] = [];
-  if (!s.title.trim()) out.push({ id: "title", ko: "제목을 입력하세요", en: "Enter the title" });
-  if (!s.body.trim()) out.push({ id: "body", ko: "메시지를 입력하세요", en: "Enter the message" });
+  if (!s.title.trim()) out.push({ id: "title", ...catalogPair("admin_s7sc_campaign_missing_title") });
+  if (!s.body.trim()) out.push({ id: "body", ...catalogPair("admin_s7sc_campaign_missing_body") });
   if (s.destination === "post" && !s.postId.trim()) {
-    out.push({ id: "post", ko: "열릴 고객센터 글을 고르세요", en: "Choose the post to open" });
+    out.push({ id: "post", ...catalogPair("admin_s7sc_campaign_missing_post") });
   }
   if (s.destination === "event" && !s.eventId.trim()) {
-    out.push({ id: "event", ko: "열릴 이벤트를 고르세요", en: "Choose the event to open" });
+    out.push({ id: "event", ...catalogPair("admin_s7sc_campaign_missing_event") });
   }
   if (s.destination === "app" && !isUsableAppPath(s.appPath)) {
-    out.push({ id: "app", ko: "열릴 앱 화면을 고르세요", en: "Choose the app screen to open" });
+    out.push({ id: "app", ...catalogPair("admin_s7sc_campaign_missing_app") });
   }
   return out;
 }
@@ -95,13 +95,13 @@ export function campaignCreateMissingForTest(s: CampaignCreateFormState): Campai
 export function campaignCreateMissingForSend(s: CampaignCreateFormState): CampaignCreateMissingItem[] {
   const out = campaignCreateMissingForTest(s);
   if (s.targetType === "selected_users" && parseCampaignUserIds(s.selectedIds).length === 0) {
-    out.push({ id: "selected_users", ko: "받을 회원 ID를 입력하세요", en: "Enter recipient member IDs" });
+    out.push({ id: "selected_users", ...catalogPair("admin_s7sc_campaign_missing_selected_users") });
   }
   if (s.targetType === "region" && !s.regionCode.trim()) {
-    out.push({ id: "region", ko: "지역 코드를 입력하세요", en: "Enter the region code" });
+    out.push({ id: "region", ...catalogPair("admin_s7sc_campaign_missing_region") });
   }
   if (s.sendMode === "scheduled" && !s.scheduledAt.trim()) {
-    out.push({ id: "scheduled_at", ko: "예약 시각을 입력하세요", en: "Enter the scheduled time" });
+    out.push({ id: "scheduled_at", ...catalogPair("admin_s7sc_campaign_missing_scheduled_at") });
   }
   return out;
 }

@@ -5,6 +5,7 @@
  */
 
 import { MEMBER_ADMIN_COPY } from "@/lib/admin-users/member-admin-copy-ssot";
+import { translate } from "@/lib/i18n/messages";
 
 export const MEMBER_PRIVILEGE_AUTHORITY_TABLE = "admin_memberships" as const;
 
@@ -38,27 +39,60 @@ export const MEMBER_PRIVILEGE_OPERATION_MATRIX = {
 
 export type MemberPrivilegeOperationKey = keyof typeof MEMBER_PRIVILEGE_OPERATION_MATRIX;
 
+/** 한국어 값 — 카탈로그 ko 값을 읽을 때 꺼낸다(getter: 어드민 문구 묶음 등록 뒤에 읽힘). */
 export const MEMBER_ADMIN_PRIVILEGE_COPY = {
   section: MEMBER_ADMIN_COPY.admin_privilege,
   member: MEMBER_ADMIN_COPY.privilege_member,
   admin: MEMBER_ADMIN_COPY.privilege_admin,
   super_admin: MEMBER_ADMIN_COPY.privilege_super_admin,
-  promote_cta: "관리자 권한 부여",
-  revoke_cta: "관리자 권한 해제",
-  promote_title: "관리자 권한 부여",
-  revoke_title: "관리자 권한 해제",
-  promote_body: "선택한 회원에게 관리자 권한을 부여합니다. 계정 상태·매장 관계·인증은 변경되지 않습니다.",
-  revoke_body: "선택한 회원의 관리자 권한만 해제합니다. 계정 상태·매장 관계·인증은 변경되지 않습니다.",
-  promote_primary: "권한 부여",
-  revoke_primary: "권한 해제",
-  current_label: "현재 권한",
-  next_label: "변경 후 권한",
-  target_label: "대상 회원",
-  cannot_change: "권한을 변경할 수 없습니다",
-  cannot_change_self: "자신의 권한은 변경할 수 없습니다",
-  cannot_change_super: "최고 관리자 권한은 이 화면에서 변경할 수 없습니다",
-  consequence_promote: "부여 후 관리자 메뉴·API에 접근할 수 있습니다.",
-  consequence_revoke: "해제 후 관리자 메뉴·API에 접근할 수 없습니다.",
+  get promote_cta() {
+    return translate("ko", "admin_member_copy_privilege_promote");
+  },
+  get revoke_cta() {
+    return translate("ko", "admin_member_copy_privilege_revoke");
+  },
+  get promote_title() {
+    return translate("ko", "admin_member_copy_privilege_promote");
+  },
+  get revoke_title() {
+    return translate("ko", "admin_member_copy_privilege_revoke");
+  },
+  get promote_body() {
+    return translate("ko", "admin_s7sb_priv_promote_body");
+  },
+  get revoke_body() {
+    return translate("ko", "admin_s7sb_priv_revoke_body");
+  },
+  get promote_primary() {
+    return translate("ko", "admin_users_perm_grant_label");
+  },
+  get revoke_primary() {
+    return translate("ko", "admin_staff_revoke");
+  },
+  get current_label() {
+    return translate("ko", "admin_s7sb_priv_current_label");
+  },
+  get next_label() {
+    return translate("ko", "admin_s7sb_priv_next_label");
+  },
+  get target_label() {
+    return translate("ko", "admin_s7sb_priv_target_label");
+  },
+  get cannot_change() {
+    return translate("ko", "admin_member_copy_privilege_cannot_change");
+  },
+  get cannot_change_self() {
+    return translate("ko", "admin_member_copy_privilege_cannot_change_self");
+  },
+  get cannot_change_super() {
+    return translate("ko", "admin_s7sb_priv_cannot_change_super");
+  },
+  get consequence_promote() {
+    return translate("ko", "admin_s7sb_priv_consequence_promote");
+  },
+  get consequence_revoke() {
+    return translate("ko", "admin_s7sb_priv_consequence_revoke");
+  },
 } as const;
 
 export function memberPrivilegePresentationFromMembership(input: {
@@ -165,14 +199,14 @@ export function memberPrivilegeOperatorErrorKo(error: string | null | undefined)
     case "last_super_admin":
       return MEMBER_ADMIN_PRIVILEGE_COPY.cannot_change_super;
     case "already_admin":
-      return "이미 관리자 권한이 있습니다.";
+      return translate("ko", "admin_s7sb_priv_err_already_admin");
     case "not_admin":
-      return "관리자 권한이 없는 회원입니다.";
+      return translate("ko", "admin_s7sb_priv_err_not_admin");
     case "super_admin_only":
     case "forbidden":
-      return "권한이 없습니다.";
+      return translate("ko", "admin_s7sb_priv_err_forbidden");
     case "not_found":
-      return "회원을 찾을 수 없습니다.";
+      return translate("ko", "admin_s7sb_priv_err_not_found");
     default:
       return MEMBER_ADMIN_COPY.mutation_failed;
   }

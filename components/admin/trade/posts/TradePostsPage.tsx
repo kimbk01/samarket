@@ -30,6 +30,7 @@ import {
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import {
@@ -255,7 +256,7 @@ export function TradePostsPage() {
 
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [sheet, setSheet] = useState<PostSheet | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [bulkResults, setBulkResults] = useState<BulkRowResult[] | null>(null);
   const [topicId, setTopicId] = useState("");
   useEffect(() => {
@@ -307,7 +308,7 @@ export function TradePostsPage() {
       const actionText =
         target.kind === "moderation" ? t(TRADE_POST_MODERATION_ACTION_LABEL_KEYS[target.action]) : t("admin_trade_v2_b_bulk_topic");
       const doneText = t("admin_trade_posts_bulk_done", { action: actionText, n: done });
-      setNotice(firstFail ? `${doneText} · ${t("admin_trade_posts_bulk_failed", { n: target.targets.length - done })}` : doneText);
+      (firstFail ? toast.info : toast.success)(firstFail ? `${doneText} · ${t("admin_trade_posts_bulk_failed", { n: target.targets.length - done })}` : doneText);
       setBulkResults(results);
     } else {
       setBulkResults(null);
@@ -582,7 +583,6 @@ export function TradePostsPage() {
               {t("admin_trade_v2_b_bulk_topic")} ({selectedRows.length})
             </AdminActionButton>
           ) : null}
-          {notice ? <span role="status" className="text-sam-fg">{notice}</span> : null}
         </div>
         {bulkResults && bulkResults.length > 0 ? (
           <div className="mt-2 rounded-ui-rect border border-sam-border-soft bg-sam-app px-3 py-2">

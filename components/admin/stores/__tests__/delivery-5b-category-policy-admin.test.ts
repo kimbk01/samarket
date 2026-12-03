@@ -4,6 +4,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import "@/lib/i18n/admin-catalog";
+import { translate } from "@/lib/i18n/messages";
 import {
   browseSubAdminDraftFrom,
   buildBrowseSubAdminWrite,
@@ -65,7 +67,10 @@ function write(draft: BrowseSubAdminDraft, existingProductConfig: Record<string,
 describe("CP-01 상단 칩 = 하위 탭 이동 버튼", () => {
   it("칩 4개가 basic·ad·coupon·exposure 탭으로 이동한다", async () => {
     const src = read(PAGE);
-    expect(src).toMatch(/\{ tab: "basic"[\s\S]*\{ tab: "ad", labelKo: "광고 슬롯"[\s\S]*\{ tab: "coupon", labelKo: "쿠폰 배지"[\s\S]*\{ tab: "exposure", labelKo: "노출 간격"/);
+    expect(src).toMatch(/\{ tab: "basic"[\s\S]*\{ tab: "ad", labelKey: "admin_s7sa_cat_chip_ad"[\s\S]*\{ tab: "coupon", labelKey: "admin_s7sa_cat_chip_coupon"[\s\S]*\{ tab: "exposure", labelKey: "admin_s7sa_cat_chip_exposure"/);
+    expect(translate("ko", "admin_s7sa_cat_chip_ad")).toBe("광고 슬롯");
+    expect(translate("ko", "admin_s7sa_cat_chip_coupon")).toBe("쿠폰 배지");
+    expect(translate("ko", "admin_s7sa_cat_chip_exposure")).toBe("노출 간격");
     expect(src).toContain("onClick={() => setTab(chip.tab)}");
     /** 장식 div 칩 제거 */
     expect(src).not.toMatch(/\[previewTitle, label\(ko, "광고 슬롯"/);

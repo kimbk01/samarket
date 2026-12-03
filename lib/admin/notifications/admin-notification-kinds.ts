@@ -8,6 +8,8 @@
  * Note: `domain: "admin"` in the notification event registry is NOT the same thing —
  * support_admin_replied / support_case_resolved are admin-ORIGIN events delivered to MEMBERS.
  */
+import { translate, type MessageKey } from "@/lib/i18n/messages";
+
 export const ADMIN_RECIPIENT_NOTIFICATION_TYPES = [
   "support_customer_replied",
   "support_case_assigned",
@@ -55,16 +57,20 @@ export function isSettlementAdminNotificationKind(kind: unknown): kind is Settle
 export type AdminNotificationWorkState = "pending" | "done" | "attention";
 export type AdminNotificationWorkStatus = { state: AdminNotificationWorkState; labelKo: string; labelEn: string };
 
+function workStatus(state: AdminNotificationWorkState, key: MessageKey): AdminNotificationWorkStatus {
+  return { state, labelKo: translate("ko", key), labelEn: translate("en", key) };
+}
+
 export function settlementWorkStatusFromAdjustment(adjustmentStatus: string | null | undefined): AdminNotificationWorkStatus {
   switch (adjustmentStatus) {
     case "review_required":
-      return { state: "pending", labelKo: "검토 대기", labelEn: "Awaiting review" };
+      return workStatus("pending", "admin_s7sc_settle_work_review_required");
     case "refunded":
-      return { state: "done", labelKo: "환급 승인 완료", labelEn: "Refund approved" };
+      return workStatus("done", "admin_s7sc_settle_work_refunded");
     case "kept":
-      return { state: "done", labelKo: "환급 반려 완료", labelEn: "Refund rejected" };
+      return workStatus("done", "admin_s7sc_settle_work_kept");
     default:
-      return { state: "done", labelKo: "처리됨", labelEn: "Resolved" };
+      return workStatus("done", "admin_s7sc_settle_work_resolved");
   }
 }
 

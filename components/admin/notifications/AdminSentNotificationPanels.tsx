@@ -445,8 +445,8 @@ export function RecipientsModal({
         </dd>
         <dt className="text-sam-muted">{tx("admin_notifications_preview")}</dt>
         <dd>
-          <div className="flex max-w-md gap-2 rounded-lg border border-sam-border bg-sam-app px-3 py-2">
-            <div className="h-7 w-7 flex-none rounded-md bg-sam-primary" />
+          <div className="flex max-w-md gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
+            <div className="h-7 w-7 flex-none rounded-ui-rect bg-sam-primary" />
             <div className="min-w-0">
               <div className="truncate font-medium">{row.title}</div>
               {row.body ? <div className="truncate text-[12px] text-sam-muted">{row.body}</div> : null}

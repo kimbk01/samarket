@@ -38,7 +38,7 @@ export async function loadAdminApiActorContext(
     if (res.error) {
       if (!warnedUnavailable) {
         warnedUnavailable = true;
-        console.warn("[admin-api-actor-context] rpc_unavailable — 기존 3단계 조회로", res.error.message);
+        console.warn("[admin-api-actor-context] rpc_unavailable — falling back to 3-step lookup", res.error.message);
       }
       return null;
     }

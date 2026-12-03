@@ -333,7 +333,9 @@ describe("D. every admin decision path goes through the service", () => {
     expect(panel).toContain("expected_status: orderStatus");
     // R1 confirm standard: L2 (reason) / L3 (reason + order number typed again)
     expect(panel).toContain("confirmAdminAction");
-    expect(panel).toContain('level: L3_ACTIONS.has(action) ? "L3" : "L2"');
+    // 7단계: 확인 단계는 동작 표(adminActionLevel)로 — 환불 처리 기록·강제 취소 = L3 동작, 나머지 L2 동작
+    expect(panel).toContain("level: adminActionLevel(ACTION_KIND[action])");
+    expect(panel).toMatch(/refund_approve: "refund"[\s\S]*force_cancel: "forceCancel"/);
     expect(panel).toContain("retypeValue");
   });
 });

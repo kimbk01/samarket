@@ -393,7 +393,7 @@ export function isAdminNetworkErrorText(raw: string | null | undefined): boolean
  */
 export function isAdminOperatorSentence(raw: string | null | undefined): boolean {
   const s = String(raw ?? "").trim();
-  if (!/[가-힣]/.test(s)) return false;
+  if (!/[\uAC00-\uD7A3]/.test(s)) return false;
   return !/\b(?:violates|constraint|relation|column|syntax error|duplicate key|permission denied|PGRST\d+|JWT|TypeError|ReferenceError|undefined|null value)\b|"[a-z_]+_(?:pkey|key|fkey|check)"|\bat \S+:\d+/i.test(s);
 }
 

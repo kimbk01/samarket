@@ -19,6 +19,8 @@ import {
 } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -214,23 +216,16 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [actionErr, setActionErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [acting, setActing] = useState(false);
   const [kindCounts, setKindCounts] = useState<Partial<Record<KindTab, number>>>({});
   const [recipientsRow, setRecipientsRow] = useState<SentRowLite | null>(null);
   const [resendTarget, setResendTarget] = useState<{ row: SentRowLite; mode: "same" | "failed" | "unread" } | null>(null);
   const [repeatRow, setRepeatRow] = useState<SentRowLite | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [tabCounts, setTabCounts] = useState<Partial<Record<CampaignListTab, number>>>({});
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
 
-  // 안내(토스트)는 잠시 보이고 사라진다(시안 v3).
-  useEffect(() => {
-    if (!notice) return;
-    const t = window.setTimeout(() => setNotice(null), 4000);
-    return () => window.clearTimeout(t);
-  }, [notice]);
   const viewParam = searchParams?.get("view");
   const view: KindTab = query.type ?? "all";
 
@@ -389,7 +384,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     setRepeatRow(null);
     setRecipientsRow(null);
     setComposeOpen(false);
-    setNotice(done.message);
+    toast.success(done.message);
     setHighlightId(done.id ?? null);
     if (done.tab && (done.tab !== query.tab || query.type || query.status || query.q || query.aud || query.res)) {
       pushQuery({ tab: done.tab, type: null, status: null, q: null, aud: null, res: null });
@@ -431,7 +426,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     });
     if (!confirmed.ok) return;
     setActing(true);
-    setActionErr(null);
     let failed = 0;
     let lastError: string | null = null;
     try {
@@ -452,7 +446,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
       setActing(false);
     }
     if (failed) {
-      setActionErr(
+      toast.error(
         `${tx("admin_notifications_n_failed", { failed })} ${campaignCreateErrorMessage(lastError, lang)}`
       );
     }
@@ -471,7 +465,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
     });
     if (!confirmed.ok) return;
     setActing(true);
-    setActionErr(null);
     try {
       const res = await fetch(`/api/admin/notification-campaigns/${encodeURIComponent(id)}/actions`, {
         method: "POST",
@@ -480,8 +473,8 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
         body: JSON.stringify({ action }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (!res.ok || !j.ok) setActionErr(campaignCreateErrorMessage(j.error ?? null, lang));
-      else setNotice(tx("admin_notifications_repeat_ended"));
+      if (!res.ok || !j.ok) toast.error(campaignCreateErrorMessage(j.error ?? null, lang));
+      else toast.success(tx("admin_notifications_repeat_ended"));
     } finally {
       setActing(false);
     }
@@ -509,20 +502,18 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
 
   return (
     <div className="space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-sam-fg">
-          {/* 범위판 제목 = 정보 공유 메뉴 이름 「보낸 알림」 (설계 v2 §5-5 · 운영 확인 12-02) */}
-          {scope ? t("admin_menu_community_notifications_sent") : t("admin_menu_dibay_notification_campaigns")}
-        </h1>
-        <AdminActionButton variant="primary" onClick={() => setComposeOpen(true)} data-admin-notif-new="1">
-          {tx("admin_notifications_send_notification")}
-        </AdminActionButton>
-      </div>
-      {!scope ? (
-        <p className="text-[13px] text-sam-muted" data-admin-notif-list-desc>
-          {tx("admin_notif_s1_list_desc")}
-        </p>
-      ) : null}
+      {/* 범위판 제목 = 정보 공유 메뉴 이름 「보낸 알림」 (설계 v2 §5-5 · 운영 확인 12-02) · 설명은 전체판만 */}
+      <AdminPageHeader
+        titleKey={scope ? "admin_menu_community_notifications_sent" : "admin_menu_dibay_notification_campaigns"}
+        descriptionKey={scope ? undefined : "admin_notif_s1_list_desc"}
+        actions={{
+          primary: (
+            <AdminActionButton variant="primary" onClick={() => setComposeOpen(true)} data-admin-notif-new="1">
+              {tx("admin_notifications_send_notification")}
+            </AdminActionButton>
+          ),
+        }}
+      />
       {scope?.notice ? (
         <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-fg" data-admin-notif-scope-notice="1">
           {scope.notice}
@@ -545,12 +536,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
         syncUrl={false}
         onChange={(k) => selectKind(k as KindTab)}
       />
-
-      {notice ? (
-        <p className="rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 text-sm text-sam-success" role="status">
-          {notice}
-        </p>
-      ) : null}
 
       <AdminTabs
         ariaLabel={t("admin_menu_dibay_notification_campaigns")}
@@ -606,12 +591,6 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
           options={Object.entries(TARGET_LABEL).map(([value, key]) => ({ value, label: tx(key) }))}
         />
       </AdminFilterBar>
-
-      {actionErr ? (
-        <p className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-sm text-sam-danger" role="alert">
-          {actionErr}
-        </p>
-      ) : null}
 
       {canSelect ? (
         <div className="flex flex-wrap items-center gap-3 text-sm">

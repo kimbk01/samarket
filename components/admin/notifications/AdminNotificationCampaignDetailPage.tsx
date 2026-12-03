@@ -697,7 +697,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                 <p className="text-xs text-sam-muted">
                   {safeT("admin_notif_label_title")}
                 </p>
-                <h1 className="text-[16px] font-semibold text-sam-fg">{String(camp.title ?? "")}</h1>
+                <h2 className="text-[16px] font-semibold text-sam-fg">{String(camp.title ?? "")}</h2>
               </div>
               <span className="rounded-ui-rect bg-sam-app px-2 py-1 text-xs text-sam-muted">
                 {campaignStatusLabel(effectiveStatus || String(camp.status ?? ""), lang)}

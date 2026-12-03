@@ -25,6 +25,7 @@ import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { adminChatLabel, type AdminChatLabelDomain } from "@/lib/admin/status-labels/chat-status-labels";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { withCatalogLabels } from "@/lib/admin/metrics/catalog-labels";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -262,10 +263,8 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
       showWhenZero: true,
     })
   ),
-  {
-    id: "chat.support_waiting_admin",
-    labelKo: "고객센터 답변 대기",
-    labelEn: "Support waiting on admin",
+  withCatalogLabels<ChatMetricDefinition>({    id: "chat.support_waiting_admin",
+    labelKey: "admin_s7sc_cm_support_waiting_admin",
     section: "action",
     source: { kind: "queue", categories: ["support_actionable"] },
     period: "now",
@@ -273,16 +272,17 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
     href: "/admin/support?tab=ACTIONABLE",
     listFilter: "applied",
     showWhenZero: true,
-  },
+  }),
   // `chat.rooms_blocked_review` (정지 후 검토 필요) — 방에 검토 신호 컬럼이 없어 정의하지 않는다.
   // 정지 방 수는 현재 상태(`chat.rooms.*.blocked`)에 표시한다.
 
   // ── 운영 위험 (최근 24시간 · 정체) ─────────────────────────────────────────
   ...CHAT_PUSH_EVENT_GROUP_KEYS.map(
-    (group): ChatMetricDefinition => ({
+    (group): ChatMetricDefinition =>
+      withCatalogLabels<ChatMetricDefinition>({
       id: `chat.push_failed_24h.${group}`,
-      labelKo: `푸시 발송 실패 · ${PUSH_LABEL[group].ko} (24시간)`,
-      labelEn: `Push failures · ${PUSH_LABEL[group].en} (24h)`,
+      labelKey: "admin_s7sc_cm_push_failed_24h",
+      labelVars: { group: PUSH_LABEL[group] },
       section: "risk",
       source: { kind: "direct", description: pushSourceDescription(group) },
       period: "last_24h",
@@ -293,10 +293,8 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
       showWhenZero: false,
     })
   ),
-  {
-    id: "chat.call_failed_24h",
-    labelKo: "통화 연결 실패 (24시간)",
-    labelEn: "Failed calls (24h)",
+  withCatalogLabels<ChatMetricDefinition>({    id: "chat.call_failed_24h",
+    labelKey: "admin_s7sc_cm_call_failed_24h",
     section: "risk",
     source: {
       kind: "direct",
@@ -307,11 +305,9 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
     href: withQuery(CHAT_CALL_LIST_PATH, { call_reason: CHAT_CALL_FAILED_REASON_PREFIX, window: "24h" }),
     listFilter: "applied",
     showWhenZero: false,
-  },
-  {
-    id: "chat.call_stuck_ringing",
-    labelKo: "수신 대기 정체 통화 (링 타임아웃 초과)",
-    labelEn: "Calls stuck ringing (past ring timeout)",
+  }),
+  withCatalogLabels<ChatMetricDefinition>({    id: "chat.call_stuck_ringing",
+    labelKey: "admin_s7sc_cm_call_stuck_ringing",
     section: "risk",
     source: {
       kind: "direct",
@@ -322,7 +318,7 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
     href: withQuery(CHAT_CALL_LIST_PATH, { call_status: "ringing", stuck: "1" }),
     listFilter: "applied",
     showWhenZero: false,
-  },
+  }),
 
   // ── 현재 상태: 유형별 방 ───────────────────────────────────────────────────
   ...CHAT_DOMAINS.flatMap((domain) =>
@@ -350,10 +346,11 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
 
   // ── 현재 상태: 통화 (최근 7일) ─────────────────────────────────────────────
   ...CHAT_CALL_STATUSES_7D.map(
-    (status): ChatMetricDefinition => ({
+    (status): ChatMetricDefinition =>
+      withCatalogLabels<ChatMetricDefinition>({
       id: `chat.calls_7d.${status}`,
-      labelKo: `통화 ${CALL_STATUS_LABEL[status].ko} (최근 7일)`,
-      labelEn: `Calls ${CALL_STATUS_LABEL[status].en} (last 7 days)`,
+      labelKey: "admin_s7sc_cm_calls_7d",
+      labelVars: { status: CALL_STATUS_LABEL[status] },
       section: "health",
       source: {
         kind: "direct",
@@ -369,10 +366,11 @@ export const CHAT_METRIC_DEFINITIONS: readonly ChatMetricDefinition[] = [
 
   // ── 장기·저장: 90일 이상 미사용 방 ─────────────────────────────────────────
   ...CHAT_DOMAINS.map(
-    (domain): ChatMetricDefinition => ({
+    (domain): ChatMetricDefinition =>
+      withCatalogLabels<ChatMetricDefinition>({
       id: `chat.rooms_idle_90d.${domain}`,
-      labelKo: `장기 미사용 방 · ${DOMAIN_LABEL[domain].ko} (${CHAT_ROOM_IDLE_DAYS}일 이상)`,
-      labelEn: `Idle rooms · ${DOMAIN_LABEL[domain].en} (${CHAT_ROOM_IDLE_DAYS}+ days)`,
+      labelKey: "admin_s7sc_cm_rooms_idle",
+      labelVars: { domain: DOMAIN_LABEL[domain], days: CHAT_ROOM_IDLE_DAYS },
       section: "storage",
       source: {
         kind: "direct",

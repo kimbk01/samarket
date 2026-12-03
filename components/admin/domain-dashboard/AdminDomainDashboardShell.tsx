@@ -7,6 +7,7 @@
 
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import Link from "next/link";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AdminDomainDashboardModel } from "@/lib/admin/domain-dashboard/types";
 import {
@@ -259,13 +260,13 @@ export function AdminDomainDashboardShell({
       data-aro-ops-ux-002-b2="1"
       data-operator-ux="1"
     >
-      <header className="space-y-1" data-admin-cp-header="domain">
-        <h1 className="sam-text-page-title font-semibold tracking-tight text-sam-fg">
-          {ko ? model.titleKo : model.titleEn}
-        </h1>
-        <p className="sam-text-body text-sam-muted">
-          {ko ? model.descriptionKo : model.descriptionEn}
-        </p>
+      <header data-admin-cp-header="domain">
+        <AdminPageHeader
+          title={ko ? model.titleKo : model.titleEn}
+          description={ko ? model.descriptionKo : model.descriptionEn}
+          titleClassName="sam-text-page-title font-semibold tracking-tight text-sam-fg"
+          descriptionClassName="mt-1 sam-text-body text-sam-muted"
+        />
       </header>
 
       {model.sectionErrors.length > 0 ? (

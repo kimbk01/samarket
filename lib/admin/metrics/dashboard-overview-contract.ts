@@ -3,6 +3,7 @@
  * 오류 시 0 대신 이전 값 + 「불러오기 실패」(설계 v4 §3-3). 클라이언트 안전.
  */
 import { formatAdminNumber, formatAdminPhpMinor } from "@/lib/admin/ui-standard/admin-format";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 import type { AdminActionQueueCategory, AdminActionQueuePriority } from "@/lib/admin/admin-action-queue-registry";
 import type { AdminDashboardPeriod } from "@/lib/admin/metrics/dashboard-period";
 import type {
@@ -241,10 +242,20 @@ export function formatAdminDashboardValue(value: number | null, unit: AdminMetri
 }
 
 /** 숫자 뒤 단위 — 건 · 명 · 곳 (₱ 는 값 앞에 이미 붙는다). */
-export const ADMIN_DASHBOARD_UNIT_SUFFIX: Readonly<Record<AdminMetricUnit, { ko: string; en: string }>> = {
-  count: { ko: "건", en: "" },
-  people: { ko: "명", en: "" },
-  stores: { ko: "곳", en: "" },
-  rooms: { ko: "개", en: "" },
+/** 한국어 단위만 문구 키로 읽는다 (영어는 숫자만 — 원래와 같음). 읽는 순간 번역(브라우저 문구 등록 순서와 무관). */
+function koUnitSuffix(key: MessageKey): { readonly ko: string; readonly en: string } {
+  return {
+    get ko() {
+      return translate("ko", key);
+    },
+    en: "",
+  };
+}
+
+export const ADMIN_DASHBOARD_UNIT_SUFFIX: Readonly<Record<AdminMetricUnit, { readonly ko: string; readonly en: string }>> = {
+  count: koUnitSuffix("admin_s7sc_unit_count"),
+  people: koUnitSuffix("admin_s7sc_unit_people"),
+  stores: koUnitSuffix("admin_s7sc_unit_stores"),
+  rooms: koUnitSuffix("admin_s7sc_unit_rooms"),
   php_minor: { ko: "", en: "" },
 };

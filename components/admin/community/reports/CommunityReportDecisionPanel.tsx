@@ -42,9 +42,9 @@ import {
   type CommunitySheetSettle,
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminErrorState, AdminLoadingState, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import {
-  CommunityBannerView,
   CommunitySection,
   communityActionFetch,
   communityAdminErrorText,
@@ -120,7 +120,15 @@ export function CommunityReportDecisionPanel({
   const { permissions, isSuperAdmin, loading: meLoading } = useAdminMe();
   const [row, setRow] = useState<CommunityReportAdminRow | null>(initialRow);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  const toast = useAdminToast();
+  /** S5 — 결과 안내는 공용 토스트로 (성공 = 성공 · 경고 = 안내 · 오류 = 오류). 부가 줄은 한 줄로 잇는다. */
+  const showResult = (b: CommunityBanner) => {
+    if (!b) return;
+    const message = [b.text, ...(b.extra ?? [])].join(" · ");
+    if (b.tone === "error") toast.error(message);
+    else if (b.tone === "warning") toast.info(message);
+    else toast.success(message);
+  };
   const [memo, setMemo] = useState(initialRow?.admin_memo ?? "");
   const [memoBusy, setMemoBusy] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -236,14 +244,14 @@ export function CommunityReportDecisionPanel({
     setSheet(null);
     await load();
     onMutated?.();
-    setBanner({ tone: "warning", text: tr("admin_community_post_stale") });
+    showResult({ tone: "warning", text: tr("admin_community_post_stale") });
   };
 
   const settle = async (kind: CommunitySheetSettle, success: () => CommunityBanner) => {
     if (kind === "stale") return finishStale();
     setSheet(null);
     if (kind === "gone") {
-      setBanner({ tone: "error", text: communityAdminErrorText("not_found", ko) });
+      showResult({ tone: "error", text: communityAdminErrorText("not_found", ko) });
       await load();
       onMutated?.();
       return;
@@ -251,12 +259,11 @@ export function CommunityReportDecisionPanel({
     const b = success();
     await load();
     onMutated?.();
-    setBanner(b);
+    showResult(b);
   };
 
   const startReview = async () => {
     setReviewBusy(true);
-    setBanner(null);
     const { result, json } = await communityActionFetch(
       `/api/admin/community-reports/${encodeURIComponent(row.id)}`,
       "PATCH",
@@ -267,16 +274,15 @@ export function CommunityReportDecisionPanel({
       const warn = communityWarningsOf(json, language);
       await load();
       onMutated?.();
-      setBanner({ tone: warn.length ? "warning" : "success", text: tr("admin_community_rdecision_review_started"), extra: warn });
+      showResult({ tone: warn.length ? "warning" : "success", text: tr("admin_community_rdecision_review_started"), extra: warn });
       return;
     }
     if (result.status === 409) return finishStale();
-    setBanner({ tone: "error", text: communityAdminErrorText(result.code, ko) });
+    showResult({ tone: "error", text: communityAdminErrorText(result.code, ko) });
   };
 
   const saveMemo = async () => {
     setMemoBusy(true);
-    setBanner(null);
     const { result, json } = await communityActionFetch(
       `/api/admin/community-reports/${encodeURIComponent(row.id)}`,
       "PATCH",
@@ -286,11 +292,11 @@ export function CommunityReportDecisionPanel({
     if (result.ok) {
       const warn = communityWarningsOf(json, language);
       setRow((prev) => (prev ? { ...prev, admin_memo: memo.trim() || null } : prev));
-      setBanner({ tone: warn.length ? "warning" : "success", text: tr("admin_community_rdecision_memo_saved"), extra: warn });
+      showResult({ tone: warn.length ? "warning" : "success", text: tr("admin_community_rdecision_memo_saved"), extra: warn });
       return;
     }
     // 입력한 메모는 그대로 둔다
-    setBanner({ tone: "error", text: communityAdminErrorText(result.code, ko) });
+    showResult({ tone: "error", text: communityAdminErrorText(result.code, ko) });
   };
 
   const openResolve = () => {
@@ -392,8 +398,6 @@ export function CommunityReportDecisionPanel({
 
   return (
     <div className="space-y-4" data-community-report-panel={row.id}>
-      <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
-
       {/* ① 대상 요약 */}
       <CommunitySection title={tr("admin_community_rdecision_target_title")}>
         <CommunitySummaryCard

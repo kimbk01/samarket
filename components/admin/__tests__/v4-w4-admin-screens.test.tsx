@@ -5,6 +5,7 @@
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 쓰는 코드를 실행한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { act, type ReactNode } from "react";
+import { AdminToastHost, resetAdminToastsForTest } from "@/components/admin/ui/AdminToastHost";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRoot, type Root } from "react-dom/client";
@@ -182,19 +183,25 @@ describe("v4 UI-07 홈 광고 정책 패널", () => {
     expect(urls).toHaveLength(2);
   });
 
-  it("조회 실패 = 오류 배너 + 재시도, 저장 실패 = 문구", async () => {
+  it("조회 실패 = 오류 배너 + 재시도, 저장 실패 = 공용 토스트 오류 (7단계 S5)", async () => {
+    resetAdminToastsForTest();
     fetchMock.mockImplementation((u: string, init?: RequestInit) => {
       const url = String(u);
       if (init?.method === "PUT") return json(409, { ok: false, error: "stale_revision" });
       if (url.includes("stores-composition-policy")) return json(500, { ok: false, error: "db_error" });
       return hubOk(url);
     });
-    await mount(<AdminDeliveryAdHomePolicyPanel restShelfAdIntegration="native" feedCounts={COUNTS} />);
+    await mount(
+      <>
+        <AdminDeliveryAdHomePolicyPanel restShelfAdIntegration="native" feedCounts={COUNTS} />
+        <AdminToastHost />
+      </>
+    );
     expect(q("[data-admin-home-policy-load-error]")).not.toBeNull();
     const toggle = q("[data-admin-home-before-rest-banner-toggle]") as HTMLInputElement;
     await act(async () => toggle.click());
     await flush();
-    expect(q("[data-admin-home-before-rest-banner-save-error]")?.textContent).toContain("다른 관리자가 먼저 저장");
+    expect(q("[data-admin-toast-host] [role=alert]")?.textContent).toContain("다른 관리자가 먼저 저장");
   });
 });
 

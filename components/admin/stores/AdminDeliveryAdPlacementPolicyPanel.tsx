@@ -10,6 +10,7 @@ import { resolveHomePaidPlacementPolicySummary } from "@/lib/stores/advertising/
 import type { StoresCompositionSectionContract } from "@/lib/stores/composition/stores-composition-contract";
 import { DeliveryAdPolicySlotPreview } from "@/components/stores/advertising/DeliveryAdPolicySlotPreview";
 import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 /** DS-01 — `{n}` 자리표시 문구는 번역 함수에 값을 넘겨야 한다(값 없이 부르면 안전 대체 문구 「내용을 불러올 수 없습니다」). */
@@ -37,7 +38,7 @@ export function AdminDeliveryAdHomePolicyPanel({
   const [bannerSaving, setBannerSaving] = useState(false);
   /** v4 UI-07 — 조회·저장 실패를 화면에 표시 (예전: 실패해도 조용히 「불러오는 중」·체크 원복) */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [reloadKey, setReloadKey] = useState(0);
   const shareFeedCounts = feedCounts !== undefined;
   const counts = shareFeedCounts ? feedCounts : ownCounts;
@@ -137,7 +138,6 @@ export function AdminDeliveryAdHomePolicyPanel({
   const onToggleBanner = async (next: boolean) => {
     if (bannerRevision == null || bannerSaving) return;
     setBannerSaving(true);
-    setSaveError(null);
     try {
       const res = await fetch("/api/admin/stores-home-before-rest-banner", {
         method: "PUT",
@@ -155,10 +155,10 @@ export function AdminDeliveryAdHomePolicyPanel({
         setBannerEnabled(json.enabled === true);
         if (typeof json.revision === "number") setBannerRevision(json.revision);
       } else {
-        setSaveError(json.error || "update_failed");
+        toast.error(adminOperatorErrorMessage(json.error || "update_failed", ko));
       }
     } catch {
-      setSaveError("network_error");
+      toast.error(adminOperatorErrorMessage("network_error", ko));
     } finally {
       setBannerSaving(false);
     }
@@ -249,11 +249,6 @@ export function AdminDeliveryAdHomePolicyPanel({
             data-admin-home-before-rest-banner-toggle="1"
           />
         </label>
-        {saveError ? (
-          <p className="mt-2 text-[12px] text-sam-danger" role="alert" data-admin-home-before-rest-banner-save-error="1">
-            {adminOperatorErrorMessage(saveError, ko)}
-          </p>
-        ) : null}
         <Link href={bannerHubHref} className="mt-2 inline-block text-[12px] font-semibold text-signature underline">
           {safeT("admin_delivery_ads_open_banner_campaigns")}
         </Link>

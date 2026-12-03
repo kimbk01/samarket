@@ -36,6 +36,7 @@ import { AdminStoreApplicationBlocks } from "@/components/admin/stores/AdminStor
 import { isStoreCoreInfoPendingReverification } from "@/lib/stores/store-core-info-reverification";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 import {
   AdminStorePartnerAgreementBlock,
   type AdminStorePartnerSummary,
@@ -78,126 +79,55 @@ type StoreActionCopy = {
   successEn: string;
 };
 
+/** 문구는 카탈로그 키로만 (7단계 S7) — 읽을 때 번역해 기존 `ko`·`titleKo` 등 모양을 그대로 돌려준다. */
+function storeActionCopy(
+  level: AdminConfirmLevel,
+  keys: { cta: MessageKey; title: MessageKey; desc?: MessageKey; success: MessageKey },
+  destructive?: boolean
+): StoreActionCopy {
+  const desc = keys.desc;
+  return {
+    level,
+    ...(destructive ? { destructive } : {}),
+    get ko() {
+      return translate("ko", keys.cta);
+    },
+    get en() {
+      return translate("en", keys.cta);
+    },
+    get titleKo() {
+      return translate("ko", keys.title);
+    },
+    get titleEn() {
+      return translate("en", keys.title);
+    },
+    get descKo() {
+      return desc ? translate("ko", desc) : undefined;
+    },
+    get descEn() {
+      return desc ? translate("en", desc) : undefined;
+    },
+    get successKo() {
+      return translate("ko", keys.success);
+    },
+    get successEn() {
+      return translate("en", keys.success);
+    },
+  };
+}
+
 export const ADMIN_STORE_ACTION_COPY: Record<string, StoreActionCopy> = {
-  start_review: {
-    level: adminActionLevel("save"),
-    ko: "심사 시작",
-    en: "Start review",
-    titleKo: "이 매장 심사를 시작할까요?",
-    titleEn: "Start reviewing this store?",
-    successKo: "심사를 시작했습니다.",
-    successEn: "Review started.",
-  },
-  approve_store: {
-    level: adminActionLevel("approve"),
-    ko: "입점 승인",
-    en: "Approve store",
-    titleKo: "입점을 승인할까요?",
-    titleEn: "Approve this store?",
-    descKo: "승인 후 영업을 시작하려면 판매 승인과 노출 켜기가 필요합니다. 사장님에게 자동으로 알림이 갑니다.",
-    descEn: "After approval, sales approval and visibility are still needed to open. The owner is notified automatically.",
-    successKo: "입점을 승인했습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Store approved. The owner was notified.",
-  },
-  reject_store: {
-    level: adminActionLevel("reject"),
-    ko: "입점 반려",
-    en: "Reject store",
-    titleKo: "입점을 반려할까요?",
-    titleEn: "Reject this store?",
-    descKo: "반려 사유는 사장님에게 알림으로 전달됩니다.",
-    descEn: "The reason is sent to the owner.",
-    destructive: true,
-    successKo: "입점을 반려했습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Store rejected. The owner was notified.",
-  },
-  request_revision: {
-    level: adminActionLevel("reject"),
-    ko: "보완 요청",
-    en: "Request changes",
-    titleKo: "신청서 보완을 요청할까요?",
-    titleEn: "Request changes to the application?",
-    descKo: "보완할 내용을 사유로 적어 주세요. 사장님에게 알림으로 전달됩니다.",
-    descEn: "Describe what to fix. It is sent to the owner.",
-    successKo: "보완을 요청했습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Changes requested. The owner was notified.",
-  },
-  reopen_application: {
-    level: adminActionLevel("approve"),
-    ko: "재심사 열기",
-    en: "Reopen review",
-    titleKo: "반려된 신청의 재심사를 열까요?",
-    titleEn: "Reopen this rejected application?",
-    descKo: "보완 요청 상태로 바뀌어 사장님이 신청 내용을 고쳐 다시 제출할 수 있습니다. 사유(보완할 내용)는 사장님에게 알림으로 전달됩니다.",
-    descEn: "The application returns to 'changes requested' so the owner can fix and resubmit it. The reason is sent to the owner.",
-    successKo: "재심사를 열었습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Review reopened. The owner was notified.",
-  },
-  confirm_core_info_reverified: {
-    level: adminActionLevel("save"),
-    ko: "재검증 완료",
-    en: "Mark re-verified",
-    titleKo: "변경된 매장 주소·위치를 확인했나요?",
-    titleEn: "Have you verified the changed store address and location?",
-    descKo: "재검증 표시가 해제됩니다. 처리 기록은 감사 이력에 남습니다.",
-    descEn: "The re-verification flag is cleared. The action is recorded in the audit log.",
-    successKo: "재검증을 완료했습니다.",
-    successEn: "Marked as re-verified.",
-  },
-  suspend_store: {
-    level: adminActionLevel("sanction"),
-    ko: "운영 중지",
-    en: "Suspend store",
-    titleKo: "매장 운영을 중지할까요?",
-    titleEn: "Suspend this store?",
-    descKo: "고객 앱에서 매장이 보이지 않고 새 주문을 받을 수 없습니다.",
-    descEn: "The store is hidden from customers and cannot take new orders.",
-    destructive: true,
-    successKo: "운영을 중지했습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Store suspended. The owner was notified.",
-  },
-  resume_store: {
-    level: adminActionLevel("resume"),
-    ko: "운영 재개",
-    en: "Resume store",
-    titleKo: "매장 운영을 재개할까요?",
-    titleEn: "Resume this store?",
-    descKo: "중지 전 노출 상태로 되돌립니다.",
-    descEn: "Visibility is restored to its state before suspension.",
-    successKo: "운영을 재개했습니다. 사장님에게 알림을 보냈습니다.",
-    successEn: "Store resumed. The owner was notified.",
-  },
-  approve_sales: {
-    level: adminActionLevel("approve"),
-    ko: "판매 승인",
-    en: "Approve sales",
-    titleKo: "판매를 승인할까요?",
-    titleEn: "Approve sales?",
-    successKo: "판매를 승인했습니다.",
-    successEn: "Sales approved.",
-  },
-  reject_sales: {
-    level: adminActionLevel("reject"),
-    ko: "판매 반려",
-    en: "Reject sales",
-    titleKo: "판매를 반려할까요?",
-    titleEn: "Reject sales?",
-    destructive: true,
-    successKo: "판매를 반려했습니다.",
-    successEn: "Sales rejected.",
-  },
-  suspend_sales: {
-    level: adminActionLevel("sanction"),
-    ko: "판매 중지",
-    en: "Suspend sales",
-    titleKo: "판매를 중지할까요?",
-    titleEn: "Suspend sales?",
-    descKo: "매장은 보이지만 주문을 받을 수 없습니다.",
-    descEn: "The store stays visible but cannot take orders.",
-    destructive: true,
-    successKo: "판매를 중지했습니다.",
-    successEn: "Sales suspended.",
-  },
+  start_review: storeActionCopy(adminActionLevel("save"), { cta: "admin_s7sa_store_act_start_review_cta", title: "admin_s7sa_store_act_start_review_title", success: "admin_s7sa_store_act_start_review_ok" }),
+  approve_store: storeActionCopy(adminActionLevel("approve"), { cta: "admin_s7sa_store_act_approve_store_cta", title: "admin_s7sa_store_act_approve_store_title", desc: "admin_s7sa_store_act_approve_store_desc", success: "admin_s7sa_store_act_approve_store_ok" }),
+  reject_store: storeActionCopy(adminActionLevel("reject"), { cta: "admin_s7sa_store_act_reject_store_cta", title: "admin_s7sa_store_act_reject_store_title", desc: "admin_s7sa_store_act_reject_store_desc", success: "admin_s7sa_store_act_reject_store_ok" }, true),
+  request_revision: storeActionCopy(adminActionLevel("reject"), { cta: "admin_s7sa_store_act_request_revision_cta", title: "admin_s7sa_store_act_request_revision_title", desc: "admin_s7sa_store_act_request_revision_desc", success: "admin_s7sa_store_act_request_revision_ok" }),
+  reopen_application: storeActionCopy(adminActionLevel("approve"), { cta: "admin_s7sa_store_act_reopen_application_cta", title: "admin_s7sa_store_act_reopen_application_title", desc: "admin_s7sa_store_act_reopen_application_desc", success: "admin_s7sa_store_act_reopen_application_ok" }),
+  confirm_core_info_reverified: storeActionCopy(adminActionLevel("save"), { cta: "admin_s7sa_store_act_confirm_core_info_reverified_cta", title: "admin_s7sa_store_act_confirm_core_info_reverified_title", desc: "admin_s7sa_store_act_confirm_core_info_reverified_desc", success: "admin_s7sa_store_act_confirm_core_info_reverified_ok" }),
+  suspend_store: storeActionCopy(adminActionLevel("sanction"), { cta: "admin_s7sa_store_act_suspend_store_cta", title: "admin_s7sa_store_act_suspend_store_title", desc: "admin_s7sa_store_act_suspend_store_desc", success: "admin_s7sa_store_act_suspend_store_ok" }, true),
+  resume_store: storeActionCopy(adminActionLevel("resume"), { cta: "admin_s7sa_store_act_resume_store_cta", title: "admin_s7sa_store_act_resume_store_title", desc: "admin_s7sa_store_act_resume_store_desc", success: "admin_s7sa_store_act_resume_store_ok" }),
+  approve_sales: storeActionCopy(adminActionLevel("approve"), { cta: "admin_s7sa_store_act_approve_sales_cta", title: "admin_s7sa_store_act_approve_sales_title", success: "admin_s7sa_store_act_approve_sales_ok" }),
+  reject_sales: storeActionCopy(adminActionLevel("reject"), { cta: "admin_s7sa_store_act_reject_sales_cta", title: "admin_s7sa_store_act_reject_sales_title", success: "admin_s7sa_store_act_reject_sales_ok" }, true),
+  suspend_sales: storeActionCopy(adminActionLevel("sanction"), { cta: "admin_s7sa_store_act_suspend_sales_cta", title: "admin_s7sa_store_act_suspend_sales_title", desc: "admin_s7sa_store_act_suspend_sales_desc", success: "admin_s7sa_store_act_suspend_sales_ok" }, true),
 };
 
 /** 처리 성공 문구 — 표에 없는 조치는 일반 문구. */

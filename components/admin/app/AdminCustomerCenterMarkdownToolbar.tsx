@@ -76,7 +76,7 @@ export function AdminCustomerCenterMarkdownToolbar({
         await dibayAlert({ title: safeT("admin_cc_upload_failed") });
         return;
       }
-      apply("image", { url, alt: file.name.replace(/\.[^.]+$/, "") || "이미지" });
+      apply("image", { url, alt: file.name.replace(/\.[^.]+$/, "") || safeT("admin_s7sa_md_image_alt") });
     } finally {
       onUploadingChange?.(false);
       if (fileRef.current) fileRef.current.value = "";

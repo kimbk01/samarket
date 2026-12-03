@@ -20,6 +20,7 @@ import {
   type AdminActionQueueCategoryResult,
 } from "@/lib/admin/admin-action-queue-registry";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { withCatalogLabels } from "@/lib/admin/metrics/catalog-labels";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -121,17 +122,16 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
   // ── 지금 처리할 일 (처리 대기 레지스트리 — Bell 과 같은 값) ─────────────────
   // Bell 처리 대기(전 기간) — Action Center 배달 카드 전용. 대시보드는 아래 최근 7일 값을 쓴다.
   queueMetric("delivery.orders_attention", "admin_delivery_metric_orders_attention", "global", "orders_attention"),
-  {
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.orders_attention_recent",
-    labelKo: "처리 필요 주문 (최근 7일)",
-    labelEn: "Orders needing action (last 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_orders_attention_recent",
     section: "action",
     source: { kind: "direct", description: "store_orders.needs_admin_attention, open, created ∈ last 7 days (Manila)" },
     period: "active_window",
     permission: null,
     href: "/admin/store-orders?queue=admin_attention&period=last_7_days",
     showWhenZero: true,
-  },
+  }),
   queueMetric(
     "delivery.store_applications_pending",
     "admin_delivery_metric_store_applications_pending",
@@ -139,28 +139,26 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     "store_applications"
   ),
   queueMetric("delivery.alerts_open", "admin_delivery_metric_alerts_open", "action", "delivery_alerts"),
-  {
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.auto_actions_failed",
-    labelKo: "자동 조치 실패",
-    labelEn: "Failed auto actions",
+    labelKey: "admin_s7sc_dm_delivery_auto_actions_failed",
     section: "action",
     source: { kind: "direct", description: "delivery_operation_alert_actions.action_status=failed" },
     period: "now",
     permission: "business",
     href: "/admin/delivery-auto-actions?status=failed",
     showWhenZero: false,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.auto_actions_pending_approval",
-    labelKo: "자동 조치 승인 대기",
-    labelEn: "Auto actions pending approval",
+    labelKey: "admin_s7sc_dm_delivery_auto_actions_pending_approval",
     section: "action",
     source: { kind: "direct", description: "delivery_operation_alert_actions.action_status=pending_approval" },
     period: "now",
     permission: "business",
     href: "/admin/delivery-auto-actions?status=pending_approval",
     showWhenZero: false,
-  },
+  }),
   queueMetric(
     "delivery.commission_review_required",
     "admin_delivery_metric_commission_review_required",
@@ -192,39 +190,36 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     href: "/admin/business?scope=operational",
     showWhenZero: true,
   },
-  {
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.stores_by_state.open",
-    labelKo: "영업 중",
-    labelEn: "Open now",
+    labelKey: "admin_s7sc_dm_delivery_stores_by_state_open",
     section: "state",
     source: { kind: "direct", description: "business_ops_kpi.operational.openNow" },
     period: "now",
     permission: null,
     href: "/admin/business?scope=operational&open=open",
     showWhenZero: true,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.stores_by_state.closed",
-    labelKo: "영업 종료",
-    labelEn: "Closed",
+    labelKey: "admin_s7sc_dm_delivery_stores_by_state_closed",
     section: "state",
     source: { kind: "direct", description: "business_ops_kpi.operational.closedNow" },
     period: "now",
     permission: null,
     href: "/admin/business?scope=operational&open=closed",
     showWhenZero: true,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.stores_by_state.restricted",
-    labelKo: "운영 제한",
-    labelEn: "Restricted",
+    labelKey: "admin_s7sc_dm_delivery_stores_by_state_restricted",
     section: "state",
     source: { kind: "direct", description: "business_ops_kpi.operational.restricted" },
     period: "now",
     permission: null,
     href: "/admin/business?scope=operational&restriction=yes",
     showWhenZero: true,
-  },
+  }),
   // 매장-1: 실매장 집계에서 뺀 매장 — 숫자와 여는 목록이 같도록 둘로 나눔 (노출 중 샘플 / 숨긴 매장)
   {
     id: "delivery.stores_by_state.excluded_sample",
@@ -297,75 +292,69 @@ export const DELIVERY_METRIC_DEFINITIONS: readonly DeliveryMetricDefinition[] = 
     href: "/admin/stores/orders?order_status=delivering&period=last_7_days",
     showWhenZero: true,
   },
-  {
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.cancel_refund_requests.cancel",
-    labelKo: "취소 요청 · 매장 결정 대기 (최근 7일)",
-    labelEn: "Cancel requests awaiting store (last 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_cancel_refund_requests_cancel",
     section: "health",
     source: { kind: "direct", description: "store_orders.order_status=cancel_requested" },
     period: "active_window",
     permission: null,
     href: "/admin/stores/orders?order_status=cancel_requested&period=last_7_days",
     showWhenZero: true,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.cancel_refund_requests.refund",
-    labelKo: "환불 요청 · 매장 결정 대기 (최근 7일)",
-    labelEn: "Refund requests awaiting store (last 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_cancel_refund_requests_refund",
     section: "health",
     source: { kind: "direct", description: "store_orders.order_status=refund_requested" },
     period: "active_window",
     permission: null,
     href: "/admin/stores/orders?order_status=refund_requested&period=last_7_days",
     showWhenZero: true,
-  },
+  }),
 
   // ── 운영 위험: 활성 기간(최근 7일) 이전에 생성되어 아직 종결되지 않은 주문 ─────────
   // 현재 처리 업무로 세지 않는다. 링크(`period=custom&to=`)는 로더가 기준일로 채운다.
-  {
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.orders_stale_in_progress",
-    labelKo: "장기 미종결 주문 (7일 초과 · 접수 대기 포함)",
-    labelEn: "Stale open orders (over 7 days, incl. unaccepted)",
+    labelKey: "admin_s7sc_dm_delivery_orders_stale_in_progress",
     section: "risk",
     source: { kind: "direct", description: "store_orders.order_status ∈ in_progress tab (incl. pending), created before last 7 days" },
     period: "stale",
     permission: null,
     href: "/admin/stores/orders?tab=in_progress",
     showWhenZero: false,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.orders_stale_attention",
-    labelKo: "장기 미처리 관리자 확인 주문 (7일 초과)",
-    labelEn: "Stale orders flagged for admin (over 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_orders_stale_attention",
     section: "risk",
     source: { kind: "direct", description: "store_orders.needs_admin_attention, open, created before last 7 days" },
     period: "stale",
     permission: null,
     href: "/admin/store-orders?queue=admin_attention",
     showWhenZero: false,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.orders_stale_cancel_requested",
-    labelKo: "장기 미결정 취소 요청 (7일 초과)",
-    labelEn: "Stale cancel requests (over 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_orders_stale_cancel_requested",
     section: "risk",
     source: { kind: "direct", description: "store_orders.order_status=cancel_requested, created before last 7 days" },
     period: "stale",
     permission: null,
     href: "/admin/stores/orders?order_status=cancel_requested",
     showWhenZero: false,
-  },
-  {
+  }),
+  withCatalogLabels<DeliveryMetricDefinition>({
     id: "delivery.orders_stale_refund_requested",
-    labelKo: "장기 미결정 환불 요청 (7일 초과)",
-    labelEn: "Stale refund requests (over 7 days)",
+    labelKey: "admin_s7sc_dm_delivery_orders_stale_refund_requested",
     section: "risk",
     source: { kind: "direct", description: "store_orders.order_status=refund_requested, created before last 7 days" },
     period: "stale",
     permission: null,
     href: "/admin/stores/orders?order_status=refund_requested",
     showWhenZero: false,
-  },
+  }),
 ];
 
 export const DELIVERY_METRIC_BY_ID: ReadonlyMap<DeliveryMetricId, DeliveryMetricDefinition> = new Map(
