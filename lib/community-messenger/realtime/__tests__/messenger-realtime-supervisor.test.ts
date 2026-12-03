@@ -525,3 +525,60 @@ describe("통화 경계 (통화 변경 규정)", () => {
     }
   });
 });
+
+describe("연결 복귀 확인 — 차단 대기 앞당김 (설계 resume-network-recovery-2026-12-03 §5-2 D7)", () => {
+  function blockedAtLevel300() {
+    const h = harness();
+    h.sup.supervise(h.args("a"));
+    h.storm(6, () => h.subs[0]!);
+    // 30·60·120 시험 실패 → 지금 300초 대기 중
+    for (const d of [30_000, 60_000, 120_000]) {
+      h.advance(d);
+      h.advance(RT_SUPERVISOR_PROBE_TIMEOUT_MS);
+    }
+    expect(h.sup.state()).toBe("open");
+    return h;
+  }
+  it("300초 대기 중 wake(화면 보임·online)는 앞당기지 않는다 — 예전 동작 그대로", () => {
+    const h = blockedAtLevel300();
+    h.advance(1_000);
+    h.sup.wake();
+    expect(h.sup.state()).toBe("open");
+    expect(h.live()).toHaveLength(0);
+  });
+  it("300초 대기 중 연결 복귀 확인 → 즉시 시험 1개 · 성공하면 닫힘", () => {
+    const h = blockedAtLevel300();
+    h.advance(1_000);
+    h.sup.reconnected();
+    expect(h.sup.state()).toBe("half_open");
+    expect(h.live()).toHaveLength(1);
+    h.live()[0]!.onStatus?.("SUBSCRIBED");
+    expect(h.sup.state()).toBe("closed");
+  });
+  it("앞당긴 시험이 실패하면 다시 차단 대기 — 같은 신호로 반복 시험 안 함", () => {
+    const h = blockedAtLevel300();
+    h.sup.reconnected();
+    h.advance(RT_SUPERVISOR_PROBE_TIMEOUT_MS);
+    expect(h.sup.state()).toBe("open");
+    const before = h.subs.length;
+    h.advance(1_000);
+    expect(h.subs.length).toBe(before);
+  });
+  it("화면 숨김이면 연결 복귀 확인으로도 시험하지 않는다", () => {
+    let visible = true;
+    const h = harness({ canProbe: () => visible });
+    h.sup.supervise(h.args("a"));
+    h.storm(6, () => h.subs[0]!);
+    visible = false;
+    h.sup.reconnected();
+    expect(h.sup.state()).toBe("open");
+    expect(h.live()).toHaveLength(0);
+  });
+  it("닫힌 상태에서는 wake 와 같다(쉰 채널 재가입)", () => {
+    const h = harness();
+    h.sup.supervise(h.args("a"));
+    expect(h.sup.state()).toBe("closed");
+    h.sup.reconnected();
+    expect(h.sup.state()).toBe("closed");
+  });
+});
