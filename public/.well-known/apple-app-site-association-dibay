@@ -1,0 +1,67 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appIDs": [
+          "ATB959PF9V.com.dibay.ph"
+        ],
+        "appID": "ATB959PF9V.com.dibay.ph",
+        "components": [
+          {
+            "/": "/community/posts/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/philife",
+            "comment": "search to app"
+          },
+          {
+            "/": "/philife/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/post/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/market",
+            "comment": "search to app"
+          },
+          {
+            "/": "/market/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/stores",
+            "comment": "search to app"
+          },
+          {
+            "/": "/stores/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/ko/*",
+            "comment": "search to app"
+          },
+          {
+            "/": "/en/*",
+            "comment": "search to app"
+          }
+        ],
+        "paths": [
+          "/community/posts/*",
+          "/philife",
+          "/philife/*",
+          "/post/*",
+          "/market",
+          "/market/*",
+          "/stores",
+          "/stores/*",
+          "/ko/*",
+          "/en/*"
+        ]
+      }
+    ]
+  }
+}

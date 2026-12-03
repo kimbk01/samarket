@@ -210,11 +210,28 @@ const nextConfig = {
       },
     ];
   },
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          // 검색 결과 → 앱 열기 (Owner 「앱 열기 진행」 2026-12-03): dibay.app 에서만 넓은 AASA(lib/seo/app-link-paths.ts 목록).
+          // 옛 주소(samarket.vercel.app)는 기존 파일(/f/* 만) 그대로 — 구 버전 iOS 앱 동작을 바꾸지 않는다.
+          source: "/.well-known/apple-app-site-association",
+          has: [{ type: "host", value: "dibay.app" }],
+          destination: "/.well-known/apple-app-site-association-dibay",
+        },
+      ],
+    };
+  },
   async headers() {
     return [
       {
         // 앱 링크 검증 파일 (회원 아이디 v3 §3.6 · 4단계) — Apple 은 JSON 으로 받아야 한다 (확장자 없는 파일)
         source: "/.well-known/apple-app-site-association",
+        headers: [{ key: "Content-Type", value: "application/json" }],
+      },
+      {
+        source: "/.well-known/apple-app-site-association-dibay",
         headers: [{ key: "Content-Type", value: "application/json" }],
       },
       {

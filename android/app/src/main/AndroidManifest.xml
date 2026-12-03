@@ -120,6 +120,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="samarket.vercel.app" android:pathPrefix="/f/" />
             </intent-filter>
+
+            <!-- 앱 링크: 검색 결과 https://dibay.app/... → 앱의 같은 화면 (Owner 「앱 열기 진행」 2026-12-03 · lib/seo/app-link-paths.ts 와 같은 목록).
+                 로그인(/auth/·/login·/signup)·API·관리자·통화 경로는 넣지 않는다. 받은 주소는 mapHttpsDeepLinkToAppPath 가 앱 안 경로로 옮긴다. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/community/posts/" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/philife" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/post/" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/market" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/stores" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/ko/" />
+                <data android:scheme="https" android:host="dibay.app" android:pathPrefix="/en/" />
+            </intent-filter>
         </activity>
 
         <service

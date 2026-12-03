@@ -17,14 +17,17 @@ import java.util.Set;
  */
 public final class DibayAppRouteGuard {
 
-  /** Keep in sync with app/(main)/* and app/* route folders (see vitest android-route-guard-sync). */
+  /**
+   * Keep in sync with app/(main)/*, app/(seo)/* and app/* route folders (see vitest android-route-guard-sync).
+   * "ko"·"en" = 검색 키워드 화면(app/(seo)) — dibay.app 앱 링크로 열린다 (Owner 「앱 열기 진행」 2026-12-03).
+   */
   static final Set<String> ALLOWED_ROOT_SEGMENTS =
       Collections.unmodifiableSet(
           new HashSet<>(
               Arrays.asList(
                   "account", "address", "admin", "auth", "biz", "business-info", "chat", "chats",
-                  "community", "community-messenger", "delivery", "events", "f", "features", "group",
-                  "group-chat", "home", "login", "market", "moim", "my", "mypage", "notifications",
+                  "community", "community-messenger", "delivery", "en", "events", "f", "features", "group",
+                  "group-chat", "home", "ko", "login", "market", "moim", "my", "mypage", "notifications",
                   "onboarding", "orders", "philife", "post", "posts", "privacy", "products",
                   "regions", "rider", "search", "services", "settings", "shop", "signup", "stores",
                   "support", "terms", "u", "write")));

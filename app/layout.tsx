@@ -5,6 +5,7 @@ import { InitialSurfaceBootstrap } from "@/components/app/InitialSurfaceBootstra
 import { LifecycleRouteEffects } from "@/lib/lifecycle/lifecycle-route-effects.client";
 import { LaunchIntroRoot } from "@/components/launch-intro/LaunchIntroRoot";
 import { OAuthReturnListener } from "@/components/auth/OAuthReturnListener";
+import { DibayAppLinkListener } from "@/components/seo/DibayAppLinkListener";
 import { WindowsShellOAuthReturnListener } from "@/components/auth/WindowsShellOAuthReturnListener";
 import { CapacitorNativeMarkerBootstrap } from "@/components/platform/CapacitorNativeMarkerBootstrap";
 import { NativeSystemBarsLightBootstrap } from "@/components/platform/NativeSystemBarsLightBootstrap";
@@ -159,6 +160,7 @@ export default async function RootLayout({
             <CapacitorNativeMarkerBootstrap />
             <NativeSystemBarsLightBootstrap />
             <OAuthReturnListener />
+            <DibayAppLinkListener />
             <WindowsShellOAuthReturnListener />
             <CallIncomingChromeRoot />
             <NotificationSoundLeaderBootstrap />
