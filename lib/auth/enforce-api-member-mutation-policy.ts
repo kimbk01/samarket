@@ -8,6 +8,7 @@
  */
 
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
 import {
@@ -98,7 +99,9 @@ export async function resolveApiIdentity(request: NextRequest): Promise<ApiIdent
     },
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "member_mutation_gate", {
+          path: request.nextUrl.pathname,
+        });
       },
       setAll() {
         /* mutation gate does not refresh cookies */

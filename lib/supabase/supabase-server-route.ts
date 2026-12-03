@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { cookies, headers } from "next/headers";
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { cookieSecureFromNextHeaders } from "@/lib/auth/cookie-secure-flag";
@@ -20,7 +21,7 @@ export async function createSupabaseRouteHandlerClient() {
     },
     cookies: {
       getAll() {
-        return cookieStore.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(cookieStore.getAll(), "route_or_rsc");
       },
       setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
         logServerSessionRefreshDiag({

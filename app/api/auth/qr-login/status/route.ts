@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { NextRequest, NextResponse } from "next/server";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
@@ -84,7 +85,9 @@ export async function GET(req: NextRequest) {
     cookieOptions: { path: "/", sameSite: "lax", secure: cookieSecureFromNextRequest(req) },
     cookies: {
       getAll() {
-        return req.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(req.cookies.getAll(), "qr_login_status", {
+          path: req.nextUrl.pathname,
+        });
       },
       setAll(cookiesToSet: CookieToSet[]) {
         sessionCookies.push(...cookiesToSet);
