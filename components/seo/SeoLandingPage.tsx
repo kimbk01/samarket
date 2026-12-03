@@ -13,6 +13,7 @@ import {
 } from "@/lib/share/app-store-links";
 import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { loadSeoLandingPosts } from "@/lib/seo/seo-landing-data";
+import { SeoInstallCta } from "@/components/seo/SeoInstallCta";
 import {
   SEO_LANDING_PAGES,
   SEO_LANDING_SLUGS,
@@ -136,12 +137,11 @@ export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguag
         </ul>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <a
+          <SeoInstallCta
             href={SEO_LANDING_INSTALL_HREF}
+            label={t("seo_landing_cta_install")}
             className="rounded-ui-rect bg-sam-primary px-5 py-3 text-[15px] font-semibold text-white"
-          >
-            {t("seo_landing_cta_install")}
-          </a>
+          />
           <Link
             href={def.webPath}
             className="rounded-ui-rect border border-sam-border bg-sam-surface px-5 py-3 text-[15px] font-semibold text-sam-fg"

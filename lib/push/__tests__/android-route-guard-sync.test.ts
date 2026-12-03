@@ -23,11 +23,18 @@ function routeFolders(dir: string): string[] {
 }
 
 describe("Android DibayAppRouteGuard root segments ↔ app routes", () => {
-  it("matches app/(main)/* and app/* page folders", () => {
+  it("matches app/(main)/*, app/(seo)/* and app/* page folders", () => {
     const java = readFileSync(path.join(root, "android/app/src/main/java/com/dibay/app/DibayAppRouteGuard.java"), "utf8");
     const block = /Arrays\.asList\(([\s\S]*?)\)\)\);/.exec(java)?.[1] ?? "";
     const javaRoots = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort();
-    const appRoots = [...new Set([...routeFolders(path.join(root, "app/(main)")), ...routeFolders(path.join(root, "app"))])].sort();
+    /** app/(seo)/ko·en = 검색 키워드 화면 — dibay.app 앱 링크로 앱 안에서 열린다 (Owner 「앱 열기 진행」 2026-12-03) */
+    const appRoots = [
+      ...new Set([
+        ...routeFolders(path.join(root, "app/(main)")),
+        ...routeFolders(path.join(root, "app/(seo)")),
+        ...routeFolders(path.join(root, "app")),
+      ]),
+    ].sort();
     expect(javaRoots).toEqual(appRoots);
   });
 });
