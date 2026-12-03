@@ -5,6 +5,7 @@ import {
   NATIVE_OAUTH_CAPACITOR_RETURN_PATH,
   NATIVE_OAUTH_CALLBACK_URL,
   WEB_OAUTH_CALLBACK_ORIGIN,
+  resolveWebOAuthCallbackOrigin,
 } from "@/lib/auth/oauth/native-oauth-redirect";
 
 export {
@@ -52,10 +53,12 @@ export function buildOAuthRedirectTo(
   provider: SupabaseOAuthProvider,
   native: boolean,
   next: string | null,
+  /** 웹만 사용 — 로그인을 시작한 주소(허용 목록 안에서만). 앱(native·Windows)은 항상 samarket capacitor-return */
+  requestOrigin?: string | null,
 ): string {
   const callback = native
     ? new URL(NATIVE_OAUTH_CAPACITOR_RETURN_PATH, WEB_OAUTH_CALLBACK_ORIGIN)
-    : new URL("/auth/callback", WEB_OAUTH_CALLBACK_ORIGIN);
+    : new URL("/auth/callback", resolveWebOAuthCallbackOrigin(requestOrigin));
   callback.searchParams.set("provider", provider);
   if (next) {
     callback.searchParams.set("next", next);
@@ -112,9 +115,11 @@ export async function runSupabaseOAuthStart(input: {
   next: string | null | undefined;
   cookieStore: OAuthCookieStore;
   secureCookies: boolean;
+  /** 로그인을 시작한 주소(`req.nextUrl.origin`) — 웹 돌아올 주소 결정 */
+  requestOrigin?: string | null;
 }): Promise<SupabaseOAuthStartResult> {
   const safeNext = sanitizeNextPath(input.next);
-  const redirectTo = buildOAuthRedirectTo(input.provider, input.native, safeNext);
+  const redirectTo = buildOAuthRedirectTo(input.provider, input.native, safeNext, input.requestOrigin);
   const supabase = createOAuthSupabaseClient(input.cookieStore, input.secureCookies);
   if (!supabase) {
     return {
