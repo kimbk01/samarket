@@ -5,6 +5,8 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { getMessengerRoomActionErrorMessage } from "@/lib/community-messenger/room/messenger-room-action-error-messages";
 import type { MessengerRoomChatUnavailable } from "@/lib/community-messenger/room/messenger-room-chat-unavailable";
 import { Sam } from "@/lib/ui/sam-component-classes";
+import { formatChatBanUntil } from "@/lib/community-messenger/chat-ban/chat-ban-period";
+import { localeTagForAppLanguage } from "@/lib/i18n/locale-for-app-language";
 
 export type MessengerRoomChatUnavailableProductAction =
   | { kind: "slide"; onOpen: () => void }
@@ -22,12 +24,19 @@ export function MessengerRoomChatUnavailableBar({
   unavailable: MessengerRoomChatUnavailable;
   productAction?: MessengerRoomChatUnavailableProductAction | null;
 }) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  /** telRING 5단계: 채팅 이용 제한은 끝 시각이 있으면 날짜 문구, 영구·기간 모름이면 발송 거절 문구 그대로 */
+  const restrictedUntilText =
+    unavailable.code === "chat_restricted"
+      ? formatChatBanUntil(unavailable.restrictedUntil, localeTagForAppLanguage(language))
+      : "";
   const reason = unavailable.hideReason
     ? null
-    : unavailable.code && unavailable.code !== "unknown"
-      ? getMessengerRoomActionErrorMessage(unavailable.code, t)
-      : unavailable.fallbackMessage?.trim() || null;
+    : restrictedUntilText
+      ? t("nav_messenger_chat_restricted_until", { date: restrictedUntilText })
+      : unavailable.code && unavailable.code !== "unknown"
+        ? getMessengerRoomActionErrorMessage(unavailable.code, t)
+        : unavailable.fallbackMessage?.trim() || null;
   const action = unavailable.isTrade ? productAction ?? null : null;
   const actionLabel = t("cm_ui_view_product_detail");
   return (

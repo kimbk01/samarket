@@ -1,5 +1,6 @@
 "use client";
 
+import { isViewerChatRestrictionActive } from "@/lib/community-messenger/room/messenger-room-chat-unavailable";
 import { useEffect, useMemo } from "react";
 import { revalidateMoimRoomOwner, useMoimRoomOwnerState } from "@/lib/moim/use-moim-room-owner";
 import { resolveMoimRoomSurface } from "@/lib/moim/moim-room-surface-policy";
@@ -74,7 +75,9 @@ export function useMessengerRoomPhase2RoomPresentation({
     tradeSendBlocked ||
     isTerminalStoreOrderStatus(snapshot?.room.contextMeta?.orderStatus) ||
     /** §14-5: 1:1 차단·거절 — 발송 게이트와 같은 판정(서버 snapshot) */
-    Boolean(snapshot?.directMessageDenied);
+    Boolean(snapshot?.directMessageDenied) ||
+    /** telRING 5단계: 채팅 이용 제한 — 발송 게이트와 같은 판정(서버 snapshot) */
+    isViewerChatRestrictionActive(snapshot?.viewerChatRestriction);
   const isGroupRoom = snapshot ? snapshot.room.roomType !== "direct" : false;
   /** `summary` 컬럼에 거래/배달 v1 JSON만 들어간 경우 — 공지·소개에 원문 JSON 을 노출하지 않음 */
   const roomSummaryHoldsOnlyTradeOrDeliveryMeta = useMemo(

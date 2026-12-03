@@ -72,7 +72,9 @@ export function roomBootstrapTimelineFingerprint(snap: CommunityMessengerRoomSna
   const tailId = msgs.length > 0 ? String(msgs[msgs.length - 1]?.id ?? "") : "";
   /** D-12: 상대 읽음 위치가 바뀐 부트스트랩을 「같음」으로 버리지 않는다(재진입 후에도 「안 읽음」이 남던 원인) */
   const peerRead = snap.readReceipt?.lastReadMessageId ?? "";
-  return `${msgs.length}|${tailId}|${snap.room.unreadCount ?? 0}|${(snap.room.lastMessage ?? "").slice(0, 48)}|${activeCallFingerprint(snap)}|${peerRead}`;
+  /** telRING 5단계: 채팅 이용 제한·해제가 바뀐 응답을 「같음」으로 버리지 않는다(재감사 3번) */
+  const chatRestriction = snap.viewerChatRestriction ? `cr:${snap.viewerChatRestriction.until ?? "forever"}` : "";
+  return `${msgs.length}|${tailId}|${snap.room.unreadCount ?? 0}|${(snap.room.lastMessage ?? "").slice(0, 48)}|${activeCallFingerprint(snap)}|${peerRead}|${chatRestriction}`;
 }
 
 function mergePendingFriendshipRequestId(
@@ -141,6 +143,10 @@ export function mergeCommunityMessengerForegroundBootstrapIntoSnapshot(
     directMessageDenied: Object.prototype.hasOwnProperty.call(next, "directMessageDenied")
       ? next.directMessageDenied
       : prev.directMessageDenied,
+    /** telRING 5단계: 첫 화면 응답(칸 없음)이 전체 응답의 제한 값을 지우지 않게 키 존재로 판정 — null(제한 없음)도 확정값 */
+    viewerChatRestriction: Object.prototype.hasOwnProperty.call(next, "viewerChatRestriction")
+      ? next.viewerChatRestriction
+      : prev.viewerChatRestriction,
     unknownPeerNoticeDismissed:
       next.unknownPeerNoticeDismissed ?? prev.unknownPeerNoticeDismissed,
   };

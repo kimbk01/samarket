@@ -30,7 +30,7 @@ import {
 import { moimAdminLogRoomAction } from "@/lib/moim/server/moim-rpc.server";
 import type { SupabaseServer } from "@/lib/chat/supabase-server";
 import { publishAdminRoomChange } from "@/lib/admin-community-messenger/admin-room-manage";
-import { chatBanEndAt, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
+import { chatBanEndAt, invalidateChatBanNoticeCache, type ChatBanPeriod } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 import { CHAT_ADMIN_AUDIT_CHAT_BAN } from "@/lib/admin-community-messenger/admin-chat-ban";
 
 export type CasResult = { ok: true } | { ok: false; error: string; status: number };
@@ -336,6 +336,7 @@ export async function runCmReportActionCas(
   }
   const now = settled.handled_at ?? new Date().toISOString();
   const source = `report:${input.reportId}`;
+  if (settled.chat_ban_id && banTargetUserId) invalidateChatBanNoticeCache(banTargetUserId);
 
   if (settled.message_hidden && before.room_id && before.message_id) {
     await syncRoomAfterAdminMessageVisibility(before.room_id);

@@ -3,6 +3,7 @@ import {
   resolveMessengerSendRpcCallError,
   resolveMessengerSendRpcPayloadError,
 } from "@/lib/community-messenger/server/messenger-send-unavailable";
+import { chatBanAppliesToRoom, loadActiveChatBanCached } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 import { messengerVideoClientFieldsFromMetadata } from "@/lib/community-messenger/messenger-video-message-map";
 import { isCatalogStickerPath } from "@/lib/stickers/sticker-catalog-validate";
 import { resolvePresenceLastSeenAtFromDbRow } from "@/lib/community-messenger/presence/presence-last-seen";
@@ -15710,6 +15711,12 @@ async function loadCommunityMessengerRoomSnapshotUncached(
   const id = trimText(roomId);
   if (!id) return null;
   const sb = getSupabaseOrNull();
+  /**
+   * telRING 5단계(`docs/audit/telring-stage5-chat-ban-notice-design-2026-12-03.md` §3-1): 입력창 「채팅 이용 제한」 안내.
+   * 모든 티어(첫 화면 포함)에서 다른 조회와 동시에 시작 — 회원별 30초 캐시라 방을 여러 개 열어도 30초에 1회.
+   * 조회 오류는 「없음」(발송 검사는 캐시 없이 따로 막는다).
+   */
+  const viewerChatBanPromise = sb ? loadActiveChatBanCached(sb as any, userId) : Promise.resolve(null);
   let room: RoomRow | DevRoom | null = null;
   let participants: Array<ParticipantRow | DevParticipant> = [];
   let messages: Array<MessageRow | DevMessage> = [];
@@ -16797,6 +16804,13 @@ async function loadCommunityMessengerRoomSnapshotUncached(
   }
 
   const roomMemberCountForSnapshot = groupOnlineMemberCount ?? summary.memberCount;
+  /** 배달 주문 방은 제한 대상이 아님(발송 검사 `chatBanAppliesToRoom` 과 같은 규칙) → null. 항상 확정값(null 포함)을 보내 해제·만료가 앱에 반영되게 */
+  const viewerChatRestriction: { until: string | null } | null = chatBanAppliesToRoom({
+    chatDomain: trimText(String((room as { chat_domain?: unknown }).chat_domain ?? "")) || null,
+    hasStoreOrderLink: summary.contextMeta?.kind === "delivery",
+  })
+    ? await viewerChatBanPromise.then((ban) => (ban ? { until: ban.end_at ?? null } : null))
+    : null;
 
   const snapshot = {
     viewerUserId: userId,
@@ -16836,6 +16850,7 @@ async function loadCommunityMessengerRoomSnapshotUncached(
     ...(directCallGate ? { directCallGate } : {}),
     ...(peerRelationLabel ? { peerRelationLabel } : {}),
     ...(isGeneralDirectRoom ? { directMessageDenied: directMessageDenied ?? null } : {}),
+    viewerChatRestriction,
   };
   if (diagnostics) {
     diagnostics.messagesFetchMs = Math.round(messagesFetchMs);
