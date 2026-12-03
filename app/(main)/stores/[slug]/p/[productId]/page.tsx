@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { Suspense } from "react";
 import { MainFeedRouteLoading } from "@/components/layout/MainRouteLoading";
 import { StoreProductPublic } from "@/components/stores/StoreProductPublic";
@@ -28,10 +29,8 @@ export async function generateMetadata({
   if (!id) return { title: fallbackProductTitle };
 
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0]?.trim() || "http";
   if (!host) return { title: fallbackProductTitle };
 
-  const base = `${proto}://${host}`;
   try {
     /**
      * v4 재감사 PERF-09 · API-14 — 자기 API 를 HTTP 로 다시 부르지 않고 공용 서버 로더를 직접 호출
@@ -62,7 +61,8 @@ export async function generateMetadata({
         description,
         ...(ogImage ? { images: [{ url: ogImage }] } : {}),
       },
-      alternates: { canonical: `${base}${path}` },
+      /** 검색 대표 주소 = dibay.app (도메인 연결 1단계) */
+      alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
     };
   } catch (err) {
     console.error(
