@@ -55,6 +55,17 @@ function pathFromHref(href: string): string {
   return (href.split("?")[0] ?? "").replace(/\/+$/, "") || "/";
 }
 
+/**
+ * 시작 미리받기 방식 (설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §10 E1 · Owner 「네, 구현해」 2026-12-03).
+ * Next 16 `router.prefetch` 기본값(AUTO)은 PPR 을 쓰지 않는 이 앱에서 가장 가까운 로딩 경계까지만 받아, `loading.tsx` 가 있는
+ * 탭(예: `/market`)은 처음 누를 때 본문을 받는 동안 회색 뼈대가 남았다(실기 12-03 19:27 약 1.8초). 복귀 재준비와 같은 FULL 로 본문까지 받는다.
+ * 예외 `/mypage`·`/my`: 페이지 서버 코드가 시드 2건을 읽어(`app/(main)/mypage/page.tsx`) FULL 이면 시작마다 서버 조회가 늘어난다 → 예전 AUTO 유지.
+ */
+export function bottomNavBootPrefetchIsFull(href: string): boolean {
+  const path = pathFromHref(href);
+  return !(path === "/mypage" || path === "/my" || path.startsWith("/mypage/") || path.startsWith("/my/"));
+}
+
 /** 회원 전용 탭 — guest boot prewarm·RSC prefetch 제외 (401·로그인 UI 유발 방지) */
 export function shouldBootPrewarmBottomNavHref(href: string): boolean {
   const path = pathFromHref(href);

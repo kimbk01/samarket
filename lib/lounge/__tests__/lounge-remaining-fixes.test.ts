@@ -18,7 +18,7 @@ describe("3-3 모임 하단 LOUNGE 즉시 교체 — 즉시 교체 장치가 모
     expect(read("components/layout/HubRetentionStack.tsx")).toContain(
       "const showingHub = showingTarget ? resolveHubRetentionId(showingTarget.path) : null;"
     );
-    expect(read("components/layout/BottomNavHubSkeleton.tsx")).toContain("{ hub }: { hub: HubRetentionId }");
+    expect(read("components/layout/BottomNavHubSkeleton.tsx")).toContain("hub: HubRetentionId; targetPath?: string | null");
     expect(read("lib/main-menu/bottom-nav-tap-prewarm-data.ts")).toContain("const retainedHub = resolveHubRetentionId(path);");
   });
 });
