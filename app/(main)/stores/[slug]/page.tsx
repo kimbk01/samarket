@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { headers } from "next/headers";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { StoreDetailPageEnterTrace } from "@/components/stores/detail/StoreDetailPageEnterTrace";
 import { DeliveryStoreRouteBridge } from "@/components/delivery/presentation/DeliveryStoreRouteBridge";
 import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
@@ -27,9 +28,6 @@ export async function generateMetadata({
   const seo = await loadStoreSeoMetadataBySlug(decoded);
   if (!seo) return { title: fallbackTitle };
 
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0]?.trim() || "http";
-  const base = host ? `${proto}://${host}` : "";
   const path = `/stores/${encodeURIComponent(seo.canonicalSlug)}`;
 
   return {
@@ -40,7 +38,8 @@ export async function generateMetadata({
       description: seo.description,
       ...(seo.ogImageUrl ? { images: [{ url: seo.ogImageUrl }] } : {}),
     },
-    ...(base ? { alternates: { canonical: `${base}${path}` } } : {}),
+    /** 검색 대표 주소 = dibay.app (도메인 연결 1단계) — 요청 주소와 무관 */
+    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
   };
 }
 

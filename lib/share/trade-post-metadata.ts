@@ -13,6 +13,7 @@ import { resolveTradePostListingLocationLine } from "@/lib/posts/post-listing-lo
 import { resolveTradePostCurrency } from "@/lib/trade/trade-price-currency";
 import { formatPrice } from "@/lib/utils/format";
 import { buildShareUrl } from "@/lib/share/share-url";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 
 export function buildUnavailableSharePageMetadata(): Metadata {
   return { robots: { index: false, follow: false } };
@@ -56,6 +57,7 @@ export function buildTradePostPageMetadata(
       ...(description ? { description } : {}),
       ...(images ? { images } : {}),
     },
-    alternates: { canonical: url },
+    /** 검색 대표 주소 = dibay.app (도메인 연결 1단계 · 독립 감사 2026-12-03) — og:url·공유 링크는 옛 주소 유지 */
+    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}/post/${encodeURIComponent(item.id)}` },
   };
 }

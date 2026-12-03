@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
 import { safeTranslate } from "@/lib/i18n/safe-translate";
@@ -53,9 +54,6 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
       if (topic?.name) subName = topic.name;
     }
   }
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = (h.get("x-forwarded-proto") ?? "http").split(",")[0]?.trim() || "http";
-  const base = host ? `${proto}://${host}` : "";
 
   const label = subName ? `${primaryName} · ${subName}` : primaryName;
   const description = subName
@@ -67,7 +65,8 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
   return {
     title: safeTranslate(lang, "store_browse_meta_title_suffix", { vars: { label } }),
     description: description.slice(0, 160),
-    ...(base ? { alternates: { canonical: `${base}${path}` } } : {}),
+    /** 검색 대표 주소 = dibay.app (도메인 연결 1단계) — 요청 주소와 무관 */
+    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
   };
 }
 

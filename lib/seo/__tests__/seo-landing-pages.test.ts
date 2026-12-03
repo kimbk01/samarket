@@ -119,3 +119,26 @@ describe("라운지 글 검색 정규 주소 (독립 감사 2026-12-03)", () => 
     expect(url).not.toContain("utm_");
   });
 });
+
+describe("검색 대표 주소 dibay.app (도메인 연결 1단계 · Owner 2026-12-03)", () => {
+  it("대표 주소는 dibay.app, 앱·공유용 옛 운영 주소와 다르다", async () => {
+    const { DIBAY_PUBLIC_WEB_ORIGIN } = await import("@/lib/seo/public-web-origin");
+    const { DIBAY_PRODUCTION_SITE_ORIGIN } = await import("@/lib/platform/capacitor-server-url");
+    expect(DIBAY_PUBLIC_WEB_ORIGIN).toBe("https://dibay.app");
+    expect(DIBAY_PRODUCTION_SITE_ORIGIN).toBe("https://samarket.vercel.app");
+  });
+
+  it("dibay.app 에서도 공유 칸이 보인다 (운영 판정)", async () => {
+    const { isProductionShareContext } = await import("@/lib/share/share-url");
+    expect(isProductionShareContext("https://dibay.app")).toBe(true);
+    expect(isProductionShareContext("https://samarket.vercel.app")).toBe(true);
+    expect(isProductionShareContext("https://dibay-git-x.vercel.app")).toBe(false);
+  });
+
+  it("사이트맵·robots 를 dibay.app 으로 만들면 모든 주소가 dibay.app", () => {
+    const origin = "https://dibay.app";
+    expect(buildSeoRobots(origin).sitemap).toBe("https://dibay.app/sitemap.xml");
+    const map = buildSeoSitemap(origin, { lounge: [{ href: "/community/posts/a", updatedAt: null }], market: [] });
+    expect(map.every((e) => e.url.startsWith("https://dibay.app/"))).toBe(true);
+  });
+});

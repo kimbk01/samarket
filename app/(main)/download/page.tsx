@@ -13,6 +13,7 @@ import {
   resolveDeviceStoreUrl,
 } from "@/lib/share/app-store-links";
 import { resolveShareSiteOrigin } from "@/lib/share/share-url";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { AppDownloadLanding } from "./AppDownloadLanding";
 
 /**
@@ -43,7 +44,7 @@ export async function generateMetadata(): Promise<Metadata> {
       images: [{ url: image, width: 512, height: 512 }],
     },
     twitter: { card: "summary", title: APP_PRODUCT_DISPLAY_NAME, description, images: [image] },
-    alternates: { canonical: url },
+    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${DIBAY_APP_LANDING_PATH}` },
     other: { "apple-itunes-app": `app-id=${DIBAY_IOS_APP_STORE_ID}` },
   };
 }

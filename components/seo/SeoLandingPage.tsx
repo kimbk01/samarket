@@ -10,7 +10,7 @@ import {
   DIBAY_APP_LANDING_PATH,
   DIBAY_IOS_APP_STORE_URL,
 } from "@/lib/share/app-store-links";
-import { resolveShareSiteOrigin } from "@/lib/share/share-url";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { loadSeoLandingPosts } from "@/lib/seo/seo-landing-data";
 import {
   SEO_LANDING_PAGES,
@@ -42,7 +42,7 @@ async function resolveDefinition(params: SeoLandingRouteParams): Promise<SeoLand
 export async function buildSeoLandingMetadata(lang: SeoLandingLanguage, params: SeoLandingRouteParams): Promise<Metadata> {
   const def = await resolveDefinition(params);
   if (!def) return {};
-  const origin = resolveShareSiteOrigin();
+  const origin = DIBAY_PUBLIC_WEB_ORIGIN;
   const title = safeTranslate(lang, seoLandingKey(def, "title"));
   const description = safeTranslate(lang, seoLandingKey(def, "desc"));
   const url = `${origin}${seoLandingPath(lang, def.slug)}`;
@@ -96,7 +96,7 @@ function buildJsonLd(lang: SeoLandingLanguage, def: SeoLandingDefinition, origin
 export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguage; params: SeoLandingRouteParams }) {
   const def = await resolveDefinition(params);
   if (!def) notFound();
-  const origin = resolveShareSiteOrigin();
+  const origin = DIBAY_PUBLIC_WEB_ORIGIN;
   const t = (key: MessageKey) => safeTranslate(lang, key);
   const posts = await loadSeoLandingPosts(def.feed, lang);
   const otherLang: SeoLandingLanguage = lang === "ko" ? "en" : "ko";

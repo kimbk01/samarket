@@ -8,6 +8,7 @@
  * - 새 URL 을 만들지 않고 기존 상세 라우트만 쓴다.
  */
 import { DIBAY_PRODUCTION_SITE_ORIGIN } from "@/lib/platform/capacitor-server-url";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { DIBAY_APP_LANDING_PATH } from "@/lib/share/app-store-links";
 
 const LOCALHOST_RE = /^(localhost|127\.0\.0\.1|\[::1\])$/i;
@@ -43,7 +44,10 @@ export function isProductionShareContext(currentOrigin?: string | null): boolean
   if (!here) return false;
   const origin = normalizeOrigin(here);
   if (!origin) return false;
-  return origin === resolveShareSiteOrigin() || origin === DIBAY_PRODUCTION_SITE_ORIGIN;
+  /** 검색 대표 주소(dibay.app)도 운영 — 같은 배포를 보여 준다(도메인 연결 1단계 · Owner 2026-12-03) */
+  return (
+    origin === resolveShareSiteOrigin() || origin === DIBAY_PRODUCTION_SITE_ORIGIN || origin === DIBAY_PUBLIC_WEB_ORIGIN
+  );
 }
 
 export type ShareTarget =
