@@ -61,6 +61,8 @@ describe("구조 확인 — 저장·지움·그리기 연결", () => {
     expect(preview).not.toMatch(/fetch\(|getPostsForHome\(/);
     expect(list).toContain("resolveTradeUnsetPreview({");
     expect(list).toContain("(listState === \"loading\" || (!unsetPreviewVisible && (locationUnresolved || locationUnset)))");
+    // 실기 FAIL 12-03 18:35: 미리 보기 중 「대표주소 지역 확인 불가」 빈 화면 안내가 나오지 않게
+    expect(list).toContain("(locationUnresolved && !unsetPreviewVisible) ||");
     const unsetBranch = list.slice(list.indexOf("    if (locationUnset) {\n      if (unsetPreview) {"), list.indexOf("      setListState(\"loading\");\n      return;\n    }\n\n    if (initialHomeTradeFeed"));
     expect(unsetBranch).not.toMatch(/load\(|getPostsForHome\(/);
     expect(unsetBranch).toContain("browseIdentityPrevRef.current = unsetPreview.identityKey;");
