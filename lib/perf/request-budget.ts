@@ -188,6 +188,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/community-messenger/home-sync": 5.0,
   "/api/cron/notification-campaigns-dispatch-scheduled": 2.0,
   "/api/cron/store-orders-sla-scan": 2.0,
+  /** 2026-12-03 배달 경고 동기화(A안) — DB 함수 `delivery_alert_sync_tick` 1번 = 1 · 5분마다(하루 288회 ≈ 288건) */
+  "/api/cron/delivery-alert-sync": 1.0,
   "/api/me/trade-presence/beacon": 0.9,
   "/api/support/category-settings": 1.0,
   /**

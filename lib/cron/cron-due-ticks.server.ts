@@ -22,6 +22,33 @@ export async function runStoreOrdersSlaScanTick(
   }
 }
 
+/**
+ * 배달 경고 동기화 + 자동 조치 실행 + 각 하트비트 — `delivery_alert_sync_tick` (2026-12-03 · 주문 지연 검사와 합치지 않음).
+ * 경고 동기화 실패만 ok=false. 자동 조치·하트비트 오류는 결과 칸으로 돌려준다(호출부가 로그만).
+ */
+export async function runDeliveryAlertSyncTick(
+  sb: SupabaseClient
+): Promise<
+  | { ok: true; heartbeatError: string | null; autoActionError: string | null }
+  | { ok: false; error: string }
+  | null
+> {
+  try {
+    const { data, error } = await sb.rpc("delivery_alert_sync_tick", {});
+    if (error) return null;
+    const p = (data ?? null) as Record<string, unknown> | null;
+    if (!p || p.v !== 1) return null;
+    if (p.ok !== true) return { ok: false, error: typeof p.error === "string" ? p.error : "alert_sync_failed" };
+    return {
+      ok: true,
+      heartbeatError: typeof p.heartbeat_error === "string" ? p.heartbeat_error : null,
+      autoActionError: typeof p.auto_action_error === "string" ? p.auto_action_error : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 /** 알림 캠페인: 첫 회차 확보 + (확보 없을 때) 반복 캠페인 다음 회차 필요 목록 — `notification_campaigns_cron_tick` */
 export type NotificationCampaignsCronTick<Row> =
   | { claimed: Row; recurringMissing: null }
