@@ -50,7 +50,7 @@ describe("Ads FULL SSOT normalization", () => {
     );
   });
 
-  it("PHASE5 — 광고·배너 10개 메뉴 (광고 어드민 통합 2026-12-01 · 설계 v3 §4 · 숨김 legacy 삭제)", () => {
+  it("PHASE5 — 광고 10개 메뉴 + 이벤트·앱 진입 묶음 (광고 어드민 통합 2026-12-01 · 설계 v3 §4 · 어드민 감사 4단계 프로모션 탭 해체 2026-12-03)", () => {
     expect(findAdminMenuByKey(adminMenu, "ads-legacy")).toBeUndefined();
     const routingAds = filterMenuByRole(adminMenu, "master").find((i) => i.key === "ads");
     const publicAds = filterMenuForPublicSidebar(routingAds?.children ?? []).map((c) => c.key);
@@ -65,6 +65,9 @@ describe("Ads FULL SSOT normalization", () => {
       "ads-console-payments",
       "ads-authority-charge-inquiry",
       "ads-authority-history",
+      // 어드민 감사 4단계: 프로모션 탭을 없애고 이벤트·앱 진입을 광고·이벤트 탭으로 옮김
+      "ads-section-events",
+      "ads-section-startup",
     ]);
   });
 
