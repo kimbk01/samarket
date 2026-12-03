@@ -9,9 +9,11 @@ import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
  *
  * 화면이 **오류 상태일 때만**(`active`) 복귀 조정자에 작업을 등록해, 연결이 돌아오거나(`reconnect`) 앱이 다시 보이면(`resume`)
  * 그 화면의 기존 「다시 시도」 함수를 부른다. 오류가 풀리거나 화면이 사라지면 해제한다.
- * - **연결 복귀로 부르는 것은 오류 1번(오류 상태로 들어간 뒤 풀릴 때까지)당 1회.** 독립 재감사 F1(2026-12-03):
+ * - **연결 복귀로 부르는 것은 화면이 보이는 구간(앱 복귀~다음 숨김)당 1회.** 독립 재감사 F1·N1(2026-12-03):
  *   느린 API 하나 + 다른 요청 성공이 「문제 → 정상」 신호를 반복해, 다시 시도 → 또 멈춤 → 또 신호의 순환이 생길 수 있었다.
- *   앱 복귀(`resume`)는 사용자가 다시 연 것이므로 매번 1회 허용하고, 그때 연결 복귀 1회 권한도 다시 준다.
+ *   다시 시도는 시작하자마자 오류 상태를 풀기 때문에 「오류가 풀리면 권한 재부여」로는 순환을 못 막는다 → 권한은
+ *   앱 복귀(`resume`, 사용자가 다시 연 것) 때만 다시 준다. 앱 복귀 다시 시도는 매번 1회.
+ *   (같은 보이는 구간에서 두 번째 오류는 「다시 시도」 버튼·다음 앱 복귀가 맡는다.)
  * - 같은 작업이 실행 중이면 겹쳐 부르지 않는다(조정자). 문서 새로고침 금지 — `retry` 는 제자리 다시 읽기.
  * - 성공한 화면은 등록하지 않으므로 평상시 요청 0. 화면 인스턴스마다 다른 작업 ID(같은 화면 두 개가 서로 덮지 않음).
  */
@@ -30,10 +32,7 @@ export function useRetryOnReconnect(
 
   const triggerKey = triggers.join(",");
   useEffect(() => {
-    if (!active) {
-      reconnectUsedRef.current = false;
-      return;
-    }
+    if (!active) return;
     return registerAppResumeTask({
       id: `retry-on-reconnect:${name}:${instanceId}`,
       lane: "auth",

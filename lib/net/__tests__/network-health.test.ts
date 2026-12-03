@@ -342,3 +342,32 @@ describe("재감사 F5 — 기기 online 은 확인 요청 성공 뒤에만 정�
     }
   });
 });
+
+describe("재감사 N2 — Android 인터넷 확인 지연 동안 못 보낸 차례는 세지 않는다", () => {
+  it("기기가 처음 3차례 「인터넷 없음」 → 4번째 차례(4초 간격)에 확인 성공 → ok", async () => {
+    setOnline(false);
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    let ticks = 0;
+    const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    const waits: number[] = [];
+    await verifyAfterOnline({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 }, async (ms) => {
+      waits.push(ms);
+      ticks += 1;
+      if (ticks >= 4) setOnline(true);
+    });
+    expect(waits).toEqual([1000, 2000, 4000, 4000]);
+    expect(rawFetch).toHaveBeenCalledTimes(1);
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+  it("계속 「인터넷 없음」이면 전체 기다림 30초에서 멈춘다(요청 0)", async () => {
+    setOnline(false);
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    const rawFetch = vi.fn();
+    const waits: number[] = [];
+    await verifyAfterOnline({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 }, async (ms) => {
+      waits.push(ms);
+    });
+    expect(waits.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(30_000);
+    expect(rawFetch).not.toHaveBeenCalled();
+  });
+});

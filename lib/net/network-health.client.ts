@@ -25,7 +25,9 @@
  * - 띠가 문제 상태(기기 끊김 포함, 단 기기가 「연결됨」일 때)에서 화면이 다시 보이면 DB 를 쓰지 않는
  *   `GET /api/app/web-version`(no-store) 1건으로 다시 판정한다(띠가 없으면 0건). 8초 안 성공이면 정상.
  * - 기기 `online` 은 실제 인터넷보다 먼저 온다(독립 재감사 F5) → 바로 정상으로 바꾸지 않고 같은 확인 요청을
- *   1·2·4초 뒤 최대 3번(앞이 성공하면 멈춤) 보내 성공했을 때만 정상 + 연결 복귀 신호.
+ *   1·2·4초 뒤 보내(앞이 성공하면 멈춤) 성공했을 때만 정상 + 연결 복귀 신호. 실제로 보낸 확인은 최대 3번.
+ *   기기가 아직 「인터넷 없음」(Android 인터넷 확인 지연)이라 못 보낸 차례는 3번에 세지 않고 4초 간격으로 기다리되,
+ *   전체 기다림은 `NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS` 상한(재감사 N2 — 확인 지연 동안 차례를 다 써 띠가 남던 문제).
  *   (상한 있는 재시도 1·2·4초 = 거래 위치 하드락 `TRADE_MARKETPLACE_HYDRATE_RETRY_DELAYS_MS` 와 같은 승인 방식)
  * - 문제 상태 → 정상으로 바뀌면 연결 복귀 신호(`health_ok`), 정상 상태에서 `online` 확인 성공이면 `online_verified`.
  */
@@ -43,6 +45,8 @@ const GOOGLE_CHECK_URL = "https://www.gstatic.com/generate_204";
 export const NETWORK_HEALTH_RECHECK_PATH = "/api/app/web-version";
 /** 기기 `online` 뒤 확인 요청 간격 — 상한 3번 */
 export const NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
+/** `online` 뒤 확인 순서의 전체 기다림 상한 — Android 하단 탭·문서 대기 상한(8초·10초)보다 넉넉하게 30초 */
+export const NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS = 30_000;
 
 type FetchLike = typeof fetch;
 
@@ -284,15 +288,27 @@ export async function recheckWhileTroubled(deps: RecheckDeps, opts: { afterOnlin
 
 let onlineVerifyRun = 0;
 
-/** 기기 `online` 뒤 확인 — 1·2·4초 뒤 최대 3번, 성공하면 멈춤. 새 `online` 이 오면 이전 순서는 버린다. 시험에서 직접 부른다. */
+/**
+ * 기기 `online` 뒤 확인 — 1·2·4초 뒤(이후 4초 간격) 보내고 성공하면 멈춤. 실제로 보낸 확인 3번 · 전체 기다림 30초가 상한.
+ * 기기가 아직 「인터넷 없음」이거나 다른 확인이 진행 중이라 못 보낸 차례는 3번에 세지 않는다.
+ * 새 `online` 이 오면 이전 순서는 버린다. 시험에서 직접 부른다.
+ */
 export async function verifyAfterOnline(
   deps: RecheckDeps,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
 ): Promise<void> {
   const run = ++onlineVerifyRun;
-  for (const delay of NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS) {
+  const delays = NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS;
+  let sent = 0;
+  let waited = 0;
+  for (let i = 0; sent < delays.length; i += 1) {
+    const delay = delays[Math.min(i, delays.length - 1)]!;
+    if (waited + delay > NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS) return;
     await wait(delay);
+    waited += delay;
     if (run !== onlineVerifyRun) return;
+    if (deviceReportsOffline() || recheckInFlight) continue;
+    sent += 1;
     if (await recheckWhileTroubled(deps, { afterOnline: true })) return;
   }
 }

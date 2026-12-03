@@ -108,6 +108,25 @@ describe("홈 정보공유 글 — 실패 뒤 연결 복귀 신호로 스스로 
     expect(api.current!.posts).toHaveLength(1);
     expect(tasks).toHaveLength(0);
   });
+  it("재감사 N1 실제 흐름: 다시 시도도 실패 → 다시 등록돼도 연결 복귀 신호 반복에 요청 안 늘어남 · 앱 복귀엔 1회", async () => {
+    feedFetch.mockRejectedValue(new TypeError("Failed to fetch"));
+    act(() => root.render(<PostsHarness />));
+    await flush();
+    expect(feedFetch).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 3; i += 1) {
+      await act(async () => {
+        await tasks[0]!.run(ctx("reconnect"));
+      });
+      await flush();
+    }
+    expect(api.current!.failed).toBe(true);
+    expect(feedFetch).toHaveBeenCalledTimes(2); // 처음 + 연결 복귀 1회
+    await act(async () => {
+      await tasks[0]!.run(ctx("resume"));
+    });
+    await flush();
+    expect(feedFetch).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("재감사 보완 — 순환·겹침 방지", () => {
@@ -128,14 +147,14 @@ describe("재감사 보완 — 순환·겹침 방지", () => {
     await tasks[0]!.run(ctx("reconnect"));
     expect(retry).toHaveBeenCalledTimes(3);
   });
-  it("오류가 풀렸다 다시 나면 새 오류로 보고 연결 복귀 1회 다시 허용", async () => {
+  it("다시 시도가 오류를 잠깐 풀었다 다시 실패해도(실제 흐름) 같은 보이는 구간에서 연결 복귀 재시도 없음 (재감사 N1)", async () => {
     const retry = vi.fn();
     act(() => root.render(<HookHarness active={true} retry={retry} />));
     await tasks[0]!.run(ctx("reconnect"));
-    act(() => root.render(<HookHarness active={false} retry={retry} />));
-    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    act(() => root.render(<HookHarness active={false} retry={retry} />)); // 다시 시도 시작 = 오류 해제
+    act(() => root.render(<HookHarness active={true} retry={retry} />)); // 또 실패
     await tasks[0]!.run(ctx("reconnect"));
-    expect(retry).toHaveBeenCalledTimes(2);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
   it("같은 화면 두 개는 서로 다른 작업 ID (F12)", () => {
     function Two() {

@@ -40,10 +40,7 @@ import { FEED_LCP_PRIORITY_COUNT } from "@/lib/media/feed-thumbnail-display";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
-import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 
-const RETRY_ON_RECONNECT_ONLY: readonly AppResumeTrigger[] = ["reconnect"];
-const RETRY_ON_RESUME_AND_RECONNECT: readonly AppResumeTrigger[] = ["resume", "reconnect"];
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
   bumpAppWidePerf,
@@ -291,6 +288,7 @@ export function HomeProductList({
   })();
   const retainedBoot =
     retainedPresentation && retainedPresentation.posts.length > 0 ? retainedPresentation : null;
+  const listStateRef = useRef<ListState>("loading");
   const [listState, setListState] = useState<ListState>(() =>
     retainedBoot
       ? retainedBoot.posts.length === 0
@@ -302,6 +300,7 @@ export function HomeProductList({
           : "idle"
         : "loading"
   );
+  listStateRef.current = listState;
   const [posts, setPosts] = useState<PostWithMeta[]>(
     () => retainedBoot?.posts ?? initialBoot?.posts ?? []
   );
@@ -924,6 +923,12 @@ export function HomeProductList({
    */
   const refreshSilent = useCallback(async () => {
     if (locationInvalid || locationUnset) return;
+    /**
+     * 오류 화면·읽는 중에는 돌지 않는다 — 오류 회복은 `useRetryOnReconnect` 의 `load()`(1쪽 + 다음 쪽 정보)가 맡는다.
+     * 예전: 조용한 갱신이 성공해도 오류 화면이 남음(기기 재현 12-03 11:05) · 이 경로로 회복하면 무한 스크롤 정보가 비어 2쪽을 못 받음(재감사 N3)
+     * · 복귀 때 다시 시도와 겹쳐 목록 요청 2건(재감사 F7).
+     */
+    if (listStateRef.current === "error" || listStateRef.current === "loading") return;
     if (q) return;
     if (Date.now() - lastLoadedAtRef.current < MIN_SILENT_REFRESH_GAP_MS) {
       /** 설계 §1-3: 새 글 확인은 30초 간격이지만, 보이는 글의 숨김·삭제 확인은 복귀할 때마다 한다 */
@@ -945,6 +950,7 @@ export function HomeProductList({
        * 다음 복귀에서 다시 확인한다(예전: 실패해도 시각을 찍어 30초 동안 조용한 갱신을 막음).
        */
       if (res.failed) return;
+      if (listStateRef.current === "error") return;
       const current = postsRef.current;
       if (current.length === 0) {
         setPosts((prev) => patchHomeTradePostsRows(prev, res.posts));
@@ -955,8 +961,6 @@ export function HomeProductList({
       }
       setFavoriteMap(res.favoriteMap);
       lastLoadedAtRef.current = Date.now();
-      /** 조용한 갱신이 성공했으면 오류 화면도 푼다 (예전: 글은 받았는데 「문제가 발생했어요」가 남음 — 기기 재현 12-03 11:05) */
-      setListState((s) => (s === "error" ? (res.posts.length === 0 ? "empty" : "idle") : s));
       /** LIST-01: 1쪽 결과로는 숨김·삭제를 알 수 없다(2쪽일 수 있음) — 표시 중인 id 를 직접 확인 */
       void reconcileVisibleRowsWithServer();
     } catch {
@@ -1086,16 +1090,15 @@ export function HomeProductList({
   const showLocationHydrateError = locationUnset && locationHydrateFailed;
   const showError = listState === "error" || showLocationHydrateError;
   /**
-   * 오류 화면일 때만 — 같은 「다시 시도」를 자동으로 (설계 §5-2 D3).
-   * - 목록 오류: 연결 복귀 때만. 앱 복귀는 `refreshSilent` 가 이미 다시 읽고 성공하면 오류를 푼다(복귀당 목록 요청 1건 — 재감사 F7).
-   * - 동네 확인 오류(기기 재현 12-03 의 화면): `refreshSilent` 는 동네가 없으면 돌지 않으므로 앱 복귀·연결 복귀 둘 다.
-   *   거래 위치 하드락의 「상한 있는 재시도 → 오류 + 사용자 다시 시도」는 그대로 — 자동은 연결 복귀 1회·앱 복귀 1회뿐(무한 반복 없음).
+   * 오류 화면일 때만 — 같은 「다시 시도」를 앱 복귀·연결 복귀에 자동으로 (설계 §5-2 D3).
+   * - 목록 오류: `load()`(1쪽·쪽수 정보까지). 오류 중에는 `refreshSilent` 가 돌지 않아 복귀당 목록 요청 1건(재감사 F7·N3·N4).
+   * - 동네 확인 오류(기기 재현 12-03 의 화면): 동네 확인 다시 시도. 거래 위치 하드락 「상한 있는 재시도 → 오류 + 사용자 다시 시도」의
+   *   오류 화면·버튼은 그대로이고, 자동은 앱 복귀마다 1회·보이는 구간당 연결 복귀 1회뿐(무한 반복 없음) — Owner 확인 대상.
    */
   useRetryOnReconnect(
     showLocationHydrateError ? "trade-market-location" : "trade-market-list",
     showError,
-    showLocationHydrateError ? retryLocationHydrate : retryListAwaitable,
-    showLocationHydrateError ? RETRY_ON_RESUME_AND_RECONNECT : RETRY_ON_RECONNECT_ONLY
+    showLocationHydrateError ? retryLocationHydrate : retryListAwaitable
   );
   const showLoading =
     !locationInvalid &&

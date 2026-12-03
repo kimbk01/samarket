@@ -14,11 +14,10 @@ describe("구조 확인 — HomeProductList", () => {
     expect(failedAt).toBeGreaterThan(0);
     expect(failedAt).toBeLessThan(silent.indexOf("lastLoadedAtRef.current = Date.now();"));
   });
-  it("조용한 갱신 성공이 오류 상태를 푼다", () => {
-    expect(silent).toMatch(/setListState\(\(s\) => \(s === "error"/);
+  it("오류·읽는 중에는 조용한 갱신을 하지 않는다(회복은 load — 쪽수 정보 포함, 복귀당 요청 1건)", () => {
+    expect(silent).toContain('if (listStateRef.current === "error" || listStateRef.current === "loading") return;');
   });
-  it("오류 화면일 때만 등록 — 목록 오류는 연결 복귀만, 동네 확인 실패는 동네 확인 다시 시도(복귀·연결 복귀)", () => {
-    expect(src).toMatch(/useRetryOnReconnect\(\s*showLocationHydrateError \? "trade-market-location" : "trade-market-list",\s*showError,\s*showLocationHydrateError \? retryLocationHydrate : retryListAwaitable,\s*showLocationHydrateError \? RETRY_ON_RESUME_AND_RECONNECT : RETRY_ON_RECONNECT_ONLY\s*\)/);
-    expect(src).toContain('const RETRY_ON_RECONNECT_ONLY: readonly AppResumeTrigger[] = ["reconnect"];');
+  it("오류 화면일 때만 등록 — 목록 오류는 load, 동네 확인 실패는 동네 확인 다시 시도", () => {
+    expect(src).toMatch(/useRetryOnReconnect\(\s*showLocationHydrateError \? "trade-market-location" : "trade-market-list",\s*showError,\s*showLocationHydrateError \? retryLocationHydrate : retryListAwaitable\s*\)/);
   });
 });
