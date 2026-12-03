@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
@@ -157,6 +159,12 @@ const EMPTY_FRIEND_IDS = new Set<string>();
  * Role filter is a selector on one trade authority list (no extra store).
  * 채팅 시안 4판 「9」: 본문 제목·안 읽음 줄 없음 → 머리글(공통 하위 머리글)에 「모두 읽음」, 둘째 줄 = 밑줄 탭 전체 · 판매 · 구매.
  */
+/** 연결이 돌아오면 다시 읽을 만한 실패 — 네트워크(던짐)·사용자 확인 불가·서버 5xx */
+export function isRetryableTradeListFailure(reason: string | null): boolean {
+  if (!reason) return false;
+  return reason === "runtime_exception" || reason === "auth_unavailable" || /^http_5\d\d$/.test(reason);
+}
+
 export function DomainTradeListCanaryGate({
   tabletSplitListOnly,
   filter: _filter,
@@ -194,6 +202,8 @@ export function DomainTradeListCanaryGate({
   const [mode, setMode] = useState<"loading" | "ready" | "error">(initialMode);
   const [dto, setDto] = useState<TradeListDto | null>(initialDto);
   const [reason, setReason] = useState<string | null>(null);
+  /** 제자리 다시 읽기 차례 — 「다시 시도」·연결 복귀가 올린다(예전: 문서 새로고침) */
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [roleFilter, setRoleFilter] = useState<TradeListRoleFilter>("all");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openedSwipeItemId, setOpenedSwipeItemId] = useState<string | null>(null);
@@ -249,10 +259,14 @@ export function DomainTradeListCanaryGate({
 
   useEffect(() => {
     let cancelled = false;
+    /** 끝난(새 차례로 바뀐) 실행의 실패가 새 성공 화면을 오류로 덮지 않게(재감사 PR B 1) */
+    const failIfCurrent: typeof softFail = (trigger, extra) => {
+      if (!cancelled) softFail(trigger, extra);
+    };
     (async () => {
       try {
         if (isClientBundleKilled("trade")) {
-          softFail("bundle_killed");
+          failIfCurrent("bundle_killed");
           return;
         }
         const syncUid = getSyncViewerUserIdForClient() ?? null;
@@ -271,13 +285,18 @@ export function DomainTradeListCanaryGate({
         }
         const sb = getSupabaseClient();
         if (!sb) {
-          softFail("no_supabase");
+          failIfCurrent("no_supabase");
           return;
         }
-        const { data } = await sb.auth.getUser();
+        const { data, error: authError } = await sb.auth.getUser();
         const uid = data.user?.id?.trim() ?? null;
+        /** 오프라인이면 사용자 확인 요청이 네트워크 오류(AuthRetryableFetchError)로 user=null — 「허용 목록 아님」과 구분(연결 복귀 다시 읽기 대상) */
+        if (!uid && authError && isAuthRetryableFetchError(authError)) {
+          failIfCurrent("auth_unavailable");
+          return;
+        }
         if (!isDomainShellReadUiCanaryViewer(uid)) {
-          softFail("not_allowlisted");
+          failIfCurrent("not_allowlisted");
           return;
         }
         const fetchResult = await fetchDomainListCanaryWithRetry(
@@ -285,7 +304,7 @@ export function DomainTradeListCanaryGate({
           { cache: "no-store" }
         );
         if (!fetchResult.ok) {
-          softFail(fetchResult.threw ? "runtime_exception" : `http_${fetchResult.res?.status}`, {
+          failIfCurrent(fetchResult.threw ? "runtime_exception" : `http_${fetchResult.res?.status}`, {
             httpStatus: fetchResult.res?.status ?? null,
             retried: fetchResult.retried,
           });
@@ -293,13 +312,13 @@ export function DomainTradeListCanaryGate({
         }
         const body = (await fetchResult.res.json()) as TradeListDto;
         if (body.viewerUserId !== uid) {
-          softFail("viewer_mismatch", { retried: fetchResult.retried });
+          failIfCurrent("viewer_mismatch", { retried: fetchResult.retried });
           return;
         }
         const stabilized = stabilizeTradeListDto(body);
         const fail = clientValidate(stabilized.dto);
         if (fail) {
-          softFail(fail, { retried: fetchResult.retried });
+          failIfCurrent(fail, { retried: fetchResult.retried });
           return;
         }
         if (cancelled) return;
@@ -309,13 +328,29 @@ export function DomainTradeListCanaryGate({
         setMode("ready");
         setReason(null);
       } catch {
-        if (!cancelled) softFail("runtime_exception");
+        failIfCurrent("runtime_exception");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [softFail]);
+  }, [softFail, loadAttempt]);
+
+  /**
+   * 제자리 다시 읽기 (설계 resume-network-recovery-2026-12-03 §5-2 D6 · Owner 「PR B 구현」).
+   * 예전 「다시 시도」 = `window.location.reload()` → 아직 오프라인이면 Android 기본 오류 화면으로 넘어갔다.
+   */
+  const retryTradeList = useCallback(() => {
+    setMode("loading");
+    setReason(null);
+    setLoadAttempt((n) => n + 1);
+  }, []);
+  /** 네트워크·서버 오류로 비었을 때만 자동(앱 복귀마다 1회·연결 복귀는 복귀 순번당 1회). 허용 목록·검증 실패는 대상 아님 */
+  useRetryOnReconnect(
+    "trade-chat-list",
+    mode === "error" && isRetryableTradeListFailure(reason),
+    retryTradeList
+  );
 
   const unreadRoomCount = dto?.hub.unreadRoomCount ?? 0;
 
@@ -587,11 +622,7 @@ export function DomainTradeListCanaryGate({
           <button
             type="button"
             className="rounded-md bg-sam-primary px-3 py-1.5 text-xs text-white"
-            onClick={() => {
-              setMode("loading");
-              setReason(null);
-              window.location.reload();
-            }}
+            onClick={retryTradeList}
           >
             {translateBy(language, "community_messenger_retry")}
           </button>

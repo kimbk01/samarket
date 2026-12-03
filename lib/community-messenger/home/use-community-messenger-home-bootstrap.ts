@@ -18,6 +18,7 @@ import {
   type SetStateAction,
 } from "react";
 import { unstable_batchedUpdates } from "react-dom";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { fetchCommunityMessengerHomeSilentLists } from "@/lib/community-messenger/cm-home-silent-lists-fetch";
 import {
   applyCmHomeCutoverGateFromResponseJson,
@@ -1899,6 +1900,14 @@ export function useCommunityMessengerHomeBootstrap({
       }
     }
   }, []);
+
+  /**
+   * 첫 읽기 실패로 목록이 비어 오류 카드일 때만 — 앱 복귀마다 1회·연결 복귀는 복귀 순번당 1회 전체 다시 읽기
+   * (설계 resume-network-recovery-2026-12-03 §5-2 D6 · Owner 「PR B 구현」). 로그인 필요(401·403)는 대상 아님.
+   * 목록이 없으면 홈 실시간도 열리지 않아(`homeRealtimeGateOpen` 은 me.id 필요) 예전에는 「다시 시도」를 누르기 전까지 그대로였다.
+   */
+  const refreshAfterFirstLoadFailure = useCallback(() => refreshRef.current(false), []);
+  useRetryOnReconnect("messenger-home", pageError != null && data == null && !authRequired, refreshAfterFirstLoadFailure);
 
   return {
     data,

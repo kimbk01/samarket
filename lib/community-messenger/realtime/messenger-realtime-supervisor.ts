@@ -28,6 +28,7 @@ import type {
 } from "@/lib/community-messenger/realtime/cm-rt-channel-registry";
 import { subscribeWithRetry } from "@/lib/community-messenger/realtime/subscribe-with-retry";
 import { messengerMonitorRecord } from "@/lib/community-messenger/monitoring/client";
+import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
 
 export const RT_SUPERVISOR_SHORT_WINDOW_MS = 60_000;
 export const RT_SUPERVISOR_SHORT_WINDOW_FAILURES = 6;
@@ -82,6 +83,13 @@ export type RtSupervisor = {
   supervise: (args: SubscribeWithRetryArgs) => SubscribeWithRetryHandle;
   /** 화면 복귀·온라인 — 대기 끝난 시험 시작, 쉰 채널 재가입 */
   wake: () => void;
+  /**
+   * 연결 복귀 확인(복귀 조정자 `reconnect` — DIBAY 요청 성공으로 확인된 복귀) — 차단 중이면 남은 대기(최대 300초)를 버리고
+   * 지금 1번 시험한다. 같은 `periodKey`(복귀 순번)에서는 1번만 — 두 번째부터는 `wake` 와 같다. 시험이 실패하면 기존 단계대로
+   * 다시 기다린다(단계 숫자 무변경). 그 밖의 상태는 `wake` 와 같다.
+   * 설계 resume-network-recovery-2026-12-03 §5-2 D7 · Owner 「PR B 구현」.
+   */
+  reconnected: (periodKey: number | string) => void;
   state: () => RtSupervisorState;
   /** 지금 가입해도 되는가 — 닫힘이고 오프라인 일시정지가 아님 */
   isJoinAllowed: () => boolean;
@@ -384,6 +392,34 @@ export function createMessengerRealtimeSupervisor(deps: RtSupervisorDeps): RtSup
     }
   };
 
+  let lastReconnectPeriod: number | string | null = null;
+
+  function wake(): void {
+    if (offlinePaused) {
+      if (!isOnline()) return;
+      offlinePaused = false;
+      deps.record("offline_resume", {});
+      if (state === "closed") {
+        restartAllGradually();
+        flushJoinWaiters();
+        return;
+      }
+    }
+    if (state === "open" && waitingForWake && waitTimer == null && deps.canProbe()) {
+      probe();
+      return;
+    }
+    if (state !== "closed") return;
+    flushJoinWaiters();
+    for (const e of entries) {
+      if (e.parked && !e.stopped) {
+        e.parked = false;
+        e.consecutiveFailures = 0;
+        start(e);
+      }
+    }
+  }
+
   return {
     supervise(args) {
       const e: Entry = {
@@ -425,31 +461,18 @@ export function createMessengerRealtimeSupervisor(deps: RtSupervisorDeps): RtSup
         },
       };
     },
-    wake() {
-      if (offlinePaused) {
-        if (!isOnline()) return;
-        offlinePaused = false;
-        deps.record("offline_resume", {});
-        if (state === "closed") {
-          restartAllGradually();
-          flushJoinWaiters();
-          return;
-        }
-      }
-      if (state === "open" && waitingForWake && waitTimer == null && deps.canProbe()) {
+    reconnected(periodKey) {
+      // 같은 보이는 구간(복귀 순번)에서는 1번만 앞당긴다 — 연결이 출렁여 신호가 반복돼도 차단 대기표를 지킨다(재감사 PR B 2)
+      if (state === "open" && !offlinePaused && deps.canProbe() && periodKey !== lastReconnectPeriod) {
+        lastReconnectPeriod = periodKey;
+        if (waitTimer != null) deps.clearTimer(waitTimer);
+        waitTimer = null;
         probe();
         return;
       }
-      if (state !== "closed") return;
-      flushJoinWaiters();
-      for (const e of entries) {
-        if (e.parked && !e.stopped) {
-          e.parked = false;
-          e.consecutiveFailures = 0;
-          start(e);
-        }
-      }
+      wake();
     },
+    wake,
     state: () => state,
     isJoinAllowed: () => state === "closed" && !offlinePaused,
     allChannelsLive: () => allLiveNow(),
@@ -528,6 +551,15 @@ function getDefaultSupervisor(): RtSupervisor {
     };
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
+    // 연결 복귀 확인 — 복귀 조정자 신호(DIBAY 요청 성공으로 확인)를 받아 차단 대기를 앞당긴다(D7).
+    // 기기 `online` 은 실제 인터넷보다 먼저 오고, 기기가 내내 「연결됨」이면 오지도 않는다.
+    registerAppResumeTask({
+      id: "messenger-realtime-supervisor-reconnect",
+      lane: "auth",
+      auth: "none",
+      triggers: ["reconnect"],
+      run: (ctx) => sup.reconnected(ctx.epoch),
+    });
   }
   defaultSupervisor = sup;
   return sup;
