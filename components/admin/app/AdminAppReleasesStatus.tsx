@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -50,7 +51,7 @@ export function AdminAppReleasesStatus() {
   const [playKey, setPlayKey] = useState<boolean | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<"sync" | "notify" | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const reload = useCallback(() => {
     setFailed(false);
@@ -73,7 +74,6 @@ export function AdminAppReleasesStatus() {
 
   async function runSync() {
     setBusy("sync");
-    setMessage(null);
     try {
       const r = await fetch("/api/admin/app-releases/sync", {
         method: "POST",
@@ -87,18 +87,16 @@ export function AdminAppReleasesStatus() {
         results?: { platform: string; inserted: number; error?: string }[];
       } | null;
       if (!j?.ok) {
-        setMessage(t("admin_app_sync_failed", { errorText: errorText(j?.error, r.status) }));
+        toast.error(t("admin_app_sync_failed", { errorText: errorText(j?.error, r.status) }));
         return;
       }
       const summary = (j.results ?? [])
         .map((x) => `${x.platform}: +${x.inserted}${x.error ? ` err=${x.error}` : ""}`)
         .join(" · ");
-      setMessage(
-        t("admin_app_synced_no_notifications_sent", { summary })
-      );
+      toast.success(t("admin_app_synced_no_notifications_sent", { summary }));
       reload();
     } catch {
-      setMessage(t("admin_app_sync_request_failed"));
+      toast.error(t("admin_app_sync_request_failed"));
     } finally {
       setBusy(null);
     }
@@ -144,11 +142,10 @@ export function AdminAppReleasesStatus() {
     if (!notifyGuard.guard()) return;
     const releaseId = row.id;
     setBusy("notify");
-    setMessage(null);
     const preview = await loadNotifyPreview(releaseId);
     setBusy(null);
     if (preview && !preview.eligible) {
-      setMessage(t("admin_app_this_release_cannot_be_notified"));
+      toast.info(t("admin_app_this_release_cannot_be_notified"));
       return;
     }
     const confirmText = preview?.confirmText ?? appReleaseConfirmText(row);
@@ -165,7 +162,6 @@ export function AdminAppReleasesStatus() {
     });
     if (!confirmed.ok) return;
     setBusy("notify");
-    setMessage(null);
     try {
       const r = await fetch("/api/admin/app-releases/notify", {
         method: "POST",
@@ -181,16 +177,16 @@ export function AdminAppReleasesStatus() {
         incomplete?: boolean;
       } | null;
       if (!j?.ok) {
-        setMessage(t("admin_app_notify_failed", { errorText: errorText(j?.error, r.status) }));
+        toast.error(t("admin_app_notify_failed", { errorText: errorText(j?.error, r.status) }));
         return;
       }
-      setMessage(
+      toast.success(
         t("admin_app_notify_result", { attempted: j.attempted ?? 0, created: j.created ?? 0 }) +
           (j.incomplete ? ` ${t("admin_app_notify_run_again")}` : "")
       );
       reload();
     } catch {
-      setMessage(t("admin_app_notify_request_failed"));
+      toast.error(t("admin_app_notify_request_failed"));
     } finally {
       setBusy(null);
     }
@@ -216,7 +212,6 @@ export function AdminAppReleasesStatus() {
       {playKey === false ? (
         <p className="sam-text-helper text-sam-warning">{t("admin_app_no_google_play_key_android_auto")}</p>
       ) : null}
-      {message ? <p className="sam-text-helper text-sam-fg">{message}</p> : null}
       {failed ? (
         <p className="sam-text-helper text-sam-danger">{t("admin_app_failed_to_load")}</p>
       ) : rows == null ? null : rows.length === 0 ? (

@@ -11,6 +11,9 @@
  *  - 기준선(`admin-ui-standard-baseline.json`)은 현재 남은 위반 수다. **늘면 실패, 줄면 기준선을 낮추라고 실패**(감소만 허용).
  *    기준선 갱신: `WRITE_ADMIN_UI_BASELINE=1 npx vitest run lib/admin/__tests__/admin-ui-standard-full-ratchet.test.ts`
  *    — 갱신 diff 에 증가가 있으면 리뷰에서 거부한다.
+ *  - 어드민 감사 7단계 (화면 통일 1부 · 2026-12-04): S1·S5·S7·S8 규칙 5개(`ADMIN_UI_UNIFY_RULES` · 화면당 `missingPageHeader`)를
+ *    같은 기준선에 넣는다. 화면(경로)별 위반 목록 뽑기(2부 분담용):
+ *    `WRITE_ADMIN_UI_VIOLATIONS=/절대/경로.json npx vitest run lib/admin/__tests__/admin-ui-standard-full-ratchet.test.ts`
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import fs from "node:fs";
@@ -18,7 +21,11 @@ import { MESSAGES } from "@/lib/i18n/messages";
 import { withCatalogCopy } from "@/lib/i18n/__tests__/support/source-with-catalog-copy";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ADMIN_UI_STANDARD_RULES } from "@/lib/admin/ui-standard/admin-ui-standard-rules";
+import {
+  ADMIN_UI_STANDARD_RULES,
+  ADMIN_UI_UNIFY_RULES,
+  adminScreenMissingPageHeader,
+} from "@/lib/admin/ui-standard/admin-ui-standard-rules";
 
 const ROOT = process.cwd();
 const BASELINE_FILE = path.join(ROOT, "lib/admin/__tests__/admin-ui-standard-baseline.json");
@@ -166,6 +173,13 @@ export const ADMIN_UI_FULL_RULES: Record<string, (src: string, file: string) => 
   /** 2-3 — 확인 엔진 단일화: `confirmAdminAction` 밖의 확인 경로를 화면에서 직접 쓰지 않는다. */
   confirmPath: (s, file) =>
     CONFIRM_ENGINE.test(file) ? [] : (s.match(/\buseAdminConfirmDialog\s*\(|<AdminActionConfirmDialog\b/g) ?? []),
+  /** 7단계 S1·S5·S7·S8 — 금지 CTA 단어 표 자체는 한국어 단어를 정의하는 곳이라 inlineKo 대상 밖. */
+  ...Object.fromEntries(
+    Object.entries(ADMIN_UI_UNIFY_RULES).map(([k, fn]) => [
+      k,
+      (s: string, file: string) => (k === "inlineKo" && file === CTA_SSOT ? [] : fn(s, file)),
+    ])
+  ),
 };
 
 /** 변경 동작 신호 — CTA 어휘 키 또는 화면 단어. */
@@ -252,10 +266,56 @@ function missingStateViewsPages(): string[] {
   return out;
 }
 
+/** 화면 전체 import 닫힘 (전수 래칫 대상 파일만 · 공용 ui 부품 포함) — 화면별 위반 목록·`missingPageHeader` 용. */
+const importsCache = new Map<string, string[]>();
+function inScopeImports(f: string): string[] {
+  const hit = importsCache.get(f);
+  if (hit) return hit;
+  const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+  const out: string[] = [];
+  for (const m of src.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)) {
+    const r = resolveImport(m[1], f);
+    if (r && inScope(r)) out.push(r);
+  }
+  importsCache.set(f, out);
+  return out;
+}
+function pageClosure(page: string): string[] {
+  const seen = new Set<string>();
+  const stack = [page];
+  while (stack.length) {
+    const f = stack.pop()!;
+    if (seen.has(f)) continue;
+    seen.add(f);
+    stack.push(...inScopeImports(f));
+  }
+  return [...seen].sort();
+}
+
+/** 화면 경로 (`app/admin/x/[id]/page.tsx` → `/admin/x/[id]`). */
+function routeOf(page: string): string {
+  return page.replace(/^app/, "").replace(/\/page\.tsx$/, "") || "/admin";
+}
+
+/** S1 — 화면에 표준 페이지 머리가 없음 (화면당 1). */
+function missingPageHeaderPages(): string[] {
+  const out: string[] = [];
+  for (const page of listAdminPages()) {
+    const pageSrc = fs.readFileSync(path.join(ROOT, page), "utf8");
+    if (isRedirectOnly(pageSrc)) continue;
+    const srcs = pageClosure(page).map((f) => stripComments(fs.readFileSync(path.join(ROOT, f), "utf8")));
+    if (adminScreenMissingPageHeader(srcs)) out.push(page);
+  }
+  return out;
+}
+
 function computeCounts(): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const page of missingStateViewsPages()) {
     if (!RULE_EXEMPT[`${page}::missingStateViews`]) counts[`${page}::missingStateViews`] = 1;
+  }
+  for (const page of missingPageHeaderPages()) {
+    if (!RULE_EXEMPT[`${page}::missingPageHeader`]) counts[`${page}::missingPageHeader`] = 1;
   }
   for (const f of collectAdminFiles()) {
     const src = stripComments(fs.readFileSync(path.join(ROOT, f), "utf8"));
@@ -267,8 +327,70 @@ function computeCounts(): Record<string, number> {
   return Object.fromEntries(Object.entries(counts).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** 경로 앞부분 (`/admin/stores/orders/[id]` → `/admin/stores`). */
+function routeGroup(route: string): string {
+  return route.split("/").slice(0, 3).join("/") || "/admin";
+}
+
+/**
+ * 2부 분담용 위반 목록 — 파일마다 위반 수와 그 파일을 쓰는 화면, 그리고 담당 묶음(쓰는 화면의 경로 앞부분이 하나면 그것,
+ * 여럿이면 `shared`)을 적는다. 담당 묶음별로 나누면 서로 같은 파일을 고치지 않는다.
+ */
+function buildViolationReport(counts: Record<string, number>) {
+  const pages = listAdminPages().filter((p) => !isRedirectOnly(fs.readFileSync(path.join(ROOT, p), "utf8")));
+  const routesByFile = new Map<string, Set<string>>();
+  for (const page of pages) {
+    const route = routeOf(page);
+    for (const f of pageClosure(page)) {
+      if (!routesByFile.has(f)) routesByFile.set(f, new Set());
+      routesByFile.get(f)!.add(route);
+    }
+  }
+  const files: Record<string, { owner: string; routes: string[]; rules: Record<string, number> }> = {};
+  for (const [key, n] of Object.entries(counts)) {
+    const [file, rule] = key.split("::");
+    if (!files[file]) {
+      const routes = [...(routesByFile.get(file) ?? [])].sort();
+      const groups = [...new Set(routes.map(routeGroup))];
+      files[file] = { owner: groups.length === 1 ? groups[0] : "shared", routes, rules: {} };
+    }
+    files[file].rules[rule] = n;
+  }
+  const byRule: Record<string, { violations: number; files: number }> = {};
+  const byOwner: Record<string, Record<string, number>> = {};
+  for (const [, v] of Object.entries(files)) {
+    for (const [rule, n] of Object.entries(v.rules)) {
+      byRule[rule] ??= { violations: 0, files: 0 };
+      byRule[rule].violations += n;
+      byRule[rule].files += 1;
+      byOwner[v.owner] ??= {};
+      byOwner[v.owner][rule] = (byOwner[v.owner][rule] ?? 0) + n;
+    }
+  }
+  const byRoute: Record<string, Record<string, number>> = {};
+  for (const page of pages) {
+    const route = routeOf(page);
+    const tally: Record<string, number> = {};
+    for (const f of pageClosure(page)) {
+      for (const [rule, n] of Object.entries(files[f]?.rules ?? {})) tally[rule] = (tally[rule] ?? 0) + n;
+    }
+    if (Object.keys(tally).length) byRoute[route] = tally;
+  }
+  return {
+    generatedBy: "lib/admin/__tests__/admin-ui-standard-full-ratchet.test.ts (WRITE_ADMIN_UI_VIOLATIONS)",
+    note: "files[*].owner = 그 파일을 쓰는 화면의 경로 앞부분(하나뿐일 때) · 여러 묶음이 쓰면 shared. byRoute 는 화면이 import 한 파일 위반의 합(공용 파일은 여러 화면에 중복 집계).",
+    byRule,
+    byOwner,
+    files,
+    byRoute,
+  };
+}
+
 describe("UI/UX/CTA 표준 전수 래칫 — 관리자 전 화면 (기준선 감소만)", () => {
   const current = computeCounts();
+  if (process.env.WRITE_ADMIN_UI_VIOLATIONS) {
+    fs.writeFileSync(process.env.WRITE_ADMIN_UI_VIOLATIONS, `${JSON.stringify(buildViolationReport(current), null, 2)}\n`);
+  }
   if (process.env.WRITE_ADMIN_UI_BASELINE === "1") {
     fs.writeFileSync(BASELINE_FILE, `${JSON.stringify(current, null, 2)}\n`);
   }

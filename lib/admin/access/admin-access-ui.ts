@@ -169,7 +169,7 @@ export function describeAdminRequirementDenial(
 
 export type AdminRouteActionState = {
   allowed: boolean;
-  /** 막혔을 때만 — 짧은 한국어 사유 */
+  /** 막혔을 때만 — 짧은 사유 (권한 이름 키 `admin_perm_*` · 화면 언어) */
   reason: string | null;
   /** actor 로딩 중이라 아직 판정하지 못함 (allowed=false) */
   loading: boolean;
@@ -182,13 +182,19 @@ export function resolveAdminRouteActionState(input: {
   actorLoading: boolean;
   /** 정보 공유 5단계 D7: 정보 공유 화면(`/admin/community/**`) 안에서 원본 주소로 묻는 공통 부품 — `community` 키 인정 */
   scope?: AdminPermissionScope | null;
+  /** 어드민 감사 7단계 S6 — 꺼진 버튼 이유 문구 언어(현재 화면 언어). 기본 한국어. */
+  language?: AppLanguageCode;
 }): AdminRouteActionState {
   const { actionRequirement } = resolveAdminRouteAccess(input.href);
   if (input.actor) {
     const allowed =
       actorMeetsAdminRouteRequirement(actionRequirement, input.actor) ||
       communityScopeGrantsRequirement(actionRequirement, input.actor, input.scope ?? adminRouteScopeOf(input.href));
-    return { allowed, reason: allowed ? null : describeAdminRequirementDenial(actionRequirement), loading: false };
+    return {
+      allowed,
+      reason: allowed ? null : describeAdminRequirementDenial(actionRequirement, input.language ?? "ko"),
+      loading: false,
+    };
   }
   if (input.actorLoading && actionRequirement.kind !== "any_admin") {
     return { allowed: false, reason: null, loading: true };

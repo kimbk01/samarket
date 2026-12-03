@@ -17,6 +17,9 @@ import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -89,7 +92,7 @@ export function AdminAppNoticesPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [moreOpen, setMoreOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [actionMsg, setActionMsg] = useState<string | null>(null);
+  const toast = useAdminToast();
   const { apiQueryString, refreshKey, refresh } = lq;
 
   useEffect(() => {
@@ -153,7 +156,6 @@ export function AdminAppNoticesPage() {
   const runPatch = useCallback(
     async (ids: readonly string[], body: Record<string, unknown>) => {
       setBusy(true);
-      setActionMsg(null);
       let fail = 0;
       for (const id of ids) {
         const r = await patchAdminAppNotice(id, body);
@@ -162,13 +164,11 @@ export function AdminAppNoticesPage() {
       setBusy(false);
       setMoreOpen(null);
       if (fail > 0) {
-        setActionMsg(
-          t("admin_notice_v3_action_partial", { ok: String(ids.length - fail), fail: String(fail) })
-        );
+        toast.error(t("admin_notice_v3_action_partial", { ok: String(ids.length - fail), fail: String(fail) }));
       }
       refresh();
     },
-    [refresh, t]
+    [refresh, t, toast]
   );
 
   const onToggleVisible = async (n: AdminNotice) => {
@@ -244,14 +244,16 @@ export function AdminAppNoticesPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_menu_notices")}</h1>
-        {canWrite ? (
-          <AdminActionLink href="/admin/app/notices/create" variant="primary">
-            {adminCta("create", ko)}
-          </AdminActionLink>
-        ) : null}
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_notices"
+        actions={{
+          primary: canWrite ? (
+            <AdminActionLink href="/admin/app/notices/create" variant="primary">
+              {adminCta("create", ko)}
+            </AdminActionLink>
+          ) : null,
+        }}
+      />
 
       <AdminFilterBar
         ko={ko}
@@ -298,25 +300,30 @@ export function AdminAppNoticesPage() {
       </AdminFilterBar>
 
       {err ? <AdminErrorState ko={ko} code={err.code} httpStatus={err.httpStatus} onRetry={refresh} /> : null}
-      {actionMsg ? <p className="text-[13px] text-sam-danger">{actionMsg}</p> : null}
 
       {selected.size > 0 ? (
         <div className="flex flex-wrap items-center gap-2 rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2">
           <span className="text-[13px] text-sam-fg">
             {t("admin_notice_v3_bulk_selected", { count: String(selected.size) })}
           </span>
-          <AdminActionButton size="sm" variant="secondary" disabled={actionDisabled} title={actionTitle} onClick={() => void onBulkHide()}>
-            {t("admin_notice_v3_action_hide")}
-          </AdminActionButton>
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath="/admin/app/notices"
             size="sm"
             variant="secondary"
-            disabled={actionDisabled}
-            title={actionTitle}
+            disabled={busy}
+            onClick={() => void onBulkHide()}
+          >
+            {t("admin_notice_v3_action_hide")}
+          </AdminGuardedButton>
+          <AdminGuardedButton
+            guardPath="/admin/app/notices"
+            size="sm"
+            variant="secondary"
+            disabled={busy}
             onClick={() => void onArchive([...selected], t("admin_notice_v3_bulk_selected", { count: String(selected.size) }))}
           >
             {t("admin_notice_v3_action_archive")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         </div>
       ) : null}
 
