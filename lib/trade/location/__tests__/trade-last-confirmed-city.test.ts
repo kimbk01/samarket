@@ -56,13 +56,37 @@ describe("구조 확인 — 저장·지움·그리기 연결", () => {
     expect(hook).toContain("forgetLastConfirmedTradeCity();\n      void runHydrate();");
   });
   it("동네 미확정 중 미리 보기는 기기 저장 목록만(요청 없음) · 확정 전 흰 스피너 대신 목록", () => {
-    expect(list).toContain("const boot = peekCachedPostsForHome(marketplaceBrowseStateToGetPostsForHomeOptions(state));");
+    const preview = readFileSync("lib/trade/location/trade-unset-preview.ts", "utf8");
+    expect(preview).toContain("const boot = peekCachedPostsForHome(marketplaceBrowseStateToGetPostsForHomeOptions(state));");
+    expect(preview).not.toMatch(/fetch\(|getPostsForHome\(/);
+    expect(list).toContain("resolveTradeUnsetPreview({");
     expect(list).toContain("(listState === \"loading\" || (!unsetPreviewVisible && (locationUnresolved || locationUnset)))");
     const unsetBranch = list.slice(list.indexOf("    if (locationUnset) {\n      if (unsetPreview) {"), list.indexOf("      setListState(\"loading\");\n      return;\n    }\n\n    if (initialHomeTradeFeed"));
     expect(unsetBranch).not.toMatch(/load\(|getPostsForHome\(/);
     expect(unsetBranch).toContain("browseIdentityPrevRef.current = unsetPreview.identityKey;");
   });
-  it("제목은 첫 렌더 「…」, 마운트 뒤 저장 동네 이름", () => {
+  it("제목은 첫 렌더 「…」, 마운트 뒤 목록과 같은 규칙일 때만 저장 동네 이름", () => {
     expect(header).toContain('? unsetSavedLabel ?? "…"');
+    expect(header).toContain("resolveTradeUnsetPreview({ pathname, search: searchKeyForPreview");
+  });
+  it("확인을 시작한 화면을 떠났으면 주소를 바꾸지 않음 · 전체로 확정되면 저장 동네 지움 · 미확정 중 당겨서 새로고침·표시 세션 없음", () => {
+    expect(hook).toContain("if (!hookMountedRef.current || livePathnameRef.current !== pathname) return;");
+    expect(hook).toContain("} else {\n          // 확정이 전체");
+    expect(list).toContain('if (locationUnset) return "cancelled";');
+    expect(list).toContain("    if (locationUnset) return;\n    if (retainedVisibleCountRef.current != null) return;");
+  });
+});
+
+describe("미리 보기 판정 — 동작 (기기 저장 목록 · 요청 없음)", () => {
+  it("저장 동네 + 그 동네 기기 목록이 있을 때만 · 검색어·다른 거래 상태·동네 있음이면 없음", async () => {
+    const { resolveTradeUnsetPreview } = await import("@/lib/trade/location/trade-unset-preview");
+    const { getPostsForHome } = await import("@/lib/posts/getPostsForHome");
+    void getPostsForHome;
+    rememberLastConfirmedTradeCity({ userId: "u1", scope: CITY, label: "Manila City" });
+    // 기기 목록 없음 → 없음
+    expect(resolveTradeUnsetPreview({ pathname: "/market", search: "", currentUserId: "u1" })).toBeNull();
+    expect(resolveTradeUnsetPreview({ pathname: "/market", search: "q=car", currentUserId: "u1" })).toBeNull();
+    expect(resolveTradeUnsetPreview({ pathname: "/market", search: "location=all", currentUserId: "u1" })).toBeNull();
+    expect(resolveTradeUnsetPreview({ pathname: "/market", search: "", currentUserId: "u2" })).toBeNull();
   });
 });

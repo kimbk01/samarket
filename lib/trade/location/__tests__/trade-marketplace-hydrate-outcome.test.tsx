@@ -213,6 +213,36 @@ describe("useTradeMarketplaceLocationHydrate — UNSET recovery", () => {
     expect(nav.replace).toHaveBeenCalledWith("/market?location=all", { scroll: false });
   });
 
+  it("PR C: 확인 응답 전에 화면을 떠났으면(언마운트) 주소를 바꾸지 않는다 — 미리 보기에서 상품을 눌러 들어간 경우", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    responder = async () => {
+      await gate;
+      return json(200, { ok: true, defaults: { master: null } });
+    };
+    await rerender();
+    act(() => root.unmount());
+    release();
+    for (let i = 0; i < 8; i++) {
+      await act(async () => {
+        await Promise.resolve();
+      });
+    }
+    expect(nav.replace).not.toHaveBeenCalled();
+    root = createRoot(container); // afterEach 가 다시 언마운트할 수 있게
+  });
+
+  it("PR C: 회원이 전체로 확정되면(주소 없음) 저장된 마지막 동네를 지운다", async () => {
+    localStorage.setItem(
+      "samarket:trade-last-confirmed-city:v1",
+      JSON.stringify({ userId: "u1", scope: { mode: "city", lguId: "l", canonicalId: "c", radiusKm: null }, label: "X", savedAt: 1 })
+    );
+    responder = () => json(200, { ok: true, defaults: { master: null } });
+    await rerender();
+    expect(nav.replace).toHaveBeenCalledWith("/market?location=all", { scroll: false });
+    expect(localStorage.getItem("samarket:trade-last-confirmed-city:v1")).toBeNull();
+  });
+
   it("address API keeps failing → bounded retries, then failed (no endless loading, no URL write)", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     let calls = 0;

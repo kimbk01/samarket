@@ -101,6 +101,16 @@ export function useTradeMarketplaceLocationHydrate(): {
   const runHydrateRef = useRef<() => Promise<void>>(async () => {});
   const runIdRef = useRef(0);
   const lastCommittedScopeRef = useRef<TradeLocationScope | null>(null);
+  /** 지금 화면 경로·마운트 여부 — 늦게 끝난 확인이 떠난 화면의 주소를 바꾸지 않게(재감사 PR C 1) */
+  const livePathnameRef = useRef(pathname);
+  livePathnameRef.current = pathname;
+  const hookMountedRef = useRef(true);
+  useEffect(() => {
+    hookMountedRef.current = true;
+    return () => {
+      hookMountedRef.current = false;
+    };
+  }, []);
   const onLocationStack = isTradeBrowseLocationPath(pathname);
   const needsHydrate = scopeNeedsMarketplaceLocationHydrate(scope);
   const unresolved = !onLocationStack && !failed && (needsHydrate || hydrating);
@@ -114,6 +124,11 @@ export function useTradeMarketplaceLocationHydrate(): {
       writeTradeBrowseCommittedScope(next);
       lastCommittedScopeRef.current = next;
       if (tradeLocationScopeEquals(current, next)) return;
+      /**
+       * 확인을 시작한 화면을 이미 떠났으면 주소를 바꾸지 않는다 — 동네 확정 전 미리 보기(CUT LOC-PREVIEW)에서 상품을 눌러 들어간 뒤
+       * 늦게 온 확정이 상품 화면을 목록으로 끌어내던 경로(재감사 PR C 1). 확정 값은 위에서 기록했으므로 돌아오면 그대로 쓰인다.
+       */
+      if (!hookMountedRef.current || livePathnameRef.current !== pathname) return;
       const href = buildTradeLocationHref(pathname || "/market", searchKey, next);
       router.replace(href, { scroll: false });
     },
@@ -189,6 +204,9 @@ export function useTradeMarketplaceLocationHydrate(): {
             scope: next,
             label: peekTradeLguDisplayLabel(next.canonicalId),
           });
+        } else {
+          // 확정이 전체(주소 없음 등)면 옛 동네 미리 보기를 버린다 — 다른 기기에서 주소를 지운 경우 매번 옛 동네가 비치지 않게(재감사 PR C 3)
+          forgetLastConfirmedTradeCity();
         }
         if (memberReseed) consumeTradeMarketplaceMemberBrowseReseed();
       } finally {

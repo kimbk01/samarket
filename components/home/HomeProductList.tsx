@@ -41,10 +41,8 @@ import type { PostWithMeta } from "@/lib/posts/schema";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
-import {
-  fillLastConfirmedTradeCityLabel,
-  peekLastConfirmedTradeCity,
-} from "@/lib/trade/location/trade-last-confirmed-city";
+import { fillLastConfirmedTradeCityLabel } from "@/lib/trade/location/trade-last-confirmed-city";
+import { resolveTradeUnsetPreview } from "@/lib/trade/location/trade-unset-preview";
 
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
@@ -273,21 +271,17 @@ export function HomeProductList({
    * 요청 없음(하드락 「unset blocks fetch until hydrate commits」 유지) · 주소·URL 확정은 hydrate 만 · 확정 동네가 다르면 목록을 바꾼다.
    * 클라이언트 즉시 부트(`clientInstantBoot`)일 때만 — 서버 HTML 과 첫 렌더가 달라지지 않게(아래 clientBoot 와 같은 조건).
    */
-  const unsetPreview = useMemo(() => {
-    if (!locationUnset || q || tradeState !== "latest" || !clientInstantBoot || typeof window === "undefined") return null;
-    const saved = peekLastConfirmedTradeCity(getSyncViewerUserIdForClient());
-    if (!saved) return null;
-    try {
-      const href = buildTradeLocationHref(pathname || "/market", searchParams.toString(), saved.scope);
-      const qi = href.indexOf("?");
-      const state = parseMarketplaceBrowseStateFromSearchParams(new URLSearchParams(qi >= 0 ? href.slice(qi + 1) : ""));
-      const boot = peekCachedPostsForHome(marketplaceBrowseStateToGetPostsForHomeOptions(state));
-      if (!boot || boot.posts.length === 0) return null;
-      return { boot, identityKey: marketplaceBrowseStateIdentityKey(state), label: saved.label };
-    } catch {
-      return null;
-    }
-  }, [locationUnset, q, tradeState, clientInstantBoot, pathname, searchParams]);
+  const unsetPreview = useMemo(
+    () =>
+      locationUnset && clientInstantBoot
+        ? resolveTradeUnsetPreview({
+            pathname: pathname || "/market",
+            search: searchParams.toString(),
+            currentUserId: getSyncViewerUserIdForClient(),
+          })
+        : null,
+    [locationUnset, clientInstantBoot, pathname, searchParams]
+  );
   const hydrationSeed =
     locationAll && !locationInvalid && !q
       ? getHydrationSafeBoot(tradeState, initialHomeTradeFeed)
@@ -538,6 +532,8 @@ export function HomeProductList({
   });
 
   const onPullRefresh = useCallback(async (): Promise<DibayPtrOutcome> => {
+    /** 동네 확정 전에는 읽을 수 없다(하드락) — 미리 보기 목록을 스피너로 바꾸지 않고 그대로 둔다(재감사 PR C 6) */
+    if (locationUnset) return "cancelled";
     invalidateHomePostsCache({ notifyListReload: false });
     allowRscHomeListSeedRef.current = false;
     listFeedEpochRef.current += 1;
@@ -564,7 +560,7 @@ export function HomeProductList({
     } finally {
       ptrRefreshInFlightRef.current = false;
     }
-  }, [load, browseIdentityKey, refreshFeedAdPool]);
+  }, [load, browseIdentityKey, refreshFeedAdPool, locationUnset]);
 
   const tradePullRefreshRegister =
     pullRefreshRouteKey != null ? (
@@ -842,6 +838,8 @@ export function HomeProductList({
   useLayoutEffect(() => {
     if (posts.length === 0) return;
     if (listState === "loading" || listState === "error") return;
+    /** 동네 확정 전 미리 보기 목록은 표시 세션에 남기지 않는다 — 동네 없는 식별 키로 다른 동네 행이 저장되지 않게(재감사 PR C 2) */
+    if (locationUnset) return;
     if (retainedVisibleCountRef.current != null) return;
     const selected = peekTradeListPresentationSessionForIdentity(browseIdentityKey);
     const selectedIdx =
@@ -867,8 +865,7 @@ export function HomeProductList({
     favoriteMap,
     presentationVisibleCount,
     serverHasMore,
-    listState,
-  ]);
+    listState,, locationUnset]);
 
   const loadMoreFeed = useCallback(async () => {
     if (listPagination.hasMore) {
