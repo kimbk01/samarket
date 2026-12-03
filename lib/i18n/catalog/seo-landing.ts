@@ -85,12 +85,12 @@ export const seoLandingMessages = {
     seo_food_web_cta: "배달 매장 보기",
 
     seo_angeles_title: `앙헬레스·클락 교민 정보 | ${APP}`,
-    seo_angeles_desc: "앙헬레스·클락 교민 커뮤니티. 앙헬레스 생활 정보·집 구하기·한국식당·골프·중고거래를 한곳에서.",
+    seo_angeles_desc: "앙헬레스·클락 교민과 이웃을 위한 앱. 생활 정보 묻기·무료 중고거래·집 구하기 글 올리기·무료 통화.",
     seo_angeles_h1: "앙헬레스·클락 교민 정보",
     seo_angeles_intro: `디바이(${APP})는 앙헬레스·클락에 사는 교민과 이웃이 함께 쓰는 앱이에요. 생활 정보를 묻고, 무료로 사고팔고, 무료로 통화해요.`,
-    seo_angeles_point1: "앙헬레스·클락 생활 정보·뉴스",
+    seo_angeles_point1: "앙헬레스·클락 생활 질문 올리고 이웃에게 답 받기",
     seo_angeles_point2: "집·방 구하기 글 무료로 올리기, 중고거래",
-    seo_angeles_point3: "앙헬레스 한국식당·클락 골프 정보",
+    seo_angeles_point3: `${B.LETARING}로 이웃과 무료 채팅·통화`,
     seo_angeles_web_cta: "라운지 글 보기",
   },
   en: {
@@ -128,11 +128,11 @@ export const seoLandingMessages = {
     seo_messenger_web_cta: "About the app",
 
     seo_market_title: `Buy & sell in the Philippines | ${APP}`,
-    seo_market_desc: "Online buy and sell in the Philippines. Pre-loved items, second hand cars, motorcycles, furniture and appliances.",
+    seo_market_desc: "Online buy and sell in the Philippines. Pre-loved items, second hand cars, furniture, appliances and more.",
     seo_market_h1: "Buy & sell in the Philippines",
     seo_market_intro: `A free online marketplace in the Philippines. Buy and sell pre-loved items near you and chat with sellers in ${B.LETARING}.`,
     seo_market_point1: "Free to post — just add photos",
-    seo_market_point2: "Pre-loved items, second hand cars, motorcycles, furniture",
+    seo_market_point2: "Pre-loved items, second hand cars, furniture and more",
     seo_market_point3: `Chat with sellers in ${B.LETARING}`,
     seo_market_web_cta: "See items",
 
@@ -170,12 +170,12 @@ export const seoLandingMessages = {
     seo_food_web_cta: "See stores",
 
     seo_angeles_title: `Angeles City & Clark guide | ${APP}`,
-    seo_angeles_desc: "Angeles City and Clark, Pampanga: local news, rooms for rent, buy and sell, Korean food and things to do.",
+    seo_angeles_desc: "A free app for Angeles City and Clark, Pampanga: ask locals, buy and sell, post rooms for rent and call for free.",
     seo_angeles_h1: "Angeles City & Clark",
     seo_angeles_intro: `${APP} is a free app for people in Angeles City and Clark, Pampanga. Ask locals, buy and sell for free, and call for free.`,
-    seo_angeles_point1: "Angeles City news and things to do",
+    seo_angeles_point1: "Ask locals about life in Angeles City and Clark",
     seo_angeles_point2: "Post rooms and houses for rent, buy and sell for free",
-    seo_angeles_point3: "Korean restaurants and golf in Clark",
+    seo_angeles_point3: `Free chat and calls with neighbors in ${B.LETARING}`,
     seo_angeles_web_cta: "See posts",
   },
 } as const;

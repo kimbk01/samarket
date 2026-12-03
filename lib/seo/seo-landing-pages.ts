@@ -94,7 +94,8 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
   "angeles-clark": {
     slug: "angeles-clark",
     keyPrefix: "seo_angeles",
-    feed: { kind: "lounge_latest" },
+    /** 글 목록 없음 — 운영 DB 2026-12-03 라운지 공개 글 중 앙헬레스·클락 지역 0개(케손 41·칼루칸 22·마닐라 13). 다른 지역 글을 앙헬레스 화면에 보이지 않는다(독립 감사). 지역 글이 생기면 지역 필터로 켠다 */
+    feed: { kind: "none" },
     webPath: "/philife",
   },
 };
