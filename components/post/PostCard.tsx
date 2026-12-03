@@ -1,5 +1,6 @@
 "use client";
 
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { resolveOwnerPostApiErrorText } from "@/lib/posts/owner-post-api-error-text";
 import { useTradeListingRemoved } from "@/lib/trade/listing-visibility/listing-visibility-client";
@@ -194,7 +195,14 @@ export const PostCard = memo(function PostCard({
   const nowMs = useTradeListingNowMs();
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const imageRef = useRef<HTMLImageElement | null>(null);
-  const currency = getAppSettings().defaultCurrency || DEFAULT_APP_SETTINGS.defaultCurrency;
+  /**
+   * 앱 설정 저장값(통화)·「N분 전」은 hydration 뒤 — 서버 본문(손님 문서 마켓 목록)의 첫 렌더를 서버와 같게(설계 §4 M3).
+   * 앱 안 이동·회원 목록은 처음부터 hydration 뒤라 지금과 같다.
+   */
+  const shellHydrated = useShellHydrated();
+  const currency =
+    (shellHydrated ? getAppSettings().defaultCurrency : DEFAULT_APP_SETTINGS.defaultCurrency) ||
+    DEFAULT_APP_SETTINGS.defaultCurrency;
   /** 내 글 판정 = 회원 상태 SSOT 의 회원 id(설계 v2 §6) */
   const viewerId = useClientMemberId("post-card");
   const detailHref = `/post/${post.id}`;
@@ -215,6 +223,7 @@ export const PostCard = memo(function PostCard({
     skinKey,
     categorySlug,
     fieldComposition,
+    omitTimeAgo: !shellHydrated,
   });
   const thumbnailUrl = imageSanitizeViewerMediaUrl(
     post.thumbnail_url ||

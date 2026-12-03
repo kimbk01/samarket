@@ -22,6 +22,8 @@ export type TradeUnsetPreview = {
   /** 미리 보기 동네로 확정됐을 때의 브라우즈 식별 키 */
   identityKey: string;
   label: string | null;
+  /** 원천 — 기기 저장 목록(회원 마지막 확정 동네) · 손님 문서 시드(서버) */
+  source?: "device" | "guest_seed";
 };
 
 export function resolveTradeUnsetPreview(input: {
@@ -48,4 +50,22 @@ export function resolveTradeUnsetPreview(input: {
   } catch {
     return null;
   }
+}
+
+/**
+ * 손님 문서 시드 미리 보기 (목록 서버 첫 목록 단계 M · `docs/marketing/seo-list-ssr-contract-change-design-2026-12-03.md` §4 M2).
+ * 로그인 쿠키 없는 문서 요청으로 연 맨 `/market` — 서버가 준 비회원 기본 목록(최신·전국)을 동네 확정 전 미리 보기로 그린다.
+ * 비회원은 위치 확인이 결국 「전국」으로 정하므로 식별 키 = 전국 → 확정 때 전환(목록 비우기) 없이 제자리 갱신.
+ * 요청 없음 · 서버·클라이언트 같은 값(기기 저장소를 읽지 않음) · 위치 미정 요청 막기(하드락)는 그대로.
+ */
+export function buildGuestSeedUnsetPreview(input: {
+  pathname: string;
+  search: string;
+  boot: GetPostsForHomeResult;
+}): TradeUnsetPreview | null {
+  if (input.boot.posts.length === 0) return null;
+  const href = buildTradeLocationHref(input.pathname || "/market", input.search, { mode: "all" });
+  const qi = href.indexOf("?");
+  const state = parseMarketplaceBrowseStateFromSearchParams(new URLSearchParams(qi >= 0 ? href.slice(qi + 1) : ""));
+  return { boot: input.boot, identityKey: marketplaceBrowseStateIdentityKey(state), label: null, source: "guest_seed" };
 }

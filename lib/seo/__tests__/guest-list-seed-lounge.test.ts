@@ -65,10 +65,10 @@ describe("G1 문서 요청 판정 — 브라우저 표준 헤더", () => {
   });
 });
 
-describe("G1 대상 주소 — 단계 L 은 라운지만", () => {
-  it("셸 주소 판정 = /philife 만 (마켓·라운지 하위·/community 아님)", () => {
+describe("G1 대상 주소 — 라운지 (단계 M 에서 마켓 추가 — guest-list-seed-market.test.ts)", () => {
+  it("셸 주소 판정 = /philife·/market 만 (매장·라운지 하위·/community 아님)", () => {
     expect(isGuestListSeedBodyPath("/philife")).toBe(true);
-    for (const p of ["/market", "/stores", "/community", "/philife/my", "/", null]) {
+    for (const p of ["/stores", "/community", "/philife/my", "/", null]) {
       expect(isGuestListSeedBodyPath(p), String(p)).toBe(false);
     }
   });
@@ -80,7 +80,7 @@ describe("G1 대상 주소 — 단계 L 은 라운지만", () => {
       expect(isGuestListSeedPath("/philife", sp(q)), q).toBe(false);
     }
     expect(isGuestListSeedPath("/philife", sp("category="))).toBe(true);
-    expect(isGuestListSeedPath("/market", sp(""))).toBe(false);
+    expect(isGuestListSeedPath("/stores", sp(""))).toBe(false);
   });
 
   it("라운지 화면 쿼리 목록 = 주소 파서(nav·mode·sort·category) + 피드의 tag·q (구조 확인)", () => {

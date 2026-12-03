@@ -50,32 +50,64 @@ export function readGuestDocumentFlag(input: {
  */
 export const LOUNGE_FEED_QUERY_KEYS = ["nav", "mode", "sort", "category", "tag", "q"] as const;
 
-/** 단계 L = 라운지만. 마켓(`/market`)은 단계 M 에서 추가한다(설계 §4). */
-const GUEST_LIST_SEED_PATH_QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
-  "/philife": LOUNGE_FEED_QUERY_KEYS,
+/** 광고·검색 유입 쿼리 — 화면을 바꾸지 않는다 */
+function isTrackingQueryKey(key: string): boolean {
+  const k = key.toLowerCase();
+  return k.startsWith("utm_") || ["fbclid", "gclid", "gbraid", "wbraid", "ttclid", "msclkid", "igshid", "ref"].includes(k);
+}
+
+type GuestListSeedPathRule =
+  /** 이 쿼리가 있으면 시드 없음(라운지 — 주소 파서 키를 정확히 안다) */
+  | { kind: "deny"; keys: readonly string[] }
+  /** 유입 쿼리 밖의 쿼리가 하나라도 있으면 시드 없음(마켓 — 목록 쿼리가 많아 보수적으로) */
+  | { kind: "trackingOnly" };
+
+/** 단계 L 라운지 · 단계 M 마켓(Owner 「M 마켓 진행」 2026-12-03 · 설계 §4) */
+const GUEST_LIST_SEED_PATH_RULES: Readonly<Record<string, GuestListSeedPathRule>> = {
+  "/philife": { kind: "deny", keys: LOUNGE_FEED_QUERY_KEYS },
+  "/market": { kind: "trackingOnly" },
 };
 
 /**
  * 셸(`ConditionalAppShell`)용 — 손님 문서에서 서버 본문을 켤 주소(쿼리 무관).
- * 셸은 `useSearchParams` 를 쓸 수 없다(가게 사장님 화면 Suspense 계약) → 쿼리는 page 가 판정하고,
- * 쿼리가 붙어 시드가 없으면 목록은 서버·클라이언트 모두 「불러오는 중」 첫 렌더로 같다.
+ * 셸은 `useSearchParams` 를 쓸 수 없다(가게 사장님 화면 Suspense 계약). 화면 쿼리는 proxy 가 원래 주소로 판정해
+ * 표시 헤더를 붙이지 않으므로(`isGuestListSeedPath`), 쿼리 주소는 셸에서도 손님 문서가 아니다 → 지금처럼 회색 첫 화면.
  */
 export function isGuestListSeedBodyPath(pathname: string | null | undefined): boolean {
-  return !!pathname && Object.prototype.hasOwnProperty.call(GUEST_LIST_SEED_PATH_QUERY_KEYS, pathname);
+  return !!pathname && Object.prototype.hasOwnProperty.call(GUEST_LIST_SEED_PATH_RULES, pathname);
 }
 
 /** page 용 — 서버 시드를 받을 주소(경로 + 화면 쿼리 없음) */
 export function isGuestListSeedPath(
   pathname: string | null | undefined,
-  searchParams: { get(name: string): string | null } | null | undefined
+  searchParams: URLSearchParams | null | undefined
 ): boolean {
   if (!isGuestListSeedBodyPath(pathname)) return false;
-  const keys = GUEST_LIST_SEED_PATH_QUERY_KEYS[pathname as string];
   if (!searchParams) return true;
-  return keys.every((k) => {
-    const v = searchParams.get(k);
-    return v == null || v.trim() === "";
-  });
+  const rule = GUEST_LIST_SEED_PATH_RULES[pathname as string];
+  if (rule.kind === "deny") {
+    return rule.keys.every((k) => {
+      const v = searchParams.get(k);
+      return v == null || v.trim() === "";
+    });
+  }
+  for (const [k, v] of searchParams.entries()) {
+    if (v.trim() === "") continue;
+    if (!isTrackingQueryKey(k)) return false;
+  }
+  return true;
+}
+
+/** page 용 — Next `searchParams` 객체를 URLSearchParams 로 */
+export function searchParamsRecordToUrlSearchParams(
+  record: Record<string, string | string[] | undefined>
+): URLSearchParams {
+  const out = new URLSearchParams();
+  for (const [k, v] of Object.entries(record)) {
+    if (Array.isArray(v)) for (const one of v) out.append(k, one);
+    else if (typeof v === "string") out.append(k, v);
+  }
+  return out;
 }
 
 /**

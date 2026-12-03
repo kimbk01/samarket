@@ -91,13 +91,19 @@ COLD /market UNSET (member) — before hydrate commits:
     other city → identity transition (list cleared + loaded for the confirmed city)
     hydrate failed → existing error + retry (preview hidden)
 
+COLD /market UNSET (guest DOCUMENT request — no login cookie, `x-dibay-guest-document`) — 목록 서버 첫 목록 M (Owner 「M 마켓 진행」 2026-12-03):
+  draw SERVER SEED = guest default list (latest · ALL, `resolveDefaultTradeHomePostsSeedForServerComponent`) as preview
+  identity = ALL (guest hydrate commits ALL) → same identity → list refreshes in place, NO 「loading」 flash on the first load
+  NOT primed into the client list cache (cache key has no viewer) · never used once a member id is known
+  NO request while UNSET (unchanged) · server HTML = hydration first render (device preview only after hydration)
+
 SAVE: only when UNSET hydrate commits a member master CITY (not user-picked cities)
 CLEAR: addresses-updated event · logout wipe (ephemeral localStorage) · other user id
 GUEST: never saved (guest hydrate commits ALL)
 ```
 
 - Why: OS process kill drops every session-scoped location key → cold `/market` showed a white spinner + 「…」 until `/api/me/address-defaults` returned (device recording 12-03 11:38, `docs/audit/resume-network-recovery-audit-2026-12-03.md` §2-4).
-- Authority: `lib/trade/location/trade-last-confirmed-city.ts` (store) · `use-trade-marketplace-location-hydrate.ts` (save on commit, clear on address change) · `components/home/HomeProductList.tsx` `unsetPreview` (draw only) · `TradeHeaderLocationPinButton.tsx` (title).
+- Authority: `lib/trade/location/trade-last-confirmed-city.ts` (store) · `use-trade-marketplace-location-hydrate.ts` (save on commit, clear on address change) · `components/home/HomeProductList.tsx` `unsetPreview` (draw only) · `TradeHeaderLocationPinButton.tsx` (title) · guest seed: `app/(main)/market/page.tsx` (seed) · `lib/trade/location/trade-unset-preview.ts` `buildGuestSeedUnsetPreview` · `lib/seo/guest-list-seed-request.ts` (target request).
 
 ## Verification
 

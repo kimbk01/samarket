@@ -42,7 +42,8 @@ import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
 import { fillLastConfirmedTradeCityLabel } from "@/lib/trade/location/trade-last-confirmed-city";
-import { resolveTradeUnsetPreview } from "@/lib/trade/location/trade-unset-preview";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
+import { buildGuestSeedUnsetPreview, resolveTradeUnsetPreview } from "@/lib/trade/location/trade-unset-preview";
 
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
@@ -189,10 +190,16 @@ export function HomeProductList({
   initialHomeTradeFeed,
   /** push 들어오는 패널 — 첫 페인트 전 캐시 병합(스켈레톤 1프레임 방지) */
   clientInstantBoot = false,
+  guestDocumentSeed = null,
 }: {
   /** 서버(RSC)에서 채운 첫 페이지 — 마운트 시 클라이언트 재요청 생략 */
   initialHomeTradeFeed?: GetPostsForHomeResult | null;
   clientInstantBoot?: boolean;
+  /**
+   * 손님 문서 시드(로그인 쿠키 없는 문서 요청의 맨 `/market`, 설계 §4) — 동네 확정 전 미리 보기 원천.
+   * 클라이언트 목록 캐시에는 넣지 않는다(캐시 키에 보는 사람이 없어 회원이 손님 목록을 읽을 수 있음, 설계 G5).
+   */
+  guestDocumentSeed?: GetPostsForHomeResult | null;
 }) {
   const { t, safeT } = useI18n();
   const router = useRouter();
@@ -271,17 +278,30 @@ export function HomeProductList({
    * 요청 없음(하드락 「unset blocks fetch until hydrate commits」 유지) · 주소·URL 확정은 hydrate 만 · 확정 동네가 다르면 목록을 바꾼다.
    * 클라이언트 즉시 부트(`clientInstantBoot`)일 때만 — 서버 HTML 과 첫 렌더가 달라지지 않게(아래 clientBoot 와 같은 조건).
    */
-  const unsetPreview = useMemo(
-    () =>
-      locationUnset && clientInstantBoot
-        ? resolveTradeUnsetPreview({
-            pathname: pathname || "/market",
-            search: searchParams.toString(),
-            currentUserId: getSyncViewerUserIdForClient(),
-          })
-        : null,
-    [locationUnset, clientInstantBoot, pathname, searchParams]
-  );
+  /**
+   * 서버 본문(손님 문서)에서는 hydration 첫 렌더가 서버와 같아야 한다 — 기기 저장 목록 미리 보기는 hydration 뒤에만.
+   * 앱 안 이동·회원(본문이 hydration 뒤 마운트)은 처음부터 true 라 지금과 같다.
+   */
+  const shellHydrated = useShellHydrated();
+  const unsetPreview = useMemo(() => {
+    if (!locationUnset) return null;
+    /** 손님 문서 시드 — 로그인 뒤(회원 id 확인)에는 쓰지 않는다(설계 G5). hydration 동안은 서버 판정(손님)을 따른다 */
+    if (guestDocumentSeed && !(shellHydrated && getSyncViewerUserIdForClient())) {
+      const guestPreview = buildGuestSeedUnsetPreview({
+        pathname: pathname || "/market",
+        search: searchParams.toString(),
+        boot: guestDocumentSeed,
+      });
+      if (guestPreview) return guestPreview;
+    }
+    return clientInstantBoot && shellHydrated
+      ? resolveTradeUnsetPreview({
+          pathname: pathname || "/market",
+          search: searchParams.toString(),
+          currentUserId: getSyncViewerUserIdForClient(),
+        })
+      : null;
+  }, [locationUnset, clientInstantBoot, shellHydrated, guestDocumentSeed, pathname, searchParams]);
   const hydrationSeed =
     locationAll && !locationInvalid && !q
       ? getHydrationSafeBoot(tradeState, initialHomeTradeFeed)
@@ -339,6 +359,8 @@ export function HomeProductList({
   const listMountedRef = useRef(true);
   const postsRef = useRef(posts);
   postsRef.current = posts;
+  /** 손님 문서 시드 미리 보기가 보이는 중인지 — 확정 첫 load 에서 「불러오는 중」 깜빡임 막기 */
+  const guestSeedPreviewShownRef = useRef(false);
   /** 글 등록 직후 `router.refresh()` 등으로 RSC 시드가 늦게 와도, 클라 `load()` 결과를 덮어쓰지 않게 함 */
   const allowRscHomeListSeedRef = useRef(true);
   /** 시드·세션·메모리 캐시 — 첫 페인트는 INITIAL_VISIBLE_CARD_COUNT 까지만, 더보기로 펼침 */
@@ -437,7 +459,13 @@ export function HomeProductList({
      * `getPostsForHome` 는 signal 없이 호출해야 `home-posts-fetch:${cacheKey}` 단일 비행에 합류한다.
      * signal 분기는 이 단일 비행을 우회해, BottomNav·MarketContent prewarm 과 **이중 fetch**가 났다.
      */
-    if (lastLoadedAtRef.current === 0) {
+    /**
+     * 손님 문서 시드 미리 보기가 보이는 중 확정(같은 「전국」)되면 첫 요청이어도 「불러오는 중」으로 바꾸지 않는다 —
+     * 시드는 클라이언트 캐시에 없어 확정 때 이 load 를 타며, 바꾸면 목록 → 흰 로딩 → 목록으로 깜빡인다(재감사 차단 1 ·
+     * 하드락 「same city → list refreshes in place」). 기기 저장 미리 보기는 확정 때 캐시 부트로 이 경로를 타지 않는다.
+     */
+    const keepGuestSeedPreviewVisible = guestSeedPreviewShownRef.current && postsRef.current.length > 0;
+    if (lastLoadedAtRef.current === 0 && !keepGuestSeedPreviewVisible) {
       setListState("loading");
     }
     const firstNetworkList = lastLoadedAtRef.current === 0;
@@ -597,6 +625,7 @@ export function HomeProductList({
           browseIdentityInitializedRef.current = true;
           browseIdentityPrevRef.current = unsetPreview.identityKey;
         }
+        guestSeedPreviewShownRef.current = unsetPreview.source === "guest_seed";
         setPosts((prev) => (prev.length > 0 ? prev : unsetPreview.boot.posts));
         setFavoriteMap((prev) => (Object.keys(prev).length > 0 ? prev : unsetPreview.boot.favoriteMap ?? {}));
         setListState("idle");

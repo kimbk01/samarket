@@ -2,7 +2,7 @@ import { GUEST_NOT_FOUND_REWRITE_PATH, isGuestNotFoundPath } from "@/lib/routing
 import {
   GUEST_DOCUMENT_REQUEST_HEADER,
   isGuestDocumentRequest,
-  isGuestListSeedBodyPath,
+  isGuestListSeedPath,
 } from "@/lib/seo/guest-list-seed-request";
 import { SEO_ROUTE_LANG_HEADER, seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
@@ -89,7 +89,8 @@ function finalizeOwnerDocResponse(res: NextResponse, pathname: string): NextResp
  */
 function nextWithGuestDocumentFlag(request: NextRequest, pathname: string): NextResponse {
   if (
-    !isGuestListSeedBodyPath(pathname) ||
+    /** 경로 + 화면 쿼리 없음(유입 쿼리는 무관) — 쿼리 주소는 지금처럼 회색 첫 화면(셸·page 모두 이 표시를 따른다) */
+    !isGuestListSeedPath(pathname, request.nextUrl.searchParams) ||
     !isGuestDocumentRequest({
       accept: request.headers.get("accept"),
       secFetchDest: request.headers.get("sec-fetch-dest"),
