@@ -25,6 +25,7 @@ import {
 } from "@/lib/navigation/nav-perf-browser";
 import { guardedClientNavigate } from "@/lib/navigation/guarded-client-navigation";
 import { resolveLoungeBottomNavEntryHref } from "@/lib/lounge/lounge-service-nav";
+import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import {
   beginBottomNavShowing,
   failBottomNavShowing,
@@ -160,6 +161,8 @@ export function commitMainBottomNavRoute(args: MainBottomNavRouteCommitArgs): Ma
     mainShellPushAxis: pushAxis,
   });
 
+  /** 하드락 CUT ENTRY-SCOPE — 기본 마켓 진입 주소로 이동하면 동네 확인이 1회 다시 확인하도록 기록(이동하는 순간에만) */
+  noteTradeMarketplaceEntryNavigation(commitArgs.href);
   const sent = commitMainBottomNavRouteNavigateSync(commitArgs);
   if (!sent) {
     /** 거부 — 컨트롤러·메뉴 의도를 같은 기준으로 함께 되돌린다(기다림 상태 하나) */

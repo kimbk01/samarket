@@ -30,6 +30,8 @@ type AddressDefaultsCanonical = {
   cached: Cached;
   flight: Promise<AddressDefaultsSnapshot> | null;
   generation: number;
+  /** 이번 실행 마지막 정상 스냅샷(TTL·force 와 무관, invalidate 때만 비움) — `peekAddressDefaultsSnapshotAnyAge` 전용 */
+  lastOk?: AddressDefaultsSnapshot | null;
 };
 
 type GlobalHost = typeof globalThis & {
@@ -42,6 +44,35 @@ function canonical(): AddressDefaultsCanonical {
     g[GLOBAL_KEY] = { cached: null, flight: null, generation: 0 };
   }
   return g[GLOBAL_KEY]!;
+}
+
+/**
+ * 스냅샷이 바뀔 때(채움·비움) 알림 — 하단 탭 마켓 진입 주소(`trade-marketplace-entry-scope`)가 주소를 받은 뒤 다시 계산되게.
+ * 설계 `docs/audit/lounge-entry-full-audit-2026-12-03.md` 1단계.
+ */
+const snapshotListeners = new Set<() => void>();
+let snapshotVersion = 0;
+
+function notifyAddressDefaultsSnapshotChanged(): void {
+  snapshotVersion += 1;
+  for (const l of [...snapshotListeners]) {
+    try {
+      l();
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+export function subscribeAddressDefaultsSnapshot(listener: () => void): () => void {
+  snapshotListeners.add(listener);
+  return () => {
+    snapshotListeners.delete(listener);
+  };
+}
+
+export function getAddressDefaultsSnapshotVersion(): number {
+  return snapshotVersion;
 }
 
 function cloneSnapshot(value: AddressDefaultsSnapshot): AddressDefaultsSnapshot {
@@ -58,14 +89,29 @@ export function invalidateAddressDefaultsSnapshotCache(): void {
   c.generation += 1;
   c.cached = null;
   c.flight = null;
+  c.lastOk = null;
+  notifyAddressDefaultsSnapshotChanged();
 }
 
 /** RSC·프로필 편집 직후 — 클라 TTL 캐시에 서버 스냅샷 주입(첫 페인트 깜빡임 방지). */
 export function seedAddressDefaultsSnapshotCache(snapshot: AddressDefaultsSnapshot): void {
-  canonical().cached = {
+  const c = canonical();
+  c.cached = {
     value: cloneSnapshot(snapshot),
     expiresAt: Date.now() + ADDRESS_DEFAULTS_SNAPSHOT_TTL_MS,
   };
+  if (snapshot.ok) c.lastOk = cloneSnapshot(snapshot);
+  notifyAddressDefaultsSnapshotChanged();
+}
+
+/**
+ * 이번 실행에 받은 마지막 정상 스냅샷 — TTL 무시(진입 주소 선결정 전용).
+ * 로그아웃·계정 동기화·주소 변경 때 `invalidateAddressDefaultsSnapshotCache` 로 비워지므로 다른 계정 값은 남지 않는다.
+ * 다른 기기에서 바뀐 주소는 동네 확인(hydrate)이 진입 뒤 확인해 바로잡는다.
+ */
+export function peekAddressDefaultsSnapshotAnyAge(): AddressDefaultsSnapshot | null {
+  const last = canonical().lastOk;
+  return last ? cloneSnapshot(last) : null;
 }
 
 /** TTL 안 스냅샷 — 동기 읽기(탭 전환 시 주소 알약 깜빡임 방지). */
@@ -227,6 +273,8 @@ export async function fetchAddressDefaultsSnapshot(
           value,
           expiresAt: Date.now() + ADDRESS_DEFAULTS_SNAPSHOT_TTL_MS,
         };
+        store.lastOk = cloneSnapshot(value);
+        notifyAddressDefaultsSnapshotChanged();
       }
       pushMypageNetMarker({
         event: "address_defaults_network_success",

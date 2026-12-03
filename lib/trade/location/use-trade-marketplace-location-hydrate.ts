@@ -36,6 +36,20 @@ import {
   forgetLastConfirmedTradeCity,
   rememberLastConfirmedTradeCity,
 } from "@/lib/trade/location/trade-last-confirmed-city";
+import { consumeTradeMarketplaceEntryScopeVerification } from "@/lib/trade/location/trade-marketplace-entry-scope";
+
+/** 확정된 회원 동네만 기기에 남긴다(PR C 미리 보기) · 전체로 확정되면 옛 동네를 버린다 — UNSET 확정·진입 주소 확인 공용 */
+function recordConfirmedTradeCityForPreview(next: TradeLocationScope): void {
+  if (next.mode === "city") {
+    rememberLastConfirmedTradeCity({
+      userId: getSyncViewerUserIdForClient(),
+      scope: next,
+      label: peekTradeLguDisplayLabel(next.canonicalId),
+    });
+  } else if (next.mode === "all") {
+    forgetLastConfirmedTradeCity();
+  }
+}
 
 function isAppBootInProgress(): boolean {
   const status = getAppBootSnapshot().status;
@@ -205,16 +219,8 @@ export function useTradeMarketplaceLocationHydrate(): {
          * PR C (설계 resume-network-recovery-2026-12-03 §5-2 D8 · 하드락 CUT LOC-PREVIEW): 회원 master 동네로 확정된 값만
          * 기기에 남긴다 — 다음 처음 실행 때 확정 전 그 동네의 기기 저장 목록을 먼저 그린다(보여 주기 전용, 요청 없음).
          */
-        if (next.mode === "city") {
-          rememberLastConfirmedTradeCity({
-            userId: getSyncViewerUserIdForClient(),
-            scope: next,
-            label: peekTradeLguDisplayLabel(next.canonicalId),
-          });
-        } else {
-          // 확정이 전체(주소 없음 등)면 옛 동네 미리 보기를 버린다 — 다른 기기에서 주소를 지운 경우 매번 옛 동네가 비치지 않게(재감사 PR C 3)
-          forgetLastConfirmedTradeCity();
-        }
+        // 확정이 전체(주소 없음 등)면 옛 동네 미리 보기를 버린다 — 다른 기기에서 주소를 지운 경우 매번 옛 동네가 비치지 않게(재감사 PR C 3)
+        recordConfirmedTradeCityForPreview(next);
         if (memberReseed && committedToUrl) consumeTradeMarketplaceMemberBrowseReseed();
       } finally {
         if (runId === runIdRef.current) setHydrating(false);
@@ -234,6 +240,22 @@ export function useTradeMarketplaceLocationHydrate(): {
 
     if (scope.mode === "city" || scope.mode === "all") {
       writeTradeBrowseCommittedScope(scope);
+    }
+
+    /**
+     * 하드락 CUT ENTRY-SCOPE: 진입 주소 선결정(`trade-marketplace-entry-scope`)으로 동네가 붙어 들어온 화면은
+     * 동네 확인이 주소록으로 1회 다시 확인한다 — 같으면 미리 보기 동네 저장, 다르면(다른 기기에서 주소 변경 등) 바로잡는다.
+     * 확인 실패(로그인 확인 중·일시 오류)는 주소를 그대로 둔다(진입 값 = 이번 실행에 받은 주소록 기준).
+     */
+    if (consumeTradeMarketplaceEntryScopeVerification(scope)) {
+      const runId = ++runIdRef.current;
+      const outcome = await runSharedMarketplaceLocationHydrate();
+      if (runId !== runIdRef.current || outcome.kind !== "resolved") return;
+      const next = outcome.scope;
+      if (!tradeLocationScopeEquals(scope, next)) {
+        commitScopeToUrl(next, scope);
+      }
+      recordConfirmedTradeCityForPreview(next);
     }
   }, [commitScopeToUrl, onLocationStack, pathname, router, scheduleHydrateRetry, scope, searchKey]);
   runHydrateRef.current = runHydrate;

@@ -1,6 +1,7 @@
 "use client";
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
+import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
@@ -136,6 +137,8 @@ export function HomeScreen({
         void requireAuthAction(m.guestAuthAction, () => router.push(href), { next: href });
         return;
       }
+      /** 하드락 CUT ENTRY-SCOPE — 기본 마켓 진입 주소면 동네 확인이 1회 다시 확인 */
+      if (lounge === "trade") noteTradeMarketplaceEntryNavigation(href);
       router.push(href);
     },
     [isMember, router]

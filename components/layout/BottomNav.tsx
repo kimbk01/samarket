@@ -39,10 +39,6 @@ import { prewarmBottomNavTapHrefResolvingStoresRegion } from "@/lib/main-menu/bo
 import { commitMainBottomNavRoute, shouldMainBottomNavRouteScrollOnly } from "@/lib/main-menu/main-bottom-nav-route-commit";
 import { scrollAppShellToTop } from "@/lib/layout/scroll-app-shell-to-top";
 import { openBottomNavHref } from "@/lib/main-menu/bottom-nav-link-open";
-import {
-  maybeApkPrefetchBottomNavRoute,
-  shouldRunApkBottomNavRoutePrefetch,
-} from "@/lib/platform/apk-remote-webview-perf";
 import { bumpMessengerRenderPerf } from "@/lib/runtime/samarket-runtime-debug";
 import {
   composeMainBottomNavDisplayTabs,
@@ -106,6 +102,7 @@ import {
   type MainBottomNavTabEmphasisKind,
 } from "@/lib/main-menu/main-bottom-nav-tab-emphasis";
 import { shouldPrefetchMainBottomNavHref } from "@/lib/main-menu/main-bottom-nav-link-prefetch-eligibility";
+import { useTradeMarketplaceEntryScopeInputsKey } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { useLaunchDestinationPending } from "@/lib/startup/launch-push-destination-pending";
 import { useHtmlShellFlagsSync } from "@/lib/layout/use-html-shell-flags-sync";
 
@@ -133,23 +130,15 @@ const BottomNavHubBadgeDot = memo(function BottomNavHubBadgeDot({ count }: { cou
 
 type BottomNavActivateEvent = Pick<MouseEvent<HTMLAnchorElement>, "preventDefault">;
 
-function warmBottomNavTabIntent(
-  href: string,
-  opts: { router?: Pick<ReturnType<typeof useRouter>, "prefetch">; isActive?: boolean } = {},
-): void {
+/**
+ * 누르기 시작할 때 1회 — 목적지 **데이터**만 미리 받는다. 화면(RSC) 미리받기는 Link `prefetch` 가 맡는다
+ * (예전: 포인터 진입·터치·포커스·누름·이동마다 `router.prefetch` 5번 — 감사 2026-12-03 A4).
+ */
+function warmBottomNavTabIntent(href: string): void {
   try {
     prewarmBottomNavTapTargetClientCache(href);
   } catch {
     /* noop */
-  }
-  if (opts.router) {
-    maybeApkPrefetchBottomNavRoute(
-      (h) => {
-        void opts.router!.prefetch(h);
-      },
-      href,
-      opts.isActive ?? false,
-    );
   }
 }
 
@@ -190,11 +179,6 @@ export function commitBottomNavTabRoute(opts: BottomNavTabCommitOpts): "scroll_o
     guardBeforeNavigate: opts.guardBeforeNavigate,
     guardPassed: opts.guardPassed === true,
     replace: (href) => opts.router.replace(href),
-    prefetch: shouldRunApkBottomNavRoutePrefetch()
-      ? (href) => {
-          void opts.router.prefetch(href);
-        }
-      : undefined,
     onPrewarm: opts.onPrewarm,
     skipPostCommitPrewarm: opts.prewarmedBeforeCommit === true,
     onCloseDomainSwitcher: opts.onCloseDomainSwitcher,
@@ -306,11 +290,15 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
     () => (shellHydrated ? resolveMainBottomNavSecondaryRailKind(pathname, searchParams) : undefined),
     [pathname, searchParams, shellHydrated]
   );
-  const isActive =
-    showingTabId != null
-      ? tab.id === showingTabId
-      : isMainBottomNavDisplayTabActive(pathname, tab, { searchParams, secondaryRail });
+  /**
+   * 지금 경로 기준 활성 — 링크 미리받기 판정 전용. 선택 표시(`isActive`)는 누름 순간 바뀌어, 떠나는 탭(홈)이 누름 순간
+   * 미리받기로 바뀌며 이동 중에 /home 을 2건 받았다(감사 2026-12-03 A2). 경로가 바뀐 뒤(이동이 끝난 뒤)에는 예전처럼 미리 받는다.
+   */
+  const routeActive = isMainBottomNavDisplayTabActive(pathname, tab, { searchParams, secondaryRail });
+  const isActive = showingTabId != null ? tab.id === showingTabId : routeActive;
   const iconSize = tab.iconSizeClass ?? BOTTOM_NAV_THEME.iconSizeClass;
+  /** 마켓 진입 주소 선결정 입력(주소록·로그인 상태)이 바뀌면 탭 주소를 다시 계산(하드락 CUT ENTRY-SCOPE) */
+  const entryScopeInputsKey = useTradeMarketplaceEntryScopeInputsKey();
 
   const effectiveHref = useMemo(
     () =>
@@ -322,7 +310,8 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
             ownerStoreId: ownerNav.storeId,
           })
         : tab.href,
-    [tab.id, tab.href, pathname, searchParams, ownerNav.storeId, emphasisKind, shellHydrated]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- entryScopeInputsKey: 주소록·로그인 상태가 바뀌면 다시 계산하기 위한 값
+    [tab.id, tab.href, pathname, searchParams, ownerNav.storeId, emphasisKind, shellHydrated, entryScopeInputsKey]
   );
 
   const className = [
@@ -373,7 +362,7 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
   return (
     <Link
       href={effectiveHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, isActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, routeActive)}
       replace
       scroll={false}
       className={className}
@@ -381,15 +370,6 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
       data-active={isActive ? "true" : "false"}
       aria-label={ariaLbl}
       aria-current={isActive ? "page" : undefined}
-      onPointerEnter={() => {
-        if (!isActive) warmBottomNavTabIntent(effectiveHref, { router, isActive });
-      }}
-      onFocus={() => {
-        if (!isActive) warmBottomNavTabIntent(effectiveHref, { router, isActive });
-      }}
-      onTouchStart={() => {
-        if (!isActive) warmBottomNavTabIntent(effectiveHref, { router, isActive });
-      }}
       onPointerDown={() => {
         /**
          * 손을 대는 순간은 「준비」만 — 선택·햅틱·이동은 손을 뗄 때(click) 1회 (계약 v2 · Owner 2026-11-15 「너무 빨라도 안 됨」).
@@ -397,7 +377,7 @@ const BottomNavTabStandard = memo(function BottomNavTabStandard({
          */
         if (!isActive) {
           markBottomNavRouteIntentForBackgroundWarm();
-          warmBottomNavTabIntent(effectiveHref, { router, isActive });
+          warmBottomNavTabIntent(effectiveHref);
         }
       }}
       onKeyDown={(e: KeyboardEvent<HTMLAnchorElement>) => {
@@ -470,10 +450,8 @@ const BottomNavTabDeliveryCart = memo(function BottomNavTabDeliveryCart({
   );
   const tabLabel = tab.labelKey ? safeT(tab.labelKey) : tt(tab.label);
   const { href: effectiveHref } = useCommerceCartNavHref(tab.href);
-  const isActive =
-    showingTabId != null
-      ? tab.id === showingTabId
-      : isMainBottomNavDisplayTabActive(pathname, tab, { searchParams, secondaryRail });
+  const routeActive = isMainBottomNavDisplayTabActive(pathname, tab, { searchParams, secondaryRail });
+  const isActive = showingTabId != null ? tab.id === showingTabId : routeActive;
   const Icon = TAB_ICONS.cart;
   const iconSize = tab.iconSizeClass ?? BOTTOM_NAV_THEME.iconSizeClass;
   const className = ["app-bottom-nav-item group", BOTTOM_NAV_ITEM_TOUCH_CLASS, itemClassName].filter(Boolean).join(" ");
@@ -481,7 +459,7 @@ const BottomNavTabDeliveryCart = memo(function BottomNavTabDeliveryCart({
   return (
     <Link
       href={effectiveHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, isActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(effectiveHref, routeActive)}
       replace
       scroll={false}
       className={className}
@@ -558,10 +536,8 @@ const BottomNavTabStores = memo(function BottomNavTabStores({
   const { primaryRegion } = useRegion();
   const tabBadgeCount = useOwnerHubBadgeTabUnreadCount("stores");
   const _storeDeepLink = useOwnerHubBadgeStoreDeepLink();
-  const isActive =
-    showingTabId != null
-      ? tab.id === showingTabId
-      : isMainBottomNavDisplayTabActive(pathname, tab);
+  const routeActive = isMainBottomNavDisplayTabActive(pathname, tab);
+  const isActive = showingTabId != null ? tab.id === showingTabId : routeActive;
   const iconSize = tab.iconSizeClass ?? BOTTOM_NAV_THEME.iconSizeClass;
 
   const storesTabHref = useMemo(
@@ -617,7 +593,7 @@ const BottomNavTabStores = memo(function BottomNavTabStores({
   return (
     <Link
       href={storesTabHref}
-      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(storesTabHref, isActive)}
+      prefetch={!launchPushPending && shouldPrefetchMainBottomNavHref(storesTabHref, routeActive)}
       replace
       scroll={false}
       className={className}
