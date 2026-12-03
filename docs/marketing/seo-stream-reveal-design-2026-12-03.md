@@ -10,7 +10,7 @@ Owner 지시: 「조사·설계 진행」 (#852 운영 반영 뒤 서치 콘솔 
 | E1 | #852 뒤 구글 렌더 DOM 원본 — 라운지 | 서치 콘솔 실제 URL 테스트(23:27 PHT) → HTML 복사(`scratchpad/gbot/google-philife-after.html`) | 라운지 글 **20**(수정 전 0) · 오류 덮개 **없음** · 안내 띠 있음 · 그런데 본문 전체가 `<div hidden id="S:0~2">` 안, 경계 표시 `<!--$~--><template id="B:0~2">`, 보이는 글자 = 띠 문구뿐 → 스크린샷 흰 화면 |
 | E2 | 구글 **실제 색인본** — 홈 | 서치 콘솔 「크롤링된 페이지 보기 › HTML」 복사(`google-home-indexed.html`) | `<!--$~--><template id="B:0">` + `<div hidden id="S:0">` · 보이는 글자 0 — 실제 URL 테스트만의 일이 아니다 |
 | E3 | 구글 렌더 — 키워드 화면 | 실제 URL 테스트 HTML 복사(`google-landing-after.html`) | 경계 공개 완료(남은 B·S 없음) · 본문 전부 보임 |
-| E4 | React 공개 동작 | 운영 HTML 의 React 인라인 스크립트 · `node_modules/next/dist/compiled/react-dom` (React 19.2.3 · Next 16.1.7) | `$RC(B,S)` 는 경계를 `$~` 로 바꾸고 공개 대기열 `$RB` 에 넣은 뒤, **첫 공개를 `requestAnimationFrame($RV.bind(null,$RB))` 로만** 실행한다. E1·E2 의 `$~` + 남은 S 상자 = `$RC` 는 실행됐고 `$RV` 가 실행되지 않은 상태 |
+| E4 | React 공개 동작 | 운영 HTML 의 React 인라인 스크립트 · `node_modules/next/dist/compiled/react-dom` (Next 16.1.7 에 들어 있는 React 19.3 canary) | `$RC(B,S)` 는 경계를 `$~` 로 바꾸고 공개 대기열 `$RB` 에 넣은 뒤, **첫 공개를 `requestAnimationFrame($RV.bind(null,$RB))` 로만** 실행한다. E1·E2 의 `$~` + 남은 S 상자 = `$RC` 는 실행됐고 `$RV` 가 실행되지 않은 상태 |
 | E5 | 재현 | 운영 라운지를 Playwright(Googlebot UA)로 열고 `requestAnimationFrame` 을 막음 | 남은 경계 B:1·B:3(`$~`) · 숨은 S:0·S:1·S:3 · `$RB` 6개 미처리 · 글이 S:1 안 — **E1 과 같은 상태** |
 | E6 | 헤드리스 Chrome 의 프레임 | 운영 라운지·홈 Playwright(CPU 4배 느리게) | 프레임 콜백이 띄엄띄엄 — 한 측정에서 1.0초 다음이 16.9초(15초 공백). 헤드리스 렌더러에서는 `requestAnimationFrame` 실행이 보장되지 않는다 |
 | E7 | 수정안 검증 | E5 와 같은 조건(프레임 콜백 막음) + 「문서가 다 들어온 뒤 React 의 `$RV($RB)` 를 직접 호출」을 넣음 | 남은 경계 0 · 숨은 상자 0 · `$RB` 0 — 전부 공개 |
@@ -24,8 +24,8 @@ Owner 지시: 「조사·설계 진행」 (#852 운영 반영 뒤 서치 콘솔 
 ## 3. 수정안
 
 ### 권장 — S1 공개 보장(React 자체 공개 함수를 프레임과 무관하게 한 번 더 호출)
-- 루트 `<head>` 인라인 스크립트(시작 가드 옆, 모듈 import 없음, ES5): `DOMContentLoaded` 뒤 0ms·그리고 100ms 간격 **최대 20회(2초)** 로 `window.$RB` 가 비어 있지 않고 `window.$RV` 가 함수이면 `$RV($RB)` 1회 호출. 정해진 횟수만 돈다(무한 반복 없음).
-- React 의 공개 함수 그대로 — DOM 을 직접 고치지 않는다. 사람 브라우저는 프레임 콜백이 먼저 돌아 `$RB` 가 이미 비어 있으므로 아무것도 하지 않는다. `$RV` 는 처리 뒤 대기열을 비우므로 나중에 프레임 콜백이 돌아도 빈 대기열 = 아무 일 없음(이중 처리 없음).
+- 루트 `<head>` 인라인 스크립트(시작 가드 옆, 모듈 import 없음, ES5): `DOMContentLoaded` 뒤 100ms 부터 100ms 간격 **최대 20회** 로, **첫 프레임 시각 `$RT` 가 아직 없고**(= 프레임이 한 번도 돌지 않음) `window.$RB` 가 비어 있지 않고 `window.$RV` 가 함수이면 `$RV($RB)` 1회 호출. 정해진 횟수만 돈다(무한 반복 없음).
+- React 의 공개 함수 그대로 — DOM 을 직접 고치지 않는다. 사람 브라우저는 첫 프레임에서 `$RT` 가 정해지므로 조건이 거짓 → 아무것도 하지 않는다(재감사 1: `$RT` 조건이 없으면 React 의 300ms 묶음 대기를 앞당길 수 있었다). `$RV` 는 처리 뒤 대기열을 비우므로 나중에 프레임 콜백이 돌아도 빈 대기열 = 아무 일 없음(이중 처리 없음).
 - 로봇 UA 분기 없음(사람·로봇 같은 코드).
 - 안전장치: React 내부 이름(`$RB`·`$RV`)이 바뀌면 조건이 거짓이 되어 아무것도 하지 않는다(나빠지지 않음). 시험이 `next/dist/compiled/react-dom` 서버 코드에 `$RB=[];$RV=function` 과 `requestAnimationFrame($RV.bind(null,$RB))` 가 있는지 고정 → Next·React 를 올릴 때 바뀌면 시험 실패로 알림.
 - 영향: 앱(Capacitor)·웹 모두 같은 스크립트. 사람 기기에서 프레임이 늦는 드문 경우(백그라운드 탭 등) 공개가 조금 빨라질 뿐 — 공개 순서·하이드레이션 재시도(`_reactRetry` 는 React 가 계속 프레임으로 예약)는 그대로.
@@ -45,3 +45,6 @@ Owner 지시: 「조사·설계 진행」 (#852 운영 반영 뒤 서치 콘솔 
 ## 5. 단계·롤백
 - PR 1개(S1). 검증·독립 재감사 뒤 자동 병합.
 - 롤백: 인라인 스크립트 1줄 제거.
+
+## 6. 변경 이력
+- 재감사 반영: 조건에 `typeof $RT !== "number"` 추가(프레임이 돈 사람 브라우저에서 React 의 300ms·2.3초 묶음 대기를 건너뛰지 않게) · 첫 확인 0ms → 100ms · React 버전 표기 정정(19.3 canary) · React 실제 인라인 런타임을 jsdom 에서 돌리는 시험 추가.
