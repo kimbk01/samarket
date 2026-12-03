@@ -114,7 +114,8 @@ export async function saveBoardPointPolicyDb(
   opts?: { expectedUpdatedAt?: string | null }
 ): Promise<BoardPointPolicy> {
   const now = new Date().toISOString();
-  const id = input.id?.trim() || `bpp-${Date.now()}`;
+  // 새 id — 시각만 쓰면 같은 1ms 에 만든 두 정책이 같은 id 로 겹쳐 앞 정책을 덮어씀 (12-03 재감사 낮음)
+  const id = input.id?.trim() || `bpp-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
   const row = {
     id,
     board_key: input.boardKey,
@@ -161,7 +162,14 @@ export async function saveBoardPointPolicyDb(
     return rowToBoardPolicy(data as Record<string, unknown>);
   }
   const { data, error } = await sb.from("board_point_policies").upsert(row).select("*").single();
-  if (error) throw new Error(error.message);
+  if (error) {
+    // 새 정책 만들기인데 같은 게시판(board_key UNIQUE) 정책을 다른 관리자가 먼저 만든 경우 → 409 `stale`
+    // (일반 실패 대신 「이미 바뀜 · 다시 불러옴」 · 2026-12-03 재감사 낮음 결함)
+    if ((error as { code?: unknown }).code === "23505" && !input.id?.trim()) {
+      throw Object.assign(new Error(BOARD_POINT_POLICY_STALE_CODE), { code: BOARD_POINT_POLICY_STALE_CODE });
+    }
+    throw new Error(error.message);
+  }
   return rowToBoardPolicy(data as Record<string, unknown>);
 }
 

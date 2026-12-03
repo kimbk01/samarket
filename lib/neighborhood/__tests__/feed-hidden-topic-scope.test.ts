@@ -127,4 +127,22 @@ describe("숨김 주제 거름 범위", () => {
     expect(await list({ postIds: ["p-golf", "p-life"] })).toEqual(["p-golf", "p-life"]);
     expect(hiddenLoader).not.toHaveBeenCalled();
   });
+
+  it("읽은 창이 전부 숨김 주제 글이어도 다음 페이지 기준점이 나와 멈추지 않음 (재감사 낮음)", async () => {
+    db.community_posts = [
+      postRow("g1", "golf", 0),
+      postRow("g2", "golf", 1),
+      postRow("g3", "golf", 2),
+      postRow("l1", "life", 3),
+      postRow("l2", "life", 4),
+    ];
+    const { listNeighborhoodFeed } = await import("@/lib/neighborhood/queries");
+    const base = { allLocations: true, feedSort: "latest", limit: 2, topics: [{ slug: "life", name: "생활" }] };
+    const p1 = await listNeighborhoodFeed(base as never);
+    expect(p1.posts).toEqual([]);
+    expect(p1.hasMore).toBe(true);
+    // 기준점 = 마지막으로 읽은 행(g3) — 다음 요청은 g3 이후(l1·l2)부터. (시험용 가짜 DB 는 keyset 조건을 흉내 내지 않아 2쪽은 보지 않는다)
+    expect(p1.nextCursor?.id).toBe("g3");
+  });
 });
+
