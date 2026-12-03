@@ -119,7 +119,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      # 2026-12-03: setup-java `cache: gradle` 를 쓰지 않는다. 그 키(setup-java-Linux-x64-gradle-<*.gradle 해시>)는
+      # native-build.yml `android`(assembleDebug) 와 같아서, 12-01 같은 push 에서 assembleDebug 가 먼저 저장했고
+      # 이 job 은 「Unable to reserve cache … another job may be creating this cache」로 저장 실패 → 캐시에 테스트 의존성
+      # (junit·robolectric·androidx.test POM/JAR)이 없다. 정확히 같은 키라 아무도 다시 저장하지 않아 매 실행 Maven Central 에서
+      # 받다가 429 로 실패(PR #814 12-03 2회). 이 job 만의 키로 ~/.gradle 을 캐시해 이 job 이 실제로 쓴 의존성을 저장한다.
+      # 키 = Gradle 설정·래퍼 버전 + package-lock(Capacitor 플러그인 build.gradle 이 node_modules 에 있음). 성공한 실행만 저장.
+      - name: Cache Gradle (unit-test classpath, this job only)
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: android-unit-gradle-v1-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties', 'package-lock.json') }}
+          restore-keys: |
+            android-unit-gradle-v1-${{ runner.os }}-
       # 2026-11-20·11-25: Robolectric 이 테스트 실행 중 Maven Central 에서 android-all 파일을 매번 내려받다
       # 연결 오류(MavenArtifactFetcher IOException)로 실패 — 받은 파일(~/.m2/repository/org/robolectric)을 캐시해 다시 받지 않는다.
       # 키 = Robolectric 버전을 적은 build.gradle 해시. 버전이 그대로면 restore-keys 로 이전 파일을 쓴다(성공한 실행만 저장).
