@@ -145,8 +145,11 @@ export function createAppResumeCoordinator(
   let current: EpochState | null = null;
   let currentReconnect: EpochState | null = null;
   let pendingReconnect = false;
-  /** 지금 실행 중인 작업 ID — 복귀·연결 복귀 실행이 겹쳐도 같은 작업은 1번만 */
-  const inFlight = new Set<string>();
+  /**
+   * 지금 실행 중인 작업 ID → 그 실행의 상태. 복귀·연결 복귀 실행이 겹쳐도 같은 작업은 동시에 1번만.
+   * 이미 취소된(숨김·로그아웃) 실행은 겹침으로 보지 않는다 — 얼어붙은 이전 실행이 새 복귀를 막지 않게(독립 재감사 F4).
+   */
+  const inFlight = new Map<string, EpochState>();
 
   const abortState = (st: EpochState | null) => {
     if (!st) return;
@@ -167,9 +170,10 @@ export function createAppResumeCoordinator(
   const runOne = async (st: EpochState, task: AppResumeTask, session: AppResumeSessionOutcome) => {
     if (st.controller.signal.aborted) return;
     if (st.executed.has(task.id)) return;
+    const running = inFlight.get(task.id);
+    if (running && running !== st && !running.controller.signal.aborted) return;
     st.executed.add(task.id);
-    if (inFlight.has(task.id)) return;
-    inFlight.add(task.id);
+    inFlight.set(task.id, st);
     try {
       await task.run({
         epoch: st.epoch,
@@ -182,7 +186,7 @@ export function createAppResumeCoordinator(
     } catch (error) {
       deps.onTaskError?.(task.id, error);
     } finally {
-      inFlight.delete(task.id);
+      if (inFlight.get(task.id) === st) inFlight.delete(task.id);
     }
   };
 

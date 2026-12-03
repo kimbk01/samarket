@@ -407,6 +407,8 @@ export function CommunityFeed({
   const firstCardPaintStartRef = useRef(0);
   const firstCardPaintQueryKeyRef = useRef("");
   const [err, setErr] = useState("");
+  /** 첫 쪽(이어 받기 아님)이 네트워크 실패·시간 초과로 끝났다 — 연결 복귀 자동 다시 읽기 대상 */
+  const [firstPageNetworkFailed, setFirstPageNetworkFailed] = useState(false);
   const [topAds, setTopAds] = useState<ActiveAdFeedItem[]>([]);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const nextOffsetRef = useRef(bootNextOffset);
@@ -664,6 +666,7 @@ export function CommunityFeed({
         initialLoadToken = ++initialFeedLoadTokenRef.current;
         if (showBlockingLoading) setLoading(true);
         setErr("");
+        setFirstPageNetworkFailed(false);
       }
       feedAbortRef.current?.abort();
       const controller = new AbortController();
@@ -897,11 +900,13 @@ export function CommunityFeed({
         if (error instanceof DOMException && error.name === "AbortError") {
           if (!timedOut || session !== feedSessionRef.current) return "cancelled";
           setErr(t("community_feed_load_failed"));
+          if (!append) setFirstPageNetworkFailed(true);
           return "error";
         }
         if (session !== feedSessionRef.current) return "cancelled";
         failHasMore();
         setErr(t("community_feed_load_failed"));
+        if (!append) setFirstPageNetworkFailed(true);
         return "error";
       } finally {
         if (typeof timeoutId === "number") window.clearTimeout(timeoutId);
@@ -1166,10 +1171,14 @@ export function CommunityFeed({
   }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage, feedAdSurface.surfaceKey, refreshFeedAdPool]);
 
   /**
-   * 불러오기 실패일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」(첫 쪽 다시 받기) 1회.
-   * 성공하면 무한 스크롤(`hasMore`)도 다시 산다. 설계 resume-network-recovery-2026-12-03 §5-2 D3.
+   * 첫 쪽이 **네트워크 실패**일 때만 — 연결이 돌아오거나 앱이 다시 보이면 첫 쪽만 다시 받는다. 설계 resume-network-recovery-2026-12-03 §5-2 D3.
+   * 지역 필요·이웃 로그인·응답 오류·다음 쪽 실패는 대상 아님. 광고 풀·주제·광고 섞기는 하지 않는다(재감사 F3 — 당겨서 새로고침과 다름).
    */
-  useRetryOnReconnect("community-feed", err !== "", onPhilifePullRefresh);
+  const retryFirstPageAfterNetworkFailure = useCallback(() => {
+    feedSessionRef.current += 1;
+    return fetchPage(0, false, feedSessionRef.current, true, false);
+  }, [fetchPage]);
+  useRetryOnReconnect("community-feed", firstPageNetworkFailed, retryFirstPageAfterNetworkFailure);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {

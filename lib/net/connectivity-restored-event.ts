@@ -5,9 +5,9 @@
  * 화면은 조정자에 `triggers: ["reconnect"]` 작업으로 등록해 받는다(전역 `online` 직접 구독을 늘리지 않음 — 진입·복귀 하드락 H5-1 방향).
  *
  * 보내는 곳:
- * - `lib/net/network-health.client.ts` — 안내 띠 상태가 문제 → 정상으로 바뀔 때(`health_ok`)
+ * - `lib/net/network-health.client.ts` — 안내 띠 상태가 문제 → 정상으로 바뀔 때(`health_ok`), 기기 `online` 뒤
+ *   DIBAY 확인 요청이 성공했을 때(`online_verified`). `online` 이벤트만으로는 보내지 않는다(실제 인터넷 전에 옴).
  * - 네이티브(다음 일괄 빌드 D9) — Android `NetworkCallback` 인터넷 확인 · iOS `NWPathMonitor` 경로 복귀(`native`)
- * `window` `online` 은 조정자가 직접 듣는다.
  */
 export const CONNECTIVITY_RESTORED_EVENT = "dibay:connectivity-restored";
 

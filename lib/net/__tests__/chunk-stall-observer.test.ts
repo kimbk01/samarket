@@ -180,3 +180,29 @@ describe("S4 멈춤 처리 — 보인 시간 15초 (설계 resume-network-recove
     expect(limits).toHaveLength(1);
   });
 });
+
+describe("재감사 F9 — 받기 전에 빠진 조각은 멈춤이 아니다", () => {
+  it("문서에서 빠진 조각은 15초가 지나도 새로고침 처리 없음", async () => {
+    stop();
+    const limits: unknown[] = [];
+    const s2 = startChunkStallObserver(document.head, {
+      thresholdMs: 8_000,
+      now: () => now,
+      currentPathname: () => "/market",
+      report: (r) => void reports.push(r),
+      limitMs: 15_000,
+      onLimit: (r) => {
+        limits.push(r);
+        return true;
+      },
+      isHidden: () => false,
+      subscribeVisibility: () => () => {},
+    });
+    const s = addScript("/_next/static/chunks/removed.js");
+    await flush();
+    s.remove();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(limits).toHaveLength(0);
+    s2();
+  });
+});

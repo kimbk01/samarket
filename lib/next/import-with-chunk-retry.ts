@@ -57,16 +57,6 @@ function currentWebBuildKey(): string {
  * 통화 청크 경계(IncomingCallOverlayChunkBoundary·importWithChunkRetry)는 통화 규정상 `scheduleChunkReloadOnce` 그대로.
  * @returns 새로고침을 시작했으면 true
  */
-/** 이 빌드에서 아직 조각 새로고침을 하지 않았나(읽기만). 저장소를 못 쓰면 false — 반복을 막을 수 없으므로 하지 않는다. */
-export function canScheduleChunkReloadThisBuild(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    return sessionStorage.getItem(SAMARKET_CHUNK_RELOAD_BUILD_KEY) !== currentWebBuildKey();
-  } catch {
-    return false;
-  }
-}
-
 export function scheduleChunkReloadOncePerBuild(): boolean {
   if (typeof window === "undefined") return false;
   const build = currentWebBuildKey();
@@ -80,6 +70,16 @@ export function scheduleChunkReloadOncePerBuild(): boolean {
   noteEntryFailure("chunk_reload");
   window.location.reload();
   return true;
+}
+
+/** 이 빌드에서 아직 조각 새로고침을 하지 않았나(읽기만). 저장소를 못 쓰면 false — 반복을 막을 수 없으므로 하지 않는다. */
+export function canScheduleChunkReloadThisBuild(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return sessionStorage.getItem(SAMARKET_CHUNK_RELOAD_BUILD_KEY) !== currentWebBuildKey();
+  } catch {
+    return false;
+  }
 }
 
 export function importWithChunkRetry<T>(loader: () => Promise<T>, retriesLeft = 1): Promise<T> {

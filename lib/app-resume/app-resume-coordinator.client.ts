@@ -80,8 +80,9 @@ function install(): AppResumeCoordinator {
     else c.noteVisible("visibility_visible");
   });
   window.addEventListener("pagehide", () => c.noteHidden("pagehide"));
-  // 연결 복귀 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D1) — 기기 `online` · 안내 띠 정상 복귀 · 네이티브(D9)
-  window.addEventListener("online", () => c.noteReconnected("online"));
+  // 연결 복귀 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D1) — 단일 이벤트만 듣는다.
+  // 기기 `online` 은 직접 받지 않는다: 실제 인터넷이 되기 전에 먼저 오므로(독립 재감사 F5), `network-health` 가
+  // DIBAY 요청 1건 성공으로 확인한 뒤 이 이벤트로 보낸다. 네이티브(D9)도 같은 이벤트.
   window.addEventListener(CONNECTIVITY_RESTORED_EVENT, (ev) => {
     const source = (ev as CustomEvent<ConnectivityRestoredDetail>).detail?.source;
     c.noteReconnected(typeof source === "string" && source ? source : "connectivity_restored");

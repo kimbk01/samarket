@@ -16,6 +16,8 @@
  * - 조각이 **화면이 보이는 시간 기준** `CHUNK_STALL_RELOAD_VISIBLE_MS` 동안 끝나지 않으면 `onLimit` 1회(문서당).
  *   숨겨진 동안은 시계를 멈춘다(기기 잠듦을 멈춤으로 세지 않음). 설치본은 기존 조각 실패와 같은 `scheduleChunkReloadOncePerBuild`
  *   (빌드당 1회 — 같은 빌드 두 번째부터는 새로고침하지 않음)를 부른다. 통화 경로·통화 중이면 아무것도 하지 않는다.
+ *   빌드당 1회 표시는 조각 **실패** 새로고침과 같이 쓴다 — 멈춤으로 이미 새로고침한 빌드에서 뒤에 조각 실패가 나면
+ *   새로고침 없이 기존 오류 화면(다시 시도)으로 간다(무한 새로고침 방지가 우선).
  */
 import {
   CHUNK_STALL_RELOAD_VISIBLE_MS,
@@ -79,13 +81,19 @@ export function startChunkStallObserver(head: HTMLElement, deps: ChunkStallObser
     t.limitTimer = null;
   };
 
-  const armLimit = (t: Tracked) => {
+  const armLimit = (el: Element, t: Tracked) => {
     clearLimit(t);
     if (deps.limitMs == null || !deps.onLimit || limitFired || t.visibleSince == null) return;
     const remaining = Math.max(0, deps.limitMs - t.visibleAccum);
     t.limitTimer = setTimeout(() => {
       t.limitTimer = null;
       if (limitFired) return;
+      // 받기 전에 문서에서 빠진 조각은 load·error 가 오지 않는다 — 멈춤이 아니므로 새로고침하지 않는다(재감사 F9)
+      if (!el.isConnected) {
+        tracked.delete(el);
+        if (t.timer != null) clearTimeout(t.timer);
+        return;
+      }
       limitFired = true;
       let handled = false;
       try {
@@ -103,14 +111,14 @@ export function startChunkStallObserver(head: HTMLElement, deps: ChunkStallObser
   const onVisibilityChange = () => {
     const hidden = hiddenNow();
     const at = deps.now();
-    for (const t of tracked.values()) {
+    for (const [el, t] of tracked) {
       if (hidden) {
         if (t.visibleSince != null) t.visibleAccum += at - t.visibleSince;
         t.visibleSince = null;
         clearLimit(t);
       } else if (t.visibleSince == null) {
         t.visibleSince = at;
-        armLimit(t);
+        armLimit(el, t);
       }
     }
   };
@@ -151,7 +159,7 @@ export function startChunkStallObserver(head: HTMLElement, deps: ChunkStallObser
       t.stalled = true;
     }, deps.thresholdMs);
     tracked.set(el, t);
-    armLimit(t);
+    armLimit(el, t);
     el.addEventListener("load", () => finish(el, "load"), { once: true });
     el.addEventListener("error", () => finish(el, "error"), { once: true });
   };

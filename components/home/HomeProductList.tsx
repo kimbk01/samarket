@@ -40,6 +40,10 @@ import { FEED_LCP_PRIORITY_COUNT } from "@/lib/media/feed-thumbnail-display";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
+
+const RETRY_ON_RECONNECT_ONLY: readonly AppResumeTrigger[] = ["reconnect"];
+const RETRY_ON_RESUME_AND_RECONNECT: readonly AppResumeTrigger[] = ["resume", "reconnect"];
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
   bumpAppWidePerf,
@@ -1081,11 +1085,17 @@ export function HomeProductList({
   /** Location hydrate gave up (address API error) — error + retry, not endless loading. */
   const showLocationHydrateError = locationUnset && locationHydrateFailed;
   const showError = listState === "error" || showLocationHydrateError;
-  /** 오류 화면일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 §5-2 D3) */
+  /**
+   * 오류 화면일 때만 — 같은 「다시 시도」를 자동으로 (설계 §5-2 D3).
+   * - 목록 오류: 연결 복귀 때만. 앱 복귀는 `refreshSilent` 가 이미 다시 읽고 성공하면 오류를 푼다(복귀당 목록 요청 1건 — 재감사 F7).
+   * - 동네 확인 오류(기기 재현 12-03 의 화면): `refreshSilent` 는 동네가 없으면 돌지 않으므로 앱 복귀·연결 복귀 둘 다.
+   *   거래 위치 하드락의 「상한 있는 재시도 → 오류 + 사용자 다시 시도」는 그대로 — 자동은 연결 복귀 1회·앱 복귀 1회뿐(무한 반복 없음).
+   */
   useRetryOnReconnect(
-    "trade-market-list",
+    showLocationHydrateError ? "trade-market-location" : "trade-market-list",
     showError,
-    showLocationHydrateError ? retryLocationHydrate : retryListAwaitable
+    showLocationHydrateError ? retryLocationHydrate : retryListAwaitable,
+    showLocationHydrateError ? RETRY_ON_RESUME_AND_RECONNECT : RETRY_ON_RECONNECT_ONLY
   );
   const showLoading =
     !locationInvalid &&

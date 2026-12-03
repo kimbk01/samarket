@@ -9,6 +9,7 @@ import {
   noteDibayRequestHealthy,
   readNativeInternetSignal,
   recheckWhileTroubled,
+  verifyAfterOnline,
   NETWORK_HEALTH_RECHECK_PATH,
   resolveConnectivityCheckUrl,
   wrapFetchWithNetworkHealth,
@@ -278,6 +279,64 @@ describe("연결 복귀 신호 (D2 ③)", () => {
       await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
       noteDibayRequestHealthy();
       expect(seen).toEqual(["health_ok"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("재감사 F5 — 기기 online 은 확인 요청 성공 뒤에만 정상", () => {
+  it("device_offline 에서 online → 1초 뒤 확인 실패 · 2초 뒤 성공 → ok (3번째는 안 보냄)", async () => {
+    setOnline(false);
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    expect(getNetworkHealthState()).toBe("device_offline");
+    setOnline(true);
+    const waits: number[] = [];
+    const rawFetch = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce(new Response("{}", { status: 200 }));
+    await verifyAfterOnline({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 }, async (ms) => {
+      waits.push(ms);
+    });
+    expect(waits).toEqual([1000, 2000]);
+    expect(rawFetch).toHaveBeenCalledTimes(2);
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+  it("확인이 3번 모두 실패하면 상태 유지(상한 3번)", async () => {
+    setOnline(false);
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    setOnline(true);
+    const rawFetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await verifyAfterOnline({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 }, async () => {});
+    expect(rawFetch).toHaveBeenCalledTimes(3);
+    expect(getNetworkHealthState()).toBe("device_offline");
+  });
+  it("device_offline 이라도 기기가 연결됨이면 보임 재판정을 보낸다 · 기기가 끊김이면 0건", async () => {
+    setOnline(false);
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
+    expect(rawFetch).not.toHaveBeenCalled();
+    setOnline(true);
+    await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
+    expect(rawFetch).toHaveBeenCalledTimes(1);
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+  it("정상 상태에서 online 확인 성공 → online_verified 신호", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("window", {
+      dispatchEvent: (e: Event) => {
+        seen.push((e as CustomEvent<{ source: string }>).detail.source);
+        return true;
+      },
+    });
+    try {
+      const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+      await verifyAfterOnline({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 }, async () => {});
+      expect(seen).toEqual(["online_verified"]);
     } finally {
       vi.unstubAllGlobals();
     }

@@ -22,9 +22,12 @@
  * - 멈춤·느림은 **화면이 보이는 동안의 요청만** 판정한다. 요청 도중 문서가 숨겨졌으면(기기 잠듦·백그라운드) 그 요청으로는
  *   확인 요청·상태 판정을 하지 않고, 늦게 성공해도 정상으로 친다 — 잠든 시간을 「멈춤」으로 세어 정상 네트워크에서
  *   「DIBAY 연결 문제」 띠가 남던 결함(감사 §1-2 재현) 차단.
- * - 띠가 문제 상태일 때 화면이 다시 보이거나 기기 `online` 이 오면, DB 를 쓰지 않는 `GET /api/app/web-version`(no-store) 1건으로
- *   다시 판정한다(띠가 없으면 0건). 8초 안 성공이면 정상.
- * - 문제 상태 → 정상으로 바뀌면 연결 복귀 신호(`dispatchConnectivityRestored("health_ok")`)를 낸다.
+ * - 띠가 문제 상태(기기 끊김 포함, 단 기기가 「연결됨」일 때)에서 화면이 다시 보이면 DB 를 쓰지 않는
+ *   `GET /api/app/web-version`(no-store) 1건으로 다시 판정한다(띠가 없으면 0건). 8초 안 성공이면 정상.
+ * - 기기 `online` 은 실제 인터넷보다 먼저 온다(독립 재감사 F5) → 바로 정상으로 바꾸지 않고 같은 확인 요청을
+ *   1·2·4초 뒤 최대 3번(앞이 성공하면 멈춤) 보내 성공했을 때만 정상 + 연결 복귀 신호.
+ *   (상한 있는 재시도 1·2·4초 = 거래 위치 하드락 `TRADE_MARKETPLACE_HYDRATE_RETRY_DELAYS_MS` 와 같은 승인 방식)
+ * - 문제 상태 → 정상으로 바뀌면 연결 복귀 신호(`health_ok`), 정상 상태에서 `online` 확인 성공이면 `online_verified`.
  */
 import { NAVIGATION_STALL_DEADLINE_MS, isCallPathForNavigationStall } from "@/lib/net/navigation-stall-policy";
 import { classifyRequestFailure } from "@/lib/net/classify-request-failure";
@@ -38,6 +41,8 @@ const APPLE_CHECK_URL = "https://captive.apple.com/hotspot-detect.html";
 const GOOGLE_CHECK_URL = "https://www.gstatic.com/generate_204";
 /** 띠가 떠 있을 때 다시 판정하는 DIBAY 요청 — DB·인증·쿠키 미사용(`app/api/app/web-version/route.ts`) */
 export const NETWORK_HEALTH_RECHECK_PATH = "/api/app/web-version";
+/** 기기 `online` 뒤 확인 요청 간격 — 상한 3번 */
+export const NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 
 type FetchLike = typeof fetch;
 
@@ -240,14 +245,19 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
   return observed;
 }
 
+type RecheckDeps = Pick<NetworkHealthDeps, "rawFetch" | "now" | "stallMs">;
+
 /**
  * 띠가 문제 상태일 때만 DIBAY 확인 요청 1건 → 8초 안 성공이면 정상. 시험에서 직접 부른다.
- * 실패·느림이면 상태를 바꾸지 않는다(다음 신호에서 다시).
+ * `device_offline` 은 기기가 「연결됨」(navigator·네이티브)일 때만 — 끊긴 기기에서 요청을 보내지 않는다.
+ * `afterOnline` = 기기 `online` 직후 확인 — 정상 상태여도 보내고, 성공하면 연결 복귀 신호.
+ * 실패·느림이면 상태를 바꾸지 않는다(다음 신호에서 다시). 성공했으면 true.
  */
-export async function recheckWhileTroubled(deps: Pick<NetworkHealthDeps, "rawFetch" | "now" | "stallMs">): Promise<void> {
-  if (state !== "device_unstable" && state !== "dibay_unreachable") return;
-  if (recheckInFlight || deviceReportsOffline()) return;
+export async function recheckWhileTroubled(deps: RecheckDeps, opts: { afterOnline?: boolean } = {}): Promise<boolean> {
+  if (!opts.afterOnline && state === "ok") return false;
+  if (recheckInFlight || deviceReportsOffline()) return false;
   recheckInFlight = true;
+  let ok = false;
   const started = deps.now();
   const controller = typeof AbortController === "function" ? new AbortController() : null;
   const timer = controller ? setTimeout(() => controller.abort(), deps.stallMs) : null;
@@ -257,12 +267,33 @@ export async function recheckWhileTroubled(deps: Pick<NetworkHealthDeps, "rawFet
       credentials: "omit",
       signal: controller?.signal,
     });
-    if (res.ok && deps.now() - started < deps.stallMs) noteDibayRequestHealthy();
+    if (res.ok && deps.now() - started < deps.stallMs) {
+      ok = true;
+      const wasOk = state === "ok";
+      noteDibayRequestHealthy(); // 문제 → 정상이면 여기서 health_ok
+      if (wasOk && opts.afterOnline) dispatchConnectivityRestored("online_verified");
+    }
   } catch {
     /* 아직 안 됨 — 다음 신호에서 다시 */
   } finally {
     if (timer) clearTimeout(timer);
     recheckInFlight = false;
+  }
+  return ok;
+}
+
+let onlineVerifyRun = 0;
+
+/** 기기 `online` 뒤 확인 — 1·2·4초 뒤 최대 3번, 성공하면 멈춤. 새 `online` 이 오면 이전 순서는 버린다. 시험에서 직접 부른다. */
+export async function verifyAfterOnline(
+  deps: RecheckDeps,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))
+): Promise<void> {
+  const run = ++onlineVerifyRun;
+  for (const delay of NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS) {
+    await wait(delay);
+    if (run !== onlineVerifyRun) return;
+    if (await recheckWhileTroubled(deps, { afterOnline: true })) return;
   }
 }
 
@@ -294,8 +325,7 @@ export function installNetworkHealthObserver(): void {
     window.addEventListener("online", () => {
       // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
       probeSpent = false;
-      if (state === "device_offline") setState("ok");
-      else void recheckWhileTroubled(deps);
+      void verifyAfterOnline(deps);
     });
     const onHide = () => {
       hiddenSerial += 1;
@@ -335,5 +365,6 @@ export function __resetNetworkHealthForTest(): void {
   probeInFlight = false;
   recheckInFlight = false;
   hiddenSerial = 0;
+  onlineVerifyRun = 0;
   listeners.clear();
 }

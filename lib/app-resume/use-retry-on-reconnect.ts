@@ -1,33 +1,53 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
+import type { AppResumeTrigger } from "@/lib/app-resume/app-resume-coordinator";
 
 /**
  * 실패 화면 자동 다시 읽기 (설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D3 · Owner 「PR A 구현」).
  *
  * 화면이 **오류 상태일 때만**(`active`) 복귀 조정자에 작업을 등록해, 연결이 돌아오거나(`reconnect`) 앱이 다시 보이면(`resume`)
- * 그 화면의 기존 「다시 시도」 함수를 1회 부른다. 성공해 오류가 풀리거나 화면이 사라지면 해제한다.
- * - 신호마다 1회 · 같은 작업이 실행 중이면 겹쳐 부르지 않음(조정자) → 반복·폴링 없음.
- * - 문서 새로고침 금지 — `retry` 는 제자리 다시 읽기여야 한다.
- * - 성공한 화면은 등록하지 않으므로 평상시 요청 0.
+ * 그 화면의 기존 「다시 시도」 함수를 부른다. 오류가 풀리거나 화면이 사라지면 해제한다.
+ * - **연결 복귀로 부르는 것은 오류 1번(오류 상태로 들어간 뒤 풀릴 때까지)당 1회.** 독립 재감사 F1(2026-12-03):
+ *   느린 API 하나 + 다른 요청 성공이 「문제 → 정상」 신호를 반복해, 다시 시도 → 또 멈춤 → 또 신호의 순환이 생길 수 있었다.
+ *   앱 복귀(`resume`)는 사용자가 다시 연 것이므로 매번 1회 허용하고, 그때 연결 복귀 1회 권한도 다시 준다.
+ * - 같은 작업이 실행 중이면 겹쳐 부르지 않는다(조정자). 문서 새로고침 금지 — `retry` 는 제자리 다시 읽기.
+ * - 성공한 화면은 등록하지 않으므로 평상시 요청 0. 화면 인스턴스마다 다른 작업 ID(같은 화면 두 개가 서로 덮지 않음).
  */
-export function useRetryOnReconnect(id: string, active: boolean, retry: () => unknown): void {
+export function useRetryOnReconnect(
+  name: string,
+  active: boolean,
+  retry: () => unknown,
+  triggers: readonly AppResumeTrigger[] = ["resume", "reconnect"]
+): void {
+  const instanceId = useId();
   const retryRef = useRef(retry);
+  const reconnectUsedRef = useRef(false);
   useEffect(() => {
     retryRef.current = retry;
   }, [retry]);
 
+  const triggerKey = triggers.join(",");
   useEffect(() => {
-    if (!active) return;
+    if (!active) {
+      reconnectUsedRef.current = false;
+      return;
+    }
     return registerAppResumeTask({
-      id: `retry-on-reconnect:${id}`,
+      id: `retry-on-reconnect:${name}:${instanceId}`,
       lane: "auth",
       auth: "none",
-      triggers: ["resume", "reconnect"],
-      run: async () => {
+      triggers: triggerKey.split(",") as AppResumeTrigger[],
+      run: async (ctx) => {
+        if (ctx.trigger === "reconnect") {
+          if (reconnectUsedRef.current) return;
+          reconnectUsedRef.current = true;
+        } else {
+          reconnectUsedRef.current = false;
+        }
         await retryRef.current();
       },
     });
-  }, [id, active]);
+  }, [name, instanceId, active, triggerKey]);
 }

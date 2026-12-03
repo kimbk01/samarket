@@ -344,3 +344,18 @@ describe("연결 복귀 신호 (설계 resume-network-recovery-2026-12-03 §5-2 
     expect(ui).not.toHaveBeenCalled();
   });
 });
+
+describe("재감사 F4 — 얼어붙은 이전 실행이 새 복귀를 막지 않는다", () => {
+  it("이전 복귀의 실행이 끝나지 않은 채 숨김→복귀하면 새 복귀에서 다시 실행", async () => {
+    const { deps, advance } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn(() => new Promise<void>(() => {})); // 끝나지 않는 fetch (Android 백그라운드 정지)
+    c.register({ id: "sound", lane: "auth", auth: "none", run });
+    resume(c, advance);
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    resume(c, advance, 5 * 60_000);
+    await flush();
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+});

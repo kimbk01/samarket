@@ -109,3 +109,51 @@ describe("홈 정보공유 글 — 실패 뒤 연결 복귀 신호로 스스로 
     expect(tasks).toHaveLength(0);
   });
 });
+
+describe("재감사 보완 — 순환·겹침 방지", () => {
+  it("연결 복귀로는 오류 1번당 1회 — 신호가 반복돼도 다시 시도 1번 (F1 순환 차단)", async () => {
+    const retry = vi.fn();
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("reconnect"));
+    await tasks[0]!.run(ctx("reconnect"));
+    await tasks[0]!.run(ctx("reconnect"));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+  it("앱 복귀는 매번 1회 허용하고, 그 뒤 연결 복귀 1회 권한을 다시 준다", async () => {
+    const retry = vi.fn();
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("reconnect"));
+    await tasks[0]!.run(ctx("resume"));
+    await tasks[0]!.run(ctx("reconnect"));
+    await tasks[0]!.run(ctx("reconnect"));
+    expect(retry).toHaveBeenCalledTimes(3);
+  });
+  it("오류가 풀렸다 다시 나면 새 오류로 보고 연결 복귀 1회 다시 허용", async () => {
+    const retry = vi.fn();
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("reconnect"));
+    act(() => root.render(<HookHarness active={false} retry={retry} />));
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("reconnect"));
+    expect(retry).toHaveBeenCalledTimes(2);
+  });
+  it("같은 화면 두 개는 서로 다른 작업 ID (F12)", () => {
+    function Two() {
+      useRetryOnReconnect("same", true, () => {});
+      useRetryOnReconnect("same", true, () => {});
+      return null;
+    }
+    act(() => root.render(<Two />));
+    expect(tasks).toHaveLength(2);
+    expect(tasks[0]!.id).not.toBe(tasks[1]!.id);
+  });
+  it("triggers 지정 — 연결 복귀 전용", () => {
+    act(() => root.render(<HookHarnessTriggers />));
+    expect(tasks[0]!.triggers).toEqual(["reconnect"]);
+  });
+});
+
+function HookHarnessTriggers() {
+  useRetryOnReconnect("r", true, () => {}, ["reconnect"]);
+  return null;
+}
