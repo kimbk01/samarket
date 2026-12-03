@@ -34,9 +34,12 @@ export function AdminInboxLink() {
       });
       const json = (await res.json().catch(() => ({}))) as Parameters<typeof adminInboxSummaryViewFromPayload>[0];
       // Super admins: permanent delivery failures (dead letters) also raise "!".
-      publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json, res.ok));
+      const fetchOk = res.ok && Boolean(json && (json as { ok?: boolean }).ok);
+      publishAdminInboxSummary(adminInboxSummaryViewFromPayload(json, res.ok), Date.now(), { fetchOk });
     } catch {
-      publishAdminInboxSummary({ unread: peekAdminInboxSummary()?.unread ?? 0, failed: true });
+      publishAdminInboxSummary({ unread: peekAdminInboxSummary()?.unread ?? 0, failed: true }, Date.now(), {
+        fetchOk: false,
+      });
     }
   }, []);
 

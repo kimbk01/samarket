@@ -3,6 +3,10 @@
  * Badge/count stays on /api/admin/admin-bell. Sound uses row PK + this class only.
  *
  * DO NOT: treat dashboard KPI refresh as sound. DO NOT ring every pending count.
+ *
+ * 2026-12-03 감사 SD11 (docs/audit/admin-full-audit-2026-12-03.md §5-1 · 결정 10): `store_orders`·`inquiry_threads` 제거 —
+ * 관리자 실시간 구독에 없어 설정이 효과가 없었고(처리 대기 레지스트리도 store_orders soundEligible=false),
+ * 처리가 필요한 주문은 배달 경고(`delivery_operation_alert_events`, CRITICAL)로 이미 울린다. 모든 주문마다 울리면 소음.
  */
 
 export type AdminSoundClass = "CRITICAL" | "ACTION_REQUIRED" | "INFORMATIONAL" | "SILENT";
@@ -17,10 +21,8 @@ const ACTIONABLE_TABLES = new Set([
   "store_reports",
   "community_reports",
   "stores",
-  "inquiry_threads",
   "member_admin_note_threads",
   "platform_admin_inquiries",
-  "store_orders",
   // Phase 3 A1 — customer PUBLIC message (new case seed + follow-ups); see admin-ops-sound-decision.
   "support_messages",
   // N-13 — Cash 충전 승인 대기 (registry cash_charges: RT_REQUIRED + soundEligible)

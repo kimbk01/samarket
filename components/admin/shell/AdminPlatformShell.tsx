@@ -17,6 +17,7 @@ import { AdminTestSwitcher } from "@/components/admin/AdminTestSwitcher";
 import { AdminNotificationBell } from "@/components/admin/order-notifications/AdminNotificationBell";
 import { AdminInboxLink } from "@/components/admin/inbox/AdminInboxLink";
 import { AdminStorePointPendingProvider } from "@/components/admin/store-points/AdminStorePointPendingProvider";
+import { AdminOpsSoundBanner } from "@/components/admin/shell/AdminOpsSoundBanner";
 import { AdminShellProvider, useAdminShell } from "@/components/admin/AdminShellContext";
 import { AdminWorkspaceNav } from "@/components/admin/shell/AdminWorkspaceNav";
 import { AdminWorkspaceSidebar } from "@/components/admin/shell/AdminWorkspaceSidebar";
@@ -396,6 +397,8 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
               onNavigate={navigateToWorkspace}
             />
           </div>
+          {/* 관리자 운영 알림음 잠금 해제·「알림음 켜기」 띠 (감사 SD4·SD9) */}
+          <AdminOpsSoundBanner />
         </header>
 
         <div className="admin-platform-shell__body relative flex min-h-0 min-w-0 flex-1 overflow-hidden">

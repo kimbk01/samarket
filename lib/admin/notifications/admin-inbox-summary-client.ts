@@ -35,13 +35,63 @@ export function peekAdminInboxSummary(): AdminInboxSummaryView | null {
   return last?.view ?? null;
 }
 
-export function publishAdminInboxSummary(view: AdminInboxSummaryView, nowMs: number = Date.now()): void {
+/**
+ * 감사 SD14 (2026-12-03) — 한 탭에서 받은 알림을 읽으면 그 탭이 다시 받은 요약을 같은 브라우저의 다른 관리자 탭에도
+ * 바로 넘긴다(예전엔 다른 탭은 다음 75초 확인 때 반영). 받은 탭은 다시 넘기지 않는다(되돌이 없음).
+ */
+export const ADMIN_INBOX_SUMMARY_CHANNEL = "samarket:admin-inbox-summary";
+let crossTab: BroadcastChannel | null = null;
+
+function dispatchLocal(view: AdminInboxSummaryView): void {
+  window.dispatchEvent(new CustomEvent<AdminInboxSummaryView>(ADMIN_INBOX_SUMMARY_EVENT, { detail: view }));
+}
+
+function ensureCrossTab(): BroadcastChannel | null {
+  if (crossTab || typeof window === "undefined" || typeof BroadcastChannel !== "function") return crossTab;
+  try {
+    crossTab = new BroadcastChannel(ADMIN_INBOX_SUMMARY_CHANNEL);
+    crossTab.addEventListener("message", (ev: MessageEvent) => {
+      const d = ev.data as { v?: number; view?: AdminInboxSummaryView; at?: number } | null;
+      if (!d || d.v !== 1 || !d.view || typeof d.view.unread !== "number") return;
+      const at = typeof d.at === "number" ? d.at : Date.now();
+      if (last && last.at > at) return;
+      /** 정상 조회 결과만 넘어오므로 발송 실패 표시(서버 상태)도 그대로 받는다 */
+      last = { view: { unread: d.view.unread, failed: d.view.failed === true }, at };
+      dispatchLocal(last.view);
+    });
+  } catch {
+    crossTab = null;
+  }
+  return crossTab;
+}
+
+/**
+ * opts.fetchOk=false — 조회 자체가 실패해 예전 숫자를 다시 내는 경우. 이 탭에만 표시하고 다른 탭에는 보내지 않는다
+ * (다른 탭의 최신 숫자를 예전 숫자로 덮지 않게 · 재감사 7). 서버가 알려 준 발송 실패(failed)는 정상 조회라 보낸다.
+ */
+export function publishAdminInboxSummary(
+  view: AdminInboxSummaryView,
+  nowMs: number = Date.now(),
+  opts: { fetchOk?: boolean } = {}
+): void {
   last = { view, at: nowMs };
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent<AdminInboxSummaryView>(ADMIN_INBOX_SUMMARY_EVENT, { detail: view }));
+    dispatchLocal(view);
+    if (opts.fetchOk === false) return;
+    try {
+      ensureCrossTab()?.postMessage({ v: 1, view, at: nowMs });
+    } catch {
+      /* ignore */
+    }
   }
 }
 
 export function resetAdminInboxSummaryForTests(): void {
   last = null;
+  try {
+    crossTab?.close();
+  } catch {
+    /* ignore */
+  }
+  crossTab = null;
 }

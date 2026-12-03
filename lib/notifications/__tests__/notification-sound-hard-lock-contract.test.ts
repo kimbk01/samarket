@@ -65,9 +65,11 @@ describe("notification sound GATE 2 contract", () => {
   it("admin sound ingress waits for realtime JWT and uses row PK", () => {
     const admin = read("components/admin/store-points/AdminStorePointPendingProvider.tsx");
     expect(admin).toContain("waitForSupabaseRealtimeAuth");
-    expect(admin).toContain("ingestAdminRowSound");
-    expect(admin).not.toMatch(/setAdminBellCount\([\s\S]{0,120}ingestAdminRowSound/);
-    expect(admin).not.toMatch(/userChargePendingCount[\s\S]{0,80}ingestAdminRowSound/);
+    // 2026-12-03 감사 SD1~SD10: 관리자 운영 알림은 관리자 전용 판정(ingestAdminOpsSound)으로 — 회원 GATE 2 를 쓰지 않는다
+    expect(admin).toContain("ingestAdminOpsSound");
+    expect(admin).not.toContain("ingestAdminRowSound");
+    expect(admin).not.toMatch(/setAdminBellCount\([\s\S]{0,120}ingestAdminOpsSound/);
+    expect(admin).not.toMatch(/userChargePendingCount[\s\S]{0,80}ingestAdminOpsSound/);
   });
 
   it("logout wipes sound runtime with badge epoch", () => {
