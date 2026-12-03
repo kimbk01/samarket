@@ -51,9 +51,10 @@ describe("C 단계 — 셸 서버 HTML", () => {
     expect(html).not.toContain("data-body");
     const shell = readFileSync(join(root, "components/layout/ConditionalAppShell.tsx"), "utf8");
     /** D1 (2026-11-11): 본문은 허브 화면 보관대를 거쳐 그린다 — hydration 전 회색 줄 계약은 그대로 */
-    /** P1 (2026-11-12): 허용 목록(홈)만 서버·첫 렌더부터 본문, 그 밖은 회색 줄 */
+    /** P1 (2026-11-12): 허용 목록 화면만 서버·첫 렌더부터 본문, 그 밖은 회색 줄 */
+    /** 목록 서버 첫 목록 L (2026-12-03): 손님 문서(로그인 쿠키 없는 문서 요청)의 라운지 목록도 — 회원은 회색 줄 그대로 */
     expect(shell).toMatch(
-      /\{shellHydrated \|\| isServerRenderedBodyPath\(pathname\) \? \(\s*<HubRetentionStack>\{children\}<\/HubRetentionStack>\s*\) : \(\s*<MainShellDocumentLoading \/>\s*\)\}/
+      /\{shellHydrated \|\| isServerRenderedBodyPath\(pathname\) \|\| \(guestDocument && isGuestListSeedBodyPath\(pathname\)\) \? \(\s*<HubRetentionStack>\{children\}<\/HubRetentionStack>\s*\) : \(\s*<MainShellDocumentLoading \/>\s*\)\}/
     );
     expect(shell).toContain("document.documentElement.setAttribute(SHELL_HYDRATED_HTML_ATTR");
   });

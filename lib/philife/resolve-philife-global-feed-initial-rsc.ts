@@ -13,6 +13,7 @@ import {
 import { listNeighborhoodFeed } from "@/lib/neighborhood/queries";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import { normalizeFeedSort } from "@/lib/community-feed/constants";
+import { communityNavToFeedQuery, defaultCommunityNavSelection } from "@/lib/community/community-nav";
 import { NEIGHBORHOOD_FEED_PAGE_SIZE } from "@/lib/philife/neighborhood-feed-client-url";
 import type { PhilifeNeighborhoodTopicOptionsJson } from "@/lib/philife/neighborhood-topic-options-contract";
 import { encodeCommunityFeedCursor } from "@/lib/community/community-publication-time";
@@ -37,7 +38,7 @@ export type PhilifeGlobalFeedInitialRsc = {
 };
 
 /**
- * `globalFeed=1`, offset 0, 관심이웃 off — URL `category`·`sort` 가 있으면 동일 조건으로 시드(없으면 전체·최신).
+ * `globalFeed=1`, offset 0, 관심이웃 off — URL `category`·`sort` 가 있으면 동일 조건으로 시드(없으면 전체·최신 = 클라이언트 기본).
  */
 export async function resolvePhilifeGlobalFeedInitialForRsc(
   viewerUserId: string | null,
@@ -47,7 +48,8 @@ export async function resolvePhilifeGlobalFeedInitialForRsc(
   const sortRaw = input?.sort?.trim() ?? "";
   const feedSort: "latest" | "popular" | "recommended" = (() => {
     if (!category) {
-      if (!sortRaw) return "recommended";
+      /** 기본 = 클라이언트 기본 탭(전체·최신)과 같은 함수 — 다르면 `CommunityFeed` 의 `seededSort === feedSort` 가 실패해 시드가 버려진다 */
+      if (!sortRaw) return communityNavToFeedQuery(defaultCommunityNavSelection()).feedSort;
       return normalizeFeedSort(sortRaw);
     }
     if ((category === "recommend" || category === "recommended") && !sortRaw) return "recommended";

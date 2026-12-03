@@ -347,8 +347,13 @@ export function CommunityFeed({
     plan.category,
     initialTopicOptions
   );
+  /**
+   * 시드는 만든 보는 사람과 지금 보는 사람이 같을 때만 — 손님 시드가 로그인 뒤 보관 화면 재생성·라우터 캐시로
+   * 회원에게 다시 적용되지 않게 (목록 서버 첫 목록 설계 §2 G5). hydration 동안 `viewerSig` 는 서버와 같은 `_anon`.
+   */
   const canBootFromInitialGlobalFeed =
     !!initialGlobalFeedRsc &&
+    initialGlobalFeedRsc.viewerKey === viewerSig &&
     (!plan.requiresRegion || !!locationKey) &&
     initialBootSelection.authorityReady &&
     initialGlobalFeedRsc.seededCategory === initialBootSelection.category &&
@@ -1003,10 +1008,11 @@ export function CommunityFeed({
       initialGlobalFeedRsc.seededSort === feedSort &&
       !neighborOnly;
 
+    /** 보는 사람이 같을 때만 (설계 §2 G5 — 예전 `|| !neighborOnly` 는 위 조건 때문에 늘 참이라 막지 못했다) */
     const canDisplayRscSeedForCurrentQuery =
       initialGlobalFeedRsc &&
       canUseRscSeedForCurrentQuery &&
-      (viewerSig === initialGlobalFeedRsc.viewerKey || !neighborOnly);
+      viewerSig === initialGlobalFeedRsc.viewerKey;
 
     /** Cold Boot: hook viewer 가 _anon 인 동안에도 last-viewer cache 사용 */
     const cacheViewerSig =

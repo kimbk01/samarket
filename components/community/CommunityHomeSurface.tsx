@@ -9,11 +9,17 @@
  */
 import { CommunityUiScope } from "@/components/community/CommunityUiScope";
 import { PhilifeFeedClientEntry } from "@/components/community/PhilifeFeedClientEntry";
+import type { PhilifeGlobalFeedInitialRsc } from "@/lib/philife/resolve-philife-global-feed-initial-rsc";
 
-export function CommunityHomeSurface() {
+/** `initialGlobalFeed` = 손님 문서 시드(`/philife` page) — 그 밖에는 없음 */
+export function CommunityHomeSurface({
+  initialGlobalFeed = null,
+}: {
+  initialGlobalFeed?: PhilifeGlobalFeedInitialRsc | null;
+} = {}) {
   return (
     <CommunityUiScope>
-      <PhilifeFeedClientEntry />
+      <PhilifeFeedClientEntry initialGlobalFeed={initialGlobalFeed} />
     </CommunityUiScope>
   );
 }

@@ -3,6 +3,7 @@
 import { memo } from "react";
 import { philifeAppPaths } from "@domain/philife/paths";
 import { formatTimeAgo } from "@/lib/utils/format";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import { extractHashtagPreview } from "@/lib/community-feed/topic-feed-skin";
 import { resolveNeighborhoodFeedListThumbnail } from "@/lib/community-feed/feed-list-thumbnail";
@@ -31,7 +32,9 @@ function buildNeighborhoodFeedListViewModel(
   post: NeighborhoodFeedPostDTO,
   untitledLabel: string,
   language: AppLanguageCode,
-  t: ApiErrorTranslate
+  t: ApiErrorTranslate,
+  /** 「N분 전」은 지금 시각에 따라 달라 서버 첫 렌더와 hydration 이 다를 수 있다 → hydration 뒤에만 (손님 문서 시드 설계 §2 G4) */
+  showTime: boolean
 ): FeedListCardViewModel {
   const clockIso = communityPostPublicDisplayClock({
     origin_kind: post.origin_kind,
@@ -40,7 +43,7 @@ function buildNeighborhoodFeedListViewModel(
     created_at: post.created_at,
   });
   const time =
-    clockIso && !Number.isNaN(Date.parse(clockIso)) ? formatTimeAgo(clockIso, language) : "";
+    showTime && clockIso && !Number.isNaN(Date.parse(clockIso)) ? formatTimeAgo(clockIso, language) : "";
   const skin = post.feed_list_skin;
   const thumbnailUrl = resolveNeighborhoodFeedListThumbnail(post);
   const previewSource = (post.summary ?? "").trim() || post.content;
@@ -123,8 +126,9 @@ export const CommunityCard = memo(function CommunityCard({
   isAd?: boolean;
 }) {
   const { t, language } = useI18n();
+  const hydrated = useShellHydrated();
   const skin = post.feed_list_skin;
-  const base = buildNeighborhoodFeedListViewModel(post, t("community_no_title"), language, t);
+  const base = buildNeighborhoodFeedListViewModel(post, t("community_no_title"), language, t, hydrated);
   /** 광고 ② DS-1 (2026-11-04): 상위노출 카드도 글 상세로 보낸다. */
   const vm = { ...base, isAd };
   const hasThumb = Boolean(vm.thumbnailUrl);
