@@ -25,6 +25,10 @@ import {
 } from "@/lib/home/home-stores-shelf-contract";
 import type { HomeStorePoolItem } from "@/lib/home/home-store-pool";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
+import {
+  loadStoreCompletedOrderCount30dMapWithStatus,
+  resolveStorePopularitySinceIso,
+} from "@/lib/stores/store-discovery-popular-store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,7 +59,7 @@ function respond(body: HomeStoresShelfResponse | Record<string, unknown>, status
  * 5. 거르기·고르기 — `pickHomeStoresShelfOrder` (어드민 설정 · 세션 유지 / 안 나온 매장 먼저 · 보일 수 + 3)
  * 6. 메뉴 — `loadHomeStoreMenuPools` (`store_products` 1 ∥ 직접 고른 메뉴 0~1). 매장 승인·공개는 4번 행이 이미 같은 조건.
  *
- * `completedOrderCount30d` 는 후보 판정 값(새 방식 = 후보 RPC 의 30일 완료 주문 수)만 쓴다 — 「최근 주문 있는 매장」 거르기에만 영향.
+ * `completedOrderCount30d` 는 후보 판정 값을 쓰되, 「최근 주문 있는 매장」 거르기일 때만 주문 원장 30일 집계 1회로 덮어쓴다 (home-feed 와 같은 값).
  */
 export async function GET(req: Request) {
   if (!(await getRouteUserId())) {
@@ -103,7 +107,23 @@ export async function GET(req: Request) {
       } satisfies HomeStoresShelfResponse);
     }
 
-    const finalServiceAreaById = await resolveDeliveryHomeFinalServiceAreaById(supabase, live, origin);
+    const cfg = layout.config.stores;
+    /**
+     * 「최근 주문 있는 매장」 거르기일 때만 30일 완료 주문 수를 주문 원장으로 다시 센다 —
+     * home-feed 의 30일 인기 기간 덮어쓰기(`loadStoreCompletedOrderCount30dMapWithStatus`)와 같은 값 (재감사 2026-12-04).
+     */
+    const needsLive30d = cfg.mode === "auto" && cfg.autoFilter === "recent_orders";
+    const [finalServiceAreaById, live30d] = await Promise.all([
+      resolveDeliveryHomeFinalServiceAreaById(supabase, live, origin),
+      needsLive30d
+        ? loadStoreCompletedOrderCount30dMapWithStatus(
+            supabase,
+            live.rows.map((r) => r.id),
+            { sinceIso: resolveStorePopularitySinceIso(new Date(), 30) }
+          )
+        : Promise.resolve(null),
+    ]);
+    const orderLoad = live30d && live30d.status === "ok" ? live30d : live.orderLoad;
     const candidates: ShelfCandidate[] = live.rows.map((r) => {
       const svc = evaluateDeliveryHomeRowServiceability({
         row: r,
@@ -124,14 +144,13 @@ export async function GET(req: Request) {
         status: resolveDeliveryHomeRowStatus(r, svc.outOfRange),
         deliveryAvailable: !!r.delivery_available,
         distanceOutOfRange: svc.outOfRange,
-        completedOrderCount30d: live.orderLoad.status === "ok" ? (live.orderLoad.counts.get(r.id) ?? 0) : 0,
+        completedOrderCount30d: orderLoad.status === "ok" ? (orderLoad.counts.get(r.id) ?? 0) : 0,
         firstListedAt: typeof r.first_listed_at === "string" && r.first_listed_at.trim() ? r.first_listed_at : null,
         profileImageUrl: r.profile_image_url,
         isSampleStore: r.is_sample_store === true,
       };
     });
 
-    const cfg = layout.config.stores;
     const ordered = pickHomeStoresShelfOrder(candidates, cfg, request);
     const menus = await loadHomeStoreMenuPools(
       supabase,

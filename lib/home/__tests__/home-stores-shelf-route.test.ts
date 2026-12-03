@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
   authorityNew: true,
   rankFail: false,
   rankCalls: 0,
+  live30dCalls: 0,
+  live30d: null as Record<string, number> | null,
   candidateCalls: 0,
   skipped: { commerce: 0, campaigns: 0, policy: 0, insertion: 0, popularStats: 0, rideTime: 0 },
   storesConfig: null as unknown,
@@ -138,10 +140,14 @@ vi.mock("@/lib/stores/store-discovery-candidate", async (orig) => ({
 }));
 vi.mock("@/lib/stores/store-discovery-popular-store", async (orig) => ({
   ...(await orig<typeof import("@/lib/stores/store-discovery-popular-store")>()),
-  loadStoreCompletedOrderCount30dMapWithStatus: async (_sb: unknown, ids: string[]) => ({
-    status: "ok",
-    counts: new Map(ids.map((id) => [id, 2])),
-  }),
+  loadStoreCompletedOrderCount30dMapWithStatus: async (_sb: unknown, ids: string[]) => {
+    h.live30dCalls += 1;
+    const live = h.live30d;
+    return {
+      status: "ok",
+      counts: new Map(ids.map((id) => [id, live ? (live[id] ?? 0) : 2])),
+    };
+  },
 }));
 
 import { GET as shelfGET } from "@/app/api/home/stores-shelf/route";
@@ -229,6 +235,8 @@ beforeEach(() => {
   h.authorityNew = true;
   h.rankFail = false;
   h.rankCalls = 0;
+  h.live30dCalls = 0;
+  h.live30d = null;
   h.candidateCalls = 0;
   h.skipped = { commerce: 0, campaigns: 0, policy: 0, insertion: 0, popularStats: 0, rideTime: 0 };
   h.storesConfig = autoConfig();
@@ -268,6 +276,28 @@ describe("같은 입력 → 배달 탭 홈 피드와 같은 후보·상태 (공�
       else expect(h.rankCalls).toBe(2);
     });
   }
+});
+
+describe("「최근 주문 있는 매장」 = home-feed 와 같은 30일 주문 원장 집계", () => {
+  it("recent_orders 이면 원장 집계로 거르고, 결과가 배달 탭 피드 거르기와 같다", async () => {
+    h.storesConfig = autoConfig({ showCount: 5, autoFilter: "recent_orders" });
+    h.live30d = { [S.sample]: 3 };
+    const f = await feed();
+    h.live30dCalls = 0;
+    const s = await shelf();
+    expect(s.status).toBe(200);
+    expect(h.live30dCalls).toBe(1);
+    const feedPool = filterHomeStorePool(f.json.stores, h.storesConfig as HomeStoresConfig, { requireOpen: false });
+    expect(feedPool.map((x) => x.id)).toEqual([S.sample]);
+    expect(s.json.stores.map((x) => x.id)).toEqual([S.sample]);
+  });
+
+  it("다른 거르기(all)에서는 원장 집계를 부르지 않는다", async () => {
+    h.storesConfig = autoConfig({ autoFilter: "all" });
+    const s = await shelf();
+    expect(s.status).toBe(200);
+    expect(h.live30dCalls).toBe(0);
+  });
 });
 
 describe("쓰지 않는 단계를 부르지 않는다", () => {
