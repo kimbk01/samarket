@@ -28,6 +28,8 @@ import {
   isWebpackChunkLoadError,
   scheduleChunkReloadOncePerBuild,
 } from "@/lib/next/import-with-chunk-retry";
+import { isWebDocumentWithServerContent } from "@/lib/startup/server-content-guard";
+import { showPartialLoadNotice } from "@/lib/startup/partial-load-notice.client";
 import { logAppBuildFingerprintOnce } from "@/lib/build/app-build-fingerprint";
 import { AbandonedR15LocalStatePurge } from "@/components/app/AbandonedR15LocalStatePurge";
 import { startEntryTelemetry } from "@/lib/telemetry/entry-telemetry.client";
@@ -118,6 +120,14 @@ export function AppBootProvider({ children }: { children: ReactNode }) {
       const reason = event.reason;
       if (isWebpackChunkLoadError(reason)) {
         event.preventDefault();
+        /**
+         * 구글 렌더 증거 설계 F2: 웹 문서에 서버 본문이 보이는 중이면 새로고침으로 본문을 날리지 않고 작은 띠만
+         * (구글 렌더러는 조각 일부를 받지 않는다 — 실제 URL 테스트 「기타 오류」). 앱·표시 없는 웹 문서는 그대로.
+         */
+        if (isWebDocumentWithServerContent()) {
+          showPartialLoadNotice();
+          return;
+        }
         // R2-b: 빌드당 1회 — 마운트마다 지워지는 「1회」 표시로는 반복 새로고침을 막지 못했다 (통화 경계는 무변경).
         scheduleChunkReloadOncePerBuild();
         return;

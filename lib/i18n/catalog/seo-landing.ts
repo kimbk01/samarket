@@ -94,6 +94,9 @@ export const seoLandingMessages = {
     seo_angeles_point2: "집·방 구하기 글 무료로 올리기, 중고거래",
     seo_angeles_point3: `${B.LETARING}로 이웃과 무료 채팅·통화`,
     seo_angeles_web_cta: "라운지 글 보기",
+    /** 서버 본문이 있는 웹 화면에서 JS 조각 일부를 못 받았을 때 위쪽 작은 띠 (구글 렌더 증거 설계 F2) */
+    seo_partial_load_notice: "일부 기능을 불러오지 못했어요",
+    seo_partial_load_reload: "새로고침",
   },
   en: {
     seo_landing_cta_install: "Get the free app",
@@ -181,5 +184,7 @@ export const seoLandingMessages = {
     seo_angeles_point2: "Post rooms and houses for rent, buy and sell for free",
     seo_angeles_point3: `Free chat and calls with neighbors in ${B.LETARING}`,
     seo_angeles_web_cta: "See posts",
+    seo_partial_load_notice: "Some features didn't load",
+    seo_partial_load_reload: "Reload",
   },
 } as const;

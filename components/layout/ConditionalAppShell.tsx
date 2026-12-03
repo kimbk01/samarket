@@ -96,6 +96,7 @@ import {
 import { isServerRenderedBodyPath } from "@/lib/layout/server-rendered-body-paths";
 import { useGuestDocumentRequest } from "@/components/seo/GuestDocumentRequestProvider";
 import { isGuestListSeedBodyPath } from "@/lib/seo/guest-list-seed-request";
+import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 
 const PhilifeFeedWarmPrefetch = dynamic(
   () => import("@/components/community/PhilifeFeedWarmPrefetch").then((mod) => mod.PhilifeFeedWarmPrefetch),
@@ -373,8 +374,12 @@ export function ConditionalAppShell({
     f.isMainColumnViewportLocked ||
     f.isStoreOwnerAdminRoute ||
     f.isCommunityMessengerHubListSurface;
+  /** 서버·hydration 첫 렌더부터 본문을 그리는 화면(허용 목록 + 손님 목록) — 본문 표시 속성(구글 렌더 증거 설계 F2)과 같은 판정 */
+  const serverRenderedBody =
+    isServerRenderedBodyPath(pathname) || (guestDocument && isGuestListSeedBodyPath(pathname));
   const mainInnerColumn = (
     <div
+      {...{ [SERVER_CONTENT_ATTR]: serverRenderedBody ? "" : undefined }}
       className={`${
         /** 내정보 주소 흐름 — 로컬 헤더가 이 열 안에 있어 앱 열 폭에 묶이면 태블릿 가로·웹에서 헤더가 좁아진다.
          * 헤더는 기기 폭 기준(설계서 §12), 본문은 페이지가 640px 열을 직접 소유 → 여기선 전체 폭. */
@@ -392,7 +397,7 @@ export function ConditionalAppShell({
       {/** D1 (Owner 2026-11-11): 하단 탭 허브 화면 보관대 — 허브 재진입 시 다시 그리지 않음 (`HubRetentionStack`) */}
       {/** P1 (2026-11-12): 허용 목록 화면(홈)은 서버·hydration 첫 렌더부터 본문 — `isServerRenderedBodyPath` */}
       {/** 손님 문서(로그인 쿠키 없는 문서 요청)의 라운지 목록 — `isGuestListSeedBodyPath` (설계 §2 G2) */}
-      {shellHydrated || isServerRenderedBodyPath(pathname) || (guestDocument && isGuestListSeedBodyPath(pathname)) ? (
+      {shellHydrated || serverRenderedBody ? (
         <HubRetentionStack>{children}</HubRetentionStack>
       ) : (
         <MainShellDocumentLoading />

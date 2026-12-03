@@ -6,7 +6,7 @@ import { communityNavToFeedQuery, defaultCommunityNavSelection, parseCommunityNa
 import {
   GUEST_DOCUMENT_REQUEST_HEADER,
   LOUNGE_FEED_QUERY_KEYS,
-  isGuestDocumentRequest,
+  isGuestListSeedRequest,
   isGuestListSeedBodyPath,
   isGuestListSeedPath,
   readGuestDocumentFlag,
@@ -21,29 +21,19 @@ const root = process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
 const sp = (q: string) => new URLSearchParams(q);
 
-const GOOGLEBOT_ACCEPT = "text/html,application/xhtml+xml,application/signed-exchange;v=b3,application/xml;q=0.9,*/*;q=0.8";
-const BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8";
 
-describe("G1 문서 요청 판정 — 브라우저 표준 헤더", () => {
-  it("검색 로봇(Sec-Fetch 없음)·브라우저 주소창(Sec-Fetch-Dest document) = 문서", () => {
-    expect(isGuestDocumentRequest({ accept: GOOGLEBOT_ACCEPT, secFetchDest: null, cookieNames: [] })).toBe(true);
-    expect(isGuestDocumentRequest({ accept: BROWSER_ACCEPT, secFetchDest: "document", cookieNames: ["samarket_signup_locale"] })).toBe(true);
+describe("G1 손님 판정 — 로그인 쿠키 없음 (구글 렌더 증거 설계 F1)", () => {
+  it("헤더 종류와 무관 — 쿠키 없음이면 손님(구글 렌더러는 쿠키를 남기지 않는다)", () => {
+    expect(isGuestListSeedRequest({ cookieNames: [] })).toBe(true);
+    expect(isGuestListSeedRequest({ cookieNames: ["samarket_signup_locale"] })).toBe(true);
+    expect(isGuestListSeedRequest({ cookieNames: ["sb-abc-auth-token-code-verifier"] })).toBe(true);
   });
 
-  it("Next 앱 이동·prefetch fetch(Accept */*, Sec-Fetch-Dest empty)·iframe 등 = 문서 아님", () => {
-    expect(isGuestDocumentRequest({ accept: "*/*", secFetchDest: "empty", cookieNames: [] })).toBe(false);
-    expect(isGuestDocumentRequest({ accept: "*/*", secFetchDest: null, cookieNames: [] })).toBe(false);
-    expect(isGuestDocumentRequest({ accept: null, secFetchDest: null, cookieNames: [] })).toBe(false);
-    expect(isGuestDocumentRequest({ accept: BROWSER_ACCEPT, secFetchDest: "empty", cookieNames: [] })).toBe(false);
-    expect(isGuestDocumentRequest({ accept: BROWSER_ACCEPT, secFetchDest: "iframe", cookieNames: [] })).toBe(false);
-  });
-
-  it("로그인 쿠키(청크·구버전 포함)가 있으면 회원 — 대상 아님, PKCE 만 있으면 손님", () => {
+  it("로그인 쿠키(청크·구버전 포함)가 있으면 회원 — 대상 아님", () => {
     for (const name of ["sb-abc-auth-token", "sb-abc-auth-token.0", "supabase.auth.token"]) {
-      expect(isGuestDocumentRequest({ accept: BROWSER_ACCEPT, secFetchDest: "document", cookieNames: [name] }), name).toBe(false);
+      expect(isGuestListSeedRequest({ cookieNames: [name] }), name).toBe(false);
     }
     expect(cookieNamesHaveSupabaseSession(["sb-abc-auth-token-code-verifier"])).toBe(false);
-    expect(isGuestDocumentRequest({ accept: BROWSER_ACCEPT, secFetchDest: "document", cookieNames: ["sb-abc-auth-token-code-verifier"] })).toBe(true);
   });
 
   it("레이아웃·page 판정 = proxy 헤더 \"1\" + 로그인 쿠키 없음 (헤더를 손으로 붙인 회원은 쿠키로 걸러짐)", () => {
@@ -53,15 +43,10 @@ describe("G1 문서 요청 판정 — 브라우저 표준 헤더", () => {
     expect(readGuestDocumentFlag({ flagHeader: "1", cookieNames: ["sb-abc-auth-token"] })).toBe(false);
   });
 
-  it("Next 가 앱 이동 헤더를 proxy·headers() 에서 지우고, 앱 이동 fetch 는 Accept 를 정하지 않는다 (Next 올릴 때 바뀌면 실패)", () => {
-    const adapter = read("node_modules/next/dist/server/web/adapter.js");
-    expect(adapter).toContain("Ensure users only see page requests, never data requests.");
-    expect(adapter).toMatch(/for \(const header of _approuterheaders\.FLIGHT_HEADERS\)\{[\s\S]{0,200}requestHeaders\.delete\(header\)/);
-    expect(read("node_modules/next/dist/server/async-storage/request-store.js")).toMatch(
-      /for \(const header of _approuterheaders\.FLIGHT_HEADERS\)\{\s*cleaned\.delete\(header\);/
-    );
-    const fetchServer = read("node_modules/next/dist/client/components/router-reducer/fetch-server-response.js");
-    expect(fetchServer).not.toMatch(/['"]?Accept['"]?\s*:/i);
+  it("예전 Accept·Sec-Fetch-Dest 판정 없음 (구조 확인)", () => {
+    const src = read("lib/seo/guest-list-seed-request.ts");
+    expect(src).not.toMatch(/input\.accept|secFetchDest/);
+    expect(read("proxy.ts")).not.toContain("sec-fetch-dest");
   });
 });
 
@@ -94,15 +79,14 @@ describe("G1 대상 주소 — 라운지 (단계 M 에서 마켓 추가 — gues
 });
 
 describe("G2 연결 — proxy → (main) 레이아웃 → 셸, page", () => {
-  it("proxy: 손님 공개 응답 두 곳에서만 표시 헤더(문서 판정 통과 시) — 회원 경로는 그대로", () => {
+  it("proxy: 손님 공개 응답 두 곳에서만 표시 헤더(손님 판정 통과 시) — 회원 경로는 그대로", () => {
     const proxy = read("proxy.ts");
     expect(proxy.match(/preventAuthPageCache\(nextWithGuestDocumentFlag\(request, pathname\)\)/g)).toHaveLength(2);
     expect(proxy).toContain("requestHeaders.set(GUEST_DOCUMENT_REQUEST_HEADER, \"1\");");
     // 밖에서 붙인 표시 헤더는 지운다 — 손님 비대상 요청·회원 경로 모두 (재감사)
     expect(proxy).toContain("stripped.delete(GUEST_DOCUMENT_REQUEST_HEADER);");
     expect(proxy).toMatch(/function nextWithOwnerPathRequest[\s\S]{0,200}requestHeaders\.delete\(GUEST_DOCUMENT_REQUEST_HEADER\);/);
-    expect(proxy).toContain('accept: request.headers.get("accept"),');
-    expect(proxy).toContain('secFetchDest: request.headers.get("sec-fetch-dest"),');
+    expect(proxy).toContain("!isGuestListSeedRequest({ cookieNames: request.cookies.getAll().map((c) => c.name) })");
     expect(GUEST_DOCUMENT_REQUEST_HEADER).toBe("x-dibay-guest-document");
   });
 
@@ -112,9 +96,8 @@ describe("G2 연결 — proxy → (main) 레이아웃 → 셸, page", () => {
     expect(layout).toMatch(/<GuestDocumentRequestProvider value=\{guestDocument\}>[\s\S]*<MainAppProviders/);
     expect(layout).not.toMatch(/<GuestDocumentRequestProvider value=\{guestDocument\}>\s*\/\*\*/);
     const shell = read("components/layout/ConditionalAppShell.tsx");
-    expect(shell).toContain(
-      "shellHydrated || isServerRenderedBodyPath(pathname) || (guestDocument && isGuestListSeedBodyPath(pathname))"
-    );
+    expect(shell).toMatch(/const serverRenderedBody =\s*isServerRenderedBodyPath\(pathname\) \|\| \(guestDocument && isGuestListSeedBodyPath\(pathname\)\);/);
+    expect(shell).toContain("{shellHydrated || serverRenderedBody ? (");
   });
 
   it("page: 손님 문서 + 화면 쿼리 없음일 때만 시드, 실패는 null", () => {

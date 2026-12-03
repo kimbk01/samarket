@@ -1,7 +1,7 @@
 import { GUEST_NOT_FOUND_REWRITE_PATH, isGuestNotFoundPath } from "@/lib/routing/app-route-roots";
 import {
   GUEST_DOCUMENT_REQUEST_HEADER,
-  isGuestDocumentRequest,
+  isGuestListSeedRequest,
   isGuestListSeedPath,
 } from "@/lib/seo/guest-list-seed-request";
 import { SEO_ROUTE_LANG_HEADER, seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
@@ -83,19 +83,15 @@ function finalizeOwnerDocResponse(res: NextResponse, pathname: string): NextResp
 }
 
 /**
- * 목록 화면 서버 첫 목록(설계 §2 G1·G2) — 손님 목록 주소의 **문서 요청**이면 서버 화면에 표시 헤더를 넘긴다.
- * 문서/앱 이동 구분은 `isGuestDocumentRequest`(브라우저 표준 헤더) — 여기서 한 번 판정해 헤더로 넘긴다.
+ * 목록 화면 서버 첫 목록 — 로그인 쿠키 없는 손님 목록 주소 요청이면 서버 화면에 표시 헤더를 넘긴다(`isGuestListSeedRequest`).
+ * 문서/앱 이동은 가리지 않는다(구글 렌더 증거 설계 F1).
  * 그 밖의 요청은 지금과 같은 `NextResponse.next()`.
  */
 function nextWithGuestDocumentFlag(request: NextRequest, pathname: string): NextResponse {
   if (
     /** 경로 + 화면 쿼리 없음(유입 쿼리는 무관) — 쿼리 주소는 지금처럼 회색 첫 화면(셸·page 모두 이 표시를 따른다) */
     !isGuestListSeedPath(pathname, request.nextUrl.searchParams) ||
-    !isGuestDocumentRequest({
-      accept: request.headers.get("accept"),
-      secFetchDest: request.headers.get("sec-fetch-dest"),
-      cookieNames: request.cookies.getAll().map((c) => c.name),
-    })
+    !isGuestListSeedRequest({ cookieNames: request.cookies.getAll().map((c) => c.name) })
   ) {
     /** 밖에서 손으로 붙인 표시 헤더는 지운다(재감사) — 대상이 아닌 요청이 서버 시드를 읽지 않게 */
     if (!request.headers.has(GUEST_DOCUMENT_REQUEST_HEADER)) return NextResponse.next();

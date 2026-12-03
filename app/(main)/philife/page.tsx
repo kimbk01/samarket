@@ -25,8 +25,8 @@ type PhilifePageProps = {
 
 /**
  * 손님 문서 시드 (Owner 「L 라운지부터 구현」 2026-12-03 · `docs/marketing/seo-list-ssr-contract-change-design-2026-12-03.md` §3).
- * 로그인 쿠키 없는 **문서 요청**으로 연 기본 `/philife` 만 서버 첫 목록(전체·최신)을 기다린다 — 검색 로봇·처음 온 손님.
- * 앱 안 이동(`rsc` 요청)·회원·화면 쿼리 주소는 시드 없음 → 탭 전환 첫 paint 를 막지 않는다(기존 계약 이유 유지).
+ * 로그인 쿠키 없는 요청으로 연 기본 `/philife` 만 서버 첫 목록(전체·최신)을 기다린다 — 검색 로봇·손님(문서·앱 안 이동 모두).
+ * 회원·화면 쿼리 주소는 시드 없음 → 회원 탭 전환 첫 paint 는 막지 않는다. 손님 비용 +0.05~0.15초(구글 렌더 증거 설계 F1).
  * 읽기 실패 → null → 지금처럼 클라이언트가 받는다.
  */
 async function resolveGuestDocumentSeed(
@@ -49,7 +49,7 @@ async function resolveGuestDocumentSeed(
 /**
  * `/philife` — 하단 탭·딥링크 홈.
  * AUTHORITY: `CommunityHomeSurface` only (same as `/` · `/community`).
- * Cold Boot: 손님 문서 요청만 서버 시드를 기다린다(위). 앱 안 이동·회원은 Suspense/RSC 시드로 첫 paint 를 막지 않는다.
+ * Cold Boot: 손님(로그인 쿠키 없음)만 서버 시드를 기다린다(위). 회원은 Suspense/RSC 시드로 첫 paint 를 막지 않는다.
  */
 export default async function PhilifePage({ searchParams }: PhilifePageProps) {
   const initialGlobalFeed = await resolveGuestDocumentSeed(await searchParams);
