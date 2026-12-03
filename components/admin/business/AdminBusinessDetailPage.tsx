@@ -1,6 +1,8 @@
 "use client";
 
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
@@ -35,7 +37,6 @@ import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminDateTime } from "@/components/admin/i18n/admin-date-locale";
@@ -279,9 +280,14 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
-  const [actionResult, setActionResult] = useState<
-    { ok: true; message: string } | { ok: false; code: string } | null
-  >(null);
+  const toast = useAdminToast();
+  const showResult = useCallback(
+    (r: { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string }) => {
+      if (r.ok) (r.tone === "warning" ? toast.info : toast.success)(r.message);
+      else toast.error(r.message ?? adminOperatorErrorMessage(r.code, ko));
+    },
+    [toast, ko]
+  );
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const refreshDetail = useCallback(() => setRefresh((r) => r + 1), []);
   const hubSummary = useStoreHubSummary(profileId, refresh);
@@ -441,7 +447,6 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
     >
   ): Promise<boolean> => {
     setActionBusy(true);
-    setActionResult(null);
     try {
       const res = await fetch(`/api/admin/stores/${encodeURIComponent(profileId)}`, {
         method: "PATCH",
@@ -451,10 +456,10 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
       });
       const j = ((await res.json().catch(() => null)) ?? {}) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setActionResult({ ok: false, code: j.error ?? (res.status === 403 ? "forbidden" : "action_failed") });
+        showResult({ ok: false, code: j.error ?? (res.status === 403 ? "forbidden" : "action_failed") });
         return false;
       }
-      setActionResult({
+      showResult({
         ok: true,
         message:
           action === "set_delivery_flags"
@@ -472,7 +477,7 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
       refreshDetail();
       return true;
     } catch {
-      setActionResult({ ok: false, code: "network_error" });
+      showResult({ ok: false, code: "network_error" });
       return false;
     } finally {
       setActionBusy(false);
@@ -515,7 +520,6 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
   };
 
   const handleSaveMemo = async () => {
-    setActionResult(null);
     try {
       const res = await fetch(`/api/admin/stores/${encodeURIComponent(profileId)}`, {
         method: "PATCH",
@@ -525,13 +529,13 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
       });
       const j = ((await res.json().catch(() => null)) ?? {}) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setActionResult({ ok: false, code: j.error ?? "update_failed" });
+        showResult({ ok: false, code: j.error ?? "update_failed" });
         return;
       }
-      setActionResult({ ok: true, message: t("admin_biz_admin_memo_saved") });
+      showResult({ ok: true, message: t("admin_biz_admin_memo_saved") });
       refreshDetail();
     } catch {
-      setActionResult({ ok: false, code: "network_error" });
+      showResult({ ok: false, code: "network_error" });
     }
   };
 
@@ -586,8 +590,6 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
           })}
         </p>
       ) : null}
-
-      <AdminResultBanner ko={ko} result={actionResult} onClose={() => setActionResult(null)} />
 
       <AdminBusinessOpsIdentityHeader
         store={store}

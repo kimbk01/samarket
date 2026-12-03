@@ -1,5 +1,7 @@
 "use client";
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminActionButton, AdminActionLabel } from "@/components/admin/ui/AdminActionButton";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -47,7 +49,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [campaign, setCampaign] = useState<AdminDeliveryAdListItem | null>(null);
   const [creative, setCreative] = useState<{
     assetPath: string;
@@ -121,7 +123,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
     if (!campaign || busy) return;
     setBusy(true);
     setError(null);
-    setSaveNotice(null);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -163,7 +164,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
       }
       setFileInputKey((k) => k + 1);
       await load();
-      setSaveNotice(
+      toast.success(
         translateBy(lang, "admin_banner_creative_saved")
       );
     } catch {
@@ -189,7 +190,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
     if (!confirmed.ok) return;
     setBusy(true);
     setError(null);
-    setSaveNotice(null);
     try {
       const res = await fetch(`/api/admin/delivery-ads/${encodeURIComponent(campaignId)}`, {
         method: "PATCH",
@@ -205,7 +205,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
       if (!res.ok || !json.ok) setError(json.error || "remove_failed");
       else {
         await load();
-        setSaveNotice(translateBy(lang, "admin_creative_removed"));
+        toast.success(translateBy(lang, "admin_creative_removed"));
       }
     } catch {
       setError("network_error");
@@ -218,7 +218,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
     if (!campaign || busy) return;
     setBusy(true);
     setError(null);
-    setSaveNotice(null);
     try {
       const res = await fetch(`/api/admin/delivery-ads/${encodeURIComponent(campaignId)}`, {
         method: "PATCH",
@@ -235,7 +234,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
       if (!res.ok || !json.ok) setError(json.error || "destination_failed");
       else {
         await load();
-        setSaveNotice(
+        toast.success(
           translateBy(lang, "admin_destination_saved")
         );
       }
@@ -258,16 +257,15 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
             ←{" "}
             {safeT("admin_delivery_ads_creative_studio_back")}
           </Link>
-          <h1 className="mt-1 text-[20px] font-bold text-sam-fg">
-            {safeT("admin_delivery_ads_creative_studio_title")}
-          </h1>
-          {campaign ? (
-            <p className="mt-1 text-[13px] text-sam-muted">
-              {campaign.storeName || campaign.storeId} ·{" "}
-              {adminDeliveryAdInventoryHumanLabel(inventoryKey, lang)}
-            </p>
-          ) : null}
         </div>
+        <AdminPageHeader
+          titleKey="admin_delivery_ads_creative_studio_title"
+          description={
+            campaign
+              ? `${campaign.storeName || campaign.storeId} · ${adminDeliveryAdInventoryHumanLabel(inventoryKey, lang)}`
+              : undefined
+          }
+        />
 
         <AdminDeliveryAdsSectionNav />
 
@@ -277,15 +275,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
         {error ? (
           <p className="text-[13px] text-sam-danger" role="alert">
             {adminOperatorErrorMessage(error, lang !== "en")}
-          </p>
-        ) : null}
-        {saveNotice ? (
-          <p
-            className="rounded-ui-rect border border-sam-primary/30 bg-sam-primary/5 px-3 py-2 text-[13px] font-medium text-sam-fg"
-            role="status"
-            data-admin-banner-save-notice="1"
-          >
-            {saveNotice}
           </p>
         ) : null}
 

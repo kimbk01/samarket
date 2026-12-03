@@ -25,7 +25,8 @@ describe("ads from-scratch recovery contracts", () => {
     expect(popup).toContain("data-admin-popup-save-notice");
     expect(popup).toContain("await load()");
     const banner = read("components/admin/stores/AdminDeliveryAdBannerStudioView.tsx");
-    expect(banner).toContain("data-admin-banner-save-notice");
+    // 어드민 감사 7단계 S5: 저장 결과는 공용 토스트(useAdminToast)로 — 화면 자체 안내 상자 없음
+    expect(banner).toContain("toast.success(");
     expect(banner).toContain("배너 소재가 저장되었습니다");
   });
 

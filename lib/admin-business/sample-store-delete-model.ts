@@ -6,6 +6,7 @@
 import { isCanonicalDerivativePath } from "@/lib/media/canonical-image-path";
 import { storeImageBaseKey } from "@/lib/stores/store-product-images-orphan-gc";
 import { isStoreOwnedImageStoragePath } from "@/lib/stores/store-owned-image-urls";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 export const SAMPLE_STORE_DELETE_MAX = 500;
 
@@ -274,13 +275,13 @@ export function parseSampleStoreDeleteIds(
 
 /** 삭제 불가 사유 코드 → 관리자 문구 */
 export function sampleStoreDeleteReasonLabel(code: string, ko: boolean): string {
-  const map: Record<string, [string, string]> = {
-    not_found: ["이미 없는 매장", "Store not found"],
-    not_sample_store: ["샘플 매장이 아님 (실제·테스트 매장 보호)", "Not a sample store"],
-    restrict_references: ["주문·정산·캐시 등 보존 데이터가 연결됨", "Linked records must be kept"],
-    ad_campaign_not_ended: ["진행 중인 광고 캠페인 — 먼저 종료 필요", "Ad campaign not ended"],
-    paid_ad_history_would_cascade: ["유료 광고 이력이 함께 지워짐 — 삭제 불가", "Paid ad history would be removed"],
+  const map: Record<string, MessageKey> = {
+    not_found: "admin_s7d_sample_delete_reason_not_found",
+    not_sample_store: "admin_s7d_sample_delete_reason_not_sample_store",
+    restrict_references: "admin_s7d_sample_delete_reason_restrict_references",
+    ad_campaign_not_ended: "admin_s7d_sample_delete_reason_ad_campaign_not_ended",
+    paid_ad_history_would_cascade: "admin_s7d_sample_delete_reason_paid_ad_history",
   };
   const hit = map[code];
-  return hit ? (ko ? hit[0] : hit[1]) : code;
+  return hit ? translate(ko ? "ko" : "en", hit) : code;
 }

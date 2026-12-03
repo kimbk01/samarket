@@ -376,7 +376,7 @@ export function AdminCoinWithdrawalsPanel() {
                       {String(r.status).toUpperCase() === "REQUESTED" ? (
                         <div className="flex flex-wrap gap-2">
                           <AdminActionButton
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
                             disabled={busyId === r.id}
                             onClick={() =>
@@ -391,7 +391,7 @@ export function AdminCoinWithdrawalsPanel() {
                             {adminCta("reject", ko)}
                           </AdminActionButton>
                           <AdminActionButton
-                            variant="ghost"
+                            variant="secondary"
                             size="sm"
                             disabled={busyId === r.id}
                             onClick={() =>

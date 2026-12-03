@@ -114,8 +114,8 @@ export function assertHeroCapacityForWindow(input: {
       capacity: input.capacity ?? DELIVERY_HERO_CAPACITY,
       overlappingCount: 0,
       vacant: 0,
-      messageKo: "종료일은 시작일 이후여야 합니다.",
-      messageEn: "End date must be after start date.",
+      messageKo: translateBy("ko", "admin_s7d_capacity_end_after_start"),
+      messageEn: translateBy("en", "admin_s7d_capacity_end_after_start"),
     };
   }
 

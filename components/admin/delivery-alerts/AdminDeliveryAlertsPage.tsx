@@ -511,7 +511,7 @@ function AdminDeliveryAlertsPageInner() {
         );
       }
       const c = await confirmAdminAction({
-        level: sensitive ? "L2" : "L1",
+        level: adminActionLevel(sensitive ? "runtimeSettingChange" : "save"),
         ko,
         title: t("admin_delivery_alerts_save_rule", { name }),
         description: notes.length ? notes.join("\n") : t("admin_delivery_alerts_save_your_changes"),
@@ -761,7 +761,7 @@ function AdminDeliveryAlertsPageInner() {
                     <div className="flex flex-col gap-1">
                       <AdminActionButton
                         type="button"
-                        variant="ghost" size="sm"
+                        variant="secondary" size="sm"
                         disabled={busy || !dirty || (ruleBusyId !== null && ruleBusyId !== ru.id)}
                         onClick={() => void saveRule(ru)}
                       >

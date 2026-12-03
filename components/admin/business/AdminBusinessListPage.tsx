@@ -1,5 +1,7 @@
 "use client";
 
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import {
   Suspense,
   useCallback,
@@ -15,7 +17,6 @@ import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminStoreListBulkBar } from "@/components/admin/stores/AdminStoreListBulkBar";
@@ -133,9 +134,14 @@ function AdminBusinessListPageInner() {
   // IA-07/AD-06: 숨김·노출·일괄 작업·샘플 삭제 = 서버 `business` 키 (접근표 /admin/business action)
   const writeAction = useAdminRouteAction("/admin/business");
   const writeBlockedReason = writeAction.allowed ? null : writeAction.reason;
-  const [actionResult, setActionResult] = useState<
-    { ok: true; message: string } | { ok: false; code: string } | null
-  >(null);
+  const toast = useAdminToast();
+  const showResult = useCallback(
+    (r: { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string }) => {
+      if (r.ok) (r.tone === "warning" ? toast.info : toast.success)(r.message);
+      else toast.error(r.message ?? adminOperatorErrorMessage(r.code, ko));
+    },
+    [toast, ko]
+  );
 
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const bottomScrollRef = useRef<HTMLDivElement>(null);
@@ -294,7 +300,7 @@ function AdminBusinessListPageInner() {
         max?: number;
       } | null;
       if (!json?.ok || !Array.isArray(json.ids)) {
-        setActionResult({ ok: false, code: json?.error ?? "load_failed" });
+        showResult({ ok: false, code: json?.error ?? "load_failed" });
         return;
       }
       setSelection(
@@ -305,13 +311,13 @@ function AdminBusinessListPageInner() {
         })
       );
       if (json.truncated) {
-        setActionResult({
+        showResult({
           ok: true,
           message: t("admin_biz_select_truncated", { total: countText(json.total), max: countText(json.max) }),
         });
       }
     } catch {
-      setActionResult({ ok: false, code: "network_error" });
+      showResult({ ok: false, code: "network_error" });
     } finally {
       setSelectAllBusy(false);
     }
@@ -331,7 +337,6 @@ function AdminBusinessListPageInner() {
     });
     if (!confirmed.ok) return;
     setBusyId(r.id);
-    setActionResult(null);
     try {
       const res = await fetch(`/api/admin/stores/${encodeURIComponent(r.id)}`, {
         method: "PATCH",
@@ -345,13 +350,13 @@ function AdminBusinessListPageInner() {
       });
       const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!json?.ok) {
-        setActionResult({ ok: false, code: json?.error ?? (res.status === 403 ? "forbidden" : "action_failed") });
+        showResult({ ok: false, code: json?.error ?? (res.status === 403 ? "forbidden" : "action_failed") });
         return;
       }
-      setActionResult({ ok: true, message: adminStoreActionSuccessMessage("set_store_visible", ko, enable) });
+      showResult({ ok: true, message: adminStoreActionSuccessMessage("set_store_visible", ko, enable) });
       await load();
     } catch {
-      setActionResult({ ok: false, code: "network_error" });
+      showResult({ ok: false, code: "network_error" });
     } finally {
       setBusyId(null);
     }
@@ -449,7 +454,6 @@ function AdminBusinessListPageInner() {
           onViewModeChange={setViewMode}
         />
       </div>
-      <AdminResultBanner ko={ko} result={actionResult} onClose={() => setActionResult(null)} />
       {writeBlockedReason ? (
         <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
           {t("admin_biz_store_actions_disabled_reason", { reason: writeBlockedReason })}

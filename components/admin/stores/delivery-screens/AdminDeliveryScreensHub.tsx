@@ -19,10 +19,9 @@ import { DeliveryScreensTaxonomyTab } from "./DeliveryScreensTaxonomyTab";
 import { DeliveryScreensLaunchTab } from "./DeliveryScreensLaunchTab";
 
 export function AdminDeliveryScreensHub() {
-  const { t, language } = useI18n();
-  const ko = language === "ko";
+  const { t } = useI18n();
   const searchParams = useSearchParams();
-  const tabs = DELIVERY_SCREENS_TABS.map((item) => ({ id: item.id, label: ko ? item.labelKo : item.labelEn }));
+  const tabs = DELIVERY_SCREENS_TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }));
   const tab = resolveAdminTabValue(searchParams?.get("tab"), tabs, "home") as DeliveryScreensTab;
 
   return (

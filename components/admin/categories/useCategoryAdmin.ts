@@ -12,16 +12,15 @@ import { deleteCategory } from "@/lib/categories/admin/deleteCategory";
 import { reorderCategories } from "@/lib/categories/admin/reorderCategories";
 import { updateCategory as updateCategoryRow } from "@/lib/categories/updateCategory";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import type { CategoryFormPayload, CategoryFormSettingsPayload } from "./CategoryFormModal";
-
-export type CategoryAdminMessage = { type: "success" | "error"; text: string } | null;
 
 export function useCategoryAdmin() {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [list, setList] = useState<CategoryWithSettings[]>([]);
   const [loading, setLoading] = useState(true);
-  const [message, setMessage] = useState<CategoryAdminMessage>(null);
+  const toast = useAdminToast();
   const [supabaseAvailable, setSupabaseAvailable] = useState<boolean | null>(null);
   /** 목록 조회 실패 (오류 코드·HTTP 상태) — 실패해도 직전 목록은 유지한다 */
   const [loadError, setLoadError] = useState<{ code: string; httpStatus: number } | null>(null);
@@ -43,14 +42,9 @@ export function useCategoryAdmin() {
     load();
   }, [load]);
 
-  const showSuccess = useCallback((text: string) => {
-    setMessage({ type: "success", text });
-    setTimeout(() => setMessage(null), 3000);
-  }, []);
+  const showSuccess = useCallback((text: string) => toast.success(text), [toast]);
 
-  const showError = useCallback((text: string) => {
-    setMessage({ type: "error", text });
-  }, []);
+  const showError = useCallback((text: string) => toast.error(text), [toast]);
 
   const handleCreate = useCallback(
     async (payload: CategoryFormPayload, settings: CategoryFormSettingsPayload): Promise<boolean> => {
@@ -188,7 +182,6 @@ export function useCategoryAdmin() {
     list,
     loading,
     loadError,
-    message,
     supabaseAvailable,
     load,
     handleCreate,

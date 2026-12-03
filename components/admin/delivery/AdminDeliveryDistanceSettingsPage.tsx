@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
@@ -176,17 +177,8 @@ function AdminDeliveryDistanceSettingsPageInner() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const msgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const showMessage = useCallback((text: string) => {
-    if (msgTimerRef.current != null) clearTimeout(msgTimerRef.current);
-    setMessage(text);
-    msgTimerRef.current = setTimeout(() => {
-      msgTimerRef.current = null;
-      setMessage(null);
-    }, 4000);
-  }, []);
+  const toast = useAdminToast();
+  const showMessage = useCallback((text: string) => toast.success(text), [toast]);
 
   /** 승인 매장 한 페이지 — 검색은 서버(DB)에서 적용한다. */
   const loadStores = useCallback(async (): Promise<boolean> => {
@@ -269,9 +261,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
 
   useEffect(() => {
     void load();
-    return () => {
-      if (msgTimerRef.current != null) clearTimeout(msgTimerRef.current);
-    };
   }, [load]);
 
   /** 페이지·검색어가 바뀌면 매장 목록만 다시 불러온다 (전역 정책 초안은 유지). */
@@ -460,11 +449,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
         descriptionKey="admin_delivery_distance_desc"
       />
 
-      {message ? (
-        <p className="mb-4 rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 sam-text-body-secondary text-sam-success">
-          {message}
-        </p>
-      ) : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 sam-text-body-secondary text-sam-danger">
           {error}
@@ -647,7 +631,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
                       </td>
                       <td className="px-2 py-2">
                         <AdminActionButton
-                          variant="ghost"
+                          variant="secondary"
                           size="sm"
                           disabled={radiusSavingId !== null || !rowDirty || !canWrite}
                           onClick={() => void saveStoreRow(store)}

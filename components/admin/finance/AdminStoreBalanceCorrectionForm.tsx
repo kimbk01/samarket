@@ -7,6 +7,7 @@
  * writes the ADMIN_ADJUST ledger row + audit_logs, and refuses a negative balance.
  */
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -38,7 +39,7 @@ export function AdminStoreBalanceCorrectionForm({
   const [ledgerOnly, setLedgerOnly] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** One key per correction; replaced only after success (a retry replays, never double-applies). */
   const [requestKey, setRequestKey] = useState(() => newOwnerFormRequestKey("admin_adjust"));
 
@@ -53,7 +54,6 @@ export function AdminStoreBalanceCorrectionForm({
   const submit = async () => {
     if (busy) return;
     setError(null);
-    setNotice(null);
     const amount = parsedAmount();
     if (amount <= 0) {
       setError(t("admin_finance_enter_an_amount"));
@@ -114,7 +114,7 @@ export function AdminStoreBalanceCorrectionForm({
         return;
       }
       const after = Math.trunc(Number(json.balanceAfter) || 0);
-      setNotice(
+      toast.success(
         `${json.idempotent ? t("admin_finance_already_applied") : t("admin_finance_correction_applied")} ${
           t("admin_finance_balance")
         }: ${asset === "cash" ? formatFinanceAmount({ wallet: "CASH", amount: after, isMinor: true }) : formatFinanceAmount({ wallet: "COIN", amount: after })}`
@@ -183,11 +183,6 @@ export function AdminStoreBalanceCorrectionForm({
       {error ? (
         <p className="mt-2 text-[13px] text-sam-danger" role="alert">
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="mt-2 text-[13px] text-sam-success" role="status">
-          {notice}
         </p>
       ) : null}
       <div className="mt-3">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -152,7 +153,7 @@ export function AdminGiftInstanceDetailConsole({
   const [detail, setDetail] = useState<TrackingDetail | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
   const [actionBusy, setActionBusy] = useState(false);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [reason, setReason] = useState("");
   const [adjustUntil, setAdjustUntil] = useState("");
   const abortRef = useRef<AbortController | null>(null);
@@ -212,13 +213,12 @@ export function AdminGiftInstanceDetailConsole({
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
     if (!moneyGuard.guard()) return;
     if (actionBusy || !reason.trim()) {
-      setActionError(
+      toast.error(
         safeT("gift_ops_corrective_reason_required")
       );
       return;
     }
     setActionBusy(true);
-    setActionError(null);
     try {
       const body: Record<string, unknown> = { action, reason: reason.trim() };
       if (action === "adjust_validity") {
@@ -236,7 +236,7 @@ export function AdminGiftInstanceDetailConsole({
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         /** 원시 오류 코드 대신 운영 문구 (DEF-47 계열) */
-        setActionError(
+        toast.error(
           adminOperatorErrorMessage(res.status === 403 ? "forbidden" : json.error || null, language !== "en")
         );
         return;
@@ -245,7 +245,7 @@ export function AdminGiftInstanceDetailConsole({
       setAdjustUntil("");
       await load();
     } catch {
-      setActionError(adminOperatorErrorMessage("network_error", language !== "en"));
+      toast.error(adminOperatorErrorMessage("network_error", language !== "en"));
     } finally {
       setActionBusy(false);
     }
@@ -542,7 +542,6 @@ export function AdminGiftInstanceDetailConsole({
             onChange={(e) => setAdjustUntil(e.target.value)}
           />
         </label>
-        {actionError ? <p className="text-sm text-sam-danger">{actionError}</p> : null}
         <div className="flex flex-wrap gap-2">
           <AdminActionButton
             type="button"

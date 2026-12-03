@@ -5,6 +5,7 @@
  * 목록 + 고른 기간(부과일 기준 · 정산 원장과 같은 기간 칩 · 기본 이번 달)의 다섯 숫자.
  * 숫자는 DB `store_fee_relief_summary` 결과 그대로 — 화면은 계산하지 않는다.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -83,7 +84,7 @@ export function AdminFeeReliefTab({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   /**
    * 최종 감사 0-2·0-3: 상태 칩 = 주소 `?status=active` (재감사 B-1 대시보드 「진행 중」 링크). 주소가 바뀌면 따라가고
    * (사이드바로 다시 들어오면 「전체」), 칩을 누르면 주소를 바꾼다. 거름·금액 칸 합계는 서버가 한다.
@@ -176,10 +177,7 @@ export function AdminFeeReliefTab({
           variant="primary"
           disabled={!writable}
           title={writable ? undefined : t("admin_fee_relief_super_admin_only")}
-          onClick={() => {
-            setNotice(null);
-            setCreateOpen(true);
-          }}
+          onClick={() => setCreateOpen(true)}
         >
           {t("admin_fee_relief_create_cta")}
         </AdminActionButton>
@@ -188,11 +186,6 @@ export function AdminFeeReliefTab({
       {data?.migrationApplied === false ? (
         <p className="rounded-ui-rect bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg" role="status">
           {t("fee_relief_err_migration_missing")}
-        </p>
-      ) : null}
-      {notice ? (
-        <p className="rounded-ui-rect bg-sam-success-soft px-3 py-2 sam-text-helper text-sam-success" role="status">
-          {notice}
         </p>
       ) : null}
 
@@ -322,7 +315,7 @@ export function AdminFeeReliefTab({
           onClose={() => setCreateOpen(false)}
           onCreated={() => {
             setCreateOpen(false);
-            setNotice(t("admin_fee_relief_created"));
+            toast.success(t("admin_fee_relief_created"));
             void load();
           }}
         />

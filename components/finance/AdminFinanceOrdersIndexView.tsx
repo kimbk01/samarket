@@ -5,6 +5,7 @@
  * 주문번호 또는 주문 ID 로 찾는다(정확히 일치 — `GET /api/admin/store-orders/resolve`). 매장은 이름으로 골라 좁힌다.
  * 같은 번호가 여러 매장이면 목록에서 고른다. 찾은 주문은 주문 ID 로 상세를 연다.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ export function AdminFinanceOrdersIndexView() {
   const [storeHits, setStoreHits] = useState<StoreHit[] | null>(null);
   const [storeBusy, setStoreBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [matches, setMatches] = useState<AdminOrderNoMatch[]>([]);
 
   const searchStores = async () => {
@@ -57,7 +58,6 @@ export function AdminFinanceOrdersIndexView() {
     const key = orderKey.trim();
     if (!key) return;
     setBusy(true);
-    setMessage(null);
     setMatches([]);
     try {
       const params = new URLSearchParams({ order_no: key });
@@ -65,7 +65,7 @@ export function AdminFinanceOrdersIndexView() {
       const res = await fetch(`/api/admin/store-orders/resolve?${params.toString()}`, { credentials: "include", cache: "no-store" });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; matches?: AdminOrderNoMatch[] };
       if (!res.ok || !j.ok) {
-        setMessage(t("admin_finance_could_not_load_order_finance"));
+        toast.error(t("admin_finance_could_not_load_order_finance"));
         return;
       }
       const found = Array.isArray(j.matches) ? j.matches : [];
@@ -74,13 +74,13 @@ export function AdminFinanceOrdersIndexView() {
         return;
       }
       if (found.length === 0) {
-        setMessage(t("admin_dv2_orders_fin_order_not_found"));
+        toast.info(t("admin_dv2_orders_fin_order_not_found"));
         return;
       }
       setMatches(found);
-      setMessage(t("admin_dv2_orders_fin_order_ambiguous", { count: found.length }));
+      toast.info(t("admin_dv2_orders_fin_order_ambiguous", { count: found.length }));
     } catch {
-      setMessage(t("admin_finance_could_not_load_order_finance"));
+      toast.error(t("admin_finance_could_not_load_order_finance"));
     } finally {
       setBusy(false);
     }
@@ -117,7 +117,6 @@ export function AdminFinanceOrdersIndexView() {
               onClick={() => {
                 setStore(null);
                 setMatches([]);
-                setMessage(null);
               }}
             >
               {t("admin_dv2_orders_fin_store_clear")}
@@ -161,7 +160,6 @@ export function AdminFinanceOrdersIndexView() {
                       setStoreHits(null);
                       setStoreQuery("");
                       setMatches([]);
-                      setMessage(null);
                     }}
                   >
                     {String(h.store_name ?? "").trim() || formatAdminShortId(h.id)}
@@ -174,11 +172,6 @@ export function AdminFinanceOrdersIndexView() {
         <p className="sam-text-helper text-sam-muted">{t("admin_dv2_orders_fin_store_hint")}</p>
       </div>
 
-      {message ? (
-        <p className="rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg" role="status">
-          {message}
-        </p>
-      ) : null}
       {matches.length > 1 ? (
         <ul className="divide-y divide-sam-border rounded-ui-rect border border-sam-border bg-sam-surface" data-admin-finance-orders-matches="1">
           {matches.map((m) => (

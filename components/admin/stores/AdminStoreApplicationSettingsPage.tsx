@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -54,8 +55,9 @@ export function AdminStoreApplicationSettingsPage() {
   /** 탭 전환 시 언마운트하지 않고 hidden — 업종 목록·선택·썸네일 유지 */
   const [storesPanelMounted, setStoresPanelMounted] = useState(activeMenu === "stores");
 
-  const [msg, setMsg] = useState<string | null>(null);
-  const msgTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const toast = useAdminToast();
+  /** 저장 결과가 나올 때마다 감사 기록 패널을 다시 읽는다 (DEF-40). */
+  const [auditRefreshToken, setAuditRefreshToken] = useState(0);
   const [riderLocationEnabled, setRiderLocationEnabled] = useState(false);
   const [riderLocationLoading, setRiderLocationLoading] = useState(false);
   const [deliverySettingsReady, setDeliverySettingsReady] = useState(false);
@@ -75,24 +77,17 @@ export function AdminStoreApplicationSettingsPage() {
     [rideTimeSourceDraft, rideTimeSourceSaved]
   );
 
-  const showMessage = useCallback((text: string) => {
-    if (msgTimerRef.current != null) clearTimeout(msgTimerRef.current);
-    setMsg(text);
-    msgTimerRef.current = setTimeout(() => {
-      msgTimerRef.current = null;
-      setMsg(null);
-    }, 4000);
-  }, []);
+  const showMessage = useCallback(
+    (text: string) => {
+      toast.success(text);
+      setAuditRefreshToken((n) => n + 1);
+    },
+    [toast]
+  );
 
   useEffect(() => {
     if (activeMenu === "stores") setStoresPanelMounted(true);
   }, [activeMenu]);
-
-  useEffect(() => {
-    return () => {
-      if (msgTimerRef.current != null) clearTimeout(msgTimerRef.current);
-    };
-  }, []);
 
   const loadRiderLocationSetting = useCallback(async () => {
     setRiderLocationLoading(true);
@@ -285,12 +280,6 @@ export function AdminStoreApplicationSettingsPage() {
         descriptionKey={activeMenu === "alerts" ? "admin_stores_app_alerts_page_desc" : undefined}
       />
 
-      {msg ? (
-        <p className="mt-4 rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 sam-text-body-secondary text-sam-success">
-          {msg}
-        </p>
-      ) : null}
-
       {activeMenu === "alerts" ? (
         <>
           <section className="mt-6 rounded-ui-rect border border-sam-border bg-sam-surface p-4 shadow-sm">
@@ -345,7 +334,7 @@ export function AdminStoreApplicationSettingsPage() {
           <AdminStoreTaxonomyManager onMessage={showMessage} focus={activeMenu === "stores" ? taxonomyFocus : null} />
           {/* DEF-40: 업종 추가·수정·숨김 감사 기록 */}
           <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4">
-            <AdminConfigAuditHistoryPanel scope="taxonomy" limit={20} refreshToken={msg ? 1 : 0} />
+            <AdminConfigAuditHistoryPanel scope="taxonomy" limit={20} refreshToken={auditRefreshToken} />
           </section>
         </div>
       ) : null}

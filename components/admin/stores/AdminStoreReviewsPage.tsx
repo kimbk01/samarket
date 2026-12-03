@@ -1,5 +1,6 @@
 "use client";
 
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminServerErrorCode } from "@/lib/admin/operator-ux/admin-server-error-code";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -99,7 +100,7 @@ export function AdminStoreReviewsPage() {
   async function setStatus(id: string, status: "visible" | "hidden") {
     const hiding = status === "hidden";
     const confirmed = await confirmAdminAction({
-      level: hiding ? "L2" : "L1",
+      level: adminActionLevel(hiding ? "sanction" : "resume"),
       ko,
       title: hiding
         ? t("admin_stores_hide_this_review")
