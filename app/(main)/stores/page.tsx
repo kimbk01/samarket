@@ -5,6 +5,7 @@ import { DeliveryTheme } from "@/lib/design/delivery-theme";
 import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
 import { safeTranslate } from "@/lib/i18n/safe-translate";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 
 export async function generateMetadata(): Promise<Metadata> {
   const h = await headers();
@@ -14,8 +15,10 @@ export async function generateMetadata(): Promise<Metadata> {
     acceptLanguage: h.get("accept-language"),
   });
   return {
-    title: safeTranslate(lang, "store_dipick_meta_title"),
+    title: safeTranslate(lang, "seo_page_stores_title"),
     description: safeTranslate(lang, "store_stores_page_meta_description"),
+    /** 검색 대표 주소 (검색 감사 F4) */
+    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}/stores` },
   };
 }
 

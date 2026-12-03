@@ -6,6 +6,7 @@ import { APP_LANGUAGE_COOKIE } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { safeTranslate } from "@/lib/i18n/safe-translate";
+import { APP_PRODUCT_DISPLAY_NAME } from "@/lib/brand/app-display-name";
 import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 
 /**
@@ -18,10 +19,16 @@ export async function buildSeoListPageMetadata(titleKey: MessageKey, path: strin
     cookieValue: jar.get(APP_LANGUAGE_COOKIE)?.value ?? null,
     acceptLanguage: h.get("accept-language"),
   });
+  const title = safeTranslate(lang, titleKey);
+  const description = safeTranslate(lang, "seo_page_default_desc");
+  const url = `${DIBAY_PUBLIC_WEB_ORIGIN}${path}`;
   return {
-    title: safeTranslate(lang, titleKey),
-    description: safeTranslate(lang, "seo_page_default_desc"),
+    title,
+    description,
+    /** 공유 미리보기도 같은 제목·설명·주소 — 루트 기본값(「dibaY marketplace」)을 덮는다 (검색 감사 F4) */
+    openGraph: { type: "website", siteName: APP_PRODUCT_DISPLAY_NAME, title, description, url },
+    twitter: { card: "summary", title, description },
     /** 검색 대표 주소 — 옛 운영 주소로 열려도 구글은 dibay.app 으로 색인 (도메인 연결 1단계) */
-    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${path}` },
+    alternates: { canonical: url },
   };
 }

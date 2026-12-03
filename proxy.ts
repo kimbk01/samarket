@@ -1,3 +1,4 @@
+import { SEO_ROUTE_LANG_HEADER, seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient } from "@supabase/ssr";
 import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
@@ -225,6 +226,17 @@ export async function proxy(request: NextRequest) {
     /^\/(?:icon|apple-icon|opengraph-image|twitter-image)$/i.test(pathname)
   ) {
     return NextResponse.next();
+  }
+
+  /**
+   * 검색 키워드 화면 `/ko/…`·`/en/…` — 주소 언어를 요청 헤더로 넘겨 루트 레이아웃 `<html lang>` 에 쓴다(검색 감사 F5).
+   * 공개 화면이라 아래 공개 경로와 같은 응답(세션 갱신 없음) — 헤더만 추가.
+   */
+  const seoRouteLang = seoLandingRouteLanguage(pathname);
+  if (seoRouteLang) {
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set(SEO_ROUTE_LANG_HEADER, seoRouteLang);
+    return preventAuthPageCache(NextResponse.next({ request: { headers: requestHeaders } }));
   }
 
   if (shouldAllowUnauthenticatedHtmlRequest(pathname)) {

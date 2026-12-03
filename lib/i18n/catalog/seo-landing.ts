@@ -56,6 +56,8 @@ export const seoLandingMessages = {
     seo_page_market_title: `필리핀 중고거래 마켓 | ${APP}`,
     seo_page_default_desc: "디바이(dibaY) — 필리핀에 사는 한국인을 위한 교민 커뮤니티·중고거래·한국식당 배달·메신저 앱",
     seo_post_title_suffix: `필리핀 교민 라운지 ${APP}`,
+    seo_page_download_title: `디바이 ${APP} 앱 무료 받기`,
+    seo_page_stores_title: `${B.DIPICK} 매장 주문·배달 | ${APP}`,
 
     seo_travel_title: `필리핀 여행 · 세부·마닐라 여행 정보 | ${APP}`,
     seo_travel_desc: "세부 여행·마닐라 여행·보라카이·클락·앙헬레스 여행과 필리핀 스쿠버다이빙 정보를 교민이 직접 올려요.",
@@ -141,6 +143,8 @@ export const seoLandingMessages = {
     seo_page_market_title: `Buy & sell in the Philippines | ${APP}`,
     seo_page_default_desc: "Buy and sell, free chat and video calls, Korean food delivery and community in the Philippines",
     seo_post_title_suffix: `Korean community in the Philippines ${APP}`,
+    seo_page_download_title: `Get the ${APP} app for free`,
+    seo_page_stores_title: `${B.DIPICK} store orders & delivery | ${APP}`,
 
     seo_travel_title: `Philippines travel: Cebu, Manila | ${APP}`,
     seo_travel_desc: "Cebu, Manila, Boracay, Clark and Angeles travel tips and scuba diving, posted by Koreans living here.",

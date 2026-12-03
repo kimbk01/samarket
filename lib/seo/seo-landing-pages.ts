@@ -112,6 +112,15 @@ export function seoLandingPath(lang: SeoLandingLanguage, slug: SeoLandingSlug): 
   return `/${lang}/${slug}`;
 }
 
+/** proxy → 루트 레이아웃: 키워드 화면 주소 언어(`<html lang>`) — 검색 감사 F5 */
+export const SEO_ROUTE_LANG_HEADER = "x-dibay-route-lang" as const;
+
+/** 등록된 키워드 화면이면 주소 언어, 아니면 null */
+export function seoLandingRouteLanguage(pathname: string): SeoLandingLanguage | null {
+  const m = /^\/(ko|en)\/([a-z0-9-]+)\/?$/.exec(pathname);
+  return m && isSeoLandingSlug(m[2]) ? (m[1] as SeoLandingLanguage) : null;
+}
+
 /** 공개 접근 정책(`guest-browse-access-policy`)용 — 등록된 키워드 화면 주소만 true */
 export function isSeoLandingPath(pathname: string): boolean {
   const m = /^\/(ko|en)\/([a-z0-9-]+)\/?$/.exec(pathname);

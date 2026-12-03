@@ -6,7 +6,7 @@ import {
   buildCommunityPostExcerpt,
   resolveCommunityPostShareOgImageUrl,
 } from "./community-share-payload";
-import { buildCommunityPostCanonicalUrl, resolveCommunityShareSiteOrigin } from "./community-share-url";
+import { resolveCommunityShareSiteOrigin } from "./community-share-url";
 import { communityAuthorDisplayName } from "@/lib/community/community-author-display";
 
 export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): Metadata {
@@ -15,7 +15,8 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
   const description =
     buildCommunityPostExcerpt(post, 160) ||
     `${communityAuthorDisplayName(post.author_name, "")} · DIBAY`;
-  const url = buildCommunityPostCanonicalUrl(post.id);
+  /** 검색 정규 주소 = og:url (검색 감사 F3) — 공유 버튼 링크(옛 주소+UTM, `buildCommunityPostCanonicalUrl`)는 공유 시트가 따로 만든다 */
+  const url = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);
   const images = [resolveCommunityPostShareOgImageUrl(post, origin)];
 
   return {
@@ -35,10 +36,7 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
       description,
       images,
     },
-    /**
-     * 검색 정규 주소 = UTM 없는 글 주소 (구글 상위 노출 1단계 · 독립 감사 2026-12-03) — 사이트맵 주소와 같아야 색인된다.
-     * 공유 링크·OG url 은 UTM 그대로(`buildCommunityPostCanonicalUrl`).
-     */
-    alternates: { canonical: buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id) },
+    /** 검색 정규 주소 = UTM 없는 dibay.app 글 주소 — 사이트맵·og:url 과 같다 (검색 감사 F3) */
+    alternates: { canonical: url },
   };
 }
