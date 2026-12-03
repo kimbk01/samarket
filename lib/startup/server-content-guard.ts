@@ -25,12 +25,17 @@ export function partialLoadNoticeLang(htmlLang: string | null | undefined): "ko"
  * 기존 자동 새로고침 회복을 쓴다(재감사 2: 회원이 웹에서 이동하다 깨진 채로 남지 않게). 구글 렌더러는 누르지 않는다.
  */
 let userInteracted = false;
-if (typeof window !== "undefined") {
-  const mark = () => {
-    userInteracted = true;
-  };
-  for (const type of ["pointerdown", "keydown", "touchstart"]) {
-    window.addEventListener(type, mark, { capture: true, passive: true, once: true });
+/** 모듈을 불러올 때 1회 — 시험·특수 환경에서 window 가 일반 객체일 수 있어 함수 여부를 본다(실패해도 판정만 보수적으로) */
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  try {
+    const mark = () => {
+      userInteracted = true;
+    };
+    for (const type of ["pointerdown", "keydown", "touchstart"]) {
+      window.addEventListener(type, mark, { capture: true, passive: true, once: true });
+    }
+  } catch {
+    /* 등록 실패 — 누름 판정 없이 진행 */
   }
 }
 
