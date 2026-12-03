@@ -101,20 +101,22 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
 
   /**
    * 즉시 교체 때 스크롤 — 보관 화면은 그 탭 마지막 위치(P2), 뼈대는 맨 위. 경로 확정 뒤 `AppScrollMemory` 가 같은 규칙으로
-   * 다시 확인한다(같은 값이라 움직이지 않음). 이동 중에는 `AppScrollMemory` 가 저장하지 않는다(이전 화면 키 오염 방지).
+   * 다시 확인한다 — 맨 위로는 그 사이 스크롤이 움직이지 않았으면 다시 쓰지 않는다(강제 계산 방지). 이동 중에는 `AppScrollMemory` 가 저장하지 않는다(이전 화면 키 오염 방지).
    */
   const scrollShowingId = showingTarget && showingHub != null && showingHub !== hubId ? showingTarget.id : null;
   const scrollShowingRetained =
     showingHub != null && HUB_RETENTION_HUB_IDS.has(showingHub) && state.entries.some((e) => e.id === showingHub);
   useLayoutEffect(() => {
     if (scrollShowingId == null || !showingTarget) return;
+    /** 이 맨 위로가 어느 주소를 위한 것인지 남긴다 — 경로 확정 때 `AppScrollMemory` 가 다시 쓰지 않게(감사 2026-12-03 §5 P1) */
+    const targetKey = appScrollKey(showingTarget.path, showingTarget.search);
     if (!scrollShowingRetained) {
-      scrollAppToTop();
+      scrollAppToTop({ forKey: targetKey });
       return;
     }
-    const snap = readAppScroll(appScrollKey(showingTarget.path, showingTarget.search));
+    const snap = readAppScroll(targetKey);
     if (!snap || snap.y <= 0) {
-      scrollAppToTop();
+      scrollAppToTop({ forKey: targetKey });
       return;
     }
     return restoreAppScroll(snap);
