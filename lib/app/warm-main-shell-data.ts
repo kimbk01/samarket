@@ -1,5 +1,5 @@
 /**
- * `/market` 첫 페인트 직후 — 하단 탭·내 매장 목록·거래 건수·거래 채팅 목록 캐시를 예열.
+ * `/market` 첫 페인트 직후 — 하단 탭·내 매장 목록 캐시를 예열(거래 건수·거래 채팅 목록은 쓰는 화면이 열 때).
  * 홈 피드 첫 페이지는 RSC + `HomeProductList` 의 `primeHomePostsCache` 가 담당 — 여기서 `/api/philife/posts` 를
  * 다시 예열하면 idle 타이밍에 중복 네트워크가 나기 쉬워 제외함.
  *
@@ -10,14 +10,11 @@
  * - On TTL peek hit or after fetch: project OwnerLite from the same rows (no second freshness authority)
  */
 import { fetchMainBottomNavDeduped } from "@/lib/app/fetch-main-bottom-nav-deduped";
-import { getCurrentUserIdForDb } from "@/lib/auth/get-current-user";
-import { warmTradeChatRoomsClient } from "@/lib/chats/warm-trade-chat-rooms-client";
 import {
   fetchMeStoresListDeduped,
   parseStoreRowsFromMeStoresJson,
   peekMeStoresListClientCache,
 } from "@/lib/me/fetch-me-stores-deduped";
-import { fetchTradeHistoryCounts } from "@/lib/mypage/trade-history-client";
 import { seedOwnerLiteStoreFromStores } from "@/lib/stores/owner-lite-external-store";
 import {
   cancelScheduledWhenBrowserIdle,
@@ -59,19 +56,10 @@ export function warmMainShellData(): () => void {
     warmMeStoresListAndProjectOwnerLite();
     void fetchMainBottomNavDeduped().catch(() => {});
 
-    void (async () => {
-      try {
-        const uid = await getCurrentUserIdForDb();
-        if (!uid) return;
-        await Promise.all([
-          fetchTradeHistoryCounts(uid),
-          /** 거래 탭·FAB에서 「거래 채팅」 선택 시 첫 페인트 전에 목록이 이미 캐시·single-flight 되도록 */
-          warmTradeChatRoomsClient(),
-        ]);
-      } catch {
-        /* ignore */
-      }
-    })();
+    /**
+     * 거래 건수·거래 채팅 목록 예열은 뺐다 — 마켓 화면에는 둘 다 안 보이고, 쓰는 화면(내정보 거래 내역·거래 버튼 메뉴)이 열 때 받는다
+     * (거래 버튼 메뉴는 열 때 `warmTradeChatRoomsClient`). 마켓에 들어갈 때마다 요청 2건(감사 `lounge-entry-full-audit` §2 B5).
+     */
   }, 1100);
 
   const cancelIdle = () => {

@@ -96,11 +96,6 @@ import { TradeMarketPullRefreshRegister } from "@/components/trade/TradeMarketPu
 import { resolveTradeMarketPullRefreshRouteKey } from "@/lib/trade/trade-market-pull-refresh-surface";
 import type { DibayPtrOutcome } from "@/lib/ui/ptr/dibay-ptr-ssot";
 import { TradeListErrorState } from "@/components/trade/TradeListErrorState";
-import {
-  cancelScheduledWhenBrowserIdle,
-  isConstrainedNetwork,
-  scheduleWhenBrowserIdle,
-} from "@/lib/ui/network-policy";
 import { Fragment } from "react";
 import { FeedAdBannerCarousel } from "@/components/ads/FeedAdBannerCarousel";
 import { EventPromotionHeroBanner } from "@/components/platform-events/EventPromotionHeroBanner";
@@ -130,7 +125,6 @@ function normalizeTradeStateFromQuery(raw: string | null): HomeTradeStateFilter 
   return parseMarketplacePublicTradeState(raw);
 }
 
-const INITIAL_VISIBLE_CARD_COUNT = MARKETPLACE_LIST_CLIENT_PAGE_SIZE;
 /** 첫 그리기 줄 수 — 처음 보이는 줄(폰 세로 약 2.5줄 · 태블릿 가로 약 1.5줄) + 1줄 (감사 §8 P5-1) */
 const FIRST_PAINT_CARD_ROWS = 3;
 
@@ -356,7 +350,7 @@ export function HomeProductList({
   const [pendingNewCount, setPendingNewCount] = useState(0);
   const lastLoadedAtRef = useRef(0);
   /** 캐시 부트 직후 새 글 확인을 부르기 위한 참조(아래 `refreshSilent` 를 가리킨다) */
-  const refreshSilentRef = useRef<(() => Promise<void>) | null>(null);
+  const refreshSilentRef = useRef<(() => Promise<boolean>) | null>(null);
   const latestRequestIdRef = useRef(0);
   const silentRequestIdRef = useRef(0);
   const listMountedRef = useRef(true);
@@ -366,7 +360,7 @@ export function HomeProductList({
   const guestSeedPreviewShownRef = useRef(false);
   /** 글 등록 직후 `router.refresh()` 등으로 RSC 시드가 늦게 와도, 클라 `load()` 결과를 덮어쓰지 않게 함 */
   const allowRscHomeListSeedRef = useRef(true);
-  /** 시드·세션·메모리 캐시 — 첫 페인트는 INITIAL_VISIBLE_CARD_COUNT 까지만, 더보기로 펼침 */
+  /** 시드·세션·메모리 캐시 — 첫 페인트는 한 쪽(MARKETPLACE_LIST_CLIENT_PAGE_SIZE)까지만, 더보기로 펼침 */
   const listMeasureRef = useRef<HTMLUListElement | null>(null);
   const listFeedEpochRef = useRef(0);
   const [listPaginationEpoch, setListPaginationEpoch] = useState(0);
@@ -725,8 +719,12 @@ export function HomeProductList({
        */
       lastLoadedAtRef.current = Date.now() - MIN_SILENT_REFRESH_GAP_MS;
       /** LIST-01: 메모리·session·local(최대 24h) 캐시 시드 — 그 사이 숨김·판매된 글을 맞춘다 */
-      queueMicrotask(() => void reconcileVisibleRowsWithServer());
-      queueMicrotask(() => void refreshSilentRef.current?.());
+      /** 새 글 확인(조용한 새로 받기)이 끝에 판매 상태도 확인한다 — 그 확인을 못 했을 때만 따로(감사 B3: 판매 상태 확인 2번) */
+      queueMicrotask(() => {
+        void Promise.resolve(refreshSilentRef.current?.()).then((reconciled) => {
+          if (!reconciled) void reconcileVisibleRowsWithServer();
+        });
+      });
       return;
     }
 
@@ -744,8 +742,12 @@ export function HomeProductList({
        * (2026-10-28 실기: 앱을 다시 켜도 새 글이 당겨서 새로고침 전까지 안 보임). 조용한 재조회 간격 제한을 이 한 번만 푼다.
        */
       lastLoadedAtRef.current = Date.now() - MIN_SILENT_REFRESH_GAP_MS;
-      queueMicrotask(() => void reconcileVisibleRowsWithServer());
-      queueMicrotask(() => void refreshSilentRef.current?.());
+      /** 새 글 확인(조용한 새로 받기)이 끝에 판매 상태도 확인한다 — 그 확인을 못 했을 때만 따로(감사 B3: 판매 상태 확인 2번) */
+      queueMicrotask(() => {
+        void Promise.resolve(refreshSilentRef.current?.()).then((reconciled) => {
+          if (!reconciled) void reconcileVisibleRowsWithServer();
+        });
+      });
       return;
     }
 
@@ -804,22 +806,11 @@ export function HomeProductList({
   }, [load]);
 
   /**
-   * 리스트→상세 체감: 상단 카드 `/post/:id` idle prefetch (제거 시 회귀).
-   * `.cursor/rules/trade-post-detail-chat-hot-path.mdc`
+   * 리스트→상세 미리받기 = 카드 링크(화면에 보이는 카드, 본문까지)와 누르기 시작(`PostCard` 누름 미리받기, 본문까지)만.
+   * 예전 한가할 때 상단 16개 일괄 `router.prefetch` 는 `/post/[id]` 에 로딩 경계가 없어 11개가 **데이터 없이 경로만** 받았다
+   * (실측 2026-12-03, 감사 `lounge-entry-full-audit` §2 B1·§3 2단계) — 계약 `.cursor/rules/trade-post-detail-chat-hot-path.mdc` §4 갱신.
    */
-  useEffect(() => {
-    if (posts.length === 0) return;
-    if (isConstrainedNetwork()) return;
-    if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
-    const idleId = scheduleWhenBrowserIdle(() => {
-      const cap = Math.min(INITIAL_VISIBLE_CARD_COUNT, posts.length);
-      for (let i = 0; i < cap; i++) {
-        const pid = posts[i]?.id?.trim();
-        if (pid) void router.prefetch(`/post/${encodeURIComponent(pid)}`);
-      }
-    }, 480);
-    return () => cancelScheduledWhenBrowserIdle(idleId);
-  }, [posts, router]);
+
 
   const listPagination = useTradeChatListClientPagination({
     items: posts,
@@ -1014,37 +1005,38 @@ export function HomeProductList({
    * CUT H: silent fetch must not apply incoming order (auto unshift).
    * Pending N = unseen incoming ids. PTR / cache-bust `load()` still applies page-1.
    */
-  const refreshSilent = useCallback(async () => {
-    if (locationInvalid || locationUnset) return;
+  /** 반환 = 보이는 글 판매 상태 확인(`reconcileVisibleRowsWithServer`)을 했는지 — 저장본 첫 그림이 확인을 두 번 하지 않게(감사 B3) */
+  const refreshSilent = useCallback(async (): Promise<boolean> => {
+    if (locationInvalid || locationUnset) return false;
     /**
      * 오류 화면·읽는 중에는 돌지 않는다 — 오류 회복은 `useRetryOnReconnect` 의 `load()`(1쪽 + 다음 쪽 정보)가 맡는다.
      * 예전: 조용한 갱신이 성공해도 오류 화면이 남음(기기 재현 12-03 11:05) · 이 경로로 회복하면 무한 스크롤 정보가 비어 2쪽을 못 받음(재감사 N3)
      * · 복귀 때 다시 시도와 겹쳐 목록 요청 2건(재감사 F7).
      */
-    if (listStateRef.current === "error" || listStateRef.current === "loading") return;
-    if (q) return;
+    if (listStateRef.current === "error" || listStateRef.current === "loading") return false;
+    if (q) return false;
     if (Date.now() - lastLoadedAtRef.current < MIN_SILENT_REFRESH_GAP_MS) {
       /** 설계 §1-3: 새 글 확인은 30초 간격이지만, 보이는 글의 숨김·삭제 확인은 복귀할 때마다 한다 */
       void reconcileVisibleRowsWithServer();
-      return;
+      return true;
     }
     const requestId = ++silentRequestIdRef.current;
     const refreshIdentity = silentRefreshIdentityRef.current;
     if (browseIdentityPrevRef.current !== refreshIdentity) {
-      return;
+      return false;
     }
     try {
       /** 거래 C L-5: 새 글 확인은 클라이언트·HTTP 캐시를 거치지 않는다 */
       const res = await getPostsForHome({ ...homePostListOptions, bypassClientCache: true });
-      if (!listMountedRef.current || requestId !== silentRequestIdRef.current) return;
-      if (browseIdentityPrevRef.current !== refreshIdentity) return;
+      if (!listMountedRef.current || requestId !== silentRequestIdRef.current) return false;
+      if (browseIdentityPrevRef.current !== refreshIdentity) return false;
       /**
        * 실패를 빈 목록으로 오인하지 않음 (감사 resume-network-recovery-2026-12-03 §3-2) — 목록·시각을 건드리지 않아야
        * 다음 복귀에서 다시 확인한다(예전: 실패해도 시각을 찍어 30초 동안 조용한 갱신을 막음).
        */
-      if (res.failed) return;
+      if (res.failed) return false;
       /** 받는 동안 오류 화면이 됐으면(다른 읽기 실패) 결과를 버린다 — 회복은 load 가 맡는다 */
-      if ((listStateRef.current as ListState) === "error") return;
+      if ((listStateRef.current as ListState) === "error") return false;
       const current = postsRef.current;
       if (current.length === 0) {
         setPosts((prev) => patchHomeTradePostsRows(prev, res.posts));
@@ -1057,9 +1049,10 @@ export function HomeProductList({
       lastLoadedAtRef.current = Date.now();
       /** LIST-01: 1쪽 결과로는 숨김·삭제를 알 수 없다(2쪽일 수 있음) — 표시 중인 id 를 직접 확인 */
       void reconcileVisibleRowsWithServer();
+      return true;
     } catch {
-      if (!listMountedRef.current || requestId !== silentRequestIdRef.current) return;
       /* 기존 목록 유지 */
+      return false;
     }
   }, [homePostListOptions, locationInvalid, locationUnset, q, reconcileVisibleRowsWithServer]);
   useLayoutEffect(() => {

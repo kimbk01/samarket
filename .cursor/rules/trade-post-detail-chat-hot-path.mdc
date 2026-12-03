@@ -52,7 +52,10 @@ alwaysApply: false
 
 ## 4) 목록 → 상세 prefetch
 
-- **홈:** `HomeProductList` 상단 카드 idle `router.prefetch(/post/:id)` 는 리스트→상세 체감용 — 함부로 제거하지 말 것
+- **홈 (Owner 「다음 이어 가라」 2026-12-04 · 감사 `docs/audit/lounge-entry-full-audit-2026-12-03.md` §2 B1·§3 2단계):** 리스트→상세 미리받기 =
+  `PostCard` 카드 링크 `prefetch`(화면에 보이는 카드, 본문까지) + 누르기 시작·포인터 진입·포커스 때 그 글 1개 `router.prefetch(href, { kind: "full" })`.
+  예전 `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 는 **제거** — `/post/[id]` 에 로딩 경계가 없어 기본(AUTO) 미리받기는 11/16 이 데이터 없이 경로만 받았다(실측 12-03).
+  카드 링크·누름 미리받기는 함부로 제거하지 말 것.
 - **카테고리:** `PostListByCategory` 상단 10개 prefetch 유지
 
 ## 5) 메신저 방 하단 탭

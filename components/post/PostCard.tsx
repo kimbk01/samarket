@@ -162,6 +162,15 @@ interface PostCardProps {
   showcase?: { onOpen: () => void };
 }
 
+/**
+ * 누르기 시작한 카드 1개만 상세 **본문까지** 미리 받는다(`kind: "full"`). 기본 `router.prefetch` 는 `/post/[id]` 에 로딩 경계가 없어
+ * 경로 정보만 받았다(감사 `lounge-entry-full-audit` §2 B1). 이미 받아 둔 주소면 캐시에서 끝난다.
+ */
+const POST_DETAIL_PREFETCH_FULL = { kind: "full" } as unknown as Parameters<ReturnType<typeof useRouter>["prefetch"]>[1];
+function prefetchTradePostDetailFull(router: ReturnType<typeof useRouter>, href: string): void {
+  void router.prefetch(href, POST_DETAIL_PREFETCH_FULL);
+}
+
 export const PostCard = memo(function PostCard({
   post,
   skinKey,
@@ -412,16 +421,16 @@ export const PostCard = memo(function PostCard({
         onPointerDown={() => {
           if (showcase) return;
           prefetchTradePostDetailHeroImage(thumbnailUrl);
-          void router.prefetch(detailHref);
+          prefetchTradePostDetailFull(router, detailHref);
         }}
         onPointerEnter={() => {
           if (showcase) return;
           prefetchTradePostDetailHeroImage(thumbnailUrl);
-          void router.prefetch(detailHref);
+          prefetchTradePostDetailFull(router, detailHref);
         }}
         onFocus={() => {
           if (showcase) return;
-          void router.prefetch(detailHref);
+          prefetchTradePostDetailFull(router, detailHref);
         }}
         onClick={(e) => {
           if (suppressNextClickRef.current) {

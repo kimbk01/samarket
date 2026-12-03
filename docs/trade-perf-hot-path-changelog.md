@@ -367,3 +367,7 @@ run2: wave1/2/3 각 0–1ms, `[route-perf]` `badge_query_ms: 3`. run3 route JSON
 | 2026-10-27 | 상세→채팅 진입 | **CTA-02 첫 메시지:** 상세 「보내기」 문구를 sessionStorage(`trade-chat-first-message`, clientMessageId·5분) → compose 가 방 확정 후 기존 `Promise.all`(route·snapshot prefetch)과 **병렬** 1회 전송, 실패 시 방 입력 초안 복원. `openCreateTradeChat` 대기 없음(§3 유지). CTA-08: 문의 카드 슬롯을 가격·제목·위치 바로 아래로 | `PostDetailView`, `TradeDetailInlineChatCard`, `TradeChatComposeClient`, `trade-chat-first-message-client` | vitest ui-5-detail-hierarchy · 실기기 보내기 1회=메시지 1건 | 상세에서 방 생성 await·전송 직렬화 금지 |
 
 ---
+
+## 2026-12-04 — 홈 목록 → 상세 미리받기 정리 (감사 lounge-entry-full-audit §3 2단계)
+- `HomeProductList` 상단 16개 idle 일괄 `router.prefetch` 제거 — `/post/[id]` 로딩 경계 없음 → 기본 미리받기 11/16 이 경로만(데이터 없음).
+- `PostCard` 누름·포인터 진입·포커스 미리받기 = `kind: "full"`(본문까지). 카드 링크 화면 안 미리받기 유지.

@@ -220,6 +220,9 @@ function writeHomePostsSessionCache(cacheKey: string, data: GetPostsForHomeResul
   }
 }
 
+/** 기기에 남기는 목록 저장본 최대 개수(조건별 키) — 예전에는 상한이 없어 조건을 바꿀 때마다 쌓였다(감사 `lounge-entry-full-audit` §2 B8) */
+export const HOME_POSTS_LOCAL_MAX_KEYS = 12;
+
 function writeHomePostsLocalCache(cacheKey: string, data: GetPostsForHomeResult): void {
   if (!canUseLocalStorage()) return;
   try {
@@ -230,8 +233,31 @@ function writeHomePostsLocalCache(cacheKey: string, data: GetPostsForHomeResult)
         data,
       })
     );
+    pruneHomePostsLocalCache();
   } catch {
     /* quota/private mode */
+  }
+}
+
+/** 상한을 넘으면 만료 시각이 가장 이른(= 가장 오래 전에 쓴) 저장본부터 지운다. 만료 시각은 값 앞부분만 읽는다(전체 JSON 해석 없음). */
+function pruneHomePostsLocalCache(): void {
+  const st = window.localStorage;
+  const rows: { key: string; exp: number }[] = [];
+  for (let i = 0; i < st.length; i++) {
+    const key = st.key(i);
+    if (!key || !key.startsWith(HOME_POSTS_LOCAL_CACHE_KEY_PREFIX)) continue;
+    const head = (st.getItem(key) ?? "").slice(0, 40);
+    const m = head.match(/"expiresAt":(\d+)/);
+    rows.push({ key, exp: m ? Number(m[1]) : 0 });
+  }
+  if (rows.length <= HOME_POSTS_LOCAL_MAX_KEYS) return;
+  rows.sort((a, b) => a.exp - b.exp);
+  for (const r of rows.slice(0, rows.length - HOME_POSTS_LOCAL_MAX_KEYS)) {
+    try {
+      st.removeItem(r.key);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
