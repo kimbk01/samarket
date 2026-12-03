@@ -71,6 +71,34 @@ function host(): MarkerHost | null {
   return window as MarkerHost;
 }
 
+/**
+ * 진단 표시는 진단을 켤 때만 — 운영 기본 끔 (감사 2026-12-03 §5 P3).
+ * 예전에는 주소록·매장 사장 요약 조회마다 운영에서도 `console.info(JSON)`·sessionStorage 읽기·호출 위치 수집(Error stack)을 해
+ * 하단 탭 누름 처리 안에서 0.026초를 썼다(실측 22:47 PHT). 켜는 법은 런타임 진단과 같다:
+ * `sessionStorage.setItem("samarket:debug:runtime", "1")` 후 새로고침 · 또는 `NEXT_PUBLIC_MESSENGER_PERF_TRACE=1`.
+ * 한 번 읽은 값은 그 페이지 동안 그대로(조회마다 저장소를 읽지 않음).
+ */
+let markersEnabledCache: boolean | null = null;
+
+export function isMypageNetMarkersEnabled(): boolean {
+  if (markersEnabledCache != null) return markersEnabledCache;
+  let on = false;
+  try {
+    on =
+      (typeof window !== "undefined" && sessionStorage.getItem("samarket:debug:runtime") === "1") ||
+      (typeof process !== "undefined" && process.env.NEXT_PUBLIC_MESSENGER_PERF_TRACE === "1");
+  } catch {
+    on = false;
+  }
+  markersEnabledCache = on;
+  return on;
+}
+
+/** 시험 전용 */
+export function resetMypageNetMarkersEnabledForTests(value: boolean | null = null): void {
+  markersEnabledCache = value;
+}
+
 function ensureRouteGenerationHook(w: MarkerHost): void {
   if (typeof w[ROUTE_GEN_KEY] === "number") return;
   w[ROUTE_GEN_KEY] = 0;
@@ -106,7 +134,7 @@ function ensureRouteGenerationHook(w: MarkerHost): void {
 export function bumpMypageMountGeneration(): number {
   const w = host();
   if (!w) return 0;
-  ensureRouteGenerationHook(w);
+  if (isMypageNetMarkersEnabled()) ensureRouteGenerationHook(w);
   w[MYPAGE_MOUNT_GEN_KEY] = (w[MYPAGE_MOUNT_GEN_KEY] ?? 0) + 1;
   return w[MYPAGE_MOUNT_GEN_KEY]!;
 }
@@ -130,6 +158,7 @@ function hasSessionKey(key: string): boolean {
 }
 
 export function pushMypageNetMarker(partial: Omit<MypageNetMarker, "timestamp"> & { timestamp?: number }): void {
+  if (!isMypageNetMarkersEnabled()) return;
   const w = host();
   if (!w) return;
   ensureRouteGenerationHook(w);
@@ -165,6 +194,8 @@ export function pushMypageNetMarker(partial: Omit<MypageNetMarker, "timestamp"> 
 }
 
 export function captureCallerStack(maxFrames = 8): string {
+  /** 진단이 꺼져 있으면 호출 위치를 모으지 않는다(Error stack 생성 비용) */
+  if (!isMypageNetMarkersEnabled()) return "";
   try {
     const err = new Error("mypage-net-marker");
     const lines = String(err.stack || "")

@@ -364,15 +364,63 @@ export function restoreAppScroll(snap: AppScrollSnapshot): () => void {
   return stop;
 }
 
-/** 맨 위로 — 셸 본문과 자체 스크롤 상자 모두 */
-export function scrollAppToTop(): void {
+/**
+ * 맨 위로 — 셸 본문과 자체 스크롤 상자 모두.
+ * `forKey` = 이 맨 위로가 어느 화면 주소를 위한 것인지(하단 탭 누름 순간 `HubRetentionStack`).
+ * 같은 주소로 이동이 확정됐을 때 `scrollAppToTopUnlessAppliedForKey` 가 같은 일을 다시 하지 않게 한다 —
+ * 확정 직후 다시 쓰면 방금 붙은 화면 전체의 스타일·배치를 강제로 즉시 계산해 화면 이동이 멈췄다
+ * (실측 2026-12-03 22:45 PHT, `docs/audit/lounge-entry-full-audit-2026-12-03.md` §5 P1).
+ */
+export function scrollAppToTop(opts?: { forKey?: string }): void {
   const root = getAppScrollRoot();
   setRootScrollTop(root, 0);
   const main = getMainAppScrollRoot();
   if (main !== root) setMainAppScrollTop(0, { behavior: "auto", scrollRoot: main });
+  topAppliedForKey = opts?.forKey ?? null;
+  topAppliedRoots = topAppliedForKey ? [root, main] : null;
+  movedSinceTopApplied = false;
+  if (topAppliedForKey) installTopAppliedScrollWatch();
+}
+
+/** 누름 순간 맨 위로 맞춘 화면 주소 — 그 뒤 스크롤이 움직이지 않았으면 확정 때 다시 쓰지 않는다 */
+let topAppliedForKey: string | null = null;
+/** 그때 맨 위로 맞춘 상자(자체 상자·셸 본문) — 확정 뒤 스크롤 상자가 다르면(셸 모양이 바뀜) 건너뛰지 않는다(재감사) */
+let topAppliedRoots: [HTMLElement, HTMLElement] | null = null;
+let movedSinceTopApplied = false;
+let topAppliedWatchInstalled = false;
+
+function installTopAppliedScrollWatch(): void {
+  if (topAppliedWatchInstalled || typeof document === "undefined") return;
+  topAppliedWatchInstalled = true;
+  document.addEventListener(
+    "scroll",
+    (event) => {
+      if (topAppliedForKey == null || movedSinceTopApplied) return;
+      const t = event.target;
+      const el = t instanceof Element ? t : document.scrollingElement;
+      /** 맨 위로 쓴 것 자체가 내는 스크롤 사건(위치 0)은 움직임이 아니다 */
+      if (el && el.scrollTop > 0) movedSinceTopApplied = true;
+    },
+    { capture: true, passive: true }
+  );
+}
+
+/**
+ * 이동이 확정된 화면의 맨 위로 — 누름 순간 **같은 주소**로 이미 맨 위로 맞췄고 그 뒤 스크롤이 움직이지 않았으면 건너뛴다(1회).
+ * 그 밖에는 `scrollAppToTop()` 과 같다.
+ */
+export function scrollAppToTopUnlessAppliedForKey(key: string): void {
+  const applied = topAppliedForKey === key && !movedSinceTopApplied ? topAppliedRoots : null;
+  topAppliedForKey = null;
+  topAppliedRoots = null;
+  if (applied && getAppScrollRoot() === applied[0] && getMainAppScrollRoot() === applied[1]) return;
+  scrollAppToTop();
 }
 
 export function resetAppScrollMemoryForTests(): void {
   lastNotedVisit = null;
   pendingIntent = null;
+  topAppliedForKey = null;
+  topAppliedRoots = null;
+  movedSinceTopApplied = false;
 }

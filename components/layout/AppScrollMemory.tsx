@@ -13,7 +13,7 @@ import {
   readAppScroll,
   restoreAppScroll,
   saveAppScroll,
-  scrollAppToTop,
+  scrollAppToTopUnlessAppliedForKey,
 } from "@/lib/navigation/app-scroll-memory";
 import { isBottomNavShowing } from "@/lib/main-menu/bottom-nav-controller";
 
@@ -52,12 +52,13 @@ export function AppScrollMemory() {
     ensureAppScrollManualRestoration();
     const visit = noteAppScrollVisit(key, window.history.length);
     let cancel: (() => void) | null = null;
+    /** 누름 순간 같은 주소로 이미 맨 위로 맞췄으면 다시 쓰지 않는다(확정 직후 강제 스타일·배치 계산 방지 — 감사 2026-12-03 §5 P1) */
     if (visit === "return") {
       const snap = readAppScroll(key);
       if (snap && snap.y > 0) cancel = restoreAppScroll(snap);
-      else scrollAppToTop();
+      else scrollAppToTopUnlessAppliedForKey(key);
     } else if (visit === "new" || visit === "top") {
-      scrollAppToTop();
+      scrollAppToTopUnlessAppliedForKey(key);
     }
     activeKeyRef.current = key;
     return () => {

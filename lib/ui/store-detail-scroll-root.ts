@@ -16,6 +16,22 @@ function isScrollable(el: HTMLElement): boolean {
   return overflowYAllowsScroll(el);
 }
 
+/**
+ * 허브 본문 `<main data-main-hub-scroll-body class="main-hub-scroll-body">` 의 세로 스크롤 여부를 **클래스 계약**으로 판정 —
+ * `getComputedStyle` 은 방금 붙은 화면 전체의 스타일을 강제로 즉시 계산시켜 화면 이동마다 0.10~0.13초 멈췄다
+ * (실측 2026-12-03 22:45 PHT, `docs/audit/lounge-entry-full-audit-2026-12-03.md` §5 P1).
+ * 계약(`app/app-shell.css`): `.main-hub-scroll-body` = overflow-y auto · `--child-scroll-lock` = hidden(메신저 허브 목록).
+ * 인라인 overflow 가 있거나 계약 클래스가 없으면 null → 예전 계산 판정.
+ */
+export function hubScrollBodyScrollsByClassContract(el: HTMLElement): boolean | null {
+  if (el.tagName !== "MAIN") return null;
+  const cl = el.classList;
+  if (!cl.contains("main-hub-scroll-body")) return null;
+  if (el.style.overflow || el.style.overflowY) return null;
+  if (cl.contains("main-hub-scroll-body--room-host")) return null;
+  return !cl.contains("main-hub-scroll-body--child-scroll-lock");
+}
+
 /** 메인 허브·`<main>` 스크롤 본문이 실제로 넘치는지 — browse scroll-chrome hide 게이트 */
 export function isMainAppScrollBodyOverflowing(minOverflowPx = 24): boolean {
   if (typeof document === "undefined") return false;
@@ -43,8 +59,10 @@ export function getStoreDetailAppScrollRoot(): HTMLElement {
     throw new Error("getStoreDetailAppScrollRoot requires document");
   }
   const hubMain = document.querySelector("[data-main-hub-scroll-body]");
-  if (hubMain instanceof HTMLElement && isScrollable(hubMain)) {
-    return hubMain;
+  if (hubMain instanceof HTMLElement) {
+    const byClass = hubScrollBodyScrollsByClassContract(hubMain);
+    if (byClass === true) return hubMain;
+    if (byClass === null && isScrollable(hubMain)) return hubMain;
   }
   const main = document.querySelector("main");
   if (main instanceof HTMLElement && isScrollable(main)) {
