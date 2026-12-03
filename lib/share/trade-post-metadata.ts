@@ -40,7 +40,7 @@ export function buildTradePostPageMetadata(
   const description = [priceText, locationText].filter(Boolean).join(" · ") || undefined;
   const image = imageResolveTradePostDetailImageUrls(item).find((u) => /^https:\/\//i.test(u ?? ""));
   const images = image ? [image] : undefined;
-  /** 검색 대표 주소 = dibay.app — canonical·og:url 같게 (검색 감사 F3). 공유 버튼 링크(`url`, 옛 주소)는 공유 시트가 따로 만든다 */
+  /** 검색 대표 주소 = dibay.app. 공유 미리보기(og:url)는 공유 링크(`url`) 그대로 — 공유 출처 집계 유지(독립 감사 2026-12-03) */
   const canonical = `${DIBAY_PUBLIC_WEB_ORIGIN}/post/${encodeURIComponent(item.id)}`;
 
   return {
@@ -49,7 +49,7 @@ export function buildTradePostPageMetadata(
     openGraph: {
       title,
       ...(description ? { description } : {}),
-      url: canonical,
+      url,
       type: "website",
       ...(images ? { images } : {}),
     },

@@ -30,14 +30,19 @@ describe("S1 검색 표시 정리", () => {
     expect(layout).toContain("<AppLanguageProvider initialLanguage={initialLanguage}>");
     expect(read("proxy.ts")).toContain("requestHeaders.set(SEO_ROUTE_LANG_HEADER, seoRouteLang);");
     expect(SEO_ROUTE_LANG_HEADER).toBe("x-dibay-route-lang");
+    // 하이드레이션 뒤에도 키워드 화면 문서 언어 = 주소 언어 (앱 언어로 덮지 않음 — 독립 감사)
+    const provider = read("components/i18n/AppLanguageProvider.tsx");
+    expect(provider).toContain('document.documentElement.lang = seoLandingRouteLanguage(pathname ?? "") ?? language;');
+    expect(provider).toContain("useLayoutEffect(() => {");
   });
 
-  it("F3: og:url = canonical(dibay.app) — 글·마켓 글·다운로드 (공유 버튼 링크는 공유 시트가 따로)", () => {
+  it("글 canonical = dibay.app, 공유 미리보기 og:url = 공유 링크(UTM 집계 유지) · 다운로드 og:url = dibay.app", () => {
     const post = read("lib/community/share/community-post-metadata.ts");
-    expect(post).toContain("const url = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);");
-    expect(post).toContain("alternates: { canonical: url }");
+    expect(post).toContain("const url = buildCommunityPostCanonicalUrl(post.id);");
+    expect(post).toContain("const canonical = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);");
+    expect(post).toContain("alternates: { canonical }");
     const trade = read("lib/share/trade-post-metadata.ts");
-    expect(trade).toContain("url: canonical,");
+    expect(trade).not.toContain("url: canonical,");
     expect(trade).toContain("alternates: { canonical }");
     expect(trade).toContain('buildShareUrl({ kind: "market", postId: item.id })');
     const dl = read("app/(main)/download/page.tsx");

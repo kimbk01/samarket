@@ -5,12 +5,15 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { usePathname } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
+import { seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
 import {
   peekRemoteConfirmedPreferredLanguage,
   peekUserSettingsSnapshot,
@@ -208,10 +211,15 @@ export function AppLanguageProvider({
     };
   }, [refresh, syncAccount]);
 
-  useEffect(() => {
+  /**
+   * 문서 언어 = 앱 언어. 검색 키워드 화면(`/ko/…`·`/en/…`)만 주소 언어 — 서버 `<html lang>` 과 같게(검색 감사 F5).
+   * 앱 언어 설정 자체는 바꾸지 않는다. layout effect: 하위 화면의 일반 effect(시작 셸 언어 저장 등)보다 먼저 맞춘다.
+   */
+  const pathname = usePathname();
+  useLayoutEffect(() => {
     if (typeof document === "undefined") return;
-    document.documentElement.lang = language;
-  }, [language]);
+    document.documentElement.lang = seoLandingRouteLanguage(pathname ?? "") ?? language;
+  }, [language, pathname]);
 
   /** D 단계 안전장치: 늦게 등록된 문구 묶음(어드민 문구)이 생기면 화면을 다시 그린다 — `messages.ts` I18N_CATALOG_EXTENDED_EVENT */
   const [catalogVersion, setCatalogVersion] = useState(0);

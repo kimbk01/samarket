@@ -6,7 +6,7 @@ import {
   buildCommunityPostExcerpt,
   resolveCommunityPostShareOgImageUrl,
 } from "./community-share-payload";
-import { resolveCommunityShareSiteOrigin } from "./community-share-url";
+import { buildCommunityPostCanonicalUrl, resolveCommunityShareSiteOrigin } from "./community-share-url";
 import { communityAuthorDisplayName } from "@/lib/community/community-author-display";
 
 export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): Metadata {
@@ -15,8 +15,9 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
   const description =
     buildCommunityPostExcerpt(post, 160) ||
     `${communityAuthorDisplayName(post.author_name, "")} · DIBAY`;
-  /** 검색 정규 주소 = og:url (검색 감사 F3) — 공유 버튼 링크(옛 주소+UTM, `buildCommunityPostCanonicalUrl`)는 공유 시트가 따로 만든다 */
-  const url = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);
+  /** 공유 미리보기(og:url) = 공유 링크(옛 주소+UTM) — 미리보기를 누른 유입도 공유 출처로 잡힌다(독립 감사 2026-12-03). 검색 정규 주소는 아래 canonical */
+  const url = buildCommunityPostCanonicalUrl(post.id);
+  const canonical = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);
   const images = [resolveCommunityPostShareOgImageUrl(post, origin)];
 
   return {
@@ -36,7 +37,7 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
       description,
       images,
     },
-    /** 검색 정규 주소 = UTM 없는 dibay.app 글 주소 — 사이트맵·og:url 과 같다 (검색 감사 F3) */
-    alternates: { canonical: url },
+    /** 검색 정규 주소 = UTM 없는 dibay.app 글 주소 — 사이트맵과 같다 */
+    alternates: { canonical },
   };
 }
