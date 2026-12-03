@@ -14,6 +14,7 @@ import {
   communityPolicyAdminMode,
 } from "@/lib/community-points/policy-resolver";
 import type { BoardPointPolicy } from "@/lib/types/point-policy";
+import { buildBoardPointPolicySavePayload } from "@/lib/admin/community-admin/board-point-policy-save-payload";
 import { ARO_IA_001_FINANCE_POINT_POLICIES_PATH } from "@/lib/admin/aro-ia-001-community-common-links";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -120,16 +121,8 @@ export function AdminCommunityPointPoliciesPage() {
       retypeValue: label,
     });
     if (!c.ok) return false;
-    const boardKey = String(values.boardKey ?? fallback?.boardKey ?? "general").toLowerCase();
-    const full = {
-      ...fallback,
-      ...values,
-      boardKey,
-      boardName: values.boardName ?? fallback?.boardName ?? boardKey,
-      id: values.id ?? fallback?.id,
-    };
-    /** 화면이 읽은 그 정책 행의 버전 — 같은 행을 고칠 때만 보낸다 (새 정책 만들기는 버전 없음) */
-    const expectedUpdatedAt = fallback && full.id && fallback.id === full.id ? fallback.updatedAt || null : null;
+    /** 다른 게시판의 틀(전체 공통 정책)이면 값만 빌리고 id·버전은 비운다 — 공통 정책 덮어쓰기 방지 */
+    const { policy: full, expectedUpdatedAt } = buildBoardPointPolicySavePayload(values, fallback);
     setSaving(true);
     setResult(null);
     try {
