@@ -35,19 +35,20 @@ describe("대시보드 출처 캐시 (자동 갱신 부하 방지)", () => {
     await Promise.all([a.metrics("members"), b.metrics("members"), a.queue(), b.queue()]);
     await a.metrics("members");
     expect(src.metrics).toHaveBeenCalledTimes(1);
-    expect(src.queue).toHaveBeenCalledTimes(1);
+    // 감사 3단계 DB11: 처리 대기는 이 캐시를 거치지 않는다 — 출처가 종과 같은 캐시(admin-bell-count-cache)를 읽는다
+    expect(src.queue).toHaveBeenCalledTimes(2);
   });
 
   it("권한 범위·기간이 다르면 공유하지 않는다 (권한 키 순서는 무관)", async () => {
     const src = fakeSources();
     const today = resolveAdminDashboardPeriod("today", NOW);
     const yesterday = resolveAdminDashboardPeriod("yesterday", NOW);
-    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: true, permissions: [] }, range: today }).queue();
-    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["users", "ads"] }, range: today }).queue();
-    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["ads", "users"] }, range: today }).queue();
-    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["ads"] }, range: today }).queue();
-    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: true, permissions: [] }, range: yesterday }).queue();
-    expect(src.queue).toHaveBeenCalledTimes(4);
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: true, permissions: [] }, range: today }).metrics("members");
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["users", "ads"] }, range: today }).metrics("members");
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["ads", "users"] }, range: today }).metrics("members");
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: false, permissions: ["ads"] }, range: today }).metrics("members");
+    await withAdminDashboardSourceCache(src, { scope: { isSuperAdmin: true, permissions: [] }, range: yesterday }).metrics("members");
+    expect(src.metrics).toHaveBeenCalledTimes(4);
   });
 
   it("수동 새로고침(fresh)은 새로 읽고 · 추세·최근 활동은 캐시하지 않는다", async () => {
@@ -118,11 +119,10 @@ describe("서버 공유 캐시 1분 (설계 B)", () => {
     expect(src.metrics).toHaveBeenCalledTimes(1);
     expect(b).toBeInstanceOf(Map);
     expect([...b.entries()]).toEqual([...a.entries()]);
+    // 처리 대기는 공유 저장소에 쓰지 않는다 (종 캐시 한 곳 · 감사 3단계 DB11)
     otherServer();
     await withAdminDashboardSourceCache(src, { scope, range, nowMs: T + 30_000, sharedStore: store }).queue();
-    otherServer();
-    await withAdminDashboardSourceCache(src, { scope, range, nowMs: T + 31_000, sharedStore: store }).queue();
-    expect(src.queue).toHaveBeenCalledTimes(1);
+    expect(store.read).toHaveBeenCalledTimes(2);
   });
 
   it("다음 분에는 새로 집계한다", async () => {

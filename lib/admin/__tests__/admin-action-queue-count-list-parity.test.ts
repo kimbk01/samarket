@@ -18,6 +18,7 @@ import {
   DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES,
 } from "@/lib/admin/admin-action-queue";
 import { POINT_CHARGE_OPEN_STATUSES } from "@/lib/points/admin-point-charge-list-query";
+import { TRADE_REPORT_SCOPE_TARGET_TYPES } from "@/lib/admin/trade-admin/trade-report-scope";
 import { adminMenu, filterMenuForPublicSidebar, type AdminMenuItem } from "@/components/admin/admin-menu";
 
 /**
@@ -30,15 +31,19 @@ const EXPECTED_LIST_HREF: Partial<Record<AdminActionQueueCategory, string>> = {
   orders_attention: "/admin/store-orders?queue=admin_attention&period=last_7_days",
   settlements_actionable: "/admin/store-settlements?state=review_required",
   cash_charges: "/admin/delivery-ads/cash-charges",
-  user_charges: "/admin/point-charges?status=open",
+  // 감사 3단계 DB2: 옛 주소가 status 를 버려 충전 승인 화면으로 바로 연다
+  user_charges: "/admin/advertising/charges?charge=point&status=open",
   coin_withdrawals: "/admin/finance/withdrawals?status=REQUESTED",
   reports: "/admin/reports?domain=trade",
+  // 감사 3단계 재감사: 거래 회원 신고 = 거래 신고 화면 「회원」 탭
+  trade_user_reports: "/admin/trade/reports?scope=user",
   community_reports: "/admin/community/reports?status=pending",
   store_reports: "/admin/store-reports?status=open",
   messenger_actionable: "/admin/chats/reported?type=messenger",
   delivery_ad_ops: "/admin/advertising/approvals?kind=delivery_banner,delivery_sponsored",
   feed_ad_requests: "/admin/advertising/applications?kind=feed_member&status=pending",
-  trade_promo_pending: "/admin/advertising/boosts?domain=trade&status=pending",
+  // 감사 3단계 DB6: 옛 boosts 주소를 거치지 않고 전체 광고 · 상위노출 · 마켓 · 승인 대기
+  trade_promo_pending: "/admin/advertising/ads?group=promotion&domain=trade&status=pending",
   platform_popup_pending: "/admin/advertising/approvals?kind=popup_owner",
   event_owner_requests: "/admin/platform-event-owner-requests?status=pending",
   partner_pending: "/admin/delivery-ads/partner?status=PENDING_REVIEW",
@@ -120,6 +125,29 @@ describe("Admin Action Queue — count = CTA list (감사 2026-11-24)", () => {
     expect(p.delivery_ad_pending_asset).toBe("delivery-ads/pending/admin-production");
   });
 
+  it("trade reports count only the target types the trade report list shows (감사 3단계 DB1)", () => {
+    const p = buildAdminActionQueueCountsRpcParams(new Date("2026-12-03T00:00:00Z"));
+    // 감사 3단계 재감사: 화면 탭과 1:1 — 거래글 탭(scope 없음 기본) · 회원 탭
+    expect(p.trade_report_target_types).toEqual([...TRADE_REPORT_SCOPE_TARGET_TYPES.post]);
+    expect(p.trade_user_report_target_types).toEqual([...TRADE_REPORT_SCOPE_TARGET_TYPES.user]);
+    const migration = readFileSync(
+      join(process.cwd(), "supabase/migrations/20271203150000_admin_action_queue_counts_trade_report_scope.sql"),
+      "utf8"
+    );
+    expect(migration).toContain(
+      "t.target_type::text = any(array(select jsonb_array_elements_text(coalesce(p->'trade_report_target_types', '[\"product\",\"post\"]'::jsonb))))"
+    );
+    expect(migration).toContain("jsonb_build_object('trade_user_reports', v)");
+    expect(migration).toContain(
+      "coalesce(p->'trade_user_report_target_types', '[\"user\"]'::jsonb)"
+    );
+    // 거래 상위노출 승인 대기 = 광고 원장 판정 (admin_ads_map_raw_ops = pending) · 삭제 제외 유지
+    expect(migration).toContain("public.admin_ads_map_raw_ops(t.order_status::text) = 'pending' and t.deleted_at is null");
+    // 나머지 칸은 직전 정의 그대로 (원장 2칸 · 사장님 이벤트 신청)
+    expect(migration).toContain("jsonb_build_object('event_owner_requests', v)");
+    expect(migration).toContain("l.status_tab = 'pending' and coalesce(l.deleted, false) = false");
+  });
+
   it("store event requests count the list's ?status=pending set (감사 v3 6-1 누락)", () => {
     const p = buildAdminActionQueueCountsRpcParams(new Date("2026-12-02T00:00:00Z"));
     expect(hrefStatus(getAdminActionQueueCategoryDef("event_owner_requests").listHref!)).toBe("pending");
@@ -155,7 +183,8 @@ describe("Admin Action Queue — count = CTA list (감사 2026-11-24)", () => {
       { key: "cash_charges", count: 2, status: "ok", inTotal: true, nextActor: "admin", listHref: "/b" },
       { key: "reports", count: null, status: "unavailable", inTotal: true, nextActor: "admin", listHref: "/c" },
     ];
-    // 광고 설계 v4 7-18 (2026-12-01): user_charges · cash_charges → store-finance-admin + ads-authority-charge-inquiry (충전 승인 한 곳)
+    // 감사 3단계 DB8: user_charges · cash_charges → 충전 승인 메뉴(ads-authority-charge-inquiry)만 (재무 현황은 목록이 아님)
+    expect(sumAdminQueueCountsForMenuKeys(["store-finance-admin"], cats)).toBe(0);
     expect(sumAdminQueueCountsForMenuKeys(["store-finance-admin", "ads-authority-charge-inquiry"], cats)).toBe(5);
     expect(sumAdminQueueCountsForMenuKeys(["ads-authority-charge-inquiry"], cats)).toBe(5);
     expect(sumAdminQueueCountsForMenuKeys([], cats)).toBe(0);

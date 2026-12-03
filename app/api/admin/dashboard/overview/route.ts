@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   const scope = { isSuperAdmin: gate.actor.isSuperAdmin, permissions: gate.actor.permissions };
   const now = new Date();
   const range = resolveAdminDashboardPeriod(parseAdminDashboardPeriod(sp.get("period")), now);
+  const fresh = sp.get("fresh") === "1";
   try {
     const payload = await buildAdminDashboardOverview({
       tab: parseAdminDashboardTab(sp.get("tab")),
@@ -33,8 +34,9 @@ export async function GET(req: NextRequest) {
       range,
       now,
       actor: { role: gate.actor.role, permissions: gate.actor.permissions },
-      // 지표·처리 대기 = 권한·기간별 캐시 (자동 갱신 부하 방지): 서버 메모리 20초 + 서버 공유 1분(분 단위 키, 2026-11-29 설계 B)
-      // `fresh=1`(수동 새로고침)은 두 층을 건너뛰고 새로 읽으며, 그 분의 공유 태그를 만료한다
+      // 지표 = 권한·기간별 캐시 (자동 갱신 부하 방지): 서버 메모리 20초 + 서버 공유 1분(분 단위 키, 2026-11-29 설계 B)
+      // 처리 대기 = 종(/api/admin/admin-bell)과 같은 캐시를 출처에서 읽는다 (감사 3단계 DB11 — 종·대시보드 같은 숫자)
+      // `fresh=1`(수동 새로고침)은 두 캐시를 건너뛰고 새로 읽으며, 지표 공유 태그를 만료한다
       sources: withAdminDashboardSourceCache(
         createAdminDashboardSources({
           sb: gate.sb,
@@ -43,8 +45,9 @@ export async function GET(req: NextRequest) {
           scope,
           range,
           now,
+          fresh,
         }),
-        { scope, range, fresh: sp.get("fresh") === "1" }
+        { scope, range, fresh }
       ),
     });
     return NextResponse.json(payload, { headers: { "Cache-Control": "no-store" } });

@@ -53,7 +53,8 @@ describe("community metric registry ↔ page filter contract (D)", () => {
   });
 
   it("design D-2 links: pending reports, stale 24h, appeal", () => {
-    expect(getCommunityMetricDefinition("community.reports_pending").href).toBe("/admin/community/reports?tab=pending");
+    // 감사 3단계: 신고 처리함 탭은 `status` 로 읽는다 (예전 `tab` 은 화면이 무시했다)
+    expect(getCommunityMetricDefinition("community.reports_pending").href).toBe("/admin/community/reports?status=pending");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").href).toContain("stale=24h");
     expect(getCommunityMetricDefinition("community.reports_stale_24h").section).toBe("risk");
     // 이의신청 = 대시보드와 같은 「판정 대기」 정의(DB 함수 admin_community_appeals_page)·같은 화면

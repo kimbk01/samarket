@@ -112,7 +112,6 @@ describe("D-15 「홍보」 허용 목록", () => {
     "components/admin/community/AdminCommunityPostDetailPage.tsx",
     "components/admin/community/audit/community-audit-labels.ts",
     "components/admin/trade-console/trade-console-ui.tsx",
-    "lib/admin/metrics/trade-domain-metrics.ts",
     "lib/admin/metrics/community-metrics.ts",
     "components/admin/community/stats/AdminCommunityStatsPage.tsx",
     "components/admin/community/points/community-point-labels.ts",

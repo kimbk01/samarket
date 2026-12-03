@@ -18,7 +18,8 @@
  * - 두 층 모두 키에 분이 들어가 화면 값은 늘 그 분의 집계다(값 나이 최대 1분).
  * - `fresh` (수동 새로고침) 는 두 층을 건너뛰고 새로 읽는다. 그 분의 공유 태그를 만료해, 같은 분 안에서 메모리에 값이 없는
  *   서버의 다음 요청도 새로 집계한다(메모리에 값이 있는 서버는 그 20초가 지나거나 분이 바뀌면 새로 집계).
- * - 처리 대기·지표만 캐시한다. 추세·최근 활동·공지는 자동 갱신 대상이 아니라 그대로 읽는다.
+ * - 지표만 캐시한다. 처리 대기는 종과 같은 캐시(`admin-bell-count-cache.ts`)를 출처에서 읽는다(감사 3단계 DB11 — 종·대시보드 같은 집계).
+ *   추세·최근 활동·공지는 자동 갱신 대상이 아니라 그대로 읽는다.
  */
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
@@ -137,19 +138,12 @@ async function readShared<T>(
 }
 
 type MetricMap = Awaited<ReturnType<AdminDashboardSources["metrics"]>>;
-type QueueList = Awaited<ReturnType<AdminDashboardSources["queue"]>>;
 
 const metricsCodec = {
   encode: (m: MetricMap) => [...m.entries()],
   decode: (s: unknown) => new Map(s as Array<[string, MetricMap extends ReadonlyMap<string, infer E> ? E : never]>) as MetricMap,
   /** 권한 밖(forbidden)은 값이 없어도 정상 — 그 밖 `null` 은 집계 실패라 공유하지 않는다 */
   shareable: (m: MetricMap) => [...m.values()].every((e) => e.value !== null || e.forbidden === true),
-};
-
-const queueCodec = {
-  encode: (q: QueueList) => q,
-  decode: (s: unknown) => s as QueueList,
-  shareable: (q: QueueList) => q.every((c) => c.status !== "unavailable"),
 };
 
 export function withAdminDashboardSourceCache(
@@ -182,13 +176,16 @@ export function withAdminDashboardSourceCache(
    * 그래서 화면 값은 늘 「그 분」의 집계다.
    */
   const metricsKey = (key: string) => `metrics:${key}|${base}|m${minute}`;
-  const queueKey = `queue|${base}|m${minute}`;
   return {
     ...sources,
     metrics: (key) =>
       readThroughAdminDashboardCache(metricsKey(key), () => shared(metricsKey(key), () => sources.metrics(key), metricsCodec), {
         fresh,
       }),
-    queue: () => readThroughAdminDashboardCache(queueKey, () => shared(queueKey, () => sources.queue(), queueCodec), { fresh }),
+    /**
+     * 처리 대기는 이 캐시를 거치지 않는다 — 출처(`createAdminDashboardSources.queue`)가 종과 같은 캐시(`readThroughAdminBellCountCache`)를
+     * 읽어 종·대시보드가 늘 같은 집계를 보인다 (감사 3단계 DB11). 두 캐시를 겹치면 값 나이가 다시 어긋난다.
+     */
+    queue: () => sources.queue(),
   };
 }

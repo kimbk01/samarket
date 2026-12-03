@@ -17,7 +17,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminChatReportQueuePage } from "@/components/admin/chats/AdminChatReportQueuePage";
-import { parseTradeReportScope, type TradeReportScope } from "@/lib/admin/trade-admin/trade-report-scope";
+import { resolveTradeReportPageScope, type TradeReportScope } from "@/lib/admin/trade-admin/trade-report-scope";
 import {
   COMMUNITY_TD,
   CommunityActionSheet,
@@ -97,12 +97,6 @@ const SCOPE_TABS: { value: TradeReportScope; labelKey: MessageKey }[] = [
 ];
 
 /** 예전 딥링크 `targetType` → 위 탭 */
-function scopeOfLegacyTargetType(targetType: string): TradeReportScope | null {
-  if (targetType === "product" || targetType === "post") return "post";
-  if (targetType === "user") return "user";
-  if (targetType === "chat_room" || targetType === "chat" || targetType === "chat_message") return "chat";
-  return null;
-}
 
 /** 채팅 신고 큐가 쓰는 주소 값 — 위 탭을 바꿀 때 지운다 (거래글·회원 목록과 섞이지 않게) */
 /**
@@ -230,9 +224,8 @@ export function TradeReportsPage() {
   const tabRaw = qs.get("tab");
   const tab: TabKey = (TABS.find((t) => t.value === tabRaw)?.value ?? "open") as TabKey;
   const { targetType, targetId, reporterId, sellerId } = lq.query.extras;
-  const scope: TradeReportScope = qs.get("scope")
-    ? parseTradeReportScope(qs.get("scope"))
-    : (scopeOfLegacyTargetType(targetType) ?? "post");
+  // 화면이 여는 탭 = 숫자 계약과 같은 함수 (scope 없음 = 거래글)
+  const scope: TradeReportScope = resolveTradeReportPageScope((k) => (k === "targetType" ? targetType || null : qs.get(k)));
   const chatScope = scope === "chat";
   const reportId = qs.get("reportId");
   const [banner, setBanner] = useState<CommunityBanner>(null);

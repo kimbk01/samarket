@@ -18,6 +18,7 @@ import type {
   CommunityReportGroupList,
   CommunityReportGroupRow,
   CommunityReportInboxTab,
+  CommunityReportStaleFilter,
   CommunityReportTargetFilter,
 } from "@/lib/community-feed/admin-community-reports";
 import { ARO_IA_001_COMMUNITY_SUPPORT_PATH, ARO_IA_001_OWNERS } from "@/lib/admin/aro-ia-001-community-common-links";
@@ -63,6 +64,8 @@ import {
 export type AdminCommunityReportsFilters = {
   tab: CommunityReportInboxTab;
   type: CommunityReportTargetFilter;
+  /** `stale=24h` — 가장 오래된 처리 대기 신고가 24시간 넘은 대상만 (대시보드 링크 · 감사 3단계 DB4) */
+  stale: CommunityReportStaleFilter;
   q: string;
   targetId: string;
   topicSlug: string;
@@ -80,7 +83,7 @@ const TAB_LABEL: Record<CommunityReportInboxTab, MessageKey> = {
 };
 
 /** 조회 조건 추가 키 (URL) — 탭(`status`)은 [초기화] 후에도 유지 */
-const REPORT_EXTRAS = ["type", "targetId", "topicSlug", "reporterId", "authorId"] as const;
+const REPORT_EXTRAS = ["type", "targetId", "topicSlug", "reporterId", "authorId", "stale"] as const;
 
 const EMPTY_TEXT: Record<CommunityReportInboxTab, MessageKey> = {
   pending: "admin_community_reports_empty_pending",
@@ -128,7 +131,9 @@ export function AdminCommunityReportsPage({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<CommunityBanner>(null);
 
-  const hasDetailFilter = Boolean(filters.targetId || filters.authorId || filters.reporterId || filters.topicSlug);
+  const hasDetailFilter = Boolean(
+    filters.targetId || filters.authorId || filters.reporterId || filters.topicSlug || filters.stale
+  );
 
   const targetLabel = (g: CommunityReportGroupRow) => {
     if (g.target.target_type === "user") return tr("admin_community_reports_member");
@@ -284,6 +289,9 @@ export function AdminCommunityReportsPage({
                 ) : null}
                 {filters.topicSlug ? (
                   <FilterChip label={tr("admin_community_reports_chip_topic")} onClear={() => lq.setExtra("topicSlug", "")} />
+                ) : null}
+                {filters.stale ? (
+                  <FilterChip label={tr("admin_community_reports_chip_stale_24h")} onClear={() => lq.setExtra("stale", "")} />
                 ) : null}
               </div>
             ) : null}

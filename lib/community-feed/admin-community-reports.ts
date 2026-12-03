@@ -475,6 +475,33 @@ export function resolveCommunityReportInboxTab(input: {
   return (COMMUNITY_REPORT_INBOX_TABS as readonly string[]).includes(raw) ? (raw as CommunityReportInboxTab) : "pending";
 }
 
+/** 오래된 신고 거름 — 주소 `stale=24h` (대시보드 「24시간 넘은 신고」 · 감사 3단계 DB4) */
+export type CommunityReportStaleFilter = "" | "24h";
+const COMMUNITY_REPORT_STALE_MS: Record<Exclude<CommunityReportStaleFilter, "">, number> = { "24h": 24 * 3_600_000 };
+
+export function parseCommunityReportStaleFilter(raw: string | null | undefined): CommunityReportStaleFilter {
+  return String(raw ?? "").trim().toLowerCase() === "24h" ? "24h" : "";
+}
+
+/**
+ * 오래된 신고 거름의 단일 규칙 — 처리함 화면·목록 API·대시보드 숫자가 이 함수만 쓴다.
+ * 묶음 RPC(`admin_community_report_groups_page`)는 접수 시각 [from, to) 로 **신고를 먼저 거른 뒤** 탭 상태로 거르고 묶는다.
+ * 그래서 to = min(to, now − 24h) 이면 「그 탭 상태 신고 중 24시간보다 오래된 것이 하나라도 있는 묶음」 =
+ * 처리 대기 탭에서 「가장 오래된 처리 대기 신고가 24시간 넘은 대상」만 남는다 (묶음 수·탭 숫자도 같은 조건).
+ * 표시되는 묶음 안 신고 수·최근 신고 시각은 이 창 안 신고만 센다.
+ */
+export function applyCommunityReportStaleWindow(
+  createdToIso: string | null | undefined,
+  stale: CommunityReportStaleFilter,
+  now: Date = new Date()
+): string | null {
+  const to = createdToIso || null;
+  if (!stale) return to;
+  const cutoff = new Date(now.getTime() - COMMUNITY_REPORT_STALE_MS[stale]).toISOString();
+  if (!to) return cutoff;
+  return Date.parse(to) < Date.parse(cutoff) ? to : cutoff;
+}
+
 export type CommunityReportGroupRow = {
   /** `${target_type}:${target_id}` */
   key: string;
@@ -557,6 +584,56 @@ type GroupRpcRow = {
   first_at?: string | null;
 };
 
+type GroupsPageRaw = { res: { rows?: GroupRpcRow[] }; counts: Record<CommunityReportInboxTab, number>; total: number };
+
+/** 묶음 DB 페이지 1회 호출 (목록·건수 공용). 실패 = null */
+async function rpcCommunityReportGroupsPage(
+  sb: ReturnType<typeof getSupabaseServer>,
+  opts: ListCommunityReportGroupsOpts,
+  x: { qSafe: string; reporterId: string; authorId: string; limit: number; offset: number }
+): Promise<GroupsPageRaw | null> {
+  const { data, error } = await sb.rpc(COMMUNITY_REPORT_GROUPS_RPC, {
+    p_tab_groups: reportTabGroups(),
+    p_tab: opts.tab,
+    p_target_type: opts.targetType || null,
+    p_q_pattern: x.qSafe ? `%${x.qSafe}%` : null,
+    p_target_id: opts.targetId?.trim() || null,
+    p_topic_slug: opts.topicSlug?.trim() || null,
+    p_reporter_id: x.reporterId || null,
+    p_author_id: x.authorId || null,
+    p_from: opts.createdFromIso || null,
+    p_to: opts.createdToIso || null,
+    p_limit: x.limit,
+    p_offset: x.offset,
+  });
+  if (error || !data) return null;
+  const res = data as { total?: number; tab_counts?: Record<string, number>; rows?: GroupRpcRow[] };
+  const counts = emptyCounts();
+  for (const tab of COMMUNITY_REPORT_INBOX_TABS) counts[tab] = Number(res.tab_counts?.[tab] ?? 0);
+  return { res, counts, total: Number(res.total ?? 0) };
+}
+
+/**
+ * 묶음 수만 — 목록과 같은 DB 함수·같은 거름, 대표 신고 붙이기 조회(대상·작성자 정보)는 하지 않는다 (DB 호출 1회).
+ * 대시보드 숫자용 (감사 3단계 재감사 — 붙이기 조회가 실패해도 숫자는 확인 불가가 되지 않는다).
+ */
+export async function countCommunityReportGroupsForAdmin(
+  opts: Pick<ListCommunityReportGroupsOpts, "tab" | "targetType" | "createdFromIso" | "createdToIso">
+): Promise<{ ok: true; total: number; counts: Record<CommunityReportInboxTab, number> } | { ok: false }> {
+  try {
+    const page = await rpcCommunityReportGroupsPage(getSupabaseServer(), opts, {
+      qSafe: "",
+      reporterId: "",
+      authorId: "",
+      limit: 1,
+      offset: 0,
+    });
+    return page ? { ok: true, total: page.total, counts: page.counts } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
 /**
  * 신고 처리함 목록 — 같은 대상(target_type+target_id)의 신고를 1행으로 묶는다.
  * DB RPC `admin_community_report_groups_page` 가 필터(탭·대상 종류·대상·카테고리·신고자·대상 작성자·검색·기간) →
@@ -586,25 +663,9 @@ export async function listCommunityReportGroupsForAdmin(
     const qSafe = opts.q?.trim() ? ilikeSafe(opts.q.trim()) : "";
     if (opts.q?.trim() && !qSafe) return empty;
 
-    const { data, error } = await sb.rpc(COMMUNITY_REPORT_GROUPS_RPC, {
-      p_tab_groups: reportTabGroups(),
-      p_tab: opts.tab,
-      p_target_type: opts.targetType || null,
-      p_q_pattern: qSafe ? `%${qSafe}%` : null,
-      p_target_id: opts.targetId?.trim() || null,
-      p_topic_slug: opts.topicSlug?.trim() || null,
-      p_reporter_id: reporterId || null,
-      p_author_id: authorId || null,
-      p_from: opts.createdFromIso || null,
-      p_to: opts.createdToIso || null,
-      p_limit: limit,
-      p_offset: offset,
-    });
-    if (error || !data) return { ...empty, ok: false };
-    const res = data as { total?: number; tab_counts?: Record<string, number>; rows?: GroupRpcRow[] };
-    const counts = emptyCounts();
-    for (const tab of COMMUNITY_REPORT_INBOX_TABS) counts[tab] = Number(res.tab_counts?.[tab] ?? 0);
-    const total = Number(res.total ?? 0);
+    const page0 = await rpcCommunityReportGroupsPage(sb, opts, { qSafe, reporterId, authorId, limit, offset });
+    if (!page0) return { ...empty, ok: false };
+    const { res, counts, total } = page0;
     const page = Array.isArray(res.rows) ? res.rows : [];
     if (!page.length) return { ...empty, counts, total };
 

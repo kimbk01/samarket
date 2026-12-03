@@ -22,6 +22,7 @@ import type { TradePostTab } from "@/lib/admin/trade-admin/trade-post-tabs";
 import { formatTradePoints } from "@/components/admin/trade/kit/TradeAdminKit";
 import { tradeAuditActionLabel, tradeAuditTargetLabel } from "@/components/admin/trade/audit/TradeAuditPage";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
+import { getAdminActionQueueCategoryDef } from "@/lib/admin/admin-action-queue-registry";
 
 type N = number | null;
 
@@ -65,6 +66,8 @@ type OverviewResponse = {
 };
 
 const PERIODS = ["today", "7d", "30d", "custom"];
+/** 상위노출 승인 대기 목록 = 처리 대기 레지스트리 주소 하나 (전체 광고 · 상위노출 · 마켓 · 승인 대기) */
+const TRADE_PROMO_PENDING_HREF = getAdminActionQueueCategoryDef("trade_promo_pending").listHref ?? "/admin/advertising/ads?group=promotion&domain=trade&status=pending";
 const GRID = "grid gap-2 sm:grid-cols-2 lg:grid-cols-4";
 
 function n(v: N | undefined): N {
@@ -492,6 +495,8 @@ export function TradeDashboardPage() {
                 <tbody>
                   <CommonRow label={t("admin_trade_v2_a_common_promo")} count={<PairText a={n(current?.activePromotions)} b={n(pending?.promotionReview)} />}>
                     <CommonLink href="/admin/advertising/ads?group=promotion&domain=trade">{t("admin_trade_v2_a_common_open")}</CommonLink>
+                    {/* 승인 대기 숫자 = 처리 대기 trade_promo_pending 과 같은 거름 목록 (감사 3단계 DB6) */}
+                    <CommonLink href={TRADE_PROMO_PENDING_HREF}>{t("admin_trade_v2_a_common_open_review")}</CommonLink>
                     <span className="text-[12px] text-sam-muted">{t("admin_trade_v2_a_common_from_ads")}</span>
                   </CommonRow>
                   <CommonRow

@@ -64,7 +64,6 @@ const VALUES: Record<string, Record<string, { value: number | null; forbidden?: 
     "orders.cancel": { value: 1 },
   },
   stores: { "stores.open_now": { value: 5 } },
-  points: { "points.waiting_confirm": { value: 2 }, "points.pending": { value: 1 } },
   commission: { "finance.commission_outstanding": { value: 12345 }, "finance.commission_net": { value: 99900 } },
   finance_today: { "finance.cash_in_today": { value: 50000 } },
   ads: {
@@ -290,7 +289,8 @@ describe("실패 → null + error (0 금지)", () => {
     const out = p.metrics?.find((m) => m.id === "finance.commission_outstanding");
     expect(out?.value).toBeNull();
     expect(out?.error).toMatch(/^commission:/);
-    expect(p.metrics?.find((m) => m.id === "points.waiting_confirm")?.value).toBe(2);
+    // 감사 3단계 DB2: 포인트 충전 = 처리 대기 user_charges 1칸 (처리 대기 출처 — 수수료 출처 실패와 무관)
+    expect(p.metrics?.find((m) => m.id === "queue.user_charges")?.value).toBe(1);
     expect(adminDashboardPayloadHasErrors(p)).toBe(true);
   });
 
@@ -378,7 +378,7 @@ describe("권한 — 접근표로 열 수 없는 지표·링크는 숨긴다", (
       sources,
       now: NOW,
     });
-    expect(fin.metrics?.map((m) => m.id)).not.toContain("points.waiting_confirm");
+    expect(fin.metrics?.map((m) => m.id)).not.toContain("queue.user_charges");
     expect(fin.metrics?.map((m) => m.id)).not.toContain("finance.commission_outstanding");
     expect(fin.pending?.items.map((i) => i.key)).not.toContain("user_charges");
     expect(fin.shortcuts?.map((s) => s.id)).not.toContain("commission");
