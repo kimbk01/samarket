@@ -61,10 +61,11 @@ type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 export default async function AppDownloadPage({ searchParams }: { searchParams: SearchParams }) {
   const sp = await searchParams;
   const go = Array.isArray(sp[DIBAY_APP_STORE_GO_QUERY]) ? sp[DIBAY_APP_STORE_GO_QUERY]?.[0] : sp[DIBAY_APP_STORE_GO_QUERY];
+  const ua = (await headers()).get("user-agent") ?? "";
   if (go === "1") {
-    const ua = (await headers()).get("user-agent") ?? "";
     const store = resolveDeviceStoreUrl(ua);
     if (store) redirect(store);
   }
-  return <AppDownloadLanding />;
+  /** 서버 본문(검색 감사 S5): 첫 렌더 버튼을 요청 기기 종류로 — Android 웹에 App Store 버튼이 먼저 보였다 사라지지 않게 */
+  return <AppDownloadLanding initialIsAndroid={/android/i.test(ua)} />;
 }

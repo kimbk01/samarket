@@ -25,11 +25,15 @@ import { Sam } from "@/lib/ui/sam-component-classes";
  * - 웹: App Store 버튼(iOS 스토어 ID 사용 가능 — G-13), Google Play 는 공개 확인 전 숨김(G-13).
  * - 설치 후 이 화면으로 자동 복귀하지 않는다(G-14) — 설치 안내만.
  */
-export function AppDownloadLanding() {
+export function AppDownloadLanding({ initialIsAndroid = false }: { initialIsAndroid?: boolean }) {
   const { t } = useI18n();
+  /** 앱 안 여부는 서버가 알 수 없다(앱 UA 표시 없음) — 첫 렌더 false, 효과에서 판정 */
   const [inApp, setInApp] = useState(false);
-  /** 표시용 기기 종류만 — 설치 여부 판별 아님 (Android 에 App Store 버튼을 보이지 않기 위해) */
-  const [isAndroid, setIsAndroid] = useState(false);
+  /**
+   * 표시용 기기 종류만 — 설치 여부 판별 아님 (Android 에 App Store 버튼을 보이지 않기 위해).
+   * 첫 렌더 = 서버가 요청 UA 로 정한 값(서버 본문 S5) → hydration 일치, 효과에서 브라우저 UA 로 다시 확인.
+   */
+  const [isAndroid, setIsAndroid] = useState(initialIsAndroid);
 
   useEffect(() => {
     const native = isCapacitorNativePlatform();
