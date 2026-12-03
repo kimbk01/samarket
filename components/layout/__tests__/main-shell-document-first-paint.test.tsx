@@ -58,13 +58,33 @@ describe("C 단계 — 셸 서버 HTML", () => {
     expect(shell).toContain("document.documentElement.setAttribute(SHELL_HYDRATED_HTML_ATTR");
   });
 
-  it("P1: 서버 본문 허용 목록은 홈만", async () => {
-    const { isServerRenderedBodyPath } = await import("@/lib/layout/server-rendered-body-paths");
-    expect(isServerRenderedBodyPath("/")).toBe(true);
-    expect(isServerRenderedBodyPath("/home")).toBe(true);
-    for (const p of ["/philife", "/community", "/stores", "/mypage", "/community-messenger", "/market", "/home/x", null]) {
-      expect(isServerRenderedBodyPath(p)).toBe(false);
+  it("P1·S2: 서버 본문 허용 목록 = 홈 + 라운지 글 상세(UUID), 시작 화면 해제 판정은 홈만", async () => {
+    const { isServerRenderedBodyPath, isServerBodySplashReleasePath } = await import("@/lib/layout/server-rendered-body-paths");
+    const id = "0c5ecd94-8167-4020-9b61-83c02e1dd093";
+    for (const p of ["/", "/home", `/community/posts/${id}`, `/philife/${id}`]) expect(isServerRenderedBodyPath(p), p).toBe(true);
+    for (const p of ["/philife", "/community", "/stores", "/mypage", "/community-messenger", "/market", "/home/x", "/philife/my", "/philife/write", `/philife/${id}/edit`, "/community/posts/not-a-uuid", null]) {
+      expect(isServerRenderedBodyPath(p), String(p)).toBe(false);
     }
+    // 시작 화면(스플래시) 해제는 홈만 — 글 상세를 본문 목록에 넣어도 앱 시작 동작 불변 (S2-1)
+    expect(isServerBodySplashReleasePath("/")).toBe(true);
+    expect(isServerBodySplashReleasePath("/home")).toBe(true);
+    expect(isServerBodySplashReleasePath(`/community/posts/${id}`)).toBe(false);
+    expect(isServerBodySplashReleasePath(`/philife/${id}`)).toBe(false);
+    const metrics = readFileSync(join(root, "lib/startup/startup-metrics.ts"), "utf8");
+    expect(metrics).not.toContain("isServerRenderedBodyPath(");
+    expect(metrics.match(/isServerBodySplashReleasePath\(window\.location\.pathname\)/g)).toHaveLength(2);
+  });
+
+  it("S2: 서버 본문 화면 첫 렌더 = 서버 — 회원 상태 hydration 스냅샷 「확인 중」·글 작성 시각은 hydration 뒤", () => {
+    const hook = readFileSync(join(root, "hooks/use-client-membership-state.ts"), "utf8");
+    expect(hook).toContain("useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)");
+    expect(hook).toMatch(/SERVER_MEMBERSHIP_SNAPSHOT: MembershipStoreSnapshot = \{\s*state: \{ status: "checking" \}/);
+    const row = readFileSync(join(root, "components/community/post-detail/CommunityPostDetailAuthorRow.tsx"), "utf8");
+    expect(row).toContain("hydrated && createdAt");
+    expect(hook).not.toContain("useSyncExternalStore(subscribe, getSnapshot, getSnapshot)");
+    // 사진 칸: 캐시 판정은 hydration 뒤 (서버는 브라우저 캐시를 모름)
+    const thumb = readFileSync(join(root, "components/common/SamarketThumbnail.tsx"), "utf8");
+    expect(thumb).toContain("(shellHydrated && (isThumbnailUrlLoaded(normalizedSrc) || probeBrowserCachedImageComplete(normalizedSrc)))");
   });
 
   it("C3: 하단 메뉴 레일·탭 주소의 저장값 읽기는 hydration 이후에만", () => {

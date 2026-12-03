@@ -1,4 +1,5 @@
 import { isHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
+import { isUuidLikeString } from "@/lib/shared/uuid-string";
 
 /**
  * P1 (Owner 「P1 진행」 2026-11-12 · docs/audit/ssr-page-body-first-paint-design-2026-11-12.md §3):
@@ -10,6 +11,30 @@ import { isHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
  */
 export function isServerRenderedBodyPath(pathname: string | null | undefined): boolean {
   /** 주소를 모르면(null) 허용하지 않는다 — `isHomeSurfacePath` 는 빈 값을 `/` 로 본다 */
+  if (!pathname) return false;
+  return isHomeSurfacePath(pathname) || isCommunityPostDetailBodyPath(pathname);
+}
+
+/**
+ * 검색 감사 S2 (Owner 「S2 진행」 2026-12-03 · `docs/marketing/seo-ssr-fix-design-2026-12-03.md` §2 S2):
+ * 라운지 글 상세 `/community/posts/{uuid}`·`/philife/{uuid}` — 서버 HTML 에 글 제목·본문(검색 색인).
+ * 첫 렌더를 서버와 같게: 회원 상태 hydration 스냅샷 「확인 중」(`use-client-membership-state`)·작성 시각은 hydration 뒤(`CommunityPostDetailAuthorRow`).
+ */
+export function isCommunityPostDetailBodyPath(pathname: string): boolean {
+  for (const prefix of ["/community/posts/", "/philife/"]) {
+    if (!pathname.startsWith(prefix)) continue;
+    const seg = pathname.slice(prefix.length);
+    return seg.length > 0 && !seg.includes("/") && isUuidLikeString(seg);
+  }
+  return false;
+}
+
+/**
+ * 앱 시작 화면(네이티브 스플래시)을 서버 본문 첫 프레임에서 걷는 화면 — **홈만** (11-12 P3·G1·방식 A 그대로).
+ * 본문 허용 목록(`isServerRenderedBodyPath`)과 분리 — 글 상세를 본문 목록에 넣어도 알림·딥링크로 글에서 시작할 때
+ * 시작 화면이 걷히는 시점은 바뀌지 않는다(검색 감사 S2-1).
+ */
+export function isServerBodySplashReleasePath(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   return isHomeSurfacePath(pathname);
 }

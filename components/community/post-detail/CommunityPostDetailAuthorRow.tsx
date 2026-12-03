@@ -2,6 +2,7 @@
 
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { formatTimeAgo } from "@/lib/utils/format";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import { CommunityAuthorRow } from "@/components/community/ui/CommunityAuthorRow";
 
 type Props = {
@@ -41,8 +42,13 @@ export function CommunityPostDetailAuthorRow({
   relationSeed,
 }: Props) {
   const { t, language } = useI18n();
+  /**
+   * 「18시간 전」은 지금 시각 기준 — 서버 렌더 시각과 기기 시각이 달라 hydration 불일치가 나지 않게 hydration 뒤에만 계산
+   * (서버 본문 화면 · 검색 감사 S2). 앱 안 이동(hydration 아님)은 처음부터 표시.
+   */
+  const hydrated = useShellHydrated();
   const time =
-    createdAt && !Number.isNaN(Date.parse(createdAt)) ? formatTimeAgo(createdAt, language) : "";
+    hydrated && createdAt && !Number.isNaN(Date.parse(createdAt)) ? formatTimeAgo(createdAt, language) : "";
 
   return (
     <CommunityAuthorRow

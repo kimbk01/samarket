@@ -331,8 +331,20 @@ function bindGlobalAuthListener(): void {
   ];
 }
 
+/**
+ * 서버 렌더·hydration 첫 렌더 = 「확인 중」(서버 HTML 과 같게) — 그 직후 `getSnapshot`(프로필 캐시 회원 승격 포함)으로 다시 그린다.
+ * 예전엔 서버 스냅샷도 `getSnapshot` 이라, 서버 본문 화면(홈·라운지 글)에서 기기에 회원 캐시가 있으면 hydration 불일치(검색 감사 S2).
+ * hydration 이 아닌 클라이언트 렌더(앱 안 이동)는 React 가 `getSnapshot` 만 쓰므로 바뀌지 않는다.
+ */
+const SERVER_MEMBERSHIP_SNAPSHOT: MembershipStoreSnapshot = {
+  state: { status: "checking" },
+  recoveryFailed: false,
+  revision: 0,
+};
+const getServerSnapshot = (): MembershipStoreSnapshot => SERVER_MEMBERSHIP_SNAPSHOT;
+
 export function useClientMembershipState(source: string): ClientMembershipState {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
   useEffect(() => {
     bindGlobalAuthListener();
@@ -362,7 +374,7 @@ export function useClientMemberId(source: string): string | null {
  */
 export function useClientViewerCacheKey(source: string): string | null {
   const id = useClientMemberId(source);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   if (id) return id;
   if (snapshot.state.status === "guest") return "guest";
   if (snapshot.recoveryFailed) return "unresolved";
@@ -371,7 +383,7 @@ export function useClientViewerCacheKey(source: string): string | null {
 
 /** checking 중 재시도 소진(일시 장애) 여부 — 확인 실패 + 다시 시도 표시용 */
 export function useClientMembershipRecoveryFailed(): boolean {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return snapshot.state.status === "checking" && snapshot.recoveryFailed;
 }
 
