@@ -24,17 +24,20 @@ export async function runStoreOrdersSlaScanTick(
 
 /**
  * 배달 경고 동기화 + 자동 조치 실행 + 각 하트비트 — `delivery_alert_sync_tick` (2026-12-03 · 주문 지연 검사와 합치지 않음).
+ * 예약 작업과 수동 「지금 동기화」가 같이 쓴다(출처만 다름).
  * 경고 동기화 실패만 ok=false. 자동 조치·하트비트 오류는 결과 칸으로 돌려준다(호출부가 로그만).
  */
 export async function runDeliveryAlertSyncTick(
-  sb: SupabaseClient
+  sb: SupabaseClient,
+  /** 실행 기록 출처 — 예약 작업은 비움(DB 기본 'vercel_cron'), 수동 「지금 동기화」는 'admin_manual' */
+  source?: "admin_manual"
 ): Promise<
   | { ok: true; heartbeatError: string | null; autoActionError: string | null }
   | { ok: false; error: string }
   | null
 > {
   try {
-    const { data, error } = await sb.rpc("delivery_alert_sync_tick", {});
+    const { data, error } = await sb.rpc("delivery_alert_sync_tick", source ? { p_source: source } : {});
     if (error) return null;
     const p = (data ?? null) as Record<string, unknown> | null;
     if (!p || p.v !== 1) return null;
