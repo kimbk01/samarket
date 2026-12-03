@@ -5,7 +5,7 @@
  * P3 운영에서 항상 켜진 진단 표시(0.026초).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, createElement, useRef } from "react";
+import { Activity, act, createElement, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import {
   getStoreDetailAppScrollRoot,
@@ -104,6 +104,17 @@ describe("P1 — 스크롤 상자 찾기: 클래스 계약으로 판정, 스타�
     expect(box.writes).toBe(4);
   });
 
+  it("누름 때 맞춘 상자와 확정 뒤 스크롤 상자가 다르면(셸 모양이 바뀜) 건너뛰지 않는다 (재감사)", () => {
+    const main = mountHubMain("main-hub-scroll-body--child-scroll-lock");
+    const box = countScrollTopWrites(main);
+    scrollAppToTop({ forKey: "/market?location=all" });
+    // 누름 순간에는 잠긴 본문이라 셸 본문이 아닌 문서를 맞췄다 → 확정 뒤 잠금이 풀려 본문이 스크롤 상자
+    main.classList.remove("main-hub-scroll-body--child-scroll-lock");
+    const before = box.writes;
+    scrollAppToTopUnlessAppliedForKey("/market?location=all");
+    expect(box.writes).toBe(before + 1);
+  });
+
   it("맨 위로 쓴 것 자체가 내는 스크롤 사건(위치 0)은 움직임으로 보지 않는다", () => {
     const main = mountHubMain();
     const box = countScrollTopWrites(main);
@@ -157,6 +168,12 @@ describe("P2 — 탭 줄 가운데 맞추기는 다음 그리기 프레임에서
     // 선택이 바뀌면 다음 프레임에 1번
     act(() => root!.render(createElement(Row, { selected: 2 })));
     expect(frames.length).toBe(2);
+    // 재기 전에 보관 화면으로 숨겨졌다가(같은 인스턴스) 같은 선택으로 다시 보이면 다시 맞춘다 (재감사)
+    act(() => root!.render(createElement(Activity, { mode: "visible" }, createElement(Row, { selected: 1 }))));
+    const beforeHide = frames.length;
+    act(() => root!.render(createElement(Activity, { mode: "hidden" }, createElement(Row, { selected: 1 }))));
+    act(() => root!.render(createElement(Activity, { mode: "visible" }, createElement(Row, { selected: 1 }))));
+    expect(frames.length).toBe(beforeHide + 1);
     delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
     delete (HTMLElement.prototype as unknown as { scrollTo?: unknown }).scrollTo;
   });

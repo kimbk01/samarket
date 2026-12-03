@@ -377,12 +377,15 @@ export function scrollAppToTop(opts?: { forKey?: string }): void {
   const main = getMainAppScrollRoot();
   if (main !== root) setMainAppScrollTop(0, { behavior: "auto", scrollRoot: main });
   topAppliedForKey = opts?.forKey ?? null;
+  topAppliedRoots = topAppliedForKey ? [root, main] : null;
   movedSinceTopApplied = false;
   if (topAppliedForKey) installTopAppliedScrollWatch();
 }
 
 /** 누름 순간 맨 위로 맞춘 화면 주소 — 그 뒤 스크롤이 움직이지 않았으면 확정 때 다시 쓰지 않는다 */
 let topAppliedForKey: string | null = null;
+/** 그때 맨 위로 맞춘 상자(자체 상자·셸 본문) — 확정 뒤 스크롤 상자가 다르면(셸 모양이 바뀜) 건너뛰지 않는다(재감사) */
+let topAppliedRoots: [HTMLElement, HTMLElement] | null = null;
 let movedSinceTopApplied = false;
 let topAppliedWatchInstalled = false;
 
@@ -407,11 +410,10 @@ function installTopAppliedScrollWatch(): void {
  * 그 밖에는 `scrollAppToTop()` 과 같다.
  */
 export function scrollAppToTopUnlessAppliedForKey(key: string): void {
-  if (topAppliedForKey === key && !movedSinceTopApplied) {
-    topAppliedForKey = null;
-    return;
-  }
+  const applied = topAppliedForKey === key && !movedSinceTopApplied ? topAppliedRoots : null;
   topAppliedForKey = null;
+  topAppliedRoots = null;
+  if (applied && getAppScrollRoot() === applied[0] && getMainAppScrollRoot() === applied[1]) return;
   scrollAppToTop();
 }
 
@@ -419,5 +421,6 @@ export function resetAppScrollMemoryForTests(): void {
   lastNotedVisit = null;
   pendingIntent = null;
   topAppliedForKey = null;
+  topAppliedRoots = null;
   movedSinceTopApplied = false;
 }

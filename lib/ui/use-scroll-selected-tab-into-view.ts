@@ -21,6 +21,8 @@ export function useScrollSelectedTabIntoView(
 ): void {
   const lastSelectedRef = useRef<Element | null>(null);
   const rafRef = useRef<number | null>(null);
+  /** 첫 표시 예약이 아직 재지 못한 채 새 선택으로 바뀌어도 첫 표시(즉시)로 맞춘다 */
+  const firstPendingRef = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -28,13 +30,15 @@ export function useScrollSelectedTabIntoView(
     if (!track) return;
     const selected = track.querySelector<HTMLElement>(SELECTED_TAB_SELECTOR);
     if (!selected || selected === lastSelectedRef.current) return;
-    const first = lastSelectedRef.current == null;
+    const first = lastSelectedRef.current == null || (rafRef.current != null && firstPendingRef.current);
     lastSelectedRef.current = selected;
+    firstPendingRef.current = first;
     if (typeof window === "undefined" || typeof window.requestAnimationFrame !== "function") return;
     /** 이전 예약이 남아 있으면 새 선택으로 바꾼다(마지막 선택만 맞춘다) */
     if (rafRef.current != null) window.cancelAnimationFrame(rafRef.current);
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
+      firstPendingRef.current = false;
       if (!track.isConnected || !selected.isConnected) return;
       if (track.scrollWidth <= track.clientWidth + 1) return;
       const trackRect = track.getBoundingClientRect();
@@ -45,10 +49,16 @@ export function useScrollSelectedTabIntoView(
     });
   });
 
-  /** 사라질 때만 예약 취소 — 다시 그려질 때마다 취소하면 선택이 그대로인 다음 렌더에서 예약이 없어진다 */
+  /**
+   * 사라질 때만 예약 취소 — 다시 그려질 때마다 취소하면 선택이 그대로인 다음 렌더에서 예약이 없어진다.
+   * 재지 못하고 취소됐으면(보관 화면 숨김·StrictMode) 선택 기억을 지워 다시 보일 때 맞춘다(재감사).
+   */
   useEffect(
     () => () => {
-      if (rafRef.current != null && typeof window !== "undefined") window.cancelAnimationFrame(rafRef.current);
+      if (rafRef.current != null) {
+        if (typeof window !== "undefined") window.cancelAnimationFrame(rafRef.current);
+        lastSelectedRef.current = null;
+      }
       rafRef.current = null;
     },
     []
