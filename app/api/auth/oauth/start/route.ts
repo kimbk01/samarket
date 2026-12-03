@@ -90,6 +90,8 @@ export async function GET(req: NextRequest) {
     native: useNativeRedirect,
     next: safeNext,
     secureCookies: cookieSecureFromNextRequest(req),
+    /** dibay.app 에서 시작하면 dibay.app 으로 돌아와 그 주소 쿠키로 마무리(설계 dibay-app-login L1) */
+    requestOrigin: req.nextUrl.origin,
     cookieStore: {
       getAll() {
         return req.cookies.getAll();

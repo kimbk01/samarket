@@ -128,6 +128,57 @@ describe("/api/auth/oauth/start", () => {
     });
   });
 
+  it("dibay.app 에서 웹 시작 → dibay.app/auth/callback 으로 돌아온다 (dibay.app 로그인 설계 L1)", async () => {
+    signInWithOAuth.mockResolvedValue({
+      data: { url: "https://proj.supabase.co/auth/v1/authorize?provider=google" },
+      error: null,
+    });
+    const { GET } = await import("@/app/api/auth/oauth/start/route");
+
+    const res = await GET(new NextRequest("https://dibay.app/api/auth/oauth/start?provider=google&next=%2Fmypage"));
+
+    expect(res.status).toBe(307);
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: {
+        redirectTo: "https://dibay.app/auth/callback?provider=google&next=%2Fmypage",
+        skipBrowserRedirect: true,
+        queryParams: { prompt: "select_account" },
+      },
+    });
+    expect(res.cookies.get("sb-pkce")?.value).toBe("verifier");
+  });
+
+  it("dibay.app 에서 앱 시작(launch=native)이어도 samarket capacitor-return 그대로 (L1 — 앱 무변경)", async () => {
+    signInWithOAuth.mockResolvedValue({
+      data: { url: "https://proj.supabase.co/auth/v1/authorize?provider=google" },
+      error: null,
+    });
+    const { GET } = await import("@/app/api/auth/oauth/start/route");
+
+    const res = await GET(
+      new NextRequest("https://dibay.app/api/auth/oauth/start?provider=google&launch=native&dibay_app=android"),
+    );
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.redirectTo).toBe("https://samarket.vercel.app/auth/oauth/capacitor-return?provider=google");
+  });
+
+  it("허용 목록 밖 주소에서 웹 시작 → 지금처럼 samarket (L1)", async () => {
+    signInWithOAuth.mockResolvedValue({
+      data: { url: "https://proj.supabase.co/auth/v1/authorize?provider=apple" },
+      error: null,
+    });
+    const { GET } = await import("@/app/api/auth/oauth/start/route");
+
+    await GET(new NextRequest("https://evil.example/api/auth/oauth/start?provider=apple"));
+
+    expect(signInWithOAuth.mock.calls[0][0].options.redirectTo).toBe(
+      "https://samarket.vercel.app/auth/callback?provider=apple",
+    );
+  });
+
   it("adds Kakao scope and prompt=login for native JSON launch", async () => {
     signInWithOAuth.mockResolvedValue({
       data: { url: "https://proj.supabase.co/auth/v1/authorize?provider=kakao" },
