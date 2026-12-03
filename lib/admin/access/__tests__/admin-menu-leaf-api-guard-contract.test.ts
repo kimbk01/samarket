@@ -178,8 +178,7 @@ type Finding = { leaf: string; api: string; issue: string };
  */
 const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
   // 결제·정산 한 화면(/admin/finance, business) — 시안 admin-finance-settlement-mockup-2026-12-01
-  "/admin/finance → /api/admin/finance/archive":
-    "「보관 기록」 탭 옆 표 수만 읽음 — 최고관리자가 아니면 응답이 ok 가 아니어서 숫자 없이 탭만(누르면 보관 기록 화면 권한 그대로)",
+  // 어드민 감사 4단계 (2026-12-03): 「보관 기록」 탭·표 수 조회 삭제 — 보관 기록은 시스템 › 자료 메뉴(최고관리자)
   "/admin/finance → /api/admin/users/:dyn/points":
     "회원 정산의 「포인트 조정」 확정(쓰기 PATCH)에서만 부름 — 쓰기 권한(point)과 같고, point 키가 없으면 오류 문구만 표시",
   // v4 W1 API-07 — 주문 상세·이력(구매자 PII) = business 키. 아래 화면에서는 선택 동작에서만 부르고 403 을 처리한다.
@@ -190,10 +189,7 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
     "라이더 재배정 모달의 현재 배정 확인 — 조치(쓰기 PATCH = business)를 열 때만 부름, 실패 시 확인 불가 표시",
   "/admin/delivery-riders → /api/admin/store-orders/:dyn/delivery":
     "주문을 눌러 여는 배달 상세 시트(선택 동작) — 실패 시 시트에 배달 정보 없음 안내, 라이더·주문 목록은 그대로",
-  "/admin/order-chats → /api/admin/store-orders/:dyn/detail":
-    "주문 상세 모달(선택 동작) — chats 전용 직원은 모달에 권한 없음(forbidden) 표시, 채팅 목록·열람은 그대로",
-  "/admin/order-chats → /api/admin/store-orders/:dyn/history":
-    "주문 상세 모달의 이력 패널 — 403 이면 패널에 forbidden 표시(AdminStoreOrderHistoryPanel), 채팅 목록은 그대로",
+  // 어드민 감사 4단계 G9 (2026-12-03): 옛 주문 채팅 목록(/admin/order-chats, 주문 상세 모달)은 채팅방 목록 배달 주문 거름으로 이동
   // 정보 공유 4단계 재감사 S1 (2026-12-02): 신고 인정 「계정 정지도 함께」 — 공통 회원 정지(users 키)
   "/admin/community/reports → /api/admin/users/:dyn":
     "신고 인정 시트에서 「계정 정지도 함께」를 고르고 판정이 성공한 뒤에만 부르는 쓰기(POST …/moderation) — users 키가 없으면 선택지가 비활성, 신고 목록·처리는 그대로",

@@ -345,8 +345,11 @@ export function eventSectionsHaveBenefit(sections: unknown): boolean {
 export const PLACEMENTS_INVENTORY_HREF = "/admin/advertising/placements";
 export const ADS_WORKSPACE_HREF = "/admin/advertising";
 
-/** Platform Promotion workspace hub — deep-link only (no writer merge). */
-export const PROMOTION_WORKSPACE_HREF = "/admin/platform-promotion";
+/**
+ * 이벤트 관리 입구 — deep-link only (no writer merge).
+ * 어드민 감사 4단계 재감사 (2026-12-03): 「플랫폼 운영」 탭 삭제로 옛 허브(/admin/platform-promotion) 대신 광고·이벤트 › 이벤트.
+ */
+export const PROMOTION_WORKSPACE_HREF = "/admin/platform-events";
 export const NOTIFICATIONS_SEND_HREF = "/admin/notifications";
 export const NOTIFICATIONS_CREATE_HREF = "/admin/notifications/create";
 

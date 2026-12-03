@@ -14,9 +14,9 @@ import {
 import { CUT_J_WORKSPACE_ORDER } from "@/lib/admin/admin-real-operation-cut-j-ia-separation-hard-lock";
 
 describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
-  it("B7-01/02 keeps CUT J (+ promotion) top-level workspaces in operational order", () => {
+  it("B7-01/02 keeps CUT J top-level workspaces in operational order (어드민 감사 4단계: 공통 7 → 서비스 4, 프로모션 없음)", () => {
     expect(adminMenu.map((w) => w.key)).toEqual([...CUT_J_WORKSPACE_ORDER]);
-    expect(CUT_J_WORKSPACE_ORDER).toContain("promotion");
+    expect(CUT_J_WORKSPACE_ORDER).not.toContain("promotion");
     expect(findAdminMenuByKey(adminMenu, "growth")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "common")).toBeUndefined();
   });
@@ -78,9 +78,11 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     expect(findAdminMenuByKey(adminMenu, "ads-delivery-ops")).toBeUndefined();
 
     const adsKids = (findAdminMenuByKey(adminMenu, "ads")?.children ?? []).map((c) => c.key);
-    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 광고·배너 = 10개 메뉴 (광고 현황 첫 자리 · 숨김 legacy 없음)
+    // 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 v3 §4): 광고 = 10개 메뉴 (광고 현황 첫 자리 · 숨김 legacy 없음)
+    // 어드민 감사 4단계 (§1-3): + 이벤트 · 앱 진입 묶음 (← 프로모션)
     expect(adsKids[0]).toBe("ads-advertising-workspace");
-    expect(adsKids).toHaveLength(10);
+    expect(adsKids).toHaveLength(12);
+    expect(adsKids.slice(10)).toEqual(["ads-section-events", "ads-section-startup"]);
     expect(adsKids).not.toContain("ads-legacy");
     expect(findAdminMenuByKey(adminMenu, "ads-paid")).toBeUndefined();
   });
@@ -94,9 +96,9 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     // 마켓 재감사 v2 M-1 (2026-12-02): 거래 채팅 옛 메신저 주소는 마켓 「거래 채팅방」이 강조한다
     expect(resolveActiveWorkspace("/admin/chats/trade?from=messenger", "master").id).toBe("trade");
     expect(resolveActiveWorkspace("/admin/chats?type=trade", "master").id).toBe("trade");
-    expect(resolveActiveWorkspace("/admin/order-chats?from=messenger", "master").id).toBe(
-      "messenger"
-    );
+    // 어드민 감사 4단계 G9: 주문 채팅은 배달·매장 › 주문 › 주문 채팅 한 곳 (옛 telRING 주소도 배달·매장이 강조)
+    expect(resolveActiveWorkspace("/admin/order-chats?from=messenger", "master").id).toBe("delivery");
+    expect(resolveActiveWorkspace("/admin/chats?type=store_order", "master").id).toBe("delivery");
   });
 
   it("B7-15 B3 statement remains contextual finance ownership, not sidebar leaf", () => {
@@ -107,7 +109,7 @@ describe("ARO-OPS-UX-002-B7 menu / frequency final IA", () => {
     );
   });
 
-  it("B7-17/20 ads + notifications semantics; popup under promotion", () => {
+  it("B7-17/20 ads + notifications semantics; popup under ads", () => {
     // 광고 어드민 통합 (2026-12-01): 피드 신청 = 승인 대기 · 위치 지도 = 자리·순서 · 팝업 = 광고 종류(전체 광고 · 상세는 광고·배너)
     expect(findAdminMenuByKey(adminMenu, "ads-console-approvals")?.path).toBe("/admin/advertising/approvals");
     expect(findAdminMenuByKey(adminMenu, "ads-authority-placements")?.matchPaths).toContain("/admin/delivery-ads/inventory");

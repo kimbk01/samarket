@@ -7,20 +7,19 @@ import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
  * Menu ownership only; writers stay domain-specific (no unified tables).
  */
 describe("domain admin SSOT IA contract (CUT J)", () => {
-  it("exposes CUT J top-level workspaces in OWNER order", () => {
+  it("exposes CUT J top-level workspaces in OWNER order (어드민 감사 4단계 §1-2: 공통 7 → 서비스 4)", () => {
     expect(adminMenu.map((w) => w.key)).toEqual([
       "dashboard",
       "members",
+      "finance",
+      "ads",
+      "support",
+      "notifications",
+      "system",
       "delivery",
       "trade",
       "community",
       "messenger",
-      "finance",
-      "ads",
-      "promotion",
-      "support",
-      "notifications",
-      "system",
     ]);
   });
 
@@ -51,9 +50,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     expect(findAdminMenuByKey(adminMenu, "chat-group")?.path).toBe("/admin/chats?type=group");
     // 마켓 재감사 v2 M-1 (2026-12-02) + Owner 「권장안으로 진행」: 「마켓」 유형 메뉴는 삭제 — 마켓 › 거래 채팅방 한 곳
     expect(findAdminMenuByKey(adminMenu, "chat-trade-messenger")).toBeUndefined();
-    expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")?.path).toBe(
-      "/admin/chats?type=store_order"
-    );
+    // 어드민 감사 4단계 G9 (2026-12-03): 「배달 주문」 유형 메뉴 삭제 — 배달·매장 › 주문 › 주문 채팅 한 곳 (같은 주소)
+    expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "delivery-order-chats")?.path).toBe("/admin/chats?type=store_order");
     // 감사 3단계 DB7: 배지(메신저 신고)와 같은 거름으로 연다 · 거름 없는 주소도 같은 메뉴로 강조
     expect(findAdminMenuByKey(adminMenu, "chat-reported")?.path).toBe("/admin/chats/reported?type=messenger");
     expect(findAdminMenuByKey(adminMenu, "chat-reported")?.matchPaths).toContain("/admin/chats/reported");

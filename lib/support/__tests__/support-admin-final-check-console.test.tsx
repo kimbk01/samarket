@@ -341,10 +341,10 @@ describe("U11 — WAITING_ADMIN 어드민 이름 = 탭 「답변 필요」 (동�
 });
 
 describe("U12 · U10 (구조 확인)", () => {
-  it("콘솔·매장 문의 패널에 언어 삼항 없음", () => {
+  // 어드민 감사 4단계 NS10 (2026-12-03): 매장 문의 사본 패널 삭제 — 매장 문의는 배달·매장 › 매장 문의 한 곳
+  it("콘솔에 언어 삼항 없음", () => {
     const page = src("components/admin/support/AdminSupportPage.tsx");
-    const panel = src("components/admin/support/AdminSupportStoreInquiriesPanel.tsx");
-    for (const s of [page, panel]) {
+    for (const s of [page]) {
       expect(s).not.toContain('translateBy(ko ? "ko" : "en"');
       expect(s).not.toMatch(/ko \? st\.ko : st\.en/);
     }

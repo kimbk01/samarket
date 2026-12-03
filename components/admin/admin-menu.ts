@@ -2,9 +2,10 @@
  * 플랫폼 Admin 메뉴 SSOT (CUT J workspaces)
  * LOCK: docs/admin/platform-admin-ia-lock.md
  *
- * Workspaces:
- * dashboard · delivery · trade · community · messenger ·
- * finance · ads · promotion · support · notifications · system
+ * Workspaces (어드민 감사 4단계 §1-2 · 2026-12-03 — 상단 탭 11개, 「프로모션」 삭제):
+ * [DIBAY 공통] dashboard · members · finance · ads · support · notifications · system
+ * [서비스]     delivery · trade · community · messenger
+ * 묶음 = `ADMIN_WORKSPACE_GROUP_BY_ID` (lib/admin/admin-workspace-routing.ts)
  *
  * J-AMD-5 (design v4 O-1..O-3): group labels renamed via i18n values only; system → 플랫폼 운영
  * sections (앱 화면 구성 · 공통 콘텐츠); master-only 「내부 도구」 under system.
@@ -174,6 +175,12 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "ads-banners-promotion": "admin_menu_ads_banners_promotion",
   "ads-banners-mypage": "admin_menu_ads_banners_mypage",
   "promotion-section-campaigns": "admin_menu_promotion_section_campaigns",
+  // 어드민 감사 4단계 (2026-12-03): 광고·이벤트 › 이벤트 · 배달·매장 › 광고·홍보 · 시스템 › 자료 · 자료 보관(= 화면 제목)
+  "ads-section-events": "admin_menu_promotion_events",
+  "delivery-section-ad-promo": "admin_menu_delivery_section_ad_promo",
+  "system-section-data": "admin_menu_system_section_data",
+  "system-section-app-settings": "admin_menu_app_config",
+  "system-data-archive": "admin_menu_system_data_archive",
   // 재감사 (2026-10-30): 광고·배너 섹션·별칭 진입점(라벨 = 원래 메뉴 라벨), 리뷰·분류 중앙 진입
   "ads-section-operations": "admin_menu_ads_section_operations",
   "ads-section-popups": "admin_menu_ads_section_popups",
@@ -457,10 +464,9 @@ function attachAdminMenuTitleKeys(items: AdminMenuItem[]): AdminMenuItem[] {
 }
 
 /**
- * CUT J workspace SSOT
- * DASHBOARD / MEMBERS / DELIVERY / TRADE / COMMUNITY / MESSENGER /
- * FINANCE / ADS / PROMOTION / SUPPORT / NOTIFICATIONS / SYSTEM
- * (J-AMD-1: members immediately after dashboard)
+ * CUT J workspace SSOT — 어드민 감사 4단계 (§1-2): DIBAY 공통 7 → 서비스 4
+ * DASHBOARD / MEMBERS / FINANCE / ADS / SUPPORT / NOTIFICATIONS / SYSTEM |
+ * DELIVERY / TRADE / COMMUNITY / MESSENGER
  */
 export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
   // ── DASHBOARD ──────────────────────────────────
@@ -533,6 +539,399 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           // J-AMD-5 (F3): 관리자 계정·권한 — 조회·변경 API 가 requireSuperAdmin 이라 최고관리자 전용.
           { key: "admin-staff", title: "", path: "/admin/staff", status: "done", roles: ["master"] },
         ],
+      },
+    ],
+  },
+
+  // ── FINANCE ────────────────────────────────────
+  // B7: B4 Control Plane root first → Point specialists → Store Coin ledger.
+  // B3 Statement stays contextual (storeId query), not a primary sidebar leaf.
+  {
+    key: "finance",
+    title: "",
+    children: [
+      {
+        key: "store-finance-admin",
+        title: "",
+        path: "/admin/finance",
+        status: "done",
+      },
+      {
+        key: "finance-member-point",
+        title: "",
+        status: "done",
+        children: [
+          // 광고 설계 v4 7-18 (2026-12-01): 회원 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소 /admin/point-charges 는 넘김)
+          { key: "points-ledger", title: "", path: "/admin/points/ledger", status: "done" },
+          { key: "points-plans", title: "", path: "/admin/point-plans", status: "done" },
+          { key: "points-policy", title: "", path: "/admin/point-policies", status: "done" },
+          { key: "points-execute", title: "", path: "/admin/point-executions", status: "done" },
+          { key: "points-expire", title: "", path: "/admin/points/expire", status: "done" },
+          { key: "apple-iap", title: "", path: "/admin/apple-iap", roles: ["master"], status: "done" },
+        ],
+      },
+      {
+        key: "finance-store-currency",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "finance-transactions",
+            title: "",
+            path: "/admin/finance/transactions",
+            status: "done",
+          },
+          {
+            key: "finance-stores",
+            title: "",
+            path: "/admin/finance/stores",
+            status: "done",
+          },
+          {
+            key: "finance-orders",
+            title: "",
+            path: "/admin/finance/orders",
+            status: "done",
+          },
+          {
+            key: "store-point-ledger-admin",
+            title: "",
+            path: "/admin/finance/transactions?wallet=COIN",
+            // Legacy AST-002 path still redirects here — keep finance workspace match.
+            matchPaths: ["/admin/store-point-ledger"],
+            status: "done",
+          },
+          {
+            key: "finance-cash",
+            title: "",
+            path: "/admin/finance/transactions?wallet=CASH",
+            status: "done",
+          },
+          {
+            key: "finance-outstanding",
+            title: "",
+            path: "/admin/finance/outstanding",
+            status: "done",
+          },
+          {
+            key: "finance-ads",
+            title: "",
+            path: "/admin/finance/ads",
+            status: "done",
+          },
+          {
+            key: "finance-withdrawals",
+            title: "",
+            // 감사 3단계 DB9: 배지 = 출금 요청(REQUESTED) → 메뉴도 같은 상태 거름으로 연다 (목록 기본은 전체, 「전체」 선택 유지)
+            path: "/admin/finance/withdrawals?status=REQUESTED",
+            matchPaths: ["/admin/finance/withdrawals"],
+            status: "done",
+          },
+          {
+            key: "finance-settings",
+            title: "",
+            path: "/admin/finance/settings",
+            status: "done",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ── ADS — 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) ──
+  // 광고 10개 메뉴 + (어드민 감사 4단계) 이벤트·앱 진입 묶음. 쿠폰·상품권·매장 노출은 배달·매장 › 광고·홍보.
+  // 옛 목록 주소는 새 화면으로 넘기고(redirect), 종류별 편집 상세는 「전체 광고」 소속으로 강조한다(광고 상세 「자세히 편집」).
+  {
+    key: "ads",
+    title: "",
+    children: [
+      {
+        key: "ads-advertising-workspace",
+        title: "",
+        path: "/admin/advertising",
+        exactPath: true,
+        status: "done",
+      },
+      {
+        key: "ads-console-all",
+        title: "",
+        path: "/admin/advertising/ads",
+        matchPaths: [
+          "/admin/feed-ads/",
+          "/admin/delivery-ads/",
+          "/admin/platform-popup/",
+          "/admin/ptr-reveal-ads/",
+          "/admin/my/banners/",
+          "/admin/platform-promotion/intro",
+          "/admin/promoted-items",
+        ],
+        status: "done",
+      },
+      {
+        key: "ads-console-approvals",
+        title: "",
+        path: "/admin/advertising/approvals",
+        matchPaths: ["/admin/feed-ad-requests/", "/admin/platform-popup/requests", "/admin/ad-applications/"],
+        status: "done",
+      },
+      {
+        key: "ads-console-new",
+        title: "",
+        path: "/admin/advertising/new",
+        matchPaths: ["/admin/advertising/direct", "/admin/feed-ads/new", "/admin/my/banners/create", "/admin/delivery-ads/first-party/new"],
+        status: "done",
+      },
+      {
+        key: "ads-authority-products",
+        title: "",
+        path: "/admin/advertising/products",
+        matchPaths: ["/admin/feed-ad-products", "/admin/delivery-ads/commercial-settings", "/admin/trade-ad-policies", "/admin/delivery-ads/partner"],
+        status: "done",
+      },
+      {
+        key: "ads-authority-placements",
+        title: "",
+        path: "/admin/advertising/placements",
+        matchPaths: ["/admin/delivery-ads/inventory", "/admin/delivery-ads/inventory#placement-map", "/admin/advertising/lounge-slots"],
+        status: "done",
+      },
+      {
+        key: "ads-console-sanctions",
+        title: "",
+        path: "/admin/advertising/sanctions",
+        status: "done",
+      },
+      {
+        key: "ads-console-payments",
+        title: "",
+        path: "/admin/advertising/payments",
+        status: "done",
+      },
+      {
+        // 충전 승인 — 회원 포인트 충전 · 매장 Cash 충전 (이름 통일)
+        key: "ads-authority-charge-inquiry",
+        title: "",
+        path: "/admin/advertising/charges",
+        matchPaths: [
+          "/admin/delivery-ads/cash-charges",
+          "/admin/point-charges",
+          "/admin/point-charges/",
+          "/admin/trade/point-charges",
+        ],
+        status: "done",
+      },
+      {
+        key: "ads-authority-history",
+        title: "",
+        path: "/admin/advertising/history",
+        status: "done",
+      },
+      // 어드민 감사 4단계 (§1-3 · 2026-12-03): 「프로모션」 탭 삭제 — 플랫폼 캠페인(이벤트·사장님 이벤트 신청)과 앱 진입은 광고·이벤트로 이동.
+      // 키·주소 불변. 옛 프로모션 홈(/admin/platform-promotion)은 이 탭 첫 화면(/admin/advertising)으로 넘긴다 (lib/admin/admin-menu-legacy-redirects.ts).
+      {
+        key: "ads-section-events",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "promotion-events",
+            title: "",
+            path: "/admin/platform-events",
+            matchPaths: ["/admin/platform-events/", "/admin/platform-events/new"],
+            status: "done",
+          },
+          {
+            key: "promotion-owner-requests",
+            title: "",
+            path: "/admin/platform-event-owner-requests",
+            matchPaths: ["/admin/platform-event-owner-requests/"],
+            status: "done",
+          },
+        ],
+      },
+      {
+        // 앱 진입 어드민 v3 §A (2026-11-17) 「앱 진입」 묶음 — OS 시작 화면(광고 아님)·한눈에 보기. 인트로·팝업은 광고 종류라 전체 광고.
+        key: "ads-section-startup",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "ads-entry-overview",
+            title: "",
+            path: "/admin/platform-promotion/entry",
+            status: "done",
+          },
+          {
+            key: "ads-startup-os",
+            title: "",
+            path: "/admin/platform-promotion/os-start",
+            matchPaths: ["/admin/settings/startup-config"],
+            status: "done",
+          },
+        ],
+      },
+    ],
+  },
+
+  // ── SUPPORT ────────────────────────────────────
+  // B7: B6 Control Plane → archive.
+  // J-AMD-3: /admin/store-inquiries is a primary leaf under delivery › 매장 (not support).
+  // 어드민 감사 4단계 NS10 (2026-12-03): 매장 문의 사본(`/admin/support?view=store_inquiries`) 메뉴 삭제 → 배달·매장 › 매장 문의로 이동.
+  // 어드민 감사 4단계 (§1-3): 받은 알림(관리자 알림함)은 알림 탭으로 이동.
+  {
+    key: "support",
+    title: "",
+    children: [
+      {
+        key: "cp-support-center",
+        title: "",
+        path: "/admin/support",
+        status: "done",
+      },
+      // 재감사 G-07 (Owner 승인 2026-10-30): 중앙 이의신청(전 도메인) — 같은 관제 화면의 보기
+      { key: "cp-support-appeals", title: "", path: "/admin/support?type=appeal", status: "done" },
+      {
+        key: "cp-support-archive",
+        title: "",
+        path: "/admin/support/archive",
+        status: "done",
+      },
+      // 고객센터 접수형 3단계 (Owner 2026-11-10) — 문의 유형 이름·순서·노출
+      {
+        key: "cp-support-categories",
+        title: "",
+        path: "/admin/support/categories",
+        status: "done",
+      },
+    ],
+  },
+
+  // ── NOTIFICATIONS ──────────────────────────────
+  // 어드민 감사 4단계 (§1-3): 알림 보내기 → 받은 알림(관리자, ← 고객센터) → 발송 내역 · 자동 알림 · 알림음 → 회원 기기.
+  {
+    key: "notifications",
+    title: "",
+    children: [
+      {
+        key: "cp-notification-engine",
+        title: "",
+        path: "/admin/notifications",
+        // J-AMD-5: former promotion 「알림」 link hub (URL kept, no separate leaf).
+        matchPaths: ["/admin/platform-promotion/notifications"],
+        status: "done",
+      },
+      // R13 — Admin notification inbox (admin_notifications). ≠ Action Queue bell. (← 고객센터, 어드민 감사 4단계)
+      // 탭 첫 화면(B7-14 = 알림 보내기)은 그대로 두려고 두 번째 자리.
+      {
+        key: "admin-inbox",
+        title: "",
+        path: "/admin/inbox",
+        status: "done",
+      },
+      // 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 발송 내역 · 자동 알림 현황 추가, 알림음 주소를 알림 아래로
+      // (옛 /admin/settings/notifications 는 시스템 「설정관리」 접두에 걸려 위쪽 메뉴가 시스템으로 바뀜 — 감사 2-1).
+      { key: "notifications-history", title: "", path: "/admin/notifications/history", status: "done" },
+      { key: "notifications-auto", title: "", path: "/admin/notifications/auto", status: "done" },
+      {
+        key: "settings-notifications",
+        title: "",
+        path: "/admin/notifications/sounds",
+        status: "done",
+      },
+      { key: "push-devices", title: "", path: "/admin/push-devices", status: "done" },
+    ],
+  },
+
+  // ── SYSTEM ─────────────────────────────────────
+  // 어드민 감사 4단계 (§1-3 · 2026-12-03): 처리 대기 현황 · 운영 상태 → 앱 설정(일반·로그인·앱 버전·하단 탭·홈 구성) →
+  // 앱 콘텐츠(공지·약관·사업자 정보) → 자료(최고관리자: 보관 기록·데이터 초기화) → 출시 점검. 키·주소 불변.
+  {
+    key: "system",
+    title: "",
+    children: [
+      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「전체 처리 대기함」 한 곳 —
+      // 고객지원 쪽 같은 카드 화면(/admin/order-notifications)은 이 화면으로 이동 · 종 목적지(#action-queue) 그대로.
+      {
+        key: "cp-dashboard",
+        title: "",
+        path: "/admin/customer-platform",
+        matchPaths: ["/admin/order-notifications"],
+        status: "done",
+      },
+      {
+        key: "runtime-health",
+        title: "",
+        path: "/admin/runtime-health",
+        roles: ["master"],
+        status: "done",
+      },
+      {
+        key: "system-section-app-settings",
+        title: "",
+        status: "done",
+        children: [
+          { key: "settings-general", title: "", path: "/admin/settings", status: "done" },
+          { key: "settings-auth", title: "", path: "/admin/settings/auth", status: "done" },
+          // 2026-10-30 Owner: 앱 버전·업데이트 설정은 사이드바에 노출 (강제 업데이트 켜기/끄기).
+          { key: "app-meta", title: "", path: "/admin/app/meta", status: "done" },
+          // ← 프로모션 › 앱 화면 구성 (어드민 감사 4단계)
+          {
+            key: "menu-main-bottom-nav",
+            title: "",
+            path: "/admin/menus/main-bottom-nav",
+            status: "done",
+          },
+          {
+            key: "menu-home-layout",
+            title: "",
+            path: "/admin/menus/home-layout",
+            status: "done",
+          },
+        ],
+      },
+      {
+        // J-AMD-5 「공통 콘텐츠」 — 어드민 감사 4단계: 프로모션 → 시스템
+        key: "cp-content",
+        title: "",
+        status: "partial",
+        children: [
+          { key: "cp-notice", title: "", path: "/admin/app/notices", status: "done" },
+          // 플랫폼 감사 v3 §7 (2026-12-02): FAQ 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」 (화면·표 0)
+          { key: "cp-legal", title: "", path: "/admin/app/legal", status: "done" },
+          { key: "cp-business", title: "", path: "/admin/app/business", status: "done" },
+        ],
+      },
+      {
+        // 자료 (최고관리자) — 보관 기록은 재무 「보관 기록」 탭에서 이동 (주소·API·권한 그대로: requireSuperAdmin)
+        key: "system-section-data",
+        title: "",
+        roles: ["master"],
+        status: "done",
+        children: [
+          {
+            key: "system-data-archive",
+            title: "",
+            path: "/admin/finance/archive",
+            roles: ["master"],
+            status: "done",
+          },
+          {
+            key: "system-prelaunch-reset",
+            title: "",
+            path: "/admin/system/data-reset",
+            matchPaths: ["/admin/system/data-reset", "/admin/prelaunch-reset"],
+            roles: ["master"],
+            status: "done",
+          },
+        ],
+      },
+      // 어드민 감사 4단계 (§1-3): 출시 점검 = 시스템 (← 배달·매장 › 현장). key·경로 불변, 최고관리자 전용.
+      {
+        key: "delivery-release-gate",
+        title: "",
+        path: "/admin/delivery-release-gate",
+        roles: ["master"],
+        status: "done",
       },
     ],
   },
@@ -632,11 +1031,13 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             matchPaths: ["/admin/stores/orders/by-buyer"],
             status: "done",
           },
+          // 어드민 감사 4단계 G9 (2026-12-03): 주문 채팅 목록 하나 = 채팅방 목록의 배달 주문 거름 (옛 direct 주문 방 포함).
+          // 옛 주소 /admin/order-chats · /admin/chats/business 는 이 주소로 넘긴다. telRING 쪽 진입도 이 주소 → 배달·매장 탭·이 메뉴 강조.
           {
             key: "delivery-order-chats",
             title: "",
-            path: "/admin/order-chats",
-            matchPaths: ["/admin/chats/business"],
+            path: "/admin/chats?type=store_order",
+            matchPaths: ["/admin/order-chats", "/admin/chats/business", "/admin/order-chats?from=messenger"],
             status: "done",
           },
         ],
@@ -666,14 +1067,18 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             path: "/admin/delivery-auto-actions",
             status: "done",
           },
-          // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01): 배달 출시 점검은 배달 전용 → 시스템에서 DIPICK 한 곳으로 이동 (key·경로 불변)
-          {
-            key: "delivery-release-gate",
-            title: "",
-            path: "/admin/delivery-release-gate",
-            roles: ["master"],
-            status: "done",
-          },
+          // 어드민 감사 4단계 (§1-3 · 2026-12-03): 배달 출시 점검 → 시스템 › 출시 점검 (12-01 「DIPICK 한 곳」 결정을 4단계 설계가 대체)
+        ],
+      },
+      // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰·상품권·매장 노출 (← 프로모션). key·경로·권한 불변.
+      {
+        key: "delivery-section-ad-promo",
+        title: "",
+        status: "done",
+        children: [
+          { key: "store-coupon-control-center", title: "", path: "/admin/store-coupon-control", status: "done" },
+          { key: "gift-certificates", title: "", path: "/admin/gift-certificates", status: "done" },
+          { key: "store-promo-control", title: "", path: "/admin/store-discovery", status: "done" },
         ],
       },
       {
@@ -1162,13 +1567,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             status: "done",
           },
           // 마켓 재감사 v2 M-1 + Owner 2026-12-02 「권장안으로 진행」: 거래 채팅방은 마켓 › 거래 채팅방 한 곳 (「전체」의 유형 필터로도 본다).
-          {
-            key: "delivery-order-chats-messenger",
-            title: "",
-            path: "/admin/chats?type=store_order",
-            matchPaths: ["/admin/order-chats?from=messenger"],
-            status: "done",
-          },
+          // 어드민 감사 4단계 G9 (2026-12-03): 배달 주문 채팅방 메뉴도 배달·매장 › 주문 › 주문 채팅 한 곳 (「원래 메뉴 한 곳만」 · 별칭 0).
+          // telRING 대시보드 「배달 주문」 칸 등 진입은 같은 주소(/admin/chats?type=store_order)로 그 메뉴를 연다 —
+          // 쿼리까지 맞는 배달·매장 메뉴가 telRING 「전체」(/admin/chats)보다 정확해 들어온 탭 기억보다 앞선다(resolveActiveWorkspace).
         ],
       },
       {
@@ -1202,398 +1603,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
     ],
   },
 
-  // ── FINANCE ────────────────────────────────────
-  // B7: B4 Control Plane root first → Point specialists → Store Coin ledger.
-  // B3 Statement stays contextual (storeId query), not a primary sidebar leaf.
-  {
-    key: "finance",
-    title: "",
-    children: [
-      {
-        key: "store-finance-admin",
-        title: "",
-        path: "/admin/finance",
-        status: "done",
-      },
-      {
-        key: "finance-member-point",
-        title: "",
-        status: "done",
-        children: [
-          // 광고 설계 v4 7-18 (2026-12-01): 회원 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소 /admin/point-charges 는 넘김)
-          { key: "points-ledger", title: "", path: "/admin/points/ledger", status: "done" },
-          { key: "points-plans", title: "", path: "/admin/point-plans", status: "done" },
-          { key: "points-policy", title: "", path: "/admin/point-policies", status: "done" },
-          { key: "points-execute", title: "", path: "/admin/point-executions", status: "done" },
-          { key: "points-expire", title: "", path: "/admin/points/expire", status: "done" },
-          { key: "apple-iap", title: "", path: "/admin/apple-iap", roles: ["master"], status: "done" },
-        ],
-      },
-      {
-        key: "finance-store-currency",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "finance-transactions",
-            title: "",
-            path: "/admin/finance/transactions",
-            status: "done",
-          },
-          {
-            key: "finance-stores",
-            title: "",
-            path: "/admin/finance/stores",
-            status: "done",
-          },
-          {
-            key: "finance-orders",
-            title: "",
-            path: "/admin/finance/orders",
-            status: "done",
-          },
-          {
-            key: "store-point-ledger-admin",
-            title: "",
-            path: "/admin/finance/transactions?wallet=COIN",
-            // Legacy AST-002 path still redirects here — keep finance workspace match.
-            matchPaths: ["/admin/store-point-ledger"],
-            status: "done",
-          },
-          {
-            key: "finance-cash",
-            title: "",
-            path: "/admin/finance/transactions?wallet=CASH",
-            status: "done",
-          },
-          {
-            key: "finance-outstanding",
-            title: "",
-            path: "/admin/finance/outstanding",
-            status: "done",
-          },
-          {
-            key: "finance-ads",
-            title: "",
-            path: "/admin/finance/ads",
-            status: "done",
-          },
-          {
-            key: "finance-withdrawals",
-            title: "",
-            // 감사 3단계 DB9: 배지 = 출금 요청(REQUESTED) → 메뉴도 같은 상태 거름으로 연다 (목록 기본은 전체, 「전체」 선택 유지)
-            path: "/admin/finance/withdrawals?status=REQUESTED",
-            matchPaths: ["/admin/finance/withdrawals"],
-            status: "done",
-          },
-          {
-            key: "finance-settings",
-            title: "",
-            path: "/admin/finance/settings",
-            status: "done",
-          },
-        ],
-      },
-    ],
-  },
-
-  // ── ADS — 광고 어드민 통합 (Owner 「권장안대로 승인」 2026-12-01 · 설계 docs/audit/ads-contract-redesign-2026-11-30/plan.html v3 §4) ──
-  // 광고·배너 = 10개 메뉴 하나 (광고 아닌 쿠폰·상품권·기획 프로모션·OS 시작 화면·이벤트·사장님 이벤트 신청은 플랫폼 운영).
-  // 옛 목록 주소는 새 화면으로 넘기고(redirect), 종류별 편집 상세는 「전체 광고」 소속으로 강조한다(광고 상세 「자세히 편집」).
-  {
-    key: "ads",
-    title: "",
-    children: [
-      {
-        key: "ads-advertising-workspace",
-        title: "",
-        path: "/admin/advertising",
-        exactPath: true,
-        status: "done",
-      },
-      {
-        key: "ads-console-all",
-        title: "",
-        path: "/admin/advertising/ads",
-        matchPaths: [
-          "/admin/feed-ads/",
-          "/admin/delivery-ads/",
-          "/admin/platform-popup/",
-          "/admin/ptr-reveal-ads/",
-          "/admin/my/banners/",
-          "/admin/platform-promotion/intro",
-          "/admin/promoted-items",
-        ],
-        status: "done",
-      },
-      {
-        key: "ads-console-approvals",
-        title: "",
-        path: "/admin/advertising/approvals",
-        matchPaths: ["/admin/feed-ad-requests/", "/admin/platform-popup/requests", "/admin/ad-applications/"],
-        status: "done",
-      },
-      {
-        key: "ads-console-new",
-        title: "",
-        path: "/admin/advertising/new",
-        matchPaths: ["/admin/advertising/direct", "/admin/feed-ads/new", "/admin/my/banners/create", "/admin/delivery-ads/first-party/new"],
-        status: "done",
-      },
-      {
-        key: "ads-authority-products",
-        title: "",
-        path: "/admin/advertising/products",
-        matchPaths: ["/admin/feed-ad-products", "/admin/delivery-ads/commercial-settings", "/admin/trade-ad-policies", "/admin/delivery-ads/partner"],
-        status: "done",
-      },
-      {
-        key: "ads-authority-placements",
-        title: "",
-        path: "/admin/advertising/placements",
-        matchPaths: ["/admin/delivery-ads/inventory", "/admin/delivery-ads/inventory#placement-map", "/admin/advertising/lounge-slots"],
-        status: "done",
-      },
-      {
-        key: "ads-console-sanctions",
-        title: "",
-        path: "/admin/advertising/sanctions",
-        status: "done",
-      },
-      {
-        key: "ads-console-payments",
-        title: "",
-        path: "/admin/advertising/payments",
-        status: "done",
-      },
-      {
-        // 충전 승인 — 회원 포인트 충전 · 매장 Cash 충전 (이름 통일)
-        key: "ads-authority-charge-inquiry",
-        title: "",
-        path: "/admin/advertising/charges",
-        matchPaths: [
-          "/admin/delivery-ads/cash-charges",
-          "/admin/point-charges",
-          "/admin/point-charges/",
-          "/admin/trade/point-charges",
-        ],
-        status: "done",
-      },
-      {
-        key: "ads-authority-history",
-        title: "",
-        path: "/admin/advertising/history",
-        status: "done",
-      },
-    ],
-  },
-
-  // ── PROMOTION / EVENT — 「플랫폼 운영」 Platform Promotion (NOT paid Ads) ──
-  // J-AMD-5 (Owner O-2): top leaves unchanged; 앱 화면 구성 · 추천 · 공통 콘텐츠 sections moved
-  // from system (same keys / paths). 「알림」 link-hub leaf removed — URL kept as matchPaths of
-  // notifications › cp-notification-engine.
-  {
-    key: "promotion",
-    title: "",
-    children: [
-      {
-        key: "promotion-home",
-        title: "",
-        path: "/admin/platform-promotion",
-        exactPath: true,
-        status: "done",
-      },
-      // Admin IA R1: 「프로모션」 섹션 (leaf key·경로 불변)
-      {
-        key: "promotion-section-campaigns",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "promotion-events",
-            title: "",
-            path: "/admin/platform-events",
-            matchPaths: ["/admin/platform-events/", "/admin/platform-events/new"],
-            status: "done",
-          },
-          {
-            key: "promotion-owner-requests",
-            title: "",
-            path: "/admin/platform-event-owner-requests",
-            matchPaths: ["/admin/platform-event-owner-requests/"],
-            status: "done",
-          },
-          // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션은 플랫폼 운영 한 곳 (원래 메뉴 · DIPICK 중복 제거)
-          { key: "store-coupon-control-center", title: "", path: "/admin/store-coupon-control", status: "done" },
-          { key: "gift-certificates", title: "", path: "/admin/gift-certificates", status: "done" },
-          { key: "store-promo-control", title: "", path: "/admin/store-discovery", status: "done" },
-        ],
-      },
-      {
-        // 앱 진입 어드민 v3 §A (2026-11-17) 「앱 진입」 묶음 — 광고 어드민 통합(2026-12-01)으로 OS 시작 화면(광고 아님)은 플랫폼 운영.
-        // 인트로·팝업은 광고 종류라 광고·배너 › 전체 광고(편집 상세 = 「자세히 편집」)로 옮김.
-        key: "ads-section-startup",
-        title: "",
-        status: "done",
-        children: [
-          {
-            key: "ads-entry-overview",
-            title: "",
-            path: "/admin/platform-promotion/entry",
-            status: "done",
-          },
-          {
-            key: "ads-startup-os",
-            title: "",
-            path: "/admin/platform-promotion/os-start",
-            matchPaths: ["/admin/settings/startup-config"],
-            status: "done",
-          },
-        ],
-      },
-      {
-        // J-AMD-5 「앱 화면 구성」 (section key reused from the former 시작 화면 group)
-        key: "settings-startup",
-        title: "",
-        children: [
-          // 앱 진입 어드민 v3 §A (2026-11-17): OS 시작 화면·인트로·앱 첫 진입 화면 leaf 는 광고·배너 › 앱 진입 한 곳으로 옮김.
-          {
-            key: "menu-main-bottom-nav",
-            title: "",
-            path: "/admin/menus/main-bottom-nav",
-            status: "done",
-          },
-          {
-            key: "menu-home-layout",
-            title: "",
-            path: "/admin/menus/home-layout",
-            status: "done",
-          },
-          // 내정보 배너는 광고 종류 — 광고·배너 › 전체 광고 (광고 어드민 통합 2026-12-01)
-          // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
-        ],
-      },
-      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): 「추천」 묶음 6개 화면 코드 삭제 (DB 표는 남김)
-      {
-        // J-AMD-5 「공통 콘텐츠」 (moved from system › 시스템 허브)
-        key: "cp-content",
-        title: "",
-        status: "partial",
-        children: [
-          { key: "cp-notice", title: "", path: "/admin/app/notices", status: "done" },
-          // 플랫폼 감사 v3 §7 (2026-12-02): FAQ 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」 (화면·표 0)
-          { key: "cp-legal", title: "", path: "/admin/app/legal", status: "done" },
-          { key: "cp-business", title: "", path: "/admin/app/business", status: "done" },
-        ],
-      },
-    ],
-  },
-
-  // ── SUPPORT ────────────────────────────────────
-  // B7: B6 Control Plane → archive.
-  // J-AMD-3: /admin/store-inquiries is a primary leaf under delivery › 매장 (not support).
-  // J-AMD-3: global pending-work queue (/admin/order-notifications) follows admin-inbox.
-  {
-    key: "support",
-    title: "",
-    children: [
-      {
-        key: "cp-support-center",
-        title: "",
-        path: "/admin/support",
-        status: "done",
-      },
-      // 재감사 G-07·G-08 (Owner 승인 2026-10-30): 중앙 이의신청(전 도메인) · 매장 문의 조회 보기 — 같은 관제 화면의 보기
-      { key: "cp-support-appeals", title: "", path: "/admin/support?type=appeal", status: "done" },
-      { key: "cp-support-store-inquiries", title: "", path: "/admin/support?view=store_inquiries", status: "done" },
-      {
-        key: "cp-support-archive",
-        title: "",
-        path: "/admin/support/archive",
-        status: "done",
-      },
-      // 고객센터 접수형 3단계 (Owner 2026-11-10) — 문의 유형 이름·순서·노출
-      {
-        key: "cp-support-categories",
-        title: "",
-        path: "/admin/support/categories",
-        status: "done",
-      },
-      // R13 — Admin notification inbox (admin_notifications). ≠ Action Queue bell.
-      {
-        key: "admin-inbox",
-        title: "",
-        path: "/admin/inbox",
-        status: "done",
-      },
-    ],
-  },
-
-  // ── NOTIFICATIONS ──────────────────────────────
-  // B7: operational send tools → sound/preferences CONFIG → devices.
-  {
-    key: "notifications",
-    title: "",
-    children: [
-      {
-        key: "cp-notification-engine",
-        title: "",
-        path: "/admin/notifications",
-        // J-AMD-5: former promotion 「알림」 link hub (URL kept, no separate leaf).
-        matchPaths: ["/admin/platform-promotion/notifications"],
-        status: "done",
-      },
-      // 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 발송 내역 · 자동 알림 현황 추가, 알림음 주소를 알림 아래로
-      // (옛 /admin/settings/notifications 는 시스템 「설정관리」 접두에 걸려 위쪽 메뉴가 시스템으로 바뀜 — 감사 2-1).
-      { key: "notifications-history", title: "", path: "/admin/notifications/history", status: "done" },
-      { key: "notifications-auto", title: "", path: "/admin/notifications/auto", status: "done" },
-      {
-        key: "settings-notifications",
-        title: "",
-        path: "/admin/notifications/sounds",
-        status: "done",
-      },
-      { key: "push-devices", title: "", path: "/admin/push-devices", status: "done" },
-    ],
-  },
-
-  // ── SYSTEM ─────────────────────────────────────
-  // 감사 v3 (Owner 2026-12-02 「권장안대로 진행」): 시스템 6개 — 전체 처리 대기함 · 시스템 상태 · 설정관리 · 로그인 설정 · 데이터 초기화 · 앱 버전·업데이트.
-  // 숨겨 두었던 화면(내부 도구 24 · 옛 시스템 상태 · 긴급 조치 · 운영 가이드 · 국가·언어)은 코드까지 삭제 — 옛 주소는 404 (저장된 링크 0건).
-  {
-    key: "system",
-    title: "",
-    children: [
-      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「전체 처리 대기함」 한 곳 —
-      // 고객지원 쪽 같은 카드 화면(/admin/order-notifications)은 이 화면으로 이동 · 종 목적지(#action-queue) 그대로.
-      {
-        key: "cp-dashboard",
-        title: "",
-        path: "/admin/customer-platform",
-        matchPaths: ["/admin/order-notifications"],
-        status: "done",
-      },
-      {
-        key: "runtime-health",
-        title: "",
-        path: "/admin/runtime-health",
-        roles: ["master"],
-        status: "done",
-      },
-      { key: "settings-general", title: "", path: "/admin/settings", status: "done" },
-      { key: "settings-auth", title: "", path: "/admin/settings/auth", status: "done" },
-      {
-        key: "system-prelaunch-reset",
-        title: "",
-        path: "/admin/system/data-reset",
-        matchPaths: ["/admin/system/data-reset", "/admin/prelaunch-reset"],
-        roles: ["master"],
-        status: "done",
-      },
-      // 2026-10-30 Owner: 앱 버전·업데이트 설정은 사이드바에 노출 (강제 업데이트 켜기/끄기).
-      { key: "app-meta", title: "", path: "/admin/app/meta", status: "done" },
-    ],
-  },
 ]);
 
 /** path가 있는 모든 노드(클릭 가능한 메뉴 엔트리)를 DFS로 수집 */

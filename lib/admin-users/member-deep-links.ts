@@ -89,8 +89,9 @@ export function memberGroupAdminHref(): string {
   return "/admin/chats/group";
 }
 
+/** 어드민 감사 4단계 G9: 주문 채팅 목록 하나 = 배달·매장 › 주문 › 주문 채팅 */
 export function memberOrderRoomAdminHref(): string {
-  return "/admin/order-chats";
+  return "/admin/chats?type=store_order";
 }
 
 export function memberInquiryAdminHref(userId: string): string {

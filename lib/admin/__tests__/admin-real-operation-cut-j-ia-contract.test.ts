@@ -46,8 +46,10 @@ import {
   CUT_J_ADS_CONSOLE_ABSORBED_LEAVES,
   CUT_J_INFO_SHARE_ABSORBED_LEAVES,
   CUT_J_J_AMD_5_ADDED_STAFF_LEAF,
-  CUT_J_J_AMD_5_MOVED_INTO_PROMOTION,
-  CUT_J_J_AMD_5_PROMOTION_TREE,
+  CUT_J_STAGE4_ABSORBED_LEAVES,
+  CUT_J_STAGE4_ADS_SECTIONS,
+  CUT_J_STAGE4_MOVED_LEAVES,
+  CUT_J_STAGE4_REDIRECTED_PATHS,
   CUT_J_J_AMD_5_REMOVED_LEAVES,
   CUT_J_J_AMD_5_REMOVED_SECTIONS,
   CUT_J_J_AMD_5_SYSTEM_TREE,
@@ -263,8 +265,9 @@ describe("CUT J IA separation hard lock", () => {
       const node = findAdminMenuByKey(adminMenu, leaf.key);
       expect(node?.path).toBe(leaf.path);
       expect(node?.matchPaths ?? []).toContain(leaf.legacyMatchPath);
-      expect(workspaceOf(leaf.legacyMatchPath)).toBe("messenger");
-      expect(workspaceOf(leaf.path)).toBe("messenger");
+      // 어드민 감사 4단계 G9: 배달 주문 채팅방 = 배달·매장 › 주문 › 주문 채팅 한 곳
+      expect(workspaceOf(leaf.legacyMatchPath)).toBe(leaf.workspace);
+      expect(workspaceOf(leaf.path)).toBe(leaf.workspace);
     }
     for (const moved of CUT_J_J_AMD_4_MOVED_INTO_MESSENGER) {
       expect(findAdminMenuByKey(adminMenu, moved.key)?.path).toBe(moved.path);
@@ -290,7 +293,7 @@ describe("CUT J IA separation hard lock", () => {
     }
   });
 
-  it("J-AMD-5 members · promotion · system trees match live menu", () => {
+  it("J-AMD-5 members · system trees match live menu (어드민 감사 4단계: 프로모션 탭 없음 · 옮긴 메뉴 위치)", () => {
     expect(adminMenu.map((w) => w.key)).toEqual([...CUT_J_WORKSPACE_ORDER]);
     for (const ws of CUT_J_J_AMD_5_WORKSPACE_LABELS) {
       expect(findAdminMenuByKey(adminMenu, ws.key)?.titleKey).toBe(ws.titleKey);
@@ -318,28 +321,31 @@ describe("CUT J IA separation hard lock", () => {
     ).toEqual([CUT_J_J_AMD_5_ADDED_STAFF_LEAF.key]);
     expect(workspaceOf("/admin/staff")).toBe("members");
 
-    expect(liveTree("promotion")).toEqual(
-      CUT_J_J_AMD_5_PROMOTION_TREE.map((n) => ({ key: n.key, children: [...n.children] }))
-    );
+    expect(findAdminMenuByKey(adminMenu, "promotion")).toBeUndefined();
     expect(liveTree("system")).toEqual(
       CUT_J_J_AMD_5_SYSTEM_TREE.map((n) => ({ key: n.key, children: [...n.children] }))
     );
-    for (const ws of ["promotion", "system"]) {
+    expect(liveTree("ads").slice(-CUT_J_STAGE4_ADS_SECTIONS.length)).toEqual(
+      CUT_J_STAGE4_ADS_SECTIONS.map((n) => ({ key: n.key, children: [...n.children] }))
+    );
+    for (const ws of ["ads", "system"]) {
       for (const section of findAdminMenuByKey(adminMenu, ws)?.children ?? []) {
         if (section.children?.length) expect(section.path).toBeUndefined();
       }
     }
-    for (const key of CUT_J_J_AMD_5_MOVED_INTO_PROMOTION) {
-      const path = findAdminMenuByKey(adminMenu, key)?.path;
-      expect(path, key).toBeTruthy();
-      expect(workspaceOf(path!), key).toBe("promotion");
+    for (const moved of CUT_J_STAGE4_MOVED_LEAVES) {
+      const node = findAdminMenuByKey(adminMenu, moved.key);
+      expect(node?.path, moved.key).toBeTruthy();
+      expect(workspaceOf(node!.path!), moved.key).toBe(moved.workspace);
+      const parent = findAdminMenuByKey(adminMenu, moved.parent);
+      expect((parent?.children ?? []).map((c) => c.key), moved.key).toContain(moved.key);
     }
     for (const k of CUT_J_J_AMD_5_REMOVED_SECTIONS) {
       expect(findAdminMenuByKey(adminMenu, k), k).toBeUndefined();
     }
   });
 
-  it("감사 v3 (2026-12-02): 시스템 6개 · 내부 도구·옛 시스템 화면은 코드 삭제(404) · 최고관리자 전용 leaf 유지", () => {
+  it("감사 v3 (2026-12-02) → 4단계: 시스템 6묶음 · 내부 도구·옛 시스템 화면은 코드 삭제(404) · 최고관리자 전용 leaf 유지", () => {
     const system = findAdminMenuByKey(adminMenu, "system");
     expect((system?.children ?? []).map((c) => c.key)).toEqual(CUT_J_J_AMD_5_SYSTEM_TREE.map((n) => n.key));
     expect(findAdminMenuByKey(adminMenu, "platform-system")).toBeUndefined();
@@ -394,7 +400,12 @@ describe("CUT J IA separation hard lock", () => {
     const removedByPath = new Map<string, (typeof CUT_J_J_AMD_5_REMOVED_LEAVES)[number]>(
       CUT_J_J_AMD_5_REMOVED_LEAVES.map((r) => [r.path, r])
     );
-    const redirected = new Set<string>([...CUT_J_ADS_CONSOLE_REDIRECTED_PATHS, ...CUT_J_NOTIFICATIONS_S1_REDIRECTED_PATHS]);
+    const redirected = new Set<string>([
+      ...CUT_J_ADS_CONSOLE_REDIRECTED_PATHS,
+      ...CUT_J_NOTIFICATIONS_S1_REDIRECTED_PATHS,
+      // 어드민 감사 4단계: 프로모션 홈 · 옛 주문 채팅 목록 2 · 회원 운영 이력 (lib/admin/admin-menu-legacy-redirects.ts)
+      ...CUT_J_STAGE4_REDIRECTED_PATHS.filter((p) => !p.includes("?")),
+    ]);
     const deletedV3 = new Set<string>(CUT_J_PLATFORM_V3_DELETED_LEAVES.map((d) => d.path));
     for (const old of ADMIN_MENU_PRE_J_AMD_5_LEAVES) {
       // 플랫폼 감사 v3 §7 (2026-12-02): 코드 삭제한 leaf — 메뉴·페이지가 없어야 한다
@@ -416,6 +427,11 @@ describe("CUT J IA separation hard lock", () => {
         expect(existsSync(path.join(ROOT, `app${base}/page.tsx`)), base).toBe(false);
         continue;
       }
+      // 어드민 감사 4단계 NS10: 고객센터 매장 문의 사본(쿼리 주소) → 배달·매장 › 매장 문의 (support page.tsx 서버 이동)
+      if ((CUT_J_STAGE4_REDIRECTED_PATHS as readonly string[]).includes(old.path)) {
+        expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), old.path).toContain("redirect(");
+        continue;
+      }
       if (redirected.has(base)) {
         expect(readFileSync(path.join(ROOT, `app${base}/page.tsx`), "utf8"), base).toContain("redirect(");
         continue;
@@ -429,7 +445,8 @@ describe("CUT J IA separation hard lock", () => {
       const moved =
         CUT_J_APP_ENTRY_V3_MOVED_LEAVES.find((m) => m.oldKey === old.key) ??
         CUT_J_ADS_CONSOLE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key) ??
-        CUT_J_INFO_SHARE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key);
+        CUT_J_INFO_SHARE_ABSORBED_LEAVES.find((m) => m.oldKey === old.key) ??
+        CUT_J_STAGE4_ABSORBED_LEAVES.find((m) => m.oldKey === old.key);
       if (!removed) {
         const expectedKey = moved?.newKey ?? old.key;
         expect(findAdminMenuByKey(adminMenu, expectedKey)?.key, old.key).toBe(expectedKey);
@@ -476,7 +493,8 @@ describe("CUT J IA separation hard lock", () => {
     // + DIPICK 감사 v2 남은 결함 (2026-12-02): 주문 고객 1 · 배달 시간 기준 1 = 157.
     // + telRING SSOT (Owner 2026-12-02 「설계안과 시안대로 구현」): 신고·제재 › 채팅 이용 제한 · 설정·점검 › 연락처 동기화 설정 = 159.
     // + 알림 감사 2026-12-02 1단계 (Owner 「1단계 진행」): 알림 › 발송 내역 · 자동 알림 현황 = 161.
-    expect(leaves).toHaveLength(161);
+    // 어드민 감사 4단계 (2026-12-03): − 프로모션 홈 · 고객센터 매장 문의 사본 · telRING 배달 주문 + 시스템 › 자료 › 보관 기록 = 159.
+    expect(leaves).toHaveLength(159);
     // 원래 메뉴 leaf = 203 − (`?from=` 진입점 3개[프로모션·마이페이지 배너, 배달 광고]가 별칭으로 바뀜) + 고객지원 보기 2개 = 202
     // + Apple 결제 검토 = 203 · + 광고 「충전·문의」·Cash 충전 대기열(숨김)(2026-11-07) = 205
     // + 홈 구성 = 206 · + 입점 계약 = 207 · + 매장 공지 = 208 · + 고객지원 문의 유형 관리 = 209 · − 배포 = 208 · − 모임 3 = 205
@@ -495,7 +513,8 @@ describe("CUT J IA separation hard lock", () => {
     // + 주문 고객 · 배달 시간 기준 = 157
     // + telRING SSOT (2026-12-02): 채팅 이용 제한 · 연락처 동기화 설정 = 159
     // + 알림 › 발송 내역 · 자동 알림 현황 (알림 감사 2026-12-02 1단계) = 161
-    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(161);
+    // 어드민 감사 4단계: − 3 + 1 = 159
+    expect(leaves.filter((l) => !l.entryAlias)).toHaveLength(159);
     expect(leaves.filter((l) => l.entryAlias)).toHaveLength(0);
   });
 
@@ -505,9 +524,10 @@ describe("CUT J IA separation hard lock", () => {
     expect((section?.children ?? []).map((c) => c.key)).toEqual([...CUT_J_APP_ENTRY_V3_SECTION.children]);
     const entries = collectAdminMenuPathEntries(adminMenu);
     // 광고 어드민 통합 (2026-12-01): OS 시작 화면·한눈에 보기 = 플랫폼 운영 · 인트로 = 광고 종류(광고·배너 › 전체 광고 강조)
+    // 어드민 감사 4단계 (2026-12-03): 플랫폼 운영 탭 삭제 → 앱 진입 묶음은 광고·이벤트
     for (const p of ["/admin/platform-promotion/os-start", "/admin/platform-promotion/entry"]) {
       expect(entries.filter((e) => e.path === p).map((e) => e.key), p).toHaveLength(1);
-      expect(workspaceOf(p), p).toBe("promotion");
+      expect(workspaceOf(p), p).toBe(CUT_J_APP_ENTRY_V3_SECTION.workspace);
     }
     expect(workspaceOf("/admin/platform-promotion/intro")).toBe("ads");
     expect(entries.some((e) => e.path === "/admin/settings/startup-config")).toBe(false);
@@ -537,7 +557,8 @@ describe("CUT J IA separation hard lock", () => {
       J23_delivery_ad: { workspace: "ads", route: "/admin/advertising/ads" },
       J24_banner: { workspace: "ads", route: "/admin/delivery-ads/abc" },
       J25_popup: { workspace: "ads", route: "/admin/platform-popup/abc" },
-      J25b_events: { workspace: "promotion", route: "/admin/platform-events" },
+      // 어드민 감사 4단계: 이벤트 = 광고·이벤트
+      J25b_events: { workspace: "ads", route: "/admin/platform-events" },
       J26_feed: { workspace: "ads", route: "/admin/feed-ads/abc/edit" },
       J27_member_support: { workspace: "support", route: "/admin/support" },
       J28_store_support: { workspace: "support", route: "/admin/support" },

@@ -17,19 +17,23 @@ function findWorkspaceItem(workspaceKey: string, role: "master" | "operator" | "
 describe("admin-workspace-routing (CUT J)", () => {
   it("lists CUT J workspaces for master", () => {
     const ws = listAdminWorkspaces("master");
+    // 어드민 감사 4단계 §1-2: DIBAY 공통 7 → 서비스 4, 「프로모션」 삭제
     expect(ws.map((w) => w.id)).toEqual([
       "dashboard",
       "members",
+      "finance",
+      "ads",
+      "support",
+      "notifications",
+      "system",
       "delivery",
       "trade",
       "community",
       "messenger",
-      "finance",
-      "ads",
-      "promotion",
-      "support",
-      "notifications",
-      "system",
+    ]);
+    expect(ws.map((w) => w.group)).toEqual([
+      "common", "common", "common", "common", "common", "common", "common",
+      "service", "service", "service", "service",
     ]);
   });
 
@@ -58,10 +62,8 @@ describe("admin-workspace-routing (CUT J)", () => {
     expect(resolveActiveWorkspace("/admin/feed-ads", "master").id).toBe("ads");
     // 광고 어드민 통합 (2026-12-01): 팝업은 광고 종류 — 편집 상세는 광고·배너
     expect(resolveActiveWorkspace("/admin/platform-popup/abc", "master").id).toBe("ads");
-    expect(resolveActiveWorkspace("/admin/platform-events", "master").id).toBe("promotion");
-    expect(resolveActiveWorkspace("/admin/platform-promotion/banners", "master").id).toBe(
-      "promotion"
-    );
+    // 어드민 감사 4단계: 이벤트 = 광고·이벤트 (옛 이벤트 배너 목록 주소는 전체 광고로 넘기는 이동 화면)
+    expect(resolveActiveWorkspace("/admin/platform-events", "master").id).toBe("ads");
     expect(resolveActiveWorkspace("/admin/support", "master").id).toBe("support");
     expect(resolveActiveWorkspace("/admin/notifications", "master").id).toBe("notifications");
     expect(resolveActiveWorkspace("/admin/reports?domain=trade", "master").id).toBe("trade");

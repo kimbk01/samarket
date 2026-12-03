@@ -9,6 +9,8 @@
  * J-AMD-3: Delivery workspace operator-task sections (Owner-approved A-1; menu implemented).
  * J-AMD-4: Chat (messenger) workspace sections (Owner-approved O-C12; menu implemented).
  * J-AMD-5: Common-menu restructure (Owner-approved 2026-10-20, design v4 O-1..O-3; menu implemented).
+ * 어드민 감사 4단계 (Owner 「4단계 시작」 2026-12-03 · 감사 §1-2·§1-3·§5-4): 상단 탭 11개 — DIBAY 공통 7 → 서비스 4,
+ * 「프로모션」 탭 삭제 (메뉴는 광고·이벤트 · 시스템 · 배달·매장 › 광고·홍보로 이동, 키·주소 불변). `CUT_J_STAGE4_*` 참고.
  */
 
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
@@ -20,22 +22,29 @@ export const ADMIN_REAL_OPERATION_CUT_J_LOCKED = true as const;
 
 /**
  * Live-enforced top-level workspace order (must match `adminMenu` keys).
- * J-AMD-1: members after dashboard; all other relative order preserved.
+ * J-AMD-1: members after dashboard.
+ * 어드민 감사 4단계 §1-2 (2026-12-03): [DIBAY 공통] 대시보드 · 회원 · 재무 · 광고·이벤트 · 고객센터 · 알림 · 시스템 |
+ * [서비스] 배달·매장 · 마켓 · 정보 공유 · telRING. 「프로모션」(promotion) 삭제.
  */
 export const CUT_J_WORKSPACE_ORDER = [
   "dashboard",
   "members",
+  "finance",
+  "ads",
+  "support",
+  "notifications",
+  "system",
   "delivery",
   "trade",
   "community",
   "messenger",
-  "finance",
-  "ads",
-  "promotion",
-  "support",
-  "notifications",
-  "system",
 ] as const;
+
+/** 어드민 감사 4단계 §1-2 — 탭 막대 묶음 (`ADMIN_WORKSPACE_GROUP_BY_ID` 와 같아야 한다) */
+export const CUT_J_STAGE4_WORKSPACE_GROUPS = {
+  common: ["dashboard", "members", "finance", "ads", "support", "notifications", "system"],
+  service: ["delivery", "trade", "community", "messenger"],
+} as const;
 
 /** @deprecated Use CUT_J_WORKSPACE_ORDER — kept as alias for J-AMD-1 target docs/tests. */
 export const CUT_J_WORKSPACE_ORDER_J_AMD_1 = CUT_J_WORKSPACE_ORDER;
@@ -105,9 +114,13 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
       "delivery-riders-ops",
       "delivery-operation-alerts",
       "delivery-auto-actions",
-      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 출시 점검은 배달 전용 → 시스템에서 이동
-      "delivery-release-gate",
+      // 어드민 감사 4단계 (§1-3): 배달 출시 점검 → 시스템 › 출시 점검 (12-01 결정을 4단계 설계가 대체)
     ],
+  },
+  // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰 · 상품권 · 매장 노출 (← 프로모션)
+  {
+    key: "delivery-section-ad-promo",
+    children: ["store-coupon-control-center", "gift-certificates", "store-promo-control"],
   },
   {
     key: "delivery-section-fees",
@@ -159,8 +172,15 @@ export const CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY = [
     // J-AMD-5: `system-manage` dissolved — now a flat system leaf (master-only).
     parent: "system",
   },
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 출시 점검은 다시 배달(현장 운영)로, 「전체 처리 대기함」(/admin/order-notifications)은
+  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「전체 처리 대기함」(/admin/order-notifications)은
   // 시스템 › 전체 처리 대기함 한 곳으로 합침 (CUT_J_SYSTEM_PLATFORM_V2 참고).
+  // 어드민 감사 4단계 (§1-3 · 2026-12-03): 배달 출시 점검 → 시스템 › 출시 점검 (최고관리자 전용 그대로)
+  {
+    key: "delivery-release-gate",
+    path: "/admin/delivery-release-gate",
+    workspace: "system",
+    parent: "system",
+  },
 ] as const;
 
 /** J-AMD-3 — old delivery section nodes removed once empty (i18n keys kept). */
@@ -198,19 +218,24 @@ export const CUT_J_J_AMD_4_MESSENGER_TREE = [
       "chat-general",
       "chat-group",
       // 마켓 재감사 v2 M-1 (2026-12-02): 「마켓」 유형 메뉴 삭제 → 마켓 › 거래 채팅방 (CUT_J_J_AMD_5_REMOVED_LEAVES)
-      "delivery-order-chats-messenger",
+      // 어드민 감사 4단계 G9 (2026-12-03): 「배달 주문」 유형 메뉴 삭제 → 배달·매장 › 주문 › 주문 채팅 한 곳 (CUT_J_J_AMD_5_REMOVED_LEAVES)
     ],
   },
   { key: "messenger-section-calls", children: ["chat-messenger"] },
   { key: "messenger-section-system", children: ["messenger-contacts", "chat-messenger-perf", "ops-docs-chat"] },
 ] as const;
 
-/** J-AMD-4 — reference leaves re-pointed from `?from=messenger` duplicates to 전체채팅 type filters. */
+/**
+ * J-AMD-4 — reference leaves re-pointed from `?from=messenger` duplicates to 전체채팅 type filters.
+ * 어드민 감사 4단계 G9 (2026-12-03): 배달 주문 채팅방은 배달·매장 › 주문 › 주문 채팅(`delivery-order-chats`) 한 곳 —
+ * 같은 주소(채팅방 목록 배달 주문 거름)를 맡고, 옛 telRING 주소(`?from=messenger`)도 강조한다.
+ */
 export const CUT_J_J_AMD_4_REPOINTED_LEAVES = [
   {
-    key: "delivery-order-chats-messenger",
+    key: "delivery-order-chats",
     path: "/admin/chats?type=store_order",
     legacyMatchPath: "/admin/order-chats?from=messenger",
+    workspace: "delivery",
   },
 ] as const;
 
@@ -254,8 +279,8 @@ export const CUT_J_J_AMD_5_WORKSPACE_LABELS = [
   { key: "members", titleKey: "admin_menu_members", ko: "회원·권한" },
   { key: "delivery", titleKey: "admin_menu_delivery", ko: B.DIPICK },
   { key: "finance", titleKey: "admin_menu_finance", ko: "결제·정산" },
-  { key: "ads", titleKey: "admin_menu_ads", ko: "광고·배너" },
-  { key: "promotion", titleKey: "admin_menu_promotion", ko: "플랫폼 운영" },
+  // 어드민 감사 4단계 (§1-2): 이벤트·앱 진입이 들어와 「광고·이벤트」 · 「플랫폼 운영」(promotion) 탭 삭제
+  { key: "ads", titleKey: "admin_menu_ads", ko: "광고·이벤트" },
 ] as const;
 
 /**
@@ -302,43 +327,46 @@ export const CUT_J_J_AMD_5_ADDED_STAFF_LEAF = {
 } as const;
 
 /**
- * J-AMD-5 (O-2) — promotion (「플랫폼 운영」) tree, direct children in order.
- * Section nodes are header-only; section keys reused (settings-startup = 앱 화면 구성,
- * cp-content = 공통 콘텐츠). Leaf keys / paths unchanged.
+ * 어드민 감사 4단계 (§1-3 · 2026-12-03) — 옛 「플랫폼 운영」(promotion) 탭의 메뉴가 간 곳 (키·주소·권한 불변).
+ * J-AMD-5 (O-2) 의 promotion 트리를 대체한다.
  */
-export const CUT_J_J_AMD_5_PROMOTION_TREE = [
-  { key: "promotion-home", children: [] },
-  // Admin IA R1 (2026-10-30 Owner 권장안 승인): 캠페인성 leaf 5개를 「프로모션」 섹션으로 (key·경로 불변)
-  {
-    key: "promotion-section-campaigns",
-    children: [
-      "promotion-events",
-      "promotion-owner-requests",
-      // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고 아닌 쿠폰 운영·상품권·기획 프로모션 → 플랫폼 운영 한 곳 (원래 메뉴 · DIPICK 중복 제거)
-      "store-coupon-control-center",
-      "gift-certificates",
-      "store-promo-control",
-      // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「광고」 별칭 삭제 — 원래 메뉴 = 광고·배너 › 전체 광고
-    ],
-  },
-  // 앱 진입 (한눈에 보기 · OS 시작 화면) — 광고 어드민 통합 (2026-12-01): OS 시작 화면은 광고가 아니라 플랫폼 운영
+export const CUT_J_STAGE4_ADS_SECTIONS = [
+  // 이벤트 (← 프로모션 › 프로모션)
+  { key: "ads-section-events", children: ["promotion-events", "promotion-owner-requests"] },
+  // 앱 진입 (← 프로모션 › 앱 진입) — 한눈에 보기 · OS 시작 화면
   { key: "ads-section-startup", children: ["ads-entry-overview", "ads-startup-os"] },
-  {
-    key: "settings-startup",
-    children: [
-      // 앱 진입 어드민 v3 §A (Owner 2026-11-17 「v3대로 진행」): OS 시작 화면·인트로·앱 첫 진입 화면 leaf →
-      // 광고·배너 › 앱 진입 (CUT_J_APP_ENTRY_V3_MOVED_LEAVES)
-      "menu-main-bottom-nav",
-      // 앱 홈 「홈 구성」 (Owner 「구현 시작」 2026-11-09 · 홈 설계안 v11 §7)
-      "menu-home-layout",
-      // 내정보 배너(광고 종류)는 광고·배너 › 전체 광고 (2026-12-01)
-      // 플랫폼 감사 v3 §7 (Owner 「권장안대로 진행」 2026-12-02): MY 섹션·MY 서비스(앱 반영 0곳) 코드 삭제
-    ],
-  },
-  // 플랫폼 감사 v3 §7 (2026-12-02): 「추천」 묶음(growth-rec) 6개 화면 코드 삭제
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「카테고리·분류」 별칭 3개 삭제 — 원래 메뉴(거래 · 커뮤니티 · 배달) 한 곳
-  // 플랫폼 감사 v3 §7 (2026-12-02): FAQ(cp-faq) 메뉴 정의 삭제 — 계약 「FAQ ABSENT LOCK」
-  { key: "cp-content", children: ["cp-notice", "cp-legal", "cp-business"] },
+] as const;
+
+/** 어드민 감사 4단계 — 옮긴 leaf → 새 탭·묶음 (키·주소 불변) */
+export const CUT_J_STAGE4_MOVED_LEAVES = [
+  { key: "promotion-events", workspace: "ads", parent: "ads-section-events" },
+  { key: "promotion-owner-requests", workspace: "ads", parent: "ads-section-events" },
+  { key: "ads-entry-overview", workspace: "ads", parent: "ads-section-startup" },
+  { key: "ads-startup-os", workspace: "ads", parent: "ads-section-startup" },
+  { key: "menu-main-bottom-nav", workspace: "system", parent: "system-section-app-settings" },
+  { key: "menu-home-layout", workspace: "system", parent: "system-section-app-settings" },
+  { key: "cp-notice", workspace: "system", parent: "cp-content" },
+  { key: "cp-legal", workspace: "system", parent: "cp-content" },
+  { key: "cp-business", workspace: "system", parent: "cp-content" },
+  { key: "store-coupon-control-center", workspace: "delivery", parent: "delivery-section-ad-promo" },
+  { key: "gift-certificates", workspace: "delivery", parent: "delivery-section-ad-promo" },
+  { key: "store-promo-control", workspace: "delivery", parent: "delivery-section-ad-promo" },
+  { key: "admin-inbox", workspace: "notifications", parent: "notifications" },
+  { key: "delivery-release-gate", workspace: "system", parent: "system" },
+] as const;
+
+/** 어드민 감사 4단계 G9 — 메뉴에서 빠졌지만 같은 주소를 이제 다른 원래 메뉴가 맡는 옛 leaf */
+export const CUT_J_STAGE4_ABSORBED_LEAVES = [
+  { oldKey: "delivery-order-chats-messenger", newKey: "delivery-order-chats", path: "/admin/chats?type=store_order" },
+] as const;
+
+/** 어드민 감사 4단계 — 메뉴에서 빠지고 주소는 이동 규칙으로 넘기는 화면 (`lib/admin/admin-menu-legacy-redirects.ts`) */
+export const CUT_J_STAGE4_REDIRECTED_PATHS = [
+  "/admin/platform-promotion",
+  "/admin/order-chats",
+  "/admin/chats/business",
+  "/admin/support?view=store_inquiries",
+  "/admin/users/ops-history",
 ] as const;
 
 /**
@@ -383,23 +411,30 @@ export const CUT_J_SYSTEM_V3_DELETED_ROUTES = [
 ] as const;
 
 /**
- * 시스템 묶음 (감사 v3 2026-12-02): 6개 — 전체 처리 대기함 · 시스템 상태 · 설정관리 · 로그인 설정 · 데이터 초기화 · 앱 버전·업데이트.
+ * 시스템 묶음 (감사 v3 2026-12-02 → 어드민 감사 4단계 §1-3 2026-12-03): 처리 대기 현황 · 운영 상태 →
+ * 앱 설정(일반 · 로그인 · 앱 버전 · 하단 탭 · 홈 구성) → 앱 콘텐츠(공지 · 약관 · 사업자 정보) →
+ * 자료(최고관리자: 보관 기록 · 데이터 초기화) → 출시 점검(최고관리자).
  */
 export const CUT_J_J_AMD_5_SYSTEM_TREE = [
   { key: "cp-dashboard", children: [] },
   { key: "runtime-health", children: [] },
-  { key: "settings-general", children: [] },
-  { key: "settings-auth", children: [] },
-  { key: "system-prelaunch-reset", children: [] },
-  { key: "app-meta", children: [] },
+  {
+    key: "system-section-app-settings",
+    children: ["settings-general", "settings-auth", "app-meta", "menu-main-bottom-nav", "menu-home-layout"],
+  },
+  { key: "cp-content", children: ["cp-notice", "cp-legal", "cp-business"] },
+  { key: "system-section-data", children: ["system-data-archive", "system-prelaunch-reset"] },
+  { key: "delivery-release-gate", children: [] },
 ] as const;
 
 /** J-AMD-5 — system leaves that keep their previous master-only visibility. */
 export const CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES = [
   "runtime-health",
-  // 시스템·플랫폼 운영 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 배달 › 현장 운영으로 옮겼지만 최고관리자 전용은 그대로
+  // 어드민 감사 4단계: 시스템 › 출시 점검 (최고관리자 전용 그대로)
   "delivery-release-gate",
   "system-prelaunch-reset",
+  // 어드민 감사 4단계: 시스템 › 자료 › 보관 기록 (← 재무 「보관 기록」 탭 · API = requireSuperAdmin)
+  "system-data-archive",
 ] as const;
 
 /** J-AMD-5 (O-8) — hidden via `sidebarPublic: false` (code / URL / key kept). */
@@ -494,16 +529,8 @@ export const CUT_J_J_AMD_5_REMOVED_LEAVES = [
     coveredBy: "chat-trade",
     via: "matchPaths",
   },
-] as const;
-
-/** J-AMD-5 — leaves moved from system into promotion (same keys / paths). */
-export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
-  // settings-startup-config: 앱 진입 어드민 v3 (2026-11-17) 에서 OS 시작 화면과 한 화면 → CUT_J_APP_ENTRY_V3_MOVED_LEAVES
-  "menu-main-bottom-nav",
-  // 플랫폼 감사 v3 §7 (2026-12-02): MY 섹션·MY 서비스·추천 6·FAQ 삭제
-  "cp-notice",
-  "cp-legal",
-  "cp-business",
+  // 어드민 감사 4단계 G9 (2026-12-03): 메신저 「배달 주문」 유형 메뉴(`delivery-order-chats-messenger`)는 같은 주소를
+  // 배달·매장 › 주문 › 주문 채팅(`delivery-order-chats`)이 원래 메뉴로 맡아 이 표가 아니라 CUT_J_J_AMD_4_REPOINTED_LEAVES 에 있다.
 ] as const;
 
 /**
@@ -513,7 +540,9 @@ export const CUT_J_J_AMD_5_MOVED_INTO_PROMOTION = [
 export const CUT_J_APP_ENTRY_V3_SECTION = {
   key: "ads-section-startup",
   // 광고 어드민 통합 (2026-12-01): 묶음은 플랫폼 운영으로 · 인트로(광고 종류)는 광고·배너 › 전체 광고 편집 화면 · 팝업 목록은 전체 광고로 넘김
+  // 어드민 감사 4단계 (2026-12-03): 플랫폼 운영 탭 삭제 → 광고·이벤트 › 앱 진입
   children: ["ads-entry-overview", "ads-startup-os"],
+  workspace: "ads",
 } as const;
 
 export const CUT_J_APP_ENTRY_V3_MOVED_LEAVES = [
@@ -601,9 +630,10 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
   const jAmd3Ok =
     CUT_J_J_AMD_3_OWNER_APPROVED === true &&
     CUT_J_J_AMD_3_DELIVERY_TREE[0].key === "delivery-dashboard" &&
-    // 5-G 「기록」 그룹 추가 (2026-10-29) = 9 · 감사 v2 (2026-12-01) 혜택·프로모션 별칭 묶음 삭제 = 8
-    CUT_J_J_AMD_3_DELIVERY_TREE.length === 8 &&
-    CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY.length === 1;
+    // 5-G 「기록」 그룹 추가 (2026-10-29) = 9 · 감사 v2 (2026-12-01) 혜택·프로모션 별칭 묶음 삭제 = 8 · 4단계 광고·홍보 = 9
+    CUT_J_J_AMD_3_DELIVERY_TREE.length === 9 &&
+    // 4단계: + 배달 출시 점검 → 시스템
+    CUT_J_J_AMD_3_MOVED_OUT_OF_DELIVERY.length === 2;
 
   const jAmd4Ok =
     CUT_J_J_AMD_4_OWNER_APPROVED === true &&
@@ -615,6 +645,7 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_J_AMD_5_OWNER_APPROVED === true &&
     // 감사 v3 (2026-12-02): 내부 도구 24 + 옛 시스템 화면 5 = 코드 삭제 29 (+ 2026-11-11 삭제 수동 Promote 1 = 30) · 시스템 묶음 6
     CUT_J_SYSTEM_V3_DELETED_ROUTES.length === 30 &&
+    // 4단계: 처리 대기 · 운영 상태 · 앱 설정 · 앱 콘텐츠 · 자료 · 출시 점검
     CUT_J_J_AMD_5_SYSTEM_TREE.length === 6 &&
     // Admin IA R1 (2026-10-30 Owner 권장안 승인): + 회원 혜택 = 8 · 감사 v3 결정 3: + CREW REP 정책 = 9, 관리자 계정은 마지막 유지
     CUT_J_J_AMD_5_MEMBERS_LEAVES.length === 9 &&
@@ -624,7 +655,10 @@ export function assertAdminRealOperationCutJIaSeparationHardLock(): boolean {
     CUT_J_J_AMD_5_HIDDEN_LEAVES.length === 0 && // 감사 v3: 숨김 leaf 는 모두 코드 삭제 (시스템 5 · FAQ)
     CUT_J_SYSTEM_PLATFORM_V2.entryAliasCount === 0 &&
     CUT_J_J_AMD_5_UNHIDDEN_LEAVES.length === 1 &&
-    CUT_J_J_AMD_5_PROMOTION_TREE[0].key === "promotion-home";
+    // 어드민 감사 4단계: 「프로모션」 탭 없음 · 공통 7 → 서비스 4
+    !(order as readonly string[]).includes("promotion") &&
+    order.length === 11 &&
+    CUT_J_STAGE4_WORKSPACE_GROUPS.common.length + CUT_J_STAGE4_WORKSPACE_GROUPS.service.length === 11;
 
   return (
     ADMIN_REAL_OPERATION_CUT_J_LOCKED === true &&

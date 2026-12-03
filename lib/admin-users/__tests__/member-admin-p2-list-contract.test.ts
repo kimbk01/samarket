@@ -192,7 +192,9 @@ describe("P2 member list — UI contracts", () => {
     const list = src("components/admin/users/AdminUserListPage.tsx");
     expect(list).toContain("MEMBER_ADMIN_COPY_KEY.member_management");
     expect(list).toContain("/admin/users/deletion-requests");
-    expect(list).toContain("/admin/users/ops-history");
+    // 어드민 감사 4단계 L5: 옛 「운영 이력」 안내 화면 → 제재 기록 (옛 주소는 이동)
+    expect(list).not.toContain("/admin/users/ops-history");
+    expect(list).toContain('href="/admin/reports/log"');
     expect(list).toContain("/admin/users/phone-verification");
     expect(list).not.toContain("<AdminDeletionRequestsQueue");
     expect(list).not.toContain('admin_users_tab_all');

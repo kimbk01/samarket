@@ -3,10 +3,15 @@
  * SSOT = `community_messenger_rooms` (일반 1:1 · 그룹 · 거래 · 배달 주문 모두 같은 테이블, `chat_domain`).
  * keyset (last_message_at DESC NULLS LAST, id DESC) · 검색(방 제목·참여자 닉네임·방 ID·회원 ID) ·
  * `user_id` 참여자 필터 · 미처리 신고 방 필터. 메시지 본문은 읽지 않는다.
+ * 어드민 감사 4단계 G9 (2026-12-03): 배달 주문 거름(`type=store_order`)이 주문 채팅 목록 하나다 —
+ * 옛 direct 주문 방(`direct_key = store_order:{id} | trade_order:{id}`)도 넣고, 검색은 주문번호·주문 ID(일부)·매장명·고객도 찾는다 —
+ * 운영에 있는 RPC `admin_store_order_chats_page`(예전 `/admin/order-chats` 와 같은 검색) 1회. 그 결과가 상한(100)을 넘으면 `partial`.
  * Server-only (service-role client) — client 컴포넌트에서 import 금지.
  */
 
 import { adminOrIlikeTerm } from "@/lib/admin/pagination/parse-admin-list-page";
+import { resolveRoomLastMessageForViewer } from "@/lib/community-messenger/call-stub-room-tip";
+import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
 import { STORE_ORDER_CHAT_CLOSED_STATUSES } from "@/lib/community-messenger/store-order-chat-closed-statuses";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
@@ -29,7 +34,12 @@ export type AdminChatRoomListRow = {
   title: string;
   memberCount: number;
   members: AdminChatRoomListMember[];
-  /** 본문 미리보기는 반환하지 않는다 (고스트 규칙 — 본문은 방 상세 열람 정책·감사 경유). */
+  /**
+   * 본문 미리보기는 반환하지 않는다 (고스트 규칙 — 본문은 방 상세 열람 정책·감사 경유).
+   * 예외 (어드민 감사 4단계 재감사): 주문에 연결된 배달 주문 방은 열람 정책상 본문 열람 대상(`linked_store_order`)이라
+   * 예전 주문 채팅 목록과 같이 마지막 메시지 내용을 준다. 그 밖의 방은 "".
+   */
+  lastMessage: string;
   lastMessageType: string;
   lastMessageAt: string;
   createdAt: string;
@@ -55,13 +65,15 @@ export type AdminChatRoomListPage = {
   nextCursor: string | null;
   /** 쪽 번호 모드(`offset` 지정)에서만 — 조건에 맞는 전체 방 수 (`count: "exact"`). */
   total?: number;
+  /** 검색 후보가 상한에 걸려 결과가 일부일 수 있음 — 화면에 「결과 일부」 (빠진 것을 숨기지 않는다) */
+  partial?: boolean;
 };
 
 /** R7 목록 표준 — `offset` 을 주면 keyset 대신 쪽 번호(limit/offset) + 전체 건수. */
 export type AdminChatRoomListPaging = { offset?: number | null };
 
 const ROOM_SELECT =
-  "id, chat_domain, room_type, room_status, is_readonly, title, created_by, owner_user_id, domain_identity_key, direct_key, last_message_type, last_message_at, created_at, deleted_at, owner_domain";
+  "id, chat_domain, room_type, room_status, is_readonly, title, created_by, owner_user_id, domain_identity_key, direct_key, last_message, last_message_type, last_message_at, created_at, deleted_at, owner_domain";
 
 /** URL 길이 보호 — `id.in.(…)` 후보 상한. */
 const MAX_ID_CANDIDATES = 300;
@@ -78,6 +90,7 @@ type RoomRow = {
   owner_user_id: string | null;
   domain_identity_key: string | null;
   direct_key: string | null;
+  last_message?: string | null;
   last_message_type: string | null;
   last_message_at: string | null;
   created_at: string | null;
@@ -151,6 +164,38 @@ async function roomIdsForStoreOrder(sb: ReturnType<typeof getSupabaseServer>, or
   return out;
 }
 
+/**
+ * G9 — 배달 주문 거름 = `chat_domain='store_order'` 방 + 옛 direct 주문 방(주문 키 direct_key).
+ * 예전 주문 채팅 목록(RPC `admin_store_order_chats_page`)이 찾던 방 해석 순서와 같은 키.
+ */
+export const ADMIN_STORE_ORDER_ROOM_DOMAIN_FILTER =
+  "chat_domain.eq.store_order,and(room_type.eq.direct,direct_key.like.store_order:*),and(room_type.eq.direct,direct_key.like.trade_order:*)";
+
+/** 주문 채팅 검색 RPC 한 번에 받는 상한 (RPC 최대 100) — 넘으면 `partial` */
+const STORE_ORDER_SEARCH_LIMIT = 100;
+/** 닉네임·아이디 검색 회원 상한 */
+const PROFILE_SEARCH_LIMIT = 50;
+
+/**
+ * G9 — 배달 주문 거름 검색: 운영 RPC `admin_store_order_chats_page`(SECURITY DEFINER · service_role) 1회.
+ * 주문번호 · 주문 ID 일부 · 매장명 · 고객 닉네임/아이디 · 고객 회원 ID 를 상한 없이 DB 에서 찾고(정확한 total),
+ * 최근 순 100건의 방 id 를 돌려준다. total 이 더 크면 `truncated`.
+ */
+async function roomIdsForStoreOrderSearch(
+  sb: ReturnType<typeof getSupabaseServer>,
+  q: string
+): Promise<{ ids: Set<string>; truncated: boolean }> {
+  const { data, error } = await (sb as unknown as {
+    rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message?: string } | null }>;
+  }).rpc("admin_store_order_chats_page", { p_q: q, p_limit: STORE_ORDER_SEARCH_LIMIT, p_offset: 0 });
+  if (error) throw new Error(String(error.message ?? "admin_store_order_chats_page_failed"));
+  const d = data && typeof data === "object" ? (data as { rows?: unknown; total?: unknown }) : {};
+  const rows = Array.isArray(d.rows) ? (d.rows as Array<{ room_id?: string | null }>) : [];
+  const ids = new Set(rows.map((r) => s(r.room_id)).filter(Boolean));
+  const total = Number(d.total);
+  return { ids, truncated: Number.isFinite(total) && total > rows.length };
+}
+
 const TRADE_KEY_RE = /^trade:([0-9a-f-]{36}):/i;
 const ORDER_KEY_RE = /^(?:store_order|trade_order):([0-9a-f-]{36})$/i;
 
@@ -167,7 +212,11 @@ async function loadLinkedTargets(
     if (r.chat_domain === "trade") {
       const m = TRADE_KEY_RE.exec(s(r.domain_identity_key));
       if (m) postByRoom.set(r.id, m[1].toLowerCase());
-    } else if (r.chat_domain === "store_order") {
+    } else if (
+      r.chat_domain === "store_order" ||
+      // G9: 옛 direct 주문 방 (chat_domain 이 store_order 가 아니어도 주문 키 direct_key)
+      (s(r.room_type) === "direct" && ORDER_KEY_RE.test(s(r.direct_key)))
+    ) {
       storeOrderRooms.push(r.id);
       const m = ORDER_KEY_RE.exec(s(r.domain_identity_key)) ?? ORDER_KEY_RE.exec(s(r.direct_key));
       if (m) orderByRoom.set(r.id, m[1].toLowerCase());
@@ -238,7 +287,10 @@ export async function listAdminChatRoomsPaged(
   const sb = getSupabaseServer();
   const offsetMode = typeof paging.offset === "number" && Number.isFinite(paging.offset) && paging.offset >= 0;
   const offset = offsetMode ? Math.floor(paging.offset as number) : 0;
-  const empty = (): AdminChatRoomListPage => (offsetMode ? { rows: [], nextCursor: null, total: 0 } : { rows: [], nextCursor: null });
+  /** 검색 후보가 상한에 걸렸는가 (주문 채팅 검색 RPC 100 · 회원 50 · 방 후보 300) */
+  let partial = false;
+  const empty = (): AdminChatRoomListPage =>
+    offsetMode ? { rows: [], nextCursor: null, total: 0, partial } : { rows: [], nextCursor: null, partial };
 
   // 1) 후보 방 ID 제한 (참여 회원 · 미처리 신고 · UUID 검색)
   let restrict: Set<string> | null = null;
@@ -266,9 +318,14 @@ export async function listAdminChatRoomsPaged(
   }
   const q = query.q;
   const qIsUuid = isAdminUuid(q);
+  /** G9 — 배달 주문 거름에서는 주문번호·주문 ID 일부·매장명·고객으로도 찾는다 (예전 주문 채팅 목록 검색 범위). */
+  const orderSearch = q && query.type === "store_order" ? await roomIdsForStoreOrderSearch(sb, q) : null;
+  if (orderSearch?.truncated) partial = true;
+  const orderSearchRooms = orderSearch?.ids ?? null;
   if (q && qIsUuid) {
     const ids = await roomIdsForUsers(sb, [q.toLowerCase()]);
     ids.add(q.toLowerCase());
+    for (const id of orderSearchRooms ?? []) ids.add(id);
     restrict = intersect(restrict, ids);
   }
   if (restrict && restrict.size === 0) return empty();
@@ -282,11 +339,16 @@ export async function listAdminChatRoomsPaged(
       .from("profiles")
       .select("id")
       .or(`nickname.ilike.*${qTerm}*,username.ilike.*${qTerm}*`)
-      .limit(50);
+      .limit(PROFILE_SEARCH_LIMIT + 1);
     if (pErr) throw new Error(pErr.message);
-    const userIds = ((profiles ?? []) as Array<{ id: string }>).map((p) => p.id);
-    let memberRooms = [...(await roomIdsForUsers(sb, userIds))];
+    const found = ((profiles ?? []) as Array<{ id: string }>).map((p) => p.id);
+    // 1명 더 읽어 실제로 넘칠 때만 「결과 일부」 — 정확히 상한만큼일 때 잘못 뜨지 않게
+    if (found.length > PROFILE_SEARCH_LIMIT) partial = true;
+    const userIds = found.slice(0, PROFILE_SEARCH_LIMIT);
+    // 주문 검색으로 찾은 방을 앞에 — 후보 상한(MAX_ID_CANDIDATES)에서 먼저 빠지지 않게
+    let memberRooms = [...new Set([...(orderSearchRooms ?? []), ...(await roomIdsForUsers(sb, userIds))])];
     if (restrict) memberRooms = memberRooms.filter((id) => restrict!.has(id));
+    if (memberRooms.length > MAX_ID_CANDIDATES) partial = true;
     memberRooms = memberRooms.slice(0, MAX_ID_CANDIDATES);
     textOr = memberRooms.length
       ? `title.ilike.*${qTerm}*,id.in.(${memberRooms.join(",")})`
@@ -307,7 +369,10 @@ export async function listAdminChatRoomsPaged(
     .order(col, { ascending: false, nullsFirst: false })
     .order("id", { ascending: false });
   rq = offsetMode ? rq.range(offset, offset + limit - 1) : rq.limit(limit + 1);
-  if (query.type !== "all") rq = rq.eq("chat_domain", query.type);
+  /** `.or()` 묶음 — 여러 개면 and(or(…),or(…)) 하나로 보낸다 (PostgREST `or` 파라미터는 하나). */
+  const orGroups: string[] = [];
+  if (query.type === "store_order") orGroups.push(ADMIN_STORE_ORDER_ROOM_DOMAIN_FILTER);
+  else if (query.type !== "all") rq = rq.eq("chat_domain", query.type);
   // telRING SSOT: 삭제됨은 「삭제됨」 필터에서만 (대시보드와 같은 기준 — 기본 목록은 삭제된 방 제외)
   if (query.status === "deleted") rq = rq.not("deleted_at", "is", null);
   else {
@@ -320,9 +385,10 @@ export async function listAdminChatRoomsPaged(
   if (query.idleDays > 0) rq = rq.lt("last_message_at", chatIdleCutoffIso(new Date(), query.idleDays));
   if (restrict) rq = rq.in("id", [...restrict].slice(0, MAX_ID_CANDIDATES));
   if (cursor && !cursor.ts) rq = rq.is(col, null).lt("id", cursor.id);
-  if (textOr && keysetOr) rq = rq.or(`and(or(${textOr}),or(${keysetOr}))`);
-  else if (textOr) rq = rq.or(textOr);
-  else if (keysetOr) rq = rq.or(keysetOr);
+  if (textOr) orGroups.push(textOr);
+  if (keysetOr) orGroups.push(keysetOr);
+  if (orGroups.length === 1) rq = rq.or(orGroups[0]!);
+  else if (orGroups.length > 1) rq = rq.or(`and(${orGroups.map((g) => `or(${g})`).join(",")})`);
 
   const { data: roomData, error, count } = await rq;
   if (error) throw new Error(error.message);
@@ -334,7 +400,7 @@ export async function listAdminChatRoomsPaged(
       ? encodeAdminKeysetCursor({ ts: s(col === "created_at" ? last.created_at : last.last_message_at), id: last.id })
       : null;
   const total = offsetMode ? (typeof count === "number" ? count : offset + page.length) : undefined;
-  if (!page.length) return offsetMode ? { rows: [], nextCursor: null, total } : { rows: [], nextCursor: null };
+  if (!page.length) return offsetMode ? { rows: [], nextCursor: null, total, partial } : { rows: [], nextCursor: null, partial };
 
   // 4) 페이지 단위 보조 조회 — 참여자 · 미처리 신고 수 · 프로필
   const roomIds = page.map((r) => r.id);
@@ -378,6 +444,9 @@ export async function listAdminChatRoomsPaged(
     byRoom.set(p.room_id, list);
   }
 
+  /** 재감사 4: 주문에 연결된 배달 주문 방만 마지막 메시지 내용 (통화 기록 표시는 예전 주문 채팅 목록과 같은 변환) */
+  const hasOrderRoom = page.some((room) => linkedByRoom.get(room.id)?.kind === "store_order");
+  const adminLang = hasOrderRoom ? await adminServerLanguage() : "ko";
   const rows = page.map<AdminChatRoomListRow>((room) => {
     const ps = byRoom.get(room.id) ?? [];
     const members = ps.map((p) => ({
@@ -399,6 +468,10 @@ export async function listAdminChatRoomsPaged(
       title,
       memberCount: ps.length,
       members: members.slice(0, 6),
+      lastMessage:
+        linkedByRoom.get(room.id)?.kind === "store_order"
+          ? s(resolveRoomLastMessageForViewer(room.last_message, null, adminLang))
+          : "",
       lastMessageType: s(room.last_message_type),
       lastMessageAt: s(room.last_message_at),
       createdAt: s(room.created_at),
@@ -412,5 +485,5 @@ export async function listAdminChatRoomsPaged(
       linked: linkedByRoom.get(room.id) ?? (room.owner_domain === "moim" ? { kind: "moim" as const } : null),
     };
   });
-  return offsetMode ? { rows, nextCursor, total } : { rows, nextCursor };
+  return offsetMode ? { rows, nextCursor, total, partial } : { rows, nextCursor, partial };
 }

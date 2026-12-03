@@ -39,7 +39,6 @@ import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot"
 import {
   MEMBER_LIST_DELETION_REQUESTS_KEY,
   MEMBER_LIST_EMPTY_KEY,
-  MEMBER_LIST_OPS_HISTORY_KEY,
   MEMBER_LIST_PAGE_DESCRIPTION_KEY,
   MEMBER_LIST_SEARCH_EMPTY_KEY,
   buildMemberListQueryString,
@@ -606,13 +605,14 @@ export function AdminUserListPage() {
             {t(MEMBER_LIST_DELETION_REQUESTS_KEY)}
             {deletionOpenCount != null && deletionOpenCount > 0 ? ` ${formatAdminNumber(deletionOpenCount)}` : ""}
           </AdminActionLink>
+          {/* 어드민 감사 4단계 L5: 안내 문구뿐이던 「운영 이력」 화면 대신 회원 전체 조치 기록 = 제재 기록 (같은 users 권한) */}
           <AdminActionLink
-            href="/admin/users/ops-history"
+            href="/admin/reports/log"
             variant="secondary"
             data-member-list-ops-entry="1"
             data-member-cta-variant="secondary"
           >
-            {t(MEMBER_LIST_OPS_HISTORY_KEY)}
+            {t("admin_menu_reports_logs")}
           </AdminActionLink>
           <AdminActionButton
             variant="secondary"

@@ -99,7 +99,8 @@ for (const key of ["cp-action-queue", "app-categories", "promotion-notifications
   if (m.includes(`key: "${key}"`)) fail(`J-AMD-5 removed leaf must not return: ${key}`);
 }
 // J-AMD-5 (F3): 관리자 계정·권한 leaf — members 마지막, master-only (API requireSuperAdmin).
-if (!/key: "audit-logs", title: "", path: "\/admin\/audit-logs", status: "done" \},\n(\s*\/\/.*\n)?\s+\{ key: "admin-staff", title: "", path: "\/admin\/staff", status: "done", roles: \["master"\] \},\n\s+\],/.test(m)) {
+// 어드민 감사 2단계 PM4 (2026-12-03): 감사 기록도 최고관리자 전용(roles master) — 그 앞 줄 형태를 같이 고정.
+if (!/key: "audit-logs", title: "", path: "\/admin\/audit-logs", status: "done", roles: \["master"\] \},\n(\s*\/\/.*\n)?\s+\{ key: "admin-staff", title: "", path: "\/admin\/staff", status: "done", roles: \["master"\] \},\n\s+\],/.test(m)) {
   fail("J-AMD-5 admin-staff leaf must be the last master-only members leaf after audit-logs");
 }
 if (!existsSync(resolve(root, "app/admin/staff/page.tsx"))) fail("J-AMD-5 /admin/staff page missing");

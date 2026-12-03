@@ -78,8 +78,8 @@ const OPS_ITEMS: AdminMenuItem[] = OPS_DOMAIN_KEYS.flatMap((key) =>
 const ADS_ITEMS = menuChildrenAsConfigItems("ads");
 /** Member point ops live under Finance (`finance-member-point`). */
 const POINT_ITEMS = menuChildrenAsConfigItems("finance-member-point");
-/** J-AMD-5: app config leaves = 플랫폼 운영 › 「앱 화면 구성」 (`settings-startup`). */
-const APP_CONFIG_TOP = requireAdminMenuByKey(adminMenu, "settings-startup");
+/** 어드민 감사 4단계 (2026-12-03): app config leaves = 시스템 › 「앱 설정」 (`system-section-app-settings`, 옛 플랫폼 운영 › 앱 화면 구성 포함). */
+const APP_CONFIG_TOP = requireAdminMenuByKey(adminMenu, "system-section-app-settings");
 const SETTINGS_ITEMS = (APP_CONFIG_TOP.children ?? []).map(cloneMenuItem);
 /**
  * 감사 v3 (Owner 2026-12-02): 옛 「내부 도구」(`platform-system`) 묶음은 화면·코드까지 삭제 — 관리 묶음은 비어 있다.

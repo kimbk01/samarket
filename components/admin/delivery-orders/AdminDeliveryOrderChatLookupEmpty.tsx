@@ -18,7 +18,7 @@ export function AdminDeliveryOrderChatLookupEmpty({ orderId }: Props) {
       data-admin-domain="delivery"
       data-testid="admin-order-chat-lookup-empty"
     >
-      <AdminPageHeader titleKey="admin_menu_order_chats" descriptionKey="admin_r4b_chat_desc" backHref="/admin/order-chats" />
+      <AdminPageHeader titleKey="admin_menu_order_chats" descriptionKey="admin_r4b_chat_desc" backHref="/admin/chats?type=store_order" />
       <div className="flex flex-wrap gap-2 sam-text-body-secondary">
         <Link href={`/admin/stores/orders/${encodeURIComponent(orderId)}`} className="text-signature underline">
           {t("admin_delivery_orders_open_order_detail")}

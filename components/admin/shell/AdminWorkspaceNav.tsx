@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AdminWorkspaceDescriptor } from "@/lib/admin/admin-workspace-routing";
 
@@ -64,26 +64,41 @@ export function AdminWorkspaceNav({
         role="tablist"
         aria-label={t("admin_shell_workspace_nav")}
       >
-        {workspaces.map((ws) => {
+        {workspaces.map((ws, i) => {
           const active = ws.id === activeId;
+          // 어드민 감사 4단계 §1-2: 묶음(DIBAY 공통 | 서비스)이 시작되는 자리에 묶음 이름, 두 번째 묶음부터 구분선
+          const groupStart = i === 0 || workspaces[i - 1]?.group !== ws.group;
           return (
-            <Link
-              key={ws.key}
-              href={ws.rootPath}
-              prefetch={false}
-              role="tab"
-              aria-selected={active}
-              data-admin-workspace-id={ws.id}
-              className={[
-                "admin-workspace-nav__tab shrink-0 whitespace-nowrap rounded-sm px-3 py-2 text-[13px] font-semibold leading-5 tracking-wide transition-colors min-h-9 inline-flex items-center",
-                active
-                  ? "admin-workspace-nav__tab--active"
-                  : "admin-workspace-nav__tab--idle",
-              ].join(" ")}
-              onClick={() => onNavigate?.(ws.rootPath, ws.id)}
-            >
-              {t(ws.titleKey)}
-            </Link>
+            <Fragment key={ws.key}>
+              {groupStart ? (
+                <span
+                  role="presentation"
+                  data-admin-workspace-group={ws.group}
+                  className={[
+                    "admin-workspace-nav__group shrink-0 whitespace-nowrap px-1.5 text-[11px] font-semibold leading-5 text-[var(--admin-console-muted)]",
+                    i > 0 ? "ml-1.5 border-l border-[var(--admin-console-border)] pl-3" : "",
+                  ].join(" ")}
+                >
+                  {t(ws.group === "service" ? "admin_shell_workspace_group_service" : "admin_shell_workspace_group_common")}
+                </span>
+              ) : null}
+              <Link
+                href={ws.rootPath}
+                prefetch={false}
+                role="tab"
+                aria-selected={active}
+                data-admin-workspace-id={ws.id}
+                className={[
+                  "admin-workspace-nav__tab shrink-0 whitespace-nowrap rounded-sm px-3 py-2 text-[13px] font-semibold leading-5 tracking-wide transition-colors min-h-9 inline-flex items-center",
+                  active
+                    ? "admin-workspace-nav__tab--active"
+                    : "admin-workspace-nav__tab--idle",
+                ].join(" ")}
+                onClick={() => onNavigate?.(ws.rootPath, ws.id)}
+              >
+                {t(ws.titleKey)}
+              </Link>
+            </Fragment>
           );
         })}
       </div>

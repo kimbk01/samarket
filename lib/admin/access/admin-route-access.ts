@@ -95,6 +95,7 @@ const ANY_ADMIN_PREFIXES = [
   "/admin/messenger",
   "/admin/my",
   "/admin/order-notifications",
+  /** 어드민 감사 4단계: 옛 프로모션 홈(이동 화면 → /admin/advertising, 관리자 전원) · 하위 앱 진입 화면은 아래 규칙 그대로 */
   "/admin/platform-promotion",
   "/admin/promoted-items",
   "/admin/store-inquiries",
@@ -296,7 +297,12 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/chats/trade-legacy", requirement: chat("trade") },
   // 거래 흐름 완료 패널로 이동만 하는 화면
   { path: "/admin/chats/trade-complete", requirement: TRADE },
+  // 어드민 감사 4단계 G9 (2026-12-03): 옛 주문 채팅 주소 2개는 `/admin/chats?type=store_order`(위 규칙, 같은 chats|business)로 넘기는 이동 화면 — 규칙 그대로
   { path: "/admin/chats/business", requirement: chat("store_order") },
+  // 어드민 감사 4단계 재감사 (2026-12-03): 방 상세(`/admin/chats/messenger/{id}`) 화면 틀 = chats 또는 business —
+  // 배달·매장 › 주문 채팅에서 주문 없는 배달 주문 방을 열 수 있게. 방별 판정은 서버가 방 행을 읽어 정한다
+  // (`requireChatRoomAdmin` → `chatRoomAdminPermissionKeys`: 배달 주문 방만 business, 다른 방은 chats 403 — 화면은 권한 없음 표시).
+  { path: "/admin/chats/messenger", requirement: chat("store_order") },
   { path: "/admin/chats", requirement: chat("chats") },
   { path: "/admin/order-chats", requirement: chat("store_order") },
 

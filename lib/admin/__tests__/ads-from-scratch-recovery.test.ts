@@ -43,6 +43,9 @@ describe("ads from-scratch recovery contracts", () => {
       "ads-console-payments",
       "ads-authority-charge-inquiry",
       "ads-authority-history",
+      // 어드민 감사 4단계 (2026-12-03): 이벤트 · 앱 진입 묶음 (← 플랫폼 운영)
+      "ads-section-events",
+      "ads-section-startup",
     ]);
     expect(findAdminMenuByKey(adminMenu, "ads-console-approvals")?.path).toBe("/admin/advertising/approvals");
     const ko = (read("lib/i18n/catalog/admin.ts") + read("lib/i18n/catalog/admin-member-shared.ts"));

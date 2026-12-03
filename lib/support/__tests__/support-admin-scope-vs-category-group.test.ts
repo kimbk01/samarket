@@ -70,12 +70,14 @@ describe("G-07 · G-08 (감사 2026-10-30) — 중앙 고객지원 이의신청�
     expect(copyAdminB4Ops1Messages.ko.admin_support_community).toBe("커뮤니티");
     expect(copyAdminB4Ops1Messages.en.admin_support_community).toBe("Community");
     expect(page).toContain('if (appealOnly) qs.set("type", "appeal");');
-    expect(page).toContain("<AdminSupportStoreInquiriesPanel ko={ko} />");
-    const panel = readFileSync("components/admin/support/AdminSupportStoreInquiriesPanel.tsx", "utf8");
-    expect(panel).toContain("/api/admin/store-inquiries?");
-    expect(panel).not.toMatch(/method:\s*["'](POST|PATCH|PUT|DELETE)/);
-    expect(panel).not.toContain("/api/admin/support/cases");
-    const { storeInquiryAdminHref } = await import("@/components/admin/support/AdminSupportStoreInquiriesPanel");
-    expect(storeInquiryAdminHref("s-1")).toBe("/admin/store-inquiries?store_id=s-1");
+    // 어드민 감사 4단계 NS10 (2026-12-03): G-08 매장 문의 사본 보기 삭제 — 옛 주소(`?view=store_inquiries`)는
+    // 서버에서 배달·매장 › 매장 문의(`/admin/store-inquiries`)로 넘긴다.
+    expect(page).not.toContain("AdminSupportStoreInquiriesPanel");
+    expect(page).not.toContain("view=store_inquiries");
+    const route = readFileSync("app/admin/support/page.tsx", "utf8");
+    expect(route).toContain('view === "store_inquiries"');
+    expect(route).toContain('adminMenuLegacyRedirectTarget("/admin/support?view=store_inquiries")');
+    const { adminMenuLegacyRedirectTarget } = await import("@/lib/admin/admin-menu-legacy-redirects");
+    expect(adminMenuLegacyRedirectTarget("/admin/support?view=store_inquiries")).toBe("/admin/store-inquiries");
   });
 });

@@ -17,10 +17,10 @@ describe("customer-platform menu IA (CUT J)", () => {
     expect(systemKids).toContain("cp-dashboard");
     // 감사 v2 (Owner 2026-12-01): 「모니터링」(같은 화면 #monitoring) 메뉴 삭제 — 「전체 처리 대기함」 한 곳
     expect(systemKids).not.toContain("cp-monitoring");
-    expect(systemKids).not.toContain("cp-content");
+    // 어드민 감사 4단계 (§1-3 · 2026-12-03): 플랫폼 운영 탭 삭제 — 공통 콘텐츠(cp-content: 공지·약관·사업자 정보)는 시스템 › 앱 콘텐츠
+    expect(systemKids).toContain("cp-content");
     expect(findAdminMenuByKey(adminMenu, "cp-action-queue")).toBeUndefined();
-    const promotionKids = topLevelChildrenByKey(adminMenu, "promotion").map((c) => c.key);
-    expect(promotionKids).toContain("cp-content");
+    expect(findAdminMenuByKey(adminMenu, "promotion")).toBeUndefined();
     // Extracted to common workspaces
     for (const k of ["cp-support", "cp-member-assets", "cp-store-assets"]) {
       expect(findAdminMenuByKey(adminMenu, k)).toBeUndefined();

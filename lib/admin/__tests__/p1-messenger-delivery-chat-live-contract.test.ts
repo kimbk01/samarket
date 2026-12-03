@@ -38,7 +38,8 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
     expect(community).toContain('redirect("/admin/chats/general")');
     expect(community).not.toContain("AdminChatListPage");
     const business = read("app/admin/chats/business/page.tsx");
-    expect(business).toContain('redirect("/admin/order-chats")');
+    // 어드민 감사 4단계 G9: 주문 채팅 목록 하나 (`/admin/chats?type=store_order`) — 이동 규칙 SSOT
+    expect(business).toContain('adminMenuLegacyRedirectTarget("/admin/chats/business")');
     expect(business).not.toContain("AdminChatListPage");
   });
 
@@ -90,11 +91,12 @@ describe("P1-1 Messenger HOLLOW + Delivery order-chat LIVE", () => {
     expect(group?.status).toBe("done");
     expect(findAdminMenuByKey(adminMenu, "chat-community")).toBeUndefined();
     expect(findAdminMenuByKey(adminMenu, "chat-business")).toBeUndefined();
+    // 어드민 감사 4단계 G9: 주문 채팅 = 채팅방 목록 배달 주문 거름 한 곳 (옛 주소는 이동 · 강조는 matchPaths)
     const orderChats = findAdminMenuByKey(adminMenu, "delivery-order-chats");
-    expect(orderChats?.path).toBe("/admin/order-chats");
-    expect(orderChats?.matchPaths).toEqual(["/admin/chats/business"]);
+    expect(orderChats?.path).toBe("/admin/chats?type=store_order");
+    expect(orderChats?.matchPaths).toEqual(["/admin/order-chats", "/admin/chats/business", "/admin/order-chats?from=messenger"]);
     expect(orderChats?.status).toBe("done");
-    expect(memberOrderRoomAdminHref()).toBe("/admin/order-chats");
+    expect(memberOrderRoomAdminHref()).toBe("/admin/chats?type=store_order");
   });
 
   it("Trade prefer product_chats unchanged; status selectNoVis preserved", () => {
