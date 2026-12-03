@@ -22,6 +22,8 @@ export function AdminPointExpirePage() {
   const ko = language !== "en";
   const [refresh, setRefresh] = useState(0);
   const action = useAdminRouteAction("/admin/points/expire");
+  /** 어드민 감사 2단계 PM14 — 만료 실행은 최고관리자만(API 와 같은 판정). 정책 수정 버튼은 위 action 그대로 */
+  const runAction = useAdminRouteAction("/admin/points/expire/run");
   const { policies, summary, loading, loaded, error } = useAdminPointExpireData(refresh);
   const activePolicy = useMemo(
     () => policies.find((p) => p.isActive),
@@ -82,7 +84,12 @@ export function AdminPointExpirePage() {
       ) : null}
 
       <AdminCard titleKey="admin_points_expire_card_run">
-        <AdminPointExpireRunPanel actionAllowed={action.allowed} onRunComplete={() => setRefresh((r) => r + 1)} />
+        {!runAction.allowed && runAction.reason ? (
+          <p className="sam-text-helper text-sam-muted" data-admin-action-denied="1">
+            {t("admin_points_actions_disabled_2", { reason: runAction.reason })}
+          </p>
+        ) : null}
+        <AdminPointExpireRunPanel actionAllowed={runAction.allowed} onRunComplete={() => setRefresh((r) => r + 1)} />
       </AdminCard>
 
       {summary && summary.runCount > 0 && (

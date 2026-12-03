@@ -141,7 +141,7 @@ export function useCommunityAccountActions(userId: string, account: CommunityMem
           canResetPassword: can,
           canManagePrivilege: operatorRole === "super_admin",
           canWithdraw: can,
-          canPurge: can,
+          canPurge: /* 어드민 감사 2단계 PM3: purge = 최고관리자만 (API 와 같은 판정) */ operatorRole === "super_admin",
           isSelf: Boolean(operatorId && operatorId === userId),
           targetIsSuperAdmin: account.targetRole === "super_admin",
         },
@@ -331,7 +331,7 @@ export function CommunityMemberMemoSheet({
     `/api/admin/community/members/${encodeURIComponent(userId)}/memos`,
     (j) => ({ ready: j.ready !== false, memos: Array.isArray(j.memos) ? (j.memos as InternalMemo[]) : [] })
   );
-  const notes = useJsonLoad<NoteThread[]>(`/api/admin/member-notes?memberUserId=${encodeURIComponent(userId)}`, (j) =>
+  const notes = useJsonLoad<NoteThread[]>(`/api/admin/member-notes?memberUserId=${encodeURIComponent(userId)}&scope=community`, (j) =>
     Array.isArray(j.threads) ? (j.threads as NoteThread[]) : []
   );
   const [draft, setDraft] = useState("");

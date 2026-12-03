@@ -6,6 +6,7 @@
  * 데이터: GET /api/admin/stores/[id]/hub-summary (읽기 전용). 쓰기는 각 공통 화면 API.
  */
 
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import Link from "next/link";
 import {
   feeReliefAppliedFeeLabel,
@@ -134,6 +135,8 @@ export function AdminStoreHubSummaryCards({
   const { t, language } = useI18n();
   const ko = language !== "en";
   const rt = (href: string) => withAdminReturnTo(href, returnTo);
+  /** 어드민 감사 2단계 PM4 — 감사 기록은 최고관리자만 열 수 있어, 열 수 없는 관리자에게는 링크를 숨긴다 */
+  const canOpenAuditLogs = useCanOpenAdminRoute("/admin/audit-logs");
   const na = t("admin_r4a_hub_unavailable");
   const s = state.status === "ready" ? state.summary : null;
 
@@ -360,7 +363,9 @@ export function AdminStoreHubSummaryCards({
               : na}
         </p>
       )}
-      <Links items={[{ href: rt(businessCcAuditHref(storeId)), label: t("admin_r4a_hub_audit_all") }]} />
+      {canOpenAuditLogs ? (
+        <Links items={[{ href: rt(businessCcAuditHref(storeId)), label: t("admin_r4a_hub_audit_all") }]} />
+      ) : null}
     </Card>
   );
 

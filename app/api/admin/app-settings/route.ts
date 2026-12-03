@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
+import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
@@ -13,7 +15,7 @@ import {
   type AppSettingsBundleV1,
 } from "@/lib/admin-settings/app-settings-db";
 import type { AppSettings } from "@/lib/types/admin-settings";
-import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
+import { DEFAULT_APP_SETTINGS, TRADE_APP_SETTINGS_KEYS } from "@/lib/admin-settings/admin-settings-utils";
 import { invalidateAppSettingsServerCache } from "@/lib/admin-settings/get-app-settings-server";
 import {
   parseAdminJsonListPage,
@@ -86,13 +88,25 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 export async function PUT(req: NextRequest): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
-
   let body: { settings?: Partial<AppSettings>; bundle?: unknown; reason?: unknown };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
+  /**
+   * 어드민 감사 2단계 PM9 (2026-12-03) — 앱 설정 쓰기 = 운영 설정 권한(settings).
+   * 단, 마켓 › 거래 정책 화면이 거래 정책 칸만 저장할 때는 거래 Admin 가드(Owner 결정 O-2: 활성 관리자 전원)를 그대로 쓴다.
+   * 통째 교체(bundle)나 거래 정책 밖의 칸이 하나라도 있으면 settings.
+   */
+  const tradeOnly =
+    !isBundle(body.bundle) &&
+    body.settings != null &&
+    typeof body.settings === "object" &&
+    Object.keys(body.settings).length > 0 &&
+    Object.keys(body.settings).every((k) => (TRADE_APP_SETTINGS_KEYS as readonly string[]).includes(k));
+  const permGate = tradeOnly ? await requireTradeAdmin() : await requireAdminPermissionForApiUser(admin, "settings");
+  if (!permGate.ok) return permGate.response;
   const reason = parseAdminReason(body.reason);
 
   try {

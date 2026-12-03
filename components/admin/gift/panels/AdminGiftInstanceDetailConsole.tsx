@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -146,6 +147,7 @@ export function AdminGiftInstanceDetailConsole({
   listStatus?: string;
   focus?: string;
 }) {
+  const moneyGuard = useAdminWriteGuard("/admin/finance/money-actions");
   const { safeT, language } = useI18n();
   const [detail, setDetail] = useState<TrackingDetail | null>(null);
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -207,6 +209,8 @@ export function AdminGiftInstanceDetailConsole({
   }, [load]);
 
   const runCorrective = async (action: "suspend" | "resume" | "adjust_validity") => {
+    /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
+    if (!moneyGuard.guard()) return;
     if (actionBusy || !reason.trim()) {
       setActionError(
         safeT("gift_ops_corrective_reason_required")

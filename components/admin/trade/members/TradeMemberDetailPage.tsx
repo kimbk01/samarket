@@ -335,7 +335,7 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
     (r) => s(r.status) === "active" && s(r.sanction_type) === "trade_restriction"
   );
   // 계정 조치·경고 = 중앙 회원 관리와 같은 `users` 키 · 포인트 지급·회수 = `point` 키 (서버 가드가 최종 판정)
-  const accountAction = useAdminRouteAction("/admin/users");
+  const accountAction = useAdminRouteAction("/admin/trade/members"); // 접근표 action = users (어드민 감사 2단계 결정 2)
   const pointAction = useAdminRouteAction("/admin/trade/points");
   const withdrawn = accountKey === "withdrawn";
 
@@ -1288,7 +1288,7 @@ function AccountSection({
   const k = accountKey ?? "active";
   const withdrawn = k === "withdrawn";
   // MB-01: 계정 조치 = 중앙 회원 관리(/admin/users)와 같은 `users` 키 — 서버 가드가 최종 판정
-  const accountAction = useAdminRouteAction("/admin/users");
+  const accountAction = useAdminRouteAction("/admin/trade/members"); // 접근표 action = users (어드민 감사 2단계 결정 2)
   const blocked = !accountAction.allowed;
   const blockedTitle = accountAction.reason ?? undefined;
   return (

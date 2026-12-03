@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import type { NotificationDomain } from "@/lib/notifications/notification-domains";
@@ -46,6 +47,9 @@ type PatchRow = {
 export async function PATCH(req: NextRequest) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM9 — 옛 알림 설정 쓰기 = 운영 설정 권한(이 route 삭제는 9단계 NS1) (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "settings");
+  if (!permGate.ok) return permGate.response;
   const sb = sbOr503();
   if (!sb) {
     return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });

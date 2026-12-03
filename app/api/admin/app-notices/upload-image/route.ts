@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
   extForCampaignImageMime,
@@ -18,6 +19,15 @@ const BUCKET = "admin-notification-campaign-images";
 export async function POST(req: NextRequest) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /**
+   * 어드민 감사 2단계 PM17 (2026-12-03) — 공지 사진 올리기 = 공지 쓰기와 같은 키.
+   * 회원 공지 = settings, 사장님(매장) 공지 = business (같은 업로드를 함께 쓴다 — 둘 중 하나면 통과).
+   */
+  const settingsGate = await requireAdminPermissionForApiUser(admin, "settings");
+  if (!settingsGate.ok) {
+    const businessGate = await requireAdminPermissionForApiUser(admin, "business");
+    if (!businessGate.ok) return settingsGate.response;
+  }
 
   const svc = tryCreateSupabaseServiceClient();
   if (!svc) {

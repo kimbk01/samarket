@@ -26,14 +26,24 @@ export function AdminTestSwitcher() {
     setCurrentId(displayLoginId);
   }, [displayLoginId]);
 
+  const show =
+    process.env.NODE_ENV === "development" ||
+    process.env.NODE_ENV === "test" ||
+    process.env.NEXT_PUBLIC_ADMIN_TEST_SWITCHER === "true";
+
+  /**
+   * 어드민 감사 2단계 PM11 (2026-12-03) — 보일 때만 관리자 목록을 읽는다. 예전엔 운영에서 화면에 안 보이는데도
+   * 관리자 화면을 열 때마다 `/api/admin/staff` 를 불렀다(이제 그 API 는 최고관리자 전용).
+   */
   useEffect(() => {
+    if (!show) return;
     void fetch("/api/admin/staff", { cache: "no-store", credentials: "include" })
       .then((r) => r.json())
       .then((j: { ok?: boolean; staff?: AdminStaff[] }) => {
         if (j.ok && Array.isArray(j.staff)) setStaffList(j.staff);
       })
       .catch(() => setStaffList([]));
-  }, []);
+  }, [show]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -42,11 +52,6 @@ export function AdminTestSwitcher() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
-
-  const show =
-    process.env.NODE_ENV === "development" ||
-    process.env.NODE_ENV === "test" ||
-    process.env.NEXT_PUBLIC_ADMIN_TEST_SWITCHER === "true";
 
   if (!show) return null;
 

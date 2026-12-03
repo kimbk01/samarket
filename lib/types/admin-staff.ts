@@ -27,6 +27,7 @@ export type AdminPermissionKey =
   | "community"   // 정보 공유 운영 — /admin/community/** 전부(공통 기능 범위판 포함) · 서버가 범위(scope=community)를 확인할 때만 (정보 공유 5단계 D7)
   | "ads"         // 광고/노출
   | "point"       // 포인트 운영
+  | "finance"     // 재무 — 돈이 오가는 처리(상품권 지급·캐시 충전 승인·환불 승인 등). 예전 `point` 키도 인정 (어드민 감사 2단계 PM1 · 2026-12-03)
   | "settings"    // 운영 설정
   | "manage"      // 관리/보고
   | "dev"         // 개발/시스템
@@ -54,6 +55,7 @@ export const ADMIN_PERMISSION_KEYS = [
   "community",
   "ads",
   "point",
+  "finance",
   "settings",
   "manage",
   "dev",

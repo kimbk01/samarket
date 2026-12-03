@@ -9,6 +9,7 @@
  * - 원장 직접 수정 기능 없음 — 정정은 결정 기록으로만
  * Owner 화면과 같은 SQL 함수·컴포넌트(StoreCommissionLedgerParts / StoreCommissionLedgerTable)를 쓴다.
  */
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -226,6 +227,7 @@ function WorkCard({
 }
 
 export function AdminStoreCommissionLedgerPage() {
+  const moneyGuard = useAdminWriteGuard("/admin/finance/money-actions");
   const { language, t } = useI18n();
   const lang: CommissionLang = language === "ko" ? "ko" : "en";
   const router = useRouter();
@@ -500,6 +502,8 @@ export function AdminStoreCommissionLedgerPage() {
    * 예전 자체 2단계 DibayDialog(사유 입력 → 확인)와 같은 순서·같은 사유 규칙, 서버 본문도 같다.
    */
   const changeGate = async (mode: StoreCashOrderGateMode) => {
+    /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
+    if (!moneyGuard.guard()) return;
     if (busyRef.current) return;
     setGateError(null);
     const ko = lang === "ko";

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { fetchAdProductByIdFromDb, updateAdProductInDb, type AdProductPatchInput } from "@/lib/ads/ad-products-supabase";
 import type { AdProduct } from "@/lib/ads/types";
@@ -31,6 +32,9 @@ export async function PATCH(
 ): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM2 — 광고 상품 가격 수정 = 광고 권한 (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "ads");
+  if (!permGate.ok) return permGate.response;
 
   const { id } = await params;
   const svc = tryCreateSupabaseServiceClient();

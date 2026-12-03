@@ -7,7 +7,10 @@ import { NextRequest } from "next/server";
 import { createFakePagedSb, fakeCountExact, fakeOps } from "@/lib/admin/member-ops-list/__tests__/fake-paged-sb";
 
 const fakeHolder: { sb: unknown } = { sb: null };
-vi.mock("@/lib/auth/is-route-admin", () => ({ isRouteAdmin: async () => true }));
+// 어드민 감사 2단계 PM10 (2026-12-03): 목록 = support 키 — 시험 관리자는 support 보유
+vi.mock("@/lib/admin/require-admin-permission", () => ({
+  requireAdminPermission: async () => ({ ok: true, actor: { userId: "admin-1", isSuperAdmin: false, permissions: ["support"] } }),
+}));
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => fakeHolder.sb }));
 
 import { GET } from "@/app/api/admin/platform-inquiries/route";

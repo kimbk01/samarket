@@ -148,6 +148,7 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     priority: "P1_ACTION_REQUIRED",
     rt: "RT_REQUIRED",
     soundEligible: true,
+    // 목록 조회 API(business-cash-charges GET) = business 그대로. 처리(승인·반려)는 finance — 화면 버튼이 판정(어드민 감사 2단계 PM1)
     requiredPermission: "business",
     listHref: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
     sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],

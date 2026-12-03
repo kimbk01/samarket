@@ -3,6 +3,7 @@
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -242,6 +243,8 @@ const DETAIL_UNAVAILABLE_LABEL_KEYS: Record<string, MessageKey> = {
 
 export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPageProps) {
   const { t, language } = useI18n();
+  /** 어드민 감사 2단계 PM4 — 감사 기록은 최고관리자만 열 수 있어, 열 수 없는 관리자에게는 링크를 숨긴다 */
+  const canOpenAuditLogs = useCanOpenAdminRoute("/admin/audit-logs");
   const ko = language !== "en";
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -848,11 +851,13 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
               ))}
             </ul>
           )}
-          <div className="mt-3">
-            <Link href={businessCcAuditHref(store.id)} className={linkBtn}>
-              {t("admin_biz_full_activity_log")}
-            </Link>
-          </div>
+          {canOpenAuditLogs ? (
+            <div className="mt-3">
+              <Link href={businessCcAuditHref(store.id)} className={linkBtn}>
+                {t("admin_biz_full_activity_log")}
+              </Link>
+            </div>
+          ) : null}
         </AdminCard>
       ) : null}
 

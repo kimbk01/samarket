@@ -201,7 +201,12 @@ export async function persistAppSettingsToServer(
     const res = await fetch("/api/admin/app-settings", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ settings: getAppSettings(), ...(opts.reason ? { reason: opts.reason } : {}) }),
+      /**
+       * 바꾼 칸만 보낸다 — 서버는 저장된 값 위에 덮어쓴다(`mergeSettings`). 어드민 감사 2단계 PM9 (2026-12-03):
+       * 전체를 보내면 마켓 › 거래 정책 저장도 시스템 설정 칸이 섞여 settings 권한으로 판정됐다(O-2 거래 = 전원과 충돌).
+       * 다른 화면이 바꾼 칸을 옛 값으로 덮어쓰는 일도 줄어든다(감사 SY3 의 일부).
+       */
+      body: JSON.stringify({ settings: partial, ...(opts.reason ? { reason: opts.reason } : {}) }),
     });
     const j = (await res.json().catch(() => ({}))) as {
       ok?: boolean;

@@ -10,6 +10,7 @@
  *   공통 화면(정보 공유 밖)은 그대로 닫힌다.
  * Client-safe (서버 모듈 import 없음).
  */
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 
 export const COMMUNITY_SCOPE_PERMISSION_KEY = "community" as const satisfies AdminPermissionKey;
@@ -32,10 +33,9 @@ export function hasCommunityScopePermission(permissions: readonly string[] | nul
   return (permissions ?? []).includes(COMMUNITY_SCOPE_PERMISSION_KEY);
 }
 
-/** `permissionKeyAllowed`(admin-user-server) 와 같은 규칙 — `users` 가 `users_edit_membership` 을 포함 */
+/** 권한 키 판정 — 단일 정의 `adminPermissionKeyAllowed` */
 function keyAllowed(permissions: readonly string[], key: AdminPermissionKey): boolean {
-  if (permissions.includes(key)) return true;
-  return key === "users_edit_membership" && permissions.includes("users");
+  return adminPermissionKeyAllowed(permissions, key);
 }
 
 /**

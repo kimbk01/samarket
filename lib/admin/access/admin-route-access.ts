@@ -22,6 +22,7 @@
  */
 
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import { isPrivilegedAdminRole, normalizeAdminRole } from "@/lib/auth/admin-policy";
 import {
   communityAreaAllowed,
@@ -82,7 +83,6 @@ const chat = (scope: AdminChatAccessScope): AdminRouteRequirement => ({ kind: "d
 const ANY_ADMIN_PREFIXES = [
   "/admin/advertising",
   "/admin/app",
-  "/admin/audit-logs",
   "/admin/categories",
   "/admin/customer-platform",
   "/admin/delivery",
@@ -123,6 +123,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/push-devices", requirement: perm("users") },
   // 관리자 계정·권한 (F3) — 조회 `staff/memberships` · 변경 `staff`·`users/[id]/privilege` 모두 requireSuperAdmin
   { path: "/admin/staff", requirement: SUPER },
+  // 어드민 감사 2단계 PM4 (2026-12-03): 감사 기록(이전·이후 값) = 최고관리자만 (API audit-logs GET = requireSuperAdmin)
+  { path: "/admin/audit-logs", requirement: SUPER },
   // 제재 기록 — 회원·권한 워크스페이스 화면 = 회원 키 `users` (설계 v4 §4 권한 표). 조회 API 도 같은 키.
   { path: "/admin/reports/log", requirement: perm("users") },
   { path: "/admin/reports", requirement: perm("reports") },
@@ -156,19 +158,30 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/app/business", requirement: ANY, action: perm("settings") },
   // 플랫폼 감사 v3 §3-10: 회원 공지 쓰기·숨기기·보관·삭제 = settings (API app-notices POST·PATCH·DELETE, 사장님 대상은 business)
   { path: "/admin/app/notices", requirement: ANY, action: perm("settings") },
-  { path: "/admin/settings", requirement: ANY },
+  // 어드민 감사 2단계 PM9 (2026-12-03): 일반 설정 저장 = settings (API app-settings PUT) — 조회는 전원
+  { path: "/admin/settings", requirement: ANY, action: perm("settings") },
+  // 어드민 감사 2단계 PM6 (2026-12-03): 앱 버전·강제 업데이트 저장 = settings (API app-meta PUT)
+  { path: "/admin/app/meta", requirement: ANY, action: perm("settings") },
   { path: "/admin/app/legal/member-consents", requirement: perm("users") },
   { path: "/admin/app/legal", requirement: ANY, action: perm("settings") },
   { path: "/admin/commerce-settings", requirement: ANY, action: perm("business") },
 
   // ── 포인트 (point 키)
   { path: "/admin/point-charges", requirement: perm("point") },
-  { path: "/admin/point-executions", requirement: perm("point") },
+  // 어드민 감사 2단계 PM14 (2026-12-03): 수동 지급 = API point-executions/reward requireSuperAdmin — 버튼도 최고관리자만
+  { path: "/admin/point-executions", requirement: perm("point"), action: SUPER },
+  // 2단계 PM14: 포인트 만료 「실행」 = API point-expire/run requireSuperAdmin. 정책 수정은 point 그대로라 실행 버튼만 이 판정용 경로로 묻는다
+  { path: "/admin/points/expire/run", requirement: SUPER },
   { path: "/admin/point-plans", requirement: perm("point") },
   { path: "/admin/point-policies", requirement: perm("point") },
   { path: "/admin/points", requirement: perm("point") },
 
   // ── 정산·재무 (business 키)
+  // 어드민 감사 2단계 PM13 (2026-12-03): 백업 보관 기록 = 최고관리자만 (API finance/archive = requireSuperAdmin) — /admin/finance 규칙보다 먼저
+  { path: "/admin/finance/archive", requirement: SUPER },
+  // 어드민 감사 2단계 PM1 (2026-12-03): 돈이 오가는 버튼 판정용 경로(화면 없음) — 상품권 정산 지급·정정·환율 정책·수수료 게이트.
+  // 화면 열기는 각 화면 규칙(business) 그대로, 처리 함수 앞에서 이 경로로 묻는다(`useAdminWriteGuard`). 서버 = requireAdminPermission("finance")
+  { path: "/admin/finance/money-actions", requirement: perm("finance") },
   { path: "/admin/finance", requirement: perm("business") },
   { path: "/admin/gift-certificates", requirement: perm("business") },
   // 플랫폼 감사 v3 §3-3·3-5: 쿠폰 운영·기획 프로모션 — 조회 전원 · 승인·발행·등록·노출 중지 = business (API 가드와 같음)
@@ -186,7 +199,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/stores", requirement: ANY, action: perm("business") },
   { path: "/admin/business", requirement: ANY, action: perm("business") },
   // AD2-09 (2026-11-07): 비즈니스 캐시 충전 대기열 — 화면 = 조회 API(`business-cash-charges` GET = business) 같은 키
-  { path: "/admin/delivery-ads/cash-charges", requirement: perm("business") },
+  // 어드민 감사 2단계 PM1 (2026-12-03): 캐시 충전 승인·반려 = finance (예전 point 키도 인정) — 조회는 business 그대로
+  { path: "/admin/delivery-ads/cash-charges", requirement: perm("business"), action: perm("finance") },
   { path: "/admin/delivery-ads", requirement: ANY, action: perm("business") },
 
   // ── 광고·홍보 콘텐츠 쓰기 (IA-04 K-2 · G-18, Owner 승인 2026-10-30) = ads 키 — 조회는 전원 그대로.
@@ -233,7 +247,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   // 거래 포인트 충전 = 커뮤니티와 같은 화면·같은 조회 API(`/api/admin/point-charges` = point 키) — 거래 전원이 아니다
   { path: "/admin/trade/point-charges", requirement: perm("point") },
   // G-15: 거래 회원 조회(목록·상세·거래·제재 이력 GET) = 중앙 회원과 같은 users 키
-  { path: "/admin/trade/members", requirement: perm("users") },
+  // 어드민 감사 2단계 PM7·결정 2 (2026-12-03): 마켓 회원 조회 = 거래 Admin(O-2 활성 관리자 전원), 계정 정지·해제 = users
+  { path: "/admin/trade/members", requirement: TRADE, action: perm("users") },
   // 광고 SSOT §4 (2026-11-07): 거래 상위노출 쓰기 = ads 키 (공통 광고 화면과 같은 키 · API `trade/promotions/[id]` POST)
   { path: "/admin/trade/promotions", requirement: TRADE, action: perm("ads") },
   { path: "/admin/trade", requirement: TRADE },
@@ -376,10 +391,9 @@ export function resolveAdminRouteAccess(href: string): AdminRouteAccessResolutio
   return { matched: false, rule: null, requirement: ANY, actionRequirement: ANY };
 }
 
-/** `permissionKeyAllowed`(admin-user-server) 와 같은 규칙 — `users` 가 `users_edit_membership` 을 포함. */
+/** 권한 키 판정 — 단일 정의 `adminPermissionKeyAllowed` (서버 `permissionKeyAllowed` 와 같음). */
 function hasPermission(permissions: readonly string[], key: AdminPermissionKey): boolean {
-  if (permissions.includes(key)) return true;
-  return key === "users_edit_membership" && permissions.includes("users");
+  return adminPermissionKeyAllowed(permissions, key);
 }
 
 export function actorMeetsAdminRouteRequirement(

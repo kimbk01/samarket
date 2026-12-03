@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { APP_META_KEYS, isAppMetaKey, normalizeAppMetaValue } from "@/lib/admin-app-meta/app-meta-keys";
@@ -29,6 +30,9 @@ export async function GET(): Promise<NextResponse> {
 export async function PUT(req: NextRequest): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM6 — 강제 업데이트·최소 버전 = 운영 설정 권한 (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "settings");
+  if (!permGate.ok) return permGate.response;
 
   let body: { key?: unknown; value?: unknown };
   try {

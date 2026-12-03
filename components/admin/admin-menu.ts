@@ -528,7 +528,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "audit-logs", title: "", path: "/admin/audit-logs", status: "done" },
+          // 어드민 감사 2단계 PM4 (2026-12-03): 감사 기록(이전·이후 값) — API 가 requireSuperAdmin 이라 최고관리자 전용.
+          { key: "audit-logs", title: "", path: "/admin/audit-logs", status: "done", roles: ["master"] },
           // J-AMD-5 (F3): 관리자 계정·권한 — 조회·변경 API 가 requireSuperAdmin 이라 최고관리자 전용.
           { key: "admin-staff", title: "", path: "/admin/staff", status: "done", roles: ["master"] },
         ],

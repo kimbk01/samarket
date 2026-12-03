@@ -4,6 +4,7 @@ import { AdminAppReleasesStatus } from "@/components/admin/app/AdminAppReleasesS
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -33,6 +34,8 @@ const KEY_LABEL: Partial<Record<AppMetaKey, MessageKey>> = {
 export function AdminAppMetaPage() {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** 어드민 감사 2단계 PM6 (2026-12-03) — 강제 업데이트·최소 버전 저장 = settings 권한(API app-meta PUT 과 같은 판정) */
+  const action = useAdminRouteAction("/admin/app/meta");
   const [items, setItems] = useState<Item[] | null>(null);
   const [drafts, setDrafts] = useState<Partial<Record<AppMetaKey, string>>>({});
   const [loadError, setLoadError] = useState(false);
@@ -98,6 +101,11 @@ export function AdminAppMetaPage() {
   return (
     <div>
       <AdminPageHeader titleKey="admin_menu_app_meta" />
+      {!action.allowed && action.reason ? (
+        <p className="sam-text-helper text-sam-muted" data-admin-action-denied="1">
+          {action.reason}
+        </p>
+      ) : null}
       <p className="mb-4 sam-text-body-secondary text-sam-muted">{t("admin_app_meta_intro")}</p>
       <section className="mb-4 space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-4" data-app-meta-policy-card="1">
       <h2 className="font-semibold text-sam-fg">{t("admin_app_meta_policy_title")}</h2>
@@ -132,7 +140,7 @@ export function AdminAppMetaPage() {
                     </div>
                     <AdminSwitch
                       checked={draftOn}
-                      disabled={busyKey === it.key}
+                      disabled={busyKey === it.key || !action.allowed}
                       label={t("admin_app_meta_immediate_label")}
                       onChange={(next) => setDrafts((prev) => ({ ...prev, [it.key]: next ? "true" : "" }))}
                     />
@@ -163,7 +171,7 @@ export function AdminAppMetaPage() {
                   <AdminActionButton
                     variant="primary"
                     size="sm"
-                    disabled={!dirty || busyKey === it.key}
+                    disabled={!dirty || busyKey === it.key || !action.allowed}
                     onClick={() => void save(it.key, toggle ? (draftOn ? "true" : "") : draft)}
                   >
                     {t("common_save")}

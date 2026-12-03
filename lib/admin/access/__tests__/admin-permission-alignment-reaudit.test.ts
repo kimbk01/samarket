@@ -288,24 +288,31 @@ describe("E-7 — 고객지원 = support (GET 과 같은 키)", () => {
   });
 });
 
-describe("G-15 — 거래 회원 조회 = 중앙 회원과 같은 users", () => {
+describe("어드민 감사 2단계 결정 2 (2026-12-03) — 마켓 회원 조회 = 거래 Admin(O-2), 계정 정지·해제 = users (G-15 대체)", () => {
   it.each([
     ["trade/members/route.ts", "GET"],
     ["trade/members/[id]/trade/route.ts", "GET"],
     ["trade/members/[id]/moderation/route.ts", "GET"],
+  ])("%s %s = 거래 Admin 가드", (route, method) => {
+    const body = handler(route, method);
+    expect(body).toContain("requireTradeAdmin(");
+    expect(body).not.toMatch(permRe("users"));
+  });
+
+  it.each([
     ["trade/members/[id]/moderation/route.ts", "POST"],
     ["users/[id]/trade/route.ts", "GET"],
     ["users/[id]/moderation/route.ts", "GET"],
-  ])("%s %s", (route, method) => {
+  ])("%s %s = users (계정 단위 조치·중앙 회원 화면)", (route, method) => {
     const body = handler(route, method);
     expect(body).toMatch(permRe("users"));
     expect(body).not.toContain("requireTradeAdmin(");
   });
 
-  it("화면·메뉴 = users", () => {
+  it("화면·메뉴 = 거래 Admin(키 없는 관리자도 조회), 정지·해제 버튼 = users", () => {
     for (const page of ["/admin/trade/members", "/admin/trade/members/abc"]) {
       expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], page);
-      expect(canAccessAdminRoute(page, BARE)).toBe(false);
+      expect(canAccessAdminRoute(page, BARE)).toBe(true);
       expectMenuAgreesWithView(page);
     }
     // 커뮤니티 회원 조회는 커뮤니티 영역 키(read) 유지 — 도메인 한정 조회

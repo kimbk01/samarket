@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
   getNoteThreadWithMessages,
@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 type Ctx = { params: Promise<{ threadId: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM10 (2026-12-03) — 회원 문의 원문 = 고객지원 권한(화면 규칙과 같은 키) */
+  const supportGate = await requireAdminPermission("support");
+  if (!supportGate.ok) return supportGate.response;
   const { threadId: raw } = await ctx.params;
   const threadId = String(raw ?? "").trim();
   if (!threadId) return NextResponse.json({ ok: false, error: "invalid_id" }, { status: 400 });

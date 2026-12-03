@@ -21,7 +21,8 @@ export async function GET() {
 
 /** PATCH /api/admin/finance/conversion-policy — requires confirm on client + `reason` (L2) */
 export async function PATCH(req: NextRequest) {
-  const gate = await requireAdminPermission("business");
+  /** 어드민 감사 2단계 PM1 Coin→Cash 환율 정책 (2026-12-03) — 재무(예전 point 키도 인정) */
+  const gate = await requireAdminPermission("finance");
   if (!gate.ok) return gate.response;
 
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;

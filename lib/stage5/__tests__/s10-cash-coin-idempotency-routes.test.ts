@@ -251,7 +251,8 @@ describe("S10 L1 — 관리자 충전 승인: 권한키·사유·재시도 멱�
     return { status: res.status, json: (await res.json()) as Record<string, unknown> };
   }
 
-  it("business 권한 없음 → 403, 승인 RPC 미호출", async () => {
+  // 어드민 감사 2단계 PM1 (2026-12-03): 충전 승인·반려 = finance 키 (예전 point 키 인정)
+  it("finance 권한 없음 → 403, 승인 RPC 미호출", async () => {
     const { NextResponse } = await import("next/server");
     spies.permission.mockResolvedValue({
       ok: false,
@@ -259,7 +260,7 @@ describe("S10 L1 — 관리자 충전 승인: 권한키·사유·재시도 멱�
     });
     const r = await approve({ op: "approve", requestId: "req-1", reason: "deposit verified" });
     expect(r.status).toBe(403);
-    expect(spies.permission).toHaveBeenCalledWith("business");
+    expect(spies.permission).toHaveBeenCalledWith("finance");
     expect(db.calls).toEqual([]);
   });
 

@@ -11,6 +11,11 @@ vi.mock("@/components/i18n/AppLanguageProvider", () => ({
   useI18n: () => ({ t: (k: string) => k, language: "ko" }),
 }));
 vi.mock("@/components/admin/AdminPageHeader", () => ({ AdminPageHeader: () => null }));
+// 어드민 감사 2단계 PM6 (2026-12-03): 저장 버튼 권한 판정 — 이 시험의 관리자는 settings 권한이 있다
+vi.mock("@/components/admin/access/use-admin-route-access", () => ({
+  useAdminRouteAction: () => ({ allowed: true, reason: null, loading: false }),
+  useAdminWriteGuard: () => ({ allowed: true, reason: null, loading: false, guard: () => true }),
+}));
 vi.mock("@/lib/admin/operator-ux/admin-confirm-action", () => ({ confirmAdminAction: h.confirm }));
 
 import { AdminAppMetaPage } from "@/components/admin/app/AdminAppMetaPage";

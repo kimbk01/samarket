@@ -76,7 +76,12 @@ function guardCallsFor(req: AdminRouteRequirement): string[] {
       // 정보 공유 5단계 D7: 범위 권한 가드(`requireAdminPermissionInScope("키", 범위)`)도 같은 키
       return req.key === "ads"
         ? [`requireAdminPermission("ads")`, `requireAdminPermissionInScope("ads"`, "requireAdsWriteAdmin"]
-        : [`requireAdminPermission("${req.key}")`, `requireAdminPermissionInScope("${req.key}"`];
+        : [
+            `requireAdminPermission("${req.key}")`,
+            `requireAdminPermissionInScope("${req.key}"`,
+            // 어드민 감사 2단계: requireAdminApiUser 뒤 키 하나만 더 보는 같은 가드
+            `requireAdminPermissionForApiUser(admin, "${req.key}")`,
+          ];
     case "any_permission":
       // 자리·순서 (광고 설계 v4): 화면 버튼 = 셋 중 하나 · API 는 표(자리)마다 그 키 하나로 막는다
       return [...req.keys.map((k) => `requireAdminPermission("${k}")`), `requireAnyAdminPermission(`];
@@ -216,6 +221,12 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/store-reviews", route: "store-reviews/[reviewId]/route.ts", method: "PATCH" },
   { page: "/admin/stores-home-shelves", route: "stores-home-shelves/route.ts", method: "PUT" },
   { page: "/admin/stores-category-policy", route: "stores-category-policy/route.ts", method: "PUT" },
+  // 어드민 감사 2단계 (2026-12-03) — 저장 = settings (PM6·PM9) · 캐시 충전 승인 = finance (PM1) · 마켓 회원 정지·해제 = users (결정 2) · 수동 지급 = 최고관리자 (PM14)
+  { page: "/admin/settings", route: "app-settings/route.ts", method: "PUT" },
+  { page: "/admin/app/meta", route: "app-meta/route.ts", method: "PUT" },
+  { page: "/admin/delivery-ads/cash-charges", route: "business-cash-charges/route.ts", method: "POST" },
+  { page: "/admin/trade/members", route: "trade/members/[id]/moderation/route.ts", method: "POST" },
+  { page: "/admin/point-executions", route: "point-executions/reward/route.ts", method: "POST" },
 ];
 
 /**
@@ -415,9 +426,10 @@ describe("canAccessAdminRoute / canActOnAdminRoute", () => {
   });
 
   it("키 없는 관리자 — 거래(O-2)·거래 채팅은 전원, 커뮤니티·채팅은 키 필요", () => {
-    // G-15 (Owner 승인 2026-10-30): 거래 회원 조회 = 중앙 회원과 같은 users 키 (예전: 거래 전원). 거래 전원 예시는 거래 글 관리로.
-    expect(canAccessAdminRoute("/admin/trade/members", bare)).toBe(false);
-    expect(canAccessAdminRoute("/admin/trade/members", { role: "admin", permissions: ["users"] })).toBe(true);
+    // 어드민 감사 2단계 결정 2 (2026-12-03): 마켓 회원 조회 = 거래 Admin(O-2 전원) — G-15(users) 대체. 정지·해제는 action users
+    expect(canAccessAdminRoute("/admin/trade/members", bare)).toBe(true);
+    expect(canActOnAdminRoute("/admin/trade/members", bare)).toBe(false);
+    expect(canActOnAdminRoute("/admin/trade/members", { role: "admin", permissions: ["users"] })).toBe(true);
     expect(canAccessAdminRoute("/admin/trade/products", bare)).toBe(true);
     expect(canAccessAdminRoute("/admin/chats?type=trade", bare)).toBe(true);
     expect(canAccessAdminRoute("/admin/chats/reported?domain=trade", bare)).toBe(true);
