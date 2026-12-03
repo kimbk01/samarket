@@ -3,6 +3,8 @@
 import type { HubRetentionId } from "@/lib/layout/hub-retention-state";
 import { CommunityFeedSkeleton } from "@/components/community/CommunityFeedSkeleton";
 import { CommunityUiScope } from "@/components/community/CommunityUiScope";
+import { TRADE_FEED_LIST_WRAP_CLASS } from "@/lib/philife/philife-flat-ui-classes";
+import { TRADE_CARD_ROWS_CLASS, TRADE_FEED_THUMB_BOX_CLASS } from "@/lib/posts/trade-feed-layout-classes";
 
 /**
  * 하단 탭 이동 중 뼈대 — 계약 v2(`main-bottom-nav-interaction-contract.ts` · Owner 2026-11-15).
@@ -125,9 +127,41 @@ function MypageSkeleton() {
   );
 }
 
-export function BottomNavHubSkeleton({ hub }: { hub: HubRetentionId }) {
-  const body =
-    hub === "home" ? (
+/**
+ * 라운지 → 마켓(`/market`) — 실제 목록과 같은 사진 격자 틀(`TRADE_FEED_LIST_WRAP_CLASS`·카드 3줄 규격).
+ * 예전에는 라운지 허브라 피드 줄 뼈대를 그려 「줄 뼈대 → 격자 빈 카드 → 사진」으로 한 번 더 바뀌었다
+ * (실기 12-03 19:27 · 설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §10 E2 · Owner 「네, 구현해」).
+ */
+function MarketSkeleton() {
+  return (
+    <>
+      <ChipRow />
+      <ul className={TRADE_FEED_LIST_WRAP_CLASS} data-bottom-nav-hub-skeleton-market="1">
+        {Array.from({ length: 6 }, (_, i) => (
+          <li key={i}>
+            <div className={TRADE_FEED_THUMB_BOX_CLASS} />
+            <div className={TRADE_CARD_ROWS_CLASS}>
+              <div className={`h-4 w-1/2 ${BLOCK}`} />
+              <div className={`h-3.5 w-5/6 ${BLOCK}`} />
+              <div className={`h-3 w-2/5 ${BLOCK}`} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** 목적지 주소의 경로가 마켓 첫 화면인가(쿼리 무관) */
+function isMarketHubTarget(targetPath: string | null | undefined): boolean {
+  const p = ((targetPath ?? "").split("?")[0] ?? "").replace(/\/+$/, "");
+  return p === "/market";
+}
+
+export function BottomNavHubSkeleton({ hub, targetPath = null }: { hub: HubRetentionId; targetPath?: string | null }) {
+  const body = isMarketHubTarget(targetPath) ? (
+    <MarketSkeleton />
+  ) : hub === "home" ? (
       <HomeSkeleton />
     ) : hub === "delivery" ? (
       <DeliverySkeleton />

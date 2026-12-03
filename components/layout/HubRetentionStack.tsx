@@ -164,7 +164,9 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
           <LiveRouteSlot>{children}</LiveRouteSlot>
         </Activity>
       )}
-      {showingActive && !showingRetained && showingHub ? <BottomNavHubSkeleton hub={showingHub} /> : null}
+      {showingActive && !showingRetained && showingHub ? (
+        <BottomNavHubSkeleton hub={showingHub} targetPath={showingTarget?.path ?? null} />
+      ) : null}
     </>
   );
 }
