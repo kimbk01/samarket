@@ -4,6 +4,7 @@ import { ensureAutoDibayIdAssigned } from "@/lib/auth/assign-auto-dibay-id.serve
 import {
   createEnsureUserProfileMetrics,
   ensureUserProfile,
+  meProfileEnsureDeferrableWithoutUser,
   type EnsureUserProfileMetrics,
 } from "@/lib/auth/ensure-user-profile";
 import { ensureProfileForUserId } from "@/lib/profile/ensure-profile-for-user-id";
@@ -29,6 +30,10 @@ export type MeProfilePipelinePerf = EnsureUserProfileMetrics & {
   profile_extra_store_badge_ms: number;
   profile_extra_settings_ms: number;
   profile_rls_or_postgrest_wait_ms: number;
+  /** 관리자 소속 조회(`hasActiveAdminMembershipOrLegacyRole`) 벽시계 — 병렬 모드에서는 시작~완료 */
+  profile_admin_lookup_ms: number;
+  /** 1 = 빠른 경로 `ensureUserProfile`(getUser 포함)을 응답 뒤(`after()`)로 미룸 */
+  ensure_deferred_after_response: 0 | 1;
 };
 
 export function createEmptyMeProfilePipelinePerf(): MeProfilePipelinePerf {
@@ -45,6 +50,8 @@ export function createEmptyMeProfilePipelinePerf(): MeProfilePipelinePerf {
     profile_extra_store_badge_ms: 0,
     profile_extra_settings_ms: 0,
     profile_rls_or_postgrest_wait_ms: 0,
+    profile_admin_lookup_ms: 0,
+    ensure_deferred_after_response: 0,
   };
 }
 
@@ -55,13 +62,46 @@ export function createEmptyMeProfilePipelinePerf(): MeProfilePipelinePerf {
 async function attachCanonicalPrivilegedAdmin(
   profile: ProfileRow | null,
   sb: SupabaseClient,
-  authUserId: string
+  authUserId: string,
+  perf?: MeProfilePipelinePerf
 ): Promise<ProfileRow | null> {
   if (!profile) return null;
+  const t0 = devPerfNow();
   const privilegedAdmin = await hasActiveAdminMembershipOrLegacyRole(sb, authUserId).catch(
     () => false
   );
+  if (perf) perf.profile_admin_lookup_ms += devPerfNow() - t0;
   return { ...profile, privilegedAdmin };
+}
+
+/** serviceSb 경로 `ensureUserProfile(existingProfileRow)` 1회 — 즉시·응답 뒤 공용 */
+async function runServiceEnsureUserProfile(
+  writeSb: SupabaseClient,
+  supabaseUser: User,
+  existingProfileRow: ProfileRow | null,
+  perf: MeProfilePipelinePerf | undefined
+): Promise<void> {
+  const ensureM = createEnsureUserProfileMetrics();
+  const t0 = devPerfNow();
+  try {
+    const outcome = await ensureUserProfile(writeSb, supabaseUser, {
+      metrics: ensureM,
+      existingProfileRow,
+    });
+    if (outcome.duplicateWarning && process.env.NODE_ENV !== "production") {
+      console.warn("[me-profile-read-pipeline] duplicate profile candidate", {
+        userId: supabaseUser.id,
+        candidates: outcome.duplicateCandidates,
+      });
+    }
+  } catch {
+    /* ensureUserProfile 실패는 아래 ensureProfileForUserId 가 보강 */
+  } finally {
+    if (perf) {
+      perf.ensure_user_profile_ms += devPerfNow() - t0;
+      Object.assign(perf, ensureM);
+    }
+  }
 }
 
 /**
@@ -76,6 +116,17 @@ export async function runMeProfileReadPipeline(args: {
   authUserId: string;
   /** `getUser()` 로 검증된 사용자. 없으면(테스트 쿠키 등) SNS 식별 단계만 생략한다. */
   supabaseUser: User | null;
+  /**
+   * GET /api/me/profile (쿠키 claims-only) — 호출처가 이미 시작한 `getUser()` 결과 promise.
+   * 주면 `supabaseUser` 대신 쓰고, serviceSb 경로에서 프로필 행·관리자 소속 조회와 **동시에** 진행한다.
+   * null 로 풀리면 `supabaseUser=null` 과 같다(SNS 식별 단계만 생략).
+   */
+  supabaseUserPromise?: Promise<User | null>;
+  /**
+   * 응답 뒤 실행 예약(`after()` from next/server). `supabaseUserPromise` 와 함께 줄 때만,
+   * 읽은 행이 `meProfileEnsureDeferrableWithoutUser` 이면 getUser 대기·provider 식별자 보존 쓰기를 여기로 미룬다.
+   */
+  deferAfterResponse?: (task: () => Promise<void>) => void;
   routeSb: SupabaseClient;
   serviceSb: SupabaseClient | null;
   /** GET /api/me/profile 계측 — `fetchProfileRowSafe` PostgREST 왕복만 집계 */
@@ -87,7 +138,9 @@ export async function runMeProfileReadPipeline(args: {
 }): Promise<ProfileRow | null> {
   const {
     authUserId,
-    supabaseUser,
+    supabaseUser: supabaseUserArg,
+    supabaseUserPromise,
+    deferAfterResponse,
     routeSb,
     serviceSb,
     profileFetchMetrics: m,
@@ -109,30 +162,26 @@ export async function runMeProfileReadPipeline(args: {
     void profile;
   };
 
+  if (serviceSb && supabaseUserPromise) {
+    return runServiceParallelPipeline({
+      authUserId,
+      supabaseUserPromise,
+      deferAfterResponse,
+      serviceSb,
+      writeSb,
+      m,
+      selectMode,
+      perf,
+      finalizePerf,
+    });
+  }
+
+  const supabaseUser = supabaseUserPromise ? await supabaseUserPromise : supabaseUserArg;
+
   if (serviceSb) {
     let profile = await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode);
     if (supabaseUser) {
-      const ensureM = createEnsureUserProfileMetrics();
-      const t0 = devPerfNow();
-      try {
-        const outcome = await ensureUserProfile(writeSb, supabaseUser, {
-          metrics: ensureM,
-          existingProfileRow: profile,
-        });
-        if (outcome.duplicateWarning && process.env.NODE_ENV !== "production") {
-          console.warn("[me-profile-read-pipeline] duplicate profile candidate", {
-            userId: supabaseUser.id,
-            candidates: outcome.duplicateCandidates,
-          });
-        }
-      } catch {
-        /* ensureUserProfile 실패는 아래 ensureProfileForUserId 가 보강 */
-      } finally {
-        if (perf) {
-          perf.ensure_user_profile_ms += devPerfNow() - t0;
-          Object.assign(perf, ensureM);
-        }
-      }
+      await runServiceEnsureUserProfile(writeSb, supabaseUser, profile, perf);
     }
     if (!profile) {
       profile = await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode);
@@ -149,7 +198,7 @@ export async function runMeProfileReadPipeline(args: {
       await ensureAutoDibayIdAssigned(serviceSb, authUserId).catch(() => null);
       profile = (await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode)) ?? profile;
     }
-    profile = await attachCanonicalPrivilegedAdmin(profile, serviceSb, authUserId);
+    profile = await attachCanonicalPrivilegedAdmin(profile, serviceSb, authUserId, perf);
     finalizePerf(profile);
     return profile;
   }
@@ -217,7 +266,7 @@ export async function runMeProfileReadPipeline(args: {
         profile;
     }
   }
-  profile = await attachCanonicalPrivilegedAdmin(profile, writeSb, authUserId);
+  profile = await attachCanonicalPrivilegedAdmin(profile, writeSb, authUserId, perf);
   if (profile?.id) {
     const snapSb = tryCreateSupabaseServiceClient() ?? writeSb;
     /* snapshot unavailable → null — keep bridge trust_score */
@@ -226,6 +275,97 @@ export async function runMeProfileReadPipeline(args: {
       profile = { ...profile, trust_score: pct };
     }
   }
+  finalizePerf(profile);
+  return profile;
+}
+
+/**
+ * serviceSb + 병렬 getUser 경로 (GET /api/me/profile claims-only).
+ *
+ * 순서 계약은 기존 serviceSb 경로와 같다 — 행 조회 → ensureUserProfile(읽은 행) → 행 없음 폴백 체인 →
+ * dibay_id 보강 → privilegedAdmin attach. 다른 점은 두 가지뿐:
+ * 1. 관리자 소속 조회를 행 조회와 **동시에 시작**(getUser 는 호출처가 이미 시작)하고 attach 때 결과만 쓴다.
+ * 2. 읽은 행이 `meProfileEnsureDeferrableWithoutUser` 이고 dibay_id 보강(재조회)이 없으면
+ *    getUser 대기 + ensureUserProfile(빠른 경로 = provider 식별자 보존 쓰기)을 `deferAfterResponse` 로 미룬다.
+ *    그 외(행 없음·신규·연결·빈 행·email 없는 행)는 지금처럼 응답 전에 getUser 를 기다려 실행한다.
+ */
+async function runServiceParallelPipeline(args: {
+  authUserId: string;
+  supabaseUserPromise: Promise<User | null>;
+  deferAfterResponse?: (task: () => Promise<void>) => void;
+  serviceSb: SupabaseClient;
+  writeSb: SupabaseClient;
+  m: ProfileFetchMetrics | undefined;
+  selectMode: "full" | "lite";
+  perf: MeProfilePipelinePerf | undefined;
+  finalizePerf: (profile: ProfileRow | null) => void;
+}): Promise<ProfileRow | null> {
+  const {
+    authUserId,
+    supabaseUserPromise,
+    deferAfterResponse,
+    serviceSb,
+    writeSb,
+    m,
+    selectMode,
+    perf,
+    finalizePerf,
+  } = args;
+
+  const tAdmin0 = devPerfNow();
+  const adminPromise: Promise<boolean> = hasActiveAdminMembershipOrLegacyRole(serviceSb, authUserId)
+    .catch(() => false)
+    .then((v) => {
+      if (perf) perf.profile_admin_lookup_ms += devPerfNow() - tAdmin0;
+      return v;
+    });
+  /* 미대기 분기(응답 뒤로 미룸)에서도 거부가 처리되지 않은 채 남지 않게 */
+  void supabaseUserPromise.catch(() => undefined);
+
+  let profile = await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode);
+
+  const canDefer =
+    deferAfterResponse != null &&
+    profile != null &&
+    Boolean(profile.dibay_id?.trim()) &&
+    meProfileEnsureDeferrableWithoutUser(profile, authUserId);
+
+  if (canDefer) {
+    const rowForEnsure = profile;
+    if (perf) perf.ensure_deferred_after_response = 1;
+    deferAfterResponse!(async () => {
+      const user = await supabaseUserPromise.catch(() => null);
+      if (!user) return;
+      await runServiceEnsureUserProfile(writeSb, user, rowForEnsure, undefined);
+    });
+  } else {
+    const supabaseUser = await supabaseUserPromise;
+    if (supabaseUser) {
+      await runServiceEnsureUserProfile(writeSb, supabaseUser, profile, perf);
+    }
+  }
+
+  if (!profile) {
+    profile = await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode);
+  }
+  if (!profile) {
+    const tfb = devPerfNow();
+    profile = await ensureProfileForUserId(serviceSb, authUserId);
+    if (perf) perf.profile_row_fallback_ms += devPerfNow() - tfb;
+  }
+  if (!profile) {
+    profile = await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode);
+  }
+  if (profile && !profile.dibay_id?.trim()) {
+    await ensureAutoDibayIdAssigned(serviceSb, authUserId).catch(() => null);
+    profile = (await fetchProfileRowSafe(serviceSb, authUserId, m, selectMode)) ?? profile;
+  }
+  if (!profile) {
+    finalizePerf(null);
+    return null;
+  }
+  const privilegedAdmin = await adminPromise;
+  profile = { ...profile, privilegedAdmin };
   finalizePerf(profile);
   return profile;
 }

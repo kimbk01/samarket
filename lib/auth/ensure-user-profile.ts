@@ -140,15 +140,41 @@ function readProviderUserIdFromRow(row: ProfileRow): string | null {
  * (신규·빈 행·삭제·정지는 heavy 경로로 보낸다.)
  */
 export function meProfileEnsureFastPathEligible(row: ProfileRow, user: User): boolean {
-  if (!row || row.id !== user.id) return false;
+  return meProfileEnsureFastPathEligibleFor(row, user.id, user.email ?? null);
+}
+
+function meProfileEnsureFastPathEligibleFor(
+  row: ProfileRow,
+  userId: string,
+  userEmail: string | null
+): boolean {
+  if (!row || row.id !== userId) return false;
   if (pickStr(row.deleted_at)) return false;
   const ms = (row.member_status ?? "").trim().toLowerCase();
   if (!ms || ms === "deleted" || ms === "suspended") return false;
   const st = (row.status ?? "").trim().toLowerCase();
   if (st === "blocked" || st === "deleted") return false;
   if (!pickStr(row.nickname)) return false;
-  if (!pickStr(row.email) && !pickStr(user.email)) return false;
+  if (!pickStr(row.email) && !pickStr(userEmail)) return false;
   return true;
+}
+
+/**
+ * GET /api/me/profile — 읽은 행만으로 `ensureUserProfile(existingProfileRow)` 가
+ * **응답 본문에 영향 없는 분기**(탈퇴 판정 skip 또는 빠른 경로 = provider 식별자 보존 쓰기만)로
+ * 끝난다는 것이 `getUser()` 없이 확정되는지.
+ *
+ * - `ensureUserProfileCore` 와 같은 순서: 탈퇴(`isDeletedStoreMember`) 먼저 → 빠른 경로 자격.
+ * - 빠른 경로 자격의 email 조건은 `user.email` 을 모르므로 **행 email 이 있을 때만** 참.
+ * - true 이면 호출처는 getUser·provider 쓰기를 응답 뒤(`after()`)로 미뤄도 된다.
+ */
+export function meProfileEnsureDeferrableWithoutUser(
+  row: ProfileRow | null | undefined,
+  authUserId: string
+): boolean {
+  if (!row || !authUserId || row.id !== authUserId) return false;
+  if (isDeletedStoreMember(row)) return true;
+  return meProfileEnsureFastPathEligibleFor(row, authUserId, null);
 }
 
 function readIdentityFromUser(user: User): IdentityHit {
