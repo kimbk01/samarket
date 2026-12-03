@@ -6,14 +6,15 @@ import { buildHomeFeed } from "@/lib/home-feed/home-feed-utils";
 import { SECTION_LABELS } from "@/lib/home-feed/home-feed-labels";
 import type { FeedCandidate, HomeFeedPolicy } from "@/lib/types/home-feed";
 import type { UserRegionContext } from "@/lib/exposure/exposure-score-utils";
-import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 
+/** 가상 회원 지역 — 후보 글 지역 값과 그대로 비교하는 데이터 값(화면 문구 아님 · 화면 이름은 키 `admin_s7_ops_preview_region_label`) */
 const MOCK_PREVIEW_REGION: UserRegionContext = {
   region: "마닐라",
   city: "Malate",
   barangay: "Barangay 1",
 };
-const MOCK_PREVIEW_REGION_LABEL = "마닐라 · Malate · Barangay 1";
+import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
+
 
 interface HomeFeedPreviewProps {
   policies: HomeFeedPolicy[];
@@ -39,10 +40,10 @@ export function HomeFeedPreview({ policies }: HomeFeedPreviewProps) {
     () =>
       buildHomeFeed(policies, candidates, {
         userRegion: MOCK_PREVIEW_REGION,
-        userRegionLabel: MOCK_PREVIEW_REGION_LABEL,
+        userRegionLabel: t("admin_s7_ops_preview_region_label"),
         writeLog: false,
       }),
-    [policies, candidates]
+    [policies, candidates, t]
   );
 
   const totalItems = sections.reduce((sum, s) => sum + s.items.length, 0);

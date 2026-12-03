@@ -4,6 +4,10 @@
  */
 
 import { MEMBER_ADMIN_COPY } from "@/lib/admin-users/member-admin-copy-ssot";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
+
+/** 이 표의 `labelKo`·`disabledReasonKo` 는 한국어 값 — 카탈로그 ko 값을 쓴다 (언어 SSOT). */
+const ko = (key: MessageKey): string => translate("ko", key);
 
 export type MemberAdminLifecycleState =
   | "ACTIVE"
@@ -80,8 +84,8 @@ const LABELS: Record<MemberAdminActionId, string> = {
   manage_privilege: MEMBER_ADMIN_COPY.admin_privilege,
   ops_history: MEMBER_ADMIN_COPY.ops_history,
   moderation: MEMBER_ADMIN_COPY.moderation,
-  withdraw: "탈퇴 처리",
-  purge: "영구 삭제",
+  withdraw: ko("admin_users_member_action_withdraw"),
+  purge: ko("admin_users_purge_account"),
 };
 
 function decision(
@@ -130,9 +134,9 @@ export function normalizeMemberAdminLifecycle(
 }
 
 function moderationAllowed(op: MemberAdminOperatorAuthorization): { ok: boolean; reason?: string } {
-  if (!op.canModerate) return { ok: false, reason: "권한이 없습니다" };
-  if (op.targetIsSuperAdmin) return { ok: false, reason: "최고 관리자는 제재할 수 없습니다" };
-  if (op.isSelf) return { ok: false, reason: "본인 계정에는 적용할 수 없습니다" };
+  if (!op.canModerate) return { ok: false, reason: ko("admin_s7sb_policy_no_permission") };
+  if (op.targetIsSuperAdmin) return { ok: false, reason: ko("admin_s7sb_policy_super_admin_no_sanction") };
+  if (op.isSelf) return { ok: false, reason: ko("admin_s7sb_policy_not_on_self") };
   return { ok: true };
 }
 
@@ -160,9 +164,9 @@ export function resolveMemberAdminActionPolicy(
       visible: !terminal,
       enabled: operator.canEditProfile && lifecycle !== "BLOCKED",
       disabledReasonKo: !operator.canEditProfile
-        ? "권한이 없습니다"
+        ? ko("admin_s7sb_policy_no_permission")
         : lifecycle === "BLOCKED"
-          ? "차단된 회원은 정보 수정을 할 수 없습니다"
+          ? ko("admin_s7sb_policy_blocked_no_edit")
           : undefined,
     }),
     // Member S16: general members always.
@@ -186,16 +190,16 @@ export function resolveMemberAdminActionPolicy(
         pwVisible && operator.canResetPassword && lifecycle !== "BLOCKED";
       let disabledReasonKo: string | undefined;
       if (targetPrivilege === "super_admin" && operator.canManagePrivilege && !operator.isSelf) {
-        disabledReasonKo = "다른 최고 관리자 비밀번호는 변경할 수 없습니다";
+        disabledReasonKo = ko("admin_s7sb_policy_other_super_pw");
       } else if (!passwordPathOk) {
         disabledReasonKo =
           targetPrivilege === "admin"
-            ? "일반 관리자 비밀번호는 관리자 설정에서 변경합니다"
-            : "최고 관리자 본인만 이 계정의 비밀번호를 변경할 수 있습니다";
+            ? ko("admin_s7sb_policy_admin_pw_in_settings")
+            : ko("admin_s7sb_policy_super_pw_self_only");
       } else if (!operator.canResetPassword) {
-        disabledReasonKo = "권한이 없습니다";
+        disabledReasonKo = ko("admin_s7sb_policy_no_permission");
       } else if (lifecycle === "BLOCKED") {
-        disabledReasonKo = "차단된 회원은 비밀번호 관리를 할 수 없습니다";
+        disabledReasonKo = ko("admin_s7sb_policy_blocked_no_pw");
       }
       return decision("manage_password", {
         visible: pwVisible,
@@ -216,13 +220,13 @@ export function resolveMemberAdminActionPolicy(
         !operator.isSelf &&
         targetPrivilege !== "super_admin";
       const privilegeLabel =
-        targetPrivilege === "admin" ? "관리자 권한 해제" : "관리자 권한 부여";
+        targetPrivilege === "admin" ? ko("admin_member_copy_privilege_revoke") : ko("admin_member_copy_privilege_promote");
       const privilegeDisabledReason = !operator.canManagePrivilege
-        ? "권한이 없습니다"
+        ? ko("admin_s7sb_policy_no_permission")
         : operator.isSelf
-          ? "자신의 권한은 변경할 수 없습니다"
+          ? ko("admin_member_copy_privilege_cannot_change_self")
           : targetPrivilege === "super_admin"
-            ? "권한을 변경할 수 없습니다"
+            ? ko("admin_member_copy_privilege_cannot_change")
             : undefined;
       return decision("manage_privilege", {
         visible: !terminal && operator.canManagePrivilege,
@@ -271,13 +275,13 @@ export function resolveMemberAdminActionPolicy(
     decision("withdraw", {
       visible: lifecycle === "ACTIVE" || lifecycle === "SUSPENDED" || lifecycle === "BLOCKED",
       enabled: operator.canWithdraw && mod.ok,
-      disabledReasonKo: !operator.canWithdraw ? "권한이 없습니다" : mod.reason,
+      disabledReasonKo: !operator.canWithdraw ? ko("admin_s7sb_policy_no_permission") : mod.reason,
       tone: "danger",
     }),
     decision("purge", {
       visible: lifecycle === "WITHDRAWN",
       enabled: operator.canPurge,
-      disabledReasonKo: !operator.canPurge ? "권한이 없습니다" : undefined,
+      disabledReasonKo: !operator.canPurge ? ko("admin_s7sb_policy_no_permission") : undefined,
       tone: "danger",
     }),
   ];

@@ -20,15 +20,13 @@ import { topicBelongsToPhilifeNeighborhoodSection } from "@/lib/neighborhood/phi
 import type { CommunityTopicContentStats } from "@/lib/community-topics/admin-topic-content-stats";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
-import { AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
-
-/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
-type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 
 /** 저장·삭제 응답이 409 `stale` 인가 (다른 관리자가 먼저 바꿈) */
 function isStale(res: Response, j: { error?: unknown }): boolean {
@@ -87,15 +85,16 @@ export function AdminCommunityTopicsPage({
     loadError ? { code: loadError, status: 500 } : null
   );
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState<Banner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
   const fail = (code: unknown) =>
-    setBanner({
+    notifyResult({
       ok: false,
       code: topicErrorText(code, tr, ko),
     });
   /** 409 — 노란 배너 + 최신 목록 다시 불러오기 */
   const stale = async () => {
-    setBanner({ ok: true, tone: "warning", message: tr("admin_info_share_c_stale_reloaded") });
+    notifyResult({ ok: true, tone: "warning", message: tr("admin_info_share_c_stale_reloaded") });
     setEdit(null);
     await refresh();
   };
@@ -154,7 +153,7 @@ export function AdminCommunityTopicsPage({
   async function onCreate(e: React.FormEvent) {
     e.preventDefault();
     if (!defaultPhilifeSectionId) {
-      setBanner({ ok: false, code: tr("admin_topics_alert_select_section") });
+      notifyResult({ ok: false, code: tr("admin_topics_alert_select_section") });
       return;
     }
     const finalSlug = normalizeFeedSlug(name) || normalizeFeedSlug(nameEn);
@@ -184,7 +183,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner(infoShareAppCacheBanner(tr("admin_community_topics_added", { name: name.trim() }), j.app_cache, tr));
+      notifyResult(infoShareAppCacheBanner(tr("admin_community_topics_added", { name: name.trim() }), j.app_cache, tr));
       setName("");
       setNameEn("");
       setSortOrder(0);
@@ -241,7 +240,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), (j as { app_cache?: unknown }).app_cache, tr));
+      notifyResult(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), (j as { app_cache?: unknown }).app_cache, tr));
       setEdit(null);
       await refresh();
     } finally {
@@ -277,7 +276,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner(infoShareAppCacheBanner(tr("admin_community_topics_deleted"), (j as { app_cache?: unknown }).app_cache, tr));
+      notifyResult(infoShareAppCacheBanner(tr("admin_community_topics_deleted"), (j as { app_cache?: unknown }).app_cache, tr));
       await refresh();
     } finally {
       setBusy(false);
@@ -333,7 +332,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner(
+      notifyResult(
         infoShareAppCacheBanner(
           next ? tr("admin_community_topics_enabled", { name: topic.name }) : tr("admin_community_topics_disabled", { name: topic.name }),
           (j as { app_cache?: unknown }).app_cache,
@@ -378,7 +377,7 @@ export function AdminCommunityTopicsPage({
         fail(j.error);
         return;
       }
-      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j.app_cache, tr));
+      notifyResult(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j.app_cache, tr));
       await refresh();
     } finally {
       setBusy(false);
@@ -430,7 +429,7 @@ export function AdminCommunityTopicsPage({
         await refresh();
         return;
       }
-      setBanner(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j2.app_cache, tr));
+      notifyResult(infoShareAppCacheBanner(tr("admin_info_share_p_saved"), j2.app_cache, tr));
       await refresh();
     } finally {
       setBusy(false);
@@ -459,7 +458,6 @@ export function AdminCommunityTopicsPage({
         </a>
       </div>
 
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
       <AdminCard
         title={tr("admin_topics_form_add_content")}

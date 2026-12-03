@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
@@ -28,7 +29,7 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
     kind: "loading",
   });
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -66,7 +67,6 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
     });
     if (!confirmed.ok) return;
     setBusyId(item.id);
-    setActionError(null);
     try {
       const res = await fetch(
         `/api/admin/users/${encodeURIComponent(userId)}/neighbor-relations?id=${encodeURIComponent(item.id)}`,
@@ -79,12 +79,12 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
       );
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
       if (!res.ok || !json.ok) {
-        setActionError(t("admin_users_cc_neighbors_remove_failed"));
+        toast.error(t("admin_users_cc_neighbors_remove_failed"));
         return;
       }
       await load();
     } catch {
-      setActionError(t("admin_users_cc_neighbors_remove_failed"));
+      toast.error(t("admin_users_cc_neighbors_remove_failed"));
     } finally {
       setBusyId(null);
     }
@@ -142,7 +142,6 @@ export function AdminMemberNeighborFollowSection({ userId, memberName }: { userI
 
   return (
     <div className="space-y-2" data-testid="admin-member-neighbor-follow">
-      {actionError ? <p className="px-3 pt-2 text-[13px] font-semibold text-sam-danger">{actionError}</p> : null}
       {block("outgoing")}
       {block("incoming")}
     </div>

@@ -8,6 +8,8 @@
  * - 행 클릭 = 상세 드로어(기존 심사 패널)에서 승인·반려 등 (기존 PATCH API·확인 팝업 그대로).
  * - 매장 유형 필터·일괄 노출/삭제/공통 수정은 「매장 운영」(`/admin/business`, 5-A)으로 이동했다.
  */
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
@@ -131,9 +133,14 @@ export function AdminStoresPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [errorStatus, setErrorStatus] = useState<number | undefined>(undefined);
-  const [actionResult, setActionResult] = useState<
-    { ok: true; message: string } | { ok: false; code: string } | null
-  >(null);
+  const toast = useAdminToast();
+  const showResult = useCallback(
+    (r: { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string }) => {
+      if (r.ok) (r.tone === "warning" ? toast.info : toast.success)(r.message);
+      else toast.error(r.message ?? adminOperatorErrorMessage(r.code, ko));
+    },
+    [toast, ko]
+  );
   const [busyId, setBusyId] = useState<string | null>(null);
   const [sheetStore, setSheetStore] = useState<AdminStoreRow | null>(null);
   const page = lq.query.page;
@@ -289,7 +296,6 @@ export function AdminStoresPage() {
 
   const runAction = async (storeId: string, body: Record<string, unknown>): Promise<boolean> => {
     setBusyId(storeId);
-    setActionResult(null);
     try {
       const res = await fetch(`/api/admin/stores/${storeId}`, {
         method: "PATCH",
@@ -299,13 +305,13 @@ export function AdminStoresPage() {
       });
       const json = await res.json().catch(() => null);
       if (!json?.ok) {
-        setActionResult({
+        showResult({
           ok: false,
           code: json?.error ?? (res.status === 403 ? "forbidden" : "action_failed"),
         });
         return false;
       }
-      setActionResult({
+      showResult({
         ok: true,
         message: adminStoreActionSuccessMessage(
           String(body.action ?? ""),
@@ -316,7 +322,7 @@ export function AdminStoresPage() {
       await load();
       return true;
     } catch {
-      setActionResult({ ok: false, code: "network_error" });
+      showResult({ ok: false, code: "network_error" });
       return false;
     } finally {
       setBusyId(null);
@@ -397,7 +403,6 @@ export function AdminStoresPage() {
             onClose={() => setOpenNotFound(false)}
           />
         ) : null}
-        <AdminResultBanner ko={ko} result={actionResult} onClose={() => setActionResult(null)} />
         {writeBlocked && writeAction.reason ? (
           <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
             {t("admin_stores_review_actions_disabled", { reason: writeAction.reason })}

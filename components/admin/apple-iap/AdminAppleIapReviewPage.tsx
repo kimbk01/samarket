@@ -8,6 +8,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { formatAdminNumber, formatAdminPhpMinor } from "@/lib/admin/ui-standard/admin-format";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -131,7 +132,7 @@ export function AdminAppleIapReviewPage() {
   );
   const [detail, setDetail] = useState<Detail | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [reloadNonce, setReloadNonce] = useState(0);
 
   useEffect(() => {
@@ -185,7 +186,6 @@ export function AdminAppleIapReviewPage() {
   const post = async (path: string, body: Record<string, unknown>) => {
     if (!selectedId) return;
     setBusy(true);
-    setMessage(null);
     try {
       const res = await fetch(`/api/admin/apple-iap/${selectedId}/${path}`, {
         method: "POST",
@@ -195,10 +195,10 @@ export function AdminAppleIapReviewPage() {
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || j.ok !== true) {
-        setMessage(t("apple_iap_admin_action_failed", { error: String(j.error ?? res.status) }));
+        toast.error(t("apple_iap_admin_action_failed", { error: String(j.error ?? res.status) }));
         return;
       }
-      setMessage(t("apple_iap_admin_action_done"));
+      toast.success(t("apple_iap_admin_action_done"));
       await loadDetail(selectedId);
       setReloadNonce((n) => n + 1);
     } finally {
@@ -318,10 +318,7 @@ export function AdminAppleIapReviewPage() {
                     <AdminActionButton
                       variant="ghost"
                       size="sm"
-                      onClick={() => {
-                        setSelectedId(r.id);
-                        setMessage(null);
-                      }}
+                      onClick={() => setSelectedId(r.id)}
                     >
                       {adminCta("detail", ko)}
                     </AdminActionButton>
@@ -459,11 +456,6 @@ export function AdminAppleIapReviewPage() {
                   {adminCta("close", ko)}
                 </AdminActionButton>
               </div>
-              {message ? (
-                <p className="sam-text-helper text-sam-fg" role="status">
-                  {message}
-                </p>
-              ) : null}
             </>
           )}
         </section>

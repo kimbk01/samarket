@@ -969,7 +969,7 @@ function AdminDeliveryRidersPageInner() {
                         onClick={async () => {
                           if (busyRider) return;
                           const c = await confirmAdminAction({
-                            level: r.suspended_at ? "L1" : "L2",
+                            level: adminActionLevel(r.suspended_at ? "resume" : "sanction"),
                             ko,
                             title: r.suspended_at
                               ? t("admin_delivery_riders_resume_rider")

@@ -20,6 +20,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -81,7 +82,7 @@ export function CommunitySupportCaseSheet({
   const [detail, setDetail] = useState<Detail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   // 권한 — 정보 공유 고객지원 화면 키(support). 읽는 중·없으면 담당·완료·답변을 막는다 (설계 §5-4 · 최종 점검 2026-12-03)
@@ -137,7 +138,6 @@ export function CommunitySupportCaseSheet({
     caseIdRef.current = caseId;
     setDetail(null);
     setError(null);
-    setNotice(null);
     setDraft("");
     replyIntentRef.current = null;
     if (caseId) void load(caseId);
@@ -180,7 +180,6 @@ export function CommunitySupportCaseSheet({
     lastErrorRef.current = null;
     setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       const res = await fetch(`/api/admin/support/cases/${encodeURIComponent(id)}?scope=${SUPPORT_CASE_SCOPE_COMMUNITY}`, {
         method: "PATCH",
@@ -201,7 +200,7 @@ export function CommunitySupportCaseSheet({
       onChanged();
       if (stillOpen) {
         if (Number(json.unseenCustomerMessages ?? 0) > 0) setError("reply_unseen_customer_messages");
-        else setNotice(t(doneKey));
+        else toast.success(t(doneKey));
       }
       return true;
     } catch {
@@ -363,11 +362,6 @@ export function CommunitySupportCaseSheet({
           {error ? (
             <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
               {adminSupportErrorLabel(safeT, error)}
-            </p>
-          ) : null}
-          {notice ? (
-            <p role="status" className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[13px] text-sam-fg">
-              {notice}
             </p>
           ) : null}
 

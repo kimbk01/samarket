@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -63,10 +64,7 @@ export function AdminGiftOpsCenter() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4" data-admin-gift-ops-center="1">
-      <div className="space-y-1">
-        <h1 className="text-[20px] font-semibold text-sam-fg">{safeT("gift_ops_center_title")}</h1>
-        <p className="text-sm text-sam-muted">{safeT("gift_ops_center_desc")}</p>
-      </div>
+      <AdminPageHeader titleKey="gift_ops_center_title" descriptionKey="gift_ops_center_desc" />
 
       <AdminTabs
         tabs={ADMIN_GIFT_OPS_TABS.map((t) => ({ id: t, label: safeT(TAB_LABEL[t]) }))}

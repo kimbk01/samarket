@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { MEMBER_ADMIN_CAPABILITY_CATALOG } from "@/lib/admin-users/member-admin-capability-catalog";
 import { MEMBER_ADMIN_SCREEN_CATALOG } from "@/lib/admin-users/member-admin-screen-catalog";
 import { MEMBER_ADMIN_FORBIDDEN_OPERATOR_TERMS } from "@/lib/admin-users/member-admin-copy-ssot";
-import { memberDetailCtaCapabilityMapAccountsForCatalog } from "@/lib/admin-users/member-detail-control-center-ia";
+import { memberDetailCtaCapabilityMapAccountsForCatalog } from "@/lib/admin-users/member-detail-cta-capability-map";
 import { memberListPrimaryStore, MEMBER_LIST_STORE_NONE_KO } from "@/lib/admin-users/member-list-presentation";
 import { MEMBER_DETAIL_STORE_NONE_KO } from "@/lib/admin-users/member-detail-presentation";
 import {

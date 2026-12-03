@@ -7,6 +7,7 @@
  * 평점 정책·스냅샷·공개 API 진단은 매장 심사 상세와 중복이라 지웠다.
  */
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -73,7 +74,7 @@ function AdminStoreDiscoveryControlPageInner() {
   const [err, setErr] = useState<string | null>(null);
   const [campaigns, setCampaigns] = useState<CampaignRow[]>([]);
   const [total, setTotal] = useState(0);
-  const [msg, setMsg] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [drawer, setDrawer] = useState<{ mode: "create" | "edit"; row: CampaignRow | null } | null>(null);
   const qs = lq.apiQueryString;
 
@@ -112,7 +113,6 @@ function AdminStoreDiscoveryControlPageInner() {
 
   const openCreate = () => {
     if (!writeGuard.guard()) return;
-    setMsg(null);
     setDrawer({ mode: "create", row: null });
   };
 
@@ -134,7 +134,6 @@ function AdminStoreDiscoveryControlPageInner() {
         <AdminActionButton variant="secondary" onClick={lq.refresh}>
           {adminCta("refresh", ko)}
         </AdminActionButton>
-        {msg ? <span className="text-[13px] text-sam-success">{msg}</span> : null}
       </div>
 
       <AdminFilterBar
@@ -217,10 +216,7 @@ function AdminStoreDiscoveryControlPageInner() {
                       <AdminActionButton
                         variant="ghost"
                         size="sm"
-                        onClick={() => {
-                          setMsg(null);
-                          setDrawer({ mode: "edit", row: c });
-                        }}
+                        onClick={() => setDrawer({ mode: "edit", row: c })}
                       >
                         {adminCta("edit", ko)}
                       </AdminActionButton>
@@ -256,7 +252,7 @@ function AdminStoreDiscoveryControlPageInner() {
         guardWrite={writeGuard.guard}
         onClose={() => setDrawer(null)}
         onSaved={(m) => {
-          setMsg(m);
+          toast.success(m);
           lq.refresh();
         }}
       />

@@ -4,8 +4,8 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MemberAdminActionDecision } from "@/lib/admin-users/member-admin-action-policy";
 import { MEMBER_DETAIL_DANGER_ZONE_TITLE_KEY } from "@/lib/admin-users/member-detail-presentation";
 import {
-  MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KO,
-  MEMBER_DETAIL_DANGER_GROUP_LABEL_KO,
+  MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KEY,
+  MEMBER_DETAIL_DANGER_GROUP_LABEL_KEY,
   MEMBER_DETAIL_DANGER_GROUP_ORDER,
   groupMemberDetailDangerActions,
 } from "@/lib/admin-users/member-detail-control-center-ia";
@@ -52,7 +52,7 @@ export function AdminMemberDangerZone({
         return (
           <div key={groupId} className="space-y-2" data-danger-group={groupId}>
             <h3 className="text-xs font-semibold text-sam-danger">
-              {MEMBER_DETAIL_DANGER_GROUP_LABEL_KO[groupId]}
+              {t(MEMBER_DETAIL_DANGER_GROUP_LABEL_KEY[groupId])}
             </h3>
             <ul className="space-y-2">
               {rows.map((action) => {
@@ -108,7 +108,7 @@ export function AdminMemberDangerZone({
                         className="shrink-0 rounded-ui-rect border border-sam-danger/30 px-2 py-1 text-xs font-semibold text-sam-danger"
                         data-danger-status="deferred"
                       >
-                        {MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KO}
+                        {t(MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KEY)}
                       </span>
                     ) : (
                       <span

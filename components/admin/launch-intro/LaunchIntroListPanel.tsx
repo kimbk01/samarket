@@ -40,6 +40,7 @@ import {
   type LaunchIntroListFilter,
   type LaunchIntroPoolAdminItem,
 } from "@/lib/launch-intro/pool-admin-view";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const REASON_KEY: Record<LaunchIntroPoolOffReason, MessageKey> = {
   policy_off: "admin_launch_intro_v3_reason_policy_off",
@@ -57,7 +58,6 @@ const STATE_FILTERS: { id: LaunchIntroListFilter["state"]; key: MessageKey }[] =
   { id: "off", key: "admin_launch_intro_v3_filter_off" },
 ];
 
-type Notice = { tone: "ok" | "error"; text: string } | null;
 type Editing =
   | null
   | { mode: "new" }
@@ -74,7 +74,7 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
   const [policyRevision, setPolicyRevision] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<{ code?: string; httpStatus?: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice>(null);
+  const toast = useAdminToast();
   const [filter, setFilter] = useState<LaunchIntroListFilter>({ state: "all", kind: "all", q: "" });
   const [editing, setEditing] = useState<Editing>(null);
   const [eventTitles, setEventTitles] = useState<Record<string, string>>({});
@@ -118,8 +118,8 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
     if (!copyFrom) return;
     const src = items.find((it) => it.id === copyFrom);
     if (src) setEditing({ mode: "copy", item: src });
-    else setNotice({ tone: "error", text: t("ads_console_copy_not_found") });
-  }, [items, t]);
+    else toast.error(t("ads_console_copy_not_found"));
+  }, [items, t, toast]);
 
   // 「누르면」 칸의 이벤트 이름 — 이벤트로 가는 인트로가 있을 때만 이벤트 목록을 한 번 받는다
   const hasEventCta = (items ?? []).some((it) => parseLaunchIntroCtaHref(it.cta_href).type === "event");
@@ -136,10 +136,10 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
 
   const fail = useCallback(
     async (status: number, code: string) => {
-      setNotice({ tone: "error", text: launchIntroPoolErrorText(code, t) });
+      toast.error(launchIntroPoolErrorText(code, t));
       if (status === 409) await load();
     },
-    [load, t]
+    [load, t, toast]
   );
 
   const savePolicy = async (field: keyof LaunchIntroPoolPolicy, next: boolean, label: string) => {
@@ -155,14 +155,13 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setNotice(null);
     const res = await launchIntroPoolRequest(`${LAUNCH_INTRO_POOL_API}/policy`, "PUT", {
       policy: { ...policy, [field]: next },
       expectedRevision: policyRevision,
     });
     setBusy(false);
     if (!res.ok) return fail(res.status, res.error);
-    setNotice({ tone: "ok", text: t("admin_launch_intro_v3_switched") });
+    toast.success(t("admin_launch_intro_v3_switched"));
     await load();
   };
 
@@ -190,26 +189,24 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setNotice(null);
     const res = await launchIntroPoolRequest(`${LAUNCH_INTRO_POOL_API}/${item.id}`, "PATCH", {
       status: on ? "active" : "paused",
       expectedUpdatedAt: item.updated_at,
     });
     setBusy(false);
     if (!res.ok) return fail(res.status, res.error);
-    setNotice({ tone: "ok", text: t("admin_launch_intro_v3_switched") });
+    toast.success(t("admin_launch_intro_v3_switched"));
     await load();
   };
 
   const duplicate = async (item: LaunchIntroPoolAdminItem) => {
     if (!(await confirmDiscardOrder())) return;
     setBusy(true);
-    setNotice(null);
     const name = t("admin_launch_intro_v3_duplicate_name", { name: item.name }).slice(0, LAUNCH_INTRO_POOL_NAME_MAX);
     const res = await launchIntroPoolRequest(LAUNCH_INTRO_POOL_API, "POST", { duplicateOf: item.id, name });
     setBusy(false);
     if (!res.ok) return fail(res.status, res.error);
-    setNotice({ tone: "ok", text: t("admin_launch_intro_v3_duplicated") });
+    toast.success(t("admin_launch_intro_v3_duplicated"));
     await load();
   };
 
@@ -225,11 +222,10 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setNotice(null);
     const res = await launchIntroPoolRequest(`${LAUNCH_INTRO_POOL_API}/${item.id}`, "DELETE");
     setBusy(false);
     if (!res.ok) return fail(res.status, res.error);
-    setNotice({ tone: "ok", text: t("admin_launch_intro_pool_deleted") });
+    toast.success(t("admin_launch_intro_pool_deleted"));
     await load();
   };
 
@@ -240,11 +236,10 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
   const saveOrder = async () => {
     if (!order) return;
     setBusy(true);
-    setNotice(null);
     const res = await launchIntroPoolRequest(`${LAUNCH_INTRO_POOL_API}/order`, "PUT", { items: launchIntroOrderPayload(order) });
     setBusy(false);
     if (!res.ok) return fail(res.status, res.error);
-    setNotice({ tone: "ok", text: t("admin_launch_intro_v3_order_saved") });
+    toast.success(t("admin_launch_intro_v3_order_saved"));
     await load();
   };
 
@@ -272,7 +267,7 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
         onCancel={() => setEditing(null)}
         onDone={(message) => {
           setEditing(null);
-          setNotice({ tone: "ok", text: message });
+          toast.success(message);
           void load();
         }}
       />
@@ -424,14 +419,6 @@ export function LaunchIntroListPanel({ canWrite }: { canWrite: boolean }) {
             />
           </div>
 
-          {notice ? (
-            <p
-              role={notice.tone === "error" ? "alert" : "status"}
-              className={`rounded-ui-rect px-3 py-2 sam-text-body ${notice.tone === "error" ? "bg-sam-danger-soft text-sam-danger" : "bg-sam-surface-muted text-sam-fg"}`}
-            >
-              {notice.text}
-            </p>
-          ) : null}
           {order ? <p className="sam-text-helper text-sam-warning">{t("admin_launch_intro_v3_order_dirty")}</p> : null}
           {!reorderable && canWrite ? <p className="sam-text-helper text-sam-muted">{t("admin_launch_intro_v3_order_filter_note")}</p> : null}
 

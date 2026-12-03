@@ -6,6 +6,8 @@
  * Do not invent a second owner column, profile.store_id, or staff table.
  */
 
+import { translate } from "@/lib/i18n/messages";
+
 export const MEMBER_STORE_OWNER_COLUMN = "owner_user_id" as const;
 export const MEMBER_STORE_ONE_OWNER_UNIQUE_INDEX = "stores_one_owner_one_store_uidx" as const;
 
@@ -56,7 +58,7 @@ export function resolveCanonicalMemberStore(
   for (const row of stores) {
     const id = String(row.id ?? "").trim();
     if (!id) continue;
-    const name = String(row.store_name ?? row.name ?? "").trim() || `매장 #${id.slice(0, 8)}`;
+    const name = String(row.store_name ?? row.name ?? "").trim() || translate("ko", "admin_s7sb_store_rel_fallback_name", { id: id.slice(0, 8) });
     return {
       id,
       name,
@@ -84,46 +86,85 @@ export function memberStoreApprovalStatusLabelKo(status: string | null | undefin
   const s = String(status ?? "").trim().toLowerCase();
   switch (s) {
     case "pending":
-      return "신청 대기";
+      return translate("ko", "admin_s7sb_store_rel_status_pending");
     case "under_review":
-      return "심사 중";
+      return translate("ko", "admin_s7sb_store_rel_status_under_review");
     case "revision_requested":
-      return "보완 요청";
+      return translate("ko", "admin_s7sb_store_rel_status_revision_requested");
     case "approved":
-      return "승인됨";
+      return translate("ko", "admin_s7sb_store_rel_status_approved");
     case "rejected":
-      return "반려됨";
+      return translate("ko", "admin_s7sb_store_rel_status_rejected");
     case "suspended":
-      return "운영 정지";
+      return translate("ko", "admin_s7sb_store_rel_status_suspended");
     default:
       return s ? status!.trim() : "—";
   }
 }
 
+/** 한국어 값 — 카탈로그 ko 값을 읽을 때 꺼낸다(getter: 어드민 문구 묶음 등록 뒤에 읽힘). */
 export const MEMBER_STORE_RELATION_COPY = {
-  manage_cta: "관계 관리",
-  dialog_title: "매장 운영 관계",
-  dialog_description:
-    "한 회원 계정은 최대 1개 매장만 운영할 수 있습니다. 운영 관계는 매장 신청·승인 흐름으로만 성립합니다.",
-  none_title: "매장 없음",
-  none_body: "등록된 매장 운영 관계가 없습니다. 회원이 매장 신청을 하면 여기에 표시됩니다.",
-  current_store: "현재 매장",
-  store_name: "매장명",
-  store_id: "매장 ID",
-  store_status_label: "매장 상태",
-  relationship: "매장 운영 관계",
-  relationship_operator: "매장 운영자",
-  view_store: "매장 상세 보기",
-  cannot_attach: "연결할 수 없음",
-  cannot_attach_body:
-    "관리자가 임의로 다른 매장을 연결할 수 없습니다. 매장 운영 관계는 회원의 매장 신청으로만 생성됩니다.",
-  already_owns: "이미 다른 매장을 운영 중입니다",
-  already_owns_body: "한 계정은 매장을 하나만 운영할 수 있어 추가 연결·이전은 허용되지 않습니다.",
-  transfer_forbidden: "매장 운영자 이전은 이 화면에서 할 수 없습니다",
-  transfer_forbidden_body:
-    "정산·주문·권한에 영향을 주는 이전은 별도 정책 없이 진행하지 않습니다.",
-  detach_forbidden: "매장 운영 관계 해제는 이 화면에서 할 수 없습니다",
-  primary_confirm: "닫기",
-  anomaly_multi:
-    "매장 운영 관계 데이터가 비정상입니다. 새로고침 후에도 계속되면 개발팀에 알려 주세요.",
+  get manage_cta() {
+    return translate("ko", "admin_member_copy_store_relation_manage");
+  },
+  get dialog_title() {
+    return translate("ko", "admin_member_copy_store_relation_title");
+  },
+  get dialog_description() {
+    return translate("ko", "admin_s7sb_store_rel_dialog_description");
+  },
+  get none_title() {
+    return translate("ko", "admin_s7sb_store_rel_none_title");
+  },
+  get none_body() {
+    return translate("ko", "admin_s7sb_store_rel_none_body");
+  },
+  get current_store() {
+    return translate("ko", "admin_s7sb_store_rel_current_store");
+  },
+  get store_name() {
+    return translate("ko", "admin_s7sb_store_rel_store_name");
+  },
+  get store_id() {
+    return translate("ko", "admin_s7sb_store_rel_store_id");
+  },
+  get store_status_label() {
+    return translate("ko", "admin_s7sb_store_rel_store_status_label");
+  },
+  get relationship() {
+    return translate("ko", "admin_member_copy_store_relation_title");
+  },
+  get relationship_operator() {
+    return translate("ko", "admin_member_copy_store_operator");
+  },
+  get view_store() {
+    return translate("ko", "admin_s7sb_store_rel_view_store");
+  },
+  get cannot_attach() {
+    return translate("ko", "admin_s7sb_store_rel_cannot_attach");
+  },
+  get cannot_attach_body() {
+    return translate("ko", "admin_s7sb_store_rel_cannot_attach_body");
+  },
+  get already_owns() {
+    return translate("ko", "admin_s7sb_store_rel_already_owns");
+  },
+  get already_owns_body() {
+    return translate("ko", "admin_s7sb_store_rel_already_owns_body");
+  },
+  get transfer_forbidden() {
+    return translate("ko", "admin_s7sb_store_rel_transfer_forbidden");
+  },
+  get transfer_forbidden_body() {
+    return translate("ko", "admin_s7sb_store_rel_transfer_forbidden_body");
+  },
+  get detach_forbidden() {
+    return translate("ko", "admin_s7sb_store_rel_detach_forbidden");
+  },
+  get primary_confirm() {
+    return translate("ko", "admin_member_copy_confirm");
+  },
+  get anomaly_multi() {
+    return translate("ko", "admin_s7sb_store_rel_anomaly_multi");
+  },
 } as const;

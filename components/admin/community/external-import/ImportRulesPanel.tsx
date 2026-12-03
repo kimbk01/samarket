@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -13,15 +14,15 @@ export function ImportRulesPanel({ sources }: { sources: ManagedSource[] }) {
   const { t } = useI18n();
   const [rules, setRules] = useState<ImportRule[]>([]);
   const [form, setForm] = useState(EMPTY);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     try {
       setRules((await call<{ rules: ImportRule[] }>("/rules")).rules);
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
     }
-  }, []);
+  }, [toast]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -29,7 +30,6 @@ export function ImportRulesPanel({ sources }: { sources: ManagedSource[] }) {
   const boards = sources.find((s) => s.id === form.sourceSite)?.boards ?? [];
 
   const save = async () => {
-    setMsg(null);
     try {
       await call("/rules", {
         body: {
@@ -46,10 +46,10 @@ export function ImportRulesPanel({ sources }: { sources: ManagedSource[] }) {
         },
       });
       setForm(EMPTY);
-      setMsg({ tone: "ok", text: t("admin_community_import_rule_saved") });
+      toast.success(t("admin_community_import_rule_saved"));
       await load();
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
     }
   };
 
@@ -65,7 +65,7 @@ export function ImportRulesPanel({ sources }: { sources: ManagedSource[] }) {
     try {
       setRules((await call<{ rules: ImportRule[] }>("/rules", { body: { action: "toggle", id: r.id, enabled: !r.enabled } })).rules);
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
     }
   };
 
@@ -108,7 +108,6 @@ export function ImportRulesPanel({ sources }: { sources: ManagedSource[] }) {
             {t("admin_community_import_rules_add")}
           </AdminActionButton>
         </div>
-        {msg ? <p className={`text-xs break-words ${msg.tone === "err" ? "text-sam-danger" : "text-sam-success"}`}>{msg.text}</p> : null}
       </section>
       <section className="rounded-ui-rect border border-sam-border bg-sam-surface">
         {rules.length === 0 ? <p className="p-3 text-xs text-sam-muted">{t("admin_community_import_rules_empty")}</p> : null}

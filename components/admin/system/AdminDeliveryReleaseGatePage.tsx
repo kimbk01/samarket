@@ -1,5 +1,7 @@
 "use client";
 
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import {
   deliveryReleaseGateManualCheckLabel,
   isRetiredDeliveryReleaseGateManualCheck,
@@ -11,7 +13,6 @@ import { Sam } from "@/lib/ui/sam-component-classes";
 import {
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
   AdminTechDetails,
   AdminEmptyState,
 } from "@/components/admin/ui/AdminStateViews";
@@ -123,7 +124,7 @@ export function AdminDeliveryReleaseGatePage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
-  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [data, setData] = useState<GatePayload | null>(null);
   /** 수동 점검 체크 = 최고관리자 (접근표 action · 서버 PATCH requireSuperAdmin) */
   const writeAction = useAdminRouteAction("/admin/delivery-release-gate");
@@ -198,7 +199,6 @@ export function AdminDeliveryReleaseGatePage() {
       if (!confirmed.ok) return;
     }
     setBusyKey(key);
-    setSaveErr(null);
     try {
       const r = await fetch("/api/admin/delivery-release-gate", {
         method: "PATCH",
@@ -209,7 +209,8 @@ export function AdminDeliveryReleaseGatePage() {
       if (!r.ok || !j?.ok) throw new Error(errCode(r.status, j, "update_failed"));
       await load();
     } catch (e) {
-      setSaveErr(e instanceof Error && /^[a-z][a-z0-9_]*$/i.test(e.message) ? e.message : "network_error");
+      const code = e instanceof Error && /^[a-z][a-z0-9_]*$/i.test(e.message) ? e.message : "network_error";
+      toast.error(GATE_SAVE_ERROR_KEYS[code] ? t(GATE_SAVE_ERROR_KEYS[code]) : adminOperatorErrorMessage(code, ko));
     } finally {
       setBusyKey(null);
     }
@@ -259,19 +260,6 @@ export function AdminDeliveryReleaseGatePage() {
         <div className="mt-6">
           <AdminErrorState ko={ko} code={err} httpStatus={errStatus} onRetry={() => void load()} />
           {data?.hint ? <AdminTechDetails ko={ko}>{data.hint}</AdminTechDetails> : null}
-        </div>
-      ) : null}
-      {saveErr ? (
-        <div className="mt-6">
-          <AdminResultBanner
-            ko={ko}
-            result={{
-              ok: false,
-              code: saveErr,
-              message: GATE_SAVE_ERROR_KEYS[saveErr] ? t(GATE_SAVE_ERROR_KEYS[saveErr]) : undefined,
-            }}
-            onClose={() => setSaveErr(null)}
-          />
         </div>
       ) : null}
 

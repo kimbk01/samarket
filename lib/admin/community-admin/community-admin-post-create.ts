@@ -2,7 +2,7 @@
  * 정보 공유 관리자 글 쓰기 (설계 `docs/audit/info-share-admin-ssot-audit-2026-12-01.md` §4-3 C1 · §5-3 S3).
  * 게시글 「글 쓰기」(`/api/admin/community/engine/posts/create`)와 공지 작성(`/api/admin/community/notices` POST)이 같은 규칙을 쓴다.
  *
- * - 작성자 = 기존 공지와 같은 운영 계정 규칙: user_id = 작성한 관리자, origin_kind='admin', display_author_name = `COMMUNITY_NOTICE_AUTHOR_NAME`.
+ * - 작성자 = 기존 공지와 같은 운영 계정 규칙: user_id = 작성한 관리자, origin_kind='admin', display_author_name = `COMMUNITY_NOTICE_AUTHOR_NAME_KEY` 의 한국어 문구(저장값 「DIBAY 운영팀」 그대로).
  * - 앱 피드에 바로 보이게 하는 칸은 회원 글쓰기(`/api/community/neighborhood-posts` POST)와 같은 값:
  *   섹션 = `getPhilifeNeighborhoodSectionSlugServer` 의 활성 섹션, 주제 = `resolveTopicMeta`(정렬용 주제 제외), category = `deriveCommunityPostCategoryBucket`,
  *   status='active', is_sample_data=false, 사진 = 회원 글쓰기와 같은 `resolveMemberPostImages`(본문 `![](url)` 순서 우선 + 첨부 후보 ·
@@ -13,10 +13,11 @@
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { translate } from "@/lib/i18n/messages";
 import { appendCommunityAdminAudit } from "@/lib/admin/community-admin/community-admin-audit";
 import { normalizeCommunityAdminReason } from "@/lib/admin/community-admin/community-admin-reason";
 import {
-  COMMUNITY_NOTICE_AUTHOR_NAME,
+  COMMUNITY_NOTICE_AUTHOR_NAME_KEY,
   COMMUNITY_NOTICE_LIST_SELECT,
   parseNoticeWindow,
 } from "@/lib/admin/community-admin/community-notice-admin";
@@ -144,7 +145,7 @@ export async function createCommunityAdminPost(
     status: "active",
     is_sample_data: false,
     origin_kind: "admin",
-    display_author_name: COMMUNITY_NOTICE_AUTHOR_NAME,
+    display_author_name: translate("ko", COMMUNITY_NOTICE_AUTHOR_NAME_KEY),
     is_notice: isNotice,
     notice_starts_at: win.startsAt,
     notice_ends_at: win.endsAt,

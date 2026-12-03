@@ -23,6 +23,7 @@ import {
 import { STORES_SEARCH_TOP_LAUNCH } from "@/lib/stores/advertising/delivery-ad-product-recovery-contract";
 import { CUT_J_DETAIL_INVENTORY_STATUS } from "@/lib/stores/advertising/delivery-ad-inventory";
 import type { FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
+import { translate } from "@/lib/i18n/messages";
 import { PLATFORM_POPUP_CONSUMER_SURFACES } from "@/lib/platform-popup/types";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
@@ -221,8 +222,8 @@ export function listPopupPlacementMapRows(): PlacementMapRow[] {
     domain: "POPUP" as const,
     screen: "GLOBAL_POPUP" as const,
     placementId: surface,
-    displayNameKo: `플랫폼 팝업 · ${surface}`,
-    displayNameEn: `Platform popup · ${surface}`,
+    displayNameKo: translate("ko", "admin_s7sc_platform_popup_surface", { surface }),
+    displayNameEn: translate("en", "admin_s7sc_platform_popup_surface", { surface }),
     productKind: "platform_popup",
     aspectRatio: "popup surface contract",
     ratioOwner: "lib/platform-popup/*",

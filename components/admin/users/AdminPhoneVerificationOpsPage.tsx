@@ -9,6 +9,7 @@ import { translateBy } from "@/lib/i18n/translate-by";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminManagementSurfaceRoot } from "@/components/admin/management";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot";
@@ -282,31 +283,32 @@ export function AdminPhoneVerificationOpsPage() {
         <span className="text-sam-fg">{t("admin_users_phone_verification")}</span>
       </nav>
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-sam-fg">{t("admin_menu_users_phone_verification")}</h1>
-          <p className="mt-1 max-w-2xl text-[13px] text-sam-muted">
-            {t("admin_users_phone_ops_page_description")}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <AdminActionButton variant="secondary" disabled={busy || loading} onClick={() => void refreshProvider()}>
-            {t("admin_users_refresh_status")}
-          </AdminActionButton>
-          <a
-            href="https://semaphore.co/dashboard"
-            target="_blank"
-            rel="noreferrer"
-            data-admin-action="quiet"
-            className="inline-flex h-10 items-center px-3 text-[14px] font-semibold text-sam-muted hover:text-sam-fg hover:underline"
-          >
-            {t("admin_users_semaphore_dashboard")}
-          </a>
-          <AdminActionLink href="/admin/users" variant="quiet">
-            {t("admin_users_member_list_title")}
-          </AdminActionLink>
-        </div>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_users_phone_verification"
+        descriptionKey="admin_users_phone_ops_page_description"
+        actions={{
+          primary: (
+            <AdminActionButton variant="secondary" disabled={busy || loading} onClick={() => void refreshProvider()}>
+              {t("admin_users_refresh_status")}
+            </AdminActionButton>
+          ),
+          secondary: [
+            <a
+              key="semaphore"
+              href="https://semaphore.co/dashboard"
+              target="_blank"
+              rel="noreferrer"
+              data-admin-action="quiet"
+              className="inline-flex h-10 items-center px-3 text-[14px] font-semibold text-sam-muted hover:text-sam-fg hover:underline"
+            >
+              {t("admin_users_semaphore_dashboard")}
+            </a>,
+            <AdminActionLink key="list" href="/admin/users" variant="quiet">
+              {t("admin_users_member_list_title")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
 
       {result ? (
         <div

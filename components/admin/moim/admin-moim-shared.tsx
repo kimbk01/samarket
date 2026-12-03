@@ -11,6 +11,7 @@ import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { isSuperAdminFromSnapshot } from "@/lib/admin-auth/admin-me-context";
 import { adminAccessActorFromMe } from "@/lib/admin/access/admin-access-ui";
 import { canAccessAdminRoute } from "@/lib/admin/access/admin-route-access";
@@ -270,12 +271,21 @@ export function MoimAdminBanner({ state, onClose }: { state: MoimAdminBannerStat
   return <AdminResultBanner ko={language !== "en"} result={result} onClose={onClose} />;
 }
 
-/** 조치 시트 결과 → 안내 + 다시 불러오기 */
+/**
+ * 조치 시트 결과 → 안내 + 다시 불러오기. 어드민 감사 7단계 S5 — 안내는 공용 토스트로 띄운다
+ * (완료 = 성공 · 이미 바뀜·대상 없음 = 안내 · 실패 = 오류). `node` 는 예전 호출부 호환용으로 빈 값.
+ */
 export function useMoimSettleBanner(reload: () => void) {
   const { t } = useI18n();
-  const [banner, setBanner] = useState<MoimAdminBannerState>(null);
+  const toast = useAdminToast();
+  const setBanner = (state: MoimAdminBannerState) => {
+    if (!state) return;
+    if (!state.ok) toast.error(state.message);
+    else if (state.tone === "warning") toast.info(state.message);
+    else toast.success(state.message);
+  };
   const settle = (kind: "done" | "stale" | "gone") => {
-    // 409·404 = 오류가 아니라 「이미 바뀜」 — 노란 안내 (설계 v2 §5-4 공통 409)
+    // 409·404 = 오류가 아니라 「이미 바뀜」 — 안내 (설계 v2 §5-4 공통 409)
     setBanner(
       kind === "done"
         ? { ok: true, message: t("admin_moim_done") }
@@ -283,5 +293,5 @@ export function useMoimSettleBanner(reload: () => void) {
     );
     reload();
   };
-  return { banner, setBanner, settle, node: <MoimAdminBanner state={banner} onClose={() => setBanner(null)} /> };
+  return { setBanner, settle, node: null };
 }

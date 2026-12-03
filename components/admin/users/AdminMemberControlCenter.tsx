@@ -12,6 +12,7 @@ import type {
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminMemberMasterHeader } from "@/components/admin/users/AdminMemberMasterHeader";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminMemberAlertStrip } from "@/components/admin/users/AdminMemberAlertStrip";
 import { AdminMemberOverviewPanel } from "@/components/admin/users/AdminMemberOverviewPanel";
 import { AdminMemberAuthPanel } from "@/components/admin/users/AdminMemberAuthPanel";
@@ -84,7 +85,7 @@ export function AdminMemberControlCenter({
   initialTab?: string | null;
   onUpdated?: () => void;
 }) {
-  const { t, safeT } = useI18n();
+  const { t, safeT, language } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
   const { isSuperAdmin, hasPermission, loading: meLoading, snapshot } = useAdminMe();
@@ -247,6 +248,7 @@ export function AdminMemberControlCenter({
           userId: user.id,
           action: actionId,
           reason,
+          language,
         });
         if (!result.ok) {
           const extra =
@@ -269,7 +271,7 @@ export function AdminMemberControlCenter({
         setDangerBusy(false);
       }
     },
-    [dangerBusy, onUpdated, user.id, user.nickname, user.display_name, user.username, t],
+    [dangerBusy, onUpdated, user.id, user.nickname, user.display_name, user.username, t, language],
   );
 
   return (
@@ -285,17 +287,22 @@ export function AdminMemberControlCenter({
             <span className="mx-1.5 text-sam-meta">›</span>
             <span className="text-sam-fg">{t("admin_users_detail_title")}</span>
           </nav>
-          <div className="flex flex-wrap items-center gap-2">
-            {fromPostId ? (
-              <AdminActionLink href={`/admin/products/${fromPostId}`} variant="secondary">
-                {safeT("admin_users_back_to_post")}
-              </AdminActionLink>
-            ) : null}
-            <AdminActionButton variant="secondary" onClick={goBackToList} data-member-detail-back="1">
-              {t("admin_users_lite_back_to_list")}
-            </AdminActionButton>
-          </div>
         </div>
+        <AdminPageHeader
+          titleKey="admin_users_detail_title"
+          actions={{
+            secondary: [
+              fromPostId ? (
+                <AdminActionLink key="post" href={`/admin/products/${fromPostId}`} variant="secondary">
+                  {safeT("admin_users_back_to_post")}
+                </AdminActionLink>
+              ) : null,
+              <AdminActionButton key="back" variant="secondary" onClick={goBackToList} data-member-detail-back="1">
+                {t("admin_users_lite_back_to_list")}
+              </AdminActionButton>,
+            ],
+          }}
+        />
         <AdminMemberMasterHeader
           user={user}
           stores={stores}

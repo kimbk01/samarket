@@ -11,6 +11,8 @@ import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Settings = {
   enabled: boolean;
@@ -47,7 +49,7 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [draft, setDraft] = useState<Settings | null>(null);
   const [saving, setSaving] = useState(false);
-  const [notice, setNotice] = useState<"saved" | "stale" | "failed" | null>(null);
+  const toast = useAdminToast();
   /** 「지금 복구」 (§5-3) — 결과 숫자 또는 실패 */
   const [recovering, setRecovering] = useState(false);
   const [recoverResult, setRecoverResult] = useState<{ recovered: number; failed: number; open: number } | "failed" | null>(null);
@@ -73,7 +75,6 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
-    setNotice(null);
     try {
       const res = await fetch("/api/admin/messenger/contacts-settings", { cache: "no-store", credentials: "include" });
       const j = (await res.json()) as {
@@ -107,7 +108,6 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
   const save = useCallback(async () => {
     if (!draft || state.kind !== "ready") return;
     setSaving(true);
-    setNotice(null);
     try {
       const res = await fetch("/api/admin/messenger/contacts-settings", {
         method: "PUT",
@@ -116,22 +116,21 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
         body: JSON.stringify({ ...draft, expectedRevision: state.settings.revision }),
       });
       if (res.status === 409) {
-        setNotice("stale");
+        toast.error(t("admin_mc_stale"));
         return;
       }
       if (!res.ok) {
-        setNotice("failed");
+        toast.error(t("admin_mc_save_failed"));
         return;
       }
-      setNotice("saved");
       await load();
-      setNotice("saved");
+      toast.success(t("admin_mc_saved"));
     } catch {
-      setNotice("failed");
+      toast.error(t("admin_mc_save_failed"));
     } finally {
       setSaving(false);
     }
-  }, [draft, load, state]);
+  }, [draft, load, state, t, toast]);
 
   if (state.kind === "loading") return <p className="p-4 text-[14px]">{t("admin_mc_loading")}</p>;
   if (state.kind === "error" || !draft) {
@@ -150,15 +149,17 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
 
   return (
     <div className="max-w-[720px] space-y-4 p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-[20px] font-semibold">{t("admin_mc_title")}</h1>
-          <p className="mt-1 text-[13px] text-[var(--admin-console-muted)]">{t("admin_mc_desc")}</p>
-        </div>
-        <AdminActionButton size="sm" onClick={() => void load()}>
-          {t("admin_mc_refresh")}
-        </AdminActionButton>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_mc_title"
+        descriptionKey="admin_mc_desc"
+        actions={{
+          secondary: [
+            <AdminActionButton key="refresh" size="sm" onClick={() => void load()}>
+              {t("admin_mc_refresh")}
+            </AdminActionButton>,
+          ],
+        }}
+      />
 
       {!state.migrationApplied ? (
         <p className="rounded-ui-rect border border-[var(--admin-console-border)] bg-[color:var(--sam-warning-soft)] p-3 text-[13px]">{t("admin_mc_migration_missing")}</p>
@@ -243,9 +244,6 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
           <span className="text-[12px] text-[var(--admin-console-muted)]">
             {t("admin_mc_revision")} {state.settings.revision}
           </span>
-          {notice === "saved" ? <span className="text-[13px]">{t("admin_mc_saved")}</span> : null}
-          {notice === "stale" ? <span className="text-[13px] text-[color:var(--sam-danger)]">{t("admin_mc_stale")}</span> : null}
-          {notice === "failed" ? <span className="text-[13px] text-[color:var(--sam-danger)]">{t("admin_mc_save_failed")}</span> : null}
         </div>
       </section>
 

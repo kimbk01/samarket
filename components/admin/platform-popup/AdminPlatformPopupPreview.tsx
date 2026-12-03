@@ -204,7 +204,7 @@ export function AdminPlatformPopupPreview({
       </div>
 
       <div
-        className="mx-auto overflow-hidden rounded-2xl border border-sam-border shadow-sm"
+        className="mx-auto overflow-hidden rounded-ui-rect border border-sam-border shadow-sm"
         style={{
           width: Math.min(frame.w, device === "desktop" ? 720 : PLATFORM_POPUP_TABLET_MAX_WIDTH_PX + 80),
           maxWidth: "100%",

@@ -148,7 +148,7 @@ export function CategoryFieldCompositionEditor({ iconKey, slug, value, onChange 
                 <AdminActionButton variant="quiet" size="sm" aria-label={translateBy(lang, "admin_menu_bottom_move_down", undefined, "en")} onClick={() => move(r.id, 1)}>
                   ↓
                 </AdminActionButton>
-                <AdminActionButton variant="ghost" size="sm" className="text-sam-danger" onClick={() => removeField(r.id)}>
+                <AdminActionButton variant="secondary" size="sm" className="text-sam-danger" onClick={() => removeField(r.id)}>
                   {safeT("admin_menu_trade_option_remove")}
                 </AdminActionButton>
               </li>

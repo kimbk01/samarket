@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -91,7 +92,9 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
   const [preview, setPreview] = useState<PublishContent | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  /** 불러오기 실패 = 상태 화면 문구 · 그 밖의 결과 안내는 공용 토스트 (어드민 감사 7단계 S5) */
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [acceptPartial, setAcceptPartial] = useState(false);
   const [view, setView] = useState<"compare" | "source" | "result">("compare");
   const [reloadToken, setReloadToken] = useState(0);
@@ -100,6 +103,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     let alive = true;
     setLoading(true);
     setData(null);
+    setLoadError(null);
     const p = new URLSearchParams({ site: row.sourceSite, board: row.sourceBoard, key: row.sourceArticleKey });
     call<DetailPayload>(`/detail?${p.toString()}`)
       .then((d) => {
@@ -108,7 +112,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
         setEdit(d.edit);
         setPreview(d.preview);
       })
-      .catch((e) => alive && setMsg({ tone: "err", text: tr("admin_community_import_editor_load_failed", { error: importErrorText(e) }) }))
+      .catch((e) => alive && setLoadError(tr("admin_community_import_editor_load_failed", { error: importErrorText(e) })))
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
@@ -127,7 +131,7 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
   if (!data || !edit) {
     return (
       <div className="p-4 space-y-2">
-        <p className="text-xs text-sam-danger break-words">{msg?.text ?? tr("admin_community_import_editor_cannot_load")}</p>
+        <p className="text-xs text-sam-danger break-words">{loadError ?? tr("admin_community_import_editor_cannot_load")}</p>
         <a className="text-xs underline" href={row.canonicalUrl} target="_blank" rel="noreferrer noopener">
           {tr("admin_community_import_editor_open_original")}
         </a>
@@ -154,17 +158,16 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
 
   const save = async (action: "save" | "preview") => {
     setBusy(action);
-    setMsg(null);
     setStale(false);
     try {
       const r = await call<{ preview: PublishContent }>("/drafts", { body: { article: a, edit, action } });
       setPreview(r.preview);
       if (action === "save") {
-        setMsg({ tone: "ok", text: tr("admin_community_import_editor_draft_saved") });
+        toast.success(tr("admin_community_import_editor_draft_saved"));
         onChanged();
       }
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
     } finally {
       setBusy(null);
     }
@@ -189,25 +192,21 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     });
     if (!c.ok) return;
     setBusy("publish");
-    setMsg(null);
     setStale(false);
     try {
       const r = await call<{ postId: string; mode: string; imageCount: number; topicSlug: string; warnings: string[] }>("/publish", {
         body: { article: a, edit, mode: published ? "update" : "create", acceptPartial },
       });
       const tName = topics.find((t) => t.slug === r.topicSlug)?.name ?? r.topicSlug;
-      setMsg({
-        tone: "ok",
-        text: `${tr("admin_community_import_editor_publish_done", {
+      toast.success(`${tr("admin_community_import_editor_publish_done", {
           mode: r.mode === "update" ? tr("admin_community_import_editor_update_btn") : tr("admin_community_import_editor_publish_btn"),
           topic: tName,
           n: r.imageCount,
-        })}${r.warnings.length ? ` · ${tr("admin_community_import_editor_warnings", { list: r.warnings.join(", ") })}` : ""}`,
-      });
+        })}${r.warnings.length ? ` · ${tr("admin_community_import_editor_warnings", { list: r.warnings.join(", ") })}` : ""}`);
       onChanged();
       setReloadToken((n) => n + 1);
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
     } finally {
       setBusy(null);
     }
@@ -243,7 +242,6 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
     });
     if (!c.ok) return;
     setBusy("status");
-    setMsg(null);
     setStale(false);
     try {
       // 화면이 읽은 글 버전(updated_at)을 함께 보낸다 — 게시글 API 가 조건부 UPDATE 로 처리하고, 다르면 409.
@@ -261,11 +259,11 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
         return;
       }
       if (!res.ok || !j.ok) throw new Error(j.error || `HTTP ${res.status}`);
-      setMsg({ tone: "ok", text: tr("admin_community_import_editor_status_changed", { status: postStatusLabel(status) }) });
+      toast.success(tr("admin_community_import_editor_status_changed", { status: postStatusLabel(status) }));
       onChanged();
       setReloadToken((n) => n + 1);
     } catch (e) {
-      setMsg({ tone: "err", text: tr("admin_community_import_editor_status_failed", { error: importErrorText(e) }) });
+      toast.error(tr("admin_community_import_editor_status_failed", { error: importErrorText(e) }));
     } finally {
       setBusy(null);
     }
@@ -500,7 +498,6 @@ export function ImportEditorPanel({ row, topics, onClose, onChanged }: Props) {
           result={stale ? { ok: true, tone: "warning", message: tr("admin_info_share_c_stale_reloaded") } : null}
           onClose={() => setStale(false)}
         />
-        {msg ? <p className={`text-xs break-words ${msg.tone === "err" ? "text-sam-danger" : "text-sam-success"}`}>{msg.text}</p> : null}
         {q?.verdict === "PARTIAL" ? (
           <label className="flex items-center gap-1 text-[12px] text-sam-muted">
             <input type="checkbox" checked={acceptPartial} onChange={(e) => setAcceptPartial(e.target.checked)} />

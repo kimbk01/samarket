@@ -1,11 +1,12 @@
 import { redirect } from "next/navigation";
 import { adsFormSpotFromLegacySlug } from "@/lib/admin/ads-console/new-kinds";
+import type { AdminPageSearchParamsPromise } from "@/lib/admin/admin-page-search-params";
 
 /**
  * 옛 등록 주소 `/admin/advertising/new/<종류>` → 자리 먼저 등록 폼 (설계 plan-v4 §6-5 · 옛 화면 끼우기 없음).
- * 옛 복사 링크 `?copyFrom=<id>` 는 종류를 붙여 `copyFrom=<kind>:<id>` 로 넘긴다 (끊긴 링크 0).
+ * 옛 복사 링크 `?copyFrom={id}` 는 종류를 붙여 `copyFrom={kind}:{id}` 로 넘긴다 (끊긴 링크 0).
  */
-const COPY_KIND: Record<string, string> = {
+const COPY_KIND: { readonly [legacyKind: string]: string } = {
   feed_community: "feed_admin",
   feed_trade: "feed_admin",
   delivery_banner: "delivery_banner",
@@ -22,7 +23,7 @@ export default async function AdminAdvertisingNewKindPage({
   searchParams,
 }: {
   params: Promise<{ kind: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: AdminPageSearchParamsPromise;
 }) {
   const { kind } = await params;
   const sp = await searchParams;

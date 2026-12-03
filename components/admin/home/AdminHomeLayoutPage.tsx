@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -1066,7 +1067,11 @@ export function AdminHomeLayoutPage() {
   const [source, setSource] = useState<"db" | "default">("default");
   const [catalog, setCatalog] = useState<HomeCatalog>(EMPTY_CATALOG);
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const toast = useAdminToast();
+  const showMessage = useCallback(
+    (m: { type: string; text: string }) => ((m.type === "ok" || m.type === "success") ? toast.success : toast.error)(m.text),
+    [toast]
+  );
   const [tab, setTab] = useState<TabKey>("sections");
   const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
@@ -1111,7 +1116,7 @@ export function AdminHomeLayoutPage() {
     if (problem) {
       setTab("banners");
       setBannerFocus((prev) => ({ id: problem.id, nonce: (prev?.nonce ?? 0) + 1 }));
-      setMessage({ type: "err", text: errorText(problem.code) });
+      showMessage({ type: "err", text: errorText(problem.code) });
       return;
     }
     const ok = await confirmAdminAction({
@@ -1123,7 +1128,6 @@ export function AdminHomeLayoutPage() {
     });
     if (!ok.ok) return;
     setSaving(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/home-layout", {
         method: "PUT",
@@ -1133,20 +1137,20 @@ export function AdminHomeLayoutPage() {
       });
       const data = (await res.json().catch(() => ({ ok: false }))) as LoadResponse;
       if (res.status === 409) {
-        setMessage({ type: "err", text: tr("admin_home_layout_conflict") });
+        showMessage({ type: "err", text: tr("admin_home_layout_conflict") });
         return;
       }
       if (!res.ok || !data.ok || !data.config) {
-        setMessage({ type: "err", text: errorText(data.error ?? `http_${res.status}`) });
+        showMessage({ type: "err", text: errorText(data.error ?? `http_${res.status}`) });
         return;
       }
       setSaved(cloneHomeLayout(data.config));
       setDraftState(cloneHomeLayout(data.config));
       setRevision(data.revision ?? null);
       setSource("db");
-      setMessage({ type: "ok", text: tr("admin_home_layout_saved") });
+      showMessage({ type: "ok", text: tr("admin_home_layout_saved") });
     } catch {
-      setMessage({ type: "err", text: tr("admin_home_layout_err_network") });
+      showMessage({ type: "err", text: tr("admin_home_layout_err_network") });
     } finally {
       setSaving(false);
     }
@@ -1187,15 +1191,6 @@ export function AdminHomeLayoutPage() {
         </div>
       </div>
 
-      {message ? (
-        <div
-          className={`rounded-ui-rect px-4 py-2 sam-text-body ${
-            message.type === "ok" ? "bg-sam-success-soft text-sam-success" : "bg-sam-danger-soft text-sam-danger"
-          }`}
-        >
-          {message.text}
-        </div>
-      ) : null}
       {!adminAction.allowed && adminAction.reason ? <p className="sam-text-body-secondary text-sam-muted">{adminAction.reason}</p> : null}
 
       <AdminTabs

@@ -23,6 +23,7 @@ import { formatTradePoints } from "@/components/admin/trade/kit/TradeAdminKit";
 import { tradeAuditActionLabel, tradeAuditTargetLabel } from "@/components/admin/trade/audit/TradeAuditPage";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { getAdminActionQueueCategoryDef } from "@/lib/admin/admin-action-queue-registry";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type N = number | null;
 
@@ -321,18 +322,20 @@ export function TradeDashboardPage() {
 
   return (
     <div data-trade-dashboard="1" className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_trade_dash_title")}</h1>
-          <p className="mt-1 sam-text-body text-sam-muted">{t("admin_trade_dash_subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-sam-muted">
-          <span>{t("admin_trade_dash_last_updated", { time: loadedAt ? `${formatAdminManilaDateTime(loadedAt).slice(11)} PHT` : "—" })}</span>
-          <AdminActionButton variant="secondary" disabled={state.status === "loading" || customIncomplete} onClick={reload}>
-            {state.status === "loading" ? t("admin_trade_dash_refreshing") : t("admin_trade_dash_refresh")}
-          </AdminActionButton>
-        </div>
-      </header>
+      <AdminPageHeader
+        titleKey="admin_trade_dash_title"
+        descriptionKey="admin_trade_dash_subtitle"
+        actions={{
+          secondary: [
+            <span key="updated" className="text-[13px] text-sam-muted">
+              {t("admin_trade_dash_last_updated", { time: loadedAt ? `${formatAdminManilaDateTime(loadedAt).slice(11)} PHT` : "—" })}
+            </span>,
+            <AdminActionButton key="refresh" variant="secondary" disabled={state.status === "loading" || customIncomplete} onClick={reload}>
+              {state.status === "loading" ? t("admin_trade_dash_refreshing") : t("admin_trade_dash_refresh")}
+            </AdminActionButton>,
+          ],
+        }}
+      />
 
       <div className="flex flex-wrap items-end gap-2">
         <CommunityStatsPeriodPicker

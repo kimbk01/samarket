@@ -58,8 +58,9 @@ import {
   communityAdminErrorText,
   communityPlainExcerpt,
   communityWarningsOf,
-  type CommunityBanner,
 } from "@/components/admin/community/reports/community-report-admin-shared";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 export type AdminCommunityReportsFilters = {
   tab: CommunityReportInboxTab;
@@ -129,7 +130,9 @@ export function AdminCommunityReportsPage({
     window.history.replaceState(null, "", q ? `${window.location.pathname}?${q}` : window.location.pathname);
   };
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
 
   const hasDetailFilter = Boolean(
     filters.targetId || filters.authorId || filters.reporterId || filters.topicSlug || filters.stale
@@ -148,7 +151,6 @@ export function AdminCommunityReportsPage({
   /** 「검토 시작」 L0 — 대표 신고 open → reviewing */
   const startReview = async (g: CommunityReportGroupRow) => {
     setBusyKey(g.key);
-    setBanner(null);
     const { result: r, json } = await communityActionFetch(
       `/api/admin/community-reports/${encodeURIComponent(g.primary_report_id)}`,
       "PATCH",
@@ -158,11 +160,11 @@ export function AdminCommunityReportsPage({
     router.refresh();
     if (r.ok) {
       const warn = communityWarningsOf(json, language);
-      setBanner({ tone: warn.length ? "warning" : "success", text: tr("admin_community_reports_review_started"), extra: warn });
+      notifyResult({ tone: warn.length ? "warning" : "success", text: tr("admin_community_reports_review_started"), extra: warn });
     } else if (r.status === 409) {
-      setBanner({ tone: "warning", text: tr("admin_community_post_stale") });
+      toast.info(tr("admin_community_post_stale"));
     } else {
-      setBanner({ tone: "error", text: communityAdminErrorText(r.code, ko) });
+      toast.error(communityAdminErrorText(r.code, ko));
     }
   };
 
@@ -243,7 +245,6 @@ export function AdminCommunityReportsPage({
         banner={
           <>
             {scopeTabs}
-            <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
             {filters.periodError ? (
               <CommunityBannerView
                 banner={{ tone: "error", text: communityAdminErrorText(filters.periodError, ko) }}

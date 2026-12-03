@@ -11,6 +11,7 @@ import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCm
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -151,8 +152,14 @@ export function AdminStoresHomeShelvesEditor({
   /** Load failure (code) — DEF-48: never shown as 「저장 실패」. */
   const [err, setErr] = useState<string | null>(null);
   const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
-  const [toast, setToast] = useState<string | null>(null);
-  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const notify = useAdminToast();
+  /** 저장 실패 코드 → 운영자 문구 (T-11: 코드 원문을 괄호로 붙이지 않음) */
+  const saveErrText = (code: string) =>
+    code === "stale_revision"
+      ? t("admin_stores_home_shelves_stale_revision")
+      : code === "save_fail"
+        ? t("admin_stores_home_shelves_save_fail")
+        : `${t("admin_stores_home_shelves_save_fail")} ${adminOperatorErrorMessage(code, ko)}`;
   const [revision, setRevision] = useState<number | null>(null);
   const [rows, setRows] = useState<DraftShelf[]>([]);
   const [baseline, setBaseline] = useState<DraftShelf[]>([]);
@@ -185,7 +192,6 @@ export function AdminStoresHomeShelvesEditor({
     setLoading(true);
     setErr(null);
     setErrStatus(undefined);
-    setToast(null);
     try {
       const res = await fetch("/api/admin/stores-home-shelves", { credentials: "include", cache: "no-store" });
       const json = (await res.json()) as {
@@ -385,7 +391,7 @@ export function AdminStoresHomeShelvesEditor({
     update(shelfId, { enabled: true });
     selectShelf(shelfId);
     setModalMode(null);
-    setToast(t("admin_stores_shelf_restored_to_active_list"));
+    notify.success(t("admin_stores_shelf_restored_to_active_list"));
   };
 
   const openDuplicateModal = (sourceId: string) => {
@@ -432,20 +438,19 @@ export function AdminStoresHomeShelvesEditor({
     );
     selectShelf(duplicateTargetId);
     setModalMode(null);
-    setToast(t("admin_stores_shelf_settings_copied"));
+    notify.success(t("admin_stores_shelf_settings_copied"));
   };
 
   const disableSelected = () => {
     if (!selectedEditable) return;
     update(selectedEditable.shelfId, { enabled: false });
     setModalMode(null);
-    setToast(t("admin_stores_shelf_disabled"));
+    notify.success(t("admin_stores_shelf_disabled"));
   };
 
   const onCancel = () => {
     setRows(cloneRows(baseline));
-    setSaveErr(null);
-    setToast(t("admin_stores_changes_reverted"));
+    notify.success(t("admin_stores_changes_reverted"));
   };
 
   const onSave = async () => {
@@ -459,11 +464,9 @@ export function AdminStoresHomeShelvesEditor({
     });
     if (!confirmed.ok) return;
     setSaving(true);
-    setToast(null);
-    setSaveErr(null);
     try {
       if (revision == null) {
-        setSaveErr("save_fail");
+        notify.error(saveErrText("save_fail"));
         return;
       }
       const editable = rows.filter((row) => row.availability !== "unavailable");
@@ -493,18 +496,18 @@ export function AdminStoresHomeShelvesEditor({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; revision?: number };
       if (!res.ok || !json.ok) {
-        setSaveErr(json.error === "stale_revision" ? "stale_revision" : (json.error ?? "save_fail"));
+        notify.error(saveErrText(json.error === "stale_revision" ? "stale_revision" : (json.error ?? "save_fail")));
         return;
       }
       if (typeof json.revision === "number") setRevision(json.revision);
       invalidateStoreHomeFeedClientCache("");
       clearStoresHomeFeedLiveStore();
       await load();
-      /** load() 가 시작 시 toast 를 비우므로 재조회 뒤에 성공 배너를 띄운다. */
-      setToast(t("admin_stores_home_shelves_save_ok"));
+      /** 재조회 뒤에 성공 안내를 띄운다. */
+      notify.success(t("admin_stores_home_shelves_save_ok"));
       onSaved?.();
     } catch {
-      setSaveErr("save_fail");
+      notify.error(saveErrText("save_fail"));
     } finally {
       setSaving(false);
     }
@@ -581,17 +584,6 @@ export function AdminStoresHomeShelvesEditor({
           {t("admin_stores_this_screen_manages_organic_home_composition")}
         </p>
 
-        {toast ? <p className="text-[13px] text-sam-success">{toast}</p> : null}
-        {saveErr ? (
-          <p className="text-[13px] text-sam-danger">
-            {saveErr === "stale_revision"
-              ? t("admin_stores_home_shelves_stale_revision")
-              : saveErr === "save_fail"
-                ? t("admin_stores_home_shelves_save_fail")
-                : // T-11: 저장 오류 코드는 운영자 문구로 (코드 원문을 괄호로 붙이지 않음)
-                  `${t("admin_stores_home_shelves_save_fail")} ${adminOperatorErrorMessage(saveErr, ko)}`}
-          </p>
-        ) : null}
         {err ? <AdminErrorState ko={ko} code={err} httpStatus={errStatus} onRetry={() => void load()} /> : null}
 
         {loading ? (
@@ -735,7 +727,7 @@ export function AdminStoresHomeShelvesEditor({
                             onClick={() => {
                               update(row.shelfId, { enabled: false });
                               setMenuShelfId(null);
-                              setToast(t("admin_stores_shelf_disabled"));
+                              notify.success(t("admin_stores_shelf_disabled"));
                             }}
                           >
                             {t("admin_stores_disable")}

@@ -1,6 +1,7 @@
 import { resolveRoomLastMessageForViewer } from "@/lib/community-messenger/call-stub-room-tip";
 import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
 import type { AppLanguageCode } from "@/lib/i18n/config";
+import { translate } from "@/lib/i18n/messages";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { storeOrderRoomIdentity } from "@/lib/chat-domain/room-identity";
 import { lookupStoreOrderMessengerRoomReadOnly } from "@/lib/admin-delivery-orders/store-order-room-lookup";
@@ -66,7 +67,7 @@ function mapChatPageRow(r: ChatPageRpcRow, adminLang: AppLanguageCode): AdminSto
     storeLabel: storeId ? trim(r.store_name) || storeId : "-",
     customerUserId,
     customerLabel: customerUserId
-      ? trim(r.buyer_nickname) || trim(r.buyer_username) || `회원 ${customerUserId.replace(/-/g, "").slice(0, 8)}`
+      ? trim(r.buyer_nickname) || trim(r.buyer_username) || translate(adminLang, "admin_s7d_order_chat_member_short", { id: customerUserId.replace(/-/g, "").slice(0, 8) })
       : "-",
     orderStatus: trim(r.order_status) || "-",
     domainIdentityKey: storeOrderRoomIdentity(orderId).identityKey,

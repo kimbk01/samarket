@@ -15,6 +15,7 @@ import { communityImageUploadErrorKey } from "@/lib/philife/community-image-uplo
 import { philifeUploadImageFromUrl, philifeUploadImageUrl } from "@/lib/philife/api";
 import { COMMUNITY_MEMBER_POST_MAX_IMAGES } from "@/lib/philife/post-body-images";
 import type { PhilifeBodyEditorUploadResult } from "@/components/philife/write-editor/PhilifeBodyEditor";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const PhilifeBodyEditor = dynamic(() => import("@/components/philife/write-editor/PhilifeBodyEditor"), { ssr: false });
 
@@ -34,7 +35,8 @@ export function CommunityPostRichBodyEditor({
   onChange: (snapshot: RichDocSnapshot) => void;
 }) {
   const { t } = useI18n();
-  const [notice, setNotice] = useState("");
+  /** 어드민 감사 7단계 S5 — 편집기 안내(업로드 실패 등)는 공용 토스트 */
+  const toast = useAdminToast();
   const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- seedKey 가 바뀔 때만 시드 문서를 다시 만든다
   const initialDoc = useMemo(() => richBlocksToEditorDoc(initialBlocks), [seedKey]);
@@ -111,11 +113,12 @@ export function CommunityPostRichBodyEditor({
           uploadFile={uploadFile}
           rehostUrl={rehostUrl}
           onChange={onChange}
-          onNotice={setNotice}
+          onNotice={(message: string) => {
+            if (message) toast.error(message);
+          }}
           onReady={() => undefined}
         />
       </div>
-      {notice ? <p className="text-[12px] text-sam-danger">{notice}</p> : null}
     </div>
   );
 }

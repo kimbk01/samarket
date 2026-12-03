@@ -31,6 +31,7 @@ import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-r
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { withCatalogLabels } from "@/lib/admin/metrics/catalog-labels";
 
 // ── 탭 ──────────────────────────────────────────────────────────────────────
 
@@ -175,8 +176,13 @@ function chatMetric(id: ChatMetricId, short?: { ko: string; en: string }): Admin
   const room = c.section === "state" || c.section === "storage";
   return {
     id: c.id,
-    labelKo: c.labelKo,
-    labelEn: c.labelEn,
+    // 7단계 재감사: 읽는 순간 카탈로그에서 꺼낸다(모듈을 읽을 때 복사하면 어드민 묶음 등록 전 빈 글자로 굳는다)
+    get labelKo() {
+      return c.labelKo;
+    },
+    get labelEn() {
+      return c.labelEn;
+    },
     ...(short ? { shortKo: short.ko, shortEn: short.en } : {}),
     domain: "chat",
     ...(c.source.kind === "queue"
@@ -225,12 +231,10 @@ const P0_CATEGORIES = ADMIN_ACTION_QUEUE_REGISTRY.filter(
 
 export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   // ── 회원 (/admin/users 목록과 같은 필터 연산) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.total",
-    labelKo: "전체 회원",
-    labelEn: "All members",
-    shortKo: "회원",
-    shortEn: "Members",
+    labelKey: "admin_s7sc_m_members_total",
+    shortKey: "admin_s7sc_tab_members_short",
     domain: "members",
     source: "members",
     sourceDetail: "profiles COUNT, no filter = /api/admin/users summary.totalRows",
@@ -238,13 +242,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "people",
     href: "/admin/users",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.active",
-    labelKo: "활성 회원",
-    labelEn: "Active members",
-    shortKo: "활성",
-    shortEn: "Active",
+    labelKey: "admin_s7sc_m_members_active",
+    shortKey: "admin_s7sc_band_activity_short",
     domain: "members",
     source: "members",
     sourceDetail: "profiles + adminMemberStatusFilterOps(\"active\") = member list status=active",
@@ -252,13 +254,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "people",
     href: "/admin/users?status=active",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.new",
-    labelKo: "신규 가입",
-    labelEn: "New signups",
-    shortKo: "신규",
-    shortEn: "New",
+    labelKey: "admin_s7sc_m_members_new",
+    shortKey: "admin_s7sc_m_members_new_short",
     domain: "members",
     source: "members",
     sourceDetail: "profiles.created_at ∈ selected period (adminMemberJoinedRangeOps, PHT) = member list joinedFrom·joinedTo",
@@ -266,11 +266,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "people",
     href: (p) => `/admin/users?joinedFrom=${p.range.fromDay}&joinedTo=${p.range.toDay}`,
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.suspended",
-    labelKo: "정지 회원",
-    labelEn: "Suspended members",
+    labelKey: "admin_s7sc_m_members_suspended",
     domain: "members",
     source: "members",
     sourceDetail: "profiles + adminMemberStatusFilterOps(\"suspended\") = member list status=suspended",
@@ -278,11 +277,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "people",
     href: "/admin/users?status=suspended",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.blocked",
-    labelKo: "차단 회원",
-    labelEn: "Blocked members",
+    labelKey: "admin_s7sc_m_members_blocked",
     domain: "members",
     source: "members",
     sourceDetail: "profiles + adminMemberStatusFilterOps(\"blocked\") = member list status=blocked",
@@ -290,11 +288,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "people",
     href: "/admin/users?status=blocked",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "members.deletion_requests",
-    labelKo: "탈퇴 요청",
-    labelEn: "Deletion requests",
+    labelKey: "admin_s7sc_sc_deletion",
     domain: "members",
     source: "members",
     sourceDetail: "applyAccountDeletionRequestStatusFilter(open) = /api/admin/account-deletion-requests total",
@@ -302,15 +299,13 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/users/deletion-requests",
-  },
+  }),
 
   // ── 처리 대기 (레지스트리) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "queue.total",
-    labelKo: "처리 대기 합계",
-    labelEn: "Pending work",
-    shortKo: "대기",
-    shortEn: "Pending",
+    labelKey: "admin_s7sc_m_queue_total",
+    shortKey: "admin_s7sc_band_pending_short",
     domain: "platform",
     source: "queue",
     sourceDetail: "admin_action_queue Σ (active · nextActor=admin, permission scope) = overview \"Action queue\" list total",
@@ -319,13 +314,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin#action-center",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "queue.p0",
-    labelKo: "긴급(P0) 대기",
-    labelEn: "Critical (P0)",
-    shortKo: "긴급",
-    shortEn: "P0",
+    labelKey: "admin_s7sc_m_queue_p0",
+    shortKey: "admin_s7sc_m_queue_p0_short",
     domain: "platform",
     source: "queue",
     sourceDetail: `admin_action_queue priority=P0_CRITICAL (${P0_CATEGORIES.join(", ")})`,
@@ -334,7 +327,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin#action-center",
-  },
+  }),
   // 이동 화면 개수와 같은 것만 (감사 2026-10-20: 입점·수수료 검토·고객지원·주문 운영 예외)
   // 대시보드 처리 대기 숫자 = 종(admin-bell)과 같은 원장 값 (감사 v3 6-1 — 줄별로 바꿔 쓰지 않음).
   {
@@ -355,10 +348,9 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   },
 
   // ── 커뮤니티 (community-metrics.ts 같은 id) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "community.posts_active.member",
-    labelKo: "커뮤니티 공개 게시글",
-    labelEn: "Community posts (public)",
+    labelKey: "admin_s7sc_m_community_posts_active_member",
     domain: "community",
     source: "community",
     sourceDetail: "applyCommunityPostStatusOriginFilter(active, member) = /api/admin/community/engine/posts total",
@@ -366,13 +358,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/community/posts?tab=active&origin=member",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "community.report_targets_pending",
-    labelKo: "커뮤니티 신고 대기 (대상)",
-    labelEn: "Community reports open (targets)",
-    shortKo: "커뮤니티 신고",
-    shortEn: "Comm. reports",
+    labelKey: "admin_s7sc_m_community_report_targets_pending",
+    shortKey: "admin_s7sc_m_community_report_targets_pending_short",
     domain: "community",
     source: "community_reports",
     sourceDetail:
@@ -381,15 +371,13 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/community/reports?status=pending",
-  },
+  }),
 
   // ── 거래 (값 = 거래 목록 화면과 같은 함수 · load-admin-dashboard-sources `trade`) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "trade.posts.selling",
-    labelKo: "판매중 거래글",
-    labelEn: "Selling",
-    shortKo: "판매중",
-    shortEn: "Selling",
+    labelKey: "admin_s7sc_m_trade_posts_selling",
+    shortKey: "admin_s7sc_m_trade_posts_selling_short",
     domain: "trade",
     source: "trade",
     sourceDetail: "countTradePosts(selling, parseTradePostsFilter(link)) = /api/admin/trade/posts tabCounts.selling",
@@ -397,13 +385,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/posts-management?tab=selling",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "trade.posts.sold",
-    labelKo: "거래완료 거래글",
-    labelEn: "Sold",
-    shortKo: "완료",
-    shortEn: "Sold",
+    labelKey: "admin_s7sc_m_trade_posts_sold",
+    shortKey: "admin_s7sc_m_trade_posts_sold_short",
     domain: "trade",
     source: "trade",
     sourceDetail: "countTradePosts(sold, parseTradePostsFilter(link)) = /api/admin/trade/posts tabCounts.sold",
@@ -411,11 +397,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/posts-management?tab=sold",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "trade.posts.admin_hidden",
-    labelKo: "관리자 숨김 거래글",
-    labelEn: "Trade posts hidden by admin",
+    labelKey: "admin_s7sc_m_trade_posts_admin_hidden",
     domain: "trade",
     source: "trade",
     sourceDetail: "countTradePosts(admin_hidden, parseTradePostsFilter(link)) = /api/admin/trade/posts tabCounts.admin_hidden",
@@ -423,11 +408,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/posts-management?tab=admin_hidden",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "trade.reports_open",
-    labelKo: "거래글 신고 대기",
-    labelEn: "Listing reports open",
+    labelKey: "admin_s7sc_m_trade_reports_open",
     domain: "trade",
     source: "trade",
     sourceDetail:
@@ -436,15 +420,13 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/trade/reports?tab=open",
-  },
+  }),
 
   // ── 배달·매장 주문 (주문 목록 RPC admin_store_order_ops_page 탭 개수, 선택 기간) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "orders.all",
-    labelKo: "주문",
-    labelEn: "Orders",
-    shortKo: "주문",
-    shortEn: "Orders",
+    labelKey: "admin_s7sc_series_orders",
+    shortKey: "admin_s7sc_series_orders",
     domain: "delivery",
     source: "orders",
     sourceDetail: "admin_store_order_ops_page(list, selected period custom PHT).tab_counts.all = order list \"All\"",
@@ -452,13 +434,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "count",
     href: (p) => adminDashboardOrdersHref(p.range),
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "orders.in_progress",
-    labelKo: "진행 중 주문",
-    labelEn: "Orders in progress",
-    shortKo: "진행",
-    shortEn: "Live",
+    labelKey: "admin_s7sc_m_orders_in_progress",
+    shortKey: "admin_s7sc_m_orders_in_progress_short",
     domain: "delivery",
     source: "orders",
     sourceDetail: "admin_store_order_ops_page(list, selected period).tab_counts.in_progress = order list \"In progress\"",
@@ -466,11 +446,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "count",
     href: (p) => adminDashboardOrdersHref(p.range, "in_progress"),
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "orders.completed",
-    labelKo: "완료 주문",
-    labelEn: "Completed orders",
+    labelKey: "admin_s7sc_m_orders_completed",
     domain: "delivery",
     source: "orders",
     sourceDetail: "admin_store_order_ops_page(list, selected period).tab_counts.completed = order list \"Completed\"",
@@ -478,11 +457,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "count",
     href: (p) => adminDashboardOrdersHref(p.range, "completed"),
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "orders.cancel",
-    labelKo: "취소 주문 (요청 포함)",
-    labelEn: "Cancelled orders (incl. requests)",
+    labelKey: "admin_s7sc_m_orders_cancel",
     domain: "delivery",
     source: "orders",
     sourceDetail: "admin_store_order_ops_page(list, selected period).tab_counts.cancel = order list \"Cancelled\"",
@@ -490,11 +468,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "count",
     href: (p) => adminDashboardOrdersHref(p.range, "cancel"),
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "stores.open_now",
-    labelKo: "영업 중 매장",
-    labelEn: "Stores open now",
+    labelKey: "admin_s7sc_m_stores_open_now",
     domain: "delivery",
     source: "stores",
     sourceDetail: "loadAdminBusinessListOps(parseAdminBusinessListOpsFilters(link)).kpi.openNow = store ops list KPI",
@@ -502,7 +479,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "stores",
     href: "/admin/business?open=open",
-  },
+  }),
 
   // ── 결제·정산 ──
   // 감사 3단계 DB2: 예전 「입금확인대기」·「대기중」 2칸은 옛 주소가 상태를 버려 충전 승인 「처리 대기」(세 상태 합)로 열렸다 →
@@ -513,10 +490,9 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     sourceDetail:
       "admin_action_queue.user_charges (point_charge_requests pending|waiting_confirm|on_hold) = /api/admin/point-charges?status=open total (charges screen default Pending filter)",
   },
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "finance.cash_in_today",
-    labelKo: "오늘 Cash 유입",
-    labelEn: "Cash in today",
+    labelKey: "admin_s7sc_m_finance_cash_in_today",
     domain: "finance",
     source: "finance_today",
     sourceDetail: "loadFinanceTodaySummary.cashInMinor = finance overview \"Cash in today\" (screen shows today only)",
@@ -524,13 +500,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "today_fixed",
     unit: "php_minor",
     href: "/admin/finance",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "finance.commission_outstanding",
-    labelKo: "미납 수수료",
-    labelEn: "Unpaid commission",
-    shortKo: "미납",
-    shortEn: "Unpaid",
+    labelKey: "admin_s7sc_m_finance_commission_outstanding",
+    shortKey: "admin_s7sc_m_finance_commission_outstanding_short",
     domain: "finance",
     source: "commission",
     sourceDetail: "sumStoreCashOutstandingMinor(loadStoreCashOverview(loadAdminStoreCashOverviewIds)) = commission ledger \"Outstanding\"",
@@ -538,13 +512,11 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "php_minor",
     href: "/admin/store-settlements?tab=cash",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "finance.commission_net",
-    labelKo: "순 수수료",
-    labelEn: "Net commission",
-    shortKo: "수수료",
-    shortEn: "Comm.",
+    labelKey: "admin_s7sc_m_finance_commission_net",
+    shortKey: "admin_s7sc_m_finance_commission_net_short",
     domain: "finance",
     source: "commission",
     sourceDetail: "store_commission_ledger_page(selected period custom PHT, state=all).summary.netCommissionMinor = ledger \"Net commission\"",
@@ -552,7 +524,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "selected",
     unit: "php_minor",
     href: (p) => `/admin/store-settlements?tab=ledger&period=custom&from=${p.range.fromDay}&to=${p.range.toDay}`,
-  },
+  }),
 
   // ── 광고 (광고 워크스페이스 요약 카드 = 상태 탭 개수) ──
   {
@@ -630,12 +602,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   chatMetric("chat.rooms.group.active_7d", catalogPair("admin_active_groups")),
 
   // ── 알림 발송 (알림 발송 화면 = 캠페인 목록, 같은 질의의 total) ──
-  {
+  withCatalogLabels<AdminMetricDefinition>({
     id: "notifications.campaigns_failed",
-    labelKo: "알림 발송 실패",
-    labelEn: "Notification sends failed",
-    shortKo: "발송 실패",
-    shortEn: "Failed",
+    labelKey: "admin_s7sc_m_notifications_campaigns_failed",
+    shortKey: "admin_s7sc_m_notifications_campaigns_failed_short",
     domain: "support",
     source: "notifications",
     sourceDetail:
@@ -644,11 +614,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/notifications?tab=completed&status=failed",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "notifications.campaigns_partially_failed",
-    labelKo: "알림 일부 실패",
-    labelEn: "Notification sends partly failed",
+    labelKey: "admin_s7sc_m_notifications_campaigns_partially_failed",
     domain: "support",
     source: "notifications",
     sourceDetail:
@@ -657,11 +626,10 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/notifications?tab=completed&status=partially_failed",
-  },
-  {
+  }),
+  withCatalogLabels<AdminMetricDefinition>({
     id: "notifications.campaigns_in_progress",
-    labelKo: "알림 예약·발송 중",
-    labelEn: "Notifications scheduled · sending",
+    labelKey: "admin_s7sc_m_notifications_campaigns_in_progress",
     domain: "support",
     source: "notifications",
     sourceDetail:
@@ -670,7 +638,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     period: "now",
     unit: "count",
     href: "/admin/notifications?tab=in_progress",
-  },
+  }),
 ];
 
 export const ADMIN_METRIC_BY_ID: ReadonlyMap<string, AdminMetricDefinition> = new Map(
@@ -684,33 +652,35 @@ export function getAdminMetricDefinition(id: string): AdminMetricDefinition {
 }
 
 /** 출처가 없거나 이동 화면에 같은 개수가 없어 넣지 않은 지표 — 임의 집계로 채우지 않는다. */
-export const ADMIN_DASHBOARD_OMITTED_METRICS: readonly { tab: AdminDashboardTabId; labelKo: string; reason: string }[] = [
-  { tab: "ads_ops", labelKo: "광고 환불 실패", reason: "No status/table stores refund failures (only request response errors)" },
-  { tab: "ads_ops", labelKo: "진행 중 이벤트", reason: "No source for counting running events" },
-  {
+export type AdminDashboardOmittedMetric = { tab: AdminDashboardTabId; labelKo: string; labelEn: string; reason: string };
+
+export const ADMIN_DASHBOARD_OMITTED_METRICS: readonly AdminDashboardOmittedMetric[] = [
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "ads_ops", labelKey: "admin_s7sc_omit_refund_failed", reason: "No status/table stores refund failures (only request response errors)" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "ads_ops", labelKey: "admin_s7sc_omit_events_running", reason: "No source for counting running events" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({
     tab: "ads_ops",
-    labelKo: "집행 중 팝업",
+    labelKey: "admin_s7sc_omit_popups_live",
     reason:
       "Destination is ready (popup list ?status=live · countPlatformPopupAdminCampaigns) — the ads/ops tab is fixed at 6 tiles, so adding it means replacing an existing metric (hidden until Owner decides) · popups are included in ads ops \"Live\"",
-  },
-  { tab: "ads_ops", labelKo: "광고 충돌 (차단)", reason: "No collision list screen to link (delivery ads screen has no collision section) · source is cut at 40 rows" },
-  { tab: "support", labelKo: "SLA 초과", reason: "support_cases has no SLA due column" },
-  {
+  }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "ads_ops", labelKey: "admin_s7sc_omit_ad_collisions", reason: "No collision list screen to link (delivery ads screen has no collision section) · source is cut at 40 rows" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "support", labelKey: "admin_s7sc_omit_sla_overdue", reason: "support_cases has no SLA due column" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({
     tab: "support",
-    labelKo: "알림 기기별 발송 실패",
+    labelKey: "admin_s7sc_omit_push_device_failed",
     reason: "No notification_deliveries list screen — campaign-level failures/partial failures show in the notification send failure metric",
-  },
+  }),
   // 통화 연결 실패·채팅 신고(메신저·거래 채팅방)는 G-04(Owner 승인)로 「채팅」 탭에 넣었다 — 값 = 채팅 대시보드(/admin/messenger)
   // 같은 지표 id(같은 로더), 링크 = 그 지표의 조건 목록. 목록 화면 자체에 총 건수 표시가 없는 점은 채팅 대시보드와 같다.
-  {
+  withCatalogLabels<AdminDashboardOmittedMetric>({
     tab: "chat",
-    labelKo: "채팅 푸시 발송 실패 (24시간)",
+    labelKey: "admin_s7sc_omit_chat_push_failed",
     reason: "No list reads the same filter (chat-metrics CHAT_PUSH_FAILURE_LIST_PATH empty) — number shown on chat dashboard only",
-  },
-  { tab: "support", labelKo: "매장 신고 · 매장 문의", reason: "List mixes all statuses and shows no count" },
-  { tab: "delivery", labelKo: "배달 경고", reason: "Alerts screen has no total count card (per-assignee cards only) · list includes muted" },
-  { tab: "finance", labelKo: "캐시 충전·코인 출금·포인트 충전 합계", reason: "Cash top-up list has no count · Coin withdrawal count is cut at 40 · point screen has no pending total (incl. held)" },
-  { tab: "ads_ops", labelKo: "제휴 가입 심사", reason: "Partner screen has no count · default list includes non-review statuses" },
+  }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "support", labelKey: "admin_s7sc_omit_store_reports", reason: "List mixes all statuses and shows no count" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "delivery", labelKey: "admin_s7sc_omit_delivery_alerts", reason: "Alerts screen has no total count card (per-assignee cards only) · list includes muted" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "finance", labelKey: "admin_s7sc_omit_finance_totals", reason: "Cash top-up list has no count · Coin withdrawal count is cut at 40 · point screen has no pending total (incl. held)" }),
+  withCatalogLabels<AdminDashboardOmittedMetric>({ tab: "ads_ops", labelKey: "admin_s7sc_omit_partner_review", reason: "Partner screen has no count · default list includes non-review statuses" }),
 ];
 
 // ── 요약 띠 8칸 ─────────────────────────────────────────────────────────────
@@ -728,27 +698,23 @@ export type AdminDashboardBandTileDef = {
 };
 
 export const ADMIN_DASHBOARD_BAND: readonly AdminDashboardBandTileDef[] = [
-  { id: "members", labelKo: "전체 회원", labelEn: "Members", shortKo: "회원", shortEn: "Members", primaryMetricId: "members.total", tab: "members" },
-  {
+  withCatalogLabels<AdminDashboardBandTileDef>({ id: "members", labelKey: "admin_s7sc_band_members", shortKey: "admin_s7sc_tab_members_short", primaryMetricId: "members.total", tab: "members" }),
+  withCatalogLabels<AdminDashboardBandTileDef>({
     id: "activity",
-    labelKo: "활성·신규",
-    labelEn: "Active · New",
-    shortKo: "활성",
-    shortEn: "Active",
+    labelKey: "admin_s7sc_band_activity",
+    shortKey: "admin_s7sc_band_activity_short",
     primaryMetricId: "members.active",
     secondaryMetricId: "members.new",
     tab: "members",
-  },
-  {
+  }),
+  withCatalogLabels<AdminDashboardBandTileDef>({
     id: "pending",
-    labelKo: "처리 대기",
-    labelEn: "Pending",
-    shortKo: "대기",
-    shortEn: "Pending",
+    labelKey: "admin_s7sc_band_pending",
+    shortKey: "admin_s7sc_band_pending_short",
     primaryMetricId: "queue.total",
     secondaryMetricId: "queue.p0",
     tab: "overview",
-  },
+  }),
   {
     id: "trade",
     labelKo: B.MARKET,
@@ -759,26 +725,22 @@ export const ADMIN_DASHBOARD_BAND: readonly AdminDashboardBandTileDef[] = [
     secondaryMetricId: "trade.posts.sold",
     tab: "community_trade",
   },
-  {
+  withCatalogLabels<AdminDashboardBandTileDef>({
     id: "delivery",
-    labelKo: `${B.DIPICK} 주문`,
-    labelEn: `${B.DIPICK} orders`,
+    labelKey: "admin_s7sc_band_delivery", labelVars: { dipick: B.DIPICK },
     shortKo: B.DIPICK,
     shortEn: B.DIPICK,
     primaryMetricId: "orders.all",
     secondaryMetricId: "orders.in_progress",
-    tab: "delivery",
-  },
-  {
+    tab: "delivery",}),
+  withCatalogLabels<AdminDashboardBandTileDef>({
     id: "finance",
-    labelKo: "결제·정산",
-    labelEn: "Payments",
-    shortKo: "결제",
-    shortEn: "Pay",
+    labelKey: "admin_s7sc_tab_finance",
+    shortKey: "admin_s7sc_tab_finance_short",
     primaryMetricId: "finance.commission_outstanding",
     secondaryMetricId: "finance.commission_net",
     tab: "finance",
-  },
+  }),
   {
     id: "ads",
     // D3 (2026-11-30): 칸 이름 = 주 지표 이름 (「광고」만으로는 노출 중인 수인지 알 수 없었다)
@@ -790,16 +752,14 @@ export const ADMIN_DASHBOARD_BAND: readonly AdminDashboardBandTileDef[] = [
     secondaryMetricId: "ads.pending",
     tab: "ads_ops",
   },
-  {
+  withCatalogLabels<AdminDashboardBandTileDef>({
     id: "support",
-    labelKo: "고객지원·알림",
-    labelEn: "Support · Notifications",
-    shortKo: "지원",
-    shortEn: "Support",
+    labelKey: "admin_s7sc_tab_support",
+    shortKey: "admin_s7sc_band_support_short",
     primaryMetricId: "queue.support_actionable",
     secondaryMetricId: "notifications.campaigns_failed",
     tab: "support",
-  },
+  }),
 ];
 
 // ── 추세 (PHT 일별 · 선택 기간이 끝나는 날까지 N일: 30일 = 30, 그 밖 = 7) ──────────────────
@@ -836,94 +796,84 @@ export const ADMIN_DASHBOARD_ACTIVE_7D_DEFINITION_KO = translate("ko", "admin_me
 export const ADMIN_DASHBOARD_ACTIVE_7D_DEFINITION_EN = translate("en", "admin_metric_active_7d_definition");
 
 export const ADMIN_DASHBOARD_TRENDS: Readonly<Record<AdminDashboardTrendId, AdminDashboardTrendDef>> = {
-  signups_orders_daily: {
+  signups_orders_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "signups_orders_daily",
-    labelKo: "가입·주문 추이",
-    labelEn: "Signups · orders",
+    labelKey: "admin_s7sc_trend_signups_orders_daily",
     unit: "count",
     series: [
-      { key: "signups", labelKo: "가입", labelEn: "Signups", sourceDetail: "profiles.created_at" },
-      { key: "orders", labelKo: "주문", labelEn: "Orders", sourceDetail: "store_orders.created_at" },
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "signups", labelKey: "admin_s7sc_series_signups", sourceDetail: "profiles.created_at" }),
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "orders", labelKey: "admin_s7sc_series_orders", sourceDetail: "store_orders.created_at" }),
     ],
     href: "/admin/users",
-  },
-  signups_daily: {
+  }),
+  signups_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "signups_daily",
-    labelKo: "가입 추이",
-    labelEn: "Signups",
+    labelKey: "admin_s7sc_trend_signups_daily",
     unit: "people",
-    series: [{ key: "signups", labelKo: "가입", labelEn: "Signups", sourceDetail: "profiles.created_at" }],
+    series: [withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "signups", labelKey: "admin_s7sc_series_signups", sourceDetail: "profiles.created_at" })],
     href: "/admin/users",
-  },
-  members_activity_daily: {
+  }),
+  members_activity_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "members_activity_daily",
-    labelKo: "가입·활성(마지막 로그인) 추이",
-    labelEn: "Signups · active (last sign-in)",
+    labelKey: "admin_s7sc_trend_members_activity_daily",
     unit: "people",
     series: [
-      { key: "signups", labelKo: "가입", labelEn: "Signups", sourceDetail: "profiles.created_at" },
-      { key: "active", labelKo: "마지막 로그인", labelEn: "Last sign-in", sourceDetail: "profiles.last_login_at" },
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "signups", labelKey: "admin_s7sc_series_signups", sourceDetail: "profiles.created_at" }),
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "active", labelKey: "admin_s7sc_series_active", sourceDetail: "profiles.last_login_at" }),
     ],
     href: "/admin/users?status=active",
     definitionKo: ADMIN_DASHBOARD_ACTIVE_7D_DEFINITION_KO,
     definitionEn: ADMIN_DASHBOARD_ACTIVE_7D_DEFINITION_EN,
-  },
-  reports_daily: {
+  }),
+  reports_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "reports_daily",
-    labelKo: "신고 접수 추이",
-    labelEn: "Reports received",
+    labelKey: "admin_s7sc_trend_reports_daily",
     unit: "count",
     series: [
       { key: "trade", labelKo: B.MARKET, labelEn: B.MARKET, sourceDetail: "reports.created_at" },
       { key: "community", labelKo: B.LOUNGE, labelEn: B.LOUNGE, sourceDetail: "community_reports.created_at" },
     ],
     href: "/admin/reports",
-  },
-  orders_daily: {
+  }),
+  orders_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "orders_daily",
-    labelKo: "주문 추이",
-    labelEn: "Orders",
+    labelKey: "admin_s7sc_trend_orders_daily",
     unit: "count",
-    series: [{ key: "orders", labelKo: "주문", labelEn: "Orders", sourceDetail: "store_orders.created_at" }],
+    series: [withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "orders", labelKey: "admin_s7sc_series_orders", sourceDetail: "store_orders.created_at" })],
     href: "/admin/stores/orders",
-  },
-  commission_daily: {
+  }),
+  commission_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "commission_daily",
-    labelKo: "일별 플랫폼 수수료",
-    labelEn: "Daily commission",
+    labelKey: "admin_s7sc_trend_commission_daily",
     unit: "php_minor",
     series: [
-      {
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({
         key: "commission",
-        labelKo: "수수료",
-        labelEn: "Commission",
+        labelKey: "admin_s7sc_series_commission",
         sourceDetail: "store_commission_breakdown(day).net_commission_minor",
-      },
+      }),
     ],
     href: "/admin/store-settlements",
-  },
-  ad_spend_daily: {
+  }),
+  ad_spend_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "ad_spend_daily",
-    labelKo: "광고 사용 금액 추이",
-    labelEn: "Ad spend",
+    labelKey: "admin_s7sc_trend_ad_spend_daily",
     unit: "php_minor",
     series: [
-      { key: "spend", labelKo: "광고 사용", labelEn: "Ad spend", sourceDetail: "business_cash_ledger entry_kind=AD_SPEND" },
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "spend", labelKey: "admin_s7sc_series_spend", sourceDetail: "business_cash_ledger entry_kind=AD_SPEND" }),
     ],
     href: "/admin/advertising",
-  },
-  support_cases_daily: {
+  }),
+  support_cases_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "support_cases_daily",
-    labelKo: "고객지원 접수 추이",
-    labelEn: "Support cases received",
+    labelKey: "admin_s7sc_trend_support_cases_daily",
     unit: "count",
-    series: [{ key: "cases", labelKo: "접수", labelEn: "Cases", sourceDetail: "support_cases.created_at" }],
+    series: [withCatalogLabels<AdminDashboardTrendDef["series"][number]>({ key: "cases", labelKey: "admin_s7sc_series_cases", sourceDetail: "support_cases.created_at" })],
     href: "/admin/support",
-  },
-  chat_reports_daily: {
+  }),
+  chat_reports_daily: withCatalogLabels<AdminDashboardTrendDef>({
     id: "chat_reports_daily",
-    labelKo: "채팅 신고 접수 추이",
-    labelEn: "Chat reports received",
+    labelKey: "admin_s7sc_trend_chat_reports_daily",
     unit: "count",
     series: [
       {
@@ -932,15 +882,14 @@ export const ADMIN_DASHBOARD_TRENDS: Readonly<Record<AdminDashboardTrendId, Admi
         labelEn: B.LETARING,
         sourceDetail: "community_messenger_reports.created_at",
       },
-      {
+      withCatalogLabels<AdminDashboardTrendDef["series"][number]>({
         key: "trade",
-        labelKo: "거래 채팅방",
-        labelEn: "Trade chat room",
+        labelKey: "admin_s7sc_series_trade",
         sourceDetail: "reports.created_at (target_type ∈ chat_room|chat_message)",
-      },
+      }),
     ],
     href: "/admin/chats/reported",
-  },
+  }),
 };
 
 // ── 탭 정의 (설계 v4 §3-3: 탭마다 지표 6칸 · 추세 1 · 바로가기 4–6 · 처리 대기) ──────────
@@ -979,12 +928,10 @@ const TRADE_PROMO_PENDING_HREF =
   getAdminActionQueueCategoryDef("trade_promo_pending").listHref ?? "/admin/advertising/ads?group=promotion&domain=trade&status=pending";
 
 export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
-  {
+  withCatalogLabels<AdminDashboardTabDef>({
     id: "overview",
-    labelKo: "전체 현황",
-    labelEn: "Overview",
-    shortKo: "전체",
-    shortEn: "All",
+    labelKey: "admin_s7sc_tab_overview",
+    shortKey: "admin_s7sc_tab_overview_short",
     metricIds: [
       "members.new",
       "orders.all",
@@ -998,21 +945,19 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "signups_orders_daily",
     shortcuts: [
-      { id: "community", labelKo: `${B.LOUNGE} 현황`, labelEn: B.LOUNGE, href: "/admin/community" },
-      { id: "trade", labelKo: `${B.MARKET} 현황`, labelEn: B.MARKET, href: "/admin/trade" },
-      { id: "delivery", labelKo: `${B.DIPICK} 현황`, labelEn: B.DIPICK, href: "/admin/delivery" },
-      { id: "messenger", labelKo: `${B.LETARING} 현황`, labelEn: B.LETARING, href: "/admin/messenger" },
-      { id: "finance", labelKo: "재무 현황", labelEn: "Finance", href: "/admin/finance#action-required" },
-      { id: "support", labelKo: "고객지원", labelEn: "Support", href: "/admin/support?filter=ACTIONABLE#action-required" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "community", labelKey: "admin_s7sc_sc_community", labelVars: { lounge: B.LOUNGE }, href: "/admin/community" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "trade", labelKey: "admin_s7sc_sc_trade", labelVars: { market: B.MARKET }, href: "/admin/trade" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "delivery", labelKey: "admin_s7sc_sc_delivery", labelVars: { dipick: B.DIPICK }, href: "/admin/delivery" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "messenger", labelKey: "admin_s7sc_sc_messenger_2", labelVars: { letaring: B.LETARING }, href: "/admin/messenger" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "finance", labelKey: "admin_s7sc_sc_finance", href: "/admin/finance#action-required" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "support", labelKey: "admin_s7sc_sc_support", href: "/admin/support?filter=ACTIONABLE#action-required" }),
     ],
     pending: { kind: "all_admin" },
-  },
-  {
+  }),
+  withCatalogLabels<AdminDashboardTabDef>({
     id: "members",
-    labelKo: "회원·고객",
-    labelEn: "Members",
-    shortKo: "회원",
-    shortEn: "Members",
+    labelKey: "admin_s7sc_tab_members",
+    shortKey: "admin_s7sc_tab_members_short",
     metricIds: [
       "members.total",
       "members.active",
@@ -1023,14 +968,14 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "members_activity_daily",
     shortcuts: [
-      { id: "users", labelKo: "회원 목록", labelEn: "Members", href: "/admin/users" },
-      { id: "deletion", labelKo: "탈퇴 요청", labelEn: "Deletion requests", href: "/admin/users/deletion-requests" },
-      { id: "phone", labelKo: "휴대폰 인증", labelEn: "Phone verification", href: "/admin/users/phone-verification" },
-      { id: "suspended", labelKo: "정지 회원", labelEn: "Suspended", href: "/admin/users?status=suspended" },
-      { id: "support", labelKo: "고객 문의", labelEn: "Inquiries", href: "/admin/support?filter=ACTIONABLE#action-required" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "users", labelKey: "admin_s7sc_sc_users", href: "/admin/users" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "deletion", labelKey: "admin_s7sc_sc_deletion", href: "/admin/users/deletion-requests" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "phone", labelKey: "admin_s7sc_sc_phone", href: "/admin/users/phone-verification" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "suspended", labelKey: "admin_s7sc_sc_suspended", href: "/admin/users?status=suspended" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "support", labelKey: "admin_s7sc_sc_support_2", href: "/admin/support?filter=ACTIONABLE#action-required" }),
     ],
     pending: { kind: "categories", categories: ["support_actionable"] },
-  },
+  }),
   {
     id: "community_trade",
     labelKo: `${B.LOUNGE}·${B.MARKET}`,
@@ -1047,12 +992,12 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "reports_daily",
     shortcuts: [
-      { id: "trade_reports", labelKo: "거래 신고", labelEn: "Trade reports", href: "/admin/trade/reports?tab=open" },
-      { id: "community_reports", labelKo: "커뮤니티 신고", labelEn: "Community reports", href: "/admin/community/reports?status=pending" },
-      { id: "posts", labelKo: "거래글", labelEn: "Trade posts", href: "/admin/posts-management" },
-      { id: "community_posts", labelKo: "커뮤니티 글", labelEn: "Community posts", href: "/admin/community/posts" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "trade_reports", labelKey: "admin_s7sc_sc_trade_reports", href: "/admin/trade/reports?tab=open" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "community_reports", labelKey: "admin_s7sc_sc_community_reports", href: "/admin/community/reports?status=pending" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "posts", labelKey: "admin_s7sc_sc_posts", href: "/admin/posts-management" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "community_posts", labelKey: "admin_s7sc_sc_community_posts", href: "/admin/community/posts" }),
       // 감사 3단계 DB6: 옛 주소가 `tab` 을 버렸다 → 처리 대기 trade_promo_pending 과 같은 목록 주소
-      { id: "promo", labelKo: "거래 상위노출 심사", labelEn: "Trade promotions", href: TRADE_PROMO_PENDING_HREF },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "promo", labelKey: "admin_s7sc_sc_promo", href: TRADE_PROMO_PENDING_HREF }),
     ],
     pending: {
       kind: "categories",
@@ -1076,11 +1021,11 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "chat_reports_daily",
     shortcuts: [
-      { id: "messenger", labelKo: `${B.LETARING} 대시보드`, labelEn: `${B.LETARING} dashboard`, href: "/admin/messenger" },
-      { id: "reported", labelKo: "채팅 신고", labelEn: "Chat reports", href: "/admin/chats/reported?status=open" },
-      { id: "general", labelKo: "1:1 채팅", labelEn: "1:1 chats", href: "/admin/chats/general" },
-      { id: "group", labelKo: "그룹 채팅", labelEn: "Group chats", href: "/admin/chats/group" },
-      { id: "calls", labelKo: "통화 기록", labelEn: "Calls", href: "/admin/chats/calls" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "messenger", labelKey: "admin_s7sc_sc_messenger", labelVars: { letaring: B.LETARING }, href: "/admin/messenger" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "reported", labelKey: "admin_s7sc_sc_chat_reports", href: "/admin/chats/reported?status=open" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "general", labelKey: "admin_s7sc_sc_general", href: "/admin/chats/general" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "group", labelKey: "admin_s7sc_sc_group", href: "/admin/chats/group" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "calls", labelKey: "admin_s7sc_sc_calls", href: "/admin/chats/calls" }),
     ],
     pending: { kind: "categories", categories: ["messenger_actionable", "support_actionable"] },
     access: "/admin/chats",
@@ -1101,24 +1046,22 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "orders_daily",
     shortcuts: [
-      { id: "orders", labelKo: "주문 목록", labelEn: "Orders", href: "/admin/stores/orders?period=today" },
-      { id: "attention", labelKo: "주문 운영 예외", labelEn: "Order exceptions", href: "/admin/store-orders?queue=admin_attention&period=last_7_days" },
-      { id: "alerts", labelKo: "배달 경고", labelEn: "Delivery alerts", href: "/admin/delivery-alerts" },
-      { id: "applications", labelKo: "입점 심사", labelEn: "Applications", href: "/admin/stores?status=actionable" },
-      { id: "business", labelKo: "매장 운영", labelEn: "Stores", href: "/admin/business" },
-      { id: "dashboard", labelKo: `${B.DIPICK} 대시보드`, labelEn: `${B.DIPICK} dashboard`, href: "/admin/delivery" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "orders", labelKey: "admin_s7sc_sc_orders", href: "/admin/stores/orders?period=today" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "attention", labelKey: "admin_s7sc_sc_attention", href: "/admin/store-orders?queue=admin_attention&period=last_7_days" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "alerts", labelKey: "admin_s7sc_sc_alerts", href: "/admin/delivery-alerts" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "applications", labelKey: "admin_s7sc_sc_applications_2", href: "/admin/stores?status=actionable" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "business", labelKey: "admin_s7sc_sc_business", href: "/admin/business" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "dashboard", labelKey: "admin_s7sc_sc_dashboard", labelVars: { dipick: B.DIPICK }, href: "/admin/delivery" }),
     ],
     pending: {
       kind: "categories",
       categories: ["delivery_alerts", "orders_attention", "store_applications", "store_inquiry_open", "store_reports"],
     },
   },
-  {
+  withCatalogLabels<AdminDashboardTabDef>({
     id: "finance",
-    labelKo: "결제·정산",
-    labelEn: "Payments",
-    shortKo: "결제",
-    shortEn: "Pay",
+    labelKey: "admin_s7sc_tab_finance",
+    shortKey: "admin_s7sc_tab_finance_short",
     metricIds: [
       "queue.user_charges",
       "finance.cash_in_today",
@@ -1128,45 +1071,41 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "commission_daily",
     shortcuts: [
-      { id: "point", labelKo: "포인트 충전", labelEn: "Point top-ups", href: "/admin/point-charges" },
-      { id: "cash", labelKo: "캐시 충전", labelEn: "Cash top-ups", href: DELIVERY_AD_ADMIN_ROUTES.cashCharges },
-      { id: "coin", labelKo: "코인 출금", labelEn: "Coin withdrawals", href: "/admin/finance#coin-withdrawals" },
-      { id: "commission", labelKo: "수수료 내역", labelEn: "Commission ledger", href: "/admin/store-settlements" },
-      { id: "finance", labelKo: "재무 현황", labelEn: "Finance", href: "/admin/finance" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "point", labelKey: "admin_s7sc_sc_point", href: "/admin/point-charges" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "cash", labelKey: "admin_s7sc_sc_cash", href: DELIVERY_AD_ADMIN_ROUTES.cashCharges }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "coin", labelKey: "admin_s7sc_sc_coin", href: "/admin/finance#coin-withdrawals" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "commission", labelKey: "admin_s7sc_sc_commission", href: "/admin/store-settlements" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "finance", labelKey: "admin_s7sc_sc_finance", href: "/admin/finance" }),
     ],
     pending: {
       kind: "categories",
       categories: ["user_charges", "cash_charges", "coin_withdrawals", "settlements_actionable"],
     },
-  },
-  {
+  }),
+  withCatalogLabels<AdminDashboardTabDef>({
     id: "ads_ops",
-    labelKo: "광고·운영",
-    labelEn: "Ads · Ops",
-    shortKo: "광고",
-    shortEn: "Ads",
+    labelKey: "admin_s7sc_tab_ads_ops",
+    shortKey: "admin_s7sc_tab_ads_ops_short",
     // 어드민 감사 6단계: 「노출 대기」 지표 삭제 — 광고 화면(전체 광고)은 노출 대기를 노출 중에 합쳐 따로 여는 목록이 없다
     metricIds: ["ads.live", "ads.pending", "ads.scheduled", "ads.incomplete", "ads.hero_used"],
     trend: "ad_spend_daily",
     shortcuts: [
-      { id: "workspace", labelKo: "광고 운영", labelEn: "Advertising", href: "/admin/advertising" },
-      { id: "applications", labelKo: "광고 신청 심사", labelEn: "Ad applications", href: "/admin/advertising/applications" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "workspace", labelKey: "admin_s7sc_sc_workspace", href: "/admin/advertising" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "applications", labelKey: "admin_s7sc_sc_applications", href: "/admin/advertising/applications" }),
       // 어드민 감사 6단계: 옛 배달 광고 화면 `?view=actionable`(처리할 것)은 이동 중 버려졌다 → 배달 광고 범위판 승인 대기를 바로 연다
-      { id: "delivery_ads", labelKo: `${B.DIPICK} 광고`, labelEn: `${B.DIPICK} ads`, href: "/admin/delivery/ads/approvals" },
-      { id: "popup", labelKo: "팝업", labelEn: "Popups", href: "/admin/platform-popup" },
-      { id: "events", labelKo: "이벤트", labelEn: "Events", href: "/admin/platform-events" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "delivery_ads", labelKey: "admin_s7sc_sc_delivery_ads", labelVars: { dipick: B.DIPICK }, href: "/admin/delivery/ads/approvals" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "popup", labelKey: "admin_s7sc_sc_popup", href: "/admin/platform-popup" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "events", labelKey: "admin_s7sc_sc_events", href: "/admin/platform-events" }),
     ],
     pending: {
       kind: "categories",
       categories: ["delivery_ad_ops", "feed_ad_requests", "platform_popup_pending", "partner_pending"],
     },
-  },
-  {
+  }),
+  withCatalogLabels<AdminDashboardTabDef>({
     id: "support",
-    labelKo: "고객지원·알림",
-    labelEn: "Support · Notifications",
-    shortKo: "지원·알림",
-    shortEn: "Support",
+    labelKey: "admin_s7sc_tab_support",
+    shortKey: "admin_s7sc_tab_support_short",
     // 신고(거래·커뮤니티)는 「커뮤니티·거래」 탭, 탈퇴 요청은 「회원·고객」 탭 지표에 있다.
     metricIds: [
       "queue.support_actionable",
@@ -1177,17 +1116,17 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "support_cases_daily",
     shortcuts: [
-      { id: "support", labelKo: "고객지원", labelEn: "Support", href: "/admin/support?filter=ACTIONABLE#action-required" },
-      { id: "chat_reports", labelKo: "채팅 신고", labelEn: "Chat reports", href: "/admin/chats/reported?status=open" },
-      { id: "store_reports", labelKo: "매장 신고", labelEn: "Store reports", href: "/admin/store-reports" },
-      { id: "notifications", labelKo: "알림 발송", labelEn: "Notifications", href: "/admin/notifications?tab=completed" },
-      { id: "calls", labelKo: "통화 기록", labelEn: "Calls", href: "/admin/chats/calls" },
+      withCatalogLabels<AdminDashboardShortcut>({ id: "support", labelKey: "admin_s7sc_sc_support", href: "/admin/support?filter=ACTIONABLE#action-required" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "chat_reports", labelKey: "admin_s7sc_sc_chat_reports", href: "/admin/chats/reported?status=open" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "store_reports", labelKey: "admin_s7sc_sc_store_reports", href: "/admin/store-reports" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "notifications", labelKey: "admin_s7sc_sc_notifications", href: "/admin/notifications?tab=completed" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "calls", labelKey: "admin_s7sc_sc_calls", href: "/admin/chats/calls" }),
     ],
     pending: {
       kind: "categories",
       categories: ["support_actionable", "messenger_actionable", "store_reports", "store_inquiry_open"],
     },
-  },
+  }),
 ];
 
 export function getAdminDashboardTab(id: AdminDashboardTabId): AdminDashboardTabDef {

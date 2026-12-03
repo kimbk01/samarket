@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { useCallback, useEffect, useMemo, useState, Fragment } from "react";
@@ -85,7 +86,11 @@ export function AdminMainBottomNavPage() {
   const adminAction = useAdminRouteAction("/admin/menus/main-bottom-nav");
   const [iconPickerRowId, setIconPickerRowId] = useState<string | null>(null);
   const [expandedFabRowIds, setExpandedFabRowIds] = useState<Set<string>>(() => new Set(["stores"]));
-  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const toast = useAdminToast();
+  const showMessage = useCallback(
+    (m: { type: string; text: string }) => ((m.type === "ok" || m.type === "success") ? toast.success : toast.error)(m.text),
+    [toast]
+  );
   /** 첫 조회 실패 — 오류 상태 + [새로고침] (R7 화면 상태) */
   const [loadErr, setLoadErr] = useState<{ code: string; httpStatus?: number } | null>(null);
 
@@ -141,15 +146,14 @@ export function AdminMainBottomNavPage() {
         typeof data.updated_at === "string" ? data.updated_at : null,
         typeof data.revision === "string" ? data.revision : null
       );
-      if (successMessage) setMessage({ type: "ok", text: successMessage });
+      if (successMessage) showMessage({ type: "ok", text: successMessage });
       return true;
     },
-    [applyLoadedRows]
+    [applyLoadedRows, showMessage]
   );
 
   const load = useCallback(async () => {
     setLoading(true);
-    setMessage(null);
     setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
     setLoadErr(null);
@@ -242,7 +246,7 @@ export function AdminMainBottomNavPage() {
 
     if (isMainBottomNavNewUnsavedRow(row.id, baselineRows)) {
       removeRow(index);
-      setMessage({ type: "ok", text: t("admin_menu_bottom_row_cancel_ok") });
+      showMessage({ type: "ok", text: t("admin_menu_bottom_row_cancel_ok") });
       return;
     }
 
@@ -252,7 +256,7 @@ export function AdminMainBottomNavPage() {
       if (!prev || !baselineRows) return prev;
       return revertMainBottomNavRowFieldsFromBaseline(prev, baselineRows, row.id);
     });
-    setMessage({ type: "ok", text: t("admin_menu_bottom_row_cancel_ok") });
+    showMessage({ type: "ok", text: t("admin_menu_bottom_row_cancel_ok") });
   };
 
   const cancelOrder = () => {
@@ -261,7 +265,7 @@ export function AdminMainBottomNavPage() {
       if (!prev || !baselineRows) return prev;
       return restoreMainBottomNavRowsFromBaseline(prev, baselineRows);
     });
-    setMessage({ type: "ok", text: t("admin_menu_bottom_cancel_order_ok") });
+    showMessage({ type: "ok", text: t("admin_menu_bottom_cancel_order_ok") });
   };
 
   const cancelAll = () => {
@@ -269,7 +273,7 @@ export function AdminMainBottomNavPage() {
     setRows(cloneMainBottomNavAdminRows(baselineRows));
     setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
-    setMessage({ type: "ok", text: t("admin_menu_bottom_cancel_all_ok") });
+    showMessage({ type: "ok", text: t("admin_menu_bottom_cancel_all_ok") });
   };
 
   const persistRows = useCallback(
@@ -278,7 +282,6 @@ export function AdminMainBottomNavPage() {
       const rowId = opts?.rowId;
       if (rowId) setSavingRowId(rowId);
       else setSavingAll(true);
-      setMessage(null);
       try {
         const res = await fetch("/api/admin/main-bottom-nav", {
           ...ADMIN_MAIN_BOTTOM_NAV_FETCH_INIT,
@@ -293,10 +296,10 @@ export function AdminMainBottomNavPage() {
         if (!res.ok || !data?.ok) {
           if (isAdminConflictErrorCode(data?.error)) {
             await syncFromServer();
-            setMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, language !== "en") });
+            showMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, language !== "en") });
             return false;
           }
-          setMessage({
+          showMessage({
             type: "err",
             text: resolveAdminBottomNavApiError(t, data?.error, "admin_menu_bottom_err_save"),
           });
@@ -312,26 +315,26 @@ export function AdminMainBottomNavPage() {
               data.from_db !== false,
               typeof data.updated_at === "string" ? data.updated_at : updatedAt
             );
-            setMessage({ type: "ok", text: okMessage });
+            showMessage({ type: "ok", text: okMessage });
             setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
             return true;
           }
-          setMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
+          showMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
           return false;
         }
         setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
         return true;
       } catch {
-        setMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
+        showMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
         return false;
       } finally {
         setSavingRowId(null);
         setSavingAll(false);
       }
     },
-    [applyLoadedRows, defaultLabel, language, revision, rows, syncFromServer, t, updatedAt]
+    [applyLoadedRows, defaultLabel, language, revision, rows, showMessage, syncFromServer, t, updatedAt]
   );
 
   const saveRow = async (rowId: string) => {
@@ -355,7 +358,6 @@ export function AdminMainBottomNavPage() {
     });
     if (!confirmed.ok) return;
     setSavingAll(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/main-bottom-nav", {
         ...ADMIN_MAIN_BOTTOM_NAV_FETCH_INIT,
@@ -367,10 +369,10 @@ export function AdminMainBottomNavPage() {
       if (!res.ok || !data?.ok) {
         if (isAdminConflictErrorCode(data?.error)) {
           await syncFromServer();
-          setMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, ko) });
+          showMessage({ type: "err", text: adminConflictReloadedMessage(data?.error, ko) });
           return;
         }
-        setMessage({
+        showMessage({
           type: "err",
           text: resolveAdminBottomNavApiError(t, data?.error, "admin_menu_bottom_err_save"),
         });
@@ -387,18 +389,18 @@ export function AdminMainBottomNavPage() {
         typeof data.updated_at === "string" ? data.updated_at : null,
         typeof data.revision === "string" ? data.revision : null
       );
-          setMessage({ type: "ok", text: resetOk });
+          showMessage({ type: "ok", text: resetOk });
           setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
           return;
         }
-        setMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
+        showMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
         return;
       }
       setIconPickerRowId(null);
     setExpandedFabRowIds(new Set(["stores"]));
     } catch {
-      setMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
+      showMessage({ type: "err", text: t("admin_menu_bottom_err_network") });
     } finally {
       setSavingAll(false);
     }
@@ -454,16 +456,6 @@ export function AdminMainBottomNavPage() {
           ) : null}
         </div>
       </div>
-
-      {message ? (
-        <div
-          className={`rounded-ui-rect px-4 py-2 sam-text-body ${
-            message.type === "ok" ? "bg-sam-success-soft text-sam-success" : "bg-sam-danger-soft text-sam-danger"
-          }`}
-        >
-          {message.text}
-        </div>
-      ) : null}
 
       {!adminAction.allowed && adminAction.reason ? (
         <p className="sam-text-body-secondary text-sam-muted" data-admin-action-denied="1">

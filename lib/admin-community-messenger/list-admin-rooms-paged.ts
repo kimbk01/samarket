@@ -12,6 +12,7 @@
 import { adminOrIlikeTerm } from "@/lib/admin/pagination/parse-admin-list-page";
 import { resolveRoomLastMessageForViewer } from "@/lib/community-messenger/call-stub-room-tip";
 import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
+import { translate } from "@/lib/i18n/messages";
 import { STORE_ORDER_CHAT_CLOSED_STATUSES } from "@/lib/community-messenger/store-order-chat-closed-statuses";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
@@ -436,7 +437,7 @@ export async function listAdminChatRoomsPaged(
       labelById.set(p.id, s(p.nickname) || s(p.username));
     }
   }
-  const memberLabel = (uid: string) => labelById.get(uid) || `회원 ${uid.replace(/-/g, "").slice(0, 8)}`;
+  const memberLabel = (uid: string) => labelById.get(uid) || translate("ko", "cm_svc_member_fallback", { id: uid.replace(/-/g, "").slice(0, 8) });
   const byRoom = new Map<string, typeof participants>();
   for (const p of participants) {
     const list = byRoom.get(p.room_id) ?? [];

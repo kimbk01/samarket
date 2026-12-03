@@ -31,7 +31,6 @@ import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
 import {
-  CommunityBannerView,
   communityActionFetch,
   communityWarningsOf,
   type CommunityBanner,
@@ -40,6 +39,8 @@ import { TradeMemberCell, tradeDetailHref, tradeErrorText } from "@/components/a
 import { getRuntimeAppLanguage } from "@/lib/i18n/runtime-app-language";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { toastCommunityBanner } from "@/components/admin/trade/trade-result-toast";
 
 type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -409,7 +410,7 @@ export function TradeRestrictionsPage() {
   const tab: TabKey = (TABS.find((t) => t.value === tabRaw)?.value ?? "active") as TabKey;
   const kind = lq.query.extras.kind;
   const userId = lq.query.extras.userId;
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  const toast = useAdminToast();
   const [revokeRow, setRevokeRow] = useState<TradeRestrictionRow | null>(null);
   const [adding, setAdding] = useState(false);
 
@@ -450,7 +451,7 @@ export function TradeRestrictionsPage() {
   const afterSheet = (b: CommunityBanner) => {
     setRevokeRow(null);
     setAdding(false);
-    setBanner(b);
+    toastCommunityBanner(toast, b);
     reloadAll();
   };
 
@@ -472,7 +473,6 @@ export function TradeRestrictionsPage() {
           </AdminActionButton>
         </>
       }
-      banner={<CommunityBannerView banner={banner} onClose={() => setBanner(null)} />}
       tabs={
         <CommunityTabs
           value={tab}

@@ -43,6 +43,7 @@ import {
   type AdminSoundSource,
   type AdminSoundTab,
 } from "@/lib/admin/notification-sounds/admin-notification-sound-tabs";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type AssetRow = {
   id: string;
@@ -411,7 +412,7 @@ export function AdminNotificationSoundSsotTable() {
   const [pendingCustom, setPendingCustom] = useState<ReadonlySet<string>>(() => new Set());
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [msg, setMsg] = useState<string | null>(null);
+  const toast = useAdminToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const uploadTargetRef = useRef<{ eventKey: string; domain: NotificationSoundDomain } | null>(null);
   /** 알림 영역 쓰기 = manage 권한(접근표 · 서버 PATCH·upload 와 같은 키) — 없으면 확인창 전에 이유를 알린다. */
@@ -546,7 +547,6 @@ export function AdminNotificationSoundSsotTable() {
 
       setUploadingKey(eventKey);
       setErr(null);
-      setMsg(null);
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -579,14 +579,14 @@ export function AdminNotificationSoundSsotTable() {
         setAssets((prev) => (prev.some((a) => a.id === newAsset.id) ? prev : [...prev, newAsset]));
         patchDraft(eventKey, { asset_id: j.asset_id, use_device_default: false });
         setPending(eventKey, false);
-        setMsg(t("admin_notif_snd_upload_ok"));
+        toast.success(t("admin_notif_snd_upload_ok"));
       } catch {
         setErr(t("common_network_error_generic"));
       } finally {
         setUploadingKey(null);
       }
     },
-    [ko, patchDraft, setPending, t, writeGuard]
+    [ko, patchDraft, setPending, t, toast, writeGuard]
   );
 
   const onFileChange = useCallback(
@@ -623,7 +623,6 @@ export function AdminNotificationSoundSsotTable() {
 
       setSavingKey(eventKey);
       setErr(null);
-      setMsg(null);
       try {
         const res = await fetch("/api/admin/notification-sound-ssot", {
           method: "PATCH",
@@ -644,14 +643,14 @@ export function AdminNotificationSoundSsotTable() {
           return;
         }
         applyPayload(j);
-        setMsg(t("admin_notif_snd_saved"));
+        toast.success(t("admin_notif_snd_saved"));
       } catch {
         setErr(t("common_network_error_generic"));
       } finally {
         setSavingKey(null);
       }
     },
-    [applyPayload, baselineByKey, draft, eventsByKey, formatSaveError, ko, t, writeGuard]
+    [applyPayload, baselineByKey, draft, eventsByKey, formatSaveError, ko, t, toast, writeGuard]
   );
 
   const restoreDefault = useCallback(
@@ -691,11 +690,6 @@ export function AdminNotificationSoundSsotTable() {
       {err ? (
         <div role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-4 py-2 sam-text-body-secondary text-sam-danger">
           {err}
-        </div>
-      ) : null}
-      {msg ? (
-        <div role="status" className="rounded-ui-rect border border-sam-success bg-sam-success-soft px-4 py-2 sam-text-body-secondary text-sam-success">
-          {msg}
         </div>
       ) : null}
 

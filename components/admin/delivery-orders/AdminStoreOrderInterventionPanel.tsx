@@ -7,8 +7,10 @@
  */
 import { useState } from "react";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel, type AdminActionKind } from "@/lib/admin/operator-ux/admin-action-levels";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { COMMISSION_PRESS } from "@/components/stores/commission/StoreCommissionLedgerParts";
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
@@ -28,10 +30,18 @@ const BUYER_VISIBLE_REASON = new Set<AdminStoreOrderInterventionAction>(["cancel
 /** 환불 처리 기록 · 강제 취소 end the order → L3 (reason + order number typed again). Others L2 (reason). */
 const L3_ACTIONS = new Set<AdminStoreOrderInterventionAction>(["refund_approve", "force_cancel"]);
 
+/** 확인 단계 = 동작 표(`adminActionLevel`) — 환불 처리 기록·강제 취소 L3, 나머지 L2 (옛 값 그대로). */
+const ACTION_KIND: Record<AdminStoreOrderInterventionAction, AdminActionKind> = {
+  cancel_request_approve: "approve",
+  cancel_request_reject: "reject",
+  refund_approve: "refund",
+  refund_reject: "reject",
+  force_cancel: "forceCancel",
+  refund_request_create: "approve",
+};
+
 /** Errors after which the panel reloads the order (state moved under us). */
 const RELOAD_ERRORS = new Set(["status_changed", "transition_conflict", "action_not_allowed_for_status", "expected_status_required"]);
-
-type Notice = { tone: "ok" | "error"; text: string };
 
 /** Labels: contract SSOT (DEF-23 「환불 처리 기록」 / 「강제 취소」 live there). */
 function panelLabel(action: AdminStoreOrderInterventionAction) {
@@ -57,7 +67,7 @@ export function AdminStoreOrderInterventionPanel({
   const { language, t } = useI18n();
   const ko = language === "ko";
   const [busy, setBusy] = useState<AdminStoreOrderInterventionAction | null>(null);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const toast = useAdminToast();
   const actions = adminStoreOrderInterventionActions(orderStatus, paymentStatus);
 
   const errorText = (code: string) => {
@@ -71,7 +81,7 @@ export function AdminStoreOrderInterventionPanel({
       ? t("admin_delivery_orders_reason_shown_store_buyer")
       : t("admin_delivery_orders_reason_kept_admin_audit_log");
     const confirmed = await confirmAdminAction({
-      level: L3_ACTIONS.has(action) ? "L3" : "L2",
+      level: adminActionLevel(ACTION_KIND[action]),
       ko,
       title: `${ko ? label.ko : label.en} · ${orderNo}`,
       description: `${ko ? label.confirmKo : label.confirmEn}\n${visibility}`,
@@ -83,12 +93,11 @@ export function AdminStoreOrderInterventionPanel({
     if (!confirmed.ok) return;
     const reason = normalizeAdminInterventionReason(confirmed.reason);
     if (!reason.ok) {
-      setNotice({ tone: "error", text: errorText(reason.error) });
+      toast.error(errorText(reason.error));
       return;
     }
 
     setBusy(action);
-    setNotice(null);
     try {
       const res = await fetch(`/api/admin/store-orders/${encodeURIComponent(orderId)}/intervene`, {
         method: "POST",
@@ -105,22 +114,21 @@ export function AdminStoreOrderInterventionPanel({
       };
       if (!res.ok || j.ok !== true) {
         const code = typeof j.error === "string" ? j.error : res.status === 403 ? "forbidden" : "action_failed";
-        setNotice({ tone: "error", text: errorText(code) });
+        toast.error(errorText(code));
         if (RELOAD_ERRORS.has(code)) await onChanged();
         return;
       }
       emitAdminQueueChanged("orders_attention");
-      setNotice({
-        tone: "ok",
-        text: t("admin_delivery_orders_intervention_done", {
+      toast.success(
+        t("admin_delivery_orders_intervention_done", {
           action: ko ? label.ko : label.en,
           from: statusLabel(j.from_status ?? orderStatus),
           to: statusLabel(j.order_status ?? ""),
-        }),
-      });
+        })
+      );
       await onChanged();
     } catch {
-      setNotice({ tone: "error", text: t("admin_delivery_orders_network_error") });
+      toast.error(t("admin_delivery_orders_network_error"));
     } finally {
       setBusy(null);
     }
@@ -157,16 +165,6 @@ export function AdminStoreOrderInterventionPanel({
             })}
           </div>
         )}
-        {notice ? (
-          <p
-            role={notice.tone === "error" ? "alert" : "status"}
-            className={`rounded-ui-rect px-3 py-2 sam-text-helper ${
-              notice.tone === "error" ? "bg-sam-danger-soft text-sam-danger" : "bg-sam-success-soft text-sam-success"
-            }`}
-          >
-            {notice.text}
-          </p>
-        ) : null}
       </div>
     </AdminCard>
   );

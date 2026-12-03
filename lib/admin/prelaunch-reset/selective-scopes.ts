@@ -9,6 +9,8 @@
  * - NOT_SUPPORTED: shown disabled; no safe executor path — never fake-enable
  */
 
+import { translate, type MessageKey } from "@/lib/i18n/messages";
+
 export const PRELAUNCH_RESET_SELECTIVE_SCOPE_KEYS = [
   "members",
   "stores",
@@ -58,14 +60,20 @@ export type PrelaunchResetSelectiveMatrixRow = {
   executionSupport: string;
   reasonKo: string;
   reasonEn: string;
+  labelKey: MessageKey;
+  reasonKey: MessageKey;
 };
 
-export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveMatrixRow[] = [
+type PrelaunchResetSelectiveMatrixDef = Omit<
+  PrelaunchResetSelectiveMatrixRow,
+  "labelKo" | "labelEn" | "reasonKo" | "reasonEn"
+>;
+
+const PRELAUNCH_RESET_SELECTIVE_MATRIX_DEFS: readonly PrelaunchResetSelectiveMatrixDef[] = [
   {
     key: "members",
     group: "members_stores",
-    labelKo: "회원",
-    labelEn: "Members",
+    labelKey: "admin_s7sb_reset_members_label",
     support: "PARTIAL",
     selectAllEligible: true,
     dbOwner: "profiles (+ linked content via memberIds)",
@@ -76,14 +84,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "current admin / active admin / MASTER always protected",
     executionSupport:
       "ARO-RST-COV-001: Explicit memberIds gate Auth/content/notifications/support. profiles row DELETE still not executed (finance/FK safety).",
-    reasonKo: "부분 — Auth·연계 콘텐츠 가능 · profiles 행 삭제 없음(금융/FK)",
-    reasonEn: "Partial — Auth/linked content OK · no profiles row delete (finance/FK)",
+    reasonKey: "admin_s7sb_reset_members_reason",
   },
   {
     key: "stores",
     group: "members_stores",
-    labelKo: "업체 / Owner",
-    labelEn: "Stores / Owner",
+    labelKey: "admin_s7sb_reset_stores_label",
     support: "PARTIAL",
     selectAllEligible: true,
     dbOwner: "stores / store_owners (selector)",
@@ -94,14 +100,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "finance/order/gift gates; no force delete",
     executionSupport:
       "ARO-RST-COV-001: Explicit storeIds gate ads/coupons/support/storage. stores row DELETE not executed when finance/orders present.",
-    reasonKo: "부분 — 연계 광고·쿠폰·Storage · stores 행 삭제 없음(주문/금융 게이트)",
-    reasonEn: "Partial — linked ads/coupons/storage · no stores row delete (order/finance gate)",
+    reasonKey: "admin_s7sb_reset_stores_reason",
   },
   {
     key: "community_posts",
     group: "content",
-    labelKo: "커뮤니티 게시물",
-    labelEn: "Community posts",
+    labelKey: "admin_s7sb_reset_community_posts_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "community_posts",
@@ -111,14 +115,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "explicit contentIds and/or author memberIds only",
     executionSupport: "DB DELETE community_posts by id and/or user_id when scoped",
-    reasonKo: "삭제 가능 (명시 ID/작성자)",
-    reasonEn: "Deletable (explicit IDs / author)",
+    reasonKey: "admin_s7sb_reset_community_posts_reason",
   },
   {
     key: "community_comments",
     group: "content",
-    labelKo: "댓글",
-    labelEn: "Comments",
+    labelKey: "admin_s7sb_reset_community_comments_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "community_comments",
@@ -128,14 +130,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "explicit commentIds and/or author memberIds",
     executionSupport: "ARO-RST-COV-001: DB DELETE community_comments; parent posts kept",
-    reasonKo: "삭제 가능 (댓글만 · 게시글 유지)",
-    reasonEn: "Deletable (comments only · posts preserved)",
+    reasonKey: "admin_s7sb_reset_community_comments_reason",
   },
   {
     key: "trade_content",
     group: "content",
-    labelKo: "거래 게시물",
-    labelEn: "Trade posts",
+    labelKey: "admin_s7sb_reset_trade_content_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "posts",
@@ -145,14 +145,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "explicit contentIds and/or author memberIds",
     executionSupport: "DB DELETE posts (Cut H)",
-    reasonKo: "삭제 가능",
-    reasonEn: "Deletable",
+    reasonKey: "admin_s7sb_reset_trade_content_reason",
   },
   {
     key: "chat",
     group: "content",
-    labelKo: "채팅 테스트 데이터",
-    labelEn: "Chat test data",
+    labelKey: "admin_s7sb_reset_chat_label",
     support: "PARTIAL",
     selectAllEligible: true,
     dbOwner: "community_messenger_rooms",
@@ -163,14 +161,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "trade / store_order never wiped; B4 soft for general_direct/group",
     executionSupport:
       "B4: UPDATE deleted_at soft tombstone for general_direct|group by explicit chatRoomIds — hard DELETE forbidden in Prelaunch default",
-    reasonKo: "부분 — 일반/그룹 soft tombstone (거래·주문 detach · hard는 HIGH-RISK 전용)",
-    reasonEn: "Partial — general/group soft tombstone (trade/order detach · hard = HIGH-RISK only)",
+    reasonKey: "admin_s7sb_reset_chat_reason",
   },
   {
     key: "friend",
     group: "content",
-    labelKo: "친구 / 차단 관계",
-    labelEn: "Friend / block graph",
+    labelKey: "admin_s7sb_reset_friend_label",
     support: "NOT_SUPPORTED",
     selectAllEligible: false,
     dbOwner: "user_social_relations",
@@ -181,14 +177,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "B5 Reset SSOT · either_endpoint; chat/member/finance preserved",
     executionSupport:
       "Data Reset SSOT: lib/admin/data-reset (friend:user either_endpoint · friend:all). Prelaunch selective checkbox remains NOT_SUPPORTED — use /admin/system/data-reset.",
-    reasonKo: "Data Reset SSOT로 이전 — Prelaunch 선택 실행 없음",
-    reasonEn: "Moved to Data Reset SSOT — not Prelaunch selective execute",
+    reasonKey: "admin_s7sb_reset_friend_reason",
   },
   {
     key: "orders",
     group: "commerce",
-    labelKo: "주문",
-    labelEn: "Orders",
+    labelKey: "admin_s7sb_reset_orders_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "store_orders",
@@ -198,14 +192,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "settled/completed blocked by default",
     executionSupport: "Count gate only — never selective wipe",
-    reasonKo: "차단 — 금융/정산 보호",
-    reasonEn: "Blocked — finance/settlement protection",
+    reasonKey: "admin_s7sb_reset_orders_reason",
   },
   {
     key: "delivery_ads",
     group: "ads",
-    labelKo: "배달 광고",
-    labelEn: "Delivery ads",
+    labelKey: "admin_s7sb_reset_delivery_ads_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "delivery_ad_campaigns",
@@ -215,14 +207,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "registry/placement never deleted",
     executionSupport: "DB DELETE campaigns by id; storeId + terminal status only",
-    reasonKo: "삭제 가능 (집행 캠페인)",
-    reasonEn: "Deletable (execution campaigns)",
+    reasonKey: "admin_s7sb_reset_delivery_ads_reason",
   },
   {
     key: "feed_ads",
     group: "ads",
-    labelKo: "피드 광고",
-    labelEn: "Feed ads",
+    labelKey: "admin_s7sb_reset_feed_ads_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "feed_ad_campaigns / feed_ad_requests",
@@ -233,14 +223,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "point_ledger never deleted",
     executionSupport:
       "ARO-RST-COV-001: DELETE feed campaigns/requests by explicit IDs; Point ledger preserved",
-    reasonKo: "삭제 가능 (운영 row · Point 원장 보존)",
-    reasonEn: "Deletable (ops rows · Point ledger preserved)",
+    reasonKey: "admin_s7sb_reset_feed_ads_reason",
   },
   {
     key: "popup",
     group: "ads",
-    labelKo: "팝업",
-    labelEn: "Popup",
+    labelKey: "admin_s7sb_reset_popup_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "platform_popup_campaigns / platform_popup_owner_requests",
@@ -251,14 +239,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "business_cash_* never deleted",
     executionSupport:
       "ARO-RST-COV-001: DELETE popup campaigns/requests by explicit IDs; Cash ledger preserved",
-    reasonKo: "삭제 가능 (운영 row · Cash 원장 보존)",
-    reasonEn: "Deletable (ops rows · Cash ledger preserved)",
+    reasonKey: "admin_s7sb_reset_popup_reason",
   },
   {
     key: "coupons",
     group: "other",
-    labelKo: "쿠폰",
-    labelEn: "Coupons",
+    labelKey: "admin_s7sb_reset_coupons_label",
     support: "PARTIAL",
     selectAllEligible: true,
     dbOwner: "store_coupon_campaigns",
@@ -269,14 +255,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "campaigns with redemptions blocked; Gift ≠ Coupon",
     executionSupport:
       "ARO-RST-COV-001: DELETE unused campaigns (0 redemptions) after entitlements; Gift remains BLOCKED",
-    reasonKo: "부분 — 미사용 쿠폰 캠페인만 (사용 이력 있으면 차단)",
-    reasonEn: "Partial — unused coupon campaigns only (block if redeemed)",
+    reasonKey: "admin_s7sb_reset_coupons_reason",
   },
   {
     key: "gifts",
     group: "other",
-    labelKo: "상품권",
-    labelEn: "Gift certificates",
+    labelKey: "admin_s7sb_reset_gifts_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "gift_certificate_instances",
@@ -286,14 +270,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "gift_value_present_block",
     executionSupport: "Always BLOCK when rows present",
-    reasonKo: "차단 — 유료 가치/이력",
-    reasonEn: "Blocked — paid value/history",
+    reasonKey: "admin_s7sb_reset_gifts_reason",
   },
   {
     key: "support",
     group: "other",
-    labelKo: "고객지원",
-    labelEn: "Support",
+    labelKey: "admin_s7sb_reset_support_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "support_cases",
@@ -304,14 +286,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "explicit case ids and/or member/store scoped — no global inbox wipe",
     executionSupport:
       "ARO-RST-COV-001: DELETE support_cases by supportCaseIds and/or requester/store selectors",
-    reasonKo: "삭제 가능 (명시 케이스 · 전체 인박스 wipe 금지)",
-    reasonEn: "Deletable (explicit cases · no inbox wipe)",
+    reasonKey: "admin_s7sb_reset_support_reason",
   },
   {
     key: "notifications",
     group: "other",
-    labelKo: "알림",
-    labelEn: "Notifications",
+    labelKey: "admin_s7sb_reset_notifications_label",
     support: "PARTIAL",
     selectAllEligible: true,
     dbOwner: "notification_events",
@@ -322,14 +302,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     protection: "no device wipe; no admin campaign wipe",
     executionSupport:
       "ARO-RST-COV-001: DELETE notification_events for explicit memberIds only",
-    reasonKo: "부분 — 회원 notification_events만 (디바이스/캠페인 보존)",
-    reasonEn: "Partial — member notification_events only (devices/campaigns preserved)",
+    reasonKey: "admin_s7sb_reset_notifications_reason",
   },
   {
     key: "point",
     group: "other",
-    labelKo: "Point",
-    labelEn: "Point",
+    labelKey: "admin_s7sb_reset_point_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "point_ledger / point_charge_requests",
@@ -339,14 +317,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "n/a",
     protection: "finance_rows_present_block",
     executionSupport: "Gate only",
-    reasonKo: "차단 — 원장 보호",
-    reasonEn: "Blocked — ledger protection",
+    reasonKey: "admin_s7sb_reset_point_reason",
   },
   {
     key: "coin",
     group: "other",
-    labelKo: "Coin",
-    labelEn: "Coin",
+    labelKey: "admin_s7sb_reset_coin_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "store_economic_point_accounts / store_economic_point_ledger",
@@ -356,14 +332,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "n/a",
     protection: "finance gate",
     executionSupport: "Gate only",
-    reasonKo: "차단",
-    reasonEn: "Blocked",
+    reasonKey: "admin_s7sb_reset_coin_reason",
   },
   {
     key: "cash",
     group: "other",
-    labelKo: "Cash",
-    labelEn: "Cash",
+    labelKey: "admin_s7sb_reset_cash_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "business_cash_*",
@@ -373,14 +347,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "n/a",
     protection: "finance gate",
     executionSupport: "Gate only",
-    reasonKo: "차단",
-    reasonEn: "Blocked",
+    reasonKey: "admin_s7sb_reset_cash_reason",
   },
   {
     key: "settlement",
     group: "other",
-    labelKo: "정산",
-    labelEn: "Settlement",
+    labelKey: "admin_s7sb_reset_settlement_label",
     support: "BLOCKED",
     selectAllEligible: false,
     dbOwner: "store_settlements",
@@ -390,14 +362,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "n/a",
     protection: "settled money",
     executionSupport: "Never selective wipe",
-    reasonKo: "차단",
-    reasonEn: "Blocked",
+    reasonKey: "admin_s7sb_reset_settlement_reason",
   },
   {
     key: "storage",
     group: "derived",
-    labelKo: "Storage (연계 객체)",
-    labelEn: "Storage (linked objects)",
+    labelKey: "admin_s7sb_reset_storage_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "storage.objects (entity-derived)",
@@ -407,14 +377,12 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "none",
     protection: "bucket-wide purge forbidden",
     executionSupport: "Remove planned bucket/path only",
-    reasonKo: "삭제 가능 (연계 object만)",
-    reasonEn: "Deletable (linked objects only)",
+    reasonKey: "admin_s7sb_reset_storage_reason",
   },
   {
     key: "auth",
     group: "derived",
-    labelKo: "Auth (테스트 회원)",
-    labelEn: "Auth (test members)",
+    labelKey: "admin_s7sb_reset_auth_label",
     support: "SUPPORTED",
     selectAllEligible: true,
     dbOwner: "auth.users",
@@ -424,10 +392,27 @@ export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveM
     auth: "derived",
     protection: "protected admin always PRESERVE/BLOCKED",
     executionSupport: "@manual.local + non-protected DELETE only",
-    reasonKo: "삭제 가능 (safe test member만)",
-    reasonEn: "Deletable (safe test members only)",
+    reasonKey: "admin_s7sb_reset_auth_reason",
   },
 ] as const;
+
+/** 화면 문구(labelKo/En·reasonKo/En)는 카탈로그 키에서 읽을 때 꺼낸다 (getter — 어드민 문구 묶음 등록 뒤에 읽힘). */
+export const PRELAUNCH_RESET_SELECTIVE_MATRIX: readonly PrelaunchResetSelectiveMatrixRow[] =
+  PRELAUNCH_RESET_SELECTIVE_MATRIX_DEFS.map((d) => ({
+    ...d,
+    get labelKo() {
+      return translate("ko", d.labelKey);
+    },
+    get labelEn() {
+      return translate("en", d.labelKey);
+    },
+    get reasonKo() {
+      return translate("ko", d.reasonKey);
+    },
+    get reasonEn() {
+      return translate("en", d.reasonKey);
+    },
+  }));
 
 const KEY_SET = new Set<string>(PRELAUNCH_RESET_SELECTIVE_SCOPE_KEYS);
 

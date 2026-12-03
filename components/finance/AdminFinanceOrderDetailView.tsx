@@ -1,11 +1,10 @@
 "use client";
 
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
-import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { OrderMoneyChainView } from "@/components/finance/OrderMoneyChainView";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import type { OrderMoneyChain } from "@/lib/finance/order-money-chain/types";
@@ -65,13 +64,11 @@ export function AdminFinanceOrderDetailView() {
           {t("admin_s5a_finance_open_order_detail")}
         </Link>
       ) : null}
-      {loading ? <p className="text-sam-muted">{t("common_loading")}</p> : null}
+      {loading ? <AdminLoadingState ko={ko} /> : null}
       {error ? (
-        <div className="rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft px-3 py-2">
-          <p>{t("admin_finance_could_not_load_order_finance")}</p>
-          <AdminActionButton variant="secondary" size="sm" className="mt-2" onClick={() => void load()}>
-            {adminCta("refresh", ko)}
-          </AdminActionButton>
+        <div className="space-y-2">
+          <p className="sam-text-helper text-sam-muted">{t("admin_finance_could_not_load_order_finance")}</p>
+          <AdminErrorState ko={ko} code={error} onRetry={() => void load()} />
         </div>
       ) : null}
       {chain ? (

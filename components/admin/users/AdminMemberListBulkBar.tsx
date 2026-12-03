@@ -16,7 +16,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
-import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { membersOperatorErrorCode } from "@/lib/admin/status-labels/members-status-labels";
 import type { MessageKey } from "@/lib/i18n/messages";
@@ -64,33 +64,18 @@ export function AdminMemberListBulkBar({
   const visibleActions = ACTIONS.filter((a) => a.id !== "purge" || isSuperAdmin);
   const [busy, setBusy] = useState(false);
   const [lastResults, setLastResults] = useState<MemberManagementActionResult[] | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (자체 안내 띠 없음) */
+  const toast = useAdminToast();
   const inFlight = useRef(false);
 
-  const noticeBanner = notice ? (
-    <div
-      data-admin-result={notice.ok ? "success" : "error"}
-      role={notice.ok ? "status" : "alert"}
-      className={`flex items-start justify-between gap-3 border-b px-3 py-2 text-[13px] text-sam-fg ${
-        notice.ok ? "border-sam-success bg-sam-success-soft" : "border-sam-danger bg-sam-danger-soft"
-      }`}
-    >
-      <span className="whitespace-pre-wrap">{notice.text}</span>
-      <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={() => setNotice(null)}>
-        {adminCta("close", ko)}
-      </AdminActionButton>
-    </div>
-  ) : null;
-
-  if (selectedIds.length === 0 && !lastResults) return noticeBanner;
+  if (selectedIds.length === 0 && !lastResults) return null;
   if (selectedIds.length === 0 && lastResults) {
     return (
       <div data-member-list-bulk-root="1">
-        {noticeBanner}
         <div className="border-b border-sam-border bg-sam-surface-muted px-3 py-2" data-member-list-bulk-results="1">
           <p className="text-[12px] font-semibold text-sam-fg">{t("admin_users_bulk_recent_results")}</p>
           <pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap text-[12px] text-sam-muted">
-            {summarizeBulkResults(lastResults)}
+            {summarizeBulkResults(lastResults, language)}
           </pre>
           <AdminActionButton variant="quiet" size="sm" className="mt-1" onClick={() => setLastResults(null)}>
             {t("admin_users_bulk_close_results")}
@@ -113,12 +98,8 @@ export function AdminMemberListBulkBar({
   const run = async (action: MemberManagementActionId) => {
     if (inFlight.current || busy) return;
     const meta = ACTIONS.find((a) => a.id === action);
-    setNotice(null);
     if (actionable.length === 0) {
-      setNotice({
-        ok: false,
-        text: t("admin_users_member_bulk_no_actionable"),
-      });
+      toast.error(t("admin_users_member_bulk_no_actionable"));
       return;
     }
 
@@ -195,16 +176,19 @@ export function AdminMemberListBulkBar({
         userIds: actionable.map((u) => u.id),
         action,
         reason,
+        language,
       });
       const results = [...bulk.results, ...skipped];
       setLastResults(results);
-      setNotice({ ok: bulk.failureCount === 0 && skipped.length === 0, text: summarizeBulkResults(results) });
+      const summary = summarizeBulkResults(results, language);
+      if (bulk.failureCount === 0 && skipped.length === 0) toast.success(summary);
+      else toast.error(summary);
       if (bulk.successCount > 0) {
         onClear();
         onCompleted?.();
       }
     } catch {
-      setNotice({ ok: false, text: adminOperatorErrorMessage("network_error", ko) });
+      toast.error(adminOperatorErrorMessage("network_error", ko));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -213,7 +197,6 @@ export function AdminMemberListBulkBar({
 
   return (
     <div className="space-y-0" data-member-list-bulk-root="1">
-      {noticeBanner}
       <div
         className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-sam-border bg-sam-surface px-3 py-2"
         data-member-list-bulk-bar="1"
@@ -221,11 +204,11 @@ export function AdminMemberListBulkBar({
         data-member-list-bulk-busy={busy ? "1" : "0"}
       >
         <span className="text-[13px] font-semibold text-sam-fg">
-          선택 {formatAdminNumber(selectedIds.length)}명
+          {t("admin_s7m_bulk_selected_count", { n: formatAdminNumber(selectedIds.length) })}
         </span>
         {protectedSelected.length > 0 ? (
           <span className="text-[12px] font-semibold text-sam-danger">
-            보호 제외 예정 {formatAdminNumber(protectedSelected.length)}
+            {t("admin_s7m_bulk_protected_count", { n: formatAdminNumber(protectedSelected.length) })}
           </span>
         ) : null}
         <span className="max-w-[420px] truncate text-[12px] text-sam-muted" title={`${preview}${more}`}>

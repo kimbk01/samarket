@@ -28,6 +28,8 @@ import {
 } from "@/components/admin/app/admin-app-notice-actions";
 import { isOwnerAnnouncementAudience } from "@/lib/notices/app-notice-audience";
 import { adminOwnerNoticeEditPath } from "@/lib/notices/admin-owner-notices-model";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 
 type NoticeRow = {
@@ -70,12 +72,12 @@ export function AdminAppNoticeDetailPage() {
   const writeAction = useAdminRouteAction("/admin/app/notices");
   const id = typeof params?.id === "string" ? params.id.trim() : "";
 
-  const [notice, setNotice] = useState<NoticeRow | null>(null);
+  const [noticeRow, setNoticeRow] = useState<NoticeRow | null>(null);
   const [campaigns, setCampaigns] = useState<AppNoticeCampaignSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [actionErr, setActionErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** 사장님 전용 공지 → 「매장 공지」 로 옮기는 중 (오류 화면을 잠깐 보이지 않게) */
   const [redirecting, setRedirecting] = useState(false);
 
@@ -94,7 +96,7 @@ export function AdminAppNoticeDetailPage() {
         error?: string;
       };
       if (!res.ok || !j.ok || !j.notice) {
-        setNotice(null);
+        setNoticeRow(null);
         setErr({ code: typeof j.error === "string" ? j.error : "not_found", httpStatus: res.status });
         return;
       }
@@ -104,7 +106,7 @@ export function AdminAppNoticeDetailPage() {
         router.replace(adminOwnerNoticeEditPath(id));
         return;
       }
-      setNotice(j.notice);
+      setNoticeRow(j.notice);
 
       // 알림 기록 — 이 공지에 연결된 캠페인(모든 상태)을 서버에서 조회 (예전: 최근 캠페인 목록에서 거름 → 누락)
       const cr = await fetch(
@@ -128,13 +130,12 @@ export function AdminAppNoticeDetailPage() {
   }, [load]);
 
   const runPatch = async (body: Record<string, unknown>, after?: () => void) => {
-    if (!notice) return;
+    if (!noticeRow) return;
     setBusy(true);
-    setActionErr(null);
-    const r = await patchAdminAppNotice(notice.id, body);
+    const r = await patchAdminAppNotice(noticeRow.id, body);
     setBusy(false);
     if (!r.ok) {
-      setActionErr(t("admin_notice_v3_action_failed"));
+      toast.error(t("admin_notice_v3_action_failed"));
       return;
     }
     if (after) after();
@@ -160,7 +161,7 @@ export function AdminAppNoticeDetailPage() {
     return <AdminLoadingState ko={ko} label={t("admin_dashboard_loading")} />;
   }
 
-  if (err || !notice) {
+  if (err || !noticeRow) {
     return (
       <div className="mx-auto max-w-4xl space-y-3 p-4">
         {backLink}
@@ -173,23 +174,23 @@ export function AdminAppNoticeDetailPage() {
     );
   }
 
-  const contentType = parseCustomerCenterContentType(notice.content_type, "notice");
+  const contentType = parseCustomerCenterContentType(noticeRow.content_type, "notice");
   const boardLabel = t(APP_NOTICE_BOARD_LABEL_KEY[contentType]);
-  const author = (notice.author_label && notice.author_label.trim()) || t(APP_NOTICE_DEFAULT_AUTHOR_KEY[contentType]);
-  const canonical = buildCustomerCenterBoardDetailPath(contentType, notice.id);
-  const status = resolveAppNoticeAdminStatus(notice);
-  const start = notice.starts_at ?? notice.published_at ?? notice.created_at ?? null;
+  const author = (noticeRow.author_label && noticeRow.author_label.trim()) || t(APP_NOTICE_DEFAULT_AUTHOR_KEY[contentType]);
+  const canonical = buildCustomerCenterBoardDetailPath(contentType, noticeRow.id);
+  const status = resolveAppNoticeAdminStatus(noticeRow);
+  const start = noticeRow.starts_at ?? noticeRow.published_at ?? noticeRow.created_at ?? null;
   const period = `${start ? formatAdminManilaDateTime(start) : "—"} ~ ${
-    notice.ends_at ? formatAdminManilaDateTime(notice.ends_at) : t("admin_notice_v3_period_open")
+    noticeRow.ends_at ? formatAdminManilaDateTime(noticeRow.ends_at) : t("admin_notice_v3_period_open")
   }`;
-  const visible = notice.is_active !== false;
+  const visible = noticeRow.is_active !== false;
   const canWrite = writeAction.allowed;
   const actionDisabled = busy || !canWrite;
   const actionTitle = canWrite ? undefined : (writeAction.reason ?? undefined);
   const campaignHref = `/admin/notifications/create?${new URLSearchParams({
     type: contentType,
     deeplink: canonical,
-    appNoticeId: notice.id,
+    appNoticeId: noticeRow.id,
   }).toString()}`;
 
   const onToggleVisible = async () => {
@@ -197,7 +198,7 @@ export function AdminAppNoticeDetailPage() {
       ko,
       action: visible ? "exposeStop" : "resume",
       title: t(visible ? "admin_notice_v3_confirm_hide_title" : "admin_notice_v3_confirm_show_title"),
-      description: `${notice.title}\n${t(visible ? "admin_notice_v3_confirm_hide_desc" : "admin_notice_v3_confirm_show_desc")}`,
+      description: `${noticeRow.title}\n${t(visible ? "admin_notice_v3_confirm_hide_desc" : "admin_notice_v3_confirm_show_desc")}`,
       confirmLabel: t(visible ? "admin_notice_v3_action_hide" : "admin_notice_v3_action_show"),
     });
     if (c.ok) await runPatch({ is_active: !visible });
@@ -208,7 +209,7 @@ export function AdminAppNoticeDetailPage() {
       ko,
       action: "disable",
       title: t("admin_notice_v3_confirm_archive_title"),
-      description: `${notice.title}\n${t("admin_notice_v3_confirm_archive_desc")}`,
+      description: `${noticeRow.title}\n${t("admin_notice_v3_confirm_archive_desc")}`,
       confirmLabel: t("admin_notice_v3_action_archive"),
     });
     if (c.ok) await runPatch({ archived: true });
@@ -219,9 +220,9 @@ export function AdminAppNoticeDetailPage() {
       ko,
       action: "delete",
       destructive: true,
-      retypeValue: notice.title,
+      retypeValue: noticeRow.title,
       title: t("admin_notice_v3_confirm_delete_title"),
-      description: `${notice.title}\n${t("admin_notice_v3_confirm_delete_desc")}`,
+      description: `${noticeRow.title}\n${t("admin_notice_v3_confirm_delete_desc")}`,
       confirmLabel: adminCta("delete", ko),
     });
     if (c.ok) await runPatch({ soft_delete: true, reason: c.reason ?? "" }, () => router.replace("/admin/app/notices"));
@@ -234,10 +235,13 @@ export function AdminAppNoticeDetailPage() {
       <article className="space-y-4 rounded-ui-rect border border-sam-border bg-sam-surface p-4">
         <header className="space-y-2">
           <p className="text-[12px] font-semibold text-sam-muted">{boardLabel}</p>
-          <h1 className="text-[20px] font-semibold break-words text-sam-fg">{notice.title}</h1>
+          <AdminPageHeader
+            title={noticeRow.title}
+            titleClassName="text-[20px] font-semibold break-words text-sam-fg"
+          />
           <div className="flex flex-wrap items-center gap-2 text-[12px] text-sam-meta">
             <AdminToneBadge tone={STATUS_TONE[status]}>{t(APP_NOTICE_ADMIN_STATUS_LABEL_KEY[status])}</AdminToneBadge>
-            {notice.archived_at ? <span>{t("admin_notice_v3_archived")}</span> : null}
+            {noticeRow.archived_at ? <span>{t("admin_notice_v3_archived")}</span> : null}
             <span>
               {t("admin_notice_v3_col_period")}: {period}
             </span>
@@ -245,17 +249,17 @@ export function AdminAppNoticeDetailPage() {
           <p className="text-[12px] text-sam-meta">
             {[
               author,
-              `${t("admin_cc_meta_views")} ${Number(notice.view_count ?? 0)}`,
-              `${t("admin_cc_meta_comments")} ${Number(notice.comment_count ?? 0)}`,
-              `${t("admin_notice_v3_col_updated")} ${formatAdminManilaDateTime(notice.updated_at ?? notice.created_at ?? null)}`,
+              `${t("admin_cc_meta_views")} ${Number(noticeRow.view_count ?? 0)}`,
+              `${t("admin_cc_meta_comments")} ${Number(noticeRow.comment_count ?? 0)}`,
+              `${t("admin_notice_v3_col_updated")} ${formatAdminManilaDateTime(noticeRow.updated_at ?? noticeRow.created_at ?? null)}`,
             ].join(" · ")}
           </p>
         </header>
 
-        {notice.hero_image_url ? (
+        {noticeRow.hero_image_url ? (
           <div className="relative aspect-[16/9] w-full overflow-hidden rounded-ui-rect border border-sam-border">
             <SamarketThumbnail
-              src={String(notice.hero_image_url)}
+              src={String(noticeRow.hero_image_url)}
               alt=""
               fill
               fetchDisplayPx={800}
@@ -266,22 +270,21 @@ export function AdminAppNoticeDetailPage() {
           </div>
         ) : null}
 
-        <CustomerCenterSafeMarkdownBody body={notice.body || ""} />
+        <CustomerCenterSafeMarkdownBody body={noticeRow.body || ""} />
       </article>
 
-      {actionErr ? <p className="text-[13px] text-sam-danger">{actionErr}</p> : null}
 
       <div className="flex flex-wrap gap-2">
         <AdminActionLink href={campaignHref} variant="primary">
           {t("admin_cc_send_notification")}
         </AdminActionLink>
-        <AdminActionLink href={`/admin/app/notices/${encodeURIComponent(notice.id)}/edit`} variant="secondary">
+        <AdminActionLink href={`/admin/app/notices/${encodeURIComponent(noticeRow.id)}/edit`} variant="secondary">
           {adminCta("edit", ko)}
         </AdminActionLink>
         <AdminActionButton variant="secondary" disabled={actionDisabled} title={actionTitle} onClick={() => void onToggleVisible()}>
           {t(visible ? "admin_notice_v3_action_hide" : "admin_notice_v3_action_show")}
         </AdminActionButton>
-        {!notice.archived_at ? (
+        {!noticeRow.archived_at ? (
           <AdminActionButton variant="secondary" disabled={actionDisabled} title={actionTitle} onClick={() => void onArchive()}>
             {t("admin_notice_v3_action_archive")}
           </AdminActionButton>

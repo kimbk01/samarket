@@ -1,0 +1,53 @@
+"use client";
+
+/**
+ * 어드민 감사 7단계 S6 — 권한이 필요한 쓰기 버튼의 표준 감싸개.
+ * 권한이 없으면 버튼을 **숨기지 않고 끄고**, 이유(「「재무」 권한이 필요합니다.」 — 권한 이름 키 `admin_perm_*`)를
+ * `title` 로 보이고, `showReason` 이면 버튼 옆에 보조 문구로도 쓴다. 눌림은 `useAdminWriteGuard().guard()` 로 한 번 더 막는다.
+ * 판정 기준 = 접근표 `action` 요구 권한(`guardPath`) — 서버 가드와 같은 키.
+ */
+
+import type { ComponentProps } from "react";
+import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+
+export type AdminGuardedButtonProps = ComponentProps<typeof AdminActionButton> & {
+  /** 접근표 경로 — 이 경로의 `action` 요구 권한으로 판정 */
+  guardPath: string;
+  /** 꺼졌을 때 이유를 버튼 옆 보조 문구로도 보인다 (기본: title 만) */
+  showReason?: boolean;
+};
+
+export function AdminGuardedButton({
+  guardPath,
+  showReason = false,
+  disabled,
+  onClick,
+  title,
+  ...rest
+}: AdminGuardedButtonProps) {
+  const writeGuard = useAdminWriteGuard(guardPath);
+  const gp = writeGuard.buttonProps;
+  const button = (
+    <AdminActionButton
+      {...rest}
+      disabled={disabled === true || gp.disabled}
+      title={gp.title ?? title}
+      aria-description={gp["aria-description"]}
+      data-admin-permission-denied={gp["data-admin-permission-denied"]}
+      onClick={(e) => {
+        if (!writeGuard.guard()) return;
+        onClick?.(e);
+      }}
+    />
+  );
+  if (!showReason || !gp.title) return button;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-2">
+      {button}
+      <span className="text-[12px] text-sam-muted" data-admin-permission-reason="1">
+        {gp.title}
+      </span>
+    </span>
+  );
+}

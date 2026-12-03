@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -53,11 +54,12 @@ export function AdminFinanceTransactionDetailView() {
   return (
     <div className="space-y-4" data-admin-finance-tx-detail-page="1">
       <FinanceAdminNav ko={ko} />
-      {loading ? <p className="text-sam-muted">{t("common_loading")}</p> : null}
+      {loading ? <AdminLoadingState ko={ko} /> : null}
       {error ? (
-        <p className="rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft px-3 py-2 text-sam-warning">
-          {t("admin_finance_could_not_load_transaction")}
-        </p>
+        <div className="space-y-2">
+          <p className="sam-text-helper text-sam-muted">{t("admin_finance_could_not_load_transaction")}</p>
+          <AdminErrorState ko={ko} code={error} onRetry={() => void load()} />
+        </div>
       ) : null}
       {tx ? <FinanceTransactionDetail ko={ko} tx={tx} filters={filters} /> : null}
     </div>

@@ -124,7 +124,7 @@ export function AdminUserFalseReportPanel({
           {items.map((it) => (
             <li
               key={`${it.reportKind}:${it.reportId}`}
-              className="flex items-center justify-between gap-2 rounded-lg border border-sam-border bg-white px-3 py-2 text-xs text-sam-fg"
+              className="flex items-center justify-between gap-2 rounded-ui-rect border border-sam-border bg-white px-3 py-2 text-xs text-sam-fg"
             >
               <div className="min-w-0">
                 <p className="font-semibold">

@@ -5,6 +5,7 @@ import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import Link from "next/link";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import {
@@ -433,16 +434,22 @@ export function AdminMemberDetail({
               <span className="mx-1.5 text-sam-meta">›</span>
               <span className="text-sam-fg">{t("admin_users_detail_title")}</span>
             </nav>
-            <AdminActionLink href="/admin/users" variant="secondary">
-              {t("admin_users_lite_back_to_list")}
-            </AdminActionLink>
           </div>
-          <h1 className="text-[20px] font-bold text-sam-fg">{t("admin_users_detail_title")}</h1>
+          <AdminPageHeader
+            titleKey="admin_users_detail_title"
+            actions={{
+              secondary: [
+                <AdminActionLink key="back" href="/admin/users" variant="secondary">
+                  {t("admin_users_lite_back_to_list")}
+                </AdminActionLink>,
+              ],
+            }}
+          />
         </>
       ) : null}
 
       {isReadOnly ? (
-        <div className="rounded-lg border border-sam-info/30 bg-sam-info-soft px-4 py-3 text-sm text-sam-info" role="status">
+        <div className="rounded-ui-rect border border-sam-info/30 bg-sam-info-soft px-4 py-3 text-sm text-sam-info" role="status">
           <span className="font-semibold">{t("admin_users_profile_not_created")}</span>
           <span className="mx-1.5">·</span>
           <span>{t("admin_users_readonly")}</span>

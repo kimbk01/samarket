@@ -15,6 +15,7 @@ import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labe
 import { withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminStoreOrderInterventionPanel } from "@/components/admin/delivery-orders/AdminStoreOrderInterventionPanel";
 import { AdminStoreOrderHistoryPanel } from "@/components/admin/delivery-orders/AdminStoreOrderHistoryPanel";
@@ -602,12 +603,11 @@ function AdminOrderMetaControls({
   const o = detail.order;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(o.adminNote ?? "");
-  const [notice, setNotice] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const toast = useAdminToast();
   useEffect(() => setNote(o.adminNote ?? ""), [o.id, o.adminNote]);
 
   const patch = async (body: Record<string, unknown>, okText: string) => {
     setBusy(true);
-    setNotice(null);
     try {
       const res = await fetch(`/api/admin/store-orders/${encodeURIComponent(o.id)}`, {
         method: "PATCH",
@@ -618,7 +618,7 @@ function AdminOrderMetaControls({
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (res.status === 409 || j.error === "stale_updated_at" || j.error === "expected_updated_at_required") {
-        setNotice({ tone: "error", text: t("admin_r4b_meta_conflict") });
+        toast.error(t("admin_r4b_meta_conflict"));
         await onChanged();
         return;
       }
@@ -627,10 +627,10 @@ function AdminOrderMetaControls({
         throw new Error(adminOperatorErrorMessage(code, ko));
       }
       emitAdminQueueChanged("orders_attention");
-      setNotice({ tone: "ok", text: okText });
+      toast.success(okText);
       await onChanged();
     } catch (e) {
-      setNotice({ tone: "error", text: e instanceof Error ? e.message : adminOperatorErrorMessage("network_error", ko) });
+      toast.error(e instanceof Error ? e.message : adminOperatorErrorMessage("network_error", ko));
     } finally {
       setBusy(false);
     }
@@ -738,14 +738,6 @@ function AdminOrderMetaControls({
       >
         {t("admin_store_orders_save_note")}
       </AdminActionButton>
-      {notice ? (
-        <p
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={`rounded-ui-rect px-3 py-2 sam-text-helper ${notice.tone === "error" ? "bg-sam-danger-soft text-sam-danger" : "bg-sam-success-soft text-sam-success"}`}
-        >
-          {notice.text}
-        </p>
-      ) : null}
     </div>
   );
 }

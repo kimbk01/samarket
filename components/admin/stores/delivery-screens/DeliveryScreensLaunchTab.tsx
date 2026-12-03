@@ -11,6 +11,7 @@
  * 저장 = 최고관리자, 읽은 revision 으로만(409 면 덮어쓰지 않음). 광고 배너·광고 팝업과 별개 저장소.
  */
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -213,7 +214,11 @@ export function DeliveryScreensLaunchTab() {
   const [locale, setLocale] = useState<DeliveryLaunchLocale>("ko");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState<DeliveryLaunchImageKind | null>(null);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const toast = useAdminToast();
+  const showMessage = useCallback(
+    (m: { tone: string; text: string }) => ((m.tone === "ok" || m.tone === "success") ? toast.success : toast.error)(m.text),
+    [toast]
+  );
   /** 이미지 칸마다 결과 — 그 칸 바로 아래에 보여준다 */
   const [uploadNote, setUploadNote] = useState<Partial<Record<DeliveryLaunchImageKind, { tone: "ok" | "error"; text: string }>>>({});
   const [reviewers, setReviewers] = useState<Reviewer[]>([]);
@@ -239,7 +244,6 @@ export function DeliveryScreensLaunchTab() {
   );
 
   const load = useCallback(async () => {
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/delivery-launch", { cache: "no-store" });
       const json = (await res.json()) as LoadResponse;
@@ -307,7 +311,6 @@ export function DeliveryScreensLaunchTab() {
   const save = async () => {
     if (!draft) return;
     setSaving(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/delivery-launch", {
         method: "PUT",
@@ -323,13 +326,13 @@ export function DeliveryScreensLaunchTab() {
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; revision?: number };
       if (!json.ok) {
-        setMessage({ tone: "error", text: errText(json.error) });
+        showMessage({ tone: "error", text: errText(json.error) });
         return;
       }
-      setMessage({ tone: "ok", text: t("admin_dl_saved", { rev: json.revision ?? 0 }) });
+      showMessage({ tone: "ok", text: t("admin_dl_saved", { rev: json.revision ?? 0 }) });
       await load();
     } catch {
-      setMessage({ tone: "error", text: errText("network") });
+      showMessage({ tone: "error", text: errText("network") });
     } finally {
       setSaving(false);
     }
@@ -586,14 +589,6 @@ export function DeliveryScreensLaunchTab() {
           )}
         </section>
 
-        {message ? (
-          <p
-            role="status"
-            className={`rounded-ui-rect px-3 py-2 text-[13px] ${message.tone === "ok" ? "bg-sam-primary-soft text-sam-primary" : "bg-sam-warning-soft text-sam-fg"}`}
-          >
-            {message.text}
-          </p>
-        ) : null}
         <div className="flex flex-wrap justify-end gap-2">
           <AdminActionButton onClick={() => settings && setDraft(draftFrom(settings))} disabled={saving}>
             {t("admin_dl_revert")}

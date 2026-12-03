@@ -1,11 +1,12 @@
+import "@/lib/i18n/admin-catalog";
 import { describe, expect, it } from "vitest";
 import { copyAdminB4Ops1Messages } from "@/lib/i18n/catalog/copy-admin-b4-ops1";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
-  adminContactEmailEmptyReasonKo,
+  adminContactEmailEmptyReason,
   adminMemberLoginAccountCopyValue,
-  adminMemberLoginAccountLabelKo,
+  adminMemberLoginAccountLabel,
   manualLoginIdFromAuthEmail,
   resolveAdminMemberLoginAccount,
 } from "@/lib/admin-users/member-sns-account";
@@ -19,16 +20,16 @@ describe("어드민 회원 로그인 계정 표시 (설계안 ③④)", () => {
       provider: "apple",
       linkedIdentities: [{ provider: "apple", providerUserId: "000899.492e4b98", email: "phlife2424@icloud.com" }],
     });
-    expect(adminMemberLoginAccountLabelKo(shared)).toBe("Apple phlife2424@icloud.com");
+    expect(adminMemberLoginAccountLabel(shared, "ko")).toBe("Apple phlife2424@icloud.com");
     expect(adminMemberLoginAccountCopyValue(shared)).toBe("phlife2424@icloud.com");
 
     const hidden = resolveAdminMemberLoginAccount({
       provider: "apple",
       linkedIdentities: [{ provider: "apple", providerUserId: "001125.5e1ef65b412842028ae4425e15818524.2143", email: null, emailIsPrivateRelay: true }],
     });
-    expect(adminMemberLoginAccountLabelKo(hidden)).toMatch(/^Apple · 이메일 가리기 · 001125/);
+    expect(adminMemberLoginAccountLabel(hidden, "ko")).toMatch(/^Apple · 이메일 가리기 · 001125/);
     expect(adminMemberLoginAccountCopyValue(hidden)).toBe("001125.5e1ef65b412842028ae4425e15818524.2143");
-    expect(adminContactEmailEmptyReasonKo(hidden)).toBe("Apple 이메일 가리기");
+    expect(adminContactEmailEmptyReason(hidden, "ko")).toBe("Apple 이메일 가리기");
   });
 
   it("Kakao — 회원번호, 이메일 동의 시 함께", () => {
@@ -36,9 +37,9 @@ describe("어드민 회원 로그인 계정 표시 (설계안 ③④)", () => {
       provider: "kakao",
       linkedIdentities: [{ provider: "kakao", providerUserId: "5161739615", email: null }],
     });
-    expect(adminMemberLoginAccountLabelKo(k)).toBe("카카오 5161739615");
+    expect(adminMemberLoginAccountLabel(k, "ko")).toBe("카카오 5161739615");
     expect(adminMemberLoginAccountCopyValue(k)).toBe("5161739615");
-    expect(adminContactEmailEmptyReasonKo(k)).toBe("카카오 이메일 미동의");
+    expect(adminContactEmailEmptyReason(k, "ko")).toBe("카카오 이메일 미동의");
   });
 
   it("Google — Gmail", () => {
@@ -46,7 +47,7 @@ describe("어드민 회원 로그인 계정 표시 (설계안 ③④)", () => {
       provider: "google",
       linkedIdentities: [{ provider: "google", providerUserId: "115511222475946257923", email: "alynque46@gmail.com" }],
     });
-    expect(adminMemberLoginAccountLabelKo(g)).toBe("Google alynque46@gmail.com");
+    expect(adminMemberLoginAccountLabel(g, "ko")).toBe("Google alynque46@gmail.com");
   });
 
   it("관리자 생성 — @manual.local 앞부분이 실제 로그인 아이디", () => {
@@ -54,8 +55,8 @@ describe("어드민 회원 로그인 계정 표시 (설계안 ③④)", () => {
     expect(manualLoginIdFromAuthEmail("kakao.1@kakao.native.dibay.internal")).toBeNull();
     const m = resolveAdminMemberLoginAccount({ provider: "email", authLoginEmail: "appreview01@manual.local" });
     expect(m?.provider).toBe("manual");
-    expect(adminMemberLoginAccountLabelKo(m)).toBe("로그인 appreview01");
-    expect(adminContactEmailEmptyReasonKo(m)).toBe("관리자 생성 계정");
+    expect(adminMemberLoginAccountLabel(m, "ko")).toBe("로그인 appreview01");
+    expect(adminContactEmailEmptyReason(m, "ko")).toBe("관리자 생성 계정");
   });
 
   it("일반 이메일 가입은 로그인 계정 줄 없음", () => {

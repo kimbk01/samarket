@@ -62,6 +62,8 @@ import {
   type BrowseSubAdminToggleField,
 } from "@/lib/stores/product/stores-browse-scope-admin-save";
 import { translateBy } from "@/lib/i18n/translate-by";
+import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type PrimaryRow = {
   primarySlug: string;
@@ -109,21 +111,21 @@ type DraftSecondary = BrowseSubAdminDraft;
 
 type PolicyWriteRow = BrowseScopeAdminWriteRow;
 
-const CAT_TABS: Array<{ id: CatTab; labelKo: string; labelEn: string }> = [
-  { id: "basic", labelKo: "기본", labelEn: "Basic" },
-  { id: "shelf", labelKo: "탐색 선반", labelEn: "Discovery shelf" },
-  { id: "ad", labelKo: "광고(네이티브·배너)", labelEn: "Ads (native · banner)" },
-  { id: "coupon", labelKo: "쿠폰 배지 허용", labelEn: "Allow coupon badges" },
-  { id: "exposure", labelKo: "네이티브 광고 간격·최대", labelEn: "Native ad interval · max" },
-  { id: "hours", labelKo: "업종 노출 기간", labelEn: "Category exposure period" },
+const CAT_TABS: Array<{ id: CatTab; labelKey: MessageKey }> = [
+  { id: "basic", labelKey: "admin_s7sa_cat_tab_basic" },
+  { id: "shelf", labelKey: "admin_s7sa_cat_tab_shelf" },
+  { id: "ad", labelKey: "admin_s7sa_cat_tab_ad" },
+  { id: "coupon", labelKey: "admin_s7sa_cat_tab_coupon" },
+  { id: "exposure", labelKey: "admin_s7sa_cat_tab_exposure" },
+  { id: "hours", labelKey: "admin_s7sa_cat_tab_hours" },
 ];
 
 /** CP-01 — 상단 칩 → 하위 탭 (`basic` 칩 문구는 현재 표시명). */
-export const CATEGORY_POLICY_CHIP_TABS: ReadonlyArray<{ tab: CatTab; labelKo: string; labelEn: string }> = [
-  { tab: "basic", labelKo: "기본", labelEn: "Basic" },
-  { tab: "ad", labelKo: "광고 슬롯", labelEn: "Ad slot" },
-  { tab: "coupon", labelKo: "쿠폰 배지", labelEn: "Coupon badge" },
-  { tab: "exposure", labelKo: "노출 간격", labelEn: "Interval" },
+export const CATEGORY_POLICY_CHIP_TABS: ReadonlyArray<{ tab: CatTab; labelKey: MessageKey }> = [
+  { tab: "basic", labelKey: "admin_s7sa_cat_tab_basic" },
+  { tab: "ad", labelKey: "admin_s7sa_cat_chip_ad" },
+  { tab: "coupon", labelKey: "admin_s7sa_cat_chip_coupon" },
+  { tab: "exposure", labelKey: "admin_s7sa_cat_chip_exposure" },
 ];
 
 function asTier(raw: string | null): TierFocus {
@@ -342,8 +344,13 @@ export function AdminStoresCategoryPolicyEditor({
   const canWrite = useAdminRouteAction("/admin/stores-category-policy").allowed;
   const [err, setErr] = useState<string | null>(null);
   const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
-  const [saveMsg, setSaveMsg] = useState<string | null>(null);
-  const [saveErr, setSaveErr] = useState<string | null>(null);
+  const toast = useAdminToast();
+  const saveErrText = (code: string) =>
+    code === "stale_revision"
+      ? translateBy(ko ? "ko" : "en", "admin_another_change_was_saved_first_reload")
+      : code === "selected_source_empty"
+        ? t("admin_stores_browse_discovery_selected_empty")
+        : translateBy(ko ? "ko" : "en", "admin_stores_category_save_fail");
   const [revision, setRevision] = useState<number | null>(null);
   const [previewReloadToken, setPreviewReloadToken] = useState(0);
   const [loadedAt, setLoadedAt] = useState<string | null>(null);
@@ -393,7 +400,6 @@ export function AdminStoresCategoryPolicyEditor({
     setLoading(true);
     setErr(null);
     setErrStatus(undefined);
-    setSaveMsg(null);
     try {
       const qs = selectedPrimary ? `?primary=${encodeURIComponent(selectedPrimary)}` : "";
       const res = await fetch(`/api/admin/stores-category-policy${qs}`, {
@@ -534,8 +540,6 @@ export function AdminStoresCategoryPolicyEditor({
   const onCancel = () => {
     if (baselinePrimary) setDraftPrimary(clonePrimary(baselinePrimary));
     setDraftSubs(cloneSubs(baselineSubs));
-    setSaveMsg(null);
-    setSaveErr(null);
   };
 
   const onSaveAll = async () => {
@@ -543,7 +547,7 @@ export function AdminStoresCategoryPolicyEditor({
     if (!canWrite) return;
     if (!primaryMeta || !draftPrimary || revision == null) return;
     if (!isBrowseShelfSelectedSourceValid(draftPrimary.discoveryShelf)) {
-      setSaveErr("selected_source_empty");
+      toast.error(saveErrText("selected_source_empty"));
       return;
     }
     // 설정 저장 = L1 확인 (§2.8) — 고객 업종 목록 화면에 바로 반영된다.
@@ -558,8 +562,6 @@ export function AdminStoresCategoryPolicyEditor({
     });
     if (!confirmed.ok) return;
     setSaving(true);
-    setSaveMsg(null);
-    setSaveErr(null);
     try {
       const rows: PolicyWriteRow[] = [
         {
@@ -625,17 +627,17 @@ export function AdminStoresCategoryPolicyEditor({
       });
       const json = (await res.json()) as { ok?: boolean; error?: string; revision?: number };
       if (!res.ok || !json.ok) {
-        setSaveErr(json.error === "stale_revision" ? "stale_revision" : (json.error ?? "save_fail"));
+        toast.error(saveErrText(json.error === "stale_revision" ? "stale_revision" : (json.error ?? "save_fail")));
         return;
       }
       if (typeof json.revision === "number") setRevision(json.revision);
       setPreviewReloadToken((n) => n + 1);
       await load();
-      /** load() 가 시작 시 saveMsg 를 비우므로 재조회 뒤에 성공 배너를 띄운다. */
-      setSaveMsg(translateBy(ko ? "ko" : "en", "admin_store_banner_ads_save_ok"));
+      /** 재조회 뒤에 성공 안내를 띄운다. */
+      toast.success(translateBy(ko ? "ko" : "en", "admin_store_banner_ads_save_ok"));
       onSaved?.();
     } catch {
-      setSaveErr("save_fail");
+      toast.error(saveErrText("save_fail"));
     } finally {
       setSaving(false);
     }
@@ -1325,16 +1327,6 @@ export function AdminStoresCategoryPolicyEditor({
           {translateBy(ko ? "ko" : "en", "admin_category_policy_ad_tabs_control_slot")}
         </p>
 
-        {saveMsg ? <p className="rounded-ui-rect bg-sam-success-soft px-3 py-2 text-[13px] font-semibold text-sam-success">{saveMsg}</p> : null}
-        {saveErr ? (
-          <p className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 text-[13px] font-semibold text-sam-danger">
-            {saveErr === "stale_revision"
-              ? translateBy(ko ? "ko" : "en", "admin_another_change_was_saved_first_reload")
-              : saveErr === "selected_source_empty"
-                ? t("admin_stores_browse_discovery_selected_empty")
-              : translateBy(ko ? "ko" : "en", "admin_stores_category_save_fail")}
-          </p>
-        ) : null}
         {err ? (
           <AdminErrorState ko={ko} code={err} httpStatus={errStatus} onRetry={() => void load()} />
         ) : null}
@@ -1457,7 +1449,7 @@ export function AdminStoresCategoryPolicyEditor({
                             data-category-policy-chip={chip.tab}
                             onClick={() => setTab(chip.tab)}
                           >
-                            {chip.tab === "basic" ? previewTitle : ko ? chip.labelKo : chip.labelEn}
+                            {chip.tab === "basic" ? previewTitle : t(chip.labelKey)}
                           </AdminActionButton>
                         ))}
                       </div>
@@ -1475,7 +1467,7 @@ export function AdminStoresCategoryPolicyEditor({
 
                     <div className="px-3 pt-2">
                       <AdminTabs
-                        tabs={CAT_TABS.map((item) => ({ id: item.id, label: ko ? item.labelKo : item.labelEn }))}
+                        tabs={CAT_TABS.map((item) => ({ id: item.id, label: t(item.labelKey) }))}
                         ariaLabel={translateBy(ko ? "ko" : "en", "admin_category_settings")}
                         value={tab}
                         onChange={(id) => setTab(id as CatTab)}

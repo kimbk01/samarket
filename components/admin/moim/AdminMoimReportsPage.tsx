@@ -10,7 +10,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import {
@@ -36,6 +36,7 @@ import {
 } from "@/lib/admin/moim/moim-admin-contract";
 import { MoimAdminGatedLink, MoimAdminNote, MoimAdminPersonCell, MoimAdminTime, useMoimReasonLabel, moimRoleKey } from "@/components/admin/moim/admin-moim-shared";
 import { MoimReportDecisionPanel, type MoimReportDecisionBanner, type MoimReportResultAction } from "@/components/admin/moim/AdminMoimReportDecisionForm";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { adminChatLabel } from "@/lib/admin/status-labels/chat-status-labels";
 
 type MoimRef = { name: string; status: string; platformState: string } | null;
@@ -380,7 +381,15 @@ function ReportDrawer({ reportId, onClose, onChanged }: { reportId: string; onCl
   const { t, language } = useI18n();
   const ko = language !== "en";
   const { label: reasonLabel } = useMoimReasonLabel();
-  const [banner, setBanner] = useState<MoimReportDecisionBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (서랍 자체 배너 없음) · 409·404 는 안내(경고) */
+  const notifyResult = useAdminResultToast(ko);
+  const showDecisionResult = useCallback(
+    (b: MoimReportDecisionBanner) => {
+      if (!b) return;
+      notifyResult(b.ok ? { ok: true, message: b.message, tone: b.tone } : { ok: false, code: "action_failed", message: b.message });
+    },
+    [notifyResult]
+  );
   const { state, reload } = useCommunityAdminJson<DetailResponse>(`/api/admin/moim/reports/${encodeURIComponent(reportId)}`);
   const d = state.status === "ok" ? state.data : null;
   return (
@@ -449,8 +458,7 @@ function ReportDrawer({ reportId, onClose, onChanged }: { reportId: string; onCl
               resultActions: d.resultActions ?? [],
               moimStatus: d.report.moim?.status ?? null,
             }}
-            banner={banner}
-            setBanner={setBanner}
+            setBanner={showDecisionResult}
             onChanged={() => {
               reload();
               onChanged();

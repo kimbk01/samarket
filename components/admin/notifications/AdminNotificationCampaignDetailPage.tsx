@@ -35,6 +35,7 @@ import {
   parseCustomerCenterContentType,
 } from "@/lib/notices/customer-center-content";
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction, useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -625,6 +626,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       <Link href={listHref} className="text-sm text-signature hover:underline">
         ← {t("admin_back_to_list")}
       </Link>
+      <AdminPageHeader titleKey="admin_s7sa_notif_campaign_detail_title" />
 
       {loading && !camp ? (
         <AdminLoadingState ko={lang === "ko"} label={t("common_loading")} />
@@ -697,7 +699,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                 <p className="text-xs text-sam-muted">
                   {safeT("admin_notif_label_title")}
                 </p>
-                <h1 className="text-[16px] font-semibold text-sam-fg">{String(camp.title ?? "")}</h1>
+                <h2 className="text-[16px] font-semibold text-sam-fg">{String(camp.title ?? "")}</h2>
               </div>
               <span className="rounded-ui-rect bg-sam-app px-2 py-1 text-xs text-sam-muted">
                 {campaignStatusLabel(effectiveStatus || String(camp.status ?? ""), lang)}

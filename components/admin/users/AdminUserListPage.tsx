@@ -8,6 +8,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { ADMIN_USERS_LITE_CARD, ADMIN_USERS_LITE_PAGE_BG } from "@/lib/ui/admin-users-lite-styles";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminEmptyState, AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -580,55 +581,12 @@ export function AdminUserListPage() {
         <span>{t(MEMBER_ADMIN_COPY_KEY.member_management)}</span>
       </nav>
 
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold text-sam-fg">{t("admin_menu_users")}</h1>
-          <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-sam-muted">
-            {t(MEMBER_LIST_PAGE_DESCRIPTION_KEY)}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <AdminActionLink
-            href="/admin/users/phone-verification"
-            variant="quiet"
-            data-member-list-phone-otp-ops="1"
-            data-member-cta-variant="tertiary"
-          >
-            {t("admin_users_phone_verification")}
-          </AdminActionLink>
-          <AdminActionLink
-            href="/admin/users/deletion-requests"
-            variant="quiet"
-            data-member-list-deletion-entry="1"
-            data-member-cta-variant="tertiary"
-          >
-            {t(MEMBER_LIST_DELETION_REQUESTS_KEY)}
-            {deletionOpenCount != null && deletionOpenCount > 0 ? ` ${formatAdminNumber(deletionOpenCount)}` : ""}
-          </AdminActionLink>
-          {/* 어드민 감사 4단계 L5: 안내 문구뿐이던 「운영 이력」 화면 대신 회원 전체 조치 기록 = 제재 기록 (같은 users 권한) */}
-          <AdminActionLink
-            href="/admin/reports/log"
-            variant="secondary"
-            data-member-list-ops-entry="1"
-            data-member-cta-variant="secondary"
-          >
-            {t("admin_menu_reports_logs")}
-          </AdminActionLink>
-          <AdminActionButton
-            variant="secondary"
-            onClick={() => void handleListRefresh()}
-            disabled={listRefreshActive || membersLoading}
-            aria-busy={listRefreshActive || undefined}
-            aria-pressed={listRefreshActive}
-            data-member-list-refresh="1"
-            data-member-list-refreshing={listRefreshActive ? "1" : "0"}
-            data-member-cta-variant="secondary"
-            data-cta="refresh"
-          >
-            {listRefreshActive ? <DibaySpinner size="sm" tone="current" decorative /> : null}
-            {adminCta("refresh", ko)}
-          </AdminActionButton>
-          {canManageUsers ? (
+      {/* 어드민 감사 7단계 S1 — 페이지 머리: 주 버튼 회원 등록 · 보조 제재 기록·새로고침. 바로가기 링크(휴대폰 인증·삭제 요청·정리)는 머리 아래 줄 */}
+      <AdminPageHeader
+        titleKey="admin_menu_users"
+        descriptionKey={MEMBER_LIST_PAGE_DESCRIPTION_KEY}
+        actions={{
+          primary: canManageUsers ? (
             <AdminActionButton
               variant="secondary"
               onClick={() => setShowCreateMember(true)}
@@ -637,21 +595,67 @@ export function AdminUserListPage() {
             >
               {t(MEMBER_ADMIN_COPY_KEY.member_register)}
             </AdminActionButton>
-          ) : null}
-          {isMaster ? (
-            <AdminActionButton
-              variant="quiet"
-              onClick={handleCleanup}
-              disabled={cleanupLoading}
-              className="order-last"
-              data-member-list-maintenance="1"
-              data-member-cta-variant="tertiary"
-              title={t("admin_users_clean_up_test_members_r9_od")}
+          ) : null,
+          secondary: [
+            /* 어드민 감사 4단계 L5: 안내 문구뿐이던 「운영 이력」 화면 대신 회원 전체 조치 기록 = 제재 기록 (같은 users 권한) */
+            <AdminActionLink
+              key="reports-log"
+              href="/admin/reports/log"
+              variant="secondary"
+              data-member-list-ops-entry="1"
+              data-member-cta-variant="secondary"
             >
-              {t("admin_users_cleanup_button")}
-            </AdminActionButton>
-          ) : null}
-        </div>
+              {t("admin_menu_reports_logs")}
+            </AdminActionLink>,
+            <AdminActionButton
+              key="refresh"
+              variant="secondary"
+              onClick={() => void handleListRefresh()}
+              disabled={listRefreshActive || membersLoading}
+              aria-busy={listRefreshActive || undefined}
+              aria-pressed={listRefreshActive}
+              data-member-list-refresh="1"
+              data-member-list-refreshing={listRefreshActive ? "1" : "0"}
+              data-member-cta-variant="secondary"
+              data-cta="refresh"
+            >
+              {listRefreshActive ? <DibaySpinner size="sm" tone="current" decorative /> : null}
+              {adminCta("refresh", ko)}
+            </AdminActionButton>,
+          ],
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2" data-member-list-quick-links="1">
+        <AdminActionLink
+          href="/admin/users/phone-verification"
+          variant="quiet"
+          data-member-list-phone-otp-ops="1"
+          data-member-cta-variant="tertiary"
+        >
+          {t("admin_users_phone_verification")}
+        </AdminActionLink>
+        <AdminActionLink
+          href="/admin/users/deletion-requests"
+          variant="quiet"
+          data-member-list-deletion-entry="1"
+          data-member-cta-variant="tertiary"
+        >
+          {t(MEMBER_LIST_DELETION_REQUESTS_KEY)}
+          {deletionOpenCount != null && deletionOpenCount > 0 ? ` ${formatAdminNumber(deletionOpenCount)}` : ""}
+        </AdminActionLink>
+        {isMaster ? (
+          <AdminActionButton
+            variant="quiet"
+            onClick={handleCleanup}
+            disabled={cleanupLoading}
+            className="order-last"
+            data-member-list-maintenance="1"
+            data-member-cta-variant="tertiary"
+            title={t("admin_users_clean_up_test_members_r9_od")}
+          >
+            {t("admin_users_cleanup_button")}
+          </AdminActionButton>
+        ) : null}
       </div>
 
       <AdminResultBanner ko={ko} result={cleanupResult} onClose={() => setCleanupResult(null)} />

@@ -30,11 +30,12 @@ import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminFormSheet } from "@/components/admin/AdminFormSheet";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import { AdminPointAdjustPanel } from "@/components/admin/points/AdminPointAdjustPanel";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import {
@@ -69,7 +70,6 @@ import {
   formatCommunityPoints,
   useCommunityAdminAccess,
   useCommunityAdminJson,
-  type CommunityBannerState,
 } from "@/components/admin/community/members/use-community-admin-data";
 import { restrictionUntilLabel } from "@/components/admin/community/members/AdminCommunityMembersPage";
 import { communityPointTypeLabel } from "@/components/admin/community/points/community-point-labels";
@@ -165,10 +165,10 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
   const access = useCommunityAdminAccess();
   const canModerate = access.allowed("moderation");
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [banner, setBanner] = useState<CommunityBannerState>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(language !== "en");
   const [restriction, setRestriction] = useState<"post" | "comment" | "all">("all");
   const [days, setDays] = useState("7");
-  const [bannerExtra, setBannerExtra] = useState<string[]>([]);
   const pointAction = useAdminRouteAction("/admin/community/points");
   /** 처음 연 탭만 부른다 — 다시 열면 받은 내용 그대로 (요청 예산) */
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set([tab ?? "posts"]));
@@ -191,11 +191,10 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
   const settle = (kind: CommunitySheetSettle, okMessage: string, extra: string[] = []) => {
     setSheet(null);
     reload();
-    setBannerExtra(kind === "done" ? extra : []);
-    if (kind === "done") setBanner({ ok: true, message: okMessage });
+    if (kind === "done") notifyResult({ ok: true, message: okMessage }, extra);
     // 다른 관리자가 먼저 바꿈·대상 없음 = 처리 안 됨 → 성공(초록) 아닌 경고(노랑) (재감사 E4 · 2단계)
-    else if (kind === "stale") setBanner({ ok: true, tone: "warning", message: t("admin_community_post_stale") });
-    else setBanner({ ok: true, tone: "warning", message: t("admin_community_list_gone") });
+    else if (kind === "stale") notifyResult({ ok: true, tone: "warning", message: t("admin_community_post_stale") });
+    else notifyResult({ ok: true, tone: "warning", message: t("admin_community_list_gone") });
   };
 
   const header = (
@@ -248,45 +247,39 @@ export function AdminCommunityMemberDetailPage({ userId }: { userId: string }) {
 
   return (
     <div data-community-member-detail="1" className="space-y-4">
-      {/* 머리 줄: ← 목록 · 이름 · 상태 · 메모 · 알림 보내기 (시안 §4-6) */}
-      <header className="flex flex-wrap items-start justify-between gap-3" data-community-member-head="1">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <AdminActionLink href={backHref} variant="quiet">
-            {t("admin_community_mdetail_back_to_list")}
-          </AdminActionLink>
-          <div className="min-w-0">
-            <h1 className="flex flex-wrap items-center gap-2 sam-text-page-title font-semibold text-sam-fg">
-              {nickname}
-              <CommunityStatusBadge domain="account_status" value={account?.key ?? (s(p?.status) || "active")} />
-            </h1>
-            <p className="mt-1 sam-text-body text-sam-muted">
-              {handle ? `@${handle} · ` : ""}{t("admin_community_mdetail_subtitle")}
-            </p>
-          </div>
+      {/* 머리 줄: ← 목록 · 페이지 머리(회원 상세 · 메모 · 알림 보내기) · 이름 · 상태 (시안 §4-6 · 어드민 감사 7단계 S1) */}
+      <div data-community-member-head="1">
+        <AdminActionLink href={backHref} variant="quiet">
+          {t("admin_community_mdetail_back_to_list")}
+        </AdminActionLink>
+        <AdminPageHeader
+          titleKey="admin_users_detail_title"
+          actions={{
+            secondary: [
+              <AdminActionButton key="memo" variant="secondary" onClick={() => setSheet({ kind: "memo" })} data-community-member-memo-open="1">
+                {t("admin_info_share_scope_i_memo_btn")}
+              </AdminActionButton>,
+              <AdminActionLink
+                key="notify"
+                href={`/admin/community/notifications/new?userIds=${encodeURIComponent(userId)}`}
+                variant="secondary"
+                data-community-member-notify="1"
+              >
+                {t("admin_info_share_scope_i_notify_btn")}
+              </AdminActionLink>,
+            ],
+          }}
+        />
+        <div className="min-w-0">
+          <h2 className="flex flex-wrap items-center gap-2 text-[16px] font-semibold text-sam-fg">
+            {nickname}
+            <CommunityStatusBadge domain="account_status" value={account?.key ?? (s(p?.status) || "active")} />
+          </h2>
+          <p className="mt-1 sam-text-body text-sam-muted">
+            {handle ? `@${handle} · ` : ""}{t("admin_community_mdetail_subtitle")}
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <AdminActionButton variant="secondary" onClick={() => setSheet({ kind: "memo" })} data-community-member-memo-open="1">
-            {t("admin_info_share_scope_i_memo_btn")}
-          </AdminActionButton>
-          <AdminActionLink
-            href={`/admin/community/notifications/new?userIds=${encodeURIComponent(userId)}`}
-            variant="secondary"
-            data-community-member-notify="1"
-          >
-            {t("admin_info_share_scope_i_notify_btn")}
-          </AdminActionLink>
-        </div>
-      </header>
-
-      <AdminResultBanner
-        ko={language !== "en"}
-        result={banner}
-        extra={bannerExtra}
-        onClose={() => {
-          setBanner(null);
-          setBannerExtra([]);
-        }}
-      />
+      </div>
 
       {d.isImportPrincipal ? (
         <p className="rounded-ui-rect border border-[var(--admin-console-accent)] bg-[var(--admin-console-active-bg)] px-3 py-2 text-[13px] text-[var(--admin-console-accent)]">

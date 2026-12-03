@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import Link from "next/link";
@@ -209,12 +210,10 @@ export function AdminDeliveryAdPartnerMembershipsView() {
       <div className="space-y-4 pb-10" data-admin-partner-memberships="design-board">
         <div>
           <p className="text-[12px] text-sam-muted">Delivery › Ads › Partner</p>
-          <h1 className="text-[20px] font-bold text-sam-fg">
-            {safeT("admin_delivery_ads_partner_manage_title")}
-          </h1>
-          <p className="mt-1 text-[13px] text-sam-muted">
-            {safeT("admin_delivery_ads_partner_manage_desc")}
-          </p>
+          <AdminPageHeader
+            titleKey="admin_delivery_ads_partner_manage_title"
+            descriptionKey="admin_delivery_ads_partner_manage_desc"
+          />
         </div>
 
         <AdminDeliveryAdsSectionNav />
@@ -417,14 +416,14 @@ export function AdminDeliveryAdPartnerMembershipsView() {
                         <div className="flex flex-wrap gap-2">
                           {m.status === "PENDING_REVIEW" ? (
                             <>
-                              <AdminActionButton variant="ghost" size="sm"
+                              <AdminActionButton variant="secondary" size="sm"
                                 disabled={busy}
                                 onClick={() => void act("approve", m.id, m.storeName ?? m.storeId)}
                                 data-partner-approve="1"
                               >
                                 {safeT("admin_delivery_ads_partner_approve")}
                               </AdminActionButton>
-                              <AdminActionButton variant="ghost" size="sm"
+                              <AdminActionButton variant="secondary" size="sm"
                                 disabled={busy}
                                 onClick={() => void act("reject", m.id, m.storeName ?? m.storeId)}
                                 data-partner-reject="1"
@@ -434,7 +433,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
                             </>
                           ) : null}
                           {m.status === "ACTIVE" || m.status === "CANCEL_PENDING" ? (
-                            <AdminActionButton variant="ghost" size="sm"
+                            <AdminActionButton variant="secondary" size="sm"
                               disabled={busy}
                               onClick={() => void act("end", m.id, m.storeName ?? m.storeId)}
                               data-partner-end="1"

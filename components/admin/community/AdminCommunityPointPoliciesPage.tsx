@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminOpsCrossLinkBar } from "@/components/admin/AdminOpsCrossLinkBar";
 import { AdminCard } from "@/components/admin/AdminCard";
@@ -181,8 +182,8 @@ export function AdminCommunityPointPoliciesPage() {
           links={[
             {
               href: ARO_IA_001_FINANCE_POINT_POLICIES_PATH,
-              labelKo: "포인트 전체 운영 보기",
-              labelEn: "View all Point ops",
+              labelKo: catalogPair("admin_s7m_point_to_finance").ko,
+              labelEn: catalogPair("admin_s7m_point_to_finance").en,
               dataAttr: "community-point-to-finance",
             },
           ]}

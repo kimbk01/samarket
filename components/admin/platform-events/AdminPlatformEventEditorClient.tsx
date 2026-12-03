@@ -984,7 +984,7 @@ export function AdminPlatformEventEditorClient({
                     >
                       ↓
                     </AdminActionButton>
-                    <AdminActionButton variant="quiet" disabled={busy} onClick={() => removeSection(index)}>
+                    <AdminActionButton variant="secondary" disabled={busy} onClick={() => removeSection(index)}>
                       {safeT("admin_event_editor_section_remove")}
                     </AdminActionButton>
                   </div>

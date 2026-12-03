@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 
 /** Product Trade Admin console chrome — shared visual primitives (not a second nav authority). */
@@ -133,16 +134,14 @@ export function SectionHeader({
   description?: string;
   actions?: React.ReactNode;
 }) {
+  /** 어드민 감사 7단계 S1 — 페이지 머리는 표준 `AdminPageHeader` 하나 (화면이 넘긴 버튼 = 오른쪽 주 버튼 자리). */
   return (
-    <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{title}</h1>
-        {description ? (
-          <p className="mt-1 sam-text-body-secondary text-sam-muted">{description}</p>
-        ) : null}
-      </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
-    </div>
+    <AdminPageHeader
+      title={title}
+      description={description || undefined}
+      descriptionClassName="mt-1 sam-text-body-secondary text-sam-muted"
+      actions={actions ? { primary: actions } : undefined}
+    />
   );
 }
 

@@ -7,6 +7,7 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 
 type ConfirmState = {
@@ -61,12 +62,11 @@ export function AdminPointAdjustPanel({
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const openConfirm = async (op: "credit" | "debit") => {
     if (!actionAllowed) return;
     setError(null);
-    setNotice(null);
     const uid = userId.trim();
     const amt = Math.trunc(Number(amount) || 0);
     if (!uid || amt < 1) {
@@ -186,7 +186,7 @@ export function AdminPointAdjustPanel({
       }
       // P1 — 「완료」는 서버가 원장 행·처리 후 잔액을 돌려준 경우만. 같은 요청 재전송은 추가 반영 없음으로 표시.
       if (json.duplicate === true) {
-        setNotice(
+        toast.info(
           t("admin_points_already_processed_nothing_applied", { ledgerId: formatAdminShortId(String(json.ledgerId ?? "")) })
         );
         onChanged?.();
@@ -207,7 +207,7 @@ export function AdminPointAdjustPanel({
           ? t("admin_points_point_credited_ledger", { amt, ledgerId: formatAdminShortId(json.ledgerId), before, after })
           : t("admin_points_point_reclaimed_ledger", { amt, ledgerId: formatAdminShortId(json.ledgerId), before, after });
       // C15: 회원 알림 결과도 함께 (알림 실패는 지급 결과를 바꾸지 않는다)
-      setNotice(`${done} ${t(json.notified === true ? "admin_points_member_notified" : "admin_points_member_notify_failed")}`);
+      toast.success(`${done} ${t(json.notified === true ? "admin_points_member_notified" : "admin_points_member_notify_failed")}`);
       setAmount("");
       onChanged?.();
     } finally {
@@ -226,11 +226,6 @@ export function AdminPointAdjustPanel({
       {error ? (
         <p role="alert" className="text-[14px] text-sam-danger">
           {error}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="text-[14px] text-sam-success">
-          {notice}
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">

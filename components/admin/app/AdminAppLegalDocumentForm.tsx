@@ -27,6 +27,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-load-failure";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Props = {
   documentId?: string;
@@ -67,7 +68,7 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
   /** 수정 화면 원본 불러오기 실패 — 표준 오류 상태 + [새로고침] (저장 오류와 분리) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [notice, setNotice] = useState("");
+  const toast = useAdminToast();
   const [kind, setKind] = useState<AppLegalKind>(initialKind ?? "terms");
   const [locale, setLocale] = useState<AppLegalLocale>(initialLocale ?? "ko");
   const [title, setTitle] = useState("");
@@ -139,7 +140,6 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
     async (payload: Record<string, unknown>): Promise<SaveResponse | null> => {
       setSaving(true);
       setErr("");
-      setNotice("");
       try {
         const res = await fetch(
           documentId
@@ -178,10 +178,10 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
       const d = json.document;
       setLoaded(d);
       setEffectiveAt(isoToLocalInput(d.effective_at));
-      setNotice(message);
+      toast.success(message);
       void loadAll();
     },
-    [documentId, router, loadAll],
+    [documentId, router, loadAll, toast],
   );
 
   const draftPayload = useCallback(
@@ -371,7 +371,6 @@ export function AdminAppLegalDocumentForm({ documentId, initialKind, initialLoca
       </div>
 
       {err ? <p className="text-sm text-sam-danger">{err}</p> : null}
-      {notice ? <p className="text-sm text-signature">{notice}</p> : null}
 
       {identityLocked ? (
         <p className="text-xs text-sam-meta">

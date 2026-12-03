@@ -16,6 +16,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminTabs, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -135,8 +136,7 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
   const [data, setData] = useState<ListState | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ code: string | null; httpStatus?: number } | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [nonce, setNonce] = useState(0);
 
@@ -244,17 +244,15 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
 
   const act = async (r: ChargeRow, op: "approve" | "reject" | "hold") => {
     if (busyId || !action.allowed) return;
-    setActionError(null);
-    setNotice(null);
     if (r.tab === "point") {
       setBusyId(r.id);
       try {
         const out = await runPointChargeAction({ requestId: r.id, action: op, ko, summary: summaryOf(r), scope: serviceScope });
         if (!out.ok) {
-          if (!out.cancelled) setActionError(resolveAdminApiErrorMessage(out.error, t, "admin_points_err_action_failed"));
+          if (!out.cancelled) toast.error(resolveAdminApiErrorMessage(out.error, t, "admin_points_err_action_failed"));
           return;
         }
-        setNotice(
+        toast.success(
           op === "hold"
             ? t("admin_info_share_ads_charges_done_hold")
             : t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject")
@@ -288,20 +286,20 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
       if (!res.ok || !j.ok) {
         // 다른 관리자가 먼저 처리했으면 안내하고 다시 읽는다
         if (j.error === "not_pending" || j.error === "not_found") {
-          setActionError(t("ads_v4_f_charge_already_done"));
+          toast.error(t("ads_v4_f_charge_already_done"));
           setNonce((n) => n + 1);
           return;
         }
-        setActionError(
+        toast.error(
           resolveAdminApiErrorMessage(j.error ?? (res.status === 403 ? "forbidden" : "action_failed"), t, "admin_points_err_action_failed")
         );
         return;
       }
       emitAdminQueueChanged("cash_charges");
-      setNotice(t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject"));
+      toast.success(t(op === "approve" ? "ads_v4_f_charge_done_approve" : "ads_v4_f_charge_done_reject"));
       setNonce((n) => n + 1);
     } catch {
-      setActionError(resolveAdminApiErrorMessage("network_error", t, "admin_points_err_action_failed"));
+      toast.error(resolveAdminApiErrorMessage("network_error", t, "admin_points_err_action_failed"));
     } finally {
       setBusyId(null);
     }
@@ -351,16 +349,6 @@ function ChargesInner({ pointScope }: { pointScope?: AdsConsoleChargesPointScope
       {!action.allowed && action.reason ? (
         <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
           {t("ads_v4_f_charge_no_permission", { reason: action.reason })}
-        </p>
-      ) : null}
-      {actionError ? (
-        <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
-          {actionError}
-        </p>
-      ) : null}
-      {notice ? (
-        <p role="status" className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[13px] text-sam-fg">
-          {notice}
         </p>
       ) : null}
 

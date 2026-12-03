@@ -121,7 +121,7 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
         <label className="block text-[13px]">
           <span className="mb-1 block text-sam-muted">{t("admin_users_label_nickname")}</span>
           <input
-            className="w-full rounded-md border border-sam-border px-3 py-2"
+            className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
             value={nickname}
             onChange={(e) => setNickname(e.target.value)}
             data-member-profile-field="nickname"
@@ -130,7 +130,7 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
         <label className="block text-[13px]">
           <span className="mb-1 block text-sam-muted">{t("admin_users_label_email")}</span>
           <input
-            className="w-full rounded-md border border-sam-border px-3 py-2"
+            className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -141,7 +141,7 @@ export function EditMemberForm({ user, onClose, onSuccess }: EditMemberFormProps
         <label className="block text-[13px]">
           <span className="mb-1 block text-sam-muted">{t("admin_users_lite_label_phone")}</span>
           <input
-            className="w-full rounded-md border border-sam-border px-3 py-2"
+            className="w-full rounded-ui-rect border border-sam-border px-3 py-2"
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             data-member-profile-field="phone"

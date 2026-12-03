@@ -28,7 +28,6 @@ import {
 import {
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
@@ -53,7 +52,6 @@ import {
   toCommunitySheetResult,
   useCommunityTopicOptions,
   useTopicNameOf,
-  type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
 import {
   CommunityPostBlocksEditor,
@@ -70,6 +68,9 @@ import {
 } from "@/components/admin/community/posts/CommunityPostLocationField";
 import { CommunityPostRichBodyEditor } from "@/components/admin/community/posts/CommunityPostRichBodyEditor";
 import { lguLocationRowIdClient } from "@/lib/neighborhood/lgu-location-row-id.client";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type RunningPromotion = { id: string; userId?: string | null; orderStatus?: string | null; endAt?: string | null };
 
@@ -136,7 +137,6 @@ type Sheet =
   | "hard_delete"
   | null;
 type DetailTab = "edit" | "comments" | "revisions" | "records";
-type DetailBanner = CommunityBanner | { ok: true; message: string; tone: "warning" };
 
 /**
  * 정보 공유 › 광고 (공통) › 광고 목록 범위판 · 상위노출 (설계 v2 §5-1 · B2 · §5-4 「광고 목록(이 글)」)
@@ -194,7 +194,9 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
   const [post, setPost] = useState<PostDetail | null>(null);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [banner, setBanner] = useState<DetailBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tab, setTab] = useState<DetailTab>("edit");
   const [childReload, setChildReload] = useState(0);
@@ -338,26 +340,23 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
       imageRowsWarnRef.current = false;
       if (kind === "done") {
         if (imageRowsWarn) {
-          setBanner({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_image_rows_warning")}` });
+          notifyResult({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_image_rows_warning")}` });
         } else if (reports?.warning) {
-          setBanner({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_e_reports_close_warning")}` });
+          notifyResult({ ok: true, tone: "warning", message: `${okMessage} ${tr("admin_info_share_e_reports_close_warning")}` });
         } else {
-          setBanner({
-            ok: true,
-            message: reports && reports.closed > 0 ? `${okMessage} · ${tr("admin_info_share_e_reports_closed", { n: reports.closed })}` : okMessage,
-          });
+          toast.success(reports && reports.closed > 0 ? `${okMessage} · ${tr("admin_info_share_e_reports_closed", { n: reports.closed })}` : okMessage);
         }
         if (opts.moderated) invalidateCommunityFeedCachesAfterPostModeration(id);
         void load({ keepDraft: false });
       } else if (kind === "stale") {
-        setBanner({ ok: false, code: tr("admin_community_post_stale") });
+        notifyResult({ ok: false, code: tr("admin_community_post_stale") });
         void load({ keepDraft: opts.keepDraft });
       } else {
-        setBanner({ ok: false, code: tr("admin_community_post_gone") });
+        notifyResult({ ok: false, code: tr("admin_community_post_gone") });
         void load();
       }
     },
-    [id, load, tr]
+    [id, load, tr, notifyResult, toast]
   );
 
   const patchPost = useCallback(
@@ -879,15 +878,15 @@ export function AdminCommunityPostDetailPage({ postId }: { postId: string }) {
           {tr("admin_info_share_e_view_in_app")}
         </a>
       </div>
+      <AdminPageHeader titleKey="admin_s7m_post_detail_title" />
       <header className="flex flex-wrap items-start justify-between gap-2">
-        <h1 className="sam-text-page-title min-w-0 font-semibold text-sam-fg [overflow-wrap:anywhere]">{title}</h1>
+        <h2 className="min-w-0 text-[16px] font-semibold text-sam-fg [overflow-wrap:anywhere]">{title}</h2>
         <span className="flex gap-1">
           <CommunityStatusBadge domain="content_status" value={status} ko={ko} />
           {post.is_notice ? <AdminToneBadge tone="progress">{tr("admin_community_posts_badge_notice")}</AdminToneBadge> : null}
           {pinned ? <AdminToneBadge tone="progress">{tr("admin_community_posts_badge_pinned")}</AdminToneBadge> : null}
         </span>
       </header>
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
       <CommunitySummaryCard rows={summaryRows} />
       {actionButtons}
 

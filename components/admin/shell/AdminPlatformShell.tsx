@@ -27,6 +27,7 @@ import { AdminHeaderClock } from "@/components/admin/shell/AdminHeaderClock";
 import { AdminHeaderAccountMenu } from "@/components/admin/shell/AdminHeaderAccountMenu";
 import { AdminHeaderQuickSearch } from "@/components/admin/shell/AdminHeaderQuickSearch";
 import { AdminConfirmHost } from "@/components/admin/ui/AdminConfirmHost";
+import { AdminToastHost } from "@/components/admin/ui/AdminToastHost";
 import { AdminTableCardModeHost } from "@/components/admin/shell/AdminTableCardModeHost";
 import { InAppLinkHost } from "@/components/admin/shell/InAppLinkHost";
 import { TruncatedTitleRevealHost } from "@/components/admin/shell/TruncatedTitleRevealHost";
@@ -455,6 +456,7 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
       </div>
       <GlobalPopupHostLazy />
       <AdminConfirmHost />
+      <AdminToastHost />
       <AdminTableCardModeHost />
       <InAppLinkHost scope="[data-admin]" />
       <TruncatedTitleRevealHost scope="[data-admin]" />

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminListItemButton } from "@/components/admin/ui/AdminListItemButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { DetectResult } from "@/lib/community-operator-import/detect";
 import type { AdapterConfig, BoardKind, SourceEngine } from "@/lib/community-operator-import/types";
@@ -47,7 +49,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
   const [displayName, setDisplayName] = useState("");
   const [policy, setPolicy] = useState<ContentPolicy>("summary_link");
   const [busy, setBusy] = useState<string | null>(null);
-  const [msg, setMsg] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const toast = useAdminToast();
   const [open, setOpen] = useState<string | null>(null);
   const [probeTarget, setProbeTarget] = useState<{
     baseUrl: string;
@@ -59,11 +61,10 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
 
   const run = async <T,>(label: string, fn: () => Promise<T>): Promise<T | null> => {
     setBusy(label);
-    setMsg(null);
     try {
       return await fn();
     } catch (e) {
-      setMsg({ tone: "err", text: importErrorText(e) });
+      toast.error(importErrorText(e));
       return null;
     } finally {
       setBusy(null);
@@ -82,7 +83,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
           .map((b) => b.boardId),
       ),
     );
-    if (r.existingSourceId) setMsg({ tone: "ok", text: tr("admin_community_import_sources_already_registered", { id: r.existingSourceId }) });
+    if (r.existingSourceId) toast.info(tr("admin_community_import_sources_already_registered", { id: r.existingSourceId }));
   };
 
   const doRegister = async () => {
@@ -93,7 +94,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
       }),
     );
     if (!r) return;
-    setMsg({ tone: "ok", text: tr("admin_community_import_sources_register_done", { name: r.source.displayName, verification: r.source.verification, n: r.source.boards.length }) });
+    toast.success(tr("admin_community_import_sources_register_done", { name: r.source.displayName, verification: r.source.verification, n: r.source.boards.length }));
     setDetect(null);
     setUrl("");
     setOpen(r.source.id);
@@ -152,7 +153,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
       call<{ result: { listed: number; inbox: { inserted: number; changed: number } | null } }>("/collect", { body: { sourceId, boardId, pages: 1 } }),
     );
     if (r) {
-      setMsg({ tone: "ok", text: tr("admin_community_import_sources_collect_done", { n: r.result.listed, inserted: r.result.inbox?.inserted ?? 0, changed: r.result.inbox?.changed ?? 0 }) });
+      toast.success(tr("admin_community_import_sources_collect_done", { n: r.result.listed, inserted: r.result.inbox?.inserted ?? 0, changed: r.result.inbox?.changed ?? 0 }));
       onChanged();
       onOpenBoard(sourceId, boardId);
     } else onChanged();
@@ -305,7 +306,6 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
             ) : null}
           </div>
         ) : null}
-        {msg ? <p className={`text-xs break-words ${msg.tone === "err" ? "text-sam-danger" : "text-sam-success"}`}>{msg.text}</p> : null}
       </section>
 
       <section className="space-y-2">
@@ -317,7 +317,8 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
           const collecting = s.boards.filter((b) => b.collectEnabled).length;
           return (
             <div key={s.id} data-testid="import-source-card" data-source-id={s.id} className="rounded-ui-rect border border-sam-border bg-sam-surface">
-              <AdminActionButton variant="quiet" size="sm" data-testid="import-source-toggle" aria-expanded={isOpen} className="w-full h-auto! justify-start! whitespace-normal! font-normal! text-left px-3! py-2.5 flex-wrap gap-2 text-sam-fg" onClick={() => setOpen(isOpen ? null : s.id)}>
+              {/* 펼치기 행(목록 항목) — 변경 동작 버튼이 아니라 목록 항목 버튼 (어드민 감사 7단계 · 2-2) */}
+              <AdminListItemButton data-testid="import-source-toggle" aria-expanded={isOpen} selected={isOpen} className="flex flex-wrap items-center gap-2 px-3! py-2.5 text-sam-fg" onClick={() => setOpen(isOpen ? null : s.id)}>
                 <VerdictBadge v={s.verification} />
                 <span className="font-semibold text-sm">{s.displayName}</span>
                 <span className="text-[12px] text-sam-muted">{s.engine}</span>
@@ -325,7 +326,7 @@ export function ImportSourcesPanel({ sources, topics, onChanged, onOpenBoard }: 
                 <span className="text-[12px] text-sam-muted ml-auto">
                   {tr("admin_community_import_sources_source_stats", { boards: s.boards.length, collecting, checked: fmtDate(s.status.lastCheckedAt) || tr("admin_community_import_sources_none") })}
                 </span>
-              </AdminActionButton>
+              </AdminListItemButton>
               {isOpen ? (
                 <div className="border-t border-sam-border px-3 py-3 space-y-3">
                   <div className="text-[12px] text-sam-muted break-all">

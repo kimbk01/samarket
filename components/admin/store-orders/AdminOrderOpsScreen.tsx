@@ -17,6 +17,7 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
+import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
@@ -656,9 +657,10 @@ export function AdminOrderOpsScreen({
                         variant="quiet"
                         size="sm"
                         onClick={() => modal.openOrder(r.id, "payment")}
-                        className="!h-auto !rounded-full bg-sam-danger-soft !px-2 py-0.5 !text-[12px] !text-sam-danger"
+                        className="!h-auto !px-0"
                       >
-                        {t("admin_store_orders_amount_mismatch_2")}
+                        {/* 금액 불일치 = 상태 배지(결제 상세 열기) — 변경 동작이 아니라 표준 배지로 그린다 */}
+                        <AdminToneBadge tone="danger">{t("admin_store_orders_amount_mismatch_2")}</AdminToneBadge>
                       </AdminActionButton>
                     ) : null}
                     {r.sla_warning_level ? <span className="sam-text-xxs text-sam-warning">{t("admin_store_orders_delayed")}</span> : null}

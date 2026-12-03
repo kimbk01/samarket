@@ -14,7 +14,7 @@ import {
   type DeliveryMetricValue,
 } from "@/lib/admin/metrics/delivery-metrics";
 import { loadDeliveryMetrics } from "@/lib/admin/metrics/load-delivery-metrics";
-import { translate } from "@/lib/i18n/messages";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { formatReliefEndInclusive } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
 import type {
@@ -72,6 +72,11 @@ function toMetrics(
     }));
 }
 
+/** 바로가기 이름 — 문구 원본은 카탈로그 키 하나 (S7 · 어드민 감사 7단계). */
+function entryLabel(key: MessageKey): { labelKo: string; labelEn: string } {
+  return { labelKo: translate("ko", key), labelEn: translate("en", key) };
+}
+
 export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboardModel> {
   const sb = getSupabaseServer();
   const [{ values, sectionErrors, feeReliefActiveNearestEndIso }, recentRes] = await Promise.all([
@@ -97,8 +102,8 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
 
   return {
     domain: "delivery",
-    titleKo: `${B.DIPICK} 대시보드`,
-    titleEn: `${B.DIPICK} dashboard`,
+    titleKo: translate("ko", "admin_s7d_dash_title", { brand: B.DIPICK }),
+    titleEn: translate("en", "admin_s7d_dash_title", { brand: B.DIPICK }),
     descriptionKo: translate("ko", "admin_domain_dashboard_delivery_description"),
     descriptionEn: translate("en", "admin_domain_dashboard_delivery_description"),
     currentState,
@@ -108,57 +113,49 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
     primaryEntries: [
       {
         id: "business",
-        labelKo: "매장 운영",
-        labelEn: "Store operations",
+        ...entryLabel("admin_s7d_dash_entry_business"),
         href: "/admin/business",
         frequency: "FREQUENT",
       },
       {
         id: "store_applications",
-        labelKo: "입점 심사",
-        labelEn: "Store applications",
+        ...entryLabel("admin_s7d_dash_entry_store_applications"),
         href: "/admin/stores",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "orders",
-        labelKo: "주문 목록",
-        labelEn: "Orders",
+        ...entryLabel("admin_s7d_dash_entry_orders"),
         href: "/admin/stores/orders",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "products",
-        labelKo: "메뉴·상품 검수",
-        labelEn: "Menu / product review",
+        ...entryLabel("admin_s7d_dash_entry_products"),
         href: "/admin/store-products",
         frequency: "FREQUENT",
       },
       {
         id: "ops_console",
-        labelKo: "실시간 상황판",
-        labelEn: "Live ops board",
+        ...entryLabel("admin_s7d_dash_entry_ops_console"),
         href: "/admin/ops-console",
         frequency: "FREQUENT",
       },
       {
         id: "delivery_operations_stats",
-        labelKo: "배달 통계",
-        labelEn: "Delivery statistics",
+        ...entryLabel("admin_s7d_dash_entry_delivery_operations_stats"),
         href: "/admin/delivery-operations",
         frequency: "OCCASIONAL",
       },
       {
         id: "home_shelves",
-        labelKo: "DIPICK 화면 구성",
-        labelEn: "DIPICK screens",
+        ...entryLabel("admin_s7d_dash_entry_home_shelves"),
         href: "/admin/delivery-screens",
         frequency: "OCCASIONAL",
       },
       {
         id: "category",
-        labelKo: "1차 업종",
-        labelEn: "Primary industries",
+        ...entryLabel("admin_s7d_dash_entry_category"),
         href: "/admin/stores/application-settings?menu=stores&focus=category",
         frequency: "CONFIGURATION",
       },
@@ -166,51 +163,44 @@ export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboar
     contextEntries: [
       {
         id: "ads",
-        labelKo: "배달 광고",
-        labelEn: "Delivery ads",
+        ...entryLabel("admin_s7d_dash_entry_ads"),
         // 감사 v2 매장-3: 옛 배달 광고 허브(이동 전용) 대신 통합 광고 화면의 배달 범위
         href: "/admin/advertising/ads?domain=delivery",
         frequency: "FREQUENT",
       },
       {
         id: "settlement",
-        labelKo: "수수료 내역·검토",
-        labelEn: "Commission ledger & review",
+        ...entryLabel("admin_s7d_dash_entry_settlement"),
         href: "/admin/store-settlements",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "support",
-        labelKo: "고객지원",
-        labelEn: "Support",
+        ...entryLabel("admin_s7d_dash_entry_support"),
         href: "/admin/support?filter=ACTIONABLE#action-required",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "finance",
-        labelKo: "재무 현황",
-        labelEn: "Finance overview",
+        ...entryLabel("admin_s7d_dash_entry_finance"),
         href: "/admin/finance#action-required",
         frequency: "FREQUENT",
       },
       {
         id: "store_financial_statement",
-        labelKo: "매장 재무 명세서",
-        labelEn: "Store financial statement",
+        ...entryLabel("admin_s7d_dash_entry_store_financial_statement"),
         href: "/admin/finance",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "action_center",
-        labelKo: "전체 처리 대기",
-        labelEn: "All pending work",
+        ...entryLabel("admin_s7d_dash_entry_action_center"),
         href: "/admin#action-center",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "notifications",
-        labelKo: "알림",
-        labelEn: "Notifications",
+        ...entryLabel("admin_s7d_dash_entry_notifications"),
         href: "/admin/notifications",
         frequency: "OCCASIONAL",
       },

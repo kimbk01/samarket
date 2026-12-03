@@ -7,20 +7,11 @@ import type { AdminChatRoom, RoomStatus, AdminRoomType } from "@/lib/types/admin
 export type { RoomStatus, AdminRoomType };
 
 /** 「신고됨」은 방 상태값이 아니라 매칭되는 행이 없어 제외 — 신고 있는 방은 「신고 있음만」 체크박스로. */
-export const ROOM_STATUS_OPTIONS: { value: RoomStatus | ""; label: string }[] = [
-  { value: "", label: "전체 상태" },
-  { value: "active", label: "활성" },
-  { value: "blocked", label: "차단" },
-  { value: "archived", label: "보관" },
-];
-
-export const ROOM_TYPE_OPTIONS: { value: AdminRoomType; label: string }[] = [
-  { value: "", label: "전체 타입" },
-  { value: "item_trade", label: "TRADE 채팅" },
-  { value: "general_chat", label: "일반(레거시)" },
-  { value: "community", label: "커뮤니티" },
-  { value: "group", label: "모임·게시판" },
-  { value: "business", label: "비즈·상점" },
+export const ROOM_STATUS_OPTIONS: { value: RoomStatus | "" }[] = [
+  { value: "" },
+  { value: "active" },
+  { value: "blocked" },
+  { value: "archived" },
 ];
 
 export interface AdminChatFilters {

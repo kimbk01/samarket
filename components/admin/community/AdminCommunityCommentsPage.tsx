@@ -41,7 +41,6 @@ import {
   useCommunityQueryState,
   type CommunityListLoadState,
 } from "@/components/admin/community/kit/CommunityAdminKit";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
@@ -59,7 +58,6 @@ import {
   communityPostErrorText,
   useCommunityTopicOptions,
   useTopicNameOf,
-  type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
 import {
   AdminCommunityCommentDetailSheet,
@@ -67,6 +65,8 @@ import {
   commentModerationKindOf as moderationKindOf,
   type CommunityCommentRow,
 } from "@/components/admin/community/comments/AdminCommunityCommentDetailSheet";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** ids = 고른 댓글 · allResults = 「검색 결과 n건 전체」(서버가 같은 조건으로 다시 셈 · 재감사 14) */
 type Action = { kind: "hide" | "restore" | "delete"; ids: string[]; allResults?: boolean };
@@ -139,7 +139,9 @@ export function AdminCommunityCommentsPage() {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [topicFilterTruncated, setTopicFilterTruncated] = useState(false);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   const [action, setAction] = useState<Action | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const rowRefs = useRef<Record<string, HTMLTableRowElement | null>>({});
@@ -281,10 +283,7 @@ export function AdminCommunityCommentsPage() {
           }
           return { ok: false as const, status: res.status, code: res.code, message: res.status === 409 ? undefined : communityPostErrorText(res.code, language) };
         }
-        setBanner({
-          ok: true,
-          message: [tr("admin_community_comments_bulk_done", { n: 1, label }), ...reportSuffix(res.json)].join(" · "),
-        });
+        toast.success([tr("admin_community_comments_bulk_done", { n: 1, label }), ...reportSuffix(res.json)].join(" · "));
         clearSelection();
         reload();
         return { ok: true as const };
@@ -328,10 +327,7 @@ export function AdminCommunityCommentsPage() {
       const countOf = (code: string) => failed.filter((f) => f.code === code).length;
       const suffix = reportSuffix(res.json as Record<string, unknown>);
       if (failed.length === 0) {
-        setBanner({
-          ok: true,
-          message: [tr("admin_community_comments_bulk_done", { n: okCount, label }), ...suffix].join(" · "),
-        });
+        toast.success([tr("admin_community_comments_bulk_done", { n: okCount, label }), ...suffix].join(" · "));
       } else {
         const parts = [
           countOf("not_found") ? tr("admin_info_share_cmt_fail_not_found", { n: countOf("not_found") }) : "",
@@ -341,7 +337,7 @@ export function AdminCommunityCommentsPage() {
             : "",
           countOf("update_failed") ? tr("admin_info_share_cmt_fail_update", { n: countOf("update_failed") }) : "",
         ].filter(Boolean);
-        setBanner({
+        notifyResult({
           ok: false,
           code: [tr("admin_info_share_cmt_bulk_result", { label, ok: okCount, fail: failed.length }), ...parts, ...suffix].join(" · "),
         });
@@ -350,7 +346,7 @@ export function AdminCommunityCommentsPage() {
       reload();
       return { ok: true as const };
     },
-    [clearSelection, filterQuery, knownRows, language, reload, reportSuffix, total, tr]
+    [clearSelection, filterQuery, knownRows, language, reload, reportSuffix, total, tr, notifyResult, toast]
   );
 
   /** 상세 시트 열기·닫기 — 주소 `?commentId=` 를 replaceState 로 남긴다 (게시글 상세 댓글 탭이 이 주소로 연다) */
@@ -741,7 +737,6 @@ export function AdminCommunityCommentsPage() {
         }
         banner={
           <>
-            <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
             {topicFilterTruncated ? (
               <div className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-warning">
                 {tr("admin_community_topic_filter_truncated")}
@@ -795,7 +790,7 @@ export function AdminCommunityCommentsPage() {
           topicNameOf={topicNameOf}
           returnTo={selfHref}
           onClose={() => setSheetCommentId(null)}
-          onBanner={setBanner}
+          onBanner={notifyResult}
           onChanged={reload}
         />
       ) : null}
@@ -819,7 +814,7 @@ export function AdminCommunityCommentsPage() {
           onClose={() => setAction(null)}
           onSettled={(k) => {
             setAction(null);
-            if (k === "stale") setBanner({ ok: false, code: tr("admin_community_post_stale") });
+            if (k === "stale") notifyResult({ ok: false, code: tr("admin_community_post_stale") });
             reload();
           }}
         />

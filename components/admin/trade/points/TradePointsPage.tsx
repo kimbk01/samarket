@@ -19,8 +19,8 @@ import {
   CommunityTimeCell,
   useCommunityListQuery,
 } from "@/components/admin/community/kit/CommunityAdminKit";
-import { useCommunityAdminJson, type CommunityBannerState } from "@/components/admin/community/members/use-community-admin-data";
-import { AdminResultBanner, AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
+import { useCommunityAdminJson } from "@/components/admin/community/members/use-community-admin-data";
+import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -38,6 +38,7 @@ import {
   tradeErrorText,
   tradeListApiParams,
 } from "@/components/admin/trade/kit/TradeAdminKit";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const LIST_EXTRAS = ["type", "entryType", "userId"] as const;
 
@@ -115,7 +116,7 @@ export function TradePointsPage() {
   const [adjustOpen, setAdjustOpen] = useState(false);
   // FN-01: 지급·회수 = 중앙과 같은 `point` 키 (접근표 /admin/trade/points action) — 서버 가드가 최종 판정
   const adjustAction = useAdminRouteAction("/admin/trade/points");
-  const [banner, setBanner] = useState<CommunityBannerState>(null);
+  const toast = useAdminToast();
   const { type, entryType, userId } = q.query.extras;
 
   const params = tradeListApiParams(q, { defaultPeriod: "30d" });
@@ -141,7 +142,6 @@ export function TradePointsPage() {
       }
       banner={
         <div className="space-y-1">
-          <AdminResultBanner ko result={banner} onClose={() => setBanner(null)} />
           {state.status === "ok" ? (
             <p className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 text-[13px] text-sam-fg">
               {sums
@@ -235,7 +235,7 @@ export function TradePointsPage() {
           onClose={() => setAdjustOpen(false)}
           onDone={(message) => {
             setAdjustOpen(false);
-            setBanner({ ok: true, message });
+            toast.success(message);
             reload();
           }}
         />

@@ -158,7 +158,7 @@ export function AdminUserDetailPage({ userId }: AdminUserDetailPageProps) {
     <div data-member-detail-state="found" data-member-detail-soft-refresh={softRefreshing ? "1" : "0"}>
       {softRefreshing ? (
         <p
-          className="mb-2 rounded-md border border-sam-primary-border bg-sam-primary-soft px-3 py-2 text-[12px] text-sam-primary"
+          className="mb-2 rounded-ui-rect border border-sam-primary-border bg-sam-primary-soft px-3 py-2 text-[12px] text-sam-primary"
           data-member-detail-refreshing="1"
         >
           {t("admin_users_detail_refreshing")}

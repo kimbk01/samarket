@@ -467,15 +467,15 @@ export function AdminChatGroupEditSheet({
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(initial.title);
-  const [notice, setNotice] = useState(initial.notice);
+  const [noticeDraft, setNoticeDraft] = useState(initial.notice);
   const [summary, setSummary] = useState(initial.summary);
-  const changed = title.trim() !== initial.title.trim() || notice.trim() !== initial.notice.trim() || summary.trim() !== initial.summary.trim();
+  const changed = title.trim() !== initial.title.trim() || noticeDraft.trim() !== initial.notice.trim() || summary.trim() !== initial.summary.trim();
   return (
     <AdminChatActionSheet
       title={t("admin_telring_s7_title")}
       rows={[
         { label: t("admin_telring_s7_name"), value: title.trim() || "—" },
-        ...(notice.trim() !== initial.notice.trim() ? [{ label: t("admin_telring_s7_notice"), value: notice.trim() || "—" }] : []),
+        ...(noticeDraft.trim() !== initial.notice.trim() ? [{ label: t("admin_telring_s7_notice"), value: noticeDraft.trim() || "—" }] : []),
         ...(summary.trim() !== initial.summary.trim() ? [{ label: t("admin_telring_s7_summary"), value: summary.trim() || "—" }] : []),
       ]}
       notice={t("admin_telring_s7_hint")}
@@ -486,7 +486,7 @@ export function AdminChatGroupEditSheet({
         adminChatSheetFetch(`/api/admin/community-messenger/rooms/${encodeURIComponent(roomId)}/action`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "edit_group", reason, title, notice, summary, before }),
+          body: JSON.stringify({ action: "edit_group", reason, title, notice: noticeDraft, summary, before }),
         })
       }
       onClose={onClose}
@@ -504,10 +504,10 @@ export function AdminChatGroupEditSheet({
       <label className="block space-y-1 sam-text-helper font-medium text-sam-fg">
         {t("admin_telring_s7_notice")}
         <textarea
-          value={notice}
+          value={noticeDraft}
           maxLength={1000}
           rows={3}
-          onChange={(e) => setNotice(e.target.value)}
+          onChange={(e) => setNoticeDraft(e.target.value)}
           className="w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-2 text-[16px] text-sam-fg"
         />
       </label>

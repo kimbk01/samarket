@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -29,7 +30,7 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
   const [userId, setUserId] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -62,7 +63,6 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
   const submit = async (targetUserId: string, active: boolean, targetNote: string) => {
     if (busy) return;
     setBusy(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/apple-iap/sandbox-accounts", {
         method: "POST",
@@ -72,10 +72,10 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || j.ok !== true) {
-        setMessage(t("apple_iap_admin_action_failed", { error: String(j.error ?? res.status) }));
+        toast.error(t("apple_iap_admin_action_failed", { error: String(j.error ?? res.status) }));
         return;
       }
-      setMessage(t("apple_iap_admin_action_done"));
+      toast.success(t("apple_iap_admin_action_done"));
       if (active) {
         setUserId("");
         setNote("");
@@ -118,7 +118,6 @@ export function AppleIapSandboxAccountsPanel({ ko }: { ko: boolean }) {
           {t("apple_iap_admin_sandbox_add")}
         </AdminActionButton>
       </div>
-      {message ? <p className="sam-text-body-secondary text-sam-fg">{message}</p> : null}
       {loading ? (
         <AdminLoadingState ko={ko} />
       ) : error ? (

@@ -59,6 +59,7 @@ import { useCommunityAdminJson } from "@/components/admin/community/members/use-
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge, AdminUnavailableChip, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Member = { id: string; label: string; withdrawn: boolean };
 type DealRow = {
@@ -137,7 +138,7 @@ export function AdminTradeFlowPage() {
   const dateField = sp.get("dateField") === "created" ? "created" : "completed";
   const deep = useMemo(() => parseAdminTradeFlowDeepLink(sp), [sp]);
   const [logPage, setLogPage] = useState<LogPage>({ page: 1, size: ADMIN_LIST_QUERY_DEFAULT_SIZE });
-  const [actionErr, setActionErr] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const apiUrl = useMemo(() => {
@@ -198,7 +199,6 @@ export function AdminTradeFlowPage() {
       if (!confirmed.ok) return;
       const tag = kind === "confirm" ? "trade-flow:confirm-buyer" : "trade-flow:revert";
       setBusyId(row.id);
-      setActionErr(null);
       logAdminMutation(tag, "start", { roomId: row.id });
       try {
         const res = await fetch(`/api/admin/trade-flow/${kind === "confirm" ? "confirm-buyer" : "revert"}`, {
@@ -210,7 +210,7 @@ export function AdminTradeFlowPage() {
         if (!res.ok || !json.ok) {
           logAdminMutation(tag, "fail", { roomId: row.id, status: res.status });
           const code = typeof json?.error === "string" ? json.error : "";
-          setActionErr(
+          toast.error(
             TRADE_DEAL_ACTION_ERROR_KEYS[code]
               ? t(TRADE_DEAL_ACTION_ERROR_KEYS[code])
               : resolveAdminHttpErrorMessage(
@@ -226,13 +226,13 @@ export function AdminTradeFlowPage() {
         reload();
       } catch {
         logAdminMutation(tag, "fail", { roomId: row.id });
-        setActionErr(t("common_network_error"));
+        toast.error(t("common_network_error"));
       } finally {
         setBusyId(null);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps -- memberLabel 는 t 에만 의존
-    [ko, reload, t]
+    [ko, reload, t, toast]
   );
 
   const counts = data?.counts ?? {};
@@ -333,11 +333,6 @@ export function AdminTradeFlowPage() {
               <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-body-secondary text-sam-fg">
                 {t("admin_trade_v2_g_post_match_capped")}
               </p>
-            ) : null}
-            {actionErr ? (
-              <div role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 sam-text-body text-sam-fg">
-                {actionErr}
-              </div>
             ) : null}
           </>
         }

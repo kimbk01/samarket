@@ -336,7 +336,7 @@ export function AdminChatDetailPage({ roomId }: AdminChatDetailPageProps) {
       }
 
       const [roomFromDb, messagesFromDb, reports] = await Promise.all([
-        getAdminChatRoomByIdFromDb(roomId),
+        getAdminChatRoomByIdFromDb(roomId, language),
         getAdminMessagesFromDb(roomId),
         getReportsByRoomIdFromDb(roomId),
       ]);
@@ -374,7 +374,7 @@ export function AdminChatDetailPage({ roomId }: AdminChatDetailPageProps) {
       if (!cancelled) setLoading(false);
     });
     return () => { cancelled = true; };
-  }, [roomId, refresh]);
+  }, [roomId, refresh, language]);
 
   if (loading) {
     return (
