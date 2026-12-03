@@ -1499,12 +1499,12 @@
 /*
  * 관리자 폭 3단 사이드 메뉴 (설계 docs/audit/admin-owner-viewport-gate-audit-2026-11-28.md §4-2,
  * 단 기준 `lib/admin/layout/admin-window-class.ts` 와 같은 숫자 — 방향은 보지 않는다).
- * 경계는 599.98·1023.98 — Tailwind `max-[600px]`·`min-[1024px]`(폭 < N · ≥ N)와 소수점 폭(화면 배율 125% 등)까지 같게.
- * - C (< 600)      : 머리글 아래 덮개 메뉴. ☰ 로 연다. 폭 = 화면 − 3rem (최대 20rem).
- * - M (600~1023)   : 접힌 막대(5rem)가 본문 옆 자리를 지키고, ☰ 로 펼치면 16rem 으로 본문 위에 덮는다.
- * - E (≥ 1024)     : 지금 그대로(사용자가 펼침/접힘).
+ * 경계는 1023.98 — Tailwind `min-[1024px]`(폭 ≥ 1024)와 소수점 폭(화면 배율 125% 등)까지 같게.
+ * - C·M (< 1024)   : 머리글 아래 덮개 메뉴(글자 전체). ☰ 로 연다. 폭 = 화면 − 3rem (최대 20rem).
+ *   예전 M 의 접힌 막대(5rem)는 아이콘 없이 글자만 「운…」「포…」로 잘려 쓸 수 없었다 — Owner 「권장안 진행」 2026-12-03.
+ * - E (≥ 1024)     : 펼침 16rem · 접으면 메뉴를 완전히 숨김(머리글 사이드 버튼으로 다시 펼침).
  */
-@media (max-width: 599.98px) {
+@media (max-width: 1023.98px) {
   [data-admin] .admin-platform-shell__sidebar-slot {
     width: 0;
     min-width: 0;
@@ -1526,39 +1526,20 @@
   [data-admin] .admin-sidebar--open {
     transform: translateX(0);
     visibility: visible;
+    box-shadow: 4px 0 16px rgb(0 0 0 / 0.18);
   }
 
-  /* 펼침 클래스(16rem)보다 뒤·더 구체적으로 — 휴대폰 폭에 맞춘 덮개 폭 */
+  /* 펼침 클래스(16rem)보다 뒤·더 구체적으로 — 좁은 폭에 맞춘 덮개 폭 */
   [data-admin] .admin-sidebar.admin-workspace-sidebar {
     width: min(20rem, calc(100vw - 3rem));
     min-width: 0;
   }
 }
 
-@media (min-width: 600px) and (max-width: 1023.98px) {
-  [data-admin] .admin-platform-shell__sidebar-slot {
-    width: 5rem;
-    min-width: 5rem;
-  }
-
-  /* 화면 단 판정 전 첫 그림(서버 기준 PC)에서도 접힌 폭 — 펼친 16rem 이 5rem 자리 밖으로 넘치지 않게 */
-  [data-admin] .admin-sidebar.admin-workspace-sidebar:not(.admin-sidebar--open) {
-    width: 5rem;
-    min-width: 5rem;
-    overflow: hidden;
-  }
-
-  [data-admin] .admin-sidebar--open {
-    position: fixed;
-    top: var(--admin-shell-header-height, 3.5rem);
-    bottom: 0;
-    left: 0;
-    z-index: 50;
-    width: 16rem;
-    min-width: 16rem;
-    max-height: none;
-    height: auto;
-    box-shadow: 4px 0 16px rgb(0 0 0 / 0.18);
+/* E 에서 접음 = 메뉴 숨김 (막대 없음) */
+@media (min-width: 1024px) {
+  [data-admin] .admin-sidebar.admin-workspace-sidebar--hidden {
+    display: none;
   }
 }
 
@@ -1721,44 +1702,9 @@
   min-width: 16rem;
 }
 
-[data-admin] .admin-workspace-sidebar--compact {
-  width: 5rem;
-  min-width: 5rem;
-}
-
 [data-admin] .admin-platform-shell__right-menu {
   width: 13.5rem;
   min-width: 13.5rem;
-}
-
-[data-admin] .admin-workspace-sidebar--compact .admin-sidebar__nav {
-  padding-inline: 0.25rem;
-}
-
-/*
- * 좁은 사이드바(80px, 1024–1279 기본) — 운영 화면 확인(2026-10-30)에서 섹션 들여쓰기 때문에 항목 글자가 1자만 남고
- * 섹션 제목이 한 글자씩 세로로 줄바꿈되던 문제. 좁은 모드에서는 들여쓰기·가이드선을 빼고 한 줄 말줄임으로 둔다.
- */
-[data-admin] .admin-workspace-sidebar--compact .admin-sidebar__group-items {
-  margin-left: 0;
-  border-left-width: 0;
-  padding-left: 0;
-}
-
-[data-admin] .admin-workspace-sidebar--compact .admin-sidebar__group-title {
-  padding-left: 0.375rem;
-  padding-right: 0.25rem;
-}
-
-[data-admin] .admin-workspace-sidebar--compact .admin-sidebar__group-title > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-admin] .admin-workspace-sidebar--compact .admin-sidebar__nav a {
-  padding-left: 0.375rem;
-  padding-right: 0.375rem;
 }
 
 [data-admin] .admin-workspace-nav__tab--active {
