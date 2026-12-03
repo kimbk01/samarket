@@ -7,7 +7,11 @@ import { describe, expect, it, vi } from "vitest";
 import { moimRpcResultFromTickJson, moimCronTick } from "@/lib/moim/server/moim-rpc.server";
 import { runAdminNotificationDeliveryWorker } from "@/lib/admin/notifications/admin-notification-service";
 import { runAdminNotificationCronTick } from "@/lib/admin/notifications/admin-notification-cron-tick";
-import { runNotificationCampaignsCronTick, runStoreOrdersSlaScanTick } from "@/lib/cron/cron-due-ticks.server";
+import {
+  runDeliveryAlertSyncTick,
+  runNotificationCampaignsCronTick,
+  runStoreOrdersSlaScanTick,
+} from "@/lib/cron/cron-due-ticks.server";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
@@ -107,6 +111,51 @@ describe("3번 관리자 알림 — admin_notification_cron_tick", () => {
   });
 });
 
+describe("배달 경고 동기화 tick (2026-12-03 A안)", () => {
+  it("성공 · 자동 조치 오류만 · 동기화 실패 · 함수 없음(null)", async () => {
+    const rpc = vi.fn(async () => ({ data: { ok: true, v: 1, heartbeat_error: null, auto_action_error: null }, error: null }));
+    expect(await runDeliveryAlertSyncTick({ rpc } as never)).toEqual({ ok: true, heartbeatError: null, autoActionError: null });
+    expect(rpc).toHaveBeenCalledWith("delivery_alert_sync_tick", {});
+    const auto = { rpc: async () => ({ data: { ok: true, v: 1, heartbeat_error: null, auto_action_error: "x" }, error: null }) } as never;
+    expect(await runDeliveryAlertSyncTick(auto)).toEqual({ ok: true, heartbeatError: null, autoActionError: "x" });
+    const bad = { rpc: async () => ({ data: { ok: false, v: 1, error: "boom" }, error: null }) } as never;
+    expect(await runDeliveryAlertSyncTick(bad)).toEqual({ ok: false, error: "boom" });
+    const none = { rpc: async () => ({ data: null, error: { message: "missing" } }) } as never;
+    expect(await runDeliveryAlertSyncTick(none)).toBeNull();
+  });
+
+  it("마이그레이션: pg_cron 원래 순서 · 성공 단계만 기록 · 동기화 실패면 자동 조치 안 함 · service_role 만", () => {
+    const sql = read("supabase/migrations/20271203130000_delivery_alert_sync_tick.sql");
+    const body = sql.slice(sql.indexOf("as $$"));
+    const iSync = body.indexOf("perform public.sync_delivery_operation_alert_events()");
+    const iHbSync = body.indexOf("touch_delivery_operation_job_heartbeat('alert_sync'");
+    const iRun = body.indexOf("perform public.run_delivery_operation_alert_auto_actions()");
+    const iHbRun = body.indexOf("touch_delivery_operation_job_heartbeat('auto_action_runner'");
+    expect(iSync).toBeGreaterThan(0);
+    expect(iSync).toBeLessThan(iHbSync);
+    expect(iHbSync).toBeLessThan(iRun);
+    expect(iRun).toBeLessThan(iHbRun);
+    expect(body.slice(iSync, iHbSync)).toContain("return jsonb_build_object('ok', false");
+    expect(sql).toContain("security invoker");
+    expect(sql).toContain("revoke all on function public.delivery_alert_sync_tick() from public, anon, authenticated;");
+    expect(sql).toContain("grant execute on function public.delivery_alert_sync_tick() to service_role;");
+    expect(sql).not.toMatch(/cron\.schedule|scan_store_order_sla_warnings/);
+  });
+});
+
+describe("경고 동기화 함수 FROM 절 오류 수정 (2026-12-03)", () => {
+  it("갱신 대상 e 를 FROM 안 JOIN ON 에서 참조하지 않는다 · 5곳은 WHERE 로 · 권한 그대로", () => {
+    const sql = read("supabase/migrations/20271203125000_delivery_alert_sync_from_clause_fix.sql");
+    const body = sql.slice(sql.indexOf("as $$"));
+    expect(body).not.toMatch(/join public\.store_orders so on so\.id = e\.order_id/);
+    expect(body.match(/from public\.delivery_operation_alert_rules ru, public\.store_orders so/g)?.length).toBe(5);
+    expect(body.match(/where e\.rule_id = ru\.id\n    and so\.id = e\.order_id/g)?.length).toBe(5);
+    expect(sql).toContain("security definer");
+    expect(sql).toContain("grant execute on function public.sync_delivery_operation_alert_events() to service_role;");
+    expect(sql).toContain("revoke all on function public.sync_delivery_operation_alert_events() from public, anon, authenticated;");
+  });
+});
+
 describe("4번 SLA·캠페인 tick", () => {
   it("SLA: 성공 · 검사 실패 · 함수 없음(null)", async () => {
     const ok = { rpc: async () => ({ data: { ok: true, v: 1, heartbeat_error: null }, error: null }) } as never;
@@ -146,6 +195,7 @@ describe("4번 SLA·캠페인 tick", () => {
       "supabase/migrations/20271119242000_admin_notification_cron_tick.sql",
       "supabase/migrations/20271119243000_store_orders_sla_scan_tick.sql",
       "supabase/migrations/20271119244000_notification_campaigns_cron_tick.sql",
+      "supabase/migrations/20271203130000_delivery_alert_sync_tick.sql",
     ]) {
       const sql = read(f);
       expect(sql).not.toMatch(/push_handoff|call_session|accept_timeout|accept_reminder/i);

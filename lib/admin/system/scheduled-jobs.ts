@@ -28,6 +28,7 @@ export const ADMIN_SCHEDULED_JOB_NAME_KEYS: Readonly<Record<string, MessageKey>>
   "/api/cron/store-orders-auto-complete": "admin_runtime_cron_name_orders_auto_complete",
   "/api/cron/store-orders-minute-tick": "admin_runtime_cron_name_orders_minute",
   "/api/cron/store-orders-sla-scan": "admin_runtime_cron_name_orders_sla",
+  "/api/cron/delivery-alert-sync": "admin_runtime_cron_name_delivery_alert_sync",
   "/api/cron/store-product-images-orphan-gc": "admin_runtime_cron_name_product_images_gc",
   "/api/cron/community-post-images-gc": "admin_runtime_cron_name_post_images_gc",
   "/api/cron/messenger-video-orphan-gc": "admin_runtime_cron_name_messenger_video_gc",

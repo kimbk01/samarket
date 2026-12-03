@@ -102,6 +102,10 @@
       "schedule": "*/5 * * * *"
     },
     {
+      "path": "/api/cron/delivery-alert-sync",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/store-product-images-orphan-gc",
       "schedule": "30 19 * * *"
     },
