@@ -20,6 +20,8 @@ import {
   rememberTradeLguDisplayLabel,
 } from "@/lib/trade/location/trade-location-scope";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/lib/addresses/addresses-updated-event";
+import { getSyncViewerUserIdForClient } from "@/lib/auth/get-current-user";
+import { resolveTradeUnsetPreview } from "@/lib/trade/location/trade-unset-preview";
 import { TradeBrowseLocationSheet } from "@/components/trade/location/TradeBrowseLocationSheet";
 import {
   TRADE_LOCATION_SHEET_OPEN_EVENT,
@@ -105,6 +107,20 @@ export function TradeHeaderLocationPinButton({
   const committedScope = parseTradeLocationScopeFromSearchParams(searchParams);
   const isFiltered = committedScope.mode === "city";
   const locationUnset = committedScope.mode === "unset";
+  /**
+   * PR C (설계 resume-network-recovery-2026-12-03 §5-2 D8): 동네 확인 중이면 이 기기에 남은 마지막 확정 동네 이름을 「…」 대신 보인다.
+   * 첫 렌더는 「…」 그대로(서버 HTML 과 같게), 마운트 뒤 읽는다. 확정되면 원래 경로(URL 동네 이름)로 바뀐다.
+   */
+  const [unsetSavedLabel, setUnsetSavedLabel] = useState<string | null>(null);
+  const searchKeyForPreview = searchParams.toString();
+  useEffect(() => {
+    // 목록 미리 보기와 같은 규칙(마켓 목록 화면 · 기기 저장 목록 있음)일 때만 — 목록은 스피너인데 제목만 동네가 보이지 않게
+    setUnsetSavedLabel(
+      locationUnset && pathname === "/market"
+        ? resolveTradeUnsetPreview({ pathname, search: searchKeyForPreview, currentUserId: getSyncViewerUserIdForClient() })?.label ?? null
+        : null
+    );
+  }, [locationUnset, pathname, searchKeyForPreview]);
 
   useEffect(() => {
     if (committedScope.mode !== "city") {
@@ -244,7 +260,7 @@ export function TradeHeaderLocationPinButton({
   if (placement === "title") {
     /** 시·군을 골랐으면 그 이름(반경이 있으면 「Pasay 5km」), 전체면 「전체」, 아직 확인 중이면 「…」(긴 안내 문구는 제목 자리에 넣지 않음) */
     const titleLabel = locationUnset
-      ? "…"
+      ? unsetSavedLabel ?? "…"
       : hintParts.place
       ? committedScope.mode === "city" && committedScope.radiusKm != null
         ? `${hintParts.place} ${hintParts.suffix}`
