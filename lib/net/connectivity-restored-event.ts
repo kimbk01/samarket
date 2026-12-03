@@ -7,7 +7,8 @@
  * 보내는 곳:
  * - `lib/net/network-health.client.ts` — 안내 띠 상태가 문제 → 정상으로 바뀔 때(`health_ok`), 기기 `online` 뒤
  *   DIBAY 확인 요청이 성공했을 때(`online_verified`). `online` 이벤트만으로는 보내지 않는다(실제 인터넷 전에 옴).
- * - 네이티브(다음 일괄 빌드 D9) — Android `NetworkCallback` 인터넷 확인 · iOS `NWPathMonitor` 경로 복귀(`native`)
+ * - 네이티브(D9)는 이 이벤트를 직접 보내지 않는다 — `dibay:native-network-available` 을 보내고 `network-health` 가
+ *   DIBAY 확인 요청으로 확인한 뒤 이 이벤트(`online_verified`·`health_ok`)를 낸다.
  */
 export const CONNECTIVITY_RESTORED_EVENT = "dibay:connectivity-restored";
 
