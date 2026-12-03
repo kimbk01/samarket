@@ -97,7 +97,7 @@ function AdminToastRow({ item, dismissLabel }: { item: AdminToastItem; dismissLa
       data-admin-toast={item.kind}
       className={`pointer-events-auto flex w-full items-start gap-2 rounded-ui-rect border border-l-4 border-sam-border bg-sam-surface px-3 py-2.5 text-[14px] leading-5 text-sam-fg shadow-sam-elevated ${TONE_CLASS[item.kind]}`}
     >
-      <span className="min-w-0 flex-1 break-words">{item.message}</span>
+      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{item.message}</span>
       <button
         type="button"
         aria-label={dismissLabel}

@@ -533,10 +533,10 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
       setWarnings(warningsOf(t, json));
       if (opts.closeEdit) setEditing(false);
     } else if (kind === "stale") {
-      toast.error(t("admin_trade_pd_stale"));
+      toast.info(t("admin_trade_pd_stale"));
       setEditing(false);
     } else {
-      toast.error(t("admin_trade_pd_gone"));
+      toast.info(t("admin_trade_pd_gone"));
     }
     reload();
   };

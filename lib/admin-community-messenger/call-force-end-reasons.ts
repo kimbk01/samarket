@@ -1,19 +1,10 @@
-import { translate, type MessageKey } from "@/lib/i18n/messages";
-
-/**
- * 통화 강제 종료 사유 — `label` 은 감사 기록(after_json.reasonLabel)에 남는 한국어 값 그대로(카탈로그 ko 값).
- * 화면 문구는 `labelKey` 로 언어별 표시 (회원 묶음 `admin-member-shared.ts` 키라 모듈 로드 시점에도 등록되어 있다).
- */
-const reason = <C extends string>(code: C, labelKey: MessageKey) =>
-  ({ code, labelKey, label: translate("ko", labelKey) }) as const;
-
 export const COMMUNITY_MESSENGER_CALL_FORCE_END_REASONS = [
-  reason("policy_violation", "admin_cm_force_end_reason_policy_violation"),
-  reason("abuse_report", "admin_cm_force_end_reason_abuse_report"),
-  reason("spam_or_ad", "admin_cm_force_end_reason_spam_or_ad"),
-  reason("safety_risk", "admin_cm_force_end_reason_safety_risk"),
-  reason("user_request", "admin_cm_force_end_reason_user_request"),
-  reason("other", "admin_cm_force_end_reason_other"),
+  { code: "policy_violation", label: "운영 정책 위반" },
+  { code: "abuse_report", label: "신고 누적/악용 의심" },
+  { code: "spam_or_ad", label: "스팸/광고성 통화" },
+  { code: "safety_risk", label: "안전 위험 대응" },
+  { code: "user_request", label: "이용자 요청 처리" },
+  { code: "other", label: "기타 운영 판단" },
 ] as const;
 
 export type CommunityMessengerCallForceEndReasonCode =
@@ -26,5 +17,5 @@ export function isCommunityMessengerCallForceEndReasonCode(
 }
 
 export function getCommunityMessengerCallForceEndReasonLabel(value: unknown): string {
-  return COMMUNITY_MESSENGER_CALL_FORCE_END_REASONS.find((item) => item.code === value)?.label ?? translate("ko", "admin_cm_force_end_reason_unknown");
+  return COMMUNITY_MESSENGER_CALL_FORCE_END_REASONS.find((item) => item.code === value)?.label ?? "사유 미확인";
 }

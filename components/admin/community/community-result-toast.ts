@@ -5,7 +5,7 @@
  * 화면이 들고 있던 결과 state(`banner`·`notice`·`msg`) 대신 이 함수를 부른다. 값 모양은 기존 배너 그대로 받는다:
  *  - `AdminResultBanner` 모양 `{ ok: true, message, tone?: "warning" }` / `{ ok: false, code, message? }`
  *  - 신고·제한 화면 모양 `{ tone: "success" | "warning" | "error", text, extra? }`
- * 색 규칙: 성공 = 초록(3초), 경고(처리 안 됨·부분 경고) = 안내(3초), 실패 = 빨강(닫을 때까지).
+ * 색 규칙: 성공 = 초록(3초), 경고(처리 안 됨) = 안내(3초) · 실패 사유가 붙은 부분 실패 = 닫을 때까지, 실패 = 빨강(닫을 때까지).
  * 실패 문구는 기존 배너와 같다 — 화면이 준 `message`, 없으면 `adminOperatorErrorMessage(code)`.
  */
 import { useCallback } from "react";
@@ -31,9 +31,11 @@ export function useAdminResultToast(ko: boolean): (result: AdminResultLike, extr
     (result: AdminResultLike, extra?: readonly string[]) => {
       if (!result) return;
       if ("tone" in result && "text" in result) {
-        const text = withExtra(result.text, [...(result.extra ?? []), ...(extra ?? [])]);
+        const lines = [...(result.extra ?? []), ...(extra ?? [])].filter(Boolean);
+        const text = withExtra(result.text, lines);
         if (result.tone === "error") toast.error(text);
-        else if (result.tone === "warning") toast.info(text);
+        // 7단계 재감사: 실패 사유 줄이 붙은 경고(부분 실패)는 읽을 시간이 필요해 닫을 때까지 남긴다
+        else if (result.tone === "warning") (lines.length ? toast.error : toast.info)(text);
         else toast.success(text);
         return;
       }

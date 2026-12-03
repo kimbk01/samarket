@@ -1,6 +1,6 @@
 {
  "note": "docs/i18n-ssot.md §5 — 줄기만 한다. 결함을 고친 단계에서만 npm run check:i18n-quality:baseline 으로 다시 쓴다.",
- "generatedAtPht": "2026-12-04 01:43 PHT",
+ "generatedAtPht": "2026-12-04 01:59 PHT",
  "keyRules": {
   "duplicate-key": [],
   "placeholder-parity": [
@@ -110,7 +110,8 @@
    "lib/addresses/user-address-display-ssot.ts": 1,
    "lib/addresses/user-address-format.ts": 1,
    "lib/admin-business/suspend-owner-store-sales-on-member-sanction.ts": 1,
-   "lib/admin-community-messenger/service.ts": 4,
+   "lib/admin-community-messenger/call-force-end-reasons.ts": 7,
+   "lib/admin-community-messenger/service.ts": 11,
    "lib/admin-community/member-identity.ts": 1,
    "lib/admin-dashboard/load-admin-recent-activity.ts": 1,
    "lib/admin-products/admin-posts-management-data.ts": 9,

@@ -176,8 +176,13 @@ function chatMetric(id: ChatMetricId, short?: { ko: string; en: string }): Admin
   const room = c.section === "state" || c.section === "storage";
   return {
     id: c.id,
-    labelKo: c.labelKo,
-    labelEn: c.labelEn,
+    // 7단계 재감사: 읽는 순간 카탈로그에서 꺼낸다(모듈을 읽을 때 복사하면 어드민 묶음 등록 전 빈 글자로 굳는다)
+    get labelKo() {
+      return c.labelKo;
+    },
+    get labelEn() {
+      return c.labelEn;
+    },
     ...(short ? { shortKo: short.ko, shortEn: short.en } : {}),
     domain: "chat",
     ...(c.source.kind === "queue"
