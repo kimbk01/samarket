@@ -1,6 +1,6 @@
 "use client";
 
-import { TRADE_FEED_MOBILE_COLUMN_COUNT } from "@/lib/posts/trade-feed-layout-classes";
+import { TRADE_FEED_MOBILE_COLUMN_COUNT, tradeFeedGridColumnsForViewport } from "@/lib/posts/trade-feed-layout-classes";
 import { useTradeListingVisibilityRemoval } from "@/lib/trade/listing-visibility/listing-visibility-client";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
 import { planTradeGridFeedAds } from "@/lib/trade/marketplace/plan-trade-grid-feed-ads";
@@ -889,7 +889,7 @@ export function PostListByCategory({
   const [showcaseOpen, setShowcaseOpen] = useState<TradeShowcaseItem | null>(null);
   const showcaseRest = useTradeShowcasePaging(showcasePlan.rest);
   /** F3: 광고 줄은 실제 그리는 순서(남은 샘플·구분 줄·글·끼운 샘플)의 칸 위치로 정한다 — 줄 중간 빈칸 없음 */
-  const tradeCategoryGridColumnCount = useGridColumnCount(listRootRef, TRADE_FEED_MOBILE_COLUMN_COUNT);
+  const tradeCategoryGridColumnCount = useGridColumnCount(listRootRef, TRADE_FEED_MOBILE_COLUMN_COUNT, tradeFeedGridColumnsForViewport);
   const tradeCategoryAdPlan = useMemo(
     () =>
       planTradeGridFeedAds(

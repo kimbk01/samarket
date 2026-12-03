@@ -15,6 +15,7 @@
  * Never interpret effectiveBottomInset as “one shared px across devices.”
  */
 
+import { readSafeAreaProbeCached } from "@/lib/device/dibay-window-class";
 import type { FormKeyboardRuntimeContext } from "@/lib/ui/form-keyboard-platform-adapter";
 
 export const FORM_KEYBOARD_LAYOUT_ALIGNED_SLACK_PX = 28;
@@ -112,6 +113,11 @@ export function readAndroidNativeImeHiddenEvidence(rootStyle: {
 /** Probe `--safe-bottom` resolved px (env + native bridge). */
 export function readCssSafeBottomPx(): number {
   if (typeof document === "undefined") return 0;
+  /** 창 크기·방향·앱 안전 영역 값이 그대로면 저장 값 — 화면 이동마다 시험 상자로 스타일 강제 계산 방지(감사 2026-12-03 §6 P4) */
+  return readSafeAreaProbeCached("bottom", measureCssSafeBottomPx);
+}
+
+function measureCssSafeBottomPx(): number {
   const probe = document.createElement("div");
   probe.style.cssText =
     "position:fixed;bottom:0;left:0;width:0;height:0;padding-bottom:var(--safe-bottom);visibility:hidden;pointer-events:none";

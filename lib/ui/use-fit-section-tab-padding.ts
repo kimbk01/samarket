@@ -73,18 +73,36 @@ export function useFitSectionTabPadding(
       track.style.setProperty("--dibay-tab2-bar-inset", `${Math.min(barInsetPx, pad)}px`);
     };
 
-    apply();
+    /**
+     * 처음 재기도 ResizeObserver 첫 알림에서 — 관찰을 시작하면 그 프레임의 배치가 끝난 뒤(그리기 전) 한 번 알린다.
+     * 예전에는 화면을 붙이는 작업 안에서 바로 `getComputedStyle`·글자 범위 크기를 읽어 방금 붙은 화면 전체의 스타일·배치를
+     * 강제로 즉시 계산했다(실측 2026-12-03 23:49 PHT 112ms, `docs/audit/lounge-entry-full-audit-2026-12-03.md` §6 P4).
+     * 그리기 전에 맞추므로 보이는 모양은 같다. ResizeObserver 가 없는 환경만 다음 프레임에서 잰다.
+     */
+    let raf: number | null = null;
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => apply()) : null;
     if (ro) {
       ro.observe(track);
       for (const tab of tabsOf()) ro.observe(tab);
+    } else {
+      raf = window.requestAnimationFrame(() => {
+        raf = null;
+        apply();
+      });
     }
     let alive = true;
-    void document.fonts?.ready.then(() => {
-      if (alive) apply();
-    });
+    /**
+     * 글꼴이 아직 읽히는 중일 때만 — 이미 읽힌 뒤(앱 안 이동 대부분)에는 `ready` 가 같은 작업 안 마이크로태스크로 바로 돌아
+     * 붙이는 작업 중 강제 계산이 남았다(재감사 2026-12-04). 글꼴이 읽히면 탭 폭이 바뀌어 ResizeObserver 도 알린다.
+     */
+    if (document.fonts && document.fonts.status !== "loaded") {
+      void document.fonts.ready.then(() => {
+        if (alive) apply();
+      });
+    }
     return () => {
       alive = false;
+      if (raf != null) window.cancelAnimationFrame(raf);
       ro?.disconnect();
       track.style.removeProperty("--dibay-tab2-pad-x");
       track.style.removeProperty("--dibay-tab2-bar-inset");

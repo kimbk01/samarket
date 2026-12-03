@@ -54,5 +54,19 @@ export const TRADE_CARD_LONG_PRESS_MOVE_PX = 10;
 export const TRADE_FEED_MOBILE_COLUMN_COUNT = 2;
 
 /** 모바일 2열 · 태블릿 3열 · 와이드 4열 · xl 5열 · 2xl 6열 (본문 열 제한 폐지 2026-11-16 B2 — 넓은 창에서 카드가 커지지 않게) */
+/**
+ * `TRADE_FEED_PRODUCT_GRID_CLASS` 와 같은 기준점(Tailwind v4 기본 sm 40rem · lg 64rem · xl 80rem · 2xl 96rem)으로 화면 폭만 보고 정한 열 수.
+ * 배치를 읽지 않는다(`matchMedia`) — 첫 그림부터 실제 열 수에 맞춰 광고 칸 위치가 한 번 더 바뀌지 않게(감사 2026-12-03 §6 P4).
+ * 클래스의 기준점을 바꾸면 여기도 함께 바꾼다(시험 `trade-feed-grid-columns-viewport`).
+ */
+export function tradeFeedGridColumnsForViewport(): number {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return TRADE_FEED_MOBILE_COLUMN_COUNT;
+  if (window.matchMedia("(min-width: 96rem)").matches) return 6;
+  if (window.matchMedia("(min-width: 80rem)").matches) return 5;
+  if (window.matchMedia("(min-width: 64rem)").matches) return 4;
+  if (window.matchMedia("(min-width: 40rem)").matches) return 3;
+  return TRADE_FEED_MOBILE_COLUMN_COUNT;
+}
+
 export const TRADE_FEED_PRODUCT_GRID_CLASS =
   "grid grid-cols-2 gap-x-2.5 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 [&>li]:min-w-0";
