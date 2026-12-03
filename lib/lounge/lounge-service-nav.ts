@@ -84,14 +84,15 @@ export function adjacentLoungeService(id: LoungeServiceId, direction: "next" | "
 
 /** 라운지 안 메뉴 이동 (2차 메뉴 누름 · 옆으로 밀기) — 방향 표시 + 기록 안 쌓음 */
 export function goLoungeService(
-  router: { replace: (href: string) => void },
+  router: { replace: (href: string, options?: { scroll?: boolean }) => void },
   from: LoungeServiceId | null,
   to: LoungeServiceId,
   href: string = loungeServiceEntryHref(to)
 ): string {
   setMainShellPushAxisIntent(loungeServiceAxis(from, to), pathOnly(href));
   noteTradeMarketplaceEntryNavigation(href);
-  router.replace(href);
+  /** 스크롤은 `AppScrollMemory` 가 정한다 — Next 기본 스크롤·포커스 맞추기(강제 배치) 끔 (감사 2026-12-03 §6 P4) */
+  router.replace(href, { scroll: false });
   return href;
 }
 

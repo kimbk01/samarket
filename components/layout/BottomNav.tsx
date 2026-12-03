@@ -178,7 +178,11 @@ export function commitBottomNavTabRoute(opts: BottomNavTabCommitOpts): "scroll_o
     onNavigationIntent: opts.onNavigationIntent,
     guardBeforeNavigate: opts.guardBeforeNavigate,
     guardPassed: opts.guardPassed === true,
-    replace: (href) => opts.router.replace(href),
+    /**
+     * 하단 탭 링크(`scroll={false}`)와 같게 Next 기본 「이동 뒤 스크롤·포커스 맞추기」를 끈다 — 스크롤은 `AppScrollMemory` 가 정한다.
+     * 켜 두면 화면을 붙인 직후 Next 가 `getComputedStyle`·`getBoundingClientRect`·focus 로 배치를 강제 계산했다(실측 23:59 PHT, 감사 §6 P4).
+     */
+    replace: (href) => opts.router.replace(href, { scroll: false }),
     onPrewarm: opts.onPrewarm,
     skipPostCommitPrewarm: opts.prewarmedBeforeCommit === true,
     onCloseDomainSwitcher: opts.onCloseDomainSwitcher,

@@ -99,8 +99,52 @@ export function measureUsableWindow(input?: DibayUsableWindowInput): DibayUsable
   };
 }
 
+/**
+ * 안전 영역 재기 저장 — 화면을 그릴 때마다 시험 상자를 붙이고 `getComputedStyle` 로 재면 방금 붙은 화면 전체의 스타일을 강제로
+ * 즉시 계산했다(실측 2026-12-03 23:59 PHT, 감사 `lounge-entry-full-audit` §6 P4).
+ * 값이 바뀔 수 있는 때(창 크기·방향 변경, 앱이 `<html>` 인라인 `--dibay-safe-*` 를 바꿈)에 **알림으로** 비운다 —
+ * 키를 만들려고 창 크기(`innerWidth` 등)를 읽으면 Android 에서 그 읽기 자체가 배치를 강제할 수 있어 읽지 않는다(재감사 2026-12-04).
+ */
+const safeProbeCache = new Map<string, number>();
+let safeProbeInvalidationInstalled = false;
+
+function installSafeProbeInvalidation(): void {
+  if (safeProbeInvalidationInstalled || typeof window === "undefined" || typeof document === "undefined") return;
+  safeProbeInvalidationInstalled = true;
+  const clear = () => safeProbeCache.clear();
+  window.addEventListener("resize", clear);
+  window.addEventListener("orientationchange", clear);
+  try {
+    window.screen?.orientation?.addEventListener?.("change", clear);
+  } catch {
+    /* ignore */
+  }
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(clear).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  }
+}
+
+/** 저장 값이 있으면 그것 · 아니면 `measure()` */
+export function readSafeAreaProbeCached(kind: string, measure: () => number): number {
+  installSafeProbeInvalidation();
+  const hit = safeProbeCache.get(kind);
+  if (hit != null) return hit;
+  const v = measure();
+  safeProbeCache.set(kind, v);
+  return v;
+}
+
+/** 시험 전용 */
+export function resetSafeAreaProbeCacheForTests(): void {
+  safeProbeCache.clear();
+}
+
 export function readCssSafeInlinePx(side: "left" | "right"): number {
   if (typeof document === "undefined") return 0;
+  return readSafeAreaProbeCached(`inline-${side}`, () => measureCssSafeInlinePx(side));
+}
+
+function measureCssSafeInlinePx(side: "left" | "right"): number {
   const property = side === "left" ? "padding-left" : "padding-right";
   const token = side === "left" ? "var(--safe-left)" : "var(--safe-right)";
   const probe = document.createElement("div");
