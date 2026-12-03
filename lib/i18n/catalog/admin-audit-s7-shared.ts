@@ -1,6 +1,7 @@
 /** 어드민 감사 7단계 2부 — 여러 화면이 함께 쓰는 공용 파일의 문구 (2026-12-04 · `docs/i18n-ssot.md`) */
 export const adminAuditS7SharedMessages = {
   ko: {
+    admin_s7sa_notif_campaign_detail_title: "알림 상세",
     // ── 화면 부품 (components) ──
     admin_s7sa_store_act_start_review_cta: "심사 시작",
     admin_s7sa_store_act_start_review_title: "이 매장 심사를 시작할까요?",
@@ -279,6 +280,7 @@ export const adminAuditS7SharedMessages = {
     admin_s7sc_unit_stores: "곳",
   },
   en: {
+    admin_s7sa_notif_campaign_detail_title: "Notification details",
     // ── 화면 부품 (components) ──
     admin_s7sa_store_act_start_review_cta: "Start review",
     admin_s7sa_store_act_start_review_title: "Start reviewing this store?",

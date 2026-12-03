@@ -114,8 +114,15 @@ function listAdminPages(dir = "app/admin"): string[] {
 }
 
 /** `redirect(...)` 만 하는 화면 (JSX 없음). */
+/**
+ * 이동만 하는 화면 = redirect·permanentRedirect 를 부르고 JSX 를 **반환하지** 않는 화면.
+ * (7단계: 예전 판정은 permanentRedirect 를 못 알아보고, `Promise<Record<…>>` 같은 타입 꺾쇠를 JSX 로 오인해
+ *  이동 전용 화면 56개를 「페이지 머리 없음」으로 잘못 셌다.)
+ */
 function isRedirectOnly(src: string): boolean {
-  return /\bredirect\(/.test(src) && !/<[A-Za-z]/.test(src);
+  const code = stripComments(src);
+  if (!/\b(?:redirect|permanentRedirect)\(/.test(code)) return false;
+  return !/(?:return|=>)\s*\(?\s*<[A-Za-z>]/.test(code);
 }
 
 function collectAdminFiles(): string[] {
