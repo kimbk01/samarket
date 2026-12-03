@@ -507,6 +507,11 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   private var inAppDocWaitVisibleMs = 0
   /// 앱 안 문서 이동의 목적지 — 실패하면 웹뷰 주소가 이전 문서로 돌아가므로 「다시 시도」는 이 주소를 연다
   private var inAppDocTargetURL: URL?
+  /// 주 프레임 이동 결정 때 본 목적지 — 시작(didStart) 때 목적지로 옮긴다(재감사 7: webView.url 은 이전 문서일 수 있다)
+  private var inAppNextNavigationURL: URL?
+  func noteMainFrameNavigationTarget(_ url: URL?) {
+    inAppNextNavigationURL = url
+  }
   /// 다음에 띄울 오류 화면이 앱 안 문서 이동 실패인지(오류 화면을 띄울 때 옮겨 담는다)
   private var inAppErrorPending = false
   /// 지금 오류 화면이 앱 안 문서 이동 실패인지 — 문서가 늦게 오면 걷는다 · 「다시 시도」 목적지
@@ -547,6 +552,7 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   /// D9: 문서가 오기 시작함(commit) — 앱 안 문서 대기를 끝내고, 그 대기로 띄운 오류 화면이면 걷는다.
   func inAppDocumentCommitted() {
     stopInAppDocWait()
+    inAppErrorPending = false
     if startupErrorViewFromInApp {
       hideStartupErrorView()
       NSLog("[DibayRootBridge] in_app_doc_recovered")
@@ -556,7 +562,14 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   private func startInAppDocWait() {
     stopInAppDocWait()
     guard launchContinuation == nil else { return } // 시작 화면이 있으면 T_doc 가 맡는다
-    inAppDocTargetURL = webView?.url
+    // 결정 때 본 목적지는 같은 앱 주소일 때만 쓴다 — 바깥 주소(Capacitor 가 바깥 앱으로 넘긴 이동)가 남아 「다시 시도」로 열리지 않게
+    let noted = inAppNextNavigationURL
+    inAppNextNavigationURL = nil
+    if let noted = noted, noted.host != nil, noted.host == webView?.url?.host {
+      inAppDocTargetURL = noted
+    } else {
+      inAppDocTargetURL = webView?.url
+    }
     guard !inAppDocHandlingBlockedByCall(webView?.url) else {
       NSLog("[DibayRootBridge] in_app_doc_wait_skipped reason=call")
       return
@@ -786,23 +799,29 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
 
   func startupFaultLoadFailed(_ error: Error, provisional: Bool = false) {
     let ns = error as NSError
+    // D9 재감사 1: 취소·중단으로 끝난 앱 안 문서 이동도 대기를 끝낸다(다음 이동이 없으면 10초 뒤 정상 화면 위에 오류가 뜨던 경로)
+    stopInAppDocWait()
     // 정상 흐름의 취소(다른 이동으로 대체)·정책 중단은 실패가 아니다.
     if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
     if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
+    // D9 재감사 6: 표시할 수 없는 주소(101)·플러그인 처리(204)는 네트워크 문제가 아니다 — 앱 안 이동에서는 안내하지 않는다(시작 경로는 예전 그대로)
+    let benignWebKit = ns.domain == "WebKitErrorDomain" && (ns.code == 101 || ns.code == 204)
     stopStartupDocWait()
-    stopInAppDocWait()
     // 앱이 이미 화면을 그리고 있으면(시작 화면 해제 후): 예전에는 아무것도 하지 않았다.
     // D9: 문서 이동이 시작 단계(provisional)에서 실패했으면 안내 + 「다시 시도」(목적지 주소). 통화 중·통화 경로는 예전 그대로.
     if launchContinuation == nil && webView?.url != nil {
-      guard provisional, startupErrorView == nil, !inAppDocHandlingBlockedByCall(inAppDocTargetURL ?? webView?.url) else { return }
+      guard provisional, !benignWebKit, startupErrorView == nil,
+            !inAppDocHandlingBlockedByCall(inAppDocTargetURL ?? webView?.url) else { return }
       let offlineCodes: Set<Int> = [
         NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
         NSURLErrorNetworkConnectionLost, NSURLErrorDNSLookupFailed, NSURLErrorDataNotAllowed,
       ]
       let offline = ns.domain == NSURLErrorDomain && offlineCodes.contains(ns.code)
       NSLog("[DibayRootBridge] in_app_doc_failed reason=%@#%d", ns.domain, ns.code)
+      // D9 재감사 2: 앱 안 이동은 확인 요청(최대 8초)을 기다리지 않고 바로 안내한다 — 그 사이 다음 이동이 성공한 뒤
+      // 늦은 판정이 정상 화면을 덮던 경로 제거. 기기 경로 없음·오프라인 코드 = 휴대폰 문구, 그 밖 = 서버 연결 문구.
       inAppErrorPending = true
-      showNetworkStartupError(reason: "\(ns.domain)#\(ns.code)", legacyOffline: offline)
+      showStartupErrorView(kind: (pathSatisfied == false || offline) ? .deviceOffline : .network, reason: "\(ns.domain)#\(ns.code)")
       return
     }
     stopStartupFaultProbe()
@@ -1111,6 +1130,20 @@ final class DibayNavigationDelegateProxy: NSObject, WKNavigationDelegate {
   func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
     owner?.startupFaultDocumentStarted()
     inner.webView?(webView, didStartProvisionalNavigation: navigation)
+  }
+
+  /// D9: 주 프레임 이동 목적지만 기록한다(결정은 바꾸지 않음 — Capacitor 가 구현하면 그쪽 결정을 그대로, 아니면 허용).
+  func webView(
+    _ webView: WKWebView,
+    decidePolicyFor navigationAction: WKNavigationAction,
+    decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+  ) {
+    if navigationAction.targetFrame?.isMainFrame == true {
+      owner?.noteMainFrameNavigationTarget(navigationAction.request.url)
+    }
+    if inner.webView?(webView, decidePolicyFor: navigationAction, decisionHandler: decisionHandler) == nil {
+      decisionHandler(.allow)
+    }
   }
 
   /// P3: 문서 응답 상태만 본다(결정은 바꾸지 않음 — Capacitor 가 구현하면 그쪽 결정을 그대로, 아니면 허용).

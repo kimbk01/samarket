@@ -2727,7 +2727,8 @@ public class MainActivity extends BridgeActivity {
       if (networkReason && !callExcluded && !webViewRendererGone && !webViewLoadErrorNetworkAutoReopened) {
         webViewLoadErrorNetworkAutoReopened = true;
         Log.i(WEBVIEW_LOG_TAG, "webview_network_restored_auto_reopen reason=" + reason + " fromLost=" + fromLost);
-        retryWebViewLoad();
+        // 재감사 4: 자동 다시 열기는 일시 오류 자동 재시도 3회를 새로 주지 않는다(하드락 H1-2-1 「이후 수동 버튼만」)
+        reopenWebViewLoad(false);
       }
       return;
     }
@@ -2745,13 +2746,18 @@ public class MainActivity extends BridgeActivity {
 
   private void retryWebViewLoad() {
     Log.i(WEBVIEW_LOG_TAG, "webview_retry_clicked");
+    reopenWebViewLoad(true);
+  }
+
+  /** {@code resetAutoRetry} = 사용자 「다시 시도」만 true(일시 오류 자동 재시도 3회를 다시 준다) */
+  private void reopenWebViewLoad(boolean resetAutoRetry) {
     hideWebViewLoadErrorOverlay();
     if (webViewRendererGone) {
       // 죽은 WebView 는 reload 불가 — 새 WebView 로 다시 만든다.
       recreate();
       return;
     }
-    webViewLoadAutoRetryIndex = 0;
+    if (resetAutoRetry) webViewLoadAutoRetryIndex = 0;
     cancelWebViewLoadAutoRetryPending();
     reloadWebViewMainFrame(pendingMainFrameUrl);
   }
