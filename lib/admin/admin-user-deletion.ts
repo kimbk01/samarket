@@ -1,5 +1,9 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ModerationAction } from "@/lib/admin/admin-user-server";
+import {
+  invalidateTradePostDetailSharedCache,
+  invalidateTradeSellerPublicSharedCache,
+} from "@/lib/posts/post-detail-shared-cache.server";
 
 /** 어드민 회원 삭제 모드 — 제품 용어 */
 export type AdminUserDeleteMode = "withdraw" | "purge";
@@ -149,8 +153,14 @@ export async function purgeAuthUserById(
   const uid = String(userId ?? "").trim();
   if (!uid) return { ok: false, error: "invalid_user_id" };
 
+  /** 지우기 전에 — 삭제 뒤에는 이 회원 글 id 를 찾을 수 없다 (DB 트리거가 노출 글을 숨긴다) */
+  const tradePostIds = await loadMemberVisibleTradePostIds(sb, uid);
+
   const { error } = await sb.auth.admin.deleteUser(uid);
-  if (!error) return { ok: true };
+  if (!error) {
+    expireMemberTradePostSharedCaches(uid, tradePostIds);
+    return { ok: true };
+  }
 
   const message = error.message || "auth_user_delete_failed";
   if (!isAuthUserNotFoundError(message)) {
@@ -162,7 +172,39 @@ export async function purgeAuthUserById(
   if (profileDeleteError) {
     return { ok: false, error: profileDeleteError.message || message };
   }
+  expireMemberTradePostSharedCaches(uid, tradePostIds);
   return { ok: true };
+}
+
+/**
+ * 탈퇴·영구 삭제 회원의 노출 중 거래 글 id — 트리거(`trade_posts_hide_on_member_withdraw`)가 숨길 글과 같은 조건.
+ * 트리거는 DB 안에서 숨기므로 앱 글 상세 공유 캐시(60초)는 모른다 → 바꾸기 **전에** 읽어 두고 성공 뒤 지운다.
+ * 읽기 실패는 탈퇴를 막지 않는다(60초 자연 만료가 안전망).
+ */
+export async function loadMemberVisibleTradePostIds(sb: SupabaseClient, userId: string): Promise<string[]> {
+  const uid = String(userId ?? "").trim();
+  if (!uid) return [];
+  try {
+    const { data, error } = await sb
+      .from("posts")
+      .select("id")
+      .eq("user_id", uid)
+      .is("community_topic_id", null)
+      .eq("moderation_state", "visible");
+    if (error) {
+      console.warn("[admin-user-deletion] visible trade post ids read failed", { code: error.code });
+      return [];
+    }
+    return ((data ?? []) as { id?: unknown }[]).map((r) => String(r.id ?? "")).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** 탈퇴·영구 삭제 성공 뒤 — 자동 숨김된 글 상세·판매자 공개 정보 공유 캐시를 지워 앱에 바로 반영 (관리자 숨김과 같은 경로) */
+export function expireMemberTradePostSharedCaches(userId: string, tradePostIds: string[]): void {
+  if (tradePostIds.length > 0) invalidateTradePostDetailSharedCache(tradePostIds);
+  invalidateTradeSellerPublicSharedCache([userId]);
 }
 
 /** 레거시 삭제 API(100년 ban)로 막힌 auth.users — 탈퇴 처리 시 ban 해제 */

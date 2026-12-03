@@ -9,7 +9,9 @@ import {
 import {
   buildWithdrawProfilePatch,
   clearLegacyAuthBanForWithdraw,
+  expireMemberTradePostSharedCaches,
   fetchAuthUserPurgeBlockers,
+  loadMemberVisibleTradePostIds,
   moderationActionForDeleteMode,
   normalizeAdminUserDeleteMode,
   prepareAuthUserPurge,
@@ -154,6 +156,8 @@ export async function POST(
       return NextResponse.json({ ok: false, error: "moim_cleanup_failed" }, { status: 500 });
     }
     if (!alreadyWithdrawn) {
+      /** 탈퇴 트리거가 숨길 노출 글 — 바꾸기 전에 읽고 성공 뒤 앱 공유 캐시를 지운다 */
+      const tradePostIds = await loadMemberVisibleTradePostIds(sb, userId);
       const { error: updateErr } = await sb
         .from("profiles")
         .update(buildWithdrawProfilePatch(now))
@@ -161,6 +165,7 @@ export async function POST(
       if (updateErr) {
         return NextResponse.json({ ok: false, error: updateErr.message }, { status: 500 });
       }
+      expireMemberTradePostSharedCaches(userId, tradePostIds);
     }
     await clearLegacyAuthBanForWithdraw(sb, userId);
     // 탈퇴 = 혜택·이벤트 동의 철회 (재감사 D-10) — 실패해도 탈퇴는 유지, 로그만
