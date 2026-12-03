@@ -5,6 +5,7 @@
  *   검색 로봇(영어)은 한국어 화면을 볼 수 없다. 키워드 화면만 주소로 언어를 정하고 서로 hreflang 으로 잇는다.
  * - 화면 문구는 카탈로그 키(`lib/i18n/catalog/seo-landing.ts`)만 쓴다.
  * - 구인구직 화면은 실제 글이 생긴 뒤 추가한다(설계 §2 2단계 표).
+ * - 키워드 = 구글 키워드 플래너 2026-12-03 조회(필리핀·대한민국).
  */
 
 export const SEO_LANDING_LANGUAGES = ["ko", "en"] as const;
@@ -15,6 +16,9 @@ export const SEO_LANDING_SLUGS = [
   "philippines-info",
   "philippines-messenger",
   "philippines-used-market",
+  "philippines-travel",
+  "philippines-golf",
+  "philippines-korean-food",
 ] as const;
 export type SeoLandingSlug = (typeof SEO_LANDING_SLUGS)[number];
 
@@ -63,6 +67,27 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
     keyPrefix: "seo_market",
     feed: { kind: "market_latest" },
     webPath: "/market",
+  },
+  /** 키워드 플래너 2026-12-03: 세부 여행·앙헬레스 한국 1천~1만, 마닐라·보라카이·클락 여행·세부 스쿠버다이빙 100~1천 */
+  "philippines-travel": {
+    slug: "philippines-travel",
+    keyPrefix: "seo_travel",
+    feed: { kind: "lounge_topics", topicSlugs: ["travel"] },
+    webPath: "/philife",
+  },
+  /** 필리핀·마닐라·클락 골프 한국 100~1천 */
+  "philippines-golf": {
+    slug: "philippines-golf",
+    keyPrefix: "seo_golf",
+    feed: { kind: "lounge_topics", topicSlugs: ["golf"] },
+    webPath: "/philife",
+  },
+  /** 필리핀·마닐라 한국식당·필리핀 배달 10~100 (필리핀·한국) */
+  "philippines-korean-food": {
+    slug: "philippines-korean-food",
+    keyPrefix: "seo_food",
+    feed: { kind: "lounge_topics", topicSlugs: ["food"] },
+    webPath: "/stores",
   },
 };
 

@@ -1,4 +1,4 @@
-import type { MetadataRoute } from "next";
+import { COMMUNITY_HOME_SURFACE_PATHS, HOME_SURFACE_PATHS } from "@/lib/layout/resolve-main-surface";
 import {
   SEO_LANDING_LANGUAGES,
   SEO_LANDING_SLUGS,
@@ -9,6 +9,8 @@ import {
 /**
  * 검색 로봇 안내(robots.txt)·사이트맵 정의 (Owner 2026-12-03 · 설계 `docs/marketing/google-seo-plan-2026-12-03.md` §2 1단계).
  * 순수 함수 — `app/robots.ts`·`app/sitemap.ts` 는 이 함수만 부른다(단위 시험 대상).
+ * `next` 타입을 불러오지 않는다 — 시험 코드가 이 파일을 불러올 때 Next 전역 타입(ProcessEnv)이 시험 전체에 섞이지 않게
+ * (CI static 2026-12-03). 반환 모양은 Next robots·sitemap 타입과 같다(`app/robots.ts`·`app/sitemap.ts` 에서 타입 검사).
  */
 
 /** 로봇에게 막는 경로 — 회원 전용·관리자·API·로그인 흐름(공개 글이 아니어서 색인할 이유가 없음) */
@@ -34,15 +36,34 @@ export const SEO_ROBOTS_DISALLOW: readonly string[] = [
   "/account/",
 ];
 
-export function buildSeoRobots(origin: string): MetadataRoute.Robots {
+export type SeoRobots = {
+  rules: { userAgent: string; allow: string; disallow: string[] }[];
+  sitemap: string;
+};
+
+export type SeoSitemapEntry = {
+  url: string;
+  lastModified?: Date;
+  changeFrequency: "daily" | "weekly";
+  priority: number;
+  alternates?: { languages: Record<string, string> };
+};
+
+export function buildSeoRobots(origin: string): SeoRobots {
   return {
     rules: [{ userAgent: "*", allow: "/", disallow: [...SEO_ROBOTS_DISALLOW] }],
     sitemap: `${origin}/sitemap.xml`,
   };
 }
 
-/** 항상 들어가는 공개 화면 (홈·라운지·마켓·매장·다운로드) */
-export const SEO_SITEMAP_STATIC_PATHS: readonly string[] = ["/", "/philife", "/market", "/stores", "/download"];
+/** 항상 들어가는 공개 화면 (홈·라운지·마켓·매장·다운로드) — 첫 항목(홈)만 우선순위 1 */
+export const SEO_SITEMAP_STATIC_PATHS: readonly string[] = [
+  HOME_SURFACE_PATHS[0],
+  COMMUNITY_HOME_SURFACE_PATHS[0],
+  "/market",
+  "/stores",
+  "/download",
+];
 
 export type SeoSitemapPost = { href: string; updatedAt: string | null };
 
@@ -55,11 +76,11 @@ function toDate(iso: string | null): Date | undefined {
 export function buildSeoSitemap(
   origin: string,
   posts: { lounge: readonly SeoSitemapPost[]; market: readonly SeoSitemapPost[] }
-): MetadataRoute.Sitemap {
-  const out: MetadataRoute.Sitemap = [];
-  for (const path of SEO_SITEMAP_STATIC_PATHS) {
-    out.push({ url: `${origin}${path}`, changeFrequency: "daily", priority: path === "/" ? 1 : 0.8 });
-  }
+): SeoSitemapEntry[] {
+  const out: SeoSitemapEntry[] = [];
+  SEO_SITEMAP_STATIC_PATHS.forEach((path, index) => {
+    out.push({ url: `${origin}${path}`, changeFrequency: "daily", priority: index === 0 ? 1 : 0.8 });
+  });
   for (const slug of SEO_LANDING_SLUGS) {
     for (const lang of SEO_LANDING_LANGUAGES) {
       out.push({

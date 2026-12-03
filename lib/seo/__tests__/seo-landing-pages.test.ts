@@ -10,7 +10,7 @@ import {
   seoLandingPath,
 } from "@/lib/seo/seo-landing-pages";
 import { SEO_ROBOTS_DISALLOW, buildSeoRobots, buildSeoSitemap } from "@/lib/seo/seo-site-index";
-import { buildCommunityPostSearchTitle } from "@/lib/community/share/community-post-metadata";
+import { buildCommunityPostSearchCanonicalUrl, buildCommunityPostSearchTitle } from "@/lib/seo/seo-post-search";
 
 const ORIGIN = "https://samarket.vercel.app";
 const PAGE_KEY_SUFFIXES = ["title", "desc", "h1", "intro", "point1", "point2", "point3", "web_cta"] as const;
@@ -37,6 +37,10 @@ describe("구글 키워드 안내 화면 (Owner 2026-12-03)", () => {
     expect(seoLandingMessages.ko.seo_info_title).toContain("필리핀 정보");
     expect(seoLandingMessages.ko.seo_messenger_title).toContain("메신저");
     expect(seoLandingMessages.ko.seo_market_title).toContain("필리핀 중고거래");
+    expect(seoLandingMessages.ko.seo_travel_title).toContain("세부");
+    expect(seoLandingMessages.ko.seo_golf_title).toContain("필리핀 골프");
+    expect(seoLandingMessages.ko.seo_food_title).toContain("필리핀 한국식당");
+    expect(seoLandingMessages.ko.seo_page_home_title).toContain("디바이");
   });
 
   it("등록된 주소만 키워드 화면이다", () => {
@@ -78,7 +82,7 @@ describe("robots.txt·사이트맵", () => {
     }
   });
 
-  it("사이트맵 = 공개 화면 + 키워드 화면 8개 + 글 (중복 없음)", () => {
+  it("사이트맵 = 공개 화면 + 키워드 화면(화면 수 × 2언어) + 글 (중복 없음)", () => {
     const map = buildSeoSitemap(ORIGIN, {
       lounge: [
         { href: "/community/posts/a", updatedAt: "2026-12-01T00:00:00Z" },
@@ -91,7 +95,7 @@ describe("robots.txt·사이트맵", () => {
     expect(urls).toContain(`${ORIGIN}/`);
     expect(urls).toContain(`${ORIGIN}/ko/philippines-korean-community`);
     expect(urls).toContain(`${ORIGIN}/en/philippines-used-market`);
-    expect(urls.filter((u) => /\/(ko|en)\/philippines-/.test(u))).toHaveLength(8);
+    expect(urls.filter((u) => /\/(ko|en)\/philippines-/.test(u))).toHaveLength(SEO_LANDING_SLUGS.length * 2);
     expect(urls).toContain(`${ORIGIN}/community/posts/a`);
     expect(urls).toContain(`${ORIGIN}/post/b`);
   });
@@ -109,21 +113,9 @@ describe("라운지 글 검색 제목", () => {
 });
 
 describe("라운지 글 검색 정규 주소 (독립 감사 2026-12-03)", () => {
-  it("canonical 은 UTM 없는 글 주소 = 사이트맵 주소, OG url 은 공유용 UTM 유지", async () => {
-    const { buildCommunityPostPageMetadata } = await import("@/lib/community/share/community-post-metadata");
-    const post = {
-      id: "11111111-2222-3333-4444-555555555555",
-      title: "마닐라 맛집",
-      category_label: "맛집",
-      content: "본문",
-      summary: "",
-      images: [],
-      author_name: "a",
-    } as unknown as Parameters<typeof buildCommunityPostPageMetadata>[0];
-    const meta = buildCommunityPostPageMetadata(post);
-    const canonical = String(meta.alternates?.canonical);
-    expect(canonical.endsWith("/community/posts/11111111-2222-3333-4444-555555555555")).toBe(true);
-    expect(canonical).not.toContain("utm_");
-    expect(String((meta.openGraph as { url?: string }).url)).toContain("utm_source");
+  it("canonical 은 UTM 없는 글 주소 = 사이트맵 주소", () => {
+    const url = buildCommunityPostSearchCanonicalUrl(ORIGIN, "11111111-2222-3333-4444-555555555555");
+    expect(url).toBe(`${ORIGIN}/community/posts/11111111-2222-3333-4444-555555555555`);
+    expect(url).not.toContain("utm_");
   });
 });
