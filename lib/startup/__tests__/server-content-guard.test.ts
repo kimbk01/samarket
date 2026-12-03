@@ -17,7 +17,7 @@ import {
  */
 const root = process.cwd();
 const read = (p: string) => readFileSync(join(root, p), "utf8");
-type W = Window & Record<string, unknown>;
+type W = Record<string, unknown>;
 
 function runGuard() {
   // eslint-disable-next-line no-new-func
@@ -52,7 +52,7 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
     document.documentElement.innerHTML = "<head></head><body></body>";
     document.documentElement.lang = "ko";
     sessionStorage.clear();
-    for (const k of ["androidBridge", "webkit", "DibayBootBridge", "Capacitor", "__dibayBootMetrics"]) delete (window as W)[k];
+    for (const k of ["androidBridge", "webkit", "DibayBootBridge", "Capacitor", "__dibayBootMetrics"]) delete (window as unknown as W)[k];
     Object.defineProperty(window, "location", { configurable: true, value: { ...window.location, reload } });
     reload.mockClear();
     Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: () => true });
@@ -80,7 +80,7 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
   });
 
   it("앱(Android 브리지) + 서버 본문 표시 → 지금 그대로: 새로고침(OS 시작 화면 탈출 장치 유지)", () => {
-    (window as W).androidBridge = {};
+    (window as unknown as W).androidBridge = {};
     document.body.innerHTML = `<main ${SERVER_CONTENT_ATTR}=""><h1>홈</h1></main>`;
     runGuard();
     failChunk();
@@ -89,7 +89,7 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
   });
 
   it("앱 + 문서 읽는 중 → 미루지 않고 바로 새로고침 (재감사 차단 1)", () => {
-    (window as W).androidBridge = {};
+    (window as unknown as W).androidBridge = {};
     document.body.innerHTML = `<main ${SERVER_CONTENT_ATTR}=""><h1>홈</h1></main>`;
     const rs = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
     runGuard();
@@ -113,7 +113,7 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
   });
 
   it("앱 + 같은 빌드 두 번째 실패 → 지금 그대로: 전체 오류 안내", () => {
-    (window as W).androidBridge = {};
+    (window as unknown as W).androidBridge = {};
     sessionStorage.setItem("dibay:boot-guard:reloaded-sha", "abc1234");
     document.body.innerHTML = `<main ${SERVER_CONTENT_ATTR}=""><h1>홈</h1></main>`;
     runGuard();
@@ -126,7 +126,7 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
 describe("마운트 뒤 판정·연결", () => {
   beforeEach(() => {
     document.body.innerHTML = "";
-    for (const k of ["androidBridge", "webkit", "DibayBootBridge", "Capacitor"]) delete (window as W)[k];
+    for (const k of ["androidBridge", "webkit", "DibayBootBridge", "Capacitor"]) delete (window as unknown as W)[k];
   });
   it("isWebDocumentWithServerContent: 웹+표시+사용자 누르기 전만 true (재감사 2)", () => {
     __resetUserInteractedForTest(false);
@@ -136,7 +136,7 @@ describe("마운트 뒤 판정·연결", () => {
     __resetUserInteractedForTest(true);
     expect(isWebDocumentWithServerContent()).toBe(false);
     __resetUserInteractedForTest(false);
-    (window as W).androidBridge = {};
+    (window as unknown as W).androidBridge = {};
     expect(isWebDocumentWithServerContent()).toBe(false);
   });
   it("조각 실패(AppBootProvider)·조각 멈춤(S4) 새로고침 앞에서 판정 — 오류 화면(error·global-error)·통화 경계는 무변경 (구조 확인)", () => {
