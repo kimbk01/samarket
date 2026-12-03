@@ -1138,10 +1138,17 @@ final class DibayNavigationDelegateProxy: NSObject, WKNavigationDelegate {
     decidePolicyFor navigationAction: WKNavigationAction,
     decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
   ) {
-    if navigationAction.targetFrame?.isMainFrame == true {
+    let isMainFrame = navigationAction.targetFrame?.isMainFrame == true
+    if isMainFrame {
       owner?.noteMainFrameNavigationTarget(navigationAction.request.url)
     }
-    if inner.webView?(webView, decidePolicyFor: navigationAction, decisionHandler: decisionHandler) == nil {
+    // 취소된 이동(바깥 앱으로 넘김·플러그인 가로챔)의 목적지는 지운다 — 다음 이동의 「다시 시도」 목적지로 남지 않게(재감사)
+    let owner = self.owner
+    let wrapped: (WKNavigationActionPolicy) -> Void = { policy in
+      if isMainFrame && policy == .cancel { owner?.noteMainFrameNavigationTarget(nil) }
+      decisionHandler(policy)
+    }
+    if inner.webView?(webView, decidePolicyFor: navigationAction, decisionHandler: wrapped) == nil {
       decisionHandler(.allow)
     }
   }

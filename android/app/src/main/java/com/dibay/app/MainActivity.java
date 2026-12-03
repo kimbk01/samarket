@@ -2757,7 +2757,9 @@ public class MainActivity extends BridgeActivity {
       recreate();
       return;
     }
-    if (resetAutoRetry) webViewLoadAutoRetryIndex = 0;
+    // 사용자 「다시 시도」 = 일시 오류 자동 재시도 3회를 다시 준다 · 자동 다시 열기 = 이미 쓴 것으로(실패하면 바로 오류 화면 — 하드락 H1-2-1).
+    // 성공(페이지 완료)하면 기존처럼 0 으로 돌아간다.
+    webViewLoadAutoRetryIndex = resetAutoRetry ? 0 : WEBVIEW_LOAD_AUTO_RETRY_DELAYS_MS.length;
     cancelWebViewLoadAutoRetryPending();
     reloadWebViewMainFrame(pendingMainFrameUrl);
   }
