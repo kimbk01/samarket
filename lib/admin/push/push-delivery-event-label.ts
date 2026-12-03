@@ -24,6 +24,8 @@ export const PUSH_DELIVERY_EVENT_LABEL_KEYS: Readonly<Record<string, MessageKey>
   order_status: "admin_notif_snd_push_ev_order_status",
   trade_status: "admin_notif_snd_push_ev_trade_status",
   request_budget_alert: "admin_notif_snd_push_ev_request_budget_alert",
+  data_backup_overdue: "admin_notif_snd_push_ev_data_backup_overdue",
+  data_backup_delete_requested: "admin_notif_snd_push_ev_data_backup_delete_requested",
   support_case_assigned: "admin_notif_snd_push_ev_support_case_assigned",
 };
 

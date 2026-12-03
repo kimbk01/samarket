@@ -433,7 +433,7 @@ export const CUT_J_J_AMD_5_SYSTEM_TREE = [
     children: ["settings-general", "settings-auth", "app-meta", "menu-main-bottom-nav", "menu-home-layout"],
   },
   { key: "cp-content", children: ["cp-notice", "cp-legal", "cp-business"] },
-  { key: "system-section-data", children: ["system-data-archive", "system-prelaunch-reset"] },
+  { key: "system-section-data", children: ["system-data-archive", "system-data-retention", "system-prelaunch-reset"] },
   { key: "delivery-release-gate", children: [] },
 ] as const;
 
@@ -445,6 +445,8 @@ export const CUT_J_J_AMD_5_MASTER_ONLY_SYSTEM_LEAVES = [
   "system-prelaunch-reset",
   // 어드민 감사 4단계: 시스템 › 자료 › 보관 기록 (← 재무 「보관 기록」 탭 · API = requireSuperAdmin)
   "system-data-archive",
+  // 어드민 감사 8단계 R1: 시스템 › 자료 › 보관 기간 (API = requireSuperAdmin)
+  "system-data-retention",
 ] as const;
 
 /** J-AMD-5 (O-8) — hidden via `sidebarPublic: false` (code / URL / key kept). */

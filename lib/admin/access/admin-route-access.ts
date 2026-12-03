@@ -107,6 +107,8 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
 
   // ── 플랫폼 시스템 (감사 v3 2026-12-02: 내부 도구 24·옛 시스템 상태·긴급 조치 화면은 코드 삭제)
   { path: "/admin/system/data-reset", requirement: SUPER },
+  /** 어드민 감사 8단계 R1 — 보관 기간 (API system/data-retention = requireSuperAdmin) */
+  { path: "/admin/system/data-retention", requirement: SUPER },
   /** Apple 인앱 결제 검토 — 지급 재처리·환불 회수 (API = requireSuperAdmin) */
   { path: "/admin/apple-iap", requirement: SUPER },
   { path: "/admin/runtime-health", requirement: SUPER },

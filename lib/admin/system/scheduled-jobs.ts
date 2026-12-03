@@ -38,6 +38,9 @@ export const ADMIN_SCHEDULED_JOB_NAME_KEYS: Readonly<Record<string, MessageKey>>
   "/api/cron/crew-rep-daily-recompute": "admin_runtime_cron_name_crew_rep",
   "/api/cron/hourly-anomaly-watch": "admin_runtime_cron_name_anomaly_watch",
   "/api/cron/request-budget-watch": "admin_runtime_cron_name_request_budget",
+  "/api/cron/data-retention": "admin_runtime_cron_name_data_retention",
+  /** 08:10 PHT(00:10 UTC) — 만료 함수 기준 시각(기준일 00:00 UTC = 08:00 PHT) 뒤에 돌려 일찍 빠지는 적립분이 없게 (설계 「00:10 PHT」에서 옮김 · 2026-12-04) */
+  "/api/cron/point-expire": "admin_runtime_cron_name_point_expire",
 };
 
 /** 주기를 말로 — 키 + 변수. 모르는 꼴은 원문(cron)을 그대로 보인다. 시각은 PHT(UTC+8). */

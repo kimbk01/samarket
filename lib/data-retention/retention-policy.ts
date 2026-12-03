@@ -1,0 +1,103 @@
+/**
+ * 운영 기록 표 보관 기간 — 단일 정의 (SSOT · 순수, 화면 공용).
+ *
+ * 근거: 어드민 감사 2026-12-03 §5-8 「보관 기간 결정안」(결정 7) · R1·R2·NS9.
+ * 실행: 매일 1회 `/api/cron/data-retention` (`lib/data-retention/data-retention-run.server.ts`).
+ *
+ * - 기본은 **시험 실행**(대상 수만 셈). 실제 삭제·이동은 운영 환경변수 `DATA_RETENTION_DELETE_ENABLED=1` 일 때만
+ *   (Owner 승인 뒤 Vercel 설정 — 병합만으로는 지워지지 않는다).
+ * - 표마다 한 번에 최대 `DATA_RETENTION_BATCH_LIMIT` 행.
+ * - 표 이름·시각 칸 = 저장소 마이그레이션 최신 정의 + 2026-12-04 운영 칸 확인.
+ * - 메시지(회원 콘텐츠)·통화 기록(`community_messenger_call_logs`)은 자동 삭제하지 않는다 (`DATA_RETENTION_EXCLUDED_TABLES`).
+ * - 2026-12-04 결정: 앱 진입 실패(기록 코드가 30일 정리)·메신저 지표(DB 함수가 14일 정리)·광고 노출·클릭 원본 3종(성과 보고서가 읽음)도 제외 목록으로.
+ * - 작업 백업(`archive.data_backups`)은 여기서 지우지 않는다 — 기한 지남 알림 + 삭제 요청만(docs/data-backup-retention-ssot.md).
+ */
+import type { MessageKey } from "@/lib/i18n/message-key";
+
+export const DATA_RETENTION_BATCH_LIMIT = 5000;
+
+export type DataRetentionMode =
+  /** 기한 지난 행을 표에서 바로 지운다 */
+  | "delete"
+  /** archive 스키마로 옮긴 뒤 지운다 (DB 함수 `data_retention_archive_audit_logs`) */
+  | "archive_then_delete";
+
+export type DataRetentionTarget = {
+  key: string;
+  table: string;
+  /** 이 시각이 기준 시각보다 이른 행이 대상. null 인 행은 대상이 아니다(예: 보관 표시 안 한 관리자 알림). */
+  timeColumn: string;
+  days: number;
+  mode: DataRetentionMode;
+  labelKey: MessageKey;
+};
+
+export const DATA_RETENTION_TARGETS: readonly DataRetentionTarget[] = [
+  { key: "call_signals", table: "community_messenger_call_signals", timeColumn: "created_at", days: 30, mode: "delete", labelKey: "admin_data_retention_target_call_signals" },
+  { key: "call_events", table: "community_messenger_call_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_call_events" },
+  { key: "call_participants", table: "community_messenger_call_session_participants", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_call_participants" },
+  { key: "notification_deliveries", table: "notification_deliveries", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_notification_deliveries" },
+  { key: "notification_campaign_deliveries", table: "notification_campaign_deliveries", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_campaign_deliveries" },
+  { key: "notification_events", table: "notification_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_notification_events" },
+  { key: "admin_notifications", table: "admin_notifications", timeColumn: "archived_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_admin_notifications" },
+  { key: "audit_logs", table: "audit_logs", timeColumn: "created_at", days: 730, mode: "archive_then_delete", labelKey: "admin_data_retention_target_audit_logs" },
+];
+
+/** 자동 삭제하지 않는 표 (화면에 「삭제 안 함」으로 보인다) */
+export const DATA_RETENTION_EXCLUDED_TABLES: readonly { table: string; reasonKey: MessageKey }[] = [
+  { table: "community_messenger_call_logs", reasonKey: "admin_data_retention_excluded_call_logs" },
+  { table: "community_messenger_call_sessions", reasonKey: "admin_data_retention_excluded_call_logs" },
+  { table: "community_messenger_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "chat_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "product_chat_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "order_chat_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "community_chat_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "group_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "meeting_open_chat_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  { table: "support_messages", reasonKey: "admin_data_retention_excluded_messages" },
+  /** 같은 원칙 — 기존 기록 코드(`lib/telemetry/entry-failure-store.server.ts`)가 30일 지난 행을 지움 */
+  { table: "app_entry_failures", reasonKey: "admin_data_retention_excluded_entry_failures" },
+  /** 같은 표를 두 곳에서 다르게 정의하지 않는다 — DB 함수 `cm_monitoring_rollup_add` 가 이미 14일 지난 행을 지움 */
+  { table: "cm_monitoring_rollup_hourly", reasonKey: "admin_data_retention_excluded_monitoring_rollup" },
+  /** 광고 성과 보고서가 원본을 읽음 — 집계 표를 만든 뒤 다시 정함 (2026-12-04 결정) */
+  { table: "delivery_ad_impression_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
+  { table: "delivery_ad_click_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
+  { table: "feed_ad_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
+];
+
+/** 실제 삭제·이동 켜짐 — 정확히 "1" 일 때만 (`STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED` 와 같은 방식) */
+export function isDataRetentionDeleteEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.DATA_RETENTION_DELETE_ENABLED?.trim() === "1";
+}
+
+const DAY_MS = 86_400_000;
+
+export function dataRetentionCutoffIso(target: Pick<DataRetentionTarget, "days">, nowMs: number = Date.now()): string {
+  return new Date(nowMs - target.days * DAY_MS).toISOString();
+}
+
+/** 실행 결과(감사 기록 `data_retention.run` after_json) — 화면이 읽는 모양 */
+export type DataRetentionTableResult = {
+  key: string;
+  table: string;
+  time_column: string;
+  days: number;
+  cutoff: string;
+  /** 기한 지난 행 수 (못 셌으면 null) */
+  eligible: number | null;
+  deleted: number;
+  /** 대상이 상한보다 많아 이번에 일부만 지웠음 */
+  capped: boolean;
+  error: string | null;
+};
+
+export type DataRetentionRunResult = {
+  dry_run: boolean;
+  delete_enabled: boolean;
+  ran_at: string;
+  batch_limit: number;
+  tables: DataRetentionTableResult[];
+};
+
+export const DATA_RETENTION_AUDIT_ACTION = "data_retention.run";
+export const DATA_RETENTION_AUDIT_TARGET_TYPE = "data_retention";
