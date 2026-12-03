@@ -41,6 +41,25 @@ describe("구글 키워드 안내 화면 (Owner 2026-12-03)", () => {
     expect(seoLandingMessages.ko.seo_golf_title).toContain("필리핀 골프");
     expect(seoLandingMessages.ko.seo_food_title).toContain("필리핀 한국식당");
     expect(seoLandingMessages.ko.seo_page_home_title).toContain("디바이");
+    expect(seoLandingMessages.ko.seo_angeles_title).toContain("앙헬레스");
+  });
+
+  it("영어 화면에 필리핀 사람 검색어가 들어 있다 (키워드 플래너 2026-12-03 필리핀)", () => {
+    expect(seoLandingMessages.en.seo_market_desc.toLowerCase()).toContain("buy and sell");
+    expect(seoLandingMessages.en.seo_market_desc.toLowerCase()).toContain("second hand cars");
+    expect(seoLandingMessages.en.seo_messenger_title.toLowerCase()).toContain("free video call");
+    expect(seoLandingMessages.en.seo_messenger_desc.toLowerCase()).toContain("free calling app");
+    expect(seoLandingMessages.en.seo_food_desc.toLowerCase()).toContain("samgyupsal");
+    expect(seoLandingMessages.en.seo_food_desc).toContain("Angeles City");
+    expect(seoLandingMessages.en.seo_angeles_title).toContain("Angeles City");
+    expect(seoLandingMessages.en.seo_angeles_desc).toContain("Clark, Pampanga");
+  });
+
+  it("다른 회사 상표는 문구에 넣지 않는다 (당근·필고·Carousell·Facebook Marketplace)", () => {
+    const all = JSON.stringify(seoLandingMessages).toLowerCase();
+    for (const brand of ["당근", "필고", "carousell", "facebook marketplace", "밤문화", "국제결혼"]) {
+      expect(all).not.toContain(brand);
+    }
   });
 
   it("등록된 주소만 키워드 화면이다", () => {
@@ -95,7 +114,7 @@ describe("robots.txt·사이트맵", () => {
     expect(urls).toContain(`${ORIGIN}/`);
     expect(urls).toContain(`${ORIGIN}/ko/philippines-korean-community`);
     expect(urls).toContain(`${ORIGIN}/en/philippines-used-market`);
-    expect(urls.filter((u) => /\/(ko|en)\/philippines-/.test(u))).toHaveLength(SEO_LANDING_SLUGS.length * 2);
+    expect(urls.filter((u) => /\/(ko|en)\/[a-z-]+$/.test(u))).toHaveLength(SEO_LANDING_SLUGS.length * 2);
     expect(urls).toContain(`${ORIGIN}/community/posts/a`);
     expect(urls).toContain(`${ORIGIN}/post/b`);
   });

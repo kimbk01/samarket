@@ -19,6 +19,7 @@ export const SEO_LANDING_SLUGS = [
   "philippines-travel",
   "philippines-golf",
   "philippines-korean-food",
+  "angeles-clark",
 ] as const;
 export type SeoLandingSlug = (typeof SEO_LANDING_SLUGS)[number];
 
@@ -88,6 +89,13 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
     keyPrefix: "seo_food",
     feed: { kind: "lounge_topics", topicSlugs: ["food"] },
     webPath: "/stores",
+  },
+  /** 키워드 플래너 2026-12-03 필리핀: angeles city·clark pampanga 1만~10만, angeles city news·things to do·room/house for rent angeles 100~1천 · 한국 「앙헬레스」 1천~1만 */
+  "angeles-clark": {
+    slug: "angeles-clark",
+    keyPrefix: "seo_angeles",
+    feed: { kind: "lounge_latest" },
+    webPath: "/philife",
   },
 };
 
