@@ -18,7 +18,7 @@
 
 import type { BottomNavItemConfig } from "@/lib/main-menu/bottom-nav-config";
 import { collectBottomNavBootPrewarmHrefs } from "@/lib/main-menu/bottom-nav-boot-idle-prewarm";
-import { shouldPrefetchMainBottomNavHref } from "@/lib/main-menu/main-bottom-nav-link-prefetch-eligibility";
+import { shouldPrefetchMainBottomNavTabLink } from "@/lib/main-menu/main-bottom-nav-link-prefetch-eligibility";
 import type { MainBottomNavPickContext } from "@/lib/main-menu/main-bottom-nav-pick-context";
 import type { AppResumeTask } from "@/lib/app-resume/app-resume-coordinator";
 import { ROUTER_PREFETCH_REWARM_MIN_HIDDEN_MS } from "@/lib/performance/router-cache-policy";
@@ -31,8 +31,9 @@ export type BottomNavResumeRewarmInput = {
 
 /** 복귀 때 다시 준비할 탭 href (순수 함수 — 테스트 대상). */
 export function collectBottomNavResumeRewarmHrefs(input: BottomNavResumeRewarmInput): string[] {
+  /** 보관대가 든 허브는 제외 — 링크 미리받기와 같은 판정(감사 2026-12-03 A2) */
   return collectBottomNavBootPrewarmHrefs(input.pathname, input.tabs, input.ctx).filter((href) =>
-    shouldPrefetchMainBottomNavHref(href, false)
+    shouldPrefetchMainBottomNavTabLink(href, false)
   );
 }
 

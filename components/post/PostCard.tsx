@@ -9,7 +9,7 @@ import { MapPin } from "lucide-react";
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { getAppSettings } from "@/lib/app-settings";
 import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
@@ -178,8 +178,6 @@ export const PostCard = memo(function PostCard({
 }: PostCardProps) {
   const { t, safeT, language } = useI18n();
   const router = useRouter();
-  const pathname = usePathname() || "/market";
-  const searchParams = useSearchParams();
   const cardRootRef = useRef<HTMLDivElement | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   /** F1 (Owner 2026-11-03): 숨기기·신고는 카드가 직접 처리 — 홈·카테고리·찜·최근 본·전역 검색 어디서나 같은 동작 */
@@ -441,9 +439,14 @@ export const PostCard = memo(function PostCard({
             return;
           }
           beginRouteEntryPerf("product_detail", detailHref);
+          /**
+           * 누르는 순간의 목록 주소 — 주소 구독(usePathname·useSearchParams)을 두면 주소가 바뀔 때마다 카드 전부가 다시 그려진다
+           * (감사 2026-12-03 B2). 누른 카드는 보이는 화면에 있으므로 지금 주소 = 그 목록 주소.
+           */
           const routeKey = buildTradeMarketListScrollRouteKey(
-            pathname,
-            searchParams?.toString() ?? ""
+            window.location.pathname || "/market",
+            /** 목록 쪽 키(검색 조건 문자열)와 같은 인코딩 */
+            new URLSearchParams(window.location.search).toString()
           );
           handleTradeMarketCardDetailClick({
             event: e,

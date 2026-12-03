@@ -59,8 +59,9 @@ export function prewarmBottomNavTapTargetClientCache(
   }
 
   if (path === "/market" || path.startsWith("/market/")) {
+    /** 주소 쿼리(location·lgu 등) 그대로 — 예전에는 쿼리를 떼서 늘 「동네 없음」으로 끝나 미리 받기가 한 번도 돌지 않았다(감사 2026-12-03 A3) */
     void import("@/lib/main-menu/bottom-nav-tap-prewarm-trade").then((m) =>
-      m.prewarmBottomNavMarketTab(path)
+      m.prewarmBottomNavMarketTab(href.trim())
     );
     return;
   }

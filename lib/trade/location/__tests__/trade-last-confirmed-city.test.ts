@@ -50,9 +50,11 @@ describe("구조 확인 — 저장·지움·그리기 연결", () => {
   const list = readFileSync("components/home/HomeProductList.tsx", "utf8");
   const header = readFileSync("components/trade/TradeHeaderLocationPinButton.tsx", "utf8");
   it("hydrate 확정(commit) 직후 회원 동네만 저장 · 주소 변경 때 지움", () => {
-    const commitAt = hook.indexOf("commitScopeToUrl(next, scope);\n        /**");
+    const commitAt = hook.indexOf("const committedToUrl = commitScopeToUrl(next, scope);");
     expect(commitAt).toBeGreaterThan(0);
-    expect(hook.slice(commitAt, commitAt + 900)).toContain('if (next.mode === "city") {');
+    expect(hook.slice(commitAt, commitAt + 900)).toContain("recordConfirmedTradeCityForPreview(next);");
+    const helper = hook.slice(hook.indexOf("function recordConfirmedTradeCityForPreview("));
+    expect(helper.slice(0, 500)).toContain('if (next.mode === "city") {');
     expect(hook).toContain("forgetLastConfirmedTradeCity();\n      void runHydrate();");
   });
   it("동네 미확정 중 미리 보기는 기기 저장 목록만(요청 없음) · 확정 전 흰 스피너 대신 목록", () => {
@@ -76,7 +78,7 @@ describe("구조 확인 — 저장·지움·그리기 연결", () => {
     // 1회용 전환 표시는 주소를 실제로 고쳤을 때만 쓴다(하드락 회원 동네 누출 정리)
     expect(hook).toContain("if (commitScopeToUrl(next, scope)) consumeTradeMarketplaceGuestAllAfterAuthExit();");
     expect(hook).toContain("if (memberReseed && committedToUrl) consumeTradeMarketplaceMemberBrowseReseed();");
-    expect(hook).toContain("} else {\n          // 확정이 전체");
+    expect(hook).toContain('} else if (next.mode === "all") {\n    forgetLastConfirmedTradeCity();');
     expect(list).toContain('if (locationUnset) return "cancelled";');
     expect(list).toContain("    if (locationUnset) return;\n    if (retainedVisibleCountRef.current != null) return;");
   });

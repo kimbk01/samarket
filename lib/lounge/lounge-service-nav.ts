@@ -1,6 +1,7 @@
 import { resolveCommunityBottomNavEntryHref } from "@/lib/community/community-hub-state";
 import { isCommunityHomeSurfacePath } from "@/lib/layout/resolve-main-surface";
 import { peekTradeListReturnHref } from "@/lib/trade/location/trade-list-return-href";
+import { buildTradeMarketplaceEntryHref } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { setMainShellPushAxisIntent } from "@/lib/navigation/main-shell-push-axis-intent-ref";
 import type { MainShellRoutePushAxis } from "@/components/route-transition/route-transition-config";
 
@@ -52,10 +53,14 @@ export function peekLastLoungeService(): LoungeServiceId | null {
   }
 }
 
-/** 그 메뉴의 마지막 3단 탭 주소 */
+/**
+ * 그 메뉴의 마지막 3단 탭 주소.
+ * 마켓: 이번 실행에 본 목록 주소, 없으면 지금 아는 동네가 붙은 기본 주소(하드락 CUT ENTRY-SCOPE — 두 번 이동 없앰),
+ * 그것도 모르면 `/market`(동네 확인이 정함).
+ */
 export function loungeServiceEntryHref(id: LoungeServiceId): string {
   if (id === "community") return resolveCommunityBottomNavEntryHref("/philife", { fromPathname: "/market" });
-  if (id === "trade") return peekTradeListReturnHref() ?? "/market";
+  if (id === "trade") return peekTradeListReturnHref() ?? buildTradeMarketplaceEntryHref();
   return "/moim";
 }
 

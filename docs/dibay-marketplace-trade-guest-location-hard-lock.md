@@ -97,13 +97,37 @@ COLD /market UNSET (guest DOCUMENT request — no login cookie, `x-dibay-guest-d
   NOT primed into the client list cache (cache key has no viewer) · never used once a member id is known
   NO request while UNSET (unchanged) · server HTML = hydration first render (device preview only after hydration)
 
-SAVE: only when UNSET hydrate commits a member master CITY (not user-picked cities)
+SAVE: only when hydrate confirms a member master CITY — UNSET commit, or the CUT ENTRY-SCOPE one-time verify (not user-picked cities)
 CLEAR: addresses-updated event · logout wipe (ephemeral localStorage) · other user id
 GUEST: never saved (guest hydrate commits ALL)
 ```
 
 - Why: OS process kill drops every session-scoped location key → cold `/market` showed a white spinner + 「…」 until `/api/me/address-defaults` returned (device recording 12-03 11:38, `docs/audit/resume-network-recovery-audit-2026-12-03.md` §2-4).
 - Authority: `lib/trade/location/trade-last-confirmed-city.ts` (store) · `use-trade-marketplace-location-hydrate.ts` (save on commit, clear on address change) · `components/home/HomeProductList.tsx` `unsetPreview` (draw only) · `TradeHeaderLocationPinButton.tsx` (title) · guest seed: `app/(main)/market/page.tsx` (seed) · `lib/trade/location/trade-unset-preview.ts` `buildGuestSeedUnsetPreview` · `lib/seo/guest-list-seed-request.ts` (target request).
+
+## CUT ENTRY-SCOPE (Owner 「1단계 진행」 2026-12-03 · 감사 `docs/audit/lounge-entry-full-audit-2026-12-03.md` §3 1단계)
+
+```text
+ENTRY HREF (lounge bottom tab · lounge 2nd menu · home service tile · trade-domain home tab) when no trade list return href:
+  peekTradeMarketplaceEntryScopeSync() — SAME rules as hydrate, NO request:
+    member reseed / guest-exit pending → null
+    this-run address-defaults ok snapshot (TTL ignored; cleared by invalidate on logout/account sync/address change):
+      master maps by table → CITY · no master → ALL · needs national LGU lookup → null
+    no snapshot: confirmed guest (tradeMarketplaceHydrateScopeBeforeMasterResolution 401 rule) → ALL · else null
+  scope → /market?location=… (ONE navigation; prefetch key = navigation key)
+  null  → /market (unchanged: UNSET → hydrate decides)
+
+HYDRATE STAYS THE AUTHORITY:
+  entry scope arrives as a city/all URL → hydrate verifies ONCE (consumeTradeMarketplaceEntryScopeVerification)
+  through runSharedMarketplaceLocationHydrate (same address SSOT):
+    same   → save LOC-PREVIEW city (member CITY) / forget it (ALL)
+    differs (e.g. address changed on another device) → router.replace to the confirmed scope
+    not resolved (pending auth / transient) → URL kept, no retry loop
+```
+
+- Why: cold LOUNGE tap went to bare `/market`, then hydrate replaced to the city it already knew → 2nd RSC + 2nd commit + photos 0.4s later (device trace 2026-12-03 20:53, audit §1·A1). Address snapshot TTL is 20s, so after 20s the old path also waited on an address request.
+- Authority: `lib/trade/location/trade-marketplace-entry-scope.ts` (entry rule, uses the same hydrate SSOT functions) · `use-trade-marketplace-location-hydrate.ts` (verify + save + correct) · `lib/lounge/lounge-service-nav.ts` `loungeServiceEntryHref("trade")` · `lib/main-menu/main-bottom-nav-tab-emphasis.ts`.
+- DO NOT: build an entry `location=` from any other source (device-saved LOC-PREVIEW city, session draft, profile region) · skip the one-time verify · issue a request inside the entry rule.
 
 ## Verification
 
@@ -113,4 +137,5 @@ npx vitest run lib/trade/marketplace/__tests__/marketplace-browse-wiring-contrac
 npx vitest run lib/trade/location/__tests__/trade-marketplace-hydrate-outcome.test.tsx
 npx vitest run lib/posts/__tests__/trade-browse-location-tiers-contract.test.ts
 npx vitest run lib/trade/location/__tests__/trade-last-confirmed-city.test.ts
+npx vitest run lib/trade/location/__tests__/trade-marketplace-entry-scope.test.ts
 ```

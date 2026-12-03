@@ -10,6 +10,7 @@ import {
 } from "@/lib/main-menu/main-bottom-nav-domain";
 import { resolveDeliveryOrderHistoryHref } from "@/lib/delivery/customer/delivery-order-history-nav";
 import { resolveLoungeBottomNavEntryHref } from "@/lib/lounge/lounge-service-nav";
+import { buildTradeMarketplaceEntryHref } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { peekTradeListReturnHref } from "@/lib/trade/location/trade-list-return-href";
 
 export type MainBottomNavTabEmphasisKind = "domain-hub" | "messenger-hub" | null;
@@ -109,7 +110,9 @@ export function resolveMainBottomNavTabTapHref(
   }
   // Market 탭: 마지막 탐색 URL(q/category/sort/tradeState/priceMin/priceMax/location) 복귀
   if (tabId === "home" && tabHref.startsWith("/market")) {
-    return peekTradeListReturnHref() ?? tabHref;
+    /** 동네 없는 기본 마켓 주소면 라운지와 같은 진입 주소 선결정(하드락 CUT ENTRY-SCOPE) */
+    const bare = tabHref === "/market" || tabHref === "/market/";
+    return peekTradeListReturnHref() ?? (bare ? buildTradeMarketplaceEntryHref() : tabHref);
   }
   return tabHref;
 }

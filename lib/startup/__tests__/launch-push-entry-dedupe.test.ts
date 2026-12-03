@@ -110,7 +110,7 @@ describe("구조 계약", () => {
   });
   const nav = readFileSync("components/layout/BottomNav.tsx", "utf8");
   it("D4: 하단 탭 링크 미리 받기 3곳 모두 대기 중 끔", () => {
-    expect(nav.match(/prefetch=\{!launchPushPending && shouldPrefetchMainBottomNavHref\(/g)?.length).toBe(3);
+    expect(nav.match(/prefetch=\{!launchPushPending && shouldPrefetchMainBottomNavTabLink\(/g)?.length).toBe(3);
     expect(nav.match(/const launchPushPending = useLaunchDestinationPending\(\);/g)?.length).toBe(3);
   });
   const host = readFileSync("components/layout/BottomNavBootIdlePrewarmHost.tsx", "utf8");
