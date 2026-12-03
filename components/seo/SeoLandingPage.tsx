@@ -1,3 +1,4 @@
+import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -111,7 +112,8 @@ export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguag
   const related = SEO_LANDING_SLUGS.filter((s) => s !== def.slug);
 
   return (
-    <main lang={lang} className="min-h-screen bg-sam-app text-sam-fg">
+    /** 서버 본문 표시 — 조각 일부를 못 받아도 덮개·새로고침 없이 본문 유지(구글 렌더 증거 설계 F2) */
+    <main lang={lang} className="min-h-screen bg-sam-app text-sam-fg" {...{ [SERVER_CONTENT_ATTR]: "" }}>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: buildJsonLd(lang, def, origin) }} />
       <div className="mx-auto w-full max-w-[720px] px-4 pb-16 pt-8">
         <div className="flex items-center justify-between">

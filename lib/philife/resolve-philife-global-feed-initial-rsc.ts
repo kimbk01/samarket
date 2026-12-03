@@ -117,3 +117,24 @@ export async function resolvePhilifeGlobalFeedInitialForRsc(
     topicOptionsSeed,
   };
 }
+
+/**
+ * 손님(로그인 쿠키 없음) 기본 라운지 시드 — 서버 인스턴스 메모리 15초 (구글 렌더 증거 설계 F1 · 재감사 3).
+ * F1 로 손님 앱 안 이동·하단 탭 미리받기도 시드를 읽게 되어, 마켓 시드(서버 메모리 캐시)와 같이 짧게 나눠 쓴다.
+ * 보는 사람과 무관한 값만(손님 = 차단·내 반응 없음) · 실패는 캐시하지 않는다(호출부가 null 로 처리).
+ */
+const GUEST_DEFAULT_SEED_TTL_MS = 15_000;
+let guestDefaultSeedCache: { at: number; value: PhilifeGlobalFeedInitialRsc } | null = null;
+
+export async function resolvePhilifeGuestDefaultFeedSeedCached(nowMs: number = Date.now()): Promise<PhilifeGlobalFeedInitialRsc> {
+  const hit = guestDefaultSeedCache;
+  if (hit && nowMs - hit.at < GUEST_DEFAULT_SEED_TTL_MS) return hit.value;
+  const value = await resolvePhilifeGlobalFeedInitialForRsc(null);
+  guestDefaultSeedCache = { at: nowMs, value };
+  return value;
+}
+
+/** 시험 전용 */
+export function __clearPhilifeGuestDefaultSeedCacheForTest(): void {
+  guestDefaultSeedCache = null;
+}

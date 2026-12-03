@@ -26,6 +26,8 @@ import {
   navigationStallTarget,
 } from "@/lib/net/navigation-stall-policy";
 import { canScheduleChunkReloadThisBuild, scheduleChunkReloadOncePerBuild } from "@/lib/next/import-with-chunk-retry";
+import { isWebDocumentWithServerContent } from "@/lib/startup/server-content-guard";
+import { showPartialLoadNotice } from "@/lib/startup/partial-load-notice.client";
 import { readOwnLiveCall } from "@/lib/call/own-live-call";
 import { noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
 import type { EntryStallResult } from "@/lib/telemetry/entry-telemetry-contract";
@@ -216,6 +218,14 @@ export function installChunkStallObserver(): void {
       limitMs: CHUNK_STALL_RELOAD_VISIBLE_MS,
       onLimit: ({ waitedMs, target }) => {
         if (isCallPathForNavigationStall(window.location.pathname) || hasLiveCallNow()) return false;
+        /**
+         * 구글 렌더 증거 설계 F2 (Owner 「권장으로 진행」 2026-12-03 — S4 계약 예외): 웹 문서에 서버 본문이 보이는 중이면
+         * 새로고침으로 본문을 날리지 않고 작은 띠만. 관찰 기록(`chunk_stall`)은 위 report 그대로. 앱은 그대로 새로고침.
+         */
+        if (isWebDocumentWithServerContent()) {
+          showPartialLoadNotice();
+          return false;
+        }
         // 새로고침 가능 여부를 먼저 본다 — 같은 빌드에서 이미 했으면 아무것도 하지 않고 관찰 기록만 남긴다
         if (!canScheduleChunkReloadThisBuild()) return false;
         noteNavigationStall("chunk_stall", { waitedMs, result: "pending", target }, { reloadFollows: true });

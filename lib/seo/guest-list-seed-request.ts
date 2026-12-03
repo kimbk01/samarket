@@ -4,32 +4,24 @@ import { cookieNamesHaveSupabaseSession } from "@/lib/auth/supabase-session-cook
  * 목록 화면 서버 첫 목록 — 대상 요청 판정 단일 정의
  * (Owner 「L 라운지부터 구현」 2026-12-03 · `docs/marketing/seo-list-ssr-contract-change-design-2026-12-03.md` §2 G1).
  *
- * 대상 = 로그인 쿠키 없는 **문서 요청**(검색 로봇·처음 온 손님이 주소를 직접 열거나 새로 고침)으로 연 목록 화면 기본 주소.
- * - 문서/앱 이동 구분: Next 16 은 `rsc` 등 앱 이동 헤더를 proxy·`headers()` 모두에서 지운다
- *   (`next/dist/server/web/adapter.js` 「Ensure users only see page requests, never data requests」,
- *   `next/dist/server/async-storage/request-store.js` `getHeaders`). 그래서 브라우저 표준 헤더로 판정한다:
- *   문서 = `Accept` 에 `text/html` + `Sec-Fetch-Dest` 없음 또는 `document`. Next 앱 이동·prefetch fetch 는
- *   `Accept` 를 정하지 않아(`*\/*`) `Sec-Fetch-Dest: empty` — 대상 아님(탭 전환은 지금처럼 기다리지 않는다).
- *   검색 로봇(Googlebot 등)은 `Accept: text/html…` 을 보내고 `Sec-Fetch-*` 는 보내지 않는다 → 대상.
+ * 대상 = 로그인 쿠키 없는 요청(검색 로봇·처음 온 손님)으로 연 목록 화면 기본 주소(유입 쿼리 utm 등은 무관).
+ * - 문서/앱 이동을 가리지 않는다 (증거 설계 `docs/marketing/seo-render-chunk-guard-design-2026-12-03.md` F1):
+ *   예전 판정은 `Accept: text/html`·`Sec-Fetch-Dest` 를 봤는데, 구글 실제 URL 테스트가 그린 DOM 에 서버 목록이 없었다
+ *   (라운지 글 0·회색 첫 화면, 2026-12-03 22:18 PHT) — 같은 결과는 그 두 조건에 걸릴 때만 나온다(curl 9가지).
+ *   구글 렌더러는 쿠키를 남기지 않으므로(Google 「Fix Search-Related JavaScript Problems」) 「로그인 쿠키 없음」이면 항상 손님 목록.
+ *   비용: 손님 앱 안 이동도 시드를 기다린다 — 운영 실측 응답 전체 +0.05~0.15초(첫 바이트 동일). 회원은 변화 없음.
  * - 로그인 쿠키(만료 포함)가 있으면 대상 아님 → 회원은 지금 동작 그대로.
- * - 화면에 영향을 주는 쿼리가 붙으면 대상 아님. `utm_*`·`fbclid` 같은 유입 쿼리는 상관없음.
+ * - 화면에 영향을 주는 쿼리가 붙으면 대상 아님.
  * `next` 의존 없음 — proxy(요청 판정·헤더)·`(main)` 레이아웃(헤더 읽기)·`ConditionalAppShell`(주소)·page(헤더+쿼리)가 같은 정의를 쓴다.
  */
 
 /**
- * proxy → 서버 화면 요청 헤더. proxy 가 한 번 판정해 넘긴다(레이아웃·page 가 같은 결론). 손님 목록 주소의 문서 요청에만 붙는다.
+ * proxy → 서버 화면 요청 헤더. proxy 가 한 번 판정해 넘긴다(레이아웃·page 가 같은 결론). 손님 목록 주소 요청에만 붙는다.
  */
 export const GUEST_DOCUMENT_REQUEST_HEADER = "x-dibay-guest-document" as const;
 
-/** proxy 용 — 원래 요청의 표준 헤더로 판정 */
-export function isGuestDocumentRequest(input: {
-  accept: string | null | undefined;
-  secFetchDest: string | null | undefined;
-  cookieNames: Iterable<string>;
-}): boolean {
-  if (!(input.accept ?? "").toLowerCase().includes("text/html")) return false;
-  const dest = (input.secFetchDest ?? "").trim().toLowerCase();
-  if (dest !== "" && dest !== "document") return false;
+/** proxy 용 — 로그인 쿠키 없음(헤더 종류와 무관) */
+export function isGuestListSeedRequest(input: { cookieNames: Iterable<string> }): boolean {
   return !cookieNamesHaveSupabaseSession(input.cookieNames);
 }
 

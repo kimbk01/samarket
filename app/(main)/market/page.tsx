@@ -1,6 +1,7 @@
 import { TradeListPageMountProbe } from "@/components/home/TradeListPageMountProbe";
 import { MarketContent } from "./MarketContent";
 import type { Metadata } from "next";
+import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 import { cookies, headers } from "next/headers";
 import type { GetPostsForHomeResult } from "@/lib/posts/getPostsForHome";
 import { resolveDefaultTradeHomePostsSeedForServerComponent } from "@/lib/posts/home-posts-route-core";
@@ -23,7 +24,7 @@ type MarketPageProps = {
 
 /**
  * 손님 문서 시드 (Owner 「M 마켓 진행」 2026-12-03 · `docs/marketing/seo-list-ssr-contract-change-design-2026-12-03.md` §4).
- * 로그인 쿠키 없는 **문서 요청**으로 연 기본 `/market`(유입 쿼리만 허용)만 비회원 기본 목록(최신·전국)을 기다린다.
+ * 로그인 쿠키 없는 요청(문서·앱 안 이동 모두 — 구글 렌더 증거 설계 F1)으로 연 기본 `/market`(유입 쿼리만 허용)만 비회원 기본 목록(최신·전국)을 기다린다.
  * 화면은 기존 「동네 확정 전 미리 보기」로만 보인다 — 위치 미정 요청 막기(거래 위치 하드락)·클라이언트 목록 캐시는 그대로.
  * 읽기 실패(`queryFailed`)·빈 목록 → null → 지금처럼.
  */
@@ -49,14 +50,16 @@ async function resolveGuestDocumentSeed(
 /**
  * `/market` — RSC `await` 로 Suspense 를 걸면 탭 전환마다 fallback 이
  * `CommunityFeedSkeleton`(MainFeedRouteLoading) 으로 440ms 슬라이드에 끼어든다.
- * → 앱 안 이동·회원은 기다리지 않는다: 본문은 즉시 `MarketContent` + 클라 `peekCachedPostsForHome`.
- * 손님 문서 요청만 위 시드를 기다린다(앱 안 이동은 proxy 가 손님 문서로 보지 않음).
+ * → 회원은 기다리지 않는다: 본문은 즉시 `MarketContent` + 클라 `peekCachedPostsForHome`.
+ * 손님(로그인 쿠키 없음)만 위 시드를 기다린다 — 비용 +0.05~0.15초(운영 실측).
  */
 export default async function MarketPage({ searchParams }: MarketPageProps) {
   const guestDocumentSeed = await resolveGuestDocumentSeed(await searchParams);
   return (
     <>
       <TradeListPageMountProbe />
+      {/** 서버 목록을 실제로 그렸을 때만 본문 표시(구글 렌더 증거 설계 F2) */}
+      {guestDocumentSeed ? <span hidden {...{ [SERVER_CONTENT_ATTR]: "" }} /> : null}
       <MarketContent clientFeedInstantBoot guestDocumentSeed={guestDocumentSeed} />
     </>
   );
