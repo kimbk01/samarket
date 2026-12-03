@@ -30,14 +30,17 @@ import {
 function MarketTradeFeedBody({
   initialHomeTradeFeed,
   clientFeedInstantBoot = false,
+  guestDocumentSeed = null,
 }: {
   initialHomeTradeFeed?: GetPostsForHomeResult | null;
   clientFeedInstantBoot?: boolean;
+  guestDocumentSeed?: GetPostsForHomeResult | null;
 }) {
   return (
     <HomeProductList
       initialHomeTradeFeed={initialHomeTradeFeed ?? undefined}
       clientInstantBoot={clientFeedInstantBoot}
+      guestDocumentSeed={guestDocumentSeed}
     />
   );
 }
@@ -45,9 +48,12 @@ function MarketTradeFeedBody({
 export function MarketContent({
   initialHomeTradeFeed,
   clientFeedInstantBoot = false,
+  guestDocumentSeed = null,
 }: {
   initialHomeTradeFeed?: GetPostsForHomeResult | null;
   clientFeedInstantBoot?: boolean;
+  /** 손님 문서 시드(`/market` page) — 동네 확정 전 미리 보기로만 쓴다 */
+  guestDocumentSeed?: GetPostsForHomeResult | null;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -168,6 +174,7 @@ export function MarketContent({
             key={`home-feed:${browseStateForSurface.tradeState || "latest"}`}
             initialHomeTradeFeed={initialHomeTradeFeed ?? undefined}
             clientFeedInstantBoot={clientFeedInstantBoot}
+            guestDocumentSeed={guestDocumentSeed}
           />
         </div>
       )}

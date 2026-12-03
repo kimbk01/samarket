@@ -5,7 +5,12 @@ import {
   resolvePhilifeGlobalFeedInitialForRsc,
   type PhilifeGlobalFeedInitialRsc,
 } from "@/lib/philife/resolve-philife-global-feed-initial-rsc";
-import { GUEST_DOCUMENT_REQUEST_HEADER, isGuestListSeedPath, readGuestDocumentFlag } from "@/lib/seo/guest-list-seed-request";
+import {
+  GUEST_DOCUMENT_REQUEST_HEADER,
+  isGuestListSeedPath,
+  readGuestDocumentFlag,
+  searchParamsRecordToUrlSearchParams,
+} from "@/lib/seo/guest-list-seed-request";
 import { COMMUNITY_HOME_SURFACE_PATHS } from "@/lib/layout/resolve-main-surface";
 import { buildSeoListPageMetadata } from "@/lib/seo/seo-page-metadata";
 
@@ -17,10 +22,6 @@ export function generateMetadata(): Promise<Metadata> {
 type PhilifePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
-
-function firstParam(v: string | string[] | undefined): string | null {
-  return (Array.isArray(v) ? v[0] : v) ?? null;
-}
 
 /**
  * 손님 문서 시드 (Owner 「L 라운지부터 구현」 2026-12-03 · `docs/marketing/seo-list-ssr-contract-change-design-2026-12-03.md` §3).
@@ -37,7 +38,7 @@ async function resolveGuestDocumentSeed(
     cookieNames: jar.getAll().map((c) => c.name),
   });
   if (!guestDocument) return null;
-  if (!isGuestListSeedPath(COMMUNITY_HOME_SURFACE_PATHS[0], { get: (k) => firstParam(searchParams[k]) })) return null;
+  if (!isGuestListSeedPath(COMMUNITY_HOME_SURFACE_PATHS[0], searchParamsRecordToUrlSearchParams(searchParams))) return null;
   try {
     return await resolvePhilifeGlobalFeedInitialForRsc(null);
   } catch {
