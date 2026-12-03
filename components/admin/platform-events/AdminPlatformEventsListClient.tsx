@@ -25,7 +25,8 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { adminOperatorRowClassFromPromotionStatus } from "@/lib/admin/admin-operator-row-presentation";
 import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { AdminDomainScopeSelect } from "@/components/admin/ui/AdminDomainScopeSelect";
-import { ADMIN_DOMAIN_SCOPE_QUERY_KEY } from "@/lib/admin/list-query/admin-domain-scope";
+import { ADMIN_DOMAIN_SCOPE_QUERY_KEY, normalizeAdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope";
+import { platformEventNewHref } from "@/lib/platform-events/admin-event-domain-default";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
@@ -238,7 +239,8 @@ export function AdminPlatformEventsListClient({ lockedDomain }: { lockedDomain?:
         </div>
         {adminAction.allowed ? (
           <AdminActionLink
-            href={scoped("/admin/platform-events/new")}
+            // 어드민 감사 5단계 PR8: 서비스로 거른 목록이면 새 이벤트에 그 서비스를 넘긴다 (편집 화면 기본값)
+            href={lockedDomain ? scoped("/admin/platform-events/new") : platformEventNewHref(normalizeAdminDomainScope(lq.query.extras.domain))}
             variant="primary"
             data-admin-event-create-cta="1"
           >

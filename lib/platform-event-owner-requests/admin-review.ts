@@ -170,6 +170,11 @@ export async function adminApproveOwnerEventPromoRequest(
     platformEventId = String(eventRow.id);
   }
 
+  /**
+   * 어드민 감사 5단계 PR4 — 읽은 상태일 때만 바꾼다(`request_status = 이전값`). 그 사이 다른 관리자가 반려·보완 요청을 했으면
+   * 0행 → 409. 이 호출에서 새로 만든 초안 이벤트는 지운다(주인 없는 초안을 남기지 않음).
+   */
+  const createdHere = !request.platformEventId;
   const { data: updated, error: upErr } = await sb
     .from(PLATFORM_EVENT_OWNER_REQUEST_TABLE)
     .update({
@@ -182,8 +187,9 @@ export async function adminApproveOwnerEventPromoRequest(
       rejection_reason: null,
     })
     .eq("id", request.id)
+    .eq("request_status", request.requestStatus)
     .select("*")
-    .single();
+    .maybeSingle();
 
   if (upErr) {
     return {
@@ -191,6 +197,12 @@ export async function adminApproveOwnerEventPromoRequest(
       error: upErr.message,
       httpStatus: 500,
     };
+  }
+  if (!updated) {
+    if (createdHere && platformEventId) {
+      await sb.from("platform_events").delete().eq("id", platformEventId).eq("status", "draft");
+    }
+    return { ok: false, error: "stale_updated_at", httpStatus: 409 };
   }
 
   const next = mapPlatformEventOwnerRequestDbRow(updated as PlatformEventOwnerRequestDbRow);
@@ -274,13 +286,16 @@ export async function adminActOnOwnerEventPromoRequest(
     patch.rejection_reason = null;
   }
 
+  // PR4 — 읽은 상태일 때만 바꾼다. 그 사이 다른 관리자가 처리했으면 0행 → 409 (덮어쓰지 않음)
   const { data: updated, error: upErr } = await sb
     .from(PLATFORM_EVENT_OWNER_REQUEST_TABLE)
     .update(patch)
     .eq("id", input.requestId)
+    .eq("request_status", request.requestStatus)
     .select("*")
-    .single();
+    .maybeSingle();
   if (upErr) return { ok: false, error: upErr.message, httpStatus: 500 };
+  if (!updated) return { ok: false, error: "stale_updated_at", httpStatus: 409 };
 
   const next = mapPlatformEventOwnerRequestDbRow(updated as PlatformEventOwnerRequestDbRow);
   await appendAuditLog(sb, {

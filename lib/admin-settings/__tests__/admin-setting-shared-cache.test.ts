@@ -124,7 +124,8 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const WRITE_RE = /\.from\(\s*"admin_settings"\s*\)\s*\.(upsert|update|insert|delete)\b/;
+const WRITE_RE = /\.from\(\s*"admin_settings"\s*\)\s*\.(upsert|update|insert|delete)\b|\bcasWriteAdminSetting\(/;
+// 어드민 감사 5단계 SY3·PR3 (2026-12-03): 판 대조 저장(casWriteAdminSetting)도 저장 지점으로 센다
 
 describe("저장 지점 = 무효화 지점", () => {
   const files = [...walk("app"), ...walk("lib"), ...walk("services")];

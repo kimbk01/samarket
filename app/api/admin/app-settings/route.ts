@@ -11,9 +11,16 @@ import {
   buildSettingChangeLogs,
   createDefaultAppSettingsBundle,
   loadAppSettingsBundleFromDb,
-  saveAppSettingsBundleToDb,
+  loadAppSettingsBundleWithVersion,
+  saveAppSettingsBundleCas,
   type AppSettingsBundleV1,
 } from "@/lib/admin-settings/app-settings-db";
+import { validateAppSettingsPatch } from "@/lib/admin-settings/app-settings-patch-validation";
+import {
+  ADMIN_EXPECTED_UPDATED_AT_REQUIRED,
+  ADMIN_STALE_UPDATED_AT,
+  sameUpdatedAtInstant,
+} from "@/lib/admin/concurrency/admin-expected-updated-at";
 import type { AppSettings } from "@/lib/types/admin-settings";
 import { DEFAULT_APP_SETTINGS, TRADE_APP_SETTINGS_KEYS } from "@/lib/admin-settings/admin-settings-utils";
 import { invalidateAppSettingsServerCache } from "@/lib/admin-settings/get-app-settings-server";
@@ -26,8 +33,19 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function isBundle(x: unknown): x is AppSettingsBundleV1 {
-  return x != null && typeof x === "object" && (x as AppSettingsBundleV1).version === 1;
+/** 화면이 본 판 — 문자열(행 있음) 또는 null(행 없음). 키가 없거나 다른 형이면 undefined(= 400). */
+function readExpectedVersion(body: Record<string, unknown>): string | null | undefined {
+  if (!Object.prototype.hasOwnProperty.call(body, "expectedUpdatedAt")) return undefined;
+  const v = body.expectedUpdatedAt;
+  if (v === null) return null;
+  if (typeof v !== "string") return undefined;
+  return v.trim() || null;
+}
+
+function sameVersion(a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return a === b;
+  if (a === "present" || b === "present") return a === b;
+  return sameUpdatedAtInstant(a, b);
 }
 
 function mergeSettings(base: AppSettings, incoming: Partial<AppSettings>): AppSettings {
@@ -65,9 +83,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   try {
     const sb = getSupabaseServer();
-    const loaded = await loadAppSettingsBundleFromDb(sb);
+    const loaded = await loadAppSettingsBundleWithVersion(sb);
     if (loaded.ok) {
-      return NextResponse.json({ ok: true, bundle: loaded.bundle, source: loaded.source });
+      // SY3: 저장할 때 이 판을 `expectedUpdatedAt` 으로 돌려보낸다 (다르면 409)
+      return NextResponse.json({ ok: true, bundle: loaded.bundle, source: loaded.source, updatedAt: loaded.version });
     }
     return NextResponse.json({
       ok: true,
@@ -88,59 +107,77 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 export async function PUT(req: NextRequest): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
-  let body: { settings?: Partial<AppSettings>; bundle?: unknown; reason?: unknown };
+  let body: Record<string, unknown>;
   try {
-    body = await req.json();
+    const parsed = (await req.json()) as unknown;
+    body = parsed != null && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {};
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
   }
+  const settingsRaw = body.settings;
   /**
    * 어드민 감사 2단계 PM9 (2026-12-03) — 앱 설정 쓰기 = 운영 설정 권한(settings).
    * 단, 마켓 › 거래 정책 화면이 거래 정책 칸만 저장할 때는 거래 Admin 가드(Owner 결정 O-2: 활성 관리자 전원)를 그대로 쓴다.
-   * 통째 교체(bundle)나 거래 정책 밖의 칸이 하나라도 있으면 settings.
+   * 거래 정책 밖의 칸이 하나라도 있거나 옛 통째 교체(bundle) 본문이면 settings.
    */
   const tradeOnly =
-    !isBundle(body.bundle) &&
-    body.settings != null &&
-    typeof body.settings === "object" &&
-    Object.keys(body.settings).length > 0 &&
-    Object.keys(body.settings).every((k) => (TRADE_APP_SETTINGS_KEYS as readonly string[]).includes(k));
+    body.bundle === undefined &&
+    settingsRaw != null &&
+    typeof settingsRaw === "object" &&
+    Object.keys(settingsRaw).length > 0 &&
+    Object.keys(settingsRaw).every((k) => (TRADE_APP_SETTINGS_KEYS as readonly string[]).includes(k));
   const permGate = tradeOnly ? await requireTradeAdmin() : await requireAdminPermissionForApiUser(admin, "settings");
   if (!permGate.ok) return permGate.response;
   const reason = parseAdminReason(body.reason);
 
+  /** 어드민 감사 5단계 SY2 — 통째 교체(`bundle`) 입력 삭제. 바뀐 칸(`settings`)만 받는다. */
+  if (body.bundle !== undefined) {
+    return NextResponse.json({ ok: false, error: "bundle_not_supported" }, { status: 400 });
+  }
+  /** SY2 — 키별 형식 검사 (모르는 키·형식 틀림 → 400, 잘라 맞추기 없음) */
+  const checked = validateAppSettingsPatch(settingsRaw);
+  if (!checked.ok) {
+    return NextResponse.json({ ok: false, error: checked.error, ...(checked.key ? { key: checked.key } : {}) }, { status: 400 });
+  }
+  /** SY3 — 화면이 본 판. 없으면 400, 다르면 409 (다른 화면이 바꾼 칸을 옛 값으로 덮지 않는다) */
+  const expected = readExpectedVersion(body);
+  if (expected === undefined) {
+    return NextResponse.json({ ok: false, error: ADMIN_EXPECTED_UPDATED_AT_REQUIRED }, { status: 400 });
+  }
+
   try {
     const sb = getSupabaseServer();
-    const loaded = await loadAppSettingsBundleFromDb(sb);
+    const loaded = await loadAppSettingsBundleWithVersion(sb);
+    if (!loaded.ok && loaded.reason === "error") {
+      return NextResponse.json({ ok: false, error: "load_failed" }, { status: 503 });
+    }
+    const current = loaded.version;
+    if (!sameVersion(expected, current)) {
+      return NextResponse.json({ ok: false, error: ADMIN_STALE_UPDATED_AT, updatedAt: current }, { status: 409 });
+    }
     const baseBundle = loaded.ok ? loaded.bundle : createDefaultAppSettingsBundle();
     const before = { ...DEFAULT_APP_SETTINGS, ...baseBundle.settings };
+    const after = mergeSettings(before, checked.patch);
+    const { data: prof } = await sb
+      .from("profiles")
+      .select("display_name, nickname, username")
+      .eq("id", admin.userId)
+      .maybeSingle();
+    const nick = labelFromDisplayAndUsername(
+      String(prof?.display_name ?? prof?.nickname ?? ""),
+      String(prof?.username ?? "")
+    );
+    const logs = buildSettingChangeLogs(before, checked.patch, admin.userId, nick || "admin");
+    const nextBundle: AppSettingsBundleV1 = {
+      version: 1,
+      settings: after,
+      changeLogs: appendSettingChangeLogs(baseBundle, logs).changeLogs,
+    };
 
-    let nextBundle: AppSettingsBundleV1;
-    if (isBundle(body.bundle)) {
-      nextBundle = body.bundle;
-    } else if (body.settings && typeof body.settings === "object") {
-      const after = mergeSettings(before, body.settings);
-      const { data: prof } = await sb
-        .from("profiles")
-        .select("display_name, nickname, username")
-        .eq("id", admin.userId)
-        .maybeSingle();
-      const nick = labelFromDisplayAndUsername(
-        String(prof?.display_name ?? prof?.nickname ?? ""),
-        String(prof?.username ?? "")
-      );
-      const logs = buildSettingChangeLogs(before, body.settings, admin.userId, nick || "admin");
-      nextBundle = {
-        version: 1,
-        settings: after,
-        changeLogs: appendSettingChangeLogs(baseBundle, logs).changeLogs,
-      };
-    } else {
-      return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 });
+    const saved = await saveAppSettingsBundleCas(sb, nextBundle, current);
+    if (!saved.ok) {
+      return NextResponse.json({ ok: false, error: saved.error }, { status: saved.status });
     }
-
-    const saved = await saveAppSettingsBundleToDb(sb, nextBundle);
-    if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 503 });
     invalidateAppSettingsServerCache();
     await appendAdminRouteAudit(sb, req, {
       actorId: admin.userId,
@@ -150,12 +187,13 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       before: before as unknown as Record<string, unknown>,
       after: {
         ...(nextBundle.settings as unknown as Record<string, unknown>),
+        changedKeys: Object.keys(checked.patch),
         // 초기화(dataReset L3) 확인창 사유 — 선택 (저장은 L1 이라 사유 없음)
         ...(reason ? { reason } : {}),
       },
     });
-    return NextResponse.json({ ok: true, bundle: nextBundle });
-  } catch (e) {
-    return NextResponse.json({ ok: false, error: String(e) }, { status: 500 });
+    return NextResponse.json({ ok: true, bundle: nextBundle, updatedAt: saved.updatedAt });
+  } catch {
+    return NextResponse.json({ ok: false, error: "save_failed" }, { status: 500 });
   }
 }

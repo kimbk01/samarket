@@ -96,6 +96,12 @@ export const adminLegalConsentMessages = {
     admin_consent_v3_reconsent_keep: "이전 선택 유지",
     admin_consent_v3_reconsent_no: "다시 묻지 않음",
     admin_consent_v3_reconsent_store: "새 버전이면 「새 계약 동의 필요」 안내 (기능은 막지 않음)",
+    admin_consent_v5c_reconsent_by_choice: "새 버전을 게시할 때 고른 유형대로 — 「재동의 필요」면 다시 묻고, 「공지만」이면 이전 동의를 유지",
+    admin_consent_v5c_current_reconsent: "지금 {version} · 「재동의 필요」로 게시",
+    admin_consent_v5c_current_notice: "지금 {version} · 「공지만」으로 게시 (이전 동의 유지)",
+    admin_consent_v5c_current_unknown_type: "지금 {version} · 개정 유형 기록 없음",
+    admin_consent_v5c_current_none: "게시된 버전 없음",
+    admin_consent_v5c_current_load_failed: "지금 선택값을 불러오지 못했습니다",
 
     // 사업자 정보
     admin_business_v3_live_title: "지금 앱에 보이는 정보 ({lang})",
@@ -196,6 +202,12 @@ export const adminLegalConsentMessages = {
     admin_consent_v3_reconsent_keep: "Keeps the earlier choice",
     admin_consent_v3_reconsent_no: "Not asked again",
     admin_consent_v3_reconsent_store: "New version shows “New agreement needed” (features stay open)",
+    admin_consent_v5c_reconsent_by_choice: "Follows the type picked when a new version is published — “Re-consent” asks again, “Notice only” keeps earlier consent",
+    admin_consent_v5c_current_reconsent: "Now {version} · published as “Re-consent”",
+    admin_consent_v5c_current_notice: "Now {version} · published as “Notice only” (earlier consent kept)",
+    admin_consent_v5c_current_unknown_type: "Now {version} · no revision type recorded",
+    admin_consent_v5c_current_none: "No published version",
+    admin_consent_v5c_current_load_failed: "Could not load the current choice",
 
     admin_business_v3_live_title: "Shown in the app now ({lang})",
     admin_business_v3_live_meta: "Version {version} · published {date}",

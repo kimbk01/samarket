@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
   ARCHIVE_CSV_MAX_PAGES,
   ARCHIVE_ROWS_PAGE_MAX,
@@ -62,6 +63,14 @@ export async function GET(req: NextRequest, ctx: Ctx) {
       /* 잘린 파일을 정상처럼 내보내지 않는다 */
       return NextResponse.json({ ok: false, error: "too_large" }, { status: 413 });
     }
+    /** 어드민 감사 5단계 SY7 — 보관본 전체 내려받기(개인정보·돈 기록 포함 가능)는 감사 기록에 남긴다 */
+    await appendAdminRouteAudit(gate.sb, req, {
+      actorId: gate.actor.userId,
+      targetType: "finance_archive_backup",
+      targetId: id,
+      action: "finance_archive.csv_download",
+      after: { label, source_table: table, rows: rows.length },
+    });
     const csv = "﻿" + archiveRowsToCsv(columns, rows);
     const fileName = `${label}_${table}.csv`.replace(/[^A-Za-z0-9_.-]/g, "_");
     return new NextResponse(csv, {

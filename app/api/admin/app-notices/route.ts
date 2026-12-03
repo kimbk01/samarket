@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { HOME_LAYOUT_SERVER_CACHE_TAG } from "@/lib/home/home-layout-contract";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -207,6 +209,8 @@ export async function POST(req: NextRequest) {
     action: "app_notice.create",
     after: noticeAuditSnapshot(data as unknown as Record<string, unknown>),
   });
+  // 어드민 감사 5단계 PR5 — 새 공지도 홈 「최신 공지」 한 줄에 바로 보이게 (홈 분류 캐시 즉시 만료)
+  revalidateTag(HOME_LAYOUT_SERVER_CACHE_TAG, { expire: 0 });
   return NextResponse.json({
     ok: true,
     notice: data,

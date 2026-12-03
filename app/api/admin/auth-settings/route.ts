@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { clientSafeInternalErrorMessage, jsonError, jsonOk } from "@/lib/http/api-route";
-import { DEFAULT_AUTH_LOGIN_SETTINGS, loadAuthLoginSettings, type AuthLoginSetting, type LoginSettingProvider } from "@/lib/auth/login-settings";
+import { loadAuthLoginSettings, type AuthLoginSetting, type LoginSettingProvider } from "@/lib/auth/login-settings";
 import { DEFAULT_AUTH_DUPLICATE_LOGIN_POLICY, loadAuthDuplicateLoginPolicy, type AuthDuplicateLoginPolicy } from "@/lib/auth/session-policy";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { adminServerText } from "@/lib/i18n/admin-server-language";
@@ -77,32 +77,47 @@ export async function PUT(req: NextRequest) {
   } catch {
     return jsonError("invalid_json", 400);
   }
-  const input = Array.isArray(body.settings) ? body.settings : null;
-  if (!input || input.length === 0) {
+  /**
+   * 어드민 감사 5단계 SY4 (2026-12-03) — 로그인 수단 하나 저장은 그 수단 줄만 쓴다.
+   * - 보낸 수단만 upsert 한다. 안 보낸 수단은 DB 값 그대로(예전: 기본값으로 덮어 꺼 둔 수단이 다시 켜질 수 있었다).
+   * - 중복 로그인 정책은 `sessionPolicy` 를 보낼 때만 쓴다(수단 저장이 정책 화면의 저장 안 한 수정까지 쓰던 결함).
+   * 둘 다 없으면 400.
+   */
+  const input = Array.isArray(body.settings) ? body.settings : [];
+  if (input.length === 0 && !sessionPolicyInput) {
     return jsonError(await adminServerText("admin_api_auth_settings_array_required"), 400);
   }
-  const now = new Date().toISOString();
-  const merged = DEFAULT_AUTH_LOGIN_SETTINGS.map((base) => {
-    const incoming = input.find((item) => String(item.provider ?? "").trim().toLowerCase() === base.provider);
-    return {
-      id: base.id,
-      provider: base.provider,
-      label: String(incoming?.label ?? base.label).trim() || base.label,
-      enabled: incoming?.enabled === undefined ? base.enabled : incoming.enabled === true,
-      sort_order: Math.max(1, Number.isFinite(Number(incoming?.sort_order)) ? Number(incoming?.sort_order) : base.sort_order),
-      updated_at: now,
-    };
-  });
-  for (const item of merged) {
-    if (!PROVIDERS.has(item.provider)) {
+  for (const item of input) {
+    if (!PROVIDERS.has(String(item.provider ?? "").trim().toLowerCase() as LoginSettingProvider)) {
       return jsonError("invalid_provider", 400);
     }
   }
-  if (merged.every((item) => item.enabled !== true)) {
+  const now = new Date().toISOString();
+  let beforeSettings: AuthLoginSetting[];
+  try {
+    beforeSettings = await loadAuthLoginSettings();
+  } catch {
+    // 지금 값을 모르면 섞어 쓰지 않는다 (기본값으로 덮지 않음)
+    return jsonError("auth_settings_load_failed", 503);
+  }
+  const touched = new Set<string>();
+  const merged = beforeSettings.map((base) => {
+    const incoming = input.find((item) => String(item.provider ?? "").trim().toLowerCase() === base.provider);
+    if (!incoming) return base;
+    touched.add(base.provider);
+    return {
+      id: base.id,
+      provider: base.provider,
+      label: String(incoming.label ?? base.label).trim() || base.label,
+      enabled: incoming.enabled === undefined ? base.enabled : incoming.enabled === true,
+      sort_order: Math.max(1, Number.isFinite(Number(incoming.sort_order)) ? Number(incoming.sort_order) : base.sort_order),
+      updated_at: now,
+    };
+  });
+  if (input.length > 0 && merged.every((item) => item.enabled !== true)) {
     return jsonError(await adminServerText("admin_api_auth_settings_min_one"), 400);
   }
   const currentSessionPolicy = await loadAuthDuplicateLoginPolicy().catch(() => DEFAULT_AUTH_DUPLICATE_LOGIN_POLICY);
-  const beforeSettings = await loadAuthLoginSettings().catch(() => null);
   const sessionPolicy: AuthDuplicateLoginPolicy = {
     ...currentSessionPolicy,
     ...(sessionPolicyInput ?? {}),
@@ -124,34 +139,37 @@ export async function PUT(req: NextRequest) {
         ? currentSessionPolicy.compare_same_ip
         : sessionPolicyInput.compare_same_ip === true,
   };
-  const { error } = await sb.from("auth_login_settings").upsert(
-    merged.map((item) => ({
-      id: item.id,
-      provider: item.provider,
-      label: item.label,
-      enabled: item.enabled,
-      sort_order: item.sort_order,
-      updated_at: now,
-    })),
-    { onConflict: "provider" }
-  );
-  if (error) {
-    return jsonError(error.message || "auth_settings_update_failed", 500);
+  const rowsToWrite = merged.filter((item) => touched.has(item.provider));
+  if (rowsToWrite.length > 0) {
+    const { error } = await sb.from("auth_login_settings").upsert(
+      rowsToWrite.map((item) => ({
+        id: item.id,
+        provider: item.provider,
+        label: item.label,
+        enabled: item.enabled,
+        sort_order: item.sort_order,
+        updated_at: now,
+      })),
+      { onConflict: "provider" }
+    );
+    if (error) {
+      return jsonError("auth_settings_update_failed", 500);
+    }
   }
-  const { error: policyError } = await sb.from("auth_duplicate_login_policy").upsert(
-    {
-      id: sessionPolicy.id,
-      compare_same_login_id: sessionPolicy.compare_same_login_id,
-      compare_same_device: sessionPolicy.compare_same_device,
-      compare_same_browser: sessionPolicy.compare_same_browser,
-      compare_same_ip: sessionPolicy.compare_same_ip,
-      updated_at: now,
-    },
-    { onConflict: "id" }
-  );
-  if (policyError) {
-    if (!isPolicyTableUnavailable(policyError)) {
-      return jsonError(policyError.message || "duplicate_login_policy_update_failed", 500);
+  if (sessionPolicyInput) {
+    const { error: policyError } = await sb.from("auth_duplicate_login_policy").upsert(
+      {
+        id: sessionPolicy.id,
+        compare_same_login_id: sessionPolicy.compare_same_login_id,
+        compare_same_device: sessionPolicy.compare_same_device,
+        compare_same_browser: sessionPolicy.compare_same_browser,
+        compare_same_ip: sessionPolicy.compare_same_ip,
+        updated_at: now,
+      },
+      { onConflict: "id" }
+    );
+    if (policyError && !isPolicyTableUnavailable(policyError)) {
+      return jsonError("duplicate_login_policy_update_failed", 500);
     }
   }
   try {
@@ -163,10 +181,12 @@ export async function PUT(req: NextRequest) {
       targetId: "global",
       action: "auth_settings.update",
       before: {
-        settings: beforeSettings ? auditLoginSettings(beforeSettings) : null,
+        settings: auditLoginSettings(beforeSettings),
         session_policy: auditSessionPolicy(currentSessionPolicy),
       },
       after: {
+        changed_providers: [...touched],
+        session_policy_changed: Boolean(sessionPolicyInput),
         settings: auditLoginSettings(settings),
         session_policy: auditSessionPolicy(refreshedSessionPolicy),
       },

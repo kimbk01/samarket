@@ -102,7 +102,8 @@ describe("화면 접근표 — API 와 같은 판정", () => {
 
   it("PM9 앱 설정 저장은 바꾼 칸만 보낸다 — 마켓 › 거래 정책 저장이 거래 Admin 가드(O-2)로 판정되게", () => {
     const src = read("lib/admin-settings/app-settings-client.ts");
-    expect(src).toContain("JSON.stringify({ settings: partial,");
+    // 어드민 감사 5단계 SY3: 본문은 여러 줄 (`settings: partial` + `expectedUpdatedAt`)
+    expect(src).toMatch(/JSON\.stringify\(\{\s*settings: partial,/);
     expect(src).not.toContain("JSON.stringify({ settings: getAppSettings(),");
   });
 

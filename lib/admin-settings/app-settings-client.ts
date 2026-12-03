@@ -12,6 +12,12 @@ const STORAGE_KEY = "samarket_app_settings_v1";
 let current: AppSettings = { ...DEFAULT_APP_SETTINGS };
 let changeLogs: SettingChangeLog[] = [];
 let hydratedFromServer = false;
+/**
+ * 어드민 감사 5단계 SY3 — 관리자 화면이 마지막으로 읽은 저장 판(`GET /api/admin/app-settings` 의 `updatedAt`).
+ * 저장 때 `expectedUpdatedAt` 으로 보내고, 서버는 다르면 409 `stale_updated_at` (다른 관리자·다른 화면이 먼저 저장).
+ * undefined = 아직 서버에서 읽지 않음.
+ */
+let serverVersion: string | null | undefined;
 
 function normalizeStoredSettings(parsed: Partial<AppSettings>): Partial<AppSettings> {
   if (parsed.defaultCurrency && typeof parsed.defaultCurrency === "string") {
@@ -177,12 +183,14 @@ export async function loadAppSettingsFromServer(): Promise<{
       ok?: boolean;
       bundle?: { settings: AppSettings; changeLogs?: SettingChangeLog[] };
       source?: "db" | "default";
+      updatedAt?: string | null;
       error?: string;
     };
     if (!res.ok || !j.ok || !j.bundle?.settings) {
       return { ok: false, error: adminSafeErrorCode(j.error, "load_failed"), httpStatus: res.status };
     }
     importAppSettingsBundle(j.bundle.settings, j.bundle.changeLogs);
+    serverVersion = typeof j.updatedAt === "string" ? j.updatedAt : null;
     return { ok: true, source: j.source };
   } catch {
     return { ok: false, error: "network_error" };
@@ -206,11 +214,17 @@ export async function persistAppSettingsToServer(
        * 전체를 보내면 마켓 › 거래 정책 저장도 시스템 설정 칸이 섞여 settings 권한으로 판정됐다(O-2 거래 = 전원과 충돌).
        * 다른 화면이 바꾼 칸을 옛 값으로 덮어쓰는 일도 줄어든다(감사 SY3 의 일부).
        */
-      body: JSON.stringify({ settings: partial, ...(opts.reason ? { reason: opts.reason } : {}) }),
+      // SY3 (어드민 감사 5단계): 읽은 판을 함께 보낸다 — 다르면 서버가 409 로 막고 화면이 다시 읽는다
+      body: JSON.stringify({
+        settings: partial,
+        expectedUpdatedAt: serverVersion,
+        ...(opts.reason ? { reason: opts.reason } : {}),
+      }),
     });
     const j = (await res.json().catch(() => ({}))) as {
       ok?: boolean;
       bundle?: { settings: AppSettings; changeLogs?: SettingChangeLog[] };
+      updatedAt?: string | null;
       error?: string;
     };
     if (!res.ok || !j.ok) {
@@ -220,6 +234,7 @@ export async function persistAppSettingsToServer(
     if (j.bundle?.settings) {
       importAppSettingsBundle(j.bundle.settings, j.bundle.changeLogs);
     }
+    if (j.updatedAt !== undefined) serverVersion = j.updatedAt;
     return { ok: true };
   } catch {
     applySettings(before);

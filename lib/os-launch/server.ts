@@ -13,6 +13,7 @@ import {
   type OsLaunchPending,
 } from "./contract";
 import type { getSupabaseServer } from "@/lib/chat/supabase-server";
+import { ADMIN_STALE_UPDATED_AT } from "@/lib/admin/concurrency/admin-expected-updated-at";
 
 type Sb = ReturnType<typeof getSupabaseServer>;
 
@@ -78,10 +79,15 @@ export type SavePendingInput = {
   logo?: OsLaunchLogoRef | null;
 };
 
+/**
+ * 어드민 감사 5단계 PR3 — `expectedUpdatedAt` = 읽은 판(행 없음 = null).
+ * 그 사이 다른 저장이 있으면 `{ ok: false, error: "stale_updated_at" }` (덮어쓰지 않음). 쓰기는 이전 판 조건부.
+ */
 export async function saveOsLaunchPending(
   sb: Sb,
   input: SavePendingInput,
-  userId: string
+  userId: string,
+  expectedUpdatedAt: string | null
 ): Promise<{ ok: true; pending: OsLaunchPending } | { ok: false; error: string }> {
   const color = normalizeOsLaunchHex(input.backgroundColor);
   if (!color) return { ok: false, error: "invalid_color" };
@@ -98,15 +104,28 @@ export async function saveOsLaunchPending(
     patch.logo_height = input.logo?.height ?? null;
     patch.logo_sha256 = input.logo?.sha256 ?? null;
   }
+  const cols = "id, background_color, logo_storage_path, logo_width, logo_height, logo_sha256, updated_at, updated_by";
+
+  if (expectedUpdatedAt === null) {
+    // 처음 저장 — 동시에 다른 관리자가 먼저 만들었으면 PK 충돌 → 판 다름
+    const { data, error } = await sb.from(OS_LAUNCH_TABLE).insert(patch).select(cols).maybeSingle();
+    if (error) {
+      const code = (error as { code?: string }).code;
+      return { ok: false, error: code === "23505" || /duplicate key/i.test(error.message ?? "") ? ADMIN_STALE_UPDATED_AT : "save_failed" };
+    }
+    if (!data) return { ok: false, error: ADMIN_STALE_UPDATED_AT };
+    return { ok: true, pending: rowToPending(data as Row) };
+  }
 
   const { data, error } = await sb
     .from(OS_LAUNCH_TABLE)
-    .upsert(patch, { onConflict: "id" })
-    .select(
-      "id, background_color, logo_storage_path, logo_width, logo_height, logo_sha256, updated_at, updated_by"
-    )
-    .single();
-  if (error || !data) return { ok: false, error: error?.message ?? "save_failed" };
+    .update(patch)
+    .eq("id", OS_LAUNCH_ROW_ID)
+    .eq("updated_at", expectedUpdatedAt)
+    .select(cols)
+    .maybeSingle();
+  if (error) return { ok: false, error: "save_failed" };
+  if (!data) return { ok: false, error: ADMIN_STALE_UPDATED_AT };
   return { ok: true, pending: rowToPending(data as Row) };
 }
 

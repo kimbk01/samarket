@@ -35,7 +35,9 @@ import {
 } from "@/lib/notices/customer-center-content";
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
-import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { useAdminRouteAction, useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
+import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import { NOTIFICATIONS_PUSH_DELIVERY_STATUS_NS } from "@/lib/admin/status-labels/notifications-status-labels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -208,6 +210,9 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
   const [busy, setBusy] = useState(false);
   // IA-01: 실제 수신자 발송·재개 = `manage` 키 (접근표 /admin/notifications action) — 서버 가드가 최종 판정
   const sendAction = useAdminRouteAction("/admin/notifications");
+  /** 어드민 감사 5단계 NS4 — 알림함에서 회수 = 발송과 같은 `manage` 키 (서버 가드가 최종 판정) */
+  const recallGuard = useAdminWriteGuard("/admin/notifications");
+  const [recallNote, setRecallNote] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   /** 캠페인 불러오기 실패 — 표준 오류·빈 상태 (조치 오류 `err` 와 분리) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
@@ -379,6 +384,53 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
       return;
     }
     await refresh();
+  };
+
+  /**
+   * 어드민 감사 5단계 NS4 · Owner 결정 8 — 잘못 보낸 알림을 회원 알림함에서 회수 (L3: 확인 + 사유 + 제목 재입력 · 감사 기록).
+   * 이미 간 푸시는 회수 대상 아님 (확인창 안내).
+   */
+  const recallFromInbox = async () => {
+    if (busy || !recallGuard.guard()) return;
+    const ko = lang !== "en";
+    const confirmed = await confirmAdminAction({
+      level: adminActionLevel("delete"),
+      ko,
+      title: t("admin_campaign_recall_title"),
+      description: t("admin_campaign_recall_desc"),
+      confirmLabel: t("admin_campaign_recall_btn"),
+      destructive: true,
+      retypeValue: String(camp?.title ?? "").trim() || undefined,
+    });
+    if (!confirmed.ok) return;
+    setBusy(true);
+    setErr(null);
+    setRecallNote(null);
+    try {
+      const res = await fetch(`/api/admin/notification-campaigns/${id}/recall-inbox`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: confirmed.reason }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; recalled?: number };
+      if (!res.ok || !j.ok) {
+        setErr(
+          j.error === "notification_recall_unavailable"
+            ? t("admin_campaign_recall_unavailable")
+            : typeof j.error === "string"
+              ? campaignCreateErrorMessage(j.error, lang)
+              : t("admin_notif_err_save")
+        );
+        return;
+      }
+      setRecallNote(t("admin_campaign_recall_done", { n: String(j.recalled ?? 0) }));
+      await refresh();
+    } catch {
+      setErr(t("admin_notif_err_save"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   /** Lifecycle action (ADM-03 cancel/stop, pause/resume, archive, duplicate). */
@@ -733,6 +785,7 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
           </section>
 
           {err ? <p className="text-sm text-sam-danger">{err}</p> : null}
+          {recallNote ? <p className="text-sm text-sam-success" data-admin-campaign-recall-done="1">{recallNote}</p> : null}
 
           {canSendDraft ? (
             <section className="space-y-2 rounded-ui-rect border border-sam-border bg-sam-surface p-4">
@@ -871,6 +924,16 @@ export function AdminNotificationCampaignDetailPage({ scope }: { scope?: AdminNo
                 onClick={() => openConfirm("duplicate", factsFor("—"), () => runLifecycleAction("duplicate"))}
               >
                 {safeT("admin_campaign_cms_btn_duplicate")}
+              </AdminActionButton>
+            ) : null}
+            {camp.sent_at ? (
+              <AdminActionButton variant="danger" size="sm"
+                disabled={busy || !recallGuard.allowed}
+                title={recallGuard.reason ?? undefined}
+                onClick={() => void recallFromInbox()}
+                data-admin-campaign-recall-inbox="1"
+              >
+                {t("admin_campaign_recall_btn")}
               </AdminActionButton>
             ) : null}
             {can("archive") ? (
