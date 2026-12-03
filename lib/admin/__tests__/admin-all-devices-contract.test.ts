@@ -150,10 +150,12 @@ describe("구조 확인 — 셸 폭 3단", () => {
     expect(read("components/admin/AdminShellToolbar.tsx")).toContain("max-[1024px]:hidden rounded-sm");
   });
 
-  it("CSS 사이드 메뉴 3단 (599 / 600~1023)", () => {
+  it("CSS 사이드 메뉴 — 1024 미만은 ☰ 덮개 메뉴 하나, 글자 잘린 접힌 막대 없음 (Owner 「권장안 진행」 2026-12-03)", () => {
     const css = read("app/samarket-components.css");
-    expect(css).toContain("@media (max-width: 599.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
-    expect(css).toContain("@media (min-width: 600px) and (max-width: 1023.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
+    expect(css).toContain("@media (max-width: 1023.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot {\n    width: 0;");
+    expect(css).not.toContain("@media (min-width: 600px) and (max-width: 1023.98px) {\n  [data-admin] .admin-platform-shell__sidebar-slot");
+    expect(css).not.toContain("admin-workspace-sidebar--compact");
+    expect(css).toContain("[data-admin] .admin-sidebar.admin-workspace-sidebar--hidden {\n    display: none;");
     expect(css).not.toContain("@media (max-width: 767px) {\n  [data-admin] .admin-sidebar");
   });
 });

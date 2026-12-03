@@ -247,13 +247,13 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
     setSearchRowOpen(false);
   }, [effectiveNavPath]);
   /**
-   * 사이드 메뉴 모양 — E: 사용자가 정한 펼침/접힘 · M: 접힌 막대(☰ 로 펼치면 위에 덮음) · C: 덮개 메뉴(항상 펼친 글자).
+   * 사이드 메뉴 모양 — E: 사용자가 정한 펼침/숨김 · C·M: ☰ 덮개 메뉴(항상 펼친 글자).
    */
   /** Android ◁ = 덮개 메뉴·🔍 줄 닫기 (열려 있을 때만 — 닫혀 있으면 기본 뒤로) */
   useOverlayHardwareBack(drawerOpen && windowClass !== "E", closeDrawer);
   useOverlayHardwareBack(searchRowOpen && windowClass === "C", () => setSearchRowOpen(false));
-  const sidebarCompact =
-    windowClass === "E" ? !sidebarExpanded : windowClass === "M" ? !drawerOpen : false;
+  /** E 에서 접음 = 메뉴 숨김. C·M 은 ☰ 덮개 메뉴(글자 전체) — 접힌 막대 없음 (Owner 「권장안 진행」 2026-12-03). */
+  const sidebarHidden = windowClass === "E" && !sidebarExpanded;
   const handleSidebarExpandedChange = useCallback((expanded: boolean) => {
     setSidebarExpanded(expanded);
   }, []);
@@ -262,8 +262,14 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
     if (!drawerOpen) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    /** Esc = 덮개 메뉴 닫기 — 1024 미만 PC 창(600~1023)도 덮개 메뉴를 쓰므로 키보드로 닫을 수 있어야 한다 (2026-12-03) */
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
     };
   }, [drawerOpen]);
 
@@ -298,9 +304,9 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
         className="admin-platform-shell flex h-[100dvh] max-h-[100dvh] w-full min-w-0 max-w-full flex-col overflow-hidden bg-[var(--admin-console-bg)]"
         style={
           {
-            /** 본문 왼쪽 메뉴 실제 폭 — 아래 고정 가로 스크롤 막대(AdminTableBottomHorizontalScroll) 위치 기준. C 는 덮개 메뉴라 0 */
+            /** 본문 왼쪽 메뉴 실제 폭 — 아래 고정 가로 스크롤 막대(AdminTableBottomHorizontalScroll) 위치 기준. C·M 은 덮개 메뉴·E 숨김은 0 */
             ["--admin-sidebar-width" as string]:
-              windowClass === "C" ? "0rem" : windowClass === "M" ? "5rem" : sidebarExpanded ? "16rem" : "5rem",
+              windowClass !== "E" || !sidebarExpanded ? "0rem" : "16rem",
           } as React.CSSProperties
         }
       >
@@ -410,7 +416,7 @@ function AdminPlatformShellInner({ children }: { children: React.ReactNode }) {
             <AdminWorkspaceSidebar
               workspace={activeWorkspace}
               currentPath={effectiveNavPath}
-              compact={sidebarCompact}
+              hidden={sidebarHidden}
               isDrawerOpen={drawerOpen}
               onClose={closeDrawer}
               onNavigate={navigateInActiveWorkspace}

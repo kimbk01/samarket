@@ -25,7 +25,7 @@ const WORKSPACE_BRAND_ICON: Partial<Record<string, DibayServiceBrandId>> = {
 export function AdminWorkspaceSidebar({
   workspace,
   currentPath,
-  compact = false,
+  hidden = false,
   isDrawerOpen = false,
   onClose,
   onNavigate,
@@ -33,8 +33,8 @@ export function AdminWorkspaceSidebar({
 }: {
   workspace: AdminWorkspaceDescriptor;
   currentPath: string;
-  /** Rail mode — labels truncated */
-  compact?: boolean;
+  /** E 에서 접음 — 메뉴를 숨긴다 (예전 접힌 막대는 글자가 잘려 없앰 · 2026-12-03) */
+  hidden?: boolean;
   isDrawerOpen?: boolean;
   onClose?: () => void;
   onNavigate?: (path: string) => void;
@@ -56,14 +56,15 @@ export function AdminWorkspaceSidebar({
 
   const asideClass = [
     "admin-sidebar admin-workspace-sidebar flex h-full min-h-0 max-h-full shrink-0 flex-col border-r",
-    compact ? "admin-workspace-sidebar--compact" : "admin-workspace-sidebar--expanded",
+    "admin-workspace-sidebar--expanded",
+    hidden ? "admin-workspace-sidebar--hidden" : "",
     isDrawerOpen ? "admin-sidebar--open" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
   return (
-    <aside className={asideClass} data-admin-sidebar-compact={compact ? "1" : "0"}>
+    <aside className={asideClass} data-admin-sidebar-hidden={hidden ? "1" : "0"}>
       <div className="flex min-h-0 flex-1 flex-col">
         <div className="admin-sidebar__header flex shrink-0 items-center border-b px-3 py-3">
           <Link
@@ -78,7 +79,7 @@ export function AdminWorkspaceSidebar({
           >
             {brandIcon ? <ServiceBrandIcon brand={brandIcon} className="h-5 w-5 shrink-0" /> : null}
             <span className="truncate">
-              {compact ? t(workspace.titleKey).slice(0, 2) : t(workspace.titleKey)}
+              {t(workspace.titleKey)}
             </span>
           </Link>
         </div>
