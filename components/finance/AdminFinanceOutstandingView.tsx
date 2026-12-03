@@ -139,8 +139,9 @@ export function AdminFinanceOutstandingView() {
           title={t("admin_finance_totals")}
           range={null}
           basis={
+            // 어드민 감사 5단계 G4: 목록·합계 = 수수료 내역의 「미납」 상태 하나 (매장 지정도 그 매장의 미납만)
             filters.storeId
-              ? t("admin_finance_all_statuses_of_this_store")
+              ? t("admin_s5a_finance_outstanding_of_this_store")
               : t("admin_finance_all_stores_open")
           }
           cells={outstandingSumCells(sums, ko)}

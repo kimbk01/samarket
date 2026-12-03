@@ -65,20 +65,29 @@ function makeMemorySb() {
     };
     api.eq = (col: string, val: unknown) => {
       filters.push((r) => r[col] === val);
-      if (mode === "update" && pendingUpdate) {
-        for (const r of matched()) Object.assign(r, pendingUpdate);
-      }
       return api;
     };
+    /** 조건을 모두 모은 뒤(끝에서) 한 번에 바꾼다 — `.update().eq(a).eq(b)` 가 실제 DB 처럼 두 조건을 함께 본다 (5단계 PR4) */
+    const applyUpdate = () => {
+      if (mode !== "update" || !pendingUpdate) return [] as Row[];
+      const hit = matched();
+      for (const r of hit) Object.assign(r, pendingUpdate);
+      pendingUpdate = null;
+      return hit;
+    };
     api.order = () => api;
-    api.maybeSingle = async () => ({ data: matched()[0] ?? null, error: null });
+    api.maybeSingle = async () => {
+      if (mode === "update") return { data: applyUpdate()[0] ?? null, error: null };
+      return { data: matched()[0] ?? null, error: null };
+    };
     api.single = async () => {
       if (mode === "insert") return { data: pendingInsert, error: null };
-      const out = matched()[0];
+      const out = mode === "update" ? applyUpdate()[0] : matched()[0];
       return { data: out ?? null, error: out ? null : { message: "not_found" } };
     };
     Object.assign(api, {
       then(onFulfilled?: (v: unknown) => unknown) {
+        if (mode === "update") applyUpdate();
         const result =
           mode === "update" ? { error: null } : { data: matched(), error: null };
         return Promise.resolve(onFulfilled ? onFulfilled(result) : result);

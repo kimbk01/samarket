@@ -35,6 +35,8 @@ import {
 import { fetchAdminMeSnapshot, peekAdminMeSnapshot, type AdminMeSnapshot } from "@/lib/admin-auth/admin-me-context";
 import { adminListOffsetForPage } from "@/lib/admin/pagination/parse-admin-list-page";
 import { AdminTechId, formatAdminShortId } from "@/components/admin/ui/AdminTechId";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
+import { supportAssigneeDisplayName, type SupportAssigneeCandidate } from "@/lib/support/support-assignee-display";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
@@ -288,6 +290,10 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
   }
   const setSearch = (value: string) => setSearchDraft({ applied: appliedSearch, value });
 
+  /** NS7: 담당자 후보(support 권한 활성 관리자) — 문의를 처음 열 때 1번만 읽는다 */
+  const [assignees, setAssignees] = useState<SupportAssigneeCandidate[] | null>(null);
+  const assigneesRequestedRef = useRef(false);
+  const writeGuard = useAdminWriteGuard("/admin/support");
   const [cases, setCases] = useState<SupportCaseAdminDisplayRow[]>([]);
   const [counts, setCounts] = useState<Partial<Record<AdminSupportTab, number>>>({});
   const [listError, setListError] = useState<{ code: string; httpStatus?: number } | null>(null);
@@ -307,6 +313,20 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const shownDetail = pickAdminSupportShownDetail(detail, activeId);
   const activeCase = shownDetail?.case ?? null;
+  const hasActiveCase = activeCase !== null;
+  useEffect(() => {
+    if (!hasActiveCase || assigneesRequestedRef.current) return;
+    assigneesRequestedRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/admin/support/assignees", { credentials: "include" });
+        const json = (await res.json().catch(() => ({}))) as { ok?: boolean; assignees?: SupportAssigneeCandidate[] };
+        if (res.ok && json.ok) setAssignees(json.assignees ?? []);
+      } catch {
+        /* 후보를 못 읽으면 고르기 칸만 숨긴다(「나에게」는 그대로) */
+      }
+    })();
+  }, [hasActiveCase]);
   const messages = shownDetail?.messages ?? NO_MESSAGES;
   /** 재감사 D8: 진행 중 문의에 이어 붙은 접수에서 고객이 고른 세부 (글 id → 세부) */
   const followupIssues = shownDetail?.followupIssues ?? NO_FOLLOWUPS;
@@ -361,11 +381,13 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       if (scope.storeId) qs.set("store_id", scope.storeId);
       qs.set("limit", String(listSize));
       qs.set("offset", String(adminListOffsetForPage(listPage, listSize)));
+      // NS2: 탭 숫자 = 지금 조건(대상·분류·담당·24시간·검색·연결)과 같은 필터
+      qs.set("tabCounts", "1");
       const res = await fetch(`/api/admin/support/cases?${qs.toString()}`, { credentials: "include" });
       const json = (await res.json()) as {
         ok?: boolean;
         cases?: SupportCaseAdminDisplayRow[];
-        counts?: Partial<Record<AdminSupportTab, number>> | null;
+        tabCounts?: Partial<Record<AdminSupportTab, number | null>> | null;
         total?: number;
         error?: string;
       };
@@ -379,7 +401,12 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       setListLoaded(true);
       setCases(json.cases ?? []);
       setListTotal(typeof json.total === "number" ? json.total : (json.cases ?? []).length);
-      if (json.counts) setCounts(json.counts);
+      if (json.tabCounts) {
+        // 못 센 탭(null)은 숫자를 비운다(0 으로 대신하지 않음)
+        const next: Partial<Record<AdminSupportTab, number>> = {};
+        for (const [k, v] of Object.entries(json.tabCounts)) if (typeof v === "number") next[k as AdminSupportTab] = v;
+        setCounts(next);
+      }
     } catch {
       if (isLatest()) setListError({ code: "network_error" });
     } finally {
@@ -1091,7 +1118,9 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                     {activeCase.assigned_admin_id
                       ? activeCase.assigned_admin_id === selfAdminId
                         ? safeT("admin_support_assignee_self")
-                        : <AdminTechId id={activeCase.assigned_admin_id} />
+                        : (supportAssigneeDisplayName(assignees ?? [], activeCase.assigned_admin_id) ?? (
+                            <AdminTechId id={String(activeCase.assigned_admin_id)} />
+                          ))
                       : safeT("admin_support_unassigned")}
                   </span>
                 </div>
@@ -1107,7 +1136,10 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                           variant="secondary"
                           size="sm"
                           disabled={busy}
-                          onClick={() => void patchCase({ action: "assign", assigneeAdminId: null }, activeCase.id)}
+                          onClick={() => {
+                            if (!writeGuard.guard()) return;
+                            void patchCase({ action: "assign", assigneeAdminId: null }, activeCase.id);
+                          }}
                         >
                           {safeT("admin_support_unassign")}
                         </AdminActionButton>
@@ -1117,11 +1149,40 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                           size="sm"
                           disabled={busy || !selfAdminId}
                           data-admin-support-assign-self="1"
-                          onClick={() => void patchCase({ action: "assign", assigneeAdminId: selfAdminId }, activeCase.id)}
+                          onClick={() => {
+                            if (!writeGuard.guard()) return;
+                            void patchCase({ action: "assign", assigneeAdminId: selfAdminId }, activeCase.id);
+                          }}
                         >
                           {safeT("admin_support_assign_self")}
                         </AdminActionButton>
                       )}
+                      {/* NS7: 다른 관리자에게 지정 — 후보 = support 권한 활성 관리자 (서버가 다시 판정) */}
+                      {assignees && assignees.length > 0 ? (
+                        <select
+                          value={activeCase.assigned_admin_id ?? ""}
+                          disabled={busy}
+                          data-admin-support-assignee-select="1"
+                          aria-label={t("admin_support_assignee_pick")}
+                          className="h-8 rounded-ui-rect border border-sam-border bg-sam-surface px-2 text-xs"
+                          onChange={(e) => {
+                            if (!writeGuard.guard()) return;
+                            void patchCase({ action: "assign", assigneeAdminId: e.target.value || null }, activeCase.id);
+                          }}
+                        >
+                          <option value="">{`${t("admin_support_assignee_pick")}: ${safeT("admin_support_unassigned")}`}</option>
+                          {assignees.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {`${t("admin_support_assignee_pick")}: ${a.name || formatAdminShortId(a.id)}`}
+                            </option>
+                          ))}
+                          {activeCase.assigned_admin_id && !assignees.some((a) => a.id === activeCase.assigned_admin_id) ? (
+                            <option value={activeCase.assigned_admin_id}>
+                              {`${t("admin_support_assignee_pick")}: ${formatAdminShortId(activeCase.assigned_admin_id)}`}
+                            </option>
+                          ) : null}
+                        </select>
+                      ) : null}
                       <select
                         value={activeCase.priority}
                         disabled={busy}

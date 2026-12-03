@@ -13,6 +13,10 @@ import {
   previewText,
   type OverviewMetric,
 } from "@/lib/admin-users/member-tab-query";
+import {
+  countMemberCommunityReportsReceived,
+  loadMemberCommunityReportTargetIds,
+} from "@/lib/admin-users/member-community-report-counts";
 
 export type MemberCommunitySection = "posts" | "comments" | "reports" | "ads";
 
@@ -20,7 +24,8 @@ export type MemberCommunitySummary = {
   posts: OverviewMetric<number>;
   comments: OverviewMetric<number>;
   reportsFiled: OverviewMetric<number>;
-  reportedPosts: OverviewMetric<number>;
+  /** 받은 신고 — 정보 공유 회원 상세와 같은 정의 (`member-community-report-counts`, G8) */
+  reportsReceived: OverviewMetric<number>;
   ads: OverviewMetric<number>;
   lastActivityAt: OverviewMetric<string | null>;
 };
@@ -87,6 +92,14 @@ async function countReportsFiled(sb: SupabaseClient, uid: string): Promise<Overv
   return asCount(sb.from("community_reports").select("id", { count: "exact", head: true }).eq("user_id", uid));
 }
 
+/** 받은 신고 (G8 단일 정의) — 최근 글·댓글 id 2회 + 건수 1회 */
+async function countReportsReceived(sb: SupabaseClient, uid: string): Promise<OverviewMetric<number>> {
+  const targets = await loadMemberCommunityReportTargetIds(sb, uid);
+  if (!targets.ok) return { ok: false, error: targets.error };
+  const r = await countMemberCommunityReportsReceived(sb, uid, targets);
+  return r.ok ? { ok: true, value: r.value } : { ok: false, error: r.error };
+}
+
 async function latestReportAt(sb: SupabaseClient, uid: string): Promise<OverviewMetric<string | null>> {
   return asLatest(
     sb.from("community_reports").select("created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(1),
@@ -95,18 +108,12 @@ async function latestReportAt(sb: SupabaseClient, uid: string): Promise<Overview
 }
 
 async function loadSummary(sb: SupabaseClient, uid: string): Promise<MemberCommunitySummary> {
-  const [posts, comments, reportsFiled, reportedPosts, ads, lastPostAt, lastCommentAt, lastReportAt, lastAdAt] =
+  const [posts, comments, reportsFiled, reportsReceived, ads, lastPostAt, lastCommentAt, lastReportAt, lastAdAt] =
     await Promise.all([
       asCount(sb.from("community_posts").select("id", { count: "exact", head: true }).eq("user_id", uid)),
       asCount(sb.from("community_comments").select("id", { count: "exact", head: true }).eq("user_id", uid)),
       countReportsFiled(sb, uid),
-      asCount(
-        sb
-          .from("community_posts")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", uid)
-          .eq("is_reported", true),
-      ),
+      countReportsReceived(sb, uid),
       asCount(sb.from("feed_ad_requests").select("id", { count: "exact", head: true }).eq("user_id", uid)),
       asLatest(
         sb.from("community_posts").select("created_at").eq("user_id", uid).order("created_at", { ascending: false }).limit(1),
@@ -134,7 +141,7 @@ async function loadSummary(sb: SupabaseClient, uid: string): Promise<MemberCommu
     ? failed
     : { ok: true, value: maxIso(...stamps.map((m) => (m.ok ? m.value : null))) };
 
-  return { posts, comments, reportsFiled, reportedPosts, ads, lastActivityAt };
+  return { posts, comments, reportsFiled, reportsReceived, ads, lastActivityAt };
 }
 
 export async function loadMemberCommunityTab(

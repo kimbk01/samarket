@@ -28,6 +28,8 @@ import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-a
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
+import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { adminConflictReloadedCode } from "@/lib/admin/operator-ux/operator-labels";
 import {
   AdminErrorState,
   AdminLoadingState,
@@ -41,7 +43,14 @@ import {
 } from "@/lib/admin/app-entry/app-entry-surface-labels";
 import type { StartupConfigLastChange } from "@/lib/admin/app-entry/overview-types";
 
-type ApiOk = { ok: true; config?: unknown; source?: "db" | "default"; lastChange?: StartupConfigLastChange };
+type ApiOk = {
+  ok: true;
+  config?: unknown;
+  source?: "db" | "default";
+  lastChange?: StartupConfigLastChange;
+  /** 어드민 감사 5단계 PR3 — 저장된 판. 저장 때 `expectedUpdatedAt` 으로 돌려보낸다 */
+  settingsUpdatedAt?: string | null;
+};
 type ApiErr = { ok?: false; error?: string };
 
 export function FirstEntrySurfaceCard() {
@@ -51,6 +60,7 @@ export function FirstEntrySurfaceCard() {
   const [draft, setDraft] = useState<InitialAppSurface>(BUNDLED_STARTUP_CONFIG.initialSurface);
   const [source, setSource] = useState<"db" | "default">("default");
   const [lastChange, setLastChange] = useState<StartupConfigLastChange | null>(null);
+  const [settingsVersion, setSettingsVersion] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   /** G-18: 첫 진입 화면 저장(startup-config PUT) = settings 키 (접근표 action — API 403 과 같은 판정) */
@@ -65,6 +75,7 @@ export function FirstEntrySurfaceCard() {
     setDraft(cfg.initialSurface);
     if (json.source) setSource(json.source);
     setLastChange(json.lastChange ?? null);
+    setSettingsVersion(typeof json.settingsUpdatedAt === "string" ? json.settingsUpdatedAt : null);
   }, []);
 
   /** 조회 실패를 번들 기본값으로 숨기지 않는다 — 오류 상태 + [새로고침] (R6). */
@@ -115,9 +126,16 @@ export function FirstEntrySurfaceCard() {
         method: "PUT",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ config: { ...saved, initialSurface: draft } }),
+        body: JSON.stringify({ config: { ...saved, initialSurface: draft }, expectedUpdatedAt: settingsVersion }),
       });
       const json = (await res.json().catch(() => ({}))) as ApiOk | ApiErr;
+      const errCode = json.ok ? undefined : json.error;
+      if (res.status === 409 && isAdminConflictErrorCode(errCode)) {
+        // PR3: 다른 관리자가 먼저 저장 — 저장된 값을 다시 읽고 안내 (덮어쓰지 않음)
+        reload();
+        setResult({ ok: false, code: adminConflictReloadedCode(errCode) });
+        return;
+      }
       if (!res.ok || !json.ok) {
         setResult({ ok: false, code: res.status === 403 ? "forbidden" : adminSafeErrorCode(json.ok ? undefined : json.error, "save_failed") });
         return;
@@ -129,7 +147,7 @@ export function FirstEntrySurfaceCard() {
     } finally {
       setSaving(false);
     }
-  }, [apply, draft, ko, saved, t]);
+  }, [apply, draft, ko, saved, settingsVersion, reload, t]);
 
   const lastChangeText = (() => {
     if (source === "default" || !lastChange?.at) return t("admin_app_entry_first_never_saved");

@@ -14,6 +14,7 @@ import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 
 type EditableProvider = AuthProviderPublicMeta & { client_secret: string };
 
@@ -75,6 +76,8 @@ export function AuthLoginSettingsForm() {
   const [providerError, setProviderError] = useState<Record<string, string | null>>({});
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [policySuccess, setPolicySuccess] = useState<string | null>(null);
+  /** 저장 = settings 키 (접근표 `/admin/settings/auth` — API 403 과 같은 판정) */
+  const writeGuard = useAdminWriteGuard("/admin/settings/auth");
 
   const loadProviders = async () => {
     const providersRes = await fetch("/api/admin/auth-providers", {
@@ -202,15 +205,17 @@ export function AuthLoginSettingsForm() {
             : item
         )
       );
-      if (sessionPolicy) {
+      /**
+       * 어드민 감사 5단계 SY4 — 이 수단의 표시 줄(이름·사용·순서)만 보낸다.
+       * 예전: 모든 수단 줄 + 중복 로그인 정책을 같이 보내 정책 탭의 저장 안 한 수정까지 저장됐다.
+       */
+      const loginRow = legacySettings.find((item) => item.provider === provider);
+      if (loginRow) {
         const policyRes = await fetch("/api/admin/auth-settings", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           credentials: "include",
-          body: JSON.stringify({
-            settings: legacySettings,
-            sessionPolicy,
-          }),
+          body: JSON.stringify({ settings: [loginRow] }),
         });
         const policyJson = (await policyRes.json().catch(() => null)) as {
           ok?: boolean;
@@ -250,10 +255,8 @@ export function AuthLoginSettingsForm() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({
-          settings: legacySettings,
-          sessionPolicy,
-        }),
+        // SY4: 중복 로그인 정책 저장은 정책만 보낸다 (로그인 수단 줄은 각 수단 저장에서)
+        body: JSON.stringify({ sessionPolicy }),
       });
       const json = (await res.json().catch(() => null)) as {
         ok?: boolean;
@@ -277,6 +280,7 @@ export function AuthLoginSettingsForm() {
 
   /** V3-09: 로그인 수단 저장은 확인(save · L1)을 거친다 (전체 회원 로그인 영향). */
   const requestSave = async (target: { kind: "provider"; provider: OAuthProvider } | { kind: "policy" }) => {
+    if (!writeGuard.guard()) return;
     const c = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,

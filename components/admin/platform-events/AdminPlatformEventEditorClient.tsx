@@ -11,6 +11,13 @@ import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { AdminPlatformEventDistributionPanel } from "@/components/admin/platform-events/AdminPlatformEventDistributionPanel";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import type { AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope-core";
+import {
+  platformEventDomainDefaults,
+  platformEventEditHref,
+} from "@/lib/platform-events/admin-event-domain-default";
+import { adminConflictReloadedMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { PlatformEventDetailContent } from "@/components/platform-events/PlatformEventDetailContent";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -32,7 +39,6 @@ import {
 import type {
   PlatformEventRow,
   PlatformEventSection,
-  PlatformEventStatus,
 } from "@/lib/platform-events/types";
 import { validatePlatformPopupCta } from "@/lib/platform-popup/cta";
 import {
@@ -186,13 +192,24 @@ export function AdminPlatformEventEditorClient({
   eventId,
   lockedDomain,
   scopeVerdict,
-}: Props & { lockedDomain?: AdsConsoleLockedDomain; scopeVerdict?: "in" | "out" | "unknown" }) {
+  defaultDomain,
+}: Props & {
+  lockedDomain?: AdsConsoleLockedDomain;
+  scopeVerdict?: "in" | "out" | "unknown";
+  /** 어드민 감사 5단계 PR8 — 목록 `?domain=` 에서 넘어온 서비스. 새 이벤트 이동 유형·배너 자리 첫 값 */
+  defaultDomain?: AdminDomainScope;
+}) {
   const { safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const router = useRouter();
   const isNew = !eventId || eventId === "new";
   const scopeBlocked = Boolean(lockedDomain) && !isNew && scopeVerdict !== undefined && scopeVerdict !== "in";
-  const [draft, setDraft] = useState<PlatformEventRow>(emptyDraft);
+  const domainDefaults = useMemo(() => platformEventDomainDefaults(lockedDomain ?? defaultDomain), [lockedDomain, defaultDomain]);
+  const [draft, setDraft] = useState<PlatformEventRow>(() => {
+    const base = emptyDraft();
+    if (!isNew || !domainDefaults.ctaType) return base;
+    return { ...base, ctaType: domainDefaults.ctaType, ctaTarget: domainDefaults.ctaTarget ?? "" };
+  });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(!isNew);
@@ -393,7 +410,11 @@ export function AdminPlatformEventEditorClient({
   ]);
 
   const save = useCallback(
-    async (nextStatus?: PlatformEventStatus, action?: PlatformEventLifecycleAction, reason?: string | null) => {
+    /**
+     * 어드민 감사 5단계 PR2 — 일반 저장은 상태를 보내지 않는다(서버가 published_at·archived_at 를 건드리지 않음).
+     * 게시·게시 중지·보관은 lifecycle `action` 으로만. 불러온 시점의 updated_at 을 함께 보내 다른 관리자 저장을 덮지 않는다(409).
+     */
+    async (action?: PlatformEventLifecycleAction, reason?: string | null) => {
       if (!validateBeforeSave()) return;
       setSaving(true);
       setError(null);
@@ -405,7 +426,7 @@ export function AdminPlatformEventEditorClient({
         heroImagePath: draft.heroImagePath,
         sections,
         terms: draft.terms,
-        status: nextStatus ?? draft.status,
+        ...(isNew ? { status: draft.status } : { expectedUpdatedAt: draft.updatedAt }),
         startsAt: draft.startsAt,
         endsAt: draft.endsAt,
         timezone: draft.timezone,
@@ -440,6 +461,12 @@ export function AdminPlatformEventEditorClient({
           error?: string;
           boardColumnsApplied?: boolean;
         };
+        if (!isNew && res.status === 409 && isAdminConflictErrorCode(json.error)) {
+          // PR2: 다른 관리자가 먼저 저장 — 최신 값을 다시 불러오고 안내 (덮어쓰지 않음)
+          setReloadKey((k) => k + 1);
+          setError(adminConflictReloadedMessage(json.error, lang !== "en"));
+          return;
+        }
         if (!res.ok || !json.ok || !json.event) {
           setError(
             json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
@@ -454,7 +481,8 @@ export function AdminPlatformEventEditorClient({
         }
         setBoardColumnsApplied(json.boardColumnsApplied !== false);
         if (isNew) {
-          router.replace(adsConsoleScopedHref(`/admin/platform-events/${encodeURIComponent(json.event.id)}`, lockedDomain));
+          // PR8: 서비스를 수정 화면 주소에도 남긴다 (노출 설정 배너 자리 기본값)
+          router.replace(adsConsoleScopedHref(platformEventEditHref(json.event.id, lockedDomain ? undefined : defaultDomain), lockedDomain));
           return;
         }
         setDraft(json.event);
@@ -465,7 +493,7 @@ export function AdminPlatformEventEditorClient({
         setSaving(false);
       }
     },
-    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, safeT]
+    [draft, buildSections, isNew, eventId, router, validateBeforeSave, lang, lockedDomain, defaultDomain, safeT]
   );
 
   /**
@@ -490,9 +518,9 @@ export function AdminPlatformEventEditorClient({
         destructive: copy.tone === "danger",
       });
       if (!confirmed.ok) return;
-      if (action === "publish") await save("published", "publish", confirmed.reason);
-      else if (action === "unpublish") await save("unpublished");
-      else await save("unpublished", "archive");
+      if (action === "publish") await save("publish", confirmed.reason);
+      else if (action === "unpublish") await save("unpublish");
+      else await save("archive");
     },
     [save, lang, safeT]
   );
@@ -1232,6 +1260,7 @@ export function AdminPlatformEventEditorClient({
             benefitBody={benefitBody}
             heroImageUrl={draft.heroImageUrl}
             lockedDomain={lockedDomain}
+            defaultBannerPlacement={domainDefaults.bannerPlacement}
           />
         ) : (
           <p className="text-sm text-sam-muted">

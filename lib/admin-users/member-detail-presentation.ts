@@ -217,6 +217,7 @@ export const MEMBER_DETAIL_TAB_LABEL_KEY = {
   delivery: "admin_member_detail_tab_delivery",
   chat: "admin_member_detail_tab_chat",
   reports: "admin_member_detail_tab_reports",
+  sanctions: "admin_member_detail_tab_sanctions",
   address: "admin_member_detail_tab_address",
   ops: "admin_member_detail_tab_ops",
   points: "admin_member_detail_tab_points",

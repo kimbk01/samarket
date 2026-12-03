@@ -4,8 +4,7 @@ import { validateActiveSession } from "@/lib/auth/server-guards";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { getStoreIfOwner, getStoreIfOwnerForOperationalWrite } from "@/lib/stores/owner-product-gate";
 import { filterStoreOwnedImageUrls } from "@/lib/stores/store-owned-image-urls";
-import { revalidateStoreConsumerPathsBySlug } from "@/lib/stores/revalidate-store-consumer-paths";
-import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
+import { afterStoreBannerOrNoticeWrite, deleteStoreBannerWithImage } from "@/lib/stores/store-banners.server";
 import { coerceStoreBannerLink, STORE_BANNER_LINK_TYPES } from "@/lib/stores/store-banner-link";
 import {
   diffRemovedImageUrls,
@@ -15,13 +14,6 @@ import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-async function resolveSlug(sb: ReturnType<typeof tryGetSupabaseForStores>, storeId: string): Promise<string | null> {
-  if (!sb) return null;
-  const { data } = await sb.from("stores").select("slug").eq("id", storeId).maybeSingle();
-  const s = data && typeof (data as { slug?: string }).slug === "string" ? (data as { slug: string }).slug.trim() : "";
-  return s || null;
-}
 
 export async function PATCH(
   req: NextRequest,
@@ -160,9 +152,7 @@ export async function PATCH(
     }
   }
 
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.banner_update"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.banner_update"); // OPS-02
 
   return NextResponse.json({ ok: true });
 }
@@ -187,34 +177,14 @@ export async function DELETE(
   const gate = await getStoreIfOwnerForOperationalWrite(sb, userId, sid);
   if (!gate.ok) return NextResponse.json({ ok: false, error: gate.error }, { status: gate.status });
 
-  const { data: row } = await sb
-    .from("store_banners")
-    .select("image_url")
-    .eq("id", bid)
-    .eq("store_id", sid)
-    .maybeSingle();
-
-  const { error: delErr } = await sb.from("store_banners").delete().eq("id", bid).eq("store_id", sid);
-  if (delErr) {
-    return internalErrorResponse("delete_failed", "[/api/me/stores/[storeId]/banners/[bannerId] DELETE]", delErr, 500);
+  const done = await deleteStoreBannerWithImage(sb, { storeId: sid, bannerId: bid, context: "owner/banner/hard-delete" });
+  if (!done.ok && done.status === 500) {
+    return internalErrorResponse("delete_failed", "[/api/me/stores/[storeId]/banners/[bannerId] DELETE]", done.cause, 500);
   }
+  // 없는 배너(not_found)는 예전처럼 성공으로 응답 — 지울 것이 없을 뿐.
+  // 행 조회 실패(lookup_failed)는 지우지 않고 위에서 500 — 예전처럼 조회 실패에도 지우면 사진 주소를 잃는다(재감사 2026-12-03).
 
-  const imageUrl = (row as { image_url?: string } | null)?.image_url;
-  const ownedImageUrls = filterStoreOwnedImageUrls(sid, [imageUrl]);
-  if (ownedImageUrls.length > 0) {
-    const removal = await removeCanonicalImagesFromPublicUrls({
-      sb,
-      urls: ownedImageUrls,
-      context: "owner/banner/hard-delete",
-    });
-    if (removal.failed.length > 0) {
-      console.error("[DELETE store_banners] storage cleanup partial failure", removal.failed);
-    }
-  }
-
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.banner_delete"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.banner_delete", done.ok ? done.slug : undefined); // OPS-02
 
   return NextResponse.json({ ok: true });
 }

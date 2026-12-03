@@ -1185,7 +1185,7 @@ export type AdminSupportListQuery = {
   limit?: number;
   /** Row offset for server-side pagination (default 0). */
   offset?: number;
-  /** 같은 조건(탭 제외)으로 탭별 건수도 센다 — 정보 공유 문의 범위판 (`?tabCounts=1` · 범위가 있을 때만) */
+  /** 같은 조건(탭 제외)으로 탭별 건수도 센다 — `?tabCounts=1` (정보 공유·거래 범위판 + 공통 고객센터, NS2) */
   tabCounts?: boolean;
 };
 
@@ -1310,9 +1310,10 @@ export async function listSupportCasesForAdmin(
   );
 
   // 탭 건수 (정보 공유 범위판 · 독립 재감사 2026-12-02) — 같은 조건으로 탭마다 head count, 목록과 병렬. 실패한 탭은 null.
-  const tabCountsPromise: Promise<Record<AdminSupportTab, number | null> | undefined> = input.tabCounts
+  // 어드민 감사 5단계 NS2: 지금 탭은 목록의 정확한 total(같은 조건)로 채운다 — 탭 건수 쿼리 1개 줄임.
+  const tabCountsPromise: Promise<Partial<Record<AdminSupportTab, number | null>> | undefined> = input.tabCounts
     ? Promise.all(
-        ADMIN_SUPPORT_TABS.map(async (t) => {
+        ADMIN_SUPPORT_TABS.filter((t) => t !== tab).map(async (t) => {
           try {
             const { count, error } = await applyFilters(
               applySupportCaseTabFilter(sb.from("support_cases").select("id", { count: "exact", head: true }), t)
@@ -1322,16 +1323,21 @@ export async function listSupportCasesForAdmin(
             return [t, null] as const;
           }
         })
-      ).then((pairs) => Object.fromEntries(pairs) as Record<AdminSupportTab, number | null>)
+      ).then((pairs) => Object.fromEntries(pairs) as Partial<Record<AdminSupportTab, number | null>>)
     : Promise.resolve(undefined);
 
-  const [{ data, error, count }, tabCounts] = await Promise.all([listQuery, tabCountsPromise]);
+  const [{ data, error, count }, otherTabCounts] = await Promise.all([listQuery, tabCountsPromise]);
   if (error) {
     if (isMissingSupportTable(error.message ?? "")) return { ok: false, error: "missing_table" };
     console.error("[support] admin_cases_fetch_failed", { error: error.message });
     return { ok: false, error: "cases_fetch_failed" };
   }
   const cases = (data ?? []) as SupportCaseRow[];
+  const tabCounts: Record<AdminSupportTab, number | null> | undefined = otherTabCounts
+    ? (Object.fromEntries(
+        ADMIN_SUPPORT_TABS.map((t) => [t, t === tab ? (typeof count === "number" ? count : null) : (otherTabCounts[t] ?? null)])
+      ) as Record<AdminSupportTab, number | null>)
+    : undefined;
   return {
     ok: true,
     cases,

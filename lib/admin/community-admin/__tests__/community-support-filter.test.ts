@@ -67,6 +67,9 @@ describe("support community filter (C-23 · F-4)", () => {
     expect(SUPPORT_CATEGORY_REGISTRY.find((c) => c.id === "ACCOUNT")?.allowedReferenceTypes).toEqual([
       "COMMUNITY_SANCTION",
       "TRADE_SANCTION",
+      // 어드민 감사 5단계 G7 — 계정 정지·모임 제재 이의신청
+      "ACCOUNT_MODERATION",
+      "MOIM_SANCTION",
     ]);
   });
 

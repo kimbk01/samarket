@@ -103,10 +103,7 @@ export function AdminMemberCommunityPanel({ userId, memberName }: { userId: stri
           { label: t("admin_users_cc_overview_posts"), metric: summary.posts },
           { label: t("admin_users_cc_overview_comments"), metric: summary.comments },
           { label: t("admin_users_cc_overview_reports"), metric: summary.reportsFiled },
-          {
-            label: safeT("admin_users_cc_summary_reported_posts"),
-            metric: summary.reportedPosts,
-          },
+          { label: t("admin_community_mdetail_tab_received"), metric: summary.reportsReceived },
           { label: safeT("admin_users_cc_summary_ads"), metric: summary.ads },
           {
             label: safeT("admin_users_cc_last_activity"),

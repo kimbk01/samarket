@@ -30,12 +30,9 @@ import {
   type SanctionLedgerExclusion,
   type SanctionLedgerSource,
 } from "@/lib/admin-reports/admin-sanction-ledger-query";
-import {
-  messageKeyForReportAction,
-  REPORT_STATUS_LABEL_KEYS,
-  REPORT_TARGET_TYPE_LABEL_KEYS,
-} from "@/lib/admin-reports/report-admin-i18n-keys";
-import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { REPORT_STATUS_LABEL_KEYS, REPORT_TARGET_TYPE_LABEL_KEYS } from "@/lib/admin-reports/report-admin-i18n-keys";
+import { formatSanctionLedgerAction, sanctionLedgerReasonText } from "@/lib/admin-reports/sanction-ledger-action-label";
+import { SanctionLedgerActionLabel } from "@/components/admin/reports/SanctionLedgerActionLabel";
 
 type ListState =
   | { status: "loading" }
@@ -48,23 +45,6 @@ type ListState =
       excluded: SanctionLedgerExclusion[];
       partial: boolean;
     };
-
-/** sanctions·계정 조치 처리 유형 표시 (report_actions 는 기존 라벨 표) */
-const EXTRA_ACTION_LABEL: Record<string, { ko: string; en: string }> = {
-  warning: catalogPair("admin_rec_mon_summary_warning"),
-  trade_restriction: catalogPair("admin_trade_restriction"),
-  community_restriction: catalogPair("admin_community_restriction"),
-  chat_ban: catalogPair("admin_chat_ban"),
-  temp_suspend: catalogPair("admin_temporary_suspension"),
-  permanent_ban: catalogPair("admin_report_sanction_btn_ban"),
-  warn: catalogPair("admin_rec_mon_summary_warning"),
-  suspend: catalogPair("admin_account_suspended"),
-  ban: catalogPair("admin_account_banned"),
-  restore: catalogPair("admin_account_restored"),
-  soft_delete: catalogPair("admin_soft_delete"),
-  hard_delete: catalogPair("admin_hard_delete"),
-  purge: catalogPair("admin_purge"),
-};
 
 const EXTRAS = ["action_type"] as const;
 
@@ -132,14 +112,6 @@ export function AdminSanctionLedgerPage() {
     };
   }, [baseQs, cursor, lq.refreshKey]);
 
-  const actionLabel = (code: string) => {
-    const mk = messageKeyForReportAction(code);
-    if (mk) return t(mk);
-    const [kind, restriction] = code.split(":");
-    const extra = EXTRA_ACTION_LABEL[kind];
-    const base = extra ? (ko ? extra.ko : extra.en) : kind;
-    return restriction ? `${base} (${restriction})` : base;
-  };
   const sourceLabel = (src: SanctionLedgerSource | undefined) => {
     const l = SANCTION_LEDGER_SOURCE_LABEL[src ?? "report_actions"];
     return ko ? l.ko : l.en;
@@ -194,7 +166,7 @@ export function AdminSanctionLedgerPage() {
             <option value="">{t("common_all")}</option>
             {SANCTION_LEDGER_ACTION_TYPES.map((code) => (
               <option key={code} value={code}>
-                {actionLabel(code)}
+                {formatSanctionLedgerAction(t, "report_actions", code).text}
               </option>
             ))}
           </select>
@@ -211,7 +183,11 @@ export function AdminSanctionLedgerPage() {
       ) : null}
       {excludedText("filter") ? (
         <div className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
-          {t("admin_reports_action_filter_applies_report_actions", { ledgers: excludedText("filter") })}
+          {/* G6: 처리 유형 조건 = 신고 처리 기록만 · 대상 회원 조건 = 회원 칸이 없는 광고 제재 원장 제외 */}
+          {t(
+            query.extras.action_type ? "admin_reports_action_filter_applies_report_actions" : "admin_reports_member_filter_excludes_ledgers",
+            { ledgers: excludedText("filter") }
+          )}
         </div>
       ) : null}
 
@@ -257,11 +233,11 @@ export function AdminSanctionLedgerPage() {
                   </td>
                   <td className="px-3 py-2.5">
                     <span className="rounded bg-sam-surface-muted px-2 py-0.5 sam-text-body-secondary text-sam-fg">
-                      {actionLabel(r.action_type)}
+                      <SanctionLedgerActionLabel source={r.source} code={r.action_type} />
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-sam-muted">{targetLabel(r)}</td>
-                  <td className="max-w-[160px] truncate px-3 py-2.5 text-sam-muted">{r.reason_code || r.reason_text || "—"}</td>
+                  <td className="max-w-[160px] truncate px-3 py-2.5 text-sam-muted">{sanctionLedgerReasonText(t, r, "code_first")}</td>
                   <td className="px-3 py-2.5 text-sam-muted">{statusLabel(r.report_status)}</td>
                   <td className="px-3 py-2.5 text-sam-muted">{r.admin_nickname ?? "—"}</td>
                   <td className="px-3 py-2.5">

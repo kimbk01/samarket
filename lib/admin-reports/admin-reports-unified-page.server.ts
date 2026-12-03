@@ -6,7 +6,7 @@
  * 행 변환은 기존 규칙 그대로 (`mapTradeReportRowsForAdmin` · `enrichCommunityReportRowsForAdmin` + `mapCommunityReportsToReports`).
  *
  * RS-02 (감사 2026-10-30 · J-5 TS 조회, DB 무변경) — 커서 모드(`cursor` 파라미터, 첫 쪽은 빈 값):
- * 원장 5종(위 2종 + store_reports · community_messenger_reports · chat_reports)을 원장마다
+ * 원장 6종(위 2종 + store_reports · community_messenger_reports · chat_reports · moim_reports(G5))을 원장마다
  * page+1 건씩 읽어 병합 정렬한다 (`admin-ledger-merge.ts`). 추가 3종은 조회만 — 행 링크가 도메인 처리 화면.
  * 권한: 원장마다 그 도메인 화면의 열람 권한(`admin-route-access`)이 없으면 행·건수에서 빼고 `partial` 로 알린다.
  */
@@ -210,6 +210,11 @@ const READ_ONLY_SELECT: Record<AdminReportReadOnlyLedger, { table: string; cols:
     table: "chat_reports",
     cols: "id, room_id, message_id, report_type, reporter_user_id, reported_user_id, reason_type, reason_detail, status, updated_at, created_at",
   },
+  /** G5 — 모임 신고 (20271112210000 정의 + 20271128110000 reporter_id null 허용). 신고 대상 회원 칸이 없어 회원 대상(member)일 때만 target_id */
+  moim_reports: {
+    table: "moim_reports",
+    cols: "id, reporter_id, moim_id, target_type, target_id, reason_code, detail, status, handled_at, created_at",
+  },
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" : String(v));
@@ -217,6 +222,26 @@ const str = (v: unknown) => (typeof v === "string" ? v.trim() : v == null ? "" :
 /** 추가 원장 행 → 화면 행 (조회 전용 · 처리 링크 = 도메인 화면). */
 export function mapReadOnlyLedgerRow(source: AdminReportReadOnlyLedger, r: Record<string, unknown>): Report {
   const status = adminReportLedgerUiStatus(source, str(r.status));
+  if (source === "moim_reports") {
+    const reason = str(r.reason_code);
+    const handledAt = str(r.handled_at);
+    return {
+      id: str(r.id),
+      reporterId: str(r.reporter_id),
+      targetType: ADMIN_REPORT_LEDGER_TARGET_TYPE[source],
+      targetId: str(r.target_id),
+      targetUserId: str(r.target_type) === "member" ? str(r.target_id) : "",
+      reasonCode: reason,
+      reasonLabel: reason || "-",
+      detail: str(r.detail),
+      createdAt: str(r.created_at),
+      status,
+      ...(handledAt ? { resolvedAt: handledAt } : {}),
+      ledgerSource: source,
+      ledgerReadOnly: true,
+      adminDetailHref: adminReportLedgerProcessHref(source, { id: str(r.id), uiStatus: status }),
+    };
+  }
   const reason = str(r.reason_type);
   const isChat = source === "community_messenger_reports" || source === "chat_reports";
   const roomId = isChat ? str(r.room_id) : "";

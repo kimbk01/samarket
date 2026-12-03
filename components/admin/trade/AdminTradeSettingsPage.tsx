@@ -23,6 +23,9 @@ import {
   resetAppSettingsSectionOnServer,
 } from "@/lib/admin-settings/app-settings-client";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
+import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { adminConflictReloadedCode } from "@/lib/admin/operator-ux/operator-labels";
+import { diffAppSettings } from "@/lib/admin-settings/app-settings-patch-validation";
 import {
   OWNER_STORE_ADMIN_FOOTER_ACTIONS_ROW_CLASS,
 } from "@/lib/business/owner-admin-footer-actions";
@@ -219,6 +222,11 @@ export function AdminTradeSettingsPage() {
       applyApp({ ...DEFAULT_APP_SETTINGS, ...getAppSettings() });
       setAppSource("db");
       setResult({ ok: true, message: t("admin_settings_reset_done_2") });
+    } else if (isAdminConflictErrorCode(r.error)) {
+      // SY3: 다른 관리자가 먼저 저장 — 저장된 값을 다시 읽고 안내
+      const again = await loadAppSettingsFromServer();
+      if (again.ok) applyApp({ ...DEFAULT_APP_SETTINGS, ...getAppSettings() });
+      setResult({ ok: false, code: adminConflictReloadedCode(r.error) });
     } else {
       setResult({ ok: false, code: r.error ?? "save_failed" });
     }
@@ -299,7 +307,16 @@ export function AdminTradeSettingsPage() {
           part: "app",
           dirty: appDirty,
           run: async () => {
-            const r = await persistAppSettingsToServer(pickTradeAppSettings(appValues));
+            // 어드민 감사 5단계 SY3: 마지막으로 읽은 값과 다른 칸만 보낸다 (서버는 판이 다르면 409)
+            const r = await persistAppSettingsToServer(
+              diffAppSettings(baseApp ?? DEFAULT_APP_SETTINGS, pickTradeAppSettings(appValues), TRADE_APP_SETTINGS_KEYS)
+            );
+            if (!r.ok && isAdminConflictErrorCode(r.error)) {
+              /** 다른 관리자·시스템 설정 화면이 먼저 저장 → 저장된 값을 다시 읽어 그림, 덮어쓰지 않음 */
+              const again = await loadAppSettingsFromServer();
+              if (again.ok) applyApp({ ...DEFAULT_APP_SETTINGS, ...getAppSettings() });
+              return { ok: false, conflict: true };
+            }
             if (!r.ok) return { ok: false, code: r.error ?? "save_failed" };
             applyApp({ ...DEFAULT_APP_SETTINGS, ...getAppSettings() });
             setAppSource("db");

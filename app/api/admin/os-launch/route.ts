@@ -17,6 +17,10 @@ import {
 } from "@/lib/os-launch/server";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { loadAppEntryInstalls } from "@/lib/admin/app-entry/overview-server";
+import {
+  ADMIN_EXPECTED_UPDATED_AT_REQUIRED,
+  ADMIN_STALE_UPDATED_AT,
+} from "@/lib/admin/concurrency/admin-expected-updated-at";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -63,7 +67,7 @@ export async function PUT(req: NextRequest) {
   const sb = tryGetSupabaseForStores();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
 
-  let body: { backgroundColor?: unknown; resetLogo?: unknown };
+  let body: { backgroundColor?: unknown; resetLogo?: unknown; expectedUpdatedAt?: unknown };
   try {
     body = (await req.json()) as typeof body;
   } catch {
@@ -71,15 +75,29 @@ export async function PUT(req: NextRequest) {
   }
   const color = normalizeOsLaunchHex(body.backgroundColor);
   if (!color) return NextResponse.json({ ok: false, error: "invalid_color" }, { status: 400 });
+  /** 어드민 감사 5단계 PR3 — 화면이 본 판(`pending.updatedAt`, 아직 저장 없음 = null). 키가 없으면 400, 다르면 409. */
+  if (!Object.prototype.hasOwnProperty.call(body, "expectedUpdatedAt")) {
+    return NextResponse.json({ ok: false, error: ADMIN_EXPECTED_UPDATED_AT_REQUIRED }, { status: 400 });
+  }
+  const expectedRaw = body.expectedUpdatedAt;
+  if (expectedRaw !== null && typeof expectedRaw !== "string") {
+    return NextResponse.json({ ok: false, error: ADMIN_EXPECTED_UPDATED_AT_REQUIRED }, { status: 400 });
+  }
+  const expected = typeof expectedRaw === "string" && expectedRaw.trim() ? expectedRaw.trim() : null;
 
   const resetLogo = body.resetLogo === true;
+  // 되돌리기만 옛 로고 파일 경로가 필요하다 (예전과 같은 조회). 판 대조는 저장 쪽 조건부 쓰기가 한다(추가 조회 없음).
   const before = resetLogo ? await loadOsLaunchPending(sb) : null;
   const saved = await saveOsLaunchPending(
     sb,
     { backgroundColor: color, ...(resetLogo ? { logo: null } : {}) },
-    admin.userId
+    admin.userId,
+    expected
   );
-  if (!saved.ok) return NextResponse.json({ ok: false, error: saved.error }, { status: 500 });
+  if (!saved.ok) {
+    const status = saved.error === ADMIN_STALE_UPDATED_AT ? 409 : 500;
+    return NextResponse.json({ ok: false, error: saved.error }, { status });
+  }
   // Reset → the old pending logo object is no longer referenced; remove it from private storage.
   const oldPath = before?.ok ? before.pending?.logo?.source : undefined;
   if (oldPath) await removeOsLaunchLogo(sb, oldPath);

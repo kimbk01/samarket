@@ -1,8 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import type { MessageKey } from "@/lib/i18n/messages";
+import type { AppLegalDocumentRow } from "@/lib/legal/app-legal-documents";
+import {
+  resolveCurrentConsentRequirements,
+  type CurrentConsentRequirement,
+} from "@/lib/legal/consent-policy-current";
 
 /** 동의 정책 표 — 모든 칸은 카탈로그 키 (플랫폼 감사 v3 §3-11 · 예전 required/Y/view/notice@feature 원문 제거). */
 const ROWS: ReadonlyArray<{
@@ -19,7 +25,7 @@ const ROWS: ReadonlyArray<{
     role: "admin_consent_v3_role_required",
     signup: "admin_consent_v3_signup_yes",
     my: "admin_consent_v3_my_view",
-    reconsent: "admin_consent_v3_reconsent_new_version",
+    reconsent: "admin_consent_v5c_reconsent_by_choice",
   },
   {
     id: "privacy",
@@ -27,7 +33,7 @@ const ROWS: ReadonlyArray<{
     role: "admin_consent_v3_role_required",
     signup: "admin_consent_v3_signup_yes",
     my: "admin_consent_v3_my_view",
-    reconsent: "admin_consent_v3_reconsent_new_version",
+    reconsent: "admin_consent_v5c_reconsent_by_choice",
   },
   {
     id: "age",
@@ -64,8 +70,55 @@ const ROWS: ReadonlyArray<{
 ];
 
 /** 동의 정책 (조회 전용) — 항목별 필수·선택, 가입 때 묻는지, 내정보에서 어디서 보는지, 다시 묻는 조건. */
+/**
+ * 어드민 감사 5단계 PR6 — 이용약관·개인정보 줄의 「재동의」 칸은 고정 문구가 아니라 실제 선택값:
+ * 지금 게시된 ko 버전과 게시 때 고른 개정 유형(재동의 필요 / 공지만). 판정 SSOT 와 같은 문서를 고른다.
+ */
+type CurrentState =
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ok"; terms: CurrentConsentRequirement | null; privacy: CurrentConsentRequirement | null };
+
+function currentLine(
+  cur: CurrentConsentRequirement | null,
+  t: (key: MessageKey, vars?: Record<string, string>) => string
+): string {
+  if (!cur) return t("admin_consent_v5c_current_none");
+  if (cur.consentRequirement === "reconsent") return t("admin_consent_v5c_current_reconsent", { version: cur.version });
+  if (cur.consentRequirement === "notice") return t("admin_consent_v5c_current_notice", { version: cur.version });
+  return t("admin_consent_v5c_current_unknown_type", { version: cur.version });
+}
+
 export function AdminConsentPolicyPage() {
   const { t } = useI18n();
+  const [current, setCurrent] = useState<CurrentState>({ status: "loading" });
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        // 기존 Legal CMS 목록 API 재사용 (새 조회 경로 없음)
+        const res = await fetch("/api/admin/app-legal-documents", { credentials: "include", cache: "no-store" });
+        const j = (await res.json().catch(() => ({}))) as { ok?: boolean; documents?: AppLegalDocumentRow[] };
+        if (cancelled) return;
+        if (!res.ok || !j.ok || !Array.isArray(j.documents)) {
+          setCurrent({ status: "failed" });
+          return;
+        }
+        setCurrent({ status: "ok", ...resolveCurrentConsentRequirements(j.documents) });
+      } catch {
+        if (!cancelled) setCurrent({ status: "failed" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const currentFor = (id: string): string | null => {
+    if (id !== "terms" && id !== "privacy") return null;
+    if (current.status === "loading") return t("common_loading");
+    if (current.status === "failed") return t("admin_consent_v5c_current_load_failed");
+    return currentLine(id === "terms" ? current.terms : current.privacy, t);
+  };
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,7 +148,14 @@ export function AdminConsentPolicyPage() {
                 <td className="px-3 py-2">{t(r.role)}</td>
                 <td className="px-3 py-2">{t(r.signup)}</td>
                 <td className="px-3 py-2">{t(r.my)}</td>
-                <td className="px-3 py-2">{t(r.reconsent)}</td>
+                <td className="px-3 py-2">
+                  {t(r.reconsent)}
+                  {currentFor(r.id) ? (
+                    <span className="mt-1 block text-[12px] text-sam-muted" data-consent-current={r.id}>
+                      {currentFor(r.id)}
+                    </span>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>

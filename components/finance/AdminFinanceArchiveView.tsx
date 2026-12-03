@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import {
@@ -13,8 +14,38 @@ import {
   type ArchiveBackupItem,
   type ArchiveBackupRowsPage,
 } from "@/lib/finance/archive/archive-backup";
+import {
+  archiveDaysLeft,
+  archiveItemDeadline,
+  buildArchiveGroups,
+  type ArchiveGroupView,
+} from "@/lib/finance/archive/archive-retention-view";
+import type { MessageKey } from "@/lib/i18n/messages";
 
-type Group = { label: string; items: ArchiveBackupItem[]; rows: number; stored: number; raw: number };
+/** 어드민 감사 5단계 SY6 — 다음 기한 + 남은 날 / 기한 지남 배지 (PHT 날짜 기준) */
+function DeadlineCell({
+  deadline,
+  daysLeft,
+  t,
+}: {
+  deadline: string | null;
+  daysLeft: number | null;
+  t: (key: MessageKey, vars?: Record<string, string>) => string;
+}) {
+  if (!deadline) return <span>—</span>;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <span>{deadline}</span>
+      {daysLeft == null ? null : daysLeft < 0 ? (
+        <AdminToneBadge tone="danger">{t("admin_finance_archive_overdue", { n: String(-daysLeft) })}</AdminToneBadge>
+      ) : daysLeft === 0 ? (
+        <AdminToneBadge tone="warning">{t("admin_finance_archive_due_today")}</AdminToneBadge>
+      ) : (
+        <AdminToneBadge tone="neutral">{t("admin_finance_archive_days_left", { n: String(daysLeft) })}</AdminToneBadge>
+      )}
+    </span>
+  );
+}
 
 function kb(n: number): string {
   return formatAdminNumber(Math.round(n / 1024));
@@ -88,18 +119,8 @@ export function AdminFinanceArchiveView() {
     }
   }, []);
 
-  const groups = useMemo<Group[]>(() => {
-    const map = new Map<string, Group>();
-    for (const it of items ?? []) {
-      const g = map.get(it.label) ?? { label: it.label, items: [], rows: 0, stored: 0, raw: 0 };
-      g.items.push(it);
-      g.rows += it.row_count;
-      g.stored += it.stored_bytes;
-      g.raw += it.raw_bytes;
-      map.set(it.label, g);
-    }
-    return [...map.values()];
-  }, [items]);
+  // SY6: 묶음 기한 = 항목 중 가장 이른 값, 기한 순 정렬 (예전: 첫 항목 값·받은 순서)
+  const groups = useMemo<ArchiveGroupView[]>(() => buildArchiveGroups(items ?? []), [items]);
 
   const totalRows = groups.reduce((a, g) => a + g.rows, 0);
   const openGroup = groups.find((g) => g.label === label) ?? null;
@@ -241,6 +262,7 @@ export function AdminFinanceArchiveView() {
                   <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_rows")}</th>
                   <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_stored_kb")}</th>
                   <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_raw_kb")}</th>
+                  <th className="px-3 py-2">{t("admin_finance_archive_col_next_deadline")}</th>
                   <th className="px-3 py-2">{t("admin_finance_archive_col_keep_original")}</th>
                   <th className="px-3 py-2">{t("admin_finance_archive_col_keep_archive")}</th>
                 </tr>
@@ -258,8 +280,11 @@ export function AdminFinanceArchiveView() {
                     <td className="px-3 py-2 text-right">{formatAdminNumber(g.rows)}</td>
                     <td className="px-3 py-2 text-right">{kb(g.stored)}</td>
                     <td className="px-3 py-2 text-right">{kb(g.raw)}</td>
-                    <td className="px-3 py-2">{g.items[0]?.keep_original_until}</td>
-                    <td className="px-3 py-2">{g.items[0]?.keep_archive_until}</td>
+                    <td className="px-3 py-2" data-archive-deadline={g.expired ? "overdue" : "ok"}>
+                      <DeadlineCell deadline={g.deadline} daysLeft={g.daysLeft} t={t} />
+                    </td>
+                    <td className="px-3 py-2">{g.keepOriginalUntil ?? "—"}</td>
+                    <td className="px-3 py-2">{g.keepArchiveUntil ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -275,6 +300,7 @@ export function AdminFinanceArchiveView() {
                       <th className="px-3 py-2">{t("admin_finance_archive_col_table")}</th>
                       <th className="px-3 py-2 text-right">{t("admin_finance_archive_col_rows")}</th>
                       <th className="px-3 py-2">{t("admin_finance_archive_col_original")}</th>
+                      <th className="px-3 py-2">{t("admin_finance_archive_col_next_deadline")}</th>
                       <th className="px-3 py-2">{t("admin_finance_archive_col_keep_original")}</th>
                       <th className="px-3 py-2">{t("admin_finance_archive_col_keep_archive")}</th>
                       <th className="px-3 py-2">{t("admin_finance_archive_col_reason")}</th>
@@ -298,6 +324,9 @@ export function AdminFinanceArchiveView() {
                         <td className="px-3 py-2 text-right">{formatAdminNumber(it.row_count)}</td>
                         <td className="px-3 py-2">
                           {it.original_dropped_at ? t("admin_finance_archive_original_dropped") : t("admin_finance_archive_original_kept")}
+                        </td>
+                        <td className="px-3 py-2">
+                          <DeadlineCell deadline={archiveItemDeadline(it)} daysLeft={archiveDaysLeft(archiveItemDeadline(it))} t={t} />
                         </td>
                         <td className="px-3 py-2">{it.keep_original_until}</td>
                         <td className="px-3 py-2">{it.keep_archive_until}</td>

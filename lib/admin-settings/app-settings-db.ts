@@ -6,6 +6,11 @@ import {
   invalidateAdminSettingSharedCache,
   readAdminSettingShared,
 } from "@/lib/admin-settings/admin-setting-shared-cache.server";
+import {
+  adminSettingVersionsFromRows,
+  casWriteAdminSetting,
+  type AdminSettingVersionToken,
+} from "@/lib/admin/concurrency/admin-settings-cas";
 
 export type AppSettingsBundleV1 = {
   version: 1;
@@ -70,6 +75,26 @@ export async function loadAppSettingsBundleFromDb(sb: SupabaseClient): Promise<A
   return interpretBundleRead(data as { value_json?: unknown } | null, error);
 }
 
+/**
+ * 어드민 감사 5단계 SY3 — 관리자 편집용: 번들 + 저장된 판(`admin_settings.updated_at` 토큰, 행 없음 = null).
+ * 기존 조회와 같은 1회 SELECT (열 하나 더).
+ */
+export async function loadAppSettingsBundleWithVersion(
+  sb: SupabaseClient
+): Promise<AppSettingsBundleLoad & { version: AdminSettingVersionToken }> {
+  const { data, error } = await sb
+    .from("admin_settings")
+    .select("value_json, updated_at")
+    .eq("key", APP_SETTINGS_BUNDLE_KEY)
+    .maybeSingle();
+  const row = data as { value_json?: unknown; updated_at?: unknown } | null;
+  const version = adminSettingVersionsFromRows(
+    [APP_SETTINGS_BUNDLE_KEY],
+    row ? [{ key: APP_SETTINGS_BUNDLE_KEY, updated_at: row.updated_at }] : []
+  )[APP_SETTINGS_BUNDLE_KEY] ?? null;
+  return { ...interpretBundleRead(row, error), version };
+}
+
 /** 회원 경로 — 인스턴스 공유 캐시(저장 시 즉시 만료). 공유 캐시 실패 시 `sb` 로 직접. */
 export async function loadAppSettingsBundleShared(sb: SupabaseClient): Promise<AppSettingsBundleLoad> {
   const { data, error } = await readAdminSettingShared(APP_SETTINGS_BUNDLE_KEY, sb);
@@ -95,6 +120,27 @@ export async function saveAppSettingsBundleToDb(
   }
   invalidateAdminSettingSharedCache(APP_SETTINGS_BUNDLE_KEY);
   return { ok: true };
+}
+
+/**
+ * 어드민 감사 5단계 SY3 — 판 대조 저장. `prev` = 화면·서버가 읽은 판. 그 사이 다른 저장이 있으면 409 `stale_updated_at`.
+ */
+export async function saveAppSettingsBundleCas(
+  sb: SupabaseClient,
+  bundle: AppSettingsBundleV1,
+  prev: AdminSettingVersionToken
+): Promise<{ ok: true; updatedAt: string | null } | { ok: false; status: 409 | 500 | 503; error: string }> {
+  const trimmed: AppSettingsBundleV1 = { ...bundle, changeLogs: bundle.changeLogs.slice(0, MAX_LOGS) };
+  const now = new Date().toISOString();
+  const r = await casWriteAdminSetting(sb, {
+    key: APP_SETTINGS_BUNDLE_KEY,
+    prev,
+    op: { kind: "upsert", valueJson: { payload: trimmed, updated_at: now } },
+    nowIso: now,
+  });
+  if (!r.ok) return r.error === "table_missing" ? { ok: false, status: 503, error: "admin_settings_missing" } : r;
+  invalidateAdminSettingSharedCache(APP_SETTINGS_BUNDLE_KEY);
+  return r;
 }
 
 export function appendSettingChangeLogs(

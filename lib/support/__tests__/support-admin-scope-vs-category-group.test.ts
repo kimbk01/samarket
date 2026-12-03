@@ -49,7 +49,10 @@ describe("G-07 · G-08 (감사 2026-10-30) — 중앙 고객지원 이의신청�
       return ops.filter(([m]) => m === "or").map(([, a]) => String(a[0]));
     };
     expect(await run(null)).toEqual([f.supportAllDomainAppealOrFilter()]);
-    expect(f.supportAllDomainAppealOrFilter()).toBe(`${f.supportAppealOrFilter()},${f.supportTradeAppealOrFilter()}`);
+    // 어드민 감사 5단계 G7: 계정 정지·모임 제재 이의신청 참조도 전 도메인 이의신청에 포함
+    expect(f.supportAllDomainAppealOrFilter()).toBe(
+      `${f.supportAppealOrFilter()},${f.supportTradeAppealOrFilter()},reference_type.in.(ACCOUNT_MODERATION,MOIM_SANCTION)`
+    );
     expect(await run("community")).toContain(f.supportAppealOrFilter());
     expect(await run("community")).not.toContain(f.supportAllDomainAppealOrFilter());
     expect(await run("trade")).toContain(f.supportTradeAppealOrFilter());

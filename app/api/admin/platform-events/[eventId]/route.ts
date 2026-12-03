@@ -11,6 +11,7 @@ import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audi
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { mapPlatformEventDbRow, type PlatformEventDbRow } from "@/lib/platform-events/map-row";
+import { ADMIN_STALE_UPDATED_AT, readExpectedUpdatedAt } from "@/lib/admin/concurrency/admin-expected-updated-at";
 import { serializePlatformEventSections } from "@/lib/platform-events/sections";
 import { listDistributionsForEvent } from "@/lib/platform-promotion-distribution/repository";
 import {
@@ -161,17 +162,21 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (ctaExternalUrl !== undefined) patch.cta_external_url = ctaExternalUrl;
   if (ctaLabel !== undefined) patch.cta_label = ctaLabel;
 
-  if (body.status !== undefined) {
+  /**
+   * 어드민 감사 5단계 PR2 (2026-12-03) — 상태 변경은 lifecycle action(publish·unpublish·archive)으로만.
+   * `status` 는 「지금 상태가 이 값일 때만 저장」 조건으로만 쓴다(같으면 published_at·archived_at 그대로).
+   * 다르면 400 — 일반 저장이 남이 보관·중지한 이벤트를 사유 없이 다시 게시하던 결함(published_at=now·archived_at=null).
+   */
+  let requireStatus: string | null = null;
+  if (body.status !== undefined && body.action === undefined) {
     const statusRaw = String(body.status).trim().toLowerCase();
     if (!isPlatformEventStatus(statusRaw)) {
       return NextResponse.json({ ok: false, error: "invalid_status" }, { status: 400 });
     }
-    patch.status = statusRaw;
-    if (statusRaw === "published") {
-      patch.published_at = new Date().toISOString();
-      patch.archived_at = null;
-    }
+    requireStatus = statusRaw;
   }
+  /** PR2 — 화면이 불러온 시점의 updated_at. 보내면 그 값일 때만 저장(다르면 409 stale_updated_at). */
+  const expectedUpdatedAt = readExpectedUpdatedAt(body.expectedUpdatedAt);
 
   if (body.action !== undefined) {
     if (!isPlatformEventLifecycleAction(body.action)) {
@@ -189,7 +194,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (
     gate.via === "community_scope" &&
     scopeRead.scope &&
-    (patch.status === "published" || body.action === "publish") &&
+    body.action === "publish" &&
     !(await platformEventHasScopeSignal(sb, String(eventId ?? "").trim(), scopeRead.scope))
   ) {
     return NextResponse.json({ ok: false, error: PLATFORM_EVENT_SCOPE_DISTRIBUTION_REQUIRED }, { status: 403 });
@@ -217,16 +222,28 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
     }
   }
 
-  const { data, error, boardColumns } = await writePlatformEventWithBoardFallback(
-    patch,
-    (payload, select) =>
-      sb.from("platform_events").update(payload).eq("id", eventId).select(select).maybeSingle()
-  );
+  const { data, error, boardColumns } = await writePlatformEventWithBoardFallback(patch, (payload, select) => {
+    let q = sb.from("platform_events").update(payload).eq("id", eventId);
+    if (requireStatus) q = q.eq("status", requireStatus);
+    if (expectedUpdatedAt) q = q.eq("updated_at", expectedUpdatedAt);
+    return q.select(select).maybeSingle();
+  });
   if (error) {
     return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
   }
   if (!data) {
-    return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    // 0행 — 없음(404) / 상태가 다름(400, action 으로) / 다른 관리자가 먼저 저장(409). 실패 때만 1회 다시 읽는다.
+    const { data: cur } = await sb
+      .from("platform_events")
+      .select("id, status, updated_at")
+      .eq("id", eventId)
+      .maybeSingle();
+    const row = cur as { status?: string | null; updated_at?: string | null } | null;
+    if (!row) return NextResponse.json({ ok: false, error: "not_found" }, { status: 404 });
+    if (requireStatus && row.status !== requireStatus) {
+      return NextResponse.json({ ok: false, error: "event_status_change_requires_action" }, { status: 400 });
+    }
+    return NextResponse.json({ ok: false, error: ADMIN_STALE_UPDATED_AT }, { status: 409 });
   }
   await appendAdminRouteAudit(sb, req, {
     actorId: admin.userId,

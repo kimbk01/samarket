@@ -37,6 +37,8 @@ type Props = {
   heroImageUrl?: string | null;
   /** 범위판(정보 공유 이벤트) — 알림 상세 링크·이동을 범위판 주소로. 없으면 공통 동작 그대로 */
   lockedDomain?: AdsConsoleLockedDomain;
+  /** 어드민 감사 5단계 PR8 — 목록 `?domain=` 에서 온 배너 자리 첫 값 (저장된 배너 설정이 있으면 그 값) */
+  defaultBannerPlacement?: EventBannerPlacement;
 };
 
 type ChannelSaveResult = {
@@ -86,6 +88,7 @@ export function AdminPlatformEventDistributionPanel({
   eventStartsAt = null,
   eventEndsAt = null,
   lockedDomain,
+  defaultBannerPlacement,
 }: Props) {
   const { t, safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
@@ -107,7 +110,7 @@ export function AdminPlatformEventDistributionPanel({
     useState<EventBannerPresentation>("HERO_BANNER");
   /** 이미 저장된 옛 INLINE 배포 — 고르기는 유지(끄기·HERO 로 바꾸기용), 새로 켜기는 막는다 */
   const [savedBannerInline, setSavedBannerInline] = useState(false);
-  const [bannerPlacement, setBannerPlacement] = useState<EventBannerPlacement>("TRADE_HOME");
+  const [bannerPlacement, setBannerPlacement] = useState<EventBannerPlacement>(defaultBannerPlacement ?? "TRADE_HOME");
   const [bannerImageUrl, setBannerImageUrl] = useState("");
   /** 라운지(커뮤니티) 인라인 배너 와이드형(3.6:1) — bannerImageUrl 은 모바일형(2:1) (2026-11-30) */
   const [bannerImageUrlWide, setBannerImageUrlWide] = useState("");

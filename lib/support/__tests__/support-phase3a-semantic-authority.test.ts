@@ -274,6 +274,9 @@ describe("PHASE 3-A support semantic authority", () => {
       "TRADE_POST",
       "TRADE_CHAT_ROOM",
       "TRADE_SANCTION",
+      // 어드민 감사 5단계 G7
+      "ACCOUNT_MODERATION",
+      "MOIM_SANCTION",
     ]);
     const src = readSrc("lib/support/support-reference-authority.ts");
     expect(src).toContain("POINT_CHARGE_REQUEST");

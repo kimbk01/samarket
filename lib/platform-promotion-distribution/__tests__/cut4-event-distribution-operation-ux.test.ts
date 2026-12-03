@@ -183,9 +183,11 @@ describe("CUT 4 — Admin Event editor / Dist UI ownership", () => {
   });
 
   it("Save / Publish / Stop are distinct actions", () => {
-    // R2: 게시는 사유(L2)를 함께 저장한다 — save("published", "publish", reason)
-    expect(editor).toMatch(/save\(\s*"published"\s*[,)]/);
-    expect(editor).toMatch(/save\(\s*"unpublished"\s*[,)]/);
+    // R2: 게시는 사유(L2)를 함께 저장한다 — save("publish", reason)
+    // 어드민 감사 5단계 PR2 (2026-12-03): 상태 변경은 lifecycle action 으로만 — 일반 저장은 status 를 보내지 않는다
+    expect(editor).toMatch(/save\(\s*"publish"\s*[,)]/);
+    expect(editor).toMatch(/save\(\s*"unpublish"\s*[,)]/);
+    expect(editor).toMatch(/save\(\s*"archive"\s*[,)]/);
     expect(editor).toContain("promotionAdminActionLabel");
   });
 

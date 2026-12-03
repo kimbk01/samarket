@@ -703,6 +703,7 @@ export const adminMemberSharedMessages = {
     admin_member_detail_tab_delivery: B.DIPICK,
     admin_member_detail_tab_chat: B.LETARING,
     admin_member_detail_tab_reports: "신고·제재",
+    admin_member_detail_tab_sanctions: "제재",
     admin_member_detail_tab_address: "주소",
     admin_member_detail_tab_ops: "운영 이력",
     admin_member_detail_tab_points: "포인트",
@@ -2291,6 +2292,10 @@ export const adminMemberSharedMessages = {
     admin_ui_technical_details: "기술 정보",
     admin_store_orders_review_commission: "수수료 검토",
     admin_staff_permissions: "「{name}」 · {role} · 권한 {count}개",
+    // 어드민 감사 5단계 A 묶음 — 화면 오류 문구 (오류 맵은 어드민 문구 등록 전에도 읽혀 항상 등록되는 이 파일에 둔다)
+    admin_s5a_err_media_remove_only: "로고·사진은 지우기만 할 수 있습니다. 새로고침 후 다시 해 주세요.",
+    admin_s5a_err_media_fields_required: "지울 로고나 사진을 골라 주세요.",
+    admin_s5a_err_already_answered: "이미 답변된 문의입니다. 새로고침해 확인해 주세요.",
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
@@ -2990,6 +2995,7 @@ export const adminMemberSharedMessages = {
     admin_member_detail_tab_delivery: B.DIPICK,
     admin_member_detail_tab_chat: B.LETARING,
     admin_member_detail_tab_reports: "Reports & sanctions",
+    admin_member_detail_tab_sanctions: "Sanctions",
     admin_member_detail_tab_address: "Address",
     admin_member_detail_tab_ops: "Ops history",
     admin_member_detail_tab_points: "Points",
@@ -4568,5 +4574,8 @@ export const adminMemberSharedMessages = {
     admin_ui_technical_details: "Technical details",
     admin_store_orders_review_commission: "Review commission",
     admin_staff_permissions: "「{name}」 · {role} · {count} permissions",
+    admin_s5a_err_media_remove_only: "Logo and photos can only be removed. Refresh and try again.",
+    admin_s5a_err_media_fields_required: "Pick a logo or photo to remove.",
+    admin_s5a_err_already_answered: "This inquiry already has a reply. Refresh to check.",
   },
 } as const;

@@ -135,10 +135,10 @@ export function AdminStoreCouponControlDetail({
                   action === "pause"
                     ? t("admin_stores_pause_coupon", { title })
                     : t("admin_stores_resume_coupon", { title }),
+                // 어드민 감사 PR1 · 결정 5: 일시중지는 새 발급만 멈춘다 — 이미 받은 쿠폰은 결제에 쓸 수 있다
+                // (resolve-store-coupon-checkout-discount `heldUsableEntitlement`)
                 description:
-                  action === "pause"
-                    ? t("admin_stores_new_issuing_and_use_stop_while")
-                    : t("admin_stores_issuing_and_use_resume"),
+                  action === "pause" ? t("admin_s5a_coupon_pause_desc") : t("admin_s5a_coupon_resume_desc"),
                 confirmLabel: action === "pause" ? t("admin_stores_pause") : t("admin_stores_resume"),
               });
     if (!c.ok) return;

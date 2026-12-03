@@ -27,6 +27,10 @@ export const adminFinanceArchiveMessages = {
     admin_finance_archive_empty: "보관 기록이 없습니다.",
     admin_finance_archive_table_empty: "이 표는 행이 없습니다.",
     admin_finance_archive_super_only: "보관 기록은 최고관리자만 볼 수 있습니다.",
+    admin_finance_archive_col_next_deadline: "다음 기한",
+    admin_finance_archive_days_left: "{n}일 남음",
+    admin_finance_archive_due_today: "오늘 기한",
+    admin_finance_archive_overdue: "기한 지남 · {n}일",
   },
   en: {
     admin_finance_archive_title: "Archive",
@@ -53,5 +57,9 @@ export const adminFinanceArchiveMessages = {
     admin_finance_archive_empty: "No archived backups.",
     admin_finance_archive_table_empty: "This table has no rows.",
     admin_finance_archive_super_only: "Only super admins can view the archive.",
+    admin_finance_archive_col_next_deadline: "Next due",
+    admin_finance_archive_days_left: "{n} days left",
+    admin_finance_archive_due_today: "Due today",
+    admin_finance_archive_overdue: "Overdue · {n} days",
   },
 } as const;

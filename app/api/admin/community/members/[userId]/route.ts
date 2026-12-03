@@ -18,12 +18,16 @@ import { communityReadError } from "@/lib/admin/community-admin/community-admin-
 import { mapProfileStatusToModeration } from "@/lib/admin-users/moderation-status";
 import { memberDetailLifecycleFromModeration } from "@/lib/admin-users/member-detail-presentation";
 import { adminMembershipRoleFromRow } from "@/lib/admin-users/member-role-badges";
+import {
+  MEMBER_COMMUNITY_REPORT_TARGET_CAP,
+  memberCommunityReportsReceivedOr,
+} from "@/lib/admin-users/member-community-report-counts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 받은 신고 조회 시 대상 id 목록 상한 (PostgREST URL 길이 보호) */
-const TARGET_ID_CAP = 200;
+/** 받은 신고 조회 시 대상 id 목록 상한 — 회원 탭과 같은 단일 정의 (G8) */
+const TARGET_ID_CAP = MEMBER_COMMUNITY_REPORT_TARGET_CAP;
 
 type Res<T> = { data: T | null; error: { message?: string } | null };
 
@@ -110,12 +114,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   const commentIds = ((take("comment_ids", commentIdsRes as Res<{ id: string }[]>) ?? []) as { id: string }[]).map(
     (r) => r.id
   );
-  const receivedOr = [
-    `and(target_type.eq.user,target_id.eq.${userId})`,
-    ...(postIds.length ? [`and(target_type.eq.post,target_id.in.(${postIds.join(",")}))`] : []),
-    ...(postIds.length ? [`and(target_type.is.null,post_id.in.(${postIds.join(",")}))`] : []),
-    ...(commentIds.length ? [`and(target_type.eq.comment,target_id.in.(${commentIds.join(",")}))`] : []),
-  ].join(",");
+  // 받은 신고 = 회원 탭과 같은 단일 정의 (`member-community-report-counts`, 어드민 감사 5단계 G8)
+  const receivedOr = memberCommunityReportsReceivedOr(userId, postIds, commentIds);
 
   const nowIso = new Date().toISOString();
   const [

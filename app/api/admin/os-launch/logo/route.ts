@@ -60,11 +60,13 @@ export async function POST(req: NextRequest) {
       backgroundColor,
       logo: { source: path, width: check.info.width, height: check.info.height, sha256 },
     },
-    admin.userId
+    admin.userId,
+    // 어드민 감사 5단계 PR3: 위에서 읽은 판 — 그 사이 다른 저장이 있으면 409 (올린 파일은 지운다)
+    loaded.pending?.updatedAt ?? null
   );
   if (!saved.ok) {
     await removeOsLaunchLogo(sb, path);
-    return NextResponse.json({ ok: false, error: saved.error }, { status: 500 });
+    return NextResponse.json({ ok: false, error: saved.error }, { status: saved.error === "stale_updated_at" ? 409 : 500 });
   }
 
   const previousPath = loaded.pending?.logo?.source;

@@ -1,5 +1,5 @@
 /**
- * 「전체 신고 현황」 원장 5종 정의 (감사 2026-10-30 RS-02 · 보완 §2) — 원장 키 · 표시 이름 · 조회 권한 화면 ·
+ * 「전체 신고 현황」 원장 6종 정의 (G5 모임 신고 추가) (감사 2026-10-30 RS-02 · 보완 §2) — 원장 키 · 표시 이름 · 조회 권한 화면 ·
  * 상태 매핑 · 처리 화면 링크. 처리(쓰기)는 각 도메인 화면·API 만 — 중앙 목록에서 추가 원장 3종은 조회만.
  * Client-safe 순수 모듈.
  */
@@ -13,6 +13,8 @@ export const ADMIN_REPORT_LEDGER_SOURCES = [
   "store_reports",
   "community_messenger_reports",
   "chat_reports",
+  /** 어드민 감사 5단계 G5 — 모임 신고 (조회 전용 · 처리 = 모임 신고 화면) */
+  "moim_reports",
 ] as const;
 export type AdminReportLedgerSource = (typeof ADMIN_REPORT_LEDGER_SOURCES)[number];
 
@@ -21,6 +23,7 @@ export const ADMIN_REPORT_READ_ONLY_LEDGERS = [
   "store_reports",
   "community_messenger_reports",
   "chat_reports",
+  "moim_reports",
 ] as const satisfies readonly AdminReportLedgerSource[];
 export type AdminReportReadOnlyLedger = (typeof ADMIN_REPORT_READ_ONLY_LEDGERS)[number];
 
@@ -34,6 +37,7 @@ export const ADMIN_REPORT_LEDGER_LABEL: Record<AdminReportLedgerSource, { ko: st
   store_reports: catalogPair("admin_reports_store_store_reports"),
   community_messenger_reports: catalogPair("admin_reports_messenger_community_messenger_reports"),
   chat_reports: catalogPair("admin_reports_trade_chat_legacy_chat_reports"),
+  moim_reports: catalogPair("admin_reports_moim_moim_reports"),
 };
 
 /**
@@ -44,6 +48,8 @@ export const ADMIN_REPORT_LEDGER_VIEW_HREF: Record<AdminReportReadOnlyLedger, st
   store_reports: "/admin/store-reports",
   community_messenger_reports: "/admin/chats/reported",
   chat_reports: "/admin/chats/reported?domain=trade",
+  /** 모임 신고 = 모임 권한(`moim`) */
+  moim_reports: "/admin/community/moims/reports",
 };
 
 /** 추가 원장의 화면 대상 유형 (대상 유형 필터도 이 값으로 거른다) */
@@ -51,6 +57,7 @@ export const ADMIN_REPORT_LEDGER_TARGET_TYPE: Record<AdminReportReadOnlyLedger, 
   store_reports: "product",
   community_messenger_reports: "chat",
   chat_reports: "chat",
+  moim_reports: "moim",
 };
 
 /**
@@ -76,6 +83,8 @@ export const ADMIN_REPORT_LEDGER_STATUS_MAP: Record<AdminReportReadOnlyLedger, R
     actioned: "resolved",
     dismissed: "rejected",
   },
+  /** moim_reports CHECK: received · reviewing · actioned · dismissed */
+  moim_reports: { received: "pending", reviewing: "reviewing", actioned: "resolved", dismissed: "rejected" },
 };
 
 export function adminReportLedgerUiStatus(source: AdminReportReadOnlyLedger, raw: string | null | undefined): ReportStatus {
@@ -109,6 +118,9 @@ export function adminReportLedgerProcessHref(
       if (room) sp.set("target", room);
       return `/admin/chats/reported?${sp.toString()}`;
     }
+    case "moim_reports":
+      // 모임 신고 화면의 상세 시트 딥링크 키 = reportId
+      return `/admin/community/moims/reports?reportId=${encodeURIComponent(row.id)}`;
   }
 }
 

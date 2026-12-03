@@ -52,6 +52,8 @@ const REFERENCE_LABEL_KEYS: Record<SupportReferenceType, MessageKey> = {
   TRADE_POST: "support_ref_trade_post",
   TRADE_CHAT_ROOM: "support_ref_trade_chat_room",
   TRADE_SANCTION: "support_ref_trade_sanction",
+  ACCOUNT_MODERATION: "support_ref_account_moderation",
+  MOIM_SANCTION: "support_ref_moim_sanction",
 };
 
 export function supportReferenceLabel(safeT: SafeT, referenceType: string | null | undefined): string {

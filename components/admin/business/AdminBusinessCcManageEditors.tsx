@@ -20,6 +20,7 @@ import {
 } from "@/lib/stores/store-auto-hours";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import type { AdminStoreReviewRow } from "@/components/admin/stores/admin-store-review-model";
 import type { BusinessCcFeeSnapshot } from "@/lib/admin-business/load-business-control-center-detail";
 import type { DeliveryStoreDistanceMode } from "@/lib/delivery/delivery-ops-settings";
@@ -208,15 +209,22 @@ export function AdminBusinessCcContactEditor({
   const [phone, setPhone] = useState(store.phone ?? "");
   const [email, setEmail] = useState(store.email ?? "");
   const [description, setDescription] = useState(store.description ?? "");
+  /** 어드민 감사 5단계 G2 — 카카오 ID·웹사이트 정정 */
+  const [kakaoId, setKakaoId] = useState(store.kakao_id ?? "");
+  const [websiteUrl, setWebsiteUrl] = useState(store.website_url ?? "");
   const [saving, setSaving] = useState(false);
+  const writeGuard = useAdminWriteGuard("/admin/business");
 
   useEffect(() => {
     setPhone(store.phone ?? "");
     setEmail(store.email ?? "");
     setDescription(store.description ?? "");
-  }, [store.id, store.phone, store.email, store.description]);
+    setKakaoId(store.kakao_id ?? "");
+    setWebsiteUrl(store.website_url ?? "");
+  }, [store.id, store.phone, store.email, store.description, store.kakao_id, store.website_url]);
 
   const save = async () => {
+    if (!writeGuard.guard()) return;
     const confirmed = await confirmAdminAction({
       level: adminActionLevel("save"),
       ko,
@@ -235,6 +243,8 @@ export function AdminBusinessCcContactEditor({
           phone: phone.trim() || null,
           email: email.trim() || null,
           description: description.trim() || null,
+          kakao_id: kakaoId.trim() || null,
+          website_url: websiteUrl.trim() || null,
         }),
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
@@ -273,9 +283,152 @@ export function AdminBusinessCcContactEditor({
           onChange={(e) => setDescription(e.target.value)}
         />
       </label>
+      <label className="block space-y-1">
+        <span className="sam-text-helper text-sam-muted">{t("admin_s5a_contact_kakao")}</span>
+        <input className={inputClass} value={kakaoId} disabled={busy || saving} onChange={(e) => setKakaoId(e.target.value)} />
+      </label>
+      <label className="block space-y-1">
+        <span className="sam-text-helper text-sam-muted">{t("admin_s5a_contact_website")}</span>
+        <input
+          className={inputClass}
+          value={websiteUrl}
+          inputMode="url"
+          disabled={busy || saving}
+          onChange={(e) => setWebsiteUrl(e.target.value)}
+        />
+      </label>
       <AdminActionButton variant="secondary" disabled={busy || saving} onClick={() => void save()}>
         {t("admin_biz_save_contact")}
       </AdminActionButton>
+    </div>
+  );
+}
+
+/** 갤러리 항목 → 미리보기 주소 (문자열 또는 `{ url }`·`{ src }` — 사장님 저장 모양 그대로). */
+function galleryItemUrl(item: unknown): string | null {
+  if (typeof item === "string") return item.trim() || null;
+  if (item && typeof item === "object") {
+    const o = item as { url?: unknown; src?: unknown };
+    if (typeof o.url === "string" && o.url.trim()) return o.url.trim();
+    if (typeof o.src === "string" && o.src.trim()) return o.src.trim();
+  }
+  return null;
+}
+
+/**
+ * 어드민 감사 5단계 G2 — 매장 로고·갤러리 지우기 (`set_store_media`, 사유 필수). 새 사진 올리기는 사장님만.
+ * 빠진 파일 정리는 서버가 사장님 저장과 같은 함수로 한다.
+ */
+export function AdminBusinessCcMediaEditor({
+  storeId,
+  profileImageUrl,
+  galleryImagesJson,
+  busy,
+  onSaved,
+}: {
+  storeId: string;
+  profileImageUrl: string | null;
+  galleryImagesJson: unknown;
+  busy?: boolean;
+  onSaved: () => void;
+}) {
+  const { t, language } = useI18n();
+  const ko = language !== "en";
+  const writeGuard = useAdminWriteGuard("/admin/business");
+  const [saving, setSaving] = useState(false);
+  const gallery = Array.isArray(galleryImagesJson) ? (galleryImagesJson as unknown[]) : [];
+
+  const run = async (body: Record<string, unknown>, title: string, confirmLabel: string) => {
+    if (!writeGuard.guard()) return;
+    const c = await confirmAdminAction({
+      level: adminActionLevel("sanction"),
+      ko,
+      title,
+      description: t("admin_s5a_media_remove_desc"),
+      confirmLabel,
+      destructive: true,
+    });
+    if (!c.ok) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/stores/${encodeURIComponent(storeId)}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "set_store_media", ...body, reason: c.reason }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !j.ok) {
+        await dibayAlert({ title: adminOperatorErrorMessage(j.error ?? "update_failed", ko) });
+        return;
+      }
+      await dibayAlert({ title: t("admin_s5a_done") });
+      onSaved();
+    } catch {
+      await dibayAlert({ title: adminOperatorErrorMessage("network_error", ko) });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3" data-admin-store-media-editor="1">
+      <p className="sam-text-helper text-sam-muted">{t("admin_s5a_media_desc")}</p>
+      <div className="space-y-2">
+        <p className="sam-text-helper font-medium text-sam-fg">{t("admin_s5a_media_logo")}</p>
+        {profileImageUrl ? (
+          <div className="flex flex-wrap items-center gap-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- 사장님이 올린 저장소 이미지 미리보기 */}
+            <img src={profileImageUrl} alt="" className="h-16 w-16 rounded-ui-rect border border-sam-border object-cover" />
+            <AdminActionButton
+              variant="danger"
+              size="sm"
+              disabled={busy || saving}
+              onClick={() =>
+                void run({ profile_image_url: null }, t("admin_s5a_media_remove_logo_title"), t("admin_s5a_media_remove_logo"))
+              }
+            >
+              {t("admin_s5a_media_remove_logo")}
+            </AdminActionButton>
+          </div>
+        ) : (
+          <p className="sam-text-helper text-sam-meta">{t("admin_s5a_media_none")}</p>
+        )}
+      </div>
+      <div className="space-y-2">
+        <p className="sam-text-helper font-medium text-sam-fg">{t("admin_s5a_media_gallery")}</p>
+        {gallery.length === 0 ? (
+          <p className="sam-text-helper text-sam-meta">{t("admin_s5a_media_none")}</p>
+        ) : (
+          <ul className="flex flex-wrap gap-3">
+            {gallery.map((item, idx) => {
+              const url = galleryItemUrl(item);
+              return (
+                <li key={`${idx}-${url ?? ""}`} className="flex flex-col items-start gap-1">
+                  {url ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- 사장님이 올린 저장소 이미지 미리보기
+                    <img src={url} alt="" className="h-20 w-20 rounded-ui-rect border border-sam-border object-cover" />
+                  ) : null}
+                  <AdminActionButton
+                    variant="danger"
+                    size="sm"
+                    disabled={busy || saving}
+                    onClick={() =>
+                      void run(
+                        { gallery_images_json: gallery.filter((_, i) => i !== idx) },
+                        t("admin_s5a_media_remove_photo_title"),
+                        t("admin_s5a_media_remove_photo")
+                      )
+                    }
+                  >
+                    {t("admin_s5a_media_remove_photo")}
+                  </AdminActionButton>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }

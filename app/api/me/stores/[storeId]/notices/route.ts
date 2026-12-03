@@ -4,8 +4,8 @@ import { validateActiveSession } from "@/lib/auth/server-guards";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { getStoreIfOwner, getStoreIfOwnerForOperationalWrite } from "@/lib/stores/owner-product-gate";
 import { parseNoticeImages } from "@/lib/stores/store-banners-notices-public";
-import { revalidateStoreConsumerPathsBySlug } from "@/lib/stores/revalidate-store-consumer-paths";
-import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
+import { afterStoreBannerOrNoticeWrite } from "@/lib/stores/store-banners.server";
+import { listStoreNotices } from "@/lib/stores/store-notices.server";
 import {
   isStoreNoticesTableMissingError,
   storeNoticesUnavailableBody,
@@ -16,13 +16,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PLACEMENTS = new Set(["store_top", "menu_top", "review_top", "info_tab"]);
-
-async function resolveSlug(sb: ReturnType<typeof tryGetSupabaseForStores>, storeId: string): Promise<string | null> {
-  if (!sb) return null;
-  const { data } = await sb.from("stores").select("slug").eq("id", storeId).maybeSingle();
-  const s = data && typeof (data as { slug?: string }).slug === "string" ? (data as { slug: string }).slug.trim() : "";
-  return s || null;
-}
 
 export async function GET(_req: Request, context: { params: Promise<{ storeId: string }> }) {
   const userId = await getRouteUserId();
@@ -40,29 +33,20 @@ export async function GET(_req: Request, context: { params: Promise<{ storeId: s
   const gate = await getStoreIfOwner(sb, userId, sid);
   if (!gate.ok) return NextResponse.json({ ok: false, error: gate.error }, { status: gate.status });
 
-  const { data, error } = await sb
-    .from("store_notices")
-    .select(
-      "id, title, body, images_json, placement, start_at, end_at, is_active, sort_order, created_at, updated_at"
-    )
-    .eq("store_id", sid)
-    .order("placement", { ascending: true })
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (error) {
+  const list = await listStoreNotices(sb, sid);
+  if (!list.ok) {
     // OPS-01 — 테이블 부재를 빈 목록 성공으로 위장하지 않는다.
-    if (isStoreNoticesTableMissingError(error)) {
-      console.error("[GET store_notices] table missing", error.message);
+    if (list.unavailable) {
+      console.error("[GET store_notices] table missing", list.error.message);
       return NextResponse.json(storeNoticesUnavailableBody(), { status: 503 });
     }
-    return internalErrorResponse("load_failed", "[/api/me/stores/[storeId]/notices GET]", error, 500);
+    return internalErrorResponse("load_failed", "[/api/me/stores/[storeId]/notices GET]", list.error, 500);
   }
 
   const { data: st } = await sb.from("stores").select("slug").eq("id", sid).maybeSingle();
   const slug = st && typeof (st as { slug?: string }).slug === "string" ? (st as { slug: string }).slug : null;
 
-  return NextResponse.json({ ok: true, notices: data ?? [], meta: { slug } });
+  return NextResponse.json({ ok: true, notices: list.notices, meta: { slug } });
 }
 
 export async function POST(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
@@ -126,9 +110,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
     return internalErrorResponse("save_failed", "[/api/me/stores/[storeId]/notices POST]", insErr, 500);
   }
 
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.notice_create"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.notice_create"); // OPS-02
 
   return NextResponse.json({ ok: true, id: created?.id });
 }

@@ -245,7 +245,11 @@ describe("마이그레이션 20271202250200 — 구조 확인 (운영 적용은 
   it("코드의 모든 문의 참조 종류를 주석에 적었다", async () => {
     const { SUPPORT_REFERENCE_TYPES } = await import("@/lib/support/support-reference-authority");
     const header = sql.slice(0, sql.indexOf("ALTER TABLE"));
-    for (const t of SUPPORT_REFERENCE_TYPES) expect(header).toContain(t);
+    // 어드민 감사 5단계 G7 에서 이 마이그레이션 뒤에 생긴 참조 종류 — 판정 함수 규칙이 그대로 덮는다(DB 변경 없음):
+    //   MOIM_SANCTION → `LIKE 'MOIM%'` = 'community' · ACCOUNT_MODERATION → 그 외 = NULL (CHECK: null·community·trade)
+    const addedAfter = new Set(["ACCOUNT_MODERATION", "MOIM_SANCTION"]);
+    for (const t of SUPPORT_REFERENCE_TYPES) if (!addedAfter.has(t)) expect(header).toContain(t);
+    expect(sql).toContain("v_ref LIKE 'MOIM%'");
   });
 
   it("RPC 새 서명 — 기본값 null 선택 인자 · 옛 서명 삭제 · 권한 다시", () => {

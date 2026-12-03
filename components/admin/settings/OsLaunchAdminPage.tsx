@@ -11,6 +11,8 @@
  * 로고 올리기는 공통 그림 칸(`AdminImageSlot` · `OS_LOGO_SLOT` = 서버 검사와 같은 규격) → 기존 서버 업로드 API.
  */
 
+import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { adminConflictReloadedCode } from "@/lib/admin/operator-ux/operator-labels";
 import { useCallback, useEffect, useState } from "react";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
@@ -212,12 +214,20 @@ export function OsLaunchAdminPage() {
           method: "PUT",
           credentials: "same-origin",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ backgroundColor: normalized, resetLogo: kind === "reset" }),
+          // 어드민 감사 5단계 PR3: 읽은 판을 함께 보낸다 — 다른 관리자가 먼저 저장했으면 409
+          body: JSON.stringify({
+            backgroundColor: normalized,
+            resetLogo: kind === "reset",
+            expectedUpdatedAt: snap?.pending?.updatedAt ?? null,
+          }),
         });
         const json = (await res.json()) as Snapshot | ApiError;
         if (json.ok) {
           apply(json);
           setResult({ ok: true, message: t("admin_os_launch_saved") });
+        } else if (isAdminConflictErrorCode(json.error)) {
+          reload();
+          setResult({ ok: false, code: adminConflictReloadedCode(json.error) });
         } else fail(json.error);
       } catch {
         fail("network_error");
@@ -225,7 +235,7 @@ export function OsLaunchAdminPage() {
         setBusy(null);
       }
     },
-    [apply, color, fail, ko, t]
+    [apply, color, fail, ko, t, snap, reload]
   );
 
   /** 공통 그림 칸 1차 검사를 통과한 파일만 들어온다 → 확인창 → 기존 서버 업로드(2차 검사) */
@@ -254,6 +264,9 @@ export function OsLaunchAdminPage() {
         if (json.ok) {
           apply(json);
           setResult({ ok: true, message: t("admin_os_launch_saved") });
+        } else if (isAdminConflictErrorCode(json.error)) {
+          reload();
+          setResult({ ok: false, code: adminConflictReloadedCode(json.error) });
         } else {
           const code = json.error ?? "";
           fail(OS_LAUNCH_LOGO_REJECT_CODES.has(code) ? `os_launch_logo_${code}` : code);
@@ -264,7 +277,7 @@ export function OsLaunchAdminPage() {
         setBusy(null);
       }
     },
-    [apply, fail, ko, t]
+    [apply, fail, ko, t, reload]
   );
 
   const normalizedColor = normalizeOsLaunchHex(color);

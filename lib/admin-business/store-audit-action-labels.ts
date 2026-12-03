@@ -74,6 +74,16 @@ const AUDIT_ACTION_LABEL_KEYS: Record<string, MessageKey> = {
   "admin_sample_catalog.menu_section_reorder": "admin_dfb_audit_sample_menu_section_reorder",
   "admin_sample_catalog.menu_section_update": "admin_dfb_audit_sample_menu_section_update",
   "admin_sample_catalog.menu_section_delete": "admin_dfb_audit_sample_menu_section_delete",
+  // 어드민 감사 5단계 A 묶음 (G1·G2·G3)
+  set_store_media: "admin_s5a_audit_set_store_media",
+  banner_hide: "admin_s5a_audit_banner_hide",
+  banner_show: "admin_s5a_audit_banner_show",
+  banner_delete: "admin_s5a_audit_banner_delete",
+  notice_hide: "admin_s5a_audit_notice_hide",
+  notice_show: "admin_s5a_audit_notice_show",
+  notice_delete: "admin_s5a_audit_notice_delete",
+  inquiry_close: "admin_s5a_audit_inquiry_close",
+  inquiry_admin_answer: "admin_s5a_audit_inquiry_admin_answer",
 };
 
 /** 모르는 기록 종류는 뜻을 바꾸지 않고 「기타 기록」 (예전 「매장 정보 변경」 은 실제와 다른 뜻이었다). */

@@ -3,6 +3,7 @@
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { pointActionTypeLabel } from "@/components/admin/points/admin-points-notifications-i18n";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 
 import { useState } from "react";
@@ -71,6 +72,11 @@ export function PointProbabilityRuleTable({
 
   return (
     <div className="space-y-3">
+      {/* 어드민 감사 5단계 PT3 — 앱 자동 적립(apply-community-point)은 이 규칙을 읽지 않는다. 수동 지급(execute-point-reward-server)은 읽지만 계산(point-reward-simulate-core)이 쓰지 않는다 */}
+      <p className="flex flex-wrap items-center gap-2 sam-text-helper text-sam-muted" data-point-prob-manual-only="1">
+        <AdminToneBadge tone="warning">{t("admin_points_policy_prob_manual_only_badge")}</AdminToneBadge>
+        <span>{t("admin_points_policy_prob_manual_only")}</span>
+      </p>
       <div className="flex items-center justify-between">
         <span className="sam-text-body text-sam-muted">
           {t("admin_points_policy_prob_total", { total: totalPercent })}

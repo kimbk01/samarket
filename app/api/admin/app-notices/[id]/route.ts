@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
+import { HOME_LAYOUT_SERVER_CACHE_TAG } from "@/lib/home/home-layout-contract";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -179,6 +181,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
       ...(actionReason ? { reason: actionReason } : {}),
     },
   });
+  // 어드민 감사 5단계 PR5 — 홈 「최신 공지」 한 줄(홈 분류 캐시 5분)을 즉시 만료 (숨김·삭제한 공지가 남지 않게)
+  revalidateTag(HOME_LAYOUT_SERVER_CACHE_TAG, { expire: 0 });
   const contentType = parseCustomerCenterContentType(data.content_type, "notice");
   return NextResponse.json({
     ok: true,

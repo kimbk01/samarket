@@ -3,20 +3,18 @@ import { getRouteUserId } from "@/lib/auth/get-route-user-id";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { isMissingPreferenceRelationError } from "@/lib/notifications/policy/notification-preference-relation-errors";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
+import {
+  OWNER_NOTIFICATION_SETTINGS_DEFAULTS,
+  OWNER_NOTIFICATION_SETTINGS_SELECT,
+  normalizeOwnerNotificationSettingsRow,
+  trimOwnerNotificationTime,
+} from "@/lib/notifications/owner-notification-settings-row";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const SELECT_FIELDS =
-  "optional_push_enabled, optional_sound_enabled, quiet_hours_enabled, quiet_hours_start, quiet_hours_end";
-
-const DEFAULTS = {
-  optional_push_enabled: true,
-  optional_sound_enabled: true,
-  quiet_hours_enabled: false,
-  quiet_hours_start: null as string | null,
-  quiet_hours_end: null as string | null,
-};
+const SELECT_FIELDS = OWNER_NOTIFICATION_SETTINGS_SELECT;
+const DEFAULTS = OWNER_NOTIFICATION_SETTINGS_DEFAULTS;
 
 type OwnerSettingsKey = keyof typeof DEFAULTS;
 type PatchBody = Partial<Record<OwnerSettingsKey, boolean | string | null>>;
@@ -29,27 +27,8 @@ function sbOr503() {
   }
 }
 
-function trimTime(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-function normalizeOwnerSettingsRow(row: Record<string, unknown> | null | undefined) {
-  return {
-    optional_push_enabled:
-      row?.optional_push_enabled === undefined || row.optional_push_enabled === null
-        ? DEFAULTS.optional_push_enabled
-        : row.optional_push_enabled === true,
-    optional_sound_enabled:
-      row?.optional_sound_enabled === undefined || row.optional_sound_enabled === null
-        ? DEFAULTS.optional_sound_enabled
-        : row.optional_sound_enabled === true,
-    quiet_hours_enabled: row?.quiet_hours_enabled === true,
-    quiet_hours_start: trimTime(row?.quiet_hours_start),
-    quiet_hours_end: trimTime(row?.quiet_hours_end),
-  };
-}
+const trimTime = trimOwnerNotificationTime;
+const normalizeOwnerSettingsRow = normalizeOwnerNotificationSettingsRow;
 
 /** GET /api/me/owner-notification-settings */
 export async function GET() {

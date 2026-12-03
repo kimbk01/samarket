@@ -17,6 +17,7 @@ export const REPORT_TARGET_TYPE_LABEL_KEYS: Record<string, MessageKey> = {
   user: "admin_report_target_user",
   community: "admin_report_target_community_feed",
   feed_ad: "admin_report_target_feed_ad",
+  moim: "admin_report_target_moim",
 };
 
 /** report_actions / 제재 버튼 / 처리 이력 액션 타입 */
