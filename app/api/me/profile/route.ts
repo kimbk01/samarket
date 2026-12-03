@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import { requireAuthenticatedUserId, getOptionalRouteHandlerCookieAuth } from "@/lib/auth/api-session";
 import { buildRequestSessionMeta } from "@/lib/auth/request-device-info";
 import {
@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth/server-guards";
 import { createSupabaseRouteHandlerClient } from "@/lib/supabase/supabase-server-route";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
+import type { User } from "@supabase/supabase-js";
 import type { ProfileRow, ProfileUpdatePayload } from "@/lib/profile/types";
 import {
   createEmptyMeProfilePipelinePerf,
@@ -62,6 +63,60 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
+ * 감사 F1 (2026-12-04) — 함수 실행 전 구간 판정용. 모듈 적재 시각·인스턴스 첫 요청 여부를
+ * `[perf-real-api-cost]`(이미 찍힐 때만)에 덧붙인다. 동작 변경 없음.
+ */
+const ME_PROFILE_ROUTE_MODULE_LOADED_AT = Date.now();
+let meProfileRouteServedRequest = false;
+
+type MeProfileInstanceMeta = {
+  instance_first_request: 0 | 1;
+  module_age_ms: number;
+  x_vercel_id: string;
+};
+
+function takeMeProfileInstanceMeta(request: NextRequest): MeProfileInstanceMeta {
+  const first = !meProfileRouteServedRequest;
+  meProfileRouteServedRequest = true;
+  return {
+    instance_first_request: first ? 1 : 0,
+    module_age_ms: Math.max(0, Date.now() - ME_PROFILE_ROUTE_MODULE_LOADED_AT),
+    x_vercel_id: request.headers.get("x-vercel-id")?.trim() ?? "",
+  };
+}
+
+type MeProfileServerTiming = {
+  auth: number;
+  getuser: number;
+  /** true = getUser 가 응답 뒤(`after()`)로 미뤄져 핵심 경로에 없음 */
+  getuserDeferred?: boolean;
+  profile: number;
+  admin: number;
+};
+
+function fmtServerTimingDur(ms: number): string {
+  const n = Number.isFinite(ms) && ms > 0 ? ms : 0;
+  return (Math.round(n * 10) / 10).toString();
+}
+
+/** 감사 F1 — 기기 Resource Timing 에서 바로 보이는 `Server-Timing` (GET 응답 전부) */
+function applyMeProfileServerTiming<T extends Response>(res: T, t: MeProfileServerTiming): T {
+  const getuser = t.getuserDeferred
+    ? `getuser;desc="deferred";dur=0`
+    : `getuser;dur=${fmtServerTimingDur(t.getuser)}`;
+  res.headers.set(
+    "Server-Timing",
+    [
+      `auth;dur=${fmtServerTimingDur(t.auth)}`,
+      getuser,
+      `profile;dur=${fmtServerTimingDur(t.profile)}`,
+      `admin;dur=${fmtServerTimingDur(t.admin)}`,
+    ].join(", ")
+  );
+  return res;
+}
+
+/**
  * GET /api/me/profile — 동일 userId 동시 요청이 `runMeProfileReadPipeline` 을 한 번만 타도록 (userId 키 분리, 실패 응답은 캐시하지 않음).
  * @see `PROFILE_ROUTE_PIPELINE_COALESCE_MS` — `[dev-api-perf]` 의 `profile_cache_ttl_ms` 설계 상한
  */
@@ -70,6 +125,10 @@ type MeProfilePipelineFlight = {
   profilePipelineMs: number;
   profileFetchMetrics: ProfileFetchMetrics;
   pipelineStepMs: MeProfilePipelinePerf;
+  /** 핵심 경로에서 기다린 getUser ms (응답 뒤로 미뤘으면 0) */
+  getUserMs: number;
+  getUserCallCount: number;
+  getUserDeferred: boolean;
 };
 const ME_PROFILE_PIPELINE_INFLIGHT = new Map<string, Promise<MeProfilePipelineFlight>>();
 const PROFILE_ROUTE_PIPELINE_COALESCE_MS = ME_PROFILE_GET_ROUTE_CACHE_TTL_MS;
@@ -226,7 +285,8 @@ function computeTopProfileBottleneck(
 /** `[dev-api-perf]` — 핸들러 내부 구간 TOP1 (webpack compile 제외) */
 function finalizeMeProfileGetPerfLog(
   phases: Record<string, number>,
-  extras: Record<string, string | number | boolean | null | undefined>
+  extras: Record<string, string | number | boolean | null | undefined>,
+  instanceMeta: MeProfileInstanceMeta
 ): void {
   const total = phases.total_route_ms ?? 0;
   const top = computeTopProfileBottleneck(total, {
@@ -244,6 +304,7 @@ function finalizeMeProfileGetPerfLog(
   });
   logDevApiPerf("/api/me/profile", phases, {
     ...extras,
+    ...instanceMeta,
     top_profile_bottleneck: top.top_profile_bottleneck,
     top_profile_bottleneck_ms: top.top_profile_bottleneck_ms,
     top_profile_bottleneck_percent: top.top_profile_bottleneck_percent,
@@ -492,13 +553,18 @@ function applyProfileCompletedFromMergedRow(
  */
 export async function GET(request: NextRequest) {
   const tRoute0 = devPerfNow();
+  const instanceMeta = takeMeProfileInstanceMeta(request);
   const mode: "full" | "lite" = request.nextUrl.searchParams.get("lite") === "1" ? "lite" : "full";
 
   const auth0 = devPerfNow();
   const cookieAuth = await getOptionalRouteHandlerCookieAuth();
   const requireAuthMs = devPerfNow() - auth0;
+  const authOnlyTiming: MeProfileServerTiming = { auth: requireAuthMs, getuser: 0, profile: 0, admin: 0 };
   if (!cookieAuth.userId) {
-    return jsonError("unauthorized", 401, { authenticated: false, code: "unauthorized" });
+    return applyMeProfileServerTiming(
+      jsonError("unauthorized", 401, { authenticated: false, code: "unauthorized" }),
+      authOnlyTiming
+    );
   }
   const userId = cookieAuth.userId;
   const bypassRouteCache = shouldBypassRouteMemoryCache(request.nextUrl.searchParams);
@@ -506,7 +572,7 @@ export async function GET(request: NextRequest) {
   const quota0 = devPerfNow();
   const ensureRl = await enforceProfileEnsureQuota(userId);
   const quotaMs = devPerfNow() - quota0;
-  if (!ensureRl.ok) return ensureRl.response;
+  if (!ensureRl.ok) return applyMeProfileServerTiming(ensureRl.response, authOnlyTiming);
 
   const tProdPeek0 = devPerfNow();
   const prodProfilePeek = bypassRouteCache
@@ -624,8 +690,9 @@ export async function GET(request: NextRequest) {
         compile_vs_render_note:
           "route_handler_does_not_measure_webpack_compile_ms; compare_total_route_ms_dev_vs_npm_start",
       },
+      instanceMeta,
     );
-    return res;
+    return applyMeProfileServerTiming(res, authOnlyTiming);
   }
 
   const tRespPeek0 = devPerfNow();
@@ -754,8 +821,9 @@ export async function GET(request: NextRequest) {
         compile_vs_render_note:
           "route_handler_does_not_measure_webpack_compile_ms; compare_total_route_ms_dev_vs_npm_start",
       },
+      instanceMeta,
     );
-    return res;
+    return applyMeProfileServerTiming(res, authOnlyTiming);
   }
 
   const cached =
@@ -873,27 +941,13 @@ export async function GET(request: NextRequest) {
         compile_vs_render_note:
           "route_handler_does_not_measure_webpack_compile_ms; compare_total_route_ms_dev_vs_npm_start",
       },
+      instanceMeta,
     );
-    return res;
+    return applyMeProfileServerTiming(res, authOnlyTiming);
   }
 
   if (!cookieAuth.supabase) {
-    return serviceUnavailable("supabase not configured");
-  }
-
-  let getUserCallCount = 0;
-  let getUserMs = 0;
-  let supabaseUser = cookieAuth.user;
-  if (cookieAuth.claimsOnly) {
-    const g0 = devPerfNow();
-    const {
-      data: { user },
-    } = await cookieAuth.supabase.auth.getUser();
-    getUserMs = devPerfNow() - g0;
-    getUserCallCount = 1;
-    supabaseUser = user?.id === userId ? user : null;
-  } else {
-    getUserCallCount = cookieAuth.user ? 1 : 0;
+    return applyMeProfileServerTiming(serviceUnavailable("supabase not configured"), authOnlyTiming);
   }
 
   const serviceSb = tryCreateSupabaseServiceClient();
@@ -905,24 +959,50 @@ export async function GET(request: NextRequest) {
     profileSingleflightHit = 1;
     flightPromise = existingFlight;
   } else {
+    const routeSb = cookieAuth.supabase;
+    const claimsOnly = cookieAuth.claimsOnly === true;
+    const cookieUser = cookieAuth.user;
     flightPromise = (async (): Promise<MeProfilePipelineFlight> => {
       const profileFetchMetrics = createEmptyProfileFetchMetrics();
       const pipelineStepMs = createEmptyMeProfilePipelinePerf();
+      const getUserTiming = { ms: 0, callCount: cookieUser ? 1 : 0 };
+      /**
+       * 감사 F2 — claims-only 쿠키면 `getUser()` 를 기다리지 않고 시작만 해서 파이프라인(행 조회·관리자 소속)과
+       * 동시에 돈다. null(위조·만료·다른 id)이면 기존과 같이 `supabaseUser=null` → SNS 식별 단계만 생략.
+       */
+      const supabaseUserPromise: Promise<User | null> | undefined = claimsOnly
+        ? (async () => {
+            getUserTiming.callCount = 1;
+            const g0 = devPerfNow();
+            const {
+              data: { user },
+            } = await routeSb.auth.getUser();
+            getUserTiming.ms = devPerfNow() - g0;
+            return user?.id === userId ? user : null;
+          })()
+        : undefined;
       const pipe0 = devPerfNow();
       const profile = await runMeProfileReadPipeline({
         authUserId: userId,
-        supabaseUser,
-        routeSb: cookieAuth.supabase!,
+        supabaseUser: claimsOnly ? null : cookieUser,
+        supabaseUserPromise,
+        /** 감사 F3 — 빠른 경로의 getUser 대기·provider 식별자 보존 쓰기는 응답 뒤로 */
+        deferAfterResponse: supabaseUserPromise ? (task) => after(task) : undefined,
+        routeSb,
         serviceSb,
         profileFetchMetrics,
         profileSelectMode: mode,
         pipelineStepMs,
       });
+      const getUserDeferred = pipelineStepMs.ensure_deferred_after_response === 1;
       return {
         profile,
         profilePipelineMs: devPerfNow() - pipe0,
         profileFetchMetrics,
         pipelineStepMs,
+        getUserMs: getUserDeferred ? 0 : getUserTiming.ms,
+        getUserCallCount: getUserTiming.callCount,
+        getUserDeferred,
       };
     })();
     ME_PROFILE_PIPELINE_INFLIGHT.set(pipelineFlightKey, flightPromise);
@@ -933,6 +1013,10 @@ export async function GET(request: NextRequest) {
 
   const flight = await flightPromise;
   const { profile, profilePipelineMs, profileFetchMetrics, pipelineStepMs } = flight;
+  /** 합류 요청(singleflight)은 자기 getUser 를 부르지 않는다 */
+  const getUserMs = profileSingleflightHit ? 0 : flight.getUserMs;
+  const getUserCallCount = profileSingleflightHit ? 0 : flight.getUserCallCount;
+  const getUserDeferred = profileSingleflightHit ? false : flight.getUserDeferred;
 
   if (mode === "full") {
     setMeProfileGetRouteCache(userId, profile);
@@ -1082,9 +1166,18 @@ export async function GET(request: NextRequest) {
         "route_handler_does_not_measure_webpack_compile_ms; compare_total_route_ms_dev_vs_npm_start",
       ensure_profile_result: pipelineStepMs.ensure_profile_result || "n/a",
       ...ensureProfileDiagForDevPerf(pipelineStepMs),
+      get_user_deferred: getUserDeferred ? 1 : 0,
+      profile_admin_lookup_ms: Math.round(pipelineStepMs.profile_admin_lookup_ms),
     },
+    instanceMeta,
   );
-  return res;
+  return applyMeProfileServerTiming(res, {
+    auth: requireAuthMs,
+    getuser: getUserMs,
+    getuserDeferred: getUserDeferred,
+    profile: pipelineStepMs.profile_row_fetch_ms,
+    admin: pipelineStepMs.profile_admin_lookup_ms,
+  });
 }
 
 export async function PATCH(req: NextRequest) {

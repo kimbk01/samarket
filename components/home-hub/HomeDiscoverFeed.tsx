@@ -28,6 +28,7 @@ export function HomeDiscoverFeed({
   storeCategories,
   isMember,
   membershipChecking,
+  memberPending = false,
   rot,
   refreshSeq,
 }: {
@@ -37,6 +38,8 @@ export function HomeDiscoverFeed({
   storeCategories: HomeStoreCategory[];
   isMember: boolean;
   membershipChecking: boolean;
+  /** 회원 확인 중이고 기기에 로그인 쿠키가 있음(`HomeScreen` 의 memberPending) — DIPICK 뼈대를 미리 그린다 */
+  memberPending?: boolean;
   rot: HomeRotationCtl | null;
   refreshSeq: number;
 }) {
@@ -142,12 +145,13 @@ export function HomeDiscoverFeed({
         )}
       </section>
 
-      {/* ③ DIPICK — 회원 확인 중에는 그리지 않는다(비회원 안내가 먼저 깜빡이지 않게 · 현행 규칙) */}
-      {membershipChecking ? null : (
+      {/* ③ DIPICK — 회원 확인 중 비회원 안내 금지 · 로그인 쿠키가 있으면 뼈대로 미리 그리고 요청을 나란히 시작 (설계 2026-12-04 §5-3) */}
+      {membershipChecking && !memberPending ? null : (
         <HomeStoresSection
           config={layout.stores}
           storeCategories={storeCategories}
           isMember={isMember}
+          membershipChecking={membershipChecking}
           rot={rot}
           refreshSeq={refreshSeq}
         />

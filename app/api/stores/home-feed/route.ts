@@ -1,23 +1,15 @@
 import { NextResponse } from "next/server";
 import { storeProductBuyerVisibilityBlocked } from "@/lib/stores/store-product-buyer-sellability";
-import { resolveListDistanceOutOfRange } from "@/lib/delivery/delivery-list-oor-policy";
-import { haversineKm } from "@/lib/geo/haversine-km";
 import { devLogRoutesSkipped } from "@/lib/geo/google-routes-client";
 import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import {
-  loadHomeDiscoveryCandidateRows,
-  STORE_HOME_FEED_RESPONSE_MAX,
-} from "@/lib/stores/store-discovery-candidate";
-import { loadHomeDiscoveryRankedForLive } from "@/lib/stores/discovery/load-store-discovery-ranked-live";
-import {
-  isStoreDiscoveryRankingAuthorityNew,
-  logStoreDiscoveryAuthorityRuntime,
-  resolveStoreDiscoveryRankingAuthority,
-} from "@/lib/stores/discovery/store-discovery-ranking-authority";
-import {
-  applyStoreDiscoveryExposureRotation,
-  buildStoreDiscoveryHomeExposureScope,
-} from "@/lib/stores/store-discovery-exposure";
+  embedDeliveryHomeCategory,
+  evaluateDeliveryHomeRowServiceability,
+  loadDeliveryHomeCandidates,
+  resolveDeliveryHomeFinalServiceAreaById,
+  resolveDeliveryHomeRowStatus,
+  type DeliveryHomeFeedRow,
+} from "@/lib/stores/load-delivery-home-candidates.server";
 import { buildBrowseStoreCommerceSnapshot } from "@/lib/stores/browse-store-commerce-snapshot";
 import { formatStoreBrowseDeliveryFeeLine, formatStoreBrowseDeliveryFeeStrikePhp, parseCommerceExtrasFromHoursJson } from "@/lib/stores/store-commerce-extras";
 import { buildBrowseStoreListEtaLabel } from "@/lib/stores/store-delivery-eta-label";
@@ -35,15 +27,7 @@ import {
 } from "@/lib/stores/composition/stores-composition-home-insertion-meta";
 import { composeLiveHomeFeed, collectHomePopularMenuWindowDays } from "@/lib/stores/composition/stores-composition-live";
 import { loadDeliveryRideTimeSource } from "@/lib/delivery/delivery-ops-settings";
-import {
-  evaluateStoreDeliveryServiceability,
-  loadDeliveryServiceabilityRuntimeContext,
-} from "@/lib/delivery/load-delivery-serviceability-runtime";
-import {
-  loadStoreServiceAreaRuntimeMap,
-  type StoreServiceAreaRuntimeSlice,
-} from "@/lib/delivery/service-area/load-store-service-area-runtime-map";
-import { DELIVERY_SERVICE_AREA_AUTHORITY } from "@/lib/delivery/service-area/authority";
+import { loadDeliveryServiceabilityRuntimeContext } from "@/lib/delivery/load-delivery-serviceability-runtime";
 import { resolvePublicPaymentMethodsLine } from "@/lib/stores/store-detail-meta";
 import { formatMoneyPhp } from "@/lib/utils/format";
 import {
@@ -56,9 +40,7 @@ import { STORE_PUBLIC_API_ERROR_CODES } from "@/lib/stores/store-public-api-erro
 import { isStoreFeaturedActive } from "@/lib/stores/store-featured-period";
 import {
   isSameDeliveryAddressForList,
-  loadOwnerDefaultAddressByUserId,
   resolveStoreListDeliveryOrigin,
-  resolveEffectiveStoreRouteAddress,
 } from "@/lib/stores/store-list-delivery-origin";
 import { resolveDeliveryViewerGate } from "@/lib/stores/delivery-viewer-gate";
 import { getRouteUserId } from "@/lib/auth/get-route-user-id";
@@ -79,11 +61,7 @@ import {
   buildActiveProductCatalogMap,
   resolvePopularMenuStatsSinceIso,
 } from "@/lib/stores/assemble-store-home-platform-popular-products";
-import { sortStoreDiscoveryHomeFeedRows } from "@/lib/stores/store-discovery-browse-sort";
-import {
-  resolveStoreDiscoveryEligibility,
-  resolveStoreDiscoveryHomeDisplayStatus,
-} from "@/lib/stores/store-discovery-eligibility";
+import { resolveStoreDiscoveryEligibility } from "@/lib/stores/store-discovery-eligibility";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -103,13 +81,6 @@ function parseSearchQ(raw: string | null): string | null {
   return t.length >= 2 ? t : null;
 }
 
-type RelOne = { slug: string; name: string };
-
-function embedOne(v: RelOne | RelOne[] | null | undefined): RelOne | null {
-  if (v == null) return null;
-  return Array.isArray(v) ? (v[0] ?? null) : v;
-}
-
 type ProductMini = {
   id: string;
   store_id: string;
@@ -122,44 +93,7 @@ type ProductMini = {
   store_menu_sections?: unknown;
 };
 
-type FeedRow = {
-  id: string;
-  owner_user_id?: string | null;
-  store_name: string;
-  slug: string;
-  region: string | null;
-  city: string | null;
-  district: string | null;
-  place_id?: string | null;
-  formatted_address?: string | null;
-  detail_address?: string | null;
-  address_line1?: string | null;
-  address_line2?: string | null;
-  lat: number | null;
-  lng: number | null;
-  profile_image_url: string | null;
-  description: string | null;
-  is_open: boolean | null;
-  point_commerce_blocked?: boolean | null;
-  /** DEF-70 — `store_sales_permissions` LEFT embed 평탄화 (같은 select, 추가 왕복 0) */
-  sales_allowed?: boolean | null;
-  /** 묶음3-A S-02·S-03 — `store_kind='sample'` 평탄화 */
-  is_sample_store?: boolean;
-  business_hours_json: unknown;
-  created_at: string;
-  first_listed_at?: string | null;
-  rating_avg: number | null;
-  review_count: number | null;
-  delivery_available: boolean | null;
-  delivery_radius_km?: number | null;
-  pickup_available: boolean | null;
-  visit_available: boolean | null;
-  is_featured: boolean | null;
-  /** v4 PL-06 — 추천 기간 (null = 무기한) */
-  featured_start_at?: string | null;
-  featured_end_at?: string | null;
-  store_categories?: RelOne | RelOne[] | null;
-};
+type FeedRow = DeliveryHomeFeedRow;
 
 /**
  * 묶음4 F-02 — 요청 시작에 1회 읽은 구성 정책(`compositionPolicy`)을 그대로 쓴다 (재조회 없음).
@@ -293,196 +227,44 @@ export async function GET(req: Request) {
   }
 
   try {
-    const hasGeo = userLat != null && userLng != null;
-    const distanceAxisEnabled = serviceabilityCtx.policy.enabled && hasGeo;
-    const exposureScope = buildStoreDiscoveryHomeExposureScope({
+    /** 후보·순위·범위 밖 판정 = 홈 선반(`/api/home/stores-shelf`)과 같은 함수 (설계 2026-12-04 §5-1 4번) */
+    const live = await loadDeliveryHomeCandidates(supabase, {
+      origin,
+      serviceabilityCtx,
       region,
       district,
       searchQ,
-      originKey: origin.cacheKeyPart,
-      hasGeo,
-      geoKey: hasGeo ? `g:${userLat!.toFixed(5)},${userLng!.toFixed(5)}` : "",
     });
-
-    let rows: FeedRow[] = [];
-    const eligibilityRankById = new Map<string, number>();
-    const outOfRangeById = new Map<string, boolean>();
-    const distById = new Map<string, number | null>();
-    let orderLoad: { status: "ok" | "error"; counts: Map<string, number> } = {
-      status: "ok",
-      counts: new Map(),
-    };
-    let effectiveById = new Map<string, FeedRow>();
-
-    const rankingAuthority = resolveStoreDiscoveryRankingAuthority();
-    /** 묶음4 F-03 — 랭킹 단계에서 읽은 서비스 영역을 최종 매핑이 재사용 (재조회 금지) */
-    let serviceAreaById: Map<string, StoreServiceAreaRuntimeSlice> | null = null;
-
-    if (isStoreDiscoveryRankingAuthorityNew()) {
-      const live = await loadHomeDiscoveryRankedForLive(supabase, {
-        originLat: userLat,
-        originLng: userLng,
-        originSource: origin.source,
-        memberLguId: origin.canonicalLguId,
-        district,
-        searchQ,
-        distanceAxisEnabled,
-        exposureScope,
-        serviceabilityCtx,
-      });
-      if (!live.ok) {
-        // Fail-closed — never silent-fallback to OLD full-candidate ranking.
-        return NextResponse.json(
-          {
-            ok: false,
-            error: "discovery_ranking_unavailable",
-            stores: [] as StoreHomeFeedItem[],
-            meta: {
-              source: "supabase" as const,
-              ranking_authority: "new" as const,
-              ranking_status: live.status,
-            },
+    if (!live.ok) {
+      // Fail-closed — never silent-fallback to OLD full-candidate ranking.
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "discovery_ranking_unavailable",
+          stores: [] as StoreHomeFeedItem[],
+          meta: {
+            source: "supabase" as const,
+            ranking_authority: "new" as const,
+            ranking_status: live.status,
           },
-          { status: 500, headers: { "Cache-Control": STORE_HOME_FEED_HTTP_CACHE_CONTROL } }
-        );
-      }
-      rows = live.rows as FeedRow[];
-      for (const [id, rank] of live.eligibilityRankById) eligibilityRankById.set(id, rank);
-      for (const [id, oor] of live.outOfRangeById) outOfRangeById.set(id, oor);
-      for (const [id, d] of live.distById) distById.set(id, d);
-      orderLoad = { status: "ok", counts: live.completedOrders30dById };
-      serviceAreaById = live.serviceAreaById;
-
-      if (rows.length === 0 && !searchQ) {
-        return NextResponse.json(
-          {
-            ok: true,
-            stores: [] as StoreHomeFeedItem[],
-            meta: { source: "supabase" as const, ranking_authority: "new" as const, viewer_gate: viewerGate },
-          },
-          { headers: { "Cache-Control": STORE_HOME_FEED_HTTP_CACHE_CONTROL } }
-        );
-      }
-
-      const ownerDefaults = await loadOwnerDefaultAddressByUserId(
-        supabase,
-        rows.map((r) => String(r.owner_user_id ?? ""))
+        },
+        { status: 500, headers: { "Cache-Control": STORE_HOME_FEED_HTTP_CACHE_CONTROL } }
       );
-      effectiveById = new Map(
-        rows.map((r) => [
-          r.id,
-          resolveEffectiveStoreRouteAddress(
-            r,
-            ownerDefaults.get(String(r.owner_user_id ?? "").trim())
-          ) as FeedRow,
-        ])
+    }
+    const rankingAuthority = live.rankingAuthority;
+    const rows: FeedRow[] = live.rows;
+    const { distById, effectiveById } = live;
+    let orderLoad = live.orderLoad;
+
+    if (rows.length === 0 && !searchQ) {
+      return NextResponse.json(
+        {
+          ok: true,
+          stores: [] as StoreHomeFeedItem[],
+          meta: { source: "supabase" as const, ranking_authority: rankingAuthority, viewer_gate: viewerGate },
+        },
+        { headers: { "Cache-Control": STORE_HOME_FEED_HTTP_CACHE_CONTROL } }
       );
-    } else {
-      logStoreDiscoveryAuthorityRuntime({
-        surface: "home",
-        authority: "old",
-        status: "old_path",
-      });
-      const candidateLoad = await loadHomeDiscoveryCandidateRows(supabase, { searchQ });
-      if (candidateLoad.status === "error") {
-        console.error("[api/stores/home-feed] candidate load error");
-      }
-      rows = candidateLoad.rows as FeedRow[];
-
-      if (rows.length === 0 && !searchQ) {
-        return NextResponse.json(
-          {
-            ok: true,
-            stores: [] as StoreHomeFeedItem[],
-            meta: { source: "supabase" as const, ranking_authority: "old" as const, viewer_gate: viewerGate },
-          },
-          { headers: { "Cache-Control": STORE_HOME_FEED_HTTP_CACHE_CONTROL } }
-        );
-      }
-      const ownerDefaults = await loadOwnerDefaultAddressByUserId(
-        supabase,
-        rows.map((r) => String(r.owner_user_id ?? ""))
-      );
-      effectiveById = new Map(
-        rows.map((r) => [
-          r.id,
-          resolveEffectiveStoreRouteAddress(
-            r,
-            ownerDefaults.get(String(r.owner_user_id ?? "").trim())
-          ) as FeedRow,
-        ])
-      );
-
-      const legacyServiceAreaById =
-        userLat != null && userLng != null
-          ? await loadStoreServiceAreaRuntimeMap(
-              supabase,
-              rows.map((r) => r.id)
-            )
-          : new Map<string, StoreServiceAreaRuntimeSlice>();
-      serviceAreaById = legacyServiceAreaById;
-
-      for (const r of rows) {
-        const effective = effectiveById.get(r.id) ?? r;
-        let outOfRange = false;
-        let distanceKm: number | null = null;
-        if (userLat != null && userLng != null) {
-          const areaSlice = legacyServiceAreaById.get(r.id);
-          const svc = evaluateStoreDeliveryServiceability({
-            ctx: serviceabilityCtx,
-            storeId: r.id,
-            storeDeliveryRadiusKm: (r as { delivery_radius_km?: unknown }).delivery_radius_km,
-            customerLat: userLat,
-            customerLng: userLng,
-            storeLat: effective.lat,
-            storeLng: effective.lng,
-            authorityMode: areaSlice?.authorityMode ?? DELIVERY_SERVICE_AREA_AUTHORITY.LEGACY_RADIUS,
-            selectedLguIds: areaSlice?.selectedLguIds ?? [],
-            memberLguId: origin.canonicalLguId,
-          });
-          outOfRange = resolveListDistanceOutOfRange({
-            originSource: origin.source,
-            serviceabilityApplies: svc.applies,
-            reason: svc.reason,
-          });
-          distanceKm = svc.distanceKm ?? haversineKm(userLat, userLng, effective.lat, effective.lng);
-        }
-        outOfRangeById.set(r.id, outOfRange);
-        distById.set(r.id, distanceKm);
-        eligibilityRankById.set(
-          r.id,
-          resolveStoreDiscoveryEligibility({
-            business_hours_json: r.business_hours_json,
-            is_open: r.is_open,
-            point_commerce_blocked: r.point_commerce_blocked,
-            sales_allowed: r.sales_allowed,
-            is_sample_store: r.is_sample_store,
-            delivery_available: r.delivery_available,
-            distanceOutOfRange: outOfRange,
-          }).rank
-        );
-      }
-
-      const allRowIds = rows.map((r) => r.id);
-      orderLoad = await loadStoreCompletedOrderCount30dMapWithStatus(supabase, allRowIds);
-
-      rows = sortStoreDiscoveryHomeFeedRows(rows, {
-        district,
-        eligibilityRankById,
-        distanceKmById: userLat != null && userLng != null ? distById : null,
-        outOfRangeById: userLat != null && userLng != null ? outOfRangeById : null,
-        hasGeo: userLat != null && userLng != null,
-        completedOrderCount30dById: orderLoad.counts,
-        completedOrderCountStatus: orderLoad.status,
-      });
-
-      rows = applyStoreDiscoveryExposureRotation({
-        recommendedSorted: rows,
-        eligibilityRankById,
-        exposureScope,
-      });
-
-      rows = rows.slice(0, STORE_HOME_FEED_RESPONSE_MAX);
     }
 
     if (process.env.NODE_ENV === "development" && userLat != null && userLng != null && rows.length > 0) {
@@ -639,24 +421,13 @@ export async function GET(req: Request) {
 
     await Promise.all([loadProductsAndPopular(), loadCampaigns(), loadPopularityOverlay()]);
 
-    /**
-     * 묶음4 F-03 — 최종 OOR 매핑은 좌표가 있을 때만 서비스 영역을 쓴다.
-     * 랭킹 단계(NEW: 거리축 on / OLD: 좌표 있음)에서 읽었으면 재사용, 좌표 없으면 조회하지 않는다.
-     * (NEW + 거리축 off + 좌표 있음 — 랭킹에서 안 읽은 경우만 여기서 1회 조회)
-     */
-    const finalServiceAreaById: Map<string, StoreServiceAreaRuntimeSlice> =
-      userLat == null || userLng == null
-        ? new Map()
-        : (serviceAreaById ??
-          (await loadStoreServiceAreaRuntimeMap(
-            supabase,
-            rows.map((r) => r.id)
-          )));
+    /** 묶음4 F-03 — 순위 단계에서 읽은 서비스 영역 재사용 (공용 함수) */
+    const finalServiceAreaById = await resolveDeliveryHomeFinalServiceAreaById(supabase, live, origin);
 
     /** v4 PL-06 — 추천 기간 판정 기준 시각 (응답 1회 고정) */
     const featuredNowMs = Date.now();
     const stores: StoreHomeFeedItem[] = rows.map((r) => {
-      const cat = embedOne(r.store_categories as RelOne | RelOne[] | null | undefined);
+      const cat = embedDeliveryHomeCategory(r.store_categories);
       const extras = parseCommerceExtrasFromHoursJson(r.business_hours_json, uiLang);
       const commerce = buildBrowseStoreCommerceSnapshot(r.business_hours_json, uiLang);
       const deliveryFeeLabel = formatStoreBrowseDeliveryFeeLine(
@@ -677,38 +448,19 @@ export async function GET(req: Request) {
           translate(uiLang, "store_min_order_amount_colon", { amount: formatMoneyPhp(minPhp) })
         : null;
 
-      let distanceKm: number | null = distById.get(r.id) ?? null;
-      let distancePolicyApplied = false;
-      let maxDeliveryDistanceKm: number | null = null;
-      /**
-       * Customer OOR flag MUST follow canonical dual-mode service-area evaluator
-       * (legacy radius | V2 selected LGU). Coverage/shadow maps remain ranking-only.
-       */
-      let rowOutOfRange = false;
-      if (userLat != null && userLng != null) {
-        const effective = effectiveById.get(r.id) ?? r;
-        const areaSlice = finalServiceAreaById.get(r.id);
-        const svc = evaluateStoreDeliveryServiceability({
-          ctx: serviceabilityCtx,
-          storeId: r.id,
-          storeDeliveryRadiusKm: (r as { delivery_radius_km?: unknown }).delivery_radius_km,
-          customerLat: userLat,
-          customerLng: userLng,
-          storeLat: effective.lat,
-          storeLng: effective.lng,
-          authorityMode: areaSlice?.authorityMode ?? DELIVERY_SERVICE_AREA_AUTHORITY.LEGACY_RADIUS,
-          selectedLguIds: areaSlice?.selectedLguIds ?? [],
-          memberLguId: origin.canonicalLguId,
-        });
-        rowOutOfRange = resolveListDistanceOutOfRange({
-          originSource: origin.source,
-          serviceabilityApplies: svc.applies,
-          reason: svc.reason,
-        });
-        distanceKm = svc.distanceKm ?? distanceKm ?? haversineKm(userLat, userLng, effective.lat, effective.lng);
-        distancePolicyApplied = svc.applies;
-        maxDeliveryDistanceKm = svc.applies ? svc.maxKm : null;
-      }
+      /** 범위 밖·거리 = 공용 판정 함수 (홈 선반과 같은 계산) */
+      const svc = evaluateDeliveryHomeRowServiceability({
+        row: r,
+        effective: effectiveById.get(r.id) ?? r,
+        areaSlice: finalServiceAreaById.get(r.id),
+        origin,
+        serviceabilityCtx,
+        fallbackDistanceKm: distById.get(r.id) ?? null,
+      });
+      const distanceKm = svc.distanceKm;
+      const distancePolicyApplied = svc.distancePolicyApplied;
+      const maxDeliveryDistanceKm = svc.maxDeliveryDistanceKm;
+      const rowOutOfRange = svc.outOfRange;
 
       const regionLabel = formatStoreLocationLine(r) ?? translate(uiLang, "store_location_unregistered");
 
@@ -739,15 +491,7 @@ export async function GET(req: Request) {
         primarySlug: cat?.slug ?? null,
         primaryNameKo: cat?.name ?? null,
         regionLabel,
-        status: resolveStoreDiscoveryHomeDisplayStatus({
-          business_hours_json: r.business_hours_json,
-          is_open: r.is_open,
-          point_commerce_blocked: r.point_commerce_blocked,
-          sales_allowed: r.sales_allowed,
-          is_sample_store: r.is_sample_store,
-          delivery_available: r.delivery_available,
-          distanceOutOfRange: rowOutOfRange,
-        }),
+        status: resolveDeliveryHomeRowStatus(r, rowOutOfRange),
         rating: r.rating_avg != null ? Number(r.rating_avg) : 0,
         reviewCount: r.review_count ?? 0,
         deliveryAvailable: !!r.delivery_available,

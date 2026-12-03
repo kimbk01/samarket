@@ -355,6 +355,7 @@ export function HomeScreen({
             storeCategories={catalog.storeCategories}
             isMember={isMember}
             membershipChecking={membership.status === "checking"}
+            memberPending={memberPending}
             rot={rot}
             refreshSeq={refreshSeq}
           />

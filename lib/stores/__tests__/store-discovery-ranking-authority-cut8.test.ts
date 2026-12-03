@@ -9,6 +9,8 @@ import {
 } from "@/lib/stores/discovery/store-discovery-ranking-authority";
 
 const HOME_FEED = join(process.cwd(), "app/api/stores/home-feed/route.ts");
+/** 2026-12-04 — 후보·순위 판정을 홈 선반과 공용 함수로 옮김 (라우트 + 공용 함수를 함께 본다, 라우트가 앞) */
+const HOME_CANDIDATES = join(process.cwd(), "lib/stores/load-delivery-home-candidates.server.ts");
 const BROWSE_SNAPSHOT = join(process.cwd(), "lib/stores/stores-browse-snapshot.ts");
 const LIVE_LOADER = join(process.cwd(), "lib/stores/discovery/load-store-discovery-ranked-live.ts");
 const AUTHORITY = join(process.cwd(), "lib/stores/discovery/store-discovery-ranking-authority.ts");
@@ -46,7 +48,7 @@ describe("CUT 8 ranking authority switch", () => {
 
 describe("CUT 8 live route fail-closed source guards", () => {
   it("home-feed fail-closes on NEW ranking miss and never falls back to candidate load", () => {
-    const src = readFileSync(HOME_FEED, "utf8");
+    const src = `${readFileSync(HOME_FEED, "utf8")}\n${readFileSync(HOME_CANDIDATES, "utf8")}`;
     expect(src).toContain("loadHomeDiscoveryRankedForLive");
     expect(src).toContain("isStoreDiscoveryRankingAuthorityNew");
     expect(src).toContain("discovery_ranking_unavailable");

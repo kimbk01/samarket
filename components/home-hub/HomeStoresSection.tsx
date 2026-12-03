@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { untilLaunchDestinationSettled } from "@/lib/startup/launch-push-destination-pending";
 import { buildMypageAddressesHref } from "@/lib/addresses/mypage-addresses-return-to";
 import { useRouter } from "next/navigation";
@@ -8,12 +8,17 @@ import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
 import { Plus } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
-import { fetchStoresHomeFeedDeduped, forgetStoresHomeFeedFetchSingleFlight } from "@/lib/stores/store-delivery-api-client";
-import type { StoreHomeFeedItem } from "@/lib/stores/store-home-feed-types";
 import type { DeliveryViewerGate } from "@/lib/stores/delivery-viewer-gate";
 import { HOME_MENU_CATALOG, HOME_STORE_SHOW_MAX, type HomeStoresConfig } from "@/lib/home/home-layout-contract";
 import { homeCatalogName, type HomeStoreCategory, type HomeStoreMenuItem } from "@/lib/home/home-catalog-types";
 import { keepSessionPick, rotateUnseenFirst } from "@/lib/home/home-rotation";
+import { buildHomeStoresShelfUrl, type HomeStoresShelfStore } from "@/lib/home/home-stores-shelf-contract";
+import {
+  canStartHomeStoresShelfBeforeMembership,
+  forgetHomeStoresShelfFetchSingleFlight,
+  loadHomeStoresShelfForPhase,
+  type HomeStoresShelfEarlyRef,
+} from "@/lib/home/home-stores-shelf-client";
 import type { HomeRotationCtl } from "@/components/home-hub/use-home-rotation";
 import { HOME_SHELF_BRAND_MARK, HomeShelfHead } from "@/components/home-hub/HomeSectionHead";
 import { HomeLoadError } from "@/components/home-hub/HomeLoadError";
@@ -21,7 +26,10 @@ import { homeStoreMenuImageSrc } from "@/lib/home/home-feed-image";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 
-type Shown = { store: StoreHomeFeedItem; menus: HomeStoreMenuItem[]; adLabel: boolean };
+/** 후보 거르기는 서버(`/api/home/stores-shelf`)로 옮겼다 — 기존 가져오는 곳을 위해 다시 내보낸다 */
+export { filterHomeStorePool } from "@/lib/home/home-store-pool";
+
+type Shown = { store: HomeStoresShelfStore; menus: HomeStoreMenuItem[]; adLabel: boolean };
 type LoadState =
   | { kind: "loading" }
   | { kind: "gate"; gate: Exclude<DeliveryViewerGate, "ok"> }
@@ -34,45 +42,15 @@ function peso(n: number): string {
 }
 
 /**
- * 후보 매장 — 배달 탭 홈 피드(`/api/stores/home-feed`)와 같은 판정을 그대로 쓴다. 홈만 따로 판정하지 않는다.
- * 조건: 배달 켬 · 배달 지역 안 (영업시간 밖·샘플도 포함 — Owner 2026-11-09). `requireOpen` 은 영업 중만 볼 때.
- * 순서: 직접 고르기 = 어드민이 고른 순서 (감사 E10) · 자동 = 영업 중 먼저, 그다음 배달 탭 순서
- * (배달 가능 → 같은 동네 → 가까운 거리 → 주문 많은 → 평점), 「새로 연 순」이면 처음 공개일 최신순.
- */
-export function filterHomeStorePool(
-  stores: readonly StoreHomeFeedItem[],
-  cfg: HomeStoresConfig,
-  opts: { requireOpen?: boolean } = {}
-): StoreHomeFeedItem[] {
-  const requireOpen = opts.requireOpen !== false;
-  const eligible = stores.filter(
-    (s) => (!requireOpen || s.status === "open") && s.deliveryAvailable && s.distanceOutOfRange !== true
-  );
-  if (cfg.mode === "manual") {
-    const byId = new Map(eligible.map((s) => [s.id, s] as const));
-    return cfg.picks.map((p) => byId.get(p.storeId)).filter((s): s is StoreHomeFeedItem => Boolean(s));
-  }
-  let pool = eligible;
-  if (cfg.autoCategorySlugs.length > 0) {
-    const cats = new Set(cfg.autoCategorySlugs);
-    pool = pool.filter((s) => s.primarySlug != null && cats.has(s.primarySlug));
-  }
-  if (cfg.autoFilter === "recent_orders") pool = pool.filter((s) => (s.completedOrderCount30d ?? 0) > 0);
-  if (cfg.autoFilter === "newest") {
-    pool = [...pool].sort((a, b) => {
-      const ta = a.firstListedAt ? Date.parse(a.firstListedAt) : 0;
-      const tb = b.firstListedAt ? Date.parse(b.firstListedAt) : 0;
-      return tb - ta;
-    });
-  }
-  return [...pool.filter((s) => s.status === "open"), ...pool.filter((s) => s.status !== "open")];
-}
-
-/**
  * 「우리 동네 배달 매장」 — 매장별 메뉴 사진 가로 넘김. 배달 지역 안 매장은 영업시간 밖이어도 보인다(상태 표시).
  * 새로고침·재접속 때 지난번에 안 나온 매장·메뉴 먼저.
  * 비로그인 = 로그인 안내(S-07) · 저장 주소 없음 = 주소 등록 안내 · 배달 지역 안 매장 0 = 「배달되는 매장 없음」.
  * 메뉴·＋ 누르면 그 메뉴 화면(`/stores/매장/p/메뉴`)에서 담기 — 담기 시트는 배달 화면 안에서만 열리는 기존 계약 그대로.
+ *
+ * 데이터 = `GET /api/home/stores-shelf` 1번 (홈 선반 직렬 사슬 설계 2026-12-04 §5-1): 매장 후보·배달 판정은 배달 탭
+ * 홈 피드와 같은 서버 함수, 매장 고르기도 서버(이 화면이 보낸 교체 기록으로), 메뉴 돌리기·기록 저장은 화면.
+ * 회원 확인 중(`membershipChecking` — 기기에 로그인 쿠키가 있을 때만 그려진다)에는 뼈대를 보이며, 로그인 토큰이
+ * 충분히 남았으면 요청을 미리 시작한다(§5-3). 비회원 안내는 회원 확인 전에 그리지 않는다.
  */
 /** 비회원 안내 옆 업종 칸 수 */
 const HOME_GATE_CATEGORY_MAX = 4;
@@ -81,6 +59,7 @@ export function HomeStoresSection({
   config,
   storeCategories,
   isMember,
+  membershipChecking = false,
   rot,
   refreshSeq,
 }: {
@@ -88,6 +67,8 @@ export function HomeStoresSection({
   /** 어드민 업종(순서·그림) — 비로그인·주소 없음·지역 밖 안내 옆 칸 (수정안 #8) */
   storeCategories: HomeStoreCategory[];
   isMember: boolean;
+  /** 회원 확인 중 — 뼈대 유지 · 조건이 맞으면 요청을 미리 시작 (비회원 안내 금지) */
+  membershipChecking?: boolean;
   rot: HomeRotationCtl | null;
   refreshSeq: number;
 }) {
@@ -95,6 +76,8 @@ export function HomeStoresSection({
   const router = useRouter();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [retryKey, setRetryKey] = useState(0);
+  /** 회원 확인 중에 시작한 요청 — 회원 확정 뒤 같은 요청에 합류했는지 가린다(다시 1번만) */
+  const earlyRef = useRef<HomeStoresShelfEarlyRef["current"]>(null);
   /** 오류일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 resume-network-recovery-2026-12-03 §5-2 D3) */
   useRetryOnReconnect("home-stores", state.kind === "error", () => {
     // 다시 받는 동안은 오류가 아니다 — 등록이 풀려 겹친 신호가 또 부르지 않는다(재감사 F8)
@@ -104,12 +87,13 @@ export function HomeStoresSection({
   const mode = rot?.mode;
   const seq = rot?.seq;
   const cfgKey = JSON.stringify(config);
+  const phase: "guest" | "checking" | "member" = isMember ? "member" : membershipChecking ? "checking" : "guest";
 
   /** D1 §4 — 허브 화면 보관대에서 다시 보일 때 같은 조건·60초 안이면 다시 받지 않음(보이던 매장·메뉴 유지) */
   const revisitGate = useHubDataRevisitGate();
 
   useEffect(() => {
-    if (!isMember) {
+    if (phase === "guest") {
       setState({ kind: "gate", gate: "login_required" });
       revisitGate.reset();
       return;
@@ -119,58 +103,48 @@ export function HomeStoresSection({
     if (revisitGate.isFresh(gateKey)) return;
     let alive = true;
     void (async () => {
+      // 회원 확인 중: 로그인 토큰이 충분히 남았을 때만 미리 시작 — 아니면 뼈대로 회원 확정을 기다린다 (§5-3 막을 것 2)
+      if (phase === "checking" && !(await canStartHomeStoresShelfBeforeMembership(document.cookie))) return;
+      if (!alive) return;
       // 설계 §24 D1-웹: 알림으로 켠 실행이면 덮개가 걷힐 때까지(목적지 그림) 홈 전용 요청을 미룬다 · 그 밖에는 바로
       await untilLaunchDestinationSettled();
       if (!alive) return;
-      if (refreshSeq > 0) forgetStoresHomeFeedFetchSingleFlight("", language);
-      const feed = await fetchStoresHomeFeedDeduped("", { language, clientCallSource: "stores_home_mount" }).catch(
-        () => null
+      if (refreshSeq > 0) forgetHomeStoresShelfFetchSingleFlight();
+      const url = buildHomeStoresShelfUrl(
+        rot.mode === "session"
+          ? { mode: "session", keep: rot.session.stores, seen: [] }
+          : { mode: "rotate", keep: [], seen: rot.history.log.stores }
       );
+      const res = await loadHomeStoresShelfForPhase({ url, language, phase, earlyRef });
       if (!alive) return;
+      // 회원 확인 중 로그인 필요·오류 — 뼈대 유지, 회원 확정 뒤 이 효과가 1번 다시 부른다 (§5-3 막을 것 1)
+      if (res.action === "wait_for_member") return;
+      const outcome = res.outcome;
       // 실패는 「매장 없음」이 아니라 오류로 보이고, 교체 기록에 넣지 않는다 (감사 E8)
-      if (!feed || feed.status !== 200) {
+      if (outcome.kind === "error") {
         setState({ kind: "error" });
         return;
       }
-      const json = (feed.json ?? {}) as { stores?: StoreHomeFeedItem[]; meta?: { viewer_gate?: DeliveryViewerGate } };
-      const gate = json.meta?.viewer_gate;
+      const gate = outcome.kind === "login_required" ? "login_required" : outcome.body.viewer_gate;
       if (gate === "login_required" || gate === "address_required" || gate === "not_service_area") {
         setState({ kind: "gate", gate });
         revisitGate.markLoaded(gateKey);
         return;
       }
-      // Owner 2026-11-09 「샘플이라도 배달 지역 안이면 홈에서도 보여야」 — 영업시간 밖 매장도 후보(상태 표시)
-      const pool = filterHomeStorePool(json.stores ?? [], config, { requireOpen: false });
+      if (outcome.kind !== "ok") return;
+      // 서버가 고른 순서(보일 수 + 3) — 메뉴 없는 매장을 빼고 보일 수만큼
+      const ordered = outcome.body.stores;
       const take = Math.min(config.showCount, HOME_STORE_SHOW_MAX);
-      const idOf = (s: StoreHomeFeedItem) => s.id;
-      // 메뉴 없는 매장을 빼고도 채우도록 3곳 더 후보로
-      const ordered =
-        rot.mode === "session"
-          ? keepSessionPick(pool, idOf, rot.session.stores, take + 3)
-          : rotateUnseenFirst(pool, idOf, rot.history.log.stores, take + 3);
       if (ordered.length === 0) {
         setState({ kind: "empty" });
         rot.commit({ stores: [] });
         revisitGate.markLoaded(gateKey);
         return;
       }
-      const res = await fetch(`/api/home/store-menus?ids=${ordered.map(idOf).join(",")}`, {
-        credentials: "include",
-        cache: "no-store",
-      }).catch(() => null);
-      const body = (res && res.ok ? await res.json().catch(() => null) : null) as {
-        menus?: Record<string, HomeStoreMenuItem[]>;
-      } | null;
-      if (!alive) return;
-      if (!body?.menus) {
-        setState({ kind: "error" });
-        return;
-      }
-      const menusById = body?.menus ?? {};
       const shown: Shown[] = [];
       const menuPick: Record<string, string[]> = {};
       for (const store of ordered) {
-        const menuPool = menusById[store.id] ?? [];
+        const menuPool = store.menus;
         if (menuPool.length === 0) continue;
         const mIdOf = (m: HomeStoreMenuItem) => m.id;
         const menus =
@@ -178,8 +152,7 @@ export function HomeStoresSection({
             ? keepSessionPick(menuPool, mIdOf, rot.session.menus[store.id] ?? [], config.menusPerStore)
             : rotateUnseenFirst(menuPool, mIdOf, rot.history.log.menus[store.id] ?? [], config.menusPerStore);
         menuPick[store.id] = menus.map(mIdOf);
-        const pick = config.picks.find((p) => p.storeId === store.id);
-        shown.push({ store, menus, adLabel: config.mode === "manual" && pick?.adLabel === true });
+        shown.push({ store, menus, adLabel: store.adLabel });
         if (shown.length >= take) break;
       }
       rot.commit({ stores: shown.map((s) => s.store.id), menus: menuPick });
@@ -189,8 +162,8 @@ export function HomeStoresSection({
     return () => {
       alive = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 교체는 mode·seq(새로고침)·구성 기준
-  }, [isMember, mode, seq, cfgKey, language, retryKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 교체는 mode·seq(새로고침)·구성 기준 · 회원 확인 단계
+  }, [phase, mode, seq, cfgKey, language, retryKey]);
 
   const gateCats = storeCategories.slice(0, HOME_GATE_CATEGORY_MAX);
   const head = (
