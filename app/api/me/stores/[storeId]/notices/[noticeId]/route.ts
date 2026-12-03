@@ -5,14 +5,13 @@ import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { getStoreIfOwner, getStoreIfOwnerForOperationalWrite } from "@/lib/stores/owner-product-gate";
 import { filterStoreOwnedImageUrls } from "@/lib/stores/store-owned-image-urls";
 import { parseNoticeImages } from "@/lib/stores/store-banners-notices-public";
-import { revalidateStoreConsumerPathsBySlug } from "@/lib/stores/revalidate-store-consumer-paths";
-import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
+import { afterStoreBannerOrNoticeWrite } from "@/lib/stores/store-banners.server";
+import { deleteStoreNoticeWithImages } from "@/lib/stores/store-notices.server";
 import {
   isStoreNoticesTableMissingError,
   storeNoticesUnavailableBody,
 } from "@/lib/stores/store-notices-availability";
 import {
-  collectCanonicalImagePublicUrls,
   diffRemovedImageUrls,
   removeCanonicalImagesFromPublicUrls,
 } from "@/lib/media/canonical-image-lifecycle.server";
@@ -22,13 +21,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const PLACEMENTS = new Set(["store_top", "menu_top", "review_top", "info_tab"]);
-
-async function resolveSlug(sb: ReturnType<typeof tryGetSupabaseForStores>, storeId: string): Promise<string | null> {
-  if (!sb) return null;
-  const { data } = await sb.from("stores").select("slug").eq("id", storeId).maybeSingle();
-  const s = data && typeof (data as { slug?: string }).slug === "string" ? (data as { slug: string }).slug.trim() : "";
-  return s || null;
-}
 
 export async function PATCH(
   req: NextRequest,
@@ -123,9 +115,7 @@ export async function PATCH(
     }
   }
 
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.notice_update"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.notice_update"); // OPS-02
 
   return NextResponse.json({ ok: true });
 }
@@ -150,37 +140,16 @@ export async function DELETE(
   const gate = await getStoreIfOwnerForOperationalWrite(sb, userId, sid);
   if (!gate.ok) return NextResponse.json({ ok: false, error: gate.error }, { status: gate.status });
 
-  const { data: row, error: rowErr } = await sb
-    .from("store_notices")
-    .select("images_json")
-    .eq("id", nid)
-    .eq("store_id", sid)
-    .maybeSingle();
-  if (isStoreNoticesTableMissingError(rowErr)) {
-    return NextResponse.json(storeNoticesUnavailableBody(), { status: 503 });
-  }
-
-  const { error: delErr } = await sb.from("store_notices").delete().eq("id", nid).eq("store_id", sid);
-  if (delErr) return internalErrorResponse("delete_failed", "[/api/me/stores/[storeId]/notices/[noticeId] DELETE]", delErr, 500);
-
-  const urls = filterStoreOwnedImageUrls(
-    sid,
-    collectCanonicalImagePublicUrls(parseNoticeImages((row as { images_json?: unknown } | null)?.images_json))
-  );
-  if (urls.length > 0) {
-    const removal = await removeCanonicalImagesFromPublicUrls({
-      sb,
-      urls,
-      context: "owner/notice/hard-delete",
-    });
-    if (removal.failed.length > 0) {
-      console.error("[DELETE store_notices] storage cleanup partial failure", removal.failed);
+  const done = await deleteStoreNoticeWithImages(sb, { storeId: sid, noticeId: nid, context: "owner/notice/hard-delete" });
+  if (!done.ok) {
+    if (done.unavailable) return NextResponse.json(storeNoticesUnavailableBody(), { status: 503 });
+    if (done.status === 500) {
+      return internalErrorResponse("delete_failed", "[/api/me/stores/[storeId]/notices/[noticeId] DELETE]", done.cause, 500);
     }
+    // 없는 공지(not_found)는 예전처럼 성공으로 응답 — 지울 것이 없을 뿐.
   }
 
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.notice_delete"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.notice_delete"); // OPS-02
 
   return NextResponse.json({ ok: true });
 }

@@ -291,6 +291,16 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/store-reviews": 6.0,
   /** 매장 문의: 권한 2 + 문의 1 + 매장·작성자 보강 최대 3 = 6 */
   "/api/admin/store-inquiries": 6.0,
+  /**
+   * 어드민 감사 5단계 G1 매장 배너·공지 (코드 계산, 운영 측정 전 · 7일 뒤 Vercel 값으로 내리기만):
+   * GET 권한 2 + 목록 1 = 3 · 숨김/삭제 권한 2 + 행 1 + 쓰기 1 + 감사 1 + 매장 주소 1 = 6 (쓰기는 드묾).
+   */
+  "/api/admin/stores/[id]/banners": 6.0,
+  "/api/admin/stores/[id]/notices": 6.0,
+  /** G3 매장 문의 종료·관리자 답변: 권한 2 + 문의 1 + 쓰기 1 + 감사 1 + 사장님 id 1 = 6 */
+  "/api/admin/store-inquiries/[id]": 6.0,
+  /** 사장님 알림 설정 읽기 전용: 권한 2 + 매장 1 + 설정 1 = 4 */
+  "/api/admin/stores/[id]/owner-notification-settings": 4.0,
   /** 주문 채팅: 권한 2 + 방 목록 1 + 주문·매장·참가자 보강 최대 3 = 6 */
   "/api/admin/order-chats": 6.0,
   /** 라이더: 권한 2 + 라이더 1 + 배달 1 + 보강 1 = 5 */

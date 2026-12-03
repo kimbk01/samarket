@@ -72,7 +72,12 @@ describe("API 응답 → 화면 읽기 → 칸 (서버·화면 이름 계약)", 
     requireAdminPermission.mockResolvedValue({
       ok: true,
       sb: fakeSb({
-        admin_finance_outstanding_sums: { count: 2, due_minor: 16800, paid_minor: 9500, outstanding_minor: 7300, by_status: [] },
+        // 어드민 감사 5단계 G4: 미납 화면 = 수수료 내역과 같은 함수(store_commission_ledger_page · p_state=outstanding)의 summary
+        store_commission_ledger_page: {
+          total: 2,
+          rows: [],
+          summary: { count: 2, net_commission_minor: 16800, fee_paid_minor: 9500, fee_outstanding_minor: 7300 },
+        },
       }),
     });
     const { GET } = await import("@/app/api/admin/finance/outstanding/route");

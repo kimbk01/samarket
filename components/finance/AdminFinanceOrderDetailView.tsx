@@ -10,6 +10,8 @@ import { OrderMoneyChainView } from "@/components/finance/OrderMoneyChainView";
 import { formatFinanceAmount } from "@/lib/finance/presentation";
 import type { OrderMoneyChain } from "@/lib/finance/order-money-chain/types";
 import { parseFinanceFilters } from "@/lib/finance/routes";
+import Link from "next/link";
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 
 export function AdminFinanceOrderDetailView() {
   const { t, language } = useI18n();
@@ -18,6 +20,8 @@ export function AdminFinanceOrderDetailView() {
   const sp = useSearchParams();
   const orderId = decodeURIComponent(String(params?.orderId ?? "").trim());
   const filters = parseFinanceFilters(new URLSearchParams(sp.toString()));
+  /** 어드민 감사 5단계 G10 — 주문 상세 링크는 주문 화면을 열 수 있는 관리자에게만 */
+  const canOpenOrder = useCanOpenAdminRoute("/admin/stores/orders");
   const [chain, setChain] = useState<OrderMoneyChain | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -52,6 +56,15 @@ export function AdminFinanceOrderDetailView() {
   return (
     <div className="space-y-4" data-admin-finance-order="1">
       <FinanceAdminNav ko={ko} />
+      {canOpenOrder && orderId ? (
+        <Link
+          href={`/admin/stores/orders/${encodeURIComponent(orderId)}`}
+          className="inline-flex sam-text-helper font-semibold text-signature underline underline-offset-2"
+          data-admin-finance-order-detail-link="1"
+        >
+          {t("admin_s5a_finance_open_order_detail")}
+        </Link>
+      ) : null}
       {loading ? <p className="text-sam-muted">{t("common_loading")}</p> : null}
       {error ? (
         <div className="rounded-ui-rect border border-sam-warning/30 bg-sam-warning-soft px-3 py-2">

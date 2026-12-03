@@ -1,81 +1,88 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
-import { memberOpsListRange, parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-list-page";
-import { outstandingSumsFromRpc } from "@/lib/finance/admin-finance-period-sums";
+import { parseMemberOpsListPage } from "@/lib/admin/member-ops-list/member-ops-list-page";
+import {
+  OUTSTANDING_LEDGER_RPC,
+  outstandingLedgerArgs,
+  outstandingSumsFromLedgerSummary,
+} from "@/lib/finance/admin-finance-outstanding-ledger";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
- * GET /api/admin/finance/outstanding — obligations + store_name join (canonical stores)
- * R7 목록 표준: `limit`(20/50/100, 그 외 20)·`offset` 서버 페이지 + `total`(count exact). 예전 100건 고정 상한 제거.
- * 호출자: `AdminFinanceOutstandingView` 하나.
- * C-1 — `sums`: 같은 조건(매장 지정 = 그 매장 전 상태 · 없으면 미납 전체) 전체의 Fee Due · Cash Paid · Remaining 합계
- *   (DB `admin_finance_outstanding_sums` · 20271104150000). 실패하면 null — 목록은 그대로, 합계 줄만 숨김.
- * S1 (감면 작업 2026-11-30) — 「부과」 = `original_fee_due_minor`(원래 부과) 하나. `fee_due_minor`(Fee Due)는 환급·미납 취소
- *   뒤 금액 = 순수수료. 행마다 둘 다 내려 화면이 구분해 보인다 (합계 함수는 Fee Due 만 낸다 — SQL 변경 없음).
+ * GET /api/admin/finance/outstanding — 미납 수수료 목록 (호출자: `AdminFinanceOutstandingView` 하나).
+ * R7 목록 표준: `limit`(20/50/100, 그 외 20)·`offset` 서버 페이지 + `total`.
+ *
+ * 어드민 감사 5단계 G4 (2026-12-03): 미납을 두 SQL 이 따로 계산하던 것을 없앤다. 수수료 내역·검토(DIPICK) 화면과
+ * 같은 `store_commission_ledger_page(p_state='outstanding')` 한 번으로 줄·건수·합계를 받는다(예전 3회 → 1회).
+ * 기준 = 그 함수의 「미납」 상태: 검토 필요 행 제외 · 남은 금액 > 0 · 주문·매장이 있는 행. 매장 지정 = 그 매장의 미납.
+ * 응답 모양은 그대로 — 줄(store_name·부과·Fee Due·Cash Paid·Remaining·status)과 `sums`(count·dueMinor·paidMinor·outstandingMinor).
+ *   부과(original_fee_due_minor) = 함수의 `fee_charged`(원래 부과) · Fee Due = 부과 − 환급 − 미납 취소(순수수료)
+ *   · `sums.dueMinor` = `net_commission_minor`(같은 순수수료 정의). 수수료 금액은 읽기만 한다(SSOT: TS 에서 쓰지 않음).
  */
+type LedgerRow = {
+  id: string;
+  store_id: string;
+  store_name: string | null;
+  order_id: string;
+  created_at: string;
+  fee_charged: number | null;
+  fee_paid_minor: number | null;
+  fee_outstanding_minor: number | null;
+  adj_cash: number | null;
+  adj_cancel: number | null;
+  status: string;
+};
+
+const num = (v: unknown): number => {
+  const n = typeof v === "number" ? v : Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
 export async function GET(req: NextRequest) {
   const gate = await requireAdminPermission("business");
   if (!gate.ok) return gate.response;
 
   const sp = new URL(req.url).searchParams;
   const page = parseMemberOpsListPage(sp);
-  const [from, to] = memberOpsListRange(page);
   const storeId = sp.get("storeId")?.trim() ?? "";
-  let q = gate.sb
-    .from("store_sale_fee_obligations")
-    .select(
-      "id, store_id, order_id, original_fee_due_minor, fee_due_minor, fee_paid_minor, fee_outstanding_minor, status, created_at",
-      { count: "exact" }
-    )
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .range(from, to);
-  if (storeId) q = q.eq("store_id", storeId);
-  else q = q.eq("status", "open");
 
-  const [{ data, error, count }, sumsRes] = await Promise.all([
-    q,
-    gate.sb.rpc("admin_finance_outstanding_sums", { p_store_id: storeId || null }),
-  ]);
+  const { data, error } = await gate.sb.rpc(
+    OUTSTANDING_LEDGER_RPC,
+    outstandingLedgerArgs({ storeId: storeId || null, limit: page.limit, offset: page.offset })
+  );
   if (error) {
     return NextResponse.json({ ok: false, error: "db_error" }, { status: 500 });
   }
 
-  const raw = (data ?? []) as Array<{
-    id: string;
-    store_id: string;
-    order_id: string;
-    /** 부과 수수료 (원래 매긴 금액 · 환급·취소 전). */
-    original_fee_due_minor: number | null;
-    /** Fee Due = 순수수료 (부과 − 환급 − 미납 취소). */
-    fee_due_minor: number;
-    fee_paid_minor: number;
-    fee_outstanding_minor: number;
-    status: string;
-    created_at: string;
-  }>;
+  const body = (data ?? {}) as { total?: unknown; summary?: Record<string, unknown> | null; rows?: unknown };
+  const raw = (Array.isArray(body.rows) ? body.rows : []) as LedgerRow[];
+  const rows = raw.map((r) => {
+    const charged = num(r.fee_charged);
+    return {
+      id: r.id,
+      store_id: r.store_id,
+      store_name: (r.store_name ?? "").trim() || null,
+      order_id: r.order_id,
+      /** 부과 수수료 (원래 매긴 금액 · 환급·취소 전). */
+      original_fee_due_minor: charged,
+      /** Fee Due = 순수수료 (부과 − 환급 − 미납 취소). */
+      fee_due_minor: charged - num(r.adj_cash) - num(r.adj_cancel),
+      fee_paid_minor: num(r.fee_paid_minor),
+      fee_outstanding_minor: num(r.fee_outstanding_minor),
+      status: r.status,
+      created_at: r.created_at,
+    };
+  });
 
-  const storeIds = Array.from(new Set(raw.map((r) => String(r.store_id ?? "").trim()).filter(Boolean)));
-  const nameById = new Map<string, string>();
-  if (storeIds.length > 0) {
-    const { data: stores } = await gate.sb.from("stores").select("id, store_name").in("id", storeIds);
-    for (const s of (stores ?? []) as Array<{ id: string; store_name?: string }>) {
-      nameById.set(String(s.id), String(s.store_name ?? "").trim());
-    }
-  }
-
-  const rows = raw.map((r) => ({
-    ...r,
-    store_name: nameById.get(String(r.store_id)) || null,
-  }));
+  const sums = outstandingSumsFromLedgerSummary(body.summary);
 
   return NextResponse.json({
     ok: true,
     rows,
-    total: count ?? rows.length,
-    sums: sumsRes.error ? null : outstandingSumsFromRpc(sumsRes.data),
+    total: body.total == null ? rows.length : Math.trunc(num(body.total)),
+    sums,
     limit: page.limit,
     offset: page.offset,
   });

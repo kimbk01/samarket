@@ -24,7 +24,11 @@ import {
   loadStorePlatformPayable,
   type StorePlatformPayablePage,
 } from "@/lib/stores/commission/load-store-commission-ledger";
-import { outstandingSumsFromRpc } from "@/lib/finance/admin-finance-period-sums";
+import {
+  OUTSTANDING_LEDGER_RPC,
+  outstandingLedgerArgs,
+  outstandingSumsFromLedgerSummary,
+} from "@/lib/finance/admin-finance-outstanding-ledger";
 
 const PAYABLE_QUEUE_HREF = "/admin/store-settlements?tab=payable";
 
@@ -131,8 +135,11 @@ export async function loadFinanceControlPlane(
       .order("created_at", { ascending: false })
       .limit(40),
     loadFinanceTodaySummary(sb),
-    /** S3 — 미납 합계는 SQL 하나 (`admin_finance_outstanding_sums` · 미납 전체, 행 상한 없음). 위 40행은 목록 전용. */
-    sb.rpc("admin_finance_outstanding_sums", { p_store_id: null }),
+    /**
+     * S3 — 미납 합계는 SQL 하나 (행 상한 없음). 위 40행은 목록 전용.
+     * 어드민 감사 5단계 G4: 미납 화면과 같은 정의 `store_commission_ledger_page(p_state='outstanding')` — 합계만 쓰므로 줄 1개.
+     */
+    sb.rpc(OUTSTANDING_LEDGER_RPC, outstandingLedgerArgs({ storeId: null, limit: 1, offset: 0 })),
   ]);
 
   if (pointRes.error && !isMissing(pointRes.error, /point_charge_requests|schema cache|does not exist/i)) {
@@ -598,8 +605,10 @@ export async function loadFinanceControlPlane(
     });
   }
 
-  /** S3 — 합계는 SQL(`admin_finance_outstanding_sums`)만. 실패하면 null (40행 목록 합으로 대신하지 않는다). */
-  const outstandingSums = outstandingSumsRes.error ? null : outstandingSumsFromRpc(outstandingSumsRes.data);
+  /** S3 — 합계는 SQL(미납 화면과 같은 함수의 summary)만. 실패하면 null (40행 목록 합으로 대신하지 않는다). */
+  const outstandingSums = outstandingSumsRes.error
+    ? null
+    : outstandingSumsFromLedgerSummary((outstandingSumsRes.data as { summary?: unknown } | null)?.summary);
   const outstandingMinor = outstandingSums ? outstandingSums.outstandingMinor : null;
 
   const recent: FinanceSectionRow[] = [

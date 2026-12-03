@@ -14,6 +14,17 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+/**
+ * G3 — 답변한 사람: 답변자 id 가 관리자 계정(`admin_memberships`, 상태 무관 — 지금은 해제된 관리자도 그때는 관리자)이면 admin,
+ * 그 밖은 owner (사장님이 바뀐 매장의 옛 사장님 답변도 owner). 답변이 없거나 답변자 칸이 빈 예전 행은 null.
+ * `store_inquiries` 에 관리자 답변 표시용 칸이 따로 없어 답변자 id 로 판정한다.
+ */
+function answeredByRole(r: { answer?: unknown; answered_by_user_id?: unknown }, adminIds: ReadonlySet<string>): "owner" | "admin" | null {
+  const by = String(r.answered_by_user_id ?? "").trim();
+  if (!r.answer || !by) return null;
+  return adminIds.has(by) ? "admin" : "owner";
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -51,7 +62,7 @@ export async function GET(req: Request) {
   let query = sb
     .from("store_inquiries")
     .select(
-      "id, store_id, from_user_id, inquiry_type, subject, content, status, answer, answered_at, created_at",
+      "id, store_id, from_user_id, inquiry_type, subject, content, status, answer, answered_at, answered_by_user_id, created_at",
       page ? { count: "exact" } : undefined
     );
   if (storeIdFilter) query = query.eq("store_id", storeIdFilter);
@@ -83,15 +94,42 @@ export async function GET(req: Request) {
   const list = rows ?? [];
   const storeIds = [...new Set(list.map((r) => r.store_id as string))];
   const storeById: Record<string, string> = {};
+  /** 어드민 감사 5단계 G3 — 답변한 사람 구분용 (같은 매장 조회에 칸만 추가 · 추가 요청 없음) */
+  const ownerByStore: Record<string, string> = {};
   if (storeIds.length) {
-    const { data: stores } = await sb.from("stores").select("id, store_name").in("id", storeIds);
-    for (const s of stores ?? []) storeById[s.id as string] = (s.store_name as string) ?? "";
+    const { data: stores } = await sb.from("stores").select("id, store_name, owner_user_id").in("id", storeIds);
+    for (const s of stores ?? []) {
+      storeById[s.id as string] = (s.store_name as string) ?? "";
+      ownerByStore[s.id as string] = String((s as { owner_user_id?: unknown }).owner_user_id ?? "");
+    }
   }
 
   const askerLabels = await loadActorLabels(
     sb,
     list.map((r) => String(r.from_user_id ?? ""))
   );
+
+  // 지금 사장님이 아닌 답변자만 모아 관리자 표 1번 조회 (없으면 조회 없음). 조회 실패면 그 줄들은 「답한 사람」 칸을 비운다.
+  const isCurrentOwnerAnswer = (r: (typeof list)[number]) =>
+    Boolean(r.answer) && String(r.answered_by_user_id ?? "") !== "" &&
+    ownerByStore[r.store_id as string] === String(r.answered_by_user_id);
+  const candidateIds = [
+    ...new Set(
+      list
+        .filter((r) => r.answer && r.answered_by_user_id && !isCurrentOwnerAnswer(r))
+        .map((r) => String(r.answered_by_user_id))
+    ),
+  ];
+  const adminIds = new Set<string>();
+  let adminLookupFailed = false;
+  if (candidateIds.length > 0) {
+    const { data: admins, error: adminErr } = await sb
+      .from("admin_memberships")
+      .select("user_id")
+      .in("user_id", candidateIds.slice(0, 500));
+    if (adminErr) adminLookupFailed = true;
+    for (const a of admins ?? []) adminIds.add(String((a as { user_id?: unknown }).user_id ?? ""));
+  }
 
   return NextResponse.json({
     ok: true,
@@ -100,6 +138,7 @@ export async function GET(req: Request) {
       ...r,
       store_name: storeById[r.store_id as string] ?? "",
       from_user_label: askerLabels.get(String(r.from_user_id ?? "")) ?? null,
+      answered_by_role: isCurrentOwnerAnswer(r) ? "owner" : adminLookupFailed ? null : answeredByRole(r, adminIds),
     })),
   });
 }

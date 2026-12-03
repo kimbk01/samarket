@@ -205,6 +205,10 @@ export function adminOperatorErrorMessage(
     legacy_setting_retired: catalogPair("admin_this_setting_is_retired_fees_are"),
     auto_action_type_retired: catalogPair("admin_this_auto_action_is_retired_legacy"),
     status_changed: catalogPair("admin_another_admin_changed_the_status_first"),
+    /** 어드민 감사 5단계 G2·G3 — 매장 로고·사진 지우기 · 매장 문의 관리자 답변 */
+    media_remove_only: catalogPair("admin_s5a_err_media_remove_only"),
+    media_fields_required: catalogPair("admin_s5a_err_media_fields_required"),
+    already_answered: catalogPair("admin_s5a_err_already_answered"),
     product_deleted: catalogPair("admin_dipick_v2_product_deleted"),
     expected_status_required: catalogPair("admin_this_screen_is_out_of_date"),
     stale_lifecycle: catalogPair("admin_another_admin_acted_first_refresh_and"),

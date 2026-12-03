@@ -3,20 +3,12 @@ import { getRouteUserId } from "@/lib/auth/get-route-user-id";
 import { validateActiveSession } from "@/lib/auth/server-guards";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import { getStoreIfOwner, getStoreIfOwnerForOperationalWrite } from "@/lib/stores/owner-product-gate";
-import { revalidateStoreConsumerPathsBySlug } from "@/lib/stores/revalidate-store-consumer-paths";
-import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
+import { afterStoreBannerOrNoticeWrite, listStoreBanners } from "@/lib/stores/store-banners.server";
 import { coerceStoreBannerLink } from "@/lib/stores/store-banner-link";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-async function resolveSlug(sb: ReturnType<typeof tryGetSupabaseForStores>, storeId: string): Promise<string | null> {
-  if (!sb) return null;
-  const { data } = await sb.from("stores").select("slug").eq("id", storeId).maybeSingle();
-  const s = data && typeof (data as { slug?: string }).slug === "string" ? (data as { slug: string }).slug.trim() : "";
-  return s || null;
-}
 
 export async function GET(_req: Request, context: { params: Promise<{ storeId: string }> }) {
   const userId = await getRouteUserId();
@@ -34,26 +26,18 @@ export async function GET(_req: Request, context: { params: Promise<{ storeId: s
   const gate = await getStoreIfOwner(sb, userId, sid);
   if (!gate.ok) return NextResponse.json({ ok: false, error: gate.error }, { status: gate.status });
 
-  const { data, error } = await sb
-    .from("store_banners")
-    .select(
-      "id, image_url, title, description, link_type, link_target_id, start_at, end_at, is_active, sort_order, created_at, updated_at"
-    )
-    .eq("store_id", sid)
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-
-  if (error) {
-    if (/does not exist|schema cache/i.test(String(error.message))) {
-      return NextResponse.json({ ok: true, banners: [], meta: { migration_pending: true } });
-    }
-    return internalErrorResponse("load_failed", "[/api/me/stores/[storeId]/banners GET]", error, 500);
+  const list = await listStoreBanners(sb, sid);
+  if (!list.ok) {
+    return internalErrorResponse("load_failed", "[/api/me/stores/[storeId]/banners GET]", list.error, 500);
+  }
+  if (list.migrationPending) {
+    return NextResponse.json({ ok: true, banners: [], meta: { migration_pending: true } });
   }
 
   const { data: st } = await sb.from("stores").select("slug").eq("id", sid).maybeSingle();
   const slug = st && typeof (st as { slug?: string }).slug === "string" ? (st as { slug: string }).slug : null;
 
-  return NextResponse.json({ ok: true, banners: data ?? [], meta: { slug } });
+  return NextResponse.json({ ok: true, banners: list.banners, meta: { slug } });
 }
 
 export async function POST(req: NextRequest, context: { params: Promise<{ storeId: string }> }) {
@@ -138,9 +122,7 @@ export async function POST(req: NextRequest, context: { params: Promise<{ storeI
     return internalErrorResponse("save_failed", "[/api/me/stores/[storeId]/banners POST]", insErr, 500);
   }
 
-  const slug = await resolveSlug(sb, sid);
-  if (slug) revalidateStoreConsumerPathsBySlug(slug);
-  bumpStorePublicSharedCacheGeneration("owner_store.banner_create"); // OPS-02
+  await afterStoreBannerOrNoticeWrite(sb, sid, "owner_store.banner_create"); // OPS-02
 
   return NextResponse.json({ ok: true, id: created?.id });
 }

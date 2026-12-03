@@ -49,6 +49,7 @@ import {
 } from "@/lib/stores/build-store-location-patch";
 import { afterCanonicalStoreLocationWrite } from "@/lib/stores/after-canonical-store-location-write";
 import { invalidateDiscoveryAfterStoreWrite } from "@/lib/stores/discovery/invalidate-discovery-after-store-write";
+import { cleanupReplacedStoreProfileImages } from "@/lib/stores/owner-catalog/store-profile-image-cleanup.server";
 import { clearStoreHomeFeedServerCache } from "@/lib/stores/store-home-feed-server-cache";
 import { invalidateStorePublicCachesForSlugOnServer } from "@/lib/stores/store-public-cache-invalidate-server";
 import { bumpStorePublicSharedCacheGeneration } from "@/lib/stores/store-public-shared-cache-generation";
@@ -98,6 +99,13 @@ export type AdminStorePatchBody = {
   phone?: string | null;
   description?: string | null;
   email?: string | null;
+  /** set_store_contact (어드민 감사 5단계 G2) — 카카오 ID·웹사이트 (빈 값 = 지움) */
+  kakao_id?: string | null;
+  website_url?: string | null;
+  /** set_store_media (G2) — 로고 지우기: null 만 허용 */
+  profile_image_url?: string | null;
+  /** set_store_media (G2) — 지금 갤러리에서 남길 항목만 (추가·새 주소 불가) */
+  gallery_images_json?: unknown[] | null;
   region?: string | null;
   city?: string | null;
   district?: string | null;
@@ -154,6 +162,8 @@ export async function executeAdminStorePatchAction(input: {
     action === "approve_store" ||
     action === "approve_sales" ||
     action === "set_launch_free_until" ||
+    // 어드민 감사 5단계 G2 — 로고·사진 지우기는 사장님 매장 내용을 내리는 조치라 사유 필수
+    action === "set_store_media" ||
     (action === "set_store_visible" && body.enabled === true);
   if (reasonRequired && (reason ?? "").length < ADMIN_STORE_REASON_MIN_LENGTH) {
     return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
@@ -167,7 +177,7 @@ export async function executeAdminStorePatchAction(input: {
   const { data: store, error: findErr } = await sb
     .from("stores")
     .select(
-      "id, owner_user_id, approval_status, rejected_reason, is_visible, first_listed_at, store_name, slug, store_category_id, store_topic_id, phone, description, email, admin_internal_memo, delivery_available, delivery_radius_km, pickup_available, is_open, business_hours_json, owner_can_edit_store_identity, region, city, district, address_line1, address_line2, place_id, formatted_address, detail_address, lat, lng"
+      "id, owner_user_id, approval_status, rejected_reason, is_visible, first_listed_at, store_name, slug, store_category_id, store_topic_id, phone, description, email, admin_internal_memo, delivery_available, delivery_radius_km, pickup_available, is_open, business_hours_json, owner_can_edit_store_identity, kakao_id, website_url, profile_image_url, gallery_images_json, region, city, district, address_line1, address_line2, place_id, formatted_address, detail_address, lat, lng"
     )
     .eq("id", id)
     .maybeSingle();
@@ -699,6 +709,15 @@ export async function executeAdminStorePatchAction(input: {
         patch.email = norm;
       }
     }
+    // 어드민 감사 5단계 G2 — 카카오 ID·웹사이트 정정 (사장님 저장 `trimOrNull` 과 같은 정리)
+    if (body.kakao_id !== undefined) {
+      before.kakao_id = (store as { kakao_id?: unknown }).kakao_id ?? null;
+      patch.kakao_id = body.kakao_id === null ? null : String(body.kakao_id).trim() || null;
+    }
+    if (body.website_url !== undefined) {
+      before.website_url = (store as { website_url?: unknown }).website_url ?? null;
+      patch.website_url = body.website_url === null ? null : String(body.website_url).trim() || null;
+    }
     if (Object.keys(patch).length === 0) {
       return NextResponse.json({ ok: false, error: "contact_fields_required" }, { status: 400 });
     }
@@ -707,6 +726,62 @@ export async function executeAdminStorePatchAction(input: {
       console.error("[admin/stores PATCH contact]", upErr);
       return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
     }
+    return auditOk(before, patch);
+  }
+
+  if (action === "set_store_media") {
+    // 어드민 감사 5단계 G2 — 지우기만: 로고 = null, 갤러리 = 지금 항목 중 남길 것만 (같은 순서·모양 그대로 저장).
+    const cur = store as { profile_image_url?: unknown; gallery_images_json?: unknown };
+    const currentGallery = Array.isArray(cur.gallery_images_json) ? (cur.gallery_images_json as unknown[]) : [];
+    const patch: Record<string, unknown> = {};
+    if (body.profile_image_url !== undefined) {
+      if (body.profile_image_url !== null) {
+        return NextResponse.json({ ok: false, error: "media_remove_only" }, { status: 400 });
+      }
+      patch.profile_image_url = null;
+    }
+    if (body.gallery_images_json !== undefined) {
+      if (!Array.isArray(body.gallery_images_json)) {
+        return NextResponse.json({ ok: false, error: "invalid_gallery_images_json" }, { status: 400 });
+      }
+      // 남길 항목은 지금 갤러리 항목과 모양까지 같아야 한다(여러 번 쓰인 항목은 그 횟수까지) — 추가·바꿔치기 불가.
+      const remaining = new Map<string, number>();
+      for (const item of currentGallery) {
+        const k = JSON.stringify(item);
+        remaining.set(k, (remaining.get(k) ?? 0) + 1);
+      }
+      for (const item of body.gallery_images_json) {
+        const k = JSON.stringify(item);
+        const left = remaining.get(k) ?? 0;
+        if (left <= 0) return NextResponse.json({ ok: false, error: "media_remove_only" }, { status: 400 });
+        remaining.set(k, left - 1);
+      }
+      patch.gallery_images_json = body.gallery_images_json;
+    }
+    if (Object.keys(patch).length === 0) {
+      return NextResponse.json({ ok: false, error: "media_fields_required" }, { status: 400 });
+    }
+    const before = {
+      profile_image_url: cur.profile_image_url ?? null,
+      gallery_images_json: currentGallery,
+    };
+    const { error: upErr } = await sb.from("stores").update(patch).eq("id", id);
+    if (upErr) {
+      console.error("[admin/stores PATCH media]", upErr);
+      return NextResponse.json({ ok: false, error: "update_failed" }, { status: 500 });
+    }
+    // 빠진 파일 정리 — 사장님 저장과 같은 함수 (이 매장 폴더 원본만 · 다른 행이 쓰면 보존 · 참조 확인 실패 = 삭제 안 함)
+    await cleanupReplacedStoreProfileImages({
+      sb: sb as SupabaseClient,
+      storeId: id,
+      before,
+      after: {
+        profile_image_url: patch.profile_image_url !== undefined ? patch.profile_image_url : before.profile_image_url,
+        gallery_images_json:
+          patch.gallery_images_json !== undefined ? patch.gallery_images_json : before.gallery_images_json,
+      },
+    }).catch((e: unknown) => console.error("[admin/stores PATCH media] image cleanup", e));
+    // 홈·탐색·공개 매장 캐시 무효화는 auditOk 가 처리한다 (홈 피드 · 매장 slug · 탐색 스냅샷 · 공유 세대).
     return auditOk(before, patch);
   }
 

@@ -55,6 +55,7 @@ import {
   AdminBusinessCcDeliveryOverrideEditor,
   AdminBusinessCcFeeOverrideEditor,
   AdminBusinessCcLocationEditor,
+  AdminBusinessCcMediaEditor,
   AdminBusinessCcOpsFlagsEditor,
   AdminBusinessCcTaxonomyEditor,
 } from "./AdminBusinessCcManageEditors";
@@ -69,6 +70,8 @@ import {
   businessCcPointsHref,
   businessCcReportsHref,
 } from "@/lib/admin-business/business-control-center-links";
+import { AdminStoreBannersNoticesPanel } from "./AdminStoreBannersNoticesPanel";
+import { AdminStoreOwnerNotificationSettingsCard } from "./AdminStoreOwnerNotificationSettingsCard";
 import {
   AdminStoreHubRecentReports,
   AdminStoreHubSummaryCards,
@@ -88,6 +91,7 @@ type TabId =
   | "settlement"
   | "reviews"
   | "reports"
+  | "content"
   | "history";
 
 const TABS: { id: TabId; labelKey: MessageKey }[] = [
@@ -102,6 +106,8 @@ const TABS: { id: TabId; labelKey: MessageKey }[] = [
   { id: "settlement", labelKey: "admin_biz_ops_nav_settlement" },
   { id: "reviews", labelKey: "admin_biz_ops_nav_reviews" },
   { id: "reports", labelKey: "admin_biz_ops_nav_reports" },
+  // 어드민 감사 5단계 G1 — 사장님이 올린 매장 배너·고객 공지 보기·숨기기·삭제
+  { id: "content", labelKey: "admin_s5a_store_tab_content" },
   { id: "history", labelKey: "admin_biz_ops_nav_history" },
 ];
 
@@ -205,6 +211,8 @@ type CcPayload = {
   unavailable: string[];
   adminMemo: string;
   businessHoursJson: unknown;
+  /** 어드민 감사 5단계 G2 — stores.gallery_images_json (로고·사진 지우기 편집기) */
+  galleryImagesJson: unknown;
   /** 3-C S-11 — stores.store_kind (real / sample / legacy_test) */
   storeKind: string | null;
   /** HS-07 — stores.is_featured · featured_start_at · featured_end_at */
@@ -403,6 +411,7 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
             unavailable: Array.isArray(j.unavailable) ? j.unavailable.map(String) : [],
             adminMemo: memo,
             businessHoursJson: j.store.business_hours_json ?? null,
+            galleryImagesJson: j.store.gallery_images_json ?? [],
           });
         }
       )
@@ -705,6 +714,16 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
               onSaved={refreshDetail}
             />
           </AdminCard>
+          <AdminCard titleKey="admin_s5a_media_title">
+            <AdminBusinessCcMediaEditor
+              storeId={store.id}
+              profileImageUrl={store.profile_image_url ?? null}
+              galleryImagesJson={payload.galleryImagesJson}
+              busy={actionBusy}
+              onSaved={refreshDetail}
+            />
+          </AdminCard>
+          <AdminStoreOwnerNotificationSettingsCard storeId={store.id} />
           <AdminCard titleKey="admin_biz_card_memo">
             <div className="flex gap-2">
               <input
@@ -817,6 +836,8 @@ export function AdminBusinessDetailPage({ profileId }: AdminBusinessDetailPagePr
           </div>
         </AdminCard>
       ) : null}
+
+      {tab === "content" ? <AdminStoreBannersNoticesPanel storeId={store.id} /> : null}
 
       {tab === "history" ? (
         <AdminCard title={t("admin_biz_activity_log")}>

@@ -22,6 +22,8 @@ import { AdminOrderAuditTable } from "@/components/admin/store-orders/AdminOrder
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
 import { businessCcBackToStoreHref } from "@/lib/admin-business/business-control-center-links";
 import { memberOrdersByBuyerHref } from "@/lib/admin-users/member-deep-links";
+import { financeOrderHref } from "@/lib/finance/routes";
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import {
   ADMIN_CANCEL_REQUEST_STATUS_LABEL,
   ADMIN_ORDER_MONEY_MISMATCH_LABEL,
@@ -133,6 +135,8 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 export function AdminOrderDetailView({ orderId, initialSection = null, onChanged, fullPage = false, reloadSignal = 0 }: Props) {
   const { t, language } = useI18n();
   const ko = language === "ko";
+  /** 어드민 감사 5단계 G10 — 재무 돈 흐름 링크는 재무 화면을 열 수 있는 관리자에게만 */
+  const canOpenFinance = useCanOpenAdminRoute("/admin/finance");
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -273,6 +277,8 @@ export function AdminOrderDetailView({ orderId, initialSection = null, onChanged
       show: o.hasChat,
     },
     { href: `/admin/store-settlements?order_no=${q}`, label: t("admin_store_orders_commission_history"), show: true },
+    // 어드민 감사 5단계 G10 — 이 주문의 재무 돈 흐름 (권한 없으면 숨김)
+    { href: financeOrderHref(o.id), label: t("admin_s5a_order_open_money_flow"), show: canOpenFinance },
     {
       href: withAdminReturnTo(`/admin/store-payment-events?order_id=${encodeURIComponent(o.id)}`, currentHref),
       label: t("admin_store_orders_payment_events"),

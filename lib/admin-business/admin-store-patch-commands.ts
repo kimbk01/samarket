@@ -75,8 +75,17 @@ export const ADMIN_STORE_PATCH_COMMANDS = {
     writes: ["stores.store_category_id", "stores.store_topic_id"],
     table: "stores",
   },
+  /** 어드민 감사 5단계 G2 — 카카오 ID·웹사이트 정정 추가 (사장님 저장과 같은 정리: 앞뒤 공백 제거, 빈 값 = 지움). */
   set_store_contact: {
-    writes: ["stores.phone", "stores.description", "stores.email"],
+    writes: ["stores.phone", "stores.description", "stores.email", "stores.kakao_id", "stores.website_url"],
+    table: "stores",
+  },
+  /**
+   * 어드민 감사 5단계 G2 — 로고·갤러리 **지우기만** (사유 필수). 새 주소를 넣거나 사진을 추가할 수 없다.
+   * 빠진 파일은 사장님 저장과 같은 정리 함수(`cleanupReplacedStoreProfileImages`, 다른 행 참조 시 보존)로 지운다.
+   */
+  set_store_media: {
+    writes: ["stores.profile_image_url", "stores.gallery_images_json"],
     table: "stores",
   },
   set_store_location: {
