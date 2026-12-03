@@ -49,7 +49,13 @@ import {
 import { AdsForm } from "@/components/admin/ads-console/form/AdsForm";
 import { AdsSpotPicker, adsSpotUsageText, useAdsSpotUsage } from "@/components/admin/ads-console/form/AdsSpotPicker";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
-import { ADS_CONSOLE_LOCKED_PATHS, adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import {
+  ADS_CONSOLE_LOCKED_PATHS,
+  ADS_CONSOLE_LOCKED_PLACEMENT_DOMAIN,
+  adsConsoleScopedHref,
+  adsConsoleSpotDomainInScope,
+  type AdsConsoleLockedDomain,
+} from "@/lib/admin/ads-console/domain-lock";
 
 /** 폼 종류 → 광고 콘솔 종류 (쓰기 권한 확인용) */
 const CREATE_CONSOLE_KIND: Record<string, AdsConsoleKind> = {
@@ -98,7 +104,7 @@ function isFutureLocal(v: string): boolean {
 /** 범위판이면 그 도메인 자리만 고를 수 있다 (자리 정의 = `placement-registry.ts` 의 domain) */
 function spotAllowed(key: string | null, lockedDomain: AdsConsoleLockedDomain | undefined): boolean {
   if (!lockedDomain || key == null) return true;
-  return isPlacementSpotKey(key) && placementSpot(key).domain === lockedDomain;
+  return isPlacementSpotKey(key) && adsConsoleSpotDomainInScope(placementSpot(key).domain, lockedDomain);
 }
 
 /**
@@ -307,7 +313,7 @@ function AdsConsoleNewHubInner({ lockedDomain }: { lockedDomain?: AdsConsoleLock
       {!preset ? (
         <>
           {sp?.get("spot") && !initialSpot ? <p className="text-[13px] text-sam-warning">{t("ads_v4_b_spot_unknown")}</p> : null}
-          <AdsSpotPicker selected={spot} onPick={pickSpot} usage={usage} domains={lockedDomain ? [lockedDomain] : undefined} />
+          <AdsSpotPicker selected={spot} onPick={pickSpot} usage={usage} domains={lockedDomain ? [ADS_CONSOLE_LOCKED_PLACEMENT_DOMAIN[lockedDomain]] : undefined} />
         </>
       ) : copyState === "loading" ? null : (
         <>

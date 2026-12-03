@@ -93,11 +93,11 @@ describe("O-5 · O-6① 어드민", () => {
       expect(findAdminMenuByKey(adminMenu, key), key).toBeUndefined();
     }
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 메뉴 광고 별칭도 삭제 — 광고는 광고·배너 › 전체 광고 한 곳 (도메인 거름은 그 화면 안에서)
-    for (const d of ["delivery", "trade"]) {
-      expect(findAdminMenuByKey(adminMenu, `${d}-ads-ledger`), d).toBeUndefined();
-    }
     // 예외: 정보 공유 단독 운영 (Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」) — 별칭이 아니라 정보 공유 주소 아래 범위판
     expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 마켓·배달도 같은 범위판 (별칭 아님 · 서비스 주소 아래) — 「별칭 삭제」 고정을 바꿈
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/trade/ads");
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")?.path).toBe("/admin/delivery/ads");
   });
 });
 

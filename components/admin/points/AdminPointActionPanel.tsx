@@ -1,5 +1,6 @@
 "use client";
 
+import type { PointChargeAdminScope } from "@/lib/points/point-charge-admin-scope";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { PointChargeRequest } from "@/lib/types/point";
 import { useState } from "react";
@@ -13,7 +14,7 @@ interface AdminPointActionPanelProps {
   request: PointChargeRequest;
   onActionSuccess: () => void | Promise<void>;
   /** 정보 공유 범위판 — 처리 API 에 `scope` (서버가 범위 밖 신청 403) */
-  scope?: "community" | null;
+  scope?: PointChargeAdminScope | null;
 }
 
 export function AdminPointActionPanel({

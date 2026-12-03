@@ -29,7 +29,8 @@ describe("find-admin-menu-item", () => {
     // 광고 어드민 통합 (2026-12-01): 마켓 광고 = 전체 광고 거른 링크 하나
     expect(findAdminMenuByKey(tradeChildren, "trade-promotions")).toBeUndefined();
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 마켓 광고 별칭 삭제 — 광고·배너 › 전체 광고 한 곳
-    expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")).toBeUndefined();
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 마켓 › 광고·홍보 범위판 (광고 설계 v4 「별칭 삭제」 고정을 바꿈 — 별칭이 아니라 범위판)
+    expect(findAdminMenuByKey(tradeChildren, "trade-ads-ledger")?.path).toBe("/admin/trade/ads");
   });
 
   it("system has no internal tools section (감사 v3 2026-12-02: 코드 삭제)", () => {

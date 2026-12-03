@@ -137,7 +137,9 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     expect(tradeKeys.has("trade-promotions")).toBe(false);
     expect(tradeKeys.has("trade-ad-policies")).toBe(false);
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 마켓 광고 별칭 삭제
-    expect(tradeKeys.has("trade-ads-ledger")).toBe(false);
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 마켓 광고 = 범위판(공통 부품 + lockedDomain="trade", 주소 /admin/trade/ads) —
+    // 별칭(전체 광고 거른 링크)이 아니라 서비스 단독 운영 화면이라 광고 설계 v4 「별칭 삭제」 고정을 바꿈
+    expect(tradeKeys.has("trade-ads-ledger")).toBe(true);
     expect(tradeKeys.has("store-settlements-admin")).toBe(false);
     expect(findAdminMenuByKey(adminMenu, "ads-authority-products")?.matchPaths).toContain("/admin/trade-ad-policies");
   });

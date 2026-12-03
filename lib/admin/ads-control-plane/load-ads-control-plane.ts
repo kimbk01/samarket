@@ -38,6 +38,7 @@ import { popupOperationalDisplayTitle } from "@/lib/admin/ads-exposure/untitled-
 import { adminDeliveryAdInventoryHumanLabel } from "@/lib/stores/advertising/delivery-ad-admin-r3-presentation";
 import { detectPlacementCollisions } from "@/lib/admin/ads-collision/detect-placement-collisions";
 import { computePlacementOccupancy } from "@/lib/admin/ads-operator/placement-occupancy";
+import { BANNER_PLACEMENT_CAPACITY_SSOT } from "@/lib/ads/banner-placement-capacity-ssot";
 import {
   isAdsShellActionRequired,
   projectDeliveryCampaignToActionItem,
@@ -360,6 +361,45 @@ export const ADS_WORKSPACE_DOMAINS = ["trade", "community", "delivery", "platfor
 const LEGACY_WORKSPACE_DOMAINS = new Set(["trade", "community", "delivery"]);
 export type AdsWorkspaceDomain = (typeof ADS_WORKSPACE_DOMAINS)[number];
 
+type DeliveryScheduleItem = Awaited<ReturnType<typeof loadAdminDeliveryAdCampaignsByLifecycles>>["items"][number];
+
+/** 배달 자리 점유 (전체 배달 일정 기준) — 광고 운영 모델과 대시보드 홈 배너 칸이 같은 계산을 쓴다 */
+function deliveryPlacementOccupancyRows(items: readonly DeliveryScheduleItem[]) {
+  return computePlacementOccupancy(
+    items.map((c) => ({
+      id: c.id,
+      storeId: c.storeId,
+      storeName: c.storeName,
+      title: c.title,
+      productKind: c.productKind,
+      inventoryKeys: c.inventoryKeys ?? [],
+      lifecycleStatus: String(c.lifecycleStatus ?? ""),
+      startAt: c.startAt,
+      endAt: c.endAt,
+      creativeId: c.creativeId,
+    })),
+    {
+      placementKeys: listAllPlacementMapRows()
+        .filter((r) => r.domain === "DELIVERY")
+        .map((r) => r.placementId),
+    }
+  );
+}
+
+/**
+ * DIPICK 홈 배너 칸 사용 수만 (대시보드 「홈 배너 사용/정원」 · 어드민 감사 6단계).
+ * 광고 운영 모델(`loadAdsControlPlane`) 전체를 읽지 않고 같은 배달 일정 1회 + 같은 점유 계산 — 사용 = 정원 − 빈 칸
+ * (`computeAdsWorkspaceHeroOccupancy` 와 같은 식). 일정을 못 읽으면 운영 모델과 같이 점유 없음(빈 칸 0)으로 본다.
+ */
+export async function loadAdsHeroOccupancy(sb: SupabaseClient): Promise<{ used: number; capacity: number; vacant: number }> {
+  const schedule = await loadAdminDeliveryAdCampaignsByLifecycles(sb, DELIVERY_SCHEDULE_LIFECYCLES);
+  const rows = schedule.error ? [] : deliveryPlacementOccupancyRows(schedule.items);
+  const hero = rows.find((o) => o.placementKey === "STORES_HOME_HERO");
+  const capacity = hero?.capacity ?? BANNER_PLACEMENT_CAPACITY_SSOT.STORES_HOME_HERO.defaultCapacity;
+  const vacant = hero?.vacant ?? 0;
+  return { used: capacity - vacant, capacity, vacant };
+}
+
 export async function loadAdsControlPlane(
   sb: SupabaseClient,
   options?: LoadAdsControlPlaneOptions
@@ -644,27 +684,7 @@ export async function loadAdsControlPlane(
   const warningCount = collisions.filter((c) => c.severity === "WARNING").length;
 
   const occupancyUnavailable = !!globalSchedule.error;
-  const occupancyRows = occupancyUnavailable
-    ? []
-    : computePlacementOccupancy(
-        globalDeliveryItems.map((c) => ({
-          id: c.id,
-          storeId: c.storeId,
-          storeName: c.storeName,
-          title: c.title,
-          productKind: c.productKind,
-          inventoryKeys: c.inventoryKeys ?? [],
-          lifecycleStatus: String(c.lifecycleStatus ?? ""),
-          startAt: c.startAt,
-          endAt: c.endAt,
-          creativeId: c.creativeId,
-        })),
-        {
-          placementKeys: listAllPlacementMapRows()
-            .filter((r) => r.domain === "DELIVERY")
-            .map((r) => r.placementId),
-        }
-      );
+  const occupancyRows = occupancyUnavailable ? [] : deliveryPlacementOccupancyRows(globalDeliveryItems);
   const placementNameById = new Map(
     listAllPlacementMapRows().map((r) => [r.placementId, r] as const)
   );

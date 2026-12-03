@@ -58,7 +58,7 @@ import { C2_PAY_TIMING_LABEL } from "@/lib/admin/ads-console/c2/labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsoleFilters";
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
-import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
+import { ADS_CONSOLE_LOCKED_PRODUCT_TABS, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 type SourceState<T> = { data: T | null; error: { code: string | null; httpStatus?: number } | null };
@@ -208,8 +208,8 @@ function ProductsInner({
       partner: delivery.data?.partnerConfig ?? null,
       popupPackages,
     });
-    // 범위판 = 그 도메인 탭 카드만 (바뀐 값·저장도 이 카드에서만)
-    return lockedDomain ? all.filter((c) => c.tab === lockedDomain) : all;
+    // 범위판 = 그 범위 탭 카드만 (바뀐 값·저장도 이 카드에서만 · 배달 = DIPICK·매장 팝업 — 어드민 감사 6단계)
+    return lockedDomain ? all.filter((c) => (ADS_CONSOLE_LOCKED_PRODUCT_TABS[lockedDomain] as readonly string[]).includes(c.tab)) : all;
   }, [promo.data, feed.data, delivery.data, popupPackages, lockedDomain]);
 
   // 새로 읽을 때마다 고치는 값을 DB 값으로 되돌린다 (저장 뒤 · 409 뒤 포함)
@@ -226,12 +226,17 @@ function ProductsInner({
   }, [errors]);
 
   const tabOf = (cardKey: string) => (cardKey === DELIVERY_POLICY_EXTEND_KEY ? "dipick" : cardKey.split(":")[0]);
-  const tabs: AdminTabItem[] = PRODUCTS_TABS_V4.map((id) => ({
+  // 범위판 = 그 범위 탭만 (탭이 하나면 탭 줄을 숨긴다)
+  const lockedTabs = lockedDomain ? ADS_CONSOLE_LOCKED_PRODUCT_TABS[lockedDomain] : null;
+  const tabs: AdminTabItem[] = (lockedTabs ?? PRODUCTS_TABS_V4).map((id) => ({
     id,
     label: t(TAB_KEY[id]),
     count: changes.filter((c) => tabOf(c.cardKey) === id).length || null,
   }));
-  const tab = (lockedDomain ?? resolveAdminTabValue(sp?.get("tab"), tabs, "community")) as ProductsTabV4;
+  const defaultTab: ProductsTabV4 = lockedTabs?.[0] ?? "community";
+  const tab = (
+    lockedTabs && lockedTabs.length === 1 ? lockedTabs[0] : resolveAdminTabValue(sp?.get("tab"), tabs, defaultTab)
+  ) as ProductsTabV4;
   const tabCards = cards.filter((c) => c.tab === tab);
   const previewCard = tabCards.find((c) => c.key === previewKey) ?? tabCards[0] ?? null;
   const errorsForTab = tab === "dipick" || tab === "partner" ? [delivery.error] : tab === "popup" ? [] : [promo.error, feed.error];
@@ -360,11 +365,10 @@ function ProductsInner({
   return (
     <div className={ADS_CONSOLE_PAGE_CLASS} data-ads-console-products="v4">
       <AdminPageHeader titleKey="ads_console_c2_products_title" descriptionKey="ads_v4_e_desc" />
-      {lockedDomain ? (
-        <AdsConsoleDomainLockNote domain={lockedDomain} />
-      ) : (
-        <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_products_title")} defaultValue="community" />
-      )}
+      {lockedDomain ? <AdsConsoleDomainLockNote domain={lockedDomain} /> : null}
+      {!lockedTabs || lockedTabs.length > 1 ? (
+        <AdminTabs tabs={tabs} ariaLabel={t("ads_console_c2_products_title")} defaultValue={defaultTab} />
+      ) : null}
       <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {errorsForTab.map((e, i) =>
         e ? <AdminErrorState key={i} ko={ko} code={e.code} httpStatus={e.httpStatus} onRetry={() => void load()} /> : null

@@ -45,6 +45,38 @@ export function adsConsoleDomainOfLedger(ledgerDomain: string | null | undefined
   return "common";
 }
 
+/** 노출 위치로 범위가 정해지는 운영 팝업·당겨서 새로고침 종류 (원장 popup_campaign · ptr 행) */
+export const ADS_LEDGER_SURFACE_SCOPED_KINDS = ["popup_admin", "ptr"] as const;
+
+/**
+ * 노출 위치 한 곳으로 서비스가 정해지는 위치 → 화면 도메인 (어드민 감사 6단계 G11 · §5-6 「노출 위치가 TRADE 뿐이면 trade,
+ * DELIVERY 뿐이면 delivery」). 원장 함수(20271202250100)는 이 행을 'platform' 으로 주므로 웹이 같은 규칙으로 다시 나눈다 —
+ * DB 함수를 바꾸지 않아 적용 전·후 배포가 같은 결과 (`action-scope.ts` ADS_SCOPE_POPUP_SURFACES 와 같은 표).
+ */
+export const ADS_LEDGER_SINGLE_SURFACE_DOMAIN: Readonly<Record<string, "trade" | "delivery">> = {
+  TRADE: "trade",
+  DELIVERY: "delivery",
+};
+
+/**
+ * 원장 행 → 화면 도메인. 원장 도메인이 platform 인 운영 팝업·당겨서 새로고침 중 노출 위치(`popup_surfaces`, 정렬된 ',' 이음 ·
+ * 캠페인·위치 UNIQUE)가 TRADE 하나면 마켓, DELIVERY 하나면 배달. 그 밖은 `adsConsoleDomainOfLedger` 그대로.
+ */
+export function adsConsoleDomainOfLedgerRow(r: {
+  ledger_domain?: unknown;
+  kind?: unknown;
+  popup_surfaces?: unknown;
+}): AdsConsoleDomain {
+  const base = adsConsoleDomainOfLedger(r.ledger_domain == null ? null : String(r.ledger_domain));
+  if (base !== "common" || String(r.ledger_domain ?? "").trim().toLowerCase() !== "platform") return base;
+  if (!(ADS_LEDGER_SURFACE_SCOPED_KINDS as readonly string[]).includes(String(r.kind ?? ""))) return base;
+  const surfaces = String(r.popup_surfaces ?? "")
+    .split(",")
+    .map((x) => x.trim().toUpperCase())
+    .filter(Boolean);
+  return surfaces.length === 1 ? (ADS_LEDGER_SINGLE_SURFACE_DOMAIN[surfaces[0]!] ?? base) : base;
+}
+
 /**
  * 주소 `?domain=` 값 → 화면 도메인. 옛 주소 값(platform·mypage·dipick·lounge·market)도 받는다 (끊긴 링크 0).
  */

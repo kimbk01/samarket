@@ -37,7 +37,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
   it("splits promo presentation by domain (trade promote under ads; feed under ads)", () => {
     // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 광고는 광고·배너 하나 · 도메인 메뉴는 전체 광고 거른 링크 하나
     // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 도메인 광고 별칭 삭제
-    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")).toBeUndefined();
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 마켓·배달도 정보 공유와 같은 범위판(별칭 아님 · 주소는 서비스 아래) — 광고 설계 v4 「별칭 삭제」 고정을 바꿈
+    expect(findAdminMenuByKey(adminMenu, "trade-ads-ledger")?.path).toBe("/admin/trade/ads");
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")?.path).toBe("/admin/delivery/ads");
     // 정보 공유는 단독 운영 범위판 (Owner 2026-12-02 「정보 공유에서도, 공통에서도 관리」) — 주소는 정보 공유 아래, 별칭 아님
     expect(findAdminMenuByKey(adminMenu, "community-ads-ledger")?.path).toBe("/admin/community/ads");
     expect(findAdminMenuByKey(adminMenu, "ads-console-all")?.path).toBe("/admin/advertising/ads");
@@ -81,8 +83,11 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     expect(opsKeys).not.toContain("delivery-ads-control");
     expect(findAdminMenuByKey(adminMenu, "delivery-ads-control")).toBeUndefined();
     // 광고 어드민 통합 (2026-12-01): DIPICK 메뉴의 광고 = 전체 광고 거른 별칭 링크 하나
-    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): DIPICK 광고 별칭 삭제
-    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")).toBeUndefined();
+    // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): DIPICK 광고 별칭 삭제 —
+    // 어드민 감사 6단계 (§9 결정 1 · 2026-12-03): 별칭이 아니라 배달 광고 범위판(공통 광고 부품 + lockedDomain="delivery", 주소 /admin/delivery/ads)으로 되살림.
+    // 옛 배달 광고 화면(/admin/delivery-ads) 메뉴는 여전히 없다.
+    expect(findAdminMenuByKey(adminMenu, "delivery-ads-ledger")?.path).toBe("/admin/delivery/ads");
+    expect(collectAdminMenuPathEntries(findAdminMenuByKey(adminMenu, "delivery")?.children ?? []).some((e) => e.path === "/admin/delivery-ads")).toBe(false);
     expect(adminMenu.find((w) => w.key === "ads")).toBeTruthy();
   });
 });

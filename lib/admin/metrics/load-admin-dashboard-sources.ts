@@ -16,11 +16,9 @@ import {
   loadAdminBusinessListOps,
   parseAdminBusinessListOpsFilters,
 } from "@/lib/admin-business/load-admin-business-list";
-import {
-  computeAdsWorkspaceHeroOccupancy,
-  computeAdsWorkspaceSummaryCounts,
-} from "@/lib/admin/advertising-workspace/workspace-summary";
-import { loadAdsControlPlane } from "@/lib/admin/ads-control-plane/load-ads-control-plane";
+import { loadAdsHeroOccupancy } from "@/lib/admin/ads-control-plane/load-ads-control-plane";
+import { loadActiveAdsConsoleRows } from "@/lib/admin/ads-console/server/approval-queue";
+import { filterAdsConsoleRows } from "@/lib/admin/ads-console/list-model";
 import { adminDomainCountFromClient } from "@/lib/admin/domain-dashboard/count-exact";
 import type { AdminDomainDashboardModel } from "@/lib/admin/domain-dashboard/types";
 import {
@@ -403,15 +401,25 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
       return mapFrom([["finance.cash_in_today", { value: t.cashInMinor }]]);
     },
     async ads() {
-      const model = await loadAdsControlPlane(sb);
-      const c = computeAdsWorkspaceSummaryCounts(model, "all");
+      // 어드민 감사 6단계: 숫자 = 링크가 여는 전체 광고 목록(`/admin/advertising/ads?status=…`)과 같은 읽기·같은 거름.
+      // 목록 API 의 승인 대기 읽기와 같은 함수(`loadActiveAdsConsoleRows` — 진행 중 행 + 검토 요청 표시)에 화면 거름
+      // (`filterAdsConsoleRows`)을 상태별로 건다. 노출 중 = 원장 live + waiting(광고 화면이 합침) · 초안 = 원장 incomplete
+      // (앱에 안 나오는 이벤트 피드 배너·검토 요청 팝업 제외 — 목록과 같은 판정). 옛 광고 운영 모델 전체 읽기 대신
+      // 원장 1회 + 검토 요청 1회 + 홈 구성 1회 + 배달 일정 1회 (호출 수 줄어듦).
+      const [loaded, hero] = await Promise.all([
+        loadActiveAdsConsoleRows(sb, { sinceIso: now.toISOString(), language: "ko" }),
+        loadAdsHeroOccupancy(sb),
+      ]);
+      const nowMs = now.getTime();
+      // 진행 중 행이 읽기 상한을 넘으면 목록 total 보다 작게 셀 수 있다 → 틀린 숫자 대신 「확인 불가」(null)
+      const count = (status: "live" | "pending" | "scheduled" | "draft") =>
+        loaded.truncated ? null : filterAdsConsoleRows(loaded.rows, { status }, nowMs).length;
       return mapFrom([
-        ["ads.hero_used", { value: computeAdsWorkspaceHeroOccupancy(model).used }],
-        ["ads.live", { value: c.live }],
-        ["ads.pending", { value: c.pending }],
-        ["ads.scheduled", { value: c.scheduled }],
-        ["ads.waiting", { value: c.waiting }],
-        ["ads.incomplete", { value: c.incomplete }],
+        ["ads.hero_used", { value: hero.used }],
+        ["ads.live", { value: count("live") }],
+        ["ads.pending", { value: count("pending") }],
+        ["ads.scheduled", { value: count("scheduled") }],
+        ["ads.incomplete", { value: count("draft") }],
       ]);
     },
     async notifications() {

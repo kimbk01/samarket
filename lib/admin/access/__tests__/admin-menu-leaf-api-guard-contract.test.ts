@@ -203,6 +203,9 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
   // 정보 공유 › 충전 신청 범위판 (설계 v2 §5-2 · 2026-12-02): 같은 충전 승인 부품을 회원 포인트(point)로 고정
   "/admin/community/point-charges → /api/admin/business-cash-charges":
     "범위판은 Cash 탭을 숨기고 page.tsx 가 charge=point 로 고정 — Cash 목록 API 는 charge=cash 일 때만 부르므로 이 주소에서는 부르지 않음",
+  // 어드민 감사 6단계 (2026-12-03): 마켓 › 충전 신청 범위판 — 정보 공유 범위판과 같은 부품·같은 고정 (scope=trade)
+  "/admin/trade/point-charges → /api/admin/business-cash-charges":
+    "범위판은 Cash 탭을 숨기고 page.tsx 가 charge=point 로 고정 — Cash 목록 API 는 charge=cash 일 때만 부르므로 이 주소에서는 부르지 않음",
   // 감사 v2 (2026-12-01): /admin/order-notifications 메뉴 삭제(전체 처리 대기함 한 곳) — 그 화면 예외 3건 정리
   // DIPICK 최종 감사 C-2 (2026-12-02): 셸 공용 알림음 시드 요청(커뮤니티·매장 신고 목록) 삭제 → 예외 2건 정리
   // G-15 (Owner 승인 2026-10-30): 거래 회원 조회 = users 키. 아래 거래 화면은 쓰기 흐름 안의 「회원 검색」 선택기에서만 부른다.

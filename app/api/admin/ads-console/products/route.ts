@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adsOutOfScopeResponse, loadAdProductDomain, readAdsScopeFromRequest } from "@/lib/admin/ads-console/server/ads-scope-guard";
+import {
+  adsOutOfScopeResponse,
+  adsScopeAllowsProduct,
+  loadAdProductDomain,
+  readAdsScopeFromRequest,
+} from "@/lib/admin/ads-console/server/ads-scope-guard";
 import { requireAdminPermissionInScope } from "@/lib/admin/require-admin-permission-in-scope";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -67,8 +72,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const reason = parseAdminReason(body.reason);
   if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   const source = String(body.source ?? "");
-  // 범위판 기간 추가 = 그 범위 도메인 피드 배너 상품만 (팝업 상품은 공통 상품 — 범위판에 카드 없음)
-  if (scopeRead.scope && !(source === "feed" && body.domain === scopeRead.scope)) return adsOutOfScopeResponse();
+  // 범위판 기간 추가 = 그 범위 상품만 — 정보 공유·마켓 = 그 도메인 피드 배너 상품 · 배달 = 매장 팝업 상품 (어드민 감사 6단계)
+  if (scopeRead.scope && !adsScopeAllowsProduct(scopeRead.scope, source, body.domain ?? null)) return adsOutOfScopeResponse();
 
   if (source === "feed") {
     const domain = body.domain === "trade" ? "trade" : body.domain === "community" ? "community" : null;
@@ -136,11 +141,15 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
   if (!reason) return NextResponse.json({ ok: false, error: ADMIN_REASON_REQUIRED_CODE }, { status: 400 });
   const id = String(body.id ?? "").trim();
   const expected = String(body.expectedUpdatedAt ?? "");
-  // 범위판 기간 빼기 = 그 범위 도메인 피드 배너 상품만 (상품 domain 칸으로 판정)
+  // 범위판 기간 빼기 = 그 범위 상품만 (피드 배너 = 상품 domain 칸으로 판정 · 배달 = 매장 팝업·DIPICK 상품 — 어드민 감사 6단계)
   const scopeRead = deleteScope;
   if (
     scopeRead.scope &&
-    (source !== "feed" || (await loadAdProductDomain(sb, "feed_ad_products", id)) !== scopeRead.scope)
+    !adsScopeAllowsProduct(
+      scopeRead.scope,
+      source,
+      source === "feed" ? await loadAdProductDomain(sb, "feed_ad_products", id) : null
+    )
   ) {
     return adsOutOfScopeResponse();
   }

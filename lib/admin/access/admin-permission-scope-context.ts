@@ -13,8 +13,9 @@ import type { AdminPermissionScope } from "@/lib/admin/access/admin-permission-s
 const store = new AsyncLocalStorage<{ scope: AdminPermissionScope }>();
 
 /** 범위가 있으면 그 문맥 안에서 실행, 없으면 그냥 실행 — 반드시 범위 검사를 같은 범위로 하는 경로만 감싼다 */
-export function runWithAdminPermissionScope<T>(scope: AdminPermissionScope | null | undefined, fn: () => T): T {
-  return scope ? store.run({ scope }, fn) : fn();
+export function runWithAdminPermissionScope<T>(scope: AdminPermissionScope | string | null | undefined, fn: () => T): T {
+  // 어드민 감사 6단계: 마켓·배달 범위(trade·delivery)는 권한 문맥을 만들지 않는다 — 안쪽 처리기는 원래 키(ads 등) 그대로
+  return scope === "community" ? store.run({ scope }, fn) : fn();
 }
 
 export function currentAdminPermissionScope(): AdminPermissionScope | null {

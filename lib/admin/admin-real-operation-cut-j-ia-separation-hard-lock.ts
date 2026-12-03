@@ -120,7 +120,17 @@ export const CUT_J_J_AMD_3_DELIVERY_TREE = [
   // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰 · 상품권 · 매장 노출 (← 프로모션)
   {
     key: "delivery-section-ad-promo",
-    children: ["store-coupon-control-center", "gift-certificates", "store-promo-control"],
+    // 어드민 감사 6단계 (§1-3 · §5-6): 배달 광고 범위판(공통 광고 부품 + lockedDomain="delivery")을 맨 앞에
+    children: [
+      "delivery-ads-ledger",
+      "delivery-ads-approvals",
+      "delivery-ads-placements",
+      "delivery-ads-products",
+      "delivery-ads-new",
+      "store-coupon-control-center",
+      "gift-certificates",
+      "store-promo-control",
+    ],
   },
   {
     key: "delivery-section-fees",
@@ -706,7 +716,7 @@ export const CUT_J_ADS_CONSOLE_REDIRECTED_PATHS = [
   "/admin/platform-promotion/banners",
   // 광고 설계 v4 7-18 · 7-19 (Owner 「권장안대로 승인」 2026-12-01): 충전 승인 하나 · 같은 값을 두 곳에서 고치던 옛 화면
   "/admin/point-charges",
-  "/admin/trade/point-charges",
+  // 마켓 충전 신청 = 마켓 › 포인트 범위판 (어드민 감사 6단계 G11 · 2026-12-03) — 넘김 없음 (`/admin/trade/point-charges` 는 메뉴 leaf)
   // 정보 공유 충전 신청 = 정보 공유 › 포인트 (공통) 범위판 (설계 v2 §5-2 · Owner 2026-12-02) — 넘김 없음
   "/admin/delivery-ads/cash-charges",
   "/admin/trade-ad-policies",

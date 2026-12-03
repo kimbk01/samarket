@@ -1,6 +1,6 @@
 /**
  * 범위판 쓰기 범위 검사 (정보 공유 어드민 5단계 D1 · 조치 API 밖 쓰기 경로) — 서버 공용.
- * 범위판(`/admin/community/**`) 화면이 쓰기 요청에 `scope`(몸통 또는 주소 `?scope=`)를 보내면,
+ * 범위판(`/admin/community/**` · 어드민 감사 6단계부터 `/admin/trade/ads|events/**` · `/admin/delivery/ads/**`) 화면이 쓰기 요청에 `scope`(몸통 또는 주소 `?scope=`)를 보내면,
  * 각 route 가 대상의 도메인을 서버에서 다시 읽어 범위 밖이면 403 `out_of_scope` 로 거부한다.
  * - 광고 수정 = 원장 한 건 행 도메인 · 광고 등록 = 자리(spot) 도메인
  * - 상품 = 상품 행의 domain 칸 (상위노출 `member_promotion_products` · 피드 배너 `feed_ad_products`)
@@ -11,7 +11,11 @@
 import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { ADS_CONSOLE_OUT_OF_SCOPE_ERROR, parseAdsConsoleActionScope } from "@/lib/admin/ads-console/action-scope";
+import {
+  ADS_CONSOLE_OUT_OF_SCOPE_ERROR,
+  ADS_SCOPE_POPUP_SURFACES,
+  parseAdsConsoleActionScope,
+} from "@/lib/admin/ads-console/action-scope";
 import type { AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { loadPlatformEventIdsForDomainScope } from "@/lib/platform-events/admin-event-domain-scope";
 
@@ -29,6 +33,15 @@ export function adsOutOfScopeResponse(): NextResponse {
   return NextResponse.json({ ok: false, error: ADS_CONSOLE_OUT_OF_SCOPE_ERROR }, { status: 403 });
 }
 
+/**
+ * 범위판 상품 쓰기 허용 (어드민 감사 6단계) — 정보 공유·마켓 = 그 도메인 피드 배너 상품(`feedDomain` = 상품 domain 칸) ·
+ * 배달 = 매장 팝업 상품(popup_package)·DIPICK 상품(delivery_package) — 둘 다 배달 광고에만 쓰는 상품.
+ */
+export function adsScopeAllowsProduct(scope: AdsConsoleLockedDomain, source: string, feedDomain: string | null): boolean {
+  if (scope === "delivery") return source === "popup_package" || source === "delivery_package";
+  return source === "feed" && feedDomain === scope;
+}
+
 /** 상품 행 domain 칸 읽기 — 못 읽으면 null (범위판은 null 을 범위 밖으로 본다) */
 export async function loadAdProductDomain(
   sb: SupabaseClient,
@@ -42,8 +55,11 @@ export async function loadAdProductDomain(
   return d || null;
 }
 
-/** 정보 공유 팝업 노출 위치 — 원장 분류(마이그레이션 20271202250100)와 같은 규칙 (GLOBAL 은 정보 공유 신호가 아니다) */
-const COMMUNITY_POPUP_SURFACES = new Set(["COMMUNITY", "MOIM"]);
+/**
+ * 이벤트 범위 신호가 있는 범위 — 이벤트 범위판이 있는 곳만 (정보 공유 · 마켓). 배달은 이벤트 범위판이 없어 신호 없음.
+ * 배너 = 어댑터 규칙(`eventBannerDomainOf`)의 도메인 · 팝업 = 범위별 노출 위치 표(`ADS_SCOPE_POPUP_SURFACES` · GLOBAL 섞이면 아님).
+ */
+const EVENT_SIGNAL_SCOPES: readonly AdsConsoleLockedDomain[] = ["community", "trade"];
 
 type EventDistRow = {
   channel?: string | null;
@@ -65,7 +81,8 @@ export async function platformEventStrictScopeSignal(
   scope: AdsConsoleLockedDomain,
   opts: { bannerAfter?: boolean } = {}
 ): Promise<boolean | null> {
-  if (scope !== "community") return false;
+  if (!EVENT_SIGNAL_SCOPES.includes(scope)) return false;
+  const scopeSurfaces = new Set(ADS_SCOPE_POPUP_SURFACES[scope]);
   const { data, error } = await sb
     .from("platform_promotion_distributions")
     .select("channel, enabled, channel_ref_type, channel_ref_id, config")
@@ -76,7 +93,7 @@ export async function platformEventStrictScopeSignal(
   const bannerOn =
     opts.bannerAfter !== undefined
       ? opts.bannerAfter
-      : rows.some((r) => r.channel === "banner" && r.enabled === true && eventBannerDomainOf(r.config) === "community");
+      : rows.some((r) => r.channel === "banner" && r.enabled === true && eventBannerDomainOf(r.config) === scope);
   if (bannerOn) return true;
   const popupIds = rows
     .filter((r) => r.channel === "popup" && r.enabled === true && r.channel_ref_type === "platform_popup_campaign" && r.channel_ref_id)
@@ -94,7 +111,7 @@ export async function platformEventStrictScopeSignal(
   }
   return popupIds.some((id) => {
     const list = byCampaign.get(id) ?? [];
-    return list.length > 0 && list.every((x) => COMMUNITY_POPUP_SURFACES.has(x));
+    return list.length > 0 && list.every((x) => scopeSurfaces.has(x));
   });
 }
 

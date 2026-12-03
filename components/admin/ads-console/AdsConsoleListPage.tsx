@@ -143,6 +143,18 @@ function versionPayload(row: { version?: { lifecycle: string; updatedAt: string 
  * `lockedDomain` = 범위판(정보 공유 작업 공간 `/admin/community/ads`) — 요청에 항상 `domain=<고정값>` · 도메인 거름 줄 숨김 ·
  * 「광고 등록」은 범위판 등록 화면으로. 없으면 공통 화면(`/admin/advertising/ads`) 동작 그대로.
  */
+/** 범위판 목록 제목·설명 = 그 서비스 메뉴 이름 (어드민 감사 6단계: 마켓·배달 추가 · 메뉴 이름 = 화면 제목) */
+const LOCKED_LIST_TITLE_KEY: Readonly<Record<AdsConsoleLockedDomain, MessageKey>> = {
+  community: "admin_menu_community_ads_list",
+  trade: "admin_menu_community_ads_list",
+  delivery: "admin_menu_delivery_ads_scope_list",
+};
+const LOCKED_LIST_DESC_KEY: Readonly<Record<AdsConsoleLockedDomain, MessageKey>> = {
+  community: "admin_info_share_ads_list_desc",
+  trade: "admin_ads_scope_list_desc_trade",
+  delivery: "admin_ads_scope_list_desc_delivery",
+};
+
 export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsoleLockedDomain } = {}) {
   const { t, language } = useI18n();
   const ko = language !== "en";
@@ -428,7 +440,7 @@ export function AdsConsoleListPage({ lockedDomain }: { lockedDomain?: AdsConsole
       <div className="flex flex-wrap items-start justify-between gap-3">
         {/* 범위판 제목·설명 = 정보 공유 메뉴 이름 「광고 목록」 (설계 v2 §5-5 · 운영 확인 12-02: 「전체 광고」로 나오던 결함) */}
         {lockedDomain ? (
-          <AdminPageHeader titleKey="admin_menu_community_ads_list" descriptionKey="admin_info_share_ads_list_desc" />
+          <AdminPageHeader titleKey={LOCKED_LIST_TITLE_KEY[lockedDomain]} descriptionKey={LOCKED_LIST_DESC_KEY[lockedDomain]} />
         ) : (
           <AdminPageHeader titleKey="ads_console_menu_all" descriptionKey="ads_console_list_desc" />
         )}

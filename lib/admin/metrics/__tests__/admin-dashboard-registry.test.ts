@@ -63,9 +63,11 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
     );
   });
 
-  it("광고 지표 링크 = 광고 운영 상태 탭 (?status=)", () => {
-    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("ads.live")!, HREF)).toBe("/admin/advertising?status=live");
-    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("ads.pending")!, HREF)).toBe("/admin/advertising?status=pending");
+  it("광고 지표 링크 = 전체 광고 목록 그 상태 (?status=) — 어드민 감사 6단계: 옛 거름 넘김 없이 바로", () => {
+    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("ads.live")!, HREF)).toBe("/admin/advertising/ads?status=live");
+    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("ads.pending")!, HREF)).toBe("/admin/advertising/ads?status=pending");
+    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("ads.incomplete")!, HREF)).toBe("/admin/advertising/ads?status=draft");
+    expect(ADMIN_METRIC_BY_ID.has("ads.waiting")).toBe(false);
   });
 
   it("처리 대기 합산 지표의 카테고리는 레지스트리에 있다", () => {
@@ -105,10 +107,11 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
     for (const t of ADMIN_DASHBOARD_TABS) {
       // support: 5 — queue.meeting_reports removed with the legacy meeting feature (Owner 2026-11-12); 6th tile = Owner decision
       // finance: 5 — 감사 3단계 DB2: 포인트 충전 2칸(입금확인대기·대기중)을 목록 기본 거름과 같은 「처리 대기」 1칸으로 합침; 6th tile = Owner decision
+      // ads_ops: 5 — 감사 6단계: 「노출 대기」 칸 삭제(광고 화면에 그 목록이 없음 — 노출 중에 합침, 숫자 = 목록 원칙); 6th tile = Owner decision
       const expected =
         t.id === "overview"
           ? ADMIN_DASHBOARD_OVERVIEW_METRIC_COUNT
-          : t.id === "support" || t.id === "finance"
+          : t.id === "support" || t.id === "finance" || t.id === "ads_ops"
             ? ADMIN_DASHBOARD_METRICS_PER_TAB - 1
             : ADMIN_DASHBOARD_METRICS_PER_TAB;
       expect(t.metricIds).toHaveLength(expected);

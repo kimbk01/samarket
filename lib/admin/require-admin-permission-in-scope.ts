@@ -33,11 +33,16 @@ export type AdminPermissionInScopeGate =
   | { ok: true; actor: AdminApiActor; sb: SupabaseClient; via: "key" | "community_scope" }
   | { ok: false; response: NextResponse };
 
+/**
+ * 범위 값 — 어드민 감사 6단계부터 광고 범위판 값(trade·delivery)도 그대로 넘긴다.
+ * `community` 키는 `community` 범위에서만 인정되고(`scopedPermissionVerdict`), 그 밖 범위는 원래 키 판정 그대로다.
+ */
 export type AdminPermissionScopeInput =
   | AdminPermissionScope
+  | string
   | null
   | undefined
-  | (() => Promise<AdminPermissionScope | null>);
+  | (() => Promise<AdminPermissionScope | string | null>);
 
 export async function requireAdminPermissionInScope(
   key: AdminPermissionKey,

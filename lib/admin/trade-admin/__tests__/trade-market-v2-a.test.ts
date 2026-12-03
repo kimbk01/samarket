@@ -288,12 +288,18 @@ describe("§5-2 — 마켓 메뉴 10묶음 16메뉴", () => {
       ["trade-section-chat", ["/admin/chats/trade"]],
       ["trade-section-moderation", ["/admin/trade/reports", "/admin/trade/restrictions", "/admin/trade/support?type=appeal"]],
       ["trade-section-members", ["/admin/trade/members"]],
-      ["trade-section-points", ["/admin/trade/points"]],
+      // 어드민 감사 6단계 (§1-3 · §5-6 G11): 광고·홍보 범위판 6 · 포인트 › 충전 신청 1
+      [
+        "trade-section-promotion",
+        ["/admin/trade/ads", "/admin/trade/ads/approvals", "/admin/trade/ads/placements", "/admin/trade/ads/products", "/admin/trade/ads/new", "/admin/trade/events"],
+      ],
+      ["trade-section-points", ["/admin/trade/points", "/admin/trade/point-charges"]],
       ["trade-section-support", ["/admin/trade/support"]],
       ["trade-section-settings", ["/admin/trade/settings", "/admin/trade/regions", "/admin/trade/showcase"]],
       ["trade-section-records", ["/admin/trade/audit"]],
     ]);
-    expect(tree.flatMap(([, paths]) => paths as string[])).toHaveLength(16);
+    // 16 + 어드민 감사 6단계 7 (광고·홍보 6 · 충전 신청 1) = 23
+    expect(tree.flatMap(([, paths]) => paths as string[])).toHaveLength(23);
     const ko = MESSAGES.ko as Record<string, string>;
     const label = (key: string) => ko[findAdminMenuByKey(adminMenu, key)!.titleKey!];
     expect(label("trade-section-goods")).toBe("거래 물품");

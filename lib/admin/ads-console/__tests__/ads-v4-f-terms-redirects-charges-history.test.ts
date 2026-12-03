@@ -85,10 +85,10 @@ describe("7-18 · 7-19 옛 주소 넘김 — 거름 값 유지", () => {
     );
   });
   // 정보 공유 `/admin/community/point-charges` 는 넘기지 않고 범위판으로 연다 (정보 공유 설계 v2 §5-2 · 2026-12-02)
-  it("포인트 충전 옛 주소 2곳 → 충전 승인 포인트 탭 하나", () => {
-    for (const r of ["/admin/point-charges", "/admin/trade/point-charges"] as const) {
-      expect(adsConsoleLegacyRedirectHref(r, {})).toBe("/admin/advertising/charges?charge=point");
-    }
+  it("포인트 충전 옛 주소 → 충전 승인 포인트 탭 하나 (마켓 충전은 6단계부터 범위판)", () => {
+    expect(adsConsoleLegacyRedirectHref("/admin/point-charges", {})).toBe("/admin/advertising/charges?charge=point");
+    // 어드민 감사 6단계 (2026-12-03 · §1-3): `/admin/trade/point-charges` 는 넘기지 않고 마켓 › 충전 신청 범위판(scope=trade)으로 연다
+    expect((ADS_CONSOLE_LEGACY_ROUTES as readonly string[]).includes("/admin/trade/point-charges")).toBe(false);
     expect(adsConsoleLegacyRedirectHref("/admin/point-charges", { status: "open" })).toBe("/admin/advertising/charges?charge=point");
     expect(adsConsoleLegacyRedirectHref("/admin/point-charges", { status: "rejected" })).toBe(
       "/admin/advertising/charges?charge=point&status=rejected"
