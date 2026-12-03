@@ -24,7 +24,8 @@ describe("들어온 워크스페이스 기억 · 별칭 진입점", () => {
     // 광고 어드민 통합 (2026-12-01): 팝업·내정보 배너 편집 상세는 광고 종류 — 원래 메뉴 = 광고·배너 › 전체 광고
     expect(ws("/admin/platform-popup/abc")).toBe("ads");
     expect(ws("/admin/my/banners/xyz/edit")).toBe("ads");
-    expect(ws("/admin/platform-events")).toBe("promotion");
+    // 어드민 감사 4단계 (2026-12-03): 이벤트 = 광고·이벤트
+    expect(ws("/admin/platform-events")).toBe("ads");
     expect(ws("/admin/notifications")).toBe("notifications");
     expect(ws("/admin/store-reviews")).toBe("delivery");
     expect(ws("/admin/reviews")).toBe("trade");

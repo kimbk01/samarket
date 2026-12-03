@@ -9,20 +9,19 @@ import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
 
 const ROOT = path.resolve(__dirname, "../../..");
 
-/** CUT J — Domain / Common Operation IA */
+/** CUT J — Domain / Common Operation IA · 어드민 감사 4단계 §1-2: DIBAY 공통 7 → 서비스 4 (프로모션 탭 삭제) */
 const WORKSPACE_KEYS = [
   "dashboard",
   "members",
+  "finance",
+  "ads",
+  "support",
+  "notifications",
+  "system",
   "delivery",
   "trade",
   "community",
   "messenger",
-  "finance",
-  "ads",
-  "promotion",
-  "support",
-  "notifications",
-  "system",
 ] as const;
 
 const REDIRECT_ONLY_PATHS = [
@@ -87,7 +86,8 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
       "/admin/delivery-ads/inventory#placement-map"
     );
     expect(adminMenu.some((w) => w.key === "ads")).toBe(true);
-    expect(adminMenu.some((w) => w.key === "promotion")).toBe(true);
+    // 어드민 감사 4단계: 「프로모션」 탭 삭제 (이벤트·앱 진입 → 광고·이벤트)
+    expect(adminMenu.some((w) => w.key === "promotion")).toBe(false);
     expect(findAdminMenuByKey(adminMenu, "growth")).toBeUndefined();
   });
 
@@ -97,8 +97,9 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
     );
     const notifications = findAdminMenuByKey(adminMenu, "notifications");
     expect(notifications?.children?.some((c) => c.key === "settings-notifications")).toBe(true);
-    // J-AMD-5: app-config section dissolved; settings leaves are flat under system.
+    // J-AMD-5: app-config section dissolved · 어드민 감사 4단계: 시스템 › 앱 설정(`system-section-app-settings`) 묶음
     expect(findAdminMenuByKey(adminMenu, "app-config")).toBeUndefined();
+    expect(findAdminMenuByKey(adminMenu, "system-section-app-settings")?.children?.map((c) => c.key)).toContain("settings-general");
     const system = findAdminMenuByKey(adminMenu, "system");
     expect(system?.children?.some((c) => c.key === "settings-notifications")).toBe(false);
   });
@@ -150,6 +151,8 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
       "delivery-section-stores",
       "delivery-orders",
       "delivery-section-field",
+      // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰·상품권·매장 노출 (← 프로모션)
+      "delivery-section-ad-promo",
       "delivery-section-fees",
       // 감사 v2 (Owner 2026-12-01 「원래 메뉴 한 곳만」): 「혜택·프로모션」(이벤트·광고 별칭만) 묶음 삭제
       "delivery-section-home-layout",

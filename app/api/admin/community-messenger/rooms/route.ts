@@ -42,10 +42,11 @@ export async function GET(req: NextRequest) {
         const limit = normalizeAdminListPageSize(sp.get("limit"));
         const { offset } = parseAdminListPage(sp);
         const page = await listAdminChatRoomsPaged(query, limit, { offset });
-        return NextResponse.json({ ok: true, rooms: page.rows, total: page.total ?? 0, limit, offset });
+        // 어드민 감사 4단계 재감사: 검색 후보가 상한에 걸리면 partial — 화면에 「결과 일부」
+        return NextResponse.json({ ok: true, rooms: page.rows, total: page.total ?? 0, limit, offset, partial: page.partial === true });
       }
       const page = await listAdminChatRoomsPaged(query, clampAdminChatListLimit(sp.get("limit")));
-      return NextResponse.json({ ok: true, rooms: page.rows, nextCursor: page.nextCursor });
+      return NextResponse.json({ ok: true, rooms: page.rows, nextCursor: page.nextCursor, partial: page.partial === true });
     } catch (e) {
       const message = e instanceof Error ? e.message : "list_failed";
       return NextResponse.json({ ok: false, error: message }, { status: 500 });

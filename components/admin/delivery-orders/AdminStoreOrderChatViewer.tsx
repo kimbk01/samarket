@@ -67,7 +67,7 @@ export function AdminStoreOrderChatViewer({ orderId }: { orderId: string }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
   const searchParams = useSearchParams();
-  const backHref = readAdminReturnToFromSearch(searchParams) ?? "/admin/order-chats";
+  const backHref = readAdminReturnToFromSearch(searchParams) ?? "/admin/chats?type=store_order";
   const [chat, setChat] = useState<AdminStoreOrderChatView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<{ code: string; status?: number } | null>(null);

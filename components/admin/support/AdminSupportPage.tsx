@@ -16,7 +16,6 @@ import {
   type SupportMessageRow,
 } from "@/lib/support/support-case-types";
 import type { SupportCaseAdminDisplayRow } from "@/lib/support/support-case-service";
-import { AdminSupportStoreInquiriesPanel } from "@/components/admin/support/AdminSupportStoreInquiriesPanel";
 import { SUPPORT_CATEGORY_GROUPS } from "@/lib/support/support-category-groups";
 import {
   supportAdminStatusLabel,
@@ -93,9 +92,9 @@ const SUPPORT_LIST_EXTRAS = [
   "reference_id",
   "store_id",
   "filter",
-  // G-07 · G-08 (감사 2026-10-30): 이의신청만(`type=appeal`) · 매장 문의 조회 보기(`view=store_inquiries`)
+  // G-07 (감사 2026-10-30): 이의신청만(`type=appeal`).
+  // 어드민 감사 4단계 NS10 (2026-12-03): 매장 문의 사본 보기(G-08) 삭제 — 옛 주소는 서버(app/admin/support/page.tsx)에서 배달·매장 › 매장 문의로 넘긴다.
   "type",
-  "view",
 ] as const;
 type SupportListExtra = (typeof SUPPORT_LIST_EXTRAS)[number];
 
@@ -248,8 +247,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
   const group = ex.group || "ALL";
   /** 이의신청만 (`type=appeal`) — 분야 미선택이면 전 도메인(거래·커뮤니티) 이의신청 (G-07). */
   const appealOnly = ex.type.trim().toLowerCase() === "appeal";
-  /** 매장 문의 조회 보기 (`view=store_inquiries`) — 고객지원 상담과 다른 원장, 조회 전용 (G-08). */
-  const storeInquiriesView = ex.view === "store_inquiries";
   const staleOnly = ex.stale === "1";
   /** The query actually sent (주소 `search`); typing settles 300ms first, button/Enter apply at once. */
   const appliedSearch = ex.search;
@@ -269,7 +266,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       store_id: scope.storeId ?? "",
       filter: "",
       type: appealOnly ? "appeal" : "",
-      view: storeInquiriesView ? "store_inquiries" : "",
     };
     lq.patch({ ...(pageOnly ?? {}), extras: { ...current, ...patch } });
   };
@@ -279,7 +275,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
   const setAssignee = (v: Assignee) => writeSupportQuery({ assignee: v });
   const setStaleOnly = (v: boolean) => writeSupportQuery({ stale: v ? "1" : "" });
   const setAppealOnly = (v: boolean) => writeSupportQuery({ type: v ? "appeal" : "" });
-  const setStoreInquiriesView = (v: boolean) => writeSupportQuery({ view: v ? "store_inquiries" : "" });
   const setAppliedSearch = (v: string) => {
     if (v.trim() !== appliedSearch) writeSupportQuery({ search: v.trim() });
   };
@@ -848,19 +843,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         </div>
       </div>
 
-      {/* G-08 — 보기 전환: 고객지원 상담(support_cases) | 매장 문의(store_inquiries, 조회 전용). 원장을 합치지 않는다. */}
-      <div className="flex flex-wrap items-center gap-1" role="group" data-admin-support-view={storeInquiriesView ? "store_inquiries" : "cases"}>
-        <AdminChipButton selected={!storeInquiriesView} onClick={() => setStoreInquiriesView(false)}>
-          {t("admin_support_support_cases")}
-        </AdminChipButton>
-        <AdminChipButton selected={storeInquiriesView} onClick={() => setStoreInquiriesView(true)}>
-          {t("admin_support_store_inquiries_view_only")}
-        </AdminChipButton>
-      </div>
-
-      {storeInquiriesView ? (
-        <AdminSupportStoreInquiriesPanel ko={ko} />
-      ) : (
       <>
       <div data-admin-support-tab={tab}>
         <AdminTabs
@@ -1528,7 +1510,6 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
         ) : null}
       </div>
       </>
-      )}
     </div>
   );
 }

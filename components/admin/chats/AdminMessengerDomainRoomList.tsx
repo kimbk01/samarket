@@ -36,12 +36,10 @@ import {
   type AdminChatRoomTypeFilter,
 } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
 import { adminChatRoomDetailHref, adminUserDetailHref } from "@/lib/admin/chat-admin/admin-chat-links";
-import {
-  adminStoreOrderChatHref,
-  adminStoreOrderDetailHref,
-  deriveAdminCmRoomDomainRef,
-} from "@/lib/admin-community-messenger/room-domain-links";
+import { adminStoreOrderChatHref, adminStoreOrderDetailHref } from "@/lib/admin-community-messenger/room-domain-links";
 import { adminChatLabel } from "@/lib/admin/status-labels/chat-status-labels";
+import { ADMIN_STORE_ORDER_STATUS_LABEL_KEYS } from "@/lib/admin/store-orders/admin-store-order-status-labels";
+import type { StoreOrderStatus } from "@/lib/stores/order-status-transitions";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminTechId, formatAdminShortId, formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
 
@@ -61,7 +59,8 @@ const TITLE_KEY_BY_TYPE: Record<AdminChatRoomTypeFilter, MessageKey> = {
   general_direct: "admin_menu_chat_rooms_general",
   group: "admin_menu_chat_rooms_group",
   trade: "admin_menu_chat_rooms_trade",
-  store_order: "admin_menu_chat_rooms_store_order",
+  // 어드민 감사 4단계 G9: 배달 주문 거름 = 배달·매장 › 주문 › 주문 채팅 메뉴 화면 (제목 = 그 메뉴명)
+  store_order: "admin_menu_order_chats",
 };
 
 export const ADMIN_TRADE_LEGACY_LIST_PATH = "/admin/chats/trade-legacy";
@@ -73,7 +72,7 @@ type Props = {
 type LoadState =
   | { kind: "loading" }
   | { kind: "error"; code: string; httpStatus?: number }
-  | { kind: "ready"; rows: AdminChatRoomListRow[]; total: number };
+  | { kind: "ready"; rows: AdminChatRoomListRow[]; total: number; partial: boolean };
 
 const INPUT = "h-10 rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 text-[16px] text-sam-fg";
 const FILTER_LABEL = "flex flex-col gap-1 text-[12px] font-medium text-sam-muted";
@@ -118,6 +117,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
         const json = (await res.json().catch(() => null)) as {
           ok?: boolean;
           rooms?: AdminChatRoomListRow[];
+          partial?: boolean;
           total?: number;
           error?: string;
         } | null;
@@ -130,6 +130,7 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
           kind: "ready" as const,
           rows: Array.isArray(json.rooms) ? json.rooms : [],
           total: typeof json.total === "number" ? json.total : 0,
+          partial: json.partial === true,
         };
         setState(ready);
         setLastReady(ready);
@@ -207,6 +208,11 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
   }, [effectiveType]);
   const titleKey = TITLE_KEY_BY_TYPE[effectiveType];
   const showDomainBadge = effectiveType === "all";
+  /** 재감사 4: 주문 상태 = 기존 주문 상태 문구 키 (옛 주문 채팅 목록과 같은 표) */
+  const orderStatusLabel = (st: string) => {
+    const key = ADMIN_STORE_ORDER_STATUS_LABEL_KEYS[st as StoreOrderStatus];
+    return key ? t(key) : t("admin_delivery_orders_unknown_status");
+  };
 
   return (
     <div
@@ -352,6 +358,13 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
         </p>
       ) : null}
 
+      {view?.partial ? (
+        // 재감사 5: 검색 후보가 상한에 걸리면 숨기지 않고 「결과 일부」로 알린다
+        <p className="sam-text-helper text-sam-warning" data-admin-chat-rooms-partial>
+          {t("admin_chat_rooms_search_partial")}
+        </p>
+      ) : null}
+
       {state.kind === "error" ? (
         <AdminErrorState
           ko={ko}
@@ -395,12 +408,9 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                 const domain = adminChatLabel("chat_domain", room.chatDomain, ko);
                 const msgType = room.lastMessageType ? adminChatLabel("message_type", room.lastMessageType, ko) : null;
                 // 주문-6 (DIPICK 감사 v2): 배달 주문 방 = 주문 채팅 보기(`/admin/stores/orders/{id}/chat`) + 주문 상세. 다른 방은 그대로.
+                // 어드민 감사 4단계 G9: 서버가 주문으로 연결한 방(옛 direct 주문 방 포함 — chat_domain 이 store_order 가 아닐 수 있음).
                 const storeOrderId =
-                  deriveAdminCmRoomDomainRef({ chatDomain: room.chatDomain, roomType: room.roomType }).domain === "store_order" &&
-                  room.linked?.kind === "store_order" &&
-                  room.linked.orderId
-                    ? room.linked.orderId
-                    : null;
+                  room.linked?.kind === "store_order" && room.linked.orderId ? room.linked.orderId : null;
                 const roomHref = storeOrderId
                   ? adminStoreOrderChatHref(storeOrderId, returnTo)
                   : adminChatRoomDetailHref(room.id, returnTo);
@@ -428,6 +438,11 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                         <span className="text-sam-fg">
                           {room.linked.orderNo || formatAdminShortId(room.linked.orderId)}
                           {room.linked.storeName ? <span className="text-sam-muted"> · {room.linked.storeName}</span> : null}
+                          {/* 재감사 4: 주문 상태 (기존 주문 상태 문구 키) */}
+                          <span className="text-sam-muted" data-admin-chat-room-order-status={room.linked.orderStatus || "-"}>
+                            {" · "}
+                            {orderStatusLabel(room.linked.orderStatus)}
+                          </span>
                           {storeOrderId ? (
                             <>
                               {" · "}
@@ -466,7 +481,14 @@ export function AdminMessengerDomainRoomList({ mode }: Props) {
                       </div>
                     </td>
                     <td className="px-3 py-2.5 align-top">
-                      <div className="text-sam-muted">{msgType ? msgType.label : "—"}</div>
+                      {/* 재감사 4: 주문 방은 마지막 메시지 내용 (서버가 주문 연결 방만 준다 — 그 밖의 방은 종류만) */}
+                      {room.lastMessage ? (
+                        <div className="line-clamp-2 break-all text-sam-fg" data-admin-chat-room-last-message>
+                          {room.lastMessage}
+                        </div>
+                      ) : (
+                        <div className="text-sam-muted">{msgType ? msgType.label : "—"}</div>
+                      )}
                       <div className="mt-0.5 sam-text-xxs text-sam-muted">
                         {room.lastMessageAt ? formatAdminDateTime(room.lastMessageAt, language) : "—"}
                       </div>

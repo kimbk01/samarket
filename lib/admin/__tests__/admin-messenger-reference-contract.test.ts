@@ -11,8 +11,10 @@ const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
  * (no ownership move, no `?from=messenger` duplicate leaves, no developer REFERENCE banners).
  */
 describe("Admin Messenger reference presentation contract (J-AMD-4)", () => {
-  it("Chat Order leaf points at 전체채팅 type filter; trade chats live only under 마켓 › 거래 채팅방 (마켓 v2 M-1)", () => {
-    const order = findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger");
+  it("Order chats = 배달·매장 › 주문 채팅 한 곳 (어드민 감사 4단계 G9); trade chats live only under 마켓 › 거래 채팅방 (마켓 v2 M-1)", () => {
+    // 어드민 감사 4단계 G9 (2026-12-03): 메신저 「배달 주문」 유형 메뉴 삭제 — 같은 주소의 원래 메뉴 = 배달·매장 › 주문 › 주문 채팅
+    expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")).toBeUndefined();
+    const order = findAdminMenuByKey(adminMenu, "delivery-order-chats");
     expect(order?.path).toBe("/admin/chats?type=store_order");
     expect(order?.matchPaths).toContain("/admin/order-chats?from=messenger");
     // 마켓 재감사 v2 M-1 (2026-12-02): 메신저 「마켓」 중복 메뉴 삭제 — 옛 주소는 마켓 「거래 채팅방」 matchPaths
@@ -34,11 +36,11 @@ describe("Admin Messenger reference presentation contract (J-AMD-4)", () => {
     expect(page).not.toContain("Trade OPS identity");
   });
 
-  it("Order chats hub drops the REFERENCE banner but keeps Delivery authority foot copy", () => {
+  it("옛 주문 채팅 허브는 주문 채팅 목록 하나로 이동 (어드민 감사 4단계 G9)", () => {
     const hub = read("app/admin/order-chats/page.tsx");
     expect(hub).not.toContain("admin-messenger-order-reference-banner");
-    expect(hub).toContain("admin_order_chats_foot_authority");
-    expect(hub).not.toMatch(/community_messenger_\*로 통합/);
+    expect(hub).toContain('adminMenuLegacyRedirectTarget("/admin/order-chats")');
+    expect(hub).toContain("redirect(");
   });
 
   it("Order chat CTA label is not Messenger-ownership wording", () => {

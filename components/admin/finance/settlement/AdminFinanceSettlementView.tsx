@@ -8,7 +8,6 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs, adminTabPanelId, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { financeArchiveHref } from "@/lib/finance/routes";
-import type { ArchiveBackupItem } from "@/lib/finance/archive/archive-backup";
 import {
   SETTLEMENT_DEFAULT_UNIT,
   SETTLEMENT_QUEUE_ITEMS,
@@ -48,8 +47,7 @@ import { SettlementActionsPanel } from "@/components/admin/finance/settlement/Se
 
 const TAB_IDS = ["member", "store", "queue", "actions"] as const;
 type TabId = (typeof TAB_IDS)[number];
-/** 보관 기록 탭 = 압축 보관함 화면(/admin/finance/archive)으로 이동 */
-const ARCHIVE_TAB = "archive";
+// 어드민 감사 4단계 (§1-3 · 2026-12-03): 「보관 기록」 탭은 시스템 › 자료 › 보관 기록 메뉴로 이동 (주소 /admin/finance/archive 그대로).
 const TABS_ID_BASE = "admin-finance-settlement";
 
 /** 예전 처리 대기 링크(`/admin/finance#action-required` 등)는 처리 대기 탭으로 연다 */
@@ -60,8 +58,8 @@ type SummaryRoot = { member: MemberLedgerPage; store: StoreLedgerPage; queue: Se
 /**
  * 결제·정산 한 화면 (/admin/finance) — 시안 docs/audit/admin-finance-settlement-mockup-2026-12-01.html
  * 위: [운영 현재 | 삭제 전 보관 기록] · 기간(필리핀 날짜) · [이번 달 | 지난달 | 전체] · [실제 | 시험 포함] ·
- *     요약 띠(회원 | 매장) · 탭 [회원] [매장] [처리 대기] [관리자 조치] [보관 기록].
- * 「삭제 전 보관 기록」 = 같은 화면을 보관 기록 압축본으로 다시 계산(주소 src=archive, 최고관리자만). 「보관 기록」 탭 = 압축 보관함 화면(/admin/finance/archive).
+ *     요약 띠(회원 | 매장) · 탭 [회원] [매장] [처리 대기] [관리자 조치].
+ * 「삭제 전 보관 기록」 = 같은 화면을 보관 기록 압축본으로 다시 계산(주소 src=archive, 최고관리자만). 압축 보관함 화면(/admin/finance/archive) = 시스템 › 자료.
  * 주소: tab · from · to · unit(기본 월) · test · member · store (뒤로 가기로 목록 복귀).
  */
 export function AdminFinanceSettlementView() {
@@ -108,21 +106,6 @@ export function AdminFinanceSettlementView() {
   const [canArchive, setCanArchive] = useState(false);
   const summaryCanArchive = summary.data ? summary.data.can_archive === true : null;
   if (summaryCanArchive != null && summaryCanArchive !== canArchive) setCanArchive(summaryCanArchive);
-  const [archiveCount, setArchiveCount] = useState<number | null>(null);
-  useEffect(() => {
-    if (!canArchive) return;
-    let alive = true;
-    // 보관 기록 표 수 — 최고관리자에게만 읽는다
-    void fetch("/api/admin/finance/archive", { credentials: "include", cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j: { ok?: boolean; items?: ArchiveBackupItem[] } | null) => {
-        if (alive && j?.ok && Array.isArray(j.items)) setArchiveCount(j.items.length);
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, [canArchive]);
 
   const setPreset = (p: SettlementPreset) => {
     const r = settlementPresetRange(p);
@@ -158,7 +141,6 @@ export function AdminFinanceSettlementView() {
       label: t("admin_fin_settle_tab_actions"),
       count: actions.data ? actions.data.groups.reduce((a, g) => a + num(g.count), 0) : null,
     },
-    { id: ARCHIVE_TAB, label: t("admin_fin_settle_tab_archive"), count: archiveCount },
   ];
 
   const period = periodText(from, to, t("admin_fin_settle_period_all"));
@@ -354,7 +336,7 @@ export function AdminFinanceSettlementView() {
         value={tab}
         syncUrl={false}
         idBase={TABS_ID_BASE}
-        onChange={(id) => (id === ARCHIVE_TAB ? goArchive() : goTab(id as TabId))}
+        onChange={(id) => goTab(id as TabId)}
       />
 
       <div id={adminTabPanelId(TABS_ID_BASE, tab)} role="tabpanel" className="min-w-0">

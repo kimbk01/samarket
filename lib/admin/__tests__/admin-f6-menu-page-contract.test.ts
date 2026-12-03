@@ -82,8 +82,7 @@ const DOMAIN_WORKSPACES = new Set(["dashboard", "delivery", "trade", "community"
 
 /** leaf key → 제목을 그리는 파일. 파일 안에서 메뉴 titleKey 를 제목으로 넘긴다. */
 const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
-  // 플랫폼 운영 › 프로모션 「기획 프로모션」 (배달 메뉴에서 옮김 · 2026-12-01)
-  "store-promo-control": "components/admin/stores/AdminStoreDiscoveryControlPage.tsx",
+  // 어드민 감사 4단계 (2026-12-03): 쿠폰·상품권·매장 노출은 배달·매장 › 광고·홍보 (도메인 작업 공간 — 이 계약 대상 아님)
   // 회원·권한
   users: "components/admin/users/AdminUserListPage.tsx",
   "users-phone-verification": "components/admin/users/AdminPhoneVerificationOpsPage.tsx",
@@ -121,13 +120,13 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "ads-console-payments": "components/admin/ads-console/payments/AdsConsolePaymentsView.tsx",
   "ads-authority-charge-inquiry": "components/admin/ads-console/charges/AdsConsoleChargesView.tsx",
   "ads-authority-history": "components/admin/ads-console/history/AdsConsoleHistoryView.tsx",
-  // 앱 진입 (OS 시작 화면 · 한눈에 보기) — 2026-12-01 플랫폼 운영으로 옮김
+  // 앱 진입 (OS 시작 화면 · 한눈에 보기) — 2026-12-01 플랫폼 운영으로 옮김 · 어드민 감사 4단계: 광고·이벤트 › 앱 진입
   "ads-entry-overview": "components/admin/app-entry/AdminAppEntryOverviewPage.tsx",
   "ads-startup-os": "components/admin/settings/OsLaunchAdminPage.tsx",
-  // 플랫폼 운영
-  "promotion-home": "components/admin/platform-promotion/AdminPromotionLandingClient.tsx",
+  // 광고·이벤트 › 이벤트 (어드민 감사 4단계: 플랫폼 운영 탭 삭제 · 프로모션 홈은 광고·이벤트 첫 화면으로 이동)
   "promotion-events": "components/admin/platform-events/AdminPlatformEventsListClient.tsx",
   "promotion-owner-requests": "components/admin/platform-events/AdminPlatformEventOwnerRequestQueueClient.tsx",
+  // 시스템 › 앱 설정 · 앱 콘텐츠 (어드민 감사 4단계: 플랫폼 운영에서 옮김)
   "menu-main-bottom-nav": "components/admin/menus/AdminMainBottomNavPage.tsx",
   "menu-home-layout": "components/admin/home/AdminHomeLayoutPage.tsx",
   "cp-notice": "components/admin/app/AdminAppNoticesPage.tsx",
@@ -137,8 +136,8 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "cp-support-center": "components/admin/support/AdminSupportPage.tsx",
   "cp-support-archive": "components/admin/support/AdminSupportArchivePage.tsx",
   "cp-support-categories": "components/admin/support/AdminSupportCategoriesPage.tsx",
+  // 알림 (받은 알림 = 어드민 감사 4단계: 고객지원에서 옮김)
   "admin-inbox": "components/admin/inbox/AdminInboxPageClient.tsx",
-  // 알림
   "cp-notification-engine": "components/admin/notifications/AdminNotificationCampaignsPage.tsx",
   "notifications-history": "components/admin/notifications/history/AdminNotificationHistoryPage.tsx",
   "notifications-auto": "components/admin/notifications/auto/AdminNotificationAutoStatusPage.tsx",
@@ -151,19 +150,18 @@ const TITLE_SOURCE_BY_LEAF: Readonly<Record<string, string>> = {
   "settings-auth": "components/admin/settings/AuthLoginSettingsForm.tsx",
   "system-prelaunch-reset": "components/admin/system/AdminDataResetPage.tsx",
   "app-meta": "components/admin/app/AdminAppMetaPage.tsx",
+  // 어드민 감사 4단계: 시스템 › 자료 › 보관 기록 (← 재무 탭) · 시스템 › 출시 점검 (← 배달·매장)
+  "system-data-archive": "app/admin/finance/archive/page.tsx",
+  "delivery-release-gate": "components/admin/system/AdminDeliveryReleaseGatePage.tsx",
 };
 
 /** 제목이 메뉴 라벨과 의도적으로 다르거나 이 계약으로 검사하지 않는 leaf — 사유 필수. */
 const TITLE_EXCEPTIONS: Readonly<Record<string, string>> = {
-  // 광고 어드민 통합 (2026-12-01 · 설계 v3 §4): 배달 메뉴에 있던 광고 아닌 화면을 플랫폼 운영 한 곳으로 옮김 — 화면 제목은 기존 배달 화면 문구 그대로
-  "store-coupon-control-center": "배달 「쿠폰 운영」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
-  "gift-certificates": "배달 「상품권」 화면을 플랫폼 운영으로 옮김 (2026-12-01) — 제목은 기존 화면 문구 유지",
   "store-point-ledger-admin": "`?wallet=COIN` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   "finance-cash": "`?wallet=CASH` 쿼리 변형 — 「전체 거래」 화면을 공유하며 제목은 기준 leaf 라벨",
   // Admin IA R1 (2026-10-30 Owner 권장안 승인)
   "member-benefits": "메뉴 밖이던 기존 화면을 노출만 함 (J-6) — 화면 제목은 기존 「회원 혜택」 문구 유지",
   "cp-support-appeals": "`?type=appeal` 보기 — 「고객지원 관제」 화면을 공유하며 제목은 기준 leaf(cp-support-center) 라벨",
-  "cp-support-store-inquiries": "`?view=store_inquiries` 보기 — 「고객지원 관제」 화면을 공유하며 제목은 기준 leaf(cp-support-center) 라벨",
 };
 
 function escapeRe(s: string): string {

@@ -14,16 +14,32 @@ import type { MessageKey } from "@/lib/i18n/messages";
 export type AdminWorkspaceId =
   | "dashboard"
   | "members"
+  | "finance"
+  | "ads"
+  | "support"
+  | "notifications"
+  | "system"
   | "delivery"
   | "trade"
   | "community"
-  | "messenger"
-  | "finance"
-  | "ads"
-  | "promotion"
-  | "support"
-  | "notifications"
-  | "system";
+  | "messenger";
+
+/** 상단 탭 묶음 (어드민 감사 4단계 §1-1·§1-2): DIBAY 전체를 보는 공통 탭 | 그 서비스만으로 운영이 끝나는 서비스 탭 */
+export type AdminWorkspaceGroup = "common" | "service";
+
+export const ADMIN_WORKSPACE_GROUP_BY_ID: Readonly<Record<AdminWorkspaceId, AdminWorkspaceGroup>> = {
+  dashboard: "common",
+  members: "common",
+  finance: "common",
+  ads: "common",
+  support: "common",
+  notifications: "common",
+  system: "common",
+  delivery: "service",
+  trade: "service",
+  community: "service",
+  messenger: "service",
+};
 
 export type AdminWorkspaceDescriptor = {
   id: AdminWorkspaceId;
@@ -31,7 +47,13 @@ export type AdminWorkspaceDescriptor = {
   titleKey: MessageKey;
   rootPath: string;
   item: AdminMenuItem;
+  /** 탭 막대 묶음 — 묶음이 바뀌는 자리에 구분선·묶음 이름 */
+  group: AdminWorkspaceGroup;
 };
+
+function workspaceGroupOf(id: string): AdminWorkspaceGroup {
+  return ADMIN_WORKSPACE_GROUP_BY_ID[id as AdminWorkspaceId] ?? "common";
+}
 
 type AdminPathParts = {
   pathname: string;
@@ -168,6 +190,7 @@ export function listAdminWorkspaces(
     titleKey: (item.titleKey ?? `admin_menu_${item.key.replace(/-/g, "_")}`) as MessageKey,
     rootPath: resolveWorkspaceRootPath(item),
     item,
+    group: workspaceGroupOf(item.key),
   }));
 }
 
@@ -202,8 +225,9 @@ function bestWorkspaceMatch(
 
 /**
  * 현재 경로의 워크스페이스.
- * - `preferredId`(들어온 워크스페이스 기억, 재감사 E-8): 그 워크스페이스 메뉴에 현재 경로가 걸리면(쿼리 무시 포함) 그대로 유지 —
- *   별칭 진입점으로 들어온 뒤 상세·편집·페이지 이동에도 워크스페이스가 바뀌지 않는다.
+ * - `preferredId`(들어온 워크스페이스 기억, 재감사 E-8): 그 워크스페이스 메뉴에 현재 경로가 걸리고(쿼리 무시 포함)
+ *   다른 워크스페이스 메뉴가 더 정확히 맞지 않으면 그대로 유지 — 상세·편집·페이지 이동에도 워크스페이스가 바뀌지 않는다
+ *   (어드민 감사 4단계 재감사: 더 정확한 원래 메뉴가 있으면 그쪽).
  * - 그 외: 가장 긴 일치. 같은 점수면 원래 메뉴(별칭 아님)가 이긴다 → 주소를 직접 열면 원래 워크스페이스.
  */
 export function resolveActiveWorkspace(
@@ -214,15 +238,6 @@ export function resolveActiveWorkspace(
 ): AdminWorkspaceDescriptor {
   const workspaces = listAdminWorkspaces(role, menu);
   const current = normalizeMenuPath(pathname);
-
-  if (preferredId && preferredId !== "dashboard") {
-    const preferred = workspaces.find((w) => w.id === preferredId);
-    if (preferred) {
-      const strict = bestWorkspaceMatch(preferred.item, current);
-      const loose = strict.score >= 0 ? strict : bestWorkspaceMatch(preferred.item, current, { ignoreQuery: true });
-      if (loose.score >= 0) return preferred;
-    }
-  }
 
   let best: AdminWorkspaceDescriptor | null = null;
   let bestScore = -1;
@@ -237,6 +252,18 @@ export function resolveActiveWorkspace(
     }
   }
 
+  if (preferredId && preferredId !== "dashboard") {
+    const preferred = workspaces.find((w) => w.id === preferredId);
+    if (preferred) {
+      const strict = bestWorkspaceMatch(preferred.item, current);
+      const loose = strict.score >= 0 ? strict : bestWorkspaceMatch(preferred.item, current, { ignoreQuery: true });
+      // 어드민 감사 4단계 재감사 (2026-12-03): 기억한 워크스페이스는 다른 워크스페이스 메뉴가 더 정확히 맞지 않을 때만 유지한다.
+      // 예: telRING 대시보드 「배달 주문」 칸 → `/admin/chats?type=store_order` = 배달·매장 › 주문 채팅(쿼리까지 일치)이
+      // telRING 「전체」(`/admin/chats`)보다 정확하므로 배달·매장. 방 상세처럼 점수가 같으면 들어온 워크스페이스 유지.
+      if (loose.score >= 0 && loose.score >= bestScore) return preferred;
+    }
+  }
+
   if (best) return best;
   return (
     workspaces.find((w) => w.id === "dashboard") ??
@@ -246,6 +273,7 @@ export function resolveActiveWorkspace(
       titleKey: "admin_menu_home" as MessageKey,
       rootPath: "/admin",
       item: menu[0]!,
+      group: "common",
     }
   );
 }

@@ -296,6 +296,7 @@ describe("header standard — title = menu name", () => {
     const logs = read("components/admin/store-orders/AdminOrderAuditLogsScreen.tsx");
     expect(logs).toContain('titleKey="admin_menu_delivery_logs"');
     expect(logs).not.toContain("<h1");
-    expect(read("app/admin/order-chats/page.tsx")).toContain('titleKey="admin_menu_order_chats"');
+    // 어드민 감사 4단계 G9: 옛 주문 채팅 목록은 채팅방 목록 배달 주문 거름으로 이동 (제목 = 채팅방 목록 유형 제목)
+    expect(read("app/admin/order-chats/page.tsx")).toContain('adminMenuLegacyRedirectTarget("/admin/order-chats")');
   });
 });

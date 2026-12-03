@@ -3,6 +3,8 @@
  * 화면 전용 컴포넌트(공용 ui·lib 제외) 전부에서 표준 위반 0건을 강제한다.
  * PR-2 = 공통 워크스페이스 6개(회원·고객지원·알림·결제·광고·플랫폼 운영) · PR-3 = 도메인 4개(배달·매장 · 거래 · 커뮤니티 · 채팅) + 시스템.
  * 플랫폼 감사 v3 §7 (2026-12-02): 추천 6개·MY 섹션·MY 서비스 화면은 코드 삭제 · FAQ 메뉴 정의 삭제.
+ * 어드민 감사 4단계 (2026-12-03): 「플랫폼 운영」 탭 삭제 — 그 화면은 광고·이벤트(이벤트·앱 진입·옛 광고 목록 이동 화면)와
+ * 시스템(하단 탭·홈 구성·공지·약관·사업자 정보)으로, 받은 알림은 알림으로, 보관 기록은 시스템으로 묶는다 (검사 대상 화면은 그대로 + 보관 기록).
  */
 
 export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[]>> = {
@@ -20,10 +22,16 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/support",
     "/admin/support/archive",
     "/admin/support/categories",
-    "/admin/inbox",
     "/admin/order-notifications",
   ],
-  notifications: ["/admin/notifications", "/admin/notifications/history", "/admin/notifications/auto", "/admin/notifications/sounds", "/admin/push-devices"],
+  notifications: [
+    "/admin/inbox",
+    "/admin/notifications",
+    "/admin/notifications/history",
+    "/admin/notifications/auto",
+    "/admin/notifications/sounds",
+    "/admin/push-devices",
+  ],
   finance: [
     "/admin/finance",
     "/admin/point-charges",
@@ -65,8 +73,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/feed-ad-products",
     "/admin/delivery-ads/commercial-settings",
     "/admin/promoted-items",
-  ],
-  platform: [
+    // 어드민 감사 4단계: ← 플랫폼 운영 (이벤트 · 앱 진입 · 옛 프로모션 홈·광고 목록 이동 화면)
     "/admin/platform-promotion",
     "/admin/platform-events",
     "/admin/platform-popup",
@@ -76,12 +83,7 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/platform-promotion/os-start",
     "/admin/platform-promotion/intro",
     "/admin/platform-promotion/entry",
-    "/admin/menus/main-bottom-nav",
-    "/admin/menus/home-layout",
     "/admin/my/banners",
-    "/admin/app/notices",
-    "/admin/app/legal",
-    "/admin/app/business",
   ],
   // ── PR-3: 도메인 4개 + 시스템 ──
   community: [
@@ -156,6 +158,13 @@ export const ADMIN_UI_STANDARD_SCREENS: Readonly<Record<string, readonly string[
     "/admin/settings",
     "/admin/settings/auth",
     "/admin/system/data-reset",
+    // 어드민 감사 4단계: ← 플랫폼 운영 (앱 설정 · 앱 콘텐츠) · ← 재무 탭 (보관 기록)
+    "/admin/menus/main-bottom-nav",
+    "/admin/menus/home-layout",
+    "/admin/app/notices",
+    "/admin/app/legal",
+    "/admin/app/business",
+    "/admin/finance/archive",
   ],
   trade: [
     "/admin/chats/reported",
