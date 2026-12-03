@@ -241,16 +241,16 @@ export function AdminMemberMasterHeader({
   );
 
   return (
-    <div className="rounded-lg border border-sam-border bg-sam-surface px-4 py-3" data-member-detail-header="1">
+    <div className="rounded-ui-rect border border-sam-border bg-sam-surface px-4 py-3" data-member-detail-header="1">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sam-primary-soft text-[16px] font-bold text-sam-primary">
             {display.slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0 space-y-1">
-            <h1 className={MEMBER_ADMIN_TYPOGRAPHY_CLASS.MEMBER_PRIMARY_NAME} data-member-display-name="1">
+            <h2 className={MEMBER_ADMIN_TYPOGRAPHY_CLASS.MEMBER_PRIMARY_NAME} data-member-display-name="1">
               {display}
-            </h1>
+            </h2>
             {nicknameSecondary ? (
               <p className={MEMBER_ADMIN_TYPOGRAPHY_CLASS.MEMBER_SECONDARY_NAME} data-member-nickname="1">
                 {nicknameSecondary}
@@ -272,7 +272,7 @@ export function AdminMemberMasterHeader({
                   data-member-store-badge={badge.axis === "store" ? "1" : undefined}
                   data-member-admin-badge={badge.axis === "privilege" ? "1" : undefined}
                 >
-                  {badge.labelKo}
+                  {t(badge.labelKey)}
                 </span>
               ))}
             </div>

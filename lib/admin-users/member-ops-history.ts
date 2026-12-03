@@ -6,6 +6,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isMissingRelation } from "@/lib/admin-users/member-tab-query";
 import { translateBy } from "@/lib/i18n/translate-by";
+import type { AppLanguageCode } from "@/lib/i18n/config";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 export type MemberOpsHistorySource =
   | "user_moderation_events"
@@ -54,35 +56,40 @@ function asJson(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>;
 }
 
-const ACTION_LABEL_KO: Record<string, string> = {
-  soft_delete: "탈퇴 처리(익명화)",
-  purge: "영구 삭제",
-  user_withdraw: "탈퇴 처리(익명화)",
-  user_purge: "영구 삭제",
-  "my.account.leave_request": "회원 삭제 요청",
-  "admin.account_deletion.reject": "삭제 요청 반려",
-  promote_to_admin: "관리자 권한 부여",
-  revoke_admin_privilege: "관리자 권한 해제",
-  create_admin: "관리자 계정 생성",
-  warn: "경고",
-  suspend: "정지",
-  ban: "차단",
-  restore: "복구",
-  "content_filter.blocked": "금칙어로 등록 차단",
-  "content_filter.repeat_review": "금칙어 반복 위반 — 관리자 검토 필요",
-  deletion_request_open: "삭제 요청(대기)",
-  deletion_request_processing: "삭제 요청(처리중)",
-  deletion_request_completed: "삭제 요청(완료)",
-  deletion_request_rejected: "삭제 요청(반려)",
-  deletion_request_cancelled: "삭제 요청(취소)",
+/** 화면용 짧은 설명 — 문구 키 (어드민 감사 7단계 S7 · 코드 안 한국어 금지). 서버가 요청 언어로 채운다. */
+const ACTION_LABEL_KEY: Record<string, MessageKey> = {
+  soft_delete: "admin_s7m_ops_withdraw_anonymize",
+  purge: "admin_s7m_ops_purge",
+  user_withdraw: "admin_s7m_ops_withdraw_anonymize",
+  user_purge: "admin_s7m_ops_purge",
+  "my.account.leave_request": "admin_s7m_ops_leave_request",
+  "admin.account_deletion.reject": "admin_s7m_ops_deletion_reject",
+  promote_to_admin: "admin_s7m_ops_promote_admin",
+  revoke_admin_privilege: "admin_s7m_ops_revoke_admin",
+  create_admin: "admin_s7m_ops_create_admin",
+  warn: "admin_s7m_ops_warn",
+  suspend: "admin_s7m_ops_suspend",
+  ban: "admin_s7m_ops_ban",
+  restore: "admin_s7m_ops_restore",
+  "content_filter.blocked": "admin_s7m_ops_content_filter_blocked",
+  "content_filter.repeat_review": "admin_s7m_ops_content_filter_repeat_review",
+  deletion_request_open: "admin_s7m_ops_deletion_open",
+  deletion_request_processing: "admin_s7m_ops_deletion_processing",
+  deletion_request_completed: "admin_s7m_ops_deletion_completed",
+  deletion_request_rejected: "admin_s7m_ops_deletion_rejected",
+  deletion_request_cancelled: "admin_s7m_ops_deletion_cancelled",
+  user_purge_failed: "admin_member_ops_user_purge_failed",
 };
 
-export function labelForAction(action: string, source: MemberOpsHistorySource): string {
-  if (ACTION_LABEL_KO[action]) return ACTION_LABEL_KO[action];
-  /** 새 라벨은 카탈로그 키로만(인라인 한국어 신규 금지) — 이 표의 다른 라벨처럼 한국어로 보인다 */
-  if (action === "user_purge_failed") return translateBy("ko", "admin_member_ops_user_purge_failed");
+export function labelForAction(
+  action: string,
+  source: MemberOpsHistorySource,
+  language: AppLanguageCode = "ko",
+): string {
+  const key = ACTION_LABEL_KEY[action];
+  if (key) return translateBy(language, key);
   if (source === "account_deletion_requests") {
-    return `삭제 요청 · ${action}`;
+    return translateBy(language, "admin_s7m_ops_deletion_request_action", { action });
   }
   return action;
 }
@@ -126,9 +133,10 @@ async function loadActorProfiles(
 export async function loadMemberOpsHistory(
   sb: SupabaseClient,
   userId: string,
-  opts: { page: number; pageSize: number; cursor: string | null }
+  opts: { page: number; pageSize: number; cursor: string | null; language?: AppLanguageCode }
 ): Promise<MemberOpsHistoryPayload> {
   const uid = userId.trim();
+  const language = opts.language ?? "ko";
   const pageSize = opts.pageSize;
   const cursor = opts.cursor?.trim() || null;
   const take = pageSize + 1;
@@ -204,7 +212,7 @@ export async function loadMemberOpsHistory(
         id: `moderation:${str(raw, "id")}`,
         source: "user_moderation_events",
         action,
-        actionLabel: labelForAction(action, "user_moderation_events"),
+        actionLabel: labelForAction(action, "user_moderation_events", language),
         actorId: str(raw, "actor_id") || null,
         actorLoginId: null,
         actorDisplayName: null,
@@ -226,7 +234,7 @@ export async function loadMemberOpsHistory(
         id: `audit:${str(raw, "id")}`,
         source: "audit_logs",
         action,
-        actionLabel: labelForAction(action, "audit_logs"),
+        actionLabel: labelForAction(action, "audit_logs", language),
         actorId: str(raw, "actor_id") || null,
         actorLoginId: null,
         actorDisplayName: null,
@@ -246,7 +254,7 @@ export async function loadMemberOpsHistory(
         id: `trust:${str(raw, "id")}`,
         source: "trust_events",
         action,
-        actionLabel: labelForAction(action, "trust_events"),
+        actionLabel: labelForAction(action, "trust_events", language),
         actorId: null,
         actorLoginId: null,
         actorDisplayName: null,
@@ -269,7 +277,7 @@ export async function loadMemberOpsHistory(
         id: `deletion:${str(raw, "id")}`,
         source: "account_deletion_requests",
         action,
-        actionLabel: labelForAction(action, "account_deletion_requests"),
+        actionLabel: labelForAction(action, "account_deletion_requests", language),
         actorId: str(raw, "processed_by") || null,
         actorLoginId: null,
         actorDisplayName: null,

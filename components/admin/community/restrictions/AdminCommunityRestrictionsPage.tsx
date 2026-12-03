@@ -45,12 +45,13 @@ import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminManagementSelectionCheckbox } from "@/components/admin/management/AdminManagementSelectionCheckbox";
 import { CommunityRestrictionDetailSheet } from "@/components/admin/community/restrictions/CommunityRestrictionDetailSheet";
 import {
-  CommunityBannerView,
   communityActionFetch,
   communityAdminErrorText,
   communityWarningsOf,
   type CommunityBanner,
 } from "@/components/admin/community/reports/community-report-admin-shared";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const RESTRICTION_EXTRAS = ["userId"] as const;
 
@@ -137,7 +138,9 @@ export function AdminCommunityRestrictionsPage() {
   const [counts, setCounts] = useState<Partial<Record<TabKey, number>>>({});
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
   const [loading, setLoading] = useState(true);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   const [revokeRow, setRevokeRow] = useState<RestrictionRow | null>(null);
   const [adding, setAdding] = useState(false);
   const [detailRow, setDetailRow] = useState<RestrictionRow | null>(null);
@@ -261,9 +264,9 @@ export function AdminCommunityRestrictionsPage() {
     setDetailRow(null);
     setBulkRevoking(false);
     await load();
-    if (kind === "stale") setBanner({ tone: "warning", text: t("admin_community_post_stale") });
-    else if (kind === "gone") setBanner({ tone: "error", text: communityAdminErrorText("not_found", ko) });
-    else setBanner(okText(lastJson.current));
+    if (kind === "stale") toast.info(t("admin_community_post_stale"));
+    else if (kind === "gone") toast.error(communityAdminErrorText("not_found", ko));
+    else notifyResult(okText(lastJson.current));
   };
 
   return (
@@ -296,7 +299,6 @@ export function AdminCommunityRestrictionsPage() {
               {t("admin_community_restrict_actions_disabled", { reason: action.reason })}
             </p>
           ) : null}
-          <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
           {qCap != null ? (
             <p className="sam-text-helper text-sam-warning" data-admin-restrict-q-capped="1">
               {t("admin_info_share_restrict_q_capped", { n: qCap })}

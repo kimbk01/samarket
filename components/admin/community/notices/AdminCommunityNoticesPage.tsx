@@ -32,7 +32,6 @@ import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
@@ -49,8 +48,9 @@ import {
   useCommunityTopicOptions,
   useTopicNameOf,
   utcIsoToManilaLocalInput,
-  type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type NoticeRow = {
   id: string;
@@ -163,7 +163,9 @@ export function AdminCommunityNoticesPage() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   /** `tone: "warning"` = 상단 고정 해제 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
-  const [banner, setBanner] = useState<CommunityBanner | { ok: true; message: string; tone: "warning" }>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [editorLoading, setEditorLoading] = useState(false);
   const [ending, setEnding] = useState<NoticeRow | null>(null);
@@ -202,10 +204,10 @@ export function AdminCommunityNoticesPage() {
   const settle = (kind: CommunitySheetSettle, okMessage: string) => {
     const warn = settleWarnRef.current;
     settleWarnRef.current = null;
-    if (kind === "done" && warn) setBanner({ ok: true, tone: "warning", message: `${okMessage} ${warn}` });
-    else if (kind === "done") setBanner({ ok: true, message: okMessage });
-    else if (kind === "stale") setBanner({ ok: false, code: t("admin_community_post_stale") });
-    else setBanner({ ok: false, code: t("admin_community_post_gone") });
+    if (kind === "done" && warn) notifyResult({ ok: true, tone: "warning", message: `${okMessage} ${warn}` });
+    else if (kind === "done") toast.success(okMessage);
+    else if (kind === "stale") notifyResult({ ok: false, code: t("admin_community_post_stale") });
+    else notifyResult({ ok: false, code: t("admin_community_post_gone") });
     reload();
   };
 
@@ -216,7 +218,7 @@ export function AdminCommunityNoticesPage() {
     );
     setEditorLoading(false);
     if (!r.ok || !r.json.post) {
-      setBanner({ ok: false, code: communityPostErrorText(r.ok ? "not_found" : r.code, language) });
+      notifyResult({ ok: false, code: communityPostErrorText(r.ok ? "not_found" : r.code, language) });
       return;
     }
     const p = r.json.post;
@@ -266,7 +268,7 @@ export function AdminCommunityNoticesPage() {
         },
       });
       if (r.ok && r.json.pin && r.json.pin.ok === false) {
-        setBanner({
+        notifyResult({
           ok: false,
           code: t("admin_community_notices_pin_failed", { error: communityPostErrorText(r.json.pin.error, language) }),
         });
@@ -301,7 +303,7 @@ export function AdminCommunityNoticesPage() {
       settleWarnRef.current = warns.length ? warns.join(" ") : null;
     }
     if (r.ok && r.json.pin && r.json.pin.ok === false) {
-      setBanner({
+      notifyResult({
         ok: false,
         code: t("admin_info_share_e_pin_update_failed", { error: communityPostErrorText(r.json.pin.error, language) }),
       });
@@ -448,9 +450,9 @@ export function AdminCommunityNoticesPage() {
       },
     });
     setPinOrderSaving(false);
-    if (r.ok) setBanner({ ok: true, message: t("admin_info_share_e_pin_order_saved") });
-    else if (r.status === 409) setBanner({ ok: true, tone: "warning", message: t("admin_info_share_e_err_stale_pins") });
-    else setBanner({ ok: false, code: communityPostErrorText(r.code, language) });
+    if (r.ok) toast.success(t("admin_info_share_e_pin_order_saved"));
+    else if (r.status === 409) notifyResult({ ok: true, tone: "warning", message: t("admin_info_share_e_err_stale_pins") });
+    else notifyResult({ ok: false, code: communityPostErrorText(r.code, language) });
     reload();
   };
 
@@ -571,7 +573,6 @@ export function AdminCommunityNoticesPage() {
             </AdminActionButton>
           </>
         }
-        banner={<AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />}
         tabs={
           <CommunityTabs
             tabs={TABS.map((x) => ({ value: x.value, label: t(x.labelKey), count: x.value === tab && !loading && !loadErr ? total : null }))}
@@ -796,7 +797,7 @@ export function AdminCommunityNoticesPage() {
           onSettled={(k) => {
             setUnpinning(null);
             if (k === "stale") {
-              setBanner({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
+              notifyResult({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
               reload();
               return;
             }

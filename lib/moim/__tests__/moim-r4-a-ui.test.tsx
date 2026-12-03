@@ -60,7 +60,7 @@ describe("D-14 신고 처리 폼 — 종료일은 추천 제외만", () => {
   };
 
   it("추천 제외 = 날짜 칸 · 경고·차단 = 날짜 칸 없음 + 「어드민이 해제할 때까지」 · 단계를 바꾸면 날짜를 지운다", () => {
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx, onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx, onChanged: () => {}, setBanner: () => {} })));
     expect(dateInput()).toBeNull();
     act(() => setSelect(levelSelect(), "unlist"));
     expect(dateInput()).not.toBeNull();

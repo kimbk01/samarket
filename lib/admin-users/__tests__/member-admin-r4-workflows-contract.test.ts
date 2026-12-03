@@ -11,7 +11,7 @@ import {
 import {
   MEMBER_DETAIL_CTA_CAPABILITY_MAP,
   memberDetailCtaCapabilityMapAccountsForCatalog,
-} from "@/lib/admin-users/member-detail-control-center-ia";
+} from "@/lib/admin-users/member-detail-cta-capability-map";
 import {
   DIBAY_ID_RESERVED,
   isValidDibayIdFormat,

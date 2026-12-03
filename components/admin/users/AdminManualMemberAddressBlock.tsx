@@ -195,7 +195,7 @@ export function AdminManualMemberAddressBlock(props: {
         <div className="space-y-3 border-t border-sam-border/70 pt-3">
           <div>
             <span className={fieldLabelClass}>{t("addr_ui_place_summary")}</span>
-            <div className="mt-1.5 flex gap-3 rounded-lg border border-sam-border bg-sam-surface px-3 py-2.5">
+            <div className="mt-1.5 flex gap-3 rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2.5">
               <AddressSummaryMapPreview lat={value.latitude!} lng={value.longitude!} sizePx={72} />
               <div className="min-w-0 flex-1 space-y-1">
                 {value.buildingName.trim() ? (

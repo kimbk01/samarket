@@ -152,7 +152,8 @@ export function importErrorText(e: unknown): string {
   const publishKey = typeof err.code === "string" ? IMPORT_PUBLISH_ERROR_KEYS[err.code] : undefined;
   if (publishKey) return withImportDetail(translate("ko", publishKey), detail);
   const msg = String(err.message ?? (typeof e === "string" ? e : ""));
-  if (/[가-힣]/.test(msg)) {
+  /** 서버가 한국어 문장을 준 경우(한글 음절 범위 U+AC00–U+D7A3) — 판정어만 바꿔 그대로 보인다 */
+  if (/[\uAC00-\uD7A3]/.test(msg)) {
     return msg.replace(/\b(FULL|VERIFIED|PARTIAL|NOT_PROVEN|BLOCKED|FAILED|REJECT)\b/g, (m) => (VERDICT_LABEL[m] ? translate("ko", VERDICT_LABEL[m]) : m));
   }
   if (!msg || /^HTTP \d+/.test(msg)) return withImportDetail(adminOperatorErrorMessage("server_error", true), detail);

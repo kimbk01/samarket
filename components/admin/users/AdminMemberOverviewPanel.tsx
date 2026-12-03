@@ -364,8 +364,8 @@ export function AdminMemberOverviewPanel({
 
   return (
     <div className="grid gap-3 lg:grid-cols-3" data-member-overview-hierarchy="1">
-      {memberDetailOverviewSectionRenderPlan().map(({ id: sectionId, labelKo }) => (
-        <Panel key={sectionId} sectionId={sectionId} title={labelKo}>
+      {memberDetailOverviewSectionRenderPlan().map(({ id: sectionId, labelKey }) => (
+        <Panel key={sectionId} sectionId={sectionId} title={t(labelKey)}>
           {sectionBody[sectionId]}
         </Panel>
       ))}

@@ -8,7 +8,7 @@ import { adsConsoleListQueryFromLegacy } from "@/lib/admin/ads-console/legacy-re
 export default async function LegacyCommunityPromotionsRedirectPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const q = adsConsoleListQueryFromLegacy((await searchParams) ?? {}, { group: "promotion" });
   const out = new URLSearchParams();

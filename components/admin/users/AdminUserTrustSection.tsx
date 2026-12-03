@@ -150,7 +150,7 @@ export function AdminUserTrustSection({
         </h2>
       </div>
       <div className="flex-1 space-y-4 p-5">
-        <div className="rounded-lg border border-sam-border-soft bg-sam-surface-muted px-3 py-3">
+        <div className="rounded-ui-rect border border-sam-border-soft bg-sam-surface-muted px-3 py-3">
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-sam-muted">
@@ -205,7 +205,7 @@ export function AdminUserTrustSection({
               {history.map((row) => (
                 <li
                   key={row.id}
-                  className="rounded-lg border border-sam-border bg-white px-3 py-2 text-xs text-sam-fg"
+                  className="rounded-ui-rect border border-sam-border bg-white px-3 py-2 text-xs text-sam-fg"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-semibold tabular-nums text-sam-fg">

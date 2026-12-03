@@ -361,11 +361,11 @@ describe("F7 판정 API", () => {
 });
 
 describe("재감사 2026-12-03 — 화면 구조 확인", () => {
-  it("피드·글쓰기 설정: 두 설정을 각각 저장하고 일부 성공은 배너 하나(n/m · 실패 사유 줄) 뒤 최신값 다시 불러오기", () => {
+  it("피드·글쓰기 설정: 두 설정을 각각 저장하고 일부 성공은 결과 안내 하나(n/m · 실패 사유 줄) 뒤 최신값 다시 불러오기", () => {
     const page = read("components/admin/community/AdminCommunityFeedSettingsPage.tsx");
     expect(page).toContain('tr("admin_info_share_p_partial_saved", {');
-    expect(page).toContain("extra={bannerExtra}");
-    expect(page).toMatch(/setBannerExtra\(failLines\);[\s\S]*?await load\(\);/);
+    // 어드민 감사 7단계 S5 (2026-12-04): 결과 배너 → 공용 토스트. 실패 사유 줄은 같은 안내에 덧붙인다.
+    expect(page).toMatch(/notifyResult\([\s\S]*?admin_info_share_p_partial_saved[\s\S]*?failLines\s*\);[\s\S]*?await load\(\);/);
   });
 
   it("주제 목록: 「앱에 보임」「질문 허용」 줄 스위치 = L1 확인 · expectedUpdatedAt · 캐시 배너", () => {

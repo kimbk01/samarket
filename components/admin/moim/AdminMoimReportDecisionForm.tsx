@@ -38,7 +38,8 @@ import {
   MoimAdminPersonCell,
   MoimAdminTime,
   moimAdminSendJson,
-  useMoimAdminCanWrite, MoimAdminBanner } from "@/components/admin/moim/admin-moim-shared";
+  useMoimAdminCanWrite,
+} from "@/components/admin/moim/admin-moim-shared";
 import { moimAdminFailureKind } from "@/lib/admin/moim/moim-admin-errors";
 
 export type MoimReportResultAction = {
@@ -86,16 +87,14 @@ const CONTENT_HIDE_LABEL: Partial<Record<MoimAdminReportTargetType, MessageKey>>
 export type MoimReportDecisionBanner = { ok: boolean; message: string; tone?: "warning" } | null;
 type Banner = MoimReportDecisionBanner;
 
-/** 안내(banner)는 서랍이 들고 있다 — 처리 후 상세를 다시 불러와도 결과 안내가 남는다 */
+/** 결과 안내는 서랍이 받아 공용 토스트로 띄운다 (어드민 감사 7단계 S5 — 화면 자체 배너 없음) */
 export function MoimReportDecisionPanel({
   ctx,
   onChanged,
-  banner,
   setBanner,
 }: {
   ctx: MoimReportDecisionContext;
   onChanged: () => void;
-  banner: Banner;
   setBanner: (b: Banner) => void;
 }) {
   const { t } = useI18n();
@@ -109,8 +108,6 @@ export function MoimReportDecisionPanel({
         ) : null}
       </div>
       {ctx.warnCount != null && ctx.warnCount > 0 ? <MoimAdminNote>{t("admin_moim_decide_warn_note")}</MoimAdminNote> : null}
-      {/* 결과 안내 = 표준 배너 하나 (설계 v2 §5-4 공통 · E4) — 409·404 는 노랑 */}
-      <MoimAdminBanner state={banner} onClose={() => setBanner(null)} />
       {open ? <DecisionForm ctx={ctx} onChanged={onChanged} setBanner={setBanner} /> : <DecisionResult ctx={ctx} />}
     </section>
   );

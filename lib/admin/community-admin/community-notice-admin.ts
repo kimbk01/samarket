@@ -1,7 +1,11 @@
 /**
  * 커뮤니티 피드 공지 (설계 §F-5-2 · M10) — 서버 공용 상수·검증. 공지 = community_posts(origin_kind='admin', is_notice).
  */
-export const COMMUNITY_NOTICE_AUTHOR_NAME = "DIBAY 운영팀";
+/**
+ * 관리자 글 작성자 표시 이름(DB `display_author_name` 저장값)의 문구 키 — 저장값은 한국어 문구 그대로(「DIBAY 운영팀」).
+ * 어드민 감사 7단계 S7: 코드 안 한국어 대신 키로 두고 서버가 저장할 때 `translate("ko", key)` 로 채운다.
+ */
+export const COMMUNITY_NOTICE_AUTHOR_NAME_KEY = "admin_community_kit_ops_team" as const;
 
 /**
  * 공지 작성 때 고정 사유를 안 보냈을 때 DB(pin_reason)에 저장하는 언어 무관 코드값 — 화면은 `communityPinReasonLabelKey` 로 문구 키를 고른다

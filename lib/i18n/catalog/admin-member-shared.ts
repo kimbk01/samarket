@@ -2359,6 +2359,15 @@ export const adminMemberSharedMessages = {
     admin_s7sc_cm_call_stuck_ringing: "수신 대기 정체 통화 (링 타임아웃 초과)",
     admin_s7sc_cm_calls_7d: "통화 {status} (최근 7일)",
     admin_s7sc_cm_rooms_idle: "장기 미사용 방 · {domain} ({days}일 이상)",
+    // 어드민 감사 7단계 2부 (2026-12-04): 회원 목록 「로그인 계정」 줄 — `member-sns-account.ts` 가 회원 화면 묶음에도 실린다
+    admin_s7m_login_account_manual: "로그인 {id}",
+    admin_s7m_login_account_kakao_id: "카카오 {id}",
+    admin_s7m_login_account_kakao: "카카오",
+    admin_s7m_login_account_apple_hidden: "Apple · 이메일 가리기",
+    admin_s7m_login_account_naver: "네이버",
+    admin_s7m_contact_email_none_manual: "관리자 생성 계정",
+    admin_s7m_contact_email_none_kakao: "카카오 이메일 미동의",
+    admin_s7m_contact_email_none_apple: "Apple 이메일 가리기",
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
@@ -4703,5 +4712,14 @@ export const adminMemberSharedMessages = {
     admin_s7sc_cm_call_stuck_ringing: "Calls stuck ringing (past ring timeout)",
     admin_s7sc_cm_calls_7d: "Calls {status} (last 7 days)",
     admin_s7sc_cm_rooms_idle: "Idle rooms · {domain} ({days}+ days)",
+    // 어드민 감사 7단계 2부 (2026-12-04): 회원 목록 「로그인 계정」 줄
+    admin_s7m_login_account_manual: "Login {id}",
+    admin_s7m_login_account_kakao_id: "Kakao {id}",
+    admin_s7m_login_account_kakao: "Kakao",
+    admin_s7m_login_account_apple_hidden: "Apple · Hide My Email",
+    admin_s7m_login_account_naver: "Naver",
+    admin_s7m_contact_email_none_manual: "Created by admin",
+    admin_s7m_contact_email_none_kakao: "Kakao email not shared",
+    admin_s7m_contact_email_none_apple: "Apple Hide My Email",
   },
 } as const;

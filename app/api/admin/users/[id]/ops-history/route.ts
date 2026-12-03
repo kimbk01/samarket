@@ -3,6 +3,7 @@ import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { isAdminMemberUuidSearch } from "@/lib/admin-users/admin-member-list-query";
 import { loadMemberOpsHistory } from "@/lib/admin-users/member-ops-history";
 import { parseAdminMemberDomainPage } from "@/lib/admin-users/member-tab-query";
+import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export async function GET(
     page: page.page,
     pageSize: page.pageSize,
     cursor,
+    language: await adminServerLanguage(),
   });
   return NextResponse.json({ ok: true, ...payload });
 }

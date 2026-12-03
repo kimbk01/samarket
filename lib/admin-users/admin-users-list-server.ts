@@ -144,7 +144,7 @@ export function resolveProfileLessAdminNickname(input: {
   if (nicknameMeta) return nicknameMeta;
 
   const loginId = pickString(input.loginIdentifier);
-  if (loginId && loginId !== "이메일 없음") return loginId;
+  if (loginId) return loginId;
 
   const email = pickString(input.authEmail);
   if (email && !isDibaySyntheticAuthEmail(email)) {

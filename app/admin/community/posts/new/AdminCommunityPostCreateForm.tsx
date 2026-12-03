@@ -12,7 +12,6 @@ import { useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { CommunityActionSheet, communityDetailHref } from "@/components/admin/community/kit/CommunityAdminKit";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { readAdminReturnToFromSearch } from "@/lib/admin/admin-operation-return-context";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
@@ -23,13 +22,14 @@ import {
   manilaLocalInputToUtcIso,
   toCommunitySheetResult,
   useCommunityTopicOptions,
-  type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
 import { CommunityPostPhotoStrip } from "@/components/admin/community/posts/CommunityPostPhotoStrip";
 import {
   CommunityPostLocationField,
   type CommunityPostLocationPick,
 } from "@/components/admin/community/posts/CommunityPostLocationField";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 const FIELD =
   "w-full rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg outline-none focus:border-sam-primary disabled:opacity-60";
@@ -54,25 +54,27 @@ export function AdminCommunityPostCreateForm() {
   const [images, setImages] = useState<string[]>([]);
   const [location, setLocation] = useState<CommunityPostLocationPick | null>(null);
   const [isQuestion, setIsQuestion] = useState(false);
-  const [isNotice, setIsNotice] = useState(false);
+  /** 「공지로 올리기」 체크 (결과 안내 state 가 아니다 — 이름 규칙상 `…Notice` 를 피한다) */
+  const [noticeChecked, setNoticeChecked] = useState(false);
   const [noticeStarts, setNoticeStarts] = useState("");
   const [noticeEnds, setNoticeEnds] = useState("");
   const [pin, setPin] = useState(false);
   const [pinScope, setPinScope] = useState<"feed" | "topic">("feed");
   const [pinUntil, setPinUntil] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
   /** 게시는 됐지만 고정이 실패한 글 — 상세 링크만 남기고 다시 게시하지 못하게 */
   const [createdId, setCreatedId] = useState<string | null>(null);
 
   const topic = topics.find((x) => x.id === topicId);
   const questionAllowed = topic?.allow_question === true;
   const windowBad =
-    isNotice && noticeStarts && noticeEnds
+    noticeChecked && noticeStarts && noticeEnds
       ? (manilaLocalInputToUtcIso(noticeEnds) ?? "") <= (manilaLocalInputToUtcIso(noticeStarts) ?? "")
       : false;
   const ready = Boolean(title.trim() && content.trim() && topic) && !windowBad && !createdId;
-  const dirty = Boolean(title || content || topicId || images.length || location || isQuestion || isNotice || pin);
+  const dirty = Boolean(title || content || topicId || images.length || location || isQuestion || noticeChecked || pin);
   const detailHref = (postId: string) => communityDetailHref(`${COMMUNITY_POSTS_LIST_PATH}/${encodeURIComponent(postId)}`, backHref);
 
   const submit = async () => {
@@ -86,8 +88,8 @@ export function AdminCommunityPostCreateForm() {
         images,
         ...(location ? { locationLguId: location.lguId } : {}),
         isQuestion: questionAllowed && isQuestion,
-        isNotice,
-        ...(isNotice
+        isNotice: noticeChecked,
+        ...(noticeChecked
           ? {
               startsAt: noticeStarts ? manilaLocalInputToUtcIso(noticeStarts) : null,
               endsAt: noticeEnds ? manilaLocalInputToUtcIso(noticeEnds) : null,
@@ -100,7 +102,7 @@ export function AdminCommunityPostCreateForm() {
       const newId = String(r.json.post?.id ?? "");
       if (r.json.pin && r.json.pin.ok === false) {
         setCreatedId(newId || null);
-        setBanner({ ok: false, code: t("admin_info_share_e_create_pin_failed", { error: communityPostErrorText(r.json.pin.error, language) }) });
+        notifyResult({ ok: false, code: t("admin_info_share_e_create_pin_failed", { error: communityPostErrorText(r.json.pin.error, language) }) });
         return { ok: true as const };
       }
       if (newId) router.replace(detailHref(newId));
@@ -114,11 +116,7 @@ export function AdminCommunityPostCreateForm() {
       <Link href={backHref} className="inline-block text-[13px] font-medium text-sam-muted hover:text-sam-fg hover:underline">
         {t("admin_community_post_detail_back_to_list")}
       </Link>
-      <header className="space-y-1">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_info_share_e_create_title")}</h1>
-        <p className="text-[13px] text-sam-muted">{t("admin_info_share_e_create_desc")}</p>
-      </header>
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
+      <AdminPageHeader titleKey="admin_info_share_e_create_title" descriptionKey="admin_info_share_e_create_desc" />
       {createdId ? (
         <Link href={detailHref(createdId)} className="inline-block text-[13px] text-sam-info hover:underline">
           {t("admin_info_share_e_create_open_post")}
@@ -177,10 +175,10 @@ export function AdminCommunityPostCreateForm() {
 
         <fieldset className="space-y-2 rounded-ui-rect border border-sam-border p-2 text-[13px]">
           <label className="flex items-center gap-2 font-semibold text-sam-fg">
-            <input type="checkbox" checked={isNotice} disabled={!canContent} onChange={(e) => setIsNotice(e.target.checked)} />
+            <input type="checkbox" checked={noticeChecked} disabled={!canContent} onChange={(e) => setNoticeChecked(e.target.checked)} />
             {t("admin_info_share_e_notice_start")}
           </label>
-          {isNotice ? (
+          {noticeChecked ? (
             <div className="grid gap-2 pl-5 sm:grid-cols-2">
               <label className="block space-y-1">
                 <span className="text-sam-muted">{t("admin_community_notices_field_starts")}</span>
@@ -256,7 +254,7 @@ export function AdminCommunityPostCreateForm() {
             { label: t("admin_info_share_e_field_location"), value: location?.name ?? t("admin_info_share_e_location_none") },
             {
               label: t("admin_info_share_e_create_row_notice"),
-              value: isNotice ? t("admin_info_share_e_yes") : t("admin_info_share_e_no"),
+              value: noticeChecked ? t("admin_info_share_e_yes") : t("admin_info_share_e_no"),
             },
             {
               label: t("admin_info_share_e_create_row_pin"),
@@ -275,7 +273,7 @@ export function AdminCommunityPostCreateForm() {
           onClose={() => setSheetOpen(false)}
           onSettled={(k) => {
             setSheetOpen(false);
-            if (k !== "done") setBanner({ ok: false, code: communityPostErrorText(k === "stale" ? "conflict" : "not_found", language) });
+            if (k !== "done") notifyResult({ ok: false, code: communityPostErrorText(k === "stale" ? "conflict" : "not_found", language) });
           }}
         />
       ) : null}

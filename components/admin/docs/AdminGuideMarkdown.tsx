@@ -4,11 +4,12 @@ import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+/** 어드민 감사 7단계 S1 — 페이지 제목(h1)은 `AdminPageHeader` 하나. 설명서 본문의 `#` 제목은 같은 모양의 h2 로 그린다. */
 const components: Components = {
   h1: ({ children }) => (
-    <h1 className="mt-8 text-[20px] font-bold tracking-tight text-sam-fg first:mt-0">
+    <h2 className="mt-8 text-[20px] font-bold tracking-tight text-sam-fg first:mt-0">
       {children}
-    </h1>
+    </h2>
   ),
   h2: ({ children }) => (
     <h2 className="mt-6 border-b border-sam-border pb-2 text-xl font-semibold text-sam-fg">
