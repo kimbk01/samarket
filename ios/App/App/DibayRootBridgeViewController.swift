@@ -198,6 +198,8 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
       DibayContactsPlugin(),
       // 진입 감사 5단계 — 로딩 시간 안의 네이티브 인트로(소재 저장·기록 신호)
       DibayNativeIntroPlugin(),
+      // 알림 3단계 3-2 — 일반 알림 맞춤 소리 받아 두기(Library/Sounds/dibay_n_*.caf · 통화 벨 아님)
+      NotificationSoundBridgePlugin(),
     ]
   }
 

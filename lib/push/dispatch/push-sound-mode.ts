@@ -35,11 +35,47 @@ export function pushSoundModeFromMeta(out: NotificationSideEffectPayloadOut): Pu
 
 export function withPushSoundMode(
   out: NotificationSideEffectPayloadOut,
-  mode: PushSoundMode | null
+  mode: PushSoundMode | null,
+  modeV2: PushSoundModeV2 | null = null
 ): NotificationSideEffectPayloadOut {
   if (!mode) return out;
   const meta = out.meta && typeof out.meta === "object" ? (out.meta as Record<string, unknown>) : {};
-  return { ...out, meta: { ...meta, [PUSH_SOUND_MODE_META_KEY]: mode } };
+  return {
+    ...out,
+    meta: {
+      ...meta,
+      [PUSH_SOUND_MODE_META_KEY]: mode,
+      // V2 는 silent 의 새 앱용 보정값이라 mode 가 silent 일 때만 싣는다.
+      ...(mode === "silent" && modeV2 ? { [PUSH_SOUND_MODE_V2_META_KEY]: modeV2 } : {}),
+    },
+  };
+}
+
+/**
+ * 3단계 3-2 (2026-12-03) — 어드민 「소리 켜기」 끔의 새 앱용 보정값: 소리 없음 · 진동 있음.
+ * FCM data 에는 `soundMode=silent`(구 앱 = 무음 채널, 지금 그대로) 와 함께 `soundModeV2=silent_vibrate` 를 더 싣고,
+ * 새 Android 앱만 `dibay_msg_silent_vibrate_v1` 채널을 쓴다. 이 meta 키는 FCM 계약 함수가 골라 싣는 필드에서만 나간다.
+ */
+export type PushSoundModeV2 = "silent_vibrate";
+
+export const PUSH_SOUND_MODE_V2_META_KEY = "push_sound_mode_v2";
+
+export function isPushSoundModeV2(value: unknown): value is PushSoundModeV2 {
+  return value === "silent_vibrate";
+}
+
+/**
+ * 어드민 끔으로만 silent 가 된 경우에만 "silent_vibrate".
+ * - 회원 설정에서 나온 silent(소리·진동 끔) · no_vibrate(진동 끔) 가 있으면 null — 더 조용한 값 우선.
+ * - 어드민 끔이 아니면 null.
+ */
+export function adminSilencedPushSoundModeV2(
+  memberMode: PushSoundMode | null,
+  adminMode: PushSoundMode | null
+): PushSoundModeV2 | null {
+  if (adminMode !== "silent") return null;
+  if (memberMode) return null;
+  return "silent_vibrate";
 }
 
 /**

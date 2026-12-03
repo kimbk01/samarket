@@ -119,6 +119,10 @@
     <string name="dibay_notif_ch_silent_desc">Alerts with sound and vibration off</string>
     <string name="dibay_notif_ch_novibrate_name">No vibration</string>
     <string name="dibay_notif_ch_novibrate_desc">Alerts with vibration off</string>
+    <string name="dibay_notif_ch_benefit_name">Deals &amp; events</string>
+    <string name="dibay_notif_ch_benefit_desc">Deals, coupons and events</string>
+    <string name="dibay_notif_ch_silent_vibrate_name">Silent with vibration</string>
+    <string name="dibay_notif_ch_silent_vibrate_desc">Alerts with sound off and vibration on</string>
     <string name="dibay_notif_ch_legacy_chat_desc">Chat message alerts (old)</string>
     <string name="dibay_notif_ch_default_name">DIBAY notifications</string>
     <string name="dibay_notif_ch_default_desc">Message alerts</string>

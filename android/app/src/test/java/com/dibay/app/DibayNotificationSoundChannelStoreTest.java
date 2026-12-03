@@ -207,4 +207,52 @@ public class DibayNotificationSoundChannelStoreTest {
     assertEquals(null, nm.getNotificationChannel("dibay_ev_trade_offer_received_v1"));
     assertEquals(null, nm.getNotificationChannel("dibay_ev_trade_offer_received_v1_nv"));
   }
+
+  // ---------------------------------------------------------------- 3단계 3-2 (2026-12-03)
+
+  @Test
+  public void baseChannelIdForEntry_prefersRegisteredV2() throws Exception {
+    JSONObject withV2 =
+        new JSONObject().put("baseChannelId", "dibay_admin_notice_v1").put("baseChannelIdV2", "dibay_benefit_v1");
+    assertEquals("dibay_benefit_v1", DibayNotificationSoundChannelStore.baseChannelIdForEntry(withV2));
+    JSONObject unknownV2 =
+        new JSONObject().put("baseChannelId", "dibay_admin_notice_v1").put("baseChannelIdV2", "dibay_future_v9");
+    assertEquals("dibay_admin_notice_v1", DibayNotificationSoundChannelStore.baseChannelIdForEntry(unknownV2));
+    JSONObject oldWeb = new JSONObject().put("baseChannelId", "dibay_admin_notice_v1");
+    assertEquals("dibay_admin_notice_v1", DibayNotificationSoundChannelStore.baseChannelIdForEntry(oldWeb));
+  }
+
+  @Test
+  public void benefitV2_eventSoundChannelMatchesV2Base() throws Exception {
+    seedRecord("item_campaign_marketing", "DIBAY-SND-077", "dibay_benefit_v1");
+    createChannel("dibay_ev_item_campaign_marketing_v1");
+    Map<String, String> d = fcm("item_campaign_marketing", "DIBAY-SND-077", "dibay_admin_notice_v1");
+    d.put("androidChannelIdV2", "dibay_benefit_v1");
+    assertEquals(
+        "dibay_ev_item_campaign_marketing_v1",
+        DibayNotificationChannelRegistry.resolveMessageChannelIdFromFcmData(d));
+  }
+
+  @Test
+  public void oldFieldOnly_eventSoundChannelUnchanged() throws Exception {
+    seedRecord("item_campaign_marketing", "DIBAY-SND-077", "dibay_admin_notice_v1");
+    createChannel("dibay_ev_item_campaign_marketing_v1");
+    assertEquals(
+        "dibay_ev_item_campaign_marketing_v1",
+        DibayNotificationChannelRegistry.resolveMessageChannelIdFromFcmData(
+            fcm("item_campaign_marketing", "DIBAY-SND-077", "dibay_admin_notice_v1")));
+  }
+
+  @Test
+  public void silentVibrate_ignoresCustomSoundChannel() throws Exception {
+    seedRecord("item_campaign_marketing", "DIBAY-SND-077", "dibay_benefit_v1");
+    createChannel("dibay_ev_item_campaign_marketing_v1");
+    Map<String, String> d = fcm("item_campaign_marketing", "DIBAY-SND-077", "dibay_admin_notice_v1");
+    d.put("androidChannelIdV2", "dibay_benefit_v1");
+    d.put("soundMode", "silent");
+    d.put("soundModeV2", "silent_vibrate");
+    assertEquals(
+        DibayNotificationChannelRegistry.SILENT_VIBRATE_MESSAGE_CHANNEL_ID,
+        DibayNotificationChannelRegistry.resolveMessageChannelIdFromFcmData(d));
+  }
 }

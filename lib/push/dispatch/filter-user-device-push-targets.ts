@@ -16,6 +16,8 @@ export type UserDevicePushRow = {
   updated_at?: string | null;
   /** 기기 앱 언어(ko/en) — 기기별 알림 글자 언어 */
   app_language?: string | null;
+  /** 설치 앱 버전 「버전 (빌드)」 — 3-2 iPhone 맞춤 알림음 빌드 확인용 */
+  app_version?: string | null;
 };
 
 export type FilterUserDevicePushTargetsOptions = {
@@ -111,6 +113,7 @@ export function filterUserDevicePushTargets(
       device_id: row.device_id,
       environment: row.environment ?? undefined,
       app_language: parseExplicitAppLanguage(row.app_language) ?? recentAppLanguage,
+      ...(String(row.app_version ?? "").trim() ? { app_version: String(row.app_version).trim() } : {}),
       ...(provider === "apns" ? { apns_environment: normalizeApnsEnvironment(row.apns_environment) } : {}),
       ...(provider === "voip_apns"
         ? {

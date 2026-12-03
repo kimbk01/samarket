@@ -1,5 +1,6 @@
 import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publish-notification-side-effect";
 import { buildWebPushJsonPayload } from "@/lib/push/dispatch/build-web-push-json-payload";
+import { resolveIosCustomNotificationSoundFile } from "@/lib/push/dispatch/ios-notification-custom-sound";
 import {
   isCallPush,
   resolveCallPushKindForProviderPolicy,
@@ -37,15 +38,21 @@ export async function sendApnsToTarget(
   try {
     const { sendApnsAlertImpl } = await import("@/lib/push/dispatch/apns-sender-impl");
     const payload = buildWebPushJsonPayload(out, opts);
-    return await sendApnsAlertImpl({
+    const isCall = isCallPush(out, opts);
+    // 3-2: 새 iOS 빌드 + 맞춤 파일 + 통화 아님일 때만 맞춤 소리. 통화·부재중 alert 는 null → 지금 그대로.
+    const customSoundFile = resolveIosCustomNotificationSoundFile({ out, isCall, appVersion: target.app_version });
+    const result = await sendApnsAlertImpl({
       deviceToken: target.push_token,
       title: out.title,
       body: out.body ?? "",
       data: payload.data,
       // SRV-01: event-bound non-call alerts only (call alerts unchanged).
-      collapseId: !isCallPush(out, opts) ? opts?.notification_event_id ?? null : null,
+      collapseId: !isCall ? opts?.notification_event_id ?? null : null,
       apnsEnvironment: target.apns_environment ?? null,
+      ...(customSoundFile ? { customSoundFile } : {}),
     });
+    if (!customSoundFile || payload.data.soundMode === "silent") return result;
+    return { ...result, provider_response: { ...(result.provider_response ?? {}), ios_sound: customSoundFile } };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return { status: "failed", error_message: msg, provider_response: { provider: "apns" } };

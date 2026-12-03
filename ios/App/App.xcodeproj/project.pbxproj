@@ -72,6 +72,7 @@
 		C7ORI0222FED79650016851F /* DibayAppOrientationPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7ORI0212FED79650016851F /* DibayAppOrientationPolicy.swift */; };
 		C7ORI0322FED79650016851F /* DibayAppOrientationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7ORI0312FED79650016851F /* DibayAppOrientationPlugin.swift */; };
 		CDC322802162C2C5F20294CA /* DibayAppLanguagePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A237DE8D1FCEF2DA836AFA57 /* DibayAppLanguagePlugin.swift */; };
+		C7NSB0122FED79650016851F /* NotificationSoundBridgePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7NSB0112FED79650016851F /* NotificationSoundBridgePlugin.swift */; };
 		203E6E3FAC53C34F57898939 /* DibayAdEventsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111E59F80AA3AB45D7F4E3B7 /* DibayAdEventsPlugin.swift */; };
 		B5D10C0E0A1F4E2B9C7A6E02 /* DibayNativeIntroPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5D10C0E0A1F4E2B9C7A6E01 /* DibayNativeIntroPlugin.swift */; };
 		C7BSW0222FED79650016851F /* DibayBackSwipePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7BSW0212FED79650016851F /* DibayBackSwipePlugin.swift */; };
@@ -198,6 +199,7 @@
 		C7ORI0212FED79650016851F /* DibayAppOrientationPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayAppOrientationPolicy.swift; sourceTree = "<group>"; };
 		C7ORI0312FED79650016851F /* DibayAppOrientationPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayAppOrientationPlugin.swift; sourceTree = "<group>"; };
 		A237DE8D1FCEF2DA836AFA57 /* DibayAppLanguagePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayAppLanguagePlugin.swift; sourceTree = "<group>"; };
+		C7NSB0112FED79650016851F /* NotificationSoundBridgePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationSoundBridgePlugin.swift; sourceTree = "<group>"; };
 		111E59F80AA3AB45D7F4E3B7 /* DibayAdEventsPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayAdEventsPlugin.swift; sourceTree = "<group>"; };
 		B5D10C0E0A1F4E2B9C7A6E01 /* DibayNativeIntroPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayNativeIntroPlugin.swift; sourceTree = "<group>"; };
 		C7BSW0212FED79650016851F /* DibayBackSwipePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DibayBackSwipePlugin.swift; sourceTree = "<group>"; };
@@ -335,6 +337,7 @@
 				B5D10C0E0A1F4E2B9C7A6E01 /* DibayNativeIntroPlugin.swift */,
 				C7BSW0212FED79650016851F /* DibayBackSwipePlugin.swift */,
 				C7SKT0212FED79650016851F /* DibayStoreKitPlugin.swift */,
+				C7NSB0112FED79650016851F /* NotificationSoundBridgePlugin.swift */,
 			);
 			path = Plugins;
 			sourceTree = "<group>";
@@ -672,6 +675,7 @@
 				D1B0A7C0000000000000B002 /* DibayNativeCopy.swift in Sources */,
 				C7BSW0222FED79650016851F /* DibayBackSwipePlugin.swift in Sources */,
 				C7SKT0222FED79650016851F /* DibayStoreKitPlugin.swift in Sources */,
+				C7NSB0122FED79650016851F /* NotificationSoundBridgePlugin.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

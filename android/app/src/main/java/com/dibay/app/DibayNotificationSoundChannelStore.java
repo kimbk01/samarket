@@ -128,6 +128,17 @@ public final class DibayNotificationSoundChannelStore {
     return "";
   }
 
+  /**
+   * 3-2 — 웹이 넘긴 기준 채널. {@code baseChannelIdV2}(혜택 채널 등)가 이 앱에 등록된 메시지 채널이면 그것을 쓴다 —
+   * FCM 수신 때 {@code androidChannelIdV2} 로 정한 기준 채널과 같아야 이벤트 음원 채널이 맞는다
+   * ({@link #resolveChannelForPushLocked} 의 baseChannelId 비교). 구 웹(V2 없음)은 기존 {@code baseChannelId} 그대로.
+   */
+  static String baseChannelIdForEntry(JSONObject e) {
+    String v2 = trim(e.optString("baseChannelIdV2", ""));
+    if (DibayNotificationChannelRegistry.isAllowedMessageChannelId(v2)) return v2;
+    return trim(e.optString("baseChannelId", ""));
+  }
+
   // ---------------------------------------------------------------- persistence
 
   private static SharedPreferences prefs(Context ctx) {
@@ -175,7 +186,7 @@ public final class DibayNotificationSoundChannelStore {
       JSONObject e = entries.optJSONObject(i);
       if (e == null) continue;
       String eventKey = trim(e.optString("eventKey", ""));
-      String baseChannelId = trim(e.optString("baseChannelId", ""));
+      String baseChannelId = baseChannelIdForEntry(e);
       if (!isEligibleEventKey(eventKey)
           || !DibayNotificationChannelRegistry.isAllowedMessageChannelId(baseChannelId)) {
         skipped++;

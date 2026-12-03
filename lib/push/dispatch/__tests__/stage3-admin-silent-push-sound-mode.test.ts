@@ -167,3 +167,82 @@ describe("3-1 순수 함수", () => {
     expect(m.strongerPushSoundMode(null, "silent")).toBe("silent");
   });
 });
+
+describe("3-2 어드민 끔 → 새 앱용 soundModeV2(소리 없음·진동 있음)", () => {
+  beforeEach(() => {
+    process.env.PUSH_DISPATCH_ENABLED = "1";
+    sendFcmToTarget.mockReset();
+    sendFcmToTarget.mockResolvedValue({ status: "sent", provider_response: {} });
+    loadActivePushTargets.mockReset();
+    loadActivePushTargets.mockResolvedValue([
+      { id: "dev-1", source: "user_devices", push_provider: "fcm", push_token: "token-abcdefg", device_id: "device-1", platform: "android" },
+    ]);
+  });
+
+  it("회원 설정 켜짐 + 어드민 끔 → silent + V2 silent_vibrate (기록 포함)", async () => {
+    gateDecision.current = { sendPush: true, playSound: true, vibrate: true };
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    const r = await dispatchPushForUser(payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-000" } }), {});
+    expect(sentMeta()?.push_sound_mode).toBe("silent");
+    expect(sentMeta()?.push_sound_mode_v2).toBe("silent_vibrate");
+    expect(r.deliveries[0]?.provider_response?.push_sound_mode_v2).toBe("silent_vibrate");
+  });
+
+  it("회원 설정 진동 끔 + 어드민 끔 → silent 만(V2 없음 — 더 조용한 값)", async () => {
+    gateDecision.current = { sendPush: true, playSound: true, vibrate: false };
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    await dispatchPushForUser(payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-000" } }), {});
+    expect(sentMeta()?.push_sound_mode).toBe("silent");
+    expect(sentMeta()?.push_sound_mode_v2).toBeUndefined();
+  });
+
+  it("회원 설정 무음 + 어드민 끔 → silent 만(V2 없음)", async () => {
+    gateDecision.current = { sendPush: true, playSound: false, vibrate: false };
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    await dispatchPushForUser(payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-000" } }), {});
+    expect(sentMeta()?.push_sound_mode).toBe("silent");
+    expect(sentMeta()?.push_sound_mode_v2).toBeUndefined();
+  });
+
+  it("회원 설정 무음(어드민 켜짐) → silent 만(V2 없음)", async () => {
+    gateDecision.current = { sendPush: true, playSound: false, vibrate: false };
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    await dispatchPushForUser(payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-001" } }), {});
+    expect(sentMeta()?.push_sound_mode).toBe("silent");
+    expect(sentMeta()?.push_sound_mode_v2).toBeUndefined();
+  });
+
+  it("관리자 캠페인: 회원 무음 meta + 어드민 끔 → V2 없음 · 회원 meta 없음 + 어드민 끔 → V2", async () => {
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    await dispatchPushForUser(
+      payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-000", push_sound_mode: "silent" } }),
+      { skip_settings_gate: true }
+    );
+    expect(sentMeta()?.push_sound_mode_v2).toBeUndefined();
+    sendFcmToTarget.mockClear();
+    await dispatchPushForUser(payload({ meta: { kind: "admin_notice", sound_asset_id: "DIBAY-SND-000" } }), {
+      skip_settings_gate: true,
+    });
+    expect(sentMeta()?.push_sound_mode_v2).toBe("silent_vibrate");
+  });
+
+  it("critical 관리자 업무(push_sound_required) → V2 도 없음", async () => {
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    await dispatchPushForUser(
+      payload({ meta: { kind: "admin_work", sound_asset_id: "DIBAY-SND-000", push_sound_required: true } }),
+      { skip_settings_gate: true }
+    );
+    expect(sentMeta()?.push_sound_mode_v2).toBeUndefined();
+  });
+
+  it("수신 통화 + 무음 자산 → V2 없음·payload 그대로", async () => {
+    const meta = { session_id: "s-9", sound_asset_id: "DIBAY-SND-000" };
+    const { dispatchPushForUser } = await import("@/lib/push/dispatch/dispatch-push-for-user");
+    const r = await dispatchPushForUser(payload({ notification_type: "community_messenger_incoming_call", meta }), {
+      skip_settings_gate: true,
+      call_push_kind: "incoming_call",
+    });
+    expect(sentMeta()).toEqual(meta);
+    expect(r.deliveries[0]?.provider_response && "push_sound_mode_v2" in r.deliveries[0].provider_response).toBe(false);
+  });
+});
