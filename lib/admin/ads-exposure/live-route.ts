@@ -1,3 +1,5 @@
+import { catalogPair } from "@/lib/i18n/catalog-pair";
+
 /**
  * 「실제 노출 보기」 — normal consumer routes only (no prod debug UI).
  *
@@ -42,15 +44,15 @@ export function adsLiveLinkLabel(input: {
     if (d === "community_promote") {
       return {
         href,
-        labelKo: "커뮤니티에서 보기",
-        labelEn: "View in Community",
+        labelKo: catalogPair("admin_s7d_live_view_community").ko,
+        labelEn: catalogPair("admin_s7d_live_view_community").en,
         exact: false,
       };
     }
     return {
       href,
-      labelKo: "거래에서 보기",
-      labelEn: "View in Trade",
+      labelKo: catalogPair("admin_s7d_live_view_trade").ko,
+      labelEn: catalogPair("admin_s7d_live_view_trade").en,
       exact: false,
     };
   }
@@ -59,8 +61,8 @@ export function adsLiveLinkLabel(input: {
   }
   return {
     href,
-    labelKo: "실제 노출 보기",
-    labelEn: "View live",
+    labelKo: catalogPair("admin_s7d_live_view_live").ko,
+    labelEn: catalogPair("admin_s7d_live_view_live").en,
     exact: true,
   };
 }

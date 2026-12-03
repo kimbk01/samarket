@@ -10,6 +10,7 @@ import { TRADE_TOPIC_BADGE_PICKER_START_HEX } from "@/lib/categories/to-category
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useCallback, useMemo, useState } from "react";
 import Link from "next/link";
 import { useCategoryAdmin } from "@/components/admin/categories/useCategoryAdmin";
@@ -28,10 +29,7 @@ import { notifyMainBottomNavConfigChanged } from "@/lib/app/fetch-main-bottom-na
 import { TRADE_SUBTYPE_OPTIONS, TRADE_SUBTYPE_PRESET_VALUES } from "@/lib/types/category";
 import type { CategoryWithSettings } from "@/lib/categories/types";
 import type { TradeFieldCompositionPayload } from "@/lib/trade/category-form";
-import {
-  ConsoleButton,
-  SectionHeader,
-} from "@/components/admin/trade-console/trade-console-ui";
+import { ConsoleButton } from "@/components/admin/trade-console/trade-console-ui";
 import { Sam } from "@/lib/ui/sam-component-classes";
 import { translateBy } from "@/lib/i18n/translate-by";
 
@@ -84,7 +82,6 @@ export function AdminMenusPage() {
     list,
     loading,
     loadError,
-    message,
     supabaseAvailable,
     load,
     handleDelete,
@@ -478,24 +475,31 @@ export function AdminMenusPage() {
         }
         onClose={() => setBottomNavSyncError(null)}
       />
-      <SectionHeader
-        title={safeT("admin_menu_trade_mgmt_title")}
-        description={safeT("admin_menu_trade_mgmt_subtitle")}
+      <AdminPageHeader
+        titleKey="admin_menu_trade_mgmt_title"
+        descriptionKey="admin_menu_trade_mgmt_subtitle"
         actions={
-          view.kind === "list" ? (
-            <ConsoleButton variant="primary" onClick={beginRootCreate}>
-              {safeT("admin_menu_trade_add_root")}
-            </ConsoleButton>
-          ) : (
-            <ConsoleButton
-              variant="secondary"
-              onClick={() => {
-                void goList();
-              }}
-            >
-              {safeT("admin_menu_trade_back_list")}
-            </ConsoleButton>
-          )
+          view.kind === "list"
+            ? {
+                primary: (
+                  <AdminActionButton variant="primary" onClick={beginRootCreate}>
+                    {safeT("admin_menu_trade_add_root")}
+                  </AdminActionButton>
+                ),
+              }
+            : {
+                secondary: [
+                  <AdminActionButton
+                    key="back"
+                    variant="secondary"
+                    onClick={() => {
+                      void goList();
+                    }}
+                  >
+                    {safeT("admin_menu_trade_back_list")}
+                  </AdminActionButton>,
+                ],
+              }
         }
       />
 
@@ -518,15 +522,6 @@ export function AdminMenusPage() {
         </div>
       )}
 
-      {message && (
-        <div
-          className={`rounded-ui-rect px-4 py-2 sam-text-body ${
-            message.type === "success" ? "bg-sam-success-soft text-sam-fg" : "bg-sam-danger-soft text-sam-danger"
-          }`}
-        >
-          {message.text}
-        </div>
-      )}
       {formError ? <p className="sam-text-body text-sam-danger">{formError}</p> : null}
       {/* 다시 불러오기 실패 — 직전 목록은 그대로 두고 안내 */}
       {loadError ? (

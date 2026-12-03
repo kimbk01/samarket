@@ -5,6 +5,7 @@
  * 행 → 그 매장 정산 원장 「감면 내역만」. CTA: 진행 중 = [끝 시각 변경]·[중지](위험·사유·2단계),
  * 예정 = [끝 시각 변경]·[감면 취소], 끝남·중지·취소 = 없음. revision 이 다르면(409) 다시 덮어쓰지 않는다.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -82,8 +83,16 @@ export function AdminFeeReliefDetail({
   const [reason, setReason] = useState("");
   const [stopArmed, setStopArmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [actionError, setActionError] = useState<{ code: string; signedPromiseEnd?: string | null } | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
+  /** 저장 실패 안내 — 공용 토스트(오류는 닫을 때까지 남음) */
+  const showActionError = (err: { code: string; signedPromiseEnd?: string | null }) =>
+    toast.error(
+      `${t(adminFeeReliefErrorKey(err.code === "super_admin_only" ? "forbidden" : err.code))}${
+        err.signedPromiseEnd
+          ? ` · ${t("admin_fee_relief_signed_promise", { date: formatReliefEndInclusive(err.signedPromiseEnd) })}`
+          : ""
+      }`
+    );
   const busyRef = useRef(false);
 
   const load = useCallback(async () => {
@@ -113,8 +122,6 @@ export function AdminFeeReliefDetail({
     setReason("");
     setNewEndDay("");
     setStopArmed(false);
-    setActionError(null);
-    setNotice(null);
   };
   const closeMode = () => {
     if (busyRef.current) return;
@@ -133,7 +140,6 @@ export function AdminFeeReliefDetail({
     }
     busyRef.current = true;
     setSubmitting(true);
-    setActionError(null);
     try {
       const res = await fetch(`/api/admin/fee-reliefs/${encodeURIComponent(rule.id)}`, {
         method: "PATCH",
@@ -151,7 +157,7 @@ export function AdminFeeReliefDetail({
         signedPromiseEnd?: string | null;
       };
       if (!json.ok) {
-        setActionError({ code: json.error ?? "server_error", signedPromiseEnd: json.signedPromiseEnd ?? null });
+        showActionError({ code: json.error ?? "server_error", signedPromiseEnd: json.signedPromiseEnd ?? null });
         setStopArmed(false);
         // 409: 다른 관리자가 먼저 바꿈 — 다시 저장하지 않고 최신 상태만 읽는다
         if (res.status === 409) void load();
@@ -159,11 +165,11 @@ export function AdminFeeReliefDetail({
       }
       setMode(null);
       setStopArmed(false);
-      setNotice(t("admin_fee_relief_saved"));
+      toast.success(t("admin_fee_relief_saved"));
       await load();
     } catch {
       // 최종 감사 T-8: 연결 실패는 「잘못된 입력」 이 아니다.
-      setActionError({ code: "network" });
+      showActionError({ code: "network" });
     } finally {
       busyRef.current = false;
       setSubmitting(false);
@@ -173,13 +179,6 @@ export function AdminFeeReliefDetail({
   const reasonOk = reason.trim().length >= 2;
   const newEndIso = newEndDay ? manilaEndDayToExclusiveIso(newEndDay) : null;
   const submitDisabled = !reasonOk || (mode === "change_end" && !newEndIso);
-  const errorText = actionError
-    ? `${t(adminFeeReliefErrorKey(actionError.code === "super_admin_only" ? "forbidden" : actionError.code))}${
-        actionError.signedPromiseEnd
-          ? ` · ${t("admin_fee_relief_signed_promise", { date: formatReliefEndInclusive(actionError.signedPromiseEnd) })}`
-          : ""
-      }`
-    : null;
 
   const byStore = data?.summary?.byStore ?? [];
   const totals = data?.summary?.totals ?? null;
@@ -243,17 +242,6 @@ export function AdminFeeReliefDetail({
               </div>
             ) : null}
           </div>
-
-          {notice ? (
-            <p className="rounded-ui-rect bg-sam-success-soft px-3 py-2 sam-text-helper text-sam-success" role="status">
-              {notice}
-            </p>
-          ) : null}
-          {errorText && !mode ? (
-            <p className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger" role="alert">
-              {errorText}
-            </p>
-          ) : null}
 
           <p className="flex flex-wrap items-center gap-x-3 sam-text-xxs text-sam-muted">
             <span>{t("admin_fee_relief_whole_title")}</span>
@@ -445,11 +433,6 @@ export function AdminFeeReliefDetail({
             {mode === "stop" && stopArmed ? (
               <p className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper font-semibold text-sam-danger" role="alert">
                 {t("admin_fee_relief_stop_again")}
-              </p>
-            ) : null}
-            {errorText ? (
-              <p className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-danger" role="alert">
-                {errorText}
               </p>
             ) : null}
           </div>

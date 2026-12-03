@@ -5,6 +5,7 @@
  * 사전 확인(매장 수·메뉴 수·이미지 수·연결 데이터·삭제 불가 목록) → 「삭제」 → 확인창에서 삭제할 매장 수를 직접 입력(L3 + 사유)
  * → 서버가 미리보기 토큰을 다시 계산해 같을 때만 실행. 결과는 매장별 성공·이미 삭제됨·삭제 불가·실패로 표시.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -60,7 +61,7 @@ export function AdminSampleStoreDeleteDrawer({
   const [previews, setPreviews] = useState<SampleStoreDeletePreview[]>([]);
   const [summary, setSummary] = useState<SampleStoreDeletePreviewSummary | null>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [results, setResults] = useState<SampleStoreDeleteResult[] | null>(null);
   const [executing, setExecuting] = useState(false);
   const clientRequestIdRef = useRef<string>(newClientRequestId());
@@ -68,7 +69,6 @@ export function AdminSampleStoreDeleteDrawer({
   const runPreview = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setNotice(null);
     setResults(null);
     clientRequestIdRef.current = newClientRequestId();
     try {
@@ -135,7 +135,6 @@ export function AdminSampleStoreDeleteDrawer({
     });
     if (!confirmed.ok) return;
     setExecuting(true);
-    setNotice(null);
     try {
       const res = await fetch("/api/admin/stores/sample-delete", {
         method: "POST",
@@ -163,14 +162,14 @@ export function AdminSampleStoreDeleteDrawer({
           setSummary(json.summary ?? null);
           setToken(json.confirm_token ?? null);
         }
-        setNotice(adminOperatorErrorMessage(json?.error ?? "action_failed", ko));
+        toast.error(adminOperatorErrorMessage(json?.error ?? "action_failed", ko));
         return;
       }
       const list = json.results ?? [];
       setResults(list);
       onDone(list.filter((r) => r.outcome === "deleted" || r.outcome === "already_deleted").map((r) => r.store_id));
     } catch {
-      setNotice(adminOperatorErrorMessage("network_error", ko));
+      toast.error(adminOperatorErrorMessage("network_error", ko));
     } finally {
       setExecuting(false);
     }
@@ -208,11 +207,6 @@ export function AdminSampleStoreDeleteDrawer({
       <div className="space-y-4" data-admin-sample-delete-drawer="1">
         {loading ? <AdminLoadingState ko={ko} /> : null}
         {error ? <AdminErrorState ko={ko} code={error.code} httpStatus={error.status} onRetry={() => void runPreview()} /> : null}
-        {notice ? (
-          <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 sam-text-helper text-sam-fg">
-            {notice}
-          </p>
-        ) : null}
 
         {resultSummary && results ? (
           <section className="space-y-2" data-admin-sample-delete-results="1">

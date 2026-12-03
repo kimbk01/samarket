@@ -9,6 +9,7 @@
  * - 원장 직접 수정 기능 없음 — 정정은 결정 기록으로만
  * Owner 화면과 같은 SQL 함수·컴포넌트(StoreCommissionLedgerParts / StoreCommissionLedgerTable)를 쓴다.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
@@ -301,7 +302,7 @@ export function AdminStoreCommissionLedgerPage() {
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [modalError, setModalError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const setUrl = useCallback(
     (next: Record<string, string>) => {
@@ -589,7 +590,7 @@ export function AdminStoreCommissionLedgerPage() {
       const decidedNo = modal.row.orderNo;
       setModal(null);
       setSelected(null);
-      setNotice(
+      toast.success(
         modal.decision === "approve"
           ? translateBy(lang, "admin_store_commission_refund_approved", {
                 no: decidedNo,
@@ -670,15 +671,6 @@ export function AdminStoreCommissionLedgerPage() {
       {legacyQueueLink ? (
         <div className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 sam-text-helper text-sam-fg" role="status" data-legacy-queue-notice="1">
           {translateBy(lang, "admin_the_per_order_settlement_review_scheduled", undefined, "en")}
-        </div>
-      ) : null}
-
-      {notice ? (
-        <div className="flex items-start justify-between gap-2 rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 sam-text-helper text-sam-fg" role="status" data-decision-result="1">
-          <span>{notice}</span>
-          <AdminActionButton variant="quiet" size="sm" onClick={() => setNotice(null)}>
-            {adminCta("close", lang === "ko")}
-          </AdminActionButton>
         </div>
       ) : null}
 

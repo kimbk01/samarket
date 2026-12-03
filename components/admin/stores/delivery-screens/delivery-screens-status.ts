@@ -6,6 +6,7 @@
 
 import type { PolicyCampaignCounts } from "@/lib/stores/advertising/delivery-ad-policy-campaign-counts";
 import type { PlacementInventoryModel } from "@/lib/admin/ads-exposure/placement-inventory";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 export type DeliveryScreensTab = "home" | "browse" | "taxonomy" | "launch";
 
@@ -13,12 +14,12 @@ export type DeliveryScreensTab = "home" | "browse" | "taxonomy" | "launch";
  * 고객 메뉴(상단 탭·아이콘·매장 지정)는 별도 화면 「배달·매장 › 메뉴 관리」(`/admin/delivery-menus`) —
  * 이 허브는 홈 배너·선반, 업종 목록 정책, 업종 분류만. `browse` id 는 기존 링크 호환.
  */
-export const DELIVERY_SCREENS_TABS: readonly { id: DeliveryScreensTab; labelKo: string; labelEn: string }[] = [
-  { id: "home", labelKo: "홈 화면", labelEn: "Home screen" },
-  { id: "browse", labelKo: "업종 목록 화면", labelEn: "Category list screen" },
-  { id: "taxonomy", labelKo: "업종 분류", labelEn: "Category taxonomy" },
+export const DELIVERY_SCREENS_TABS: readonly { id: DeliveryScreensTab; labelKey: MessageKey }[] = [
+  { id: "home", labelKey: "admin_s7d_screens_tab_home" },
+  { id: "browse", labelKey: "admin_s7d_screens_tab_browse" },
+  { id: "taxonomy", labelKey: "admin_s7d_screens_tab_taxonomy" },
   /** 배달 오픈 관리 — 정식 운영 / 매장 모집 (Owner 2026-11-10) */
-  { id: "launch", labelKo: "배달 오픈 관리", labelEn: "Delivery launch" },
+  { id: "launch", labelKey: "admin_s7d_screens_tab_launch" },
 ];
 
 export const DELIVERY_SCREENS_ROUTE = "/admin/delivery-screens";

@@ -14,6 +14,7 @@ import "server-only";
  *   A revoked admin's rows are kept but unreadable and never pushed.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { catalogPair } from "@/lib/i18n/catalog-pair";
 import {
   isSupportRequesterOutboxPayload,
   replaySupportRequesterNotification,
@@ -1009,7 +1010,8 @@ export async function withSettlementWorkStatus(
     if (n.kind === "settlement_commission_review" && n.workRefId) {
       return { ...n, workStatus: status.has(n.workRefId) ? settlementWorkStatusFromAdjustment(status.get(n.workRefId)) : null };
     }
-    return { ...n, workStatus: { state: "attention", labelKo: "확인 필요", labelEn: "Needs attention" } };
+    const label = catalogPair("admin_s7d_notif_work_needs_attention");
+    return { ...n, workStatus: { state: "attention", labelKo: label.ko, labelEn: label.en } };
   });
 }
 

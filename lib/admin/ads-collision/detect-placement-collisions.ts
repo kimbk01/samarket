@@ -261,8 +261,8 @@ export function detectPlacementCollisions(
           severity: "WARNING",
           severityLabelKo: labels.ko,
           severityLabelEn: labels.en,
-          reasonKo: "같은 매장이 다른 placement에서 같은 기간에 집행 중입니다. 정책상 허용될 수 있으니 확인하세요.",
-          reasonEn: "Same store runs on different placements in the same period. May be allowed — review.",
+          reasonKo: catalogPair("admin_s7d_collision_same_store_multi").ko,
+          reasonEn: catalogPair("admin_s7d_collision_same_store_multi").en,
           checkCode: "B_SAME_STORE_MULTI_PLACEMENT",
           peers: [
             {
@@ -305,8 +305,8 @@ export function detectPlacementCollisions(
       severity: "WARNING",
       severityLabelKo: labels.ko,
       severityLabelEn: labels.en,
-      reasonKo: "같은 소재가 여러 placement에 연결되어 있습니다.",
-      reasonEn: "Same creative is linked to multiple placements.",
+      reasonKo: catalogPair("admin_s7d_collision_same_creative_multi").ko,
+      reasonEn: catalogPair("admin_s7d_collision_same_creative_multi").en,
       checkCode: "C_SAME_CREATIVE_MULTI_PLACEMENT",
       peers: list.slice(1).map((p) => ({
         id: p.id,

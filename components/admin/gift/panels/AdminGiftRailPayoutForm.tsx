@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -75,7 +76,11 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const toast = useAdminToast();
+  const showMessage = useCallback(
+    (m: { tone: string; text: string }) => ((m.tone === "ok" || m.tone === "success") ? toast.success : toast.error)(m.text),
+    [toast]
+  );
   /** Form-scoped idempotency key — stable across retries, regenerated only after success. */
   const [formKey, setFormKey] = useState(newFormKey);
 
@@ -119,7 +124,6 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
     if (!moneyGuard.guard()) return;
     if (!check.ok || busy) return;
     setBusy(true);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/gift-certificates/payouts", {
         method: "POST",
@@ -137,10 +141,10 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
       const json = (await res.json()) as { ok?: boolean; error?: string; availableAfterPhp?: number };
       if (!res.ok || !json.ok) {
         const code = json.error ?? "payout_failed";
-        setMessage({ tone: "error", text: ERROR_COPY[code] ? pick(ERROR_COPY[code]) : code });
+        showMessage({ tone: "error", text: ERROR_COPY[code] ? pick(ERROR_COPY[code]) : code });
         return;
       }
-      setMessage({
+      showMessage({
         tone: "ok",
         text: t("admin_gift_payout_recorded_available_now", { amount: formatAdminPhp(json.availableAfterPhp ?? 0) }),
       });
@@ -152,7 +156,7 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
       await load();
       onPaid?.();
     } catch {
-      setMessage({ tone: "error", text: t("admin_gift_network_error_retry_same_values") });
+      showMessage({ tone: "error", text: t("admin_gift_network_error_retry_same_values") });
     } finally {
       setBusy(false);
     }
@@ -256,9 +260,6 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
           {t("admin_gift_record_payout")}
         </AdminActionButton>
       )}
-      {message ? (
-        <p className={`text-xs ${message.tone === "ok" ? "text-sam-success" : "text-sam-danger"}`}>{message.text}</p>
-      ) : null}
 
       {rows.length > 0 || histQ ? (
         <AdminGiftListSearch

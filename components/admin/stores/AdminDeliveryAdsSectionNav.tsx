@@ -12,36 +12,31 @@ const NAV_ITEMS = [
     match: (p: string) =>
       p === DELIVERY_AD_ADMIN_ROUTES.hub ||
       /^\/admin\/delivery-ads\/[0-9a-f-]{8,}/i.test(p),
-    labelKo: "운영",
-    labelEn: "Ops",
+    label: (lang: string) => translateBy(lang, "admin_s7d_ads_nav_ops"),
     dataAttr: null as string | null,
   },
   {
     href: DELIVERY_AD_ADMIN_ROUTES.inventory,
     match: (p: string) => p.startsWith(DELIVERY_AD_ADMIN_ROUTES.inventory),
-    labelKo: "지면 관리",
-    labelEn: "Placements",
+    label: (lang: string) => translateBy(lang, "admin_s7d_ads_nav_placements"),
     dataAttr: null as string | null,
   },
   {
     href: DELIVERY_AD_ADMIN_ROUTES.commercialSettings,
     match: (p: string) => p.startsWith(DELIVERY_AD_ADMIN_ROUTES.commercialSettings),
-    labelKo: "상품·가격",
-    labelEn: "Products & prices",
+    label: (lang: string) => translateBy(lang, "admin_s7d_ads_nav_products_prices"),
     dataAttr: "data-admin-delivery-ads-commercial-link",
   },
   {
     href: DELIVERY_AD_ADMIN_ROUTES.partnerMemberships,
     match: (p: string) => p.startsWith(DELIVERY_AD_ADMIN_ROUTES.partnerMemberships),
-    labelKo: "Partner 멤버십",
-    labelEn: "Partner membership",
+    label: (lang: string) => translateBy(lang, "admin_s7d_ads_nav_partner"),
     dataAttr: "data-admin-delivery-ads-partner-link",
   },
   {
     href: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
     match: (p: string) => p.startsWith(DELIVERY_AD_ADMIN_ROUTES.cashCharges),
-    labelKo: "Cash 충전 요청",
-    labelEn: "Cash top-up requests",
+    label: (lang: string) => translateBy(lang, "admin_s7d_ads_nav_cash_requests"),
     dataAttr: "data-admin-delivery-ads-cash-charges-link",
   },
 ] as const;
@@ -82,7 +77,7 @@ export function AdminDeliveryAdsSectionNav() {
               aria-current={active ? "page" : undefined}
               {...extraProps}
             >
-              {lang === "en" ? item.labelEn : item.labelKo}
+              {item.label(lang)}
             </Link>
           );
         })}

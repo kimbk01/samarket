@@ -7,6 +7,7 @@
  * 업종·수수료·매장 신청은 바꾸지 않는다. 노출 매장은 메뉴 1개 이상 (마지막 메뉴 빼기·매장 남은 메뉴 삭제 거부).
  */
 
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -245,12 +246,12 @@ export function AdminDeliveryMenusPage() {
 
   return (
     <div className="space-y-3" data-admin-delivery-menus>
+      <AdminPageHeader
+        titleKey="admin_stores_delivery_menus"
+        descriptionKey="admin_stores_build_customer_delivery_top_tabs_icons"
+      />
       <div className={`${CARD} space-y-1`}>
-        <p className="text-[16px] font-semibold text-sam-fg">{t("admin_stores_delivery_menus")}</p>
-        <p className={HINT}>
-          {t("admin_stores_build_customer_delivery_top_tabs_icons")}
-        </p>
-        <div className={`${ROW} pt-1`}>
+        <div className={ROW}>
           <AdminChipButton selected={screen.kind === "home"} onClick={() => setScreen({ kind: "home", rootId: screen.rootId })}>
             {t("admin_stores_delivery_home")}
           </AdminChipButton>
@@ -916,7 +917,7 @@ function StoresEditor({
                 >
                   ↓
                 </AdminActionButton>
-                <AdminActionButton size="sm" variant="ghost" onClick={() => setIds((p) => p.filter((x) => x !== id))}>
+                <AdminActionButton size="sm" variant="secondary" onClick={() => setIds((p) => p.filter((x) => x !== id))}>
                   {translateBy(ko ? "ko" : "en", "admin_stores_remove")}
                 </AdminActionButton>
               </li>
@@ -1039,7 +1040,7 @@ function ShortcutsEditor({
             <AdminActionButton size="sm" variant="quiet" disabled={i === list.length - 1} onClick={() => setList((p) => moveInList(p.map((x) => ({ ...x, id: x.store_id })), row.store_id, 1) ?? p)}>
               ↓
             </AdminActionButton>
-            <AdminActionButton size="sm" variant="ghost" onClick={() => setList((p) => p.filter((x) => x.store_id !== row.store_id))}>
+            <AdminActionButton size="sm" variant="secondary" onClick={() => setList((p) => p.filter((x) => x.store_id !== row.store_id))}>
               {adminCta("delete", ko)}
             </AdminActionButton>
           </li>

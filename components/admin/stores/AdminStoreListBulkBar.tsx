@@ -6,6 +6,7 @@
  * 일괄 = L3(사유 + 대상 수 재입력). 서버 `/api/admin/stores/bulk` 가 매장마다 단건 PATCH 와 같은 함수로 처리하고
  * 매장별 성공/실패를 돌려준다. 공통 수정은 노출·영업 중 여부·영업시간·배달 반경·추천 매장(HS-07)만.
  */
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useRef, useState } from "react";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminTechId, formatAdminShortId } from "@/components/admin/ui/AdminTechId";
@@ -62,7 +63,7 @@ export function AdminStoreListBulkBar({
   const [featuredFrom, setFeaturedFrom] = useState("");
   const [featuredTo, setFeaturedTo] = useState("");
   const [results, setResults] = useState<AdminStoreBulkResult[] | null>(null);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const toast = useAdminToast();
   const inFlight = useRef(false);
 
   const nameOf = (id: string) => (rowsById.get(id)?.store_name ?? "").trim();
@@ -70,7 +71,6 @@ export function AdminStoreListBulkBar({
 
   const run = async (action: AdminStoreBulkAction, extra: Record<string, unknown>, valueForLabel: unknown) => {
     if (inFlight.current || busy || selectedIds.length === 0) return;
-    setNotice(null);
     const label = actionLabel(action, valueForLabel, ko);
     const n = selectedIds.length;
     const preview = selectedIds
@@ -109,23 +109,22 @@ export function AdminStoreListBulkBar({
         summary?: { total: number; success: number; failed: number };
       } | null;
       if (!json?.ok) {
-        setNotice({ ok: false, text: adminOperatorErrorMessage(json?.error ?? "action_failed", ko) });
+        toast.error(adminOperatorErrorMessage(json?.error ?? "action_failed", ko));
         return;
       }
       const list = json.results ?? [];
       setResults(list);
       const s = json.summary ?? { total: list.length, success: 0, failed: 0 };
-      setNotice({
-        ok: s.failed === 0,
-        text: translateBy(ko ? "ko" : "en", "admin_stores_bulk_result_notice", {
+      (s.failed === 0 ? toast.success : toast.error)(
+        translateBy(ko ? "ko" : "en", "admin_stores_bulk_result_notice", {
           label,
           success: formatAdminNumber(s.success),
           failed: formatAdminNumber(s.failed),
-        }),
-      });
+        })
+      );
       onCompleted(list.filter((r) => r.ok).map((r) => r.store_id));
     } catch {
-      setNotice({ ok: false, text: adminOperatorErrorMessage("network_error", ko) });
+      toast.error(adminOperatorErrorMessage("network_error", ko));
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -149,26 +148,11 @@ export function AdminStoreListBulkBar({
       setBusy(false);
     }
     if (hours === undefined) {
-      setNotice({ ok: false, text: adminOperatorErrorMessage("load_failed", ko) });
+      toast.error(adminOperatorErrorMessage("load_failed", ko));
       return;
     }
     await run("set_business_hours", { business_hours_json: hours ?? {} }, null);
   };
-
-  const noticeBanner = notice ? (
-    <div
-      data-admin-result={notice.ok ? "success" : "error"}
-      role={notice.ok ? "status" : "alert"}
-      className={`flex items-start justify-between gap-3 border-b px-3 py-2 text-[13px] text-sam-fg ${
-        notice.ok ? "border-sam-success bg-sam-success-soft" : "border-sam-danger bg-sam-danger-soft"
-      }`}
-    >
-      <span className="whitespace-pre-wrap">{notice.text}</span>
-      <AdminActionButton variant="quiet" size="sm" className="shrink-0" onClick={() => setNotice(null)}>
-        {adminCta("close", ko)}
-      </AdminActionButton>
-    </div>
-  ) : null;
 
   const resultList = results ? (
     <div className="border-b border-sam-border bg-sam-surface-muted px-3 py-2" data-admin-store-bulk-results="1">
@@ -192,7 +176,6 @@ export function AdminStoreListBulkBar({
   if (selectedIds.length === 0) {
     return (
       <div data-admin-store-bulk-root="1">
-        {noticeBanner}
         {resultList}
       </div>
     );
@@ -203,7 +186,6 @@ export function AdminStoreListBulkBar({
 
   return (
     <div data-admin-store-bulk-root="1">
-      {noticeBanner}
       <div
         className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-sam-border bg-sam-surface px-3 py-2"
         data-admin-store-bulk-bar="1"

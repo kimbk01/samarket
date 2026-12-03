@@ -7,6 +7,8 @@
  * 재감사 v2: 상단 배지 노출 → 판매 단계(노출 아니면 회색) → 분쟁(B-3) · 채팅 수 = 거래 채팅 탭과 같은 `product_chats`(PD-2)
  * · 거래 채팅 탭 = `product_chats.trade_flow_status`(PD-1) · 후기 탭(PD-4) · 「채팅에서 보기」 = 마켓 거래 채팅방(G-6).
  */
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import Link from "next/link";
 import { adminCmRoomDetailHref } from "@/lib/admin-community-messenger/room-domain-links";
 import { useSearchParams } from "next/navigation";
@@ -28,7 +30,6 @@ import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
@@ -247,8 +248,6 @@ const REVIEW_ROLE_LABEL_KEYS: Record<string, MessageKey> = {
   buyer_to_seller: "admin_review_role_buyer_to_seller",
   seller_to_buyer: "admin_review_role_seller_to_buyer",
 };
-type Notice = { tone: "warn"; text: string } | null;
-
 const PROMOTION_STATUS_KO: Record<string, MessageKey> = {
   pending_review: "admin_trade_pd_promo_pending",
   active: "admin_trade_restrict_badge_active",
@@ -275,7 +274,7 @@ const EXTRA_ERROR_KEYS: Record<string, MessageKey> = {
 function errorTextOf(code: string, status: number): string {
   const extra = EXTRA_ERROR_KEYS[code];
   if (extra) return translate(getRuntimeAppLanguage(), extra);
-  if (/[가-힣]/.test(code)) return code;
+  if (/[\uAC00-\uD7A3]/.test(code)) return code;
   if (status >= 500 || status === 0) return tradeErrorText("server_error");
   return tradeErrorText(code);
 }
@@ -380,8 +379,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
   const post = data?.post ?? null;
   const categories = useTradeCategoryOptions();
 
-  const [banner, setBanner] = useState<{ ok: true; message: string } | null>(null);
-  const [notice, setNotice] = useState<Notice>(null);
+  const toast = useAdminToast();
   const [warnings, setWarnings] = useState<string[]>([]);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [tab, setTab] = useState<DetailTab>("revisions");
@@ -531,17 +529,14 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     const json = lastJson.current;
     setSheet(null);
     if (kind === "done") {
-      setBanner({ ok: true, message: okMessage });
-      setNotice(null);
+      toast.success(okMessage);
       setWarnings(warningsOf(t, json));
       if (opts.closeEdit) setEditing(false);
     } else if (kind === "stale") {
-      setBanner(null);
-      setNotice({ tone: "warn", text: t("admin_trade_pd_stale") });
+      toast.error(t("admin_trade_pd_stale"));
       setEditing(false);
     } else {
-      setBanner(null);
-      setNotice({ tone: "warn", text: t("admin_trade_pd_gone") });
+      toast.error(t("admin_trade_pd_gone"));
     }
     reload();
   };
@@ -682,34 +677,31 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
     <div data-trade-admin-post-detail="1" className="space-y-3">
       <BackLink href={backHref} />
 
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="sam-text-page-title font-semibold text-sam-fg [overflow-wrap:anywhere]">
-            {post.title?.trim() || t("admin_trade_posts_no_title")}
-          </h1>
-          <p className="mt-1 sam-text-body text-sam-muted">{formatTradePostPrice(post)}</p>
-          {/* 재감사 v2: 노출 → 판매 단계(노출 아니면 회색) → 분쟁 */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1">
-            <TradeVisibilityBadges moderationState={post.moderation_state} ownerState={post.owner_state} />
-            <TradeStageBadge value={post.seller_listing_state} muted={!shown} />
-            {post.has_dispute ? <AdminToneBadge tone="danger">{t("admin_trade_flow_status_dispute")}</AdminToneBadge> : null}
-          </div>
+      <header>
+        <AdminPageHeader
+          title={post.title?.trim() || t("admin_trade_posts_no_title")}
+          titleClassName="sam-text-page-title font-semibold text-sam-fg [overflow-wrap:anywhere]"
+          description={formatTradePostPrice(post)}
+          actions={{
+            secondary: [
+              <AdminActionButton key="refresh" variant="secondary" onClick={reload} disabled={busy}>
+                {busy ? t("common_loading") : t("admin_trade_dash_refresh")}
+              </AdminActionButton>,
+            ],
+          }}
+        />
+        {/* 재감사 v2: 노출 → 판매 단계(노출 아니면 회색) → 분쟁 */}
+        <div className="-mt-3 flex flex-wrap items-center gap-1">
+          <TradeVisibilityBadges moderationState={post.moderation_state} ownerState={post.owner_state} />
+          <TradeStageBadge value={post.seller_listing_state} muted={!shown} />
+          {post.has_dispute ? <AdminToneBadge tone="danger">{t("admin_trade_flow_status_dispute")}</AdminToneBadge> : null}
         </div>
-        <AdminActionButton variant="secondary" onClick={reload} disabled={busy}>
-          {busy ? t("common_loading") : t("admin_trade_dash_refresh")}
-        </AdminActionButton>
       </header>
 
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
       {warnings.length > 0 ? (
         <p role="alert" className="text-[12px] font-medium text-sam-warning">
           {warnings.join(" · ")}
         </p>
-      ) : null}
-      {notice ? (
-        <div role="status" className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-fg">
-          {notice.text}
-        </div>
       ) : null}
 
       <section className="space-y-3 rounded-ui-rect border border-sam-border bg-sam-surface p-3">
@@ -849,7 +841,7 @@ export function TradePostDetailPage({ postId }: { postId: string }) {
                         </AdminActionButton>
                       ) : null}
                       <AdminActionButton
-                        variant="ghost"
+                        variant="secondary"
                         size="sm"
                         onClick={() => setEImages((arr) => arr.filter((_, j) => j !== i))}
                       >
