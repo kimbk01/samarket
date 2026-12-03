@@ -39,12 +39,14 @@ import { resolveRequiredConsentVersions } from "@/lib/legal/resolve-required-con
 import { requiredConsentForClient } from "@/lib/legal/client-required-consent";
 import { DIBAY_HOST_SHELL_BOOT_SCRIPT } from "@/lib/platform/dibay-windows-shell";
 import { buildPreHydrationGuardScript } from "@/lib/startup/pre-hydration-guard-script";
+import { buildStreamRevealGuardScript } from "@/lib/startup/stream-reveal-guard-script";
 import { POPSTATE_BEFORE_ROUTER_BOOT_SCRIPT } from "@/lib/navigation/popstate-before-router";
 import { resolveShareSiteOrigin } from "@/lib/share/share-url";
 import "./globals.css";
 
 /** C2 — hydration 전 청크 실패 초기 가드 (빌드 SHA 고정 문자열, 요청마다 같은 값). */
 const PRE_HYDRATION_GUARD_SCRIPT = buildPreHydrationGuardScript(process.env.NEXT_PUBLIC_WEB_DEPLOY_SHA);
+const STREAM_REVEAL_GUARD_SCRIPT = buildStreamRevealGuardScript();
 
 export const metadata: Metadata = {
   title: APP_PRODUCT_DISPLAY_NAME,
@@ -149,6 +151,8 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: DIBAY_HOST_SHELL_BOOT_SCRIPT }} />
         {/* C2: 앱 번들·초기 청크 실패 시 OS 시작 화면에 갇히지 않게 — 빌드당 새로고침 1회, 이후 오류 안내+해제 */}
         <script dangerouslySetInnerHTML={{ __html: PRE_HYDRATION_GUARD_SCRIPT }} />
+        {/* S1: React 스트리밍 경계 첫 공개가 프레임 콜백에만 기대 구글 렌더에서 본문이 숨은 상자에 남았다 — 문서 뒤 React 공개 함수 보장 호출 (`lib/startup/stream-reveal-guard-script.ts`) */}
+        <script dangerouslySetInnerHTML={{ __html: STREAM_REVEAL_GUARD_SCRIPT }} />
         {/* 뒤로(popstate)를 Next 라우터보다 먼저 받는 단일 리스너 — 화면 리스너 등록 순서 문제 제거 (`lib/navigation/popstate-before-router.ts`) */}
         <script dangerouslySetInnerHTML={{ __html: POPSTATE_BEFORE_ROUTER_BOOT_SCRIPT }} />
       </head>

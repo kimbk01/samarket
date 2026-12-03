@@ -20,7 +20,6 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 type W = Record<string, unknown>;
 
 function runGuard() {
-  // eslint-disable-next-line no-new-func
   new Function(buildPreHydrationGuardScript("abc1234"))();
 }
 
