@@ -18,7 +18,7 @@ import {
   useAdminManagementSelection,
 } from "@/components/admin/management";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 import {
   COMMUNITY_TD,
   CommunityFilterBar,
@@ -45,7 +45,6 @@ import {
   formatCommunityPoints,
   useCommunityAdminAccess,
   useCommunityAdminJson,
-  type CommunityBannerState,
 } from "@/components/admin/community/members/use-community-admin-data";
 import { ADMIN_REASON_MIN_LENGTH } from "@/lib/admin/operator-ux/admin-reason";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -192,8 +191,8 @@ export function AdminCommunityMembersPage() {
   const [bulk, setBulk] = useState<{ kind: "warning" | "community_restriction"; ids: string[] } | null>(null);
   const [bulkScope, setBulkScope] = useState<CommunityRestrictionScope>("all");
   const [bulkDays, setBulkDays] = useState("7");
-  const [banner, setBanner] = useState<CommunityBannerState>(null);
-  const [bannerExtra, setBannerExtra] = useState<string[]>([]);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(language !== "en");
   const bulkResult = useRef<BulkSanctionResponse | null>(null);
   const nameOf = useMemo(() => new Map(rows.map((r) => [r.user_id, r.nickname?.trim() || r.username || formatAdminShortId(r.user_id)])), [rows]);
 
@@ -204,26 +203,28 @@ export function AdminCommunityMembersPage() {
     setBulk(null);
     reload();
     if (k !== "done") {
-      setBannerExtra([]);
-      setBanner({ ok: true, tone: "warning", message: t(k === "stale" ? "admin_community_post_stale" : "admin_community_list_gone") });
+      notifyResult({ ok: true, tone: "warning", message: t(k === "stale" ? "admin_community_post_stale" : "admin_community_list_gone") });
       return;
     }
     const d = bulkResult.current;
     const { ok: okN, fail: failN } = communityBulkSanctionCounts(d);
     const label = t(kind === "warning" ? "admin_community_mdetail_send_warning" : "admin_community_mdetail_restrict_action");
     const warnings = communityWarningsOf((d ?? {}) as Record<string, unknown>, language);
-    setBannerExtra([
+    const extra = [
       ...(d?.results ?? [])
         .filter((r) => !r.ok)
         .slice(0, 5)
         .map((r) => t("admin_info_share_scope_i_bulk_fail_line", { name: nameOf.get(r.userId) ?? formatAdminShortId(r.userId), code: r.error ?? "—" })),
       ...warnings,
-    ]);
-    setBanner({
-      ok: true,
-      ...(failN > 0 || warnings.length > 0 ? { tone: "warning" as const } : {}),
-      message: t("admin_info_share_scope_i_bulk_result", { label, ok: okN, fail: failN }),
-    });
+    ];
+    notifyResult(
+      {
+        ok: true,
+        ...(failN > 0 || warnings.length > 0 ? { tone: "warning" as const } : {}),
+        message: t("admin_info_share_scope_i_bulk_result", { label, ok: okN, fail: failN }),
+      },
+      extra
+    );
     if (failN === 0) selection.clear();
   };
 
@@ -335,15 +336,6 @@ export function AdminCommunityMembersPage() {
       }
       banner={
         <>
-          <AdminResultBanner
-            ko={language !== "en"}
-            result={banner}
-            extra={bannerExtra}
-            onClose={() => {
-              setBanner(null);
-              setBannerExtra([]);
-            }}
-          />
           {hasPeriod ? <p className="text-[12px] text-sam-muted">{t("admin_community_members_period_note")}</p> : null}
         </>
       }

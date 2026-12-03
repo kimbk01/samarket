@@ -11,7 +11,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
-import { AdminErrorState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -21,9 +21,8 @@ import { normalizeFeedSlug, normalizeSectionSlug } from "@/lib/community-feed/co
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
-
-/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
-type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string } | null;
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const INPUT = "rounded-ui-rect border border-sam-border bg-sam-surface px-2.5 py-1.5 text-[13px] text-sam-fg";
 
@@ -82,7 +81,9 @@ export function AdminCommunitySectionsPage({
   );
   const [philifeSectionSlug, setPhilifeSectionSlug] = useState(initialPhilifeSlug);
   const [busy, setBusy] = useState(false);
-  const [banner, setBanner] = useState<Banner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   useEffect(() => {
     setPhilifeSectionSlug(initialPhilifeSlug);
   }, [initialPhilifeSlug]);
@@ -92,11 +93,11 @@ export function AdminCommunitySectionsPage({
   const [isActive, setIsActive] = useState(true);
   const [edit, setEdit] = useState<CommunitySectionAdminRow | null>(null);
 
-  const fail = (code: unknown) => setBanner({ ok: false, code: sectionErrorText(code, t) });
+  const fail = (code: unknown) => notifyResult({ ok: false, code: sectionErrorText(code, t) });
   /** 409 `stale` 이면 노란 배너 + 목록 다시 불러오기(run 이 refresh) — true 를 돌려 run 이 다시 불러오게 한다 */
   const staleIf = (res: Response, j: { error?: unknown }): boolean => {
     if (res.status !== 409 || j.error !== "stale") return false;
-    setBanner({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
+    notifyResult({ ok: true, tone: "warning", message: t("admin_info_share_c_stale_reloaded") });
     setEdit(null);
     return true;
   };
@@ -122,7 +123,7 @@ export function AdminCommunitySectionsPage({
     try {
       if (await fn()) await refresh();
     } catch {
-      setBanner({ ok: false, code: "network_error" });
+      notifyResult({ ok: false, code: "network_error" });
     } finally {
       setBusy(false);
     }
@@ -150,7 +151,7 @@ export function AdminCommunitySectionsPage({
         fail(j.error);
         return false;
       }
-      setBanner(infoShareAppCacheBanner(t("admin_community_sections_philife_saved"), j.app_cache, t));
+      notifyResult(infoShareAppCacheBanner(t("admin_community_sections_philife_saved"), j.app_cache, t));
       return true;
     });
   };
@@ -177,7 +178,7 @@ export function AdminCommunitySectionsPage({
         fail(j.error);
         return false;
       }
-      setBanner({ ok: true, message: t("admin_community_sections_added", { name: name.trim() }) });
+      toast.success(t("admin_community_sections_added", { name: name.trim() }));
       setName("");
       setSlug("");
       setSortOrder(0);
@@ -205,7 +206,7 @@ export function AdminCommunitySectionsPage({
       fail(j.error);
       return false;
     }
-    setBanner(infoShareAppCacheBanner(okMessage, j.app_cache, t));
+    notifyResult(infoShareAppCacheBanner(okMessage, j.app_cache, t));
     return true;
   };
 
@@ -269,7 +270,7 @@ export function AdminCommunitySectionsPage({
         fail(j.error);
         return false;
       }
-      setBanner(infoShareAppCacheBanner(t("admin_community_sections_deleted"), j.app_cache, t));
+      notifyResult(infoShareAppCacheBanner(t("admin_community_sections_deleted"), j.app_cache, t));
       return true;
     });
 
@@ -284,7 +285,6 @@ export function AdminCommunitySectionsPage({
         title={t("admin_community_sections_title")}
         description={t("admin_community_sections_desc")}
       />
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
       <AdminCard title={t("admin_community_sections_philife_card")}>
         <p className="mb-3 text-[13px] text-sam-muted">

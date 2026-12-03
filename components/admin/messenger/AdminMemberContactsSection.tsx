@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 
@@ -30,7 +31,7 @@ export function AdminMemberContactsSection({ userId }: { userId: string }) {
   const { t, language } = useI18n();
   const [view, setView] = useState<View | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     try {
@@ -66,7 +67,8 @@ export function AdminMemberContactsSection({ userId }: { userId: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
       });
-      setNotice(res.ok ? t("admin_mc_member_deleted") : t("admin_mc_save_failed"));
+      if (res.ok) toast.success(t("admin_mc_member_deleted"));
+      else toast.error(t("admin_mc_save_failed"));
     } finally {
       setBusy(null);
       await load();
@@ -137,7 +139,6 @@ export function AdminMemberContactsSection({ userId }: { userId: string }) {
           ))}
         </ul>
       )}
-      {notice ? <p className="mt-2 text-[13px]">{notice}</p> : null}
     </section>
   );
 }

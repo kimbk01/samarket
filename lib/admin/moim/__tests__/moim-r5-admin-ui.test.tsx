@@ -67,14 +67,14 @@ const whoSelect = () => [...document.querySelectorAll("select")].find((s) => [..
 
 describe("D10 삭제된 모임 신고 처리 = 이용 제한·기각만", () => {
   it("삭제 모임이면 콘텐츠 숨김·모임 제재 선택지가 없고 안내가 보인다 (예전: 선택지가 그대로 → 「대상 없음」)", () => {
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ moimStatus: "deleted" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ moimStatus: "deleted" }), onChanged: () => {}, setBanner: () => {} })));
     expect(levelSelect()).toBeUndefined();
     expect(document.querySelector('input[type="checkbox"]')).toBeNull();
     expect(shows("admin_moim_decide_deleted_note")).toBe(true);
     expect(whoSelect()).toBeTruthy();
   });
   it("운영 중 모임은 그대로", () => {
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ moimStatus: "active" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ moimStatus: "active" }), onChanged: () => {}, setBanner: () => {} })));
     expect(levelSelect()).toBeTruthy();
     expect(document.querySelector('input[type="checkbox"]')).not.toBeNull();
   });
@@ -82,10 +82,10 @@ describe("D10 삭제된 모임 신고 처리 = 이용 제한·기각만", () => 
 
 describe("D27 이용 제한 대상 이름 = 신고 대상 종류별", () => {
   it("글 신고 = 「글쓴이」 · 모임 신고 = 「모임장」 하나만", () => {
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ targetType: "post" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ targetType: "post" }), onChanged: () => {}, setBanner: () => {} })));
     const labels = [...whoSelect().options].map((o) => o.textContent ?? "");
     expect(labels.some((l) => both("admin_moim_decide_who_target_post").includes(l))).toBe(true);
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ targetType: "moim" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ targetType: "moim" }), onChanged: () => {}, setBanner: () => {} })));
     expect([...whoSelect().options].map((o) => o.value)).toEqual(["", "host"]);
   });
 });
@@ -101,7 +101,7 @@ describe("E8 검토 시작 = L0 (확인창 없음)", () => {
     vi.stubGlobal("fetch", fetchMock);
     const setBanner = vi.fn();
     const onChanged = vi.fn();
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, banner: null, setBanner })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, setBanner })));
     const textareasBefore = document.querySelectorAll("textarea").length;
     await act(async () => {
       reviewBtn().click();
@@ -120,7 +120,7 @@ describe("E8 검토 시작 = L0 (확인창 없음)", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: false, error: "moim_conflict" }), { status: 409 })));
     const setBanner = vi.fn();
     const onChanged = vi.fn();
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, banner: null, setBanner })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged, setBanner })));
     await act(async () => {
       reviewBtn().click();
       await new Promise((r) => setTimeout(r, 0));
@@ -137,16 +137,16 @@ describe("E8 검토 시작 = L0 (확인창 없음)", () => {
 describe("E3 권한 로딩 중 버튼 끔", () => {
   it("권한을 불러오는 동안 「검토 시작」이 꺼져 있다 · 권한이 오면 켜진다", () => {
     adminMeState.loading = true;
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, setBanner: () => {} })));
     const btn = () => [...document.querySelectorAll("button")].find((b) => both("admin_moim_decide_start_review").includes(b.textContent ?? ""))!;
     expect(btn().disabled).toBe(true);
     adminMeState.loading = false;
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received", reportId: "44444444-4444-4444-8444-444444444444" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received", reportId: "44444444-4444-4444-8444-444444444444" }), onChanged: () => {}, setBanner: () => {} })));
     expect(btn().disabled).toBe(false);
   });
   it("moim 권한이 없으면 꺼져 있다", () => {
     adminMeState.moim = false;
-    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, banner: null, setBanner: () => {} })));
+    act(() => root.render(createElement(MoimReportDecisionPanel, { ctx: ctx({ status: "received" }), onChanged: () => {}, setBanner: () => {} })));
     const btn = [...document.querySelectorAll("button")].find((b) => both("admin_moim_decide_start_review").includes(b.textContent ?? ""))!;
     expect(btn.disabled).toBe(true);
   });

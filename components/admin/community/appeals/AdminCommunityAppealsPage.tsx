@@ -30,7 +30,6 @@ import {
 } from "@/components/admin/community/kit/CommunityAdminKit";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
-import { CommunityBannerView, type CommunityBanner } from "@/components/admin/community/reports/community-report-admin-shared";
 import {
   COMMUNITY_APPEAL_TABS,
   COMMUNITY_APPEAL_TAB_LABEL_KEY,
@@ -40,6 +39,7 @@ import {
   type CommunityAppealTab,
 } from "@/components/admin/community/appeals/community-appeal-types";
 import { CommunityAppealSheet, communityAppealTargetText } from "@/components/admin/community/appeals/CommunityAppealSheet";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
 
 const EMPTY_KEY: Record<CommunityAppealTab, MessageKey> = {
   pending: "admin_info_share_appeal_empty_pending",
@@ -66,7 +66,8 @@ export function AdminCommunityAppealsPage() {
   const [counts, setCounts] = useState<CommunityAppealCounts | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
 
   /** 기간 줄 = 다른 정보 공유 목록과 같은 `useCommunityListQuery` from/to(PHT) · (호환) period */
   const periodApi = lq.apiParams();
@@ -205,7 +206,6 @@ export function AdminCommunityAppealsPage() {
               {t("admin_info_share_appeal_actions_disabled", { reason: action.reason })}
             </p>
           ) : null}
-          <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
         </>
       }
       tabs={
@@ -277,7 +277,7 @@ export function AdminCommunityAppealsPage() {
           deniedReason={action.reason ?? null}
           memberHref={`/admin/community/members/${encodeURIComponent(selected.requester_user_id)}`}
           onClose={() => qs.set({ caseId: null }, { keepPage: true })}
-          onBanner={setBanner}
+          onBanner={notifyResult}
           onChanged={() => {
             void load();
             setSingleTick((n) => n + 1);

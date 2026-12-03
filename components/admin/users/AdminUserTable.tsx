@@ -4,9 +4,9 @@ import { forwardRef, memo, useCallback } from "react";
 import Link from "next/link";
 import { adminMemberNicknameSecondary } from "@/lib/admin-users/admin-member-identity";
 import {
-  adminContactEmailEmptyReasonKo,
+  adminContactEmailEmptyReason,
   adminMemberLoginAccountCopyValue,
-  adminMemberLoginAccountLabelKo,
+  adminMemberLoginAccountLabel,
 } from "@/lib/admin-users/member-sns-account";
 import {
   MEMBER_LIST_AT_ID_COLUMN_KEY,
@@ -97,9 +97,9 @@ const AdminUserTableRow = memo(function AdminUserTableRow({
   );
   const contactEmail = user.email?.trim() || "";
   const provider = resolveProvider(user);
-  const accountLabel = adminMemberLoginAccountLabelKo(user.loginAccount);
+  const accountLabel = adminMemberLoginAccountLabel(user.loginAccount, language);
   const accountCopy = adminMemberLoginAccountCopyValue(user.loginAccount);
-  const contactEmptyReason = contactEmail ? null : adminContactEmailEmptyReasonKo(user.loginAccount);
+  const contactEmptyReason = contactEmail ? null : adminContactEmailEmptyReason(user.loginAccount, language);
 
   return (
     <tr

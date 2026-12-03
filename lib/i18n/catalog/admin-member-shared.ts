@@ -2301,6 +2301,15 @@ export const adminMemberSharedMessages = {
     admin_s5a_err_media_remove_only: "로고·사진은 지우기만 할 수 있습니다. 새로고침 후 다시 해 주세요.",
     admin_s5a_err_media_fields_required: "지울 로고나 사진을 골라 주세요.",
     admin_s5a_err_already_answered: "이미 답변된 문의입니다. 새로고침해 확인해 주세요.",
+    // 어드민 감사 7단계 2부 (2026-12-04): 회원 목록 「로그인 계정」 줄 — `member-sns-account.ts` 가 회원 화면 묶음에도 실린다
+    admin_s7m_login_account_manual: "로그인 {id}",
+    admin_s7m_login_account_kakao_id: "카카오 {id}",
+    admin_s7m_login_account_kakao: "카카오",
+    admin_s7m_login_account_apple_hidden: "Apple · 이메일 가리기",
+    admin_s7m_login_account_naver: "네이버",
+    admin_s7m_contact_email_none_manual: "관리자 생성 계정",
+    admin_s7m_contact_email_none_kakao: "카카오 이메일 미동의",
+    admin_s7m_contact_email_none_apple: "Apple 이메일 가리기",
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
@@ -4587,5 +4596,14 @@ export const adminMemberSharedMessages = {
     admin_s5a_err_media_remove_only: "Logo and photos can only be removed. Refresh and try again.",
     admin_s5a_err_media_fields_required: "Pick a logo or photo to remove.",
     admin_s5a_err_already_answered: "This inquiry already has a reply. Refresh to check.",
+    // 어드민 감사 7단계 2부 (2026-12-04): 회원 목록 「로그인 계정」 줄
+    admin_s7m_login_account_manual: "Login {id}",
+    admin_s7m_login_account_kakao_id: "Kakao {id}",
+    admin_s7m_login_account_kakao: "Kakao",
+    admin_s7m_login_account_apple_hidden: "Apple · Hide My Email",
+    admin_s7m_login_account_naver: "Naver",
+    admin_s7m_contact_email_none_manual: "Created by admin",
+    admin_s7m_contact_email_none_kakao: "Kakao email not shared",
+    admin_s7m_contact_email_none_apple: "Apple Hide My Email",
   },
 } as const;

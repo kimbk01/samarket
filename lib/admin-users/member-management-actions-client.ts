@@ -2,6 +2,8 @@
  * Shared member management action executor — List Danger/bulk and Detail DangerZone.
  * Reuses existing APIs only (no parallel mutation semantics).
  */
+import type { AppLanguageCode } from "@/lib/i18n/config";
+import { translate } from "@/lib/i18n/messages";
 
 export type MemberManagementActionId =
   | "warn"
@@ -49,8 +51,11 @@ export async function executeMemberManagementAction(input: {
   userId: string;
   action: MemberManagementActionId;
   reason: string;
+  /** 매장 판매 연동 경고 문구 언어 (어드민 감사 7단계 S7 — 문구는 키로만) */
+  language?: AppLanguageCode;
 }): Promise<MemberManagementActionResult> {
   const { userId, action, reason } = input;
+  const language = input.language ?? "ko";
   const moderation = mapToModerationApiAction(action);
   if (moderation) {
     const { ok, data } = await postJson(`/api/admin/users/${encodeURIComponent(userId)}/moderation`, {
@@ -64,7 +69,7 @@ export async function executeMemberManagementAction(input: {
       error: typeof data.error === "string" ? data.error : undefined,
       message: [
         typeof data.message === "string" ? data.message : null,
-        ownerStoreSalesWarning(data.owner_store_sales),
+        ownerStoreSalesWarning(data.owner_store_sales, language),
       ]
         .filter(Boolean)
         .join("\n") || undefined,
@@ -100,6 +105,7 @@ export async function executeMemberManagementActionsBulk(input: {
   userIds: readonly string[];
   action: MemberManagementActionId;
   reason: string;
+  language?: AppLanguageCode;
 }): Promise<{
   results: MemberManagementActionResult[];
   successCount: number;
@@ -114,6 +120,7 @@ export async function executeMemberManagementActionsBulk(input: {
         userId,
         action: input.action,
         reason: input.reason,
+        language: input.language,
       }),
     );
   }
@@ -127,32 +134,35 @@ export async function executeMemberManagementActionsBulk(input: {
   };
 }
 
-export function summarizeBulkResults(results: readonly MemberManagementActionResult[]): string {
+export function summarizeBulkResults(
+  results: readonly MemberManagementActionResult[],
+  language: AppLanguageCode = "ko",
+): string {
   const ok = results.filter((r) => r.ok).length;
   const fail = results.length - ok;
-  if (fail === 0) return `${ok}명 처리 완료`;
+  if (fail === 0) return translate(language, "admin_s7m_bulk_all_done", { ok });
   const errs = results
     .filter((r) => !r.ok)
     .slice(0, 5)
-    .map((r) => `${r.userId.slice(0, 8)}…: ${r.message ?? r.error ?? "실패"}`)
+    .map((r) => `${r.userId.slice(0, 8)}…: ${r.message ?? r.error ?? translate(language, "admin_s7m_bulk_failed")}`)
     .join("\n");
-  return `성공 ${ok} / 실패 ${fail}\n${errs}`;
+  return `${translate(language, "admin_s7m_bulk_partial", { ok, fail })}\n${errs}`;
 }
 
 /** 회원 제재 ↔ 매장 판매 연동 결과 — 관리자 경고 문구 (DEF-68). */
-function ownerStoreSalesWarning(raw: unknown): string | null {
+function ownerStoreSalesWarning(raw: unknown, language: AppLanguageCode): string | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as {
     suspended?: { storeName?: string | null }[];
     still_suspended?: { storeName?: string | null }[];
   };
   const names = (rows?: { storeName?: string | null }[]) =>
-    (rows ?? []).map((x) => x.storeName || "매장").join(", ");
+    (rows ?? []).map((x) => x.storeName || translate(language, "admin_s7m_store_fallback")).join(", ");
   if (r.suspended?.length) {
-    return `이 회원이 운영하는 매장의 판매를 자동 중지했습니다: ${names(r.suspended)}`;
+    return translate(language, "admin_s7m_store_sales_auto_stopped", { names: names(r.suspended) });
   }
   if (r.still_suspended?.length) {
-    return `회원 제재로 중지된 매장 판매는 자동 재개되지 않습니다. 매장 상세에서 「판매 승인」하세요: ${names(r.still_suspended)}`;
+    return translate(language, "admin_s7m_store_sales_still_stopped", { names: names(r.still_suspended) });
   }
   return null;
 }

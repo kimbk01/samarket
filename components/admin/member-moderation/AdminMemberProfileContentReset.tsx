@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -21,7 +22,7 @@ export function AdminMemberProfileContentReset({
   const [avatar, setAvatar] = useState(false);
   const [bio, setBio] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const toast = useAdminToast();
 
   const canSubmit = (avatar || bio) && !busy;
 
@@ -37,7 +38,6 @@ export function AdminMemberProfileContentReset({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setMessage(null);
     try {
       const res = await fetch(`/api/admin/member-profile-content/${encodeURIComponent(userId)}`, {
         method: "POST",
@@ -47,18 +47,12 @@ export function AdminMemberProfileContentReset({
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
       if (!res.ok || json.ok !== true) {
-        setMessage({
-          tone: "error",
-          text: safeT("admin_member_profile_reset_failed"),
-        });
+        toast.error(safeT("admin_member_profile_reset_failed"));
         return;
       }
       setAvatar(false);
       setBio(false);
-      setMessage({
-        tone: "ok",
-        text: safeT("admin_member_profile_reset_done"),
-      });
+      toast.success(safeT("admin_member_profile_reset_done"));
       onUpdated?.();
     } finally {
       setBusy(false);
@@ -84,11 +78,6 @@ export function AdminMemberProfileContentReset({
         <AdminActionButton variant="danger" size="sm" disabled={!canSubmit} onClick={() => void submit()}>
           {adminCta("reset", ko)}
         </AdminActionButton>
-        {message ? (
-          <p className={`text-xs font-semibold ${message.tone === "ok" ? "text-sam-primary" : "text-sam-danger"}`}>
-            {message.text}
-          </p>
-        ) : null}
       </div>
     </div>
   );

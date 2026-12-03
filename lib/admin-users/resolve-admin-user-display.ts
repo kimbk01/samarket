@@ -55,6 +55,12 @@ export type AdminDisplayTestUser = {
 
 const SNS_PROVIDERS = ["google", "kakao", "apple", "naver"] as const;
 
+/**
+ * 로그인 아이디를 찾지 못했을 때 값 — 빈 문자열(화면에 보이는 「이메일 없음」 같은 문구는 화면이 키로 고른다).
+ * 어드민 감사 7단계 S7 (2026-12-04): 예전에는 한국어 문구를 값으로 돌려줬다(목록·상세 API 내부 이름 보조에만 쓰임).
+ */
+export const ADMIN_LOGIN_IDENTIFIER_NONE = "";
+
 function pickString(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
@@ -204,7 +210,7 @@ function manualLoginIdentifier(input: {
     if (!isAdminSyntheticAuthEmail(authEmail)) return authEmail;
   }
 
-  return "이메일 없음";
+  return ADMIN_LOGIN_IDENTIFIER_NONE;
 }
 
 function emailLoginIdentifier(input: {
@@ -222,7 +228,7 @@ function emailLoginIdentifier(input: {
   const providerId = pickString(input.providerUserId) ?? pickString(input.profile?.provider_user_id);
   if (providerId) return providerId;
 
-  return pickString(input.profile?.username) ?? "이메일 없음";
+  return pickString(input.profile?.username) ?? ADMIN_LOGIN_IDENTIFIER_NONE;
 }
 
 function snsLoginIdentifier(input: {
@@ -250,7 +256,7 @@ function snsLoginIdentifier(input: {
     });
   if (providerUserId) return providerUserId;
 
-  return "이메일 없음";
+  return ADMIN_LOGIN_IDENTIFIER_NONE;
 }
 
 /** 어드민 「로그인 아이디」 열 */
@@ -291,6 +297,6 @@ export function resolveAdminLoginIdentifier(input: {
     }) ??
     pickString(input.profile?.username) ??
     pickString(input.providerUserId) ??
-    "이메일 없음"
+    ADMIN_LOGIN_IDENTIFIER_NONE
   );
 }

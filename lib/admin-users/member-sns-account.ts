@@ -14,6 +14,8 @@
 import { MANUAL_MEMBER_EMAIL_SUFFIX } from "@/lib/auth/manual-member-email";
 import type { AdminAuthProvider } from "@/lib/types/admin-user";
 import type { AdminLinkedIdentity } from "@/lib/admin-users/resolve-admin-user-display";
+import type { AppLanguageCode } from "@/lib/i18n/config";
+import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 export type AdminMemberLoginAccount = {
   provider: AdminAuthProvider;
@@ -76,25 +78,31 @@ function shortId(id: string): string {
   return id.length > 14 ? `${id.slice(0, 12)}…` : id;
 }
 
-/** 목록 「회원」 칸 둘째 줄 — 누구의 어떤 계정인지 한 줄로 */
-export function adminMemberLoginAccountLabelKo(account: AdminMemberLoginAccount | null | undefined): string | null {
+/** 목록 「회원」 칸 둘째 줄 — 누구의 어떤 계정인지 한 줄로 (문구는 키 — 어드민 감사 7단계 S7) */
+export function adminMemberLoginAccountLabel(
+  account: AdminMemberLoginAccount | null | undefined,
+  language: AppLanguageCode,
+): string | null {
   if (!account) return null;
+  const tr = (key: MessageKey, vars?: Record<string, string>) => translate(language, key, vars);
   if (account.provider === "manual") {
-    return account.manualLoginId ? `로그인 ${account.manualLoginId}` : null;
+    return account.manualLoginId ? tr("admin_s7m_login_account_manual", { id: account.manualLoginId }) : null;
   }
   if (account.provider === "kakao") {
-    const base = account.providerUserId ? `카카오 ${account.providerUserId}` : "카카오";
+    const base = account.providerUserId
+      ? tr("admin_s7m_login_account_kakao_id", { id: account.providerUserId })
+      : tr("admin_s7m_login_account_kakao");
     return account.email ? `${base} · ${account.email}` : base;
   }
   if (account.provider === "apple") {
     if (account.email && !account.emailIsPrivateRelay) return `Apple ${account.email}`;
     const sub = account.providerUserId ? ` · ${shortId(account.providerUserId)}` : "";
-    return `Apple · 이메일 가리기${sub}`;
+    return `${tr("admin_s7m_login_account_apple_hidden")}${sub}`;
   }
   if (account.provider === "google") {
     return account.email ? `Google ${account.email}` : account.providerUserId ? `Google ${account.providerUserId}` : "Google";
   }
-  const label = "네이버";
+  const label = tr("admin_s7m_login_account_naver");
   return account.email ? `${label} ${account.email}` : account.providerUserId ? `${label} ${account.providerUserId}` : label;
 }
 
@@ -108,10 +116,13 @@ export function adminMemberLoginAccountCopyValue(account: AdminMemberLoginAccoun
 }
 
 /** 연락 이메일이 없을 때 이유 (내부 주소를 대신 보여주지 않는다) */
-export function adminContactEmailEmptyReasonKo(account: AdminMemberLoginAccount | null | undefined): string | null {
+export function adminContactEmailEmptyReason(
+  account: AdminMemberLoginAccount | null | undefined,
+  language: AppLanguageCode,
+): string | null {
   if (!account) return null;
-  if (account.provider === "manual") return "관리자 생성 계정";
-  if (account.provider === "kakao") return "카카오 이메일 미동의";
-  if (account.provider === "apple") return "Apple 이메일 가리기";
+  if (account.provider === "manual") return translate(language, "admin_s7m_contact_email_none_manual");
+  if (account.provider === "kakao") return translate(language, "admin_s7m_contact_email_none_kakao");
+  if (account.provider === "apple") return translate(language, "admin_s7m_contact_email_none_apple");
   return null;
 }

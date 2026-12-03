@@ -29,6 +29,7 @@ import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import type { CommunityLiveSurfaceId, CommunityLiveSurfaceRow } from "@/lib/admin/domain-dashboard/community-live-surfaces-model";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 
 function MetricValue({ value }: { value: number | null }) {
@@ -132,18 +133,20 @@ export function CommunityDashboard({
 
   return (
     <div data-community-dashboard="1" className="space-y-6">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_community_dash_title")}</h1>
-          <p className="mt-1 sam-text-body text-sam-muted">{t("admin_community_dash_subtitle")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-[13px] text-sam-muted">
-          <span data-community-dashboard-updated="1">{t("admin_community_dash_last_updated", { time: updated ? `${updated} PHT` : "—" })}</span>
-          <AdminActionButton variant="secondary" disabled={refreshing} onClick={refresh}>
-            {refreshing ? t("admin_community_dash_refreshing") : t("admin_community_dash_refresh")}
-          </AdminActionButton>
-        </div>
-      </header>
+      <AdminPageHeader
+        titleKey="admin_community_dash_title"
+        descriptionKey="admin_community_dash_subtitle"
+        actions={{
+          secondary: [
+            <span key="updated" className="text-[13px] text-sam-muted" data-community-dashboard-updated="1">
+              {t("admin_community_dash_last_updated", { time: updated ? `${updated} PHT` : "—" })}
+            </span>,
+            <AdminActionButton key="refresh" variant="secondary" disabled={refreshing} onClick={refresh}>
+              {refreshing ? t("admin_community_dash_refreshing") : t("admin_community_dash_refresh")}
+            </AdminActionButton>,
+          ],
+        }}
+      />
 
       {model.sectionErrors.length > 0 ? (
         <div role="status" className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-[13px] text-sam-warning">

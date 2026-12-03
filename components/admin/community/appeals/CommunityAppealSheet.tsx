@@ -38,6 +38,7 @@ import {
   type CommunityBanner,
 } from "@/components/admin/community/reports/community-report-admin-shared";
 import type { CommunityAppealDecision, CommunityAppealRow } from "@/components/admin/community/appeals/community-appeal-types";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -107,7 +108,7 @@ export function CommunityAppealSheet({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [deciding, setDeciding] = useState<CommunityAppealDecision | null>(null);
   const replyIntentRef = useRef<AdminSupportReplyIntent | null>(null);
   const lastJson = useRef<Record<string, unknown>>({});
@@ -176,7 +177,6 @@ export function CommunityAppealSheet({
     if (!text || !open || busy) return;
     setBusy(true);
     setError(null);
-    setNotice(null);
     const r = await sendReply(text);
     setBusy(false);
     if (!r.ok) {
@@ -184,7 +184,7 @@ export function CommunityAppealSheet({
       return;
     }
     setDraft("");
-    setNotice(t("admin_info_share_appeal_reply_sent"));
+    toast.success(t("admin_info_share_appeal_reply_sent"));
     await load();
     onChanged();
   };
@@ -417,11 +417,6 @@ export function CommunityAppealSheet({
         {error ? (
           <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
             {error}
-          </p>
-        ) : null}
-        {notice ? (
-          <p role="status" className="rounded-ui-rect border border-sam-border bg-sam-app px-3 py-2 text-[13px] text-sam-fg">
-            {notice}
           </p>
         ) : null}
 

@@ -131,7 +131,7 @@ export function AdminMemberOpsPanel({
         <div className="flex flex-wrap gap-2">
           <Link
             href={supportHref}
-            className="rounded-md bg-sam-primary px-3 py-2 text-xs font-semibold text-white"
+            className="rounded-ui-rect bg-sam-primary px-3 py-2 text-xs font-semibold text-white"
             data-member-cta="send-note"
             data-member-cta-cap="CAP-MSG-SUPPORT"
             data-member-note-support-href="1"
@@ -140,13 +140,13 @@ export function AdminMemberOpsPanel({
           </Link>
           <Link
             href={memberInquiryAdminHref(userId)}
-            className="rounded-md border border-sam-border px-3 py-2 text-xs font-semibold text-sam-fg"
+            className="rounded-ui-rect border border-sam-border px-3 py-2 text-xs font-semibold text-sam-fg"
           >
             {safeT("admin_users_cc_cta_inquiry")}
           </Link>
           <Link
             href={memberMessengerAdminHref(userId)}
-            className="rounded-md border border-sam-border px-3 py-2 text-xs font-semibold text-sam-fg"
+            className="rounded-ui-rect border border-sam-border px-3 py-2 text-xs font-semibold text-sam-fg"
             data-member-cta="messenger"
             data-member-cta-cap="CAP-MSG-MESSENGER"
           >
@@ -169,7 +169,7 @@ export function AdminMemberOpsPanel({
         ) : deletion.kind === "error" ? (
           <p className="text-sm font-semibold text-sam-danger">{deletion.message}</p>
         ) : deletion.open ? (
-          <div className="rounded-md border border-sam-danger/30 bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-danger">
+          <div className="rounded-ui-rect border border-sam-danger/30 bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-danger">
             <p className="font-semibold">
               {safeT("admin_users_deletion_open_banner")}
             </p>

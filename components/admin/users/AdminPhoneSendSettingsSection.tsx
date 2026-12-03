@@ -5,6 +5,7 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AuthPhoneSettings } from "@/lib/auth/auth-phone-settings";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -27,8 +28,7 @@ export function AdminPhoneSendSettingsSection() {
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; httpStatus?: number } | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -70,8 +70,6 @@ export function AdminPhoneSendSettingsSection() {
     });
     if (!c.ok) return;
     setSaving(true);
-    setError(null);
-    setSuccess(null);
     try {
       // 켜기/끄기는 이 섹션이 바꾸지 않는다 (위쪽 전화 인증 사용 스위치가 담당)
       const { enabled: _enabledIgnored, ...params } = settings;
@@ -88,13 +86,13 @@ export function AdminPhoneSendSettingsSection() {
         return;
       }
       if (!res.ok || !json?.ok || !json.settings) {
-        setError((json?.error ? adminOperatorErrorMessage(json.error, ko) : null) || t("admin_auth_err_phone_save"));
+        toast.error((json?.error ? adminOperatorErrorMessage(json.error, ko) : null) || t("admin_auth_err_phone_save"));
         return;
       }
       setSettings(json.settings);
-      setSuccess(t("admin_settings_saved"));
+      toast.success(t("admin_settings_saved"));
     } catch {
-      setError(t("admin_auth_err_phone_save"));
+      toast.error(t("admin_auth_err_phone_save"));
     } finally {
       setSaving(false);
     }
@@ -166,8 +164,6 @@ export function AdminPhoneSendSettingsSection() {
               className={INPUT}
             />
           </label>
-          {error ? <p className="sam-text-body-secondary text-sam-danger">{error}</p> : null}
-          {success ? <p className="sam-text-body-secondary text-sam-success">{success}</p> : null}
           <div className="flex justify-end">
             <AdminActionButton variant="secondary" onClick={() => void save()} disabled={saving}>
               {saving ? t("common_saving") : adminCta("save", ko)}

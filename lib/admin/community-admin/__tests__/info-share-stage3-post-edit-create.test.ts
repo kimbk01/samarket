@@ -3,6 +3,7 @@
  * 공지로 올리기·공지 고정 수정/순서(C8) 서버 계약 (설계 docs/audit/info-share-admin-ssot-audit-2026-12-01.md §4-3 · §5-4).
  * 각 API: 권한 없음 403 · 잘못된 입력 400 · 다른 관리자 선처리 409 · 성공.
  */
+import "@/lib/i18n/admin-catalog";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import {

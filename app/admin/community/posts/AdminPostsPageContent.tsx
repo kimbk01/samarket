@@ -39,7 +39,6 @@ import {
   useCommunityQueryState,
   type CommunityListLoadState,
 } from "@/components/admin/community/kit/CommunityAdminKit";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -55,8 +54,9 @@ import {
   communityPostErrorText,
   useCommunityTopicOptions,
   useTopicNameOf,
-  type CommunityBanner,
 } from "@/components/admin/community/posts/community-post-admin-shared";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type CommunityPostRow = {
   id: string;
@@ -177,7 +177,9 @@ export function AdminPostsPageContent() {
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadErr, setLoadErr] = useState<{ code: string; status: number } | null>(null);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
+  const toast = useAdminToast();
   const [sheet, setSheet] = useState<BulkKind | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   /** 탭별 건수 — 목록을 불러올 때마다 같은 필터(상태 제외)로 함께 받는다 (정보 공유 단독 운영 2단계 · 탭 건수 표준) */
@@ -379,19 +381,19 @@ export function AdminPostsPageContent() {
       if (j.reportsWarning) text += t("admin_info_share_posts_result_reports_warning");
       if (j.auditFailed) text += t("admin_info_share_posts_result_audit_warning", { n: j.auditFailed });
       if (failures.length === 0 && !j.reportsWarning && !j.auditFailed) {
-        setBanner({ ok: true, message: text });
+        toast.success(text);
         return;
       }
       const detail = failures
         .slice(0, 5)
         .map((f) => `「${titleOf(f.id)}」 ${BULK_FAIL_KEY[f.reason] ? t(BULK_FAIL_KEY[f.reason]!) : t("admin_community_posts_cannot_process")}`)
         .join(" · ");
-      setBanner({
+      notifyResult({
         ok: false,
         code: detail ? `${text} — ${detail}${failures.length > 5 ? t("admin_community_posts_list_more") : ""}` : text,
       });
     },
-    [t, titleOf]
+    [t, titleOf, notifyResult, toast]
   );
 
   /** 숨기기·다시 공개/복구·삭제 — 서버 1회 (행마다 조건부 상태 변경 · C6), 결과 성공 n · 실패 m */
@@ -454,7 +456,7 @@ export function AdminPostsPageContent() {
       const deleted = res.json.deleted ?? [];
       const blocked = res.json.blocked ?? [];
       if (blocked.length === 0) {
-        setBanner({ ok: true, message: t("admin_community_posts_hard_deleted", { n: deleted.length }) });
+        toast.success(t("admin_community_posts_hard_deleted", { n: deleted.length }));
       } else {
         const detail = blocked
           .slice(0, 6)
@@ -463,7 +465,7 @@ export function AdminPostsPageContent() {
             return `「${titleOf(b.id)}」 ${blockKey ? t(blockKey) : t("admin_community_posts_cannot_process")}`;
           })
           .join(" · ");
-        setBanner({
+        notifyResult({
           ok: false,
           code: t("admin_community_posts_hard_partial", { total: deleted.length + blocked.length, deleted: deleted.length, blocked: blocked.length, detail, more: blocked.length > 6 ? t("admin_community_posts_list_more") : "" }),
         });
@@ -774,7 +776,6 @@ export function AdminPostsPageContent() {
             </AdminActionLink>
           </>
         }
-        banner={<AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />}
         tabs={
           <CommunityTabs
             tabs={TABS.map((x) => ({
@@ -819,7 +820,7 @@ export function AdminPostsPageContent() {
           onClose={() => setSheet(null)}
           onSettled={(kind) => {
             setSheet(null);
-            if (kind === "stale") setBanner({ ok: false, code: t("admin_community_post_stale") });
+            if (kind === "stale") notifyResult({ ok: false, code: t("admin_community_post_stale") });
             reload();
           }}
         />

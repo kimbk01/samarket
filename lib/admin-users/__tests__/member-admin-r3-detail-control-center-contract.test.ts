@@ -13,6 +13,9 @@ import {
 import { memberAdminBlockedDistinctFromSuspended } from "@/lib/admin-users/member-admin-badge-presentation";
 import {
   MEMBER_DETAIL_CTA_CAPABILITY_MAP,
+  memberDetailCtaCapabilityMapAccountsForCatalog,
+} from "@/lib/admin-users/member-detail-cta-capability-map";
+import {
   MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KO,
   MEMBER_DETAIL_SUPPORT_MESSAGE_DEFERRED_KO,
   MEMBER_DETAIL_OVERVIEW_SECTION_LABEL_KO,
@@ -20,7 +23,6 @@ import {
   MEMBER_DETAIL_TAB_ORDER,
   groupMemberDetailDangerActions,
   memberDetailContactEmail,
-  memberDetailCtaCapabilityMapAccountsForCatalog,
   memberDetailLoginIdLabel,
   memberDetailNicknameIfDistinct,
   memberDetailOverviewSectionRenderPlan,
@@ -155,7 +157,7 @@ describe("R3 Member Detail Control Center IA", () => {
     const dz = src("components/admin/users/AdminMemberDangerZone.tsx");
     expect(findPlaceholderFinalCopy(dz)).toEqual([]);
     expect(dz).not.toContain("표시만");
-    expect(dz).toMatch(/MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KO/);
+    expect(dz).toMatch(/MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KEY/);
     expect(MEMBER_DETAIL_DANGER_EXECUTION_DEFERRED_KO).toBe("제재 워크플로에서 실행");
     expect(dz).toMatch(/data-danger-group=\{groupId\}/);
     expect(dz).toMatch(/MEMBER_DETAIL_DANGER_GROUP_ORDER/);

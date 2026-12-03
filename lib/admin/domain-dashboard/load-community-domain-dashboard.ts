@@ -27,6 +27,7 @@ import type {
   AdminDomainRecentItem,
 } from "@/lib/admin/domain-dashboard/types";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 export type CommunityDashboardInput = {
   /** today | 7d | 30d | custom (from,to = 마닐라 YYYY-MM-DD) — 기간 통계에만 적용 */
@@ -37,6 +38,12 @@ export type CommunityDashboardInput = {
   scope?: CommunityMetricScope;
   now?: Date;
 };
+
+/** 바로가기 이름 — 문구 키 (어드민 감사 7단계 S7 · 코드 안 한국어 금지) */
+function entryLabel(key: MessageKey): { labelKo: string; labelEn: string } {
+  const p = catalogPair(key);
+  return { labelKo: p.ko, labelEn: p.en };
+}
 
 function toAction(v: CommunityMetricValue): AdminDomainActionItem {
   return {
@@ -153,36 +160,35 @@ export async function loadCommunityDomainDashboard(input: CommunityDashboardInpu
 
   return {
     domain: "community",
-    titleKo: "커뮤니티 운영 대시보드",
-    titleEn: "Community operations dashboard",
-    descriptionKo: `처리 대기부터 확인하세요. 기준: 필리핀 시간 · 조치 사유는 ${COMMUNITY_ADMIN_REASON_MIN_LENGTH}자 이상.`,
-    descriptionEn: "Start with pending items. Times in Philippine time (PHT).",
+    titleKo: catalogPair("admin_s7m_cdash_title").ko,
+    titleEn: catalogPair("admin_s7m_cdash_title").en,
+    descriptionKo: catalogPair("admin_s7m_cdash_description", { min: COMMUNITY_ADMIN_REASON_MIN_LENGTH }).ko,
+    descriptionEn: catalogPair("admin_s7m_cdash_description", { min: COMMUNITY_ADMIN_REASON_MIN_LENGTH }).en,
     currentState,
     actionRequired,
     domainHealth: periodStats,
     issues,
     issuesCta: catalogPair("admin_review"),
     primaryEntries: [
-      { id: "reports", labelKo: "신고함", labelEn: "Reports", href: `${ARO_IA_001_COMMUNITY_REPORTS_PATH}?tab=pending`, frequency: "DAILY_CRITICAL" },
-      { id: "posts", labelKo: "게시글", labelEn: "Posts", href: "/admin/community/posts", frequency: "FREQUENT" },
-      { id: "comments", labelKo: "댓글", labelEn: "Comments", href: "/admin/community/comments", frequency: "FREQUENT" },
-      { id: "members", labelKo: "회원 목록", labelEn: "Members", href: "/admin/community/members", frequency: "FREQUENT" },
-      { id: "restrictions", labelKo: "활동 제한·경고", labelEn: "Restrictions & warnings", href: "/admin/community/restrictions?tab=active", frequency: "FREQUENT" },
-      { id: "support", labelKo: "문의 목록", labelEn: "Inquiries", href: "/admin/community/support?status=waiting", frequency: "FREQUENT" },
+      { id: "reports", ...entryLabel("admin_s7m_cdash_entry_reports"), href: `${ARO_IA_001_COMMUNITY_REPORTS_PATH}?tab=pending`, frequency: "DAILY_CRITICAL" },
+      { id: "posts", ...entryLabel("admin_s7m_cdash_entry_posts"), href: "/admin/community/posts", frequency: "FREQUENT" },
+      { id: "comments", ...entryLabel("admin_s7m_cdash_entry_comments"), href: "/admin/community/comments", frequency: "FREQUENT" },
+      { id: "members", ...entryLabel("admin_s7m_cdash_entry_members"), href: "/admin/community/members", frequency: "FREQUENT" },
+      { id: "restrictions", ...entryLabel("admin_s7m_cdash_entry_restrictions"), href: "/admin/community/restrictions?tab=active", frequency: "FREQUENT" },
+      { id: "support", ...entryLabel("admin_s7m_cdash_entry_support"), href: "/admin/community/support?status=waiting", frequency: "FREQUENT" },
     ],
     contextEntries: [
-      { id: "promo", labelKo: "상위노출", labelEn: "Top exposure", href: "/admin/community/ads?group=promotion", frequency: "OCCASIONAL" },
-      { id: "points", labelKo: "포인트 내역", labelEn: "Point ledger", href: "/admin/community/points", frequency: "OCCASIONAL" },
-      { id: "point", labelKo: "포인트 정책", labelEn: "Point policies", href: ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH, frequency: "CONFIGURATION" },
-      { id: "stats", labelKo: "운영 통계", labelEn: "Statistics", href: "/admin/community/stats", frequency: "OCCASIONAL" },
-      { id: "audit", labelKo: "운영 기록", labelEn: "Audit log", href: "/admin/community/audit", frequency: "OCCASIONAL" },
-      { id: "topics", labelKo: "주제", labelEn: "Topics", href: "/admin/community/topics", frequency: "CONFIGURATION" },
-      { id: "settings", labelKo: "피드·글쓰기 설정", labelEn: "Feed & posting settings", href: "/admin/community/settings", frequency: "CONFIGURATION" },
+      { id: "promo", ...entryLabel("admin_s7m_cdash_entry_promo"), href: "/admin/community/ads?group=promotion", frequency: "OCCASIONAL" },
+      { id: "points", ...entryLabel("admin_s7m_cdash_entry_points"), href: "/admin/community/points", frequency: "OCCASIONAL" },
+      { id: "point", ...entryLabel("admin_s7m_cdash_entry_point"), href: ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH, frequency: "CONFIGURATION" },
+      { id: "stats", ...entryLabel("admin_s7m_cdash_entry_stats"), href: "/admin/community/stats", frequency: "OCCASIONAL" },
+      { id: "audit", ...entryLabel("admin_s7m_cdash_entry_audit"), href: "/admin/community/audit", frequency: "OCCASIONAL" },
+      { id: "topics", ...entryLabel("admin_s7m_cdash_entry_topics"), href: "/admin/community/topics", frequency: "CONFIGURATION" },
+      { id: "settings", ...entryLabel("admin_s7m_cdash_entry_settings"), href: "/admin/community/settings", frequency: "CONFIGURATION" },
       // 설계 §C-1: 최고 관리자만 노출 — 화면 재설계 시 권한으로 숨긴다.
       {
         id: "reset",
-        labelKo: "테스트 커뮤니티 데이터 정리",
-        labelEn: "Clean test community data",
+        ...entryLabel("admin_s7m_cdash_entry_reset"),
         href: buildAdminPrelaunchResetHref(DOMAIN_RESET_SCOPE_PRESETS.community),
         frequency: "CONFIGURATION",
       },

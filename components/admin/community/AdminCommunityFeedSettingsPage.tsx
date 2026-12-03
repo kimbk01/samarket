@@ -12,7 +12,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminCard } from "@/components/admin/AdminCard";
-import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -23,8 +25,6 @@ import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admi
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
 import type { CommunityWriteEditorRollout } from "@/lib/philife/write-editor/write-editor-flag";
 
-/** `tone: "warning"` = 409(다른 관리자 선처리) 노란 배너 (정보 공유 설계 §4-5 E9) */
-type Banner = { ok: true; message: string; tone?: "warning" } | { ok: false; code: string; message?: string } | null;
 type NumKey = Exclude<keyof CommunityFeedOps, "banned_words" | "write_editor_rollout">;
 /** 「관심이웃만 보기」 = 다른 설정 행(`philife_neighborhood_section`) — 같은 「설정 저장」·변경 요약에 묶는다 (F2) */
 type ChangeKey = keyof CommunityFeedOps | "show_neighbor_only_filter";
@@ -82,9 +82,8 @@ export function AdminCommunityFeedSettingsPage() {
   const [ops, setOps] = useState<CommunityFeedOps | null>(null);
   const [bannedText, setBannedText] = useState("");
   const [neighbor, setNeighbor] = useState<NeighborState | null>(null);
-  const [banner, setBanner] = useState<Banner>(null);
-  /** 일부 저장 때 실패한 쪽 사유 줄 — 배너 하나 아래 덧붙인다 */
-  const [bannerExtra, setBannerExtra] = useState<string[]>([]);
+  /** 어드민 감사 7단계 S5 — 결과 안내는 공용 토스트 (화면 자체 결과 배너 없음) */
+  const notifyResult = useAdminResultToast(ko);
 
   const apply = useCallback((s: CommunityFeedOps, at: string | null) => {
     setSaved(s);
@@ -244,31 +243,31 @@ export function AdminCommunityFeedSettingsPage() {
     const failed = results.filter((r): r is Extract<PartResult, { ok: false }> => !r.ok);
     const failLines = failed.map((r) => tr("admin_info_share_p_part_failed", { part: tr(r.part), reason: r.reason }));
     if (failed.length === 0) {
-      setBannerExtra([]);
       const allCleared = done.length > 0 && done.every((r) => r.appCache === "cleared");
-      setBanner(
+      notifyResult(
         infoShareAppCacheBanner(tr("admin_community_settings_saved", { n: changed.length }), allCleared ? "cleared" : "failed", tr)
       );
       return;
     }
     if (done.length === 0) {
-      setBannerExtra([]);
-      setBanner(
+      notifyResult(
         failed.every((r) => r.stale)
           ? { ok: true, tone: "warning", message: tr(STALE) }
           : { ok: false, code: "save_failed", message: failLines.join(" · ") }
       );
     } else {
-      setBannerExtra(failLines);
-      setBanner({
-        ok: true,
-        tone: "warning",
-        message: tr("admin_info_share_p_partial_saved", {
-          n: done.length,
-          m: results.length,
-          saved: done.map((r) => tr(r.part)).join(", "),
-        }),
-      });
+      notifyResult(
+        {
+          ok: true,
+          tone: "warning",
+          message: tr("admin_info_share_p_partial_saved", {
+            n: done.length,
+            m: results.length,
+            saved: done.map((r) => tr(r.part)).join(", "),
+          }),
+        },
+        failLines
+      );
     }
     // 실패한 쪽은 최신값으로 다시 불러온다 (저장된 쪽도 서버 값으로 맞춤)
     await load();
@@ -279,8 +278,7 @@ export function AdminCommunityFeedSettingsPage() {
       <Link href="/admin/community" className="text-[13px] font-medium text-sam-muted hover:underline">
         {tr("admin_community_feed_settings_back")}
       </Link>
-      <h1 className="sam-text-page-title mt-1 font-semibold text-sam-fg">{tr("admin_feed_settings_page_title")}</h1>
-      <p className="mt-1 sam-text-body text-sam-muted">{tr("admin_community_feed_settings_desc")}</p>
+      <AdminPageHeader titleKey="admin_feed_settings_page_title" descriptionKey="admin_community_feed_settings_desc" />
     </header>
   );
 
@@ -322,15 +320,6 @@ export function AdminCommunityFeedSettingsPage() {
   return (
     <div className="space-y-4" data-aro-ops-ux-001-w3="1" data-admin-mgmt-proof="community-settings">
       {header}
-      <AdminResultBanner
-        ko={ko}
-        result={banner}
-        extra={bannerExtra}
-        onClose={() => {
-          setBanner(null);
-          setBannerExtra([]);
-        }}
-      />
       <form onSubmit={onSave} className="space-y-4">
         <AdminCard titleKey="admin_community_feed_settings_section_content">
           <div className="max-w-xl space-y-4 text-[13px]">
