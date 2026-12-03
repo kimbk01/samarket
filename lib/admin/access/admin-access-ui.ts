@@ -116,6 +116,7 @@ const PERMISSION_LABEL_KEY: Record<AdminPermissionKey, MessageKey> = {
   community: "admin_perm_community",
   ads: "admin_perm_ads",
   point: "admin_perm_point",
+  finance: "admin_perm_finance",
   settings: "admin_perm_settings",
   manage: "admin_perm_manage",
   dev: "admin_perm_dev",

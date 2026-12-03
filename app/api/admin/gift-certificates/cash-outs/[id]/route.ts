@@ -76,7 +76,8 @@ export async function POST(
   _req: Request,
   _context: { params: Promise<{ id: string }> }
 ) {
-  const gate = await requireAdminPermission("business");
+  /** 어드민 감사 2단계 PM1 상품권 현금화 처리 (2026-12-03) — 재무(예전 point 키도 인정) */
+  const gate = await requireAdminPermission("finance");
   if (!gate.ok) return gate.response;
   return NextResponse.json(
     { ok: false, error: "historical_gift_cash_out_read_only" },

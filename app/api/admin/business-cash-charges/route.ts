@@ -157,7 +157,8 @@ type PostBody = {
 
 /** POST — approve | reject */
 export async function POST(req: NextRequest) {
-  const gate = await requireAdminPermission("business");
+  /** 어드민 감사 2단계 PM1 캐시 충전 승인·반려 (2026-12-03) — 재무(예전 point 키도 인정) */
+  const gate = await requireAdminPermission("finance");
   if (!gate.ok) return gate.response;
 
   let body: PostBody;

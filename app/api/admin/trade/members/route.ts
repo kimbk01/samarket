@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
+import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { parseTradeAdminListPage } from "@/lib/admin/trade-admin/trade-admin-list-page";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { sanitizeAdminListSearch } from "@/lib/admin/pagination/parse-admin-list-page";
@@ -36,8 +36,8 @@ type TradeMembersRpc = {
  * 응답 모양 유지: { ok, total, limit, offset, capped(항상 false — 호환), tabCounts, rows }
  */
 export async function GET(req: NextRequest) {
-  // G-15: 같은 회원 정보 조회 = 중앙 `/api/admin/users*` 와 같은 `users` 키 (거래 화면 진입점도 동일)
-  const admin = await requireAdminPermission("users");
+  /** 어드민 감사 2단계 PM7·결정 2 (2026-12-03) — 마켓 회원 조회 = 거래 Admin 가드(O-2: 활성 관리자 전원). 계정 정지(moderation)는 users 그대로 */
+  const admin = await requireTradeAdmin();
   if (!admin.ok) return admin.response;
   const sb = admin.sb;
   const sp = req.nextUrl.searchParams;

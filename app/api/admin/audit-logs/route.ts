@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import {
   auditLogActorTypeCondition,
@@ -25,9 +25,9 @@ function tableMissing(message: string | undefined): boolean {
  *          · target_type · target_id · action(부분 일치) · from/to(PHT 날짜) · limit(20/50/100) · offset
  */
 export async function GET(req: Request) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM4 (2026-12-03) — 감사 기록(이전·이후 값 포함)은 최고관리자만 */
+  const superGate = await requireSuperAdmin();
+  if (!superGate.ok) return superGate.response;
 
   const sb = tryGetSupabaseForStores();
   if (!sb) {

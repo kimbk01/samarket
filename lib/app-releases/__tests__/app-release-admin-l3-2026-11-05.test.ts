@@ -34,6 +34,10 @@ vi.mock("@/lib/admin/require-admin-api", () => ({
     h.admin.ok ? { ok: true, userId: h.admin.userId } : { ok: false, response: new Response(null, { status: 403 }) },
 }));
 vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => ({}) }));
+// 어드민 감사 2단계 PM8 (2026-12-03): 출시 알림 발송 = manage — 시험 관리자는 그 키가 있다
+vi.mock("@/lib/admin/require-admin-permission", () => ({
+  requireAdminPermissionForApiUser: async () => ({ ok: true }),
+}));
 vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
   appendAdminRouteAudit: (...a: unknown[]) => h.audit(...a),
 }));

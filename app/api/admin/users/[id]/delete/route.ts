@@ -71,6 +71,10 @@ export async function POST(
   if (gate.via === "community_scope" && mode !== "withdraw") {
     return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "users" }, { status: 403 });
   }
+  /** 어드민 감사 2단계 PM3 (2026-12-03) — 되돌릴 수 없는 영구 삭제(purge)는 최고관리자만. 탈퇴(withdraw)는 users 그대로 */
+  if (mode === "purge" && !gate.actor.isSuperAdmin) {
+    return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "super_admin" }, { status: 403 });
+  }
   // D7 재감사 3: `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 (관리자 대상 거부)
   if (communityMemberCheckRequired(gate)) {
     const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);

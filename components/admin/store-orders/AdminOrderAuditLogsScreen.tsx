@@ -5,6 +5,7 @@
  * State lives in the URL (category · q · period · page); the order number opens the shared detail modal,
  * and Back returns here with the same filters. QA records (D8) appear only under their own category.
  */
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -41,6 +42,8 @@ import type { StoreOrderStatus } from "@/lib/stores/order-status-transitions";
 
 export function AdminOrderAuditLogsScreen() {
   const { t, language } = useI18n();
+  /** 어드민 감사 2단계 PM4 — 감사 기록은 최고관리자만 열 수 있어, 열 수 없는 관리자에게는 링크를 숨긴다 */
+  const canOpenAuditLogs = useCanOpenAdminRoute("/admin/audit-logs");
   const ko = language === "ko";
   const router = useRouter();
   const pathname = usePathname();
@@ -200,12 +203,14 @@ export function AdminOrderAuditLogsScreen() {
         ) : null}
       </section>
 
-      <p className="sam-text-xxs text-sam-meta">
-        {t("admin_store_orders_all_other_activity_records")}
-        <Link href="/admin/audit-logs" className="text-signature underline">
-          {t("admin_store_orders_admin_activity_log")}
-        </Link>
-      </p>
+      {canOpenAuditLogs ? (
+        <p className="sam-text-xxs text-sam-meta">
+          {t("admin_store_orders_all_other_activity_records")}
+          <Link href="/admin/audit-logs" className="text-signature underline">
+            {t("admin_store_orders_admin_activity_log")}
+          </Link>
+        </p>
+      ) : null}
 
       <AdminOrderDetailModal orderId={modal.orderId} section={modal.section} onClose={modal.closeOrder} onChanged={() => setReload((n) => n + 1)} />
     </div>

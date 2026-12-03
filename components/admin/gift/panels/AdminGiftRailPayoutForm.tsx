@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
@@ -56,6 +57,7 @@ function newFormKey(): string {
  * Money authority is SQL `gift_certificate_admin_store_payout`; this form only collects input + confirm.
  */
 export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; onPaid?: () => void }) {
+  const moneyGuard = useAdminWriteGuard("/admin/finance/money-actions");
   const { t, language } = useI18n();
   const ko = language !== "en";
   const pick = (c: { ko: string; en: string }) => (ko ? c.ko : c.en);
@@ -113,6 +115,8 @@ export function AdminGiftRailPayoutForm({ storeId, onPaid }: { storeId: string; 
     : ({ ok: false, error: "invalid_args" } as const);
 
   const submit = async () => {
+    /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
+    if (!moneyGuard.guard()) return;
     if (!check.ok || busy) return;
     setBusy(true);
     setMessage(null);

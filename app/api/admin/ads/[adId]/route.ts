@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import type { AdApplyStatus } from "@/lib/ads/types";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -26,6 +27,9 @@ export async function PATCH(
 ): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM2 — 광고 반려(포인트 환불)·결제 확인 = 광고 권한 (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "ads");
+  if (!permGate.ok) return permGate.response;
 
   const { adId } = await params;
   let body: PatchBody;
@@ -37,6 +41,11 @@ export async function PATCH(
 
   const { action, adminNote } = body;
   const adminId = admin.userId;
+  /** 어드민 감사 2단계 PM1 — 결제 확인(돈이 들어온 것으로 처리)은 재무 권한도 필요 */
+  if (action === "confirm_payment") {
+    const financeGate = await requireAdminPermissionForApiUser(admin, "finance");
+    if (!financeGate.ok) return financeGate.response;
+  }
 
   const svc = tryCreateSupabaseServiceClient();
   if (!svc) {

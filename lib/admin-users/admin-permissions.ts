@@ -61,6 +61,8 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<AdminRole, AdminPermissionKey[]
     "moim",
     "ads",
     "point",
+    // 어드민 감사 2단계 PM1 (2026-12-03): 재무 — 돈이 오가는 처리
+    "finance",
     "settings",
     "manage",
   ],
@@ -86,6 +88,7 @@ export const DEFAULT_PERMISSIONS_BY_ROLE: Record<AdminRole, AdminPermissionKey[]
     "moim",
     "ads",
     "point",
+    "finance",
     "settings",
     "manage",
     "dev",

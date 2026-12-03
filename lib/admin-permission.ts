@@ -3,6 +3,7 @@
  * - 역할 해석·스토리지: lib/admin-auth
  */
 
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import type { AdminRole, AdminMenuSection } from "@/lib/admin-menu-config";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import {
@@ -36,18 +37,12 @@ export function canAccessPermission(key: AdminPermissionKey): boolean {
   if (apiMe) {
     // Highest privilege bypass follows membership-derived /me.role only (not uiRole tier).
     if (apiMe.role === "super_admin") return true;
-    if (apiMe.permissions.includes(key)) return true;
-    if (key === "users_edit_membership" && apiMe.permissions.includes("users")) return true;
-    return false;
+    return adminPermissionKeyAllowed(apiMe.permissions, key);
   }
 
   const staff = getCurrentAdminStaff();
   if (!staff) return false;
-  if (staff.permissions.includes(key)) return true;
-  if (key === "users_edit_membership" && staff.permissions.includes("users")) {
-    return true;
-  }
-  return false;
+  return adminPermissionKeyAllowed(staff.permissions, key);
 }
 
 export const getCurrentAdminLoginIdForDisplay = getCurrentAdminLoginId;

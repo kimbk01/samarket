@@ -2,7 +2,7 @@ import { releaseSupportAssignmentsIfNoSupportPermission } from "@/lib/support/su
 import { NextRequest, NextResponse } from "next/server";
 import { checkAdminSetPassword, mapSupabaseWeakPasswordError } from "@/lib/auth/admin-set-password-policy";
 import { writeMemberMarketingConsent } from "@/lib/legal/marketing-consent.server";
-import { requireAdminPermission, requireSuperAdmin } from "@/lib/admin/require-admin-permission";
+import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import {
   adminTierToUiRole,
@@ -91,7 +91,8 @@ function mapStaffRow(
 }
 
 export async function GET() {
-  const gate = await requireAdminPermission("users");
+  /** 어드민 감사 2단계 PM11 (2026-12-03) — 관리자 목록(이메일·권한)은 최고관리자만(화면 /admin/staff 와 같은 규칙) */
+  const gate = await requireSuperAdmin();
   if (!gate.ok) return gate.response;
 
   const { sb } = gate;

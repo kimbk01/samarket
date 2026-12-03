@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAuditLog } from "@/lib/audit/append-audit-log";
 import { getAuditRequestMeta } from "@/lib/audit/request-meta";
 import { getRouteUserId } from "@/lib/auth/get-route-user-id";
@@ -111,9 +112,9 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM9 (2026-12-03) — 주문 매칭 알림음 쓰기 = 운영 설정 권한 */
+  const settingsGate = await requireAdminPermission("settings");
+  if (!settingsGate.ok) return settingsGate.response;
 
   const sb = tryGetSupabaseForStores();
   if (!sb) {
@@ -225,9 +226,9 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM9 (2026-12-03) — 주문 매칭 알림음 쓰기 = 운영 설정 권한 */
+  const settingsGate = await requireAdminPermission("settings");
+  if (!settingsGate.ok) return settingsGate.response;
 
   // R2 — DB 알림음 삭제(delete L3)는 확인창 사유 필수 → 감사 after_json.reason.
   const delBody = (await req.json().catch(() => null)) as { reason?: unknown } | null;
@@ -279,9 +280,9 @@ export async function DELETE(req: NextRequest) {
 type PutBody = { url?: string | null };
 
 export async function PUT(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM9 (2026-12-03) — 주문 매칭 알림음 쓰기 = 운영 설정 권한 */
+  const settingsGate = await requireAdminPermission("settings");
+  if (!settingsGate.ok) return settingsGate.response;
 
   let body: PutBody;
   try {

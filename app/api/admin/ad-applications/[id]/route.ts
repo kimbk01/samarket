@@ -1,5 +1,6 @@
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { NextRequest, NextResponse } from "next/server";
+import { permissionKeyAllowed } from "@/lib/admin/admin-user-server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import {
@@ -76,6 +77,10 @@ export async function PATCH(
     body = (await req.json()) as PatchBody;
   } catch {
     return NextResponse.json({ ok: false, error: "invalid_json" }, { status: 400 });
+  }
+  /** 어드민 감사 2단계 PM1 (2026-12-03) — 입금 확인(돈이 들어온 것으로 처리) = 재무 권한도 필요 (예전 point 키 인정). DB 접근 전에 판정 */
+  if (body.action === "confirm_payment" && !gate.actor.isSuperAdmin && !permissionKeyAllowed(gate.actor.permissions, "finance")) {
+    return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "finance" }, { status: 403 });
   }
 
   const svc = tryCreateSupabaseServiceClient();

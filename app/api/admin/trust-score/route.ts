@@ -6,6 +6,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { ADMIN_REASON_REQUIRED_CODE, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { getTradeServiceClient } from "@/lib/trade/service-supabase";
@@ -20,6 +21,9 @@ export const dynamic = "force-dynamic";
 export async function POST(req: NextRequest) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM5 — 신뢰 점수 변경 = 회원 권한 (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "users");
+  if (!permGate.ok) return permGate.response;
   const adminUserId = admin.userId;
 
   let body: {

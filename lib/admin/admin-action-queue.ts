@@ -20,6 +20,7 @@
  * DO NOT: invent queues · use /api/me/notifications as Admin ops inbox ·
  *         invent admin_ops_events table inside point CUT · merge A/B/OwnerC/AdminQ.
  */
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { projectFeedAdOpsProductStatus } from "@/lib/ads/feed-ad-ops-presentation";
 import {
@@ -246,8 +247,7 @@ function permitted(
   scope: AdminActionQueuePermissionScope | undefined
 ): boolean {
   if (!required || !scope || scope.isSuperAdmin) return true;
-  if (scope.permissions.includes(required)) return true;
-  return false;
+  return adminPermissionKeyAllowed(scope.permissions, required);
 }
 
 type QueueRows = [

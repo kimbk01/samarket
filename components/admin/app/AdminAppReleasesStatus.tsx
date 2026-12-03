@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import type { MessageKey } from "@/lib/i18n/message-key";
 
 import Link from "next/link";
@@ -41,6 +42,8 @@ function releaseRolloutLabel(status: string | null | undefined, t: (k: MessageKe
 }
 
 export function AdminAppReleasesStatus() {
+  /** 어드민 감사 2단계 PM8 (2026-12-03) — 회원 전체 출시 알림 = 알림 발송 권한(manage, API 와 같은 판정). 없으면 확인창 전에 이유를 알린다 */
+  const notifyGuard = useAdminWriteGuard("/admin/notifications");
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -138,6 +141,7 @@ export function AdminAppReleasesStatus() {
   }
 
   async function runNotify(row: Row, label: string) {
+    if (!notifyGuard.guard()) return;
     const releaseId = row.id;
     setBusy("notify");
     setMessage(null);

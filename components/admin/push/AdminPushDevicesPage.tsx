@@ -14,6 +14,7 @@ import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import { getCurrentUser, getCurrentUserIdForDb } from "@/lib/auth/get-current-user";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
@@ -91,6 +92,18 @@ function AdminPushDevicesPageInner() {
   const ko = language !== "en";
   const lq = useAdminListQuery();
   const userId = lq.query.q.trim();
+  /**
+   * 어드민 감사 2단계 PM16 (2026-12-03) — 다른 회원에게 보내는 시험 푸시 = 「알림 보내기」와 같은 manage 권한(API push/test 와 같은 판정).
+   * 본인에게 보내는 시험은 누구나. 권한이 없으면 버튼을 끄고 이유를 보인다(예전엔 눌러야 403).
+   */
+  const sendToOthers = useAdminRouteAction("/admin/notifications");
+  const [myId, setMyId] = useState<string>(() => getCurrentUser()?.id?.trim() ?? "");
+  useEffect(() => {
+    if (myId) return;
+    void getCurrentUserIdForDb().then((id) => setMyId(id?.trim() ?? ""));
+  }, [myId]);
+  const isSelfTarget = Boolean(userId) && userId === myId;
+  const testAllowed = isSelfTarget || sendToOthers.allowed;
   const [searchText, setSearchText] = useState("");
   const [searching, setSearching] = useState(false);
   const [hits, setHits] = useState<MemberHit[] | null>(null);
@@ -306,9 +319,19 @@ function AdminPushDevicesPageInner() {
 
       <AdminCard titleKey="admin_notif_snd_push_devices_title">
         <div className="flex flex-wrap items-center gap-2">
-          <AdminActionButton variant="secondary" size="sm" disabled={testBusy || !userId || loadedFor !== userId} onClick={() => void sendTest()}>
+          <AdminActionButton
+            variant="secondary"
+            size="sm"
+            disabled={testBusy || !userId || loadedFor !== userId || !testAllowed}
+            onClick={() => void sendTest()}
+          >
             {t("admin_notif_snd_push_test")}
           </AdminActionButton>
+          {!testAllowed && userId && sendToOthers.reason ? (
+            <p className="text-[13px] text-sam-muted" data-admin-action-denied="1">
+              {sendToOthers.reason}
+            </p>
+          ) : null}
           {testResult ? <p className="text-[13px] text-sam-fg">{testResult}</p> : null}
         </div>
         <div className="mt-2 overflow-x-auto">

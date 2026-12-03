@@ -10,7 +10,7 @@ import {
   resolveAdminRouteActionState,
   type AdminRouteActionState,
 } from "@/lib/admin/access/admin-access-ui";
-import type { AdminRouteAccessActor } from "@/lib/admin/access/admin-route-access";
+import { canAccessAdminRoute, type AdminRouteAccessActor } from "@/lib/admin/access/admin-route-access";
 import { isCommunityScopeAdminPath } from "@/lib/admin/access/admin-permission-scope";
 
 /** 셸의 `/api/admin/me` 스냅샷(추가 요청 없음) → 접근표 actor. */
@@ -54,4 +54,13 @@ export function useAdminWriteGuard(pathname: string): AdminRouteActionState & { 
     }),
     [state, t]
   );
+}
+
+/**
+ * 이 관리자가 그 화면을 열 수 있는가 — 열 수 없는 화면으로 가는 링크를 숨길 때(어드민 감사 2단계 PM4: 감사 기록 = 최고관리자).
+ * 셸 스냅샷을 읽는 중이면 false(링크를 잠깐 숨김 — 막힌 화면으로 보내지 않게).
+ */
+export function useCanOpenAdminRoute(href: string): boolean {
+  const { actor } = useAdminAccessActor();
+  return useMemo(() => (actor ? canAccessAdminRoute(href, actor) : false), [href, actor]);
 }

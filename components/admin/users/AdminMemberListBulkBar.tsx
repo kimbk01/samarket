@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminMe } from "@/hooks/useAdminMe";
 import { useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
@@ -58,6 +59,9 @@ export function AdminMemberListBulkBar({
 }) {
   const { t, language } = useI18n();
   const ko = language !== "en";
+  /** 어드민 감사 2단계 PM3 (2026-12-03) — 일괄 purge 는 최고관리자에게만 보인다 (API 와 같은 판정) */
+  const { isSuperAdmin } = useAdminMe();
+  const visibleActions = ACTIONS.filter((a) => a.id !== "purge" || isSuperAdmin);
   const [busy, setBusy] = useState(false);
   const [lastResults, setLastResults] = useState<MemberManagementActionResult[] | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -228,7 +232,7 @@ export function AdminMemberListBulkBar({
           {preview}
           {more}
         </span>
-        {ACTIONS.map((a) => (
+        {visibleActions.map((a) => (
           <AdminActionButton
             key={a.id}
             variant={a.id === "purge" ? "danger" : "secondary"}

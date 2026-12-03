@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
@@ -21,6 +22,9 @@ export async function GET(
 ): Promise<NextResponse> {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM12 — 회원 혜택 조회 = 회원 권한(쓰기와 같은 키) (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "users");
+  if (!permGate.ok) return permGate.response;
 
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) {

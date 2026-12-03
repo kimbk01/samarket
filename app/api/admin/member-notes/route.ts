@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireAdminApiActor } from "@/lib/admin/require-admin-permission";
+import { permissionKeyAllowed } from "@/lib/admin/admin-user-server";
+import { hasCommunityScopePermission, parseAdminPermissionScope } from "@/lib/admin/access/admin-permission-scope";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import {
   listAdminNoteThreads,
@@ -18,14 +20,28 @@ export const dynamic = "force-dynamic";
  * - 없으면 기존 응답 그대로(최근 200건) — 다른 호출자 `AdminMemberNotesPage`·`AdminStorePointPendingProvider` 호환.
  */
 export async function GET(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
+  const memberUserId = req.nextUrl.searchParams.get("memberUserId")?.trim() ?? "";
+  /**
+   * 어드민 감사 2단계 PM10 (2026-12-03) — 회원 문의 원문은 고객지원 권한(이전 문의 기록 화면 규칙과 같은 키).
+   * 한 회원의 쪽지 목록(`memberUserId`)만은 그 회원 상세를 보는 관리자에게도 연다: 회원 권한, 또는 정보 공유 회원 상세(`scope=community`)의 `community` 키.
+   */
+  const actorGate = await requireAdminApiActor();
+  if (!actorGate.ok) return actorGate.response;
+  const { actor } = actorGate;
+  const scope = parseAdminPermissionScope(req.nextUrl.searchParams.get("scope"));
+  const allowed =
+    actor.isSuperAdmin ||
+    permissionKeyAllowed(actor.permissions, "support") ||
+    (Boolean(memberUserId) &&
+      (permissionKeyAllowed(actor.permissions, "users") ||
+        (scope === "community" && hasCommunityScopePermission(actor.permissions))));
+  if (!allowed) {
+    return NextResponse.json({ ok: false, error: "forbidden_permission", permission: "support" }, { status: 403 });
   }
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
   const kindRaw = req.nextUrl.searchParams.get("kind")?.trim() ?? "";
   const kind = kindRaw === "inquiry" || kindRaw === "inbox" ? kindRaw : undefined;
-  const memberUserId = req.nextUrl.searchParams.get("memberUserId")?.trim() ?? "";
   const page = memberUserId ? null : parseMemberOpsListPageIfRequested(req.nextUrl.searchParams);
   if (page) {
     const paged = await listAdminNoteThreadsPage(sb, { kind, limit: page.limit, offset: page.offset });

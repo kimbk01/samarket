@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isRouteAdmin } from "@/lib/auth/is-route-admin";
+import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { tryGetSupabaseForStores } from "@/lib/stores/try-supabase-stores";
 import {
   memberOpsListRange,
@@ -17,9 +17,9 @@ const INQUIRY_TYPES = new Set(["general", "store_ops", "store_point", "settlemen
  * - 없으면 기존 응답 그대로(최근 300건) — 다른 호출자 `AdminPlatformInquiriesPage`·`AdminStorePointPendingProvider` 호환.
  */
 export async function GET(req: NextRequest) {
-  if (!(await isRouteAdmin())) {
-    return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
-  }
+  /** 어드민 감사 2단계 PM10 (2026-12-03) — 회원 문의 원문 = 고객지원 권한(화면 규칙과 같은 키) */
+  const supportGate = await requireAdminPermission("support");
+  if (!supportGate.ok) return supportGate.response;
 
   const sb = tryGetSupabaseForStores();
   if (!sb) {

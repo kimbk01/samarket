@@ -1,5 +1,6 @@
 "use client";
 
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { useCallback, useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { FinanceAdminNav } from "@/components/finance/FinanceAdminNav";
@@ -18,6 +19,7 @@ import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { FINANCE_ACTIVE_STATE_NS } from "@/lib/admin/status-labels/finance-status-labels";
 
 export function AdminFinanceSettingsView() {
+  const moneyGuard = useAdminWriteGuard("/admin/finance/money-actions");
   const { t, language } = useI18n();
   const ko = language !== "en";
   const [policy, setPolicy] = useState<CoinCashConversionPolicy | null>(null);
@@ -84,6 +86,8 @@ export function AdminFinanceSettingsView() {
   };
 
   const save = async (reason: string) => {
+    /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
+    if (!moneyGuard.guard()) return;
     setPending(true);
     setResult(null);
     try {

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
+import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
 import { clientSafeInternalErrorMessage } from "@/lib/http/api-route";
 import {
   APP_RELEASE_ADMIN_SCREEN_OUTDATED,
@@ -53,6 +54,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const admin = await requireAdminApiUser();
   if (!admin.ok) return admin.response;
+  /** 어드민 감사 2단계 PM8 — 회원 전체 출시 알림 발송 = 알림 발송 권한(manage) (2026-12-03) */
+  const permGate = await requireAdminPermissionForApiUser(admin, "manage");
+  if (!permGate.ok) return permGate.response;
   const sb = tryCreateSupabaseServiceClient();
   if (!sb) return NextResponse.json({ ok: false, error: "supabase_unconfigured" }, { status: 503 });
 

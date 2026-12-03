@@ -97,9 +97,12 @@ describe("R2 · MB-01 거래 회원 계정 정지 = users", () => {
     expect(handler("users/[id]/moderation/route.ts", "POST")).toMatch(permRe("users"));
     // 같은 공용 처리
     expect(handler("trade/members/[id]/moderation/route.ts", "POST")).toContain("handleAdminMemberModerationPost(");
+    // 어드민 감사 2단계 결정 2 (2026-12-03): 마켓 회원 화면 버튼은 그 화면 접근표(`/admin/trade/members` action = users)로 판정 — 같은 users 키
     expect(readFileSync(path.join(ROOT, "components/admin/trade/members/TradeMemberDetailPage.tsx"), "utf8")).toContain(
-      'useAdminRouteAction("/admin/users")'
+      'useAdminRouteAction("/admin/trade/members")'
     );
+    expectMatrix((a) => canActOnAdminRoute("/admin/trade/members", a), [true, true, true], "trade members action");
+    expect(canActOnAdminRoute("/admin/trade/members", BARE)).toBe(false);
   });
 });
 

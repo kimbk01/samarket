@@ -1,3 +1,4 @@
+import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invalidateMemberAuthCachesOnLifecycleChange } from "@/lib/auth/invalidate-member-auth-caches";
 import { normalizeAdminRole, isPrivilegedAdminRole } from "@/lib/auth/admin-policy";
@@ -225,13 +226,12 @@ export async function loadWarnedUserIdSet(
   return warned;
 }
 
+/** 권한 키 판정 — 단일 정의 `adminPermissionKeyAllowed` (예전 키 인정 포함: users→users_edit_membership · point→finance) */
 export function permissionKeyAllowed(
   permissions: AdminPermissionKey[],
   key: AdminPermissionKey
 ): boolean {
-  if (permissions.includes(key)) return true;
-  if (key === "users_edit_membership" && permissions.includes("users")) return true;
-  return false;
+  return adminPermissionKeyAllowed(permissions, key);
 }
 
 export async function actorHasPermission(

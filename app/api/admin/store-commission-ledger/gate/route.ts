@@ -13,7 +13,8 @@ export const dynamic = "force-dynamic";
 
 /** 관리자: 캐시 부족 매장 신규 주문 차단 정책 (DB 트리거와 같은 admin_settings 키). 사유 필수. */
 export async function PUT(req: NextRequest) {
-  const gate = await requireAdminPermission("business");
+  /** 어드민 감사 2단계 PM1 수수료 게이트 (2026-12-03) — 재무(예전 point 키도 인정) */
+  const gate = await requireAdminPermission("finance");
   if (!gate.ok) return gate.response;
   const { sb, actor } = gate;
 

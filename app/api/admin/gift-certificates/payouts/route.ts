@@ -73,7 +73,8 @@ type PostBody = {
 
 /** POST — pay a store's available gift rail revenue (SQL re-checks admin, amount, reference, key). */
 export async function POST(req: NextRequest) {
-  const gate = await requireAdminPermission("business");
+  /** 어드민 감사 2단계 PM1 상품권 정산 지급 (2026-12-03) — 재무(예전 point 키도 인정) */
+  const gate = await requireAdminPermission("finance");
   if (!gate.ok) return gate.response;
 
   let body: PostBody;

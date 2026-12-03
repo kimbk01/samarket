@@ -1,5 +1,6 @@
 "use client";
 
+import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import {
@@ -680,6 +681,8 @@ export function AdminBusinessCcLinks({
   section?: AdminBusinessCcLinkSection;
 }) {
   const { t } = useI18n();
+  /** 어드민 감사 2단계 PM4 — 감사 기록은 최고관리자만 열 수 있어, 열 수 없는 관리자에게는 링크를 숨긴다 */
+  const canOpenAuditLogs = useCanOpenAdminRoute("/admin/audit-logs");
   type L = { href: string; label: string; note?: string };
   const products: L[] = [
     {
@@ -718,7 +721,7 @@ export function AdminBusinessCcLinks({
     { href: businessCcReportsHref(storeId), label: t("admin_biz_cta_reports") },
   ];
   const common: L[] = [
-    { href: businessCcAuditHref(storeId), label: t("admin_biz_cta_audit") },
+    ...(canOpenAuditLogs ? [{ href: businessCcAuditHref(storeId), label: t("admin_biz_cta_audit") }] : []),
     { href: businessCcOwnerMemberHref(ownerUserId), label: t("admin_biz_cta_owner") },
     { href: businessCcDeliveryDistanceHref(), label: t("admin_biz_cta_delivery_distance") },
     { href: businessCcEntryReviewHref(storeName || slug), label: t("admin_biz_cta_entry_review") },
