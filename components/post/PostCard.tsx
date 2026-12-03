@@ -419,17 +419,19 @@ export const PostCard = memo(function PostCard({
         aria-disabled={isSoldOrClosed || undefined}
         tabIndex={isSoldOrClosed ? -1 : undefined}
         onPointerDown={() => {
-          if (showcase) return;
+          /** 판매완료 카드는 누를 수 없다 — 상세를 미리 그리지 않는다(재감사: 스크롤 시작 손 댐에 서버 상세 렌더 방지) */
+          if (showcase || isSoldOrClosed) return;
           prefetchTradePostDetailHeroImage(thumbnailUrl);
           prefetchTradePostDetailFull(router, detailHref);
         }}
         onPointerEnter={() => {
-          if (showcase) return;
+          /** 판매완료 카드는 누를 수 없다 — 상세를 미리 그리지 않는다(재감사: 스크롤 시작 손 댐에 서버 상세 렌더 방지) */
+          if (showcase || isSoldOrClosed) return;
           prefetchTradePostDetailHeroImage(thumbnailUrl);
           prefetchTradePostDetailFull(router, detailHref);
         }}
         onFocus={() => {
-          if (showcase) return;
+          if (showcase || isSoldOrClosed) return;
           prefetchTradePostDetailFull(router, detailHref);
         }}
         onClick={(e) => {

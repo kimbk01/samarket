@@ -10,12 +10,12 @@ const silent = src.slice(src.indexOf("const refreshSilent = useCallback"), src.i
 
 describe("구조 확인 — HomeProductList", () => {
   it("조용한 갱신: 실패면 목록·시각을 건드리지 않음(30초 차단 없음)", () => {
-    const failedAt = silent.indexOf("if (res.failed) return;");
+    const failedAt = silent.indexOf("if (res.failed) return false;");
     expect(failedAt).toBeGreaterThan(0);
     expect(failedAt).toBeLessThan(silent.indexOf("lastLoadedAtRef.current = Date.now();"));
   });
   it("오류·읽는 중에는 조용한 갱신을 하지 않는다(회복은 load — 쪽수 정보 포함, 복귀당 요청 1건)", () => {
-    expect(silent).toContain('if (listStateRef.current === "error" || listStateRef.current === "loading") return;');
+    expect(silent).toContain('if (listStateRef.current === "error" || listStateRef.current === "loading") return false;');
   });
   it("오류 화면일 때만 등록 — 목록 오류는 load, 동네 확인 실패는 동네 확인 다시 시도", () => {
     expect(src).toMatch(/useRetryOnReconnect\(\s*showLocationHydrateError \? "trade-market-location" : "trade-market-list",\s*showError,\s*showLocationHydrateError \? retryLocationHydrate : retryListAwaitable\s*\)/);
