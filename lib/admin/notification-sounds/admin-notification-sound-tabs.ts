@@ -6,8 +6,11 @@
  * 코드 근거 (2026-12-02 재확인):
  * - 앱 안: `resolveNotificationSoundFromSnapshot` — mapping.enabled=false → silent, use_device_default → device_default 자산(재생 주소 없음 → 무음).
  * - Android 일반 알림: `buildNativeEventSoundEntries` — enabled 이고 dibay_custom/dibay_default 일 때만 음원 주소를 채널에 넣는다.
- *   꺼짐·기기 기본음 → 주소 없음 → 기본 채널(기본음). 푸시 무음(soundMode silent)은 회원 설정에서만 나오고 관리자 「소리 켜기」와 무관.
- * - iPhone 일반 알림: `apns-sender-impl.ts` `aps.sound = "default"` — 항상 기본음.
+ *   기기 기본음 → 주소 없음 → 기본 채널(기본음).
+ * - 3단계 3-1 (2026-12-03): 관리자 「소리 켜기」 끔 → 서버가 `soundMode=silent` 로 발송(`dispatch-push-for-user` ·
+ *   `adminSilencedPushSoundMode`) → Android 무음 채널(`dibay_msg_silent_v1` = 소리·진동 없음) · iPhone `aps.sound` 생략.
+ *   예외: critical 관리자 업무 푸시는 필수 알림음(D-Q7) → 관리자 탭은 「긴급 업무는 소리」.
+ * - iPhone 일반 알림(켜짐): `apns-sender-impl.ts` `aps.sound = "default"` — 항상 기본음.
  * - 통화: 웹 `call-feedback-sound.ts` (silent/꺼짐 → 무음, custom → 파일, default → 합성 벨) ·
  *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
  */
@@ -108,6 +111,8 @@ export type AdminSoundSource = "device" | "dibay" | "custom";
 export type AdminSoundApplyValue =
   | "on"
   | "silent"
+  | "silent_no_vibrate"
+  | "silent_except_urgent"
   | "default"
   | "device_default"
   | "app_ring"
@@ -134,7 +139,12 @@ export function adminSoundApplyCell(input: {
     if (input.source === "device") return { app: "app_ring", android: "device_ring", iphone: "system_ring" };
     return { app: "on", android: "on", iphone: input.iosSoundName?.trim() ? "on" : "system_ring" };
   }
-  if (!input.enabled) return { app: "silent", android: "default", iphone: "default" };
+  if (!input.enabled) {
+    if (input.tab === "admin") {
+      return { app: "silent", android: "silent_except_urgent", iphone: "silent_except_urgent" };
+    }
+    return { app: "silent", android: "silent_no_vibrate", iphone: "silent" };
+  }
   if (input.source === "device") return { app: "silent", android: "device_default", iphone: "default" };
   return { app: "on", android: "on", iphone: "default" };
 }

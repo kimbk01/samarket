@@ -108,6 +108,8 @@ const GROUP_LABEL_KEYS: Record<AdminSoundGroup, MessageKey> = {
 const APPLY_VALUE_KEYS: Record<AdminSoundApplyValue, MessageKey> = {
   on: "admin_notif_snd_ap_on",
   silent: "admin_notif_snd_ap_silent",
+  silent_no_vibrate: "admin_notif_snd_ap_silent_no_vibrate",
+  silent_except_urgent: "admin_notif_snd_ap_silent_except_urgent",
   default: "admin_notif_snd_ap_default",
   device_default: "admin_notif_snd_ap_device_default",
   app_ring: "admin_notif_snd_ap_app_ring",

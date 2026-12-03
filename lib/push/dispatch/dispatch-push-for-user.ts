@@ -28,8 +28,10 @@ import {
 import { ensureNotificationSoundSsotHydratedForServer } from "@/lib/notifications/notification-sound-ssot-server-hydrate";
 import { enrichPushPayloadWithSoundSsotMeta } from "@/lib/push/dispatch/push-sound-ssot-enrichment";
 import {
+  adminSilencedPushSoundMode,
   pushSoundModeFromMeta,
   resolvePushSoundMode,
+  strongerPushSoundMode,
   withPushSoundMode,
   type PushSoundMode,
 } from "@/lib/push/dispatch/push-sound-mode";
@@ -348,6 +350,8 @@ export async function dispatchPushForUser(
 
   // 게이트를 먼저 거친 호출(skip_settings_gate · 관리자 캠페인·관리자 업무 알림)이 meta 로 넘긴 soundMode — 일반 알림만.
   if (!pushSoundMode && !callPush) pushSoundMode = pushSoundModeFromMeta(enrichedOut);
+  // 3-1 (2026-12-03): 어드민 알림음 「소리 켜기」 끔 → 무음. 일반 알림만 — 통화 푸시 payload 는 바꾸지 않는다.
+  if (!callPush) pushSoundMode = strongerPushSoundMode(pushSoundMode, adminSilencedPushSoundMode(enrichedOut));
 
   const loadedTargets = preloaded
     ? preloaded.targets
