@@ -34,6 +34,8 @@ export function resolveTradeUnsetPreview(input: {
     const sp = new URLSearchParams(input.search);
     if (parseTradeLocationScopeFromSearchParams(sp).mode !== "unset") return null;
     if (sanitizeMarketplaceQueryText(sp.get("q"))) return null;
+    // 카테고리 화면(`/market?category=`)은 다른 목록 컴포넌트가 그린다 — 미리 보기 대상 아님(제목만 동네가 보이지 않게)
+    if (sp.get("category")) return null;
     if (parseMarketplacePublicTradeState(sp.get("tradeState")) !== "latest") return null;
     const saved = peekLastConfirmedTradeCity(input.currentUserId);
     if (!saved) return null;

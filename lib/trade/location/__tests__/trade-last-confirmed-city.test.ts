@@ -70,7 +70,10 @@ describe("구조 확인 — 저장·지움·그리기 연결", () => {
     expect(header).toContain("resolveTradeUnsetPreview({ pathname, search: searchKeyForPreview");
   });
   it("확인을 시작한 화면을 떠났으면 주소를 바꾸지 않음 · 전체로 확정되면 저장 동네 지움 · 미확정 중 당겨서 새로고침·표시 세션 없음", () => {
-    expect(hook).toContain("if (!hookMountedRef.current || livePathnameRef.current !== pathname) return;");
+    expect(hook).toContain("if (!hookMountedRef.current || livePathnameRef.current !== pathname || liveSearchKeyRef.current !== searchKey) {");
+    // 1회용 전환 표시는 주소를 실제로 고쳤을 때만 쓴다(하드락 회원 동네 누출 정리)
+    expect(hook).toContain("if (commitScopeToUrl(next, scope)) consumeTradeMarketplaceGuestAllAfterAuthExit();");
+    expect(hook).toContain("if (memberReseed && committedToUrl) consumeTradeMarketplaceMemberBrowseReseed();");
     expect(hook).toContain("} else {\n          // 확정이 전체");
     expect(list).toContain('if (locationUnset) return "cancelled";');
     expect(list).toContain("    if (locationUnset) return;\n    if (retainedVisibleCountRef.current != null) return;");

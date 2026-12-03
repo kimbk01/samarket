@@ -104,6 +104,8 @@ export function useTradeMarketplaceLocationHydrate(): {
   /** 지금 화면 경로·마운트 여부 — 늦게 끝난 확인이 떠난 화면의 주소를 바꾸지 않게(재감사 PR C 1) */
   const livePathnameRef = useRef(pathname);
   livePathnameRef.current = pathname;
+  const liveSearchKeyRef = useRef(searchKey);
+  liveSearchKeyRef.current = searchKey;
   const hookMountedRef = useRef(true);
   useEffect(() => {
     hookMountedRef.current = true;
@@ -119,18 +121,23 @@ export function useTradeMarketplaceLocationHydrate(): {
     (!needsHydrate &&
       (scope.mode === "city" || scope.mode === "all" || scope.mode === "invalid"));
 
+  /** 반환 = 주소가 이제 맞음(같거나 바꿈). 떠난 화면이라 건너뛰었으면 false — 1회용 전환 표시는 그때 쓰지 않는다(재감사 PR C 2차) */
   const commitScopeToUrl = useCallback(
-    (next: TradeLocationScope, current: TradeLocationScope) => {
+    (next: TradeLocationScope, current: TradeLocationScope): boolean => {
       writeTradeBrowseCommittedScope(next);
       lastCommittedScopeRef.current = next;
-      if (tradeLocationScopeEquals(current, next)) return;
+      if (tradeLocationScopeEquals(current, next)) return true;
       /**
        * 확인을 시작한 화면을 이미 떠났으면 주소를 바꾸지 않는다 — 동네 확정 전 미리 보기(CUT LOC-PREVIEW)에서 상품을 눌러 들어간 뒤
        * 늦게 온 확정이 상품 화면을 목록으로 끌어내던 경로(재감사 PR C 1). 확정 값은 위에서 기록했으므로 돌아오면 그대로 쓰인다.
        */
-      if (!hookMountedRef.current || livePathnameRef.current !== pathname) return;
+      // 같은 화면이라도 그 사이 필터를 바꿨으면(검색 조건 변경) 옛 조건으로 덮지 않는다 — 다음 확인이 새 조건으로 다시 한다
+      if (!hookMountedRef.current || livePathnameRef.current !== pathname || liveSearchKeyRef.current !== searchKey) {
+        return false;
+      }
       const href = buildTradeLocationHref(pathname || "/market", searchKey, next);
       router.replace(href, { scroll: false });
+      return true;
     },
     [pathname, router, searchKey]
   );
@@ -188,12 +195,12 @@ export function useTradeMarketplaceLocationHydrate(): {
         if (authExitGuestAll) {
           /** One-shot invalidation of leaked member CITY — target is ALL only. */
           if (!shouldConsumeTradeMarketplaceGuestAllAfterAuthExit(next)) return;
-          commitScopeToUrl(next, scope);
-          consumeTradeMarketplaceGuestAllAfterAuthExit();
+          // 주소를 실제로 고쳤을 때만 1회 표시를 쓴다 — 떠난 화면이라 건너뛰었으면 돌아왔을 때 다시 전체로 바꾼다(하드락: 회원 동네 누출 1회 정리)
+          if (commitScopeToUrl(next, scope)) consumeTradeMarketplaceGuestAllAfterAuthExit();
           return;
         }
 
-        commitScopeToUrl(next, scope);
+        const committedToUrl = commitScopeToUrl(next, scope);
         /**
          * PR C (설계 resume-network-recovery-2026-12-03 §5-2 D8 · 하드락 CUT LOC-PREVIEW): 회원 master 동네로 확정된 값만
          * 기기에 남긴다 — 다음 처음 실행 때 확정 전 그 동네의 기기 저장 목록을 먼저 그린다(보여 주기 전용, 요청 없음).
@@ -208,7 +215,7 @@ export function useTradeMarketplaceLocationHydrate(): {
           // 확정이 전체(주소 없음 등)면 옛 동네 미리 보기를 버린다 — 다른 기기에서 주소를 지운 경우 매번 옛 동네가 비치지 않게(재감사 PR C 3)
           forgetLastConfirmedTradeCity();
         }
-        if (memberReseed) consumeTradeMarketplaceMemberBrowseReseed();
+        if (memberReseed && committedToUrl) consumeTradeMarketplaceMemberBrowseReseed();
       } finally {
         if (runId === runIdRef.current) setHydrating(false);
       }

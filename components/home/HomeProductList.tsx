@@ -865,7 +865,7 @@ export function HomeProductList({
     favoriteMap,
     presentationVisibleCount,
     serverHasMore,
-    listState,, locationUnset]);
+    listState, locationUnset]);
 
   const loadMoreFeed = useCallback(async () => {
     if (listPagination.hasMore) {
