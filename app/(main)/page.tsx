@@ -1,4 +1,11 @@
 import { HomeSurface } from "@/components/home-hub/HomeSurface";
+import type { Metadata } from "next";
+import { buildSeoListPageMetadata } from "@/lib/seo/seo-page-metadata";
+
+/** 검색 제목 (Owner 2026-12-03 구글 상위 노출 1단계 · `lib/seo/seo-page-metadata.ts`) */
+export function generateMetadata(): Promise<Metadata> {
+  return buildSeoListPageMetadata("seo_page_home_title");
+}
 
 /**
  * App home (`/`) — 앱 홈 (Owner 「구현 시작」 2026-11-09). 커뮤니티 피드는 `/philife`.

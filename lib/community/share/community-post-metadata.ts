@@ -1,3 +1,4 @@
+import { safeTranslate } from "@/lib/i18n/safe-translate";
 import type { Metadata } from "next";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
 import {
@@ -17,7 +18,8 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
   const images = [resolveCommunityPostShareOgImageUrl(post, origin)];
 
   return {
-    title,
+    /** 검색 결과 제목만 꼬리말 (구글 상위 노출 1단계 · Owner 2026-12-03) — 링크 미리보기(OG) 제목은 글 제목 그대로 */
+    title: buildCommunityPostSearchTitle(title),
     description,
     openGraph: {
       title,
@@ -34,4 +36,10 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
     },
     alternates: { canonical: url },
   };
+}
+
+/** 한글이 든 글 = 한국어 꼬리말, 아니면 영어 — 글 언어를 따른다(화면 언어 아님: 검색 로봇은 영어로 들어온다) */
+export function buildCommunityPostSearchTitle(postTitle: string): string {
+  const lang = /[\uAC00-\uD7A3]/.test(postTitle) ? "ko" : "en";
+  return `${postTitle} | ${safeTranslate(lang, "seo_post_title_suffix")}`;
 }
