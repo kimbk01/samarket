@@ -59,22 +59,27 @@ function subscribe(l: () => void) {
   };
 }
 
-export function useSupportCategorySettings(): SupportCategorySettingsIndex {
+/**
+ * `enabled` = 지금 이름이 필요한 때만 읽는다 — 앱에 항상 붙어 있는 고객센터 창이 닫혀 있는데도 앱 시작마다 읽던 것을 없앤다
+ * (감사 `lounge-entry-full-audit` §2 D3). 이미 읽은 값은 그대로 보인다.
+ */
+export function useSupportCategorySettings(enabled = true): SupportCategorySettingsIndex {
   const index = useSyncExternalStore(
     subscribe,
     () => current,
     () => EMPTY
   );
   useEffect(() => {
+    if (!enabled) return;
     void loadSupportCategorySettings();
-  }, []);
+  }, [enabled]);
   return index;
 }
 
 /** 분야·세부 표시 이름 — 어드민 설정 이름(현재 언어) 우선, 없으면 코드 기본 이름 */
-export function useSupportCategoryLabels() {
+export function useSupportCategoryLabels(enabled = true) {
   const { t, language } = useI18n();
-  const index = useSupportCategorySettings();
+  const index = useSupportCategorySettings(enabled);
   const categoryLabel = useCallback(
     (audience: SupportAudience, categoryId: string | null | undefined): string => {
       if (!categoryId) return "";
