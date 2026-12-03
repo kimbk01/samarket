@@ -53,6 +53,70 @@ final class DibayConnectivity {
     }
   }
 
+  /**
+   * 인터넷 복귀 감시 (설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D9 · Owner 「PR D 구현」 2026-12-03).
+   *
+   * <p>OS 기본 네트워크가 「인터넷 검증됨」(INTERNET + VALIDATED)이 될 때 메인 스레드에서 {@code listener.onValidated(fromLost)}.
+   * {@code fromLost} = 직전에 「검증 안 됨/연결 없음」을 본 뒤의 진짜 복귀(true) · 등록 직후 첫 상태(false).
+   * 같은 상태가 반복 통지되면 한 번만 부른다. 요청 0건(OS 가 이미 검증한 값만 읽음).
+   */
+  interface ValidatedListener {
+    void onValidated(boolean fromLost);
+  }
+
+  /** 등록 — 해제는 {@link #unregisterValidatedWatcher}. 실패하면 null(구형 기기·권한 — 동작 없음). */
+  static ConnectivityManager.NetworkCallback registerValidatedWatcher(Context ctx, ValidatedListener listener) {
+    try {
+      ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (cm == null) return null;
+      Handler main = new Handler(Looper.getMainLooper());
+      ConnectivityManager.NetworkCallback cb =
+          new ConnectivityManager.NetworkCallback() {
+            /** null = 아직 모름(등록 직후) · TRUE 검증됨 · FALSE 검증 안 됨/연결 없음 — 메인 스레드에서만 읽고 쓴다 */
+            private Boolean last = null;
+
+            private void post(final boolean validated) {
+              main.post(
+                  () -> {
+                    Boolean prev = last;
+                    last = validated;
+                    if (!validated) return;
+                    if (Boolean.TRUE.equals(prev)) return;
+                    listener.onValidated(Boolean.FALSE.equals(prev));
+                  });
+            }
+
+            @Override
+            public void onCapabilitiesChanged(Network network, NetworkCapabilities caps) {
+              post(
+                  caps != null
+                      && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                      && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED));
+            }
+
+            @Override
+            public void onLost(Network network) {
+              post(false);
+            }
+          };
+      cm.registerDefaultNetworkCallback(cb);
+      return cb;
+    } catch (Exception e) {
+      Log.w(TAG, "validated_watch_register_failed " + e.getClass().getSimpleName());
+      return null;
+    }
+  }
+
+  static void unregisterValidatedWatcher(Context ctx, ConnectivityManager.NetworkCallback cb) {
+    if (cb == null) return;
+    try {
+      ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+      if (cm != null) cm.unregisterNetworkCallback(cb);
+    } catch (Exception e) {
+      Log.w(TAG, "validated_watch_unregister_failed " + e.getClass().getSimpleName());
+    }
+  }
+
   /** 웹 브리지 값 — "1" 검증됨 · "0" 인터넷 없음 · "" 알 수 없음 */
   static String bridgeValue(Context ctx) {
     Boolean v = isInternetValidated(ctx);

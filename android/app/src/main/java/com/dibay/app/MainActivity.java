@@ -391,6 +391,14 @@ public class MainActivity extends BridgeActivity {
   private Runnable v4AcceptScreenReadyWatchdogRunnable = null;
   private View webViewLoadErrorOverlay = null;
   private TextView webViewLoadErrorDetail = null;
+  /**
+   * 인터넷 복귀 감시 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D9 · Owner 「PR D 구현」) — onStart 등록·onStop 해제.
+   * 지금 오류 화면의 주소·사유와, 그 오류 화면에서 복귀 자동 다시 열기를 이미 썼는지(오류 화면 1번당 1회).
+   */
+  private android.net.ConnectivityManager.NetworkCallback validatedWatcher = null;
+  private String webViewLoadErrorShownUrl = null;
+  private String webViewLoadErrorShownReason = null;
+  private boolean webViewLoadErrorNetworkAutoReopened = false;
   /** android-webview-renderer-gone-design §4 B·C — 프로세스 단위로 유지(Activity 재생성 후에도 반복 판정). */
   private static long lastRendererGoneAtMs = 0L;
   /** 이 Activity 의 WebView 렌더러가 죽었다 — 이 WebView 는 다시 쓸 수 없다. */
@@ -1501,6 +1509,10 @@ public class MainActivity extends BridgeActivity {
     attachDibayWebChromeClient();
     attachDibayWebViewClient();
     flushPendingWebCallScreenReady();
+    // D9 — 보이는 동안만 인터넷 복귀를 듣는다(뒤에서 돌아온 순간의 첫 상태로 떠 있는 오류 화면도 다시 연다).
+    if (validatedWatcher == null) {
+      validatedWatcher = DibayConnectivity.registerValidatedWatcher(this, this::onInternetValidated);
+    }
     // D5: 백그라운드에서 멈춘 시작 화면 고장 판정을 이어 간다 (같은 문서·누적 시간 유지).
     Runnable pausedProbe = startupFaultPausedRunnable;
     startupFaultPausedRunnable = null;
@@ -1554,6 +1566,8 @@ public class MainActivity extends BridgeActivity {
 
   @Override
   public void onStop() {
+    DibayConnectivity.unregisterValidatedWatcher(this, validatedWatcher);
+    validatedWatcher = null;
     appVisible = false;
     if (activeInstance == this) activeInstance = null;
     // Mark paused only when leaving UI without finishing — survives OS process death.
@@ -2670,6 +2684,9 @@ public class MainActivity extends BridgeActivity {
       webViewLoadErrorDetail.setText(detail.trim());
       webViewLoadErrorDetail.setVisibility(View.VISIBLE);
     }
+    webViewLoadErrorShownUrl = url;
+    webViewLoadErrorShownReason = reason;
+    webViewLoadErrorNetworkAutoReopened = false;
     webViewLoadErrorOverlay.setVisibility(View.VISIBLE);
     stopStartupFaultProbe();
     // Catastrophic path only — not a display timer. Reveal retry UI over splash.
@@ -2681,6 +2698,49 @@ public class MainActivity extends BridgeActivity {
   private void hideWebViewLoadErrorOverlay() {
     if (webViewLoadErrorOverlay == null) return;
     webViewLoadErrorOverlay.setVisibility(View.GONE);
+  }
+
+  private boolean isWebViewLoadErrorOverlayVisible() {
+    return webViewLoadErrorOverlay != null && webViewLoadErrorOverlay.getVisibility() == View.VISIBLE;
+  }
+
+  /**
+   * 인터넷 복귀(OS 검증) — D9 (설계 resume-network-recovery-audit-2026-12-03 §5-2).
+   *
+   * <p>① 네트워크 사유의 오류 화면이 떠 있으면 「다시 시도」와 같은 다시 열기 1회(오류 화면 1번당 1회 — 실패해 다시 뜨면 다음 복귀에 1회).
+   * 렌더러 종료·웹 고장(HTTP·JS) 오류 화면, 통화 경로·통화 실행·진행 중 통화는 대상 아님(통화 변경 규정 — 통화 경로 동작 무변경).
+   * <p>② 그 밖에 진짜 복귀(끊김 → 검증됨)면 웹에 알린다 — 웹은 DIBAY 확인 요청 1건으로 확인한 뒤 실패 화면만 다시 읽는다
+   * (`lib/net/network-health.client.ts` `NATIVE_NETWORK_AVAILABLE_EVENT`). 구 웹은 이벤트를 무시한다.
+   */
+  private void onInternetValidated(boolean fromLost) {
+    if (isFinishing() || isDestroyed()) return;
+    if (isWebViewLoadErrorOverlayVisible()) {
+      String reason = webViewLoadErrorShownReason;
+      boolean networkReason =
+          reason == null
+              || !(reason.startsWith("WEB_") || reason.startsWith("HTTP_") || "RENDER_PROCESS_GONE".equals(reason));
+      String activeCallId = DibayActiveCallSessionManager.getActiveCallId();
+      boolean callExcluded =
+          DibayStartupFaultPolicy.isCallRouteUrl(webViewLoadErrorShownUrl)
+              || isCallLaunch(getIntent())
+              || (activeCallId != null && !activeCallId.isEmpty());
+      if (networkReason && !callExcluded && !webViewRendererGone && !webViewLoadErrorNetworkAutoReopened) {
+        webViewLoadErrorNetworkAutoReopened = true;
+        Log.i(WEBVIEW_LOG_TAG, "webview_network_restored_auto_reopen reason=" + reason + " fromLost=" + fromLost);
+        retryWebViewLoad();
+      }
+      return;
+    }
+    if (!fromLost) return;
+    Bridge bridge = getBridge();
+    WebView webView = bridge != null ? bridge.getWebView() : null;
+    if (webView == null) return;
+    Log.i(WEBVIEW_LOG_TAG, "webview_network_restored_notify_web");
+    webView.post(
+        () ->
+            webView.evaluateJavascript(
+                "(function(){try{window.dispatchEvent(new Event('dibay:native-network-available'));}catch(e){}})();",
+                null));
   }
 
   private void retryWebViewLoad() {

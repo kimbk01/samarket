@@ -1,3 +1,4 @@
+import CallKit
 import Capacitor
 import Network
 import UIKit
@@ -497,6 +498,29 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   /// 오류 화면이 T_doc 로 떠 있는지 — 문서가 늦게 도착하면 걷고 시작 화면으로 되돌린다.
   private var startupErrorViewFromDocWait = false
 
+  // MARK: D9 — 앱 사용 중 문서 이동 상한·실패 안내 · 경로 복귀 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D9 ·
+  // 11-22 설계 S5 · Owner 「PR D 구현」 2026-12-03). 시작 화면이 걷힌 뒤의 문서 이동(새로고침·문서 이동 전환)은 예전에
+  // 상한도 실패 안내도 없어 이전 화면·빈 화면에서 끝없이 기다렸다(`startupFaultLoadFailed` 의 「앱이 이미 화면을 그리고 있으면」 무처리).
+  // 규칙: T_doc 와 같은 10초(보인 시간) · 통화 경로·네이티브 통화 화면(presented)·진행 중 시스템 통화(CallKit)면 하지 않는다(통화 변경 규정).
+  /// 앱 안 문서 이동 대기 — 보인 시간 누적
+  private var inAppDocWaitTimer: Timer?
+  private var inAppDocWaitVisibleMs = 0
+  /// 앱 안 문서 이동의 목적지 — 실패하면 웹뷰 주소가 이전 문서로 돌아가므로 「다시 시도」는 이 주소를 연다
+  private var inAppDocTargetURL: URL?
+  /// 다음에 띄울 오류 화면이 앱 안 문서 이동 실패인지(오류 화면을 띄울 때 옮겨 담는다)
+  private var inAppErrorPending = false
+  /// 지금 오류 화면이 앱 안 문서 이동 실패인지 — 문서가 늦게 오면 걷는다 · 「다시 시도」 목적지
+  private var startupErrorViewFromInApp = false
+  /// 지금 오류 화면 종류 · 경로 복귀 자동 다시 열기를 이미 썼는지(오류 화면 1번당 1회)
+  private var startupErrorShownKind: StartupErrorKind?
+  private var startupErrorAutoReopened = false
+
+  /// 통화 중·통화 화면이면 앱 안 문서 처리·자동 다시 열기를 하지 않는다
+  private func inAppDocHandlingBlockedByCall(_ url: URL?) -> Bool {
+    if Self.startupFaultIsCallRoute(url) || presentedViewController != nil { return true }
+    return !CXCallObserver().calls.isEmpty
+  }
+
   /// 통화 경로 — 주소 경로(쿼리·조각 제외)에 call 포함. Android `DibayStartupFaultPolicy.isCallRouteUrl`·웹 관문과 같은 규칙.
   static func startupFaultIsCallRoute(_ url: URL?) -> Bool {
     (url?.path ?? "").lowercased().contains("call")
@@ -517,11 +541,65 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
   func startupFaultDocumentStarted() {
     stopStartupFaultProbe()
     startStartupDocWait()
+    startInAppDocWait()
+  }
+
+  /// D9: 문서가 오기 시작함(commit) — 앱 안 문서 대기를 끝내고, 그 대기로 띄운 오류 화면이면 걷는다.
+  func inAppDocumentCommitted() {
+    stopInAppDocWait()
+    if startupErrorViewFromInApp {
+      hideStartupErrorView()
+      NSLog("[DibayRootBridge] in_app_doc_recovered")
+    }
+  }
+
+  private func startInAppDocWait() {
+    stopInAppDocWait()
+    guard launchContinuation == nil else { return } // 시작 화면이 있으면 T_doc 가 맡는다
+    inAppDocTargetURL = webView?.url
+    guard !inAppDocHandlingBlockedByCall(webView?.url) else {
+      NSLog("[DibayRootBridge] in_app_doc_wait_skipped reason=call")
+      return
+    }
+    scheduleInAppDocWaitTimer()
+  }
+
+  private func scheduleInAppDocWaitTimer() {
+    inAppDocWaitTimer?.invalidate()
+    let timer = Timer(timeInterval: Double(Self.startupFaultTickMs) / 1000.0, repeats: true) { [weak self] _ in
+      self?.tickInAppDocWait()
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    inAppDocWaitTimer = timer
+  }
+
+  private func stopInAppDocWait() {
+    inAppDocWaitTimer?.invalidate()
+    inAppDocWaitTimer = nil
+    inAppDocWaitVisibleMs = 0
+  }
+
+  private func tickInAppDocWait() {
+    // 비활성(뒤로 감)일 때는 세지 않는다 — 보인 시간만(기기 잠듦을 대기로 세지 않음)
+    guard UIApplication.shared.applicationState == .active else { return }
+    inAppDocWaitVisibleMs += Self.startupFaultTickMs
+    guard inAppDocWaitVisibleMs >= Self.startupDocWaitTimeoutMs else { return }
+    stopInAppDocWait()
+    if launchContinuation != nil || startupErrorView != nil { return }
+    if inAppDocHandlingBlockedByCall(webView?.url) {
+      NSLog("[DibayRootBridge] in_app_doc_wait_skipped reason=call")
+      return
+    }
+    NSLog("[DibayRootBridge] in_app_doc_wait_fault waitedMs=%d", Self.startupDocWaitTimeoutMs)
+    inAppErrorPending = true
+    // 로드는 끊지 않는다 — 늦게 오면 inAppDocumentCommitted 가 걷는다(T_doc 와 같은 방식)
+    showStartupErrorView(kind: pathSatisfied == false ? .deviceOffline : .network, reason: "IN_APP_DOC_WAIT_TIMEOUT")
   }
 
   func startupFaultDocumentFinished() {
     stopStartupFaultProbe()
     stopStartupDocWait()
+    stopInAppDocWait()
     if startupErrorViewFromDocWait {
       // T_doc 오류 화면 뒤에 문서가 늦게 도착 — 오류 화면을 걷고 시작 화면으로 되돌려 정상 흐름(웹 해제·고장 판정)을 잇는다.
       hideStartupErrorView()
@@ -706,14 +784,27 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
     showStartupErrorView(kind: .web, reason: reason)
   }
 
-  func startupFaultLoadFailed(_ error: Error) {
+  func startupFaultLoadFailed(_ error: Error, provisional: Bool = false) {
     let ns = error as NSError
     // 정상 흐름의 취소(다른 이동으로 대체)·정책 중단은 실패가 아니다.
     if ns.domain == NSURLErrorDomain && ns.code == NSURLErrorCancelled { return }
     if ns.domain == "WebKitErrorDomain" && ns.code == 102 { return }
-    // 앱이 이미 화면을 그리고 있으면(시작 화면 해제 후) 여기서 덮지 않는다.
     stopStartupDocWait()
-    guard launchContinuation != nil || webView?.url == nil else { return }
+    stopInAppDocWait()
+    // 앱이 이미 화면을 그리고 있으면(시작 화면 해제 후): 예전에는 아무것도 하지 않았다.
+    // D9: 문서 이동이 시작 단계(provisional)에서 실패했으면 안내 + 「다시 시도」(목적지 주소). 통화 중·통화 경로는 예전 그대로.
+    if launchContinuation == nil && webView?.url != nil {
+      guard provisional, startupErrorView == nil, !inAppDocHandlingBlockedByCall(inAppDocTargetURL ?? webView?.url) else { return }
+      let offlineCodes: Set<Int> = [
+        NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
+        NSURLErrorNetworkConnectionLost, NSURLErrorDNSLookupFailed, NSURLErrorDataNotAllowed,
+      ]
+      let offline = ns.domain == NSURLErrorDomain && offlineCodes.contains(ns.code)
+      NSLog("[DibayRootBridge] in_app_doc_failed reason=%@#%d", ns.domain, ns.code)
+      inAppErrorPending = true
+      showNetworkStartupError(reason: "\(ns.domain)#\(ns.code)", legacyOffline: offline)
+      return
+    }
     stopStartupFaultProbe()
     let offlineCodes: Set<Int> = [
       NSURLErrorNotConnectedToInternet, NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost,
@@ -777,12 +868,33 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
       let satisfied = path.status == .satisfied
       DispatchQueue.main.async {
         guard let self = self else { return }
+        let previous = self.pathSatisfied
         self.pathSatisfied = satisfied
         // 웹 판정(`lib/net/network-health.client.ts`)이 읽는 값 — "0" 기기 경로 없음 · "" 알 수 없음(iOS 는 인터넷 검증값이 없다)
         self.webView?.evaluateJavaScript("window.__dibayNativeInternet='\(satisfied ? "" : "0")'", completionHandler: nil)
+        if satisfied && previous == false { self.onNetworkPathRestored() }
       }
     }
     pathMonitor.start(queue: DispatchQueue(label: "dibay.path-monitor"))
+  }
+
+  /// D9: 기기 경로가 「없음 → 있음」 — ① 네트워크 사유 오류 화면이면 「다시 시도」 1회(오류 화면 1번당 1회 · 통화 중·통화 경로·웹 고장 제외)
+  /// ② 그 밖에는 웹에 알린다 — 웹은 DIBAY 확인 요청 1건으로 확인한 뒤 실패 화면만 다시 읽는다(경로 있음 ≠ 인터넷 도달). 구 웹은 무시.
+  private func onNetworkPathRestored() {
+    if startupErrorView != nil {
+      guard let kind = startupErrorShownKind, kind != .web, !startupErrorAutoReopened,
+            UIApplication.shared.applicationState == .active,
+            !inAppDocHandlingBlockedByCall(startupErrorViewFromInApp ? inAppDocTargetURL : webView?.url)
+      else { return }
+      startupErrorAutoReopened = true
+      NSLog("[DibayRootBridge] network_restored_auto_reopen kind=%@", "\(kind)")
+      onStartupErrorRetry()
+      return
+    }
+    NSLog("[DibayRootBridge] network_restored_notify_web")
+    webView?.evaluateJavaScript(
+      "(function(){try{window.dispatchEvent(new Event('dibay:native-network-available'));}catch(e){}})();",
+      completionHandler: nil)
   }
 
   /// 웹 `.sam-spinner` 와 같은 12점 링(점 지름 0.145 · 반지름 0.38 · 1.15s · 밝기 0.25→1→0.4→0.25) — 450ms 뒤에만 보인다.
@@ -868,6 +980,10 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
     // 진입 감사 5단계: 시작 고장 — 네이티브 인트로도 즉시 걷는다(오류 안내가 보이게)
     DibayNativeIntro.shared.onStartupFault()
     hideStartupErrorView()
+    startupErrorViewFromInApp = inAppErrorPending
+    inAppErrorPending = false
+    startupErrorShownKind = kind
+    startupErrorAutoReopened = false
     guard let host = view else { return }
     // 언어 재감사 2026-11-27 R6 — DibayNativeIntroPlugin.localized 와 같은 판정: 앱 저장 언어 → 기기 첫 언어 ko 면 ko, 그 외 en
     let en: Bool
@@ -948,14 +1064,20 @@ class DibayRootBridgeViewController: CAPBridgeViewController, WKScriptMessageHan
     startupErrorView?.removeFromSuperview()
     startupErrorView = nil
     startupErrorViewFromDocWait = false
+    startupErrorViewFromInApp = false
+    startupErrorShownKind = nil
   }
 
   /// 「다시 시도」 = 실제 재로드. 불러오는 동안 같은 시작 화면을 덮고, 새 문서는 다시 고장 판정을 받는다(자동 재로드는 이미 썼으면 없음).
   @objc private func onStartupErrorRetry() {
+    let inAppTarget = startupErrorViewFromInApp ? inAppDocTargetURL : nil
     hideStartupErrorView()
     installLaunchContinuationIfNeeded()
     guard let wv = webView else { return }
-    if wv.url != nil {
+    if let target = inAppTarget {
+      // D9: 앱 안 문서 이동 실패 — 실패하면 웹뷰 주소가 이전 문서로 돌아가므로 목적지를 다시 연다
+      _ = wv.load(URLRequest(url: target))
+    } else if wv.url != nil {
       wv.reload()
     } else if let server = bridge?.config.serverURL {
       _ = wv.load(URLRequest(url: server))
@@ -1005,6 +1127,12 @@ final class DibayNavigationDelegateProxy: NSObject, WKNavigationDelegate {
     }
   }
 
+  /// D9: 문서가 오기 시작함 — 앱 안 문서 대기 끝(전달은 그대로)
+  func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
+    inner.webView?(webView, didCommit: navigation)
+    owner?.inAppDocumentCommitted()
+  }
+
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
     inner.webView?(webView, didFinish: navigation)
     owner?.startupFaultDocumentFinished()
@@ -1012,7 +1140,7 @@ final class DibayNavigationDelegateProxy: NSObject, WKNavigationDelegate {
 
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
     inner.webView?(webView, didFailProvisionalNavigation: navigation, withError: error)
-    owner?.startupFaultLoadFailed(error)
+    owner?.startupFaultLoadFailed(error, provisional: true)
   }
 
   func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

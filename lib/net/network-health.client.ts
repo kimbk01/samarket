@@ -48,6 +48,13 @@ export const NETWORK_HEALTH_RECHECK_PATH = "/api/app/web-version";
 export const NETWORK_HEALTH_ONLINE_VERIFY_DELAYS_MS = [1_000, 2_000, 4_000] as const;
 /** `online` 뒤 확인 순서의 기다림 합계 상한(확인 요청 시간 제외) — Android 하단 탭·문서 대기 상한(8초·10초)보다 넉넉하게 30초 */
 export const NETWORK_HEALTH_ONLINE_VERIFY_MAX_WAIT_MS = 30_000;
+/**
+ * 네이티브 「인터넷 돌아옴」 알림 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D9 · Owner 「PR D 구현」) —
+ * Android `NetworkCallback`(OS 인터넷 검증) · iOS `NWPathMonitor`(경로 없음 → 있음). 기기가 내내 「연결됨」이라 `online` 이
+ * 오지 않는 경우까지 받는다. `online` 과 같은 확인 순서(DIBAY 확인 요청 성공 뒤에만 정상·연결 복귀 신호)를 돈다. 구 바이너리는 보내지 않는다.
+ * 통화 코드의 `online` 구독자에게는 가지 않는다(가짜 `online` 을 쓰지 않는 이유 — 통화 변경 규정).
+ */
+export const NATIVE_NETWORK_AVAILABLE_EVENT = "dibay:native-network-available";
 
 type FetchLike = typeof fetch;
 
@@ -341,6 +348,10 @@ export function installNetworkHealthObserver(): void {
     window.addEventListener("offline", () => setState("device_offline"));
     window.addEventListener("online", () => {
       // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
+      probeSpent = false;
+      void verifyAfterOnline(deps);
+    });
+    window.addEventListener(NATIVE_NETWORK_AVAILABLE_EVENT, () => {
       probeSpent = false;
       void verifyAfterOnline(deps);
     });
