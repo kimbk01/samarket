@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode, Ref } from "react";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import {
   markBootMetricsThumbnailDecoded,
@@ -116,9 +116,19 @@ export function SamarketThumbnail({
     setFallbackFailed(false);
   }, [normalizedSrc, priority]);
 
+  /** 사진 칸 상자 — 안의 `<img>` 가 이미 다 불러왔는지 확인용(바깥 `imageRef` 는 그대로 `<img>` 에) */
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
   useLayoutEffect(() => {
     if (loaded) return;
-    if (probeBrowserCachedImageComplete(currentSrc)) {
+    /**
+     * 서버 본문 화면(홈·라운지 글)은 서버 HTML 의 `<img>` 가 hydration 전에 다 불러와져 `onLoad` 를 놓칠 수 있다 —
+     * 실제 요소가 이미 다 불러왔으면 바로 표시(검색 감사 S2). 그 밖은 예전처럼 캐시 판정.
+     */
+    const el = boxRef.current?.querySelector("img") ?? null;
+    const elementLoaded = Boolean(el && el.complete && el.naturalWidth > 0 && el.getAttribute("src") === currentSrc);
+    if (elementLoaded || probeBrowserCachedImageComplete(currentSrc)) {
+      markThumbnailUrlLoaded(currentSrc);
       setLoaded(true);
     }
   }, [currentSrc, loaded]);
@@ -151,6 +161,7 @@ export function SamarketThumbnail({
 
   return (
     <div
+      ref={boxRef}
       className={`relative shrink-0 overflow-hidden bg-sam-surface-muted ${roundedClassName} ${className}`}
       style={fill ? { width: "100%", height: "100%" } : { width: size, height: size }}
     >
