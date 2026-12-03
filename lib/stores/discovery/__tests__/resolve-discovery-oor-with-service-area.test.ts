@@ -30,7 +30,8 @@ describe("CUT 2 — discovery OOR / ranking parity", () => {
       join(process.cwd(), "lib/stores/discovery/load-store-discovery-ranked-live.ts"),
       "utf8"
     );
-    const home = readFileSync(join(process.cwd(), "app/api/stores/home-feed/route.ts"), "utf8");
+    /** 2026-12-04 — home-feed 후보 판정은 홈 선반과 공용 함수 */
+    const home = readFileSync(join(process.cwd(), "lib/stores/load-delivery-home-candidates.server.ts"), "utf8");
     const snap = readFileSync(
       join(process.cwd(), "lib/stores/stores-browse-snapshot.ts"),
       "utf8"

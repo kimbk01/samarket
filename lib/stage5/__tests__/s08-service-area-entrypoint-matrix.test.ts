@@ -584,7 +584,10 @@ describe("S08 L1 — 판정 단일화 배선 (7 진입점 소스가 같은 evalu
   it("home-feed·search 는 evaluateStoreDeliveryServiceability(V2 필드 포함), browse·checkout 은 evaluateDeliveryServiceArea, 상세는 evaluateStoreDeliveryServiceArea", async () => {
     const { readFileSync } = await import("node:fs");
     const read = (p: string) => readFileSync(`${process.cwd()}/${p}`, "utf8");
-    const home = read("app/api/stores/home-feed/route.ts");
+    /** 2026-12-04 — home-feed 행 판정은 홈 선반(`/api/home/stores-shelf`)과 공용 함수 */
+    const home = read("lib/stores/load-delivery-home-candidates.server.ts");
+    expect(read("app/api/stores/home-feed/route.ts")).toContain("evaluateDeliveryHomeRowServiceability({");
+    expect(read("app/api/home/stores-shelf/route.ts")).toContain("evaluateDeliveryHomeRowServiceability({");
     const search = read("lib/delivery/search/search-delivery.ts");
     const browse = read("lib/stores/stores-browse-build.ts");
     const checkout = read("app/api/me/store-orders/route.ts");

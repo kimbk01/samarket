@@ -118,7 +118,15 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/cron/hourly-anomaly-watch": 2.0,
   "/api/me/notifications": 1.5,
   "/api/philife/neighborhood-topic-options": 1.5,
+  /** 2026-12-04 홈 선반 직렬 사슬 설계 §5-4 — 앱 홈이 더 부르지 않음(옛 화면 호환 1주기). 7일 호출 0 확인 뒤 라우트와 함께 삭제 */
   "/api/home/store-menus": 2.2,
+  /**
+   * 2026-12-04 홈 선반 직렬 사슬 설계 §5-6 — 홈 「배달 매장」 선반 한 번 응답(예전 home-feed + store-menus 2요청).
+   * 코드 계산(회원·저장 주소·새 순위 방식): 로그인 확인 0~1 + 저장 주소 1 + 배달 거리 정책 0~1(15초 캐시) + 후보 RPC 1 +
+   * `stores` 1 + 서비스 영역 1~2 + 최종 서비스 영역 0~1(거리축 끔일 때만) + 메뉴 1 + 직접 고른 메뉴 0~1 = 보통 5~7 · 최대 10.
+   * 홈 구성은 태그 캐시(1시간). 판정은 캐시하지 않는다(배달 hard lock). 7일 뒤 Vercel 값으로 내리기만.
+   */
+  "/api/home/stores-shelf": 8.0,
   "/api/cron/admin-notification-delivery": 4.0,
   "/api/community-messenger/friends": 5.8,
   /**
