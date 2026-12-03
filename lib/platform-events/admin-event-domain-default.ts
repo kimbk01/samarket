@@ -7,7 +7,7 @@
  * - 배달: 이동 유형 「매장」(`cta_type = store`)
  * 관리자가 바꿀 수 있는 첫 값일 뿐 저장을 강제하지 않는다.
  */
-import { ADMIN_DOMAIN_SCOPE_QUERY_KEY, normalizeAdminDomainScope, type AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope";
+import { ADMIN_DOMAIN_SCOPE_QUERY_KEY, normalizeAdminDomainScope, type AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope-core";
 import type { EventBannerPlacement } from "@/lib/platform-promotion-distribution/banner-presentation";
 
 export const PLATFORM_EVENT_NEW_PATH = "/admin/platform-events/new" as const;

@@ -1,5 +1,5 @@
 import { AdminPlatformEventEditorClient } from "@/components/admin/platform-events/AdminPlatformEventEditorClient";
-import { normalizeAdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope";
+import { normalizeAdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope-core";
 
 export default async function AdminPlatformEventEditPage({
   params,

@@ -13,16 +13,18 @@ function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>
   return translate(ko ? "ko" : "en", key, vars);
 }
 
-export const ADMIN_DOMAIN_SCOPE_QUERY_KEY = "domain" as const;
+import {
+  ADMIN_DOMAIN_SCOPE_QUERY_KEY,
+  normalizeAdminDomainScope,
+  type AdminDomainScope,
+} from "@/lib/admin/list-query/admin-domain-scope-core";
 
-export const ADMIN_DOMAIN_SCOPES = ["delivery", "trade", "community"] as const;
-export type AdminDomainScope = (typeof ADMIN_DOMAIN_SCOPES)[number];
-
-/** 허용 밖 값·빈 값 → "" (전체). */
-export function normalizeAdminDomainScope(raw: unknown): AdminDomainScope | "" {
-  const v = String(raw ?? "").trim().toLowerCase();
-  return (ADMIN_DOMAIN_SCOPES as readonly string[]).includes(v) ? (v as AdminDomainScope) : "";
-}
+export {
+  ADMIN_DOMAIN_SCOPE_QUERY_KEY,
+  ADMIN_DOMAIN_SCOPES,
+  normalizeAdminDomainScope,
+  type AdminDomainScope,
+} from "@/lib/admin/list-query/admin-domain-scope-core";
 
 export function adminDomainScopeLabel(scope: AdminDomainScope | "", ko: boolean): string {
   if (scope === "delivery") return tx(ko, "admin_domain_chip_dipick");

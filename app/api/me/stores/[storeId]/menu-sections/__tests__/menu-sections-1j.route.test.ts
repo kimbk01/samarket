@@ -86,7 +86,8 @@ describe("OPS-02 owner write routes bump the shared public cache generation", ()
       // 어드민 감사 5단계 G1: 배너·공지 route 는 공용 `afterStoreBannerOrNoticeWrite(sb, sid, "<key>")` 로 같은 bump 를 한다
       for (const k of keys) {
         const direct = src.includes(`bumpStorePublicSharedCacheGeneration("${k}")`);
-        const viaShared = src.includes(`afterStoreBannerOrNoticeWrite(sb, sid, "${k}")`);
+        // 5단계: 삭제는 끼워 받은 매장 주소(slug)를 4번째 인자로 넘긴다 — 키가 같으면 같은 처리
+        const viaShared = new RegExp(`afterStoreBannerOrNoticeWrite\\(sb, sid, "${k.replace(/\./g, "\\.")}"[,)]`).test(src);
         expect(direct || viaShared, `${rel} → ${k}`).toBe(true);
       }
     });

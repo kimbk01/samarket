@@ -12,7 +12,7 @@ import { AdminPlatformEventDistributionPanel } from "@/components/admin/platform
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
-import type { AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope";
+import type { AdminDomainScope } from "@/lib/admin/list-query/admin-domain-scope-core";
 import {
   platformEventDomainDefaults,
   platformEventEditHref,
