@@ -9,6 +9,7 @@
  * - 구버전 앱(syncEventSounds 미구현 — 구 APK·플러그인 없는 구 iOS)은 UNIMPLEMENTED → 조용히 끝, 기존 기본음 그대로. 웹은 아무것도 안 함.
  * - 같은 내용이면 다시 보내지 않는다(프로세스 내 signature dedupe). 네이티브도 assetId/url 로 dedupe.
  */
+import { isIosPlayableSoundUrl } from "@/lib/notifications/ios-playable-sound-url";
 import { registerPlugin } from "@capacitor/core";
 import {
   isCapacitorNativePlatform,
@@ -85,6 +86,8 @@ export function buildNativeEventSoundEntries(
       const custom =
         r.enabled && (r.kind === "dibay_custom" || (platform === "android" && r.kind === "dibay_default"));
       url = custom ? absoluteHttpsUrl(r.webUrl) : "";
+      // 3-2 재감사: iPhone 은 변환 가능한 형식(mp3·wav·m4a 등)만 받는다 — ogg·webm 은 받지 않고 기본음 그대로.
+      if (platform === "ios" && url && !isIosPlayableSoundUrl(url)) url = "";
     } catch {
       continue;
     }

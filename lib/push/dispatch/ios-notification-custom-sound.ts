@@ -10,6 +10,7 @@
  * 통화 파일 `lib/community-messenger/call-waiting-capability.ts` 의 빌드 파싱은 참고만 하고 손대지 않는다(통화 경계).
  * 되돌리기: 기준 빌드를 올리면 서버만으로 꺼진다(앱 재배포 불필요).
  */
+import { isIosPlayableSoundUrl } from "@/lib/notifications/ios-playable-sound-url";
 import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publish-notification-side-effect";
 import { getNotificationSoundSsotSnapshot } from "@/lib/notifications/notification-sound-resolver";
 import type { NotificationSoundSsotSnapshot } from "@/lib/notifications/notification-sound-resolver";
@@ -57,6 +58,9 @@ export function resolveIosCustomNotificationSoundFile(input: {
   const assetId = typeof raw === "string" ? raw.trim() : "";
   if (!assetId) return null;
   const snapshot = input.snapshot ?? getNotificationSoundSsotSnapshot();
-  if (snapshot.assets.get(assetId)?.kind !== "dibay_custom") return null;
+  const asset = snapshot.assets.get(assetId);
+  if (asset?.kind !== "dibay_custom") return null;
+  // 3-2 재감사: iPhone 이 변환할 수 없는 형식(ogg·webm)·주소 없는 음원은 지정하지 않는다(웹 동기화도 받지 않음).
+  if (!isIosPlayableSoundUrl(asset.file_url ?? asset.file_path)) return null;
   return iosNotificationSoundFileName(assetId);
 }

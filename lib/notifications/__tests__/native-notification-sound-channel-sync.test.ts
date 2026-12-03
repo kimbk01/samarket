@@ -142,6 +142,22 @@ describe("W4 native notification sound channel sync", () => {
     expect(buildNativeEventSoundEntries(snap, "android").some((e) => e.url !== "")).toBe(true);
   });
 
+  it("3-2 재감사: iPhone 은 ogg·webm 맞춤 음원을 받지 않는다 · Android 는 받는다", async () => {
+    const assets = NOTIFICATION_SOUND_ASSETS.map((a, i) => ({
+      ...a,
+      kind: "dibay_custom" as const,
+      file_url: `https://cdn.example.test/sounds/${a.id}.${i % 2 ? "ogg" : "webm"}`,
+    }));
+    await hydrateNotificationSoundSnapshotFromRows({
+      assets,
+      events: NOTIFICATION_SOUND_EVENTS.map((e) => ({ ...e })),
+      mappings: [],
+    });
+    const snap = getNotificationSoundSsotSnapshot();
+    expect(buildNativeEventSoundEntries(snap, "ios").every((e) => e.url === "" && e.assetId === "")).toBe(true);
+    expect(buildNativeEventSoundEntries(snap, "android").some((e) => e.url !== "")).toBe(true);
+  });
+
   it("3-2: Android 혜택 항목은 baseChannelIdV2=dibay_benefit_v1(구 baseChannelId 그대로), 나머지는 V2 없음", async () => {
     await hydrateAllCustom();
     const entries = buildNativeEventSoundEntries();

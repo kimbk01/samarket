@@ -438,6 +438,9 @@ public final class DibayNotificationSoundChannelStore {
       return baseChannelId;
     }
     try {
+      // 3-2 재감사: 기준 채널(혜택 dibay_benefit_v1 등)이 아직 없으면 먼저 만든다 — 공지 채널 사용자 설정을 이어받은
+      // 기준 채널에서 이 음원 채널이 설정을 읽게(없으면 기본값 HIGH 로 만들어져 공지 차단이 무시됐다).
+      DibayNotificationChannelRegistry.ensureMessageChannel(app, baseChannelId);
       nm.createNotificationChannel(buildChannel(nm, rec, channelId, Uri.parse(uri), noVibrate));
       Log.i(TAG, "[resolve] channel_created id=" + channelId);
       return nm.getNotificationChannel(channelId) != null ? channelId : baseChannelId;

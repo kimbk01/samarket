@@ -179,6 +179,9 @@ describe("C · iPhone 맞춤 소리 — 순수 판정", () => {
       assets: [
         ...NOTIFICATION_SOUND_ASSETS.map((a) => ({ ...a })),
         { ...NOTIFICATION_SOUND_ASSETS[0], id: CUSTOM, kind: "dibay_custom" as const, file_url: "https://cdn.test/a.mp3" },
+        { ...NOTIFICATION_SOUND_ASSETS[0], id: "ADMIN-UP-ogg", kind: "dibay_custom" as const, file_url: "https://cdn.test/b.ogg" },
+        { ...NOTIFICATION_SOUND_ASSETS[0], id: "ADMIN-UP-webm", kind: "dibay_custom" as const, file_url: "https://cdn.test/c.webm?x=1" },
+        { ...NOTIFICATION_SOUND_ASSETS[0], id: "ADMIN-UP-nourl", kind: "dibay_custom" as const, file_url: null, file_path: null },
       ],
       events: NOTIFICATION_SOUND_EVENTS.map((e) => ({ ...e })),
       mappings: [],
@@ -212,6 +215,12 @@ describe("C · iPhone 맞춤 소리 — 순수 판정", () => {
     expect(resolveIosCustomNotificationSoundFile({ out: pushOut(CUSTOM), isCall: false, appVersion: "1.3.1 (79)" })).toBeNull();
     expect(resolveIosCustomNotificationSoundFile({ out: pushOut(CUSTOM), isCall: false, appVersion: null })).toBeNull();
     expect(resolveIosCustomNotificationSoundFile({ out: pushOut(CUSTOM), isCall: false, appVersion: "1.3.2" })).toBeNull();
+  });
+
+  it("iPhone 이 변환 못 하는 형식(ogg·webm)·주소 없는 맞춤 음원 → null (재감사)", () => {
+    for (const id of ["ADMIN-UP-ogg", "ADMIN-UP-webm", "ADMIN-UP-nourl"]) {
+      expect(resolveIosCustomNotificationSoundFile({ out: pushOut(id), isCall: false, appVersion: "1.3.2 (80)" })).toBeNull();
+    }
   });
 
   it("통화 → 항상 null", () => {

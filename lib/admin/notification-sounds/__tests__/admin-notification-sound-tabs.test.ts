@@ -56,11 +56,11 @@ describe("탭 = 듣는 사람", () => {
 });
 
 describe("「적용」 칸 = 감사 휴대폰 반영 표", () => {
-  it("켜짐 + 올린 파일 → iPhone 구 앱 기본음·최신 앱 맞춤 소리(3-2) · DIBAY 기본음 → iPhone 기본음", () => {
+  it("켜짐 + 파일 → 앱 안 ✓ · Android ✓ · iPhone 기본음", () => {
     expect(adminSoundApplyCell({ tab: "member", enabled: true, source: "custom" })).toEqual({
       app: "on",
       android: "on",
-      iphone: "default_custom_latest",
+      iphone: "default",
     });
     expect(adminSoundApplyCell({ tab: "owner", enabled: true, source: "dibay" })).toEqual({
       app: "on",
@@ -69,20 +69,20 @@ describe("「적용」 칸 = 감사 휴대폰 반영 표", () => {
     });
   });
 
-  it("꺼짐 → 앱 안 무음 · Android 무음(최신 앱은 진동, 3-2 soundModeV2) · iPhone 무음", () => {
+  it("꺼짐 → 앱 안 무음 · Android 무음(진동 없음) · iPhone 무음 (3단계 3-1: 서버 soundMode silent)", () => {
     for (const tab of ["member", "owner"] as const) {
       expect(adminSoundApplyCell({ tab, enabled: false, source: "custom" })).toEqual({
         app: "silent",
-        android: "silent_vibrate_latest",
+        android: "silent_no_vibrate",
         iphone: "silent",
       });
     }
   });
 
-  it("관리자 탭 꺼짐 → 휴대폰은 무음(최신 Android 앱은 진동)이되 긴급 업무는 소리 (D-Q7)", () => {
+  it("관리자 탭 꺼짐 → 휴대폰은 무음이되 긴급 업무는 소리 (D-Q7)", () => {
     expect(adminSoundApplyCell({ tab: "admin", enabled: false, source: "dibay" })).toEqual({
       app: "silent",
-      android: "silent_vibrate_latest_except_urgent",
+      android: "silent_except_urgent",
       iphone: "silent_except_urgent",
     });
   });

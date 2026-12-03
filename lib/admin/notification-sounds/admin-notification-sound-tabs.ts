@@ -10,10 +10,9 @@
  * - 3단계 3-1 (2026-12-03): 관리자 「소리 켜기」 끔 → 서버가 `soundMode=silent` 로 발송(`dispatch-push-for-user` ·
  *   `adminSilencedPushSoundMode`) → Android 무음 채널(`dibay_msg_silent_v1` = 소리·진동 없음) · iPhone `aps.sound` 생략.
  *   예외: critical 관리자 업무 푸시는 필수 알림음(D-Q7) → 관리자 탭은 「긴급 업무는 소리」.
- * - 3-2 (2026-12-03, 다음 출시 빌드): 끔 → 새 Android 앱은 「소리 없음·진동 있음」 채널(`soundModeV2=silent_vibrate` ·
- *   `dibay_msg_silent_vibrate_v1`), 구 앱은 위 무음 채널 그대로 → 「무음(최신 앱은 진동)」.
- * - iPhone 일반 알림(켜짐): 구 앱 `aps.sound = "default"` 기본음. 3-2 새 빌드(iOS 80 이상)는 맞춤 파일(dibay_custom)이면
- *   그 파일(`ios-notification-custom-sound.ts`) → 맞춤 파일 행은 「기본음(최신 앱은 맞춤 소리)」.
+ * - iPhone 일반 알림(켜짐): `apns-sender-impl.ts` `aps.sound = "default"` — 설치된 앱(iOS 79 이하)은 항상 기본음.
+ * - 3-2 (다음 출시 빌드 — Android 진동 남는 무음·iPhone 맞춤 소리)는 아직 설치된 앱이 없어 이 칸에 넣지 않는다.
+ *   출시 뒤 실제 설치 버전에 맞춰 문구를 바꾼다(재감사 2026-12-03: 「최신 앱」 표시가 출시 전엔 사실이 아님).
  * - 통화: 웹 `call-feedback-sound.ts` (silent/꺼짐 → 무음, custom → 파일, default → 합성 벨) ·
  *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
  */
@@ -114,13 +113,7 @@ export type AdminSoundApplyValue =
   | "silent"
   | "silent_no_vibrate"
   | "silent_except_urgent"
-  /** 3-2 — 구 앱 무음(진동 없음) · 최신 앱 소리 없음·진동 있음 */
-  | "silent_vibrate_latest"
-  /** 3-2 — 관리자 탭: 위와 같고 긴급 업무는 소리 */
-  | "silent_vibrate_latest_except_urgent"
   | "default"
-  /** 3-2 — iPhone: 구 앱 기본음 · 최신 앱 맞춤 소리 */
-  | "default_custom_latest"
   | "device_default"
   | "app_ring"
   | "device_ring"
@@ -148,12 +141,12 @@ export function adminSoundApplyCell(input: {
   }
   if (!input.enabled) {
     if (input.tab === "admin") {
-      return { app: "silent", android: "silent_vibrate_latest_except_urgent", iphone: "silent_except_urgent" };
+      return { app: "silent", android: "silent_except_urgent", iphone: "silent_except_urgent" };
     }
-    return { app: "silent", android: "silent_vibrate_latest", iphone: "silent" };
+    return { app: "silent", android: "silent_no_vibrate", iphone: "silent" };
   }
   if (input.source === "device") return { app: "silent", android: "device_default", iphone: "default" };
-  return { app: "on", android: "on", iphone: input.source === "custom" ? "default_custom_latest" : "default" };
+  return { app: "on", android: "on", iphone: "default" };
 }
 
 /** 반복 칸 — 지금 반복이 실제로 쓰이는 행만 (통화 벨은 반복 미적용 — 감사 4절 표 마지막 줄). */
