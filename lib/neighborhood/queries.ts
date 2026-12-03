@@ -903,12 +903,24 @@ export async function listNeighborhoodFeed(options: {
     offset + pagingOffsetAdvance > COMMUNITY_FEED_MAX_OFFSET;
   const pageHasMore = hasMore && !offsetPagingExhausted;
   /** 해시태그·검색은 keyset 을 쓰지 않으므로 cursor 를 내지 않는다 — offset 으로 다음 페이지 (CM-P2-05) */
-  const nextCursor =
-    pageHasMore && effSort === "latest" && !hashtag && !keywordQ && last
+  /**
+   * 다음 페이지 기준점 — 거름을 통과한 글을 이번에 모두 돌려줬으면(통과 수 ≤ 페이지 크기) 마지막으로 **읽은** 행,
+   * 아니면 마지막으로 돌려준 글. 예전엔 돌려준 글만 봐서, 읽은 창이 전부 걸러지면(숨김·차단 주제 글만 연속)
+   * 기준점이 null 이 되어 다음 페이지가 멈췄다 (2026-12-03 재감사 낮음 결함).
+   */
+  const scannedRows = data as unknown as Record<string, unknown>[];
+  const scannedLast = scannedRows.length > 0 ? scannedRows[scannedRows.length - 1] : null;
+  const cursorFromScanned =
+    rowsAfterPolicy.length <= pageSize && scannedLast && String(scannedLast.id ?? "").trim()
       ? {
-          publishedAt: last.published_at || last.created_at,
-          id: last.id,
+          publishedAt: String(scannedLast.published_at || scannedLast.created_at || ""),
+          id: String(scannedLast.id),
         }
+      : null;
+  const cursorFromReturned = last ? { publishedAt: last.published_at || last.created_at, id: last.id } : null;
+  const nextCursor =
+    pageHasMore && effSort === "latest" && !hashtag && !keywordQ
+      ? (cursorFromScanned && cursorFromScanned.publishedAt ? cursorFromScanned : cursorFromReturned)
       : null;
   return {
     posts: finalPosts,
