@@ -265,6 +265,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/ops-console/queue": 3.0,
   /** 배달 경고: 권한 2 + 규칙 1 + 경고 1 + 요약 DB 함수 1(함수 없을 때만 예전 5) + 매장·주문·관리자 이름 3 = 8 */
   "/api/admin/delivery-operation-alerts": 8.0,
+  /** 2026-12-03 수동 「지금 동기화」 POST — 코드 계산: 권한 2 + `delivery_alert_sync_tick` 1 + 감사 기록 1 = 4 (예전: 동기화·자동 조치 따로 2 → 1) */
+  "/api/admin/delivery-operation-alerts/sync": 4.0,
   /** 배달 통계: 권한 2 + 대시보드 RPC 1 + 점검 RPC 1 = 4 (+ 여유 1) */
   "/api/admin/stats/delivery-operations": 5.0,
   /** 주문 목록·처리 필요 주문: 권한 2 + 목록 RPC 1 + 숫자 0~1 = 4 */

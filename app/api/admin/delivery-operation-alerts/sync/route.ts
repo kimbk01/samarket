@@ -2,12 +2,17 @@ import { NextResponse } from "next/server";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
+import { runDeliveryAlertSyncTick } from "@/lib/cron/cron-due-ticks.server";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** 수동 동기화 — 폴링과 분리(cron 과 동일 RPC). */
+/**
+ * 수동 「지금 동기화」 — 예약 작업(`/api/cron/delivery-alert-sync`)과 같은 DB 함수 `delivery_alert_sync_tick` 1번, 출처만 `admin_manual`.
+ * 2026-12-03: 예전에는 함수 2개를 따로 불러 실행 기록(상황판 「경고 동기화 마지막 실행」)을 남기지 않았다.
+ * 오류 코드는 그대로(`sync_failed` · `auto_actions_failed` · `rpc_missing`) — 화면 매핑 무변경.
+ */
 export async function POST(req: Request) {
   const admin = await requireAdminPermission("business");
   if (!admin.ok) return admin.response;
@@ -19,26 +24,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "server_config" }, { status: 500 });
   }
 
-  const sbAny = sb as any;
-  const { error } = await sbAny.rpc("sync_delivery_operation_alert_events");
-  if (error) {
-    const msg = String(error.message ?? "");
-    if (/function .* does not exist|Could not find the function/i.test(msg)) {
-      return NextResponse.json({ error: "rpc_missing", hint: "Apply migration delivery_operation_alert_engine" }, { status: 503 });
-    }
-    return internalErrorResponse("sync_failed", "[/api/admin/delivery-operation-alerts/sync POST]", msg, 500);
+  const tick = await runDeliveryAlertSyncTick(sb, "admin_manual");
+  if (!tick) {
+    return NextResponse.json({ error: "rpc_missing", hint: "Apply migration delivery_alert_sync_tick_source" }, { status: 503 });
   }
-
-  const { error: autoErr } = await sbAny.rpc("run_delivery_operation_alert_auto_actions");
-  if (autoErr) {
-    const msg = String(autoErr.message ?? "");
-    if (/function .* does not exist|Could not find the function/i.test(msg)) {
-      return NextResponse.json(
-        { error: "auto_actions_rpc_missing", hint: "Apply migration delivery_alert_auto_actions_engine" },
-        { status: 503 }
-      );
-    }
-    return internalErrorResponse("auto_actions_failed", "[/api/admin/delivery-operation-alerts/sync POST]", msg, 500);
+  if (!tick.ok) {
+    return internalErrorResponse("sync_failed", "[/api/admin/delivery-operation-alerts/sync POST]", tick.error, 500);
+  }
+  if (tick.heartbeatError) console.error("[/api/admin/delivery-operation-alerts/sync POST] heartbeat", tick.heartbeatError);
+  if (tick.autoActionError) {
+    return internalErrorResponse(
+      "auto_actions_failed",
+      "[/api/admin/delivery-operation-alerts/sync POST]",
+      tick.autoActionError,
+      500
+    );
   }
 
   await appendAdminRouteAudit(admin.sb, req, {
