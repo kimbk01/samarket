@@ -10,6 +10,7 @@ import {
   isGuestListSeedBodyPath,
   isGuestListSeedPath,
   readGuestDocumentFlag,
+  seedMatchesViewer,
 } from "@/lib/seo/guest-list-seed-request";
 
 /**
@@ -97,6 +98,9 @@ describe("G2 연결 — proxy → (main) 레이아웃 → 셸, page", () => {
     const proxy = read("proxy.ts");
     expect(proxy.match(/preventAuthPageCache\(nextWithGuestDocumentFlag\(request, pathname\)\)/g)).toHaveLength(2);
     expect(proxy).toContain("requestHeaders.set(GUEST_DOCUMENT_REQUEST_HEADER, \"1\");");
+    // 밖에서 붙인 표시 헤더는 지운다 — 손님 비대상 요청·회원 경로 모두 (재감사)
+    expect(proxy).toContain("stripped.delete(GUEST_DOCUMENT_REQUEST_HEADER);");
+    expect(proxy).toMatch(/function nextWithOwnerPathRequest[\s\S]{0,200}requestHeaders\.delete\(GUEST_DOCUMENT_REQUEST_HEADER\);/);
     expect(proxy).toContain('accept: request.headers.get("accept"),');
     expect(proxy).toContain('secFetchDest: request.headers.get("sec-fetch-dest"),');
     expect(GUEST_DOCUMENT_REQUEST_HEADER).toBe("x-dibay-guest-document");
@@ -136,10 +140,17 @@ describe("L3·L4·L5 — 시드가 실제로 쓰이고, 회원에게 다시 쓰�
     expect(seed).not.toMatch(/if \(!sortRaw\) return "recommended";/);
   });
 
-  it("L4 보는 사람이 같을 때만 시드 — 첫 렌더·효과 둘 다", () => {
+  it("L4 동작: 손님 시드는 손님에게만 — 로그인 뒤(보는 사람 = 회원 id)에는 버린다", () => {
+    const guestSeed = { viewerKey: "_anon" };
+    expect(seedMatchesViewer(guestSeed, "_anon")).toBe(true);
+    expect(seedMatchesViewer(guestSeed, "3f1c0e2a-0000-4000-8000-000000000001")).toBe(false);
+    expect(seedMatchesViewer(null, "_anon")).toBe(false);
+  });
+
+  it("L4 보는 사람이 같을 때만 시드 — 첫 렌더·효과 둘 다 같은 함수 (구조 확인)", () => {
     const feed = read("components/community/CommunityFeed.tsx");
-    expect(feed).toMatch(/const canBootFromInitialGlobalFeed =\s*!!initialGlobalFeedRsc &&\s*initialGlobalFeedRsc\.viewerKey === viewerSig &&/);
-    expect(feed).toMatch(/canUseRscSeedForCurrentQuery &&\s*viewerSig === initialGlobalFeedRsc\.viewerKey;/);
+    expect(feed).toMatch(/const canBootFromInitialGlobalFeed =\s*!!initialGlobalFeedRsc &&\s*seedMatchesViewer\(initialGlobalFeedRsc, viewerSig\) &&/);
+    expect(feed).toMatch(/canUseRscSeedForCurrentQuery &&\s*seedMatchesViewer\(initialGlobalFeedRsc, viewerSig\);/);
     expect(feed).not.toContain("(viewerSig === initialGlobalFeedRsc.viewerKey || !neighborOnly)");
     // 손님 시드 viewerKey 와 서버 스냅샷이 같은 값
     expect(read("lib/philife/resolve-philife-global-feed-initial-rsc.ts")).toContain('const viewerKey = vId || "_anon";');

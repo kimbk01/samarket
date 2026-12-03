@@ -101,6 +101,7 @@ import {
 import { usePhilifeWriteSheet } from "@/contexts/PhilifeWriteSheetContext";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
 import type { PhilifeGlobalFeedInitialRsc } from "@/lib/philife/resolve-philife-global-feed-initial-rsc";
+import { seedMatchesViewer } from "@/lib/seo/guest-list-seed-request";
 import { useMobileHorizontalSwipePanel } from "@/lib/ui/use-mobile-horizontal-swipe-panel";
 import { usePhilifeFeedViewerSig } from "@/hooks/use-philife-feed-viewer-sig";
 import { getBottomNavAdjacentHref } from "@/lib/main-menu/bottom-nav-config";
@@ -353,7 +354,7 @@ export function CommunityFeed({
    */
   const canBootFromInitialGlobalFeed =
     !!initialGlobalFeedRsc &&
-    initialGlobalFeedRsc.viewerKey === viewerSig &&
+    seedMatchesViewer(initialGlobalFeedRsc, viewerSig) &&
     (!plan.requiresRegion || !!locationKey) &&
     initialBootSelection.authorityReady &&
     initialGlobalFeedRsc.seededCategory === initialBootSelection.category &&
@@ -1012,7 +1013,7 @@ export function CommunityFeed({
     const canDisplayRscSeedForCurrentQuery =
       initialGlobalFeedRsc &&
       canUseRscSeedForCurrentQuery &&
-      viewerSig === initialGlobalFeedRsc.viewerKey;
+      seedMatchesViewer(initialGlobalFeedRsc, viewerSig);
 
     /** Cold Boot: hook viewer 가 _anon 인 동안에도 last-viewer cache 사용 */
     const cacheViewerSig =

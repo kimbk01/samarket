@@ -77,3 +77,11 @@ export function isGuestListSeedPath(
     return v == null || v.trim() === "";
   });
 }
+
+/**
+ * 서버 시드를 지금 보는 사람에게 써도 되는지 — 시드를 만든 보는 사람(`viewerKey`)과 같을 때만.
+ * 손님 시드가 로그인 뒤 보관 화면 재생성·라우터 캐시로 회원에게 다시 적용되지 않게(설계 §2 G5).
+ */
+export function seedMatchesViewer(seed: { viewerKey: string } | null | undefined, viewerSig: string): boolean {
+  return !!seed && seed.viewerKey === viewerSig;
+}

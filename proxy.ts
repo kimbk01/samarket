@@ -96,7 +96,11 @@ function nextWithGuestDocumentFlag(request: NextRequest, pathname: string): Next
       cookieNames: request.cookies.getAll().map((c) => c.name),
     })
   ) {
-    return NextResponse.next();
+    /** 밖에서 손으로 붙인 표시 헤더는 지운다(재감사) — 대상이 아닌 요청이 서버 시드를 읽지 않게 */
+    if (!request.headers.has(GUEST_DOCUMENT_REQUEST_HEADER)) return NextResponse.next();
+    const stripped = new Headers(request.headers);
+    stripped.delete(GUEST_DOCUMENT_REQUEST_HEADER);
+    return NextResponse.next({ request: { headers: stripped } });
   }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set(GUEST_DOCUMENT_REQUEST_HEADER, "1");
@@ -106,6 +110,8 @@ function nextWithGuestDocumentFlag(request: NextRequest, pathname: string): Next
 /** Pass owner pathname into RSC `headers()` (layout skip for order-chat ensure). */
 function nextWithOwnerPathRequest(request: NextRequest, pathname: string): NextResponse {
   const requestHeaders = new Headers(request.headers);
+  /** 회원 경로 — 손님 문서 표시 헤더는 proxy 만 붙인다(밖에서 온 값 제거) */
+  requestHeaders.delete(GUEST_DOCUMENT_REQUEST_HEADER);
   applyOwnerPathRequestHeader(requestHeaders, pathname);
   return NextResponse.next({
     request: {
