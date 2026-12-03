@@ -1,6 +1,7 @@
 import { TradeListPageMountProbe } from "@/components/home/TradeListPageMountProbe";
 import { MarketContent } from "./MarketContent";
 import type { Metadata } from "next";
+import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 import { cookies, headers } from "next/headers";
 import type { GetPostsForHomeResult } from "@/lib/posts/getPostsForHome";
 import { resolveDefaultTradeHomePostsSeedForServerComponent } from "@/lib/posts/home-posts-route-core";
@@ -57,6 +58,8 @@ export default async function MarketPage({ searchParams }: MarketPageProps) {
   return (
     <>
       <TradeListPageMountProbe />
+      {/** 서버 목록을 실제로 그렸을 때만 본문 표시(구글 렌더 증거 설계 F2) */}
+      {guestDocumentSeed ? <span hidden {...{ [SERVER_CONTENT_ATTR]: "" }} /> : null}
       <MarketContent clientFeedInstantBoot guestDocumentSeed={guestDocumentSeed} />
     </>
   );

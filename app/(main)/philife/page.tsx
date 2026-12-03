@@ -1,8 +1,9 @@
 import { CommunityHomeSurface } from "@/components/community/CommunityHomeSurface";
 import type { Metadata } from "next";
+import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
 import { cookies, headers } from "next/headers";
 import {
-  resolvePhilifeGlobalFeedInitialForRsc,
+  resolvePhilifeGuestDefaultFeedSeedCached,
   type PhilifeGlobalFeedInitialRsc,
 } from "@/lib/philife/resolve-philife-global-feed-initial-rsc";
 import {
@@ -40,7 +41,7 @@ async function resolveGuestDocumentSeed(
   if (!guestDocument) return null;
   if (!isGuestListSeedPath(COMMUNITY_HOME_SURFACE_PATHS[0], searchParamsRecordToUrlSearchParams(searchParams))) return null;
   try {
-    return await resolvePhilifeGlobalFeedInitialForRsc(null);
+    return await resolvePhilifeGuestDefaultFeedSeedCached();
   } catch {
     return null;
   }
@@ -53,5 +54,11 @@ async function resolveGuestDocumentSeed(
  */
 export default async function PhilifePage({ searchParams }: PhilifePageProps) {
   const initialGlobalFeed = await resolveGuestDocumentSeed(await searchParams);
-  return <CommunityHomeSurface initialGlobalFeed={initialGlobalFeed} />;
+  return (
+    <>
+      {/** 서버 목록을 실제로 그렸을 때만 본문 표시(구글 렌더 증거 설계 F2) */}
+      {initialGlobalFeed ? <span hidden {...{ [SERVER_CONTENT_ATTR]: "" }} /> : null}
+      <CommunityHomeSurface initialGlobalFeed={initialGlobalFeed} />
+    </>
+  );
 }

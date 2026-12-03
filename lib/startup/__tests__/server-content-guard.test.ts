@@ -6,6 +6,7 @@ import { buildPreHydrationGuardScript } from "@/lib/startup/pre-hydration-guard-
 import {
   PARTIAL_LOAD_NOTICE_ID,
   SERVER_CONTENT_ATTR,
+  __resetUserInteractedForTest,
   hasNativeShellSignal,
   isWebDocumentWithServerContent,
 } from "@/lib/startup/server-content-guard";
@@ -87,6 +88,30 @@ describe("시작 가드 — 조각 실패 (실행 시험)", () => {
     expect(document.getElementById(PARTIAL_LOAD_NOTICE_ID)).toBeNull();
   });
 
+  it("앱 + 문서 읽는 중 → 미루지 않고 바로 새로고침 (재감사 차단 1)", () => {
+    (window as W).androidBridge = {};
+    document.body.innerHTML = `<main ${SERVER_CONTENT_ATTR}=""><h1>홈</h1></main>`;
+    const rs = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    runGuard();
+    failChunk();
+    expect(reload).toHaveBeenCalledTimes(1);
+    rs.mockRestore();
+  });
+
+  it("웹 + 문서 읽는 중 → 본문이 들어온 뒤(DOMContentLoaded) 판정 — 그때 표시가 있으면 띠", () => {
+    document.body.innerHTML = "";
+    const rs = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    runGuard();
+    failChunk();
+    expect(reload).not.toHaveBeenCalled();
+    expect(document.getElementById(PARTIAL_LOAD_NOTICE_ID)).toBeNull();
+    document.body.innerHTML = `<main ${SERVER_CONTENT_ATTR}=""><h1>필리핀 정보</h1></main>`;
+    rs.mockRestore();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+    expect(reload).not.toHaveBeenCalled();
+    expect(document.getElementById(PARTIAL_LOAD_NOTICE_ID)).not.toBeNull();
+  });
+
   it("앱 + 같은 빌드 두 번째 실패 → 지금 그대로: 전체 오류 안내", () => {
     (window as W).androidBridge = {};
     sessionStorage.setItem("dibay:boot-guard:reloaded-sha", "abc1234");
@@ -103,10 +128,14 @@ describe("마운트 뒤 판정·연결", () => {
     document.body.innerHTML = "";
     for (const k of ["androidBridge", "webkit", "DibayBootBridge", "Capacitor"]) delete (window as W)[k];
   });
-  it("isWebDocumentWithServerContent: 웹+표시만 true", () => {
+  it("isWebDocumentWithServerContent: 웹+표시+사용자 누르기 전만 true (재감사 2)", () => {
+    __resetUserInteractedForTest(false);
     expect(isWebDocumentWithServerContent()).toBe(false);
     document.body.innerHTML = `<div ${SERVER_CONTENT_ATTR}=""></div>`;
     expect(isWebDocumentWithServerContent()).toBe(true);
+    __resetUserInteractedForTest(true);
+    expect(isWebDocumentWithServerContent()).toBe(false);
+    __resetUserInteractedForTest(false);
     (window as W).androidBridge = {};
     expect(isWebDocumentWithServerContent()).toBe(false);
   });
@@ -119,8 +148,11 @@ describe("마운트 뒤 판정·연결", () => {
       expect(read(p), p).not.toContain("isWebDocumentWithServerContent");
     }
   });
-  it("서버 본문 표시 위치 = 셸 본문 열(서버 본문 조건) · 키워드 화면 뿌리 (구조 확인)", () => {
-    expect(read("components/layout/ConditionalAppShell.tsx")).toContain("{...{ [SERVER_CONTENT_ATTR]: serverRenderedBody ? \"\" : undefined }}");
+  it("서버 본문 표시 위치 = 셸 본문 열(허용 목록만) · 손님 목록은 서버 시드 있을 때만 page · 키워드 화면 뿌리 (구조 확인)", () => {
+    expect(read("components/layout/ConditionalAppShell.tsx")).toContain("{...{ [SERVER_CONTENT_ATTR]: isServerRenderedBodyPath(pathname) ? \"\" : undefined }}");
+    expect(read("app/(main)/philife/page.tsx")).toContain("{initialGlobalFeed ? <span hidden {...{ [SERVER_CONTENT_ATTR]: \"\" }} /> : null}");
+    expect(read("app/(main)/market/page.tsx")).toContain("{guestDocumentSeed ? <span hidden {...{ [SERVER_CONTENT_ATTR]: \"\" }} /> : null}");
+    expect(read("lib/philife/resolve-philife-global-feed-initial-rsc.ts")).toContain("const GUEST_DEFAULT_SEED_TTL_MS = 15_000;");
     expect(read("components/seo/SeoLandingPage.tsx")).toContain("{...{ [SERVER_CONTENT_ATTR]: \"\" }}");
   });
 });

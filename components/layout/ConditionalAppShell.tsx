@@ -374,12 +374,15 @@ export function ConditionalAppShell({
     f.isMainColumnViewportLocked ||
     f.isStoreOwnerAdminRoute ||
     f.isCommunityMessengerHubListSurface;
-  /** 서버·hydration 첫 렌더부터 본문을 그리는 화면(허용 목록 + 손님 목록) — 본문 표시 속성(구글 렌더 증거 설계 F2)과 같은 판정 */
+  /**
+   * 서버·hydration 첫 렌더부터 본문을 그리는 화면(허용 목록 + 손님 목록). 본문 표시 속성(구글 렌더 증거 설계 F2)은
+   * 허용 목록만 여기서 — 손님 목록은 서버 시드가 실제로 있을 때만 page 가 표시를 그린다(재감사 4: 시드 없음 = 클라이언트 회색 틀).
+   */
   const serverRenderedBody =
     isServerRenderedBodyPath(pathname) || (guestDocument && isGuestListSeedBodyPath(pathname));
   const mainInnerColumn = (
     <div
-      {...{ [SERVER_CONTENT_ATTR]: serverRenderedBody ? "" : undefined }}
+      {...{ [SERVER_CONTENT_ATTR]: isServerRenderedBodyPath(pathname) ? "" : undefined }}
       className={`${
         /** 내정보 주소 흐름 — 로컬 헤더가 이 열 안에 있어 앱 열 폭에 묶이면 태블릿 가로·웹에서 헤더가 좁아진다.
          * 헤더는 기기 폭 기준(설계서 §12), 본문은 페이지가 640px 열을 직접 소유 → 여기선 전체 폭. */

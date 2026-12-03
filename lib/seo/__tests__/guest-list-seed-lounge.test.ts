@@ -104,7 +104,7 @@ describe("G2 연결 — proxy → (main) 레이아웃 → 셸, page", () => {
     const page = read("app/(main)/philife/page.tsx");
     expect(page).toContain("flagHeader: h.get(GUEST_DOCUMENT_REQUEST_HEADER),");
     expect(page).toMatch(/if \(!guestDocument\) return null;/);
-    expect(page).toContain("return await resolvePhilifeGlobalFeedInitialForRsc(null);");
+    expect(page).toContain("return await resolvePhilifeGuestDefaultFeedSeedCached();");
     expect(page).toMatch(/catch \{\s*return null;/);
     expect(page).toContain("<CommunityHomeSurface initialGlobalFeed={initialGlobalFeed} />");
     expect(read("components/community/CommunityHomeSurface.tsx")).toContain(

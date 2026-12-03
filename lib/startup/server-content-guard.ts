@@ -9,6 +9,35 @@
  */
 export const SERVER_CONTENT_ATTR = "data-dibay-server-content" as const;
 export const PARTIAL_LOAD_NOTICE_ID = "dibay-partial-load-notice" as const;
+/** 안내 띠 모양 — 인라인 시작 가드와 클라이언트 띠가 같은 값을 쓴다(한쪽만 바뀌지 않게) */
+export const PARTIAL_LOAD_NOTICE_STYLE =
+  "position:fixed;top:0;left:0;right:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;gap:12px;min-height:40px;max-height:48px;padding:6px 12px;background:#FFF7E6;color:#362415;font:13px/1.3 system-ui,-apple-system,sans-serif;box-shadow:0 1px 2px rgba(0,0,0,.08)";
+export const PARTIAL_LOAD_NOTICE_BUTTON_STYLE =
+  "border:none;border-radius:4px;background:#0B421A;color:#FFFCFC;padding:4px 12px;font-size:13px;cursor:pointer";
+
+/** 띠 언어 — 같은 파일의 기존 오류 안내와 같은 규칙(문서 언어가 en 이면 en, 아니면 ko) */
+export function partialLoadNoticeLang(htmlLang: string | null | undefined): "ko" | "en" {
+  return htmlLang === "en" ? "en" : "ko";
+}
+
+/**
+ * 사용자가 화면을 한 번이라도 누르거나 키를 쳤는가 — 그 뒤의 조각 실패·멈춤은 앱 안 이동 중일 수 있으므로
+ * 기존 자동 새로고침 회복을 쓴다(재감사 2: 회원이 웹에서 이동하다 깨진 채로 남지 않게). 구글 렌더러는 누르지 않는다.
+ */
+let userInteracted = false;
+if (typeof window !== "undefined") {
+  const mark = () => {
+    userInteracted = true;
+  };
+  for (const type of ["pointerdown", "keydown", "touchstart"]) {
+    window.addEventListener(type, mark, { capture: true, passive: true, once: true });
+  }
+}
+
+/** 시험 전용 */
+export function __resetUserInteractedForTest(v = false): void {
+  userInteracted = v;
+}
 
 type NativeSignalWindow = {
   androidBridge?: unknown;
@@ -36,9 +65,10 @@ export function hasNativeShellSignal(w: NativeSignalWindow | undefined): boolean
   return false;
 }
 
-/** 웹 문서이고 서버 본문 표시가 있는가 */
+/** 웹 문서이고, 서버 본문 표시가 있고, 아직 사용자가 누르지 않았는가(첫 문서를 그대로 보는 중) */
 export function isWebDocumentWithServerContent(): boolean {
   if (typeof window === "undefined" || typeof document === "undefined") return false;
+  if (userInteracted) return false;
   if (hasNativeShellSignal(window as unknown as NativeSignalWindow)) return false;
   return document.querySelector(`[${SERVER_CONTENT_ATTR}]`) !== null;
 }
