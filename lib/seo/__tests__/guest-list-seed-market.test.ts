@@ -63,6 +63,7 @@ describe("M2 미리 보기 — 동작", () => {
     expect(p!.identityKey).toBe(allKey);
     expect(p!.boot.posts).toHaveLength(3);
     expect(p!.label).toBeNull();
+    expect(p!.source).toBe("guest_seed");
     // 유입 쿼리가 붙어도 위치 확정 주소와 같은 식별
     const pUtm = buildGuestSeedUnsetPreview({ pathname: "/market", search: "utm_source=fb", boot: seed(1) });
     const utmAllKey = marketplaceBrowseStateIdentityKey(
@@ -89,6 +90,14 @@ describe("M1·M2·M3·M4 연결 (구조 확인)", () => {
     const list = read("components/home/HomeProductList.tsx");
     expect(list).toContain("if (guestDocumentSeed && !(shellHydrated && getSyncViewerUserIdForClient())) {");
     expect(list).toMatch(/return clientInstantBoot && shellHydrated\s*\?\s*resolveTradeUnsetPreview\(/);
+  });
+
+  it("M2 확정 순간: 손님 시드 미리 보기가 보이면 첫 load 에서도 「불러오는 중」으로 바꾸지 않는다(재감사 차단 1)", () => {
+    const list = read("components/home/HomeProductList.tsx");
+    expect(list).toContain("const keepGuestSeedPreviewVisible = guestSeedPreviewShownRef.current && postsRef.current.length > 0;");
+    expect(list).toContain("if (lastLoadedAtRef.current === 0 && !keepGuestSeedPreviewVisible) {");
+    expect(list).toContain('guestSeedPreviewShownRef.current = unsetPreview.source === "guest_seed";');
+    expect(read("docs/dibay-marketplace-trade-guest-location-hard-lock.md")).toContain("COLD /market UNSET (guest DOCUMENT request");
   });
 
   it("M4: 손님 시드는 클라이언트 목록 캐시에 넣지 않는다(회원이 손님 목록을 읽지 않게)", () => {

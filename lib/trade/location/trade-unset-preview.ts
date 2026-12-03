@@ -22,6 +22,8 @@ export type TradeUnsetPreview = {
   /** 미리 보기 동네로 확정됐을 때의 브라우즈 식별 키 */
   identityKey: string;
   label: string | null;
+  /** 원천 — 기기 저장 목록(회원 마지막 확정 동네) · 손님 문서 시드(서버) */
+  source?: "device" | "guest_seed";
 };
 
 export function resolveTradeUnsetPreview(input: {
@@ -65,5 +67,5 @@ export function buildGuestSeedUnsetPreview(input: {
   const href = buildTradeLocationHref(input.pathname || "/market", input.search, { mode: "all" });
   const qi = href.indexOf("?");
   const state = parseMarketplaceBrowseStateFromSearchParams(new URLSearchParams(qi >= 0 ? href.slice(qi + 1) : ""));
-  return { boot: input.boot, identityKey: marketplaceBrowseStateIdentityKey(state), label: null };
+  return { boot: input.boot, identityKey: marketplaceBrowseStateIdentityKey(state), label: null, source: "guest_seed" };
 }

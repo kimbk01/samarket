@@ -359,6 +359,8 @@ export function HomeProductList({
   const listMountedRef = useRef(true);
   const postsRef = useRef(posts);
   postsRef.current = posts;
+  /** 손님 문서 시드 미리 보기가 보이는 중인지 — 확정 첫 load 에서 「불러오는 중」 깜빡임 막기 */
+  const guestSeedPreviewShownRef = useRef(false);
   /** 글 등록 직후 `router.refresh()` 등으로 RSC 시드가 늦게 와도, 클라 `load()` 결과를 덮어쓰지 않게 함 */
   const allowRscHomeListSeedRef = useRef(true);
   /** 시드·세션·메모리 캐시 — 첫 페인트는 INITIAL_VISIBLE_CARD_COUNT 까지만, 더보기로 펼침 */
@@ -457,7 +459,13 @@ export function HomeProductList({
      * `getPostsForHome` 는 signal 없이 호출해야 `home-posts-fetch:${cacheKey}` 단일 비행에 합류한다.
      * signal 분기는 이 단일 비행을 우회해, BottomNav·MarketContent prewarm 과 **이중 fetch**가 났다.
      */
-    if (lastLoadedAtRef.current === 0) {
+    /**
+     * 손님 문서 시드 미리 보기가 보이는 중 확정(같은 「전국」)되면 첫 요청이어도 「불러오는 중」으로 바꾸지 않는다 —
+     * 시드는 클라이언트 캐시에 없어 확정 때 이 load 를 타며, 바꾸면 목록 → 흰 로딩 → 목록으로 깜빡인다(재감사 차단 1 ·
+     * 하드락 「same city → list refreshes in place」). 기기 저장 미리 보기는 확정 때 캐시 부트로 이 경로를 타지 않는다.
+     */
+    const keepGuestSeedPreviewVisible = guestSeedPreviewShownRef.current && postsRef.current.length > 0;
+    if (lastLoadedAtRef.current === 0 && !keepGuestSeedPreviewVisible) {
       setListState("loading");
     }
     const firstNetworkList = lastLoadedAtRef.current === 0;
@@ -617,6 +625,7 @@ export function HomeProductList({
           browseIdentityInitializedRef.current = true;
           browseIdentityPrevRef.current = unsetPreview.identityKey;
         }
+        guestSeedPreviewShownRef.current = unsetPreview.source === "guest_seed";
         setPosts((prev) => (prev.length > 0 ? prev : unsetPreview.boot.posts));
         setFavoriteMap((prev) => (Object.keys(prev).length > 0 ? prev : unsetPreview.boot.favoriteMap ?? {}));
         setListState("idle");
