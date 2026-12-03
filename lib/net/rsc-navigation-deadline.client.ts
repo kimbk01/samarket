@@ -141,6 +141,11 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
   return gated;
 }
 
+/** 지금 진행 중인 화면 이동 요청(RSC)이 있나 — 읽기만 (새 배포 새로고침이 이동을 끊지 않게, `web-version-resume`). */
+export function hasInflightRscNavigation(): boolean {
+  return inflight.size > 0;
+}
+
 /**
  * 하단 탭 감시가 상한에 닿았을 때 — 진행 중인 대상 이동 요청이 있으면 중단해 Next 의 문서 이동 1회에 맡긴다(true).
  * 없으면 false — 머리는 왔는데 화면이 안 바뀐 경우이므로 감시가 직접 문서 이동한다.

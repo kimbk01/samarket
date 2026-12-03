@@ -17,16 +17,27 @@
  * - dibay_unreachable: 확인 요청은 8초 안에 성공했는데 DIBAY 요청만 실패·멈춤
  * - ok               : 기본 · DIBAY 요청이 8초 안에 성공하면 언제든 ok 로 돌아온다
  * DIBAY 5xx 는 전역 상태로 올리지 않는다(한 API 오류를 「DIBAY 전체 장애」로 보지 않음) — 그 화면 문구로만.
+ *
+ * 고착 해소 (2026-12-03 · 설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D2 · Owner 「PR A 구현」):
+ * - 멈춤·느림은 **화면이 보이는 동안의 요청만** 판정한다. 요청 도중 문서가 숨겨졌으면(기기 잠듦·백그라운드) 그 요청으로는
+ *   확인 요청·상태 판정을 하지 않고, 늦게 성공해도 정상으로 친다 — 잠든 시간을 「멈춤」으로 세어 정상 네트워크에서
+ *   「DIBAY 연결 문제」 띠가 남던 결함(감사 §1-2 재현) 차단.
+ * - 띠가 문제 상태일 때 화면이 다시 보이거나 기기 `online` 이 오면, DB 를 쓰지 않는 `GET /api/app/web-version`(no-store) 1건으로
+ *   다시 판정한다(띠가 없으면 0건). 8초 안 성공이면 정상.
+ * - 문제 상태 → 정상으로 바뀌면 연결 복귀 신호(`dispatchConnectivityRestored("health_ok")`)를 낸다.
  */
 import { NAVIGATION_STALL_DEADLINE_MS, isCallPathForNavigationStall } from "@/lib/net/navigation-stall-policy";
 import { classifyRequestFailure } from "@/lib/net/classify-request-failure";
 import { resolveCapacitorShellPlatform } from "@/lib/platform/capacitor-native";
+import { dispatchConnectivityRestored } from "@/lib/net/connectivity-restored-event";
 
 export type NetworkHealthState = "ok" | "device_offline" | "device_unstable" | "dibay_unreachable";
 
 const INSTALLED_MARK = "__dibayNetworkHealthObserver";
 const APPLE_CHECK_URL = "https://captive.apple.com/hotspot-detect.html";
 const GOOGLE_CHECK_URL = "https://www.gstatic.com/generate_204";
+/** 띠가 떠 있을 때 다시 판정하는 DIBAY 요청 — DB·인증·쿠키 미사용(`app/api/app/web-version/route.ts`) */
+export const NETWORK_HEALTH_RECHECK_PATH = "/api/app/web-version";
 
 type FetchLike = typeof fetch;
 
@@ -35,10 +46,15 @@ const listeners = new Set<() => void>();
 /** 확인 요청을 이미 보낸 사건 — DIBAY 요청이 성공하면 풀린다 */
 let probeSpent = false;
 let probeInFlight = false;
+let recheckInFlight = false;
+/** 문서가 숨겨질 때마다 1 증가 — 요청 도중 숨김 여부 판정 */
+let hiddenSerial = 0;
 
 function setState(next: NetworkHealthState): void {
   if (next === state) return;
+  const prev = state;
   state = next;
+  if (prev !== "ok" && next === "ok") dispatchConnectivityRestored("health_ok");
   for (const l of listeners) {
     try {
       l();
@@ -103,6 +119,10 @@ export type NetworkHealthDeps = {
   checkUrl: () => string;
   now: () => number;
   stallMs: number;
+  /** 문서 숨김 횟수(숨겨질 때마다 증가). 없으면 0 — 숨김 판정 안 함 */
+  hiddenSerial?: () => number;
+  /** 지금 문서가 숨겨져 있나. 없으면 false */
+  isHidden?: () => boolean;
 };
 
 /** 확인 요청 1건 → 판정. 시험에서 직접 부른다. */
@@ -186,19 +206,24 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
     try {
       if (!deps.isObserved(input, init, deps.env())) return result;
       const started = deps.now();
+      const serialAtStart = deps.hiddenSerial?.() ?? 0;
+      /** 요청 도중 문서가 숨겨졌거나 지금 숨겨져 있음 — 잠든 시간은 멈춤이 아니다 */
+      const spannedHidden = () => (deps.hiddenSerial?.() ?? 0) !== serialAtStart || deps.isHidden?.() === true;
       let settled = false;
       const stallTimer = setTimeout(() => {
-        if (!settled) void evaluateAfterDibayTrouble(deps);
+        if (!settled && !spannedHidden()) void evaluateAfterDibayTrouble(deps);
       }, deps.stallMs);
       result.then(
         (res) => {
           settled = true;
           clearTimeout(stallTimer);
-          if (res.status < 500 && deps.now() - started < deps.stallMs) noteDibayRequestHealthy();
+          if (res.status >= 500) return;
+          if (deps.now() - started < deps.stallMs || spannedHidden()) noteDibayRequestHealthy();
         },
         (err: unknown) => {
           settled = true;
           clearTimeout(stallTimer);
+          if (spannedHidden()) return;
           const kind = classifyRequestFailure(err, init?.signal);
           if (kind === "network" || kind === "timeout") void evaluateAfterDibayTrouble(deps);
         }
@@ -213,6 +238,32 @@ export function wrapFetchWithNetworkHealth(inner: FetchLike, deps: NetworkHealth
   }
   (observed as unknown as Record<string, boolean>)[INSTALLED_MARK] = true;
   return observed;
+}
+
+/**
+ * 띠가 문제 상태일 때만 DIBAY 확인 요청 1건 → 8초 안 성공이면 정상. 시험에서 직접 부른다.
+ * 실패·느림이면 상태를 바꾸지 않는다(다음 신호에서 다시).
+ */
+export async function recheckWhileTroubled(deps: Pick<NetworkHealthDeps, "rawFetch" | "now" | "stallMs">): Promise<void> {
+  if (state !== "device_unstable" && state !== "dibay_unreachable") return;
+  if (recheckInFlight || deviceReportsOffline()) return;
+  recheckInFlight = true;
+  const started = deps.now();
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), deps.stallMs) : null;
+  try {
+    const res = await deps.rawFetch(NETWORK_HEALTH_RECHECK_PATH, {
+      cache: "no-store",
+      credentials: "omit",
+      signal: controller?.signal,
+    });
+    if (res.ok && deps.now() - started < deps.stallMs) noteDibayRequestHealthy();
+  } catch {
+    /* 아직 안 됨 — 다음 신호에서 다시 */
+  } finally {
+    if (timer) clearTimeout(timer);
+    recheckInFlight = false;
+  }
 }
 
 export function installNetworkHealthObserver(): void {
@@ -230,6 +281,8 @@ export function installNetworkHealthObserver(): void {
         }),
       now: () => Date.now(),
       stallMs: NAVIGATION_STALL_DEADLINE_MS,
+      hiddenSerial: () => hiddenSerial,
+      isHidden: () => typeof document !== "undefined" && document.visibilityState === "hidden",
     };
     window.fetch = wrapFetchWithNetworkHealth(rawFetch, {
       ...deps,
@@ -242,6 +295,15 @@ export function installNetworkHealthObserver(): void {
       // 기기가 다시 붙음 — 다음 DIBAY 실패에서 다시 판정한다
       probeSpent = false;
       if (state === "device_offline") setState("ok");
+      else void recheckWhileTroubled(deps);
+    });
+    const onHide = () => {
+      hiddenSerial += 1;
+    };
+    window.addEventListener("pagehide", onHide);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") onHide();
+      else void recheckWhileTroubled(deps);
     });
   } catch {
     /* 설치 실패 → 기존 fetch 그대로 */
@@ -271,5 +333,7 @@ export function __resetNetworkHealthForTest(): void {
   state = "ok";
   probeSpent = false;
   probeInFlight = false;
+  recheckInFlight = false;
+  hiddenSerial = 0;
   listeners.clear();
 }

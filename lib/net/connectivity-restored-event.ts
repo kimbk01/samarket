@@ -1,0 +1,23 @@
+/**
+ * 연결 복귀 신호 — 단일 정의 (설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D1 · Owner 「PR A 구현」 2026-12-03).
+ *
+ * 「연결이 돌아왔다」를 알리는 문서 이벤트 1개. 받는 곳은 복귀 조정자(`lib/app-resume/app-resume-coordinator.client.ts`)뿐이고,
+ * 화면은 조정자에 `triggers: ["reconnect"]` 작업으로 등록해 받는다(전역 `online` 직접 구독을 늘리지 않음 — 진입·복귀 하드락 H5-1 방향).
+ *
+ * 보내는 곳:
+ * - `lib/net/network-health.client.ts` — 안내 띠 상태가 문제 → 정상으로 바뀔 때(`health_ok`)
+ * - 네이티브(다음 일괄 빌드 D9) — Android `NetworkCallback` 인터넷 확인 · iOS `NWPathMonitor` 경로 복귀(`native`)
+ * `window` `online` 은 조정자가 직접 듣는다.
+ */
+export const CONNECTIVITY_RESTORED_EVENT = "dibay:connectivity-restored";
+
+export type ConnectivityRestoredDetail = { source: string };
+
+export function dispatchConnectivityRestored(source: string): void {
+  try {
+    if (typeof window === "undefined" || typeof CustomEvent !== "function") return;
+    window.dispatchEvent(new CustomEvent<ConnectivityRestoredDetail>(CONNECTIVITY_RESTORED_EVENT, { detail: { source } }));
+  } catch {
+    /* 신호 실패는 화면 동작에 영향 없음 */
+  }
+}

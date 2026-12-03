@@ -9,6 +9,13 @@ import { resolveMainTabKeepAliveHub } from "@/lib/layout/resolve-main-surface";
 
 export const NAVIGATION_STALL_DEADLINE_MS = 8_000;
 
+/**
+ * JS·CSS 조각 멈춤 새로고침 상한 — 화면이 보인 시간 기준 (11-22 설계 S4 의 T_chunk).
+ * Owner 승인 2026-12-03 「PR A 구현」(설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D4 권장 15초):
+ * 운영 Android 조각 멈춤 22건 중 15초 미만 13건은 스스로 끝났고, 15초 이상 9건 중 4건은 60초 이상·3건은 오류로 끝났다.
+ */
+export const CHUNK_STALL_RELOAD_VISIBLE_MS = 15_000;
+
 /** 통화 경로 — 이동 멈춤 처리 대상이 아니다(통화 변경 규정 · 세션 신선도 관문과 같은 판정). */
 export function isCallPathForNavigationStall(pathname: string): boolean {
   return /call/i.test(pathname);

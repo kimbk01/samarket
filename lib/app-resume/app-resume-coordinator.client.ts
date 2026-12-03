@@ -13,6 +13,7 @@ import {
 import { resolveSessionFreshnessOutcome } from "@/lib/auth/session-freshness-fetch-gate.client";
 import { readOwnLiveCall } from "@/lib/call/own-live-call";
 import { isCapacitorNativePlatform } from "@/lib/platform/capacitor-native";
+import { CONNECTIVITY_RESTORED_EVENT, type ConnectivityRestoredDetail } from "@/lib/net/connectivity-restored-event";
 import { getSupabaseClient } from "@/lib/supabase/client";
 
 /** idle 대기 상한 — 메인 스레드가 계속 바빠도 이 시간 뒤에는 진행 (requestIdleCallback timeout). */
@@ -79,6 +80,12 @@ function install(): AppResumeCoordinator {
     else c.noteVisible("visibility_visible");
   });
   window.addEventListener("pagehide", () => c.noteHidden("pagehide"));
+  // 연결 복귀 (설계 resume-network-recovery-audit-2026-12-03 §5-2 D1) — 기기 `online` · 안내 띠 정상 복귀 · 네이티브(D9)
+  window.addEventListener("online", () => c.noteReconnected("online"));
+  window.addEventListener(CONNECTIVITY_RESTORED_EVENT, (ev) => {
+    const source = (ev as CustomEvent<ConnectivityRestoredDetail>).detail?.source;
+    c.noteReconnected(typeof source === "string" && source ? source : "connectivity_restored");
+  });
   window.addEventListener("pageshow", (ev) => {
     if ((ev as PageTransitionEvent).persisted) c.noteVisible("pageshow_persisted");
   });

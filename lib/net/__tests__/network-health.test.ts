@@ -8,6 +8,8 @@ import {
   networkFailureMessageKey,
   noteDibayRequestHealthy,
   readNativeInternetSignal,
+  recheckWhileTroubled,
+  NETWORK_HEALTH_RECHECK_PATH,
   resolveConnectivityCheckUrl,
   wrapFetchWithNetworkHealth,
   type NetworkHealthDeps,
@@ -173,5 +175,111 @@ describe("네이티브 기기 인터넷 값 (P3)", () => {
     expect(d.rawFetch).not.toHaveBeenCalled();
     if (had) g.window = prev;
     else delete g.window;
+  });
+});
+
+describe("고착 해소 — 잠든 시간은 멈춤이 아니다 (설계 resume-network-recovery-2026-12-03 §5-2 D2 · 감사 §1-2 재현)", () => {
+  function sleepDeps(probe: ReturnType<typeof vi.fn>, clock: { t: number }, serial: { n: number }) {
+    return {
+      rawFetch: probe as unknown as typeof fetch,
+      checkUrl: () => "https://www.gstatic.com/generate_204",
+      now: () => clock.t,
+      stallMs: 8000,
+      hiddenSerial: () => serial.n,
+      isHidden: () => false,
+      isObserved: isObservedDibayRequest,
+      env: () => ENV,
+    };
+  }
+  it("요청 도중 기기가 잠들었다 깨면(숨김→보임) 확인 요청 없이 정상 유지 · 늦은 성공은 정상", async () => {
+    vi.useFakeTimers();
+    const clock = { t: 0 };
+    const serial = { n: 0 };
+    let resolveDibay!: (r: Response) => void;
+    const inner = vi.fn(() => new Promise<Response>((r) => (resolveDibay = r))) as unknown as typeof fetch;
+    const probe = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    const f = wrapFetchWithNetworkHealth(inner, sleepDeps(probe, clock, serial));
+    void f("https://samarket.vercel.app/api/community-messenger/home-sync");
+    serial.n += 1; // 문서 숨김(기기 잠듦)
+    clock.t = 60 * 60 * 1000; // 1시간 뒤 깨어남
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(probe).not.toHaveBeenCalled();
+    expect(getNetworkHealthState()).toBe("ok");
+    resolveDibay(new Response("{}", { status: 200 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+  it("숨김 없이 8초 멈춤은 예전대로 판정한다(정상 판정 유지)", async () => {
+    vi.useFakeTimers();
+    const clock = { t: 0 };
+    const serial = { n: 0 };
+    const inner = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch;
+    const probe = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    const f = wrapFetchWithNetworkHealth(inner, sleepDeps(probe, clock, serial));
+    void f("/api/posts");
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(getNetworkHealthState()).toBe("dibay_unreachable");
+  });
+  it("문제 상태에서 늦은 성공이라도 그 요청이 숨김을 거쳤으면 정상으로 돌아온다", async () => {
+    vi.useFakeTimers();
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    expect(getNetworkHealthState()).toBe("dibay_unreachable");
+    const clock = { t: 0 };
+    const serial = { n: 0 };
+    let resolveDibay!: (r: Response) => void;
+    const inner = vi.fn(() => new Promise<Response>((r) => (resolveDibay = r))) as unknown as typeof fetch;
+    const f = wrapFetchWithNetworkHealth(inner, sleepDeps(vi.fn(), clock, serial));
+    void f("/api/posts");
+    serial.n += 1;
+    clock.t = 20_000;
+    resolveDibay(new Response("{}", { status: 200 }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+});
+
+describe("문제 상태 다시 판정 (D2 ②)", () => {
+  it("띠가 없으면(ok) 요청 0건", async () => {
+    const rawFetch = vi.fn();
+    await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
+    expect(rawFetch).not.toHaveBeenCalled();
+  });
+  it("dibay_unreachable 에서 DIBAY 확인 요청이 8초 안 성공 → ok", async () => {
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    const rawFetch = vi.fn(async () => new Response("{}", { status: 200 }));
+    await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
+    expect(rawFetch).toHaveBeenCalledWith(NETWORK_HEALTH_RECHECK_PATH, expect.objectContaining({ cache: "no-store" }));
+    expect(getNetworkHealthState()).toBe("ok");
+  });
+  it("다시 판정이 실패하면 상태 유지", async () => {
+    await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+    const rawFetch = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await recheckWhileTroubled({ rawFetch: rawFetch as unknown as typeof fetch, now: () => 0, stallMs: 8000 });
+    expect(getNetworkHealthState()).toBe("dibay_unreachable");
+  });
+});
+
+describe("연결 복귀 신호 (D2 ③)", () => {
+  it("문제 → 정상으로 바뀔 때만 dibay:connectivity-restored 1번", async () => {
+    const seen: string[] = [];
+    const fakeWin = {
+      dispatchEvent: (e: Event) => {
+        seen.push((e as CustomEvent<{ source: string }>).detail.source);
+        return true;
+      },
+    };
+    vi.stubGlobal("window", fakeWin);
+    try {
+      noteDibayRequestHealthy(); // ok → ok : 신호 없음
+      expect(seen).toEqual([]);
+      await evaluateAfterDibayTrouble(deps(() => Promise.resolve({}), { t: 0 }));
+      noteDibayRequestHealthy();
+      expect(seen).toEqual(["health_ok"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

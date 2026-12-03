@@ -39,6 +39,7 @@ import type { HomeTradeStateFilter } from "@/lib/posts/getPostsForHome";
 import { FEED_LCP_PRIORITY_COUNT } from "@/lib/media/feed-thumbnail-display";
 import type { PostWithMeta } from "@/lib/posts/schema";
 import { useRefetchOnPageShowRestore } from "@/lib/ui/use-refetch-on-page-show";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { POST_FAVORITE_CHANGED_EVENT } from "@/lib/favorites/post-favorite-events";
 import {
   bumpAppWidePerf,
@@ -935,6 +936,11 @@ export function HomeProductList({
       const res = await getPostsForHome({ ...homePostListOptions, bypassClientCache: true });
       if (!listMountedRef.current || requestId !== silentRequestIdRef.current) return;
       if (browseIdentityPrevRef.current !== refreshIdentity) return;
+      /**
+       * 실패를 빈 목록으로 오인하지 않음 (감사 resume-network-recovery-2026-12-03 §3-2) — 목록·시각을 건드리지 않아야
+       * 다음 복귀에서 다시 확인한다(예전: 실패해도 시각을 찍어 30초 동안 조용한 갱신을 막음).
+       */
+      if (res.failed) return;
       const current = postsRef.current;
       if (current.length === 0) {
         setPosts((prev) => patchHomeTradePostsRows(prev, res.posts));
@@ -945,6 +951,8 @@ export function HomeProductList({
       }
       setFavoriteMap(res.favoriteMap);
       lastLoadedAtRef.current = Date.now();
+      /** 조용한 갱신이 성공했으면 오류 화면도 푼다 (예전: 글은 받았는데 「문제가 발생했어요」가 남음 — 기기 재현 12-03 11:05) */
+      setListState((s) => (s === "error" ? (res.posts.length === 0 ? "empty" : "idle") : s));
       /** LIST-01: 1쪽 결과로는 숨김·삭제를 알 수 없다(2쪽일 수 있음) — 표시 중인 id 를 직접 확인 */
       void reconcileVisibleRowsWithServer();
     } catch {
@@ -1041,6 +1049,11 @@ export function HomeProductList({
     setListState("loading");
     void load();
   }, [load]);
+  /** 연결 복귀 자동 다시 읽기용 — 같은 다시 시도지만 끝날 때까지 기다린다(조정자 중복 방지) */
+  const retryListAwaitable = useCallback(() => {
+    setListState("loading");
+    return load();
+  }, [load]);
 
   const handleMenuAction = useCallback((postId: string, action: PostListMenuAction) => {
     if (action === "delete_own") {
@@ -1068,6 +1081,12 @@ export function HomeProductList({
   /** Location hydrate gave up (address API error) — error + retry, not endless loading. */
   const showLocationHydrateError = locationUnset && locationHydrateFailed;
   const showError = listState === "error" || showLocationHydrateError;
+  /** 오류 화면일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」 1회 (설계 §5-2 D3) */
+  useRetryOnReconnect(
+    "trade-market-list",
+    showError,
+    showLocationHydrateError ? retryLocationHydrate : retryListAwaitable
+  );
   const showLoading =
     !locationInvalid &&
     !showLocationHydrateError &&

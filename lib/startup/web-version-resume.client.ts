@@ -11,11 +11,14 @@
  *   안전 = 허브 목록 화면(하단 탭 첫 화면) · 내 통화 없음(readOwnLiveCall, 읽기만) · 입력 중 아님 · 열린 모달 없음 · 화면 보임.
  *   채팅방·작성·결제·주문·통화 화면에서는 절대 새로고침하지 않는다.
  * - 타이머로 강제 새로고침하지 않는다. 실패(네트워크·응답 이상)는 무시.
+ * - 2026-12-03 보완 (설계 `docs/audit/resume-network-recovery-audit-2026-12-03.md` §5-2 D5 · Owner 「PR A 구현」):
+ *   복귀 뒤 사용자가 화면을 눌렀거나(탭 이동 시작 포함) 진행 중인 화면 이동이 있으면 새로고침하지 않는다 — 누른 탭이 새로고침에 먹히던 문제.
  */
 
 import { readOwnLiveCall } from "@/lib/call/own-live-call";
 import { isMainTabKeepAliveHubPath } from "@/lib/layout/resolve-main-surface";
 import { noteEntryUpdateReload } from "@/lib/telemetry/entry-telemetry.client";
+import { hasInflightRscNavigation } from "@/lib/net/rsc-navigation-deadline.client";
 
 export const WEB_VERSION_ENDPOINT = "/api/app/web-version";
 export const WEB_VERSION_CHECK_MIN_HIDDEN_MS = 30 * 60_000;
@@ -28,10 +31,15 @@ export type SafeReloadInput = {
   liveCall: boolean;
   editing: boolean;
   modalOpen: boolean;
+  /** 복귀 뒤 사용자가 화면을 눌렀다 */
+  interacted?: boolean;
+  /** 진행 중인 화면 이동 요청이 있다 */
+  navigating?: boolean;
 };
 
 export function isSafeMomentForWebUpdateReload(input: SafeReloadInput): boolean {
   if (!input.visible || input.liveCall || input.editing || input.modalOpen) return false;
+  if (input.interacted || input.navigating) return false;
   // 새로고침해도 잃는 것이 없는 화면 = 하단 탭 허브(목록) 정확 경로만 — 단일 정의 resolve-main-surface.
   // 하위 경로(채팅방·상세·작성·결제·주문·통화)는 허브가 아니다.
   return isMainTabKeepAliveHubPath(input.pathname);
@@ -101,6 +109,8 @@ type Deps = {
   fetchRemoteSha: () => Promise<string | null>;
   reload: () => void;
   readState: () => SafeReloadInput;
+  /** 마지막 사용자 입력 시각(deps.now 기준). 없으면 null */
+  lastInputAt?: () => number | null;
 };
 
 const defaultDeps: Deps = {
@@ -114,13 +124,16 @@ const defaultDeps: Deps = {
     liveCall: hasLiveCallNow(),
     editing: isEditingNow(),
     modalOpen: isModalOpenNow(),
+    navigating: hasInflightRscNavigation(),
   }),
+  lastInputAt: () => lastInputAt,
 };
 
 let started = false;
 let hiddenAt: number | null = null;
 let lastCheckAt: number | null = null;
 let inFlight = false;
+let lastInputAt: number | null = null;
 
 /** 복귀 1회 처리 — 테스트에서 직접 부를 수 있게 분리. 새로고침했으면 true. */
 export async function runWebVersionResumeCheck(hiddenMs: number, deps: Deps = defaultDeps): Promise<boolean> {
@@ -135,7 +148,11 @@ export async function runWebVersionResumeCheck(hiddenMs: number, deps: Deps = de
     const remote = await deps.fetchRemoteSha();
     if (!hasNewerWebDeploy(local, remote)) return false;
     // 응답을 기다리는 동안 사용자가 움직였을 수 있다 — 지금 상태로 다시 판정한다.
-    if (!isSafeMomentForWebUpdateReload(deps.readState())) return false;
+    const input = deps.lastInputAt?.() ?? null;
+    const state = deps.readState();
+    if (!isSafeMomentForWebUpdateReload({ ...state, interacted: state.interacted === true || (input != null && input >= now) })) {
+      return false;
+    }
     noteEntryUpdateReload();
     deps.reload();
     return true;
@@ -151,6 +168,11 @@ export function startWebVersionResumeCheck(deps: Deps = defaultDeps): void {
   try {
     if (started || typeof document === "undefined") return;
     started = true;
+    const noteInput = () => {
+      lastInputAt = deps.now();
+    };
+    document.addEventListener("pointerdown", noteInput, { capture: true, passive: true });
+    document.addEventListener("keydown", noteInput, { capture: true, passive: true });
     document.addEventListener("visibilitychange", () => {
       try {
         if (document.visibilityState === "hidden") {
@@ -175,4 +197,5 @@ export function resetWebVersionResumeCheckForTests(): void {
   hiddenAt = null;
   lastCheckAt = null;
   inFlight = false;
+  lastInputAt = null;
 }

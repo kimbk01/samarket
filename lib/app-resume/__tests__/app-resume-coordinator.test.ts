@@ -243,3 +243,104 @@ describe("인증 FAIL-CLOSED", () => {
     expect(errors).toEqual(["bad"]);
   });
 });
+
+describe("연결 복귀 신호 (설계 resume-network-recovery-2026-12-03 §5-2 D1)", () => {
+  it("기존 작업(triggers 없음)은 연결 복귀에 불리지 않는다 — 동작 무변경", async () => {
+    const { deps } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn();
+    c.register({ id: "legacy", lane: "auth", auth: "none", run });
+    c.noteReconnected("online");
+    await flush();
+    expect(run).not.toHaveBeenCalled();
+  });
+  it("reconnect 작업은 화면이 보이는 중 연결 복귀 신호에 1회 실행되고 trigger=reconnect 를 받는다", async () => {
+    const { deps } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn();
+    c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
+    c.noteReconnected("online");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0]![0].trigger).toBe("reconnect");
+    expect(run.mock.calls[0]![0].source).toBe("online");
+  });
+  it("숨김 중 온 신호는 바로 실행하지 않고 다음 보임에 1회 실행", async () => {
+    const { deps, advance } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const run = vi.fn();
+    c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
+    c.noteHidden("h");
+    c.noteReconnected("online");
+    await flush();
+    expect(run).not.toHaveBeenCalled();
+    advance(5_000);
+    c.noteVisible("v");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    // 그 다음 복귀에는 신호가 없으니 실행 안 함
+    resume(c, advance);
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+  it("실행 중에 온 신호는 버린다 · 끝난 뒤 신호는 다시 실행", async () => {
+    const { deps } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    let release!: () => void;
+    const run = vi.fn(() => new Promise<void>((r) => (release = r)));
+    c.register({ id: "r", lane: "auth", auth: "none", triggers: ["reconnect"], run });
+    c.noteReconnected("online");
+    await flush();
+    c.noteReconnected("health_ok");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+    await flush();
+    await flush();
+    c.noteReconnected("health_ok");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+  it("복귀·연결 복귀가 겹쳐도 같은 작업은 동시에 1번만", async () => {
+    const { deps, advance } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    let release!: () => void;
+    const run = vi.fn(() => new Promise<void>((r) => (release = r)));
+    c.register({ id: "both", lane: "auth", auth: "none", triggers: ["resume", "reconnect"], run });
+    resume(c, advance);
+    await flush();
+    c.noteReconnected("online");
+    await flush();
+    expect(run).toHaveBeenCalledTimes(1);
+    release();
+    await flush();
+  });
+  it("숨기면 진행 중인 연결 복귀 실행이 취소된다(signal abort)", async () => {
+    const { deps } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    let seen: AbortSignal | null = null;
+    c.register({
+      id: "r",
+      lane: "auth",
+      auth: "none",
+      triggers: ["reconnect"],
+      run: (ctx) => {
+        seen = ctx.signal;
+        return new Promise<void>(() => {});
+      },
+    });
+    c.noteReconnected("online");
+    await flush();
+    c.noteHidden("h");
+    expect(seen!.aborted).toBe(true);
+  });
+  it("ui 레인·resume 전용 작업은 연결 복귀로 불리지 않는다", async () => {
+    const { deps } = makeDeps();
+    const c = createAppResumeCoordinator(deps, { visible: true });
+    const ui = vi.fn();
+    c.register({ id: "ui", lane: "ui", auth: "none", triggers: ["reconnect"], run: ui });
+    c.noteReconnected("online");
+    await flush();
+    expect(ui).not.toHaveBeenCalled();
+  });
+});

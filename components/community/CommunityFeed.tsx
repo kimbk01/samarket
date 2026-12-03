@@ -1,6 +1,7 @@
 "use client";
 
 import { createPortal } from "react-dom";
+import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, Fragment } from "react";
 import { HUB_DATA_REVISIT_FRESH_MS, useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
@@ -1163,6 +1164,12 @@ export function CommunityFeed({
     const [feedOutcome] = await Promise.all([fetchPage(0, false, session, false, true), topicRefresh]);
     return feedOutcome;
   }, [category, neighborOnly, tagFilter, viewerSig, feedSort, feedSessionKey, fetchPage, feedAdSurface.surfaceKey, refreshFeedAdPool]);
+
+  /**
+   * 불러오기 실패일 때만 — 연결이 돌아오거나 앱이 다시 보이면 같은 「다시 시도」(첫 쪽 다시 받기) 1회.
+   * 성공하면 무한 스크롤(`hasMore`)도 다시 산다. 설계 resume-network-recovery-2026-12-03 §5-2 D3.
+   */
+  useRetryOnReconnect("community-feed", err !== "", onPhilifePullRefresh);
 
   /** Member Identity mutation — drop contaminated author_name snapshots; SWR refetch */
   useEffect(() => {
