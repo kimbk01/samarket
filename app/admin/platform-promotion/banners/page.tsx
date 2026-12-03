@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-redirects";
+import type { AdminPageSearchParamsPromise } from "@/lib/admin/admin-page-search-params";
 
 /**
  * 옛 주소 「이벤트 배너」 목록 → 전체 광고 · 이벤트 배너(상단) (광고 어드민 통합 설계 v3 §4 · 메뉴 하나).
@@ -8,7 +9,7 @@ import { adsConsoleLegacyRedirectHref } from "@/lib/admin/ads-console/legacy-red
 export default async function LegacyPromotionBannersRedirectPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: AdminPageSearchParamsPromise;
 }) {
   redirect(adsConsoleLegacyRedirectHref("/admin/platform-promotion/banners", (await searchParams) ?? {}));
 }

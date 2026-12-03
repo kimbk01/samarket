@@ -7,7 +7,7 @@ import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
-import { AdminErrorState, AdminLoadingState, AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
+import { AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
@@ -17,6 +17,8 @@ import { HomeFeedPolicyTable } from "./HomeFeedPolicyTable";
 import { HomeFeedPolicyForm } from "./HomeFeedPolicyForm";
 import { HomeFeedPreview } from "./HomeFeedPreview";
 import { HomeFeedGenerationLogList } from "./HomeFeedGenerationLogList";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
 type TabId = "policy" | "preview" | "logs";
 
@@ -38,7 +40,7 @@ export function AdminHomeFeedPolicyPage() {
   const [editingPolicyId, setEditingPolicyId] = useState<string | null>(null);
   /** 불러오기 실패 — 표준 오류 상태 (빈 목록으로 숨기지 않는다) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
-  const [saveResult, setSaveResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -83,7 +85,6 @@ export function AdminHomeFeedPolicyPage() {
       confirmLabel: adminCta("save", ko),
     });
     if (!confirmed.ok) return;
-    setSaveResult(null);
     const res = await fetch("/api/admin/home-feed-policies", {
       method: "PUT",
       credentials: "include",
@@ -92,11 +93,11 @@ export function AdminHomeFeedPolicyPage() {
     });
     if (res.ok) {
       setEditingPolicyId(null);
-      setSaveResult({ ok: true, message: t("admin_saved") });
+      toast.success(t("admin_saved"));
       void load();
     } else {
       const j = (await res.json().catch(() => ({}))) as { error?: string };
-      setSaveResult({ ok: false, code: res.status === 403 ? "forbidden" : adminSafeErrorCode(j.error, "save_failed") });
+      toast.error(adminOperatorErrorMessage(res.status === 403 ? "forbidden" : adminSafeErrorCode(j.error, "save_failed"), ko));
     }
   };
 
@@ -120,7 +121,6 @@ export function AdminHomeFeedPolicyPage() {
         syncUrl={false}
       />
 
-      <AdminResultBanner ko={ko} result={saveResult} onClose={() => setSaveResult(null)} />
       {loading ? <AdminLoadingState ko={ko} label={t("common_loading")} /> : null}
       {!loading && loadErr ? (
         <AdminErrorState ko={ko} code={loadErr.code} httpStatus={loadErr.httpStatus} onRetry={() => void load()} />
@@ -139,7 +139,7 @@ export function AdminHomeFeedPolicyPage() {
           )}
           {!writeAction.allowed && writeAction.reason ? (
             <p className="mb-2 text-xs text-sam-muted" data-admin-action-denied="1">
-              수정 비활성: {writeAction.reason}
+              {t("admin_s7_ops_edit_disabled", { reason: writeAction.reason })}
             </p>
           ) : null}
           <HomeFeedPolicyTable

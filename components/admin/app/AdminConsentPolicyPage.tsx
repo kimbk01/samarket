@@ -9,6 +9,7 @@ import {
   resolveCurrentConsentRequirements,
   type CurrentConsentRequirement,
 } from "@/lib/legal/consent-policy-current";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /** 동의 정책 표 — 모든 칸은 카탈로그 키 (플랫폼 감사 v3 §3-11 · 예전 required/Y/view/notice@feature 원문 제거). */
 const ROWS: ReadonlyArray<{
@@ -121,12 +122,16 @@ export function AdminConsentPolicyPage() {
   };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_legal_consent_policy")}</h1>
-        <AdminActionLink href="/admin/app/legal" variant="ghost" size="sm">
-          {t("admin_app_legal_list")}
-        </AdminActionLink>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_legal_consent_policy"
+        actions={{
+          secondary: [
+            <AdminActionLink key="list" href="/admin/app/legal" variant="ghost" size="sm">
+              {t("admin_app_legal_list")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
       <p className="rounded-ui-rect bg-sam-surface p-3 sam-text-body text-sam-muted">
         {t("admin_app_do_not_flip_required_optional_via")}
       </p>

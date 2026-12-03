@@ -4,6 +4,8 @@ import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";
 
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { AdminChatRoom, RoomStatus } from "@/lib/types/admin-chat";
+import type { AppLanguageCode } from "@/lib/i18n/config";
+import { translateBy } from "@/lib/i18n/translate-by";
 
 const DB_ROOM_STATUS_TO_UI: Record<string, RoomStatus> = {
   active: "active",
@@ -15,7 +17,7 @@ const DB_ROOM_STATUS_TO_UI: Record<string, RoomStatus> = {
 /**
  * 관리자 채팅 목록 — Supabase product_chats 기반 (관리자 RLS로 전체 조회)
  */
-export async function getAdminChatRoomsFromDb(): Promise<AdminChatRoom[]> {
+export async function getAdminChatRoomsFromDb(lang: AppLanguageCode = "ko"): Promise<AdminChatRoom[]> {
   const supabase = getSupabaseClient();
   /** ADMIN-07 — client/query failure must reject; true empty returns []. */
   if (!supabase) {
@@ -123,7 +125,7 @@ export async function getAdminChatRoomsFromDb(): Promise<AdminChatRoom[]> {
     return {
       id: r.id,
       productId: r.post_id,
-      productTitle: (typeof post?.title === "string" ? post.title : "") || "(제목 없음)",
+      productTitle: (typeof post?.title === "string" ? post.title : "") || translateBy(lang, "admin_s7_ops_untitled_post"),
       productThumbnail: "",
       buyerId: r.buyer_id,
       buyerNickname: r.buyer_id.slice(0, 8),
@@ -146,7 +148,10 @@ export async function getAdminChatRoomsFromDb(): Promise<AdminChatRoom[]> {
 /**
  * 관리자 채팅방 1건 조회
  */
-export async function getAdminChatRoomByIdFromDb(roomId: string): Promise<AdminChatRoom | null> {
+export async function getAdminChatRoomByIdFromDb(
+  roomId: string,
+  lang: AppLanguageCode = "ko"
+): Promise<AdminChatRoom | null> {
   const supabase = getSupabaseClient();
   if (!supabase) return null;
 
@@ -181,7 +186,7 @@ export async function getAdminChatRoomByIdFromDb(roomId: string): Promise<AdminC
   return {
     id: room.id,
     productId: room.post_id,
-    productTitle: post?.title ?? "(제목 없음)",
+    productTitle: post?.title ?? translateBy(lang, "admin_s7_ops_untitled_post"),
     productThumbnail: "",
     buyerId: room.buyer_id,
     buyerNickname: room.buyer_id.slice(0, 8),

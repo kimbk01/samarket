@@ -37,7 +37,7 @@ import { adminListOffsetForPage } from "@/lib/admin/pagination/parse-admin-list-
 import { AdminTechId, formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { supportAssigneeDisplayName, type SupportAssigneeCandidate } from "@/lib/support/support-assignee-display";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminTabs } from "@/components/admin/ui/AdminTabs";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
@@ -81,6 +81,7 @@ import {
   resolveAdminSupportReplyIntent,
   type AdminSupportReplyIntent,
 } from "@/components/admin/support/admin-support-reply";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /** 주소 추가 키 (`tab`·`filter`·`search`·연결 조건은 예전 딥링크와 같은 이름). */
 const SUPPORT_LIST_EXTRAS = [
@@ -849,26 +850,22 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
       data-admin-support-console="3col"
     >
       {/* ── Header + status tabs ───────────────────────────── */}
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h1 className="text-[20px] font-bold text-sam-fg">
-            {t("admin_menu_cp_support_center")}
-          </h1>
-          <p className="text-xs text-sam-muted">
-            {safeT("admin_support_desc")}
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {supportReturnTo ? (
-            <Link href={supportReturnTo} className="text-xs font-semibold text-sam-fg underline">
-              {t("admin_support_back_to_list")}
-            </Link>
-          ) : null}
-          <Link href="/admin/support/archive" className="text-xs text-sam-muted underline">
-            {t("admin_support_legacy_archive")}
-          </Link>
-        </div>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_cp_support_center"
+        descriptionKey="admin_support_desc"
+        actions={{
+          secondary: [
+            supportReturnTo ? (
+              <AdminActionLink key="back" href={supportReturnTo} variant="ghost" size="sm">
+                {t("admin_support_back_to_list")}
+              </AdminActionLink>
+            ) : null,
+            <AdminActionLink key="archive" href="/admin/support/archive" variant="ghost" size="sm">
+              {t("admin_support_legacy_archive")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
 
       <>
       <div data-admin-support-tab={tab}>
@@ -1401,7 +1398,7 @@ function AdminSupportPageInner({ initialCaseId }: { initialCaseId?: string }) {
                             {adminCta("edit", ko)}
                           </AdminActionButton>
                           <AdminActionButton
-                            variant="ghost"
+                            variant="danger"
                             size="sm"
                             disabled={busy}
                             data-admin-support-msg-delete={m.id}

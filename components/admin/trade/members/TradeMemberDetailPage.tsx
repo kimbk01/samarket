@@ -36,7 +36,6 @@ import {
 import { AdminToneBadge, AdminUnavailableChip } from "@/components/admin/ui/AdminToneBadge";
 import { useCommunityAdminJson, type CommunityAdminLoad } from "@/components/admin/community/members/use-community-admin-data";
 import {
-  CommunityBannerView,
   communityActionFetch,
   type CommunityBanner,
 } from "@/components/admin/community/reports/community-report-admin-shared";
@@ -81,6 +80,9 @@ import { readAdminReturnToFromSearch } from "@/lib/admin/admin-operation-return-
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { toastCommunityBanner } from "@/components/admin/trade/trade-result-toast";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type Translate = (key: MessageKey, vars?: Record<string, string | number>) => string;
 
@@ -265,7 +267,7 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
   const listPage = Math.max(1, Number(qs.get("lp") || 1) || 1);
   const uid = encodeURIComponent(userId);
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  const toast = useAdminToast();
 
   const tradeTab = TRADE_API_SECTIONS.includes(tab);
   // 요약 카드 = 한 번만 읽는다 (탭·쪽 이동마다 12개 건수를 다시 세지 않는다)
@@ -353,7 +355,7 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
   };
   const afterSheet = (b: CommunityBanner) => {
     setSheet(null);
-    setBanner(b);
+    toastCommunityBanner(toast, b);
     reloadAll();
   };
 
@@ -369,8 +371,8 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
         </Link>
       </div>
 
-      <header className="flex flex-wrap items-center gap-2">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{label}</h1>
+      <AdminPageHeader title={label} />
+      <header className="-mt-4 flex flex-wrap items-center gap-2">
         {accountKey ? <CommunityStatusBadge domain="account_status" value={accountKey} /> : null}
         {activeRestrictions.map((r) => (
           <AdminToneBadge key={s(r.id)} tone="danger">
@@ -416,7 +418,6 @@ export function TradeMemberDetailPage({ userId }: { userId: string }) {
         </Link>
       </div>
 
-      <CommunityBannerView banner={banner} onClose={() => setBanner(null)} />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7" data-trade-member-summary="1">
         <SummaryCard

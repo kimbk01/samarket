@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import type { AdminPageSearchParamsPromise } from "@/lib/admin/admin-page-search-params";
 
 /**
  * 예전 「커뮤니티 메신저」 경로 (설계 §1-3) — 통화 기록은 `/admin/chats/calls`.
@@ -7,7 +8,7 @@ import { redirect } from "next/navigation";
 export default async function AdminChatsMessengerPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: AdminPageSearchParamsPromise;
 }) {
   const raw = await searchParams;
   const sp = new URLSearchParams();

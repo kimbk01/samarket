@@ -3,6 +3,7 @@ import { adminCallDurationSeconds } from "@/lib/admin/chat-admin/format-call-dur
 import { resolveRoomLastMessageForViewer } from "@/lib/community-messenger/call-stub-room-tip";
 import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
 import type { AppLanguageCode } from "@/lib/i18n/config";
+import { translateBy } from "@/lib/i18n/translate-by";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { updateCommunityMessengerCallSession } from "@/lib/community-messenger/service";
 import { syncRoomAfterAdminMessageVisibility } from "@/lib/admin-community-messenger/sync-room-after-admin-hide";
@@ -411,7 +412,8 @@ function mapRoomSummary(
   const memberLabels = participants.map((participant) =>
     labelForProfile(profileMap.get(participant.user_id), participant.user_id)
   );
-  const directTitle = room.room_type === "direct" ? memberLabels.slice(0, 2).join(", ") || "1:1 채팅" : "";
+  const directChatLabel = translateBy(adminLang, "admin_s7_ops_cm_direct_chat");
+  const directTitle = room.room_type === "direct" ? memberLabels.slice(0, 2).join(", ") || directChatLabel : "";
   const ownerUserId = t(room.owner_user_id) || t(room.created_by) || "";
   return {
     id: room.id,
@@ -423,7 +425,11 @@ function mapRoomSummary(
     title:
       t(room.title) ||
       directTitle ||
-      (room.room_type === "open_group" ? "공개 그룹" : room.room_type === "private_group" ? `비공개 그룹 ${participants.length}명` : "1:1 채팅"),
+      (room.room_type === "open_group"
+        ? translateBy(adminLang, "admin_s7_ops_cm_open_group")
+        : room.room_type === "private_group"
+          ? translateBy(adminLang, "admin_s7_ops_cm_private_group", { count: participants.length })
+          : directChatLabel),
     titleRaw: t(room.title),
     summary: t(room.summary),
     createdByLabel: room.created_by ? labelForProfile(profileMap.get(room.created_by), room.created_by) : "-",
@@ -503,13 +509,15 @@ function mapCallAuditLog(
 function mapReport(
   row: ReportRow,
   roomMap: Map<string, AdminCommunityMessengerRoomSummary>,
-  profileMap: Map<string, ProfileRow>
+  profileMap: Map<string, ProfileRow>,
+  adminLang: AppLanguageCode
 ): AdminCommunityMessengerReport {
+  const roomFallback = translateBy(adminLang, "admin_s7_ops_cm_room_fallback");
   return {
     id: row.id,
     reportType: row.report_type,
     roomId: row.room_id,
-    roomTitle: row.room_id ? roomMap.get(row.room_id)?.title ?? "메신저 방" : "메신저 방",
+    roomTitle: row.room_id ? roomMap.get(row.room_id)?.title ?? roomFallback : roomFallback,
     messageId: row.message_id,
     reportedUserId: row.reported_user_id,
     reportedUserLabel: row.reported_user_id
@@ -536,14 +544,15 @@ const ADMIN_CM_MESSAGE_SELECT =
 function mapAdminMessageItem(
   message: MessageRow,
   profileMap: Map<string, ProfileRow>,
-  reportCount: number
+  reportCount: number,
+  adminLang: AppLanguageCode
 ): AdminCommunityMessengerMessageItem {
   return {
     id: message.id,
     senderId: message.sender_id,
     senderLabel: message.sender_id
       ? labelForProfile(profileMap.get(message.sender_id), message.sender_id)
-      : "시스템",
+      : translateBy(adminLang, "admin_s7_ops_cm_system_sender"),
     messageType: message.message_type,
     content: t(message.content),
     createdAt: t(message.created_at),
@@ -593,11 +602,14 @@ export async function listAdminCommunityMessengerRoomMessages(input: {
       if (mid) reportCountByMessageId.set(mid, (reportCountByMessageId.get(mid) ?? 0) + 1);
     }
   }
-  const profileMap = await getProfileMap(page.rows.map((row) => row.sender_id ?? ""));
+  const [profileMap, adminLang] = await Promise.all([
+    getProfileMap(page.rows.map((row) => row.sender_id ?? "")),
+    adminServerLanguage(),
+  ]);
   return {
     ok: true,
     hasMore: page.hasMore,
-    messages: page.rows.map((row) => mapAdminMessageItem(row, profileMap, reportCountByMessageId.get(row.id) ?? 0)),
+    messages: page.rows.map((row) => mapAdminMessageItem(row, profileMap, reportCountByMessageId.get(row.id) ?? 0, adminLang)),
   };
 }
 
@@ -1031,7 +1043,7 @@ export async function getAdminCommunityMessengerRoomDetail(
       lastReadAt: participant.last_read_at ?? null,
     })),
     messages: messages.map((message) =>
-      mapAdminMessageItem(message, profileMap, reportCountByMessageId.get(message.id) ?? 0)
+      mapAdminMessageItem(message, profileMap, reportCountByMessageId.get(message.id) ?? 0, lang)
     ),
     messagesHasMore: messagePage.ok ? messagePage.hasMore : false,
     calls: callSessionRows.map((call): AdminCommunityMessengerCallLog => {
@@ -1059,7 +1071,7 @@ export async function getAdminCommunityMessengerRoomDetail(
       mapActiveCallSession(session, roomMap, profileMap, participantsBySession.get(session.id) ?? [])
     ),
     callAudits: auditRows.map((row) => mapCallAuditLog(row, roomMap, profileMap)),
-    reports: reports.map((report) => mapReport(report, roomMap, profileMap)),
+    reports: reports.map((report) => mapReport(report, roomMap, profileMap, lang)),
   };
 
   detail.actionAudits = actionAudits;

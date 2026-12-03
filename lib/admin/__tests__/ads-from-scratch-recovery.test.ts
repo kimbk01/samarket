@@ -21,8 +21,9 @@ describe("ads from-scratch recovery contracts", () => {
 
   it("Popup and Banner save expose success notice after persist+reload", () => {
     const popup = read("components/admin/platform-popup/AdminPlatformPopupDetailWorkspace.tsx");
-    expect(popup).toContain("setSaveNotice");
-    expect(popup).toContain("data-admin-popup-save-notice");
+    // 어드민 감사 7단계 S5: 저장 결과는 공용 토스트 하나 (화면 자체 안내 줄 없음)
+    expect(popup).toContain("useAdminToast()");
+    expect(popup).toContain('toast.success(translateBy(language, "admin_saved_list_and_preview_reloaded"))');
     expect(popup).toContain("await load()");
     const banner = read("components/admin/stores/AdminDeliveryAdBannerStudioView.tsx");
     expect(banner).toContain("data-admin-banner-save-notice");

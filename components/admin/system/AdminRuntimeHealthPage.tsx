@@ -13,6 +13,7 @@ import {
   describeCronSchedulePht,
   type AdminScheduledJob,
 } from "@/lib/admin/system/scheduled-jobs";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 /* 예약 작업 목록은 서버 응답 `crons` 만 쓴다 (vercel.json 은 클라이언트 번들에 넣지 않음) */
 
 /**
@@ -118,15 +119,17 @@ export function AdminRuntimeHealthPage() {
 
   return (
     <div className={`${Sam.page} bg-sam-app min-h-[70vh] px-4 py-8`}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-sam-fg">{t("admin_menu_runtime_health")}</h1>
-          <p className="mt-1 text-sm text-sam-muted">{t("admin_runtime_health_subtitle")}</p>
-        </div>
-        <AdminActionButton variant="secondary" disabled={loading} onClick={() => void load()}>
-          {adminCta("refresh", ko)}
-        </AdminActionButton>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_runtime_health"
+        descriptionKey="admin_runtime_health_subtitle"
+        actions={{
+          secondary: [
+            <AdminActionButton key="refresh" variant="secondary" disabled={loading} onClick={() => void load()}>
+              {adminCta("refresh", ko)}
+            </AdminActionButton>,
+          ],
+        }}
+      />
 
       {err ? (
         <div className="mt-6">

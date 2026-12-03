@@ -73,6 +73,8 @@ import {
   tradeSanctionPeriodText,
   tradeSanctionStatusOf,
 } from "@/components/admin/trade/restrictions/TradeRestrictionsPage";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { toastCommunityBanner } from "@/components/admin/trade/trade-result-toast";
 
 const LIST_EXTRAS = ["targetType", "targetId", "reporterId", "sellerId"] as const;
 const REASON_MIN = 2;
@@ -228,7 +230,7 @@ export function TradeReportsPage() {
   const scope: TradeReportScope = resolveTradeReportPageScope((k) => (k === "targetType" ? targetType || null : qs.get(k)));
   const chatScope = scope === "chat";
   const reportId = qs.get("reportId");
-  const [banner, setBanner] = useState<CommunityBanner>(null);
+  const toast = useAdminToast();
 
   // 목록 1번 조회 — 거래글·회원 탭은 그 범위 목록, 거래 채팅 탭은 위 탭 건수(scopeCounts)만 쓴다
   const queueStatus = chatScope ? (qs.get("status") || "open") : QUEUE_STATUS_OF_TAB[tab];
@@ -312,7 +314,6 @@ export function TradeReportsPage() {
           {t("admin_trade_reports_refresh")}
         </AdminActionButton>
       }
-      banner={<CommunityBannerView banner={banner} onClose={() => setBanner(null)} />}
       tabs={
         <div className="space-y-2">
           {scopeTabs}
@@ -420,7 +421,7 @@ export function TradeReportsPage() {
           returnTo={lq.selfHref}
           onClose={closeDetail}
           onDecided={(b) => {
-            setBanner(b);
+            toastCommunityBanner(toast, b);
             reload();
           }}
         />

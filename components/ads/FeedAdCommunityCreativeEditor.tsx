@@ -202,7 +202,7 @@ function DevicePreviewRow({
                 <span className="block h-3 w-1/3 rounded bg-sam-app" />
                 <span className="mt-3 block h-4 w-3/4 rounded bg-sam-app" />
                 <span className="mt-2 block h-3 w-2/3 rounded bg-sam-app" />
-                <span className="absolute right-4 top-1/2 block h-[72px] w-[72px] -translate-y-1/2 rounded-2xl bg-sam-app" />
+                <span className="absolute right-4 top-1/2 block h-[72px] w-[72px] -translate-y-1/2 rounded-ui-rect bg-sam-app" />
               </div>
             ) : null}
             <div

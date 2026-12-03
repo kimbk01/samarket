@@ -2301,6 +2301,7 @@ export const adminMemberSharedMessages = {
     admin_s5a_err_media_remove_only: "로고·사진은 지우기만 할 수 있습니다. 새로고침 후 다시 해 주세요.",
     admin_s5a_err_media_fields_required: "지울 로고나 사진을 골라 주세요.",
     admin_s5a_err_already_answered: "이미 답변된 문의입니다. 새로고침해 확인해 주세요.",
+    admin_s7_ops_untitled_post: "(제목 없음)",
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
@@ -4587,5 +4588,6 @@ export const adminMemberSharedMessages = {
     admin_s5a_err_media_remove_only: "Logo and photos can only be removed. Refresh and try again.",
     admin_s5a_err_media_fields_required: "Pick a logo or photo to remove.",
     admin_s5a_err_already_answered: "This inquiry already has a reply. Refresh to check.",
+    admin_s7_ops_untitled_post: "(No title)",
   },
 } as const;

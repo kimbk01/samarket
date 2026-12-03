@@ -271,8 +271,8 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
 
   return {
     domain: "messenger",
-    titleKo: `${B.LETARING} 대시보드`,
-    titleEn: `${B.LETARING} dashboard`,
+    titleKo: catalogPair("admin_s7_ops_domain_dash_title", { brand: B.LETARING }).ko,
+    titleEn: catalogPair("admin_s7_ops_domain_dash_title", { brand: B.LETARING }).en,
     descriptionKo: catalogPair("admin_domain_dashboard_messenger_description").ko,
     descriptionEn: catalogPair("admin_domain_dashboard_messenger_description").en,
     // 지표 원값은 그대로 (전체 현황 G-04 계약: 같은 id·같은 값·같은 href) — 화면은 `stateMatrix` 표로 그린다
@@ -323,37 +323,32 @@ export async function loadMessengerDomainDashboard(): Promise<AdminDomainDashboa
     contextEntries: [
       {
         id: "support",
-        labelKo: "고객지원",
-        labelEn: "Support",
+        ...entryPair("admin_s7_ops_entry_support"),
         href: "/admin/support?tab=ACTIONABLE",
         frequency: "DAILY_CRITICAL",
       },
       {
         id: "action_center",
-        labelKo: "전체 처리 대기",
-        labelEn: "All pending work",
+        ...entryPair("admin_s7_ops_entry_action_center"),
         href: "/admin#action-center",
         frequency: "DAILY_CRITICAL",
       },
       { id: "contacts", ...entryPair("admin_menu_messenger_contacts"), href: "/admin/messenger/contacts", frequency: "CONFIGURATION" },
       {
         id: "push_devices",
-        labelKo: "푸시 기기·발송 기록",
-        labelEn: "Push devices & deliveries",
+        ...entryPair("admin_s7_ops_entry_push_devices"),
         href: "/admin/push-devices",
         frequency: "OCCASIONAL",
       },
       {
         id: "notifications",
-        labelKo: "알림",
-        labelEn: "Notifications",
+        ...entryPair("admin_s7_ops_entry_notifications"),
         href: "/admin/notifications",
         frequency: "OCCASIONAL",
       },
       {
         id: "reset",
-        labelKo: "테스트 채팅 데이터 정리",
-        labelEn: "Clean test chat data",
+        ...entryPair("admin_s7_ops_entry_reset_chat"),
         href: buildAdminPrelaunchResetHref(DOMAIN_RESET_SCOPE_PRESETS.chat),
         frequency: "CONFIGURATION",
       },

@@ -57,6 +57,7 @@ import {
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { useAdminAutoRefresh } from "@/lib/admin/use-admin-auto-refresh";
 import { useAdminStorePointPendingCount } from "@/components/admin/store-points/admin-store-point-pending-context";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /**
  * 자동 갱신 주기 = 5분 (2026-12-01 · `scaling-audit-2026-12-01.md` 정정 순서 ④ · Owner 「정정 순서로」).
@@ -931,7 +932,10 @@ export function AdminDashboardView({ initial }: { initial?: AdminDashboardInitia
       className="flex h-full min-h-0 flex-col max-[1024px]:h-auto"
       style={pullPx > 0 ? { transform: `translateY(${Math.min(pullPx, 56)}px)` } : undefined}
     >
-      <h1 className="sr-only">{t("admin_menu_dashboard")}</h1>
+      {/* 대시보드 v4 시안: 제목은 화면에 보이지 않고 읽기 도구에만 (표준 머리를 숨겨서 둔다) */}
+      <div className="sr-only">
+        <AdminPageHeader titleKey="admin_menu_dashboard" />
+      </div>
 
       {(ptrRefreshing || pullPx > 6 || ptrResult === "error") && (
         <div

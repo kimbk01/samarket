@@ -17,6 +17,7 @@ import type { MessageKey } from "@/lib/i18n/messages";
 import { PlatformEventDetailContent } from "@/components/platform-events/PlatformEventDetailContent";
 import type { PlatformEventOwnerRequestRow } from "@/lib/platform-event-owner-requests/types";
 import type { PlatformEventRow } from "@/lib/platform-events/types";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type Props = { requestId: string };
 
@@ -221,7 +222,7 @@ export function AdminPlatformEventOwnerRequestDetailClient({ requestId }: Props)
     <div className="grid gap-6 p-4 lg:grid-cols-2" data-admin-event-owner-request-detail="1">
       <div className="space-y-3">
         {backLink}
-        <h1 className="text-[20px] font-semibold">{request.title}</h1>
+        <AdminPageHeader title={request.title} titleClassName="text-[20px] font-semibold" />
         <div className="flex flex-wrap items-center gap-2 text-sm text-sam-muted">
           <AdminToneBadge tone={status === "approved" ? "success" : status === "rejected" || status === "cancelled" ? "danger" : status === "revision_required" ? "warning" : "waiting"}>
             {safeT((ownerRequestStatusLabelKey(status) ?? "admin_platform_events_unknown_status") as MessageKey)}

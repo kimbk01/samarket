@@ -18,6 +18,7 @@ import {
   type AppLegalLocale,
 } from "@/lib/legal/app-legal-documents";
 import { AdminLegalVersionCompare } from "@/components/admin/app/AdminLegalVersionCompare";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /** `APP_LEGAL_KIND_LABEL` 과 같은 카탈로그 키 — 화면은 `t(key)` */
 const KIND_LABEL_KEY = {
@@ -149,17 +150,19 @@ export function AdminAppLegalDocumentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_menu_legal")}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <AdminActionLink href="/admin/app/legal/policy" variant="secondary">
-            {t("admin_legal_consent_policy")}
-          </AdminActionLink>
-          <AdminActionLink href="/admin/app/legal/member-consents" variant="secondary">
-            {t("admin_legal_member_consents")}
-          </AdminActionLink>
-        </div>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_legal"
+        actions={{
+          secondary: [
+            <AdminActionLink key="policy" href="/admin/app/legal/policy" variant="secondary">
+              {t("admin_legal_consent_policy")}
+            </AdminActionLink>,
+            <AdminActionLink key="consents" href="/admin/app/legal/member-consents" variant="secondary">
+              {t("admin_legal_member_consents")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
       {!action.allowed && action.reason ? (
         <p className="sam-text-helper text-sam-muted" data-admin-action-denied="1">
           {t("admin_app_actions_disabled", { reason: String(action.reason) })}

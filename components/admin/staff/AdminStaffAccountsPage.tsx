@@ -20,7 +20,6 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import {
   AdminEmptyState,
   AdminErrorState,
-  AdminResultBanner,
   AdminTechDetails,
 } from "@/components/admin/ui/AdminStateViews";
 import { MemberOpsListBody } from "@/components/admin/member-ops/MemberOpsListBody";
@@ -44,8 +43,9 @@ import type { AdminRole } from "@/lib/admin-menu-config";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 
-type Banner = { ok: true; message: string } | { ok: false; code: string } | null;
 
 const ROLE_LABEL: Record<AdminRole, { ko: string; en: string }> = {
   master: catalogPair("admin_super_admin"),
@@ -157,7 +157,7 @@ export function AdminStaffAccountsPage() {
   });
   const { query } = lq;
 
-  const [banner, setBanner] = useState<Banner>(null);
+  const toast = useAdminToast();
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -213,10 +213,10 @@ export function AdminStaffAccountsPage() {
     });
     setPending(false);
     if (!result.ok) {
-      setBanner({ ok: false, code: result.error });
+      toast.error(adminOperatorErrorMessage(result.error, ko));
       return;
     }
-    setBanner({ ok: true, message: t("admin_staff_saved_permissions", { name: personLabel(openRow) }) });
+    toast.success(t("admin_staff_saved_permissions", { name: personLabel(openRow) }));
     setOpenId(null);
     void load();
   };
@@ -227,10 +227,10 @@ export function AdminStaffAccountsPage() {
     const result = await mutateMemberPrivilegeApi({ userId: openRow.userId, op: "revoke", reason });
     setPending(false);
     if (!result.ok) {
-      setBanner({ ok: false, code: result.error });
+      toast.error(adminOperatorErrorMessage(result.error, ko));
       return;
     }
-    setBanner({ ok: true, message: t("admin_staff_revoked_admin_access", { name: personLabel(openRow) }) });
+    toast.success(t("admin_staff_revoked_admin_access", { name: personLabel(openRow) }));
     setOpenId(null);
     void load();
   };
@@ -266,32 +266,29 @@ export function AdminStaffAccountsPage() {
   };
 
   const onCreated = () => {
-    setBanner({ ok: true, message: t("admin_staff_admin_account_created") });
+    toast.success(t("admin_staff_admin_account_created"));
     void load();
   };
 
   return (
     <div className="space-y-4" data-admin-staff-page="1">
       {/* 생성 버튼은 헤더 오른쪽 · 보조(secondary) — 화면의 primary 는 필터 바 [조회] 하나 (R7 버튼 배치). */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
       <AdminPageHeader
         titleKey="admin_menu_admin_staff"
         description={
           t("admin_staff_accounts_admin_access_their_revoke_history")
         }
+        actions={{
+          secondary: [
+            <AdminActionButton key="create" type="button" variant="secondary" onClick={() => setCreating(true)}>
+              {t("admin_staff_create_admin_account")}
+            </AdminActionButton>,
+            <AdminActionButton key="promote" type="button" variant="secondary" onClick={() => setPicking(true)}>
+              {t("admin_staff_promote_existing_member")}
+            </AdminActionButton>,
+          ],
+        }}
       />
-        <div className="flex flex-wrap gap-2">
-          <AdminActionButton type="button" variant="secondary" onClick={() => setCreating(true)}>
-            {t("admin_staff_create_admin_account")}
-          </AdminActionButton>
-          <AdminActionButton type="button" variant="secondary" onClick={() => setPicking(true)}>
-            {t("admin_staff_promote_existing_member")}
-          </AdminActionButton>
-        </div>
-      </div>
-
-
-      <AdminResultBanner ko={ko} result={banner} onClose={() => setBanner(null)} />
 
       <AdminFilterBar
         ko={ko}
@@ -493,10 +490,7 @@ export function AdminStaffAccountsPage() {
           displayName={promoteTarget.name}
           onClose={() => setPromoteTarget(null)}
           onSuccess={() => {
-            setBanner({
-              ok: true,
-              message: t("admin_staff_promoted", { name: promoteTarget.name }),
-            });
+            toast.success(t("admin_staff_promoted", { name: promoteTarget.name }));
             void load();
           }}
         />

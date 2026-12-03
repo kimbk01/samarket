@@ -46,6 +46,7 @@ import {
 import type { FeedAdCampaignView } from "@/lib/ads/feed-ad-placement";
 import { feedAdCopyPrefill } from "@/lib/admin/ads-console/copy-prefill";
 import { AdsCopyNotice, fetchAdsCopySource, useAdsCopyFrom } from "@/components/admin/ads-console/new/use-ads-copy-from";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type SlideDraft = {
   imageUrl: string;
@@ -132,7 +133,7 @@ export function AdminFeedAdCreatePage({
   /** IA-04 (K-2): 피드 배너 등록(POST·업로드) = ads 키 (접근표 action — API 403 과 같은 판정) */
   const feedAdAction = useAdminRouteAction("/admin/feed-ads");
   const [err, setErr] = useState("");
-  const [successMsg, setSuccessMsg] = useState("");
+  const toast = useAdminToast();
   const [uploading, setUploading] = useState<number | null>(null);
   /** 풀별 점유 수 — 키 = 위치 + 대상(업종/주제) · 서버 검사·DB 트리거와 같은 풀 (광고 S-3) */
   const [usedByPool, setUsedByPool] = useState<Record<string, number>>({});
@@ -332,7 +333,6 @@ export function AdminFeedAdCreatePage({
 
   const requestSave = async () => {
     setErr("");
-    setSuccessMsg("");
     if (!name.trim()) {
       setErr(safeT("admin_feed_ads_err_name"));
       return;
@@ -426,7 +426,7 @@ export function AdminFeedAdCreatePage({
         setErr(t(feedAdAdminErrorKey(j.error)));
         return;
       }
-      setSuccessMsg(t("admin_ads_ad_registered"));
+      toast.success(t("admin_ads_ad_registered"));
       await loadCapacity();
       router.push("/admin/advertising/operations");
       router.refresh();
@@ -921,11 +921,6 @@ export function AdminFeedAdCreatePage({
       {err ? (
         <p className="whitespace-pre-line text-sam-danger" role="alert">
           {err}
-        </p>
-      ) : null}
-      {successMsg ? (
-        <p className="text-sam-success" role="status">
-          {successMsg}
         </p>
       ) : null}
 

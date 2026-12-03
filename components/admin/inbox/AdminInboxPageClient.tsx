@@ -19,6 +19,7 @@ import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** Settlement alerts: work state colour + text (light/dark tokens). Read state is shown separately. */
 const WORK_STATE_ROW: Record<AdminNotificationWorkState, string> = {
@@ -61,7 +62,7 @@ function AdminInboxPageInner() {
   const items = list.rows;
   const unread = typeof list.json?.unread === "number" ? list.json.unread : 0;
   const [busy, setBusy] = useState(false);
-  const [actionError, setActionError] = useState(false);
+  const toast = useAdminToast();
 
   const [delivery, setDelivery] = useState<{
     outboxDead?: number;
@@ -99,14 +100,13 @@ function AdminInboxPageInner() {
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean };
       if (!res.ok || !json.ok) {
-        setActionError(true);
+        toast.error(t("admin_inbox_load_error"));
         return;
       }
-      setActionError(false);
       emitInboxChanged();
       reload();
     } catch {
-      setActionError(true);
+      toast.error(t("admin_inbox_load_error"));
     } finally {
       setBusy(false);
     }
@@ -160,11 +160,6 @@ function AdminInboxPageInner() {
           {t("admin_inbox_mark_all_read")} ({formatAdminNumber(unread)})
         </AdminActionButton>
       </div>
-      {actionError ? (
-        <p className="text-sm text-sam-danger" role="alert">
-          {t("admin_inbox_load_error")}
-        </p>
-      ) : null}
       {delivery &&
       (delivery.unavailable || (delivery.outboxDead ?? 0) > 0 || (delivery.pushDead ?? 0) > 0) ? (
         <div

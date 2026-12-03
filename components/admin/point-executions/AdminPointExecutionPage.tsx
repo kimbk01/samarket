@@ -35,6 +35,7 @@ import {
 import { AdminPointExecutionTable } from "./AdminPointExecutionTable";
 import { PointReclaimPolicyTable } from "./PointReclaimPolicyTable";
 import { PointRewardLogList } from "./PointRewardLogList";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type TabId = "executions" | "reclaim" | "logs";
 
@@ -63,7 +64,7 @@ export function AdminPointExecutionPage() {
   const action = useAdminRouteAction("/admin/point-executions");
   const [refresh, setRefresh] = useState(0);
   const [grantBusy, setGrantBusy] = useState(false);
-  const [grantMsg, setGrantMsg] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [reclaimBusy, setReclaimBusy] = useState(false);
   const [reclaimResult, setReclaimResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(
     null
@@ -123,7 +124,6 @@ export function AdminPointExecutionPage() {
    */
   const handleTestExecute = async (e: React.FormEvent) => {
     e.preventDefault();
-    setGrantMsg(null);
     const form = e.target as HTMLFormElement;
     const boardKey = (form.querySelector('[name="boardKey"]') as HTMLSelectElement)?.value ?? "general";
     const actionType = ((form.querySelector('[name="actionType"]') as HTMLSelectElement)?.value ?? "write") as "write" | "comment";
@@ -133,11 +133,11 @@ export function AdminPointExecutionPage() {
     const userNickname = ((form.querySelector('[name="userNickname"]') as HTMLInputElement)?.value ?? "").trim();
     const userType = ((form.querySelector('[name="userType"]') as HTMLSelectElement)?.value ?? "free") as "free" | "premium";
     if (!userNickname) {
-      setGrantMsg(t("admin_point_executions_enter_target_nickname"));
+      toast.error(t("admin_point_executions_enter_target_nickname"));
       return;
     }
     if (!targetId) {
-      setGrantMsg(t("admin_point_executions_enter_post_comment_id"));
+      toast.error(t("admin_point_executions_enter_post_comment_id"));
       return;
     }
     // 정책 미리보기 (잔액 0 기준 — 무상 한도 적용 전이라 실제 지급액의 상한)
@@ -153,12 +153,12 @@ export function AdminPointExecutionPage() {
       result?: { rewardPoint?: number } | null;
     };
     if (!simRes.ok || !simJson.ok) {
-      setGrantMsg(adminOperatorErrorMessage(simJson.error || "db_error", ko));
+      toast.error(adminOperatorErrorMessage(simJson.error || "db_error", ko));
       return;
     }
     const previewPoint = Math.max(0, Math.trunc(Number(simJson.result?.rewardPoint ?? 0)));
     if (previewPoint < 1) {
-      setGrantMsg(t("admin_point_executions_current_policy_grants_0_points"));
+      toast.error(t("admin_point_executions_current_policy_grants_0_points"));
       return;
     }
     const pendingGrant: PendingRewardGrant = {
@@ -202,17 +202,19 @@ export function AdminPointExecutionPage() {
         execution?: { status?: string; finalPoint?: number; reason?: string } | null;
       };
       if (!res.ok || !json.ok) {
-        setGrantMsg(adminOperatorErrorMessage(json.error || "db_error", ko));
+        toast.error(adminOperatorErrorMessage(json.error || "db_error", ko));
         return;
       }
       const ex = json.execution;
-      setGrantMsg(
-        json.outcome === "already_processed"
-          ? t("admin_point_executions_already_rewarded_post_comment_nothing_granted")
-          : json.outcome === "granted" && ex?.status === "success"
-          ? t("admin_point_executions_granted_p", { userNickname: pendingGrant.userNickname, finalPoint: ex.finalPoint ?? 0 })
-          : t("admin_point_executions_not_granted", { reason: ex?.reason ?? t("admin_point_executions_blocked") })
-      );
+      if (json.outcome === "granted" && ex?.status === "success") {
+        toast.success(t("admin_point_executions_granted_p", { userNickname: pendingGrant.userNickname, finalPoint: ex.finalPoint ?? 0 }));
+      } else {
+        toast.info(
+          json.outcome === "already_processed"
+            ? t("admin_point_executions_already_rewarded_post_comment_nothing_granted")
+            : t("admin_point_executions_not_granted", { reason: ex?.reason ?? t("admin_point_executions_blocked") })
+        );
+      }
       setRefresh((r) => r + 1);
     } finally {
       setGrantBusy(false);
@@ -298,7 +300,6 @@ export function AdminPointExecutionPage() {
             <p className="mt-2 sam-text-helper text-sam-muted">
               {t("admin_point_executions_not_dry_run_real_points_credited")}
             </p>
-            {grantMsg ? <p className="mt-1 sam-text-body text-sam-fg">{grantMsg}</p> : null}
           </AdminCard>
           <AdminCard titleKey="admin_points_exec_card_history">
             <div className="mb-3">

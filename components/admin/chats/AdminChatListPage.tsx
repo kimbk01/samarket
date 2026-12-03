@@ -20,6 +20,7 @@ import { AdminChatFilterBar } from "./AdminChatFilterBar";
 import { AdminChatTable } from "./AdminChatTable";
 import { AdminChatHardDeleteSheet } from "./AdminChatSheets";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** C-11 — 목록 페이지 크기 (URL `page`). 서버 원장 상한 안에서 화면 페이지를 나눈다. */
 const TRADE_LIST_PAGE_SIZE = 50;
@@ -162,7 +163,7 @@ export function AdminChatListPage(_props: AdminChatListPageProps) {
   /** ADMIN-07 — fetch failure must not render as “no chats”. */
   const [loadFailed, setLoadFailed] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [reloadToken, setReloadToken] = useState(0);
 
 
@@ -340,11 +341,6 @@ export function AdminChatListPage(_props: AdminChatListPageProps) {
           </AdminActionButton>
         </div>
       ) : null}
-      {actionMessage ? (
-        <p className="rounded border border-sam-border bg-sam-app px-3 py-2 sam-text-body-secondary text-sam-fg">
-          {actionMessage}
-        </p>
-      ) : null}
       {loading ? (
         <AdminLoadingState ko={language !== "en"} label={t("admin_chat_loading_room")} />
       ) : loadFailed && rooms.length === 0 ? (
@@ -368,7 +364,7 @@ export function AdminChatListPage(_props: AdminChatListPageProps) {
           onSettled={() => {
             setHardDeleteItems(null);
             setSelectedIds(new Set());
-            setActionMessage(t("admin_chat_s6_done"));
+            toast.success(t("admin_chat_s6_done"));
             setReloadToken((n) => n + 1);
           }}
         />
