@@ -374,7 +374,7 @@ export function useClientMemberId(source: string): string | null {
  */
 export function useClientViewerCacheKey(source: string): string | null {
   const id = useClientMemberId(source);
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   if (id) return id;
   if (snapshot.state.status === "guest") return "guest";
   if (snapshot.recoveryFailed) return "unresolved";
@@ -383,7 +383,7 @@ export function useClientViewerCacheKey(source: string): string | null {
 
 /** checking 중 재시도 소진(일시 장애) 여부 — 확인 실패 + 다시 시도 표시용 */
 export function useClientMembershipRecoveryFailed(): boolean {
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   return snapshot.state.status === "checking" && snapshot.recoveryFailed;
 }
 

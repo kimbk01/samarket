@@ -2,6 +2,7 @@
 
 import type { ReactNode, Ref } from "react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useShellHydrated } from "@/lib/ui/use-shell-hydrated";
 import {
   markBootMetricsThumbnailDecoded,
   markBootMetricsThumbnailLoaded,
@@ -94,8 +95,16 @@ export function SamarketThumbnail({
   /** P-4 (I7, `retryOriginalOnError` 일 때만): 변형본(.feed/.thumb/.detail) 404 → 원본 재시도 */
   const originalSrc = src?.trim() || "";
   const [currentSrc, setCurrentSrc] = useState(normalizedSrc);
+  /**
+   * hydration 첫 렌더는 서버와 같게(서버는 브라우저 이미지 캐시를 모름 → 「불러오는 중」) — 서버 본문 화면(홈·라운지 글)에서
+   * 캐시된 사진 때문에 구조 불일치가 나지 않게(검색 감사 S2 독립 감사). 캐시된 사진은 아래 useLayoutEffect 가 그리기 전에 바로 표시.
+   * hydration 이 아닌 렌더(앱 안 이동)는 예전처럼 처음부터 캐시 판정.
+   */
+  const shellHydrated = useShellHydrated();
   const [loaded, setLoaded] = useState(
-    () => priority || isThumbnailUrlLoaded(normalizedSrc) || probeBrowserCachedImageComplete(normalizedSrc)
+    () =>
+      priority ||
+      (shellHydrated && (isThumbnailUrlLoaded(normalizedSrc) || probeBrowserCachedImageComplete(normalizedSrc)))
   );
   const [fallbackFailed, setFallbackFailed] = useState(false);
 

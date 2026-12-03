@@ -81,6 +81,10 @@ describe("C 단계 — 셸 서버 HTML", () => {
     expect(hook).toMatch(/SERVER_MEMBERSHIP_SNAPSHOT: MembershipStoreSnapshot = \{\s*state: \{ status: "checking" \}/);
     const row = readFileSync(join(root, "components/community/post-detail/CommunityPostDetailAuthorRow.tsx"), "utf8");
     expect(row).toContain("hydrated && createdAt");
+    expect(hook).not.toContain("useSyncExternalStore(subscribe, getSnapshot, getSnapshot)");
+    // 사진 칸: 캐시 판정은 hydration 뒤 (서버는 브라우저 캐시를 모름)
+    const thumb = readFileSync(join(root, "components/common/SamarketThumbnail.tsx"), "utf8");
+    expect(thumb).toContain("(shellHydrated && (isThumbnailUrlLoaded(normalizedSrc) || probeBrowserCachedImageComplete(normalizedSrc)))");
   });
 
   it("C3: 하단 메뉴 레일·탭 주소의 저장값 읽기는 hydration 이후에만", () => {
