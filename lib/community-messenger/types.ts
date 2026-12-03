@@ -527,6 +527,12 @@ export type CommunityMessengerRoomSnapshot = {
    * undefined: 일반 1:1 방이 아니거나 아직 모름(이전 값 유지).
    */
   directMessageDenied?: "blocked" | "rejected_by_peer" | null;
+  /**
+   * telRING 채팅 이용 제한(5단계) — viewer 가 이 방에서 운영 제재로 보낼 수 없음. 있으면 입력창 대신 안내.
+   * `{ until }`: until null = 영구(또는 보내기 거절로 알게 돼 기간 모름) · null: 서버가 확인했고 제한 없음 ·
+   * undefined: 아직 모름(첫 화면 단계·배달 주문 방 — 이전 값 유지).
+   */
+  viewerChatRestriction?: { until: string | null } | null;
   /** viewer → peer 발신 통화 gate — hidden room 과 무관 */
   directCallGate?: {
     canStartVoice: boolean;

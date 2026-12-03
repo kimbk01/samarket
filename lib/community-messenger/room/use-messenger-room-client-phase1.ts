@@ -2,6 +2,7 @@
 
 /** 방 메시지·메타 Realtime 은 시청자당 단일 `global-messenger:bundle` 채널(`useCommunityMessengerRoomRealtime`)로 수신·`room_id` 로만 분배한다. */
 
+import { withSeedViewerChatRestriction } from "@/lib/community-messenger/room/messenger-room-chat-unavailable";
 import { translateCmUi } from "@/lib/community-messenger/cm-ui-translate";
 import { roomHasOutboundAwaitingRead } from "@/lib/community-messenger/room/messenger-outbound-read-state";
 import { usePathname, useRouter } from "next/navigation";
@@ -401,9 +402,9 @@ export function useMessengerRoomClientPhase1({
     }
     setSnapshot((prev) => {
       if (!prev || prev.clientShellPlaceholder) return seeded;
-      if (msgCount <= 0) return prev;
+      if (msgCount <= 0) return withSeedViewerChatRestriction(prev, seeded);
       if (!isMessengerRoomTimelineBootstrapSeedComplete(prev)) return seeded;
-      if ((prev.messages?.length ?? 0) >= msgCount) return prev;
+      if ((prev.messages?.length ?? 0) >= msgCount) return withSeedViewerChatRestriction(prev, seeded);
       return seeded;
     });
     setRoomMessages((prev) => {

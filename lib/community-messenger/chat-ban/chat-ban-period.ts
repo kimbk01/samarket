@@ -31,3 +31,14 @@ export function chatBanRowState(
   return "active";
 }
 
+
+/**
+ * 5단계: 입력창 안내의 제한 끝 시각 — 기기 시간대·앱 언어, 초 없이 (예: 「12월 10일 오후 3:00」·「Dec 10, 3:00 PM」).
+ * 잘못된 값이면 빈 문자열(호출부는 날짜 없는 문구로).
+ */
+export function formatChatBanUntil(iso: string | null | undefined, localeTag: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString(localeTag, { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" });
+}

@@ -42,6 +42,10 @@ export function mergeCommunityMessengerSilentDeltaIntoSnapshot(
     viewerUserId: delta.viewerUserId || prev.viewerUserId,
     myRole: delta.myRole ?? prev.myRole,
     ...(Object.prototype.hasOwnProperty.call(delta, "activeCall") ? { activeCall: delta.activeCall } : {}),
+    /** telRING 5단계: 서버가 준 채팅 이용 제한(null = 없음 확정)을 반영 — 해제·만료가 조용한 갱신으로도 풀리게 */
+    ...(Object.prototype.hasOwnProperty.call(delta, "viewerChatRestriction")
+      ? { viewerChatRestriction: delta.viewerChatRestriction }
+      : {}),
     room: {
       ...prev.room,
       unreadCount: roomMerged.unreadCount,

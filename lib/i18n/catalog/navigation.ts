@@ -195,6 +195,7 @@ export const navigationMessages = {
     nav_messenger_trade_seller_closed: "판매자가 대화를 종료했습니다. 새 메시지를 보낼 수 없습니다.",
     nav_messenger_trade_restricted: "거래 활동이 제한되어 메시지를 보낼 수 없습니다. 이의신청은 고객센터에서 할 수 있습니다.",
     nav_messenger_chat_restricted: "운영 정책에 따라 채팅 이용이 제한되어 메시지를 보낼 수 없습니다. 이의신청은 고객센터에서 할 수 있습니다.",
+    nav_messenger_chat_restricted_until: "운영 정책에 따라 {date}까지 채팅이 제한되었습니다. 이의신청은 고객센터에서 할 수 있습니다.",
     nav_messenger_trade_chat_locked: "이 채팅에서는 메시지를 보낼 수 없습니다.",
     nav_messenger_trade_flow_not_chatting:
       "거래 진행 단계가 바뀌어 일반 메시지를 보낼 수 없습니다. 상단 안내를 확인해 주세요.",
@@ -568,6 +569,7 @@ export const navigationMessages = {
     nav_messenger_trade_seller_closed: "The seller ended the chat. You cannot send new messages.",
     nav_messenger_trade_restricted: "Your trade activity is restricted, so you cannot send messages. You can appeal through Customer Support.",
     nav_messenger_chat_restricted: "Your chat is restricted under our policy, so you can’t send messages. You can appeal in Customer Support.",
+    nav_messenger_chat_restricted_until: "Your chat is restricted until {date} under our policy. You can appeal in Customer Support.",
     nav_messenger_trade_chat_locked: "You cannot send messages in this chat.",
     nav_messenger_trade_flow_not_chatting:
       "The trade stage changed, so you cannot send a normal message. Check the notice at the top.",

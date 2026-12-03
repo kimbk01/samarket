@@ -93,6 +93,7 @@ import {
   getMessengerRoomActionErrorMessage,
   pickMessengerApiErrorField,
 } from "@/lib/community-messenger/room/messenger-room-action-error-messages";
+import { applyChatRestrictedSendDenial } from "@/lib/community-messenger/room/messenger-room-chat-unavailable";
 import { redirectForBlockedAction } from "@/lib/auth/client-access-flow";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { tryRedirectMessengerRoomAuthBlocked } from "@/lib/community-messenger/room/messenger-room-auth-blocked-redirect";
@@ -513,9 +514,17 @@ export function useMessengerRoomPhase2Controller() {
    * 미니화·dock·PiP 통화 media·플래그 정리는 서버 terminal 확인 경로(통화 화면·terminal cleanup)만 한다.
    */
 
+  /**
+   * 오류 문구 — 모든 보내기 경로(글·스티커·사진·동영상·파일·음성)가 거절 시 이 함수로 스낵바를 띄운다.
+   * telRING 5단계: `chat_restricted` 거절이면 이 방 입력창을 즉시 「채팅 이용 제한」 안내 줄로 바꾼다(추가 호출 0).
+   * 이벤트 처리 중에만 불린다(렌더 중 호출 없음).
+   */
   const getRoomActionErrorMessage = useCallback(
-    (error?: string) => getMessengerRoomActionErrorMessage(error, t),
-    [t]
+    (error?: string) => {
+      if (error === "chat_restricted") setSnapshot((prev) => applyChatRestrictedSendDenial(prev));
+      return getMessengerRoomActionErrorMessage(error, t);
+    },
+    [setSnapshot, t]
   );
 
   const redirectIfMessengerAuthBlocked = useCallback(
@@ -1662,6 +1671,9 @@ export function useMessengerRoomPhase2Controller() {
     }
     if (!suppressErrorSnackbar) {
       showMessengerSnackbar(getRoomActionErrorMessage(outcome.error), { variant: "error" });
+    } else if (outcome.error === "chat_restricted") {
+      /** telRING 5단계(재감사 4번): 여러 장·여러 개 보내기는 개별 안내를 끄지만 입력창 전환은 한다 */
+      setSnapshot((prev) => applyChatRestrictedSendDenial(prev));
     }
     if (!planMessengerMediaSendFailure(outcome.failure).keepRowAsFailed) {
       removeRowAndRelease();

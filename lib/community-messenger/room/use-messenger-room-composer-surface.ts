@@ -1,5 +1,6 @@
 "use client";
 
+import { isViewerChatRestrictionActive } from "@/lib/community-messenger/room/messenger-room-chat-unavailable";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { communityMessengerRoomIsGloballyUsable } from "@/lib/community-messenger/types";
 import { useMessengerRoomClientPhase1ContextOptional } from "@/lib/community-messenger/room/messenger-room-client-phase1-context";
@@ -85,7 +86,9 @@ export function useMessengerRoomComposerSurface(): MessengerRoomPhase2ComposerVi
       tradeSendBlocked ||
       storeOrderClosed ||
       /** §14-5: 1:1 차단·거절 */
-      Boolean(snapshot.directMessageDenied)
+      Boolean(snapshot.directMessageDenied) ||
+      /** telRING 5단계: 채팅 이용 제한 */
+      isViewerChatRestrictionActive(snapshot.viewerChatRestriction)
     );
   }, [snapshot]);
 

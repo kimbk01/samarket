@@ -2,7 +2,8 @@
  * telRING 채팅 이용 제한 저장·해제 (Owner 2026-12-02 · 설계 §5·§6-4 S9) — 서버 전용.
  * 저장소 = `sanctions` (`sanction_type='chat_ban'`, `scope='platform'`) · 감사 = `audit_logs`.
  * 같은 회원에게 유효한 제한이 있으면 새로 만들지 않는다(400 `already_restricted` + 안내 문구).
- * 읽고 쓰기 사이 잠금은 없다 — 두 관리자가 동시에 걸면 2행이 생길 수 있으나, 전송 검사는 유효한 1행만 보면 되므로 결과는 같다.
+ * 걸기는 DB 함수 `admin_apply_chat_ban`(회원 잠금 → 유효 제한 확인 → 넣기 한 트랜잭션, 최종 감사 A8) — 동시에 걸어도 유효 제한 1건.
+ * 해제는 그 회원의 유효한 채팅 이용 제한을 모두 해제한다.
  */
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,6 +12,7 @@ import {
   CHAT_BAN_SANCTION_TYPE,
   CHAT_BAN_SCOPE,
   chatBanEndAt,
+  invalidateChatBanNoticeCache,
   type ChatBanPeriod,
 } from "@/lib/community-messenger/chat-ban/chat-ban-core";
 
@@ -61,6 +63,7 @@ export async function applyChatBan(
     return { ok: false, error: "save_failed", status: 500 };
   }
   const id = String(ban.id);
+  invalidateChatBanNoticeCache(input.userId);
   await appendAdminRouteAudit(sb, req, {
     actorId: input.actorId,
     targetType: "member",
@@ -112,6 +115,7 @@ export async function liftChatBan(
     return { ok: false, error: "save_failed", status: 500 };
   }
   if (!Array.isArray(updated) || updated.length === 0) return { ok: false, error: "stale_state", status: 409 };
+  invalidateChatBanNoticeCache(row.user_id);
   await appendAdminRouteAudit(sb, req, {
     actorId: input.actorId,
     targetType: "member",
