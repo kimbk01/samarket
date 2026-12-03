@@ -79,24 +79,24 @@ export async function changeCommentAdminStatus(
   const changedPostIds = new Set<string>();
   let auditFailed = false;
 
-  for (const item of items) {
+  /**
+   * 댓글마다 상태 변경·포인트 회수·감사·알림 — 예전엔 100개를 한 줄로 차례차례(최대 약 400회 왕복) 처리해 시간 초과 위험.
+   * 서로 독립이라 8개씩 동시에 처리한다(결과 순서는 요청 순서 유지 · 최종 점검 2026-12-03).
+   */
+  const processOne = async (item: (typeof items)[number]): Promise<CommentStatusItemResult> => {
     const ex = existing.get(item.id);
     if (!ex) {
-      results.push({ id: item.id, ok: false, code: "not_found" });
-      continue;
+      return { id: item.id, ok: false, code: "not_found" };
     }
     if (String(ex.status ?? "") !== item.expectedStatus) {
-      results.push({ id: item.id, ok: false, code: "conflict", comment: ex as Record<string, unknown> });
-      continue;
+      return { id: item.id, ok: false, code: "conflict", comment: ex as Record<string, unknown> };
     }
     /** 작성자가 스스로 지운 댓글은 관리자가 되살리지 않는다 (감사 L16) */
     if (input.status === "active" && resolveCommunityCommentModerationKind(ex as never) === "deleted_by_author") {
-      results.push({ id: item.id, ok: false, code: "author_deleted_not_restorable" });
-      continue;
+      return { id: item.id, ok: false, code: "author_deleted_not_restorable" };
     }
     if (ex.status === input.status) {
-      results.push({ id: item.id, ok: true, unchanged: true, comment: ex as Record<string, unknown> });
-      continue;
+      return { id: item.id, ok: true, unchanged: true, comment: ex as Record<string, unknown> };
     }
 
     const nowIso = new Date().toISOString();
@@ -117,8 +117,7 @@ export async function changeCommentAdminStatus(
       .select(COMMENT_ADMIN_STATUS_SELECT)
       .maybeSingle();
     if (error) {
-      results.push({ id: item.id, ok: false, code: "update_failed" });
-      continue;
+      return { id: item.id, ok: false, code: "update_failed" };
     }
     if (!updated) {
       const { data: fresh } = await sb
@@ -126,8 +125,7 @@ export async function changeCommentAdminStatus(
         .select(COMMENT_ADMIN_STATUS_SELECT)
         .eq("id", item.id)
         .maybeSingle();
-      results.push({ id: item.id, ok: false, code: "conflict", comment: (fresh as Record<string, unknown> | null) ?? null });
-      continue;
+      return { id: item.id, ok: false, code: "conflict", comment: (fresh as Record<string, unknown> | null) ?? null };
     }
 
     changedIds.push(item.id);
@@ -169,7 +167,11 @@ export async function changeCommentAdminStatus(
         console.error("[admin comment status] notify", e);
       }
     }
-    results.push({ id: item.id, ok: true, comment: updated as Record<string, unknown> });
+    return { id: item.id, ok: true, comment: updated as Record<string, unknown> };
+  };
+  const CONCURRENCY = 8;
+  for (let i = 0; i < items.length; i += CONCURRENCY) {
+    results.push(...(await Promise.all(items.slice(i, i + CONCURRENCY).map(processOne))));
   }
 
   let closedReportCount = 0;

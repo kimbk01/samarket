@@ -8,6 +8,10 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireCommunityAdmin } from "@/lib/admin/community-admin/community-admin-guards";
+import {
+  guardCommunityScopeMemberTarget,
+  communityMemberCheckRequired,
+} from "@/lib/admin/community-admin/community-scope-member.server";
 import { communityAdminUuidOrNull } from "@/lib/admin/community-admin/community-admin-period";
 import { COMMUNITY_POINT_RELATED_TYPES } from "@/lib/admin/community-admin/community-admin-read-contract";
 import { communityReadError } from "@/lib/admin/community-admin/community-admin-read-server";
@@ -29,6 +33,11 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ userId: str
   const { userId: raw } = await ctx.params;
   const userId = communityAdminUuidOrNull(raw);
   if (!userId) return communityReadError("invalid_user_id", 400);
+  // `community` 키로만 통과했으면 대상이 정보 공유 회원이어야 한다 — 메모·모임 탭과 같은 범위 검사 (최종 점검 2026-12-03)
+  if (communityMemberCheckRequired({ actor: gate.actor, area: "read" })) {
+    const denied = await guardCommunityScopeMemberTarget(gate.sb, userId);
+    if (denied) return denied;
+  }
   const limRaw = Math.floor(Number(req.nextUrl.searchParams.get("limit")));
   const limit = Number.isFinite(limRaw) && limRaw > 0 ? Math.min(limRaw, 50) : 20;
 

@@ -27,6 +27,9 @@ vi.mock("next/link", () => ({
 vi.mock("@/components/i18n/AppLanguageProvider", () => ({
   useI18n: () => ({ t: (k: string) => k, safeT: (k: string) => k, tt: (k: string) => k, language: "ko" }),
 }));
+vi.mock("@/components/admin/access/use-admin-route-access", () => ({
+  useAdminRouteAction: () => ({ allowed: true, reason: null }),
+}));
 vi.mock("@/lib/auth/get-current-user", () => ({
   getCurrentUser: () => ({ id: "admin-1" }),
 }));

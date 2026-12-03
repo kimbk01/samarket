@@ -83,12 +83,15 @@ export function AdminPointChargeDetailPage({
         credentials: "include",
         body: JSON.stringify({ adminMemo: memoInput }),
       });
-      const j = (await res.json()) as { ok?: boolean; error?: string };
+      const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
         setMemoErr(resolveAdminApiErrorMessage(j.error, t, "admin_points_err_action_failed"));
         return;
       }
       await load();
+    } catch {
+      // 네트워크 오류도 메모 오류로 보인다 (최종 점검 2026-12-03)
+      setMemoErr(t("admin_points_err_action_failed"));
     } finally {
       setMemoBusy(false);
     }

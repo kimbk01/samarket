@@ -33,6 +33,8 @@ function sectionErrorText(code: unknown, t: (key: MessageKey) => string): string
       return t("admin_community_sections_err_slug_duplicate");
     case "section_has_posts":
       return t("admin_community_sections_err_has_posts");
+    case "section_has_topics":
+      return t("admin_community_sections_err_has_topics");
     /** 앱 피드가 쓰는 섹션 — slug 변경·끄기·삭제 금지 (정보 공유 6단계 F4) */
     case "section_used_by_feed":
       return t("admin_info_share_p_err_section_used_by_feed");
