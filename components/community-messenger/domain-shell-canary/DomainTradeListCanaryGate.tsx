@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRetryOnReconnect } from "@/lib/app-resume/use-retry-on-reconnect";
+import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import {
@@ -258,10 +259,14 @@ export function DomainTradeListCanaryGate({
 
   useEffect(() => {
     let cancelled = false;
+    /** 끝난(새 차례로 바뀐) 실행의 실패가 새 성공 화면을 오류로 덮지 않게(재감사 PR B 1) */
+    const failIfCurrent: typeof softFail = (trigger, extra) => {
+      if (!cancelled) softFail(trigger, extra);
+    };
     (async () => {
       try {
         if (isClientBundleKilled("trade")) {
-          softFail("bundle_killed");
+          failIfCurrent("bundle_killed");
           return;
         }
         const syncUid = getSyncViewerUserIdForClient() ?? null;
@@ -280,18 +285,18 @@ export function DomainTradeListCanaryGate({
         }
         const sb = getSupabaseClient();
         if (!sb) {
-          softFail("no_supabase");
+          failIfCurrent("no_supabase");
           return;
         }
         const { data, error: authError } = await sb.auth.getUser();
         const uid = data.user?.id?.trim() ?? null;
-        /** 오프라인이면 사용자 확인 요청이 실패해 user=null — 「허용 목록 아님」과 구분(연결 복귀 다시 읽기 대상) */
-        if (!uid && authError && authError.name !== "AuthSessionMissingError") {
-          softFail("auth_unavailable");
+        /** 오프라인이면 사용자 확인 요청이 네트워크 오류(AuthRetryableFetchError)로 user=null — 「허용 목록 아님」과 구분(연결 복귀 다시 읽기 대상) */
+        if (!uid && authError && isAuthRetryableFetchError(authError)) {
+          failIfCurrent("auth_unavailable");
           return;
         }
         if (!isDomainShellReadUiCanaryViewer(uid)) {
-          softFail("not_allowlisted");
+          failIfCurrent("not_allowlisted");
           return;
         }
         const fetchResult = await fetchDomainListCanaryWithRetry(
@@ -299,7 +304,7 @@ export function DomainTradeListCanaryGate({
           { cache: "no-store" }
         );
         if (!fetchResult.ok) {
-          softFail(fetchResult.threw ? "runtime_exception" : `http_${fetchResult.res?.status}`, {
+          failIfCurrent(fetchResult.threw ? "runtime_exception" : `http_${fetchResult.res?.status}`, {
             httpStatus: fetchResult.res?.status ?? null,
             retried: fetchResult.retried,
           });
@@ -307,13 +312,13 @@ export function DomainTradeListCanaryGate({
         }
         const body = (await fetchResult.res.json()) as TradeListDto;
         if (body.viewerUserId !== uid) {
-          softFail("viewer_mismatch", { retried: fetchResult.retried });
+          failIfCurrent("viewer_mismatch", { retried: fetchResult.retried });
           return;
         }
         const stabilized = stabilizeTradeListDto(body);
         const fail = clientValidate(stabilized.dto);
         if (fail) {
-          softFail(fail, { retried: fetchResult.retried });
+          failIfCurrent(fail, { retried: fetchResult.retried });
           return;
         }
         if (cancelled) return;
@@ -323,7 +328,7 @@ export function DomainTradeListCanaryGate({
         setMode("ready");
         setReason(null);
       } catch {
-        if (!cancelled) softFail("runtime_exception");
+        failIfCurrent("runtime_exception");
       }
     })();
     return () => {

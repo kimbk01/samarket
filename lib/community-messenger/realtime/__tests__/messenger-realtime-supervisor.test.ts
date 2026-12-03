@@ -549,20 +549,31 @@ describe("연결 복귀 확인 — 차단 대기 앞당김 (설계 resume-networ
   it("300초 대기 중 연결 복귀 확인 → 즉시 시험 1개 · 성공하면 닫힘", () => {
     const h = blockedAtLevel300();
     h.advance(1_000);
-    h.sup.reconnected();
+    h.sup.reconnected(1);
     expect(h.sup.state()).toBe("half_open");
     expect(h.live()).toHaveLength(1);
     h.live()[0]!.onStatus?.("SUBSCRIBED");
     expect(h.sup.state()).toBe("closed");
   });
-  it("앞당긴 시험이 실패하면 다시 차단 대기 — 같은 신호로 반복 시험 안 함", () => {
+  it("앞당긴 시험이 실패한 뒤 같은 보이는 구간의 신호가 또 와도 앞당기지 않음 — 차단 대기표 유지 (재감사 PR B 2)", () => {
     const h = blockedAtLevel300();
-    h.sup.reconnected();
+    h.sup.reconnected(7);
     h.advance(RT_SUPERVISOR_PROBE_TIMEOUT_MS);
     expect(h.sup.state()).toBe("open");
     const before = h.subs.length;
     h.advance(1_000);
+    h.sup.reconnected(7); // 연결 출렁임으로 같은 구간 신호 반복
+    h.sup.reconnected(7);
+    expect(h.sup.state()).toBe("open");
     expect(h.subs.length).toBe(before);
+    h.sup.reconnected(8); // 앱이 다시 보인 새 구간 → 1번 허용
+    expect(h.sup.state()).toBe("half_open");
+  });
+  it("떼어 낸 함수로 불러도 동작(this 의존 없음)", () => {
+    const h = blockedAtLevel300();
+    const { reconnected } = h.sup;
+    reconnected(3);
+    expect(h.sup.state()).toBe("half_open");
   });
   it("화면 숨김이면 연결 복귀 확인으로도 시험하지 않는다", () => {
     let visible = true;
@@ -570,7 +581,7 @@ describe("연결 복귀 확인 — 차단 대기 앞당김 (설계 resume-networ
     h.sup.supervise(h.args("a"));
     h.storm(6, () => h.subs[0]!);
     visible = false;
-    h.sup.reconnected();
+    h.sup.reconnected(1);
     expect(h.sup.state()).toBe("open");
     expect(h.live()).toHaveLength(0);
   });
@@ -578,7 +589,7 @@ describe("연결 복귀 확인 — 차단 대기 앞당김 (설계 resume-networ
     const h = harness();
     h.sup.supervise(h.args("a"));
     expect(h.sup.state()).toBe("closed");
-    h.sup.reconnected();
+    h.sup.reconnected(1);
     expect(h.sup.state()).toBe("closed");
   });
 });

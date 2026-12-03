@@ -29,7 +29,12 @@ describe("구조 확인 — 거래 채팅 목록", () => {
     expect(src).toContain("}, [softFail, loadAttempt]);");
   });
   it("오프라인 사용자 확인 실패는 「허용 목록 아님」과 구분", () => {
-    expect(src).toContain('if (!uid && authError && authError.name !== "AuthSessionMissingError") {');
+    expect(src).toContain("if (!uid && authError && isAuthRetryableFetchError(authError)) {");
+  });
+  it("끝난 실행의 실패는 새 성공 화면을 덮지 않는다 — 실행 안 실패는 모두 failIfCurrent", () => {
+    const effect = src.slice(src.indexOf("const failIfCurrent"), src.indexOf("}, [softFail, loadAttempt]);"));
+    expect(effect).toContain("if (!cancelled) softFail(trigger, extra);");
+    expect(effect.match(/softFail\(/g)?.length).toBe(1);
   });
   it("오류이고 다시 읽을 만한 실패일 때만 연결 복귀 등록", () => {
     expect(src).toMatch(/useRetryOnReconnect\(\s*"trade-chat-list",\s*mode === "error" && isRetryableTradeListFailure\(reason\),\s*retryTradeList\s*\)/);
