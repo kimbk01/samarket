@@ -4,23 +4,26 @@ import { describe, expect, it } from "vitest";
 import { APP_ROUTE_ROOT_SEGMENTS, isGuestNotFoundPath, isKnownAppRouteRoot } from "@/lib/routing/app-route-roots";
 
 const root = process.cwd();
+/** URL 첫 칸이 되는 폴더 — 라우트 묶음 `(x)` 은 몇 단계든 안으로 들어가 찾는다(독립 감사: 중첩 묶음 누락 방지) */
 function routeFolders(dir: string): string[] {
-  return readdirSync(dir).filter((name) => {
-    if (name.startsWith("(") || name.startsWith("_") || name === "api") return false;
-    return statSync(path.join(dir, name)).isDirectory();
-  });
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    const full = path.join(dir, name);
+    if (!statSync(full).isDirectory()) continue;
+    if (name.startsWith("(") && name.endsWith(")")) {
+      out.push(...routeFolders(full));
+      continue;
+    }
+    if (name.startsWith("_") || name === "api") continue;
+    out.push(name);
+  }
+  return out;
 }
 
 /** 검색 감사 S4 — 없는 주소는 404, 있는 화면은 예전 그대로 */
 describe("앱 화면 첫 칸 목록 ↔ 실제 라우트 폴더", () => {
-  it("app/(main)·app/(seo)·app 폴더와 같다", () => {
-    const folders = [
-      ...new Set([
-        ...routeFolders(path.join(root, "app/(main)")),
-        ...routeFolders(path.join(root, "app/(seo)")),
-        ...routeFolders(path.join(root, "app")),
-      ]),
-    ].sort();
+  it("app 아래 모든 라우트 묶음(중첩 포함)의 첫 칸 폴더와 같다", () => {
+    const folders = [...new Set(routeFolders(path.join(root, "app")))].sort();
     expect([...APP_ROUTE_ROOT_SEGMENTS].sort()).toEqual(folders);
   });
 
