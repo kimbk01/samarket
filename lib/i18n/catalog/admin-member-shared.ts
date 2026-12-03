@@ -1582,6 +1582,11 @@ export const adminMemberSharedMessages = {
     admin_menu_delivery_section_fees: "수수료·정산",
     admin_menu_delivery_section_promotions: "혜택·프로모션",
     admin_menu_delivery_section_ad_promo: "광고·홍보",
+    // 어드민 감사 6단계 — 메뉴·범위 고정 안내 (admin-menu·AdsConsoleDomainLockNote 가 회원 묶음에도 실림)
+    admin_ads_scope_lock_trade: "마켓으로 고정된 화면입니다. 다른 서비스로 바꿀 수 없습니다.",
+    admin_ads_scope_lock_delivery: "배달로 고정된 화면입니다. 다른 서비스로 바꿀 수 없습니다.",
+    admin_menu_trade_section_ad_promo: "광고·홍보",
+    admin_menu_delivery_ads_scope_list: "배달 광고",
     admin_menu_system_section_data: "자료",
     admin_menu_system_data_archive: "보관 기록",
     admin_menu_delivery_section_home_layout: "화면 구성",
@@ -3868,6 +3873,11 @@ export const adminMemberSharedMessages = {
     admin_menu_delivery_section_fees: "Fees & settlement",
     admin_menu_delivery_section_promotions: "Benefits & promotions",
     admin_menu_delivery_section_ad_promo: "Ads & promotion",
+    // 어드민 감사 6단계 — 메뉴·범위 고정 안내 (admin-menu·AdsConsoleDomainLockNote 가 회원 묶음에도 실림)
+    admin_ads_scope_lock_trade: "Locked to Market. You can't switch to other services here.",
+    admin_ads_scope_lock_delivery: "Locked to Delivery. You can't switch to other services here.",
+    admin_menu_trade_section_ad_promo: "Ads & promotion",
+    admin_menu_delivery_ads_scope_list: "Delivery ads",
     admin_menu_system_section_data: "Data",
     admin_menu_system_data_archive: "Archive",
     admin_menu_delivery_section_home_layout: "Screen layout",
