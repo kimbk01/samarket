@@ -169,10 +169,10 @@ describe("P2 — 탭 줄 가운데 맞추기는 다음 그리기 프레임에서
     act(() => root!.render(createElement(Row, { selected: 2 })));
     expect(frames.length).toBe(2);
     // 재기 전에 보관 화면으로 숨겨졌다가(같은 인스턴스) 같은 선택으로 다시 보이면 다시 맞춘다 (재감사)
-    act(() => root!.render(createElement(Activity, { mode: "visible", children: createElement(Row, { selected: 1 }) })));
+    act(() => root!.render(<Activity mode="visible"><Row selected={1} /></Activity>));
     const beforeHide = frames.length;
-    act(() => root!.render(createElement(Activity, { mode: "hidden", children: createElement(Row, { selected: 1 }) })));
-    act(() => root!.render(createElement(Activity, { mode: "visible", children: createElement(Row, { selected: 1 }) })));
+    act(() => root!.render(<Activity mode="hidden"><Row selected={1} /></Activity>));
+    act(() => root!.render(<Activity mode="visible"><Row selected={1} /></Activity>));
     expect(frames.length).toBe(beforeHide + 1);
     delete (HTMLElement.prototype as { scrollWidth?: number }).scrollWidth;
     delete (HTMLElement.prototype as unknown as { scrollTo?: unknown }).scrollTo;
