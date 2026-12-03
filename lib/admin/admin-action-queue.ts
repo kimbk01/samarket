@@ -538,7 +538,7 @@ async function loadAdminActionQueueRowsViaRpc(sb: SupabaseClient<any>): Promise<
    */
   const legacyTradeReports = !("trade_user_reports" in row);
   // 다시 세기가 예외를 던져도 종 전체가 아니라 그 칸만 「확인 불가」가 되게 칸별로 감싼다
-  const recount = (p: Promise<unknown>) => p.catch(() => ({ count: null, error: unavailable }));
+  const recount = <T,>(p: PromiseLike<T>) => Promise.resolve(p).catch(() => ({ count: null, error: unavailable }));
   const [tradePostRes, tradeUserRes] = legacyTradeReports
     ? await Promise.all([recount(countTradePostReportsLegacy(sb)), recount(countTradeUserReportsLegacy(sb))])
     : [null, null];
