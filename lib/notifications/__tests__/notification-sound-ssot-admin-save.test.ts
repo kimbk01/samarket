@@ -145,13 +145,19 @@ describe("notification-sound-ssot-admin-save", () => {
   });
 
   it("allows repeat_count 3 for repeat ring events", () => {
-    const result = validateRepeatCountForEvent("call_incoming_voice", 3);
+    const result = validateRepeatCountForEvent("delivery_order_created_owner", 3);
     expect(result.ok).toBe(true);
   });
 
   it("allows repeat_count 1 for repeat ring events (legacy default)", () => {
-    const result = validateRepeatCountForEvent("call_incoming_voice", 1);
+    const result = validateRepeatCountForEvent("delivery_order_created_owner", 1);
     expect(result.ok).toBe(true);
+  });
+
+  // 4단계 (2026-12-03): 통화 수신 벨은 반복 없음 — 반복 저장도 닫힘(stage4-call-ring-volume.test.ts 에서 자세히).
+  it("blocks repeat_count > 1 for call incoming ring (stage 4)", () => {
+    const result = validateRepeatCountForEvent("call_incoming_voice", 3);
+    expect(result.ok).toBe(false);
   });
 
   it("validates registry default mapping patch", () => {

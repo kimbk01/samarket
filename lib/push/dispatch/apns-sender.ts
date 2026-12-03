@@ -2,6 +2,10 @@ import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publi
 import { buildWebPushJsonPayload } from "@/lib/push/dispatch/build-web-push-json-payload";
 import { resolveIosCustomNotificationSoundFile } from "@/lib/push/dispatch/ios-notification-custom-sound";
 import {
+  applyIosCustomCallRingToVoipData,
+  resolveIosCustomCallRingFile,
+} from "@/lib/notifications/ios-call-custom-ring";
+import {
   isCallPush,
   resolveCallPushKindForProviderPolicy,
   type DispatchPushOptions,
@@ -85,9 +89,11 @@ export async function sendVoipApnsToTarget(
   try {
     const { sendVoipApnsImpl } = await import("@/lib/push/dispatch/voip-apns-sender-impl");
     const payload = buildWebPushJsonPayload(out, opts);
+    // 4단계 C: iPhone 맞춤 통화 벨 — 기준 빌드 null(꺼짐)이면 null → data 는 같은 객체 그대로(payload 불변).
+    const customRingFile = resolveIosCustomCallRingFile({ out, callPushKind, appVersion: target.app_version });
     return await sendVoipApnsImpl({
       deviceToken: target.push_token,
-      data: payload.data,
+      data: applyIosCustomCallRingToVoipData(payload.data, customRingFile),
       callPushKind,
       apnsEnvironment: target.apns_environment ?? null,
     });

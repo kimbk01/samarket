@@ -8,6 +8,7 @@ import {
   resolveMirrorUrlForValidation,
 } from "@/lib/notifications/notification-sound-legacy-mirror";
 import { validateRepeatCountForEvent } from "@/lib/notifications/notification-sound-ssot-repeat-policy";
+import { CALL_RING_VOLUME_MIN } from "@/lib/notifications/call-sound-policy";
 import type { NotificationSoundAssetRow } from "@/lib/notifications/notification-sound-types";
 
 export const SOUND_MAX_BYTES = 2 * 1024 * 1024;
@@ -48,6 +49,11 @@ export type ValidateMappingPatchContext = {
   validAssetIds: Set<string>;
   assetsById: Map<string, NotificationSoundAssetRow>;
 };
+
+/** 통화 수신 벨 행 — 볼륨이 실제로 쓰이는 통화 행(웹 수신 벨·Android `ringtone_volume`). */
+export function isCallIncomingRingEventKey(eventKey: string): boolean {
+  return eventKey === "call_incoming_voice" || eventKey === "call_incoming_video";
+}
 
 function fail(
   error: string,
@@ -91,6 +97,10 @@ export function validateMappingPatch(
   }
 
   if (typeof p.volume === "number" && (p.volume < 0 || p.volume > 1)) {
+    return fail("invalid volume", { field: "volume", event_key: eventKey });
+  }
+  // 4단계: 통화 수신 벨 볼륨 하한 20% (재생 쪽도 같은 하한으로 고정 — call-sound-policy `clampCallRingVolume`).
+  if (isCallIncomingRingEventKey(eventKey) && typeof p.volume === "number" && p.volume < CALL_RING_VOLUME_MIN) {
     return fail("invalid volume", { field: "volume", event_key: eventKey });
   }
 

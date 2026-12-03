@@ -269,6 +269,8 @@ public class DibayFirebaseMessagingService extends FirebaseMessagingService {
       payload = payload.withExpiresAt(formatIsoUtc(expiry.effectiveExpiresAtMs));
     }
     IncomingCallRingtoneSsotCache.putFromPayload(payload);
+    // 어드민 알림음 4단계 B — 수신 벨 볼륨 비율(없거나 이상값이면 1.0 = 지금 그대로).
+    IncomingCallRingtoneSsotCache.putVolume(payload.callId, data.get("ringtone_volume"));
 
     if (NativeVoiceCallLane.shouldHandleIncoming(this, payload.callType)) {
       DibayIncomingCallNativeStore.setRinging(this, payload, null, expiry.effectiveExpiresAtMs);

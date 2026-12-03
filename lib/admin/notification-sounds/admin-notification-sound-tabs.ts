@@ -15,8 +15,16 @@
  *   출시 뒤 실제 설치 버전에 맞춰 문구를 바꾼다(재감사 2026-12-03: 「최신 앱」 표시가 출시 전엔 사실이 아님).
  * - 통화: 웹 `call-feedback-sound.ts` (silent/꺼짐 → 무음, custom → 파일, default → 합성 벨) ·
  *   Android `NativeMessengerCallSoundConfigFetcher` (꺼짐/silent → 무음, custom+주소 → 파일) · iPhone CallKit 시스템 벨.
+ * - 4단계 (2026-12-03, docs/audit/admin-notifications-stage4-call-ring-design-2026-12-03.md):
+ *   통화 수신 벨 볼륨 = 앱 안(웹 `call-feedback-sound.ts`)만 SSOT volume 적용(하한 20%). 설치된 Android 앱(101 이하)·iPhone 은
+ *   휴대폰 벨 음량 그대로 — Android 새 필드 `ringtone_volume` 은 다음 출시 빌드(102)부터 읽으므로 화면에 넣지 않는다
+ *   (3-2 재감사 규칙: 출시 전 기능을 화면에서 단정하지 않음). iPhone 맞춤 벨(`dibay_c_*`)은 서버 기준 빌드가 null(꺼짐)이라
+ *   iPhone 칸은 지금 그대로. 출시·켜짐 뒤 실제 설치 버전에 맞춰 문구를 바꾼다.
+ *   벨 시간 30초 고정(읽기 전용) · 반복 칸 없음(통화 행 반복 저장도 닫음 — `notification-sound-ssot-repeat-policy.ts`).
  */
 import type { NotificationSoundDomain } from "@/lib/notifications/notification-sound-types";
+import { CALL_RING_VOLUME_MIN } from "@/lib/notifications/call-sound-policy";
+import { DEFAULT_INCOMING_RING_TIMEOUT_SECONDS } from "@/lib/community-messenger/messenger-call-ring-timeout";
 import {
   BENEFIT_NOTIFICATION_ITEM_KEYS,
   soundEventKeysOfItems,
@@ -149,9 +157,36 @@ export function adminSoundApplyCell(input: {
   return { app: "on", android: "on", iphone: "default" };
 }
 
-/** 반복 칸 — 지금 반복이 실제로 쓰이는 행만 (통화 벨은 반복 미적용 — 감사 4절 표 마지막 줄). */
+/** 반복 칸 — 지금 반복이 실제로 쓰이는 행만 (통화 벨은 반복 없음 — 4단계 결정표). */
 export function adminSoundShowsRepeat(tab: AdminSoundTab, repeatAllowed: boolean): boolean {
   return repeatAllowed && tab !== "call";
+}
+
+/** 통화 벨 시간(초) — 고정, 화면은 읽기 전용(4단계). 서버 수신 푸시 `ring_timeout_seconds`·Android·iOS 30초 상수와 같은 값. */
+export const ADMIN_CALL_RING_SECONDS = DEFAULT_INCOMING_RING_TIMEOUT_SECONDS;
+
+export type AdminSoundVolumeControl =
+  /** 슬라이더 — min(0~1)·안내 종류 */
+  | { kind: "slider"; min: number; hint: "in_app" | "call_ring" }
+  /** 슬라이더 없음 — 앱 안 연결음은 수신 벨 볼륨을 따른다(`call-feedback-sound.ts` vOut = vIn × 0.625). */
+  | { kind: "follows_incoming" };
+
+/**
+ * 볼륨 칸 — 실제 동작 그대로.
+ * - 통화 수신 벨: 앱 안 벨만 적용, 하한 20%(저장 검증·재생 모두 같은 하한).
+ * - 통화 발신 연결음: 행 자체 볼륨은 쓰이지 않는다 → 슬라이더 없음.
+ * - 그 밖(부재중·종료·거절 신호 포함): 앱 안 원샷 재생(`notification-sound-engine`)에만 적용.
+ */
+export function adminSoundVolumeControl(tab: AdminSoundTab, eventKey: string): AdminSoundVolumeControl {
+  if (tab === "call") {
+    if (eventKey === "call_incoming_voice" || eventKey === "call_incoming_video") {
+      return { kind: "slider", min: CALL_RING_VOLUME_MIN, hint: "call_ring" };
+    }
+    if (eventKey === "call_outgoing_voice" || eventKey === "call_outgoing_video") {
+      return { kind: "follows_incoming" };
+    }
+  }
+  return { kind: "slider", min: 0, hint: "in_app" };
 }
 
 /**

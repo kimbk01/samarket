@@ -21,7 +21,7 @@ import {
 } from "@/lib/community-messenger/call-ssot-notification-sound";
 import { cmCallAudioCleanup, cmCallLatencyInfo } from "@/lib/community-messenger/cm-call-debug";
 import { closePrimedWebAudioCallToneContext } from "@/lib/community-messenger/call-tone-web-audio";
-import { resolveCallSoundPolicy } from "@/lib/notifications/call-sound-policy";
+import { resolveCallSoundPolicy, resolveIncomingCallRingVolume } from "@/lib/notifications/call-sound-policy";
 import { ensureNotificationSoundSsotHydratedForClient } from "@/lib/notifications/notification-sound-ssot-client-hydrate";
 
 type CallToneMode = "incoming" | "outgoing";
@@ -218,13 +218,16 @@ export async function startCommunityMessengerCallTone(
 
   const cfg = getMessengerCallSoundConfigCache();
   const callKind: CommunityMessengerCallKind = options?.callKind === "video" ? "video" : "voice";
-  const volCfg = cfg?.incoming_ringtone_volume;
-  const vIn =
-    typeof volCfg === "number" && Number.isFinite(volCfg) ? Math.min(1, Math.max(0, volCfg)) : 0.72;
-  const vOut = Math.min(1, vIn * 0.625);
   const ssotEventKey = callSsotEventKeyForTone(mode, callKind);
 
   const policy = resolveCallSoundPolicy(ssotEventKey, { platform: "web" });
+  // 4단계: 수신 벨 볼륨 = 어드민 SSOT 수신 행 volume(0.2~1), 어드민 데이터 없으면 옛 표 값. 발신 연결음은 그 비율(0.625) 그대로.
+  const incomingPolicy =
+    mode === "incoming"
+      ? policy
+      : resolveCallSoundPolicy(callSsotEventKeyForTone("incoming", callKind), { platform: "web" });
+  const vIn = resolveIncomingCallRingVolume(incomingPolicy, cfg?.incoming_ringtone_volume);
+  const vOut = Math.min(1, vIn * 0.625);
   if (policy.mode === "silent" || !policy.enabled) {
     return noopCallToneController();
   }

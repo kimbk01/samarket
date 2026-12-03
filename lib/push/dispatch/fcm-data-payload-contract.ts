@@ -13,6 +13,7 @@ import {
   PUSH_SOUND_MODE_V2_META_KEY,
 } from "@/lib/push/dispatch/push-sound-mode";
 import { androidChannelIdV2ForEventKey } from "@/lib/notifications/notification-android-channel-v2";
+import { CALL_RING_VOLUME_MAX, CALL_RING_VOLUME_MIN } from "@/lib/notifications/call-sound-policy";
 
 export type FcmPushType =
   | "incoming_call"
@@ -220,10 +221,20 @@ function appendMessageDisplayFields(
   }
 }
 
+/** 전송 수단별 추가 필드 — 기본(미지정)은 지금 그대로. */
+export type FcmDataFieldsTransportOptions = {
+  /**
+   * 4단계 B: Android FCM 발송에서만 true — 수신 통화 `ringtone_volume` 을 싣는다.
+   * VoIP(iPhone)·웹 푸시·APNs 알림은 넘기지 않으므로 payload 가 한 바이트도 바뀌지 않는다.
+   */
+  androidFcm?: boolean;
+};
+
 export function buildFcmDataFields(
   out: NotificationSideEffectPayloadOut,
   opts: DispatchPushOptions | undefined,
-  base: Record<string, unknown>
+  base: Record<string, unknown>,
+  transport?: FcmDataFieldsTransportOptions
 ): Record<string, unknown> {
   const meta = metaObj(out);
   const type = resolveFcmPushType(out, opts);
@@ -442,6 +453,13 @@ export function buildFcmDataFields(
     fields.ringtoneUrl = ringtoneUrl;
     fields.ringtone_url = ringtoneUrl;
   }
+  // 4단계 B: 통화 수신 벨 볼륨 비율(0.2~1) — Android FCM 의 incoming_call 만. 새 Android 앱(102~)이 MediaPlayer/Ringtone
+  // setVolume 에 쓴다. 다른 통화 푸시(취소·거절·종료·부재중·다른 기기 받음)·일반 알림·VoIP·웹 푸시에는 싣지 않는다.
+  const ringtoneVolume =
+    transport?.androidFcm === true && type === "incoming_call" && ringtonePolicy !== "silent"
+      ? ringtoneVolumeWire(meta)
+      : null;
+  if (ringtoneVolume) fields.ringtone_volume = ringtoneVolume;
   // D-Q3: 일반 알림 알림음·진동 끔 → Android 무음/무진동 채널 · APNs aps.sound 생략. 통화 푸시에는 싣지 않는다.
   const pushSoundMode = meta ? meta[PUSH_SOUND_MODE_META_KEY] : null;
   const isCallWire = type === "incoming_call" || Boolean(trimText(fields.call_push_kind));
@@ -515,6 +533,14 @@ export function buildFcmDataFields(
   }
 
   return fields;
+}
+
+/** meta.ringtone_volume(숫자 또는 숫자 문자열) → 0.2~1 이면 문자열, 그 밖은 null(필드 생략). */
+function ringtoneVolumeWire(meta: Record<string, unknown> | null): string | null {
+  const raw = meta ? meta.ringtone_volume : undefined;
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() ? Number(raw) : NaN;
+  if (!Number.isFinite(n) || n < CALL_RING_VOLUME_MIN || n > CALL_RING_VOLUME_MAX) return null;
+  return String(Math.round(n * 100) / 100);
 }
 
 function hasRealNotificationEventId(meta: Record<string, unknown> | null): boolean {

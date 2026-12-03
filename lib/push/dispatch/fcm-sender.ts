@@ -28,7 +28,8 @@ export async function sendFcmToTarget(
 
   try {
     const { sendFcmMessageV1 } = await import("@/lib/push/dispatch/fcm-sender-impl");
-    const payload = buildWebPushJsonPayload(out, opts);
+    // 4단계 B: Android FCM 만 수신 통화 `ringtone_volume` 포함(다른 전송 수단은 그대로).
+    const payload = buildWebPushJsonPayload(out, opts, { androidFcm: true });
     const result = await sendFcmMessageV1({
       token: target.push_token,
       data: payload.data,

@@ -38,6 +38,10 @@ function scheduleNativeNotificationSoundChannelSync(): void {
   void import("@/lib/notifications/native-notification-sound-channel-sync")
     .then((m) => m.syncNativeNotificationSoundChannelsBestEffort())
     .catch(() => {});
+  // 4단계 C — iPhone 통화 벨 파일(별도 메서드). 꺼짐(기준 빌드 null) 동안은 함수 안에서 바로 끝난다.
+  void import("@/lib/notifications/native-call-ring-sound-sync")
+    .then((m) => m.syncNativeCallRingSoundsBestEffort())
+    .catch(() => {});
 }
 
 export function invalidateNotificationSoundSsotClientHydrate(): void {

@@ -14,6 +14,8 @@ import { displayNotificationSoundAssetLabel } from "@/lib/notifications/notifica
 import { AdminNotificationSoundPreview } from "@/components/admin/settings/AdminNotificationSoundPreview";
 import { SOUND_MAX_BYTES } from "@/lib/notifications/notification-sound-ssot-admin-validation";
 import { isRepeatRingEvent } from "@/lib/notifications/notification-sound-ssot-repeat-policy";
+import { clampCallRingVolume } from "@/lib/notifications/call-sound-policy";
+import { isCallIncomingRingEventKey } from "@/lib/notifications/notification-sound-ssot-admin-validation";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
@@ -33,6 +35,8 @@ import {
   adminSoundSelection,
   adminSoundShowsRepeat,
   adminSoundTabForEvent,
+  adminSoundVolumeControl,
+  ADMIN_CALL_RING_SECONDS,
   parseAdminSoundTab,
   type AdminSoundApplyValue,
   type AdminSoundGroup,
@@ -154,8 +158,12 @@ function isRowDirty(row: MappingRow | undefined, baseline: MappingRow | undefine
 }
 
 function rowForSave(row: MappingRow): MappingRow {
-  if (isRepeatRingEvent(row.event_key)) return row;
-  return { ...row, repeat_count: 1 };
+  const repeatSafe = isRepeatRingEvent(row.event_key) ? row : { ...row, repeat_count: 1 };
+  // 4단계: 통화 수신 벨 볼륨 하한 20% — 예전에 더 낮게 저장된 행도 저장 때 하한으로 올린다(서버 검증과 같은 하한).
+  if (isCallIncomingRingEventKey(row.event_key)) {
+    return { ...repeatSafe, volume: clampCallRingVolume(repeatSafe.volume) ?? repeatSafe.volume };
+  }
+  return repeatSafe;
 }
 
 function resolveSoundSource(mapping: MappingRow, asset: AssetRow | undefined): AdminSoundSource {
@@ -240,7 +248,9 @@ function NotificationSoundRow({
   const file = adminSoundCurrentFile({ actual, awaitingUpload });
   const enabled = mapping.enabled !== false;
   const showRepeat = adminSoundShowsRepeat(tab, isRepeatRingEvent(ev.event_key));
-  const volumePct = Math.round((mapping.volume ?? DEFAULT_VOLUME) * 100);
+  const volumeControl = adminSoundVolumeControl(tab, ev.event_key);
+  const volumeMinPct = volumeControl.kind === "slider" ? Math.round(volumeControl.min * 100) : 0;
+  const volumePct = Math.max(volumeMinPct, Math.round((mapping.volume ?? DEFAULT_VOLUME) * 100));
   const fileLabel =
     file.kind === "device"
       ? t("admin_notif_snd_src_device")
@@ -348,22 +358,32 @@ function NotificationSoundRow({
         <tr className="border-b border-sam-border-soft bg-sam-app">
           <td colSpan={8} className="px-3 py-3">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sam-text-body-secondary text-sam-muted">
-              <label className="flex min-w-[14rem] flex-1 items-center gap-2">
-                <span className="shrink-0">{t("admin_notif_snd_volume")}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  value={volumePct}
-                  className="min-w-[6rem] flex-1"
-                  onChange={(e) => onPatch({ volume: Number(e.target.value) / 100 })}
-                />
-                <span className="w-10 shrink-0 tabular-nums">{volumePct}%</span>
-              </label>
-              <span className="sam-text-helper">
-                {tab === "call" ? t("admin_notif_snd_volume_call_hint") : t("admin_notif_snd_volume_hint")}
-              </span>
+              {volumeControl.kind === "slider" ? (
+                <>
+                  <label className="flex min-w-[14rem] flex-1 items-center gap-2">
+                    <span className="shrink-0">{t("admin_notif_snd_volume")}</span>
+                    <input
+                      type="range"
+                      min={volumeMinPct}
+                      max={100}
+                      step={5}
+                      value={volumePct}
+                      className="min-w-[6rem] flex-1"
+                      onChange={(e) => onPatch({ volume: Number(e.target.value) / 100 })}
+                    />
+                    <span className="w-10 shrink-0 tabular-nums">{volumePct}%</span>
+                  </label>
+                  <span className="sam-text-helper" data-testid="admin-sound-volume-hint">
+                    {volumeControl.hint === "call_ring"
+                      ? t("admin_notif_snd_volume_call_hint")
+                      : t("admin_notif_snd_volume_hint")}
+                  </span>
+                </>
+              ) : (
+                <span className="sam-text-helper" data-testid="admin-sound-volume-hint">
+                  {t("admin_notif_snd_volume_ringback_hint")}
+                </span>
+              )}
               <AdminActionButton variant="secondary" size="sm" disabled={isSaving} onClick={onRestore}>
                 {t("admin_notif_snd_restore")}
               </AdminActionButton>
@@ -686,7 +706,13 @@ export function AdminNotificationSoundSsotTable() {
           </p>
         ) : null}
         {tab === "call" ? (
-          <p className="sam-text-body-secondary text-sam-muted">{t("admin_notif_snd_call_hint")}</p>
+          <div className="space-y-1">
+            <p className="sam-text-body-secondary text-sam-muted">{t("admin_notif_snd_call_hint")}</p>
+            {/* 4단계: 벨 시간은 고정 — 읽기 전용 표시(입력 없음). */}
+            <p className="sam-text-body-secondary font-semibold text-sam-fg" data-testid="admin-sound-call-ring-time">
+              {safeT("admin_notif_snd_call_ring_time", { vars: { seconds: String(ADMIN_CALL_RING_SECONDS) } })}
+            </p>
+          </div>
         ) : null}
 
         {loading ? (

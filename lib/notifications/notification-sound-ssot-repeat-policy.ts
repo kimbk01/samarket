@@ -6,10 +6,12 @@ import { NOTIFICATION_SOUND_EVENT_KEYS } from "@/lib/notifications/notification-
 
 export type NotificationSoundRepeatPolicy = "once" | "repeat";
 
-/** Events that may use repeat_count 2–5 in admin SSOT. */
+/**
+ * Events that may use repeat_count 2–5 in admin SSOT.
+ * 4단계 (2026-12-03): 통화 수신 벨(call_incoming_*)은 뺐다 — 통화 벨은 받거나 벨 시간(30초)이 끝날 때까지 울리므로
+ * n회 반복은 벨 시간과 충돌한다. 통화 행 반복 저장은 1만 허용(화면에도 반복 칸 없음).
+ */
 export const REPEAT_RING_EVENT_KEYS = [
-  "call_incoming_voice",
-  "call_incoming_video",
   "delivery_order_created_owner",
   "delivery_order_cancelled_owner",
   "delivery_order_delayed_owner",

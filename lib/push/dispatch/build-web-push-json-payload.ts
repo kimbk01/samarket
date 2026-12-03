@@ -1,7 +1,10 @@
 import { DIBAY_APP_ICON_512_PATH, dibayBrandAssetUrl } from "@/lib/brand/brand-asset-paths";
 import { getSiteOrigin } from "@/lib/env/runtime";
 import type { NotificationSideEffectPayloadOut } from "@/lib/notifications/publish-notification-side-effect";
-import { buildFcmDataFields } from "@/lib/push/dispatch/fcm-data-payload-contract";
+import {
+  buildFcmDataFields,
+  type FcmDataFieldsTransportOptions,
+} from "@/lib/push/dispatch/fcm-data-payload-contract";
 import type { BuiltPushPayload, DispatchPushOptions } from "@/lib/push/dispatch/push-payload-types";
 
 const MAX_BYTES = 3500;
@@ -12,7 +15,9 @@ function isCallTerminalDismissKind(kind: unknown): kind is "call_canceled" | "ca
 
 export function buildWebPushJsonPayload(
   out: NotificationSideEffectPayloadOut,
-  opts?: DispatchPushOptions
+  opts?: DispatchPushOptions,
+  /** 4단계 B: Android FCM 발송만 `{ androidFcm: true }` — 그 밖(VoIP·웹 푸시·APNs)은 미지정 = 지금 그대로. */
+  transport?: FcmDataFieldsTransportOptions
 ): BuiltPushPayload {
   const origin = getSiteOrigin();
   const iconPath = dibayBrandAssetUrl(DIBAY_APP_ICON_512_PATH);
@@ -76,7 +81,7 @@ export function buildWebPushJsonPayload(
     base.body = "";
   }
 
-  const body = buildFcmDataFields(out, opts, base);
+  const body = buildFcmDataFields(out, opts, base, transport);
   const callPushKind = body.call_push_kind;
   const isCallRelatedPush =
     callPushKind === "incoming_call" || isCallTerminalDismissKind(callPushKind);
@@ -106,7 +111,7 @@ export function buildWebPushJsonPayload(
     tag,
     notification_type: out.notification_type,
     ...(opts?.call_push_kind ? { call_push_kind: opts.call_push_kind } : {}),
-  });
+  }, transport);
   return {
     json: JSON.stringify(minimal),
     data: minimal,

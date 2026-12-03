@@ -16,11 +16,17 @@ import android.util.Log;
  * <p>Volume-domain contract (product): HW volume keys during incoming ring MUST adjust
  * {@link AudioManager#STREAM_RING}, never STREAM_MUSIC. Do not reuse outgoing ringback's
  * in-call signalling usage here — that maps volume away from ringer.
+ *
+ * <p>어드민 알림음 4단계 B (docs/audit/admin-notifications-stage4-call-ring-design-2026-12-03.md): 어드민 볼륨 비율을
+ * 플레이어 음량({@link MediaPlayer#setVolume} · API 28+ {@link Ringtone#setVolume})으로만 곱한다. 기기 벨 음량(STREAM_RING)
+ * 위에 비율이 얹히는 것이며 AudioAttributes·반복·채널·종료는 그대로. 무음·진동 모드는 지금처럼 소리 없음(STREAM_ALARM 우회 없음).
  */
 public final class DibayForegroundRingtone {
   private static final String TAG = "DIBAY_CALL";
   private static Ringtone active;
   private static MediaPlayer activePlayer;
+  /** Robolectric unit tests — 마지막 start 에 적용하려 한 비율. */
+  static volatile float lastStartVolumeForTests = -1f;
 
   private DibayForegroundRingtone() {}
 
@@ -33,7 +39,14 @@ public final class DibayForegroundRingtone {
   }
 
   public static void start(Context context, String callId, String ringtoneUrl, String policy) {
+    start(context, callId, ringtoneUrl, policy, IncomingCallRingtoneSsotCache.DEFAULT_VOLUME);
+  }
+
+  public static void start(
+      Context context, String callId, String ringtoneUrl, String policy, float volume) {
     if (context == null) return;
+    float ringVolume = normalizeVolume(volume);
+    lastStartVolumeForTests = ringVolume;
     stop(null);
     String sid = callId != null ? callId.trim() : "";
     Context app = context.getApplicationContext();
@@ -52,7 +65,7 @@ public final class DibayForegroundRingtone {
     if (IncomingCallRingtoneSsotCache.POLICY_CUSTOM.equals(resolvedPolicy)
         && ringtoneUrl != null
         && !ringtoneUrl.trim().isEmpty()) {
-      if (startAdminRingtone(app, sid, ringtoneUrl.trim())) {
+      if (startAdminRingtone(app, sid, ringtoneUrl.trim(), ringVolume)) {
         return;
       }
       Log.i(
@@ -62,7 +75,31 @@ public final class DibayForegroundRingtone {
               + " reason=custom_load_failed");
     }
 
-    startDefaultRingtone(app, sid);
+    startDefaultRingtone(app, sid, ringVolume);
+  }
+
+  /** 0.2~1 밖·NaN 이면 1.0 (지금 그대로). */
+  static float normalizeVolume(float volume) {
+    if (Float.isNaN(volume)
+        || volume < IncomingCallRingtoneSsotCache.MIN_VOLUME
+        || volume > IncomingCallRingtoneSsotCache.DEFAULT_VOLUME) {
+      return IncomingCallRingtoneSsotCache.DEFAULT_VOLUME;
+    }
+    return volume;
+  }
+
+  /** MediaPlayer 음량 비율 — 1.0 이면 부르지 않는다(지금 그대로). */
+  static void applyPlayerVolume(MediaPlayer player, float volume) {
+    if (player == null || volume >= IncomingCallRingtoneSsotCache.DEFAULT_VOLUME) return;
+    player.setVolume(volume, volume);
+  }
+
+  /** Ringtone 음량 비율 — API 28+ 만(그 미만은 지금 그대로), 1.0 이면 부르지 않는다. */
+  static boolean applyRingtoneVolume(Ringtone ringtone, float volume) {
+    if (ringtone == null || volume >= IncomingCallRingtoneSsotCache.DEFAULT_VOLUME) return false;
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false;
+    ringtone.setVolume(volume);
+    return true;
   }
 
   /**
@@ -81,7 +118,8 @@ public final class DibayForegroundRingtone {
         .build();
   }
 
-  private static boolean startAdminRingtone(Context app, String callId, String ringtoneUrl) {
+  private static boolean startAdminRingtone(
+      Context app, String callId, String ringtoneUrl, float volume) {
     try {
       Uri uri = Uri.parse(ringtoneUrl);
       String scheme = uri != null ? uri.getScheme() : null;
@@ -104,6 +142,7 @@ public final class DibayForegroundRingtone {
       } else {
         player.setDataSource(app, uri);
       }
+      applyPlayerVolume(player, volume);
       player.setOnPreparedListener(
           prepared -> {
             try {
@@ -120,7 +159,7 @@ public final class DibayForegroundRingtone {
                       + " err="
                       + e.getMessage());
               releasePlayer();
-              startDefaultRingtone(app, callId);
+              startDefaultRingtone(app, callId, volume);
             }
           });
       player.setOnErrorListener(
@@ -134,7 +173,7 @@ public final class DibayForegroundRingtone {
                     + " extra="
                     + extra);
             releasePlayer();
-            startDefaultRingtone(app, callId);
+            startDefaultRingtone(app, callId, volume);
             return true;
           });
       activePlayer = player;
@@ -153,7 +192,7 @@ public final class DibayForegroundRingtone {
     }
   }
 
-  private static void startDefaultRingtone(Context app, String callId) {
+  private static void startDefaultRingtone(Context app, String callId, float volume) {
     try {
       Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE);
       if (uri == null) return;
@@ -165,6 +204,7 @@ public final class DibayForegroundRingtone {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         ringtone.setLooping(true);
       }
+      applyRingtoneVolume(ringtone, volume);
       ringtone.play();
       active = ringtone;
       Log.i(TAG, "[DIBAY_CALL] native_call_ringtone_default_fallback callId=" + callId);
