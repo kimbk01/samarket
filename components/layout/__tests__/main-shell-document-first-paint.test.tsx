@@ -61,7 +61,9 @@ describe("C 단계 — 셸 서버 HTML", () => {
   it("P1·S2: 서버 본문 허용 목록 = 홈 + 라운지 글 상세(UUID), 시작 화면 해제 판정은 홈만", async () => {
     const { isServerRenderedBodyPath, isServerBodySplashReleasePath } = await import("@/lib/layout/server-rendered-body-paths");
     const id = "0c5ecd94-8167-4020-9b61-83c02e1dd093";
-    for (const p of ["/", "/home", `/community/posts/${id}`, `/philife/${id}`]) expect(isServerRenderedBodyPath(p), p).toBe(true);
+    for (const p of ["/", "/home", `/community/posts/${id}`, `/philife/${id}`, `/post/${id}`]) expect(isServerRenderedBodyPath(p), p).toBe(true);
+    for (const p of ["/post", "/post/", "/post/not-a-uuid", `/post/${id}/edit`]) expect(isServerRenderedBodyPath(p), p).toBe(false);
+    expect(isServerBodySplashReleasePath(`/post/${id}`)).toBe(false);
     for (const p of ["/philife", "/community", "/stores", "/mypage", "/community-messenger", "/market", "/home/x", "/philife/my", "/philife/write", `/philife/${id}/edit`, "/community/posts/not-a-uuid", null]) {
       expect(isServerRenderedBodyPath(p), String(p)).toBe(false);
     }
@@ -85,6 +87,21 @@ describe("C 단계 — 셸 서버 HTML", () => {
     // 사진 칸: 캐시 판정은 hydration 뒤 (서버는 브라우저 캐시를 모름)
     const thumb = readFileSync(join(root, "components/common/SamarketThumbnail.tsx"), "utf8");
     expect(thumb).toContain("(shellHydrated && (isThumbnailUrlLoaded(normalizedSrc) || probeBrowserCachedImageComplete(normalizedSrc)))");
+  });
+
+  it("S3: 마켓 글 첫 렌더 = 서버 — 앱 설정 저장값·관련 글 「N분 전」은 hydration 뒤, 갤러리 사진은 이미 불러왔으면 바로 표시", () => {
+    const view = readFileSync(join(root, "components/post/PostDetailView.tsx"), "utf8");
+    expect(view).toContain("const appSettings = shellHydratedForSettings ? getAppSettings() : DEFAULT_APP_SETTINGS;");
+    const related = readFileSync(join(root, "components/post/PostDetailRelatedSections.tsx"), "utf8");
+    expect(related).toContain("const app = hydrated ? getAppSettings() : DEFAULT_APP_SETTINGS;");
+    expect(related).toContain("omitTimeAgo: !hydrated,");
+    expect(related).toContain("(hydrated ? getAppSettings() : DEFAULT_APP_SETTINGS).defaultCurrency");
+    expect(related).not.toMatch(/=\s*getAppSettings\(\);/);
+    const gallery = readFileSync(join(root, "components/product/detail/ProductImageGallery.tsx"), "utf8");
+    expect(gallery).toContain("if (el && el.complete && el.naturalWidth > 0) {");
+    // 화면 대표 제목 h1 — 일반 마켓 글·일자리 글 모두 (구조 확인)
+    expect(view).toMatch(/<h1 data-ui5-slot="title"/);
+    expect(readFileSync(join(root, "components/jobs/JobDetailHeader.tsx"), "utf8")).toMatch(/<h1\s+data-ui5-slot="title"/);
   });
 
   it("C3: 하단 메뉴 레일·탭 주소의 저장값 읽기는 hydration 이후에만", () => {

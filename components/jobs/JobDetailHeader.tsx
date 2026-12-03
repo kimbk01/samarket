@@ -122,12 +122,13 @@ export function JobDetailHeader({
           {payLine}
         </p>
       ) : null}
-      <h2
+      {/* Page title = h1 for search (SEO audit S3), same as non-job market posts */}
+      <h1
         data-ui5-slot="title"
         className={`${TRADE_FB_DETAIL_HERO_TITLE} ${payLine ? "" : "mt-0 "} ${isSoldOpacity ? "opacity-80" : ""}`}
       >
         {post.title ?? ""}
-      </h2>
+      </h1>
     </section>
   );
 }

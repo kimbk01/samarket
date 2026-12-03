@@ -365,6 +365,8 @@ export function buildPostListPreviewModel(
   opts: {
     currency: string;
     locale: string;
+    /** true = 「N분 전」 빼기 — 서버 본문 화면의 hydration 첫 렌더(지금 시각 기준이라 서버와 달라짐 · 검색 감사 S3) */
+    omitTimeAgo?: boolean;
     skinKey?: string;
     /** category.slug — profile resolve (e.g. exchange `current`) */
     categorySlug?: string | null;
@@ -400,7 +402,7 @@ export function buildPostListPreviewModel(
   /** 가격 통화 = 글에 저장된 통화(meta.currency, 한국 주소 지원 3단계) → 없으면 앱 기본 */
   const currency = resolveTradePostCurrency(meta, opts.currency || DEFAULT_APP_SETTINGS.defaultCurrency);
   const locale = opts.locale || "ko-KR";
-  const createdAt = str(post.created_at) || str(post.updated_at);
+  const createdAt = opts.omitTimeAgo ? "" : str(post.created_at) || str(post.updated_at);
 
   const type = str(post.type) || undefined;
   const isTradePost = (type?.toLowerCase() ?? "") === "trade";

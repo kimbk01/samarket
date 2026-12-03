@@ -90,6 +90,12 @@ export function ProductImageGallery({ images, title }: ProductImageGalleryProps)
                       loading={i === 0 ? "eager" : "lazy"}
                       fetchPriority={i === 0 ? "high" : "auto"}
                       decoding="async"
+                      ref={(el) => {
+                        /** 서버 HTML 사진이 hydration 전에 다 불러와져 onLoad 를 놓친 경우(검색 감사 S3) — 바로 「불러옴」 */
+                        if (el && el.complete && el.naturalWidth > 0) {
+                          setLoadedIdx((prev) => (prev[i] ? prev : { ...prev, [i]: true }));
+                        }
+                      }}
                       onLoad={() => setLoadedIdx((prev) => (prev[i] ? prev : { ...prev, [i]: true }))}
                       onError={() =>
                         setAttempt((prev) => ({
