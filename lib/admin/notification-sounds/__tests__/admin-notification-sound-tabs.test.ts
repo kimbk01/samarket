@@ -69,11 +69,21 @@ describe("「적용」 칸 = 감사 휴대폰 반영 표", () => {
     });
   });
 
-  it("꺼짐 → 앱 안 무음 · Android 기본음 · iPhone 기본음 (꺼도 휴대폰은 울림)", () => {
-    expect(adminSoundApplyCell({ tab: "member", enabled: false, source: "custom" })).toEqual({
+  it("꺼짐 → 앱 안 무음 · Android 무음(진동 없음) · iPhone 무음 (3단계 3-1: 서버 soundMode silent)", () => {
+    for (const tab of ["member", "owner"] as const) {
+      expect(adminSoundApplyCell({ tab, enabled: false, source: "custom" })).toEqual({
+        app: "silent",
+        android: "silent_no_vibrate",
+        iphone: "silent",
+      });
+    }
+  });
+
+  it("관리자 탭 꺼짐 → 휴대폰은 무음이되 긴급 업무는 소리 (D-Q7)", () => {
+    expect(adminSoundApplyCell({ tab: "admin", enabled: false, source: "dibay" })).toEqual({
       app: "silent",
-      android: "default",
-      iphone: "default",
+      android: "silent_except_urgent",
+      iphone: "silent_except_urgent",
     });
   });
 

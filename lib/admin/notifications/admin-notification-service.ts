@@ -41,7 +41,10 @@ import {
   resolveAdminOpsSoundFromPreferences,
 } from "@/lib/admin/admin-ops-sound-preference-gate";
 import type { AdminNotificationPreferenceStorageRow } from "@/lib/notifications/policy/notification-preference-storage-normalizer";
-import { withPushSoundMode, type PushSoundMode } from "@/lib/push/dispatch/push-sound-mode";
+import { resolveAdminOpsSoundEventKey } from "@/lib/admin/admin-ops-sound-event-key";
+import { resolveNotificationSoundForEvent } from "@/lib/notifications/notification-sound-resolver";
+import { ensureNotificationSoundSsotHydratedForServer } from "@/lib/notifications/notification-sound-ssot-server-hydrate";
+import { PUSH_SOUND_REQUIRED_META_KEY, withPushSoundMode, type PushSoundMode } from "@/lib/push/dispatch/push-sound-mode";
 import {
   loadSupportCustomerRepliedTitle,
   releaseSupportAssigneeOnActiveCases,
@@ -193,6 +196,28 @@ async function adminWorkPushSoundMode(sb: SupabaseClient, row: AdminNotification
   }
 }
 
+/**
+ * 알림 3단계 3-1 재감사 (2026-12-03): 관리자 업무 푸시 소리 = 관리자 탭 소리 키(앱 안 업무 알림음과 같은 키).
+ * 전에는 meta 에 키가 없어 푸시 경로가 종류 이름으로 회원 탭 키(system_default·고객센터 문의 상태 등)를 골랐다 →
+ * 관리자 탭 「업무 알림」을 꺼도 휴대폰은 울리고, 회원 탭을 끄면 관리자 업무 푸시가 무음이 됐다.
+ * 키는 `resolveAdminOpsSoundEventKey`(신고 → 신고 접수 · 충전 요청 → 충전 요청 · 나머지 → 업무 알림).
+ */
+async function adminWorkPushSoundMeta(sb: SupabaseClient, row: AdminNotificationRow): Promise<Record<string, unknown>> {
+  try {
+    await ensureNotificationSoundSsotHydratedForServer(sb);
+    const eventKey = resolveAdminOpsSoundEventKey(row.work_ref_table ?? "");
+    const resolved = resolveNotificationSoundForEvent(eventKey, { platform: "android" });
+    return {
+      event_key: eventKey,
+      sound_asset_id: resolved.assetId,
+      android_channel_id: resolved.androidChannelId,
+      ios_sound_name: resolved.iosSoundName,
+    };
+  } catch {
+    return {};
+  }
+}
+
 /** Default push sender — badge = Member App Icon total (admin rows never change it). */
 async function defaultSendPush(row: AdminNotificationRow, sb: SupabaseClient) {
   const domain = await fetchDomainBadgeAuthorityPayload(sb, row.recipient_admin_id, { force: true });
@@ -201,6 +226,7 @@ async function defaultSendPush(row: AdminNotificationRow, sb: SupabaseClient) {
     appIconTotal: domain.projection?.appIconTotal,
   });
   const soundMode = await adminWorkPushSoundMode(sb, row);
+  const sound = await adminWorkPushSoundMeta(sb, row);
   const result = await dispatchPushForUser(
     withPushSoundMode({
       user_id: row.recipient_admin_id,
@@ -216,6 +242,9 @@ async function defaultSendPush(row: AdminNotificationRow, sb: SupabaseClient) {
         category: "admin_notification",
         admin_notification_id: row.id,
         badge_count: memberAppIconTotal,
+        ...sound,
+        // D-Q7: critical 은 필수 알림음 — 알림음 화면 「소리 켜기」 끔(3-1 무음)에서도 소리 유지.
+        ...(row.severity === "critical" ? { [PUSH_SOUND_REQUIRED_META_KEY]: true } : {}),
       },
     }, soundMode),
     // SRV-10 — admin rows live in admin_notifications, never notification_events: no event id is passed

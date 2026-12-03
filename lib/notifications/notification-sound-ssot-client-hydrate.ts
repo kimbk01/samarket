@@ -209,6 +209,7 @@ function runFirstLoad(arm: number, attempt: number): void {
  */
 export function armNotificationSoundSsotFirstLoad(_source: "app_boot" | "session_authenticated"): void {
   if (typeof window === "undefined") return;
+  registerNotificationSoundSsotResumeRefresh();
   clearFirstLoadRetry();
   const arm = ++firstLoadArm;
   runFirstLoad(arm, 0);
@@ -218,4 +219,37 @@ export function armNotificationSoundSsotFirstLoad(_source: "app_boot" | "session
 export function cancelNotificationSoundSsotFirstLoad(): void {
   firstLoadArm += 1;
   clearFirstLoadRetry();
+}
+
+/**
+ * 알림 3단계 3-1 D (2026-12-03) — 앱 실행 중 설정 반영: 앱이 다시 보이면 관리자 알림음 설정을 다시 받는다.
+ * 지금까지는 앱 시작·로그인·첫 터치 때만 받아, 관리자가 바꾼 소리가 앱을 다시 열 때까지 반영되지 않았다.
+ * - 복귀 조정자(`background` 레인 · 로그인 필요) — 같은 복귀 1회, 내 통화 중이면 건너뜀(조정자 계약).
+ * - 5분 이상 숨겨졌을 때만 + 기존 60초 간격 제한·single-flight → 짧은 전환에는 요청 0.
+ * - 받은 설정이 같으면 네이티브 채널 동기화는 서명 비교로 아무것도 하지 않는다.
+ */
+export const NOTIFICATION_SOUND_SSOT_RESUME_MIN_HIDDEN_MS = 5 * 60_000;
+let resumeRefreshRegistered = false;
+
+function registerNotificationSoundSsotResumeRefresh(): void {
+  if (resumeRefreshRegistered || typeof window === "undefined") return;
+  resumeRefreshRegistered = true;
+  void import("@/lib/app-resume/app-resume-coordinator.client")
+    .then((m) =>
+      m.registerAppResumeTask({
+        id: "notification-sound-ssot-resume-refresh",
+        lane: "background",
+        auth: "required",
+        minHiddenMs: NOTIFICATION_SOUND_SSOT_RESUME_MIN_HIDDEN_MS,
+        run: () => ensureNotificationSoundSsotHydratedForClient(),
+      })
+    )
+    .catch(() => {
+      resumeRefreshRegistered = false;
+    });
+}
+
+/** @internal test hook */
+export function isNotificationSoundSsotResumeRefreshRegisteredForTests(): boolean {
+  return resumeRefreshRegistered;
 }

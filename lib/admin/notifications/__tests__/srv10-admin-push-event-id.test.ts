@@ -11,6 +11,9 @@ const dispatchPushForUser = vi.fn(async (_out: unknown, _opts: Record<string, un
 vi.mock("@/lib/push/dispatch/dispatch-push-for-user", () => ({
   dispatchPushForUser: (out: unknown, opts: Record<string, unknown>) => dispatchPushForUser(out, opts),
 }));
+vi.mock("@/lib/notifications/notification-sound-ssot-server-hydrate", () => ({
+  ensureNotificationSoundSsotHydratedForServer: async () => undefined,
+}));
 vi.mock("@/lib/notifications/pipeline/notify-badge-service", () => ({
   fetchDomainBadgeAuthorityPayload: async () => ({ memberAppIconWebTotal: 3, projection: { appIconTotal: 3 } }),
 }));
@@ -152,6 +155,39 @@ describe("D-Q7 — 관리자 업무 푸시 알림음", () => {
       recipientAdminIds: ["admin-a"], kind: "settlement_exception", severity: "critical", title: "t", dedupeKey: "dq7:2", push: true,
     }, { resolveAuthority: async () => SUPER });
     expect("push_sound_mode" in sentMeta()).toBe(false);
+  });
+
+  it("critical → push_sound_required (어드민 「소리 켜기」 끔 무음 예외 · D-Q7) · 일반은 없음", async () => {
+    const { createAdminNotification } = await import("@/lib/admin/notifications/admin-notification-service");
+    await createAdminNotification(prefDb(true) as never, {
+      recipientAdminIds: ["admin-a"], kind: "settlement_exception", severity: "critical", title: "t", dedupeKey: "dq7:4", push: true,
+    }, { resolveAuthority: async () => SUPER });
+    expect(sentMeta().push_sound_required).toBe(true);
+    dispatchPushForUser.mockClear();
+    await createAdminNotification(prefDb(true) as never, {
+      recipientAdminIds: ["admin-a"], kind: "support_customer_replied", title: "t", dedupeKey: "dq7:5", push: true,
+    }, { resolveAuthority: async () => SUPER });
+    expect("push_sound_required" in sentMeta()).toBe(false);
+  });
+
+  it("소리 키 = 관리자 탭 키(업무 알림·신고 접수·충전 요청) — 회원 탭 키로 판정되지 않음", async () => {
+    const { createAdminNotification } = await import("@/lib/admin/notifications/admin-notification-service");
+    const cases: Array<[string | undefined, string]> = [
+      [undefined, "admin_ops_received"],
+      ["support_messages", "admin_ops_received"],
+      ["reports", "admin_report_received"],
+      ["point_charge_requests", "settlement_charge_requested"],
+    ];
+    let n = 10;
+    for (const [table, key] of cases) {
+      dispatchPushForUser.mockClear();
+      await createAdminNotification(prefDb(true) as never, {
+        recipientAdminIds: ["admin-a"], kind: "request_budget_alert", title: "t", dedupeKey: `dq7:${n++}`, push: true,
+        ...(table ? { workRef: { table, id: "00000000-0000-4000-8000-000000000099" } } : {}),
+      }, { resolveAuthority: async () => SUPER });
+      expect(sentMeta().event_key).toBe(key);
+      expect(typeof sentMeta().sound_asset_id).toBe("string");
+    }
   });
 
   it("알림음 켬(또는 설정 없음) → 기본 알림음", async () => {
