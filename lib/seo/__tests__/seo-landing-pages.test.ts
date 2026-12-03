@@ -50,7 +50,6 @@ describe("구글 키워드 안내 화면 (Owner 2026-12-03)", () => {
     expect(seoLandingMessages.en.seo_messenger_title.toLowerCase()).toContain("free video call");
     expect(seoLandingMessages.en.seo_messenger_desc.toLowerCase()).toContain("free calling app");
     expect(seoLandingMessages.en.seo_food_desc.toLowerCase()).toContain("samgyupsal");
-    expect(seoLandingMessages.en.seo_food_desc).toContain("Angeles City");
     expect(seoLandingMessages.en.seo_angeles_title).toContain("Angeles City");
     expect(seoLandingMessages.en.seo_angeles_desc).toContain("Clark, Pampanga");
   });
@@ -159,5 +158,20 @@ describe("검색 대표 주소 dibay.app (도메인 연결 1단계 · Owner 2026
     expect(buildSeoRobots(origin).sitemap).toBe("https://dibay.app/sitemap.xml");
     const map = buildSeoSitemap(origin, { lounge: [{ href: "/community/posts/a", updatedAt: null }], market: [] });
     expect(map.every((e) => e.url.startsWith("https://dibay.app/"))).toBe(true);
+  });
+});
+
+describe("문구 = 운영 사실 (운영 DB 2026-12-03 확인)", () => {
+  it("배달 지역은 실제 배달 매장이 있는 메트로 마닐라만, 앙헬레스·클락·세부 한국식당을 약속하지 않는다", () => {
+    expect(seoLandingMessages.ko.seo_food_point3).toContain("마카티");
+    expect(seoLandingMessages.en.seo_food_point3).toContain("Makati");
+    for (const k of ["seo_food_desc", "seo_food_point1", "seo_food_point2", "seo_food_point3"] as const) {
+      expect(seoLandingMessages.ko[k]).not.toMatch(/앙헬레스|클락|세부/);
+      expect(seoLandingMessages.en[k]).not.toMatch(/Angeles|Clark|Cebu/);
+    }
+  });
+
+  it("오토바이 분류는 없으므로 약속하지 않는다", () => {
+    expect(JSON.stringify(seoLandingMessages).toLowerCase()).not.toContain("motorcycle");
   });
 });
