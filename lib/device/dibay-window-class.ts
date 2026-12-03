@@ -99,8 +99,51 @@ export function measureUsableWindow(input?: DibayUsableWindowInput): DibayUsable
   };
 }
 
+/**
+ * 안전 영역 재기 저장 키 — 값이 바뀔 수 있는 입력만(창 크기·화면 방향·앱이 `<html>` 에 넣는 `--dibay-safe-*`).
+ * 모두 배치를 읽지 않는 값이다(인라인 스타일·창 크기). 화면을 그릴 때마다 시험 상자를 붙이고 `getComputedStyle` 로 재면
+ * 방금 붙은 화면 전체의 스타일을 강제로 즉시 계산했다(실측 2026-12-03 23:59 PHT, 감사 `lounge-entry-full-audit` §6 P4).
+ */
+export function safeAreaProbeCacheKey(): string {
+  if (typeof window === "undefined" || typeof document === "undefined") return "ssr";
+  const rs = document.documentElement.style;
+  const vv = window.visualViewport;
+  return [
+    window.innerWidth,
+    window.innerHeight,
+    vv ? Math.round(vv.height) : "",
+    window.screen?.orientation?.type ?? "",
+    rs.getPropertyValue("--dibay-safe-left"),
+    rs.getPropertyValue("--dibay-safe-right"),
+    rs.getPropertyValue("--dibay-safe-bottom"),
+    rs.getPropertyValue("--dibay-safe-top"),
+  ].join("|");
+}
+
+const safeProbeCache = new Map<string, number>();
+
+/** 같은 키면 저장 값 · 아니면 `measure()` (최근 몇 개만 보관) */
+export function readSafeAreaProbeCached(kind: string, measure: () => number): number {
+  const key = `${kind}|${safeAreaProbeCacheKey()}`;
+  const hit = safeProbeCache.get(key);
+  if (hit != null) return hit;
+  const v = measure();
+  if (safeProbeCache.size >= 16) safeProbeCache.clear();
+  safeProbeCache.set(key, v);
+  return v;
+}
+
+/** 시험 전용 */
+export function resetSafeAreaProbeCacheForTests(): void {
+  safeProbeCache.clear();
+}
+
 export function readCssSafeInlinePx(side: "left" | "right"): number {
   if (typeof document === "undefined") return 0;
+  return readSafeAreaProbeCached(`inline-${side}`, () => measureCssSafeInlinePx(side));
+}
+
+function measureCssSafeInlinePx(side: "left" | "right"): number {
   const property = side === "left" ? "padding-left" : "padding-right";
   const token = side === "left" ? "var(--safe-left)" : "var(--safe-right)";
   const probe = document.createElement("div");

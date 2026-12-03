@@ -29,6 +29,11 @@ export function recordTradeListMetricOnce(metricKey: string, value?: number): vo
   recordAppWidePhaseLastMs(metricKey, Math.round(value ?? performance.now()));
 }
 
+/** 이미 1회 기록한 지표인지 — 값을 재는 비용(배치 읽기)을 다시 치르지 않게 */
+export function isTradeListMetricRecorded(metricKey: string): boolean {
+  return getTradeListPerfState().recorded[metricKey] === true;
+}
+
 export function recordTradeListMetric(metricKey: string, value: number): void {
   recordAppWidePhaseLastMs(metricKey, Math.round(value));
 }

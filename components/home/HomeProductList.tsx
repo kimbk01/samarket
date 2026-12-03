@@ -1,6 +1,6 @@
 "use client";
 
-import { TRADE_FEED_MOBILE_COLUMN_COUNT } from "@/lib/posts/trade-feed-layout-classes";
+import { TRADE_FEED_MOBILE_COLUMN_COUNT, tradeFeedGridColumnsForViewport } from "@/lib/posts/trade-feed-layout-classes";
 import { useTradeListingVisibilityRemoval } from "@/lib/trade/listing-visibility/listing-visibility-client";
 import { planTradeGridFeedAds } from "@/lib/trade/marketplace/plan-trade-grid-feed-ads";
 import { useGridColumnCount } from "@/lib/trade/marketplace/use-grid-column-count";
@@ -53,7 +53,7 @@ import {
   tryTrackFirstMenuListFetchSuccess,
   tryTrackFirstMenuListRender,
 } from "@/lib/runtime/samarket-runtime-debug";
-import { recordTradeListMetricOnce } from "@/lib/runtime/trade-list-entry-debug";
+import { isTradeListMetricRecorded, recordTradeListMetricOnce } from "@/lib/runtime/trade-list-entry-debug";
 import {
   recordTradeListTotalMs,
   sampleTradeMemoryHeapUsedMb,
@@ -958,7 +958,7 @@ export function HomeProductList({
     [tradeHomeAdShuffleEpoch]
   );
   /** F3: 광고 줄은 실제 그리는 순서(남은 샘플·구분 줄·글·끼운 샘플)의 칸 위치로 정한다 — 줄 중간 빈칸 없음 */
-  const tradeHomeGridColumnCount = useGridColumnCount(listMeasureRef, TRADE_FEED_MOBILE_COLUMN_COUNT);
+  const tradeHomeGridColumnCount = useGridColumnCount(listMeasureRef, TRADE_FEED_MOBILE_COLUMN_COUNT, tradeFeedGridColumnsForViewport);
   const tradeHomeListEnded = !(listPagination.hasMore || serverHasMore);
   const tradeHomeAdPlan = useMemo(
     () =>
@@ -1196,17 +1196,25 @@ export function HomeProductList({
     recordTradeListMetricOnce("trade_list_product_list_render_end_ms");
     const root = listMeasureRef.current;
     if (!root) return;
-    const links = Array.from(root.querySelectorAll('a[href^="/post/"]')).filter(
-      (node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement
-    );
-    if (links.length > 0) {
+    recordTradeListMetricOnce("trade_list_first_render_image_component_count", root.querySelectorAll("img").length);
+    /**
+     * 처음 보이는 카드 수 지표 — 1회만, 그리고 다음 프레임에서 잰다. 예전에는 목록이 바뀔 때마다 이 layout effect 안에서 모든 카드
+     * 링크의 `getBoundingClientRect` 를 읽어(지표는 이미 기록됐어도) 방금 붙은 화면의 배치를 강제로 즉시 계산했다(감사 2026-12-03 §6 P4).
+     */
+    if (isTradeListMetricRecorded("trade_list_initial_visible_card_count")) return;
+    const raf = window.requestAnimationFrame(() => {
+      const links = Array.from(root.querySelectorAll('a[href^="/post/"]')).filter(
+        (node): node is HTMLAnchorElement => node instanceof HTMLAnchorElement
+      );
+      if (links.length === 0) return;
+      const viewportH = window.innerHeight;
       const initialVisibleCount = links.filter((node) => {
         const rect = node.getBoundingClientRect();
-        return rect.top < window.innerHeight && rect.bottom > 0;
+        return rect.top < viewportH && rect.bottom > 0;
       }).length;
       recordTradeListMetricOnce("trade_list_initial_visible_card_count", initialVisibleCount);
-    }
-    recordTradeListMetricOnce("trade_list_first_render_image_component_count", root.querySelectorAll("img").length);
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length]);
 
   if (showLoading) {
