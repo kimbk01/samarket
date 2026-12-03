@@ -91,9 +91,15 @@ export function useFitSectionTabPadding(
       });
     }
     let alive = true;
-    void document.fonts?.ready.then(() => {
-      if (alive) apply();
-    });
+    /**
+     * 글꼴이 아직 읽히는 중일 때만 — 이미 읽힌 뒤(앱 안 이동 대부분)에는 `ready` 가 같은 작업 안 마이크로태스크로 바로 돌아
+     * 붙이는 작업 중 강제 계산이 남았다(재감사 2026-12-04). 글꼴이 읽히면 탭 폭이 바뀌어 ResizeObserver 도 알린다.
+     */
+    if (document.fonts && document.fonts.status !== "loaded") {
+      void document.fonts.ready.then(() => {
+        if (alive) apply();
+      });
+    }
     return () => {
       alive = false;
       if (raf != null) window.cancelAnimationFrame(raf);

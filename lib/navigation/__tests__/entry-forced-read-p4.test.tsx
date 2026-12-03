@@ -4,7 +4,7 @@
  * 실기 기록(23:59 PHT): 탭 여백 · 격자 열 수 · 목록 지표 카드 위치 · Next 이동 뒤 스크롤·포커스 · 셸 안전 영역(좌우) · 입력 안전 영역(아래).
  */
 import { readFileSync } from "node:fs";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { act, useRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { useFitSectionTabPadding } from "@/lib/ui/use-fit-section-tab-padding";
@@ -63,8 +63,12 @@ describe("탭 여백 맞추기 — 화면을 붙이는 중에는 재지 않음",
     );
   }
   it("붙이는 작업 안에서 getComputedStyle 없음 · 관찰 첫 알림(배치 뒤)에서 1번 (고치기 전: layout effect 에서 바로)", () => {
-    (Range.prototype as unknown as { getBoundingClientRect: () => DOMRect }).getBoundingClientRect = () =>
-      ({ width: 10 }) as DOMRect;
+    const rangeProto = Range.prototype as unknown as { getBoundingClientRect?: () => DOMRect };
+    const prevRange = rangeProto.getBoundingClientRect;
+    rangeProto.getBoundingClientRect = () => ({ width: 10 }) as DOMRect;
+    onTestFinished(() => {
+      rangeProto.getBoundingClientRect = prevRange;
+    });
     const gcs = vi.spyOn(window, "getComputedStyle");
     root = createRoot(host!);
     act(() => root!.render(<Track />));
@@ -72,6 +76,29 @@ describe("탭 여백 맞추기 — 화면을 붙이는 중에는 재지 않음",
     expect(roInstances.length).toBe(1);
     act(() => roInstances[0]!.cb([]));
     expect(gcs).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("탭 여백 — 글꼴이 이미 읽혔으면 글꼴 준비 대기로 다시 재지 않음 (재감사)", () => {
+  function Track2() {
+    const ref = useRef<HTMLDivElement | null>(null);
+    useFitSectionTabPadding(ref, []);
+    return (
+      <div ref={ref}>
+        <button className="dibay-secondary-tab">a</button>
+      </div>
+    );
+  }
+  it("fonts.status = loaded 이면 ready 를 기다리지 않는다", async () => {
+    const ready = vi.fn(() => Promise.resolve());
+    Object.defineProperty(document, "fonts", { configurable: true, value: { status: "loaded", get ready() { return ready(); } } });
+    const gcs = vi.spyOn(window, "getComputedStyle");
+    root = createRoot(host!);
+    act(() => root!.render(<Track2 />));
+    await Promise.resolve();
+    expect(ready).not.toHaveBeenCalled();
+    expect(gcs).not.toHaveBeenCalled();
+    delete (document as unknown as { fonts?: unknown }).fonts;
   });
 });
 
@@ -91,6 +118,18 @@ describe("격자 열 수 — 첫 값은 화면 폭, 실제 값은 관찰 알림�
     expect(counts[0]).toBe(3);
     expect(gcs).not.toHaveBeenCalled();
   });
+  it("실제 열 수가 화면 폭 값과 같으면 다시 그리지 않는다 (재감사: 폰에서 목록 1번 더 그리던 것)", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false }));
+    vi.spyOn(window, "getComputedStyle").mockReturnValue({ gridTemplateColumns: "170px 170px" } as CSSStyleDeclaration);
+    const counts: number[] = [];
+    root = createRoot(host!);
+    act(() => root!.render(<Grid onCount={(n) => counts.push(n)} />));
+    const rendersBefore = counts.length;
+    act(() => roInstances[roInstances.length - 1]!.cb([]));
+    expect(counts.length).toBe(rendersBefore);
+    expect(counts.at(-1)).toBe(2);
+  });
+
   it("화면 폭 기준점은 상품 격자 클래스와 같다", () => {
     const src = readFileSync("lib/posts/trade-feed-layout-classes.ts", "utf8");
     expect(src).toContain("sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6");
@@ -104,7 +143,7 @@ describe("격자 열 수 — 첫 값은 화면 폭, 실제 값은 관찰 알림�
 });
 
 describe("안전 영역 재기 — 창 크기·방향·앱 값이 그대로면 저장 값", () => {
-  it("같은 조건이면 시험 상자를 다시 재지 않는다 · 앱이 안전 영역 값을 바꾸면 다시 잰다 (고치기 전: 화면 그릴 때마다)", () => {
+  it("같은 조건이면 시험 상자를 다시 재지 않는다 · 앱이 안전 영역 값을 바꾸거나 창 크기가 바뀌면 다시 잰다 (고치기 전: 화면 그릴 때마다)", () => {
     const gcs = vi.spyOn(window, "getComputedStyle");
     readCssSafeInlinePx("left");
     readCssSafeInlinePx("left");
@@ -112,8 +151,14 @@ describe("안전 영역 재기 — 창 크기·방향·앱 값이 그대로면 �
     readCssSafeBottomPx();
     expect(gcs).toHaveBeenCalledTimes(2);
     document.documentElement.style.setProperty("--dibay-safe-left", "24px");
-    readCssSafeInlinePx("left");
-    expect(gcs).toHaveBeenCalledTimes(3);
+    // MutationObserver 알림(마이크로태스크) 뒤
+    return Promise.resolve().then(() => {
+      readCssSafeInlinePx("left");
+      expect(gcs).toHaveBeenCalledTimes(3);
+      window.dispatchEvent(new Event("resize"));
+      readCssSafeBottomPx();
+      expect(gcs).toHaveBeenCalledTimes(4);
+    });
   });
 });
 

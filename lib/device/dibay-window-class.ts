@@ -100,36 +100,37 @@ export function measureUsableWindow(input?: DibayUsableWindowInput): DibayUsable
 }
 
 /**
- * 안전 영역 재기 저장 키 — 값이 바뀔 수 있는 입력만(창 크기·화면 방향·앱이 `<html>` 에 넣는 `--dibay-safe-*`).
- * 모두 배치를 읽지 않는 값이다(인라인 스타일·창 크기). 화면을 그릴 때마다 시험 상자를 붙이고 `getComputedStyle` 로 재면
- * 방금 붙은 화면 전체의 스타일을 강제로 즉시 계산했다(실측 2026-12-03 23:59 PHT, 감사 `lounge-entry-full-audit` §6 P4).
+ * 안전 영역 재기 저장 — 화면을 그릴 때마다 시험 상자를 붙이고 `getComputedStyle` 로 재면 방금 붙은 화면 전체의 스타일을 강제로
+ * 즉시 계산했다(실측 2026-12-03 23:59 PHT, 감사 `lounge-entry-full-audit` §6 P4).
+ * 값이 바뀔 수 있는 때(창 크기·방향 변경, 앱이 `<html>` 인라인 `--dibay-safe-*` 를 바꿈)에 **알림으로** 비운다 —
+ * 키를 만들려고 창 크기(`innerWidth` 등)를 읽으면 Android 에서 그 읽기 자체가 배치를 강제할 수 있어 읽지 않는다(재감사 2026-12-04).
  */
-export function safeAreaProbeCacheKey(): string {
-  if (typeof window === "undefined" || typeof document === "undefined") return "ssr";
-  const rs = document.documentElement.style;
-  const vv = window.visualViewport;
-  return [
-    window.innerWidth,
-    window.innerHeight,
-    vv ? Math.round(vv.height) : "",
-    window.screen?.orientation?.type ?? "",
-    rs.getPropertyValue("--dibay-safe-left"),
-    rs.getPropertyValue("--dibay-safe-right"),
-    rs.getPropertyValue("--dibay-safe-bottom"),
-    rs.getPropertyValue("--dibay-safe-top"),
-  ].join("|");
+const safeProbeCache = new Map<string, number>();
+let safeProbeInvalidationInstalled = false;
+
+function installSafeProbeInvalidation(): void {
+  if (safeProbeInvalidationInstalled || typeof window === "undefined" || typeof document === "undefined") return;
+  safeProbeInvalidationInstalled = true;
+  const clear = () => safeProbeCache.clear();
+  window.addEventListener("resize", clear);
+  window.addEventListener("orientationchange", clear);
+  try {
+    window.screen?.orientation?.addEventListener?.("change", clear);
+  } catch {
+    /* ignore */
+  }
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(clear).observe(document.documentElement, { attributes: true, attributeFilter: ["style"] });
+  }
 }
 
-const safeProbeCache = new Map<string, number>();
-
-/** 같은 키면 저장 값 · 아니면 `measure()` (최근 몇 개만 보관) */
+/** 저장 값이 있으면 그것 · 아니면 `measure()` */
 export function readSafeAreaProbeCached(kind: string, measure: () => number): number {
-  const key = `${kind}|${safeAreaProbeCacheKey()}`;
-  const hit = safeProbeCache.get(key);
+  installSafeProbeInvalidation();
+  const hit = safeProbeCache.get(kind);
   if (hit != null) return hit;
   const v = measure();
-  if (safeProbeCache.size >= 16) safeProbeCache.clear();
-  safeProbeCache.set(key, v);
+  safeProbeCache.set(kind, v);
   return v;
 }
 

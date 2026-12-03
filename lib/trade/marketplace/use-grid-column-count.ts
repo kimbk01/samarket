@@ -35,7 +35,9 @@ export function useGridColumnCount(
     () => fallback
   );
   const [measured, setMeasured] = useState<number | null>(null);
-  const setCount = setMeasured;
+  /** 화면 폭으로 정한 값과 실제 값이 같으면 상태를 바꾸지 않는다 — 폰에서 첫 확인 뒤 목록 전체를 한 번 더 그리지 않게(재감사) */
+  const viewportCountRef = useRef(viewportCount);
+  viewportCountRef.current = viewportCount;
   const observedRef = useRef<HTMLElement | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
 
@@ -48,7 +50,7 @@ export function useGridColumnCount(
     if (!el || typeof window === "undefined") return;
     const measure = () => {
       const n = readGridColumnCount(window.getComputedStyle(el).gridTemplateColumns);
-      if (n) setCount((prev) => (prev === n ? prev : n));
+      if (n) setMeasured((prev) => ((prev ?? viewportCountRef.current) === n ? prev : n));
     };
     /**
      * 처음 재기도 ResizeObserver 첫 알림에서(그 프레임의 배치가 끝난 뒤) — 예전에는 화면을 붙이는 작업 안에서 바로
