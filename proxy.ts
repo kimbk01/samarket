@@ -1,4 +1,9 @@
 import { GUEST_NOT_FOUND_REWRITE_PATH, isGuestNotFoundPath } from "@/lib/routing/app-route-roots";
+import {
+  GUEST_DOCUMENT_REQUEST_HEADER,
+  isGuestDocumentRequest,
+  isGuestListSeedBodyPath,
+} from "@/lib/seo/guest-list-seed-request";
 import { SEO_ROUTE_LANG_HEADER, seoLandingRouteLanguage } from "@/lib/seo/seo-landing-pages";
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient } from "@supabase/ssr";
@@ -77,9 +82,36 @@ function finalizeOwnerDocResponse(res: NextResponse, pathname: string): NextResp
   return preventAuthPageCache(res);
 }
 
+/**
+ * 목록 화면 서버 첫 목록(설계 §2 G1·G2) — 손님 목록 주소의 **문서 요청**이면 서버 화면에 표시 헤더를 넘긴다.
+ * 문서/앱 이동 구분은 `isGuestDocumentRequest`(브라우저 표준 헤더) — 여기서 한 번 판정해 헤더로 넘긴다.
+ * 그 밖의 요청은 지금과 같은 `NextResponse.next()`.
+ */
+function nextWithGuestDocumentFlag(request: NextRequest, pathname: string): NextResponse {
+  if (
+    !isGuestListSeedBodyPath(pathname) ||
+    !isGuestDocumentRequest({
+      accept: request.headers.get("accept"),
+      secFetchDest: request.headers.get("sec-fetch-dest"),
+      cookieNames: request.cookies.getAll().map((c) => c.name),
+    })
+  ) {
+    /** 밖에서 손으로 붙인 표시 헤더는 지운다(재감사) — 대상이 아닌 요청이 서버 시드를 읽지 않게 */
+    if (!request.headers.has(GUEST_DOCUMENT_REQUEST_HEADER)) return NextResponse.next();
+    const stripped = new Headers(request.headers);
+    stripped.delete(GUEST_DOCUMENT_REQUEST_HEADER);
+    return NextResponse.next({ request: { headers: stripped } });
+  }
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(GUEST_DOCUMENT_REQUEST_HEADER, "1");
+  return NextResponse.next({ request: { headers: requestHeaders } });
+}
+
 /** Pass owner pathname into RSC `headers()` (layout skip for order-chat ensure). */
 function nextWithOwnerPathRequest(request: NextRequest, pathname: string): NextResponse {
   const requestHeaders = new Headers(request.headers);
+  /** 회원 경로 — 손님 문서 표시 헤더는 proxy 만 붙인다(밖에서 온 값 제거) */
+  requestHeaders.delete(GUEST_DOCUMENT_REQUEST_HEADER);
   applyOwnerPathRequestHeader(requestHeaders, pathname);
   return NextResponse.next({
     request: {
@@ -241,7 +273,7 @@ export async function proxy(request: NextRequest) {
   }
 
   if (shouldAllowUnauthenticatedHtmlRequest(pathname)) {
-    return preventAuthPageCache(NextResponse.next());
+    return preventAuthPageCache(nextWithGuestDocumentFlag(request, pathname));
   }
 
   /**
@@ -264,7 +296,7 @@ export async function proxy(request: NextRequest) {
       /** 회원 전용 주소에 앱 밖에서 직접 들어옴 — 로그인 화면(닫기 = 홈). 앱 안 입구는 `requireAuthAction`(로그인 창) */
       return respondGuestBlocked(request, "auth_required");
     }
-    return preventAuthPageCache(NextResponse.next());
+    return preventAuthPageCache(nextWithGuestDocumentFlag(request, pathname));
   }
 
   let response = nextWithOwnerPathRequest(request, pathname);

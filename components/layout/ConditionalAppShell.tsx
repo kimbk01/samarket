@@ -94,6 +94,8 @@ import {
   resolveMainSurface,
 } from "@/lib/layout/resolve-main-surface";
 import { isServerRenderedBodyPath } from "@/lib/layout/server-rendered-body-paths";
+import { useGuestDocumentRequest } from "@/components/seo/GuestDocumentRequestProvider";
+import { isGuestListSeedBodyPath } from "@/lib/seo/guest-list-seed-request";
 
 const PhilifeFeedWarmPrefetch = dynamic(
   () => import("@/components/community/PhilifeFeedWarmPrefetch").then((mod) => mod.PhilifeFeedWarmPrefetch),
@@ -199,6 +201,8 @@ export function ConditionalAppShell({
 }) {
   /** C2·C5 — hydration 완료 여부 (서버·hydration 첫 렌더 false) */
   const shellHydrated = useShellHydrated();
+  /** 목록 화면 서버 첫 목록(설계 §2 G2) — 로그인 쿠키 없는 문서 요청이면 라운지 목록도 서버·hydration 첫 렌더부터 본문 */
+  const guestDocument = useGuestDocumentRequest();
   useLayoutEffect(() => {
     document.documentElement.setAttribute(SHELL_HYDRATED_HTML_ATTR, "");
   }, []);
@@ -387,7 +391,8 @@ export function ConditionalAppShell({
        */}
       {/** D1 (Owner 2026-11-11): 하단 탭 허브 화면 보관대 — 허브 재진입 시 다시 그리지 않음 (`HubRetentionStack`) */}
       {/** P1 (2026-11-12): 허용 목록 화면(홈)은 서버·hydration 첫 렌더부터 본문 — `isServerRenderedBodyPath` */}
-      {shellHydrated || isServerRenderedBodyPath(pathname) ? (
+      {/** 손님 문서(로그인 쿠키 없는 문서 요청)의 라운지 목록 — `isGuestListSeedBodyPath` (설계 §2 G2) */}
+      {shellHydrated || isServerRenderedBodyPath(pathname) || (guestDocument && isGuestListSeedBodyPath(pathname)) ? (
         <HubRetentionStack>{children}</HubRetentionStack>
       ) : (
         <MainShellDocumentLoading />
