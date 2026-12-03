@@ -122,8 +122,8 @@ describe("P0-D section badge source map", () => {
       ok("store_reports", 4),
       ok("store_applications", 5),
     ];
-    // global = trade + community; leaves bind their own category
-    expect(sumAdminQueueCountsForMenuKey("global-reports", cats)).toBe(5);
+    // 감사 3단계 DB10: 전체 신고함(신고 행 원장)에는 단위가 다른 합(거래 행 + 커뮤니티 묶음)을 달지 않는다; leaves bind their own category
+    expect(sumAdminQueueCountsForMenuKey("global-reports", cats)).toBe(0);
     expect(sumAdminQueueCountsForMenuKey("reports-posts", cats)).toBe(2);
     expect(sumAdminQueueCountsForMenuKey("community-feed-reports", cats)).toBe(3);
     expect(sumAdminQueueCountsForMenuKey("store-reports-admin", cats)).toBe(4);

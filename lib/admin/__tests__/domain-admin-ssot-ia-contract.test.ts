@@ -54,7 +54,9 @@ describe("domain admin SSOT IA contract (CUT J)", () => {
     expect(findAdminMenuByKey(adminMenu, "delivery-order-chats-messenger")?.path).toBe(
       "/admin/chats?type=store_order"
     );
-    expect(findAdminMenuByKey(adminMenu, "chat-reported")?.path).toBe("/admin/chats/reported");
+    // 감사 3단계 DB7: 배지(메신저 신고)와 같은 거름으로 연다 · 거름 없는 주소도 같은 메뉴로 강조
+    expect(findAdminMenuByKey(adminMenu, "chat-reported")?.path).toBe("/admin/chats/reported?type=messenger");
+    expect(findAdminMenuByKey(adminMenu, "chat-reported")?.matchPaths).toContain("/admin/chats/reported");
   });
 
   it("Delivery owns store reports and real settlements; config stays delivery", () => {

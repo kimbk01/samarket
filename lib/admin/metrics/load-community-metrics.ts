@@ -7,13 +7,14 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAdminActionQueueCounts } from "@/lib/admin/admin-action-queue";
-import { COMMUNITY_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import { adminDomainCountExact } from "@/lib/admin/domain-dashboard/count-exact";
 import { applyCommunityPostStatusOriginFilter } from "@/lib/admin/metrics/admin-metric-filters";
 import { manilaLastNDaysRangeUtc } from "@/lib/admin/metrics/manila-period";
 import { parseCommunityAdminPeriod } from "@/lib/admin/community-admin/community-admin-period";
 import {
   COMMUNITY_METRIC_DEFINITIONS,
+  getCommunityMetricDefinition,
+  isCommunityPromotionLiveNow,
   resolveCommunityDirectMetric,
   resolveCommunityPeriodMetric,
   resolveCommunityQueueMetric,
@@ -21,6 +22,22 @@ import {
   type CommunityMetricValue,
 } from "@/lib/admin/metrics/community-metrics";
 import { supportCommunityScopeOrFilter } from "@/lib/support/support-community-filter";
+import {
+  applyCommunityReportStaleWindow,
+  countCommunityReportGroupsForAdmin,
+  parseCommunityReportStaleFilter,
+  resolveCommunityReportInboxTab,
+} from "@/lib/community-feed/admin-community-reports";
+import { parsePointChargeStatusFilter } from "@/lib/points/admin-point-charge-list-query";
+import { POINT_CHARGE_ADMIN_SCOPE_COMMUNITY } from "@/lib/points/point-charge-admin-scope";
+
+/** 상위노출 노출 중 판정용 행 상한 — 넘으면 확인 불가(잘린 값을 쓰지 않는다) */
+const COMMUNITY_PROMOTION_SCAN_LIMIT = 2000;
+
+/** 지표 링크의 쿼리 — 이동 화면과 같은 파서에 그대로 넣는다 (숫자 = 목록, 감사 3단계) */
+function communityMetricHrefParams(id: string): URLSearchParams {
+  return new URL(getCommunityMetricDefinition(id).href, "http://admin.local").searchParams;
+}
 
 /** RPC 결과 (admin_community_period_stats) — 화면·CSV 가 읽는 구조 */
 export type AdminCommunityPeriodStats = {
@@ -124,7 +141,12 @@ export async function loadCommunityMetrics(
       if (v == null) sectionErrors.push(`${name}:unavailable`);
       return v;
     });
-  const staleIso = new Date(now.getTime() - 24 * 3_600_000).toISOString();
+  // 신고 처리함 `stale=24h` 와 같은 규칙·같은 함수 — 대상 묶음 수 (감사 3단계 DB4)
+  const staleSp = communityMetricHrefParams("community.reports_stale_24h");
+  const staleTab = resolveCommunityReportInboxTab({ status: staleSp.get("status"), pending: staleSp.get("pending") });
+  const staleToIso = applyCommunityReportStaleWindow(null, parseCommunityReportStaleFilter(staleSp.get("stale")), now);
+  // 정보 공유 충전 범위판 목록과 같은 상태 파서 (감사 3단계 DB3)
+  const chargeStatuses = parsePointChargeStatusFilter(communityMetricHrefParams("community.point_charges_pending").get("status"));
   const last7From = manilaLastNDaysRangeUtc(7, now).rangeStartIso;
   const nowIso = now.toISOString();
   // 모임 신규 7일 = 모임 목록 `period=7d` 와 같은 범위 (parseCommunityAdminPeriod 7d · 마닐라)
@@ -170,13 +192,19 @@ export async function loadCommunityMetrics(
           .gte("created_at", last7From)
           .or("status.eq.failed,failed_count.gt.0")
       ),
-      count("reports_stale_24h", () =>
-        sbAny
-          .from("community_reports")
-          .select("id", head)
-          .in("status", [...COMMUNITY_REPORT_ADMIN_ACTIONABLE])
-          .lt("created_at", staleIso)
-      ),
+      // 건수만 (붙이기 조회 없음 · DB 1회) — 화면 total 과 같은 값
+      countCommunityReportGroupsForAdmin({ tab: staleTab, createdToIso: staleToIso })
+        .then((r) => {
+          if (!r.ok) {
+            sectionErrors.push("reports_stale_24h:unavailable");
+            return null;
+          }
+          return r.total;
+        })
+        .catch(() => {
+          sectionErrors.push("reports_stale_24h:error");
+          return null;
+        }) as Promise<number | null>,
       count("posts_active_member", () =>
         applyCommunityPostStatusOriginFilter(sbAny.from("community_posts").select("id", head), {
           status: "active",
@@ -212,9 +240,39 @@ export async function loadCommunityMetrics(
           sectionErrors.push("suspended_authors:error");
           return null;
         }) as Promise<number | null>,
-      count("promotions_running", () =>
-        sbAny.from("point_promotion_orders").select("id", head).eq("domain", "community").eq("order_status", "active")
-      ),
+      // 광고 목록 범위판 `group=promotion&status=live` 와 같은 판정 (원장 투영 규칙 isCommunityPromotionLiveNow · 감사 3단계 DB5)
+      sbAny
+        .from("point_promotion_orders")
+        .select("start_at, end_at, duration_days")
+        .eq("domain", "community")
+        .eq("order_status", "active")
+        .is("deleted_at", null)
+        .limit(COMMUNITY_PROMOTION_SCAN_LIMIT)
+        .then(
+          (r: { data: { start_at?: string | null; end_at?: string | null; duration_days?: number | null }[] | null; error: { message?: string } | null }) => {
+            const rows = Array.isArray(r.data) ? r.data : null;
+            if (r.error || !rows || rows.length >= COMMUNITY_PROMOTION_SCAN_LIMIT) {
+              sectionErrors.push(`promotions_running:${r.error?.message ?? "unavailable"}`);
+              return null;
+            }
+            const nowMs = now.getTime();
+            return rows.filter((row) => isCommunityPromotionLiveNow(row, nowMs)).length;
+          },
+          () => {
+            sectionErrors.push("promotions_running:error");
+            return null;
+          }
+        ) as Promise<number | null>,
+      // 정보 공유 충전 처리 대기 = 범위판 목록(/api/admin/point-charges?scope=community&status=open)과 같은 조건
+      chargeStatuses
+        ? count("point_charges_pending", () =>
+            sbAny
+              .from("point_charge_requests")
+              .select("id", head)
+              .in("request_status", chargeStatuses)
+              .eq("service_domain", POINT_CHARGE_ADMIN_SCOPE_COMMUNITY)
+          )
+        : Promise.resolve(null),
       // 모임 (M5) — 이동 화면(/admin/community/moims*)과 같은 조건
       count("moim_reports_received", () => sbAny.from("moim_reports").select("id", head).eq("status", "received")),
       count("moim_host_requests_pending", () =>
@@ -253,6 +311,7 @@ export async function loadCommunityMetrics(
     restrictionsActive,
     suspendedAuthors,
     promotionsRunning,
+    pointChargesPending,
     moimReportsReceived,
     moimHostRequestsPending,
     moimNew7d,
@@ -272,6 +331,7 @@ export async function loadCommunityMetrics(
     "community.restrictions_active": restrictionsActive,
     "community.suspended_authors": suspendedAuthors,
     "community.promotions_running": promotionsRunning,
+    "community.point_charges_pending": pointChargesPending,
     "community.moim.reports_received": moimReportsReceived,
     "community.moim.host_requests_pending": moimHostRequestsPending,
     "community.moim.new_7d": moimNew7d,

@@ -46,6 +46,25 @@ export function parseTradeReportScope(v: unknown): TradeReportScope {
   return isTradeReportScope(v) ? v : "post";
 }
 
+/** 옛 주소 `targetType` → 탭 (거래 신고 화면 호환) */
+export function tradeReportScopeOfLegacyTargetType(targetType: string | null | undefined): TradeReportScope | null {
+  const t = String(targetType ?? "");
+  if (t === "product" || t === "post") return "post";
+  if (t === "user") return "user";
+  if (t === "chat_room" || t === "chat" || t === "chat_message") return "chat";
+  return null;
+}
+
+/**
+ * 거래 신고 화면이 실제로 여는 탭 — 주소 `scope` 가 있으면 그 탭, 없으면 옛 `targetType`, 둘 다 없으면 「거래글」.
+ * 화면(`TradeReportsPage`)·숫자 계약 시험·대시보드 숫자가 이 함수 하나로 판정한다 (감사 3단계 재감사 — scope 없음 = post).
+ */
+export function resolveTradeReportPageScope(get: (key: string) => string | null): TradeReportScope {
+  const raw = get("scope");
+  if (raw) return parseTradeReportScope(raw);
+  return tradeReportScopeOfLegacyTargetType(get("targetType")) ?? "post";
+}
+
 /** reports 조회에 마켓 범위 조건을 건다 — `scope` 없으면 거래글 + 회원 (마켓 전체). */
 export function applyTradeReportScopeFilter(q: Q, scope?: TradeReportTableScope): Q {
   const types = scope ? TRADE_REPORT_SCOPE_TARGET_TYPES[scope] : TRADE_REPORT_MARKET_TARGET_TYPES;

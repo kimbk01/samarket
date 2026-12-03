@@ -248,6 +248,8 @@ import { GET as supportGET } from "@/app/api/admin/support/cases/route";
 import { GET as communityPostsGET } from "@/app/api/admin/community/engine/posts/route";
 import { GET as businessGET } from "@/app/api/admin/business/ops-list/route";
 import { GET as pointsGET } from "@/app/api/admin/point-charges/route";
+import { chargeListApiUrl, parseChargeStatusFilter, parseChargeTab } from "@/components/admin/ads-console/charges/charges-model";
+import { resolveTradeReportPageScope, TRADE_REPORT_SCOPE_TARGET_TYPES } from "@/lib/admin/trade-admin/trade-report-scope";
 import { GET as financeGET } from "@/app/api/admin/finance-control-plane/route";
 import { GET as ledgerGET } from "@/app/api/admin/store-commission-ledger/route";
 import { GET as adsGET } from "@/app/api/admin/ads-control-plane/route";
@@ -463,12 +465,26 @@ describe("거래 4 — 거래글 목록·거래 신고 API 와 같은 함수", (
   });
 
   it("거래 신고 대기: applyTradeReportTabFilter(open) — /api/admin/trade/reports?tab=open 과 같은 함수", async () => {
-    const { range, sources } = setup();
+    const { db, range, sources } = setup();
     const map = await phase(() => sources.metrics("trade"));
     expect(argsOf(filters.applyTradeReportTabFilter)).toContainEqual(["open"]);
     const sp = hrefParams("trade.reports_open", range);
-    const res = await phase(() => tradeReportsGET(req("/api/admin/trade/reports", { tab: sp.get("tab")!, period: "all", limit: "50", offset: "0" })));
+    // 화면은 scope 를 늘 붙여 부른다 — 링크에 없으면 화면이 정하는 기본 탭(거래글) (감사 3단계 재감사)
+    const scope = resolveTradeReportPageScope((k) => sp.get(k));
+    expect(scope).toBe("post");
+    const targetTypesOf = (from: number) =>
+      db.queries
+        .slice(from)
+        .filter((q) => q.table === "reports")
+        .map((q) => q.calls.find((c) => c[0] === "in" && c[1][0] === "target_type")?.[1][1]);
+    const dashTypes = targetTypesOf(0);
+    const mark = db.queries.length;
+    const res = await phase(() =>
+      tradeReportsGET(req("/api/admin/trade/reports", { tab: sp.get("tab")!, scope, period: "all", limit: "50", offset: "0" }))
+    );
     expect(argsOf(filters.applyTradeReportTabFilter)).toContainEqual([sp.get("tab")]);
+    expect(dashTypes).toEqual([[...TRADE_REPORT_SCOPE_TARGET_TYPES.post]]);
+    expect(targetTypesOf(mark)).toContainEqual([...TRADE_REPORT_SCOPE_TARGET_TYPES.post]);
     expect((await json(res)).total).toBe(map?.get("trade.reports_open")?.value);
     cover("trade.reports_open");
   });
@@ -519,28 +535,30 @@ describe("배달·매장 5", () => {
 });
 
 describe("결제·정산 5", () => {
-  it("포인트 충전 2: 상태별 건수 질의 = 화면 API(counts=1) 질의 · 링크 status 필터", async () => {
+  it("포인트 충전 처리 대기: 처리 대기 user_charges 상태 = 링크(충전 승인 status=open)가 화면 API 에 보내는 상태 (감사 3단계 DB2)", async () => {
     const { db, range, sources } = setup();
-    const map = await phase(() => sources.metrics("points"));
-    const statusCounts = (from: number) =>
-      db.queries
-        .slice(from)
-        .filter((q) => q.table === "point_charge_requests" && q.calls.length === 2 && q.calls[1][0] === "eq")
-        .map((q) => q.calls[1][1][1] as string)
-        .sort();
-    const dash = statusCounts(0);
-    expect(dash.length).toBeGreaterThan(0);
-    for (const id of ["points.waiting_confirm", "points.pending"]) {
-      const sp = hrefParams(id, range);
-      const mark = db.queries.length;
-      const res = await phase(() => pointsGET(req("/api/admin/point-charges", { status: sp.get("status")!, counts: "1" }) as any));
-      expect(statusCounts(mark), id).toEqual(dash);
-      const list = db.queries.slice(mark).find((q) => q.table === "point_charge_requests" && q.calls.some((c) => c[0] === "in"));
-      expect(list?.calls.find((c) => c[0] === "in")?.[1], id).toEqual(["request_status", [sp.get("status")]]);
-      const body = await json(res);
-      expect(body.statusCounts[sp.get("status")!], id).toBe(map?.get(id)?.value);
-    }
-    cover("points.waiting_confirm", "points.pending");
+    const mark = db.queries.length;
+    const cats = await phase(() => sources.queue());
+    const dashQuery = db.queries
+      .slice(mark)
+      .find((q) => q.table === "point_charge_requests" && q.calls.some((c) => c[0] === "in"));
+    const dashStatuses = (dashQuery?.calls.find((c) => c[0] === "in")?.[1] as [string, string[]] | undefined)?.[1];
+    expect(dashStatuses?.length).toBeGreaterThan(0);
+    // 링크 → 충전 승인 화면(포인트 탭) → 화면이 부르는 목록 API 주소 (chargeListApiUrl)
+    const link = new URL(hrefOf("queue.user_charges", range), "http://admin.local");
+    expect(link.pathname).toBe("/admin/advertising/charges");
+    expect(parseChargeTab(link.searchParams.get("charge"))).toBe("point");
+    const apiUrl = new URL(
+      chargeListApiUrl({ tab: "point", status: parseChargeStatusFilter(link.searchParams.get("status")), page: 1, size: 50 }),
+      "http://admin.local"
+    );
+    const listMark = db.queries.length;
+    await phase(() => pointsGET(req("/api/admin/point-charges", Object.fromEntries(apiUrl.searchParams)) as any));
+    const list = db.queries.slice(listMark).find((q) => q.table === "point_charge_requests" && q.calls.some((c) => c[0] === "in"));
+    const listStatuses = (list?.calls.find((c) => c[0] === "in")?.[1] as [string, string[]] | undefined)?.[1];
+    expect([...(listStatuses ?? [])].sort()).toEqual([...(dashStatuses ?? [])].sort());
+    expect(cats?.find((c) => c.key === "user_charges")?.status).toBe("ok");
+    cover("queue.user_charges");
   });
 
   it("오늘 Cash 유입: loadFinanceTodaySummary — 재무 현황 API 와 같은 함수", async () => {

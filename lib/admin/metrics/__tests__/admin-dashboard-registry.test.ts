@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_ACTION_QUEUE_REGISTRY_BY_KEY } from "@/lib/admin/admin-action-queue-registry";
 import { CHAT_METRIC_BY_ID, type ChatMetricId } from "@/lib/admin/metrics/chat-metrics";
 import { COMMUNITY_METRIC_DEFINITIONS } from "@/lib/admin/metrics/community-metrics";
-import { TRADE_METRIC_BY_ID } from "@/lib/admin/metrics/trade-domain-metrics";
 import {
   ADMIN_DASHBOARD_BAND,
   ADMIN_DASHBOARD_METRICS_PER_TAB,
@@ -82,7 +81,6 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
     const community = new Map(COMMUNITY_METRIC_DEFINITIONS.map((d) => [d.id, d]));
     for (const d of ADMIN_METRIC_DEFINITIONS) {
       if (d.source === "community") expect(community.get(d.id)?.href, d.id).toBe(d.href);
-      if (d.source === "trade") expect(TRADE_METRIC_BY_ID.get(d.id)?.href, d.id).toBe(d.href);
       if (d.domain === "chat") {
         const c = CHAT_METRIC_BY_ID.get(d.id as ChatMetricId);
         expect(c, d.id).toBeDefined();
@@ -106,8 +104,13 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
     expect(adminDashboardTabMetricCount("overview")).toBe(ADMIN_DASHBOARD_OVERVIEW_METRIC_COUNT);
     for (const t of ADMIN_DASHBOARD_TABS) {
       // support: 5 — queue.meeting_reports removed with the legacy meeting feature (Owner 2026-11-12); 6th tile = Owner decision
+      // finance: 5 — 감사 3단계 DB2: 포인트 충전 2칸(입금확인대기·대기중)을 목록 기본 거름과 같은 「처리 대기」 1칸으로 합침; 6th tile = Owner decision
       const expected =
-        t.id === "overview" ? ADMIN_DASHBOARD_OVERVIEW_METRIC_COUNT : t.id === "support" ? ADMIN_DASHBOARD_METRICS_PER_TAB - 1 : ADMIN_DASHBOARD_METRICS_PER_TAB;
+        t.id === "overview"
+          ? ADMIN_DASHBOARD_OVERVIEW_METRIC_COUNT
+          : t.id === "support" || t.id === "finance"
+            ? ADMIN_DASHBOARD_METRICS_PER_TAB - 1
+            : ADMIN_DASHBOARD_METRICS_PER_TAB;
       expect(t.metricIds).toHaveLength(expected);
       expect(new Set(t.metricIds).size).toBe(t.metricIds.length);
       for (const id of t.metricIds) expect(ADMIN_METRIC_BY_ID.has(id), `${t.id}:${id}`).toBe(true);
@@ -157,11 +160,14 @@ describe("Admin Metric Registry (설계 v4 §3 · 통합 §2.5)", () => {
     expect(ADMIN_METRIC_BY_ID.get("finance.commission_net")!.unit).toBe("php_minor");
   });
 
-  it("포인트 충전 지표 링크 = 상태 필터", () => {
-    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("points.waiting_confirm")!, HREF)).toBe(
-      "/admin/point-charges?status=waiting_confirm"
-    );
-    expect(resolveAdminMetricHref(ADMIN_METRIC_BY_ID.get("points.pending")!, HREF)).toBe("/admin/point-charges?status=pending");
+  it("포인트 충전 지표 = 처리 대기 user_charges 1칸 · 충전 승인 「처리 대기」로 바로 연다 (감사 3단계 DB2)", () => {
+    expect(ADMIN_METRIC_BY_ID.has("points.waiting_confirm")).toBe(false);
+    expect(ADMIN_METRIC_BY_ID.has("points.pending")).toBe(false);
+    const m = ADMIN_METRIC_BY_ID.get("queue.user_charges")!;
+    expect(m.source).toBe("queue");
+    expect(m.queueCategories).toEqual(["user_charges"]);
+    expect(m.domain).toBe("finance");
+    expect(resolveAdminMetricHref(m, HREF)).toBe("/admin/advertising/charges?charge=point&status=open");
   });
 
   it("요약 띠 = 8칸, 지표는 정의됨, 탭 전환 대상은 실제 탭", () => {

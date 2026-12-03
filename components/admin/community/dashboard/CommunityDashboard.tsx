@@ -244,7 +244,7 @@ export function CommunityDashboard({
         </Section>
         <Section
           title={t("admin_community_dash_recent_reports")}
-          hint={<Link href="/admin/community/reports?tab=pending" className="underline">{t("admin_community_dash_report_inbox")}</Link>}
+          hint={<Link href="/admin/community/reports?status=pending" className="underline">{t("admin_community_dash_report_inbox")}</Link>}
         >
           <RecentList
             empty={t("admin_community_dash_no_recent_reports")}

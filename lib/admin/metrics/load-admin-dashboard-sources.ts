@@ -10,6 +10,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAdminActionQueueCounts, type AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
+import { readThroughAdminBellCountCache } from "@/lib/admin/admin-bell-count-cache";
 import { loadAdminRecentActivityLists } from "@/lib/admin-dashboard/load-admin-recent-activity";
 import {
   loadAdminBusinessListOps,
@@ -71,7 +72,6 @@ import {
   applyProfileFilterOps,
   type ProfileFilterOp,
 } from "@/lib/admin-users/admin-member-list-query";
-import { countPointChargesByStatus } from "@/lib/admin/shared-handlers/admin-point-charges-list";
 import {
   listCommunityReportGroupsForAdmin,
   resolveCommunityReportInboxTab,
@@ -81,7 +81,7 @@ import { parseCommunityAdminPeriod } from "@/lib/admin/community-admin/community
 import { loadFinanceTodaySummary } from "@/lib/finance/today-summary/load-finance-today-summary";
 import { APP_NOTICES_CONTENT_SELECT, isCustomerCenterContentPublishedNow } from "@/lib/notices/customer-center-content";
 import { sumStoreCashOutstandingMinor } from "@/lib/stores/commission/store-commission-contract";
-import { applyTradeReportScopeFilter } from "@/lib/admin/trade-admin/trade-report-scope";
+import { applyTradeReportScopeFilter, resolveTradeReportPageScope } from "@/lib/admin/trade-admin/trade-report-scope";
 import { parseStoreCommissionLedgerQuery } from "@/lib/stores/commission/store-commission-ledger-query";
 import { BUSINESS_CASH_LEDGER_TABLE } from "@/lib/stores/advertising/canonical-business-cash-contract";
 import {
@@ -105,6 +105,8 @@ export type AdminDashboardSourcesInput = {
   /** 선택 기간 (PHT) — 기간 지표 경계 */
   range: AdminDashboardPeriodRange;
   now?: Date;
+  /** 수동 새로고침(`fresh=1`) — 처리 대기는 종 캐시를 건너뛰고 새로 센다 (종 `?fresh=1` 과 같은 동작) */
+  fresh?: boolean;
 };
 
 function mapFrom(entries: Iterable<[string, AdminDashboardMetricEntry]>): AdminDashboardMetricMap {
@@ -318,14 +320,20 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
         if (!parsed.ok) throw new Error(`trade_posts_filter:${parsed.error}`);
         return countTradePosts(sb, parseTradePostTab(sp.get("tab")), parsed.filter, ctx);
       };
-      const reportTabRaw = (hrefParams("trade.reports_open").get("tab") ?? "open").trim();
+      const reportSp = hrefParams("trade.reports_open");
+      const reportTabRaw = (reportSp.get("tab") ?? "open").trim();
+      // 링크가 여는 탭(scope 없음 = 거래글)과 같은 대상만 센다 — 화면과 같은 판정 함수 (감사 3단계 재감사)
+      const reportScope = resolveTradeReportPageScope((k) => reportSp.get(k));
+      if (reportScope === "chat") throw new Error("trade_reports:chat_scope_not_counted_here");
       if (!isTradeReportTab(reportTabRaw)) throw new Error("trade_reports:invalid_tab");
       const reportTab: TradeReportTab = reportTabRaw;
       const [selling, sold, hidden, reportsOpen] = await Promise.all([
         postCount("trade.posts.selling"),
         postCount("trade.posts.sold"),
         postCount("trade.posts.admin_hidden"),
-        adminDomainCountFromClient(sb, "reports", (q) => applyTradeReportScopeFilter(applyTradeReportTabFilter(q, reportTab))),
+        adminDomainCountFromClient(sb, "reports", (q) =>
+          applyTradeReportScopeFilter(applyTradeReportTabFilter(q, reportTab), reportScope)
+        ),
       ]);
       return mapFrom([
         ["trade.posts.selling", { value: selling }],
@@ -337,14 +345,6 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
     async community_reports() {
       // 신고 처리함과 같은 함수 — 같은 대상(target_type+target_id) 묶음 수, 「대기」 탭.
       return mapFrom([["community.report_targets_pending", { value: await communityReportTargetsPending() }]]);
-    },
-    async points() {
-      const c = await countPointChargesByStatus(sb);
-      if (!c) throw new Error("point_charge_requests:count_failed");
-      return mapFrom([
-        ["points.waiting_confirm", { value: c.waiting_confirm }],
-        ["points.pending", { value: c.pending }],
-      ]);
     },
     async orders() {
       // 주문 목록 화면과 같은 RPC·같은 기간(custom PHT 날짜) — 탭 개수(tab_counts)를 그대로 쓴다.
@@ -509,12 +509,25 @@ export function createAdminDashboardSources(input: AdminDashboardSourcesInput): 
 
   return {
     metrics: (key) => loaders[key](),
+    /**
+     * 처리 대기 = 종(/api/admin/admin-bell)과 **같은 캐시**(권한 범위 키 · 메모리 15초 · 공유 30초 버킷)를 거친다 (감사 3단계 DB11).
+     * 예전에는 대시보드 출처 캐시(20초·1분)를 따로 써서 종 숫자와 최대 20초 넘게 어긋날 수 있었다. 같은 칸이면 같은 집계 1몫 →
+     * Supabase 호출은 늘지 않는다(종이 이미 센 값을 재사용하면 오히려 준다). 집계 못 한 칸이 있으면 공유하지 않는다(종과 같은 규칙).
+     */
     queue: async () => {
-      const counts = await loadAdminActionQueueCounts({
-        storesSb: storesSb ?? sb,
-        notesSb: notesSb ?? sb,
-        permissionScope: scope,
-      });
+      const counts = await readThroughAdminBellCountCache(
+        scope,
+        () =>
+          loadAdminActionQueueCounts({
+            storesSb: storesSb ?? sb,
+            notesSb: notesSb ?? sb,
+            permissionScope: scope,
+          }),
+        {
+          fresh: input.fresh === true,
+          shareable: (c) => c.total_complete && c.unavailable.length === 0,
+        }
+      );
       return counts.categories;
     },
     trend,

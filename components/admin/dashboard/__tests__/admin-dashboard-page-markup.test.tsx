@@ -40,7 +40,7 @@ function initial(): AdminDashboardInitialState {
     tabData: {
       finance: {
         metrics: [
-          metric("points.waiting_confirm", 3),
+          metric("queue.user_charges", 3),
           // 이전 값 유지 + 실패 표시 (0 금지)
           metric("finance.commission_outstanding", 12345, { unit: "php_minor", error: "commission:down", stale: true }),
           metric("finance.commission_net", null, { unit: "php_minor", period: "selected", error: "commission:down" }),
@@ -121,13 +121,13 @@ describe("AdminDashboardView markup (설계 v4 §3)", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*data-admin-dashboard-period-option="7d"/);
     expect(html).toMatch(/data-admin-metric-tile="finance.commission_net"[\s\S]*?data-admin-metric-period-chip="1">7 days</);
     expect(html).toMatch(/data-admin-metric-tile="finance.cash_in_today"[\s\S]*?data-admin-metric-period-chip="1">Today</);
-    expect(html).toMatch(/data-admin-metric-tile="points.waiting_confirm"[\s\S]*?data-admin-metric-period-chip="1">Now</);
+    expect(html).toMatch(/data-admin-metric-tile="queue.user_charges"[\s\S]*?data-admin-metric-period-chip="1">Now</);
   });
 
   it("라벨이 보이는 숫자: 지표 칸 라벨 · 요약 띠 보조 지표 라벨(1024에서도 보임)", () => {
     search = "tab=finance";
     const html = renderToStaticMarkup(<AdminDashboardView initial={initial()} />);
-    expect(html).toMatch(/data-admin-metric-tile="points.waiting_confirm"[\s\S]*?>points.waiting_confirm</);
+    expect(html).toMatch(/data-admin-metric-tile="queue.user_charges"[\s\S]*?>queue.user_charges</);
     expect(html).toMatch(/class="block truncate text-\[12px\] leading-4 tabular-nums[^"]*" data-admin-band-secondary=/);
     expect(html).not.toMatch(/hidden truncate[^"]*data-admin-band-secondary/);
   });

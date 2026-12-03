@@ -6,7 +6,9 @@ import {
   type AdminCommunityReportsFilters,
 } from "@/components/admin/community/AdminCommunityReportsPage";
 import {
+  applyCommunityReportStaleWindow,
   listCommunityReportGroupsForAdmin,
+  parseCommunityReportStaleFilter,
   resolveCommunityReportInboxTab,
   type CommunityReportTargetFilter,
 } from "@/lib/community-feed/admin-community-reports";
@@ -43,9 +45,13 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
     communityAdminListPeriodParams({ period: one(sp, "period"), from: one(sp, "from"), to: one(sp, "to") })
   );
 
+  // 대시보드 「24시간 넘은 신고」 링크(`stale=24h`) — 숫자와 같은 규칙(applyCommunityReportStaleWindow · 감사 3단계 DB4)
+  const stale = parseCommunityReportStaleFilter(one(sp, "stale"));
+
   const filters: AdminCommunityReportsFilters = {
     tab,
     type: targetType,
+    stale,
     q: one(sp, "q"),
     targetId: one(sp, "targetId"),
     topicSlug: one(sp, "topicSlug"),
@@ -63,7 +69,7 @@ export default async function AdminCommunityReportsRoute({ searchParams }: { sea
     reporterId: filters.reporterId || undefined,
     authorId: filters.authorId || undefined,
     createdFromIso: period.ok ? period.fromIso : null,
-    createdToIso: period.ok ? period.toIso : null,
+    createdToIso: applyCommunityReportStaleWindow(period.ok ? period.toIso : null, stale),
     limit: pageSize,
     offset: (page - 1) * pageSize,
   }), loadReportInboxScopeCounts(adminPageRouteActor(access.actor))]);

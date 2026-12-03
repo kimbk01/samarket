@@ -6,8 +6,9 @@
  * categories, hrefs, or "is it in the total" anywhere else.
  *
  * Ownership rule (dedupe): every source row belongs to exactly one category.
- *   - `reports` (trade reports, ALL target_type incl. chat_room) → `reports`
- *     (processed at /admin/reports via POST /api/admin/reports/[id]/action).
+ *   - `reports` 중 거래글(product·post) → `reports` (거래 신고 화면 「거래글」 탭 = scope 없음 기본),
+ *     회원(user) → `trade_user_reports` (「회원」 탭 `?scope=user`) — 화면 탭과 1:1 (감사 3단계 재감사).
+ *     채팅 대상 거래 신고(chat_room·chat_message)는 채팅 신고 큐(`/admin/chats/reported`)가 보여 준다.
  *   - `community_messenger_reports` → `messenger_actionable` (/admin/chats/messenger).
  *
  * Total rule: includeInTotal = nextActor === "admin" && active category.
@@ -29,6 +30,7 @@ export type AdminActionQueueCategory =
   | "delivery_ad_ops"
   | "trade_promo_pending"
   | "reports"
+  | "trade_user_reports"
   | "store_reports"
   | "delivery_alerts"
   | "member_inquiry_open"
@@ -151,7 +153,8 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     // 목록 조회 API(business-cash-charges GET) = business 그대로. 처리(승인·반려)는 finance — 화면 버튼이 판정(어드민 감사 2단계 PM1)
     requiredPermission: "business",
     listHref: DELIVERY_AD_ADMIN_ROUTES.cashCharges,
-    sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
+    // 감사 3단계 DB8: 숫자는 목록 메뉴(충전 승인)에만 — 재무 현황(/admin/finance)은 목록이 아니다
+    sidebarMenuKeys: ["ads-authority-charge-inquiry"],
     titleKey: "admin_queue_cash_charges_title",
     domainKey: "admin_queue_cash_charges_domain",
     ctaKey: "admin_queue_cash_charges_cta",
@@ -166,9 +169,11 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "RT_REQUIRED",
     soundEligible: true,
     requiredPermission: "point",
-    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳 (옛 주소는 상태 거름을 지켜 넘김)
-    listHref: "/admin/point-charges?status=open",
-    sidebarMenuKeys: ["store-finance-admin", "ads-authority-charge-inquiry"],
+    // 광고 설계 v4 7-18 (2026-12-01): 포인트 충전 처리 = 광고·배너 › 충전 승인 한 곳.
+    // 감사 3단계 DB2: 옛 주소(/admin/point-charges)는 `status=open` 을 버리므로 충전 승인 「처리 대기」(pending·waiting_confirm·on_hold)로 바로 연다
+    listHref: "/admin/advertising/charges?charge=point&status=open",
+    // 감사 3단계 DB8: 숫자는 목록 메뉴(충전 승인)에만
+    sidebarMenuKeys: ["ads-authority-charge-inquiry"],
     titleKey: "admin_queue_user_charges_title",
     domainKey: "admin_queue_user_charges_domain",
     ctaKey: "admin_queue_user_charges_cta",
@@ -200,10 +205,29 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     soundEligible: true,
     requiredPermission: "reports",
     listHref: "/admin/reports?domain=trade",
-    sidebarMenuKeys: ["global-reports", "reports-posts"],
+    // 감사 3단계 DB10: 전체 신고함(/admin/reports)은 신고 행 원장 — 거래 신고 행 + 커뮤니티 묶음을 섞은 숫자를 달지 않는다
+    sidebarMenuKeys: ["reports-posts"],
     titleKey: "admin_queue_reports_title",
     domainKey: "admin_queue_reports_domain",
     ctaKey: "admin_queue_reports_cta",
+    group: "reports",
+  },
+  {
+    // 감사 3단계 재감사: 거래 회원 신고 = 거래 신고 화면 「회원」 탭 (reports 칸은 거래글 탭만 센다)
+    key: "trade_user_reports",
+    sources: ["reports"],
+    nextActor: "admin",
+    lifecycle: "active",
+    priority: "P1_ACTION_REQUIRED",
+    rt: "RT_REQUIRED",
+    soundEligible: true,
+    requiredPermission: "reports",
+    listHref: "/admin/trade/reports?scope=user",
+    // 「회원」 탭으로 여는 메뉴가 없다 (거래 신고 메뉴 = 거래글 탭) → 배지 없음
+    sidebarMenuKeys: [],
+    titleKey: "admin_queue_trade_user_reports_title",
+    domainKey: "admin_queue_trade_user_reports_domain",
+    ctaKey: "admin_queue_trade_user_reports_cta",
     group: "reports",
   },
   {
@@ -216,7 +240,8 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     soundEligible: true,
     requiredPermission: "reports",
     listHref: "/admin/community/reports?status=pending",
-    sidebarMenuKeys: ["global-reports", "community-feed-reports"],
+    // 감사 3단계 DB10: 전체 신고함 배지 제외 (단위가 다른 숫자를 더하지 않는다)
+    sidebarMenuKeys: ["community-feed-reports"],
     titleKey: "admin_queue_community_reports_title",
     domainKey: "admin_queue_community_reports_domain",
     ctaKey: "admin_queue_community_reports_cta",
@@ -298,8 +323,10 @@ export const ADMIN_ACTION_QUEUE_REGISTRY: readonly AdminActionQueueCategoryDef[]
     rt: "POLL_SUFFICIENT",
     soundEligible: false,
     requiredPermission: null,
-    listHref: "/admin/advertising/boosts?domain=trade&status=pending",
-    sidebarMenuKeys: ["ads-console-all"],
+    // 감사 3단계 DB6: 옛 주소(boosts)를 거치지 않고 전체 광고 · 상위노출 · 마켓 · 승인 대기로 바로 연다
+    listHref: "/admin/advertising/ads?group=promotion&domain=trade&status=pending",
+    // 감사 3단계 DB8: 이 거름 목록을 여는 메뉴가 없다 (전체 광고 메뉴 = 모든 광고 · 승인 대기 메뉴 = 상위노출 제외) → 배지 없음
+    sidebarMenuKeys: [],
     titleKey: "admin_queue_trade_promo_pending_title",
     domainKey: "admin_queue_trade_promo_pending_domain",
     ctaKey: "admin_queue_trade_promo_pending_cta",

@@ -1129,7 +1129,15 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         children: [
           // 거래 방 신고만 보는 `?domain=trade` 는 마켓 › 거래 신고 「거래 채팅」 탭 (마켓 v2 R-2)
-          { key: "chat-reported", title: "", path: "/admin/chats/reported", status: "done" },
+          // 감사 3단계 DB7: 배지 = 메신저 신고(처리 대기 messenger_actionable) → 메뉴도 메신저 신고 거름으로 연다 (listHref 와 같은 주소).
+          // 거름 없는 주소·다른 거름도 같은 메뉴로 강조.
+          {
+            key: "chat-reported",
+            title: "",
+            path: "/admin/chats/reported?type=messenger",
+            matchPaths: ["/admin/chats/reported"],
+            status: "done",
+          },
           { key: "chat-restrictions", title: "", path: "/admin/chats/restrictions", status: "done" },
         ],
       },
@@ -1273,7 +1281,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "finance-withdrawals",
             title: "",
-            path: "/admin/finance/withdrawals",
+            // 감사 3단계 DB9: 배지 = 출금 요청(REQUESTED) → 메뉴도 같은 상태 거름으로 연다 (목록 기본은 전체, 「전체」 선택 유지)
+            path: "/admin/finance/withdrawals?status=REQUESTED",
+            matchPaths: ["/admin/finance/withdrawals"],
             status: "done",
           },
           {

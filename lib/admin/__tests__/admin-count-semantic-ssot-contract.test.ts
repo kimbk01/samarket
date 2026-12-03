@@ -27,7 +27,8 @@ describe("Admin count semantic SSOT contract", () => {
     ] as const;
     // Regression: Trade leaf must not use Feed count (and vice versa)
     // 광고 어드민 통합 (2026-12-01): 거래 프로모 = 전체 광고, 피드 신청 = 승인 대기 (각자 자기 수만)
-    expect(sumAdminQueueCountsForMenuKey("ads-console-all", cats)).toBe(3);
+    // 감사 3단계 DB8: 전체 광고 메뉴는 모든 광고 목록이라 거래 프로모 승인 대기 배지를 달지 않는다 (그 거름 목록을 여는 메뉴 없음)
+    expect(sumAdminQueueCountsForMenuKey("ads-console-all", cats)).toBe(0);
     expect(sumAdminQueueCountsForMenuKey("ads-console-approvals", cats)).toBe(5);
   });
 

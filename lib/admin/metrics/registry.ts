@@ -77,7 +77,6 @@ export type AdminMetricDomain =
  * queue = 처리 대기 레지스트리 · community/trade = 도메인 지표 로더 ·
  * orders = 주문 목록 RPC `admin_store_order_ops_page`(탭 개수) · stores = 매장 운영 목록 KPI ·
  * community_reports = 커뮤니티 신고 처리함 묶음 수(`listCommunityReportGroupsForAdmin`) ·
- * points = 포인트 충전 상태별 건수(`countPointChargesByStatus`) ·
  * commission = 수수료 원장(「미납 관리」·기간 요약) · finance_today = 재무 오늘 요약 ·
  * ads = 광고 워크스페이스 요약(`computeAdsWorkspaceSummaryCounts`) ·
  * notifications = 알림 발송 캠페인 목록 건수(`countAdminNotificationCampaigns` — 알림 발송 화면 `listAdminNotificationCampaigns` 와 같은 질의·거르기의 건수만) ·
@@ -91,7 +90,6 @@ export type AdminMetricSourceKey =
   | "orders"
   | "stores"
   | "community_reports"
-  | "points"
   | "commission"
   | "finance_today"
   | "ads"
@@ -382,7 +380,7 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
     href: "/admin/community/reports?status=pending",
   },
 
-  // ── 거래 (trade-domain-metrics.ts 같은 id) ──
+  // ── 거래 (값 = 거래 목록 화면과 같은 함수 · load-admin-dashboard-sources `trade`) ──
   {
     id: "trade.posts.selling",
     labelKo: "판매중 거래글",
@@ -425,11 +423,12 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   },
   {
     id: "trade.reports_open",
-    labelKo: "거래 신고 대기",
-    labelEn: "Trade reports open",
+    labelKo: "거래글 신고 대기",
+    labelEn: "Listing reports open",
     domain: "trade",
     source: "trade",
-    sourceDetail: "applyTradeReportTabFilter(open) = /api/admin/trade/reports?tab=open total",
+    sourceDetail:
+      "applyTradeReportTabFilter(open) + applyTradeReportScopeFilter(resolveTradeReportPageScope(link) = post) = trade report screen opened by the link (Listings tab) total",
     periodBasis: "pht",
     period: "now",
     unit: "count",
@@ -503,29 +502,13 @@ export const ADMIN_METRIC_DEFINITIONS: readonly AdminMetricDefinition[] = [
   },
 
   // ── 결제·정산 ──
+  // 감사 3단계 DB2: 예전 「입금확인대기」·「대기중」 2칸은 옛 주소가 상태를 버려 충전 승인 「처리 대기」(세 상태 합)로 열렸다 →
+  // 목록 기본 거름과 같은 처리 대기 1칸 = 처리 대기 레지스트리 user_charges (pending·waiting_confirm·on_hold · 종과 같은 값)
   {
-    id: "points.waiting_confirm",
-    labelKo: "포인트 충전 · 입금확인대기",
-    labelEn: "Point top-ups · awaiting deposit",
+    ...queueMetric("user_charges", "admin_metric_queue_point_charges_open"),
     domain: "finance",
-    source: "points",
-    sourceDetail: "countPointChargesByStatus.waiting_confirm = point top-up screen \"Awaiting deposit check\" card · status filter total",
-    periodBasis: "pht",
-    period: "now",
-    unit: "count",
-    href: "/admin/point-charges?status=waiting_confirm",
-  },
-  {
-    id: "points.pending",
-    labelKo: "포인트 충전 · 대기중",
-    labelEn: "Point top-ups · pending",
-    domain: "finance",
-    source: "points",
-    sourceDetail: "countPointChargesByStatus.pending = point top-up screen \"Pending\" card · status filter total",
-    periodBasis: "pht",
-    period: "now",
-    unit: "count",
-    href: "/admin/point-charges?status=pending",
+    sourceDetail:
+      "admin_action_queue.user_charges (point_charge_requests pending|waiting_confirm|on_hold) = /api/admin/point-charges?status=open total (charges screen default Pending filter)",
   },
   {
     id: "finance.cash_in_today",
@@ -1000,6 +983,10 @@ export function adminDashboardTabMetricCount(id: AdminDashboardTabId): number {
   return id === "overview" ? ADMIN_DASHBOARD_OVERVIEW_METRIC_COUNT : ADMIN_DASHBOARD_METRICS_PER_TAB;
 }
 
+/** 거래 상위노출 승인 대기 목록 = 처리 대기 trade_promo_pending 주소 하나 (감사 3단계 DB6) */
+const TRADE_PROMO_PENDING_HREF =
+  getAdminActionQueueCategoryDef("trade_promo_pending").listHref ?? "/admin/advertising/ads?group=promotion&domain=trade&status=pending";
+
 export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
   {
     id: "overview",
@@ -1070,14 +1057,15 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     trend: "reports_daily",
     shortcuts: [
       { id: "trade_reports", labelKo: "거래 신고", labelEn: "Trade reports", href: "/admin/trade/reports?tab=open" },
-      { id: "community_reports", labelKo: "커뮤니티 신고", labelEn: "Community reports", href: "/admin/community/reports?tab=pending" },
+      { id: "community_reports", labelKo: "커뮤니티 신고", labelEn: "Community reports", href: "/admin/community/reports?status=pending" },
       { id: "posts", labelKo: "거래글", labelEn: "Trade posts", href: "/admin/posts-management" },
       { id: "community_posts", labelKo: "커뮤니티 글", labelEn: "Community posts", href: "/admin/community/posts" },
-      { id: "promo", labelKo: "거래 상위노출 심사", labelEn: "Trade promotions", href: "/admin/trade/promotions?tab=pending_review" },
+      // 감사 3단계 DB6: 옛 주소가 `tab` 을 버렸다 → 처리 대기 trade_promo_pending 과 같은 목록 주소
+      { id: "promo", labelKo: "거래 상위노출 심사", labelEn: "Trade promotions", href: TRADE_PROMO_PENDING_HREF },
     ],
     pending: {
       kind: "categories",
-      categories: ["reports", "community_reports", "trade_promo_pending"],
+      categories: ["reports", "trade_user_reports", "community_reports", "trade_promo_pending"],
     },
   },
   {
@@ -1141,8 +1129,7 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     shortKo: "결제",
     shortEn: "Pay",
     metricIds: [
-      "points.waiting_confirm",
-      "points.pending",
+      "queue.user_charges",
       "finance.cash_in_today",
       "finance.commission_outstanding",
       "finance.commission_net",

@@ -28,8 +28,12 @@ function fakeSb(results: Record<string, Result>, calls: { table: string; ops: st
           return builder;
         };
       }
-      builder.then = (resolve: (r: Result) => unknown) =>
-        resolve(results[table] ?? { count: 0, data: [], error: null });
+      builder.then = (resolve: (r: Result) => unknown) => {
+        // 거래 회원 신고(target_type user)는 `reports:user` 결과 (감사 3단계 재감사 — 거래글·회원 칸 분리)
+        const userReports = table === "reports" && rec.ops.some((o) => o.includes('"target_type",["user"]'));
+        const key = userReports ? "reports:user" : table;
+        return resolve(results[key] ?? { count: 0, data: [], error: null });
+      };
       return builder;
     },
     /** 처리 대기 RPC 는 없는 것으로(→ 표별 조회) · 표별 조회 안의 광고 원장 함수만 `rpc:<이름>` 결과. */
@@ -58,6 +62,7 @@ const PROD_SNAPSHOT: Record<string, Result> = {
     error: null,
   },
   reports: { count: 2, error: null },
+  "reports:user": { count: 0, error: null },
   community_messenger_reports: { count: 0, error: null },
   store_inquiries: { count: 4, error: null },
   feed_ad_requests: { data: [], error: null },
@@ -88,8 +93,13 @@ describe("Admin Action Queue registry contract", () => {
       .filter((c) => c.inTotal && c.status === "ok")
       .reduce((n, c) => n + (c.count ?? 0), 0);
     expect(sum).toBe(r.total);
-    // trade `reports` is queried exactly once (ownership: chat_room belongs to `reports`)
-    expect(calls.filter((c) => c.table === "reports")).toHaveLength(1);
+    // 감사 3단계 재감사: `reports` 는 화면 탭과 1:1 로 2번 — 거래글(product·post)·회원(user). 겹치는 대상 없음, 채팅 대상은 세지 않는다
+    const reportQueries = calls.filter((c) => c.table === "reports");
+    expect(reportQueries).toHaveLength(2);
+    expect(reportQueries.map((c) => c.ops.find((o) => o.includes('"target_type"')))).toEqual([
+      'in:["target_type",["product","post"]]',
+      'in:["target_type",["user"]]',
+    ]);
     expect(r.store_inquiry_open).toBe(4);
     expect(r.categories.find((c) => c.key === "store_inquiry_open")?.inTotal).toBe(false);
   });
@@ -180,7 +190,8 @@ describe("Admin Action Queue registry contract", () => {
       { key: "user_charges", count: 3, status: "ok", inTotal: true, nextActor: "admin", listHref: "/b" },
       { key: "settlements_actionable", count: null, status: "unavailable", inTotal: true, nextActor: "admin", listHref: "/c" },
     ] as const;
-    expect(sumAdminQueueCountsForMenuKey("store-finance-admin", cats)).toBe(5);
+    // 감사 3단계 DB8: 재무 현황(/admin/finance)은 목록이 아니라 충전 배지를 달지 않는다
+    expect(sumAdminQueueCountsForMenuKey("store-finance-admin", cats)).toBe(0);
     // 광고 설계 v4 7-18 (2026-12-01): Cash·Point 충전 승인 = 광고·배너 › 충전 승인 한 메뉴 (옛 「포인트 충전」 메뉴 없음)
     expect(sumAdminQueueCountsForMenuKey("ads-authority-charge-inquiry", cats)).toBe(5);
     expect(sumAdminQueueCountsForMenuKey("points-charge", cats)).toBe(0);

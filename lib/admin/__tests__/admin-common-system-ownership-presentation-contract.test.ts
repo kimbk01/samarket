@@ -85,7 +85,8 @@ describe("Admin COMMON/SYSTEM ownership presentation contract", () => {
     const registry = read("lib/admin/admin-action-queue-registry.ts");
     // 감사 2026-11-24: 리다이렉트 없이 확인중 보기로 직접 (피드 = 신청 원장 · 거래 프로모 = 부스트)
     expect(registry).toMatch(/key: "feed_ad_requests"[\s\S]*?listHref: "\/admin\/advertising\/applications\?kind=feed_member&status=pending"/);
-    expect(registry).toMatch(/key: "trade_promo_pending"[\s\S]*?listHref: "\/admin\/advertising\/boosts\?domain=trade&status=pending"/);
+    // 감사 3단계 DB6: 거래 프로모 = 전체 광고 · 상위노출 · 마켓 · 승인 대기 (옛 boosts 주소 거치지 않음)
+    expect(registry).toMatch(/key: "trade_promo_pending"[\s\S]*?listHref: "\/admin\/advertising\/ads\?group=promotion&domain=trade&status=pending"/);
   });
 
   it("ko/en catalogs define Slice 6 ownership keys", () => {

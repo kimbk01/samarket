@@ -17,7 +17,7 @@ function legacyClient(counts: Record<string, number>, calls: string[]) {
       calls.push(table);
       return Promise.resolve({ count: counts[table] ?? 0, error: null, data: [] });
     };
-    for (const m of ["select", "eq", "in", "or", "gte", "limit", "is", "neq"]) {
+    for (const m of ["select", "eq", "in", "or", "gte", "limit", "is", "neq", "not"]) {
       c[m] = () => c;
     }
     (c as { then: unknown }).then = (res: (v: unknown) => unknown, rej: (e: unknown) => unknown) => done().then(res, rej);
@@ -35,7 +35,7 @@ describe("admin action queue counts via RPC", () => {
         feed_ad_rows: [], trade_promo_pending: 0, store_inquiry_open: 0, support_actionable: 1,
         community_reports: 0, store_applications: 4, delivery_ad_ops: 3, meeting_reports: 9, orders_attention: 5,
         settlements_actionable: 0, coin_withdrawals: 0, platform_popup_pending: 0, partner_pending: 0,
-        messenger_actionable: null, event_owner_requests: 2,
+        messenger_actionable: null, event_owner_requests: 2, trade_user_reports: 1,
       },
       error: null,
     }));
@@ -47,6 +47,10 @@ describe("admin action queue counts via RPC", () => {
     expect(byKey.cash_charges).toMatchObject({ status: "ok", count: 2 });
     expect(byKey.orders_attention).toMatchObject({ status: "ok", count: 5 });
     expect(byKey.reports).toMatchObject({ status: "ok", count: 3 });
+    // 감사 3단계 재감사: 거래 회원 신고 = 같은 RPC 의 새 칸 · 옛 종 형태 거래 신고 = 거래글 + 회원 (합계가 줄지 않게)
+    expect(byKey.trade_user_reports).toMatchObject({ status: "ok", count: 1 });
+    expect(r.by_category.trade_reports).toBe(4);
+    expect(r.by_category.global_reports).toBe(4);
     expect(byKey.messenger_actionable).toMatchObject({ status: "unavailable", count: null });
     // 감사 v3 6-1: 사장님 이벤트 신청은 같은 RPC 1회의 새 칸 (호출 수 그대로)
     expect(byKey.event_owner_requests).toMatchObject({ status: "ok", count: 2 });
@@ -54,6 +58,27 @@ describe("admin action queue counts via RPC", () => {
     // meeting_reports still returned by the DB function is ignored
     expect(byKey).not.toHaveProperty("meeting_reports");
     expect(r.by_category).not.toHaveProperty("meeting_reports");
+  });
+
+  it("예전 DB 함수(trade_user_reports 키 없음) → 거래글·회원 신고 2칸만 표별 조회로 다시 센다", async () => {
+    const calls: string[] = [];
+    const rpc = vi.fn(async () => ({
+      data: {
+        store_charges: 0, cash_charges: 0, user_charges: 0, reports: 9, store_reports: 0, delivery_alerts: 0,
+        feed_ad_rows: [], trade_promo_pending: 0, store_inquiry_open: 0, support_actionable: 0,
+        community_reports: 0, store_applications: 0, delivery_ad_ops: 0, orders_attention: 0,
+        settlements_actionable: 0, coin_withdrawals: 0, platform_popup_pending: 0, partner_pending: 0,
+        messenger_actionable: 0, event_owner_requests: 0,
+      },
+      error: null,
+    }));
+    const sb = { ...legacyClient({ reports: 2 }, calls), rpc } as unknown as SupabaseClient<any>;
+    const r = await loadAdminActionQueueCounts({ storesSb: sb, notesSb: sb });
+    expect(calls).toEqual(["reports", "reports"]);
+    const byKey = Object.fromEntries(r.categories.map((c) => [c.key, c]));
+    // 예전 함수의 reports(9, 회원 포함)는 쓰지 않는다
+    expect(byKey.reports).toMatchObject({ status: "ok", count: 2 });
+    expect(byKey.trade_user_reports).toMatchObject({ status: "ok", count: 2 });
   });
 
   it("RPC 실패 → 기존 표별 조회", async () => {

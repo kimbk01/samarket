@@ -52,8 +52,11 @@ export type CommunityMetricDefinition = {
  * 화면은 이 키를 읽어 같은 조건으로 목록을 보여야 한다 (테스트로 지표 href ⊂ 이 계약을 고정).
  */
 export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Record<string, readonly string[] | null>>>> = {
+  // 신고 처리함 탭 = `status` (resolveCommunityReportInboxTab — 옛 open·pending=1 포함). 예전 표의 `tab` 은 화면이 읽지 않았다 (감사 3단계).
+  // `stale=24h` = 처리 대기 신고 중 가장 오래된 것이 24시간 넘은 대상만 (applyCommunityReportStaleWindow · 감사 3단계 DB4)
   "/admin/community/reports": {
-    tab: ["pending", "reviewing", "resolved", "dismissed", "all"],
+    status: ["pending", "open", "reviewing", "resolved", "dismissed", "all"],
+    pending: ["1", "true"],
     stale: ["24h"],
     type: ["post", "comment", "user"],
     reportId: null,
@@ -61,7 +64,8 @@ export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Reco
     from: null,
     to: null,
   },
-  "/admin/community/point-charges": { status: ["pending", "approved", "rejected", "all"] },
+  // 충전 승인 범위판 상태 거름 = 처리 대기(open = pending·waiting_confirm·on_hold) · 승인 · 반려 · 보류 (AdsConsoleChargesView · 감사 3단계 DB3)
+  "/admin/community/point-charges": { status: ["open", "approved", "rejected", "on_hold"] },
   "/admin/community/support": { status: ["waiting", "all"], type: ["appeal"] },
   "/admin/community/appeals": { tab: ["pending", "accepted", "rejected", "all"], caseId: null, period: null, from: null, to: null },
   "/admin/community/external-import": { tab: ["jobs", "inbox", "sources", "rules"], status: ["failed"] },
@@ -75,7 +79,9 @@ export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Reco
   "/admin/community/comments": { tab: ["active", "hidden", "deleted"], commentId: null, period: null, from: null, to: null },
   "/admin/community/restrictions": { tab: ["active", "expired", "revoked"], sanctionId: null },
   "/admin/community/members": { account: ["suspended", "active"], restricted: ["1"], q: null, sort: null },
-  "/admin/community/promotions": { tab: ["active", "paused", "ended", "rejected"] },
+  // 광고 목록 범위판(정보 공유 고정 · AdsConsoleListPage lockedDomain) — 상위노출 종류 · 광고 상태 (감사 3단계 DB5).
+  // 옛 `/admin/community/promotions?tab=` 는 이 화면으로 넘기며 `tab` 을 버린다 — 지표는 이 주소로 바로 연다.
+  "/admin/community/ads": { group: ["promotion"], status: ["live", "scheduled", "pending", "paused", "ended", "rejected"] },
   "/admin/community/stats": { period: ["today", "7d", "30d", "custom"], from: null, to: null },
   "/admin/community/audit": { period: null, from: null, to: null, targetType: null, actor: null },
   "/admin/community/points": { period: null, from: null, to: null, type: null, userId: null },
@@ -158,13 +164,16 @@ const STATS = "/admin/community/stats";
 
 export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] = [
   // ── D-2 처리 대기 (현재 시점) ───────────────────────────────────────────
-  queueMetric("community.reports_pending", "admin_community_metric_reports_pending", "community_reports", "moderation", "/admin/community/reports?tab=pending"),
-  queueMetric(
+  queueMetric("community.reports_pending", "admin_community_metric_reports_pending", "community_reports", "moderation", "/admin/community/reports?status=pending"),
+  // 감사 3단계 DB3: 처리 대기 user_charges 는 모든 서비스의 충전이라 정보 공유 범위판 목록(service_domain=community)과 달랐다 →
+  // 목록과 같은 조건(정보 공유 충전 · 처리 대기 open)으로 직접 센다
+  direct(
     "community.point_charges_pending",
     "admin_community_metric_point_charges_pending",
-    "user_charges",
+    "action",
     "points",
-    "/admin/community/point-charges?status=pending"
+    "/admin/community/point-charges?status=open",
+    "point_charge_requests service_domain=community, request_status ∈ parsePointChargeStatusFilter(open) = /api/admin/point-charges?scope=community&status=open total"
   ),
   direct(
     "community.support_waiting",
@@ -214,8 +223,8 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
     "admin_community_metric_reports_stale_24h",
     "risk",
     "moderation",
-    "/admin/community/reports?tab=pending&stale=24h",
-    "community_reports open|reviewing, created_at < now-24h"
+    "/admin/community/reports?status=pending&stale=24h",
+    "listCommunityReportGroupsForAdmin(tab=pending, applyCommunityReportStaleWindow(24h)).counts.pending = report inbox pending tab with stale=24h — unit: target group whose oldest open report is older than 24h"
   ),
 
   // ── D-3 현재 상태 ───────────────────────────────────────────────────────
@@ -290,8 +299,8 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
     "admin_community_metric_promotions_running",
     "state",
     "promotion",
-    "/admin/community/promotions?tab=active",
-    "point_promotion_orders domain=community, order_status=active"
+    "/admin/community/ads?group=promotion&status=live",
+    "point_promotion_orders domain=community, order_status=active, not deleted, isCommunityPromotionLiveNow (same projection as ads ledger status_tab=live) = community ad list group=promotion status=live"
   ),
 
   // ── D-4 기간 통계 (선택 기간 · 마닐라) ─────────────────────────────────────
@@ -441,6 +450,32 @@ export function resolveCommunityPeriodMetric(
 ): CommunityMetricValue {
   const value = def.source.kind === "period_stats" && stats ? readCommunityStatsPath(stats, def.source.path) : null;
   return base(def, value, communityPeriodMetricHref(def.href, range), isCommunityMetricForbidden(def, scope));
+}
+
+/** 원장 날짜 칸의 비어 있음 표시값(2000-01-01 이전) — 광고 원장 함수와 같은 경계 */
+const LEDGER_DATE_FLOOR_MS = Date.parse("2000-01-01T00:00:00Z");
+
+/**
+ * 상위노출 주문(order_status=active · 삭제 안 됨) 한 건이 광고 목록에서 「노출 중(live)」인지 — 광고 원장 함수
+ * `admin_ads_ledger_rows` 의 상위노출 투영(`admin_ads_project_ops(order_status, s, e, true, now)`)과 같은 규칙:
+ * s = start_at(2000-01-01 이후만) · e = end_at(같은 경계), e 가 없고 s·duration_days(≥1)가 있으면 s + duration_days 일.
+ * e < now → 종료 · s > now → 예약 · 그 밖 = 노출 중. (감사 3단계 DB5 — 숫자 = 목록 `status=live`)
+ */
+export function isCommunityPromotionLiveNow(
+  row: { start_at?: string | null; end_at?: string | null; duration_days?: number | string | null },
+  nowMs: number
+): boolean {
+  const ms = (v: string | null | undefined) => {
+    const t = v ? Date.parse(v) : NaN;
+    return Number.isFinite(t) && t >= LEDGER_DATE_FLOOR_MS ? t : null;
+  };
+  const s = ms(row.start_at);
+  const e0 = ms(row.end_at);
+  const days = Number(row.duration_days);
+  const e = s != null && e0 == null && Number.isFinite(days) && days >= 1 ? s + days * 86_400_000 : e0;
+  if (e != null && e < nowMs) return false;
+  if (s != null && s > nowMs) return false;
+  return true;
 }
 
 /** 전체 관제 Action Center 커뮤니티 카드 구성 지표 */
