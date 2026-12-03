@@ -1,3 +1,4 @@
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { buildCommunityPostSearchCanonicalUrl, buildCommunityPostSearchTitle } from "@/lib/seo/seo-post-search";
 import type { Metadata } from "next";
 import type { NeighborhoodFeedPostDTO } from "@/lib/neighborhood/types";
@@ -38,6 +39,6 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
      * 검색 정규 주소 = UTM 없는 글 주소 (구글 상위 노출 1단계 · 독립 감사 2026-12-03) — 사이트맵 주소와 같아야 색인된다.
      * 공유 링크·OG url 은 UTM 그대로(`buildCommunityPostCanonicalUrl`).
      */
-    alternates: { canonical: buildCommunityPostSearchCanonicalUrl(origin, post.id) },
+    alternates: { canonical: buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id) },
   };
 }

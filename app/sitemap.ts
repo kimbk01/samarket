@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { resolveShareSiteOrigin } from "@/lib/share/share-url";
+import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
 import { loadSeoSitemapLoungePosts, loadSeoSitemapMarketPosts } from "@/lib/seo/seo-landing-data";
 import { buildSeoSitemap } from "@/lib/seo/seo-site-index";
 
@@ -13,5 +13,5 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [lounge, market] = await Promise.all([loadSeoSitemapLoungePosts(), loadSeoSitemapMarketPosts()]);
-  return buildSeoSitemap(resolveShareSiteOrigin(), { lounge, market });
+  return buildSeoSitemap(DIBAY_PUBLIC_WEB_ORIGIN, { lounge, market });
 }
