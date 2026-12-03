@@ -42,8 +42,12 @@ export function AdminPointChargeDetailPage({
   const [memoBusy, setMemoBusy] = useState(false);
   const [memoErr, setMemoErr] = useState("");
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  /**
+   * `background` = 처리·메모 저장 뒤 다시 읽기 — 화면 전체를 「불러오는 중」으로 바꾸지 않는다.
+   * 바꾸면 처리 패널이 화면에서 빠졌다 다시 그려져 그 안의 안내(다른 관리자가 먼저 처리함 등)가 사라진다 (운영 확인 2026-12-03).
+   */
+  const load = useCallback(async (opts?: { background?: boolean }) => {
+    if (!opts?.background) setLoading(true);
     setLoadError(null);
     try {
       const res = await fetch(withPointChargeAdminScope(`/api/admin/point-charges/${requestId}`, serviceScope), {
@@ -88,7 +92,7 @@ export function AdminPointChargeDetailPage({
         setMemoErr(resolveAdminApiErrorMessage(j.error, t, "admin_points_err_action_failed"));
         return;
       }
-      await load();
+      await load({ background: true });
     } catch {
       // 네트워크 오류도 메모 오류로 보인다 (최종 점검 2026-12-03)
       setMemoErr(t("admin_points_err_action_failed"));
@@ -115,7 +119,7 @@ export function AdminPointChargeDetailPage({
         titleKey="admin_points_charge_page_detail"
         backHref={scope?.backHref ?? "/admin/point-charges"}
       />
-      <AdminPointActionPanel request={request} onActionSuccess={load} scope={serviceScope} />
+      <AdminPointActionPanel request={request} onActionSuccess={() => load({ background: true })} scope={serviceScope} />
       <AdminCard titleKey="admin_points_charge_card_request_info">
         <dl className="grid gap-2 sam-text-body">
           <div>
