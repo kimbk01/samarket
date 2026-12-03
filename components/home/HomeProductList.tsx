@@ -396,7 +396,15 @@ export function HomeProductList({
    */
   const firstPaintCardCap = useFirstPaintCardCap(
     !retainedBoot && retainedVisibleCountRef.current == null,
-    () => tradeFeedGridColumnsForViewport() * FIRST_PAINT_CARD_ROWS
+    () => {
+      const cols = tradeFeedGridColumnsForViewport();
+      /** 3열 이상 세로 화면(세로 태블릿)은 화면이 길어 4줄 */
+      const portrait =
+        typeof window !== "undefined" && window.matchMedia?.("(orientation: portrait)").matches === true;
+      const cap = cols * (portrait && cols >= 3 ? FIRST_PAINT_CARD_ROWS + 1 : FIRST_PAINT_CARD_ROWS);
+      /** 줄일 카드가 없으면 제한하지 않는다(제한을 푸는 다시 그리기 1번 낭비 방지 · 재감사) */
+      return posts.length > cap ? cap : 0;
+    }
   );
   const browseIdentityPrevRef = useRef<string | null>(null);
   const browseIdentityInitializedRef = useRef(false);
@@ -781,7 +789,8 @@ export function HomeProductList({
   );
   useTradeMarketSelectedListingReturn(
     marketScrollRouteKey,
-    posts.length > 0 && listState === "idle"
+    /** 첫 그리기 제한 중에는 방금 본 카드가 아직 안 그려졌을 수 있다 — 다 그린 뒤 표시(재감사) */
+    posts.length > 0 && listState === "idle" && firstPaintCardCap == null
   );
 
   /** 글쓰기 완료 등으로 캐시만 비울 때 — 동일 URL에 머물러도 즉시 재요청 */
@@ -1202,6 +1211,8 @@ export function HomeProductList({
 
   useLayoutEffect(() => {
     if (showLoading || showError || showEmpty) return;
+    /** 1회 지표는 첫 그리기 제한이 풀린 뒤(실제 목록 전체) 기록한다(재감사) */
+    if (firstPaintCardCap != null) return;
     const mapItemCount =
       posts.length === 0
         ? 0
@@ -1230,7 +1241,7 @@ export function HomeProductList({
       recordTradeListMetricOnce("trade_list_initial_visible_card_count", initialVisibleCount);
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length]);
+  }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length, firstPaintCardCap]);
 
   if (showLoading) {
     return (
