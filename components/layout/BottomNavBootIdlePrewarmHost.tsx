@@ -3,10 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { PrefetchOptions } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import {
-  bottomNavBootPrefetchIsFull,
-  scheduleBottomNavBootIdlePrewarm,
-} from "@/lib/main-menu/bottom-nav-boot-idle-prewarm";
+import { scheduleBottomNavBootIdlePrewarm } from "@/lib/main-menu/bottom-nav-boot-idle-prewarm";
 import { createBottomNavResumeRewarmTask } from "@/lib/main-menu/bottom-nav-resume-rewarm";
 import { registerAppResumeTask } from "@/lib/app-resume/app-resume-coordinator.client";
 import { useMainBottomNavTabs } from "@/contexts/MainBottomNavTabsContext";
@@ -61,9 +58,7 @@ export function BottomNavBootIdlePrewarmHost() {
         ctx: { searchParams: cur.searchParams },
         prefetchRoute: shouldRunApkBottomNavRoutePrefetch()
           ? (href) => {
-              // E1: 본문까지(FULL) — 처음 여는 탭도 누르는 즉시 본문. 내정보는 서버 조회가 있어 예전 방식(§10)
-              if (bottomNavBootPrefetchIsFull(href)) void cur.router.prefetch(href, PREFETCH_FULL);
-              else void cur.router.prefetch(href);
+              void cur.router.prefetch(href);
             }
           : undefined,
       });
