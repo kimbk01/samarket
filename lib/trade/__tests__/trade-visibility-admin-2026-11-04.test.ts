@@ -52,7 +52,7 @@ describe("§1-3 받는 곳", () => {
   it("홈·카테고리 목록: 방송 받으면 카드 제거 · 복귀마다 재확인(30초 간격과 별개)", () => {
     const home = src("components/home/HomeProductList.tsx");
     expect(home).toContain('useTradeListingVisibilityRemoval((postId) => handleMenuAction(postId, "delete_own"))');
-    expect(home).toMatch(/MIN_SILENT_REFRESH_GAP_MS\) \{\s*\/\*\*[^*]*\*\/\s*void reconcileVisibleRowsWithServer\(\);\s*return;/);
+    expect(home).toMatch(/MIN_SILENT_REFRESH_GAP_MS\) \{\s*\/\*\*[^*]*\*\/\s*void reconcileVisibleRowsWithServer\(\);\s*return true;/);
     const cat = src("components/post/PostListByCategory.tsx");
     expect(cat).toContain('useTradeListingVisibilityRemoval((postId) => handleMenuAction(postId, "delete_own"))');
     expect(cat).toContain("useRefetchOnPageShowRestore(reconcileOnReturn");

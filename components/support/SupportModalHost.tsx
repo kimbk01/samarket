@@ -164,7 +164,6 @@ function evaluateSupportLoginReturn(pathname: string): void {
 
 export function SupportModalHost() {
   const { t } = useI18n();
-  const labels = useSupportCategoryLabels();
   const router = useRouter();
   const routerRef = useRef(router);
   useEffect(() => {
@@ -174,6 +173,8 @@ export function SupportModalHost() {
   const baseId = useId();
   const m = useSyncExternalStore(subscribeSupportModalState, getSupportModalMachineState, () => SERVER_SNAPSHOT);
   const open = m.phase === "open";
+  /** 문의 유형 이름은 창이 열렸을 때만 읽는다(닫힌 창이 앱 시작마다 읽던 요청 제거 · 감사 D3) */
+  const labels = useSupportCategoryLabels(open);
   const busy = m.inflight != null;
   useSupportModalMainBottomNavSuppress(open);
 

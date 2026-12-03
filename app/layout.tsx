@@ -27,11 +27,8 @@ import { CallIncomingChromeRoot } from "@/components/layout/providers/CallIncomi
 import { DeferredMainShellMessengerParticipantBridge } from "@/components/layout/DeferredMainShellMessengerParticipantBridge";
 import { NotificationSoundLeaderBootstrap } from "@/components/notifications/NotificationSoundLeaderBootstrap";
 import { APP_PRODUCT_DISPLAY_NAME } from "@/lib/brand/app-display-name";
-import {
-  DIBAY_APP_ICON_180_PATH,
-  DIBAY_APP_ICON_512_PATH,
-  dibayBrandAssetUrl,
-} from "@/lib/brand/brand-asset-paths";
+import { RootIconLinks } from "@/components/brand/RootIconLinks";
+import { DIBAY_APP_ICON_512_PATH, dibayBrandAssetUrl } from "@/lib/brand/brand-asset-paths";
 import { APP_LANGUAGE_COOKIE, type AppLanguageCode } from "@/lib/i18n/config";
 import { resolveServerInitialLanguage } from "@/lib/i18n/language-preference";
 import { RequiredConsentVersionsBootstrap } from "@/components/legal/RequiredConsentVersionsBootstrap";
@@ -52,26 +49,11 @@ export const metadata: Metadata = {
   title: APP_PRODUCT_DISPLAY_NAME,
   description: `${APP_PRODUCT_DISPLAY_NAME} marketplace`,
   applicationName: APP_PRODUCT_DISPLAY_NAME,
-  icons: {
-    /**
-     * 감사 2026-11-26 D4: `/favicon.ico` 는 파일 규칙(`app/favicon.ico`)이 이미 `<link rel="icon">` 을 낸다.
-     * 여기서 같은 주소(쿼리만 다름)를 또 선언하면 같은 파일을 이동마다 두 번 받는다(실측: 이동 1회에 아이콘 요청 18~28회).
-     */
-    icon: [
-      {
-        url: dibayBrandAssetUrl(DIBAY_APP_ICON_512_PATH),
-        type: "image/png",
-        sizes: "512x512",
-      },
-    ],
-    apple: [
-      {
-        url: dibayBrandAssetUrl(DIBAY_APP_ICON_180_PATH),
-        type: "image/png",
-        sizes: "180x180",
-      },
-    ],
-  },
+  /**
+   * 아이콘은 `metadata.icons`·`app/` 파일 규칙으로 두지 않는다 — Next 가 화면 이동마다 `<head>` 의 메타데이터를 다시 붙여
+   * WebView 가 아이콘을 이동마다 다시 받았다(실측 이동 1번에 favicon 4·앱 아이콘 3, 감사 `lounge-entry-full-audit` §2 C1).
+   * 같은 파일·같은 주소를 루트 `<head>` 에 한 번만 둔다(아래 `RootIconLinks`, 루트 레이아웃은 이동해도 다시 붙지 않음).
+   */
   appleWebApp: {
     capable: true,
     title: APP_PRODUCT_DISPLAY_NAME,
@@ -147,6 +129,7 @@ export default async function RootLayout({
   return (
     <html lang={htmlLang} suppressHydrationWarning>
       <head>
+        <RootIconLinks />
         {/* B-11: Windows 앱이면 화면을 그리기 전에 표시 — 로그인 첫 화면 일반 버튼→QR 깜빡임 방지 (웹 브라우저·폰 앱은 무동작) */}
         <script dangerouslySetInnerHTML={{ __html: DIBAY_HOST_SHELL_BOOT_SCRIPT }} />
         {/* C2: 앱 번들·초기 청크 실패 시 OS 시작 화면에 갇히지 않게 — 빌드당 새로고침 1회, 이후 오류 안내+해제 */}
