@@ -919,6 +919,24 @@ function resolveMainTier1SubpageInner(
     }
   }
 
+  /**
+   * `/community/posts/:postId` — 라운지 글 공유·검색 정규 주소(검색 감사 F1-b · Owner 「S1부터 구현」 2026-12-03).
+   * 규칙이 없으면 기본 빈 제목 → 머리말에 「내용을 불러올 수 없습니다」가 서버 첫 그림에 나왔다. `/philife/:postId` 와 같은 머리말.
+   */
+  if (p.startsWith("/community/posts/")) {
+    const seg = p.slice("/community/posts/".length);
+    if (seg && !seg.includes("/") && isUuidLikeString(seg)) {
+      return {
+        ...DEFAULT,
+        backHref: "/philife",
+        preferHistoryBack: true,
+        ariaLabel: "tier1_feed_back",
+        titleText: "tier1_community",
+        showHubQuickActions: true,
+      };
+    }
+  }
+
   const back = p.startsWith("/my/") || p.startsWith("/mypage") ? "/mypage" : "/philife";
   return { ...DEFAULT, backHref: back, titleText: "", showHubQuickActions: true };
 }

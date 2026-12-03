@@ -40,6 +40,8 @@ export function buildTradePostPageMetadata(
   const description = [priceText, locationText].filter(Boolean).join(" · ") || undefined;
   const image = imageResolveTradePostDetailImageUrls(item).find((u) => /^https:\/\//i.test(u ?? ""));
   const images = image ? [image] : undefined;
+  /** 검색 대표 주소 = dibay.app. 공유 미리보기(og:url)는 공유 링크(`url`) 그대로 — 공유 출처 집계 유지(독립 감사 2026-12-03) */
+  const canonical = `${DIBAY_PUBLIC_WEB_ORIGIN}/post/${encodeURIComponent(item.id)}`;
 
   return {
     title,
@@ -57,7 +59,6 @@ export function buildTradePostPageMetadata(
       ...(description ? { description } : {}),
       ...(images ? { images } : {}),
     },
-    /** 검색 대표 주소 = dibay.app (도메인 연결 1단계 · 독립 감사 2026-12-03) — og:url·공유 링크는 옛 주소 유지 */
-    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}/post/${encodeURIComponent(item.id)}` },
+    alternates: { canonical },
   };
 }

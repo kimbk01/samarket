@@ -15,7 +15,9 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
   const description =
     buildCommunityPostExcerpt(post, 160) ||
     `${communityAuthorDisplayName(post.author_name, "")} · DIBAY`;
+  /** 공유 미리보기(og:url) = 공유 링크(옛 주소+UTM) — 미리보기를 누른 유입도 공유 출처로 잡힌다(독립 감사 2026-12-03). 검색 정규 주소는 아래 canonical */
   const url = buildCommunityPostCanonicalUrl(post.id);
+  const canonical = buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id);
   const images = [resolveCommunityPostShareOgImageUrl(post, origin)];
 
   return {
@@ -35,10 +37,7 @@ export function buildCommunityPostPageMetadata(post: NeighborhoodFeedPostDTO): M
       description,
       images,
     },
-    /**
-     * 검색 정규 주소 = UTM 없는 글 주소 (구글 상위 노출 1단계 · 독립 감사 2026-12-03) — 사이트맵 주소와 같아야 색인된다.
-     * 공유 링크·OG url 은 UTM 그대로(`buildCommunityPostCanonicalUrl`).
-     */
-    alternates: { canonical: buildCommunityPostSearchCanonicalUrl(DIBAY_PUBLIC_WEB_ORIGIN, post.id) },
+    /** 검색 정규 주소 = UTM 없는 dibay.app 글 주소 — 사이트맵과 같다 */
+    alternates: { canonical },
   };
 }

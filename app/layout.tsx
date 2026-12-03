@@ -5,6 +5,7 @@ import { InitialSurfaceBootstrap } from "@/components/app/InitialSurfaceBootstra
 import { LifecycleRouteEffects } from "@/lib/lifecycle/lifecycle-route-effects.client";
 import { LaunchIntroRoot } from "@/components/launch-intro/LaunchIntroRoot";
 import { OAuthReturnListener } from "@/components/auth/OAuthReturnListener";
+import { SEO_ROUTE_LANG_HEADER } from "@/lib/seo/seo-landing-pages";
 import { DibayAppLinkListener } from "@/components/seo/DibayAppLinkListener";
 import { WindowsShellOAuthReturnListener } from "@/components/auth/WindowsShellOAuthReturnListener";
 import { CapacitorNativeMarkerBootstrap } from "@/components/platform/CapacitorNativeMarkerBootstrap";
@@ -130,13 +131,19 @@ export default async function RootLayout({
     cookieValue: langCookie ?? null,
     acceptLanguage,
   });
+  /**
+   * 문서 언어 표시만 — 키워드 화면(`/ko/…`·`/en/…`)은 주소 언어(proxy 헤더). 앱 언어 설정(`initialLanguage`)은 바꾸지 않는다
+   * (검색 감사 F5: 로봇은 언어 없이 요청해 한국어 화면도 `lang="en"` 이었다).
+   */
+  const routeLang = hdr.get(SEO_ROUTE_LANG_HEADER);
+  const htmlLang = routeLang === "ko" || routeLang === "en" ? routeLang : initialLanguage;
   // B11: client consent gates judge against the same CMS versions the server enforces.
   const requiredConsent = await resolveRequiredConsentVersions()
     .then(requiredConsentForClient)
     .catch(() => null);
 
   return (
-    <html lang={initialLanguage} suppressHydrationWarning>
+    <html lang={htmlLang} suppressHydrationWarning>
       <head>
         {/* B-11: Windows 앱이면 화면을 그리기 전에 표시 — 로그인 첫 화면 일반 버튼→QR 깜빡임 방지 (웹 브라우저·폰 앱은 무동작) */}
         <script dangerouslySetInnerHTML={{ __html: DIBAY_HOST_SHELL_BOOT_SCRIPT }} />

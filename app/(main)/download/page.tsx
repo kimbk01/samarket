@@ -30,21 +30,23 @@ export async function generateMetadata(): Promise<Metadata> {
   });
   const description = safeTranslate(lang, "share_app_desc");
   const origin = resolveShareSiteOrigin();
-  const url = `${origin}${DIBAY_APP_LANDING_PATH}`;
+  /** 검색 대표 주소 = og:url (검색 감사 F3·F4) */
+  const url = `${DIBAY_PUBLIC_WEB_ORIGIN}${DIBAY_APP_LANDING_PATH}`;
   const image = `${origin}${dibayBrandAssetUrl(DIBAY_APP_ICON_512_PATH)}`;
+  const title = safeTranslate(lang, "seo_page_download_title");
   return {
-    title: APP_PRODUCT_DISPLAY_NAME,
+    title,
     description,
     openGraph: {
       type: "website",
       siteName: APP_PRODUCT_DISPLAY_NAME,
-      title: APP_PRODUCT_DISPLAY_NAME,
+      title,
       description,
       url,
       images: [{ url: image, width: 512, height: 512 }],
     },
-    twitter: { card: "summary", title: APP_PRODUCT_DISPLAY_NAME, description, images: [image] },
-    alternates: { canonical: `${DIBAY_PUBLIC_WEB_ORIGIN}${DIBAY_APP_LANDING_PATH}` },
+    twitter: { card: "summary", title, description, images: [image] },
+    alternates: { canonical: url },
     other: { "apple-itunes-app": `app-id=${DIBAY_IOS_APP_STORE_ID}` },
   };
 }
