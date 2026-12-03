@@ -47,7 +47,12 @@ import {
 } from "@/lib/neighborhood/social-filter";
 import { COMMUNITY_POST_FEED_STATUS_ACTIVE } from "@/lib/neighborhood/community-post-contract";
 import { loadPhilifeHiddenTopicSlugsShared } from "@/lib/neighborhood/philife-feed-shared-config-cache.server";
-import { buildHiddenTopicSlugSet, isFeedRowInHiddenTopic } from "@/lib/neighborhood/feed-hidden-topic-filter";
+import {
+  buildHiddenTopicSlugSet,
+  buildVisibleTopicSlugSet,
+  isFeedRowInHiddenTopic,
+  isFeedRowOutsideVisibleTopics,
+} from "@/lib/neighborhood/feed-hidden-topic-filter";
 import { readCommunityPostDetailRowShared } from "@/lib/neighborhood/community-post-detail-shared.server";
 import {
   CommunityFeedPageSharedReadError,
@@ -351,6 +356,8 @@ export async function listNeighborhoodFeed(options: {
   /** 메인 피드 「전체」(주제 거름 없음)일 때만 숨김 주제 글을 뺀다 — 주제 칩 목록은 이미 보이는 주제만 (F5) */
   const hiddenTopicSet =
     mainFeedAllTabCandidate && !filterCat ? buildHiddenTopicSlugSet(hiddenTopicSlugs, topics) : new Set<string>();
+  /** 같은 「전체」에서 글 배지 이름·칩을 만드는 보이는 주제 목록에 없는 주제 글도 뺀다 (캐시 시차 때 slug 배지 방지) */
+  const visibleTopicGate = mainFeedAllTabCandidate && !filterCat ? buildVisibleTopicSlugSet(topics) : null;
 
   const ORIGIN_TAIL = ", origin_kind, display_author_name, display_author_avatar_url, display_date";
   const FEED_SELECT_FULL =
@@ -638,6 +645,7 @@ export async function listNeighborhoodFeed(options: {
     if (excludeFromList.size > 0 && postId && excludeFromList.has(postId)) return false;
     if (hiddenPostIds.size > 0 && postId && hiddenPostIds.has(postId)) return false;
     if (isFeedRowInHiddenTopic(r, hiddenTopicSet)) return false;
+    if (isFeedRowOutsideVisibleTopics(r, visibleTopicGate)) return false;
     const loc = r.location_id;
     if (!allLocations && (loc == null || String(loc).trim() === "")) return false;
     const uid = String(r.user_id ?? "");

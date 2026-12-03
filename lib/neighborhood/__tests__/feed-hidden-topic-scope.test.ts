@@ -96,6 +96,33 @@ describe("숨김 주제 거름 범위", () => {
     expect(await list({ category: "life" })).toEqual(["p-life"]);
   });
 
+  it("캐시 시차 — 숨김 목록은 비었는데(다시 보이게 함) 보이는 주제 목록엔 아직 골프 없음: 「전체」에서 골프 글 빠짐 (slug 배지 방지 · 12-03 실기)", async () => {
+    hiddenLoader.mockImplementationOnce(async () => []);
+    const topics = [{ slug: "life", name: "생활", is_visible: true }];
+    expect(await list({ topics })).toEqual(["p-life", "p-none"]);
+  });
+
+  it("보이는 주제 목록에 골프가 들어오면 「전체」에 골프 글이 다시 나옴", async () => {
+    hiddenLoader.mockImplementationOnce(async () => []);
+    const topics = [
+      { slug: "life", name: "생활", is_visible: true },
+      { slug: "golf", name: "골프", is_visible: true },
+    ];
+    expect(await list({ topics })).toEqual(["p-golf", "p-life", "p-none"]);
+  });
+
+  it("옛 분류 slug(notice) 글은 보이는 주제 목록에 없어도 「전체」에 남음 (재감사)", async () => {
+    hiddenLoader.mockImplementationOnce(async () => []);
+    db.community_posts.push(postRow("p-notice", "notice", 3));
+    const topics = [{ slug: "life", name: "생활", is_visible: true }];
+    expect(await list({ topics })).toEqual(["p-life", "p-none", "p-notice"]);
+  });
+
+  it("보이는 주제 기준은 「전체」에만 — 작성 글 목록은 목록에 없는 주제 글도 그대로", async () => {
+    const topics = [{ slug: "life", name: "생활", is_visible: true }];
+    expect(await list({ authorUserId: AUTHOR, topics })).toEqual(["p-golf", "p-life", "p-none"]);
+  });
+
   it("광고 고정 글(postIds): 거르지 않음", async () => {
     expect(await list({ postIds: ["p-golf", "p-life"] })).toEqual(["p-golf", "p-life"]);
     expect(hiddenLoader).not.toHaveBeenCalled();
