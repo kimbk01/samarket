@@ -33,8 +33,8 @@ let host: HTMLDivElement;
 const flush = async () => {
   for (let i = 0; i < 6; i += 1) await act(async () => Promise.resolve());
 };
-const ctx = (trigger: "resume" | "reconnect") => ({
-  epoch: 1,
+const ctx = (trigger: "resume" | "reconnect", epoch = 1) => ({
+  epoch,
   hiddenMs: null,
   signal: new AbortController().signal,
   source: trigger === "reconnect" ? "online" : "v",
@@ -138,14 +138,24 @@ describe("재감사 보완 — 순환·겹침 방지", () => {
     await tasks[0]!.run(ctx("reconnect"));
     expect(retry).toHaveBeenCalledTimes(1);
   });
-  it("앱 복귀는 매번 1회 허용하고, 그 뒤 연결 복귀 1회 권한을 다시 준다", async () => {
+  it("앱 복귀는 매번 1회 허용하고, 새 복귀 순번에서 연결 복귀 1회 권한을 다시 준다", async () => {
     const retry = vi.fn();
     act(() => root.render(<HookHarness active={true} retry={retry} />));
-    await tasks[0]!.run(ctx("reconnect"));
-    await tasks[0]!.run(ctx("resume"));
-    await tasks[0]!.run(ctx("reconnect"));
-    await tasks[0]!.run(ctx("reconnect"));
+    await tasks[0]!.run(ctx("reconnect", 1));
+    await tasks[0]!.run(ctx("resume", 2));
+    await tasks[0]!.run(ctx("reconnect", 2));
+    await tasks[0]!.run(ctx("reconnect", 2));
     expect(retry).toHaveBeenCalledTimes(3);
+  });
+  it("재감사 3차: 정상인 동안 앱 복귀가 있었으면(작업 미등록) 다음 끊김에서도 연결 복귀 1회 허용", async () => {
+    const retry = vi.fn();
+    act(() => root.render(<HookHarness active={true} retry={retry} />));
+    await tasks[0]!.run(ctx("reconnect", 1)); // 보이는 구간 A 에서 사용
+    act(() => root.render(<HookHarness active={false} retry={retry} />)); // 회복 — 정상인 채로 복귀 여러 번(순번 2~4)
+    act(() => root.render(<HookHarness active={true} retry={retry} />)); // 구간 B(순번 5)에서 또 끊김
+    await tasks[0]!.run(ctx("reconnect", 5));
+    await tasks[0]!.run(ctx("reconnect", 5));
+    expect(retry).toHaveBeenCalledTimes(2);
   });
   it("다시 시도가 오류를 잠깐 풀었다 다시 실패해도(실제 흐름) 같은 보이는 구간에서 연결 복귀 재시도 없음 (재감사 N1)", async () => {
     const retry = vi.fn();

@@ -950,7 +950,8 @@ export function HomeProductList({
        * 다음 복귀에서 다시 확인한다(예전: 실패해도 시각을 찍어 30초 동안 조용한 갱신을 막음).
        */
       if (res.failed) return;
-      if (listStateRef.current === "error") return;
+      /** 받는 동안 오류 화면이 됐으면(다른 읽기 실패) 결과를 버린다 — 회복은 load 가 맡는다 */
+      if ((listStateRef.current as ListState) === "error") return;
       const current = postsRef.current;
       if (current.length === 0) {
         setPosts((prev) => patchHomeTradePostsRows(prev, res.posts));
