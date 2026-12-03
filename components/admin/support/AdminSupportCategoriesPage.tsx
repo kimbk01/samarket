@@ -33,6 +33,7 @@ import {
 } from "@/lib/support/support-category-settings";
 import { SUPPORT_TICKET_STORE_LESS_ONLY_CATEGORIES } from "@/lib/support/support-ticket-form";
 import { supportErrorLabel } from "@/lib/support/support-display-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Item = { categoryId: string; issueId: string; labelKey: string };
 
@@ -229,7 +230,7 @@ export function AdminSupportCategoriesPage() {
   const [tableMissing, setTableMissing] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const toast = useAdminToast();
   const [busy, setBusy] = useState(false);
   const [openIssues, setOpenIssues] = useState<string | null>(null);
 
@@ -270,7 +271,6 @@ export function AdminSupportCategoriesPage() {
 
   const save = useCallback(
     async (input: SaveInput): Promise<boolean> => {
-      setSaveError(null);
       try {
         const res = await fetch("/api/admin/support/category-settings", {
           method: "PUT",
@@ -280,7 +280,7 @@ export function AdminSupportCategoriesPage() {
         });
         const json = (await res.json().catch(() => null)) as { ok?: boolean; row?: SupportCategorySettingRow; error?: string } | null;
         if (!res.ok || !json?.ok || !json.row) {
-          setSaveError(json?.error ?? "update_failed");
+          toast.error(supportErrorLabel(safeT, json?.error ?? "update_failed"));
           return false;
         }
         const saved = json.row;
@@ -291,11 +291,11 @@ export function AdminSupportCategoriesPage() {
         });
         return true;
       } catch {
-        setSaveError("network_error");
+        toast.error(supportErrorLabel(safeT, "network_error"));
         return false;
       }
     },
-    []
+    [safeT, toast]
   );
 
   const saveItem = useCallback(
@@ -367,11 +367,6 @@ export function AdminSupportCategoriesPage() {
       {tableMissing ? (
         <p className="rounded-ui-rect border border-sam-warning bg-sam-warning-soft px-3 py-2 text-sm text-sam-fg" data-admin-support-cat-table-missing="1">
           {t("admin_support_cat_table_missing")}
-        </p>
-      ) : null}
-      {saveError ? (
-        <p className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-sm text-sam-danger" role="alert">
-          {supportErrorLabel(safeT, saveError)}
         </p>
       ) : null}
       {loading ? (

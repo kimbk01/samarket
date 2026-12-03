@@ -221,8 +221,8 @@ export function AdminPointPolicyPage() {
           links={[
             {
               href: ARO_IA_001_COMMUNITY_POINT_POLICIES_PATH,
-              labelKo: "커뮤니티 포인트 정책",
-              labelEn: "Community point policies",
+              labelKo: t("admin_s7_ops_link_community_point_policies"),
+              labelEn: t("admin_s7_ops_link_community_point_policies"),
               dataAttr: "finance-point-to-community",
             },
           ]}

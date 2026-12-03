@@ -25,6 +25,7 @@ import {
   resolveOwnerRequestOperatorStatus,
 } from "@/lib/admin/promotion-operation-status";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /**
  * 목록 조건 (주소 보존) — 상태(+ `pending` = 제출·심사 중) · 매장 이름 검색(`q`) · 신청일(`from`/`to`). 모두 서버에서 거른다.
@@ -127,13 +128,11 @@ export function AdminPlatformEventOwnerRequestQueueClient() {
 
   return (
     <div className="space-y-4 p-4" data-admin-event-owner-request-queue="1">
-      <div>
-        <h1 className="text-[16px] font-semibold">
-          {t("admin_menu_promotion_owner_requests")}
-        </h1>
-        <p className="mt-1 text-sm text-sam-muted" data-admin-owner-request-boundary="1">
-          {safeT("admin_promotion_owner_request_boundary")}
-        </p>
+      <div data-admin-owner-request-boundary="1">
+        <AdminPageHeader
+          titleKey="admin_menu_promotion_owner_requests"
+          descriptionKey="admin_promotion_owner_request_boundary"
+        />
       </div>
       <AdminFilterBar
         ko={ko}

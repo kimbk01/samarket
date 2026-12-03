@@ -26,6 +26,7 @@ import {
 import { AppReleaseHistoryRecipientsModal } from "@/components/admin/notifications/history/AppReleaseHistoryRecipientsModal";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { CAMPAIGN_ALL_TARGET_LABEL_KEYS } from "@/lib/admin/notification-campaigns/campaign-display-labels";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 export const HISTORY_SOURCE_LABEL: Record<HistorySource, MessageKey> = {
   direct: "admin_notif_hist_source_direct",
@@ -168,10 +169,7 @@ export function AdminNotificationHistoryPage() {
 
   return (
     <div className="space-y-4 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-sam-fg">{t("admin_menu_notifications_history")}</h1>
-      </div>
-      <p className="text-[13px] text-sam-muted">{t("admin_notif_hist_desc")}</p>
+      <AdminPageHeader titleKey="admin_menu_notifications_history" descriptionKey="admin_notif_hist_desc" />
 
       <AdminTabs
         ariaLabel={t("admin_notif_hist_th_source")}

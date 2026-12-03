@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 type MemberConsentPayload = {
   id: string;
@@ -51,7 +51,7 @@ function ageBasisLabel(basis: MemberConsentPayload["ageGateBasis"], ko: boolean)
 
 /** Admin Legal CMS — member consent lookup (Owner mockup admin member screen). */
 export function AdminMemberConsentsPage() {
-  const { t, language, safeT } = useI18n();
+  const { t, language } = useI18n();
   const ko = language !== "en";
   const [userId, setUserId] = useState("");
   const [loading, setLoading] = useState(false);
@@ -96,14 +96,16 @@ export function AdminMemberConsentsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">
-          {safeT("admin_legal_member_consents")}
-        </h1>
-        <Link href="/admin/app/legal" className="sam-text-body text-signature">
-          {t("admin_app_legal_list")}
-        </Link>
-      </div>
+      <AdminPageHeader
+        titleKey="admin_legal_member_consents"
+        actions={{
+          secondary: [
+            <AdminActionLink key="list" href="/admin/app/legal" variant="ghost" size="sm">
+              {t("admin_app_legal_list")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
 
       <div className="flex flex-wrap items-end gap-2">
         <label className="min-w-[280px] flex-1 space-y-1">

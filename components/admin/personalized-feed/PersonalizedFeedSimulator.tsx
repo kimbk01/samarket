@@ -10,7 +10,8 @@ import { PERSONALIZED_SECTION_LABELS } from "@/lib/personalized-feed/personalize
 import type { FeedCandidate } from "@/lib/types/home-feed";
 import type { PersonalizedFeedPolicy } from "@/lib/types/personalized-feed";
 
-const MOCK_REGION = "마닐라 · Malate · Barangay 1";
+/** 가상 회원 선호 지역 — 후보 `region` 과 그대로 비교하는 데이터 값(화면 문구 아님 · 화면 이름은 키 `admin_s7_ops_preview_region_label`) */
+const MOCK_PREFERRED_REGION = "마닐라 · Malate · Barangay 1";
 
 interface PersonalizedFeedSimulatorProps {
   policies: PersonalizedFeedPolicy[];
@@ -33,7 +34,7 @@ export function PersonalizedFeedSimulator({ policies }: PersonalizedFeedSimulato
       .catch(() => setFeedCandidates([]));
   }, []);
 
-  const profile = useMemo(() => createEmptyBehaviorProfile(userId, MOCK_REGION), [userId]);
+  const profile = useMemo(() => createEmptyBehaviorProfile(userId, MOCK_PREFERRED_REGION), [userId]);
   const candidates = useMemo(
     () => getPersonalizedCandidatesFromFeedCandidates(feedCandidates),
     [feedCandidates]
@@ -48,7 +49,7 @@ export function PersonalizedFeedSimulator({ policies }: PersonalizedFeedSimulato
   return (
     <div className="space-y-4">
       <p className="sam-text-body text-sam-muted">
-        지역: {MOCK_REGION} · 총 {totalItems}건
+        {t("admin_s7_ops_sim_summary", { region: t("admin_s7_ops_preview_region_label"), count: totalItems })}
       </p>
       {totalItems === 0 ? (
         <div className="rounded-ui-rect border border-sam-border bg-sam-surface py-12 text-center sam-text-body text-sam-muted">

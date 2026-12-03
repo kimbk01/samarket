@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { DATA_RESET_CANONICAL_ROUTE } from "@/lib/admin/data-reset/types";
+import type { AdminPageSearchParamsPromise } from "@/lib/admin/admin-page-search-params";
 
 /**
  * Compatibility shell — Prelaunch Reset UI superseded by Data Reset SSOT.
@@ -7,7 +8,7 @@ import { DATA_RESET_CANONICAL_ROUTE } from "@/lib/admin/data-reset/types";
 export default async function AdminPrelaunchResetRedirectPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: AdminPageSearchParamsPromise;
 }) {
   const sp = await searchParams;
   const scopesRaw = sp.scopes;

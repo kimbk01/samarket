@@ -62,6 +62,7 @@ import { adminAuditS7Messages } from "./catalog/admin-audit-s7";
 import { adminAuditS7SharedMessages } from "./catalog/admin-audit-s7-shared";
 import { adminAuditS7MembersMessages } from "./catalog/admin-audit-s7-members";
 import { adminAuditS7DeliveryMessages } from "./catalog/admin-audit-s7-delivery";
+import { adminAuditS7OpsMessages } from "./catalog/admin-audit-s7-ops";
 import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
 import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
 import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
@@ -162,6 +163,7 @@ const ADMIN_KO = {
   ...adminAuditS7SharedMessages.ko,
   ...adminAuditS7MembersMessages.ko,
   ...adminAuditS7DeliveryMessages.ko,
+  ...adminAuditS7OpsMessages.ko,
   ...adminDipickV2StoresMessages.ko,
   ...adminDipickV2OrdersMessages.ko,
   ...adminDipickV2FeesMessages.ko,
@@ -266,6 +268,7 @@ const ADMIN_EN = {
   ...adminAuditS7SharedMessages.en,
   ...adminAuditS7MembersMessages.en,
   ...adminAuditS7DeliveryMessages.en,
+  ...adminAuditS7OpsMessages.en,
   ...adminDipickV2StoresMessages.en,
   ...adminDipickV2OrdersMessages.en,
   ...adminDipickV2FeesMessages.en,

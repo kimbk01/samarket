@@ -14,6 +14,7 @@ import {
   type AppBusinessLocale,
   type AppPlatformBusinessInfoRow,
 } from "@/lib/business/app-platform-business-info";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 /** 언어 이름 키 — `admin_platform_v3_lang_<locale>` */
 const localeLabelKey = (locale: AppBusinessLocale) => `admin_platform_v3_lang_${locale}` as const;
@@ -91,18 +92,20 @@ export function AdminAppBusinessInfoPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_menu_business")}</h1>
-        {action.allowed ? (
-          <AdminActionLink href="/admin/app/business/create" variant="primary">
-            {adminCta("create", ko)}
-          </AdminActionLink>
-        ) : (
-          <AdminActionButton variant="primary" disabled title={action.reason ?? undefined}>
-            {adminCta("create", ko)}
-          </AdminActionButton>
-        )}
-      </div>
+      <AdminPageHeader
+        titleKey="admin_menu_business"
+        actions={{
+          primary: action.allowed ? (
+            <AdminActionLink href="/admin/app/business/create" variant="primary">
+              {adminCta("create", ko)}
+            </AdminActionLink>
+          ) : (
+            <AdminActionButton variant="primary" disabled title={action.reason ?? undefined}>
+              {adminCta("create", ko)}
+            </AdminActionButton>
+          ),
+        }}
+      />
       {!action.allowed && action.reason ? (
         <p className="sam-text-helper text-sam-muted" data-admin-action-denied="1">
           {action.reason}

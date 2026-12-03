@@ -14,6 +14,7 @@ import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import type { AppMetaKey } from "@/lib/admin-app-meta/app-meta-keys";
 import { isAppMetaToggleKey, normalizeAppMetaValue } from "@/lib/admin-app-meta/app-meta-keys";
 import type { MessageKey } from "@/lib/i18n/message-key";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Item = { key: AppMetaKey; value: string; updatedAt: string | null };
 
@@ -40,7 +41,7 @@ export function AdminAppMetaPage() {
   const [drafts, setDrafts] = useState<Partial<Record<AppMetaKey, string>>>({});
   const [loadError, setLoadError] = useState(false);
   const [busyKey, setBusyKey] = useState<AppMetaKey | null>(null);
-  const [message, setMessage] = useState<{ key: AppMetaKey; ok: boolean; text: string } | null>(null);
+  const toast = useAdminToast();
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -62,7 +63,7 @@ export function AdminAppMetaPage() {
   const save = async (key: AppMetaKey, raw: string) => {
     const value = normalizeAppMetaValue(key, raw);
     if (value === null) {
-      setMessage({ key, ok: false, text: t("admin_app_meta_invalid") });
+      toast.error(t("admin_app_meta_invalid"));
       return;
     }
     // 설정 저장 = L1 확인 (§2.8 CTA 등급) — 앱 버전 화면·인앱 업데이트 정책에 바로 반영된다.
@@ -78,7 +79,6 @@ export function AdminAppMetaPage() {
     });
     if (!confirmed.ok) return;
     setBusyKey(key);
-    setMessage(null);
     try {
       const res = await fetch("/api/admin/app-meta", {
         method: "PUT",
@@ -90,9 +90,9 @@ export function AdminAppMetaPage() {
       if (!res.ok || !json.ok) throw new Error("save_failed");
       setItems((prev) => prev?.map((it) => (it.key === key ? { ...it, value, updatedAt: new Date().toISOString() } : it)) ?? prev);
       setDrafts((prev) => ({ ...prev, [key]: undefined }));
-      setMessage({ key, ok: true, text: t("admin_app_meta_saved") });
+      toast.success(t("admin_app_meta_saved"));
     } catch {
-      setMessage({ key, ok: false, text: t("admin_app_meta_save_failed") });
+      toast.error(t("admin_app_meta_save_failed"));
     } finally {
       setBusyKey(null);
     }
@@ -159,14 +159,8 @@ export function AdminAppMetaPage() {
                   </label>
                 )}
                 <div className="mt-2 flex items-center justify-between gap-2">
-                  <span
-                    className={`sam-text-helper ${message?.key === it.key ? (message.ok ? "text-sam-success" : "text-sam-danger") : "text-sam-meta"}`}
-                  >
-                    {message?.key === it.key
-                      ? message.text
-                      : it.updatedAt
-                        ? formatAdminManilaDateTime(it.updatedAt)
-                        : t("admin_app_meta_default")}
+                  <span className="sam-text-helper text-sam-meta">
+                    {it.updatedAt ? formatAdminManilaDateTime(it.updatedAt) : t("admin_app_meta_default")}
                   </span>
                   <AdminActionButton
                     variant="primary"

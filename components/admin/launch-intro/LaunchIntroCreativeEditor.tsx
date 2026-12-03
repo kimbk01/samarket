@@ -50,6 +50,7 @@ import {
 } from "@/lib/launch-intro/pool-admin-view";
 import { isoToManilaLocal, manilaLocalToIso } from "@/lib/launch-intro/schedule";
 import { adsCopyName } from "@/lib/admin/ads-console/copy-prefill";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** 결함 2: 소재 언어 칩·목록 표시 */
 export const LAUNCH_INTRO_LOCALE_KEY: Record<LaunchIntroPoolLocale, MessageKey> = {
@@ -144,7 +145,7 @@ export function LaunchIntroCreativeEditor({
   const [endLocal, setEndLocal] = useState(item?.end_at ? isoToManilaLocal(item.end_at) : "");
   const [busy, setBusy] = useState<null | "upload" | "save">(null);
   const [error, setError] = useState<string | null>(null);
-  const [pickNotice, setPickNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   useEffect(
     () => () => {
@@ -239,11 +240,10 @@ export function LaunchIntroCreativeEditor({
   };
 
   const pickFromImage = async () => {
-    setPickNotice(null);
     if (!imageUrl) return;
     const hex = await pickLaunchIntroBorderColor(imageUrl);
     if (hex) setBg(hex);
-    else setPickNotice(t("admin_launch_intro_v3_f_bg_pick_failed"));
+    else toast.info(t("admin_launch_intro_v3_f_bg_pick_failed"));
   };
 
   return (
@@ -353,7 +353,6 @@ export function LaunchIntroCreativeEditor({
                   {t("admin_launch_intro_v3_f_bg_pick")}
                 </AdminActionButton>
               </div>
-              {pickNotice ? <p className="sam-text-helper text-sam-warning">{pickNotice}</p> : null}
             </Field>
 
             <Field n={6} label={t("admin_launch_intro_v3_f_duration")}>

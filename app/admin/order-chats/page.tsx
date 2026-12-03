@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { adminMenuLegacyRedirectTarget } from "@/lib/admin/admin-menu-legacy-redirects";
+import type { AdminPageSearchParamsPromise } from "@/lib/admin/admin-page-search-params";
 
 /**
  * 옛 주문 채팅 목록 — 어드민 감사 4단계 G9 (2026-12-03): 주문 채팅 목록 하나 = 채팅방 목록의 배달 주문 거름
@@ -9,7 +10,7 @@ import { adminMenuLegacyRedirectTarget } from "@/lib/admin/admin-menu-legacy-red
 export default async function AdminOrderChatsLegacyPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: AdminPageSearchParamsPromise;
 }) {
   const sp = await searchParams;
   const target = new URL(adminMenuLegacyRedirectTarget("/admin/order-chats"), "http://admin.local");

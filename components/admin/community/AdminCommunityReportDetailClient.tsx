@@ -12,6 +12,7 @@ import { readAdminReturnToFromSearch } from "@/lib/admin/admin-operation-return-
 import { ARO_IA_001_COMMUNITY_REPORTS_PATH } from "@/lib/admin/aro-ia-001-community-common-links";
 import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { CommunityReportDecisionPanel } from "@/components/admin/community/reports/CommunityReportDecisionPanel";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 export function AdminCommunityReportDetailClient({ initialRow }: { initialRow: CommunityReportAdminRow }) {
   const { t } = useI18n();
@@ -19,15 +20,17 @@ export function AdminCommunityReportDetailClient({ initialRow }: { initialRow: C
   const backHref = readAdminReturnToFromSearch(sp) ?? ARO_IA_001_COMMUNITY_REPORTS_PATH;
   return (
     <div className="mx-auto max-w-3xl space-y-3" data-admin-community-report-detail={initialRow.id}>
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="sam-text-page-title font-semibold text-sam-fg">{t("admin_community_reports_handle_title")}</h1>
-          <p className="mt-1 sam-text-body text-sam-muted">{t("admin_community_reports_detail_desc")}</p>
-        </div>
-        <AdminActionLink href={backHref} variant="secondary">
-          {t("admin_community_reports_back_to_list")}
-        </AdminActionLink>
-      </header>
+      <AdminPageHeader
+        titleKey="admin_community_reports_handle_title"
+        descriptionKey="admin_community_reports_detail_desc"
+        actions={{
+          secondary: [
+            <AdminActionLink key="back" href={backHref} variant="secondary">
+              {t("admin_community_reports_back_to_list")}
+            </AdminActionLink>,
+          ],
+        }}
+      />
       <div className="rounded-ui-rect border border-sam-border bg-sam-surface p-4">
         <CommunityReportDecisionPanel reportId={initialRow.id} initialRow={initialRow} />
       </div>

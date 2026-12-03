@@ -110,6 +110,7 @@ import {
   type PlatformPopupInterruptivePresentation,
 } from "@/lib/platform-popup/presentation-contract";
 import { translateBy } from "@/lib/i18n/translate-by";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** v3 §4 — 자동 닫힘 선택지(서버 허용 3~60초 안). 저장된 값이 이 밖이면 그 값도 칩으로 보인다. */
 const ADMIN_POPUP_AUTO_DISMISS_CHOICES = [5, 10, 15] as const;
@@ -144,9 +145,8 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   const [error, setError] = useState<string | null>(null);
   /** 첫 불러오기 실패 — 캠페인이 없을 때만 표준 오류 상태 + [새로고침] (이후 재조회 실패는 기존 오류 줄) */
   const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
-  const [saveNotice, setSaveNotice] = useState<string | null>(null);
-  /** P-1: 저장으로 다시 검토 상태가 됐으면 알림을 경고 모양으로 보인다 */
-  const [saveNoticeWarn, setSaveNoticeWarn] = useState(false);
+  /** P-1: 저장으로 다시 검토 상태가 됐으면 안내 토스트(경고 문구)로, 아니면 성공 토스트로 (어드민 감사 7단계 S5) */
+  const toast = useAdminToast();
   const [busy, setBusy] = useState(false);
   /** G-18: 팝업 캠페인 쓰기(저장·소재·승인·상태·삭제) = ads 키 (접근표 action — API 403 과 같은 판정) */
   const adminAction = useAdminRouteAction("/admin/platform-popup");
@@ -482,7 +482,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
 
   const markDirty = () => {
     setDirty(true);
-    setSaveNotice(null);
   };
 
   const lang = language === "en" ? "en" : "ko";
@@ -490,7 +489,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   const save = async () => {
     setBusy(true);
     setError(null);
-    setSaveNotice(null);
     // v3 §4: 형태를 바꾼 뒤 그림 처리가 끝나야 저장 — 카드형은 자르기, 「쓰지 않기」는 새 그림
     if (cropRequired) {
       setBusy(false);
@@ -616,12 +614,8 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
       return;
     }
     await load();
-    setSaveNoticeWarn(Boolean(json.revertedToReview));
-    setSaveNotice(
-      json.revertedToReview
-        ? safeT("admin_popup_review_revert_notice")
-        : translateBy(language, "admin_saved_list_and_preview_reloaded")
-    );
+    if (json.revertedToReview) toast.info(safeT("admin_popup_review_revert_notice"));
+    else toast.success(translateBy(language, "admin_saved_list_and_preview_reloaded"));
   };
 
   /**
@@ -931,20 +925,6 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
       {error ? (
         <p className="rounded-ui-rect border border-sam-danger/30 bg-sam-danger-soft px-3 py-2 text-sm text-sam-danger" role="alert">
           {error}
-        </p>
-      ) : null}
-      {saveNotice ? (
-        <p
-          className={
-            saveNoticeWarn
-              ? "rounded-ui-rect border border-sam-warning/40 bg-sam-warning-soft px-3 py-2 text-sm font-medium text-sam-warning"
-              : "rounded-ui-rect border border-sam-primary/30 bg-sam-primary/5 px-3 py-2 text-sm font-medium text-sam-fg"
-          }
-          role="status"
-          data-admin-popup-save-notice="1"
-          data-admin-popup-save-reverted={saveNoticeWarn ? "1" : "0"}
-        >
-          {saveNotice}
         </p>
       ) : null}
 

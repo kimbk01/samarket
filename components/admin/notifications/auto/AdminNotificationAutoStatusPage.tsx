@@ -29,6 +29,7 @@ import {
   type NotificationAutoStatusTab,
 } from "@/lib/admin/notification-auto-status/notification-auto-status-types";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 
 const TAB_LABEL: Record<NotificationAutoStatusTab, MessageKey> = {
   member: "admin_notif_auto_tab_member",
@@ -175,17 +176,14 @@ export function AdminNotificationAutoStatusPage() {
   const num = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
   return (
     <div className="space-y-3 p-4" data-admin-notif-auto="1">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[20px] font-semibold text-sam-fg">{t("admin_menu_notifications_auto")}</h1>
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("admin_notif_auto_period")}>
-          {NOTIFICATION_AUTO_STATUS_DAYS.map((d) => (
-            <AdminChipButton key={d} selected={days === d} onClick={() => setDays(d)}>
-              {t(DAYS_LABEL[d])}
-            </AdminChipButton>
-          ))}
-        </div>
+      <AdminPageHeader titleKey="admin_menu_notifications_auto" descriptionKey="admin_notif_auto_desc" />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("admin_notif_auto_period")}>
+        {NOTIFICATION_AUTO_STATUS_DAYS.map((d) => (
+          <AdminChipButton key={d} selected={days === d} onClick={() => setDays(d)}>
+            {t(DAYS_LABEL[d])}
+          </AdminChipButton>
+        ))}
       </div>
-      <p className="text-[13px] text-sam-muted">{t("admin_notif_auto_desc")}</p>
 
       <AdminTabs
         ariaLabel={t("admin_menu_notifications_auto")}

@@ -2378,6 +2378,7 @@ export const adminMemberSharedMessages = {
     admin_s7d_capacity_end_after_start: "종료일은 시작일 이후여야 합니다.",
     admin_s7d_collision_same_store_multi: "같은 매장이 다른 placement에서 같은 기간에 집행 중입니다. 정책상 허용될 수 있으니 확인하세요.",
     admin_s7d_collision_same_creative_multi: "같은 소재가 여러 placement에 연결되어 있습니다.",
+    admin_s7_ops_untitled_post: "(제목 없음)",
   },
   en: {
     // 플랫폼 감사 v3 (2026-12-02): 회원 화면 묶음에도 실리는 모듈(이벤트 조치·편집·하단 탭)이 쓰는 키
@@ -4741,5 +4742,6 @@ export const adminMemberSharedMessages = {
     admin_s7d_capacity_end_after_start: "End date must be after start date.",
     admin_s7d_collision_same_store_multi: "Same store runs on different placements in the same period. May be allowed — review.",
     admin_s7d_collision_same_creative_multi: "Same creative is linked to multiple placements.",
+    admin_s7_ops_untitled_post: "(No title)",
   },
 } as const;

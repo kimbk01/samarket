@@ -143,7 +143,7 @@ export function AdminExposurePolicyPage() {
           )}
           {!writeAction.allowed && writeAction.reason ? (
             <p className="mb-2 text-xs text-sam-muted" data-admin-action-denied="1">
-              수정 비활성: {writeAction.reason}
+              {t("admin_s7_ops_edit_disabled", { reason: writeAction.reason })}
             </p>
           ) : null}
           <ExposurePolicyTable

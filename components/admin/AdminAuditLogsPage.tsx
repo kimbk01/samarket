@@ -29,6 +29,7 @@ import {
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { financeAuditActionLabel, financeAuditTargetLabel } from "@/lib/admin/finance-audit-labels";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import type { MessageKey } from "@/lib/i18n/messages";
 
 type Row = {
   id: string;
@@ -52,12 +53,12 @@ type ListState =
 const EXTRAS = ["actor_type", "actor", "target_type", "target_id"] as const;
 type Extra = (typeof EXTRAS)[number];
 
-const ACTOR_OPTIONS: { value: AuditLogActorFilter; ko: string; en: string }[] = [
-  { value: "human", ko: "사람 작업 (자동 작업 제외)", en: "People (exclude automated)" },
-  { value: "admin", ko: "관리자", en: "Admins" },
-  { value: "user", ko: "회원", en: "Members" },
-  { value: "system", ko: "자동 작업 (시스템·cron)", en: "Automated (system/cron)" },
-  { value: "all", ko: "전체", en: "All" },
+const ACTOR_OPTIONS: { value: AuditLogActorFilter; labelKey: MessageKey }[] = [
+  { value: "human", labelKey: "admin_s7_ops_audit_actor_human" },
+  { value: "admin", labelKey: "admin_s7_ops_audit_actor_admin" },
+  { value: "user", labelKey: "admin_s7_ops_audit_actor_user" },
+  { value: "system", labelKey: "admin_s7_ops_audit_actor_system" },
+  { value: "all", labelKey: "admin_s7_ops_audit_actor_all" },
 ];
 
 const ACTOR_TYPE_LABEL: Record<string, { ko: string; en: string }> = {
@@ -195,7 +196,7 @@ export function AdminAuditLogsPage() {
           >
             {ACTOR_OPTIONS.map((o) => (
               <option key={o.value} value={o.value}>
-                {ko ? o.ko : o.en}
+                {t(o.labelKey)}
               </option>
             ))}
           </select>

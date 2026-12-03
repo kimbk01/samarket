@@ -9,6 +9,8 @@
  */
 
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
+import { adminServerLanguage } from "@/lib/i18n/admin-server-language";
+import { translateBy } from "@/lib/i18n/translate-by";
 import { isAdminUuid } from "@/lib/admin/chat-admin/admin-chat-list-url-state";
 import { resolveMoimRooms } from "@/lib/admin/moim/moim-room-ref.server";
 import {
@@ -187,8 +189,9 @@ export async function listChatReportQueue(
         s(p.nickname) || s(p.username),
       ])
     );
+    const lang = await adminServerLanguage();
     const label = (id: string | null) =>
-      id ? labelById.get(id) || `회원 ${id.replace(/-/g, "").slice(0, 8)}` : "";
+      id ? labelById.get(id) || translateBy(lang, "admin_s7_ops_member_fallback", { id: id.replace(/-/g, "").slice(0, 8) }) : "";
     for (const row of rows) {
       row.reporterLabel = label(row.reporterId);
       row.reportedUserLabel = label(row.reportedUserId);

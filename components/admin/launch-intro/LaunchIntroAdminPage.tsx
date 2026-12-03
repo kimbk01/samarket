@@ -75,6 +75,7 @@ import {
 import { AdminTechId, formatAdminShortId } from "@/components/admin/ui/AdminTechId";
 import { AdminAdDeleteAction } from "@/components/admin/ads/AdminAdDeleteAction";
 import { launchIntroInvalidPublicationReasonKey } from "@/lib/launch-intro/invalid-publication-reason";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 /** 광고 감사 I-5: API·검사 오류 코드 → 한국어 문구 (원문 코드는 모르는 코드일 때만 괄호로) */
 const LAUNCH_INTRO_ERROR_KEYS = {
@@ -549,7 +550,7 @@ function LaunchIntroScenePanel() {
     window.scrollTo({ top: 0 });
   };
   const [previewIndex, setPreviewIndex] = useState(0);
-  const [previewNotice, setPreviewNotice] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** Publish schedule (P5), Manila wall time; empty = no limit. */
   const [schedule, setSchedule] = useState<{
     startLocal: string;
@@ -1782,7 +1783,7 @@ function LaunchIntroScenePanel() {
                 landscape={landscape}
                 onSceneIndexChange={setPreviewIndex}
                 onStop={() => setPlaying(false)}
-                onNotice={setPreviewNotice}
+                onNotice={toast.info}
               />
               <div className="flex justify-center">
                 {playing ? (
@@ -1793,7 +1794,6 @@ function LaunchIntroScenePanel() {
                   <AdminActionButton
                     variant="secondary"
                     onClick={() => {
-                      setPreviewNotice(null);
                       setPreviewIndex(0);
                       setPlaying(true);
                     }}
@@ -1804,8 +1804,6 @@ function LaunchIntroScenePanel() {
               </div>
               {playing ? (
                 <p className="text-center sam-text-body-secondary text-sam-muted">{t("admin_launch_intro_scene_n", { n: String(previewIndex + 1) })}</p>
-              ) : previewNotice ? (
-                <p className="max-w-[300px] text-center sam-text-body-secondary text-sam-muted">{previewNotice}</p>
               ) : null}
             </div>
           </div>

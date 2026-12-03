@@ -104,6 +104,7 @@ import { adminAuditS7Messages } from "./catalog/admin-audit-s7";
 import { adminAuditS7SharedMessages } from "./catalog/admin-audit-s7-shared";
 import { adminAuditS7MembersMessages } from "./catalog/admin-audit-s7-members";
 import { adminAuditS7DeliveryMessages } from "./catalog/admin-audit-s7-delivery";
+import { adminAuditS7OpsMessages } from "./catalog/admin-audit-s7-ops";
 import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
 import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
 import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
@@ -351,6 +352,7 @@ export type MessageKey =
   | KeyOf<typeof adminAuditS7SharedMessages.ko>
   | KeyOf<typeof adminAuditS7MembersMessages.ko>
   | KeyOf<typeof adminAuditS7DeliveryMessages.ko>
+  | KeyOf<typeof adminAuditS7OpsMessages.ko>
   | KeyOf<typeof adminDipickV2StoresMessages.ko>
   | KeyOf<typeof adminDipickV2OrdersMessages.ko>
   | KeyOf<typeof adminDipickV2FeesMessages.ko>
@@ -542,6 +544,7 @@ type EnMessageKey =
   | KeyOf<typeof adminAuditS7SharedMessages.en>
   | KeyOf<typeof adminAuditS7MembersMessages.en>
   | KeyOf<typeof adminAuditS7DeliveryMessages.en>
+  | KeyOf<typeof adminAuditS7OpsMessages.en>
   | KeyOf<typeof adminDipickV2StoresMessages.en>
   | KeyOf<typeof adminDipickV2OrdersMessages.en>
   | KeyOf<typeof adminDipickV2FeesMessages.en>
