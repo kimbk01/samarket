@@ -19,6 +19,7 @@ export const SEO_LANDING_SLUGS = [
   "philippines-travel",
   "philippines-golf",
   "philippines-korean-food",
+  "angeles-clark",
 ] as const;
 export type SeoLandingSlug = (typeof SEO_LANDING_SLUGS)[number];
 
@@ -88,6 +89,14 @@ export const SEO_LANDING_PAGES: Readonly<Record<SeoLandingSlug, SeoLandingDefini
     keyPrefix: "seo_food",
     feed: { kind: "lounge_topics", topicSlugs: ["food"] },
     webPath: "/stores",
+  },
+  /** 키워드 플래너 2026-12-03 필리핀: angeles city·clark pampanga 1만~10만, angeles city news·things to do·room/house for rent angeles 100~1천 · 한국 「앙헬레스」 1천~1만 */
+  "angeles-clark": {
+    slug: "angeles-clark",
+    keyPrefix: "seo_angeles",
+    /** 글 목록 없음 — 운영 DB 2026-12-03 라운지 공개 글 중 앙헬레스·클락 지역 0개(케손 41·칼루칸 22·마닐라 13). 다른 지역 글을 앙헬레스 화면에 보이지 않는다(독립 감사). 지역 글이 생기면 지역 필터로 켠다 */
+    feed: { kind: "none" },
+    webPath: "/philife",
   },
 };
 

@@ -8,6 +8,7 @@ import { safeTranslate } from "@/lib/i18n/safe-translate";
 import {
   DIBAY_ANDROID_PLAY_STORE_URL,
   DIBAY_APP_LANDING_PATH,
+  DIBAY_APP_STORE_GO_QUERY,
   DIBAY_IOS_APP_STORE_URL,
 } from "@/lib/share/app-store-links";
 import { DIBAY_PUBLIC_WEB_ORIGIN } from "@/lib/seo/public-web-origin";
@@ -93,6 +94,12 @@ function buildJsonLd(lang: SeoLandingLanguage, def: SeoLandingDefinition, origin
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
+/**
+ * 「앱 받기」 = `/download?go=1` — 서버가 기기를 보고 Play 스토어(Android)·App Store(iPhone)로 바로 보낸다(이미 운영 중인 스티커 QR 경로).
+ * 설치된 기기는 스토어 화면에서 「열기」, 그 밖 기기(PC)는 다운로드 안내 화면. 서버 이동이라 일반 <a> (클라이언트 라우팅 아님).
+ */
+const SEO_LANDING_INSTALL_HREF = `${DIBAY_APP_LANDING_PATH}?${DIBAY_APP_STORE_GO_QUERY}=1`;
+
 export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguage; params: SeoLandingRouteParams }) {
   const def = await resolveDefinition(params);
   if (!def) notFound();
@@ -129,12 +136,12 @@ export async function SeoLandingPage({ lang, params }: { lang: SeoLandingLanguag
         </ul>
 
         <div className="mt-6 flex flex-wrap gap-2">
-          <Link
-            href={DIBAY_APP_LANDING_PATH}
+          <a
+            href={SEO_LANDING_INSTALL_HREF}
             className="rounded-ui-rect bg-sam-primary px-5 py-3 text-[15px] font-semibold text-white"
           >
             {t("seo_landing_cta_install")}
-          </Link>
+          </a>
           <Link
             href={def.webPath}
             className="rounded-ui-rect border border-sam-border bg-sam-surface px-5 py-3 text-[15px] font-semibold text-sam-fg"
