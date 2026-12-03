@@ -37,6 +37,8 @@ export type ReferenceAuthorityResult =
  * TRADE_POST                   | posts: own listing or visible (MEMBER)        | ACTIVE (Trade Admin D-29)
  * TRADE_CHAT_ROOM              | chat_rooms item_trade: buyer/seller (MEMBER)  | ACTIVE (Trade Admin D-29)
  * TRADE_SANCTION               | sanctions.user_id + scope=trade (MEMBER)      | ACTIVE (Trade appeal D-28)
+ * ACCOUNT_MODERATION           | user_moderation_events.user_id (MEMBER)       | ACTIVE (Admin audit S5 G7)
+ * MOIM_SANCTION                | moim_sanctions: member/host = self, moim = host (MEMBER) | ACTIVE (Admin audit S5 G7)
  *
  * Any other / unknown type → DENY (fail-closed). No default pass-through.
  * Support does NOT mutate Ads / Finance / Partner — references are read pointers only.
@@ -62,6 +64,9 @@ export const SUPPORT_REFERENCE_TYPES = [
   "TRADE_POST",
   "TRADE_CHAT_ROOM",
   "TRADE_SANCTION",
+  // 어드민 감사 5단계 G7 — 계정 정지·모임 제재 이의제기 참조 (support_cases.reference_type 은 text · CHECK 없음, 운영 12-03 확인)
+  "ACCOUNT_MODERATION",
+  "MOIM_SANCTION",
 ] as const;
 
 export type SupportReferenceType = (typeof SUPPORT_REFERENCE_TYPES)[number];
@@ -389,6 +394,42 @@ export async function assertSupportReferenceAuthority(
         return { ok: false, error: "reference_forbidden" };
       }
       return { ok: true };
+    }
+    case "ACCOUNT_MODERATION": {
+      // 계정 조치 기록(정지·차단 등) — 본인 기록만
+      if (input.audience !== "MEMBER") {
+        return { ok: false, error: "reference_forbidden" };
+      }
+      const { data } = await sb
+        .from("user_moderation_events")
+        .select("id, user_id")
+        .eq("id", referenceId)
+        .maybeSingle();
+      if (!data || String((data as { user_id?: string }).user_id) !== input.userId) {
+        return { ok: false, error: "reference_forbidden" };
+      }
+      return { ok: true };
+    }
+    case "MOIM_SANCTION": {
+      // 모임 제재 — 회원·모임장 대상이면 그 회원 본인, 모임 대상이면 그 모임의 모임장
+      if (input.audience !== "MEMBER") {
+        return { ok: false, error: "reference_forbidden" };
+      }
+      const { data } = await sb
+        .from("moim_sanctions")
+        .select("id, moim_id, target_kind, target_id")
+        .eq("id", referenceId)
+        .maybeSingle();
+      const row = (data ?? null) as { moim_id?: string | null; target_kind?: string | null; target_id?: string | null } | null;
+      if (!row) return { ok: false, error: "reference_forbidden" };
+      if (row.target_kind === "member" || row.target_kind === "host") {
+        return String(row.target_id ?? "") === input.userId ? { ok: true } : { ok: false, error: "reference_forbidden" };
+      }
+      if (row.target_kind === "moim" && row.moim_id) {
+        const { data: moim } = await sb.from("moims").select("id, host_user_id").eq("id", row.moim_id).maybeSingle();
+        if (moim && String((moim as { host_user_id?: string | null }).host_user_id ?? "") === input.userId) return { ok: true };
+      }
+      return { ok: false, error: "reference_forbidden" };
     }
     default:
       // Exhaustiveness fail-closed — never pass through.

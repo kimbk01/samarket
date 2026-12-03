@@ -211,7 +211,11 @@ export function AdminSanctionLedgerPage() {
       ) : null}
       {excludedText("filter") ? (
         <div className="rounded-ui-rect border border-sam-border bg-sam-surface px-3 py-2 sam-text-helper text-sam-muted">
-          {t("admin_reports_action_filter_applies_report_actions", { ledgers: excludedText("filter") })}
+          {/* G6: 처리 유형 조건 = 신고 처리 기록만 · 대상 회원 조건 = 회원 칸이 없는 광고 제재 원장 제외 */}
+          {t(
+            query.extras.action_type ? "admin_reports_action_filter_applies_report_actions" : "admin_reports_member_filter_excludes_ledgers",
+            { ledgers: excludedText("filter") }
+          )}
         </div>
       ) : null}
 

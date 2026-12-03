@@ -190,7 +190,8 @@ describe("4) 문의 탭 건수 — 같은 범위·같은 조건으로 서버가 
     if (!res.ok) return;
     expect(res.tabCounts).toEqual(Object.fromEntries(ADMIN_SUPPORT_TABS.map((t) => [t, 3])));
     const heads = chains.filter((ops) => ops.some(([m, a]) => m === "select" && (a[1] as { head?: boolean })?.head === true));
-    expect(heads).toHaveLength(ADMIN_SUPPORT_TABS.length);
+    // 어드민 감사 5단계 NS2: 지금 탭(ACTIONABLE)은 목록 total(같은 조건)로 채운다 — head count 는 나머지 탭만
+    expect(heads).toHaveLength(ADMIN_SUPPORT_TABS.length - 1);
     const list = chains.find((ops) => ops.some(([m, a]) => m === "select" && a[0] === "*"))!;
     const orsOf = (ops: Array<[string, unknown[]]>) => ops.filter(([m]) => m === "or").map(([, a]) => String(a[0]));
     for (const ops of heads) {
@@ -200,7 +201,8 @@ describe("4) 문의 탭 건수 — 같은 범위·같은 조건으로 서버가 
     // 탭 상태만 다르다 — 「전체」는 상태 조건 없음
     const statusOf = (ops: Array<[string, unknown[]]>) => ops.find(([m, a]) => m === "in" && a[0] === "status")?.[1][1] ?? null;
     expect(heads.map(statusOf)).toContainEqual(null);
-    expect(heads.map(statusOf)).toContainEqual(["OPEN", "WAITING_ADMIN"]);
+    expect(heads.map(statusOf)).not.toContainEqual(["OPEN", "WAITING_ADMIN"]);
+    expect(list.some(([m, a]) => m === "in" && a[0] === "status" && JSON.stringify(a[1]) === JSON.stringify(["OPEN", "WAITING_ADMIN"]))).toBe(true);
   });
 
   it("tabCounts 가 없으면 건수 질의 없음 (공통 고객지원 화면 그대로)", async () => {
@@ -254,9 +256,18 @@ describe("4) 목록 API — 범위 + tabCounts=1 일 때만 범위 건수, 그�
     expect(counts).not.toHaveBeenCalled();
   });
 
-  it("범위 없는 공통 화면은 tabCounts=1 이어도 응답 그대로 (counts 있음 · tabCounts 없음)", async () => {
+  // 어드민 감사 5단계 NS2: 공통 고객센터도 tabCounts=1 이면 같은 조건의 탭 숫자 (전체 counts 는 세지 않음)
+  it("범위 없는 공통 화면도 tabCounts=1 → tabCounts 응답 · 전체 counts 질의 없음", async () => {
+    const { list, counts, call } = await loadRoute();
+    const j = await call("tab=ALL&audience=MEMBER&tabCounts=1");
+    expect(j.tabCounts).toEqual({ ACTIONABLE: 1, WAITING_USER: 2, RESOLVED: 3, ARCHIVED: 0, ALL: 6 });
+    expect(list.mock.calls[0][1]).toMatchObject({ tabCounts: true, audience: "MEMBER" });
+    expect(counts).not.toHaveBeenCalled();
+  });
+
+  it("tabCounts 없는 옛 호출은 전체 counts 그대로", async () => {
     const { counts, call } = await loadRoute();
-    const j = await call("tab=ALL&tabCounts=1");
+    const j = await call("tab=ALL");
     expect(j.counts).toBeTruthy();
     expect("tabCounts" in j).toBe(false);
     expect(counts).toHaveBeenCalledTimes(1);

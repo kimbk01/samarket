@@ -66,6 +66,7 @@ describe("R3 Member Detail Control Center IA", () => {
       "delivery",
       "chat",
       "reports",
+      "sanctions",
       "address",
       "ops",
       "points",

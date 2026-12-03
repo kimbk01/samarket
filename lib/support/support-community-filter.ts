@@ -125,8 +125,15 @@ export function supportAppealOrFilter(): string {
  * G-07 (감사 2026-10-30) — 중앙 고객지원 `?type=appeal`(도메인 범위 없음) = 전 도메인 이의신청.
  * 커뮤니티 이의신청 ∪ 거래 이의신청 (같은 support_cases · 같은 판정식을 합친 것뿐, 새 데이터 없음).
  */
+/** 어드민 감사 5단계 G7 — 서비스 범위 밖 이의신청 참조 (계정 정지 · 모임 제재). 중앙 고객지원 「이의신청」 보기에만 */
+export const SUPPORT_PLATFORM_APPEAL_REFERENCE_TYPES = ["ACCOUNT_MODERATION", "MOIM_SANCTION"] as const;
+
 export function supportAllDomainAppealOrFilter(): string {
-  return [supportAppealOrFilter(), supportTradeAppealOrFilter()].join(",");
+  return [
+    supportAppealOrFilter(),
+    supportTradeAppealOrFilter(),
+    `reference_type.in.(${SUPPORT_PLATFORM_APPEAL_REFERENCE_TYPES.join(",")})`,
+  ].join(",");
 }
 
 /** 메모리 판정 (테스트·상세 범위 검사용) — 위 or() 식과 같은 규칙 */

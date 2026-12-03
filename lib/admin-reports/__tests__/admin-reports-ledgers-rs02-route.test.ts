@@ -81,6 +81,7 @@ describe("전체 신고 현황 — 원장 5종 커서 모드", () => {
       "store_reports",
       "community_messenger_reports",
       "chat_reports",
+      "moim_reports",
     ]);
     expect(resolveAdminReportLedgers({ domain: "reports", targetType: "", reason: "", target: "" }, all).included).toEqual([
       "reports",
@@ -91,6 +92,7 @@ describe("전체 신고 현황 — 원장 5종 커서 모드", () => {
     );
     expect(noChats.included).not.toContain("community_messenger_reports");
     expect(noChats.excluded).toEqual([{ source: "community_messenger_reports", reason: "permission" }]);
+    // 어드민 감사 5단계 G5: 모임 신고 원장(모임 권한) — 대상 유형 moim
     const chatOnly = resolveAdminReportLedgers({ domain: "", targetType: "chat", reason: "", target: "" }, all);
     expect(chatOnly.included).toEqual(["reports", "community_feed", "community_messenger_reports", "chat_reports"]);
     const reason = resolveAdminReportLedgers({ domain: "", targetType: "", reason: "spam", target: "" }, all);
@@ -122,7 +124,12 @@ describe("전체 신고 현황 — 원장 5종 커서 모드", () => {
     };
     expect(json.ok).toBe(true);
     expect(json.partial).toBe(true);
-    expect(json.excludedSources).toEqual([{ source: "community_messenger_reports", reason: "permission" }]);
+    // 메신저(chats 키 없음) · 모임 신고(moim 키 없음, 어드민 감사 5단계 G5) 제외
+    expect(json.excludedSources).toEqual([
+      { source: "community_messenger_reports", reason: "permission" },
+      { source: "moim_reports", reason: "permission" },
+    ]);
+    expect(calls.some((c) => c.table === "moim_reports")).toBe(false);
     expect(calls.some((c) => c.table === "community_messenger_reports")).toBe(false);
     expect(json.reports.map((r) => `${r.ledgerSource}:${r.id}`)).toEqual([
       "store_reports:s2",
@@ -159,12 +166,20 @@ describe("제재 기록 — 원장 3종 커서 모드", () => {
       excluded: [
         { source: "sanctions", reason: "filter" },
         { source: "user_moderation_events", reason: "filter" },
+        { source: "moim_sanctions", reason: "filter" },
+        { source: "ad_sanction_events", reason: "filter" },
       ],
     });
-    const noCommunity = resolveSanctionLedgerSources({ actionType: null }, (s) => s !== "community");
+    const noCommunity = resolveSanctionLedgerSources({ actionType: null }, (s) => s !== "community", {
+      canViewSource: () => false,
+    });
     expect(noCommunity.included).toEqual(["report_actions", "sanctions", "user_moderation_events"]);
     expect(noCommunity.sanctionScopes).toEqual(["platform", "trade"]);
-    expect(noCommunity.excluded).toEqual([{ source: "sanctions", scope: "community", reason: "permission" }]);
+    expect(noCommunity.excluded).toEqual([
+      { source: "sanctions", scope: "community", reason: "permission" },
+      { source: "moim_sanctions", reason: "permission" },
+      { source: "ad_sanction_events", reason: "permission" },
+    ]);
   });
 
   it("병합 · 키 유일 · 건수 합 · 커뮤니티 scope 권한 없음 → partial + scope 조건", async () => {

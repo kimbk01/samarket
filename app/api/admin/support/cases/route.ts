@@ -60,10 +60,10 @@ export async function GET(req: NextRequest) {
 
   // 최종 점검 L6: 권한 확인이 이미 본 관리자 id 를 쓴다(인증 조회 1번)
   const adminUserId: string | null = assignee === "ME" ? gate.actor.userId : null;
-  // 정보 공유 범위판(독립 재감사 2026-12-02): `tabCounts=1` + 범위(`group=community|trade`)일 때만 같은 범위·같은 조건의
-  // 탭별 건수(`tabCounts`)를 목록과 병렬로 센다 — 그때는 전체 기준 `counts`(화면이 쓰지 않음)를 세지 않아 요청 예산이 늘지 않는다.
-  // 범위·`tabCounts` 가 없는 공통 고객지원 화면 응답은 그대로.
-  const wantScopedTabCounts = scope !== null && sp.get("tabCounts") === "1";
+  // `tabCounts=1` 이면 같은 조건(범위·필터·검색 — 탭만 뺌)의 탭별 건수(`tabCounts`)를 목록과 병렬로 센다 — 그때는 전체 기준
+  // `counts` 를 세지 않는다. 어드민 감사 5단계 NS2: 공통 고객센터도 같은 방식(예전에는 범위가 있을 때만 · 필터를 걸어도 전체 숫자).
+  // 지금 탭은 목록 total 로 채워 숫자 쿼리 4개(예전 5개). `tabCounts` 없는 옛 호출은 전체 기준 `counts` 그대로.
+  const wantScopedTabCounts = sp.get("tabCounts") === "1";
 
   const [res, counts] = await Promise.all([
     listSupportCasesForAdmin(sb, {

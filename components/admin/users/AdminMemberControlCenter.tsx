@@ -23,6 +23,7 @@ import { AdminMemberStorePanel } from "@/components/admin/users/AdminMemberStore
 import { AdminMemberChatPanel } from "@/components/admin/users/AdminMemberChatPanel";
 import { AdminMemberOpsPanel } from "@/components/admin/users/AdminMemberOpsPanel";
 import { AdminMemberReportsPanel } from "@/components/admin/users/AdminMemberReportsPanel";
+import { AdminMemberSanctionsPanel } from "@/components/admin/users/AdminMemberSanctionsPanel";
 import { AdminMemberDangerZone } from "@/components/admin/users/AdminMemberDangerZone";
 import {
   executeMemberManagementAction,
@@ -371,6 +372,12 @@ export function AdminMemberControlCenter({
             user={user}
             onOpenOps={() => selectTab("ops")}
           />
+        </div>
+      ) : null}
+
+      {lazy.has("sanctions") ? (
+        <div hidden={tab !== "sanctions"}>
+          <AdminMemberSanctionsPanel userId={user.id} />
         </div>
       ) : null}
 

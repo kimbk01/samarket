@@ -99,6 +99,7 @@ import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partn
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
 import { storeFeeReliefMessages } from "./catalog/store-fee-relief";
 import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminAuditS5bMessages } from "./catalog/admin-audit-s5b";
 import { adminDipickV2StoresMessages } from "./catalog/admin-dipick-v2-stores";
 import { adminDipickV2OrdersMessages } from "./catalog/admin-dipick-v2-orders";
 import { adminDipickV2FeesMessages } from "./catalog/admin-dipick-v2-fees";
@@ -340,6 +341,7 @@ export type MessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.ko>
   | KeyOf<typeof storeFeeReliefMessages.ko>
   | KeyOf<typeof adminFeeReliefMessages.ko>
+  | KeyOf<typeof adminAuditS5bMessages.ko>
   | KeyOf<typeof adminDipickV2StoresMessages.ko>
   | KeyOf<typeof adminDipickV2OrdersMessages.ko>
   | KeyOf<typeof adminDipickV2FeesMessages.ko>
@@ -525,6 +527,7 @@ type EnMessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.en>
   | KeyOf<typeof storeFeeReliefMessages.en>
   | KeyOf<typeof adminFeeReliefMessages.en>
+  | KeyOf<typeof adminAuditS5bMessages.en>
   | KeyOf<typeof adminDipickV2StoresMessages.en>
   | KeyOf<typeof adminDipickV2OrdersMessages.en>
   | KeyOf<typeof adminDipickV2FeesMessages.en>

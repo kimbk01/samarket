@@ -31,6 +31,8 @@ export const MEMBER_DETAIL_TAB_ORDER = [
   "delivery",
   "chat",
   "reports",
+  /** 어드민 감사 5단계 G6 — 도메인 제재 이력(읽기 전용) */
+  "sanctions",
   "address",
   "ops",
   "points",
