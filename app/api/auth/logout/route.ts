@@ -1,4 +1,5 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { clearActiveSessionCookie, readActiveSessionIdCookie } from "@/lib/auth/active-session";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
@@ -101,7 +102,9 @@ async function buildLogoutClearCookieResponse(
       },
       cookies: {
         getAll() {
-          return request.cookies.getAll();
+          return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "logout", {
+            path: request.nextUrl.pathname,
+          });
         },
         setAll(cookiesToSet: CookieToSet[]) {
           cookiesToSet.forEach(({ name, value }) => {
@@ -170,7 +173,9 @@ export async function POST(request: NextRequest) {
     },
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "logout", {
+          path: request.nextUrl.pathname,
+        });
       },
       setAll(cookiesToSet: CookieToSet[]) {
         cookiesToSet.forEach(({ name, value }) => {

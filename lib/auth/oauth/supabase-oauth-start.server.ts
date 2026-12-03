@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { sanitizeNextPath } from "@/lib/auth/safe-next-path";
 import {
   NATIVE_OAUTH_CAPACITOR_RETURN_PATH,
@@ -98,7 +99,10 @@ function createOAuthSupabaseClient(cookieStore: OAuthCookieStore, secureCookies:
       sameSite: "lax",
       secure: secureCookies,
     },
-    cookies: cookieStore,
+    cookies: {
+      getAll: () => sanitizeSupabaseAuthCookiesForServer(cookieStore.getAll(), "oauth_start"),
+      setAll: (cookiesToSet: Parameters<OAuthCookieStore["setAll"]>[0]) => cookieStore.setAll(cookiesToSet),
+    },
   });
 }
 

@@ -1,5 +1,6 @@
 import type { User } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { NextRequest, NextResponse } from "next/server";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
 import { DIBAY_SIGNUP_TERMS_PATH } from "@/lib/auth/dibay-signup-status";
@@ -72,7 +73,9 @@ export async function GET(req: NextRequest) {
     },
     cookies: {
       getAll() {
-        return req.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(req.cookies.getAll(), "auth_callback", {
+          path: req.nextUrl.pathname,
+        });
       },
       setAll(
         cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]

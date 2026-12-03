@@ -514,3 +514,21 @@ Contract delta (UI 표시·파일 소유만 — 의미 변화 없음):
 - 불변: Session / Destination / Completion / Profile writer / Thin Handoff / Provider adapter · `finishClientAuthLogin`·`runCommonAuthClientCompletion` 경로 · NO_MEGA_FSM · PLAN_B4.
 
 증거: `auth-completion-provider-ui-boundary-contract` · `ui-client-sync-handoff-contract` · `dead-completion-quarantine-contract` · `auth-state-boundary-contract`(새 처리부 파일을 검사 목록에 추가 — 검사 약화 없음) · `login-surface-separation-contract` · `lib/auth/__tests__/guest-access-contract.test.ts`.
+
+---
+
+## Amendment 2026-12-03 — 깨진 로그인 쿠키를 서버 Supabase 클라이언트에 넘기지 않음 (Reopen §4 trigger 3: Runtime 에서 증명된 Code First Break · trigger 4: 보안 · Owner 「구현 진행」 2026-12-03)
+
+First Break / 근거 (PROD Vercel 기록 · CODE · 로컬 재현):
+- 11-28 15:40 PHT `GET /api/exchange-rates` 1건, 12-03 01:04 PHT `POST /api/me/devices/register` 2건(한 요청) — `TypeError: Cannot create property 'user' on string '{"access_token":…'` 로 접근 토큰·이메일·이름이 서버 기록에 그대로 남음. 둘 다 Google 가입·약관 동의 1~2분 안, 새 토큰 발급 직후.
+- 원인: 로그인 쿠키 조각을 합친 글자가 JSON 이 아니면 `@supabase/auth-js` 2.99.2 `getItemAsync` 가 문자열을 그대로 돌려주고, 서버 클라이언트 초기화 `_recoverAndRefresh` 가 `currentSession.user = …` 에서 TypeError → 라이브러리 `console.error(err)`. 같은 요청에서 세션 삭제(`[dibay-srv-refresh] write: clear`) → 0.2초 뒤 `session_lost_redirect`(가입 직후 로그아웃).
+- 해당 두 세션은 운영 `auth.refresh_tokens` 0행(종료됨) — 기록의 토큰으로 지금 로그인 불가.
+- 쿠키가 깨지는 원인 자체는 NOT_PROVEN(기록 표시가 잘려 깨진 위치 미확인).
+
+Contract delta:
+- `lib/supabase/sanitize-supabase-auth-cookies.ts` — 서버 `createServerClient` 의 `cookies.getAll` 에서 라이브러리와 같은 순서로 조각을 합쳐 `base64-` 를 풀고 JSON 객체가 아니면 그 묶음(본체·조각)의 **값만 비워** 넘긴다 — 읽기는 로그인 안 된 요청과 같고, 이름이 남아 새 세션을 쓸 때 라이브러리가 옛 조각을 지운다(이름까지 빼면 새 로그인 뒤 옛 `.2` 등이 남아 다시 깨짐 — 독립 재감사 지적). JSON 객체면 그대로(유효성·만료는 라이브러리 몫). PKCE `…-code-verifier`·다른 쿠키 무변경. 응답에서 쿠키를 지우지 않는다(요청 뒤 브라우저가 새 정상 쿠키를 썼을 수 있음).
+- 깨진 경우 값 없는 한 줄 `[auth-cookie-corrupt]`(출처·경로·앱 여부·조각 수·길이·인코딩·실패 종류) — 원인 특정용. 같은 모양은 1분에 1번.
+- 적용: 쿠키를 읽는 서버 클라이언트 11곳 전부 — `proxy.ts` · `lib/supabase/supabase-server-route.ts` · 글 읽기 `resolve-posts-read-clients` · 로그아웃 2 · 세션 · QR 상태 · 네이티브 교환 · OAuth 콜백 · 회원 쓰기 관문 · 소셜 로그인 시작. `member-token-claims` 는 쿠키를 넘기지 않음(빈 배열).
+- 불변: Session / Destination / Completion / Profile 의미 · 정상 쿠키 경로 · 브라우저 클라이언트 · 라이브러리 버전.
+
+증거: `lib/supabase/__tests__/sanitize-supabase-auth-cookies.test.ts` — 고치기 전 재현(가짜 토큰이 console.error 에 찍힘) · 고친 뒤 미기록 · 정상 조각/한 덩어리 무변경 · 섞여도 JSON 이면 무변경 · 깨진 3조각 위 새 세션 쓰기 때 옛 조각 3개 삭제(이름까지 빼던 첫 구현에서는 실패 확인) · 서버 클라이언트 목록 계약(새 곳이 생기면 실패).

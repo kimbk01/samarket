@@ -1,4 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { after, NextRequest, NextResponse } from "next/server";
 import { storeAppleSigninRefreshToken } from "@/lib/auth/native/apple-siwa-token.server";
 import { resolveAuthProviderLoginGate } from "@/lib/auth/auth-provider-store";
@@ -108,7 +109,9 @@ export async function POST(req: NextRequest) {
     },
     cookies: {
       getAll() {
-        return req.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(req.cookies.getAll(), "native_exchange", {
+          path: req.nextUrl.pathname,
+        });
       },
       setAll(cookiesToSet: CookieToSet[]) {
         sessionCookies.push(...cookiesToSet);

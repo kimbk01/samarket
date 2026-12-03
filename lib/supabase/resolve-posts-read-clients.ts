@@ -1,5 +1,6 @@
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { NextRequest } from "next/server";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
@@ -36,7 +37,9 @@ export function createSupabaseFromRequestForRead(
     },
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "posts_read", {
+          path: request.nextUrl.pathname,
+        });
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         /* 읽기 전용 라우트 — 쿠키는 쓰지 않는다(진단 기록만) */

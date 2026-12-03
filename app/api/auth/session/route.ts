@@ -6,6 +6,7 @@
  */
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
 import { resolveRouteHandlerUserIdFromSupabase } from "@/lib/auth/resolve-route-handler-user-id";
@@ -68,7 +69,9 @@ export async function GET(request: NextRequest) {
     },
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "auth_session", {
+          path: request.nextUrl.pathname,
+        });
       },
       setAll(cookiesToSet: CookieToSet[]) {
         logServerSessionRefreshDiag({

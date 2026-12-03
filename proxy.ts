@@ -1,5 +1,6 @@
 import { logServerSessionRefreshDiag } from "@/lib/auth/server-session-refresh-diag";
 import { createServerClient } from "@supabase/ssr";
+import { sanitizeSupabaseAuthCookiesForServer } from "@/lib/supabase/sanitize-supabase-auth-cookies";
 import { type NextRequest, NextResponse } from "next/server";
 import { cookieSecureFromNextRequest } from "@/lib/auth/cookie-secure-flag";
 import {
@@ -256,7 +257,7 @@ export async function proxy(request: NextRequest) {
     },
     cookies: {
       getAll() {
-        return request.cookies.getAll();
+        return sanitizeSupabaseAuthCookiesForServer(request.cookies.getAll(), "proxy", { path: pathname });
       },
       setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
         logServerSessionRefreshDiag({
