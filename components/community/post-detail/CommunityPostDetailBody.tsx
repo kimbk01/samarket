@@ -15,17 +15,17 @@ import { communityViewerDisplayUrl } from "@/lib/community/post-image-display";
 import { PostTextWithVideos } from "@/components/community/post-detail/PostTextWithVideos";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { localizeImportedPostBody } from "@/lib/community/community-display-fallbacks";
-import { usePostTranslation } from "@/lib/post-translation/use-post-translation.client";
-import { PostTranslationToggle } from "@/components/post-translation/PostTranslationToggle";
+import type { UsePostTranslation } from "@/lib/post-translation/use-post-translation.client";
 
 type Props = {
   post: NeighborhoodFeedPostDTO;
+  /** 「번역 보기」 상태 — 버튼은 위 주제 줄에 있고(시안 v3), 본문은 번역됨이면 번역 값으로 그린다 */
+  translation: UsePostTranslation;
 };
 
-export function CommunityPostDetailBody({ post }: Props) {
+export function CommunityPostDetailBody({ post, translation }: Props) {
   const { t } = useI18n();
-  /** 「번역 보기」(2026-12-04) — 번역됨이면 제목·본문만 번역 값으로. 사진·링크 주소·글 모양은 원문과 같다 */
-  const translation = usePostTranslation({ domain: "community", postId: post.id, title: post.title, content: post.content });
+  /** 번역됨이면 제목·본문만 번역 값으로. 사진·링크 주소·글 모양은 원문과 같다 */
   const translated = translation.translation;
   const displayTitle = translated ? translated.title : post.title;
   const displayContent = translated ? translated.content : post.content;
@@ -68,7 +68,6 @@ export function CommunityPostDetailBody({ post }: Props) {
       ) : (
         <PostTextWithVideos text={bodyText} className={CM_BODY_CLASS} />
       )}
-      <PostTranslationToggle translation={translation} className="mt-2" />
 
       {showImageGallery ? (
         <div className="mt-4">

@@ -47,6 +47,8 @@ import { CommunityPostDetailHeader } from "./post-detail/CommunityPostDetailHead
 import { CommunityPostCategoryRow } from "./post-detail/CommunityPostCategoryRow";
 import { CommunityPostDetailAuthorRow } from "./post-detail/CommunityPostDetailAuthorRow";
 import { CommunityPostDetailBody } from "./post-detail/CommunityPostDetailBody";
+import { usePostTranslation } from "@/lib/post-translation/use-post-translation.client";
+import { PostTranslationToggle } from "@/components/post-translation/PostTranslationToggle";
 import { CommunityPostDetailTags } from "./post-detail/CommunityPostDetailTags";
 import {
   CommunityPostDetailStatsActions,
@@ -83,6 +85,8 @@ export function CommunityDetail({
   const { t, safeT, language } = useI18n();
   const router = useRouter();
   const requireAction = useRequireAuthAction();
+  /** 「번역 보기」 — 버튼은 주제 줄 오른쪽(시안 v3 2026-12-04), 본문은 같은 상태로 번역 값을 그린다 */
+  const postTranslation = usePostTranslation({ domain: "community", postId: post.id, title: post.title, content: post.content });
   const communityPostNotificationReadOnceRef = useRef<string | null>(null);
   const [mounted, setMounted] = useState(false);
   /** 지금 보는 회원 = 회원 상태 SSOT(`useClientMembershipState`) — 캐시가 늦게 차도(주소로 바로 연 상세) 다시 그린다 */
@@ -547,6 +551,7 @@ export function CommunityDetail({
             isQuestion={post.is_question}
             topBadge={post.is_notice ? "notice" : post.is_pinned ? "pinned" : null}
             isAd={isAd}
+            trailing={<PostTranslationToggle translation={postTranslation} />}
           />
           <CommunityPostDetailAuthorRow
             authorName={communityAuthorNameText(post.author_name, t)}
@@ -564,7 +569,7 @@ export function CommunityDetail({
             onOwnEdit={canOwnEdit ? onEditPost : undefined}
             ownDeleteBusy={busy}
           />
-          <CommunityPostDetailBody post={post} />
+          <CommunityPostDetailBody post={post} translation={postTranslation} />
           {post.source_attribution?.sourceName || post.source_attribution?.canonicalUrl ? (
             <div className="mt-4 rounded-ui-rect border border-[var(--cm-border)] bg-[var(--cm-page-bg)] px-3 py-3 sam-text-helper text-[var(--cm-muted)]" data-user-content="">
               <div className="font-medium text-[var(--cm-fg)]">{t("community_source_attribution_label")}</div>

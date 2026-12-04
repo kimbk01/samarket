@@ -221,6 +221,7 @@ export function isObservedDibayRequest(
     const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const url = new URL(raw, env.pageOrigin);
     if (/call/i.test(url.pathname) || isCallPathForNavigationStall(url.pathname)) return false;
+    if (isLongRunningDibayApiPath(url.pathname)) return false;
     let headers: Headers | null = null;
     try {
       headers = new Headers(init?.headers ?? (typeof input === "object" && "headers" in input ? input.headers : undefined));
@@ -234,6 +235,17 @@ export function isObservedDibayRequest(
   } catch {
     return false;
   }
+}
+
+/**
+ * 원래 8초를 넘을 수 있는 API — 멈춤이 아니라 정상 처리 시간이다. 화면이 자기 「진행 중」·실패 문구를 따로 보여 준다.
+ * - `/api/post-translations`: 「번역 보기」 Claude 번역(서버 마감 50초 · 2026-12-04 운영 실측 긴 글 18.1초에
+ *   「DIBAY 연결이 잠시 원활하지 않아요」가 잘못 뜸). 화면은 「번역 중…」·「다시 시도」.
+ */
+const LONG_RUNNING_DIBAY_API_PATHS: readonly string[] = ["/api/post-translations"];
+
+export function isLongRunningDibayApiPath(pathname: string): boolean {
+  return LONG_RUNNING_DIBAY_API_PATHS.includes(pathname.replace(/\/+$/, ""));
 }
 
 /** 관찰 감싸기 — 요청·응답을 바꾸지 않는다(같은 promise 를 그대로 돌려준다) */
