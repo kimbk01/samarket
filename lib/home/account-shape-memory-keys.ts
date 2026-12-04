@@ -11,6 +11,8 @@ export const ACCOUNT_SHAPE_MEMORY_STORAGE_KEYS = [
   "dibay:mypage-first-fold:v2",
   /** 모임 홈 동네 모임 구역 모양(도시 이름 포함 — 손님 칸은 「전체 지역」이라 도시 없음) */
   "dibay:moim-home-first-fold:v1",
+  /** DIPICK 모집 배너 주 버튼·고객센터 FAB 유형용 매장 상태(첫 매장 id 포함 — 손님 칸은 매장 없음) */
+  "dibay:delivery-owner-entry:v1",
 ] as const;
 
 /** 각 키의 저장 지도에서 손님 칸만 남긴다(없으면 키를 지운다). 실패는 키 삭제로 처리 — 계정 칸을 남기지 않는다. */

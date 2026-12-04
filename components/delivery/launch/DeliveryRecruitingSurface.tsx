@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SupportContextProvider } from "@/components/support/SupportContextProvider";
@@ -40,38 +39,60 @@ function supportContextFor(owner: DeliveryStoreOwnerEntry | null, enabled: boole
 }
 
 export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicState }) {
-  const { t, language } = useI18n();
   const owner = useDeliveryStoreOwnerEntry(true);
-  const texts = resolveDeliveryLaunchTexts(state.content, language);
+  return (
+    <DeliveryRecruitingHeroLayout state={state} primaryAction={<DeliveryRecruitingPrimary state={state} owner={owner} />} fitViewport />
+  );
+}
 
-  let primary: ReactNode;
-  if (!owner) {
-    primary = <DeliveryRecruitingPrimaryPending />;
-  } else {
-    const label =
-      owner.gate.kind === "empty" ? texts.applyLabel || t(owner.entry.titleKey) : t(owner.entry.titleKey);
-    const badge = owner.entry.approvalStatusForBadge
-      ? formatStoreApprovalStatusI18n(owner.entry.approvalStatusForBadge, t)
-      : null;
-    primary = (
-      <Link
-        href={owner.entry.href}
-        prefetch={false}
-        className={DELIVERY_RECRUITING_PRIMARY_CLASS}
-        data-delivery-recruiting-cta={owner.gate.kind}
-      >
-        <span>{label}</span>
-        {/* 무료 기간이면 매장 상태와 상관없이 표시 — 지금 매장은 모두 시험 매장 (Owner 2026-11-29 「모두 나와야 하는 부분」) */}
-        {state.freePromoActive ? (
-          <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(language).chip} />
-        ) : null}
-        {badge ? (
-          <span className="rounded-full bg-sam-primary-soft px-2 py-0.5 text-[12px] font-bold text-sam-primary">{badge}</span>
-        ) : null}
-      </Link>
+/**
+ * 배너 주 버튼 — 실제 화면(`DeliveryRecruitingHero`)과 DIPICK 첫 화면 자리(`StoresHomeRecruitingFirstFold`)가 같은 부품을 쓴다.
+ * 매장 상태를 모르면(기억도 응답도 없음) 보이지 않는 같은 높이 자리(`DeliveryRecruitingPrimaryPending`).
+ * 자리 그림(`inert`)에서는 누를 수 없는 표시만 — 같은 모양.
+ */
+export function DeliveryRecruitingPrimary({
+  state,
+  owner,
+  inert = false,
+}: {
+  state: DeliveryLaunchPublicState;
+  owner: DeliveryStoreOwnerEntry | null;
+  inert?: boolean;
+}) {
+  const { t, language } = useI18n();
+  if (!owner) return <DeliveryRecruitingPrimaryPending />;
+  const texts = resolveDeliveryLaunchTexts(state.content, language);
+  const label = owner.gate.kind === "empty" ? texts.applyLabel || t(owner.entry.titleKey) : t(owner.entry.titleKey);
+  const badge = owner.entry.approvalStatusForBadge
+    ? formatStoreApprovalStatusI18n(owner.entry.approvalStatusForBadge, t)
+    : null;
+  const inner = (
+    <>
+      <span>{label}</span>
+      {/* 무료 기간이면 매장 상태와 상관없이 표시 — 지금 매장은 모두 시험 매장 (Owner 2026-11-29 「모두 나와야 하는 부분」) */}
+      {state.freePromoActive ? <DeliveryRecruitingCouponChip label={deliveryLaunchCouponTexts(language).chip} /> : null}
+      {badge ? (
+        <span className="rounded-full bg-sam-primary-soft px-2 py-0.5 text-[12px] font-bold text-sam-primary">{badge}</span>
+      ) : null}
+    </>
+  );
+  if (inert) {
+    return (
+      <span className={DELIVERY_RECRUITING_PRIMARY_CLASS} data-delivery-recruiting-cta={owner.gate.kind}>
+        {inner}
+      </span>
     );
   }
-  return <DeliveryRecruitingHeroLayout state={state} primaryAction={primary} fitViewport />;
+  return (
+    <Link
+      href={owner.entry.href}
+      prefetch={false}
+      className={DELIVERY_RECRUITING_PRIMARY_CLASS}
+      data-delivery-recruiting-cta={owner.gate.kind}
+    >
+      {inner}
+    </Link>
+  );
 }
 
 /**

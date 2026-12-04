@@ -37,7 +37,10 @@ vi.mock("@/components/addresses/MandatoryAddressGate", () => ({
   SAMARKET_ADDRESSES_UPDATED_EVENT: "samarket:addresses-updated",
 }));
 vi.mock("@/lib/auth/require-auth-action", () => ({ requireAuthAction: () => {} }));
-vi.mock("@/lib/delivery/launch/use-delivery-store-owner-entry", () => ({ useDeliveryStoreOwnerEntry: () => null }));
+vi.mock("@/lib/delivery/launch/use-delivery-store-owner-entry", () => ({
+  useDeliveryStoreOwnerEntry: () => null,
+  useRememberedDeliveryStoreOwnerEntry: () => null,
+}));
 vi.mock("@/lib/addresses/fetch-address-defaults-client", async () => {
   const actual = await vi.importActual<typeof import("@/lib/addresses/fetch-address-defaults-client")>(
     "@/lib/addresses/fetch-address-defaults-client"
@@ -241,8 +244,8 @@ describe("D2 — 모집 중 자리 = 실제 화면 구조(배너 레이아웃 + 
     expect(hub).toContain('import { StoresHomeRecruitingDim } from "@/components/stores/home/hub/StoresHomeRecruitingDim";');
     expect(hub).not.toContain("function StoresHomeRecruitingDim");
     const fold = read("components/stores/home/hub/StoresHomeRecruitingFirstFold.tsx");
-    expect(fold).toContain("<DeliveryRecruitingHeroLayout state={state} primaryAction={<DeliveryRecruitingPrimaryPending />} fitViewport />");
-    expect(read("components/delivery/launch/DeliveryRecruitingSurface.tsx")).toContain("primary = <DeliveryRecruitingPrimaryPending />;");
+    expect(fold).toContain("primaryAction={<DeliveryRecruitingPrimary state={state} owner={owner} inert />}");
+    expect(read("components/delivery/launch/DeliveryRecruitingSurface.tsx")).toContain("if (!owner) return <DeliveryRecruitingPrimaryPending />;");
     expect(read("components/layout/hub-skeleton-parts.tsx")).not.toContain("min-h-[min(58dvh,480px)]");
   });
 });
