@@ -162,6 +162,8 @@ describe("platform admin menu SSOT contract (CUT J)", () => {
       "delivery-section-stores",
       "delivery-orders",
       "delivery-section-field",
+      // 재감사 v2 §7 D17: 매장 신뢰 (신고·후기·문의)
+      "delivery-section-store-trust",
       // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰·상품권·매장 노출 (← 프로모션)
       "delivery-section-ad-promo",
       "delivery-section-fees",

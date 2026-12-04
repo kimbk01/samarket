@@ -19,7 +19,13 @@ import { CHAT_REPORT_OPEN_STATUSES } from "@/lib/admin/metrics/chat-metrics";
  */
 export const CHAT_REPORT_SOURCES = ["messenger", "trade_chat", "trade_report"] as const;
 export type ChatReportSource = (typeof CHAT_REPORT_SOURCES)[number];
-export type ChatReportSourceFilter = ChatReportSource | "all";
+/**
+ * 화면 탭 (재감사 v2 §3): 「메신저」 = messenger · 「거래 채팅」 = trade (옛 거래 채팅 + 통합 거래 신고의 채팅 대상 —
+ * 처리 대기 칸 `trade_chat_reports` 와 같은 두 원천) · 그 밖에 원천 하나(옛 주소) · 전체.
+ */
+export const CHAT_REPORT_SOURCE_GROUPS = { trade: ["trade_chat", "trade_report"] } as const satisfies Record<string, readonly ChatReportSource[]>;
+export type ChatReportSourceGroup = keyof typeof CHAT_REPORT_SOURCE_GROUPS;
+export type ChatReportSourceFilter = ChatReportSource | ChatReportSourceGroup | "all";
 
 /** 운영 상태 묶음 — `open` = 처리 대기(접수 + 검토 중, 기본 보기 · 대시보드 「지금 처리할 일」과 동일). */
 /** telRING SSOT (2026-12-02): + 「제재 완료」(sanctioned — 처리 완료 중 제재가 있었던 신고) */
@@ -208,7 +214,10 @@ export function parseChatReportQueueQuery(sp: SearchLike): ChatReportQueueQuery 
   const status = (sp.get("status") ?? "").trim();
   const target = (sp.get("target") ?? sp.get("targetId") ?? sp.get("room") ?? "").trim();
   return {
-    source: (CHAT_REPORT_SOURCES as readonly string[]).includes(source) ? (source as ChatReportSource) : "all",
+    source:
+      (CHAT_REPORT_SOURCES as readonly string[]).includes(source) || Object.hasOwn(CHAT_REPORT_SOURCE_GROUPS, source)
+        ? (source as ChatReportSourceFilter)
+        : "all",
     status: (CHAT_REPORT_STATUS_FILTERS as readonly string[]).includes(status)
       ? (status as ChatReportStatusFilter)
       : "open",
@@ -257,7 +266,12 @@ export function chatReportSourcesFor(
   filter: ChatReportSourceFilter,
   domain: ChatReportQueueQuery["domain"] = ""
 ): ChatReportSource[] {
-  const base = filter === "all" ? [...CHAT_REPORT_SOURCES] : [filter];
+  const base: ChatReportSource[] =
+    filter === "all"
+      ? [...CHAT_REPORT_SOURCES]
+      : Object.hasOwn(CHAT_REPORT_SOURCE_GROUPS, filter)
+        ? [...CHAT_REPORT_SOURCE_GROUPS[filter as ChatReportSourceGroup]]
+        : [filter as ChatReportSource];
   // 레거시 거래 채팅 신고·통합 거래 신고는 거래 방에만 있다 — 다른 방 유형이면 메신저 신고만.
   return domain && domain !== "trade" ? base.filter((s) => s === "messenger") : base;
 }

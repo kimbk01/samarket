@@ -29,7 +29,8 @@ import { adminMenu, filterMenuForPublicSidebar, type AdminMenuItem } from "@/com
 const EXPECTED_LIST_HREF: Partial<Record<AdminActionQueueCategory, string>> = {
   delivery_alerts: "/admin/delivery-alerts",
   orders_attention: "/admin/store-orders?queue=admin_attention&period=last_7_days",
-  settlements_actionable: "/admin/store-settlements?state=review_required",
+  // 재감사 v2 §3-5: 환불 검토 → 「환불 검토」 탭 (tab=review = state review_required 고정 보기)
+  settlements_actionable: "/admin/store-settlements?tab=review",
   cash_charges: "/admin/delivery-ads/cash-charges",
   // 감사 3단계 DB2: 옛 주소가 status 를 버려 충전 승인 화면으로 바로 연다
   user_charges: "/admin/advertising/charges?charge=point&status=open",
@@ -50,6 +51,13 @@ const EXPECTED_LIST_HREF: Partial<Record<AdminActionQueueCategory, string>> = {
   support_actionable: "/admin/support?filter=ACTIONABLE#action-required",
   store_applications: "/admin/stores?status=actionable",
   store_inquiry_open: "/admin/store-inquiries?status=open",
+  // 재감사 v2 §3 (2026-12-04): 신고 대상 등록부 · 승인 6종 · 재무 칸
+  moim_reports: "/admin/community/moims/reports?status=open",
+  trade_chat_reports: "/admin/chats/reported?type=trade",
+  feed_ad_reports: "/admin/advertising/sanctions?tab=reported",
+  operator_popup_pending: "/admin/advertising/approvals?kind=popup_admin,ptr",
+  gift_payout_pending: "/admin/gift-certificates?tab=ledger&ledger=settlement",
+  platform_coupon_payable: "/admin/store-settlements?tab=payable",
 };
 
 /** 목록 API 가 실제로 요구하는 권한 (requireAdminPermission / 도메인 가드). */
@@ -103,7 +111,9 @@ describe("Admin Action Queue — count = CTA list (감사 2026-11-24)", () => {
     const p = buildAdminActionQueueCountsRpcParams(new Date("2026-11-24T00:00:00Z"));
     expect(p.delivery_alert_statuses).toEqual([...DELIVERY_ALERT_ADMIN_ACTIONABLE_STATUSES]);
     const alertsRoute = readFileSync(join(process.cwd(), "app/api/admin/delivery-operation-alerts/route.ts"), "utf8");
-    expect(alertsRoute).toContain('evQ.in("event_status", ["open", "acknowledged", "muted"])');
+    // 목록 기본 보기·숫자 대체 조회·DB 함수 인자 = 같은 상수 (재감사 v2 §3 상태 목록 한 곳)
+    expect(alertsRoute).toContain('evQ = evQ.in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE]);');
+    expect(alertsRoute).toContain("p_open_statuses: [...DELIVERY_ALERT_ADMIN_ACTIONABLE]");
     // 감사 v3 6-1 (DB 20271202170000): 배달 광고 운영 · 팝업 승인 대기 = 승인 대기 화면과 같은 원장·같은 거름
     const href = (k: AdminActionQueueCategory) =>
       new URL(getAdminActionQueueCategoryDef(k).listHref!, "https://admin.local").searchParams.get("kind");

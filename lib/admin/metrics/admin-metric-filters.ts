@@ -8,7 +8,7 @@
  *
  * PostgREST 빌더(`q`)에 필터만 더한다 — select·정렬·페이지는 호출 쪽 몫. 클라이언트 안전(서버 모듈 import 없음).
  */
-import { ADMIN_ACTIONABLE_STORE_APPROVAL } from "@/lib/admin/admin-ops-actionable-status";
+import { ADMIN_ACTIONABLE_STORE_APPROVAL, TRADE_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import { ADMIN_SUPPORT_TAB_STATUSES, type AdminSupportTab } from "@/lib/support/support-case-types";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- PostgREST builder chain */
@@ -32,8 +32,8 @@ export function applyAccountDeletionRequestStatusFilter(q: Q, status: string): Q
 export const TRADE_REPORT_TABS = ["open", "sanctioned", "rejected", "all"] as const;
 export type TradeReportTab = (typeof TRADE_REPORT_TABS)[number];
 
-/** 처리 대기 거래 신고 = 접수 + 검토 중 */
-export const TRADE_REPORT_OPEN_STATUSES = ["pending", "reviewing"] as const;
+/** 처리 대기 거래 신고 = 접수 + 검토 중 (처리 대기 단일 정의 `TRADE_REPORT_ADMIN_ACTIONABLE`) */
+export const TRADE_REPORT_OPEN_STATUSES = TRADE_REPORT_ADMIN_ACTIONABLE;
 
 export const TRADE_REPORT_TAB_STATUSES: Readonly<Record<TradeReportTab, readonly string[] | null>> = {
   open: TRADE_REPORT_OPEN_STATUSES,

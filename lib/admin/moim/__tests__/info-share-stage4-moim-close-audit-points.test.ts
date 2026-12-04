@@ -204,7 +204,7 @@ describe("C12 모임 신고 검색", () => {
     const s = await resolveAdminMoimReportSearch(sb, "없는이름");
     expect(s?.empty).toBe(true);
     const before = calls.length;
-    const res = await listAdminMoimReports(sb, { status: null, targetType: null, moimId: null, limit: 50, offset: 0, search: s });
+    const res = await listAdminMoimReports(sb, { statuses: null, targetType: null, moimId: null, limit: 50, offset: 0, search: s });
     expect(res).toEqual({ ok: true, total: 0, rows: [] });
     expect(calls.length).toBe(before);
   });

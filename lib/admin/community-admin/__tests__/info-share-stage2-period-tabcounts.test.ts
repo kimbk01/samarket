@@ -120,18 +120,19 @@ describe("E11 모임 신고·모임장 요청·모임 제재 — 기간(PHT 날�
 });
 
 describe("E10 모임 신고 상태 탭 건수 — 같은 조건(상태 제외) head count", () => {
-  it("tabCounts=1 → 상태 4개 각각 head count · 대상 유형·기간 같은 조건 · 결과 = 탭별 count", async () => {
-    const counts: Record<string, number> = { received: 7, reviewing: 2, actioned: 5, dismissed: 1 };
+  it("tabCounts=1 → 탭 5개(처리 대기 + 상태 4개) 각각 head count · 대상 유형·기간 같은 조건 · 결과 = 탭별 count", async () => {
+    // 탭 = 상태 묶음 (`moimAdminReportRawStatuses`) — 처리 대기 = received + reviewing (재감사 v2 §3 · 배지와 같은 정의)
+    const byStatuses: Record<string, number> = { "received,reviewing": 9, received: 7, reviewing: 2, actioned: 5, dismissed: 1 };
     handler = (c) => {
       if (c.table === "moim_reports" && c.selectCols === "id" && !c.range) {
-        return { data: null, error: null, count: counts[String(filterValue(c, "eq", "status"))] };
+        return { data: null, error: null, count: byStatuses[(filterValue(c, "in", "status") as string[]).join(",")] };
       }
       return { data: [], error: null, count: 0 };
     };
     const j = await json(await moimReportsGET(req("/api/admin/moim/reports", { status: "received", type: "post", tabCounts: "1", ...DAY })));
-    expect(j.tabCounts).toEqual(counts);
+    expect(j.tabCounts).toEqual({ open: 9, received: 7, reviewing: 2, actioned: 5, dismissed: 1 });
     const heads = fake.calls.filter((c) => c.table === "moim_reports" && c.selectCols === "id" && !c.range);
-    expect(heads).toHaveLength(4);
+    expect(heads).toHaveLength(5);
     for (const h of heads) {
       expect(filterValue(h, "eq", "target_type")).toBe("post");
       expectPhtDayBoundary(h);
@@ -140,7 +141,7 @@ describe("E10 모임 신고 상태 탭 건수 — 같은 조건(상태 제외) h
 
   it("한 탭이 실패하면 그 탭만 null (화면이 숨김) · tabCounts 없으면 응답에 없음", async () => {
     handler = (c) =>
-      c.table === "moim_reports" && c.selectCols === "id" && filterValue(c, "eq", "status") === "actioned"
+      c.table === "moim_reports" && c.selectCols === "id" && String(filterValue(c, "in", "status")) === "actioned"
         ? { data: null, error: { message: "boom" } }
         : { data: [], error: null, count: 3 };
     const j = await json(await moimReportsGET(req("/api/admin/moim/reports", { tabCounts: "1" })));

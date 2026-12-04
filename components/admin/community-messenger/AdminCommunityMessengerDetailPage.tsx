@@ -77,6 +77,7 @@ import {
 } from "@/lib/admin-community-messenger/admin-room-manage-rules";
 import { formatAdminCallDuration } from "@/lib/admin/chat-admin/format-call-duration";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
+import { MESSENGER_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 type Detail = AdminCommunityMessengerRoomDetail;
 type CmMessageItem = Detail["messages"][number];
@@ -102,7 +103,7 @@ type OpenSheet =
   | { kind: "ban"; member: Participant }
   | { kind: "ban_lift"; member: Participant };
 
-const CM_REPORT_OPEN = new Set(["received", "reviewing"]);
+const CM_REPORT_OPEN: ReadonlySet<string> = new Set(MESSENGER_REPORT_ADMIN_ACTIONABLE);
 const NO_DELETE_HINT_KEY: Record<ReturnType<typeof adminRoomNoDeleteReason>, MessageKey> = {
   trade_order: "admin_telring_room_actions_no_delete_hint",
   open_group: "admin_telring_room_actions_no_delete_hint_open_group",

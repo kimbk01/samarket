@@ -29,9 +29,10 @@ function fakeSb(results: Record<string, Result>, calls: { table: string; ops: st
         };
       }
       builder.then = (resolve: (r: Result) => unknown) => {
-        // 거래 회원 신고(target_type user)는 `reports:user` 결과 (감사 3단계 재감사 — 거래글·회원 칸 분리)
-        const userReports = table === "reports" && rec.ops.some((o) => o.includes('"target_type",["user"]'));
-        const key = userReports ? "reports:user" : table;
+        // 통합 신고는 대상 종류별 칸 (등록부 — 거래글·회원·거래 채팅·피드 광고) → `reports:<대상>` 결과
+        const targetOp = table === "reports" ? rec.ops.find((o) => o.startsWith('in:["target_type"')) : undefined;
+        const sub = targetOp?.includes('"user"') ? "user" : targetOp?.includes('"chat_room"') ? "chat" : targetOp?.includes('"feed_ad"') ? "feed_ad" : null;
+        const key = sub && results[`reports:${sub}`] ? `reports:${sub}` : table;
         return resolve(results[key] ?? { count: 0, data: [], error: null });
       };
       return builder;
@@ -47,26 +48,20 @@ const PROD_SNAPSHOT: Record<string, Result> = {
   // Direct-pay model: admin settlement work = cancel/refund commission reviews only.
   store_sale_fee_obligations: { count: 1, error: null },
   store_orders: { count: 63, error: null },
-  // 배달 광고 운영 = 승인 대기 원장(admin_ads_ledger_rows) 배달 2종 · status_tab pending · 삭제 제외 = 8건
-  // (감사 v3 6-1 · DB 20271202170000). 종료·삭제·다른 종류 대기는 세지 않는다.
-  "rpc:admin_ads_ledger_rows": {
-    data: [
-      ...Array.from({ length: 6 }, () => ({ kind: "delivery_banner", status_tab: "pending", deleted: false })),
-      ...Array.from({ length: 2 }, () => ({ kind: "delivery_sponsored", status_tab: "pending", deleted: false })),
-      { kind: "delivery_banner", status_tab: "ended", deleted: false },
-      { kind: "delivery_banner", status_tab: "pending", deleted: true },
-      { kind: "popup_owner", status_tab: "pending", deleted: true },
-      { kind: "popup_admin", status_tab: "incomplete", deleted: false },
-      { kind: "feed_member", status_tab: "pending", deleted: false },
-    ],
-    error: null,
-  },
+  // 승인 대기 6종·상품권·쿠폰 칸은 DB 함수(admin_action_queue_counts)에서만 센다 — 표별 조회에서는 확인 불가 (재감사 v2 §3 · 20271204210000)
   reports: { count: 2, error: null },
   "reports:user": { count: 0, error: null },
+  "reports:chat": { count: 0, error: null },
+  "reports:feed_ad": { data: [], error: null },
   community_messenger_reports: { count: 0, error: null },
   store_inquiries: { count: 4, error: null },
   feed_ad_requests: { data: [], error: null },
 };
+
+/** 표별 조회에서 확인 불가인 합계 칸 (DB 함수 전용 — 원장 판정을 원천 표에서 직접 세는 칸 · 재무 칸) */
+const RPC_ONLY_IN_TOTAL = ["delivery_ad_ops", "feed_ad_requests", "gift_payout_pending", "operator_popup_pending", "platform_coupon_payable", "platform_popup_pending"]
+  .filter((k) => ADMIN_ACTION_QUEUE_TOTAL_CATEGORIES.includes(k as never))
+  .sort();
 
 describe("Admin Action Queue registry contract", () => {
   it("every category is registered once; owner/legacy categories never enter the total", () => {
@@ -86,18 +81,20 @@ describe("Admin Action Queue registry contract", () => {
     const calls: { table: string; ops: string[] }[] = [];
     const sb = fakeSb(PROD_SNAPSHOT, calls);
     const r = await loadAdminActionQueueCounts({ storesSb: sb, notesSb: sb });
-    // 1 + 63 + 8 + 2 (messenger 0, store_inquiry 4 is owner work)
-    expect(r.total).toBe(74);
-    expect(r.total_complete).toBe(true);
+    // 1 + 63 + 2 (messenger 0, store_inquiry 4 is owner work) · DB 함수 전용 칸은 확인 불가라 합계 미완
+    expect(r.total).toBe(66);
+    expect(r.total_complete).toBe(false);
+    expect([...r.unavailable].sort()).toEqual(RPC_ONLY_IN_TOTAL);
     const sum = r.categories
       .filter((c) => c.inTotal && c.status === "ok")
       .reduce((n, c) => n + (c.count ?? 0), 0);
     expect(sum).toBe(r.total);
-    // 감사 3단계 재감사: `reports` 는 화면 탭과 1:1 로 2번 — 거래글(product·post)·회원(user). 겹치는 대상 없음, 채팅 대상은 세지 않는다
+    // 재감사 v2 §3: `reports` 는 등록부 칸마다 1번 — 거래글(product·post·comment)·회원·거래 채팅·피드 광고. 겹치는 대상 없음
     const reportQueries = calls.filter((c) => c.table === "reports");
-    expect(reportQueries).toHaveLength(2);
-    expect(reportQueries.map((c) => c.ops.find((o) => o.includes('"target_type"')))).toEqual([
-      'in:["target_type",["product","post"]]',
+    expect(reportQueries.map((c) => c.ops.find((o) => o.includes('"target_type"'))).sort()).toEqual([
+      'in:["target_type",["chat_room","chat_message"]]',
+      'in:["target_type",["feed_ad"]]',
+      'in:["target_type",["product","post","comment"]]',
       'in:["target_type",["user"]]',
     ]);
     expect(r.store_inquiry_open).toBe(4);
@@ -115,7 +112,7 @@ describe("Admin Action Queue registry contract", () => {
     // 처리 필요 주문 = 최근 7일 (배달 대시보드와 같은 기준) — 장기 미종결은 운영 위험으로 분리.
     expect(orders?.ops.some((o) => o.startsWith('gte:["created_at"'))).toBe(true);
     const settle = calls.find((c) => c.table === "store_sale_fee_obligations");
-    expect(settle?.ops).toContain('eq:["adjustment_status","review_required"]');
+    expect(settle?.ops).toContain('in:["adjustment_status",["review_required"]]');
     expect(calls.some((c) => c.table === "store_settlements")).toBe(false);
   });
 
@@ -135,7 +132,7 @@ describe("Admin Action Queue registry contract", () => {
     expect(r.categories.find((c) => c.key === "reports")?.status).toBe("unavailable");
     expect(r.total_complete).toBe(false);
     expect(r.unavailable).toEqual(expect.arrayContaining(["settlements_actionable", "reports"]));
-    expect(r.total).toBe(63 + 8);
+    expect(r.total).toBe(63);
   });
 
   it("only a missing SOURCE relation is treated as not-deployed (0)", () => {
@@ -164,24 +161,23 @@ describe("Admin Action Queue registry contract", () => {
       count: null,
     });
     expect(operator.categories.find((c) => c.key === "reports")?.status).toBe("forbidden");
-    // 감사 2026-11-24: 주문 예외는 목록 API 권한(business)과 같게 — 권한 없는 운영자는 delivery_ad_ops(8)만
+    // 감사 2026-11-24: 주문 예외는 목록 API 권한(business)과 같게 — 권한 없는 운영자에게 숫자로 세는 칸 없음
     expect(operator.categories.find((c) => c.key === "orders_attention")?.status).toBe("forbidden");
-    expect(operator.total).toBe(8);
-    expect(operator.total_complete).toBe(true);
+    expect(operator.total).toBe(0);
 
     const finance = await loadAdminActionQueueCounts({
       storesSb: sb,
       notesSb: sb,
       permissionScope: { isSuperAdmin: false, permissions: ["business", "reports"] },
     });
-    expect(finance.total).toBe(74);
+    expect(finance.total).toBe(66);
 
     const sup = await loadAdminActionQueueCounts({
       storesSb: sb,
       notesSb: sb,
       permissionScope: { isSuperAdmin: true, permissions: [] },
     });
-    expect(sup.total).toBe(74);
+    expect(sup.total).toBe(66);
   });
 
   it("sidebar badge sums mapped categories; unavailable mapped category flags the menu", () => {

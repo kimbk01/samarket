@@ -49,6 +49,25 @@ import { adminChatLabel } from "@/lib/admin/status-labels/chat-status-labels";
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
+import { AdminTabs, type AdminTabItem } from "@/components/admin/ui/AdminTabs";
+import { useAdminStorePointPendingCount } from "@/components/admin/store-points/admin-store-point-pending-context";
+import {
+  sumAdminQueueCountsForCategories,
+  type AdminActionQueueCategory,
+} from "@/lib/admin/admin-action-queue-registry";
+
+/**
+ * 화면 탭 = 처리 대기 칸 (재감사 v2 §3 「채팅 신고 화면: 메신저·거래 채팅 탭 · 배지는 탭별」).
+ * 배지 숫자 = 종·사이드바와 같은 처리 대기 칸 결과 (`/api/admin/admin-bell` 1회 조회를 공유).
+ */
+export const CHAT_REPORT_QUEUE_TABS: readonly {
+  id: "messenger" | "trade";
+  labelKey: MessageKey;
+  categories: readonly AdminActionQueueCategory[];
+}[] = [
+  { id: "messenger", labelKey: "admin_chat_report_tab_messenger", categories: ["messenger_actionable"] },
+  { id: "trade", labelKey: "admin_chat_report_tab_trade", categories: ["trade_chat_reports"] },
+];
 
 type LoadState =
   | { kind: "loading" }
@@ -135,6 +154,13 @@ export function AdminChatReportQueuePage({ lockedDomain, embedded = false, prese
   const [sheetRow, setSheetRow] = useState<ChatReportQueueRow | null>(null);
   const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
   const asc = chatReportQueueAscending(query);
+  const { queueCategories } = useAdminStorePointPendingCount();
+  const showTabs = !lockedDomain && !embedded;
+  const tabItems: AdminTabItem[] = CHAT_REPORT_QUEUE_TABS.map((tab) => ({
+    id: tab.id,
+    label: t(tab.labelKey),
+    count: sumAdminQueueCountsForCategories(tab.categories, queueCategories) || null,
+  }));
 
   useEffect(() => {
     setSearchDraft(query.q);
@@ -221,6 +247,16 @@ export function AdminChatReportQueuePage({ lockedDomain, embedded = false, prese
   return (
     <div className={embedded ? "space-y-4" : "space-y-4 p-4 md:p-6"} data-admin-chat-report-queue="1">
       {embedded ? null : <AdminPageHeader titleKey="admin_menu_chat_report_queue" description={t("admin_chat_reports_desc")} />}
+
+      {showTabs ? (
+        <AdminTabs
+          tabs={tabItems}
+          ariaLabel={t("admin_menu_chat_report_queue")}
+          value={query.source}
+          syncUrl={false}
+          onChange={(id) => navigate({ source: id as ChatReportQueueQuery["source"] })}
+        />
+      ) : null}
 
       <div data-admin-list-filters="chat-reports">
         <AdminFilterBar

@@ -1,3 +1,4 @@
+import { MESSENGER_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 /**
  * 채팅 Admin R1-A — 메시지 본문 열람·조치 정책 (순수 함수, 서버·클라이언트 공용).
  * 설계: docs/admin/dibay-admin-chat-audit-design.md §3.2·§3.3 (C-2·C-3·C-5).
@@ -87,7 +88,8 @@ export function chatRoomAdminPermissionKeys(domain: ChatAdminContentDomain): Arr
 export const TRADE_CHAT_ADMIN_PERMISSION_KEYS = chatRoomAdminPermissionKeys("trade");
 
 /** 열린 신고 상태 (CM reports CHECK: received·reviewing·resolved·rejected·sanctioned). */
-export const CM_REPORT_OPEN_STATUSES = ["received", "reviewing"] as const;
+/** = 처리 대기 단일 정의 `MESSENGER_REPORT_ADMIN_ACTIONABLE` (재감사 v2 §3) */
+export const CM_REPORT_OPEN_STATUSES = MESSENGER_REPORT_ADMIN_ACTIONABLE;
 export const CM_REPORT_CLOSED_STATUSES = ["resolved", "rejected", "sanctioned"] as const;
 
 export function decideChatContentAccess(input: {

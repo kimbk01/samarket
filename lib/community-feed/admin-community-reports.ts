@@ -4,6 +4,7 @@
  * 신고 인정/기각·조치는 `POST /api/admin/community-reports/:id/decision` 만.
  */
 
+import { COMMUNITY_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 import { getSupabaseServer } from "@/lib/chat/supabase-server";
 import { collectCommunityPostIdsForTopicSlug } from "@/lib/admin-community/collect-post-ids-for-topic";
 import {
@@ -415,7 +416,7 @@ export async function listCommunityReportsForAdmin(
       .limit(limit);
 
     if (opts.pending) {
-      q = q.in("status", ["open", "reviewing"]);
+      q = q.in("status", [...COMMUNITY_REPORT_ADMIN_ACTIONABLE]);
     } else if (opts.status?.trim()) {
       q = q.eq("status", opts.status.trim());
     }

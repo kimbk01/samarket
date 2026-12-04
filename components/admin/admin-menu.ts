@@ -18,6 +18,7 @@
  */
 
 import type { MessageKey } from "@/lib/i18n/messages";
+import { adminQueueBadgeLandingHref } from "@/lib/admin/admin-action-queue-registry";
 
 export type AdminMenuRole = "master" | "admin" | "operator" | "viewer";
 
@@ -304,6 +305,7 @@ const ADMIN_MENU_TITLE_KEY_BY_ITEM_KEY: Partial<Record<string, MessageKey>> = {
   "delivery-section-management": "admin_menu_delivery_section_management",
   "delivery-section-platform": "admin_menu_delivery_section_platform",
   "delivery-section-stores": "admin_menu_delivery_section_stores",
+  "delivery-section-store-trust": "admin_menu_delivery_section_store_trust",
   "delivery-section-field": "admin_menu_delivery_section_field",
   "delivery-section-fees": "admin_menu_delivery_section_fees",
   "delivery-section-promotions": "admin_menu_delivery_section_promotions",
@@ -625,7 +627,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "finance-withdrawals",
             title: "",
             // 감사 3단계 DB9: 배지 = 출금 요청(REQUESTED) → 메뉴도 같은 상태 거름으로 연다 (목록 기본은 전체, 「전체」 선택 유지)
-            path: "/admin/finance/withdrawals?status=REQUESTED",
+            path: adminQueueBadgeLandingHref("finance-withdrawals"),
             matchPaths: ["/admin/finance/withdrawals"],
             status: "done",
           },
@@ -671,7 +673,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       {
         key: "ads-console-approvals",
         title: "",
-        path: "/admin/advertising/approvals",
+        path: adminQueueBadgeLandingHref("ads-console-approvals"),
         matchPaths: ["/admin/feed-ad-requests/", "/admin/ad-applications/"],
         status: "done",
       },
@@ -699,7 +701,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       {
         key: "ads-console-sanctions",
         title: "",
-        path: "/admin/advertising/sanctions",
+        path: adminQueueBadgeLandingHref("ads-console-sanctions"),
         status: "done",
       },
       {
@@ -712,8 +714,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         // 충전 승인 — 회원 포인트 충전 · 매장 Cash 충전 (이름 통일)
         key: "ads-authority-charge-inquiry",
         title: "",
-        path: "/admin/advertising/charges",
+        path: adminQueueBadgeLandingHref("ads-authority-charge-inquiry"),
         matchPaths: [
+          "/admin/advertising/charges",
           "/admin/delivery-ads/cash-charges",
           "/admin/point-charges",
           "/admin/point-charges/",
@@ -744,8 +747,8 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "promotion-owner-requests",
             title: "",
-            path: "/admin/platform-event-owner-requests",
-            matchPaths: ["/admin/platform-event-owner-requests/"],
+            path: adminQueueBadgeLandingHref("promotion-owner-requests"),
+            matchPaths: ["/admin/platform-event-owner-requests", "/admin/platform-event-owner-requests/"],
             status: "done",
           },
         ],
@@ -785,7 +788,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
       {
         key: "cp-support-center",
         title: "",
-        path: "/admin/support",
+        path: adminQueueBadgeLandingHref("cp-support-center"),
         status: "done",
       },
       // 재감사 G-07 (Owner 승인 2026-10-30): 중앙 이의신청(전 도메인) — 같은 관제 화면의 보기
@@ -958,7 +961,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         title: "",
         status: "done",
         children: [
-          { key: "stores-commerce", title: "", path: "/admin/stores", status: "done" },
+          { key: "stores-commerce", title: "", path: adminQueueBadgeLandingHref("stores-commerce"), status: "done" },
           // 매장 입점·수수료 계약 목록 (설계 v2 §4-5, 2026-11-10)
           { key: "store-partner-agreements", title: "", path: "/admin/stores/partner-agreements", status: "done" },
           // 매장 사장님 전용 운영 공지 (설계 v3.2 §3-4, 2026-11-10) — 「앱 공지」 의 보는 사람 선택에서 독립 메뉴로
@@ -968,24 +971,6 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "store-products-admin",
             title: "",
             path: "/admin/store-products",
-            status: "partial",
-          },
-          {
-            key: "store-inquiries-admin",
-            title: "",
-            path: "/admin/store-inquiries",
-            status: "done",
-          },
-          {
-            key: "store-reports-admin",
-            title: "",
-            path: "/admin/store-reports",
-            status: "partial",
-          },
-          {
-            key: "store-reviews-admin",
-            title: "",
-            path: "/admin/store-reviews",
             status: "partial",
           },
         ],
@@ -1005,7 +990,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
             key: "delivery-orders-action-queue",
             title: "",
             // 감사 N-1 — 사이드바 숫자(최근 7일)와 같은 기간으로 연다 = 대기열 레지스트리 listHref 와 같은 주소
-            path: "/admin/store-orders?queue=admin_attention&period=last_7_days",
+            path: adminQueueBadgeLandingHref("delivery-orders-action-queue"),
             // 기간·대기열을 바꾼 주소(쿼리 없음 포함)도 같은 메뉴로 강조
             matchPaths: ["/admin/store-orders"],
             status: "partial",
@@ -1063,7 +1048,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "delivery-operation-alerts",
             title: "",
-            path: "/admin/delivery-alerts",
+            path: adminQueueBadgeLandingHref("delivery-operation-alerts"),
             status: "done",
           },
           {
@@ -1076,6 +1061,32 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
         ],
       },
       // 어드민 감사 4단계 (§1-3): 광고·홍보 — 쿠폰·상품권·매장 노출 (← 프로모션). key·경로·권한 불변.
+      // 어드민 감사 §1-3 계획 표 (재감사 v2 §7 D17): 매장 신고·리뷰·문의는 「매장」과 따로 「신고·리뷰·문의」 묶음
+      {
+        key: "delivery-section-store-trust",
+        title: "",
+        status: "done",
+        children: [
+          {
+            key: "store-reports-admin",
+            title: "",
+            path: adminQueueBadgeLandingHref("store-reports-admin"),
+            status: "partial",
+          },
+          {
+            key: "store-reviews-admin",
+            title: "",
+            path: "/admin/store-reviews",
+            status: "partial",
+          },
+          {
+            key: "store-inquiries-admin",
+            title: "",
+            path: "/admin/store-inquiries",
+            status: "done",
+          },
+        ],
+      },
       {
         key: "delivery-section-ad-promo",
         title: "",
@@ -1113,7 +1124,9 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "store-settlements-admin",
             title: "",
-            path: "/admin/store-settlements",
+            path: adminQueueBadgeLandingHref("store-settlements-admin"),
+            // 배지 = 환불 검토 → 메뉴는 「환불 검토」 탭으로 연다. 다른 탭도 같은 메뉴로 강조
+            matchPaths: ["/admin/store-settlements"],
             status: "partial",
           },
         ],
@@ -1301,7 +1314,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "reports-posts",
             title: "",
-            path: "/admin/trade/reports",
+            path: adminQueueBadgeLandingHref("reports-posts"),
             // 옛 「채팅 신고」 메뉴 주소 — 지금은 거래 신고 「거래 채팅」 탭 (R-2)
             matchPaths: ["/admin/reports?domain=trade", "/admin/chats/reported?domain=trade"],
             status: "done",
@@ -1409,7 +1422,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "community-feed-reports",
             title: "",
-            path: "/admin/community/reports",
+            path: adminQueueBadgeLandingHref("community-feed-reports"),
             matchPaths: ["/admin/community/moims/reports"],
             fallbackPaths: ["/admin/community/moims/reports"],
             status: "done",
@@ -1549,7 +1562,7 @@ export const adminMenu: AdminMenuItem[] = attachAdminMenuTitleKeys([
           {
             key: "chat-reported",
             title: "",
-            path: "/admin/chats/reported?type=messenger",
+            path: adminQueueBadgeLandingHref("chat-reported"),
             matchPaths: ["/admin/chats/reported"],
             status: "done",
           },

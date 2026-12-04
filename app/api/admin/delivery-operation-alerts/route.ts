@@ -5,6 +5,7 @@ import { manilaTodayStartUtcIso } from "@/lib/admin/metrics/manila-period";
 import { deliveryListRange, parseDeliveryListPageIfRequested } from "@/lib/admin/delivery-list/delivery-list-page";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
 import { isMissingRpcError } from "@/lib/admin/is-missing-rpc-error";
+import { DELIVERY_ALERT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,7 +46,12 @@ function numOrNull(v: unknown): number | null {
  * 함수가 아직 없으면(42883·PGRST202) 예전 조회 5번으로 대체한다.
  */
 async function loadAlertSummary(sbAny: any, uid: string, todayIso: string): Promise<DeliveryAlertSummary> {
-  const rpc = await sbAny.rpc("admin_delivery_alert_summary", { p_admin: uid, p_today_start: todayIso });
+  // 「미처리」 = 목록 기본 탭·처리 대기 칸과 같은 상태 (재감사 v2 §3 · DB 20271204210000)
+  const rpc = await sbAny.rpc("admin_delivery_alert_summary", {
+    p_admin: uid,
+    p_today_start: todayIso,
+    p_open_statuses: [...DELIVERY_ALERT_ADMIN_ACTIONABLE],
+  });
   if (!rpc.error && rpc.data && typeof rpc.data === "object") {
     const d = rpc.data as Record<string, unknown>;
     return {
@@ -65,17 +71,17 @@ async function loadAlertSummary(sbAny: any, uid: string, todayIso: string): Prom
       .from("delivery_operation_alert_events")
       .select("id", { count: "exact", head: true })
       .eq("assigned_admin_id", uid)
-      .in("event_status", ["open", "acknowledged"]),
+      .in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE]),
     sbAny
       .from("delivery_operation_alert_events")
       .select("id", { count: "exact", head: true })
       .is("assigned_admin_id", null)
-      .in("event_status", ["open", "acknowledged"]),
+      .in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE]),
     sbAny
       .from("delivery_operation_alert_events")
       .select("id", { count: "exact", head: true })
       .gt("escalation_count", 0)
-      .in("event_status", ["open", "acknowledged", "muted"]),
+      .in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE]),
     sbAny
       .from("delivery_operation_alert_events")
       .select("id", { count: "exact", head: true })
@@ -179,7 +185,7 @@ export async function GET(req: Request) {
   evQ = page ? evQ.order("id", { ascending: false }).range(...deliveryListRange(page)) : evQ.limit(limit);
 
   if (statusFilter === "open") {
-    evQ = evQ.in("event_status", ["open", "acknowledged", "muted"]);
+    evQ = evQ.in("event_status", [...DELIVERY_ALERT_ADMIN_ACTIONABLE]);
   } else if (statusFilter !== "all") {
     evQ = evQ.eq("event_status", statusFilter);
   }

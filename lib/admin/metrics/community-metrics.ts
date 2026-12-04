@@ -8,6 +8,7 @@
  *
  * 클라이언트 안전 — 서버 전용 모듈 import 금지.
  */
+import { MOIM_ADMIN_REPORT_TABS } from "@/lib/admin/moim/moim-admin-contract";
 import type { AdminPermissionKey } from "@/lib/types/admin-staff";
 import {
   getAdminActionQueueCategoryDef,
@@ -97,7 +98,7 @@ export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Reco
     reports: null,
     q: null,
   },
-  "/admin/community/moims/reports": { status: ["received", "reviewing", "actioned", "dismissed"], type: null, view: ["group"] },
+  "/admin/community/moims/reports": { status: MOIM_ADMIN_REPORT_TABS, type: null, view: ["group"] },
   "/admin/community/moims/host-requests": { status: ["requested", "done", "declined", "cancelled", "all"] },
   "/admin/community/moims/sanctions": { filter: ["active", "expiring", "expired", "revoked", "all"] },
 };
