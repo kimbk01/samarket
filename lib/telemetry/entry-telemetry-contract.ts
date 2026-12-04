@@ -46,6 +46,14 @@ export const ENTRY_FAILURE_CLASSES = [
   "nav_stall",
   "nav_watchdog",
   "chunk_stall",
+  /** 화면 틀 안 오류 화면(`app/(main)/error.tsx`) — 설계 app-resume-nav-flicker 2-5 · 4단계(실패 위치) */
+  "segment_error",
+  /** 메신저 오류 화면(`community-messenger/error.tsx`) */
+  "messenger_error",
+  /** 셸 지연 조각 오류 경계(`ShellLazyPieceBoundary`) — 그 조각만 비움 */
+  "shell_piece_error",
+  /** 인터넷 검증 안 되는 망에서 화면 이동 보류(동작 무변경 · 기록만, 설계 1-5) */
+  "nav_held",
 ] as const;
 export type EntryFailureClass = (typeof ENTRY_FAILURE_CLASSES)[number];
 
@@ -56,9 +64,11 @@ export type EntryStallFailure = (typeof ENTRY_STALL_FAILURES)[number];
  * 멈춤의 끝.
  * - chunk_stall: load·error = 늦게라도 끝남 · pending = 끝나기 전에 문서가 사라짐
  * - nav_watchdog: rsc_aborted = 진행 중인 이동 요청(RSC)을 끊어 Next 가 문서 이동 ·
- *   doc_nav = 진행 중인 이동 요청이 없어 감시가 직접 문서 이동(요청은 끝났는데 화면이 안 바뀜·통화 중 관문 꺼짐)
+ *   doc_nav = 진행 중인 이동 요청이 없어 감시가 직접 문서 이동(요청은 끝났는데 화면이 안 바뀜·통화 중 관문 꺼짐) ·
+ *   router_retry = 목표 허브 보관 화면이 보이는 중이라 문서 이동 대신 같은 주소로 화면 이동을 1번 다시 함
+ *   (설계 `app-resume-nav-flicker-design-2026-12-04` 1-3)
  */
-export const ENTRY_STALL_RESULTS = ["load", "error", "pending", "rsc_aborted", "doc_nav"] as const;
+export const ENTRY_STALL_RESULTS = ["load", "error", "pending", "rsc_aborted", "doc_nav", "router_retry"] as const;
 export type EntryStallResult = (typeof ENTRY_STALL_RESULTS)[number];
 
 /**
@@ -71,7 +81,22 @@ export type EntryStallDetail = {
   sinceShownMs: number | null;
   target: string | null;
   result: EntryStallResult | null;
+  /**
+   * 무엇을 기다리다 멈췄나 (설계 `app-resume-nav-flicker-design-2026-12-04` 4단계 — 감사 A3·A8 판정):
+   * navigation = 화면 이동 요청 · prefetch_head = 전체 미리받기 응답 머리 전 · after_head = 요청은 머리를 받았는데 화면이 안 바뀜
+   * (미리받기 본문 멈춤·그리기 대기). 모르면 null.
+   */
+  waitedOn?: EntryStallWaitedOn | null;
+  /** 멈춘 순간 진행 중인 같은 출처 요청 수 */
+  inflight?: number | null;
+  /** 마지막 같은 출처 성공 응답 뒤 지난 시간 */
+  sinceOkMs?: number | null;
+  /** 이 이동에서 누를 때 전체 미리받기를 끊었나(설계 1-1) */
+  prefetchAborted?: boolean | null;
 };
+
+export const ENTRY_STALL_WAITED_ON = ["navigation", "prefetch_head", "after_head"] as const;
+export type EntryStallWaitedOn = (typeof ENTRY_STALL_WAITED_ON)[number];
 
 /**
  * 새 배포 새로고침을 건너뛴 이유 (`update_skip` 에서만).
@@ -190,12 +215,21 @@ function asStall(value: unknown, failure: EntryFailureClass | null): EntryStallD
   const r = value as Record<string, unknown>;
   const waitedMs = asDurationMs(r.waitedMs);
   if (waitedMs == null) return null;
-  return {
+  const out: EntryStallDetail = {
     waitedMs,
     sinceShownMs: asDurationMs(r.sinceShownMs),
     target: asToken(r.target),
     result: asEnum(r.result, ENTRY_STALL_RESULTS),
   };
+  // 선택 필드는 값이 있을 때만 남긴다 — 예전 기록과 같은 모양 유지.
+  const waitedOn = asEnum(r.waitedOn, ENTRY_STALL_WAITED_ON);
+  if (waitedOn) out.waitedOn = waitedOn;
+  const inflight = asCount(r.inflight, 1000);
+  if (inflight != null) out.inflight = inflight;
+  const sinceOkMs = asDurationMs(r.sinceOkMs);
+  if (sinceOkMs != null) out.sinceOkMs = sinceOkMs;
+  if (typeof r.prefetchAborted === "boolean") out.prefetchAborted = r.prefetchAborted;
+  return out;
 }
 
 function asCount(value: unknown, max: number): number | null {

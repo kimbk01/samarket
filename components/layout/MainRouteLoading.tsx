@@ -1,5 +1,8 @@
 import { CommunityFeedSkeleton } from "@/components/community/CommunityFeedSkeleton";
 import { MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS } from "@/lib/main-menu/bottom-nav-config";
+import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
+import { isMainTabKeepAliveHubPath } from "@/lib/layout/resolve-main-surface";
+import { resolveHubRetentionId } from "@/lib/layout/hub-retention-state";
 
 /**
  * Bottom padding for full-height loading shells — 본문과 같은 SSOT (`MAIN_SCROLL_PADDING_WITH_BOTTOM_NAV_CLASS`, N-02).
@@ -62,10 +65,16 @@ export function MainHomeShellLoading() {
  * 불일치 → MPA)이 되면 OS 시작 화면 없이 새 빌드 JS 가 마운트될 때까지(3~6초) 빈 화면이 보였다.
  * 이 fallback 이 서버 HTML 에 그려져 그 구간을 로딩 화면으로 채운다. 경로 무관 중립 블록만(하단 탭·문구 없음).
  */
-export function MainShellDocumentLoading() {
+export function MainShellDocumentLoading({ pathname = null }: { pathname?: string | null } = {}) {
+  /**
+   * 하단 탭 허브 주소면 하단 탭 뼈대와 같은 뼈대 — 문서를 다시 열 때 「입력 양식 뼈대 → 허브 뼈대 → 화면」으로 모양이 두 번 바뀌던 것을
+   * 한 모양으로(설계 `app-resume-nav-flicker-design-2026-12-04` 2-3 · 감사 B3). 서버·hydration 첫 그림 모두 같은 주소로 그려
+   * 일치한다. 표시 속성(`data-main-shell-document-loading`)은 그대로 — OS 화면 해제 판정(`hasServerRenderedBody`) 무변경.
+   */
+  const hub = pathname && isMainTabKeepAliveHubPath(pathname) ? resolveHubRetentionId(pathname) : null;
   return (
     <div data-main-shell-document-loading="" aria-busy="true" className="flex min-h-0 flex-1 flex-col bg-sam-app">
-      <MainFormRouteLoading />
+      {hub ? <BottomNavHubSkeleton hub={hub} targetPath={pathname} /> : <MainFormRouteLoading />}
     </div>
   );
 }

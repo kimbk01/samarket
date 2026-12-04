@@ -85,7 +85,9 @@ describe("계약", () => {
     /** 2026-11-22 읽음 3단계 — 입력은 `get_member_badge_facts` 1번(없으면 지금처럼 RPC) */
     expect(src).toContain("const inputRows = facts ? facts.inputs : await loadMemberUnreadRoomInputs(sb, uid);");
     expect(src).toContain("loadTradeStoreOrderUnreadRoomFactsFromParticipants(sb, uid, loaded, orderMaps)");
-    expect(src).toMatch(/if \(inputRows\) \{[\s\S]*?\}\s*\/\*\* S2[\s\S]*?const unreadParticipantRoomRows = loadUnreadParticipantRoomRows\(sb, uid\);/);
+    /** 2026-12-04 telRING 마무리 — 실패 경로도 원장에서 같은 입력 행을 만들어 같은 변환(목록 규칙 포함)에 넣는다 */
+    expect(src).toMatch(/if \(inputRows\) \{[\s\S]*?\}[\s\S]*?const source = await loadMemberUnreadRoomInputsFromSource\(sb, uid\);/);
+    expect(src).toContain("memberUnreadRoomInputsToLoaderInput(source.rows, { userId: uid })");
   });
 
   it("마이그레이션: 메시지마다 숫자만 바꾸는 빠른 경로 · service_role 전용 · 매장 주인 변경 반영", () => {

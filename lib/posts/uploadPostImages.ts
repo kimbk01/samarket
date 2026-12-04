@@ -45,19 +45,46 @@ async function sendPreparedPostImage(file: File): Promise<UploadPostImageResult>
  *
  * 카메라 원본은 함수 본문 한도(~4.5MB)를 넘으면 라우트 앞단 413 → 긴 변 1600px 로 줄여 보낸다 (IMG-02).
  * 축소(원본 해상도 디코드)는 **한 장씩** — 원본 여러 장을 동시에 디코드하면 웹뷰 메모리가 급증해 종료될 수 있다.
- * 축소가 끝난 사진부터 업로드 요청을 바로 보내고(요청은 동시), 결과는 입력 순서로 모은다.
+ * 축소가 끝난 사진부터 업로드 요청을 보내되 **동시에 최대 2장**(`POST_IMAGE_UPLOAD_CONCURRENCY`), 결과는 입력 순서로 모은다.
+ * 예전에는 보내기 개수 상한이 없어 30장이면 요청이 한꺼번에 몰렸다(운영 12-03 23:47 4초에 약 85건 —
+ * 설계 `app-resume-nav-flicker-design-2026-12-04` 3-2 · Owner 「승인, 구현」 2026-12-04). 축소는 그대로 한 장씩.
  */
+export const POST_IMAGE_UPLOAD_CONCURRENCY = 2;
+
 export async function uploadPostImagesDetailed(
   files: File[],
-  prepare: PrepareForUpload = prepareImageFileForFunctionUpload
+  prepare: PrepareForUpload = prepareImageFileForFunctionUpload,
+  send: (file: File) => Promise<UploadPostImageResult> = sendPreparedPostImage
 ): Promise<UploadPostImageResult[]> {
   if (!files.length) return [];
   const sends: Promise<UploadPostImageResult>[] = [];
+  let active = 0;
+  const waiters: Array<() => void> = [];
+  const acquire = (): Promise<void> => {
+    if (active < POST_IMAGE_UPLOAD_CONCURRENCY) {
+      active += 1;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => waiters.push(resolve));
+  };
+  const release = () => {
+    const next = waiters.shift();
+    if (next) next();
+    else active -= 1;
+  };
+  const sendLimited = async (file: File): Promise<UploadPostImageResult> => {
+    await acquire();
+    try {
+      return await send(file);
+    } finally {
+      release();
+    }
+  };
   for (const file of files) {
     const prepared = await prepare(file);
     sends.push(
       prepared.ok
-        ? sendPreparedPostImage(prepared.file)
+        ? sendLimited(prepared.file)
         : Promise.resolve<UploadPostImageResult>({ ok: false, reason: "file_too_large" })
     );
   }

@@ -4,6 +4,7 @@ import { NetworkDeviceHint } from "@/components/net/NetworkDeviceHint";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { onSegmentErrorShown, retrySegmentError } from "@/lib/next/segment-error-recovery.client";
 
 interface ErrorProps {
   error: Error & { digest?: string };
@@ -15,6 +16,8 @@ export default function AppError({ error, reset }: ErrorProps) {
 
   useEffect(() => {
     console.error("[AppError]", error);
+    /** 조각 실패 처리·기록 — 루트 오류 화면과 같은 기준(설계 app-resume-nav-flicker 2-5) */
+    onSegmentErrorShown(error, "segment_error");
   }, [error]);
 
   return (
@@ -25,7 +28,7 @@ export default function AppError({ error, reset }: ErrorProps) {
       <div className="mt-8 flex flex-col gap-3">
         <button
           type="button"
-          onClick={reset}
+          onClick={() => retrySegmentError(error, reset)}
           className="rounded-ui-rect bg-signature px-4 py-2 sam-text-body font-medium text-white"
         >
           {t("common_retry")}

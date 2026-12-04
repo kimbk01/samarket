@@ -17,6 +17,11 @@
  *   (`fetch-server-response.js:96`). 2026-11-22 Samsung 실기에서 미리받기 4건을 이동으로 잘못 잡아 끊은 결함을 고침.
  * - 머리가 온 뒤 본문 멈춤은 덮지 않는다(새 Response 를 만들면 Next 가 쓰는 res.url·res.redirected 가 사라짐). 하단 탭은 감시가 받친다.
  * - 정상 경로에서 새 요청 0건. 멈춤 때만 계측 1건(`nav_stall`).
+ * - **전체 미리받기 끊고 이동** (설계 `app-resume-nav-flicker-design-2026-12-04` 1-1 · Owner 「승인, 구현」 2026-12-04):
+ *   전체 미리받기가 아직 응답 머리 전일 때 하단 탭을 누르면, 이동은 자기 요청 없이 그 미리받기만 기다린다
+ *   (`segment-cache/navigation.js:193-211`, isPartial=false). 미리받기에는 상한이 없어 멈추면 8초 감시가 문서를 다시 연다.
+ *   그래서 전체 미리받기에 우리 중단 신호를 붙여 경로별로 등록하고, 누르는 순간 끊은 뒤 이동한다
+ *   (`abortPendingFullPrefetchBeforeNavigation`). 칸이 거부되면 이동이 자기 요청을 내고 그 요청이 위 상한을 받는다.
  * - **인터넷 없음 보류** (설계 `app-entry-reaudit-2026-12-04` 설계 1 · Owner 「권장안으로 진행」 2026-12-04):
  *   대상 이동 요청이 실패했고(우리가 끊은 것 아님) 브라우저가 「인터넷 없음」(`navigator.onLine === false`)이면 실패를 Next 에 넘기지 않는다.
  *   넘기면 Next 가 인터넷 없이 문서 이동 → 안드로이드 「인터넷에 연결되어 있지 않습니다」 화면, 복귀 뒤 보던 화면·위치가 사라졌다
@@ -40,9 +45,10 @@ import {
   isCallPathForNavigationStall,
   navigationStallTarget,
 } from "@/lib/net/navigation-stall-policy";
-import { noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
+import { noteEntryFailure, noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
 import { CONNECTIVITY_RESTORED_EVENT } from "@/lib/net/connectivity-restored-event";
 import { browserSignalsOffline, isInternetUnavailable } from "@/lib/net/network-health.client";
+import { isRouterTransitionPendingTo } from "@/lib/next/router-transition-tracker";
 
 type FetchLike = typeof fetch;
 
@@ -55,6 +61,8 @@ export type RscNavigationDeadlineDeps = {
   /** 내 통화가 있으면 true (판정 실패도 true — 통화 중일 수 있음) */
   hasLiveCall: () => boolean;
   onStall: (info: { waitedMs: number; targetPath: string }) => void;
+  /** 인터넷 없음으로 이동을 보류함 — 기록만(설계 app-resume-nav-flicker 1-5). 없으면 기록 안 함 */
+  onHeld?: () => void;
   /** 브라우저가 「인터넷 없음」인가 — 없으면 보류하지 않음 */
   isOffline?: () => boolean;
   /** 연결 복귀 신호(+ 기기 `online`) 구독 — 없으면 보류하지 않음 */
@@ -129,8 +137,167 @@ export function resolveRscNavigationDeadlineTarget(
   return targetPath;
 }
 
+/**
+ * 전체 미리받기(`prefetch={true}`·우선순위 low) 대상 판정 — 대상이면 목표 경로, 아니면 null. 순수 함수(시험 대상).
+ * 설계 `app-resume-nav-flicker-design-2026-12-04` 1-1: 하단 탭을 누를 때 같은 경로의 이 요청이 아직 응답 머리 전이면
+ * 끊고 나서 이동한다. 상한은 걸지 않는다(화면 밖 미리받기 동작 무변경).
+ */
+export function resolveRscFullPrefetchPath(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  currentHref: string
+): string | null {
+  if (typeof input !== "string" && !(input instanceof URL)) return null;
+  if (init?.signal) return null;
+  if (init?.priority !== "low") return null;
+  const h = readHeaders(init);
+  if (!h || h.get("rsc") !== "1") return null;
+  if (h.has("next-router-prefetch") || h.has("next-action")) return null;
+  let target: URL;
+  let current: URL;
+  try {
+    current = new URL(currentHref);
+    target = new URL(typeof input === "string" ? input : input.href, current);
+  } catch {
+    return null;
+  }
+  if (target.origin !== current.origin) return null;
+  const targetPath = normalizePath(target.pathname);
+  if (isCallPathForNavigationStall(targetPath) || isCallPathForNavigationStall(current.pathname)) return null;
+  return targetPath;
+}
+
+/** 응답 머리 전인 전체 미리받기 — 경로별. 머리를 받거나 실패하면 지운다 */
+type PendingFullPrefetch = { controller: AbortController; settled: Promise<void> };
+const pendingFullPrefetches = new Map<string, Set<PendingFullPrefetch>>();
+
+function dropPendingFullPrefetch(path: string, entry: PendingFullPrefetch): void {
+  const set = pendingFullPrefetches.get(path);
+  if (!set) return;
+  set.delete(entry);
+  if (set.size === 0) pendingFullPrefetches.delete(path);
+}
+
+function wrapFullPrefetch(base: FetchLike, input: RequestInfo | URL, init: RequestInit | undefined, path: string): Promise<Response> {
+  const controller = new AbortController();
+  let markSettled: () => void = () => {};
+  const settled = new Promise<void>((r) => {
+    markSettled = r;
+  });
+  const entry: PendingFullPrefetch = { controller, settled };
+  let set = pendingFullPrefetches.get(path);
+  if (!set) {
+    set = new Set();
+    pendingFullPrefetches.set(path, set);
+  }
+  set.add(entry);
+  let p: Promise<Response>;
+  try {
+    p = base(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    dropPendingFullPrefetch(path, entry);
+    markSettled();
+    throw err;
+  }
+  return p.then(
+    (res) => {
+      dropPendingFullPrefetch(path, entry);
+      markSettled();
+      return res;
+    },
+    (err: unknown) => {
+      dropPendingFullPrefetch(path, entry);
+      /**
+       * Next 의 거부 처리(`segment-cache/cache.js` catch → 칸 Rejected)는 이 거부 뒤 microtask 줄에서 일어난다.
+       * 기다리는 쪽이 그보다 먼저 이동하면 칸이 아직 Pending 이라 같은 약속을 기다린다 → 다음 task 에서 알린다.
+       */
+      setTimeout(markSettled, 0);
+      throw err;
+    }
+  );
+}
+
+/**
+ * 같은 출처 요청 관측 — 멈춤 기록에 「진행 중 요청 수 · 마지막 성공 뒤 시간」을 넣는다
+ * (설계 `app-resume-nav-flicker-design-2026-12-04` 4단계 — 감사 A3 요청 몰림·A8 끊긴 연결 판정). 동작은 바꾸지 않는다.
+ */
+let sameOriginInflight = 0;
+let lastSameOriginOkAt: number | null = null;
+
+export function readSameOriginNetworkSnapshot(now: number = Date.now()): { inflight: number; sinceOkMs: number | null } {
+  return { inflight: sameOriginInflight, sinceOkMs: lastSameOriginOkAt != null ? Math.max(0, now - lastSameOriginOkAt) : null };
+}
+
+function isSameOriginRequest(input: RequestInfo | URL, currentHref: string): boolean {
+  try {
+    const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (raw.startsWith("/") && !raw.startsWith("//")) return true;
+    return new URL(raw, currentHref).origin === new URL(currentHref).origin;
+  } catch {
+    return false;
+  }
+}
+
+function observeSameOrigin(p: Promise<Response>): Promise<Response> {
+  sameOriginInflight += 1;
+  return p.then(
+    (res) => {
+      sameOriginInflight = Math.max(0, sameOriginInflight - 1);
+      if (res.ok) lastSameOriginOkAt = Date.now();
+      return res;
+    },
+    (err: unknown) => {
+      sameOriginInflight = Math.max(0, sameOriginInflight - 1);
+      throw err;
+    }
+  );
+}
+
+/** 끊은 뒤 거부 처리를 기다리는 상한 — 보통 1ms 안. 넘으면 그냥 이동한다(지금 동작과 같음) */
+const FULL_PREFETCH_ABORT_SETTLE_CAP_MS = 150;
+
+/**
+ * 하단 탭을 누른 순간 — 같은 경로의 전체 미리받기가 응답 머리 전이면 끊고, Next 가 그 칸을 「거부」로 바꿀 때까지 기다린다.
+ * 그 뒤 이동하면 이동이 자기 요청(보통 우선순위 · 8초 상한)을 낸다. 끊을 것이 없으면 null(바로 이동).
+ *
+ * 이동이 이미 시작된 뒤에는 부르면 안 된다 — 이동이 그 약속을 쥔 채 null 을 받아 본문이 빈 화면이 된다
+ * (Next 16.1.7 `layout-router.js:239-253` — 화면을 그리는 중 새 요청을 내지 않는다).
+ */
+export function abortPendingFullPrefetchBeforeNavigation(targetPath: string): Promise<void> | null {
+  const set = pendingFullPrefetches.get(normalizePath(targetPath));
+  if (!set || set.size === 0) return null;
+  /**
+   * 이 경로로 이미 시작된(주소 반영 전) 이동이 있으면 끊지 않는다 — 그 이동의 칸이 이 미리받기를 기다리고 있어
+   * 끊으면 빈 값을 받아 화면이 멈춘다(`layout-router.js` 239-253 · 재감사 지적). 그 경우는 예전대로 감시가 처리한다.
+   */
+  if (isRouterTransitionPendingTo(targetPath)) return null;
+  const entries = [...set];
+  pendingFullPrefetches.delete(normalizePath(targetPath));
+  for (const e of entries) {
+    try {
+      e.controller.abort();
+    } catch {
+      /* noop */
+    }
+  }
+  return new Promise<void>((resolve) => {
+    const cap = setTimeout(resolve, FULL_PREFETCH_ABORT_SETTLE_CAP_MS);
+    void Promise.all(entries.map((e) => e.settled)).then(() => {
+      clearTimeout(cap);
+      resolve();
+    });
+  });
+}
+
+/** 응답 머리 전인 전체 미리받기가 있나 — 계측(`waitedOn`)용 읽기 */
+export function hasPendingFullPrefetchFor(targetPath: string): boolean {
+  return (pendingFullPrefetches.get(normalizePath(targetPath))?.size ?? 0) > 0;
+}
+
+let navHeldReported = false;
+
 /** 진행 중인 대상 이동 요청 — 하단 탭 감시가 먼저 끝날 때 같은 요청을 중단해 문서 이동이 한 번만 일어나게 한다 */
-type Inflight = { controller: AbortController; timer: ReturnType<typeof setTimeout> | null };
+type Inflight = { controller: AbortController; timer: ReturnType<typeof setTimeout> | null; targetPath?: string };
 const inflight = new Set<Inflight>();
 
 function settle(entry: Inflight): void {
@@ -229,6 +396,11 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
       };
       held = entry;
       try {
+        deps.onHeld?.();
+      } catch {
+        /* 기록 실패는 무시 */
+      }
+      try {
         heldUnsubscribe = subscribe(() => entry.retry(false));
       } catch {
         clearHeld();
@@ -259,7 +431,17 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
   ): Promise<Response> => {
     const controller = new AbortController();
     const startedAt = Date.now();
-    const entry: Inflight = { controller, timer: null };
+    const entry: Inflight = { controller, timer: null, targetPath: route.targetPath };
+    /**
+     * 다른 목적지로 새 이동이 시작되면 옛 이동 요청은 관리에서 뺀다(끊지 않음). 옛 요청을 상한·감시로 끊으면 Next 가 그 실패를
+     * 옛 주소 문서 이동으로 넘겨, 나중에 누른 탭이 아니라 처음 누른 탭이 열린다(재감사 — 탭 A → 1초 안에 탭 B).
+     */
+    for (const old of [...inflight]) {
+      if (old.targetPath === route.targetPath) continue;
+      if (old.timer != null) clearTimeout(old.timer);
+      old.timer = null;
+      inflight.delete(old);
+    }
     /** 상한에 닿았을 때 인터넷 없음이면 — 계측 없이 끊고 보류로 넘긴다(독립 재감사 4: 멈춘 채 실패하지 않는 요청) */
     let abortedForOffline = false;
     entry.timer = setTimeout(() => {
@@ -301,6 +483,17 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
   };
 
   const gated = function rscNavigationDeadlineFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+    let sameOrigin = false;
+    try {
+      sameOrigin = isSameOriginRequest(input, deps.currentHref());
+    } catch {
+      sameOrigin = false;
+    }
+    const p = routeFetch(input, init);
+    return sameOrigin ? observeSameOrigin(p) : p;
+  } as FetchLike;
+
+  const routeFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     let targetPath: string | null = null;
     try {
       targetPath = resolveRscNavigationDeadlineTarget(input, init, deps.currentHref());
@@ -308,11 +501,22 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
     } catch {
       targetPath = null;
     }
-    if (targetPath == null || typeof AbortController !== "function") return base(input, init);
+    if (targetPath == null || typeof AbortController !== "function") {
+      if (typeof AbortController === "function") {
+        let prefetchPath: string | null = null;
+        try {
+          prefetchPath = resolveRscFullPrefetchPath(input, init, deps.currentHref());
+        } catch {
+          prefetchPath = null;
+        }
+        if (prefetchPath != null) return wrapFullPrefetch(base, input, init, prefetchPath);
+      }
+      return base(input, init);
+    }
     /** 새 화면 이동 시작 — 앞 보류는 Next 가 이미 버린 이동이므로 지운다(버려진 보류 표시가 감시를 막지 않게) */
     clearHeld();
     return runWithDeadline(input, init, { fromPath: currentPathNow(), targetPath });
-  } as FetchLike;
+  };
   (gated as unknown as Record<string, boolean>)[INSTALLED_MARK] = true;
   return gated;
 }
@@ -323,6 +527,11 @@ export function wrapFetchWithRscNavigationDeadline(base: FetchLike, deps: RscNav
  */
 export function hasInflightRscNavigation(): boolean {
   return inflight.size > 0 || held != null;
+}
+
+/** 진행 중인 화면 이동 요청이 있나(보류 제외) — 기록용 읽기 */
+export function hasInflightRscNavigationRequest(): boolean {
+  return inflight.size > 0;
 }
 
 /**
@@ -362,8 +571,27 @@ export function installRscNavigationDeadline(): void {
       deadlineMs: NAVIGATION_STALL_DEADLINE_MS,
       currentHref: () => window.location.href,
       hasLiveCall: hasLiveCallNow,
-      onStall: ({ waitedMs, targetPath }) =>
-        noteNavigationStall("nav_stall", { waitedMs, target: navigationStallTarget(targetPath) }, { reloadFollows: true }),
+      onStall: ({ waitedMs, targetPath }) => {
+        /** 이 요청 자신은 아직 진행 중으로 세어져 있다 — 다른 요청 수만 남긴다 */
+        const net = readSameOriginNetworkSnapshot();
+        noteNavigationStall(
+          "nav_stall",
+          {
+            waitedMs,
+            target: navigationStallTarget(targetPath),
+            waitedOn: "navigation",
+            inflight: Math.max(0, net.inflight - 1),
+            sinceOkMs: net.sinceOkMs,
+          },
+          { reloadFollows: true }
+        );
+      },
+      onHeld: () => {
+        /** 문서당 1번 — 실패 기록 예산(문서당 6건)을 보류 반복이 다 쓰지 않게 */
+        if (navHeldReported) return;
+        navHeldReported = true;
+        noteEntryFailure("nav_held");
+      },
       isOffline: isInternetUnavailable,
       isDeviceOffline: browserSignalsOffline,
       holdCapMs: RSC_HELD_NAVIGATION_CAP_MS,
@@ -386,5 +614,9 @@ export function installRscNavigationDeadline(): void {
 /** 시험 전용 */
 export function __resetRscNavigationDeadlineForTest(): void {
   expireStalledRscNavigations();
+  pendingFullPrefetches.clear();
+  sameOriginInflight = 0;
+  lastSameOriginOkAt = null;
   clearHeld();
+  navHeldReported = false;
 }

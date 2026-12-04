@@ -32,6 +32,7 @@ import { logNotifyBadge } from "@/lib/notifications/core/notification-logs";
 import { resolveMemberBadgeCounterShadowRate } from "@/lib/notifications/pipeline/badge-shadow-rate";
 import {
   loadMemberUnreadRoomInputs,
+  loadMemberUnreadRoomInputsFromSource,
   memberUnreadRoomInputsToLoaderInput,
 } from "@/lib/notifications/member-unread-room-inputs";
 import {
@@ -64,7 +65,6 @@ import { deriveBellBadgeFactsFromRows } from "@/lib/notifications/derive-bell-ba
 import { loadMessengerUnreadRoomFactsFromParticipants } from "@/lib/notifications/load-messenger-unread-room-facts-from-participants";
 import { loadOrphanMissedCallFacts } from "@/lib/notifications/load-orphan-missed-call-facts";
 import { loadTradeStoreOrderUnreadRoomFactsFromParticipants } from "@/lib/notifications/load-trade-store-order-unread-room-facts-from-participants";
-import { loadUnreadParticipantRoomRows } from "@/lib/notifications/load-unread-participant-room-rows";
 
 export type DomainBadgeAuthorityHttpPayload = {
   ok: true;
@@ -211,11 +211,23 @@ export async function buildDomainBadgeAuthorityHttpPayload(
       ]);
       return { messengerRooms: m, tradeStoreRooms: t, viaInputs: true as const, inputRowCount: inputRows.length };
     }
-    /** S2 (2026-11-09): participants·rooms 를 1회만 읽어 메신저·거래/주문 로더가 나눠 쓴다(같은 조회 2건 중복 제거). */
-    const unreadParticipantRoomRows = loadUnreadParticipantRoomRows(sb, uid);
+    /**
+     * 표 읽기 실패 — 원장에서 **같은 입력 행**을 만들어 같은 변환·판정(목록 숨김 규칙 포함)에 넣는다
+     * (telRING 배지 감사 마무리 2026-12-04 · 이전엔 이 경로만 목록 규칙이 빠졌다).
+     * 참가자·방 읽기 실패면 예전처럼 같은 실패 결과를 로더에 넘겨 빈 결과.
+     */
+    const source = await loadMemberUnreadRoomInputsFromSource(sb, uid);
+    if (!source.ok) {
+      const [m, t] = await Promise.all([
+        loadMessengerUnreadRoomFactsFromParticipants(sb, uid, source.loaded),
+        loadTradeStoreOrderUnreadRoomFactsFromParticipants(sb, uid, source.loaded),
+      ]);
+      return { messengerRooms: m, tradeStoreRooms: t, viaInputs: false as const, inputRowCount: 0 };
+    }
+    const { loaded, orderMaps } = memberUnreadRoomInputsToLoaderInput(source.rows, { userId: uid });
     const [m, t] = await Promise.all([
-      loadMessengerUnreadRoomFactsFromParticipants(sb, uid, unreadParticipantRoomRows),
-      loadTradeStoreOrderUnreadRoomFactsFromParticipants(sb, uid, unreadParticipantRoomRows),
+      loadMessengerUnreadRoomFactsFromParticipants(sb, uid, loaded),
+      loadTradeStoreOrderUnreadRoomFactsFromParticipants(sb, uid, loaded, orderMaps),
     ]);
     return { messengerRooms: m, tradeStoreRooms: t, viaInputs: false as const, inputRowCount: 0 };
   })();

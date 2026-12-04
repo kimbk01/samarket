@@ -160,26 +160,41 @@ describe("최종 점검 (2026-11-15) — 멈춤·누수 방지", () => {
 });
 
 describe("방치 후 멈춤 S3 (2026-11-22) — 연타해도 첫 누름부터 센다", () => {
-  it("경로가 그대로인 동안 다시 눌러도 첫 누름 8초 뒤 문서 이동 1회 — 마지막에 누른 탭으로", () => {
+  it("같은 탭 연타는 첫 누름부터 센다 — 8초 뒤 문서 이동 1회", () => {
     beginBottomNavShowing({ tabId: "t0", href: "/philife", fromPath: "/market" });
     vi.advanceTimersByTime(3_000);
-    beginBottomNavShowing({ tabId: "t1", href: "/stores", fromPath: "/market" });
+    beginBottomNavShowing({ tabId: "t0", href: "/philife", fromPath: "/market" });
     vi.advanceTimersByTime(3_000);
-    beginBottomNavShowing({ tabId: "t2", href: "/mypage", fromPath: "/market" });
+    beginBottomNavShowing({ tabId: "t0", href: "/philife", fromPath: "/market" });
     vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS - 6_000 - 1);
+    expect(navigated).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(navigated).toEqual(["/philife"]);
+    expect(isBottomNavShowing()).toBe(false);
+  });
+
+  it("다른 탭을 누르면 그 순간부터 다시 센다 — 묶음당 1번까지(설계 app-resume-nav-flicker 1-2), 마지막에 누른 탭으로", () => {
+    beginBottomNavShowing({ tabId: "t0", href: "/philife", fromPath: "/market" });
+    vi.advanceTimersByTime(3_000);
+    beginBottomNavShowing({ tabId: "t1", href: "/stores", fromPath: "/market" }); // 다시 셈(1번째) → 3초 기준
+    vi.advanceTimersByTime(3_000);
+    beginBottomNavShowing({ tabId: "t2", href: "/mypage", fromPath: "/market" }); // 상한 — 3초 기준 유지
+    vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS - 3_000 - 1);
     expect(navigated).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(navigated).toEqual(["/mypage"]);
     expect(isBottomNavShowing()).toBe(false);
   });
 
-  it("감사 재현: 5초 간격 12회(60초) 연타 — 예전 0회 → 이제 문서 이동이 일어난다", () => {
+  it("감사 재현: 5초 간격 12회(60초) 연타 — 다시 세기 상한 1번이라 문서 이동이 일어난다(F2 유지)", () => {
     const tabs = ["/philife", "/stores", "/community-messenger", "/mypage"];
     for (let i = 0; i < 12; i += 1) {
       beginBottomNavShowing({ tabId: `t${i}`, href: tabs[i % 4], fromPath: "/market" });
       vi.advanceTimersByTime(5_000);
     }
-    expect(navigated[0]).toBe("/stores");
+    /** 0초 /philife → 5초 /stores(다시 셈) → 10초 /community-messenger(유지) → 13초 만료 */
+    expect(navigated[0]).toBe("/community-messenger");
+    expect(navigated.length).toBeGreaterThanOrEqual(1);
   });
 
   it("경로가 바뀐 뒤 누른 것은 새 이동 — 새로 센다", () => {
@@ -208,7 +223,9 @@ describe("방치 후 멈춤 S3 (2026-11-22) — 연타해도 첫 누름부터 �
     vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS);
     expect(expired).toBe(1);
     expect(navigated).toEqual([]);
-    expect(reports).toEqual([{ waitedMs: BOTTOM_NAV_SETTLE_WATCHDOG_MS, path: "/mypage", result: "rsc_aborted" }]);
+    expect(reports).toEqual([
+      expect.objectContaining({ waitedMs: BOTTOM_NAV_SETTLE_WATCHDOG_MS, path: "/mypage", result: "rsc_aborted", waitedOn: "navigation" }),
+    ]);
   });
 
   it("진행 중인 이동 요청이 없으면 직접 문서 이동하고 계측에 doc_nav 를 남긴다 (문서 이동보다 계측이 먼저)", () => {
@@ -228,7 +245,9 @@ describe("방치 후 멈춤 S3 (2026-11-22) — 연타해도 첫 누름부터 �
     beginBottomNavShowing({ tabId: "my", href: "/mypage", fromPath: "/market" });
     vi.advanceTimersByTime(BOTTOM_NAV_SETTLE_WATCHDOG_MS);
     expect(navigated).toEqual(["/mypage"]);
-    expect(reports).toEqual([{ waitedMs: BOTTOM_NAV_SETTLE_WATCHDOG_MS, path: "/mypage", result: "doc_nav" }]);
+    expect(reports).toEqual([
+      expect.objectContaining({ waitedMs: BOTTOM_NAV_SETTLE_WATCHDOG_MS, path: "/mypage", result: "doc_nav", waitedOn: "after_head" }),
+    ]);
     expect(order).toEqual(["report", "navigate"]);
   });
 });

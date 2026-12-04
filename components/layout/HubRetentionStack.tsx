@@ -1,7 +1,7 @@
 "use client";
 
-import { Activity, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { Activity, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { LayoutRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import {
   NavigationPromisesContext,
@@ -12,6 +12,7 @@ import {
 import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { peekHubDataEpoch } from "@/lib/http/hub-data-epoch";
 import { useBottomNavShowingTarget } from "@/lib/main-menu/use-bottom-nav-controller";
+import { registerBottomNavRetainedRetry } from "@/lib/main-menu/bottom-nav-controller";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
 import {
   appScrollKey,
@@ -89,6 +90,25 @@ export function HubRetentionStack({ children }: { children: ReactNode }) {
     recordHubRetentionSnapshot(instanceId, hidden, peekHubDataEpoch());
   }, [instanceId, hiddenIdsKey]);
   useEffect(() => () => forgetHubRetentionInstance(instanceId), [instanceId]);
+
+  /**
+   * 설계 `app-resume-nav-flicker-design-2026-12-04` 1-3 — 하단 탭 감시가 만료될 때 목표 허브 보관 칸이 이미 보이는 중이면
+   * 문서 이동 대신 같은 주소로 화면 이동을 1번 다시 한다. 보관 칸이 있는 보관대만 등록한다(두 화면 연출 사본은 비어 있음).
+   */
+  const router = useRouter();
+  const retainedIdsKey = state.entries.map((e) => e.id).join(",");
+  const retainedIdsRef = useRef<string[]>([]);
+  retainedIdsRef.current = retainedIdsKey ? retainedIdsKey.split(",") : [];
+  useEffect(() => {
+    if (!retainedIdsKey) return;
+    return registerBottomNavRetainedRetry({
+      isRetainedVisible: (path) => {
+        const id = resolveHubRetentionId(path);
+        return id != null && HUB_RETENTION_HUB_IDS.has(id) && retainedIdsRef.current.includes(id);
+      },
+      retry: (href) => router.replace(href, { scroll: false }),
+    });
+  }, [retainedIdsKey, router]);
 
   /**
    * 하단 탭 즉시 교체 (계약 v2 · Owner 2026-11-15 · 설계서 §5-2): 손 뗀 프레임부터 Next 경로 확정 전까지

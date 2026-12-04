@@ -57,6 +57,8 @@ export const GUEST_ACTION_REASON_KEY = {
   /** 비공개·숨김 등 로그인해야 열리는 글 */
   post_view: "auth_login_required_body_post_view",
   support_inquiry: "auth_login_required_body_support_inquiry",
+  /** 게시물 「번역 보기」(정보 공유·마켓) — 로그인만, 가입 조건 없음 (2026-12-04) */
+  post_translate: "auth_login_required_body_post_translate",
 } as const;
 
 export type GuestActionType = keyof typeof GUEST_ACTION_REASON_KEY;

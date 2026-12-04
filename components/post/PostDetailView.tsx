@@ -148,6 +148,9 @@ import { CrewRepPeerButton } from "@/components/trust/CrewRepPeerButton";
 import { useRequireAuthAction } from "@/hooks/use-require-auth-action";
 import { useTradePostDetailSlideHost } from "@/components/community-messenger/room/phase2/TradePostDetailSlideHostContext";
 import { isPostEligibleForPromotionBoost, postHasTradePromotionOverlay } from "@/lib/promotion/trade-promotion-overlay";
+import { usePostTranslation } from "@/lib/post-translation/use-post-translation.client";
+import { stripUsedCarTradeDirectionPrefix } from "@/lib/trade/used-car-title-direction";
+import { PostTranslationToggle } from "@/components/post-translation/PostTranslationToggle";
 
 /** 거래 상세 — FB형 연속 섹션 스택(글쓰기와 동일 밀도) */
 const TRADE_POST_DETAIL_FB_STACK_CLASS = `${PHILIFE_FEED_INSET_X_CLASS} space-y-0 pt-0`;
@@ -157,12 +160,6 @@ const TRADE_DETAIL_STATUS_BADGE_CLASS =
 /** 댓글·오버플로 잠금 해제 — `sam-card` 단일 규격 */
 const POST_DETAIL_COMMUNITY_CARD_CLASS = "sam-card !overflow-visible";
 
-/** 하단 구분 뱃지와 중복되지 않게 헤더 제목에서만 제거 */
-function stripUsedCarTradeDirectionFromDetailTitle(title: string): string {
-  const t = title.trim();
-  const stripped = t.replace(/^(삽니다|팝니다)\s*·\s*/u, "").trim();
-  return stripped || t;
-}
 
 type PostDetailSellerAuthor = {
   id: string;
@@ -260,6 +257,11 @@ export function PostDetailView({
   const router = useRouter();
   const tradePostDetailSlideHost = useTradePostDetailSlideHost();
   const requireAction = useRequireAuthAction();
+  /** 「번역 보기」(2026-12-04) — 번역됨이면 화면의 제목·상품 설명만 번역 값. 가격·항목·건물 이름은 원문 그대로 */
+  const postTranslation = usePostTranslation({ domain: "trade", postId: post.id, title: post.title, content: post.content });
+  const translatedPost = postTranslation.translation;
+  const shownTitle = translatedPost ? translatedPost.title : (post.title ?? "");
+  const shownContent = translatedPost ? translatedPost.content : (post.content ?? "");
   const rootRef = useRef<HTMLDivElement | null>(null);
   /** `undefined`: 세션 확인 전 — 동기 프로필 캐시만 쓰면 유휴 후 캐시가 비어 로그아웃으로 오인될 수 있음 */
   const [resolvedViewerId, setResolvedViewerId] = useState<string | null | undefined>(() => {
@@ -1390,12 +1392,11 @@ export function PostDetailView({
   const isRealEstateSpec = detailSpecProfileId === "real-estate";
   const isJobsSpec = detailSpecProfileId === "jobs";
   const reHeroBuilding = String(reMeta.building_name ?? "").trim();
-  const reHeroTitle = reHeroBuilding || post.title || "";
   const detailHeroTitle = isUsedCarDetailUi
-    ? stripUsedCarTradeDirectionFromDetailTitle(post.title ?? "")
+    ? stripUsedCarTradeDirectionPrefix(shownTitle)
     : isRealEstateSpec
-      ? reHeroTitle
-      : post.title ?? "";
+      ? reHeroBuilding || shownTitle
+      : shownTitle;
 
   const compositionPriceText = post.is_free_share
     ? t("trade_detail_free_share")
@@ -1483,7 +1484,7 @@ export function PostDetailView({
     jobDetailDirection === "hiring" ? t("ui_jobs_detail_description_heading") : t("ui_jobs_detail_intro_heading");
   const descriptionHeading = isJobsSpec ? jobsDescriptionHeading : t("ui_post_product_description_heading");
   /** 언어 재감사 2026-11-27: 덧붙이기 저장 머리글 「[추가 안내]」 → 화면 언어 */
-  const descriptionBody = localizeTradeAppendNoteMarker((post.content ?? "").trim(), t);
+  const descriptionBody = localizeTradeAppendNoteMarker(shownContent.trim(), t);
   const ui5ActionBtnClass =
     "flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 border-r border-sam-border-soft text-[13px] font-semibold text-sam-fg last:border-r-0";
 
@@ -1531,6 +1532,13 @@ export function PostDetailView({
             </p>
           ) : null}
           {isJobsSpec ? (
+            <>
+            {/* 「번역 보기」 시안 v3 (2026-12-04): 구인 글은 가격 줄이 없어 같은 자리(맨 위 오른쪽)에 버튼만 */}
+            {postTranslation.offered ? (
+              <div className="mb-1 flex justify-end">
+                <PostTranslationToggle translation={postTranslation} />
+              </div>
+            ) : null}
             <JobDetailHeader
               post={post}
               meta={(post.meta as Record<string, unknown>) ?? {}}
@@ -1538,8 +1546,12 @@ export function PostDetailView({
               direction={jobDetailDirection}
               isSoldOpacity={isSold}
             />
+            </>
           ) : (
             <>
+              {/* 「번역 보기」 시안 v3 (2026-12-04): 가격 줄 오른쪽 끝 — 가격이 없는 글도 같은 줄 오른쪽 */}
+              <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {isRealEstateSpec && rePriceSummary ? (
                 <p data-ui5-slot="price" className={TRADE_FB_DETAIL_PRICE}>
                   {rePriceSummary}
@@ -1556,6 +1568,9 @@ export function PostDetailView({
                       : /** 거래 J D-2: 가격 없는 글은 빈 줄 대신 「가격 문의」 */ t("trade_detail_price_inquiry")}
                 </p>
               ) : null}
+              </div>
+              <PostTranslationToggle translation={postTranslation} />
+              </div>
               {/* Page title = h1 for search (SEO audit S3); look unchanged — class-based styles, Tailwind preflight resets h1/h2 alike */}
               <h1 data-ui5-slot="title" data-user-content="" className={`${TRADE_FB_DETAIL_HERO_TITLE} ${isSold ? "opacity-80" : ""}`}>
                 {detailHeroTitle}

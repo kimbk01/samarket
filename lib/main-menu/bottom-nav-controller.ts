@@ -22,11 +22,25 @@
  *   처음 누른 시각 기준으로 끊지 않는다(재감사 E1). 연결 복귀 신호 시각이 아니라 다시 보낸 시각이라 감시가 요청 상한보다
  *   먼저 끊어 문서 이동은 1번(1단계 독립 재감사 5). 구독은 문서당 1개.
  * - 「인터넷 없음」 기다림은 60초 상한 뒤 브라우저가 「연결됨」이면 끝낸다(네이티브 값이 굳은 망에서 갇힘 방지).
+ *
+ * 깜박임·멈춤 근본 수정 (설계 `app-resume-nav-flicker-design-2026-12-04` 1-2·1-3 · Owner 「승인, 구현」 2026-12-04):
+ * - 1-2: 경로가 그대로인 동안 **다른 탭**을 누르면 그 순간부터 다시 센다 — 두 번째 탭의 정상 요청이 처음 누른 시각 기준으로
+ *   2초 만에 끊기지 않게. 다시 세기는 한 묶음(감시 시작 ~ 정착)에 1번까지(A·B 번갈아 누르기로 끝없이 밀리지 않게 — F2 유지).
+ *   같은 탭 연타는 처음 시각 유지.
+ * - 1-3: 목표 허브의 보관 화면이 이미 보이는 중에 만료되면 문서 이동 대신 같은 주소로 화면 이동을 1번 다시 한다.
+ *   순서 = (같은 경로 전체 미리받기 끊기) → 새 이동 먼저 → 그다음 옛 이동 요청 끊기. 먼저 끊으면 Next 가 그 실패로 문서 이동한다
+ *   (`fetch-server-response.js` catch → MPA). 새 이동이 앞 이동을 버린 이동으로 만들어(`app-router-instance.js` discarded)
+ *   옛 요청 실패는 적용되지 않는다. 다시 한 이동도 8초를 넘기면 그때 지금처럼 문서 이동.
  */
 import { NAVIGATION_STALL_DEADLINE_MS, navigationStallTarget } from "@/lib/net/navigation-stall-policy";
+import { hasPendingRouterTransition } from "@/lib/next/router-transition-tracker";
 import {
   RSC_HELD_NAVIGATION_CAP_MS,
+  abortPendingFullPrefetchBeforeNavigation,
   expireStalledRscNavigations,
+  hasInflightRscNavigationRequest,
+  hasPendingFullPrefetchFor,
+  readSameOriginNetworkSnapshot,
   hasRscNavigationHeldForConnectivity,
   subscribeRscHeldRetry,
 } from "@/lib/net/rsc-navigation-deadline.client";
@@ -48,6 +62,12 @@ export type BottomNavShowingTarget = {
   /** 누른 순간의 경로 — 이 경로에서 벗어나면(목표든 아니든) 이 이동은 끝난다 */
   fromPath: string | null;
   startedAt: number;
+  /** 한 묶음에서 다른 탭 누름으로 시계를 다시 센 횟수 — 1번까지(1-2) */
+  restarts: number;
+  /** 보관 화면이 보일 때 만료 → 화면 이동을 다시 했나(1-3, 1번까지) */
+  retried: boolean;
+  /** 누를 때 같은 경로 전체 미리받기를 끊었나(1-1) — 기록용 */
+  prefetchAborted: boolean;
 };
 
 export type BottomNavControllerState =
@@ -86,12 +106,26 @@ export function reduceBegin(
   const t = parseBottomNavTarget(input.href);
   const lastId = prev.phase === "showing" ? prev.id : prev.lastSettledId;
   const fromPath = input.fromPath != null ? normalizePath(input.fromPath) : null;
-  /** 경로가 그대로인 동안의 다시 누름 = 같은 멈춤 — 처음 누른 시각을 유지한다(감사 F2) */
-  const startedAt =
-    prev.phase === "showing" && prev.fromPath != null && fromPath != null && prev.fromPath === fromPath
-      ? prev.startedAt
-      : input.now;
-  return { phase: "showing", id: lastId + 1, tabId: input.tabId, ...t, fromPath, startedAt };
+  /** 경로가 그대로인 동안의 다시 누름 = 같은 멈춤(감사 F2) */
+  const sameBundle =
+    prev.phase === "showing" && prev.fromPath != null && fromPath != null && prev.fromPath === fromPath;
+  if (!sameBundle) {
+    return { phase: "showing", id: lastId + 1, tabId: input.tabId, ...t, fromPath, startedAt: input.now, restarts: 0, retried: false, prefetchAborted: false };
+  }
+  /** 다른 탭이면 그 순간부터 다시 센다 — 묶음당 1번까지(1-2). 같은 탭 연타·2번째 다른 탭부터는 처음 시각 유지 */
+  const restart = prev.path !== t.path && prev.restarts < 1;
+  return {
+    phase: "showing",
+    id: lastId + 1,
+    tabId: input.tabId,
+    ...t,
+    fromPath,
+    startedAt: restart ? input.now : prev.startedAt,
+    restarts: restart ? prev.restarts + 1 : prev.restarts,
+    /** 다른 탭이면 그 탭은 아직 다시 이동하지 않았다 */
+    retried: prev.path !== t.path ? false : prev.retried,
+    prefetchAborted: false,
+  };
 }
 
 /**
@@ -168,10 +202,61 @@ function ensureHeldRetrySubscription(): void {
     heldRetrySubscribed = false;
   }
 }
-type WatchdogReport = { waitedMs: number; path: string; result: "rsc_aborted" | "doc_nav" };
+type WatchdogReport = {
+  waitedMs: number;
+  path: string;
+  result: "rsc_aborted" | "doc_nav" | "router_retry";
+  /** 4단계 멈춤 상세 — 무엇을 기다렸나·진행 중 요청 수·마지막 성공 뒤 시간·누를 때 미리받기를 끊었나 */
+  waitedOn?: "navigation" | "prefetch_head" | "after_head";
+  inflight?: number | null;
+  sinceOkMs?: number | null;
+  prefetchAborted?: boolean;
+};
+
+/** 1-3 — 보관 화면이 보이는 중인가·같은 주소 화면 이동 다시 하기. 화면 쪽(`HubRetentionStack`)이 등록한다 */
+type RetainedRetry = { isRetainedVisible: (path: string) => boolean; retry: (href: string) => void };
+let retainedRetry: RetainedRetry | null = null;
+export function registerBottomNavRetainedRetry(next: RetainedRetry): () => void {
+  retainedRetry = next;
+  return () => {
+    if (retainedRetry === next) retainedRetry = null;
+  };
+}
+/** 4단계 — 감시 기록에 넣을 요청 상태(동작 무관). 진행 중 이동 요청이 있으면 navigation, 미리받기 머리 전이면 prefetch_head, 둘 다 아니면 after_head */
+function readWatchdogDetail(path: string, hadInflightNavigation: boolean): Pick<WatchdogReport, "waitedOn" | "inflight" | "sinceOkMs"> {
+  try {
+    const net = readSameOriginNetworkSnapshot();
+    const waitedOn = hadInflightNavigation ? "navigation" : hasPendingFullPrefetchFor(path) ? "prefetch_head" : "after_head";
+    return { waitedOn, inflight: net.inflight, sinceOkMs: net.sinceOkMs };
+  } catch {
+    return {};
+  }
+}
+
+/** 하단 탭 커밋이 누를 때 같은 경로 전체 미리받기를 끊었으면 표시(기록용) */
+export function markBottomNavPrefetchAborted(id: number): void {
+  if (state.phase === "showing" && state.id === id) state = { ...state, prefetchAborted: true };
+}
+
+/** 1-3 시험용으로 바꿔 끼운다 */
+let routerStateAtScreen: () => boolean = () => !hasPendingRouterTransition();
+let abortPrefetchBeforeRetry: (path: string) => Promise<void> | null = abortPendingFullPrefetchBeforeNavigation;
+/** 진행 중인 이동 요청이 있나(보류 제외) — 기록용 */
+function hasInflightRscNavigationRequestNow(): boolean {
+  try {
+    return hasInflightRscNavigationRequest();
+  } catch {
+    return false;
+  }
+}
 /** 감시 작동 계측 — 시험에서 바꿔 끼운다. result = 진행 중 이동 요청을 끊었는지(rsc_aborted) · 직접 문서 이동했는지(doc_nav) */
-let reportWatchdog: (info: WatchdogReport) => void = ({ waitedMs, path, result }) =>
-  noteNavigationStall("nav_watchdog", { waitedMs, target: navigationStallTarget(path), result }, { reloadFollows: true });
+let reportWatchdog: (info: WatchdogReport) => void = ({ waitedMs, path, result, waitedOn, inflight, sinceOkMs, prefetchAborted }) =>
+  noteNavigationStall(
+    "nav_watchdog",
+    { waitedMs, target: navigationStallTarget(path), result, waitedOn, inflight, sinceOkMs, prefetchAborted },
+    /** 다시 이동(router_retry)은 문서를 다시 열지 않는다 — 회복 표시를 남기지 않는다 */
+    { reloadFollows: result !== "router_retry" }
+  );
 
 function emit(next: BottomNavControllerState): void {
   if (next === state) return;
@@ -242,6 +327,55 @@ export function checkBottomNavWatchdog(expectedId?: number): void {
   const href = state.href;
   const path = state.path;
   const waitedMs = Date.now() - state.startedAt;
+  /** 1-3 — 보관 화면이 이미 보이면 문서 이동 대신 같은 주소 화면 이동을 1번 다시 */
+  let retainedVisible = false;
+  try {
+    /**
+     * 재감사 지적 — 이동이 이미 시작돼 데이터를 기다리는 중이면(`router-transition-tracker`), 같은 주소 다시 이동은 그 멈춘 칸을 그대로 다시 쓰고
+     * 옛 요청을 끊으면 Next 가 문서 이동으로 넘긴다. 그래서 다시 이동은 주소 반영 전 이동이 없을 때(이동이 버려졌거나 안 나감)만 한다.
+     * 그 밖에는 아래 예전 경로(요청 중단 → 문서 이동 1번)로 간다.
+     */
+    retainedVisible =
+      !state.retried && retainedRetry != null && retainedRetry.isRetainedVisible(path) && routerStateAtScreen();
+  } catch {
+    retainedVisible = false;
+  }
+  if (retainedVisible && retainedRetry) {
+    const retry = retainedRetry.retry;
+    const id = state.id;
+    state = { ...state, startedAt: Date.now(), retried: true };
+    armWatchdog();
+    try {
+      reportWatchdog({
+        waitedMs,
+        path,
+        result: "router_retry",
+        prefetchAborted: state.prefetchAborted,
+        ...readWatchdogDetail(path, hasInflightRscNavigationRequestNow()),
+      });
+    } catch {
+      /* 계측 실패는 무시 */
+    }
+    const run = () => {
+      if (state.phase !== "showing" || state.id !== id) return;
+      /** 진행 중인 이동이 없으므로(위 확인) 옛 요청을 끊지 않는다 — 새 이동만 보낸다 */
+      try {
+        retry(href);
+      } catch {
+        /* 다시 이동 실패 — 감시가 다음 만료 때 문서 이동 */
+      }
+    };
+    let settle: Promise<void> | null = null;
+    try {
+      settle = abortPrefetchBeforeRetry(path);
+    } catch {
+      settle = null;
+    }
+    if (settle) void settle.then(run);
+    else run();
+    return;
+  }
+  const prefetchAborted = state.prefetchAborted;
   emit({ phase: "idle", lastSettledId: state.id });
   clearWatchdog();
   /** 진행 중인 이동 요청이 있으면 중단 → Next 가 그 이동을 문서 이동으로 1회 넘긴다. 없으면(머리는 왔는데 안 바뀜) 직접 */
@@ -253,7 +387,13 @@ export function checkBottomNavWatchdog(expectedId?: number): void {
   }
   /** 계측은 중단 결과를 안 뒤 · 문서 이동 전에 보낸다 (Next 의 문서 이동은 중단 뒤 비동기로 일어난다) */
   try {
-    reportWatchdog({ waitedMs, path, result: expired ? "rsc_aborted" : "doc_nav" });
+    reportWatchdog({
+      waitedMs,
+      path,
+      result: expired ? "rsc_aborted" : "doc_nav",
+      prefetchAborted,
+      ...readWatchdogDetail(path, expired),
+    });
   } catch {
     /* 계측 실패는 무시 */
   }
@@ -322,6 +462,8 @@ export function __resetBottomNavControllerForTest(opts?: {
   isWaitingForConnectivity?: () => boolean;
   subscribeHeldRetry?: (listener: () => void) => () => void;
   browserOffline?: () => boolean;
+  routerStateAtScreen?: () => boolean;
+  abortPrefetchBeforeRetry?: (path: string) => Promise<void> | null;
 }): void {
   clearWatchdog();
   state = { phase: "idle", lastSettledId: 0 };
@@ -338,4 +480,7 @@ export function __resetBottomNavControllerForTest(opts?: {
   browserOffline = opts?.browserOffline ?? (() => false);
   heldRetrySubscribed = false;
   waitingSince = null;
+  retainedRetry = null;
+  routerStateAtScreen = opts?.routerStateAtScreen ?? (() => true);
+  abortPrefetchBeforeRetry = opts?.abortPrefetchBeforeRetry ?? (() => null);
 }

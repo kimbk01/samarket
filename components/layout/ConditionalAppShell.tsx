@@ -97,6 +97,7 @@ import { isServerRenderedBodyPath } from "@/lib/layout/server-rendered-body-path
 import { useGuestDocumentRequest } from "@/components/seo/GuestDocumentRequestProvider";
 import { isGuestListSeedBodyPath } from "@/lib/seo/guest-list-seed-request";
 import { SERVER_CONTENT_ATTR } from "@/lib/startup/server-content-guard";
+import { ShellLazyPieceBoundary } from "@/components/layout/ShellLazyPieceBoundary";
 
 const PhilifeFeedWarmPrefetch = dynamic(
   () => import("@/components/community/PhilifeFeedWarmPrefetch").then((mod) => mod.PhilifeFeedWarmPrefetch),
@@ -403,7 +404,7 @@ export function ConditionalAppShell({
       {shellHydrated || serverRenderedBody ? (
         <HubRetentionStack>{children}</HubRetentionStack>
       ) : (
-        <MainShellDocumentLoading />
+        <MainShellDocumentLoading pathname={pathname} />
       )}
     </div>
   );
@@ -504,7 +505,11 @@ export function ConditionalAppShell({
       <Suspense fallback={null}>
         <AppScrollMemory />
       </Suspense>
-      {f.mountPhilifeWarmPrefetch ? <PhilifeFeedWarmPrefetch /> : null}
+      {f.mountPhilifeWarmPrefetch ? (
+        <ShellLazyPieceBoundary name="PhilifeFeedWarmPrefetch">
+          <PhilifeFeedWarmPrefetch />
+        </ShellLazyPieceBoundary>
+      ) : null}
       <MessagingGlobalChrome regionBarInLayout={regionBarInLayout} />
       <CommunityMessengerRoomOpeningOverlayHostLazy />
       <WebConnectivityBanner />
@@ -567,12 +572,16 @@ export function ConditionalAppShell({
         suppressHydrationWarning
       />
       {showBottomNavMounted && f.showHomeTradeHubFloatingBar && !isTradeWriteSheetSurface ? (
-        <HomeTradeHubFloatingBarLazy />
+        <ShellLazyPieceBoundary name="HomeTradeHubFloatingBar">
+          <HomeTradeHubFloatingBarLazy />
+        </ShellLazyPieceBoundary>
       ) : null}
       {f.showMainBottomNavFabSector &&
       !messengerCallSuppressesBottomNav &&
       !supportModalSuppressesBottomNav ? (
-        <MainBottomNavFabSectorLazy />
+        <ShellLazyPieceBoundary name="MainBottomNavFabSector">
+          <MainBottomNavFabSectorLazy />
+        </ShellLazyPieceBoundary>
       ) : null}
       <SupportModalHost />
       <SupportFabHostLazy />
