@@ -84,6 +84,7 @@ import {
 } from "@/lib/platform/capacitor-native";
 import type { FinishClientAuthLoginTermsHandoff } from "@/lib/auth/finish-client-auth-login.client";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 
 export const OAUTH_PENDING_CLEAR_EVENT = "dibay:oauth-pending-clear";
 
@@ -570,6 +571,7 @@ export function useOAuthLogin(options: UseOAuthLoginOptions = {}) {
     (provider: OAuthProvider) => {
       if (pendingProviderRef.current) return;
       if (!isOAuthLoginStartSupported(provider)) return;
+      void reportInstallStepOnce("login_start", provider);
 
       const suppressVisiblePresentation = shouldSuppressOAuthPreAuthPresentation(provider);
 

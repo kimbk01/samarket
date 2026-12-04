@@ -12,6 +12,7 @@ import { requireProfileCompletionClient } from "@/lib/profile/require-profile-co
 import { getSessionPhase, ensureSessionHealthy } from "@/lib/auth/dibay-session-manager";
 import { isRecoveringPhase } from "@/lib/auth/dibay-session-policy";
 import type { GuestActionType } from "@/lib/auth/guest-access-contract";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 
 /** 행동 종류 — 단일 정의 `guest-access-contract.ts` (이유 문구와 함께만 추가) */
 export type RequireAuthActionType = GuestActionType;
@@ -84,6 +85,8 @@ export function openLoginRequiredSheet(detail: LoginRequiredDetail): void {
   const normalized = { ...detail, next };
   lastLoginRequiredDetail = normalized;
   dispatchLoginRequired(normalized);
+  // 설치 단계 측정 — 로그인 창이 왜 떴는지(설계 install-funnel-measurement-design-2026-12-04 M3)
+  void reportInstallStepOnce("login_prompt", detail.actionType, { guestOnly: true });
 }
 
 /**

@@ -14,6 +14,8 @@ import {
   persistInstallReferral,
   resetInstallReferralStoreForTests,
   INSTALL_REFERRAL_WRITES_PER_CLIENT_HOUR,
+  INSTALL_STEP_WRITES_PER_CLIENT_HOUR,
+  recordInstallFunnelStep,
 } from "@/lib/ads-measurement/install-referral-store.server";
 import { createInstallKey } from "@/lib/ads-measurement/install-referral-contract";
 
@@ -91,5 +93,38 @@ describe("연결 — 비어 있는 행만", () => {
     expect(sb.calls.find((c) => c.op === "update")?.args[0]).toMatchObject({ user_id: "11111111-1111-1111-1111-111111111111" });
     expect(sb.calls.find((c) => c.op === "eq")?.args).toEqual(["install_key", key]);
     expect(sb.calls.find((c) => c.op === "is")?.args).toEqual(["user_id", null]);
+  });
+});
+
+describe("설치 단계 기록 — 비어 있을 때만 (install-funnel-measurement-design-2026-12-04 M2)", () => {
+  it("단계 열·이름표를 그 설치 키 + 열이 비어 있는 행에만", async () => {
+    const key = createInstallKey();
+    const now = Date.parse("2026-12-04T05:00:00Z");
+    await recordInstallFunnelStep({ installKey: key, step: "login_prompt", detail: "trade_chat" }, now);
+    const update = sb.calls.find((c) => c.op === "update");
+    expect(update?.args[0]).toEqual({ login_prompt_at: new Date(now).toISOString(), login_prompt_reason: "trade_chat" });
+    expect(sb.calls.find((c) => c.op === "eq")?.args).toEqual(["install_key", key]);
+    expect(sb.calls.find((c) => c.op === "is")?.args).toEqual(["login_prompt_at", null]);
+    expect(sb.calls.some((c) => c.op === "lt")).toBe(false);
+  });
+
+  it("다시 옴 = 첫 실행이 오늘(필리핀) 0시 전인 행만", async () => {
+    const now = Date.parse("2026-12-04T05:00:00Z");
+    await recordInstallFunnelStep({ installKey: createInstallKey(), step: "return_open", detail: null }, now);
+    expect(sb.calls.find((c) => c.op === "update")?.args[0]).toEqual({ return_open_at: new Date(now).toISOString() });
+    expect(sb.calls.find((c) => c.op === "lt")?.args).toEqual(["first_open_at", "2026-12-03T16:00:00.000Z"]);
+  });
+
+  it("단계 기록 제한은 첫 실행 기록과 칸이 따로 — 단계를 많이 써도 첫 실행 기록은 막히지 않고, 단계 칸이 차면 단계만 막힌다", async () => {
+    for (let i = 0; i < INSTALL_STEP_WRITES_PER_CLIENT_HOUR; i++) {
+      await recordInstallFunnelStep({ installKey: createInstallKey(), step: "first_nav", detail: null }, 1000, "1.2.3.4");
+    }
+    expect(admitInstallReferralWrite("1.2.3.4", 1000)).toBe(true);
+    sb.calls = [];
+    await recordInstallFunnelStep({ installKey: createInstallKey(), step: "first_nav", detail: null }, 1000, "1.2.3.4");
+    expect(sb.calls).toEqual([]);
+    for (let i = 0; i < INSTALL_REFERRAL_WRITES_PER_CLIENT_HOUR; i++) admitInstallReferralWrite("5.6.7.8", 1000);
+    await recordInstallFunnelStep({ installKey: createInstallKey(), step: "first_nav", detail: null }, 1000, "5.6.7.8");
+    expect(sb.calls.some((c) => c.op === "update")).toBe(true);
   });
 });

@@ -105,6 +105,8 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/telemetry/install-referral": 1.1,
   /** 같은 설계 — 로그인 회원·기기당 평생 1회, 코드 계산 2(인증 1·연결 1), 운영 측정 전 */
   "/api/telemetry/install-referral/link": 2.0,
+  /** 2026-12-04 설치 단계 기록(docs/marketing/install-funnel-measurement-design-2026-12-04.md) — 설치당 단계마다 평생 1회(최대 5), 코드 계산 1(갱신, 인증 없음), 운영 측정 전 */
+  "/api/telemetry/install-referral/step": 1.0,
   "/api/community-messenger/rooms/[roomId]/peer-relation": 3.1,
   "/api/auth/session": 1.8,
   "/api/philife/posts": 7.8,

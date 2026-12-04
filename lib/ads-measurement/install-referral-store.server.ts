@@ -3,7 +3,10 @@ import "server-only";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
 import { classifyInstallSource, epochSecondsToIso, parseInstallReferrer } from "@/lib/ads-measurement/install-source";
 import {
+  INSTALL_FUNNEL_STEP_COLUMNS,
   INSTALL_REFERRAL_UNLINKED_RETENTION_DAYS,
+  manilaStartOfDayIso,
+  type InstallFunnelStepBody,
   type InstallReferralBody,
 } from "@/lib/ads-measurement/install-referral-contract";
 
@@ -46,7 +49,40 @@ export function admitInstallReferralWrite(clientKey: string | null, nowMs: numbe
   return true;
 }
 
+/**
+ * 단계 기록 전용 남용 제한(재감사 2 — 첫 실행 기록과 칸을 나눠, 단계 기록이 첫 실행 기록을 밀어내지 않게).
+ * 설치 1건 최대 5단계 → IP 당 시간당 60 · 인스턴스 분당 150.
+ */
+export const INSTALL_STEP_WRITES_PER_MINUTE = 150;
+export const INSTALL_STEP_WRITES_PER_CLIENT_HOUR = 60;
+let stepMinuteWindowStart = 0;
+let stepMinuteWrites = 0;
+const stepClientWrites = new Map<string, { windowStart: number; count: number }>();
+
+export function admitInstallStepWrite(clientKey: string | null, nowMs: number): boolean {
+  if (nowMs - stepMinuteWindowStart >= 60_000) {
+    stepMinuteWindowStart = nowMs;
+    stepMinuteWrites = 0;
+  }
+  if (stepMinuteWrites >= INSTALL_STEP_WRITES_PER_MINUTE) return false;
+  if (clientKey) {
+    const cur = stepClientWrites.get(clientKey);
+    if (!cur || nowMs - cur.windowStart >= 3_600_000) {
+      if (stepClientWrites.size >= CLIENT_KEYS_MAX) stepClientWrites.clear();
+      stepClientWrites.set(clientKey, { windowStart: nowMs, count: 1 });
+    } else {
+      if (cur.count >= INSTALL_STEP_WRITES_PER_CLIENT_HOUR) return false;
+      cur.count += 1;
+    }
+  }
+  stepMinuteWrites += 1;
+  return true;
+}
+
 export function resetInstallReferralStoreForTests(): void {
+  stepMinuteWindowStart = 0;
+  stepMinuteWrites = 0;
+  stepClientWrites.clear();
   lastPruneAt = 0;
   minuteWindowStart = 0;
   minuteWrites = 0;
@@ -107,5 +143,30 @@ export async function linkInstallReferral(installKey: string, userId: string, no
     if (error) console.warn("[install-referral] link_failed", error.code ?? "");
   } catch {
     /* 연결 실패는 무시 */
+  }
+}
+
+/**
+ * 설치 단계 기록 — 그 단계 열이 비어 있을 때만 1번(설계 `docs/marketing/install-funnel-measurement-design-2026-12-04.md` M2).
+ * 없는 설치 키는 0행 갱신으로 끝난다. 「다시 옴」은 첫 실행이 오늘(필리핀) 전인 행만.
+ */
+export async function recordInstallFunnelStep(
+  body: InstallFunnelStepBody,
+  nowMs: number = Date.now(),
+  clientKey: string | null = null,
+): Promise<void> {
+  if (!admitInstallStepWrite(clientKey, nowMs)) return;
+  const sb = tryCreateSupabaseServiceClient();
+  if (!sb) return;
+  const cols = INSTALL_FUNNEL_STEP_COLUMNS[body.step];
+  const patch: Record<string, string> = { [cols.at]: new Date(nowMs).toISOString() };
+  if (cols.detail && body.detail) patch[cols.detail] = body.detail;
+  try {
+    let q = sb.from("install_referrals").update(patch).eq("install_key", body.installKey).is(cols.at, null);
+    if (body.step === "return_open") q = q.lt("first_open_at", manilaStartOfDayIso(nowMs));
+    const { error } = await q;
+    if (error) console.warn("[install-referral] step_failed", body.step, error.code ?? "");
+  } catch {
+    /* 기록 실패는 무시 */
   }
 }

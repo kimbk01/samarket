@@ -5,6 +5,7 @@ import {
   type AuthFailureTelemetryEvent,
 } from "@/lib/telemetry/auth-failure-telemetry-contract";
 import { setAuthLifecycleCompletionSink } from "@/lib/auth/oauth/auth-lifecycle-trace";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 
 /**
  * 로그인 실패·취소 1회 → 서버 기록 (sendBeacon, 없으면 fetch keepalive).
@@ -89,6 +90,8 @@ export function reportAuthLoginFailure(report: AuthLoginFailureReport): void {
     if (typeof window === "undefined") return;
     if (!report.authFlowId || sentFlowIds.has(report.authFlowId)) return;
     sentFlowIds.add(report.authFlowId);
+    // 설치 단계 측정 — 처음 실패·취소 1번(설계 install-funnel-measurement-design-2026-12-04 M3)
+    if (report.result === "fail" || report.result === "cancel") void reportInstallStepOnce("login_fail", report.result);
     void loadAppInfo()
       .then((info) => {
         transmit({

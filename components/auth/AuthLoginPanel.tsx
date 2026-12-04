@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { reportInstallStepOnce } from "@/lib/ads-measurement/install-referral.client";
 import { AuthLoginHeader, AuthLoginMethods } from "@/components/auth/AuthLoginView";
 import { useAuthLoginController } from "@/components/auth/useAuthLoginController";
 
@@ -25,6 +27,10 @@ export function AuthLoginPanel({
   const { t } = useI18n();
   const login = useAuthLoginController({ active, next, revisitGate: true });
   const formError = login.formError;
+
+  useEffect(() => {
+    if (active) void reportInstallStepOnce("login_prompt", "mypage_guest", { guestOnly: true });
+  }, [active]);
 
   return (
     <div data-auth-login-surface="inline">
