@@ -33,11 +33,6 @@ function setCachedResponse(key: string, entry: CachedEntry, now: number): void {
   }
 }
 
-/** 테스트 전용 — 캐시 항목 수 */
-export function adminFetchCacheSizeForTests(): number {
-  return responseCache.size;
-}
-
 function buildDedupeKey(url: string, init?: AdminFetchInit): string {
   if (init?.dedupeKey?.trim()) return init.dedupeKey.trim();
   const method = (init?.method ?? "GET").toUpperCase();

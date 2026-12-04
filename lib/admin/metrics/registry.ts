@@ -1023,8 +1023,8 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     shortcuts: [
       withCatalogLabels<AdminDashboardShortcut>({ id: "messenger", labelKey: "admin_s7sc_sc_messenger", labelVars: { letaring: B.LETARING }, href: "/admin/messenger" }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "reported", labelKey: "admin_s7sc_sc_chat_reports", href: "/admin/chats/reported?status=open" }),
-      withCatalogLabels<AdminDashboardShortcut>({ id: "general", labelKey: "admin_s7sc_sc_general", href: "/admin/chats/general" }),
-      withCatalogLabels<AdminDashboardShortcut>({ id: "group", labelKey: "admin_s7sc_sc_group", href: "/admin/chats/group" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "general", labelKey: "admin_s7sc_sc_general", href: "/admin/chats?type=general_direct" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "group", labelKey: "admin_s7sc_sc_group", href: "/admin/chats?type=group" }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "calls", labelKey: "admin_s7sc_sc_calls", href: "/admin/chats/calls" }),
     ],
     pending: { kind: "categories", categories: ["messenger_actionable", "support_actionable"] },
@@ -1071,7 +1071,7 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     ],
     trend: "commission_daily",
     shortcuts: [
-      withCatalogLabels<AdminDashboardShortcut>({ id: "point", labelKey: "admin_s7sc_sc_point", href: "/admin/point-charges" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "point", labelKey: "admin_s7sc_sc_point", href: "/admin/advertising/charges?charge=point" }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "cash", labelKey: "admin_s7sc_sc_cash", href: DELIVERY_AD_ADMIN_ROUTES.cashCharges }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "coin", labelKey: "admin_s7sc_sc_coin", href: "/admin/finance#coin-withdrawals" }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "commission", labelKey: "admin_s7sc_sc_commission", href: "/admin/store-settlements" }),
@@ -1091,10 +1091,10 @@ export const ADMIN_DASHBOARD_TABS: readonly AdminDashboardTabDef[] = [
     trend: "ad_spend_daily",
     shortcuts: [
       withCatalogLabels<AdminDashboardShortcut>({ id: "workspace", labelKey: "admin_s7sc_sc_workspace", href: "/admin/advertising" }),
-      withCatalogLabels<AdminDashboardShortcut>({ id: "applications", labelKey: "admin_s7sc_sc_applications", href: "/admin/advertising/applications" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "applications", labelKey: "admin_s7sc_sc_applications", href: "/admin/advertising/approvals" }),
       // 어드민 감사 6단계: 옛 배달 광고 화면 `?view=actionable`(처리할 것)은 이동 중 버려졌다 → 배달 광고 범위판 승인 대기를 바로 연다
       withCatalogLabels<AdminDashboardShortcut>({ id: "delivery_ads", labelKey: "admin_s7sc_sc_delivery_ads", labelVars: { dipick: B.DIPICK }, href: "/admin/delivery/ads/approvals" }),
-      withCatalogLabels<AdminDashboardShortcut>({ id: "popup", labelKey: "admin_s7sc_sc_popup", href: "/admin/platform-popup" }),
+      withCatalogLabels<AdminDashboardShortcut>({ id: "popup", labelKey: "admin_s7sc_sc_popup", href: "/admin/advertising/ads?group=popup" }),
       withCatalogLabels<AdminDashboardShortcut>({ id: "events", labelKey: "admin_s7sc_sc_events", href: "/admin/platform-events" }),
     ],
     pending: {

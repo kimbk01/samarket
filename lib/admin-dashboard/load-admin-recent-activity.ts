@@ -1,6 +1,5 @@
 /**
- * 관리자 「최근 활동」 목록 (상품·회원·신고·채팅·후기 최신 5건) — `/api/admin/stats/dashboard` 와
- * 통합 대시보드(`/api/admin/dashboard/overview?parts=recent`)가 같은 질의를 쓴다.
+ * 관리자 「최근 활동」 목록 (상품·회원·신고·채팅·후기 최신 5건) — 통합 대시보드(`/api/admin/dashboard/overview?parts=recent`)가 쓴다.
  * 질의 실패는 해당 목록을 비우고 `errors` 에 남긴다 (호출자가 표시 여부를 정한다).
  */
 import { POSTS_TABLE_READ } from "@/lib/posts/posts-db-tables";

@@ -716,13 +716,3 @@ export function sanitizeAdsFormValues(raw: unknown): AdsFormValues {
     eventPlacement: o.eventPlacement === "COMMUNITY_HOME" ? "COMMUNITY_HOME" : "TRADE_HOME",
   };
 }
-
-const ALL_FIELDS: readonly AdsFormField[] = [
-  "name", "image", "logo", "link", "period", "order", "topic", "category", "dipickCategory", "headline", "surfaces",
-  "popupText", "frequency", "required", "audience", "introKind", "locale", "adLabel", "background", "seconds", "ratio", "copy", "event",
-  "eventPlacement",
-];
-
-export function sanitizeAdsFormFields(raw: unknown): AdsFormField[] {
-  return Array.isArray(raw) ? [...new Set(raw.filter((x): x is AdsFormField => ALL_FIELDS.includes(x as AdsFormField)))] : [];
-}

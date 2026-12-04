@@ -60,9 +60,9 @@ if (!dashBuild.includes("ADMIN_ACTION_QUEUE_REGISTRY")) {
   fail("Dashboard pending list must derive from the action-queue registry");
 }
 
-const overview = read("app/api/admin/customer-platform/overview/route.ts");
-if (!overview.includes("cash_charge_pending: counts.cash_charges")) {
-  fail("CP overview must map Cash from cash_charges");
+// customer-platform/overview API 는 호출처 0 이라 삭제 (어드민 재감사 v2 §7 · 2026-12-04)
+if (existsSync(resolve(root, "app/api/admin/customer-platform/overview/route.ts"))) {
+  fail("customer-platform/overview API must stay deleted");
 }
 
 const hub = read("components/admin/business/AdminBusinessOpsOverview.tsx");

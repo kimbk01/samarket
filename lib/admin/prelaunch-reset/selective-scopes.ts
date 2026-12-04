@@ -420,14 +420,6 @@ export function isPrelaunchResetSelectiveScope(v: string): v is PrelaunchResetSe
   return KEY_SET.has(v);
 }
 
-export function matrixRowForScope(
-  key: PrelaunchResetSelectiveScope
-): PrelaunchResetSelectiveMatrixRow {
-  const row = PRELAUNCH_RESET_SELECTIVE_MATRIX.find((r) => r.key === key);
-  if (!row) throw new Error(`missing selective matrix row: ${key}`);
-  return row;
-}
-
 /** Scopes allowed in select-all / request body (SUPPORTED + PARTIAL only). */
 export function selectAllEligibleScopes(): PrelaunchResetSelectiveScope[] {
   return PRELAUNCH_RESET_SELECTIVE_MATRIX.filter((r) => r.selectAllEligible).map((r) => r.key);

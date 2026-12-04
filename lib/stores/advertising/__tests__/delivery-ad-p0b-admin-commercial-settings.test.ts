@@ -27,7 +27,7 @@ const read = (p: string) => withCatalogCopy(readFileSync(join(root, p), "utf8"))
 describe("P0-B Admin delivery ad commercial settings", () => {
   it("T1 — Admin settings route + component exist", () => {
     expect(DELIVERY_AD_ADMIN_ROUTES.commercialSettings).toBe(
-      "/admin/delivery-ads/commercial-settings"
+      "/admin/advertising/products?tab=cash"
     );
     // 광고 설계 v4 7-19 (2026-12-01): 옛 주소는 광고·배너 › 상품·가격으로 넘긴다
     expect(read("app/admin/delivery-ads/commercial-settings/page.tsx")).toContain(

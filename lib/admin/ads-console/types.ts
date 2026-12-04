@@ -94,7 +94,6 @@ export const ADS_CONSOLE_ADVERTISER_CLASSES: readonly AdsConsoleAdvertiserClass[
 
 /** 결제 단위 — 포인트 · Cash · 무료 (Coin 은 광고 직접 결제 없음) */
 export type AdsConsoleCurrency = "point" | "cash" | "free";
-export const ADS_CONSOLE_CURRENCIES: readonly AdsConsoleCurrency[] = ["point", "cash", "free"];
 
 /** 도메인 (설계 3절) — 정보공유 · 마켓 · DIPICK · 앱 공통 */
 export type AdsConsoleDomain = "community" | "trade" | "delivery" | "common";

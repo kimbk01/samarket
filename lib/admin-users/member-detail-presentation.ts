@@ -3,12 +3,7 @@
  * Consumes P1 ActionPolicy + Copy and P2 store/lifecycle helpers. No local action forks.
  */
 
-import {
-  MEMBER_ADMIN_COPY,
-  MEMBER_ADMIN_COPY_KEY,
-  memberAdminCopy,
-  memberAdminLifecycleLabel,
-} from "@/lib/admin-users/member-admin-copy-ssot";
+import { MEMBER_ADMIN_COPY_KEY, memberAdminCopy, memberAdminLifecycleLabel } from "@/lib/admin-users/member-admin-copy-ssot";
 import {
   normalizeMemberAdminLifecycle,
   resolveMemberAdminActionPolicy,
@@ -35,20 +30,9 @@ export const MEMBER_DETAIL_EDIT_CTA_KEY = MEMBER_ADMIN_COPY_KEY.edit_profile;
 export const MEMBER_DETAIL_SYSTEM_KEY_KEY = MEMBER_ADMIN_COPY_KEY.system_member_key;
 export const MEMBER_DETAIL_VERIFIED_KEY = "admin_member_detail_verified";
 export const MEMBER_DETAIL_UNVERIFIED_KEY = "admin_member_detail_unverified";
-export const MEMBER_DETAIL_ADMIN_BADGE_KEY = MEMBER_ADMIN_COPY_KEY.privilege_admin;
-export const MEMBER_DETAIL_SUPER_ADMIN_BADGE_KEY = MEMBER_ADMIN_COPY_KEY.privilege_super_admin;
 
 export const MEMBER_DETAIL_DANGER_ZONE_TITLE_KO = translate("ko", MEMBER_DETAIL_DANGER_ZONE_TITLE_KEY);
 export const MEMBER_DETAIL_STORE_NONE_KO = translate("ko", MEMBER_DETAIL_STORE_NONE_KEY);
-export const MEMBER_DETAIL_STORE_OPERATOR_KO = MEMBER_ADMIN_COPY.store_operator;
-export const MEMBER_DETAIL_BACK_LIST_KO = translate("ko", MEMBER_DETAIL_BACK_LIST_KEY);
-export const MEMBER_DETAIL_PASSWORD_CTA_KO = MEMBER_ADMIN_COPY.password_manage;
-export const MEMBER_DETAIL_EDIT_CTA_KO = MEMBER_ADMIN_COPY.edit_profile;
-export const MEMBER_DETAIL_SYSTEM_KEY_KO = MEMBER_ADMIN_COPY.system_member_key;
-export const MEMBER_DETAIL_VERIFIED_KO = translate("ko", MEMBER_DETAIL_VERIFIED_KEY);
-export const MEMBER_DETAIL_UNVERIFIED_KO = translate("ko", MEMBER_DETAIL_UNVERIFIED_KEY);
-export const MEMBER_DETAIL_ADMIN_BADGE_KO = MEMBER_ADMIN_COPY.privilege_admin;
-export const MEMBER_DETAIL_SUPER_ADMIN_BADGE_KO = MEMBER_ADMIN_COPY.privilege_super_admin;
 
 export const MEMBER_DETAIL_DANGER_ACTION_IDS = [
   "suspend",
@@ -58,8 +42,6 @@ export const MEMBER_DETAIL_DANGER_ACTION_IDS = [
   "withdraw",
   "purge",
 ] as const satisfies readonly MemberAdminActionId[];
-
-export type MemberDetailDangerActionId = (typeof MEMBER_DETAIL_DANGER_ACTION_IDS)[number];
 
 export function memberDetailLifecycleFromModeration(
   moderationStatus: string | null | undefined,
@@ -124,24 +106,11 @@ export function memberDetailPrivilegeLabel(
   return memberListPrivilegeLabel(input, lang);
 }
 
-export function memberDetailPrivilegeLabelKo(input: {
-  hasAdminMembership: boolean;
-  isSuperAdmin: boolean;
-}): string {
-  return memberDetailPrivilegeLabel(input, "ko");
-}
-
 export function memberDetailSignupOriginLabel(
   provider: AdminAuthProvider | string | null | undefined,
   lang: AppLanguageCode,
 ): string {
   return memberListSignupOriginLabel(provider, lang);
-}
-
-export function memberDetailSignupOriginLabelKo(
-  provider: AdminAuthProvider | string | null | undefined,
-): string {
-  return memberDetailSignupOriginLabel(provider, "ko");
 }
 
 export function memberDetailStoreHref(storeId: string): string {

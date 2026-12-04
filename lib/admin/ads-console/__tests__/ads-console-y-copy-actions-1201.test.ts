@@ -334,9 +334,10 @@ describe("9. Partner 월정액 · 옛 화면", () => {
 
   it("옛 DIPICK 운영 배너 만들기 주소 → 광고 등록 · DIPICK 배너 (copyFrom 유지)", () => {
     expect(ADS_CONSOLE_LEGACY_ROUTES).toContain("/admin/delivery-ads/first-party/new");
-    expect(adsConsoleLegacyRedirectHref("/admin/delivery-ads/first-party/new", {})).toBe("/admin/advertising/new/delivery_banner");
+    // 어드민 재감사 v2 §7 (2026-12-04): 2단 이동 없이 광고 등록 화면으로 바로 (옛 /new/<종류> 를 거치지 않음)
+    expect(adsConsoleLegacyRedirectHref("/admin/delivery-ads/first-party/new", {})).toBe("/admin/advertising/new?spot=dipick_home_hero");
     expect(adsConsoleLegacyRedirectHref("/admin/delivery-ads/first-party/new", { copyFrom: ID })).toBe(
-      `/admin/advertising/new/delivery_banner?copyFrom=${ID}`
+      `/admin/advertising/new?spot=dipick_home_hero&copyFrom=${encodeURIComponent(`delivery_banner:${ID}`)}`
     );
     expect(read("app/admin/delivery-ads/first-party/new/page.tsx")).toContain("redirect(");
   });

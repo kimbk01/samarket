@@ -240,4 +240,3 @@ export type AdHistoryRow = {
 
 /** 깊은 쪽 막기 (한 번에 세는 감사 기록 창) */
 export const AD_HISTORY_MAX_WINDOW = 2000;
-export const AD_HISTORY_PAGE_SIZES = [20, 50, 100] as const;

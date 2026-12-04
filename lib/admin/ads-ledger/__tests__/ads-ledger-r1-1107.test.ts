@@ -119,7 +119,7 @@ describe("§2 바로 가기 — 권한 키 · 결제 있는 광고만 충전", (
     })!;
     const sc = buildAdsLedgerShortcuts({ sourceId: "c1", detailHref: "/d", ledger: l }, true);
     expect(sc.find((s) => s.id === "charge")).toMatchObject({
-      href: "/admin/delivery-ads/cash-charges?storeId=22222222-2222-4222-8222-222222222222",
+      href: "/admin/advertising/charges?charge=cash&store_id=22222222-2222-4222-8222-222222222222",
       requirement: { kind: "permission", key: "business" },
     });
     expect(sc.find((s) => s.id === "advertiser")?.href).toBe("/admin/business/22222222-2222-4222-8222-222222222222");
@@ -146,15 +146,15 @@ describe("§2 바로 가기 — 권한 키 · 결제 있는 광고만 충전", (
 describe("§2 문의 참조 종류 추가 · 반대 방향 링크", () => {
   it("운영자 팝업·PTR·피드 운영자 캠페인·이벤트 배너 참조 → 어드민 화면", () => {
     expect(resolveSupportReferenceAdminHref("PLATFORM_POPUP_CAMPAIGN", "a")?.href).toBe("/admin/platform-popup/a");
-    expect(resolveSupportReferenceAdminHref("PTR_REVEAL_CAMPAIGN", "b")?.href).toBe("/admin/ptr-reveal-ads/b");
+    expect(resolveSupportReferenceAdminHref("PTR_REVEAL_CAMPAIGN", "b")?.href).toBe("/admin/advertising/ads/ptr/b?edit=1");
     expect(resolveSupportReferenceAdminHref("FEED_AD_CAMPAIGN", "c")?.href).toBe("/admin/feed-ads/c/edit");
-    expect(resolveSupportReferenceAdminHref("EVENT_BANNER", "d")?.href).toBe("/admin/advertising?kind=event_hero");
+    expect(resolveSupportReferenceAdminHref("EVENT_BANNER", "d")?.href).toBe("/admin/advertising/ads?kind=event_hero");
   });
   it("문의 상세 → 「이 광고주의 광고」 (회원·매장)", () => {
     const links = resolveSupportCaseContextLinks({ ownerStoreId: "s1", requesterUserId: "u1" });
     const hrefs = links.map((l) => l.href);
-    expect(hrefs).toContain("/admin/advertising?advertiser=s1");
-    expect(hrefs).toContain("/admin/advertising?advertiser=u1");
+    expect(hrefs).toContain("/admin/advertising/ads?advertiser=s1");
+    expect(hrefs).toContain("/admin/advertising/ads?advertiser=u1");
   });
   it("포인트 충전 상세 · 캐시 충전 대기열에 같은 링크 1줄", () => {
     expect(read("components/admin/points/AdminPointChargeDetailPage.tsx")).toContain("data-admin-charge-advertiser-ads");
@@ -170,9 +170,9 @@ describe("§5 위치 지도 — 지면 전체 · 칸 → 원장 거름", () => {
       { locationKey: "POPUP", locationTarget: "COMMUNITY,TRADE", locationTargetName: null, statusTab: "scheduled", n: 2 },
     ]);
     const hero = cells.find((c) => c.locationKey === "STORES_HOME_HERO")!;
-    expect(hero).toMatchObject({ capacity: 5, live: 3, vacant: 2, ledgerHref: "/admin/advertising?location=STORES_HOME_HERO" });
+    expect(hero).toMatchObject({ capacity: 5, live: 3, vacant: 2, ledgerHref: "/admin/advertising/ads?location=STORES_HOME_HERO" });
     const cafe = cells.find((c) => c.locationKey === "STORES_CATEGORY_TOP" && c.locationTarget === "cafe")!;
-    expect(cafe.ledgerHref).toBe(`/admin/advertising?location=${encodeURIComponent("STORES_CATEGORY_TOP|cafe")}`);
+    expect(cafe.ledgerHref).toBe(`/admin/advertising/ads?location=${encodeURIComponent("STORES_CATEGORY_TOP|cafe")}`);
     expect(cells.find((c) => c.locationKey === "POPUP" && c.locationTarget === "TRADE")?.scheduled).toBe(2);
     expect(cells.find((c) => c.locationKey === "POPUP" && c.locationTarget === "MYPAGE")?.scheduled).toBe(0);
     const keys = new Set(cells.map((c) => c.locationKey));
@@ -334,13 +334,13 @@ describe("로더 — 원장 함수 결과로", () => {
     const [ptr, my] = model.applications;
     expect(ptr).toMatchObject({
       id: "ptr:55555555-5555-4555-8555-555555555555",
-      href: "/admin/ptr-reveal-ads/55555555-5555-4555-8555-555555555555",
+      href: "/admin/advertising/ads/ptr/55555555-5555-4555-8555-555555555555?edit=1",
       status: "종료(기간 만료)",
       runtimeDisplayStatus: "ended",
       source: "platform_popup_campaigns",
     });
     expect(ptr?.ledger?.kind).toBe("ptr");
-    expect(my).toMatchObject({ href: "/admin/my/banners/66666666-6666-4666-8666-666666666666/edit", performanceLabel: "노출 10 · 클릭 1" });
+    expect(my).toMatchObject({ href: "/admin/advertising/ads/my_banner/66666666-6666-4666-8666-666666666666?edit=1", performanceLabel: "노출 10 · 클릭 1" });
     expect(model.page?.ledger).toBe(true);
     expect(model.kindCounts).toEqual({ ptr: 4, my_banner: 1 });
     expect(model.locationCounts?.[0]).toMatchObject({ locationKey: "PTR", locationTarget: "TRADE", n: 1 });

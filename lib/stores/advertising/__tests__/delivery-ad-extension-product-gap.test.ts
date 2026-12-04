@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { calculateDeliveryAdExtensionQuote } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const policy = {
@@ -69,13 +69,8 @@ describe("delivery ad extension money semantics", () => {
     expect(src).toContain("nextEndMs > prevEndMs");
   });
 
-  it("Admin extend route exists", () => {
-    // 어드민 감사 9단계 L4: 안 쓰던 AdminDeliveryAdDetailWorkspace 삭제 — 화면 CTA 확인은 뺌
-    const route = readFileSync(
-      join(process.cwd(), "app/api/admin/delivery-ads/[campaignId]/extend/route.ts"),
-      "utf8"
-    );
-    expect(route).toContain("adminExtendDeliveryAdCampaign");
+  it("Admin extend route is removed (호출처 0 · 재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/delivery-ads/[campaignId]/extend/route.ts"))).toBe(false);
   });
 
   it("Feed pause removes eligibility; Admin compensation extend wired", () => {

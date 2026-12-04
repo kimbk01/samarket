@@ -1,6 +1,6 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 쓰는 코드를 실행한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   parseAdminMemberCareInquiryThreadId,
@@ -62,14 +62,14 @@ describe("P0-C AdminOps bridge inquiry wiring (T4/T6)", () => {
 describe("P0-C exact deeplink (T7)", () => {
   it("Care admin href carries thread id", () => {
     expect(resolveAdminMemberCareInquiryHref("tid-1")).toBe(
-      "/admin/member-notes?kind=inquiry&thread=tid-1"
+      "/admin/support/archive?kind=inquiry&thread=tid-1"
     );
     expect(parseAdminMemberCareInquiryThreadId(new URLSearchParams("thread=tid-1"))).toBe("tid-1");
   });
 
   it("platform admin href carries request id", () => {
     expect(resolveAdminPlatformInquiryHref("inq-2")).toBe(
-      "/admin/platform-inquiries?request=inq-2"
+      "/admin/support/archive?request=inq-2"
     );
     expect(
       parseAdminPlatformInquiryFocusRequestId(new URLSearchParams("request=inq-2"))
@@ -96,10 +96,9 @@ describe("P0-C Admin → Member Care reply preserved (T8/T9)", () => {
 });
 
 describe("P0-C Owner platform reply", () => {
-  it("A2-2: platform answer API disabled; notify helper kept for archive history", () => {
-    const route = read("app/api/admin/platform-inquiries/[id]/route.ts");
-    expect(route).toContain("legacy_writer_disabled");
-    expect(route).not.toContain("notifyStoreOwnerPlatformInquiryReplied");
+  it("A2-2: platform answer API removed; notify helper kept for archive history", () => {
+    // 어드민 재감사 v2 §7 (2026-12-04): 410 만 돌려주던 답변 API 삭제
+    expect(existsSync(join(process.cwd(), "app/api/admin/platform-inquiries/[id]/route.ts"))).toBe(false);
   });
 });
 

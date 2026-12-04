@@ -16,7 +16,7 @@ describe("admin direct unified flow contract", () => {
     // R2 — 확인 경로 단일화: confirmAdminAction (등록 확인 유지)
     expect(feed).toContain("confirmAdminAction");
     expect(feed).toContain("adsCreateConfirmCopy");
-    expect(feed).toContain("/admin/advertising/operations");
+    expect(feed).toContain('router.push("/admin/advertising/ads")'); // 어드민 재감사 v2 §7: 옛 운영 주소(이동) 대신 전체 광고
     expect(feed).not.toContain('router.push("/admin/feed-ads")');
   });
 

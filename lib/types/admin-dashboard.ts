@@ -94,7 +94,7 @@ export interface DashboardTrendItem {
   completedTransactions: number;
 }
 
-/** GET /api/admin/stats/dashboard 응답과 관리자 UI 상태 */
+/** 관리자 대시보드 UI 상태 (옛 GET /api/admin/stats/dashboard 는 재감사 v2 §7 에서 삭제) */
 export type DashboardPayload = {
   stats: DashboardStats;
   productSummary: ProductStatusSummary;

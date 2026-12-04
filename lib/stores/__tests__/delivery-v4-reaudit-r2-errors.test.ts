@@ -102,11 +102,8 @@ describe("대상 라우트 소스 — 원문(message·detail) 응답 패턴 없�
     "app/api/admin/store-fee-policies/route.ts",
     "app/api/admin/store-fee-policies/[id]/route.ts",
     "app/api/admin/store-fee-policies/overview/route.ts",
-    "app/api/admin/store-point-charges/route.ts",
     // 어드민 감사 9단계 L3: app/api/admin/store-point-ledger 삭제
-    "app/api/admin/store-point-policies/route.ts",
-    "app/api/admin/store-points/route.ts",
-    "app/api/admin/store-points/summary/route.ts",
+    // 어드민 재감사 v2 §7: store-point-charges·store-point-policies·store-points(+summary) 삭제 (호출처 0)
     "app/api/me/rider/bootstrap/route.ts",
     "app/api/me/rider/orders/route.ts",
     "app/api/me/rider/orders/[orderId]/route.ts",

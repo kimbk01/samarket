@@ -244,7 +244,7 @@ describe("CUT 3-D notification mapper", () => {
       true
     );
     expect(existsSync(join(ROOT, "app/admin/delivery-ads/[campaignId]/page.tsx"))).toBe(true);
-    expect(resolveDeliveryAdOpsAdminDestination("x")).toBe(DELIVERY_AD_ADMIN_ROUTES.detail("x"));
+    expect(resolveDeliveryAdOpsAdminDestination("x")).toBe(DELIVERY_AD_ADMIN_ROUTES.detailByLookup("x"));
     expect(
       tryResolveDeliveryAdOpsOwnerDestinationFromMeta({
         kind: "delivery_ad_changes_requested",
@@ -361,7 +361,7 @@ describe("CUT 3-D Action Queue", () => {
     expect(res.items).toHaveLength(1);
     expect(res.items[0]?.caseId).toBe("case-wait-admin");
     expect(res.items[0]?.caseStatus).toBe("WAITING_ADMIN");
-    expect(res.items[0]?.destination).toBe(DELIVERY_AD_ADMIN_ROUTES.detail("camp-1"));
+    expect(res.items[0]?.destination).toBe(DELIVERY_AD_ADMIN_ROUTES.detail("camp-1", "store_sponsored"));
     expect(res.total).toBe(1);
   });
 

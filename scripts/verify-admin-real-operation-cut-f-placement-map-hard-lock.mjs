@@ -48,7 +48,8 @@ for (const s of [
 }
 
 const m = read(model);
-if (!m.includes('PLACEMENT_MAP_ENTRY = "/admin/delivery-ads/inventory"')) {
+// 어드민 재감사 v2 §7 (2026-12-04): 옛 위치 주소(이동) 대신 도착 화면(광고 위치 · 배달)
+if (!m.includes('PLACEMENT_MAP_ENTRY = "/admin/advertising/placements?domain=delivery"')) {
   fail("map entry must be inventory route");
 }
 if (!m.includes("listDeliveryPlacementMapRows")) fail("delivery adapter missing");

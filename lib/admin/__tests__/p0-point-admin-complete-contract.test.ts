@@ -9,7 +9,7 @@ import {
   adminStorePointChargeFocusHref,
   parseAdminStorePointChargeFocusRequestId,
 } from "@/lib/admin/admin-point-charge-deeplink";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
@@ -66,14 +66,14 @@ describe("P0-B point charge actionable statuses (T1–T4)", () => {
 describe("P0-B exact deeplink (T7)", () => {
   it("member charge links to detail id route", () => {
     expect(adminMemberPointChargeDetailHref("req-1")).toBe("/admin/point-charges/req-1");
-    expect(adminMemberPointChargeDetailHref("")).toBe("/admin/point-charges");
+    expect(adminMemberPointChargeDetailHref("")).toBe("/admin/advertising/charges?charge=point");
   });
 
   it("store charge legacy focus goes to read-only archive (NO_NEW_WRITE)", () => {
     expect(adminStorePointChargeFocusHref("req-2")).toBe(
-      "/admin/store-point-ledger?request=req-2"
+      "/admin/finance/transactions?wallet=COIN&request=req-2"
     );
-    expect(adminStorePointChargeFocusHref("")).toBe("/admin/store-point-ledger");
+    expect(adminStorePointChargeFocusHref("")).toBe("/admin/finance/transactions?wallet=COIN");
     expect(parseAdminStorePointChargeFocusRequestId(new URLSearchParams("request=req-2"))).toBe(
       "req-2"
     );
@@ -81,21 +81,15 @@ describe("P0-B exact deeplink (T7)", () => {
 });
 
 describe("three-currency Admin mutation boundary", () => {
-  it("makes historical store-credit requests read-only", () => {
-    const route = read("app/api/admin/store-point-charges/[id]/route.ts");
-    expect(route).toContain("historical_store_credit_read_only");
-    expect(route).toContain("status: 410");
-    expect(route).not.toContain("approve_store_point_charge_request");
+  it("historical store-credit request API is removed (410 만 돌려주던 route · 재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-point-charges/[id]/route.ts"))).toBe(false);
   });
 
   it("preserves canonical member Point approval notifications only", () => {
     // 본문은 공용 처리로 이동 (라우트는 권한 키 `point` 확인 후 위임)
     const memberRoute = read("lib/admin/shared-handlers/admin-point-charge-item.ts");
-    const storeRoute = read("app/api/admin/store-point-charges/[id]/route.ts");
     expect(memberRoute).toContain("notifyUserPointChargeApproved");
     expect(memberRoute).toContain("notifyUserPointChargeRejected");
     expect(memberRoute).toContain("notifyUserPointChargeOnHold");
-    expect(storeRoute).not.toContain("notifyStoreOwnerPointChargeApproved");
-    expect(storeRoute).not.toContain("notifyStoreOwnerPointChargeRejected");
   });
 });

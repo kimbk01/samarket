@@ -254,9 +254,6 @@ export function ownerRequestOperatorStatusLabel(
   return translate(lang === "en" ? "en" : "ko", keys[status]);
 }
 
-/** Canonical schedule display timezone for Admin Promotion surfaces. */
-export const PROMOTION_ADMIN_DISPLAY_TIMEZONE = "Asia/Manila" as const;
-
 export function formatPromotionAdminSchedule(
   iso: string | null | undefined,
   lang: PromotionOperatorStatusLabelLang = "ko"

@@ -9,10 +9,7 @@
  * browser never derives status or money.
  */
 import { readAdminReturnToFromSearch, withAdminReturnTo } from "@/lib/admin/admin-operation-return-context";
-import {
-  STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES,
-  STORE_ORDER_CLOSED_STATUSES,
-} from "@/lib/admin/admin-ops-actionable-status";
+import { STORE_ORDER_ADMIN_QUEUE_EXCLUDED_STATUSES } from "@/lib/admin/admin-ops-actionable-status";
 import {
   ADMIN_STORE_ORDERS_FULFILLMENT_TYPES,
   ADMIN_STORE_ORDERS_PAYMENT_STATUSES,
@@ -443,9 +440,6 @@ export function adminOrderExceptionReason(r: AdminOrderOpsRow, ko: boolean): str
   if (r.needs_admin_attention) return tx(ko, "admin_store_orders_flagged_by_auto_action_recovery");
   return tx(ko, "admin_store_orders_no_recorded_reason");
 }
-
-/** Closed statuses (for row badges / exception copy). */
-export const ADMIN_ORDER_OPS_CLOSED = new Set<string>(STORE_ORDER_CLOSED_STATUSES);
 
 /** List-screen params on the legacy `/admin/store-orders` URL → those links mean 「주문 목록」. */
 export const ADMIN_STORE_ORDERS_LEGACY_LIST_PARAMS = [

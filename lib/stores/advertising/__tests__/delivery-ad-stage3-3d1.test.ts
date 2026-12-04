@@ -39,9 +39,7 @@ vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
   appendAdminRouteAudit: vi.fn(async () => undefined),
 }));
 
-import { POST as adActionsPost } from "@/app/api/admin/delivery-ads/[campaignId]/actions/route";
 import { POST as partnerPost } from "@/app/api/admin/delivery-ads/partner/memberships/route";
-import { POST as popupActionsPost } from "@/app/api/admin/platform-popup-requests/[requestId]/actions/route";
 import { evaluateBannerHomeHeroExposure } from "@/lib/stores/advertising/banner-home-hero-exposure";
 import { evaluateBannerPhysicalInventoryExposure } from "@/lib/stores/advertising/banner-physical-inventory-exposure";
 import {
@@ -79,54 +77,6 @@ beforeEach(() => {
 });
 
 describe("ADS-08 — 광고 승인·반려(환불) 관리자 라우트는 business 권한키 필수", () => {
-  it("delivery-ads actions: 권한 없음 → 403, writer 미호출", async () => {
-    requireAdminPermission.mockResolvedValue(FORBIDDEN());
-    const res = await adActionsPost(
-      jsonReq("https://x.test/api/admin/delivery-ads/c1/actions", {
-        action: "approve",
-        productKind: "store_sponsored",
-        expectedLifecycle: "UNDER_REVIEW",
-        expectedUpdatedAt: "2026-10-21T00:00:00Z",
-        reason: "ok",
-      }),
-      { params: Promise.resolve({ campaignId: "c1" }) }
-    );
-    expect(res.status).toBe(403);
-    expect(requireAdminPermission).toHaveBeenCalledWith("business");
-    expect(adminTransitionDeliveryAdCampaign).not.toHaveBeenCalled();
-  });
-
-  it("delivery-ads actions: business 권한 → permission actor 로 writer 호출", async () => {
-    adminTransitionDeliveryAdCampaign.mockResolvedValue({ ok: true, campaignId: "c1" });
-    const res = await adActionsPost(
-      jsonReq("https://x.test/api/admin/delivery-ads/c1/actions", {
-        action: "approve",
-        productKind: "store_sponsored",
-        expectedLifecycle: "UNDER_REVIEW",
-        expectedUpdatedAt: "2026-10-21T00:00:00Z",
-        reason: "ok",
-      }),
-      { params: Promise.resolve({ campaignId: "c1" }) }
-    );
-    expect(res.status).toBe(200);
-    expect(adminTransitionDeliveryAdCampaign.mock.calls[0][1]).toMatchObject({ adminUserId: "admin-1" });
-  });
-
-  it.each([["period_expired"], ["period_ended"]])("delivery-ads actions: %s → 422", async (error) => {
-    adminTransitionDeliveryAdCampaign.mockResolvedValue({ ok: false, error });
-    const res = await adActionsPost(
-      jsonReq("https://x.test/api/admin/delivery-ads/c1/actions", {
-        action: "resume",
-        productKind: "banner",
-        expectedLifecycle: "PAUSED_ADMIN",
-        expectedUpdatedAt: "2026-10-21T00:00:00Z",
-        // AL-05 — 재개 = L2 (사유 필수)
-        reason: "운영 재개",
-      }),
-      { params: Promise.resolve({ campaignId: "c1" }) }
-    );
-    expect(res.status).toBe(422);
-  });
 
   it("partner memberships POST: 권한 없음 → 403", async () => {
     requireAdminPermission.mockResolvedValue(FORBIDDEN());
@@ -136,17 +86,6 @@ describe("ADS-08 — 광고 승인·반려(환불) 관리자 라우트는 busine
     expect(res.status).toBe(403);
     expect(requireAdminPermission).toHaveBeenCalledWith("business");
     expect(adminApprovePartnerMembership).not.toHaveBeenCalled();
-  });
-
-  it("platform popup actions: 권한 없음 → 403", async () => {
-    requireAdminPermission.mockResolvedValue(FORBIDDEN());
-    const res = await popupActionsPost(
-      jsonReq("https://x.test/api/admin/platform-popup-requests/r1/actions", { action: "approve", reason: "ok" }),
-      { params: Promise.resolve({ requestId: "r1" }) }
-    );
-    expect(res.status).toBe(403);
-    expect(requireAdminPermission).toHaveBeenCalledWith("business");
-    expect(adminActOnPlatformPopupOwnerRequest).not.toHaveBeenCalled();
   });
 });
 

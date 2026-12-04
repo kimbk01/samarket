@@ -10,7 +10,6 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { useAdminShell } from "@/components/admin/AdminShellContext";
 import { useAdminMe } from "@/hooks/useAdminMe";
 import { AdminToneBadge, type AdminTone } from "@/components/admin/ui/AdminToneBadge";
-import { AdminResultBanner } from "@/components/admin/ui/AdminStateViews";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { isSuperAdminFromSnapshot } from "@/lib/admin-auth/admin-me-context";
 import { adminAccessActorFromMe } from "@/lib/admin/access/admin-access-ui";
@@ -257,19 +256,6 @@ export function MoimAdminNote({ children }: { children: ReactNode }) {
 }
 
 export type MoimAdminBannerState = { ok: boolean; message: string; tone?: "warning" } | null;
-
-/**
- * 조치 결과 안내 — 표준 `AdminResultBanner` 하나로 그린다 (정보 공유 설계 v2 §5-4 공통 · E4).
- * 완료 = 초록 · 다른 관리자가 먼저 처리·대상 없음 = 노랑(화면은 새로 불러옴) · 실패 = 빨강.
- */
-export function MoimAdminBanner({ state, onClose }: { state: MoimAdminBannerState; onClose: () => void }) {
-  const { language } = useI18n();
-  if (!state) return null;
-  const result = state.ok
-    ? ({ ok: true, message: state.message, ...(state.tone === "warning" ? { tone: "warning" as const } : {}) } as const)
-    : ({ ok: false, code: "error", message: state.message } as const);
-  return <AdminResultBanner ko={language !== "en"} result={result} onClose={onClose} />;
-}
 
 /**
  * 조치 시트 결과 → 안내 + 다시 불러오기. 어드민 감사 7단계 S5 — 안내는 공용 토스트로 띄운다

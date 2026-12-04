@@ -22,8 +22,6 @@ export const DELIVERY_SCREENS_TABS: readonly { id: DeliveryScreensTab; labelKey:
   { id: "launch", labelKey: "admin_s7d_screens_tab_launch" },
 ];
 
-export const DELIVERY_SCREENS_ROUTE = "/admin/delivery-screens";
-
 /** 조회 결과 — 실패는 「값 없음」과 구분한다 (v4 UI-06). */
 export type DeliveryScreensFetchResult<T> =
   | { ok: true; value: T }
@@ -69,15 +67,6 @@ export async function fetchDeliveryAdPolicyCountsResult(input: {
   }
 }
 
-export async function fetchDeliveryAdPolicyCounts(input: {
-  inventory: string;
-  primarySlug?: string | null;
-  subSlug?: string | null;
-}): Promise<PolicyCampaignCounts | null> {
-  const r = await fetchDeliveryAdPolicyCountsResult(input);
-  return r.ok ? r.value : null;
-}
-
 export async function fetchHeroPlacementResult(): Promise<
   DeliveryScreensFetchResult<PlacementInventoryModel["hero"]>
 > {
@@ -96,9 +85,4 @@ export async function fetchHeroPlacementResult(): Promise<
   } catch {
     return { ok: false, code: "network_error" };
   }
-}
-
-export async function fetchHeroPlacement(): Promise<PlacementInventoryModel["hero"] | null> {
-  const r = await fetchHeroPlacementResult();
-  return r.ok ? r.value : null;
 }

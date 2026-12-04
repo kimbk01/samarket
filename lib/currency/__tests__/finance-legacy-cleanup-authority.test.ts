@@ -59,8 +59,8 @@ describe("Finance legacy cleanup — money authority", () => {
   });
 
   it("legacy store-point writers remain closed (410 / hard-lock)", () => {
-    const adjust = read("app/api/admin/store-points/[storeId]/adjust/route.ts");
-    expect(adjust).toMatch(/410|historical_store_credit_read_only/);
+    // 어드민 재감사 v2 §7 (2026-12-04): 410 만 돌려주던 adjust route 삭제
+    expect(() => read("app/api/admin/store-points/[storeId]/adjust/route.ts")).toThrow();
     const lock = read("lib/currency/currency-ssot-hard-lock.ts");
     expect(lock).toContain("stores.point_balance");
     expect(lock).toContain("store_point_ledger");

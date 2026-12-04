@@ -61,7 +61,7 @@ const REASON_KEYS: Record<string, MessageKey> = {
 function chargeRequestHref(kind: string, row: Record<string, unknown>): string | null {
   if (kind === "point" && row.point_charge_request_id) return `/admin/point-charges/${String(row.point_charge_request_id)}`;
   if (kind === "cash" && row.cash_charge_request_id) {
-    return `/admin/delivery-ads/cash-charges?requestId=${encodeURIComponent(String(row.cash_charge_request_id))}`;
+    return `/admin/advertising/charges?charge=cash&requestId=${encodeURIComponent(String(row.cash_charge_request_id))}`;
   }
   return null;
 }

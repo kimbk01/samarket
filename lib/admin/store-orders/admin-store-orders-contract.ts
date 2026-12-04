@@ -44,14 +44,6 @@ export const ADMIN_STORE_ORDERS_TAB_STATUSES: Record<Exclude<AdminStoreOrdersTab
   refund: ["refund_requested", "refunded"],
 };
 
-export const ADMIN_STORE_ORDERS_TAB_LABEL: Record<AdminStoreOrdersTab, { ko: string; en: string }> = {
-  all: catalogPair("admin_users_cc_overview_orders_total"),
-  in_progress: catalogPair("admin_deploy_status_running"),
-  completed: catalogPair("admin_completed"),
-  cancel: catalogPair("admin_trade_flow_status_cancelled"),
-  refund: catalogPair("admin_refunds"),
-};
-
 /** Waiting on a decision (owner request / buyer refund request). */
 const DECISION_PENDING_STATUSES = new Set<string>(STORE_ORDER_OWNER_DECISION_STATUSES);
 
@@ -96,11 +88,6 @@ export const ADMIN_STORE_ORDERS_TERMINAL_PAYMENT: Partial<Record<StoreOrderStatu
 };
 
 export type AdminStoreOrderIntegrityFlag = "payment_status_mismatch" | "completion_record_missing";
-
-export const ADMIN_STORE_ORDERS_INTEGRITY_LABEL: Record<AdminStoreOrderIntegrityFlag, { ko: string; en: string }> = {
-  payment_status_mismatch: catalogPair("admin_payment_status_mismatch"),
-  completion_record_missing: catalogPair("admin_no_completion_record"),
-};
 
 export function adminStoreOrderIntegrityFlags(row: {
   order_status: string;

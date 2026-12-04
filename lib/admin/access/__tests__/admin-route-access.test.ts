@@ -116,7 +116,7 @@ const VIEW_CONTRACT: { page: string; route: string; method?: string }[] = [
   { page: "/admin/trade/settings", route: "trade/settings/route.ts" },
   { page: "/admin/community/topics", route: "community/topics/route.ts" },
   { page: "/admin/community/members", route: "community/members/route.ts" },
-  { page: "/admin/community/reports", route: "community-reports/route.ts" },
+  // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — community-reports (화면은 서버에서 직접 읽음)
   { page: "/admin/chats/calls", route: "community-messenger/calls/route.ts" },
   { page: "/admin/chats?type=trade", route: "chats/trade-legacy/route.ts" },
   // 어드민 감사 9단계 L4: 옛 주문 채팅 목록 API 삭제 — /admin/order-chats 는 채팅방 목록으로 이동만 한다
@@ -160,7 +160,8 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/community/restrictions", route: "community/restrictions/route.ts", method: "POST" },
   // 정보 공유 어드민 4단계 C10 — 이의신청 판정 = 정보 공유 제재 키 (조회는 support)
   { page: "/admin/community/appeals", route: "community/appeals/[caseId]/decide/route.ts", method: "POST" },
-  { page: "/admin/community/promotions", route: "community-promotion-orders/[id]/route.ts", method: "PATCH" },
+  // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — community-promotion-orders/[id]. 조치는 광고 콘솔 공통 경로(ads 키)
+  { page: "/admin/community/promotions", route: "ads-console/action/route.ts", method: "POST" },
   { page: "/admin/community/points", route: "points/adjust/route.ts", method: "POST" },
   // R2 정렬 (Owner 승인 2026-10-30) — IA-06 의 feed-emergency·runtime-health·delivery-release-gate 는 화면 자체가 최고관리자라 action 없음
   { page: "/admin/notifications", route: "notification-campaigns/[campaignId]/send/route.ts", method: "POST" },
@@ -180,11 +181,13 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/platform-promotion/banners", route: "platform-events/[eventId]/distribution/route.ts", method: "PUT" },
   { page: "/admin/trade/points", route: "trade/points/adjust/route.ts", method: "POST" },
   // 광고 SSOT §4 (2026-11-07) — 거래 상위노출 쓰기 = ads (조회는 거래 가드)
-  { page: "/admin/trade/promotions", route: "trade/promotions/[id]/route.ts", method: "POST" },
+  // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — trade/promotions/[id]. 조치는 광고 콘솔 공통 경로(ads 키)
+  { page: "/admin/trade/promotions", route: "ads-console/action/route.ts", method: "POST" },
   // 어드민 감사 9단계 L2: 앱이 읽지 않던 홈 피드·맞춤 피드·노출 점수 화면·API 삭제 (결정 3)
   { page: "/admin/stores", route: "stores/[id]/route.ts", method: "PATCH" },
   { page: "/admin/business", route: "stores/[id]/route.ts", method: "PATCH" },
-  { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/actions/route.ts", method: "POST" },
+  // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — delivery-ads/[campaignId]/actions. 남은 쓰기 = 상세 PATCH(business)
+  { page: "/admin/delivery-ads", route: "delivery-ads/[campaignId]/route.ts", method: "PATCH" },
   // G-18 (Owner 승인 2026-10-30) — 앱 공통 설정 쓰기 = settings · 인트로는 광고 SSOT §4 (2026-11-07) 로 ads · OS 시작 화면은 플랫폼 감사 v3 결정 2 로 settings
   { page: "/admin/settings/startup-config", route: "startup-config/route.ts", method: "PUT" },
   { page: "/admin/platform-promotion/os-start", route: "os-launch/route.ts", method: "PUT" },
@@ -204,7 +207,7 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/feed-ads", route: "feed-ads/route.ts", method: "POST" },
   { page: "/admin/ad-applications", route: "ad-applications/[id]/route.ts", method: "PATCH" },
   { page: "/admin/platform-popup", route: "platform-popup-campaigns/route.ts", method: "POST" },
-  { page: "/admin/platform-popup/requests", route: "platform-popup-requests/[requestId]/actions/route.ts", method: "POST" },
+  // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — platform-popup-requests/[requestId]/actions (아래 ACTION_WITHOUT_ROUTE)
   { page: "/admin/platform-events", route: "platform-events/route.ts", method: "POST" },
   { page: "/admin/my/banners", route: "banners/route.ts", method: "POST" },
   // DIPICK 최종 감사 P-2 (2026-12-02) — 처리 버튼 = business (보기는 활성 관리자)
@@ -227,6 +230,15 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/trade/members", route: "trade/members/[id]/moderation/route.ts", method: "POST" },
   { page: "/admin/point-executions", route: "point-executions/reward/route.ts", method: "POST" },
 ];
+
+/**
+ * 쓰기 규칙은 있으나 그 주소의 쓰기 route 가 없는 화면 (사유 필수 · 늘리지 않는다).
+ * 매장 팝업 신청: 옛 화면은 이동 전용 page 가 되었고 승인·반려는 광고 콘솔 공통 경로가 계열별 처리기(business 키)를 부른다.
+ * 규칙(admin-route-access.ts) 정리는 권한 표 작업 범위 — 어드민 재감사 v2 §7 (2026-12-04) 보고.
+ */
+const ACTION_WITHOUT_ROUTE: Readonly<Record<string, string>> = {
+  "/admin/platform-popup/requests": "옛 신청 화면은 이동 전용 · 쓰기는 광고 콘솔 공통 경로(계열 처리기 business)",
+};
 
 /**
  * IA-06 최고관리자 메뉴 화면의 쓰기 API — 화면 자체가 super_admin 이라 action 이 없어 ACTION_CONTRACT 에서 빠졌던 3행 복구
@@ -269,7 +281,8 @@ describe("admin route access — API 가드 계약", () => {
 
   it("쓰기 권한(action)이 따로인 규칙은 전부 작업 계약 표에 있다", () => {
     const withAction = ADMIN_ROUTE_ACCESS_RULES.filter((r) => r.action).map((r) => r.path).sort();
-    expect([...new Set(ACTION_CONTRACT.map((c) => c.page))].sort()).toEqual(withAction);
+    expect([...new Set([...ACTION_CONTRACT.map((c) => c.page), ...Object.keys(ACTION_WITHOUT_ROUTE)])].sort()).toEqual(withAction);
+    expect(Object.keys(ACTION_WITHOUT_ROUTE).length).toBeLessThanOrEqual(1);
   });
 
   it("쓰기 권한이 따로인 화면은 useAdminRouteAction 으로 쓰기 버튼을 막는다 (화면 폐포 안에 호출)", () => {

@@ -5,11 +5,9 @@ import { describe, expect, it } from "vitest";
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
 describe("Admin Action Queue SSOT contract", () => {
-  it("admin-bell and CP overview share loadAdminActionQueueCounts", () => {
+  it("admin-bell uses loadAdminActionQueueCounts (호출처 없던 CP overview API 는 재감사 v2 §7 에서 삭제)", () => {
     const bell = read("app/api/admin/admin-bell/route.ts");
-    const overview = read("app/api/admin/customer-platform/overview/route.ts");
     expect(bell).toContain("loadAdminActionQueueCounts");
-    expect(overview).toContain("loadAdminActionQueueCounts");
     expect(bell).not.toContain("from(\"store_point_charge_requests\")");
   });
 

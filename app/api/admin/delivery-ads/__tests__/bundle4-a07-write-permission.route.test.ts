@@ -27,9 +27,8 @@ vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: ()
 vi.mock("@/lib/supabase/try-supabase-server", () => ({ tryCreateSupabaseServiceClient: () => serviceSb() }));
 
 import { PATCH as patchCampaign } from "@/app/api/admin/delivery-ads/[campaignId]/route";
-import { GET as getExtend, POST as postExtend } from "@/app/api/admin/delivery-ads/[campaignId]/extend/route";
 import { POST as postFirstParty } from "@/app/api/admin/delivery-ads/first-party/route";
-import { POST as postBusinessCash } from "@/app/api/admin/delivery-ads/business-cash/route";
+// 재감사 v2 §7 (2026-12-04): 호출처 없던 `[campaignId]/extend`·`business-cash` 삭제
 
 const json = (body: unknown) =>
   new Request("http://localhost/api/admin/delivery-ads/x", {
@@ -47,15 +46,13 @@ beforeEach(() => {
 });
 
 describe("A-07 배달 광고 쓰기 권한 = business", () => {
-  it("business 권한 없음 → 쓰기 4경로 모두 403, DB 클라이언트 미생성", async () => {
+  it("business 권한 없음 → 쓰기 2경로 모두 403, DB 클라이언트 미생성", async () => {
     const results = await Promise.all([
       patchCampaign(json({ productKind: "x" }), campaignCtx as never),
-      postExtend(json({ productKind: "x" }), campaignCtx as never),
       postFirstParty(json({})),
-      postBusinessCash(json({})),
     ]);
-    expect(results.map((r) => r.status)).toEqual([403, 403, 403, 403]);
-    expect(permCalls).toEqual(["business", "business", "business", "business"]);
+    expect(results.map((r) => r.status)).toEqual([403, 403]);
+    expect(permCalls).toEqual(["business", "business"]);
     expect(storesSb).not.toHaveBeenCalled();
     expect(serviceSb).not.toHaveBeenCalled();
   });
@@ -64,17 +61,6 @@ describe("A-07 배달 광고 쓰기 권한 = business", () => {
     permOk = true;
     // DB 미구성(null) → 503 = 권한 단계 통과 증거
     expect((await patchCampaign(json({ productKind: "x" }), campaignCtx as never)).status).toBe(503);
-    expect((await postExtend(json({ productKind: "x" }), campaignCtx as never)).status).toBe(503);
     expect((await postFirstParty(json({}))).status).toBe(503);
-    expect((await postBusinessCash(json({}))).status).not.toBe(403);
-  });
-
-  it("읽기(GET)는 기존 관리자 검사 유지 — business 권한 검사 없음", async () => {
-    const res = await getExtend(
-      new Request("http://localhost/api/admin/delivery-ads/c1/extend?productKind=x") as never,
-      campaignCtx as never
-    );
-    expect(res.status).not.toBe(403);
-    expect(permCalls).toEqual([]);
   });
 });

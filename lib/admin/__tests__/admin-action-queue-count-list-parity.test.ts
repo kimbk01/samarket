@@ -31,7 +31,7 @@ const EXPECTED_LIST_HREF: Partial<Record<AdminActionQueueCategory, string>> = {
   orders_attention: "/admin/store-orders?queue=admin_attention&period=last_7_days",
   // 재감사 v2 §3-5: 환불 검토 → 「환불 검토」 탭 (tab=review = state review_required 고정 보기)
   settlements_actionable: "/admin/store-settlements?tab=review",
-  cash_charges: "/admin/delivery-ads/cash-charges",
+  cash_charges: "/admin/advertising/charges?charge=cash",
   // 감사 3단계 DB2: 옛 주소가 status 를 버려 충전 승인 화면으로 바로 연다
   user_charges: "/admin/advertising/charges?charge=point&status=open",
   coin_withdrawals: "/admin/finance/withdrawals?status=REQUESTED",

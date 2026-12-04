@@ -249,43 +249,6 @@ export async function creditUserPoints(
   return toMutationResult(data, error);
 }
 
-export type AdjustUserPointsInput = {
-  userId: string;
-  delta: number;
-  description: string;
-  actorUserId: string;
-  /** Unique per adjust; auto-generated when omitted (admin may adjust many times). */
-  relatedId?: string;
-};
-
-/**
- * Admin 수동 지급/차감 — 운영 원자 RPC `admin_adjust_user_points` (회원 행 잠금·멱등 키·잔액 부족 거절).
- * P0 DB-1: 차감·지급 허브(spend/credit RPC)는 관리자 종류를 받지 않으므로 이 경로만 쓴다.
- */
-export async function adjustUserPoints(
-  sb: SupabaseClient,
-  input: AdjustUserPointsInput
-): Promise<PointLedgerMutationResult> {
-  const uid = input.userId.trim();
-  const delta = Math.trunc(Number(input.delta));
-  const description = String(input.description ?? "").trim();
-  const actorUserId = String(input.actorUserId ?? "").trim();
-  if (!uid || !description || !actorUserId || !Number.isFinite(delta) || delta === 0) {
-    return { ok: false, error: "invalid_input" };
-  }
-  const idempotencyKey =
-    String(input.relatedId ?? "").trim() ||
-    `adjust:${actorUserId}:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
-  const { data, error } = await sb.rpc("admin_adjust_user_points", {
-    p_user_id: uid,
-    p_delta: delta,
-    p_description: description,
-    p_actor_id: actorUserId,
-    p_idempotency_key: idempotencyKey,
-  });
-  return toMutationResult(data, error);
-}
-
 export type AppendUserPointLedgerAuditInput = {
   userId: string;
   entryType: PointLedgerEntryType;

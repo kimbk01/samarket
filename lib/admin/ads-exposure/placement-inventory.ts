@@ -44,6 +44,7 @@ import {
   type PlatformPopupConsumerSurface,
 } from "@/lib/platform-popup/types";
 import { DELIVERY_AD_BANNER_PIXEL_GUIDE } from "@/lib/stores/advertising/delivery-ad-open-event-commercial";
+import { adsFormNewHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 /** 광고 설계 v4 7-19 (2026-12-01): 옛 노출 관리 주소 대신 전체 광고 */
 export const ADS_PLACEMENT_OPS_HREF = "/admin/advertising/ads";
@@ -270,9 +271,7 @@ export function projectFeedPoolInventories(
     const capacity = targetPools.reduce((n, t) => n + t.capacity, 0);
     const remaining = targetPools.reduce((n, t) => n + t.remaining, 0);
     const createHref =
-      meta.domain === "community"
-        ? "/admin/advertising/new/feed_community"
-        : "/admin/advertising/new/feed_trade";
+      meta.domain === "community" ? adsFormNewHref("feed_community") : adsFormNewHref("feed_trade");
 
     return {
       placementKey,
@@ -383,7 +382,7 @@ export function projectPopupSurfaceInventory(input: {
       waitingCount === 0
         ? translate("en", "admin_ads_placement_none_waiting")
         : translate("en", "admin_ads_placement_n_waiting", { n: waitingCount }),
-    createHref: "/admin/advertising/new/popup",
+    createHref: adsFormNewHref("popup"),
     creativeSpec: popupCreativeSpec(),
   };
 }
@@ -519,7 +518,7 @@ export async function loadPlacementInventory(
       humanTitleKo: humanPlacementLabel("STORES_HOME_HERO", true),
       humanTitleEn: humanPlacementLabel("STORES_HOME_HERO", false),
       slots: heroSlots,
-      createBaseHref: "/admin/advertising/new/delivery_banner",
+      createBaseHref: adsFormNewHref("delivery_banner"),
       creativeSpec: {
         aspectLabel: heroGuide.ratioLabel,
         pixelLabel: `${heroGuide.recommendedWidth}×${heroGuide.recommendedHeight}`,
@@ -530,17 +529,9 @@ export async function loadPlacementInventory(
   };
 }
 
-export function feedPoolCreateBlockedCopy(ko: boolean): { title: string; body: string } {
-  const lang = ko ? "ko" : "en";
-  return {
-    title: translate(lang, "admin_ads_placement_register_blocked_title"),
-    body: translate(lang, "admin_ads_placement_register_blocked_body"),
-  };
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // 위치 지도 = 지면 전체 (설계 ads-admin-ssot-design-2026-11-07 §5 · 2026-11-07)
-// 칸마다 수용량 · 노출 중 · 예약 · 비어 있음 → 누르면 원장(`/admin/advertising?location=`)이 그 위치로 걸러진다.
+// 칸마다 수용량 · 노출 중 · 예약 · 비어 있음 → 누르면 원장(`/admin/advertising/ads?location=`)이 그 위치로 걸러진다.
 // 수 = 원장 함수 `admin_ads_ledger_page.location_counts` (원장 행과 같은 원천). 수용량 = 기존 정의만
 // (banner-placement-capacity-ssot · feed-ad-pool-capacity · 상위노출 위쪽 1자리 · 팝업 화면당 1개) — 정의가 없으면 null.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -632,7 +623,7 @@ export function ledgerSurfaceCapacity(
 
 export function ledgerSurfaceHref(locationKey: string, locationTarget: string | null): string {
   const v = locationTarget ? `${locationKey}|${locationTarget}` : locationKey;
-  return `/admin/advertising?location=${encodeURIComponent(v)}`;
+  return `/admin/advertising/ads?location=${encodeURIComponent(v)}`;
 }
 
 type LocationCountRow = {

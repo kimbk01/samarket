@@ -147,20 +147,6 @@ const OPERATOR_LABELS: Record<string, { ko: string; en: string }> = {
   NOT_AVAILABLE: catalogPair("admin_not_available"),
 };
 
-export function adminFinanceActionTitle(type: string, ko: boolean): string {
-  return adminOperatorLabel(type, ko);
-}
-
-export function adminStripTechnicalMeta(meta: string | null | undefined, ko: boolean): string {
-  const m = String(meta ?? "").trim();
-  if (!m) return "";
-  if (/applied_rate\s*=\s*NOT_AVAILABLE/i.test(m)) {
-    return tx(ko, "admin_operator_ux_applied_rate_not_recorded");
-  }
-  if (/^[a-z_]+:[0-9a-f-]{8,}$/i.test(m)) return "";
-  return adminOperatorLabel(m, ko);
-}
-
 /** Map API/validation keys to operator-facing sentences. Never render raw keys. */
 export function adminOperatorErrorMessage(
   raw: string | null | undefined,
@@ -417,58 +403,4 @@ export function adminConflictReloadedCode(raw: string | null | undefined): strin
 export function adminConflictReloadedMessage(raw: string | null | undefined, ko: boolean): string {
   const key = String(raw ?? "").trim();
   return adminOperatorErrorMessage(adminConflictReloadedCode(key), ko);
-}
-
-export function adminAdsEligibilityNote(
-  eligibility: string | null | undefined,
-  ko: boolean
-): string {
-  const e = String(eligibility ?? "").trim();
-  if (!e) return "";
-  if (/organic ranking/i.test(e) || /store sponsored/i.test(e)) {
-    return tx(ko, "admin_operator_ux_separate_from_organic_ranking_admin_review");
-  }
-  if (/payment\s*!=\s*approval/i.test(e) || /payment≠approval/i.test(e) || /payment != approval/i.test(e)) {
-    return tx(ko, "admin_operator_ux_payment_alone_is_not_approval_admin");
-  }
-  if (/requires admin approval/i.test(e) || /WAITING_ADMIN/i.test(e)) {
-    return tx(ko, "admin_operator_ux_admin_review_required");
-  }
-  if (/BANNER product/i.test(e) || /Placement Map/i.test(e)) {
-    return tx(ko, "admin_operator_ux_check_banner_creative_and_placement_on");
-  }
-  if (/NOT_ELIGIBLE|not eligible/i.test(e)) {
-    return tx(ko, "admin_operator_ux_not_currently_eligible_for_customer_exposure");
-  }
-  // Avoid dumping long English developer notes
-  if (/[=≠>]/.test(e) || /_[A-Z]/.test(e) || e.length > 80) {
-    return tx(ko, "admin_operator_ux_see_detail_for_processing_conditions");
-  }
-  return adminOperatorLabel(e, ko);
-}
-
-export function adminFinancePrimaryCta(
-  type: string,
-  ko: boolean
-): string {
-  switch (type) {
-    case "point_charge":
-      return tx(ko, "admin_operator_ux_review_point_top_up");
-    case "cash_topup":
-      return tx(ko, "admin_operator_ux_review_cash_top_up");
-    case "settlement":
-      return tx(ko, "admin_operator_ux_review_settlement");
-    case "fee_obligation":
-      return tx(ko, "admin_operator_ux_review_unpaid_fee");
-    case "coin_withdrawal":
-      return tx(ko, "admin_operator_ux_review_withdrawal");
-    case "refund":
-      return tx(ko, "admin_operator_ux_review_refund");
-    default:
-      return tx(ko, "admin_operator_ux_review");
-  }
-}
-
-export function adminDisplayApplicantLabel(label: string, ko: boolean): string {
-  return adminRecentTitle(label, tx(ko, "admin_operator_ux_ad_application"), "Ad application", ko);
 }

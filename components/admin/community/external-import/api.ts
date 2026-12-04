@@ -12,8 +12,6 @@ import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 export const API = "/api/admin/community/external-import";
 
-export type ApiFail = { ok: false; error: string; code?: string };
-
 export async function call<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const res = await fetch(`${API}${path}`, {
     method: init?.method || (init?.body ? "POST" : "GET"),

@@ -139,9 +139,7 @@ describe("FIN-07 statements = commission SSOT", () => {
     // 재감사 P-8: 재무제표 로더 본문(연결 0)은 삭제 — 남은 것은 기간 해석뿐(store_settlements 를 읽지 않음)
     expect(fin).not.toContain("settlementSummary");
     expect(fin).not.toContain("store_settlements");
-    const cp = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
-    expect(cp).not.toContain('.from("store_settlements")');
-    expect(cp).toContain('type: "ORDER_REFUND"');
+    // 어드민 재감사 v2 §7 (2026-12-04): 옛 재무 관제 로더 삭제 (부르는 화면 0)
     const ov = read("app/api/admin/store-fee-policies/overview/route.ts");
     expect(ov).not.toContain('.from("store_settlements")');
     for (const rel of ["lib/finance/daily-statement/load-daily-statement.ts", "lib/finance/store-statement/load-store-statement.ts"]) {

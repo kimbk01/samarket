@@ -90,12 +90,6 @@ export function adsLedgerKindLabel(kind: AdsLedgerKind | string | null | undefin
     : ledgerText("ads_ledger_kind_all", ko);
 }
 
-export function adsLedgerDomainLabel(domain: string, ko: boolean): string {
-  return (ADS_LEDGER_DOMAINS as readonly string[]).includes(domain)
-    ? ledgerText(`ads_ledger_domain_${domain}` as AdsLedgerTextKey, ko)
-    : domain;
-}
-
 /** 광고주 이름 — 회원 닉네임 · 매장 이름 · 「운영자」 · 「이벤트: 제목」 (uuid 앞자리 노출 금지) */
 export function adsLedgerAdvertiserLabel(l: Pick<AdsLedgerFields, "advertiserType" | "advertiserName">, ko: boolean): string {
   const name = String(l.advertiserName ?? "").trim();
@@ -190,11 +184,12 @@ export function adsLedgerDetailHref(kind: AdsLedgerKind, sourceId: string, l?: P
   const id = encodeURIComponent(sourceId);
   switch (kind) {
     case "ptr":
-      return `/admin/ptr-reveal-ads/${id}`;
+      // 광고 상세(수정 모드) — 옛 `/admin/ptr-reveal-ads/[id]` 이동 page 가 넘기던 곳 (legacy-redirects `adsConsoleLegacyEditTargetHref` 와 같은 모양)
+      return `/admin/advertising/ads/ptr/${id}?edit=1`;
     case "event_hero":
       return l?.advertiserId ? `/admin/platform-events/${encodeURIComponent(l.advertiserId)}` : "/admin/platform-events";
     case "my_banner":
-      return `/admin/my/banners/${id}/edit`;
+      return `/admin/advertising/ads/my_banner/${id}?edit=1`;
     case "intro":
       return "/admin/platform-promotion/intro";
     default:
@@ -255,18 +250,6 @@ export function adsLedgerSupportHref(ref: { type: string; id?: string | null }):
   return id ? `/admin/support?search=${encodeURIComponent(id)}` : "/admin/support";
 }
 
-/** 충전·문의 모음 — 광고 문의 참조 종류 (support reference_type) · 문구 키 */
-export const ADS_LEDGER_SUPPORT_REFERENCE_TYPES: ReadonlyArray<{ type: string; labelKey: AdsLedgerTextKey }> = [
-  { type: "POINT_PROMOTION_ORDER", labelKey: "ads_ledger_ci_ref_promotion" },
-  { type: "FEED_AD_REQUEST", labelKey: "ads_ledger_ci_ref_feed_request" },
-  { type: "FEED_AD_CAMPAIGN", labelKey: "ads_ledger_ci_ref_feed_campaign" },
-  { type: "DELIVERY_AD_CAMPAIGN", labelKey: "ads_ledger_ci_ref_delivery" },
-  { type: "PLATFORM_POPUP_OWNER_REQUEST", labelKey: "ads_ledger_ci_ref_popup_owner" },
-  { type: "PLATFORM_POPUP_CAMPAIGN", labelKey: "ads_ledger_ci_ref_popup" },
-  { type: "PTR_REVEAL_CAMPAIGN", labelKey: "ads_ledger_ci_ref_ptr" },
-  { type: "EVENT_BANNER", labelKey: "ads_ledger_ci_ref_event_banner" },
-];
-
 export type AdsLedgerShortcut = {
   id: "detail" | "inquiry" | "charge" | "advertiser";
   label: string;
@@ -313,7 +296,7 @@ export function buildAdsLedgerShortcuts(
       out.push({
         id: "charge",
         label: ledgerText("ads_ledger_sc_cash", ko),
-        href: `/admin/delivery-ads/cash-charges?storeId=${encodeURIComponent(advId)}`,
+        href: `/admin/advertising/charges?charge=cash&store_id=${encodeURIComponent(advId)}`,
         requirement: perm("business"),
       });
     }
@@ -343,14 +326,4 @@ export function buildAdsLedgerShortcuts(
     }
   }
   return out;
-}
-
-/** 반대 방향 (§2): 문의 상세·충전 상세 → 「이 광고주의 광고」 = 같은 원장 + 광고주 거름 */
-export function adsLedgerAdvertiserAdsHref(advertiserId: string): string {
-  return `/admin/advertising?advertiser=${encodeURIComponent(advertiserId.trim())}`;
-}
-
-/** 매장 광고주 → 같은 원장 + 매장 거름 (기존 `store_id` 거름) */
-export function adsLedgerStoreAdsHref(storeId: string): string {
-  return `/admin/advertising?store_id=${encodeURIComponent(storeId.trim())}`;
 }

@@ -11,13 +11,10 @@ import { translateBy } from "@/lib/i18n/translate-by";
 import type { CommunitySheetResult } from "@/components/admin/community/kit/CommunityAdminKit";
 
 export const COMMUNITY_POSTS_LIST_PATH = "/admin/community/posts";
-export const COMMUNITY_NOTICES_PATH = "/admin/community/notices";
-export const COMMUNITY_PAGE_SIZE = 50;
 
 /** 한국어 문장(기존 호출부 호환). 언어별 문구는 `communityPostErrorText(code, lang)` 를 쓴다. */
 export const COMMUNITY_STALE_MESSAGE = translate("ko", "admin_community_post_stale");
 export const COMMUNITY_GONE_MESSAGE = translate("ko", "admin_community_post_gone");
-export const COMMUNITY_PIN_LIMIT_MESSAGE = translate("ko", "admin_community_post_pin_limit");
 
 export type CommunityBanner = { ok: true; message: string } | { ok: false; code: string } | null;
 
@@ -96,11 +93,6 @@ export function communityPostErrorText(code: string | null | undefined, lang: st
   return adminOperatorErrorMessage(k, lang !== "en");
 }
 
-/** 결과 배너용 실패 — AdminResultBanner 는 문장을 그대로 보여 준다 */
-export function communityFailBanner(code: string | null | undefined, lang: string = "ko"): CommunityBanner {
-  return { ok: false, code: communityPostErrorText(code, lang) };
-}
-
 /** 영구 삭제가 막힌 이유 (bulk-delete blocked[].reason) */
 export const COMMUNITY_HARD_DELETE_BLOCK_KEY: Record<string, MessageKey> = {
   not_found: "admin_community_post_hard_delete_not_found",
@@ -111,10 +103,6 @@ export const COMMUNITY_HARD_DELETE_BLOCK_KEY: Record<string, MessageKey> = {
   audit_failed: "admin_community_post_hard_delete_audit_failed",
   delete_failed: "admin_community_post_hard_delete_failed",
 };
-/** 한국어 표(기존 호출부 호환). 언어별 문구는 `COMMUNITY_HARD_DELETE_BLOCK_KEY` 를 `t()` 로 그린다. */
-export const COMMUNITY_HARD_DELETE_BLOCK_KO: Record<string, string> = Object.fromEntries(
-  Object.entries(COMMUNITY_HARD_DELETE_BLOCK_KEY).map(([k, key]) => [k, translate("ko", key)])
-);
 
 export type CommunityJsonResult<T> =
   | { ok: true; status: number; json: T }

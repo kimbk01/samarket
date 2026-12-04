@@ -32,9 +32,6 @@ export const ORDER_HARD_DELETE_BY_STATUS: Record<StoreOrderStatus, OrderHardDele
 
 export const ORDER_HARD_DELETE_BLOCKED = true as const;
 
-export const ORDER_HARD_DELETE_BLOCK_REASON =
-  "order_hard_delete_blocked_finance_gift_boundary" as const;
-
 export function orderHardDeleteDisposition(status: string): OrderHardDeleteDisposition {
   const s = status.trim() as StoreOrderStatus;
   if ((STORE_ORDER_STATUS_LIST as readonly string[]).includes(s)) {

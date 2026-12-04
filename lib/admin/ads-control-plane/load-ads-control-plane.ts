@@ -627,8 +627,7 @@ export async function loadAdsControlPlane(
       startAt: c.startAt,
       endAt: c.endAt,
       creativeId: c.creativeId,
-    })),
-    { hrefForId: (id) => DELIVERY_AD_ADMIN_ROUTES.detail(id) }
+    }))
   );
 
   const collisions: AdsCollisionCard[] = collisionFindings
@@ -757,31 +756,31 @@ export async function loadAdsControlPlane(
       delivery: {
         count: deliveryQueue.ok ? deliveryQueue.total : null,
         unavailable: deliveryUnavailable,
-        href: `${DELIVERY_AD_ADMIN_ROUTES.hub}?view=actionable`,
+        href: `${DELIVERY_AD_ADMIN_ROUTES.hub}&view=actionable`,
         source: "delivery_ad_operations_cases WAITING_ADMIN",
       },
       feed: {
         count: num(queueCounts.feed_pending),
         unavailable: false,
-        href: "/admin/ad-applications?domain=feed",
+        href: "/admin/advertising/approvals?group=feed_banner",
         source: "feed_ad_requests pending_review",
       },
       popup: {
         count: popupOwnerUnavailable ? null : (popupOwnerPending.count ?? 0),
         unavailable: popupOwnerUnavailable,
-        href: "/admin/platform-popup",
+        href: "/admin/advertising/ads?group=popup",
         source: "platform_popup_owner_requests submitted|under_review",
       },
       tradePromote: {
         count: num(queueCounts.trade_pending),
         unavailable: false,
-        href: "/admin/ad-applications?domain=trade",
+        href: "/admin/advertising/ads?group=promotion&domain=trade",
         source: "point_promotion_orders trade pending_review",
       },
       communityPromote: {
         count: num(queueCounts.community_pending),
         unavailable: false,
-        href: "/admin/ad-applications?domain=community",
+        href: "/admin/advertising/ads?group=promotion&domain=community",
         source: "point_promotion_orders community pending_review HOLD",
       },
       collisionBlocking: {
@@ -799,7 +798,7 @@ export async function loadAdsControlPlane(
       endingSoon: {
         count: scheduleError ? null : endingSoonCount,
         unavailable: !!scheduleError,
-        href: `${DELIVERY_AD_ADMIN_ROUTES.hub}?view=active`,
+        href: `${DELIVERY_AD_ADMIN_ROUTES.hub}&view=active`,
         source: "ACTIVE|SCHEDULED endAt <= 72h",
       },
       vacantSlots: {
@@ -836,14 +835,14 @@ export async function loadAdsControlPlane(
         currency: "CASH",
         noteKo: "팝업은 Cash 결제입니다.",
         noteEn: "Popup bills in Cash.",
-        href: "/admin/platform-popup",
+        href: "/admin/advertising/ads?group=popup",
       },
       {
         domain: "trade_promote",
         currency: "POINT",
         noteKo: "거래 상위노출은 포인트 결제입니다. 배너 광고 상품·파트너와 별개입니다.",
         noteEn: "Trade promote uses Point. Not an AdProduct/Partner.",
-        href: "/admin/ad-applications?domain=trade",
+        href: "/admin/advertising/ads?group=promotion&domain=trade",
       },
     ],
     domainEntries: [
@@ -865,14 +864,14 @@ export async function loadAdsControlPlane(
         id: "feed",
         labelKo: "Feed Ads",
         labelEn: "Feed Ads",
-        href: "/admin/feed-ads",
+        href: "/admin/advertising/ads?group=feed_banner",
         frequency: "DAILY",
       },
       {
         id: "popup",
         labelKo: "Popup",
         labelEn: "Popup",
-        href: "/admin/platform-popup",
+        href: "/admin/advertising/ads?group=popup",
         frequency: "DAILY",
       },
       {

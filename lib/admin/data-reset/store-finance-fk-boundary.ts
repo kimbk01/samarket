@@ -103,4 +103,3 @@ export const STORE_FK_BOUNDARY_AFTER_B1: readonly StoreFkBoundaryRow[] = [
 ] as const;
 
 export const STORE_ROW_DELETE_WHEN_FINANCE_PRESENT = "FORBIDDEN" as const;
-export const STORE_IDENTITY_DEFAULT_RESET_MODE = "ARCHIVE_OR_RESET_STATE" as const;

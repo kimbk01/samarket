@@ -153,10 +153,6 @@ export function adminCommunityLabel(
   return { label: tx(ko, "admin_status_labels_unknown"), tone: "neutral", known: false };
 }
 
-export function adminCommunityLabelCodes(domain: AdminCommunityLabelDomain): string[] {
-  return Object.keys(REGISTRIES[domain]);
-}
-
 /** 신고 사유 저장값 "code: 자유 입력" 분리 (app/api/community/reports 저장 형식) */
 export function splitCommunityReportReason(raw: string | null | undefined): { code: string; text: string } {
   const s = String(raw ?? "").trim();

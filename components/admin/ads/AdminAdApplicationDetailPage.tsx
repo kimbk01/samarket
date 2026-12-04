@@ -148,7 +148,7 @@ export function AdminAdApplicationDetailPage({
     <div className="space-y-4">
       <AdminPageHeader
         titleKey="admin_page_ad_application_detail"
-        backHref="/admin/ad-applications"
+        backHref="/admin/advertising/approvals"
       />
       <AdminAdActionPanel application={application} onActionSuccess={load} />
       <AdminCard titleKey="admin_ads_card_application_info">

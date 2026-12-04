@@ -85,7 +85,7 @@ describe("CUT R5 placement inventory", () => {
     expect(home.capacity).toBe(9);
     expect(home.remaining).toBe(7);
     expect(home.status).toBe("available");
-    expect(home.createHref).toBe("/admin/advertising/new/feed_community");
+    expect(home.createHref).toBe("/admin/advertising/new?spot=community_feed_all");
     expect(home.campaigns).toHaveLength(2);
     expect(FEED_POOL_PLACEMENTS).not.toContain("Slot 1" as never);
   });
@@ -130,7 +130,7 @@ describe("CUT R5 placement inventory", () => {
     expect(row.hasCurrentWinner).toBe(true);
     expect(row.currentWinner?.campaignId).toBe("win-1");
     expect(row.waitingCount).toBe(2);
-    expect(row.createHref).toBe("/admin/advertising/new/popup");
+    expect(row.createHref).toBe("/admin/advertising/new?spot=app_popup");
   });
 
   it("Creative specs come from canonical SSOT", () => {
@@ -144,10 +144,10 @@ describe("CUT R5 placement inventory", () => {
   it("UI routes are R2 canonical + R4 operations; unsupported controls absent", () => {
     // 어드민 감사 9단계 L4: 안 쓰던 위치 관리 부품(AdminAdsPlacementManagementView) 삭제 — 위치 목록(placement-inventory) 계약만 본다
     const inventory = read("lib/admin/ads-exposure/placement-inventory.ts");
-    expect(inventory).toContain("/admin/advertising/new/feed_community");
-    expect(inventory).toContain("/admin/advertising/new/feed_trade");
-    expect(inventory).toContain("/admin/advertising/new/delivery_banner");
-    expect(inventory).toContain("/admin/advertising/new/popup");
+    // 어드민 재감사 v2 §7 (2026-12-04): 등록 링크는 옛 /new/<종류>(이동) 대신 광고 등록 화면 주소 하나(adsFormNewHref)
+    for (const kind of ["feed_community", "feed_trade", "delivery_banner", "popup"]) {
+      expect(inventory).toContain(`adsFormNewHref("${kind}")`);
+    }
     expect(inventory).toContain(ADS_PLACEMENT_OPS_HREF);
     expect(inventory).toContain('"admin_ads_placement_register_community_banner"');
     expect(MESSAGES.ko.admin_ads_placement_register_community_banner).toBe("정보공유 배너 등록");
@@ -164,6 +164,6 @@ describe("CUT R5 placement inventory", () => {
     const home = pools.find((p) => p.placementKey === "TRADE_HOME")!;
     expect(home.status).toBe("full");
     expect(home.remaining).toBe(0);
-    expect(home.createHref).toBe("/admin/advertising/new/feed_trade");
+    expect(home.createHref).toBe("/admin/advertising/new?spot=trade_feed_home");
   });
 });

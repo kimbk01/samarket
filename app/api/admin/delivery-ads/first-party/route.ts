@@ -99,6 +99,6 @@ export async function POST(req: NextRequest) {
     creativeId: result.creativeId,
     campaignSource: result.campaignSource,
     lifecycleStatus: result.lifecycleStatus,
-    detailHref: DELIVERY_AD_ADMIN_ROUTES.detail(result.campaignId),
+    detailHref: DELIVERY_AD_ADMIN_ROUTES.detail(result.campaignId, "banner"),
   });
 }

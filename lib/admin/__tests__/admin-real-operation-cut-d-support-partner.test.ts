@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ADMIN_BELL_STORE_CHARGES_NOT_FOR_SUPPORT_BADGE,
@@ -58,13 +58,13 @@ describe("CUT D Support + Partner context linkage", () => {
     const adId = "11111111-1111-4111-8111-111111111111";
     expect(resolveSupportReferenceAdminHref("DELIVERY_AD_CAMPAIGN", adId)?.href).toContain(
       `/admin/delivery-ads/${adId}`
-    );
+    ); // 종류 판정 page (배달 배너/매장 홍보는 원장으로만 안다)
     expect(resolveSupportReferenceAdminHref("FEED_AD_REQUEST", adId)?.href).toContain(
-      "/admin/feed-ad-requests/"
+      `/admin/advertising/ads/feed_member/${adId}`
     );
     expect(
       resolveSupportReferenceAdminHref("PLATFORM_POPUP_OWNER_REQUEST", adId)?.href
-    ).toContain("/admin/platform-popup/requests/");
+    ).toContain(`/admin/advertising/ads/popup_owner/${adId}`);
     expect(resolveSupportReferenceAdminHref("POINT_CHARGE_REQUEST", adId)?.href).toContain(
       "/admin/point-charges/"
     );
@@ -101,8 +101,8 @@ describe("CUT D Support + Partner context linkage", () => {
     expect(partner).toContain("data-partner-ads-link");
   });
 
-  it("S17 — legacy platform inquiry writer remains blocked", () => {
-    expect(read("app/api/admin/platform-inquiries/[id]/route.ts")).toContain("410");
+  it("S17 — legacy platform inquiry writer removed (410 만 돌려주던 route 삭제 · 재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/platform-inquiries/[id]/route.ts"))).toBe(false);
     // 어드민 감사 9단계 L6: 옛 문의 큐 주소 이동 = next.config 이동 표 (config/admin-legacy-redirects.json)
     const rules = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string; destination: string }>;
     expect(rules.find((r) => r.source === "/admin/platform-inquiries")?.destination).toBe("/admin/support/archive");

@@ -270,7 +270,7 @@ export function AdminAppEntryOverviewPage() {
               )}
             </StepCard>
 
-            <StepCard step={4} title={t("admin_menu_promotion_popup")} href="/admin/platform-popup" testId="popup" managedInAds>
+            <StepCard step={4} title={t("admin_menu_promotion_popup")} href="/admin/advertising/ads?group=popup" testId="popup" managedInAds>
               {data.popup.policy.ok ? (
                 data.popup.policy.enabled ? (
                   <p>{t("admin_app_entry_ov_popup_on", { max: data.popup.policy.maxPerEntry })}</p>

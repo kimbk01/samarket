@@ -178,11 +178,6 @@ export function adsConsoleEditHref(input: {
   return `${adsConsoleDetailHref(input.kind, input.id)}?edit=1`;
 }
 
-/** 「복사」 주소 값 `copyFrom=<종류>:<id>` (광고 등록 화면이 원본을 읽어 폼을 채우고 초안으로 저장한다 · 설계 v4 §5-1) */
-export function adsConsoleCopyFromValue(kind: AdsConsoleKind, id: string): string {
-  return `${kind}:${id}`;
-}
-
 /** `copyFrom` 값 → 종류·id (모르는 값 = null) */
 export function parseAdsConsoleCopyFrom(raw: string | null | undefined): { kind: AdsConsoleKind; id: string } | null {
   const s = String(raw ?? "").trim();

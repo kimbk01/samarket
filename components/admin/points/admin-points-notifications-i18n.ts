@@ -1,12 +1,7 @@
 import type { MessageKey } from "@/lib/i18n/messages";
 import type { PointChargeRequestStatus, PointPaymentMethod, PointLedgerEntryType } from "@/lib/types/point";
 import type { PointExpireRunCycle, PointExpireExecutionStatus } from "@/lib/types/point-expire";
-import type {
-  PointRewardActionType,
-  PointRewardExecutionStatus,
-  PointReclaimTriggerType,
-  PointReclaimMode,
-} from "@/lib/types/point-execution";
+import type { PointRewardActionType, PointRewardExecutionStatus } from "@/lib/types/point-execution";
 import type { PointRewardType } from "@/lib/types/point-policy";
 
 type TFn = (key: MessageKey, params?: Record<string, string | number>) => string;
@@ -80,18 +75,6 @@ export const ADMIN_POINTS_EXEC_STATUS_KEYS: Record<PointRewardExecutionStatus, M
   reversed: "admin_points_exec_status_reversed",
 };
 
-export const ADMIN_POINTS_RECLAIM_TRIGGER_KEYS: Record<PointReclaimTriggerType, MessageKey> = {
-  delete: "admin_points_reclaim_trigger_delete",
-  admin_remove: "admin_points_reclaim_trigger_admin_remove",
-  report_confirmed: "admin_points_reclaim_trigger_report_confirmed",
-  eligibility_lost: "admin_points_reclaim_trigger_eligibility_lost",
-};
-
-export const ADMIN_POINTS_RECLAIM_MODE_KEYS: Record<PointReclaimMode, MessageKey> = {
-  full: "admin_points_reclaim_mode_full",
-  partial: "admin_points_reclaim_mode_partial",
-};
-
 export const ADMIN_POINTS_USER_TYPE_KEYS: Record<"free" | "premium", MessageKey> = {
   free: "admin_points_user_type_free",
   premium: "admin_points_user_type_premium",
@@ -157,10 +140,5 @@ export function pointUserTypeLabel(t: TFn, userType: "free" | "premium"): string
 export function notifStatusLabel(t: TFn, status: string): string {
   const key = ADMIN_NOTIF_STATUS_KEYS[status];
   return key ? t(key) : status;
-}
-
-export function notifTypeLabel(t: TFn, type: string): string {
-  const key = ADMIN_NOTIF_TYPE_KEYS[type];
-  return key ? t(key) : type;
 }
 

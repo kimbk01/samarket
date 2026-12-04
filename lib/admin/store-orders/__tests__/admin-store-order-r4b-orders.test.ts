@@ -166,19 +166,16 @@ describe("meta PATCH concurrency (updated_at CAS)", () => {
 describe("DEF-8 / E-1 — legacy order write routes", () => {
   it("gate lists the UI-unused decision routes and answers 410 with the canonical route", () => {
     for (const r of ADMIN_LEGACY_ORDER_WRITE_DISABLED_ROUTES) expect(isAdminLegacyOrderWriteDisabled(r)).toBe(true);
-    expect(adminLegacyOrderWriteGoneBody("POST /api/admin/store-orders/[orderId]/mark-paid")).toEqual({
+    expect(adminLegacyOrderWriteGoneBody("PATCH /api/admin/store-orders/[orderId]#decision")).toEqual({
       ok: false,
       error: "legacy_endpoint_disabled",
-      route: "POST /api/admin/store-orders/[orderId]/mark-paid",
+      route: "PATCH /api/admin/store-orders/[orderId]#decision",
       use: "POST /api/admin/store-orders/[orderId]/intervene",
     });
   });
 
-  it("approve-refund · cancel-request · mark-paid · PATCH decisions are gated (code kept), business permission", () => {
+  it("PATCH decisions are gated (code kept), business permission — approve-refund · cancel-request · mark-paid routes removed", () => {
     for (const p of [
-      "app/api/admin/store-orders/[orderId]/approve-refund/route.ts",
-      "app/api/admin/store-orders/[orderId]/cancel-request/route.ts",
-      "app/api/admin/store-orders/[orderId]/mark-paid/route.ts",
       "app/api/admin/store-orders/[orderId]/route.ts",
     ]) {
       const src = read(p);

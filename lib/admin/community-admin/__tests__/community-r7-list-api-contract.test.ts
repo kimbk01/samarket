@@ -32,7 +32,6 @@ vi.mock("@/lib/admin-community/member-identity", () => ({
   formatAdminMemberLabel: () => "회원",
 }));
 
-import { GET as promotionOrdersGET } from "@/app/api/admin/community-promotion-orders/route";
 import { GET as noticesGET } from "@/app/api/admin/community/notices/route";
 import { GET as sectionsGET } from "@/app/api/admin/community/sections/route";
 
@@ -43,39 +42,13 @@ async function json(res: Response): Promise<Record<string, unknown>> {
   return (await res.json()) as Record<string, unknown>;
 }
 
-function listCall(table: string): FakeCall {
-  const c = fake.calls.find((x) => x.table === table && x.op === "select" && x.range);
-  if (!c) throw new Error(`no paged select on ${table}`);
-  return c;
-}
 
 beforeEach(() => {
   fake.calls.length = 0;
   handler = () => ({ data: [], error: null });
 });
 
-describe("GET /api/admin/community-promotion-orders — limit/offset/total", () => {
-  it("limit=50&offset=100 → range(100, 149) · total = DB count", async () => {
-    handler = (c) =>
-      c.table === "point_promotion_orders" ? { data: [{ id: "o1", user_id: "u1", target_id: "" }], error: null, count: 321 } : { data: [], error: null };
-    const res = await promotionOrdersGET(req("/api/admin/community-promotion-orders", { status: "active", limit: "50", offset: "100" }));
-    const j = await json(res);
-    expect(listCall("point_promotion_orders").range).toEqual([100, 149]);
-    expect(j.total).toBe(321);
-    expect(j.limit).toBe(50);
-    expect(j.offset).toBe(100);
-  });
-
-  it("limit 은 20/50/100 만 — 그 외는 기본 20", async () => {
-    await promotionOrdersGET(req("/api/admin/community-promotion-orders", { limit: "500", offset: "0" }));
-    expect(listCall("point_promotion_orders").range).toEqual([0, 19]);
-  });
-
-  it("limit 이 없으면 기존 page/pageSize 계약 그대로", async () => {
-    await promotionOrdersGET(req("/api/admin/community-promotion-orders", { page: "3", pageSize: "30" }));
-    expect(listCall("point_promotion_orders").range).toEqual([60, 89]);
-  });
-});
+// 재감사 v2 §7 (2026-12-04): 호출처 없던 `GET /api/admin/community-promotion-orders` 삭제 — 목록 시험 삭제
 
 describe("GET /api/admin/community/notices — 고정 100건 상한 제거", () => {
   it("limit=20&offset=40 → range(40, 59) · total = DB count · 메모리 필터 없음", async () => {

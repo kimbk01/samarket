@@ -2,7 +2,7 @@
  * 재감사 R2 (Owner 2026-11-03 「3명이 상위노출을 하면 최신순 · 기간 이전에 추가 결제하면 연장 · 기간 지나면 다시 올려야」)
  * D-1 연장은 자리 그대로 · D-2 위쪽 개수(Owner 2026-11-05 1건) 밖은 일반 자리 「광고」 · D-3 예약중도 「광고」 · D-4 커뮤니티 같은 규칙.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -136,9 +136,8 @@ describe("재감사 R2 — 연장 (DB·API·창)", () => {
     expect(community).toContain("const statusOnly = pendingExisting || pausedExisting;");
   });
 
-  it("어드민 커뮤니티 주문 결제 금액은 결제 합계", () => {
-    const admin = read("app/api/admin/community-promotion-orders/route.ts");
-    expect(admin).toContain('.in("entry_type", ["spend", "promotion_extend"])');
+  it("어드민 커뮤니티 주문 목록 API 는 부르는 화면이 없어 삭제됐다 (재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/community-promotion-orders/route.ts"))).toBe(false);
   });
 });
 

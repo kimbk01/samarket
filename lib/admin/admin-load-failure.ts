@@ -11,13 +11,3 @@ export function adminSafeErrorCode(raw: unknown, fallback = "load_failed"): stri
   const s = typeof raw === "string" ? raw.trim() : "";
   return ADMIN_ERROR_CODE_RE.test(s) ? s : fallback;
 }
-
-/** 여러 소스를 함께 불러온 결과 중 첫 실패 (403 이 하나라도 있으면 403 우선). */
-export function adminFirstLoadFailure(
-  results: ReadonlyArray<{ ok: boolean; error?: string; httpStatus?: number }>
-): AdminLoadFailure | null {
-  const failed = results.filter((r) => !r.ok);
-  if (failed.length === 0) return null;
-  const pick = failed.find((r) => r.httpStatus === 403) ?? failed[0];
-  return { code: adminSafeErrorCode(pick.error), httpStatus: pick.httpStatus };
-}

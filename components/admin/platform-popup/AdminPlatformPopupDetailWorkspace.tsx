@@ -879,7 +879,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   if (!campaign) {
     return (
       <div className="space-y-4" data-admin-platform-popup-detail="1">
-        <AdminPageHeader backHref="/admin/platform-popup" title="…" />
+        <AdminPageHeader backHref="/admin/advertising/ads?group=popup" title="…" />
         {loadErr ? (
           <AdminErrorState
             ko={language !== "en"}
@@ -913,7 +913,7 @@ export function AdminPlatformPopupDetailWorkspace({ campaignId }: { campaignId: 
   return (
     <div className="space-y-4" data-admin-platform-popup-detail="1">
       <AdminPageHeader
-        backHref="/admin/platform-popup"
+        backHref="/admin/advertising/ads?group=popup"
         title={campaign?.name || "…"}
         description={
           isAdminDirect

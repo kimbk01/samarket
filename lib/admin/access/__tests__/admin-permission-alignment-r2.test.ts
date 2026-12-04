@@ -115,12 +115,11 @@ describe("R2 · FN-01 거래 포인트 쓰기 = point", () => {
     expect(resolveAdminRouteActionState({ href: "/admin/trade/points", actor: OPERATOR, actorLoading: false }).reason).toContain(
       "포인트 운영"
     );
-    expect(handler("trade/point-charges/[id]/route.ts", "PATCH")).toMatch(permRe("point"));
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — 거래 충전 신청 [id] route (쓰기는 point-charges/[id] 하나)
     expect(handler("point-charges/[id]/route.ts", "PATCH")).toMatch(permRe("point"));
     expect(handler("trade/points/adjust/route.ts", "POST")).toMatch(permRe("point"));
     expect(handler("points/adjust/route.ts", "POST")).toMatch(permRe("point"));
     expect(handler("trade/points/adjust/route.ts", "GET")).toContain("requireTradeAdmin(");
-    expect(handler("trade/point-charges/[id]/route.ts", "GET")).toContain("requireTradeAdmin(");
   });
 });
 
@@ -141,11 +140,7 @@ describe("R2 · IA-01 푸시 캠페인 실제 발송 = manage", () => {
     const create = handler("notification-campaigns/route.ts", "POST");
     expect(create).toContain("isCampaignCreateSendCausing(");
     expect(create).toMatch(permRe("manage"));
-    const testSend = handler("notification-campaigns/[campaignId]/test-send/route.ts", "POST");
-    expect(testSend).toContain("requireAdminApiUser(");
-    // 본인 시험은 기존 가드 그대로, 본인 외 회원에게 보내면 실제 발송과 같은 manage (알림 1단계 재감사 · 작성 창 시험 라우트와 같은 기준)
-    // 알림 1단계 재감사(이미 읽은 관리자로 manage 판정) + 정보 공유 5단계 D7(정보 공유 알림만 `community` 키도 인정)
-    expect(testSend).toMatch(/if \(userIds\.some\(\(uid\) => uid !== admin\.userId\)\) \{[\s\S]*?const byKey = await requireAdminPermissionForApiUser\(admin, "manage"\);[\s\S]*?requireAdminPermissionInScope\("manage"/);
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — 캠페인별 시험 발송 route(작성 창 시험 발송 경로만 남음)
   });
 
   it("발송을 일으키는 작업 판정", () => {
@@ -220,7 +215,7 @@ describe("R2 · IA-07 / AD-06 매장·광고 쓰기 = business", () => {
   it.each([
     ["/admin/stores", "stores/[id]/route.ts", "PATCH"],
     ["/admin/business", "stores/[id]/route.ts", "PATCH"],
-    ["/admin/delivery-ads/abc", "delivery-ads/[campaignId]/actions/route.ts", "POST"],
+    ["/admin/delivery-ads/abc", "delivery-ads/[campaignId]/route.ts", "PATCH"], // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 (actions)
   ])("%s", (page, route, method) => {
     expectMatrix((a) => canAccessAdminRoute(page, a), [true, true, true], `view ${page}`);
     expectMatrix((a) => canActOnAdminRoute(page, a), [true, true, true], `action ${page}`);

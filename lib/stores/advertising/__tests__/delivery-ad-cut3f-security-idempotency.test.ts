@@ -55,7 +55,8 @@ describe("CUT 3-F authority snapshot", () => {
     );
     // 어드민 감사 9단계 L4: 옛 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
     expect(DELIVERY_AD_OWNER_ROUTES.detail("x")).toBe("/stores/owner/ads/x");
-    expect(DELIVERY_AD_ADMIN_ROUTES.detail("x")).toBe("/admin/delivery-ads/x");
+    expect(DELIVERY_AD_ADMIN_ROUTES.detail("x", "banner")).toBe("/admin/advertising/ads/delivery_banner/x?edit=1");
+    expect(DELIVERY_AD_ADMIN_ROUTES.detailByLookup("x")).toBe("/admin/delivery-ads/x");
   });
 });
 

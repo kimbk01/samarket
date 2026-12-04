@@ -4,6 +4,7 @@
  */
 
 import { buildStoreOrdersHref } from "@/lib/business/store-orders-tab";
+import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
 import {
   financeOrderHref,
   financeTransactionDetailHref,
@@ -31,19 +32,21 @@ export function adminAdDetailHref(input: {
   if (!id) return null;
   switch (input.family) {
     case "delivery_campaign":
-      return `/admin/delivery-ads/${encodeURIComponent(id)}`;
+      // 상품 종류(배너/매장 홍보)를 모른다 — 종류 판정 page 가 원장을 읽어 상세로 보낸다
+      return DELIVERY_AD_ADMIN_ROUTES.detailByLookup(id);
     case "feed_request":
-      return `/admin/feed-ad-requests/${encodeURIComponent(id)}`;
+      return `/admin/advertising/ads/feed_member/${encodeURIComponent(id)}?edit=1`;
     case "feed_campaign":
-      return `/admin/feed-ads?campaignId=${encodeURIComponent(id)}`;
+      // 피드 캠페인은 회원 신청/운영/이벤트 종류를 원장으로 판정 (종류 판정 page)
+      return `/admin/feed-ads/${encodeURIComponent(id)}/edit`;
     case "boost_order":
-      return `/admin/promoted-items?orderId=${encodeURIComponent(id)}`;
+      return `/admin/advertising/history?orderId=${encodeURIComponent(id)}`;
     case "platform_popup_campaign":
       return `/admin/platform-popup/${encodeURIComponent(id)}`;
     case "platform_popup_owner_request":
-      return `/admin/platform-popup/requests/${encodeURIComponent(id)}`;
+      return `/admin/advertising/ads/popup_owner/${encodeURIComponent(id)}?edit=1`;
     case "trade_post_ad_legacy":
-      return `/admin/trade-post-ads?id=${encodeURIComponent(id)}`;
+      return "/admin/advertising/ads?group=promotion&domain=trade";
     case "partner":
       return `/admin/delivery-ads/partner?id=${encodeURIComponent(id)}`;
     default:

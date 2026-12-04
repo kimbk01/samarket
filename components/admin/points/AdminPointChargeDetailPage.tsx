@@ -117,7 +117,7 @@ export function AdminPointChargeDetailPage({
     <div className="space-y-4">
       <AdminPageHeader
         titleKey="admin_points_charge_page_detail"
-        backHref={scope?.backHref ?? "/admin/point-charges"}
+        backHref={scope?.backHref ?? "/admin/advertising/charges?charge=point"}
       />
       <AdminPointActionPanel request={request} onActionSuccess={() => load({ background: true })} scope={serviceScope} />
       <AdminCard titleKey="admin_points_charge_card_request_info">
@@ -242,7 +242,7 @@ export function AdminPointChargeDetailPage({
           {t("admin_points_open_member_point_ledger")}
         </a>
         {/* 광고 원장 §2 반대 방향 (2026-11-07): 충전 상세 → 이 광고주(회원)의 광고 */}
-        {scope ? null : <a href={`/admin/advertising?advertiser=${encodeURIComponent(request.userId)}`} className="mt-2 ml-3 inline-block sam-text-body-secondary font-semibold text-sam-primary underline" data-admin-charge-advertiser-ads="1">{t("ads_ledger_sc_ads_of_advertiser")}</a>}
+        {scope ? null : <a href={`/admin/advertising/ads?advertiser=${encodeURIComponent(request.userId)}`} className="mt-2 ml-3 inline-block sam-text-body-secondary font-semibold text-sam-primary underline" data-admin-charge-advertiser-ads="1">{t("ads_ledger_sc_ads_of_advertiser")}</a>}
       </AdminCard>
     </div>
   );

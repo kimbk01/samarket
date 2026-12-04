@@ -12,9 +12,6 @@ import {
   projectAdsOpsStatus,
 } from "@/lib/admin/ads-exposure/ops-status";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
-import { STORE_BANNER_AD_CAMPAIGN_TABLE } from "@/lib/stores/store-banner-ad-campaign-authority";
-
-export const HERO_PLACEMENT_CAMPAIGN_AUTHORITY = STORE_BANNER_AD_CAMPAIGN_TABLE;
 
 export type HeroPlacementSlot = {
   slideIndex: number;
@@ -101,7 +98,7 @@ export function projectHeroPlacementSlots(
         en: adsOpsStatusLabel(status, false),
       },
       sortOrder: campaign.sortOrder,
-      href: DELIVERY_AD_ADMIN_ROUTES.detail(campaign.id),
+      href: DELIVERY_AD_ADMIN_ROUTES.detail(campaign.id, "banner"),
     };
   });
 }

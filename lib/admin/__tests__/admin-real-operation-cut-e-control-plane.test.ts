@@ -44,10 +44,7 @@ describe("CUT E Control Plane", () => {
     expect(ADMIN_ACTION_QUEUE_TOTAL_CATEGORIES).not.toContain("store_charges");
     expect(ADMIN_ACTION_QUEUE_TOTAL_CATEGORIES).toContain("cash_charges");
     // 감사 v3 (2026-12-02): 연결 0 이던 DashboardUrgentBlock 삭제 — 캐시 충전 대기 = 레지스트리 cash_charges 한 곳
-    expect(getAdminActionQueueCategoryDef("cash_charges").listHref).toBe("/admin/delivery-ads/cash-charges");
-    expect(read("app/api/admin/customer-platform/overview/route.ts")).toContain(
-      "cash_charge_pending: counts.cash_charges"
-    );
+    expect(getAdminActionQueueCategoryDef("cash_charges").listHref).toBe("/admin/advertising/charges?charge=cash");
   });
 
   it("E1/E13/E14 — Action Center deep-links domain hubs", () => {
@@ -70,7 +67,7 @@ describe("CUT E Control Plane", () => {
 
   it("E7–E10 — Store hub cross-links", () => {
     expect(businessCcFinanceHref("s1")).toContain("/admin/finance?tab=store&store=s1");
-    expect(businessCcDeliveryAdsHref("s1")).toContain("view=actionable");
+    expect(businessCcDeliveryAdsHref("s1")).toBe("/admin/advertising/ads?advertiser=s1");
     expect(businessCcSupportHref("s1")).toContain("search=s1");
     expect(read("components/admin/business/AdminBusinessOpsOverview.tsx")).toContain(
       "data-admin-store-ops-hub-links"

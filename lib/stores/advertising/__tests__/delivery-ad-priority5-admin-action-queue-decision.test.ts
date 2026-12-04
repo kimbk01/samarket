@@ -54,7 +54,7 @@ describe("Priority 5 Admin Action Queue + decision-first detail", () => {
 
   it("T9 — queue destination uses existing Admin campaign detail route", () => {
     expect(queueAuthSrc()).toContain("DELIVERY_AD_ADMIN_ROUTES.detail");
-    expect(DELIVERY_AD_ADMIN_ROUTES.detail("camp-x")).toContain("camp-x");
+    expect(DELIVERY_AD_ADMIN_ROUTES.detail("camp-x", "banner")).toContain("camp-x");
   });
 
   it("T11 — states without required Admin action do not fabricate one", () => {

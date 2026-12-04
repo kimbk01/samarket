@@ -12,8 +12,6 @@ import {
   resolveAdminOrderOpsPeriod,
   type AdminOrderOpsPeriod,
 } from "@/lib/admin/store-orders/admin-store-order-ops-contract";
-
-export const ADMIN_ORDER_BUYERS_PATH = "/admin/stores/orders/buyers" as const;
 export const ADMIN_ORDER_BUYERS_PAGE_RPC = "admin_store_order_buyers_page" as const;
 
 export const ADMIN_ORDER_BUYERS_TABS = ["all", "recent_7d", "cancel_refund"] as const;

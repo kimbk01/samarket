@@ -148,5 +148,5 @@ export function tryResolveDeliveryAdOpsOwnerDestinationFromMeta(
 
 /** Canonical Admin Action Queue / ops destination (not a personal Bell deep link). */
 export function resolveDeliveryAdOpsAdminDestination(campaignId: string): string {
-  return DELIVERY_AD_ADMIN_ROUTES.detail(campaignId);
+  return DELIVERY_AD_ADMIN_ROUTES.detailByLookup(campaignId);
 }

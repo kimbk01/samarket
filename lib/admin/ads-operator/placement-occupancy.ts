@@ -2,11 +2,7 @@
  * Placement occupancy — presentation over existing campaign schedules.
  * Capacity SSOT: lib/ads/banner-placement-capacity-ssot.ts (HERO carousel pool ≠ 1).
  */
-import {
-  detectPlacementCollisions,
-  isExposureOverlapCandidate,
-  type AdsCollisionCampaignInput,
-} from "@/lib/admin/ads-collision/detect-placement-collisions";
+import { isExposureOverlapCandidate, type AdsCollisionCampaignInput } from "@/lib/admin/ads-collision/detect-placement-collisions";
 import { bannerPlacementDefaultCapacity, BANNER_CAPACITY_FULL_COPY } from "@/lib/ads/banner-placement-capacity-ssot";
 import { HERO_OCCUPYING_LIFECYCLES } from "@/lib/admin/ads-exposure/capacity-gate";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -169,8 +165,4 @@ export function countPlacementOverlapInWindow(
       ? BANNER_CAPACITY_FULL_COPY.humanEn
       : translate("en", "admin_ads_occupancy_open_slots", { n: vacant }),
   };
-}
-
-export function collisionsForCampaigns(campaigns: AdsCollisionCampaignInput[]) {
-  return detectPlacementCollisions(campaigns);
 }

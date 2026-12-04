@@ -1,7 +1,7 @@
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
 import { withCatalogCopy } from "@/lib/i18n/__tests__/support/source-with-catalog-copy";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { adminMenu, collectAdminMenuPathEntries } from "@/components/admin/admin-menu";
 import { findAdminMenuByKey } from "@/lib/admin/find-admin-menu-item";
@@ -66,10 +66,8 @@ describe("CUT 8 Admin Control Plane", () => {
     expect(findByKey("ads-console-all")?.matchPaths).toContain("/admin/delivery-ads/");
     expect(findByKey("store-ads-control")).toBeNull();
     expect(STORE_PAID_AD_CAMPAIGN_TABLE).toBe("store_paid_ad_campaigns");
-    const api = withCatalogCopy(readFileSync(join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"), "utf8"));
-    expect(api).toMatch(/legacy_writer_disabled/);
-    expect(api).toMatch(/status: 410/);
-    expect(api).toMatch(/resolveStorePaidAdCampaignExposure/);
+    // 어드민 재감사 v2 §7 (2026-12-04): 410 만 돌려주던 옛 API 삭제
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"))).toBe(false);
     const page = withCatalogCopy(readFileSync(
       join(process.cwd(), "app/admin/store-insertions/page.tsx"), "utf8"));
     expect(page).toMatch(/delivery-ads|DELIVERY_AD_ADMIN_ROUTES/);
@@ -105,10 +103,7 @@ describe("CUT 8 Admin Control Plane", () => {
     expect(findByKey("ads-console-all")?.matchPaths).toContain("/admin/delivery-ads/");
     expect(findByKey("store-banner-ads-control")).toBeNull();
     expect(STORE_BANNER_AD_CAMPAIGN_TABLE).toBe("store_banner_ad_campaigns");
-    const api = withCatalogCopy(readFileSync(join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"), "utf8"));
-    expect(api).toMatch(/legacy_writer_disabled/);
-    expect(api).toMatch(/status: 410/);
-    expect(api).toMatch(/resolveStoreBannerAdVisibility/);
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"))).toBe(false);
     expect(typeof createStoreBannerAdCampaignAdmin).toBe("function");
     const parsed = parseStoreBannerAdCampaignCreateBody({
       surface: "stores_home_hero",
@@ -122,7 +117,8 @@ describe("CUT 8 Admin Control Plane", () => {
       source: string;
       destination: string;
     }>;
-    expect(rules.find((r) => r.source === "/admin/store-banner-ads")?.destination).toMatch(/delivery-ads/);
+    // 어드민 재감사 v2 §7 (2026-12-04): 2단 이동 없이 도착 화면(배달 광고 목록)으로 바로
+    expect(rules.find((r) => r.source === "/admin/store-banner-ads")?.destination).toBe("/admin/advertising/ads?domain=delivery");
   });
 
   it("T9 Banner status consumes canonical resolver", () => {

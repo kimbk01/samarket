@@ -4,12 +4,7 @@
  */
 
 import { resolveAdminStoreApplicationHref } from "@/lib/admin/admin-ops-deeplink";
-import {
-  MEMBER_ADMIN_COPY,
-  MEMBER_ADMIN_COPY_KEY,
-  memberAdminCopy,
-  memberAdminLifecycleLabel,
-} from "@/lib/admin-users/member-admin-copy-ssot";
+import { memberAdminCopy, memberAdminLifecycleLabel } from "@/lib/admin-users/member-admin-copy-ssot";
 import type { AppLanguageCode } from "@/lib/i18n/config";
 import { translate } from "@/lib/i18n/messages";
 import type {
@@ -46,24 +41,16 @@ export const MEMBER_LIST_SEARCH_EMPTY_KEY = "admin_member_list_search_empty";
 export const MEMBER_LIST_STORE_NONE_KEY = "admin_member_list_store_none";
 export const MEMBER_LIST_DETAIL_ACTION_KEY = "admin_member_list_detail_action";
 export const MEMBER_LIST_DELETION_REQUESTS_KEY = "admin_member_list_deletion_requests";
-export const MEMBER_LIST_OPS_HISTORY_KEY = MEMBER_ADMIN_COPY_KEY.ops_history;
 export const MEMBER_LIST_AT_ID_COLUMN_KEY = "admin_member_list_at_id_column";
 export const MEMBER_LIST_VERIFY_DONE_KEY = "admin_member_list_verify_done";
 export const MEMBER_LIST_VERIFY_INCOMPLETE_KEY = "admin_member_list_verify_incomplete";
 export const MEMBER_LIST_ORIGIN_OTHER_KEY = "admin_member_list_origin_other";
 
 export const MEMBER_LIST_SEARCH_PLACEHOLDER_KO = translate("ko", MEMBER_LIST_SEARCH_PLACEHOLDER_KEY);
-export const MEMBER_LIST_PAGE_DESCRIPTION_KO = translate("ko", MEMBER_LIST_PAGE_DESCRIPTION_KEY);
-export const MEMBER_LIST_EMPTY_KO = translate("ko", MEMBER_LIST_EMPTY_KEY);
-export const MEMBER_LIST_SEARCH_EMPTY_KO = translate("ko", MEMBER_LIST_SEARCH_EMPTY_KEY);
 export const MEMBER_LIST_STORE_NONE_KO = translate("ko", MEMBER_LIST_STORE_NONE_KEY);
-export const MEMBER_LIST_DETAIL_ACTION_KO = translate("ko", MEMBER_LIST_DETAIL_ACTION_KEY);
-export const MEMBER_LIST_DELETION_REQUESTS_KO = translate("ko", MEMBER_LIST_DELETION_REQUESTS_KEY);
-export const MEMBER_LIST_OPS_HISTORY_KO = MEMBER_ADMIN_COPY.ops_history;
 export const MEMBER_LIST_AT_ID_COLUMN_KO = translate("ko", MEMBER_LIST_AT_ID_COLUMN_KEY);
 export const MEMBER_LIST_VERIFY_DONE_KO = translate("ko", MEMBER_LIST_VERIFY_DONE_KEY);
 export const MEMBER_LIST_VERIFY_INCOMPLETE_KO = translate("ko", MEMBER_LIST_VERIFY_INCOMPLETE_KEY);
-export const MEMBER_LIST_ORIGIN_OTHER_KO = translate("ko", MEMBER_LIST_ORIGIN_OTHER_KEY);
 
 export function memberListDetailHref(userId: string): string {
   const id = String(userId ?? "").trim();
@@ -146,10 +133,6 @@ export function memberListStatusCategoryLabel(status: AdminUserStatusCategory, l
   }
 }
 
-export function memberListStatusCategoryLabelKo(status: AdminUserStatusCategory): string {
-  return memberListStatusCategoryLabel(status, "ko");
-}
-
 export function memberListPrivilegeLabel(
   user: Pick<AdminUser, "hasAdminMembership" | "isSuperAdmin">,
   lang: AppLanguageCode,
@@ -212,10 +195,6 @@ export function memberListOriginFilterLabel(origin: AdminMemberOriginFilter, lan
   }
 }
 
-export function memberListOriginFilterLabelKo(origin: AdminMemberOriginFilter): string {
-  return memberListOriginFilterLabel(origin, "ko");
-}
-
 export function memberListSummaryChipLabel(id: MemberListSummaryChipId, lang: AppLanguageCode): string {
   switch (id) {
     case "all":
@@ -231,10 +210,6 @@ export function memberListSummaryChipLabel(id: MemberListSummaryChipId, lang: Ap
     case "admin":
       return memberAdminCopy("privilege_admin", lang);
   }
-}
-
-export function memberListSummaryChipLabelKo(id: MemberListSummaryChipId): string {
-  return memberListSummaryChipLabel(id, "ko");
 }
 
 export type MemberListSortId =

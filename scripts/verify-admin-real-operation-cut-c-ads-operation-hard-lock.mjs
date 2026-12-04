@@ -61,7 +61,8 @@ for (const gone of [
 }
 
 const placement = read("lib/stores/advertising/delivery-ad-placement-language.ts");
-if (!placement.includes('"/admin/delivery-ads/inventory"')) {
+// 어드민 재감사 v2 §7 (2026-12-04): 옛 위치 주소(이동) 대신 위치 화면 상수(DELIVERY_AD_ADMIN_ROUTES.inventory)로 연결
+if (!/STORES_SEARCH_TOP"\) \{\s*return DELIVERY_AD_ADMIN_ROUTES\.inventory;/.test(placement)) {
   fail("SEARCH_TOP must cross-link inventory (not null)");
 }
 

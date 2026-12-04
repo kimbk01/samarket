@@ -24,10 +24,6 @@ const reclaim = vi.fn(async (..._a: unknown[]) => undefined);
 vi.mock("@/lib/admin/community-admin/community-admin-guards", () => ({
   requireCommunityAdmin: async () => ({ ok: true, userId: "admin-1", actor: { userId: "admin-1" }, sb: fake.sb }),
 }));
-// 광고 SSOT §4 (2026-11-07): 상위노출 쓰기 = ads 키 전용 가드
-vi.mock("@/lib/admin/access/require-ads-write-admin", () => ({
-  requireAdsWriteAdmin: async () => ({ ok: true, userId: "admin-1", actor: { userId: "admin-1" }, sb: fake.sb }),
-}));
 vi.mock("@/lib/admin/community-admin/community-admin-audit", () => ({
   appendCommunityAdminAudit: (...a: unknown[]) => audit(...a),
 }));
@@ -48,7 +44,7 @@ vi.mock("@/lib/points/community-point-bridge", () => ({
 
 import { PATCH as postPatch } from "@/app/api/admin/community/engine/posts/[postId]/route";
 import { POST as pinPost } from "@/app/api/admin/community/engine/posts/[postId]/pin/route";
-import { PATCH as promoPatch } from "@/app/api/admin/community-promotion-orders/[id]/route";
+import { runCommunityPromotionOrderAction } from "@/lib/admin/community-admin/community-promotion-order-action";
 import { PATCH as commentPatch } from "@/app/api/admin/community/engine/comments/[commentId]/route";
 
 const LOADED = "2026-10-19T01:00:00.123456+00:00";
@@ -298,10 +294,24 @@ describe("pin POST — 고정 한도", () => {
 
 describe("community promotion PATCH — 종료 귀책 · 환급 알림 · 레거시 차단", () => {
   const order = { id: "ord-1", domain: "community", user_id: "buyer-1", order_status: "active", end_at: "2026-10-25T00:00:00Z" };
-  const call = (body: Record<string, unknown>) =>
-    promoPatch(jsonRequest("https://x.test/api/admin/community-promotion-orders/ord-1", "PATCH", body) as never, {
-      params: Promise.resolve({ id: "ord-1" }),
-    });
+  // 재감사 v2 §7 (2026-12-04): 호출처 없던 도메인 route 는 삭제 — 광고 화면이 부르는 단일 구현을 그대로 시험한다
+  const call = async (body: Record<string, unknown>) => {
+    const out = await runCommunityPromotionOrderAction(
+      fake.sb as never,
+      jsonRequest("https://x.test/api/admin/advertising-workspace/action", "POST", body) as never,
+      {
+        orderId: "ord-1",
+        actorId: "admin-1",
+        action: typeof body.action === "string" ? body.action : "",
+        reason: body.reason,
+        fault: body.fault,
+        reasonCode: body.reasonCode,
+        preview: body.preview === true,
+        internalReason: body.internalReason,
+      }
+    );
+    return out.ok ? Response.json(out.body) : Response.json({ ok: false, error: out.error }, { status: out.httpStatus });
+  };
 
   it("410 legacy_flow_disabled for approve/reject", async () => {
     handler = () => ({ data: order, error: null });

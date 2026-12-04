@@ -570,48 +570,6 @@ export const COMMUNITY_PERIOD_OPTIONS: readonly { value: string; labelKey: Messa
   { value: "custom", labelKey: "admin_community_period_custom" },
 ];
 
-/** 기간 — 필리핀 시간 날짜. 서버가 Asia/Manila [from, to) 로 바꾼다. */
-export function CommunityPeriodFilter({
-  period,
-  from,
-  to,
-  onChange,
-}: {
-  period: string;
-  from: string;
-  to: string;
-  onChange: (v: { period: string; from: string; to: string }) => void;
-}) {
-  const { t } = useI18n();
-  return (
-    <CommunityFilterField label={t("admin_community_period_label_pht")}>
-      <div className="flex flex-wrap items-center gap-1">
-        <CommunitySelect
-          value={period}
-          onChange={(p) => onChange({ period: p, from: p === "custom" ? from : "", to: p === "custom" ? to : "" })}
-          options={COMMUNITY_PERIOD_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) }))}
-        />
-        {period === "custom" ? (
-          <>
-            <input type="date" value={from} onChange={(e) => onChange({ period, from: e.target.value, to })} className={FIELD} />
-            <span className="text-sam-muted">~</span>
-            <input type="date" value={to} onChange={(e) => onChange({ period, from, to: e.target.value })} className={FIELD} />
-          </>
-        ) : null}
-      </div>
-    </CommunityFilterField>
-  );
-}
-
-export function CommunityResetFilters({ onReset }: { onReset: () => void }) {
-  const { t } = useI18n();
-  return (
-    <AdminActionButton variant="quiet" size="sm" onClick={onReset}>
-      {t("admin_community_kit_reset_filters")}
-    </AdminActionButton>
-  );
-}
-
 /* ───────── 표 셀 ───────── */
 
 export function CommunityStatusBadge({

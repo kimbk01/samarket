@@ -10,14 +10,6 @@ import { useCallback } from "react";
 import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import type { AdsConsoleKind } from "@/lib/admin/ads-console/types";
 
-export function adsConsoleIsBusinessKind(kind: AdsConsoleKind): boolean {
-  return (
-    kind === "delivery_banner" ||
-    kind === "delivery_sponsored" ||
-    kind === "popup_owner"
-  );
-}
-
 /** 종류 → 쓰기 가능 여부 (막히면 안내를 띄우고 false) */
 export function useAdsConsoleWriteGuard(): (kind: AdsConsoleKind) => boolean {
   const adsGuard = useAdminWriteGuard("/admin/advertising/ads");

@@ -29,8 +29,6 @@ export const MEMBER_STORE_RELATION_OPERATION_MATRIX = {
   REMOVE_STORE_OWNERSHIP: "NOT_AUTHORIZED",
 } as const satisfies Record<string, MemberStoreRelationOpSupport>;
 
-export type MemberStoreRelationOpId = keyof typeof MEMBER_STORE_RELATION_OPERATION_MATRIX;
-
 export type CanonicalMemberStoreRef = {
   id: string;
   name: string;

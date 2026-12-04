@@ -22,9 +22,6 @@ export type DeliveryCmsSidebarNode = {
   help?: boolean;
 };
 
-/** @deprecated CUT 8 — unused top strip (never rendered). Kept empty for import safety. */
-export const DELIVERY_CMS_TOP_NAV: DeliveryCmsNavItem[] = [];
-
 /** CUT 8 — duplicate right rail removed. Left admin-menu is sole Discovery nav. */
 export const DELIVERY_CMS_SIDEBAR: DeliveryCmsSidebarNode[] = [];
 

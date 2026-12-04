@@ -34,11 +34,7 @@ import { PATCH as patchCommercial } from "@/app/api/admin/delivery-ads/commercia
 import { POST as postMessage } from "@/app/api/admin/delivery-ads/[campaignId]/messages/route";
 import { POST as postMessageRead } from "@/app/api/admin/delivery-ads/[campaignId]/messages/read/route";
 import { POST as postAdminBanner } from "@/app/api/admin/delivery-ads/upload-banner-image/route";
-import {
-  DELETE as deleteSound,
-  POST as postSound,
-  PUT as putSound,
-} from "@/app/api/admin/store-delivery-alert-sound/route";
+// 재감사 v2 §7 (2026-12-04): 호출처 없던 `store-delivery-alert-sound` 쓰기 API 삭제
 import { PUT as putComposition } from "@/app/api/admin/stores-composition-policy/route";
 import { PUT as putBeforeRestBanner } from "@/app/api/admin/stores-home-before-rest-banner/route";
 // 주문-7 (DIPICK 감사 v2): 호출처 없던 `GET /api/admin/store-orders`·`/list` 삭제 → 화면이 쓰는 목록 API(ops)·주문 고객 API 로 대체
@@ -76,20 +72,17 @@ beforeEach(() => {
 });
 
 describe("API-02~06 관리자 쓰기 = business", () => {
-  it("business 권한 없음 → 쓰기 10경로 모두 403, DB 클라이언트 미생성", async () => {
+  it("business 권한 없음 → 쓰기 6경로 모두 403, DB 클라이언트 미생성", async () => {
     const results = await Promise.all([
       patchCommercial(json({ op: "x" }, "PATCH")),
       postMessage(json({}), campaignCtx),
       postMessageRead(json({}), campaignCtx),
       postAdminBanner(form()),
-      postSound(form()),
-      deleteSound(json({ reason: "x" }, "DELETE")),
-      putSound(json({ url: null }, "PUT")),
       putComposition(json({}, "PUT")),
       putBeforeRestBanner(json({}, "PUT")),
     ]);
-    expect(results.map((r) => r.status)).toEqual(Array(9).fill(403));
-    expect(permCalls).toEqual(Array(9).fill("business"));
+    expect(results.map((r) => r.status)).toEqual(Array(6).fill(403));
+    expect(permCalls).toEqual(Array(6).fill("business"));
     expect(storesSb).not.toHaveBeenCalled();
     expect(serviceSb).not.toHaveBeenCalled();
   });
@@ -100,7 +93,6 @@ describe("API-02~06 관리자 쓰기 = business", () => {
     expect((await postMessage(json({}), campaignCtx)).status).toBe(503);
     expect((await postMessageRead(json({}), campaignCtx)).status).toBe(503);
     expect((await postAdminBanner(form())).status).toBe(503);
-    expect((await postSound(form())).status).not.toBe(403);
   });
 });
 

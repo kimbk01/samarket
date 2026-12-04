@@ -99,22 +99,17 @@ describe("ads boost order deep-link", () => {
   it("canonical URL uses orderId param", () => {
     expect(ADS_BOOST_ORDER_URL_PARAM).toBe("orderId");
     expect(adsBoostOrderDeepLinkHref(TRADE_ID)).toBe(
-      `/admin/advertising/boosts?orderId=${TRADE_ID}`
+      `/admin/advertising/ads?group=promotion&orderId=${TRADE_ID}`
     );
   });
 
   // 어드민 감사 9단계 L4: 연결된 화면이 없던 AdminAdvertisingWorkspace 삭제 — 화면 문자열 시험 F 함께 뺌
 
   it("control plane ensure path is optional orderId only", () => {
-    const route = readFileSync(
-      join(process.cwd(), "app/api/admin/ads-control-plane/route.ts"),
-      "utf8"
-    );
     const loader = readFileSync(
       join(process.cwd(), "lib/admin/ads-control-plane/load-ads-control-plane.ts"),
       "utf8"
     );
-    expect(route).toContain("ensureBoostOrderId");
     expect(loader).toContain("ensureBoostOrderId");
     expect(loader).toContain("pinEnsuredBoostOrderInApplications");
     expect(loader).toContain("point_promotion_orders");

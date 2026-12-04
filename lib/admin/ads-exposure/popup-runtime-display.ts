@@ -35,13 +35,6 @@ const SURFACE_PATHNAME: Record<PlatformPopupConsumerSurface, string> = {
   MYPAGE: "/mypage",
 };
 
-export async function computePopupWinnerIdsBySurface(
-  sb: SupabaseClient
-): Promise<Set<string>> {
-  const { winnerIds } = await computePopupWinnerOccupancy(sb);
-  return winnerIds;
-}
-
 export type PopupWinnerOccupant = {
   campaignId: string;
   surface: PlatformPopupConsumerSurface;

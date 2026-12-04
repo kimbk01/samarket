@@ -264,7 +264,7 @@ export function adminDeliveryAdHubRowPrimaryCta(input: {
   creativeAssetPath?: string | null;
   hadChangesRequested?: boolean;
 }): AdminDeliveryAdHubRowCta {
-  const detailBase = `${DELIVERY_AD_ADMIN_ROUTES.detail(input.campaignId)}?product=${encodeURIComponent(input.productKind)}`;
+  const detailBase = DELIVERY_AD_ADMIN_ROUTES.detail(input.campaignId, input.productKind);
   const actionable =
     input.listBucket === "needs_creative" ||
     input.listBucket === "review" ||
@@ -281,7 +281,7 @@ export function adminDeliveryAdHubRowPrimaryCta(input: {
     const focus = presentation.cta === "produce_banner" ? "creative" : "operations";
     return {
       labelKey: presentation.ctaLabelKey,
-      href: `${detailBase}&focus=${focus}`,
+      href: detailBase,
       focus,
     };
   }

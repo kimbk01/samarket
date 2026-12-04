@@ -8,7 +8,7 @@
  * 4. Execute API never echoes planHash / typedConfirmationPhrase / planId.
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   DIBAY_PRODUCTION_SUPABASE_PROJECT_REFS,
@@ -18,10 +18,6 @@ import {
 import { resolveDataResetEnvGate } from "@/lib/admin/data-reset/environment";
 import { resolvePrelaunchResetEnvGate } from "@/lib/admin/prelaunch-reset/environment";
 import { toDataResetExecutePublicResponse } from "@/lib/admin/data-reset/execute-response";
-import {
-  PRELAUNCH_RESET_LEGACY_API_GONE_BODY,
-  PRELAUNCH_RESET_LEGACY_API_GONE_STATUS,
-} from "@/lib/admin/prelaunch-reset/legacy-api-retired";
 import {
   DATA_RESET_PLAN_CREATED_AT_MAX_SKEW_MS,
   type DataResetExecuteResult,
@@ -260,26 +256,14 @@ describe("P0 executeDomainReset end-to-end against the Production database", () 
   }
 });
 
-describe("P0 legacy prelaunch-reset API retired", () => {
-  it("both routes return 410 without auth, body parsing or DB access", () => {
-    expect(PRELAUNCH_RESET_LEGACY_API_GONE_STATUS).toBe(410);
-    expect(PRELAUNCH_RESET_LEGACY_API_GONE_BODY.ok).toBe(false);
+describe("P0 legacy prelaunch-reset API removed", () => {
+  it("410 만 돌려주던 옛 route 2개는 삭제됐다 (어드민 재감사 v2 §7 · 2026-12-04)", () => {
     for (const rel of [
       "app/api/admin/prelaunch-reset/dry-run/route.ts",
       "app/api/admin/prelaunch-reset/execute/route.ts",
     ]) {
-      const src = read(rel);
-      expect(src).toContain("PRELAUNCH_RESET_LEGACY_API_GONE_STATUS");
-      expect(src).not.toMatch(/requireSuperAdmin|executePrelaunchReset|buildPrelaunchResetPlan/);
-      expect(src).not.toMatch(/req\.json|appendAuditLog|from\("/);
-      expect(src).toMatch(/export async function POST\(\)/);
+      expect(existsSync(join(process.cwd(), rel)), rel).toBe(false);
     }
-  });
-
-  it("no app/component code path calls executePrelaunchReset any more", () => {
-    // The executor library stays (tests + future reference) but is unreachable over HTTP.
-    const exec = read("app/api/admin/prelaunch-reset/execute/route.ts");
-    expect(exec).not.toContain("executePrelaunchReset");
   });
 });
 

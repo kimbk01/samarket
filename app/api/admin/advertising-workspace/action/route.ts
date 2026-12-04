@@ -95,9 +95,9 @@ export async function POST(req: NextRequest) {
   }
 
   // G-01 (P0) · IA-04 (K-2): 같은 업무 = 같은 키. 계열별 서버 가드를 모든 조치(내부 메모 포함) 앞에서 강제한다.
-  // - 배달 광고(배너·스폰서) = business — `/api/admin/delivery-ads/[campaignId]/actions`·`extend` 와 같은 키.
+  // - 배달 광고(배너·스폰서) = business (옛 delivery-ads actions·extend route 와 같은 키 — 그 route 는 재감사 v2 §7 에서 삭제).
   //   보상 연장(extend_compensation)은 매장 캐시 차감 경로가 있어 business 가 필수. ads 를 겹쳐 요구하지 않는다(이중 게이트 금지).
-  // - 사장님 팝업 신청 승인·반려 = business — `/api/admin/platform-popup-requests/[requestId]/actions` 와 같은 키.
+  // - 사장님 팝업 신청 승인·반려 = business (옛 popup actions route 와 같은 키 — 재감사 v2 §7 에서 삭제).
   // - 피드 배너·플랫폼 팝업 캠페인 = ads — `/api/admin/feed-ads*`·`/api/admin/platform-popup-campaigns*` 쓰기와 같은 키.
   // - 거래 홍보 = requireTradeAdmin (O-2) · 커뮤니티 홍보 = requireCommunityAdmin("promotion") — 아래 계열 분기 안에서 강제.
   //   내부 메모는 계열 분기 전에 끝나므로 여기서 같은 도메인 가드를 건다.
@@ -179,7 +179,7 @@ export async function POST(req: NextRequest) {
   if (family === "boost_community") {
     // 커뮤니티 홍보는 커뮤니티 Admin 과 같은 권한·같은 규칙 (설계 v2 §E-1-2) · H-3: 같은 단일 구현.
     // 중지·재개·종료 모두 사유 필수(2자) · 감사 before(조치 전 주문 행)/after(조치 후 주문 행) · 종료 알림 —
-    // `PATCH /api/admin/community-promotion-orders/[id]` 와 같은 `runCommunityPromotionOrderAction`.
+    // 커뮤니티 상위노출 조치 단일 구현 `runCommunityPromotionOrderAction` (옛 도메인 PATCH route 는 재감사 v2 §7 에서 삭제).
     const gate = await requireCommunityAdmin("promotion");
     if (!gate.ok) return gate.response;
     const out = await runCommunityPromotionOrderAction(sb, req, {

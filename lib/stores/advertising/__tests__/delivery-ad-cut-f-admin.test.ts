@@ -2,7 +2,7 @@
  * CUT F — Admin Delivery Ads control-plane domain contracts (F1–F33 subset).
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   adminActionAllowed,
@@ -275,19 +275,9 @@ describe("CUT F Admin Delivery Ads", () => {
     ).toBe(false);
   });
 
-  it("F32 legacy Admin writers disabled (410)", () => {
-    const paid = readFileSync(
-      join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"),
-      "utf8"
-    );
-    const banner = readFileSync(
-      join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"),
-      "utf8"
-    );
-    expect(paid).toContain("legacy_writer_disabled");
-    expect(paid).toContain("status: 410");
-    expect(banner).toContain("legacy_writer_disabled");
-    expect(banner).toContain("status: 410");
+  it("F32 legacy Admin writers removed (410 만 돌려주던 route 삭제 · 재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"))).toBe(false);
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"))).toBe(false);
   });
 
   it("F33 organic ranking remains paid-independent (domain export)", () => {
@@ -299,7 +289,8 @@ describe("CUT F Admin Delivery Ads", () => {
   });
 
   it("canonical admin routes + transactional mutation authority", () => {
-    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");
+    // 어드민 재감사 v2 §7 (2026-12-04): 링크 상수는 이동 주소가 아니라 도착 화면
+    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/advertising/ads?domain=delivery");
     expect(DELIVERY_AD_LEGACY_ADMIN_ROUTES.disposition).toBe("canonical_redirect");
     expect(CUT_F_ADMIN_TRANSACTIONAL_MUTATION.authority).toBe("admin_delivery_ad_transition");
     expect(CUT_F_ADMIN_TRANSACTIONAL_MUTATION.sequentialCompensationForbidden).toBe(true);

@@ -21,7 +21,7 @@ import {
   LEGACY_DEAD_SURFACE_LOCKS,
   LEGACY_FINANCE_NO_NEW_WRITE,
   LEGACY_INQUIRY_STATE,
-  NO_NEW_WRITE_API_FILES,
+  REMOVED_LEGACY_WRITE_API_FILES,
   OPS_THREAD_STATE,
   PARTNER_AUTHORITY,
   PLACEMENT_SYSTEMS,
@@ -112,7 +112,7 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
     expect(SUPPORT_REFERENCE_TYPES).toContain("DELIVERY_AD_CAMPAIGN");
     expect(SUPPORT_REFERENCE_TYPES).toContain("FEED_AD_REQUEST");
     expect(SUPPORT_REFERENCE_TYPES as readonly string[]).not.toContain("FEED_AD");
-    expect(LEGACY_INQUIRY_STATE.writeApiStatus).toBe(410);
+    expect(LEGACY_INQUIRY_STATE.writeApi).toBe("REMOVED");
     expect(OPS_THREAD_STATE.mergeIntoSupportCases).toBe(false);
   });
 
@@ -130,7 +130,7 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
     expect(reset?.currentResult).toBe("FAIL");
   });
 
-  it("enforces redirect-only pages and NO_NEW_WRITE APIs", () => {
+  it("enforces redirect-only pages and removed legacy write APIs", () => {
     // 어드민 감사 9단계 L6: 문자열 그대로 넘기던 이동 화면은 next.config 이동 표(config/admin-legacy-redirects.json) 한 곳
     const legacy = JSON.parse(read("config/admin-legacy-redirects.json")) as Array<{ source: string }>;
     for (const rel of REDIRECT_ONLY_ADMIN_PAGES) {
@@ -142,8 +142,8 @@ describe("Admin Real Operation CUT A authority hard lock", () => {
       const body = read(rel);
       expect(/redirect\(|permanentRedirect\(/.test(body)).toBe(true);
     }
-    for (const rel of NO_NEW_WRITE_API_FILES) {
-      expect(read(rel)).toContain("410");
+    for (const rel of REMOVED_LEGACY_WRITE_API_FILES) {
+      expect(existsSync(path.join(ROOT, rel)), rel).toBe(false);
     }
     expect(LEGACY_DEAD_SURFACE_LOCKS.length).toBeGreaterThanOrEqual(10);
     expect(FORBIDDEN_NEW_ADMIN_SHELL_ROUTES).toContain("/admin/ads-v2");

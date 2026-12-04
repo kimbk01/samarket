@@ -136,6 +136,7 @@ import {
 import { subscribeAdminUserActivity } from "@/lib/admin/admin-user-activity";
 import type { AdminNotificationPreferenceStorageRow } from "@/lib/notifications/policy/notification-preference-storage-normalizer";
 import type { NormalizedNotificationPreferenceSnapshot } from "@/lib/notifications/policy/notification-preference-normalized-snapshot";
+import { adsConsoleLegacyEditTargetHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 type AwarenessToast = {
   kind:
@@ -590,7 +591,7 @@ export function AdminStorePointPendingProvider({ children }: { children: ReactNo
         kind: "feed_ad",
         requestId,
         label,
-        href: `/admin/feed-ad-requests/${encodeURIComponent(requestId)}`,
+        href: adsConsoleLegacyEditTargetHref("feed_member", requestId),
       });
 
       ingestAdminOpsSoundIfPrefAllowed({

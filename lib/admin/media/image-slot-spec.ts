@@ -14,14 +14,7 @@ import {
 } from "@/lib/os-launch/contract";
 import { LAUNCH_INTRO_IMAGE_MAX_BYTES, LAUNCH_INTRO_IMAGE_MAX_EDGE } from "@/lib/launch-intro/document";
 import { LAUNCH_INTRO_POOL_MIN_LONG_EDGE } from "@/lib/launch-intro/pool";
-import {
-  POPUP_ARTWORK_MIN_LONG_EDGE,
-  POPUP_ARTWORK_OUTPUT_MAX_EDGE,
-  POPUP_CARD_MIN_SOURCE,
-  POPUP_CARD_OUTPUT,
-  POPUP_SOURCE_MAX_MB,
-  POPUP_SOURCE_MAX_PIXELS,
-} from "@/lib/platform-popup/creative-size-spec";
+import { POPUP_ARTWORK_MIN_LONG_EDGE, POPUP_CARD_MIN_SOURCE, POPUP_CARD_OUTPUT, POPUP_SOURCE_MAX_MB, POPUP_SOURCE_MAX_PIXELS } from "@/lib/platform-popup/creative-size-spec";
 
 export type AdminImageMime = "image/png" | "image/jpeg" | "image/webp";
 
@@ -88,7 +81,6 @@ export function popupArtworkSlot(recommended: { width: number; height: number })
     transparency: "keep",
   };
 }
-export const POPUP_ARTWORK_OUTPUT_MAX = POPUP_ARTWORK_OUTPUT_MAX_EDGE;
 
 export type AdminImageMeta = {
   fileName: string;

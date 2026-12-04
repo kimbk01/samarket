@@ -29,7 +29,7 @@ import {
   adsRemainingPeriodLabel,
 } from "@/lib/admin/domain-control/ads-operator-cta";
 import { businessCcFinancialStatementHref } from "@/lib/admin-business/business-control-center-links";
-import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
+import { DELIVERY_AD_ADMIN_ROUTES, deliveryAdProductOf } from "@/lib/stores/advertising/delivery-ad-routes";
 import type { AdminDeliveryAdListItem } from "@/lib/stores/advertising/admin-delivery-ad-loader";
 import type { PlatformPopupAdminListItem } from "@/lib/platform-popup/admin-campaign-loader";
 import {
@@ -47,6 +47,7 @@ import { formatAdsPeriodRange, resolveBoostStoredPeriodBounds } from "@/lib/admi
 import { adsBoostOrderDeepLinkHref } from "@/lib/admin/ads-exposure/boost-order-deep-link";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
+import { adsConsoleLegacyEditTargetHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 /** 이 목록은 한국어 운영 화면 문구로 만든다(상태 문구는 원장 행 표시가 읽는다) — 카탈로그 한국어 값 */
 function K(key: MessageKey, vars?: Record<string, string | number>): string {
@@ -202,7 +203,7 @@ export function projectDeliveryCampaignToActionItem(c: AdminDeliveryAdListItem):
     expectedUpdatedAt: c.updatedAt ?? null,
     expectedLifecycle: c.lifecycleStatus ?? null,
     source: "admin_delivery_ad_campaign_list",
-    href: DELIVERY_AD_ADMIN_ROUTES.detail(id),
+    href: DELIVERY_AD_ADMIN_ROUTES.detail(id, deliveryAdProductOf(product)),
     statementHref: storeId ? businessCcFinancialStatementHref(storeId) : null,
     financeHref: adminDirect ? null : "/admin/finance#action-required",
     memberHref: ownerId ? memberHref(ownerId) : null,
@@ -215,7 +216,7 @@ export function projectDeliveryCampaignToActionItem(c: AdminDeliveryAdListItem):
     runtimeDisplayStatus: runtimeStatus,
     isRuntimeWinner: ops === "live",
     sourceKind: adminDirect ? "admin_direct" : "owner",
-    previewHref: `${DELIVERY_AD_ADMIN_ROUTES.detail(id)}?focus=preview`,
+    previewHref: DELIVERY_AD_ADMIN_ROUTES.detail(id, deliveryAdProductOf(product)),
   };
 }
 
@@ -241,7 +242,7 @@ export function projectDeliveryCampaignToExecutionRow(
     period: formatPeriod(c.startAt, c.endAt),
     remainingLabel: adsRemainingPeriodLabel(c.startAt, c.endAt, true) || null,
     currency: "CASH",
-    href: DELIVERY_AD_ADMIN_ROUTES.detail(id),
+    href: DELIVERY_AD_ADMIN_ROUTES.detail(id, deliveryAdProductOf(c.productKind)),
     statementHref: storeId ? businessCcFinancialStatementHref(storeId) : null,
     source: "admin_delivery_ad_campaign_list",
     conflictSeverity: "NONE",
@@ -411,7 +412,7 @@ export function projectFeedRequestToActionItem(r: FeedRequestRow): AdsActionItem
     ageHours: ageHours(at),
     at,
     source: "feed_ad_requests",
-    href: `/admin/feed-ad-requests/${encodeURIComponent(id)}`,
+    href: adsConsoleLegacyEditTargetHref("feed_member", id),
     statementHref: null,
     financeHref: "/admin/finance#point",
     memberHref: userId ? memberHref(userId) : null,
@@ -420,7 +421,7 @@ export function projectFeedRequestToActionItem(r: FeedRequestRow): AdsActionItem
     lifecycleStatusLabel: opsLabel(ops),
     operatingStatusLabel: opsLabel(ops),
     sourceKind: "member",
-    previewHref: `/admin/feed-ad-requests/${encodeURIComponent(id)}?focus=preview`,
+    previewHref: adsConsoleLegacyEditTargetHref("feed_member", id),
   };
 }
 
@@ -579,7 +580,7 @@ export function projectPopupRequestToActionItem(r: PopupRequestRow): AdsActionIt
     ageHours: ageHours(at),
     at,
     source: "platform_popup_owner_requests",
-    href: `/admin/platform-popup/requests/${encodeURIComponent(id)}`,
+    href: adsConsoleLegacyEditTargetHref("popup_owner", id),
     statementHref: storeId ? businessCcFinancialStatementHref(storeId) : null,
     financeHref: "/admin/finance#action-required",
     memberHref: ownerId ? memberHref(ownerId) : null,
@@ -783,23 +784,6 @@ export function projectPopupCampaignToExecutionRow(
     conflictLabelKo: "",
     conflictLabelEn: "",
   };
-}
-
-export function dedupeAdsActionItems(rows: AdsActionItem[]): AdsActionItem[] {
-  const seen = new Set<string>();
-  const out: AdsActionItem[] = [];
-  for (const row of rows) {
-    if (!row.id || seen.has(row.id)) continue;
-    seen.add(row.id);
-    out.push(row);
-  }
-  return out;
-}
-
-export function sortAdsActionItemsByAtDesc(rows: AdsActionItem[]): AdsActionItem[] {
-  return [...rows].sort(
-    (a, b) => new Date(b.at).getTime() - new Date(a.at).getTime()
-  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

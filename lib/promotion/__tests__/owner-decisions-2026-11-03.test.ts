@@ -4,7 +4,7 @@
  * DB (「DB 3건 진행」): O-10 환급 원장 문구 · O-6② 공통 화면 도메인 거름 · O-4 피드 배너 노출·클릭 기록
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
@@ -79,9 +79,9 @@ describe("O-3 상세 화면 「광고」", () => {
 });
 
 describe("O-5 · O-6① 어드민", () => {
-  it("O-5: 다른 광고 요약 API 는 읽기 전용", () => {
-    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면·바로가기 카드 부품 삭제 — 요약 API 의 읽기 전용만 본다
-    expect(read("app/api/admin/advertising/other-surfaces/route.ts")).not.toMatch(/\.(insert|update|delete|upsert)\(/);
+  it("O-5: 다른 광고 요약 API 는 부르는 화면이 없어 삭제됐다", () => {
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 인 요약 API 삭제 — 다시 생기면 호출처 계약 시험이 막는다
+    expect(existsSync(join(process.cwd(), "app/api/admin/advertising/other-surfaces/route.ts"))).toBe(false);
   });
   it("O-6①: 도메인 메뉴 광고 = 전체 광고 거른 링크 하나 (광고 어드민 통합 2026-12-01 · 설계 v3 §4)", () => {
     for (const key of ["delivery-store-promo-requests", "delivery-owner-popup-requests", "trade-member-banner-requests", "community-member-banner-requests", "community-boost-prices"]) {
@@ -108,7 +108,7 @@ describe("DB 3건 — O-10 · O-6② · O-4", () => {
     expect(sql).toContain("p_domain text DEFAULT NULL::text");
     expect(sql).toContain("TO service_role");
     expect(read("lib/admin/ads-control-plane/load-ads-control-plane.ts")).toContain("p_domain: domain,");
-    expect(read("app/api/admin/ads-control-plane/route.ts")).toContain('pick("domain", DOMAINS)');
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 인 ads-control-plane API 삭제 — 로더(서버 페이지)만 값을 넘긴다
     // 마무리 R1: 옛 광고 작업 화면 fetch(fetch-ads-control-plane)는 쓰는 화면이 없어 삭제
     // 어드민 감사 9단계 L4: 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
   });

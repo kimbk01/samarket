@@ -12,7 +12,7 @@
  *  3) 레지스트리 자산 DIBAY-SND-030/031 은 legacy_source 로 해당 admin_settings 키를 가리킨다(참조만).
  */
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ORDER_MATCH_CHAT_ALERT_SOUND_KEY } from "@/lib/stores/order-match-alert-sound";
 import { STORE_DELIVERY_ALERT_SOUND_KEY } from "@/lib/stores/store-delivery-alert-sound";
@@ -31,11 +31,10 @@ describe("W3 characterization (D2 BLOCKED — no behavior change)", () => {
     expect(STORE_DELIVERY_ALERT_SOUND_KEY).toBe("store_delivery_alert_sound");
   });
 
+  // 어드민 재감사 v2 §7 (2026-12-04): 옛 업로드 route 2개는 호출처 0 이라 삭제 — 다시 생기지 않는다
   for (const rel of LEGACY_UPLOAD_ROUTES) {
-    it(`${rel} writes admin_settings only (no SSOT table write)`, () => {
-      const src = read(rel);
-      expect(src).toMatch(/\.from\("admin_settings"\)\.upsert\(/);
-      expect(src).not.toMatch(/notification_sound_(events|mappings|assets)/);
+    it(`${rel} is removed (호출처 0)`, () => {
+      expect(existsSync(join(ROOT, rel))).toBe(false);
     });
   }
 
