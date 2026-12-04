@@ -94,6 +94,10 @@ describe("관찰 — 요청·응답 무변경", () => {
     expect(isObservedDibayRequest("/api/posts", undefined, ENV)).toBe(true);
     expect(isObservedDibayRequest("https://abc.supabase.co/rest/v1/posts", undefined, ENV)).toBe(true);
     expect(isObservedDibayRequest("/api/community-messenger/calls/abc", undefined, ENV)).toBe(false);
+    // 원래 오래 걸리는 번역 요청(운영 실측 18.1초)은 멈춤으로 보지 않는다 — 다른 글 API 는 그대로 관찰
+    expect(isObservedDibayRequest("/api/post-translations", { method: "POST" }, ENV)).toBe(false);
+    expect(isObservedDibayRequest("https://samarket.vercel.app/api/post-translations", undefined, { ...ENV, pageOrigin: "https://samarket.vercel.app" })).toBe(false);
+    expect(isObservedDibayRequest("/api/posts/abc", undefined, ENV)).toBe(true);
     expect(isObservedDibayRequest("/market", { headers: { rsc: "1" } }, ENV)).toBe(false);
     expect(isObservedDibayRequest("/api/x", { headers: { "next-router-prefetch": "1" } }, ENV)).toBe(false);
     expect(isObservedDibayRequest("https://example.com/api/x", undefined, ENV)).toBe(false);
