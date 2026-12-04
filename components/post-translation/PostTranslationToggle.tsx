@@ -102,7 +102,8 @@ export function PostTranslationToggle({
   let button: ReactNode = null;
   if (state === "loading") {
     button = (
-      <button type="button" disabled aria-busy="true" className={`${BTN_BASE} ${BTN_BUSY}`}>
+      // disabled 대신 aria-disabled — 누른 버튼의 초점이 사라지지 않게(화면낭독기·키보드). 클릭 처리 없음
+      <button type="button" aria-disabled="true" aria-busy="true" className={`${BTN_BASE} ${BTN_BUSY}`}>
         {face("loading")}
       </button>
     );
@@ -134,7 +135,8 @@ export function PostTranslationToggle({
       aria-live="polite"
     >
       {button}
-      {note ? <p className="max-w-[220px] text-right text-[11px] leading-snug text-sam-muted">{note}</p> : null}
+      {/* 문구는 버튼 너비 안에서 줄바꿈(w-0 min-w-full) — 긴 오류 문구가 옆 가격·주제 칸을 밀지 않게 */}
+      {note ? <p className="w-0 min-w-full text-right text-[11px] leading-snug text-sam-muted">{note}</p> : null}
     </div>
   );
 }

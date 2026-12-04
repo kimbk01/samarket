@@ -1551,7 +1551,7 @@ export function PostDetailView({
             <>
               {/* 「번역 보기」 시안 v3 (2026-12-04): 가격 줄 오른쪽 끝 — 가격이 없는 글도 같은 줄 오른쪽 */}
               <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 flex-1">
+              <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {isRealEstateSpec && rePriceSummary ? (
                 <p data-ui5-slot="price" className={TRADE_FB_DETAIL_PRICE}>
                   {rePriceSummary}

@@ -28,7 +28,7 @@ export function CommunityPostCategoryRow({ label, isQuestion, topBadge, isAd, tr
   if (!trailing) return <div className="mb-3 flex max-w-full items-center gap-1.5">{badges}</div>;
   return (
     <div className="mb-3 flex max-w-full items-start justify-between gap-2">
-      <div className="flex min-h-8 min-w-0 items-center gap-1.5">{badges}</div>
+      <div className="flex min-h-8 min-w-0 flex-1 items-center gap-1.5 overflow-hidden">{badges}</div>
       {trailing}
     </div>
   );

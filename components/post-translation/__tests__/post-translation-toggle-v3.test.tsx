@@ -46,7 +46,8 @@ describe("PostTranslationToggle v3", () => {
     expect(html).toContain("번역 중…");
     expect(html).toContain("sam-spinner--current");
     expect(html).toContain("text-sam-primary");
-    expect(html).toContain("disabled");
+    expect(html).toContain('aria-disabled="true"');
+    expect(html).not.toContain(" disabled");
     expect(html).not.toContain("active:scale");
     expect(html.match(/sam-spinner--current/g)?.length).toBe(1);
   });
@@ -56,6 +57,8 @@ describe("PostTranslationToggle v3", () => {
     expect(html).toContain("원문 보기");
     expect(html).toContain("bg-sam-surface");
     expect(html).toContain("영어에서 번역됨");
+    // 문구는 버튼 너비 안에서 줄바꿈 — 옆 칸을 밀지 않는다
+    expect(html).toContain("w-0 min-w-full");
   });
 
   it("실패 — 다시 시도할 수 있으면 녹색 「다시 시도」, 서비스 미설정이면 버튼 없이 이유만", () => {
