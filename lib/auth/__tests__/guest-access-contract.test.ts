@@ -72,7 +72,9 @@ describe("비회원 둘러보기 계약 — 앱 안 메뉴·탭이 로그인 화
     const src = code("components/moim/MoimTabHome.tsx");
     expect(src).toContain('requireAuthAction("moim_create"');
     expect(src).toMatch(/if \(!isMember\) \{\s*setInviteCount\(0\)/);
-    expect(src).toContain("mine !== null && isMember");
+    /** 내 콘텐츠 줄 = 회원 모양(회원 확인 또는 확인 중 + 로그인 쿠키)에만 — 손님 확정이면 없음 (남은 위험 설계 판 2 §2-G) */
+    expect(src).toContain('const memberShape = isMember || (membershipStatus === "checking" && !guestCookieHint);');
+    expect(src).toContain("{memberShape ? (");
     const api = code("app/api/moim/route.ts");
     expect(api).toContain("allowGuest: true");
     expect(api).toContain("const allRegions = !g.userId;");

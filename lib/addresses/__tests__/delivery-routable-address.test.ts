@@ -106,7 +106,8 @@ describe("CUT 5 DELIVERY_ROUTABLE", () => {
     );
     /** 배달 진입 = 배달 주소 흐름(`purpose=delivery`) */
     expect(gate).toContain("buildDeliveryAddressesHrefFromPath");
-    expect(gate).toContain("isDeliveryRoutableMasterAddress");
+    expect(gate).toContain("deliveryRoutableGateVerdictFromSnapshot");
+    expect(readFileSync(join(process.cwd(), "lib/delivery/delivery-routable-gate-verdict.ts"), "utf8")).toContain("isDeliveryRoutableMasterAddress");
     expect(gate).not.toContain("tryBrowserGeolocation");
     expect(gate).not.toContain("profiles.latitude");
   });

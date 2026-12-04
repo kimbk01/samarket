@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { CommunityMessengerHomeReturnConsume } from "@/components/community-messenger/CommunityMessengerHomeReturnConsume";
 import { MessengerPillarChatsSegment } from "@/components/community-messenger/MessengerPillarChatsSegment";
 import { MessengerWideRouteGate } from "@/components/community-messenger/MessengerWideRouteGate";
-import { CommunityMessengerHomeShellSkeleton } from "@/components/community-messenger/CommunityMessengerRouteSkeletons";
+import { PillarChatListPendingFold } from "@/components/community-messenger/MessengerHubPendingParts";
 
 /**
  * 메신저 「거래 채팅」 — 본문은 클라 `useSearchParams` 만 쓰고 서버에서 `searchParams` Promise 를 await 하지 않아
@@ -12,7 +12,7 @@ export default function TradeChatsPage() {
   return (
     <>
       <CommunityMessengerHomeReturnConsume />
-      <Suspense fallback={<CommunityMessengerHomeShellSkeleton />}>
+      <Suspense fallback={<PillarChatListPendingFold pillar="trade" />}>
         <MessengerWideRouteGate>
           <MessengerPillarChatsSegment pillar="trade" />
         </MessengerWideRouteGate>

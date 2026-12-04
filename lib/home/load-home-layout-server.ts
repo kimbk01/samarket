@@ -63,6 +63,15 @@ export function customerHomeLayout(config: HomeLayoutConfig): HomeLayoutConfig {
   return { ...c, banners: c.banners.filter((b) => !isHomeBannerDeleted(b)) };
 }
 
+/**
+ * 서버 캐시 읽기 — 읽기 실패는 던진다(기본값으로 바꾸지 않음). 허브 공개 설정 묶음이 쓴다:
+ * 실패 = 「모름(null)」 → 앱은 지난 운영 구성을 유지하고, `source:"default"` 는 저장값이 정말 없을 때만 온다(재감사 2회차).
+ */
+export async function loadHomeLayoutServerCachedStrict(): Promise<HomeLayoutServerPayload> {
+  const p = await loadHomeLayoutCachedInternal();
+  return { source: p.source, config: customerHomeLayout(p.config), revision: p.revision };
+}
+
 /** 앱 홈 — 서버 캐시(어드민 저장 시 태그 즉시 만료). 읽기 실패는 캐시하지 않고 이번 요청만 기본값 */
 export async function loadHomeLayoutServerCached(): Promise<HomeLayoutServerPayload> {
   try {

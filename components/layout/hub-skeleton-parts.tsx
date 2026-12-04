@@ -1,6 +1,3 @@
-import { DibaySecondaryTabRowSkeleton } from "@/components/ui/DibaySecondaryTabRowSkeleton";
-import { TRADE_FEED_LIST_WRAP_CLASS } from "@/lib/philife/philife-flat-ui-classes";
-import { TRADE_CARD_ROWS_CLASS, TRADE_FEED_THUMB_BOX_CLASS } from "@/lib/posts/trade-feed-layout-classes";
 import {
   DELIVERY_AD_BANNER_CONTENT_MAX_CLASS,
   deliveryAdBannerAspectStyle,
@@ -26,83 +23,6 @@ export function HubSkeletonRow({ avatar = false, thumb = false }: { avatar?: boo
       </div>
       {thumb ? <div className={`h-16 w-16 shrink-0 ${HUB_SKELETON_BLOCK}`} /> : null}
     </div>
-  );
-}
-
-/**
- * 채팅 목록 줄 — 실제 줄과 같은 크기.
- * - 일반 대화: 줄 72px · 사진 48px 원 (`app/messenger-presentation.css` 기본 행)
- * - 거래 채팅(`trade`) 84px · 주문 채팅(`delivery`) 72px · 네모 사진
- */
-export function ChatListPendingRows({
-  count = 7,
-  variant = "avatar",
-}: {
-  count?: number;
-  variant?: "avatar" | "trade" | "delivery";
-}) {
-  const square = variant !== "avatar";
-  const rowH = variant === "trade" ? "h-[84px]" : "h-[72px]";
-  return (
-    <div className="flex flex-col" data-chat-list-pending-rows={square ? "square" : "avatar"}>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className={`flex ${rowH} items-center gap-3 bg-sam-surface px-4`}>
-          <div className={`h-12 w-12 shrink-0 bg-sam-surface-muted ${square ? "rounded-ui-rect" : "rounded-full"}`} />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className={`h-4 w-2/3 ${HUB_SKELETON_BLOCK}`} />
-            <div className={`h-3 w-5/6 ${HUB_SKELETON_BLOCK}`} />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * telRING 첫 화면 머리 — 실제와 같은 44px 밑줄 탭 줄(대화·친구·통화 / 전체·거래·주문).
- * 예전 뼈대는 56px 칩 줄 1개, 화면 대기는 탭 줄 없음이라 목록이 오며 줄이 위아래로 움직였다 (재감사 2026-12-04).
- * `hideBelowSplit` — 휴대폰(768px 미만) 보관함처럼 태블릿에서만 탭 줄이 있는 화면(CSS 만).
- */
-export function ChatHubTabRowsPlaceholder({ rows, hideBelowSplit = false }: { rows: 0 | 1 | 2; hideBelowSplit?: boolean }) {
-  if (rows === 0) return null;
-  return (
-    <div className={hideBelowSplit ? "hidden min-[768px]:block" : undefined} data-chat-hub-tab-rows-placeholder={rows}>
-      <DibaySecondaryTabRowSkeleton bordered />
-      {rows === 2 ? <DibaySecondaryTabRowSkeleton bordered /> : null}
-    </div>
-  );
-}
-
-/** 친구 탭 찾기 줄 자리 — 실제: 탭 줄과 간격 8 · 입력칸 38 · 아래 6 (`MessengerHomeMainSections`·`MessengerHomeInlineFriendSearch`) */
-export function ChatFriendSearchRowPlaceholder() {
-  return (
-    <div
-      className="box-border pb-1.5 pl-[max(1rem,var(--safe-left))] pr-[max(1rem,var(--safe-right))] pt-2"
-      data-cm-pending-friend-search
-    >
-      <div className="h-[38px] w-full bg-sam-surface-muted" />
-    </div>
-  );
-}
-
-/**
- * 마켓(`/market`) 사진 격자 — 실제 목록과 같은 틀(`TRADE_FEED_LIST_WRAP_CLASS`·카드 3줄 규격).
- * 하단 탭 뼈대와 `HomeProductList` 대기가 함께 쓴다(예전: 격자 뼈대 → 흰 스피너 → 카드).
- */
-export function MarketListPendingGrid({ marker = "1" }: { marker?: string }) {
-  return (
-    <ul className={TRADE_FEED_LIST_WRAP_CLASS} data-bottom-nav-hub-skeleton-market={marker} aria-hidden>
-      {Array.from({ length: 6 }, (_, i) => (
-        <li key={i}>
-          <div className={TRADE_FEED_THUMB_BOX_CLASS} />
-          <div className={TRADE_CARD_ROWS_CLASS}>
-            <div className={`h-4 w-1/2 ${HUB_SKELETON_BLOCK}`} />
-            <div className={`h-3.5 w-5/6 ${HUB_SKELETON_BLOCK}`} />
-            <div className={`h-3 w-2/5 ${HUB_SKELETON_BLOCK}`} />
-          </div>
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -168,57 +88,56 @@ export function StoresHomeHeroPlaceholder({ measure = true }: { measure?: boolea
   );
 }
 
-/** 매장 목록 자리 — 첫 화면 높이(`min-h-[min(48vh,420px)]`)를 지키는 정지 매장 카드 줄 */
+/**
+ * 매장 목록 자리 — 첫 화면 높이(`min-h-[min(48vh,420px)]`)를 지키는 정지 매장 카드 줄.
+ * 맨 위 선반 제목 줄 자리 — 실제 첫 선반은 늘 제목 줄(`StoresHomeSectionShell`: 16px × 1.4 = 22.4px)과 그 아래 10px(`space-y-2.5`)
+ * 뒤에 카드가 온다. 자리가 없으면 목록이 오며 카드가 32.4px 내려갔다 (결함 D5 · 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md`).
+ */
 export function StoresHomeFeedCardsPlaceholder() {
   return (
     <div
-      className="flex min-h-[min(48vh,420px)] flex-col gap-3"
+      className="flex min-h-[min(48vh,420px)] flex-col"
       aria-busy="true"
       data-stores-home-feed-pending-blank="true"
     >
-      {Array.from({ length: 4 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3">
-          <div className={`h-[72px] w-[72px] shrink-0 ${HUB_SKELETON_BLOCK}`} />
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className={`h-4 w-1/2 ${HUB_SKELETON_BLOCK}`} />
-            <div className={`h-3 w-3/4 ${HUB_SKELETON_BLOCK}`} />
-            <div className={`h-3 w-1/3 ${HUB_SKELETON_BLOCK}`} />
-          </div>
+      <div className="space-y-2.5">
+        <div
+          className="flex h-[calc(var(--delivery-fs-section-title)*var(--delivery-lh-section-title))] items-center"
+          data-stores-home-feed-pending-title=""
+        >
+          <div className={`h-4 w-28 ${HUB_SKELETON_BLOCK}`} />
         </div>
-      ))}
+        <div className="flex flex-col gap-3">
+          {Array.from({ length: 4 }, (_, i) => (
+            <div key={i} className="flex items-center gap-3">
+              <div className={`h-[72px] w-[72px] shrink-0 ${HUB_SKELETON_BLOCK}`} />
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                <div className={`h-4 w-1/2 ${HUB_SKELETON_BLOCK}`} />
+                <div className={`h-3 w-3/4 ${HUB_SKELETON_BLOCK}`} />
+                <div className={`h-3 w-1/3 ${HUB_SKELETON_BLOCK}`} />
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
 
 /**
- * 매장 모집 중 첫 화면 자리 — 화면 위 큰 모집 배너(배경 `bg-sam-primary`) 자리.
- * 실제 배너는 화면 높이에 맞춰 JS 로 크기를 정하므로(`useFitViewportImageHeight`) 같은 크기는 아니다 — 같은 색 큰 칸으로 잡는다.
- */
-export function StoresHomeRecruitingHeroPlaceholder() {
-  return (
-    <div className={`${STORES_HOME_CONTENT_COLUMN_CLASS} px-[var(--delivery-page-x)] pt-2`} aria-hidden data-stores-home-recruiting-placeholder>
-      <div className="min-h-[min(58dvh,480px)] w-full rounded-ui-rect bg-sam-primary" />
-    </div>
-  );
-}
-
-/**
- * DIPICK 하단 탭 뼈대 — 실제 첫 화면 순서·간격(`StoresHomeHub` 와 같은 열·`STORES_HOME_STACK`).
- * - 정식 운영: 업종판 → 히어로 배너(이 기기가 마지막으로 받은 배너가 0개면 없음) → 매장 카드 (검색창은 머리글이 그린다)
- * - 매장 모집 중(이 기기가 마지막으로 받은 배달 오픈 상태): 큰 모집 배너가 화면 위를 차지한다
+ * DIPICK 정식 운영 첫 화면 자리 — 실제 첫 화면 순서·간격(`StoresHomeHub` 와 같은 열·`STORES_HOME_STACK`):
+ * 업종판 → 히어로 배너(이 기기가 마지막으로 받은 배너가 0개면 없음) → 매장 카드 (검색창은 머리글이 그린다).
+ * 매장 모집 중·비회원·배달 지역 아님 모양은 `StoresHubFirstFold` 가 고른다(이 파일은 서버에서도 그리는 정지 그림만).
  */
 export function StoresHomeFirstFoldPlaceholder({
-  recruiting,
   boardHeightPx = null,
   showHero = true,
   measure = true,
 }: {
-  recruiting: boolean;
   boardHeightPx?: number | null;
   showHero?: boolean;
   measure?: boolean;
 }) {
-  if (recruiting) return <StoresHomeRecruitingHeroPlaceholder />;
   return (
     <>
       <StoresHomeBoardPlaceholder heightPx={boardHeightPx} measure={measure} />

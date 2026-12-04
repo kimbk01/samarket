@@ -84,7 +84,7 @@ describe("startup metrics App Ready", () => {
       "utf8"
     );
     /** 허브 첫 화면은 하단 탭과 같은 정적 허브 뼈대(설계 app-resume-nav-flicker 2-1 — 빈 화면 깜박임 제거). 피드 뼈대 아님 */
-    expect(segmentPending).toContain("<BottomNavHubSkeleton hub={hub} targetPath={pathname} />");
+    expect(segmentPending).toContain("<BottomNavHubSkeleton hub={hub} targetPath={bottomNavTargetHrefForPath(pathname)} />");
     /** 피드 스켈레톤 단일 소유자 = 피드 페이지(CommunityFeed) */
     expect(feed).toContain("loading && postsForList.length === 0 && !err ? (");
     expect(feed).toContain("<CommunityFeedSkeleton rows={5} />");

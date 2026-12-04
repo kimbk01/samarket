@@ -47,6 +47,8 @@ import {
 
   invalidateMeNotificationSettingsGetFlight,
 
+  peekMeNotificationSettingsSnapshotCached,
+
 } from "@/lib/me/fetch-me-notification-settings-client";
 
 import {
@@ -185,6 +187,15 @@ type Row = {
 };
 
 
+
+const noopSoundSubscribe = () => () => {};
+/** 기기에 이미 있는 알림 설정의 소리 값(요청 없음) — 없으면 null. 원시값이라 매 렌더 같은 값이면 다시 그리지 않는다 */
+const peekCachedSoundOn = (): boolean | null => {
+  const snap = peekMeNotificationSettingsSnapshotCached();
+  if (!snap?.ok || !snap.settings) return null;
+  return snap.settings.sound_enabled !== false;
+};
+const serverCachedSoundOn = (): boolean | null => null;
 
 function BellGlyph({ muted }: { muted?: boolean }) {
 
@@ -370,9 +381,20 @@ export function PhilifeHeaderNotificationInbox({
   /** S3: 다른 매장 안 읽음 — 종 창을 열 때 1번(내 매장마다 숫자 · 누르면 그 매장 알림함). */
   const [otherStoresUnread, setOtherStoresUnread] = useState<Array<{ store_id: string; store_name: string; unread: number }>>([]);
 
-  const [soundOn, setSoundOn] = useState(true);
+  /**
+   * 소리 끔 그림 첫 값 = 기기 캐시(sessionStorage·메모리)의 설정 — 서버·hydration 은 null(그림 없음).
+   * 설정 받기 작업은 20초 안 같은 id 면 건너뛰어진다(`startup-api-scheduler`) → 다시 붙은 종은 `loadSound` 를 못 불러
+   * 소리 끔 그림이 빠졌다(남은 위험 설계 판 2 §2-A-4·§7-3-11). 모든 허브 종이 같은 부품이라 여기서 고친다. 요청 추가 없음.
+   */
+  const cachedSoundOn = useSyncExternalStore(noopSoundSubscribe, peekCachedSoundOn, serverCachedSoundOn);
 
-  const [soundLoaded, setSoundLoaded] = useState(false);
+  const [loadedSoundOn, setSoundOn] = useState<boolean | null>(null);
+
+  const [soundLoadedByFetch, setSoundLoaded] = useState(false);
+
+  const soundOn = loadedSoundOn ?? cachedSoundOn ?? true;
+
+  const soundLoaded = soundLoadedByFetch || cachedSoundOn != null;
 
   const ownerTabRows = useMemo(() => {
     if (!ownerInboxStoreId || ownerTab === "all") return rows;

@@ -18,6 +18,10 @@ import {
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { SearchHighlightText } from "@/components/search/global/SearchHighlightText";
 import { Sam } from "@/lib/ui/sam-component-classes";
+import {
+  COMMUNITY_FEED_LIST_MID_ROW_MIN_H_CLASS,
+  COMMUNITY_FEED_LIST_THUMB_BOX_CLASS,
+} from "@/components/community/feed-list-geometry";
 
 export type FeedListCardViewModel = {
   href: string;
@@ -205,19 +209,7 @@ function ListMetaCompact({
   );
 }
 
-/**
- * 커뮤니티 `ListThumb` · 거래 `PostCard` 공통 — 카테고리·주제와 무관 단일 규격.
- * 반응형: 72px → sm 80px (`h-20`) → md 88px 정사각형.
- */
-export const COMMUNITY_FEED_LIST_THUMB_BOX_CLASS =
-  "relative h-[72px] w-[72px] shrink-0 self-start overflow-hidden rounded-2xl sm:h-20 sm:w-20 md:h-[88px] md:w-[88px]";
-
-/**
- * v4 (Owner 2026-11-16 「라운지 게시물 썸네일이 있든 없든 카드의 높이가 동일해야」) — 카드 가운데 줄(제목·요약 | 썸네일)의
- * 최소 높이 = 썸네일 크기(위 상자와 같은 72 → sm 80 → md 88). 제목 1줄 + 요약 최대 2줄(62)은 썸네일보다 낮으므로
- * 썸네일이 없어도 같은 높이가 되고, 작성자·좋아요 줄은 늘 그 아래 같은 자리.
- */
-export const COMMUNITY_FEED_LIST_MID_ROW_MIN_H_CLASS = "min-h-[72px] sm:min-h-20 md:min-h-[88px]";
+export { COMMUNITY_FEED_LIST_THUMB_BOX_CLASS, COMMUNITY_FEED_LIST_MID_ROW_MIN_H_CLASS };
 
 /** 리스트: 72~88px 정사각형 고정(세로형 원본도 object-cover, 메타행과 겹침 방지) */
 function ListThumb({

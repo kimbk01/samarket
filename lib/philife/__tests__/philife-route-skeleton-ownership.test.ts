@@ -64,7 +64,7 @@ describe("philife route skeleton ownership", () => {
 
   it("hub /philife pending = same feed skeleton as bottom nav (not a second shape)", () => {
     const src = readFileSync(join(ROOT, "components", "layout", "MainSegmentPendingLoading.tsx"), "utf8");
-    expect(src).toContain("<BottomNavHubSkeleton hub={hub} targetPath={pathname} />");
+    expect(src).toContain("<BottomNavHubSkeleton hub={hub} targetPath={bottomNavTargetHrefForPath(pathname)} />");
     expect(readFileSync(join(ROOT, "components", "community", "CommunityFeedSkeleton.tsx"), "utf8")).not.toContain(
       "animate-pulse"
     );

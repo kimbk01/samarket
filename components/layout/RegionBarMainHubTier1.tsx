@@ -1,5 +1,6 @@
 "use client";
 
+import { CommunityMessengerHeaderActions } from "@/components/community-messenger/CommunityMessengerHeaderActions";
 import { type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
@@ -20,7 +21,9 @@ import {
   type MainTabKeepAliveHubId,
 } from "@/lib/layout/resolve-main-surface";
 import { isTradeFloatingMenuSurface } from "@/lib/layout/mobile-top-tier1-rules";
-import { useMainTier1ExtrasOptional } from "@/contexts/MainTier1ExtrasContext";
+import { useMainTier1ExtrasOptional, type MainTier1ChatActions } from "@/contexts/MainTier1ExtrasContext";
+import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
+import { useClientMembershipState } from "@/hooks/use-client-membership-state";
 import { SAM_TIER1_HEADER_ACTION_BTN_CLASS } from "@/lib/ui/tier1-header-icon";
 import { useInlineWriteSheetNavigationGuard } from "@/lib/navigation/use-inline-write-sheet-navigation-guard";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
@@ -53,7 +56,7 @@ function resolveMainHubId(pathNoQuery: string): MainHubTier1Id | null {
   return null;
 }
 
-function defaultRightSlot(hub: MainHubTier1Id): ReactNode {
+function defaultRightSlot(hub: MainHubTier1Id, chatActions: MainTier1ChatActions | null): ReactNode {
   if (hub === "moim") {
     return <MoimHeaderRightActions />;
   }
@@ -66,8 +69,22 @@ function defaultRightSlot(hub: MainHubTier1Id): ReactNode {
   if (hub === "mypage") {
     return <MyMypageHeaderActions />;
   }
-  /** chat — shell effects supply `rightSlot`; empty until mounted */
-  return null;
+  return <ChatHeaderRightActions chatActions={chatActions} />;
+}
+
+/**
+ * telRING 1단 오른쪽 — 머리글이 종을 직접 갖는다(남은 위험 설계 판 2 §2-A).
+ * - 회원 모양: 늘 같은 부품·같은 자리. 목록이 동작(`tier1.chatActions`)을 등록하기 전(누른 프레임·목록 대기)은 같은 칸의 그림,
+ *   등록 뒤는 버튼 — 종은 다시 붙지 않는다(감사 T7 자리 유지).
+ * - 손님 모양(로그인 쿠키 없음): 모든 단계에서 아이콘 없음 — PR 이전 최종 손님 화면과 같다(§7-2-6, 누를 수 없는 아이콘이 남던 결함).
+ *   확인이 끝나면 확인 결과를 따른다(쿠키 만료 손님 = 아이콘 없음 · 회원 = 아이콘) — 최종 화면과 같게.
+ */
+function ChatHeaderRightActions({ chatActions }: { chatActions: MainTier1ChatActions | null }) {
+  const guestHint = useLoginCookieGuestHint();
+  const membership = useClientMembershipState("telring-tier1-header");
+  const guest = membership.status === "checking" ? guestHint : membership.status === "guest";
+  if (guest) return null;
+  return <CommunityMessengerHeaderActions actions={chatActions} />;
 }
 
 /** 대표 헤더 제목 강조 대상 (시안 1) — MY 제외 */
@@ -94,7 +111,9 @@ function hubTitleKey(hub: MainHubTier1Id) {
 export function RegionBarMainHubTier1({ pathNoQuery }: { pathNoQuery: string }) {
   const { t } = useI18n();
   const hub = resolveMainHubId(pathNoQuery);
-  const extrasRight = useMainTier1ExtrasOptional()?.extras?.tier1?.rightSlot;
+  const extrasTier1 = useMainTier1ExtrasOptional()?.extras?.tier1;
+  const extrasRight = extrasTier1?.rightSlot;
+  const chatActions = extrasTier1?.chatActions ?? null;
 
   if (hub == null) {
     return null;
@@ -128,7 +147,8 @@ export function RegionBarMainHubTier1({ pathNoQuery }: { pathNoQuery: string }) 
   ) : (
     baseTitle
   );
-  const rightSlot = extrasRight ?? defaultRightSlot(hub);
+  /** telRING 은 노드 등록을 쓰지 않는다 — 종 자리 고정(§2-A). 다른 허브는 그대로 */
+  const rightSlot = hub === "chat" ? defaultRightSlot(hub, chatActions) : (extrasRight ?? defaultRightSlot(hub, null));
 
   return (
     /** 다섯 허브 모두 왼쪽 빈칸 없음 — 제목 시작선 통일 (헤더 SSOT 1단계, Owner 2026-11-13) */

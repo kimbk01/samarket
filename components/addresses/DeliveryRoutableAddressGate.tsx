@@ -3,14 +3,27 @@
 import { DibayPendingSpinner } from "@/components/ui/DibaySpinner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { SAMARKET_ADDRESSES_UPDATED_EVENT } from "@/components/addresses/MandatoryAddressGate";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
-import { isDeliveryRoutableMasterAddress } from "@/lib/addresses/delivery-routable-address";
-import { fetchAddressDefaultsSnapshot } from "@/lib/addresses/fetch-address-defaults-client";
+import { StoresHubFirstFold } from "@/components/stores/home/hub/StoresHubFirstFold";
+import { peekAppBootProfile } from "@/lib/app-boot/app-boot-store";
+import { getCurrentUser } from "@/lib/auth/get-current-user";
+import {
+  fetchAddressDefaultsSnapshot,
+  peekAddressDefaultsSnapshotAnyAge,
+  peekFreshAddressDefaultsSnapshot,
+  subscribeAddressDefaultsSnapshot,
+} from "@/lib/addresses/fetch-address-defaults-client";
 import { buildDeliveryAddressesHrefFromPath } from "@/lib/addresses/mypage-addresses-return-to";
-import { pickAddressRowForDeliveryRouting } from "@/lib/addresses/pick-address-row-for-delivery-routing";
-import type { UserAddressDefaultsDTO } from "@/lib/addresses/user-address-types";
+import {
+  clearDeliveryRoutableGateVerdict,
+  deliveryRoutableGateVerdictFromSnapshot,
+  peekDeliveryRoutableGateVerdict,
+  resetDeliveryRoutableGateVerdictForTests,
+  writeDeliveryRoutableGateVerdict,
+  type DeliveryRoutableGateVerdict,
+} from "@/lib/delivery/delivery-routable-gate-verdict";
 import { MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS } from "@/lib/layout/main-bottom-nav-hub-clearance";
 import { STORES_DELIVERY_CONTENT_INNER_CLASS } from "@/lib/stores/stores-home-ui";
 import { Sam } from "@/lib/ui/css-vars";
@@ -29,34 +42,63 @@ function isDeliveryConsumerPath(pathname: string): boolean {
   return true;
 }
 
-type GatePhase = "checking" | "pass" | "repair";
+/** DIPICK 첫 화면(`/stores`) — 하위 화면(업종·매장·장바구니)은 제외 */
+function isStoresHomeHubPath(pathname: string): boolean {
+  const p = (pathname.split("?")[0] ?? "").replace(/\/+$/, "");
+  return p === "/stores";
+}
+
+type GatePhase = "checking" | DeliveryRoutableGateVerdict;
+
+/** 지금 보는 회원 id — 첫 그림 때 동기로 읽히는 캐시만(없으면 null = 계정 무관 마지막 판정) */
+function peekViewerUid(): string | null {
+  return peekAppBootProfile()?.id ?? getCurrentUser()?.id ?? null;
+}
 
 /**
- * 재감사 F3 (2026-10-30) — 마지막 판정을 세션 동안 기억.
- * 배달 화면을 옮길 때마다 이 게이트가 다시 마운트되며 「checking」으로 시작해 주소 확인(~0.5초)
- * 동안 화면 전체를 「불러오는 중…」으로 가렸다 (홈→업종·목록→매장·매장→메뉴 모두).
- * 이제 처음 한 번만 기다리고, 이후에는 마지막 판정으로 바로 그린 뒤 뒤에서 다시 확인한다.
- * 주소 변경 이벤트(`SAMARKET_ADDRESSES_UPDATED_EVENT`) 때도 다시 판정한다.
+ * 첫 판정 — 그리기 전에 동기로 정한다 (결함 D1 · 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` §4-2-1).
+ * 이번 실행의 주소 스냅샷(헤더와 같은 캐시) → 이번 문서 기억 → 복귀 새로고침 뒤 `sessionStorage` 순.
+ * 예전(재감사 F3 2026-10-30)에는 모듈 변수만 있어 새로고침 뒤 첫 진입이 늘 「확인 중」 빈 상자였다.
+ * 서버 그림·하이드레이션 첫 그림은 「확인 중」(같은 HTML) — `/stores` 첫 화면은 그때도 DIPICK 첫 화면 자리를 그린다.
+ * 「보정」 안내는 확인된 값(신선한 스냅샷·이번 화면 효과 판정)일 때만 — 낡은 「보정」은 확인 중으로 두고 효과가 다시 판정한다.
  */
-let lastGatePhase: Exclude<GatePhase, "checking"> | null = null;
+function peekInitialPhase(): DeliveryRoutableGateVerdict | null {
+  /** 낡은 출처(만료 스냅샷·문서 기억·sessionStorage)의 「보정」은 null(확인 중) — 남은 위험 설계 판 2 §2-F */
+  const fresh = peekFreshAddressDefaultsSnapshot();
+  return peekDeliveryRoutableGateVerdict({
+    snapshot: fresh ?? peekAddressDefaultsSnapshotAnyAge(),
+    snapshotFresh: fresh != null,
+    uid: peekViewerUid(),
+  });
+}
+const peekServerPhase = (): DeliveryRoutableGateVerdict | null => null;
 
 /** @internal vitest */
 export function resetDeliveryRoutableAddressGateCacheForTests(): void {
-  lastGatePhase = null;
+  resetDeliveryRoutableGateVerdictForTests();
 }
 
 export function DeliveryRoutableAddressGate({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const { t } = useI18n();
-  const [phase, setPhaseState] = useState<GatePhase>(() => lastGatePhase ?? "checking");
-  const setPhase = useCallback((next: Exclude<GatePhase, "checking">) => {
-    lastGatePhase = next;
-    setPhaseState(next);
+  const peeked = useSyncExternalStore(subscribeAddressDefaultsSnapshot, peekInitialPhase, peekServerPhase);
+  /** 이번 화면에서 효과가 확인한 판정 — 있으면 첫 판정보다 우선 */
+  const [checked, setChecked] = useState<DeliveryRoutableGateVerdict | null>(null);
+  const phase: GatePhase = checked ?? peeked ?? "checking";
+  const phaseRef = useRef<GatePhase>(phase);
+  useLayoutEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+
+  const setPhase = useCallback((next: DeliveryRoutableGateVerdict) => {
+    writeDeliveryRoutableGateVerdict(peekViewerUid(), next);
+    setChecked(next);
   }, []);
 
   const runCheck = useCallback(async () => {
     if (!isDeliveryConsumerPath(pathname)) {
-      setPhase("pass");
+      /** 사장님 화면 등 문지기 대상 밖 — 저장하지 않는다(배달 화면 판정을 덮지 않게) */
+      setChecked("pass");
       return;
     }
     try {
@@ -64,30 +106,7 @@ export function DeliveryRoutableAddressGate({ children }: { children: ReactNode 
         caller: "delivery_routable_gate",
         reason: "delivery_routable",
       });
-      if (snapshot == null) {
-        setPhase("pass");
-        return;
-      }
-      if (snapshot.status === 401) {
-        setPhase("pass");
-        return;
-      }
-      if (!snapshot.ok || snapshot.defaults == null) {
-        /** Incomplete load — do not invent GPS; leave MandatoryAddressGate / browse fail-closed. */
-        setPhase("pass");
-        return;
-      }
-      const row = pickAddressRowForDeliveryRouting(snapshot.defaults as UserAddressDefaultsDTO);
-      if (!row?.id) {
-        /** No master — ADDRESS_COMPLETE / MandatoryAddressGate owns this. */
-        setPhase("pass");
-        return;
-      }
-      if (isDeliveryRoutableMasterAddress(row)) {
-        setPhase("pass");
-        return;
-      }
-      setPhase("repair");
+      setPhase(deliveryRoutableGateVerdictFromSnapshot(snapshot));
     } catch {
       setPhase("pass");
     }
@@ -100,6 +119,10 @@ export function DeliveryRoutableAddressGate({ children }: { children: ReactNode 
       if (cancelled) return;
     })();
     const onRefresh = () => {
+      /** 주소가 바뀌었다 — 보이는 판정은 유지한 채 저장값만 지우고 다시 판정 */
+      const shown = phaseRef.current;
+      if (shown !== "checking") setChecked(shown);
+      clearDeliveryRoutableGateVerdict();
       void runCheck();
     };
     window.addEventListener(SAMARKET_ADDRESSES_UPDATED_EVENT, onRefresh);
@@ -114,6 +137,11 @@ export function DeliveryRoutableAddressGate({ children }: { children: ReactNode 
   }
 
   if (phase === "checking") {
+    /**
+     * DIPICK 첫 화면(`/stores`)은 빈 상자 대신 하단 탭 뼈대·`loading.tsx`·화면 대기와 **같은** 첫 화면 자리 부품.
+     * 그 밖의 배달 하위 화면은 예전 그대로(빈 자리 + 450ms 뒤 스피너).
+     */
+    if (isStoresHomeHubPath(pathname)) return <StoresHubFirstFold />;
     return (
       <div className={`min-h-[40vh] ${MAIN_BOTTOM_NAV_BODY_CLEARANCE_CLASS}`}>
         <div className={`${STORES_DELIVERY_CONTENT_INNER_CLASS} pt-8`}>

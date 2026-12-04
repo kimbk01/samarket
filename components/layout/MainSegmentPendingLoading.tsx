@@ -7,6 +7,7 @@ import { isCallSurfaceTransitionPath } from "@/components/route-transition/call-
 import { isMainTabKeepAliveHubPath } from "@/lib/layout/resolve-main-surface";
 import { resolveHubRetentionId } from "@/lib/layout/hub-retention-state";
 import { BottomNavHubSkeleton } from "@/components/layout/BottomNavHubSkeleton";
+import { bottomNavTargetHrefForPath } from "@/lib/main-menu/bottom-nav-controller";
 import {
   peekTradeMarketProductComposition,
   subscribeTradeMarketProductComposition,
@@ -40,7 +41,7 @@ export function MainSegmentPendingLoading({
   );
   if (isMainTabKeepAliveHubPath(pathname)) {
     const hub = resolveHubRetentionId(pathname);
-    return hub ? <BottomNavHubSkeleton hub={hub} targetPath={pathname} /> : null;
+    return hub ? <BottomNavHubSkeleton hub={hub} targetPath={bottomNavTargetHrefForPath(pathname)} /> : null;
   }
   if (isCallSurfaceTransitionPath(pathname)) return null;
   if (compositionArmed) return null;

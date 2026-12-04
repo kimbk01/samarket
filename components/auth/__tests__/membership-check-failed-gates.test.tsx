@@ -29,6 +29,9 @@ vi.mock("@/components/i18n/AppLanguageProvider", async () => {
   });
 });
 
+vi.mock("@/lib/mypage/use-mypage-guest-shape", () => ({
+  useMypageGuestShape: () => membershipState.current.status === "guest",
+}));
 vi.mock("@/lib/runtime/samarket-runtime-debug", () => ({ samarketRuntimeDebugEnabled: () => false }));
 vi.mock("@/components/auth/GuestLoginRequiredPanel", () => ({
   GuestLoginRequiredPanel: () => <div data-testid="guest-panel" />,
@@ -128,10 +131,11 @@ describe("membership check failed — gates show error + retry instead of infini
     act(() => button!.click());
   }
 
-  it("messenger home: checking → loading text (unchanged)", () => {
+  it("messenger home: checking + no login cookie → guest card placeholder (no spinner, 감사 T10 2026-12-05)", () => {
     pathname.current = "/community-messenger";
     render(<CommunityMessengerGuestGate><div data-testid="child" /></CommunityMessengerGuestGate>);
-    expect(container.querySelector("[data-cm-guest-gate-spinner]")).not.toBeNull();
+    expect(container.querySelector("[data-cm-guest-intro-placeholder]")).not.toBeNull();
+    expect(container.querySelector("[data-cm-guest-gate-spinner]")).toBeNull();
     expect(container.querySelector("[data-testid=membership-check-failed]")).toBeNull();
   });
 

@@ -400,6 +400,19 @@ export function checkBottomNavWatchdog(expectedId?: number): void {
   if (!expired) documentNavigate(href);
 }
 
+/** 마지막으로 시작한 하단 탭 이동의 목표(경로 + 검색) — 그 경로에 머무는 동안만 남고, 다른 경로로 가면 지운다 */
+let lastBegunTarget: { path: string; href: string } | null = null;
+
+/**
+ * `loading.tsx` 단계 뼈대가 검색값을 알도록 — 지금 경로가 마지막 하단 탭 목표 경로와 같으면 그 주소(경로 + 검색), 아니면 경로만.
+ * `loading.tsx` 는 `useSearchParams` 를 쓰지 않는다(정적 화면이 클라이언트 그림으로 바뀌는 것 방지 · 감사 C2).
+ */
+export function bottomNavTargetHrefForPath(pathname: string | null | undefined): string | null {
+  if (pathname == null) return null;
+  const p = normalizePath(pathname);
+  return lastBegunTarget && lastBegunTarget.path === p ? lastBegunTarget.href : p;
+}
+
 export function getBottomNavControllerState(): BottomNavControllerState {
   return state;
 }
@@ -424,6 +437,8 @@ export function beginBottomNavShowing(input: { tabId: string; href: string; from
   const fromPath = input.fromPath ?? (typeof window !== "undefined" ? window.location.pathname : null);
   if (fromPath != null && parseBottomNavTarget(input.href).path === normalizePath(fromPath)) return null;
   const next = reduceBegin(state, { ...input, fromPath, now: Date.now() });
+  const begun = next as BottomNavShowingTarget;
+  lastBegunTarget = { path: begun.path, href: begun.href };
   emit(next);
   waitingSince = null;
   armWatchdog();
@@ -434,6 +449,8 @@ export function beginBottomNavShowing(input: { tabId: string; href: string; from
 
 /** Next 경로 확정 때 — 목표 경로면 끝 */
 export function settleBottomNavForLocation(pathname: string | null): void {
+  /** 목표 경로를 떠나면 지난 탭의 검색값을 버린다 — 나중에 다른 링크로 같은 경로에 와도 옛 검색값 뼈대를 그리지 않게 */
+  if (lastBegunTarget && pathname != null && normalizePath(pathname) !== lastBegunTarget.path) lastBegunTarget = null;
   const next = reduceSettle(state, pathname);
   if (next !== state) {
     emit(next);
@@ -467,6 +484,7 @@ export function __resetBottomNavControllerForTest(opts?: {
 }): void {
   clearWatchdog();
   state = { phase: "idle", lastSettledId: 0 };
+  lastBegunTarget = null;
   listeners.clear();
   documentNavigate =
     opts?.documentNavigate ??

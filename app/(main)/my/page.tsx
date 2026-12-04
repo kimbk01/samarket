@@ -1,17 +1,10 @@
 import { MyContent } from "./MyContent";
-import { loadMypageOwnerStoreGateSeedServer } from "@/lib/my/load-mypage-owner-store-gate-seed";
-import { loadMypageAdminMenuSeedServer } from "@/lib/my/load-mypage-admin-menu-seed";
 
 /**
  * `/my` — same shell as `/mypage`.
  * DO NOT: `redirect("/mypage")` RSC — Cap WebView hits React #310 / Application error.
- * Tiny owner-store gate seed — same authority as `/mypage` cold CTA.
- * Tiny admin menu seed — same `isRouteAdmin` authority as `/mypage`.
+ * 서버 대기 없음 — `/mypage` 와 같은 규칙(남은 위험 설계 판 2 §2-B). 매장·관리자 값은 분류 화면이 읽는다.
  */
-export default async function MyPage() {
-  const [ownerStoreGateSeed, adminMenuSeed] = await Promise.all([
-    loadMypageOwnerStoreGateSeedServer(),
-    loadMypageAdminMenuSeedServer(),
-  ]);
-  return <MyContent ownerStoreGateSeed={ownerStoreGateSeed} adminMenuSeed={adminMenuSeed} />;
+export default function MyPage() {
+  return <MyContent />;
 }

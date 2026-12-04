@@ -1,7 +1,10 @@
 "use client";
+import { peekMarketCategoryHasTopicRow } from "@/lib/lounge/lounge-first-fold-memory";
+import { MarketTopicRowHeaderPlaceholder } from "@/components/market/MarketTopicRowPlaceholder";
+import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CategoryType } from "@/lib/categories/types";
 import type { CategoryWithSettings } from "@/lib/categories/types";
@@ -27,6 +30,13 @@ import {
 import { parseMarketplacePublicTradeState } from "@/lib/trade/marketplace/public-listing-status";
 import { normalizeMarketSlugParam } from "@/lib/categories/tradeMarketPath";
 import { parseTradeFeedSortQuery } from "@/lib/posts/parse-trade-feed-sort-query";
+
+const noopSubscribe = () => () => {};
+/** 칩 줄 자리 — 기기 기억은 하이드레이션 뒤에만 읽는다(서버·첫 그림 = 없음, 속성 불일치 방지) */
+function CategoryPendingTopicRow({ categoryKey }: { categoryKey: string }) {
+  const show = useSyncExternalStore(noopSubscribe, () => peekMarketCategoryHasTopicRow(categoryKey), () => false);
+  return show ? <MarketTopicRowHeaderPlaceholder /> : null;
+}
 
 function tradeSeedMatchesMarketSlug(seed: TradeCategoryServerSeed, slugOrId: string): boolean {
   const n = normalizeMarketSlugParam(slugOrId);
@@ -349,9 +359,11 @@ export function CategoryListLayout({
   if (status === "loading") {
     /** 거래 마켓: 전면 문구·중앙 로딩은 탭 덮어쓰기 애니메이션을 가림 → 배경만 유지 */
     if (expectedType === "trade") {
+      /** 마켓 카테고리 첫 진입 — 스피너 대신 목록과 같은 사진 격자(칩 줄은 기억이 있을 때만 · 감사 L6·L7) */
       return (
-        <div className="flex min-h-screen items-center justify-center bg-sam-app" aria-busy="true">
-          <DibaySpinner size="lg" />
+        <div className="min-h-screen bg-sam-app" aria-busy="true">
+          <CategoryPendingTopicRow categoryKey={slugOrId} />
+          <MarketListPendingGrid marker="category-layout-pending" />
         </div>
       );
     }

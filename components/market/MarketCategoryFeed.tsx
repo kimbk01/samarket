@@ -44,6 +44,12 @@ import { useDibayAppShellAuthority } from "@/lib/device/use-dibay-app-shell";
 import { dibayDeviceProfile } from "@/lib/device/dibay-device-profile";
 import { useMobileHorizontalSwipePanel } from "@/lib/ui/use-mobile-horizontal-swipe-panel";
 import { capRecordByOldestTimestamps } from "@/lib/http/memory-map-prune";
+import { readCategoryCache } from "@/lib/categories/category-memory-cache";
+import { MarketTopicRowPlaceholderNode } from "@/components/market/MarketTopicRowPlaceholder";
+import {
+  peekMarketCategoryHasTopicRow,
+  rememberMarketCategoryTopicRow,
+} from "@/lib/lounge/lounge-first-fold-memory";
 
 /**
  * 마켓 2행 주제 칩 — `categories.parent_id = 이 메뉴 id` 인 하위만 표시.
@@ -56,6 +62,19 @@ const NEIGHBOR_MARKET_TAB_FEED_SORT = "latest" as const;
 type FeedFilterChild = { id: string; slug: string | null };
 
 const TOPIC_PREFETCH_TS_MAX_KEYS = 80;
+
+/** `peek-trade-market-client-shell` 하위 주제 캐시 수명과 같음 */
+const CHILDREN_CACHE_TTL_MS = 45_000;
+
+/**
+ * 받은 하위 주제 목록이 「진짜 결과」인가 — 부트스트랩·서버 시드는 `children:<id>` 캐시를 먼저 쓰고 넘긴다.
+ * 즉시 셸(`peekTradeMarketClientShell`)은 캐시가 없으면 빈 배열을 넘기므로(아직 모름) 진짜 결과가 아니다.
+ */
+function isChildrenListFinal(categoryId: string, list: CategoryWithSettings[] | null | undefined): boolean {
+  if (list === undefined || list === null) return false;
+  if (list.length > 0) return true;
+  return readCategoryCache<CategoryWithSettings[]>(`children:${categoryId}`, CHILDREN_CACHE_TTL_MS) != null;
+}
 
 export function MarketCategoryFeed({
   category,
@@ -82,6 +101,11 @@ export function MarketCategoryFeed({
   const searchParams = useSearchParams();
   const topicRaw = (searchParams.get("topic")?.trim() ?? "").normalize("NFC");
   const [children, setChildren] = useState<CategoryWithSettings[]>(() => initialChildren ?? []);
+  /**
+   * 하위 주제 목록이 진짜 결과인가(감사 L6) — 아니면(아직 모름) 이 기기가 기억한 「칩 줄 있음」으로 머리글 칩 줄 자리를 지킨다.
+   * `children` 과 같은 렌더에서 함께 바뀐다(한 프레임 줄 빠짐 없음).
+   */
+  const [childrenFinal, setChildrenFinal] = useState(() => isChildrenListFinal(category.id, initialChildren));
   /** null = 아직 로드 전 · [] = 직계 하위 {t("common_none")}(부모 id 만 필터) */
   const [filterRows, setFilterRows] = useState<FeedFilterChild[] | null>(() =>
     initialChildrenForFilter !== undefined ? initialChildrenForFilter : null
@@ -103,6 +127,7 @@ export function MarketCategoryFeed({
 
   useEffect(() => {
     setChildren(initialChildren ?? []);
+    setChildrenFinal(isChildrenListFinal(category.id, initialChildren));
   }, [category.id, initialChildren]);
 
   useEffect(() => {
@@ -128,6 +153,7 @@ export function MarketCategoryFeed({
         ]);
         if (cancelled) return;
         if (a.status === "fulfilled") setChildren(a.value);
+        setChildrenFinal(true);
         if (b.status === "fulfilled") setFilterRows(b.value);
         else setFilterRows([]);
         return;
@@ -139,6 +165,7 @@ export function MarketCategoryFeed({
         } catch {
           /* 기존과 동일 — 칩 실패는 미처리 */
         }
+        if (!cancelled) setChildrenFinal(true);
       }
       if (needFilter) {
         try {
@@ -439,7 +466,26 @@ export function MarketCategoryFeed({
   );
 
   const hasSecondaryBar = children.length > 0;
-  useRegisterTradeSecondaryTabs(hasSecondaryBar, secondaryHeaderNode, tradeSecondaryTabsSyncKey);
+  /**
+   * 머리글 칩 줄 자리(감사 L6 · §9-3-2): 하위 주제 목록을 아직 모르는 동안, 이 카테고리가 칩 줄을 그렸던 기기면
+   * 실제 줄과 같은 46px 자리를 같은 등록 자리에 둔다(하단 탭 뼈대·카테고리 대기와 같은 부품) → 칩이 와도 본문이 밀리지 않는다.
+   */
+  const rememberedTopicRow = useMemo(
+    () => peekMarketCategoryHasTopicRow(category.id) || peekMarketCategoryHasTopicRow(category.slug),
+    [category.id, category.slug]
+  );
+  const topicRowPending = !hasSecondaryBar && !childrenFinal && rememberedTopicRow;
+  const topicRowPlaceholderNode = useMemo(() => <MarketTopicRowPlaceholderNode />, []);
+  useRegisterTradeSecondaryTabs(
+    hasSecondaryBar || topicRowPending,
+    hasSecondaryBar ? secondaryHeaderNode : topicRowPlaceholderNode,
+    `${tradeSecondaryTabsSyncKey}\u0000${topicRowPending ? "pending" : ""}`
+  );
+  /** 진짜 결과가 오면 칩 줄 유무를 기기에 남긴다 — 다음 진입 뼈대·대기가 같은 자리를 잡는다 */
+  useEffect(() => {
+    if (!childrenFinal) return;
+    rememberMarketCategoryTopicRow([category.id, category.slug], children.length > 0);
+  }, [childrenFinal, children.length, category.id, category.slug]);
 
   const postsTopGapClass =
     hasSecondaryBar ? TRADE_GAP_CATEGORY_BAR_TO_POSTS_CLASS : TRADE_GAP_MENU_TO_POSTS_CLASS;

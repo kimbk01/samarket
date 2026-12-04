@@ -37,13 +37,16 @@ export function MoimCard({ moim, href }: { moim: MoimCardDto; href?: string }) {
   return (
     <Link href={href ?? moimRoutes.home(moim.id)} className={`${moimCls.card} flex min-w-0 gap-3 p-3 active:bg-sam-surface-muted`}>
       <MoimCover url={moim.coverImageUrl} className={`h-14 w-14 shrink-0 rounded-ui-rect ${moimCardCoverDim(moim)}`} />
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-[14px] font-bold leading-snug text-sam-fg">{moim.name}</p>
-        {moim.intro ? <p className="mt-0.5 line-clamp-1 text-[12px] text-sam-muted">{moim.intro}</p> : null}
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] text-sam-muted">
-          <span>{meta.join(" · ")}</span>
+      {/* 고정 줄 구조 — 이름 1줄 · 소개 줄(없어도 자리) · 정보 줄 1줄 → 모든 카드·대기 카드 같은 높이 (남은 위험 설계 판 2 §2-G) */}
+      <div className={moimCls.cardText} data-moim-card-text="">
+        <p className={moimCls.cardName} title={moim.name}>
+          {moim.name}
+        </p>
+        <p className={moimCls.cardIntro}>{moim.intro ?? ""}</p>
+        <div className={moimCls.cardMeta}>
+          <span className="min-w-0 truncate">{meta.join(" · ")}</span>
           {moimCardBadges(moim).map((b) => (
-            <span key={b.key} className={`${moimCls.badge} ${b.tone}`}>
+            <span key={b.key} className={`${moimCls.badge} ${moimCls.cardMetaBadge} ${b.tone}`}>
               {t(b.labelKey)}
             </span>
           ))}
@@ -69,11 +72,14 @@ export function MoimMineItem({ moim }: { moim: MoimCardDto }) {
   /** R5 B12: 가입 신청 중 = 흐린 표지 + 「신청 중」 */
   const pending = moim.viewerStatus === "pending";
   return (
-    <Link href={moimRoutes.home(moim.id)} className="flex w-[76px] shrink-0 flex-col items-center gap-1 text-center">
-      <MoimCover url={moim.coverImageUrl} className={`h-[60px] w-[60px] rounded-full ${pending ? "opacity-50" : moimCardCoverDim(moim)}`} />
-      <span className={`line-clamp-2 break-words text-[11.5px] leading-tight ${closed || pending ? "text-sam-muted" : "text-sam-fg"}`}>{moim.name}</span>
-      {closed ? <span className={`${moimCls.badge} ${moimCls.badgeGray}`}>{t("moim_card_closed_badge")}</span> : null}
-      {!closed && pending ? <span className={`${moimCls.badge} ${moimCls.badgeWarn}`}>{t("moim_screen_pending_badge")}</span> : null}
+    <Link href={moimRoutes.home(moim.id)} className="flex h-[114px] w-[76px] shrink-0 flex-col items-center gap-1 text-center">
+      <MoimCover url={moim.coverImageUrl} className={`h-[60px] w-[60px] shrink-0 rounded-full ${pending ? "opacity-50" : moimCardCoverDim(moim)}`} />
+      {/* 이름 2줄 칸(28px)·배지 칸(18px)은 늘 같은 높이 — 「내 모임」 줄(114px) 고정 (남은 위험 설계 판 2 §2-G) */}
+      <span className={`line-clamp-2 h-7 break-words text-[11.5px] leading-[14px] ${closed || pending ? "text-sam-muted" : "text-sam-fg"}`}>{moim.name}</span>
+      <span className="flex h-[18px] items-center">
+        {closed ? <span className={`${moimCls.badge} ${moimCls.cardMetaBadge} ${moimCls.badgeGray}`}>{t("moim_card_closed_badge")}</span> : null}
+        {!closed && pending ? <span className={`${moimCls.badge} ${moimCls.cardMetaBadge} ${moimCls.badgeWarn}`}>{t("moim_screen_pending_badge")}</span> : null}
+      </span>
     </Link>
   );
 }

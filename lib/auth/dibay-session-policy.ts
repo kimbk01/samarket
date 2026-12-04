@@ -32,6 +32,18 @@ export const DIBAY_DEVICE_PERSISTENT_STORAGE_KEYS = new Set<string>([
   DIBAY_CLIENT_INSTANCE_ID_KEY,
   /** Logout Native Badge durable clear intent — survives wipe + location.replace */
   "dibay:logout_badge_clear_tx",
+  /**
+   * 허브 첫 화면 자리 — 개인 정보 없는 화면 모양 값만(남은 위험 재감사 1·2회차).
+   * 로그인·로그아웃 직후 첫 탭도 지난 모양과 같게 그린다. 공개 설정 묶음·조건별 px·있음/없음 표시·DIPICK 배너 수.
+   * HOME·MY 계정별 기억 2개는 정리 때 손님 칸만 남긴다(`pruneAccountShapeMemoriesToGuest` — 계정 id·활동 표시는 지움).
+   */
+  "dibay:hub-public-config:v1",
+  "dibay:home-first-fold:v1",
+  "dibay:mypage-first-fold:v2",
+  "dibay:stores-home-board-height:v2",
+  "lounge_event_hero_slot_v1",
+  "lounge_market_topic_row_v1",
+  "samarket:stores-home-hero-count:v1",
 ]);
 
 export const DIBAY_STORAGE_USER_PREFIX = "dibay:";

@@ -11,6 +11,7 @@ import { useMypageProfileSheets } from "@/components/mypage/profile-settings/myp
 import type { MypageHomeProjection } from "@/lib/mypage/mypage-home-store";
 import { buildMemberTrustSurface } from "@/lib/trust/member-trust-surface";
 import type { MypageSummaryTrust } from "@/lib/mypage/mypage-summary-types";
+import { MypageProfileSummaryPending } from "@/components/mypage/home/MypageHomePendingParts";
 import {
   MYPAGE_HOME_CARD_CLASS,
   MYPAGE_HOME_SECTION_HEADER_CLASS,
@@ -34,33 +35,9 @@ export function MypageProfileSummary({
   const { openSheet } = useMypageProfileSheets();
   /** 내 QR 코드 시트 (QR 친구 — Owner 「내정보 카드에 추가」 2026-11-12). 친구 탭 검색 줄 QR 아이콘과 같은 시트 */
   const [qrOpen, setQrOpen] = useState(false);
-
   if (!projection) {
-    // 실제 구조와 같은 높이: 아바타 56 + 이름 120×16 + 아이디 80×12 + 상태 160×12 + 매너 행 44px
-    return (
-      <section className={`${MYPAGE_HOME_CARD_CLASS} w-full self-start`} data-testid="mypage-profile-summary-skeleton">
-        <div className={`${MYPAGE_HOME_SECTION_HEADER_CLASS}`}>
-          <div className="h-3 w-16 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-        </div>
-        <div className="flex items-center gap-3 px-4 py-3.5 md:px-5">
-          <div className="h-14 w-14 shrink-0 rounded-full bg-sam-border-soft/70 motion-safe:animate-pulse" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <div className="h-4 w-[120px] rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-            <div className="h-3 w-20 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-            <div className="h-3 w-40 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-          </div>
-        </div>
-        {/* QR 코드 줄 자리 — 실제 카드와 같은 높이 (불러온 뒤 카드가 커지지 않게) */}
-        <div className="flex min-h-[44px] items-center gap-3 border-t border-sam-border-soft px-4 py-3 md:px-5">
-          <div className="h-5 w-9 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-          <div className="h-3.5 w-20 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-        </div>
-        <div className="flex min-h-[44px] items-center gap-3 border-t border-sam-border-soft px-4 py-3 md:px-5">
-          <div className="h-5 w-9 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-          <div className="h-3.5 w-24 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse" />
-        </div>
-      </section>
-    );
+    // 하단 탭 뼈대·loading 과 같은 대기 카드(줄 높이 = 실제 카드 · 아이디 줄 자리 항상 있음)
+    return <MypageProfileSummaryPending />;
   }
 
   const name =
@@ -101,9 +78,16 @@ export function MypageProfileSummary({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[16px] font-semibold text-sam-fg">{name}</span>
+          {/* 아이디 줄은 아이디가 없어도 한 줄 자리를 둔다 — 대기 카드와 같은 높이(남은 위험 설계 판 2 §2-E-5) */}
           {projection.username ? (
-            <span className="mt-0.5 block truncate text-[13px] text-sam-primary">{projection.username}</span>
-          ) : null}
+            <span className="mt-0.5 block truncate text-[13px] text-sam-primary" data-testid="mypage-profile-handle">
+              {projection.username}
+            </span>
+          ) : (
+            <span className="mt-0.5 block text-[13px]" aria-hidden data-testid="mypage-profile-handle-empty">
+              {"\u00a0"}
+            </span>
+          )}
           <span className="mt-1 block truncate text-[13px] leading-snug text-sam-muted">{bio}</span>
         </span>
         <span className="flex shrink-0 items-center gap-1 text-[13px] font-semibold text-sam-primary">
@@ -138,7 +122,7 @@ export function MypageProfileSummary({
           {trust ? (
             <CrewRepIcon score={trust.view.score} />
           ) : (
-            <span className="h-5 w-5 rounded-full bg-sam-border-soft/70 motion-safe:animate-pulse" />
+            <span className="h-5 w-5 rounded-full bg-sam-surface-muted" />
           )}
         </span>
         <span className="min-w-0 flex-1">
@@ -164,7 +148,7 @@ export function MypageProfileSummary({
           <span
             aria-hidden
             data-testid="mypage-profile-manner-score-pending"
-            className="block h-4 w-14 shrink-0 rounded-ui-rect bg-sam-border-soft/70 motion-safe:animate-pulse"
+            className="block h-4 w-14 shrink-0 rounded-ui-rect bg-sam-surface-muted"
           />
         )}
         <ChevronRight className="h-4 w-4 shrink-0 text-sam-muted" aria-hidden />

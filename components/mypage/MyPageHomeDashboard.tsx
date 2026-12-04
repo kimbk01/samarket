@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { MypageProfileSummary } from "@/components/mypage/home/MypageProfileSummary";
 import { MypageRequiredInfoSummary, useMypageRequiredInfoResult } from "@/components/mypage/home/MypageRequiredInfoSummary";
@@ -16,16 +16,16 @@ import { useOwnerHubBadgeBreakdown } from "@/lib/chats/use-owner-hub-badge-total
 import { MYPAGE_HOME_BODY_CLASS, MYPAGE_HOME_CARD_CLASS, MYPAGE_HOME_WIDE_FLOW_CLASS } from "@/lib/ui/mypage-home-styles";
 import type { MypageHomeProjection } from "@/lib/mypage/mypage-home-store";
 import { useMypageProfileSheets } from "@/components/mypage/profile-settings/mypage-profile-sheets-context";
-import type { MypageOwnerStoreGateSeed } from "@/lib/my/load-mypage-owner-store-gate-seed";
-import type { MypageAdminMenuSeed } from "@/lib/my/load-mypage-admin-menu-seed";
 import { MypageHomeCmsBanner } from "@/components/mypage/home/MypageHomeCmsBanner";
 import { readMypageSummaryValue } from "@/lib/mypage/mypage-summary-types";
+import { MypageCmsBannerSlot } from "@/components/mypage/home/MypageHomePendingParts";
+import { rememberMypageCmsBannerPx, useMypageRememberedCmsBannerPx } from "@/lib/mypage/mypage-first-fold-memory";
 
 /**
  * 내정보 홈 (L0, `lib/mypage/mypage-ia.ts`) — 프로필 → 필수 정보(항상) → 진행 중 4칸 → 분류 카드 6개.
  * 메뉴 행은 홈에 나열하지 않는다: 분류 카드 → 분류 화면(L1)에서 그 분류 행만 본다.
  * 오른쪽 값·카드 숫자 = `useMypageHomeSummary` 1회(스냅샷 우선).
- * `ownerStoreGateSeed`·`adminMenuSeed` 는 분류 화면(매장·설정)이 서버에서 다시 읽는다 — 홈 시그니처는 호환용으로 유지.
+ * 매장·관리자 값은 홈에서 쓰지 않는다 — 분류 화면(매장·설정)이 서버에서 직접 읽는다(남은 위험 설계 판 2 §2-B, 서버 대기 제거).
  */
 export function MyPageHomeDashboard({
   projection,
@@ -39,8 +39,6 @@ export function MyPageHomeDashboard({
   needsRelogin?: boolean;
   /** 5xx·네트워크 등 일시 실패 — projection 없으면 오류 카드 + 재시도 */
   loadFailed?: boolean;
-  ownerStoreGateSeed?: MypageOwnerStoreGateSeed | null;
-  adminMenuSeed?: MypageAdminMenuSeed | null;
 }) {
   const { t } = useI18n();
   const { setOnProfileUpdated } = useMypageProfileSheets();
@@ -70,11 +68,25 @@ export function MyPageHomeDashboard({
   const bannerList = readMypageSummaryValue(homeValues.summary?.fields?.banners);
   const firstBanner = readMypageSummaryValue(homeValues.summary?.fields?.banner) ?? null;
   const banners = bannerList ?? (firstBanner ? [firstBanner] : []);
+  /**
+   * CMS 배너(감사 M3): 요약을 받기 전에는 배너를 모른다 → 이 계정이 같은 조건(폭 구간·언어·글자 배율)에서 지난번 본
+   * 배너 높이만큼 자리를 둔다(없었으면 자리 없음). 받은 뒤 실제 배너 카드 높이(없으면 0)를 그 조건 키로 남긴다(판 2 §7-2-7).
+   */
+  const summaryLoaded = homeValues.summary != null;
+  const rememberedCmsPx = useMypageRememberedCmsBannerPx();
+  const flowRef = useRef<HTMLDivElement | null>(null);
+  const showCms = !needsRelogin && !loadFailed;
+  const bannersKey = banners.map((b) => b.id).join("|");
+  useLayoutEffect(() => {
+    if (!summaryLoaded || !showCms) return;
+    const card = flowRef.current?.querySelector<HTMLElement>("[data-mypage-cms-banner-card]") ?? null;
+    rememberMypageCmsBannerPx(card ? card.getBoundingClientRect().height : 0);
+  }, [summaryLoaded, showCms, bannersKey]);
 
   return (
     <MypageHomeValuesProvider value={homeValues}>
       <div className={MYPAGE_HOME_BODY_CLASS} data-mypage-ia="category-hub">
-        <div className={MYPAGE_HOME_WIDE_FLOW_CLASS}>
+        <div ref={flowRef} className={MYPAGE_HOME_WIDE_FLOW_CLASS}>
           {needsRelogin ? (
             <MypageSessionReloginCard />
           ) : loadFailed && !projection ? (
@@ -110,7 +122,9 @@ export function MyPageHomeDashboard({
           )}
 
           {!needsRelogin ? <MyInfoHomeNowStrip values={homeValues} /> : null}
-          {!needsRelogin && !loadFailed ? <MypageHomeCmsBanner banners={banners} /> : null}
+          {showCms ? (
+            summaryLoaded ? <MypageHomeCmsBanner banners={banners} /> : <MypageCmsBannerSlot heightPx={rememberedCmsPx} />
+          ) : null}
           <MyInfoHomeCategoryGrid values={homeValues} requiredLeft={requiredLeft} ccUnread={ccUnread} />
         </div>
       </div>

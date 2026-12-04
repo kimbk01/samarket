@@ -10,12 +10,12 @@ import { resolveHomeAboveFoldBannerImageUrls } from "@/lib/home/home-above-fold-
  * 홈 구성 = 어드민 「홈 구성」 저장값(서버 캐시, 저장 시 무효화). 실패하면 코드 기본값.
  */
 export async function HomeSurface() {
-  const [{ config }, catalog] = await Promise.all([loadHomeLayoutServerCached(), loadHomeCatalogServerCached()]);
+  const [{ config, source, revision }, catalog] = await Promise.all([loadHomeLayoutServerCached(), loadHomeCatalogServerCached()]);
   return (
     <>
       {/* 앱 진입 실기 F3-b — 첫 화면 배너 그림 미리 받기 (서버 HTML) */}
       <HomeAboveFoldImagePreload urls={resolveHomeAboveFoldBannerImageUrls(config)} />
-      <HomeScreen initialLayout={config} initialCatalog={catalog} />
+      <HomeScreen initialLayout={config} initialLayoutMeta={{ source, revision }} initialCatalog={catalog} />
     </>
   );
 }

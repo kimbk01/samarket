@@ -21,6 +21,7 @@ import {
 } from "@/lib/runtime/dibay-myinfo-perf";
 import { guardedRouterReplace, logNetworkLoopGuardReplace } from "@/lib/dev/network-loop-guard";
 import { MyPageGuestHomeDashboard } from "@/components/mypage/MyPageGuestHomeDashboard";
+import { useMypageGuestShape } from "@/lib/mypage/use-mypage-guest-shape";
 import { MypageProfileSheetsHost } from "@/components/mypage/profile-settings/MypageProfileSheetsHost";
 import { MypageProfileSheetsProvider } from "@/components/mypage/profile-settings/mypage-profile-sheets-context";
 import { MypageProfileEditQueryOpener } from "@/components/mypage/profile-settings/MypageProfileEditQueryOpener";
@@ -30,8 +31,6 @@ import {
   useClientMembershipState,
 } from "@/hooks/use-client-membership-state";
 import { getCurrentUser } from "@/lib/auth/get-current-user";
-import type { MypageOwnerStoreGateSeed } from "@/lib/my/load-mypage-owner-store-gate-seed";
-import type { MypageAdminMenuSeed } from "@/lib/my/load-mypage-admin-menu-seed";
 import { DibayPtrSlot } from "@/components/ptr/DibayPtrSlot";
 import { MypagePullRefreshHost } from "@/components/mypage/MypagePullRefreshHost";
 import { addMypagePullRefreshHandler, mypagePtrStore } from "@/lib/mypage/mypage-pull-refresh-store";
@@ -57,17 +56,10 @@ function resolveLegacyMyPageRedirectTarget(args: {
 /**
  * `/mypage` root shell.
  * CONTRACT: no full-page spinner; session member → home shell immediately;
- * guest only after membership confirms guest (not during checking with cached user).
+ * guest after membership confirms guest, or while checking with no session cookie and no cached user
+ * (never during checking with a cached user/cookie — `useMypageGuestShape`).
  */
-export function MyContent({
-  ownerStoreGateSeed = null,
-  adminMenuSeed = null,
-}: {
-  /** RSC cold authority for store menu CTA — OwnerLite/TTL may be empty on first paint. */
-  ownerStoreGateSeed?: MypageOwnerStoreGateSeed | null;
-  /** RSC `isRouteAdmin()` fact for this request — admin row in the first render (client re-verifies). */
-  adminMenuSeed?: MypageAdminMenuSeed | null;
-}) {
+export function MyContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname() ?? "";
@@ -81,7 +73,11 @@ export function MyContent({
   const membership = useClientMembershipState("mypage-root"); /* 회원 상태 하나로 — 캐시가 이미 회원이면 첫 화면부터 member(보충 읽기 삭제 · 관심이웃 전체 수정 설계 v2 §6) */
   const treatAsMember =
     membership.status === "member";
-  const isConfirmedGuest = membership.status === "guest";
+  /**
+   * 손님 모양 = 손님 확정, 또는 확인 중이지만 로그인 쿠키도 기기 사용자도 없을 때(확인이 끝나도 손님) —
+   * 하단 탭 뼈대·loading(`MypageHubFirstFold`)과 같은 판정이라 「회원 모양 → 로그인 카드」로 바뀌지 않는다(감사 M4).
+   */
+  const isConfirmedGuest = useMypageGuestShape("mypage-root");
 
   const membershipCheckFailed = useClientMembershipRecoveryFailed() && !treatAsMember;
 
@@ -205,8 +201,6 @@ export function MyContent({
             }
             needsRelogin={needsRelogin}
             loadFailed={loadFailed || membershipCheckFailed}
-            ownerStoreGateSeed={ownerStoreGateSeed}
-            adminMenuSeed={adminMenuSeed}
           />
         </div>
       </div>

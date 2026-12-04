@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { CommunityMessengerHomeReturnConsume } from "@/components/community-messenger/CommunityMessengerHomeReturnConsume";
 import { MessengerHubRouteGate } from "@/components/community-messenger/MessengerHubRouteGate";
+import { ChatHubListPaneForPath } from "@/components/community-messenger/MessengerHubPendingParts";
 
 type MessengerSearch = {
   tab?: string;
@@ -40,7 +41,18 @@ export default function CommunityMessengerPage({
   searchParams: Promise<MessengerSearch>;
 }) {
   return (
-    <Suspense fallback={<CommunityMessengerHomeReturnConsume />}>
+    /**
+     * 대체 그림 = 첫 화면 자리 부품(목록 칸) — 예전 null 이라 빈 화면이 낄 수 있었다(전체 감사 2026-12-05 T9).
+     * 검색값을 기다리는 동안이라 실제 탭 주소의 기본 모양(대화 + 전체). 휴대폰만 보인다(태블릿은 셸이 본문을 그리지 않음).
+     */
+    <Suspense
+      fallback={
+        <>
+          <CommunityMessengerHomeReturnConsume />
+          <ChatHubListPaneForPath targetPath="/community-messenger" />
+        </>
+      }
+    >
       <CommunityMessengerPageBody searchParamsPromise={searchParams} />
     </Suspense>
   );

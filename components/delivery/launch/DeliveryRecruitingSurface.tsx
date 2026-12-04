@@ -46,12 +46,7 @@ export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicS
 
   let primary: ReactNode;
   if (!owner) {
-    // 매장 상태 확인 전 — 버튼 자리만 잡는다(잘못된 「매장 신청」을 먼저 보여주지 않음)
-    primary = (
-      <span className={DELIVERY_RECRUITING_PRIMARY_CLASS} style={{ visibility: "hidden" }} aria-hidden data-delivery-recruiting-cta="pending">
-        {t("mypage_hub_store_apply")}
-      </span>
-    );
+    primary = <DeliveryRecruitingPrimaryPending />;
   } else {
     const label =
       owner.gate.kind === "empty" ? texts.applyLabel || t(owner.entry.titleKey) : t(owner.entry.titleKey);
@@ -77,6 +72,19 @@ export function DeliveryRecruitingHero({ state }: { state: DeliveryLaunchPublicS
     );
   }
   return <DeliveryRecruitingHeroLayout state={state} primaryAction={primary} fitViewport />;
+}
+
+/**
+ * 매장 상태 확인 전 주 버튼 — 버튼 자리만 잡는다(잘못된 「매장 신청」을 먼저 보여주지 않음, 글자는 보이지 않음).
+ * DIPICK 첫 화면 자리(`StoresHomeRecruitingFirstFold`)도 같은 부품으로 자리를 잡는다 — 같은 높이.
+ */
+export function DeliveryRecruitingPrimaryPending() {
+  const { t } = useI18n();
+  return (
+    <span className={DELIVERY_RECRUITING_PRIMARY_CLASS} style={{ visibility: "hidden" }} aria-hidden data-delivery-recruiting-cta="pending">
+      {t("mypage_hub_store_apply")}
+    </span>
+  );
 }
 
 /** 안내 띠 모양 — 고객 화면·어드민 미리보기가 같은 모양을 쓴다 */

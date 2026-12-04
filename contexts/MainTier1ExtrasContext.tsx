@@ -10,6 +10,15 @@ import {
 } from "react";
 import { normalizeAppPathnameForTier1 } from "@/lib/layout/normalize-app-pathname";
 
+/**
+ * telRING 허브 1단 오른쪽 검색·설정 동작 — 목록은 노드 대신 동작만 등록하고 그림·종은 머리글이 갖는다.
+ * 종이 같은 트리 자리에 남아 다시 붙지 않는다(남은 위험 설계 판 2 §2-A · 다시 붙은 종은 소리 설정을 건너뛰어 소리 끔 그림이 빠졌다).
+ */
+export type MainTier1ChatActions = {
+  onOpenSearch: () => void;
+  onOpenSettings: () => void;
+};
+
 /** `RegionBar` 1단에 합쳐지는 페이지별 오버라이드(제목·우측 등) */
 export type MainTier1Partial = {
   title?: ReactNode;
@@ -21,6 +30,8 @@ export type MainTier1Partial = {
   ariaLabel?: string;
   showHubQuickActions?: boolean;
   rightSlot?: ReactNode;
+  /** telRING 허브 검색·설정 동작 (`MainTier1ChatActions`) — 없으면 머리글이 같은 칸의 그림만 그린다 */
+  chatActions?: MainTier1ChatActions;
   /** true면 뒤로 칸은 비움(주문 허브 등) */
   hideBack?: boolean;
   /** true면 1단 헤더 하단 `border-b` 제거(커뮤니티 메신저 허브 등) */
@@ -75,6 +86,7 @@ function sameMainTier1Partial(a: MainTier1Partial | undefined, b: MainTier1Parti
     a.hideTier1BottomBorder === b.hideTier1BottomBorder &&
     a.alignTier1TitleStart === b.alignTier1TitleStart &&
     a.rightSlot === b.rightSlot &&
+    a.chatActions === b.chatActions &&
     a.leftSlot === b.leftSlot
   );
 }

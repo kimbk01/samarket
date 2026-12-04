@@ -40,7 +40,8 @@ describe("bottom-nav-boot-idle-prewarm", () => {
     const hrefs = collectBottomNavBootPrewarmHrefs("/philife", BOTTOM_NAV_ITEMS);
     expect(hrefs).not.toContain("/philife");
     /** 하단 탭 = 홈·커뮤니티·배달·채팅·내정보 (2026-11-09) — 거래는 커뮤니티 안 탭 */
-    expect(hrefs).toContain("/home");
+    /** HOME 탭 주소 = 기본 `/`(앱 시작 주소와 같은 화면 조각 · 감사 H8) */
+    expect(hrefs).toContain("/");
     expect(hrefs).toContain("/stores");
     expect(hrefs).not.toContain("/mypage");
     expect(hrefs.some((h) => h.startsWith("/community-messenger"))).toBe(false);
@@ -67,7 +68,7 @@ describe("bottom-nav-boot-idle-prewarm", () => {
     await vi.runAllTimersAsync();
 
     // route (RSC code/shell) prefetch happens for inactive tabs
-    expect(prefetchRoute).toHaveBeenCalledWith("/home");
+    expect(prefetchRoute).toHaveBeenCalledWith("/");
     expect(prefetchRoute).toHaveBeenCalledWith("/stores");
     // client data prewarm (full API fan-out) must NOT run at boot
     expect(clientDataPrewarmSpy).not.toHaveBeenCalled();

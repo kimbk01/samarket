@@ -7,6 +7,7 @@ import {
 } from "@/lib/trade/location/trade-marketplace-entry-scope";
 import { setMainShellPushAxisIntent } from "@/lib/navigation/main-shell-push-axis-intent-ref";
 import type { MainShellRoutePushAxis } from "@/components/route-transition/route-transition-config";
+import { beginLoungeServiceShowing } from "@/lib/lounge/lounge-service-showing";
 
 /**
  * LOUNGE 2차 메뉴(정보 공유 · 마켓 · 모임) 진입 단일 규칙 — 라운지 머리글 5판 (Owner 「5판대로 구현」 2026-11-28,
@@ -82,7 +83,11 @@ export function adjacentLoungeService(id: LoungeServiceId, direction: "next" | "
   return LOUNGE_SERVICE_ORDER[j] ?? null;
 }
 
-/** 라운지 안 메뉴 이동 (2차 메뉴 누름 · 옆으로 밀기) — 방향 표시 + 기록 안 쌓음 */
+/**
+ * 라운지 안 메뉴 이동 (2차 메뉴 누름 · 옆으로 밀기) — 방향 표시 + 기록 안 쌓음.
+ * 누른 프레임부터 목표 메뉴 자리 부품(보관 안 된 메뉴일 때)을 보이도록 목표를 알린다 — 방향 연출은 그대로
+ * (전체 감사 L9 · Owner 2026-12-05 「메뉴 부분은 상단 기준으로 하는 구현」 · `lounge-service-showing.ts`).
+ */
 export function goLoungeService(
   router: { replace: (href: string, options?: { scroll?: boolean }) => void },
   from: LoungeServiceId | null,
@@ -91,6 +96,10 @@ export function goLoungeService(
 ): string {
   setMainShellPushAxisIntent(loungeServiceAxis(from, to), pathOnly(href));
   noteTradeMarketplaceEntryNavigation(href);
+  beginLoungeServiceShowing({
+    href,
+    fromPath: typeof window !== "undefined" ? window.location.pathname : null,
+  });
   /** 스크롤은 `AppScrollMemory` 가 정한다 — Next 기본 스크롤·포커스 맞추기(강제 배치) 끔 (감사 2026-12-03 §6 P4) */
   router.replace(href, { scroll: false });
   return href;

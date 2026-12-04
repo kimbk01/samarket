@@ -65,7 +65,9 @@ function mainTabLoadingKeepsHubNull(src) {
   return (
     src.includes("return null") ||
     src.includes("return <MainSegmentPendingLoading") ||
-    src.includes('return <BottomNavHubSkeleton hub="mypage" />')
+    /return <BottomNavHubSkeleton hub="mypage"(?: targetPath=\{[^}]*\})? \/>/.test(src) ||
+    // 모임 첫 화면(`/moim`)도 라운지 메뉴 전환 뼈대와 같은 그림 — 하위 화면은 라우트 그룹 밖이라 예전 동작(감사 L8 · 2026-12-05)
+    src.includes('return <BottomNavHubSkeleton hub="moim" targetPath="/moim" />')
   );
 }
 const segmentPending = read("components/layout/MainSegmentPendingLoading.tsx");
@@ -83,6 +85,7 @@ const loadings = [
   "app/(main)/stores/loading.tsx",
   "app/(main)/community-messenger/loading.tsx",
   "app/(main)/mypage/loading.tsx",
+  "app/(main)/moim/(home)/loading.tsx",
 ];
 for (const rel of loadings) {
   const src = read(rel);

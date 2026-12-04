@@ -1,17 +1,11 @@
 import { MyContent } from "../my/MyContent";
-import { loadMypageOwnerStoreGateSeedServer } from "@/lib/my/load-mypage-owner-store-gate-seed";
-import { loadMypageAdminMenuSeedServer } from "@/lib/my/load-mypage-admin-menu-seed";
 
 /**
  * `/mypage` — Cold Boot / Bottom Tab Cache-First.
- * DO NOT: await full hub extras / CMS / trade counts on this route.
- * DO: tiny owner-store gate seed so cold OwnerLite/TTL empty still resolves the store menu CTA.
- * DO: tiny admin menu seed (same `isRouteAdmin` authority) so the admin row is in the first render.
+ * DO NOT: await anything on this route (hub extras / CMS / trade counts / owner-store·admin seeds).
+ * 홈은 매장·관리자 값을 쓰지 않는다 — 그 값은 분류 화면(`mypage/section/[section]`)이 서버에서 직접 읽는다
+ * (남은 위험 설계 판 2 §2-B · 2026-12-05: MY 진입당 인증 1 + `stores` 1 + `admin_memberships` 1 대기 제거).
  */
-export default async function MypagePage() {
-  const [ownerStoreGateSeed, adminMenuSeed] = await Promise.all([
-    loadMypageOwnerStoreGateSeedServer(),
-    loadMypageAdminMenuSeedServer(),
-  ]);
-  return <MyContent ownerStoreGateSeed={ownerStoreGateSeed} adminMenuSeed={adminMenuSeed} />;
+export default function MypagePage() {
+  return <MyContent />;
 }

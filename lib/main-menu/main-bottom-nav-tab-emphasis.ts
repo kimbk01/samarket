@@ -1,3 +1,4 @@
+import { noteHubSurfacePath, resolveHubSurfaceAliasHref } from "@/lib/main-menu/hub-surface-alias";
 import {
   isMainBottomNavUnifiedInboxTabId,
   mainBottomNavGlobalInboxTabHref,
@@ -100,6 +101,13 @@ export function resolveMainBottomNavTabTapHref(
   }
   if (isMainBottomNavUnifiedInboxTabId(tabId)) {
     return mainBottomNavGlobalInboxTabHref(pathname, searchParams);
+  }
+  /** HOME·MY 는 이번 실행에서 마지막으로 본 같은 화면 주소(`/`·`/home`, `/mypage`·`/my`) — 감사 H8 */
+  noteHubSurfacePath(pathname);
+  if (tabId === "home" || tabId === "my") {
+    const alias = resolveHubSurfaceAliasHref(tabHref);
+    if (alias !== tabHref) return alias;
+    if (tabHref === "/home" || tabHref === "/mypage") return tabHref;
   }
   if (
     tabId === "community" ||

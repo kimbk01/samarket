@@ -1,5 +1,6 @@
 "use client";
 
+import { PillarListPendingRows } from "@/components/community-messenger/MessengerHubPendingParts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseClient } from "@/lib/supabase/client";
@@ -92,22 +93,6 @@ function clientValidate(dto: SoCustomerListDto): string | null {
     return "store_order_hub_latest_mismatch";
   }
   return null;
-}
-
-function DomainListRowSkeleton({ count = 6 }: { count?: number }) {
-  return (
-    <>
-      {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex h-[72px] items-center gap-3 px-4" data-domain-list-row-skeleton="1">
-          <div className="h-12 w-12 shrink-0 rounded-[var(--cm-chat-photo-radius,18px)] bg-sam-muted/20" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-3 w-2/5 rounded bg-sam-muted/20" />
-            <div className="h-3 w-3/5 rounded bg-sam-muted/15" />
-          </div>
-        </div>
-      ))}
-    </>
-  );
 }
 
 /** 주문 상태·알림 끄기 원문이 없는 옛 세션 캐시 — 상태 칩·메뉴가 맞도록 네트워크로 한 번 새로 받는다. */
@@ -468,7 +453,7 @@ export function DomainStoreOrderCustomerListCanaryGate({
           data-messenger-hub-list-scroll=""
           data-cm-list-scroll-bottom-inset={bottomNavOccupiesClearance ? "1" : "0"}
         >
-          <DomainListRowSkeleton />
+          <PillarListPendingRows pillar="delivery" />
         </div>
       </div>
     );

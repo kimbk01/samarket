@@ -1,0 +1,18 @@
+/**
+ * telRING 태블릿 오른쪽 칸 무늬 바탕 — 메신저 레이아웃 밖(하단 탭 뼈대·문서 첫 그림)에서도 같은 그림이 나오도록
+ * 메신저 전용 CSS(`messenger-presentation.css`, 메신저 레이아웃이 불러옴)에서 옮겼다.
+ * 이 파일은 그림을 쓰는 부품(`CommunityMessengerHomeDetailEmpty`·`MessengerHubPendingParts`)이 직접 불러온다.
+ * 전체 감사 `docs/audit/hub-entry-full-audit-2026-12-05.md` T6.
+ * 값은 `[data-messenger-shell]` 등에서 정한 `--cm-wallpaper-*` 를 따르고, 그 밖에서는 같은 기본값.
+ * 가벼운 CSS pattern wallpaper — 외부 asset 저작권 패턴 금지.
+ */
+.cm-messenger-wallpaper {
+  background-color: var(--cm-wallpaper-tint, color-mix(in srgb, var(--sam-primary, #5b3a29) 4%, #f3f6f4));
+  background-image:
+    radial-gradient(circle at 12% 18%, var(--cm-wallpaper-dot, color-mix(in srgb, var(--sam-primary, #5b3a29) 8%, transparent)) 0 1.1px, transparent 1.3px),
+    radial-gradient(circle at 72% 34%, var(--cm-wallpaper-dot, color-mix(in srgb, var(--sam-primary, #5b3a29) 8%, transparent)) 0 1px, transparent 1.2px),
+    radial-gradient(circle at 38% 78%, var(--cm-wallpaper-dot, color-mix(in srgb, var(--sam-primary, #5b3a29) 8%, transparent)) 0 1.2px, transparent 1.4px),
+    radial-gradient(circle at 88% 62%, var(--cm-wallpaper-dot, color-mix(in srgb, var(--sam-primary, #5b3a29) 8%, transparent)) 0 0.9px, transparent 1.1px);
+  background-size: 48px 48px, 64px 64px, 56px 56px, 72px 72px;
+  background-repeat: repeat;
+}

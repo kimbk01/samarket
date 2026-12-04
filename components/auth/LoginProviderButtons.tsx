@@ -1,7 +1,7 @@
 "use client";
 
 import { DibaySpinner } from "@/components/ui/DibaySpinner";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import type { AuthProviderPublic, OAuthProvider } from "@/lib/auth/auth-providers";
 import { sortAuthProviders } from "@/lib/auth/auth-providers";
@@ -14,6 +14,53 @@ import {
   type OAuthLoginButtonSurface,
 } from "@/components/auth/OAuthLoginProviderVisuals";
 import { usePlatformFilteredLoginProviders } from "@/components/auth/login-provider-platform-filter";
+
+/**
+ * 로그인 방법 칸 자리 — 실제 SNS 버튼 목록(`providers`, 버튼과 같은 순서)과 같은 칸·같은 높이(같은 버튼 틀 · 아이콘 24 · 15px 글자 줄).
+ * 테두리는 실제 버튼처럼 Google 칸에만 둔다(Kakao·Apple 은 테두리 없음 — 재감사 2회차: 칸마다 테두리를 두면 2px 씩 높았다).
+ * (남은 위험 설계 판 2 §2-E-2: 목록이 늦게 오거나 못 받아도 같은 칸 수의 높이를 잡는다).
+ * `message` = 자리 위 가운데 안내(불러오는 중·불러오지 못함). 누를 수 없다.
+ */
+export function LoginProviderButtonSlots({
+  providers,
+  surface = "page",
+  message = null,
+  tone = "muted",
+}: {
+  providers: readonly OAuthProvider[];
+  surface?: OAuthLoginButtonSurface;
+  message?: ReactNode;
+  tone?: "muted" | "danger";
+}) {
+  const rows = providers.slice(0, 6);
+  const n = rows.length;
+  return (
+    <div className="relative space-y-3" aria-busy="true" data-auth-customer-surface="social-primary" data-auth-login-provider-slots={n}>
+      <div className="space-y-2.5" aria-hidden>
+        {rows.map((p, i) => (
+          <div
+            key={`${p}-${i}`}
+            className={`${getOAuthLoginPrimaryButtonBase(surface)} ${p === "google" ? "border border-sam-border-soft " : ""}bg-sam-surface-muted`}
+          >
+            <span className="h-6 w-6 shrink-0" />
+            <span className="flex-1 text-center text-[15px] font-semibold">{"\u00a0"}</span>
+            <span className="h-6 w-6 shrink-0" />
+          </div>
+        ))}
+      </div>
+      {message ? (
+        <p
+          className={`absolute inset-x-0 top-0 flex h-[52px] items-center justify-center px-4 text-center sam-text-body-secondary ${
+            tone === "danger" ? "text-sam-danger" : "text-sam-muted"
+          }`}
+          role={tone === "danger" ? "alert" : undefined}
+        >
+          {message}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 type Props = {
   providers: AuthProviderPublic[];
@@ -32,6 +79,11 @@ type Props = {
    */
   signingInOAuthProvider?: OAuthProvider | null;
   emptyText?: string;
+  /**
+   * 기기 확인(Capacitor bridge) 전 자리 칸 수 — 있으면 52px 빈 칸 대신 그 수의 버튼 칸 높이를 잡는다
+   * (내정보 로그인 카드만 · 다른 로그인 화면은 넘기지 않아 예전 그대로).
+   */
+  reservedRows?: readonly OAuthProvider[] | null;
   showEmailEntry?: boolean;
   onEmailLoginClick?: () => void;
   onSelectProvider: (provider: OAuthProvider) => void;
@@ -118,6 +170,7 @@ export function LoginProviderButtons({
   pendingOAuthProvider = null,
   signingInOAuthProvider,
   emptyText,
+  reservedRows = null,
   showEmailEntry = false,
   onEmailLoginClick,
   onSelectProvider,
@@ -158,6 +211,9 @@ export function LoginProviderButtons({
   const internalEntryLabel = t("auth_login_internal_entry");
 
   if (!platformReady) {
+    if (reservedRows != null && reservedRows.length > 0) {
+      return <LoginProviderButtonSlots providers={reservedRows} surface={surface} message={emptyText ?? null} />;
+    }
     return (
       <div className="min-h-[52px]" aria-busy="true" data-auth-customer-surface="social-primary">
         {emptyText ? <p className="sam-text-body-secondary text-sam-muted">{emptyText}</p> : null}

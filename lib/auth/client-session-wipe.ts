@@ -35,6 +35,7 @@ import { resetSignupGateSessionFlags } from "@/lib/auth/signup-gate-session";
 import { invalidateMandatoryAddressGateClientCache } from "@/lib/addresses/mandatory-address-gate-client";
 import { invalidateRegistrationPending } from "@/lib/auth/registration-pending-state.client";
 import { clearPendingAuthActions } from "@/lib/auth/require-auth-action";
+import { pruneAccountShapeMemoriesToGuest } from "@/lib/home/account-shape-memory-keys";
 import { clearLoginBootstrapSnapshot } from "@/lib/auth/login-bootstrap-cache";
 import { CLIENT_INSTANCE_PERSISTENT_KEYS, clearBoundAuthUserId, getBoundAuthUserId } from "@/lib/auth/client-instance-id";
 import { deleteTradeWriteDraftPhotoDatabase } from "@/lib/posts/trade-write-draft-photo-store";
@@ -96,6 +97,8 @@ const LOCAL_STORAGE_KEEP_KEYS = new Set<string>([
 function clearEphemeralLocalStorage(options?: { exceptUserId?: string | null }): void {
   if (typeof window === "undefined") return;
   try {
+    /** 계정별 화면 모양 기억은 손님 칸만 남긴다(키는 아래 유지 목록 — 계정 id·활동 표시는 지움) */
+    pruneAccountShapeMemoriesToGuest(localStorage);
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);

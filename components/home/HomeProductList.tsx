@@ -60,7 +60,6 @@ import {
   sampleTradeMemoryHeapUsedMb,
 } from "@/lib/trade/trade-c2c-perf-metrics";
 import {
-  PHILIFE_FEED_INSET_X_CLASS,
   TRADE_FEED_LIST_END_CLEARANCE_CLASS,
   TRADE_FEED_LIST_WRAP_CLASS,
 } from "@/lib/philife/philife-flat-ui-classes";
@@ -73,7 +72,8 @@ import {
   mergeFavoriteMapWithServer,
   reconcileTradeRowsWithVisibility,
 } from "@/lib/trade/marketplace/trade-list-visibility-reconcile";
-import { MarketListPendingGrid } from "@/components/layout/hub-skeleton-parts";
+import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
+import { MARKET_EVENT_HERO_HOST_CLASS } from "@/lib/lounge/lounge-first-fold-classes";
 import { TradeListLoadMoreFooter } from "@/components/trade/TradeListLoadMoreFooter";
 import {
   buildTradeLocationHref,
@@ -1236,10 +1236,27 @@ export function HomeProductList({
     return () => window.cancelAnimationFrame(raf);
   }, [showEmpty, showError, showLoading, listPagination.visibleCount, posts.length, firstPaintCardCap]);
 
+  /**
+   * 이벤트 배너 칸 — 목록 대기·목록 화면이 **같은 요소**를 같은 자리(조각 안 3번째)에 둔다(배너 부품이 다시 만들어지지 않음 · 감사 L4).
+   * v5 D1: 배너가 없으면 빈 칸(8px)을 남기지 않는다(`empty:hidden`).
+   */
+  const tradeEventHeroHost = (
+    <div className={MARKET_EVENT_HERO_HOST_CLASS} data-trade-event-hero-host="1">
+      <EventPromotionHeroBanner placement="TRADE_HOME" refreshSignal={tradeHomeAdShuffleEpoch} />
+    </div>
+  );
+
   if (showLoading) {
+    /**
+     * 이벤트 배너 칸은 목록 화면과 **같은 자리(순서)·같은 요소**로 둔다 — 목록이 와도 배너 부품이 다시 만들어지지 않고(다시 받기 없음),
+     * 배너가 대기 중에 오면 그 자리에서 이어진다. 기억한 배너가 있으면 배너 부품이 받기 전에 같은 비율 자리를 그린다
+     * (전체 감사 L4 · `MarketHubFirstFold` 와 같은 칸 · `MARKET_EVENT_HERO_HOST_CLASS`).
+     */
     return (
       <>
         {tradePullRefreshRegister}
+        {null}
+        {tradeEventHeroHost}
         <div className={rootClass}>
           <MarketListPendingPlaceholder />
         </div>
@@ -1366,10 +1383,7 @@ export function HomeProductList({
           </button>
         </div>
       ) : null}
-      {/* v5 D1: 배너가 없으면 빈 칸(8px)을 남기지 않는다 */}
-      <div className={`${PHILIFE_FEED_INSET_X_CLASS} pb-2 empty:hidden`} data-trade-event-hero-host="1">
-        <EventPromotionHeroBanner placement="TRADE_HOME" refreshSignal={tradeHomeAdShuffleEpoch} />
-      </div>
+      {tradeEventHeroHost}
       <ul
         ref={listMeasureRef}
         className={`${rootClass} ${listClass}`}

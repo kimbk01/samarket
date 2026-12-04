@@ -20,7 +20,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useSetMainTier1ExtrasOptional } from "@/contexts/MainTier1ExtrasContext";
+import { useSetMainTier1ExtrasOptional, type MainTier1ChatActions } from "@/contexts/MainTier1ExtrasContext";
 import { CommunityMessengerHeaderActions } from "@/components/community-messenger/CommunityMessengerHeaderActions";
 import { CommunityMessengerHomeListPane } from "@/components/community-messenger/CommunityMessengerHomeListPane";
 import { CommunityMessengerPrivateGroupCreatePanel } from "@/components/community-messenger/CommunityMessengerPrivateGroupCreatePanel";
@@ -41,7 +41,6 @@ import { MessengerHomeSubScreenHost } from "@/components/community-messenger/Mes
 import { parseCommunityMessengerRoomIdFromPathname } from "@/lib/community-messenger/messenger-room-pathname";
 import { MessengerSplitListSectionProvider } from "@/components/community-messenger/MessengerSplitListSectionContext";
 import { MessengerBlockPeerConfirmModal } from "@/components/community-messenger/MessengerBlockPeerConfirmModal";
-import { samTier1HeaderRightColumn } from "@/lib/ui/tier1-header-icon";
 import { tryRedirectMessengerHomeAuthBlocked } from "@/lib/community-messenger/home/messenger-home-auth-blocked-redirect";
 import {
   resolveImportantRoomHighlightReason,
@@ -446,6 +445,7 @@ type CommunityMessengerHomeRouterEffectsHostProps = {
   setMainSection: Dispatch<SetStateAction<MessengerMainSection>>;
   setMainTier1Extras: ReturnType<typeof useSetMainTier1ExtrasOptional>;
   headerActionsNode: ReactNode;
+  headerChatActions: MainTier1ChatActions;
   roomActionSheetOpen: boolean;
   setRoomActionSheet: () => void;
   setOpenedMenuItemId: Dispatch<SetStateAction<string | null>>;
@@ -479,6 +479,7 @@ function CommunityMessengerHomeRouterEffectsHost({
   setMainSection,
   setMainTier1Extras,
   headerActionsNode,
+  headerChatActions,
   roomActionSheetOpen,
   setRoomActionSheet,
   setOpenedMenuItemId,
@@ -550,6 +551,7 @@ function CommunityMessengerHomeRouterEffectsHost({
     searchParams,
     setMainTier1Extras,
     headerActionsNode,
+    headerChatActions,
     roomActionSheetOpen,
     setRoomActionSheet,
     setOpenedMenuItemId,
@@ -2744,17 +2746,21 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
     resetMessengerTransientUi();
     openHomeOverlay("composer");
   }, [openHomeOverlay, resetMessengerTransientUi]);
-  /** 머리글 돋보기 = 채팅 검색(채팅 안, 시안 「8」) · 톱니 = 채팅 설정 하위 화면(시안 「7」) */
-  const headerActionsNode = useMemo(
-    () => (
-      <div className={samTier1HeaderRightColumn}>
-        <CommunityMessengerHeaderActions
-          onOpenSearch={() => openMessengerSubScreen({ kind: "search" })}
-          onOpenSettings={() => openMessengerSubScreen({ kind: "settings", page: "root" })}
-        />
-      </div>
-    ),
+  /**
+   * 머리글 돋보기 = 채팅 검색(채팅 안, 시안 「8」) · 톱니 = 채팅 설정 하위 화면(시안 「7」).
+   * 허브 머리글(휴대폰 1단·태블릿 위 막대)에는 동작만 등록한다 — 종은 머리글이 같은 자리에 갖는다(남은 위험 설계 판 2 §2-A).
+   * 노드는 머리글이 따로인 곳(라운지 머리글에서 연 메신저·거래/주문 채팅 1단)만 쓴다.
+   */
+  const headerChatActions = useMemo<MainTier1ChatActions>(
+    () => ({
+      onOpenSearch: () => openMessengerSubScreen({ kind: "search" }),
+      onOpenSettings: () => openMessengerSubScreen({ kind: "settings", page: "root" }),
+    }),
     [openMessengerSubScreen]
+  );
+  const headerActionsNode = useMemo(
+    () => <CommunityMessengerHeaderActions actions={headerChatActions} />,
+    [headerChatActions]
   );
   const updateRoomSummaryState = useCallback(
     (roomId: string, updater: (room: CommunityMessengerRoomSummary) => CommunityMessengerRoomSummary) => {
@@ -3460,6 +3466,7 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
         setMainSection={setMainSection}
         setMainTier1Extras={setMainTier1Extras}
         headerActionsNode={headerActionsNode}
+        headerChatActions={headerChatActions}
         roomActionSheetOpen={Boolean(roomActionSheet)}
         setRoomActionSheet={closeRoomActionSheet}
         setOpenedMenuItemId={setOpenedMenuItemId}

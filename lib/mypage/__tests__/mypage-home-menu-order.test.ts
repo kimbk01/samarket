@@ -78,9 +78,15 @@ describe("내정보 홈 = 분류 허브 (IA 2026-11-02)", () => {
 describe("비로그인 /mypage = 로그인 화면 (Owner 2026-11-02)", () => {
   it("로그인 본문 + 공개 행만 — 「—」 요약·회원 메뉴·관리자·로그아웃 없음", () => {
     const src = readFileSync(path.join(root, "components/mypage/MyPageGuestHomeDashboard.tsx"), "utf8");
-    const jsx = src.slice(src.indexOf("return ("));
+    const jsx = src.slice(src.indexOf("  return (\n"));
     expect(jsx).toContain("<AuthLoginPanel");
-    expect(jsx).toContain("MYPAGE_IA_GUEST_PUBLIC_ROWS");
+    /** 공개 행 묶음은 손님 첫 화면 자리와 같은 부품(전체 감사 M4 · 2026-12-05) */
+    expect(jsx).toContain("<MyPageGuestPublicSection");
+    const section = readFileSync(path.join(root, "components/mypage/MyPageGuestPublicSection.tsx"), "utf8");
+    expect(section).toContain("MYPAGE_IA_GUEST_PUBLIC_ROWS");
+    for (const banned of ["MyInfoStatGrid", "MyPageAdminMenuEntry", "LogoutActionTrigger"]) {
+      expect(section).not.toContain(banned);
+    }
     for (const banned of [
       "MyInfoStatGrid",
       "MyInfoQuickAccessSection",

@@ -79,7 +79,8 @@ describe("pickMainBottomNavPrefetchHrefs", () => {
     const philifeTabs = composeMainBottomNavDisplayTabs("/philife/x", BOTTOM_NAV_ITEMS);
     const hrefs = pickMainBottomNavPrefetchHrefs("/philife/x", philifeTabs);
     expect(hrefs).not.toContain("/philife");
-    expect(hrefs).toContain("/home");
+    /** HOME 은 이번 실행에서 마지막으로 본 같은 화면 주소(기본 `/`) — 누를 주소와 미리받기 주소 일치 (감사 H8) */
+    expect(hrefs).toContain("/");
     expect(hrefs).toContain("/stores");
     expect(hrefs.some((h) => h.startsWith("/community-messenger") && h.includes("section=chats") && h.includes("from=community"))).toBe(
       true

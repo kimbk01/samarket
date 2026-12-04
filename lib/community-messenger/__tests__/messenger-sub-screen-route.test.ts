@@ -101,8 +101,8 @@ describe("채팅 홈 — 하위 화면 연결", () => {
   const home = read("components/community-messenger/CommunityMessengerHome.tsx");
 
   it("머리글 돋보기 = 채팅 검색, 톱니 = 채팅 설정 하위 화면 (앱 전체 검색·설정 시트 아님)", () => {
-    expect(home).toContain('onOpenSearch={() => openMessengerSubScreen({ kind: "search" })}');
-    expect(home).toContain('onOpenSettings={() => openMessengerSubScreen({ kind: "settings", page: "root" })}');
+    expect(home).toContain('onOpenSearch: () => openMessengerSubScreen({ kind: "search" })');
+    expect(home).toContain('onOpenSettings: () => openMessengerSubScreen({ kind: "settings", page: "root" })');
     expect(home).not.toContain("MessengerSettingsSheet");
     expect(home).not.toContain("MessengerSearchSheet");
     expect(home).not.toContain("openGlobalSearchFromHere");
