@@ -146,27 +146,6 @@
   "after": {}
  },
  {
-  "file": "components/admin/community/external-import/ImportEditorPanel.tsx",
-  "before": null,
-  "after": {
-   "frame": "none"
-  }
- },
- {
-  "file": "components/admin/community/external-import/ImportSourcesPanel.tsx",
-  "before": "overflow-x-auto",
-  "after": {
-   "frame": "none"
-  }
- },
- {
-  "file": "components/admin/community/external-import/ImportSourcesPanel.tsx",
-  "before": "overflow-x-auto",
-  "after": {
-   "frame": "none"
-  }
- },
- {
   "file": "components/admin/community/kit/CommunityAdminKit.tsx",
   "before": "overflow-x-auto",
   "after": {

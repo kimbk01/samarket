@@ -102,19 +102,15 @@ describe("필라이프 옛 저장 문장 → 화면 언어 (재감사 2026-11-27
   });
 });
 
-describe("가져온 영상 링크 — 저장 문구 없이 표식만 (재감사 2026-11-27)", () => {
-  it("videoFromEmbed 는 「▶」 표식만 저장하고 화면은 영상 줄로 알아본다", async () => {
-    const { videoFromEmbed } = await import("@/lib/community-operator-import/normalize");
+describe("가져온 영상 링크 — 저장 문구 없이 표식만 (재감사 2026-11-27 · 가져오기 코드 삭제 2026-12-05 뒤 화면 판정만)", () => {
+  it("이미 저장된 「▶ 주소」 줄은 화면이 영상 줄로 알아본다", async () => {
     const { isImportedVideoLabel, splitPostTextWithVideos } = await import("@/lib/community/post-media-embed");
-    const yt = videoFromEmbed("https://www.youtube.com/embed/dQw4w9WgXcQ");
-    const vm = videoFromEmbed("https://player.vimeo.com/video/123456");
-    for (const v of [yt, vm]) {
-      expect(v?.label).toBe("▶");
-      expect(v!.label).not.toMatch(HANGUL);
-      expect(isImportedVideoLabel(v!.label)).toBe(true);
-      const [seg] = splitPostTextWithVideos(`${v!.label} ${v!.url}`);
-      expect(seg).toMatchObject({ kind: "video", label: "▶" });
-    }
+    const urls = ["https://www.youtube.com/embed/dQw4w9WgXcQ", "https://player.vimeo.com/video/123456"];
+    expect(isImportedVideoLabel("▶")).toBe(true);
+    const [a] = splitPostTextWithVideos(`▶ ${urls[0]}`);
+    const [b] = splitPostTextWithVideos(`▶ ${urls[1]}`);
+    expect(a).toMatchObject({ kind: "video", label: "▶" });
+    expect(b).toMatchObject({ kind: "video", label: "▶" });
   });
 });
 

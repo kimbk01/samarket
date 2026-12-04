@@ -187,7 +187,6 @@ const SCRIPT_DB_WRITERS = [
   "scripts/qa/ads-r2-creative-registration-production-proof.mjs",
   "scripts/qa/ads-r4-operations-control-production-proof.mjs",
   "scripts/qa/app-icon-case-c-product-logout.mjs",
-  "scripts/qa/community-operator-import-phase-f-production-e2e.mjs",
   "scripts/qa/customer-center-board-ui-prod-runtime.mjs",
   "scripts/qa/feed-banner-r6-fixture-20260810.mjs",
   "scripts/qa/gift-u3-1-accept-readback-runtime.mjs",
@@ -513,7 +512,8 @@ describe("C-48 static: guarded HTTP QA scripts default to a non-Production origi
     // 2026-11-12 죽은 코드 정리 D1: 추적 해제한 `.qa-logs/` QA 스크립트 3개 제외 → 110.
     // 2026-11-12 D6: 호출처 없는 고아 스크립트 1개 삭제 → 109.
     // 2026-12-04 재감사 v2 정리: 지워진 어드민 API 에 묶인 스크립트 8개 삭제 → 101.
-    expect(guarded.length).toBeGreaterThanOrEqual(101);
+    // 2026-12-05 홈 v2·유튜브 뉴스: 기사 가져오기(크롤링) 코드 삭제와 함께 그 운영 확인 스크립트 1개 삭제 → 100.
+    expect(guarded.length).toBeGreaterThanOrEqual(100);
     const offenders: string[] = [];
     for (const rel of guarded) {
       const src = read(rel);
@@ -539,7 +539,6 @@ describe("C-48 static: guarded HTTP QA scripts default to a non-Production origi
 describe("C-48 static: Playwright UI-action QA scripts against a live app", () => {
   /** Scripts whose UI actions commit server state → must call assertQaHttpWriteTarget before any navigation. */
   const UI_WRITE_SCRIPTS = [
-    "scripts/qa/community-operator-import-phase-f-production-e2e.mjs", // 적용 / 게시 / 임시저장
     "scripts/qa/owner-store-os-product-lifecycle-proof.mjs", // product create (setInputFiles) / Save / sold-out
     "scripts/qa/owner-store-os-product-save-debug.mjs", // new product Save
     "scripts/qa/stores-w-campaign-admin-cta-production-e2e.ts", // campaign Create / Save / Deactivate

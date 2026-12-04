@@ -30,6 +30,7 @@ import { adminTradeMarketV2CMessages } from "./catalog/admin-trade-market-v2-c";
 import { adminTradeMarketV2DMessages } from "./catalog/admin-trade-market-v2-d";
 import { adminTradeMarketV2EMessages } from "./catalog/admin-trade-market-v2-e";
 import { adminTradeMarketV2FMessages } from "./catalog/admin-trade-market-v2-f";
+import { adminHomeV2Messages } from "./catalog/admin-home-v2";
 import { adminTradeMarketV2GMessages } from "./catalog/admin-trade-market-v2-g";
 import { adminTradeMarketV2HMessages } from "./catalog/admin-trade-market-v2-h";
 import { adminLegalConsentMessages } from "./catalog/admin-legal-consent";
@@ -133,6 +134,7 @@ const ADMIN_KO = {
   ...adminTradeMarketV2DMessages.ko,
   ...adminTradeMarketV2EMessages.ko,
   ...adminTradeMarketV2FMessages.ko,
+  ...adminHomeV2Messages.ko,
   ...adminTradeMarketV2GMessages.ko,
   ...adminTradeMarketV2HMessages.ko,
   ...adminLegalConsentMessages.ko,
@@ -240,6 +242,7 @@ const ADMIN_EN = {
   ...adminTradeMarketV2DMessages.en,
   ...adminTradeMarketV2EMessages.en,
   ...adminTradeMarketV2FMessages.en,
+  ...adminHomeV2Messages.en,
   ...adminTradeMarketV2GMessages.en,
   ...adminTradeMarketV2HMessages.en,
   ...adminLegalConsentMessages.en,

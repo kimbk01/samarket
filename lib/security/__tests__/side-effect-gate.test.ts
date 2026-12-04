@@ -72,8 +72,8 @@ describe("cron 계약 — vercel.json cron 22개는 게이트, 통화 관련 2�
     "/api/cron/notification-push-handoff",
   ]);
 
-  it("cron 수 = 31 (변경 시 이 계약을 함께 갱신 · 2026-11-10 messenger-contacts-maintenance 추가 · 2026-11-12 moim-schedules 추가 · 2026-11-16 crew-rep-daily-recompute 추가 · 2026-11-18 request-budget-watch 추가 · 2026-11-24 messenger-video-orphan-gc 추가 · 2026-11-26 주문 1분 cron 2개 → store-orders-minute-tick 1개 · 2026-11-26 hourly-anomaly-watch 추가 · 2026-11-27 feed-ad-requests-review-expire 추가(광고 B-DB FB-12) · 2026-11-30 launch-intro-drafts-gc 추가(인트로 초안 고아 정리) · 2026-12-03 delivery-alert-sync 추가(배달 경고 동기화 A안) · 2026-12-04 data-retention·point-expire 추가(어드민 감사 8단계 R1·PT2))", () => {
-    expect(crons.length).toBe(31);
+  it("cron 수 = 30 (변경 시 이 계약을 함께 갱신 · 2026-11-10 messenger-contacts-maintenance 추가 · 2026-11-12 moim-schedules 추가 · 2026-11-16 crew-rep-daily-recompute 추가 · 2026-11-18 request-budget-watch 추가 · 2026-11-24 messenger-video-orphan-gc 추가 · 2026-11-26 주문 1분 cron 2개 → store-orders-minute-tick 1개 · 2026-11-26 hourly-anomaly-watch 추가 · 2026-11-27 feed-ad-requests-review-expire 추가(광고 B-DB FB-12) · 2026-11-30 launch-intro-drafts-gc 추가(인트로 초안 고아 정리) · 2026-12-03 delivery-alert-sync 추가(배달 경고 동기화 A안) · 2026-12-04 data-retention·point-expire 추가(어드민 감사 8단계 R1·PT2) · 2026-12-05 기사 가져오기 2개 삭제·youtube-news-daily 추가 → 30)", () => {
+    expect(crons.length).toBe(30);
   });
   for (const c of crons) {
     it(`${c.path}`, () => {

@@ -65,7 +65,7 @@ export const COMMUNITY_ADMIN_PAGE_FILTERS: Readonly<Record<string, Readonly<Reco
   "/admin/community/point-charges": { status: ["open", "approved", "rejected", "on_hold"] },
   "/admin/community/support": { status: ["waiting", "all"], type: ["appeal"] },
   "/admin/community/appeals": { tab: ["pending", "accepted", "rejected", "all"], caseId: null, period: null, from: null, to: null },
-  "/admin/community/external-import": { tab: ["jobs", "inbox", "sources", "rules"], status: ["failed"] },
+  "/admin/community/youtube-news": {},
   "/admin/community/posts": {
     tab: ["active", "hidden", "deleted", "reported"],
     origin: ["member", "imported"],
@@ -187,14 +187,6 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
     "moderation",
     "/admin/community/appeals",
     "RPC admin_community_appeals_page counts.pending (no decision AND case not RESOLVED|ARCHIVED — same as appeals page pending tab)"
-  ),
-  direct(
-    "community.import_failures_7d",
-    "admin_community_metric_import_failures_7d",
-    "action",
-    "content",
-    "/admin/community/external-import?tab=jobs&status=failed",
-    "community_import_jobs status=failed or failed_count>0, created ∈ last 7 Manila days"
   ),
 
   // ── 위험 ────────────────────────────────────────────────────────────────

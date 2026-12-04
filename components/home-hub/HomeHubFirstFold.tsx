@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
@@ -20,6 +21,7 @@ import { resolveHomeTopAreas } from "@/lib/home/home-top-areas";
 import { useHubPublicConfig } from "@/lib/hub/hub-public-config.client";
 import { dibayDomainChromeElementPropsForId } from "@/lib/ui/dibay-domain-chrome";
 import { samTier1HeaderIconCluster } from "@/lib/ui/tier1-header-icon";
+import { readRememberedHomeV2Preset } from "@/lib/home/home-v2-preset-memory";
 
 /**
  * 자리 칸 구성 — 공개 설정 묶음의 홈 구성(DB 값)이 있으면 실제 홈과 같은 함수로, 없으면(모름) 기기 기억 · 기본 모양.
@@ -67,6 +69,8 @@ export function HomeHubFirstFold() {
   const hub = useHubPublicConfig();
   const stored = homeFirstFoldMemory.useShape();
   const lastRun = useLastRunSnapshot();
+  /** 꾸미기 묶음 = 지난번 홈이 서버 시각으로 정한 값(기기 시계로 판정하지 않음 — 설계 §2-1). 이 칸은 공개 설정이 기기에 있을 때만 그려져 서버 HTML 에 없다 */
+  const [rememberedPreset] = useState(() => readRememberedHomeV2Preset());
   const presence = resolveHomeHubFirstFoldPresence(hub?.home, stored, member);
   /** 주소 = 홈 화면 확인 중과 같은 규칙: 지난 실행이 회원이면 그 주소 한 줄, 아니면 회색 칸 */
   const addressLine = member && lastRun?.member === true ? lastRun.addressLine?.trim() || null : null;
@@ -75,6 +79,35 @@ export function HomeHubFirstFold() {
   const myKinds = stored?.myKinds ?? [];
   const topAreas = resolveHomeTopAreas({ ...presence, services: showServices, my: showMy });
   const shape = { ...presence, services: showServices };
+
+  /** 홈 v2 — 실제 v2 와 같은 틀(초록 히어로 + 겹친 흰 카드 자리). 공개 설정 묶음이 DB 값으로 v2 라고 할 때만 */
+  if (hub?.home?.source === "db" && hub.home.config.design === "v2") {
+    const v2 = hub.home.config.v2Hero;
+    const look = v2.presets[rememberedPreset ?? v2.activePreset];
+    return (
+      <div
+        className="hv2"
+        aria-hidden
+        data-home-first-fold
+        data-home-design="v2"
+        data-bg={look.background.kind === "photo" ? "photo" : look.background.color}
+        data-ba="none"
+      >
+        <div className="hv2-hero">
+          <div className="hv2-hdr">
+            <span className="hv2-logo">
+              diba<em>Y</em>
+            </span>
+          </div>
+        </div>
+        <div className="hv2-wrap">
+          <div className="hv2-me" style={{ minHeight: member ? 210 : 260 }}>
+            <span className="hv2-skel" style={{ width: "40%", height: 18 }} />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="home-r3 home-r3--ph" aria-hidden data-home-first-fold>

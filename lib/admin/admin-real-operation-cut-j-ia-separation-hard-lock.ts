@@ -483,6 +483,8 @@ export const CUT_J_PLATFORM_V3_DELETED_LEAVES = [
   { key: "rec-automation", path: "/admin/recommendation-automation" },
   { key: "manage-reports", path: "/admin/recommendation-reports" },
   { key: "cp-faq", path: "/admin/customer-platform/faq" },
+  // 홈 v2·유튜브 뉴스 설계 §3-8 (Owner 「크롤링 자체를 삭제」 2026-12-05) — 기사 가져오기 화면·API·예약 작업 코드 삭제(DB 표는 남김)
+  { key: "community-external-import", path: "/admin/community/external-import" },
 ] as const;
 
 /** 2026-10-30 Owner — 앱 버전·업데이트 설정(`app-meta`)은 O-8 숨김에서 해제해 시스템 사이드바에 노출. */

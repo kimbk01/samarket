@@ -19,6 +19,15 @@ import { MYPAGE_TRADE_FAVORITES_HREF } from "@/lib/mypage/trade-hub-paths";
 import type { RequireAuthActionType } from "@/lib/auth/require-auth-action";
 import type { MessageKey } from "@/lib/i18n/message-key";
 import { homeHubMessages } from "@/lib/i18n/catalog/home-hub";
+import {
+  cloneHomeV2Hero,
+  defaultHomeV2Hero,
+  normalizeHomeDesign,
+  normalizeHomeV2Hero,
+  validateHomeV2HeroPayload,
+  type HomeDesign,
+  type HomeV2HeroConfig,
+} from "@/lib/home/home-v2-hero-contract";
 
 export const HOME_LAYOUT_SETTINGS_KEY = "home_layout" as const;
 export const HOME_LAYOUT_SERVER_CACHE_TAG = "home-layout" as const;
@@ -425,6 +434,13 @@ export type HomeLayoutConfig = {
   trades: HomeTradesConfig;
   posts: HomePostsConfig;
   shortcuts: HomeShortcutConfig[];
+  /**
+   * 홈 디자인 (시안 v12 · Owner 2026-12-05) — v1 = 지금 홈, v2 = 히어로 홈. 값이 없으면 v1.
+   * schemaVersion 은 2 그대로 — 값을 더했을 뿐이라 예전 저장값·예전 앱 기억값을 그대로 읽는다.
+   */
+  design: HomeDesign;
+  /** v2 히어로 꾸미기 — `lib/home/home-v2-hero-contract.ts` */
+  v2Hero: HomeV2HeroConfig;
 };
 
 function section(key: HomeSectionKey, visible = true): HomeSectionConfig {
@@ -545,6 +561,8 @@ export const DEFAULT_HOME_LAYOUT: HomeLayoutConfig = {
     { key: "chat", visible: false },
     { key: "events", visible: false },
   ],
+  design: "v1",
+  v2Hero: defaultHomeV2Hero(),
 };
 
 /* ───────────────────────── 정규화 ───────────────────────── */
@@ -871,6 +889,8 @@ export function normalizeHomeLayout(raw: unknown): HomeLayoutConfig {
       sort: pickEnum(posts.sort, HOME_POST_SORTS, dP.sort),
     },
     shortcuts: normalizeShortcuts(raw.shortcuts),
+    design: normalizeHomeDesign(raw.design),
+    v2Hero: normalizeHomeV2Hero(raw.v2Hero),
   };
 }
 
@@ -901,6 +921,8 @@ export function validateHomeLayoutPayload(raw: unknown): HomeLayoutValidation {
   if (isRecord(raw.stores) && Array.isArray(raw.stores.picks) && raw.stores.picks.length > HOME_STORE_PICKS_MAX) {
     return { ok: false, error: "too_many_store_picks" };
   }
+  const v2Error = validateHomeV2HeroPayload(raw.v2Hero, isSafeHomeImageUrl);
+  if (v2Error) return { ok: false, error: v2Error };
   const config = normalizeHomeLayout(raw);
   const visibleServices = config.services.filter((s) => s.visible);
   if (visibleServices.filter((s) => s.size === "large").length > HOME_SERVICE_LARGE_MAX) {
@@ -950,6 +972,8 @@ export function cloneHomeLayout(c: HomeLayoutConfig): HomeLayoutConfig {
     trades: { ...c.trades },
     posts: { ...c.posts },
     shortcuts: c.shortcuts.map((s) => ({ ...s })),
+    design: c.design,
+    v2Hero: cloneHomeV2Hero(c.v2Hero),
   };
 }
 

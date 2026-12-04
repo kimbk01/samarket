@@ -120,6 +120,7 @@ DIBAY는 원칙적으로 이용자 동의 없이 개인정보를 외부에 판�
 - Upstash Redis: API 속도 제한 등 운영
 - Vercel: 웹 애플리케이션 호스팅
 - Anthropic(Claude): 회원이 「번역 보기」를 누른 게시물의 제목·본문 번역(작성자 이름·연락처 등 계정 정보는 보내지 않음)
+- Google(YouTube): 정보 공유 「뉴스」·홈의 뉴스 영상 표시·재생 — 미리보기 그림을 YouTube 서버에서 받고, 영상을 누르면 YouTube(youtube-nocookie.com)에서 재생되며 이때 YouTube 가 기기·접속 정보를 처리할 수 있음(DIBAY 계정 정보는 보내지 않음)
 
 각 서비스는 해당 기능 제공에 필요한 범위의 데이터를 처리합니다.
 
@@ -292,6 +293,7 @@ We use infrastructure and services such as:
 - Upstash Redis — rate limiting and operations
 - Vercel — web hosting
 - Anthropic (Claude) — translating a post's title and text when a member taps "See translation" (no account details such as author name or contact are sent)
+- Google (YouTube) — news videos in Lounge News and on home: preview images load from YouTube, and a tapped video plays from YouTube (youtube-nocookie.com), which may process device and connection data (no DIBAY account details are sent)
 
 Each processes data as needed for its function.
 

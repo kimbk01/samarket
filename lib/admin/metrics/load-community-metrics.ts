@@ -187,13 +187,6 @@ export async function loadCommunityMetrics(
           sectionErrors.push("appeals_waiting:error");
           return null;
         }) as Promise<number | null>,
-      count("import_failures_7d", () =>
-        sbAny
-          .from("community_import_jobs")
-          .select("id", head)
-          .gte("created_at", last7From)
-          .or("status.eq.failed,failed_count.gt.0")
-      ),
       // 건수만 (붙이기 조회 없음 · DB 1회) — 화면 total 과 같은 값
       countCommunityReportGroupsForAdmin({ tab: staleTab, createdToIso: staleToIso })
         .then((r) => {
@@ -305,7 +298,6 @@ export async function loadCommunityMetrics(
   const [
     supportWaiting,
     appealsWaiting,
-    importFailures,
     staleReports,
     postsActiveMember,
     postsActiveImported,
@@ -325,7 +317,6 @@ export async function loadCommunityMetrics(
   const directValues: Record<string, number | null> = {
     "community.support_waiting": supportWaiting,
     "community.appeals_waiting": appealsWaiting,
-    "community.import_failures_7d": importFailures,
     "community.reports_stale_24h": staleReports,
     "community.posts_active.member": postsActiveMember,
     "community.posts_active.imported": postsActiveImported,

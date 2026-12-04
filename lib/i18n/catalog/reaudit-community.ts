@@ -60,14 +60,6 @@ export const reauditCommunityMessages = {
     category_slug_err_taken: "이미 사용 중인 slug입니다.",
     category_slug_err_check_failed: "slug를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.",
     /** 외부 글 가져오기 게시 오류 코드 (`lib/community-operator-import/publish-errors.ts`·`draft-apply.ts`) — 관리자 화면 */
-    community_import_err_published_elsewhere: "같은 원문이 이미 커뮤니티에 게시되어 있습니다 (이전 수집 또는 다른 게시판). 새로 게시하지 않습니다.",
-    community_import_err_already_published: "이미 게시된 글입니다. 「업데이트」를 사용하세요.",
-    community_import_err_not_published: "아직 게시되지 않은 글입니다. 「게시」를 사용하세요.",
-    community_import_err_post_missing: "연결된 게시물이 없거나 수집 게시물이 아닙니다.",
-    community_import_err_empty_content: "제목과 본문이 필요합니다.",
-    community_import_err_rpc_missing: "게시 DB 함수가 아직 적용되지 않았습니다 (마이그레이션 대기).",
-    community_import_err_no_selection: "게시할 글을 선택하세요.",
-    community_import_err_topic_required: "DIBAY 주제를 선택하세요. 기본 주제 자동 선택이 없습니다.",
   },
   en: {
     community_og_err_page_url_required: "Enter a page address.",
@@ -116,13 +108,5 @@ export const reauditCommunityMessages = {
     category_slug_err_format: "Use lowercase letters, numbers, and hyphens only. e.g. jobs, real-estate",
     category_slug_err_taken: "This slug is already in use.",
     category_slug_err_check_failed: "Couldn't check the slug. Try again shortly.",
-    community_import_err_published_elsewhere: "This source is already posted in the community. Not posting again.",
-    community_import_err_already_published: "Already posted. Use Update.",
-    community_import_err_not_published: "Not posted yet. Use Post.",
-    community_import_err_post_missing: "No linked post, or it isn't an imported post.",
-    community_import_err_empty_content: "A title and body are required.",
-    community_import_err_rpc_missing: "The posting database function isn't set up yet.",
-    community_import_err_no_selection: "Choose posts to publish.",
-    community_import_err_topic_required: "Choose a DIBAY topic. No topic is picked by default.",
   },
 } as const;

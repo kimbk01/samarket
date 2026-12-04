@@ -203,7 +203,7 @@ export function communityAuditTargetHref(
     case "point_charge_request":
       return raw ? `/admin/community/point-charges?status=all&requestId=${enc}` : "/admin/community/point-charges?status=all";
     default:
-      return t.startsWith("community_import") ? "/admin/community/external-import" : null;
+      return null;
   }
 }
 

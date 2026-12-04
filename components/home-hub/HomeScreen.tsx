@@ -2,7 +2,7 @@
 
 import { loungeServiceEntryHref, type LoungeServiceId } from "@/lib/lounge/lounge-service-nav";
 import { noteTradeMarketplaceEntryNavigation } from "@/lib/trade/location/trade-marketplace-entry-scope";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, MapPin, Search } from "lucide-react";
 import { openGlobalSearchFromHere } from "@/lib/search/global/global-search-navigation-ssot";
@@ -49,6 +49,8 @@ const HomeTelringRecent = dynamic(
 import { HomeNoticeLine } from "@/components/home-hub/HomeNoticeLine";
 import { HomeDiscoverFeed } from "@/components/home-hub/HomeDiscoverFeed";
 import { useHomeRotation } from "@/components/home-hub/use-home-rotation";
+import { HomeV2Screen } from "@/components/home-hub/v2/HomeV2Screen";
+import type { YoutubeNewsItem } from "@/lib/news/youtube-news-contract";
 
 /**
  * 앱 홈 `/`·`/home` — 슈퍼앱 개편 (Owner 「제안대로 승인」 2026-11-26 · `docs/design/home-superapp-redesign-design-2026-11-26.md`,
@@ -65,11 +67,21 @@ const HOME_MENU_LOUNGE_SERVICE: Partial<Record<HomeMenuKey, LoungeServiceId>> = 
   moim: "moim",
 };
 
+/** 서버−기기 시각 차이 — 문서(앱 실행)당 첫 홈에서 한 번 잰다 (홈 v2 꾸미기 기간 판정용) */
+let homeServerClockOffset: number | null = null;
+const noClockSubscribe = () => () => undefined;
+
 export function HomeScreen({
   initialLayout,
   initialLayoutMeta = null,
   initialCatalog,
+  initialNews = [],
+  initialServerNow,
 }: {
+  /** 홈 v2 「오늘 영상 뉴스」 — 서버가 v2 일 때만 채운다 */
+  initialNews?: YoutubeNewsItem[];
+  /** 서버가 그린 시각 — 홈 v2 꾸미기 기간 판정 기준 */
+  initialServerNow?: number;
   initialLayout: HomeLayoutConfig;
   /** 서버 구성의 출처·판 — 첫 화면 자리용 공개 설정(`hub-public-config`)을 고치는 데만 쓴다 */
   initialLayoutMeta?: { source: "db" | "default"; revision: string | null } | null;
@@ -94,6 +106,30 @@ export function HomeScreen({
     prewarmHomePressFeedback();
   }, []);
   const [rateCalcOpen, setRateCalcOpen] = useState(false);
+  /**
+   * 홈 v2 꾸미기 기간 판정 시각 = 서버 시각 (설계 §2-1). 서버 HTML 과 같은 값으로 그리고(hydration 일치),
+   * 당겨서 새로고침 때는 「처음 잰 서버−기기 차이」를 더해 서버 시각으로 맞춘다 — 기기 시계가 틀려도 같은 묶음.
+   */
+  const [v2Now, setV2Now] = useState(() =>
+    homeServerClockOffset != null ? Date.now() + homeServerClockOffset : (initialServerNow ?? 0)
+  );
+  /** 서버 HTML 을 이어받는(hydration) 첫 그림인지 — 그때의 서버 시각만 방금 잰 값이다(경로 캐시로 받은 값은 최대 5분 묵음) */
+  const hydratingRender = useSyncExternalStore(noClockSubscribe, () => false, () => true);
+  const fromServerHtml = useRef(hydratingRender);
+  useEffect(() => {
+    // 문서당 한 번, 서버 HTML 을 이어받은 홈에서만 잰다 — 다른 화면에서 시작해 넘어온 홈은 재지 않는다(묵은 시각 고정 방지)
+    if (fromServerHtml.current && initialServerNow != null && homeServerClockOffset == null) homeServerClockOffset = initialServerNow - Date.now();
+  }, [initialServerNow]);
+  /** 시각 차이를 못 잰 홈(다른 화면에서 시작) — 붙을 때 받은 서버 시각에서 흐른 시간만큼 이어 간다 */
+  const mountClock = useRef<{ server: number; device: number } | null>(null);
+  useEffect(() => {
+    if (initialServerNow != null && mountClock.current == null) mountClock.current = { server: initialServerNow, device: Date.now() };
+  }, [initialServerNow]);
+  useEffect(() => {
+    if (refreshSeq <= 0) return;
+    if (homeServerClockOffset != null) setV2Now(Date.now() + homeServerClockOffset);
+    else if (mountClock.current) setV2Now(mountClock.current.server + (Date.now() - mountClock.current.device));
+  }, [refreshSeq]);
   /** 「내 진행 중」 받은 줄 종류 — null = 아직 받기 전(그동안은 지난번 기억으로 자리, 감사 H5) */
   const [myKinds, setMyKinds] = useState<HomeMyActivityKind[] | null>(null);
 
@@ -265,6 +301,59 @@ export function HomeScreen({
     layout.header.showAddress,
     isMember,
   ]);
+
+  /**
+   * 홈 v2 (어드민 「홈 디자인」 = v2 · Owner 2026-12-05) — 머리줄 판정·피드·정보 띠는 v1 과 같은 값·같은 부품을 넘긴다.
+   * 모양(칸 구성 기록)은 v1 효과가 그대로 남긴다 — v2 는 첫 화면 자리를 `HomeHubFirstFold` 의 v2 뼈대로 그린다.
+   */
+  if (layout.design === "v2") {
+    return (
+      <div onClickCapture={homePressDelegate} onPointerDownCapture={homePressPointerDown}>
+        <HomeV2Screen
+          layout={layout}
+          memberProfile={membership.status === "member" ? membership.profile : null}
+          memberPending={memberPending}
+          headerMember={headerMember}
+          addressLabel={headerPending ? null : addressLabel}
+          addressPending={<HomeAddressPendingBar />}
+          onOpenAddress={() => {
+            if (isMember) router.push("/mypage/addresses");
+            else void requireAuthAction("address_save", () => router.push("/mypage/addresses"), { next: "/home" });
+          }}
+          bell={<Tier1NotificationAnchor />}
+          showLogin={!headerMember && (isGuest || (membershipChecking && !authCookieHint))}
+          newsItems={initialNews}
+          infoStrip={
+            <HomeInfoStrip
+              isMember={isMember}
+              memberPending={memberPending}
+              refreshSeq={refreshSeq}
+              rateCalcOpen={rateCalcOpen}
+              onRateCalcOpenChange={setRateCalcOpen}
+            />
+          }
+          feed={
+            sections.includes("feed") ? (
+              <HomeDiscoverFeed
+                layout={layout}
+                tradeCategories={catalog.tradeCategories}
+                storeCategories={catalog.storeCategories}
+                isMember={isMember}
+                membershipChecking={membership.status === "checking"}
+                memberPending={memberPending}
+                rot={rot}
+                refreshSeq={refreshSeq}
+              />
+            ) : null
+          }
+          refreshSeq={refreshSeq}
+          pullHost={<HomePullRefreshHost />}
+          ptrSlot={<DibayPtrSlot store={homePtrStore} tone="onBrand" dataAttribute="data-home-ptr-hint" />}
+          now={v2Now}
+        />
+      </div>
+    );
+  }
 
   return (
     /* 누름 피드백 = 홈 전체 위임 (설계 v2 §4) — 피드·공지·종까지 같은 진동·소리 */

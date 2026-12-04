@@ -54,6 +54,8 @@ import type {
   AdminHomeStorePreviewRow,
 } from "@/app/api/admin/home-layout/stores-preview/route";
 import { storeDisplayStatusLabelKey } from "@/lib/stores/store-display-status-label";
+import { AdminHomeV2DesignSection, HOME_V2_SAVE_ERROR_KEY } from "@/components/admin/home/AdminHomeV2DesignSection";
+import type { HomeV2PresetId } from "@/lib/home/home-v2-hero-contract";
 
 type LoadResponse = {
   ok: boolean;
@@ -1073,6 +1075,9 @@ export function AdminHomeLayoutPage() {
     [toast]
   );
   const [tab, setTab] = useState<TabKey>("sections");
+  /** 취소·다시 불러오기 때 「홈 디자인」 칸의 입력 중 값(기간 등)을 비운다 */
+  const [designResetSeq, setDesignResetSeq] = useState(0);
+  const [v2Editing, setV2Editing] = useState<HomeV2PresetId>("base");
   const [, setBannerFocus] = useState<{ id: string; nonce: number } | null>(null);
 
   const setDraft = useCallback<SetDraft>((fn) => {
@@ -1089,6 +1094,7 @@ export function AdminHomeLayoutPage() {
       setSaved(cloneHomeLayout(data.config));
       setDraftState(cloneHomeLayout(data.config));
       setRevision(data.revision ?? null);
+      setDesignResetSeq((n) => n + 1);
       setSource(data.source ?? "default");
       setCatalog(data.catalog ?? EMPTY_CATALOG);
     } catch (e) {
@@ -1106,7 +1112,7 @@ export function AdminHomeLayoutPage() {
   const dirty = useMemo(() => JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
 
   const errorText = (code: string) => {
-    const key = SAVE_ERROR_KEY[code];
+    const key = SAVE_ERROR_KEY[code] ?? HOME_V2_SAVE_ERROR_KEY[code];
     return key ? tr(key) : tr("admin_home_layout_save_failed", { reason: code });
   };
 
@@ -1184,7 +1190,13 @@ export function AdminHomeLayoutPage() {
             {saving ? tr("admin_home_layout_saving") : tr("admin_home_layout_save")}
           </AdminActionButton>
           {dirty ? (
-            <AdminActionButton disabled={saving} onClick={() => setDraftState(saved ? cloneHomeLayout(saved) : draft)}>
+            <AdminActionButton
+              disabled={saving}
+              onClick={() => {
+                setDraftState(saved ? cloneHomeLayout(saved) : draft);
+                setDesignResetSeq((n) => n + 1);
+              }}
+            >
               {tr("admin_home_layout_revert")}
             </AdminActionButton>
           ) : null}
@@ -1192,6 +1204,14 @@ export function AdminHomeLayoutPage() {
       </div>
 
       {!adminAction.allowed && adminAction.reason ? <p className="sam-text-body-secondary text-sam-muted">{adminAction.reason}</p> : null}
+
+      <AdminHomeV2DesignSection
+        key={`${revision ?? "default"}:${designResetSeq}`}
+        draft={draft}
+        setDraft={setDraft}
+        editing={v2Editing}
+        setEditing={setV2Editing}
+      />
 
       <AdminTabs
         tabs={TABS.map((x) => ({
