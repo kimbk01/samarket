@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireSuperAdmin } from "@/lib/admin/require-admin-permission";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const outcome = await runPointExpireDb(gate.sb, asOfDate, {
       id: gate.actor.userId,
-      nickname: gate.actor.profile.nickname ?? "관리자",
+      nickname: gate.actor.profile.nickname ?? (await adminAuditNote("admin_audit_note_actor_fallback")),
     });
     if (!outcome.ok) {
       const status =

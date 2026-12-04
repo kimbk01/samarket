@@ -19,6 +19,9 @@ import {
 } from "@/lib/admin/notification-campaigns/campaign-status-machine";
 import { formatAdminShortIdEllipsis } from "@/components/admin/ui/AdminTechId";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
@@ -594,7 +597,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
           onReset={hasFilters ? resetFilters : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border">
+        <AdminManagementTableViewport frame="none" className="rounded-ui-rect border border-sam-border">
           {/* 1366·1440 관리자 화면에서 가로 스크롤 없이(Production 1440 실측: 표 1332 > 칸 1118 → 줄임). */}
           <table className="w-full min-w-[860px] text-left text-sm">
             <thead className="border-b border-sam-border bg-sam-app text-[12px] text-sam-muted">
@@ -723,27 +726,27 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
                           </AdminActionButton>
                         ) : null}
                         {sentLike && !inArchive ? (
-                          <AdminActionButton
+                          <AdminGuardedButton
+                            guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend}
                             variant="secondary"
                             size="sm"
-                            disabled={!sendAction.allowed}
                             onClick={() => setResendTarget({ row: toSentRow(r), mode: st && st.push_fail > 0 ? "failed" : "same" })}
                             data-admin-notif-resend="1"
                           >
                             {st && st.push_fail > 0 ? tx("admin_notifications_resend_failed") : tx("admin_notifications_resend")}
-                          </AdminActionButton>
+                          </AdminGuardedButton>
                         ) : null}
                         {recurring ? (
                           <>
-                            <AdminActionButton
+                            <AdminGuardedButton
+                              guardPath={ADMIN_WRITE_GUARD_PATHS.notificationSend}
                               variant="secondary"
                               size="sm"
-                              disabled={!sendAction.allowed}
                               onClick={() => setRepeatRow(toSentRow(r))}
                               data-admin-notif-repeat-edit="1"
                             >
                               {tx("admin_notifications_repeat_settings")}
-                            </AdminActionButton>
+                            </AdminGuardedButton>
                             <AdminActionButton variant="secondary" size="sm" disabled={acting} onClick={() => void runLifecycle(r.id, "stop_recurring")}>
                               {tx("admin_notifications_end")}
                             </AdminActionButton>
@@ -771,7 +774,7 @@ export function AdminNotificationCampaignsPage({ scope }: { scope?: AdminNotific
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       <AdminPagination

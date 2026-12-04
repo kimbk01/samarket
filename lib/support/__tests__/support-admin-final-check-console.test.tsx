@@ -65,6 +65,7 @@ vi.mock("@/lib/supabase/private-realtime-channel-options", () => ({ privateRealt
 
 import { MESSAGES } from "@/lib/i18n/messages";
 import { AdminSupportPage } from "@/components/admin/support/AdminSupportPage";
+import { AdminToastHost, resetAdminToastsForTest } from "@/components/admin/ui/AdminToastHost";
 import {
   createSupportCaseCountCache,
   dispatchAdminSupportCaseChange,
@@ -150,6 +151,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root?.unmount());
+  act(() => resetAdminToastsForTest());
   host?.remove();
   root = null;
   host = null;
@@ -167,7 +169,13 @@ async function mount() {
   document.body.appendChild(host);
   root = createRoot(host);
   await act(async () => {
-    root!.render(<AdminSupportPage />);
+    // 재감사 v2 §6-11 S5: 저장 실패·안내는 공용 토스트 — 셸처럼 호스트를 함께 그린다
+    root!.render(
+      <>
+        <AdminSupportPage />
+        <AdminToastHost />
+      </>
+    );
   });
   await flush();
 }
@@ -224,6 +232,8 @@ async function typeDraft(text: string) {
 const writePatches = () => calls.filter((c) => c.method === "PATCH" && c.body?.action !== "seen");
 
 const centerText = () => q("[data-admin-support-center]")?.textContent ?? "";
+/** 공용 토스트 글 (재감사 v2 §6-11 S5 — 저장 결과·실패 안내) */
+const toastText = () => [...host!.querySelectorAll("[data-admin-toast]")].map((n) => n.textContent ?? "").join(" ");
 
 describe("H1 — 문의를 바꿔 누르면 이전 문의가 남지 않고, 저장은 보이는 문의로만 (동작)", () => {
   it("A → B 클릭, B 응답 뒤 늦은 A 응답 → 화면 B · 답변은 B 로 · B 의 seenLastMessageAt", async () => {
@@ -292,7 +302,7 @@ describe("M6 — 「상담 종료」는 본 마지막 글 시각을 보내고, c
     expect(getsAfter).toBe(getsBefore + 1);
     await resolveDetail("B", { last_message_at: "2026-11-28T03:00:00Z" }, "new customer msg");
     expect(centerText()).toContain("new customer msg");
-    expect(centerText()).toContain("admin_support_error_case_updated");
+    expect(toastText()).toContain("admin_support_error_case_updated");
   });
 });
 

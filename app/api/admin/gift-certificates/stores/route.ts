@@ -5,12 +5,8 @@ import {
   adminGiftProfileLabel,
   loadAdminGiftProfileMap,
 } from "@/lib/gift-certificate/admin-gift-ops-profile";
-import {
-  aggregateGiftRevenuePendingRecognized,
-  isRedemptionRecognizedFromLedger,
-} from "@/lib/gift-certificate/gift-revenue-recognition";
 import { GIFT_TABLES } from "@/lib/gift-certificate/gift-certificate-schema";
-import { loadGiftRailPayoutSummary } from "@/lib/gift-certificate/gift-rail-payout";
+import { loadAdminGiftStoreMoneyMap, type AdminGiftStoreMoney } from "@/lib/gift-certificate/admin-gift-store-money";
 import { adminGiftFetchAllRows, adminGiftFetchByIds } from "@/lib/gift-certificate/admin-gift-full-scan";
 import { adminGiftIlikePattern, parseAdminGiftListPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import { internalErrorResponse } from "@/lib/security/internal-error-response";
@@ -21,172 +17,6 @@ export const dynamic = "force-dynamic";
 
 function s(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
-}
-
-function n(v: unknown): number {
-  return Math.trunc(Number(v) || 0);
-}
-
-/**
- * 매장별 상품권 금액 — 플랫폼 감사 v3 §3-4: 예전에는 사용 2,000행·원장 10,000행·발급 2,000행 등 정해진 개수까지만 읽어
- * 데이터가 늘면 합계가 조용히 틀렸다. 이제 모든 목록을 1,000행씩 끝까지 읽어 더한다(`adminGiftFetchAllRows`).
- */
-async function storeMoneySnapshot(sb: SupabaseClient, storeId: string) {
-  const all = async <T,>(read: Promise<{ ok: true; rows: T[] } | { ok: false; error: string }>): Promise<T[]> => {
-    const r = await read;
-    if (!r.ok) throw new Error(r.error);
-    return r.rows;
-  };
-  const [
-    { data: avail },
-    { data: cash },
-    recoveryRows,
-    cashOuts,
-    conversions,
-    redemptions,
-    ledgerRows,
-    activeProductsHead,
-    instances,
-  ] = await Promise.all([
-    sb.rpc("gift_certificate_store_revenue_available", { p_store_id: storeId }),
-    sb.from(GIFT_TABLES.storeCashAccounts).select("balance").eq("store_id", storeId).maybeSingle(),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb
-          .from(GIFT_TABLES.storeCashRecoveryObligations)
-          .select("id, amount_remaining, status")
-          .eq("store_id", storeId)
-          .in("status", ["OPEN", "PARTIALLY_CLEARED"])
-          .order("id")
-          .range(from, to)
-      )
-    ),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb.from(GIFT_TABLES.cashOutRequests).select("id, amount, status").eq("store_id", storeId).order("id").range(from, to)
-      )
-    ),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb.from(GIFT_TABLES.conversionRequests).select("id, amount, status").eq("store_id", storeId).order("id").range(from, to)
-      )
-    ),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb
-          .from(GIFT_TABLES.redemptions)
-          .select("id, redeemed_amount, platform_fee_amount, merchant_net_amount, reversed")
-          .eq("store_id", storeId)
-          .order("id")
-          .range(from, to)
-      )
-    ),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb
-          .from(GIFT_TABLES.revenueLedger)
-          .select("id, redemption_id, entry_type, amount")
-          .eq("store_id", storeId)
-          .in("entry_type", ["REVENUE_AVAILABLE", "RECOGNITION_CORRECTION", "REVERSED"])
-          .order("id")
-          .range(from, to)
-      )
-    ),
-    sb.from(GIFT_TABLES.products).select("id", { count: "exact", head: true }).eq("store_id", storeId).eq("active", true),
-    all(
-      adminGiftFetchAllRows<Record<string, unknown>>((from, to) =>
-        sb.from(GIFT_TABLES.instances).select("id, remaining_balance, status").eq("store_id", storeId).order("id").range(from, to)
-      )
-    ),
-  ]);
-
-  const ledgerByRedemption = new Map<string, Array<{ entry_type: string; amount: number }>>();
-  for (const lr of ledgerRows ?? []) {
-    const rid = s((lr as { redemption_id?: string }).redemption_id);
-    if (!rid) continue;
-    const list = ledgerByRedemption.get(rid) ?? [];
-    list.push({
-      entry_type: s((lr as { entry_type?: string }).entry_type),
-      amount: n((lr as { amount?: number }).amount),
-    });
-    ledgerByRedemption.set(rid, list);
-  }
-
-  const revRows = ((redemptions ?? []) as Record<string, unknown>[]).map((r) => {
-    const id = s(r.id);
-    return {
-      reversed: r.reversed === true,
-      recognized: isRedemptionRecognizedFromLedger(ledgerByRedemption.get(id) ?? []),
-      redeemedAmount: n(r.redeemed_amount),
-      platformFeeAmount: n(r.platform_fee_amount),
-      merchantNetAmount: n(r.merchant_net_amount),
-    };
-  });
-  const split = aggregateGiftRevenuePendingRecognized(revRows);
-
-  let cashOutHold = 0;
-  let cashOutRequested = 0;
-  let cashOutPaid = 0;
-  for (const raw of cashOuts ?? []) {
-    const r = raw as { amount?: number; status?: string };
-    const amt = n(r.amount);
-    const st = s(r.status).toUpperCase();
-    if (st === "REQUESTED") cashOutRequested += amt;
-    else if (st === "APPROVED") cashOutHold += amt;
-    else if (st === "PAID") cashOutPaid += amt;
-  }
-
-  let conversionPending = 0;
-  let conversionConverted = 0;
-  for (const raw of conversions ?? []) {
-    const r = raw as { amount?: number; status?: string };
-    const amt = n(r.amount);
-    const st = s(r.status).toUpperCase();
-    if (st === "REQUESTED") conversionPending += amt;
-    else if (st === "APPROVED" || st === "COMPLETED") conversionConverted += amt;
-  }
-
-  const openRecovery = ((recoveryRows ?? []) as Record<string, unknown>[]).reduce(
-    (sum, r) => sum + Math.max(0, n(r.amount_remaining)),
-    0
-  );
-
-  let outstanding = 0;
-  let issued = 0;
-  for (const raw of instances ?? []) {
-    const r = raw as { remaining_balance?: number; status?: string };
-    issued += 1;
-    const st = s(r.status);
-    if (st === "ACTIVE" || st === "PARTIALLY_REDEEMED" || st === "GIFT_LOCKED") {
-      outstanding += Math.max(0, n(r.remaining_balance));
-    }
-  }
-
-  const availableRevenue =
-    typeof avail === "number" ? Math.trunc(avail) : Math.trunc(Number(avail) || 0);
-  // D-2 option A: gift merchant net is paid on the gift rail (admin gift payout) — same SQL reader as Owner.
-  const railPayout = await loadGiftRailPayoutSummary(sb, storeId);
-
-  return {
-    availableRevenue,
-    giftRailPaidOut: railPayout?.paidOutPhp ?? 0,
-    giftRailPayoutCount: railPayout?.payoutCount ?? 0,
-    storeCashBalance: cash ? n((cash as { balance?: number }).balance) : 0,
-    openRecoveryAmount: openRecovery,
-    pendingMerchantNet: split.pendingMerchantNet,
-    recognizedMerchantNet: split.recognizedMerchantNet,
-    redeemedGross: split.pendingGross + split.recognizedGross,
-    pendingGross: split.pendingGross,
-    recognizedGross: split.recognizedGross,
-    cashOutHold,
-    cashOutRequested,
-    cashOutPaid,
-    storeCashConversionPending: conversionPending,
-    storeCashConverted: conversionConverted,
-    outstandingBalance: outstanding,
-    issuedInstances: issued,
-    activeProducts: activeProductsHead.count ?? 0,
-  };
 }
 
 async function respondIssuance(
@@ -217,7 +47,7 @@ async function respondIssuance(
 }
 
 /**
- * 쪽 크기 최대 20 (서버에서 고정) — 매장별 금액은 매장마다 질의 9번이라 쪽 크기 × 9 만큼 질의가 늘어난다 (재감사 2026-12-02).
+ * 쪽 크기 최대 20 (서버에서 고정, 재감사 2026-12-02). 매장별 금액은 매장 묶음 1벌로 읽는다(재감사 v2 §5-6 잔여 · 매장 수와 무관).
  * 개설용 매장 고르기도 같은 상한.
  */
 export const ADMIN_GIFT_STORES_MAX_PAGE_SIZE = 20;
@@ -277,7 +107,7 @@ export async function GET(req: NextRequest) {
     if (error) return internalErrorResponse("load_failed", "[/api/admin/gift-certificates/stores GET]", error);
     if (!store) return NextResponse.json({ ok: false, error: "store_not_found" }, { status: 404 });
 
-    const money = await storeMoneySnapshot(sb, storeId);
+    const money = (await loadAdminGiftStoreMoneyMap(sb, [storeId])).get(storeId) as AdminGiftStoreMoney;
     const ownerId = s((store as { owner_user_id?: string }).owner_user_id);
     const profiles = await loadAdminGiftProfileMap(sb, [ownerId]);
     const adminValue = {
@@ -353,10 +183,12 @@ export async function GET(req: NextRequest) {
     storeIds.map((sid) => storeNameById.get(sid)?.owner ?? "")
   );
 
+  // 재감사 v2 §5-6 잔여: 매장마다 질의 약 10번을 차례로 → 매장 묶음 1벌(매장 수와 무관)
+  const moneyByStore = await loadAdminGiftStoreMoneyMap(sb, storeIds);
   const out = [];
   for (const sid of storeIds) {
     const meta = storeNameById.get(sid) ?? { name: "", owner: "" };
-    const money = await storeMoneySnapshot(sb, sid);
+    const money = moneyByStore.get(sid) as AdminGiftStoreMoney;
     out.push({
       storeId: sid,
       storeName: meta.name,

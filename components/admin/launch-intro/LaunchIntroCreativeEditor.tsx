@@ -16,10 +16,11 @@ import {
   launchIntroPoolErrorText,
   launchIntroPoolRequest,
   pickLaunchIntroBorderColor,
-  uploadLaunchIntroDraftImage,
 } from "@/components/admin/launch-intro/launch-intro-pool-client";
 import { AdminImageSlot } from "@/components/admin/media/AdminImageSlot";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
 import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminSwitch } from "@/components/admin/ui/AdminSwitch";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
@@ -93,6 +94,39 @@ function Field({ n, label, help, children }: { n: number; label: string; help?: 
   );
 }
 
+/**
+ * 그림 초안 올리기 (재감사 v2 §4-5: 이 편집 화면만 부른다 — 서버 `launch-intro/upload` = ads 키, 저장 버튼은 같은 키 판정)
+ * — 기존 인트로 업로드 2단계(start → 서명 주소 PUT → finish). 초안 경로를 돌려준다. */
+async function uploadLaunchIntroDraftImage(file: File): Promise<string> {
+  const post = async (body: unknown) => {
+    const res = await fetch("/api/admin/launch-intro/upload", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Record<string, unknown>;
+    if (!json.ok) throw new Error(json.error ?? String(res.status));
+    return json;
+  };
+  const start = (await post({ action: "start", mime: file.type, bytes: file.size })) as unknown as {
+    path: string;
+    signedUrl: string;
+  };
+  const put = await fetch(start.signedUrl, {
+    method: "PUT",
+    headers: { "content-type": file.type, "x-upsert": "false" },
+    body: file,
+  });
+  if (!put.ok) throw new Error(`storage_${put.status}`);
+  const done = (await post({ action: "finish", path: start.path })) as unknown as {
+    kind: string;
+    ref: { draftPath?: string };
+  };
+  if (done.kind !== "image" || !done.ref.draftPath) throw new Error("image_type_invalid");
+  return done.ref.draftPath;
+}
+
 export function LaunchIntroCreativeEditor({
   item,
   copyOf = null,
@@ -144,8 +178,11 @@ export function LaunchIntroCreativeEditor({
   const [startLocal, setStartLocal] = useState(item?.start_at ? isoToManilaLocal(item.start_at) : "");
   const [endLocal, setEndLocal] = useState(item?.end_at ? isoToManilaLocal(item.end_at) : "");
   const [busy, setBusy] = useState<null | "upload" | "save">(null);
-  const [error, setError] = useState<string | null>(null);
   const toast = useAdminToast();
+  /** 저장 실패·입력 오류 = 공용 토스트 (재감사 v2 §6-11 S5 — 화면 안 빨간 글 대신) */
+  const setError = (msg: string) => {
+    toast.error(msg);
+  };
 
   useEffect(
     () => () => {
@@ -176,7 +213,6 @@ export function LaunchIntroCreativeEditor({
   }, [name, kind, locale, bg, durationMs, ctaType, ctaValues, effectiveAdLabel, startLocal, endLocal]);
 
   const save = async (turnOn: boolean) => {
-    setError(null);
     if (!item && !file && !copyOf) return setError(launchIntroPoolErrorText("image_required", t));
     if (ctaType !== "none" && !body.ctaHref) return setError(launchIntroPoolErrorText("cta_pick_required", t));
     const pre = validateLaunchIntroPoolInput(body, { partial: false });
@@ -436,23 +472,30 @@ export function LaunchIntroCreativeEditor({
               </div>
             </Field>
 
-            {error ? (
-              <p role="alert" className="rounded-ui-rect bg-sam-danger-soft px-3 py-2 sam-text-body text-sam-danger" data-launch-intro-editor-error="">
-                {error}
-              </p>
-            ) : null}
             {busy === "upload" ? <p className="sam-text-helper text-sam-muted">{t("admin_launch_intro_v3_uploading")}</p> : null}
 
             <div className="flex flex-wrap justify-end gap-2 border-t border-sam-border pt-3">
               <AdminActionButton variant="secondary" disabled={busy !== null} onClick={onCancel}>
                 {adminCta("cancel", ko)}
               </AdminActionButton>
-              <AdminActionButton variant="secondary" disabled={disabled} onClick={() => void save(false)} data-launch-intro-save-off="">
+              <AdminGuardedButton
+                guardPath={ADMIN_WRITE_GUARD_PATHS.launchIntroWrite}
+                variant="secondary"
+                disabled={disabled}
+                onClick={() => void save(false)}
+                data-launch-intro-save-off=""
+              >
                 {t("admin_launch_intro_v3_save_off")}
-              </AdminActionButton>
-              <AdminActionButton variant="primary" disabled={disabled} onClick={() => void save(true)} data-launch-intro-save-on="">
+              </AdminGuardedButton>
+              <AdminGuardedButton
+                guardPath={ADMIN_WRITE_GUARD_PATHS.launchIntroWrite}
+                variant="primary"
+                disabled={disabled}
+                onClick={() => void save(true)}
+                data-launch-intro-save-on=""
+              >
                 {t("admin_launch_intro_v3_save_on")}
-              </AdminActionButton>
+              </AdminGuardedButton>
             </div>
           </div>
 

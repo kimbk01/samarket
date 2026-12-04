@@ -14,6 +14,7 @@ import { allowsFullContent, allowsHiddenAttribution, RIGHTS_LABEL } from "@/lib/
 import type { OperatorContentBlock, OperatorDraftEdit } from "@/lib/community-operator-import/types";
 import { VerdictBadge } from "./ImportSourcesPanel";
 import { call, type ContentPolicy, type DetailPayload, fmtDate, type InboxRow, POLICY_LABEL, type PublishContent, STATUS_LABEL, type TopicOption, importErrorText } from "./api";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export function Blocks({ blocks }: { blocks: OperatorContentBlock[] }) {
   return (
@@ -29,7 +30,8 @@ export function Blocks({ blocks }: { blocks: OperatorContentBlock[] }) {
           );
         if (b.type === "table")
           return (
-            <table key={i} className="w-full border-collapse text-xs">
+            <AdminManagementTableViewport key={i} frame="none">
+            <table className="w-full border-collapse text-xs">
               <tbody>
                 {b.rows.map((r, ri) => (
                   <tr key={ri} className="border-b border-sam-border">
@@ -48,6 +50,7 @@ export function Blocks({ blocks }: { blocks: OperatorContentBlock[] }) {
                 ))}
               </tbody>
             </table>
+            </AdminManagementTableViewport>
           );
         if (b.type === "heading") return <p key={i} className="font-semibold">{b.text}</p>;
         if (b.type === "quote") return <blockquote key={i} className="border-l-2 border-sam-border pl-2 text-sam-muted">{b.text}</blockquote>;

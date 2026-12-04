@@ -27,6 +27,7 @@ import { useAdminMe } from "@/hooks/useAdminMe";
 import { communityAreaAllowed } from "@/lib/admin/community-admin/community-admin-permissions";
 import { infoShareAppCacheBanner } from "@/lib/admin/community-admin/info-share-app-cache-banner";
 import { useAdminResultToast } from "@/components/admin/community/community-result-toast";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 저장·삭제 응답이 409 `stale` 인가 (다른 관리자가 먼저 바꿈) */
 function isStale(res: Response, j: { error?: unknown }): boolean {
@@ -563,7 +564,7 @@ export function AdminCommunityTopicsPage({
         {loadErr && contentTopics.length === 0 ? null : contentTopics.length === 0 ? (
           <p className="sam-text-body-secondary text-sam-muted">{tr("admin_topics_empty_content")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[960px] border-collapse text-left text-sam-fg sam-text-body-secondary">
               <thead>
                 <tr className="border-b border-sam-border text-sam-meta">
@@ -778,7 +779,7 @@ export function AdminCommunityTopicsPage({
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </AdminCard>
     </div>

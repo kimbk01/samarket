@@ -7,6 +7,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { MEMBER_ADMIN_COPY_KEY } from "@/lib/admin-users/member-admin-copy-ssot";
 import { adminMemberPublicIdAt } from "@/lib/admin-users/admin-member-identity";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type PhoneStatus = "unverified" | "pending" | "verified" | "rejected";
 type ConfirmAction = "approve" | "reset" | "set_status" | null;
@@ -50,12 +51,12 @@ export function AdminMemberVerificationDialog({
   onSuccess?: () => void;
 }) {
   const { t } = useI18n();
+  const toast = useAdminToast();
   const [phoneValue, setPhoneValue] = useState(phone ?? "");
   const [statusValue, setStatusValue] = useState<PhoneStatus>(() =>
     normalizeStatus(phoneVerified, verificationStatus),
   );
   const [pending, setPending] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<ConfirmAction>(null);
 
   const initialStatus = normalizeStatus(phoneVerified, verificationStatus);
@@ -64,7 +65,6 @@ export function AdminMemberVerificationDialog({
     if (!open) return;
     setPhoneValue(phone ?? "");
     setStatusValue(normalizeStatus(phoneVerified, verificationStatus));
-    setErrorText(null);
     setPending(false);
     setConfirm(null);
   }, [open, phone, phoneVerified, verificationStatus]);
@@ -88,7 +88,7 @@ export function AdminMemberVerificationDialog({
     });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) {
-      setErrorText(
+      toast.error(
         data.error === "invalid_phone"
           ? t("admin_users_member_verify_invalid_phone")
           : data.error === "phone_taken"
@@ -105,22 +105,20 @@ export function AdminMemberVerificationDialog({
   };
 
   const savePhone = async () => {
-    setErrorText(null);
     setPending(true);
     try {
       const ok = await patchPhone();
       if (ok) onSuccess?.();
     } catch {
-      setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+      toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
     } finally {
       setPending(false);
     }
   };
 
   const runVerifyAction = async (action: "approve" | "reset" | "set_status") => {
-    setErrorText(null);
     if ((action === "approve" || (action === "set_status" && statusValue === "verified")) && !phoneValue.trim()) {
-      setErrorText(t(MEMBER_ADMIN_COPY_KEY.verify_no_phone_for_approve));
+      toast.error(t(MEMBER_ADMIN_COPY_KEY.verify_no_phone_for_approve));
       setConfirm(null);
       return;
     }
@@ -147,11 +145,11 @@ export function AdminMemberVerificationDialog({
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !data.ok) {
         if (res.status === 401 || res.status === 403) {
-          setErrorText(t("admin_users_member_no_permission"));
+          toast.error(t("admin_users_member_no_permission"));
         } else if (data.error === "phone_required") {
-          setErrorText(t(MEMBER_ADMIN_COPY_KEY.verify_no_phone_for_approve));
+          toast.error(t(MEMBER_ADMIN_COPY_KEY.verify_no_phone_for_approve));
         } else {
-          setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+          toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
         }
         setConfirm(null);
         return;
@@ -160,7 +158,7 @@ export function AdminMemberVerificationDialog({
       onSuccess?.();
       onClose();
     } catch {
-      setErrorText(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
+      toast.error(t(MEMBER_ADMIN_COPY_KEY.mutation_failed));
       setConfirm(null);
     } finally {
       setPending(false);
@@ -193,7 +191,6 @@ export function AdminMemberVerificationDialog({
         size="small"
         tone="default"
         pending={pending}
-        errorText={errorText}
         primaryLabel={
           confirm === "approve"
             ? t(MEMBER_ADMIN_COPY_KEY.verify_approve)
@@ -220,7 +217,6 @@ export function AdminMemberVerificationDialog({
       size="standard"
       dirty={phoneDirty || statusDirty}
       pending={pending}
-      errorText={errorText}
       primaryLabel={phoneDirty && !statusDirty ? t(MEMBER_ADMIN_COPY_KEY.verify_save_phone) : statusDirty ? t("admin_users_member_verify_save_status") : t("admin_users_member_verify_close")}
       primaryDisabled={false}
       onCancel={onClose}

@@ -27,6 +27,7 @@ import {
   resolveAdFamilyFromCashRelated,
   resolveAdFamilyFromPointSource,
 } from "@/lib/finance/deep-links";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export function FinanceTransactionList({
   ko,
@@ -82,10 +83,7 @@ export function FinanceTransactionList({
 
   return (
     <>
-      <div
-        className="hidden overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface md:block"
-        data-finance-tx-list="desktop"
-      >
+      <AdminManagementTableViewport className="hidden md:block" dataAttrs={{ "data-finance-tx-list": "desktop" }}>
         <table className="w-full min-w-[64rem] text-left sam-text-body-secondary">
           <thead className="border-b border-sam-border sam-text-xxs text-sam-muted">
             <tr>
@@ -197,7 +195,7 @@ export function FinanceTransactionList({
             })}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
 
       <ul className="space-y-2 md:hidden" data-finance-tx-list="mobile">
         {rows.map((r) => {

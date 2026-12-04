@@ -27,6 +27,7 @@ import { AdminChipButton } from "@/components/admin/ui/AdminChipButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { useAdminListQuery } from "@/lib/admin/list-query/use-admin-list-query";
 import { deliveryRiderOpsMode, deliveryRiderOpsModeNotice } from "@/lib/stores/delivery-rider-ops-mode";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type ResultState = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
 
@@ -478,7 +479,7 @@ function AdminDeliveryRidersPageInner() {
       </div>
 
       {tab === "riders" ? (
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="min-w-[1100px] w-full border-collapse sam-text-xxs">
             <thead>
               <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -538,7 +539,7 @@ function AdminDeliveryRidersPageInner() {
             </tbody>
           </table>
           {!loading && riders.length === 0 && !loadErr ? <AdminEmptyState ko={ko} message={t("admin_del_empty_riders")} /> : null}
-        </div>
+        </AdminManagementTableViewport>
       ) : (
         <div className="space-y-2">
         <label className="flex flex-wrap items-center gap-2 sam-text-xxs text-sam-muted" data-admin-rider-assign-filter="1">
@@ -559,7 +560,7 @@ function AdminDeliveryRidersPageInner() {
               : t("admin_delivery_riders_assignable_riders", { assignableTotal })}
           </span>
         </label>
-        <div className="overflow-x-auto rounded-ui-rect border border-sam-border bg-sam-surface">
+        <AdminManagementTableViewport>
           <table className="min-w-[920px] w-full border-collapse sam-text-xxs">
             <thead>
               <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -623,7 +624,7 @@ function AdminDeliveryRidersPageInner() {
             </tbody>
           </table>
           {!loading && unassigned.length === 0 && !loadErr ? <AdminEmptyState ko={ko} message={t("admin_del_empty_unassigned")} /> : null}
-        </div>
+        </AdminManagementTableViewport>
         </div>
       )}
 

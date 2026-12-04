@@ -16,6 +16,7 @@ import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const CONTENT_OPTIONS: { type: ReportActionType; labelKey: MessageKey }[] = [
   { type: "reject", labelKey: "admin_report_action_reject" },
@@ -50,23 +51,22 @@ export function AdminSanctionPanel({
   onActionSuccess,
 }: AdminSanctionPanelProps) {
   const { t, safeT, language } = useI18n();
+  const toast = useAdminToast();
   const [loading, setLoading] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const tt = (targetType ?? "").toLowerCase();
   const isChatTarget = tt === "chat" || tt === "chat_room" || tt === "chat_message";
   const mccUserId = looksLikeProfileUserId(targetUserId) ? targetUserId.trim() : "";
 
   const handleAction = async (actionType: ReportActionType) => {
-    setError(null);
     if (TRADE_REPORT_ACCOUNT_ACTIONS_MCC_ONLY.has(actionType)) {
-      setError(
+      toast.error(
         safeT("admin_report_action_mcc_only")
       );
       return;
     }
     if (TRADE_REPORT_LEDGER_ACTIONS.has(actionType) && isChatTarget) {
-      setError(
+      toast.error(
         safeT("admin_report_action_chat_no_ledger")
       );
       return;
@@ -113,13 +113,13 @@ export function AdminSanctionPanel({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(adminErrorMessage({ json, status: res.status }, t));
+        toast.error(adminErrorMessage({ json, status: res.status }, t));
         return;
       }
       emitAdminQueueChanged("reports");
       onActionSuccess?.();
     } catch {
-      setError(adminErrorMessage({ code: "network_error" }, t));
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setLoading(null);
     }
@@ -133,7 +133,6 @@ export function AdminSanctionPanel({
       >
         {safeT("admin_report_authority_banner")}
       </div>
-      {error && <p className="mb-2 sam-text-body-secondary text-sam-danger">{error}</p>}
       {targetLabel && (
         <p className="mb-3 sam-text-body text-sam-muted">
           {t("admin_report_sanction_target_label")}: <strong>{targetLabel}</strong> (

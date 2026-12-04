@@ -8,6 +8,7 @@ import { resolveAdminApiErrorMessage } from "@/lib/admin/admin-api-error-i18n";
 import { runPointChargeAction, type PointChargeAction } from "@/components/admin/points/point-charge-action-client";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { ADMIN_MONEY_ACTION_ROUTE } from "@/lib/admin/access/admin-money-action-list";
 import { formatAdminNumber, formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
 
 interface AdminPointActionPanelProps {
@@ -29,6 +30,10 @@ export function AdminPointActionPanel({
   // 권한 — 목록 화면(AdsConsoleChargesView)과 같은 판정. 권한을 읽는 중·없으면 버튼을 막는다 (설계 §5-4 · 최종 점검 2026-12-03)
   const pointAction = useAdminRouteAction("/admin/point-charges");
   const actDisabled = busy || !pointAction.allowed;
+  // 승인·반려는 서버가 돈 처리 가드(재무 키)도 거친다 — 화면도 같은 판정 (병합 전 재감사 2026-12-04 결함 1). 보류는 point 가드만.
+  const moneyAction = useAdminRouteAction(ADMIN_MONEY_ACTION_ROUTE);
+  const decideDisabled = actDisabled || !moneyAction.allowed;
+  const decideReason = pointAction.reason ?? moneyAction.reason ?? undefined;
 
   const canAct =
     request.requestStatus === "pending" ||
@@ -73,10 +78,10 @@ export function AdminPointActionPanel({
       <div className="flex flex-wrap gap-2">
         {canAct && (
           <>
-            <AdminActionButton variant="primary" disabled={actDisabled} title={pointAction.reason ?? undefined} onClick={() => void doAction("approve")}>
+            <AdminActionButton variant="primary" disabled={decideDisabled} title={decideReason} onClick={() => void doAction("approve")}>
               {busy ? "…" : t("admin_points_action_approve")}
             </AdminActionButton>
-            <AdminActionButton variant="secondary" disabled={actDisabled} title={pointAction.reason ?? undefined} onClick={() => void doAction("reject")}>
+            <AdminActionButton variant="secondary" disabled={decideDisabled} title={decideReason} onClick={() => void doAction("reject")}>
               {t("admin_points_action_reject")}
             </AdminActionButton>
             {request.requestStatus !== "on_hold" && (

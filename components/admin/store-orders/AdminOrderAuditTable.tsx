@@ -13,6 +13,7 @@ import {
   describeStoreOrderAudit,
 } from "@/lib/admin/store-orders/admin-store-order-audit-labels";
 import { formatManilaDateTime } from "@/lib/stores/commission/store-commission-ledger-query";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 export type AdminOrderAuditRow = {
   id: string;
@@ -48,7 +49,7 @@ export function AdminOrderAuditTable({
   }
 
   return (
-    <div className="overflow-x-auto">
+    <AdminManagementTableViewport frame="none">
       <table className={`w-full text-left sam-text-helper ${compact ? "min-w-[560px]" : "min-w-[980px]"}`}>
         <thead className="border-b border-sam-border bg-sam-app text-sam-muted">
           <tr>
@@ -107,6 +108,6 @@ export function AdminOrderAuditTable({
           })}
         </tbody>
       </table>
-    </div>
+    </AdminManagementTableViewport>
   );
 }

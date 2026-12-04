@@ -347,6 +347,7 @@ describe("재감사 D1-b — 답을 쓰는 사이 고객 글이 더 왔다는 �
   });
   it("(구조 확인) patchCase 가 unseenCustomerMessages > 0 이면 안내를 띄운다", () => {
     const src = read(PAGE);
-    expect(src).toContain('if (stillOpen && Number(json.unseenCustomerMessages ?? 0) > 0) setError("reply_unseen_customer_messages");');
+    // 재감사 v2 §6-12: 처리 결과 안내는 공용 토스트 (화면 자체 오류 글자 대신)
+    expect(src).toContain('if (stillOpen && Number(json.unseenCustomerMessages ?? 0) > 0) toast.error(adminSupportErrorLabel(safeT, "reply_unseen_customer_messages"));');
   });
 });

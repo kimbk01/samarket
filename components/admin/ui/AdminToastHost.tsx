@@ -15,94 +15,30 @@ import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DIBAY_TOAST_Z_CLASS } from "@/lib/main-menu/bottom-nav-config";
-import { DIBAY_TOAST_MS } from "@/lib/ui/dibay-overlay-contract";
+import {
+  ADMIN_TOAST_ACTION_DURATION_MS,
+  ADMIN_TOAST_DURATION_MS,
+  dismissAdminToast,
+  getAdminToastsServerSnapshot,
+  getAdminToastsSnapshot,
+  subscribeAdminToasts,
+  type AdminToastItem,
+  type AdminToastKind,
+} from "@/components/admin/ui/admin-toast-store";
 
-export type AdminToastKind = "success" | "info" | "error";
-export type AdminToastAction = { label: string; href: string };
-export type AdminToastOptions = {
-  /** 선택 링크 칸 — 누르면 그 주소로 가고 토스트가 닫힌다 */
-  action?: AdminToastAction;
-  /** 시험·관측용 출처 표시 (`data-admin-toast-source`) */
-  source?: string;
-};
-export type AdminToastItem = {
-  id: number;
-  kind: AdminToastKind;
-  message: string;
-  action?: AdminToastAction;
-  source?: string;
-};
+export {
+  ADMIN_TOAST_ACTION_DURATION_MS,
+  ADMIN_TOAST_DURATION_MS,
+  ADMIN_TOAST_MAX_VISIBLE,
+  resetAdminToastsForTest,
+  useAdminToast,
+  type AdminToastAction,
+  type AdminToastApi,
+  type AdminToastItem,
+  type AdminToastKind,
+  type AdminToastOptions,
+} from "@/components/admin/ui/admin-toast-store";
 
-export const ADMIN_TOAST_MAX_VISIBLE = 3;
-export const ADMIN_TOAST_DURATION_MS = DIBAY_TOAST_MS;
-/** 링크 달린 안내(성공·안내)는 누를 시간을 둔다 — 예전 새 건 알림 토스트와 같은 8초 */
-export const ADMIN_TOAST_ACTION_DURATION_MS = 8000;
-
-const EMPTY: AdminToastItem[] = [];
-let items: AdminToastItem[] = EMPTY;
-let seq = 0;
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const l of listeners) l();
-}
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-const getSnapshot = () => items;
-const getServerSnapshot = () => EMPTY;
-
-function pushAdminToast(kind: AdminToastKind, message: string, options?: AdminToastOptions) {
-  const text = message.trim();
-  if (!text) return;
-  seq += 1;
-  const label = options?.action?.label.trim() ?? "";
-  const href = options?.action?.href.trim() ?? "";
-  const item: AdminToastItem = {
-    id: seq,
-    kind,
-    message: text,
-    ...(label && href ? { action: { label, href } } : {}),
-    ...(options?.source ? { source: options.source } : {}),
-  };
-  items = [...items, item].slice(-ADMIN_TOAST_MAX_VISIBLE);
-  emit();
-}
-
-function dismissAdminToast(id: number) {
-  const next = items.filter((x) => x.id !== id);
-  if (next.length === items.length) return;
-  items = next.length === 0 ? EMPTY : next;
-  emit();
-}
-
-/** 테스트 전용 — 모듈 상태 초기화 */
-export function resetAdminToastsForTest() {
-  items = EMPTY;
-  seq = 0;
-  emit();
-}
-
-export type AdminToastApi = {
-  success: (message: string, options?: AdminToastOptions) => void;
-  info: (message: string, options?: AdminToastOptions) => void;
-  error: (message: string, options?: AdminToastOptions) => void;
-};
-
-const ADMIN_TOAST_API: AdminToastApi = {
-  success: (message, options) => pushAdminToast("success", message, options),
-  info: (message, options) => pushAdminToast("info", message, options),
-  error: (message, options) => pushAdminToast("error", message, options),
-};
-
-export function useAdminToast(): AdminToastApi {
-  return ADMIN_TOAST_API;
-}
 
 const TONE_CLASS: Record<AdminToastKind, string> = {
   success: "border-l-sam-success",
@@ -161,7 +97,7 @@ function AdminToastRow({ item, dismissLabel }: { item: AdminToastItem; dismissLa
 
 export function AdminToastHost() {
   const { t } = useI18n();
-  const list = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const list = useSyncExternalStore(subscribeAdminToasts, getAdminToastsSnapshot, getAdminToastsServerSnapshot);
   if (list.length === 0) return null;
   return (
     <section

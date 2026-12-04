@@ -5,13 +5,14 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import {
   AdminEmptyState,
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
@@ -104,7 +105,8 @@ export function AdminStoreOwnerNoticesPage() {
 
   /** 감사 v2 매장-12: 「보관」 = 서버 PATCH `archived: true` (공지 목록·앱에서 내려가고 보관 상태로 남는다) */
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
+  /** 보관 결과 = 공용 토스트 (화면 자리 오류 state 는 목록 처음 읽기 실패만 — AdminErrorState) */
+  const toast = useAdminToast();
   const archive = useCallback(
     async (r: AdminOwnerNoticeListRow) => {
       const confirmed = await confirmAdminAction({
@@ -117,7 +119,6 @@ export function AdminStoreOwnerNoticesPage() {
       });
       if (!confirmed.ok) return;
       setBusyId(r.id);
-      setResult(null);
       try {
         const res = await fetch(`/api/admin/app-notices/${encodeURIComponent(r.id)}`, {
           method: "PATCH",
@@ -127,18 +128,18 @@ export function AdminStoreOwnerNoticesPage() {
         });
         const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
         if (!res.ok || !json?.ok) {
-          setResult({ ok: false, code: res.status === 403 ? "forbidden" : json?.error ?? "action_failed" });
+          toast.error(adminErrorMessage({ json, status: res.status, fallbackKey: "admin_action_failed" }, t));
           return;
         }
-        setResult({ ok: true, message: t("admin_dipick_v2_notice_archived_ok") });
+        toast.success(t("admin_dipick_v2_notice_archived_ok"));
         reload();
       } catch {
-        setResult({ ok: false, code: "network_error" });
+        toast.error(adminErrorMessage({ code: "network_error" }, t));
       } finally {
         setBusyId(null);
       }
     },
-    [ko, t, reload]
+    [ko, t, reload, toast]
   );
 
   return (
@@ -158,7 +159,6 @@ export function AdminStoreOwnerNoticesPage() {
           {notifyMsg}
         </p>
       ) : null}
-      <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} />
       {truncated ? (
         <p className="text-[12px] text-sam-muted">
           {t("admin_owner_notices_truncated", { count: ADMIN_OWNER_NOTICES_LIST_MAX })}

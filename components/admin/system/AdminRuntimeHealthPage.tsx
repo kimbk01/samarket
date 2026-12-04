@@ -14,6 +14,7 @@ import {
   type AdminScheduledJob,
 } from "@/lib/admin/system/scheduled-jobs";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 /* 예약 작업 목록은 서버 응답 `crons` 만 쓴다 (vercel.json 은 클라이언트 번들에 넣지 않음) */
 
 /**
@@ -190,7 +191,7 @@ export function AdminRuntimeHealthPage() {
             ) : budget.data.overBudget.length === 0 ? (
               <p className="px-4 py-4 text-[13px] text-sam-muted">{t("admin_runtime_budget_none_over")}</p>
             ) : (
-              <div className="overflow-x-auto">
+              <AdminManagementTableViewport frame="none">
                 <table className="min-w-full">
                   <thead className="bg-sam-app">
                     <tr>
@@ -225,7 +226,7 @@ export function AdminRuntimeHealthPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
           </section>
 
@@ -260,7 +261,7 @@ export function AdminRuntimeHealthPage() {
             <h2 className="border-b border-sam-border px-4 py-3 text-[14px] font-semibold text-sam-fg">
               {t("admin_runtime_crons_title")}
             </h2>
-            <div className="overflow-x-auto">
+            <AdminManagementTableViewport frame="none">
               <table className="min-w-full">
                 <thead className="bg-sam-app">
                   <tr>
@@ -287,7 +288,7 @@ export function AdminRuntimeHealthPage() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           </section>
 
           <details className={`mt-6 ${Sam.card.base} ${Sam.card.pad}`} data-admin-runtime-section="capabilities">

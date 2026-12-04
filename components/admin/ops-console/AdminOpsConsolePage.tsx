@@ -46,6 +46,7 @@ import {
   type AdminCrossTabResultShare,
   openAdminCrossTabResultShare,
 } from "@/lib/admin/sound/admin-cross-tab-result-share";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 언어 SSOT B4 — 불리언 언어 값으로 카탈로그 문구를 고른다(원래 `ko ? "…" : "…"` 와 같은 결과). */
 function tx(ko: unknown, key: MessageKey, vars?: Record<string, string | number>): string {
@@ -913,7 +914,7 @@ function AdminOpsConsolePageInner() {
             </div>
           ) : null}
 
-          <div className="mt-4 overflow-auto border border-sam-border rounded-ui-rect">
+          <AdminManagementTableViewport frame="none" scrollY className="mt-4 border border-sam-border rounded-ui-rect">
             <table className="min-w-[1120px] w-full text-sm">
               <thead className="bg-sam-surface">
                 <tr className="text-left text-sam-muted">
@@ -1077,7 +1078,7 @@ function AdminOpsConsolePageInner() {
                 )}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           {queueTotal > 0 ? (
             <AdminPagination
               ko={ko}

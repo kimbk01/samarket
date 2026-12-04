@@ -53,6 +53,7 @@ import {
   useSettlementFetch,
   useWeekdayNames,
 } from "@/components/admin/finance/settlement/SettlementShared";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const CAT_KEYS: Record<MemberPointCategory, MessageKey> = {
   charge: "admin_fin_settle_cat_charge",
@@ -512,13 +513,13 @@ function MemberPointAdjustDrawer({
   onDone: () => void;
 }) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [step, setStep] = useState<"form" | "confirm" | "done">("form");
   const [sign, setSign] = useState<1 | -1>(1);
   const [amountRaw, setAmountRaw] = useState("");
   const [publicReason, setPublicReason] = useState("");
   const [memo, setMemo] = useState("");
-  const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [idemKey, setIdemKey] = useState("");
   const [after, setAfter] = useState<number | null>(null);
@@ -530,7 +531,6 @@ function MemberPointAdjustDrawer({
     setAmountRaw("");
     setPublicReason("");
     setMemo("");
-    setErr("");
     setAfter(null);
   }
   const amount = Math.trunc(Math.abs(Number(amountRaw) || 0));
@@ -539,10 +539,9 @@ function MemberPointAdjustDrawer({
 
   const next = () => {
     if (!amount || reason.length < 2) {
-      setErr(t("admin_fin_settle_adjust_required"));
+      toast.error(t("admin_fin_settle_adjust_required"));
       return;
     }
-    setErr("");
     setIdemKey(`admin_point:${crypto.randomUUID()}`);
     setStep("confirm");
   };
@@ -550,7 +549,6 @@ function MemberPointAdjustDrawer({
   const submitAdjust = async () => {
     if (!target || busy) return;
     setBusy(true);
-    setErr("");
     try {
       const res = await fetch(`/api/admin/users/${encodeURIComponent(target.userId)}/points`, {
         method: "PATCH",
@@ -560,14 +558,14 @@ function MemberPointAdjustDrawer({
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; balance?: number | null };
       if (!res.ok || !j.ok) {
-        setErr(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
+        toast.error(resolveAdminApiErrorMessage(j.error, t, "admin_users_action_failed"));
         return;
       }
       setAfter(j.balance ?? expectedAfter);
       setStep("done");
       onDone();
     } catch {
-      setErr(t("admin_fin_settle_network_error"));
+      toast.error(t("admin_fin_settle_network_error"));
     } finally {
       setBusy(false);
     }
@@ -685,7 +683,6 @@ function MemberPointAdjustDrawer({
               </dl>
             </SettlementCard>
           )}
-          {err ? <p className="text-[12px] font-semibold text-sam-danger">{err}</p> : null}
         </div>
       ) : null}
     </AdminDetailDrawer>

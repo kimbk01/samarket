@@ -17,6 +17,7 @@ import {
   MESSENGER_PERF_THRESHOLDS,
 } from "@/lib/community-messenger/monitoring/thresholds";
 import { useCmAdminLabels } from "./useCmAdminLabels";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** U1 — `lib/community-messenger/monitoring/monitoring-rollup-read.ts` 응답 형태(서버 전용 모듈이라 타입만 여기 둔다) */
 type DurableRollup =
@@ -150,7 +151,7 @@ export function AdminMessengerMonitoringPage() {
         {!summary?.sloDigest?.length ? (
           <p className="sam-text-body text-sam-muted">{t("admin_cm_empty_slo_samples")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[720px] border-collapse text-left sam-text-helper">
               <thead>
                 <tr className="border-b border-sam-border">
@@ -197,7 +198,7 @@ export function AdminMessengerMonitoringPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
         {summary?.reconnectSessionRate != null ? (
           <p className="mt-3 sam-text-helper text-sam-muted">
@@ -212,7 +213,7 @@ export function AdminMessengerMonitoringPage() {
         {!summary?.outcomeStats?.length ? (
           <p className="sam-text-body text-sam-muted">{t("admin_cm_empty_outcome_events")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[420px] border-collapse text-left sam-text-helper">
               <thead>
                 <tr className="border-b border-sam-border">
@@ -233,7 +234,7 @@ export function AdminMessengerMonitoringPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </AdminCard>
 
@@ -241,7 +242,7 @@ export function AdminMessengerMonitoringPage() {
         {apiRows.length === 0 ? (
           <p className="sam-text-body text-sam-muted">{t("admin_cm_empty_api_records")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[480px] border-collapse text-left sam-text-body-secondary">
               <thead>
                 <tr className="border-b border-sam-border">
@@ -262,7 +263,7 @@ export function AdminMessengerMonitoringPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </AdminCard>
 
@@ -291,7 +292,7 @@ export function AdminMessengerMonitoringPage() {
         ) : telringRows.length === 0 ? (
           <p className="sam-text-body text-sam-muted">{t("admin_cm_durable_rollup_empty")}</p>
         ) : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[720px] border-collapse text-left sam-text-helper">
               <thead>
                 <tr className="border-b border-sam-border">
@@ -327,7 +328,7 @@ export function AdminMessengerMonitoringPage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </AdminCard>
 

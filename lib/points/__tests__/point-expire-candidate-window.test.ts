@@ -3,7 +3,7 @@
  * 예전: 오래된 5,000행을 먼저 자른 뒤 걸러, 제외 유형 행이 5,000을 채우면 기한 지난 적립이 영원히 창 밖에 남았다.
  * §2-2 — 「만료일 없는 적립 수」(제외 유형이 아닌 양수 적립 중 expires_at 없음) 세기.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { countPointLedgerMissingExpiry, simulatePointExpireDb } from "@/lib/points/point-expire-db";
 import type { PointExpirePolicy } from "@/lib/types/point-expire";
 
@@ -71,14 +71,21 @@ function ledger(n: number, over: Partial<Row>, prefix: string): Row[] {
 }
 
 describe("만료 후보 창 (§2-3)", () => {
-  it("오래된 제외 유형 5,001행 + 기한 지난 적립 1행 → 그 1행이 후보", async () => {
+  it("오래된 제외 유형 5,001행(적립 때 만료일 없음) + 기한 지난 적립 1행 → 그 1행이 후보", async () => {
     const rows = [
-      ...ledger(5001, { entry_type: "charge" }, "a"),
+      ...ledger(5001, { entry_type: "charge", expires_at: null }, "a"),
       ...ledger(1, { created_at: "2025-06-01T00:00:00.000Z" }, "z"),
     ];
     const { sb } = memorySb({ point_ledger: rows, profiles: [{ id: "u1", nickname: "n" }] });
     const sim = await simulatePointExpireDb(sb, "2026-12-05", policy);
     expect(sim!.items.map((i) => i.ledgerEntryId)).toEqual(["z00000"]);
+  });
+
+  it("만료일은 적립 때 정한 값이 기준 — 지금 정책 제외 목록에 있는 유형이어도 만료일이 있으면 후보 (병합 전 재감사 결함 3)", async () => {
+    const rows = ledger(1, { entry_type: "charge" }, "c");
+    const { sb } = memorySb({ point_ledger: rows, profiles: [{ id: "u1", nickname: "n" }] });
+    const sim = await simulatePointExpireDb(sb, "2026-12-05", policy);
+    expect(sim!.items.map((i) => i.ledgerEntryId)).toEqual(["c00000"]);
   });
 
   it("오래된 아직 기한 안 된 5,001행 + 기한 지난 1행 → 그 1행이 후보", async () => {
@@ -100,15 +107,13 @@ describe("만료 후보 창 (§2-3)", () => {
 });
 
 describe("만료일 없는 적립 수 (§2-2)", () => {
-  it("제외 유형이 아닌 양수·미만료 적립 중 expires_at 없는 행만 센다", async () => {
-    const rows = [
-      ...ledger(3, { expires_at: null }, "r"), // 셈
-      ...ledger(2, { expires_at: null, entry_type: "charge" }, "c"), // 제외 유형
-      ...ledger(1, { expires_at: null, amount: -5, entry_type: "spend" }, "s"), // 차감
-      ...ledger(1, { expires_at: null, expired_amount: 0 }, "e"), // 이미 만료 표시
-      ...ledger(4, {}, "k"), // 만료일 있음
-    ];
-    const { sb } = memorySb({ point_ledger: rows });
-    expect(await countPointLedgerMissingExpiry(sb, policy)).toBe(3);
+  it("DB 단일 규칙 함수 point_ledger_missing_expiry_count 로 센다 — TS 가 정책 제외 목록을 따로 해석하지 않는다", async () => {
+    const rpc = vi.fn(async () => ({ data: 3, error: null }));
+    expect(await countPointLedgerMissingExpiry({ rpc } as never)).toBe(3);
+    expect(rpc).toHaveBeenCalledWith("point_ledger_missing_expiry_count");
+  });
+  it("못 세면 null", async () => {
+    const rpc = vi.fn(async () => ({ data: null, error: { message: "x" } }));
+    expect(await countPointLedgerMissingExpiry({ rpc } as never)).toBeNull();
   });
 });

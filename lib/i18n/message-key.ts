@@ -99,6 +99,7 @@ import { adminStorePartnerAgreementsMessages } from "./catalog/admin-store-partn
 import { adminDeliveryLaunchMessages } from "./catalog/admin-delivery-launch";
 import { storeFeeReliefMessages } from "./catalog/store-fee-relief";
 import { adminFeeReliefMessages } from "./catalog/admin-fee-relief";
+import { adminApiAuditNotesMessages } from "./catalog/admin-api-audit-notes";
 import { adminAuditS5bMessages } from "./catalog/admin-audit-s5b";
 import { adminAuditS7Messages } from "./catalog/admin-audit-s7";
 import { adminAuditS7SharedMessages } from "./catalog/admin-audit-s7-shared";
@@ -349,6 +350,7 @@ export type MessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.ko>
   | KeyOf<typeof storeFeeReliefMessages.ko>
   | KeyOf<typeof adminFeeReliefMessages.ko>
+  | KeyOf<typeof adminApiAuditNotesMessages.ko>
   | KeyOf<typeof adminAuditS5bMessages.ko>
   | KeyOf<typeof adminAuditS7Messages.ko>
   | KeyOf<typeof adminAuditS7SharedMessages.ko>
@@ -543,6 +545,7 @@ type EnMessageKey =
   | KeyOf<typeof adminDeliveryLaunchMessages.en>
   | KeyOf<typeof storeFeeReliefMessages.en>
   | KeyOf<typeof adminFeeReliefMessages.en>
+  | KeyOf<typeof adminApiAuditNotesMessages.en>
   | KeyOf<typeof adminAuditS5bMessages.en>
   | KeyOf<typeof adminAuditS7Messages.en>
   | KeyOf<typeof adminAuditS7SharedMessages.en>

@@ -1,5 +1,6 @@
 "use client";
 
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { useCanOpenAdminRoute } from "@/components/admin/access/use-admin-route-access";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
@@ -140,7 +141,7 @@ export function AdminBusinessCcStatusPanel({
   return (
     <div className="space-y-3">
       <p className="sam-text-helper text-sam-muted">{t("admin_biz_status_panel_hint")}</p>
-      <div className="overflow-x-auto">
+      <AdminManagementTableViewport frame="none">
         <table className="w-full min-w-[640px] border-collapse text-left">
           <thead>
             <tr className="border-b border-sam-border-soft sam-text-helper text-sam-muted">
@@ -169,7 +170,7 @@ export function AdminBusinessCcStatusPanel({
             ))}
           </tbody>
         </table>
-      </div>
+      </AdminManagementTableViewport>
     </div>
   );
 }

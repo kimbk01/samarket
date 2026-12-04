@@ -31,6 +31,7 @@ import {
   adminOperatorErrorMessage,
 } from "@/lib/admin/operator-ux/operator-labels";
 import { isAdminConflictErrorCode } from "@/lib/admin/concurrency/admin-expected-updated-at";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 코드 형태(snake_case)만 오류 코드로 사용 — 원문 메시지·HTTP 상태는 노출하지 않는다. */
 function errCode(status: number, j: { error?: unknown } | null | undefined, fallback: string): string {
@@ -171,12 +172,11 @@ function AdminDeliveryDistanceSettingsPageInner() {
   const page = lq.query.page;
   const pageSize = lq.query.size;
   const [totalStores, setTotalStores] = useState(0);
-  /** 불러오기 실패 (설정·매장 목록) — 코드·HTTP 상태 → AdminErrorState. 저장 실패 문구는 `error`. */
+  /** 불러오기 실패 (설정·매장 목록) — 코드·HTTP 상태 → AdminErrorState. 저장 실패 문구는 공용 토스트. */
   const [loadErr, setLoadErr] = useState<{ code: string; status?: number } | null>(null);
   const [storesLoading, setStoresLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const toast = useAdminToast();
   const showMessage = useCallback((text: string) => toast.success(text), [toast]);
 
@@ -222,7 +222,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const settingsRes = await fetch("/api/admin/delivery/settings", { credentials: "include", cache: "no-store" });
       const settingsJson = (await settingsRes.json().catch(() => ({}))) as {
@@ -252,11 +251,10 @@ function AdminDeliveryDistanceSettingsPageInner() {
         ignored: Array.isArray(rawDiff?.ignored) ? rawDiff.ignored.map(String) : [],
       });
     } catch {
-      setError(t("admin_delivery_distance_error_network"));
+      setLoadErr({ code: "network_error" });
     } finally {
       setLoading(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 전역 설정은 최초·다시 불러오기에서만
   }, []);
 
   useEffect(() => {
@@ -306,7 +304,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
       if (!radiusDirty && !modeDirty) return;
       const parsed = radiusDirty ? parseStoreDeliveryRadiusKmForWrite(radiusDrafts[storeId]) : null;
       if (parsed && !parsed.ok) {
-        setError(t("admin_biz_delivery_km_invalid"));
+        toast.error(t("admin_biz_delivery_km_invalid"));
         return;
       }
       const name = store.store_name || store.slug || (t("admin_delivery_this_store"));
@@ -323,7 +321,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
       if (!c.ok) return;
 
       setRadiusSavingId(storeId);
-      setError(null);
       try {
         if (modeDirty) {
           /**
@@ -344,7 +341,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
           });
           const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (!res.ok || !j.ok) {
-            setError(adminOperatorErrorMessage(errCode(res.status, j, "update_failed"), ko));
+            toast.error(adminOperatorErrorMessage(errCode(res.status, j, "update_failed"), ko));
             if (res.status === 409) void load();
             return;
           }
@@ -362,7 +359,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
           });
           const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
           if (!res.ok || !j.ok) {
-            setError(adminOperatorErrorMessage(errCode(res.status, j, "update_failed"), ko));
+            toast.error(adminOperatorErrorMessage(errCode(res.status, j, "update_failed"), ko));
             return;
           }
         }
@@ -382,12 +379,12 @@ function AdminDeliveryDistanceSettingsPageInner() {
         }
         showMessage(t("admin_delivery_store_settings_saved", { name }));
       } catch {
-        setError(t("admin_delivery_distance_error_network"));
+        toast.error(t("admin_delivery_distance_error_network"));
       } finally {
         setRadiusSavingId(null);
       }
     },
-    [radiusDrafts, overridesDraft, overridesSaved, load, showMessage, t, ko]
+    [radiusDrafts, overridesDraft, overridesSaved, load, showMessage, t, ko, toast]
   );
 
   const save = useCallback(async () => {
@@ -398,7 +395,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
       overDistanceBehavior: "exclude",
     };
     setSaving(true);
-    setError(null);
     try {
       const res = await fetch("/api/admin/delivery/settings", {
         method: "PUT",
@@ -422,10 +418,10 @@ function AdminDeliveryDistanceSettingsPageInner() {
         if (isAdminConflictErrorCode(code) || code === "expected_updated_at_required") {
           // 다른 관리자가 먼저 전역 정책을 저장 — 최신 값을 다시 불러온 뒤 안내 (초안은 최신 값으로 교체).
           await load();
-          setError(adminConflictReloadedMessage(code, ko));
+          toast.error(adminConflictReloadedMessage(code, ko));
           return;
         }
-        setError(adminOperatorErrorMessage(code, ko));
+        toast.error(adminOperatorErrorMessage(code, ko));
         return;
       }
       const savedPolicy = normalizePolicy(j.distance_policy);
@@ -436,11 +432,11 @@ function AdminDeliveryDistanceSettingsPageInner() {
       setSettingsVersions(j.settings_updated_at ?? null);
       showMessage(t("admin_delivery_distance_saved"));
     } catch {
-      setError(t("admin_delivery_distance_error_network"));
+      toast.error(t("admin_delivery_distance_error_network"));
     } finally {
       setSaving(false);
     }
-  }, [policyDraft, policySaved.defaultMaxKm, settingsVersions, load, showMessage, t, ko]);
+  }, [policyDraft, policySaved.defaultMaxKm, settingsVersions, load, showMessage, t, ko, toast]);
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-6">
@@ -449,11 +445,6 @@ function AdminDeliveryDistanceSettingsPageInner() {
         descriptionKey="admin_delivery_distance_desc"
       />
 
-      {error ? (
-        <p role="alert" className="mb-4 rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 sam-text-body-secondary text-sam-danger">
-          {error}
-        </p>
-      ) : null}
       {loadErr ? (
         <div className="mb-4">
           <AdminErrorState
@@ -551,7 +542,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
           searchPlaceholder={t("admin_delivery_distance_store_search")}
         />
 
-        <div className="mt-4 overflow-x-auto">
+        <AdminManagementTableViewport frame="none" className="mt-4">
           <table className="min-w-full border-collapse sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -644,7 +635,7 @@ function AdminDeliveryDistanceSettingsPageInner() {
                 })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         {(loading || storesLoading) && filteredStores.length === 0 ? (
           <AdminLoadingState ko={ko} />
         ) : filteredStores.length === 0 && !loadErr ? (

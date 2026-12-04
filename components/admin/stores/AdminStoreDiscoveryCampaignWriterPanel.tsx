@@ -11,6 +11,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import {
@@ -97,18 +98,17 @@ export function AdminStoreDiscoveryCampaignDrawer({
   onSaved: (message: string) => void;
 }) {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const typeLabel = (v: string) => r5DeliveryStatusLabel(STORE_DISCOVERY_CAMPAIGN_TYPE_NAMESPACE, v, ko);
   const [form, setForm] = useState<CampaignFormState>(emptyForm);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const [storeQuery, setStoreQuery] = useState("");
   const [storeHits, setStoreHits] = useState<StoreHit[] | null>(null);
 
   useEffect(() => {
     if (!open) return;
-    setErr(null);
     setDirty(false);
     setStoreQuery("");
     setStoreHits(null);
@@ -148,7 +148,6 @@ export function AdminStoreDiscoveryCampaignDrawer({
   const searchStores = async () => {
     const q = storeQuery.trim();
     if (!q) return;
-    setErr(null);
     try {
       // 재감사 2026-12-02: 승인된 매장만 · 서버 검색(최근 300곳 안에서만 찾던 비페이지 응답을 쓰지 않음)
       const params = new URLSearchParams({ page: "1", page_size: "20", status: "approved", q });
@@ -159,7 +158,7 @@ export function AdminStoreDiscoveryCampaignDrawer({
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; stores?: StoreHit[] };
       if (!res.ok || !j.ok) {
         setStoreHits([]);
-        setErr(t("admin_store_discovery_campaigns_save_fail"));
+        toast.error(t("admin_store_discovery_campaigns_save_fail"));
         return;
       }
       setStoreHits(Array.isArray(j.stores) ? j.stores.slice(0, 20) : []);
@@ -171,11 +170,10 @@ export function AdminStoreDiscoveryCampaignDrawer({
   const onSave = async () => {
     if (!canWrite) return;
     if (mode === "create" && !form.storeId) {
-      setErr(t("admin_store_discovery_err_pick_store"));
+      toast.error(t("admin_store_discovery_err_pick_store"));
       return;
     }
     setBusy(true);
-    setErr(null);
     try {
       const common = {
         campaignType: form.campaignType,
@@ -198,13 +196,13 @@ export function AdminStoreDiscoveryCampaignDrawer({
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (mode === "edit" && handleConflict(json.error)) return;
-        setErr(errorMessage(json.error));
+        toast.error(errorMessage(json.error));
         return;
       }
       onSaved(t("admin_store_discovery_campaigns_save_ok"));
       onClose();
     } catch {
-      setErr(t("admin_store_discovery_campaigns_save_fail"));
+      toast.error(t("admin_store_discovery_campaigns_save_fail"));
     } finally {
       setBusy(false);
     }
@@ -222,7 +220,6 @@ export function AdminStoreDiscoveryCampaignDrawer({
     });
     if (!c.ok) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch("/api/admin/store-discovery/campaigns", {
         method: "PATCH",
@@ -238,13 +235,13 @@ export function AdminStoreDiscoveryCampaignDrawer({
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
         if (handleConflict(json.error)) return;
-        setErr(errorMessage(json.error));
+        toast.error(errorMessage(json.error));
         return;
       }
       onSaved(t("admin_store_discovery_campaigns_save_ok"));
       onClose();
     } catch {
-      setErr(t("admin_store_discovery_campaigns_save_fail"));
+      toast.error(t("admin_store_discovery_campaigns_save_fail"));
     } finally {
       setBusy(false);
     }
@@ -273,7 +270,6 @@ export function AdminStoreDiscoveryCampaignDrawer({
       }
     >
       <div className="space-y-3">
-        {err ? <p className="text-[13px] text-sam-danger">{err}</p> : null}
         <div className={LABEL}>
           {t("admin_store_discovery_store_search_label")}
           {form.storeId ? (

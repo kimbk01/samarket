@@ -13,21 +13,22 @@ import { AdminStatusLabel } from "@/components/admin/ui/AdminStatusLabel";
 import {
   AdminErrorState,
   AdminLoadingState,
-  AdminResultBanner,
 } from "@/components/admin/ui/AdminStateViews";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { FINANCE_ACTIVE_STATE_NS } from "@/lib/admin/status-labels/finance-status-labels";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 
 export function AdminFinanceSettingsView() {
   const moneyGuard = useAdminWriteGuard("/admin/finance/money-actions");
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [policy, setPolicy] = useState<CoinCashConversionPolicy | null>(null);
   const [draft, setDraft] = useState<Partial<CoinCashConversionPolicy>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [result, setResult] = useState<{ ok: true; message: string } | { ok: false; code: string } | null>(null);
   const [pending, setPending] = useState(false);
 
   const load = useCallback(async () => {
@@ -91,7 +92,6 @@ export function AdminFinanceSettingsView() {
     /** 어드민 감사 2단계 PM1 — 돈이 오가는 처리 = 재무 권한. 없으면 확인창 전에 이유를 알리고 멈춘다(서버와 같은 판정) */
     if (!moneyGuard.allowed) return;
     setPending(true);
-    setResult(null);
     try {
       const res = await fetch("/api/admin/finance/conversion-policy", {
         method: "PATCH",
@@ -105,14 +105,14 @@ export function AdminFinanceSettingsView() {
         error?: string;
       };
       if (!res.ok || !json.ok || !json.policy) {
-        setResult({ ok: false, code: json.error || "save_failed" });
+        toast.error(adminErrorMessage({ json, status: res.status, fallbackKey: "admin_err_save_failed" }, t));
         return;
       }
       setPolicy(json.policy);
       setDraft(json.policy);
-      setResult({ ok: true, message: t("admin_finance_conversion_policy_saved") });
+      toast.success(t("admin_finance_conversion_policy_saved"));
     } catch {
-      setResult({ ok: false, code: "network_error" });
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setPending(false);
     }
@@ -127,7 +127,6 @@ export function AdminFinanceSettingsView() {
       </p>
       {loading ? <AdminLoadingState ko={ko} /> : null}
       {error ? <AdminErrorState ko={ko} code={error} onRetry={() => void load()} /> : null}
-      {result ? <AdminResultBanner ko={ko} result={result} onClose={() => setResult(null)} /> : null}
       {policy ? (
         <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
           <div

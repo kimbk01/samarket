@@ -1,6 +1,5 @@
 "use client";
 
-import { dibayAlert } from "@/components/ui/dibay-overlay";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
@@ -18,6 +17,7 @@ import {
   TRADE_SHOWCASE_MAX_IMAGES,
   type TradeShowcaseItem,
 } from "@/lib/trade/showcase/trade-showcase-model";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 type Category = { id: string; name: string; slug: string };
 
@@ -71,6 +71,7 @@ const INPUT_CLASS =
  */
 export function TradeShowcaseAdminPage() {
   const { t, language } = useI18n();
+  const toast = useAdminToast();
   const ko = language !== "en";
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<{ code: string; httpStatus: number } | null>(null);
@@ -126,22 +127,22 @@ export function TradeShowcaseAdminPage() {
           urls.push(data.url);
         } else {
           /** 재감사 2026-11-27: 서버 문장 대신 오류 코드 → 화면 언어 문구 (사진 올리기 표 공용) */
-          await dibayAlert({
-            title: resolveApiErrorText({
+          toast.error(
+            resolveApiErrorText({
               json: data,
               status: res.status,
               map: POST_IMAGE_UPLOAD_ERROR_KEYS,
               fallbackKey: "admin_trade_showcase_upload_failed",
               t,
-            }),
-          });
+            })
+          );
           break;
         }
       }
       setDraft((d) => (d ? { ...d, image_urls: [...d.image_urls, ...urls] } : d));
       setUploading(false);
     },
-    [draft, t]
+    [draft, t, toast]
   );
 
   const moveImage = (from: number, to: number) => {
@@ -178,7 +179,7 @@ export function TradeShowcaseAdminPage() {
     setSaving(false);
     if (!res.ok || !data.ok) {
       /** 재감사 2026-11-27: 서버 문장(DB 원문)을 그대로 띄우지 않는다 — 오류 코드 → 화면 언어 문구 */
-      await dibayAlert({ title: tradeShowcaseAdminSaveErrorText({ json: data, status: res.status }, t) });
+      toast.error(tradeShowcaseAdminSaveErrorText({ json: data, status: res.status }, t));
       return;
     }
     setDraft(null);
@@ -203,7 +204,7 @@ export function TradeShowcaseAdminPage() {
       body: JSON.stringify({ reason: confirmed.reason }),
     });
     if (!res.ok) {
-      await dibayAlert({ title: t("admin_trade_showcase_delete_failed") });
+      toast.error(t("admin_trade_showcase_delete_failed"));
       return;
     }
     setTick((n) => n + 1);
@@ -216,7 +217,7 @@ export function TradeShowcaseAdminPage() {
       credentials: "include",
       body: JSON.stringify({ ...item, is_active: !item.is_active }),
     });
-    if (!res.ok) await dibayAlert({ title: t("admin_trade_showcase_update_failed") });
+    if (!res.ok) toast.error(t("admin_trade_showcase_update_failed"));
     setTick((n) => n + 1);
   };
 

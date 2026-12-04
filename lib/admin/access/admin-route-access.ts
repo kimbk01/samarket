@@ -122,6 +122,9 @@ export const ADMIN_ROUTE_ACCESS_RULES: readonly AdminRouteAccessRule[] = [
   { path: "/admin/users/phone-verification", requirement: perm("settings") },
   // 감사 v3 결정 3 (2026-12-02): CREW REP 정책 안내 — 읽기 전용 · 모든 관리자 (옛 설정관리 탭과 같은 범위)
   { path: "/admin/users/crew-rep-policy", requirement: ANY },
+  // 재감사 v2 §4-5 (2026-12-04): 연락처 동기화 운영 설정 — 조회 = GET contacts-settings(isRouteAdmin, 전원) ·
+  //   저장 PUT·지금 복구 POST(`contacts-recover`) = requireSuperAdmin. 아래 `/admin/messenger` 전원 접두보다 먼저.
+  { path: "/admin/messenger/contacts", requirement: ANY, action: SUPER },
   { path: "/admin/users", requirement: perm("users") },
   { path: "/admin/push-devices", requirement: perm("users") },
   // 관리자 계정·권한 (F3) — 조회 `staff/memberships` · 변경 `staff`·`users/[id]/privilege` 모두 requireSuperAdmin
@@ -462,6 +465,9 @@ export function communityScopeGrantsRequirement(
   if (scope !== "community") return false;
   if (!isPrivilegedAdminRole(actor.role)) return false;
   if (requirement.kind === "super_admin") return false;
+  // 재감사 v2 결정 1 「돈 = 재무 키 하나」: 서버 `requireAdminMoneyAction` 은 범위 문맥 밖에서 finance 만 본다 →
+  // 정보 공유 화면 안에서도 재무 요구는 community 키로 열지 않는다 (병합 전 재감사 3 · 화면·서버 판정 일치)
+  if (requirement.kind === "permission" && requirement.key === "finance") return false;
   if (actor.accountSuspended === true) return false;
   return hasCommunityScopePermission(actor.permissions);
 }

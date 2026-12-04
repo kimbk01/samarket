@@ -27,6 +27,7 @@ import type {
 } from "@/lib/admin/app-entry/overview-types";
 import { APP_ENTRY_SURFACE_LABEL_KEY } from "@/lib/admin/app-entry/app-entry-surface-labels";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const SCENE_STATE_KEY: Record<string, MessageKey> = {
   active: "admin_app_entry_ov_scene_active",
@@ -88,6 +89,7 @@ function InstallTable({ platform, rows }: { platform: string; rows: AppEntryInst
       {rows.length === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("admin_app_entry_ov_installs_empty")}</p>
       ) : (
+        <AdminManagementTableViewport frame="none">
         <table className="w-full text-[13px]">
           <thead>
             <tr className="border-b border-sam-border text-left text-sam-muted">
@@ -106,6 +108,7 @@ function InstallTable({ platform, rows }: { platform: string; rows: AppEntryInst
             ))}
           </tbody>
         </table>
+        </AdminManagementTableViewport>
       )}
     </div>
   );

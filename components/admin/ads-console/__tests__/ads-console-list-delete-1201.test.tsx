@@ -20,6 +20,8 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
+const toastApi = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("@/components/admin/ui/AdminToastHost", () => ({ useAdminToast: () => toastApi }));
 vi.mock("@/components/admin/AdminPageHeader", () => ({ AdminPageHeader: () => null }));
 vi.mock("@/components/admin/ui/AdminPagination", () => ({ AdminPagination: () => null }));
 vi.mock("@/components/admin/ui/AdminStateViews", () => ({
@@ -102,6 +104,8 @@ const listResponse = { ok: true, json: async () => ({ ok: true, rows: ROWS, tota
 const jsonRes = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
 
 beforeEach(() => {
+  toastApi.success.mockClear();
+  toastApi.error.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -198,7 +202,7 @@ describe("AdsConsoleListPage — 삭제", () => {
     expect(confirmArg.description).toContain("ads_console_delete_refund_none");
     const listCalls = fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/ads-console/list"));
     expect(listCalls).toHaveLength(2);
-    expect(host.querySelector('[data-result="ok"]')?.textContent).toBe("ads_console_delete_done");
+    expect(toastApi.success).toHaveBeenLastCalledWith("ads_console_delete_done");
   });
 
   it("결제한 광고의 종료하고 삭제: 종료 사유를 고르면 그 사유로 다시 미리보기 → 확인 → 귀책과 함께 실행", async () => {
@@ -268,7 +272,7 @@ describe("AdsConsoleListPage — 여러 개 한 번에 (v4 §5-1)", () => {
     expect(bulkBodies()).toEqual([
       { action: "pause", items: [{ kind: "feed_member", id: "live-1" }], reason: "점검", fault: null, lang: "ko" },
     ]);
-    expect(host.querySelector('[data-result="ok"]')?.textContent).toBe("ads_v4_a_bulk_done");
+    expect(toastApi.success).toHaveBeenLastCalledWith("ads_v4_a_bulk_done");
   });
 
   it("회원 광고 종료: 귀책을 먼저 고른 뒤 확인창 → 묶음 API 에 귀책", async () => {
@@ -295,7 +299,7 @@ describe("AdsConsoleListPage — 여러 개 한 번에 (v4 §5-1)", () => {
     await flush();
     expect(bulkBodies()[0]).toMatchObject({ action: "end", fault: "advertiser", reason: "광고주 요청" });
     expect((confirmAdminAction.mock.calls[0][0] as { description: string }).description).toContain("ads_v4_a_bulk_refund_advertiser");
-    expect(host.querySelector('[data-result="fail"]')?.textContent).toBe("ads_v4_a_bulk_partial");
+    expect(toastApi.error).toHaveBeenLastCalledWith("ads_v4_a_bulk_partial");
   });
 
   it("할 수 있는 행이 없으면 요청하지 않는다", async () => {
@@ -308,6 +312,6 @@ describe("AdsConsoleListPage — 여러 개 한 번에 (v4 §5-1)", () => {
     });
     await flush();
     expect(bulkBodies()).toHaveLength(0);
-    expect(host.querySelector('[data-result="fail"]')?.textContent).toBe("ads_v4_a_bulk_none_eligible");
+    expect(toastApi.error).toHaveBeenLastCalledWith("ads_v4_a_bulk_none_eligible");
   });
 });

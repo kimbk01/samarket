@@ -20,6 +20,7 @@ import { AdminMemberNeighborFollowSection } from "@/components/admin/users/Admin
 import { AdminToneBadge } from "@/components/admin/ui/AdminToneBadge";
 import { AdminTechId } from "@/components/admin/ui/AdminTechId";
 import { adminCommunityLabel } from "@/lib/admin/status-labels/community-status-labels";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** `neighbors` = 관심이웃(관심이웃 설계 E) — 별도 API, 커뮤니티 탭 집계 조회를 다시 하지 않는다 */
 type PanelSection = MemberCommunitySection | "neighbors";
@@ -143,7 +144,7 @@ export function AdminMemberCommunityPanel({ userId, memberName }: { userId: stri
         </Link>
       </div>
 
-      <div className={`${ADMIN_USERS_LITE_CARD} overflow-x-auto`}>
+      <AdminManagementTableViewport frame="none" className={`${ADMIN_USERS_LITE_CARD}`}>
         {section === "neighbors" ? (
           <AdminMemberNeighborFollowSection userId={userId} memberName={memberName?.trim() || userId} />
         ) : null}
@@ -234,7 +235,7 @@ export function AdminMemberCommunityPanel({ userId, memberName }: { userId: stri
             {safeT("admin_users_cc_empty")}
           </p>
         ) : null}
-      </div>
+      </AdminManagementTableViewport>
       {section === "neighbors" ? null : (
         <AdminMemberPager page={page} hasNext={hasNext} onPrev={() => setPage((p) => Math.max(1, p - 1))} onNext={() => setPage((p) => p + 1)} />
       )}

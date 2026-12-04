@@ -17,6 +17,7 @@ import { AdminGiftRailPayoutForm } from "@/components/admin/gift/panels/AdminGif
 import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftListSearch";
 import { buildAdminGiftListQuery } from "@/lib/gift-certificate/admin-gift-list-page";
 import { ADMIN_LIST_QUERY_DEFAULT_SIZE, type AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type RevenueSummary = {
   pendingGross: number;
@@ -192,7 +193,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
             {(summary.details ?? []).length === 0 ? (
               <p className="text-sm text-sam-muted">—</p>
             ) : (
-              <div className="overflow-x-auto">
+              <AdminManagementTableViewport frame="none">
                 <table className="w-full min-w-[960px] border-collapse text-left text-sm">
                   <thead>
                     <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -227,7 +228,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </AdminManagementTableViewport>
             )}
             <AdminPagination
               ko={language !== "en"}
@@ -263,7 +264,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
             {safeT("gift_ops_store_empty")}
           </p>
         ) : null}
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -311,7 +312,7 @@ export function AdminGiftRevenuePanel({ storeId }: { storeId: string }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         {stores.length > 0 ? (
           <AdminPagination
             ko={language !== "en"}

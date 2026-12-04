@@ -86,37 +86,6 @@ export async function launchIntroPoolRequest(
   }
 }
 
-/** 그림 초안 올리기 — 기존 인트로 업로드 2단계(start → 서명 주소 PUT → finish). 초안 경로를 돌려준다. */
-export async function uploadLaunchIntroDraftImage(file: File): Promise<string> {
-  const post = async (body: unknown) => {
-    const res = await fetch("/api/admin/launch-intro/upload", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string } & Record<string, unknown>;
-    if (!json.ok) throw new Error(json.error ?? String(res.status));
-    return json;
-  };
-  const start = (await post({ action: "start", mime: file.type, bytes: file.size })) as unknown as {
-    path: string;
-    signedUrl: string;
-  };
-  const put = await fetch(start.signedUrl, {
-    method: "PUT",
-    headers: { "content-type": file.type, "x-upsert": "false" },
-    body: file,
-  });
-  if (!put.ok) throw new Error(`storage_${put.status}`);
-  const done = (await post({ action: "finish", path: start.path })) as unknown as {
-    kind: string;
-    ref: { draftPath?: string };
-  };
-  if (done.kind !== "image" || !done.ref.draftPath) throw new Error("image_type_invalid");
-  return done.ref.draftPath;
-}
-
 /** 「그림에서 고르기」 — 그림을 최대 256px 로 줄여 가장자리 색을 센다. 읽을 수 없으면(교차 출처 등) null. */
 export async function pickLaunchIntroBorderColor(src: string): Promise<string | null> {
   try {

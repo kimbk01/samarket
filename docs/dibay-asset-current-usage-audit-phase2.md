@@ -64,7 +64,7 @@ Usage Contract에서 목표 Asset을 정하기 전까지 **정책으로 승격�
 | U01 | 회원 포인트 잔액 조회 | AST-001 | `GET /api/me/points` · `profiles.points` cache · `point_ledger` | `user_id` | **PROVEN** |
 | U02 | 회원 충전 신청 | AST-001 | `point_charge_requests` · `POST /api/me/points/charge` | `user_id` | **PROVEN** |
 | U03 | 회원 충전 승인 | AST-001 | `approve_user_point_charge_request` RPC · admin point-charges | `user_id` | **PROVEN** |
-| U04 | 회원 관리자 지급/차감 | AST-001 | `adjustUserPoints` · `PATCH /api/admin/users/[id]/points` | `user_id` | **PROVEN** |
+| U04 | 회원 관리자 지급/차감 | AST-001 | `adjustAdminUserPoints` (`lib/admin/points/admin-user-points-adjust.ts`) · `PATCH /api/admin/users/[id]/points` | `user_id` | **PROVEN** |
 | U05 | 커뮤니티 리워드 | AST-001 | `executePointRewardServer` → `creditUserPoints` · `community-point-bridge` | `user_id` | **PROVEN** |
 | U06 | 커뮤니티 회수 | AST-001 | `executePointReclaimServer` → `spendUserPoints` | `user_id` | **PROVEN** |
 | U07 | 회원 포인트 만료 | AST-001 | `point-expire-db` · `expireUserPointEntries` | `user_id` | **PROVEN** |

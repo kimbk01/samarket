@@ -108,14 +108,23 @@ describe("evaluateRequestBudget — 저빈도 라우트 (§5-9)", () => {
     });
     expect(r.breaches).toEqual([{ kind: "unbudgeted_route", metric: "api.admin.new-thing", calls: 180, requests: 10, window: "7d" }]);
   });
-  it("store-fee-policies/overview 운영 실측(7일 35/3 = 11.67, 예산 10) — 판정 대상이고 × 1.2 이내라 경보 없음", () => {
-    const r = evaluateRequestBudget({
+  it("store-fee-policies/overview — 2중 가드 제거 뒤 예산 9: 코드 계산 9/요청은 경보 없음, 예전 운영 실측 11.67 은 경보", () => {
+    const ok = evaluateRequestBudget({
+      last24h: [],
+      last7d: [{ metric: FEE, calls: 27, requests: 3 }],
+      previousDailyTotals: [],
+      testCalls24h: 0,
+    });
+    expect(ok.breaches.filter((b) => b.kind !== "counter_silent")).toEqual([]);
+    const old = evaluateRequestBudget({
       last24h: [],
       last7d: [{ metric: FEE, calls: 35, requests: 3 }],
       previousDailyTotals: [],
       testCalls24h: 0,
     });
-    expect(r.breaches.filter((b) => b.kind !== "counter_silent")).toEqual([]);
+    expect(old.breaches.filter((b) => b.kind === "route_over_budget").map((b) => ("route" in b ? b.route : ""))).toEqual([
+      "/api/admin/store-fee-policies/overview",
+    ]);
   });
   it("aggregateRollupForWatch 가 7일 라우트 합계를 만든다", () => {
     const now = Date.parse("2026-12-04T12:00:00Z");

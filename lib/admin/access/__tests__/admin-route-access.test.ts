@@ -198,6 +198,9 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
   { page: "/admin/feed-ad-requests", route: "feed-ad-requests/[id]/route.ts", method: "PATCH" },
   { page: "/admin/platform-promotion/banners", route: "platform-events/[eventId]/distribution/route.ts", method: "PUT" },
   { page: "/admin/trade/points", route: "trade/points/adjust/route.ts", method: "POST" },
+  // 어드민 재감사 v2 §4-5 (2026-12-04) — 메신저 연락처 동기화 설정 저장·복구 = 최고관리자 (화면은 운영자도 열람)
+  { page: "/admin/messenger/contacts", route: "messenger/contacts-settings/route.ts", method: "PUT" },
+  { page: "/admin/messenger/contacts", route: "messenger/contacts-recover/route.ts", method: "POST" },
   // 광고 SSOT §4 (2026-11-07) — 거래 상위노출 쓰기 = ads (조회는 거래 가드)
   // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 route 삭제 — trade/promotions/[id]. 조치는 광고 콘솔 공통 경로(ads 키)
   { page: "/admin/trade/promotions", route: "ads-console/action/route.ts", method: "POST" },
@@ -251,11 +254,13 @@ const ACTION_CONTRACT: { page: string; route: string; method: string }[] = [
 
 /**
  * 쓰기 규칙은 있으나 그 주소의 쓰기 route 가 없는 화면 (사유 필수 · 늘리지 않는다).
- * 매장 팝업 신청: 옛 화면은 이동 전용 page 가 되었고 승인·반려는 광고 콘솔 공통 경로가 계열별 처리기(business 키)를 부른다.
- * 규칙(admin-route-access.ts) 정리는 권한 표 작업 범위 — 어드민 재감사 v2 §7 (2026-12-04) 보고.
+ * 매장 팝업 신청(2026-12-04 재확인 — 아직 필요): 옛 화면은 이동 전용이지만 이 규칙은 광고 쓰기 판정이 쓴다
+ * (`use-ads-console-write-guard.ts` popup_owner → 이 주소의 action). 실제 쓰기는 `ads-console/action` → 계열 처리기에서
+ * 종류별 키(`adsConsoleSanctionPermissionKey("popup_owner")` = business)로 판정 — route 본문 고정 문자열 계약으로 못 적어
+ * 아래 「매장 팝업 신청 쓰기 키」 시험이 두 값이 같은지 직접 본다.
  */
 const ACTION_WITHOUT_ROUTE: Readonly<Record<string, string>> = {
-  "/admin/platform-popup/requests": "옛 신청 화면은 이동 전용 · 쓰기는 광고 콘솔 공통 경로(계열 처리기 business)",
+  "/admin/platform-popup/requests": "광고 쓰기 판정 키 · 쓰기는 광고 콘솔 공통 경로(계열 키 business) — 아래 시험이 대조",
 };
 
 /**
@@ -296,6 +301,17 @@ describe("admin route access — API 가드 계약", () => {
       expect(/requireAdminApiUser\(|isRouteAdmin\(/.test(body), `${route} ${method} must not use a weaker guard`).toBe(false);
     }
   );
+
+  it("매장 팝업 신청 쓰기 키 = 광고 콘솔 계열 처리 키 (ACTION_WITHOUT_ROUTE 예외의 근거)", async () => {
+    const { adsConsoleSanctionPermissionKey } = await import("@/lib/admin/ads-console/server/dispatch-ads-console-action");
+    expect(resolveAdminRouteAccess("/admin/platform-popup/requests").actionRequirement).toEqual({
+      kind: "permission",
+      key: adsConsoleSanctionPermissionKey("popup_owner"),
+    });
+    expect(readFileSync(path.join(ROOT, "components/admin/ads-console/use-ads-console-write-guard.ts"), "utf8")).toContain(
+      'useAdminRouteAction("/admin/platform-popup/requests")'
+    );
+  });
 
   it("쓰기 권한(action)이 따로인 규칙은 전부 작업 계약 표에 있다", () => {
     const withAction = ADMIN_ROUTE_ACCESS_RULES.filter((r) => r.action).map((r) => r.path).sort();

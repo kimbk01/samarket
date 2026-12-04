@@ -19,6 +19,7 @@ import {
   membersOperatorErrorCode,
 } from "@/lib/admin/status-labels/members-status-labels";
 import { ADMIN_USERS_LITE_CARD } from "@/lib/ui/admin-users-lite-styles";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type QueueItem = {
   id: string;
@@ -119,7 +120,7 @@ export function AdminDeletionRequestsQueue() {
         emptyMessage={safeT("admin_users_deletion_queue_empty")}
       >
         {/* 표준 표 — 회원 · 요청 일시 · 상태 · 요청 사유 · 처리 (행 안 CTA 2개) */}
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[44rem] border-collapse text-left sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -168,7 +169,7 @@ export function AdminDeletionRequestsQueue() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </MemberOpsListBody>
     </section>
   );

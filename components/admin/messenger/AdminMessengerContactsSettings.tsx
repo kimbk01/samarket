@@ -10,6 +10,9 @@
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
+import { useAdminWriteGuard } from "@/components/admin/access/use-admin-route-access";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { AdminPageHeader } from "@/components/admin/AdminPageHeader";
 import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
@@ -44,7 +47,10 @@ type LoadState =
 
 const FIELD = "w-full rounded-ui-rect border border-[var(--admin-console-border)] bg-white px-2 h-10 text-[14px]";
 
-export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }) {
+export function AdminMessengerContactsSettings() {
+  /** 저장·복구 = 최고관리자 (접근표 `/admin/messenger/contacts` action = API `requireSuperAdmin` 와 같은 판정 · 재감사 v2 §4-5) */
+  const contactsWrite = useAdminWriteGuard("/admin/messenger/contacts");
+  const canSave = contactsWrite.allowed;
   const { t } = useI18n();
   const [state, setState] = useState<LoadState>({ kind: "loading" });
   const [draft, setDraft] = useState<Settings | null>(null);
@@ -167,7 +173,7 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
       {state.migrationApplied && !state.hmacKeyConfigured ? (
         <p className="rounded-ui-rect border border-[var(--admin-console-border)] bg-[color:var(--sam-warning-soft)] p-3 text-[13px]">{t("admin_mc_key_missing")}</p>
       ) : null}
-      {!canSave ? <p className="text-[13px] text-[var(--admin-console-muted)]">{t("admin_mc_super_only")}</p> : null}
+      {!canSave && !contactsWrite.loading ? <p className="text-[13px] text-[var(--admin-console-muted)]">{t("admin_mc_super_only")}</p> : null}
 
       <section className="space-y-3 rounded-ui-rect border border-[var(--admin-console-border)] bg-white p-4">
         <label className="flex items-start gap-3">
@@ -238,9 +244,15 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
           </label>
         </div>
         <div className="flex items-center gap-3">
-          <AdminActionButton variant="primary" disabled={disabled} aria-busy={saving} onClick={() => void save()}>
+          <AdminGuardedButton
+            guardPath={ADMIN_WRITE_GUARD_PATHS.messengerContactsWrite}
+            variant="primary"
+            disabled={disabled}
+            aria-busy={saving}
+            onClick={() => void save()}
+          >
             {saving ? t("admin_mc_saving") : t("admin_mc_save")}
-          </AdminActionButton>
+          </AdminGuardedButton>
           <span className="text-[12px] text-[var(--admin-console-muted)]">
             {t("admin_mc_revision")} {state.settings.revision}
           </span>
@@ -308,14 +320,15 @@ export function AdminMessengerContactsSettings({ canSave }: { canSave: boolean }
           </dl>
           {/* §5-3 「어드민 지금 복구」 — 매일 정리와 같은 함수(행마다 따로 · 멱등) */}
           <div className="mt-3 flex items-center gap-3">
-            <AdminActionButton
+            <AdminGuardedButton
+              guardPath={ADMIN_WRITE_GUARD_PATHS.messengerContactsWrite}
               variant="secondary"
               disabled={!canSave || recovering || (counts.openSuppressionFailures ?? 0) === 0}
               aria-busy={recovering}
               onClick={() => void recoverNow()}
             >
               {recovering ? t("admin_mc_recovering") : t("admin_mc_recover_now")}
-            </AdminActionButton>
+            </AdminGuardedButton>
             {recoverResult === "failed" ? (
               <span className="text-[13px] text-[color:var(--sam-danger)]">{t("admin_mc_recover_failed")}</span>
             ) : recoverResult ? (

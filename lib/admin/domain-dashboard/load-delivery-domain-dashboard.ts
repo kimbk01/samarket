@@ -14,6 +14,7 @@ import {
   type DeliveryMetricValue,
 } from "@/lib/admin/metrics/delivery-metrics";
 import { loadDeliveryMetrics } from "@/lib/admin/metrics/load-delivery-metrics";
+import type { AdminActionQueuePermissionScope } from "@/lib/admin/admin-action-queue";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 import { formatReliefEndInclusive } from "@/lib/stores/fee-relief/fee-relief-contract";
 import { DIBAY_SERVICE_BRAND as B } from "@/lib/brand/dibay-service-brand";
@@ -77,10 +78,11 @@ function entryLabel(key: MessageKey): { labelKo: string; labelEn: string } {
   return { labelKo: translate("ko", key), labelEn: translate("en", key) };
 }
 
-export async function loadDeliveryDomainDashboard(): Promise<AdminDomainDashboardModel> {
+/** @param viewerScope 보는 관리자 범위 — 처리 대기 숫자는 이 범위로 거른다 (병합 전 재감사 2026-12-04 결함 4) */
+export async function loadDeliveryDomainDashboard(viewerScope: AdminActionQueuePermissionScope): Promise<AdminDomainDashboardModel> {
   const sb = getSupabaseServer();
   const [{ values, sectionErrors, feeReliefActiveNearestEndIso }, recentRes] = await Promise.all([
-    loadDeliveryMetrics(sb),
+    loadDeliveryMetrics(sb, new Date(), viewerScope),
     // 감사 v2 매장-2: 관리자 작업 기록 최근 10건 (매장·매장 주문)
     loadDeliveryRecentAdminActivity(sb).catch((e: unknown) => ({
       ok: false as const,

@@ -18,6 +18,11 @@ export type TradeAdminGate =
 export async function requireTradeAdmin(): Promise<TradeAdminGate> {
   const base = await requireAdminApiActor();
   if (!base.ok) return base;
+  return tradeAdminFromBase(base);
+}
+
+/** 이미 통과한 관리자 확인 결과로 거래 게이트 판정 — 같은 요청에서 다시 인증하지 않는다 (재감사 v2 §4-8 잔여) */
+export function tradeAdminFromBase(base: Extract<Awaited<ReturnType<typeof requireAdminApiActor>>, { ok: true }>): TradeAdminGate {
   if (!base.actor.isSuperAdmin && isSuspendedMemberAccount(base.actor.profile)) {
     return {
       ok: false,

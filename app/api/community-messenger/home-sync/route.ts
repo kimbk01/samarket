@@ -454,7 +454,7 @@ export async function GET(req: NextRequest) {
         gapMs: trade?.gapMs ?? null,
         explainedComponentsDetail: trade?.explainedComponentsDetail ?? null,
         perfNote:
-          "trade enrich 계측 v7-16: category fetch counters→slice spread 제거·queryMs만 ms 후 참조로 trace 저장.",
+          "trade enrich meter v7-16: removed category fetch counters→slice spread; trace keeps queryMs only after ms().",
         sellerProfileAttachBreakdown: trade?.sellerProfileAttach ?? null,
         topBottleneck: top ? { key: top.key, ms: Math.round(top.ms) } : null,
         fixCandidateFile: top?.file ?? null,
@@ -489,7 +489,7 @@ export async function GET(req: NextRequest) {
           bundleTotalMs: bundleWallForGap,
           gap_ms: gapAwaitVsBundle,
           explain:
-            "routeBundleAwaitMs=getCommunityMessengerHomeSyncBundle await; bundleTotalMs=get-bundle wall. 큰 차이는 dev JSON·heap 진단, in-process TTL 캐시 재생, 또는 번들 rollup 이 await 이후에만 채워지는 경우를 의심.",
+            "routeBundleAwaitMs=getCommunityMessengerHomeSyncBundle await; bundleTotalMs=get-bundle wall. A large gap suggests dev JSON/heap diagnostics, in-process TTL cache replay, or bundle rollup filled only after await.",
         });
       } catch {
         /* ignore */
@@ -500,7 +500,7 @@ export async function GET(req: NextRequest) {
         const bs0 = trace.deepSteps.bundleSteps ?? {};
         const wallSplitSample = {
           note:
-            "동일 조건에서 3샘플을 비교해 route wall vs bundle wall 소비를 확인하세요.",
+            "Compare 3 samples under the same conditions to check route wall vs bundle wall.",
           token: trace.token,
           tier,
           short_ttl_hit: shortTtlHit,

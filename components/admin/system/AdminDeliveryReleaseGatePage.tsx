@@ -25,6 +25,7 @@ import { AdminFilterBar } from "@/components/admin/ui/AdminFilterBar";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 서버가 내려주는 영어 링크 이름 → 운영자 문구 (경로 기준). */
 const LINK_LABELS: Record<string, { ko: string; en: string }> = {
@@ -122,29 +123,29 @@ export function AdminDeliveryReleaseGatePage() {
   const ko = language !== "en";
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [errStatus, setErrStatus] = useState<number | undefined>(undefined);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
+  const [loadErrStatus, setLoadErrStatus] = useState<number | undefined>(undefined);
   const toast = useAdminToast();
   const [data, setData] = useState<GatePayload | null>(null);
   /** 수동 점검 체크 = 최고관리자 (접근표 action · 서버 PATCH requireSuperAdmin) */
   const writeAction = useAdminRouteAction("/admin/delivery-release-gate");
 
   const load = useCallback(async () => {
-    setErr(null);
-    setErrStatus(undefined);
+    setLoadErr(null);
+    setLoadErrStatus(undefined);
     try {
       const r = await fetch("/api/admin/delivery-release-gate", { cache: "no-store" });
       const j = (await r.json().catch(() => null)) as GatePayload | null;
       if (!r.ok || !j?.ok) {
-        setErr(errCode(r.status, j, "load_failed"));
-        setErrStatus(r.status);
+        setLoadErr(errCode(r.status, j, "load_failed"));
+        setLoadErrStatus(r.status);
         /** 갱신 실패 시 직전 정상 판정은 유지 (지시서 §8-5) — 힌트만 갱신. */
         setData((prev) => (prev?.gate ? { ...prev, hint: j?.hint } : j));
         return;
       }
       setData(j);
     } catch {
-      setErr("network_error");
+      setLoadErr("network_error");
     }
   }, []);
 
@@ -256,9 +257,9 @@ export function AdminDeliveryReleaseGatePage() {
           <AdminLoadingState ko={ko} label={t("common_loading")} />
         </div>
       ) : null}
-      {err ? (
+      {loadErr ? (
         <div className="mt-6">
-          <AdminErrorState ko={ko} code={err} httpStatus={errStatus} onRetry={() => void load()} />
+          <AdminErrorState ko={ko} code={loadErr} httpStatus={loadErrStatus} onRetry={() => void load()} />
           {data?.hint ? <AdminTechDetails ko={ko}>{data.hint}</AdminTechDetails> : null}
         </div>
       ) : null}
@@ -298,7 +299,7 @@ export function AdminDeliveryReleaseGatePage() {
             </div>
           ) : null
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <AdminManagementTableViewport frame="none" className="mt-3">
             <table className="w-full min-w-[48rem] border-collapse text-left sam-text-body-secondary" data-release-gate-auto-table="1">
               <thead>
                 <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -343,7 +344,7 @@ export function AdminDeliveryReleaseGatePage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </div>
 
@@ -356,7 +357,7 @@ export function AdminDeliveryReleaseGatePage() {
             </div>
           ) : null
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <AdminManagementTableViewport frame="none" className="mt-3">
             <table className="w-full min-w-[40rem] border-collapse text-left sam-text-body-secondary" data-release-gate-manual-table="1">
               <thead>
                 <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -398,7 +399,7 @@ export function AdminDeliveryReleaseGatePage() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
       </div>
     </div>

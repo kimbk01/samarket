@@ -86,11 +86,14 @@ export function AdminErrorState({
   code,
   httpStatus,
   onRetry,
+  message,
 }: {
   ko: boolean;
   code: string | null | undefined;
   httpStatus?: number;
   onRetry?: () => void;
+  /** 화면 전용 문구(예: 문의 오류 문구) — 있으면 공용 문구 대신 보인다 */
+  message?: string;
 }) {
   if (isAdminForbiddenCode(code, httpStatus)) {
     return <AdminForbiddenState ko={ko} code={code} />;
@@ -98,7 +101,7 @@ export function AdminErrorState({
   return (
     <div data-admin-state="error" role="alert" className={`${BOX} border-sam-danger bg-sam-danger-soft text-sam-fg`}>
       <p className="font-medium text-sam-danger">{tx(ko, "admin_ui_could_not_load")}</p>
-      <p className="mt-1 text-[13px]">{adminErrorStateMessage(code, httpStatus, ko)}</p>
+      <p className="mt-1 text-[13px]">{message || adminErrorStateMessage(code, httpStatus, ko)}</p>
       {code || httpStatus ? (
         <AdminTechDetails ko={ko}>
           {httpStatus ? <div>HTTP {httpStatus}</div> : null}

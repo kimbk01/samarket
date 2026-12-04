@@ -19,23 +19,30 @@ export type AdminGuardedButtonProps = ComponentProps<typeof AdminActionButton> &
   guardPath: string | null;
   /** 꺼졌을 때 이유를 버튼 옆 보조 문구로도 보인다 (기본: title 만) */
   showReason?: boolean;
+  /**
+   * 서버가 가드 두 개를 차례로 거치는 쓰기(예: 포인트 충전 승인 = point 범위 가드 + 돈 처리 재무 가드)의 두 번째 판정 경로.
+   * 둘 다 허용일 때만 켜진다. 이유는 먼저 막힌 쪽을 보인다.
+   */
+  requireAlso?: string;
 };
 
-export function AdminGuardedButton({ guardPath, showReason, ...rest }: AdminGuardedButtonProps) {
+export function AdminGuardedButton({ guardPath, showReason, requireAlso, ...rest }: AdminGuardedButtonProps) {
   if (guardPath === null) return <AdminActionButton {...rest} />;
-  return <GuardedButton guardPath={guardPath} showReason={showReason} {...rest} />;
+  return <GuardedButton guardPath={guardPath} showReason={showReason} requireAlso={requireAlso} {...rest} />;
 }
 
 function GuardedButton({
   guardPath,
   showReason = false,
+  requireAlso,
   disabled,
   onClick,
   title,
   ...rest
 }: AdminGuardedButtonProps & { guardPath: string }) {
   const writeGuard = useAdminWriteGuard(guardPath);
-  const gp = writeGuard.buttonProps;
+  const alsoGuard = useAdminWriteGuard(requireAlso ?? guardPath);
+  const gp = writeGuard.buttonProps.disabled ? writeGuard.buttonProps : alsoGuard.buttonProps;
   const button = (
     <AdminActionButton
       {...rest}
@@ -44,7 +51,7 @@ function GuardedButton({
       aria-description={gp["aria-description"]}
       data-admin-permission-denied={gp["data-admin-permission-denied"]}
       onClick={(e) => {
-        if (!writeGuard.guard()) return;
+        if (!writeGuard.guard() || !alsoGuard.guard()) return;
         onClick?.(e);
       }}
     />

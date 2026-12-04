@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { requireAdminPermission } from "@/lib/admin/require-admin-permission";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
@@ -84,7 +85,7 @@ export async function PATCH(
       actionType: "update",
       adminId: admin.userId,
       adminNickname: nick || "admin",
-      note: "배너 수정",
+      note: await adminAuditNote("admin_audit_note_banner_updated"),
     });
     // 광고 최종 점검: 게시로 바뀐 사실을 변경 기록에 남긴다 — 삭제 판정(게시 이력 있으면 보관)이 이 기록을 본다
     if (banner.status === "active" && beforeBanner?.status !== "active") {
@@ -93,7 +94,7 @@ export async function PATCH(
         actionType: "activate",
         adminId: admin.userId,
         adminNickname: nick || "admin",
-        note: "배너 게시",
+        note: await adminAuditNote("admin_audit_note_banner_published"),
       });
     }
     await appendAdminRouteAudit(sb, req, {
@@ -140,7 +141,7 @@ export async function DELETE(
         actionType: "hide",
         adminId: admin.userId,
         adminNickname: "admin",
-        note: `배너 보관 (삭제 요청 · 게시 이력 있음) · 사유: ${reason}`,
+        note: await adminAuditNote("admin_audit_note_banner_archived", { reason }),
       });
     }
     await appendAdminRouteAudit(sb, req, {

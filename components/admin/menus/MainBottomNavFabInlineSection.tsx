@@ -20,6 +20,7 @@ import {
   isMainBottomNavFabStoreAdminItem,
 } from "@/lib/main-menu/main-bottom-nav-fab-store-admin";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 interface MainBottomNavFabInlineSectionProps {
   row: MainBottomNavAdminRow;
@@ -164,7 +165,7 @@ export function MainBottomNavFabInlineSection({
       {!enabled || items.length === 0 ? (
         <p className="sam-text-helper text-sam-muted">{t("admin_menu_bottom_fab_empty_inline")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[620px] border-collapse sam-text-xxs">
             <thead>
               <tr className="border-b border-sam-primary-border/60 text-left text-sam-primary/80">
@@ -262,7 +263,7 @@ export function MainBottomNavFabInlineSection({
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {iconPickerItem ? (

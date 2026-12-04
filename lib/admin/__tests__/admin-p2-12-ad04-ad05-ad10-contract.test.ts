@@ -35,16 +35,13 @@ describe("AD-05 explicit empty permission set", () => {
 });
 
 describe("AD-10 users/[id] profile ensure", () => {
-  it("test_users.role 로 권한 미러(role·is_admin·manual_account_type=admin)를 쓰지 않는다", () => {
+  // 재감사 v2 §7 (2026-12-04): 호출처 0 이던 `_ensureProfileRow`(test_users → Auth·프로필 생성)는 삭제했다.
+  // 계약(test_users.role 로 권한 미러를 쓰지 않는다)은 함수가 다시 생겨도 지켜지게 route 전체에서 본다.
+  it("죽은 프로필 생성 경로가 없고, test_users.role 로 권한 미러(role·is_admin·manual_account_type=admin)를 쓰지 않는다", () => {
     const route = src("app/api/admin/users/[id]/route.ts");
-    const start = route.indexOf("async function _ensureProfileRow(");
-    const end = route.indexOf("function phoneStatusToPatch(");
-    const body = route.slice(start, end);
-    expect(start).toBeGreaterThan(0);
-    expect(body).toContain('const role = "user";');
-    expect(body).toContain("is_admin: false,");
-    expect(body).not.toContain("isPrivilegedAdminRole");
-    expect(body).not.toContain('role = "super_admin"');
-    expect(body).not.toContain("admin_tier");
+    expect(route).not.toContain("_ensureProfileRow");
+    expect(route).not.toContain("ensureAuthUserFromTestRow");
+    expect(route).not.toMatch(/manual_account_type:\s*"admin"/);
+    expect(route).not.toContain('role = "super_admin"');
   });
 });

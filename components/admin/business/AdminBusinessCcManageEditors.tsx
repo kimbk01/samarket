@@ -186,12 +186,15 @@ export function AdminBusinessCcTaxonomyEditor({
           </select>
         </label>
       </div>
-      <AdminActionButton variant="secondary"
+      <AdminGuardedButton
+        guardPath="/admin/business"
+        showReason
+        variant="secondary"
         disabled={busy || saving || taxonomyError != null}
         onClick={() => void save()}
       >
         {t("admin_biz_save_taxonomy")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </div>
   );
 }
@@ -597,9 +600,9 @@ export function AdminBusinessCcLocationEditor({
           <input className={inputClass} value={lng} disabled={busy || saving} onChange={(e) => setLng(e.target.value)} />
         </label>
       </div>
-      <AdminActionButton variant="secondary" disabled={busy || saving} onClick={() => void save()}>
+      <AdminGuardedButton guardPath="/admin/business" showReason variant="secondary" disabled={busy || saving} onClick={() => void save()}>
         {t("admin_biz_save_location")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </div>
   );
 }
@@ -760,25 +763,25 @@ export function AdminBusinessCcFeeOverrideEditor({
             onChange={(e) => setPercent(e.target.value)}
           />
         </label>
-        <AdminActionButton
+        <AdminGuardedButton
+          guardPath="/admin/store-fee-policies"
           variant="secondary"
-          {...feeWriteGuard.buttonProps}
-          disabled={busy || feeWriteGuard.buttonProps.disabled}
+          disabled={busy}
           onClick={() => void saveOverride()}
         >
           {fee.storeOverridePolicyId
             ? t("admin_biz_fee_update_override")
             : t("admin_biz_fee_create_override")}
-        </AdminActionButton>
+        </AdminGuardedButton>
         {fee.storeOverridePolicyId ? (
-          <AdminActionButton
+          <AdminGuardedButton
+            guardPath="/admin/store-fee-policies"
             variant="secondary"
-            {...feeWriteGuard.buttonProps}
-            disabled={busy || feeWriteGuard.buttonProps.disabled}
+            disabled={busy}
             onClick={() => void clearOverride()}
           >
             {t("admin_biz_fee_clear_override")}
-          </AdminActionButton>
+          </AdminGuardedButton>
         ) : null}
       </div>
     </div>
@@ -888,9 +891,9 @@ export function AdminBusinessCcDeliveryOverrideEditor({
             inputMode="decimal"
           />
         </label>
-        <AdminActionButton variant="secondary" disabled={busy} onClick={() => void save()}>
+        <AdminGuardedButton guardPath="/admin/business" showReason variant="secondary" disabled={busy} onClick={() => void save()}>
           {t("admin_biz_save_delivery_override")}
-        </AdminActionButton>
+        </AdminGuardedButton>
       </div>
       {result ? (
         <p role="status" className="rounded-ui-rect border border-sam-success bg-sam-success-soft px-3 py-2 text-[13px] text-sam-success">
@@ -1006,12 +1009,15 @@ export function AdminBusinessCcOpsFlagsEditor({
         />
         {t("admin_biz_label_pickup_flag")}
       </label>
-      <AdminActionButton variant="secondary"
+      <AdminGuardedButton
+        guardPath="/admin/business"
+        showReason
+        variant="secondary"
         disabled={busy || saving}
         onClick={() => void save()}
       >
         {t("admin_biz_save_ops_flags")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </div>
   );
 }
@@ -1185,9 +1191,9 @@ export function AdminBusinessCcBusinessHoursEditor({
           {result.text}
         </p>
       ) : null}
-      <AdminActionButton variant="secondary" disabled={disabled} onClick={() => void save()}>
+      <AdminGuardedButton guardPath="/admin/business" showReason variant="secondary" disabled={disabled} onClick={() => void save()}>
         {saving ? t("common_saving") : t("common_save")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </div>
   );
 }

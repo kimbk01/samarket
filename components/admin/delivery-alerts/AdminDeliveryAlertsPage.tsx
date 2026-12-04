@@ -29,6 +29,7 @@ import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import type { MessageKey } from "@/lib/i18n/messages";
 import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type ResultState = { ok: true; message: string } | { ok: false; code: string; message?: string } | null;
 
@@ -630,7 +631,7 @@ function AdminDeliveryAlertsPageInner() {
         <p className="mb-3 sam-text-xxs text-sam-muted">
           {t("admin_delivery_alerts_changes_apply_only_after_you")}
         </p>
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="min-w-[1260px] w-full border-collapse sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -784,7 +785,7 @@ function AdminDeliveryAlertsPageInner() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         {loading && rules.length === 0 ? (
           <AdminLoadingState ko={ko} />
         ) : rules.length === 0 && !loadErr ? (
@@ -794,7 +795,7 @@ function AdminDeliveryAlertsPageInner() {
 
       <section className="rounded-ui-rect border border-sam-border bg-sam-surface p-4">
         <h2 className="mb-3 sam-text-body font-medium text-sam-fg">{t("admin_del_alert_section_events")}</h2>
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="min-w-[1180px] w-full border-collapse sam-text-body-secondary">
             <thead>
               <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -876,7 +877,7 @@ function AdminDeliveryAlertsPageInner() {
               ))}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
         {loading && events.length === 0 ? (
           <AdminLoadingState ko={ko} />
         ) : events.length === 0 && !loadErr ? (

@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
   const parsed = await parseJsonBody<{ targetType?: string; targetId?: string; storeId?: string | null }>(
     req,
-    "JSON 필요"
+    "invalid_json"
   );
   if (!parsed.ok) return parsed.response;
 

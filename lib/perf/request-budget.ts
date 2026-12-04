@@ -332,7 +332,11 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/delivery-riders": 5.0,
   /** 수수료 정책: 권한 2 + 정책·매장·업종·개별 수수료 등 최대 8 = 10 */
   "/api/admin/store-fee-policies": 10.0,
-  "/api/admin/store-fee-policies/overview": 10.0,
+  /**
+   * 재감사 v2 §5-8 (2026-12-04): 운영 7일 11.67 > 10. 2중 가드(isRouteAdmin + requireAdminApiActor) → 공통 가드 1번
+   * (인증 1 + DB 함수 1) · 매장 이름 붙여 받기. 코드 계산: 개요 2 + 데이터 7 = 9 · 매장 탭 2 + 2 = 4 → 9.0 (7일 뒤 운영 값으로 내리기만)
+   */
+  "/api/admin/store-fee-policies/overview": 9.0,
   /** 출시 점검: 권한 2 + 기능 감지·저장소·점검 RPC·자동 조치 설정·숫자 3·수동 점검 = 8(동시 · 감사 C-14) = 10 */
   "/api/admin/delivery-release-gate": 10.0,
   /** 주문 기본값: 권한 2 + 설정 값·DB 키·알림음·행 버전 4묶음(동시 · 감사 C-14, 묶음당 1~2) = 최대 8 */
@@ -417,10 +421,6 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/ads-console/placements": 16.0,
   /** 7일 134/7 = 19.14 */
   "/api/admin/ads-console/update": 20.0,
-  /** 7일 286/29 = 9.86 */
-  "/api/admin/ads-control-plane": 10.0,
-  /** 7일 68/13 = 5.23 */
-  "/api/admin/advertising/other-surfaces": 6.0,
   /** 7일 93/9 = 10.33 */
   "/api/admin/advertising/placement-inventory": 11.0,
   /** 7일 68/4 = 17.00 */
@@ -441,8 +441,6 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/community-messenger/rooms/[id]": 17.0,
   /** 7일 40/2 = 20.00 */
   "/api/admin/community-messenger/rooms/[id]/action": 20.0,
-  /** 7일 1095/157 = 6.97 */
-  "/api/admin/community-reports": 7.0,
   /** 7일 175/17 = 10.29 */
   "/api/admin/community/engine/posts/[postId]": 11.0,
   /** 7일 11/2 = 5.50 */
@@ -451,8 +449,6 @@ export const ROUTE_SUPABASE_CALL_BUDGET: Readonly<Record<string, number>> = {
   "/api/admin/delivery-ads/commercial": 8.0,
   /** 7일 11/1 = 11.00 */
   "/api/admin/delivery-launch": 11.0,
-  /** 7일 299/23 = 13.00 */
-  "/api/admin/finance-control-plane": 13.0,
   /** 7일 32/4 = 8.00 */
   "/api/admin/gift-certificates/ops-summary": 8.0,
   /** 7일 19/3 = 6.33 */

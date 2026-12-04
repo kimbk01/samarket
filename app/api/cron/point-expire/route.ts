@@ -62,7 +62,7 @@ async function run(req: Request) {
   try {
     const policy = await getActivePointExpirePolicyDb(sb);
     const policyAuto = Boolean(policy?.autoExpireEnabled);
-    const missing = policy ? await countPointLedgerMissingExpiry(sb, policy) : 0;
+    const missing = policy ? await countPointLedgerMissingExpiry(sb) : 0;
     const missingError = missing == null ? "missing_expires_at_count_failed" : missing > 0 ? "missing_expires_at" : null;
     const base = {
       as_of_date: asOfDate,

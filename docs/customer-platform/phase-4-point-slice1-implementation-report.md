@@ -7,9 +7,9 @@
 
 ## What was implemented
 
-1. **Hub** — `adjustUserPoints`, `appendUserPointLedgerAudit` on [`lib/points/user-point-ledger.ts`](lib/points/user-point-ledger.ts)
+1. **Hub** — `adjustAdminUserPoints` (`handleAdminUserPointsAdjust`, [`lib/admin/points/admin-user-points-adjust.ts`](lib/admin/points/admin-user-points-adjust.ts) → DB `admin_adjust_user_points`), `appendUserPointLedgerAudit` on [`lib/points/user-point-ledger.ts`](lib/points/user-point-ledger.ts)
 2. **Trade Ads** — hold / release / charge / finalize route through hub (no direct `profiles.points` UPDATE)
-3. **Admin PATCH** — [`app/api/admin/users/[id]/points/route.ts`](app/api/admin/users/[id]/points/route.ts) → `adjustUserPoints` only
+3. **Admin PATCH** — [`app/api/admin/users/[id]/points/route.ts`](app/api/admin/users/[id]/points/route.ts) → `handleAdminUserPointsAdjust` → `adjustAdminUserPoints` only
 4. **Types/labels** — `ad_hold` / `ad_hold_release` / `ad_charge` / `admin_credit` / `admin_debit` + `trade_post_ad` related type; ko/en labels
 5. **Bell** — `notify-user-points` `link_url: /mypage/points` confirmed (no code change required)
 

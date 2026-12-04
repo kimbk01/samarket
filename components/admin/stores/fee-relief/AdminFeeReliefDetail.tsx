@@ -40,6 +40,7 @@ import {
   type ReliefTopicOption,
 } from "./fee-relief-ui";
 import { adminFeeReliefErrorKey } from "./admin-fee-relief-error";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type DetailResponse = {
   ok: boolean;
@@ -264,7 +265,7 @@ export function AdminFeeReliefDetail({
           ) : byStore.length === 0 ? (
             <p className="py-4 text-center text-sm text-sam-muted">{t("admin_fee_relief_no_orders")}</p>
           ) : (
-            <div className="overflow-x-auto">
+            <AdminManagementTableViewport frame="none">
               <table className="w-full min-w-[880px] text-left sam-text-body-secondary">
                 <thead className="border-b border-sam-border-soft bg-sam-app text-sam-muted">
                   <tr>
@@ -336,7 +337,7 @@ export function AdminFeeReliefDetail({
               <p className="mt-1 sam-text-helper text-sam-muted" data-fee-relief-store-link-note="1">
                 {t("admin_fee_relief_store_link_note")}
               </p>
-            </div>
+            </AdminManagementTableViewport>
           )}
           <p className="sam-text-xxs text-sam-muted">{t("admin_fee_relief_store_row_hint")}</p>
           <p className="rounded-ui-rect bg-sam-info-soft px-3 py-2 sam-text-xxs text-sam-fg">{t("admin_fee_relief_detail_info")}</p>

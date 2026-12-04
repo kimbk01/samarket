@@ -3,6 +3,7 @@
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminCard } from "@/components/admin/AdminCard";
 import {
   OWNER_ADMIN_FIELD_INPUT_CLASS,
@@ -38,6 +39,7 @@ export function AdminStoreCouponAdminCreatePanel({
   canWrite?: boolean;
 }) {
   const { t, safeT, language } = useI18n();
+  const toast = useAdminToast();
   const now = useMemo(() => new Date(), []);
   const [storeId, setStoreId] = useState(stores[0]?.id ?? "");
   const [title, setTitle] = useState("");
@@ -55,7 +57,6 @@ export function AdminStoreCouponAdminCreatePanel({
   const [issueStart, setIssueStart] = useState(() => toLocalInput(now));
   const [issueEnd, setIssueEnd] = useState(() => toLocalInput(new Date(now.getTime() + 30 * 86400000)));
   const [usageEnd, setUsageEnd] = useState(() => toLocalInput(new Date(now.getTime() + 7 * 86400000)));
-  const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -65,14 +66,13 @@ export function AdminStoreCouponAdminCreatePanel({
   const publish = () => {
     void (async () => {
       setBusy(true);
-      setErr(null);
       try {
         const startAt = fromLocalInput(issueStart);
         const endAt = fromLocalInput(issueEnd);
         const usageEndAt = fromLocalInput(usageEnd);
         const issuedTitle = title.trim();
         if (!storeId || !startAt || !endAt || !issuedTitle) {
-          setErr(
+          toast.error(
             safeT("store_coupon_admin_act_fail")
           );
           return;
@@ -107,11 +107,11 @@ export function AdminStoreCouponAdminCreatePanel({
         });
         const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
         if (!res.ok || !json.ok) {
-          if (json.error === "admin_funding_forbidden") setErr(t("store_coupon_admin_funding_fail"));
-          else if (json.error === "admin_shared_share_required") setErr(t("store_coupon_admin_share_fail"));
+          if (json.error === "admin_funding_forbidden") toast.error(t("store_coupon_admin_funding_fail"));
+          else if (json.error === "admin_shared_share_required") toast.error(t("store_coupon_admin_share_fail"));
           else {
             const code = res.status === 403 ? "forbidden" : json.error;
-            setErr(
+            toast.error(
               code
                 ? adminOperatorErrorMessage(code, language !== "en")
                 : safeT("store_coupon_admin_act_fail")
@@ -122,7 +122,7 @@ export function AdminStoreCouponAdminCreatePanel({
         setTitle("");
         onCreated(issuedTitle);
       } catch {
-        setErr(adminOperatorErrorMessage("network_error", language !== "en"));
+        toast.error(adminOperatorErrorMessage("network_error", language !== "en"));
       } finally {
         setBusy(false);
       }
@@ -133,7 +133,6 @@ export function AdminStoreCouponAdminCreatePanel({
     <AdminCard titleKey="store_coupon_admin_role_create">
       <div className="flex min-w-0 flex-col gap-3" data-admin-coupon-pane="create" data-admin-coupon-create="1">
         <p className="text-sm text-sam-muted">{t("store_coupon_admin_create_hint")}</p>
-        {err ? <p className="text-sm text-sam-danger">{err}</p> : null}
         <div className="max-h-[min(32rem,58vh)] min-w-0 overflow-y-auto">
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <label className={FIELD}>

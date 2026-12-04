@@ -476,7 +476,8 @@ describe("C-48 static: HTTP-mutating QA scripts call assertQaHttpWriteTarget bef
     // Inventory floor: the C-48 pass guarded 113 scripts — a shrinking match set means the detector broke.
     // 2026-11-12 죽은 코드 정리 D1: 추적 해제한 `.qa-logs/` QA 스크립트 8개 제외 → 105.
     // 2026-11-12 D6: 호출처 없는 고아 스크립트 1개 삭제 → 104.
-    expect(mutating.length).toBeGreaterThanOrEqual(104);
+    // 2026-12-04 재감사 v2 정리: 지워진 어드민 API 에 묶인 스크립트 8개 삭제 → 96.
+    expect(mutating.length).toBeGreaterThanOrEqual(96);
     const offenders = mutating.filter((rel) => {
       const src = read(rel);
       const imported =
@@ -511,7 +512,8 @@ describe("C-48 static: guarded HTTP QA scripts default to a non-Production origi
     const guarded = httpScriptCandidates.filter((rel) => /\bassertQaHttpWriteTarget\(/.test(read(rel)));
     // 2026-11-12 죽은 코드 정리 D1: 추적 해제한 `.qa-logs/` QA 스크립트 3개 제외 → 110.
     // 2026-11-12 D6: 호출처 없는 고아 스크립트 1개 삭제 → 109.
-    expect(guarded.length).toBeGreaterThanOrEqual(109);
+    // 2026-12-04 재감사 v2 정리: 지워진 어드민 API 에 묶인 스크립트 8개 삭제 → 101.
+    expect(guarded.length).toBeGreaterThanOrEqual(101);
     const offenders: string[] = [];
     for (const rel of guarded) {
       const src = read(rel);

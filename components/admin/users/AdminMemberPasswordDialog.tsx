@@ -12,6 +12,7 @@ import {
   isAdminSetPasswordErrorKey,
 } from "@/lib/auth/admin-set-password-policy";
 import { ADMIN_REASON_MAX_LENGTH, parseAdminReason } from "@/lib/admin/operator-ux/admin-reason";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 export function AdminMemberPasswordDialog({
   open,
@@ -25,13 +26,13 @@ export function AdminMemberPasswordDialog({
   onSuccess?: () => void;
 }) {
   const { t } = useI18n();
+  const toast = useAdminToast();
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   /** 재감사 v2 §4-6 · 결정 3: 임시 비밀번호 = 최고관리자 전용 + 사유 필수 (감사 기록에 남는다) */
   const [reason, setReason] = useState("");
   const [show, setShow] = useState(false);
   const [pending, setPending] = useState(false);
-  const [errorText, setErrorText] = useState<string | null>(null);
 
   const dirty = password.length > 0 || confirm.length > 0 || reason.length > 0;
 
@@ -45,24 +46,22 @@ export function AdminMemberPasswordDialog({
   const handleClose = () => {
     if (pending) return;
     clearSecrets();
-    setErrorText(null);
     onClose();
   };
 
   const submit = async () => {
-    setErrorText(null);
     const rule = checkAdminSetPassword(password, "member");
     if (!rule.ok) {
-      setErrorText(t(rule.errorKey));
+      toast.error(t(rule.errorKey));
       return;
     }
     if (password !== confirm) {
-      setErrorText(t("admin_users_err_password_mismatch"));
+      toast.error(t("admin_users_err_password_mismatch"));
       return;
     }
     const reasonText = parseAdminReason(reason);
     if (!reasonText) {
-      setErrorText(t("admin_users_member_pw_reason_required"));
+      toast.error(t("admin_users_member_pw_reason_required"));
       return;
     }
     setPending(true);
@@ -101,17 +100,15 @@ export function AdminMemberPasswordDialog({
                       ? t("admin_users_member_pw_membership_lookup_failed")
                       : data.error === "membership_unavailable"
                         ? t("admin_users_member_pw_membership_unavailable")
-                        : data.message && !String(data.message).includes("Auth")
-                          ? data.message
-                          : t("admin_users_action_failed");
-        setErrorText(text);
+                        : t("admin_users_action_failed");
+        toast.error(text);
         return;
       }
       clearSecrets();
       onSuccess?.();
       onClose();
     } catch {
-      setErrorText(t("admin_users_error_network"));
+      toast.error(t("admin_users_error_network"));
     } finally {
       setPending(false);
     }
@@ -127,7 +124,6 @@ export function AdminMemberPasswordDialog({
       description={t(MEMBER_ADMIN_COPY_KEY.password_temp_set_body)}
       dirty={dirty}
       pending={pending}
-      errorText={errorText}
       primaryLabel={t(MEMBER_ADMIN_COPY_KEY.password_temp_set_primary)}
       primaryDisabled={!password || !confirm || !parseAdminReason(reason)}
       onCancel={handleClose}
@@ -147,7 +143,6 @@ export function AdminMemberPasswordDialog({
             disabled={pending}
             onChange={(e) => {
               setPassword(e.target.value);
-              setErrorText(null);
             }}
             minLength={MEMBER_PASSWORD_MIN_LENGTH}
             maxLength={ADMIN_SET_PASSWORD_MAX_LENGTH}
@@ -163,7 +158,6 @@ export function AdminMemberPasswordDialog({
             disabled={pending}
             onChange={(e) => {
               setConfirm(e.target.value);
-              setErrorText(null);
             }}
             minLength={MEMBER_PASSWORD_MIN_LENGTH}
             maxLength={ADMIN_SET_PASSWORD_MAX_LENGTH}
@@ -179,7 +173,6 @@ export function AdminMemberPasswordDialog({
             data-member-password-reason="1"
             onChange={(e) => {
               setReason(e.target.value);
-              setErrorText(null);
             }}
             maxLength={ADMIN_REASON_MAX_LENGTH}
             className="w-full rounded-ui-rect border border-sam-border px-3 py-2 text-sam-fg disabled:bg-sam-surface-muted"

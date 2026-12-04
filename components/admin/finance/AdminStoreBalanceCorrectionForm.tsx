@@ -38,7 +38,6 @@ export function AdminStoreBalanceCorrectionForm({
   const [evidenceRef, setEvidenceRef] = useState("");
   const [ledgerOnly, setLedgerOnly] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const toast = useAdminToast();
   /** One key per correction; replaced only after success (a retry replays, never double-applies). */
   const [requestKey, setRequestKey] = useState(() => newOwnerFormRequestKey("admin_adjust"));
@@ -53,14 +52,13 @@ export function AdminStoreBalanceCorrectionForm({
 
   const submit = async () => {
     if (busy) return;
-    setError(null);
     const amount = parsedAmount();
     if (amount <= 0) {
-      setError(t("admin_finance_enter_an_amount"));
+      toast.error(t("admin_finance_enter_an_amount"));
       return;
     }
     if (evidenceRef.trim().length < 3) {
-      setError(adminOperatorErrorMessage("evidence_required", ko));
+      toast.error(adminOperatorErrorMessage("evidence_required", ko));
       return;
     }
     const amountLabel =
@@ -108,7 +106,7 @@ export function AdminStoreBalanceCorrectionForm({
         balanceAfter?: number;
       };
       if (!res.ok || !json.ok) {
-        setError(
+        toast.error(
           adminOperatorErrorMessage(res.status === 403 && !json.error ? "forbidden" : String(json.error ?? ""), ko)
         );
         return;
@@ -125,7 +123,7 @@ export function AdminStoreBalanceCorrectionForm({
       setLedgerOnly(false);
       await onDone?.();
     } catch {
-      setError(adminOperatorErrorMessage("network_error", ko));
+      toast.error(adminOperatorErrorMessage("network_error", ko));
     } finally {
       setBusy(false);
     }
@@ -180,11 +178,6 @@ export function AdminStoreBalanceCorrectionForm({
         <input type="checkbox" checked={ledgerOnly} onChange={(e) => setLedgerOnly(e.target.checked)} />
         {t("admin_finance_ledger_row_only_balance_is_right")}
       </label>
-      {error ? (
-        <p className="mt-2 text-[13px] text-sam-danger" role="alert">
-          {error}
-        </p>
-      ) : null}
       <div className="mt-3">
         <AdminActionButton variant="secondary" size="sm" disabled={busy} onClick={() => void submit()}>
           {busy ? t("admin_finance_working") : t("admin_finance_review_correction")}

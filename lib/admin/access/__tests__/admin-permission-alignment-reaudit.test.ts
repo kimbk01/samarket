@@ -314,3 +314,12 @@ describe("어드민 감사 2단계 결정 2 (2026-12-03) — 마켓 회원 조�
     expect(handler("community/members/route.ts", "GET")).toContain('requireCommunityAdmin("read")');
   });
 });
+
+describe("병합 전 재감사 3 — 돈 처리(재무)는 정보 공유 범위 키로 열리지 않는다 (서버 requireAdminMoneyAction 과 같은 판정)", () => {
+  it("정보 공유 화면 안 공통 부품이 돈 경로를 물어도 community 키만으로는 거부 · finance 는 허용", () => {
+    const communityOnly = { role: "admin", permissions: ["community"] };
+    const finance = { role: "admin", permissions: ["finance"] };
+    expect(canActOnAdminRoute("/admin/finance/money-actions", communityOnly, "community")).toBe(false);
+    expect(canActOnAdminRoute("/admin/finance/money-actions", finance, "community")).toBe(true);
+  });
+});

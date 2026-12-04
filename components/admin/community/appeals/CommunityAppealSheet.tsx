@@ -107,7 +107,6 @@ export function CommunityAppealSheet({
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const toast = useAdminToast();
   const [deciding, setDeciding] = useState<CommunityAppealDecision | null>(null);
   const replyIntentRef = useRef<AdminSupportReplyIntent | null>(null);
@@ -176,11 +175,10 @@ export function CommunityAppealSheet({
     const text = draft.trim();
     if (!text || !open || busy) return;
     setBusy(true);
-    setError(null);
     const r = await sendReply(text);
     setBusy(false);
     if (!r.ok) {
-      setError(adminSupportErrorLabel(safeT, r.code ?? "action_failed"));
+      toast.error(adminSupportErrorLabel(safeT, r.code ?? "action_failed"));
       return;
     }
     setDraft("");
@@ -414,11 +412,6 @@ export function CommunityAppealSheet({
           </section>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="rounded-ui-rect border border-sam-danger bg-sam-danger-soft px-3 py-2 text-[13px] text-sam-fg">
-            {error}
-          </p>
-        ) : null}
 
         <section className="space-y-1">
           <h3 className="text-[13px] font-semibold text-sam-muted">{t("admin_info_share_appeal_reply_label")}</h3>

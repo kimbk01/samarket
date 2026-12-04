@@ -18,6 +18,7 @@ import { formatMoneyPhp } from "@/lib/utils/format";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { adminCta } from "@/lib/admin/ui-standard/admin-cta";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** Date-aware lifecycle states keep the owner status key (upcoming / ended by window); others use the shared coupon labels. */
 const DATE_AWARE_LIFECYCLE = new Set(["active", "approved", "scheduled"]);
@@ -67,7 +68,7 @@ export function AdminStoreCouponControlList({
         ) : (
           <>
             {/* 플랫폼 감사 v3 §3-3 — 7열: 쿠폰(매장·부담)·상태·혜택·발행/한도·사용·총 할인·상세 */}
-            <div className="overflow-x-auto" data-admin-coupon-list-scroll="1">
+            <AdminManagementTableViewport frame="none" dataAttrs={{ "data-admin-coupon-list-scroll": "1" }}>
               <table className="w-full min-w-[48rem] border-collapse text-left sam-text-body-secondary">
                 <thead>
                   <tr className="border-b border-sam-border text-left sam-text-xxs text-sam-muted">
@@ -131,7 +132,7 @@ export function AdminStoreCouponControlList({
                   })}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
             <AdminPagination
               ko={ko}
               page={page}

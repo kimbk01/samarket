@@ -85,9 +85,9 @@ import {
 import {
   CommissionLedgerTable,
   CommissionOrderDetailPanel,
-  HorizontalScrollRegion,
 } from "@/components/stores/commission/StoreCommissionLedgerTable";
 import { formatAdminShortId } from "@/components/admin/ui/AdminTechId";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 import { commissionOrderStatusLine } from "@/lib/stores/commission/store-commission-display-labels";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 import { translateBy } from "@/lib/i18n/translate-by";
@@ -919,7 +919,13 @@ export function AdminStoreCommissionLedgerPage() {
               </div>
             ) : (
               <div className="mt-3">
-                <HorizontalScrollRegion label={translateBy(lang, "admin_cash_by_store", undefined, "en")} lang={lang}>
+                <AdminManagementTableViewport
+                  frame="none"
+                  className="rounded-ui-rect border border-sam-border-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-signature"
+                  regionLabel={translateBy(lang, "admin_cash_by_store", undefined, "en")}
+                  overflowHint={translateBy(lang, "stores_scroll_the_table_sideways_for_more", undefined, "en")}
+                  dataAttrs={{ "data-commission-scroll": "1" }}
+                >
                   <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-sm">
                     <thead className="sam-text-xxs text-sam-muted">
                       <tr>
@@ -961,7 +967,7 @@ export function AdminStoreCommissionLedgerPage() {
                       })}
                     </tbody>
                   </table>
-                </HorizontalScrollRegion>
+                </AdminManagementTableViewport>
               </div>
             )}
           </section>

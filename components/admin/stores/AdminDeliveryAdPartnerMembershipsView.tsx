@@ -19,13 +19,15 @@ import {
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
 import { supportInboxHrefForStore } from "@/lib/support/support-reference-admin-href";
 import { emitAdminQueueChanged } from "@/lib/admin/admin-queue-events";
-import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
 import { adminActionLevel } from "@/lib/admin/operator-ux/admin-action-levels";
 import { formatAdminManilaDate } from "@/lib/admin/metrics/manila-period";
 import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type MembershipRow = {
   id: string;
@@ -86,7 +88,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
     }
     return focusMembershipId ? "PENDING_REVIEW" : "open";
   });
-  const [error, setError] = useState<string | null>(null);
+  const toast = useAdminToast();
   /** v4 UI-11 — 목록 조회 실패는 처리 실패와 구분해 오류 상태 + 다시 불러오기 */
   const [loadError, setLoadError] = useState<{ code: string; status?: number } | null>(null);
   const [listLoading, setListLoading] = useState(true);
@@ -163,7 +165,6 @@ export function AdminDeliveryAdPartnerMembershipsView() {
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setError(null);
     try {
       const res = await adminFetch("/api/admin/delivery-ads/partner/memberships", {
         method: "POST",
@@ -183,13 +184,13 @@ export function AdminDeliveryAdPartnerMembershipsView() {
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setError(j.error ?? "action_failed");
+        toast.error(adminErrorMessage({ json: j, status: res.status, fallbackKey: "admin_action_failed" }, t));
         return;
       }
       emitAdminQueueChanged("partner_pending");
       await load();
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }
@@ -252,18 +253,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
               {safeT("admin_delivery_ads_loading")}
             </p>
           )}
-          {partnerCatalog.error && partnerCatalog.catalog ? (
-            <p className="mt-2 text-[12px] text-sam-danger" role="alert">
-              {adminOperatorErrorMessage(partnerCatalog.error, lang !== "en")}
-            </p>
-          ) : null}
         </AdminCard>
-
-        {error ? (
-          <p className="text-[13px] text-sam-danger" role="alert">
-            {adminOperatorErrorMessage(error, lang !== "en")}
-          </p>
-        ) : null}
 
         <div
           className="flex flex-wrap gap-2"
@@ -329,7 +319,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
               {safeT("admin_delivery_ads_partner_empty")}
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <AdminManagementTableViewport frame="none">
               <table
                 className="w-full min-w-[560px] border-collapse text-[12px]"
                 data-admin-partner-memberships-table="design-board"
@@ -448,7 +438,7 @@ export function AdminDeliveryAdPartnerMembershipsView() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </AdminManagementTableViewport>
           )}
         </AdminCard>
       </div>

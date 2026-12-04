@@ -3,8 +3,8 @@ import { requireAdminFirst } from "@/lib/admin/access/admin-guard-first";
 import {
   actorHasChatAdmin,
   chatAdminReasonRequired,
-  requireChatRoomAdminForRow,
-  requireTradeChatAdmin,
+  chatRoomAdminForRowFromBase,
+  tradeChatAdminFromBase,
 } from "@/lib/admin/chat-admin/chat-admin-guards";
 import {
   CHAT_ADMIN_ACTION_REASON_MIN_LENGTH,
@@ -25,7 +25,7 @@ import { TELRING_ADMIN_ERROR_MESSAGE_KEYS } from "@/lib/admin/chat-admin/telring
 import { adminServerText } from "@/lib/i18n/admin-server-language";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
 import { safeNotifyChatReportResult } from "@/lib/admin-chat-reports/notify-chat-report-result";
-import { requireTradeAdmin } from "@/lib/admin/trade-admin/trade-admin-guards";
+import { tradeAdminFromBase } from "@/lib/admin/trade-admin/trade-admin-guards";
 import { tradeAuditMetaArgs } from "@/lib/admin/trade-admin/trade-admin-rpc";
 import {
   decideTradeReport,
@@ -125,7 +125,8 @@ export async function POST(req: NextRequest) {
   }
 
   if (source === "messenger") {
-    const admin = await requireChatRoomAdminForRow("community_messenger_reports", id);
+    // 같은 요청의 관리자 확인 결과(adminBase)로 방 권한만 판정 — 관리자 확인 1번 (재감사 v2 §4-8 잔여)
+    const admin = await chatRoomAdminForRowFromBase(adminBase, "community_messenger_reports", id);
     if (!admin.ok) return admin.response;
     // 채팅 이용 제한은 회원 전체(일반·그룹·거래 방)에 걸리므로 방 유형 권한(거래·배달)만으로는 안 된다 — `chats` 권한 필요
     if (sanctions?.chatBan && !actorHasChatAdmin(admin.actor)) {
@@ -155,7 +156,7 @@ export async function POST(req: NextRequest) {
   }
 
   // 거래 신고(`reports`) = 거래 신고 처리 경로와 같은 가드(`requireTradeAdmin`, O-2) · 레거시 채팅 신고 = 거래 채팅 가드
-  const admin = source === "trade_report" ? await requireTradeAdmin() : await requireTradeChatAdmin();
+  const admin = source === "trade_report" ? tradeAdminFromBase(adminBase) : tradeChatAdminFromBase(adminBase);
   if (!admin.ok) return admin.response;
 
   const rpcDecision = source === "trade_report" ? CHAT_TRADE_REPORT_RPC_DECISION[action] : undefined;

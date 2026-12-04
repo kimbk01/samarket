@@ -256,19 +256,24 @@ describe("v4 UI-10·11·15 확인 단계·오류 문구", () => {
     const s = read("components/admin/stores/AdminDeliveryAdBannerStudioView.tsx");
     const remove = s.slice(s.indexOf("async function removeCreative"), s.indexOf("async function saveDestination"));
     expect(remove).toContain("confirmAdminAction");
-    expect(remove).toContain("setError(null)");
-    expect(s).toContain("adminOperatorErrorMessage(error, lang !== \"en\")");
-    expect((s.match(/setError\("network_error"\)/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    // 재감사 v2 §6-12: 버튼 실패 = 공용 토스트(오류 코드 → 문구 매핑), 처음 읽기 실패만 AdminErrorState
+    expect(remove).toContain("toast.error(adminErrorMessage(");
+    expect(s).toContain("<AdminErrorState ko={lang !== \"en\"} code={error}");
+    expect((s.match(/toast\.error\(adminErrorMessage\(\{ code: "network_error" \}, t\)\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(s).toContain('setError("network_error")');
   });
 
   it("Partner: 승인·반려·종료·설정 저장 확인, 목록 오류 상태", () => {
     const v = read("components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx");
     expect(v.slice(v.indexOf("const act = async"), v.indexOf("const filters = ["))).toContain("confirmAdminAction");
     expect(v).toContain("data-admin-partner-loading");
-    expect(v).toContain("adminOperatorErrorMessage(error, lang !== \"en\")");
+    // 재감사 v2 §6-12: 승인·반려·종료·설정 저장 실패 = 공용 토스트, 목록 처음 읽기 실패 = AdminErrorState
+    expect(v).toContain("toast.error(adminErrorMessage(");
+    expect(v).toContain("<AdminErrorState");
     const f = read("components/admin/stores/AdminDeliveryAdPartnerConfigForm.tsx");
     expect(f).toContain("confirmAdminAction");
     expect(f).toContain('setError("network_error")');
+    expect(f).toContain("toast.error(adminErrorMessage(");
   });
 
   // 어드민 감사 9단계 L4: 안 쓰는 부품 삭제 — 이 부품을 보던 시험 삭제

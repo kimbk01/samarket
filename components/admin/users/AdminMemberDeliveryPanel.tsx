@@ -15,6 +15,7 @@ import { AdminTechDetails } from "@/components/admin/ui/AdminStateViews";
 import { adminStatusLabel } from "@/lib/admin/status-labels/delivery-status-labels";
 import { formatAdminManilaDateTime } from "@/lib/admin/metrics/manila-period";
 import { formatAdminPhp } from "@/lib/admin/ui-standard/admin-format";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 /** 매장 주문 상태 (`store_orders.order_status`) — 라벨 + 미등록 값은 기술 정보로만. */
 function AdminStoreOrderStatusCell({ status, ko }: { status: string; ko: boolean }) {
@@ -103,7 +104,7 @@ export function AdminMemberDeliveryPanel({ userId }: { userId: string }) {
           {safeT("admin_users_cc_cta_open_order_admin")}
         </Link>
       </div>
-      <div className={`${ADMIN_USERS_LITE_CARD} overflow-x-auto`}>
+      <AdminManagementTableViewport frame="none" className={`${ADMIN_USERS_LITE_CARD}`}>
         <table className="min-w-full border-collapse text-[13px]">
           <thead>
             <tr className="border-b border-sam-border bg-sam-surface-muted text-left text-[12px] font-semibold uppercase text-sam-muted">
@@ -139,7 +140,7 @@ export function AdminMemberDeliveryPanel({ userId }: { userId: string }) {
             {safeT("admin_users_cc_empty")}
           </p>
         ) : null}
-      </div>
+      </AdminManagementTableViewport>
       <AdminMemberPager page={page} hasNext={hasNext} onPrev={() => setPage((p) => Math.max(1, p - 1))} onNext={() => setPage((p) => p + 1)} />
     </div>
   );

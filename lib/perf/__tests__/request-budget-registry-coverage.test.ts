@@ -7,7 +7,11 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ROUTE_SUPABASE_CALL_BUDGET, UNBUDGETED_ROUTE_PER_REQUEST_ALERT } from "@/lib/perf/request-budget";
+import {
+  ROUTE_SUPABASE_CALL_BUDGET,
+  ROUTE_SUPABASE_CALL_UNIT_BUDGET,
+  UNBUDGETED_ROUTE_PER_REQUEST_ALERT,
+} from "@/lib/perf/request-budget";
 import { budgetKeyToRollupMetric, routeToRollupMetric } from "@/lib/perf/supabase-call-counter";
 
 type Snap = { rows: Array<{ metric: string; calls: number; requests: number }> };
@@ -57,5 +61,16 @@ describe("예산 등록 검사 — 운영 계수기 스냅숏 기준", () => {
       .filter((r) => !budgeted.has(r.metric))
       .map((r) => `${r.metric} ${(r.calls / r.requests).toFixed(2)}`);
     expect(missing).toEqual([]);
+  });
+
+  /** 재감사 v2 §7 정리 (2026-12-04): 라우트를 지우면 예산 키도 같은 PR 에서 지운다 — 없는 라우트 키는 감시를 헛돌게 한다 */
+  it("예산 표의 모든 키는 지금 있는 라우트·페이지다 (없는 라우트 키 = 실패)", () => {
+    const existing = existingRouteMetrics();
+    const keys = [...Object.keys(ROUTE_SUPABASE_CALL_BUDGET), ...Object.keys(ROUTE_SUPABASE_CALL_UNIT_BUDGET)];
+    const stale = keys.filter((k) => {
+      const at = k.lastIndexOf("@");
+      return !existing.has(routeToRollupMetric(at > 0 ? k.slice(0, at) : k));
+    });
+    expect(stale).toEqual([]);
   });
 });

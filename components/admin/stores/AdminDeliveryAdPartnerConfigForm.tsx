@@ -3,6 +3,8 @@
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
+import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
 import { adminFetch } from "@/lib/admin/admin-fetch-client";
 import type { DeliveryAdCommercialCatalogReadModel } from "@/lib/stores/advertising/delivery-ad-commercial-catalog";
 import { confirmAdminAction } from "@/lib/admin/operator-ux/admin-confirm-action";
@@ -126,8 +128,11 @@ export function AdminDeliveryAdPartnerConfigForm({ config, busy, lang, onSave }:
 }
 
 export function useAdminPartnerCatalogConfig() {
+  const { t } = useI18n();
+  const toast = useAdminToast();
   const [catalog, setCatalog] = useState<DeliveryAdCommercialCatalogReadModel | null>(null);
   const [busy, setBusy] = useState(false);
+  /** 처음 읽기 실패만 화면 자리 상태(AdminErrorState) — 저장 실패는 공용 토스트 */
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -160,7 +165,6 @@ export function useAdminPartnerCatalogConfig() {
 
   const savePartner = async (body: Record<string, unknown>) => {
     setBusy(true);
-    setError(null);
     try {
       const res = await adminFetch("/api/admin/delivery-ads/commercial", {
         method: "PATCH",
@@ -178,12 +182,12 @@ export function useAdminPartnerCatalogConfig() {
         error?: string;
       };
       if (!res.ok || !j.ok || !j.catalog) {
-        setError(j.error ?? "update_failed");
+        toast.error(adminErrorMessage({ json: j, status: res.status, fallbackKey: "admin_err_save_failed" }, t));
         return;
       }
       setCatalog(j.catalog);
     } catch {
-      setError("network_error");
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setBusy(false);
     }

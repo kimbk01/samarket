@@ -21,6 +21,7 @@ import {
   type AdRestrictionSubjectType,
   type AdSanctionReasonCode,
 } from "@/lib/ads/sanctions/sanction-contract";
+import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 
 const API = "/api/admin/ads-console/sanctions";
 const INPUT =
@@ -48,7 +49,7 @@ export function AdminAdRestrictionRegisterDialog({
   const [reasonCode, setReasonCode] = useState<AdSanctionReasonCode>("false_ad");
   const [memo, setMemo] = useState("");
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
+  const toast = useAdminToast();
 
   useEffect(() => {
     if (!open) {
@@ -59,13 +60,11 @@ export function AdminAdRestrictionRegisterDialog({
       setDuration("7d");
       setReasonCode("false_ad");
       setMemo("");
-      setErr(null);
       setBusy(false);
     }
   }, [open]);
 
   const lookup = async () => {
-    setErr(null);
     setSubject(null);
     try {
       const res = await fetch(`${API}/subjects?type=${subjectType}&q=${encodeURIComponent(q.trim())}`, {
@@ -73,18 +72,18 @@ export function AdminAdRestrictionRegisterDialog({
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; items?: Subject[]; error?: string };
       if (!res.ok || !j.ok) {
-        setErr(errorText(j.error));
+        toast.error(errorText(j.error));
         return;
       }
       setResults(j.items ?? []);
     } catch {
-      setErr(errorText("network_error"));
+      toast.error(errorText("network_error"));
     }
   };
 
   const submit = async () => {
     if (!subject) {
-      setErr(t("ads_sanction_err_subject_required"));
+      toast.error(t("ads_sanction_err_subject_required"));
       return;
     }
     // 확인 엔진 하나(`confirmAdminAction`) — 누가·얼마 동안·왜 막히는지 보고 확정
@@ -102,7 +101,6 @@ export function AdminAdRestrictionRegisterDialog({
     });
     if (!confirmed.ok) return;
     setBusy(true);
-    setErr(null);
     try {
       const res = await fetch(`${API}/restrictions`, {
         method: "POST",
@@ -112,12 +110,12 @@ export function AdminAdRestrictionRegisterDialog({
       });
       const j = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
       if (!res.ok || !j.ok) {
-        setErr(errorText(j.error));
+        toast.error(errorText(j.error));
         return;
       }
       onSaved();
     } catch {
-      setErr(errorText("network_error"));
+      toast.error(errorText("network_error"));
     } finally {
       setBusy(false);
     }
@@ -230,11 +228,6 @@ export function AdminAdRestrictionRegisterDialog({
           />
         </label>
 
-        {err ? (
-          <p className="sam-text-helper text-sam-danger" role="alert">
-            {err}
-          </p>
-        ) : null}
       </div>
       <div className={`${OverlayUi.actionsRow} mt-4`}>
         <DibayOverlayButton roleTone="secondary" onClick={onClose} disabled={busy}>

@@ -60,6 +60,7 @@ function dt(v: string | null | undefined): string {
 
 import { formatGiftAdminValidityLabel } from "@/lib/gift-certificate/format-gift-admin-validity";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 function formatValidity(from: string | null | undefined, until: string | null | undefined): string {
   return formatGiftAdminValidityLabel({
@@ -194,7 +195,7 @@ export function AdminGiftInstancesPanel({
 
       {rows.length > 0 ? (
         <>
-          <div className="hidden overflow-x-auto md:block">
+          <AdminManagementTableViewport frame="none" className="hidden md:block">
             <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -248,7 +249,7 @@ export function AdminGiftInstancesPanel({
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           <ul className="space-y-2 md:hidden">
             {rows.map((row) => (
               <li key={row.id} className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">

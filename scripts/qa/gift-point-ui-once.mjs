@@ -90,7 +90,7 @@ await context.addCookies([
 ]);
 const page = await context.newPage();
 
-const { adjustUserPoints } = await import("../../lib/points/user-point-ledger.ts");
+const { qaAdminAdjustUserPoints: adjustUserPoints } = await import("../lib/qa-admin-adjust-points.mjs");
 const api0 = await page.request.get(`${ORIGIN}/api/me/points`);
 const j0 = await api0.json();
 const cur = Math.trunc(Number(j0?.balance ?? 0) || 0);

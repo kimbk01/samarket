@@ -7,7 +7,7 @@
  * 표 → 칸은 레지스트리 `sources` (한 표가 여러 칸이면 하나라도 볼 수 있으면 허용). 고객 글(`support_messages`)은
  * 고객센터 칸(`support_cases`)으로 본다.
  */
-import { ADMIN_ACTION_QUEUE_REGISTRY } from "@/lib/admin/admin-action-queue-registry";
+import { ADMIN_ACTION_QUEUE_REGISTRY, adminQueueCategoryPermitted } from "@/lib/admin/admin-action-queue-registry";
 import { adminPermissionKeyAllowed } from "@/lib/admin/access/admin-permission-implication";
 import {
   REPORT_TABLES,
@@ -73,5 +73,5 @@ export function adminOpsSoundPermitted(
   if (actor.role === "super_admin") return true;
   const defs = ADMIN_ACTION_QUEUE_REGISTRY.filter((d) => keys.has(d.key));
   if (defs.length === 0) return false;
-  return defs.some((d) => d.requiredPermission == null || adminPermissionKeyAllowed(actor.permissions, d.requiredPermission));
+  return defs.some((d) => adminQueueCategoryPermitted(d, (key) => adminPermissionKeyAllowed(actor.permissions, key)));
 }

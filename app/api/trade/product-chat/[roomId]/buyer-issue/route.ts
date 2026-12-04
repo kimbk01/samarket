@@ -1,3 +1,5 @@
+import { resolveRequestAppLanguageOr } from "@/lib/i18n/request-app-language";
+import { translateBy } from "@/lib/i18n/translate-by";
 import { NextRequest, NextResponse } from "next/server";
 import { tradeApiError } from "@/lib/trade/trade-api-error-response";
 import { requireAuthenticatedUserId } from "@/lib/auth/api-session";
@@ -72,7 +74,7 @@ export async function POST(
       room_id: resolved.productChatId,
       product_id: pc.post_id,
       reason_code: "trade_dispute",
-      reason_text: detail || "구매자 문제있어요",
+      reason_text: detail || translateBy(await resolveRequestAppLanguageOr("ko"), "trade_flow_buyer_issue_report_default"),
       status: "pending",
     });
   } catch {

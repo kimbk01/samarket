@@ -16,6 +16,7 @@ import {
   APP_RELEASE_ADMIN_SCREEN_OUTDATED,
   appReleaseConfirmText,
 } from "@/lib/app-releases/app-release-notify-policy";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Row = {
   id: string;
@@ -218,7 +219,7 @@ export function AdminAppReleasesStatus() {
       ) : rows == null ? null : rows.length === 0 ? (
         <p className="sam-text-helper text-sam-muted">{t("admin_app_nothing_collected_yet")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="min-w-full text-[13px]">
             <thead className="bg-sam-app">
               <tr>
@@ -257,7 +258,7 @@ export function AdminAppReleasesStatus() {
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </section>
   );

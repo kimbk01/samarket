@@ -120,7 +120,7 @@ Verified (unit + local runtime evidence 2026-08-10; **surface/cadence/slot-items
 - Mix Legacy cleanup / Analytics into this product commit stream
 - Touch Native Cap / Auth / Push / Badge as part of Feed Banner
 - Hollow product PASS by deleting runtime evidence references
-- Raw `point_ledger` INSERT / balance patch bypassing `adjustUserPoints` / hold writers
+- Raw `point_ledger` INSERT / balance patch bypassing `adjustAdminUserPoints` (DB `admin_adjust_user_points`) / hold writers
 - Put ads into DB pagination rows
 - Topic feed showing other-topic or inventing multi-topic schema
 - 라운지 배너 순서를 사람이 정하거나(우선순위·결제 금액) 자리를 고정하는 것 (2026-11-30: 공정한 무작위)

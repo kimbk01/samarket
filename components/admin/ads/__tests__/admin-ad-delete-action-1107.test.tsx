@@ -13,6 +13,8 @@ vi.mock("@/components/i18n/AppLanguageProvider", () => ({
     language: "ko",
   }),
 }));
+const toastApi = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
+vi.mock("@/components/admin/ui/AdminToastHost", () => ({ useAdminToast: () => toastApi }));
 const accessActor = { value: { role: "admin", permissions: ["ads"] } as { role: string; permissions: string[] } | null };
 vi.mock("@/components/admin/access/use-admin-route-access", () => ({
   useAdminAccessActor: () => ({ actor: accessActor.value, loading: false }),
@@ -42,6 +44,7 @@ let host: HTMLDivElement;
 const fetchMock = vi.fn();
 
 beforeEach(() => {
+  toastApi.error.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -124,13 +127,14 @@ describe("AdminAdDeleteAction", () => {
     expect(JSON.parse(fetchMock.mock.calls[2]![1].body)).toEqual({ kind: "trade_promotion", id: "o-1", reason: "운영 정리", fault: "operator" });
   });
 
-  it("서버 오류는 한국어 문구 키로 보이고 원문은 보이지 않는다", async () => {
+  it("서버 오류는 한국어 문구 키로 공용 토스트에 보이고 원문은 보이지 않는다 (재감사 v2 §6-12)", async () => {
     act(() => root.render(<AdminAdDeleteAction kind="feed_request" id="r-1" title="피드" />));
     act(() => q("[data-admin-ad-delete-open]")!.click());
     typeReason("정리합니다");
     fetchMock.mockResolvedValueOnce({ ok: false, status: 409, json: async () => ({ ok: false, error: "payment_held" }) });
     act(() => q("[data-admin-ad-delete-next]")!.click());
     await flush();
-    expect(q("[data-admin-ad-delete-error]")?.textContent).toBe("admin_ad_delete_err_payment_held");
+    expect(toastApi.error).toHaveBeenLastCalledWith("admin_ad_delete_err_payment_held");
+    expect(host.textContent).not.toContain("payment_held\"");
   });
 });

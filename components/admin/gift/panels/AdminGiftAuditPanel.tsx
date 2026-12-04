@@ -15,6 +15,7 @@ import { Sam } from "@/lib/ui/css-vars";
 import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { AdminPagination } from "@/components/admin/ui/AdminPagination";
 import { AdminEmptyState, AdminErrorState, AdminLoadingState } from "@/components/admin/ui/AdminStateViews";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type AuditEvent = {
   id: string;
@@ -107,7 +108,7 @@ export function AdminGiftAuditPanel({ q: initialQ, event }: { q: string; event: 
 
       {state === "data" && rows.length > 0 ? (
         <>
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[640px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-[12px] text-sam-muted">
@@ -142,7 +143,7 @@ export function AdminGiftAuditPanel({ q: initialQ, event }: { q: string; event: 
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           <AdminPagination
             ko={ko}
             page={page}

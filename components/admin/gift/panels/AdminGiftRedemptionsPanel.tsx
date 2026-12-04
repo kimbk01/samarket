@@ -18,6 +18,7 @@ import { AdminGiftListSearch } from "@/components/admin/gift/panels/AdminGiftLis
 import { buildAdminGiftListQuery, resolveAdminGiftScopedPage } from "@/lib/gift-certificate/admin-gift-list-page";
 import type { AdminListPageSize } from "@/lib/admin/list-query/admin-list-query";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Row = {
   id: string;
@@ -148,7 +149,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
 
       {state === "data" ? (
         <>
-          <div className="hidden overflow-x-auto md:block">
+          <AdminManagementTableViewport frame="none" className="hidden md:block">
             <table className="w-full min-w-[1100px] border-collapse text-left text-sm">
               <thead>
                 <tr className="border-b border-sam-border text-xs text-sam-muted">
@@ -204,7 +205,7 @@ export function AdminGiftRedemptionsPanel({ filter, q: initialQ }: { filter: str
                 ))}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
           <ul className="space-y-2 md:hidden">
             {rows.map((r) => (
               <li key={r.id} className="rounded-ui-rect border border-sam-border bg-sam-surface p-3">

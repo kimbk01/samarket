@@ -2,6 +2,7 @@
  * POST /api/admin/chat/rooms/:id/action — 관리자 채팅방 조치 (chat_rooms 전용, product_chats id면 연결 room 조회)
  * Body: { action, reason } (`note` 호환 별칭) — R1-A: 권한 `chats` + 사유 2자 이상 + 상태 조건(409) + audit_logs
  */
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { chatAdminReasonRequired, chatAdminStaleState, requireTradeChatRoomAdmin } from "@/lib/admin/chat-admin/chat-admin-guards";
 import { appendAdminRouteAudit } from "@/lib/admin/audit/append-admin-route-audit";
@@ -203,30 +204,30 @@ export async function POST(
     switch (action) {
       case "block_room":
         await insertEvent("room_blocked", { by: "admin" });
-        await insertModeration("관리자 채팅방 차단", note);
+        await insertModeration(await adminAuditNote("admin_audit_note_room_blocked"), note);
         break;
       case "unblock_room":
         await insertEvent("room_unblocked", { by: "admin" });
-        await insertModeration(undefined, `관리자 차단 해제 · ${note}`);
+        await insertModeration(undefined, await adminAuditNote("admin_audit_note_room_unblocked", { note }));
         break;
       case "archive_room":
         await insertEvent("room_locked", { reason: "admin_archive", note });
-        await insertModeration(note, "관리자 보관(잠금)");
+        await insertModeration(note, await adminAuditNote("admin_audit_note_room_archived"));
         break;
       case "unarchive_room":
         await insertEvent("room_unlocked", { by: "admin", note });
-        await insertModeration(undefined, `관리자 보관 해제 · ${note}`);
+        await insertModeration(undefined, await adminAuditNote("admin_audit_note_room_unarchived", { note }));
         break;
       case "readonly_on":
         await insertEvent("room_locked", { reason: "readonly_on", note });
-        await insertModeration("읽기 전용", note);
+        await insertModeration(await adminAuditNote("admin_audit_note_room_readonly_on"), note);
         break;
       case "readonly_off":
         await insertEvent("room_unlocked", { reason: "readonly_off", note });
-        await insertModeration(undefined, `읽기 전용 해제 · ${note}`);
+        await insertModeration(undefined, await adminAuditNote("admin_audit_note_room_readonly_off", { note }));
         break;
       case "warn":
-        await insertModeration(note, "관리자 경고");
+        await insertModeration(note, await adminAuditNote("admin_audit_note_room_warned"));
         break;
       default:
         break;

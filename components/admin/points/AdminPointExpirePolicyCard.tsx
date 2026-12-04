@@ -170,6 +170,10 @@ export function AdminPointExpirePolicyCard({
           </div>
         </dl>
       )}
+      {/* 만료일은 적립 때 정해진다(원장 트리거 · 병합 전 재감사 결함 3) — 정책을 바꿔도 이미 쌓인 적립은 그대로 */}
+      <p className="mt-2 sam-text-helper text-sam-muted" data-admin-point-expire-rule-note="1">
+        {t("admin_points_expire_rule_applies_new_note")}
+      </p>
       {!editing && policy.adminMemo ? (
         <p className="mt-2 sam-text-body-secondary text-sam-muted">{policy.adminMemo}</p>
       ) : null}

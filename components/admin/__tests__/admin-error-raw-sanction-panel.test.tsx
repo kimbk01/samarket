@@ -10,13 +10,18 @@ vi.mock("next/link", () => ({ default: ({ children, href }: { children: unknown;
 vi.mock("@/components/i18n/AppLanguageProvider", () => ({
   useI18n: () => ({ t: (k: string) => translate("ko", k as never), safeT: (k: string) => translate("ko", k as never), tt: (s: string) => s, language: "ko" }),
 }));
+/** 실패 안내 = 공용 토스트 (재감사 v2 §6-12 S5) — 토스트로 나간 문구를 모은다 */
+const toastErrors: string[] = [];
+vi.mock("@/components/admin/ui/AdminToastHost", () => ({
+  useAdminToast: () => ({ error: (m: string) => toastErrors.push(m), success: () => {}, info: () => {} }),
+}));
 vi.mock("@/lib/admin/operator-ux/admin-confirm-action", () => ({ confirmAdminAction: vi.fn(async () => ({ ok: true, reason: "사유 입력" })) }));
 
 import { AdminSanctionPanel } from "@/components/admin/reports/AdminSanctionPanel";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root | null = null; let host: HTMLDivElement | null = null;
-beforeEach(() => { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); });
+beforeEach(() => { toastErrors.length = 0; host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); });
 afterEach(async () => { await act(async () => root!.unmount()); host!.remove(); });
 
 async function clickReject() {
@@ -27,7 +32,7 @@ async function clickReject() {
   await act(async () => { btn!.click(); });
   await act(async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); });
 }
-const errText = () => host!.querySelector("p.text-sam-danger")?.textContent ?? "";
+const errText = () => toastErrors[toastErrors.length - 1] ?? "";
 
 describe("거래 신고 처리 패널 — 실패 안내", () => {
   it("서버 403 {error:'forbidden'} → 권한 문구 (코드 원문 아님)", async () => {

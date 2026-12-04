@@ -35,6 +35,7 @@ import {
 } from "@/components/admin/community/audit/community-audit-labels";
 import { CommunityCsvExportButton, type CommunityCsvBuild } from "@/components/admin/community/kit/CommunityCsvExportButton";
 import { adminCsvStamp, fetchAllAdminPages } from "@/lib/admin/ui-standard/admin-csv";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const AUDIT_EXTRAS = ["targetType", "targetId", "actor", "action"] as const;
 
@@ -78,6 +79,7 @@ function Compare({ before, after }: { before: Record<string, unknown> | null; af
       {known.length === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("admin_community_audit_no_changes")}</p>
       ) : (
+        <AdminManagementTableViewport frame="none">
         <table className="w-full max-w-2xl border-collapse text-[13px]">
           <thead>
             <tr className="text-left text-[12px] text-sam-muted">
@@ -96,6 +98,7 @@ function Compare({ before, after }: { before: Record<string, unknown> | null; af
             ))}
           </tbody>
         </table>
+        </AdminManagementTableViewport>
       )}
       <AdminTechDetails ko>
         <pre className="whitespace-pre-wrap">{JSON.stringify({ before, after }, null, 2)}</pre>

@@ -60,6 +60,7 @@ import { ADS_CONSOLE_PAGE_CLASS } from "@/components/admin/ads-console/AdsConsol
 import { AdsConsoleDomainLockNote } from "@/components/admin/ads-console/AdsConsoleDomainLockNote";
 import { ADS_CONSOLE_LOCKED_PRODUCT_TABS, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type SourceState<T> = { data: T | null; error: { code: string | null; httpStatus?: number } | null };
 type PartnerApi = DeliveryPartnerConfigApi;
@@ -610,7 +611,7 @@ function ProductCardView({
       {card.name === "partner" ? (
         <PartnerFields card={card} draft={draft} setDraft={setDraft} errorByRow={errorByRow} busy={busy} />
       ) : (
-        <div className="mt-2 overflow-x-auto">
+        <AdminManagementTableViewport frame="none" className="mt-2">
           <table className="w-full min-w-[30rem] border-collapse text-left text-[13px]">
             <thead className="text-[12px] text-sam-muted">
               <tr>
@@ -693,7 +694,7 @@ function ProductCardView({
               ) : null}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
 
       {card.name !== "partner" ? (

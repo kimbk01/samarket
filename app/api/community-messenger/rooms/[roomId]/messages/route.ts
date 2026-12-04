@@ -597,24 +597,24 @@ export async function POST(
       { code: MESSENGER_SEND_UNAVAILABLE_ERROR }
     );
   }
-  return responsePayload.ok
-    ? jsonOk(responsePayload, { headers: ackHeaders })
-    : responsePayload.error === "blocked_target"
+  if (responsePayload.ok) return jsonOk(responsePayload, { headers: ackHeaders });
+  const failLanguage = await resolveRequestAppLanguageOr("ko");
+  return responsePayload.error === "blocked_target"
       ? jsonError(
-          "차단된 사용자와는 메시지를 주고받을 수 없습니다.",
+          translateBy(failLanguage, "nav_trade_blocked_no_message"),
           { status: 403, headers: ackHeaders },
           { ...responsePayload, code: "blocked_target", error: "blocked_target" }
         )
       : responsePayload.error === "rejected_by_peer"
         ? jsonError(
-            "상대가 친구 요청을 거절해 메시지를 보낼 수 없습니다.",
+            translateBy(failLanguage, "nav_messenger_send_rejected_by_peer"),
             { status: 403, headers: ackHeaders },
             { ...responsePayload, code: "rejected_by_peer", error: "rejected_by_peer" }
           )
         : jsonError(
           typeof responsePayload.error === "string" && responsePayload.error
             ? responsePayload.error
-            : "메시지 전송에 실패했습니다.",
+            : translateBy(failLanguage, "nav_messenger_send_failed"),
           { status: 400, headers: ackHeaders },
           { ...responsePayload }
         );

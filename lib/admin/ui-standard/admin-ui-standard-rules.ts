@@ -64,6 +64,18 @@ const LOCAL_NOTICE_STATE_NAME =
  */
 const LOCAL_ERROR_STATE_NAME = /^(?:error|err|errorMsg|errMsg|errorText|errText|saveErrorText)$/;
 const SENDS_MUTATION = /method:\s*["'](?:POST|PATCH|PUT|DELETE)["']/;
+/**
+ * 오류 state 를 화면에 직접 그림 — 판단 기준 (재감사 v2 §6-12 · `admin-ui-standard-rv2-rules.test.ts`):
+ * - 버튼을 눌러 생긴 실패(저장·삭제·발송 등)는 공용 토스트 `toast.error(adminErrorMessage(…))` 로만 안내한다.
+ * - 목록·상세를 **처음 읽다 실패**해 화면 자리에 남겨야 하는 상태만 state 로 두고 `AdminErrorState`(표준 오류 부품)로 그린다.
+ * - 그래서 오류 state 를 JSX 글자(`>{error}<`)로 쓰거나, `{error && <p…>}`·`{error ? <div…>` 처럼 표준 오류 부품이 아닌 태그로 그리면 위반.
+ */
+function rendersErrorStateRaw(s: string, name: string): boolean {
+  const n = name.replace(/[$]/g, "\\$&");
+  const child = new RegExp(`(?:>|^)\\s*\\{\\s*${n}\\s*\\}\\s*(?:<|$)`, "m");
+  const cond = new RegExp(`\\{\\s*${n}\\s*(?:&&|\\?)\\s*\\(?\\s*<(?!Admin(?:ErrorState|ForbiddenState)\\b)[A-Za-z]`);
+  return child.test(s) || cond.test(s);
+}
 
 /** 표준 저장 바·시트 부품 자체. */
 export const ADMIN_FORM_SHEET_FILE = "components/admin/AdminFormSheet.tsx";
@@ -99,9 +111,10 @@ export const ADMIN_UI_UNIFY_RULES: Record<string, (src: string, file: string) =>
    * 파일에서만 센다(읽기 오류는 `AdminErrorState` 정상 사용). `localNoticeState` 이름 검사가 빠뜨리던 형태 — 기준선 감소만.
    */
   localErrorState: (s) =>
-    SENDS_MUTATION.test(s) && !/\buseAdminToast\b/.test(s)
+    SENDS_MUTATION.test(s)
       ? [...s.matchAll(/const\s*\[\s*(\w+)\s*,\s*set\w+\s*\]\s*=\s*useState\b/g)]
           .filter((m) => LOCAL_ERROR_STATE_NAME.test(m[1]))
+          .filter((m) => !/\buseAdminToast\b/.test(s) || rendersErrorStateRaw(s, m[1]))
           .map((m) => m[1])
       : [],
   /** S7 — 화면 코드 안 한국어 (주석 제외, 한글이 있는 줄 수). 문구는 카탈로그 키로만. */
@@ -139,8 +152,13 @@ export const ADMIN_UI_UNIFY_RULES: Record<string, (src: string, file: string) =>
   clickTimeGuard: (s, file) =>
     WRITE_GUARD_DEFINITION.test(file) ? [] : (s.match(/\.guard\(\)|=\{\s*\w+\.guard\s*\}/g) ?? []),
   /** S2 (재감사 v2 §6-11) — 표준 표 틀 없이 `<table>` 을 그림 (기준선 고정 — 늘면 실패). */
-  rawTable: (s, file) =>
-    TABLE_VIEWPORT_DEFINITION.test(file) || /AdminManagementTableViewport/.test(s) ? [] : (s.match(/<table\b/g) ?? []),
+  rawTable: (s, file) => {
+    if (TABLE_VIEWPORT_DEFINITION.test(file)) return [];
+    /** 표마다 틀 1개 — 틀 1개로 여러 표를 통과시키지 않는다 (틀 수만큼만 빼고 남은 표를 센다). */
+    const tables = s.match(/<table\b/g) ?? [];
+    const frames = (s.match(/<AdminManagementTableViewport\b/g) ?? []).length;
+    return tables.slice(frames);
+  },
   /** S7 (재감사 v2 §6-12) — 화면 코드 안 영어 문장(JSX 글자·placeholder·title·aria-label·label). 문구는 키로. */
   inlineEn: (s, file) =>
     file.endsWith(".tsx")

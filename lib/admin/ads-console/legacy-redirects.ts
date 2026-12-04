@@ -213,12 +213,13 @@ function cashChargeStatusOfLegacy(raw: string): string | null {
  * 종류별 옛 편집 화면 → 광고 상세 후보 종류 (광고 설계 v4 7-19).
  * 한 주소가 여러 종류일 수 있으면(DIPICK 배너/매장 홍보 · 운영/매장 팝업) 후보를 순서대로 두고, 서버가 실제 있는 행으로 고른다.
  * 피드 배너 캠페인은 종류와 상세 id 가 함께 바뀔 수 있어(회원 신청 행 = 신청 id) `feed_campaign` 으로 따로 푼다.
+ * 넘기지 않는 실제 화면 page 는 넣지 않는다 — 운영 팝업 상세(`/admin/platform-popup/[campaignId]`)는 형태 선택·그림 전체형 편집 화면
+ * 그대로라(설계 v3 · 2026-12-01) 2026-12-04 이 표에서 뺐다(재감사 v2 §7). 표의 주소는 모두 이 도우미로 넘기는 page 여야 한다(시험).
  */
 export const ADS_CONSOLE_LEGACY_EDIT_ROUTES = {
   "/admin/feed-ads/[campaignId]/edit": "feed_campaign",
   "/admin/feed-ad-requests/[id]": ["feed_member"],
   "/admin/delivery-ads/[campaignId]": ["delivery_banner", "delivery_sponsored"],
-  "/admin/platform-popup/[campaignId]": ["popup_admin", "popup_owner"],
   "/admin/platform-popup/requests/[requestId]": ["popup_owner"],
   "/admin/ptr-reveal-ads/[campaignId]": ["ptr"],
   "/admin/my/banners/[id]/edit": ["my_banner"],

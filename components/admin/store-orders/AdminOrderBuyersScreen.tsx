@@ -34,6 +34,7 @@ import {
   type AdminOrderBuyersTab,
 } from "@/lib/admin/store-orders/admin-store-order-buyers-contract";
 import type { MessageKey } from "@/lib/i18n/messages";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const TAB_LABEL_KEY: Record<AdminOrderBuyersTab, MessageKey> = {
   all: "admin_dv2_orders_buyers_tab_all",
@@ -197,7 +198,7 @@ export function AdminOrderBuyersScreen() {
         ) : rows.length === 0 && !error ? (
           <AdminEmptyState ko={ko} message={t("admin_dv2_orders_buyers_empty")} onReset={isFiltered ? onReset : undefined} />
         ) : rows.length === 0 ? null : (
-          <div className="overflow-x-auto">
+          <AdminManagementTableViewport frame="none">
             <table className="w-full min-w-[860px] border-collapse sam-text-body">
               <thead>
                 <tr className="border-b border-sam-border bg-sam-app">
@@ -256,7 +257,7 @@ export function AdminOrderBuyersScreen() {
                 })}
               </tbody>
             </table>
-          </div>
+          </AdminManagementTableViewport>
         )}
         {rows.length > 0 ? (
           <AdminPagination

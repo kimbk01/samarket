@@ -79,6 +79,7 @@ import {
 import { formatAdminCallDuration } from "@/lib/admin/chat-admin/format-call-duration";
 import { formatAdminNumber } from "@/lib/admin/ui-standard/admin-format";
 import { MESSENGER_REPORT_ADMIN_ACTIONABLE } from "@/lib/admin/admin-ops-actionable-status";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 type Detail = AdminCommunityMessengerRoomDetail;
 type CmMessageItem = Detail["messages"][number];
@@ -491,7 +492,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
       </AdminCard>
 
       <AdminCard title={t("admin_telring_participants_title", { count: activeMembers })}>
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full min-w-[640px] border-collapse sam-text-body">
             <thead>
               <tr className="border-b border-sam-border bg-sam-app text-left text-xs font-medium text-sam-muted">
@@ -582,7 +583,7 @@ export function AdminCommunityMessengerDetailPage({ roomId }: { roomId: string }
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       </AdminCard>
 
       <AdminCard titleKey="admin_telring_messages_title">

@@ -1,3 +1,4 @@
+import { adminAuditNote } from "@/lib/admin/audit/admin-audit-note";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminApiUser } from "@/lib/admin/require-admin-api";
 import { requireAdminPermissionForApiUser } from "@/lib/admin/require-admin-permission";
@@ -83,7 +84,9 @@ export async function PATCH(
       memberType: policy.memberType,
       policyId: policy.id,
       actionType: body.isActive === false ? "revoke" : "update",
-      note: body.isActive === false ? "정책 비활성화" : "정책 수정",
+      note: await adminAuditNote(
+        body.isActive === false ? "admin_audit_note_policy_deactivated" : "admin_audit_note_policy_updated"
+      ),
       actorType: "admin",
       actorId: admin.userId,
       actorNickname: nick || "admin",

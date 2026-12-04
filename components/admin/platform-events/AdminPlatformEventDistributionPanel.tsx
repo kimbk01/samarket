@@ -5,9 +5,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { adsConsoleScopedHref, type AdsConsoleLockedDomain } from "@/lib/admin/ads-console/domain-lock";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AdminActionButton, AdminActionLink } from "@/components/admin/ui/AdminActionButton";
-import { useAdminRouteAction } from "@/components/admin/access/use-admin-route-access";
+import { AdminActionLink } from "@/components/admin/ui/AdminActionButton";
 import { adminErrorMessage } from "@/lib/admin/ui/admin-error-message";
+import { useAdminToast } from "@/components/admin/ui/admin-toast-store";
+import { AdminGuardedButton } from "@/components/admin/ui/AdminGuardedButton";
+import { ADMIN_WRITE_GUARD_PATHS } from "@/lib/admin/access/admin-write-guard-paths";
+import { AdminErrorState } from "@/components/admin/ui/AdminStateViews";
+import { adminSafeErrorCode, type AdminLoadFailure } from "@/lib/admin/admin-load-failure";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { adminOperatorErrorMessage } from "@/lib/admin/operator-ux/operator-labels";
 import {
@@ -122,8 +126,9 @@ export function AdminPlatformEventDistributionPanel({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   /** G-18: 노출 설정 저장(distribution PUT) = ads 키. Push 실제 발송은 서버 manage 가드 그대로. */
-  const adminAction = useAdminRouteAction("/admin/platform-events");
-  const [error, setError] = useState<string | null>(null);
+  /** 조치 실패 = 공용 토스트 · 처음 읽기 실패만 화면 자리에 AdminErrorState (재감사 v2 §6-12) */
+  const toast = useAdminToast();
+  const [loadErr, setLoadErr] = useState<AdminLoadFailure | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [channelResults, setChannelResults] = useState<Record<
     string,
@@ -153,7 +158,7 @@ export function AdminPlatformEventDistributionPanel({
 
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadErr(null);
     try {
       const res = await fetch(
         `/api/admin/platform-events/${encodeURIComponent(eventId)}/distribution`,
@@ -172,7 +177,7 @@ export function AdminPlatformEventDistributionPanel({
         error?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(adminErrorMessage({ json, status: res.status, fallbackKey: "admin_err_load_failed" }, t));
+        setLoadErr({ code: adminSafeErrorCode(json.error, "load_failed"), httpStatus: res.status });
         return;
       }
       if (json.toggles) setToggles(json.toggles);
@@ -226,11 +231,11 @@ export function AdminPlatformEventDistributionPanel({
       setBellChannelRefId(nextBellRef);
       setChannelStatuses(nextStatuses);
     } catch {
-      setError(adminErrorMessage({ code: "load_failed" }, t));
+      setLoadErr({ code: "network_error" });
     } finally {
       setLoading(false);
     }
-  }, [eventId, t]);
+  }, [eventId]);
 
   useEffect(() => {
     void load();
@@ -238,11 +243,11 @@ export function AdminPlatformEventDistributionPanel({
 
   const save = useCallback(async () => {
     if (toggles.banner && bannerPresentation === "INLINE_BANNER" && !savedBannerInline) {
-      setError(t("admin_event_banner_inline_disabled"));
+      toast.error(t("admin_event_banner_inline_disabled"));
       return;
     }
     if (toggles.banner && !bannerCompatOk) {
-      setError(
+      toast.error(
         safeT("admin_platform_events_banner_compat_fail")
       );
       return;
@@ -255,18 +260,17 @@ export function AdminPlatformEventDistributionPanel({
       (bannerImageUrl.trim() || bannerImageUrlWide.trim()) &&
       !(bannerImageUrl.trim() && bannerImageUrlWide.trim())
     ) {
-      setError(t("admin_feed_err_community_creative_pair_required"));
+      toast.error(t("admin_feed_err_community_creative_pair_required"));
       return;
     }
     if (toggles.push && !pushTitle.trim() && !pushBody.trim()) {
-      setError(
+      toast.error(
         safeT("admin_platform_events_push_copy_required")
       );
       return;
     }
 
     setSaving(true);
-    setError(null);
     setInfo(null);
     setChannelResults(null);
     try {
@@ -320,12 +324,12 @@ export function AdminPlatformEventDistributionPanel({
         setBellChannelRefId(String(bellResult.channelRefId));
       }
       if (json.pushDispatchCount !== 0 && json.pushDispatchCount != null) {
-        setError(safeT("admin_err_push_dispatch_on_save_forbidden"));
+        toast.error(safeT("admin_err_push_dispatch_on_save_forbidden"));
         return;
       }
       if (!res.ok || !json.ok) {
         const bannerErr = (json.channels?.banner as { error?: string } | undefined)?.error;
-        setError(
+        toast.error(
           // 라운지 인라인 배너 그림 2종 누락 — 코드값 대신 문구
           json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
             ? t(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
@@ -345,7 +349,7 @@ export function AdminPlatformEventDistributionPanel({
       setInfo(safeT("admin_platform_events_distribution_saved"));
       await load();
     } catch {
-      setError(adminErrorMessage({ code: "network_error" }, t));
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     } finally {
       setSaving(false);
     }
@@ -369,6 +373,7 @@ export function AdminPlatformEventDistributionPanel({
     safeT,
     t,
     lockedDomain,
+    toast,
   ]);
 
   const pushHasUnsavedChanges =
@@ -378,7 +383,6 @@ export function AdminPlatformEventDistributionPanel({
     savedPush.body !== pushBody;
 
   const requestPushSend = useCallback(async () => {
-    setError(null);
     setInfo(null);
     try {
       const res = await fetch(
@@ -393,7 +397,7 @@ export function AdminPlatformEventDistributionPanel({
         deeplink?: string;
       };
       if (!res.ok || !json.ok) {
-        setError(
+        toast.error(
           json.error === ADS_CONSOLE_OUT_OF_SCOPE_ERROR
             ? safeT(ADS_CONSOLE_OUT_OF_SCOPE_MESSAGE_KEY)
             : json.error === "campaign_source_required" ||
@@ -421,9 +425,9 @@ export function AdminPlatformEventDistributionPanel({
         safeT("admin_platform_events_distribution_push_handoff")
       );
     } catch {
-      setError(adminErrorMessage({ code: "network_error" }, t));
+      toast.error(adminErrorMessage({ code: "network_error" }, t));
     }
-  }, [eventId, pushChannelRefId, router, safeT, t, lockedDomain]);
+  }, [eventId, pushChannelRefId, router, safeT, t, lockedDomain, toast]);
 
   if (loading) {
     return <p className="text-sm text-sam-muted">…</p>;
@@ -461,10 +465,8 @@ export function AdminPlatformEventDistributionPanel({
         ))}
       </div>
 
-      {error ? (
-        <p className="text-sm text-sam-danger" data-admin-dist-error="1">
-          {error}
-        </p>
+      {loadErr ? (
+        <AdminErrorState ko={language !== "en"} code={loadErr.code} httpStatus={loadErr.httpStatus} onRetry={() => void load()} />
       ) : null}
       {info ? (
         <p className="text-sm text-sam-muted" data-admin-dist-info="1">
@@ -597,15 +599,15 @@ export function AdminPlatformEventDistributionPanel({
                 {safeT("admin_platform_events_push_preview_note")}
               </p>
             </div>
-            <AdminActionButton
+            <AdminGuardedButton
+              guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
               variant="danger"
-              disabled={saving || pushHasUnsavedChanges || !adminAction.allowed}
-              title={adminAction.reason ?? undefined}
+              disabled={saving || pushHasUnsavedChanges}
               onClick={() => void requestPushSend()}
               data-admin-push-send="1"
             >
               {safeT("admin_platform_events_push_send_now")}
-            </AdminActionButton>
+            </AdminGuardedButton>
             {pushHasUnsavedChanges ? (
               <p className="text-xs text-sam-muted" data-admin-push-unsaved="1">
                 {safeT("admin_platform_events_push_save_first")}
@@ -690,17 +692,17 @@ export function AdminPlatformEventDistributionPanel({
         )}
       </div>
 
-      <AdminActionButton
+      <AdminGuardedButton
+        guardPath={ADMIN_WRITE_GUARD_PATHS.platformEventWrite}
         variant="primary"
-        disabled={saving || !adminAction.allowed}
-        title={adminAction.reason ?? undefined}
+        disabled={saving}
         onClick={() => void save()}
         data-admin-dist-save="1"
       >
         {saving
           ? safeT("admin_platform_events_distribution_saving")
           : safeT("admin_platform_events_distribution_save")}
-      </AdminActionButton>
+      </AdminGuardedButton>
     </section>
   );
 }

@@ -92,6 +92,7 @@ import {
   type AdminTradeEditValues,
   type AdminTradeLocationValues,
 } from "@/lib/admin/trade-admin/trade-post-edit-fields";
+import { AdminManagementTableViewport } from "@/components/admin/management/AdminManagementTableViewport";
 
 const LIST_PATH = "/admin/posts-management";
 const FIELD =
@@ -1535,7 +1536,7 @@ function RoomsTab({ postId, rooms, selfHref }: { postId: string; rooms: Room[]; 
       {rooms.length === 0 ? (
         <p className="text-[13px] text-sam-muted">{t("admin_trade_post_detail_no_rooms")}</p>
       ) : (
-        <div className="overflow-x-auto">
+        <AdminManagementTableViewport frame="none">
           <table className="w-full text-left text-[13px]">
             <thead>
               <tr className="border-b border-sam-border-soft text-sam-muted">
@@ -1585,7 +1586,7 @@ function RoomsTab({ postId, rooms, selfHref }: { postId: string; rooms: Room[]; 
               })}
             </tbody>
           </table>
-        </div>
+        </AdminManagementTableViewport>
       )}
     </div>
   );
