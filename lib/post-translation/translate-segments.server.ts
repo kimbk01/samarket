@@ -71,6 +71,11 @@ export class PostTranslationModelError extends Error {
     super(message ?? reason);
     this.name = "PostTranslationModelError";
   }
+  /** 실패 전에 끝난 호출의 토큰(이미 결제됨) — 호출 기록에 남긴다 */
+  usage: { inputTokens: number; outputTokens: number } = {
+    inputTokens: 0,
+    outputTokens: 0,
+  };
 }
 
 export type TranslateSegmentsResult = {
@@ -126,12 +131,29 @@ async function translateBatch(
     );
   }
 
-  if (response.stop_reason === "refusal")
-    throw new PostTranslationModelError("refusal");
+  // 응답이 온 뒤의 실패는 이미 결제된 토큰을 오류에 실어 보낸다
+  const spentHere = {
+    inputTokens: response.usage.input_tokens,
+    outputTokens: response.usage.output_tokens,
+  };
+  const failWith = (
+    reason: PostTranslationModelError["reason"],
+    message: string,
+    extra = { inputTokens: 0, outputTokens: 0 }
+  ) => {
+    const err = new PostTranslationModelError(reason, message);
+    err.usage = {
+      inputTokens: spentHere.inputTokens + extra.inputTokens,
+      outputTokens: spentHere.outputTokens + extra.outputTokens,
+    };
+    return err;
+  };
+
+  if (response.stop_reason === "refusal") throw failWith("refusal", "refusal");
   if (response.stop_reason === "max_tokens") {
     if (segments.length > 1 && depth < MAX_SPLIT_DEPTH) {
       const mid = Math.ceil(segments.length / 2);
-      const [a, b] = await Promise.all([
+      const halves = await Promise.allSettled([
         translateBatch(
           anthropic,
           segments.slice(0, mid),
@@ -147,15 +169,36 @@ async function translateBatch(
           deadline
         ),
       ]);
+      const childSpent = { inputTokens: 0, outputTokens: 0 };
+      let childError: PostTranslationModelError | null = null;
+      for (const h of halves) {
+        const usage =
+          h.status === "fulfilled"
+            ? h.value
+            : h.reason instanceof PostTranslationModelError
+              ? h.reason.usage
+              : { inputTokens: 0, outputTokens: 0 };
+        childSpent.inputTokens += usage.inputTokens;
+        childSpent.outputTokens += usage.outputTokens;
+        if (h.status === "rejected" && !childError) {
+          childError =
+            h.reason instanceof PostTranslationModelError
+              ? h.reason
+              : new PostTranslationModelError("api_error", String(h.reason));
+        }
+      }
+      if (childError) throw failWith(childError.reason, childError.message, childSpent);
+      const [a, b] = halves as [
+        PromiseFulfilledResult<TranslateSegmentsResult>,
+        PromiseFulfilledResult<TranslateSegmentsResult>,
+      ];
       return {
-        translations: [...a.translations, ...b.translations],
-        inputTokens:
-          response.usage.input_tokens + a.inputTokens + b.inputTokens,
-        outputTokens:
-          response.usage.output_tokens + a.outputTokens + b.outputTokens,
+        translations: [...a.value.translations, ...b.value.translations],
+        inputTokens: spentHere.inputTokens + childSpent.inputTokens,
+        outputTokens: spentHere.outputTokens + childSpent.outputTokens,
       };
     }
-    throw new PostTranslationModelError("invalid_output", "max_tokens");
+    throw failWith("invalid_output", "max_tokens");
   }
 
   const text = response.content
@@ -166,7 +209,7 @@ async function translateBatch(
   try {
     parsed = JSON.parse(text);
   } catch {
-    throw new PostTranslationModelError("invalid_output", "json");
+    throw failWith("invalid_output", "json");
   }
   const list = (parsed as { translations?: unknown })?.translations;
   if (
@@ -174,7 +217,7 @@ async function translateBatch(
     list.length !== segments.length ||
     !list.every((x) => typeof x === "string")
   ) {
-    throw new PostTranslationModelError("invalid_output", "count");
+    throw failWith("invalid_output", "count");
   }
   return {
     translations: list as string[],
@@ -197,7 +240,26 @@ async function translateBatchWithRetry(
       e instanceof PostTranslationModelError &&
       (e.reason === "invalid_output" || e.reason === "api_error")
     ) {
-      return translateBatch(anthropic, segments, target, 0, deadline);
+      // 첫 시도에 쓴 토큰도 결제됐으므로 결과·오류에 더한다
+      const first = e.usage;
+      try {
+        const r = await translateBatch(anthropic, segments, target, 0, deadline);
+        return {
+          ...r,
+          inputTokens: r.inputTokens + first.inputTokens,
+          outputTokens: r.outputTokens + first.outputTokens,
+        };
+      } catch (e2) {
+        const err =
+          e2 instanceof PostTranslationModelError
+            ? e2
+            : new PostTranslationModelError("api_error", String(e2));
+        err.usage = {
+          inputTokens: err.usage.inputTokens + first.inputTokens,
+          outputTokens: err.usage.outputTokens + first.outputTokens,
+        };
+        throw err;
+      }
     }
     throw e;
   }
@@ -234,8 +296,22 @@ export async function translatePostSegments(
       outputTokens += r.outputTokens;
     }
   };
-  await Promise.all(
+  // 한 묶음이 실패해도 나머지 묶음이 끝날 때까지 기다려 쓴 토큰을 모두 센다
+  const settled = await Promise.allSettled(
     Array.from({ length: Math.min(BATCH_CONCURRENCY, batches.length) }, worker)
   );
+  const failed = settled.find((s) => s.status === "rejected");
+  if (failed) {
+    const reason = (failed as PromiseRejectedResult).reason;
+    const err =
+      reason instanceof PostTranslationModelError
+        ? reason
+        : new PostTranslationModelError("api_error", String(reason));
+    err.usage = {
+      inputTokens: inputTokens + err.usage.inputTokens,
+      outputTokens: outputTokens + err.usage.outputTokens,
+    };
+    throw err;
+  }
   return { translations, inputTokens, outputTokens };
 }

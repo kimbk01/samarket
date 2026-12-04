@@ -167,10 +167,10 @@ export type FreshTranslationResult =
     }
   | {
       ok: false;
-      code: Extract<
-        PostTranslationErrorCode,
-        "translation_unavailable" | "translation_failed"
-      >;
+      code: Extract<PostTranslationErrorCode, "translation_not_configured" | "translation_failed">;
+      /** 실패 전에 끝난 묶음의 토큰(이미 결제됨) */
+      inputTokens: number;
+      outputTokens: number;
     };
 
 /** 번역 서비스로 새로 번역 → 저장(같은 글·언어 행 덮어쓰기) */
@@ -197,18 +197,18 @@ export async function translateAndStorePost(
   } catch (e) {
     const reason =
       e instanceof PostTranslationModelError ? e.reason : "api_error";
+    const spent = e instanceof PostTranslationModelError ? e.usage : { inputTokens: 0, outputTokens: 0 };
     console.warn("[post-translation] model failed", {
       domain,
       postId,
       target,
       reason,
+      ...spent,
     });
     return {
       ok: false,
-      code:
-        reason === "not_configured"
-          ? "translation_unavailable"
-          : "translation_failed",
+      code: reason === "not_configured" ? "translation_not_configured" : "translation_failed",
+      ...spent,
     };
   }
 
@@ -263,15 +263,13 @@ export type ReserveTranslationCallResult =
   | { ok: true; callId: string }
   | {
       ok: false;
-      code: Extract<
-        PostTranslationErrorCode,
-        "daily_limit" | "translation_unavailable"
-      >;
+      code: Extract<PostTranslationErrorCode, "daily_limit" | "translation_unavailable">;
     };
 
 /**
- * 번역 서비스를 부르기 직전 — 지난 24시간 호출 수(회원·전체)를 운영 DB 로 세고, 한도 안이면 1행을 먼저 넣는다.
- * 표가 없거나 읽기 실패면 translation_unavailable(번역 서비스 부르지 않음 — 세지 못하면 쓰지 않는다).
+ * 번역 서비스를 부르기 직전 — 먼저 1행을 넣고, 그 행 시각까지의 지난 24시간 행 수(회원·전체)를 센다.
+ * 넣은 뒤 세므로 동시에 여러 번 눌러도 각 요청이 자기 순번을 본다 → 순번이 한도를 넘은 요청은 자기 행을 지우고 멈춘다
+ * (같은 시각 행은 함께 세어 넘치지 않는 쪽으로). 읽기·쓰기 실패면 translation_unavailable(번역 서비스 부르지 않음).
  */
 export async function reserveTranslationCall(
   sb: SupabaseClient,
@@ -282,27 +280,6 @@ export async function reserveTranslationCall(
     target: PostTranslationTargetLang;
   }
 ): Promise<ReserveTranslationCallResult> {
-  const since = new Date(Date.now() - DAY_MS).toISOString();
-  const [mine, all] = await Promise.all([
-    sb
-      .from(CALLS_TABLE)
-      .select("id", { count: "exact", head: true })
-      .eq("user_id", input.userId)
-      .gte("created_at", since),
-    sb
-      .from(CALLS_TABLE)
-      .select("id", { count: "exact", head: true })
-      .gte("created_at", since),
-  ]);
-  if (mine.error || all.error || mine.count == null || all.count == null) {
-    return { ok: false, code: "translation_unavailable" };
-  }
-  if (
-    mine.count >= POST_TRANSLATION_USER_DAILY_MODEL_CALLS ||
-    all.count >= POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS
-  ) {
-    return { ok: false, code: "daily_limit" };
-  }
   const { data, error } = await sb
     .from(CALLS_TABLE)
     .insert({
@@ -313,11 +290,40 @@ export async function reserveTranslationCall(
       status: "reserved",
       model: POST_TRANSLATION_MODEL,
     })
-    .select("id")
+    .select("id, created_at")
     .single();
-  const callId = (data as { id?: string } | null)?.id;
-  if (error || !callId) return { ok: false, code: "translation_unavailable" };
-  return { ok: true, callId };
+  const row = data as { id?: string; created_at?: string } | null;
+  if (error || !row?.id || !row.created_at) {
+    return { ok: false, code: "translation_unavailable" };
+  }
+  const at = row.created_at;
+  const since = new Date(Date.parse(at) - DAY_MS).toISOString();
+  const [mine, all] = await Promise.all([
+    sb
+      .from(CALLS_TABLE)
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", input.userId)
+      .gt("created_at", since)
+      .lte("created_at", at),
+    sb
+      .from(CALLS_TABLE)
+      .select("id", { count: "exact", head: true })
+      .gt("created_at", since)
+      .lte("created_at", at),
+  ]);
+  const release = async () => {
+    const { error: delError } = await sb.from(CALLS_TABLE).delete().eq("id", row.id!);
+    if (delError) console.warn("[post-translation] call release failed", { code: delError.code });
+  };
+  if (mine.error || all.error || mine.count == null || all.count == null) {
+    await release();
+    return { ok: false, code: "translation_unavailable" };
+  }
+  if (mine.count > POST_TRANSLATION_USER_DAILY_MODEL_CALLS || all.count > POST_TRANSLATION_GLOBAL_DAILY_MODEL_CALLS) {
+    await release();
+    return { ok: false, code: "daily_limit" };
+  }
+  return { ok: true, callId: row.id };
 }
 
 /** 호출 결과·토큰 수 기록 — 실패해도 응답은 그대로(기록만 남기지 못함) */

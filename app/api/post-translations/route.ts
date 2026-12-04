@@ -36,6 +36,7 @@ const STATUS: Record<PostTranslationErrorCode, number> = {
   rate_limited: 429,
   daily_limit: 429,
   translation_unavailable: 503,
+  translation_not_configured: 503,
   translation_failed: 502,
 };
 
@@ -82,9 +83,9 @@ export async function POST(req: NextRequest) {
   });
   if (!minute.ok) return fail("rate_limited");
 
-  if (!isPostTranslationConfigured()) return fail("translation_unavailable");
+  if (!isPostTranslationConfigured()) return fail("translation_not_configured");
   const sb = tryCreateSupabaseServiceClient();
-  if (!sb) return fail("translation_unavailable");
+  if (!sb) return fail("translation_not_configured");
 
   const loaded = await loadPostForTranslation(
     domain,
@@ -130,20 +131,25 @@ export async function POST(req: NextRequest) {
   });
   if (!reserved.ok) return fail(reserved.code);
 
-  const fresh = await translateAndStorePost(
-    sb,
-    domain,
-    postId,
-    targetLang,
-    loaded,
-    plan,
-    sourceHash
-  );
-  await finishTranslationCall(sb, reserved.callId, {
-    status: fresh.ok ? "ok" : "failed",
-    inputTokens: fresh.ok ? fresh.inputTokens : 0,
-    outputTokens: fresh.ok ? fresh.outputTokens : 0,
-  });
+  // 예외가 나도 호출 기록은 반드시 마감한다(쓴 토큰 포함)
+  let fresh: Awaited<ReturnType<typeof translateAndStorePost>> | null = null;
+  try {
+    fresh = await translateAndStorePost(
+      sb,
+      domain,
+      postId,
+      targetLang,
+      loaded,
+      plan,
+      sourceHash
+    );
+  } finally {
+    await finishTranslationCall(sb, reserved.callId, {
+      status: fresh?.ok ? "ok" : "failed",
+      inputTokens: fresh?.inputTokens ?? 0,
+      outputTokens: fresh?.outputTokens ?? 0,
+    });
+  }
   if (!fresh.ok) return fail(fresh.code);
 
   console.info("[post-translation] translated", {

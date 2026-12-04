@@ -113,4 +113,31 @@ describe("translatePostSegments", () => {
       reason: "api_error",
     });
   });
+
+  it("실패해도 이미 쓴 토큰(첫 시도·다시 보낸 것)을 오류에 싣는다", async () => {
+    sdk.create.mockResolvedValue(reply(["only one"]));
+    const m = await load();
+    const err = await m
+      .translatePostSegments(["a", "b"], "en")
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      reason: "invalid_output",
+      usage: { inputTokens: 20, outputTokens: 10 },
+    });
+  });
+
+  it("나눠 보낸 반쪽이 실패해도 앞 호출·다른 반쪽 토큰을 센다", async () => {
+    sdk.create
+      .mockResolvedValueOnce(reply([], "max_tokens"))
+      .mockResolvedValueOnce(reply(["A"]))
+      .mockResolvedValueOnce(reply([], "refusal"));
+    const m = await load();
+    const err = await m
+      .translatePostSegments(["a", "b"], "en")
+      .catch((e: unknown) => e);
+    expect(err).toMatchObject({
+      reason: "refusal",
+      usage: { inputTokens: 30, outputTokens: 15 },
+    });
+  });
 });

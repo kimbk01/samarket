@@ -50,7 +50,10 @@ export type PostTranslationErrorCode =
   | "nothing_to_translate"
   | "rate_limited"
   | "daily_limit"
+  /** 잠깐 쓸 수 없음(DB 읽기·기록 실패) — 그 글에서만 「다시 시도」 */
   | "translation_unavailable"
+  /** 번역 서비스가 설정되지 않음(키 미등록 등) — 앱 실행 동안 버튼을 거둔다 */
+  | "translation_not_configured"
   | "translation_failed";
 
 /** 상세 화면이 원문 대신 그리는 번역 결과 */

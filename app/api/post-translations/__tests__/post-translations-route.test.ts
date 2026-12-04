@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
     | { ok: true; callId: string }
     | { ok: false; code: string },
   calls: [] as string[],
+  finished: [] as Array<{ status: string; inputTokens: number; outputTokens: number }>,
+  translateThrows: false,
 }));
 
 vi.mock("@/lib/auth/api-session", () => ({
@@ -51,9 +53,10 @@ vi.mock("@/lib/post-translation/post-translation-service.server", () => ({
   finishTranslationCall: async (
     _sb: unknown,
     _id: string,
-    r: { status: string }
+    r: { status: string; inputTokens: number; outputTokens: number }
   ) => {
     state.calls.push(`finish:${r.status}`);
+    state.finished.push(r);
   },
   planTranslationFor: () => {
     state.calls.push("plan");
@@ -66,6 +69,7 @@ vi.mock("@/lib/post-translation/post-translation-service.server", () => ({
   },
   translateAndStorePost: async () => {
     state.calls.push("translate");
+    if (state.translateThrows) throw new Error("boom");
     return state.fresh;
   },
 }));
@@ -101,6 +105,8 @@ beforeEach(() => {
     outputTokens: 50,
   };
   state.calls = [];
+  state.finished = [];
+  state.translateThrows = false;
   state.hasSegments = true;
   state.reserve = { ok: true, callId: "c1" };
 });
@@ -135,6 +141,8 @@ describe("POST /api/post-translations", () => {
       targetLang: "ko",
     });
     expect(res.status).toBe(503);
+    // 영구 원인(키 없음)은 별도 코드 — 앱이 이 코드에서만 버튼을 거둔다
+    expect((await res.json()).code).toBe("translation_not_configured");
     expect(state.calls).not.toContain("translate");
 
     state.configured = true;
@@ -259,12 +267,29 @@ describe("POST /api/post-translations", () => {
     expect(state.calls).not.toContain("load");
   });
 
-  it("번역 실패 → 502, 호출 기록은 failed 로 마감", async () => {
-    state.fresh = { ok: false, code: "translation_failed" };
+  it("번역 실패 → 502, 호출 기록은 failed 로 마감하고 실패 전에 쓴 토큰도 남긴다", async () => {
+    state.fresh = {
+      ok: false,
+      code: "translation_failed",
+      inputTokens: 40,
+      outputTokens: 12,
+    };
     expect(
       (await call({ domain: "trade", postId: POST_ID, targetLang: "ko" }))
         .status
     ).toBe(502);
-    expect(state.calls).toContain("finish:failed");
+    expect(state.finished).toEqual([
+      { status: "failed", inputTokens: 40, outputTokens: 12 },
+    ]);
+  });
+
+  it("번역 중 예외가 나도 호출 기록은 failed 로 마감한다", async () => {
+    state.translateThrows = true;
+    await expect(
+      call({ domain: "trade", postId: POST_ID, targetLang: "ko" })
+    ).rejects.toThrow("boom");
+    expect(state.finished).toEqual([
+      { status: "failed", inputTokens: 0, outputTokens: 0 },
+    ]);
   });
 });

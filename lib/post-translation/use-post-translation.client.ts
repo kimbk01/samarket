@@ -63,8 +63,24 @@ function errorKindOf(
   if (code === "daily_limit") return "daily_limit";
   /** 1분 한도 — 잠시 뒤 다시 누르면 된다(하루 한도 문구와 구분) */
   if (code === "rate_limited") return "busy";
-  if (code === "translation_unavailable") return "unavailable";
+  if (code === "translation_not_configured") return "unavailable";
+  // translation_unavailable(잠깐 DB 실패)·translation_failed → 「다시 시도」
   return "failed";
+}
+
+/**
+ * 버튼 줄을 그릴지 — 번역이 이미 화면에 있으면 「원문 보기」를 잃지 않게 항상 그린다.
+ * 서비스 미설정을 안 뒤에는 오류를 보여 주는 그 글 말고는 그리지 않는다.
+ */
+export function isPostTranslationRowVisible(input: {
+  offered: boolean;
+  declined: boolean;
+  serviceNotConfigured: boolean;
+  state: PostTranslationViewState;
+}): boolean {
+  if (input.state === "translated" || input.state === "loading") return true;
+  if (!input.offered || input.declined) return false;
+  return !input.serviceNotConfigured || input.state === "error";
 }
 
 export type UsePostTranslation = {
@@ -186,7 +202,7 @@ export function usePostTranslation(input: {
       setDeclinedKey(key);
       return;
     }
-    if (code === "translation_unavailable") serviceUnavailable = true;
+    if (code === "translation_not_configured") serviceUnavailable = true;
     setFor(key, {
       state: "error",
       translation: null,
@@ -213,10 +229,12 @@ export function usePostTranslation(input: {
   }, [setFor, viewKey]);
 
   return {
-    offered:
-      offered &&
-      declinedKey !== viewKey &&
-      (!serviceUnavailable || state === "error"),
+    offered: isPostTranslationRowVisible({
+      offered,
+      declined: declinedKey === viewKey,
+      serviceNotConfigured: serviceUnavailable,
+      state,
+    }),
     state,
     sourceLang,
     translation: state === "translated" ? current?.translation ?? null : null,
