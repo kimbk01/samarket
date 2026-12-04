@@ -17,8 +17,12 @@
  *   (이동 요청 상한 관문과 함께 문서 이동이 두 번 일어나지 않게). 감시 작동은 운영 계측 `nav_watchdog` 로 남긴다(감사 F3).
  */
 import { NAVIGATION_STALL_DEADLINE_MS, navigationStallTarget } from "@/lib/net/navigation-stall-policy";
-import { expireStalledRscNavigations } from "@/lib/net/rsc-navigation-deadline.client";
+import {
+  expireStalledRscNavigations,
+  hasRscNavigationHeldForConnectivity,
+} from "@/lib/net/rsc-navigation-deadline.client";
 import { noteNavigationStall } from "@/lib/telemetry/entry-telemetry.client";
+import { CONNECTIVITY_RESTORED_EVENT } from "@/lib/net/connectivity-restored-event";
 
 export type BottomNavControllerPhase = "idle" | "showing";
 
@@ -121,6 +125,26 @@ let documentNavigate: (href: string) => void = (href) => {
 };
 /** 진행 중인 이동 요청 중단(있으면 true) — 시험에서 바꿔 끼운다 */
 let expireInflightNavigation: () => boolean = expireStalledRscNavigations;
+/**
+ * 인터넷 없음으로 기다리는 중인가 — 그동안 문서 이동하지 않는다(인터넷 없이 문서 이동 = 네이티브 오류 화면).
+ * 설계 `app-entry-reaudit-2026-12-04` 설계 1. 시험에서 바꿔 끼운다.
+ */
+let isWaitingForConnectivity: () => boolean = () =>
+  hasRscNavigationHeldForConnectivity() || (typeof navigator !== "undefined" && navigator.onLine === false);
+/** 연결 복귀 신호 구독(1회) — 시험에서 바꿔 끼운다 */
+let subscribeReconnectOnce: (listener: () => void) => void = (listener) => {
+  if (typeof window === "undefined") return;
+  window.addEventListener(CONNECTIVITY_RESTORED_EVENT, listener, { once: true });
+};
+let reconnectListenerArmed = false;
+
+/** 연결이 돌아온 순간부터 다시 8초 — 다시 보낸 이동 요청을 바로 끊지 않게(독립 재감사 3) */
+function onConnectivityRestoredForWatchdog(): void {
+  reconnectListenerArmed = false;
+  if (state.phase !== "showing") return;
+  state = { ...state, startedAt: Date.now() };
+  armWatchdog();
+}
 type WatchdogReport = { waitedMs: number; path: string; result: "rsc_aborted" | "doc_nav" };
 /** 감시 작동 계측 — 시험에서 바꿔 끼운다. result = 진행 중 이동 요청을 끊었는지(rsc_aborted) · 직접 문서 이동했는지(doc_nav) */
 let reportWatchdog: (info: WatchdogReport) => void = ({ waitedMs, path, result }) =>
@@ -155,6 +179,26 @@ export function checkBottomNavWatchdog(expectedId?: number): void {
   if (state.phase !== "showing") return;
   if (expectedId != null && state.id !== expectedId) return;
   if (!shouldEscalateToDocumentNavigation(state, Date.now())) {
+    armWatchdog();
+    return;
+  }
+  /** 인터넷 없음 — 문서 이동하지 않고 연결 복귀를 기다린다. 시간 창을 새로 열어 복귀 뒤 다시 8초를 센다(요청 없음) */
+  let waiting = false;
+  try {
+    waiting = isWaitingForConnectivity();
+  } catch {
+    waiting = false;
+  }
+  if (waiting) {
+    state = { ...state, startedAt: Date.now() };
+    if (!reconnectListenerArmed) {
+      reconnectListenerArmed = true;
+      try {
+        subscribeReconnectOnce(onConnectivityRestoredForWatchdog);
+      } catch {
+        reconnectListenerArmed = false;
+      }
+    }
     armWatchdog();
     return;
   }
@@ -235,6 +279,8 @@ export function __resetBottomNavControllerForTest(opts?: {
   documentNavigate?: (href: string) => void;
   expireInflightNavigation?: () => boolean;
   reportWatchdog?: (info: WatchdogReport) => void;
+  isWaitingForConnectivity?: () => boolean;
+  subscribeReconnectOnce?: (listener: () => void) => void;
 }): void {
   clearWatchdog();
   state = { phase: "idle", lastSettledId: 0 };
@@ -246,4 +292,7 @@ export function __resetBottomNavControllerForTest(opts?: {
     });
   expireInflightNavigation = opts?.expireInflightNavigation ?? (() => false);
   reportWatchdog = opts?.reportWatchdog ?? (() => {});
+  isWaitingForConnectivity = opts?.isWaitingForConnectivity ?? (() => false);
+  subscribeReconnectOnce = opts?.subscribeReconnectOnce ?? (() => {});
+  reconnectListenerArmed = false;
 }

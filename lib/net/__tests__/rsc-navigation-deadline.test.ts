@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetRscNavigationDeadlineForTest,
   expireStalledRscNavigations,
+  hasRscNavigationHeldForConnectivity,
   resolveRscNavigationDeadlineTarget,
   wrapFetchWithRscNavigationDeadline,
 } from "@/lib/net/rsc-navigation-deadline.client";
@@ -129,5 +130,166 @@ describe("상한 동작", () => {
     vi.advanceTimersByTime(NAVIGATION_STALL_DEADLINE_MS);
     expect(stalls).toEqual([]);
     expect(expireStalledRscNavigations()).toBe(false);
+  });
+});
+
+/**
+ * 인터넷 없음 보류 — 설계 app-entry-reaudit-2026-12-04 설계 1.
+ * 고치기 전: 실패가 그대로 Next 로 → Next 가 인터넷 없이 문서 이동(실기 2026-12-04 11:46 오류 화면).
+ */
+describe("인터넷 없음 보류", () => {
+  let offline = true;
+  let here = HERE;
+  let listeners: (() => void)[] = [];
+  const fire = () => {
+    const ls = [...listeners];
+    for (const l of ls) l();
+  };
+  const deps = () => ({
+    deadlineMs: NAVIGATION_STALL_DEADLINE_MS,
+    currentHref: () => here,
+    hasLiveCall: () => false,
+    onStall: () => void stallCount++,
+    isOffline: () => offline,
+    subscribeReconnect: (l: () => void) => {
+      listeners.push(l);
+      return () => {
+        listeners = listeners.filter((x) => x !== l);
+      };
+    },
+  });
+  const failing = () => Promise.reject(new TypeError("Failed to fetch"));
+
+  let stallCount = 0;
+  beforeEach(() => {
+    offline = true;
+    here = HERE;
+    stallCount = 0;
+    listeners = [];
+    __resetRscNavigationDeadlineForTest();
+  });
+  afterEach(() => __resetRscNavigationDeadlineForTest());
+
+  it("인터넷 없음 실패 → Next 로 거부 안 감 · 연결 복귀 1번에 같은 요청 1번", async () => {
+    const ok = new Response("ok");
+    let n = 0;
+    const base = vi.fn(() => (++n === 1 ? failing() : Promise.resolve(ok))) as unknown as typeof fetch;
+    const f = wrapFetchWithRscNavigationDeadline(base, deps());
+    let done: unknown = "pending";
+    void f("/home?_rsc=1", nav).then(
+      (r) => (done = r),
+      (e) => (done = e)
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(done).toBe("pending");
+    expect(hasRscNavigationHeldForConnectivity()).toBe(true);
+    expect(base).toHaveBeenCalledTimes(1);
+    offline = false;
+    fire();
+    await vi.waitFor(() => expect(done).toBe(ok));
+    expect(base).toHaveBeenCalledTimes(2);
+    expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+    expect(listeners).toHaveLength(0);
+  });
+
+  it("인터넷 있음 실패는 지금처럼 Next 로 거부", async () => {
+    offline = false;
+    const f = wrapFetchWithRscNavigationDeadline(vi.fn(failing) as unknown as typeof fetch, deps());
+    await expect(f("/home", nav)).rejects.toThrow("Failed to fetch");
+    expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+  });
+
+  it("인터넷 있는데 8초 멈춤은 지금처럼 끊고 Next 로(보류 안 함)", async () => {
+    offline = false;
+    vi.useFakeTimers();
+    try {
+      const f = wrapFetchWithRscNavigationDeadline(
+        ((_: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_r, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+          )) as unknown as typeof fetch,
+        deps()
+      );
+      const settled = f("/home", nav).catch((e: unknown) => e);
+      vi.advanceTimersByTime(NAVIGATION_STALL_DEADLINE_MS);
+      expect(((await settled) as DOMException).name).toBe("AbortError");
+      expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("보류 중 새 이동이 보류되면 앞 것은 다시 보내지 않음(최신 1개만)", async () => {
+    const urls: string[] = [];
+    const base = vi.fn((input: RequestInfo | URL) => {
+      urls.push(String(input));
+      return offline ? failing() : Promise.resolve(new Response("ok"));
+    }) as unknown as typeof fetch;
+    const f = wrapFetchWithRscNavigationDeadline(base, deps());
+    void f("/home?_rsc=1", nav);
+    await Promise.resolve();
+    await Promise.resolve();
+    void f("/philife?_rsc=1", nav);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(listeners).toHaveLength(1);
+    offline = false;
+    fire();
+    await vi.waitFor(() => expect(urls).toHaveLength(3));
+    expect(urls[2]).toBe("/philife?_rsc=1");
+  });
+
+  it("미리받기된 이동(주소가 먼저 목표로 바뀜)도 다시 보낼 때 상한·보류 유지 — 독립 재감사 1", async () => {
+    const inits: (RequestInit | undefined)[] = [];
+    const base = vi.fn((_i: RequestInfo | URL, init?: RequestInit) => {
+      inits.push(init);
+      return failing();
+    }) as unknown as typeof fetch;
+    const f = wrapFetchWithRscNavigationDeadline(base, deps());
+    void f("/home?_rsc=1", nav);
+    await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+    here = "https://samarket.vercel.app/home";
+    fire();
+    await vi.waitFor(() => expect(inits).toHaveLength(2));
+    expect(inits[1]?.signal).toBeInstanceOf(AbortSignal);
+    await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+  });
+
+  it("복귀 때 다른 화면에 가 있으면 다시 보내지 않음 — 독립 재감사 2", async () => {
+    const base = vi.fn(failing) as unknown as typeof fetch;
+    const f = wrapFetchWithRscNavigationDeadline(base, deps());
+    void f("/home?_rsc=1", nav);
+    await vi.waitFor(() => expect(hasRscNavigationHeldForConnectivity()).toBe(true));
+    here = "https://samarket.vercel.app/mypage";
+    offline = false;
+    fire();
+    await Promise.resolve();
+    expect(base).toHaveBeenCalledTimes(1);
+    expect(hasRscNavigationHeldForConnectivity()).toBe(false);
+  });
+
+  it("인터넷 없음에서 실패하지 않고 멈춘 요청 — 상한에서 계측 없이 보류 — 독립 재감사 4", async () => {
+    vi.useFakeTimers();
+    try {
+      const base = vi.fn(
+        (_i: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_r, reject) =>
+            init?.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+          )
+      ) as unknown as typeof fetch;
+      const f = wrapFetchWithRscNavigationDeadline(base, deps());
+      let done: unknown = "pending";
+      void f("/home?_rsc=1", nav).then(
+        (r) => (done = r),
+        (e) => (done = e)
+      );
+      await vi.advanceTimersByTimeAsync(NAVIGATION_STALL_DEADLINE_MS);
+      expect(done).toBe("pending");
+      expect(stallCount).toBe(0);
+      expect(hasRscNavigationHeldForConnectivity()).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

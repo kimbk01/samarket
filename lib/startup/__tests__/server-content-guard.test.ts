@@ -140,7 +140,7 @@ describe("마운트 뒤 판정·연결", () => {
   });
   it("조각 실패(AppBootProvider)·조각 멈춤(S4) 새로고침 앞에서 판정 — 오류 화면(error·global-error)·통화 경계는 무변경 (구조 확인)", () => {
     const boot = read("components/app/AppBootProvider.tsx");
-    expect(boot).toMatch(/if \(isWebDocumentWithServerContent\(\)\) \{\s*showPartialLoadNotice\(\);\s*return;\s*\}\s*\/\/ R2-b[^\n]*\n\s*scheduleChunkReloadOncePerBuild\(\);/);
+    expect(boot).toMatch(/if \(isWebDocumentWithServerContent\(\)\) \{\s*showPartialLoadNotice\(\);\s*return;\s*\}\s*\/\*\*[\s\S]*?\*\/\s*noteBackgroundChunkLoadFailure\(\);/);
     const stall = read("lib/net/chunk-stall-observer.client.ts");
     expect(stall).toMatch(/if \(isWebDocumentWithServerContent\(\)\) \{\s*showPartialLoadNotice\(\);\s*return false;\s*\}/);
     for (const p of ["app/error.tsx", "app/global-error.tsx", "components/layout/providers/IncomingCallOverlayChunkBoundary.tsx"]) {

@@ -113,19 +113,24 @@ type Deps = {
   lastInputAt?: () => number | null;
 };
 
-const defaultDeps: Deps = {
-  now: () => Date.now(),
-  localSha: () => (process.env.NEXT_PUBLIC_WEB_DEPLOY_SHA ?? "").trim() || null,
-  fetchRemoteSha,
-  reload: () => window.location.reload(),
-  readState: () => ({
+/** 지금 화면이 새로고침해도 되는 상태인가를 판정할 입력 — 새 배포 새로고침·뒤 조각 실패 새로고침 공용 */
+export function readSafeReloadStateNow(): SafeReloadInput {
+  return {
     pathname: window.location.pathname,
     visible: document.visibilityState === "visible",
     liveCall: hasLiveCallNow(),
     editing: isEditingNow(),
     modalOpen: isModalOpenNow(),
     navigating: hasInflightRscNavigation(),
-  }),
+  };
+}
+
+const defaultDeps: Deps = {
+  now: () => Date.now(),
+  localSha: () => (process.env.NEXT_PUBLIC_WEB_DEPLOY_SHA ?? "").trim() || null,
+  fetchRemoteSha,
+  reload: () => window.location.reload(),
+  readState: readSafeReloadStateNow,
   lastInputAt: () => lastInputAt,
 };
 
