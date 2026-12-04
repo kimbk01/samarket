@@ -611,7 +611,8 @@ describe("R13-D migration / route contracts", () => {
     const route = read("app/api/cron/admin-notification-delivery/route.ts");
     expect(route).toContain("verifyCronRequestAuthorization(req, secret)");
     expect(route).toContain('cron_secret_not_configured');
-    expect(route).toContain('process.env.ADMIN_NOTIFICATION_ARCHIVE_ENABLED === "1"');
+    // 재감사 v2 §2-8 공통 켜기 판정 · §2-10 하루 1회
+    expect(route).toContain('dailyArchiveRun && isEnvFlagOn("ADMIN_NOTIFICATION_ARCHIVE_ENABLED")');
     const vercel = JSON.parse(read("vercel.json")) as { crons: { path: string }[] };
     expect(vercel.crons.some((c) => c.path === "/api/cron/admin-notification-delivery")).toBe(true);
   });

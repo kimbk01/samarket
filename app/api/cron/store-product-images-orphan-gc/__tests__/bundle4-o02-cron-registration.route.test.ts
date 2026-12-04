@@ -10,7 +10,10 @@ const runGc = vi.fn();
 const audit = vi.fn(async (..._a: unknown[]) => undefined);
 
 vi.mock("@/lib/stores/try-supabase-stores", () => ({ tryGetSupabaseForStores: () => ({}) }));
+const resume = vi.fn(async (): Promise<string | null> => null);
 vi.mock("@/lib/stores/store-product-images-orphan-gc.server", () => ({
+  STORE_IMAGES_ORPHAN_GC_AUDIT_ACTION: "store_images.orphan_gc",
+  loadStoreImagesOrphanGcResumeFrom: () => resume(),
   runStoreProductImagesOrphanGc: (...a: unknown[]) => runGc(...a),
 }));
 vi.mock("@/lib/audit/append-audit-log", () => ({ appendAuditLog: (...a: unknown[]) => audit(...a) }));
@@ -34,6 +37,10 @@ beforeEach(() => {
     ok: true,
     result: {
       dry_run: input.dryRun,
+      partial: false,
+      started_from: null,
+      resume_from: null,
+      stores_not_reached: 0,
       stores_scanned: 2,
       stores_skipped: 0,
       objects: 10,
@@ -84,5 +91,36 @@ describe("O-02 고아 이미지 cron", () => {
     expect(row.actor_type).toBe("system");
     expect(row.after_json).toMatchObject({ dry_run: true, orphans: 3, removed: 0 });
     expect(row.after_json.stores_with_orphans).toEqual([{ store_id: "s1", orphans: 3 }]);
+  });
+
+  it("§2-9 마지막 감사의 이어 할 자리로 실행 · 일부만 처리면 partial·resume_from 을 감사에 남김", async () => {
+    resume.mockResolvedValueOnce("33333333-3333-4333-8333-333333333333");
+    runGc.mockImplementationOnce(async (input: { dryRun: boolean; resumeFrom: string | null }) => ({
+      ok: true,
+      result: {
+        dry_run: input.dryRun,
+        partial: true,
+        started_from: input.resumeFrom,
+        resume_from: "44444444-4444-4444-8444-444444444444",
+        stores_not_reached: 7,
+        stores_scanned: 1,
+        stores_skipped: 0,
+        objects: 0,
+        orphans: 0,
+        removed: 0,
+        remove_failed: 0,
+        stores: [],
+      },
+    }));
+    const res = await GET(req("Bearer s3cret"));
+    expect(res.status).toBe(200);
+    expect((runGc.mock.calls[0]![0] as { resumeFrom: string }).resumeFrom).toBe("33333333-3333-4333-8333-333333333333");
+    const row = audit.mock.calls[0]![1] as { after_json: Record<string, unknown> };
+    expect(row.after_json).toMatchObject({
+      partial: true,
+      started_from: "33333333-3333-4333-8333-333333333333",
+      resume_from: "44444444-4444-4444-8444-444444444444",
+      stores_not_reached: 7,
+    });
   });
 });

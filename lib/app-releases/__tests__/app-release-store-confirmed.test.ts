@@ -10,6 +10,7 @@ vi.mock("@/lib/notifications/core/notification-event-repository", () => ({
 }));
 vi.mock("@/lib/notifications/notification-user-language", () => ({
   loadNotificationUserLanguage: vi.fn(async () => "ko"),
+  loadNotificationUserLanguages: vi.fn(async (_sb: unknown, ids: string[]) => new Map(ids.map((id) => [id, "ko"]))),
 }));
 vi.mock("@/lib/notifications/inbox-read-bridge", () => ({
   patchInboxNotificationIdsRead: vi.fn(async () => ({ ok: true, updated: 0 })),

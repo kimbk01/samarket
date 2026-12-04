@@ -10,6 +10,7 @@
  * - 원본과 파생본(`.hero.webp` 등)은 같은 기본 키로 묶는다 — 원본이 참조되면 파생본도 보존.
  * - 생성 후 24시간이 지나지 않았거나 생성 시각을 모르면 보존 (업로드 직후 저장 중인 폼 보호).
  */
+import { isEnvFlagOn } from "@/lib/env/env-flag";
 import { CANONICAL_DERIVATIVE_SUFFIX, STORE_PRODUCT_IMAGES_BUCKET } from "@/lib/media/canonical-image-contract";
 import { isStoreOwnedImageStoragePath } from "@/lib/stores/store-owned-image-urls";
 import { parseSupabasePublicObjectUrl } from "@/lib/media/canonical-image-path";
@@ -112,5 +113,5 @@ export function filterUnreferencedStoreImageUrls(
 
 /** 실삭제는 Owner 승인 후 env 로만 켠다 (D-5 — Storage 데이터 삭제). 기본 dry-run. */
 export function isStoreProductImagesOrphanGcDeleteEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED?.trim() === "1";
+  return isEnvFlagOn("STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED", env);
 }

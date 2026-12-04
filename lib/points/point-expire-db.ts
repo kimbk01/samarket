@@ -198,15 +198,35 @@ export interface ExpireSimulationResult {
   totalByUser: Record<string, { total: number; nickname: string }>;
 }
 
-async function loadLedgerEntriesForExpire(sb: SupabaseClient): Promise<PointLedgerEntry[]> {
-  const { data: rows, error } = await sb
+/** 정책 제외 유형 → PostgREST `not.in` 목록 (`("charge","admin_adjust")`) */
+function excludedEntryTypesFilter(policy: PointExpirePolicy): string | null {
+  const list = (policy.excludeEntryTypes as string[]).map((t) => String(t).trim()).filter(Boolean);
+  return list.length ? `(${list.map((t) => `"${t.replace(/"/g, "")}"`).join(",")})` : null;
+}
+
+/** DB 함수 `admin_run_point_expire` 와 같은 후보 창 상한 */
+const POINT_EXPIRE_CANDIDATE_LIMIT = 5000;
+
+/**
+ * 만료 후보 적립분 — 재감사 v2 §2-3: 제외 유형·기한 조건을 LIMIT **안쪽**에서 건다(DB 함수와 같은 창).
+ * 예전에는 오래된 5,000행을 먼저 자른 뒤 걸러, 제외 유형·기한 안 된 행이 5,000을 채우면 기한 지난 적립이 영원히 창 밖이었다.
+ */
+async function loadLedgerEntriesForExpire(
+  sb: SupabaseClient,
+  policy: PointExpirePolicy,
+  runTimeIso: string,
+  opts: { withNicknames: boolean }
+): Promise<PointLedgerEntry[]> {
+  let q = sb
     .from("point_ledger")
     .select(POINT_LEDGER_ROW_SELECT)
     .gt("amount", 0)
     .not("expires_at", "is", null)
     .is("expired_amount", null)
-    .order("created_at", { ascending: true })
-    .limit(5000);
+    .lte("expires_at", runTimeIso);
+  const excluded = excludedEntryTypesFilter(policy);
+  if (excluded) q = q.not("entry_type", "in", excluded);
+  const { data: rows, error } = await q.order("created_at", { ascending: true }).limit(POINT_EXPIRE_CANDIDATE_LIMIT);
   if (error) {
     if (isMissingPointsTable(error.message ?? "", "point_ledger")) return [];
     throw new Error(error.message);
@@ -214,7 +234,7 @@ async function loadLedgerEntriesForExpire(sb: SupabaseClient): Promise<PointLedg
   const list = rows ?? [];
   const userIds = [...new Set(list.map((r) => String((r as { user_id?: string }).user_id ?? "")))].filter(Boolean);
   const nickById: Record<string, string> = {};
-  if (userIds.length) {
+  if (opts.withNicknames && userIds.length) {
     const { data: profiles } = await sb.from("profiles").select("id, nickname").in("id", userIds);
     for (const p of profiles ?? []) {
       nickById[String(p.id)] = String((p as { nickname?: string }).nickname ?? "");
@@ -229,16 +249,40 @@ async function loadLedgerEntriesForExpire(sb: SupabaseClient): Promise<PointLedg
   });
 }
 
+/**
+ * 재감사 v2 §2-2 — 「만료일 없는 적립 수」: 정책 제외 유형이 아닌 양수·미만료 적립 중 `expires_at` 이 없는 행.
+ * 적립 함수(`apply_community_point_reward`·`credit_user_points`)가 활성 정책으로 만료일을 적립 시점에 고정하므로 0 이어야 한다.
+ * 0 이 아니면 만료일을 빼먹는 적립 경로가 새로 생긴 것 → 예약 작업이 실패로 기록한다. 못 세면 null.
+ */
+export async function countPointLedgerMissingExpiry(sb: SupabaseClient, policy: PointExpirePolicy): Promise<number | null> {
+  let q = sb
+    .from("point_ledger")
+    .select("id", { count: "exact", head: true })
+    .gt("amount", 0)
+    .is("expires_at", null)
+    .is("expired_amount", null);
+  const excluded = excludedEntryTypesFilter(policy);
+  if (excluded) q = q.not("entry_type", "in", excluded);
+  const { count, error } = await q;
+  if (error) return null;
+  return typeof count === "number" ? count : 0;
+}
+
 export async function simulatePointExpireDb(
   sb: SupabaseClient,
   asOfDate: string,
   /** 이미 읽은 활성 정책 — 주면 다시 읽지 않는다(예약 작업 호출 수 · 어드민 감사 8단계 재감사 2) */
-  knownPolicy?: PointExpirePolicy
+  knownPolicy?: PointExpirePolicy,
+  /** withNicknames:false — 회원 이름을 읽지 않는다(예약 작업은 수만 기록 · 호출 예산) */
+  opts: { withNicknames?: boolean } = {}
 ): Promise<ExpireSimulationResult | null> {
   const policy = knownPolicy ?? (await getActivePointExpirePolicyDb(sb));
   if (!policy) return null;
-  const entries = await loadLedgerEntriesForExpire(sb);
+  // DB 함수와 같은 기준 시각: 기준일 00:00 UTC (`new Date("YYYY-MM-DD")`)
   const runTime = new Date(asOfDate).getTime();
+  const entries = await loadLedgerEntriesForExpire(sb, policy, new Date(runTime).toISOString(), {
+    withNicknames: opts.withNicknames !== false,
+  });
   const items: ExpireSimulationItem[] = [];
   for (const e of entries) {
     if (!isEntryExpirable(e, policy)) continue;

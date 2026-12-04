@@ -46,6 +46,14 @@ export type StoreImagesOrphanGcStoreResult = {
 
 export type StoreImagesOrphanGcResult = {
   dry_run: boolean;
+  /** 어드민 재감사 v2 §2-9 — 마감(45초)에 걸려 매장 폴더를 다 돌지 못함 */
+  partial: boolean;
+  /** 이번 실행이 시작한 매장 폴더(이전 실행이 남긴 자리 · 없으면 처음부터 = null) */
+  started_from: string | null;
+  /** 다음 실행이 시작할 매장 폴더 — 끝까지 돌았으면 null(다음은 처음부터) */
+  resume_from: string | null;
+  /** 이번 실행에서 손대지 못한 매장 폴더 수 */
+  stores_not_reached: number;
   stores_scanned: number;
   stores_skipped: number;
   objects: number;
@@ -165,14 +173,58 @@ export async function loadStoreImageReferencedPathsForStores(
   return out;
 }
 
+export const STORE_IMAGES_ORPHAN_GC_AUDIT_ACTION = "store_images.orphan_gc";
+
+/**
+ * 어드민 재감사 v2 §2-9 — 마지막 실행 감사 기록의 이어 할 자리. 읽기 실패·기록 없음 = null(처음부터).
+ */
+export async function loadStoreImagesOrphanGcResumeFrom(sb: SupabaseClient<any>): Promise<string | null> {
+  const { data, error } = await sb
+    .from("audit_logs")
+    .select("after_json")
+    .eq("action", STORE_IMAGES_ORPHAN_GC_AUDIT_ACTION)
+    .order("created_at", { ascending: false })
+    .limit(1);
+  if (error) {
+    console.error("[store-images-orphan-gc] resume read failed", error.message);
+    return null;
+  }
+  const after = (data?.[0] as { after_json?: { resume_from?: unknown } } | undefined)?.after_json;
+  const v = after?.resume_from;
+  return typeof v === "string" && UUID_RE.test(v) ? v : null;
+}
+
+/** 어드민 재감사 v2 §2-9 — 예약 작업 maxDuration 60초 안에 감사 기록까지 남기도록 45초에서 끊는다 */
+export const STORE_IMAGES_ORPHAN_GC_DEADLINE_MS = 45_000;
+
+/**
+ * 이어 할 자리부터 폴더 목록을 돌린다(이름 순). 자리 폴더가 사라졌으면 그 이름 다음 폴더부터.
+ * 끊긴 자리부터 시작하고 끝에 닿으면 앞쪽(이번에 아직 안 본 폴더)으로 이어 한 바퀴만 돈다.
+ */
+export function rotateStoreFoldersFrom(folders: readonly string[], resumeFrom: string | null | undefined): string[] {
+  if (!resumeFrom) return [...folders];
+  const start = folders.findIndex((f) => f >= resumeFrom);
+  if (start <= 0) return [...folders];
+  return [...folders.slice(start), ...folders.slice(0, start)];
+}
+
 export async function runStoreProductImagesOrphanGc(input: {
   sb: SupabaseClient<any>;
   dryRun: boolean;
   nowMs?: number;
   sampleLimit?: number;
+  /** 이전 실행이 남긴 이어 할 매장 폴더(감사 `store_images.orphan_gc` after_json.resume_from) */
+  resumeFrom?: string | null;
+  /** 마감(ms) — 기본 45초 */
+  deadlineMs?: number;
+  /** 시험용 시계 */
+  clock?: () => number;
 }): Promise<{ ok: true; result: StoreImagesOrphanGcResult } | { ok: false; error: "storage_list_failed" }> {
   const { sb, dryRun } = input;
-  const nowMs = input.nowMs ?? Date.now();
+  const clock = input.clock ?? Date.now;
+  const startedAt = clock();
+  const deadlineAt = startedAt + (input.deadlineMs ?? STORE_IMAGES_ORPHAN_GC_DEADLINE_MS);
+  const nowMs = input.nowMs ?? startedAt;
   const sampleLimit = input.sampleLimit ?? 20;
 
   const folders: string[] = [];
@@ -191,8 +243,14 @@ export async function runStoreProductImagesOrphanGc(input: {
     if (rows.length < LIST_PAGE) break;
   }
 
+  folders.sort();
+  const order = rotateStoreFoldersFrom(folders, input.resumeFrom ?? null);
   const result: StoreImagesOrphanGcResult = {
     dry_run: dryRun,
+    partial: false,
+    started_from: order.length > 0 && input.resumeFrom ? order[0]! : null,
+    resume_from: null,
+    stores_not_reached: 0,
     stores_scanned: 0,
     stores_skipped: 0,
     objects: 0,
@@ -203,10 +261,17 @@ export async function runStoreProductImagesOrphanGc(input: {
   };
 
   let chunkRefs: Map<string, StoreRefs> | null = null;
-  for (let index = 0; index < folders.length; index++) {
-    const storeId = folders[index];
+  for (let index = 0; index < order.length; index++) {
+    const storeId = order[index]!;
+    // §2-9 — 매장 하나를 시작하기 전에 마감을 본다. 넘었으면 이 매장부터 다음 실행이 이어 한다.
+    if (clock() >= deadlineAt) {
+      result.partial = true;
+      result.resume_from = storeId;
+      result.stores_not_reached = order.length - index;
+      break;
+    }
     if (index % REF_STORE_CHUNK === 0) {
-      chunkRefs = await loadStoreImageReferencedPathsForStores(sb, folders.slice(index, index + REF_STORE_CHUNK));
+      chunkRefs = await loadStoreImageReferencedPathsForStores(sb, order.slice(index, index + REF_STORE_CHUNK));
     }
     const row: StoreImagesOrphanGcStoreResult = {
       store_id: storeId,

@@ -7,6 +7,8 @@ import { rejectCronIfSideEffectsBlocked } from "@/lib/security/cron-side-effect-
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+/** 어드민 재감사 v2 §5-7 — 알림 묶음 처리는 45초 마감(lib/app-releases/app-release-sync.ts)에서 멈추고 다음 실행이 이어 한다 */
+export const maxDuration = 60;
 
 /**
  * Android/iOS 출시 무음 감지 + 구버전 1회 알림 (Owner D-N1 · 6시간 1회).

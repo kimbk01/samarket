@@ -54,11 +54,11 @@ export const CALL_URL_TO_ENABLED_COLUMN: Record<string, string> = {
   call_end_sound_url: "call_end_enabled",
 };
 
+/**
+ * 어드민 재감사 v2 §2-12 — 오너 주문 이벤트(`delivery_order_*_owner`) → `store_delivery_alert_sound` 미러는 뺐다
+ * (쓰기만 하고 앱이 읽지 않음 · 설정 행은 마이그레이션 20271204205000 이 지움). 시험 `store-delivery-alert-sound-mirror-removed.test.ts`.
+ */
 export const EVENT_TO_ADMIN_SETTINGS_KEY: Record<string, string> = {
-  delivery_order_created_owner: "store_delivery_alert_sound",
-  delivery_order_cancelled_owner: "store_delivery_alert_sound",
-  delivery_order_delayed_owner: "store_delivery_alert_sound",
-  delivery_order_sold_out_owner: "store_delivery_alert_sound",
   delivery_order_match_chat: "order_match_chat_alert_sound",
 };
 

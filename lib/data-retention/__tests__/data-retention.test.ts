@@ -132,6 +132,10 @@ describe("보관 기간 SSOT (감사 §5-8 결정 7)", () => {
       notification_events: 180,
       admin_notifications: 90,
       audit_logs: 730,
+      // 재감사 v2 §2-7 · 결정 6
+      phone_otp_delivery_events: 90,
+      chat_event_logs: 90,
+      launch_intro_events: 180,
     });
   });
 
@@ -179,9 +183,10 @@ describe("보관 기간 SSOT (감사 §5-8 결정 7)", () => {
     expect(tables.some((t) => /call_logs/.test(t))).toBe(false);
   });
 
-  it("켜짐 설정은 정확히 '1' 일 때만", () => {
+  it("켜짐 설정은 공통 판정 isEnvFlagOn (trim 뒤 '1'·'true') — 재감사 v2 §2-8", () => {
     expect(isDataRetentionDeleteEnabled({} as NodeJS.ProcessEnv)).toBe(false);
-    expect(isDataRetentionDeleteEnabled({ DATA_RETENTION_DELETE_ENABLED: "true" } as never)).toBe(false);
+    expect(isDataRetentionDeleteEnabled({ DATA_RETENTION_DELETE_ENABLED: "0" } as never)).toBe(false);
+    expect(isDataRetentionDeleteEnabled({ DATA_RETENTION_DELETE_ENABLED: "true" } as never)).toBe(true);
     expect(isDataRetentionDeleteEnabled({ DATA_RETENTION_DELETE_ENABLED: " 1 " } as never)).toBe(true);
   });
 
@@ -284,13 +289,21 @@ describe("백업 기한 지남 알림 (R3·NS9)", () => {
   });
 
   /** rpc(목록) 1 · 감사 기록 조회(이미 보낸 키) · 감사 기록 쓰기를 세는 가짜 */
-  function backupSb(list: unknown[], alreadyNotified: string[] = [], listError = false) {
+  function backupSb(
+    list: unknown[],
+    alreadyNotified: string[] = [],
+    listError = false,
+    unregistered: { schema: string; table: string }[] = []
+  ) {
     const counts = { rpc: 0, auditSelect: 0, auditInsert: 0 };
+    const rpcNames: string[] = [];
     const inserted: Record<string, unknown>[] = [];
     let selectFilters: [string, unknown][] = [];
     const sb = {
-      rpc: async () => {
+      rpc: async (name: string) => {
         counts.rpc += 1;
+        rpcNames.push(name);
+        if (name === "admin_unregistered_backup_tables") return { data: unregistered, error: null };
         return listError ? { data: null, error: { message: "x" } } : { data: list, error: null };
       },
       from: (table: string) => {
@@ -307,7 +320,7 @@ describe("백업 기한 지남 알림 (R3·NS9)", () => {
         return b;
       },
     };
-    return { sb: sb as never, counts, inserted, filters: () => selectFilters };
+    return { sb: sb as never, counts, inserted, rpcNames, filters: () => selectFilters };
   }
 
   it("묶음 = 스키마+기한 · 이미 보낸 키는 받는 사람 확인 전에 한 번의 조회로 거름 · 보낸 키는 감사 기록에 남김", async () => {
@@ -323,8 +336,9 @@ describe("백업 기한 지남 알림 (R3·NS9)", () => {
     const notify = vi.fn(async () => ({ ok: true as const, created: 1, skippedRecipients: 0, pushed: 1 }));
     const out = await notifyOverdueBackups({ sb, nowMs: NOW, notify });
     expect(out).toMatchObject({ overdueGroups: 2, alreadyNotified: 1, notified: 1, error: null });
-    expect(counts).toEqual({ rpc: 1, auditSelect: 1, auditInsert: 1 });
-    expect(filters()).toContainEqual(["action", "data_retention.backup_overdue_notified"]);
+    expect(counts).toEqual({ rpc: 2, auditSelect: 1, auditInsert: 1 });
+    // 기한 지남·미등록 두 종류의 「이미 보냄」을 한 번의 조회로
+    expect(filters()).toContainEqual(["action", ["data_retention.backup_overdue_notified", "data_retention.backup_unregistered_notified"]]);
     expect(notify).toHaveBeenCalledTimes(1);
     const input = (notify.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
     expect(input).toMatchObject({
@@ -340,19 +354,54 @@ describe("백업 기한 지남 알림 (R3·NS9)", () => {
     });
   });
 
-  it("모두 이미 보냈으면 알림·쓰기 없음 (하루 호출 = 목록 1 + 조회 1)", async () => {
+  it("모두 이미 보냈으면 알림·쓰기 없음 (하루 호출 = 목록 1 + 미등록 대조 1 + 조회 1)", async () => {
     const { sb, counts } = backupSb([item("backup_a", "t", "2026-12-01")], ["data_backup_overdue:backup_a:2026-12-01"]);
     const notify = vi.fn();
     const out = await notifyOverdueBackups({ sb, nowMs: NOW, notify });
     expect(notify).not.toHaveBeenCalled();
-    expect(counts).toEqual({ rpc: 1, auditSelect: 1, auditInsert: 0 });
+    expect(counts).toEqual({ rpc: 2, auditSelect: 1, auditInsert: 0 });
     expect(out.notified).toBe(0);
   });
 
-  it("기한 지난 것이 없으면 감사 조회도 하지 않음 (목록 1번)", async () => {
+  it("기한 지난 것·미등록 백업이 없으면 감사 조회도 하지 않음 (목록 1 + 미등록 대조 1)", async () => {
     const { sb, counts } = backupSb([item("backup_new", "t", "2099-01-01")]);
     await notifyOverdueBackups({ sb, nowMs: NOW, notify: vi.fn() });
-    expect(counts).toEqual({ rpc: 1, auditSelect: 0, auditInsert: 0 });
+    expect(counts).toEqual({ rpc: 2, auditSelect: 0, auditInsert: 0 });
+  });
+
+  it("재감사 v2 §2-6: 받는 사람 0명(created 0)이면 실패로 기록 · 감사 기록 안 남김 → 다음 날 다시 시도", async () => {
+    const { sb, counts } = backupSb([item("backup_a", "t", "2026-12-01")]);
+    const notify = vi.fn(async () => ({ ok: true as const, created: 0, skippedRecipients: 0, pushed: 0 }));
+    const out = await notifyOverdueBackups({ sb, nowMs: NOW, notify });
+    expect(out).toMatchObject({ notified: 0, failed: 1, error: "notify_failed" });
+    expect(counts.auditInsert).toBe(0);
+  });
+
+  it("재감사 v2 §2-4: 실제 백업 표 ↔ 등록부 매일 대조 — 미등록 표는 알림 1건 + 표마다 감사 기록(다시 알리지 않음)", async () => {
+    const { sb, counts, inserted, rpcNames, filters } = backupSb([], ["data_backup_unregistered:backup_old.t0"], false, [
+      { schema: "dipick_audit_backup_20261202", table: "store_fee_policies_qa" },
+      { schema: "backup_old", table: "t0" },
+    ]);
+    const notify = vi.fn(async () => ({ ok: true as const, created: 2, skippedRecipients: 0, pushed: 2 }));
+    const out = await notifyOverdueBackups({ sb, nowMs: NOW, notify });
+    expect(rpcNames).toContain("admin_unregistered_backup_tables");
+    expect(out).toMatchObject({ unregistered: 2, unregisteredNotified: 1, error: null });
+    expect(notify).toHaveBeenCalledTimes(1);
+    const input = (notify.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
+    expect(input).toMatchObject({ kind: "data_backup_unregistered", superAdminOnly: true, linkUrl: "/admin/finance/archive" });
+    expect(String(input.body)).toContain("dipick_audit_backup_20261202.store_fee_policies_qa");
+    expect(String(input.body)).not.toContain("backup_old.t0");
+    expect(filters()).toContainEqual(["action", ["data_retention.backup_overdue_notified", "data_retention.backup_unregistered_notified"]]);
+    expect(inserted.map((r) => r.target_id)).toEqual(["data_backup_unregistered:dipick_audit_backup_20261202.store_fee_policies_qa"]);
+    expect(counts.auditSelect).toBe(1);
+  });
+
+  it("미등록 알림도 받는 사람 0명이면 감사 기록 없이 실패", async () => {
+    const { sb, counts } = backupSb([], [], false, [{ schema: "backup_x", table: "t" }]);
+    const notify = vi.fn(async () => ({ ok: true as const, created: 0, skippedRecipients: 0, pushed: 0 }));
+    const out = await notifyOverdueBackups({ sb, nowMs: NOW, notify });
+    expect(out).toMatchObject({ unregisteredNotified: 0, failed: 1, error: "notify_failed" });
+    expect(counts.auditInsert).toBe(0);
   });
 
   it("알림 실패면 감사 기록을 남기지 않아 다음 날 다시 시도", async () => {

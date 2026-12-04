@@ -6,6 +6,7 @@ import {
   isDataRetentionDeleteEnabled,
 } from "@/lib/data-retention/retention-policy";
 import { isStoreProductImagesOrphanGcDeleteEnabled } from "@/lib/stores/store-product-images-orphan-gc";
+import { isPointExpireCronEnabled } from "@/lib/points/point-expire-utils";
 import type { DataRetentionJobRun, DataRetentionScreenResponse } from "@/lib/data-retention/data-retention-screen";
 
 export const runtime = "nodejs";
@@ -54,7 +55,7 @@ export async function GET() {
       enabled: {
         cleanup: isDataRetentionDeleteEnabled(),
         orphanGc: isStoreProductImagesOrphanGcDeleteEnabled(),
-        pointExpire: process.env.POINT_EXPIRE_CRON_ENABLED?.trim() === "1",
+        pointExpire: isPointExpireCronEnabled(),
       },
       runs: { cleanup, orphanGc, pointExpire },
     };

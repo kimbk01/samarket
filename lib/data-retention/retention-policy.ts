@@ -13,6 +13,7 @@
  * - 작업 백업(`archive.data_backups`)은 여기서 지우지 않는다 — 기한 지남 알림 + 삭제 요청만(docs/data-backup-retention-ssot.md).
  */
 import type { MessageKey } from "@/lib/i18n/message-key";
+import { isEnvFlagOn } from "@/lib/env/env-flag";
 
 export const DATA_RETENTION_BATCH_LIMIT = 5000;
 
@@ -41,6 +42,10 @@ export const DATA_RETENTION_TARGETS: readonly DataRetentionTarget[] = [
   { key: "notification_events", table: "notification_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_notification_events" },
   { key: "admin_notifications", table: "admin_notifications", timeColumn: "archived_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_admin_notifications" },
   { key: "audit_logs", table: "audit_logs", timeColumn: "created_at", days: 730, mode: "archive_then_delete", labelKey: "admin_data_retention_target_audit_logs" },
+  /** 어드민 재감사 v2 §2-7 결정 6 (2026-12-04) — insert 만 하는 기록 표 */
+  { key: "phone_otp_delivery_events", table: "phone_otp_delivery_events", timeColumn: "created_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_phone_otp_events" },
+  { key: "chat_event_logs", table: "chat_event_logs", timeColumn: "created_at", days: 90, mode: "delete", labelKey: "admin_data_retention_target_chat_event_logs" },
+  { key: "launch_intro_events", table: "launch_intro_events", timeColumn: "created_at", days: 180, mode: "delete", labelKey: "admin_data_retention_target_launch_intro_events" },
 ];
 
 /** 자동 삭제하지 않는 표 (화면에 「삭제 안 함」으로 보인다) */
@@ -63,11 +68,43 @@ export const DATA_RETENTION_EXCLUDED_TABLES: readonly { table: string; reasonKey
   { table: "delivery_ad_impression_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
   { table: "delivery_ad_click_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
   { table: "feed_ad_events", reasonKey: "admin_data_retention_excluded_ad_raw" },
+  /** 어드민 재감사 v2 §2-7 — insert 만 하는 기록 표 분류 (2026-12-04 · 시험 retention-policy-coverage.test.ts) */
+  { table: "ad_sanction_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "admin_banner_change_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "admin_notification_campaign_audit_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "coupon_audit_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "delivery_ad_audit_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "delivery_launch_settings_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "exposure_policy_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "gift_admin_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "messenger_contacts_admin_settings_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "point_policy_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "store_composition_policy_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "store_fee_relief_logs", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "user_moderation_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "store_application_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "support_case_events", reasonKey: "admin_data_retention_excluded_admin_audit" },
+  { table: "point_action_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "point_expire_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "point_reward_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "gift_certificate_ownership_events", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "member_benefit_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "store_order_events", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "store_payment_events", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "post_trade_status_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "member_consent_events", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "reputation_logs", reasonKey: "admin_data_retention_excluded_business_record" },
+  { table: "ad_logs", reasonKey: "admin_data_retention_excluded_undecided" },
+  { table: "delivery_operation_alert_event_logs", reasonKey: "admin_data_retention_excluded_undecided" },
+  { table: "delivery_operation_recovery_logs", reasonKey: "admin_data_retention_excluded_undecided" },
+  { table: "moim_events", reasonKey: "admin_data_retention_excluded_undecided" },
+  { table: "notification_logs", reasonKey: "admin_data_retention_excluded_undecided" },
+  { table: "recommendation_alert_events", reasonKey: "admin_data_retention_excluded_undecided" },
 ];
 
-/** 실제 삭제·이동 켜짐 — 정확히 "1" 일 때만 (`STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED` 와 같은 방식) */
+/** 실제 삭제·이동 켜짐 — 공통 판정 `isEnvFlagOn` (trim 뒤 "1"·"true") */
 export function isDataRetentionDeleteEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.DATA_RETENTION_DELETE_ENABLED?.trim() === "1";
+  return isEnvFlagOn("DATA_RETENTION_DELETE_ENABLED", env);
 }
 
 const DAY_MS = 86_400_000;

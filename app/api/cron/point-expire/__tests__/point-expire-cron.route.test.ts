@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const getPolicy = vi.fn();
 const simulate = vi.fn();
 const runExpire = vi.fn();
+const countMissing = vi.fn();
 const audit = vi.fn(async (..._a: unknown[]) => undefined);
 const authorized = { v: true };
 
@@ -19,6 +20,7 @@ vi.mock("@/lib/points/point-expire-db", () => ({
   getActivePointExpirePolicyDb: (...a: unknown[]) => getPolicy(...a),
   simulatePointExpireDb: (...a: unknown[]) => simulate(...a),
   runPointExpireDb: (...a: unknown[]) => runExpire(...a),
+  countPointLedgerMissingExpiry: (...a: unknown[]) => countMissing(...a),
 }));
 vi.mock("@/lib/audit/append-audit-log", () => ({ appendAuditLog: (...a: unknown[]) => audit(...a) }));
 
@@ -40,6 +42,7 @@ beforeEach(() => {
     totalByUser: { u1: { total: 50, nickname: "" }, u2: { total: 5, nickname: "" } },
   });
   runExpire.mockReset().mockResolvedValue({ ok: true, executionIds: ["e1"], totalExpired: 55, skippedUsers: 0 });
+  countMissing.mockReset().mockResolvedValue(0);
   audit.mockClear();
 });
 afterEach(() => {
@@ -122,5 +125,43 @@ describe("point-expire cron", () => {
     expect((await GET(req())).status).toBe(500);
     expect(audit).toHaveBeenCalledTimes(1);
     err.mockRestore();
+  });
+
+  it("재감사 v2 §2-2: 감사 기록에 「만료일 없는 적립 수」 — 0 이면 정상", async () => {
+    process.env.POINT_EXPIRE_CRON_ENABLED = "1";
+    const res = await GET(req());
+    expect(res.status).toBe(200);
+    expect(countMissing).toHaveBeenCalledTimes(1);
+    const row = audit.mock.calls[0]![1] as { after_json: Record<string, unknown> };
+    expect(row.after_json).toMatchObject({ missing_expires_at: 0 });
+  });
+
+  it("재감사 v2 §2-2: 만료일 없는 적립이 있으면 실행은 하되 실패(500)로 기록", async () => {
+    process.env.POINT_EXPIRE_CRON_ENABLED = "1";
+    countMissing.mockResolvedValueOnce(3);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await GET(req());
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(res.status).toBe(500);
+    expect(runExpire).toHaveBeenCalledTimes(1);
+    expect(body).toMatchObject({ ok: false, missing_expires_at: 3, error: "missing_expires_at" });
+    const row = audit.mock.calls[0]![1] as { after_json: Record<string, unknown> };
+    expect(row.after_json).toMatchObject({ missing_expires_at: 3, error: "missing_expires_at" });
+    err.mockRestore();
+  });
+
+  it("재감사 v2 §2-2: 시험 실행에서도 만료일 없는 적립 수를 남기고, 못 세면 실패", async () => {
+    countMissing.mockResolvedValueOnce(null);
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await GET(req());
+    expect(res.status).toBe(500);
+    const row = audit.mock.calls[0]![1] as { after_json: Record<string, unknown> };
+    expect(row.after_json).toMatchObject({ dry_run: true, missing_expires_at: null, error: "missing_expires_at_count_failed" });
+    err.mockRestore();
+  });
+
+  it("시험 실행은 회원 이름을 읽지 않는다(호출 예산 — 감사 기록에는 수만 남김)", async () => {
+    await GET(req());
+    expect((simulate.mock.calls[0] as unknown[])[3]).toMatchObject({ withNicknames: false });
   });
 });

@@ -260,11 +260,18 @@ describe("PRD-16 orphan image plan", () => {
     expect(plan.skippedUnsafe).toBe(1);
   });
 
-  it("deletion stays off unless the Owner-approved env flag is exactly 1", () => {
+  // 어드민 재감사 v2 §2-8 — 켜기 판정은 공통 isEnvFlagOn(앞뒤 공백 무시 · "1"·"true")
+  it("deletion stays off unless the Owner-approved env flag is on (isEnvFlagOn)", () => {
     expect(isStoreProductImagesOrphanGcDeleteEnabled({} as NodeJS.ProcessEnv)).toBe(false);
     expect(
-      isStoreProductImagesOrphanGcDeleteEnabled({ STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED: "true" } as never)
+      isStoreProductImagesOrphanGcDeleteEnabled({ STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED: "0" } as never)
     ).toBe(false);
+    expect(
+      isStoreProductImagesOrphanGcDeleteEnabled({ STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED: "yes" } as never)
+    ).toBe(false);
+    expect(
+      isStoreProductImagesOrphanGcDeleteEnabled({ STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED: " 1 " } as never)
+    ).toBe(true);
     expect(
       isStoreProductImagesOrphanGcDeleteEnabled({ STORE_PRODUCT_IMAGES_ORPHAN_GC_DELETE_ENABLED: "1" } as never)
     ).toBe(true);
