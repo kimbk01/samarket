@@ -45,6 +45,10 @@ const FIT_RIBBON_RESERVE_PX = 48;
 const FIT_PANEL_OVERLAP_PX = 24 - 8;
 /** 안내 띠와 고객센터 FAB 사이 여백 */
 const FIT_FAB_GAP_PX = 6;
+/** 고객센터 FAB 높이(`SupportFab` h-11) */
+const FIT_FAB_HEIGHT_PX = 44;
+/** 하단 탭 위 FAB 여백(`MAIN_BOTTOM_NAV_FAB_BOTTOM_CLASS` 의 +10px) */
+const FIT_FAB_NAV_GAP_PX = 10;
 
 /**
  * 첫 화면 한 페이지 맞춤 — 배너 위치(처음 잰 값)부터 하단 탭 위까지 남은 높이에서 안내 판·안내 띠를 빼고 사진 높이를 정한다.
@@ -54,7 +58,13 @@ const FIT_FAB_GAP_PX = 6;
 function useFitViewportImageHeight(
   rootRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLDivElement | null>,
-  enabled: boolean
+  enabled: boolean,
+  /**
+   * 이 화면에 고객센터 FAB 가 켜지는가(`state.fabEnabled`). 켜지면 FAB 가 아직 붙지 않았어도 같은 자리를 뺀다 —
+   * 하단 탭 뼈대·화면 대기(FAB 등록 전)와 실제 화면(FAB 붙음)이 같은 사진 높이를 쓴다
+   * (실기 2026-12-05 04:54 PHT Samsung: 뼈대 사진이 FAB 자리만큼 컸다가 줄어듦).
+   */
+  reserveFab: boolean
 ): number | null {
   const [height, setHeight] = useState<number | null>(null);
   const topRef = useRef<number | null>(null);
@@ -71,7 +81,11 @@ function useFitViewportImageHeight(
       const nav = document.querySelector("[data-app-bottom-nav]");
       const navTop = nav ? nav.getBoundingClientRect().top : 0;
       const fab = document.querySelector("[data-support-fab]");
-      const fabTop = fab ? fab.getBoundingClientRect().top - FIT_FAB_GAP_PX : 0;
+      const fabTop = fab
+        ? fab.getBoundingClientRect().top - FIT_FAB_GAP_PX
+        : reserveFab && navTop > 0
+          ? navTop - FIT_FAB_NAV_GAP_PX - FIT_FAB_HEIGHT_PX - FIT_FAB_GAP_PX
+          : 0;
       const limits = [navTop, fabTop].filter((v) => v > 0);
       const bottom = limits.length ? Math.min(...limits) : window.innerHeight;
       const available = bottom - topRef.current - FIT_RIBBON_RESERVE_PX;
@@ -95,7 +109,7 @@ function useFitViewportImageHeight(
       mo?.disconnect();
       ro?.disconnect();
     };
-  }, [enabled, rootRef, panelRef]);
+  }, [enabled, reserveFab, rootRef, panelRef]);
   return height;
 }
 
@@ -212,7 +226,7 @@ export function DeliveryRecruitingHeroLayout({
   const rootRef = useRef<HTMLElement | null>(null);
   const wide = useWideLayout(rootRef);
   const panelRef = useRef<HTMLDivElement | null>(null);
-  const imageHeight = useFitViewportImageHeight(rootRef, panelRef, fitViewport && !wide);
+  const imageHeight = useFitViewportImageHeight(rootRef, panelRef, fitViewport && !wide, state.fabEnabled);
   const lang = locale ?? language;
   const texts = resolveDeliveryLaunchTexts(state.content, lang);
   const imageSrc = wide ? state.content.wideImageUrl || state.content.mobileImageUrl : state.content.mobileImageUrl;

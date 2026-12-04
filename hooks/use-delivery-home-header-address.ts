@@ -6,6 +6,7 @@ import { resolveDeliveryHomeHeaderStateFromSnapshot } from "@/lib/addresses/addr
 import type { DeliveryHomeHeaderAddressState } from "@/lib/addresses/delivery-home-header-address";
 import {
   fetchAddressDefaultsSnapshot,
+  peekAddressDefaultsSnapshotAnyAge,
   peekFreshAddressDefaultsSnapshot,
 } from "@/lib/addresses/fetch-address-defaults-client";
 import { useAddressDefaultsBootRetry } from "@/lib/addresses/use-address-defaults-boot-retry";
@@ -27,7 +28,12 @@ export function useDeliveryHomeHeaderAddress(): DeliveryHomeHeaderAddressView {
   const requestGenerationRef = useRef(0);
 
   const [state, setState] = useState<DeliveryHomeHeaderAddressState>(() => {
-    const snap = peekFreshAddressDefaultsSnapshot();
+    /**
+     * 유효 시간이 지난 스냅샷도 첫 그림에 쓴다(이번 실행에 받은 마지막 정상 값 · 로그아웃·계정 동기화·주소 변경 때 비워짐) —
+     * 받기는 아래 효과가 조용히 다시 한다. 예전에는 유효 시간이 지나면 「주소 확인 중…」 → 주소로 바뀌었다
+     * (실기 2026-12-05 04:54 PHT Samsung DIPICK 탭).
+     */
+    const snap = peekFreshAddressDefaultsSnapshot() ?? peekAddressDefaultsSnapshotAnyAge();
     if (snap) {
       const next = resolveDeliveryHomeHeaderStateFromSnapshot(snap);
       if (next.status === "ready" && next.line?.trim()) {

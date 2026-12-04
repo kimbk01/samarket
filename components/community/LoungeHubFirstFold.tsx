@@ -8,10 +8,12 @@ import { HUB_SKELETON_BLOCK as BLOCK } from "@/components/layout/hub-skeleton-pa
 import { MarketListPendingGrid } from "@/components/market/MarketListPendingGrid";
 import { moimCls } from "@/components/moim/moim-classes";
 import {
-  MoimListSkeleton,
+  MoimLocalListPlaceholder,
   MoimMineSectionPlaceholder,
   MoimMyContentRowPlaceholder,
+  useMoimLocalTitleFromShape,
 } from "@/components/moim/MoimListSkeleton";
+import { moimHomeShapeMemory } from "@/lib/moim/moim-home-shape-memory";
 import { useLoginCookieGuestHint } from "@/lib/auth/login-cookie-hint";
 import {
   MarketTopicRowHeaderPlaceholder,
@@ -165,6 +167,9 @@ export function MarketHubFirstFold({
  */
 export function MoimHubFirstFold() {
   const guest = useLoginCookieGuestHint();
+  /** 이 계정이 마지막으로 본 동네 모임 제목·목록 모양 — 없으면 막대·카드 3칸 (실기 2026-12-05 모임 목록 줄어듦·제목 바뀜) */
+  const localTitle = useMoimLocalTitleFromShape(moimHomeShapeMemory.useShape());
+  const { t } = useI18n();
   return (
     <div className={moimCls.page} data-moim-hub-first-fold={guest ? "guest" : "member"}>
       <div className={moimCls.column}>
@@ -176,16 +181,24 @@ export function MoimHubFirstFold() {
         )}
         <section>
           <div className={moimCls.sectionHead} aria-hidden>
-            <span className={`${moimCls.sectionTitle} relative`}>
-              <span className="invisible">00</span>
-              <span className={`absolute left-0 top-1/2 h-4 w-28 -translate-y-1/2 ${BLOCK}`} />
-            </span>
-            <span className={`${moimCls.sectionLink} relative`}>
-              <span className="invisible">00</span>
-              <span className={`absolute right-0 top-1/2 h-3 w-10 -translate-y-1/2 ${BLOCK}`} />
-            </span>
+            {localTitle ? (
+              <span className={moimCls.sectionTitle}>{localTitle}</span>
+            ) : (
+              <span className={`${moimCls.sectionTitle} relative`}>
+                <span className="invisible">00</span>
+                <span className={`absolute left-0 top-1/2 h-4 w-28 -translate-y-1/2 ${BLOCK}`} />
+              </span>
+            )}
+            {localTitle ? (
+              <span className={moimCls.sectionLink}>{t("moim_home_sort_recent")}</span>
+            ) : (
+              <span className={`${moimCls.sectionLink} relative`}>
+                <span className="invisible">00</span>
+                <span className={`absolute right-0 top-1/2 h-3 w-10 -translate-y-1/2 ${BLOCK}`} />
+              </span>
+            )}
           </div>
-          <MoimListSkeleton />
+          <MoimLocalListPlaceholder />
         </section>
       </div>
     </div>

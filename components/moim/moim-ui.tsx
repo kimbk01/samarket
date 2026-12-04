@@ -11,6 +11,7 @@ import { resolveLocalizedAdminLabel } from "@/lib/i18n/resolve-localized-admin-l
 import type { MoimBoardDto, MoimCategoryDto } from "@/lib/moim/moim-api-types";
 import type { MoimRole } from "@/lib/moim/moim-permission-contract";
 import { moimCls } from "@/components/moim/moim-classes";
+import { MoimEmptyStateFrame } from "@/components/moim/MoimListSkeleton";
 
 export { moimCls };
 
@@ -108,12 +109,7 @@ export function MoimErrorState({ messageKey, onRetry }: { messageKey?: MessageKe
 }
 
 export function MoimEmptyState({ children, action }: { children: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-      <p className="text-[14px] leading-relaxed text-sam-muted">{children}</p>
-      {action}
-    </div>
-  );
+  return <MoimEmptyStateFrame action={action}>{children}</MoimEmptyStateFrame>;
 }
 
 /** 화면 하나에 토스트 1개 */
