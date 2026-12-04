@@ -5,7 +5,12 @@
  *
  * - 셸이 열리면 소리 없이 상태만 본다. 브라우저가 소리를 막고 있으면 헤더 아래에 낮은 띠(한 줄)를 보인다 —
  *   문구 = 「브라우저가 소리를 막고 있어요」 계열(재감사: 헤더 끄기 표시 「알림음 꺼짐」과 겹치지 않게).
- *   브라우저는 새로고침할 때마다 첫 클릭 전까지 소리를 막으므로 새로고침마다 띠가 다시 보이는 것은 정상이다.
+ * - 한 번 허용한 브라우저 (Owner 2026-12-04 「허용했는데 새로고침하면 계속 뜬다」): 크롬은 새로고침마다 첫 입력 전까지 소리를
+ *   막는다(페이지가 영구 허용으로 바꿀 방법 없음). 그래서 띠 「소리 허용」을 누르거나 잠금이 실제로 풀리면(running)
+ *   `admin-sound-allowed-once` 에 기억하고, 기억이 있으면 띠 대신 헤더 스피커의 작은 「막힘」 점만 보인다(`AdminShellToolbar`).
+ *   띠는 ① 이 브라우저에서 한 번도 허용한 적이 없을 때 ② 잠긴 채 운영 알림이 와서 소리를 못 냈을 때(`admin-ops-sound-missed`)만.
+ *   ② 때는 탭 제목도 1초 간격으로 「새 알림 — 소리 막힘」과 원래 제목을 번갈아 보인다 — 잠금이 풀리거나 탭에 포커스가 오면 멈춘다.
+ *   localStorage 를 못 쓰면 기억이 없는 것으로 보고 예전처럼 띠를 보인다.
  * - 헤더 「알림음 끄기」로 끈 상태(`admin-alarm-muted`)면 띠를 보이지 않는다 — 꺼짐은 헤더가 이미 알려 준다(재감사).
  * - 화면 어디든 누르거나(pointerdown·touchend) 키를 누르면(keydown) 소리 없이 잠금을 푼다 — running 이 되면 띠가 사라진다.
  * - 띠 버튼 「소리 허용」= 브라우저 잠금 해제만(소리 없음 · 헤더 끄기 저장값은 건드리지 않음 · 재감사).
@@ -18,7 +23,14 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminActionButton } from "@/components/admin/ui/AdminActionButton";
 import { ADMIN_OPS_SOUND_EVENT_KEYS } from "@/lib/admin/admin-ops-sound-event-key";
-import { readAlarmMuted, subscribeAlarmMuted } from "@/lib/admin-ui-prefs";
+import {
+  readAlarmMuted,
+  readSoundAllowedOnce,
+  subscribeAlarmMuted,
+  subscribeSoundAllowedOnce,
+  writeSoundAllowedOnce,
+} from "@/lib/admin-ui-prefs";
+import { clearAdminOpsSoundMissed, subscribeAdminOpsSoundMissed } from "@/lib/admin/sound/admin-ops-sound-missed";
 import {
   reportAdminOpsSelfAudioReady,
   subscribeAdminOpsLeader,
@@ -41,11 +53,25 @@ export function AdminOpsSoundBanner() {
   const [isLeader, setIsLeader] = useState(true);
   const [leaderInfo, setLeaderInfo] = useState<AdminOpsLeaderInfo>({ audioReady: null });
   const [alarmMuted, setAlarmMuted] = useState(false);
+  /** 이 브라우저에서 한 번이라도 허용했는지 — 있으면 새로고침 뒤 띠 대신 헤더 점 */
+  const [allowedOnce, setAllowedOnce] = useState(readSoundAllowedOnce);
+  /** 잠긴 채 소리를 못 낸 운영 알림 건수 — 0 보다 크면 기억이 있어도 띠 + 탭 제목 깜빡임 */
+  const [missedCount, setMissedCount] = useState(0);
 
   /** 헤더 「알림음 끄기」 저장값 — 같은 탭·다른 탭 변경 모두 */
   useEffect(() => {
     setAlarmMuted(readAlarmMuted());
     return subscribeAlarmMuted(setAlarmMuted);
+  }, []);
+
+  useEffect(() => {
+    setAllowedOnce(readSoundAllowedOnce());
+    const offAllowed = subscribeSoundAllowedOnce(setAllowedOnce);
+    const offMissed = subscribeAdminOpsSoundMissed(setMissedCount);
+    return () => {
+      offMissed();
+      offAllowed();
+    };
   }, []);
 
   /** 담당 선출에 이 탭 소리 상태를 알린다 — 소리 막힌 담당 탭은 풀린 보이는 탭이 가져간다(재감사 2) */
@@ -81,18 +107,51 @@ export function AdminOpsSoundBanner() {
 
   useEffect(() => {
     if (status !== "ready") return;
+    /** 잠금이 실제로 풀림(running) = 허용 기억 · 놓친 알림 표시 끝 */
+    writeSoundAllowedOnce();
+    clearAdminOpsSoundMissed();
     setFailed(false);
     for (const key of ADMIN_OPS_SOUND_EVENT_KEYS) void prewarmAdminOpsSound(key);
   }, [status]);
 
+  /** 잠긴 채 알림을 놓쳤으면 탭 제목을 깜빡인다 — 잠금이 풀리면(놓침 0) 또는 탭에 포커스가 오면 멈춘다. */
+  const missedTabTitle = t("admin_sound_missed_tab_title");
+  const blinkTitle = missedCount > 0 && !alarmMuted && status !== "ready";
+  useEffect(() => {
+    if (!blinkTitle || typeof document === "undefined") return;
+    let original = document.title === missedTabTitle ? "" : document.title;
+    let showingMissed = true;
+    document.title = missedTabTitle;
+    const timer = window.setInterval(() => {
+      const current = document.title;
+      /** 깜빡이는 중 화면 이동으로 제목이 바뀌면 그 제목을 원래 제목으로 */
+      if (current !== missedTabTitle && current !== original) original = current;
+      showingMissed = !showingMissed;
+      document.title = showingMissed ? missedTabTitle : original;
+    }, 1_000);
+    let stopped = false;
+    const stop = () => {
+      if (stopped) return;
+      stopped = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", stop);
+      if (document.title === missedTabTitle) document.title = original;
+    };
+    window.addEventListener("focus", stop);
+    return stop;
+    // missedCount: 놓친 알림이 또 오면(포커스로 멈춘 뒤라도) 다시 깜빡인다
+  }, [blinkTitle, missedCount, missedTabTitle]);
+
   /**
    * 띠: 이 탭 소리가 막혔거나, 이 탭은 담당이 아닌데 담당 탭 소리가 막혀 있을 때.
    * (담당이 아닌 탭에서 누르면 이 탭이 풀리고 → 소리 막힌 담당을 가져와 이 탭이 울린다)
+   * 단, 이 브라우저에서 한 번 허용했으면 잠긴 채 알림을 놓쳤을 때만 — 평소엔 헤더 「막힘」 점만.
    * 헤더로 끈 상태면 보이지 않는다 — 꺼짐은 헤더가 알려 준다.
    */
   const leaderBlocked = !isLeader && leaderInfo.audioReady === false;
   if (alarmMuted) return null;
   if (status !== "blocked" && !leaderBlocked) return null;
+  if (allowedOnce && missedCount === 0) return null;
 
   return (
     <div
@@ -105,7 +164,8 @@ export function AdminOpsSoundBanner() {
         size="xs"
         variant="secondary"
         onClick={() => {
-          // 브라우저 잠금 해제만 (소리 없음 · 헤더 끄기 저장값 그대로)
+          // 브라우저 잠금 해제만 (소리 없음 · 헤더 끄기 저장값 그대로) · 누름 = 허용 기억
+          writeSoundAllowedOnce();
           void unlockAdminSound().then((ok) => setFailed(!ok));
         }}
       >

@@ -126,44 +126,53 @@ function playBuffer(c: AudioContext, buf: AudioBuffer, volume: number): void {
   src.start();
 }
 
-function playHtml(url: string, volume: number): void {
+/** 소리가 났으면 true, 브라우저가 막았으면 false */
+function playHtml(url: string, volume: number): Promise<boolean> {
   try {
     const a = new Audio(url);
     a.volume = Math.max(0, Math.min(1, volume));
-    void a.play().then(
-      () => setStatus("ready"),
+    return a.play().then(
+      () => {
+        setStatus("ready");
+        return true;
+      },
       (err: unknown) => {
         log({ stage: "html_play_failed", url, error: err instanceof Error ? err.message : String(err) });
         setStatus("blocked");
+        return false;
       }
     );
   } catch (err) {
     log({ stage: "html_play_throw", url, error: err instanceof Error ? err.message : String(err) });
     setStatus("blocked");
+    return Promise.resolve(false);
   }
 }
 
-function playOnce(url: string, volume: number): void {
+/** 소리가 났으면 true, 브라우저가 막았으면 false */
+function playOnce(url: string, volume: number): Promise<boolean> {
   const c = getCtx();
   const buf = buffers.get(url);
   if (c && c.state === "running" && buf) {
     try {
       playBuffer(c, buf, volume);
       setStatus("ready");
-      return;
+      return Promise.resolve(true);
     } catch (err) {
       log({ stage: "buffer_play_failed", url, error: err instanceof Error ? err.message : String(err) });
     }
   }
-  playHtml(url, volume);
+  const played = playHtml(url, volume);
   void decode(url);
+  return played;
 }
 
 /**
  * 관리자 운영 알림 1건 재생 (반복 1~5회). eventKey = 어드민 알림음 SSOT 키.
  * SSOT 를 아직 못 받았으면 최대 3초 기다리고(새 요청 없음), 그래도 없으면 재생하지 않는다(엉뚱한 기본음 금지).
+ * 첫 재생을 브라우저가 막으면 "blocked" — 판정(`ingestAdminOpsSound`)이 「잠긴 채 알림을 놓침」으로 셸 띠·탭 제목에 알린다.
  */
-export async function playAdminOpsSound(eventKey: string): Promise<"played" | "skipped"> {
+export async function playAdminOpsSound(eventKey: string): Promise<"played" | "skipped" | "blocked"> {
   if (typeof window === "undefined") return "skipped";
   if (isAdminAlarmMuted()) {
     log({ stage: "skip", eventKey, reason: "muted_by_admin" });
@@ -184,11 +193,11 @@ export async function playAdminOpsSound(eventKey: string): Promise<"played" | "s
   const url = resolved.webUrl;
   const repeats = Math.max(1, Math.min(5, resolved.repeatCount));
   log({ stage: "play", eventKey, url, volume: resolved.volume, repeats });
-  playOnce(url, resolved.volume);
+  const first = playOnce(url, resolved.volume);
   for (let i = 1; i < repeats; i++) {
-    window.setTimeout(() => playOnce(url, resolved.volume), i * REPEAT_GAP_MS);
+    window.setTimeout(() => void playOnce(url, resolved.volume), i * REPEAT_GAP_MS);
   }
-  return "played";
+  return (await first) ? "played" : "blocked";
 }
 
 /**

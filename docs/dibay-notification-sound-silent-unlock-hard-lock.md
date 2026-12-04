@@ -31,7 +31,7 @@
 | Alert playback | `notification-sound-engine.ts` (`[sound-event]`) |
 | Tab leader / session horizon | `NotificationSoundLeaderBootstrap` + `ensureNotificationSoundRuntimeStarted` |
 | Admin ops sound (2026-12-03 감사 SD1~SD14) | `lib/admin/sound/*` — 담당 탭 `admin-ops-sound-leader`(Web Locks · 회원 담당과 분리, `/admin` 에서는 회원 담당 줄에 서지 않음) · 판정 `admin-ops-sound-runtime` · 재생 `admin-sound-player` |
-| Admin silent unlock | `admin-sound-player.unlockAdminSound` — AudioContext.resume 만(소리 없음·알림 파일 없음). running 이 돼야 풀림. 알림 파일 디코드는 풀린 뒤 따로(`prewarmAdminOpsSound`), 막힘 띠 「소리 허용」 버튼도 잠금 해제만 — 시험 소리 없음 (`AdminOpsSoundBanner` · 2026-12-04 재감사) |
+| Admin silent unlock | `admin-sound-player.unlockAdminSound` — AudioContext.resume 만(소리 없음·알림 파일 없음). running 이 돼야 풀림. 알림 파일 디코드는 풀린 뒤 따로(`prewarmAdminOpsSound`), 막힘 띠 「소리 허용」 버튼도 잠금 해제만 — 시험 소리 없음 (`AdminOpsSoundBanner` · 2026-12-04 재감사). 한 번 허용한 브라우저(`admin-sound-allowed-once`)는 새로고침 뒤 띠 대신 헤더 스피커 「막힘」 점만, 띠는 처음 허용 전·잠긴 채 알림을 못 울렸을 때만(+탭 제목 깜빡임) — 잠금 해제 방식은 그대로 (2026-12-04) |
 
 ## Call graph (post-fix)
 

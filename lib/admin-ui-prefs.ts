@@ -86,6 +86,50 @@ export function subscribeAlarmMuted(listener: (muted: boolean) => void): () => v
   };
 }
 
+/**
+ * 이 브라우저에서 관리자가 알림음을 한 번이라도 허용했는지 (Owner 2026-12-04 「허용했는데 새로고침하면 계속 뜬다」).
+ * 크롬은 새로고침마다 첫 입력 전까지 소리를 막으므로(페이지가 영구 허용으로 바꿀 방법 없음) 이 기억이 있으면
+ * 막힘 띠 대신 헤더 스피커의 작은 「막힘」 점만 보인다 — 띠는 처음 허용 전·잠긴 채 알림을 못 울렸을 때만(`AdminOpsSoundBanner`).
+ * localStorage 를 못 쓰면 false — 예전처럼 띠를 보인다.
+ */
+export const ADMIN_SOUND_ALLOWED_ONCE_KEY = "admin-sound-allowed-once";
+const SOUND_ALLOWED_ONCE_CHANGED_EVENT = "admin-sound-allowed-once-changed";
+
+export function readSoundAllowedOnce(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return localStorage.getItem(ADMIN_SOUND_ALLOWED_ONCE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeSoundAllowedOnce(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (localStorage.getItem(ADMIN_SOUND_ALLOWED_ONCE_KEY) === "1") return;
+    localStorage.setItem(ADMIN_SOUND_ALLOWED_ONCE_KEY, "1");
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new Event(SOUND_ALLOWED_ONCE_CHANGED_EVENT));
+}
+
+/** 허용 기억 변경 구독 — 같은 탭(띠·헤더)·다른 탭(storage 이벤트) 모두 */
+export function subscribeSoundAllowedOnce(listener: (allowed: boolean) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === null || e.key === ADMIN_SOUND_ALLOWED_ONCE_KEY) listener(readSoundAllowedOnce());
+  };
+  const onLocal = () => listener(readSoundAllowedOnce());
+  window.addEventListener("storage", onStorage);
+  window.addEventListener(SOUND_ALLOWED_ONCE_CHANGED_EVENT, onLocal);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener(SOUND_ALLOWED_ONCE_CHANGED_EVENT, onLocal);
+  };
+}
+
 /** 사이드바 섹션 펼침 기억 (감사 UX-05) — 섹션 key 별 "1"/"0". 저장 실패해도 동작은 기본값으로 */
 export const ADMIN_SIDEBAR_GROUP_OPEN_KEY_PREFIX = "admin-sidebar-group-open:";
 

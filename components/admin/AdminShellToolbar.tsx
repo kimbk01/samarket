@@ -5,9 +5,12 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import {
   writeSidebarExpanded,
   readAlarmMuted,
+  readSoundAllowedOnce,
   subscribeAlarmMuted,
+  subscribeSoundAllowedOnce,
   writeAlarmMuted,
 } from "@/lib/admin-ui-prefs";
+import { subscribeAdminSoundStatus, type AdminSoundStatus } from "@/lib/admin/sound/admin-sound-player";
 
 function IconSidebarOpen() {
   return (
@@ -113,6 +116,23 @@ export function AdminShellToolbar({
     return subscribeAlarmMuted(setAlarmMuted);
   }, []);
 
+  /**
+   * 한 번 허용한 브라우저가 새로고침 뒤 아직 잠겨 있으면 띠 대신 스피커에 작은 「막힘」 점 + title 안내
+   * (Owner 2026-12-04 「허용했는데 새로고침하면 계속 뜬다」 · 띠 판정은 `AdminOpsSoundBanner`). 첫 클릭·키 입력으로 풀리면 사라진다.
+   */
+  const [soundStatus, setSoundStatus] = useState<AdminSoundStatus>("unknown");
+  const [soundAllowedOnce, setSoundAllowedOnce] = useState(false);
+  useEffect(() => {
+    setSoundAllowedOnce(readSoundAllowedOnce());
+    const offAllowed = subscribeSoundAllowedOnce(setSoundAllowedOnce);
+    const offStatus = subscribeAdminSoundStatus(setSoundStatus);
+    return () => {
+      offStatus();
+      offAllowed();
+    };
+  }, []);
+  const soundBlockedDot = !alarmMuted && soundAllowedOnce && soundStatus === "blocked";
+
   const toggleSidebar = () => {
     const next = !sidebarExpanded;
     onSidebarExpandedChange(next);
@@ -149,12 +169,25 @@ export function AdminShellToolbar({
         onClick={toggleAlarm}
         aria-pressed={alarmMuted}
         aria-label={alarmLabel}
-        className={alarmMuted ? iconBtnMutedClass : iconBtnClass}
-        title={alarmMuted ? t("admin_shell_alarm_muted_title") : alarmLabel}
+        className={`relative ${alarmMuted ? iconBtnMutedClass : iconBtnClass}`}
+        title={
+          alarmMuted
+            ? t("admin_shell_alarm_muted_title")
+            : soundBlockedDot
+              ? t("admin_sound_blocked_dot_title")
+              : alarmLabel
+        }
         data-admin-alarm-toggle="1"
         data-admin-alarm-muted={alarmMuted ? "1" : "0"}
       >
         {alarmMuted ? <IconSpeakerOff /> : <IconSpeakerOn />}
+        {soundBlockedDot ? (
+          <span
+            aria-hidden
+            data-admin-sound-blocked-dot="1"
+            className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-sam-warning"
+          />
+        ) : null}
       </button>
     </div>
   );
