@@ -73,7 +73,7 @@ import {
   mergeFavoriteMapWithServer,
   reconcileTradeRowsWithVisibility,
 } from "@/lib/trade/marketplace/trade-list-visibility-reconcile";
-import { DibaySpinner } from "@/components/ui/DibaySpinner";
+import { MarketListPendingGrid } from "@/components/layout/hub-skeleton-parts";
 import { TradeListLoadMoreFooter } from "@/components/trade/TradeListLoadMoreFooter";
 import {
   buildTradeLocationHref,
@@ -1241,7 +1241,7 @@ export function HomeProductList({
       <>
         {tradePullRefreshRegister}
         <div className={rootClass}>
-          <NonSkeletonLoadingState />
+          <MarketListPendingPlaceholder />
         </div>
       </>
     );
@@ -1467,13 +1467,15 @@ export function HomeProductList({
   );
 }
 
-function NonSkeletonLoadingState() {
+/**
+ * 목록 대기 — 하단 탭 뼈대(`BottomNavHubSkeleton` 마켓)와 **같은 사진 격자 부품**(정지 그림).
+ * 예전 흰 바탕 스피너는 「격자 뼈대 → 스피너 → 카드」로 한 번 더 바뀌어 깜박였다
+ * (실기 12-04 22:39 PHT · 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-3 · Owner 「승인, 구현」).
+ */
+function MarketListPendingPlaceholder() {
   return (
-    <div
-      className="flex min-h-[min(42vh,360px)] items-center justify-center bg-sam-app"
-      aria-busy="true"
-    >
-      <DibaySpinner size="lg" />
+    <div className="min-h-[min(42vh,360px)] bg-sam-app" aria-busy="true" data-market-list-pending="1">
+      <MarketListPendingGrid marker="list-pending" />
     </div>
   );
 }

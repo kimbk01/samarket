@@ -34,6 +34,7 @@ export type ArmMessengerRoomRoutePrefetchArgs = {
 
 /**
  * BN13-room-rsc — room route RSC + client chunk + snapshot prefetch (pointerdown·IO·hover 공용).
+ * IO(`intersection`)는 줄 서기 + 코드 조각 데우기까지만 — 아래 주석.
  */
 export function armMessengerRoomRoutePrefetch(args: ArmMessengerRoomRoutePrefetchArgs): void {
   const id = String(args.roomId ?? "").trim();
@@ -53,6 +54,13 @@ export function armMessengerRoomRoutePrefetch(args: ArmMessengerRoomRoutePrefetc
 
   const listLastMessageAt = args.listLastMessageAt ?? args.roomForPrime?.lastMessageAt ?? null;
   enqueueRoomPrefetch(id, args.priorityScore ?? 0, listLastMessageAt);
+  /**
+   * 화면에 들어온 줄(`intersection`)은 줄 서기(동시 2개·쉬는 시간)에만 넣는다 — 바로 받기·방 화면 미리받기를 하지 않는다.
+   * 예전: 보이는 줄마다 줄 서기와 별도로 바로 받아 동시 2개 상한이 지켜지지 않았고, 목록을 열 때마다 방 약 24개를 5초 안에 받았다
+   * (운영 기록 12-04 22:39·23:07 PHT · 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-5 · Owner 「승인, 구현」).
+   * 손가락이 닿은 방(누름·올림)은 사용자가 고른 방이라 지금처럼 바로 받는다.
+   */
+  if (args.source === "intersection") return;
   void prefetchCommunityMessengerRoomSnapshot(id, { listLastMessageAt });
   noteMessengerRoomRoutePrefetchArmed(href);
   void args.router.prefetch?.(href);

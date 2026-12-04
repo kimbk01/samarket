@@ -2,7 +2,10 @@
  * CONTRACT — `/stores` 홈 taxonomy 클라이언트 파싱.
  * DO NOT: browse mock·정적 seed 로 홈 첫 페인트 — admin API·TTL 캐시만.
  */
-import { peekStoresTaxonomyClientCache } from "@/lib/stores/store-delivery-api-client";
+import {
+  peekStoresTaxonomyClientCache,
+  peekStoresTaxonomyClientCacheAnyAge,
+} from "@/lib/stores/store-delivery-api-client";
 import type { StoreTaxonomyCategory, StoreTaxonomyTopic } from "@/lib/stores/store-taxonomy-types";
 import type { DeliveryMenuPublic } from "@/lib/stores/delivery-menus/delivery-menu-types";
 import { readDeliveryMenusFromTaxonomyJson } from "@/lib/stores/delivery-menus/delivery-menu-overlay";
@@ -51,6 +54,13 @@ export function resolveStoresHomeTaxonomyFromApi(
   const parsed = parseStoresHomeTaxonomyJson(json);
   if (!parsed) return fallback;
   return parsed;
+}
+
+/** 업종판 첫 그림 — 만료된 캐시도 쓴다(그린 뒤 새로 받아 바꿈). `StoresHomeQuickCategories` 는 아래 「새 값만」 유지 */
+export function readStoresHomeTaxonomyFromClientCacheAnyAge(language?: string): StoresHomeTaxonomyState | null {
+  const hit = peekStoresTaxonomyClientCacheAnyAge(language);
+  if (!hit || hit.status !== 200) return null;
+  return parseStoresHomeTaxonomyJson(hit.json);
 }
 
 /** 마운트 직전 prewarm·TTL 캐시 — seed보다 최신 API 스냅샷 우선 */

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { DeliveryAdBanner } from "@/components/stores/advertising/DeliveryAdBanner";
+import { StoresHomeHeroPlaceholder } from "@/components/layout/hub-skeleton-parts";
 import { inventoryViewFromKey } from "@/lib/stores/advertising/delivery-ad-banner-contract";
 import { launchBannerByInventory } from "@/lib/stores/advertising/delivery-ad-launch-placement-product";
 import { markStoresHomePerf } from "@/lib/stores/stores-home-perf-marks";
@@ -13,6 +14,10 @@ import {
 } from "@/lib/stores/stores-home-banners-client";
 import type { HomeHeroBannerResolvedSlide } from "@/lib/stores/load-store-banner-ad-campaigns";
 import { useHubDataRevisitGate } from "@/lib/http/hub-data-freshness";
+import {
+  readStoredHeroBannerCount,
+  writeStoredHeroBannerCount,
+} from "@/lib/stores/stores-home-first-fold-memory";
 
 const HERO_POLICY = launchBannerByInventory("STORES_HOME_HERO");
 const AUTO_MS = HERO_POLICY?.autoSlideMs ?? 5000;
@@ -26,28 +31,7 @@ const HERO_BANNERS_API = "/api/stores/home-hero-banners" as const;
  */
 let lastKnownHeroBannerCount: number | null = null;
 
-/**
- * 재감사 R3 (B-4 마무리): 앱을 새로 켠 뒤 첫 방문에도 빈 상자가 깜빡이지 않게, 마지막으로 받은 배너 수를 기기에 남긴다
- * (기기별 편의값 — 없거나 읽기 실패면 지금처럼 자리를 잡는다). 서버 그림과 어긋나지 않게 마운트 직후(그리기 전)에 읽는다.
- */
-const HERO_COUNT_STORAGE_KEY = "samarket:stores-home-hero-count:v1";
-function readStoredHeroBannerCount(): number | null {
-  try {
-    const raw = window.localStorage.getItem(HERO_COUNT_STORAGE_KEY);
-    const n = raw == null ? NaN : Number(raw);
-    return Number.isInteger(n) && n >= 0 ? n : null;
-  } catch {
-    return null;
-  }
-}
-function writeStoredHeroBannerCount(n: number): void {
-  try {
-    window.localStorage.setItem(HERO_COUNT_STORAGE_KEY, String(n));
-  } catch {
-    /* 저장 못 하면 다음에도 자리를 잡는다 */
-  }
-}
-
+/** 재감사 R3 (B-4 마무리): 마지막으로 받은 배너 수를 기기에 남긴다 — 저장·읽기는 하단 탭 뼈대와 같은 `stores-home-first-fold-memory` */
 /**
  * CUT 5 + CUT E — HOME Hero uses DeliveryAdBanner (campaign→inventory→creative).
  * Empty = hide. Multi active → carousel (auto + loop + dots).
@@ -179,14 +163,8 @@ export function StoresHomeHeroBanner({ refreshKey = 0 }: { refreshKey?: number }
   }
 
   if (banners === null) {
-    return (
-      <div
-        className="relative min-h-[140px] max-h-[180px] overflow-hidden rounded-[var(--delivery-radius)]"
-        data-stores-perf="hero"
-        data-stores-home-hero="loading"
-        aria-hidden
-      />
-    );
+    /** 실제 배너와 같은 비율·최대 폭의 정지 자리 — 예전 140px 빈 상자는 태블릿(약 315px 배너)에서 도착하며 아래를 밀었다 (설계 2-1) */
+    return <StoresHomeHeroPlaceholder />;
   }
 
   if (!slide) {

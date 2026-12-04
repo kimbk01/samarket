@@ -16,7 +16,7 @@ import type { PostWithMeta } from "@/lib/posts/schema";
 import { getAppSettings } from "@/lib/app-settings";
 import { DEFAULT_APP_SETTINGS } from "@/lib/admin-settings/admin-settings-utils";
 import { useClientMemberId } from "@/hooks/use-client-membership-state";
-import { postAuthorUserId } from "@/lib/chats/resolve-author-nickname";
+import { postAuthorUserId } from "@/lib/chats/post-author-user-id";
 import { PostFavoriteButton } from "@/components/favorites/PostFavoriteButton";
 import {
   PostListMenuBottomSheet,

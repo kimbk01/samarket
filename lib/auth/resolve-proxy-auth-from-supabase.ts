@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { shouldClearProfileCacheOnGetUserFailure } from "@/lib/auth/supabase-get-user-cache-policy";
+import { withSharedSupabaseJwks } from "@/lib/auth/supabase-jwks-shared-cache";
 
 export type ProxyAuthResolveResult = {
   userId: string | null;
@@ -16,7 +17,7 @@ export async function resolveProxyAuthFromSupabase(
   supabase: SupabaseClient
 ): Promise<ProxyAuthResolveResult> {
   try {
-    const { data, error } = await supabase.auth.getClaims();
+    const { data, error } = await supabase.auth.getClaims(undefined, await withSharedSupabaseJwks());
     const sub =
       data?.claims && typeof data.claims === "object" && data.claims !== null && "sub" in data.claims
         ? String((data.claims as { sub?: unknown }).sub ?? "").trim()

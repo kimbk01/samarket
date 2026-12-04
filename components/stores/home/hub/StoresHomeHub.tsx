@@ -83,6 +83,7 @@ import {
   DeliveryRecruitingRibbon,
 } from "@/components/delivery/launch/DeliveryRecruitingSurface";
 import { useHtmlShellFlagsSync } from "@/lib/layout/use-html-shell-flags-sync";
+import { StoresHomeFeedCardsPlaceholder } from "@/components/layout/hub-skeleton-parts";
 
 /** CONTRACT: `StoresHomeQuickCategories` 는 피드 로딩과 분리·항상 마운트 — `verify:stores-home-hub-contract`. */
 export function StoresHomeHub({
@@ -502,7 +503,10 @@ export function StoresHomeHub({
     }
   );
 
-  /** SWR — 루트 탭에서는 첫 fetch 중에도 카드 스켈레톤으로 덮지 않음(탭 push 후 깜빡임 방지). */
+  /**
+   * 첫 fetch 중(목록 0개)에만 매장 카드 자리(정지 그림, 하단 탭 뼈대와 같은 부품)를 그린다 — 받은 목록이 있으면 덮지 않음(SWR).
+   * 예전 빈칸은 「뼈대 → 빈 화면 → 화면」 깜박임이었다 (설계 `app-resume-hub-flicker-design-2026-12-04` 2-1 · 계약 개정 2026-12-04).
+   */
   const showBlockingFeedSkeleton = loading && stores.length === 0;
   /** S-07·S-08 — 서버 단일 판정(`meta.viewer_gate`). 막힌 상태면 배너·선반 대신 로그인/주소 안내. */
   const viewerGate = readDeliveryViewerGate(meta) ?? predictedViewerGate;
@@ -612,7 +616,7 @@ export function StoresHomeHub({
         {blockedViewerGate ?
           null
         : showBlockingFeedSkeleton ?
-          <StoresHomeFeedPendingBlank />
+          <StoresHomeFeedCardsPlaceholder />
         : <>
             {eagerSlots.map((slot) => {
               if (slot === "slot6RestStores") {
@@ -687,15 +691,5 @@ function StoresHomeRecruitingDim({
         {children}
       </div>
     </div>
-  );
-}
-
-function StoresHomeFeedPendingBlank() {
-  return (
-    <div
-      className="min-h-[min(48vh,420px)]"
-      aria-busy="true"
-      data-stores-home-feed-pending-blank="true"
-    />
   );
 }
