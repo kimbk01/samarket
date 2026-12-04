@@ -183,9 +183,7 @@ describe("Preview + intake + destination", () => {
     const preview = read("components/stores/advertising/DeliveryAdPlacementPreview.tsx");
     expect(preview).toContain("DeliveryAdBanner");
     expect(preview).toContain("destinationHref");
-    const workspace = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(workspace).toContain("DeliveryAdCampaignPlacementPreviews");
-    expect(workspace).toContain('renderContext="admin_preview"');
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·허브 부품(AdminDeliveryAdDetailWorkspace·AdminDeliveryAdsControlPlane) 삭제 — 상세 부품 확인 삭제
     expect(read("app/admin/delivery-ads/[campaignId]/creative/page.tsx")).toContain(
       "AdminDeliveryAdBannerStudioView"
     );
@@ -255,16 +253,14 @@ describe("Boundary preservation", () => {
       "lib/stores/advertising/delivery-ad-commercial-admin-writer.ts"
     );
     expect(commercial).toContain("adminSetPlacementSellable");
-    const studio = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(studio).not.toContain("adminSetPlacementSellable");
-    expect(studio).not.toContain("price_amount_minor");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·허브 부품(AdminDeliveryAdDetailWorkspace·AdminDeliveryAdsControlPlane) 삭제 — 상세 부품 확인 삭제
   });
 
   it("T25 — CUT3 untouched", () => {
     const studioFiles = [
       "lib/stores/advertising/delivery-ad-banner-creative-readiness.ts",
       "lib/stores/advertising/admin-delivery-ad-writer.ts",
-      "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx",
+      // 어드민 감사 9단계 L4: AdminDeliveryAdDetailWorkspace 삭제
     ];
     for (const f of studioFiles) {
       const src = read(f);

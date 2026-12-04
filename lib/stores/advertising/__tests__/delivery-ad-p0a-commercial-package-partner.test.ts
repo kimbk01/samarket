@@ -39,8 +39,6 @@ const ownerSponsored = () =>
   );
 const ownerBanner = () =>
   readFileSync(join(root, "components/business/owner/ads/OwnerBannerCreateView.tsx"), "utf8");
-const adminHub = () =>
-  readFileSync(join(root, "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"), "utf8");
 const composition = () =>
   readFileSync(
     join(root, "lib/stores/composition/stores-composition-insertion-live.ts"),
@@ -343,7 +341,8 @@ describe("P0-A delivery ad commercial SSOT", () => {
   });
 
   it("P0-A UI hard lock — Owner/Admin ads views not importing commercial writers", () => {
-    const ui = ownerHub() + ownerSponsored() + ownerBanner() + adminHub();
+    // 어드민 감사 9단계 L4: 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 페이지가 없어 삭제
+    const ui = ownerHub() + ownerSponsored() + ownerBanner();
     /** P0-C may use delivery-ad-commercial-labels + /commercial API; quote writers remain server-only. */
     expect(ui).not.toContain("calculateDeliveryAdCommercialQuote");
     expect(ui).not.toContain("delivery-ad-commercial-catalog");

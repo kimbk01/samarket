@@ -35,10 +35,6 @@ const ownerDetail = () =>
 const r2Ops = () => read("lib/stores/advertising/owner-delivery-ad-r2-operations.ts");
 const queuePres = () =>
   read("lib/stores/advertising/delivery-ad-admin-action-queue-presentation.ts");
-const adminDetail = () =>
-  read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-const queuePanel = () =>
-  read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
 
 describe("R2 Owner↔Admin Operations UI wiring", () => {
   it("R2-T12 — message send does not mutate campaign lifecycle (source)", () => {
@@ -178,15 +174,10 @@ describe("R2 Owner↔Admin Operations UI wiring", () => {
   });
 
   it("Admin Action Queue uses presentation CTAs (not only 상세 보기)", () => {
-    expect(queuePanel()).toContain("mapAdminDeliveryAdActionQueuePresentation");
-    expect(queuePanel()).toContain("presentation.ctaLabelKey");
-    expect(queuePanel()).toContain("data-admin-delivery-ads-queue-cta");
+    // 어드민 감사 9단계 L4: 옛 처리 대기 패널·배달 광고 상세 부품은 쓰는 페이지가 없어 삭제 — 표시 규칙(SSOT)만 본다
     expect(queuePres()).toContain("admin_delivery_ads_aq_cta_review");
     expect(queuePres()).toContain("admin_delivery_ads_aq_cta_produce_banner");
     expect(queuePres()).toContain("admin_delivery_ads_aq_cta_re_review");
-    expect(adminDetail()).toContain("admin_delivery_ads_rd_current_status");
-    expect(adminDetail()).toContain("data-admin-decision-primary-ctas");
-    expect(adminDetail()).toContain("getAdminDeliveryAdRequiredDecisionPresentation");
   });
 
   it("queue buckets: SUBMITTED → 신규; resubmit soft signal → 수정 재제출; UNDER_REVIEW → 검수 대기", () => {

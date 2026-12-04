@@ -51,10 +51,7 @@ describe("CUT C Ads operation close", () => {
   });
 
   it("A3/A15 — Admin CTA consumes canonical presentation", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    const queue = read("components/admin/stores/AdminDeliveryAdActionQueuePanel.tsx");
-    expect(detail).toContain("getAdminDeliveryAdRequiredDecisionPresentation");
-    expect(queue).toContain("mapAdminDeliveryAdActionQueuePresentation");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·대기열·허브·재무 대기 부품 삭제 — 부품 파일 확인 삭제, 순수 함수 확인은 유지
     const rd = getAdminDeliveryAdRequiredDecisionPresentation("UNDER_REVIEW");
     expect(rd.decisionRequired).toBe(true);
     expect(rd.primaryReviewActions).toContain("approve");
@@ -99,8 +96,7 @@ describe("CUT C Ads operation close", () => {
   });
 
   it("A8/A9 — placement preview + CROSS_LINK config; SEARCH_TOP inventory link", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("DeliveryAdCampaignPlacementPreviews");
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·대기열·허브·재무 대기 부품 삭제 — 부품 파일 확인 삭제, 순수 함수 확인은 유지
     expect(deliveryAdPolicyScreenHref("STORES_HOME_FEED")).toBe("/admin/stores-home-shelves");
     expect(deliveryAdPolicyScreenHref("STORES_CATEGORY_FEED")).toBe(
       "/admin/stores-category-policy"
@@ -131,13 +127,8 @@ describe("CUT C Ads operation close", () => {
     ).toContain("business_cash_delivery_ad_spend");
   });
 
-  it("Finance context on Ads detail + bell boundary", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("data-admin-delivery-ads-finance-link");
-    expect(detail).toContain("data-admin-delivery-ads-cash-queue-link");
-    const hub = read("components/admin/stores/AdminDeliveryAdsControlPlane.tsx");
-    expect(hub).not.toMatch(/admin-bell[\s\S]{0,80}store_charges/);
-    // 어드민 감사 9단계 L4: 안 쓰던 재무 대기 부품(AdminFinanceOpsQueue) 삭제
+  it("bell boundary — 처리 대기 레지스트리는 매장 포인트 충전 요청을 센다", () => {
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세·대기열·허브·재무 대기 부품 삭제 — 부품 파일 확인 삭제, 순수 함수 확인은 유지
     expect(read("lib/admin/admin-action-queue.ts")).toContain("store_point_charge_requests");
   });
 });

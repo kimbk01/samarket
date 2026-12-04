@@ -174,7 +174,7 @@ describe("1. 복사 — 설계 v4 §5-1: 운영 광고 전 종류 = 광고 등�
   it("등록 화면들이 copyFrom 을 읽어 기존 읽기 API 로 원본을 채운다 (구조)", () => {
     const pairs: Array<[string, string]> = [
       ["components/admin/ads/AdminFeedAdCreatePage.tsx", "/api/admin/feed-ads/${encodeURIComponent(id)}"],
-      ["components/admin/stores/AdminDeliveryAdFirstPartyCreateView.tsx", "/api/admin/delivery-ads/${encodeURIComponent(id)}?product=banner"],
+      // 어드민 감사 9단계 L4: 안 쓰던 AdminDeliveryAdFirstPartyCreateView(옛 DIPICK 배너 만들기 부품) 삭제
       ["components/admin/banners/AdminBannerCreatePage.tsx", "/api/admin/banners/${encodeURIComponent(id)}"],
     ];
     for (const [f, url] of pairs) {

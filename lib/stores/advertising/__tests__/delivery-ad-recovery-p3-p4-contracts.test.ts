@@ -31,19 +31,14 @@ describe("Delivery Ads Recovery P3–P4 Admin/Customer contracts", () => {
     expect(nav).toContain("디바이 광고 만들기");
     expect(nav).not.toMatch(/className=.*underline/);
     expect(nav).toContain("focus-visible:ring");
+    // 어드민 감사 9단계 L4: 안 쓰던 허브·자리·상품 설정 부품 삭제 — 남은 화면만 본다
     for (const f of [
-      "components/admin/stores/AdminDeliveryAdsControlPlane.tsx",
       "components/admin/stores/AdminDeliveryAdPartnerMembershipsView.tsx",
-      "components/admin/stores/AdminDeliveryAdInventoryManagementView.tsx",
-      "components/admin/stores/AdminDeliveryAdCommercialSettingsView.tsx",
       "components/admin/stores/AdminDeliveryAdBannerStudioView.tsx",
     ]) {
       expect(read(f)).toContain("AdminDeliveryAdsSectionNav");
     }
-    // Ad application detail is an approval workspace — global config tabs stay off this screen.
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).not.toContain("AdminDeliveryAdsSectionNav");
-    expect(detail).toContain('data-admin-delivery-ads-detail-section="required-decision"');
+    // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace) 삭제 — 상세 확인 삭제
   });
 
   it("Partner page rejects ambiguous underline primary nav and uses selected filters", () => {
@@ -64,21 +59,11 @@ describe("Delivery Ads Recovery P3–P4 Admin/Customer contracts", () => {
     expect(studio).toContain("이미지 삭제");
   });
 
-  it("Admin campaign funding exposes canonical Cash authority without legacy wallet copy", () => {
-    const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-    expect(detail).toContain("data-admin-business-cash-credit");
-    expect(detail).toContain("data-admin-ast005-authority");
-    expect(detail).toContain("Ads payment = Cash");
-    expect(detail).not.toContain("data-admin-store-cash-authority");
-    expect(detail).not.toContain("Business Cash (AST-005)");
-    expect(detail).not.toMatch(/가짜 충전|\[충전\]/);
-  });
+  // 어드민 감사 9단계 L4: 안 쓰던 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace) 삭제 — 그 시험 삭제
 
-  it("SEARCH TOP maxBanners is 1 and Admin inventory surfaces it", () => {
+  it("SEARCH TOP maxBanners is 1", () => {
     expect(STORES_SEARCH_TOP_SLOT_POLICY.maxBanners).toBe(1);
-    const inv = read("components/admin/stores/AdminDeliveryAdInventoryManagementView.tsx");
-    expect(inv).toContain("data-admin-search-max");
-    expect(inv).toContain("STORES_SEARCH_TOP_SLOT_POLICY");
+    // 어드민 감사 9단계 L4: 안 쓰던 자리 관리 부품(AdminDeliveryAdInventoryManagementView) 삭제 — 화면 확인 삭제
   });
 
   it("HOME HERO customer carousel uses launch autoSlideMs + dots UI", () => {

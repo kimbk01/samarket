@@ -105,11 +105,7 @@ describe("D-15 「홍보」 허용 목록", () => {
     expect(ko.admin_trade_kpi_promo).toBe("상위노출 중");
   });
 
-  it("D-18 영어 잔여 없음", () => {
-    const ko = (MESSAGES as unknown as Record<string, Record<string, string>>).ko;
-    expect(ko.admin_delivery_ads_related_support_title).not.toMatch(/Support/);
-    expect(ko.admin_delivery_ads_related_support_note).not.toMatch(/Ads lifecycle/);
-  });
+  // 어드민 감사 9단계 L4: D-18 문구(admin_delivery_ads_related_support_*)를 쓰던 배달 광고 상세 부품 삭제 — 키도 정리돼 검사 대상 없음
 
   it.each([
     "components/admin/community/posts/community-post-admin-shared.ts",
@@ -125,7 +121,6 @@ describe("D-15 「홍보」 허용 목록", () => {
     "lib/admin/community-admin/community-admin-permissions.ts",
     "lib/admin-posts/trade-post-hard-delete-eligibility.ts",
     "app/admin/community/posts/AdminPostsPageContent.tsx",
-    "components/admin/stores/AdminDeliveryAdsControlPlane.tsx",
     "components/gift-certificate/BuyerGiftDetailView.tsx",
     "lib/gift-certificate/map-gift-purchase-error.ts",
   ])("%s — 「홍보」 0", (f) => {

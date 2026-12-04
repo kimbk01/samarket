@@ -493,12 +493,8 @@ describe("CUT 3-A status writer", () => {
       join(process.cwd(), "components/business/owner/ads/OwnerDeliveryAdDetailView.tsx"),
       "utf8"
     );
-    const adminDetail = readFileSync(
-      join(process.cwd(), "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx"),
-      "utf8"
-    );
+    // 어드민 감사 9단계 L4: 안 쓰던 AdminDeliveryAdDetailWorkspace 삭제 — 사장님 화면만 본다
     expect(ownerDetail).not.toMatch(/delivery_ad_operations_cases|updateDeliveryAdOperationsCaseStatus/);
-    expect(adminDetail).not.toMatch(/delivery_ad_operations_cases|updateDeliveryAdOperationsCaseStatus/);
     expect(existsSync(join(process.cwd(), "app/api/me/delivery-ads/operations"))).toBe(false);
   });
 });

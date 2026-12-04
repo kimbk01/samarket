@@ -16,11 +16,20 @@ const ok = (msg) => console.log(`OK: ${msg}`);
 const anchor = "lib/admin/admin-real-operation-cut-f-placement-map-hard-lock.ts";
 const doc = "docs/dibay-admin-real-operation-cut-f-placement-map-hard-lock.md";
 const model = "lib/admin/placement-map-read-model.ts";
-const panel = "components/admin/stores/AdminPlacementMapPanel.tsx";
-const inventory = "components/admin/stores/AdminDeliveryAdInventoryManagementView.tsx";
+const GONE = [
+  "components/admin/stores/AdminPlacementMapPanel.tsx",
+  "components/admin/stores/AdminDeliveryAdInventoryManagementView.tsx",
+  "components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx",
+  "components/admin/dashboard/AdminActionCenter.tsx",
+  "lib/admin/placement-map-execution-snapshot.ts",
+];
 
-for (const f of [anchor, doc, model, panel, inventory]) {
+for (const f of [anchor, doc, model]) {
   if (!existsSync(resolve(root, f))) fail(`missing ${f}`);
+}
+// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
+for (const f of GONE) {
+  if (existsSync(resolve(root, f))) fail(`${f} was deleted (9단계 L4) and must not return`);
 }
 
 const a = read(anchor);
@@ -52,45 +61,6 @@ if (m.includes("CREATE TABLE") || m.includes("from(\"placement_map")) {
   fail("forbidden placement map DB");
 }
 
-const inv = read(inventory);
-if (!inv.includes("AdminPlacementMapPanel")) {
-  fail("inventory must mount AdminPlacementMapPanel");
-}
-
-const p = read(panel);
-if (!p.includes('data-admin-placement-map="1"')) fail("panel marker missing");
-if (!p.includes("data-admin-placement-marker")) fail("placement markers missing");
-if (!p.includes("data-admin-placement-map-active")) {
-  fail("CUT I ACTIVE/eligibility panel marker missing");
-}
-if (!p.includes("buildPlacementMapExecutionSnapshot")) {
-  fail("ACTIVE panel must consume execution snapshot adapter");
-}
-if (p.includes("top: 120px") || p.includes("left: 20px")) {
-  fail("hardcoded marker coordinates forbidden");
-}
-
-const snap = "lib/admin/placement-map-execution-snapshot.ts";
-if (!existsSync(resolve(root, snap))) fail(`missing ${snap}`);
-const snapSrc = read(snap);
-if (!snapSrc.includes("evaluateStoreSponsoredCampaignGates")) {
-  fail("execution snapshot must reuse sponsored campaign gates");
-}
-if (snapSrc.includes("CREATE TABLE") || snapSrc.includes('from("placement_map')) {
-  fail("execution snapshot must not invent placement DB");
-}
-
-const detail = read("components/admin/stores/AdminDeliveryAdDetailWorkspace.tsx");
-if (!detail.includes("placementMapFocusHref")) {
-  fail("ads detail must deep-link placement map");
-}
-if (!detail.includes("campaignId")) {
-  fail("ads detail placement map link should pass campaignId for execution");
-}
-if (!detail.includes("admin_delivery_ads_view_app_placement")) {
-  fail("ads detail CTA key missing");
-}
-
 const home = read("components/admin/stores/AdminStoresHomeShelvesPage.tsx");
 if (!home.includes("data-admin-home-placement-map-link")) {
   fail("HOME config → map link missing");
@@ -99,11 +69,6 @@ if (!home.includes("data-admin-home-placement-map-link")) {
 const cat = read("components/admin/stores/AdminStoresCategoryPolicyPage.tsx");
 if (!cat.includes("data-admin-category-placement-map-link")) {
   fail("CATEGORY config → map link missing");
-}
-
-// 어드민 감사 9단계 L4 (2026-12-04): 아무 화면도 쓰지 않던 부품이라 삭제 — 다시 생기지 않게만 본다
-if (existsSync(resolve(root, "components/admin/dashboard/AdminActionCenter.tsx"))) {
-  fail("components/admin/dashboard/AdminActionCenter.tsx was deleted (9단계 L4) and must not return");
 }
 
 for (const shell of [

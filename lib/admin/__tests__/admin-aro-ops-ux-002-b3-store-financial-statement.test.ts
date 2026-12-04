@@ -33,10 +33,7 @@ describe("ARO-OPS-UX-002-B3 store financial statement", () => {
     const delivery = read("lib/admin/domain-dashboard/load-delivery-domain-dashboard.ts");
     expect(delivery).toContain("store_financial_statement");
 
-    const cash = read("components/admin/stores/AdminDeliveryAdCashChargeQueuePage.tsx");
-    // DEF: duplicate finance links collapsed into one 「매장 재무」 link.
-    expect(cash).toContain("/admin/finance?tab=store&store=");
-    expect(cash).not.toContain("view=statement");
+    // 어드민 감사 9단계 L4: 옛 캐시 충전 대기 화면 부품(AdminDeliveryAdCashChargeQueuePage)은 쓰는 페이지가 없어 삭제
   });
 
   it("period resolver keeps today/7d/30d semantics", () => {
