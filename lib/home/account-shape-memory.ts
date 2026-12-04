@@ -37,7 +37,7 @@ function storage(): Storage | null {
 }
 
 /** 로그인 쿠키가 없으면 늘 손님 — 손님 판정은 `useLoginCookieGuestHint` 와 같은 쿠키 기준 하나(재감사 1회차 LOW-2) */
-function currentAccount(): string {
+export function currentAccount(): string {
   try {
     if (typeof document === "undefined" || !hasLoginCookieInDocument(document.cookie)) return RESTORE_ACCOUNT_GUEST;
     return readLifecycleAccountKey() || RESTORE_ACCOUNT_GUEST;

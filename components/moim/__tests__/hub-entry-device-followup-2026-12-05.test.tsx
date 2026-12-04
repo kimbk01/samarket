@@ -45,6 +45,7 @@ vi.mock("@/components/moim/use-moim-local-list", () => ({
     allRegions: false,
     cityLabel: null,
     nextBefore: null,
+    loadedCategory: null,
     loadingMore: false,
     reload: () => {},
     loadMore: () => {},
@@ -92,6 +93,10 @@ import { useDeliveryHomeHeaderAddress } from "@/hooks/use-delivery-home-header-a
 const LOGIN_COOKIE = "sb-test-auth-token";
 function setLoginCookie(on: boolean) {
   document.cookie = on ? `${LOGIN_COOKIE}=x; path=/` : `${LOGIN_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+}
+/** 회원 계정 키(예전 저장 세션 경로 — `readLifecycleAccountKey`) */
+function setAccount(id: string) {
+  window.localStorage.setItem("sb-test-auth-token", JSON.stringify({ user: { id } }));
 }
 
 let host: HTMLDivElement;
@@ -161,6 +166,7 @@ describe("3. 모임 — 자리가 마지막으로 본 구역 모양(제목·빈 
   it("목록을 받으면 그 모양을 남긴다 → 다음 자리가 같은 모양 · 카드 1개면 대기 카드 1칸", async () => {
     setLoginCookie(true);
     membership = { status: "member", profile: { id: "u1" } };
+    setAccount("u1");
     localList = { status: "ready", cityLabel: "Taguig", items: [{ id: "m1" }] };
     await render(<MoimTabHome />);
     expect(moimHomeShapeMemory.read()).toEqual({ title: "city", city: "Taguig", lists: { "": { body: "cards", cards: 1 } } });
@@ -169,6 +175,31 @@ describe("3. 모임 — 자리가 마지막으로 본 구역 모양(제목·빈 
     await render(<MoimHubFirstFold />);
     expect(host.textContent).toContain("Groups in Taguig");
     expect(host.querySelectorAll("[data-moim-card-skeleton]").length).toBe(1);
+  });
+
+  it("카테고리를 바꾼 직후(아직 이전 카테고리 목록·준비됨)에는 새 카테고리 칸에 쓰지 않는다 — 재감사 중간 1건", async () => {
+    setLoginCookie(true);
+    membership = { status: "member", profile: { id: "u1" } };
+    setAccount("u1");
+    window.sessionStorage.setItem("moim_home_category_v1", "c1");
+    /** 지금 카테고리 = c1, 목록은 아직 「전체」(null) 것 */
+    localList = { status: "ready", cityLabel: "Taguig", items: [{ id: "m1" }, { id: "m2" }, { id: "m3" }], loadedCategory: null };
+    await render(<MoimTabHome />);
+    expect(moimHomeShapeMemory.read()?.lists["c1"]).toBeUndefined();
+    /** c1 목록이 오면 그때 쓴다 */
+    localList = { status: "ready", cityLabel: "Taguig", items: [], loadedCategory: "c1" };
+    await render(<MoimTabHome />);
+    expect(moimHomeShapeMemory.read()?.lists["c1"]).toEqual({ body: "empty", cards: 0 });
+  });
+
+  it("손님 칸(로그인 쿠키 없음)에는 도시 이름이 든 모양을 쓰지 않는다 · 전체 지역은 쓴다", async () => {
+    membership = { status: "guest" };
+    localList = { status: "ready", cityLabel: "Pasig City", items: [] };
+    await render(<MoimTabHome />);
+    expect(window.localStorage.getItem(MOIM_HOME_SHAPE_STORAGE_KEY)).toBeNull();
+    localList = { status: "ready", allRegions: true, cityLabel: null, items: [{ id: "m1" }] };
+    await render(<MoimTabHome />);
+    expect(moimHomeShapeMemory.read()?.title).toBe("all_regions");
   });
 
   it("기억이 없으면 예전 자리(제목 막대 + 카드 3칸)", async () => {
@@ -310,6 +341,7 @@ describe("라운지 메뉴 누름 — 셸 머리글이 본문과 같은 보관 �
     const src = readFileSync(path.join(process.cwd(), "components/layout/ConditionalAppShell.tsx"), "utf8");
     expect(src).toContain("useLoungeServiceShowingTarget(routePathname)");
     expect(src).toContain("!isHubScreenRetained(loungeShowingHub)");
+    expect(src).toContain("loungeShowingHub !== resolveHubRetentionId(routePathname)");
     expect(src).toContain("<BottomNavShowingRouteContexts target={shellShowing}>");
     expect(src).toContain("const pathname = bottomNavShowingHubPath ?? loungeShellShowing?.path ?? routePathname;");
   });

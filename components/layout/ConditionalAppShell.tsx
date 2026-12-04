@@ -228,7 +228,12 @@ export function ConditionalAppShell({
   const loungeShowing = useLoungeServiceShowingTarget(routePathname);
   const loungeShowingHub = loungeShowing ? resolveHubRetentionId(loungeShowing.path) : null;
   const loungeShellShowing =
-    !bottomNavShowingHubPath && loungeShowing && loungeShowingHub != null && !isHubScreenRetained(loungeShowingHub)
+    !bottomNavShowingHubPath &&
+    loungeShowing &&
+    loungeShowingHub != null &&
+    /** 지금 보이는 허브는 숨김 기록에 없다 — 같은 허브 안 경로 이동은 본문(보관됨)과 같게 머리글도 그대로 */
+    loungeShowingHub !== resolveHubRetentionId(routePathname) &&
+    !isHubScreenRetained(loungeShowingHub)
       ? loungeShowing
       : null;
   const shellShowing = bottomNavShowingHubPath ? bottomNavShowing : loungeShellShowing;

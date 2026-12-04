@@ -9,6 +9,8 @@ import {
   moimHomeShapeMemory,
   useMoimHomeRememberedCategory,
 } from "@/lib/moim/moim-home-shape-memory";
+import { currentAccount } from "@/lib/home/account-shape-memory";
+import { RESTORE_ACCOUNT_GUEST } from "@/lib/lifecycle/restore-envelope";
 import { requireAuthAction } from "@/lib/auth/require-auth-action";
 import { useMoimNotificationRead } from "@/lib/moim/use-moim-notification-read";
 import Link from "next/link";
@@ -90,11 +92,15 @@ export function MoimTabHome() {
   const rememberedTitle = useMoimLocalTitleFromShape(rememberedShape);
   const listReady = list.status === "ready";
   const emptyKeyForShape = moimLocalEmptyKey(categories);
+  const listCategoryMatches = list.loadedCategory !== undefined && (list.loadedCategory ?? null) === (category ?? null);
   useEffect(() => {
-    if (!listReady) return;
+    if (!listReady || !listCategoryMatches) return;
+    const title = list.allRegions ? "all_regions" : list.cityLabel ? "city" : "local";
+    /** 손님 칸(로그인 쿠키는 있으나 계정을 못 읽은 경우 포함)에는 도시 이름을 남기지 않는다 — 로그아웃 정리 뒤에도 손님 칸은 남는다 */
+    if (currentAccount() === RESTORE_ACCOUNT_GUEST && title !== "all_regions") return;
     moimHomeShapeMemory.write(
       mergeMoimHomeShape(moimHomeShapeMemory.read(), {
-        title: list.allRegions ? "all_regions" : list.cityLabel ? "city" : "local",
+        title,
         city: list.cityLabel,
         category,
         list: moimHomeListShapeFromResult({
@@ -105,7 +111,7 @@ export function MoimTabHome() {
         }),
       })
     );
-  }, [listReady, list.allRegions, list.cityLabel, list.hasAddress, list.areaStatus, list.items.length, category, emptyKeyForShape]);
+  }, [listReady, listCategoryMatches, list.allRegions, list.cityLabel, list.hasAddress, list.areaStatus, list.items.length, category, emptyKeyForShape]);
   const categoryTrackRef = useRef<HTMLDivElement | null>(null);
   /** 2단 탭 여백 — 정보교환 2단과 같은 규칙(최대 10px, 넘치면 밀어서 봄) */
   useFitSectionTabPadding(categoryTrackRef, [categories, language], { maxPadPx: 10, barInsetPx: 6 });
