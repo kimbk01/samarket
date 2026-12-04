@@ -71,7 +71,7 @@ describe("CUT F Placement Map", () => {
 
   it("P8/P9/P10 — focus href + deep-link wiring", () => {
     expect(placementMapFocusHref("STORES_HOME_HERO")).toBe(
-      `${PLACEMENT_MAP_ENTRY}?focus=STORES_HOME_HERO#placement-map`
+      `${PLACEMENT_MAP_ENTRY}&focus=STORES_HOME_HERO#placement-map`
     );
     // 어드민 감사 9단계 L4: 안 쓰던 광고 상세·위치 관리·위치 지도 부품 삭제 — 연결 문자열 확인은 뺌
   });

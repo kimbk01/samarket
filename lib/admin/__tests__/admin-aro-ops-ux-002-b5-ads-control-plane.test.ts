@@ -10,11 +10,12 @@ function read(rel: string) {
 }
 
 describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
-  it("read-model + API + UI exist without new ads SSOT/mutation", () => {
+  it("read-model exists (API·옛 UI 없음) without new ads SSOT/mutation", () => {
     expect(existsSync(resolve(process.cwd(), "lib/admin/ads-control-plane/load-ads-control-plane.ts"))).toBe(
       true
     );
-    expect(existsSync(resolve(process.cwd(), "app/api/admin/ads-control-plane/route.ts"))).toBe(true);
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 인 API 삭제 — 읽기 모델은 서버 페이지가 직접 쓴다
+    expect(existsSync(resolve(process.cwd(), "app/api/admin/ads-control-plane/route.ts"))).toBe(false);
     // 설계 ads-admin-ssot §6 (2026-11-07): 옛 관제 UI(import 0) 삭제 — 읽기 모델은 원장 화면이 쓴다
     expect(existsSync(resolve(process.cwd(), "components/admin/ads/AdminAdsExposureControlPlane.tsx"))).toBe(
       false
@@ -49,8 +50,9 @@ describe("ARO-OPS-UX-002-B5 ads / exposure control plane", () => {
     // 어드민 감사 9단계 L4: 옛 배달 광고 관제 부품(AdminDeliveryAdsControlPlane)은 쓰는 화면이 없어 삭제
     expect(existsSync(resolve(process.cwd(), "components/admin/stores/AdminDeliveryAdsControlPlane.tsx"))).toBe(false);
 
-    expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/delivery-ads");
-    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");
+    // 어드민 재감사 v2 §7 (2026-12-04): 런타임 링크는 이동 주소가 아니라 도착 화면을 쓴다
+    expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/advertising");
+    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/advertising/ads?domain=delivery");
     expect(existsSync(resolve(process.cwd(), "app/admin/ads-v2"))).toBe(false);
   });
 

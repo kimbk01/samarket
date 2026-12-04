@@ -41,7 +41,7 @@ const requiredAnchorSnippets = [
   'targetRelation: "CROSS_LINK_ONLY"',
   'type: "MEMBERSHIP_NOT_AD_PRODUCT"',
   "mergeIntoSupportCases: false",
-  "NO_NEW_WRITE_API_FILES",
+  "REMOVED_LEGACY_WRITE_API_FILES",
   "REDIRECT_ONLY_ADMIN_PAGES",
   "SCENARIO_A_R_ENTRY_LOCK",
   "FORBIDDEN_NEW_ADMIN_SHELL_ROUTES",
@@ -74,7 +74,8 @@ const redirectPages = [
 // 어드민 감사 9단계 L6 (2026-12-04): 문자열 그대로 넘기던 이동 화면은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json)
 const legacyRedirects = JSON.parse(read("config/admin-legacy-redirects.json"));
 for (const [source, destination] of [
-  ["/admin/store-banner-ads", "/admin/delivery-ads/manage"],
+  // 어드민 재감사 v2 §7 (2026-12-04): 2단 이동 없이 도착 화면으로 바로
+  ["/admin/store-banner-ads", "/admin/advertising/ads?domain=delivery"],
   ["/admin/platform-inquiries", "/admin/support/archive"],
   ["/admin/operations", "/admin"],
 ]) {
@@ -95,8 +96,8 @@ for (const [rel, needle] of redirectPages) {
   }
 }
 
-// NO_NEW_WRITE API files must keep 410 + legacy_writer_disabled (or explicit 410 on POST)
-const noWriteApis = [
+// 410 만 돌려주던 옛 쓰기 API 는 삭제 — 다시 생기면 실패 (어드민 재감사 v2 §7 · 2026-12-04)
+const removedWriteApis = [
   "app/api/admin/store-paid-ads/route.ts",
   "app/api/admin/store-banner-ads/route.ts",
   "app/api/admin/platform-inquiries/[id]/route.ts",
@@ -104,18 +105,8 @@ const noWriteApis = [
   "app/api/admin/store-point-charges/[id]/route.ts",
   "app/api/admin/delivery-ads/business-cash/route.ts",
 ];
-for (const rel of noWriteApis) {
-  const body = read(rel);
-  if (!body.includes("410")) fail(`${rel} must retain HTTP 410 on legacy write`);
-  if (
-    rel.includes("store-paid-ads") ||
-    rel.includes("store-banner-ads") ||
-    rel.includes("platform-inquiries")
-  ) {
-    if (!body.includes("legacy_writer_disabled") && !body.includes("status: 410")) {
-      fail(`${rel} must keep legacy_writer_disabled / 410`);
-    }
-  }
+for (const rel of removedWriteApis) {
+  if (existsSync(resolve(root, rel))) fail(`${rel} must stay removed (legacy write API)`);
 }
 
 // Canonical Delivery product / placement / CTA owners still present

@@ -3,7 +3,7 @@
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   COMMUNITY_POST_ENTITY_ACTION_POLICY,
@@ -12,10 +12,6 @@ import {
   TRADE_POST_ENTITY_ACTION_POLICY,
   terminologyDisplay,
 } from "@/lib/admin/management";
-import {
-  evaluateTradePostHardDeleteEligibility,
-  partitionTradePostsForHardDelete,
-} from "@/lib/admin-posts/trade-post-hard-delete-eligibility";
 import {
   buildAdminPrelaunchResetHref,
   DOMAIN_RESET_SCOPE_PRESETS,
@@ -36,38 +32,11 @@ describe("ARO-OPS-UX-002-B1R delete operation UX", () => {
     expect(route).not.toMatch(/status:\s*"hidden"/);
   });
 
-  it("R5–R6 Trade hard eligibility: sold blocked, active eligible", () => {
-    expect(evaluateTradePostHardDeleteEligibility({ id: "a", status: "sold" }).eligible).toBe(
-      false
-    );
-    expect(
-      evaluateTradePostHardDeleteEligibility({
-        id: "b",
-        status: "active",
-        soldBuyerId: "buyer",
-      }).eligible
-    ).toBe(false);
-    expect(
-      evaluateTradePostHardDeleteEligibility({ id: "c", status: "active" }).eligible
-    ).toBe(true);
-    const part = partitionTradePostsForHardDelete([
-      { id: "1", status: "sold" },
-      { id: "2", status: "hidden" },
-    ]);
-    expect(part.eligibleIds).toEqual(["2"]);
-    expect(part.blocked).toHaveLength(1);
-  });
-
-  it("R6 Trade policy exposes hard_delete + maps to bulk-delete API", () => {
-    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(true);
-    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(true);
-    expect(listVisibleBulkActions(TRADE_POST_ENTITY_ACTION_POLICY)).toContain("hard_delete");
-    const api = read("app/api/admin/posts/bulk-delete/route.ts");
-    expect(api).toContain("evaluateTradePostHardDeleteEligibility");
-    expect(api).not.toMatch(/permanent_delete_not_ready/);
-    // 거래 Admin 설계 v2 §F-1-4: 영구 삭제는 관리 화면에 노출하지 않음 — 최고 관리자·사유 필수 API 만.
-    expect(api).toContain("requireSuperAdmin");
-    expect(api).toContain("reason_required");
+  it("R5–R6 Trade 영구 삭제 없음 — 화면 없던 bulk-delete API 삭제 (재감사 v2 §7 · 2026-12-04)", () => {
+    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(false);
+    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(false);
+    expect(listVisibleBulkActions(TRADE_POST_ENTITY_ACTION_POLICY)).not.toContain("hard_delete");
+    expect(existsSync(join(root, "app/api/admin/posts/bulk-delete/route.ts"))).toBe(false);
   });
 
   it("R8–R10 Community hard CTA stronger than soft in BulkBar", () => {

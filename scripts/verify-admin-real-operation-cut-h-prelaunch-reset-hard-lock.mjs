@@ -19,12 +19,14 @@ const files = [
   "lib/admin/prelaunch-reset/planner.ts",
   "lib/admin/prelaunch-reset/execute.ts",
   "lib/admin/prelaunch-reset/environment.ts",
-  "app/api/admin/prelaunch-reset/dry-run/route.ts",
-  "app/api/admin/prelaunch-reset/execute/route.ts",
   "app/admin/prelaunch-reset/page.tsx",
 ];
 for (const f of files) {
   if (!existsSync(resolve(root, f))) fail(`missing ${f}`);
+}
+// 410 만 돌려주던 옛 API 2개는 삭제 (어드민 재감사 v2 §7 · 2026-12-04) — 다시 생기면 실패
+for (const f of ["app/api/admin/prelaunch-reset/dry-run/route.ts", "app/api/admin/prelaunch-reset/execute/route.ts"]) {
+  if (existsSync(resolve(root, f))) fail(`removed legacy API must stay deleted: ${f}`);
 }
 
 const a = read("lib/admin/admin-real-operation-cut-h-prelaunch-reset-hard-lock.ts");

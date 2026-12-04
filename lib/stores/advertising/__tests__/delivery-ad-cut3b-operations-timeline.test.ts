@@ -452,11 +452,6 @@ describe("CUT 3-B writer wiring (source)", () => {
       join(ROOT, "app/api/me/stores/[storeId]/delivery-ads/[campaignId]/actions/route.ts"),
       "utf8"
     );
-    const adminRoute = readFileSync(
-      join(ROOT, "app/api/admin/delivery-ads/[campaignId]/actions/route.ts"),
-      "utf8"
-    );
     expect(ownerRoute).not.toMatch(/notification|deeplink|fanOut|ensureDeliveryAdOperationsCase/);
-    expect(adminRoute).not.toMatch(/notification|deeplink|ensureDeliveryAdOperationsCase/);
   });
 });

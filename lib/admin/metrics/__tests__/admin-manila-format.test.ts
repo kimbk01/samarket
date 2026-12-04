@@ -45,7 +45,6 @@ describe("Admin Manila (PHT) formatters — 설계 v4 §6", () => {
 
 describe("V3-13 / V3-14 「오늘」 = 마닐라 자정 (서버 TZ 자정 금지)", () => {
   for (const rel of [
-    "lib/admin-dashboard/build-admin-dashboard-payload.ts",
     "app/api/admin/delivery-operation-alerts/route.ts",
   ]) {
     it(rel, () => {

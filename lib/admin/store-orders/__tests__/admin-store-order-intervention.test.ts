@@ -296,8 +296,6 @@ describe("D. every admin decision path goes through the service", () => {
     expect(intervene).toContain("runAdminStoreOrderIntervention");
     expect(intervene).toContain("expected_status_required");
     for (const p of [
-      "app/api/admin/store-orders/[orderId]/approve-refund/route.ts",
-      "app/api/admin/store-orders/[orderId]/cancel-request/route.ts",
       "app/api/admin/store-orders/[orderId]/route.ts",
     ]) {
       const src = read(p);

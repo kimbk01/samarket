@@ -15,7 +15,7 @@ function read(rel: string) {
 
 describe("Delivery Ads Recovery P3–P4 Admin/Customer contracts", () => {
   it("exposes inventory admin route", () => {
-    expect(DELIVERY_AD_ADMIN_ROUTES.inventory).toBe("/admin/delivery-ads/inventory");
+    expect(DELIVERY_AD_ADMIN_ROUTES.inventory).toBe("/admin/advertising/placements?domain=delivery");
     // 광고 설계 v4 7-19 (2026-12-01): 옛 DIPICK 자리 주소는 광고·배너 › 자리·순서로 넘긴다
     expect(read("app/admin/delivery-ads/inventory/page.tsx")).toContain(
       'adsConsoleLegacyRedirectHref("/admin/delivery-ads/inventory"'

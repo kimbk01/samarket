@@ -252,7 +252,7 @@ describe("R4 DIBAY first-party Banner", () => {
     expect(nav).toContain('data-admin-ads-nav-primary-create="1"');
     expect(nav).toContain('data-admin-delivery-ads-first-party-cta="1"');
     expect(nav).toContain("디바이 광고 만들기");
-    expect(DELIVERY_AD_ADMIN_ROUTES.firstPartyNew).toBe("/admin/delivery-ads/first-party/new");
+    expect(DELIVERY_AD_ADMIN_ROUTES.firstPartyNew).toBe("/admin/advertising/new?spot=dipick_home_hero");
   });
 
   it("R4-F7 — create workspace page uses DeliveryAdBanner preview", () => {

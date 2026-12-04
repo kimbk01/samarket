@@ -135,13 +135,9 @@ describe("CUT5 routes + UI contracts", () => {
     );
   });
 
-  it("admin APIs exist with approve|reject|revision_required|start_review", () => {
-    const actions = readRepo(
-      "app/api/admin/platform-popup-requests/[requestId]/actions/route.ts"
-    );
-    expect(actions).toContain("adminActOnPlatformPopupOwnerRequest");
-    expect(actions).toContain("activate");
-    expect(actions).toContain("schedule");
+  it("admin popup request actions run through the ads console (전용 actions API 는 호출처 0 이라 삭제 · 재감사 v2 §7)", () => {
+    expect(() => readRepo("app/api/admin/platform-popup-requests/[requestId]/actions/route.ts")).toThrow();
+    expect(readRepo("app/api/admin/advertising-workspace/action/route.ts")).toContain("adminActOnPlatformPopupOwnerRequest");
   });
 
   it("Owner UI uses DibayPopupAd embedded preview", () => {

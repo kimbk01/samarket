@@ -31,7 +31,6 @@ export const MOIM_ADMIN_DETAIL_TABS = [
   "sanctions",
   "events",
 ] as const;
-export type MoimAdminDetailTab = (typeof MOIM_ADMIN_DETAIL_TABS)[number];
 
 /** 상세 API `section` — 탭 + 댓글·프로필 변경 이력 */
 export const MOIM_ADMIN_DETAIL_SECTIONS = [...MOIM_ADMIN_DETAIL_TABS, "comments", "profile_history"] as const;
@@ -132,7 +131,6 @@ export const MOIM_ADMIN_BANNED_WORDS_MAX = 500;
 export const MOIM_ADMIN_BANNED_WORD_MAX_LEN = 40;
 /** 단어 목록 정책 키 (R4 §3) */
 export const MOIM_ADMIN_POLICY_WORD_KEYS = ["banned_words", "question_banned_words"] as const;
-export type MoimAdminPolicyWordKey = (typeof MOIM_ADMIN_POLICY_WORD_KEYS)[number];
 
 /** 금지 모임 유형·신고 사유 목록 (R4 §3 · SQL moim_admin_policies_save 와 같은 상한) */
 export const MOIM_ADMIN_PROHIBITED_TYPES_MAX = 20;
@@ -258,10 +256,6 @@ export type MoimAdminCategoryRow = {
 /** 직접 입력 주제 많이 쓰인 순 (정식 카테고리 추가 판단 자료) */
 export type MoimAdminTopicRankRow = { topic: string; moimCount: number };
 
-export function isMoimAdminListTab(v: unknown): v is MoimAdminListTab {
-  return typeof v === "string" && (MOIM_ADMIN_LIST_TABS as readonly string[]).includes(v);
-}
-
 export function pickEnum<T extends string>(list: readonly T[], v: unknown, fallback: T): T {
   return typeof v === "string" && (list as readonly string[]).includes(v) ? (v as T) : fallback;
 }
@@ -298,8 +292,6 @@ export function moimAdminHttpStatus(code: string): number {
   if (code === "moim_unknown") return 500;
   return 400;
 }
-
-export type MoimAdminMoimStatus = "active" | "closed" | "deleted";
 
 /**
  * R5 D §1-2: 모임 상태 → 어드민이 할 수 있는 조치 (SQL `moim__admin_assert_state` 와 1:1 · 최종 판정은 서버).

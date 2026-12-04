@@ -119,7 +119,6 @@ describe("D-15 「홍보」 허용 목록", () => {
     "components/admin/community/support/AdminCommunitySupportPage.tsx",
     "components/admin/community/members/AdminCommunityMemberDetailPage.tsx",
     "lib/admin/community-admin/community-admin-permissions.ts",
-    "lib/admin-posts/trade-post-hard-delete-eligibility.ts",
     "app/admin/community/posts/AdminPostsPageContent.tsx",
     "components/gift-certificate/BuyerGiftDetailView.tsx",
     "lib/gift-certificate/map-gift-purchase-error.ts",

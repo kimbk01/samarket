@@ -10,8 +10,6 @@ import { adminSafeErrorCode } from "@/lib/admin/admin-load-failure";
 const STORAGE_KEY = "samarket_app_settings_v1";
 
 let current: AppSettings = { ...DEFAULT_APP_SETTINGS };
-let changeLogs: SettingChangeLog[] = [];
-let hydratedFromServer = false;
 /**
  * 어드민 감사 5단계 SY3 — 관리자 화면이 마지막으로 읽은 저장 판(`GET /api/admin/app-settings` 의 `updatedAt`).
  * 저장 때 `expectedUpdatedAt` 으로 보내고, 서버는 다르면 409 `stale_updated_at` (다른 관리자·다른 화면이 먼저 저장).
@@ -76,28 +74,9 @@ export function getAppSettings(): AppSettings {
   return { ...current };
 }
 
-export function importAppSettingsBundle(settings: AppSettings, logs?: SettingChangeLog[]): void {
+/** 변경 기록(`logs`)은 받지만 읽는 곳이 없어 보관하지 않는다 (읽던 getSettingChangeLogs 는 호출처 0 이라 삭제 · 어드민 재감사 v2 §7) */
+export function importAppSettingsBundle(settings: AppSettings, _logs?: SettingChangeLog[]): void {
   applySettings({ ...DEFAULT_APP_SETTINGS, ...settings });
-  if (logs) changeLogs = [...logs];
-  hydratedFromServer = true;
-}
-
-export function setAppSettings(settings: Partial<AppSettings>): AppSettings {
-  current = { ...current, ...normalizeSettingsInput(settings), updatedAt: new Date().toISOString() };
-  saveToStorage(current);
-  return current;
-}
-
-export function updateSetting<K extends keyof AppSettings>(key: K, value: AppSettings[K]): void {
-  const nextValue =
-    key === "siteName"
-      ? (resolveAppDisplayName(String(value ?? "")) as AppSettings[K])
-      : value;
-  const oldVal = String(current[key] ?? "");
-  const newVal = String(nextValue);
-  if (oldVal === newVal) return;
-  current = { ...current, [key]: nextValue, updatedAt: new Date().toISOString() };
-  saveToStorage(current);
 }
 
 export function updateSettings(partial: Partial<AppSettings>): void {
@@ -108,20 +87,6 @@ export function updateSettings(partial: Partial<AppSettings>): void {
   current = { ...current, ...normalized, updatedAt: new Date().toISOString() };
   saveToStorage(current);
 }
-
-export function resetSettingsSection(keys: (keyof AppSettings)[]): AppSettings {
-  const partial: Partial<AppSettings> = {};
-  for (const key of keys) {
-    const defaultVal = DEFAULT_APP_SETTINGS[key];
-    if (defaultVal !== undefined) {
-      (partial as Record<string, AppSettings[keyof AppSettings] | undefined>)[key as string] = defaultVal;
-    }
-  }
-  updateSettings(partial);
-  return getAppSettings();
-}
-
-const PAGE_SIZE_DEFAULT = 30;
 
 export interface GetSettingChangeLogsOptions {
   page?: number;
@@ -136,25 +101,6 @@ export interface GetSettingChangeLogsResult {
   pageSize: number;
 }
 
-export function getSettingChangeLogs(
-  options: number | GetSettingChangeLogsOptions = PAGE_SIZE_DEFAULT
-): GetSettingChangeLogsResult | SettingChangeLog[] {
-  const opts: GetSettingChangeLogsOptions =
-    typeof options === "number" ? { page: 1, pageSize: options } : options;
-  const page = Math.max(1, opts.page ?? 1);
-  const pageSize = Math.max(1, opts.pageSize ?? PAGE_SIZE_DEFAULT);
-
-  const sorted = [...changeLogs].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
-  const total = sorted.length;
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const from = (page - 1) * pageSize;
-  const logs = sorted.slice(from, from + pageSize);
-
-  return { logs, total, totalPages, page, pageSize };
-}
-
 /** 공개 API에서 최신 설정 동기화 (앱 부트스트랩) */
 export async function hydrateAppSettingsFromPublicApi(): Promise<{ ok: boolean }> {
   if (typeof window === "undefined") return { ok: false };
@@ -163,7 +109,6 @@ export async function hydrateAppSettingsFromPublicApi(): Promise<{ ok: boolean }
     const j = (await res.json()) as { ok?: boolean; settings?: AppSettings };
     if (!res.ok || !j.ok || !j.settings) return { ok: false };
     applySettings({ ...DEFAULT_APP_SETTINGS, ...j.settings });
-    hydratedFromServer = true;
     return { ok: true };
   } catch {
     return { ok: false };
@@ -255,8 +200,4 @@ export async function resetAppSettingsSectionOnServer(
     }
   }
   return persistAppSettingsToServer(partial, { reason });
-}
-
-export function isAppSettingsHydratedFromServer(): boolean {
-  return hydratedFromServer;
 }

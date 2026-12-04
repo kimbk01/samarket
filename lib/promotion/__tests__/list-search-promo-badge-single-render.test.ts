@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -94,11 +94,8 @@ describe("CUT F seller promotion unification", () => {
     expect(route).toContain('adsConsoleLegacyRedirectHref("/admin/ad-applications"');
     expect(route).not.toContain('domain="trade"');
     expect(route).not.toContain('domain="community"');
-    const api = src("app/api/admin/trade-promotion-orders/[id]/route.ts");
-    // 거래 Admin 설계 v2 O-2 · §F-4: 거래 게이트 + 승인·반려·중지·재개·종료는 DB 함수(runTradePromotionAction)로.
-    expect(api).toContain("requireTradeAdmin");
-    expect(api).toContain("export async function GET");
-    expect(api).toContain("runTradePromotionAction");
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 인 거래 상위노출 주문 API 삭제 (조치는 공통 광고 콘솔 경로)
+    expect(existsSync(resolve(process.cwd(), "app/api/admin/trade-promotion-orders/[id]/route.ts"))).toBe(false);
   });
 
   it("does not drop CUT B sell-intent or CUT C search expansion on the home-posts path", () => {

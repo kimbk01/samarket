@@ -271,7 +271,6 @@ import { GET as businessGET } from "@/app/api/admin/business/ops-list/route";
 import { GET as pointsGET } from "@/app/api/admin/point-charges/route";
 import { chargeListApiUrl, parseChargeStatusFilter, parseChargeTab } from "@/components/admin/ads-console/charges/charges-model";
 import { resolveTradeReportPageScope, TRADE_REPORT_SCOPE_TARGET_TYPES } from "@/lib/admin/trade-admin/trade-report-scope";
-import { GET as financeGET } from "@/app/api/admin/finance-control-plane/route";
 import { GET as ledgerGET } from "@/app/api/admin/store-commission-ledger/route";
 import { GET as adsListGET } from "@/app/api/admin/ads-console/list/route";
 import { GET as ordersGET } from "@/app/api/admin/store-orders/ops/route";
@@ -582,14 +581,11 @@ describe("결제·정산 5", () => {
     cover("queue.user_charges");
   });
 
-  it("오늘 Cash 유입: loadFinanceTodaySummary — 재무 현황 API 와 같은 함수", async () => {
+  it("오늘 Cash 유입: loadFinanceTodaySummary 한 함수", async () => {
+    // 재감사 v2 §7 (2026-12-04): 비교 대상이던 `finance-control-plane` API 는 호출처가 없어 삭제
     const { sources } = setup();
     const map = await phase(() => sources.metrics("finance_today"));
     expect(financeToday.loadFinanceTodaySummary).toHaveBeenCalledTimes(1);
-    const res = await phase(() => financeGET());
-    expect(financeToday.loadFinanceTodaySummary).toHaveBeenCalledTimes(1);
-    const body = await json(res);
-    if (body?.ok) expect(body.plane.todaySummary.cashInMinor).toBe(map?.get("finance.cash_in_today")?.value);
     expect(map?.get("finance.cash_in_today")?.value).toBe(50_000);
     cover("finance.cash_in_today");
   });

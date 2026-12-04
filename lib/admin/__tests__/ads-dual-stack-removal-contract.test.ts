@@ -38,8 +38,9 @@ function legacyRedirectDestination(source: string): string | undefined {
 
 describe("ADS dual-stack removal — Delivery operator authority", () => {
   it("T1/T2: one Delivery ops management route (manage hub + detail writer)", () => {
-    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/delivery-ads/manage");
-    expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/delivery-ads");
+    // 어드민 재감사 v2 §7 (2026-12-04): 링크 상수는 이동 주소가 아니라 도착 화면
+    expect(DELIVERY_AD_ADMIN_ROUTES.hub).toBe("/admin/advertising/ads?domain=delivery");
+    expect(DELIVERY_AD_ADMIN_ROUTES.control).toBe("/admin/advertising");
     expect(existsSync(resolve(process.cwd(), "app/admin/delivery-ads/manage/page.tsx"))).toBe(true);
     // 어드민 감사 9단계 L4: 옛 배달 광고 상세 부품(AdminDeliveryAdDetailWorkspace)은 쓰는 페이지가 없어 삭제
   });
@@ -64,7 +65,7 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     const legacyInsertions = read("app/admin/store-insertions/page.tsx");
     expect(legacyInsertions).toContain("DELIVERY_AD_ADMIN_ROUTES.hub");
     expect(legacyRedirectDestination("/admin/store-banner-ads")).toBe(DELIVERY_AD_ADMIN_ROUTES.hub);
-    expect(DELIVERY_AD_LEGACY_ADMIN_ROUTES.canonical).toBe("/admin/delivery-ads/manage");
+    expect(DELIVERY_AD_LEGACY_ADMIN_ROUTES.canonical).toBe("/admin/advertising/ads?domain=delivery");
   });
 
   it("T5: deep-link builders preserve filters into hub", () => {
@@ -100,10 +101,14 @@ describe("ADS dual-stack removal — Delivery operator authority", () => {
     expect(existsSync(resolve(process.cwd(), "app/api/admin/delivery-ads/[campaignId]/route.ts"))).toBe(
       true
     );
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 0 인 actions route 삭제 — 조치는 광고 콘솔 공통 경로
     expect(existsSync(resolve(process.cwd(), "app/api/admin/delivery-ads/[campaignId]/actions/route.ts"))).toBe(
-      true
+      false
     );
-    expect(DELIVERY_AD_ADMIN_ROUTES.detail("abc")).toBe("/admin/delivery-ads/abc");
+    expect(DELIVERY_AD_ADMIN_ROUTES.detail("abc", "banner")).toBe("/admin/advertising/ads/delivery_banner/abc?edit=1");
+    expect(DELIVERY_AD_ADMIN_ROUTES.detail("abc", "store_sponsored")).toBe("/admin/advertising/ads/delivery_sponsored/abc?edit=1");
+    // 종류를 모르는 링크만 종류 판정 page
+    expect(DELIVERY_AD_ADMIN_ROUTES.detailByLookup("abc")).toBe("/admin/delivery-ads/abc");
   });
 
   it("T10: Feed / Popup / Promotion operator surfaces untouched by this cut", () => {

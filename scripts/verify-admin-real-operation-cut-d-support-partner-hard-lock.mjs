@@ -98,8 +98,10 @@ for (const shell of [
 }
 
 // Legacy write stays blocked
-const platformApi = read("app/api/admin/platform-inquiries/[id]/route.ts");
-if (!platformApi.includes("410")) fail("platform-inquiries write must stay 410");
+// 410 만 돌려주던 platform-inquiries/[id] 는 삭제 (어드민 재감사 v2 §7 · 2026-12-04) — 다시 생기면 실패
+if (existsSync(resolve(root, "app/api/admin/platform-inquiries/[id]/route.ts"))) {
+  fail("platform-inquiries write route must stay deleted");
+}
 
 // 어드민 감사 9단계 L6 (2026-12-04): 옛 문의 큐 주소 이동은 next.config 이동 표 한 곳 (config/admin-legacy-redirects.json)
 const legacyRedirects = JSON.parse(read("config/admin-legacy-redirects.json"));

@@ -234,19 +234,6 @@ export function permissionKeyAllowed(
   return adminPermissionKeyAllowed(permissions, key);
 }
 
-export async function actorHasPermission(
-  sb: SupabaseClient,
-  actorId: string,
-  actorRole: string | null | undefined,
-  key: AdminPermissionKey,
-  adminTier?: string | null
-): Promise<boolean> {
-  if (isSuperAdminRole(actorRole)) return true;
-  if (!isAdminStaffRole(actorRole)) return false;
-  const perms = await loadEffectiveStaffPermissions(sb, actorId, actorRole, adminTier ?? null);
-  return permissionKeyAllowed(perms, key);
-}
-
 export function adminTierToUiRole(tier: string | null | undefined, profileRole: string | null): AdminRole {
   if (isSuperAdminRole(profileRole)) return "master";
   const t = String(tier ?? "").trim().toLowerCase();

@@ -83,7 +83,7 @@ export function businessCcCashTransactionsHref(storeId: string): string {
 
 /** LNK-1 — 매장 광고: 통합 광고 화면을 store_id 로 필터. */
 export function businessCcAdvertisingHref(storeId: string): string {
-  return `/admin/advertising?store_id=${encodeURIComponent(storeId.trim())}`;
+  return `/admin/advertising/ads?advertiser=${encodeURIComponent(storeId.trim())}`;
 }
 
 /** LNK-2 — 매장 문의 목록 (store_id 필터). */
@@ -109,12 +109,12 @@ export function businessCcFinancialStatementHref(storeId: string): string {
 }
 
 export function businessCcCashChargesHref(): string {
-  return "/admin/delivery-ads/cash-charges";
+  return "/admin/advertising/charges?charge=cash";
 }
 
 /** 배달 광고 처리 대기열(재무 명세 등 기존 호출부 유지). 매장 허브는 `businessCcAdvertisingHref` 사용. */
 export function businessCcDeliveryAdsHref(storeId: string): string {
-  return `/admin/delivery-ads?view=actionable&storeId=${encodeURIComponent(storeId.trim())}`;
+  return `/admin/advertising/ads?advertiser=${encodeURIComponent(storeId.trim())}`;
 }
 
 export function businessCcPartnerHref(): string {

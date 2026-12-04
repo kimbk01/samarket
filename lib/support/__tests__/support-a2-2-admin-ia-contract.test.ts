@@ -59,9 +59,8 @@ describe("A2-2 admin support IA / badge SSOT", () => {
     expect(read("app/api/admin/member-notes/[threadId]/route.ts")).toContain(
       "legacy_writer_disabled"
     );
-    expect(read("app/api/admin/platform-inquiries/[id]/route.ts")).toContain(
-      "legacy_writer_disabled"
-    );
+    // 어드민 재감사 v2 §7 (2026-12-04): platform-inquiries/[id] 는 410 만 돌려주던 route 라 삭제
+    expect(() => read("app/api/admin/platform-inquiries/[id]/route.ts")).toThrow();
   });
 
   it("(구조 확인) action queue counts support_actionable not legacy Care/platform", () => {

@@ -19,7 +19,7 @@
   },
   {
     "source": "/admin/advertising/direct/popup",
-    "destination": "/admin/advertising/new/popup",
+    "destination": "/admin/advertising/new?spot=app_popup",
     "permanent": false,
     "why": "옛 팝업 등록 → 광고 등록 · 팝업"
   },
@@ -31,19 +31,19 @@
   },
   {
     "source": "/admin/banners/:id/edit",
-    "destination": "/admin/my/banners/:id/edit",
+    "destination": "/admin/advertising/ads/my_banner/:id?edit=1",
     "permanent": false,
     "why": "옛 배너 편집 → 광고 상세 수정(다음 화면이 원장 판정)"
   },
   {
     "source": "/admin/banners/:id",
-    "destination": "/admin/my/banners/:id/edit",
+    "destination": "/admin/advertising/ads/my_banner/:id?edit=1",
     "permanent": false,
     "why": "옛 배너 상세 → 광고 상세 수정"
   },
   {
     "source": "/admin/banners",
-    "destination": "/admin/my/banners",
+    "destination": "/admin/advertising/ads?group=my_banner",
     "permanent": false,
     "why": "옛 배너 목록 → 마이페이지 배너(다음 화면이 거름 변환)"
   },
@@ -103,7 +103,7 @@
   },
   {
     "source": "/admin/store-banner-ads",
-    "destination": "/admin/delivery-ads/manage",
+    "destination": "/admin/advertising/ads?domain=delivery",
     "permanent": false,
     "why": "CUT F 옛 배너 → 배달 광고(다음 화면이 거름 변환)"
   },
@@ -199,7 +199,7 @@
   },
   {
     "source": "/admin/post-ads",
-    "destination": "/admin/ad-applications?domain=trade",
+    "destination": "/admin/advertising/ads?group=promotion&domain=trade",
     "permanent": false,
     "why": "옛 게시글 광고 → 광고 신청(다음 화면이 거름 변환)"
   },

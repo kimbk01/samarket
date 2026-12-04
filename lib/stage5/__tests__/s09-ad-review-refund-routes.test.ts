@@ -44,9 +44,7 @@ vi.mock("@/lib/admin/audit/append-admin-route-audit", () => ({
   appendAdminRouteAudit: (...a: unknown[]) => appendAdminRouteAudit(...a),
 }));
 
-import { POST as adActionsPost } from "@/app/api/admin/delivery-ads/[campaignId]/actions/route";
 import { POST as partnerPost } from "@/app/api/admin/delivery-ads/partner/memberships/route";
-import { POST as popupActionsPost } from "@/app/api/admin/platform-popup-requests/[requestId]/actions/route";
 import { evaluateBannerHomeHeroExposure } from "@/lib/stores/advertising/banner-home-hero-exposure";
 
 const FORBIDDEN = () => ({
@@ -62,18 +60,6 @@ function jsonReq(url: string, body: unknown) {
   }) as never;
 }
 
-const adReject = (extra: Record<string, unknown> = {}) =>
-  adActionsPost(
-    jsonReq("https://x.test/api/admin/delivery-ads/c1/actions", {
-      action: "reject",
-      productKind: "store_sponsored",
-      expectedLifecycle: "UNDER_REVIEW",
-      expectedUpdatedAt: "2026-10-21T00:00:00Z",
-      reason: "creative policy",
-      ...extra,
-    }),
-    { params: Promise.resolve({ campaignId: "c1" }) }
-  );
 const partnerReject = () =>
   partnerPost(
     jsonReq("https://x.test/api/admin/delivery-ads/partner/memberships", {
@@ -82,25 +68,13 @@ const partnerReject = () =>
       reason: "spam",
     })
   );
-const popupReject = () =>
-  popupActionsPost(
-    jsonReq("https://x.test/api/admin/platform-popup-requests/r1/actions", { action: "reject", reason: "policy" }),
-    { params: Promise.resolve({ requestId: "r1" }) }
-  );
 
 beforeEach(() => {
   vi.clearAllMocks();
   requireAdminPermission.mockResolvedValue({ ok: true, actor: { userId: "admin-s09" }, sb: {} });
 });
 
-describe("S09 L1 — 반려(환불) 라우트 3종: business 권한키 필수 (ADS-08)", () => {
-  it("광고 actions reject: 권한 없음 → 403, writer(반려+환불 RPC) 미호출", async () => {
-    requireAdminPermission.mockResolvedValue(FORBIDDEN());
-    const res = await adReject();
-    expect(res.status).toBe(403);
-    expect(requireAdminPermission).toHaveBeenCalledWith("business");
-    expect(adminTransitionDeliveryAdCampaign).not.toHaveBeenCalled();
-  });
+describe("S09 L1 — 파트너 반려(환불) 라우트: business 권한키 필수 (ADS-08 · 재감사 v2 §7: 호출처 없던 광고 actions·팝업 신청 actions 라우트 삭제)", () => {
 
   it("파트너 reject: 권한 없음 → 403, 회비 환불 writer 미호출", async () => {
     requireAdminPermission.mockResolvedValue(FORBIDDEN());
@@ -109,42 +83,6 @@ describe("S09 L1 — 반려(환불) 라우트 3종: business 권한키 필수 (A
     expect(requireAdminPermission).toHaveBeenCalledWith("business");
     expect(adminRejectPartnerMembership).not.toHaveBeenCalled();
     expect(appendAdminRouteAudit).not.toHaveBeenCalled();
-  });
-
-  it("팝업 reject: 권한 없음 → 403, writer 미호출", async () => {
-    requireAdminPermission.mockResolvedValue(FORBIDDEN());
-    const res = await popupReject();
-    expect(res.status).toBe(403);
-    expect(adminActOnPlatformPopupOwnerRequest).not.toHaveBeenCalled();
-  });
-});
-
-describe("S09 L1 — 권한 있는 반려: 사유 전달 · 환불 실패는 실패로", () => {
-  it("광고 reject: business 권한 actor·사유가 writer 로 전달, 성공 200", async () => {
-    adminTransitionDeliveryAdCampaign.mockResolvedValue({ ok: true, campaignId: "c1", from: "UNDER_REVIEW", to: "REJECTED" });
-    const res = await adReject();
-    expect(res.status).toBe(200);
-    expect(adminTransitionDeliveryAdCampaign.mock.calls[0][1]).toMatchObject({
-      adminUserId: "admin-s09",
-      action: "reject",
-      reason: "creative policy",
-    });
-  });
-
-  it("광고 reject: 같은 TX 환불 실패(reject_refund_failed) → 2xx 아님 (상태 롤백을 성공으로 보고하지 않음)", async () => {
-    adminTransitionDeliveryAdCampaign.mockResolvedValue({ ok: false, error: "reject_refund_failed" });
-    const res = await adReject();
-    expect(res.status).toBeGreaterThanOrEqual(400);
-    expect(((await res.json()) as { ok?: boolean }).ok).toBe(false);
-  });
-
-  it("팝업 reject: 사유 없으면 400 reason_required, writer 미호출", async () => {
-    const res = await popupActionsPost(
-      jsonReq("https://x.test/api/admin/platform-popup-requests/r1/actions", { action: "reject" }),
-      { params: Promise.resolve({ requestId: "r1" }) }
-    );
-    expect(res.status).toBe(400);
-    expect(adminActOnPlatformPopupOwnerRequest).not.toHaveBeenCalled();
   });
 });
 

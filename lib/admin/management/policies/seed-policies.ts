@@ -3,22 +3,22 @@ import type { EntityActionPolicy } from "../entity-action-policy";
 /**
  * Trade listing (posts-management) policy adapter.
  * Soft moderation via confirmAndApplyBulkAdminPostStatus (ONE confirm for N).
- * Hard DB delete via POST /api/admin/posts/bulk-delete with row eligibility.
+ * 영구 삭제 없음 — 화면 없던 `POST /api/admin/posts/bulk-delete` 는 삭제했다 (어드민 재감사 v2 §7 · 2026-12-04).
  */
 export const TRADE_POST_ENTITY_ACTION_POLICY: EntityActionPolicy = {
   entityKind: "trade_post",
   canDelete: true,
-  deleteMode: "HARD_DELETE",
+  deleteMode: "SOFT_DELETE",
   canHide: true,
   canRestore: true,
   canSoftDelete: true,
   canChangeStatus: true,
-  allowedBulkActions: ["restore", "hide", "soft_delete", "hard_delete"],
-  hardDeleteAvailable: true,
+  allowedBulkActions: ["restore", "hide", "soft_delete"],
+  hardDeleteAvailable: false,
   softMutationOwner: "confirmAndApplyBulkAdminPostStatus→updatePostStatusAdmin(status=deleted)",
-  hardMutationOwner: "POST /api/admin/posts/bulk-delete (eligibility-gated)",
+  hardMutationOwner: null,
   softConfirmMode: "danger_confirm",
-  hardConfirmMode: "strong_danger_confirm",
+  hardConfirmMode: "blocked",
 };
 
 /**
@@ -70,7 +70,7 @@ export const ORDER_ENTITY_ACTION_POLICY: EntityActionPolicy = {
   allowedBulkActions: ["cancel"],
   hardDeleteAvailable: false,
   softMutationOwner: null,
-  /** B2: POST /api/admin/store-orders/bulk-delete returns 410 — finance/gift boundary. */
+  /** B2: 410 만 돌려주던 `POST /api/admin/store-orders/bulk-delete` 는 삭제 (재감사 v2 §7) — finance/gift boundary. */
   hardMutationOwner: null,
   softConfirmMode: "blocked",
   hardConfirmMode: "blocked",

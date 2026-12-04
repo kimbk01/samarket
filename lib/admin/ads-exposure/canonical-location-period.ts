@@ -210,28 +210,3 @@ function koPart(base: string, suffix: string, ko: boolean): string {
   void ko;
   return `${base} > ${suffix}`;
 }
-
-export function inferPlacementProductKind(domain: string, product: string): AdsPlacementProductKind {
-  const d = String(domain ?? "").toLowerCase();
-  const p = String(product ?? "").toLowerCase();
-  if (d.includes("community") && (d.includes("promote") || p.includes("promote") || p.includes("boost"))) {
-    return "community_boost";
-  }
-  if (d.includes("trade") && (d.includes("promote") || p.includes("promote") || p.includes("boost"))) {
-    return "trade_boost";
-  }
-  if (p.includes("sponsored") || p.includes("store_promote")) return "delivery_sponsored";
-  if (d === "popup" || p.includes("popup")) return "popup";
-  if (d === "feed" || (p.includes("feed") && p.includes("banner"))) return "feed_banner";
-  return "delivery_banner";
-}
-
-export function formatPlacementByMode(
-  mode: AdsPlacementMode,
-  input: Parameters<typeof formatActualPlacement>[0]
-): string {
-  if (mode === "requested") {
-    return formatRequestedPlacement(input);
-  }
-  return formatActualPlacement(input);
-}

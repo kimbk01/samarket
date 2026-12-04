@@ -22,7 +22,7 @@ export function myPageBannerLiveWindowFilters(nowIso: string): { startOr: string
 
 /**
  * MB-A03 (Owner 「설계안대로」 2026-11-04): 「지금 고객에게 보이는 마이 배너」 조건 1개 — 고객 조회(`loadMypageHomeBannersServer`·
- * `loadMypageCmsPack`)와 공통 광고 화면 숫자(`/api/admin/advertising/other-surfaces`)가 같이 쓴다.
+ * `loadMypageCmsPack`)가 쓴다 (옛 공통 광고 숫자 API 는 재감사 v2 §7 에서 삭제).
  * `is_active = true` + 시작 ≤ 지금 + 지금 < 종료(종료 순간 제외).
  */
 export function myPageBannerLiveQuerySpec(nowIso: string): {

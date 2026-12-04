@@ -4,7 +4,6 @@
  */
 
 import type { MessageKey } from "@/lib/i18n/messages";
-import type { AdminAdDeleteKind } from "@/lib/admin/access/admin-ads-authority";
 
 export type AdminAdDeleteMode = "hard" | "soft" | "end_and_soft";
 export type AdminAdRefundUnit = "point" | "business_cash" | "none";
@@ -17,15 +16,6 @@ export type AdminAdDeletePlan = {
   paidAmount: number;
   refundUnit: AdminAdRefundUnit;
   needsFault: boolean;
-};
-
-export type AdminAdDeletedRow = {
-  kind: AdminAdDeleteKind;
-  id: string;
-  title: string | null;
-  deletedAt: string | null;
-  deletedBy: string | null;
-  deleteReason: string | null;
 };
 
 /** 삭제 미리보기 요청의 사유 자리 값 — 미리보기는 쓰기·감사가 없다(DB 가 사유 2자를 먼저 검사하므로 채운다). */
@@ -127,9 +117,4 @@ export function adminAdDeleteErrorMessageKey(code: string | null | undefined): M
     default:
       return "admin_ad_delete_err_failed";
   }
-}
-
-/** 광고 종류 → 종류 이름 문구 키. */
-export function adminAdKindLabelKey(kind: AdminAdDeleteKind): MessageKey {
-  return `admin_ad_kind_${kind}` as MessageKey;
 }

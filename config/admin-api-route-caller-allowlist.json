@@ -1,0 +1,10 @@
+[
+  {
+    "route": "/api/admin/messenger-call-sounds",
+    "why": "통화 경로 — 통화 변경 규정(설계서·Owner 승인·단독 PR)으로 따로 정리한다 (어드민 재감사 v2 §9)"
+  },
+  {
+    "route": "/api/admin/messenger-call-sounds/upload",
+    "why": "통화 경로 — 통화 변경 규정(설계서·Owner 승인·단독 PR)으로 따로 정리한다 (어드민 재감사 v2 §9)"
+  }
+]

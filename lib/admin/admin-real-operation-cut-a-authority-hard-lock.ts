@@ -227,7 +227,8 @@ export const LEGACY_INQUIRY_STATE = {
   platformAdminInquiries: "READ_ONLY_ARCHIVE" as const,
   platformInquiriesRoute: "REDIRECT_ONLY" as const,
   platformInquiriesRedirectTo: "/admin/support/archive",
-  writeApiStatus: 410,
+  /** 옛 쓰기 API(`platform-inquiries/[id]` PATCH)는 삭제 (재감사 v2 §7) */
+  writeApi: "REMOVED" as const,
 } as const;
 
 export const OPS_THREAD_STATE = {
@@ -332,44 +333,44 @@ export const LEGACY_DEAD_SURFACE_LOCKS: readonly LegacySurfaceLock[] = [
   },
   {
     id: "/api/admin/store-paid-ads POST|PATCH",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/store-paid-ads/route.ts status 410",
+    evidence: "app/api/admin/store-paid-ads/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "/api/admin/delivery-ads",
   },
   {
     id: "/api/admin/store-banner-ads POST|PATCH",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/store-banner-ads/route.ts status 410",
+    evidence: "app/api/admin/store-banner-ads/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "/api/admin/delivery-ads",
   },
   {
     id: "/api/admin/platform-inquiries/[id] PATCH",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/platform-inquiries/[id]/route.ts status 410",
+    evidence: "app/api/admin/platform-inquiries/[id]/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "/admin/support",
   },
   {
     id: "/api/admin/store-points/[storeId]/adjust",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/store-points/[storeId]/adjust/route.ts status 410",
+    evidence: "app/api/admin/store-points/[storeId]/adjust/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "canonical Coin/Cash writers",
   },
   {
     id: "/api/admin/store-point-charges/[id]",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/store-point-charges/[id]/route.ts status 410",
+    evidence: "app/api/admin/store-point-charges/[id]/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "/admin/finance / business_cash_charge_requests",
   },
   {
     id: "/api/admin/delivery-ads/business-cash POST",
-    class: "NO_NEW_WRITE",
+    class: "DEAD",
     writeAllowed: false,
-    evidence: "app/api/admin/delivery-ads/business-cash/route.ts status 410",
+    evidence: "app/api/admin/delivery-ads/business-cash/route.ts removed (410-only route · admin reaudit v2 §7 · 2026-12-04)",
     target: "business_cash_charge_requests + AST-005 RPCs",
   },
   {
@@ -388,8 +389,11 @@ export const LEGACY_DEAD_SURFACE_LOCKS: readonly LegacySurfaceLock[] = [
   },
 ] as const;
 
-/** API route files that must keep mutating methods returning 410 / legacy_writer_disabled. */
-export const NO_NEW_WRITE_API_FILES = [
+/**
+ * 410 만 돌려주던 옛 쓰기 API — route 파일이 없어야 한다 (어드민 재감사 v2 §7 · 2026-12-04 삭제).
+ * 다시 만들면 잠금 검사가 실패한다.
+ */
+export const REMOVED_LEGACY_WRITE_API_FILES = [
   "app/api/admin/store-paid-ads/route.ts",
   "app/api/admin/store-banner-ads/route.ts",
   "app/api/admin/platform-inquiries/[id]/route.ts",
@@ -645,7 +649,7 @@ export function assertAdminRealOperationCutAAuthorityHardLock(): boolean {
     OPS_THREAD_STATE.mergeIntoSupportCases === false &&
     DELIVERY_AD_APPLICATION_ID_EQUALS_EXECUTION_ID === true &&
     SCENARIO_A_R_ENTRY_LOCK.length === 18 &&
-    NO_NEW_WRITE_API_FILES.length >= 6 &&
+    REMOVED_LEGACY_WRITE_API_FILES.length >= 6 &&
     REDIRECT_ONLY_ADMIN_PAGES.length >= 4
   );
 }

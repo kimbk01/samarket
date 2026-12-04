@@ -87,16 +87,9 @@ describe("CUT H Pre-launch Reset", () => {
     ).toEqual(["a"]);
   });
 
-  it("H1/H2/H18 — P0: legacy API routes retired (410, no planner/executor/DB access)", () => {
-    const dry = read("app/api/admin/prelaunch-reset/dry-run/route.ts");
-    const exec = read("app/api/admin/prelaunch-reset/execute/route.ts");
-    for (const src of [dry, exec]) {
-      expect(src).toContain("PRELAUNCH_RESET_LEGACY_API_GONE_STATUS");
-      expect(src).not.toContain("buildPrelaunchResetPlan");
-      expect(src).not.toContain("executePrelaunchReset");
-      expect(src).not.toContain("requireSuperAdmin");
-      expect(src).not.toContain("req.json");
-    }
+  it("H1/H2/H18 — P0: legacy API routes removed (410 만 돌려주던 route 삭제 · 재감사 v2 §7)", () => {
+    expect(() => read("app/api/admin/prelaunch-reset/dry-run/route.ts")).toThrow();
+    expect(() => read("app/api/admin/prelaunch-reset/execute/route.ts")).toThrow();
     const execLib = read("lib/admin/prelaunch-reset/execute.ts");
     expect(execLib).toContain("revalidatePrelaunchResetPlan");
     expect(execLib).toContain("confirmationMatches");

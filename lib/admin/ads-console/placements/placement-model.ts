@@ -536,17 +536,6 @@ function groupBy<T>(rows: readonly T[], keyOf: (r: T) => string): Map<string, T[
   return m;
 }
 
-/** 자리 지도 칸 — 자리 1곳의 「사용 / 최대」 글 (대상마다 나뉘면 대상 수와 대상 1곳 최대) */
-export function placementSpotUsage(view: PlacementSpotView, spot: PlacementSpot): {
-  used: number;
-  max: number | null;
-  perTarget: boolean;
-  targetCount: number;
-} {
-  const perTarget = spot.max.per === "target";
-  return { used: view.used, max: view.max, perTarget, targetCount: view.targets.length };
-}
-
 /**
  * 판매 표시(자리 판매 가능)는 켜졌는데 판매할 가격(켜진 기간 · 금액 있음)이 하나도 없는 자리 — 원장 위치 키 목록 (v4 결함 7-14).
  */

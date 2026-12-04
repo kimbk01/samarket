@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  adjustUserPoints,
   appendUserPointLedgerAudit,
   creditUserPoints,
   projectUserPointBalanceFromLedger,
@@ -155,36 +154,6 @@ describe("user-point-ledger ledger-only", () => {
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.code).toBe("insufficient_balance");
     expect(getCache()).toBe(100);
-  });
-
-  it("adjustUserPoints credits via ledger then project", async () => {
-    const { sb, getCache, getLedgerSum } = mockLedgerOnly({ ledgerSum: 10, cache: 10 });
-    const res = await adjustUserPoints(sb, {
-      userId: "u1",
-      delta: 5,
-      description: "bonus",
-      actorUserId: "admin1",
-      relatedId: "adjust:test:1",
-    });
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.balanceAfter).toBe(15);
-    expect(getLedgerSum()).toBe(15);
-    expect(getCache()).toBe(15);
-  });
-
-  it("adjustUserPoints debits via ledger then project", async () => {
-    const { sb, getCache, getLedgerSum } = mockLedgerOnly({ ledgerSum: 20, cache: 20 });
-    const res = await adjustUserPoints(sb, {
-      userId: "u1",
-      delta: -7,
-      description: "penalty",
-      actorUserId: "admin1",
-      relatedId: "adjust:test:2",
-    });
-    expect(res.ok).toBe(true);
-    if (res.ok) expect(res.balanceAfter).toBe(13);
-    expect(getLedgerSum()).toBe(13);
-    expect(getCache()).toBe(13);
   });
 
   it("reconcile repairs mismatched cache", async () => {

@@ -62,7 +62,7 @@ describe("Support POINT_PROMOTION_ORDER reference", () => {
 
     const link = resolveSupportReferenceAdminHref("POINT_PROMOTION_ORDER", COMMUNITY_ID);
     expect(link?.href).toBe(adsBoostOrderDeepLinkHref(COMMUNITY_ID));
-    expect(link?.href).toBe(`/admin/advertising/boosts?orderId=${COMMUNITY_ID}`);
+    expect(link?.href).toBe(`/admin/advertising/ads?group=promotion&orderId=${COMMUNITY_ID}`);
     expect(link?.href).not.toBe("/admin/advertising/boosts");
     expect(link?.mutationOwner).toBe("ADS");
   });
@@ -83,7 +83,7 @@ describe("Support POINT_PROMOTION_ORDER reference", () => {
     ).resolves.toEqual({ ok: true });
 
     const link = resolveSupportReferenceAdminHref("POINT_PROMOTION_ORDER", TRADE_ID);
-    expect(link?.href).toBe(`/admin/advertising/boosts?orderId=${TRADE_ID}`);
+    expect(link?.href).toBe(`/admin/advertising/ads?group=promotion&orderId=${TRADE_ID}`);
   });
 
   it("C — nonexistent id → fail-closed", async () => {
@@ -143,7 +143,7 @@ describe("Support POINT_PROMOTION_ORDER reference", () => {
 
   it("E — FEED_AD_REQUEST / AD_CAMPAIGN Admin href regression", () => {
     const feed = resolveSupportReferenceAdminHref("FEED_AD_REQUEST", COMMUNITY_ID);
-    expect(feed?.href).toBe(`/admin/feed-ad-requests/${COMMUNITY_ID}`);
+    expect(feed?.href).toBe(`/admin/advertising/ads/feed_member/${COMMUNITY_ID}?edit=1`);
     const ad = resolveSupportReferenceAdminHref("AD_CAMPAIGN", TRADE_ID);
     expect(ad?.href).toContain(TRADE_ID);
     expect(ad?.href).not.toContain("/admin/advertising/boosts");

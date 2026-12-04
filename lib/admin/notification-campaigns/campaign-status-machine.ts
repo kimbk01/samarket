@@ -74,14 +74,6 @@ export function canTransitionCampaignStatus(from: string, to: string): boolean {
   return CAMPAIGN_STATUS_TRANSITIONS[from].includes(to);
 }
 
-export function assertCampaignStatusTransition(
-  from: string,
-  to: string
-): { ok: true } | { ok: false; error: "illegal_status_transition"; from: string; to: string } {
-  if (canTransitionCampaignStatus(from, to)) return { ok: true };
-  return { ok: false, error: "illegal_status_transition", from, to };
-}
-
 /** Claim RPC skips occurrences whose campaign has one of these statuses. */
 export const CAMPAIGN_CLAIM_BLOCKED_STATUSES = ["cancelled", "ended", "paused"] as const;
 
@@ -370,16 +362,6 @@ export const CAMPAIGN_TAB_LABEL_KEY: Record<CampaignListTab, MessageKey> = {
   archived: "admin_notification_campaigns_tab_archived",
   qa: "admin_notification_campaigns_tab_qa",
 };
-
-function tabLabels(lang: "ko" | "en"): Record<CampaignListTab, string> {
-  return Object.fromEntries(
-    Object.entries(CAMPAIGN_TAB_LABEL_KEY).map(([k, v]) => [k, translate(lang, v as MessageKey)])
-  ) as Record<CampaignListTab, string>;
-}
-
-export const CAMPAIGN_TAB_LABEL_KO: Record<CampaignListTab, string> = tabLabels("ko");
-
-export const CAMPAIGN_TAB_LABEL_EN: Record<CampaignListTab, string> = tabLabels("en");
 
 /**
  * Legacy rows (before occurrence cutover) could stay `draft` after their first real occurrence

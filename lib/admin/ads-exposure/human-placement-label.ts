@@ -86,36 +86,3 @@ export function humanPopupSurfaceShortLabel(
   });
   return values.filter(Boolean).join(", ");
 }
-
-export function humanBannerSlideLabel(
-  placementKey: string,
-  slideIndex1Based: number,
-  ko: boolean
-): string {
-  const base = humanPlacementLabel(placementKey, ko);
-  return ko ? `${base} > Slide ${slideIndex1Based}` : `${base} > Slide ${slideIndex1Based}`;
-}
-
-export function productKindLabel(kind: string, ko: boolean): string {
-  const k = kind.toLowerCase();
-  if (k.includes("legacy") || k.includes("trade_post") || k === "legacy_trade_post_ad") {
-    return tx(ko, "admin_ads_exposure_legacy_trade_ad");
-  }
-  if (k.includes("sponsored") || k === "store_promote") {
-    return tx(ko, "admin_ads_exposure_delivery_store_promotion");
-  }
-  if (k.includes("banner") && (k.includes("feed") || k === "feed_ad" || k === "feed_banner")) {
-    return tx(ko, "admin_ads_exposure_feed_banner");
-  }
-  if (k.includes("banner") || k === "delivery_banner" || k === "banner_hero") {
-    return tx(ko, "admin_ads_exposure_delivery_home_top_banner");
-  }
-  if (k.includes("popup")) return tx(ko, "admin_ads_exposure_popup");
-  if (k.includes("community") && (k.includes("boost") || k.includes("promo") || k.includes("promote"))) {
-    return tx(ko, "admin_ads_exposure_community_top_exposure");
-  }
-  if (k.includes("trade") || k.includes("promote") || k === "boost") {
-    return tx(ko, "admin_ads_exposure_trade_top_exposure");
-  }
-  return tx(ko, "admin_ads_exposure_ad");
-}

@@ -198,6 +198,9 @@ const NON_ENTRY_LOOKUPS: Readonly<Record<string, string>> = {
   // 광고 어드민 통합 (2026-12-01): 충전 승인 = 회원 포인트 충전(point) 탭 · 매장 Cash 충전(business) 탭 — 탭마다 기존 화면 그대로
   "/admin/advertising/charges → /api/admin/point-charges":
     "충전 승인의 회원 포인트 탭(AdminPointChargeListPage) — point 키 없으면 그 탭만 권한 없음 표시, Cash 탭은 그대로",
+  // 어드민 재감사 v2 §7 (2026-12-04): 옛 거래 충전 [id] route 삭제로 처리 함수 주소가 하나가 되어(apiBase 제거) 검사가 읽게 됨
+  "/admin/advertising/charges → /api/admin/point-charges/:dyn":
+    "회원 포인트 탭의 승인·반려·보류(쓰기 PATCH · point 키) — 확인창을 거쳐 조치 때만 부름, point 키 없으면 그 탭만 권한 없음 표시",
   "/admin/advertising/charges → /api/admin/business-cash-charges":
     "충전 승인의 매장 Cash 탭(AdminDeliveryAdCashChargeQueuePage) — business 키 없으면 그 탭만 권한 없음 표시, 포인트 탭은 그대로",
   // 정보 공유 › 충전 신청 범위판 (설계 v2 §5-2 · 2026-12-02): 같은 충전 승인 부품을 회원 포인트(point)로 고정

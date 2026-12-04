@@ -5,7 +5,7 @@ import { useAdminToast } from "@/components/admin/ui/AdminToastHost";
 import { AdminActionButton, AdminActionLabel } from "@/components/admin/ui/AdminActionButton";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AdminDeliveryCmsChrome } from "@/components/admin/shell/AdminDeliveryCmsChrome";
 import { AdminCard } from "@/components/admin/AdminCard";
 import { AdminDeliveryAdsSectionNav } from "@/components/admin/stores/AdminDeliveryAdsSectionNav";
@@ -45,7 +45,6 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
   const { t, safeT, language } = useI18n();
   const lang = language === "en" ? "en" : "ko";
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -245,9 +244,7 @@ export function AdminDeliveryAdBannerStudioView({ campaignId, productHint = "ban
     }
   }
 
-  const backHref = `${DELIVERY_AD_ADMIN_ROUTES.detail(campaignId)}?product=banner${
-    searchParams.get("focus") === "operations" ? "&focus=operations" : ""
-  }`;
+  const backHref = DELIVERY_AD_ADMIN_ROUTES.detail(campaignId, "banner");
 
   return (
     <AdminDeliveryCmsChrome help="home">

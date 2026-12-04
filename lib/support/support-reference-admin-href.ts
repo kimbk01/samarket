@@ -10,6 +10,7 @@ import { adsBoostOrderDeepLinkHref } from "@/lib/admin/ads-exposure/boost-order-
 import type { SupportReferenceType } from "@/lib/support/support-reference-authority";
 import { businessCcFinancialStatementHref } from "@/lib/admin-business/business-control-center-links";
 import { supportSettlementReferenceHref } from "@/lib/support/support-settlement-reference-ledger";
+import { adsConsoleLegacyEditTargetHref } from "@/lib/admin/ads-console/legacy-redirects";
 
 export type SupportAdminContextLink = {
   href: string;
@@ -46,13 +47,14 @@ export function resolveSupportReferenceAdminHref(
     case "AD_CAMPAIGN":
     case "DELIVERY_AD_CAMPAIGN":
       return {
-        href: DELIVERY_AD_ADMIN_ROUTES.detail(id),
+        // 상품 종류를 모른다 — 종류 판정 page 가 원장을 읽어 상세로 보낸다
+        href: DELIVERY_AD_ADMIN_ROUTES.detailByLookup(id),
         labelKey: "admin_support_link_ad_detail",
         mutationOwner: "ADS",
       };
     case "FEED_AD_REQUEST":
       return {
-        href: `/admin/feed-ad-requests/${encodeURIComponent(id)}`,
+        href: adsConsoleLegacyEditTargetHref("feed_member", id),
         labelKey: "admin_support_link_feed_ad_request",
         mutationOwner: "ADS",
       };
@@ -64,7 +66,7 @@ export function resolveSupportReferenceAdminHref(
       };
     case "PLATFORM_POPUP_OWNER_REQUEST":
       return {
-        href: `/admin/platform-popup/requests/${encodeURIComponent(id)}`,
+        href: adsConsoleLegacyEditTargetHref("popup_owner", id),
         labelKey: "admin_support_link_popup_request",
         mutationOwner: "ADS",
       };
@@ -77,7 +79,7 @@ export function resolveSupportReferenceAdminHref(
       };
     case "PTR_REVEAL_CAMPAIGN":
       return {
-        href: `/admin/ptr-reveal-ads/${encodeURIComponent(id)}`,
+        href: adsConsoleLegacyEditTargetHref("ptr", id),
         labelKey: "admin_support_link_ptr_band_ad",
         mutationOwner: "ADS",
       };
@@ -90,7 +92,7 @@ export function resolveSupportReferenceAdminHref(
     case "EVENT_BANNER":
       // 이벤트 배너 = 이벤트 배포 행 id — 원장에서 그 광고 행을 연다
       return {
-        href: `/admin/advertising?kind=event_hero`,
+        href: `/admin/advertising/ads?kind=event_hero`,
         labelKey: "admin_support_link_event_banner",
         mutationOwner: "ADS",
       };
@@ -127,7 +129,7 @@ export function resolveSupportReferenceAdminHref(
       };
     case "BUSINESS_CASH_CHARGE_REQUEST":
       return {
-        href: `/admin/delivery-ads/cash-charges?requestId=${encodeURIComponent(id)}`,
+        href: `/admin/advertising/charges?charge=cash&requestId=${encodeURIComponent(id)}`,
         labelKey: "admin_support_link_cash_charge_queue",
         mutationOwner: "FINANCE",
       };
@@ -203,7 +205,7 @@ export function resolveSupportCaseContextLinks(input: {
     });
     // 광고 원장 §2 반대 방향 (2026-11-07): 문의 상세 → 「이 광고주의 광고」 = 같은 원장 + 광고주 거름
     links.push({
-      href: `/admin/advertising?advertiser=${encodeURIComponent(storeId)}`,
+      href: `/admin/advertising/ads?advertiser=${encodeURIComponent(storeId)}`,
       labelKey: "admin_support_link_advertiser_ads",
       mutationOwner: "ADS",
     });
@@ -216,7 +218,7 @@ export function resolveSupportCaseContextLinks(input: {
       mutationOwner: "MEMBER",
     });
     links.push({
-      href: `/admin/advertising?advertiser=${encodeURIComponent(userId)}`,
+      href: `/admin/advertising/ads?advertiser=${encodeURIComponent(userId)}`,
       labelKey: "admin_support_link_advertiser_ads",
       mutationOwner: "ADS",
     });

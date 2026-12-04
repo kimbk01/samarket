@@ -20,7 +20,6 @@ import { loadAdsHeroOccupancy } from "@/lib/admin/ads-control-plane/load-ads-con
 import { loadActiveAdsConsoleRows } from "@/lib/admin/ads-console/server/approval-queue";
 import { filterAdsConsoleRows } from "@/lib/admin/ads-console/list-model";
 import { adminDomainCountFromClient } from "@/lib/admin/domain-dashboard/count-exact";
-import type { AdminDomainDashboardModel } from "@/lib/admin/domain-dashboard/types";
 import {
   applyAccountDeletionRequestStatusFilter,
   applyCommunityPostStatusOriginFilter,
@@ -109,12 +108,6 @@ export type AdminDashboardSourcesInput = {
 
 function mapFrom(entries: Iterable<[string, AdminDashboardMetricEntry]>): AdminDashboardMetricMap {
   return new Map(entries);
-}
-
-/** 도메인 공통 모델의 `metricValues` → 지표 맵 (권한 숨김 유지). */
-export function metricMapFromDomainModel(model: AdminDomainDashboardModel): AdminDashboardMetricMap {
-  if (!model.metricValues) throw new Error(`${model.domain}:metric_values_missing`);
-  return mapFrom(model.metricValues.map((v) => [v.id, { value: v.value, forbidden: v.forbidden }] as const));
 }
 
 /** 일별 PHT 날짜 키 (오래된 날 → 오늘). */

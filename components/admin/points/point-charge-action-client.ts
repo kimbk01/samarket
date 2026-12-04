@@ -24,8 +24,6 @@ export async function runPointChargeAction(input: {
   /** 확인창에 보여 줄 요약 (예: "홍길동 · 1,000P · ₱1,000") */
   summary: string;
   adminMemo?: string;
-  /** 거래 Admin(O-2)은 `/api/admin/trade/point-charges` — 같은 공용 처리 */
-  apiBase?: string;
   /** 정보 공유 범위판 — `?scope=community` 를 붙여 서버가 범위 밖 신청을 403 `out_of_scope` 로 막는다 (5단계 B) */
   scope?: PointChargeAdminScope | null;
 }): Promise<PointChargeActionResult> {
@@ -68,7 +66,7 @@ export async function runPointChargeAction(input: {
     if (!c.ok) return { ok: false, cancelled: true };
   }
 
-  const res = await fetch(withPointChargeAdminScope(`${input.apiBase ?? "/api/admin/point-charges"}/${encodeURIComponent(input.requestId)}`, input.scope), {
+  const res = await fetch(withPointChargeAdminScope(`/api/admin/point-charges/${encodeURIComponent(input.requestId)}`, input.scope), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     credentials: "include",

@@ -198,10 +198,7 @@ describe("S2·S4·S7·H — 매장·일별 명세서", () => {
 
 describe("S3·S4 — 미납 합계는 SQL 하나 (행 상한 목록 합 금지)", () => {
   it("재무 관제·관리자 매장 재무 API", () => {
-    const cp = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
-    // 어드민 감사 5단계 G4: 미납 화면과 같은 정의(store_commission_ledger_page · p_state=outstanding)의 합계 하나
-    expect(cp).toContain("sb.rpc(OUTSTANDING_LEDGER_RPC, outstandingLedgerArgs({ storeId: null, limit: 1, offset: 0 }))");
-    expect(cp).not.toMatch(/\[\.\.\.oblByStore\.values\(\)\]\.reduce/);
+    // 어드민 재감사 v2 §7 (2026-12-04): 옛 재무 관제 로더(부르는 화면 0)는 API 와 함께 삭제
     const sf = read("app/api/admin/store-finance/route.ts");
     expect(sf).toContain("loadOpenSaleFeeTotalsFromCashPosition(gate.sb, storeId)");
     expect(sf).not.toContain("obligationRows.reduce");

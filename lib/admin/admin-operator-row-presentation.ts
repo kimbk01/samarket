@@ -8,16 +8,6 @@ import {
   type PromotionOperatorStatus,
 } from "@/lib/admin/promotion-operation-status";
 
-/** Notification campaign send lifecycle — not Promotion "노출 중". */
-export type NotificationSendOperatorTone =
-  | "draft"
-  | "scheduled"
-  | "sending"
-  | "sent"
-  | "failed"
-  | "cancelled"
-  | "other";
-
 const ROW_ACCENT: Record<AdminTone, string> = {
   success: "border-l-sam-success bg-sam-success-soft/40",
   waiting: "border-l-sam-warning/60 bg-sam-warning-soft/30",

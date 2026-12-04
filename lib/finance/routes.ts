@@ -188,7 +188,8 @@ export function financeArchiveHref(): string {
 }
 
 export function financeDailyHref(storeId: string, f?: FinanceFilterState | null): string {
-  return `/admin/finance/stores/${encodeURIComponent(storeId.trim())}/daily${financeFiltersToSearchParams(f ?? {})}`;
+  // 날짜별 목록은 매장 상세에 있다 (옛 `/daily` 는 이동 page — 재감사 v2 §7)
+  return `/admin/finance/stores/${encodeURIComponent(storeId.trim())}${financeFiltersToSearchParams(f ?? {})}`;
 }
 
 /** Owner scoped */

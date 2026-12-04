@@ -38,9 +38,9 @@ describe("business-control-center-links", () => {
     expect(businessCcFinancialStatementHref("abc-123")).toBe(
       "/admin/finance?tab=store&store=abc-123"
     );
-    expect(businessCcDeliveryAdsHref("abc-123")).toContain("view=actionable");
+    expect(businessCcDeliveryAdsHref("abc-123")).toBe("/admin/advertising/ads?advertiser=abc-123");
     expect(businessCcSupportHref("abc-123")).toContain("search=abc-123");
-    expect(businessCcCashChargesHref()).toBe("/admin/delivery-ads/cash-charges");
+    expect(businessCcCashChargesHref()).toBe("/admin/advertising/charges?charge=cash");
     expect(businessCcPartnerHref()).toBe("/admin/delivery-ads/partner");
   });
 

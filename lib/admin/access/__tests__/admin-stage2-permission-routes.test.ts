@@ -82,14 +82,9 @@ describe("2단계 — 막혀야 함 (권한 키 없는 운영자 → 403)", () =
     { name: "PM5 신뢰 점수 변경 (users 없음)", perms: [], run: () => call(import("@/app/api/admin/trust-score/route"), "POST", req("/api/admin/trust-score", "POST", { targetUserId: "u1", delta: 1 })) },
     { name: "PM6 앱 버전·강제 업데이트 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-meta/route"), "PUT", req("/api/admin/app-meta", "PUT", { key: "min_version", value: "1" })) },
     { name: "PM9 앱 설정 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { settings: {} })) },
-    { name: "PM9 서비스 분류 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/service-categories/route"), "PUT", req("/api/admin/service-categories", "PUT", { bundle: {} })) },
     // 어드민 감사 9단계 NS1: 부르는 곳 없던 옛 알림 설정 route 삭제 (PM9 옛 알림 설정 저장 행 삭제)
-    { name: "PM9 주문 매칭 알림음 저장", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/order-match-chat-alert-sound/route"), "PUT", req("/api/admin/order-match-chat-alert-sound", "PUT", {})) },
-    { name: "PM9 주문 매칭 알림음 삭제", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/order-match-chat-alert-sound/route"), "DELETE", req("/api/admin/order-match-chat-alert-sound", "DELETE", {})) },
+    // 어드민 재감사 v2 §7 (2026-12-04): 호출처 없던 서비스 분류·주문 매칭 알림음·광고 상태·광고 상품·상품권 프로모션 정산 route 삭제 (행 삭제)
     { name: "PM8 회원 전체 출시 알림", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-releases/notify/route"), "POST", req("/api/admin/app-releases/notify", "POST", { releaseId: "r1", confirm: true })) },
-    { name: "PM2 광고 신청 상태 변경 (ads 없음)", perms: [], run: () => call(import("@/app/api/admin/ads/[adId]/route"), "PATCH", req("/api/admin/ads/a1", "PATCH", { action: "reject" }), params({ adId: "a1" })) },
-    { name: "PM1 광고 결제 확인 (finance 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/ads/[adId]/route"), "PATCH", req("/api/admin/ads/a1", "PATCH", { action: "confirm_payment" }), params({ adId: "a1" })) },
-    { name: "PM2 광고 상품 가격 수정 (ads 없음)", perms: [], run: () => call(import("@/app/api/admin/ad-products/[id]/route"), "PATCH", req("/api/admin/ad-products/p1", "PATCH", {}), params({ id: "p1" })) },
     { name: "PM17 공지 사진 올리기 (settings·business 둘 다 없음)", perms: ["users", "support"], run: () => call(import("@/app/api/admin/app-notices/upload-image/route"), "POST", req("/api/admin/app-notices/upload-image", "POST", {})) },
     { name: "PM12 회원 혜택 목록 (users 없음)", perms: [], run: () => call(import("@/app/api/admin/member-benefits/route"), "GET", req("/api/admin/member-benefits", "GET")) },
     { name: "PM12 회원 혜택 상세 (users 없음)", perms: [], run: () => call(import("@/app/api/admin/member-benefits/[id]/route"), "GET", req("/api/admin/member-benefits/b1", "GET"), params({ id: "b1" })) },
@@ -104,7 +99,6 @@ describe("2단계 — 막혀야 함 (권한 키 없는 운영자 → 403)", () =
     { name: "PM1 상품권 현금화 처리", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/cash-outs/[id]/route"), "POST", req("/api/admin/gift-certificates/cash-outs/c1", "POST", {}), params({ id: "c1" })) },
     { name: "PM1 상품권 회수", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/recovery/route"), "POST", req("/api/admin/gift-certificates/recovery", "POST", {})) },
     { name: "PM1 상품권 정정", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/instances/[id]/corrective/route"), "POST", req("/api/admin/gift-certificates/instances/i1/corrective", "POST", {}), params({ id: "i1" })) },
-    { name: "PM1 상품권 프로모션 정산", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/gift-certificates/promo/settle/route"), "POST", req("/api/admin/gift-certificates/promo/settle", "POST", {})) },
     { name: "PM1 광고 신청 입금 확인 — 화면이 실제로 부르는 길 (finance 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/ad-applications/[id]/route"), "PATCH", req("/api/admin/ad-applications/a1", "PATCH", { action: "confirm_payment" }), params({ id: "a1" })) },
     { name: "PM9 일반 설정 칸 저장 (settings 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { settings: { defaultCurrency: "PHP" } })) },
     { name: "PM9 통째 교체 bundle (settings 없음)", perms: OPERATOR_C, run: () => call(import("@/app/api/admin/app-settings/route"), "PUT", req("/api/admin/app-settings", "PUT", { bundle: { version: 1, settings: {}, changeLogs: [] } })) },

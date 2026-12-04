@@ -7,20 +7,9 @@ function read(rel: string) {
 }
 
 describe("ARO-OPS-UX-002-B4 common finance control plane", () => {
-  it("read-model + API exist without new finance DB/mutation", () => {
-    expect(existsSync(resolve(process.cwd(), "lib/admin/finance-control-plane/load-finance-control-plane.ts"))).toBe(
-      true
-    );
-    expect(existsSync(resolve(process.cwd(), "app/api/admin/finance-control-plane/route.ts"))).toBe(true);
-
-    const loader = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
-    expect(loader).toContain("point_charge_requests");
-    expect(loader).toContain("business_cash_ledger");
-    expect(loader).toContain("store_economic_point_ledger");
-    expect(loader).toContain("store_sale_fee_obligations");
-    expect(loader).toContain("businessCcFinancialStatementHref");
-    expect(loader).not.toMatch(/\.(insert|update|delete|upsert)\(/);
-    expect(loader).not.toMatch(/CREATE TABLE/i);
+  it("옛 재무 관제 읽기 모델·API 는 부르는 화면이 없어 삭제됐다 (재감사 v2 §7 · 2026-12-04)", () => {
+    expect(existsSync(resolve(process.cwd(), "lib/admin/finance-control-plane/load-finance-control-plane.ts"))).toBe(false);
+    expect(existsSync(resolve(process.cwd(), "app/api/admin/finance-control-plane/route.ts"))).toBe(false);
   });
 
   it("finance hub (/admin/finance) = 결제·정산 한 화면 — 처리 대기 탭이 옛 Control Plane 구역을 대신한다 (2026-12-02)", () => {
@@ -41,13 +30,5 @@ describe("ARO-OPS-UX-002-B4 common finance control plane", () => {
     expect(delivery).toContain('/admin/finance#action-required');
     expect(delivery).toContain('id: "store_financial_statement"');
     expect(delivery).toContain('href: "/admin/finance"');
-  });
-
-  it("keeps Point/Coin/Cash/Settlement as separate queue owners", () => {
-    const loader = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
-    expect(loader).toContain('currency: "POINT"');
-    expect(loader).toContain('currency: "COIN"');
-    expect(loader).toContain('currency: "CASH"');
-    expect(loader).toContain('currency: "PHP_SETTLEMENT"');
   });
 });

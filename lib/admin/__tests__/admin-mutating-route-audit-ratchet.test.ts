@@ -211,9 +211,6 @@ const NON_MUTATING_ADMIN_ROUTES: Readonly<Record<string, string>> = {
   "app/api/admin/notification-campaigns/audience-preview/route.ts": "previewCampaignAudience 집계 조회만",
   "app/api/admin/point-expire/simulate/route.ts": "simulatePointExpireDb 읽기·계산만",
   "app/api/admin/point-policies/simulate/route.ts": "조회 3건 + computePointRewardSimulation 계산만",
-  "app/api/admin/prelaunch-reset/dry-run/route.ts": "인증·DB 접근 전 항상 410",
-  "app/api/admin/prelaunch-reset/execute/route.ts": "인증·DB 접근 전 항상 410",
-  "app/api/admin/store-point-policies/route.ts": "POST = 관리자 확인 후 410 만",
   "app/api/admin/trade-flow/route.ts": "POST = 조회만",
   "app/api/admin/transaction-reviews/route.ts": "POST = 조회만",
   "app/api/admin/chats/route.ts": "POST = product_chats 목록 조회만 (insert/update/delete/rpc 없음)",
@@ -232,8 +229,6 @@ const DB_AUDITED_ADMIN_ROUTES: Readonly<Record<string, string>> = {
   "app/api/admin/trade/posts/[id]/route.ts": "admin_trade_post_edit (20270522120100)",
   "app/api/admin/trade/restrictions/route.ts": "admin_apply_trade_sanction (20270522120300)",
   "app/api/admin/trade/restrictions/[id]/revoke/route.ts": "admin_revoke_trade_sanction (20270522120300)",
-  "app/api/admin/trade/promotions/[id]/route.ts": "admin_trade_promotion_* → trade_promotion_audit (20270522120400)",
-  "app/api/admin/trade-promotion-orders/[id]/route.ts": "admin_trade_promotion_* → trade_promotion_audit (20270522120400)",
   "app/api/admin/ads/delete/route.ts": "admin_ad_delete → audit_logs ad.delete (20271107210001)",
   "app/api/admin/ads/undelete/route.ts": "admin_ad_undelete → audit_logs ad.undelete (20271107210001)",
   "app/api/admin/users/[id]/member-id/route.ts":

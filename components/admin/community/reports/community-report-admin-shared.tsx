@@ -13,11 +13,6 @@ import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { AdminDetailDrawer } from "@/components/admin/ui/AdminDetailDrawer";
 import type { CommunitySheetResult } from "@/components/admin/community/kit/CommunityAdminKit";
 
-/** 한국어 문장(기존 호출부 호환). 화면에서는 키(`admin_community_post_stale` 등)를 `t()` 로 쓴다. */
-export const COMMUNITY_STALE_TEXT = translate("ko", "admin_community_post_stale");
-export const COMMUNITY_AUDIT_WARNING_TEXT = translate("ko", "admin_community_report_audit_warning");
-export const COMMUNITY_SIDE_EFFECT_WARNING_TEXT = translate("ko", "admin_community_report_side_effect_warning");
-
 const COMMUNITY_ERROR_KEY: Record<string, MessageKey> = {
   use_decision_endpoint: "admin_community_report_err_use_decision",
   status_conflict: "admin_community_post_stale",

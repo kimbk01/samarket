@@ -1,7 +1,7 @@
 /**
  * 커뮤니티 상위노출 주문 관리자 조치 — 단일 구현 (H-3).
- * 도메인 화면(`PATCH /api/admin/community-promotion-orders/[id]`)과 광고 허브
- * (`POST /api/admin/advertising-workspace/action` family=boost_community)가 같은 함수를 부른다:
+ * 광고 허브(`POST /api/admin/advertising-workspace/action` family=boost_community)와 제재 종료가 같은 함수를 부른다
+ * (옛 도메인 PATCH route 는 호출처 0 이라 삭제 · 재감사 v2 §7):
  * 같은 사유 규칙(중지·재개·종료 모두 사유 필수, 2자 이상) · 같은 DB 함수(applyBoostLifecycle) ·
  * 같은 감사(before = 조치 전 주문 행, after = 조치 후 주문 행) · 같은 종료 알림.
  * 서버 전용.

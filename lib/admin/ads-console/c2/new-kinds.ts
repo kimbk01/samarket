@@ -1,3 +1,4 @@
+
 /**
  * 광고 어드민 C2 — 「광고 등록」 종류 (설계 plan.html v3 §4 「광고 등록」 · impl-spec §2).
  * 운영 광고 등록 하나: 종류 → 나오는 곳 → 그림 → 연결 → 기간 → 노출 시작/예약/초안.
@@ -28,10 +29,6 @@ export const ADS_NEW_KINDS: readonly AdsNewKind[] = [
 
 export function isAdsNewKind(v: unknown): v is AdsNewKind {
   return typeof v === "string" && (ADS_NEW_KINDS as readonly string[]).includes(v);
-}
-
-export function adsNewKindHref(kind: AdsNewKind): string {
-  return `/admin/advertising/new/${kind}`;
 }
 
 /** 등록 단계 (설계 §4) — 모든 종류 같은 순서로 안내 */

@@ -1,5 +1,6 @@
 /**
- * Admin Boost workspace URL identity — `/admin/advertising/boosts?orderId=<uuid>`.
+ * Admin Boost URL identity — 전체 광고 · 상위노출 (`/admin/advertising/ads?group=promotion&orderId=<uuid>`).
+ * 옛 `/admin/advertising/boosts` 는 이동 page 다 (재감사 v2 §7). 새 목록은 아직 `orderId` 로 행을 고르지 않는다(보고).
  * Pointer only: selects existing workspace row / detail panel. No new Admin page.
  */
 
@@ -9,7 +10,7 @@ import type { AdsActionItem } from "@/lib/admin/ads-control-plane/types";
 /** Canonical query param — matches store-order / charge `*Id` convention. */
 export const ADS_BOOST_ORDER_URL_PARAM = "orderId" as const;
 
-export const ADS_BOOST_ORDER_DEEP_LINK_BASE = "/admin/advertising/boosts" as const;
+export const ADS_BOOST_ORDER_DEEP_LINK_BASE = "/admin/advertising/ads?group=promotion" as const;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -20,7 +21,7 @@ export function isAdsBoostOrderIdParam(value: string | null | undefined): boolea
 
 export function adsBoostOrderDeepLinkHref(orderId: string): string {
   const id = orderId.trim();
-  return `${ADS_BOOST_ORDER_DEEP_LINK_BASE}?${ADS_BOOST_ORDER_URL_PARAM}=${encodeURIComponent(id)}`;
+  return `${ADS_BOOST_ORDER_DEEP_LINK_BASE}&${ADS_BOOST_ORDER_URL_PARAM}=${encodeURIComponent(id)}`;
 }
 
 export type AdsBoostOrderFocusState =

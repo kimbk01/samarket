@@ -104,9 +104,8 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
       /if \(res\.data\.hidden_now === true\) \{\s*await publishTradeListingVisibility\(id, false, "admin_hidden"\);/
     );
   });
-  it("거래 글 영구삭제 — 지운 글마다 방송(삭제)", () => {
-    const s = src("app/api/admin/posts/bulk-delete/route.ts");
-    expect(s).toMatch(/for \(const postId of deleted\) \{\s*await publishTradeListingVisibility\(postId, false, "admin_deleted"\);/);
+  it("거래 글 영구삭제 API 는 없다 (호출처 0 · 재감사 v2 §7) — 글 삭제는 소프트 삭제(모더레이션) 경로만", () => {
+    expect(existsSync("app/api/admin/posts/bulk-delete/route.ts")).toBe(false);
   });
   it("데이터 초기화(거래 글 1개·전체) — 지운 뒤 거래방 문구 맞춤", () => {
     const s = src("lib/admin/data-reset/execute.ts");
@@ -129,7 +128,6 @@ describe("F2 숨김·삭제를 바꾸는 경로는 모두 방송·거래방 문�
     ];
     const found = files.filter((f) => writes.some((r) => r.test(src(f)))).sort();
     const handled = [
-      "app/api/admin/posts/bulk-delete/route.ts",
       "app/api/admin/trade/posts/[id]/moderation/route.ts",
       "app/api/posts/[postId]/owner-delete/route.ts",
       "app/api/posts/[postId]/owner-status/route.ts",

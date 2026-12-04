@@ -15,10 +15,17 @@ const sb = {
   }),
 };
 const actor = { value: { userId: "admin-1", permissions: ["ads"], isSuperAdmin: false } as Record<string, unknown> };
+const signedIn = { value: true };
 
-vi.mock("@/lib/admin/require-admin-permission", () => ({
-  requireAdminApiActor: async () => ({ ok: true, actor: actor.value, sb }),
-}));
+vi.mock("@/lib/admin/require-admin-permission", async () => {
+  const { NextResponse } = await import("next/server");
+  return {
+    requireAdminApiActor: async () =>
+      signedIn.value
+        ? { ok: true, actor: actor.value, sb }
+        : { ok: false, response: NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 }) },
+  };
+});
 
 import { POST as deletePOST } from "@/app/api/admin/ads/delete/route";
 import { POST as undeletePOST } from "@/app/api/admin/ads/undelete/route";
@@ -31,6 +38,7 @@ beforeEach(() => {
   rpc.mockReset();
   ownerRow.value = null;
   actor.value = { userId: "admin-1", permissions: ["ads"], isSuperAdmin: false };
+  signedIn.value = true;
 });
 
 describe("POST /api/admin/ads/delete", () => {
@@ -122,5 +130,18 @@ describe("POST /api/admin/ads/undelete", () => {
     const res = await undeletePOST(req({ kind: "my_banner", id: ID, reason: "실수 복구" }));
     expect(res.status).toBe(409);
     expect(((await res.json()) as { message: string }).message).toBe("삭제된 광고가 아닙니다.");
+  });
+});
+
+describe("가드 순서 — 관리자 확인이 본문 검사보다 먼저 (어드민 재감사 v2 결정 7 · 2026-12-04)", () => {
+  it("로그인하지 않은 요청은 본문이 틀려도 401 (본문 검사 결과를 알려 주지 않는다)", async () => {
+    signedIn.value = false;
+    for (const body of [{}, { kind: "x", id: "nope" }, { kind: "my_banner", id: ID }]) {
+      expect((await undeletePOST(req(body))).status).toBe(401);
+      expect((await deletePOST(req(body))).status).toBe(401);
+    }
+    const bad = new NextRequest("http://localhost/api/admin/ads/undelete", { method: "POST", body: "{" });
+    expect((await undeletePOST(bad)).status).toBe(401);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

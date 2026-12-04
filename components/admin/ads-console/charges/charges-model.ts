@@ -7,7 +7,6 @@ import type { PointChargeAdminScope } from "@/lib/points/point-charge-admin-scop
 import type { PointChargeRequest } from "@/lib/types/point";
 
 export type ChargeTab = "point" | "cash";
-export const CHARGE_TABS: readonly ChargeTab[] = ["point", "cash"] as const;
 
 /** 상태 거름 — 처리 대기(기본) · 승인 · 반려 · 전체 */
 export type ChargeStatusFilter = "open" | "approved" | "rejected" | "all";

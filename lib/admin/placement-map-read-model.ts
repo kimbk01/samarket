@@ -16,10 +16,7 @@ import { isLaunchSellableInventoryKey } from "@/lib/stores/advertising/delivery-
 import { DELIVERY_AD_COMMERCIAL_INVENTORY_BY_PRODUCT } from "@/lib/stores/advertising/delivery-ad-commercial-contract";
 import { deliveryAdPolicyScreenHref } from "@/lib/stores/advertising/delivery-ad-placement-language";
 import { DELIVERY_AD_ADMIN_ROUTES } from "@/lib/stores/advertising/delivery-ad-routes";
-import {
-  DELIVERY_AD_PLACEMENT_PREVIEW_CONTRACT,
-  type DeliveryAdPlacementPreviewSurface,
-} from "@/lib/stores/advertising/delivery-ad-placement-preview";
+import { DELIVERY_AD_PLACEMENT_PREVIEW_CONTRACT } from "@/lib/stores/advertising/delivery-ad-placement-preview";
 import { STORES_SEARCH_TOP_LAUNCH } from "@/lib/stores/advertising/delivery-ad-product-recovery-contract";
 import { CUT_J_DETAIL_INVENTORY_STATUS } from "@/lib/stores/advertising/delivery-ad-inventory";
 import type { FeedAdPlacement } from "@/lib/ads/feed-ad-placement";
@@ -27,7 +24,8 @@ import { translate } from "@/lib/i18n/messages";
 import { PLATFORM_POPUP_CONSUMER_SURFACES } from "@/lib/platform-popup/types";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
 
-export const PLACEMENT_MAP_ENTRY = "/admin/delivery-ads/inventory" as const;
+/** 자리·순서 · 배달 (옛 `/admin/delivery-ads/inventory` 는 이동 page — 재감사 v2 §7) */
+export const PLACEMENT_MAP_ENTRY = "/admin/advertising/placements?domain=delivery" as const;
 export const PLACEMENT_MAP_HASH = "placement-map" as const;
 
 export type PlacementMapDomain = "DELIVERY" | "FEED" | "POPUP";
@@ -116,12 +114,12 @@ const DELIVERY_DISPLAY: Record<
 };
 
 function deliveryOpsHref(key: DeliveryAdInventoryKey): string {
-  return `${DELIVERY_AD_ADMIN_ROUTES.hub}?view=actionable&inventory=${encodeURIComponent(key)}`;
+  return `${DELIVERY_AD_ADMIN_ROUTES.hub}&view=actionable&inventory=${encodeURIComponent(key)}`;
 }
 
 function deliveryPreviewHref(key: DeliveryAdInventoryKey): string | null {
   if (!PREVIEW_SURFACES.has(key)) return null;
-  return `${PLACEMENT_MAP_ENTRY}?focus=${encodeURIComponent(key)}#${PLACEMENT_MAP_HASH}`;
+  return `${PLACEMENT_MAP_ENTRY}&focus=${encodeURIComponent(key)}#${PLACEMENT_MAP_HASH}`;
 }
 
 export function listDeliveryPlacementMapRows(): PlacementMapRow[] {
@@ -202,9 +200,9 @@ export function listFeedPlacementMapRows(): PlacementMapRow[] {
     ratioOwner: "lib/ads/feed-ad-placement.ts + feed banner product lock",
     runtimeRouteHint: p.route,
     runtimeConsumer: p.consumer,
-    adminController: "/admin/ad-applications?domain=feed",
-    configHref: "/admin/feed-ad-products",
-    opsHref: "/admin/ad-applications?domain=feed",
+    adminController: "/admin/advertising/approvals?group=feed_banner",
+    configHref: "/admin/advertising/products",
+    opsHref: "/admin/advertising/approvals?group=feed_banner",
     previewHref: null,
     flags: {
       defined: true,
@@ -229,9 +227,9 @@ export function listPopupPlacementMapRows(): PlacementMapRow[] {
     ratioOwner: "lib/platform-popup/*",
     runtimeRouteHint: `surface=${surface}`,
     runtimeConsumer: "platform-popup runtime loader (surface filter)",
-    adminController: "/admin/platform-popup",
-    configHref: "/admin/platform-popup",
-    opsHref: "/admin/platform-popup",
+    adminController: "/admin/advertising/ads?group=popup",
+    configHref: "/admin/advertising/ads?group=popup",
+    opsHref: "/admin/advertising/ads?group=popup",
     previewHref: null,
     flags: {
       defined: true,
@@ -264,7 +262,7 @@ export function placementMapFocusHref(
   const campaignId = String(opts?.campaignId ?? "").trim();
   if (campaignId) params.set("execution", campaignId);
   const q = params.toString();
-  return `${PLACEMENT_MAP_ENTRY}${q ? `?${q}` : ""}#${PLACEMENT_MAP_HASH}`;
+  return `${PLACEMENT_MAP_ENTRY}${q ? `&${q}` : ""}#${PLACEMENT_MAP_HASH}`;
 }
 
 export function filterPlacementMapRows(
@@ -300,10 +298,4 @@ export function assertInventorySeedsCoverRegistry(): {
   const seeded = new Set(DELIVERY_AD_INVENTORY_SEEDS.map((s) => s.key));
   const missing = DELIVERY_AD_INVENTORY_KEYS.filter((k) => !seeded.has(k));
   return { ok: missing.length === 0, missing: [...missing] };
-}
-
-export function isDeliveryPreviewSurface(
-  key: string
-): key is DeliveryAdPlacementPreviewSurface {
-  return PREVIEW_SURFACES.has(key);
 }

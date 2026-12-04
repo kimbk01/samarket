@@ -259,12 +259,10 @@ describe("광고 작업 화면 — R7 서버 페이지", () => {
     });
   });
 
-  it("API: limit max 100, mode/status/family whitelists, same response envelope", () => {
-    const route = read("app/api/admin/ads-control-plane/route.ts");
-    expect(route).toMatch(/parseAdminListPage\(sp, \{ defaultLimit: 20, maxLimit: ADS_WORKSPACE_PAGE_MAX_LIMIT \}\)/);
-    expect(route).toContain('NextResponse.json({ ok: true, plane: model })');
-    // 어드민 감사 9단계 L4: 연결된 화면이 없던 옛 광고 작업 화면(AdminAdvertisingWorkspace) 삭제 — 화면 검사 정리
+  it("API: 호출처 0 인 ads-control-plane API 는 삭제됐다 (서버 페이지가 로더를 직접 부른다 · 재감사 v2 §7)", () => {
+    expect(() => read("app/api/admin/ads-control-plane/route.ts")).toThrow();
   });
+
 
   it("migration: service_role only, deterministic order, exact count", () => {
     const sql = read("supabase/migrations/20270601100300_r7_admin_ads_workspace_page.sql");

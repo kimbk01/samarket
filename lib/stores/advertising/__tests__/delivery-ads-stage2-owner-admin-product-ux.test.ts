@@ -16,13 +16,10 @@ function read(rel: string): string {
 describe("Stage 2 Owner/Admin Delivery Ads product UX", () => {
   it("funding GET routes use canonical Cash authority, not legacy Store Cash", () => {
     const owner = read("app/api/me/delivery-ads/[campaignId]/funding/route.ts");
-    const admin = read("app/api/admin/delivery-ads/business-cash/route.ts");
     expect(owner).toContain("AST_005_BUSINESS_CASH");
     expect(owner).toContain("loadCanonicalBcFundingDetailForApplication");
     expect(owner).not.toContain("loadCampaignStoreCashSpendRow");
-    expect(admin).toContain("AST_005_BUSINESS_CASH");
-    expect(admin).toContain("loadCanonicalBcFundingDetailForApplication");
-    expect(admin).not.toContain("loadCampaignStoreCashSpendRow");
+    // 어드민 재감사 v2 §7 (2026-12-04): 410 만 돌려주던 admin business-cash route 삭제
   });
 
   it("insufficient Cash modal navigates to canonical Finance with returnTo", () => {

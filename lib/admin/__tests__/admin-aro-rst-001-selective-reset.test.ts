@@ -101,11 +101,9 @@ describe("ARO-RST-001 Selective Reset", () => {
   it("UI uses checkboxes + select-all; no radio; no parallel reset-v2", () => {
     // 어드민 감사 9단계 L4: 옛 화면 부품(AdminPrelaunchResetPage)은 쓰는 페이지가 없어 삭제 — 다시 생기지 않게만 본다
     expect(() => read("components/admin/prelaunch-reset/AdminPrelaunchResetPage.tsx")).toThrow();
-    // P0: legacy HTTP routes retired (410); selectedScopes remains in the library planner/executor.
-    const dry = read("app/api/admin/prelaunch-reset/dry-run/route.ts");
-    const exec = read("app/api/admin/prelaunch-reset/execute/route.ts");
-    expect(dry).toContain("PRELAUNCH_RESET_LEGACY_API_GONE_STATUS");
-    expect(exec).toContain("PRELAUNCH_RESET_LEGACY_API_GONE_STATUS");
+    // P0: 410 만 돌려주던 옛 HTTP route 는 삭제 (재감사 v2 §7); selectedScopes remains in the library planner/executor.
+    expect(() => read("app/api/admin/prelaunch-reset/dry-run/route.ts")).toThrow();
+    expect(() => read("app/api/admin/prelaunch-reset/execute/route.ts")).toThrow();
     expect(read("lib/admin/prelaunch-reset/planner.ts")).toContain("selectedScopes");
     expect(read("lib/admin/prelaunch-reset/execute.ts")).toContain("community_posts");
   });

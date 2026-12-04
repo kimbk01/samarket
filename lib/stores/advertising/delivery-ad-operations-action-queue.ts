@@ -220,7 +220,7 @@ export async function listDeliveryAdAdminActionQueue(
       endAt: campRow?.end_at == null ? null : String(campRow.end_at),
       fundingStatus,
       updatedAt: row.updatedAt,
-      destination: DELIVERY_AD_ADMIN_ROUTES.detail(row.campaignId),
+      destination: DELIVERY_AD_ADMIN_ROUTES.detail(row.campaignId, row.productKind),
     });
   }
 

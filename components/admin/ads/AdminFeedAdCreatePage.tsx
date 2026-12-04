@@ -250,7 +250,7 @@ export function AdminFeedAdCreatePage({
     ] ?? 0;
   const remaining = Math.max(0, capacity - used);
   const createCopy = adsCreateConfirmCopy(ko);
-  const backHref = entry === "ads-direct" ? "/admin/advertising/direct" : "/admin/feed-ads";
+  const backHref = entry === "ads-direct" ? "/admin/advertising/new" : "/admin/advertising/ads?group=feed_banner";
   const productTitle =
     domain === "community"
       ? t("admin_ads_community_banner")
@@ -428,7 +428,7 @@ export function AdminFeedAdCreatePage({
       }
       toast.success(t("admin_ads_ad_registered"));
       await loadCapacity();
-      router.push("/admin/advertising/operations");
+      router.push("/admin/advertising/ads");
       router.refresh();
     } finally {
       setBusy(false);

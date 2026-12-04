@@ -78,14 +78,14 @@ describe("ARO-OPS-UX-001-W1 shared management contract", () => {
     expect(shouldClearSelectionOnQueryChange(null, "page:1")).toBe(false);
   });
 
-  it("W1-09..11 bulk policy + Trade hard_delete allowed (B1R eligibility)", () => {
+  it("W1-09..11 bulk policy — Trade 영구 삭제 없음 (재감사 v2 §7)", () => {
     const visible = listVisibleBulkActions(TRADE_POST_ENTITY_ACTION_POLICY);
     expect(visible).toContain("hide");
     expect(visible).toContain("restore");
     expect(visible).toContain("soft_delete");
-    expect(visible).toContain("hard_delete");
-    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(true);
-    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(true);
+    expect(visible).not.toContain("hard_delete");
+    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(false);
+    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(false);
     expect(MEMBER_ENTITY_ACTION_POLICY.deleteMode).toBe("HARD_DELETE");
     expect(listVisibleBulkActions(MEMBER_ENTITY_ACTION_POLICY)).toContain("hard_delete");
   });

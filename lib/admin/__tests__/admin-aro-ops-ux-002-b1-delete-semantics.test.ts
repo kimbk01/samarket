@@ -3,7 +3,7 @@
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 검사한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { translate } from "@/lib/i18n/messages";
 import {
@@ -37,23 +37,14 @@ describe("ARO-OPS-UX-002-B1 delete semantics", () => {
     expect(terminologyDisplay("SOFT_DELETE", "ko")).not.toBe(terminologyDisplay("HIDE", "ko"));
   });
 
-  it("B1-3/B1-4/B1-5 Trade: soft label; hard eligibility-gated (B1R)", () => {
+  it("B1-3/B1-4/B1-5 Trade: soft label; 영구 삭제 없음 (재감사 v2 §7 — 화면 없던 bulk-delete 삭제)", () => {
     expect(TRADE_POST_ENTITY_ACTION_POLICY.canSoftDelete).toBe(true);
-    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(true);
-    expect(canHardDelete(TRADE_POST_ENTITY_ACTION_POLICY)).toBe(true);
-    expect(listVisibleBulkActions(TRADE_POST_ENTITY_ACTION_POLICY)).toEqual([
-      "restore",
-      "hide",
-      "soft_delete",
-      "hard_delete",
-    ]);
-    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(true);
-
-    // 거래 Admin 설계 v2 §F-1: posts-management 표(삭제)는 TradePostsPage 로 교체 — 영구 삭제는 bulk-delete(최고 관리자·사유 필수)만.
-    const bulkDelete = read("app/api/admin/posts/bulk-delete/route.ts");
-    expect(bulkDelete).toContain("requireSuperAdmin");
-    expect(bulkDelete).toContain("reason_required");
-    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardMutationOwner).toMatch(/bulk-delete/);
+    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardDeleteAvailable).toBe(false);
+    expect(canHardDelete(TRADE_POST_ENTITY_ACTION_POLICY)).toBe(false);
+    expect(listVisibleBulkActions(TRADE_POST_ENTITY_ACTION_POLICY)).toEqual(["restore", "hide", "soft_delete"]);
+    expect(isBulkActionAllowed(TRADE_POST_ENTITY_ACTION_POLICY, "hard_delete")).toBe(false);
+    expect(existsSync(join(root, "app/api/admin/posts/bulk-delete/route.ts"))).toBe(false);
+    expect(TRADE_POST_ENTITY_ACTION_POLICY.hardMutationOwner).toBeNull();
     expect(TRADE_POST_ENTITY_ACTION_POLICY.softMutationOwner).toMatch(/BulkAdminPostStatus|updatePostStatusAdmin/);
   });
 

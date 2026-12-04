@@ -10,8 +10,8 @@ import { buildMemberAdminNoteRoute } from "@/lib/notifications/member-admin-note
 
 export function resolveAdminMemberCareInquiryHref(threadId: string): string {
   const id = String(threadId ?? "").trim();
-  if (!id) return "/admin/member-notes?kind=inquiry";
-  return `/admin/member-notes?kind=inquiry&thread=${encodeURIComponent(id)}`;
+  if (!id) return "/admin/support/archive?kind=inquiry";
+  return `/admin/support/archive?kind=inquiry&thread=${encodeURIComponent(id)}`;
 }
 
 export function parseAdminMemberCareInquiryThreadId(
@@ -22,8 +22,8 @@ export function parseAdminMemberCareInquiryThreadId(
 
 export function resolveAdminPlatformInquiryHref(inquiryId: string): string {
   const id = String(inquiryId ?? "").trim();
-  if (!id) return "/admin/platform-inquiries";
-  return `/admin/platform-inquiries?request=${encodeURIComponent(id)}`;
+  if (!id) return "/admin/support/archive";
+  return `/admin/support/archive?request=${encodeURIComponent(id)}`;
 }
 
 export function parseAdminPlatformInquiryFocusRequestId(

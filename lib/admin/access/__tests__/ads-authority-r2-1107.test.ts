@@ -3,7 +3,7 @@
  * 상위노출 쓰기 = ads · 인트로·시작 화면 쓰기 = ads · 커뮤니티 상위노출 조회 = 공통과 같은 전원(AD2-08) ·
  * 캐시 충전 대기열 화면 = API 같은 business(AD2-09) · 꺼짐 이유 = 권한 이름(코드값 노출 없음).
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
@@ -44,13 +44,9 @@ describe("상위노출 쓰기 = ads (도메인 화면 = 공통 화면 = API)", (
     expect(advertisingWorkspaceFamilyActionRequirement("boost_community")).toEqual(ADS_BOOST_WRITE_REQUIREMENT);
   });
 
-  it("도메인 API 쓰기 가드 = requireAdsWriteAdmin (= ads) · 공통 계열 가드도 ads", () => {
-    expect(read("app/api/admin/trade/promotions/[id]/route.ts")).toContain("await requireAdsWriteAdmin()");
-    expect(read("app/api/admin/trade/promotions/[id]/route.ts")).not.toContain("requireTradeAdmin()");
-    // 정보 공유 5단계 D7: 커뮤니티 상위노출 주문 = 같은 ads 가드의 범위판(정보 공유 고정 · `community` 키도 인정)
-    expect(read("app/api/admin/community-promotion-orders/[id]/route.ts")).toContain('await requireAdsWriteAdmin({ scope: "community" })');
-    expect(read("lib/admin/access/require-ads-write-admin.ts")).toContain('requireAdminPermissionInScope("ads", opts.scope)');
-    expect(read("lib/admin/access/require-ads-write-admin.ts")).toContain('requireAdminPermission("ads")');
+  it("공통 계열 가드 = ads (도메인 상위노출 쓰기 API 는 호출처 0 이라 삭제 · 재감사 v2 §7)", () => {
+    expect(existsSync(path.join(process.cwd(), "app/api/admin/trade/promotions/[id]/route.ts"))).toBe(false);
+    expect(existsSync(path.join(process.cwd(), "app/api/admin/community-promotion-orders/[id]/route.ts"))).toBe(false);
     const gate = read("lib/admin/advertising-workspace/workspace-memo-gate.ts");
     expect(gate).toMatch(/boost_trade" \|\| family === "boost_community"\) return requireAdminPermission\("ads"\)/);
   });
@@ -60,7 +56,7 @@ describe("상위노출 쓰기 = ads (도메인 화면 = 공통 화면 = API)", (
       resolveAdminRouteAccess("/admin/advertising").requirement
     );
     expect(canAccessAdminRoute("/admin/community/promotions", { role: "admin", permissions: [] })).toBe(true);
-    expect(read("app/api/admin/community-promotion-orders/route.ts")).toContain("await requireAdminApiActor()");
+    expect(existsSync(path.join(process.cwd(), "app/api/admin/community-promotion-orders/route.ts"))).toBe(false);
   });
 });
 

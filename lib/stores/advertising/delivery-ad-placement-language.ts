@@ -74,7 +74,7 @@ export function deliveryAdPolicyScreenHref(
   }
   // SEARCH_TOP: no composition editor; commercial/inventory ops surface (read/config, not Ads write of shelves).
   if (inventoryKey === "STORES_SEARCH_TOP") {
-    return "/admin/delivery-ads/inventory";
+    return DELIVERY_AD_ADMIN_ROUTES.inventory;
   }
   return null;
 }
@@ -96,5 +96,5 @@ export function deliveryAdsAdminHubHref(filters: {
   if (filters.primarySlug?.trim()) qs.set("primarySlug", filters.primarySlug.trim());
   if (filters.subSlug?.trim()) qs.set("subSlug", filters.subSlug.trim());
   const q = qs.toString();
-  return q ? `${DELIVERY_AD_ADMIN_ROUTES.hub}?${q}` : DELIVERY_AD_ADMIN_ROUTES.hub;
+  return q ? `${DELIVERY_AD_ADMIN_ROUTES.hub}&${q}` : DELIVERY_AD_ADMIN_ROUTES.hub;
 }

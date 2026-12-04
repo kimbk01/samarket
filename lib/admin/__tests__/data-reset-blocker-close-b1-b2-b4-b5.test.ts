@@ -4,7 +4,7 @@
  */
 import "@/lib/i18n/admin-catalog"; // 어드민 문구 등록 — 이 시험은 어드민 문구를 쓰는 코드를 실행한다 (전역 준비 파일에서 옮김, C3 2026-11-11)
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   CHAT_DOMAIN_RESET_POLICY,
@@ -86,12 +86,8 @@ describe("DATA RESET BLOCKER CLOSE B2 order→gift/finance", () => {
     expect(canHardDelete(ORDER_ENTITY_ACTION_POLICY)).toBe(false);
   });
 
-  it("bulk-delete API returns 410 block · UI gated by policy", () => {
-    const api = read("app/api/admin/store-orders/bulk-delete/route.ts");
-    expect(api).toContain("ORDER_HARD_DELETE_BLOCKED");
-    expect(api).toContain("410");
-    expect(api).not.toMatch(/\.from\("store_orders"\)[\s\S]*\.delete\(/);
-    expect(api).not.toMatch(/\.from\("store_payments"\)[\s\S]*\.delete\(/);
+  it("bulk-delete API removed (410 만 돌려주던 route · 재감사 v2 §7) · UI gated by policy", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-orders/bulk-delete/route.ts"))).toBe(false);
 
     const sql = read(
       "supabase/migrations/20261213120000_data_reset_blocker_close_b1_b2_fk.sql"

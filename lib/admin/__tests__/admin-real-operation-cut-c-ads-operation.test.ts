@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   ADMIN_BELL_STORE_CHARGES_NOT_FOR_ADS_OR_CASH_QUEUE,
@@ -102,14 +102,14 @@ describe("CUT C Ads operation close", () => {
       "/admin/stores-category-policy"
     );
     expect(deliveryAdPolicyScreenHref("STORES_SEARCH_TOP")).toBe(
-      "/admin/delivery-ads/inventory"
+      "/admin/advertising/placements?domain=delivery"
     );
     expect(ADS_DOMAIN_SEPARATION.homeCategoryAdsMayWriteComposition).toBe(false);
   });
 
-  it("A12 — legacy writers remain 410", () => {
-    expect(read("app/api/admin/store-paid-ads/route.ts")).toContain("410");
-    expect(read("app/api/admin/store-banner-ads/route.ts")).toContain("410");
+  it("A12 — 410 만 돌려주던 옛 쓰기 route 는 삭제 (재감사 v2 §7)", () => {
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-paid-ads/route.ts"))).toBe(false);
+    expect(existsSync(join(process.cwd(), "app/api/admin/store-banner-ads/route.ts"))).toBe(false);
   });
 
   it("A13/A14 — Feed and Popup remain separate; Partner not product", () => {

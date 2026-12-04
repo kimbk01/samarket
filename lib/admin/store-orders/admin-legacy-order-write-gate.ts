@@ -4,15 +4,13 @@
  * 관리자 화면 어디에서도 호출하지 않는 레거시 주문 결정 경로는 410 으로 막는다. 코드는 지우지 않고
  * 게이트 뒤에 보존한다 (되살릴 때는 이 목록에서 빼고, 해당 경로도 expected_status 를 필수로 받는다).
  * 관리자 주문 결정의 유일한 경로: POST /api/admin/store-orders/[orderId]/intervene (주문 상세 「관리자 개입」).
+ * 410 만 돌려주던 approve-refund · cancel-request · mark-paid route 는 호출처 0 이라 삭제 (어드민 재감사 v2 §7 · 2026-12-04).
  *
  * Server-only (NextResponse) — client components must not import this file.
  */
 import { NextResponse } from "next/server";
 
 export const ADMIN_LEGACY_ORDER_WRITE_DISABLED_ROUTES = [
-  "POST /api/admin/store-orders/[orderId]/approve-refund",
-  "PATCH /api/admin/store-orders/[orderId]/cancel-request",
-  "POST /api/admin/store-orders/[orderId]/mark-paid",
   /** PATCH body decision fields (force_cancel · complete_refund · reject_refund · set_order_status). */
   "PATCH /api/admin/store-orders/[orderId]#decision",
 ] as const;

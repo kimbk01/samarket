@@ -5,11 +5,7 @@
 
 import { isDibaySyntheticAuthEmail } from "@/lib/auth/synthetic-auth-email";
 import type { MemberAdminActionDecision, MemberAdminActionId } from "@/lib/admin-users/member-admin-action-policy";
-import {
-  MEMBER_DETAIL_TAB_LABEL_KO,
-  type MemberDetailTabId,
-  memberDetailLifecycleFromModeration,
-} from "@/lib/admin-users/member-detail-presentation";
+import { type MemberDetailTabId, memberDetailLifecycleFromModeration } from "@/lib/admin-users/member-detail-presentation";
 import {
   memberAdminAccountStatusBadge,
   memberAdminBadgeClassName,
@@ -46,10 +42,6 @@ export function parseMemberDetailTab(raw: string | null | undefined): MemberDeta
   return (MEMBER_DETAIL_TAB_ORDER as readonly string[]).includes(value)
     ? (value as MemberDetailCcTabId)
     : "overview";
-}
-
-export function memberDetailTabLabelKo(tab: MemberDetailCcTabId): string {
-  return MEMBER_DETAIL_TAB_LABEL_KO[tab];
 }
 
 /** Overview section hierarchy — operator questions, not equal grid filler. */
@@ -98,11 +90,6 @@ export const MEMBER_DETAIL_DANGER_GROUP_ORDER = ["restriction", "identity_end"] 
 export const MEMBER_DETAIL_DANGER_GROUP_LABEL_KEY: Record<MemberDetailDangerConsequenceGroup, MessageKey> = {
   restriction: "admin_s7m_danger_group_restriction",
   identity_end: "admin_s7m_danger_group_identity_end",
-};
-
-export const MEMBER_DETAIL_DANGER_GROUP_LABEL_KO: Record<MemberDetailDangerConsequenceGroup, string> = {
-  restriction: translate("ko", MEMBER_DETAIL_DANGER_GROUP_LABEL_KEY.restriction),
-  identity_end: translate("ko", MEMBER_DETAIL_DANGER_GROUP_LABEL_KEY.identity_end),
 };
 
 const DANGER_GROUP_BY_ACTION: Record<string, MemberDetailDangerConsequenceGroup> = {

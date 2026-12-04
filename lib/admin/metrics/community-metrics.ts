@@ -15,11 +15,7 @@ import {
   type AdminActionQueueCategory,
   type AdminActionQueueCategoryResult,
 } from "@/lib/admin/admin-action-queue-registry";
-import {
-  COMMUNITY_ADMIN_AREA_PERMISSIONS,
-  communityAreaAllowed,
-  type CommunityAdminArea,
-} from "@/lib/admin/community-admin/community-admin-permissions";
+import { communityAreaAllowed, type CommunityAdminArea } from "@/lib/admin/community-admin/community-admin-permissions";
 import { translate, type MessageKey } from "@/lib/i18n/messages";
 
 export type CommunityMetricSection = "action" | "risk" | "state" | "period";
@@ -322,8 +318,6 @@ export const COMMUNITY_METRIC_DEFINITIONS: readonly CommunityMetricDefinition[] 
   period("community.period.promotions_ended", "admin_community_metric_period_promotions_ended", "promotions.ended_count", STATS),
 ];
 
-export type CommunityMetricId = (typeof COMMUNITY_METRIC_DEFINITIONS)[number]["id"];
-
 export const COMMUNITY_METRIC_BY_ID: ReadonlyMap<string, CommunityMetricDefinition> = new Map(
   COMMUNITY_METRIC_DEFINITIONS.map((d) => [d.id, d])
 );
@@ -332,11 +326,6 @@ export function getCommunityMetricDefinition(id: string): CommunityMetricDefinit
   const d = COMMUNITY_METRIC_BY_ID.get(id);
   if (!d) throw new Error(`unknown_community_metric:${id}`);
   return d;
-}
-
-/** 권한 키 (영역 → 기존 권한 키 중 하나) — 표시용 */
-export function communityMetricPermissions(def: CommunityMetricDefinition): readonly AdminPermissionKey[] {
-  return COMMUNITY_ADMIN_AREA_PERMISSIONS[def.area];
 }
 
 export type CommunityMetricValue = {
@@ -478,11 +467,3 @@ export function isCommunityPromotionLiveNow(
   if (s != null && s > nowMs) return false;
   return true;
 }
-
-/** 전체 관제 Action Center 커뮤니티 카드 구성 지표 */
-export const COMMUNITY_ACTION_CENTER_CARD_METRIC_IDS = [
-  "community.reports_pending",
-  "community.reports_stale_24h",
-] as const;
-
-export const COMMUNITY_DASHBOARD_HREF = "/admin/community" as const;

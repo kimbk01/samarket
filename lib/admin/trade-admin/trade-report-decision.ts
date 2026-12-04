@@ -20,8 +20,6 @@ export type TradeReportDecision = (typeof TRADE_REPORT_DECISIONS)[number];
 export type TradeReportRpcDecision = TradeReportDecision | "resolve";
 export const TRADE_RESTRICTION_SCOPES = ["post", "chat", "all"] as const;
 export type TradeRestrictionScope = (typeof TRADE_RESTRICTION_SCOPES)[number];
-/** 제한 기간 (일). null = 영구 */
-export const TRADE_RESTRICTION_DAY_OPTIONS = [1, 3, 7, 30, null] as const;
 
 export function parseTradeRestrictionDays(raw: unknown): number | null | "invalid" {
   if (raw === null || raw === undefined || raw === "" || raw === "permanent") return null;

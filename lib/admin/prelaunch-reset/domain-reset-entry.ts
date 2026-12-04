@@ -3,9 +3,6 @@
  */
 import { DATA_RESET_CANONICAL_ROUTE } from "@/lib/admin/data-reset/types";
 import type { PrelaunchResetSelectiveScope } from "@/lib/admin/prelaunch-reset/selective-scopes";
-
-/** @deprecated use ADMIN_DATA_RESET_PATH — kept for import compatibility */
-export const ADMIN_PRELAUNCH_RESET_PATH = DATA_RESET_CANONICAL_ROUTE;
 export const ADMIN_DATA_RESET_PATH = DATA_RESET_CANONICAL_ROUTE;
 
 export function buildAdminPrelaunchResetHref(scopes: readonly PrelaunchResetSelectiveScope[]): string {

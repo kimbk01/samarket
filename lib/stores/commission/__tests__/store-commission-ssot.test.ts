@@ -314,7 +314,6 @@ describe("H. platform payable = only platform-held money (legacy snapshots are n
 
   it("no admin/owner screen treats legacy scheduled settlements as a payout queue", () => {
     for (const p of [
-      "lib/admin/finance-control-plane/load-finance-control-plane.ts",
       "lib/admin/domain-dashboard/load-delivery-domain-dashboard.ts",
       "lib/admin-business/load-admin-business-list.ts",
       "lib/admin-business/load-business-control-center-detail.ts",
@@ -324,7 +323,6 @@ describe("H. platform payable = only platform-held money (legacy snapshots are n
       expect(src, p).not.toContain("settlement_status=scheduled");
       expect(src, p).not.toMatch(/\.in\("settlement_status", \[[^\]]*"scheduled"/);
     }
-    expect(read("lib/admin/finance-control-plane/load-finance-control-plane.ts")).toContain("loadStorePlatformPayable(");
     expect(read("app/api/admin/stats/delivery-operations/route.ts")).toContain("loadStorePlatformPayable(");
   });
 

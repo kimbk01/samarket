@@ -8,8 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPrivilegedAdminRole, normalizeAdminRole } from "@/lib/auth/admin-policy";
-import type { AdminRole } from "@/lib/admin-menu-config";
-import { adminTierToUiRole, isSuperAdminRole } from "@/lib/admin/admin-user-server";
+import { isSuperAdminRole } from "@/lib/admin/admin-user-server";
 import { releaseSupportAssigneeOnActiveCases } from "@/lib/support/support-admin-work-check";
 
 export type AdminMembershipRole = "admin" | "super_admin";
@@ -368,11 +367,4 @@ export async function releaseSupportAssignmentsOnRevoke(
     keepAliveAfterResponse(renotify);
   }
   return { released: ids.length };
-}
-
-export function membershipToUiRole(membership: AdminMembershipRow | null, profileRole: string | null): AdminRole {
-  if (membership) {
-    return adminTierToUiRole(membership.admin_tier, membership.role);
-  }
-  return adminTierToUiRole(null, profileRole);
 }

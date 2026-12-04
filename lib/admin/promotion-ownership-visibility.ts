@@ -7,15 +7,8 @@ import {
   resolvePlatformPopupComposition,
   type PlatformPopupComposition,
 } from "@/lib/platform-popup/resolve-presentation-composition";
-import {
-  eventBannerPlacementLabel,
-  eventBannerPresentationLabel,
-  normalizeEventBannerPresentation,
-  type EventBannerPlacement,
-  type EventBannerPresentation,
-} from "@/lib/platform-promotion-distribution/banner-presentation";
+import { eventBannerPresentationLabel, normalizeEventBannerPresentation } from "@/lib/platform-promotion-distribution/banner-presentation";
 import type { PromotionDistributionRow } from "@/lib/platform-promotion-distribution/types";
-import { isBenefitDialogEligibleForEventSections } from "@/lib/platform-popup/event-benefit-authority";
 import { isPlatformEventPubliclyAvailable } from "@/lib/platform-events/publication";
 import { translateBy } from "@/lib/i18n/translate-by";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
@@ -44,10 +37,6 @@ export function placementInventoryPurposeCopy(lang: OwnershipLabelLang): string 
 
 export function eventIsContentDestinationCopy(lang: OwnershipLabelLang): string {
   return translateBy(lang, "admin_platform_events_list_desc");
-}
-
-export function bannerListPurposeCopy(lang: OwnershipLabelLang): string {
-  return translateBy(lang, "admin_promotion_banner_list_desc");
 }
 
 export function inlineSharesPlacementCopy(lang: OwnershipLabelLang): string {
@@ -242,26 +231,6 @@ export function popupCompositionEventRequirement(
   return composition === "benefit_dialog" ? "required" : "optional";
 }
 
-export function popupSurfaceOperatorLabel(
-  surface: string,
-  lang: OwnershipLabelLang
-): string {
-  const s = String(surface ?? "").trim().toUpperCase();
-  const keys: Record<string, MessageKey> = {
-    GLOBAL: "admin_ownership_popup_surface_global",
-    COMMUNITY: "admin_ownership_popup_surface_community",
-    MOIM: "ads_v4_b_surface_MOIM",
-    TRADE: "admin_ownership_popup_surface_trade",
-    TELRING: "ads_v4_b_surface_TELRING",
-    DELIVERY: "admin_ownership_popup_surface_delivery",
-    DELIVERY_OWNER: "admin_ownership_popup_surface_delivery_owner",
-    ADMIN: "admin_ownership_popup_surface_admin",
-    MYPAGE: "admin_ownership_popup_surface_mypage",
-  };
-  const key = keys[s];
-  return key ? translateBy(lang, key, undefined, "ko") : surface;
-}
-
 export function popupDestinationSummary(input: {
   ctaType: string;
   ctaTarget?: string | null;
@@ -316,42 +285,12 @@ export function channelSummaryFromDistributionRows(
   return parts.join(" · ");
 }
 
-export function bannerDestinationSummary(
-  href: string | null | undefined,
-  lang: OwnershipLabelLang
-): string {
-  if (href) {
-    return translateBy(lang, "admin_event_detail");
-  }
-  return lang === "en" ? "—" : "—";
-}
-
-export function eventBannerRowMeta(input: {
-  presentation: EventBannerPresentation;
-  placement: EventBannerPlacement;
-  lang: OwnershipLabelLang;
-}): { presentationLabel: string; placementLabel: string } {
-  return {
-    presentationLabel: eventBannerPresentationLabel(input.presentation, input.lang),
-    placementLabel: eventBannerPlacementLabel(input.placement, input.lang),
-  };
-}
-
-/** Pure helper for tests — Benefit eligibility from sections jsonb. */
-export function eventSectionsHaveBenefit(sections: unknown): boolean {
-  return isBenefitDialogEligibleForEventSections(sections);
-}
-
-export const PLACEMENTS_INVENTORY_HREF = "/admin/advertising/placements";
-export const ADS_WORKSPACE_HREF = "/admin/advertising";
-
 /**
  * 이벤트 관리 입구 — deep-link only (no writer merge).
  * 어드민 감사 4단계 재감사 (2026-12-03): 「플랫폼 운영」 탭 삭제로 옛 허브(/admin/platform-promotion) 대신 광고·이벤트 › 이벤트.
  */
 export const PROMOTION_WORKSPACE_HREF = "/admin/platform-events";
 export const NOTIFICATIONS_SEND_HREF = "/admin/notifications";
-export const NOTIFICATIONS_CREATE_HREF = "/admin/notifications/create";
 
 /** Canonical notification campaign detail (Push send / Bell register owner). */
 export function notificationCampaignManageHref(campaignId: string): string {

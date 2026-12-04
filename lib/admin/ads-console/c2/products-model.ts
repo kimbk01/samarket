@@ -366,7 +366,6 @@ export function productAmountInputValue(tab: AdProductTab, amount: number | null
 
 export type ProductsTabV4 = "community" | "trade" | "dipick" | "popup" | "partner";
 export const PRODUCTS_TABS_V4: readonly ProductsTabV4[] = ["community", "trade", "dipick", "popup", "partner"];
-export const productsTabCurrency = (tab: ProductsTabV4): AdProductTab => (tab === "community" || tab === "trade" ? "point" : "cash");
 
 /** 카드 이름 — 화면이 i18n 키로 바꾼다 (ads-v4-e 카탈로그) */
 export type ProductCardName =

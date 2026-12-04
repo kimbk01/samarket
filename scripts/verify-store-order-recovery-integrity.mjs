@@ -16,12 +16,10 @@ function read(rel) {
 const transitions = read("lib/stores/order-status-transitions.ts");
 const apply = read("lib/stores/apply-store-order-status-transition.ts");
 const adminOps = read("lib/stores/apply-admin-store-order-operations.ts");
-const refundAlias = read("lib/stores/apply-admin-store-order-refund.ts");
 const payment = read("lib/stores/record-store-order-payment.ts");
 const ownerCancel = read(
   "app/api/me/stores/[storeId]/orders/[orderId]/cancel-request/route.ts"
 );
-const approveRefund = read("app/api/admin/store-orders/[orderId]/approve-refund/route.ts");
 
 if (!transitions.includes('"cancel_requested"') || !transitions.includes("shouldRestoreStockOnCancel")) {
   fails.push("shouldRestoreStockOnCancel must cover cancel_requested");
@@ -46,15 +44,16 @@ if (adminOps.includes('eventType: "cancel_approved"') || adminOps.includes('even
   fails.push("admin ops must not emit duplicate cancel_approved/rejected");
 }
 
-if (!refundAlias.includes("adminCompleteRefundStoreOrder")) {
-  fails.push("applyAdminStoreOrderRefund must alias adminCompleteRefundStoreOrder");
+// 환불 머리 하나 = adminCompleteRefundStoreOrder (호출처 0 별칭 apply-admin-store-order-refund.ts 는 삭제 · 어드민 재감사 v2 §7)
+if (!adminOps.includes("export async function adminCompleteRefundStoreOrder(")) {
+  fails.push("adminCompleteRefundStoreOrder must be the single refund head");
+}
+if (fs.existsSync(path.join(root, "lib/stores/apply-admin-store-order-refund.ts"))) {
+  fails.push("refund alias lib/stores/apply-admin-store-order-refund.ts must stay deleted");
 }
 
-// approve-refund delegates to the admin intervention service (reason required), which owns the op.
+// 환불 승인은 개입 서비스(사유 필수)만 — 옛 approve-refund route 는 호출처 0 이라 삭제 (어드민 재감사 v2 §7 · 2026-12-04)
 const intervention = read("lib/stores/admin-store-order-intervention.ts");
-if (!approveRefund.includes("runAdminStoreOrderIntervention") || !approveRefund.includes('"refund_approve"')) {
-  fails.push("approve-refund route must use runAdminStoreOrderIntervention(refund_approve)");
-}
 if (!/case "refund_approve":[\s\S]*?adminCompleteRefundStoreOrder\(/.test(intervention)) {
   fails.push("intervention refund_approve must use adminCompleteRefundStoreOrder");
 }

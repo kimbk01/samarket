@@ -8,6 +8,7 @@ import {
   bannerPlacementDefaultCapacity,
 } from "@/lib/ads/banner-placement-capacity-ssot";
 import { catalogPair } from "@/lib/i18n/catalog-pair";
+import { DELIVERY_AD_ADMIN_ROUTES, deliveryAdProductOf } from "@/lib/stores/advertising/delivery-ad-routes";
 import { translate } from "@/lib/i18n/messages";
 
 export type AdsCollisionSeverity = "NONE" | "WARNING" | "BLOCKING";
@@ -113,9 +114,10 @@ function capacityFor(key: string, override?: Record<string, number>): number {
  */
 export function detectPlacementCollisions(
   campaigns: AdsCollisionCampaignInput[],
-  opts?: { hrefForId?: (id: string) => string }
+  opts?: { hrefFor?: (c: AdsCollisionCampaignInput) => string }
 ): AdsCollisionFinding[] {
-  const hrefForId = opts?.hrefForId ?? ((id: string) => `/admin/delivery-ads/${encodeURIComponent(id)}`);
+  // 광고 상세(정식 주소) — 상품 종류는 입력 캠페인 값으로 (옛 `/admin/delivery-ads/[id]` 이동을 거치지 않는다)
+  const hrefFor = opts?.hrefFor ?? ((c: AdsCollisionCampaignInput) => DELIVERY_AD_ADMIN_ROUTES.detail(c.id, deliveryAdProductOf(c.productKind)));
   const findings: AdsCollisionFinding[] = [];
   const candidates = campaigns.filter((c) => isExposureOverlapCandidate(c.lifecycleStatus));
 
@@ -174,7 +176,7 @@ export function detectPlacementCollisions(
             startAt: p.startAt,
             endAt: p.endAt,
           })),
-          hrefHint: hrefForId(a.id),
+          hrefHint: hrefFor(a),
         });
       }
     }
@@ -222,7 +224,7 @@ export function detectPlacementCollisions(
               endAt: b.endAt,
             },
           ],
-          hrefHint: hrefForId(a.id),
+          hrefHint: hrefFor(a),
         });
       }
     }
@@ -274,7 +276,7 @@ export function detectPlacementCollisions(
               endAt: b.endAt,
             },
           ],
-          hrefHint: hrefForId(a.id),
+          hrefHint: hrefFor(a),
         });
       }
     }
@@ -316,7 +318,7 @@ export function detectPlacementCollisions(
         startAt: p.startAt,
         endAt: p.endAt,
       })),
-      hrefHint: hrefForId(a.id),
+      hrefHint: hrefFor(a),
     });
   }
 
@@ -330,14 +332,4 @@ export function detectPlacementCollisions(
   }
 
   return [...best.values()].sort((a, b) => rank(b.severity) - rank(a.severity));
-}
-
-export function summarizeCollisionQueues(findings: AdsCollisionFinding[]): {
-  blocking: number;
-  warning: number;
-  endingSoon: number;
-} {
-  const blocking = findings.filter((f) => f.severity === "BLOCKING").length;
-  const warning = findings.filter((f) => f.severity === "WARNING").length;
-  return { blocking, warning, endingSoon: 0 };
 }

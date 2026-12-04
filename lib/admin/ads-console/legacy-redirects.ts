@@ -8,6 +8,7 @@
 import { isAdsLedgerKind } from "@/lib/admin/ads-ledger/ad-ledger-presentation";
 import { adsConsoleStatusOfLedgerTab, parseAdsConsoleDomainParam } from "@/lib/admin/ads-console/kinds";
 import { isAdsConsoleKindGroup, isAdsConsoleStatus, type AdsConsoleKind } from "@/lib/admin/ads-console/types";
+import { adsFormSpotFromLegacySlug } from "@/lib/admin/ads-console/new-kinds";
 import type { MessageKey } from "@/lib/i18n/messages";
 
 export type LegacySearchParams = Record<string, string | string[] | undefined>;
@@ -89,6 +90,25 @@ export function adsConsoleListQueryFromLegacy(sp: LegacySearchParams, base?: Rec
   };
 }
 
+/**
+ * 옛 등록 종류 이름(`feed_trade` 등) → 자리 먼저 등록 폼 주소 (`/admin/advertising/new?spot=…`).
+ * 옛 복사 id(`copyFrom={id}`)는 종류를 붙여 `copyFrom={kind}:{id}` 로 — `/admin/advertising/new/[kind]` 이동 page 와 같은 규칙.
+ */
+const LEGACY_NEW_COPY_KIND = {
+  feed_community: "feed_admin",
+  feed_trade: "feed_admin",
+  delivery_banner: "delivery_banner",
+  popup: "popup_admin",
+} as const;
+
+export function adsFormNewHref(legacyKind: keyof typeof LEGACY_NEW_COPY_KIND, copyFrom?: string | null): string {
+  const c = (copyFrom ?? "").trim();
+  return build("/admin/advertising/new", {
+    spot: adsFormSpotFromLegacySlug(legacyKind),
+    copyFrom: c ? (c.includes(":") ? c : `${LEGACY_NEW_COPY_KIND[legacyKind]}:${c}`) : null,
+  });
+}
+
 /** 옛 주소 → 새 주소 */
 export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: LegacySearchParams): string {
   const list = (base?: Record<string, string>) => build("/admin/advertising/ads", adsConsoleListQueryFromLegacy(sp, base));
@@ -105,14 +125,15 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
       return "/admin/advertising/placements";
     case "/admin/advertising/direct":
       return build("/admin/advertising/new", { domain: domain ?? null });
+    // 옛 등록 주소는 자리 먼저 등록 폼으로 바로 (중간 `/admin/advertising/new/<종류>` 이동을 거치지 않는다 · 재감사 v2 §1-8)
     case "/admin/advertising/direct/trade":
-      return "/admin/advertising/new/feed_trade";
+      return adsFormNewHref("feed_trade");
     case "/admin/advertising/direct/community":
-      return "/admin/advertising/new/feed_community";
+      return adsFormNewHref("feed_community");
     case "/admin/advertising/direct/delivery":
-      return "/admin/advertising/new/delivery_banner";
+      return adsFormNewHref("delivery_banner");
     case "/admin/advertising/direct/popup":
-      return "/admin/advertising/new/popup";
+      return adsFormNewHref("popup");
     case "/admin/feed-ads":
       return list({ group: "feed_banner" });
     case "/admin/feed-ad-products":
@@ -132,7 +153,7 @@ export function adsConsoleLegacyRedirectHref(route: AdsConsoleLegacyRoute, sp: L
     case "/admin/delivery-ads/manage":
       return list({ domain: "delivery" });
     case "/admin/delivery-ads/first-party/new":
-      return build("/admin/advertising/new/delivery_banner", { copyFrom: first(sp.copyFrom) || null });
+      return adsFormNewHref("delivery_banner", first(sp.copyFrom));
     case "/admin/trade-ad-policies":
       return "/admin/advertising/products?tab=point";
     case "/admin/delivery-ads/commercial-settings":

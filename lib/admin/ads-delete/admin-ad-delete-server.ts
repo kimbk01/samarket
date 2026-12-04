@@ -38,7 +38,7 @@ export function adminAdDeleteError(code: string, extra?: Record<string, unknown>
 
 type ParsedBody = { kind: AdminAdDeleteKind; id: string; reason: string; raw: Record<string, unknown> };
 
-export async function parseAdminAdDeleteBody(req: Request): Promise<ParsedBody | NextResponse> {
+async function parseAdminAdDeleteBody(req: Request): Promise<ParsedBody | NextResponse> {
   const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!raw || typeof raw !== "object") return adminAdDeleteError("invalid_json");
   if (!isAdminAdDeleteKind(raw.kind)) return adminAdDeleteError("invalid_kind");
@@ -66,13 +66,14 @@ async function isOwnerPopup(sb: SupabaseClient, id: string): Promise<boolean | n
   return Boolean(row.owner_store_id || row.owner_request_id);
 }
 
-/** 권한 표 가드 — 통과하면 actor·sb. */
-export async function requireAdminAdKindWriter(
+type AdminAdGate = { ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse };
+
+/** 권한 표 가드 — 관리자 확인(`base`)을 통과한 뒤에만 부른다. 통과하면 actor·sb. */
+async function requireAdminAdKindWriter(
+  base: { ok: true; actor: AdminApiActor; sb: SupabaseClient },
   kind: AdminAdDeleteKind,
   id: string
-): Promise<{ ok: true; actor: AdminApiActor; sb: SupabaseClient } | { ok: false; response: NextResponse }> {
-  const base = await requireAdminApiActor();
-  if (!base.ok) return base;
+): Promise<AdminAdGate> {
   let ownerPopup = false;
   if (kind === "popup_campaign") {
     const owner = await isOwnerPopup(base.sb, id);
@@ -97,15 +98,28 @@ export async function requireAdminAdKindWriter(
   return base;
 }
 
+/**
+ * 가드 순서 단일 정의 (어드민 재감사 v2 결정 7 · 2026-12-04): ① 관리자 확인 ② 본문 검사 ③ 종류별 권한 표.
+ * 본문을 먼저 읽으면 로그인하지 않은 요청에도 검사 결과(400)를 알려 준다.
+ */
+async function gateThenParse(req: Request): Promise<{ parsed: ParsedBody; gate: { ok: true; actor: AdminApiActor; sb: SupabaseClient } } | NextResponse> {
+  const base = await requireAdminApiActor();
+  if (!base.ok) return base.response;
+  const parsed = await parseAdminAdDeleteBody(req);
+  if (parsed instanceof NextResponse) return parsed;
+  const gate = await requireAdminAdKindWriter(base, parsed.kind, parsed.id);
+  if (!gate.ok) return gate.response;
+  return { parsed, gate };
+}
+
 function faultFromBody(raw: Record<string, unknown>): "operator" | "advertiser" | null {
   return raw.fault === "operator" || raw.fault === "advertiser" ? raw.fault : null;
 }
 
 async function handleAdminAdDeleteWithoutPoolInvalidate(req: Request): Promise<NextResponse> {
-  const parsed = await parseAdminAdDeleteBody(req);
-  if (parsed instanceof NextResponse) return parsed;
-  const gate = await requireAdminAdKindWriter(parsed.kind, parsed.id);
-  if (!gate.ok) return gate.response;
+  const checked = await gateThenParse(req);
+  if (checked instanceof NextResponse) return checked;
+  const { parsed, gate } = checked;
   if (parsed.raw.fault != null && faultFromBody(parsed.raw) == null) return adminAdDeleteError("invalid_fault");
 
   const preview = parsed.raw.preview === true;
@@ -158,10 +172,9 @@ async function handleAdminAdDeleteWithoutPoolInvalidate(req: Request): Promise<N
 }
 
 async function handleAdminAdUndeleteWithoutPoolInvalidate(req: Request): Promise<NextResponse> {
-  const parsed = await parseAdminAdDeleteBody(req);
-  if (parsed instanceof NextResponse) return parsed;
-  const gate = await requireAdminAdKindWriter(parsed.kind, parsed.id);
-  if (!gate.ok) return gate.response;
+  const checked = await gateThenParse(req);
+  if (checked instanceof NextResponse) return checked;
+  const { parsed, gate } = checked;
   const { data, error } = await gate.sb.rpc("admin_ad_undelete", {
     p_kind: parsed.kind,
     p_id: parsed.id,

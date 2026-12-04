@@ -126,7 +126,8 @@ describe("R3 Admin Delivery Ads operations + creative UX", () => {
       creativeAssetPath: null,
     });
     expect(cta.focus).toBe("creative");
-    expect(cta.href).toContain("focus=creative");
+    // 어드민 재감사 v2 §7: 링크는 광고 상세(수정 모드)로 바로 — 상세 화면은 focus 를 쓰지 않는다
+    expect(cta.href).toBe("/admin/advertising/ads/delivery_banner/c1?edit=1");
   });
 
   it("R3-T10 — NULL price ≠ ₱0; matrix shows unset guide (not placeholder-only)", () => {
@@ -232,7 +233,7 @@ describe("R3 Admin Delivery Ads operations + creative UX", () => {
 
   it("R3-T28 — commercial settings route unchanged", () => {
     expect(DELIVERY_AD_ADMIN_ROUTES.commercialSettings).toBe(
-      "/admin/delivery-ads/commercial-settings"
+      "/admin/advertising/products?tab=cash"
     );
   });
 

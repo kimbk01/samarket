@@ -26,8 +26,8 @@ describe("CUT B Finance SSOT + operation UX", () => {
   // 어드민 감사 9단계 L4: 안 쓰던 Cash 충전 대기열 부품(AdminDeliveryAdCashChargeQueuePage) 삭제 — 시험 함께 뺌
 
   it("routes legacy store-point focus to archive; Cash queue is canonical", () => {
-    expect(adminStorePointChargeFocusHref("x")).toBe("/admin/store-point-ledger?request=x");
-    expect(adminCashTopUpQueueHref()).toBe("/admin/delivery-ads/cash-charges");
+    expect(adminStorePointChargeFocusHref("x")).toBe("/admin/finance/transactions?wallet=COIN&request=x");
+    expect(adminCashTopUpQueueHref()).toBe("/admin/advertising/charges?charge=cash");
     // 감사 v3 (2026-12-02): DashboardUrgentBlock 삭제 — 캐시 충전 대기 링크는 처리 대기 레지스트리 한 곳
     expect(read("lib/admin/admin-action-queue-registry.ts")).toContain("DELIVERY_AD_ADMIN_ROUTES.cashCharges");
   });
@@ -40,12 +40,8 @@ describe("CUT B Finance SSOT + operation UX", () => {
     expect(sql).toContain("business_cash_charge_requests");
     expect(sql).toContain("coin_withdrawal_requests");
     expect(sql).toContain("store_platform_payable_page");
-    const loader = read("lib/admin/finance-control-plane/load-finance-control-plane.ts");
-    expect(loader).toContain("point_charge_requests");
-    expect(loader).toContain("business_cash_charge_requests");
-    expect(loader).toContain("coin_withdrawal_requests");
-    expect(loader).toContain("store_settlements");
-    expect(loader).not.toMatch(/\.(insert|update|delete|upsert)\(/);
+    // 재감사 v2 §7 (2026-12-04): 호출처 없던 옛 재무 관제 로더·API 삭제
+    expect(existsSync(join(process.cwd(), "lib/admin/finance-control-plane/load-finance-control-plane.ts"))).toBe(false);
   });
 
   it("removes product-facing Business Cash copy from popup labels", () => {

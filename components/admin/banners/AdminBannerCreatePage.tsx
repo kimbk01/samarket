@@ -70,7 +70,7 @@ export function AdminBannerCreatePage() {
         });
         return;
       }
-      router.push("/admin/my/banners");
+      router.push("/admin/advertising/ads?group=my_banner");
     } finally {
       setSaving(false);
     }
@@ -78,7 +78,7 @@ export function AdminBannerCreatePage() {
 
   return (
     <div className="space-y-4">
-      <AdminPageHeader titleKey="admin_banners_page_create" backHref="/admin/my/banners" />
+      <AdminPageHeader titleKey="admin_banners_page_create" backHref="/admin/advertising/ads?group=my_banner" />
       <AdsCopyNotice state={copyState} />
       <AdminCard titleKey="admin_banners_card_info">
         <AdminBannerForm

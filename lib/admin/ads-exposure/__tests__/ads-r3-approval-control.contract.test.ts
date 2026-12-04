@@ -55,7 +55,7 @@ describe("CUT R3 approval queue inclusion", () => {
       created_at: "2026-09-07T00:00:00.000Z",
       creative_image_url: "https://cdn.example.com/c.png",
     });
-    expect(row.href).toBe("/admin/feed-ad-requests/req-1");
+    expect(row.href).toBe("/admin/advertising/ads/feed_member/req-1?edit=1");
     expect(row.product).toBe("feed_banner_community");
     expect(row.creativeImageUrl).toContain("c.png");
     expect(row.title).toBe("food");

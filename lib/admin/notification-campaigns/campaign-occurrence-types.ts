@@ -30,8 +30,6 @@ export type RecurrenceKind = (typeof RECURRENCE_KINDS)[number];
 /** ADM-09: same list as the DB CHECK — see campaign-status-machine. */
 export const CAMPAIGN_LIFECYCLE_STATUSES = CAMPAIGN_STATUSES;
 
-export type CampaignLifecycleStatus = (typeof CAMPAIGN_LIFECYCLE_STATUSES)[number];
-
 import type { AdminNotificationCampaignRow, CampaignChannel } from "@/lib/admin/notification-campaigns/campaign-types";
 
 export type CampaignContentSnapshot = {
@@ -102,19 +100,4 @@ export type AdminNotificationCampaignOccurrenceRow = {
   cancelled_by: string | null;
   created_at: string;
   updated_at: string;
-};
-
-export type OccurrenceChannelMetrics = {
-  push_sent: number;
-  push_skipped: number;
-  push_failed: number;
-  push_attempted: number;
-  in_app_sent: number;
-  in_app_skipped: number;
-  in_app_failed: number;
-  in_app_attempted: number;
-  target_member_count: number;
-  push_eligible_member_count: number;
-  push_device_count: number;
-  in_app_member_count: number;
 };

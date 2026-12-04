@@ -540,18 +540,6 @@ export const PLACEMENT_DOMAIN_NAME_KEY: Readonly<Record<PlacementDomain, Message
   app: "ads_v4_c_domain_app",
 };
 
-export const PLACEMENT_POSTER_NAME_KEY: Readonly<Record<PlacementPoster, MessageKey>> = {
-  member: "ads_v4_c_poster_member",
-  store: "ads_v4_c_poster_store",
-  operator: "ads_v4_c_poster_operator",
-};
-
-export const PLACEMENT_MONEY_NAME_KEY: Readonly<Record<PlacementMoney, MessageKey>> = {
-  point: "ads_v4_c_money_point",
-  cash: "ads_v4_c_money_cash",
-  free: "ads_v4_c_money_free",
-};
-
 /** 순서 방식 이름 키 */
 export function placementOrderNameKey(spot: Pick<PlacementSpot, "orderMode" | "policyOrder">): MessageKey {
   if (spot.orderMode === "random") return "ads_v4_c_order_random";

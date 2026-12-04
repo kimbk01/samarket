@@ -2,10 +2,6 @@
 
 import { resolveAdminStoreApplicationHref } from "@/lib/admin/admin-ops-deeplink";
 
-export function memberCommunityPostsAdminHref(userId: string): string {
-  return `/admin/community/posts?userId=${encodeURIComponent(userId)}`;
-}
-
 export function memberCommunityCommentsAdminHref(userId: string): string {
   return `/admin/community/comments?userId=${encodeURIComponent(userId)}`;
 }
@@ -18,17 +14,12 @@ export function memberCommunityPostHref(postId: string): string {
   return `/admin/community/posts/${encodeURIComponent(postId)}`;
 }
 
-/** 이 회원이 받은 신고 (작성한 글·댓글 대상) */
-export function memberCommunityReceivedReportsAdminHref(userId: string): string {
-  return `/admin/community/reports?authorId=${encodeURIComponent(userId)}`;
-}
-
 export function memberCommunityAuthorAdminHref(userId: string): string {
   return `/admin/community/members/${encodeURIComponent(userId)}`;
 }
 
 export function memberFeedAdsAdminHref(): string {
-  return "/admin/feed-ads";
+  return "/admin/advertising/ads?group=feed_banner";
 }
 
 export function memberTradePostHref(postId: string): string {
@@ -72,7 +63,7 @@ export function memberStorePublicHref(slug: string): string {
 
 export function memberBusinessCreditHref(query?: string): string {
   const q = String(query ?? "").trim();
-  return q ? `/admin/store-points?q=${encodeURIComponent(q)}` : "/admin/store-points";
+  return q ? `/admin/finance/transactions?wallet=COIN&q=${encodeURIComponent(q)}` : "/admin/finance/transactions?wallet=COIN";
 }
 
 export function memberNoteComposeHref(userId: string): string {
@@ -86,7 +77,7 @@ export function memberMessengerAdminHref(userId: string): string {
 }
 
 export function memberGroupAdminHref(): string {
-  return "/admin/chats/group";
+  return "/admin/chats?type=group";
 }
 
 /** 어드민 감사 4단계 G9: 주문 채팅 목록 하나 = 배달·매장 › 주문 › 주문 채팅 */
@@ -96,8 +87,4 @@ export function memberOrderRoomAdminHref(): string {
 
 export function memberInquiryAdminHref(userId: string): string {
   return `/admin/support?search=${encodeURIComponent(userId)}`;
-}
-
-export function memberInboxAdminHref(): string {
-  return "/admin/support";
 }

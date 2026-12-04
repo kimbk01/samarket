@@ -5,7 +5,7 @@
  * - admin approve/cancel(approved|active)/expire/confirm_payment → status-conditioned UPDATE, 0 rows → not_allowed
  * - routes no longer call creditUserPoints / refundPoints callbacks
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -270,7 +270,6 @@ describe("static contract — routes no longer refund in TS", () => {
   const read = (p: string) => readFileSync(resolve(process.cwd(), p), "utf8");
   const routes = [
     "app/api/me/post-ads/[adId]/cancel/route.ts",
-    "app/api/admin/ads/[adId]/route.ts",
     "app/api/admin/ad-applications/[id]/route.ts",
   ];
 
@@ -286,10 +285,8 @@ describe("static contract — routes no longer refund in TS", () => {
     expect(src).not.toMatch(/options\?\.refundPoints|options\.refundPoints\(/);
   });
 
-  it("admin generic update cannot set apply_status from body.status", () => {
-    const src = read("app/api/admin/ads/[adId]/route.ts");
-    expect(src).not.toContain("payload.apply_status");
-    expect(src).toContain("status_change_requires_action");
+  it("admin generic post_ads update route is removed (재감사 v2 §7 — post_ads 쓰기 경로 1개)", () => {
+    expect(existsSync(resolve(process.cwd(), "app/api/admin/ads/[adId]/route.ts"))).toBe(false);
   });
 });
 
