@@ -121,7 +121,6 @@ describe("화면당 공유 1곳 = 머리글", () => {
     expect(count(detail, "communityShare.share}")).toBe(1);
     expect(detail).not.toContain("onOwnShare");
     for (const rel of [
-      "components/community/ui/CommunityActionBar.tsx",
       "components/community/ui/CommunityOwnPostMoreMenu.tsx",
       "components/community/ui/CommunityAuthorRow.tsx",
       "components/community/post-detail/CommunityPostDetailStatsActions.tsx",

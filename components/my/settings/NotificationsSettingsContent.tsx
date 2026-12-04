@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { useI18n } from "@/components/i18n/AppLanguageProvider";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import { SettingsMemberGate } from "./SettingsMemberGate";
@@ -492,6 +493,17 @@ function NotificationsSettingsContentBody({ userId }: { userId: string }) {
                   {renderDomainToggle(row.key, t(row.labelKey))}
                 </ToggleRow>
               ))}
+              {/* 정보 공유 키워드 알림 관리 (info-share-read-audit-2026-12-05 §7 · 레거시 「키워드 알림 설정」) */}
+              {gi === 2 ? (
+                <Link
+                  href="/mypage/section/settings/keyword-alerts"
+                  className="flex min-h-[44px] items-center justify-between gap-3 px-3 py-2.5"
+                  data-testid="notif-row-keyword-alerts"
+                >
+                  <span className="text-[15px] font-semibold text-sam-fg">{t("community_keyword_alert_manage")}</span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-sam-muted" aria-hidden />
+                </Link>
+              ) : null}
             </SettingsSection>
           ))}
         </>

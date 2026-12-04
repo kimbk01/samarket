@@ -10,6 +10,7 @@ const NO_HUB_WAIT_ITEMS: Readonly<Record<string, ReadonlySet<string>>> = {
   settings: new Set([
     "device-permissions",
     "notifications",
+    "keyword-alerts",
     "language",
     "country",
     "video-autoplay",

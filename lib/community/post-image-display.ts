@@ -13,9 +13,6 @@ import { buildPostImageDetailFetchUrl, buildPostImageThumbnailFetchUrl } from "@
 /** 로드 전 자리 비율(가로/세로) — 원본 비율이 아님 */
 export const POST_IMAGE_PLACEHOLDER_ASPECT = "4 / 3";
 
-/** 본문 사진 한 장 최대 높이 — 회원 글·가져온 글·모임 글 공통 */
-export const POST_BODY_IMAGE_MAX_HEIGHT = "min(75vh, 640px)";
-
 export type PostImageSurface = "detail" | "cell";
 
 export type PostImageSources = {

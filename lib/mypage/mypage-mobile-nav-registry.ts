@@ -129,6 +129,8 @@ export const MYPAGE_MOBILE_NAV: MyPageMobileSectionDef[] = [
       navItem("settings", "manner"),
       navItem("settings", "chat-settings"),
       navItem("settings", "notifications"),
+      /** 정보 공유 키워드 알림 (info-share-read-audit-2026-12-05 §7 · 레거시 「키워드 알림 설정」) */
+      navItem("settings", "keyword-alerts"),
       navItem("settings", "personalization"),
       navItem("settings", "video-autoplay"),
       navItem("settings", "cache"),

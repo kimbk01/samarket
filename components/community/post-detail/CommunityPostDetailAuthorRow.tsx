@@ -67,6 +67,7 @@ export function CommunityPostDetailAuthorRow({
       onOwnEdit={onOwnEdit}
       ownDeleteBusy={ownDeleteBusy}
       relationSeed={relationSeed}
+      size="detail"
     />
   );
 }

@@ -18,7 +18,7 @@ export const dynamic = "force-dynamic";
 
 const POST_DETAIL_SELECT =
   "id, user_id, location_id, section_slug, category, topic_id, topic_slug, title, content, summary, content_blocks, status, " +
-  "is_reported, report_count, like_count, comment_count, view_count, created_at, published_at, updated_at, region_label, is_sample_data, is_question, " +
+  "is_reported, report_count, like_count, comment_count, view_count, view_count_added, like_count_added, created_at, published_at, updated_at, region_label, is_sample_data, is_question, " +
   "origin_kind, display_author_name, display_author_avatar_url, display_date, public_attribution_name, public_attribution_url, " +
   "moderated_by, moderated_at, moderation_reason, last_edited_by, last_edited_role, last_edit_reason, last_admin_edit_at, " +
   "is_notice, notice_starts_at, notice_ends_at, pinned_at, pinned_until, pinned_by, pin_scope, pin_rank, pin_reason, " +

@@ -159,6 +159,8 @@ export function CommunityDetail({
   const [likeCount, setLikeCount] = useState(post.like_count);
   const [likedByViewer, setLikedByViewer] = useState(post.viewer?.liked_by_viewer ?? false);
   const [savedByViewer, setSavedByViewer] = useState(post.viewer?.saved_by_viewer ?? false);
+  /** 저장 수 (레거시 🔖 N) — 누르면 바로 ±1, 서버 결과로 맞춘다 */
+  const [saveCount, setSaveCount] = useState(post.save_count ?? 0);
   const [saveBusy, setSaveBusy] = useState(false);
   const [viewCount, setViewCount] = useState(post.view_count);
   const [busy, setBusy] = useState(false);
@@ -193,7 +195,8 @@ export function CommunityDetail({
     setViewCount(post.view_count);
     setLikedByViewer(post.viewer?.liked_by_viewer ?? false);
     setSavedByViewer(post.viewer?.saved_by_viewer ?? false);
-  }, [post.id, post.like_count, post.view_count, post.viewer?.liked_by_viewer, post.viewer?.saved_by_viewer]);
+    setSaveCount(post.save_count ?? 0);
+  }, [post.id, post.like_count, post.view_count, post.save_count, post.viewer?.liked_by_viewer, post.viewer?.saved_by_viewer]);
 
   const postCategoryLabel = useCommunityTopicUILabel(
     language,
@@ -371,8 +374,10 @@ export function CommunityDetail({
       return;
     }
     const prevSaved = savedByViewer;
+    const prevSaveCount = saveCount;
     setSaveBusy(true);
     setSavedByViewer(!prevSaved);
+    setSaveCount((c) => Math.max(0, c + (prevSaved ? -1 : 1)));
     try {
       const res = await fetch(`/api/community/posts/${encodeURIComponent(post.id)}/save`, {
         method: "POST",
@@ -381,8 +386,10 @@ export function CommunityDetail({
       const data = (await res.json()) as { ok?: boolean; saved?: boolean; error?: string };
       if (data.ok && typeof data.saved === "boolean") {
         setSavedByViewer(data.saved);
+        if (data.saved === prevSaved) setSaveCount(prevSaveCount);
       } else {
         setSavedByViewer(prevSaved);
+        setSaveCount(prevSaveCount);
         setActionToast(
           safeT("community_engagement_action_failed")
         );
@@ -390,6 +397,7 @@ export function CommunityDetail({
       }
     } catch {
       setSavedByViewer(prevSaved);
+      setSaveCount(prevSaveCount);
     } finally {
       setSaveBusy(false);
     }
@@ -516,7 +524,12 @@ export function CommunityDetail({
   };
 
   // Peer CTA authority = actual member target capability, not origin_kind product branch.
-  const memberPeerUserId = post.member_peer_user_id?.trim() || null;
+  /** 탈퇴 작성자는 서버가 대상 없음(null)으로 준다 — ⋯ 의 관심이웃·안내 줄 없음 (info-share-read-audit-2026-12-05 R10) */
+  const memberPeerUserId = post.author_withdrawn ? null : post.member_peer_user_id?.trim() || null;
+  /** 작성자 이름: 탈퇴 → 「탈퇴한 회원」, 이름 없음 → 「회원」 (감사 R10·R11) */
+  const authorNameLabel = post.author_withdrawn
+    ? t("community_withdrawn_author")
+    : post.author_name?.trim() || (post.origin_kind === "imported" ? communityAuthorNameText(post.author_name, t) : t("community_member_fallback"));
   /** 관심이웃·차단 시작 값 = 상세 첫 데이터(서버 계산) — 안내·⋯ 메뉴 별도 조회 없음 (설계 A · 감사 E11) */
   const neighborRelationSeed = useMemo(
     () =>
@@ -554,7 +567,7 @@ export function CommunityDetail({
             trailing={<PostTranslationToggle translation={postTranslation} />}
           />
           <CommunityPostDetailAuthorRow
-            authorName={communityAuthorNameText(post.author_name, t)}
+            authorName={authorNameLabel}
             authorAvatarUrl={post.author_avatar_url}
             locationLabel={communityRegionLabelText(post.location_label, t)}
             createdAt={authorDisplayClock}
@@ -592,6 +605,8 @@ export function CommunityDetail({
             postId={post.id}
             viewCount={viewCount}
             likeCount={likeCount}
+            commentCount={commentsLoading ? (post.comment_count ?? 0) : commentCount}
+            saveCount={saveCount}
             likedByViewer={likedByViewer}
             savedByViewer={savedByViewer}
             busy={busy}
@@ -601,7 +616,10 @@ export function CommunityDetail({
           />
           {me?.id && memberPeerUserId && me.id !== memberPeerUserId ? (
             <CommunityNeighborPrompt
-              authorName={communityAuthorNameText(post.author_name, t)}
+              authorName={authorNameLabel}
+              authorDibayId={post.author_dibay_id ?? null}
+              authorAvatarUrl={post.author_avatar_url}
+              locationLabel={communityRegionLabelText(post.location_label, t)}
               targetUserId={memberPeerUserId}
               seed={neighborRelationSeed}
             />
@@ -681,9 +699,15 @@ export function CommunityDetail({
             commentBusy={commentActionBusy}
           />
 
-            {hashtags.length > 0 ? <CommunityRelatedAlertTags tags={hashtags} /> : null}
+            {hashtags.length > 0 ? (
+              <CommunityRelatedAlertTags tags={hashtags} initialKeywords={post.viewer_keyword_alerts} onToast={showToast} />
+            ) : null}
             <CommunityInlineAdCard currentPostId={post.id} />
-            <CommunitySimilarPostsSection currentPostId={post.id} posts={similarPosts} />
+            <CommunitySimilarPostsSection
+              currentPostId={post.id}
+              topicLabel={tier1Title}
+              posts={post.topic_popular_posts?.length ? post.topic_popular_posts : similarPosts}
+            />
         </div>
       </article>
 

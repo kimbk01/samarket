@@ -49,6 +49,16 @@ export type NeighborhoodFeedPostDTO = {
    * Null when no real member target (e.g. import principal). Authority = capability, not origin_kind UI branch.
    */
   member_peer_user_id?: string | null;
+  /** 상세 전용 — 작성자 DIBAY 아이디(관심이웃 줄 「@아이디」, Owner 지시 2026-12-05). 회원 글만 */
+  author_dibay_id?: string | null;
+  /** 상세 전용 — 작성자 탈퇴(이름 「탈퇴한 회원」 · 관심이웃 없음) */
+  author_withdrawn?: boolean;
+  /** 상세 전용 — 저장 수 (레거시 🔖 N) */
+  save_count?: number;
+  /** 상세 전용 — 같은 주제 인기글 (서버가 상세와 함께 · 추가 요청 없음) */
+  topic_popular_posts?: NeighborhoodFeedPostDTO[];
+  /** 상세 전용 — 보는 회원의 키워드 알림 목록(✓ 표시) · 태그 있는 글만 */
+  viewer_keyword_alerts?: string[];
   /**
    * Optional Public attribution when rights/attribution policy requires.
    * Visibility is policy metadata — not origin_kind === imported.

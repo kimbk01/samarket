@@ -254,7 +254,7 @@ export async function listCommunityFeedPosts(options: {
     let q = sb
       .from("community_posts")
       .select(
-        `id, section_slug, topic_slug, title, summary, region_label, is_question, view_count, like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} )`
+        `id, section_slug, topic_slug, title, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} )`
       )
       .eq("section_slug", sectionSlug)
       .eq("is_hidden", false);
@@ -263,9 +263,9 @@ export async function listCommunityFeedPosts(options: {
     }
     if (sortPopular) {
       q = q
-        .order("like_count", { ascending: false })
+        .order("display_like_count", { ascending: false })
         .order("comment_count", { ascending: false })
-        .order("view_count", { ascending: false })
+        .order("display_view_count", { ascending: false })
         .order(chronologyCol, { ascending: false });
     } else {
       q = q.order(chronologyCol, { ascending: false });
@@ -414,7 +414,7 @@ export async function getCommunityPostDetail(postId: string): Promise<CommunityP
   const selDetail = (topicCols: string, withOrigin: boolean, withPublishedAt: boolean) => {
     const origin = withOrigin ? `, ${COMMUNITY_ORIGIN_SELECT}` : "";
     const published = withPublishedAt ? ", published_at" : "";
-    return `id, section_slug, topic_slug, title, content, summary, region_label, is_question, view_count, like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} ), community_post_images ( id, image_url, sort_order )`;
+    return `id, section_slug, topic_slug, title, content, summary, region_label, is_question, view_count:display_view_count, like_count:display_like_count, comment_count, created_at${published}, user_id${origin}, community_topics ( ${topicCols} ), community_post_images ( id, image_url, sort_order )`;
   };
 
   let withPublishedAt = true;

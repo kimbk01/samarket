@@ -124,7 +124,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ postId: st
         }
       }
     }
-    const { data: postAfter } = await sb.from("community_posts").select("like_count").eq("id", id).maybeSingle();
+    const { data: postAfter } = await sb.from("community_posts").select("like_count:display_like_count").eq("id", id).maybeSingle();
     const likeCount = Number((postAfter as { like_count?: number } | null)?.like_count ?? 0);
 
     invalidateCommunityPostDetailSharedCache([id]);

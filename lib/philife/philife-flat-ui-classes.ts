@@ -150,7 +150,7 @@ export const PHILIFE_DETAIL_BODY_CLASS =
 
 /** 인터리브 본문 문단 */
 export const PHILIFE_DETAIL_INTERLEAVED_TEXT_CLASS =
-  "min-w-0 break-words whitespace-pre-wrap sam-text-body [word-spacing:normal]";
+  "min-w-0 break-words whitespace-pre-wrap text-[16px] leading-[1.65] text-sam-fg [word-spacing:normal]";
 
 /** 메타 줄 */
 export const PHILIFE_DETAIL_META_CLASS =

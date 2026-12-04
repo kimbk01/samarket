@@ -57,6 +57,9 @@ export function toProfileActionType(actionType: RequireAuthActionType): ProfileA
     case "community_like":
     case "community_bookmark":
       return actionType;
+    /** 키워드 알림 등록 = 저장과 같은 조건(서버 `requireRegistrationForAction`) */
+    case "community_keyword_alert":
+      return "community_bookmark";
     case "community_report":
     /** 차단 — 예전 「신고」 행동과 같은 조건 (문구만 분리, 2026-12-01) */
     case "user_block":
