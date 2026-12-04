@@ -13,8 +13,8 @@ import type {
 } from "@/lib/community-messenger/group/group-room.types";
 import { generateGroupInviteToken } from "@/lib/community-messenger/group/group-room-invite-token";
 import { tryCreateSupabaseServiceClient } from "@/lib/supabase/try-supabase-server";
-import { MEMBER_IDENTITY_PROFILE_SELECT } from "@/lib/users/public-member-identity";
 import { takePrefetchedGroupOnline } from "@/lib/community-messenger/server/room-entry-prefetch";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 export type GroupRoomSupabase = SupabaseClient<any>;
 
@@ -492,10 +492,7 @@ export async function fetchProfileLabels(
   const out = new Map<string, string>();
   if (!ids.length) return out;
   // D13 — 운영 profiles 에 full_name 컬럼 없음(조회 실패로 이름이 비던 원인). 회원 표시 이름 = nickname (public-member-identity SSOT)
-  const { data, error } = await (sb as any)
-    .from("profiles")
-    .select(MEMBER_IDENTITY_PROFILE_SELECT)
-    .in("id", ids);
+  const { data, error } = await selectMemberIdentityProfilesShared(sb, ids);
   if (error && !isMissingTableError(error)) return out;
   for (const row of (data ?? []) as Array<{ id?: string; nickname?: string | null }>) {
     const id = trimText(row.id);

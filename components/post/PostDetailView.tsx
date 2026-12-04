@@ -34,7 +34,7 @@ import {
   POST_FAVORITE_CHANGED_EVENT,
   type PostFavoriteChangedDetail,
 } from "@/lib/favorites/post-favorite-events";
-import { postOwnedByUserId, postTradeListingOwnerUserId } from "@/lib/chats/resolve-author-nickname";
+import { postOwnedByUserId, postTradeListingOwnerUserId } from "@/lib/chats/post-author-user-id";
 import { PostCommunityCommentsSection } from "@/components/post/PostCommunityCommentsSection";
 import { SamarketThumbnail } from "@/components/common/SamarketThumbnail";
 import { incrementPostViewCount } from "@/lib/posts/incrementViewCount";

@@ -16,7 +16,6 @@ import { fetchLikedCommentIdsSetForUser } from "@/lib/community/comment-likes.qu
 import { fetchBlockDirectionsForViewerSb } from "@/lib/social/user-block-ssot";
 import { countPublicComments, selectCommentDisplayRows } from "@/lib/community-feed/comment-display";
 import {
-  MEMBER_IDENTITY_PROFILE_SELECT,
   resolvePublicMemberIdentity,
   type MemberIdentityProfileFields,
 } from "@/lib/users/public-member-identity";
@@ -28,6 +27,7 @@ import { parseCommunityTopicFeedSortMode } from "./feed-sort-mode";
 import { summarizeCommunityPostContent } from "@/lib/philife/interleaved-body-markdown";
 import { formatCommunityPublicRegionLabel } from "@/lib/addresses/community-public-region-label";
 import { communityPostPublicPublishedAt } from "@/lib/community/community-publication-time";
+import { selectMemberIdentityProfilesShared } from "@/lib/users/public-member-identity-shared-cache.server";
 
 const COMMUNITY_ORIGIN_SELECT =
   "origin_kind, display_author_name, display_author_avatar_url";
@@ -653,7 +653,7 @@ async function loadCommentAuthorIdentity(
 ): Promise<Map<string, { name: string; avatarUrl: string | null }>> {
   const out = new Map<string, { name: string; avatarUrl: string | null }>();
   if (userIds.length === 0) return out;
-  const { data } = await sb.from("profiles").select(MEMBER_IDENTITY_PROFILE_SELECT).in("id", userIds);
+  const { data } = await selectMemberIdentityProfilesShared(sb, userIds);
   for (const row of (data ?? []) as unknown as MemberIdentityProfileFields[]) {
     const id = String((row as { id?: string }).id ?? "");
     if (!id) continue;
