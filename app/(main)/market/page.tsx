@@ -48,8 +48,8 @@ async function resolveGuestDocumentSeed(
 }
 
 /**
- * `/market` — RSC `await` 로 Suspense 를 걸면 탭 전환마다 fallback 이
- * `CommunityFeedSkeleton`(MainFeedRouteLoading) 으로 440ms 슬라이드에 끼어든다.
+ * `/market` — RSC `await` 로 Suspense 를 걸면 탭 전환마다 다른 모양의 fallback 이 끼어든다
+ * (예전 `CommunityFeedSkeleton` · 지금 대기 그림은 하단 탭 뼈대와 같은 사진 격자 1종 — 계약 개정 2026-12-04).
  * → 회원은 기다리지 않는다: 본문은 즉시 `MarketContent` + 클라 `peekCachedPostsForHome`.
  * 손님(로그인 쿠키 없음)만 위 시드를 기다린다 — 비용 +0.05~0.15초(운영 실측).
  */

@@ -131,12 +131,6 @@ import {
   writePreferredCommunityMessengerDeviceIds,
 } from "@/lib/community-messenger/media-preflight";
 import {
-  enqueueRoomPrefetch,
-  messengerRoomPrefetchPriorityScore,
-  MESSENGER_HOME_LIST_PREFETCH_SEED_COUNT,
-} from "@/lib/community-messenger/room-prefetch-queue";
-import { isRoomEntryInFlight } from "@/lib/community-messenger/room/messenger-room-entry-intent";
-import {
   invalidateRoomSnapshot,
   peekRoomSnapshot,
   prefetchCommunityMessengerRoomSnapshot,
@@ -2440,27 +2434,11 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
     visiblePillarChatRoomIds,
   ]);
 
-  const listPrefetchSeedSig = useMemo(() => {
-    if (mainSection !== "chats" && mainSection !== "open_chat" && mainSection !== "archive") return "";
-    return primaryListItems
-      .slice(0, MESSENGER_HOME_LIST_PREFETCH_SEED_COUNT)
-      .map((it) => `${it.room.id}:${it.room.lastMessageAt}`)
-      .join(",");
-  }, [mainSection, primaryListItems]);
-
-  useEffect(() => {
-    if (!listPrefetchSeedSig) return;
-    if (!data?.me?.id) return;
-    if (isRoomEntryInFlight()) return;
-    const top = primaryListItems.slice(0, MESSENGER_HOME_LIST_PREFETCH_SEED_COUNT);
-    for (const it of top) {
-      enqueueRoomPrefetch(
-        it.room.id,
-        messengerRoomPrefetchPriorityScore(it.room.lastMessageAt),
-        it.room.lastMessageAt
-      );
-    }
-  }, [data?.me?.id, listPrefetchSeedSig, primaryListItems]);
+  /**
+   * 목록 위 28개 방 묶음 미리받기는 없앴다 — 목록을 열 때마다(복귀 포함) 방 약 24개를 5초 안에 받았다.
+   * 미리받기는 화면에 보이는 줄(IntersectionObserver → 줄 서기 동시 2개)과 손가락이 닿은 방만
+   * (설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-5 · 11-11 감사 D4 · Owner 「승인, 구현」 2026-12-04).
+   */
 
   useEffect(() => {
     if (!publicGroupFindOpen || !data?.me?.id) return;
@@ -3669,6 +3647,7 @@ export const CommunityMessengerHome = memo(function CommunityMessengerHome({
                   : "default"
         }
         showSectionTabs={!listAwaitingCritical && !authRequired && !fromPhilifeHeaderStack && pillar == null}
+        pendingSectionTabs={listAwaitingCritical && !authRequired && !fromPhilifeHeaderStack && pillar == null}
         splitLayoutMode={tabletSplitListOnly ? "list-only" : "hub"}
       />
       )}

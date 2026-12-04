@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { runSingleFlight } from "@/lib/http/run-single-flight";
 import {
   DEFAULT_DELIVERY_LAUNCH_PUBLIC_STATE,
@@ -102,14 +102,22 @@ export function useDeliveryLaunchState(
 ): DeliveryLaunchPublicState | null {
   const [state, setState] = useState<DeliveryLaunchPublicState | null>(null);
   const confirmedOnly = opts?.confirmedOnly === true;
+  /**
+   * 마지막으로 받은 상태는 **그리기 전에** 넣는다(layout effect). 예전 `useEffect` 는 첫 화면이 상태 없이 한 번 그려져
+   * DIPICK 매장 모집 배너 자리가 비었다가 다음 틀에 나타났다 — 「뼈대 → 빈 화면 → 배너」 깜박임
+   * (실기 12-04 22:39 PHT · 설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-1 · Owner 「승인, 구현」).
+   */
+  useLayoutEffect(() => {
+    if (!enabled) return;
+    const peek = peekDeliveryLaunchState({ confirmedOnly });
+    if (peek) setState(peek);
+  }, [enabled, confirmedOnly]);
   useEffect(() => {
     if (!enabled) {
       setState(null);
       return;
     }
     let alive = true;
-    const peek = peekDeliveryLaunchState({ confirmedOnly });
-    if (peek) setState(peek);
     const onChange = (s: DeliveryLaunchPublicState) => {
       if (alive) setState(s);
     };

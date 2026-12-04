@@ -23,8 +23,10 @@ import { isConstrainedNetwork, scheduleWhenBrowserIdle } from "@/lib/ui/network-
 import { isMessengerDegradeMode } from "@/lib/community-messenger/degrade-mode";
 
 const MAX_QUEUE = 120;
-/** 리스트 진입 시 상단 N개 방을 큐에 넣어 MISS 를 줄인다 — 무제한 금지 */
-export const MESSENGER_HOME_LIST_PREFETCH_SEED_COUNT = 28;
+/**
+ * 목록 위 N개 묶음 넣기(예전 28개)는 없앴다 — 줄에는 화면에 보인 줄·손가락이 닿은 방만 들어온다
+ * (설계 `docs/audit/app-resume-hub-flicker-design-2026-12-04.md` 2-5 · Owner 「승인, 구현」 2026-12-04).
+ */
 /**
  * `requestIdleCallback` 타임아웃 — 너무 길면 첫 가시 행 프리패치·리스트 시드가 늦게 돌아가 방 탭이 “늦게 워밍”됨.
  * 900ms → 400ms: idle 이 오래 안 와도 프리패치가 더 빨리 시작되도록(여전히 idle 스케줄·동시 2개 제한).

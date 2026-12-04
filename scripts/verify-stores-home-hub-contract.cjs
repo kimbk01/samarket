@@ -874,10 +874,25 @@ assertNotIncludes(
   "home route prewarm must not force empty suffix alongside region keys"
 );
 
+/**
+ * 계약 개정 2026-12-04 (설계 `app-resume-hub-flicker-design-2026-12-04` 2-1·2-6 · Owner 「승인, 구현」):
+ * 첫 대기(목록 0개) = 하단 탭 뼈대와 같은 부품의 정지 매장 카드 자리(크기 고정). 예전 빈칸은 「뼈대 → 빈 화면 → 화면」 깜박임.
+ * 깜빡이는 막대는 계속 금지.
+ */
 assertIncludes(
   read("components/stores/home/hub/StoresHomeHub.tsx"),
-  "StoresHomeFeedPendingBlank",
-  "cold cache-miss feed must use size-stable blank not card skeleton"
+  "<StoresHomeFeedCardsPlaceholder",
+  "cold cache-miss feed must use the shared static size-stable placeholder (same part as bottom-nav skeleton)"
+);
+assertIncludes(
+  read("components/layout/BottomNavHubSkeleton.tsx"),
+  "<StoresHomeFirstFoldPlaceholder",
+  "DIPICK bottom-nav skeleton must reuse the same first-fold placeholder parts as the page"
+);
+assertNotIncludes(
+  read("components/layout/hub-skeleton-parts.tsx"),
+  "animate-pulse",
+  "hub placeholder parts must be static pictures (no pulse)"
 );
 
 
@@ -1050,9 +1065,9 @@ assertIncludes(
 );
 
 assertIncludes(
-  hub,
+  read("components/layout/hub-skeleton-parts.tsx"),
   "min-h-[min(48vh,420px)]",
-  "hub pending blank must reserve first-fold height (Phase 4 CLS)"
+  "hub pending placeholder must reserve first-fold height (Phase 4 CLS)"
 );
 
 assertIncludes(
